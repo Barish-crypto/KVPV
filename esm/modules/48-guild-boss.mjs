@@ -88,14 +88,18 @@ __esmLocal8=data;
 __esmLocal9=release;
 
 
- function hold(){if(!S.saved)S.saved={stage:W._Ba?._Co?._Mo?.ins?.auto===true,armed:__getKVPV4()?.status?.(false)?.autoMaintain===true};
+ function hold(){
+  // Acquire the scene lease FIRST. Stopping automation without owning the lease
+  // killed main combat while another module still legitimately sent commands.
+  const acquired=scene()?.acquire?.('combat','guild-boss-priority')===true;
+  if(!acquired)return false;
+  scene()?.renew?.('combat');
+  if(!S.saved)S.saved={stage:W._Ba?._Co?._Mo?.ins?.auto===true,armed:__getKVPV4()?.status?.(false)?.autoMaintain===true};
 
   if(W._Ba?._Co?._Mo?.ins)W._Ba._Co._Mo.ins.auto=false;
 
   if(__getKVPV4()?.status?.(false)?.autoMaintain||__getKVPV3()?.status?.(false)?.running)__getKVPV4()?.stop?.('fight_team_boss_inspiration_priority');
-
-  scene()?.acquire?.('combat','guild-boss-priority');scene()?.renew?.('combat');
-
+  return true;
  }
 __esmLocal10=hold;
 
@@ -140,7 +144,7 @@ __esmLocal11=restore;
 
   if(p.nativeAuto){S.reason='waiting_native_auto_entry_ack';return;}
 
-  hold();
+  if(!hold()){S.reason='combat_scene_lease_denied';return;}
 
   if(user()?.isDead===true){S.reason='waiting_revive_for_team_boss';return;}
 

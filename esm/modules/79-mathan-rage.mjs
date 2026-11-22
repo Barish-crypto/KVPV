@@ -37,7 +37,7 @@ const W=window,TAG='[KVPV MA THAN SUMMON]';
 try{W.KVPV_MATHAN_SUMMON?.stop?.();}catch(_){}
 try{__getKVPV1()?.stop?.();}catch(_){}
 const cfg={enabled:true,pollMs:200,ackTimeoutMs:15000};
-const S={running:true,inFlight:false,halted:false,polls:0,requests:0,acks:0,confirmed:0,consecutiveReady:0,lastKey:'',reason:'Đang kiểm tra trạng thái Ma Thần',lastError:'',timer:null};
+const S={running:true,inFlight:false,halted:false,polls:0,requests:0,acks:0,confirmed:0,consecutiveReady:0,lastKey:'',reason:'Đang kiểm tra trạng thái Ma Thần',lastError:'',failures:0,nextRetryAt:0,timer:null};
 let owner='';
 const sleep=ms=>new Promise(resolve=>W.setTimeout(resolve,ms));
 function actorId(){return String(W._Ba?._rJ?._O$?.ins?.actorId??'');}
@@ -65,6 +65,7 @@ function waitAck(event,timeout,send){
 }
 async function tick(){
  if(!valid()||!cfg.enabled||S.halted||S.inFlight)return;
+ if(Date.now()<Number(S.nextRetryAt||0))return;
  S.polls++;
  const s=snapshot();
  if(!s.validClock){S.reason='Chưa có dữ liệu thời gian server';return;}
@@ -82,7 +83,7 @@ async function tick(){
   if(typeof native?.CallBackSpiritEquipShow!=='function')throw Error('Không tìm thấy hàm CallBackSpiritEquipShow');
   S.reason='Đang gửi lệnh triệu hồi, chờ server ACK';
   await waitAck(6365,cfg.ackTimeoutMs,()=>native.CallBackSpiritEquipShow());
-  S.acks++;
+  S.acks++;S.failures=0;S.nextRetryAt=0;
   const until=Date.now()+4500;
   while(valid()&&Date.now()<until){
    const after=snapshot();
@@ -91,27 +92,37 @@ async function tick(){
   }
   S.reason='Đã nhận ACK nhưng chưa xác minh được trạng thái';
  }catch(e){
-  S.halted=true;S.lastError=String(e?.message||e);S.reason='Yêu cầu chưa xác minh; tự động tạm dừng để tránh gửi trùng';
+  // Do not halt forever on a transient notify/timeout error. Keep the last key
+  // locked for this cycle (prevents duplicate sends) and retry after a bounded
+  // backoff on the next ready cycle. Only a repeated failure escalates to halt.
+  S.lastError=String(e?.message||e);
+  S.failures=(Number(S.failures)||0)+1;
+  S.nextRetryAt=Date.now()+Math.min(30000,2000*S.failures);
+  if(S.failures>=3){
+   S.halted=true;S.reason='Ba lần gửi không xác minh; đã tạm dừng để tránh gửi trùng';
+  }else{
+   S.reason=`Chưa xác minh ACK (lần ${S.failures}); thử lại sau backoff`;
+  }
   console.warn(TAG,S.lastError);
  }finally{S.inFlight=false;}
 }
 __esmLocal3=tick;
 function status(){
- const result={...snapshot(),enabled:cfg.enabled,running:S.running,halted:S.halted,polls:S.polls,requests:S.requests,acks:S.acks,confirmed:S.confirmed,reason:S.reason,lastError:S.lastError,allowKNB:false};
- console.table([result]);
- return result;
+ // No console table dump here: dashboards/polling call status() frequently.
+ return {...snapshot(),enabled:cfg.enabled,running:S.running,halted:S.halted,polls:S.polls,requests:S.requests,acks:S.acks,confirmed:S.confirmed,failures:S.failures,nextRetryInMs:Math.max(0,Number(S.nextRetryAt||0)-Date.now()),reason:S.reason,lastError:S.lastError,allowKNB:false};
 }
 __esmLocal4=status;
 function stop(){
  S.running=false;cfg.enabled=false;
  if(S.timer!=null){W.clearInterval(S.timer);S.timer=null;}
  if(W.KVPV_MATHAN_SUMMON===api)delete W.KVPV_MATHAN_SUMMON;
+ if(W.KVPV_MATHAN_RAGE===api)delete W.KVPV_MATHAN_RAGE;
  console.info(TAG,'Đã dừng');
  return status();
 }
 __esmLocal5=stop;
 function start(){
- S.running=true;cfg.enabled=true;S.halted=false;
+ S.running=true;cfg.enabled=true;S.halted=false;S.failures=0;S.nextRetryAt=0;
  if(S.timer==null)S.timer=W.setInterval(()=>{tick().catch(e=>console.warn(TAG,e));},cfg.pollMs);
  return status();
 }

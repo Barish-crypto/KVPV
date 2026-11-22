@@ -86,9 +86,11 @@ export function initialize(){
  }
 __esmLocal2=ring;
 
- const S={enabled:false,armed:false,busy:false,timer:null,timerMs:16,lastTimerTickAt:null,schedulerLagMs:0,casts:0,checks:0,lastSkill:null,reason:'off',error:'',cursor:0,sweep:{cursor:0,basicCursor:0,weave:false,lastAt:-Infinity,pending:null},lastTargetSearchAt:0,targetSearches:0,reasonCounts:Object.create(null),lastCastAt:0,lastCooldown:null,lastCooldownAt:0,lastTargetType:null,knownSkillIds:[],filteredCloseSkillIds:[],lastNativeSelectedSkill:null,lastNativeSelectionPreview:null,nativeSelectionWaitMs:null,confirmedRangedAvailable:[],ringDistance:null,ringReady:false,ringGoal:null,lastRange:null,moveBase:null,moveApplied:null};
+ const S={enabled:false,armed:false,busy:false,timer:null,timerMs:16,lastTimerTickAt:null,schedulerLagMs:0,casts:0,checks:0,lastSkill:null,reason:'off',error:'',cursor:0,sweep:{cursor:0,basicCursor:0,basicStreak:0,weave:false,lastAt:-Infinity,pending:null},lastTargetSearchAt:0,targetSearches:0,reasonCounts:Object.create(null),lastCastAt:0,lastCooldown:null,lastCooldownAt:0,lastTargetType:null,knownSkillIds:[],filteredCloseSkillIds:[],lastNativeSelectedSkill:null,lastNativeSelectionPreview:null,nativeSelectionWaitMs:null,confirmedRangedAvailable:[],ringDistance:null,ringReady:false,ringGoal:null,lastRange:null,moveBase:null,moveApplied:null};
  const fastPollReasons=new Set(['native_cast_requested','native_selection_boundary','native_selection_changed','no_native_ready_skill','native_skill_not_enabled','filtered_close_range_skill']);
- const immediatePollReasons=new Set(['native_cast_requested','native_selection_changed']);
+ // native_cast_requested is intentionally polled at 16ms by the explicit branch
+ // below (post-cast 100ms gate), so it is not an "immediate" reason here.
+ const immediatePollReasons=new Set(['native_selection_changed']);
  const basicFastPollReasons=new Set([...fastPollReasons,'native_cooldown','native_cooldown_unknown']);
  const basicSkillIds=new Set([8001,8002,8003,8004,8005]);
  const targetPollReasons=new Set(['waiting_native_boss_target','native_cooldown','native_cooldown_unknown','native_out_of_range','waiting_distance_310','waiting_expedition_cast_distance']);

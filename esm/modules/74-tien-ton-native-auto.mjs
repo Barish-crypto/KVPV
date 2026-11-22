@@ -50,7 +50,7 @@ export function initialize(){
  const old=__getKVPV2(),carry=old?._handoff?.();old?.stop?.(true);if(NS.tienTon!==old)NS.tienTon?.stop?.();
  if(!actor||String(W._Ba?._rJ?._O$?.ins?.actorId??'')!==actor)return;
  const same=carry?.actor===actor,C={enabled:false,pollMs:1000,windowStart:1170,windowEnd:1185};
- const S={timer:null,reason:'waiting_window',lastError:'',ownedAuto:same?carry.ownedAuto:false,openKey:same?carry.openKey:null,enableKey:same?carry.enableKey:null,queueKey:same?carry.queueKey:null,queueAt:same?carry.queueAt:0,queueAttempts:same?carry.queueAttempts:0,claimKey:same?carry.claimKey:null,claimAt:same?carry.claimAt:0,claimAttempts:same?carry.claimAttempts:0,claims:same?carry.claims:0,refreshDay:same?carry.refreshDay:null,panelOpens:same?carry.panelOpens:0,autoEnables:same?carry.autoEnables:0,history:same?carry.history.slice(-30):[]};
+ const S={timer:null,reason:'waiting_window',lastError:'',ownedAuto:same?carry.ownedAuto:false,openKey:same?carry.openKey:null,enableKey:same?carry.enableKey:null,queueKey:same?carry.queueKey:null,queueAt:same?carry.queueAt:0,queueAttempts:same?carry.queueAttempts:0,claimKey:same?carry.claimKey:null,claimAt:same?carry.claimAt:0,claimAttempts:same?carry.claimAttempts:0,claimBackoff:0,claims:same?carry.claims:0,refreshDay:same?carry.refreshDay:null,panelOpens:same?carry.panelOpens:0,autoEnables:same?carry.autoEnables:0,history:same?carry.history.slice(-30):[]};
  const model=__captureESMFunction((__esmLocal1=(()=>W._Ba?._Xit?._nst?.inst)),"model"),rpc=__captureESMFunction((__esmLocal2=(()=>W._Ba?._Xit?._hst?.inst)),"rpc"),manager=__captureESMFunction((__esmLocal3=(()=>W._ft?._Y4n?.ins)),"manager");
  const owned=__captureESMFunction((__esmLocal4=(()=>!W.__KVPV_UNIVERSAL_HALTED&&String(W._Ba?._rJ?._O$?.ins?.actorId??'')===actor)),"owned");
  const formatter=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Ho_Chi_Minh',hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
@@ -71,10 +71,15 @@ __esmLocal8=note;
     S.claimKey=null;S.claimAt=0;S.claimAttempts=0;S.claims++;note('award_claim_acknowledged');return true;
    }
    if(Date.now()-S.claimAt<15000){S.reason='waiting_award_claim_ack';return true;}
-   if(S.claimAttempts>=3){S.reason='award_claim_retry_limit';return true;}
+   if(S.claimAttempts>=3){
+    // Do not let one unacknowledged claim block matching/auto-enable forever.
+    S.claimKey=null;S.claimAt=0;S.claimAttempts=0;S.claimBackoff=Date.now()+15000;
+    S.reason='award_claim_retry_limit_backoff';return false;
+   }
   }else{
    const index=Array.isArray(states)?states.findIndex((state)=>Number(state?.[1])===1):-1;
    if(index<0)return false;
+   if(Date.now()<Number(S.claimBackoff||0))return false;
    S.claimKey=d.day+'/'+index;S.claimAttempts=0;
   }
   const index=Number(S.claimKey.split('/').pop()),claimRpc=rpc();
@@ -91,7 +96,10 @@ __esmLocal9=disableAuto;
   if(!owned()){S.reason='actor_changed';return;}
   const d=data(),daily=__getKVPV0(),q=daily?.quickState?.();
   if(daily?.config?.enableTienTonAuto===false||q?.running===false||NS.events?.config?.enabled===false){disableAuto();S.reason='daily_or_event_disabled';return;}
-  if(S.refreshDay!==d.day&&typeof rpc()?.getTti==='function'){S.refreshDay=d.day;rpc().getTti();note('native_info_requested');return;}
+  if(S.refreshDay!==d.day){
+   S.claimKey=null;S.claimAt=0;S.claimAttempts=0;S.claimBackoff=0;
+   if(typeof rpc()?.getTti==='function'){S.refreshDay=d.day;rpc().getTti();note('native_info_requested');return;}
+  }
   if(claimReadyAward(d))return;
   if(!d.withinHours){disableAuto();S.reason='outside_1930_1945';return;}
   if(!d.open){disableAuto();S.reason='waiting_server_open';return;}

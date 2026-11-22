@@ -83,7 +83,7 @@ export function initialize(){
 
     pending:carry?.actor===actor?carry.pending:null,mode:carry?.actor===actor?carry.mode:'adaptive',
 
-    nextOpen:0,requests:carry?.actor===actor?carry.requests:0,autoOwned:false};
+    nextOpen:0,nextSummon:0,requests:carry?.actor===actor?carry.requests:0,autoOwned:false};
 
   const model=__captureESMFunction((__esmLocal1=(()=>W._Ba?._F_t?._E_t?.ins)),"model");
 
@@ -189,7 +189,13 @@ __esmLocal13=panel;
 
       if(common()&&S.pending.entered){S.pending=null;S.reason='returned_from_boss';}
 
-      else {S.reason=Date.now()-S.pending.at>30000?'waiting_summon_ack_no_retry':'waiting_summon_entry';return;}
+      else if(Date.now()-S.pending.at>30000){
+        // ACK never arrived (ticket consumed but scene entry rejected, or another
+        // activity took over). Drop the lock and lease instead of blocking forever.
+        S.pending=null;S.nextSummon=Date.now()+5000;disableAuto();release();
+        S.reason='summon_entry_timeout_no_retry';return;
+      }
+      else {S.reason='waiting_summon_entry';return;}
 
     }
 
@@ -198,6 +204,8 @@ __esmLocal13=panel;
     if(__getKVPV6()?.blocks?.('summon_boss')){disableAuto();release();S.reason='priority_quest';return;}
 
     if(!t.normal&&!t.epic){disableAuto();release();S.reason='tickets_exhausted';return;}
+
+    if(Date.now()<S.nextSummon){S.reason='summon_backoff';return;}
 
     if(!reserve()){S.reason='scene_reserved';return;}
 

@@ -146,13 +146,12 @@ __esmLocal8=attach;
 
       }
 
-      S.sent.add(key);while(S.sent.size>500)S.sent.delete(S.sent.values().next().value);
-
       S.busy=true;S.lastItem={id,uid:String(uid),count};S.requests++;S.reason='native_use_requested';note('USE-REQUEST',S.lastItem);
 
-      
-
+      // Mark as sent only after the native call succeeds. A throw means the
+      // request was never delivered and the item must remain eligible.
       popup._M_0();
+      S.sent.add(key);while(S.sent.size>500)S.sent.delete(S.sent.values().next().value);
 
     }catch(e){S.lastError=String(e?.message||e);S.reason='error';}
 

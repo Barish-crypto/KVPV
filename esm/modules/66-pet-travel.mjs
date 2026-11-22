@@ -68,7 +68,15 @@ function tick(){try{
 
 if(!own()||!m()||!r())return;const ids=W._ft?._vZ?.ins?.ids;if(!Array.isArray(ids))return;
 
-for(const [id,p]of S.pending){const row=m().getPetInfos?.(id);if(row&&((p.kind==='start'&&row[3]===1&&Number(row[4])>p.end)||(p.kind==='claim'&&row[3]===0))){S.pending.delete(id);S.confirmed++;}else if(Date.now()-p.at>=10000)query(id,'pending/'+id+'/'+p.at);}
+for(const [id,p]of S.pending){
+ const row=m().getPetInfos?.(id);
+ if(row&&((p.kind==='start'&&row[3]===1&&Number(row[4])>p.end)||(p.kind==='claim'&&row[3]===0))){S.pending.delete(id);S.confirmed++;continue;}
+ const age=Date.now()-p.at;
+ if(age>=30000){S.pending.delete(id);S.reason='pending_timeout_no_retry';continue;}
+ // Bucket the retry key by 10s so a lost query can be re-issued later instead
+ // of being permanently blocked by a one-shot key.
+ if(age>=10000)query(id,'pending/'+id+'/'+Math.floor(age/10000));
+}
 
 if(!safe()){S.reason='yield_user_or_disabled_daily';return;}if(Date.now()-S.last<1500)return;
 

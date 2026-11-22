@@ -66,7 +66,7 @@ export function initialize(){
 
   const S={enabled:same?carry.enabled:true,timer:null,lease:false,stageAuto:null,
 
-    pending:same?carry.pending:null,attempted:same?carry.attempted:null,reason:'waiting',lastError:'',requests:same?carry.requests:0};
+    pending:same?carry.pending:null,attempted:same?carry.attempted:null,nextAttempt:0,reason:'waiting',lastError:'',requests:same?carry.requests:0};
 
   const model=__captureESMFunction((__esmLocal1=(()=>W._Ba?._IH?._ZY?.inst)),"model"),arb=__captureESMFunction((__esmLocal2=(()=>W.KVPV?.core?.scene)),"arb");
 
@@ -141,9 +141,16 @@ __esmLocal7=reserve;
 
       else if(common()&&S.pending.entered){S.pending=null;release();S.reason='floor_not_passed';return;}
 
-      else {S.reason=Date.now()-S.pending.at>25000?'waiting_entry_ack_no_retry':'entering';
-
-        if(Date.now()-S.pending.at>25000)release();else if(S.lease)arb()?.renew?.('combat');return;}
+      else if(Date.now()-S.pending.at>25000){
+        // Entry ACK never arrived. Clear both locks so this floor can be retried
+        // after a cooldown instead of blocking progression forever.
+        const floorPending=S.pending.floor;
+        S.pending=null;
+        if(S.attempted===floorPending)S.attempted=null;
+        S.nextAttempt=Date.now()+5000;release();
+        S.reason='entry_ack_timeout_no_retry';return;
+      }
+      else {S.reason='entering';if(S.lease)arb()?.renew?.('combat');return;}
 
     }
 
@@ -160,6 +167,8 @@ __esmLocal7=reserve;
     if(Number(cfg[0])!==floor){S.reason='invalid_floor_config';return;}
 
     if(S.attempted===floor){release();S.reason='floor_already_attempted';return;}
+
+    if(Date.now()<S.nextAttempt){S.reason='entry_backoff';return;}
 
     const rpc=W._Ba?._sst?._Cht?.inst;
 

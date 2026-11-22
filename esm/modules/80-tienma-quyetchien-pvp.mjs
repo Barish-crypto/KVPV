@@ -140,7 +140,9 @@ __esmLocal15=restoreMove;
 
 function applyMove(self){const mover=comp(self,'_zet');if(!mover||!Number.isFinite(Number(mover.speed))||Number(mover.speed)<=0){restoreMove();return false;}
  const shared=W.KVPV_EXPERIMENTAL_BOOST?.status?.();
- if(shared?.active===true&&shared.movementApplied===true){restoreMove();return false;}
+ // Return true when another owner already applied the boost, matching the
+ // combat engine/Tula PvP contract: true = movement handled, false = no boost.
+ if(shared?.active===true&&shared.movementApplied===true){restoreMove();return true;}
  if(MOVE.obj!==mover){restoreMove();MOVE.obj=mover;MOVE.base=Number(mover.speed);MOVE.applied=MOVE.base*C.moveFactor;}
  else if(mover.speed!==MOVE.applied){MOVE.base=Number(mover.speed);MOVE.applied=MOVE.base*C.moveFactor;}
  mover.speed=MOVE.applied;S.moveBase=MOVE.base;S.moveApplied=MOVE.applied;return true;}

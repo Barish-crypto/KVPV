@@ -40,7 +40,7 @@ export function initialize(){
 
 'use strict';const W=window,old=__getKVPV1(),c=old?._handoff?.();old?.stop?.();const actor=String(W.__KVPV_OWN_ACTOR_ID||''),same=c?.actor===actor;
 
-const S={timer:null,pending:new Map(same?c.pending:[]),sent:new Set(same?c.sent:[]),confirmed:same?c.confirmed:0,requests:same?c.requests:0,queried:false,last:-Infinity,reason:'waiting_model',error:''};
+const S={timer:null,pending:new Map(same?c.pending:[]),sent:new Set(same?c.sent:[]),confirmed:same?c.confirmed:0,requests:same?c.requests:0,lastQueryAt:0,last:-Infinity,reason:'waiting_model',error:''};
 
 const ns=__captureESMFunction((__esmLocal1=(()=>W._Ba?.__1?.sea_contue_login)),"ns"),m=__captureESMFunction((__esmLocal2=(()=>ns()?._k1?.instance)),"m"),r=__captureESMFunction((__esmLocal3=(()=>W._Ba?._IY?._WRt?.ins)),"r");
 
@@ -56,9 +56,14 @@ if(__getKVPV0()?.quickState?.()?.running!==true||Date.now()<Number(W.__KVPV_USER
 
 if(Date.now()-S.last<2000)return;
 
-if(!S.queried&&typeof r().getFestivalContinuityLoginInfo==='function'){S.queried=true;S.last=Date.now();r().getFestivalContinuityLoginInfo();S.reason='querying_login_state';return;}
-
 const maps=[ns()?.FitActIdToDatas,ns()?.FitActIdToDatasHQ],acts=[...new Set(maps.flatMap(__captureESMFunction((__esmLocal6=(x=>Object.keys(x??{}))),"")).map(Number))],time=Number(W._Sa?.svrTime);
+
+// A dropped initial query used to leave the module blind all session.
+// Re-query at a bounded interval until the native model actually has state rows.
+const hasState=acts.some(act=>Array.isArray(m().getStateList?.(act))&&m().getStateList(act).length>0);
+if(!hasState&&Date.now()-Number(S.lastQueryAt||0)>=30000&&typeof r().getFestivalContinuityLoginInfo==='function'){
+ S.lastQueryAt=Date.now();S.last=Date.now();r().getFestivalContinuityLoginInfo();S.reason='querying_login_state';return;
+}
 
 for(const act of acts){const end=Number(m().getEndTime?.(act));if(W._Ba?._IY?._BY?.ins?.getActIsOpen?.(act)!==true||!Number.isFinite(time)||!Number.isFinite(end)||end<=time)continue;
 

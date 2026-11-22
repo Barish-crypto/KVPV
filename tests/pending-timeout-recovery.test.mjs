@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const root = path.resolve(import.meta.dirname, '..');
+const read = rel => fs.readFileSync(path.join(root, rel), 'utf8');
+
+// These modules had pending locks that were never cleared on ACK timeout,
+// permanently blocking their feature. Guard the timeout recovery branches.
+test('summon boss clears pending lock and lease on entry ACK timeout', () => {
+  const source = read('esm/modules/24-summon-boss.mjs');
+  assert.match(source, /Date\.now\(\)-S\.pending\.at>30000/);
+  assert.match(source, /S\.pending=null;S\.nextSummon=Date\.now\(\)\+5000;disableAuto\(\);release\(\);/);
+  assert.match(source, /if\(Date\.now\(\)<S\.nextSummon\)\{S\.reason='summon_backoff';return;\}/);
+});
+
+test('rune boss clears pending and attempted on entry ACK timeout', () => {
+  const source = read('esm/modules/25-rune-boss.mjs');
+  assert.match(source, /Date\.now\(\)-S\.pending\.at>25000/);
+  assert.match(source, /if\(S\.attempted===floorPending\)S\.attempted=null;/);
+  assert.match(source, /S\.nextAttempt=Date\.now\(\)\+5000;release\(\);/);
+  assert.match(source, /if\(Date\.now\(\)<S\.nextAttempt\)\{S\.reason='entry_backoff';return;\}/);
+});
+
+test('guild boss acquires the scene lease before disabling automation', () => {
+  const source = read('esm/modules/48-guild-boss.mjs');
+  const hold = source.slice(source.indexOf('function hold()'), source.indexOf('__esmLocal10=hold'));
+  const acquireAt = hold.indexOf("scene()?.acquire?.('combat'");
+  const stopAt = hold.indexOf("__getKVPV4()?.stop?.(");
+  assert.ok(acquireAt >= 0 && stopAt > acquireAt, 'lease must be acquired before stopping automation');
+  assert.match(source, /if\(!hold\(\)\)\{S\.reason='combat_scene_lease_denied';return;\}/);
+});
+
+test('tien ton award retry limit resets instead of blocking forever', () => {
+  const source = read('esm/modules/74-tien-ton-native-auto.mjs');
+  assert.match(source, /S\.claimKey=null;S\.claimAt=0;S\.claimAttempts=0;S\.claimBackoff=Date\.now\(\)\+15000;/);
+  assert.match(source, /award_claim_retry_limit_backoff';return false;/);
+  assert.match(source, /if\(S\.refreshDay!==d\.day\)\{\s*S\.claimKey=null/);
+});
+
+test('pet travel retries lost queries with a bounded timeout', () => {
+  const source = read('esm/modules/66-pet-travel.mjs');
+  assert.match(source, /if\(age>=30000\)\{S\.pending\.delete\(id\);S\.reason='pending_timeout_no_retry';continue;\}/);
+  assert.match(source, /query\(id,'pending\/'\+id\+'\/'\+Math\.floor\(age\/10000\)\)/);
+});
+
+test('login streak re-queries until native state is available', () => {
+  const source = read('esm/modules/67-login-streak.mjs');
+  assert.ok(!source.includes('S.queried'), 'one-shot queried flag must be removed');
+  assert.match(source, /Date\.now\(\)-Number\(S\.lastQueryAt\|\|0\)>=30000/);
+  assert.match(source, /hasState=acts\.some\(/);
+});
+
+test('quick-use marks key sent only after native call succeeds', () => {
+  const source = read('esm/modules/21-quick-use.mjs');
+  const callAt = source.indexOf('popup._M_0();');
+  const sentAt = source.indexOf('S.sent.add(key);while', callAt);
+  assert.ok(callAt >= 0 && sentAt > callAt, 'sent marker must follow the native call');
+});
+
+test('mathan rage uses bounded ACK retry and no console.table in status', () => {
+  const source = read('esm/modules/79-mathan-rage.mjs');
+  assert.ok(!source.includes('console.table'), 'status() must not spam console');
+  assert.match(source, /S\.failures>=3/);
+  assert.match(source, /S\.nextRetryAt=Date\.now\(\)\+Math\.min\(30000,2000\*S\.failures\)/);
+  assert.match(source, /if\(W\.KVPV_MATHAN_RAGE===api\)delete W\.KVPV_MATHAN_RAGE;/);
+});
