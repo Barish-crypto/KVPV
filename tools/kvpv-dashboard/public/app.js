@@ -11,6 +11,7 @@ let applyTimer = null;
 let applyingModules = false;
 let refreshing = false;
 let applyAgain = false;
+let lastApplyFailed = false;
 let changeVersion = 0;
 const redDotDispatcherFile = '01-red-dot-module.js';
 
@@ -71,11 +72,8 @@ function collectModules() {
 
 function updateApplyButton() {
   const report = selectedReport();
-  const saved = report?.controlProfile || {};
-  const modulesChanged = report && !sameModules(collectModules(), saved.modules || {});
-  const redDotsChanged = report && draftActorRef === report.actorRef && draftRedDots &&
-    !sameRedDots(draftRedDots, saved.redDots || {});
-  $('save-modules').disabled = applyingModules || !report || !report.online || (!modulesChanged && !redDotsChanged);
+  // Changes auto-apply. Keep the button as a retry affordance after a failed POST only.
+  $('save-modules').disabled = applyingModules || !report || !report.online || !lastApplyFailed;
 }
 
 function scheduleApplyModules() {
@@ -218,6 +216,8 @@ function renderModules() {
     .map(details => details.dataset.moduleGroupDetails));
   const openRedDotGroups = new Set([...redDotList.querySelectorAll('[data-red-dot-group-details][open]')]
     .map(details => details.dataset.redDotGroupDetails));
+  const redDotScrollTop = redDotList.scrollTop;
+  const moduleScrollTop = list.scrollTop;
   list.replaceChildren();
   redDotList.replaceChildren();
 
@@ -236,6 +236,10 @@ function renderModules() {
     empty.className = 'empty-state';
     empty.textContent = 'Mở tab game và bật đồng bộ để hiện nhân vật.';
     list.append(empty);
+    const redEmpty = document.createElement('p');
+    redEmpty.className = 'empty-state';
+    redEmpty.textContent = 'Chưa có dữ liệu red-dot cho nhân vật này.';
+    redDotList.append(redEmpty);
     return;
   }
 
@@ -245,13 +249,13 @@ function renderModules() {
     !(currentData.moduleCatalog || []).some(module => module.file !== redDotDispatcherFile);
   const saved = report.controlProfile?.modules || {};
   const savedRedDots = report.controlProfile?.redDots || { groups: {}, ids: {} };
-  if (!report.online) {
+  if (!report.online || report.ageMs > 30000) {
     const stale = document.createElement('p');
     stale.className = 'empty-state';
-    stale.textContent = report.online
-      ? `Tab game vẫn kết nối, nhưng danh sách đang giữ dữ liệu nhận ${Math.round(report.ageMs / 1000)} giây trước.`
-      : `Đang giữ danh sách đã nhận ${Math.round(report.ageMs / 1000)} giây trước. Tab game ngoại tuyến nên danh sách chỉ đọc.`;
-    redDotList.append(stale);
+    stale.textContent = !report.online
+      ? `Đang giữ danh sách đã nhận ${Math.round(report.ageMs / 1000)} giây trước. Tab game ngoại tuyến nên danh sách chỉ đọc.`
+      : `Tab game vẫn kết nối, nhưng dữ liệu đã ${Math.round(report.ageMs / 1000)} giây chưa làm mới.`;
+    list.append(stale);
   }
   const values = draftActorRef === report.actorRef && draftModules
     ? draftModules
@@ -458,6 +462,8 @@ function renderModules() {
   $('character-status').title = status.detail;
   applyFilters();
   updateApplyButton();
+  list.scrollTop = moduleScrollTop;
+  redDotList.scrollTop = redDotScrollTop;
 }
 
 function updateRedDotGroupCheckbox(groupName) {
@@ -531,6 +537,61 @@ function enableAllRedDots() {
   scheduleApplyModules();
 }
 
+function renderBuildBanner(data) {
+  const banner = $('build-banner');
+  const build = data.build || {};
+  const problems = [];
+  if (build.ok === false) problems.push(String(build.error || 'Build không hợp lệ'));
+  if (build.controlSchemaReady === false) problems.push('Chưa có control schema trong bundle');
+  if (build.controlProfileVersionReady === false) problems.push('Chưa có control profile version trong bundle');
+  banner.hidden = problems.length === 0;
+  if (!problems.length) return;
+  $('build-banner-title').textContent = 'Build chưa sẵn sàng · chạy npm run build';
+  $('build-banner-detail').textContent = problems.join(' · ');
+}
+
+function renderCombatPanel(report) {
+  const panel = $('combat-panel');
+  const combat = report?.combat || {};
+  const hasData = !!report && (combat.state || combat.reason || combat.activeController || combat.targetName);
+  panel.hidden = !hasData;
+  if (!hasData) return;
+
+  $('combat-state').textContent = combat.state || '—';
+  const hp = Array.isArray(combat.targetHP) ? combat.targetHP.filter(Number.isFinite) : [];
+  $('combat-controller').textContent = combat.activeController || '—';
+  $('combat-target').textContent = combat.targetName || (combat.targetType != null ? `Loại ${combat.targetType}` : '—');
+  $('combat-hp').textContent = hp.length >= 2 ? `${Math.max(0, Math.round(hp[0]))}/${Math.round(hp[1])}` : '—';
+  $('combat-distance').textContent = combat.distance != null ? `${Math.round(combat.distance)}` : '—';
+  $('combat-reason').textContent = combat.hitReason || combat.reason || '—';
+  $('combat-timer').textContent = combat.timerActive === true
+    ? `hoạt động${combat.tickAgeMs != null ? ` · tick ${Math.round(combat.tickAgeMs)}ms` : ''}`
+    : (combat.timerActive === false ? 'tắt' : '—');
+
+  const knb = report.allowKNB === true;
+  const inspire = report.dailyTrial?.knbInspireAllowed === true;
+  const knbLine = $('knb-status');
+  knbLine.textContent = knb || inspire
+    ? 'Chính sách KNB: ĐANG BẬT (kiểm tra lại cấu hình)'
+    : 'Chính sách KNB: tắt · không tự tiêu KNB';
+  knbLine.classList.toggle('is-warning', knb || inspire);
+
+  const combo = report.comboPolicy;
+  const comboLine = $('combo-status');
+  if (combo?.error) {
+    comboLine.textContent = `Combo: lỗi đọc trạng thái (${combo.error})`;
+  } else if (combo && Array.isArray(combo.basicOrder) && combo.basicOrder.length) {
+    comboLine.textContent = `Combo: ${combo.basicOrder.join(' → ')} · nhịp ${combo.cadence ?? 3}:1 · chỉ skill sẵn ${combo.useReadyRowsOnly ? 'có' : 'không'}`;
+  } else {
+    comboLine.textContent = 'Combo: chưa có dữ liệu (cần cập nhật bundle)';
+  }
+
+  const detail = combat.error || (combat.stall ? `Stall: ${combat.stall}` : '');
+  const detailEl = $('combat-detail');
+  detailEl.hidden = !detail;
+  detailEl.textContent = detail;
+}
+
 function render(data) {
   currentData = data;
   const reports = Array.isArray(data.reports) ? data.reports : [];
@@ -570,6 +631,8 @@ function render(data) {
     setStatus(`${onlineReports.length} nhân vật đang kết nối${staleOnlineCount ? ` · ${staleOnlineCount} chờ dữ liệu mới` : ''}${offlineCount ? ` · ${offlineCount} ngoại tuyến, giữ dữ liệu cuối` : ''}`);
   }
   lastConnectionSummary = connectionSummary;
+  renderBuildBanner(data);
+  renderCombatPanel(selectedReport());
   renderModules();
 }
 
@@ -590,11 +653,6 @@ async function refresh() {
     const data = await statusResponse.json();
     if (!statusResponse.ok || data.ok !== true) throw new Error(data.error || `HTTP ${statusResponse.status}`);
     render(data);
-    const reports = Array.isArray(data.reports) ? data.reports : [];
-    const connected = reports.filter(report => report.online);
-    const stale = connected.filter(report => report.ageMs > 30000).length;
-    const offline = reports.length - connected.length;
-    setStatus(`${health.project} · ${connected.length} kết nối${stale ? `, ${stale} dữ liệu cũ` : ''}${offline ? `, ${offline} ngoại tuyến` : ''}`);
   } catch (error) {
     setAppHealth(healthResponded ? 'online' : 'offline', healthResponded ? 'App hoạt động · lỗi dữ liệu' : 'App không phản hồi');
     setStatus(error.message || error, true);
@@ -664,9 +722,11 @@ async function applyModules() {
     } else {
       applyAgain = true;
     }
+    lastApplyFailed = false;
     setStatus('Đã gửi thay đổi tới nhân vật.');
     await refresh();
   } catch (error) {
+    lastApplyFailed = true;
     $('character-status').textContent = error.message || String(error);
     $('character-status').classList.add('is-error');
     setStatus(error.message || error, true);

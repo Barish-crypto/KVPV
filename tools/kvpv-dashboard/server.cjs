@@ -259,30 +259,6 @@ function readBuildStatus() {
   return buildCache.value;
 }
 
-function isProcessRunning(pid) {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return error.code === 'EPERM';
-  }
-}
-
-function readWatcherStatus() {
-  const pidPath = path.join(root, '.kvpv-live', 'watcher.pid');
-  try {
-    const stat = fs.lstatSync(pidPath);
-    if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 32) return { state: 'unknown' };
-    const text = fs.readFileSync(pidPath, 'utf8').trim();
-    if (!/^[1-9]\d{0,9}$/.test(text)) return { state: 'unknown' };
-    const pid = Number(text);
-    return { state: isProcessRunning(pid) ? 'running' : 'stale' };
-  } catch (error) {
-    if (error.code === 'ENOENT') return { state: 'not-running' };
-    return { state: 'unknown' };
-  }
-}
-
 function maskedActor(actor) {
   return actor.length > 6 ? `${actor.slice(0, 3)}…${actor.slice(-3)}` : '***';
 }
@@ -303,6 +279,9 @@ function summarizeReport(report, filename) {
   const entry = report.manualEntry && typeof report.manualEntry === 'object' ? report.manualEntry : {};
   const dailyTrial = report.dailyTrial && typeof report.dailyTrial === 'object' ? report.dailyTrial : {};
   const control = report.desktopControl && typeof report.desktopControl === 'object' ? report.desktopControl : {};
+  const combatRaw = report.combat && typeof report.combat === 'object' ? report.combat : {};
+  const comboRaw = report.comboPolicy && typeof report.comboPolicy === 'object' ? report.comboPolicy : null;
+  const stallRaw = report.combatStall && typeof report.combatStall === 'object' ? report.combatStall : {};
   const modulePresence = Array.isArray(report.modulePresence) ? report.modulePresence.slice(0, 300) : [];
   const redDotCatalog = Array.isArray(report.redDotCatalog) ? report.redDotCatalog.slice(0, 256)
     .filter(item => Number.isSafeInteger(item?.id) && item.id >= 0 &&
@@ -315,6 +294,37 @@ function summarizeReport(report, filename) {
     ? report.heartbeatAt
     : report.at;
   const heartbeatAgeMs = Math.max(0, now - heartbeatAt);
+  const num = (v, max = 1e12) => Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= max ? Number(v) : null;
+  const hp = Array.isArray(combatRaw.targetHP) ? combatRaw.targetHP.slice(0, 2).map(v => num(v)) : null;
+  const comboOrder = Array.isArray(comboRaw?.basicOrder)
+    ? comboRaw.basicOrder.slice(0, 5).map(Number).filter(id => Number.isSafeInteger(id) && id >= 8001 && id <= 8005)
+    : [];
+  const combat = {
+    state: String(combatRaw.state ?? '').slice(0, 40),
+    error: String(combatRaw.error ?? '').slice(0, 200),
+    activeController: String(combatRaw.activeController ?? '').slice(0, 40),
+    targetName: String(combatRaw.targetName ?? '').slice(0, 60),
+    targetHP: hp,
+    targetType: num(combatRaw.targetType, 100),
+    distance: num(combatRaw.distance),
+    hitReason: String(combatRaw.hitReason ?? '').slice(0, 80),
+    hitRunning: combatRaw.hitRunning === true,
+    documentFocused: typeof combatRaw.documentFocused === 'boolean' ? combatRaw.documentFocused : null,
+    tickAgeMs: num(combatRaw.tickAgeMs),
+    timerActive: combatRaw.timerActive === true,
+    timerRepairs: num(combatRaw.timerRepairs, 1e6),
+    attempts: num(combatRaw.attempts, 1e9),
+    dispatch: num(combatRaw.dispatch, 1e9),
+    reason: String(combatRaw.reason ?? '').slice(0, 80),
+    stall: String(stallRaw.diagnosis?.code ?? '').slice(0, 60)
+  };
+  const comboPolicy = comboRaw ? {
+    cadence: num(comboRaw.cadence, 8),
+    basicOrder: comboOrder,
+    useReadyRowsOnly: comboRaw.useReadyRowsOnly === true,
+    nativeCooldownPreserved: comboRaw.nativeCooldownPreserved === true,
+    error: String(comboRaw.error ?? '').slice(0, 200)
+  } : null;
 
   return {
     actor: maskedActor(actor),
@@ -338,8 +348,12 @@ function summarizeReport(report, filename) {
     },
     dailyTrial: {
       phase: String(dailyTrial.phase ?? '').slice(0, 40),
-      reason: String(dailyTrial.reason ?? '').slice(0, 100)
+      reason: String(dailyTrial.reason ?? '').slice(0, 100),
+      knbInspireAllowed: dailyTrial.knbInspireAllowed === true
     },
+    combat,
+    comboPolicy,
+    allowKNB: report.allowKNB === true,
     redDots: {
       active: activeDots.length,
       automatic: activeDots.filter(dot => dot.automatic === true).length,
@@ -347,7 +361,7 @@ function summarizeReport(report, filename) {
     },
     redDotCatalog,
     missingExecutors: Array.isArray(report.missing) ? Math.min(report.missing.length, 80) : 0,
-    modules: modulePresence.filter(module => module?.present === true).length,
+    modules: modulePresence.filter(module => Array.isArray(module?.present) && module.present.length > 0).length,
     desktopControl: {
       reason: String(control.reason ?? '').slice(0, 80),
       lastError: String(control.lastError ?? '').slice(0, 1200),
@@ -394,8 +408,16 @@ function readDiagnostics() {
 }
 
 function readManagedProfiles() {
-  const doc = readControlDocument(root);
-  return Object.entries(doc.actors).map(([actor, profile]) => ({
+  let doc;
+  try {
+    doc = readControlDocument(root);
+  } catch (error) {
+    // A corrupt control profile must degrade to "no managed profiles" instead
+    // of taking down the whole status endpoint. The next write will replace it.
+    console.error('[dashboard] cannot read control profiles:', error?.message || error);
+    return [];
+  }
+  return Object.entries(doc.actors || {}).map(([actor, profile]) => ({
     actorRef: actorReference(actor),
     revision: profile.revision,
     modules: profile.modules || {},
@@ -410,7 +432,10 @@ function getModuleCatalog() {
     api: Array.isArray(api) ? api.join(', ') : api,
     group: moduleGroups[file] || 'Khác',
     label: moduleLabels[file] || file.replace(/^\d+-/, '').replace(/\.js$/, '').replace(/[-_]+/g, ' ')
-  })).sort((left, right) => groupOrder.indexOf(left.group) - groupOrder.indexOf(right.group));
+  })).sort((left, right) =>
+    (groupOrder.indexOf(left.group) - groupOrder.indexOf(right.group)) ||
+    left.label.localeCompare(right.label, 'vi') ||
+    left.file.localeCompare(right.file));
 }
 
 function readControlBody(request) {
@@ -536,7 +561,6 @@ function readStatus() {
     ok: true,
     at: Date.now(),
     build: readBuildStatus(),
-    watcher: readWatcherStatus(),
     sync: connected > 0 ? 'connected' : 'disconnected',
     connectedAccounts: connected,
     reports,
@@ -609,7 +633,7 @@ const server = http.createServer((request, response) => {
       'Content-Type': file[1],
       'Cache-Control': 'no-store',
       'X-Content-Type-Options': 'nosniff',
-      'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+      'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; frame-src 'none'; form-action 'none'"
     });
     response.end(body);
   } catch (error) {
@@ -622,7 +646,12 @@ server.on('error', error => {
   process.exitCode = 1;
 });
 
-server.listen(port, host, () => {
-  console.log(`KVPV dashboard: http://${host}:${port}`);
-  console.log('Read-only local status; stop with Ctrl+C.');
-});
+// Export pure helpers for tests without auto-starting a server in test runs.
+if (require.main === module) {
+  server.listen(port, host, () => {
+    console.log(`KVPV dashboard: http://${host}:${port}`);
+    console.log('Read-only local status; stop with Ctrl+C.');
+  });
+} else {
+  module.exports = { summarizeReport, maskedActor, actorReference, getModuleCatalog };
+}

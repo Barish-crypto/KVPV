@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <title>KVPV · Bảng điều khiển</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%238b6cf0'/%3E%3Ctext x='16' y='23' text-anchor='middle' font-family='sans-serif' font-size='20' font-weight='700' fill='white'%3EK%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="/styles.css">
   <script src="/app.js" defer></script>
 </head>
@@ -21,10 +22,33 @@
 
     <section class="intro">
       <div>
-        <p class="eyebrow">NHÂN VẬT ĐANG KẾT NỐI</p>
+        <p class="eyebrow">NHÂN VẬT (kể cả ngoại tuyến)</p>
         <h1>Quản lý <span>module</span></h1>
       </div>
       <span class="updated"><span class="pulse" aria-hidden="true"></span><span id="last-updated">Đang tải…</span></span>
+    </section>
+
+    <section id="build-banner" class="build-banner" hidden>
+      <strong id="build-banner-title">Build chưa sẵn sàng</strong>
+      <span id="build-banner-detail"></span>
+    </section>
+
+    <section id="combat-panel" class="info-panel" aria-label="Trạng thái đánh nhau" hidden>
+      <div class="info-panel-head">
+        <h2>Chiến đấu &amp; combo</h2>
+        <span id="combat-state" class="info-badge">—</span>
+      </div>
+      <p id="knb-status" class="policy-line">Chính sách KNB: đang kiểm tra…</p>
+      <p id="combo-status" class="policy-line">Combo: đang kiểm tra…</p>
+      <dl class="combat-grid">
+        <div><dt>Điều khiển</dt><dd id="combat-controller">—</dd></div>
+        <div><dt>Mục tiêu</dt><dd id="combat-target">—</dd></div>
+        <div><dt>HP</dt><dd id="combat-hp">—</dd></div>
+        <div><dt>Khoảng cách</dt><dd id="combat-distance">—</dd></div>
+        <div><dt>Lý do</dt><dd id="combat-reason">—</dd></div>
+        <div><dt>Timer</dt><dd id="combat-timer">—</dd></div>
+      </dl>
+      <p id="combat-detail" class="status-detail" hidden></p>
     </section>
 
     <section class="control-panel" aria-label="Module nhân vật">
@@ -36,7 +60,7 @@
       </div>
       <div class="module-toolbar">
         <span id="character-status" class="control-status">Chưa có nhân vật kết nối</span>
-        <button id="save-modules" class="save-modules" type="button" disabled>Áp dụng ngay</button>
+        <button id="save-modules" class="save-modules" type="button" disabled>Thử lại</button>
       </div>
       <div class="filter-toolbar">
         <input id="module-filter" type="search" placeholder="Tìm module…" aria-label="Tìm module">
@@ -66,7 +90,7 @@
     </section>
 
     <footer>
-      <span>Chỉ hiện nhân vật đang kết nối</span>
+      <span>Hiện cả nhân vật ngoại tuyến với dữ liệu lần cuối</span>
       <span id="footer-status">Đang kết nối…</span>
     </footer>
   </main>

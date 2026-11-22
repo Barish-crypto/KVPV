@@ -14,7 +14,9 @@ Open `http://127.0.0.1:4177` in a browser. Press `Ctrl+C` in the terminal to sto
 
 The server binds only to `127.0.0.1`. Character IDs are masked; the browser receives a temporary opaque reference instead of the full ID. Module settings are saved per character and relayed to the matching game tab by the browser extension/native host. Checkbox changes are saved automatically and applied on the next extension relay cycle; an offline character's profile is applied when it syncs again.
 
-The page checks dashboard health and refreshes connection reports every five seconds. The header indicates whether the local app responds; the footer distinguishes connected, stale, and offline character reports.
+The page checks dashboard health and refreshes connection reports every five seconds. The header indicates whether the local app responds; the footer distinguishes connected, stale, and offline character reports. The list includes offline characters with their last received data, marked as read-only.
+
+A read-only "Chiến đấu & combo" panel shows the active combat controller, target, target HP, distance, current reason and timer health. It also shows the live KNB policy (`KVPV_SPENDING_POLICY.allowKNB` and daily-trial KNB inspire) and the strongest-combo policy (basic skill order, 3:1 cadence, ready-row-only selection) from `KVPV_COMBO_POLICY`. A build-health banner appears when the loaded bundle lacks the current control schema or profile version. "Thử lại" is enabled only after a failed apply; ordinary checkbox changes send automatically after a short debounce.
 
 The standalone local CDP watcher has been removed. The dashboard does not open or manage browser windows; keep the browser extension connected to relay profile changes.
 

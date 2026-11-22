@@ -81,6 +81,19 @@ h1 span { color: var(--purple); }
 .red-dot-group-heading input { width: 15px; height: 15px; margin: 0; accent-color: var(--purple); cursor: pointer; }
 .red-dot-group-items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 6px; }
 .red-dot-row { min-height: 36px; padding: 7px 9px; font-size: 10px; }
+.build-banner { display: flex; align-items: baseline; gap: 10px; margin: -6px 0 14px; padding: 10px 12px; border: 1px solid #7a5b2a; border-radius: 8px; background: #2a2113; color: #ffd48a; font-size: 11px; }
+.build-banner strong { color: #ffdf9e; }
+.info-panel { margin: 0 0 14px; padding: 14px; border: 1px solid var(--line); border-radius: 9px; background: #101219; }
+.info-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.info-panel-head h2 { margin: 0; color: var(--purple); font-size: 12px; font-weight: 700; }
+.info-badge { padding: 3px 8px; border: 1px solid #343747; border-radius: 999px; background: #171a24; color: var(--muted); font: 9px Consolas, monospace; }
+.policy-line { margin: 4px 0; color: var(--muted); font-size: 10px; line-height: 1.5; }
+.policy-line.is-warning { color: #ffb26b; }
+.combat-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 18px; margin: 12px 0 0; }
+.combat-grid > div { min-width: 0; }
+.combat-grid dt { color: #777b8b; font-size: 9px; text-transform: uppercase; letter-spacing: .04em; }
+.combat-grid dd { margin: 2px 0 0; color: var(--text); font-size: 11px; overflow-wrap: anywhere; }
+.status-detail { margin: 10px 0 0; padding-top: 8px; border-top: 1px solid #ffffff10; color: var(--red); font-size: 10px; line-height: 1.5; overflow-wrap: anywhere; white-space: normal; }
 [hidden] { display: none !important; }
 .empty-state { grid-column: 1 / -1; margin: 0; padding: 28px 12px; color: var(--muted); text-align: center; font-size: 11px; }
 footer { display: flex; justify-content: space-between; gap: 12px; margin: 17px 0 25px; padding-top: 11px; border-top: 1px solid #ffffff10; color: #777b8b; font: 9px Consolas, monospace; }
@@ -94,4 +107,6 @@ footer { display: flex; justify-content: space-between; gap: 12px; margin: 17px 
   .intro { align-items: flex-start; flex-direction: column; }
   .filter-toolbar { align-items: flex-start; flex-direction: column; gap: 8px; }
   .filter-toolbar > input { width: 100%; }
+  .combat-grid { grid-template-columns: 1fr; }
+  .build-banner { align-items: flex-start; flex-direction: column; gap: 4px; }
 }
