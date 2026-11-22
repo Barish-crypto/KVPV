@@ -40,7 +40,8 @@ export function initialize(){
  
 (__captureESMFunction((__esmLocal0=(()=>{'use strict';
 const W=window, actor=String(W.__KVPV_OWN_ACTOR_ID||''),old=__getKVPV1(),carry=old?._handoff?.();
-old?.stop?.();const S={enabled:carry?.actor===actor?carry.enabled!==false:true,timer:null,key:carry?.actor===actor?carry.key:'',attempts:carry?.actor===actor?carry.attempts:0,reason:'waiting',error:''};
+old?.stop?.();const S={enabled:carry?.actor===actor?carry.enabled!==false:true,timer:null,key:carry?.actor===actor?carry.key:'',attempts:carry?.actor===actor?carry.attempts:0,nextRetry:0,reason:'waiting',error:''};
+const MAX_ATTEMPTS=3;
 const owned=__captureESMFunction((__esmLocal1=(()=>!!actor&&String(W._Ba?._rJ?._O$?.ins?.actorId??'')===actor&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
 const map=__captureESMFunction((__esmLocal2=(()=>Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]))),"map");
 const calendar=__captureESMFunction((__esmLocal3=(()=>__getKVPV0()?.lichData?.())),"calendar");
@@ -51,7 +52,9 @@ function tick(){if(!S.enabled||!owned())return;
   if(![4,5,6].includes(weekday)||minute<1200||minute>=1230){S.reason='outside_window';return;}
   const key=parts.year+'-'+parts.month+'-'+parts.day;
   if(map()===2411||map()===2412){S.reason='inside_event';return;}
-  if(S.key===key){S.reason='entry_requested_once';return;}
+  if(S.key!==key){S.key=key;S.attempts=0;S.nextRetry=0;}
+  if(S.attempts>=MAX_ATTEMPTS){S.reason='entry_retry_limit';return;}
+  if(Date.now()<S.nextRetry){S.reason='entry_backoff';return;}
   const event=calendar()?.active?.find(__captureESMFunction((__esmLocal6=(e=>e?.key==='diet_tho_hao')),""));
   if(!event){S.reason='waiting_event_calendar';return;}
   const state=Number(W._Ba?._$d?._oet?.ins?.state);
@@ -64,8 +67,9 @@ function tick(){if(!S.enabled||!owned())return;
   const rpc=W._Ba?._sst?._Cht?.inst;
   if(typeof rpc?.rqEtScene!=='function'){S.reason='native_entry_missing';return;}
   S.key=key;S.attempts++;S.reason='native_entry_requested';
-  rpc.rqEtScene(scene,1);
- }catch(e){S.error=String(e?.message||e);S.reason='uncertain_no_retry';}
+  S.nextRetry=Date.now()+Math.min(30000,15000*S.attempts);
+  try{rpc.rqEtScene(scene,1);}catch(e){S.error=String(e?.message||e);S.reason='entry_error_will_retry';}
+ }catch(e){S.error=String(e?.message||e);S.reason='error_no_retry';}
 }
 __esmLocal4=tick;
 
@@ -75,10 +79,10 @@ __esmLocal7=stop;
 function start(){S.enabled=true;if(S.timer===null)S.timer=(__getKVPV3()?.timers?.setInterval??W.setInterval)?.(tick,1000);tick();return status();}
 __esmLocal8=start;
 
-function status(){return {enabled:S.enabled,reason:S.reason,attempts:S.attempts,pendingEventDay:S.key,inside:[2411,2412].includes(map()),error:S.error};}
+function status(){return {enabled:S.enabled,reason:S.reason,attempts:S.attempts,maxAttempts:MAX_ATTEMPTS,nextRetryInMs:Math.max(0,S.nextRetry-Date.now()),pendingEventDay:S.key,inside:[2411,2412].includes(map()),error:S.error};}
 __esmLocal9=status;
 
-W.KVPV_DIET_THO_HAO_AUTO=Object.freeze({start,stop,sync:tick,status,_handoff:__captureESMFunction((__esmLocal10=(()=>({actor,enabled:S.enabled,key:S.key,attempts:S.attempts}))),"_handoff")});
+W.KVPV_DIET_THO_HAO_AUTO=Object.freeze({start,stop,sync:tick,status,_handoff:__captureESMFunction((__esmLocal10=(()=>({actor,enabled:S.enabled,key:S.key,attempts:S.attempts,nextRetry:S.nextRetry}))),"_handoff")});
 if(owned()&&S.enabled)start();
 })),""))();
 

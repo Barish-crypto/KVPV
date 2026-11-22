@@ -59,6 +59,22 @@ test('quick-use marks key sent only after native call succeeds', () => {
   assert.ok(callAt >= 0 && sentAt > callAt, 'sent marker must follow the native call');
 });
 
+test('diet tho hao retries bounded instead of one attempt per day', () => {
+  const source = read('esm/modules/80-diet-tho-hao-auto.mjs');
+  assert.ok(!source.includes("entry_requested_once"), 'one-shot day gate must be removed');
+  assert.match(source, /if\(S\.attempts>=MAX_ATTEMPTS\)\{S\.reason='entry_retry_limit';return;\}/);
+  assert.match(source, /S\.nextRetry=Date\.now\(\)\+Math\.min\(30000,15000\*S\.attempts\)/);
+  assert.match(source, /if\(S\.key!==key\)\{S\.key=key;S\.attempts=0;S\.nextRetry=0;\}/);
+});
+
+test('festival free clears pending ACK on timeout with bounded retry', () => {
+  const source = read('esm/modules/68-festival-free.mjs');
+  assert.match(source, /Date\.now\(\)-p\.at>=30000/);
+  assert.match(source, /S\.attempts\.set\(p\.key,n\)/);
+  assert.match(source, /n>=3\?'waiting_'\+p\.kind\+'_ack_retry_limit':'waiting_'\+p\.kind\+'_ack_will_retry'/);
+  assert.ok(source.includes('S.pending={...p,key,at:Date.now()}'), 'pending must carry its key for bounded retry');
+});
+
 test('mathan rage uses bounded ACK retry and no console.table in status', () => {
   const source = read('esm/modules/79-mathan-rage.mjs');
   assert.ok(!source.includes('console.table'), 'status() must not spam console');

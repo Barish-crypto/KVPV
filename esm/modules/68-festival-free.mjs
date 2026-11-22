@@ -61,7 +61,7 @@ export function initialize(){
 
 'use strict';const W=window,old=__getKVPV2(),c=old?._handoff?.();old?.stop?.();const actor=String(W.__KVPV_OWN_ACTOR_ID||''),same=c?.actor===actor;
 
-const S={timer:null,pending:same?c.pending:null,sent:new Set(same?c.sent:[]),queries:new Set(),last:-Infinity,requests:same?c.requests:0,confirmed:same?c.confirmed:0,reason:'waiting',error:''};
+const S={timer:null,pending:same?c.pending:null,sent:new Set(same?c.sent:[]),attempts:new Map(same&&Array.isArray(c.attempts)?c.attempts:[]),queries:new Set(),last:-Infinity,requests:same?c.requests:0,confirmed:same?c.confirmed:0,reason:'waiting',error:''};
 
 const ns=__captureESMFunction((__esmLocal1=(()=>W._Ba?.__1)),"ns"),rpc=__captureESMFunction((__esmLocal2=(()=>W._Ba?._IY?._WRt?.ins)),"rpc"),actModel=__captureESMFunction((__esmLocal3=(()=>W._Ba?._IY?._BY?.ins)),"actModel");
 
@@ -75,7 +75,7 @@ const state=__captureESMFunction((__esmLocal7=((act,id)=>ns()?.sea_login_award?.
 
 const bag=__captureESMFunction((__esmLocal9=(id=>Number(W._Ba?._Ic?._aQ?.ins?.getItemCountById?.(id)))),"bag");
 
-function send(key,p,fn){S.sent.add(key);if(S.sent.size>200)S.sent.delete(S.sent.values().next().value);S.pending={...p,at:Date.now()};S.last=Date.now();S.requests++;fn();S.reason='sent_'+p.kind;}
+function send(key,p,fn){S.sent.add(key);if(S.sent.size>200)S.sent.delete(S.sent.values().next().value);S.pending={...p,key,at:Date.now()};S.last=Date.now();S.requests++;fn();S.reason='sent_'+p.kind;}
 __esmLocal10=send;
 
 
@@ -93,7 +93,17 @@ if(p.kind==='dbao')ok=Number(dbao?.fTimes)<p.count&&dbao?.noteLst!==p.reply;
 
 if(p.kind==='token')ok=treasure?.xbRep!==p.reply&&Number(treasure?.xbRep?.[0])===p.type&&Number(treasure?.xbRep?.[1])===0&&bag(p.item)<p.count;
 
-if(ok){S.pending=null;S.confirmed++;}else{S.reason='waiting_'+p.kind+'_ack_no_retry';return;}}
+if(ok){S.pending=null;S.confirmed++;S.attempts.delete(p.key);}
+else if(Date.now()-p.at>=30000){
+  // ACK never arrived: drop the lock and allow a bounded retry for this key.
+  S.pending=null;
+  const n=Number(S.attempts.get(p.key)||0)+1;
+  S.attempts.set(p.key,n);
+  if(n<3)S.sent.delete(p.key);
+  S.reason=n>=3?'waiting_'+p.kind+'_ack_retry_limit':'waiting_'+p.kind+'_ack_will_retry';
+  return;
+}
+else{S.reason='waiting_'+p.kind+'_ack_no_retry';return;}}
 
 if(__getKVPV0()?.quickState?.()?.running!==true||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){S.reason='yield_user_or_disabled_daily';return;}if(Date.now()-S.last<3000)return;
 
@@ -139,7 +149,7 @@ function stop(){if(S.timer!==null)(__getKVPV4()?.timers?.clearInterval??W.clearI
 __esmLocal16=stop;
 
 
-W.KVPV_FESTIVAL_FREE=Object.freeze({sync:tick,busy:__captureESMFunction((__esmLocal17=(()=>!!S.pending)),"busy"),stop,status:__captureESMFunction((__esmLocal18=(()=>({enabled:true,reason:S.reason,lastError:S.error,requests:S.requests,confirmed:S.confirmed,pending:S.pending?{kind:S.pending.kind,act:S.pending.act,type:S.pending.type,at:S.pending.at}:null,allowKNB:false}))),"status"),_handoff:__captureESMFunction((__esmLocal19=(()=>({actor,pending:S.pending,sent:[...S.sent],requests:S.requests,confirmed:S.confirmed}))),"_handoff")});
+W.KVPV_FESTIVAL_FREE=Object.freeze({sync:tick,busy:__captureESMFunction((__esmLocal17=(()=>!!S.pending)),"busy"),stop,status:__captureESMFunction((__esmLocal18=(()=>({enabled:true,reason:S.reason,lastError:S.error,requests:S.requests,confirmed:S.confirmed,pending:S.pending?{kind:S.pending.kind,act:S.pending.act,type:S.pending.type,at:S.pending.at}:null,retryAttempts:Object.fromEntries(S.attempts),allowKNB:false}))),"status"),_handoff:__captureESMFunction((__esmLocal19=(()=>({actor,pending:S.pending,sent:[...S.sent],attempts:[...S.attempts],requests:S.requests,confirmed:S.confirmed}))),"_handoff")});
 
 S.timer=(__getKVPV4()?.timers?.setInterval??W.setInterval)(tick,2000);tick();
 
