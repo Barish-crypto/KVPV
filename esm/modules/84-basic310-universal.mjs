@@ -52,11 +52,6 @@ const actor=String(W.__KVPV_OWN_ACTOR_ID??'');
 const S={enabled:true,timer:null,casts:0,moves:0,lastMoveAt:0,lastCastAt:0,crystalCasts:0,crystalBlocked:0,distance:null,reason:'waiting',error:'',skill:8001,sweep:{cursor:0,basicCursor:0,weave:false,lastAt:-Infinity,pending:null}};
 const BASIC_IDS=Object.freeze([8001,8002,8003,8004,8005]),CRYSTAL_MAP=2992,CRYSTAL_SCENE=35;
 const G={combat:null,wrapper:null,descriptor:null};
-function nativeSkillChoice(selector,rows){
-  if(!selector||typeof selector._f7t!=='function'||!Array.isArray(rows)||!rows.length)return null;
-  const picked=Number(selector._f7t(rows,[],1));
-  return BASIC_IDS.includes(picked)?picked:null;
-}
 const own=__captureESMFunction((__esmLocal1=(()=>!!actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"own");
 const pos=__captureESMFunction((__esmLocal2=(r=>{const p=r?.property?.get?.('position'),x=Number(p?.x),y=Number(p?.y);return Number.isFinite(x)&&Number.isFinite(y)?{x,y}:null;})),"pos");
 const get=__captureESMFunction((__esmLocal3=((r,k)=>{const t=W._d?._Yct?.[k];return t?r?.getComponent?.(t):null;})),"get");
@@ -133,7 +128,7 @@ __esmLocal10=tick;
 function stop(reason='stop'){S.enabled=false;releaseCrystalGuard();const clear=__getKVPV10()?.timers?.clearInterval??W.clearInterval;if(S.timer!==null&&typeof clear==='function')clear(S.timer);S.timer=null;S.reason=reason;}
 __esmLocal13=stop;
 
-function status(){return {enabled:S.enabled,skill:S.skill,crystalMap:CRYSTAL_MAP,crystalScene:CRYSTAL_SCENE,crystalSkills:[8001,8002,8003,8004,8005,1001,1002,1003,1004,1005,1006,1007,1008],crystalMode:'native range, skill thuong plus tuyet hoc',crystalCasts:S.crystalCasts,crystalBlockedNonBasic:S.crystalBlocked,goal:crystalScope()?null:310,tolerance:crystalScope()?null:5,pollMs:100,insideExcludedEvent:excluded(),distance:S.distance,casts:S.casts,moves:S.moves,lastCastAt:S.lastCastAt,reason:S.reason,error:S.error,nativeCooldown:false,nativeRange:true};}
+function status(){return {enabled:S.enabled,skill:S.skill,crystalMap:CRYSTAL_MAP,crystalScene:CRYSTAL_SCENE,crystalSkills:[8001,8002,8003,8004,8005,1001,1002,1003,1004,1005,1006,1007,1008],crystalMode:'native range, skill thuong plus tuyet hoc',crystalCasts:S.crystalCasts,crystalBlockedNonBasic:S.crystalBlocked,goal:crystalScope()?null:310,tolerance:crystalScope()?null:5,pollMs:16,insideExcludedEvent:excluded(),distance:S.distance,casts:S.casts,moves:S.moves,lastCastAt:S.lastCastAt,reason:S.reason,error:S.error,nativeCooldown:false,nativeRange:true};}
 __esmLocal14=status;
 
 W.KVPV_BASIC310_UNIVERSAL=Object.freeze({status,tick,stop});

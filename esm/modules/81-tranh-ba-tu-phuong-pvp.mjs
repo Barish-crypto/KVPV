@@ -78,7 +78,8 @@ export function initialize(){
   const W=window,KEY='KVPV_TRANH_BA_TU_PHUONG',old=W[KEY];
   try{old?.stop?.('reload');}catch(_){}
   const actor=String(W.__KVPV_OWN_ACTOR_ID||'');
-  const C={pollMs:1,mapId:null,enabled:true,moveGapMs:80,stopDistance:180,maxChaseDistance:2000,visualSpeed:99999};
+  // 16ms is past the native cooldown/100ms ask gate; 1ms only burns CPU.
+  const C={pollMs:16,mapId:null,enabled:true,moveGapMs:80,stopDistance:180,maxChaseDistance:2000,visualSpeed:99999};
    const S={timer:null,casts:0,th:0,basic:0,transform:0,blocked:0,reason:'map_not_calibrated',error:'',lastSkill:null,readyTH:0,readyBasic:0,moves:0,lastMoveAt:0,visualScaled:0,visualUnavailable:0};
   const MOVE={obj:null,base:null,applied:null,factor:99};
   const prop=__captureESMFunction((__esmLocal1=((r,k)=>r?.property?.get?.(k))),"prop");
@@ -141,6 +142,9 @@ __esmLocal13=applyMoveBoost;
   }
 __esmLocal17=approach;
 
+  // A claim refreshes the lane TTL on every tick. When this sender yields without
+  // casting, release the lease so a lower-priority legitimate sender is not starved.
+  function releaseDispatch(){try{W.KVPV?.core?.scene?.combat?.withdraw?.('81-tranh-ba-tu-phuong-pvp');}catch(_){}}
   function tick(){
     if(!C.enabled){S.reason='disabled';return;}
     if(!inside()){releaseMoveBoost();S.reason=C.mapId===null?'map_not_calibrated':'outside_verified_event';return;}
@@ -157,24 +161,24 @@ __esmLocal17=approach;
       releaseMoveBoost();S.reason='combat_dispatch_wait';return;
     }
     const self=me(),combat=comp(self,'_Het'),selector=comp(self,'_Eet'),target=combat?.target;
-    if(W._Ba?._rJ?._O$?.ins?.isDead===true){releaseMoveBoost();S.reason='dead';return;}
+    if(W._Ba?._rJ?._O$?.ins?.isDead===true){releaseMoveBoost();releaseDispatch();S.reason='dead';return;}
     applyMoveBoost(self);
-    if(!enemy(target,self)){S.reason='waiting_verified_selected_enemy';return;}
+    if(!enemy(target,self)){releaseDispatch();S.reason='waiting_verified_selected_enemy';return;}
     if(typeof combat?.combat!=='function'||typeof combat?.isCooldown!=='function'||
        typeof combat?.isValidTarget!=='function'||typeof combat?.isValidRange!=='function'||
-       typeof selector?._f7t!=='function'){S.reason='native_combat_missing';return;}
-    if(combat.isValidRange()!==true){approach(self,target);S.reason=S.reason==='native_walk_toward_enemy'?S.reason:'target_out_of_range';return;}
+       typeof selector?._f7t!=='function'){releaseDispatch();S.reason='native_combat_missing';return;}
+    if(combat.isValidRange()!==true){approach(self,target);releaseDispatch();S.reason=S.reason==='native_walk_toward_enemy'?S.reason:'target_out_of_range';return;}
     if(combat.isCooldown()!==false||combat.isValidTarget()!==true){
-      S.blocked++;S.reason='native_cooldown_range_or_target';return;
+      S.blocked++;releaseDispatch();S.reason='native_cooldown_range_or_target';return;
     }
      const rows=ready(selector,Date.now()),transformed=rows.filter(__captureESMFunction((__esmLocal19=(x=>transformSkill(x[0]))),"")),
        th=rows.filter(__captureESMFunction((__esmLocal20=(x=>Number(x[0])>=1001&&Number(x[0])<=1008)),"")),
        basic=rows.filter(__captureESMFunction((__esmLocal21=(x=>Number(x[0])>=8001&&Number(x[0])<=8005)),"")),pool=transformed.length?transformed:th.length?th:basic;
     S.readyTH=th.length;S.readyBasic=basic.length;
-    if(!pool.length){S.reason='no_native_ready_combo_skills';return;}
+    if(!pool.length){releaseDispatch();S.reason='no_native_ready_combo_skills';return;}
     const skill=Number(selector._f7t(pool,[],1));
-    if(!pool.some(__captureESMFunction((__esmLocal22=(x=>Number(x[0])===skill)),""))){S.reason='native_selector_rejected';return;}
-    if(!inside()||combat.target!==target||!enemy(target,self))return;
+    if(!pool.some(__captureESMFunction((__esmLocal22=(x=>Number(x[0])===skill)),""))){releaseDispatch();S.reason='native_selector_rejected';return;}
+    if(!inside()||combat.target!==target||!enemy(target,self)){releaseDispatch();return;}
      if(transformSkill(skill)){__callKVPV0(combat,skill);S.casts++;S.transform++;S.lastSkill=skill;S.reason='native_transform_skill_cast';return;}
      const avatar=combat?._Qrt,original=avatar?.getActionTween,own=avatar&&Object.getOwnPropertyDescriptor(avatar,'getActionTween');
     let wrapped=null,visual=false;
@@ -225,7 +229,7 @@ __esmLocal27=calibrateHere;
 
    function status(){return {actor,enabled:C.enabled,eventActive:liveEvent(),inside:inside(),
      map:map(),verifiedMap:C.mapId,casts:S.casts,transformCasts:S.transform,thCasts:S.th,basicCasts:S.basic,
-     combo:{priority:'native transformed skills, Tuyet Hoc 1001-1008, then native basics 8001-8005',readyTuyetHoc:S.readyTH,readyBasic:S.readyBasic,pollMs:C.pollMs,moveGapMs:C.moveGapMs,visualSpeed:C.visualSpeed,transformVisualSpeed:null,visualOnly:false,nativeSkillSpeed:true},
+     combo:{priority:'native transformed skills, Tuyet Hoc 1001-1008, then native basics 8001-8005',readyTuyetHoc:S.readyTH,readyBasic:S.readyBasic,pollMs:C.pollMs,moveGapMs:C.moveGapMs,visualSpeed:C.visualSpeed,transformVisualSpeed:null,visualOnly:true,nativeSkillSpeed:true},
     blocked:S.blocked,moves:S.moves,movementSpeedBoost:{factor:MOVE.factor,active:!!MOVE.obj,base:MOVE.base,applied:MOVE.applied,clientSide:true,serverAcceptedUnverified:true},visualScaled:S.visualScaled,visualUnavailable:S.visualUnavailable,lastSkill:S.lastSkill,reason:S.reason,error:S.error};}
 __esmLocal28=status;
 

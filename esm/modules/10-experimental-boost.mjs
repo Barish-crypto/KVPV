@@ -56,7 +56,10 @@ export function initialize(){
 
   const actor=String(W.__KVPV_OWN_ACTOR_ID||'');
 
-  const defs={};
+  // Companion cooldown hooks are intentionally disabled: no verified native
+  // property map exists for companion selectors, and hooking guessed ones risks
+  // rewriting live cooldown rows. Movement speed remains the only active boost.
+  const defs=Object.freeze({});
 
   const state={enabled:true,timer:null,move:null,hooks:new Map(),nextCompanionScan:0,lastError:''};
 

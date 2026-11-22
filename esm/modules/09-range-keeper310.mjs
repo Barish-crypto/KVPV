@@ -41,7 +41,7 @@ export function initialize(){
 const W=window,actor=String(W.__KVPV_OWN_ACTOR_ID||''),prev=__getKVPV5();
 prev?.stop?.();
 const C={distance:310,tolerance:2,pollMs:250,minMoveMs:800};
-const S={enabled:false,timer:null,lastMoveAt:0,moves:0,distance:null,scope:'OUTSIDE',reason:'off',error:'',lastScopeAt:0,phase:'FIGHT',hpPct:null,retreats:0,ownMovePending:false,arrivalStops:0,dispatchOwner:false};
+const S={enabled:false,timer:null,lastMoveAt:0,moves:0,distance:null,scope:'OUTSIDE',reason:'off',error:'',lastScopeAt:0,hpPct:null,retreats:0,ownMovePending:false,arrivalStops:0};
 const owned=__captureESMFunction((__esmLocal1=(()=>actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
 const pos=__captureESMFunction((__esmLocal2=(o=>{const p=o?.property?.get?.('position');return Number.isFinite(Number(p?.x))&&Number.isFinite(Number(p?.y))?{x:Number(p.x),y:Number(p.y)}:null;})),"pos");
 function crystalMap(){const id=Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);return id===2992&&Number(W._ft?._po?.ins?.getCfgById?.(id)?.[7])===35&&Number(W._Ba?._$a?._yo?.ins?.intoSce?.[0])===id;}
@@ -65,8 +65,7 @@ function holdDistance(scope,target){
  const distance=Number(__getKVPV3()?.expeditionCastDistance?.(target));
  return Number.isFinite(distance)&&distance>0?distance:null;
 }
-function ownsDispatch(){if(!S.dispatchOwner)return false;const owner=W.KVPV?.core?.scene?.combat?.status?.()?.lanes?.player?.owner;return owner===undefined||owner==='09-range-keeper310';}
-function withdrawDispatch(){try{W.KVPV?.core?.scene?.combat?.withdraw?.('09-range-keeper310');}catch(e){S.error=String(e?.message??e);}S.dispatchOwner=false;}
+function withdrawDispatch(){try{W.KVPV?.core?.scene?.combat?.withdraw?.('09-range-keeper310');}catch(e){S.error=String(e?.message??e);}}
 function stopOwnPath(){if(!ownPath)return;try{if(ownPath.mover.running?.()===true)ownPath.mover.stop?.();}catch(e){S.error=String(e?.message??e);}ownPath=null;S.ownMovePending=false;}
 // Intercept only native auto-approach toward the selected PvE target at the 310 ring.
 // Preserve manual input and recovery movement; never fake movement or skill reach.
@@ -124,11 +123,11 @@ function tick(){
  if(ownPath&&(ownPath.mover!==mover||ownPath.target!==target))stopOwnPath();
  const hp=role?.property?.get?.('hp');
  if(Array.isArray(hp)&&Number(hp[1])>0)S.hpPct=Number(hp[0])*100/Number(hp[1]);
- S.phase='FIGHT';
+ // The keeper only holds position during FIGHT; recovery phases yield above.
  const a=pos(role),b=pos(target);
  if(!a||!b){S.reason='waiting_positions';releaseHook();stopOwnPath();withdrawDispatch();return;}
  const d=Math.hypot(a.x-b.x,a.y-b.y);S.distance=Math.round(d*100)/100;
- if(S.phase==='FIGHT'&&Math.abs(d-hold)<=C.tolerance){
+ if(Math.abs(d-hold)<=C.tolerance){
   // Old Hit & Run handoff: stop only the remaining path started by our keeper.
   if(ownPath&&ownPath.mover===mover&&ownPath.target===target){
    if(typeof mover.stop==='function'){mover.stop();S.arrivalStops++;}

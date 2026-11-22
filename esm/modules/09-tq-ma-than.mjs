@@ -34,7 +34,7 @@ export function initialize(){
     const actor = String(W.__KVPV_OWN_ACTOR_ID ?? '');
     const modelNow = W._Ba?._s3?._ZJ?.ins;
     const carryLive = carry?.actor === actor && (modelNow?.sendTrans === true || Number(modelNow?.curShowId) > 0);
-    const S = { enabled: true, timer: null, lastAt: carry?.actor === actor ? carry.lastAt : 0, pending: carryLive ? carry.pending : null, spent: carryLive ? carry.spent === true : false, lastStrength: carry?.actor === actor ? carry.lastStrength : null, requests: carry?.actor === actor ? carry.requests : 0, reason: 'armed', lastError: '' };
+    const S = { enabled: true, timer: null, lastAt: carry?.actor === actor ? carry.lastAt : 0, pending: carryLive ? carry.pending : null, lastStrength: carry?.actor === actor ? carry.lastStrength : null, requests: carry?.actor === actor ? carry.requests : 0, reason: 'armed', lastError: '' };
     function scope() {
         return String(W._Ba?._rJ?._O$?.ins?.actorId ?? '') !== '' && W.__KVPV_UNIVERSAL_HALTED !== true;
     }
@@ -58,6 +58,12 @@ __esmLocal1=scope;
             if (W._Ba?._rJ?._O$?.ins?.isDead === true) { S.reason = 'dead'; return; }
             const role = W._C?._Ba?.instance?.getRole?.(Number(W._Ba?._rJ?._O$?.ins?.actorId));
             if (moving(role)) { S.reason = 'waiting_native_movement'; return; }
+            // Same native combat gates as 13-transform-skills: never transform with
+            // no valid target, out of range, or while the native cooldown is active.
+            const combat = role?.getComponent?.(W._d?._Yct?._Het);
+            if (combat?.isValidTarget?.() !== true) { S.reason = 'waiting_valid_target'; return; }
+            if (combat?.isValidRange?.() !== true) { S.reason = 'waiting_valid_range'; return; }
+            if (combat?.isCooldown?.() !== false) { S.reason = 'native_cooldown'; return; }
             const rpc = W._Ba?._s3?._Kyt?.ins; if (typeof rpc?.Transforming !== 'function') { S.reason = 'native_rpc_unavailable'; return; }
             rpc.Transforming();
             if (m?.sendTrans === true) { S.requests++; S.lastAt = Date.now(); S.pending = { at: S.lastAt, strength: energy, sent: true }; S.reason = 'native_transform_requested'; }
@@ -81,7 +87,7 @@ __esmLocal3=stop;
     }
 __esmLocal4=status;
 
-    W.KVPV_TQ_MA_THAN = Object.freeze({ status, tick, stop, _handoff: __captureESMFunction((__esmLocal5=(() => ({ actor, lastAt: S.lastAt, pending: S.pending, spent: S.spent, lastStrength: S.lastStrength, requests: S.requests }))),"_handoff") });
+    W.KVPV_TQ_MA_THAN = Object.freeze({ status, tick, stop, _handoff: __captureESMFunction((__esmLocal5=(() => ({ actor, lastAt: S.lastAt, pending: S.pending, lastStrength: S.lastStrength, requests: S.requests }))),"_handoff") });
     S.timer = W.setInterval(tick, 100);
     try { W._Sa?.notify?.on?.(5827, S, tick); } catch (_) {}
     tick();

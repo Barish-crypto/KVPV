@@ -1387,6 +1387,59 @@ __esmLocal175=tqActiveExtraIds;
   function formTransformed(){const api=W.KVPV_TRANSFORM10;return api?.isEnabled?.()===true&&api?.transformed?.()===true;}
   function formSkillId(id){return formTransformed()&&W.KVPV_TRANSFORM10?.has?.(Number(id))===true;}
   W.KVPV_FORM_SKILL=formSkillId;
+  // Strongest PvE combo: order basic skills by confirmed damage when available,
+  // otherwise by the observed single-target preference 8005>8004>8002>8003>8001.
+  // Only READY native basic rows are offered, so a cooling skill never consumes the
+  // shared 100ms ask window. Tuyet Hoc still receives a forged [id,0,0] copy and
+  // never touches its real cooldown row (AGENTS.md combat policy). No cooldown,
+  // range, animation or RPC is overridden; selection stays with the native selector.
+  // Tunable combo policy. Defaults reflect the strongest observed PvE evidence.
+  // configure({cadence,basicOrder}) is a local, in-memory knob for the current session.
+  const comboPolicy={cadence:3,basicOrder:basicSolo4100Prior.slice()};
+  function configureCombo(config={}){
+    if(config.cadence!==undefined){
+      const value=Number(config.cadence);
+      if(!Number.isInteger(value)||value<1||value>8)throw Error('Combo cadence must be an integer 1..8');
+      comboPolicy.cadence=value;
+    }
+    if(config.basicOrder!==undefined){
+      if(!Array.isArray(config.basicOrder)||config.basicOrder.length!==5)throw Error('Combo basicOrder must contain exactly 5 skill ids');
+      const normalized=config.basicOrder.map(Number);
+      if(!normalized.every(id=>Number.isSafeInteger(id)&&id>=8001&&id<=8005)||new Set(normalized).size!==5)
+        throw Error('Combo basicOrder must be a unique permutation of 8001..8005');
+      comboPolicy.basicOrder=Object.freeze(normalized);
+    }
+    return comboStatus();
+  }
+  function comboStatus(){return {cadence:comboPolicy.cadence,basicOrder:comboPolicy.basicOrder.slice(),
+    useReadyRowsOnly:true,nativeCooldownPreserved:true,nativeRangePreserved:true,nativeSelectorOnly:true,
+    note:'Strongest observed basic order; confirmed matched-hit damage outranks the fallback preference.'};}
+  W.KVPV_COMBO_POLICY=Object.freeze({configure:configureCombo,status:comboStatus});
+
+  function comboBasicOrder(ids,readyRows){
+    const evidence=thGap?.measured instanceof Map?thGap.measured:null;
+    const order=Array.isArray(comboPolicy.basicOrder)?comboPolicy.basicOrder:basicSolo4100Prior;
+    const score=id=>{let hits=0,damage=0;
+      if(evidence?.get){const row=evidence.get(Number(id));if(row){hits=Number(row.hits)||0;damage=Number(row.damage)||0;}}
+      const fallback=order.indexOf(Number(id));
+      return {rank:hits>=2?1:0,mean:hits>=2?damage/hits:0,fallback:fallback<0?999:fallback};
+    };
+    return ids.slice().sort((a,b)=>{
+      const sa=score(a),sb=score(b);
+      if(sa.rank!==sb.rank)return sb.rank-sa.rank;
+      if(sa.rank===1&&sa.mean!==sb.mean)return sb.mean-sa.mean;
+      return sa.fallback-sb.fallback||Number(a)-Number(b);
+    });
+  }
+  function comboReadyRows(ids,active,common,now){
+    const rows=[...active,...common].filter(row=>{
+      const id=Number(row?.[0]);
+      return ids.includes(id)&&Number.isFinite(Number(row?.[1]))&&Number(row[1])<now;
+    });
+    const seen=new Set(),unique=[];
+    for(const row of rows){const id=Number(row[0]);if(!seen.has(id)){seen.add(id);unique.push([id,Number(row[1])]);}}
+    return new Map(unique);
+  }
   function mapSkillSweep(selector,pace,nativePick){
     if(gapHolding())return -1;
     if(!selector||!pace)return -1;
@@ -1418,9 +1471,12 @@ __esmLocal175=tqActiveExtraIds;
       ...(Array.isArray(learned)?learned:[]).map(row=>Number(row?.[0])).filter(tuyet)
     ])].sort((a,b)=>a-b);
     const gapIds=new Set([Number(selector._Let?.[0]),Number(selector._ket?.[0])].filter(id=>id>0));
-    const thuongIds=[...new Set([...active,...common].map(row=>Number(row?.[0])).filter(id=>thuongId(id)&&!gapIds.has(id)))].sort((a,b)=>a-b);
+    const thuongIds=[...new Set([...active,...common].map(row=>Number(row?.[0])).filter(id=>thuongId(id)&&!gapIds.has(id)))];
+    const readyBasic=comboReadyRows(thuongIds,active,common,now);
+    const orderedBasic=comboBasicOrder([...readyBasic.keys()],readyBasic);
     const basicStreak=Number(pace.basicStreak)||0;
-    const sweep=thIds.length>0&&(pace.weave===true||!thuongIds.length);
+    const cadence=Math.max(1,Number(pace.cadence)||comboPolicy.cadence||3);
+    const sweep=thIds.length>0&&(pace.weave===true||!orderedBasic.length);
     let id=-1;
     if(sweep){
       const index=Number(pace.cursor||0)%thIds.length,chosen=thIds[index];
@@ -1428,15 +1484,16 @@ __esmLocal175=tqActiveExtraIds;
       if(id!==chosen)return -1;
       pace.cursor=index+1;
       pace.basicStreak=0;
-      pace.weave=!thuongIds.length;
-    }else if(thuongIds.length){
-      const offset=Number(pace.basicCursor||0)%thuongIds.length,chosen=thuongIds[offset];
-      id=Number(sweepPick(pick,selector,[[chosen,0,0]],[],1));
+      pace.weave=!orderedBasic.length;
+    }else if(orderedBasic.length){
+      // Real ready row for basics: never rewrite the native cooldown timestamp.
+      const offset=Number(pace.basicCursor||0)%orderedBasic.length,chosen=orderedBasic[offset];
+      id=Number(sweepPick(pick,selector,[[chosen,readyBasic.get(chosen),0]],[],1));
       if(id!==chosen)return -1;
       const next=basicStreak+1;
-      pace.basicCursor=(offset+1)%thuongIds.length;
-      pace.basicStreak=next>=3?0:next;
-      pace.weave=thIds.length>0&&next>=3;
+      pace.basicCursor=(offset+1)%orderedBasic.length;
+      pace.basicStreak=next>=cadence?0:next;
+      pace.weave=thIds.length>0&&next>=cadence;
     }else return -1;
     pace.pending={id,at:now};
     return id;
@@ -3078,7 +3135,7 @@ __esmLocal386=setTianQuanTuyetHoc;
   }
 __esmLocal389=setSkillPriority;
 
-  const api={setLocalLogAutoClear,tianQuan4100Diagnosis,setTianQuan4100BasicSolo,setTianQuan4100Pilot,setTianQuanLuoFeng,setTianQuanCosmic,setTianQuanIdleFill,setTianQuanTHGapBasics,setTianQuanTuyetHocVisualSpeed,setTianQuanBasicVisualSpeed,setTianQuanVisualSpeed,setTianQuanTuyetHoc,setTianQuanMpackExtras,setTianQuanFiveBasics,setTianQuanFourBasics,setTianQuanThreeBasics,setSkillPriority,setBasicAnimationSpeed,setBasicOnly,isBasicOnly:__captureESMFunction((__esmLocal393=(()=>tqFive?.active()?(basicSolo4100Active()||!tqFive.allowsTuyetHoc()):CFG.basicOnly)),"isBasicOnly"),releaseOutsideScope,setClientPace,setScanInterval,setConfirmedTailCut,setAfterTHWait,setBasicHitQuota,setBasicRotation,setPrimaryBasic,setBasicPace,setInterleaved,setBurst,performance,dps,bossInfo,skill1008Info,version:'1.0.0',start,stop,status,report,setDistance,repairPolling,sync:tick,export:__captureESMFunction((__esmLocal394=(()=>JSON.stringify(report(),null,2))),"export"),history:__captureESMFunction((__esmLocal395=(()=>ST.history.slice())),"history")};
+  const api={configureCombo,comboStatus,setLocalLogAutoClear,tianQuan4100Diagnosis,setTianQuan4100BasicSolo,setTianQuan4100Pilot,setTianQuanLuoFeng,setTianQuanCosmic,setTianQuanIdleFill,setTianQuanTHGapBasics,setTianQuanTuyetHocVisualSpeed,setTianQuanBasicVisualSpeed,setTianQuanVisualSpeed,setTianQuanTuyetHoc,setTianQuanMpackExtras,setTianQuanFiveBasics,setTianQuanFourBasics,setTianQuanThreeBasics,setSkillPriority,setBasicAnimationSpeed,setBasicOnly,isBasicOnly:__captureESMFunction((__esmLocal393=(()=>tqFive?.active()?(basicSolo4100Active()||!tqFive.allowsTuyetHoc()):CFG.basicOnly)),"isBasicOnly"),releaseOutsideScope,setClientPace,setScanInterval,setConfirmedTailCut,setAfterTHWait,setBasicHitQuota,setBasicRotation,setPrimaryBasic,setBasicPace,setInterleaved,setBurst,performance,dps,bossInfo,skill1008Info,version:'1.0.0',start,stop,status,report,setDistance,repairPolling,sync:tick,export:__captureESMFunction((__esmLocal394=(()=>JSON.stringify(report(),null,2))),"export"),history:__captureESMFunction((__esmLocal395=(()=>ST.history.slice())),"history")};
 
   ensureScanMates();
   W.KVPV_TH300=api;

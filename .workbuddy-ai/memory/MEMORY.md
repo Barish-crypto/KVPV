@@ -48,3 +48,4 @@
 - No `BuyTransformingStrength` calls found (only mentioned in comments)
 - `22-confirm-popups.mjs` detects paid text patterns and leaves for manual confirmation
 - Game protocol sends: TocT, TBhT, Tmei, TWeb, TBhu, TdKp, TXio — all free/material-only operations
+- **CRITICAL FIX**: `disableBulkBless()` was setting `bollZiDong`/`_bolZD` to `true` before calling `rankRide()`/`rankPet()`. When `true`, game client auto-buys missing upgrade stones with KNB. Fixed to set `false` instead. Also removed `bulkBless` bypass in `eligible` check for mountState(12) and linhThuState(3) — now requires `have >= need` strictly. Tick loop checks `.ready` before continuing bulk-bless cycles.

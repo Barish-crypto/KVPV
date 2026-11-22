@@ -82,6 +82,7 @@ export function initialize(){
   const W=window,actor=String(W.__KVPV_OWN_ACTOR_ID||''),old=__getKVPV10(),carry=old?._handoff?.();old?.stop?.();let activation=carry?.actor===actor?carry.activation:null,activationReason='waiting_native_combat';
   let chargedConsumed=carry?.actor===actor&&carry?.chargedConsumed===true,
     lastRequestAt=carry?.actor===actor?(carry?.lastRequestAt??-Infinity):-Infinity,
+  ackTimeouts=carry?.actor===actor?(Number(carry?.ackTimeouts)||0):0,
     nativeRequests=carry?.actor===actor?(carry?.nativeRequests||0):0;
 
   const kits=Object.freeze({
@@ -176,11 +177,20 @@ __esmLocal12=cast;
       const energyNeed=Number(W._ft?._gY?.ins?.getCfgById?.(92001)?.[2]?.[0]);
       const energyNow=Number(m?.curStrength);
       if(Number.isFinite(energyNeed)&&energyNeed>0&&Number.isFinite(energyNow)&&energyNow<energyNeed){
-        // A new charge cycle unlocks the next native attempt.
-        activation=null;chargedConsumed=false;
+        // A new charge cycle unlocks the next native attempt and clears stale retries.
+        activation=null;chargedConsumed=false;ackTimeouts=0;
       }
       if(activation){
-        if(Date.now()-activation.at>15000){activationReason='native_ack_timeout_no_retry_until_recharge';return;}
+        if(Date.now()-activation.at>15000){
+          // A stuck native ACK must not disable transformation forever while rage is full.
+          // Clear the latch, count the timeout, and allow a bounded retry after backoff.
+          ackTimeouts++;
+          activation=null;
+          chargedConsumed=false;
+          lastRequestAt=Date.now()+Math.min(30000,5000*ackTimeouts);
+          activationReason='native_ack_timeout_retry_after_backoff';
+          return;
+        }
         activationReason=m?.sendTrans===true?'waiting_native_ack_no_retry':'native_ack_settling_no_retry';return;
       }
       if(chargedConsumed){activationReason='already_requested_this_charge';return;}
@@ -235,7 +245,7 @@ __esmLocal14=schedule;
 
   W.KVPV_TRANSFORM10=Object.freeze({has,skills:__captureESMFunction((__esmLocal16=(()=>skills().map(__captureESMFunction((__esmLocal17=(({id,name})=>({id,name}))),"")))),"skills"),select,cast,transformed,isEnabled(){return enabled;},
 
-    _handoff:__captureESMFunction((__esmLocal18=(()=>({actor,activation,chargedConsumed,lastRequestAt,nativeRequests}))),"_handoff"),start(){
+    _handoff:__captureESMFunction((__esmLocal18=(()=>({actor,activation,chargedConsumed,lastRequestAt,nativeRequests,ackTimeouts}))),"_handoff"),start(){
 __esmLocal19=__captureESMMethod(this,"start","init");
 enabled=true;schedule();return this.status();},stop(){
 __esmLocal20=__captureESMMethod(this,"stop","init");
@@ -243,7 +253,7 @@ enabled=false;ready.clear();if(timer!=null){(__getKVPV13()?.timers?.clearInterva
 
     status(){
 __esmLocal21=__captureESMMethod(this,"status","init");
-return {enabled,activation,activationReason,chargedConsumed,nativeRequests,lastRequestAt,nativeKitOnly:true,transformed:transformed(),clientCooldownMs:null,selections,skillSource:'current_native_model',matchedSkills:this.skills(),skillCoordinators:skillCoordinators().map(__captureESMFunction((__esmLocal22=(s=>s.mode||s.scope||'pvp')),"")),visual:{factor:null,calls:0,applied:0,unavailable:0,visualOnly:false,nativeSpeedPreserved:true},lastError,
+return {enabled,activation,activationReason,chargedConsumed,nativeRequests,ackTimeouts,lastRequestAt,nativeKitOnly:true,transformed:transformed(),clientCooldownMs:null,selections,skillSource:'current_native_model',matchedSkills:this.skills(),skillCoordinators:skillCoordinators().map(__captureESMFunction((__esmLocal22=(s=>s.mode||s.scope||'pvp')),"")),visual:{factor:null,calls:0,applied:0,unavailable:0,visualOnly:false,nativeSpeedPreserved:true},lastError,
       note:'Uses the game native transformation skill selection, cooldown, range and animation speed. No client-side skill-speed override or purchases.'};}});
 
   schedule();

@@ -3,7 +3,7 @@
  * progress so các mẫu HP. Cùng một máu chỉ được ghi là nghi ngờ sau ít nhất 4 mẫu và 60 giây. Đó không phải bằng chứng đơ.
  * Chỉ đọc. Không gửi lệnh, không tự hồi phục, không sửa source.
  */
-import {getKVPV_BASIC10 as __getKVPV0,getKVPV_FAR_SCOPE as __getKVPV1,getKVPV_HITRUN1 as __getKVPV2,getKVPV_MODE as __getKVPV3,getKVPV_TH300 as __getKVPV4,getKVPV_THAC_AN_CD0 as __getKVPV5,getKVPV_TQ_BASIC_FORCE as __getKVPV7,getKVPV_XA_MENH_LV2 as __getKVPV8} from '../api.mjs';
+import {getKVPV_BASIC10 as __getKVPV0,getKVPV_BASIC310_UNIVERSAL as __getKVPV9,getKVPV_COMBAT_ENGINE as __getKVPV10,getKVPV_COMPANION_COMBAT as __getKVPV11,getKVPV_FAR_SCOPE as __getKVPV1,getKVPV_HITRUN1 as __getKVPV2,getKVPV_MODE as __getKVPV3,getKVPV_RANGE_KEEP310 as __getKVPV12,getKVPV_TH300 as __getKVPV4,getKVPV_THAC_AN_CD0 as __getKVPV5,getKVPV_TQ_BASIC_FORCE as __getKVPV7,getKVPV_XA_MENH_LV2 as __getKVPV8} from '../api.mjs';
 function __captureESMFunction(fn,name){
   if(fn.name!==name)Object.defineProperty(fn,"name",{value:name,configurable:true});
   return fn;
@@ -46,8 +46,11 @@ export function initialize(){
  let progressWatch={key:'',since:0,lastSampleAt:0,lastProgressAt:0,samples:0,changes:0,lastHp:''};
  const safe=__captureESMFunction((__esmLocal1=(fn=>{try{return fn();}catch(e){return {error:String(e?.message||e)};}})),"safe");
  const state=__captureESMFunction((__esmLocal2=((obj,...args)=>safe(__captureESMFunction((__esmLocal3=(()=>obj?.status?.(...args)??null)),"")))),"state");
- function observeProgress({own,scene,far,mode,th,basics,hr,target,targetType,targetOcc,targetHp}){
-   const now=Date.now(),active=mode?.combatRunning===true||th?.running===true||hr?.running===true||
+ function observeProgress({own,scene,far,mode,th,basics,hr,engine,basic310,companion,keeper,target,targetType,targetOcc,targetHp}){
+   // Any current V1 combat owner counts as active. The legacy flags alone never
+   // match the current controller stack, which made stall detection inert.
+   const active=engine?.enabled===true||basic310?.enabled===true||companion?.enabled===true||
+     keeper?.enabled===true||mode?.combatRunning===true||th?.running===true||hr?.running===true||
      (far?.inside===false&&basics?.enabled===true);
    const hp=Array.isArray(targetHp)?targetHp.slice(0,2).map(Number):
      typeof targetHp==='number'&&Number.isFinite(targetHp)?[targetHp]:null;
@@ -81,7 +84,9 @@ export function initialize(){
    const far=state(__getKVPV1()),mode=state(__getKVPV3(),false),
      th=state(__getKVPV4(),false),basics=state(__getKVPV0()),
      hr=state(__getKVPV2(),false),force=state(__getKVPV7()),
-     thac=state(__getKVPV5()),xa=state(__getKVPV8());
+     thac=state(__getKVPV5()),xa=state(__getKVPV8()),
+     engine=state(__getKVPV10(),false),basic310=state(__getKVPV9(),false),
+     companion=state(__getKVPV11(),false),keeper=state(__getKVPV12(),false);
    const me=safe(__captureESMFunction((__esmLocal5=(()=>{
      const world=W._C?._Ba?.instance;
      return world?.getRole?.(Number(actor))??world?.getRole?.(actor);
@@ -92,7 +97,7 @@ export function initialize(){
    const targetType=safe(__captureESMFunction((__esmLocal8=(()=>target?.property?.get?.('type')??null)),""));
    const targetOcc=safe(()=>target?.property?.get?.('occ')??null);
    const targetHp=safe(__captureESMFunction((__esmLocal9=(()=>target?.property?.get?.('hp')??null)),""));
-   const progress=observeProgress({own,scene,far,mode,th,basics,hr,target,targetType,targetOcc,targetHp});
+   const progress=observeProgress({own,scene,far,mode,th,basics,hr,engine,basic310,companion,keeper,target,targetType,targetOcc,targetHp});
    const hints=[];
    if(!own)hints.push('game_frame_actor_or_session_not_ready');
    if(thac?.unresolved?.length)hints.push('thac_an_client_cooldowns_still_zero');
@@ -106,6 +111,10 @@ export function initialize(){
      hints.push('long_range_controller_waiting_'+th.reason);
    if(typeof basics?.reason==='string'&&/cooldown|ready|target|range/.test(basics.reason))
      hints.push('outside_controller_waiting_'+basics.reason);
+   if(typeof engine?.reason==='string'&&/cooldown|ready|target|range|ask_gap/.test(engine.reason))
+     hints.push('combat_engine_waiting_'+engine.reason);
+   if(typeof basic310?.reason==='string'&&/cooldown|ready|target|range|ask_gap/.test(basic310.reason))
+     hints.push('basic310_waiting_'+basic310.reason);
    let diagnosis={code:'no_known_blocker',confidence:'low',evidence:[],nextStep:'collect_more_runtime_samples'};
    if(!own)diagnosis={code:'game_context_not_ready',confidence:'high',evidence:['game_frame_actor_or_session_not_ready'],nextStep:'check_actor_and_live_session'};
    else if(!comp||typeof comp?.combat!=='function')diagnosis={code:'native_combat_component_missing',confidence:'high',evidence:['native_combat_component_missing'],nextStep:'wait_for_game_components'};
@@ -114,8 +123,8 @@ export function initialize(){
    else if(thac?.unresolved?.length||xa?.unresolved===true)diagnosis={code:'client_cooldown_not_restored',confidence:'high',
      evidence:hints.filter(hint=>hint==='thac_an_client_cooldowns_still_zero'||hint==='xa_menh_client_cooldown_still_zero'),nextStep:'review_verified_cooldown_recovery'};
    else if(target==null)diagnosis={code:'waiting_for_native_target',confidence:'medium',evidence:['native_target_missing'],nextStep:'wait_for_target_selection'};
-   else if(hints.some(hint=>hint.startsWith('long_range_controller_waiting_')||hint.startsWith('outside_controller_waiting_')))
-     diagnosis={code:'combat_controller_waiting',confidence:'medium',evidence:hints.filter(hint=>hint.startsWith('long_range_controller_waiting_')||hint.startsWith('outside_controller_waiting_')),nextStep:'inspect_controller_status'};
+   else if(hints.some(hint=>hint.startsWith('long_range_controller_waiting_')||hint.startsWith('outside_controller_waiting_')||hint.startsWith('combat_engine_waiting_')||hint.startsWith('basic310_waiting_')))
+     diagnosis={code:'combat_controller_waiting',confidence:'medium',evidence:hints.filter(hint=>hint.startsWith('long_range_controller_waiting_')||hint.startsWith('outside_controller_waiting_')||hint.startsWith('combat_engine_waiting_')||hint.startsWith('basic310_waiting_')),nextStep:'inspect_controller_status'};
    else if(hints.includes('outside_basic_controller_off'))diagnosis={code:'outside_basic_controller_disabled',confidence:'high',evidence:['outside_basic_controller_off'],nextStep:'check_outside_controller_setting'};
    else if(progress.state==='possible_stall'&&diagnosis.code==='no_known_blocker')
      diagnosis={code:'possible_combat_stall',confidence:'low',evidence:['target_hp_unchanged_for_60s','multiple_runtime_samples'],nextStep:'compare_recent_diagnostics_before_manual_recovery'};
@@ -127,6 +136,11 @@ export function initialize(){
        running:mode?.combatRunning??null},
      outside:{enabled:basics?.enabled??null,reason:basics?.reason??null,
        attempts:basics?.attempts??null,lastError:basics?.lastError??null},
+     engine:{enabled:engine?.enabled??null,reason:engine?.reason??null,
+       lastResult:engine?.lastResult??null,lastReason:engine?.lastReason??null},
+     basic310:{enabled:basic310?.enabled??null,reason:basic310?.reason??null,received:basic310?.received??null},
+     companion:{enabled:companion?.enabled??null,reason:companion?.reason??null},
+     keeper:{enabled:keeper?.enabled??null,reason:keeper?.reason??null},
      long:{running:th?.running??null,reason:th?.reason??th?.lastReason??null,
        phase:th?.phase??th?.combatPhase??null,lastError:th?.lastError??null},
      hitrun:{running:hr?.running??null,phase:hr?.phase??null},
