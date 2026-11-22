@@ -41,6 +41,20 @@ test('event priority owns a bounded retry state machine with ACK by scene change
   assert.match(source, /if\(event\.key==='tien_duyen_tac_chien'\)/);
 });
 
+test('EVENT_SCHEDULE matches client scene_limittime for corrected and added events', () => {
+  const source = read('esm/modules/03-daily-core.mjs');
+  const catalog = source.slice(source.indexOf('const EVENT_SCHEDULE = ['), source.indexOf('const SCHEDULE_BY_KEY'));
+  const entries = [...catalog.matchAll(/\{key:'([^']+)'[^\n]*?\}/g)].map(m => m[0]);
+  const dinhCao = entries.find(e => e.includes("key:'tranh_ba_dinh_cao'"));
+  assert.match(dinhCao, /days:\[2,4,6\]/, 'Tranh Ba Dinh Cao must be Tue/Thu/Sat on mature servers');
+  assert.match(dinhCao, /entry:'tranh_ba_dinh_cao'/);
+  for (const key of ['dau_phap_dinh_cao','tien_vuc_tranh_phong','di_tich_co_than','kiem_tien_dau_phap',
+    'kiem_khieu_quan_hung','cong_thanh_chien','tru_tien_dai_chien','boss_thien_mo',
+    'quan_hung_truc_loc','tho_hao_lsv']) {
+    assert.ok(entries.some(e => e.includes(`key:'${key}'`)), `missing client event: ${key}`);
+  }
+});
+
 test('manual kill switch and user UI guard remain on the retry path', () => {
   const source = read('esm/modules/62-event-priority.mjs');
   assert.ok(source.includes('manual===true'), 'manual kill switch must be checked');

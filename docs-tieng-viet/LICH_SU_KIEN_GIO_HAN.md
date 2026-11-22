@@ -58,3 +58,44 @@ Hai handler ngoài `62` cũng đã được sửa cùng nguyên tắc:
 - `W.__KVPV_USER_UI_UNTIL`, actor ownership, scene lease, `enableEventSchedule` được kiểm tra lại ở mỗi lần thử
 
 Trạng thái xem qua `KVPV_DAILY.lichData()` (active/upcoming) và `KVPV_EVENT_PRIORITY.status()`.
+
+## Đối chiếu với file client game thật
+
+Nguồn: `client-files-game/configs_yuenan.mpacks` (ZIP → `res` = MessagePack map, key = MD5 tên config). Resolve được 709/737 key. Ba config quyết định lịch:
+
+| Config | MD5 key | Vai trò |
+|---|---|---|
+| `activity_all` | `82e6be5ae9653a6d5cdb0bdd2ab42674` | tên sự kiện tiếng Việt, chuỗi "Thời gian:", funcId, map, thứ |
+| `scene_limittime` | `184fb0f28237806583c281906709a677` | lịch máy: `[scene, name, type, days, pre, open, close, …, serverDayMin, serverDayMax]` |
+| `scene` | `1e7f604b86415ade94e15fef8627609b` | map ID → tên scene |
+
+Quy ước thứ trong `scene_limittime`: `1=Thứ 2 … 6=Thứ 7, 7=CN` → JS `day % 7`. Mỗi scene có **nhiều bản** theo `serverDayMin–Max`; bản ≥30/45 ngày là bản máy trưởng thành.
+
+### Lịch đã đối chiếu
+
+19/20 event cũ khớp client (đa số theo bản máy ≥30 ngày). Lỗi đã sửa:
+
+- **Tranh Bá Đỉnh Cao** (`scene 2161`): bản máy <30 ngày chạy mỗi ngày; bản ≥30 ngày chỉ **Thứ 3 / Thứ 5 / Thứ 7** → `days:[2,4,6]`. `native eventTimeMatch` vẫn là gate cuối nên không vào nhầm.
+
+Bổ sung 10 event còn thiếu (từ `scene_limittime`/`activity_all`) vào `EVENT_SCHEDULE` với `unlock` ghi rõ ngưỡng server-day. Chúng chỉ để hiển thị/ưu tiên; **không tự vào** nếu chưa có module chuyên trách.
+
+### RPC / opcode vào scene
+
+`rqEtScene(sceneId, type=1, params=[], serverId=0, notify=-1, checkFusion=true)` → opcode **`TzzV`**, payload `[sceneId, type, params, serverId]`. Reply `_U4t` ("ReqEnterSceneReply"). Cooldown native: 500ms scene khác / 3s cùng scene / 20s lúc đang gửi.
+
+Các hàm entry native trong client (đều gọi lại `rqEtScene`, có gate riêng):
+
+| Hàm client | Map | Gate | Module KVPV tương ứng |
+|---|---|---|---|
+| `_f._EQi` | 2191 Tiên Ma | config 93012 | `62-event-priority` (đã có gate svrTime/limitTime) |
+| `_s._tmi` | 2151/2152 Chiến Tuyến | `getCpSceneStateByType(21)[7]` | `01-red-dot` frontline |
+| `_f._xts` | 2411/2412 Diệt Thổ Hào | `getCpSceneStateByType(64)[2]===2` | `62` + `80-diet-tho-hao` |
+| `_f._E1i` | 2811/2813 Tiên Duyên, 2161 Đỉnh Cao, 2162 Vinh Dự, 2164 Lãnh Địa, 8001 Tứ Phương | `getFcIsOpen(funcId)` + `enterTime` | `86-tien-duyen`, `03-daily-core.startDinhCao`, `81` PvP |
+| `_o._g1h` | 3101/3102 Sa Thành | `getFcIsOpen(874)` | `05-event-manager` |
+| `_s._g1h` | 7101 Thiên Thể | `getFcIsOpen(903)` | `14-eight-floor` |
+| `_f._eph` | 3301 Khiêu Chiến Ma Thú | — | `48-guild-boss` |
+| `_e._Poi` | 2201 Phù Văn Cấm Địa | `_joi[0]` | `25-rune-boss` |
+
+**Không tự ghép opcode mới.** Các hàm `_xts`/`_tmi` dùng chung gate `getCpSceneStateByType` mà KVPV đã kiểm tra; các scene 3101/7101/2161 đã có module riêng tự vào. `62-event-priority` chỉ giữ reservation cho các event đó để tránh nhân đôi sender.
+
+Opcode liên quan khác: `TqjC` = `GetSceneBrchInfo`, `TdKN` = `getSceneState`, `Tmez` = scene-state request, `TBwG` = `getFTBossInfo`, `Tqjc` = `GetInCopyAward`, `TucS` = `resetEnterCD`. Final gate vẫn là `getActIsOpen/getFcIsOpen` do server đẩy qua notify `5734`.

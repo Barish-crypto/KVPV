@@ -1979,7 +1979,9 @@ __esmLocal84=followDaoTri;
     {key:'diet_tho_hao', name:'Diệt Thổ Hào', slots:['20:00-20:30'], days:[4,5,6], action:'auto', entry:'diet_tho_hao', priority:7},
     {key:'vinh_du', name:'Chiến Trường Vinh Dự', slots:['19:45-20:00'],action:'auto', priority:6},
     {key:'tranh_ba_tu_phuong', name:'Tranh Bá Tứ Phương', slots:['20:30-20:45'],days:[6], action:'notice', entry:'tranh_ba_tu_phuong', priority:8},
-    {key:'tranh_ba_dinh_cao', name:'Tranh Bá Đỉnh Cao', slots:['21:00-21:30'], action:'auto', priority:3},
+    // Client scene_limittime (scene 2161): mature servers (day >=30) run Tue/Thu/Sat;
+    // newer servers (day <30) run daily. native eventTimeMatch remains the final gate.
+    {key:'tranh_ba_dinh_cao', name:'Tranh Bá Đỉnh Cao', slots:['21:00-21:30'], days:[2,4,6], action:'auto', entry:'tranh_ba_dinh_cao', priority:3},
     {key:'tien_ma', name:'Tiên Ma Quyết Chiến', slots:['20:30-20:45'], days:[5], action:'notice', entry:'tien_ma', priority:8},
     {key:'tu_la', name:'Tu La Lôi Đài', slots:['20:30-20:45'], days:[0,1,2,3], action:'auto', priority:4},
     {key:'tien_duyen_tac_chien', name:'Tiên Duyên Tác Chiến', slots:['20:00-20:25'], days:[1], action:'notice', entry:'tien_duyen_tac_chien', priority:8},
@@ -1992,7 +1994,20 @@ __esmLocal84=followDaoTri;
     {key:'lanhdia', name:'Lãnh Địa BOSS', slots:['12:30-12:45'], action:'auto', priority:2},
     {key:'dua_thuyen', name:'Đua Thuyền Rồng', slots:['15:00-15:30'], priority:20},
     {key:'ho_tong', name:'Hộ Tống x2', slots:['15:15-17:00','21:45-22:45'], priority:20},
-    {key:'trieu_hoi', name:'Triệu Hồi Hỗ Trợ', slots:['12:40-13:45'], priority:20}
+    {key:'trieu_hoi', name:'Triệu Hồi Hỗ Trợ', slots:['12:40-13:45'], priority:20},
+    // Additional windows decoded from game client scene_limittime / activity_all.
+    // unlock = server-day gate from native config; native getActIsOpen/getFcIsOpen
+    // remains the final authority. No auto entry is granted by listing them here.
+    {key:'dau_phap_dinh_cao', name:'Đấu Pháp Đỉnh Cao', slots:['20:00-20:30'], days:[0], unlock:'Máy dưới 18 ngày', priority:20},
+    {key:'tien_vuc_tranh_phong', name:'Tiên Vực Tranh Phong', slots:['20:30-20:45'], days:[5], unlock:'Chưa mở bản này', priority:20},
+    {key:'di_tich_co_than', name:'Di Tích Cổ Thần', slots:['20:30-20:45'], days:[4], unlock:'Liên server đủ 45 ngày', priority:20},
+    {key:'kiem_tien_dau_phap', name:'Kiếm Tiên Đấu Pháp', slots:['20:00-20:30'], days:[1,2,3,4,5,6], unlock:'Máy 1-7 ngày', priority:20},
+    {key:'kiem_khieu_quan_hung', name:'Kiếm Khiếu Quần Hùng', slots:['20:00-20:30'], days:[0], unlock:'Liên server đủ 18 ngày', priority:20},
+    {key:'cong_thanh_chien', name:'Công Thành Chiến', slots:['10:00-22:00'], unlock:'Máy 2-7 ngày', priority:20},
+    {key:'tru_tien_dai_chien', name:'Tru Tiên Đại Chiến', slots:['10:00-22:00'], days:[3,4,5,6,0], unlock:'Liên server đủ 15 ngày', priority:20},
+    {key:'boss_thien_mo', name:'BOSS Thiên Mộ', slots:['06:00-03:00'], unlock:'Liên server đủ 28 ngày', priority:20},
+    {key:'quan_hung_truc_loc', name:'Quần Hùng Trục Lộc', slots:['10:00-23:00'], unlock:'Liên server đủ 45 ngày', priority:20},
+    {key:'tho_hao_lsv', name:'Thổ Hào LSV', slots:['20:00-20:30'], days:[4,5,6], unlock:'Liên server đủ 45 ngày', priority:20}
   ];
   const SCHEDULE_BY_KEY = Object.fromEntries(EVENT_SCHEDULE.map(__captureESMFunction((__esmLocal85=(x => [x.key,x])),"")));
   let configuredTimeline=null;
