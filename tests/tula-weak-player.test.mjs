@@ -24,7 +24,11 @@ test('Tu La respects alive, self and protected-player filters', () => {
   assert.ok(source.includes('id===Number(actor)'));
   assert.ok(source.includes('row[6]===true||Number(row[6])===1'));
   assert.ok(source.includes('Number(row[7])>svr'));
-  assert.ok(source.includes("Number(prop(target,'type'))===3"), 'must only pick player targets');
+  assert.ok(source.includes("target.isValid!==false"), 'must verify the opponent role is alive');
+  assert.ok(source.includes("nearPlayers is already the arena's verified opponent list"),
+    'must rely on the game-provided opponent list rather than a hard-coded PvP type');
+  assert.ok(source.includes("type!==1&&type!==3&&type!==4&&type!==8"),
+    'validTarget must accept all known PvP role types');
 });
 
 test('Tu La selection keeps native ACK gate and boss fallback', () => {

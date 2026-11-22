@@ -80,7 +80,7 @@ const C={enabled:old?.config?.enabled!==false,pollMs:16,moveFactor:99,stopDistan
   // Prefer the weakest nearby PLAYER (Tu La is a PvP arena). Falls back to
   // the native boss target when no eligible player exists or selection fails.
   preferWeakPlayers:true,playerReselectMs:800,playerAckMs:1500,maxPlayerCandidates:20};
-const PICK={pendingId:'',pendingAt:0,lockedId:'',chosenFight:null,mode:'native_boss',selectCalls:0,selectFailures:0,fallbacks:0,lastSelectAt:0};
+const PICK={pendingId:'',pendingAt:0,lockedId:'',chosenFight:null,mode:'native_boss',selectCalls:0,selectFailures:0,fallbacks:0,lastSelectAt:0,lastReason:'',candidateCount:0};
 const S={timer:null,armed:false,enemyId:'',reason:'waiting_tula',lastError:'',armedCount:0,disarmedCount:0,
   casts:0,thCasts:0,basicCasts:0,lastSkill:null,blocked:0,moveBase:null,moveApplied:null,
   moves:0,distance:null,lastMoveAt:0,movement:'waiting_boss_target'};
@@ -127,8 +127,9 @@ __esmLocal10=active;
 function validTarget(t,r){
  if(!t||t===r||t.isValid===false||identity(t)===''||identity(t)===actor)return false;
  const type=Number(prop(t,'type'));
- // type 1 = native monster/boss; type 3 = PvP player selected via m.setPlayerTarget.
- if(type!==1&&type!==3)return false;
+ // Tu La opponents may be typed 3 (player), 4 (PvP opponent) or 8 (cross-PvP)
+ // depending on server build; type 1 is the native monster/boss fallback.
+ if(type!==1&&type!==3&&type!==4&&type!==8)return false;
  if(Number(prop(t,'status'))===1024)return false;
  const Cmp=W._d?._Yct?._Het,c=Cmp?r?.getComponent?.(Cmp):null;
  return c?.target===t&&typeof c?.isValidTarget==='function'&&c.isValidTarget()===true;
@@ -139,19 +140,26 @@ __esmLocal11=validTarget;
 // Native getObjFight(id) returns row[1]. Select the LOWEST fight value so the
 // small/weak opponents are cleared first; skip self, dead and protected players.
 function weakestPlayer(model){
- if(typeof model?.nearPlayers!=='function')return null;
+ if(typeof model?.nearPlayers!=='function'){
+  PICK.lastReason='no_nearPlayers_api';return null;
+ }
  const rows=model.nearPlayers(),svr=Number(W._Sa?.svrTime);
- if(!Array.isArray(rows))return null;
+ if(!Array.isArray(rows)||rows.length===0){
+  PICK.lastReason='nearPlayers_empty';return null;
+ }
  const alive=rows.slice(0,Math.max(1,Number(C.maxPlayerCandidates)||20)).filter(row=>{
   const id=Number(row?.[0]),fight=Number(row?.[1]);
   if(!Number.isFinite(id)||id<=0||id===Number(actor)||!Number.isFinite(fight))return false;
   if(row[6]===true||Number(row[6])===1)return false;
   if(Number.isFinite(svr)&&Number.isFinite(Number(row[7]))&&Number(row[7])>svr)return false;
+  // nearPlayers is already the arena's verified opponent list. Do not hard-code
+  // a property type here: server builds use 3/4/8 for PvP roles.
   const target=W._C?._Ba?.instance?.getRole?.(id);
-  return target?.isValid!==false&&target&&Number(prop(target,'type'))===3;
+  return !!target&&target.isValid!==false;
  });
- if(!alive.length)return null;
+ if(!alive.length){PICK.lastReason='no_eligible_weak_player';return null;}
  alive.sort((a,b)=>Number(a[1])-Number(b[1])||Number(a[0])-Number(b[0]));
+ PICK.lastReason='weak_player_found';PICK.candidateCount=alive.length;
  return alive[0];
 }
 __esmLocal26=weakestPlayer;
@@ -161,7 +169,7 @@ function chooseWeakPlayer(r,model){
  if(PICK.pendingId)return false;
  if(PICK.lockedId){
   const locked=W._C?._Ba?.instance?.getRole?.(Number(PICK.lockedId));
-  if(locked&&validTarget(locked,r)&&identity(locked)===PICK.lockedId)return false;
+  if(locked&&validTarget(locked,r)&&String(locked.id??prop(locked,'id')??identity(locked))===String(PICK.lockedId))return false;
   PICK.lockedId='';
  }
  if(now-PICK.lastSelectAt<Number(C.playerReselectMs))return false;
@@ -253,7 +261,10 @@ function tick(){
  if(C.preferWeakPlayers&&model){
   if(PICK.pendingId){
    const chosen=W._C?._Ba?.instance?.getRole?.(Number(PICK.pendingId));
-   if(chosen&&validTarget(chosen,r)&&identity(chosen)===PICK.pendingId){
+   // nearPlayers row[0] is the actor id the native selector stores in
+   // selectTargetId (UI compares data[0] === selectTargetId). Compare against
+   // the role's numeric id directly, not prop('id') which may differ.
+   if(chosen&&validTarget(chosen,r)&&String(chosen.id??prop(chosen,'id')??identity(chosen))===String(PICK.pendingId)){
     PICK.mode='weak_player_acknowledged';PICK.lockedId=PICK.pendingId;PICK.pendingId='';
    }else if(Date.now()-PICK.pendingAt>Number(C.playerAckMs)){
     PICK.fallbacks++;PICK.pendingId='';PICK.lockedId='';PICK.mode='native_boss_fallback';
@@ -289,6 +300,7 @@ function status(){
      pendingId:PICK.pendingId||null,lockedId:PICK.lockedId||null,
      chosenFight:PICK.chosenFight,selectCalls:PICK.selectCalls,selectFailures:PICK.selectFailures,
      fallbacks:PICK.fallbacks,lastSelectAt:PICK.lastSelectAt||null,
+     candidateCount:PICK.candidateCount,lastReason:PICK.lastReason,
      source:'Tu La model.nearPlayers[1] via getObjFight; native setPlayerTarget(id,pos,2)'},
    config:{...C},attackMode:C.preferWeakPlayers?'weakest_player_then_native_boss':'native_selected_boss_only',
    note:'Tu La scene 58/61 only. Prefers the lowest-fight nearby player via native setPlayerTarget (selectTar 2), then falls back to the native boss. No combat.target writes, no RPC, no KNB. Movement speed is client-side; server acceptance is not guaranteed.'};
