@@ -77,7 +77,7 @@ export function initialize(){
  const W=window,K=W.KVPV||(W.KVPV={}),old=__getKVPV1();
  try{old?.stop?.('reload');}catch(_){}
  const MAIN='10228867268946',CLONE='10228867268941',BOSS=2812,STAGES=[2811,2813];
- const actor=String(W.__KVPV_OWN_ACTOR_ID||''),S={enabled:false,timer:null,reason:'waiting_event',filtered:0,skillCalls:0,error:'',entryPending:false,entryAt:0,entryMap:0,entrySent:0,entryConfirmed:0};
+ const actor=String(W.__KVPV_OWN_ACTOR_ID||''),S={enabled:false,timer:null,reason:'waiting_event',filtered:0,skillCalls:0,error:'',entryPending:false,entryAt:0,entryMap:0,entrySent:0,entryConfirmed:0,entryAttempts:0,entryNextRetry:0};
  const G={selector:null,combat:null};
  const owned=__captureESMFunction((__esmLocal1=(()=>!!actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
  const role=__captureESMFunction((__esmLocal2=(()=>actor===MAIN?'main':actor===CLONE?'clone':'none')),"role");
@@ -90,17 +90,22 @@ export function initialize(){
  function enterEvent(){
   if(!eventOpen()||inEvent()){S.reason=inEvent()?'event_scene_confirmed':'waiting_tien_duyen_tac_chien_window';return false;}
   if(S.entryPending){
-   if(inEvent()){S.entryPending=false;S.entryConfirmed++;return true;}
+   if(inEvent()){S.entryPending=false;S.entryConfirmed++;S.entryAttempts=0;S.entryNextRetry=0;return true;}
    if(Date.now()-S.entryAt<30000){S.reason='waiting_event_entry_ack';return false;}
-   S.reason='event_entry_sent_waiting_ack';return false;
+   // ACK never arrived. Drop the lock and retry within the event window.
+   S.entryPending=false;S.entryAttempts++;
+   S.entryNextRetry=Date.now()+Math.min(30000,10000*S.entryAttempts);
+   S.reason=S.entryAttempts>=3?'event_entry_retry_limit':'event_entry_timeout_will_retry';return false;
   }
+  if(S.entryAttempts>=3){S.reason='event_entry_retry_limit';return false;}
+  if(Date.now()<S.entryNextRetry){S.reason='event_entry_backoff';return false;}
   if(!common()){S.reason='waiting_common_scene';return false;}
   if(hasTeam()){S.reason='leave_team_before_event_entry';return false;}
   if(!married()){S.reason='need_marry_unlock_859';return false;}
   if(W._rka?.inst?.getFcIsOpen?.(859)!==true){S.reason='event_feature_859_closed';return false;}
   const rpc=entryRpc();if(typeof rpc?.rqEtScene!=='function'){S.reason='native_entry_rpc_unavailable';return false;}
   const target=W._Ba?._B_?._I_t?.ins?.getIsCrossGlobal?.()===true?2813:2811;
-  S.entryPending=true;S.entryAt=Date.now();S.entryMap=target;S.entrySent++;
+  S.entryPending=true;S.entryAt=Date.now();S.entryMap=target;S.entrySent++;S.entryAttempts++;
   try{const ok=rpc.rqEtScene(target);if(ok===false){S.entryPending=false;S.reason='event_entry_rejected_locally';return false;}}
   catch(e){S.entryPending=false;throw e;}
   S.reason='event_entry_requested';return false;
@@ -180,7 +185,7 @@ __esmLocal26=start;
  function stop(reason='manual'){S.enabled=false;if(S.timer!==null){(__getKVPV2()?.timers?.clearInterval??W.clearInterval)(S.timer);S.timer=null;}releaseHooks();if(K.marryBattle?.status?.().enabled===true)K.marryBattle.stop();S.reason=reason;return status();}
 __esmLocal27=stop;
 
- function status(){return {enabled:S.enabled,actor,role:role(),map:map(),eventOpen:eventOpen(),reason:S.reason,entry:{pending:S.entryPending,target:S.entryMap,sent:S.entrySent,confirmed:S.entryConfirmed},mainSkill:role()==='main'&&map()===BOSS?8001:null,filtered:S.filtered,skillCalls:S.skillCalls,battle:K.marryBattle?.status?.()??null,error:S.error};}
+ function status(){return {enabled:S.enabled,actor,role:role(),map:map(),eventOpen:eventOpen(),reason:S.reason,entry:{pending:S.entryPending,target:S.entryMap,sent:S.entrySent,confirmed:S.entryConfirmed,attempts:S.entryAttempts,nextRetryInMs:Math.max(0,S.entryNextRetry-Date.now())},mainSkill:role()==='main'&&map()===BOSS?8001:null,filtered:S.filtered,skillCalls:S.skillCalls,battle:K.marryBattle?.status?.()??null,error:S.error};}
 __esmLocal28=status;
 
  W.KVPV_TIEN_DUYEN_DAI_CHIEN=Object.freeze({start,stop,tick,status});

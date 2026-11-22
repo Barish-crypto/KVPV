@@ -1135,7 +1135,7 @@ export function initialize() {
       tombGear: { pending: null, blocked: null, lastSend: 0, blocking: false, reason: 'waiting' },
       tombBoss: { pending: null, blocking: false, reason: 'waiting', attempts: 0, dayKey: '', blockedBosses: new Set(), activeBoss: null },
       expGroup: { blocking: false, reason: 'waiting_red_dot' },
-      frontline: { pending: null, attempted: '', enteredAt: 0, exitSent: false, reason: 'waiting' },
+      frontline: { pending: null, attempted: '', attempts: 0, nextRetry: 0, enteredAt: 0, exitSent: false, reason: 'waiting' },
       treasureFree: { pending: null, blocked: null, lastSend: 0, blocking: false, reason: 'waiting' },
       weeklyWelfare: { pending: null, blocked: null, lastSend: 0, blocking: false, reason: 'waiting' },
       jiuXiaoLing: { pending: null, blocked: null, lastSend: 0, blocking: false, reason: 'waiting' },
@@ -4030,7 +4030,12 @@ export function initialize() {
       F.blocking = false;
       if (F.pending?.kind === 'enter') {
         if (inside) { F.pending = null; F.enteredAt = Date.now(); F.exitSent = false; F.reason = 'fighting_frontline'; S.confirmed++; }
-        else if (Date.now() - F.pending.at > 45000) { F.attempted = F.pending.key; F.pending = null; F.reason = 'entry_timeout_no_retry'; }
+        else if (Date.now() - F.pending.at > 45000) {
+          // ACK never arrived: release the lock and retry within the same window.
+          F.pending = null; F.attempts++;
+          F.nextRetry = Date.now() + Math.min(30000, 10000 * F.attempts);
+          F.reason = F.attempts >= 3 ? 'entry_retry_limit' : 'entry_timeout_will_retry';
+        }
         else { F.blocking = true; F.reason = 'waiting_frontline_entry'; return; }
       }
       if (F.pending?.kind === 'exit') {
@@ -4055,7 +4060,9 @@ export function initialize() {
         return;
       }
       if (!S.enabled || !owned() || !clock.slot || !api.isActive(110)) { F.reason = !clock.slot ? 'outside_frontline_hours' : 'frontline_red_dot_clear'; return; }
-      if (F.attempted === clock.key) { F.reason = 'frontline_attempted_this_window'; return; }
+      if (F.attempted !== clock.key) { F.attempted = clock.key; F.attempts = 0; F.nextRetry = 0; }
+      if (F.attempts >= 3) { F.reason = 'frontline_entry_retry_limit'; return; }
+      if (Date.now() < F.nextRetry) { F.reason = 'frontline_entry_backoff'; return; }
       if (Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0) || __getKVPV2()?.beforeTask?.() === true || !blessingContext()) { F.reason = 'waiting_safe_context'; return; }
       const states = [boss?.getCpSceneStateByType?.(21), boss?.getCpSceneStateByType?.(68)];
       const ready = states.find(__captureESMFunction((__esmLocal296 = (s => s && Number(s[2]) === 2 && Boolean(s[7]))), ""));
@@ -4063,8 +4070,8 @@ export function initialize() {
       const map = ready === states[1] ? 2152 : 2151, entry = W._Ba?._sst?._Cht?.inst;
       if (typeof entry?.rqEtScene !== 'function') { F.reason = 'native_frontline_entry_unavailable'; return; }
       if (W._Ba?._Co?._Mo?.ins?.auto === true) { F.reason = 'waiting_stage_stop'; return; }
-      F.attempted = clock.key; F.pending = { kind: 'enter', key: clock.key, map, at: Date.now() }; F.blocking = true; F.reason = 'waiting_frontline_entry'; S.sent++;
-      try { entry.rqEtScene(map); } catch (e) { F.pending = null; F.reason = 'frontline_entry_error'; S.lastError = String(e); }
+      F.pending = { kind: 'enter', key: clock.key, map, at: Date.now() }; F.blocking = true; F.reason = 'waiting_frontline_entry'; S.sent++; F.attempts++;
+      try { entry.rqEtScene(map); } catch (e) { F.pending = null; F.nextRetry = Date.now() + 10000; F.reason = 'frontline_entry_error_will_retry'; S.lastError = String(e); }
     }
     __esmLocal294 = runFrontline;
 
@@ -5673,7 +5680,7 @@ export function initialize() {
           reason: S.xianfuAppearance.reason, pending: S.xianfuAppearance.pending ? { ...S.xianfuAppearance.pending } : null, blocked: !!S.xianfuAppearance.blocked,
           actions: Object.fromEntries([635, 636, 637, 638, 817].map(__captureESMFunction((__esmLocal510 = (id => [id, (__captureESMFunction((__esmLocal511 = (() => { const p = xianfuAppearanceState(id); return { ready: p.ready, reason: p.reason, level: p.level, cost: p.cost, need: p.need, owned: p.owned, choices: p.choices?.slice(0, 8) }; })), ""))()])), "")))
         },
-        frontline: { reason: S.frontline.reason, pending: S.frontline.pending ? { ...S.frontline.pending } : null, attempted: S.frontline.attempted, scene: frontlineScene(), window: frontlineClock().slot, targetLevel: 1300 },
+        frontline: { reason: S.frontline.reason, pending: S.frontline.pending ? { ...S.frontline.pending } : null, attempted: S.frontline.attempted, attempts: S.frontline.attempts, nextRetryInMs: Math.max(0, S.frontline.nextRetry - Date.now()), scene: frontlineScene(), window: frontlineClock().slot, targetLevel: 1300 },
         tombBoss: { reason: S.tombBoss.reason, pending: S.tombBoss.pending ? { bossId: S.tombBoss.pending.bossId, layer: S.tombBoss.pending.layer } : null, blocking: S.tombBoss.blocking, attempts: S.tombBoss.attempts, dayKey: S.tombBoss.dayKey, activeBoss: S.tombBoss.activeBoss, red825: api.isActive(825), leftnum: Number(W._Ba?._vf?._lf?.instance?.leftnum ?? 0) },
         redDots: redDots(),
         missingHandlers: [...redCatalog].filter(__captureESMFunction((__esmLocal512 = (([, meta]) => meta.automatic !== true && /thiếu handler/.test(meta.route))), "")).map(__captureESMFunction((__esmLocal513 = (([id, meta]) => ({ id, name: meta.name, route: meta.route }))), ""))

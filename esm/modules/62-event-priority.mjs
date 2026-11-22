@@ -107,7 +107,9 @@ const S={timer:null,cachedAt:0,hold:null,lastHoldKey:'',paused:same?(carry.pause
   resumed:same?(carry.resumed||0):0,exitRequests:same?(carry.exitRequests||0):0,
   pending:same?(carry.pending||null):null,watching:false,
   lastExitAt:same?(carry.lastExitAt||0):0,lastExitKey:same?(carry.lastExitKey||''):'',
+  entry:same&&carry?.entry?{...carry.entry}:null,
   reason:'waiting',lastError:'',history:same?(carry.history||[]).slice(-60):[]};
+const ENTRY={maxAttempts:3,retryMs:15000,ackTimeoutMs:30000,dedupeMs:15000};
 const owned=__captureESMFunction((__esmLocal1=(()=>!!actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
 const model=__captureESMFunction((__esmLocal2=(()=>W._Ba?._Co?._Mo?.ins)),"model");
 const scene=__captureESMFunction((__esmLocal3=(()=>W._Ba?._$a)),"scene");
@@ -281,28 +283,72 @@ function resumeIfSafe(){
 }
 __esmLocal25=resumeIfSafe;
 
-function enterOpening(event){
- if(!event||event.phase!=='opening'||scene()?.SceneUtil?.isCommonScene!==true)return;
- const now=Date.now();
- if(S.enteredKey===event.key&&now-(S.enteredAt||0)<15000)return;
+// Only events with an entry path already verified elsewhere in this codebase.
+// 'notice' entries here are auto-entered because a concrete RPC/module exists.
+function entryPlan(event){
  const rpc=W._Ba?._sst?._Cht?.inst;
- if(typeof rpc?.rqEtScene!=='function')return;
  if(event.key==='tien_ma'){
-  if([2191,2192,2193,2194].includes(currentMap()))return;
+  if(typeof rpc?.rqEtScene!=='function'||[2191,2192,2193,2194].includes(currentMap()))return null;
   const limit=Number(W._Ba?._W8t?.entry?._yWt?.ins?.limitTime);
   const need=Number(W._ft?._gY?.ins?.getCfgById?.(93010)?.[2]?.[0]);
   const svr=Number(W._Sa?.svrTime);
-  if(!Number.isFinite(need)||!Number.isFinite(svr)||!Number.isFinite(limit)||svr-limit<need)return;
-  S.enteredKey=event.key;S.enteredAt=now;rpc.rqEtScene(2191);note('native_enter',event.key);return;
+  if(!Number.isFinite(need)||!Number.isFinite(svr)||!Number.isFinite(limit)||svr-limit<need)return null;
+  return {map:2191,send:()=>rpc.rqEtScene(2191),inside:()=>[2191,2192,2193,2194].includes(currentMap())};
  }
  if(event.key==='diet_tho_hao'){
-  if(currentMap()===2411||currentMap()===2412)return;
-  if(Number(W._Ba?._$d?._oet?.ins?.state)!==1)return;
+  if(typeof rpc?.rqEtScene!=='function'||currentMap()===2411||currentMap()===2412)return null;
+  if(Number(W._Ba?._$d?._oet?.ins?.state)!==1)return null;
   const raw=W._Ba?._sst?._ist?.inst?.getCpSceneStateByType?.(64);
-  if(!Array.isArray(raw)||!Number.isFinite(Number(raw[2])))return;
-  S.enteredKey=event.key;S.enteredAt=now;rpc.rqEtScene(Number(raw[2])===2?2412:2411,1);note('native_enter',event.key);return;
+  if(!Array.isArray(raw)||!Number.isFinite(Number(raw[2])))return null;
+  const map=Number(raw[2])===2?2412:2411;
+  return {map,send:()=>rpc.rqEtScene(map,1),inside:()=>currentMap()===2411||currentMap()===2412};
  }
- if(event.key==='tien_duyen_tac_chien'){try{W.KVPV_TIEN_DUYEN_DAI_CHIEN?.start?.();}catch(_){}}
+ if(event.key==='tien_duyen_tac_chien'){
+  if(typeof W.KVPV_TIEN_DUYEN_DAI_CHIEN?.start!=='function')return null;
+  return {map:2813,send:()=>W.KVPV_TIEN_DUYEN_DAI_CHIEN.start(),
+   inside:()=>currentMap()===2811||currentMap()===2813};
+ }
+ // Other notice events (tranh_ba_tu_phuong, chien_doi, sa_thanh, tam_tien)
+ // have no verified entry RPC; they remain reservation-only for manual entry.
+ return null;
+}
+function resetEntry(reason){
+ if(S.entry)note('entry_reset',reason+'/'+(S.entry.key||''));
+ S.entry=null;
+}
+function enterOpening(event){
+ const now=Date.now();
+ if(!event||event.phase!=='opening'){if(S.entry&&S.entry.phase!=='opening')resetEntry('window_not_open');return;}
+ if(scene()?.SceneUtil?.isCommonScene!==true)return;
+ const e=S.entry;
+ // New event/day/key resets the bounded retry counter.
+ const id=event.key+'/'+(event.time||'')+'/'+(event.dateKey||'');
+ if(!e||e.id!==id){resetEntry('new_event');S.entry={id,key:event.key,phase:event.phase,time:event.time||null,
+  attempts:0,lastAt:0,nextRetryAt:0,pendingSince:0,lastReason:''};}
+ const state=S.entry;state.phase=event.phase;
+ // ACK is an actual scene/state change, never the rqEtScene() return value.
+ if(state.pendingSince){
+  const plan=entryPlan(event);
+  if(plan?.inside?.()){S.confirmedEvents=(S.confirmedEvents||0)+1;note('entry_ack_confirmed',event.key);resetEntry('confirmed');return;}
+  if(now-state.pendingSince>ENTRY.ackTimeoutMs){
+   state.attempts++;state.pendingSince=0;state.nextRetryAt=now+Math.min(30000,ENTRY.retryMs*state.attempts);
+   state.lastReason='entry_ack_timeout';note('entry_ack_timeout',event.key+'/' +state.attempts);
+   if(state.attempts>=ENTRY.maxAttempts){state.nextRetryAt=Infinity;state.lastReason='entry_retry_limit';}
+   S.reason=state.lastReason;return;
+  }
+  S.reason='waiting_event_entry_ack';return;
+ }
+ if(now<state.nextRetryAt){S.reason='event_entry_backoff';return;}
+ if(state.attempts>=ENTRY.maxAttempts){S.reason='entry_retry_limit';return;}
+ if(e.enteredKey===event.key&&now-(e.enteredAt||0)<ENTRY.dedupeMs)return;
+ const plan=entryPlan(event);
+ if(!plan){S.reason='no_verified_entry_for_'+event.key;return;}
+ try{
+  plan.send();state.attempts++;state.pendingSince=now;state.lastAt=now;
+  e.enteredKey=event.key;e.enteredAt=now;
+  S.reason='event_entry_requested';note('native_enter',event.key+'/'+state.attempts);
+ }catch(err){state.attempts++;state.nextRetryAt=now+ENTRY.retryMs;state.lastReason='entry_send_error';
+  S.lastError=String(err?.message||err);S.reason='event_entry_send_error';}
 }
 function tick(){
  if(!C.enabled||!owned()){cancel('disabled_or_actor_changed');return;}
@@ -327,6 +373,11 @@ __esmLocal28=stop;
 function status(){return {enabled:C.enabled,actor,hold:hold(),observedActivities:observedActivities(),reason:S.reason,paused:S.paused,
  resumed:S.resumed,pendingResume:S.pending?{map:S.pending.map,eventKey:S.pending.eventKey,at:S.pending.at}:null,
  exitRequests:S.exitRequests,stageEnabled:__getKVPV1()?.config?.enableTuVuot??null,
+ eventEntry:S.entry?{key:S.entry.key,attempts:S.entry.attempts,maxAttempts:ENTRY.maxAttempts,
+  pendingSince:S.entry.pendingSince||0,nextRetryAt:Number.isFinite(S.entry.nextRetryAt)?S.entry.nextRetryAt:null,
+  nextRetryInMs:S.entry.nextRetryAt&&Number.isFinite(S.entry.nextRetryAt)?Math.max(0,S.entry.nextRetryAt-Date.now()):null,
+  lastReason:S.entry.lastReason}:null,
+ confirmedEvents:S.confirmedEvents||0,
  nativeStageAuto:model()?.auto===true,timerActive:S.timer!=null,lastError:S.lastError,history:S.history.slice(-20),
  manualPriorityKeys:Object.keys(C.manualPriorityKeys||{}).filter(__captureESMFunction((__esmLocal30=(k=>C.manualPriorityKeys[k]===true)),"")),
  note:'Automatic events keep native Daily entry; manual-only events reserve time but require user entry. Restore only in the same stage without manual input. No invented RPC or KNB.'};}
@@ -334,7 +385,8 @@ __esmLocal29=status;
 
 W.KVPV_EVENT_PRIORITY=Object.freeze({config:C,hold,yieldStage,tick,start,stop,status,
  _handoff:__captureESMFunction((__esmLocal31=(()=>({actor,paused:S.paused,resumed:S.resumed,exitRequests:S.exitRequests,
-  pending:S.pending?{...S.pending}:null,lastExitAt:S.lastExitAt,lastExitKey:S.lastExitKey,history:S.history.slice(-60),
+  pending:S.pending?{...S.pending}:null,entry:S.entry?{...S.entry}:null,confirmedEvents:S.confirmedEvents||0,
+  lastExitAt:S.lastExitAt,lastExitKey:S.lastExitKey,history:S.history.slice(-60),
   manualLeadMinutes:C.manualLeadMinutes,manualPriorityKeys:{...C.manualPriorityKeys}}))),"_handoff")});
 if(owned()){if(S.pending&&!watch())cancel('cannot_monitor_manual_input');start();}
 })),""))();
