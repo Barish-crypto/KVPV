@@ -36,6 +36,8 @@ let __esmLocal22;
 let __esmLocal23;
 let __esmLocal24;
 let __esmLocal25;
+let __esmLocal26;
+let __esmLocal27;
 export {__esmLocal0 as local_anonymous_4_1_0};
 export {__esmLocal1 as local_transformSkill_1};
 export {__esmLocal2 as local_castSkill_2};
@@ -62,6 +64,8 @@ export {__esmLocal22 as local_safeTick_22};
 export {__esmLocal23 as local_status_23};
 export {__esmLocal24 as local_start_24};
 export {__esmLocal25 as local_stop_25};
+export {__esmLocal26 as local_weakestPlayer_26};
+export {__esmLocal27 as local_chooseWeakPlayer_27};
 export function initialize(){
 /* Tu La Loi Dai: native Tian Quan skills and boss-only approach.
  * Use only a native-selected boss target in valid scene 58/61.
@@ -72,7 +76,11 @@ const W=window,KEY='KVPV_TULA_PVP',old=W[KEY],actor=String(W.__KVPV_OWN_ACTOR_ID
 try{old?.stop?.('reload');}catch(e){__getKVPV8()?.diagnostics?.record?.(e);}
 const C={enabled:old?.config?.enabled!==false,pollMs:16,moveFactor:99,stopDistance:180,
   maxChaseDistance:2000,moveGapMs:450,skills:[8001,8002,8003,8004,8005],
-  tuyetHoc:[1001,1002,1003,1004,1005,1006,1007,1008]};
+  tuyetHoc:[1001,1002,1003,1004,1005,1006,1007,1008],
+  // Prefer the weakest nearby PLAYER (Tu La is a PvP arena). Falls back to
+  // the native boss target when no eligible player exists or selection fails.
+  preferWeakPlayers:true,playerReselectMs:800,playerAckMs:1500,maxPlayerCandidates:20};
+const PICK={pendingId:'',pendingAt:0,lockedId:'',chosenFight:null,mode:'native_boss',selectCalls:0,selectFailures:0,fallbacks:0,lastSelectAt:0};
 const S={timer:null,armed:false,enemyId:'',reason:'waiting_tula',lastError:'',armedCount:0,disarmedCount:0,
   casts:0,thCasts:0,basicCasts:0,lastSkill:null,blocked:0,moveBase:null,moveApplied:null,
   moves:0,distance:null,lastMoveAt:0,movement:'waiting_boss_target'};
@@ -117,12 +125,62 @@ function active(){
 __esmLocal10=active;
 
 function validTarget(t,r){
- if(!t||t===r||t.isValid===false||identity(t)===''||identity(t)===actor||
-    Number(prop(t,'type'))!==1)return false;
+ if(!t||t===r||t.isValid===false||identity(t)===''||identity(t)===actor)return false;
+ const type=Number(prop(t,'type'));
+ // type 1 = native monster/boss; type 3 = PvP player selected via m.setPlayerTarget.
+ if(type!==1&&type!==3)return false;
+ if(Number(prop(t,'status'))===1024)return false;
  const Cmp=W._d?._Yct?._Het,c=Cmp?r?.getComponent?.(Cmp):null;
  return c?.target===t&&typeof c?.isValidTarget==='function'&&c.isValidTarget()===true;
 }
 __esmLocal11=validTarget;
+
+// Tu La exposes nearby players as rows: [id, fight, ..., ..., ..., pos, dead, buffUntil].
+// Native getObjFight(id) returns row[1]. Select the LOWEST fight value so the
+// small/weak opponents are cleared first; skip self, dead and protected players.
+function weakestPlayer(model){
+ if(typeof model?.nearPlayers!=='function')return null;
+ const rows=model.nearPlayers(),svr=Number(W._Sa?.svrTime);
+ if(!Array.isArray(rows))return null;
+ const alive=rows.slice(0,Math.max(1,Number(C.maxPlayerCandidates)||20)).filter(row=>{
+  const id=Number(row?.[0]),fight=Number(row?.[1]);
+  if(!Number.isFinite(id)||id<=0||id===Number(actor)||!Number.isFinite(fight))return false;
+  if(row[6]===true||Number(row[6])===1)return false;
+  if(Number.isFinite(svr)&&Number.isFinite(Number(row[7]))&&Number(row[7])>svr)return false;
+  const target=W._C?._Ba?.instance?.getRole?.(id);
+  return target?.isValid!==false&&target&&Number(prop(target,'type'))===3;
+ });
+ if(!alive.length)return null;
+ alive.sort((a,b)=>Number(a[1])-Number(b[1])||Number(a[0])-Number(b[0]));
+ return alive[0];
+}
+__esmLocal26=weakestPlayer;
+
+function chooseWeakPlayer(r,model){
+ const now=Date.now();
+ if(PICK.pendingId)return false;
+ if(PICK.lockedId){
+  const locked=W._C?._Ba?.instance?.getRole?.(Number(PICK.lockedId));
+  if(locked&&validTarget(locked,r)&&identity(locked)===PICK.lockedId)return false;
+  PICK.lockedId='';
+ }
+ if(now-PICK.lastSelectAt<Number(C.playerReselectMs))return false;
+ const row=weakestPlayer(model);
+ if(!row){PICK.mode='native_boss_fallback';PICK.chosenFight=null;return false;}
+ const id=Number(row[0]),target=W._C?._Ba?.instance?.getRole?.(id);
+ if(!target||typeof model?.setPlayerTarget!=='function'){
+  PICK.selectFailures++;PICK.mode='native_boss_fallback';return false;
+ }
+ const position=typeof model.getPlayerPos==='function'?model.getPlayerPos(id):null;
+ PICK.lastSelectAt=now;PICK.pendingId=String(id);PICK.pendingAt=now;
+ PICK.chosenFight=Number(row[1]);PICK.selectCalls++;PICK.mode='waiting_weak_player_ack';
+ try{model.setPlayerTarget(id,position||null,2);}catch(e){
+  PICK.selectFailures++;PICK.pendingId='';PICK.mode='native_boss_fallback';
+  S.lastError=String(e?.message??e);
+ }
+ return true;
+}
+__esmLocal27=chooseWeakPlayer;
 
 function approachBoss(r,target,combat){
  const p=prop(r,'position'),q=prop(target,'position'),mover=W._d?._Yct?._zet?
@@ -169,7 +227,8 @@ function disarmDodge(reason){
 }
 __esmLocal19=disarmDodge;
 
-function release(reason){restoreMove();disarmDodge(reason);}
+function release(reason){restoreMove();disarmDodge(reason);
+ PICK.pendingId='';PICK.lockedId='';PICK.mode='native_boss';PICK.chosenFight=null;}
 __esmLocal20=release;
 
 function tick(){
@@ -188,12 +247,30 @@ function tick(){
  if(!r){release('waiting_role');S.reason='waiting_role';return;}
  const movementActive=applyMove(r);
  disarmDodge('boss_only_mode');
+ const model=W._Ba?._hE?._olt?.inst;
+ // Prefer weakest PvP opponent. Wait for native ACK (combat.target change)
+ // before any cast; fall back to the native boss after a short timeout.
+ if(C.preferWeakPlayers&&model){
+  if(PICK.pendingId){
+   const chosen=W._C?._Ba?.instance?.getRole?.(Number(PICK.pendingId));
+   if(chosen&&validTarget(chosen,r)&&identity(chosen)===PICK.pendingId){
+    PICK.mode='weak_player_acknowledged';PICK.lockedId=PICK.pendingId;PICK.pendingId='';
+   }else if(Date.now()-PICK.pendingAt>Number(C.playerAckMs)){
+    PICK.fallbacks++;PICK.pendingId='';PICK.lockedId='';PICK.mode='native_boss_fallback';
+   }else{
+    S.reason='waiting_weak_player_selection_ack';return;
+   }
+  }else if(!chooseWeakPlayer(r,model)&&PICK.mode==='native_boss_fallback'){
+   // No eligible weak player: keep the native boss path below.
+  }
+ }
  const target=nativeTarget(r);
- if(!validTarget(target,r)){S.enemyId='';S.movement='waiting_native_boss_target';S.reason=movementActive?'movement_boost_active_waiting_boss':'waiting_native_boss_target';return;}
+ if(!validTarget(target,r)){S.enemyId='';S.movement='waiting_native_target';S.reason=movementActive?'movement_boost_active_waiting_target':'waiting_native_target';return;}
  S.enemyId=identity(target);
  const combat=r?.getComponent?.(W._d?._Yct?._Het);
  if(combat?.isValidRange?.()===false){approachBoss(r,target,combat);return;}
  S.movement='native_range';
+ S.reason=PICK.mode==='weak_player_acknowledged'?'weak_player_target':'native_boss_target';
  comboAttack(r,target);
 }
 __esmLocal21=tick;
@@ -206,10 +283,15 @@ function status(){
    armedCount:S.armedCount,disarmedCount:S.disarmedCount,reason:S.reason,lastError:S.lastError,
    combo:{priority:'native transformed skills, Tuyet Hoc 1001-1008, basics 8001-8005',casts:S.casts,transformCasts:S.transformCasts||0,thCasts:S.thCasts,basicCasts:S.basicCasts,lastSkill:S.lastSkill,blocked:S.blocked},
    movementSpeed:{factor:C.moveFactor,active:!!MOVE.obj,base:S.moveBase,applied:S.moveApplied,clientSide:true},
-   movement:{mode:'native_selected_boss_only',state:S.movement,distance:S.distance,moves:S.moves,
+   movement:{mode:'weak_player_or_native_boss',state:S.movement,distance:S.distance,moves:S.moves,
      stopDistance:C.stopDistance,maxChaseDistance:C.maxChaseDistance},
-   config:{...C},attackMode:'native_selected_boss_only',
-   note:'Tu La scene 58/61 only; approaches and attacks only a native-selected type-1 boss. Never selects or attacks player targets. Movement speed is client-side; server acceptance is not guaranteed.'};
+   targetSelection:{mode:PICK.mode,preferWeakPlayers:C.preferWeakPlayers===true,
+     pendingId:PICK.pendingId||null,lockedId:PICK.lockedId||null,
+     chosenFight:PICK.chosenFight,selectCalls:PICK.selectCalls,selectFailures:PICK.selectFailures,
+     fallbacks:PICK.fallbacks,lastSelectAt:PICK.lastSelectAt||null,
+     source:'Tu La model.nearPlayers[1] via getObjFight; native setPlayerTarget(id,pos,2)'},
+   config:{...C},attackMode:C.preferWeakPlayers?'weakest_player_then_native_boss':'native_selected_boss_only',
+   note:'Tu La scene 58/61 only. Prefers the lowest-fight nearby player via native setPlayerTarget (selectTar 2), then falls back to the native boss. No combat.target writes, no RPC, no KNB. Movement speed is client-side; server acceptance is not guaranteed.'};
 }
 __esmLocal23=status;
 
