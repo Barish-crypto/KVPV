@@ -66,6 +66,18 @@ test('legacy 04-engine inherits canonical schedule instead of overwriting with 2
   assert.ok(canonical.includes("key:'tho_hao_lsv'"));
 });
 
+test('legacy engine merges into canonical KVPV_DAILY instead of replacing it', () => {
+  const source = read('esm/modules/04-engine.mjs');
+  assert.match(source, /window\.KVPV_DAILY=Object\.assign\(window\.KVPV_DAILY\|\|\{\},\{/);
+  // 03-only methods must survive the legacy engine load; start must remain.
+  const canonical = read('esm/modules/03-daily-core.mjs');
+  for (const method of ['configureTimeline', 'redDotDispatch', 'redDotTick',
+    'tuVuotCanRun', 'tuVuotIdle', 'tuVuotProgressTick']) {
+    assert.ok(new RegExp(method + '[:,]').test(canonical), `03 must expose ${method}`);
+  }
+  assert.match(source, /start,stop,reset,check,status,config:C/);
+});
+
 test('manual kill switch and user UI guard remain on the retry path', () => {
   const source = read('esm/modules/62-event-priority.mjs');
   assert.ok(source.includes('manual===true'), 'manual kill switch must be checked');

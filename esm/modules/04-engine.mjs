@@ -13984,7 +13984,11 @@ __esmLocal333=lichDay;
 
     rewards:__captureESMFunction((__esmLocal337=(()=>Array.from(tuLaClaims.entries()).map(__captureESMFunction((__esmLocal338=(([id,row])=>({id,...row}))),"")))),"rewards")});
 
-  window.KVPV_DAILY={quickState:__captureESMFunction((__esmLocal339=(()=>({running:!!timer,job:job?.type||'rảnh',step:job?.step||'-',scene:scene(),common:common(),jobStartedAt:job?.started??null,jobUpdatedAt:job?.at??null}))),"quickState"),
+  // Merge into the canonical 03-daily-core object instead of replacing it.
+  // 03 owns configureTimeline/redDotDispatch/redDotTick/tuVuotCanRun/tuVuotIdle/
+  // tuVuotProgressTick; this legacy scheduler owns start() and its own tick state.
+  // Mutating in place preserves object identity for modules that captured it.
+  window.KVPV_DAILY=Object.assign(window.KVPV_DAILY||{},{quickState:__captureESMFunction((__esmLocal339=(()=>({running:!!timer,job:job?.type||'rảnh',step:job?.step||'-',scene:scene(),common:common(),jobStartedAt:job?.started??null,jobUpdatedAt:job?.at??null}))),"quickState"),
     delegateThanThu:__captureESMFunction((__esmLocal3391=(()=>{if(job?.type!=='thanthu')return false;finish(true,'Thần Thú chuyển cho bộ điều khiển Vô Hạn → tầng 2');return true;})),"delegateThanThu"),
 
     smelt25Status:__captureESMFunction((__esmLocal340=(()=>{const d=smeltData(),ids=smeltEligible(d,'equip').map(__captureESMFunction((__esmLocal341=(x=>Number(x[2]))),""));const r={enabled:C.smeltEnabled.equip,eligible:ids.length,threshold:25,draining:smeltDrainEquip,currentJob:job?.type||'rảnh',lastAck:smeltAck.equip,backoffUntil:smeltBackoff.equip||0,firstIds:ids.slice(0,25)};console.log('[SMELT25]',r);return r;})),"smelt25Status"),
@@ -13993,7 +13997,7 @@ __esmLocal333=lichDay;
 
     smelt25Start:__captureESMFunction((__esmLocal343=(()=>{C.smeltEnabled.equip=true;due.smelt=0;return C.smeltEnabled.equip;})),"smelt25Start"),
 
-    start,stop,reset,check,status,config:C,teamStatus:__captureESMFunction((__esmLocal344=(()=>({...team,cloneId:C.tinhThanCloneId,enabled:C.enableTinhThan,members:Number(starRefs()?.model?.teamLength)||0}))),"teamStatus"),lich,lichDay,lichData:__captureESMFunction((__esmLocal345=(()=>eventScheduleStatus())),"lichData"),lichEvents:__captureESMFunction((__esmLocal346=(()=>EVENT_SCHEDULE.map(__captureESMFunction((__esmLocal347=(x=>({...x}))),"")))),"lichEvents"),tienTonTrace,tuVuotStatus,tuVuotReset,tuVuotStart,tuVuotStop,composeStatus,composePreview,tuyetHocStatus,tuLaStatus,dinhCaoStatus,vinhDu:__captureESMFunction((__esmLocal348=(()=>{const d=vinhData();const x={gioVN:new Date().toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}),trongGio:vinhWindow(),coChienDoi:d.hasTeam,serverMo:d.open,hetCho:d.ready,dangTrongTran:d.inside,soLanThu:vinhEnterAttempts,soLanDaVao:vinhConfirmed};console.table([x]);return x;})),"vinhDu")};
+    start,stop,reset,check,status,config:C,teamStatus:__captureESMFunction((__esmLocal344=(()=>({...team,cloneId:C.tinhThanCloneId,enabled:C.enableTinhThan,members:Number(starRefs()?.model?.teamLength)||0}))),"teamStatus"),lich,lichDay,lichData:__captureESMFunction((__esmLocal345=(()=>eventScheduleStatus())),"lichData"),lichEvents:__captureESMFunction((__esmLocal346=(()=>EVENT_SCHEDULE.map(__captureESMFunction((__esmLocal347=(x=>({...x}))),"")))),"lichEvents"),tienTonTrace,tuVuotStatus,tuVuotReset,tuVuotStart,tuVuotStop,composeStatus,composePreview,tuyetHocStatus,tuLaStatus,dinhCaoStatus,vinhDu:__captureESMFunction((__esmLocal348=(()=>{const d=vinhData();const x={gioVN:new Date().toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}),trongGio:vinhWindow(),coChienDoi:d.hasTeam,serverMo:d.open,hetCho:d.ready,dangTrongTran:d.inside,soLanThu:vinhEnterAttempts,soLanDaVao:vinhConfirmed};console.table([x]);return x;})),"vinhDu")});
 
   window.KVPV_TD925=Object.freeze({installed:true,version:'9.2.5',config:td925Cfg,
 
