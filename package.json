@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "build": "node build.cjs",
+    "test": "node --experimental-vm-modules --test tests/*.test.mjs",
     "dashboard": "node tools/kvpv-dashboard/server.cjs",
     "source-manager": "node tools/source-manager/server.cjs"
   },

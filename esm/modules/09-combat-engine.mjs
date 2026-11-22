@@ -1,4 +1,10 @@
-import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_COMBAT_ENGINE as __getKVPV1,getKVPV_DAILY as __getKVPV2,getKVPV_ENTRY_POLICY as __getKVPV3,getKVPV_EVENT_PRIORITY as __getKVPV4,getKVPV_FAR_SCOPE as __getKVPV5,getKVPV_HITRUN1 as __getKVPV6,getKVPV_RANGE_KEEP310 as __getKVPV7,getKVPV_TQ_SCOPE as __getKVPV8,getKVPV_V1 as __getKVPV9} from '../api.mjs';
+/* ===== KVPV SRC =====
+ * Engine đánh boss khi đang ở Thiên Quan, Linh Lung hoặc Phù Văn. KVPV_COMBAT_ENGINE.
+ * Một người gửi cho người chơi. Gọi claim() và chỉ cast khi giữ lane người chơi.
+ * Ngoài lúc biến thân thì dùng bộ skill chung của đoạn 08. Lúc biến thân kiểm đồng hồ 100 ms trước selectSkill, rồi chỉ gửi skill dạng hiện tại.
+ * Không thêm người gửi thứ hai. Companion có lane riêng.
+ */
+import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_COMBAT_ENGINE as __getKVPV1,getKVPV_DAILY as __getKVPV2,getKVPV_ENTRY_POLICY as __getKVPV3,getKVPV_EVENT_PRIORITY as __getKVPV4,getKVPV_FAR_SCOPE as __getKVPV5,getKVPV_HITRUN1 as __getKVPV6,getKVPV_RANGE_KEEP310 as __getKVPV7,getKVPV_TQ_SCOPE as __getKVPV8,getKVPV_V1 as __getKVPV9,getKVPV_TRANSFORM10 as __getKVPV10} from '../api.mjs';
 export function call_KVPV_COMBAT_ENGINE_start(...args){const target=globalThis["KVPV_COMBAT_ENGINE"];const fn=globalThis["KVPV_COMBAT_ENGINE"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_COMBAT_ENGINE.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_COMBAT_ENGINE_stop(...args){const target=globalThis["KVPV_COMBAT_ENGINE"];const fn=globalThis["KVPV_COMBAT_ENGINE"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_COMBAT_ENGINE.stop is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_COMBAT_ENGINE_tick(...args){const target=globalThis["KVPV_COMBAT_ENGINE"];const fn=globalThis["KVPV_COMBAT_ENGINE"]?.["tick"];if(typeof fn!=='function')throw Error("KVPV_COMBAT_ENGINE.tick is not available");return Reflect.apply(fn,target,args);}
@@ -62,7 +68,7 @@ export function initialize(){
  // User-confirmed ranged Tuyet Hoc group 1001..1008; exclude basic 8001..8005 at the 310 ring.
  // Still require native selected skill, readiness, range and cooldown checks.
  const confirmedRanged=new Set([1001,1002,1003,1004,1005,1006,1007,1008]);
- const rangedKinds=new Set(['THIEN_QUAN','LINH_LUNG','PHU_VAN']);
+ const rangedKinds=new Set(['THIEN_QUAN','LINH_LUNG','PHU_VAN','EXPEDITION']);
  const ringGoal=310,ringTolerance=2,moveFactor=99;
  const MOVE={obj:null,base:null,applied:null};
  const position=__captureESMFunction((__esmLocal1=(o=>{const p=o?.property?.get?.('position'),x=Number(p?.x),y=Number(p?.y);return p&&Number.isFinite(x)&&Number.isFinite(y)?{x,y}:null;})),"position");
@@ -71,15 +77,21 @@ export function initialize(){
   const a=position(components().a),b=position(target);
   if(!scope?.inside||!a||!b)return {needed:true,ok:false,distance:null};
   const distance=Math.hypot(a.x-b.x,a.y-b.y);
-  return {needed:true,ok:Math.abs(distance-ringGoal)<=ringTolerance,distance};
+  let goal=ringGoal;
+  if(kind==='EXPEDITION'){
+   goal=Number(__getKVPV5()?.expeditionCastDistance?.(target));
+   if(!Number.isFinite(goal)||goal<=0)return {needed:true,ok:false,distance,goal:null};
+  }
+  return {needed:true,ok:Math.abs(distance-goal)<=ringTolerance,distance,goal};
  }
 __esmLocal2=ring;
 
- const S={enabled:false,armed:false,busy:false,timer:null,timerMs:16,lastTimerTickAt:null,schedulerLagMs:0,casts:0,checks:0,lastSkill:null,reason:'off',error:'',cursor:0,lastTargetSearchAt:0,targetSearches:0,reasonCounts:Object.create(null),lastCastAt:0,lastCooldown:null,lastCooldownAt:0,lastTargetType:null,knownSkillIds:[],filteredCloseSkillIds:[],lastNativeSelectedSkill:null,lastNativeSelectionPreview:null,nativeSelectionWaitMs:null,confirmedRangedAvailable:[],ringDistance:null,ringReady:false,lastRange:null,moveBase:null,moveApplied:null};
+ const S={enabled:false,armed:false,busy:false,timer:null,timerMs:16,lastTimerTickAt:null,schedulerLagMs:0,casts:0,checks:0,lastSkill:null,reason:'off',error:'',cursor:0,sweep:{cursor:0,basicCursor:0,weave:false,lastAt:-Infinity,pending:null},lastTargetSearchAt:0,targetSearches:0,reasonCounts:Object.create(null),lastCastAt:0,lastCooldown:null,lastCooldownAt:0,lastTargetType:null,knownSkillIds:[],filteredCloseSkillIds:[],lastNativeSelectedSkill:null,lastNativeSelectionPreview:null,nativeSelectionWaitMs:null,confirmedRangedAvailable:[],ringDistance:null,ringReady:false,ringGoal:null,lastRange:null,moveBase:null,moveApplied:null};
  const fastPollReasons=new Set(['native_cast_requested','native_selection_boundary','native_selection_changed','no_native_ready_skill','native_skill_not_enabled','filtered_close_range_skill']);
+ const immediatePollReasons=new Set(['native_cast_requested','native_selection_changed']);
  const basicFastPollReasons=new Set([...fastPollReasons,'native_cooldown','native_cooldown_unknown']);
  const basicSkillIds=new Set([8001,8002,8003,8004,8005]);
- const targetPollReasons=new Set(['waiting_native_boss_target','native_cooldown','native_cooldown_unknown','native_out_of_range','waiting_distance_310']);
+ const targetPollReasons=new Set(['waiting_native_boss_target','native_cooldown','native_cooldown_unknown','native_out_of_range','waiting_distance_310','waiting_expedition_cast_distance']);
  const valid=__captureESMFunction((__esmLocal3=(()=>actor!==''&&String(W._Ba?._rJ?._O$?.ins?.actorId??'')===actor&&W.__KVPV_UNIVERSAL_HALTED!==true)),"valid");
  const hongHoang=__captureESMFunction((__esmLocal20=(()=>{
   const map=Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
@@ -88,7 +100,11 @@ __esmLocal2=ring;
  })),"hongHoang");
  const far=__captureESMFunction((__esmLocal4=(()=>{
   const x=(__getKVPV5()??__getKVPV8()),scope=x?.status?.();
-  if(scope?.inside===true&&scope.kind==='EXPEDITION'){S.reason='expedition_unified_boss_owner_required';return false;}
+  if(scope?.inside===true&&scope.kind==='EXPEDITION'){
+   const role=W._C?._Ba?.instance?.getRole?.(Number(actor));
+   const target=role?.getComponent?.(W._d?._Yct?._Het)?.target;
+   if(x?.expeditionFinalBoss?.(target)!==true&&!x?.expeditionFinalTarget?.()){S.reason='expedition_waiting_final_boss';return false;}
+  }
   return !hongHoang()&&x?.inside?.()===true&&scope?.kind!=='TRU_TIEN';
  })),"far");
  const components=__captureESMFunction((__esmLocal5=(()=>{
@@ -96,6 +112,14 @@ __esmLocal2=ring;
   const c=W._d?._Yct;
   return {a,skill:a?.getComponent?.(c?._Eet),combat:a?.getComponent?.(c?._Het)};
  })),"components");
+ function activeTransformSkillIds(rows){
+  const transform=__getKVPV10();
+  if(transform?.isEnabled?.()!==true||transform.transformed?.()!==true)return [];
+  const modelIds=new Set((transform.skills?.()??[]).map(skill=>Number(skill?.id))
+   .filter(id=>Number.isSafeInteger(id)&&id>0));
+  return [...new Set(rows.filter(Array.isArray).map(row=>Number(row[0]))
+   .filter(id=>modelIds.has(id)&&transform.has?.(id)===true))];
+ }
  // Mirror the client selector without mutating cooldown rows before allowlist checks.
  function previewNativeSelection(skill){
   if(skill.property?.get?.('type')==4){
@@ -159,7 +183,7 @@ __esmLocal2=ring;
   return S.enabled&&valid()&&W._Ba?._rJ?._O$?.ins?.isDead!==true&&
    role!==null&&role!==undefined&&role===components().a;
  }
- function state(){return {enabled:S.enabled,armed:S.armed,busy:S.busy,actor,casts:S.casts,checks:S.checks,lastSkill:S.lastSkill,reason:S.reason,error:S.error,singleSender:true,legacyModes:false,pollIntervalMs:S.timerMs,schedulerLagMs:S.schedulerLagMs,targetSearches:S.targetSearches,lastCastAt:S.lastCastAt,lastCooldown:S.lastCooldown,lastCooldownAt:S.lastCooldownAt,lastTargetType:S.lastTargetType,knownSkillIds:S.knownSkillIds.slice(),filteredCloseSkillIds:S.filteredCloseSkillIds.slice(),lastNativeSelectedSkill:S.lastNativeSelectedSkill,lastNativeSelectionPreview:S.lastNativeSelectionPreview,nativeSelectionWaitMs:S.nativeSelectionWaitMs,confirmedRangedAvailable:S.confirmedRangedAvailable.slice(),ringDistance:S.ringDistance,ringReady:S.ringReady,ringGoal,ringTolerance,lastRange:S.lastRange,movementSpeed:{factor:moveFactor,active:MOVE.obj!==null,base:S.moveBase,applied:MOVE.applied,clientSide:true,serverAcceptedUnverified:true},reasonCounts:{...S.reasonCounts}};}
+ function state(){return {enabled:S.enabled,armed:S.armed,busy:S.busy,actor,casts:S.casts,checks:S.checks,lastSkill:S.lastSkill,reason:S.reason,error:S.error,singleSender:true,legacyModes:false,pollIntervalMs:S.timerMs,schedulerLagMs:S.schedulerLagMs,targetSearches:S.targetSearches,lastCastAt:S.lastCastAt,lastCooldown:S.lastCooldown,lastCooldownAt:S.lastCooldownAt,lastTargetType:S.lastTargetType,knownSkillIds:S.knownSkillIds.slice(),filteredCloseSkillIds:S.filteredCloseSkillIds.slice(),lastNativeSelectedSkill:S.lastNativeSelectedSkill,lastNativeSelectionPreview:S.lastNativeSelectionPreview,nativeSelectionWaitMs:S.nativeSelectionWaitMs,confirmedRangedAvailable:S.confirmedRangedAvailable.slice(),ringDistance:S.ringDistance,ringReady:S.ringReady,ringGoal:Number.isFinite(S.ringGoal)?S.ringGoal:ringGoal,ringTolerance,lastRange:S.lastRange,movementSpeed:{factor:moveFactor,active:MOVE.obj!==null,base:S.moveBase,applied:MOVE.applied,clientSide:true,serverAcceptedUnverified:true},reasonCounts:{...S.reasonCounts}};}
 __esmLocal6=state;
 
  function recordReason(){S.reasonCounts[S.reason]=(S.reasonCounts[S.reason]||0)+1;}
@@ -167,9 +191,11 @@ __esmLocal7=recordReason;
 
  function pollInterval(){
   if(basicSkillIds.has(S.lastSkill)&&basicFastPollReasons.has(S.reason))return 1;
+  if(S.reason==='native_cast_requested'||S.reason==='ask_gap_100'||S.reason==='waiting_ready_skill_thuong_or_tuyet_hoc')return 16;
+  if(immediatePollReasons.has(S.reason))return 1;
   if(S.reason==='native_selection_boundary'&&Number.isFinite(S.nativeSelectionWaitMs))
-   return Math.max(1,Math.min(16,Math.ceil(S.nativeSelectionWaitMs*0.75-Math.min(4,S.schedulerLagMs))));
-  return fastPollReasons.has(S.reason)?4:targetPollReasons.has(S.reason)?8:16;
+   return Math.max(1,Math.min(4,Math.ceil(S.nativeSelectionWaitMs*0.75-Math.min(4,S.schedulerLagMs))));
+  return fastPollReasons.has(S.reason)?4:targetPollReasons.has(S.reason)?4:16;
  }
  function observeTimer(ms){
   const now=Date.now();
@@ -200,36 +226,47 @@ __esmLocal7=recordReason;
     const daily=__getKVPV2()?.quickState?.();
     const scope=__getKVPV5()?.status?.();
     // Daily scene 10 (Yeu Vuong) uses native encounter combat; do not steal its skill sender.
-    S.reason=scope?.inside===true&&scope.kind==='EXPEDITION'?'expedition_unified_boss_owner_required':
+    S.reason=scope?.inside===true&&scope.kind==='EXPEDITION'?'expedition_waiting_final_boss':
       daily?.running===true&&daily?.job==='yeuvuong'&&daily?.step==='fighting'&&Number(daily?.scene)===10
        ? 'daily_yeuvuong_native_combat' : 'outside_boss_scope';
     return;
    }
    if(__getKVPV3()?.manual===true||__getKVPV4()?.hold?.()||__getKVPV0()?.priority?.()===true){S.reason='yield_priority';return;}
    if(W._Ba?._rJ?._O$?.ins?.isDead===true){S.reason='dead';return;}
+   if(W.KVPV_TH300?.status?.(false)?.running===true){S.reason='yield_tower_owner';return;}
    if(__getKVPV7()?.status?.()?.phase==='RETREAT'){S.reason='yield_recovery';return;}
    const recovery=__getKVPV6()?.status?.(false);
    if(recovery?.running===true&&recovery.phase!=='FIGHT'){S.reason='yield_recovery';return;}
    const {a,skill,combat}=components();
    if(!a||!skill||typeof combat?.combat!=='function'){S.reason='waiting_native_components';return;}
-   const nativeTarget=combat.target;
+   let nativeTarget=combat.target;
+   if(__getKVPV5()?.status?.()?.kind==='EXPEDITION'&&__getKVPV5()?.expeditionFinalBoss?.(nativeTarget)!==true){
+    const boss=__getKVPV5()?.expeditionFinalTarget?.();
+    if(boss&&boss!==nativeTarget&&typeof combat.setTarget==='function'){combat.setTarget(boss);nativeTarget=combat.target||boss;}
+   }
    const rawType=nativeTarget?.property?.get?.('type');
    const type=rawType==null?NaN:Number(rawType);
    S.lastTargetType=Number.isFinite(type)?type:null;
    const hpNow=nativeTarget?.property?.get?.('hp');
-   const stale=!nativeTarget||type===4||(Array.isArray(hpNow)&&Number(hpNow[0])<=0);
+   const expeditionBoss=__getKVPV5()?.expeditionFinalBoss?.(nativeTarget)===true;
+   const stale=!nativeTarget||(!expeditionBoss&&type===4)||(Array.isArray(hpNow)&&Number(hpNow[0])<=0);
    if(stale){
      const now=Date.now();
-     if(now-S.lastTargetSearchAt>=1000&&typeof W._Ba?._rJ?._O$?.ins?.selectTar==='function'){
+     if(__getKVPV5()?.status?.()?.kind!=='EXPEDITION'&&now-S.lastTargetSearchAt>=1000&&typeof W._Ba?._rJ?._O$?.ins?.selectTar==='function'){
        S.lastTargetSearchAt=now;W._Ba._rJ._O$.ins.selectTar(1,-1);S.targetSearches++;
      }
      S.reason='waiting_native_boss_target';return;
    }
-   if(!Number.isFinite(type)||(type!==1&&type!==0)){S.reason='non_monster_target';return;}
+   if(!Number.isFinite(type)||(!expeditionBoss&&type!==1&&type!==0)){S.reason='non_monster_target';return;}
+   if(__getKVPV5()?.status?.()?.kind==='EXPEDITION'){
+    const gate=ring(nativeTarget);
+    S.ringDistance=gate.distance;S.ringReady=gate.ok;if(Number.isFinite(gate.goal))S.ringGoal=gate.goal;
+    if(gate.needed&&!gate.ok){restoreMove();S.reason='waiting_expedition_cast_distance';return;}
+   }
    if(W.KVPV?.core?.scene?.combat?.claim?.('09-combat-engine',70)!==true){restoreMove();S.reason='combat_dispatch_wait';return;}
    const firstRing=ring(nativeTarget);
-   S.ringDistance=firstRing.distance;S.ringReady=firstRing.ok;
-   if(firstRing.needed&&!firstRing.ok){S.reason='waiting_distance_310';return;}
+   S.ringDistance=firstRing.distance;S.ringReady=firstRing.ok;if(Number.isFinite(firstRing.goal))S.ringGoal=firstRing.goal;
+   if(firstRing.needed&&!firstRing.ok){S.reason=__getKVPV5()?.status?.()?.kind==='EXPEDITION'?'waiting_expedition_cast_distance':'waiting_distance_310';return;}
    // Inspect native selection before interpreting the shared range gate.
    // isValidRange() has no skill-id parameter; false may concern selected melee skill 1001.
    const rowsBefore=[...(skill._rtt??[]),...(skill._wet??[])];
@@ -241,8 +278,6 @@ __esmLocal7=recordReason;
    if(rangeResult===false){S.reason='native_out_of_range';return;}
    const cooldownResult=typeof combat.isCooldown==='function'?combat.isCooldown():null;
    S.lastCooldown=cooldownResult;S.lastCooldownAt=Date.now();
-   // Do not cast if the native cooldown API is missing or reports anything but false.
-   if(cooldownResult!==false){S.reason=cooldownResult===true?'native_cooldown':'native_cooldown_unknown';return;}
    const target=combat.target;
    const hp=target?.property?.get?.('hp');
    if(Array.isArray(hp)&&Number(hp[0])<=0){S.reason='target_dead';return;}
@@ -260,34 +295,53 @@ __esmLocal7=recordReason;
    const rawTypeNow=target?.property?.get?.('type');
    const typeNow=rawTypeNow==null?NaN:Number(rawTypeNow);
    const hpNowFinal=target?.property?.get?.('hp');
-   if(!Number.isFinite(typeNow)||(typeNow!==0&&typeNow!==1)||
+   if(!Number.isFinite(typeNow)||(__getKVPV5()?.expeditionFinalBoss?.(target)!==true&&typeNow!==0&&typeNow!==1)||
      (Array.isArray(hpNowFinal)&&Number(hpNowFinal[0])<=0)){S.reason='target_changed_or_dead';return;}
    const finalRing=ring(target);
-   S.ringDistance=finalRing.distance;S.ringReady=finalRing.ok;
-   if(finalRing.needed&&!finalRing.ok){S.reason='waiting_distance_310';return;}
+   S.ringDistance=finalRing.distance;S.ringReady=finalRing.ok;if(Number.isFinite(finalRing.goal))S.ringGoal=finalRing.goal;
+   if(finalRing.needed&&!finalRing.ok){S.reason=__getKVPV5()?.status?.()?.kind==='EXPEDITION'?'waiting_expedition_cast_distance':'waiting_distance_310';return;}
    if(typeof combat.isValidRange==='function'&&combat.isValidRange()===false){S.reason='native_out_of_range';return;}
    const cooldownFinal=typeof combat.isCooldown==='function'?combat.isCooldown():null;
    S.lastCooldown=cooldownFinal;S.lastCooldownAt=Date.now();
+   const form=W._Ba?._s3?._ZJ?.ins;
+   const transforming=!!(form&&form.curShowId!=0&&skill._Net==0);
+   if(!transforming){
+    if(Date.now()-S.lastCastAt<100){S.reason='ask_gap_100';return;}
+    const chosen=Number(W.KVPV_MAP_SKILL_SWEEP?.(skill,S.sweep)??-1);
+    if(chosen<=0){S.reason='waiting_ready_skill_thuong_or_tuyet_hoc';return;}
+    if(W.KVPV_MAP_SKILL_SWEEP_COMMIT?.(S.sweep,chosen)!==true){S.reason='sweep_not_committed';return;}
+    if(combat.target!==target)return;
+    S.checks++;S.lastNativeSelectedSkill=chosen;S.lastNativeSelectionPreview=chosen;
+    combat.combat(chosen);W.KVPV_GAP_SKILL_RETREAT?.(a,target,chosen);S.lastSkill=chosen;S.casts++;S.lastCastAt=Date.now();S.reason='native_cast_requested';
+    return;
+   }
    if(cooldownFinal!==false){S.reason=cooldownFinal===true?'native_cooldown':'native_cooldown_unknown';return;}
+   if(Date.now()-Number(W.KVPV_PLAYER_ASK_AT??-Infinity)<100){S.reason='ask_gap_100';return;}
    const selection=previewNativeSelection(skill);
    const known=new Set(selection.rows.filter(Array.isArray).map(__captureESMFunction((__esmLocal13=(x=>Number(x[0]))),"")));
-   S.knownSkillIds=ids.filter(__captureESMFunction((__esmLocal14=(id=>known.has(id))),""));
+   const transformIds=activeTransformSkillIds(selection.rows);
+   const enabledIds=[...new Set([...ids,...transformIds])];
+   S.knownSkillIds=enabledIds.filter(__captureESMFunction((__esmLocal14=(id=>known.has(id))),""));
    S.lastNativeSelectionPreview=Number.isSafeInteger(selection.id)?selection.id:null;
    const kind=__getKVPV5()?.status?.()?.kind;
    const strictlyRanged=rangedKinds.has(kind);
-   const ordered=ids.filter(__captureESMFunction((__esmLocal15=(id=>known.has(id))),""));
-   S.filteredCloseSkillIds=strictlyRanged?ordered.filter(__captureESMFunction((__esmLocal16=(id=>!confirmedRanged.has(id))),"")):[];
+   const ordered=enabledIds.filter(__captureESMFunction((__esmLocal15=(id=>known.has(id))),""));
+   S.filteredCloseSkillIds=strictlyRanged?ordered.filter(__captureESMFunction((__esmLocal16=(id=>!confirmedRanged.has(id)&&!transformIds.includes(id))),"")):[];
    if(selection.boundary){S.nativeSelectionWaitMs=selection.waitMs;S.reason='native_selection_boundary';return;}
    if(!Number.isSafeInteger(selection.id)||selection.id<=0){S.reason='no_native_ready_skill';return;}
-   if(!ids.includes(selection.id)){S.reason='native_skill_not_enabled';return;}
+   if(!enabledIds.includes(selection.id)){S.reason='native_skill_not_enabled';return;}
    if(!selection.forced&&!known.has(selection.id)){S.reason='no_native_ready_skill';return;}
-   if(strictlyRanged&&!confirmedRanged.has(selection.id)){S.reason='filtered_close_range_skill';return;}
-   const nativeId=Number(skill.selectSkill?.());
+   if(strictlyRanged&&!confirmedRanged.has(selection.id)&&!transformIds.includes(selection.id)){S.reason='filtered_close_range_skill';return;}
+   if(Date.now()-Number(W.KVPV_PLAYER_ASK_AT??-Infinity)<100){S.reason='ask_gap_100';return;}
+   W.KVPV_PLAYER_ASK_AT=Date.now();W.KVPV_PLAYER_ASK_OPEN=true;
+   let nativeId=-1;
+   try{nativeId=Number(skill.selectSkill?.());}
+   finally{W.KVPV_PLAYER_ASK_OPEN=false;}
    S.lastNativeSelectedSkill=nativeId||null;
    if(nativeId!==selection.id){S.reason='native_selection_changed';return;}
    const chosen=ordered.includes(nativeId)?nativeId:null;
    if(!chosen){S.reason='no_native_ready_skill';return;}
-   if(strictlyRanged&&!confirmedRanged.has(chosen)){S.reason='filtered_close_range_skill';return;}
+   if(strictlyRanged&&!confirmedRanged.has(chosen)&&!transformIds.includes(chosen)){S.reason='filtered_close_range_skill';return;}
    S.checks++;
    combat.combat(chosen);S.lastSkill=chosen;S.casts++;S.lastCastAt=Date.now();S.reason='native_cast_requested';
   }catch(e){S.reason='error';S.error=String(e?.message??e);}

@@ -1,4 +1,10 @@
-import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_DINH_CAO_BASIC_COMBO as __getKVPV2,getKVPV_FAR_SCOPE as __getKVPV3,getKVPV_KIEM_KHIEU_BASIC as __getKVPV4,getKVPV_STRONGEST_PVP as __getKVPV5,getKVPV_TH300 as __getKVPV6,getKVPV_TIENMA_PVP as __getKVPV7,getKVPV_TQ_SCOPE as __getKVPV8,getKVPV_TRANH_BA_TU_PHUONG as __getKVPV9,getKVPV_TRANSFORM10 as __getKVPV10,getKVPV_TRUTIEN_PVP as __getKVPV11,getKVPV_TULA_PVP as __getKVPV12,getKVPV_V1 as __getKVPV13} from '../api.mjs';
+/* ===== KVPV SRC =====
+ * Khi đang biến thân thì chỉ đánh skill của dạng hiện tại.
+ * Đọc model dạng gốc, chọn qua selector gốc, kiểm hồi và tầm gốc. Không gửi 8001-8005 hay 1001-1008 trong lúc form còn active.
+ * Vẫn tôn trọng đồng hồ hỏi 100 ms của người chơi. Hết biến thì bộ skill chung nhận lại.
+ * Không tiêu KNB để giữ dạng.
+ */
+import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_DINH_CAO_BASIC_COMBO as __getKVPV2,getKVPV_FAR_SCOPE as __getKVPV3,getKVPV_KIEM_KHIEU_BASIC as __getKVPV4,getKVPV_STRONGEST_PVP as __getKVPV5,getKVPV_TH300 as __getKVPV6,getKVPV_TIENMA_PVP as __getKVPV7,getKVPV_TQ_SCOPE as __getKVPV8,getKVPV_TRANH_BA_TU_PHUONG as __getKVPV9,getKVPV_TRANSFORM10 as __getKVPV10,getKVPV_TRUTIEN_PVP as __getKVPV11,getKVPV_TULA_PVP as __getKVPV12,getKVPV_V1 as __getKVPV13,getKVPV_TQ_MA_THAN as __getKVPV14} from '../api.mjs';
 export function call_KVPV_TRANSFORM10_has(...args){const target=globalThis["KVPV_TRANSFORM10"];const fn=globalThis["KVPV_TRANSFORM10"]?.["has"];if(typeof fn!=='function')throw Error("KVPV_TRANSFORM10.has is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_TRANSFORM10_skills(...args){const target=globalThis["KVPV_TRANSFORM10"];const fn=globalThis["KVPV_TRANSFORM10"]?.["skills"];if(typeof fn!=='function')throw Error("KVPV_TRANSFORM10.skills is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_TRANSFORM10_select(...args){const target=globalThis["KVPV_TRANSFORM10"];const fn=globalThis["KVPV_TRANSFORM10"]?.["select"];if(typeof fn!=='function')throw Error("KVPV_TRANSFORM10.select is not available");return Reflect.apply(fn,target,args);}
@@ -180,6 +186,9 @@ __esmLocal12=cast;
       if(chargedConsumed){activationReason='already_requested_this_charge';return;}
 
       const who=W._Ba?._rJ?._O$?.ins,role=W._C?._Ba?.instance?.getRole?.(Number(actor)),combat=role?.getComponent?.(W._d?._Yct?._Het),id=Number(W._C?._Mn?._Cn?.currentID),type=Number(W._ft?._po?.ins?.getCfgById?.(id)?.[7]),pvp=coordinatedPvp(),target=combat?.target,targetType=Number(target?.property?.get?.('type'));
+      const maThan=__getKVPV14()?.status?.();
+      if(maThan?.enabled===true&&maThan.scope===true){activationReason='delegated_ma_than_transform';return;}
+
       if(([14,71].includes(type)&&Number(W._Ba?._$a?._yo?.ins?.intoSce?.[3])===9)||who?.isDead!==false||combat?.isValidTarget?.()!==true||combat?.isValidRange?.()!==true||combat?.isCooldown?.()!==false||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)||__getKVPV0()?.priority?.()===true||targetType===4&&!pvp){activationReason='waiting_native_combat';return;}
       if(pvp&&(targetType!==4||target?.isValid===false||combat?.isValidRange?.()!==true)){activationReason='waiting_coordinated_pvp_target';return;}
 

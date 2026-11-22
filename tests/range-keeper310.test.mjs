@@ -15,7 +15,7 @@ function installGlobals(values) {
   };
 }
 
-function setupRangeKeeper({ map = 74001, scene = 74, sceneType = 74, common = false, kind = 'EXPEDITION', claimGranted = true } = {}) {
+function setupRangeKeeper({ map = 74001, scene = 74, sceneType = 74, common = false, kind = 'EXPEDITION', claimGranted = true, finalBoss = kind === 'EXPEDITION' } = {}) {
   const actorPosition = { x: 0, y: 0 };
   const targetPosition = { x: 500, y: 0 };
   const moves = [];
@@ -52,7 +52,7 @@ function setupRangeKeeper({ map = 74001, scene = 74, sceneType = 74, common = fa
   const restore = installGlobals({
     window,
     KVPV_RANGE_KEEP310: undefined,
-    KVPV_FAR_SCOPE: { status: () => scope, eligible: () => true },
+    KVPV_FAR_SCOPE: { status: () => scope, eligible: () => true, expeditionFinalBoss: () => finalBoss, expeditionCastDistance: () => finalBoss ? 250 : null },
     KVPV_ENTRY_POLICY: { manual: false },
     KVPV_EVENT_PRIORITY: { hold: () => false },
     KVPV_BOSS_TEAM: { priority: () => false },
@@ -67,8 +67,9 @@ for (const context of [
   { name: 'regular common map', options: { map: 101, scene: 1, sceneType: 1, common: true, kind: 'OUTSIDE' } },
   { name: 'verified Expedition', options: { map: 74001, scene: 74, sceneType: 74, common: false, kind: 'EXPEDITION' } }
 ]) {
-  test(`range keeper maintains 310 and guards native approach on a ${context.name}`, () => {
+  test(`range keeper holds the native cast distance and guards approach on a ${context.name}`, () => {
     const state = setupRangeKeeper(context.options);
+    const expected = context.options.kind === 'EXPEDITION' ? 250 : 310;
     try {
       const keeper = state.window.KVPV_RANGE_KEEP310;
       keeper.tick();
@@ -76,10 +77,10 @@ for (const context of [
       assert.equal(Math.round(Math.hypot(
         state.moves[0].x - state.targetPosition.x,
         state.moves[0].y - state.targetPosition.y
-      )), 310);
+      )), expected);
 
-      state.actorPosition.x = 190;
-      state.mover.moveTo(250, 0);
+      state.actorPosition.x = state.targetPosition.x - expected;
+      state.mover.moveTo(state.targetPosition.x - expected + 60, 0);
       assert.equal(state.moves.length, 1);
       assert.equal(keeper.status().blockedApproaches, 1);
       keeper.stop();
@@ -88,6 +89,19 @@ for (const context of [
     }
   });
 }
+
+test('range keeper does not pull ordinary Expedition targets out to 310', () => {
+  const state = setupRangeKeeper({ map: 74001, scene: 74, sceneType: 74, common: false, kind: 'EXPEDITION', finalBoss: false });
+  try {
+    const keeper = state.window.KVPV_RANGE_KEEP310;
+    keeper.tick();
+    assert.equal(state.moves.length, 0);
+    assert.equal(keeper.status().reason, 'waiting_native_target_or_mover');
+    keeper.stop();
+  } finally {
+    state.restore();
+  }
+});
 
 test('range keeper leaves Crystal-map positioning to the native basic-only controller', () => {
   const state = setupRangeKeeper({ map: 2992, scene: 35, sceneType: 35, common: true, kind: 'OUTSIDE' });
@@ -102,15 +116,18 @@ test('range keeper leaves Crystal-map positioning to the native basic-only contr
   }
 });
 
-test('range keeper yields movement when it does not own the combat dispatch lane', () => {
+test('range keeper yields movement when manual mode is active', () => {
   const state = setupRangeKeeper({ map: 101, scene: 1, sceneType: 1, common: true, kind: 'OUTSIDE', claimGranted: false });
+  // Simulate manual entry mode — keeper must yield
+  globalThis.KVPV_ENTRY_POLICY.manual = true;
   try {
     const keeper = state.window.KVPV_RANGE_KEEP310;
     keeper.tick();
     assert.equal(state.moves.length, 0);
-    assert.equal(keeper.status().reason, 'combat_dispatch_wait');
+    assert.equal(keeper.status().reason, 'yield_priority');
     keeper.stop();
   } finally {
+    globalThis.KVPV_ENTRY_POLICY.manual = false;
     state.restore();
   }
 });

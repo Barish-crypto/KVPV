@@ -2,11 +2,27 @@
 .kvpv-live/
 node_modules/
 /rust-core/target/
+
+# Environment
 .env
 .env.*
+
+# Editor / OS artifacts
 *.log
 *.bak
 *.tmp
 *.pid
 __pycache__/
 *.pyc
+
+# Local inspection snapshots (game client dumps, not source)
+client-files-game/
+*.devtools
+*.mpacks
+session_res_inspect.bin
+
+# Generated research/report (not source)
+PROJECT_RESEARCH_REPORT.md
+
+# Codex local config
+.codex/
