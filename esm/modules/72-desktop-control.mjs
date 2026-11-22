@@ -67,7 +67,7 @@ export function initialize(){
 
  const actor=String(W.__KVPV_OWN_ACTOR_ID||''),schema=W.__KVPV_CONTROL_SCHEMA??{},retryablePreviousFailure=String(previousStatus?.lastError||'').includes('Module API unavailable after install:');
 
- let desired=carry?.actor===actor?carry.desired:null,applied='',timer=null,reason='waiting_desktop',error='',combatApi=null,redDotsApi=null,redDotsRevision='',stageRevision='',stageStopRevision='',stageStopApi=null,failedRevision=carry?.actor===actor&&!retryablePreviousFailure?carry.failedRevision:'',reloadRequired=false;
+ let desired=carry?.actor===actor?carry.desired:null,applied='',timer=null,reason='waiting_desktop',error='',combatApi=null,redDotsApi=null,redDotsRevision='',stageRevision='',stageStopRevision='',stageStopApi=null,failedRevision=carry?.actor===actor&&!retryablePreviousFailure?carry.failedRevision:'',reloadRequired=false,startErrors=[];
 
  const targets=new Map(),states=new Map(),stoppedApis=new Map(),installRetryAt=new Map();
 
@@ -115,6 +115,7 @@ __esmLocal10=receive;
   if(reloadRequired)return;
   if(desired&&failedRevision===desired.revision)return;
 
+  startErrors=[];
   const moduleSettings=desired?.modules??{};
   for(const file of Object.keys(schema)){
    if(moduleSettings[file]===true)continue;
@@ -161,7 +162,14 @@ __esmLocal10=receive;
     }
     if(apis.some(api=>!api||typeof api.stop!=='function')){installRetryAt.set(file,Date.now()+5000);reason='waiting_module_api';error='';return;}
     installRetryAt.delete(file);
-    for(let index=0;index<apis.length;index++){operation='start '+file+' / '+names[index];if(typeof apis[index].start==='function')apis[index].start();}
+    // One module refusing to start (e.g. HitRun requires a selected boss) must
+    // not abort the whole dashboard profile apply or block later modules.
+    for(let index=0;index<apis.length;index++){
+      operation='start '+file+' / '+names[index];
+      if(typeof apis[index].start!=='function')continue;
+      try{apis[index].start();}
+      catch(e){startErrors.push({file,module:names[index],error:String(e?.message??e)});}
+    }
     stoppedApis.delete(file);
    }
    targets.set(file,apis);states.set(file,on);
@@ -217,7 +225,7 @@ __esmLocal13=stop;
 
  W.KVPV_DESKTOP_CONTROL=Object.freeze({receive,sync:tick,stop,scopeProfile,distance:__captureESMFunction((__esmLocal14=(()=>scopeProfile(__getKVPV1()?.status?.()?.kind)?.distance??desired?.distance)),"distance"),stageAllowed:__captureESMFunction((__esmLocal15=(()=>desired?.stageAuto===true||desired?.modules?.['62-resume-stage.js']===true)),"stageAllowed"),
 
-  status:__captureESMFunction((__esmLocal16=(()=>({reason,lastError:error,reloadRequired,runtimeModules:Array.isArray(W.__KVPV_RUNTIME_MODULE_SET)?W.__KVPV_RUNTIME_MODULE_SET:[],requested:desired?.revision??null,applied,modules:desired?.modules??{},redDots:desired?.redDots??null,distance:desired?.distance??null,animationSpeed:desired?.animationSpeed??null,stageAuto:desired?.stageAuto??null}))),"status"),_handoff:__captureESMFunction((__esmLocal17=(()=>({actor,desired,failedRevision}))),"_handoff")});
+  status:__captureESMFunction((__esmLocal16=(()=>({reason,lastError:error,reloadRequired,startErrors:startErrors.slice(-8),runtimeModules:Array.isArray(W.__KVPV_RUNTIME_MODULE_SET)?W.__KVPV_RUNTIME_MODULE_SET:[],requested:desired?.revision??null,applied,modules:desired?.modules??{},redDots:desired?.redDots??null,distance:desired?.distance??null,animationSpeed:desired?.animationSpeed??null,stageAuto:desired?.stageAuto??null}))),"status"),_handoff:__captureESMFunction((__esmLocal17=(()=>({actor,desired,failedRevision}))),"_handoff")});
 
  timer=(__getKVPV4()?.timers?.setInterval??W.setInterval)(tick,1000);
 

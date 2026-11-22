@@ -206,6 +206,12 @@ __esmLocal5=guardEntryMove;
       towerAttempt=null;S.reason='HitRun: chờ tọa độ nhân vật và Boss';return;
     }
 
+    // HITRUN1 ctx().boss = combat.target and start() rejects a player target.
+    // In PvP maps (e.g. Tu La weak-player targeting) the native target may now
+    // be a player (type 3/4/8). Never hand that to the boss-only HitRun engine.
+    const targetType=Number(target.property?.get?.('type'));
+    if(targetType!==1){S.reason='HitRun: native target is not a boss/monster';return;}
+
     const id=String(target.property?.get?.('id')??target.id??'');if(!id)return;
 
     const key=scope.current+'/'+scope.floor+'/'+id;
