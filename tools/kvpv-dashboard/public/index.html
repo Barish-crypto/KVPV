@@ -22,7 +22,7 @@
 
     <section class="intro">
       <div>
-        <p class="eyebrow">NHÂN VẬT (kể cả ngoại tuyến)</p>
+        <p class="eyebrow">KVPV · localhost</p>
         <h1>Quản lý <span>module</span></h1>
       </div>
       <span class="updated"><span class="pulse" aria-hidden="true"></span><span id="last-updated">Đang tải…</span></span>
@@ -33,33 +33,41 @@
       <span id="build-banner-detail"></span>
     </section>
 
-    <section id="combat-panel" class="info-panel" aria-label="Trạng thái đánh nhau" hidden>
-      <div class="info-panel-head">
-        <h2>Chiến đấu &amp; combo</h2>
-        <span id="combat-state" class="info-badge">—</span>
-      </div>
-      <p id="knb-status" class="policy-line">Chính sách KNB: đang kiểm tra…</p>
-      <p id="combo-status" class="policy-line">Combo: đang kiểm tra…</p>
-      <dl class="combat-grid">
-        <div><dt>Điều khiển</dt><dd id="combat-controller">—</dd></div>
-        <div><dt>Mục tiêu</dt><dd id="combat-target">—</dd></div>
-        <div><dt>HP</dt><dd id="combat-hp">—</dd></div>
-        <div><dt>Khoảng cách</dt><dd id="combat-distance">—</dd></div>
-        <div><dt>Lý do</dt><dd id="combat-reason">—</dd></div>
-        <div><dt>Timer</dt><dd id="combat-timer">—</dd></div>
-      </dl>
-      <p id="combat-detail" class="status-detail" hidden></p>
-    </section>
+    <details id="diagnostics" class="diagnostic-panel">
+      <summary>
+        <span>Chẩn đoán</span>
+        <span id="diagnostics-summary" class="diagnostic-summary">—</span>
+      </summary>
+      <div class="diagnostic-body">
+        <section id="combat-panel" class="info-panel" aria-label="Trạng thái đánh nhau" hidden>
+          <div class="info-panel-head">
+            <h2>Chiến đấu &amp; combo</h2>
+            <span id="combat-state" class="info-badge">—</span>
+          </div>
+          <p id="knb-status" class="policy-line">Chính sách KNB: đang kiểm tra…</p>
+          <p id="combo-status" class="policy-line">Combo: đang kiểm tra…</p>
+          <dl class="combat-grid">
+            <div><dt>Điều khiển</dt><dd id="combat-controller">—</dd></div>
+            <div><dt>Mục tiêu</dt><dd id="combat-target">—</dd></div>
+            <div><dt>HP</dt><dd id="combat-hp">—</dd></div>
+            <div><dt>Khoảng cách</dt><dd id="combat-distance">—</dd></div>
+            <div><dt>Lý do</dt><dd id="combat-reason">—</dd></div>
+            <div><dt>Timer</dt><dd id="combat-timer">—</dd></div>
+          </dl>
+          <p id="combat-detail" class="status-detail" hidden></p>
+        </section>
 
-    <section id="event-panel" class="info-panel" aria-label="Lịch sự kiện" hidden>
-      <div class="info-panel-head"><h2>Lịch sự kiện</h2><span id="event-local-time" class="info-badge">—</span></div>
-      <p id="event-hold-status" class="policy-line">Ưu tiên: đang kiểm tra…</p>
-      <p id="event-entry-status" class="policy-line">Vào sự kiện: đang kiểm tra…</p>
-      <h3 class="event-subhead">Đang mở</h3><div id="event-active-list" class="event-list"></div>
-      <h3 class="event-subhead">Sắp mở</h3><div id="event-upcoming-list" class="event-list"></div>
-      <details id="event-catalog-details"><summary>Toàn bộ lịch (thứ / giờ / điều kiện)</summary><div id="event-catalog-list" class="event-list"></div></details>
-      <p id="event-detail" class="status-detail" hidden></p>
-    </section>
+        <section id="event-panel" class="info-panel" aria-label="Lịch sự kiện" hidden>
+          <div class="info-panel-head"><h2>Lịch sự kiện</h2><span id="event-local-time" class="info-badge">—</span></div>
+          <p id="event-hold-status" class="policy-line">Ưu tiên: đang kiểm tra…</p>
+          <p id="event-entry-status" class="policy-line">Vào sự kiện: đang kiểm tra…</p>
+          <h3 class="event-subhead">Đang mở</h3><div id="event-active-list" class="event-list"></div>
+          <h3 class="event-subhead">Sắp mở</h3><div id="event-upcoming-list" class="event-list"></div>
+          <details id="event-catalog-details"><summary>Toàn bộ lịch (thứ / giờ / điều kiện)</summary><div id="event-catalog-list" class="event-list"></div></details>
+          <p id="event-detail" class="status-detail" hidden></p>
+        </section>
+      </div>
+    </details>
 
     <section class="control-panel" aria-label="Module nhân vật">
       <div class="character-picker">

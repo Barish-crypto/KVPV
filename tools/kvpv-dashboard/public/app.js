@@ -666,6 +666,17 @@ function renderEventPanel(report) {
   detailEl.textContent = detail;
 }
 
+function renderDiagnosticsSummary(report) {
+  const parts = [];
+  const combat = report?.combat;
+  if (combat?.state) parts.push(combat.state);
+  const hold = report?.eventPriority?.hold;
+  if (hold?.name) parts.push(hold.name);
+  const combo = report?.comboPolicy;
+  if (Array.isArray(combo?.basicOrder) && combo.basicOrder.length) parts.push(`combo ${combo.basicOrder.slice(0, 2).join('→')}`);
+  $('diagnostics-summary').textContent = parts.length ? parts.join(' · ') : 'không có dữ liệu';
+}
+
 function render(data) {
   currentData = data;
   const reports = Array.isArray(data.reports) ? data.reports : [];
@@ -708,6 +719,7 @@ function render(data) {
   renderBuildBanner(data);
   renderCombatPanel(selectedReport());
   renderEventPanel(selectedReport());
+  renderDiagnosticsSummary(selectedReport());
   renderModules();
 }
 
