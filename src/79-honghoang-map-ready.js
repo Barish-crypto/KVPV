@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Chuẩn bị dữ liệu map Hồng Hoang cho Daily. KVPV_HONG_MAP_READY.
+ * Khi config.enableHongHoang và scene gốc có mặt, cung cấp scene đã kiểm cho bộ phân giải map của daily.
+ * Không RPC, không đánh, không nhận thưởng, không tự chuyển cảnh.
+ */
 /* Hong Hoang: keep the Daily native map resolver supplied with verified scene data.
  * No RPC, combat, rewards or scene transitions are sent here. */
 (()=>{'use strict';

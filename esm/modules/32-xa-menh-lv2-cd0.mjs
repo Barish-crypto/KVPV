@@ -1,3 +1,7 @@
+/* ===== KVPV SRC =====
+ * Theo dõi Xá Mệnh cấp 2.
+ * Ghi trạng thái hồi chiêu nhìn thấy trên client. Không tự rút hồi chiêu và không gửi skill thay controller.
+ */
 function __captureESMFunction(fn,name){
   if(fn.name!==name)Object.defineProperty(fn,"name",{value:name,configurable:true});
   return fn;

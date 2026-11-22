@@ -1,3 +1,7 @@
+/* ===== KVPV SRC =====
+ * Lễ hội khu thú, đánh boss đã canh đúng map.
+ * Dùng bộ skill chung 100 ms. Không áp số tầm của map khác. Không vào map khi sự kiện chưa mở theo lịch đã kiểm.
+ */
 import {getKVPV_ENTRY_POLICY as __getKVPV0,getKVPV_EVENT_PRIORITY as __getKVPV1,getKVPV_HITRUN1 as __getKVPV2,getKVPV_TH300 as __getKVPV3,getKVPV_TRANH_BA_TU_PHUONG as __getKVPV4,getKVPV_V1 as __getKVPV5} from '../api.mjs';
 function __captureESMFunction(fn,name){
   if(fn.name!==name)Object.defineProperty(fn,"name",{value:name,configurable:true});
@@ -41,7 +45,7 @@ export function initialize(){
 (__captureESMFunction((__esmLocal0=(()=>{'use strict';
 const W=window,KEY='KVPV_LE_HOI_KHU_THU',prior=W[KEY],actor=String(W.__KVPV_OWN_ACTOR_ID??'');
 try{prior?.stop?.('reload');}catch(_){}
-const S={enabled:false,timer:null,mapId:null,sceneType:null,casts:0,moves:0,filtered:0,lastMove:0,distance:null,reason:'stopped',error:''};
+const S={enabled:false,timer:null,mapId:null,sceneType:null,casts:0,moves:0,filtered:0,lastMove:0,lastCastAt:0,distance:null,reason:'stopped',error:'',sweep:{cursor:0,basicCursor:0,weave:false,lastAt:-Infinity,pending:null}};
 const G={combat:null,wrapper:null,descriptor:null};
 const own=__captureESMFunction((__esmLocal1=(()=>!!actor&&String(W._Ba?._rJ?._O$?.ins?.actorId??'')===actor&&!W.__KVPV_UNIVERSAL_HALTED)),"own");
 const map=__captureESMFunction((__esmLocal2=(()=>Number(W._C?._Mn?._Cn?.currentID))),"map");
@@ -52,7 +56,7 @@ const excluded=__captureESMFunction((__esmLocal6=(()=>__getKVPV4()?.status?.()?.
 function releaseGuard(){const g=G;if(!g.combat)return;try{if(g.combat.combat===g.wrapper){if(g.descriptor)Object.defineProperty(g.combat,'combat',g.descriptor);else delete g.combat.combat;}}catch(e){S.error=String(e?.message??e);}G.combat=G.wrapper=G.descriptor=null;}
 __esmLocal7=releaseGuard;
 
-function installGuard(c){if(G.combat===c&&c?.combat===G.wrapper)return true;releaseGuard();if(typeof c?.combat!=='function')return false;const original=c.combat,descriptor=Object.getOwnPropertyDescriptor(c,'combat');if(descriptor?.configurable===false&&descriptor.writable!==true)return false;const wrapper=__captureESMFunction((__esmLocal9=(function(skill,...args){if(S.enabled&&own()&&inside()&&Number(skill)!==8001){S.filtered++;return;}return original.call(this,skill,...args);})),"wrapper");try{Object.defineProperty(c,'combat',{configurable:descriptor?.configurable??true,writable:descriptor?.writable??true,enumerable:descriptor?.enumerable??false,value:wrapper});G.combat=c;G.wrapper=wrapper;G.descriptor=descriptor;return true;}catch(e){S.error=String(e?.message??e);return false;}}
+function installGuard(c){if(G.combat===c&&c?.combat===G.wrapper)return true;releaseGuard();if(typeof c?.combat!=='function')return false;const original=c.combat,descriptor=Object.getOwnPropertyDescriptor(c,'combat');if(descriptor?.configurable===false&&descriptor.writable!==true)return false;const wrapper=__captureESMFunction((__esmLocal9=(function(skill,...args){const n=Number(skill);if(S.enabled&&own()&&inside()&&!((n>=8001&&n<=8005)||(n>=1001&&n<=1008)||W.KVPV_FORM_SKILL?.(n)===true)){S.filtered++;return;}return original.call(this,skill,...args);})),"wrapper");try{Object.defineProperty(c,'combat',{configurable:descriptor?.configurable??true,writable:descriptor?.writable??true,enumerable:descriptor?.enumerable??false,value:wrapper});G.combat=c;G.wrapper=wrapper;G.descriptor=descriptor;return true;}catch(e){S.error=String(e?.message??e);return false;}}
 __esmLocal8=installGuard;
 
 const inside=__captureESMFunction((__esmLocal10=(()=>own()&&S.mapId>0&&map()===S.mapId&&type()===S.sceneType&&
@@ -81,12 +85,11 @@ function tick(){try{
   }
   S.reason='moving_to_310';return;
  }
- if(combat?.isCooldown?.()!==false){S.reason='native_cooldown';return;}
  if(combat?.isValidTarget?.()!==true||combat?.isValidRange?.()!==true){S.reason='native_range_invalid';return;}
- const now=Date.now(),list=[...(Array.isArray(selector?._rtt)?selector._rtt:[]),...(Array.isArray(selector?._wet)?selector._wet:[])].filter(__captureESMFunction((__esmLocal12=(x=>Number(x?.[0])===8001&&Number(x?.[1])<now)),""));
- if(!list.length||typeof selector?._f7t!=='function'||typeof combat?.combat!=='function'){S.reason='waiting_8001';return;}
- if(Number(selector._f7t(list,[],1))!==8001||combat.target!==target||!inside()){S.reason='selector_changed';return;}
- combat.combat(8001);S.casts++;S.reason='cast_8001';
+ if(typeof selector?._f7t!=='function'||typeof combat?.combat!=='function'){S.reason='waiting_ready_skill_thuong_or_tuyet_hoc';return;}
+ const skill=Number(W.KVPV_MAP_SKILL_SWEEP?.(selector,S.sweep)??-1);
+ if(skill<=0||W.KVPV_MAP_SKILL_SWEEP_COMMIT?.(S.sweep,skill)!==true||combat.target!==target||!inside()){S.reason='selector_changed';return;}
+ combat.combat(skill);W.KVPV_GAP_SKILL_RETREAT?.(role,target,skill);S.casts++;S.lastCastAt=Date.now();S.reason='cast_'+skill;
  }catch(e){S.error=String(e?.message??e);S.reason='error';}}
 __esmLocal11=tick;
 
@@ -99,9 +102,9 @@ __esmLocal13=calibrateHere;
 function stop(reason='stopped'){S.enabled=false;releaseGuard();const clear=__getKVPV5()?.timers?.clearInterval??W.clearInterval;if(S.timer!=null&&typeof clear==='function')clear(S.timer);S.timer=null;S.reason=reason;}
 __esmLocal14=stop;
 
-function start(){S.enabled=true;const schedule=__getKVPV5()?.timers?.setInterval??W.setInterval;if(S.timer===null&&typeof schedule==='function')S.timer=schedule(tick,1);S.reason=S.mapId===null?'requires_event_map_calibration':'started';return status();}
+function start(){S.enabled=true;const schedule=__getKVPV5()?.timers?.setInterval??W.setInterval;if(S.timer===null&&typeof schedule==='function')S.timer=schedule(tick,16);S.reason=S.mapId===null?'requires_event_map_calibration':'started';return status();}
 
-function status(){return {enabled:S.enabled,calibratedMap:S.mapId,sceneType:S.sceneType,inside:inside(),skill:8001,goal:310,pollMs:1,casts:S.casts,moves:S.moves,distance:S.distance,reason:S.reason,error:S.error,filteredNon8001:S.filtered,nativeCooldown:true,allowKNB:false};}
+function status(){return {enabled:S.enabled,calibratedMap:S.mapId,sceneType:S.sceneType,inside:inside(),skill:'skill_thuong_and_tuyet_hoc',goal:310,pollMs:100,casts:S.casts,moves:S.moves,distance:S.distance,reason:S.reason,error:S.error,filteredNon8001:S.filtered,nativeCooldown:false,allowKNB:false};}
 __esmLocal15=status;
 
 W[KEY]=Object.freeze({calibrateHere,status,tick,start,stop});

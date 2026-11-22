@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Nhớ Đỉnh Cao đã xong trong ngày. KVPV_PEAK_COMPLETION.
+ * localStorage kvpv.peak.completed.<actor>. Hết mốc hoàn thành thì không xếp thêm lượt chỉ vì khung giờ sự kiện vẫn mở.
+ * enableDinhCao của daily được đọc để biết còn cần chạy hay không.
+ */
 import {getKVPV_DAILY as __getKVPV0,getKVPV_DAILY_CLOCK as __getKVPV1,getKVPV_PEAK_CHEST as __getKVPV2,getKVPV_PEAK_COMPLETION as __getKVPV3,getKVPV_QUEST_PRIORITY as __getKVPV4,getKVPV_V1 as __getKVPV5} from '../api.mjs';
 export function call_KVPV_PEAK_COMPLETION_sync(...args){const target=globalThis["KVPV_PEAK_COMPLETION"];const fn=globalThis["KVPV_PEAK_COMPLETION"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_PEAK_COMPLETION.sync is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_PEAK_COMPLETION_stop(...args){const target=globalThis["KVPV_PEAK_COMPLETION"];const fn=globalThis["KVPV_PEAK_COMPLETION"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_PEAK_COMPLETION.stop is not available");return Reflect.apply(fn,target,args);}

@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Triệu hồi Ma Thần. KVPV_MATHAN_RAGE.
+ * Một lần CallBackSpiritEquipShow cho mỗi chu kỳ gốc đã sẵn: đọc endTimer, callEndTimer, msShowid.
+ * Khóa theo id và call. Đang chờ ACK thì không gọi lần hai. Chết, manual, hoặc người chơi đang mở UI thì không gọi.
+ * Không mua và không gọi BuyTransformingStrength. Nộ trong Thiên Quan là 09-tq-ma-than.js.
+ */
 import {getKVPV_ENTRY_POLICY as __getKVPV0,getKVPV_MATHAN_RAGE as __getKVPV1,getKVPV_V1 as __getKVPV2} from '../api.mjs';
 export function call_KVPV_MATHAN_RAGE_start(...args){const target=globalThis["KVPV_MATHAN_RAGE"];const fn=globalThis["KVPV_MATHAN_RAGE"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_MATHAN_RAGE.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_MATHAN_RAGE_stop(...args){const target=globalThis["KVPV_MATHAN_RAGE"];const fn=globalThis["KVPV_MATHAN_RAGE"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_MATHAN_RAGE.stop is not available");return Reflect.apply(fn,target,args);}
@@ -25,34 +31,97 @@ export {__esmLocal5 as local_stop_5};
 export {__esmLocal6 as local_start_6};
 export {__esmLocal7 as local__handoff_7};
 export function initialize(){
-/* Ma Than: summon once per verified native readiness cycle; no purchases. */
+/* Ma Than summon pasted by the user: one CallBackSpiritEquipShow per ready cycle, event 6365, no purchases. */
 (__captureESMFunction((__esmLocal0=(()=>{'use strict';
-const W=window,actor=String(W.__KVPV_OWN_ACTOR_ID||''),old=__getKVPV1(),carry=old?._handoff?.();old?.stop?.();
-const ok=__captureESMFunction((__esmLocal1=(()=>!!actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"ok");
-const S={timer:null,pending:carry?.actor===actor?carry.pending:null,lastKey:carry?.actor===actor?carry.lastKey:'',sent:carry?.actor===actor?carry.sent:0,confirmed:carry?.actor===actor?carry.confirmed:0,enabled:carry?.actor===actor?carry.enabled!==false:true,reason:'waiting'};
-function snapshot(){const m=W._Ba?._u3?._YQ?.ins,n=Number(W._Sa?.svrTime),end=Number(m?.endTimer),call=Number(m?.callEndTimer),id=Number(m?.msShowid),summoned=Number(W._C?._Ba?.instance?.getRole?.(Number(actor))?.property?.get?.('warcraft')?.[0])>0;return {id,call,end,summoned,active:Number.isFinite(n)&&end>n,ready:Number.isFinite(n)&&n>0&&Number.isFinite(end)&&Number.isFinite(call)&&id>0&&!summoned&&end<=n&&call<=n};}
+const W=window,TAG='[KVPV MA THAN SUMMON]';
+try{W.KVPV_MATHAN_SUMMON?.stop?.();}catch(_){}
+try{__getKVPV1()?.stop?.();}catch(_){}
+const cfg={enabled:true,pollMs:200,ackTimeoutMs:15000};
+const S={running:true,inFlight:false,halted:false,polls:0,requests:0,acks:0,confirmed:0,consecutiveReady:0,lastKey:'',reason:'Đang kiểm tra trạng thái Ma Thần',lastError:'',timer:null};
+let owner='';
+const sleep=ms=>new Promise(resolve=>W.setTimeout(resolve,ms));
+function actorId(){return String(W._Ba?._rJ?._O$?.ins?.actorId??'');}
+function world(){return W._C?._Ba?.instance;}
+function valid(){const id=actorId();if(!owner&&id)owner=id;return S.running&&!!owner&&id===owner&&!!world()?.getRole?.(Number(owner));}
+__esmLocal1=valid;
+function snapshot(){
+ const m=W._Ba?._u3?._YQ?.ins,now=Number(W._Sa?.svrTime),end=Number(m?.endTimer),call=Number(m?.callEndTimer),selected=Number(m?.msShowid);
+ const summoned=Number(world()?.getRole?.(Number(owner))?.property?.get?.('warcraft')?.[0])>0;
+ const validClock=Number.isFinite(now)&&now>0&&Number.isFinite(end)&&end>=0&&Number.isFinite(call)&&call>=0;
+ return {serverNow:now,selectedMaThan:selected,callEndTimer:call,endTimer:end,summoned,summoning:validClock&&end>now,ready:validClock&&selected>0&&!summoned&&end<=now&&call<=now,validClock};
+}
 __esmLocal2=snapshot;
-
-function tick(){if(!S.enabled||!ok())return;const v=snapshot();
- if(S.pending){if(v.summoned||v.active||v.call!==S.pending.call){S.confirmed++;S.pending=null;S.reason='confirmed';}else{S.reason='awaiting_server';return;}}
- if(!v.ready||W._Ba?._rJ?._O$?.ins?.isDead===true||__getKVPV0()?.manual===true||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return;
- const key=v.id+'/'+v.call;if(key===S.lastKey)return;
- const native=W._Ba?._u3?._ern?.ins;if(typeof native?.CallBackSpiritEquipShow!=='function'){S.reason='missing_native';return;}
- S.lastKey=key;S.pending={call:v.call};S.sent++;
- try{native.CallBackSpiritEquipShow();S.reason='requested';}catch(e){S.reason='uncertain_no_retry';}
+function waitAck(event,timeout,send){
+ const notify=W._Sa?.notify;
+ if(!notify?.on||!notify?.off)return Promise.reject(Error('Không tìm thấy notify của client'));
+ return new Promise((resolve,reject)=>{
+  const token={};
+  let done=false,timer;
+  const cleanup=()=>{W.clearTimeout(timer);try{notify.off(event,token,onEvent);}catch(_){}};
+  const finish=err=>{if(done)return;done=true;cleanup();err?reject(err):resolve(true);};
+  const onEvent=()=>finish(null);
+  try{notify.on(event,token,onEvent);timer=W.setTimeout(()=>finish(Error('Timeout chờ ACK '+event)),timeout);send();}catch(e){finish(e);}
+ });
+}
+async function tick(){
+ if(!valid()||!cfg.enabled||S.halted||S.inFlight)return;
+ S.polls++;
+ const s=snapshot();
+ if(!s.validClock){S.reason='Chưa có dữ liệu thời gian server';return;}
+ if(!s.selectedMaThan){S.reason='Chưa chọn Ma Thần';return;}
+ if(s.summoned){S.reason='Ma Thần đã được triệu hồi';S.consecutiveReady=0;return;}
+ if(s.summoning){S.reason='Ma Thần đang trong thời gian triệu hồi';S.consecutiveReady=0;return;}
+ if(!s.ready){S.reason='Chưa đến thời điểm có thể triệu hồi';S.consecutiveReady=0;return;}
+ const key=s.selectedMaThan+'/'+s.callEndTimer;
+ if(S.lastKey===key){S.reason='Chu kỳ này đã gửi yêu cầu, không gửi trùng';return;}
+ S.consecutiveReady++;
+ if(S.consecutiveReady<2){S.reason='Xác nhận trạng thái sẵn sàng';return;}
+ S.consecutiveReady=0;S.lastKey=key;S.inFlight=true;S.requests++;
+ try{
+  const native=W._Ba?._u3?._ern?.ins;
+  if(typeof native?.CallBackSpiritEquipShow!=='function')throw Error('Không tìm thấy hàm CallBackSpiritEquipShow');
+  S.reason='Đang gửi lệnh triệu hồi, chờ server ACK';
+  await waitAck(6365,cfg.ackTimeoutMs,()=>native.CallBackSpiritEquipShow());
+  S.acks++;
+  const until=Date.now()+4500;
+  while(valid()&&Date.now()<until){
+   const after=snapshot();
+   if(after.summoned||after.summoning||after.callEndTimer!==s.callEndTimer){S.confirmed++;S.reason='Server đã xác nhận trạng thái Ma Thần';return;}
+   await sleep(250);
+  }
+  S.reason='Đã nhận ACK nhưng chưa xác minh được trạng thái';
+ }catch(e){
+  S.halted=true;S.lastError=String(e?.message||e);S.reason='Yêu cầu chưa xác minh; tự động tạm dừng để tránh gửi trùng';
+  console.warn(TAG,S.lastError);
+ }finally{S.inFlight=false;}
 }
 __esmLocal3=tick;
-
-function status(){return {...snapshot(),enabled:S.enabled,sent:S.sent,confirmed:S.confirmed,pending:!!S.pending,reason:S.reason,allowKNB:false};}
+function status(){
+ const result={...snapshot(),enabled:cfg.enabled,running:S.running,halted:S.halted,polls:S.polls,requests:S.requests,acks:S.acks,confirmed:S.confirmed,reason:S.reason,lastError:S.lastError,allowKNB:false};
+ console.table([result]);
+ return result;
+}
 __esmLocal4=status;
-
-function stop(){S.enabled=false;if(S.timer!==null)(__getKVPV2()?.timers?.clearInterval??W.clearInterval)?.(S.timer);S.timer=null;}
+function stop(){
+ S.running=false;cfg.enabled=false;
+ if(S.timer!=null){W.clearInterval(S.timer);S.timer=null;}
+ if(W.KVPV_MATHAN_SUMMON===api)delete W.KVPV_MATHAN_SUMMON;
+ console.info(TAG,'Đã dừng');
+ return status();
+}
 __esmLocal5=stop;
-
-function start(){S.enabled=true;if(S.timer===null)S.timer=(__getKVPV2()?.timers?.setInterval??W.setInterval)?.(tick,150);tick();return status();}
+function start(){
+ S.running=true;cfg.enabled=true;S.halted=false;
+ if(S.timer==null)S.timer=W.setInterval(()=>{tick().catch(e=>console.warn(TAG,e));},cfg.pollMs);
+ return status();
+}
 __esmLocal6=start;
-
-W.KVPV_MATHAN_RAGE=Object.freeze({start,stop,sync:tick,status,_handoff:__captureESMFunction((__esmLocal7=(()=>({actor,enabled:S.enabled,pending:S.pending,lastKey:S.lastKey,sent:S.sent,confirmed:S.confirmed}))),"_handoff")});if(ok()&&S.enabled)start();
+const api={status,stop,start,sync:tick,_handoff:__captureESMFunction((__esmLocal7=(()=>({actor:owner,lastKey:S.lastKey,requests:S.requests,acks:S.acks,confirmed:S.confirmed}))),"_handoff")};
+S.timer=W.setInterval(()=>{tick().catch(e=>console.warn(TAG,e));},cfg.pollMs);
+W.KVPV_MATHAN_SUMMON=api;
+W.KVPV_MATHAN_RAGE=api;
+console.info(TAG,'Đã cài bộ tự triệu hồi độc lập');
+status();
 })),""))();
 }
 export {getKVPV_MATHAN_RAGE} from '../api.mjs';

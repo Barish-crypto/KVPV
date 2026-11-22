@@ -1,3 +1,7 @@
+/* ===== KVPV SRC =====
+ * Theo dõi túi thay đổi. KVPV_ITEM_TRACE.
+ * Nghe thông báo túi gốc, ghi stack và history có giới hạn theo actor. Không hook socket, không dùng vật phẩm, không replay gói.
+ */
 
 /* Read-only native inventory notifications; no socket interception, use or replay. */
 

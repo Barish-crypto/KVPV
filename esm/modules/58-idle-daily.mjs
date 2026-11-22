@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Watcher việc ngày rảnh đã nghỉ khỏi đường tiến cấp của extension.
+ * Để vòng chấm đỏ kết thúc job đang chạy, rồi dừng timer lịch cũ. reason red_dot_only.
+ * Không mở ải mới từ file này.
+ */
 import {getKVPV_DAILY as __getKVPV0,getKVPV_IDLE_DAILY as __getKVPV1,getKVPV_V1 as __getKVPV2} from '../api.mjs';
 export function call_KVPV_IDLE_DAILY_sync(...args){const target=globalThis["KVPV_IDLE_DAILY"];const fn=globalThis["KVPV_IDLE_DAILY"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_IDLE_DAILY.sync is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_IDLE_DAILY_stop(...args){const target=globalThis["KVPV_IDLE_DAILY"];const fn=globalThis["KVPV_IDLE_DAILY"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_IDLE_DAILY.stop is not available");return Reflect.apply(fn,target,args);}

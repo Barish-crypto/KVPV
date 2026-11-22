@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Ghép đồ cấp thấp khi đủ nguyên liệu sẵn có. KVPV_CRAFT_LOW.
+ * Đọc item_compose. Chỉ công thức có nguồn tiền 807 hoặc 808, đồ ra và đồ nguyên liệu đều là gear bậc 1 đến 3.
+ * Mỗi công thức tối đa 8 món nguồn, mỗi món số lượng 1 đến 8, túi đủ mới đưa vào danh sách, tối đa 100 công thức một lượt quét.
+ * Thiếu đồ thì bỏ qua, không mua. Gửi từng công thức và chờ ACK ghép.
+ */
 
 
 

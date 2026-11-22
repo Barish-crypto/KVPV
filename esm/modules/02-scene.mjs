@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Trọng tài cảnh KVPV.core.scene.
+ * Giữ và nhả lease để hai module không cùng chiếm một map. Có claim combat theo lane người chơi và lane đồng hành, kèm ưu tiên.
+ * Module không sở hữu lane thì không được chọn skill hay gửi đòn.
+ * API này không tự gửi RPC game và không tự tạo timer riêng.
+ */
 import {getKVPV_CONFIRM_POPUPS as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_DAILY_TRIAL as __getKVPV2,getKVPV_EIGHT_FLOOR as __getKVPV3,getKVPV_FAR_SCOPE as __getKVPV4,getKVPV_HITRUN1 as __getKVPV5,getKVPV_MODE as __getKVPV6,getKVPV_TQ_SCOPE as __getKVPV7} from '../api.mjs';
 function __captureESMFunction(fn,name){
   if(fn.name!==name)Object.defineProperty(fn,"name",{value:name,configurable:true});

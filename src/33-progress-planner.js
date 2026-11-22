@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Lập bước nâng Pháp Bảo khi thiếu nguyên liệu. KVPV_PROGRESS_PLANNER.
+ * Đọc fabaoGoal từ reborn goals. Còn tầng Linh Lung và daily đang rảnh trên map thường thì start Linh Lung với exclusiveDaily và autoClaim, lý do tower_for_fabao_materials.
+ * Có chìa tầm bảo thì chuyển sang KVPV_FABAO_TREASURE. Việc ngày khác đang active thì dừng tháp đang sở hữu và kiểm lại túi.
+ * Đây là cửa thứ hai tự gọi Linh Lung khi rảnh, cạnh 29-quest-goals.js. Không mua nguyên liệu.
+ */
 
 
 

@@ -1,3 +1,7 @@
+/* ===== KVPV SRC =====
+ * Giám sát lịch và tháp. KVPV V11.0 rồi V11.1.
+ * Watchdog và combat/tower guard chỉ quan sát. Không gửi RPC, không sửa thuộc tính game, không đổi timer gốc, không tự restart module đã dừng, không tự nhận kết quả server.
+ */
 import {getKVPV_DAILY as __getKVPV0,getKVPV_HITRUN1 as __getKVPV1,getKVPV_HITRUN_AUTO as __getKVPV2,getKVPV_LINHLUNG922 as __getKVPV3,getKVPV_V1 as __getKVPV4,getKVPV_V111_COMBAT as __getKVPV5,getKVPV_V11_STABLE as __getKVPV6} from '../api.mjs';
 import {call_KVPV_HITRUN_AUTO_repairPolling as __callKVPV0} from "./07-th300-hitrun-compat.mjs";
 import {call_KVPV_HITRUN_AUTO_scan as __callKVPV1} from "./04-engine.mjs";

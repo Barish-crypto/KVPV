@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Chính sách phiên tài khoản.
+ * Đọc focus của tab: pauseWhenHidden=false, backgroundTickMs=1, unfocusedTickMs=1.
+ * Module khác hỏi pollingGap() để biết được tick khi cửa sổ không focus.
+ * File này không gửi RPC, không đánh, không đổi map.
+ */
 
 
 

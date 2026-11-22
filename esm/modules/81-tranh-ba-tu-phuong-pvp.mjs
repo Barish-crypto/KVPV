@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Tranh Bá Tứ Phương, PvP liên server.
+ * Combo tuyệt học gốc trước vào địch đang chọn. Không dùng bộ skill PvE.
+ * Chưa có nút gốc đã kiểm để tự vào phòng. Đoạn này chỉ đánh khi đã đứng trong map sự kiện. Không tự rqEtScene.
+ */
 import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_ENTRY_POLICY as __getKVPV2,getKVPV_HITRUN1 as __getKVPV3,getKVPV_TH300 as __getKVPV4,getKVPV_TRANSFORM10 as __getKVPV5,getKVPV_V1 as __getKVPV6} from '../api.mjs';
 import {call_KVPV_TRANSFORM10_cast as __callKVPV0} from "./13-transform-skills.mjs";
 import {pvpCoordinateDistance as __pvpCoordinateDistance} from "./00-far-scope.mjs";

@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Đánh trong Kiếm Khiếu bằng bộ skill thường và tuyệt học. KVPV_KIEM_KHIEU_BASIC.
+ * Dùng sweep chung, sàn 100 ms. Có tăng hình di chuyển cục bộ cho một cast rồi trả method gốc ngay.
+ * Việc vào phiên và cửa sổ server nằm ở src/71-kiem-khieu.js. Đoạn này chỉ đánh khi đã ở trong map.
+ */
 // Scene-84 combo and movement controller; separate from the Kiếm Khiêu event/window flow.
 import {getKVPV_EXPERIMENTAL_BOOST as __getKVPV0,getKVPV_KIEM_KHIEU_BASIC as __getKVPV1,getKVPV_MODE as __getKVPV2,getKVPV_TRANSFORM10 as __getKVPV3,getKVPV_V1 as __getKVPV4} from '../api.mjs';
 export function call_KVPV_KIEM_KHIEU_BASIC_tick(...args){const target=globalThis["KVPV_KIEM_KHIEU_BASIC"];const fn=globalThis["KVPV_KIEM_KHIEU_BASIC"]?.["tick"];if(typeof fn!=='function')throw Error("KVPV_KIEM_KHIEU_BASIC.tick is not available");return Reflect.apply(fn,target,args);}
@@ -60,7 +65,7 @@ export function initialize(){
 const W=window,actor=String(W.__KVPV_OWN_ACTOR_ID||''),old=__getKVPV1();
 old?.stop?.('reload');
 const C={tuyetHoc:[1001,1002,1003,1004,1005,1006,1007,1008],skills:[8001,8002,8003,8004,8005],moveFactor:99};
-const S={enabled:true,timer:null,casts:0,transformCasts:0,thCasts:0,basicCasts:0,lastSkill:null,reason:'waiting_scene',error:'',blocked:0,lastOwnerRecoveryAt:0,filtered:0,guard:null,moveBase:null,moveApplied:null,movement:'waiting',visual:{factor:9999,calls:0,applied:0,unavailable:0,conflicts:0}};
+const S={enabled:true,timer:null,casts:0,transformCasts:0,thCasts:0,basicCasts:0,lastSkill:null,reason:'waiting_scene',error:'',blocked:0,lastOwnerRecoveryAt:0,filtered:0,guard:null,moveBase:null,moveApplied:null,movement:'waiting',sweep:{cursor:0,basicCursor:0,weave:false,lastAt:-Infinity,pending:null},visual:{factor:9999,calls:0,applied:0,unavailable:0,conflicts:0}};
 const MOVE={obj:null,base:null,applied:null};
 const adaptive={enabled:true,minHits:2,exploreEvery:7,ttlMs:3500,maxPending:64,maxContexts:12,
  owner:{},target:null,key:'',pending:[],contexts:new Map(),matchedHits:0,ambiguousHits:0,lastError:''};
@@ -212,19 +217,24 @@ function tick(){if(!S.enabled){detachAdaptiveTarget();return;}
    if(current&&current!=='OFF'){detachAdaptiveTarget();releaseGuard();restoreMove();S.reason='other_combat_owner';return;}
   }
   syncAdaptiveTarget(Number(prop(target,'type'))===1?target:null);
-  if(typeof combat?.isCooldown!=='function'||combat.isCooldown()!==false){releaseGuard();restoreMove();S.blocked++;S.reason='native_cooldown';return;}
   if(combat.isValidTarget?.()!==true||combat.isValidRange?.()!==true){releaseGuard();restoreMove();S.reason='native_target_or_range';return;}
   if(typeof sel?._f7t!=='function'||typeof combat?.combat!=='function'){releaseGuard();restoreMove();S.reason='native_combat_unavailable';return;}
   if(W.KVPV?.core?.scene?.combat?.claim?.('71-kiem-khieu-basic',100)!==true){detachAdaptiveTarget();releaseGuard();restoreMove();S.reason='combat_dispatch_wait';return;}
   if(combat&&!ensureGuard(combat)){detachAdaptiveTarget();restoreMove();S.reason='native_filter_unavailable';return;}
   const now=Date.now(),list=[...(Array.isArray(sel._rtt)?sel._rtt:[]),...(Array.isArray(sel._wet)?sel._wet:[])];
-  const ready=list.filter(__captureESMFunction((__esmLocal14=(x=>allowed(x?.[0])&&Number.isFinite(Number(x?.[1]))&&Number(x[1])<now)),""));
-  const transformed=ready.filter(__captureESMFunction((__esmLocal15=(x=>transformSkill(x[0]))),"")),th=ready.filter(__captureESMFunction((__esmLocal16=(x=>C.tuyetHoc.includes(Number(x[0])))),"")),basics=ready.filter(__captureESMFunction((__esmLocal17=(x=>C.skills.includes(Number(x[0])))),"")),pool=transformed.length?transformed:th.length?th:basics;
-  if(!pool.length){S.reason='waiting_tian_quan_skill_ready';return;}
-  const ranked=rankAdaptive(pool,target),id=Number(sel._f7t(ranked,[],1));
-  if(!allowed(id)||!pool.some(__captureESMFunction((__esmLocal18=(x=>Number(x[0])===id)),""))){S.reason='native_tian_quan_skill_rejected';return;}
+  const ready=list.filter(__captureESMFunction((__esmLocal14=(x=>transformSkill(x?.[0])&&Number.isFinite(Number(x?.[1]))&&Number(x[1])<now)),""));
+  let id;
+  if(ready.length){
+   if(typeof combat?.isCooldown!=='function'||combat.isCooldown()!==false){S.blocked++;S.reason='native_cooldown';return;}
+   const ranked=rankAdaptive(ready,target);id=Number(sel._f7t(ranked,[],1));
+   if(!transformSkill(id)){S.reason='native_tian_quan_skill_rejected';return;}
+  }else{
+   id=Number(W.KVPV_MAP_SKILL_SWEEP?.(sel,S.sweep)??-1);
+   if(id<=0||W.KVPV_MAP_SKILL_SWEEP_COMMIT?.(S.sweep,id)!==true){S.reason='waiting_ready_skill_thuong_or_tuyet_hoc';return;}
+  }
+  if(!allowed(id)){S.reason='native_tian_quan_skill_rejected';return;}
   if(combat.target!==target||type()!==84)return;
-  castSkill(combat,id);if(Number(prop(target,'type'))===1)recordAdaptiveCast(id,target);S.casts++;S.lastSkill=id;
+  castSkill(combat,id);W.KVPV_GAP_SKILL_RETREAT?.(role,target,id);if(Number(prop(target,'type'))===1)recordAdaptiveCast(id,target);S.casts++;S.lastSkill=id;
   if(transformSkill(id)){S.transformCasts++;S.reason='native_transform_skill_cast';}
   else if(C.tuyetHoc.includes(id)){S.thCasts++;S.reason='native_tian_quan_tuyet_hoc_cast';}
   else{S.basicCasts++;S.reason='native_tian_quan_basic_cast';}
@@ -236,12 +246,12 @@ function setAdaptiveRanking(enabled=true){adaptive.enabled=!!enabled;if(!adaptiv
 function stop(reason='stopped'){S.enabled=false;detachAdaptiveTarget();releaseGuard();restoreMove();const clear=__getKVPV4()?.timers?.clearInterval??W.clearInterval;if(S.timer!=null&&typeof clear==='function')clear(S.timer);S.timer=null;S.reason=reason;}
 __esmLocal19=stop;
 
-function status(){return {enabled:S.enabled,inside:type()===84,skills:[...C.tuyetHoc,...C.skills,...(__getKVPV3()?.skills?.().map(__captureESMFunction((__esmLocal21=(x=>x.id)),""))||[])],combo:'native transformed skills, then Tuyet Hoc, then basics',pollMs:1,nativeCooldownPreserved:true,tuyetHoc:true,casts:S.casts,transformCasts:S.transformCasts,thCasts:S.thCasts,basicCasts:S.basicCasts,lastSkill:S.lastSkill,adaptiveCombo:adaptiveStatus(),blockedCooldown:S.blocked,filteredNonCombo:S.filtered,filterActive:!!S.guard,sceneId:W._C?._Mn?._Cn?.currentID??null,sceneType:type(),actorMatch:!!own(),targetType:(__captureESMFunction((__esmLocal22=(()=>{const r=W._C?._Ba?.instance?.getRole?.(Number(actor));return comp(r,'_Het')?.target?.property?.get?.('type')??null;})),""))(),combatMode:__getKVPV2()?.status?.(false)?.mode??null,timerActive:S.timer!==null,moveFactor:C.moveFactor,movement:S.movement,moveBase:S.moveBase,moveApplied:S.moveApplied,moveActive:!!MOVE.obj,visual:{...S.visual,transformVisualFactor:null,visualOnly:false,nativeSkillSpeed:true},reason:S.reason,error:S.error};}
+function status(){return {enabled:S.enabled,inside:type()===84,skills:[...C.tuyetHoc,...C.skills,...(__getKVPV3()?.skills?.().map(__captureESMFunction((__esmLocal21=(x=>x.id)),""))||[])],combo:'transformed skills, then skill thuong plus every tuyet hoc',pollMs:100,nativeCooldownPreserved:false,tuyetHoc:true,casts:S.casts,transformCasts:S.transformCasts,thCasts:S.thCasts,basicCasts:S.basicCasts,lastSkill:S.lastSkill,adaptiveCombo:adaptiveStatus(),blockedCooldown:S.blocked,filteredNonCombo:S.filtered,filterActive:!!S.guard,sceneId:W._C?._Mn?._Cn?.currentID??null,sceneType:type(),actorMatch:!!own(),targetType:(__captureESMFunction((__esmLocal22=(()=>{const r=W._C?._Ba?.instance?.getRole?.(Number(actor));return comp(r,'_Het')?.target?.property?.get?.('type')??null;})),""))(),combatMode:__getKVPV2()?.status?.(false)?.mode??null,timerActive:S.timer!==null,moveFactor:C.moveFactor,movement:S.movement,moveBase:S.moveBase,moveApplied:S.moveApplied,moveActive:!!MOVE.obj,visual:{...S.visual,transformVisualFactor:null,visualOnly:false,nativeSkillSpeed:true},reason:S.reason,error:S.error};}
 __esmLocal20=status;
 
 W.KVPV_KIEM_KHIEU_BASIC=Object.freeze({tick,status,stop,setAdaptiveRanking});
 const schedule=__getKVPV4()?.timers?.setInterval??W.setInterval;
-if(typeof W.setInterval==='function'&&typeof schedule==='function')S.timer=schedule(tick,1);
+if(typeof W.setInterval==='function'&&typeof schedule==='function')S.timer=schedule(tick,16);
 tick();
 })),""))();
 }

@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Cửu Tiêu Lệnh. KVPV_CUU_TIEU_LENH.
+ * Chờ adapter gốc đã xác minh. Khi có adapter: nhận thưởng cấp miễn phí lúc goldenState còn 0, và nhiệm vụ giai đoạn hoặc mùa state 1.
+ * RPC tương ứng nằm ở chấm đỏ 370, 371, 372 trong 01-red-dot-module.js: getJiuXiaoLingReward, getStageTaskReward, getSeasonTaskReward.
+ * Không mua sổ vàng và không tự chạy tới mục tiêu nhiệm vụ.
+ */
 
 
 

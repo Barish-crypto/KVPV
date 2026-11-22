@@ -1,3 +1,7 @@
+/* ===== KVPV SRC =====
+ * Theo dõi Thác Ấn.
+ * Ghi trạng thái hồi chiêu nhìn thấy trên client. Không tự rút hồi chiêu và không gửi skill thay controller.
+ */
 import {getKVPV_XA_MENH_LV2 as __getKVPV0} from '../api.mjs';
 function __captureESMFunction(fn,name){
   if(fn.name!==name)Object.defineProperty(fn,"name",{value:name,configurable:true});

@@ -10,17 +10,17 @@ const {saveDiagnostics,touchDiagnostics}=require('../../live/diagnostics.cjs');
 
 const {packet,payloadPackets,Parser}=require('./protocol.cjs');
 
-const {readExtensionArtifact,extensionId,watchSources}=require('../../live/project.cjs');
-const {profileRuntime,modulesForProfile}=require('../../live/runtime-bundles.cjs');
+const {readArtifact,extensionId,watchSources}=require('../../live/project.cjs');
+const {moduleCatalog}=require('../../live/runtime-bundles.cjs');
 const {update:gitAutoUpdate}=require('../../live/git-autoupdate.cjs');
 
 const root=path.resolve(__dirname,'../..'),manifest=JSON.parse(fs.readFileSync(path.join(root,'edge-addon','manifest.json'),'utf8'));
 
 const id=extensionId(manifest.key);
 // Pull only fast-forward commits that pass an isolated build and artifact validation.
-// The existing source watcher then safely verifies and hot-loads the ESM bundle.
+// The extension runs the canonical KVPV Live FULL bundle. Do not replace it with an ESM profile build.
 let updateTimer=null;
-function checkGit(){void gitAutoUpdate().then(r=>{if(r.status==='updated')state('GitHub: updated '+r.head+'; validating ESM');else if(r.status==='kept_current')state('GitHub update skipped; current ESM retained: '+r.error);}).catch(e=>console.error('Git auto update: '+e.message));}
+function checkGit(){void gitAutoUpdate().then(r=>{if(r.status==='updated')state('GitHub: updated '+r.head+'; validating V1 Full');else if(r.status==='kept_current')state('GitHub update skipped; current V1 Full retained: '+r.error);}).catch(e=>console.error('Git auto update: '+e.message));}
 
 if(process.argv[2]!=='chrome-extension://'+id+'/')process.exit(2);
 
@@ -30,8 +30,8 @@ const send=m=>process.stdout.write(packet(m)),state=text=>send({type:'state',tex
 
 function profileKey(profiles){return JSON.stringify(profiles.map(profile=>[profile.actor,profile.revision,profile.modules]));}
 function emitBundle(bundle,actor=null){for(const m of payloadPackets({...bundle,actor}))send(m);}
-function emitFull(profiles=readDesktopControls(root)){if(!current)return;profileSignature=profileKey(profiles);send({type:'profilesBegin'});send({type:'desktopControls',profiles});emitBundle(current);for(const profile of profiles)emitBundle(profileRuntime(root,current,modulesForProfile(profile)),String(profile.actor));send({type:'profilesReady'});}
-function emitProfiles(profiles){profileSignature=profileKey(profiles);send({type:'profilesBegin'});send({type:'desktopControls',profiles});if(current)for(const profile of profiles)emitBundle(profileRuntime(root,current,modulesForProfile(profile)),String(profile.actor));send({type:'profilesReady'});}
+function emitFull(profiles=readDesktopControls(root)){if(!current)return;profileSignature=profileKey(profiles);send({type:'profilesBegin'});send({type:'desktopControls',profiles});emitBundle(current);send({type:'profilesReady'});}
+function emitProfiles(profiles){profileSignature=profileKey(profiles);send({type:'profilesBegin'});send({type:'desktopControls',profiles});send({type:'profilesReady'});}
 
 function build(){if(!active)return;if(building){queued=true;return;}building=true;state('Đang build bản đồng bộ…');
 
@@ -39,7 +39,7 @@ function build(){if(!active)return;if(building){queued=true;return;}building=tru
 
   building=false;if(error){current=null;state('Build lỗi, giữ bản đang chạy. '+String(stderr||stdout||error.message).slice(-600));}
 
-  else try{current=readExtensionArtifact(root);if(!queued&&!debounce){state((stdout.includes('CACHED ')?'Dùng bản đã xác thực · ':'Đã build · ')+current.build);emitFull();}}catch(e){current=null;state(e.message);}
+  else try{current={...readArtifact(root),modules:moduleCatalog(root).selectableOrder};if(!queued&&!debounce){state((stdout.includes('CACHED ')?'Dùng bản đã xác thực · ':'Đã build · ')+current.build);emitFull();}}catch(e){current=null;state(e.message);}
 
   if(queued){queued=false;build();}
 

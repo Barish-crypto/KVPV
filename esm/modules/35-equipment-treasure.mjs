@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Tầm bảo trang bị các loại thường. KVPV_EQUIPMENT_TREASURE.
+ * Dùng chung khóa gửi và ACK với loại 4. Không tạo worker RPC thứ hai. Không đụng loại tiền sự kiện từ 9 trở đi.
+ * Pool quà lấy từ getItemShow gốc, không đoán theo kiểu id.
+ * Lượt đầu miễn phí mỗi ngày là chấm đỏ 260-267 và 680 trong 01-red-dot-module.js.
+ */
 import {getKVPV_DAILY_TRIAL as __getKVPV0,getKVPV_EQUIPMENT_TREASURE as __getKVPV1,getKVPV_FABAO_TREASURE as __getKVPV2,getKVPV_QUEST_PRIORITY as __getKVPV3,getKVPV_REBORN_GOALS as __getKVPV4,getKVPV_V1 as __getKVPV5} from '../api.mjs';
 export function call_KVPV_EQUIPMENT_TREASURE_sync(...args){const target=globalThis["KVPV_EQUIPMENT_TREASURE"];const fn=globalThis["KVPV_EQUIPMENT_TREASURE"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_EQUIPMENT_TREASURE.sync is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_EQUIPMENT_TREASURE_stop(...args){const target=globalThis["KVPV_EQUIPMENT_TREASURE"];const fn=globalThis["KVPV_EQUIPMENT_TREASURE"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_EQUIPMENT_TREASURE.stop is not available");return Reflect.apply(fn,target,args);}

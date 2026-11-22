@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Vỏ Kỳ Ngộ. Nếu KVPV_ADVENTURE đã có thì giữ nguyên.
+ * Chưa có thì đặt stub sync/stop rỗng, reason red_dot_module_unavailable, allowKNB false.
+ * Việc thám hiểm thật là chấm đỏ 141 trong 01-red-dot-module.js: chỉ workflow danh sách sự kiện đã kiểm, nhận và đi lượt miễn phí, chờ ACK trạng thái sự kiện, không mua.
+ */
 import {getKVPV_ADVENTURE as __getKVPV0} from '../api.mjs';
 export function call_KVPV_ADVENTURE_sync(...args){const target=globalThis["KVPV_ADVENTURE"];const fn=globalThis["KVPV_ADVENTURE"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_ADVENTURE.sync is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_ADVENTURE_stop(...args){const target=globalThis["KVPV_ADVENTURE"];const fn=globalThis["KVPV_ADVENTURE"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_ADVENTURE.stop is not available");return Reflect.apply(fn,target,args);}

@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Vỏ tương thích KVPV_FREE_TREASURE.
+ * enabled false, reason migrated_to_red_dot_module. sync và busy không làm gì.
+ * Mọi lượt tầm bảo miễn phí phải đi từ 01-red-dot-module.js. File này không được gọi c_sendXunBao.
+ */
 /* Daily free treasure is handled by src/01-red-dot-module.js. */
 (() => {
   'use strict';

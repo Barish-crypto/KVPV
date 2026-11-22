@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Tiên Duyên Đại Chiến. KVPV_TIEN_DUYEN_DAI_CHIEN.
+ * Chỉ hai actor đã gán: main 10228867268946 và clone 10228867268941. Actor khác role none và không tự start.
+ * Map giai đoạn 2811 và 2813, boss 2812. Cross global thì chọn 2813, không thì 2811.
+ * start() do sự kiện ưu tiên gọi khi cửa sự kiện đã kiểm. Tick 250 ms. Không tiêu KNB.
+ */
  
 (()=>{'use strict';
  const W=window,K=W.KVPV||(W.KVPV={}),old=W.KVPV_TIEN_DUYEN_DAI_CHIEN;

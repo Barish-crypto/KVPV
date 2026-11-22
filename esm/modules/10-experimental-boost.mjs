@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Tăng tốc di chuyển phía client để thử.
+ * Server chưa xác nhận chấp nhận tốc độ này. Không đổi skill, không đổi hồi chiêu server.
+ * Tắt hoặc tháo khi ra khỏi phạm vi thử.
+ */
 import {getKVPV_EXPERIMENTAL_BOOST as __getKVPV0,getKVPV_V1 as __getKVPV1} from '../api.mjs';
 export function call_KVPV_EXPERIMENTAL_BOOST_start(...args){const target=globalThis["KVPV_EXPERIMENTAL_BOOST"];const fn=globalThis["KVPV_EXPERIMENTAL_BOOST"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_EXPERIMENTAL_BOOST.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_EXPERIMENTAL_BOOST_stop(...args){const target=globalThis["KVPV_EXPERIMENTAL_BOOST"];const fn=globalThis["KVPV_EXPERIMENTAL_BOOST"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_EXPERIMENTAL_BOOST.stop is not available");return Reflect.apply(fn,target,args);}

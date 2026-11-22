@@ -1,3 +1,10 @@
+/* ===== KVPV SRC =====
+ * Giữ nhân vật ở vòng 310. KVPV_RANGE_KEEP310.
+ * Hook mover.moveTo. Đích gần hơn 310 trong lúc đã đứng trong dung sai thì chặn. Đã ở trong vòng mà mover còn chạy vào thì stop và bước ra 310.
+ * Mục tiêu 310, dung sai 2, poll 250 ms, mỗi lệnh di chuyển cách nhau ít nhất 800 ms.
+ * Map tinh thể 2992 scene 35 và đoạn kết tháp cận chiến không bị chặn cả loạt. TH300 SCAN khi bắt đầu vẫn được phép stop keeper. Vị trí trong tháp lúc scan thuộc TH300.
+ * Không gọi claim(). Không giả tầm skill.
+ */
 import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_ENTRY_POLICY as __getKVPV1,getKVPV_EVENT_PRIORITY as __getKVPV2,getKVPV_FAR_SCOPE as __getKVPV3,getKVPV_HITRUN1 as __getKVPV4,getKVPV_RANGE_KEEP310 as __getKVPV5,getKVPV_V1 as __getKVPV6} from '../api.mjs';
 export function call_KVPV_RANGE_KEEP310_tick(...args){const target=globalThis["KVPV_RANGE_KEEP310"];const fn=globalThis["KVPV_RANGE_KEEP310"]?.["tick"];if(typeof fn!=='function')throw Error("KVPV_RANGE_KEEP310.tick is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_RANGE_KEEP310_start(...args){const target=globalThis["KVPV_RANGE_KEEP310"];const fn=globalThis["KVPV_RANGE_KEEP310"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_RANGE_KEEP310.start is not available");return Reflect.apply(fn,target,args);}
@@ -46,10 +53,17 @@ function keeperScope(scope){
   Number.isSafeInteger(live)&&live>0&&live===entry&&W._Ba?._$a?._yo?.ins?.isInMission!==true;
 }
 function targetEligible(scope,target){
- if(!target||target.isValid===false||Number(target.property?.get?.('type'))!==1)return false;
+ if(!target||target.isValid===false)return false;
  const hp=target.property?.get?.('hp');
  if(Array.isArray(hp)&&Number(hp[0])<=0)return false;
+ if(scope?.kind==='EXPEDITION')return __getKVPV3()?.expeditionFinalBoss?.(target)===true;
+ if(Number(target.property?.get?.('type'))!==1)return false;
  return scope?.inside===true?__getKVPV3()?.eligible?.(target)===true:keeperScope(scope);
+}
+function holdDistance(scope,target){
+ if(scope?.kind!=='EXPEDITION')return C.distance;
+ const distance=Number(__getKVPV3()?.expeditionCastDistance?.(target));
+ return Number.isFinite(distance)&&distance>0?distance:null;
 }
 function ownsDispatch(){if(!S.dispatchOwner)return false;const owner=W.KVPV?.core?.scene?.combat?.status?.()?.lanes?.player?.owner;return owner===undefined||owner==='09-range-keeper310';}
 function withdrawDispatch(){try{W.KVPV?.core?.scene?.combat?.withdraw?.('09-range-keeper310');}catch(e){S.error=String(e?.message??e);}S.dispatchOwner=false;}
@@ -71,14 +85,14 @@ function guardApproach(mover,role,target){
   const scope=__getKVPV3()?.status?.(),a=pos(role),b=pos(target);
   const boss=role?.getComponent?.(W._d?._Yct?._Het)?.target;
   const rec=__getKVPV4()?.status?.(false);
-  const safe=S.enabled&&ownsDispatch()&&owned()&&keeperScope(scope)&&
+  const safe=S.enabled&&owned()&&keeperScope(scope)&&
    boss===target&&targetEligible(scope,target)&&
    __getKVPV1()?.manual!==true&&!__getKVPV2()?.hold?.()&&
    W._Ba?._rJ?._O$?.ins?.isDead!==true&&
    !(rec?.running===true&&rec.phase!=='FIGHT')&&
    a&&b&&Number.isFinite(Number(x))&&Number.isFinite(Number(y));
-  if(safe){const d=Math.hypot(a.x-b.x,a.y-b.y),next=Math.hypot(Number(x)-b.x,Number(y)-b.y);
-   if(Math.abs(d-C.distance)<=C.tolerance&&next<C.distance-C.tolerance){blockedApproaches++;S.reason='blocked_native_approach_for_close_skill';return;}
+  if(safe){const hold=holdDistance(scope,target),d=Math.hypot(a.x-b.x,a.y-b.y),next=Math.hypot(Number(x)-b.x,Number(y)-b.y);
+   if(hold!=null&&Math.abs(d-hold)<=C.tolerance&&next<hold-C.tolerance){blockedApproaches++;S.reason='blocked_native_approach_for_close_skill';return;}
   }
   return native.apply(this,[x,y,...rest]);
  })),"fn");
@@ -96,22 +110,25 @@ function tick(){
  const recovery=__getKVPV4()?.status?.(false);
  if(recovery?.running===true&&recovery.phase!=='FIGHT'){S.reason='yield_recovery';releaseHook();stopOwnPath();withdrawDispatch();return;}
  const role=W._C?._Ba?.instance?.getRole?.(Number(actor)),types=W._d?._Yct;
- const mover=role?.getComponent?.(types?._zet),combat=role?.getComponent?.(types?._Het),target=combat?.target;
+ const mover=role?.getComponent?.(types?._zet),combat=role?.getComponent?.(types?._Het);
+ let target=combat?.target;
+ if(scope?.kind==='EXPEDITION'&&!targetEligible(scope,target)&&typeof combat?.setTarget==='function'){
+  const boss=__getKVPV3()?.expeditionFinalTarget?.();
+  if(boss&&boss!==target){combat.setTarget(boss);target=combat.target||boss;}
+ }
  if(!mover||typeof mover.moveTo!=='function'||!targetEligible(scope,target)){S.reason='waiting_native_target_or_mover';releaseHook();stopOwnPath();withdrawDispatch();return;}
- if(W.KVPV?.core?.scene?.combat?.claim?.('09-range-keeper310',50)!==true){S.reason='combat_dispatch_wait';releaseHook();stopOwnPath();withdrawDispatch();return;}
- S.dispatchOwner=true;
+ const hold=holdDistance(scope,target);
+ if(hold==null){S.reason='waiting_expedition_cast_distance';releaseHook();stopOwnPath();withdrawDispatch();return;}
+ S.holdDistance=hold;
  guardApproach(mover,role,target);
  if(ownPath&&(ownPath.mover!==mover||ownPath.target!==target))stopOwnPath();
  const hp=role?.property?.get?.('hp');
- if(Array.isArray(hp)&&Number(hp[1])>0){
-  S.hpPct=Number(hp[0])*100/Number(hp[1]);
-  if(S.phase==='FIGHT'&&S.hpPct<=35){S.phase='RETREAT';S.retreats++;}
-  if(S.phase==='RETREAT'&&S.hpPct>=100)S.phase='FIGHT';
- }
+ if(Array.isArray(hp)&&Number(hp[1])>0)S.hpPct=Number(hp[0])*100/Number(hp[1]);
+ S.phase='FIGHT';
  const a=pos(role),b=pos(target);
  if(!a||!b){S.reason='waiting_positions';releaseHook();stopOwnPath();withdrawDispatch();return;}
  const d=Math.hypot(a.x-b.x,a.y-b.y);S.distance=Math.round(d*100)/100;
- if(S.phase==='FIGHT'&&Math.abs(d-C.distance)<=C.tolerance){
+ if(S.phase==='FIGHT'&&Math.abs(d-hold)<=C.tolerance){
   // Old Hit & Run handoff: stop only the remaining path started by our keeper.
   if(ownPath&&ownPath.mover===mover&&ownPath.target===target){
    if(typeof mover.stop==='function'){mover.stop();S.arrivalStops++;}
@@ -119,18 +136,19 @@ function tick(){
   }
   S.reason='holding_far';return;
  }
- if(S.phase==='RETREAT'&&d>=400){S.reason='healing_at_safe_range';return;}
- if(Date.now()-S.lastMoveAt<C.minMoveMs||mover.running?.()===true){S.reason='moving_or_throttled';return;}
+ if(d+C.tolerance<hold&&mover.running?.()===true){try{mover.stop?.();}catch(e){S.error=String(e?.message??e);}}
+ if(Date.now()-S.lastMoveAt<C.minMoveMs&&!(d+C.tolerance<hold)){S.reason='moving_or_throttled';return;}
+ if(mover.running?.()===true){S.reason='moving_or_throttled';return;}
  if(d<1){S.reason='overlapping_positions';return;}
- const goal=S.phase==='RETREAT'?400:C.distance;
+ const goal=hold;
  const x=b.x+(a.x-b.x)/d*goal,y=b.y+(a.y-b.y)/d*goal;
  if(!Number.isFinite(x)||!Number.isFinite(y)){S.reason='invalid_waypoint';return;}
- mover.moveTo(x,y);ownPath={mover,target};S.ownMovePending=true;S.lastMoveAt=Date.now();S.moves++;S.reason=S.phase==='RETREAT'?'retreating_for_heal':'moving_to_310';
+ mover.moveTo(x,y);ownPath={mover,target};S.ownMovePending=true;S.lastMoveAt=Date.now();S.moves++;S.reason=scope?.kind==='EXPEDITION'?'moving_to_expedition_cast_distance':'moving_to_310';
  }catch(e){S.error=String(e?.message??e);S.reason='error';releaseHook();stopOwnPath();withdrawDispatch();}
 }
 __esmLocal6=tick;
 
-function status(){const scope=__getKVPV3()?.status?.();return {...S,actor,goal:C.distance,tolerance:C.tolerance,timer:S.timer!==null,liveScope:scope?.kind??'UNKNOWN',liveInside:scope?.inside===true,liveMap:scope?.current??null,scopeSampleAgeMs:S.lastScopeAt?Date.now()-S.lastScopeAt:null,blockedApproaches,moveGuard:!!hook};}
+function status(){const scope=__getKVPV3()?.status?.();return {...S,actor,goal:Number.isFinite(S.holdDistance)?S.holdDistance:C.distance,tolerance:C.tolerance,timer:S.timer!==null,liveScope:scope?.kind??'UNKNOWN',liveInside:scope?.inside===true,liveMap:scope?.current??null,scopeSampleAgeMs:S.lastScopeAt?Date.now()-S.lastScopeAt:null,blockedApproaches,moveGuard:!!hook};}
 __esmLocal7=status;
 
 function stop(){releaseHook();stopOwnPath();withdrawDispatch();S.enabled=false;if(S.timer!==null){(__getKVPV6()?.timers??W).clearInterval?.(S.timer);S.timer=null;}S.reason='stopped';return status();}

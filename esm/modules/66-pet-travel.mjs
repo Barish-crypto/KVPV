@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Linh Thú du ngoạn. KVPV_PET_TRAVEL, model _Q9._ttt, rpc _Q9._$dt.
+ * Nhận chuyến đã về và cử lại bằng lượt sẵn có. Không mua lượt du lịch.
+ * Pending theo từng id thú, chờ ACK rồi mới cử tiếp.
+ */
 import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_PET_TRAVEL as __getKVPV2,getKVPV_V1 as __getKVPV3} from '../api.mjs';
 export function call_KVPV_PET_TRAVEL_sync(...args){const target=globalThis["KVPV_PET_TRAVEL"];const fn=globalThis["KVPV_PET_TRAVEL"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_PET_TRAVEL.sync is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_PET_TRAVEL_stop(...args){const target=globalThis["KVPV_PET_TRAVEL"];const fn=globalThis["KVPV_PET_TRAVEL"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_PET_TRAVEL.stop is not available");return Reflect.apply(fn,target,args);}

@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Cửa chạy sau khi các handler đã nạp.
+ * main() kiểm actor trùng __KVPV_OWN_ACTOR_ID và chưa halt, rồi gọi KVPV_RED_DOT_MODULE.start().
+ * Thiếu module chấm đỏ thì reason red_dot_module_unavailable. Không start combat từ file này.
+ */
 /* The sole progression entry point: start the red-dot dispatcher after handlers load. */
 (() => {
   'use strict';

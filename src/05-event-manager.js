@@ -1,3 +1,11 @@
+/* ===== KVPV SRC =====
+ * Theo lịch sự kiện và chỉ nhận thưởng đã xác minh.
+ * Hành động gốc đã kiểm, đi qua hàng V8:
+ *   Hộ tống: escortFairy / getFairyAward. Tự bắt đầu hộ tống vẫn tắt cho đến khi người chơi xác nhận phí trên account.
+ *   Thuyền rồng hạng cũ: GetDragonBoatRandAward.
+ *   Công thành: rqEtScene(3101/3102), chỉ khi trạng thái sự kiện server cho vào.
+ * Sự kiện còn lại chỉ để lịch và chẩn đoán cho đến khi có lệnh gốc đã kiểm. Không đoán opcode, không replay mù, không tiêu phí.
+ */
 /* =============== V8.6.23 EVENTS 13 =============== */
 
 /* KVPV MAIN SOLO V8.6.23 - 13 EVENT MODULES

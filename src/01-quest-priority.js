@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Khi nhiệm vụ lên cấp đang chạy thì tạm dừng việc phụ.
+ * Đọc taskInfo từ _Ba._zIt._FIt và tên từ getTaskCfgById. state, name, action dùng để biết nhiệm vụ chính còn mở.
+ * Tạm dừng side work. Không ghi đè enableVinhDu và enableDaoTri, để lịch khung giờ của hai việc đó vẫn chen được khi tới giờ.
+ * Hết nhiệm vụ lên cấp thì trả lại cài đặt đã lưu.
+ */
 
 
 (() => {

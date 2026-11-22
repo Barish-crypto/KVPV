@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Điểm danh ngày miễn phí. KVPV_FREE_DAILY_SIGN.
+ * Model _R1a, api _S5n. Chỉ nhận ô hôm nay khi model báo còn nhận được.
+ * Không gọi API điểm danh trả phí và không nhận mốc tích lũy.
+ * manual=true hoặc sai actor thì không nhận.
+ */
 import {getKVPV_ENTRY_POLICY as __getKVPV0,getKVPV_FREE_DAILY_SIGN as __getKVPV1,getKVPV_V1 as __getKVPV2} from '../api.mjs';
 export function call_KVPV_FREE_DAILY_SIGN_start(...args){const target=globalThis["KVPV_FREE_DAILY_SIGN"];const fn=globalThis["KVPV_FREE_DAILY_SIGN"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_FREE_DAILY_SIGN.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_FREE_DAILY_SIGN_stop(...args){const target=globalThis["KVPV_FREE_DAILY_SIGN"];const fn=globalThis["KVPV_FREE_DAILY_SIGN"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_FREE_DAILY_SIGN.stop is not available");return Reflect.apply(fn,target,args);}

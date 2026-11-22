@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Điểm danh ngày miễn phí. KVPV_FREE_DAILY_SIGN.
+ * Model _R1a, api _S5n. Chỉ nhận ô hôm nay khi model báo còn nhận được.
+ * Không gọi API điểm danh trả phí và không nhận mốc tích lũy.
+ * manual=true hoặc sai actor thì không nhận.
+ */
 /* Claim only the current free daily sign-in reward when the native game model
  * says it is available. The paid sign-in API is never called. */
 (() => {

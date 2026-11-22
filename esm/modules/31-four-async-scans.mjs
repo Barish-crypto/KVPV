@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Bốn lượt quét độc lập: luyen_khi 1500 ms, phap_thuat 1700 ms, tui 1200 ms, tien_phu 1900 ms.
+ * Mỗi lane một trạng thái riêng, chờ adapter. Adapter đã kiểm mới được gửi việc gốc của lane đó.
+ * Không mua, không nâng cấp trả phí, không gửi RPC chưa có adapter. Halt hoặc sai actor thì không quét.
+ */
 import {getKVPV_CRAFT_LOW as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_ENTRY_POLICY as __getKVPV2,getKVPV_EVENT_PRIORITY as __getKVPV3,getKVPV_FABAO_FAST as __getKVPV4,getKVPV_FOUR_SCANS as __getKVPV5,getKVPV_FREE_DAILY_BAG as __getKVPV6,getKVPV_MATERIAL_RESERVE as __getKVPV7,getKVPV_QUICK_USE as __getKVPV8,getKVPV_SKILL_REWARDS as __getKVPV9,getKVPV_SOUL_STONE_FAST as __getKVPV10,getKVPV_V1 as __getKVPV11} from '../api.mjs';
 export function call_KVPV_FOUR_SCANS_start(...args){const target=globalThis["KVPV_FOUR_SCANS"];const fn=globalThis["KVPV_FOUR_SCANS"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_FOUR_SCANS.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_FOUR_SCANS_stop(...args){const target=globalThis["KVPV_FOUR_SCANS"];const fn=globalThis["KVPV_FOUR_SCANS"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_FOUR_SCANS.stop is not available");return Reflect.apply(fn,target,args);}

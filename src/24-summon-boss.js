@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Boss triệu hồi. KVPV_SUMMON_BOSS, tag summon-boss.
+ * Model _F_t._E_t, UI _ft._Y4n. Trong map khi scene config cột 7 bằng 45.
+ * Đếm vé đang có trước khi vào. Lease cảnh và nhớ stageAuto để trả lại khi xong.
+ * Chế độ adaptive chuyển manual khi Thần Thú Đảo báo bossLevel 500. Không mua vé.
+ */
 
 
 

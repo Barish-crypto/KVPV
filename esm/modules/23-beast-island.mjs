@@ -1,3 +1,12 @@
+/* ===== KVPV SRC =====
+ * Thần Thú Đảo. KVPV_BEAST_ISLAND.
+ * Scene 49 là tầng 2: Phượng Huyết, Long Phách và boss. Scene 48 là map vô hạn 3 boss.
+ * handleInfinite khi còn boss sống thì infiniteFight và bossCombatOcc để basicBossTick đánh. Hết lượt trong ngày thì tắt infiniteFight.
+ * basicCombatReady nhận scene 48 chỉ khi infiniteFight, còn lại scene 49. Đánh bằng bộ skill chung, đứng 310, setTarget khi target combat khác boss.
+ * hold() sự kiện: chưa vào 48/49 thì nhả lease và chờ. Đang ở trong và phase opening thì rqEtScene(0) tối đa một lần mỗi 15 giây. Trong 5 phút dẫn trước giờ mở, nếu đã ở trong map thì vẫn làm tiếp.
+ * Engine daily không tự vào scene 48 khi handlesInfinite() đã true.
+ * Bảng Thần Thú đi theo notify 6304, 6305 và 6306, rồi gọi tick sau khi game ghi xong.
+ */
 import {getKVPV_BEAST_ISLAND as __getKVPV0,getKVPV_CONFIRM_POPUPS as __getKVPV1,getKVPV_DAILY as __getKVPV2,getKVPV_DAILY_CLOCK as __getKVPV3,getKVPV_ENTRY_POLICY as __getKVPV4,getKVPV_EVENT_PRIORITY as __getKVPV5,getKVPV_HITRUN1 as __getKVPV6,getKVPV_QUEST_PRIORITY as __getKVPV7,getKVPV_RED_DOT as __getKVPV8,getKVPV_RED_DOT_MODULE as __getKVPV9,getKVPV_V1 as __getKVPV10} from '../api.mjs';
 export function call_KVPV_BEAST_ISLAND_start(...args){const target=globalThis["KVPV_BEAST_ISLAND"];const fn=globalThis["KVPV_BEAST_ISLAND"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_BEAST_ISLAND.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_BEAST_ISLAND_stop(...args){const target=globalThis["KVPV_BEAST_ISLAND"];const fn=globalThis["KVPV_BEAST_ISLAND"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_BEAST_ISLAND.stop is not available");return Reflect.apply(fn,target,args);}
@@ -192,7 +201,7 @@ export function initialize(){
 
   const S={enabled:true,timer:null,lease:false,phase:'WAITING',reason:'starting',lastError:'',
 
-    lastRefresh:-Infinity,lastEntry:-Infinity,lastAction:-Infinity,idleSince:null,action:'',bossCombatOcc:null,stageAuto:null,hooks:[],bossTrialAt:0,bossQuotaSeen:null,bossFailures:0,bossCandidates:[],manualInside:false,
+    lastRefresh:-Infinity,lastEntry:-Infinity,lastAction:-Infinity,lastTableHook:-Infinity,tableHook:false,idleSince:null,action:'',bossCombatOcc:null,infiniteFight:false,eventExitAt:0,stageAuto:null,hooks:[],bossTrialAt:0,bossQuotaSeen:null,bossFailures:0,bossCandidates:[],manualInside:false,
     infinite:{witnessed:{},defeated:{},diedAt:{},selected:null,lastSelectAt:0,donePending:false}};
 
   if(carry?.actor===actor&&Number.isFinite(carry.lastEntry))S.lastEntry=carry.lastEntry;
@@ -325,7 +334,7 @@ __esmLocal30=completeInfinite;
 
     if(q.inside){
 
-      if(!q.valid){S.reason='infinite_waiting_three_boss_rows';return true;}
+      if(!q.valid){S.infiniteFight=false;S.bossCombatOcc=null;S.reason='infinite_waiting_three_boss_rows';return true;}
 
       if(S.phase==='ENTERING'||S.phase==='WAITING')S.phase='ACTIVE';
 
@@ -352,6 +361,8 @@ __esmLocal30=completeInfinite;
       if(Object.keys(state.defeated).length>=3){completeInfinite();return true;}
 
       const next=q.all.find(__captureESMFunction((__esmLocal33=(b=>!state.defeated[String(b.area)]&&Number(byArea.get(String(b.area))?.rawState)===0)),""));
+      S.infiniteFight=!!next;
+      S.bossCombatOcc=next?Number(next.id):null;
 
       if(next&&typeof q.m.setTarget==='function'&&(state.selected!==next.id||now-state.lastSelectAt>=15000)){
 
@@ -365,6 +376,7 @@ __esmLocal30=completeInfinite;
 
     }
 
+    S.infiniteFight=false;
     if(infiniteDoneToday())return false;
 
     if(__getKVPV8()?.isActive?.(561)!==true)return false;
@@ -467,6 +479,22 @@ __esmLocal47=exit;
     if(!S.enabled||!owned()){stop();return;}
 
     const d=snapshot(),now=Date.now();refresh();
+    const eventHold=__getKVPV5()?.hold?.();
+    if(eventHold){
+      const inside=d.inside||infiniteData().inside;
+      S.infiniteFight=false;S.bossCombatOcc=null;
+      if(!inside){
+        if(S.lease)release();
+        if(S.phase==='ENTERING'||S.phase==='ACTIVE'||S.phase==='EXITING')S.phase='WAITING';
+        S.reason='yield_event_'+(eventHold.key||'');return;
+      }
+      if(eventHold.phase==='opening'){
+        S.manualInside=false;
+        if(S.phase!=='EXITING'&&now-(S.eventExitAt||0)>=15000){S.eventExitAt=now;exit('yield_event_'+(eventHold.key||''));}
+        else S.reason='yield_event_'+(eventHold.key||'');
+        return;
+      }
+    }
     if(handleInfinite(now))return;
     if(d.inside&&!S.lease&&S.phase!=='ENTERING')S.manualInside=true;
     if(!d.inside)S.manualInside=false;
@@ -646,11 +674,12 @@ __esmLocal56=setBossLevel;
     if(occ!==S.bossCombatOcc||Number(target.property?.get?.('type'))!==1)return false;
     const hp=target.property?.get?.('hp');if(Array.isArray(hp)&&Number(hp[0])<=0)return false;
     const map=Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
-    return Number(W._ft?._po?.ins?.getCfgById?.(map)?.[7])===49;
+    const scene=Number(W._ft?._po?.ins?.getCfgById?.(map)?.[7]);
+    return S.infiniteFight===true?scene===48:scene===49;
   }
 __esmLocal57=basicCombatReady;
 
-  const B={guard:null,casts:0,moves:0,distance:null,reason:'waiting_boss',filtered:0,lastMove:0,lastMainTick:0};
+  const B={guard:null,casts:0,moves:0,distance:null,reason:'waiting_boss',filtered:0,lastMove:0,lastMainTick:0,sweep:{cursor:0,basicCursor:0,weave:false,lastAt:-Infinity,pending:null}};
   const component=__captureESMFunction((__esmLocal58=((role,key)=>{const id=W._d?._Yct?.[key];return id?role?.getComponent?.(id):null;})),"component");
   const rolePos=__captureESMFunction((__esmLocal59=(r=>{const p=r?.property?.get?.('position');return Number.isFinite(Number(p?.x))&&Number.isFinite(Number(p?.y))?{x:Number(p.x),y:Number(p.y)}:null;})),"rolePos");
   function releaseBasicGuard(){const g=B.guard;if(!g)return;try{if(g.combat.combat===g.wrap){if(g.descriptor)Object.defineProperty(g.combat,'combat',g.descriptor);else delete g.combat.combat;}}catch(e){S.lastError=String(e?.message||e);}B.guard=null;}
@@ -661,7 +690,7 @@ __esmLocal60=releaseBasicGuard;
     releaseBasicGuard();if(typeof c?.combat!=='function')return false;
     const original=c.combat,descriptor=Object.getOwnPropertyDescriptor(c,'combat');
     if(descriptor&&descriptor.configurable===false)return false;
-    const wrap=__captureESMFunction((__esmLocal62=(function(skill,...args){if(S.enabled&&owned()&&S.lease&&S.phase==='ACTIVE'&&S.bossCombatOcc!==null&&Number(skill)!==8001){B.filtered++;return;}return original.call(this,skill,...args);})),"wrap");
+    const wrap=__captureESMFunction((__esmLocal62=(function(skill,...args){const n=Number(skill);if(S.enabled&&owned()&&S.lease&&S.phase==='ACTIVE'&&S.bossCombatOcc!==null&&!((n>=8001&&n<=8005)||(n>=1001&&n<=1008)||W.KVPV_FORM_SKILL?.(n)===true)){B.filtered++;return;}return original.call(this,skill,...args);})),"wrap");
     try{Object.defineProperty(c,'combat',{configurable:true,writable:true,enumerable:descriptor?.enumerable??false,value:wrap});B.guard={combat:c,wrap,descriptor};return true;}catch(e){S.lastError=String(e?.message||e);return false;}
   }
 __esmLocal61=installBasicGuard;
@@ -670,7 +699,9 @@ __esmLocal61=installBasicGuard;
     try{
       if(!owned()||!S.enabled||!S.lease||S.phase!=='ACTIVE'||S.bossCombatOcc===null){releaseBasicGuard();B.reason='boss_not_active';return;}
       const target=user()?.selectTarget,role=W._C?._Ba?.instance?.getRole?.(Number(actor)),combat=component(role,'_Het'),selector=component(role,'_Eet'),mover=component(role,'_zet');
-      if(!basicCombatReady(target)||combat?.target!==target){B.reason='waiting_native_boss_target';return;}
+      if(!basicCombatReady(target)){B.reason='waiting_native_boss_target';return;}
+      if(combat?.target!==target&&typeof combat?.setTarget==='function')combat.setTarget(target);
+      if(combat?.target!==target){B.reason='waiting_native_boss_target';return;}
       if(W.KVPV?.core?.scene?.combat?.claim?.('23-beast-island',85)!==true){releaseBasicGuard();B.reason='combat_dispatch_wait';return;}
       if(!installBasicGuard(combat)){B.reason='basic_guard_unavailable';return;}
       const a=rolePos(role),b=rolePos(target);if(!a||!b){B.reason='waiting_position';return;}
@@ -680,12 +711,11 @@ __esmLocal61=installBasicGuard;
         if(typeof mover?.moveTo==='function'&&Date.now()-B.lastMove>=800&&mover.running?.()!==true){mover.moveTo(b.x+(a.x-b.x)*310/d,b.y+(a.y-b.y)*310/d);B.moves++;B.lastMove=Date.now();}
         B.reason='moving_to_310';return;
       }
-      if(combat.isCooldown?.()!==false){B.reason='native_cooldown';return;}
       if(combat.isValidTarget?.()!==true||combat.isValidRange?.()!==true){B.reason='native_range';return;}
-      const now=Date.now(),rows=[...(Array.isArray(selector?._rtt)?selector._rtt:[]),...(Array.isArray(selector?._wet)?selector._wet:[])].filter(__captureESMFunction((__esmLocal64=(x=>Number(x?.[0])===8001&&Number(x?.[1])<now)),""));
-      if(!rows.length||typeof selector?._f7t!=='function'){B.reason='waiting_basic_8001';return;}
-      if(Number(selector._f7t(rows,[],1))!==8001||combat.target!==target||!basicCombatReady(target)){B.reason='selector_changed';return;}
-      combat.combat(8001);B.casts++;B.reason='cast_8001';
+      if(typeof selector?._f7t!=='function'){B.reason='waiting_ready_skill_thuong_or_tuyet_hoc';return;}
+      const skill=Number(W.KVPV_MAP_SKILL_SWEEP?.(selector,B.sweep)??-1);
+      if(skill<=0||W.KVPV_MAP_SKILL_SWEEP_COMMIT?.(B.sweep,skill)!==true||combat.target!==target||!basicCombatReady(target)){B.reason='selector_changed';return;}
+      combat.combat(skill);W.KVPV_GAP_SKILL_RETREAT?.(role,target,skill);B.casts++;B.reason='cast_'+skill;
     }catch(e){S.lastError=String(e?.message||e);B.reason='error';}
   }
 __esmLocal63=basicBossTick;
@@ -714,7 +744,7 @@ __esmLocal63=basicBossTick;
       lastError:S.lastError,
 
       allowKNB:false,
-      basicCombat:{enabled:true,active:S.bossCombatOcc!==null&&S.lease,skillIds:[8001],goal:310,pollMs:1,casts:B.casts,moves:B.moves,distance:B.distance,reason:B.reason,filteredNon8001:B.filtered}
+      basicCombat:{enabled:true,active:S.bossCombatOcc!==null&&S.lease,skillIds:[8001,8002,8003,8004,8005,1001,1002,1003,1004,1005,1006,1007,1008],goal:310,pollMs:100,casts:B.casts,moves:B.moves,distance:B.distance,reason:B.reason,filteredNon8001:B.filtered}
 
     };
 
@@ -724,9 +754,31 @@ __esmLocal65=status;
 
 
 
+  function thanThuTable(){
+    if(!S.enabled)return;
+    const at=Date.now();
+    if(at-S.lastTableHook<250)return;
+    S.lastTableHook=at;
+    const later=W.setTimeout;
+    if(typeof later==='function')later(()=>{if(S.enabled)tick();});
+  }
+  const thanThuListener={on:thanThuTable};
+  function watchThanThu(){
+    const notify=W._Sa?.notify;
+    if(S.tableHook||typeof notify?.on!=='function'||typeof notify?.off!=='function')return;
+    for(const code of [6304,6305,6306])notify.on(code,thanThuListener,thanThuListener.on);
+    S.tableHook=true;
+  }
+  function unwatchThanThu(){
+    const notify=W._Sa?.notify;
+    if(!S.tableHook||typeof notify?.off!=='function')return;
+    for(const code of [6304,6305,6306])notify.off(code,thanThuListener,thanThuListener.on);
+    S.tableHook=false;
+  }
+
   function stop(){
 
-    S.enabled=false;
+    S.enabled=false;unwatchThanThu();
 
     if(S.timer!==null){
 
@@ -753,10 +805,10 @@ __esmLocal66=stop;
     S.enabled=true;
 
     const schedule=__getKVPV10()?.timers?.setInterval??W.setInterval;
-    if(typeof W.setInterval==='function'&&typeof schedule==='function')S.timer=schedule(__captureESMFunction((__esmLocal68=(()=>{basicBossTick();const now=Date.now();if(now-B.lastMainTick>=1000){B.lastMainTick=now;tick();}})),""),1);
+    if(typeof W.setInterval==='function'&&typeof schedule==='function')S.timer=schedule(__captureESMFunction((__esmLocal68=(()=>{basicBossTick();const now=Date.now();if(now-B.lastMainTick>=1000){B.lastMainTick=now;tick();}})),""),16);
     else S.timer=schedule(tick,1000);
 
-    tick();
+    watchThanThu();tick();
 
   }
 __esmLocal67=start;

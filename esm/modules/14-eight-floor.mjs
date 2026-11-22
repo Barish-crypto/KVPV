@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Sự kiện Thiên Thể 8 tầng.
+ * Map gốc 7101, scene type 71, function 903. Model copy_eight _t8._w_t, controller _t8._Scn.
+ * Vào map xong mới tính là đã vào, ACK là cảnh thật. Thưởng ACK là rank state 2, không tính một lần gọi gửi là đã nhận.
+ */
 import {getKVPV_DAILY as __getKVPV0,getKVPV_EIGHT_CHEST as __getKVPV1,getKVPV_EIGHT_FLOOR as __getKVPV2,getKVPV_ENTRY_POLICY as __getKVPV3,getKVPV_EVENT_PRIORITY as __getKVPV4,getKVPV_HITRUN1 as __getKVPV5,getKVPV_TQ_SCOPE as __getKVPV6,getKVPV_V1 as __getKVPV7} from '../api.mjs';
 export function call_KVPV_EIGHT_FLOOR_start(...args){const target=globalThis["KVPV_EIGHT_FLOOR"];const fn=globalThis["KVPV_EIGHT_FLOOR"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_EIGHT_FLOOR.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_EIGHT_FLOOR_stop(...args){const target=globalThis["KVPV_EIGHT_FLOOR"];const fn=globalThis["KVPV_EIGHT_FLOOR"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_EIGHT_FLOOR.stop is not available");return Reflect.apply(fn,target,args);}

@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Đổi tốc độ chạy hiển thị phía client. KVPV_MOVE_VISUAL99, hệ số 9999.
+ * Chỉ tween hình. Không sửa tọa độ thế giới, tốc độ đi bộ server, RPC, hay hồi chiêu.
+ * Tranh Bá đang active mà chưa xác nhận đúng map thì không áp, tránh tăng hình trước khi combo PvP xác nhận cảnh.
+ */
 import {getKVPV_MOVE_VISUAL99 as __getKVPV0,getKVPV_TRANH_BA_TU_PHUONG as __getKVPV1,getKVPV_V1 as __getKVPV2} from '../api.mjs';
 export function call_KVPV_MOVE_VISUAL99_tick(...args){const target=globalThis["KVPV_MOVE_VISUAL99"];const fn=globalThis["KVPV_MOVE_VISUAL99"]?.["tick"];if(typeof fn!=='function')throw Error("KVPV_MOVE_VISUAL99.tick is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_MOVE_VISUAL99_stop(...args){const target=globalThis["KVPV_MOVE_VISUAL99"];const fn=globalThis["KVPV_MOVE_VISUAL99"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_MOVE_VISUAL99.stop is not available");return Reflect.apply(fn,target,args);}

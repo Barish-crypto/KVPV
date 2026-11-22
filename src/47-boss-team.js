@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Đội boss riêng Ma Thần và Tinh Thần. KVPV_BOSS_TEAM.
+ * Model và rpc thuộc the_secret_of_the_stars. Clone chỉ nhường việc đang làm khi lời mời trưởng nhóm đã kiểm.
+ * Chấm đỏ 682 chọn tầng Ma Thần cao nhất bằng thể lực miễn phí, rồi module này tạo phòng map 2711 và mời clone. Clone tự nhận lời mời đã xác minh.
+ * Không dùng KNB và không dùng vật phẩm hồi thể lực.
+ */
 
 /* Private Ma Than / Tinh Than teams; clones yield their activity only for a verified leader invitation. */
 

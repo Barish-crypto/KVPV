@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Nhận nhiệm vụ Tiên Vị đã hoàn thành. KVPV_TIENVI_GOALS.
+ * Chỉ nhận hàng nhiệm vụ state đã xong bằng RPC gốc getTaskAward, rồi chờ danh sách nhiệm vụ Tiên Vị cập nhật.
+ * Chấm đỏ 21 trong 01-red-dot-module.js cũng đi đường này. Không tự đi làm nhiệm vụ chưa xong và không mua.
+ */
 
 
 

@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Boss bang, map 3301. KVPV_GUILD_BOSS.
+ * Rally gốc: event 6763 cộng inspireEndTime từ server.
+ * Vào bằng hành động khiêu chiến miễn phí. Không mua cổ vũ.
+ * Nhớ saved state và seen để không mở trùng một đợt.
+ */
 
 /* Native Fight Team Boss rally: event 6763 + server inspireEndTime, map 3301.
  * Entry is the free manual challenge action; this module never purchases inspiration. */

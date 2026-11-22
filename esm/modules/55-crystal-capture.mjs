@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Quan sát lệnh gốc trên map tinh thể, chỉ account chính 10228867268946, trong cửa sổ session đã đặt.
+ * Ghi record và error. Không gửi đòn, không replay.
+ * Map tinh thể 2992, scene type 35, đánh theo tầm gốc và không ép vòng 310. Bộ đánh của map đó nằm ở đoạn 84-basic310 trong 07-skill-system.js.
+ */
 import {getKVPV_CRYSTAL_CAPTURE as __getKVPV0,getKVPV_V1 as __getKVPV1} from '../api.mjs';
 export function call_KVPV_CRYSTAL_CAPTURE_status(...args){const target=globalThis["KVPV_CRYSTAL_CAPTURE"];const fn=globalThis["KVPV_CRYSTAL_CAPTURE"]?.["status"];if(typeof fn!=='function')throw Error("KVPV_CRYSTAL_CAPTURE.status is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_CRYSTAL_CAPTURE_stop(...args){const target=globalThis["KVPV_CRYSTAL_CAPTURE"];const fn=globalThis["KVPV_CRYSTAL_CAPTURE"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_CRYSTAL_CAPTURE.stop is not available");return Reflect.apply(fn,target,args);}

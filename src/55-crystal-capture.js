@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Quan sát lệnh gốc trên map tinh thể, chỉ account chính 10228867268946, trong cửa sổ session đã đặt.
+ * Ghi record và error. Không gửi đòn, không replay.
+ * Map tinh thể 2992, scene type 35, đánh theo tầm gốc và không ép vòng 310. Bộ đánh của map đó nằm ở đoạn 84-basic310 trong 07-skill-system.js.
+ */
 
 /* Temporary native-call observation for the user's main account. No sender/replay. */
 

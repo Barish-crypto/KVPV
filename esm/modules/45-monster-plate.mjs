@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Bảng cường hóa quái bàn. KVPV_MONSTER_PLATE, model _Lk._yQ.
+ * Quét tab 1..openMaxIndex và 8 vị trí. partCanStrong và đủ item cost thì trả một ô để nâng một bậc.
+ * Pending xong khi level ô tăng. Không mua nguyên liệu.
+ */
 import {getKVPV_MONSTER_PLATE as __getKVPV0,getKVPV_V8 as __getKVPV1} from '../api.mjs';
 export function call_KVPV_MONSTER_PLATE_probe(...args){const target=globalThis["KVPV_MONSTER_PLATE"];const fn=globalThis["KVPV_MONSTER_PLATE"]?.["probe"];if(typeof fn!=='function')throw Error("KVPV_MONSTER_PLATE.probe is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_MONSTER_PLATE_run(...args){const target=globalThis["KVPV_MONSTER_PLATE"];const fn=globalThis["KVPV_MONSTER_PLATE"]?.["run"];if(typeof fn!=='function')throw Error("KVPV_MONSTER_PLATE.run is not available");return Reflect.apply(fn,target,args);}

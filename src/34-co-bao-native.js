@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Cổ Bảo gốc. KVPV_CO_BAO_NATIVE.
+ * Tự khôi phục hàng loạt bị tắt. Luồng đặt mảnh và nhận mốc Thiên Kiếp thuộc executor chuyển sinh và chấm đỏ 46, 159.
+ * 46 gọi getCpAward khi panel báo Nhấp Nhận. 159 mở action 189 rồi epFragment cho mảnh chưa đặt của Cổ Bảo kế tiếp, chờ epFrgmtsDic.
+ * File này giữ trạng thái armed và không tự gửi khi red-dot hoặc reborn đang sở hữu việc.
+ */
 /* Native Co Bao auto-restoration is intentionally disabled. Reborn/quest executors own the ordered flow. */
 (() => {
   'use strict';

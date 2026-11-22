@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Tiếp tục ải sau khi bị ngắt. Khóa __KVPV_STAGE_RESUME_20261024_USER_V2, mỗi actor một lần.
+ * Chỉ gọi KVPV_DAILY.tuVuotStart() khi không halt, đúng actor, và EVENT_PRIORITY.hold() không đang giữ chỗ.
+ * Không mở một ải mới ngoài đường Tự Vượt đang có. Có sự kiện giữ chỗ thì không resume.
+ */
 
  
 

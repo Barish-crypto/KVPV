@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Chọn loại việc theo trạng thái gốc. activity() trả kind và direct.
+ * Sai actor, halt, hoặc session không sẵn thì kind UNAVAILABLE.
+ * Không tạo RPC mới, không click UI, không mua, không chat. Chỉ Tự Vượt và executor đã có được thực thi PvE.
+ */
 import {getKVPV_CONTEXT_BRAIN as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_ENTRY_POLICY as __getKVPV2,getKVPV_EVENT_PRIORITY as __getKVPV3,getKVPV_RED_DOT_MODULE as __getKVPV4,getKVPV_V1 as __getKVPV5,getKVPV_WORLD_EYE as __getKVPV6} from '../api.mjs';
 export function call_KVPV_CONTEXT_BRAIN_activity(...args){const target=globalThis["KVPV_CONTEXT_BRAIN"];const fn=globalThis["KVPV_CONTEXT_BRAIN"]?.["activity"];if(typeof fn!=='function')throw Error("KVPV_CONTEXT_BRAIN.activity is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_CONTEXT_BRAIN_plan(...args){const target=globalThis["KVPV_CONTEXT_BRAIN"];const fn=globalThis["KVPV_CONTEXT_BRAIN"]?.["plan"];if(typeof fn!=='function')throw Error("KVPV_CONTEXT_BRAIN.plan is not available");return Reflect.apply(fn,target,args);}

@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Việc gắn với đúng tài khoản đang đăng nhập. Sai actor hoặc halt thì return ngay.
+ * Tắt marryBattle và macLan nếu config còn cloneId. Xóa tinhThanCloneId khi id clone trống, không đúng dạng, hoặc trùng actor chính.
+ * install(name, fn) giữ module đang running hoặc còn pending. Chỉ cài lại khi module cũ đã dừng sạch.
+ * Các tính năng bên dưới chỉ dành cho account đã cấu hình trong file, không copy sang account khác.
+ */
 
 
 

@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Thu hồi phiên Yêu Vương gốc đã xong mà không còn chủ. KVPV_DEMON_KING_RECOVERY.
+ * Chỉ thoát instance đã hoàn thành và không thuộc module khác. Lối thoát không rõ thì không thử lại.
+ * manual=true thì tick return ngay.
+ */
 import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_DEMON_KING_RECOVERY as __getKVPV2,getKVPV_ENTRY_POLICY as __getKVPV3,getKVPV_V1 as __getKVPV4} from '../api.mjs';
 export function call_KVPV_DEMON_KING_RECOVERY_sync(...args){const target=globalThis["KVPV_DEMON_KING_RECOVERY"];const fn=globalThis["KVPV_DEMON_KING_RECOVERY"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_DEMON_KING_RECOVERY.sync is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_DEMON_KING_RECOVERY_stop(...args){const target=globalThis["KVPV_DEMON_KING_RECOVERY"];const fn=globalThis["KVPV_DEMON_KING_RECOVERY"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_DEMON_KING_RECOVERY.stop is not available");return Reflect.apply(fn,target,args);}

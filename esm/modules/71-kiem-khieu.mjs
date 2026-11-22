@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Vào và điều khiển phiên Kiếm Khiếu. KVPV_KIEM_KHIEU.
+ * Model _T_t._k_t, rpc _T_t._O3n. Cửa sổ lấy từ getSceneState1, trong map khi scene type 84.
+ * Chỉ đăng ký và vào khi daily đang rảnh, map thường, không nhiệm vụ, không đội, HitRun không chạy, và không có chủ lease.
+ * Mỗi cửa sổ server một lần, ghi localStorage kvpv.kiem-khieu.v1.<actor>. Đánh trong map nằm ở đoạn 71-kiem-khieu-basic trong 07-skill-system.js.
+ */
 // Kiếm Khiêu event/window registration and entry flow; scene-84 combo/movement lives in 71-kiem-khieu-basic.mjs.
 import {getKVPV_DAILY as __getKVPV0,getKVPV_DAILY_CLOCK as __getKVPV1,getKVPV_HITRUN1 as __getKVPV2,getKVPV_KIEM_KHIEU as __getKVPV3,getKVPV_V1 as __getKVPV4} from '../api.mjs';
 export function call_KVPV_KIEM_KHIEU_sync(...args){const target=globalThis["KVPV_KIEM_KHIEU"];const fn=globalThis["KVPV_KIEM_KHIEU"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_KIEM_KHIEU.sync is not available");return Reflect.apply(fn,target,args);}

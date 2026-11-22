@@ -52,7 +52,7 @@ function expeditionWindow() {
 test('Expedition scope requires the live scene type, map, and owned actor to agree', () => {
   assert.equal(pvpCoordinateDistance({ x: 0, y: 0 }, { x: 30, y: 40 }), 50);
   assert.equal(pvpCoordinateDistance({ x: 0, y: NaN }, { x: 30, y: 40 }), null);
-  const { window, boss } = expeditionWindow();
+  const { window, actor, boss } = expeditionWindow();
   const restore = installGlobals({ window });
   try {
     initializeFarScope();
@@ -62,6 +62,36 @@ test('Expedition scope requires the live scene type, map, and owned actor to agr
       { inside: true, kind: 'EXPEDITION', current: 74001 }
     );
     assert.equal(scope.eligible(boss), true);
+    window._ft._tY = { ins: { isBoss: () => true, getCfgById: () => [0, 1, 0, 480] } };
+    assert.equal(scope.expeditionFinalBoss(boss), false);
+    const enemy = {
+      id: 77,
+      isValid: true,
+      property: {
+        get: key => key === 'id' ? 77 : key === 'type' ? 4 : key === 'hp' ? [100, 100] :
+          key === 'position' ? { x: 30, y: 40 } : null
+      }
+    };
+    window._Ba._n1 = { _k7: { _eet: { ins: {
+      stage: 2,
+      checkIsB: id => id === 77
+    } } } };
+    assert.equal(scope.expeditionFinalBoss(enemy), false);
+    window._Ba._n1._k7._eet.ins.stage = 3;
+    assert.equal(scope.expeditionFinalBoss(enemy), true);
+    assert.equal(scope.expeditionCastDistance(enemy), 250);
+    window._Ba._n1._k7._eet.ins.enemyInfo = [[77]];
+    window._C._Ba.instance.getRole = id => Number(id) === 77 ? enemy : actor;
+    assert.equal(scope.expeditionFinalTarget(), enemy);
+    const monster = {
+      id: 77,
+      isValid: true,
+      property: {
+        get: key => key === 'id' ? 77 : key === 'type' ? 1 : key === 'occ' ? 9 : key === 'hp' ? [100, 100] :
+          key === 'position' ? { x: 30, y: 40 } : null
+      }
+    };
+    assert.equal(scope.expeditionCastDistance(monster), 480);
     assert.equal(scope.eligible({
       property: { get: key => key === 'type' ? 4 : key === 'hp' ? [100, 100] : key === 'position' ? { x: 1, y: 1 } : null }
     }), false);
@@ -122,6 +152,69 @@ test('Expedition mode activation delegates once to unified BOSS and yields to a 
   }
 });
 
+test('Expedition final boss waits at the native PvP cast radius before a skill cast', async () => {
+  const { window, actor, boss } = expeditionWindow();
+  boss.id = 77;
+  boss.property.get = key => key === 'id' ? 77 : key === 'type' ? 4 : key === 'hp' ? [100, 100] :
+    key === 'position' ? { x: 1000, y: 0 } : null;
+  actor.getComponent = key => key === '_Het' ? { target: boss, combat() {} } : key === '_Eet' ? { _rtt: [], _wet: [] } : null;
+  window._d = { _Yct: { _Het: '_Het', _Eet: '_Eet', _zet: '_zet' } };
+  window._Ba._n1 = { _k7: { _eet: { ins: { stage: 3, checkIsB: id => id === 77 } } } };
+  const restore = installGlobals({
+    window,
+    KVPV_V1: { timers: { setInterval: window.setInterval.bind(window), clearInterval: window.clearInterval.bind(window) } },
+    KVPV_ENTRY_POLICY: { manual: false },
+    KVPV_EVENT_PRIORITY: { hold: () => false },
+    KVPV_BOSS_TEAM: { priority: () => false }
+  });
+  try {
+    initializeFarScope();
+    globalThis.KVPV_FAR_SCOPE = window.KVPV_FAR_SCOPE;
+    initializeCombatEngine();
+    const engine = window.KVPV_COMBAT_ENGINE;
+    await engine.tick();
+    assert.equal(engine.status().reason, 'waiting_expedition_cast_distance');
+    assert.equal(engine.status().ringReady, false);
+    assert.equal(engine.status().ringGoal, 250);
+    engine.stop();
+  } finally {
+    restore();
+  }
+});
+
+test('Expedition stage 3 selects the live enemyInfo role without native selectTar', async () => {
+  const { window, actor, boss } = expeditionWindow();
+  boss.id = 77;
+  boss.property.get = key => key === 'id' ? 77 : key === 'type' ? 4 : key === 'hp' ? [100, 100] :
+    key === 'position' ? { x: 1000, y: 0 } : null;
+  const combat = { target: null, setTarget(role) { this.target = role; }, combat() {} };
+  actor.getComponent = key => key === '_Het' ? combat : key === '_Eet' ? { _rtt: [], _wet: [] } : null;
+  window._d = { _Yct: { _Het: '_Het', _Eet: '_Eet', _zet: '_zet' } };
+  window._Ba._n1 = { _k7: { _eet: { ins: { stage: 3, enemyInfo: [[77]], checkIsB: id => id === 77 } } } };
+  window._C._Ba.instance.getRole = id => Number(id) === 77 ? boss : actor;
+  let selected = 0;
+  window._Ba._rJ._O$.ins.selectTar = () => { selected++; };
+  const restore = installGlobals({
+    window,
+    KVPV_V1: { timers: { setInterval: window.setInterval.bind(window), clearInterval: window.clearInterval.bind(window) } },
+    KVPV_ENTRY_POLICY: { manual: false },
+    KVPV_EVENT_PRIORITY: { hold: () => false },
+    KVPV_BOSS_TEAM: { priority: () => false }
+  });
+  try {
+    initializeFarScope();
+    globalThis.KVPV_FAR_SCOPE = window.KVPV_FAR_SCOPE;
+    initializeCombatEngine();
+    await window.KVPV_COMBAT_ENGINE.tick();
+    assert.equal(combat.target, boss);
+    assert.equal(selected, 0);
+    assert.equal(window.KVPV_COMBAT_ENGINE.status().reason, 'waiting_expedition_cast_distance');
+    window.KVPV_COMBAT_ENGINE.stop();
+  } finally {
+    restore();
+  }
+});
+
 test('the general combat-engine sender stays passive in Expedition', async () => {
   const { window } = expeditionWindow();
   const restore = installGlobals({
@@ -138,9 +231,9 @@ test('the general combat-engine sender stays passive in Expedition', async () =>
   try {
     initializeCombatEngine();
     const engine = window.KVPV_COMBAT_ENGINE;
-    assert.equal(engine.status().reason, 'expedition_unified_boss_owner_required');
+    assert.equal(engine.status().reason, 'expedition_waiting_final_boss');
     await engine.tick();
-    assert.equal(engine.status().reason, 'expedition_unified_boss_owner_required');
+    assert.equal(engine.status().reason, 'expedition_waiting_final_boss');
     engine.stop();
   } finally {
     restore();

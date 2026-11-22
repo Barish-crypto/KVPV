@@ -1,3 +1,12 @@
+/* ===== KVPV SRC =====
+ * Ưu tiên sự kiện lớn. KVPV_EVENT_PRIORITY.
+ * hold() khi lịch gốc đang trong cửa đặt chỗ, gồm 5 phút trước giờ mở, và các khóa tay: tiên ma, tiên duyên tác chiến, chiến đội, tranh bá tứ phương, diệt thổ hào.
+ * Trong lúc hold, Tự Vượt, Linh Lung và Phù Văn là việc thấp nhất: ngừng mở ải hoặc tầng mới.
+ * yieldStage tạm dừng auto ải. Thoát map chỉ khi phase là opening và đang đứng đúng ải hoặc Thiên Quan của sự kiện đó, tối đa một lần mỗi 15 giây.
+ * Thoát gốc thất bại thì chỉ trả cờ stage-auto khi còn cùng cảnh, cùng actor, đúng preference daily cũ, và người chơi không đụng tay ở giữa.
+ * Không bịa RPC hoàn thành. Tranh Bá và Chiến Đội chưa có nút vào gốc đã kiểm thì hold chỉ là nhắc, không tự vào.
+ * Vào được khi đã kiểm: Tiên Ma, Diệt Thổ Hào 2411/2412, Tiên Duyên qua KVPV_TIEN_DUYEN_DAI_CHIEN.start().
+ */
 /* Timed event owns the stage only while the native event reservation is actionable.
  * If native exit fails, restore the paused stage-auto flag only in the same scene,
  * with the same actor, original Daily preference, and no user input in between.

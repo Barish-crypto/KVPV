@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Quét nâng đá hồn. KVPV_SOUL_STONE_FAST.
+ * Nếu KVPV_RED_DOT_MODULE.ownsProgression() thì return, để chấm đỏ 16 làm.
+ * Khi file này chạy: oneKeyHandler([part,2]) với đá đang có, không mua, không thay đá khác loại.
+ */
 import {getKVPV_BG_RESOURCES as __getKVPV0,getKVPV_CONFIRM_POPUPS as __getKVPV1,getKVPV_DAILY as __getKVPV2,getKVPV_MATERIAL_RESERVE as __getKVPV3,getKVPV_PARALLEL_ACTIONS as __getKVPV4,getKVPV_RED_DOT_MODULE as __getKVPV5,getKVPV_SOUL_STONE_FAST as __getKVPV6,getKVPV_UPGRADES as __getKVPV7,getKVPV_V1 as __getKVPV8} from '../api.mjs';
 export function call_KVPV_SOUL_STONE_FAST_sync(...args){const target=globalThis["KVPV_SOUL_STONE_FAST"];const fn=globalThis["KVPV_SOUL_STONE_FAST"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_SOUL_STONE_FAST.sync is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_SOUL_STONE_FAST_stop(...args){const target=globalThis["KVPV_SOUL_STONE_FAST"];const fn=globalThis["KVPV_SOUL_STONE_FAST"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_SOUL_STONE_FAST.stop is not available");return Reflect.apply(fn,target,args);}

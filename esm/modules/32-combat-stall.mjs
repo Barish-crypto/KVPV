@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Đọc máu mục tiêu để báo có thể đang đứng im.
+ * progress so các mẫu HP. Cùng một máu chỉ được ghi là nghi ngờ sau ít nhất 4 mẫu và 60 giây. Đó không phải bằng chứng đơ.
+ * Chỉ đọc. Không gửi lệnh, không tự hồi phục, không sửa source.
+ */
 import {getKVPV_BASIC10 as __getKVPV0,getKVPV_FAR_SCOPE as __getKVPV1,getKVPV_HITRUN1 as __getKVPV2,getKVPV_MODE as __getKVPV3,getKVPV_TH300 as __getKVPV4,getKVPV_THAC_AN_CD0 as __getKVPV5,getKVPV_TQ_BASIC_FORCE as __getKVPV7,getKVPV_XA_MENH_LV2 as __getKVPV8} from '../api.mjs';
 function __captureESMFunction(fn,name){
   if(fn.name!==name)Object.defineProperty(fn,"name",{value:name,configurable:true});

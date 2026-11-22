@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Chọn loại việc theo trạng thái gốc. activity() trả kind và direct.
+ * Sai actor, halt, hoặc session không sẵn thì kind UNAVAILABLE.
+ * Không tạo RPC mới, không click UI, không mua, không chat. Chỉ Tự Vượt và executor đã có được thực thi PvE.
+ */
 
 /* Context rules grounded in native state. No new RPC, UI click, purchase or chat. */
 

@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Đọc cây nhiệm vụ chuyển sinh. KVPV_REBORN_GOALS.
+ * Gốc là nhiệm vụ chính, rồi tới node kỷ nguyên, rồi executor đã có trong 38-reborn-executors.js.
+ * Nhận thưởng và đột phá nằm ở V868, có chặn phí. Không fastEra, không bấm Go tùy tiện, không mua vật phẩm, không thay model nhiệm vụ của game.
+ */
 import {getKVPV_CONFIRM_POPUPS as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_PROGRESS_PLANNER as __getKVPV2,getKVPV_QUEST_GOALS as __getKVPV3,getKVPV_QUEST_PRIORITY as __getKVPV4,getKVPV_REBORN_EXECUTORS as __getKVPV5,getKVPV_REBORN_GOALS as __getKVPV6,getKVPV_V1 as __getKVPV7,getKVPV_V868 as __getKVPV8} from '../api.mjs';
 export function call_KVPV_REBORN_GOALS_sync(...args){const target=globalThis["KVPV_REBORN_GOALS"];const fn=globalThis["KVPV_REBORN_GOALS"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_REBORN_GOALS.sync is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_REBORN_GOALS_stop(...args){const target=globalThis["KVPV_REBORN_GOALS"];const fn=globalThis["KVPV_REBORN_GOALS"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_REBORN_GOALS.stop is not available");return Reflect.apply(fn,target,args);}

@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Triệu hồi Ma Thần. KVPV_MATHAN_RAGE.
+ * Một lần CallBackSpiritEquipShow cho mỗi chu kỳ gốc đã sẵn: đọc endTimer, callEndTimer, msShowid.
+ * Khóa theo id và call. Đang chờ ACK thì không gọi lần hai. Chết, manual, hoặc người chơi đang mở UI thì không gọi.
+ * Không mua và không gọi BuyTransformingStrength. Nộ trong Thiên Quan là 09-tq-ma-than.js.
+ */
 /* Ma Than: summon once per verified native readiness cycle; no purchases. */
 (()=>{'use strict';
 const W=window,actor=String(W.__KVPV_OWN_ACTOR_ID||''),old=W.KVPV_MATHAN_RAGE,carry=old?._handoff?.();old?.stop?.();

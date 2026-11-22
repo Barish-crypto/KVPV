@@ -1,3 +1,10 @@
+/* ===== KVPV SRC =====
+ * Đánh map thường khi rảnh. KVPV_BASIC310_UNIVERSAL.
+ * Map thường: bộ skill chung, đứng vòng 310, dung sai khoảng 5. Map tinh thể 2992 scene 35: tầm gốc, không vòng 310, cùng skill thường và tuyệt học.
+ * Ưu tiên claim của module này thấp hơn engine boss. Nhường khi người chơi đang điều khiển, sự kiện hold, đội boss ưu tiên, daily không rảnh, TH300 hoặc HitRun đang chạy, mode khác OFF, có lease cảnh, đảo thú ACTIVE hoặc ENTERING, hoặc đang nhặt.
+ * Không phủ scene 48/49 khi đảo thú đang giữ lease.
+ * Stage 4100 basic-solo vẫn là opt-in riêng, không tự bật từ đoạn này.
+ */
 import {getKVPV_BASIC310_UNIVERSAL as __getKVPV0,getKVPV_BEAST_ISLAND as __getKVPV1,getKVPV_BOSS_TEAM as __getKVPV2,getKVPV_DAILY as __getKVPV3,getKVPV_ENTRY_POLICY as __getKVPV4,getKVPV_EVENT_PRIORITY as __getKVPV5,getKVPV_HITRUN1 as __getKVPV6,getKVPV_MODE as __getKVPV7,getKVPV_TH300 as __getKVPV8,getKVPV_TRANH_BA_TU_PHUONG as __getKVPV9,getKVPV_V1 as __getKVPV10} from '../api.mjs';
 export function call_KVPV_BASIC310_UNIVERSAL_status(...args){const target=globalThis["KVPV_BASIC310_UNIVERSAL"];const fn=globalThis["KVPV_BASIC310_UNIVERSAL"]?.["status"];if(typeof fn!=='function')throw Error("KVPV_BASIC310_UNIVERSAL.status is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_BASIC310_UNIVERSAL_tick(...args){const target=globalThis["KVPV_BASIC310_UNIVERSAL"];const fn=globalThis["KVPV_BASIC310_UNIVERSAL"]?.["tick"];if(typeof fn!=='function')throw Error("KVPV_BASIC310_UNIVERSAL.tick is not available");return Reflect.apply(fn,target,args);}
@@ -37,12 +44,12 @@ export {__esmLocal12 as local_anonymous_67_25_12};
 export {__esmLocal13 as local_stop_13};
 export {__esmLocal14 as local_status_14};
 export function initialize(){
-/* Generic idle combat: native basic 8001 at standoff 310.
- * Crystal map 2992/type 35 uses native basics 8001..8005 without a standoff goal. */
+/* Generic idle combat: skill thuong 8001-8005 plus every Tuyet Hoc, one ask per 100 ms, at standoff 310.
+ * Crystal map 2992/type 35 uses the same skills at native range, without a standoff goal. */
 (__captureESMFunction((__esmLocal0=(()=>{'use strict';
 const W=window,old=__getKVPV0();old?.stop?.('reload');
 const actor=String(W.__KVPV_OWN_ACTOR_ID??'');
-const S={enabled:true,timer:null,casts:0,moves:0,lastMoveAt:0,lastCastAt:0,crystalCasts:0,crystalBlocked:0,distance:null,reason:'waiting',error:'',skill:8001};
+const S={enabled:true,timer:null,casts:0,moves:0,lastMoveAt:0,lastCastAt:0,crystalCasts:0,crystalBlocked:0,distance:null,reason:'waiting',error:'',skill:8001,sweep:{cursor:0,basicCursor:0,weave:false,lastAt:-Infinity,pending:null}};
 const BASIC_IDS=Object.freeze([8001,8002,8003,8004,8005]),CRYSTAL_MAP=2992,CRYSTAL_SCENE=35;
 const G={combat:null,wrapper:null,descriptor:null};
 function nativeSkillChoice(selector,rows){
@@ -62,7 +69,7 @@ __esmLocal5=crystalScope;
 function releaseCrystalGuard(){const g=G;if(!g.combat)return;try{if(g.combat.combat===g.wrapper){if(g.descriptor)Object.defineProperty(g.combat,'combat',g.descriptor);else delete g.combat.combat;}}catch(e){S.error=String(e?.message??e);}G.combat=G.wrapper=G.descriptor=null;}
 __esmLocal6=releaseCrystalGuard;
 
-function installCrystalGuard(c){if(G.combat===c&&c?.combat===G.wrapper)return true;releaseCrystalGuard();if(typeof c?.combat!=='function')return false;const original=c.combat,descriptor=Object.getOwnPropertyDescriptor(c,'combat');if(descriptor?.configurable===false&&descriptor.writable!==true)return false;const wrapper=__captureESMFunction((__esmLocal8=(function(skill,...args){if(crystalScope()&&!BASIC_IDS.includes(Number(skill))){S.crystalBlocked++;return;}return original.apply(this,[skill,...args]);})),"wrapper");try{Object.defineProperty(c,'combat',{configurable:descriptor?.configurable??true,writable:descriptor?.writable??true,enumerable:descriptor?.enumerable??false,value:wrapper});G.combat=c;G.wrapper=wrapper;G.descriptor=descriptor;return true;}catch(e){S.error=String(e?.message??e);return false;}}
+function installCrystalGuard(c){if(G.combat===c&&c?.combat===G.wrapper)return true;releaseCrystalGuard();if(typeof c?.combat!=='function')return false;const original=c.combat,descriptor=Object.getOwnPropertyDescriptor(c,'combat');if(descriptor?.configurable===false&&descriptor.writable!==true)return false;const wrapper=__captureESMFunction((__esmLocal8=(function(skill,...args){const n=Number(skill);if(crystalScope()&&!((n>=8001&&n<=8005)||(n>=1001&&n<=1008)||W.KVPV_FORM_SKILL?.(n)===true)){S.crystalBlocked++;return;}return original.apply(this,[skill,...args]);})),"wrapper");try{Object.defineProperty(c,'combat',{configurable:descriptor?.configurable??true,writable:descriptor?.writable??true,enumerable:descriptor?.enumerable??false,value:wrapper});G.combat=c;G.wrapper=wrapper;G.descriptor=descriptor;return true;}catch(e){S.error=String(e?.message??e);return false;}}
 __esmLocal7=installCrystalGuard;
 
 function priority(){
@@ -97,14 +104,12 @@ function tick(){try{
  if(Array.isArray(hp)&&Number(hp[0])<=0){S.reason='target_dead';return;}
  if(W.KVPV?.core?.scene?.combat?.claim?.('84-basic310-universal',60)!==true){releaseCrystalGuard();S.reason='combat_dispatch_wait';return;}
  if(crystal){
-  if(combat.target!==target||typeof combat?.isCooldown!=='function'||combat.isCooldown()!==false){S.reason='crystal_native_cooldown';return;}
+  if(combat.target!==target){S.reason='crystal_selector_changed';return;}
   if(combat.isValidTarget?.()!==true||combat.isValidRange?.()!==true){S.reason='crystal_native_range_or_target';return;}
-  const rows=[...(Array.isArray(selector?._rtt)?selector._rtt:[]),...(Array.isArray(selector?._wet)?selector._wet:[])],now=Date.now();
-  const ready=rows.filter(__captureESMFunction((__esmLocal11=(r=>BASIC_IDS.includes(Number(r?.[0]))&&Number(r?.[1])<now)),""));
-  if(!ready.length||typeof selector?._f7t!=='function'||typeof combat?.combat!=='function'){S.reason='crystal_waiting_basic';return;}
-  const skill=nativeSkillChoice(selector,ready);
-  if(!BASIC_IDS.includes(skill)||combat.target!==target||!crystalScope()||priority()){S.reason='crystal_selector_changed';return;}
-  combat.combat(skill);S.crystalCasts++;S.lastCastAt=now;S.reason='crystal_cast_'+skill;return;
+  if(typeof selector?._f7t!=='function'||typeof combat?.combat!=='function'){S.reason='crystal_waiting_basic';return;}
+  const skill=Number(W.KVPV_MAP_SKILL_SWEEP?.(selector,S.sweep)??-1);
+  if(skill<=0||W.KVPV_MAP_SKILL_SWEEP_COMMIT?.(S.sweep,skill)!==true||combat.target!==target||!crystalScope()||priority()){S.reason='crystal_selector_changed';return;}
+  combat.combat(skill);W.KVPV_GAP_SKILL_RETREAT?.(role,target,skill);S.crystalCasts++;S.lastCastAt=Date.now();S.skill=skill;S.reason='crystal_cast_'+skill;return;
  }
  const a=pos(role),b=pos(target);if(!a||!b){S.reason='waiting_positions';return;}
  const d=Math.hypot(a.x-b.x,a.y-b.y);S.distance=Math.round(d*100)/100;
@@ -116,27 +121,24 @@ function tick(){try{
   }
   S.reason='moving_to_310';return;
  }
- if(typeof combat?.isCooldown!=='function'||combat.isCooldown()!==false){S.reason='native_cooldown';return;}
  if(combat.isValidTarget?.()!==true||combat.isValidRange?.()!==true){S.reason='native_range_or_target';return;}
- const rows=[...(Array.isArray(selector?._rtt)?selector._rtt:[]),...(Array.isArray(selector?._wet)?selector._wet:[])];
- const ready=rows.filter(__captureESMFunction((__esmLocal12=(r=>Number(r?.[0])===8001&&Number(r?.[1])<Date.now())),""));
- if(!ready.length||typeof selector?._f7t!=='function'||typeof combat?.combat!=='function'){S.reason='waiting_basic8001';return;}
- const skill=nativeSkillChoice(selector,ready);
- if(skill!==8001){S.reason='selector_rejected';return;}
+ if(typeof selector?._f7t!=='function'||typeof combat?.combat!=='function'){S.reason='waiting_ready_skill_thuong_or_tuyet_hoc';return;}
+ const skill=Number(W.KVPV_MAP_SKILL_SWEEP?.(selector,S.sweep)??-1);
+ if(skill<=0||W.KVPV_MAP_SKILL_SWEEP_COMMIT?.(S.sweep,skill)!==true){S.reason='waiting_ready_skill_thuong_or_tuyet_hoc';return;}
  if(combat.target!==target||excluded()||priority()){S.reason='owner_changed';return;}
- combat.combat(skill);S.casts++;S.lastCastAt=Date.now();S.reason='cast_8001';
+ combat.combat(skill);W.KVPV_GAP_SKILL_RETREAT?.(role,target,skill);S.casts++;S.lastCastAt=Date.now();S.skill=skill;S.reason='cast_'+skill;
  }catch(e){S.error=String(e?.message??e);S.reason='error';}}
 __esmLocal10=tick;
 
 function stop(reason='stop'){S.enabled=false;releaseCrystalGuard();const clear=__getKVPV10()?.timers?.clearInterval??W.clearInterval;if(S.timer!==null&&typeof clear==='function')clear(S.timer);S.timer=null;S.reason=reason;}
 __esmLocal13=stop;
 
-function status(){return {enabled:S.enabled,skill:8001,crystalMap:CRYSTAL_MAP,crystalScene:CRYSTAL_SCENE,crystalSkills:BASIC_IDS.slice(),crystalMode:'native range, no standoff',crystalCasts:S.crystalCasts,crystalBlockedNonBasic:S.crystalBlocked,goal:crystalScope()?null:310,tolerance:crystalScope()?null:5,pollMs:1,insideExcludedEvent:excluded(),distance:S.distance,casts:S.casts,moves:S.moves,lastCastAt:S.lastCastAt,reason:S.reason,error:S.error,nativeCooldown:true,nativeRange:true};}
+function status(){return {enabled:S.enabled,skill:S.skill,crystalMap:CRYSTAL_MAP,crystalScene:CRYSTAL_SCENE,crystalSkills:[8001,8002,8003,8004,8005,1001,1002,1003,1004,1005,1006,1007,1008],crystalMode:'native range, skill thuong plus tuyet hoc',crystalCasts:S.crystalCasts,crystalBlockedNonBasic:S.crystalBlocked,goal:crystalScope()?null:310,tolerance:crystalScope()?null:5,pollMs:100,insideExcludedEvent:excluded(),distance:S.distance,casts:S.casts,moves:S.moves,lastCastAt:S.lastCastAt,reason:S.reason,error:S.error,nativeCooldown:false,nativeRange:true};}
 __esmLocal14=status;
 
 W.KVPV_BASIC310_UNIVERSAL=Object.freeze({status,tick,stop});
 const schedule=__getKVPV10()?.timers?.setInterval??W.setInterval;
-if(typeof W.setInterval==='function'&&typeof schedule==='function')S.timer=schedule(tick,1);
+if(typeof W.setInterval==='function'&&typeof schedule==='function')S.timer=schedule(tick,16);
 tick();
 })),""))();
 }

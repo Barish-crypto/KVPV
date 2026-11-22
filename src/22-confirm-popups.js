@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Bấm hộp xác nhận an toàn. KVPV_CONFIRM_POPUPS, chạy trước quick-use và trước task cảnh.
+ * Chỉ bấm nút label khớp "dong y" và nút đang bật. Đọc nội dung hộp.
+ * Chữ knb, nguyen bao, yuanbao, ingot, nap tien, thanh toan, mua, tieu hao, chi phi thì để người chơi tự bấm. allowKNB=false, phí không rõ để manual.
+ * Có đường đồng ý dung luyện túi và hộp kết quả trận khi đúng panel gốc. Poll 100 ms.
+ */
 
 
 

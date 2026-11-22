@@ -1,3 +1,7 @@
+/* ===== KVPV SRC =====
+ * Nhận thưởng mùa Cửu Tiêu khi hàng nhiệm vụ state 1. KVPV_SEASON_REWARDS.
+ * Không đi tới mục tiêu nhiệm vụ trả phí. Chấm đỏ 370-372 nhận quà miễn phí và nhiệm vụ đã xong theo RPC riêng.
+ */
 import {getKVPV_CONFIRM_POPUPS as __getKVPV0,getKVPV_SEASON_REWARDS as __getKVPV1,getKVPV_V8 as __getKVPV2} from '../api.mjs';
 export function call_KVPV_SEASON_REWARDS__probe(...args){const target=globalThis["KVPV_SEASON_REWARDS"];const fn=globalThis["KVPV_SEASON_REWARDS"]?.["_probe"];if(typeof fn!=='function')throw Error("KVPV_SEASON_REWARDS._probe is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_SEASON_REWARDS__run(...args){const target=globalThis["KVPV_SEASON_REWARDS"];const fn=globalThis["KVPV_SEASON_REWARDS"]?.["_run"];if(typeof fn!=='function')throw Error("KVPV_SEASON_REWARDS._run is not available");return Reflect.apply(fn,target,args);}

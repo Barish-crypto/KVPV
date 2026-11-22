@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Tính vòng né và hồi máu khi boss đánh.
+ * Luật đóng băng: rời vòng khi máu còn 35%, quay lại khi đầy 100%, lề 80, vòng tối thiểu 360, tầm dự phòng 350.
+ * Bắt buộc có Rust/WASM: bossRecoveryRange, bossRecoveryRangeKnown, bossRecoveryRing, bossRecoveryFullHP. Thiếu hàm thì ném lỗi ngay lúc nạp.
+ * Module combat đọc kết quả. File này không tự chọn skill và không tự gửi đòn.
+ */
 
 
 

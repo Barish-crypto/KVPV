@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Đổi tốc độ chạy hiển thị phía client. KVPV_MOVE_VISUAL99, hệ số 9999.
+ * Chỉ tween hình. Không sửa tọa độ thế giới, tốc độ đi bộ server, RPC, hay hồi chiêu.
+ * Tranh Bá đang active mà chưa xác nhận đúng map thì không áp, tránh tăng hình trước khi combo PvP xác nhận cảnh.
+ */
 /* Movement animation visuals only. Never modify world coordinates, walk speed, RPC or cooldown. */
 (()=>{'use strict';
 const W=window,old=W.KVPV_MOVE_VISUAL99;old?.stop?.('reload');

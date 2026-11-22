@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Tiên Tôn theo nút gốc. KVPV_TIEN_TON_AUTO, poll 1 giây.
+ * Cửa phút trong ngày: windowStart 1170 tới windowEnd 1185, giờ Việt Nam, tức 19:30 đến 19:45.
+ * Model _Xit._nst, rpc _Xit._hst, manager _ft._Y4n. Đọc điểm ttiScore và trạng thái cảnh type 16.
+ * Sai actor thì không cài. Không mua lượt.
+ */
 (() => {
  'use strict';
  const W=window,NS=W.KVPV||(W.KVPV={}),actor=String(W.__KVPV_OWN_ACTOR_ID||'');

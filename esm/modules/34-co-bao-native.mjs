@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Cổ Bảo gốc. KVPV_CO_BAO_NATIVE.
+ * Tự khôi phục hàng loạt bị tắt. Luồng đặt mảnh và nhận mốc Thiên Kiếp thuộc executor chuyển sinh và chấm đỏ 46, 159.
+ * 46 gọi getCpAward khi panel báo Nhấp Nhận. 159 mở action 189 rồi epFragment cho mảnh chưa đặt của Cổ Bảo kế tiếp, chờ epFrgmtsDic.
+ * File này giữ trạng thái armed và không tự gửi khi red-dot hoặc reborn đang sở hữu việc.
+ */
 import {getKVPV_CO_BAO_NATIVE as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_EVENT_PRIORITY as __getKVPV2,getKVPV_UPGRADES as __getKVPV3,getKVPV_V1 as __getKVPV4} from '../api.mjs';
 export function call_KVPV_CO_BAO_NATIVE_tick(...args){const target=globalThis["KVPV_CO_BAO_NATIVE"];const fn=globalThis["KVPV_CO_BAO_NATIVE"]?.["tick"];if(typeof fn!=='function')throw Error("KVPV_CO_BAO_NATIVE.tick is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_CO_BAO_NATIVE_status(...args){const target=globalThis["KVPV_CO_BAO_NATIVE"];const fn=globalThis["KVPV_CO_BAO_NATIVE"]?.["status"];if(typeof fn!=='function')throw Error("KVPV_CO_BAO_NATIVE.status is not available");return Reflect.apply(fn,target,args);}

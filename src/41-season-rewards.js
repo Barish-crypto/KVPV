@@ -1,3 +1,7 @@
+/* ===== KVPV SRC =====
+ * Nhận thưởng mùa Cửu Tiêu khi hàng nhiệm vụ state 1. KVPV_SEASON_REWARDS.
+ * Không đi tới mục tiêu nhiệm vụ trả phí. Chấm đỏ 370-372 nhận quà miễn phí và nhiệm vụ đã xong theo RPC riêng.
+ */
 
 /* Jiu Xiao Ling completed tasks: native state 1, never visits paid task targets. */
 

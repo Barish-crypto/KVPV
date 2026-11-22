@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Trọng tài cảnh KVPV.core.scene.
+ * Giữ và nhả lease để hai module không cùng chiếm một map. Có claim combat theo lane người chơi và lane đồng hành, kèm ưu tiên.
+ * Module không sở hữu lane thì không được chọn skill hay gửi đòn.
+ * API này không tự gửi RPC game và không tự tạo timer riêng.
+ */
 
 
 

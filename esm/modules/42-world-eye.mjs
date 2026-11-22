@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Quan sát map và túi, KVPV_WORLD_EYE.
+ * Khi map hoặc nhiệm vụ đổi, đánh thức executor đang có. Không phải người gửi skill thứ hai, không moveTo, không RPC mới.
+ * Đếm scan và change theo nhóm. Sai actor thì dừng.
+ */
 import {getKVPV_UPGRADES as __getKVPV0,getKVPV_V1 as __getKVPV1,getKVPV_WORLD_EYE as __getKVPV2} from '../api.mjs';
 export function call_KVPV_WORLD_EYE_sync(...args){const target=globalThis["KVPV_WORLD_EYE"];const fn=globalThis["KVPV_WORLD_EYE"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_WORLD_EYE.sync is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_WORLD_EYE_stop(...args){const target=globalThis["KVPV_WORLD_EYE"];const fn=globalThis["KVPV_WORLD_EYE"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_WORLD_EYE.stop is not available");return Reflect.apply(fn,target,args);}
@@ -34,7 +39,7 @@ export {__esmLocal11 as local_status_11};
 export {__esmLocal12 as local_anonymous_122_84_12};
 export function initialize(){
 
-/* Continuous observer, not a second sender. Wake existing guarded executors on change. */
+/* Continuous observer, not a second sender. On a settled map, wake the existing in-map task once. */
 
 (__captureESMFunction((__esmLocal0=(() => {
 
@@ -44,7 +49,8 @@ export function initialize(){
 
   const actor=String(W.__KVPV_OWN_ACTOR_ID||'');
 
-  const S={enabled:true,timer:null,map:null,task:null,taskDirty:false,inventoryDirty:false,lastInventory:-Infinity,lastRead:-Infinity,scans:0,changes:0,groups:{},actions:[],errors:{},history:[]};
+  const S={enabled:true,timer:null,map:null,task:null,taskDirty:false,inventoryDirty:false,lastInventory:-Infinity,lastRead:-Infinity,scans:0,changes:0,groups:{},actions:[],errors:{},history:[],
+    hookKey:null,hookRetry:false,hookOwned:new Map(),hookDone:new Map(),hookLast:[],hookAt:0,hookScene:null,hookLabel:'waiting'};
 
   const listener={},notify=W._Sa?.notify??(typeof _Sa!=='undefined'?_Sa.notify:null);
 
@@ -126,13 +132,114 @@ __esmLocal4=discover;
 __esmLocal6=read;
 
 
+  function sceneNow(){
+    const live=Number(W._C?._Mn?._Cn?.currentID),entry=Number(W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
+    const map=Number.isFinite(live)&&live>0?live:entry;
+    const cfgType=Number(W._ft?._po?.ins?.getCfgById?.(map)?.[7]),cur=Number(W._Ba?._$a?.SceneUtil?.curScene);
+    const scene=Number.isFinite(cfgType)?cfgType:cur,common=W._Ba?._$a?.SceneUtil?.isCommonScene===true;
+    const floor=Number(W._Ba?._$a?._yo?.ins?.intoSce?.[3]);
+    const agreed=!Number.isFinite(cfgType)||!Number.isFinite(cur)||cfgType===cur;
+    const stable=Number.isSafeInteger(map)&&map>0&&map===entry&&agreed;
+    return {map:Number.isFinite(map)?map:null,entry:Number.isFinite(entry)?entry:null,
+      scene:Number.isFinite(scene)?scene:null,common,floor:Number.isFinite(floor)?floor:null,stable};
+  }
+
+  function mapLabel(s){
+    if(!s?.stable)return 'unsettled';
+    if(s.common)return 'common';
+    if(s.map===2161&&s.scene===14)return 'tranh_ba_dinh_cao';
+    if(s.map===2162&&s.scene===42)return 'vinh_du';
+    if(s.map===2164&&s.scene===44)return 'lanh_dia';
+    if(s.map===7101&&s.scene===71)return 'thien_the_8_tang';
+    if(s.map===3101||s.map===3102)return 'sa_thanh';
+    if(s.map===2992&&s.scene===35)return 'crystal';
+    if(s.map===2201)return 'phu_van';
+    if(s.map===3301)return 'guild_boss';
+    if(s.scene===52)return 'tru_tien';
+    if(s.scene===74)return 'expedition';
+    if(s.scene===84||s.map===8501)return 'kiem_khieu';
+    if(s.scene===17)return 'hong_hoang';
+    if(s.scene===48||s.scene===49)return 'beast_island';
+    if(s.scene===55)return 'ma_than';
+    if(s.scene===82)return 'strongest_team';
+    const far=W.KVPV_FAR_SCOPE?.status?.();
+    return far?.inside&&far.kind?String(far.kind).toLowerCase():'map_'+(s.map??'');
+  }
+
+  // Identity checks match the existing module gates. sync/start stays inside that module.
+  const mapRoutes=[
+    {id:'mode',api:'KVPV_MODE',method:'syncMap',match(){return true;}},
+    {id:'dinh-cao-combo',api:'KVPV_DINH_CAO_BASIC_COMBO',method:'start',own:true,
+      match:s=>s.stable&&!s.common&&((s.map===2161&&s.scene===14)||(s.map===2162&&s.scene===42)||(s.map===2164&&s.scene===44)||(s.map===7101&&s.scene===71)||s.map===3101||s.map===3102)},
+    {id:'peak-chest',api:'KVPV_PEAK_CHEST',method:'sync',match:s=>s.stable&&s.scene===14&&s.floor===9},
+    {id:'honor-target',api:'KVPV_HONOR_TARGET',method:'sync',match:s=>s.stable&&!s.common&&s.scene===42},
+    {id:'eight-floor',api:'KVPV_EIGHT_FLOOR',method:'sync',match:s=>s.stable&&!s.common&&s.map===7101&&s.scene===71},
+    {id:'guild-boss',api:'KVPV_GUILD_BOSS',method:'sync',match:s=>s.stable&&s.map===3301},
+    {id:'beast-island',api:'KVPV_BEAST_ISLAND',method:'sync',match:s=>s.stable&&!s.common&&(s.scene===48||s.scene===49)},
+    {id:'rune-boss',api:'KVPV_RUNE_BOSS',method:'sync',match:s=>s.stable&&!s.common&&s.map===2201},
+    {id:'kiem-khieu',api:'KVPV_KIEM_KHIEU',method:'sync',match:s=>s.stable&&(s.map===8501||s.scene===84)},
+    {id:'basic-outside',api:'KVPV_BASIC10',method:'sync',match:s=>s.stable&&s.common}
+  ];
+
+  function hookBlocked(){
+    if(W.KVPV_ENTRY_POLICY?.manual===true)return 'manual';
+    if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return 'user_ui';
+    if(W._Ba?._rJ?._O$?.ins?.isDead===true)return 'dead';
+    if(W.KVPV_EVENT_PRIORITY?.hold?.())return 'event_hold';
+    return '';
+  }
+
+  function releaseOwned(reason){
+    for(const id of [...S.hookOwned.keys()]){
+      const route=mapRoutes.find(row=>row.id===id);
+      try{W[route?.api]?.stop?.(reason);}catch(e){S.errors[route?.api||id]=String(e).slice(0,160);}
+      S.hookOwned.delete(id);
+    }
+  }
+
+  function dispatchMapTasks(){
+    const snap=sceneNow(),key=[snap.map,snap.entry,snap.scene,snap.common,snap.floor,snap.stable].join('/');
+    if(key===S.hookKey&&!S.hookRetry)return snap;
+    const block=hookBlocked();let retry=false;const ran=[],acted=[];
+    for(const route of mapRoutes){
+      const on=route.match(snap)===true;
+      if(route.own){
+        if(!on){if(S.hookOwned.has(route.id)){try{W[route.api]?.stop?.('left_map');acted.push(route.id+':stop');}catch(e){S.errors[route.api]=String(e).slice(0,160);}S.hookOwned.delete(route.id);}
+          continue;}
+        if(block){retry=true;ran.push(route.id+':'+block);continue;}
+        if(S.hookOwned.get(route.id)===key)continue;
+        const start=W[route.api]?.start;
+        if(typeof start!=='function'){retry=true;ran.push(route.id+':waiting_module');continue;}
+        try{const st=start.call(W[route.api]);
+          if(st?.reason==='waiting_actor'){retry=true;ran.push(route.id+':waiting_actor');}
+          else{S.hookOwned.set(route.id,key);acted.push(route.id+':start');}
+        }catch(e){retry=true;S.errors[route.api]=String(e).slice(0,160);}
+        continue;
+      }
+      if(!on||S.hookDone.get(route.id)===key)continue;
+      if(block&&route.id!=='mode'){retry=true;ran.push(route.id+':'+block);continue;}
+      const fn=W[route.api]?.[route.method];
+      if(typeof fn!=='function'){retry=true;ran.push(route.id+':waiting_module');continue;}
+      try{fn.call(W[route.api]);S.hookDone.set(route.id,key);acted.push(route.id+':'+route.method);}
+      catch(e){retry=true;S.errors[route.api]=String(e).slice(0,160);}
+    }
+    S.hookScene=snap;S.hookLabel=mapLabel(snap);S.hookKey=key;S.hookRetry=retry;S.hookLast=acted.length?acted:ran;S.hookAt=Date.now();
+    if(acted.length)note('map_task',S.hookLabel+':'+acted.join(','));
+    return snap;
+  }
+
+  function hookStatus(){const snap=S.hookScene||sceneNow();return {label:S.hookLabel,scene:snap,last:S.hookLast.slice(),at:S.hookAt||null,
+    owned:[...S.hookOwned.keys()],retry:S.hookRetry,allowKNB:false,
+    note:'Recognizes the settled native map, then calls the existing task for that map. It does not enter maps or add a combat sender.'};}
+
   function tick(){if(!S.enabled)return;if(!owned()){stop();return;}S.scans++;
 
     const now=Date.now(),map=String(W._C?._Mn?._Cn?.currentID??''),q=W._Ba?._zIt?._FIt?.ins?.taskInfo;
 
     const task=JSON.stringify(Array.isArray(q)?q.slice(0,3):null);
 
-    if(map!==S.map){S.map=map;note('map',map);call('KVPV_MODE','syncMap');}
+    if(map!==S.map){S.map=map;note('map',map);}
+    dispatchMapTasks();
 
     const changed=task!==S.task;if(changed){S.task=task;S.taskDirty=true;note('task',task);}
 
@@ -156,7 +263,7 @@ __esmLocal8=tick;
 
   if(typeof notify?.on==='function')for(const id of [5074,5079])notify.on(id,listener,listener.changed);
 
-  function stop(){S.enabled=false;if(S.timer!==null)(__getKVPV1()?.timers?.clearInterval??W.clearInterval)(S.timer);S.timer=null;
+  function stop(){S.enabled=false;releaseOwned('world_eye_stop');if(S.timer!==null)(__getKVPV1()?.timers?.clearInterval??W.clearInterval)(S.timer);S.timer=null;
 
     if(typeof notify?.off==='function')for(const id of [5074,5079])notify.off(id,listener,listener.changed);
 
@@ -166,7 +273,8 @@ __esmLocal10=stop;
 
   W.KVPV_WORLD_EYE=Object.freeze({sync:tick,stop,status:__captureESMFunction((__esmLocal11=(()=>({enabled:S.enabled,mapPollMs:100,modelPollMs:2000,inventoryDebounceMs:500,
 
-    map:S.map,scans:S.scans,changes:S.changes,groups:S.groups,actions:S.actions.map(__captureESMFunction((__esmLocal12=(a=>({...a}))),"")),errors:{...S.errors},history:S.history.slice()}))),"status")});
+    map:S.map,scans:S.scans,changes:S.changes,groups:S.groups,actions:S.actions.map(__captureESMFunction((__esmLocal12=(a=>({...a}))),"")),errors:{...S.errors},history:S.history.slice(),mapHook:hookStatus()}))),"status")});
+  W.KVPV_MAP_HOOK=Object.freeze({sync:dispatchMapTasks,status:hookStatus,stop:__captureESMFunction((()=>releaseOwned('map_hook_stop')),"stop")});
 
   S.timer=(__getKVPV1()?.timers?.setInterval??W.setInterval)(tick,100);tick();
 

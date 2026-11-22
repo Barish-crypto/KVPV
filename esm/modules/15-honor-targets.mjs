@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Mục tiêu Vinh Dự, scene 42.
+ * Ưu tiên tìm người: selectTar(2,-1), fireGodInfo rồi reqSearchObj(1,id). Reply 5978 thì setPlayerTarget(id, position).
+ * Không có người thì tìm quái. Không mua lượt.
+ */
 import {getKVPV_HONOR_TARGET as __getKVPV0,getKVPV_V1 as __getKVPV1} from '../api.mjs';
 export function call_KVPV_HONOR_TARGET_start(...args){const target=globalThis["KVPV_HONOR_TARGET"];const fn=globalThis["KVPV_HONOR_TARGET"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_HONOR_TARGET.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_HONOR_TARGET_stop(...args){const target=globalThis["KVPV_HONOR_TARGET"];const fn=globalThis["KVPV_HONOR_TARGET"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_HONOR_TARGET.stop is not available");return Reflect.apply(fn,target,args);}

@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Đỉnh Cao đánh bằng bộ skill chung, sàn 100 ms.
+ * Việc biết Đỉnh Cao đã xong trong ngày nằm ở src/63-peak-completion.js. Rương tầng 9 nằm ở src/61-peak-chest.js.
+ * Đoạn này chỉ cast khi đang ở map Đỉnh Cao và controller này đang giữ quyền.
+ */
 import {getKVPV_EIGHT_FLOOR as __getKVPV0,getKVPV_EVENTS13 as __getKVPV1,getKVPV_EXPERIMENTAL_BOOST as __getKVPV2,getKVPV_V1 as __getKVPV3} from '../api.mjs';
 function __captureESMFunction(fn,name){
   if(fn.name!==name)Object.defineProperty(fn,"name",{value:name,configurable:true});
@@ -67,8 +72,8 @@ export function initialize(){
  const W=window,KEY='KVPV_DINH_CAO_BASIC_COMBO',old=W[KEY];
  try{old?.stop?.('reload');}catch(_){}
  const actor=String(W.__KVPV_OWN_ACTOR_ID||''),isBasic=__captureESMFunction((__esmLocal1=(id=>Number.isSafeInteger(Number(id))&&Number(id)>=8001&&Number(id)<=8005)),"isBasic");
- const C={enabled:true,pollMs:16,moveGapMs:80,castGapMs:80,moveFactor:99,stopDistance:180,maxChaseDistance:2000};
- const S={timer:null,reason:'outside_combo_scope',lastError:'',blockedNonBasic:0,filteredSelections:0,casts:0,moves:0,lastSkill:null,lastMoveAt:0,lastCastAt:0,movement:'waiting'};
+ const C={enabled:true,pollMs:16,moveGapMs:80,castGapMs:100,moveFactor:99,stopDistance:180,maxChaseDistance:2000};
+ const S={timer:null,reason:'outside_combo_scope',lastError:'',blockedNonBasic:0,filteredSelections:0,casts:0,moves:0,lastSkill:null,lastMoveAt:0,lastCastAt:0,movement:'waiting',sweep:{cursor:0,basicCursor:0,weave:false,lastAt:-Infinity,pending:null}};
  let siegeCheckAt=0,siegeReady=false;
  const H={selector:null,selectorFn:null,selectorDescriptor:null,combat:null,combatFn:null,combatDescriptor:null};
  const MOVE={obj:null,base:null,applied:null};
@@ -166,14 +171,11 @@ __esmLocal16=movement;
   const descriptor=Object.getOwnPropertyDescriptor(selector,'_f7t');if(descriptor&&!descriptor.configurable)return;const native=selector._f7t;
   const fn=__captureESMFunction((__esmLocal18=(function(activeRows,commonRows,mode,...rest){
    if(!C.enabled||!inside()||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)||this!==selector)return native.call(this,activeRows,commonRows,mode,...rest);
-   const a=Array.isArray(activeRows)?activeRows.filter(__captureESMFunction((__esmLocal19=(row=>isBasic(row?.[0]))),"")):activeRows,b=Array.isArray(commonRows)?commonRows.filter(__captureESMFunction((__esmLocal20=(row=>isBasic(row?.[0]))),"")):commonRows;
-   if(Array.isArray(activeRows)&&Array.isArray(commonRows)&&!a.length&&!b.length){S.filteredSelections++;S.reason='waiting_ready_basic';return -1;}
-   const target=H.combat?.target,rankRows=rows=>{
-    const order=new Map(rows.map((row,index)=>[Number(row?.[0]),index]));
-    return rankAdaptive(rows,(x,y)=>(order.get(Number(x?.[0]))??0)-(order.get(Number(y?.[0]))??0),target);
-   };
-   const rankedA=Array.isArray(a)?rankRows(a):a,rankedB=Array.isArray(b)?rankRows(b):b;
-   const selected=native.call(this,rankedA,rankedB,mode,...rest);if(isBasic(selected)){S.lastSkill=Number(selected);S.filteredSelections++;return selected;}S.blockedNonBasic++;return -1;
+   const rows=Array.isArray(activeRows)?activeRows:[],commons=Array.isArray(commonRows)?commonRows:[];
+   const sweepAsk=commons.length===0&&rows.length>0&&rows.every(__captureESMFunction((__esmLocal19=(row=>{const id=Number(row?.[0]);return (id>=8001&&id<=8005)||(id>=1001&&id<=1008);})),""));
+   const formAsk=commons.length===0&&rows.length>0&&rows.every(row=>W.KVPV_FORM_SKILL?.(row?.[0])===true);
+   if(!sweepAsk&&!formAsk)return -1;
+   return native.call(this,rows,commons,mode,...rest);
   })),"fn");
   Object.defineProperty(selector,'_f7t',{value:fn,writable:true,configurable:true,enumerable:!!descriptor?.enumerable});H.selector=selector;H.selectorFn=fn;H.selectorDescriptor=descriptor;}
 __esmLocal17=attachSelector;
@@ -181,9 +183,10 @@ __esmLocal17=attachSelector;
  function attachCombat(combat){if(H.combat===combat&&combat?.combat===H.combatFn)return;restoreHook('combat');if(typeof combat?.combat!=='function')return;
   const descriptor=Object.getOwnPropertyDescriptor(combat,'combat');if(descriptor&&!descriptor.configurable)return;const native=combat.combat;
   const fn=__captureESMFunction((__esmLocal22=(function(skill,...args){
-   if(C.enabled&&inside()&&Date.now()>=Number(W.__KVPV_USER_UI_UNTIL||0)&&this===combat&&!isBasic(skill)){S.blockedNonBasic++;S.reason='blocked_non_basic_skill';return false;}
+   const n=Number(skill),sweepSkill=(n>=8001&&n<=8005)||(n>=1001&&n<=1008),formSkill=W.KVPV_FORM_SKILL?.(n)===true;
+   if(C.enabled&&inside()&&Date.now()>=Number(W.__KVPV_USER_UI_UNTIL||0)&&this===combat&&((!formSkill&&!sweepSkill)||W.KVPV_MAP_SKILL_SWEEP_COMMIT?.(S.sweep,n)!==true)){S.blockedNonBasic++;S.reason='blocked_non_sweep_skill';return false;}
    const result=native.call(this,skill,...args);
-   if(this===combat&&C.enabled&&inside()&&Date.now()>=Number(W.__KVPV_USER_UI_UNTIL||0)&&Number(prop(this.target,'type'))===1&&isBasic(skill))recordAdaptiveCast(Number(skill),this.target);
+   if(this===combat&&C.enabled&&inside()&&Date.now()>=Number(W.__KVPV_USER_UI_UNTIL||0)&&Number(prop(this.target,'type'))===1&&sweepSkill)recordAdaptiveCast(n,this.target);
    return result;
   })),"fn");
   Object.defineProperty(combat,'combat',{value:fn,writable:true,configurable:true,enumerable:!!descriptor?.enumerable});H.combat=combat;H.combatFn=fn;H.combatDescriptor=descriptor;}
@@ -222,13 +225,12 @@ __esmLocal23=approach;
   syncAdaptiveTarget(targetType===1?target:null);
   if(!honorInside())approach(self,combat,target);
   if(Date.now()-S.lastCastAt<C.castGapMs){S.reason='local_cast_pacing';return;}
-  if(combat?.isCooldown?.()!==false){S.reason='native_cooldown';return;}
   if(combat?.isValidTarget?.()!==true){S.reason='native_target_invalid';return;}
   if(combat?.isValidRange?.()!==true){if(S.reason!=='moving_toward_native_target')S.reason='waiting_native_basic_range';return;}
-  const now=Date.now(),rows=[...(Array.isArray(selector?._rtt)?selector._rtt:[]),...(Array.isArray(selector?._wet)?selector._wet:[])],ready=rows.filter(__captureESMFunction((__esmLocal25=(row=>isBasic(row?.[0])&&Number(row?.[1])<now)),""));
-  if(!ready.length||typeof selector?._f7t!=='function'||typeof combat?.combat!=='function'){S.reason='waiting_ready_basic';return;}
-  const skill=Number(selector._f7t(ready,[],1));if(!isBasic(skill)||combat.target!==target||!inside()||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){S.reason='basic_selector_rejected';return;}
-  combat.combat(skill);S.casts++;S.lastSkill=skill;S.lastCastAt=Date.now();S.reason='cast_basic_'+skill;
+  if(typeof selector?._f7t!=='function'||typeof combat?.combat!=='function'){S.reason='waiting_ready_skill_thuong_or_tuyet_hoc';return;}
+  const skill=Number(W.KVPV_MAP_SKILL_SWEEP?.(selector,S.sweep)??-1);
+  if(skill<=0||combat.target!==target||!inside()||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){S.reason='basic_selector_rejected';return;}
+  combat.combat(skill);W.KVPV_GAP_SKILL_RETREAT?.(self,target,skill);S.casts++;S.lastSkill=skill;S.lastCastAt=Date.now();S.reason='cast_'+skill;
   }catch(e){S.lastError=String(e?.message??e);S.reason='error';}}
 __esmLocal24=tick;
 
@@ -239,7 +241,7 @@ __esmLocal26=start;
  function stop(reason='manual'){C.enabled=false;detachAdaptiveTarget();if(S.timer!==null)(__getKVPV3()?.timers?.clearInterval??W.clearInterval)(S.timer);S.timer=null;restoreHook('selector');restoreHook('combat');restoreMove();S.reason=reason;return status();}
 __esmLocal27=stop;
 
- function status(){const self=role(),combat=component(self,'_Het'),target=combat?.target;return {enabled:C.enabled,inside:inside()||territoryInside(),scope:territoryInside()?'LANH_DIA':honorInside()?'VINH_DU':siegeInside()?'SA_THANH':eightInside()?'THIEN_THE_8_TANG':peakInside()?'TRANH_BA_DINH_CAO':'OTHER',movementOnly:territoryInside(),map:map(),scene:Number(W._Ba?._$a?.SceneUtil?.curScene),skills:[8001,8002,8003,8004,8005],tuyetHoc:false,normalOnlyHook:!!H.combat&&H.combat.combat===H.combatFn,filteredSelections:S.filteredSelections,blockedNonBasic:S.blockedNonBasic,casts:S.casts,lastSkill:S.lastSkill,adaptiveCombo:adaptiveStatus(),moves:S.moves,moveFactor:C.moveFactor,stopDistance:C.stopDistance,maxChaseDistance:C.maxChaseDistance,castGapMs:C.castGapMs,movement:S.movement,targetType:target?.property?.get?.('type')??null,targetId:String(target?.id??''),nativeCooldownPreserved:true,nativeRangePreserved:true,reason:S.reason,lastError:S.lastError};}
+ function status(){const self=role(),combat=component(self,'_Het'),target=combat?.target;return {enabled:C.enabled,inside:inside()||territoryInside(),scope:territoryInside()?'LANH_DIA':honorInside()?'VINH_DU':siegeInside()?'SA_THANH':eightInside()?'THIEN_THE_8_TANG':peakInside()?'TRANH_BA_DINH_CAO':'OTHER',movementOnly:territoryInside(),map:map(),scene:Number(W._Ba?._$a?.SceneUtil?.curScene),skills:[8001,8002,8003,8004,8005,1001,1002,1003,1004,1005,1006,1007,1008],tuyetHoc:true,normalOnlyHook:!!H.combat&&H.combat.combat===H.combatFn,filteredSelections:S.filteredSelections,blockedNonBasic:S.blockedNonBasic,casts:S.casts,lastSkill:S.lastSkill,adaptiveCombo:adaptiveStatus(),moves:S.moves,moveFactor:C.moveFactor,stopDistance:C.stopDistance,maxChaseDistance:C.maxChaseDistance,castGapMs:C.castGapMs,movement:S.movement,targetType:target?.property?.get?.('type')??null,targetId:String(target?.id??''),nativeCooldownPreserved:true,nativeRangePreserved:true,reason:S.reason,lastError:S.lastError};}
 __esmLocal28=status;
 
  W[KEY]=Object.freeze({start,stop,sync:tick,status,setAdaptiveRanking});

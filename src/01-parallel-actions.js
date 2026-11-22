@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Hàng đợi hành động cũ KVPV_PARALLEL_ACTIONS.
+ * Mỗi hàm một pending riêng, không dùng chung một hàng ACK. Tài nguyên đã có giữ batch ACK và UID của chính nó.
+ * Chấm đỏ mới không đăng ký thêm ở đây. Catalog và handler nằm ở 01-red-dot-module.js.
+ * Không chạy plugin trả phí chưa xác minh. Đổi actor thì bỏ handoff cũ.
+ */
 
 /* Independent verified actions. Red-dot catalog and handlers: src/01-red-dot-module.js. Capture native plugin callbacks at registration;
  * one pending per function, no shared ACK queue. Existing resources keep their

@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Quét nâng đá hồn. KVPV_SOUL_STONE_FAST.
+ * Nếu KVPV_RED_DOT_MODULE.ownsProgression() thì return, để chấm đỏ 16 làm.
+ * Khi file này chạy: oneKeyHandler([part,2]) với đá đang có, không mua, không thay đá khác loại.
+ */
 
 /* Dedicated soul-stone upgrade scanner. Native oneKeyHandler([part,2]); no purchase. */
 

@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Nhớ Đỉnh Cao đã xong trong ngày. KVPV_PEAK_COMPLETION.
+ * localStorage kvpv.peak.completed.<actor>. Hết mốc hoàn thành thì không xếp thêm lượt chỉ vì khung giờ sự kiện vẫn mở.
+ * enableDinhCao của daily được đọc để biết còn cần chạy hay không.
+ */
 
 /* Completion, not event opening hours, determines whether Peak needs another run. */
 

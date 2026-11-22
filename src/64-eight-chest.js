@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Rương tầng 9 của sự kiện tám tầng, scene 71. KVPV_EIGHT_CHEST.
+ * Chọn NPC rương gần nhất đã kiểm tên, bấm panel nhặt thật, chờ ACK. Mỗi ngày một khóa day/eight-floor9.
+ * Không tự mở sự kiện. Chỉ nhặt khi đã đứng trong map.
+ */
 
 /* Peak scene71 floor9: native NPC selection -> real gather panel click -> server ACK. */
 

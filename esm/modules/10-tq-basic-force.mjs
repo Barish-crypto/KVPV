@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Ép skill thường trong Thiên Quan, bản cũ, chỉ khi bật tay và chỉ phía client.
+ * Không phải bộ skill chung hiện tại. Bộ đang dùng là đoạn 08, có cả tuyệt học và sàn 100 ms.
+ * Không sửa hồi chiêu server.
+ */
 import {getKVPV_FAR_SCOPE as __getKVPV0,getKVPV_MODE as __getKVPV1,getKVPV_TH300 as __getKVPV2,getKVPV_TQ_BASIC_FORCE as __getKVPV4} from '../api.mjs';
 export function call_KVPV_TQ_BASIC_FORCE_setEnabled(...args){const target=globalThis["KVPV_TQ_BASIC_FORCE"];const fn=globalThis["KVPV_TQ_BASIC_FORCE"]?.["setEnabled"];if(typeof fn!=='function')throw Error("KVPV_TQ_BASIC_FORCE.setEnabled is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_TQ_BASIC_FORCE_status(...args){const target=globalThis["KVPV_TQ_BASIC_FORCE"];const fn=globalThis["KVPV_TQ_BASIC_FORCE"]?.["status"];if(typeof fn!=='function')throw Error("KVPV_TQ_BASIC_FORCE.status is not available");return Reflect.apply(fn,target,args);}

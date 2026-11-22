@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Giữ nhịp hỏi skill để không hỏi dồn đến mức ngắt kết nối.
+ * Nhịp dựa trên các phát đánh trúng đã quan sát xong, không dựa trên số lần gửi.
+ * Người chơi PvE dùng sàn 100 ms ở bộ skill chung. File nhịp này không hạ sàn đó và không bỏ qua hồi của Linh Thú, Phúc Oa, Phi Phong, Ngự Thú.
+ */
 import {getKVPV_SKILL_PACING as __getKVPV0} from '../api.mjs';
 export function call_KVPV_SKILL_PACING_create(...args){const target=globalThis["KVPV_SKILL_PACING"];const fn=globalThis["KVPV_SKILL_PACING"]?.["create"];if(typeof fn!=='function')throw Error("KVPV_SKILL_PACING.create is not available");return Reflect.apply(fn,target,args);}
 function __captureESMFunction(fn,name){

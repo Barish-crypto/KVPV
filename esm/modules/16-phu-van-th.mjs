@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Cấu hình đánh Phù Văn Tháp lúc nạp.
+ * Nếu TH300 có mặt: tắt basic-only, bật mpack Thiên Quan, bật tuyệt học, tốc độ animation skill thường phía client = 99, scan 1, interleaved đứng 310.
+ * Gọi KVPV_MODE.armTianQuan() để mode map xa thức dậy. Tốc độ 99 chỉ là hình client, hồi chiêu server và sát thương không đổi.
+ * Việc vào map 2201 và thoát khi sự kiện mở nằm ở 25-rune-boss.js.
+ */
 import {getKVPV_MODE as __getKVPV0,getKVPV_PHUVAN_TH as __getKVPV1,getKVPV_TH300 as __getKVPV2} from '../api.mjs';
 function __captureESMFunction(fn,name){
   if(fn.name!==name)Object.defineProperty(fn,"name",{value:name,configurable:true});

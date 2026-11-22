@@ -1,3 +1,12 @@
+/* ===== KVPV SRC =====
+ * Bộ việc hằng ngày đang sống. Sau khi nạp, object này là window.KVPV_DAILY và ghi đè lõi 03-daily-core.
+ * Phần đầu là scheduler solo: Tự Vượt (tuVuotStart/Stop/Idle), Vinh Dự, Đỉnh Cao, Tu La, Đạo Trì, Hồng Hoang, Tiên Duyên, tinh thể, sao, ghép, tuyệt học, dung luyện.
+ * tick() chọn một job. finish() xóa job hiện tại, nhả lease cảnh daily và đặt idleUntil. Nó không lập tức nhảy sang việc kế.
+ * Tới giờ sự kiện, Tự Vượt ngừng mở ải mới khi EVENT_PRIORITY.hold() còn hiệu lực. Đang ở trong ải và phase là opening thì thoát, không thoát map lạ chỉ vì module tháp đang bật.
+ * Thần Thú Đảo vô hạn không do engine tự vào scene 48 khi beast island đã nhận handlesInfinite. Job thanthu còn sót được chuyển cho module đảo.
+ * Nửa sau file là các khối phiên bản nối thêm trong cùng closure: HitRun, Linh Lung liên tục, focus, boss Ma Thần, vệ tinh chỉ đọc, học combat. Mỗi khối có banner phiên bản riêng.
+ * Không tiêu KNB. Không retry lệnh chưa được server ACK. Một nhân vật một phiên.
+ */
 import {getKVPV_ALWAYS923 as __getKVPV0,getKVPV_ASYNC928 as __getKVPV1,getKVPV_ASYNC_V35 as __getKVPV2,getKVPV_AUDIT28 as __getKVPV3,getKVPV_AUTO_DUNG_LUYEN as __getKVPV4,getKVPV_AUTO_MO_LUYEN as __getKVPV5,getKVPV_AUTO_VUOT as __getKVPV6,getKVPV_BATCH_FIX as __getKVPV7,getKVPV_BG_RESOURCES as __getKVPV8,getKVPV_BIENTHAN33 as __getKVPV9,getKVPV_BOSS92 as __getKVPV10,getKVPV_BOSS921 as __getKVPV11,getKVPV_BOSS_LOG as __getKVPV12,getKVPV_BOSS_NHOM as __getKVPV13,getKVPV_BOSS_POSITION as __getKVPV14,getKVPV_BOSS_RECOVERY as __getKVPV15,getKVPV_BOSS_TEAM as __getKVPV16,getKVPV_BUILD_CLEAN as __getKVPV17,getKVPV_CONFIRM_POPUPS as __getKVPV18,getKVPV_CRYSTAL_CLONES as __getKVPV19,getKVPV_CUONG_HOA as __getKVPV20,getKVPV_DAILY as __getKVPV21,getKVPV_DAILY_CLOCK as __getKVPV22,getKVPV_DAO_FISH as __getKVPV23,getKVPV_DESKTOP_CONTROL as __getKVPV24,getKVPV_DINH_CAO_AUTO as __getKVPV25,getKVPV_DINH_CAO_CLAIM as __getKVPV26,getKVPV_DODGE9022 as __getKVPV27,getKVPV_DUC_HON as __getKVPV28,getKVPV_DUNG_LUYEN_UI as __getKVPV29,getKVPV_ENTRY_POLICY as __getKVPV30,getKVPV_EVENTS13 as __getKVPV31,getKVPV_EVENTS24 as __getKVPV32,getKVPV_EVENTS25 as __getKVPV33,getKVPV_EVENTS9 as __getKVPV34,getKVPV_EVENT_PRIORITY as __getKVPV35,getKVPV_EXP as __getKVPV36,getKVPV_EXP_4ACC as __getKVPV37,getKVPV_FAR_SCOPE as __getKVPV38,getKVPV_FAST926 as __getKVPV39,getKVPV_FOCUS922 as __getKVPV40,getKVPV_GEAR36 as __getKVPV41,getKVPV_GHEP as __getKVPV42,getKVPV_HEALTH34 as __getKVPV43,getKVPV_HITRUN1 as __getKVPV44,getKVPV_HITRUN_AUTO as __getKVPV45,getKVPV_HITRUN_FIX as __getKVPV46,getKVPV_HONG_HOANG as __getKVPV47,getKVPV_KHAM_DA_HON as __getKVPV48,getKVPV_LANH_DIA as __getKVPV49,getKVPV_LINHLUNG922 as __getKVPV50,getKVPV_MAIL_AUTO as __getKVPV51,getKVPV_MAIN_SOLO as __getKVPV52,getKVPV_MAN_HOANG as __getKVPV53,getKVPV_MATHAN32 as __getKVPV54,getKVPV_MATHAN_READY as __getKVPV55,getKVPV_QUEST_ATLAS as __getKVPV56,getKVPV_QUEST_GUARD as __getKVPV57,getKVPV_RED_DOT_MODULE as __getKVPV58,getKVPV_SMELT25 as __getKVPV59,getKVPV_SOLO_EXP30 as __getKVPV60,getKVPV_TD925 as __getKVPV61,getKVPV_TD_ROUTE_FIX as __getKVPV62,getKVPV_TEAM_AUTO_OK as __getKVPV63,getKVPV_TERRITORY_LOOT as __getKVPV64,getKVPV_THAN_THU_ONLY as __getKVPV65,getKVPV_TIANKIEP45 as __getKVPV66,getKVPV_TIENDUYEN_FIX as __getKVPV67,getKVPV_TIENVI_AUTO as __getKVPV68,getKVPV_TIEN_PHU as __getKVPV69,getKVPV_TIEN_TON_AUTO as __getKVPV70,getKVPV_TIEN_TON_TRACE as __getKVPV71,getKVPV_TIEN_TUYEN as __getKVPV72,getKVPV_TINH_THAN as __getKVPV73,getKVPV_TOWER_MANUAL925 as __getKVPV74,getKVPV_TQ112 as __getKVPV75,getKVPV_TQ113 as __getKVPV76,getKVPV_TQ114 as __getKVPV77,getKVPV_TQ115 as __getKVPV78,getKVPV_TQ117 as __getKVPV79,getKVPV_TQ118 as __getKVPV80,getKVPV_TQ119 as __getKVPV81,getKVPV_TQ_SCOPE as __getKVPV82,getKVPV_TT_ADDON as __getKVPV83,getKVPV_TULA26 as __getKVPV84,getKVPV_TULA27 as __getKVPV85,getKVPV_TUYET_HOC as __getKVPV86,getKVPV_TU_LA_AUTO as __getKVPV87,getKVPV_TU_VUOT as __getKVPV88,getKVPV_TU_VUOT_ASYNC as __getKVPV89,getKVPV_UNIFIED29 as __getKVPV90,getKVPV_UNIVERSAL35 as __getKVPV91,getKVPV_UNIVERSAL36 as __getKVPV92,getKVPV_UPGRADES as __getKVPV93,getKVPV_V1 as __getKVPV94,getKVPV_V121_PERF as __getKVPV95,getKVPV_V122_RETURN as __getKVPV96,getKVPV_V123_SURVIVAL as __getKVPV97,getKVPV_V124_EFFICIENCY as __getKVPV98,getKVPV_V125_ORBIT as __getKVPV99,getKVPV_V126_SIGNAL as __getKVPV100,getKVPV_V127_BASIC as __getKVPV101,getKVPV_V127_HEAL as __getKVPV102,getKVPV_V129_RANGE as __getKVPV103,getKVPV_V12_COMBAT as __getKVPV104,getKVPV_V8 as __getKVPV105,getKVPV_V81 as __getKVPV106,getKVPV_V82 as __getKVPV107,getKVPV_V83 as __getKVPV108,getKVPV_V84 as __getKVPV109,getKVPV_V85 as __getKVPV110,getKVPV_V86 as __getKVPV111,getKVPV_V861 as __getKVPV112,getKVPV_V862 as __getKVPV113,getKVPV_V863 as __getKVPV114,getKVPV_V864 as __getKVPV115,getKVPV_V865 as __getKVPV116,getKVPV_V866 as __getKVPV117,getKVPV_V868 as __getKVPV118,getKVPV_V869 as __getKVPV119,getKVPV_V870 as __getKVPV120,getKVPV_V871 as __getKVPV121,getKVPV_V873 as __getKVPV122,getKVPV_V874 as __getKVPV123,getKVPV_V875 as __getKVPV124,getKVPV_V876 as __getKVPV125,getKVPV_V877 as __getKVPV126,getKVPV_V878 as __getKVPV127,getKVPV_V878_STRENGTH as __getKVPV128,getKVPV_V879_FAST as __getKVPV129,getKVPV_V879_STONE as __getKVPV130,getKVPV_V880 as __getKVPV131,getKVPV_V881 as __getKVPV132,getKVPV_V9 as __getKVPV133,getKVPV_V92 as __getKVPV134,getKVPV_V921 as __getKVPV135,getKVPV_V922 as __getKVPV136,getKVPV_V923 as __getKVPV137,getKVPV_V924_STAR as __getKVPV138,getKVPV_VINH_DU_AUTO as __getKVPV139,getKVPV_VINH_DU_TRACE as __getKVPV140,getKVPV_YEU_VUONG as __getKVPV141} from '../api.mjs';
 import {call_KVPV_BOSS_RECOVERY_geometry as __callKVPV0} from "./00-boss-recovery.mjs";
 import {call_KVPV_BOSS_RECOVERY_fullHP as __callKVPV1} from "./00-boss-recovery.mjs";
@@ -669,6 +678,7 @@ let __esmLocal336;
 let __esmLocal337;
 let __esmLocal338;
 let __esmLocal339;
+let __esmLocal3391;
 let __esmLocal340;
 let __esmLocal341;
 let __esmLocal342;
@@ -3449,6 +3459,7 @@ export {__esmLocal336 as local_anonymous_7661_28_336};
 export {__esmLocal337 as local_rewards_337};
 export {__esmLocal338 as local_anonymous_7677_53_338};
 export {__esmLocal339 as local_quickState_339};
+export {__esmLocal3391 as local_delegateThanThu_3391};
 export {__esmLocal340 as local_smelt25Status_340};
 export {__esmLocal341 as local_anonymous_7681_76_341};
 export {__esmLocal342 as local_smelt25Stop_342};
@@ -5889,6 +5900,13 @@ export {__esmLocal2776 as local_undo_2776};
 export {__esmLocal2777 as local_status_2777};
 export {__esmLocal2778 as local_anonymous_38882_49_2778};
 export {__esmLocal2779 as local_enable_2779};
+function __forwardProvide(fn, self, mode) {
+  const depth = Number(globalThis.__KVPV_PROVIDE_DEPTH || 0);
+  if (depth >= 8 || typeof fn !== 'function') return null;
+  globalThis.__KVPV_PROVIDE_DEPTH = depth + 1;
+  try { return fn.call(self, mode); }
+  finally { globalThis.__KVPV_PROVIDE_DEPTH = depth; }
+}
 export function initialize(){
 
 
@@ -6935,8 +6953,13 @@ __esmLocal87=tvFail;
     if(Number.isFinite(d.level))tuVuot.lastLevel=d.level;
     
     if(__getKVPV35()?.hold?.()) {
+      const hold=__getKVPV35().hold();
       if(tuVuot.run)tuVuot.run=null;
       tvDisable();
+      if(hold?.phase==='opening'&&!common()&&mapNow()===d.targetMap&&now()-(tuVuot.yieldExitAt||0)>=15000){
+        tuVuot.yieldExitAt=now();
+        try{exitDungeon();}catch(_){}
+      }
       return;
     }
 
@@ -8059,7 +8082,7 @@ __esmLocal122=loadTuLaLocks;
 __esmLocal123=tuLaClock;
 
 
-  const tuLaDay=__captureESMFunction((__esmLocal124=(()=>[0,1,2,3,4].includes(vnClock().day))),"tuLaDay");
+  const tuLaDay=__captureESMFunction((__esmLocal124=(()=>{const custom=window.KVPV_DESKTOP_CONTROL?.eventDays?.('tu_la');const days=Array.isArray(custom)?custom:[0,1,2,3];return days.includes(vnClock().day);})),"tuLaDay");
 
   const tuLaWindow=__captureESMFunction((__esmLocal125=(()=>{const {m}=tuLaClock();return tuLaDay()&&m>=1230&&m<1245;})),"tuLaWindow");
 
@@ -8451,7 +8474,9 @@ __esmLocal139=tuLaDiagnostics;
 
     const minute=c.h*60+c.min;
 
-    return minute>=19*60 && minute<19*60+30;
+    const custom=window.KVPV_DESKTOP_CONTROL?.eventDays?.('dao_nguyen');
+    const days=Array.isArray(custom)?custom:[0,1,3,4,5];
+    return days.includes(c.day) && minute>=19*60 && minute<19*60+30;
 
   }
 __esmLocal141=daoWindow;
@@ -8761,13 +8786,13 @@ __esmLocal145=followDaoTri;
 
   const EVENT_SCHEDULE = [
 
-    {key:'dao_nguyen', name:'Đảo Nguyên Dao Trì', slots:['19:00-19:30'], action:'auto'},
+    {key:'dao_nguyen', name:'Đảo Nguyên Dao Trì', slots:['19:00-19:30'], days:[0,1,3,4,5], action:'auto'},
 
     {key:'tien_phuc', name:'Sự Kiện Tiên Phúc', instants:['15:00','15:30','18:00','18:30','23:00']},
 
     {key:'tien_ton', name:'Tiên Tôn Đấu Kỹ', slots:['19:30-19:45'], action:'auto'},
 
-    {key:'diet_tho_hao', name:'Diệt Thổ Hào', slots:['20:00-20:30'], days:[2,4,6]},
+    {key:'diet_tho_hao', name:'Diệt Thổ Hào', slots:['20:00-20:30'], days:[4,5,6]},
 
     {key:'vinh_du', name:'Chiến Trường Vinh Dự', slots:['19:45-20:00'],action:'auto'},
 
@@ -8777,7 +8802,7 @@ __esmLocal145=followDaoTri;
 
     {key:'tien_ma', name:'Tiên Ma Quyết Chiến', slots:['20:30-20:45'], days:[5]},
 
-    {key:'tu_la', name:'Tu La Lôi Đài', slots:['20:30-20:45'], days:[0,1,2,3,4], action:'auto'},
+    {key:'tu_la', name:'Tu La Lôi Đài', slots:['20:30-20:45'], days:[0,1,2,3], action:'auto'},
 
     {key:'tien_duyen_tac_chien', name:'Tiên Duyên Tác Chiến', slots:['20:00-20:25'], days:[1]},
 
@@ -8871,7 +8896,9 @@ __esmLocal147=vnClock;
 
       for(const ev of EVENT_SCHEDULE) {
 
-        if(Array.isArray(ev.days) && !ev.days.includes(weekday))continue;
+        const customDays=window.KVPV_DESKTOP_CONTROL?.eventDays?.(ev.key);
+        const days=Array.isArray(customDays)?customDays:ev.days;
+        if(Array.isArray(days) && !days.includes(weekday))continue;
 
         for(const slot of ev.slots||[]) {
 
@@ -13051,7 +13078,7 @@ __esmLocal293=dispatchFixedWindowV102;
 
     
 
-    if (t >= due.thanthu && !blocked('thanthu')) {
+    if (t >= due.thanthu && !blocked('thanthu') && !__getKVPV35()?.hold?.() && window.KVPV_BEAST_ISLAND?.handlesInfinite?.()!==true) {
 
       due.thanthu = t + C.thanThuMs;
 
@@ -13951,6 +13978,7 @@ __esmLocal333=lichDay;
     rewards:__captureESMFunction((__esmLocal337=(()=>Array.from(tuLaClaims.entries()).map(__captureESMFunction((__esmLocal338=(([id,row])=>({id,...row}))),"")))),"rewards")});
 
   window.KVPV_DAILY={quickState:__captureESMFunction((__esmLocal339=(()=>({running:!!timer,job:job?.type||'rảnh',step:job?.step||'-',scene:scene(),common:common(),jobStartedAt:job?.started??null,jobUpdatedAt:job?.at??null}))),"quickState"),
+    delegateThanThu:__captureESMFunction((__esmLocal3391=(()=>{if(job?.type!=='thanthu')return false;finish(true,'Thần Thú chuyển cho bộ điều khiển Vô Hạn → tầng 2');return true;})),"delegateThanThu"),
 
     smelt25Status:__captureESMFunction((__esmLocal340=(()=>{const d=smeltData(),ids=smeltEligible(d,'equip').map(__captureESMFunction((__esmLocal341=(x=>Number(x[2]))),""));const r={enabled:C.smeltEnabled.equip,eligible:ids.length,threshold:25,draining:smeltDrainEquip,currentJob:job?.type||'rảnh',lastAck:smeltAck.equip,backoffUntil:smeltBackoff.equip||0,firstIds:ids.slice(0,25)};console.log('[SMELT25]',r);return r;})),"smelt25Status"),
 
@@ -20549,7 +20577,7 @@ __esmLocal977=clickOpponent;
 
     }
 
-    return nativeProvide.call(V,mode);
+    return __forwardProvide(nativeProvide,V,mode);
 
   }
 __esmLocal978=priorityProvide;
@@ -21115,7 +21143,7 @@ __esmLocal1028=scan;
 
     }
 
-    return parent.call(V,mode);
+    return __forwardProvide(parent,V,mode);
 
   }
 __esmLocal1029=provide;
@@ -21921,7 +21949,7 @@ __esmLocal1120=runFloor;
 
    }
 
-   return S.oldProvide.call(V,mode);
+   return __forwardProvide(S.oldProvide,V,mode);
 
  }
 __esmLocal1121=offer;
@@ -21971,7 +21999,8 @@ __esmLocal1126=scan;
 
  function start(){if(S.timer)__KVPV29.cancel(S.timer);
 
-   if(V.provide!==S.wrapper){S.oldProvide=V.provide;S.wrapper=offer;V.provide=offer;}
+   if(!S.wrapper){S.oldProvide=V.provide;S.wrapper=offer;V.provide=offer;}
+   else if(V.provide===S.oldProvide){V.provide=S.wrapper;}
 
    C.enabled=true;S.timer=__KVPV29.every(__captureESMFunction((__esmLocal1128=(()=>{try{scan();}catch(e){S.errors++;S.lastError=String(e);}})),""),C.scanMs);
 
@@ -22762,7 +22791,7 @@ __esmLocal1181=run;
 
     }
 
-    return S.previous?.call(V,mode)??null;
+    return __forwardProvide(S.previous,V,mode)??null;
 
   }
 __esmLocal1182=provide;
@@ -22806,7 +22835,8 @@ __esmLocal1187=watch;
 
     C.enabled=true;
 
-    if(V.provide!==S.wrapped){S.previous=V.provide;S.wrapped=provide;V.provide=provide;}
+    if(!S.wrapped){S.previous=V.provide;S.wrapped=provide;V.provide=provide;}
+    else if(V.provide===S.previous){V.provide=S.wrapped;}
 
     if(S.timer)__KVPV29.cancel(S.timer);
 
@@ -23300,7 +23330,7 @@ __esmLocal1210=customProbe;
 
    }
 
-   return S.previous?.call(V,mode)??null;
+   return __forwardProvide(S.previous,V,mode)??null;
 
  }
 __esmLocal1211=offer;
@@ -26440,7 +26470,7 @@ __esmLocal1469=exportReport;
 
     enabled: true,
 
-    scanMs: 1000,
+    scanMs: 100,
 
     requireAutoRunning: true,
 
@@ -26600,47 +26630,11 @@ __esmLocal1481=probe;
 
     }
 
-    if (S.pending) {
+    if (S.pending && p.nativeSending) { S.lastReason = 'waiting for server ACK'; return; }
 
-      if (!p.nativeSending) {
+    S.pending = null;
 
-        // Allow a brief delay for the client to apply the new curShowId after TqKA.
-
-        if (!S.pending.ackClearedAt) S.pending.ackClearedAt=now();
-
-        if (now()-S.pending.ackClearedAt < 2500) {
-
-          S.lastReason='ACK arrived; waiting for transformation state';return;
-
-        }
-
-        // Native sendTrans resets upon the TqKA response; no blind retries.
-
-        S.failed++;S.lastResult='ACK observed but no active transformation';
-
-        record('rejected',{energy:p.energy});S.pending=null;S.chargedConsumed=true;
-
-        S.lastReason='server did not confirm transformation (no resend this charge)';
-
-      } else if (now() - S.pending.at > C.ackGraceMs) {
-
-        S.lastReason='waiting for server ACK (timed out; no resend)';
-
-        S.chargedConsumed=true; // Block the same full charge until it falls and refills.
-
-        S.pending=null;
-
-        record('timeout',{energy:p.energy});
-
-      } else S.lastReason='waiting for server ACK';
-
-      return;
-
-    }
-
-    if (['THIEN_QUAN','LINH_LUNG','PHU_VAN'].includes(__getKVPV38()?.status?.()?.kind)) {S.lastReason='basic_and_ma_than_only';return;}
-
-    if (S.chargedConsumed) {S.lastReason='already attempted during this charge';return;}
+    if (W.KVPV_TQ_MA_THAN?.status?.()?.enabled === true) { S.lastReason = 'ma_than_presses_when_full'; return; }
 
     if (!p.nativeReady) {S.lastReason='native Transforming unavailable';return;}
 
@@ -26648,15 +26642,7 @@ __esmLocal1481=probe;
 
     if (p.dead) {S.lastReason='character dead';return;}
 
-    if (C.requireAutoRunning && !p.autoRunning) {S.lastReason='auto paused';return;}
-
     if (C.combatOnly && !p.inCombat) {S.lastReason='not in combat';return;}
-
-    if (now()-S.lastAttempt < C.nativeRejectCooldownMs) {
-
-      S.lastReason='local native cooldown';return;
-
-    }
 
     S.lastAttempt=now();
 
@@ -30218,6 +30204,16 @@ __esmLocal1753=followFloor;
 
     if(!S.enabled||!actorOK())return;
 
+    const eventHold=__getKVPV35()?.hold?.();
+    if(eventHold){
+      S.reason='yield_event_'+(eventHold.key||'');
+      if(eventHold.phase==='opening'&&W.KVPV_FAR_SCOPE?.status?.()?.kind==='LINH_LUNG'&&now()-(S.eventExitAt||0)>=15000){
+        S.eventExitAt=now();S.pending=null;
+        try{_Ba?._$a?._Gr?.ins?.exitDungeon?.();}catch(_){}
+      }
+      return;
+    }
+
     if(!S.startedAt)return;
 
     if(S.pausedUntil){
@@ -31414,6 +31410,8 @@ __esmLocal1806=stop;
 
   const TAG = '[KVPV ASYNC V3.5]';
 
+  if (typeof W.KVPV_MATHAN_SUMMON?.status !== 'function') W.KVPV_MATHAN_SUMMON = { status() { return { enabled: false, running: false, reason: 'Engine chưa vào vòng Ma Thần' }; }, stop() { return this.status(); }, start() { return this.status(); } };
+
   const actor = String(_Ba?._rJ?._O$?.ins?.actorId ?? '');
 
   const daily = __getKVPV21();
@@ -31431,6 +31429,8 @@ __esmLocal1806=stop;
   }
 
   if (__getKVPV2()?.status?.().running) {
+
+    if (typeof W.KVPV_MATHAN_READY?.status === 'function') W.KVPV_MATHAN_SUMMON = W.KVPV_MATHAN_READY;
 
     console.info(TAG, 'Already installed');
 
@@ -31854,7 +31854,7 @@ __esmLocal1841=smResetAfterReview;
 
   const ma={polls:0,requests:0,acks:0,confirmed:0,halted:false,inFlight:false,
 
-    consecutiveReady:0,lastKey:'',reason:'Awaiting server state',lastError:''};
+    consecutiveReady:0,lastKey:'',reason:'Đang kiểm tra trạng thái Ma Thần',lastError:''};
 
   function maSnapshot(){
 
@@ -31894,29 +31894,32 @@ __esmLocal1846=pveCombat;
 
   async function summonJob(sig) {
 
+    if(W.KVPV_MATHAN_SUMMON&&W.KVPV_MATHAN_SUMMON!==maAPI)return;
     if(!valid() || !maCfg.enabled || ma.halted || ma.inFlight) return;
 
     ma.polls++;
 
     const s=maSnapshot();
 
-    if (!s.validClock || !s.selectedMaThan) {ma.reason='Not ready/selected';return;}
+    if(!s.validClock) {ma.reason='Chưa có dữ liệu thời gian server';return;}
 
-    if(!s.ready || _Ba?._rJ?._O$?.ins?.isDead===true) {
+    if(!s.selectedMaThan) {ma.reason='Chưa chọn Ma Thần';return;}
 
-      ma.consecutiveReady=0;ma.reason=s.summoned?'Summoned':'Not ready or dead';return;
+    if(s.summoned) {ma.consecutiveReady=0;ma.reason='Ma Thần đã được triệu hồi';return;}
 
-    }
+    if(s.summoning) {ma.consecutiveReady=0;ma.reason='Ma Thần đang trong thời gian triệu hồi';return;}
+
+    if(!s.ready) {ma.consecutiveReady=0;ma.reason='Chưa đến thời điểm có thể triệu hồi';return;}
 
     if(maCfg.onlyPvECombat&&!pveCombat()) {ma.reason='Waiting PvE target';return;}
 
     const key=s.selectedMaThan+'/'+s.callEndTimer;
 
-    if(ma.lastKey===key) {ma.reason='Cycle already attempted; no duplicate summon';return;}
+    if(ma.lastKey===key) {ma.reason='Chu kỳ này đã gửi yêu cầu, không gửi trùng';return;}
 
     ma.consecutiveReady++;
 
-    if(ma.consecutiveReady<2) {ma.reason='Confirming ready';return;}
+    if(ma.consecutiveReady<2) {ma.reason='Xác nhận trạng thái sẵn sàng';return;}
 
     ma.consecutiveReady=0;ma.inFlight=true;ma.lastKey=key;ma.requests++;
 
@@ -31924,9 +31927,9 @@ __esmLocal1846=pveCombat;
 
     try {
 
-      if(typeof native?.CallBackSpiritEquipShow!=='function')throw Error('Native summon missing');
+      if(typeof native?.CallBackSpiritEquipShow!=='function')throw Error('Không tìm thấy hàm CallBackSpiritEquipShow');
 
-      ma.reason='Waiting 6365 summon ACK';
+      ma.reason='Đang gửi lệnh triệu hồi, chờ server ACK';
 
       await sendAndWait(6365,maCfg.ackTimeoutMs,__captureESMFunction((__esmLocal1848=(()=>native.CallBackSpiritEquipShow())),""),sig);
 
@@ -31940,7 +31943,7 @@ __esmLocal1846=pveCombat;
 
         if(now.summoned || now.summoning || now.callEndTimer!==s.callEndTimer) {
 
-          ma.confirmed++;ma.reason='Server state confirms Ma Than';return;
+          ma.confirmed++;ma.reason='Server đã xác nhận trạng thái Ma Thần';return;
 
         }
 
@@ -31948,15 +31951,15 @@ __esmLocal1846=pveCombat;
 
       }
 
-      ma.reason='ACK received; transformation state unverified (will not resend this cycle)';
+      ma.reason='Đã nhận ACK nhưng chưa xác minh được trạng thái';
 
     } catch(e) {
 
       if(e?.name==='AbortError')throw e;
 
-      ma.halted=true;ma.reason='Summon uncertain: '+reason(e);ma.lastError=ma.reason;
+      ma.halted=true;ma.lastError=reason(e);ma.reason='Yêu cầu chưa xác minh; tự động tạm dừng để tránh gửi trùng';
 
-      console.warn(TAG,ma.reason);
+      console.warn(TAG,ma.lastError);
 
     } finally {ma.inFlight=false;}
 
@@ -32005,6 +32008,8 @@ __esmLocal1851=maResetAfterReview;
     stop:__captureESMFunction((__esmLocal1855=(()=>{maCfg.enabled=false;return maStatus();})),"stop")};
 
   W.KVPV_MATHAN_READY=maAPI;
+
+  W.KVPV_MATHAN_SUMMON=maAPI;
 
 
 
@@ -32268,7 +32273,7 @@ return {version:'3.5 async',...daily.tuVuotStatus?.(),
 
     for(const [name,obj] of [['KVPV_SMELT25',smAPI],['KVPV_MATHAN_READY',maAPI],
 
-      ['KVPV_MAIL_AUTO',mailAPI],['KVPV_TU_VUOT_ASYNC',stageAPI]]) {
+      ['KVPV_MATHAN_SUMMON',maAPI],['KVPV_MAIL_AUTO',mailAPI],['KVPV_TU_VUOT_ASYNC',stageAPI]]) {
 
       if(W[name]===obj)delete W[name];
 
@@ -33979,7 +33984,7 @@ __esmLocal1975=riskHp;
 
         hpPct<=Math.max(c.leavePct,Math.min(c.maxAdaptiveResumePct,strong+c.boss9022RiskBufferPct));
 
-      return {retreat:hpPct<=c.leavePct,predicted:false,forecastRisk:predicted,eta,strong};
+      return {retreat:false,predicted:false,forecastRisk:predicted,eta,strong};
 
     }
 __esmLocal1976=fight;
@@ -36884,7 +36889,7 @@ __esmLocal2127=end;
 
     if(!KITE115CFG.enabled){end('disabled',t);return;}
 
-    if(h.pct<=C.leavePct){end('low HP -> RETREAT',t);enterRetreat(c,h,t);return;}
+    if(false&&h.pct<=C.leavePct){end('low HP -> RETREAT',t);enterRetreat(c,h,t);return;}
 
     if(h.pct<minContinueHp()){end('HP under kite continue threshold ('+minContinueHp()+'%)',t);return;}
 
@@ -38840,7 +38845,7 @@ function v120Step(c,t,h){
 
       leavePct:C.leavePct,bossId:S.bossId});}catch(_){/* optional guard never interrupts fight */}
 
-    if(survival?.retreat===true&&h.pct<=C.leavePct){
+    if(false&&survival?.retreat===true&&h.pct<=C.leavePct){
 
       if(phase==='DODGE')try{finishTqDodge('V12.3 survival retreat');}catch(_){__getKVPV94()?.diagnostics?.record(_);}
 
@@ -38944,7 +38949,7 @@ function v120Step(c,t,h){
 
     // Emergency heal always supersedes an in-progress skill dodge.
 
-    if(h.pct<=C.leavePct){
+    if(false&&h.pct<=C.leavePct){
 
       finishTqDodge('V12 emergency HP -> RETREAT');
 
@@ -38964,7 +38969,7 @@ function v120Step(c,t,h){
 
     // HP recovery always precedes timed combat optimization.
 
-    if(h.pct<=C.leavePct){
+    if(false&&h.pct<=C.leavePct){
 
       S._tq115?.end?.('V12 emergency HP during Kite',t);
 
@@ -39186,6 +39191,12 @@ function tick(){
 
       return;
 
+    }
+
+    if(S.phase==='RETREAT'){
+      leaveRetreat('Bỏ chờ hồi máu');
+      try{S.mover?.stop?.();}catch(_){}
+      return;
     }
 
     // A retreat with lost own movement hooks cannot continue safely.
@@ -39502,7 +39513,7 @@ __esmLocal2258=tick;
 
       S.running=true;S.reason='RUNNING';S.phase='FIGHT';
 
-      if(h.pct<=C.leavePct)enterRetreat(c,h,clock());
+      if(false&&h.pct<=C.leavePct)enterRetreat(c,h,clock());
 
       try{S._tq113?.attach?.(c.boss);}catch(e){console.warn('[TQ113] Optional cast observation failed:',String(e));}
 
@@ -39957,16 +39968,6 @@ __esmLocal2271=scan;
       if(Date.now()-stopSeenAt<RECOVERY_DELAY_MS){
 
         lastMode='recovery-cooldown';lastBlocked='Waiting for stable native Boss selection';return status();
-
-      }
-
-      const health=liveHpPct();
-
-      const minimum=Math.max(45,Number(addon.config?.leavePct||35)+10);
-
-      if(health===null || health<minimum){
-
-        lastMode='recovery-wait-hp';lastBlocked='Live HP below safe restart threshold or unavailable';return status();
 
       }
 

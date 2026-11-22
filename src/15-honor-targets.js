@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Mục tiêu Vinh Dự, scene 42.
+ * Ưu tiên tìm người: selectTar(2,-1), fireGodInfo rồi reqSearchObj(1,id). Reply 5978 thì setPlayerTarget(id, position).
+ * Không có người thì tìm quái. Không mua lượt.
+ */
 
 
 

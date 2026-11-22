@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Diệt Thổ Hào. KVPV_DIET_THO_HAO_AUTO.
+ * Cửa giờ Việt Nam: thứ Ba, năm, bảy, từ phút 1200 đến trước 1230, tức 20:00 đến 20:30.
+ * Vào rqEtScene(2411 hoặc 2412, 1) theo dữ liệu lịch daily đã kiểm. Đã đứng 2411 hoặc 2412 thì không vào lại.
+ * Thiếu rpc thì reason native_entry_missing. Không mua lượt.
+ */
  
 (()=>{'use strict';
 const W=window, actor=String(W.__KVPV_OWN_ACTOR_ID||''),old=W.KVPV_DIET_THO_HAO_AUTO,carry=old?._handoff?.();

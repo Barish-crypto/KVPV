@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Phần tổ đội Chiến Đội Mạnh Nhất.
+ * Scene gốc 82, _T3._E2n.enterScene() vào map 8201,1.
+ * Nút bấm theo UI trận: selectTagetId, bossId, collecting.
+ * Dự đoán, cổ vũ trả phí và worship không tự làm. Đánh người nằm ở đoạn PvP 77 trong 07-skill-system.js.
+ */
 import {getKVPV_DAILY as __getKVPV0,getKVPV_DAILY_CLOCK as __getKVPV1,getKVPV_ENTRY_POLICY as __getKVPV2,getKVPV_EVENT_PRIORITY as __getKVPV3,getKVPV_HITRUN1 as __getKVPV4,getKVPV_STRONGEST_TEAM as __getKVPV5,getKVPV_TQ_SCOPE as __getKVPV6,getKVPV_V1 as __getKVPV7} from '../api.mjs';
 export function call_KVPV_STRONGEST_TEAM_start(...args){const target=globalThis["KVPV_STRONGEST_TEAM"];const fn=globalThis["KVPV_STRONGEST_TEAM"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_STRONGEST_TEAM.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_STRONGEST_TEAM_stop(...args){const target=globalThis["KVPV_STRONGEST_TEAM"];const fn=globalThis["KVPV_STRONGEST_TEAM"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_STRONGEST_TEAM.stop is not available");return Reflect.apply(fn,target,args);}

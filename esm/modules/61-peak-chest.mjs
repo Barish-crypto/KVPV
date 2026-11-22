@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Rương Đỉnh Cao, scene 14 tầng 9. KVPV_PEAK_CHEST.
+ * Chọn NPC gốc, bấm panel nhặt thật, chờ ACK server. Mỗi rương một pending.
+ * Tắt dinhCaoClaimTop của config daily để không nhận trùng bằng đường khác.
+ */
 import {getKVPV_DAILY as __getKVPV0,getKVPV_DAILY_CLOCK as __getKVPV1,getKVPV_PEAK_CHEST as __getKVPV2,getKVPV_V1 as __getKVPV3} from '../api.mjs';
 export function call_KVPV_PEAK_CHEST_sync(...args){const target=globalThis["KVPV_PEAK_CHEST"];const fn=globalThis["KVPV_PEAK_CHEST"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_PEAK_CHEST.sync is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_PEAK_CHEST_stop(...args){const target=globalThis["KVPV_PEAK_CHEST"];const fn=globalThis["KVPV_PEAK_CHEST"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_PEAK_CHEST.stop is not available");return Reflect.apply(fn,target,args);}

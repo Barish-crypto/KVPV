@@ -1,3 +1,10 @@
+/* ===== KVPV SRC =====
+ * Thí luyện hằng ngày. KVPV_DAILY_TRIAL.
+ * Sổ map: 2051/22, 2061/23, 2721/679, 2071/25, 2081/24, 2301/219, 2331/222, 2321/221, 2311/220, 2341/223.
+ * Cổ vũ KNB chỉ được xét trên 2051 và 2061, đúng ngoại lệ trong 00-spending-policy.js.
+ * Poll 1 giây, làm mới sổ 30 giây, timeout vào 25 giây, timeout quét 15 giây. Vào và quét đi qua model _sst._ist và rpc _sst._Cht, có lease cảnh.
+ * paidSweep trong config nội bộ vẫn phải đi qua spending policy trước khi tiêu tiền.
+ */
 
 
 

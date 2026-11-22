@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Thưởng Tiên Duyên cho account đã kết hôn. KVPV_MARRY_REWARDS.
+ * Model và rpc marryFight. Nhận thưởng hạng và thưởng ngày khi gốc báo sẵn.
+ * Không mua thẻ và không mua độ thân mật. Ngày tính theo UTC+7.
+ */
 import {getKVPV_DAILY as __getKVPV0,getKVPV_MARRY_REWARDS as __getKVPV1,getKVPV_V1 as __getKVPV2} from '../api.mjs';
 export function call_KVPV_MARRY_REWARDS_sync(...args){const target=globalThis["KVPV_MARRY_REWARDS"];const fn=globalThis["KVPV_MARRY_REWARDS"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_MARRY_REWARDS.sync is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_MARRY_REWARDS_stop(...args){const target=globalThis["KVPV_MARRY_REWARDS"];const fn=globalThis["KVPV_MARRY_REWARDS"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_MARRY_REWARDS.stop is not available");return Reflect.apply(fn,target,args);}

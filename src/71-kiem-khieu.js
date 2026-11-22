@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Vào và điều khiển phiên Kiếm Khiếu. KVPV_KIEM_KHIEU.
+ * Model _T_t._k_t, rpc _T_t._O3n. Cửa sổ lấy từ getSceneState1, trong map khi scene type 84.
+ * Chỉ đăng ký và vào khi daily đang rảnh, map thường, không nhiệm vụ, không đội, HitRun không chạy, và không có chủ lease.
+ * Mỗi cửa sổ server một lần, ghi localStorage kvpv.kiem-khieu.v1.<actor>. Đánh trong map nằm ở đoạn 71-kiem-khieu-basic trong 07-skill-system.js.
+ */
 
  
 

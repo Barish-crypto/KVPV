@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Bản hỗ trợ Pháp Bảo cũ. KVPV_FABAO_FAST.
+ * Đọc getAmuletRefineQuaArr theo 4 nhóm, cấp getFaBaoLv, max getMaxLvById, mảnh và chi phí từ config, số lượng túi getItemCountById.
+ * Nâng nhanh theo chấm đỏ 14 đã chuyển sang runFaBaoQuick trong 01-red-dot-module.js, RPC TXio [0].
+ * File này không được gửi trùng với handler chấm đỏ. Không mua mảnh.
+ */
 
 
 

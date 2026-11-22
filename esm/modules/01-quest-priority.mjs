@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Khi nhiệm vụ lên cấp đang chạy thì tạm dừng việc phụ.
+ * Đọc taskInfo từ _Ba._zIt._FIt và tên từ getTaskCfgById. state, name, action dùng để biết nhiệm vụ chính còn mở.
+ * Tạm dừng side work. Không ghi đè enableVinhDu và enableDaoTri, để lịch khung giờ của hai việc đó vẫn chen được khi tới giờ.
+ * Hết nhiệm vụ lên cấp thì trả lại cài đặt đã lưu.
+ */
 import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_CONFIRM_POPUPS as __getKVPV1,getKVPV_DAILY as __getKVPV2,getKVPV_ENTRY_POLICY as __getKVPV3,getKVPV_EVENT_PRIORITY as __getKVPV4,getKVPV_HITRUN1 as __getKVPV5,getKVPV_QUEST_PRIORITY as __getKVPV6,getKVPV_REBORN_GOALS as __getKVPV7,getKVPV_RED_DOT_MODULE as __getKVPV8,getKVPV_TIENVI_GOALS as __getKVPV9,getKVPV_UPGRADES as __getKVPV10,getKVPV_V1 as __getKVPV11,getKVPV_V866 as __getKVPV12} from '../api.mjs';
 export function call_KVPV_QUEST_PRIORITY_start(...args){const target=globalThis["KVPV_QUEST_PRIORITY"];const fn=globalThis["KVPV_QUEST_PRIORITY"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_QUEST_PRIORITY.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_QUEST_PRIORITY_stop(...args){const target=globalThis["KVPV_QUEST_PRIORITY"];const fn=globalThis["KVPV_QUEST_PRIORITY"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_QUEST_PRIORITY.stop is not available");return Reflect.apply(fn,target,args);}

@@ -1,3 +1,11 @@
+/* ===== KVPV SRC =====
+ * Theo lịch sự kiện và chỉ nhận thưởng đã xác minh.
+ * Hành động gốc đã kiểm, đi qua hàng V8:
+ *   Hộ tống: escortFairy / getFairyAward. Tự bắt đầu hộ tống vẫn tắt cho đến khi người chơi xác nhận phí trên account.
+ *   Thuyền rồng hạng cũ: GetDragonBoatRandAward.
+ *   Công thành: rqEtScene(3101/3102), chỉ khi trạng thái sự kiện server cho vào.
+ * Sự kiện còn lại chỉ để lịch và chẩn đoán cho đến khi có lệnh gốc đã kiểm. Không đoán opcode, không replay mù, không tiêu phí.
+ */
 import {getKVPV_DAILY as __getKVPV0,getKVPV_DAILY_CLOCK as __getKVPV1,getKVPV_EVENTS13 as __getKVPV2,getKVPV_EVENTS24 as __getKVPV3,getKVPV_EVENTS25 as __getKVPV4,getKVPV_UPGRADES as __getKVPV5,getKVPV_V1 as __getKVPV6,getKVPV_V8 as __getKVPV7} from '../api.mjs';
 export function call_KVPV_EVENTS13_start(...args){const target=globalThis["KVPV_EVENTS13"];const fn=globalThis["KVPV_EVENTS13"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_EVENTS13.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_EVENTS13_stop(...args){const target=globalThis["KVPV_EVENTS13"];const fn=globalThis["KVPV_EVENTS13"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_EVENTS13.stop is not available");return Reflect.apply(fn,target,args);}

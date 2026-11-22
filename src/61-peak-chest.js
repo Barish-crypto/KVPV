@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Rương Đỉnh Cao, scene 14 tầng 9. KVPV_PEAK_CHEST.
+ * Chọn NPC gốc, bấm panel nhặt thật, chờ ACK server. Mỗi rương một pending.
+ * Tắt dinhCaoClaimTop của config daily để không nhận trùng bằng đường khác.
+ */
 
 /* Peak scene14 floor9: native NPC selection -> real gather panel click -> server ACK. */
 

@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Tu La Lôi Đài. KVPV_TULA_PVP.
+ * Chỉ scene 58 hoặc 61 và chỉ boss mà game đã chọn. Không đánh người bằng bộ này.
+ * Skill thường 8001-8005 và tuyệt học 1001-1008 theo luật riêng của Tu La, poll 16 ms, đuổi tối đa 2000, dừng cách 180.
+ * Không copy bộ hỏi 100 ms của map PvE. PvP giữ người gửi của chính nó.
+ */
 /* Tu La Loi Dai: native Tian Quan skills and boss-only approach.
  * Use only a native-selected boss target in valid scene 58/61.
  */

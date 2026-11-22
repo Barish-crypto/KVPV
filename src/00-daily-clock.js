@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Mốc ngày hoạt động của server cho hạn mức hằng ngày.
+ * Ngày logic bắt đầu 05:00 Asia/Saigon. OFFSET = 2 giờ so với UTC để key() cắt ngày đúng lúc 05:00.
+ * nextResetAt() là mốc reset kế tiếp. Lịch sự kiện theo giờ tường vẫn giữ ngày lịch thật, không bị cắt theo mốc 05:00.
+ */
 
 /* Logical activity day begins at 05:00 Asia/Saigon (UTC+7).
  * Calendar event schedules keep their actual wall-clock dates. */

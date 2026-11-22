@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Bấm nút Dùng trên popup dùng vật phẩm gốc khi popup đang hiện và nút label là "dung".
+ * Hook _Rst của model _aJ._hJ để biết popup vừa mở, rồi gọi popup._M_0() một lần cho khóa id/uid/count.
+ * Bỏ qua khi popup xác nhận đang ưu tiên, vật phẩm không còn trong túi, hoặc nút disabled/gray.
+ * Một khóa đã gửi thì không gửi lại. Request không được tính là server đã tiêu vật phẩm. Poll trạng thái 50 ms.
+ */
 
 
 

@@ -51,8 +51,8 @@ Combat không có lệnh chọn combo riêng trong bản này. Dùng trạng th�
 Sửa `esm/modules/*.mjs`, `esm/index.mjs`, `esm/api.mjs`, `esm/manifest.json`, `runtime-v1.js` hoặc `rust-core/`; chạy `npm run build` để tạo FULL, bản vá, Edge core và manifest. Build kiểm tra bundle JavaScript và hash artifact. `rust-toolchain.toml` tự chọn target `wasm32-unknown-unknown`.
 Build tạo FULL, bản vá, Edge core và MANIFEST.json chứa SHA-256. Android/Windows app không thuộc target hiện tại và không được build trong pipeline này.
 Tốc độ di chuyển client-side x99 được bật toàn bản đồ; đây chỉ là chỉnh thuộc tính tốc độ tại client, server có thể không chấp nhận. Có thể kiểm tra bằng `KVPV_EXPERIMENTAL_BOOST.status()` và dừng/khôi phục bằng `KVPV_EXPERIMENTAL_BOOST.stop()`.
-`embeddedModules` trong manifest liệt kê các module được khởi tạo tự động; `modules` là catalog ESM đầy đủ. Bundle có thể chứa mã module không tự khởi tạo để giữ API và khả năng điều khiển module.
-`esm/` là nguồn JavaScript chính: các module ESM được chỉnh sửa trực tiếp, còn `esm/index.mjs` và `esm/manifest.json` khai báo thứ tự khởi tạo và catalog. Danh sách `initializedModules` cũng là thứ tự ưu tiên khởi động theo nhóm: an toàn/chính sách, core/map, red-dot/nhiệm vụ, combat, daily/phần thưởng, tiện ích, rồi PvP. `esm/index.mjs` phải giữ chính xác cùng thứ tự gọi initializer. `build.cjs` bundle entry này thành `KVPV_V1_FULL.js`, `KVPV_V1_ESM.js` cho Edge addon và bản vá live; không tái tạo ESM từ `src/`. Thư mục `src/` được giữ làm bản lưu tương thích cũ, không thuộc pipeline build/watch. ESM cung cấp `moduleApis`, `moduleFunctions`, các hàm truy cập `getKVPV_*()` dạng live và `moduleInitializers` để điều khiển module qua Windows app.
+`embeddedModules` trong manifest liệt kê các module bootstrap; `modules` là catalog ESM đầy đủ. `KVPV_V1_FULL.js` áp dụng profile mặc định bật tất cả module chọn lọc; Edge vẫn dùng profile riêng của từng nhân vật khi có cấu hình. Bundle profile có thể chứa mã module không khởi tạo để giữ API và khả năng điều khiển module.
+`esm/` là nguồn JavaScript chính: các module ESM được chỉnh sửa trực tiếp, còn `esm/index.mjs` và `esm/manifest.json` khai báo thứ tự khởi tạo và catalog. Danh sách `initializedModules` cũng là thứ tự ưu tiên khởi động theo nhóm: an toàn/chính sách, core/map, red-dot/nhiệm vụ, combat, daily/phần thưởng, tiện ích, rồi PvP. `esm/index.mjs` phải giữ chính xác cùng thứ tự gọi initializer. `build.cjs` bundle entry này thành `KVPV_V1_FULL.js`, bản ESM tương thích `KVPV_V1_ESM.js` và bản vá live. Edge addon xác minh hash trong `MANIFEST.json` rồi nạp `KVPV_V1_FULL.js`; các bundle theo nhân vật cũng được tạo từ FULL. Không tái tạo ESM từ `src/`. Thư mục `src/` được giữ làm bản lưu tương thích cũ, không thuộc pipeline build/watch.
 Phần Rust/WASM được nhúng vào FULL; JS bridge tiếp tục đọc API game và giữ nguyên giao diện tích hợp Edge. Rust core xử lý readiness, policy nhịp polling của account và phép tính hình học/điều kiện máu đầy cho hồi phục Boss; cấu hình ms, đọc trạng thái DOM và API game vẫn ở JavaScript.
 
 - Các module skill, combat, sự kiện và PvP nằm riêng trong `esm/modules/`; thêm module cần cập nhật `esm/index.mjs` và `esm/manifest.json`.
@@ -178,6 +178,10 @@ KVPV_LINHLUNG_TH.stop()
 
 `stop()` dừng vượt liên tiếp và tắt hỗ trợ Tuyệt Học cho tháp; gọi `start()` để bật lại. Cập nhật FULL dùng được ngay trên Snippet, giữ nguyên lõi vượt tầng đang có; chưa xác nhận thực tế máy chủ chấp nhận Tuyệt Học của mọi tầng ở 302.
 
+## Biến thân và Ma Thần Nộ trên mọi map
+
+Mọi map có thể dùng biến thân Ma Thần khi nhân vật đang hoạt động, có Boss type-1 hợp lệ, dạng biến thân sở hữu và đủ nộ miễn phí. Tạm dừng khi có thao tác thủ công hoặc ưu tiên sự kiện; mỗi lần đầy nộ chỉ gửi một yêu cầu native, không mua nộ hoặc dùng KNB. Khi đã biến thân, dùng skill từ model biến thân native hiện tại qua selector, cooldown và kiểm tra tầm đánh của game. Linh Lung, Phù Văn và Thiên Quan vẫn giữ vòng đứng 310; các map khác tiếp tục theo quyền sở hữu và giới hạn tầm native của controller tương ứng.
+
 # Sửa cảnh báo và giảm lãng phí chiêu trong vòng tháp 30 giây
 
 - Khi RANGE nhận quyền, dừng hẳn `BOSSPOS38` và watchdog cũ trước khi cài hook. Không chỉ tắt cờ enable để watchdog tiếp tục báo nhầm `isValidRange overridden`.
@@ -196,7 +200,7 @@ Trong chính lượt burst này, bộ điều khiển bỏ bước chờ animati
 
 - Thiên Quan vẫn nhường HitRun ở 35% và đợi đủ 100%; Linh Lung không dùng chu kỳ này.
 - Tối thiểu 1 giây giữa các lượt thử. Chờ kết quả hoặc hết hạn 3,5 giây riêng cho từng ID chiêu; chiêu khác đã sẵn sàng vẫn được tung, không bị chặn bởi một buff chưa có hit.
-- Khi biến thân, bộ bốn chiêu biến thân giữ cách chạy hiện có, không ép thành tám chiêu Tuyệt Học.
+- Khi biến thân, dùng skill biến thân từ model native hiện tại; không ép chúng thành tám chiêu Tuyệt Học.
 - Mỗi báo cáo giữ tối đa 30 nhóm trong `burst.batches`: `attempted` là lời gọi client, `confirmed` là chiêu có cặp sát thương khớp, `matchedDamage` là sát thương đã ghép. Buff có thể không tạo hit trực tiếp.
 
 ```js

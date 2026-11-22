@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Nhịp đánh Thí Luyện Đường, scene 41. KVPV_ROAD_CADENCE.
+ * Đo cast, hit và hồi của đòn gốc, rồi ưu tiên skill thường đã chứng minh ra damage.
+ * Không cưỡng bức animation và không bỏ qua hồi chiêu gốc. basicPriority mặc định bật.
+ */
 
 /* Road Trial scene41: measure native cast/hit/recovery, prefer a proven basic only. */
 

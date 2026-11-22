@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Điểm danh chuỗi ngày. KVPV_LOGIN_STREAK.
+ * Model sea_contue_login _k1, rpc _IY._WRt. Mốc nào gốc báo sẵn thì nhận một mốc, chờ state 2.
+ * Không nhận mốc chưa tới và không mua bù ngày.
+ */
 import {getKVPV_DAILY as __getKVPV0,getKVPV_LOGIN_STREAK as __getKVPV1,getKVPV_V1 as __getKVPV2} from '../api.mjs';
 export function call_KVPV_LOGIN_STREAK_sync(...args){const target=globalThis["KVPV_LOGIN_STREAK"];const fn=globalThis["KVPV_LOGIN_STREAK"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_LOGIN_STREAK.sync is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_LOGIN_STREAK_stop(...args){const target=globalThis["KVPV_LOGIN_STREAK"];const fn=globalThis["KVPV_LOGIN_STREAK"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_LOGIN_STREAK.stop is not available");return Reflect.apply(fn,target,args);}

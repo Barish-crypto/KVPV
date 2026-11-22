@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Giữ vật phẩm không được phép tiêu.
+ * Hàng nâng cấp gốc của game giữ danh sách được duyệt. Sender cũ của ngoại hình và đá nuôi bị tắt để controller cũ không gọi lại.
+ * Chạy theo actor đang đăng nhập. Halt hoặc đổi nhân vật thì dừng.
+ * Không mua thêm và không tự nâng các mục bị loại.
+ */
 /* Upgrade policy: the native progression queue owns the approved upgrade list.
  * Legacy broad senders stay disabled so excluded appearance and feed-stone
  * categories cannot be restarted through older controllers.

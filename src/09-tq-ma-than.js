@@ -1,3 +1,10 @@
+/* ===== KVPV SRC =====
+ * Ma Thần trong Thiên Quan. KVPV_TQ_MA_THAN.
+ * Chỉ chạy khi FAR_SCOPE.kind là THIEN_QUAN và TH300 đang chạy.
+ * Boss loại 1 đủ điều kiện: actor đúng, đang sở hữu dạng, nộ miễn phí đầy. Gọi Transforming() một lần mỗi lần nạp.
+ * Nhường khi người chơi đang thao tác hoặc sự kiện ưu tiên hơn. Không tiêu KNB và không mua nộ.
+ * Skill lúc đã biến nằm ở đoạn 13-transform-skills trong 07-skill-system.js.
+ */
 /* Tian Quan: trigger owned Ma Than transformation once per free full-rage charge. No skill acceleration or purchase. */
 (() => {
     'use strict';

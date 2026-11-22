@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Ghi nhận skill nhân vật vừa thả.
+ * Đọc tín hiệu cast gốc, gồm 1039 của chính actor, map, và lịch sử skill có giới hạn.
+ * Không đổi thứ tự chọn skill, không sửa hồi chiêu, không trở thành người gửi đòn thứ hai.
+ * PvP và controller từng map vẫn giữ quyền gửi.
+ */
 import {getKVPV_SKILL_ASYNC_OBSERVER as __getKVPV0,getKVPV_V1 as __getKVPV1} from '../api.mjs';
 export function call_KVPV_SKILL_ASYNC_OBSERVER_scan(...args){const target=globalThis["KVPV_SKILL_ASYNC_OBSERVER"];const fn=globalThis["KVPV_SKILL_ASYNC_OBSERVER"]?.["scan"];if(typeof fn!=='function')throw Error("KVPV_SKILL_ASYNC_OBSERVER.scan is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_SKILL_ASYNC_OBSERVER_start(...args){const target=globalThis["KVPV_SKILL_ASYNC_OBSERVER"];const fn=globalThis["KVPV_SKILL_ASYNC_OBSERVER"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_SKILL_ASYNC_OBSERVER.start is not available");return Reflect.apply(fn,target,args);}

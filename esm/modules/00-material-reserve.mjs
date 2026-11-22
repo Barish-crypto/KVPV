@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Giữ vật phẩm không được phép tiêu.
+ * Hàng nâng cấp gốc của game giữ danh sách được duyệt. Sender cũ của ngoại hình và đá nuôi bị tắt để controller cũ không gọi lại.
+ * Chạy theo actor đang đăng nhập. Halt hoặc đổi nhân vật thì dừng.
+ * Không mua thêm và không tự nâng các mục bị loại.
+ */
 import {getKVPV_BG_RESOURCES as __getKVPV0,getKVPV_FABAO_FAST as __getKVPV1,getKVPV_MATERIAL_RESERVE as __getKVPV2,getKVPV_SOUL_STONE_FAST as __getKVPV3,getKVPV_UPGRADES as __getKVPV4,getKVPV_V1 as __getKVPV5,getKVPV_V875 as __getKVPV6,getKVPV_V877 as __getKVPV7,getKVPV_V880 as __getKVPV8} from '../api.mjs';
 export function call_KVPV_MATERIAL_RESERVE_apply(...args){const target=globalThis["KVPV_MATERIAL_RESERVE"];const fn=globalThis["KVPV_MATERIAL_RESERVE"]?.["apply"];if(typeof fn!=='function')throw Error("KVPV_MATERIAL_RESERVE.apply is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_MATERIAL_RESERVE_start(...args){const target=globalThis["KVPV_MATERIAL_RESERVE"];const fn=globalThis["KVPV_MATERIAL_RESERVE"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_MATERIAL_RESERVE.start is not available");return Reflect.apply(fn,target,args);}

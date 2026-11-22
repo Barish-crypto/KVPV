@@ -1,3 +1,11 @@
+/* ===== KVPV SRC =====
+ * Bật và tắt kiểu đánh theo map. KVPV_MODE.
+ * Vào map xa thì start bộ đánh. Ra map thì trả về mặc định và syncMap.
+ * armTianQuan() gọi watchMap(BOSS_TH300_SCAN) rồi syncMap. Phù Văn gọi hàm này lúc khởi tạo.
+ * Thiếu HitRun, actor chết, thiếu RANGE281 hoặc TH300 thì ghi START-BLOCKED và trả status lỗi, không ném ra ngoài làm gãy cả bundle.
+ * Chỉ dựng lại HitRun ở nhánh không phải tháp Linh Lung, Phù Văn, Trụ Tiên và không phải tqNoHeal. Thiếu HitRun ở nhánh đó thành lỗi trong try, mode OFF.
+ * Khi sự kiện opening và scope là LINH_LUNG hoặc PHU_VAN thì dừng owner combat tháp. Không tắt TH300 trên mọi map thường chỉ vì có sự kiện đang mở.
+ */
 import {getKVPV_BASIC10 as __getKVPV0,getKVPV_EXPERIMENTAL_BOOST as __getKVPV1,getKVPV_FAR_SCOPE as __getKVPV2,getKVPV_HITRUN1 as __getKVPV3,getKVPV_HITRUN_AUTO as __getKVPV4,getKVPV_MODE as __getKVPV5,getKVPV_RANGE281 as __getKVPV6,getKVPV_TH300 as __getKVPV7,getKVPV_TH_FAR as __getKVPV8,getKVPV_TQ_POSITION_ONLY as __getKVPV9,getKVPV_TQ_SCOPE as __getKVPV10,getKVPV_TRUTIEN_PVP as __getKVPV11,getKVPV_V1 as __getKVPV12} from '../api.mjs';
 import {call_KVPV_FAR_SCOPE_eligible as __callKVPV0} from "./00-far-scope.mjs";
 import {call_KVPV_FAR_SCOPE_eligible as __callKVPV1} from "./00-far-scope.mjs";
@@ -120,14 +128,18 @@ __esmLocal4=releaseEntryMove;
 
       const target=me?.getComponent?.(W._d?._Yct?._Het)?.target,hp=me?.property?.get?.('hp');
 
-      const a=me?.property?.get?.('position'),b=target?.property?.get?.('position'),entryGoal=tqDistance();
+      const expeditionBoss=scope?.kind==='EXPEDITION'&&__getKVPV2()?.expeditionFinalBoss?.(target)===true;
+      const castDistance=expeditionBoss?Number(__getKVPV2()?.expeditionCastDistance?.(target)):NaN;
+      const a=me?.property?.get?.('position'),b=target?.property?.get?.('position'),entryGoal=expeditionBoss?castDistance:tqDistance();
 
-      if(scopedMode&&valid()&&scope?.inside&&scope.kind==='THIEN_QUAN'&&__getKVPV7()?.basicRangeProbeGoal?.()==null&&
+      const tianQuanRing=scope?.kind==='THIEN_QUAN'&&__getKVPV7()?.basicRangeProbeGoal?.()==null&&
+        (tqNoHeal()||!hr?.running||hr.phase==='FIGHT');
+      const closeLimit=expeditionBoss?entryGoal-2:Math.max(280,entryGoal-2);
+      if(scopedMode&&valid()&&scope?.inside&&(tianQuanRing||expeditionBoss)&&
 
         Array.isArray(hp)&&Number(hp[1])>0&&Number(hp[0])>0&&
-        (tqNoHeal()||(!hr?.running||hr.phase==='FIGHT')&&Number(hp[0])/Number(hp[1])*100>35)&&
 
-        __getKVPV2()?.eligible?.(target)&&a&&b&&Number.isFinite(x)&&Number.isFinite(y)&&Math.hypot(x-b.x,y-b.y)<Math.max(280,entryGoal-2)){
+        (expeditionBoss||__getKVPV2()?.eligible?.(target))&&Number.isFinite(entryGoal)&&entryGoal>0&&a&&b&&Number.isFinite(x)&&Number.isFinite(y)&&Math.hypot(x-b.x,y-b.y)<closeLimit){
 
         const d=Math.hypot(a.x-b.x,a.y-b.y);
 
@@ -285,6 +297,14 @@ __esmLocal8=syncTianQuanBoss;
     guardEntryMove();
 
     const scope=__getKVPV2()?.status?.();
+    const eventHold=W.KVPV_EVENT_PRIORITY?.hold?.();
+    if(eventHold?.phase==='opening'&&['LINH_LUNG','PHU_VAN'].includes(scope?.kind)){
+      if(S.mode!==MODE.OFF||__getKVPV7()?.status?.(false)?.running){
+        stopOwners('Sự kiện đang mở, nhường Linh Lung/Phù Văn');
+        S.mode=MODE.OFF;towerAttempt=null;
+      }
+      S.reason='event_priority_over_tower';return;
+    }
     // TH300 SCAN is the active skill sender. Its restored mixed profile is
     // configured at activation, not overwritten on every map poll.
     // In particular, forcing basic 8005 alone at distance 310 can leave the
@@ -350,7 +370,7 @@ __esmLocal8=syncTianQuanBoss;
 
       if(z.long?.running!==true||(!tower&&z.auto?.enabled===false&&z.auto?.lastMode==='session-unavailable'&&!z.boss?.running)){
 
-        log('AUTO-RESUME','Khôi phục bộ đánh trong map sau khi gián đoạn');start(scopedMode);return;
+        log('AUTO-RESUME','Khôi phục bộ đánh trong map sau khi gián đoạn');try{start(scopedMode);}catch(e){S.lastError=String(e?.message||e);S.reason=S.lastError;}return;
 
       }
 
@@ -368,13 +388,13 @@ __esmLocal8=syncTianQuanBoss;
 
       if(evidence?.running&&(evidence.confirmedSkills??evidence.confirmedOver300??[]).length===0){
 
-        log('RESCAN','Boss hiện tại chưa có chiêu xác nhận');start(MODE.BOSS_TH300_SCAN);return;
+        log('RESCAN','Boss hiện tại chưa có chiêu xác nhận');try{start(MODE.BOSS_TH300_SCAN);}catch(e){S.lastError=String(e?.message||e);S.reason=S.lastError;}return;
 
       }
 
     }
 
-    if(S.mode===MODE.OFF&&W._Ba?._rJ?._O$?.ins?.isDead!==true)start(scopedMode);
+    if(S.mode===MODE.OFF&&W._Ba?._rJ?._O$?.ins?.isDead!==true){try{start(scopedMode);}catch(e){S.lastError=String(e?.message||e);S.reason=S.lastError;}}
 
     if(S.mode!==MODE.OFF){syncTowerBoss();syncTianQuanBoss();}
 
@@ -569,27 +589,28 @@ __esmLocal20=stop;
 
   
 
+  function failStart(message){
+    S.errors++;S.lastError=message;S.reason=message;log('START-BLOCKED',message);
+    try{return status(false);}catch(_){return {mode:S.mode,reason:S.reason,lastError:S.lastError};}
+  }
+
   function start(modeName){
 
-    let target=choose(modeName);
+    let target;try{target=choose(modeName);}catch(e){return failStart(String(e?.message||e));}
 
     if(target===MODE.OFF)return stop();
 
-    if(W._Ba?._rJ?._O$?.ins?.isDead===true)throw Error('Nhân vật đã chết; hồi sinh rồi START lại');
+    if(W._Ba?._rJ?._O$?.ins?.isDead===true)return failStart('Nhân vật đã chết; hồi sinh rồi START lại');
 
-    if(!valid())throw Error('Sai game-frame hoặc nhân vật chưa sẵn sàng');
-
-    if(!__getKVPV4() || !__getKVPV3())
-
-      throw Error('Thiếu module combat trong V1');
+    if(!valid())return failStart('Sai game-frame hoặc nhân vật chưa sẵn sàng');
 
     if(target===MODE.BOSS_TH && (!__getKVPV6()?.enable||!__getKVPV6()?.setTrialRange))
 
-      throw Error('Thiếu RANGE281 cho mode Tuyệt Học thử nghiệm');
+      return failStart('Thiếu RANGE281 cho mode Tuyệt Học thử nghiệm');
 
-    if(target===MODE.BOSS_TH && !__getKVPV8()?.start)throw Error('Thiếu TUYET HOC FAR');
+    if(target===MODE.BOSS_TH && !__getKVPV8()?.start)return failStart('Thiếu TUYET HOC FAR');
 
-    if(([MODE.BOSS_TH300,MODE.BOSS_TH300_SCAN].includes(target)) && !__getKVPV7()?.start)throw Error('Thiếu bộ điều khiển TH300');
+    if(([MODE.BOSS_TH300,MODE.BOSS_TH300_SCAN].includes(target)) && !__getKVPV7()?.start)return failStart('Thiếu bộ điều khiển TH300');
 
     if(target===MODE.BOSS_TH300){
 
@@ -658,7 +679,8 @@ __esmLocal20=stop;
         if(['LINH_LUNG','PHU_VAN','TRU_TIEN'].includes(__getKVPV2()?.status?.().kind)){syncTowerBoss();}
 
         else if(tqNoHeal())stopTqHealing('TQ 310 distance only');
-        else{__callKVPV11();const ar=__callKVPV12(false);
+        else{if(!__getKVPV4()||!__getKVPV3())throw Error('Thiếu module combat trong V1');
+          __callKVPV11();const ar=__callKVPV12(false);
 
           if(ar?.enabled!==true)throw Error('Boss auto-arm chưa bật');}
 

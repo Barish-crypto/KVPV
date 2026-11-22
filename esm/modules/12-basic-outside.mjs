@@ -1,3 +1,12 @@
+/* ===== KVPV SRC =====
+ * Đánh map treo và đường lộ.
+ * Map treo là map thường AFK, chấm đỏ 57 chỉ nhận thưởng treo máy, không phải một phó bản riêng. normalMapClear khi scene thường, không nhiệm vụ, không hold sự kiện, không ưu tiên đội boss, daily rảnh.
+ * approachNormalMap đi tới điểm trên vòng 310, không chạy tới chân quái. |d-310|<=5 hoặc d<1 thì trả false để nhánh cast chạy.
+ * Đã ở trong vòng mà mover còn chạy thì stop, rồi khi đã đứng và đủ 800 ms thì bước ra 310.
+ * Cast gọi combat.combat(id) rồi KVPV_GAP_SKILL_RETREAT. Hook _f7t chỉ gọi sweep khi isValidRange. selectSkill của tick bị thay bằng KVPV_MAP_SKILL_SWEEP khi ở ngoài và trong tầm.
+ * castGap 100 ms. Khối cưỡng bức cooldown và animation giữ nguyên dạng false && để không bao giờ chạy.
+ * Sau skill nhảy hoặc lao thật, không hỏi skill mới cho đến khi đứng lại trên vòng 310.
+ */
 import {getKVPV_ACCOUNT_POLICY as __getKVPV0,getKVPV_BASIC10 as __getKVPV1,getKVPV_BEAST_ISLAND as __getKVPV2,getKVPV_BOSS_TEAM as __getKVPV3,getKVPV_DAILY as __getKVPV4,getKVPV_EIGHT_CHEST as __getKVPV5,getKVPV_EVENT_PRIORITY as __getKVPV6,getKVPV_FAR_SCOPE as __getKVPV7,getKVPV_PEAK_CHEST as __getKVPV8,getKVPV_ROAD_CADENCE as __getKVPV9,getKVPV_TERRITORY_LOOT as __getKVPV10,getKVPV_TH300 as __getKVPV11,getKVPV_TQ_SCOPE as __getKVPV12,getKVPV_TRANSFORM10 as __getKVPV13,getKVPV_V1 as __getKVPV14} from '../api.mjs';
 import {call_KVPV_TRANSFORM10_select as __callKVPV0} from "./13-transform-skills.mjs";
 export function estimateRecentDamage(recent,lifetimeMean){
@@ -184,9 +193,9 @@ export function initialize(){
 
   const actor=String(W.__KVPV_OWN_ACTOR_ID||'');
 
-  const S={enabled:true,timer:null,timerMs:16,rapidPoll:false,hooks:[],role:null,lastCast:-Infinity,attempts:0,blocked:0,reason:'starting',lastError:'',prefer:'basic',cursor:0,basicCursor:0,basicReady:new Map(),targetSearches:0,normalMapSearches:0,lastNormalMapSearch:-Infinity,lastNormalApproach:-Infinity,normalMapMoves:0,basicAttempts:0,tuyetHocAttempts:0,forceActive:false,forceCombat:null,forceTarget:null,forceScene:null,forceCooldownReads:0,forceAnimationReads:0,forceAnimationPatched:0,hongHoangStage:null};
+  const S={enabled:true,timer:null,timerMs:16,rapidPoll:false,hooks:[],role:null,lastCast:-Infinity,attempts:0,blocked:0,reason:'starting',lastError:'',prefer:'basic',cursor:0,basicCursor:0,basicReady:new Map(),sweep:{cursor:0,basicCursor:0,weave:false,lastAt:-Infinity,pending:null},targetSearches:0,normalMapSearches:0,lastNormalMapSearch:-Infinity,lastNormalApproach:-Infinity,normalMapMoves:0,basicAttempts:0,tuyetHocAttempts:0,forceActive:false,forceCombat:null,forceTarget:null,forceScene:null,forceCooldownReads:0,forceAnimationReads:0,forceAnimationPatched:0,hongHoangStage:null};
 
-  const basic=__captureESMFunction((__esmLocal2=(id=>Number.isSafeInteger(Number(id))&&Number(id)>=8001&&Number(id)<=8009)),"basic");
+  const basic=__captureESMFunction((__esmLocal2=(id=>Number.isSafeInteger(Number(id))&&Number(id)>=8001&&Number(id)<=8005)),"basic");
 
   const tuyetHoc=__captureESMFunction((__esmLocal3=(id=>Number.isSafeInteger(Number(id))&&Number(id)>=1001&&Number(id)<=1008)),"tuyetHoc");
 
@@ -207,7 +216,7 @@ export function initialize(){
   const road=__captureESMFunction((__esmLocal10=(()=>sceneType()===41&&W._Ba?._cm?._q3t?.ins?.getHasTeamByType?.(1)===true)),"road");
 
   const roadForce=__captureESMFunction((__esmLocal11=(()=>road()&&skillPriority==='basic_force_default'&&__getKVPV9()?.enabled===true&&__getKVPV9()?.combatMode!=='basic8001')),"roadForce");
-  const castGap=__captureESMFunction((__esmLocal12=(()=>skillPriority==='basic_force_default'?1:200)),"castGap");
+  const castGap=__captureESMFunction((__esmLocal12=(()=>100)),"castGap");
   // Poll faster only for an actionable target, never multiply native cast calls.
   const pollInterval=__captureESMFunction((__esmLocal13=(()=>road()&&!roadForce()?100:S.rapidPoll?(skillPriority==='basic_force_default'?1:4):Math.max(16,Number(__getKVPV0()?.pollingGap?.()??0)||0))),"pollInterval");
 
@@ -247,12 +256,7 @@ __esmLocal22=releaseRoadSelector;
 
     if(descriptor?.configurable===false)return;
 
-    const fn=__captureESMFunction((__esmLocal24=(function(active,common,mode,...rest){if(!road()||!owner()||__getKVPV9()?.enabled===false)return native.call(this,active,common,mode,...rest);if(roadWait()>0&&Date.now()-lastRoadCast<roadWait())return -1;if(__getKVPV9()?.combatMode!=='basic8001'){
-      const plan=__getKVPV9()?.planNativeSelection?.(active,common,mode);
-      if(plan?.rows?.length){const picked=Number(native.call(this,plan.rows,[],mode,...rest));
-        if(Number.isSafeInteger(picked)&&picked>0)return picked;}
-      return native.call(this,active,common,mode,...rest);
-    }if(mode!==1)return -1;return native.call(this,(active??[]).filter(__captureESMFunction((__esmLocal25=(r=>Number(r?.[0])===8001)),"")),(common??[]).filter(__captureESMFunction((__esmLocal26=(r=>Number(r?.[0])===8001)),"")),mode,...rest);})),"fn");
+    const fn=__captureESMFunction((__esmLocal24=(function(active,common,mode,...rest){if(!road()||!owner()||__getKVPV9()?.enabled===false)return native.call(this,active,common,mode,...rest);if(roadWait()>0&&Date.now()-lastRoadCast<roadWait())return -1;if(mode!==1&&!(mode===2&&__getKVPV13()?.status?.()?.enabled===true&&__getKVPV13()?.transformed?.()))return -1;const id=Number(W.KVPV_MAP_SKILL_SWEEP?.(this,S.sweep,native)??-1);return id>0?id:-1;})),"fn");
 
     Object.defineProperty(selector,'_f7t',{value:fn,writable:true,configurable:true});roadSelector={obj:selector,fn,descriptor};
 
@@ -290,13 +294,16 @@ __esmLocal30=approachRoad;
 
 
   function approachNormalMap(role,combat){
-    if(!normalMapClear()||combat?.isValidTarget?.()!==true||combat?.isValidRange?.()!==false||
+    if(!normalMapClear()||combat?.isValidTarget?.()!==true||
        Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)||W._Ba?._rJ?._O$?.ins?.isDead===true)return false;
-    const p=position(combat.target),m=role?.getComponent?.(W._d?._Yct?._zet);
-    if(!p||![p.x,p.y].every(Number.isFinite)||typeof m?.moveTo!=='function')return false;
-    if(m.running?.()===true){S.reason='normal_map_approaching';return true;}
-    if(Date.now()-S.lastNormalApproach>=800){
-      S.lastNormalApproach=Date.now();m.moveTo(p.x,p.y);S.normalMapMoves++;
+    const a=position(role),b=position(combat.target),m=role?.getComponent?.(W._d?._Yct?._zet);
+    if(!a||!b||![a.x,a.y,b.x,b.y].every(Number.isFinite)||typeof m?.moveTo!=='function')return false;
+    const d=Math.hypot(a.x-b.x,a.y-b.y);
+    if(d<1||Math.abs(d-310)<=5)return false;
+    if(d+2<310&&m.running?.()===true){try{m.stop?.();}catch(_){}}
+    if(m.running?.()!==true&&Date.now()-S.lastNormalApproach>=800){
+      S.lastNormalApproach=Date.now();
+      m.moveTo(b.x+(a.x-b.x)*310/d,b.y+(a.y-b.y)*310/d);S.normalMapMoves++;
     }
     S.reason='normal_map_approaching';return true;
   }
@@ -615,6 +622,8 @@ __esmLocal46=hook;
 
       hook(selector,'_f7t',__captureESMFunction((__esmLocal51=(native=>__captureESMFunction((__esmLocal52=(function(active,common,mode){
 
+        if(W.KVPV_SKILL_SWEEP_CALL===true)return native.apply(this,arguments);
+
         if(!S.enabled||!outside()||!owner()||!beastReady(combat))return native.apply(this,arguments);
 
         if(__getKVPV3()?.priority?.())return -1;
@@ -628,46 +637,12 @@ __esmLocal46=hook;
 
         if(road()&&!roadClose(role,combat))return -1;
 
-        if(W._Ba?._rJ?._O$?.ins?.isDead===true||combat.isCooldown?.()!==false||combat.isValidTarget?.()!==true||combat.isValidRange?.()!==true||Date.now()-S.lastCast<castGap())return -1;
+        if(W._Ba?._rJ?._O$?.ins?.isDead===true||combat.isValidTarget?.()!==true||combat.isValidRange?.()!==true||Date.now()-S.lastCast<castGap())return -1;
 
-        const all=[...(Array.isArray(active)?active:[]),...(Array.isArray(common)?common:[])],now=Date.now();
+        const id=Number(W.KVPV_MAP_SKILL_SWEEP?.(this,S.sweep,native)??-1);
+        if(!pveBasic(id)&&!tuyetHoc(id)&&W.KVPV_FORM_SKILL?.(id)!==true)return -1;
+        return id;
 
-        
-
-        const pickBasic=__captureESMFunction((__esmLocal53=(()=>{
-
-          const basicRows=all.filter(__captureESMFunction((__esmLocal54=(r=>basic(r?.[0])&&(skillPriority!=='basic_force_default'||pveBasic(r[0]))&&(!road()||roadForce()||Number(r[0])===8001))),"")).map(__captureESMFunction((__esmLocal55=(row=>{const id=Number(row[0]),copy=row.slice();
-
-            if(!S.basicReady.has(id))S.basicReady.set(id,road()&&!roadForce()?0:Number(row[1])<now?0:now+1);
-
-            if(skillPriority==='basic_force_default'&&(!road()||roadForce())){copy[1]=S.basicReady.get(id);copy[2]=castGap();}return copy;
-
-          })),"")).filter(__captureESMFunction((__esmLocal56=(row=>Number(row[1])<now)),""))
-
-            .sort(__captureESMFunction((__esmLocal57=((a,b)=>(Number(a[0])-8001-S.basicCursor+9)%9-(Number(b[0])-8001-S.basicCursor+9)%9)),""));
-          const rows=road()?basicRows:rankAdaptive(basicRows,__captureESMFunction((__esmLocal57=((a,b)=>(Number(a[0])-8001-S.basicCursor+9)%9-(Number(b[0])-8001-S.basicCursor+9)%9)),""),combat.target);
-
-          const id=Number(native.call(this,rows,[],mode));if(basic(id))S.basicReady.set(id,now+castGap());return id;
-
-        })),"pickBasic");
-
-        if(road()||skillPriority==='basic_force_default')return pickBasic();
-
-        const pickTH=__captureESMFunction((__esmLocal58=(()=>{
-
-          const rows=all.filter(__captureESMFunction((__esmLocal59=(r=>tuyetHoc(r?.[0])&&Number.isFinite(Number(r[1]))&&Number(r[1])<now)),""))
-
-            .sort(__captureESMFunction((__esmLocal60=((a,b)=>(Number(a[0])-1001-S.cursor+8)%8-(Number(b[0])-1001-S.cursor+8)%8)),""));
-
-          const ranked=rankAdaptive(rows,__captureESMFunction((__esmLocal60=((a,b)=>(Number(a[0])-1001-S.cursor+8)%8-(Number(b[0])-1001-S.cursor+8)%8)),""),combat.target);
-          return Number(native.call(this,ranked,[],mode));
-
-        })),"pickTH");
-
-        const preferBasic=skillPriority==='interleaved'&&S.prefer==='basic';
-        const first=preferBasic?pickBasic:pickTH,second=preferBasic?pickTH:pickBasic;
-
-        const id=first();return basic(id)||tuyetHoc(id)?id:second();
 
       })),""))),""));
 
@@ -680,19 +655,22 @@ __esmLocal46=hook;
 
           if(road()&&!roadClose(role,combat))return undefined;
 
-          if(road()&&!roadForce()&&Number(id)!==8001&&!(__getKVPV13()?.status?.()?.enabled===true&&__getKVPV13()?.transformed?.()&&__getKVPV13()?.has?.(id))){S.blocked++;return undefined;}
+          if(road()&&!roadForce()&&!pveBasic(id)&&!tuyetHoc(id)&&!(__getKVPV13()?.status?.()?.enabled===true&&__getKVPV13()?.transformed?.()&&__getKVPV13()?.has?.(id))){S.blocked++;return undefined;}
 
-          if(!allowed(Number(id))||(skillPriority==='basic_force_default'&&(!road()||roadForce())&&!pveBasic(id))){S.blocked++;return undefined;}
+          if(!allowed(Number(id))){S.blocked++;return undefined;}
 
-          if(Date.now()-S.lastCast<castGap()||W._Ba?._rJ?._O$?.ins?.isDead===true||combat.isCooldown?.()!==false||combat.isValidTarget?.()!==true||combat.isValidRange?.()!==true)return undefined;
+          if((pveBasic(id)||tuyetHoc(id)||W.KVPV_FORM_SKILL?.(id)===true)&&S.sweep?.pending&&W.KVPV_MAP_SKILL_SWEEP_COMMIT?.(S.sweep,id)!==true){S.blocked++;return undefined;}
+
+          if(Date.now()-S.lastCast<castGap()||W._Ba?._rJ?._O$?.ins?.isDead===true||combat.isValidTarget?.()!==true||combat.isValidRange?.()!==true)return undefined;
 
           S.lastCast=Date.now();S.attempts++;
 
-          if(basic(id)){S.basicAttempts++;S.prefer=road()||skillPriority==='basic_force_default'?'basic':'tuyet_hoc';S.basicCursor=(Number(id)-8001+1)%9;}else if(tuyetHoc(id)){S.tuyetHocAttempts++;S.prefer='basic';S.cursor=(Number(id)-1001+1)%8;}
+          if(basic(id)){S.basicAttempts++;S.prefer=tuyetHoc(id)?'basic':'tuyet_hoc';S.basicCursor=(Number(id)-8001+1)%9;}else if(tuyetHoc(id)){S.tuyetHocAttempts++;S.prefer='tuyet_hoc';S.cursor=(Number(id)-1001+1)%8;}
 
         }
 
         const result=native.apply(this,arguments);
+        W.KVPV_GAP_SKILL_RETREAT?.(S.role,this.target,id);
         if(S.enabled&&outside()&&owner()&&!road()&&Number(prop(this.target,'type'))===1&&
           (basic(Number(id))||tuyetHoc(Number(id))))recordAdaptiveCast(Number(id),this.target);
         return result;
@@ -843,15 +821,13 @@ __esmLocal47=bind;
 
     if(combat.isValidRange?.()!==true){S.reason='waiting_native_range';return;}
 
-    if(combat.isCooldown?.()!==false){S.reason='waiting_native_cooldown';return;}
-
     if(W.KVPV?.core?.scene?.combat?.claim?.('12-basic-outside',30)!==true){release();S.reason='combat_dispatch_wait';return;}
 
     const id=Number(selector.selectSkill?.());
 
-    if(!allowed(Number(id))||(skillPriority==='basic_force_default'&&!pveBasic(id))){S.reason='waiting_ready_combo';return;}
+    if(!allowed(Number(id))){S.reason='waiting_ready_skill_thuong_or_tuyet_hoc';return;}
 
-    combat.combat(id);S.reason=basic(id)?'basic_native_called':'skill_native_called';
+    combat.combat(id);W.KVPV_GAP_SKILL_RETREAT?.(role,combat.target,id);S.reason=basic(id)?'basic_native_called':'skill_native_called';
 
   }catch(e){S.lastError=String(e?.message||e);S.reason='error';}}
 __esmLocal63=tick;

@@ -1,3 +1,7 @@
+/* ===== KVPV SRC =====
+ * KVPV_FRAME_CLICK hiện tắt.
+ * status.note: click JavaScript đã tắt. Không bấm khung game từ file này.
+ */
 (() => {
   'use strict';
   const w=window;

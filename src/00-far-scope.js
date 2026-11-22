@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Nhận biết nhân vật đang đứng ở phạm vi nào.
+ * status().kind phân biệt Thiên Quan, Linh Lung, Phù Văn, Viễn Chinh và map thường. genericBoss() cố ý trả null.
+ * Linh Lung, Phù Văn và engine đọc kind này trước khi vào tháp hoặc thoát map.
+ * File này không tự rqEtScene và không chiếm lease cảnh.
+ */
 
 
 

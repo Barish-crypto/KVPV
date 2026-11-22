@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Phù Văn, map 2201.
+ * Vào bằng rqEtScene(2201, floor) chỉ khi checkEnterScene(2201) cho phép và nhân vật đang ở map thường, không trong nhiệm vụ.
+ * Đang đứng map 2201 thì giữ việc đánh. Sự kiện lớn đang opening thì nhường: thoát và nhả lease, không mở tầng mới trong lúc hold.
+ * Không tiêu KNB.
+ */
 
 
 

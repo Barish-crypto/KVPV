@@ -1,3 +1,10 @@
+/* ===== KVPV SRC =====
+ * Thí luyện hằng ngày. KVPV_DAILY_TRIAL.
+ * Sổ map: 2051/22, 2061/23, 2721/679, 2071/25, 2081/24, 2301/219, 2331/222, 2321/221, 2311/220, 2341/223.
+ * Không quét trả phí và không cổ vũ bằng KNB. Cổ vũ tiền đồng vẫn được xét.
+ * Nút tự cổ vũ KNB của client ở cảnh loại 4 và 10 bị tắt khi đang bật.
+ * Poll 1 giây, làm mới sổ 30 giây, timeout vào 25 giây. Vào phó bản đi qua model _sst._ist và rpc _sst._Cht, có lease cảnh.
+ */
 import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_CONFIRM_POPUPS as __getKVPV1,getKVPV_DAILY as __getKVPV2,getKVPV_DAILY_CLOCK as __getKVPV3,getKVPV_DAILY_TRIAL as __getKVPV4,getKVPV_ENTRY_POLICY as __getKVPV5,getKVPV_EQUIPMENT_TREASURE as __getKVPV6,getKVPV_EVENT_PRIORITY as __getKVPV7,getKVPV_FAR_SCOPE as __getKVPV8,getKVPV_HITRUN1 as __getKVPV9,getKVPV_PROGRESS_PLANNER as __getKVPV10,getKVPV_QUEST_PRIORITY as __getKVPV11,getKVPV_RED_DOT_MODULE as __getKVPV12,getKVPV_SPENDING_POLICY as __getKVPV13,getKVPV_V1 as __getKVPV14} from '../api.mjs';
 export function call_KVPV_DAILY_TRIAL_start(...args){const target=globalThis["KVPV_DAILY_TRIAL"];const fn=globalThis["KVPV_DAILY_TRIAL"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_DAILY_TRIAL.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_DAILY_TRIAL_stop(...args){const target=globalThis["KVPV_DAILY_TRIAL"];const fn=globalThis["KVPV_DAILY_TRIAL"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_DAILY_TRIAL.stop is not available");return Reflect.apply(fn,target,args);}
@@ -129,17 +136,17 @@ export function initialize(){
 
   const actor=String(W.__KVPV_OWN_ACTOR_ID||'');
 
-  const INSPIRE_KNB_MAPS=new Set([2051,2061]);
+  const INSPIRE_KNB_MAPS=new Set();
 
   const roster=[[2051,22],[2061,23],[2721,679],[2071,25],[2081,24],
 
     [2301,219],[2331,222],[2321,221],[2311,220],[2341,223]];
 
-  const C={enabled:true,paidSweep:true,pollMs:1000,refreshMs:30000,entryTimeoutMs:25000,sweepTimeoutMs:15000};
+  const C={enabled:true,paidSweep:false,pollMs:1000,refreshMs:30000,entryTimeoutMs:25000,sweepTimeoutMs:15000};
 
   const S={timer:null,pending:previous?.actorId===actor&&previous?.pending?{...previous.pending}:null,phase:previous?.phase??'WAITING',reason:'starting',day:handoff?.day??'',sent:new Set(handoff?.sent??[]),history:[],
 
-    nextAt:0,lastRefresh:-Infinity,lastTarget:-Infinity,stageAuto:null,lease:false,
+    nextAt:0,lastRefresh:-Infinity,lastTarget:-Infinity,lastCopyHook:-Infinity,stageAuto:null,lease:false,
 
     entries:handoff?.entries??0,returns:handoff?.returns??0,sweepRequests:handoff?.sweepRequests??0,sweepConfirmed:handoff?.sweepConfirmed??0,confirmedSweepCost:handoff?.confirmedSweepCost??0,lastError:''};
 
@@ -148,6 +155,21 @@ export function initialize(){
   const model=__captureESMFunction((__esmLocal2=(()=>W._Ba?._sst?._ist?.inst)),"model");
 
   const rpc=__captureESMFunction((__esmLocal3=(()=>W._Ba?._sst?._Cht?.inst)),"rpc");
+
+  const knbAutoOff=new Set();
+
+  function disableNativeKnbInspire(){
+    const m=model(),r=rpc();
+    if(typeof m?.getAutoInspState!=='function'||typeof r?.setAutoInspState!=='function')return;
+    for(const kind of [4,10]){
+      if(knbAutoOff.has(kind))continue;
+      const on=m.getAutoInspState(kind,2);
+      if(on!==true&&on!==1)continue;
+      knbAutoOff.add(kind);
+      try{r.setAutoInspState([kind,2,0]);}
+      catch(e){knbAutoOff.delete(kind);S.lastError=String(e?.message||e);}
+    }
+  }
 
   const arbiter=__captureESMFunction((__esmLocal4=(()=>W.KVPV?.core?.scene)),"arbiter");
 
@@ -266,6 +288,7 @@ __esmLocal20=finish;
   
 
   function ended(){const p=S.pending;if(p?.kind==='challenge'&&p.entered&&currentMap()===p.id){p.resultAt=Date.now();note('NATIVE-BATTLE-END',p.id);}}
+  function copyTimes(){if(!C.enabled)return;const at=Date.now();if(at-S.lastCopyHook<250)return;S.lastCopyHook=at;const later=W.setTimeout;if(typeof later==='function')later(()=>tick());}
 __esmLocal21=ended;
 
 
@@ -339,7 +362,7 @@ __esmLocal30=inspireReply;
 
     if(typeof rpc()?.rqInsp!=='function'){c.reason='missing_inspire_api';return;}
 
-    const knbAllowed=__getKVPV13()?.allowKNB===true||INSPIRE_KNB_MAPS.has(Number(p.id));
+    const knbAllowed=__getKVPV13()?.allowKNB===true&&INSPIRE_KNB_MAPS.has(Number(p.id));
 
     // A visible native auto-inspire panel is already a sender. Let it own the
 
@@ -474,6 +497,8 @@ __esmLocal40=hasPriority;
 
     if(!C.enabled||!owned()){stop();return;}
 
+    disableNativeKnbInspire();
+
     const today=day();if(S.day!==today){S.day=today;S.sent.clear();}
 
     if(S.pending){processPending();return;}
@@ -508,7 +533,7 @@ __esmLocal40=hasPriority;
 
       if(d.id===2051||d.id===2061)native.rqEtScene(d.id);else native.rqEtScene(d.id,d.level);
 
-    }else{S.sweepRequests++;native.swpCpy(d.id);}
+    }else{S.reason='paid_sweep_disabled';release();return;}
 
     S.phase=kind==='challenge'?'WAIT_ENTRY':'WAIT_SWEEP_ACK';S.reason='request_sent_not_yet_confirmed';
 
@@ -518,19 +543,19 @@ __esmLocal41=tick;
 
   function status(){const planned=nextAction();return {enabled:C.enabled,paidSweep:C.paidSweep,priority:'first_when_idle',actorId:actor,phase:S.phase,reason:S.reason,
 
-    inFlight:!!S.pending,pending:S.pending?JSON.parse(JSON.stringify(S.pending)):null,inspire:cheerData(),inspireEnabledMaps:[2051,2061],knbInspireAllowed:INSPIRE_KNB_MAPS.has(currentMap())||__getKVPV13()?.allowKNB===true,entries:S.entries,returns:S.returns,
+    inFlight:!!S.pending,pending:S.pending?JSON.parse(JSON.stringify(S.pending)):null,inspire:cheerData(),inspireEnabledMaps:[],knbInspireAllowed:false,entries:S.entries,returns:S.returns,
 
     sweepRequests:S.sweepRequests,sweepConfirmed:S.sweepConfirmed,confirmedSweepCost:S.confirmedSweepCost,
 
     lastError:S.lastError,nextAction:planned.d?{kind:planned.kind,id:planned.d.id,level:planned.d.level,cost:planned.cost}:null,dungeons:candidates(),history:S.history.slice(),
 
-    note:'Paid sweep is user-authorized; use only configured remaining sweep counts with sufficient existing ingot, never buy currency or sweep attempts, and require server ACK before continuing. Native KNB inspire remains separately governed by spending policy.'};}
+    note:'Paid sweep and KNB inspire are off. Free challenges still enter. Copper inspire can still be used.'};}
 __esmLocal42=status;
 
 
   function stop(){C.enabled=false;if(S.timer!=null){(__getKVPV14()?.timers?.clearInterval??W.clearInterval)(S.timer);S.timer=null;}
 
-    W._Sa?.notify?.off?.(5112,S,ended);W._Sa?.notify?.off?.(5108,S,inspireReply);release();return {enabled:false,inFlight:!!S.pending};}
+    W._Sa?.notify?.off?.(5112,S,ended);W._Sa?.notify?.off?.(5108,S,inspireReply);W._Sa?.notify?.off?.(5110,S,copyTimes);release();return {enabled:false,inFlight:!!S.pending};}
 __esmLocal43=stop;
 
 
@@ -540,7 +565,7 @@ __esmLocal44=centrallyManaged;
   function sync(){const now=Date.now();if(now-lastCentralSync<C.pollMs)return status();lastCentralSync=now;tick();return status();}
 __esmLocal45=sync;
 
-  function start(){C.enabled=true;W._Sa?.notify?.off?.(5112,S,ended);W._Sa?.notify?.on?.(5112,S,ended);W._Sa?.notify?.off?.(5108,S,inspireReply);W._Sa?.notify?.on?.(5108,S,inspireReply);
+  function start(){C.enabled=true;disableNativeKnbInspire();W._Sa?.notify?.off?.(5112,S,ended);W._Sa?.notify?.on?.(5112,S,ended);W._Sa?.notify?.off?.(5108,S,inspireReply);W._Sa?.notify?.on?.(5108,S,inspireReply);W._Sa?.notify?.off?.(5110,S,copyTimes);W._Sa?.notify?.on?.(5110,S,copyTimes);
 
     if(!__getKVPV5()?.manual&&S.pending&&!S.lease)reserve();
 

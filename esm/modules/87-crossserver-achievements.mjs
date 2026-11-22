@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Nhận thành tựu phó bản liên server khi hàng gốc state 1. KVPV_CROSSSERVER_ACHIEVEMENTS.
+ * Model _gg._Z5t, api _gg._Rhn. UI chỉ hiện nút nhận lúc state 1 và gửi đúng id hàng đó.
+ * Không vào PvP, không chiếm cứ điểm, không xây tháp.
+ */
 import {getKVPV_CROSSSERVER_ACHIEVEMENTS as __getKVPV0,getKVPV_ENTRY_POLICY as __getKVPV1,getKVPV_V1 as __getKVPV2} from '../api.mjs';
 export function call_KVPV_CROSSSERVER_ACHIEVEMENTS_start(...args){const target=globalThis["KVPV_CROSSSERVER_ACHIEVEMENTS"];const fn=globalThis["KVPV_CROSSSERVER_ACHIEVEMENTS"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_CROSSSERVER_ACHIEVEMENTS.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_CROSSSERVER_ACHIEVEMENTS_stop(...args){const target=globalThis["KVPV_CROSSSERVER_ACHIEVEMENTS"];const fn=globalThis["KVPV_CROSSSERVER_ACHIEVEMENTS"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_CROSSSERVER_ACHIEVEMENTS.stop is not available");return Reflect.apply(fn,target,args);}

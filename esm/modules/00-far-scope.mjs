@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Nhận biết nhân vật đang đứng ở phạm vi nào.
+ * status().kind phân biệt Thiên Quan, Linh Lung, Phù Văn, Viễn Chinh và map thường. genericBoss() cố ý trả null.
+ * Linh Lung, Phù Văn và engine đọc kind này trước khi vào tháp hoặc thoát map.
+ * File này không tự rqEtScene và không chiếm lease cảnh.
+ */
 import {getKVPV_FAR_SCOPE as __getKVPV0,getKVPV_LINHLUNG922 as __getKVPV1,getKVPV_LINHLUNG_TH as __getKVPV2,getKVPV_RUNE_BOSS as __getKVPV3,getKVPV_TQ_SCOPE as __getKVPV4} from '../api.mjs';
 export function pvpCoordinateDistance(a,b){
   if(!a||!b)return null;
@@ -37,6 +43,7 @@ let __esmLocal7;
 let __esmLocal8;
 let __esmLocal9;
 let __esmLocal10;
+let __esmLocal11;
 export {__esmLocal0 as local_anonymous_6_1_0};
 export {__esmLocal1 as local_genericBoss_1};
 export {__esmLocal2 as local_tower_2};
@@ -195,7 +202,69 @@ __esmLocal6=status;
 __esmLocal7=eligible;
 
 
-  W.KVPV_FAR_SCOPE=Object.freeze({status,tower,rune,truTien,expedition,inside:__captureESMFunction((__esmLocal8=(()=>status().inside)),"inside"),eligible,genericBoss,setAllBosses(){
+  function expeditionModel(){
+    try{return W._Ba?._n1?._k7?._eet?.ins??null;}catch(_){return null;}
+  }
+  function expeditionFinalBoss(target){
+    const scope=status();
+    if(scope?.inside!==true||scope.kind!=='EXPEDITION'||!target||target.isValid===false)return false;
+    const hp=target.property?.get?.('hp');
+    if(Array.isArray(hp)&&Number(hp[0])<=0)return false;
+    const model=expeditionModel();
+    if(Number(model?.stage)!==3||typeof model.checkIsB!=='function')return false;
+    const id=target.property?.get?.('id')??target.id;
+    try{return model.checkIsB(id)===true;}catch(_){return false;}
+  }
+__esmLocal11=expeditionFinalBoss;
+
+  function expeditionFinalTarget(){
+    const scope=status();
+    if(scope?.inside!==true||scope.kind!=='EXPEDITION')return null;
+    const model=expeditionModel();
+    if(Number(model?.stage)!==3||typeof model.checkIsB!=='function')return null;
+    const rows=Array.isArray(model.enemyInfo)?model.enemyInfo:[];
+    const me=W._C?._Ba?.instance?.getRole?.(Number(W.__KVPV_OWN_ACTOR_ID??W._Ba?._rJ?._O$?.ins?.actorId));
+    const here=me?.property?.get?.('position');
+    let best=null,bestDistance=Infinity;
+    for(const row of rows){
+      const id=row?.[0];
+      let enemy=false;
+      try{enemy=model.checkIsB(id)===true;}catch(_){enemy=false;}
+      if(!enemy)continue;
+      const role=W._C?._Ba?.instance?.getRole?.(Number(id))??W._C?._Ba?.instance?.getRole?.(id);
+      if(!role||role.isValid===false)continue;
+      const hp=role.property?.get?.('hp');
+      if(Array.isArray(hp)&&Number(hp[0])<=0)continue;
+      const there=role.property?.get?.('position');
+      const distance=here&&there?Math.hypot(Number(here.x)-Number(there.x),Number(here.y)-Number(there.y)):0;
+      if(!Number.isFinite(distance)||distance>=bestDistance)continue;
+      best=role;bestDistance=distance;
+    }
+    return best;
+  }
+
+  function expeditionCastDistance(target){
+    if(expeditionFinalBoss(target)!==true)return null;
+    const type=Number(target.property?.get?.('type'));
+    if(type===1){
+      try{
+        if(W._BLa?.isLandScapeScreen?.()===true)return 250;
+        const map=Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
+        if(Number(W._ft?._po?.ins?.getCfgById?.(map)?.[0])===8601)return 500;
+        const range=Number(W._ft?._tY?.ins?.getCfgById?.(Number(target.property?.get?.('occ')))?.[3]);
+        if(Number.isFinite(range)&&range>0)return range;
+      }catch(_){}
+      return null;
+    }
+    try{
+      const map=Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
+      const sceneType=Number(W._ft?._po?.ins?.getCfgById?.(map)?.[7]);
+      if(sceneType===85||sceneType===24||sceneType===51)return 500;
+    }catch(_){}
+    return 250;
+  }
+
+  W.KVPV_FAR_SCOPE=Object.freeze({status,tower,rune,truTien,expedition,expeditionFinalBoss,expeditionFinalTarget,expeditionCastDistance,inside:__captureESMFunction((__esmLocal8=(()=>status().inside)),"inside"),eligible,genericBoss,setAllBosses(){
 __esmLocal9=__captureESMMethod(this,"setAllBosses","init");
 return status();}});
 

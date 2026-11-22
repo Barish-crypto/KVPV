@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Nhận thưởng sổ skill khi game báo đã đủ. KVPV_SKILL_REWARDS, id skill_handbook_rewards.
+ * Hàng _tYt._hYt._NCt dạng [id, state, ...]. UI _Kns chỉ nhận khi 0 < state <= 1 bằng GetSkillHandbookInfoReward(id).
+ * Gồm skill chủ động, bị động và thánh. Không mở nguồn skill còn khóa.
+ */
 import {getKVPV_CONFIRM_POPUPS as __getKVPV0,getKVPV_SKILL_REWARDS as __getKVPV1,getKVPV_V1 as __getKVPV2,getKVPV_V8 as __getKVPV3} from '../api.mjs';
 export function call_KVPV_SKILL_REWARDS_start(...args){const target=globalThis["KVPV_SKILL_REWARDS"];const fn=globalThis["KVPV_SKILL_REWARDS"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_SKILL_REWARDS.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_SKILL_REWARDS_stop(...args){const target=globalThis["KVPV_SKILL_REWARDS"];const fn=globalThis["KVPV_SKILL_REWARDS"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_SKILL_REWARDS.stop is not available");return Reflect.apply(fn,target,args);}

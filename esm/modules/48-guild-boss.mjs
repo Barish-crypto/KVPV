@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Boss bang, map 3301. KVPV_GUILD_BOSS.
+ * Rally gốc: event 6763 cộng inspireEndTime từ server.
+ * Vào bằng hành động khiêu chiến miễn phí. Không mua cổ vũ.
+ * Nhớ saved state và seen để không mở trùng một đợt.
+ */
 import {getKVPV_ENTRY_POLICY as __getKVPV0,getKVPV_EVENT_PRIORITY as __getKVPV1,getKVPV_GUILD_BOSS as __getKVPV2,getKVPV_HITRUN1 as __getKVPV3,getKVPV_MODE as __getKVPV4,getKVPV_V1 as __getKVPV5} from '../api.mjs';
 export function call_KVPV_GUILD_BOSS_sync(...args){const target=globalThis["KVPV_GUILD_BOSS"];const fn=globalThis["KVPV_GUILD_BOSS"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_GUILD_BOSS.sync is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_GUILD_BOSS_stop(...args){const target=globalThis["KVPV_GUILD_BOSS"];const fn=globalThis["KVPV_GUILD_BOSS"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_GUILD_BOSS.stop is not available");return Reflect.apply(fn,target,args);}

@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Thu hồi phiên Yêu Vương gốc đã xong mà không còn chủ. KVPV_DEMON_KING_RECOVERY.
+ * Chỉ thoát instance đã hoàn thành và không thuộc module khác. Lối thoát không rõ thì không thử lại.
+ * manual=true thì tick return ngay.
+ */
 
 /* Recover only an unmanaged, completed native Demon King instance. Never retry unknown exit. */
 

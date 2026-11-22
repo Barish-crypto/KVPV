@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Nhận thưởng sổ skill khi game báo đã đủ. KVPV_SKILL_REWARDS, id skill_handbook_rewards.
+ * Hàng _tYt._hYt._NCt dạng [id, state, ...]. UI _Kns chỉ nhận khi 0 < state <= 1 bằng GetSkillHandbookInfoReward(id).
+ * Gồm skill chủ động, bị động và thánh. Không mở nguồn skill còn khóa.
+ */
 
 /* Native Skill Handbook reward: _tYt._hYt._NCt rows [id,state,...].
  * UI _Kns claims only 0 < state <= 1 with GetSkillHandbookInfoReward(id).

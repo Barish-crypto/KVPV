@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Chính sách phiên tài khoản.
+ * Đọc focus của tab: pauseWhenHidden=false, backgroundTickMs=1, unfocusedTickMs=1.
+ * Module khác hỏi pollingGap() để biết được tick khi cửa sổ không focus.
+ * File này không gửi RPC, không đánh, không đổi map.
+ */
 import {getKVPV_ACCOUNT_POLICY as __getKVPV0} from '../api.mjs';
 export function call_KVPV_ACCOUNT_POLICY_pollingGap(...args){const target=globalThis["KVPV_ACCOUNT_POLICY"];const fn=globalThis["KVPV_ACCOUNT_POLICY"]?.["pollingGap"];if(typeof fn!=='function')throw Error("KVPV_ACCOUNT_POLICY.pollingGap is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_ACCOUNT_POLICY_status(...args){const target=globalThis["KVPV_ACCOUNT_POLICY"];const fn=globalThis["KVPV_ACCOUNT_POLICY"]?.["status"];if(typeof fn!=='function')throw Error("KVPV_ACCOUNT_POLICY.status is not available");return Reflect.apply(fn,target,args);}

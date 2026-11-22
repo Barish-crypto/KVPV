@@ -1,3 +1,7 @@
+/* ===== KVPV SRC =====
+ * Bản thử tầm đánh cũ cho controller skill Thiên Quan.
+ * Vòng 310 đang dùng do đoạn 09-range-keeper310.js trong 07-skill-system.js giữ. File này không phải người giữ vòng hiện tại.
+ */
 
 
 

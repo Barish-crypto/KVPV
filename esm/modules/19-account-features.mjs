@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Việc gắn với đúng tài khoản đang đăng nhập. Sai actor hoặc halt thì return ngay.
+ * Tắt marryBattle và macLan nếu config còn cloneId. Xóa tinhThanCloneId khi id clone trống, không đúng dạng, hoặc trùng actor chính.
+ * install(name, fn) giữ module đang running hoặc còn pending. Chỉ cài lại khi module cũ đã dừng sạch.
+ * Các tính năng bên dưới chỉ dành cho account đã cấu hình trong file, không copy sang account khác.
+ */
 import {getKVPV_ACCOUNT_FEATURES as __getKVPV0,getKVPV_ASYNC928 as __getKVPV1,getKVPV_DAILY as __getKVPV2,getKVPV_EVENTS25 as __getKVPV3,getKVPV_FAST927 as __getKVPV4,getKVPV_QUEST929 as __getKVPV5,getKVPV_RUNES930 as __getKVPV6,getKVPV_RUNE_INLAY931 as __getKVPV7,getKVPV_STAR_REWARD932 as __getKVPV8,getKVPV_TD925 as __getKVPV9,getKVPV_TOWER_MANUAL925 as __getKVPV10,getKVPV_UPGRADES as __getKVPV11,getKVPV_V1 as __getKVPV12,getKVPV_V8 as __getKVPV13,getKVPV_V86 as __getKVPV14,getKVPV_V866 as __getKVPV15,getKVPV_V873 as __getKVPV16,getKVPV_V876 as __getKVPV17,getKVPV_V924_STAR as __getKVPV18} from '../api.mjs';
 export function call_KVPV_ACCOUNT_FEATURES_status(...args){const target=globalThis["KVPV_ACCOUNT_FEATURES"];const fn=globalThis["KVPV_ACCOUNT_FEATURES"]?.["status"];if(typeof fn!=='function')throw Error("KVPV_ACCOUNT_FEATURES.status is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_ASYNC928_start(...args){const target=globalThis["KVPV_ASYNC928"];const fn=globalThis["KVPV_ASYNC928"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_ASYNC928.start is not available");return Reflect.apply(fn,target,args);}

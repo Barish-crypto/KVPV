@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Quà lễ miễn phí, Dbao miễn phí, và token mùa đang có. KVPV_FESTIVAL_FREE.
+ * Model hoạt động _IY._BY, rpc _IY._WRt. Không có đường mua gói.
+ * Một pending một lần gửi, chờ ACK rồi mới nhận món kế.
+ */
 
 /* Native festival claims / free Dbao / existing seasonal tokens. No purchase paths. */
 

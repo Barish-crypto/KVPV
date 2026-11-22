@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Nhớ phiên boss đang đánh để không mở trùng một lượt.
+ * Ghi vết có giới hạn: tối đa 7200 mẫu, 600 sự kiện, lấy mẫu mỗi 500 ms.
+ * Chỉ lưu trên client. Không tạo timer tấn công, không moveTo, không gửi gói mạng.
+ */
 
 
 

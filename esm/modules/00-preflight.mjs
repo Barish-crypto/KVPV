@@ -1,3 +1,7 @@
+/* ===== KVPV SRC =====
+ * Kiểm tra game và nhân vật đã sẵn sàng trước khi module khác chạy.
+ * window.KVPV_CHECK() chỉ đọc trạng thái bundle. Không start combat, không mở map, không gửi RPC.
+ */
 import {getKVPV_BOSS_LOG as __getKVPV0,getKVPV_CHECK as __getKVPV1,getKVPV_COMBAT_ENGINE as __getKVPV2,getKVPV_RED_DOT_MODULE as __getKVPV3,getKVPV_V1 as __getKVPV4} from '../api.mjs';
 import {call_KVPV_COMBAT_ENGINE_status as __callKVPV0} from "./09-combat-engine.mjs";
 export function call_KVPV_CHECK(...args){const target=globalThis;const fn=globalThis;if(typeof fn!=='function')throw Error("KVPV_CHECK is not available");return Reflect.apply(fn,target,args);}

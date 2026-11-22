@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Quan sát đường chạy của người chơi. KVPV_MOVEMENT_OBSERVER.
+ * Ghi history, quãng đường, tốc độ đỉnh, số lần giật lùi. Đọc position từ role gốc.
+ * Không moveTo, không ghi trạng thái game, không RPC, không đổi tốc độ.
+ * Đang trong Tranh Bá thì ngừng lấy mẫu.
+ */
 /* Read-only player movement observer. No moveTo, writes, RPC, or speed overrides. */
 (()=>{'use strict';
 const W=window,previous=W.KVPV_MOVEMENT_OBSERVER;previous?.stop?.('reload');

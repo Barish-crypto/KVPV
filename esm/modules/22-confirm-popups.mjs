@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Bấm hộp xác nhận an toàn. KVPV_CONFIRM_POPUPS, chạy trước quick-use và trước task cảnh.
+ * Chỉ bấm nút label khớp "dong y" và nút đang bật. Đọc nội dung hộp.
+ * Chữ knb, nguyen bao, yuanbao, ingot, nap tien, thanh toan, mua, tieu hao, chi phi thì để người chơi tự bấm. allowKNB=false, phí không rõ để manual.
+ * Có đường đồng ý dung luyện túi và hộp kết quả trận khi đúng panel gốc. Poll 100 ms.
+ */
 import {getKVPV_CONFIRM_POPUPS as __getKVPV0,getKVPV_V1 as __getKVPV1} from '../api.mjs';
 export function call_KVPV_CONFIRM_POPUPS_start(...args){const target=globalThis["KVPV_CONFIRM_POPUPS"];const fn=globalThis["KVPV_CONFIRM_POPUPS"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_CONFIRM_POPUPS.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_CONFIRM_POPUPS_stop(...args){const target=globalThis["KVPV_CONFIRM_POPUPS"];const fn=globalThis["KVPV_CONFIRM_POPUPS"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_CONFIRM_POPUPS.stop is not available");return Reflect.apply(fn,target,args);}

@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Quan sát map và túi, KVPV_WORLD_EYE.
+ * Khi map hoặc nhiệm vụ đổi, đánh thức executor đang có. Không phải người gửi skill thứ hai, không moveTo, không RPC mới.
+ * Đếm scan và change theo nhóm. Sai actor thì dừng.
+ */
 
 /* Continuous observer, not a second sender. Wake existing guarded executors on change. */
 

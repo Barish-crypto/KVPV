@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Lập đội và mời clone khi hoạt động cần tổ đội. KVPV_TEAM_COORDINATOR.
+ * Các tab tool đang mở bầu actor mạnh nhất. Hành động phòng gốc chờ đúng roster.
+ * Liên lạc qua BroadcastChannel và quan sát native-host có giới hạn giữa các profile. Không mời công khai và không phát lệnh ra ngoài nhóm đã cấu hình.
+ * Có session thuyền riêng, boatSession, khi sự kiện thuyền cần đội.
+ */
 import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_DAILY_CLOCK as __getKVPV2,getKVPV_ENTRY_POLICY as __getKVPV3,getKVPV_HITRUN1 as __getKVPV4,getKVPV_RED_DOT as __getKVPV5,getKVPV_TEAM_COORDINATOR as __getKVPV6,getKVPV_V1 as __getKVPV7} from '../api.mjs';
 export function call_KVPV_TEAM_COORDINATOR_sync(...args){const target=globalThis["KVPV_TEAM_COORDINATOR"];const fn=globalThis["KVPV_TEAM_COORDINATOR"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_TEAM_COORDINATOR.sync is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_TEAM_COORDINATOR_stop(...args){const target=globalThis["KVPV_TEAM_COORDINATOR"];const fn=globalThis["KVPV_TEAM_COORDINATOR"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_TEAM_COORDINATOR.stop is not available");return Reflect.apply(fn,target,args);}

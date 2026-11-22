@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Đấu hôn nhân. KVPV_MARRY_ARENA, model marryFight _Z9t, rpc _qGt.
+ * Dùng lượt và lượt làm mới miễn phí getCanRef đang có. Đọc sức mạnh đội getTotalFightVal và lượt còn getRemainCount.
+ * Không mua lượt và không tiêu KNB. allowKNB false trong status.
+ */
 import {getKVPV_CONFIRM_POPUPS as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_EVENT_PRIORITY as __getKVPV2,getKVPV_HITRUN1 as __getKVPV3,getKVPV_MARRY_ARENA as __getKVPV4,getKVPV_V1 as __getKVPV5} from '../api.mjs';
 export function call_KVPV_MARRY_ARENA_sync(...args){const target=globalThis["KVPV_MARRY_ARENA"];const fn=globalThis["KVPV_MARRY_ARENA"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_MARRY_ARENA.sync is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_MARRY_ARENA_stop(...args){const target=globalThis["KVPV_MARRY_ARENA"];const fn=globalThis["KVPV_MARRY_ARENA"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_MARRY_ARENA.stop is not available");return Reflect.apply(fn,target,args);}

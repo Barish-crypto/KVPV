@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Chiến đội PvP, đánh người trong scene đã vào.
+ * Ưu tiên cast gốc và né tuyệt học của địch đang chọn. Không dùng bộ skill map thường PvE và không dùng sàn hỏi 100 ms của PvE.
+ * Vào map tổ đội nằm ở src/16-strongest-team.js. Chưa có RPC vào đã kiểm thì không tự vào từ đoạn này.
+ */
 import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_ENTRY_POLICY as __getKVPV1,getKVPV_HITRUN1 as __getKVPV2,getKVPV_PVP_LUOFENG as __getKVPV3,getKVPV_STRONGEST_TEAM as __getKVPV4,getKVPV_TH300 as __getKVPV5,getKVPV_TRANSFORM10 as __getKVPV6,getKVPV_V1 as __getKVPV7} from '../api.mjs';
 import {call_KVPV_TRANSFORM10_cast as __callKVPV0} from "./13-transform-skills.mjs";
 function __captureESMFunction(fn,name){

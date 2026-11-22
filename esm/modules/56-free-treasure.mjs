@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Vỏ tương thích KVPV_FREE_TREASURE.
+ * enabled false, reason migrated_to_red_dot_module. sync và busy không làm gì.
+ * Mọi lượt tầm bảo miễn phí phải đi từ 01-red-dot-module.js. File này không được gọi c_sendXunBao.
+ */
 import { getKVPV_FREE_TREASURE as getLegacyFreeTreasure } from '../api.mjs';
 
 /*
@@ -6,16 +11,21 @@ import { getKVPV_FREE_TREASURE as getLegacyFreeTreasure } from '../api.mjs';
  * old flow accidentally.
  */
 export function initialize() {
+  // Đối tượng toàn cục để gắn API cũ cho lời gọi còn sót.
   const W = globalThis;
+  // Bản tầm bảo đang gắn, nếu module này đã chạy trước đó.
   const previous = getLegacyFreeTreasure();
 
+  // Dừng bản cũ để không còn đường gửi tầm bảo ngoài chấm đỏ.
   previous?.stop?.();
 
+  // API đóng băng. File này không gọi c_sendXunBao. Lượt miễn phí thuộc 01-red-dot-module.
   W.KVPV_FREE_TREASURE = Object.freeze({
     sync() {
       return undefined;
     },
     busy() {
+      // Luôn rảnh vì không có lượt gửi nào đang chờ.
       return false;
     },
     stop() {
@@ -24,14 +34,17 @@ export function initialize() {
     status() {
       return {
         enabled: false,
+        // Báo cho module khác biết việc đã chuyển sang chấm đỏ.
         reason: 'migrated_to_red_dot_module',
         pending: null,
         freeOnly: true,
+        // Vỏ này không được tiêu KNB.
         allowKNB: false,
       };
     },
     _handoff() {
       return {
+        // Chỉ đọc nhân vật đã khóa, không đổi nhân vật.
         actor: String(W.__KVPV_OWN_ACTOR_ID || ''),
         pending: null,
         sent: [],

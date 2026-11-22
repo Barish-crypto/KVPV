@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Phù Văn, map 2201.
+ * Vào bằng rqEtScene(2201, floor) chỉ khi checkEnterScene(2201) cho phép và nhân vật đang ở map thường, không trong nhiệm vụ.
+ * Đang đứng map 2201 thì giữ việc đánh. Sự kiện lớn đang opening thì nhường: thoát và nhả lease, không mở tầng mới trong lúc hold.
+ * Không tiêu KNB.
+ */
 import {getKVPV_CONFIRM_POPUPS as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_ENTRY_POLICY as __getKVPV2,getKVPV_EVENT_PRIORITY as __getKVPV3,getKVPV_HITRUN1 as __getKVPV4,getKVPV_MODE as __getKVPV5,getKVPV_QUEST_PRIORITY as __getKVPV6,getKVPV_RUNE_BOSS as __getKVPV7,getKVPV_V1 as __getKVPV8} from '../api.mjs';
 export function call_KVPV_RUNE_BOSS_start(...args){const target=globalThis["KVPV_RUNE_BOSS"];const fn=globalThis["KVPV_RUNE_BOSS"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_RUNE_BOSS.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_RUNE_BOSS_stop(...args){const target=globalThis["KVPV_RUNE_BOSS"];const fn=globalThis["KVPV_RUNE_BOSS"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_RUNE_BOSS.stop is not available");return Reflect.apply(fn,target,args);}
@@ -103,6 +109,15 @@ __esmLocal7=reserve;
     if(!S.enabled)return;
 
     if(!owned()){stop();return;}
+
+    const eventHold=__getKVPV3()?.hold?.();
+    if(eventHold){
+      if(eventHold.phase==='opening'&&current()===2201&&!common()&&Date.now()-(S.eventExitAt||0)>=15000){
+        S.eventExitAt=Date.now();S.pending=null;
+        try{W._Ba?._$a?._Gr?.ins?.exitDungeon?.();}catch(_){}
+      }
+      release();S.reason='yield_event_'+(eventHold.key||'');return;
+    }
 
     if(__getKVPV0()?.beforeTask?.()===true){S.reason='priority_popup';return;}
 

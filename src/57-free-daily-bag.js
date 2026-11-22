@@ -1,3 +1,7 @@
+/* ===== KVPV SRC =====
+ * Quà cửa hàng Phúc Mệnh hoặc Tuyệt giá 0 mỗi ngày. KVPV_FREE_DAILY_BAG.
+ * Shop _Iwt._Dwt, config _ft._AY. Chỉ nhận món giá không. Không mở túi và không tiêu vật phẩm trong túi.
+ */
 
 /* Daily zero-price Phuc Menh/Tuyet shop gift; never opens or consumes the bag. */
 

@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Tự đưa nhân vật vào thế đánh Thiên Quan.
+ * Bật nhật ký boss, đặt KVPV_TQ_POSITION_ONLY: đứng 310, heal=false, không chờ máu tụt mới lùi.
+ * KVPV_TQ_SINGLE_STRONGEST_TH=false. Bộ theo dõi map quyết định lúc thật sự start. Map khác để combat gốc xử lý.
+ * arm map watcher. Không tự bịa đường vào ải.
+ */
 /* CHÚ THÍCH V1 — Kích hoạt mặc định của FULL.
  * Bật nhật ký Boss và đăng ký chế độ BOSS chờ Thiên Quan; bộ theo dõi map quyết định lúc thực sự bắt đầu.
  * Sửa nguồn tại đây rồi chạy node build.cjs; FULL và bản vá được sinh tự động. */

@@ -1,3 +1,12 @@
+/* ===== KVPV SRC =====
+ * Ưu tiên sự kiện lớn. KVPV_EVENT_PRIORITY.
+ * hold() khi lịch gốc đang trong cửa đặt chỗ, gồm 5 phút trước giờ mở, và các khóa tay: tiên ma, tiên duyên tác chiến, chiến đội, tranh bá tứ phương, diệt thổ hào.
+ * Trong lúc hold, Tự Vượt, Linh Lung và Phù Văn là việc thấp nhất: ngừng mở ải hoặc tầng mới.
+ * yieldStage tạm dừng auto ải. Thoát map chỉ khi phase là opening và đang đứng đúng ải hoặc Thiên Quan của sự kiện đó, tối đa một lần mỗi 15 giây.
+ * Thoát gốc thất bại thì chỉ trả cờ stage-auto khi còn cùng cảnh, cùng actor, đúng preference daily cũ, và người chơi không đụng tay ở giữa.
+ * Không bịa RPC hoàn thành. Tranh Bá và Chiến Đội chưa có nút vào gốc đã kiểm thì hold chỉ là nhắc, không tự vào.
+ * Vào được khi đã kiểm: Tiên Ma, Diệt Thổ Hào 2411/2412, Tiên Duyên qua KVPV_TIEN_DUYEN_DAI_CHIEN.start().
+ */
 import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_ENTRY_POLICY as __getKVPV2,getKVPV_EVENT_PRIORITY as __getKVPV3,getKVPV_FAR_SCOPE as __getKVPV4,getKVPV_HITRUN1 as __getKVPV5,getKVPV_MODE as __getKVPV6,getKVPV_V1 as __getKVPV7} from '../api.mjs';
 export function call_KVPV_EVENT_PRIORITY_hold(...args){const target=globalThis["KVPV_EVENT_PRIORITY"];const fn=globalThis["KVPV_EVENT_PRIORITY"]?.["hold"];if(typeof fn!=='function')throw Error("KVPV_EVENT_PRIORITY.hold is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_EVENT_PRIORITY_yieldStage(...args){const target=globalThis["KVPV_EVENT_PRIORITY"];const fn=globalThis["KVPV_EVENT_PRIORITY"]?.["yieldStage"];if(typeof fn!=='function')throw Error("KVPV_EVENT_PRIORITY.yieldStage is not available");return Reflect.apply(fn,target,args);}
@@ -272,11 +281,34 @@ function resumeIfSafe(){
 }
 __esmLocal25=resumeIfSafe;
 
+function enterOpening(event){
+ if(!event||event.phase!=='opening'||scene()?.SceneUtil?.isCommonScene!==true)return;
+ const now=Date.now();
+ if(S.enteredKey===event.key&&now-(S.enteredAt||0)<15000)return;
+ const rpc=W._Ba?._sst?._Cht?.inst;
+ if(typeof rpc?.rqEtScene!=='function')return;
+ if(event.key==='tien_ma'){
+  if([2191,2192,2193,2194].includes(currentMap()))return;
+  const limit=Number(W._Ba?._W8t?.entry?._yWt?.ins?.limitTime);
+  const need=Number(W._ft?._gY?.ins?.getCfgById?.(93010)?.[2]?.[0]);
+  const svr=Number(W._Sa?.svrTime);
+  if(!Number.isFinite(need)||!Number.isFinite(svr)||!Number.isFinite(limit)||svr-limit<need)return;
+  S.enteredKey=event.key;S.enteredAt=now;rpc.rqEtScene(2191);note('native_enter',event.key);return;
+ }
+ if(event.key==='diet_tho_hao'){
+  if(currentMap()===2411||currentMap()===2412)return;
+  if(Number(W._Ba?._$d?._oet?.ins?.state)!==1)return;
+  const raw=W._Ba?._sst?._ist?.inst?.getCpSceneStateByType?.(64);
+  if(!Array.isArray(raw)||!Number.isFinite(Number(raw[2])))return;
+  S.enteredKey=event.key;S.enteredAt=now;rpc.rqEtScene(Number(raw[2])===2?2412:2411,1);note('native_enter',event.key);return;
+ }
+ if(event.key==='tien_duyen_tac_chien'){try{W.KVPV_TIEN_DUYEN_DAI_CHIEN?.start?.();}catch(_){}}
+}
 function tick(){
  if(!C.enabled||!owned()){cancel('disabled_or_actor_changed');return;}
  const event=hold();
  if(S.pending)guardPending();
- if(event)yieldStage(event);
+ if(event){yieldStage(event);enterOpening(event);}
  else if(S.pending)resumeIfSafe();
  else S.reason='stage_can_resume_when_idle';
 }

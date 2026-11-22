@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Lịch mốc thời gian trong ngày.
+ * Đọc EVENT_SCHEDULE từ Daily đang sống rồi lập thời khóa biểu. Không tạo timer, không RPC, không chuyển cảnh, không xin thưởng.
+ * 62-event-priority.js dùng lịch này để biết sự kiện nào tới giờ.
+ */
 import {getKVPV_DAILY as __getKVPV0} from '../api.mjs';
 function __captureESMFunction(fn,name){
   if(fn.name!==name)Object.defineProperty(fn,"name",{value:name,configurable:true});

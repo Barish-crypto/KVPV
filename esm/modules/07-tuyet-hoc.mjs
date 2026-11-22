@@ -1,3 +1,7 @@
+/* ===== KVPV SRC =====
+ * Chế độ chỉ đánh tuyệt học. Chỉ chạy khi được bật tay.
+ * Không tự bật trên map thường. Bộ skill chung ở đoạn 08 mới là đường PvE đang dùng, và đường đó đan 3 skill thường rồi 1 tuyệt học.
+ */
 import {getKVPV_HITRUN1 as __getKVPV0,getKVPV_MODE as __getKVPV1,getKVPV_V1 as __getKVPV2,getKVPV_V127_BASIC as __getKVPV3} from '../api.mjs';
 function __captureESMFunction(fn,name){
   if(fn.name!==name)Object.defineProperty(fn,"name",{value:name,configurable:true});
@@ -342,10 +346,6 @@ __esmLocal20=attachTarget;
       if(!hr?.running||hr.phase!=='FIGHT'){
 
         S.lastReason='hitrun_'+(hr?.phase||'off');return;}
-
-      if(Number(hr.hpPct)<Math.max(48,Number(hr.leavePct||35)+10)){
-
-        S.lastReason='low_hp';return;}
 
       if(W.document?.hidden){S.lastReason='tab_background';return;}
 

@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Ảo hóa và tiến cấp ngoại hình bản cũ. KVPV appearance.
+ * Hàng tiến cấp gốc cho trang bị, thú cưỡi và linh thú được duyệt. Một pending chung chặn gửi trùng. Cấp và EXP server là ACK. Pending sống qua hot reload.
+ * Thần Binh, Linh Dực, Thời Trang, Linh Tí, Phi Phong và đá nuôi thú cưỡi hoặc linh thú bị loại khỏi hàng tự nâng cấp.
+ * Chấm đỏ ảo hóa mới nằm ở 01-red-dot-module.js. Sender nuôi cũ chỉ tắt sau khi pending cũ xả hết.
+ */
 import {getKVPV_APPEARANCE_AUTO as __getKVPV0,getKVPV_BG_RESOURCES as __getKVPV1,getKVPV_CONFIRM_POPUPS as __getKVPV2,getKVPV_DAILY as __getKVPV3,getKVPV_FABAO_FAST as __getKVPV4,getKVPV_HITRUN1 as __getKVPV5,getKVPV_PARALLEL_ACTIONS as __getKVPV6,getKVPV_RED_DOT as __getKVPV7,getKVPV_UPGRADES as __getKVPV8,getKVPV_V1 as __getKVPV9,getKVPV_V8 as __getKVPV10,getKVPV_V875 as __getKVPV11,getKVPV_V877 as __getKVPV12,getKVPV_V880 as __getKVPV13} from '../api.mjs';
 export function call_KVPV_APPEARANCE_AUTO_start(...args){const target=globalThis["KVPV_APPEARANCE_AUTO"];const fn=globalThis["KVPV_APPEARANCE_AUTO"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_APPEARANCE_AUTO.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_APPEARANCE_AUTO_stop(...args){const target=globalThis["KVPV_APPEARANCE_AUTO"];const fn=globalThis["KVPV_APPEARANCE_AUTO"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_APPEARANCE_AUTO.stop is not available");return Reflect.apply(fn,target,args);}
@@ -610,9 +616,11 @@ __esmLocal107=takeover;
 __esmLocal109=safe;
 
 
+  const levelUpOff=new Set(['weapon','wing','fashion','arm','cloak','pet','mount']);
+
   function probe(key){
 
-    if(!S.enabled||!owned())return {ready:false};observe();
+    if(levelUpOff.has(key)||!S.enabled||!owned())return {ready:false};observe();
 
     if(S.pending||!safe()||__getKVPV2()?.beforeTask?.()===true||!takeover())return {ready:false};
 
@@ -691,7 +699,7 @@ __esmLocal115=stop;
 
     for(const d of definitions){const id='appearance_auto_'+d.key,redIds=d.redPointKeys??(d.redPointKey===undefined?[]:[d.redPointKey]);
 
-      try{queue.register({id,name:'Tự tăng cấp '+d.label,kind:'work',verified:true,enabled:true,spend:'materials',
+      try{queue.register({id,name:'Tự tăng cấp '+d.label,kind:'work',verified:true,enabled:!levelUpOff.has(d.key),spend:'materials',
 
         background:true,directDuringPve:true,redIds,hourlyLimit:60,cooldownMs:2000,
 
@@ -701,7 +709,7 @@ __esmLocal115=stop;
 
       }catch(e){if(!/Trung module ID|already exists/i.test(String(e)))throw e;}
 
-      queue.toggle(id,true);
+      queue.toggle(id,!levelUpOff.has(d.key));
 
     }
 

@@ -1,3 +1,7 @@
+/* ===== KVPV SRC =====
+ * Một cửa gọi kiểu đánh boss, rồi giao cho 09-modes.
+ * Không tự chọn target và không tự gửi skill. Mode và engine combat mới là người đánh.
+ */
 import {getKVPV_BOSS_UNIFIED as __getKVPV0,getKVPV_FAR_SCOPE as __getKVPV1,getKVPV_MODE as __getKVPV2,getKVPV_SKILL_ASYNC_OBSERVER as __getKVPV3,getKVPV_V1 as __getKVPV4} from '../api.mjs';
 export function call_KVPV_BOSS_UNIFIED_start(...args){const target=globalThis["KVPV_BOSS_UNIFIED"];const fn=globalThis["KVPV_BOSS_UNIFIED"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_BOSS_UNIFIED.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_BOSS_UNIFIED_stop(...args){const target=globalThis["KVPV_BOSS_UNIFIED"];const fn=globalThis["KVPV_BOSS_UNIFIED"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_BOSS_UNIFIED.stop is not available");return Reflect.apply(fn,target,args);}

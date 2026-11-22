@@ -1,3 +1,10 @@
+/* ===== KVPV SRC =====
+ * Đọc nhiệm vụ chính và điều phối mục tiêu đang có. KVPV_QUEST_GOALS.
+ * Khi daily job là rảnh hoặc ranh, nhân vật sống, không trong sự kiện chặn, và nhiệm vụ là tầng Linh Lung, gọi KVPV_LINHLUNG_TH.start({ targetFloor, exclusiveDaily:true }).
+ * Cổ Bảo: tạm khóa questFirst của V866, treo Tự Vượt nếu config yêu cầu, rồi trả lại cờ khi xong hoặc khi chờ ACK mảnh.
+ * Đủ tầng hoặc nhiệm vụ state 2 thì dừng tháp đang sở hữu và chờ thưởng gốc, không tự nhận thay.
+ * Đây là một trong hai cửa tự gọi Linh Lung khi rảnh. Cửa kia là 33-progress-planner.js.
+ */
 
 
 

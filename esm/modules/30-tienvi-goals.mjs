@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Nhận nhiệm vụ Tiên Vị đã hoàn thành. KVPV_TIENVI_GOALS.
+ * Chỉ nhận hàng nhiệm vụ state đã xong bằng RPC gốc getTaskAward, rồi chờ danh sách nhiệm vụ Tiên Vị cập nhật.
+ * Chấm đỏ 21 trong 01-red-dot-module.js cũng đi đường này. Không tự đi làm nhiệm vụ chưa xong và không mua.
+ */
 import {getKVPV_QUEST_GOALS as __getKVPV0,getKVPV_QUEST_PRIORITY as __getKVPV1,getKVPV_TIENVI_GOALS as __getKVPV2,getKVPV_V1 as __getKVPV3} from '../api.mjs';
 export function call_KVPV_TIENVI_GOALS_start(...args){const target=globalThis["KVPV_TIENVI_GOALS"];const fn=globalThis["KVPV_TIENVI_GOALS"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_TIENVI_GOALS.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_TIENVI_GOALS_stop(...args){const target=globalThis["KVPV_TIENVI_GOALS"];const fn=globalThis["KVPV_TIENVI_GOALS"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_TIENVI_GOALS.stop is not available");return Reflect.apply(fn,target,args);}

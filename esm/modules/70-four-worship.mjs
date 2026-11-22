@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Bốn lần bái miễn phí. KVPV_FOUR_WORSHIP.
+ * Model _Dd._Kpt, rpc _Dd._C3n. getThumbsCount còn lượt thì bái một lần và chờ ACK.
+ * Không bái bằng KNB.
+ */
 import {getKVPV_DAILY as __getKVPV0,getKVPV_FOUR_WORSHIP as __getKVPV1,getKVPV_V1 as __getKVPV2} from '../api.mjs';
 export function call_KVPV_FOUR_WORSHIP_sync(...args){const target=globalThis["KVPV_FOUR_WORSHIP"];const fn=globalThis["KVPV_FOUR_WORSHIP"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_FOUR_WORSHIP.sync is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_FOUR_WORSHIP_stop(...args){const target=globalThis["KVPV_FOUR_WORSHIP"];const fn=globalThis["KVPV_FOUR_WORSHIP"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_FOUR_WORSHIP.stop is not available");return Reflect.apply(fn,target,args);}

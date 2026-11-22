@@ -1,3 +1,7 @@
+/* ===== KVPV SRC =====
+ * Theo dõi túi thay đổi. KVPV_ITEM_TRACE.
+ * Nghe thông báo túi gốc, ghi stack và history có giới hạn theo actor. Không hook socket, không dùng vật phẩm, không replay gói.
+ */
 import {getKVPV_DAILY as __getKVPV0,getKVPV_ITEM_TRACE as __getKVPV1} from '../api.mjs';
 export function call_KVPV_ITEM_TRACE_stop(...args){const target=globalThis["KVPV_ITEM_TRACE"];const fn=globalThis["KVPV_ITEM_TRACE"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_ITEM_TRACE.stop is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_ITEM_TRACE_status(...args){const target=globalThis["KVPV_ITEM_TRACE"];const fn=globalThis["KVPV_ITEM_TRACE"]?.["status"];if(typeof fn!=='function')throw Error("KVPV_ITEM_TRACE.status is not available");return Reflect.apply(fn,target,args);}

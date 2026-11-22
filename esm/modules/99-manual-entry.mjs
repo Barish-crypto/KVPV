@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Cửa chạy sau khi các handler đã nạp.
+ * main() kiểm actor trùng __KVPV_OWN_ACTOR_ID và chưa halt, rồi gọi KVPV_RED_DOT_MODULE.start().
+ * Thiếu module chấm đỏ thì reason red_dot_module_unavailable. Không start combat từ file này.
+ */
 import {getKVPV_MANUAL_ENTRY as __getKVPV0,getKVPV_RED_DOT_MODULE as __getKVPV1} from '../api.mjs';
 import {call_KVPV_RED_DOT_MODULE_start as __callKVPV0} from "./01-red-dot-module.mjs";
 export function call_KVPV_MANUAL_ENTRY_main(...args){const target=globalThis["KVPV_MANUAL_ENTRY"];const fn=globalThis["KVPV_MANUAL_ENTRY"]?.["main"];if(typeof fn!=='function')throw Error("KVPV_MANUAL_ENTRY.main is not available");return Reflect.apply(fn,target,args);}

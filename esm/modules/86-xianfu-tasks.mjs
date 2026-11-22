@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Nhận nhiệm vụ Tiên Phủ đã xong và mốc năng động đã tới. KVPV_XIANFU_TASKS.
+ * Đọc model gốc, gọi API thưởng của game, chờ ACK. Khóa theo ngày giờ Việt Nam và actor.
+ * Chấm đỏ 84 đi cùng đường: getXianFuTaskAward hoặc getXianFuActivaAward.
+ * Không nâng nhà, không mua, không xây, không teleport nhiệm vụ.
+ */
 import {getKVPV_ENTRY_POLICY as __getKVPV0,getKVPV_RED_DOT_MODULE as __getKVPV1,getKVPV_V1 as __getKVPV2,getKVPV_XIANFU_TASKS as __getKVPV3} from '../api.mjs';
 export function call_KVPV_XIANFU_TASKS_start(...args){const target=globalThis["KVPV_XIANFU_TASKS"];const fn=globalThis["KVPV_XIANFU_TASKS"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_XIANFU_TASKS.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_XIANFU_TASKS_stop(...args){const target=globalThis["KVPV_XIANFU_TASKS"];const fn=globalThis["KVPV_XIANFU_TASKS"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_XIANFU_TASKS.stop is not available");return Reflect.apply(fn,target,args);}

@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Tầm bảo Pháp Bảo bằng chìa đang có. KVPV_FABAO_TREASURE, id fabao_treasure_keys.
+ * Lượt miễn phí hằng ngày loại 4 là chấm đỏ 261, do 01-red-dot-module.js gửi c_sendXunBao khi isFirst.
+ * File này không gửi thêm lượt miễn phí và không mua chìa.
+ */
 
 
 

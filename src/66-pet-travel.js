@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Linh Thú du ngoạn. KVPV_PET_TRAVEL, model _Q9._ttt, rpc _Q9._$dt.
+ * Nhận chuyến đã về và cử lại bằng lượt sẵn có. Không mua lượt du lịch.
+ * Pending theo từng id thú, chờ ACK rồi mới cử tiếp.
+ */
 
 /* Native Linh Thu Du Ngoan: claim completed trips and restart without purchases. */
 

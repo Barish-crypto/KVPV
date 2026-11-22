@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Nhận thành tựu phó bản liên server khi hàng gốc state 1. KVPV_CROSSSERVER_ACHIEVEMENTS.
+ * Model _gg._Z5t, api _gg._Rhn. UI chỉ hiện nút nhận lúc state 1 và gửi đúng id hàng đó.
+ * Không vào PvP, không chiếm cứ điểm, không xây tháp.
+ */
 /* Auto-claim only Cross Server Copy achievements whose native row is ready.
  * The game UI exposes its claim button only for state 1 and sends that row's ID.
  * This module never enters PvP, occupies a stronghold, or builds a tower. */

@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Làm từng node chuyển sinh. KVPV_REBORN_EXECUTORS.
+ * Dùng dữ liệu Cổ Bảo gốc và danh sách mảnh đã kiểm. Không ghi đè taskInfo của nhiệm vụ chính.
+ * Đấu trường trong node chỉ dùng lượt gốc còn miễn phí. Không mua lượt.
+ */
 import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_CONFIRM_POPUPS as __getKVPV1,getKVPV_DAILY as __getKVPV2,getKVPV_ENTRY_POLICY as __getKVPV3,getKVPV_EVENT_PRIORITY as __getKVPV4,getKVPV_HITRUN1 as __getKVPV5,getKVPV_PARALLEL_ACTIONS as __getKVPV6,getKVPV_QUEST_PRIORITY as __getKVPV7,getKVPV_REBORN_EXECUTORS as __getKVPV8,getKVPV_REBORN_GOALS as __getKVPV9,getKVPV_RED_DOT_MODULE as __getKVPV10,getKVPV_V1 as __getKVPV11,getKVPV_V8 as __getKVPV12,getKVPV_V864 as __getKVPV13,getKVPV_V865 as __getKVPV14} from '../api.mjs';
 export function call_KVPV_REBORN_EXECUTORS_sync(...args){const target=globalThis["KVPV_REBORN_EXECUTORS"];const fn=globalThis["KVPV_REBORN_EXECUTORS"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_REBORN_EXECUTORS.sync is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_REBORN_EXECUTORS_stop(...args){const target=globalThis["KVPV_REBORN_EXECUTORS"];const fn=globalThis["KVPV_REBORN_EXECUTORS"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_REBORN_EXECUTORS.stop is not available");return Reflect.apply(fn,target,args);}

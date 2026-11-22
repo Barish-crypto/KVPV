@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Ghép đồ cấp thấp khi đủ nguyên liệu sẵn có. KVPV_CRAFT_LOW.
+ * Đọc item_compose. Chỉ công thức có nguồn tiền 807 hoặc 808, đồ ra và đồ nguyên liệu đều là gear bậc 1 đến 3.
+ * Mỗi công thức tối đa 8 món nguồn, mỗi món số lượng 1 đến 8, túi đủ mới đưa vào danh sách, tối đa 100 công thức một lượt quét.
+ * Thiếu đồ thì bỏ qua, không mua. Gửi từng công thức và chờ ACK ghép.
+ */
 import {getKVPV_BG_RESOURCES as __getKVPV0,getKVPV_CONFIRM_POPUPS as __getKVPV1,getKVPV_CRAFT_LOW as __getKVPV2,getKVPV_MATERIAL_RESERVE as __getKVPV3,getKVPV_V1 as __getKVPV4} from '../api.mjs';
 export function call_KVPV_CRAFT_LOW_start(...args){const target=globalThis["KVPV_CRAFT_LOW"];const fn=globalThis["KVPV_CRAFT_LOW"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_CRAFT_LOW.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_CRAFT_LOW_stop(...args){const target=globalThis["KVPV_CRAFT_LOW"];const fn=globalThis["KVPV_CRAFT_LOW"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_CRAFT_LOW.stop is not available");return Reflect.apply(fn,target,args);}

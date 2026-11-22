@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Rương tầng 9 của sự kiện tám tầng, scene 71. KVPV_EIGHT_CHEST.
+ * Chọn NPC rương gần nhất đã kiểm tên, bấm panel nhặt thật, chờ ACK. Mỗi ngày một khóa day/eight-floor9.
+ * Không tự mở sự kiện. Chỉ nhặt khi đã đứng trong map.
+ */
 import {getKVPV_DAILY_CLOCK as __getKVPV0,getKVPV_EIGHT_CHEST as __getKVPV1,getKVPV_V1 as __getKVPV2} from '../api.mjs';
 export function call_KVPV_EIGHT_CHEST_sync(...args){const target=globalThis["KVPV_EIGHT_CHEST"];const fn=globalThis["KVPV_EIGHT_CHEST"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_EIGHT_CHEST.sync is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_EIGHT_CHEST_stop(...args){const target=globalThis["KVPV_EIGHT_CHEST"];const fn=globalThis["KVPV_EIGHT_CHEST"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_EIGHT_CHEST.stop is not available");return Reflect.apply(fn,target,args);}

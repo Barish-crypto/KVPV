@@ -1,3 +1,11 @@
+/* ===== KVPV SRC =====
+ * Nhận lệnh điều khiển từ máy và nạp đúng bộ module. KVPV_DESKTOP_CONTROL.
+ * receive(rows) chỉ nhận profile đúng actor, revision 32 ký tự hex, và schema module đã biết.
+ * Phạm vi combat được phép: THIEN_QUAN, LINH_LUNG, PHU_VAN, TRU_TIEN, ROAD_TRIAL. Mode mixed hoặc basic8001, đường thì native hoặc basic8001.
+ * Khoảng cách 281 đến 600, đường 20 đến 150. Animation chỉ nhận 1, 9, 99, 99999.
+ * stageAuto false thì tắt cờ auto ải gốc, không tự start Daily. Chết hoặc đang trong UI người chơi thì chờ.
+ * Profile sai thì reason invalid_desktop_profile và không áp.
+ */
 import {getKVPV_DESKTOP_CONTROL as __getKVPV0,getKVPV_FAR_SCOPE as __getKVPV1,getKVPV_ROAD_CADENCE as __getKVPV2,getKVPV_TH300 as __getKVPV3,getKVPV_V1 as __getKVPV4} from '../api.mjs';
 export function call_KVPV_DESKTOP_CONTROL_receive(...args){const target=globalThis["KVPV_DESKTOP_CONTROL"];const fn=globalThis["KVPV_DESKTOP_CONTROL"]?.["receive"];if(typeof fn!=='function')throw Error("KVPV_DESKTOP_CONTROL.receive is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_DESKTOP_CONTROL_sync(...args){const target=globalThis["KVPV_DESKTOP_CONTROL"];const fn=globalThis["KVPV_DESKTOP_CONTROL"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_DESKTOP_CONTROL.sync is not available");return Reflect.apply(fn,target,args);}
@@ -54,6 +62,8 @@ export function initialize(){
 (__captureESMFunction((__esmLocal0=(() => {
 
  'use strict';const W=window,old=__getKVPV0(),previousStatus=old?.status?.(),carry=old?._handoff?.();old?.stop?.();
+
+ if(typeof W.KVPV_MATHAN_SUMMON?.status!=='function')W.KVPV_MATHAN_SUMMON={status(){return {enabled:false,running:false,reason:'Engine chưa vào vòng Ma Thần'};},stop(){return this.status();},start(){return this.status();}};
 
  const actor=String(W.__KVPV_OWN_ACTOR_ID||''),schema=W.__KVPV_CONTROL_SCHEMA??{},retryablePreviousFailure=String(previousStatus?.lastError||'').includes('Module API unavailable after install:');
 

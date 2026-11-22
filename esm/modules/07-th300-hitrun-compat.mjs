@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Lớp tương thích HitRun cho bộ đánh xa còn gọi lệnh cũ.
+ * Nếu KVPV_HITRUN1 và KVPV_HITRUN_AUTO đã có thì initialize return ngay.
+ * Chưa có thì gắn stub start/stop/status và rearm, để mode không chết khi engine chưa nạp.
+ * Stub không tự đánh. Engine trong 04-engine.js mới là HitRun thật.
+ */
 import { getKVPV_HITRUN1 as getLegacyHitrun1, getKVPV_HITRUN_AUTO as getLegacyHitrunAuto } from '../api.mjs';
 
 /*

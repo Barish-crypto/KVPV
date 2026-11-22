@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Nhận thưởng Lịch Luyện và thưởng chiến đội đã mở. KVPV_LILIAN_TEAM_REWARDS.
+ * Cổng đỏ getRpKeyState và state model phải đạt trước khi gọi RPC nhận của chính UI đó.
+ * Lian _$qt._tKt và TemperCrtl. Đội _Zpt._Jpt.
+ * Không vào hoạt động, không tạo hoặc xin đội, không tiêu tiền.
+ */
 /* Claim only completed Lian Lian and Fight Team rewards.
  * Reuses the game's claim RPCs and red-point/state gates from its own UI.
  * Does not enter activities, create/join teams, or spend currency. */

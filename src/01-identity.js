@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Khóa đúng nhân vật đang đăng nhập.
+ * Đọc actorId từ _Ba._rJ._O$.ins.actorId. Chỉ nhận id số dài 5 đến 25 chữ số, và chỉ khi _ft cùng _Sa đã có.
+ * Id hợp lệ được các module sau so với __KVPV_OWN_ACTOR_ID. Sai nhân vật thì module việc ngày và chấm đỏ không chạy.
+ */
 
 
 

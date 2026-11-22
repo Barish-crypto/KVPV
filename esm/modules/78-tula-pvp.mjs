@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Tu La Lôi Đài. KVPV_TULA_PVP.
+ * Chỉ scene 58 hoặc 61 và chỉ boss mà game đã chọn. Không đánh người bằng bộ này.
+ * Skill thường 8001-8005 và tuyệt học 1001-1008 theo luật riêng của Tu La, poll 16 ms, đuổi tối đa 2000, dừng cách 180.
+ * Không copy bộ hỏi 100 ms của map PvE. PvP giữ người gửi của chính nó.
+ */
 import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_ENTRY_POLICY as __getKVPV2,getKVPV_FAR_SCOPE as __getKVPV3,getKVPV_HITRUN1 as __getKVPV4,getKVPV_PVP_LUOFENG as __getKVPV5,getKVPV_TH300 as __getKVPV6,getKVPV_TRANSFORM10 as __getKVPV7,getKVPV_V1 as __getKVPV8} from '../api.mjs';
 import {call_KVPV_TRANSFORM10_cast as __callKVPV0} from "./13-transform-skills.mjs";
 function __captureESMFunction(fn,name){

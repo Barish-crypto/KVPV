@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Đội boss riêng Ma Thần và Tinh Thần. KVPV_BOSS_TEAM.
+ * Model và rpc thuộc the_secret_of_the_stars. Clone chỉ nhường việc đang làm khi lời mời trưởng nhóm đã kiểm.
+ * Chấm đỏ 682 chọn tầng Ma Thần cao nhất bằng thể lực miễn phí, rồi module này tạo phòng map 2711 và mời clone. Clone tự nhận lời mời đã xác minh.
+ * Không dùng KNB và không dùng vật phẩm hồi thể lực.
+ */
 import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_ENTRY_POLICY as __getKVPV2,getKVPV_EVENT_PRIORITY as __getKVPV3,getKVPV_GUILD_BOSS as __getKVPV4,getKVPV_HITRUN1 as __getKVPV5,getKVPV_MODE as __getKVPV6,getKVPV_TEAM_COORDINATOR as __getKVPV7,getKVPV_V1 as __getKVPV8} from '../api.mjs';
 export function call_KVPV_BOSS_TEAM_sync(...args){const target=globalThis["KVPV_BOSS_TEAM"];const fn=globalThis["KVPV_BOSS_TEAM"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_BOSS_TEAM.sync is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_BOSS_TEAM_stop(...args){const target=globalThis["KVPV_BOSS_TEAM"];const fn=globalThis["KVPV_BOSS_TEAM"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_BOSS_TEAM.stop is not available");return Reflect.apply(fn,target,args);}

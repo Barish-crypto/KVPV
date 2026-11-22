@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Nhận nhiệm vụ Tiên Phủ đã xong và mốc năng động đã tới. KVPV_XIANFU_TASKS.
+ * Đọc model gốc, gọi API thưởng của game, chờ ACK. Khóa theo ngày giờ Việt Nam và actor.
+ * Chấm đỏ 84 đi cùng đường: getXianFuTaskAward hoặc getXianFuActivaAward.
+ * Không nâng nhà, không mua, không xây, không teleport nhiệm vụ.
+ */
 /* Auto-claim only verified, completed Immortal Home tasks.
  * Read task state from the native model and use the game's reward API.
  * Never start upgrades, purchases, building, or activity entry. */

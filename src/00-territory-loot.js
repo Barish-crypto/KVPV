@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Nhặt đồ lãnh địa khi job daily đang là lanhdia.
+ * Chỉ xét mục tiêu type 1, máu đọc từ property hp, tên thuộc một trong bốn nhóm: thần binh, thời trang, linh tí, linh dực.
+ * Luật version 2 ghi nhóm đã thấy trong state.territoryLoot. Nhóm đã xử lý thì bỏ qua, không nhặt thêm ngoài bốn nhóm đó.
+ * Chỉ chạy đúng actor và khi chưa halt.
+ */
 (() => {
   'use strict';
   const W=window,actor=String(W.__KVPV_OWN_ACTOR_ID||'');

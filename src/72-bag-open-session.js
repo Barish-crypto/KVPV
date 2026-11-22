@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Một phiên mở túi hữu hạn, chỉ actor 10158939833447 và các stack đã quan sát.
+ * Actor khác thì return ngay. Pending, confirmed, requests nằm ở __KVPV_BAG_OPEN_SESSION_20261025.
+ * Không mở túi account khác và không lặp vô hạn.
+ */
 
 /* User-requested finite opening session, only actor 10158939833447 and observed stacks. */
 

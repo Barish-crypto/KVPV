@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Ghi số liệu combat để xem. KVPV_COMBAT_METRICS.create().
+ * Theo dõi trạng thái fighting, native_cooldown, skill_readiness, waiting_pace, waiting_burst_gap, dungeon_native_finish_2pct.
+ * Chỉ lưu mẫu trên client. Không gửi lệnh vào game.
+ */
 import {getKVPV_COMBAT_METRICS as __getKVPV0} from '../api.mjs';
 export function call_KVPV_COMBAT_METRICS_create(...args){const target=globalThis["KVPV_COMBAT_METRICS"];const fn=globalThis["KVPV_COMBAT_METRICS"]?.["create"];if(typeof fn!=='function')throw Error("KVPV_COMBAT_METRICS.create is not available");return Reflect.apply(fn,target,args);}
 function __captureESMFunction(fn,name){

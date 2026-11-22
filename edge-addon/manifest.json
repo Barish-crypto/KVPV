@@ -3,7 +3,7 @@
   "name": "KVPV — Đồng bộ tab game",
   "version": "1.0.0",
   "minimum_chrome_version": "125",
-  "description": "Đồng bộ bundle ESM từ dự án trên máy vào tab Kiếm Vũ Phong Vân đang mở.",
+  "description": "Nạp và đồng bộ bundle KVPV V1 Full đã xác minh vào tab Kiếm Vũ Phong Vân đang mở.",
   "permissions": [
     "activeTab",
     "alarms",

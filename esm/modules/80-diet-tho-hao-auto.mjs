@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Diệt Thổ Hào. KVPV_DIET_THO_HAO_AUTO.
+ * Cửa giờ Việt Nam: thứ Ba, năm, bảy, từ phút 1200 đến trước 1230, tức 20:00 đến 20:30.
+ * Vào rqEtScene(2411 hoặc 2412, 1) theo dữ liệu lịch daily đã kiểm. Đã đứng 2411 hoặc 2412 thì không vào lại.
+ * Thiếu rpc thì reason native_entry_missing. Không mua lượt.
+ */
 import {getKVPV_DAILY as __getKVPV0,getKVPV_DIET_THO_HAO_AUTO as __getKVPV1,getKVPV_ENTRY_POLICY as __getKVPV2,getKVPV_V1 as __getKVPV3} from '../api.mjs';
 export function call_KVPV_DIET_THO_HAO_AUTO_start(...args){const target=globalThis["KVPV_DIET_THO_HAO_AUTO"];const fn=globalThis["KVPV_DIET_THO_HAO_AUTO"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_DIET_THO_HAO_AUTO.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_DIET_THO_HAO_AUTO_stop(...args){const target=globalThis["KVPV_DIET_THO_HAO_AUTO"];const fn=globalThis["KVPV_DIET_THO_HAO_AUTO"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_DIET_THO_HAO_AUTO.stop is not available");return Reflect.apply(fn,target,args);}
@@ -42,7 +48,7 @@ function tick(){if(!S.enabled||!owned())return;
  try{
   const now=new Date(),parts=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(now).map(__captureESMFunction((__esmLocal5=(p=>[p.type,p.value])),"")));
   const day=Date.UTC(+parts.year,+parts.month-1,+parts.day),weekday=new Date(day).getUTCDay(),minute=+parts.hour*60+ +parts.minute;
-  if(![2,4,6].includes(weekday)||minute<1200||minute>=1230){S.reason='outside_window';return;}
+  if(![4,5,6].includes(weekday)||minute<1200||minute>=1230){S.reason='outside_window';return;}
   const key=parts.year+'-'+parts.month+'-'+parts.day;
   if(map()===2411||map()===2412){S.reason='inside_event';return;}
   if(S.key===key){S.reason='entry_requested_once';return;}

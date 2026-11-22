@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Bảng cường hóa quái bàn. KVPV_MONSTER_PLATE, model _Lk._yQ.
+ * Quét tab 1..openMaxIndex và 8 vị trí. partCanStrong và đủ item cost thì trả một ô để nâng một bậc.
+ * Pending xong khi level ô tăng. Không mua nguyên liệu.
+ */
 
  
 

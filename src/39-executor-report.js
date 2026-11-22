@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Báo cáo chẩn đoán cho cầu debugger trên máy. KVPV executor report.
+ * Chỉ đọc, có giới hạn tần suất, cache theo actor. Gỡ API thử nghiệm KVPV_TOWER_SKILLS và KVPV_BUFF_INSPECT trên tab đang mở, giữ pending nếu có.
+ * Không gửi lệnh vào game. Snapshot combat nếu có chỉ để ghi nhận, không kích hoạt hồi phục.
+ */
 
 /* Read-only, bounded diagnostics for the local debugger bridge. */
 

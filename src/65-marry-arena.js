@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Đấu hôn nhân. KVPV_MARRY_ARENA, model marryFight _Z9t, rpc _qGt.
+ * Dùng lượt và lượt làm mới miễn phí getCanRef đang có. Đọc sức mạnh đội getTotalFightVal và lượt còn getRemainCount.
+ * Không mua lượt và không tiêu KNB. allowKNB false trong status.
+ */
 
  
 

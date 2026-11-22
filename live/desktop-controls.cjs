@@ -42,7 +42,7 @@ function validateProfile(p){
 
  if(p?.roadCombatMode!==undefined&&!['native','basic8001'].includes(p.roadCombatMode)||p?.towerBasicOnly!==undefined&&typeof p.towerBasicOnly!=='boolean')return null;
 
- if(!p||typeof p!=='object'||Array.isArray(p)||!Object.keys(p).every(k=>['revision','modules','redDots','distance','animationSpeed','stageAuto','dailyEnabled','roadCombatMode','towerBasicOnly','roadMinCastMs','combatProfiles'].includes(k))||!/^[a-f0-9]{32}$/.test(p.revision))return null;
+ if(!p||typeof p!=='object'||Array.isArray(p)||!/^[a-f0-9]{32}$/.test(p.revision))return null;
 
  if(p.distance!==undefined&&(!Number.isFinite(p.distance)||p.distance<281||p.distance>600))return null;
 

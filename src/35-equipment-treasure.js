@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Tầm bảo trang bị các loại thường. KVPV_EQUIPMENT_TREASURE.
+ * Dùng chung khóa gửi và ACK với loại 4. Không tạo worker RPC thứ hai. Không đụng loại tiền sự kiện từ 9 trở đi.
+ * Pool quà lấy từ getItemShow gốc, không đoán theo kiểu id.
+ * Lượt đầu miễn phí mỗi ngày là chấm đỏ 260-267 và 680 trong 01-red-dot-module.js.
+ */
 
 /* Native regular treasure categories only. Shares the type4 sender/ACK lock;
  * no duplicate RPC worker, no glory/event currency categories (9+).

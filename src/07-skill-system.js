@@ -1,7 +1,18 @@
+/* ===== KVPV SRC =====
+ * File gộp các module skill và combat. Mỗi đoạn bắt đầu bằng KVPV_SKILL_SOURCE_BEGIN <tên file>.
+ * Chú thích chi tiết nằm ngay dưới từng mốc BEGIN. Hàm bọc __KVPV_SKILL_SOURCE_* chỉ để giữ nguyên source từng module.
+ * Thứ tự trong file là thứ tự nạp: số liệu, nhịp skill, HitRun tương thích, tuyệt học, bộ skill chung, engine boss, mode, keeper 310, TH300, boost, skill thường Thiên Quan, map treo, biến thân, đảo thú, stall, đồng hành, rồi các PvP và combo map đặc biệt.
+ * Sửa hành vi combat phải sửa đúng đoạn BEGIN, vì bản ESM tách file còn bản src đang gom ở đây.
+ */
 /* Consolidated skill-related source modules. Each section retains its original standalone source. */
 
 function __KVPV_SKILL_SOURCE_00_combat_metrics_js() {
 /* KVPV_SKILL_SOURCE_BEGIN 00-combat-metrics.js */
+/* ===== KVPV SRC =====
+ * Ghi số liệu combat để xem. KVPV_COMBAT_METRICS.create().
+ * Theo dõi trạng thái fighting, native_cooldown, skill_readiness, waiting_pace, waiting_burst_gap, dungeon_native_finish_2pct.
+ * Chỉ lưu mẫu trên client. Không gửi lệnh vào game.
+ */
 
 
 
@@ -59,6 +70,12 @@ function __KVPV_SKILL_SOURCE_00_combat_metrics_js() {
 
 function __KVPV_SKILL_SOURCE_00_skill_async_observer_js() {
 /* KVPV_SKILL_SOURCE_BEGIN 00-skill-async-observer.js */
+/* ===== KVPV SRC =====
+ * Ghi nhận skill nhân vật vừa thả.
+ * Đọc tín hiệu cast gốc, gồm 1039 của chính actor, map, và lịch sử skill có giới hạn.
+ * Không đổi thứ tự chọn skill, không sửa hồi chiêu, không trở thành người gửi đòn thứ hai.
+ * PvP và controller từng map vẫn giữ quyền gửi.
+ */
 /* Async skill readiness observer: never casts or overrides cooldown/animation.
  * Combat remains the sole native sender. */
 (() => {
@@ -103,6 +120,11 @@ function __KVPV_SKILL_SOURCE_00_skill_async_observer_js() {
 
 function __KVPV_SKILL_SOURCE_00_skill_pacing_js() {
 /* KVPV_SKILL_SOURCE_BEGIN 00-skill-pacing.js */
+/* ===== KVPV SRC =====
+ * Giữ nhịp hỏi skill để không hỏi dồn đến mức ngắt kết nối.
+ * Nhịp dựa trên các phát đánh trúng đã quan sát xong, không dựa trên số lần gửi.
+ * Người chơi PvE dùng sàn 100 ms ở bộ skill chung. File nhịp này không hạ sàn đó và không bỏ qua hồi của Linh Thú, Phúc Oa, Phi Phong, Ngự Thú.
+ */
 
 
 
@@ -163,6 +185,11 @@ function __KVPV_SKILL_SOURCE_00_skill_pacing_js() {
 
 function __KVPV_SKILL_SOURCE_00_tq_basic_profile_js() {
 /* KVPV_SKILL_SOURCE_BEGIN 00-tq-basic-profile.js */
+/* ===== KVPV SRC =====
+ * Giữ cấu hình skill thường dùng trong Thiên Quan.
+ * Danh sách 8001-8005 và cờ tuyệt học để mode TH300 và profile desktop đọc.
+ * Không tự cast. Controller đang sở hữu map mới được gửi.
+ */
 (() => {
   'use strict';
   window.KVPV_TQ_BASIC_PROFILE=Object.freeze({create(env){
@@ -180,6 +207,12 @@ function __KVPV_SKILL_SOURCE_00_tq_basic_profile_js() {
 
 function __KVPV_SKILL_SOURCE_07_th300_hitrun_compat_js() {
 /* KVPV_SKILL_SOURCE_BEGIN 07-th300-hitrun-compat.js */
+/* ===== KVPV SRC =====
+ * Lớp tương thích HitRun cho bộ đánh xa còn gọi lệnh cũ.
+ * Nếu KVPV_HITRUN1 và KVPV_HITRUN_AUTO đã có thì initialize return ngay.
+ * Chưa có thì gắn stub start/stop/status và rearm, để mode không chết khi engine chưa nạp.
+ * Stub không tự đánh. Engine trong 04-engine.js mới là HitRun thật.
+ */
 /* Minimal compatibility for old TH300 SCAN coordinator.
  * Only one native TH300 sender; no client cooldown or server changes.
  * TH300 retains its own native movement and 310 positioning.
@@ -216,6 +249,10 @@ if(!W.KVPV_HITRUN_AUTO)W.KVPV_HITRUN_AUTO=Object.freeze({rearm,status:autoStatus
 
 function __KVPV_SKILL_SOURCE_07_tuyet_hoc_js() {
 /* KVPV_SKILL_SOURCE_BEGIN 07-tuyet-hoc.js */
+/* ===== KVPV SRC =====
+ * Chế độ chỉ đánh tuyệt học. Chỉ chạy khi được bật tay.
+ * Không tự bật trên map thường. Bộ skill chung ở đoạn 08 mới là đường PvE đang dùng, và đường đó đan 3 skill thường rồi 1 tuyệt học.
+ */
 
 
 
@@ -600,6 +637,19 @@ function __KVPV_SKILL_SOURCE_07_tuyet_hoc_js() {
 
 function __KVPV_SKILL_SOURCE_08_range_evidence_js() {
 /* KVPV_SKILL_SOURCE_BEGIN 08-range-evidence.js */
+/* ===== KVPV SRC =====
+ * Một bộ skill chung cho PvE. KVPV_MAP_SKILL_SWEEP và KVPV_MAP_SKILL_SWEEP_COMMIT.
+ * Skill thường 8001-8005 và tuyệt học 1001-1008. Ba lần hỏi thường rồi một lần hỏi tuyệt học.
+ * Hỏi lại đúng 100 ms qua KVPV_PLAYER_ASK_AT. Hỏi mau hơn 100 ms làm rớt kết nối.
+ * _f7t phải gọi với selector làm this, qua pick.call hoặc guardedNative. guardedNative đóng dấu đồng hồ trước khi gọi gốc, kể cả pick bị từ chối, để không hỏi lại mỗi 16 ms.
+ * Truyền bản sao hàng [id,0,0] để timestamp hồi chiêu thật không bị viết lại. Tuyệt học không chờ combat.isCooldown().
+ * Bỏ qua skill loại 2 và 3 vì combat() gốc mở panel. Không cast nhảy hoặc lao 8006.
+ * Sau một lần nhảy hoặc lao thật sự làm lệch vị trí, lùi về vòng 310 trước câu hỏi kế, giữ tối đa khoảng 2.5 giây. gapHolding trả -1 trong lúc đang lùi.
+ * Đang biến thân thì đoạn này không gửi thường hoặc tuyệt học. Skill dạng hiện tại đi mode 2, vẫn chung đồng hồ 100 ms.
+ * KVPV_SKILL_SWEEP_CALL bắt hook _f7t của TH300 và map treo trả thẳng hàng sweep, không thay bộ skill.
+ * KVPV_SKILL_SWEEP_CAST cho hook combat của TH300 gửi kết quả sweep mà không cổng animation hay hồi chiêu.
+ * Linh Thú, Phúc Oa, Phi Phong, Ngự Thú không nằm trong bộ này. Chúng để hồi chiêu gốc.
+ */
 (() => {
   'use strict';
   window.KVPV_TQ_BASIC_PROFILE=Object.freeze({create(env){
@@ -2571,6 +2621,10 @@ function __KVPV_SKILL_SOURCE_08_range_evidence_js() {
 
 function __KVPV_SKILL_SOURCE_09_boss_unified_js() {
 /* KVPV_SKILL_SOURCE_BEGIN 09-boss-unified.js */
+/* ===== KVPV SRC =====
+ * Một cửa gọi kiểu đánh boss, rồi giao cho 09-modes.
+ * Không tự chọn target và không tự gửi skill. Mode và engine combat mới là người đánh.
+ */
 /* Unified boss-combat entry point, staged migration.
  * One dispatcher, legacy compatibility is explicitly controlled, no second sender.
  * Default remains passive until validated, preserving active game instances. */
@@ -2615,6 +2669,12 @@ function __KVPV_SKILL_SOURCE_09_boss_unified_js() {
 
 function __KVPV_SKILL_SOURCE_09_combat_engine_js() {
 /* KVPV_SKILL_SOURCE_BEGIN 09-combat-engine.js */
+/* ===== KVPV SRC =====
+ * Engine đánh boss khi đang ở Thiên Quan, Linh Lung hoặc Phù Văn. KVPV_COMBAT_ENGINE.
+ * Một người gửi cho người chơi. Gọi claim() và chỉ cast khi giữ lane người chơi.
+ * Ngoài lúc biến thân thì dùng bộ skill chung của đoạn 08. Lúc biến thân kiểm đồng hồ 100 ms trước selectSkill, rồi chỉ gửi skill dạng hiện tại.
+ * Không thêm người gửi thứ hai. Companion có lane riêng.
+ */
 /* KVPV single native boss combat engine.
  * Replaces TH300/legacy modes in executable FULL. Single serialized sender.
  * Never overrides native cooldown, never sends RPC, respects recovery and actor.
@@ -2761,6 +2821,14 @@ function __KVPV_SKILL_SOURCE_09_combat_engine_js() {
 
 function __KVPV_SKILL_SOURCE_09_modes_js() {
 /* KVPV_SKILL_SOURCE_BEGIN 09-modes.js */
+/* ===== KVPV SRC =====
+ * Bật và tắt kiểu đánh theo map. KVPV_MODE.
+ * Vào map xa thì start bộ đánh. Ra map thì trả về mặc định và syncMap.
+ * armTianQuan() gọi watchMap(BOSS_TH300_SCAN) rồi syncMap. Phù Văn gọi hàm này lúc khởi tạo.
+ * Thiếu HitRun, actor chết, thiếu RANGE281 hoặc TH300 thì ghi START-BLOCKED và trả status lỗi, không ném ra ngoài làm gãy cả bundle.
+ * Chỉ dựng lại HitRun ở nhánh không phải tháp Linh Lung, Phù Văn, Trụ Tiên và không phải tqNoHeal. Thiếu HitRun ở nhánh đó thành lỗi trong try, mode OFF.
+ * Khi sự kiện opening và scope là LINH_LUNG hoặc PHU_VAN thì dừng owner combat tháp. Không tắt TH300 trên mọi map thường chỉ vì có sự kiện đang mở.
+ */
 
 
 
@@ -3368,6 +3436,13 @@ function __KVPV_SKILL_SOURCE_09_modes_js() {
 
 function __KVPV_SKILL_SOURCE_09_range_keeper310_js() {
 /* KVPV_SKILL_SOURCE_BEGIN 09-range-keeper310.js */
+/* ===== KVPV SRC =====
+ * Giữ nhân vật ở vòng 310. KVPV_RANGE_KEEP310.
+ * Hook mover.moveTo. Đích gần hơn 310 trong lúc đã đứng trong dung sai thì chặn. Đã ở trong vòng mà mover còn chạy vào thì stop và bước ra 310.
+ * Mục tiêu 310, dung sai 2, poll 250 ms, mỗi lệnh di chuyển cách nhau ít nhất 800 ms.
+ * Map tinh thể 2992 scene 35 và đoạn kết tháp cận chiến không bị chặn cả loạt. TH300 SCAN khi bắt đầu vẫn được phép stop keeper. Vị trí trong tháp lúc scan thuộc TH300.
+ * Không gọi claim(). Không giả tầm skill.
+ */
 /* Conservative range keeper: native movement, one owner, 310 target. */
 (()=>{
 'use strict';
@@ -3458,6 +3533,12 @@ start();
 
 function __KVPV_SKILL_SOURCE_09_th300_scan_default_js() {
 /* KVPV_SKILL_SOURCE_BEGIN 09-th300-scan-default.js */
+/* ===== KVPV SRC =====
+ * Bật TH300 SCAN làm chủ boss đánh xa. KVPV_TH300_RESTORE.activate().
+ * Đặt skill thường Thiên Quan 8001-8005, tuyệt học theo cấu hình lúc activate, đứng xen 310, rồi mode.start(BOSS_TH300_SCAN).
+ * Sau đó dừng combat engine và range keeper để một chủ đánh xa. Phù Văn và Linh Lung nạp sau có thể đặt animation 99 và bật tuyệt học.
+ * Trong scope xa, không phải basic-solo, không phải thGap, không phải đoạn kết tháp, hook _f7t và fastCast dùng cùng bộ skill chung 100 ms.
+ */
 /* Restore historical TH300 SCAN as the active far-Boss owner. */
 (()=>{
 'use strict';
@@ -3559,6 +3640,11 @@ activate();
 
 function __KVPV_SKILL_SOURCE_10_experimental_boost_js() {
 /* KVPV_SKILL_SOURCE_BEGIN 10-experimental-boost.js */
+/* ===== KVPV SRC =====
+ * Tăng tốc di chuyển phía client để thử.
+ * Server chưa xác nhận chấp nhận tốc độ này. Không đổi skill, không đổi hồi chiêu server.
+ * Tắt hoặc tháo khi ra khỏi phạm vi thử.
+ */
 
 /* Experimental CLIENT settings. Server cooldown and movement acceptance unverified. */
 
@@ -3715,6 +3801,11 @@ function __KVPV_SKILL_SOURCE_10_experimental_boost_js() {
 
 function __KVPV_SKILL_SOURCE_10_tq_basic_force_js() {
 /* KVPV_SKILL_SOURCE_BEGIN 10-tq-basic-force.js */
+/* ===== KVPV SRC =====
+ * Ép skill thường trong Thiên Quan, bản cũ, chỉ khi bật tay và chỉ phía client.
+ * Không phải bộ skill chung hiện tại. Bộ đang dùng là đoạn 08, có cả tuyệt học và sàn 100 ms.
+ * Không sửa hồi chiêu server.
+ */
 /* Explicit opt-in, persistent client-only basic force for Tian Quan.
  * No timer and no server protocol edits. One owned hook per component/tween;
  * native fallback outside the owned BASIC ONLY context and manual OFF. */
@@ -3935,6 +4026,10 @@ function __KVPV_SKILL_SOURCE_10_tq_basic_force_js() {
 
 function __KVPV_SKILL_SOURCE_11_auto_tianquan_js() {
 /* KVPV_SKILL_SOURCE_BEGIN 11-auto-tianquan.js */
+/* ===== KVPV SRC =====
+ * Bản trong file gộp của cửa Thiên Quan.
+ * Bật watcher map và để map khác cho combat gốc. Cùng vai trò với src/11-auto-tianquan.js: đứng 310, không chờ máu tụt mới giữ vị trí.
+ */
 
 
 
@@ -3990,6 +4085,15 @@ function __KVPV_SKILL_SOURCE_11_auto_tianquan_js() {
 
 function __KVPV_SKILL_SOURCE_12_basic_outside_js() {
 /* KVPV_SKILL_SOURCE_BEGIN 12-basic-outside.js */
+/* ===== KVPV SRC =====
+ * Đánh map treo và đường lộ.
+ * Map treo là map thường AFK, chấm đỏ 57 chỉ nhận thưởng treo máy, không phải một phó bản riêng. normalMapClear khi scene thường, không nhiệm vụ, không hold sự kiện, không ưu tiên đội boss, daily rảnh.
+ * approachNormalMap đi tới điểm trên vòng 310, không chạy tới chân quái. |d-310|<=5 hoặc d<1 thì trả false để nhánh cast chạy.
+ * Đã ở trong vòng mà mover còn chạy thì stop, rồi khi đã đứng và đủ 800 ms thì bước ra 310.
+ * Cast gọi combat.combat(id) rồi KVPV_GAP_SKILL_RETREAT. Hook _f7t chỉ gọi sweep khi isValidRange. selectSkill của tick bị thay bằng KVPV_MAP_SKILL_SWEEP khi ở ngoài và trong tầm.
+ * castGap 100 ms. Khối cưỡng bức cooldown và animation giữ nguyên dạng false && để không bao giờ chạy.
+ * Sau skill nhảy hoặc lao thật, không hỏi skill mới cho đến khi đứng lại trên vòng 310.
+ */
 
 /* Outside far-map combo: 4ms active poll, 16ms idle, Road-native cadence preserved. */
 
@@ -4474,6 +4578,12 @@ function __KVPV_SKILL_SOURCE_12_basic_outside_js() {
 
 function __KVPV_SKILL_SOURCE_13_transform_skills_js() {
 /* KVPV_SKILL_SOURCE_BEGIN 13-transform-skills.js */
+/* ===== KVPV SRC =====
+ * Khi đang biến thân thì chỉ đánh skill của dạng hiện tại.
+ * Đọc model dạng gốc, chọn qua selector gốc, kiểm hồi và tầm gốc. Không gửi 8001-8005 hay 1001-1008 trong lúc form còn active.
+ * Vẫn tôn trọng đồng hồ hỏi 100 ms của người chơi. Hết biến thì bộ skill chung nhận lại.
+ * Không tiêu KNB để giữ dạng.
+ */
 
 /* Native transformation skills: use native selection, timing and animation. */
 
@@ -4637,6 +4747,14 @@ function __KVPV_SKILL_SOURCE_13_transform_skills_js() {
 
 function __KVPV_SKILL_SOURCE_23_beast_island_js() {
 /* KVPV_SKILL_SOURCE_BEGIN 23-beast-island.js */
+/* ===== KVPV SRC =====
+ * Thần Thú Đảo. KVPV_BEAST_ISLAND.
+ * Scene 49 là tầng 2: Phượng Huyết, Long Phách và boss. Scene 48 là map vô hạn 3 boss.
+ * handleInfinite khi còn boss sống thì infiniteFight và bossCombatOcc để basicBossTick đánh. Hết lượt trong ngày thì tắt infiniteFight.
+ * basicCombatReady nhận scene 48 chỉ khi infiniteFight, còn lại scene 49. Đánh bằng bộ skill chung, đứng 310, setTarget khi target combat khác boss.
+ * hold() sự kiện: chưa vào 48/49 thì nhả lease và chờ. Đang ở trong và phase opening thì rqEtScene(0) tối đa một lần mỗi 15 giây. Trong 5 phút dẫn trước giờ mở, nếu đã ở trong map thì vẫn làm tiếp.
+ * Engine daily không tự vào scene 48 khi handlesInfinite() đã true.
+ */
 
 
 
@@ -5227,6 +5345,11 @@ function __KVPV_SKILL_SOURCE_23_beast_island_js() {
 
 function __KVPV_SKILL_SOURCE_32_combat_stall_js() {
 /* KVPV_SKILL_SOURCE_BEGIN 32-combat-stall.js */
+/* ===== KVPV SRC =====
+ * Đọc máu mục tiêu để báo có thể đang đứng im.
+ * progress so các mẫu HP. Cùng một máu chỉ được ghi là nghi ngờ sau ít nhất 4 mẫu và 60 giây. Đó không phải bằng chứng đơ.
+ * Chỉ đọc. Không gửi lệnh, không tự hồi phục, không sửa source.
+ */
 
 
 
@@ -5299,6 +5422,10 @@ function __KVPV_SKILL_SOURCE_32_combat_stall_js() {
 
 function __KVPV_SKILL_SOURCE_32_thac_an_cd0_js() {
 /* KVPV_SKILL_SOURCE_BEGIN 32-thac-an-cd0.js */
+/* ===== KVPV SRC =====
+ * Theo dõi Thác Ấn.
+ * Ghi trạng thái hồi chiêu nhìn thấy trên client. Không tự rút hồi chiêu và không gửi skill thay controller.
+ */
 
 
 
@@ -5370,6 +5497,10 @@ function __KVPV_SKILL_SOURCE_32_thac_an_cd0_js() {
 
 function __KVPV_SKILL_SOURCE_32_xa_menh_lv2_cd0_js() {
 /* KVPV_SKILL_SOURCE_BEGIN 32-xa-menh-lv2-cd0.js */
+/* ===== KVPV SRC =====
+ * Theo dõi Xá Mệnh cấp 2.
+ * Ghi trạng thái hồi chiêu nhìn thấy trên client. Không tự rút hồi chiêu và không gửi skill thay controller.
+ */
 
 
 
@@ -5420,6 +5551,13 @@ function __KVPV_SKILL_SOURCE_32_xa_menh_lv2_cd0_js() {
 
 function __KVPV_SKILL_SOURCE_50_companion_combat_js() {
 /* KVPV_SKILL_SOURCE_BEGIN 50-companion-combat.js */
+/* ===== KVPV SRC =====
+ * Đồng hành đánh theo hồi chiêu và animation gốc. KVPV companion.
+ * follow() cho Linh Thú type 2, Phúc Oa type 9, Ngự Thú type 7, mansion type 12.
+ * scanMates để trống. ensureScanMates xóa timer và đặt KVPV_TH300_SCAN_MATES=false. Module này không nhường pet, phúc oa, thú cưỡi cho cờ scan đó.
+ * Phi Phong không có nhịp hỏi riêng. Không có người gửi skill người chơi thứ hai ở đây.
+ * Trước selectSkill phải đọc trạng thái selector của đúng companion, đặt target, qua tầm và hồi gốc. selectSkill một lần. Kết quả khác bản xem trước thì không cast. Đúng thì combat() của cùng companion ngay trong lần gọi đồng bộ đó.
+ */
 
 
 
@@ -5592,6 +5730,11 @@ function __KVPV_SKILL_SOURCE_50_companion_combat_js() {
 
 function __KVPV_SKILL_SOURCE_71_kiem_khieu_basic_js() {
 /* KVPV_SKILL_SOURCE_BEGIN 71-kiem-khieu-basic.js */
+/* ===== KVPV SRC =====
+ * Đánh trong Kiếm Khiếu bằng bộ skill thường và tuyệt học. KVPV_KIEM_KHIEU_BASIC.
+ * Dùng sweep chung, sàn 100 ms. Có tăng hình di chuyển cục bộ cho một cast rồi trả method gốc ngay.
+ * Việc vào phiên và cửa sổ server nằm ở src/71-kiem-khieu.js. Đoạn này chỉ đánh khi đã ở trong map.
+ */
 /* Kiem Khieu Quan Hung: native Tian Quan Tuyet Hoc-first combo and local movement boost.
  * Isolated to client scene type 84. Native target, cooldown, range and selector retained. */
 (()=>{'use strict';
@@ -5703,6 +5846,12 @@ tick();
 
 function __KVPV_SKILL_SOURCE_76_trutien_pvp_js() {
 /* KVPV_SKILL_SOURCE_BEGIN 76-trutien-pvp.js */
+/* ===== KVPV SRC =====
+ * Trụ Tiên PvP.
+ * Chỉ skill thường gốc 8001-8005. Không gửi tuyệt học ra ngoài.
+ * Mượn đúng danh sách thường của Thiên Quan. Không mang hook chọn target hay di chuyển boss của Thiên Quan sang.
+ * Có thể chỉnh tween hình của một cast đồng bộ rồi trả descriptor gốc ngay. Không hook kéo dài và không sửa hồi chiêu gốc.
+ */
 /* Tru Tien PvP mode: native basic attacks 8001-8005 only; no outgoing Tuyet Hoc.
  * No HP retreat, healing, auto target switching, invented RPC or native cooldown rewrite.
  * Optional remote-player TH dodge delegates to KVPV_PVP_LUOFENG.
@@ -5974,6 +6123,11 @@ W[KEY]=Object.freeze({start,stop,status,tick,setFocusToSelected,setVisualSpeed})
 
 function __KVPV_SKILL_SOURCE_77_strongest_team_pvp_js() {
 /* KVPV_SKILL_SOURCE_BEGIN 77-strongest-team-pvp.js */
+/* ===== KVPV SRC =====
+ * Chiến đội PvP, đánh người trong scene đã vào.
+ * Ưu tiên cast gốc và né tuyệt học của địch đang chọn. Không dùng bộ skill map thường PvE và không dùng sàn hỏi 100 ms của PvE.
+ * Vào map tổ đội nằm ở src/16-strongest-team.js. Chưa có RPC vào đã kiểm thì không tự vào từ đoạn này.
+ */
 /* Strongest Team PvP: native cast priority and selected-enemy TH dodge.
  * Scope is verified native scene 82 and the existing Strongest Team owner.
  * No synthetic RPC, cooldown rewrites, team-target switching or rewards.
@@ -6095,6 +6249,11 @@ W[KEY]=Object.freeze({start,stop,status,tick:safeTick,config:C});start();
 
 function __KVPV_SKILL_SOURCE_80_tienma_quyetchien_pvp_js() {
 /* KVPV_SKILL_SOURCE_BEGIN 80-tienma-quyetchien-pvp.js */
+/* ===== KVPV SRC =====
+ * Tiên Ma quyết chiến.
+ * Combo tuyệt học Thiên Quan trước, skill thường khi tuyệt học chưa gửi được. Không dùng bộ skill map thường.
+ * Chỉ trong map sự kiện Tiên Ma đã vào bằng đường đã kiểm. Không tiêu KNB.
+ */
 /* Tien Ma Quyet Chien: Tian Quan Tuyet Hoc-first combo, with basic fallback.
  * Auto-arms. Active ONLY in native Camp War battle maps 2191..2194.
  * No fabricated packets, cooldown bypass, auto entry or target switching.
@@ -6277,6 +6436,11 @@ if(resume&&owned())start();
 
 function __KVPV_SKILL_SOURCE_81_tranh_ba_tu_phuong_pvp_js() {
 /* KVPV_SKILL_SOURCE_BEGIN 81-tranh-ba-tu-phuong-pvp.js */
+/* ===== KVPV SRC =====
+ * Tranh Bá Tứ Phương, PvP liên server.
+ * Combo tuyệt học gốc trước vào địch đang chọn. Không dùng bộ skill PvE.
+ * Chưa có nút gốc đã kiểm để tự vào phòng. Đoạn này chỉ đánh khi đã đứng trong map sự kiện. Không tự rqEtScene.
+ */
 /* Tranh Ba Tu Phuong cross-server PvP. Native Tuyet Hoc-first combo against the selected enemy.
  * Requires verified event calendar and explicitly calibrated non-common map.
  * No fabricated RPC, target selection, rewards, cooldown overrides or auto entry.
@@ -6421,6 +6585,13 @@ function __KVPV_SKILL_SOURCE_81_tranh_ba_tu_phuong_pvp_js() {
 
 function __KVPV_SKILL_SOURCE_84_basic310_universal_js() {
 /* KVPV_SKILL_SOURCE_BEGIN 84-basic310-universal.js */
+/* ===== KVPV SRC =====
+ * Đánh map thường khi rảnh. KVPV_BASIC310_UNIVERSAL.
+ * Map thường: bộ skill chung, đứng vòng 310, dung sai khoảng 5. Map tinh thể 2992 scene 35: tầm gốc, không vòng 310, cùng skill thường và tuyệt học.
+ * Ưu tiên claim của module này thấp hơn engine boss. Nhường khi người chơi đang điều khiển, sự kiện hold, đội boss ưu tiên, daily không rảnh, TH300 hoặc HitRun đang chạy, mode khác OFF, có lease cảnh, đảo thú ACTIVE hoặc ENTERING, hoặc đang nhặt.
+ * Không phủ scene 48/49 khi đảo thú đang giữ lease.
+ * Stage 4100 basic-solo vẫn là opt-in riêng, không tự bật từ đoạn này.
+ */
 /* Generic idle combat: native basic 8001 at standoff 310.
  * Crystal map 2992/type 35 uses native basics 8001..8005 without a standoff goal. */
 (()=>{'use strict';
@@ -6504,6 +6675,10 @@ tick();
 
 function __KVPV_SKILL_SOURCE_85_le_hoi_khu_thu_boss_js() {
 /* KVPV_SKILL_SOURCE_BEGIN 85-le-hoi-khu-thu-boss.js */
+/* ===== KVPV SRC =====
+ * Lễ hội khu thú, đánh boss đã canh đúng map.
+ * Dùng bộ skill chung 100 ms. Không áp số tầm của map khác. Không vào map khi sự kiện chưa mở theo lịch đã kiểm.
+ */
 /* Le Hoi Khu Thu boss combat, map-calibrated only.
  * No invented entry RPC, no auto-purchase, no server range overrides. */
 (()=>{'use strict';
@@ -6565,6 +6740,11 @@ if(typeof W.setInterval==='function'&&typeof schedule==='function')S.timer=sched
 
 function __KVPV_SKILL_SOURCE_86_dinh_cao_basic_combo_js() {
 /* KVPV_SKILL_SOURCE_BEGIN 86-dinh-cao-basic-combo.js */
+/* ===== KVPV SRC =====
+ * Đỉnh Cao đánh bằng bộ skill chung, sàn 100 ms.
+ * Việc biết Đỉnh Cao đã xong trong ngày nằm ở src/63-peak-completion.js. Rương tầng 9 nằm ở src/61-peak-chest.js.
+ * Đoạn này chỉ cast khi đang ở map Đỉnh Cao và controller này đang giữ quyền.
+ */
 (() => {
  'use strict';
  const W=window,KEY='KVPV_DINH_CAO_BASIC_COMBO',old=W[KEY];

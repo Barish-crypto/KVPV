@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Lập bước nâng Pháp Bảo khi thiếu nguyên liệu. KVPV_PROGRESS_PLANNER.
+ * Đọc fabaoGoal từ reborn goals. Còn tầng Linh Lung và daily đang rảnh trên map thường thì start Linh Lung với exclusiveDaily và autoClaim, lý do tower_for_fabao_materials.
+ * Có chìa tầm bảo thì chuyển sang KVPV_FABAO_TREASURE. Việc ngày khác đang active thì dừng tháp đang sở hữu và kiểm lại túi.
+ * Đây là cửa thứ hai tự gọi Linh Lung khi rảnh, cạnh 29-quest-goals.js. Không mua nguyên liệu.
+ */
 import {getKVPV_CONFIRM_POPUPS as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_DAILY_TRIAL as __getKVPV2,getKVPV_FABAO_FAST as __getKVPV3,getKVPV_FABAO_TREASURE as __getKVPV4,getKVPV_HITRUN1 as __getKVPV5,getKVPV_LINHLUNG922 as __getKVPV6,getKVPV_LINHLUNG_TH as __getKVPV7,getKVPV_PROGRESS_PLANNER as __getKVPV8,getKVPV_REBORN_GOALS as __getKVPV9,getKVPV_UPGRADES as __getKVPV10,getKVPV_V1 as __getKVPV11} from '../api.mjs';
 import {call_KVPV_LINHLUNG_TH_start as __callKVPV0} from "./17-linh-lung-th.mjs";
 export function call_KVPV_PROGRESS_PLANNER_sync(...args){const target=globalThis["KVPV_PROGRESS_PLANNER"];const fn=globalThis["KVPV_PROGRESS_PLANNER"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_PROGRESS_PLANNER.sync is not available");return Reflect.apply(fn,target,args);}

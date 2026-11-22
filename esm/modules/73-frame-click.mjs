@@ -1,3 +1,7 @@
+/* ===== KVPV SRC =====
+ * KVPV_FRAME_CLICK hiện tắt.
+ * status.note: click JavaScript đã tắt. Không bấm khung game từ file này.
+ */
 function __captureESMFunction(fn,name){
   if(fn.name!==name)Object.defineProperty(fn,"name",{value:name,configurable:true});
   return fn;

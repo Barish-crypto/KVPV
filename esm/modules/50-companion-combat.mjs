@@ -1,3 +1,10 @@
+/* ===== KVPV SRC =====
+ * Đồng hành đánh theo hồi chiêu và animation gốc. KVPV companion.
+ * follow() cho Linh Thú type 2, Phúc Oa type 9, Ngự Thú type 7, mansion type 12.
+ * scanMates để trống. ensureScanMates xóa timer và đặt KVPV_TH300_SCAN_MATES=false. Module này không nhường pet, phúc oa, thú cưỡi cho cờ scan đó.
+ * Phi Phong không có nhịp hỏi riêng. Không có người gửi skill người chơi thứ hai ở đây.
+ * Trước selectSkill phải đọc trạng thái selector của đúng companion, đặt target, qua tầm và hồi gốc. selectSkill một lần. Kết quả khác bản xem trước thì không cast. Đúng thì combat() của cùng companion ngay trong lần gọi đồng bộ đó.
+ */
 import {getKVPV_COMPANION_COMBAT as __getKVPV0,getKVPV_DESKTOP_CONTROL as __getKVPV1,getKVPV_FAR_SCOPE as __getKVPV2,getKVPV_ROAD_CADENCE as __getKVPV3,getKVPV_V1 as __getKVPV4} from '../api.mjs';
 export function call_KVPV_COMPANION_COMBAT_sync(...args){const target=globalThis["KVPV_COMPANION_COMBAT"];const fn=globalThis["KVPV_COMPANION_COMBAT"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_COMPANION_COMBAT.sync is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_COMPANION_COMBAT_status(...args){const target=globalThis["KVPV_COMPANION_COMBAT"];const fn=globalThis["KVPV_COMPANION_COMBAT"]?.["status"];if(typeof fn!=='function')throw Error("KVPV_COMPANION_COMBAT.status is not available");return Reflect.apply(fn,target,args);}

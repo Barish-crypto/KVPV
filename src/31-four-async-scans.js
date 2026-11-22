@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Bốn lượt quét độc lập: luyen_khi 1500 ms, phap_thuat 1700 ms, tui 1200 ms, tien_phu 1900 ms.
+ * Mỗi lane một trạng thái riêng, chờ adapter. Adapter đã kiểm mới được gửi việc gốc của lane đó.
+ * Không mua, không nâng cấp trả phí, không gửi RPC chưa có adapter. Halt hoặc sai actor thì không quét.
+ */
 /* Four independent async observers + guarded native task executors.
  * Never buys, upgrades, spends currency or sends unverified RPC. */
 (() => {

@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Thưởng Tiên Duyên cho account đã kết hôn. KVPV_MARRY_REWARDS.
+ * Model và rpc marryFight. Nhận thưởng hạng và thưởng ngày khi gốc báo sẵn.
+ * Không mua thẻ và không mua độ thân mật. Ngày tính theo UTC+7.
+ */
 
 /* Married accounts only: native ready rank/daily awards, no purchases. */
 

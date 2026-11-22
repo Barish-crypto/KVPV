@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Sự kiện Thiên Thể 8 tầng.
+ * Map gốc 7101, scene type 71, function 903. Model copy_eight _t8._w_t, controller _t8._Scn.
+ * Vào map xong mới tính là đã vào, ACK là cảnh thật. Thưởng ACK là rank state 2, không tính một lần gọi gửi là đã nhận.
+ */
 
 
 

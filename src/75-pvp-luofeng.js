@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Lạc Phong PvP. KVPV_PVP_LUOFENG. Mặc định tắt, auto dodge tắt.
+ * Quan sát tín hiệu 1039 của người chơi khác, skill 1001-1008, trong bán kính 450. Tín hiệu remote không được coi là luôn replicate.
+ * Né ngang chỉ khi start được gọi với auto né: bước 115, nhịp 120 ms, cách lần né trước ít nhất 1250 ms, tối đa 4 địch gần.
+ * Không đổi hồi chiêu gốc, không hook combat để gửi đòn, không dùng bộ skill PvE map thường, không tự bật.
+ */
 /* La Phong PVP: remote TH(1001..1008) observer + optional native sideways evade.
  * Event 1039 on remote players is unverified: not guaranteed to replicate.
  * No native cooldown change, combat hook override, packet injection or auto-start.

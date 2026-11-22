@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Mốc ngày hoạt động của server cho hạn mức hằng ngày.
+ * Ngày logic bắt đầu 05:00 Asia/Saigon. OFFSET = 2 giờ so với UTC để key() cắt ngày đúng lúc 05:00.
+ * nextResetAt() là mốc reset kế tiếp. Lịch sự kiện theo giờ tường vẫn giữ ngày lịch thật, không bị cắt theo mốc 05:00.
+ */
 import {getKVPV_DAILY_CLOCK as __getKVPV0} from '../api.mjs';
 export function call_KVPV_DAILY_CLOCK_status(...args){const target=globalThis["KVPV_DAILY_CLOCK"];const fn=globalThis["KVPV_DAILY_CLOCK"]?.["status"];if(typeof fn!=='function')throw Error("KVPV_DAILY_CLOCK.status is not available");return Reflect.apply(fn,target,args);}
 function __captureESMFunction(fn,name){

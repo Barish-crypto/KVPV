@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Nhận thưởng Lịch Luyện và thưởng chiến đội đã mở. KVPV_LILIAN_TEAM_REWARDS.
+ * Cổng đỏ getRpKeyState và state model phải đạt trước khi gọi RPC nhận của chính UI đó.
+ * Lian _$qt._tKt và TemperCrtl. Đội _Zpt._Jpt.
+ * Không vào hoạt động, không tạo hoặc xin đội, không tiêu tiền.
+ */
 import {getKVPV_ENTRY_POLICY as __getKVPV0,getKVPV_LILIAN_TEAM_REWARDS as __getKVPV1,getKVPV_V1 as __getKVPV2} from '../api.mjs';
 export function call_KVPV_LILIAN_TEAM_REWARDS_start(...args){const target=globalThis["KVPV_LILIAN_TEAM_REWARDS"];const fn=globalThis["KVPV_LILIAN_TEAM_REWARDS"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_LILIAN_TEAM_REWARDS.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_LILIAN_TEAM_REWARDS_stop(...args){const target=globalThis["KVPV_LILIAN_TEAM_REWARDS"];const fn=globalThis["KVPV_LILIAN_TEAM_REWARDS"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_LILIAN_TEAM_REWARDS.stop is not available");return Reflect.apply(fn,target,args);}

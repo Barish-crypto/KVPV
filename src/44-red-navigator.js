@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Mở đúng cửa sổ cha và con của chấm đỏ. KVPV_RED_NAVIGATOR.
+ * Đường đã kiểm đầu tiên: Luyện Khí tới đúc hồn, action 192, chấm đỏ 156.
+ * Chỉ điều hướng UI và chọn nguyên liệu. RPC thuộc worker tài nguyên hoặc handler trong 01-red-dot-module.js.
+ * Không bịa đường khi id chưa có route đã kiểm. redActive đọc KVPV_RED_DOT hoặc getRpKeyState.
+ */
 
 /* First verified red-dot route: Luyen Khi -> soul forge (action 192, red 156).
  * UI navigation/material selection only; existing resource worker owns the RPC. */

@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Quà lễ miễn phí, Dbao miễn phí, và token mùa đang có. KVPV_FESTIVAL_FREE.
+ * Model hoạt động _IY._BY, rpc _IY._WRt. Không có đường mua gói.
+ * Một pending một lần gửi, chờ ACK rồi mới nhận món kế.
+ */
 import {getKVPV_DAILY as __getKVPV0,getKVPV_FABAO_TREASURE as __getKVPV1,getKVPV_FESTIVAL_FREE as __getKVPV2,getKVPV_FREE_TREASURE as __getKVPV3,getKVPV_V1 as __getKVPV4} from '../api.mjs';
 export function call_KVPV_FESTIVAL_FREE_sync(...args){const target=globalThis["KVPV_FESTIVAL_FREE"];const fn=globalThis["KVPV_FESTIVAL_FREE"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_FESTIVAL_FREE.sync is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_FESTIVAL_FREE_busy(...args){const target=globalThis["KVPV_FESTIVAL_FREE"];const fn=globalThis["KVPV_FESTIVAL_FREE"]?.["busy"];if(typeof fn!=='function')throw Error("KVPV_FESTIVAL_FREE.busy is not available");return Reflect.apply(fn,target,args);}

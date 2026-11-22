@@ -41,7 +41,10 @@ function normalizeModuleSet(root, requested) {
 
 function compileModuleRuntime(root, requested = []) {
   const { esmDir, baseline, bootstrap, selectableOrder } = moduleCatalog(root);
-  normalizeModuleSet(root, requested);
+  const defaultFullProfile = requested === null;
+  const selectedModules = defaultFullProfile
+    ? selectableOrder
+    : normalizeModuleSet(root, requested);
   const included = [...baseline, ...selectableOrder];
   const names = new Map(included.map((file, index) => [file, `__initialize${index}`]));
   const imports = included.map(file =>
@@ -50,12 +53,16 @@ function compileModuleRuntime(root, requested = []) {
   const initializers = included.map(file => `${JSON.stringify(file)}:${names.get(file)}`).join(',');
   const installOrder = selectableOrder.map(file => `${JSON.stringify(file)}:${names.get(file)}`).join(',');
   const initializeBootstrap = bootstrap.map(file => `${names.get(file)}();`).join('\n');
+  const initializeDefaultProfile = defaultFullProfile
+    ? `if(typeof window.KVPV_DESKTOP_CONTROL?.receive!=='function')throw Error('Built-in full profile API unavailable');if(!window.KVPV_DESKTOP_CONTROL.receive([{actor:String(window.__KVPV_OWN_ACTOR_ID??''),revision:${JSON.stringify(crypto.createHash('sha256').update(JSON.stringify(selectableOrder)).digest('hex').slice(0, 32))},modules:${JSON.stringify(Object.fromEntries(selectableOrder.map(file => [file, selectedModules.includes(file)])))} }]))throw Error('Built-in full profile rejected');`
+    : '';
   const source = [
     ...imports,
     `const moduleInitializers=Object.freeze({${initializers}});`,
     `window.__KVPV_RUNTIME_MODULE_SET=Object.freeze(${JSON.stringify(selectableOrder)});`,
     `window.__KVPV_CONTROL_INSTALLERS=Object.freeze({${installOrder}});`,
     initializeBootstrap,
+    initializeDefaultProfile,
     'window.KVPV_DESKTOP_CONTROL?.sync?.();',
     'export {moduleInitializers};'
   ].join('\n');

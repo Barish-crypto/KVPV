@@ -1,3 +1,12 @@
+/* ===== KVPV SRC =====
+ * Bộ việc hằng ngày đang sống. Sau khi nạp, object này là window.KVPV_DAILY và ghi đè lõi 03-daily-core.
+ * Phần đầu là scheduler solo: Tự Vượt (tuVuotStart/Stop/Idle), Vinh Dự, Đỉnh Cao, Tu La, Đạo Trì, Hồng Hoang, Tiên Duyên, tinh thể, sao, ghép, tuyệt học, dung luyện.
+ * tick() chọn một job. finish() xóa job hiện tại, nhả lease cảnh daily và đặt idleUntil. Nó không lập tức nhảy sang việc kế.
+ * Tới giờ sự kiện, Tự Vượt ngừng mở ải mới khi EVENT_PRIORITY.hold() còn hiệu lực. Đang ở trong ải và phase là opening thì thoát, không thoát map lạ chỉ vì module tháp đang bật.
+ * Thần Thú Đảo vô hạn không do engine tự vào scene 48 khi beast island đã nhận handlesInfinite. Job thanthu còn sót được chuyển cho module đảo.
+ * Nửa sau file là các khối phiên bản nối thêm trong cùng closure: HitRun, Linh Lung liên tục, focus, boss Ma Thần, vệ tinh chỉ đọc, học combat. Mỗi khối có banner phiên bản riêng.
+ * Không tiêu KNB. Không retry lệnh chưa được server ACK. Một nhân vật một phiên.
+ */
 
 
 

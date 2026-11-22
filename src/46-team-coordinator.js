@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Lập đội và mời clone khi hoạt động cần tổ đội. KVPV_TEAM_COORDINATOR.
+ * Các tab tool đang mở bầu actor mạnh nhất. Hành động phòng gốc chờ đúng roster.
+ * Liên lạc qua BroadcastChannel và quan sát native-host có giới hạn giữa các profile. Không mời công khai và không phát lệnh ra ngoài nhóm đã cấu hình.
+ * Có session thuyền riêng, boatSession, khi sự kiện thuyền cần đội.
+ */
 
 /* Active tool tabs elect the strongest actor; native room actions wait for the exact roster.
  * BroadcastChannel plus bounded native-host observations across profiles; no public invitations or commands. */

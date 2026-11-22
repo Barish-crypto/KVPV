@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Bấm nút Dùng trên popup dùng vật phẩm gốc khi popup đang hiện và nút label là "dung".
+ * Hook _Rst của model _aJ._hJ để biết popup vừa mở, rồi gọi popup._M_0() một lần cho khóa id/uid/count.
+ * Bỏ qua khi popup xác nhận đang ưu tiên, vật phẩm không còn trong túi, hoặc nút disabled/gray.
+ * Một khóa đã gửi thì không gửi lại. Request không được tính là server đã tiêu vật phẩm. Poll trạng thái 50 ms.
+ */
 import {getKVPV_CONFIRM_POPUPS as __getKVPV0,getKVPV_QUICK_USE as __getKVPV1,getKVPV_V1 as __getKVPV2} from '../api.mjs';
 export function call_KVPV_QUICK_USE_start(...args){const target=globalThis["KVPV_QUICK_USE"];const fn=globalThis["KVPV_QUICK_USE"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_QUICK_USE.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_QUICK_USE_stop(...args){const target=globalThis["KVPV_QUICK_USE"];const fn=globalThis["KVPV_QUICK_USE"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_QUICK_USE.stop is not available");return Reflect.apply(fn,target,args);}

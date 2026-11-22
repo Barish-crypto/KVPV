@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Lạc Phong PvP. KVPV_PVP_LUOFENG. Mặc định tắt, auto dodge tắt.
+ * Quan sát tín hiệu 1039 của người chơi khác, skill 1001-1008, trong bán kính 450. Tín hiệu remote không được coi là luôn replicate.
+ * Né ngang chỉ khi start được gọi với auto né: bước 115, nhịp 120 ms, cách lần né trước ít nhất 1250 ms, tối đa 4 địch gần.
+ * Không đổi hồi chiêu gốc, không hook combat để gửi đòn, không dùng bộ skill PvE map thường, không tự bật.
+ */
 import {getKVPV_BASIC10 as __getKVPV0,getKVPV_BOSS_TEAM as __getKVPV1,getKVPV_DAILY as __getKVPV2,getKVPV_ENTRY_POLICY as __getKVPV3,getKVPV_FAR_SCOPE as __getKVPV4,getKVPV_HITRUN1 as __getKVPV5,getKVPV_MODE as __getKVPV6,getKVPV_STRONGEST_TEAM as __getKVPV7,getKVPV_TH300 as __getKVPV8,getKVPV_V1 as __getKVPV9} from '../api.mjs';
 function __captureESMFunction(fn,name){
   if(fn.name!==name)Object.defineProperty(fn,"name",{value:name,configurable:true});

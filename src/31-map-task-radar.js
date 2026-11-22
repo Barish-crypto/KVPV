@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Radar nhiệm vụ trên mọi map. KVPV_MAP_TASK_RADAR.
+ * Đọc scene hiện tại và task gốc, ghi snapshot, đếm scan, change, stall. Không chiếm combat và không giữ lease cảnh.
+ * Executor sự kiện và daily vẫn là người làm. Radar không tự RPC, không tiêu tiền, không tự thoát map.
+ */
 /* Cross-map task radar: observes native state on every scene without taking combat or scene ownership.
  * Event/daily executors remain authoritative; no unsolicited RPC, spending or scene exits. */
 (()=>{

@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Bốn lần bái miễn phí. KVPV_FOUR_WORSHIP.
+ * Model _Dd._Kpt, rpc _Dd._C3n. getThumbsCount còn lượt thì bái một lần và chờ ACK.
+ * Không bái bằng KNB.
+ */
 
  
 

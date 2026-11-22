@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Cửu Tiêu Lệnh. KVPV_CUU_TIEU_LENH.
+ * Chờ adapter gốc đã xác minh. Khi có adapter: nhận thưởng cấp miễn phí lúc goldenState còn 0, và nhiệm vụ giai đoạn hoặc mùa state 1.
+ * RPC tương ứng nằm ở chấm đỏ 370, 371, 372 trong 01-red-dot-module.js: getJiuXiaoLingReward, getStageTaskReward, getSeasonTaskReward.
+ * Không mua sổ vàng và không tự chạy tới mục tiêu nhiệm vụ.
+ */
 import {getKVPV_CUU_TIEU_LENH as __getKVPV0,getKVPV_ENTRY_POLICY as __getKVPV1,getKVPV_EVENT_PRIORITY as __getKVPV2,getKVPV_V1 as __getKVPV3} from '../api.mjs';
 export function call_KVPV_CUU_TIEU_LENH_start(...args){const target=globalThis["KVPV_CUU_TIEU_LENH"];const fn=globalThis["KVPV_CUU_TIEU_LENH"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_CUU_TIEU_LENH.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_CUU_TIEU_LENH_stop(...args){const target=globalThis["KVPV_CUU_TIEU_LENH"];const fn=globalThis["KVPV_CUU_TIEU_LENH"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_CUU_TIEU_LENH.stop is not available");return Reflect.apply(fn,target,args);}

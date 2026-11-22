@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Trả lời câu đố bằng đáp án đã có. KVPV_QUIZ_AUTO.
+ * Đọc kho cũ localStorage kvpv.quiz.answers.v1 rồi kho IndexedDB kvpv.quiz.answers.v2.
+ * Chuẩn hóa câu hỏi tiếng Việt trước khi tra. Không đoán đáp án khi kho không có câu đó.
+ */
 (() => {
 'use strict';
 const W=window, old=W.KVPV_QUIZ_AUTO, carry=old?._handoff?.(); old?.stop?.();

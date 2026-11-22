@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Tính vòng né và hồi máu khi boss đánh.
+ * Luật đóng băng: rời vòng khi máu còn 35%, quay lại khi đầy 100%, lề 80, vòng tối thiểu 360, tầm dự phòng 350.
+ * Bắt buộc có Rust/WASM: bossRecoveryRange, bossRecoveryRangeKnown, bossRecoveryRing, bossRecoveryFullHP. Thiếu hàm thì ném lỗi ngay lúc nạp.
+ * Module combat đọc kết quả. File này không tự chọn skill và không tự gửi đòn.
+ */
 import {getKVPV_BOSS_RECOVERY as __getKVPV0} from '../api.mjs';
 export function call_KVPV_BOSS_RECOVERY_geometry(...args){const target=globalThis["KVPV_BOSS_RECOVERY"];const fn=globalThis["KVPV_BOSS_RECOVERY"]?.["geometry"];if(typeof fn!=='function')throw Error("KVPV_BOSS_RECOVERY.geometry is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_BOSS_RECOVERY_fullHP(...args){const target=globalThis["KVPV_BOSS_RECOVERY"];const fn=globalThis["KVPV_BOSS_RECOVERY"]?.["fullHP"];if(typeof fn!=='function')throw Error("KVPV_BOSS_RECOVERY.fullHP is not available");return Reflect.apply(fn,target,args);}

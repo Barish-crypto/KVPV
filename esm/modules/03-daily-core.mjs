@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Lõi việc ngày bản cũ, khôi phục từ Daily V11.5.
+ * Nếu KVPV_DAILY.config đã có thì return ngay để giữ job, ACK và pending của bản đang chạy.
+ * Bản đang sống sau khi nạp đủ là 04-engine.js, vì engine gán lại KVPV_DAILY.
+ * File này không tự bật timer nâng cấp cũ.
+ */
 import {getKVPV_BEAST_ISLAND as __getKVPV0,getKVPV_BOSS_TEAM as __getKVPV1,getKVPV_DAILY as __getKVPV2,getKVPV_EVENT_PRIORITY as __getKVPV3,getKVPV_EXP_4ACC as __getKVPV4,getKVPV_GEAR36 as __getKVPV5,getKVPV_MAIN_SOLO as __getKVPV6,getKVPV_RED_DOT_MODULE as __getKVPV7,getKVPV_RED_DOT_TASKS as __getKVPV8,getKVPV_TD925 as __getKVPV9,getKVPV_TULA27 as __getKVPV10,getKVPV_UPGRADES as __getKVPV11,getKVPV_V1 as __getKVPV12,getKVPV_V881 as __getKVPV13} from '../api.mjs';
 export function call_KVPV_DAILY_quickState(...args){const target=globalThis["KVPV_DAILY"];const fn=globalThis["KVPV_DAILY"]?.["quickState"];if(typeof fn!=='function')throw Error("KVPV_DAILY.quickState is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_DAILY_delegateThanThu(...args){const target=globalThis["KVPV_DAILY"];const fn=globalThis["KVPV_DAILY"]?.["delegateThanThu"];if(typeof fn!=='function')throw Error("KVPV_DAILY.delegateThanThu is not available");return Reflect.apply(fn,target,args);}
@@ -1563,7 +1569,7 @@ __esmLocal61=loadTuLaLocks;
   function tuLaClock(){const c=vnClock();return {c,m:c.h*60+c.min+c.sec/60};}
 __esmLocal62=tuLaClock;
 
-  const tuLaDay=__captureESMFunction((__esmLocal63=(()=>[0,1,2,3,4].includes(vnClock().day))),"tuLaDay");
+  const tuLaDay=__captureESMFunction((__esmLocal63=(()=>{const custom=window.KVPV_DESKTOP_CONTROL?.eventDays?.('tu_la');const days=Array.isArray(custom)?custom:[0,1,2,3];return days.includes(vnClock().day);})),"tuLaDay");
   const tuLaWindow=__captureESMFunction((__esmLocal64=(()=>{const {m}=tuLaClock();return tuLaDay()&&m>=1230&&m<1245;})),"tuLaWindow");
   const tuLaPrepare=__captureESMFunction((__esmLocal65=(()=>{const {m}=tuLaClock();return C.enableTuLa&&tuLaDay()&&
     m>=1230-Math.max(0,Math.min(30,Number(C.tuLaPrepareMinutes)||0))&&m<1245;})),"tuLaPrepare");
@@ -1768,7 +1774,9 @@ __esmLocal78=tuLaDiagnostics;
   function daoWindow() {
     const c=vnClock();
     const minute=c.h*60+c.min;
-    return minute>=19*60 && minute<19*60+30;
+    const custom=window.KVPV_DESKTOP_CONTROL?.eventDays?.('dao_nguyen');
+    const days=Array.isArray(custom)?custom:[0,1,3,4,5];
+    return days.includes(c.day) && minute>=19*60 && minute<19*60+30;
   }
 __esmLocal80=daoWindow;
 
@@ -1961,15 +1969,15 @@ __esmLocal84=followDaoTri;
   
   // ==========================================================
   const EVENT_SCHEDULE = [
-    {key:'dao_nguyen', name:'Đảo Nguyên Dao Trì', slots:['19:00-19:30'], action:'auto'},
+    {key:'dao_nguyen', name:'Đảo Nguyên Dao Trì', slots:['19:00-19:30'], days:[0,1,3,4,5], action:'auto'},
     {key:'tien_phuc', name:'Sự Kiện Tiên Phúc', instants:['15:00','15:30','18:00','18:30','23:00']},
     {key:'tien_ton', name:'Tiên Tôn Đấu Kỹ', slots:['19:30-19:45'], action:'auto'},
-    {key:'diet_tho_hao', name:'Diệt Thổ Hào', slots:['20:00-20:30'], days:[2,4,6]},
+    {key:'diet_tho_hao', name:'Diệt Thổ Hào', slots:['20:00-20:30'], days:[4,5,6]},
     {key:'vinh_du', name:'Chiến Trường Vinh Dự', slots:['19:45-20:00'],action:'auto'},
     {key:'tranh_ba_tu_phuong', name:'Tranh Bá Tứ Phương', slots:['20:30-20:45'],days:[6]},
     {key:'tranh_ba_dinh_cao', name:'Tranh Bá Đỉnh Cao', slots:['21:00-21:30'], action:'auto'},
     {key:'tien_ma', name:'Tiên Ma Quyết Chiến', slots:['20:30-20:45'], days:[5]},
-    {key:'tu_la', name:'Tu La Lôi Đài', slots:['20:30-20:45'], days:[0,1,2,3,4], action:'auto'},
+    {key:'tu_la', name:'Tu La Lôi Đài', slots:['20:30-20:45'], days:[0,1,2,3], action:'auto'},
     {key:'tien_duyen_tac_chien', name:'Tiên Duyên Tác Chiến', slots:['20:00-20:25'], days:[1]},
     {key:'chien_doi', name:'Chiến Đội Mạnh Nhất', slots:['20:00-20:27'], days:[3]},
     {key:'sa_thanh', name:'Quyết Chiến Sa Thành', slots:['20:00-20:30'], days:[2], unlock:'Liên server đủ 45 ngày'},
@@ -2042,7 +2050,9 @@ __esmLocal88=vnClock;
       const weekday=d.getUTCDay();
       const dateKey=d.toISOString().slice(0,10);
       for(const ev of EVENT_SCHEDULE) {
-        if(Array.isArray(ev.days) && !ev.days.includes(weekday))continue;
+        const customDays=window.KVPV_DESKTOP_CONTROL?.eventDays?.(ev.key);
+        const days=Array.isArray(customDays)?customDays:ev.days;
+        if(Array.isArray(days) && !days.includes(weekday))continue;
         for(const slot of ev.slots||[]) {
           const [a,b]=slot.split('-');
           const start=today+offset*1440+atMinute(a);
@@ -4660,6 +4670,7 @@ __esmLocal267=updateFishTimer;
 __esmLocal269=tick;
 
   function stop() {
+    unwatchBossTable();
     __KVPV29.cancel(timer);timer=null;
     unwatchDaoFishAck();
     dcUnwatchClaim();
@@ -4789,6 +4800,26 @@ __esmLocal279=lichDay;
     stop,reset,check,status,config:C,teamStatus:__captureESMFunction((__esmLocal292=(()=>({...team,cloneId:C.tinhThanCloneId,enabled:C.enableTinhThan,members:Number(starRefs()?.model?.teamLength)||0}))),"teamStatus"),lich,lichDay,lichData:__captureESMFunction((__esmLocal293=(()=>eventScheduleStatus())),"lichData"),lichEvents:__captureESMFunction((__esmLocal294=(()=>EVENT_SCHEDULE.map(__captureESMFunction((__esmLocal295=(x=>({...x}))),"")))),"lichEvents"),tienTonTrace,tuVuotStatus,tuVuotReset,tuVuotStart,tuVuotStop,composeStatus,composePreview,tuyetHocStatus,tuLaStatus,dinhCaoStatus,vinhDu:__captureESMFunction((__esmLocal296=(()=>{const d=vinhData();const x={gioVN:new Date().toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}),trongGio:vinhWindow(),coChienDoi:d.hasTeam,serverMo:d.open,hetCho:d.ready,dangTrongTran:d.inside,soLanThu:vinhEnterAttempts,soLanDaVao:vinhConfirmed};console.table([x]);return x;})),"vinhDu")};
   window.KVPV_RED_DOT_TASKS=Object.freeze({dispatch:redDotDispatch,tick:redDotTick});
   for(const id of [36,37,44])__getKVPV7()?.register?.(id,{name:({36:'Boss Nhóm',37:'Yêu Vương',44:'Boss Mãn Hoang'})[id],module:'src/03-daily-core.js',route:'red-dot targeted dispatcher using verified existing handler',automatic:true,handler:__captureESMFunction((__esmLocal297=(()=>redDotDispatch(id))),"handler")});
+  // 5118 bảng boss vừa đồng bộ, 5122 boss chết/hồi sinh, 5120 số lần còn lại. Chạy sau notify để không đụng giữa updBsInfos.
+  const bossTableListener={ready:false,queued:false,on(){
+    if(bossTableListener.queued)return;bossTableListener.queued=true;
+    const later=W.setTimeout;
+    if(typeof later!=='function'){bossTableListener.queued=false;return;}
+    later(()=>{bossTableListener.queued=false;for(const id of [36,37,44]){try{redDotDispatch(id);}catch(e){console.warn('[KVPV bảng boss]',id,e);}}});
+  }};
+  function watchBossTable(){
+    const notify=W._Sa?.notify;
+    if(bossTableListener.ready||typeof notify?.on!=='function'||typeof notify?.off!=='function')return;
+    for(const code of [5118,5122,5120])notify.on(code,bossTableListener,bossTableListener.on);
+    bossTableListener.ready=true;
+  }
+  function unwatchBossTable(){
+    const notify=W._Sa?.notify;
+    if(!bossTableListener.ready||typeof notify?.off!=='function')return;
+    for(const code of [5118,5122,5120])notify.off(code,bossTableListener,bossTableListener.on);
+    bossTableListener.ready=false;
+  }
+  watchBossTable();
   window.KVPV_TD925=Object.freeze({installed:true,version:'9.2.5',config:td925Cfg,
     status:td925Status,history:__captureESMFunction((__esmLocal298=(()=>td925.history.slice())),"history"),
     diag:__captureESMFunction((__esmLocal299=(()=>({run:td925Status(),pending:job?.type==='tienduyen'?job.target:null}))),"diag"),

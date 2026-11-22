@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Mở đúng cửa sổ cha và con của chấm đỏ. KVPV_RED_NAVIGATOR.
+ * Đường đã kiểm đầu tiên: Luyện Khí tới đúc hồn, action 192, chấm đỏ 156.
+ * Chỉ điều hướng UI và chọn nguyên liệu. RPC thuộc worker tài nguyên hoặc handler trong 01-red-dot-module.js.
+ * Không bịa đường khi id chưa có route đã kiểm. redActive đọc KVPV_RED_DOT hoặc getRpKeyState.
+ */
 import {getKVPV_BG_RESOURCES as __getKVPV0,getKVPV_CONFIRM_POPUPS as __getKVPV1,getKVPV_CRAFT_LOW as __getKVPV2,getKVPV_DAILY as __getKVPV3,getKVPV_RED_DOT as __getKVPV4,getKVPV_RED_NAVIGATOR as __getKVPV5,getKVPV_V1 as __getKVPV6} from '../api.mjs';
 export function call_KVPV_RED_NAVIGATOR_sync(...args){const target=globalThis["KVPV_RED_NAVIGATOR"];const fn=globalThis["KVPV_RED_NAVIGATOR"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_RED_NAVIGATOR.sync is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_RED_NAVIGATOR_stop(...args){const target=globalThis["KVPV_RED_NAVIGATOR"];const fn=globalThis["KVPV_RED_NAVIGATOR"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_RED_NAVIGATOR.stop is not available");return Reflect.apply(fn,target,args);}

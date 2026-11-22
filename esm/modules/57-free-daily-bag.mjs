@@ -1,3 +1,7 @@
+/* ===== KVPV SRC =====
+ * Quà cửa hàng Phúc Mệnh hoặc Tuyệt giá 0 mỗi ngày. KVPV_FREE_DAILY_BAG.
+ * Shop _Iwt._Dwt, config _ft._AY. Chỉ nhận món giá không. Không mở túi và không tiêu vật phẩm trong túi.
+ */
 import {getKVPV_CONFIRM_POPUPS as __getKVPV0,getKVPV_FREE_DAILY_BAG as __getKVPV1,getKVPV_FREE_TREASURE as __getKVPV2,getKVPV_V1 as __getKVPV3} from '../api.mjs';
 export function call_KVPV_FREE_DAILY_BAG_sync(...args){const target=globalThis["KVPV_FREE_DAILY_BAG"];const fn=globalThis["KVPV_FREE_DAILY_BAG"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_FREE_DAILY_BAG.sync is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_FREE_DAILY_BAG_stop(...args){const target=globalThis["KVPV_FREE_DAILY_BAG"];const fn=globalThis["KVPV_FREE_DAILY_BAG"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_FREE_DAILY_BAG.stop is not available");return Reflect.apply(fn,target,args);}

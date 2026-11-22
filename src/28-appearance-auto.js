@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Ảo hóa và tiến cấp ngoại hình bản cũ. KVPV appearance.
+ * Hàng tiến cấp gốc cho trang bị, thú cưỡi và linh thú được duyệt. Một pending chung chặn gửi trùng. Cấp và EXP server là ACK. Pending sống qua hot reload.
+ * Thần Binh, Linh Dực, Thời Trang, Linh Tí, Phi Phong và đá nuôi thú cưỡi hoặc linh thú bị loại khỏi hàng tự nâng cấp.
+ * Chấm đỏ ảo hóa mới nằm ở 01-red-dot-module.js. Sender nuôi cũ chỉ tắt sau khi pending cũ xả hết.
+ */
 
 /* Native progression for approved equipment, mount and pet categories.
  * Shared parallel dispatcher; a single module pending latch prevents duplicate sends.

@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Watcher việc ngày rảnh đã nghỉ khỏi đường tiến cấp của extension.
+ * Để vòng chấm đỏ kết thúc job đang chạy, rồi dừng timer lịch cũ. reason red_dot_only.
+ * Không mở ải mới từ file này.
+ */
 /* Daily scheduler is retired from the extension progression path.
  * Let the red-dot loop finish any already active job, then stop its legacy timer. */
 (() => {

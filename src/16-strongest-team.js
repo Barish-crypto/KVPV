@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Phần tổ đội Chiến Đội Mạnh Nhất.
+ * Scene gốc 82, _T3._E2n.enterScene() vào map 8201,1.
+ * Nút bấm theo UI trận: selectTagetId, bossId, collecting.
+ * Dự đoán, cổ vũ trả phí và worship không tự làm. Đánh người nằm ở đoạn PvP 77 trong 07-skill-system.js.
+ */
 
 
 

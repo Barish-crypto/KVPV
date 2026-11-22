@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Nhặt đồ lãnh địa khi job daily đang là lanhdia.
+ * Chỉ xét mục tiêu type 1, máu đọc từ property hp, tên thuộc một trong bốn nhóm: thần binh, thời trang, linh tí, linh dực.
+ * Luật version 2 ghi nhóm đã thấy trong state.territoryLoot. Nhóm đã xử lý thì bỏ qua, không nhặt thêm ngoài bốn nhóm đó.
+ * Chỉ chạy đúng actor và khi chưa halt.
+ */
 import {getKVPV_DAILY as __getKVPV0,getKVPV_TERRITORY_LOOT as __getKVPV1} from '../api.mjs';
 export function call_KVPV_TERRITORY_LOOT_decide(...args){const target=globalThis["KVPV_TERRITORY_LOOT"];const fn=globalThis["KVPV_TERRITORY_LOOT"]?.["decide"];if(typeof fn!=='function')throw Error("KVPV_TERRITORY_LOOT.decide is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_TERRITORY_LOOT_shouldBlock(...args){const target=globalThis["KVPV_TERRITORY_LOOT"];const fn=globalThis["KVPV_TERRITORY_LOOT"]?.["shouldBlock"];if(typeof fn!=='function')throw Error("KVPV_TERRITORY_LOOT.shouldBlock is not available");return Reflect.apply(fn,target,args);}

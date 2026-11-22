@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Điểm danh chuỗi ngày. KVPV_LOGIN_STREAK.
+ * Model sea_contue_login _k1, rpc _IY._WRt. Mốc nào gốc báo sẵn thì nhận một mốc, chờ state 2.
+ * Không nhận mốc chưa tới và không mua bù ngày.
+ */
 
 /* Free consecutive-login reward milestones: native ready state -> single claim -> state2 ACK. */
 

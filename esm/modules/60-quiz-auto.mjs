@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Trả lời câu đố bằng đáp án đã có. KVPV_QUIZ_AUTO.
+ * Đọc kho cũ localStorage kvpv.quiz.answers.v1 rồi kho IndexedDB kvpv.quiz.answers.v2.
+ * Chuẩn hóa câu hỏi tiếng Việt trước khi tra. Không đoán đáp án khi kho không có câu đó.
+ */
 import {getKVPV_DAILY as __getKVPV0,getKVPV_QUIZ_AUTO as __getKVPV1,getKVPV_V1 as __getKVPV2} from '../api.mjs';
 export function call_KVPV_QUIZ_AUTO_sync(...args){const target=globalThis["KVPV_QUIZ_AUTO"];const fn=globalThis["KVPV_QUIZ_AUTO"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_QUIZ_AUTO.sync is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_QUIZ_AUTO_stop(...args){const target=globalThis["KVPV_QUIZ_AUTO"];const fn=globalThis["KVPV_QUIZ_AUTO"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_QUIZ_AUTO.stop is not available");return Reflect.apply(fn,target,args);}

@@ -164,7 +164,7 @@ const consolidatedSources=[];
 const embeddedModules=moduleCatalog(root).baseline;
 const metadata=JSON.stringify({id:buildId,sourceBuild:buildId,release:'1.0.0',recovery:'35-100-observed-ring',rustCore:{abi:1,sha256:rustCoreHash},modules,consolidatedSources,embeddedModules});
 const controlSchemaText=JSON.stringify(fullControlSchema);
-const runtimeCode=compileModuleRuntime(root,[]).code;
+const runtimeCode=compileModuleRuntime(root,null).code;
 
 const prepareUpdate=`
 const W=window;

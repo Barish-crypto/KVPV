@@ -1,3 +1,7 @@
+/* ===== KVPV SRC =====
+ * Xác định map ải thật đang đứng, lưu vào confirmedMap.
+ * Không lấy con quái đang chọn làm map. Module Thiên Quan đọc scope này trước khi bật bộ đánh xa.
+ */
 
 
 

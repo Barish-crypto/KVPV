@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Cấm tiêu KNB.
+ * window.KVPV_SPENDING_POLICY.allowKNB = false.
+ * Ngoại lệ đã cho: cổ vũ thí luyện gốc trên đúng map 2051 và 2061, nằm trong dailyInspireKNBMaps.
+ * Quét trả phí và mọi đường mua khác vẫn tắt. Module tiêu tiền phải đọc policy này trước khi gửi.
+ */
 
 /* General KNB spending stays disabled. The user authorized only native
  * daily-trial inspiration in maps 2051 and 2061. Paid sweeps remain disabled. */

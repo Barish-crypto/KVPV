@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Làm từng node chuyển sinh. KVPV_REBORN_EXECUTORS.
+ * Dùng dữ liệu Cổ Bảo gốc và danh sách mảnh đã kiểm. Không ghi đè taskInfo của nhiệm vụ chính.
+ * Đấu trường trong node chỉ dùng lượt gốc còn miễn phí. Không mua lượt.
+ */
 
 /* Separate era-node executors. Reuse native CoBao data/validated fragment
  * discovery, never overwrite main taskInfo. Arena uses free native attempts. */

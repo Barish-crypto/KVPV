@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Đọc cây nhiệm vụ chuyển sinh. KVPV_REBORN_GOALS.
+ * Gốc là nhiệm vụ chính, rồi tới node kỷ nguyên, rồi executor đã có trong 38-reborn-executors.js.
+ * Nhận thưởng và đột phá nằm ở V868, có chặn phí. Không fastEra, không bấm Go tùy tiện, không mua vật phẩm, không thay model nhiệm vụ của game.
+ */
 
 /* Native era task graph: root main quest -> era nodes -> existing executors.
  * Claim/breakthrough stay in V868 (native guard + premium gate). No fastEra,

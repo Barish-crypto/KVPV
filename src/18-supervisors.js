@@ -1,3 +1,7 @@
+/* ===== KVPV SRC =====
+ * Giám sát lịch và tháp. KVPV V11.0 rồi V11.1.
+ * Watchdog và combat/tower guard chỉ quan sát. Không gửi RPC, không sửa thuộc tính game, không đổi timer gốc, không tự restart module đã dừng, không tự nhận kết quả server.
+ */
 
  
 

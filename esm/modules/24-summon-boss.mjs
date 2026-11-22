@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Boss triệu hồi. KVPV_SUMMON_BOSS, tag summon-boss.
+ * Model _F_t._E_t, UI _ft._Y4n. Trong map khi scene config cột 7 bằng 45.
+ * Đếm vé đang có trước khi vào. Lease cảnh và nhớ stageAuto để trả lại khi xong.
+ * Chế độ adaptive chuyển manual khi Thần Thú Đảo báo bossLevel 500. Không mua vé.
+ */
 import {getKVPV_BEAST_ISLAND as __getKVPV0,getKVPV_CONFIRM_POPUPS as __getKVPV1,getKVPV_DAILY as __getKVPV2,getKVPV_ENTRY_POLICY as __getKVPV3,getKVPV_EVENT_PRIORITY as __getKVPV4,getKVPV_HITRUN1 as __getKVPV5,getKVPV_QUEST_PRIORITY as __getKVPV6,getKVPV_SUMMON_BOSS as __getKVPV7,getKVPV_V1 as __getKVPV8} from '../api.mjs';
 export function call_KVPV_SUMMON_BOSS_start(...args){const target=globalThis["KVPV_SUMMON_BOSS"];const fn=globalThis["KVPV_SUMMON_BOSS"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_SUMMON_BOSS.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_SUMMON_BOSS_stop(...args){const target=globalThis["KVPV_SUMMON_BOSS"];const fn=globalThis["KVPV_SUMMON_BOSS"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_SUMMON_BOSS.stop is not available");return Reflect.apply(fn,target,args);}

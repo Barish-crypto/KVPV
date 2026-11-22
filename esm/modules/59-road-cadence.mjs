@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Nhịp đánh Thí Luyện Đường, scene 41. KVPV_ROAD_CADENCE.
+ * Đo cast, hit và hồi của đòn gốc, rồi ưu tiên skill thường đã chứng minh ra damage.
+ * Không cưỡng bức animation và không bỏ qua hồi chiêu gốc. basicPriority mặc định bật.
+ */
 import {getKVPV_BASIC10 as __getKVPV0,getKVPV_BOSS_TEAM as __getKVPV1,getKVPV_DESKTOP_CONTROL as __getKVPV2,getKVPV_ROAD_CADENCE as __getKVPV3} from '../api.mjs';
 export function call_KVPV_ROAD_CADENCE_selectSkill1ms(...args){const target=globalThis["KVPV_ROAD_CADENCE"];const fn=globalThis["KVPV_ROAD_CADENCE"]?.["selectSkill1ms"];if(typeof fn!=='function')throw Error("KVPV_ROAD_CADENCE.selectSkill1ms is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_ROAD_CADENCE_planNativeSelection(...args){const target=globalThis["KVPV_ROAD_CADENCE"];const fn=globalThis["KVPV_ROAD_CADENCE"]?.["planNativeSelection"];if(typeof fn!=='function')throw Error("KVPV_ROAD_CADENCE.planNativeSelection is not available");return Reflect.apply(fn,target,args);}

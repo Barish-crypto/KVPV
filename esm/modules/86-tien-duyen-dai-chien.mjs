@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Tiên Duyên Đại Chiến. KVPV_TIEN_DUYEN_DAI_CHIEN.
+ * Chỉ hai actor đã gán: main 10228867268946 và clone 10228867268941. Actor khác role none và không tự start.
+ * Map giai đoạn 2811 và 2813, boss 2812. Cross global thì chọn 2813, không thì 2811.
+ * start() do sự kiện ưu tiên gọi khi cửa sự kiện đã kiểm. Tick 250 ms. Không tiêu KNB.
+ */
 import {getKVPV_DAILY as __getKVPV0,getKVPV_TIEN_DUYEN_DAI_CHIEN as __getKVPV1,getKVPV_V1 as __getKVPV2} from '../api.mjs';
 export function call_KVPV_TIEN_DUYEN_DAI_CHIEN_start(...args){const target=globalThis["KVPV_TIEN_DUYEN_DAI_CHIEN"];const fn=globalThis["KVPV_TIEN_DUYEN_DAI_CHIEN"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_TIEN_DUYEN_DAI_CHIEN.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_TIEN_DUYEN_DAI_CHIEN_stop(...args){const target=globalThis["KVPV_TIEN_DUYEN_DAI_CHIEN"];const fn=globalThis["KVPV_TIEN_DUYEN_DAI_CHIEN"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_TIEN_DUYEN_DAI_CHIEN.stop is not available");return Reflect.apply(fn,target,args);}

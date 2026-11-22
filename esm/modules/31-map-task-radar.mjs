@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Radar nhiệm vụ trên mọi map. KVPV_MAP_TASK_RADAR.
+ * Đọc scene hiện tại và task gốc, ghi snapshot, đếm scan, change, stall. Không chiếm combat và không giữ lease cảnh.
+ * Executor sự kiện và daily vẫn là người làm. Radar không tự RPC, không tiêu tiền, không tự thoát map.
+ */
 import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_ENTRY_POLICY as __getKVPV2,getKVPV_EVENT_PRIORITY as __getKVPV3,getKVPV_FOUR_SCANS as __getKVPV4,getKVPV_MAP_TASK_RADAR as __getKVPV5,getKVPV_QUEST_GOALS as __getKVPV6,getKVPV_V1 as __getKVPV7} from '../api.mjs';
 export function call_KVPV_MAP_TASK_RADAR_start(...args){const target=globalThis["KVPV_MAP_TASK_RADAR"];const fn=globalThis["KVPV_MAP_TASK_RADAR"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_MAP_TASK_RADAR.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_MAP_TASK_RADAR_stop(...args){const target=globalThis["KVPV_MAP_TASK_RADAR"];const fn=globalThis["KVPV_MAP_TASK_RADAR"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_MAP_TASK_RADAR.stop is not available");return Reflect.apply(fn,target,args);}

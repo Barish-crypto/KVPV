@@ -1,3 +1,8 @@
+/* ===== KVPV SRC =====
+ * Chuẩn bị dữ liệu map Hồng Hoang cho Daily. KVPV_HONG_MAP_READY.
+ * Khi config.enableHongHoang và scene gốc có mặt, cung cấp scene đã kiểm cho bộ phân giải map của daily.
+ * Không RPC, không đánh, không nhận thưởng, không tự chuyển cảnh.
+ */
 import {getKVPV_DAILY as __getKVPV0,getKVPV_HONG_MAP_READY as __getKVPV1,getKVPV_V1 as __getKVPV2} from '../api.mjs';
 export function call_KVPV_HONG_MAP_READY_start(...args){const target=globalThis["KVPV_HONG_MAP_READY"];const fn=globalThis["KVPV_HONG_MAP_READY"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_HONG_MAP_READY.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_HONG_MAP_READY_stop(...args){const target=globalThis["KVPV_HONG_MAP_READY"];const fn=globalThis["KVPV_HONG_MAP_READY"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_HONG_MAP_READY.stop is not available");return Reflect.apply(fn,target,args);}

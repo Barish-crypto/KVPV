@@ -1,3 +1,7 @@
+/* ===== KVPV SRC =====
+ * Kiểm tra game và nhân vật đã sẵn sàng trước khi module khác chạy.
+ * window.KVPV_CHECK() chỉ đọc trạng thái bundle. Không start combat, không mở map, không gửi RPC.
+ */
 
 
 

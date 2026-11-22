@@ -1,3 +1,9 @@
+/* ===== KVPV SRC =====
+ * Bật TH300 SCAN làm chủ boss đánh xa. KVPV_TH300_RESTORE.activate().
+ * Đặt skill thường Thiên Quan 8001-8005, tuyệt học theo cấu hình lúc activate, đứng xen 310, rồi mode.start(BOSS_TH300_SCAN).
+ * Sau đó dừng combat engine và range keeper để một chủ đánh xa. Phù Văn và Linh Lung nạp sau có thể đặt animation 99 và bật tuyệt học.
+ * Trong scope xa, không phải basic-solo, không phải thGap, không phải đoạn kết tháp, hook _f7t và fastCast dùng cùng bộ skill chung 100 ms.
+ */
 import {getKVPV_COMBAT_ENGINE as __getKVPV0,getKVPV_FAR_SCOPE as __getKVPV1,getKVPV_MODE as __getKVPV3,getKVPV_RANGE_KEEP310 as __getKVPV4,getKVPV_TH300 as __getKVPV5,getKVPV_TH300_RESTORE as __getKVPV6,getKVPV_TH_FAR as __getKVPV7,getKVPV_TQ_POSITION_ONLY as __getKVPV10} from '../api.mjs';
 export function call_KVPV_TH300_RESTORE_activate(...args){const target=globalThis["KVPV_TH300_RESTORE"];const fn=globalThis["KVPV_TH300_RESTORE"]?.["activate"];if(typeof fn!=='function')throw Error("KVPV_TH300_RESTORE.activate is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_TH300_RESTORE_status(...args){const target=globalThis["KVPV_TH300_RESTORE"];const fn=globalThis["KVPV_TH300_RESTORE"]?.["status"];if(typeof fn!=='function')throw Error("KVPV_TH300_RESTORE.status is not available");return Reflect.apply(fn,target,args);}
