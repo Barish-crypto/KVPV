@@ -326,6 +326,67 @@ function summarizeReport(report, filename) {
     error: String(comboRaw.error ?? '').slice(0, 200)
   } : null;
 
+  // Event schedule / priority telemetry is read-only from the reporter.
+  // Keep every projected value primitive or a short array of primitives.
+  const eventRaw = report.eventSchedule && typeof report.eventSchedule === 'object' ? report.eventSchedule : {};
+  const priorityRaw = report.eventPriority && typeof report.eventPriority === 'object' ? report.eventPriority : {};
+  const dateKey = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v ?? '')) ? String(v) : null;
+  const eventRow = x => x && typeof x === 'object' ? ({
+    key: String(x.key ?? '').slice(0, 60),
+    name: String(x.name ?? '').slice(0, 80),
+    time: String(x.time ?? '').slice(0, 40),
+    dateKey: dateKey(x.dateKey),
+    action: String(x.action ?? '').slice(0, 30),
+    unlock: String(x.unlock ?? '').slice(0, 120),
+    priority: num(x.priority, 100),
+    start: num(x.start),
+    end: num(x.end)
+  }) : null;
+  const catalogRow = x => x && typeof x === 'object' ? ({
+    key: String(x.key ?? '').slice(0, 60),
+    name: String(x.name ?? '').slice(0, 80),
+    days: Array.isArray(x.days) ? x.days.slice(0, 7).map(Number).filter(d => Number.isInteger(d) && d >= 0 && d <= 6) : [],
+    slots: Array.isArray(x.slots) ? x.slots.slice(0, 4).map(v => String(v).slice(0, 30)) : [],
+    instants: Array.isArray(x.instants) ? x.instants.slice(0, 8).map(v => String(v).slice(0, 10)) : [],
+    action: String(x.action ?? '').slice(0, 30),
+    unlock: String(x.unlock ?? '').slice(0, 120),
+    entry: String(x.entry ?? '').slice(0, 60),
+    priority: num(x.priority, 100)
+  }) : null;
+  const eventSchedule = {
+    localTime: String(eventRaw.data?.localTime ?? '').slice(0, 60),
+    tz: String(eventRaw.data?.tz ?? eventRaw.clock?.timezone ?? '').slice(0, 40),
+    active: Array.isArray(eventRaw.data?.active) ? eventRaw.data.active.slice(0, 12).map(eventRow).filter(Boolean) : [],
+    upcoming: Array.isArray(eventRaw.data?.upcoming) ? eventRaw.data.upcoming.slice(0, 10).map(eventRow).filter(Boolean) : [],
+    catalog: Array.isArray(eventRaw.catalog) ? eventRaw.catalog.slice(0, 40).map(catalogRow).filter(Boolean) : [],
+    error: String(eventRaw.error ?? '').slice(0, 200)
+  };
+  const eventEntryRaw = priorityRaw.eventEntry && typeof priorityRaw.eventEntry === 'object' ? priorityRaw.eventEntry : null;
+  const eventPriority = {
+    reason: String(priorityRaw.reason ?? '').slice(0, 80),
+    hold: priorityRaw.hold && typeof priorityRaw.hold === 'object' ? {
+      key: String(priorityRaw.hold.key ?? '').slice(0, 60),
+      name: String(priorityRaw.hold.name ?? '').slice(0, 80),
+      phase: String(priorityRaw.hold.phase ?? '').slice(0, 30),
+      mode: String(priorityRaw.hold.mode ?? '').slice(0, 30),
+      minutesUntil: num(priorityRaw.hold.minutesUntil, 10000)
+    } : null,
+    eventEntry: eventEntryRaw ? {
+      key: String(eventEntryRaw.key ?? '').slice(0, 60),
+      attempts: num(eventEntryRaw.attempts, 10),
+      maxAttempts: num(eventEntryRaw.maxAttempts, 10),
+      pendingSince: num(eventEntryRaw.pendingSince),
+      nextRetryInMs: num(eventEntryRaw.nextRetryInMs, 600000),
+      lastReason: String(eventEntryRaw.lastReason ?? '').slice(0, 80)
+    } : null,
+    confirmedEvents: num(priorityRaw.confirmedEvents, 1e6),
+    history: Array.isArray(priorityRaw.history) ? priorityRaw.history.slice(-8).map(h => ({
+      kind: String(h?.kind ?? '').slice(0, 40),
+      detail: String(h?.detail ?? '').slice(0, 80)
+    })) : [],
+    error: String(priorityRaw.error ?? '').slice(0, 200)
+  };
+
   return {
     actor: maskedActor(actor),
     actorRef: actorReference(actor),
@@ -353,6 +414,8 @@ function summarizeReport(report, filename) {
     },
     combat,
     comboPolicy,
+    eventSchedule,
+    eventPriority,
     allowKNB: report.allowKNB === true,
     redDots: {
       active: activeDots.length,

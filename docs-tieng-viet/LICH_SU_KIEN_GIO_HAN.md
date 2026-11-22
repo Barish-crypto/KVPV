@@ -54,10 +54,10 @@ Hai handler ngoài `62` cũng đã được sửa cùng nguyên tắc:
 ## Điều khiển của người chơi
 
 - `KVPV_ENTRY_POLICY.manual = true` → không giữ chỗ, không tự vào, không retry
-- `KVPV_DESKTOP_CONTROL.eventDays(key)` → bật/tắt theo thứ tự trong ngày (xem dashboard)
+- `KVPV_DESKTOP_CONTROL.eventDays(key)` → runtime đọc optional-chained để lọc thứ trong ngày; **dashboard hiện chỉ hiển thị lịch và retry ở chế độ chỉ đọc**, chưa có giao diện chỉnh `eventDays`
 - `W.__KVPV_USER_UI_UNTIL`, actor ownership, scene lease, `enableEventSchedule` được kiểm tra lại ở mỗi lần thử
 
-Trạng thái xem qua `KVPV_DAILY.lichData()` (active/upcoming) và `KVPV_EVENT_PRIORITY.status()`.
+Trạng thái xem qua `KVPV_DAILY.lichData()` (active/upcoming) và `KVPV_EVENT_PRIORITY.status()`. Dashboard (`http://127.0.0.1:4177`) có panel **"Lịch sự kiện"** chỉ đọc: giờ VN, event đang mở/sắp mở, toàn bộ 30 lịch (thứ/giờ/điều kiện server-day), event đang giữ ưu tiên, và số lần thử vào/next retry/`lastReason`. Panel này **không gửi lệnh vào game**.
 
 ## Đối chiếu với file client game thật
 

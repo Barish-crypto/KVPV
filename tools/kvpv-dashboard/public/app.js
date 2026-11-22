@@ -592,6 +592,80 @@ function renderCombatPanel(report) {
   detailEl.textContent = detail;
 }
 
+const EV_DAYS = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+function eventRowNode(row, catalog = false) {
+  const line = document.createElement('div');
+  line.className = 'event-row';
+  const name = document.createElement('span');
+  name.className = 'event-name';
+  name.textContent = catalog ? (row.name || row.key) : (row.name || row.key);
+  const meta = document.createElement('span');
+  meta.className = 'event-meta';
+  if (catalog) {
+    const days = Array.isArray(row.days) ? row.days.map(d => EV_DAYS[d] || String(d)).join(',') : '';
+    const slots = [...(row.slots || []), ...(row.instants || [])].join(', ');
+    meta.textContent = [days, slots, row.action === 'auto' ? 'auto' : 'nhắc lịch',
+      row.priority != null ? `r${row.priority}` : '', row.entry ? 'có entry' : ''].filter(Boolean).join(' · ');
+  } else {
+    meta.textContent = [row.time, row.dateKey, row.action, row.priority != null ? `r${row.priority}` : ''].filter(Boolean).join(' · ');
+  }
+  line.append(name, meta);
+  if (row.unlock) {
+    const unlock = document.createElement('span');
+    unlock.className = 'event-unlock';
+    unlock.textContent = row.unlock;
+    line.append(unlock);
+  }
+  return line;
+}
+
+function renderEventList(containerId, rows, catalog = false) {
+  const container = $(containerId);
+  container.replaceChildren();
+  if (!rows.length) {
+    const empty = document.createElement('p');
+    empty.className = 'empty-state';
+    empty.textContent = 'Không có sự kiện.';
+    container.append(empty);
+    return;
+  }
+  for (const row of rows) container.append(eventRowNode(row, catalog));
+}
+
+function renderEventPanel(report) {
+  const panel = $('event-panel');
+  const schedule = report?.eventSchedule;
+  const priority = report?.eventPriority;
+  const hasData = !!schedule && (schedule.active.length > 0 || schedule.upcoming.length > 0 || schedule.catalog.length > 0 ||
+    schedule.localTime || schedule.error);
+  panel.hidden = !hasData && !priority?.reason && !priority?.eventEntry;
+  if (panel.hidden) return;
+
+  $('event-local-time').textContent = schedule?.localTime || schedule?.tz || '—';
+  const hold = priority?.hold;
+  $('event-hold-status').textContent = hold
+    ? `Ưu tiên: ${hold.name || hold.key} · ${hold.phase === 'opening' ? 'đang mở' : 'sắp mở'}${hold.minutesUntil != null ? ` · ${Math.ceil(hold.minutesUntil)}p` : ''}`
+    : 'Ưu tiên: không có sự kiện giữ chỗ';
+  const entry = priority?.eventEntry;
+  if (entry) {
+    const retry = entry.nextRetryInMs != null ? ` · thử lại ${Math.ceil(entry.nextRetryInMs / 1000)}s` : '';
+    $('event-entry-status').textContent = `Vào sự kiện: ${entry.key} · ${entry.attempts}/${entry.maxAttempts}${retry}${entry.lastReason ? ` · ${entry.lastReason}` : ''}`;
+  } else {
+    $('event-entry-status').textContent = `Vào sự kiện: đã xác nhận ${priority?.confirmedEvents || 0} lần`;
+  }
+
+  renderEventList('event-active-list', schedule?.active || []);
+  renderEventList('event-upcoming-list', schedule?.upcoming || []);
+  renderEventList('event-catalog-list', schedule?.catalog || [], true);
+
+  const detail = schedule?.error || priority?.error || (priority?.history || [])
+    .filter(h => /entry_ack_timeout|native_enter|entry_ack_confirmed|retry_limit/.test(h.kind))
+    .map(h => `${h.kind}: ${h.detail}`).slice(-3).join(' · ');
+  const detailEl = $('event-detail');
+  detailEl.hidden = !detail;
+  detailEl.textContent = detail;
+}
+
 function render(data) {
   currentData = data;
   const reports = Array.isArray(data.reports) ? data.reports : [];
@@ -633,6 +707,7 @@ function render(data) {
   lastConnectionSummary = connectionSummary;
   renderBuildBanner(data);
   renderCombatPanel(selectedReport());
+  renderEventPanel(selectedReport());
   renderModules();
 }
 

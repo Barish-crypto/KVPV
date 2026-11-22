@@ -94,6 +94,14 @@ h1 span { color: var(--purple); }
 .combat-grid dt { color: #777b8b; font-size: 9px; text-transform: uppercase; letter-spacing: .04em; }
 .combat-grid dd { margin: 2px 0 0; color: var(--text); font-size: 11px; overflow-wrap: anywhere; }
 .status-detail { margin: 10px 0 0; padding-top: 8px; border-top: 1px solid #ffffff10; color: var(--red); font-size: 10px; line-height: 1.5; overflow-wrap: anywhere; white-space: normal; }
+.event-subhead { margin: 12px 0 6px; color: var(--muted); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+.event-list { display: grid; gap: 5px; max-height: 190px; overflow: auto; padding: 2px 4px 2px 0; }
+.event-row { display: grid; gap: 2px; padding: 6px 9px; border: 1px solid #2b2e3a; border-radius: 6px; background: #0e1016; }
+.event-row .event-name { color: var(--text); font-size: 11px; font-weight: 650; }
+.event-row .event-meta { color: var(--muted); font: 9px Consolas, monospace; }
+.event-row .event-unlock { color: #ffb26b; font-size: 9px; }
+#event-catalog-details { margin-top: 12px; }
+#event-catalog-details summary { color: var(--purple); cursor: pointer; font-size: 10px; font-weight: 700; }
 [hidden] { display: none !important; }
 .empty-state { grid-column: 1 / -1; margin: 0; padding: 28px 12px; color: var(--muted); text-align: center; font-size: 11px; }
 footer { display: flex; justify-content: space-between; gap: 12px; margin: 17px 0 25px; padding-top: 11px; border-top: 1px solid #ffffff10; color: #777b8b; font: 9px Consolas, monospace; }

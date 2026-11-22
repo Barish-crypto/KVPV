@@ -38,6 +38,28 @@ function baseReport(overrides = {}) {
       nativeCooldownPreserved: true
     },
     allowKNB: false,
+    eventSchedule: {
+      data: {
+        tz: 'Asia/Ho_Chi_Minh',
+        localTime: '19:35',
+        active: [{ key: 'tien_ton', name: 'Tiên Tôn', time: '19:30-19:45', dateKey: '2026-11-22', action: 'auto', priority: 5 }],
+        upcoming: [{ key: 'vinh_du', name: 'Vinh Dự', time: '19:45-20:00', dateKey: '2026-11-22', action: 'auto', priority: 6 }]
+      },
+      catalog: [
+        { key: 'tranh_ba_dinh_cao', name: 'Tranh Bá Đỉnh Cao', days: [2, 4, 6], slots: ['21:00-21:30'], action: 'auto', entry: 'tranh_ba_dinh_cao', priority: 3 },
+        { key: 'boss_thien_mo', name: 'Thiên Mộ', days: [0, 1, 2, 3, 4, 5, 6], slots: ['06:00-03:00'], unlock: 'Liên server đủ 28 ngày', priority: 20 }
+      ]
+    },
+    eventPriority: {
+      reason: 'yield_to_tien_ton',
+      hold: { key: 'tien_ton', name: 'Tiên Tôn', phase: 'opening', mode: 'auto', minutesUntil: 0 },
+      eventEntry: { key: 'tien_ma', attempts: 2, maxAttempts: 3, nextRetryInMs: 15000, lastReason: 'entry_ack_timeout' },
+      confirmedEvents: 4,
+      history: [
+        { kind: 'native_enter', detail: 'tien_ma/1' },
+        { kind: 'entry_ack_timeout', detail: 'tien_ma/1' }
+      ]
+    },
     dailyTrial: { phase: 'WAITING', reason: 'other_scene', knbInspireAllowed: false },
     redDots: [],
     redDotCatalog: [],
@@ -95,6 +117,57 @@ test('summarizeReport rejects malformed reports', () => {
   assert.equal(summarizeReport({ ...baseReport(), schema: 2 }, `${actor}.json`), null);
   assert.equal(summarizeReport(baseReport(), 'other.json'), null);
   assert.equal(summarizeReport({ ...baseReport(), build: 'xyz' }, `${actor}.json`), null);
+});
+
+test('summarizeReport projects client-derived event schedule and entry retry', () => {
+  const summary = summarizeReport(baseReport(), `${actor}.json`);
+  assert.equal(summary.eventSchedule.localTime, '19:35');
+  assert.equal(summary.eventSchedule.tz, 'Asia/Ho_Chi_Minh');
+  assert.equal(summary.eventSchedule.active[0].key, 'tien_ton');
+  assert.equal(summary.eventSchedule.active[0].priority, 5);
+  assert.equal(summary.eventSchedule.upcoming[0].key, 'vinh_du');
+  assert.equal(summary.eventSchedule.catalog.length, 2);
+  const dinhCao = summary.eventSchedule.catalog.find(e => e.key === 'tranh_ba_dinh_cao');
+  assert.deepEqual(dinhCao.days, [2, 4, 6], 'mature-server weekdays must survive projection');
+  const thienMo = summary.eventSchedule.catalog.find(e => e.key === 'boss_thien_mo');
+  assert.ok(thienMo.unlock.includes('28'));
+  assert.equal(summary.eventPriority.hold.key, 'tien_ton');
+  assert.equal(summary.eventPriority.eventEntry.attempts, 2);
+  assert.equal(summary.eventPriority.eventEntry.maxAttempts, 3);
+  assert.equal(summary.eventPriority.eventEntry.nextRetryInMs, 15000);
+  assert.equal(summary.eventPriority.eventEntry.lastReason, 'entry_ack_timeout');
+  assert.equal(summary.eventPriority.confirmedEvents, 4);
+  assert.equal(summary.eventPriority.history.length, 2);
+});
+
+test('event projection sanitizes hostile values and degrades gracefully', () => {
+  const summary = summarizeReport(baseReport({
+    eventSchedule: {
+      data: { active: [{ key: 'x'.repeat(200), name: 'y'.repeat(300), priority: 999, dateKey: 'not-a-date' }], upcoming: 'bad' },
+      catalog: [{ key: 'k', days: [-1, 7, 2.5, 3, 4], unlock: 'z'.repeat(400), slots: ['a'.repeat(100)] }]
+    },
+    eventPriority: {
+      eventEntry: { attempts: -3, nextRetryInMs: Infinity, lastReason: 'r'.repeat(200) },
+      history: new Array(30).fill(0).map((_, i) => ({ kind: 'k' + i, detail: 'd'.repeat(200) }))
+    }
+  }), `${actor}.json`);
+  assert.equal(summary.eventSchedule.active[0].key.length, 60);
+  assert.equal(summary.eventSchedule.active[0].name.length, 80);
+  assert.equal(summary.eventSchedule.active[0].priority, null);
+  assert.equal(summary.eventSchedule.active[0].dateKey, null);
+  assert.ok(Array.isArray(summary.eventSchedule.upcoming) && summary.eventSchedule.upcoming.length === 0);
+  assert.deepEqual(summary.eventSchedule.catalog[0].days, [3, 4]);
+  assert.equal(summary.eventSchedule.catalog[0].unlock.length, 120);
+  assert.equal(summary.eventPriority.eventEntry.attempts, null);
+  assert.equal(summary.eventPriority.eventEntry.nextRetryInMs, null);
+  assert.equal(summary.eventPriority.eventEntry.lastReason.length, 80);
+  assert.equal(summary.eventPriority.history.length, 8);
+
+  const absent = summarizeReport(baseReport({ eventSchedule: undefined, eventPriority: undefined }), `${actor}.json`);
+  assert.deepEqual(absent.eventSchedule.active, []);
+  assert.deepEqual(absent.eventSchedule.catalog, []);
+  assert.equal(absent.eventPriority.eventEntry, null);
+  assert.ok(!JSON.stringify(absent).includes(actor));
 });
 
 test('module catalog covers all 98 schema modules with deterministic order', () => {
