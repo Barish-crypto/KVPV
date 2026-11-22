@@ -8784,7 +8784,14 @@ __esmLocal145=followDaoTri;
 
   // ==========================================================
 
-  const EVENT_SCHEDULE = [
+  // This legacy engine used to define its own 20-entry schedule and overwrite
+  // KVPV_DAILY from 03-daily-core (which now has the 30 client-derived events).
+  // Inherit the canonical catalog when it is already installed; keep a frozen
+  // copy so late mutations cannot change this module's schedule mid-session.
+  const inheritedSchedule = window.KVPV_DAILY?.lichEvents?.();
+  const EVENT_SCHEDULE = Array.isArray(inheritedSchedule) && inheritedSchedule.length
+    ? Object.freeze(inheritedSchedule.map(x => ({ ...x })))
+    : [
 
     {key:'dao_nguyen', name:'Đảo Nguyên Dao Trì', slots:['19:00-19:30'], days:[0,1,3,4,5], action:'auto'},
 

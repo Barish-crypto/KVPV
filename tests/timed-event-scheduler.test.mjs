@@ -55,6 +55,17 @@ test('EVENT_SCHEDULE matches client scene_limittime for corrected and added even
   }
 });
 
+test('legacy 04-engine inherits canonical schedule instead of overwriting with 20 events', () => {
+  const source = read('esm/modules/04-engine.mjs');
+  assert.match(source, /const inheritedSchedule = window\.KVPV_DAILY\?\.lichEvents\?\.\(\);/);
+  assert.match(source, /Array\.isArray\(inheritedSchedule\) && inheritedSchedule\.length/);
+  assert.match(source, /Object\.freeze\(inheritedSchedule\.map\(x => \(\{\s*\.\.\.x\s*\}\)\)\)/);
+  // The canonical source must still contain the client-derived events.
+  const canonical = read('esm/modules/03-daily-core.mjs');
+  assert.ok(canonical.includes("key:'kiem_khieu_quan_hung'"));
+  assert.ok(canonical.includes("key:'tho_hao_lsv'"));
+});
+
 test('manual kill switch and user UI guard remain on the retry path', () => {
   const source = read('esm/modules/62-event-priority.mjs');
   assert.ok(source.includes('manual===true'), 'manual kill switch must be checked');
