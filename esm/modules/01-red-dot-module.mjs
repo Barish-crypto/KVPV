@@ -3163,8 +3163,11 @@ export function initialize() {
     function runOnlineReward() {
       const T = S.onlineReward, m = W._Ba?._s6t?._e6t?.ins; T.blocking = false;
       if (T.pending) {
-        const p = T.pending, current = Array.isArray(m?.updateRewardReply) ? m.updateRewardReply.find(__captureESMFunction((__esmLocal205 = (x => Number(x?.[0]) === p.id)), "")) : null;
-        if (!current || Number(current[1]) !== 1 || api.isActive(259) === false) { T.pending = null; T.blocked = null; T.reason = 'server_acknowledged_online_reward'; S.confirmed++; return; }
+        const p = T.pending, rows = Array.isArray(m?.updateRewardReply) ? m.updateRewardReply : [];
+        const acked = p.all
+          ? rows.length > 0 && rows.every(__captureESMFunction((__esmLocal205 = (x => Number(x?.[1]) !== 1)), ""))
+          : (() => { const row = rows.find(x => Number(x?.[0]) === p.id); return !row || Number(row[1]) !== 1; })();
+        if (acked || api.isActive(259) === false) { T.pending = null; T.blocked = null; T.reason = 'server_acknowledged_online_reward'; S.confirmed++; return; }
         if (Date.now() - p.at > 30000) { T.blocked = { before: p.before, id: p.id, at: p.at }; T.pending = null; T.reason = 'ack_timeout_no_retry'; return; }
         T.blocking = true; T.reason = 'waiting_online_reward_ack'; return;
       }
@@ -3172,8 +3175,16 @@ export function initialize() {
       const state = onlineRewardState(); if (!state.ready) { T.reason = state.reason; return; }
       if (T.blocked) { if (T.blocked.id === state.id && T.blocked.before === state.signature) { T.reason = 'ack_timeout_no_retry'; return; } T.blocked = null; }
       if (Date.now() - T.lastSend < 800) { T.blocking = true; T.reason = 'request_cooldown'; return; }
-      T.pending = { id: state.id, before: state.signature, at: Date.now() }; T.lastSend = T.pending.at; T.blocking = true; T.reason = 'waiting_online_reward_ack'; S.sent++;
-      try { W._v.ins.send('TBhT', [state.id]); } catch (e) { T.blocked = { before: state.signature, id: state.id, at: T.pending.at }; T.pending = null; T.blocking = false; T.reason = 'send_error_no_retry'; S.lastError = String(e); }
+      T.pending = { id: state.id, before: state.signature, at: Date.now(), all: false }; T.lastSend = T.pending.at; T.blocking = true; T.reason = 'waiting_online_reward_ack'; S.sent++;
+      try {
+        // Native one-key path when the client enables it (TbTF, ACK ToND/5236):
+        // claiming every eligible milestone at once avoids one RPC per row.
+        // Keep the raw TBhT single-claim path as the verified fallback.
+        const oneKey = W._Ba?._rJ?._O$?.ins?.isOpenOneKey === true &&
+          typeof W._Ba?._s6t?._ULh?.ins?.oneKeyGetAwd === 'function';
+        if (oneKey) { T.pending.all = true; W._Ba._s6t._ULh.ins.oneKeyGetAwd(); }
+        else W._v.ins.send('TBhT', [state.id]);
+      } catch (e) { T.blocked = { before: state.signature, id: state.id, at: T.pending.at }; T.pending = null; T.blocking = false; T.reason = 'send_error_no_retry'; S.lastError = String(e); }
     }
     __esmLocal204 = runOnlineReward;
 
