@@ -731,7 +731,8 @@ __esmLocal47=bind;
       if(__getKVPV3()?.priority?.()||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){
         release();S.reason='road_yield_to_owner_or_ui';return;
       }
-      if(W.document?.hidden===true||W._Ba?._rJ?._O$?.ins?.isDead===true){
+      if(W._Ba?._rJ?._O$?.ins?.isDead===true||
+         (W.document?.hidden===true&&__getKVPV0()?.config?.pauseWhenHidden===true)){
         release();S.reason='road_paused';return;
       }
       const hp=combat.target?.property?.get?.('hp'),
@@ -804,8 +805,13 @@ __esmLocal47=bind;
     const targetHp=combat.target?.property?.get?.('hp'),
       lostTarget=combat.isValidTarget?.()!==true||Array.isArray(targetHp)&&Number(targetHp[0])<=0;
     if(lostTarget){
+      // Target acquisition must also run in a background tab: the game keeps
+      // simulating monsters there, and requiring focus made the default map
+      // stop attacking as soon as the player switched away. Only the explicit
+      // pauseWhenHidden policy may suppress it.
       if(normalMapClear()&&Date.now()>=Number(W.__KVPV_USER_UI_UNTIL||0)&&
-         W.document?.hidden!==true&&Date.now()-S.lastNormalMapSearch>=800){
+         !(W.document?.hidden===true&&__getKVPV0()?.config?.pauseWhenHidden===true)&&
+         Date.now()-S.lastNormalMapSearch>=800){
         const user=W._Ba?._rJ?._O$?.ins;
         if(typeof user?.selectTar==='function'){
           S.lastNormalMapSearch=Date.now();S.normalMapSearches++;S.targetSearches++;
