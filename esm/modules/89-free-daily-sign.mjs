@@ -49,7 +49,7 @@ export function initialize(){
   'use strict';
   const W=window,old=__getKVPV1(),carry=old?._handoff?.();old?.stop?.('reload');
   const actor=String(W.__KVPV_OWN_ACTOR_ID||''),key='KVPV_FREE_DAILY_SIGN_V1_'+actor;
-  const S={enabled:true,timer:null,lastQuery:0,lastClaim:0,locks:new Map(),sentAt:[],acked:0,reason:'waiting_model',lastError:''};
+  const S={enabled:true,timer:null,lastQuery:0,lastClaim:0,locks:new Map(),sentAt:[],acked:0,retryDay:0,retryCount:0,reason:'waiting_model',lastError:''};
   const model=__captureESMFunction((__esmLocal1=(()=>W._Ba?._R1a?.ins)),"model"),api=__captureESMFunction((__esmLocal2=(()=>W._Ba?._S5n?.ins)),"api"),now=__captureESMFunction((__esmLocal3=(()=>Date.now())),"now");
   function owned(){return !!actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED&&__getKVPV0()?.manual!==true;}
 __esmLocal4=owned;
@@ -66,12 +66,23 @@ __esmLocal6=restore;
       const t=now(),m=model(),r=api();if(!m||!r){S.reason='waiting_sign_model';return;}
       if(t-S.lastQuery>=10*60*1000&&typeof r.reqWelfareInfo==='function'){S.lastQuery=t;r.reqWelfareInfo();}
       const day=Number(m.curSignDay),info=Number.isSafeInteger(day)&&day>0?m.getSignInfo?.(day):null;
+      if(S.retryDay!==day){S.retryDay=day;S.retryCount=0;}
       if(!info||!Array.isArray(info)){S.reason='waiting_sign_info';return;}
       const free=typeof m.checkSignFreeAwdRp==='function'&&m.checkSignFreeAwdRp(day)===true;
       if(Number(info[1])===1){if(S.locks.delete(day)){S.acked++;persist();}S.reason='free_reward_already_claimed';return;}
       if(!free){S.reason='no_verified_free_reward';return;}
       S.sentAt=S.sentAt.filter(__captureESMFunction((__esmLocal8=(x=>Number.isFinite(x)&&t-x<3600000)),""));
-      if(S.locks.has(day)){S.reason='waiting_server_ack';return;}
+      const lock=S.locks.get(day);
+      if(lock){
+        // ACK is info[1]===1 (already handled above). If the server never
+        // acknowledged, release the lock after a bounded timeout instead of
+        // losing this free reward for the whole day.
+        if(t-Number(lock.at||0)>30000){
+          S.locks.delete(day);S.retryCount=(S.retryCount||0)+1;persist();
+          S.reason=S.retryCount>=4?'claim_retry_limit':'waiting_server_ack_retry';
+          if(S.retryCount>=4)return;
+        }else{S.reason='waiting_server_ack';return;}
+      }
       if(S.sentAt.length>=12){S.reason='hourly_claim_limit';return;}
       if(t-S.lastClaim<10000){S.reason='claim_cooldown';return;}
       if(typeof r.reqSignAwd!=='function'){S.reason='waiting_native_claim_api';return;}
@@ -88,7 +99,7 @@ __esmLocal9=start;
   function stop(reason='manual'){S.enabled=false;S.reason=reason;if(S.timer!==null)(__getKVPV2()?.timers?.clearInterval??W.clearInterval)(S.timer);S.timer=null;}
 __esmLocal10=stop;
 
-  function status(){return {enabled:S.enabled,actor,reason:S.reason,locks:[...S.locks],sentLastHour:S.sentAt.filter(__captureESMFunction((__esmLocal12=(x=>now()-x<3600000)),"")).length,acked:S.acked,lastError:S.lastError};}
+  function status(){return {enabled:S.enabled,actor,reason:S.reason,locks:[...S.locks],sentLastHour:S.sentAt.filter(__captureESMFunction((__esmLocal12=(x=>now()-x<3600000)),"")).length,acked:S.acked,retryCount:S.retryCount,lastError:S.lastError};}
 __esmLocal11=status;
 
   restore();W.KVPV_FREE_DAILY_SIGN=Object.freeze({start,stop,tick,status,_handoff:__captureESMFunction((__esmLocal13=(()=>({actor,sentAt:S.sentAt,locks:[...S.locks],acked:S.acked}))),"_handoff")});start();

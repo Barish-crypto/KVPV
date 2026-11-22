@@ -59,7 +59,7 @@ export function initialize(){
   const dateKey=__captureESMFunction((__esmLocal1=(()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Ho_Chi_Minh'}).format(new Date()))),"dateKey");
   let day=dateKey();
   const storageKey='KVPV_XIANFU_TASKS_V1_'+actor;
-  const S={enabled:true,timer:null,lastQuery:0,lastClaim:0,claims:new Map(),sentAt:[],acked:0,
+  const S={enabled:true,timer:null,lastQuery:0,lastClaim:0,claims:new Map(),retryCounts:new Map(),sentAt:[],acked:0,
     reason:'waiting_model',lastError:''};
   const model=__captureESMFunction((__esmLocal2=(()=>W._Ba?._Q9?._ttt?.ins)),"model");
   const api=__captureESMFunction((__esmLocal3=(()=>W._Ba?._Q9?._$dt?.ins)),"api");
@@ -113,8 +113,14 @@ __esmLocal9=query;
         typeof r.getXianFuActivaAward==='function'){
         for(let index=0;index<activeRows.length;index++){
           const key='activity:'+index,threshold=Number(activeRows[index]);
-          if(claimedRows.includes(index)){if(S.claims.has(key)){S.claims.delete(key);S.acked++;persist();}continue;}
-          if(Number.isFinite(threshold)&&threshold>0&&activeValue>=threshold&&!S.claims.has(key)){
+          if(claimedRows.includes(index)){if(S.claims.delete(key)){S.retryCounts.delete(key);S.acked++;persist();}continue;}
+          const activeLock=S.claims.get(key);
+          if(activeLock&&now-Number(activeLock.at||0)>30000){
+            const tries=Number(S.retryCounts.get(key)||0)+1;
+            S.retryCounts.set(key,tries);S.claims.delete(key);
+            if(tries>=3)continue;
+          }
+          if(Number.isFinite(threshold)&&threshold>0&&activeValue>=threshold&&!S.claims.has(key)&&Number(S.retryCounts.get(key)||0)<3){
             const record={status:'waiting_server_ack',at:now};
             S.claims.set(key,record);S.sentAt.push(now);S.lastClaim=now;persist();
             try{const result=r.getXianFuActivaAward([index]);
@@ -130,9 +136,14 @@ __esmLocal9=query;
         const id=Number(row[0]),state=Number(row[2]);
         if(!Number.isSafeInteger(id)||id<=0)continue;
         const lock=S.claims.get(id);
-        if(state===2){if(lock){S.claims.delete(id);S.acked++;persist();}continue;}
+        if(state===2){if(S.claims.delete(id)){S.retryCounts.delete(id);S.acked++;persist();}continue;}
+        if(lock&&now-Number(lock.at||0)>30000){
+          const tries=Number(S.retryCounts.get(id)||0)+1;
+          S.retryCounts.set(id,tries);S.claims.delete(id);
+          if(tries>=3)continue;
+        }
         if(state===0)continue;
-        if(state!==1||lock)continue;
+        if(state!==1||S.claims.has(id)||Number(S.retryCounts.get(id)||0)>=3)continue;
         const conf=config.getCfgById(id);if(!conf||!eventIsOpen(conf))continue;
         if(typeof r.getXianFuTaskAward!=='function'){S.reason='waiting_reward_api';return;}
         const record={status:'waiting_server_ack',at:now};
@@ -157,7 +168,8 @@ __esmLocal12=start;
 __esmLocal13=stop;
 
   function status(){return {enabled:S.enabled,actor,reason:S.reason,trackedClaims:[...S.claims.entries()],
-    sentLastHour:S.sentAt.filter(__captureESMFunction((__esmLocal15=(t=>Date.now()-t<60*60*1000)),"")).length,acked:S.acked,lastError:S.lastError};}
+    sentLastHour:S.sentAt.filter(__captureESMFunction((__esmLocal15=(t=>Date.now()-t<60*60*1000)),"")).length,acked:S.acked,
+    retryCounts:Object.fromEntries(S.retryCounts),lastError:S.lastError};}
 __esmLocal14=status;
 
   restore();

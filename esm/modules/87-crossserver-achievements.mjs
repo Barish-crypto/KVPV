@@ -51,7 +51,7 @@ export function initialize(){
   'use strict';
   const W=window,old=__getKVPV0(),carry=old?._handoff?.();old?.stop?.('reload');
   const actor=String(W.__KVPV_OWN_ACTOR_ID||''),storageKey='KVPV_CROSSSERVER_ACHIEVEMENTS_V1_'+actor;
-  const S={enabled:true,timer:null,lastQuery:0,lastClaim:0,claims:new Map(),sentAt:[],acked:0,
+  const S={enabled:true,timer:null,lastQuery:0,lastClaim:0,claims:new Map(),retryCounts:new Map(),sentAt:[],acked:0,
     reason:'waiting_model',lastError:''};
   const model=__captureESMFunction((__esmLocal1=(()=>W._Ba?._gg?._Z5t?.inst)),"model");
   const api=__captureESMFunction((__esmLocal2=(()=>W._Ba?._gg?._Rhn?.ins)),"api");
@@ -92,9 +92,15 @@ __esmLocal7=restore;
         const id=Number(row[0]),state=Number(row[2]);
         if(!Number.isSafeInteger(id)||id<=0)continue;
         const lock=S.claims.get(id);
-        if(state===2&&lock){S.claims.delete(id);S.acked++;persist();continue;}
+        if(state===2&&lock){S.claims.delete(id);S.retryCounts.delete(id);S.acked++;persist();continue;}
+        if(lock&&t-Number(lock.at||0)>30000){
+          // Native state still 1 after timeout: ACK was lost; allow a bounded retry.
+          const tries=Number(S.retryCounts.get(id)||0)+1;
+          S.retryCounts.set(id,tries);S.claims.delete(id);
+          if(tries>=3)continue;
+        }
         if(state!==1)continue;
-        if(lock||!readyGate())continue;
+        if(lock||S.retryCounts.get(id)>=3||!readyGate())continue;
         if(typeof r.GetCrossServerCopyAchievementReward!=='function'){S.reason='waiting_native_reward_api';return;}
         const record={status:'waiting_server_ack',at:t};
         S.claims.set(id,record);S.sentAt.push(t);S.lastClaim=t;persist();
@@ -119,7 +125,8 @@ __esmLocal10=start;
 __esmLocal11=stop;
 
   function status(){return {enabled:S.enabled,actor,reason:S.reason,trackedClaims:[...S.claims.entries()],
-    sentLastHour:S.sentAt.filter(__captureESMFunction((__esmLocal13=(x=>now()-x<60*60*1000)),"")).length,acked:S.acked,lastError:S.lastError};}
+    sentLastHour:S.sentAt.filter(__captureESMFunction((__esmLocal13=(x=>now()-x<60*60*1000)),"")).length,acked:S.acked,
+    retryCounts:Object.fromEntries(S.retryCounts),lastError:S.lastError};}
 __esmLocal12=status;
 
   restore();

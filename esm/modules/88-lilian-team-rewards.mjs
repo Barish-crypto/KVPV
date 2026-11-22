@@ -70,7 +70,7 @@ export function initialize(){
   'use strict';
   const W=window,old=__getKVPV1(),carry=old?._handoff?.();old?.stop?.('reload');
   const actor=String(W.__KVPV_OWN_ACTOR_ID||''),storageKey='KVPV_LILIAN_TEAM_REWARDS_V1_'+actor;
-  const S={enabled:true,timer:null,lastClaim:0,sentAt:[],locks:new Map(),acked:0,reason:'waiting_models',lastError:''};
+  const S={enabled:true,timer:null,lastClaim:0,sentAt:[],locks:new Map(),retryCounts:new Map(),exhausted:new Set(),acked:0,reason:'waiting_models',lastError:''};
   const red=__captureESMFunction((__esmLocal1=(id=>W._Ba?._Xo?._Ko?.instance?.getRpKeyState?.(id)===true)),"red");
   const lian=__captureESMFunction((__esmLocal2=(()=>W._Ba?._$qt?._tKt?.ins)),"lian");
   const lianRpc=__captureESMFunction((__esmLocal3=(()=>W._Ba?._$qt?.TemperCrtl?.ins)),"lianRpc");
@@ -92,7 +92,7 @@ __esmLocal8=persist;
   }
 __esmLocal9=restore;
 
-  function ack(key){if(S.locks.delete(key)){S.acked++;persist();}}
+  function ack(key){if(S.locks.delete(key)){S.acked++;S.exhausted.delete(key);S.retryCounts.delete(key);persist();}}
 __esmLocal10=ack;
 
   function candidates(){
@@ -127,7 +127,19 @@ __esmLocal11=candidates;
     if(!owned()){S.reason=actor?'actor_or_manual_guard':'waiting_actor';return;}
     try{
       const now=t();S.sentAt=S.sentAt.filter(__captureESMFunction((__esmLocal17=(x=>Number.isFinite(x)&&now-x<60*60*1000)),""));
-      const ready=candidates().find(__captureESMFunction((__esmLocal18=(x=>x.ready&&!S.locks.has(x.key))),""));
+      // A lock whose native state still says "claimable" after 30s means the
+      // ACK was lost. Release it so the reward is not lost for the whole day.
+      let timedOut=false;
+      for(const [k,lock] of S.locks){
+        if(now-Number(lock?.at||0)>30000){
+          const tries=Number(S.retryCounts.get(k)||0)+1;
+          S.retryCounts.set(k,tries);
+          S.locks.delete(k);timedOut=true;
+          if(tries>=3)S.exhausted.add(k);
+        }
+      }
+      if(timedOut)persist();
+      const ready=candidates().find(__captureESMFunction((__esmLocal18=(x=>x.ready&&!S.locks.has(x.key)&&!S.exhausted.has(x.key))),""));
       if(!ready){S.reason='no_verified_ready_reward';return;}
       if(S.sentAt.length>=12){S.reason='hourly_claim_limit';return;}
       if(now-S.lastClaim<9000){S.reason='claim_cooldown';return;}
@@ -149,7 +161,8 @@ __esmLocal19=start;
 __esmLocal20=stop;
 
   function status(){return {enabled:S.enabled,actor,reason:S.reason,locks:[...S.locks.entries()],
-    sentLastHour:S.sentAt.filter(__captureESMFunction((__esmLocal22=(x=>t()-x<60*60*1000)),"")).length,acked:S.acked,lastError:S.lastError};}
+    sentLastHour:S.sentAt.filter(__captureESMFunction((__esmLocal22=(x=>t()-x<60*60*1000)),"")).length,acked:S.acked,
+    retryCounts:Object.fromEntries(S.retryCounts),exhausted:[...S.exhausted],lastError:S.lastError};}
 __esmLocal21=status;
 
   restore();
