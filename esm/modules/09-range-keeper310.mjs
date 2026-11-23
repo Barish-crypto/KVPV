@@ -46,8 +46,8 @@ const owned=__captureESMFunction((__esmLocal1=(()=>actor&&actor===String(W._Ba?.
 const pos=__captureESMFunction((__esmLocal2=(o=>{const p=o?.property?.get?.('position');return Number.isFinite(Number(p?.x))&&Number.isFinite(Number(p?.y))?{x:Number(p.x),y:Number(p.y)}:null;})),"pos");
 function crystalMap(){const id=Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);return id===2992&&Number(W._ft?._po?.ins?.getCfgById?.(id)?.[7])===35&&Number(W._Ba?._$a?._yo?.ins?.intoSce?.[0])===id;}
 function keeperScope(scope){
+ if(scope?.inside===true)return ['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN','EXPEDITION','ALL_BOSS'].includes(scope.kind);
  if(crystalMap())return false;
- if(scope?.inside===true)return ['THIEN_QUAN','LINH_LUNG','PHU_VAN','EXPEDITION','ALL_BOSS'].includes(scope.kind);
  const live=Number(W._C?._Mn?._Cn?.currentID),entry=Number(W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
  return scope?.kind==='OUTSIDE'&&W._Ba?._$a?.SceneUtil?.isCommonScene===true&&
   Number.isSafeInteger(live)&&live>0&&live===entry&&W._Ba?._$a?._yo?.ins?.isInMission!==true;

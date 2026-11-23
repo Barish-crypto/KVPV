@@ -1,5 +1,4 @@
 /* ===== KVPV SRC =====
- * Bản thử tầm đánh cũ cho controller skill Thiên Quan.
  * Vòng 310 đang dùng do đoạn 09-range-keeper310.js trong 07-skill-system.js giữ. File này không phải người giữ vòng hiện tại.
  */
 import {getKVPV_BOSS_POSITION as __getKVPV0,getKVPV_FAR_SCOPE as __getKVPV1,getKVPV_RANGE281 as __getKVPV2,getKVPV_TQ_SCOPE as __getKVPV3,getKVPV_V1 as __getKVPV4} from '../api.mjs';
@@ -135,7 +134,6 @@ export function initialize(){
 
     const actual=Number(get(target,'occ'));
 
-    const expected=['LINH_LUNG','PHU_VAN','TRU_TIEN'].includes(__getKVPV1()?.status?.().kind)&&__callKVPV0(target)?actual:stageOcc();
 
     if(expected===null || actual!==expected)return {ok:false,reason:'not_current_tianquan_boss'};
 
@@ -307,7 +305,6 @@ enabled=!!v&&!stopped;try{if(pos && pos===__getKVPV0()){if(enabled)pos.enable(fa
 
   }
 
-  console.log('[RANGE281] Đã đặt mốc thử client 281 (Boss Thiên Quan có cfg 280). Không ép server tăng tầm.');
 
   status(true);
 

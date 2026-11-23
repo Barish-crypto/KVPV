@@ -153,7 +153,6 @@ __esmLocal6=read;
     if(s.map===7101&&s.scene===71)return 'thien_the_8_tang';
     if(s.map===3101||s.map===3102)return 'sa_thanh';
     if(s.map===2992&&s.scene===35)return 'crystal';
-    if(s.map===2201)return 'phu_van';
     if(s.map===3301)return 'guild_boss';
     if(s.scene===52)return 'tru_tien';
     if(s.scene===74)return 'expedition';

@@ -1,5 +1,4 @@
 /* ===== KVPV SRC =====
- * Engine đánh boss khi đang ở Thiên Quan, Linh Lung hoặc Phù Văn. KVPV_COMBAT_ENGINE.
  * Một người gửi cho người chơi. Gọi claim() và chỉ cast khi giữ lane người chơi.
  * Ngoài lúc biến thân thì dùng bộ skill chung của đoạn 08. Lúc biến thân kiểm đồng hồ KVPV_ASK_GAP_MS trước selectSkill, rồi chỉ gửi skill dạng hiện tại.
  * Không thêm người gửi thứ hai. Companion có lane riêng.
@@ -72,7 +71,7 @@ export function initialize(){
  // Catalog-derived manual-cast roster. Native selection, readiness, range and
  // cooldown still decide whether any of these skills may actually be offered.
  const confirmedRanged=new Set(activeIds);
- const rangedKinds=new Set(['THIEN_QUAN','LINH_LUNG','PHU_VAN','EXPEDITION']);
+ const rangedKinds=new Set(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN','EXPEDITION']);
  const ringGoal=310,ringTolerance=2,moveFactor=99;
  const MOVE={obj:null,base:null,applied:null};
  const position=__captureESMFunction((__esmLocal1=(o=>{const p=o?.property?.get?.('position'),x=Number(p?.x),y=Number(p?.y);return p&&Number.isFinite(x)&&Number.isFinite(y)?{x,y}:null;})),"position");

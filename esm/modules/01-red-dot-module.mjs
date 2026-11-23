@@ -18,12 +18,10 @@
  * Pháp Thuật 19: addSkillLevelOfAll khi còn skill dưới max và đủ tiền chi phí gốc.
  * Pháp Bảo 14: TXio [0] khi Pháp Bảo đã kích hoạt, chưa max, đủ mảnh.
  * 20 Tiên Thể rfSoul theo bậc thấp. 167 Tiên Đơn oneKUseXD theo nhóm và hạn ngày.
- * 63 Rã Phù Văn resolveRune, giữ phù cần xác nhận, chờ túi cập nhật.
  * Ma Thần 657 Huyết Mạch: SpiritEquipBloodLineage khi còn cấp kế và đủ vật phẩm.
  * Ma Thần 656 Phệ Hồn: chờ Hồn Lực server rồi SpiritEquipOneKeySoulEatingUP.
  * SVIP 325: getSvipAward / getSvipDayAward từng mốc, không nạp.
  * Tầm Bảo miễn phí, chỉ khi isFirst(type) và tính năng mở, c_sendXunBao(0, true, false, type, false), chờ xbRep:
- *   260 Trang Bị/0, 261 Pháp Bảo/4, 262 Phù Văn/3, 263 Đỉnh Cao/1, 264 Tinh Thạch/2,
  *   265 Tiên Duyên/9, 266 Thánh Tôn/10, 267 Quái Bàn/11, 680 Thánh Trang/15.
  *   Không dùng chìa, không quay 100, không tiêu tiền.
  * Biến Thân: 234 nâng cấp, 230-233 ảo hóa loại 4/3/5/6, 235 kỹ năng. Lôi Đình 238 ThunderEquipUpgrade(id, pos). Hạng 239 không đăng ký.
@@ -1308,7 +1306,6 @@ export function initialize() {
       [88, { name: 'Đồ Giám Dị Thú – Đỏ', module: 'src/01-red-dot-module.js', route: 'native PromoteIllustratedHandbook([id]) khi còn cấp kế và đủ nguyên liệu; chờ hbList/hbSP cập nhật', automatic: true }],
       [260, { name: 'Tầm Bảo Trang Bị', module: 'src/01-red-dot-module.js', route: 'loại 0, chỉ lượt đầu miễn phí hằng ngày bằng c_sendXunBao; chờ server ACK', automatic: true }],
       [261, { name: 'Tầm Bảo Pháp Bảo', module: 'src/01-red-dot-module.js', route: 'loại 4, chỉ lượt đầu miễn phí hằng ngày bằng c_sendXunBao; chờ server ACK', automatic: true }],
-      [262, { name: 'Tầm Bảo Phù Văn', module: 'src/01-red-dot-module.js', route: 'loại 3, chỉ lượt đầu miễn phí hằng ngày bằng c_sendXunBao; chờ server ACK', automatic: true }],
       [263, { name: 'Tầm Bảo Đỉnh Cao', module: 'src/01-red-dot-module.js', route: 'loại 1, chỉ lượt đầu miễn phí hằng ngày bằng c_sendXunBao; chờ server ACK', automatic: true }],
       [264, { name: 'Tầm Bảo Tinh Thạch', module: 'src/01-red-dot-module.js', route: 'loại 2, chỉ lượt đầu miễn phí hằng ngày bằng c_sendXunBao; chờ server ACK', automatic: true }],
       [265, { name: 'Tầm Bảo Tiên Duyên', module: 'src/01-red-dot-module.js', route: 'loại 9, chỉ lượt đầu miễn phí hằng ngày bằng c_sendXunBao; chờ server ACK', automatic: true }],
@@ -1343,7 +1340,6 @@ export function initialize() {
       [103, { name: 'Linh Thú – Pháp Trận Cục', module: 'src/01-red-dot-module.js', route: 'native mgcLv(id) trên pháp trận đã kích hoạt; kiểm tra vật liệu/SVIP và chờ ACK', automatic: true }],
       [104, { name: 'Linh Thú – Pháp Trận Tuyệt', module: 'src/01-red-dot-module.js', route: 'native mgcLv(id) trên pháp trận đã kích hoạt; kiểm tra vật liệu/SVIP và chờ ACK', automatic: true }],
       [1, { name: 'Bồi dưỡng Linh Thú', module: '', route: 'tắt theo chính sách người dùng', automatic: false }],
-      [63, { name: 'Phù Văn có thể rã', module: 'src/01-red-dot-module.js', route: 'theo bộ phẩm chất game đã chọn và loại phân giải mặc định; giữ đồ cần xác nhận; chờ ACK', automatic: true }],
       [193, { name: 'Tứ Tượng có nhánh có thể tăng', module: '', route: 'Thanh Long, Bạch Hổ, Chu Tước hoặc Huyền Vũ đủ tăng sao, thiền định hoặc bồi dưỡng; tăng cấp luôn tắt', automatic: false }],
       [195, { name: 'Thánh Trang – Dung Luyện', module: 'src/01-red-dot-module.js', route: 'native getSmeltRank + oneKeySmelt; omit gold protected items and wait for server inventory ACK', automatic: true }],
       [199, { name: 'Tứ Tượng Thanh Long có thể tăng sao', module: '', route: 'tính năng 303 mở, còn sao kế và đủ điều kiện; tăng cấp luôn tắt', automatic: false }],
@@ -5851,7 +5847,6 @@ export function initialize() {
       register(33, { name: 'Phụ Hồn Linh Dực', module: 'src/01-red-dot-module.js', route: 'native refineLev theo từng loại; kiểm tra vật phẩm và cấp; chờ server ACK', automatic: true, handler: runWingSoul });
       register(148, { name: 'Phụ Hồn Thời Trang', module: 'src/01-red-dot-module.js', route: 'native addFashRefine theo từng loại; kiểm tra vật phẩm và cấp; chờ server ACK', automatic: true, handler: __captureESMFunction((__esmLocal423 = (() => runAppearanceSoul('fashion'))), "handler") });
       register(155, { name: 'Phụ Hồn Linh Tí', module: 'src/01-red-dot-module.js', route: 'native addHandRefine theo từng loại; kiểm tra vật phẩm và cấp; chờ server ACK', automatic: true, handler: __captureESMFunction((__esmLocal424 = (() => runAppearanceSoul('arm'))), "handler") });
-      register(63, { name: 'Rã Phù Văn', module: 'src/01-red-dot-module.js', route: 'native resolveRune theo rflags; giữ phù văn cần xác nhận; chờ cập nhật túi xác nhận', automatic: true, handler: runRuneResolve });
       for (const [id, name] of freeClaimRed) {
         const label = freeClaimLabels[name];
         register(id, {

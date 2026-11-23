@@ -4,7 +4,6 @@
  * tick() chọn một job. finish() xóa job hiện tại, nhả lease cảnh daily và đặt idleUntil. Nó không lập tức nhảy sang việc kế.
  * Tới giờ sự kiện, Tự Vượt ngừng mở ải mới khi EVENT_PRIORITY.hold() còn hiệu lực. Đang ở trong ải và phase là opening thì thoát, không thoát map lạ chỉ vì module tháp đang bật.
  * Thần Thú Đảo vô hạn không do engine tự vào scene 48 khi beast island đã nhận handlesInfinite. Job thanthu còn sót được chuyển cho module đảo.
- * Nửa sau file là các khối phiên bản nối thêm trong cùng closure: HitRun, Linh Lung liên tục, boss Ma Thần, vệ tinh chỉ đọc, học combat. Mỗi khối có banner phiên bản riêng.
  * Không tiêu KNB. Không retry lệnh chưa được server ACK. Một nhân vật một phiên.
  */
 import {getKVPV_ALWAYS923 as __getKVPV0,getKVPV_ASYNC928 as __getKVPV1,getKVPV_ASYNC_V35 as __getKVPV2,getKVPV_AUDIT28 as __getKVPV3,getKVPV_AUTO_DUNG_LUYEN as __getKVPV4,getKVPV_AUTO_MO_LUYEN as __getKVPV5,getKVPV_AUTO_VUOT as __getKVPV6,getKVPV_BATCH_FIX as __getKVPV7,getKVPV_BG_RESOURCES as __getKVPV8,getKVPV_BIENTHAN33 as __getKVPV9,getKVPV_BOSS92 as __getKVPV10,getKVPV_BOSS921 as __getKVPV11,getKVPV_BOSS_LOG as __getKVPV12,getKVPV_BOSS_NHOM as __getKVPV13,getKVPV_BOSS_POSITION as __getKVPV14,getKVPV_BOSS_RECOVERY as __getKVPV15,getKVPV_BOSS_TEAM as __getKVPV16,getKVPV_BUILD_CLEAN as __getKVPV17,getKVPV_CONFIRM_POPUPS as __getKVPV18,getKVPV_CRYSTAL_CLONES as __getKVPV19,getKVPV_CUONG_HOA as __getKVPV20,getKVPV_DAILY as __getKVPV21,getKVPV_DAILY_CLOCK as __getKVPV22,getKVPV_DAO_FISH as __getKVPV23,getKVPV_DESKTOP_CONTROL as __getKVPV24,getKVPV_DINH_CAO_AUTO as __getKVPV25,getKVPV_DINH_CAO_CLAIM as __getKVPV26,getKVPV_DODGE9022 as __getKVPV27,getKVPV_DUC_HON as __getKVPV28,getKVPV_DUNG_LUYEN_UI as __getKVPV29,getKVPV_ENTRY_POLICY as __getKVPV30,getKVPV_EVENTS13 as __getKVPV31,getKVPV_EVENTS24 as __getKVPV32,getKVPV_EVENTS25 as __getKVPV33,getKVPV_EVENTS9 as __getKVPV34,getKVPV_EVENT_PRIORITY as __getKVPV35,getKVPV_EXP as __getKVPV36,getKVPV_EXP_4ACC as __getKVPV37,getKVPV_FAR_SCOPE as __getKVPV38,getKVPV_FAST926 as __getKVPV39,getKVPV_GEAR36 as __getKVPV41,getKVPV_GHEP as __getKVPV42,getKVPV_HEALTH34 as __getKVPV43,getKVPV_HITRUN1 as __getKVPV44,getKVPV_HITRUN_AUTO as __getKVPV45,getKVPV_HITRUN_FIX as __getKVPV46,getKVPV_HONG_HOANG as __getKVPV47,getKVPV_KHAM_DA_HON as __getKVPV48,getKVPV_LANH_DIA as __getKVPV49,getKVPV_LINHLUNG922 as __getKVPV50,getKVPV_MAIL_AUTO as __getKVPV51,getKVPV_MAIN_SOLO as __getKVPV52,getKVPV_MAN_HOANG as __getKVPV53,getKVPV_MATHAN32 as __getKVPV54,getKVPV_MATHAN_READY as __getKVPV55,getKVPV_QUEST_ATLAS as __getKVPV56,getKVPV_QUEST_GUARD as __getKVPV57,getKVPV_RED_DOT_MODULE as __getKVPV58,getKVPV_SMELT25 as __getKVPV59,getKVPV_SOLO_EXP30 as __getKVPV60,getKVPV_TD925 as __getKVPV61,getKVPV_TD_ROUTE_FIX as __getKVPV62,getKVPV_TEAM_AUTO_OK as __getKVPV63,getKVPV_TERRITORY_LOOT as __getKVPV64,getKVPV_THAN_THU_ONLY as __getKVPV65,getKVPV_TIANKIEP45 as __getKVPV66,getKVPV_TIENDUYEN_FIX as __getKVPV67,getKVPV_TIENVI_AUTO as __getKVPV68,getKVPV_TIEN_PHU as __getKVPV69,getKVPV_TIEN_TON_AUTO as __getKVPV70,getKVPV_TIEN_TON_TRACE as __getKVPV71,getKVPV_TIEN_TUYEN as __getKVPV72,getKVPV_TINH_THAN as __getKVPV73,getKVPV_TOWER_MANUAL925 as __getKVPV74,getKVPV_TQ112 as __getKVPV75,getKVPV_TQ113 as __getKVPV76,getKVPV_TQ114 as __getKVPV77,getKVPV_TQ115 as __getKVPV78,getKVPV_TQ117 as __getKVPV79,getKVPV_TQ118 as __getKVPV80,getKVPV_TQ119 as __getKVPV81,getKVPV_TQ_SCOPE as __getKVPV82,getKVPV_TT_ADDON as __getKVPV83,getKVPV_TULA26 as __getKVPV84,getKVPV_TULA27 as __getKVPV85,getKVPV_TUYET_HOC as __getKVPV86,getKVPV_TU_LA_AUTO as __getKVPV87,getKVPV_TU_VUOT as __getKVPV88,getKVPV_TU_VUOT_ASYNC as __getKVPV89,getKVPV_UNIFIED29 as __getKVPV90,getKVPV_UNIVERSAL35 as __getKVPV91,getKVPV_UNIVERSAL36 as __getKVPV92,getKVPV_UPGRADES as __getKVPV93,getKVPV_V1 as __getKVPV94,getKVPV_V121_PERF as __getKVPV95,getKVPV_V122_RETURN as __getKVPV96,getKVPV_V123_SURVIVAL as __getKVPV97,getKVPV_V124_EFFICIENCY as __getKVPV98,getKVPV_V125_ORBIT as __getKVPV99,getKVPV_V126_SIGNAL as __getKVPV100,getKVPV_V127_BASIC as __getKVPV101,getKVPV_V127_HEAL as __getKVPV102,getKVPV_V129_RANGE as __getKVPV103,getKVPV_V12_COMBAT as __getKVPV104,getKVPV_V8 as __getKVPV105,getKVPV_V81 as __getKVPV106,getKVPV_V82 as __getKVPV107,getKVPV_V83 as __getKVPV108,getKVPV_V84 as __getKVPV109,getKVPV_V85 as __getKVPV110,getKVPV_V86 as __getKVPV111,getKVPV_V861 as __getKVPV112,getKVPV_V862 as __getKVPV113,getKVPV_V863 as __getKVPV114,getKVPV_V864 as __getKVPV115,getKVPV_V865 as __getKVPV116,getKVPV_V866 as __getKVPV117,getKVPV_V868 as __getKVPV118,getKVPV_V869 as __getKVPV119,getKVPV_V870 as __getKVPV120,getKVPV_V871 as __getKVPV121,getKVPV_V873 as __getKVPV122,getKVPV_V874 as __getKVPV123,getKVPV_V875 as __getKVPV124,getKVPV_V876 as __getKVPV125,getKVPV_V877 as __getKVPV126,getKVPV_V878 as __getKVPV127,getKVPV_V878_STRENGTH as __getKVPV128,getKVPV_V879_FAST as __getKVPV129,getKVPV_V879_STONE as __getKVPV130,getKVPV_V880 as __getKVPV131,getKVPV_V881 as __getKVPV132,getKVPV_V9 as __getKVPV133,getKVPV_V92 as __getKVPV134,getKVPV_V921 as __getKVPV135,getKVPV_V922 as __getKVPV136,getKVPV_V923 as __getKVPV137,getKVPV_V924_STAR as __getKVPV138,getKVPV_VINH_DU_AUTO as __getKVPV139,getKVPV_VINH_DU_TRACE as __getKVPV140,getKVPV_YEU_VUONG as __getKVPV141} from '../api.mjs';
@@ -13,11 +12,9 @@ import {call_KVPV_BOSS_RECOVERY_fullHP as __callKVPV1} from "./00-boss-recovery.
 import {pvpCoordinateDistance as __pvpCoordinateDistance} from "./00-far-scope.mjs";
 import {call_KVPV_HITRUN1_stop as __callKVPV2} from "./07-th300-hitrun-compat.mjs";
 
-// Pure decision helper for the Linh Lung tower scope guard. Kept at module scope
 // so it can be regression-tested without booting the whole game closure.
 export function linhLungScopeGuardDecision({phase,pendingFloor,scopeKind,mismatchMs,graceMs}={}){
   if(phase!=='fighting'||pendingFloor==null)return {action:'none',reason:'not_fighting'};
-  if(scopeKind==='LINH_LUNG')return {action:'none',reason:'linh_lung'};
   if(scopeKind==null||scopeKind==='')return {action:'none',reason:'scope_unknown'};
   if(Number.isFinite(mismatchMs)&&mismatchMs>=graceMs)return {action:'stop',reason:'scope_changed'};
   return {action:'wait',reason:'scope_mismatch_grace'};
@@ -6959,12 +6956,7 @@ __esmLocal87=tvFail;
       // Stage owns training/entry, combat owns fighting in a verified Tian Quan map.
 
       // Keep native auto and its entry/ACK state; never release a foreign activity lease.
-
-      if(scope?.kind==='THIEN_QUAN'&&scope.inside===true){
-
-        const lease=gate?.status?.();if(lease?.owner==='stage'&&lease.tag==='tu-vuot')gate.release?.('stage');
-
-      }else gate?.renew?.('stage');
+      gate?.renew?.('stage');
 
     }
 
@@ -12997,7 +12989,6 @@ __esmLocal293=dispatchFixedWindowV102;
 
           asyncStagePriorityAt=t;
 
-          log('🏯 Async 928: nhường lượt Tự Vượt Thiên Quan (native auto)');
 
           return;
 
@@ -21374,7 +21365,6 @@ try{return _Ba?.n_zS?._Aht?.instance;}catch(_){return null;}}
 
   const rules=[
 
-    {type:'linhlung',label:'Linh Lung Thap / Vuot tang',actions:[21],rx:/linh lung thap.*(?:tang|lau)\s*\d+/},
 
     {type:'arena',label:'Dau truong / Ke Thang Lam Vua',actions:[165],rx:/ke thang lam vua|dau truong|khieu chien dau truong/},
 
@@ -21690,7 +21680,6 @@ watch(false);return true;},version:'V1'};
 })),""))();
 
 /* KVPV V8.6.13 - QUEST FAMILY ENGINE / LINH LUNG THAP
- * Client verified: actionId=21 -> Pagoda/Linh Lung Thap;
  * model _Ba._tQ._$Y.ins.copyData[0] / finishLevel;
  * cfg _ft._u$.ins.getCfgByLv(next)[0] = scene ID;
  * official challenge button _Ba._tQ._kRn.prototype._vRn()
@@ -21944,23 +21933,6 @@ __esmLocal1120=runFloor;
 
      const p=snapshot();
 
-     if(p.type==='linhlung'&&p.ready){
-
-       const frozen={...p};
-
-       return {k:'moduleWork',what:`Quest auto Linh Lung ${p.next}/${p.target}`,
-
-         before:p.signature,
-
-         probe:__captureESMFunction((__esmLocal1122=(()=>snapshot().signature??p.signature)),"probe"),
-
-         run:__captureESMFunction((__esmLocal1123=(()=>runFloor(frozen))),"run"),
-
-         done:__captureESMFunction((__esmLocal1124=(()=>{S.confirmed++;log('Scene/quest update sau khi vao thap',p.next);})),"done"),
-
-         failed:__captureESMFunction((__esmLocal1125=(why=>{S.errors++;S.lastError=String(why);log('Tower: khong co ACK',why);})),"failed")};
-
-     }
 
    }
 
@@ -24749,7 +24721,6 @@ function apply(){
 
   put(__getKVPV123()?.config,'scanMs',1200,'Universal Router');
 
-  put(__getKVPV122()?.config,'scanMs',1200,'Linh Lung Tower');
 
   put(__getKVPV105()?.config,'scanMs',8000,'V8 coverage scan');
 
@@ -29983,7 +29954,6 @@ __esmLocal1743=error;
 __esmLocal1744=actorOK;
 
 
-  // If the character leaves Linh Lung while a floor is still marked fighting,
   // stop instead of treating another map's mission as the same battle.
   function scopeGuard(){
     if(S.phase!=='fighting'||!S.pending){S.scopeMismatchSince=0;S.scopeMismatchMs=0;S.scopeKind=null;return true;}
@@ -29992,7 +29962,6 @@ __esmLocal1744=actorOK;
     try{kind=W.KVPV_FAR_SCOPE?.status?.()?.kind??null;}catch(_){}
 
     S.scopeKind=kind;
-    if(kind==='LINH_LUNG'){S.scopeMismatchSince=0;S.scopeMismatchMs=0;return true;}
     if(kind==null||kind==='')return true; // unknown scope: battle timeout is still the authority
 
     if(!S.scopeMismatchSince)S.scopeMismatchSince=now();
@@ -30255,15 +30224,6 @@ __esmLocal1753=followFloor;
 
     if(!S.enabled||!actorOK())return;
 
-    const eventHold=__getKVPV35()?.hold?.();
-    if(eventHold){
-      S.reason='yield_event_'+(eventHold.key||'');
-      if(eventHold.phase==='opening'&&W.KVPV_FAR_SCOPE?.status?.()?.kind==='LINH_LUNG'&&now()-(S.eventExitAt||0)>=15000){
-        S.eventExitAt=now();S.pending=null;
-        try{_Ba?._$a?._Gr?.ins?.exitDungeon?.();}catch(_){}
-      }
-      return;
-    }
 
     if(!scopeGuard())return;
 
@@ -30469,7 +30429,6 @@ return {version:'9.2.3',tower:tower.status(false),previous:legacy?.status?.()};}
 
   W.KVPV_V922=facade;W.KVPV_V9=facade;W.KVPV_V923=facade;
 
-  console.info('[KVPV V9.2.2] Linh Lung Auto installed. Run KVPV_V922.tower.start({targetFloor:450}) or .start() to keep climbing.');
 
 })),""))();
 
@@ -30583,7 +30542,6 @@ __esmLocal1780=monitor;
 
    state.timer=setInterval(monitor,5000);monitor();
 
-   console.info('[KVPV ALWAYS923] Continuous monitor on; Linh Lung Tower MANUAL ONLY');
 
    return report();
 
@@ -30665,9 +30623,7 @@ D.config.enableTinhThan=false;D.config.autoTeam=false;return S();},
 
 })),""))();
 
-
-
-/* V9.2.5 — Linh Lung manual controls (never auto-enter)
+/*
  * Existing V9.2.3 controller remains available for explicit player action.
  */
 
@@ -30739,7 +30695,6 @@ __esmLocal1794=__captureESMMethod(this,"stop","init");
 
   });
 
-  console.info('[V9.2.5] Linh Lung Thap: MANUAL ONLY. KVPV_TOWER_MANUAL925.start() / .stop() / .status()');
 
 })),""))();
 
@@ -30804,8 +30759,8 @@ __esmLocal1794=__captureESMMethod(this,"stop","init");
         married:couple?.isMarry?.()??null,merged:marry?.isCombin??null,
 
         postRewards:__getKVPV61()?.status?.()},
+    };
 
-      note:'Không ép server cooldown, không tự mua lượt/thuốc, không chạy Linh Lung.'};
 
     console.log('[KVPV FAST 926]',out);return out;
 
@@ -30829,7 +30784,6 @@ __esmLocal1799=__captureESMMethod(this,"start","init");
 __esmLocal1800=__captureESMMethod(this,"stop","init");
 const d=D();if(d?.config){d.config.enableTienDuyen=false;d.config.enableTinhThan=false;}return status();}});
 
-  console.info('[V9.2.6] Tiên Duyên + Tinh Thần FAST enabled; Linh Lung MANUAL. KVPV_FAST926.status()');
 
 })),""))();
 
@@ -30837,7 +30791,6 @@ const d=D();if(d?.config){d.config.enableTienDuyen=false;d.config.enableTinhThan
 
 /* KVPV V9.2.7 — TD + STAR PRIORITY SELF-CHECK, read-only decision reporting.
  * The real entry/claim/upgrade logic remains owned by KVPV_DAILY above.
- * Never send RPC from the monitor and never auto-run Linh Lung.
  */
 
  
@@ -30865,7 +30818,6 @@ const d=D();if(d?.config){d.config.enableTienDuyen=false;d.config.enableTinhThan
  * Only proactive action: ONE guarded nudge of the existing ACK-protected
  * upgrade/reward queue on a newly observed officially completed main quest.
  * The normal queue still decides whether anything can be sent.
- * Linh Lung tower stays manual-only. Main account only.
  */
 
  
@@ -34024,7 +33976,6 @@ function v1271Floor(){
 
   const scope=__getKVPV38()?.status?.();
   // TQ only: report effective 45%-HP gate; other maps retain 100%.
-  return scope?.kind==='THIEN_QUAN'&&scope.inside===true?45:100;
 
 }
 __esmLocal1983=v1271Floor;
@@ -34112,8 +34063,7 @@ const h=S.lastHpPct,goal=v1271Floor();
 
       healObserved:!!S.healObserved,running:S.running,
 
-      note:goal===45?'Thiên Quan: release after HP recovers at least 5 percentage points, is at least 45%, and outside native Boss range; TH300 then positions to 310. Other maps retain 100%.':
-        'HP <=35%: orbit outside Boss client range; resume only at 100% HP after stable confirmation.'};
+      note:'HP <=35%: orbit outside Boss client range; resume only at 100% HP after stable confirmation.'};
 
     if(print)console.table([out]);return out;}
 
@@ -35250,9 +35200,7 @@ __esmLocal2040=markFailure;
 
       dodges,returns,blocked,failures,lastForecast,failReason,
 
-      note:stageConfirmed?'Observed impact-cycle estimate; NO native skill-cast telegraph'
-
-        :'Inactive: selected target is not confirmed Thiên Quan stage boss'};
+      note:stageConfirmed?'Observed impact-cycle estimate; NO native skill-cast telegraph':'inactive'};
 
   }
 __esmLocal2041=status;
@@ -36863,7 +36811,6 @@ __esmLocal2140=deny;
 
       return deny('HitRun not fighting selected Boss');
 
-    if(!S._tq112?.status?.(t)?.eligible)return deny('not a verified Thiên Quan Boss');
 
     if(t-lastEnded<TQ117CFG.minGapAfterDodgeMs)return deny('return cooldown');
 
@@ -39009,16 +38956,7 @@ function tick(){
 
     // Tian Quan only: resume once safely outside Boss reach, without a full-HP gate.
     // Retain emergency retreat at 35% and the native controller on other maps.
-    const tqEarlyScope=__getKVPV38()?.status?.();
-    const tqEarlyResume=tqEarlyScope?.kind==='THIEN_QUAN'&&tqEarlyScope.inside===true&&
-      Number.isFinite(h.pct)&&h.pct>=45&&spent>=C.minRetreatMs&&
-      Number.isFinite(recoveryDistance)&&
-      recoveryDistance>=Math.max(310,recoveryGeometry().range+20);
-    if(tqEarlyResume){
-      leaveRetreat('THIEN_QUAN resume at '+h.pct.toFixed(1)+
-        '% HP: outside Boss reach; TH300 returns to far casting position');
-      return;
-    }
+    const tqEarlyResume=false;
     v1271PrepareRecovery(h.pct);
 
     const decision=S._bossSurvival.retreat({
@@ -39999,7 +39937,6 @@ __esmLocal2287=safeStageStatus;
 
     else if(!enabled)reason='Tự Vượt disabled by config/quest; inspect Quest Director';
 
-    else if(!m)reason='Native Thiên Quan model unavailable';
 
     else if(quick.job && quick.job!=='rảnh' && quick.job!=='ranh')reason='Auto Daily job: '+quick.job;
 
@@ -40007,7 +39944,6 @@ __esmLocal2287=safeStageStatus;
 
     else if(stageStatus?.paused)reason='Async stage lane paused';
 
-    else if(m.auto===true)reason='Native Thiên Quan auto is enabled';
 
     return {enabled,manualPause,nativeAuto:m?.auto===true,stageLevel:m?.curLv??null,
 
@@ -40353,7 +40289,6 @@ __esmLocal2318=report;
 
       autoHitRun:s.autoMode,starts:s.autoStarts,
 
-      'Thiên Quan':s.stageReason,combatPct:s.fightPercent,
 
       retreats:s.retreats,'9022 ETA':s.eta9022,
 
@@ -40870,7 +40805,6 @@ const s=this.report();
 
     if(s.stageReason&&/manual|paused|disabled/i.test(String(s.stageReason)))
 
-      add('stage-paused','info','Thiên Quan blocked intentionally; never auto-start.');
 
     if(s.owner==='combat'&&s.hitrunRunning!==true)
 
@@ -41172,7 +41106,6 @@ const snapshot=NS.monitor?.status?.()?.snapshot;
 
     if(inStage){
 
-      add('continue-stage',103,'Character is inside native Thiên Quan; let game resolve it','stage');
 
     }
 
@@ -41220,9 +41153,8 @@ const snapshot=NS.monitor?.status?.()?.snapshot;
 
       if(!reservation && events.length===0){
 
-        if(s.stageManualPause===true)blocked.push('Thiên Quan manually paused; do not auto-enable');
 
-        else if(s.stageEnabled===true){
+        if(s.stageEnabled===true){
 
           if(s.stageReasonScene){
 
@@ -41748,7 +41680,6 @@ config.enabled=false;state.pendingKey=null;state.pendingCount=0;return status();
 
     if(job)return {...base,phase:'active-daily',owner:'daily',reason:'Daily '+String(s.sceneJob)+' / '+String(s.dailyJobStep||'?')+'; completion/ACK unverified'};
 
-    if(stage||nativeAuto)return {...base,phase:'active-stage',owner:'stage',reason:'Native Thiên Quan controls stage; preserve user pause choice'};
 
     if(lease)return {...base,phase:'scene-lease',owner:String(s.owner),reason:'Another module holds scene lease'};
 
@@ -43881,7 +43812,6 @@ __esmLocal2565=resetAttempt;
 
     if(q?.job&&!['rảnh','ranh','idle'].includes(String(q.job)))return no('Auto Daily đang làm '+q.job);
 
-    if(_Ba?._Co?._Mo?.ins?.auto===true)return no('Thiên Quan đang chạy');
 
     if(_Ba?._$a?.SceneUtil?.isCommonScene!==true)return no('Nhân vật đang ở cảnh không phải map thường');
 
@@ -46046,19 +45976,12 @@ if(active)return {ok:false,reason:'Cannot reset during active adaptation'};
 
     else if(core.canCombat===false)add('Core','info','Combat currently restricted by scene/event/stage','Inspect KVPV.core.scene.status()');
 
-    if(daily?.error)add('Thiên Quan','error',daily.error,'Inspect KVPV.daily.diagnose()');
 
-    else if(!daily)add('Thiên Quan','warn','Daily adapter unavailable','Check KVPV_DAILY');
 
-    else if(daily.manualPause)add('Thiên Quan','info','User manually paused Thiên Quan; addons cannot reenable it','KVPV.daily.start() only when desired');
 
-    else if(daily.enabled===false)add('Thiên Quan','info','Tự Vượt disabled by configuration or quest module','Check Quest Director and KVPV.daily.diagnose()');
 
-    else if(daily.dailyRunning===false)add('Thiên Quan','warn','Auto Daily scheduler is not running','Inspect KVPV_DAILY.quickState()');
 
-    else if(daily.sceneReason)add('Thiên Quan','info',String(daily.sceneReason),'Review current scene and event');
 
-    else if(daily.stageLane?.paused)add('Thiên Quan','info','Stage async lane paused','Review KVPV_ASYNC928.status()');
 
     if(combat?.error)add('HitRun','error',combat.error,'Inspect KVPV.combat.status()');
 

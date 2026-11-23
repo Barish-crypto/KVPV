@@ -103,7 +103,6 @@ __esmLocal3=root;
 
     if(q.action===165&&/ke thang lam vua|dau truong/.test(n))return 'ARENA';
 
-    if(q.action===21&&/linh lung thap/.test(n))return 'LINH_LUNG';
 
     if(/phap bao/.test(n)&&/tu vi/.test(n))return 'FABAO';
 
@@ -147,7 +146,6 @@ __esmLocal4=classify;
 
     }
 
-    const supported=['LEVEL','STAGE','LINH_LUNG','FABAO','EQUIPMENT','CO_BAO','ARENA'];
     const stageClaim=tasks.find(__captureESMFunction((__esmLocal6=(q=>q.state===1&&q.kind==='STAGE')),"")),claim=stageClaim??tasks.find(__captureESMFunction((__esmLocal7=(q=>q.state===1)),""));
     const stageTask=tasks.find(__captureESMFunction((__esmLocal8=(q=>q.state===0&&q.kind==='STAGE')),""));
     const selected=claim??stageTask??tasks.find(__captureESMFunction((__esmLocal9=(q=>q.state===0&&supported.includes(q.kind))),""))??null;
@@ -213,11 +211,10 @@ __esmLocal14=sync;
 __esmLocal15=stop;
 
 
-  W.KVPV_REBORN_GOALS=Object.freeze({sync,stop,inspect,levelGoal,cobaoGoal:__captureESMFunction((__esmLocal16=(()=>selected('CO_BAO'))),"cobaoGoal"),arenaGoal:__captureESMFunction((__esmLocal17=(()=>selected('ARENA'))),"arenaGoal"),towerGoal:__captureESMFunction((__esmLocal18=(()=>selected('LINH_LUNG'))),"towerGoal"),fabaoGoal:__captureESMFunction((__esmLocal19=(()=>selected('FABAO'))),"fabaoGoal"),equipmentGoal:__captureESMFunction((__esmLocal20=(()=>selected('EQUIPMENT'))),"equipmentGoal"),
 
-    status:__captureESMFunction((__esmLocal21=(()=>({enabled:S.enabled,actor,reason:S.reason,plan:S.plan,lastError:S.lastError,allowKNB:false}))),"status"),
-
-    _handoff:__captureESMFunction((__esmLocal22=(()=>({actor,openedKey:S.openedKey}))),"_handoff")});
+  W.KVPV_REBORN_GOALS=Object.freeze({
+    status:__captureESMFunction((__esmLocal21=(()=>({enabled:S.enabled,actor,reason:S.reason,plan:S.plan,lastError:S.lastError,allowKNB:false}))),"status")
+  });
 
   S.timer=(__getKVPV7()?.timers?.setInterval??W.setInterval)(sync,500);sync();
 

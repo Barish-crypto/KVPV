@@ -1,8 +1,6 @@
 /* ===== KVPV SRC =====
  * Lập bước nâng Pháp Bảo khi thiếu nguyên liệu. KVPV_PROGRESS_PLANNER.
- * Đọc fabaoGoal từ reborn goals. Còn tầng Linh Lung và daily đang rảnh trên map thường thì start Linh Lung với exclusiveDaily và autoClaim, lý do tower_for_fabao_materials.
  * Có chìa tầm bảo thì chuyển sang KVPV_FABAO_TREASURE. Việc ngày khác đang active thì dừng tháp đang sở hữu và kiểm lại túi.
- * Đây là cửa thứ hai tự gọi Linh Lung khi rảnh, cạnh 29-quest-goals.js. Không mua nguyên liệu.
  */
 import {getKVPV_CONFIRM_POPUPS as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_DAILY_TRIAL as __getKVPV2,getKVPV_FABAO_FAST as __getKVPV3,getKVPV_FABAO_TREASURE as __getKVPV4,getKVPV_HITRUN1 as __getKVPV5,getKVPV_LINHLUNG922 as __getKVPV6,getKVPV_LINHLUNG_TH as __getKVPV7,getKVPV_PROGRESS_PLANNER as __getKVPV8,getKVPV_REBORN_GOALS as __getKVPV9,getKVPV_UPGRADES as __getKVPV10,getKVPV_V1 as __getKVPV11} from '../api.mjs';
 import {call_KVPV_LINHLUNG_TH_start as __callKVPV0} from "./17-linh-lung-th.mjs";
@@ -198,10 +196,7 @@ __esmLocal6=sources;
 
     const tower=__getKVPV6()?.status?.(false);
 
-    const towerSource=upgrades.some(__captureESMFunction((__esmLocal16=(x=>x.missing>0)),""))&&Number.isSafeInteger(tower?.highestFloor)&&Number.isSafeInteger(tower?.nextFloor)&&tower.nextFloor>tower.highestFloor&&typeof __getKVPV7()?.start==='function'?
-
-      {executor:'linh_lung',targetFloor:tower.nextFloor,currentFloor:tower.highestFloor,ready:true,reason:'user_confirmed_free_treasure_key_source',reward:'treasure_key',next:'fabao_treasure_type4',specificDropVerified:false}:null;
-
+    const towerSource=null;
     const source=towerSource??exact;
 
     return {goal,current,nativeTuVi,remaining,upgrades,selected:ready?.id??null,source:ready?null:source??null,
@@ -282,7 +277,6 @@ __esmLocal19=farmTower;
 
     }
 
-    if(S.plan.source?.executor==='linh_lung'){farmTower(S.plan.source);return;}
 
     if(!stopOwnedTower())return;
 

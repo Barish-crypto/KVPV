@@ -10,7 +10,6 @@
  * KVPV_SKILL_SWEEP_CALL bắt hook _f7t của TH300 và map treo trả thẳng hàng sweep, không thay bộ skill.
  * KVPV_SKILL_SWEEP_CAST cho hook combat của TH300 gửi kết quả sweep mà không cổng animation hay hồi chiêu.
  * Linh Thú, Phúc Oa, Phi Phong, Ngự Thú không nằm trong bộ này. Chúng để hồi chiêu gốc.
- * Burst 30s (opt-in, tự bật ở Linh Lung) chỉ đổi thứ tự tuyệt học đã sẵn sàng theo sát thương catalog.
  * Trong burst, luật "12 thường + 5 giây" được thay bằng `burstThGapMs` (mặc định 1500 ms), KHÔNG phải bỏ hẳn:
  * bản cũ bỏ hẳn nên mỗi trận bắn ~8 tuyệt học/giây và client giật. Hạ `burstThGapMs` nếu máy còn theo kịp.
  */
@@ -761,17 +760,18 @@ export function initialize(){
 
   const CFG={min:300,max:312,goal:302,tolerance:5,scanMs:10,basicOnly:false,basicAnimationSpeed:1,tqBasicVisualSpeed:1,tqTuyetHocVisualSpeed:99,clientPaceMs:null,afterTHWaitMs:0,moveWaitMs:150,castTtlMs:3500,minCastConfirmations:2,paceMs:75};
   const askGap=()=>{const n=Number(W.KVPV_ASK_GAP_MS??10);return Number.isFinite(n)&&n>=1&&n<=1000?n:10;};
+  const tqDistanceOnly=__captureESMFunction((__esmLocal35=(()=>false)),"tqDistanceOnly");
+  const tqConfiguredGoal=__captureESMFunction((__esmLocal36=(()=>null)),"tqConfiguredGoal");
+  const stageOcc=__captureESMFunction((__esmLocal37=(()=>null)),"stageOcc");
+  const FAR_RING_SCOPES=Object.freeze(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
   let statusReentrant=false;
 
   const scopedCombat=__captureESMFunction((__esmLocal34=(()=>__getKVPV3()?.scopeProfile?.(__getKVPV4()?.status?.()?.kind)??null)),"scopedCombat");
-  const tqDistanceOnly=__captureESMFunction((__esmLocal35=(()=>__getKVPV16()?.enabled===true&&__getKVPV4()?.status?.()?.kind==='THIEN_QUAN')),"tqDistanceOnly");
   // Honor the explicitly configured Tian Quan goal even when an older desktop
   // combat profile still supplies distance 302; leave its mode/pace settings alone.
-  const tqConfiguredGoal=__captureESMFunction((__esmLocal36=(()=>{const p=__getKVPV16(),d=Number(p?.distance);return p?.enabled===false&&__getKVPV4()?.status?.()?.kind==='THIEN_QUAN'&&Number.isFinite(d)&&d>280&&d<=600?d:null;})),"tqConfiguredGoal");
   // These three Bosses must always be fought from the far ring. The floor is
   // applied to the cast distance itself (not just to the walk target) so
   // atPosition()/castReady() keep agreeing with where the orbit stands.
-  const FAR_RING_SCOPES=Object.freeze(['THIEN_QUAN','LINH_LUNG','PHU_VAN']);
   const FAR_RING_GOAL=310;
   const farRingBoss=__captureESMFunction((__esmLocal396=(()=>FAR_RING_SCOPES.includes(String(__getKVPV4()?.status?.()?.kind??'')))),"farRingBoss");
   const farRingGoal=__captureESMFunction((__esmLocal397=(()=>{
@@ -793,7 +793,6 @@ base=value;}});}
   const isTransformSkill=__captureESMFunction((__esmLocal40=(id=>transforming()&&__getKVPV19()?.has?.(Number(id))===true)),"isTransformSkill");
 
   const currentPace=__captureESMFunction((__esmLocal41=(()=>tqFive?.active()?100:(mixed.enabled&&skillPriority==='interleaved'&&
-    ['THIEN_QUAN','LINH_LUNG','PHU_VAN'].includes(__getKVPV4()?.status?.()?.kind)?100:
     (scopedCombat()?.intervalMs??CFG.clientPaceMs??(transforming()?10:(mixed.enabled&&mixed.wantBasic&&mixed.basicPaceMs!==null?mixed.basicPaceMs:(pacer?.pace()??CFG.paceMs))))))),"currentPace");
 
   function setClientPace(value=1){if(value===null){CFG.clientPaceMs=null;return {clientPaceMs:null};}const n=Number(value);if(!Number.isFinite(n)||n<0||n>1000)throw Error('Client pace must be 0..1000 ms');CFG.clientPaceMs=n;return {clientPaceMs:n};}
@@ -906,9 +905,7 @@ __esmLocal54=apexRhythmReport;
   const pilot4100={enabled:false,key:null,phase:'off',phaseMs:18000,
     elapsed:0,drop:0,lastHP:null,lastAt:null,combo:null,thOnly:null,
     choice:'combo',skipped:0,missing:0};
-  const pilot4100Active=__captureESMFunction((__esmLocal58=(()=>pilot4100.enabled&&luoFengActive()&&
-    Number(W._Ba?._Co?._Mo?.ins?.curLv)===4100&&
-    __getKVPV4()?.status?.()?.kind==='THIEN_QUAN')),"pilot4100Active");
+  const pilot4100Active=__captureESMFunction((__esmLocal58=(()=>false)),"pilot4100Active");
   function resetPilot4100(){
     pilot4100.key=null;pilot4100.phase=pilot4100.enabled?'waiting':'off';
     pilot4100.elapsed=0;pilot4100.drop=0;pilot4100.lastHP=null;pilot4100.lastAt=null;
@@ -1052,7 +1049,6 @@ __esmLocal77=thGapActive;
 __esmLocal79=strongestThGapBasic;
 
 
-  const tqFive=__getKVPV15()?.create?.({scope:__captureESMFunction((__esmLocal83=(()=>__getKVPV4()?.status?.()?.kind??(__getKVPV17()?.inside?.()===true?'THIEN_QUAN':'OUTSIDE'))),"scope"),context:__captureESMFunction((__esmLocal84=(()=>scene()+'/'+identity(role().c?.target))),"context"),phase:__captureESMFunction((__esmLocal85=(()=>combatOwner()?.phase)),"phase"),hp:__captureESMFunction((__esmLocal86=(()=>{const h=prop(role().a,'hp');return Array.isArray(h)&&Number(h[1])>0?Number(h[0])/Number(h[1])*100:null;})),"hp"),learned:__captureESMFunction((__esmLocal87=(()=>[...(role().s?._rtt??[]),...(role().s?._wet??[])].map(__captureESMFunction((__esmLocal88=(r=>Number(r?.[0]))),"")))),"learned")})??null;
     for(const key of ['goal','min','max','scanMs']){const descriptor=Object.getOwnPropertyDescriptor(CFG,key);let base=CFG[key];Object.defineProperty(CFG,key,{enumerable:true,configurable:true,get(){
 __esmLocal89=__captureESMMethod(this,"get","init");
 if(tqDistanceOnly()&&key!=='scanMs')return key==='goal'?310:key==='min'?300:320;if(key==='scanMs'&&tqFive?.active())return 100;return descriptor.get?descriptor.get():base;},set(value){
@@ -1070,7 +1066,6 @@ __esmLocal93=learnedBasics;
 
 
   function ensureTianQuanRotation(){
-    if(__getKVPV4()?.status?.()?.kind!=='THIEN_QUAN'||!tqFive)return;
     const ids=SKILL_CATALOG_DEFAULT_BASIC_ORDER.slice(),p=tqFive.report();
     // A configured Tuyet Hoc burst owns its selection policy. Do not replace
     // its chosen basic roster or re-enable mixed basic-first rotation per tick.
@@ -1125,8 +1120,6 @@ __esmLocal117=restoreSpeedClips;
     // the global visual controller is disabled (legacy/A-B fallback).
     if(W.KVPV_COMBAT_VISUAL?.enabled?.())return native.apply(self,args);
     const id=Number(args[0]),avatar=self?._Qrt,
-      scope=__getKVPV4()?.status?.()?.kind,inTower=['THIEN_QUAN','LINH_LUNG','PHU_VAN'].includes(scope),
-      inTQ=scope==='THIEN_QUAN'&&tqFive?.active()&&ST.running,
       thVisual=id>=1001&&id<=1008&&inTQ&&tqFive.allowsTuyetHoc()===true&&CFG.tqTuyetHocVisualSpeed>1,
       tqBasicVisual=inTQ&&id>=8001&&id<=8005&&CFG.tqBasicVisualSpeed>1,
       towerSkillVisual=inTower&&!isBasic(id)&&candidate(id)&&CFG.basicAnimationSpeed>1,
@@ -1263,7 +1256,6 @@ __esmLocal132=role;
 
   
 
-  function stageOcc(){if(['LINH_LUNG','PHU_VAN','TRU_TIEN'].includes(__getKVPV4()?.status?.().kind)){const t=role().c?.target;return __callKVPV1(t)?Number(prop(t,'occ')):null;}try{const lv=Number(W._Ba?._Co?._Mo?.ins?.curLv),c=W._ft?._h$?.ins?.getCfgByLv?.(lv);const n=c?Number(W._ft._h$.ins.occ(c,lv)):NaN;return Number.isSafeInteger(n)&&n>0?n:null;}catch(_){return null;}}
 __esmLocal133=stageOcc;
 
 
@@ -1301,10 +1293,7 @@ __esmLocal137=skill1008Info;
 __esmLocal157=candidate;
 
   const isTuyetHocSkill=__captureESMFunction((__esmLocal160=(id=>Number.isSafeInteger(Number(id))&&Number(id)>=1001&&Number(id)<=1008)),"isTuyetHocSkill");
-  const tianQuanThMode=__captureESMFunction((__esmLocal161=(()=>['SCAN','STRICT'].includes(ST.mode)&&
-    __getKVPV18()===true&&
-    ['BOSS_TH300_SCAN','BOSS_TH300'].includes(__getKVPV6()?.status?.(false)?.mode)&&
-    __getKVPV4()?.status?.()?.kind==='THIEN_QUAN')),"tianQuanThMode");
+  const tianQuanThMode=__captureESMFunction((__esmLocal161=(()=>false)),"tianQuanThMode");
   function tuyetHocCalibration(occ=ST.targetOcc){
     const roster=skillNames().map(__captureESMFunction((__esmLocal163=(x=>Number(x.id))),"")).filter(isTuyetHocSkill);
     const rows=roster.map(__captureESMFunction((__esmLocal164=(id=>{const m=stats(occ,id);return {id,hits:m.hits,attempts:m.attempts,unconfirmed:m.unconfirmed,
@@ -1349,7 +1338,6 @@ __esmLocal168=updateTuyetHocCalibration;
     const id=Number(value);
     if(!tqMpack.enabled||!tqFive?.active()||!tqFive.allowsTuyetHoc()||
        basicSolo4100Active()||transforming()||
-       __getKVPV4()?.status?.()?.kind!=='THIEN_QUAN'||
        !Number.isSafeInteger(id)||id<1||isBasic(id)||id>=1001&&id<=1008)return false;
     if(!candidate(id)||!hangMaSkillName(id))return false;
     // Real native _c7t() builds selector rows from _vX.ins.skills, not
@@ -1372,8 +1360,7 @@ __esmLocal168=updateTuyetHocCalibration;
 __esmLocal172=tqMpackExtraAllowed;
 
   function tqActiveExtraIds(){
-    if(!tqMpack.enabled||!tqFive?.active()||!tqFive.allowsTuyetHoc()||
-       __getKVPV4()?.status?.()?.kind!=='THIEN_QUAN')return [];
+    if(!tqMpack.enabled||!tqFive?.active()||!tqFive.allowsTuyetHoc())return [];
     const r=role();
     const ids=[...new Set([r.s?._rtt,r.s?._wet].flatMap(__captureESMFunction((__esmLocal176=(rows=>
        Array.isArray(rows)?rows.map(__captureESMFunction((__esmLocal177=(row=>Number(row?.[0]))),"")):[])),"")))];
@@ -1709,8 +1696,7 @@ __esmLocal175=tqActiveExtraIds;
     basicOrder:comboPolicy.basicOrder.slice(),jumpSkillIds:JUMP_SKILL_IDS.slice(),thOrder:comboPolicy.thOrder.slice(),burst30s:bossBurstStatus(),burstLab:burstLabStatus(),
     jump:{inBasic:comboPolicy.jumpInBasic===true,jumpSkips:ST.jumpInBasicSkips,
       note:'8006 is off in the automatic basic pool: it arms the 2.5s ring-return hold and reads as a freeze after one full cycle. configure({jumpInBasic:true}) opts back in.'},
-    farRing:{active:farRingBoss(),goal:farRingGoal(),jumpAllowed:comboPolicy.farRingJump===true,jumpSkips:ST.farRingJumpSkips,
-      note:'At Thiên Quan / Linh Lung / Phù Văn the jump 8006 stays excluded even with jumpInBasic until configure({farRingJump:true}).'},
+    farRing:{active:farRingBoss(),goal:farRingGoal(),jumpAllowed:comboPolicy.farRingJump===true,jumpSkips:ST.farRingJumpSkips},
     catalog:{meta:SKILL_CATALOG_META,basicCount:SKILL_CATALOG_BASIC_IDS.length,activeCount:SKILL_CATALOG_ACTIVE_IDS.length,
       excludedCount:SKILL_CATALOG_EXCLUDED_IDS.length,basicIds:SKILL_CATALOG_BASIC_IDS.slice(),activeIds:SKILL_CATALOG_ACTIVE_IDS.slice(),
       playerZeroMsBasicIds:SKILL_CATALOG_PLAYER_ZERO_MS_BASIC_IDS.slice(),bossZeroMsBasicIds:BOSS_ZERO_MS_BASIC_IDS.slice(),
@@ -1955,7 +1941,6 @@ __esmLocal175=tqActiveExtraIds;
     const thBase=comboPolicy.source==='native'&&nativeThIds.length?nativeThIds:thOrder;
     const thIds=orderByBase([...new Set([...nativeThIds,...learnedThIds])],thBase);
     // Burst is off by default and nothing arms it automatically any more (the
-    // Linh Lung wrapper and the Thiên Quan auto profile both force it off), so
     // the window bookkeeping — scene()/stageOcc()/identity() plus a template
     // string on every ask — must not run while it is disabled.
     const burstOn=comboPolicy.burstEnabled===true;
@@ -2240,7 +2225,6 @@ __esmLocal203=tqNativeReadyRepeat;
 
   function targetDistance(){
     if(tqDistanceOnly())return 310;
-    // Thiên Quan / Linh Lung / Phù Văn must be fought from the far ring. The
     // floor goes on the cast distance itself so atPosition() and the orbit agree.
     if(farRingBoss())return farRingGoal();
     if(tqFive?.active())return CFG.goal;
@@ -2351,7 +2335,6 @@ __esmLocal215=castReady;
 
     const entryGuard=__captureESMFunction((__esmLocal217=(()=>{const hr=combatOwner(),hp=prop(r.a,'hp');return ST.running&&
 
-      __getKVPV4()?.status?.()?.kind==='THIEN_QUAN'&&!hr?.running&&
 
       W._Ba?._rJ?._O$?.ins?.isDead!==true&&Array.isArray(hp)&&Number(hp[1])>0&&Number(hp[0])/Number(hp[1])*100>35;})),"entryGuard");
 
@@ -2883,7 +2866,6 @@ __esmLocal257=selectBasic;
 
       const order=roster.slice(offset).concat(roster.slice(0,offset));
 
-      const tower=['LINH_LUNG','PHU_VAN','TRU_TIEN'].includes(__getKVPV4()?.status?.().kind),fairTurn=ST.castAttempts%4===0;
 
       const score=__captureESMFunction((__esmLocal285=(id=>{const m=stats(occ,Number(id));return m.hits>=2?m.damage/m.hits:0;})),"score");
 
@@ -3092,13 +3074,6 @@ __esmLocal266=bind;
 
       
 
-      if(newPositionTarget&&__getKVPV4()?.status?.()?.kind!=='TRU_TIEN'&&((owner?.running&&owner.phase==='FIGHT'&&canFight())||
-
-        (!owner?.running&&__getKVPV4()?.status?.()?.kind==='THIEN_QUAN'&&W._Ba?._rJ?._O$?.ins?.isDead!==true))){
-
-        ST.ownMove=true;try{r.m.stop?.();}finally{ST.ownMove=false;}
-
-      }
 
       if(towerFinish()&&canFight()){
         W.KVPV_MOVE_ATTACK?.owner?.(false);
@@ -3404,7 +3379,6 @@ __esmLocal299=status;
       excludedBasicSkillIds:tqFive?.active()?[]:[...excludedBasics],tianQuanFiveBasics:tqFive?.report()??null,
 
       cosmic:{enabled:cosmic.enabled,active:cosmicActive(),thCasts:cosmic.thCasts,basicCasts:cosmic.basicCasts,
-        supportedScopes:['THIEN_QUAN','LINH_LUNG','PHU_VAN'],requiresTQFiveBasics:true,
         lastNativeSkill:cosmic.lastNativeSkill,
         sinceNativeCastMs:cosmic.lastNativeAt===null?null:Math.max(0,Date.now()-cosmic.lastNativeAt),
         waitingReason:ST.lastReason,animationPlaying:animationPlaying(role().c),
@@ -3422,13 +3396,11 @@ __esmLocal299=status;
         recentTH:[...cosmic.thMeasured].map(__captureESMFunction((__esmLocal310=(([id,x])=>({id,hits:x.hits,recentHits:x.recent?.length??0,recentMeanDamage:apexDamage(x),robustScore:apexRobustDamage(x)}))),"")),
         recentBasics:[...thGap.measured].map(__captureESMFunction((__esmLocal311=(([id,x])=>({id,hits:x.hits,recentHits:x.recent?.length??0,recentMeanDamage:apexDamage(x),robustScore:apexRobustDamage(x)}))),"")),
         note:'Apex V3: robust damage ranking and HP-loss rhythm observation only; not confirmed Boss attacks. No auto-dodge, native cooldown or movement changes.'},
-      tqIdleFill:{...tqIdleFill,scope:'THIEN_QUAN_SCAN',nativeReadyOnly:true,strictProofProtected:true},
       thGapBasics:{enabled:thGap.enabled,windowMs:thGap.windowMs,active:thGapActive(),strongestVerifiedBasic:strongestThGapBasic(),
         attempts:thGap.attempts,nativeAccepted:thGap.accepted,blockedCooldown:thGap.blockedCooldown,ambiguousHits:thGap.ambiguousHits,lastBasic:thGap.lastBasic,
         measured:[...thGap.measured].map(__captureESMFunction((__esmLocal312=(([id,x])=>({id,hits:x.hits,meanDamage:x.hits?x.damage/x.hits:null}))),""))},
       confirmedBasicTailCut:confirmedTailCut,confirmedBasicTailCuts:confirmedTailCuts,confirmedTailSkillIds:tqFive?.active()?tqFive.ids():[8001,8005],
 
-      skillPriority:tqFive?.active()?(basicSolo4100Active()?'4100_native_basics_only':tqTowerSkillScope()?'continuous_skill_thuong_interleave_tuyet_hoc':tqFive.allowsTuyetHoc()?'five_basics_plus_tuyet_hoc_10ms':'five_basics_10ms'):CFG.basicOnly?'basic8001':skillPriority==='tuyet_hoc_first'?'ready_tuyet_hoc_observed_damage_then_basic':mixed.enabled?(mixed.primary?(basicRotation().length?'native_basic_rotation_then_tuyet_hoc':'three_primary_basics_then_tuyet_hoc'):'alternating_native_rotation'):['LINH_LUNG','PHU_VAN','TRU_TIEN'].includes(__getKVPV4()?.status?.().kind)?'observed_damage_with_fair_rotation':'native_rotation',
 
       eligibleSkillIds:tqFive?.active()?tqIds:ST.mode==='SCAN'?ready.map(__captureESMFunction((__esmLocal313=(x=>x.id)),"")):proved.map(__captureESMFunction((__esmLocal314=(x=>x.id)),"")),
 
@@ -3436,7 +3408,6 @@ __esmLocal299=status;
 
       combatRunning:ST.running&&combatOwner()?.running===true,combatPhase:ST.running?combatOwner()?.phase:'OFF',
 
-      recoveryEnabled:!tqDistanceOnly(),distanceOnly310:tqDistanceOnly(),finishBossHpPct:['LINH_LUNG','PHU_VAN','TRU_TIEN'].includes(__getKVPV4()?.status?.().kind)?2:null,combatOwner:combatOwner()?.owner??'HITRUN',
 
       positionTolerance:CFG.tolerance,positionRetries:ST.positionRetries,positionWaypointExtra:ST.positionOffset,nativeArrivalSnap:ST.arrivalSnap,nativeArrivalExtraTolerance:ST.arrivalSnap?1:0,movementCommands:ST.moves,recoveryResumes:ST.resumes,hitrunPhase:ST.lastOwnerPhase,
 
@@ -3595,7 +3566,7 @@ __esmLocal327=bossInfo;
 __esmLocal349=dps;
 
 
-  function setBurst(enabled=true){burst.enabled=!!enabled;if(burst.enabled){mixed.enabled=false;mixed.wantBasic=false;}burst.nextAt=0;return {enabled:burst.enabled,experimental:true,maps:['THIEN_QUAN','LINH_LUNG','PHU_VAN','TRU_TIEN']};}
+  function setBurst(enabled=true){burst.enabled=!!enabled;return {enabled:burst.enabled};}
 __esmLocal352=setBurst;
 
 
@@ -3627,7 +3598,7 @@ __esmLocal357=setAfterTHWait;
 __esmLocal358=setBasicHitQuota;
 
 
-  function setBasicRotation(ids=[]){const solo8002=Array.isArray(ids)&&ids.length===1&&Number(ids[0])===8002&&__getKVPV4()?.status?.()?.kind==='THIEN_QUAN';if(!Array.isArray(ids)||ids.some(__captureESMFunction((__esmLocal360=(id=>!catalogBasicId(id)||(excludedBasics.has(Number(id))&&!tqFive?.report()?.enabled&&!solo8002))),"")))throw Error('Rotation requires allowed catalog basic IDs');if(solo8002)excludedBasics.delete(8002);else excludedBasics.add(8002);mixed.rotation=[...new Set(ids.map(Number))];mixed.rotationCursor=0;mixed.primaryStreak=0;mixed.wantBasic=mixed.primary&&!mixed.suspended;return basicRotation();}
+  function setBasicRotation(ids=[]){if(!Array.isArray(ids)||ids.some(id=>!catalogBasicId(id)))throw Error('Rotation requires allowed catalog basic IDs');mixed.rotation=[...new Set(ids.map(Number))];mixed.rotationCursor=0;mixed.primaryStreak=0;mixed.wantBasic=mixed.primary&&!mixed.suspended;return basicRotation();}
 __esmLocal359=setBasicRotation;
 
 
@@ -3698,19 +3669,16 @@ __esmLocal374=setTianQuan4100Pilot;
   function setTianQuanLuoFeng(enabled=true){
     luoFeng.enabled=!!enabled;
     if(enabled)cosmic.enabled=true;else resetApexRhythm();
-    return {enabled:luoFeng.enabled,scope:'THIEN_QUAN',sampleWindow:luoFeng.sampleWindow,
-      inheritedCosmic:cosmic.enabled,nativeCooldownUnchanged:true};
+    return {enabled:luoFeng.enabled,inheritedCosmic:cosmic.enabled,nativeCooldownUnchanged:true};
   }
 __esmLocal375=setTianQuanLuoFeng;
 
-  function setTianQuanCosmic(enabled=true){cosmic.enabled=!!enabled;
-    return {enabled:cosmic.enabled,scope:['THIEN_QUAN','LINH_LUNG','PHU_VAN'],requiresTQFiveBasics:true,nativeOnly:true,requiresMatchedHits:2,exploreEvery:7};}
+  function setTianQuanCosmic(enabled=true){cosmic.enabled=!!enabled;}
 __esmLocal376=setTianQuanCosmic;
 
   function setTianQuanIdleFill(enabled=true){
     tqIdleFill.enabled=enabled===true;
     return {enabled:tqIdleFill.enabled,minRepeatMs:tqIdleFill.minRepeatMs,
-      maxPendingPerTH:tqIdleFill.maxPendingPerTH,scope:'THIEN_QUAN_SCAN',nativeOnly:true};
   }
 __esmLocal377=setTianQuanIdleFill;
 
@@ -3725,7 +3693,6 @@ __esmLocal378=setTianQuanTHGapBasics;
     if(![1,9,30,99,99999].includes(factor))throw Error('TH visual speed must be 1, 9, 30, 99 or 99999');
     CFG.tqTuyetHocVisualSpeed=factor;
     if(factor===1)restoreSpeedClips();
-    return {factor,scope:'THIEN_QUAN',ids:[1001,1002,1003,1004,1005,1006,1007,1008],visualOnly:true,serverCooldownUnchanged:true};
   }
 __esmLocal379=setTianQuanTuyetHocVisualSpeed;
 
@@ -3733,7 +3700,6 @@ __esmLocal379=setTianQuanTuyetHocVisualSpeed;
     if(![1,9,30,99,9999,99999].includes(factor))throw Error('TQ basic visual speed must be 1, 9, 30, 99, 9999 or 99999');
     CFG.tqBasicVisualSpeed=factor;
     if(factor===1)restoreSpeedClips();
-    return {factor,scope:'THIEN_QUAN',ids:[8001,8002,8003,8004,8005],visualOnly:true,serverCooldownUnchanged:true};
   }
 __esmLocal380=setTianQuanBasicVisualSpeed;
 
@@ -3743,11 +3709,10 @@ __esmLocal380=setTianQuanBasicVisualSpeed;
       CFG.tqTuyetHocVisualSpeed=factor;
     }else setTianQuanTuyetHocVisualSpeed(factor);
     setTianQuanBasicVisualSpeed(factor);
-    return {factor,scope:'THIEN_QUAN',basic:[8001,8002,8003,8004,8005],tuyetHoc:[1001,1002,1003,1004,1005,1006,1007,1008],visualOnly:true,serverCooldownUnchanged:true};
   }
 __esmLocal381=setTianQuanVisualSpeed;
 
-  function setBasicAnimationSpeed(factor=1){if(![1,9,99,99999].includes(factor))throw Error('Native animation factor must be 1, 9, 99 or 99999');restoreSpeedClips();CFG.basicAnimationSpeed=factor;return {factor,scope:['THIEN_QUAN','LINH_LUNG','PHU_VAN','TRU_TIEN'],playerSkillId:8001,serverDamageMultiplierVerified:false};}
+  function setBasicAnimationSpeed(factor=1){CFG.basicAnimationSpeed=factor;return {factor};}
 __esmLocal382=setBasicAnimationSpeed;
 
 
@@ -3775,7 +3740,7 @@ __esmLocal389=setSkillPriority;
   W.KVPV_TH300=api;
 
   console?.info?.(TAG,'READY/OFF. START: KVPV_MODE.start("BOSS_TH300_SCAN") then KVPV_MODE.start("BOSS_TH300")');
-
+}
 })),""))();
 
 

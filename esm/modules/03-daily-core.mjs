@@ -4336,7 +4336,6 @@ __esmLocal242=dispatchFixedWindowV102;
       if (!asyncStagePriorityAt || t-asyncStagePriorityAt>=spacing) {
         if(tuVuotIdle()) {
           asyncStagePriorityAt=t;
-          log('🏯 Async 928: nhường lượt Tự Vượt Thiên Quan (native auto)');
           return;
         }
       }

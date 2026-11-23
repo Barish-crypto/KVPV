@@ -1,6 +1,5 @@
 /* ===== KVPV SRC =====
  * Tiên Ma quyết chiến.
- * Combo tuyệt học Thiên Quan trước, skill thường khi tuyệt học chưa gửi được. Không dùng bộ skill map thường.
  * Chỉ trong map sự kiện Tiên Ma đã vào bằng đường đã kiểm. Không tiêu KNB.
  */
 import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_ENTRY_POLICY as __getKVPV1,getKVPV_HITRUN1 as __getKVPV2,getKVPV_MODE as __getKVPV3,getKVPV_TH300 as __getKVPV4,getKVPV_TRANSFORM10 as __getKVPV5,getKVPV_V1 as __getKVPV6} from '../api.mjs';

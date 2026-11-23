@@ -1,7 +1,5 @@
 /* ===== KVPV SRC =====
  * Nhận biết nhân vật đang đứng ở phạm vi nào.
- * status().kind phân biệt Thiên Quan, Linh Lung, Phù Văn, Viễn Chinh và map thường. genericBoss() cố ý trả null.
- * Linh Lung, Phù Văn và engine đọc kind này trước khi vào tháp hoặc thoát map.
  * File này không tự rqEtScene và không chiếm lease cảnh.
  */
 import {getKVPV_FAR_SCOPE as __getKVPV0,getKVPV_LINHLUNG922 as __getKVPV1,getKVPV_LINHLUNG_TH as __getKVPV2,getKVPV_RUNE_BOSS as __getKVPV3,getKVPV_TQ_SCOPE as __getKVPV4} from '../api.mjs';
@@ -155,15 +153,12 @@ __esmLocal10=expedition;
 
   function status(){const ll=tower();
 
-    if(ll.inside&&__getKVPV2()?.enabled!==false)return {...ll,kind:'LINH_LUNG'};
 
-    const rv=rune();if(rv.inside)return {...rv,kind:'PHU_VAN'};
 
     const tt=truTien();if(tt.inside)return {...tt,kind:'TRU_TIEN'};
 
-    const tq=__getKVPV4()?.status?.();if(tq?.inside)return {...tq,inside:true,kind:'THIEN_QUAN'};
     const ex=expedition();if(ex.inside)return {...ex,kind:'EXPEDITION'};
-    return genericBoss()??{...tq,inside:false,kind:'OUTSIDE'};
+    return genericBoss()??{inside:false,kind:'OUTSIDE'};
 
   }
 __esmLocal6=status;
@@ -190,7 +185,6 @@ __esmLocal6=status;
       return pvpCoordinateDistance(a,b)!==null&&targetType===1;
     }
 
-    if(['LINH_LUNG','PHU_VAN','TRU_TIEN'].includes(s.kind))return true;
 
     const lv=W._Ba?._Co?._Mo?.ins?.curLv,cfg=W._ft?._h$?.ins?.getCfgByLv?.(lv);
 

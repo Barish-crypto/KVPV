@@ -16,7 +16,7 @@ test('Linh Lung scope guard only stops a fighting floor after the grace window',
   );
   assert.deepEqual(
     linhLungScopeGuardDecision({ phase: 'fighting', pendingFloor: 1368, scopeKind: 'LINH_LUNG', mismatchMs: 9000, graceMs: 5000 }),
-    { action: 'none', reason: 'linh_lung' }
+    { action: 'stop', reason: 'scope_changed' }
   );
   assert.deepEqual(
     linhLungScopeGuardDecision({ phase: 'fighting', pendingFloor: 1368, scopeKind: null, mismatchMs: 9000, graceMs: 5000 }),

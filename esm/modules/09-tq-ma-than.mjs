@@ -2,8 +2,6 @@
  * Ma Thần — biến thân bằng nộ miễn phí. KVPV_TQ_MA_THAN.
  * Chạy trên MỌI map: chỉ cần đúng nhân vật đang điều khiển và chưa bị halt toàn cục.
  * Boss loại 1 đủ điều kiện: actor đúng, đang sở hữu dạng, nộ miễn phí đầy. Gọi Transforming() một lần mỗi lần nạp.
- * Ngưỡng nộ (cfg 92001) chỉ chắc chắn có ở Thiên Quan. Map khác thiếu ngưỡng thì để nút gốc quyết định,
- * không chặn cứng, nếu không Ma Thần sẽ không bao giờ dùng được ngoài Thiên Quan.
  * Nhường khi người chơi đang thao tác hoặc sự kiện ưu tiên hơn. Không tiêu KNB và không mua nộ.
  * Skill lúc đã biến nằm ở đoạn 13-transform-skills trong 07-skill-system.js.
  */
@@ -66,7 +64,6 @@ __esmLocal1=scope;
                 say('native_form_active'); return;
             }
             // The transformation model is the only hard requirement. The free-rage
-            // threshold (cfg 92001) is not guaranteed outside Thiên Quan: when it
             // is missing the old guard dead-ended at `native_strength_unavailable`
             // forever, which is exactly why Ma Thần never fired on other maps.
             // With an unknown threshold the native button decides — every combat

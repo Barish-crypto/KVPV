@@ -39,6 +39,8 @@ export function initialize(){
 /* Bounded pacing based on completed direct-hit observations, not send counts. */
 
 window.KVPV_ASK_GAP_MS=10;
+const FAR_RING_SCOPES=Object.freeze(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
+let stillScopes=Object.freeze([]);
 
 // Cross-map "basic first, Tuyet Hoc rarely" policy. Both a minimum basic
 // streak and a wall-clock gap must pass before an active skill is offered.
@@ -108,10 +110,8 @@ const MA_SELF_LEASE_GRACE_MS=2500;
 // would fight the client's own range check, so staying passive is safer.
 const MA_SELF_LEASE_BAND=40;
 const MA_PVP_KEYS=Object.freeze(['KVPV_PVP_LUOFENG','KVPV_TULA_PVP','KVPV_TIENMA_PVP','KVPV_TRANH_BA_TU_PHUONG']);
-// Thiên Quan / Linh Lung / Phù Văn punish close range: the orbit must never
 // stand nearer than the far ring, no matter which controller holds the lease or
 // what the spatial map would prefer.
-const FAR_RING_SCOPES=Object.freeze(['THIEN_QUAN','LINH_LUNG','PHU_VAN']);
 const FAR_RING_MIN=310;
 const FAR_RING_SLACK=8;
 // Scopes that want a stationary fight. All three far-ring Bosses belong here:
@@ -123,7 +123,6 @@ const FAR_RING_SLACK=8;
 // xộn", and it drags the character into Boss range on high floors where one hit
 // kills. Standing on the ring keeps the same damage and the smallest exposure.
 // These scopes keep the far-ring standoff, they only drop the orbit.
-let stillScopes=['THIEN_QUAN','LINH_LUNG','PHU_VAN'];
 function maFarScope(){
   const kind=String(window.KVPV_FAR_SCOPE?.status?.()?.kind??'');
   return FAR_RING_SCOPES.includes(kind)?kind:'';

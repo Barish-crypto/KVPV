@@ -1,5 +1,4 @@
 /* ===== KVPV SRC =====
- * Giữ cấu hình skill thường dùng trong Thiên Quan.
  * Danh sách 8001-8005, skill nhảy 8006 và cờ tuyệt học để mode TH300 và profile desktop đọc.
  * Không tự cast. Controller đang sở hữu map mới được gửi.
  */
@@ -48,7 +47,6 @@ __esmLocal1=__captureESMMethod(this,"create","init");
 
     const allIds=[8005,8007,8008,8009,8004,8002,8003,8001,8006];let ids=allIds.slice();
     let enabled=false,waitMs=10,tuyetHoc=false;
-    const active=__captureESMFunction((__esmLocal3=(()=>enabled&&['THIEN_QUAN','LINH_LUNG','PHU_VAN'].includes(env.scope()))),"active");
     const learned=__captureESMFunction((__esmLocal4=(()=>ids.filter(__captureESMFunction((__esmLocal5=(id=>env.learned().includes(id))),"")))),"learned");
     function report(){return {enabled,active:active(),tuyetHocEnabled:tuyetHoc,tuyetHocActive:active()&&tuyetHoc,waitClientMs:waitMs,ids,learned:learned()};}
 __esmLocal23=report;

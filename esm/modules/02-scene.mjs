@@ -237,13 +237,6 @@ __esmLocal6=lease;
   function yieldStageForCombat(){
 
     const l=lease(),scope=__getKVPV4()?.status?.();
-
-    if(l?.who==='stage'&&l.tag==='tu-vuot'&&actorValid()&&!dailyJob()&&scope?.kind==='THIEN_QUAN'&&scope.inside===true&&__getKVPV6()?.status?.(false)?.pendingTianQuanMode){
-
-      state.lease=null;log('handoff','stage','verified Tian Quan combat');return true;
-
-    }
-
     return false;
 
   }
@@ -301,18 +294,8 @@ __esmLocal9=eightEntryReady;
       return 'priority: daily trial';
 
     // V10.2: a reservation prevents NEW scene work only; never kicks an active fight.
-
-    if(tag!=='daily-trial'&&(who==='combat'||who==='stage') && !hitrunRunning() && !j && !s.inside && !['LINH_LUNG','PHU_VAN','TRU_TIEN'].includes(__getKVPV4()?.status?.().kind)){
-
-      const hold=W.KVPV?.timeline?.reservation?.({
-
-        atMs:now(),flags:__getKVPV1()?.config||null,forTask:who
-
-      });
-
-      if(hold&&!(eight&&hold.key==='tranh_ba_dinh_cao'))return 'upcoming event '+hold.key+' ('+hold.time+')';
-
-    }
+    const hold=W.KVPV?.timeline?.reservation?.({atMs:now(),flags:__getKVPV1()?.config||null,forTask:who});
+    if(hold&&!(eight&&hold.key==='tranh_ba_dinh_cao'))return 'upcoming event '+hold.key+' ('+hold.time+')';
 
     if(who==='combat'){
 

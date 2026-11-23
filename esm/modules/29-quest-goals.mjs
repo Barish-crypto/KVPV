@@ -1,9 +1,7 @@
 /* ===== KVPV SRC =====
  * Đọc nhiệm vụ chính và điều phối mục tiêu đang có. KVPV_QUEST_GOALS.
- * Khi daily job là rảnh hoặc ranh, nhân vật sống, không trong sự kiện chặn, và nhiệm vụ là tầng Linh Lung, gọi KVPV_LINHLUNG_TH.start({ targetFloor, exclusiveDaily:true }).
  * Cổ Bảo: tạm khóa questFirst của V866, treo Tự Vượt nếu config yêu cầu, rồi trả lại cờ khi xong hoặc khi chờ ACK mảnh.
  * Đủ tầng hoặc nhiệm vụ state 2 thì dừng tháp đang sở hữu và chờ thưởng gốc, không tự nhận thay.
- * Đây là một trong hai cửa tự gọi Linh Lung khi rảnh. Cửa kia là 33-progress-planner.js.
  */
 import {getKVPV_CONFIRM_POPUPS as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_DAILY_TRIAL as __getKVPV2,getKVPV_HITRUN1 as __getKVPV3,getKVPV_LINHLUNG922 as __getKVPV4,getKVPV_LINHLUNG_TH as __getKVPV5,getKVPV_QUEST_GOALS as __getKVPV6,getKVPV_REBORN_GOALS as __getKVPV7,getKVPV_TIENVI_GOALS as __getKVPV8,getKVPV_UPGRADES as __getKVPV9,getKVPV_V1 as __getKVPV10,getKVPV_V864 as __getKVPV11,getKVPV_V866 as __getKVPV12} from '../api.mjs';
 import {call_KVPV_LINHLUNG_TH_start as __callKVPV0} from "./17-linh-lung-th.mjs";
@@ -114,7 +112,6 @@ __esmLocal3=task;
 
     }else if(q.action===21&&/linh lung thap/.test(name)){
 
-      kind='LINH_LUNG';match=/linh lung thap\s*(?:tang)?\s*(\d+)/.exec(name);
 
     }
 

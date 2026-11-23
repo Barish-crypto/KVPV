@@ -1049,7 +1049,6 @@ __esmLocal44=report;
 
     const m=stage();if(m?.auto===true)m.auto=false;
 
-    STATE.stage.paused=true;note('control','Tạm dừng Thiên Quan (không ảnh hưởng Tinh Thần/Tiên Duyên)');
 
     return status().stage;
 
@@ -1067,7 +1066,6 @@ __esmLocal46=pauseStage;
 
     d.config.enableTuVuot=true;STATE.stage.paused=false;
 
-    note('control','Bật Thiên Quan; core sẽ xử lý khi rảnh, không gửi lệnh ngay');
 
     return {ok:true};
 
@@ -1253,7 +1251,6 @@ __esmLocal66=lane;
 
       executable:!!info.executable&&!tower,module:info.module||null,
 
-      reason:tower?'Linh Lung Tháp MANUAL: không tự chạy executor':info.reason||'',
 
       forcedManual:tower};
 

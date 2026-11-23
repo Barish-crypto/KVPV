@@ -83,8 +83,8 @@ export function initialize(){
   const W=window,old=__getKVPV0(),carry=old?._handoff?.();
 
   try{old?.stop?.();}catch(e){__getKVPV4()?.diagnostics?.record?.(e);}
+  const actor=String(W.__KVPV_OWN_ACTOR_ID??''),allowed=new Set(),scanMs=8;
 
-  const actor=String(W.__KVPV_OWN_ACTOR_ID??''),allowed=new Set(['THIEN_QUAN','LINH_LUNG','PHU_VAN','TRU_TIEN']),scanMs=8;
 
   const S={enabled:true,timer:null,timerMs:scanMs,role:null,ride:null,mansion:null,mansionAttempts:0,dispatching:false,reason:'starting',lastError:'',
 

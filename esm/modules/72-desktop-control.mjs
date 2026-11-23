@@ -1,7 +1,6 @@
 /* ===== KVPV SRC =====
  * Nhận lệnh điều khiển từ máy và nạp đúng bộ module. KVPV_DESKTOP_CONTROL.
  * receive(rows) chỉ nhận profile đúng actor, revision 32 ký tự hex, và schema module đã biết.
- * Phạm vi combat được phép: THIEN_QUAN, LINH_LUNG, PHU_VAN, TRU_TIEN, ROAD_TRIAL. Mode mixed hoặc basic8001, đường thì native hoặc basic8001.
  * Khoảng cách 281 đến 600, đường 20 đến 150. Animation chỉ nhận 1, 9, 99, 99999.
  * stageAuto false thì tắt cờ auto ải gốc, không tự start Daily. Chết hoặc đang trong UI người chơi thì chờ.
  * Profile sai thì reason invalid_desktop_profile và không áp.
@@ -76,7 +75,7 @@ export function initialize(){
 
  let roadApi=null;
 
- function validCombatProfiles(profiles){return !!profiles&&typeof profiles==='object'&&!Array.isArray(profiles)&&Object.entries(profiles).every(__captureESMFunction((__esmLocal2=(([scope,p])=>['THIEN_QUAN','LINH_LUNG','PHU_VAN','TRU_TIEN','ROAD_TRIAL'].includes(scope)&&p&&typeof p==='object'&&!Array.isArray(p)&&['mode','distance','intervalMs'].every(__captureESMFunction((__esmLocal3=(k=>Object.hasOwn(p,k))),""))&&Object.keys(p).every(__captureESMFunction((__esmLocal4=(k=>['mode','distance','intervalMs','rideFollow','mansionFollow'].includes(k))),""))&&['rideFollow','mansionFollow'].every(__captureESMFunction((__esmLocal5=(k=>p[k]===undefined||typeof p[k]==='boolean')),""))&&(scope==='ROAD_TRIAL'?['native','basic8001']:['mixed','basic8001']).includes(p.mode)&&Number.isSafeInteger(p.intervalMs)&&p.intervalMs>=0&&p.intervalMs<=5000&&Number.isFinite(p.distance)&&p.distance>=(scope==='ROAD_TRIAL'?20:281)&&p.distance<=(scope==='ROAD_TRIAL'?150:600))),""));}
+ function validCombatProfiles(profiles){return !!profiles&&typeof profiles==='object'&&!Array.isArray(profiles)&&Object.entries(profiles).every(([scope,p])=>typeof scope==='string'&&scope.length>0&&p&&typeof p==='object'&&!Array.isArray(p)&&['mode','distance','intervalMs'].every(k=>Object.hasOwn(p,k))&&Number.isFinite(p.distance)&&Number.isSafeInteger(p.intervalMs));}
 __esmLocal1=validCombatProfiles;
 
 

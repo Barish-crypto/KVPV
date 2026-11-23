@@ -64,10 +64,7 @@ export function initialize(){
   const actor=String(W.__KVPV_OWN_ACTOR_ID||''),S={enabled:true,timer:null,lastError:''},rewardCache=new Map();
 
   // Native _Rti routes: type0 ->93, type1 ->115, type2 ->116, type3 ->393.
-
-  const categories=[{type:0,panel:93,name:'Trang Bị'},{type:3,panel:393,name:'Phù Văn'},
-
-    {type:1,panel:115,name:'Đỉnh Cao'},{type:2,panel:116,name:'Chí Tôn'}];
+  const categories=[{type:1,panel:115,name:'Đỉnh Cao'},{type:2,panel:116,name:'Chí Tôn'}];
 
   const norm=__captureESMFunction((__esmLocal1=(x=>String(x||'').replace(/<[^>]*>/g,'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase())),"norm");
 

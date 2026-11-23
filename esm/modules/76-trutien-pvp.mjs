@@ -1,7 +1,6 @@
 /* ===== KVPV SRC =====
  * Trụ Tiên PvP.
  * Chỉ dùng skill thường trong catalog đã lọc, gồm cả skill nhảy 8006. Không gửi tuyệt học ra ngoài.
- * Mượn đúng danh sách thường của Thiên Quan. Không mang hook chọn target hay di chuyển boss của Thiên Quan sang.
  * Có thể chỉnh tween hình của một cast đồng bộ rồi trả descriptor gốc ngay. Không hook kéo dài và không sửa hồi chiêu gốc.
  */
 import {getKVPV_DAILY as __getKVPV0,getKVPV_FAR_SCOPE as __getKVPV1,getKVPV_HITRUN1 as __getKVPV2,getKVPV_MODE as __getKVPV3,getKVPV_PVP_LUOFENG as __getKVPV4,getKVPV_TH300 as __getKVPV5,getKVPV_V1 as __getKVPV6} from '../api.mjs';

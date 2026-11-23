@@ -634,7 +634,6 @@ __esmLocal29=start;
 
     if(level==='warn')console.warn(TAG,msg);
 
-    else if(level==='info'&&msg.startsWith('Linh Lung tầng '))console.info(TAG,msg);
 
   }
 __esmLocal36=note;
@@ -704,13 +703,11 @@ __esmLocal36=note;
 
         S.lateKey=floorKey;
 
-        note('info','Linh Lung tầng '+floor+': hết cửa sổ 30s cục bộ; chờ kết quả native');
 
       }else if(elapsed>=C.deadlineEstimateMs-C.warningBeforeMs&&S.warnedKey!==floorKey){
 
         S.warnedKey=floorKey;
 
-        note('info','Linh Lung tầng '+floor+': còn dưới 5s theo đồng hồ cục bộ');
 
       }
 

@@ -1,10 +1,7 @@
 /* ===== KVPV SRC =====
  * Bật và tắt kiểu đánh theo map. KVPV_MODE.
  * Vào map xa thì start bộ đánh. Ra map thì trả về mặc định và syncMap.
- * armTianQuan() gọi watchMap(BOSS_TH300_SCAN) rồi syncMap. Phù Văn gọi hàm này lúc khởi tạo.
  * Thiếu HitRun, actor chết, thiếu RANGE281 hoặc TH300 thì ghi START-BLOCKED và trả status lỗi, không ném ra ngoài làm gãy cả bundle.
- * Chỉ dựng lại HitRun ở nhánh không phải tháp Linh Lung, Phù Văn, Trụ Tiên và không phải tqNoHeal. Thiếu HitRun ở nhánh đó thành lỗi trong try, mode OFF.
- * Khi sự kiện opening và scope là LINH_LUNG hoặc PHU_VAN thì dừng owner combat tháp. Không tắt TH300 trên mọi map thường chỉ vì có sự kiện đang mở.
  */
 import {getKVPV_BASIC10 as __getKVPV0,getKVPV_EXPERIMENTAL_BOOST as __getKVPV1,getKVPV_FAR_SCOPE as __getKVPV2,getKVPV_HITRUN1 as __getKVPV3,getKVPV_HITRUN_AUTO as __getKVPV4,getKVPV_MODE as __getKVPV5,getKVPV_RANGE281 as __getKVPV6,getKVPV_TH300 as __getKVPV7,getKVPV_TH_FAR as __getKVPV8,getKVPV_TQ_POSITION_ONLY as __getKVPV9,getKVPV_TQ_SCOPE as __getKVPV10,getKVPV_TRUTIEN_PVP as __getKVPV11,getKVPV_V1 as __getKVPV12} from '../api.mjs';
 import {call_KVPV_FAR_SCOPE_eligible as __callKVPV0} from "./00-far-scope.mjs";
@@ -91,6 +88,7 @@ export function initialize(){
   'use strict';
 
   const W=window, TAG='[KVPV V12.9.4 MODES]';
+  const tqNoHeal=__captureESMFunction((__esmLocal2=(()=>false)),"tqNoHeal");
 
   const MODE=Object.freeze({OFF:'OFF',BOSS:'BOSS',BOSS_TH:'BOSS_TH',BOSS_TH300:'BOSS_TH300',BOSS_TH300_SCAN:'BOSS_TH300_SCAN'});
 
@@ -103,7 +101,6 @@ export function initialize(){
   let scopedMode=null,mapTimer=null,towerAttempt=null,lastScopeKey=null,lastMaintenanceAt=-Infinity,lastTianQuanKey=null,lastTruAcquire=-Infinity,lastTowerRetryAt=-Infinity;
 
   const inFarMap=__captureESMFunction((__esmLocal1=(()=>(__getKVPV2()??__getKVPV10())?.inside?.()!==false)),"inFarMap");
-  const tqNoHeal=__captureESMFunction((__esmLocal2=(()=>__getKVPV9()?.enabled===true&&__getKVPV2()?.status?.()?.kind==='THIEN_QUAN')),"tqNoHeal");
   const tqDistance=__captureESMFunction((__esmLocal3=(()=>Number(__getKVPV9()?.distance??310))),"tqDistance");
 
   let entryMoveHook=null;
@@ -132,7 +129,6 @@ __esmLocal4=releaseEntryMove;
       const castDistance=expeditionBoss?Number(__getKVPV2()?.expeditionCastDistance?.(target)):NaN;
       const a=me?.property?.get?.('position'),b=target?.property?.get?.('position'),entryGoal=expeditionBoss?castDistance:tqDistance();
 
-      const tianQuanRing=scope?.kind==='THIEN_QUAN'&&__getKVPV7()?.basicRangeProbeGoal?.()==null&&
         (tqNoHeal()||!hr?.running||hr.phase==='FIGHT');
       const closeLimit=expeditionBoss?entryGoal-2:Math.max(280,entryGoal-2);
       if(scopedMode&&valid()&&scope?.inside&&(tianQuanRing||expeditionBoss)&&
@@ -169,7 +165,6 @@ __esmLocal5=guardEntryMove;
 
   function syncTowerBoss(){
 
-    const scope=__getKVPV2()?.status?.();if(!['LINH_LUNG','PHU_VAN','TRU_TIEN'].includes(scope?.kind))return;
 
     if(!valid()||W._Ba?._rJ?._O$?.ins?.isDead===true)return;
 
@@ -246,7 +241,6 @@ __esmLocal7=syncTowerBoss;
 
   function syncTianQuanBoss(){
 
-    const scope=__getKVPV2()?.status?.();if(scope?.kind!=='THIEN_QUAN'||!scope.inside)return;
 
     if(!valid()||W._Ba?._rJ?._O$?.ins?.isDead===true)return;
 
@@ -270,7 +264,6 @@ __esmLocal7=syncTowerBoss;
 
       
 
-      stopOwners('Chuyển Boss Thiên Quan: '+id);
 
       __getKVPV6().setTrialRange(Number(__getKVPV7().status(false).requestedDistance??302)+10);__getKVPV6().enable(true);
 
@@ -304,14 +297,6 @@ __esmLocal8=syncTianQuanBoss;
     guardEntryMove();
 
     const scope=__getKVPV2()?.status?.();
-    const eventHold=W.KVPV_EVENT_PRIORITY?.hold?.();
-    if(eventHold?.phase==='opening'&&['LINH_LUNG','PHU_VAN'].includes(scope?.kind)){
-      if(S.mode!==MODE.OFF||__getKVPV7()?.status?.(false)?.running){
-        stopOwners('Sự kiện đang mở, nhường Linh Lung/Phù Văn');
-        S.mode=MODE.OFF;towerAttempt=null;
-      }
-      S.reason='event_priority_over_tower';return;
-    }
     // TH300 SCAN is the active skill sender. Its restored mixed profile is
     // configured at activation, not overwritten on every map poll.
     // In particular, forcing basic 8005 alone at distance 310 can leave the
@@ -338,21 +323,17 @@ __esmLocal8=syncTianQuanBoss;
 
       if(lastScopeKey!==null&&lastScopeKey!==key){stopOwners('Đổi phạm vi/map/tầng');S.mode=MODE.OFF;towerAttempt=null;lastTianQuanKey=null;}
 
-      if(lastScopeKey!==key&&scope.kind==='THIEN_QUAN'&&scope.inside)__getKVPV7()?.setDistance?.(tqDistance());
 
       lastScopeKey=key;}
 
     if(!inFarMap()){
 
-      if(S.mode!==MODE.OFF||__getKVPV7()?.status?.(false)?.running||__getKVPV3()?.status?.(false)?.running){stopOwners('Rời Thiên Quan: trả combat mặc định');S.mode=MODE.OFF;towerAttempt=null;log('MAP-EXIT','native combat');}
 
       __getKVPV1()?.sync?.();
 
-      S.reason='Ngoài Thiên Quan/Linh Lung: chờ vào map';return;
 
     }
 
-    if(tqNoHeal())stopTqHealing('Thiên Quan giữ 310, không hồi máu');
     
 
     const me=W._C?._Ba?.instance?.getRole?.(Number(initialActor));
@@ -365,16 +346,13 @@ __esmLocal8=syncTianQuanBoss;
 
       const z=inspect();if(S.mode!==MODE.OFF||z.auto?.enabled||z.boss?.running||z.long?.running)stopOwners('Chết: chờ hồi sinh, giữ chế độ tự động');
 
-      S.mode=MODE.OFF;lastTianQuanKey=null;towerAttempt=null;S.reason='Chờ hồi sinh; vẫn giữ tự động Thiên Quan/Linh Lung';return;
 
     }
 
     
 
     if(S.mode!==MODE.OFF&&Date.now()-lastMaintenanceAt>=2000){
-
-      lastMaintenanceAt=Date.now();const z=inspect(),tower=['LINH_LUNG','PHU_VAN','TRU_TIEN'].includes(scope?.kind);
-
+      const z=inspect(),tower=false;
       if(z.long?.running!==true||(!tower&&z.auto?.enabled===false&&z.auto?.lastMode==='session-unavailable'&&!z.boss?.running)){
 
         log('AUTO-RESUME','Khôi phục bộ đánh trong map sau khi gián đoạn');try{start(scopedMode);}catch(e){S.lastError=String(e?.message||e);S.reason=S.lastError;}return;
@@ -495,7 +473,6 @@ __esmLocal16=stopOwners;
 
     if(([MODE.BOSS,MODE.BOSS_TH,MODE.BOSS_TH300,MODE.BOSS_TH300_SCAN].includes(S.mode)) && z.boss?.running!==true)
 
-      return ['LINH_LUNG','PHU_VAN','TRU_TIEN'].includes(z.farScope?.kind)?(S.lastError||'Phó bản: chờ mục tiêu hợp lệ để bật HitRun 35/100'):z.auto?.enabled===true?'Boss chưa chạy: '+String(z.auto.lastError||z.auto.lastBlocked||z.auto.lastMode||'chờ game chọn Boss'):'Boss auto OFF / awaiting explicit BOSS start';
 
     return S.reason;
 
@@ -553,9 +530,7 @@ __esmLocal18=status;
   function choose(input){
 
     const name=String(input??'').trim().toUpperCase();
-
-    const aliases={BOSS:'BOSS',BOSS_281:'BOSS',THIENQUAN:'BOSS',THIEN_QUAN:'BOSS',
-
+    const aliases={BOSS:'BOSS',BOSS_281:'BOSS',
       BOSS_TH:'BOSS_TH',TH:'BOSS_TH',TUYETHOC:'BOSS_TH',TUYET_HOC:'BOSS_TH',
 
       BOSS_TH300:'BOSS_TH300',BOSS_TH300_SCAN:'BOSS_TH300_SCAN',
@@ -635,7 +610,6 @@ __esmLocal20=stop;
 
       watchMap(target);
 
-      if(!inFarMap()){stopOwners('Chờ map Thiên Quan/Linh Lung');S.mode=MODE.OFF;S.reason='Ngoài Thiên Quan/Linh Lung: combat mặc định; chờ vào map';return status(false);}
 
     }else{scopedMode=null;if(mapTimer!=null){(__getKVPV12()?.timers?.clearInterval??W.clearInterval)?.(mapTimer);mapTimer=null;}}
 
@@ -683,7 +657,6 @@ __esmLocal20=stop;
 
         if(W.KVPV?.combat?.config)W.KVPV.combat.config.autoArm=!tqNoHeal();
 
-        if(['LINH_LUNG','PHU_VAN','TRU_TIEN'].includes(__getKVPV2()?.status?.().kind)){syncTowerBoss();}
 
         else if(tqNoHeal())stopTqHealing('TQ 310 distance only');
         else{if(!__getKVPV4()||!__getKVPV3())throw Error('Thiếu module combat trong V1');
