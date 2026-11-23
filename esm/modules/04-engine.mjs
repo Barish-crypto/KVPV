@@ -18036,7 +18036,7 @@ C.enabled=false;for(const id of life.ids){try{V.toggle(id,false);}catch(_){__get
 
     autoNavigateToTuVuotForOtherQuests:false,
 
-    retryLimitPerState:3,ackWaitMs:30000,watchMs:1000,
+    retryLimitPerState:3,ackWaitMs:30000,watchMs:250,
 
     allowPremiumSpend:false};
 
@@ -24846,7 +24846,7 @@ if(!F?.registerRecipe||!Q?.task||!D?.quickState||typeof _Ba==='undefined'||typeo
 
 if(__getKVPV131()?.installed){__getKVPV131().start();return;}
 
-const C={enabled:true,scanMs:1000,minGapMs:1500,ackWarnMs:30000,
+const C={enabled:true,scanMs:850,minGapMs:1500,ackWarnMs:30000,
 
   maxAttemptsPerQuest:180,autoWeapon:true,autoWing:true,autoArm:true,requireCommonScene:true};
 
@@ -25178,7 +25178,7 @@ if (!F?.registerRecipe||!Q?.task||!D?.quickState||typeof _Ba==='undefined') {
 
 if (__getKVPV132()?.installed) {__getKVPV132().start();return;}
 
-const C={enabled:true,pollMs:1000,minGapMs:1500,ackTimeoutMs:35000,
+const C={enabled:true,pollMs:850,minGapMs:1500,ackTimeoutMs:35000,
 
  maxActionsPerQuest:180,maxCopperPerTrain:2000000,requireCommonScene:true,
 
@@ -26491,7 +26491,7 @@ __esmLocal1469=exportReport;
 
     enabled: true,
 
-    scanMs: 1000,
+    scanMs: 100,
 
     requireAutoRunning: true,
 
@@ -31592,7 +31592,7 @@ __esmLocal1841=smResetAfterReview;
 
   // ---------- MA THAN: async summon and verify ----------
 
-  const maCfg={enabled:true,onlyPvECombat:false,pollMs:1000,ackTimeoutMs:15000};
+  const maCfg={enabled:true,onlyPvECombat:false,pollMs:200,ackTimeoutMs:15000};
 
   const ma={polls:0,requests:0,acks:0,confirmed:0,halted:false,inFlight:false,
 

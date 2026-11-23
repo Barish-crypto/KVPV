@@ -74,13 +74,13 @@ export function initialize(){
 'use strict';
 const W=window,KEY='KVPV_TULA_PVP',old=W[KEY],actor=String(W.__KVPV_OWN_ACTOR_ID||'');
 try{old?.stop?.('reload');}catch(e){__getKVPV8()?.diagnostics?.record?.(e);}
-const C={enabled:old?.config?.enabled!==false,pollMs:1000,moveFactor:99,stopDistance:180,
+const C={enabled:old?.config?.enabled!==false,pollMs:16,moveFactor:99,stopDistance:180,
   maxChaseDistance:2000,moveGapMs:450,skills:(W.KVPV_SKILL_CATALOG?.basicIds??[8001,8002,8003,8004,8005,8007,8008,8009,8006]).slice(),
   tuyetHoc:(W.KVPV_SKILL_CATALOG?.activeIds??[1001,1002,1003,1004,1005,1006,1007,1008]).slice(),
   // Prefer the weakest nearby PLAYER (Tu La is a PvP arena). Falls back to
   // the native boss target when no eligible player exists or selection fails.
   preferWeakPlayers:true,playerReselectMs:800,playerAckMs:1500,maxPlayerCandidates:20};
-const askGap=()=>{const n=Number(W.KVPV_ASK_GAP_MS??1000);return Number.isFinite(n)&&n>=1&&n<=1000?n:1000;};
+const askGap=()=>{const n=Number(W.KVPV_ASK_GAP_MS??10);return Number.isFinite(n)&&n>=1&&n<=1000?n:10;};
 const PICK={pendingId:'',pendingAt:0,lockedId:'',chosenFight:null,mode:'native_boss',selectCalls:0,selectFailures:0,fallbacks:0,lastSelectAt:0,lastReason:'',candidateCount:0};
 const S={timer:null,armed:false,enemyId:'',reason:'waiting_tula',lastError:'',armedCount:0,disarmedCount:0,
   casts:0,thCasts:0,basicCasts:0,lastSkill:null,blocked:0,moveBase:null,moveApplied:null,

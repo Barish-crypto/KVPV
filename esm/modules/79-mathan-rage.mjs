@@ -43,7 +43,7 @@ const W=window,TAG='[KVPV MA THAN SUMMON]';
 // engine's own KVPV_MATHAN_SUMMON is never disabled from here.
 try{const prev=W.KVPV_MATHAN_SUMMON;if(typeof prev?._handoff==='function')prev.stop?.();}catch(_){}
 try{__getKVPV1()?.stop?.();}catch(_){}
-const cfg={enabled:true,pollMs:1000,ackTimeoutMs:15000,maxBackoffMs:30000,maxAttemptsPerCycle:4};
+const cfg={enabled:true,pollMs:200,ackTimeoutMs:15000,maxBackoffMs:30000,maxAttemptsPerCycle:4};
 const S={running:true,inFlight:false,halted:false,polls:0,requests:0,acks:0,confirmed:0,consecutiveReady:0,lastKey:'',reason:'Đang kiểm tra trạng thái Ma Thần',lastError:'',failures:0,nextRetryAt:0,timer:null,cycleKey:'',doneKey:'',attemptsThisCycle:0,ackNote:''};
 let owner='';
 const sleep=ms=>new Promise(resolve=>W.setTimeout(resolve,ms));

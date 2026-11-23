@@ -1,7 +1,7 @@
 /* ===== KVPV SRC =====
  * Giữ nhịp hỏi skill để không hỏi dồn đến mức ngắt kết nối.
  * Nhịp dựa trên các phát đánh trúng đã quan sát xong, không dựa trên số lần gửi.
- * Người chơi PvE dùng sàn hỏi chung `KVPV_ASK_GAP_MS`, mặc định 1000 ms (1 giây) để game client có thời gian dọn tween. Có thể đổi trong console (ví dụ `window.KVPV_ASK_GAP_MS=10` để hỏi nhanh lại). File nhịp này không bỏ qua hồi của Linh Thú, Phúc Oa, Phi Phong, Ngự Thú.
+ * Người chơi PvE dùng sàn hỏi chung `KVPV_ASK_GAP_MS`, mặc định 10 ms. Có thể đổi trong console (ví dụ `window.KVPV_ASK_GAP_MS=100` để lui lại bản cũ). File nhịp này không bỏ qua hồi của Linh Thú, Phúc Oa, Phi Phong, Ngự Thú.
  */
 import {getKVPV_SKILL_PACING as __getKVPV0} from '../api.mjs';
 export function call_KVPV_SKILL_PACING_create(...args){const target=globalThis["KVPV_SKILL_PACING"];const fn=globalThis["KVPV_SKILL_PACING"]?.["create"];if(typeof fn!=='function')throw Error("KVPV_SKILL_PACING.create is not available");return Reflect.apply(fn,target,args);}
@@ -38,7 +38,7 @@ export function initialize(){
 
 /* Bounded pacing based on completed direct-hit observations, not send counts. */
 
-window.KVPV_ASK_GAP_MS=1000;
+window.KVPV_ASK_GAP_MS=10;
 
 // Cross-map "basic first, Tuyet Hoc rarely" policy. Both a minimum basic
 // streak and a wall-clock gap must pass before an active skill is offered.
@@ -80,7 +80,7 @@ window.KVPV_TH_POLICY=Object.freeze({allow:thAllow,record:thRecord,configure:thC
 // basic-first sweep fires. Only native moveTo/speed are used; no RPC/cooldown/
 // range/target/animation value is changed. This is a client path, server still
 // decides which attacks land.
-const ma={enabled:true,goal:310,tolerance:24,intervalMs:1000,arcDeg:12,holds:0,castsWhileMoving:0,selfLease:true};
+const ma={enabled:true,goal:310,tolerance:24,intervalMs:200,arcDeg:12,holds:0,castsWhileMoving:0,selfLease:true};
 const orbit={timer:null,moves:0,totalMoves:0,skipped:0,lastAt:0,lastPoint:null,reason:'waiting_game',dir:1,
   owner:false,ownerAt:0,ownerReason:'no_lease',owning:false,
   ticks:0,lastTickAt:0,errors:0,lastError:'',startedAt:0,castTimes:[],
@@ -418,8 +418,8 @@ function maConfigure(config={}){
     throw Error('Move-attack goal must be 1..2000');
   if(config.tolerance!==undefined&&(!Number.isFinite(Number(config.tolerance))||Number(config.tolerance)<0||Number(config.tolerance)>200))
     throw Error('Move-attack tolerance must be 0..200');
-  if(config.intervalMs!==undefined&&(!Number.isSafeInteger(config.intervalMs)||config.intervalMs<1000||config.intervalMs>60000))
-    throw Error('Move-attack intervalMs must be 1000..60000');
+  if(config.intervalMs!==undefined&&(!Number.isSafeInteger(config.intervalMs)||config.intervalMs<50||config.intervalMs>2000))
+    throw Error('Move-attack intervalMs must be 50..2000');
   if(config.arcDeg!==undefined&&(!Number.isFinite(Number(config.arcDeg))||Number(config.arcDeg)<1||Number(config.arcDeg)>45))
     throw Error('Move-attack arcDeg must be 1..45');
   if(config.selfLease!==undefined&&typeof config.selfLease!=='boolean')
@@ -626,7 +626,7 @@ return this.status();},
 
       pace:__captureESMFunction((__esmLocal4=(()=>pace)),"pace"),
 
-      status:__captureESMFunction((__esmLocal5=(()=>({enabled:true,context,paceMs:pace,askGapMs:Number(window.KVPV_ASK_GAP_MS??1000),minMs:1,maxMs:steps[ceiling],batchSize:8,pendingSamples:batch.length,
+      status:__captureESMFunction((__esmLocal5=(()=>({enabled:true,context,paceMs:pace,askGapMs:Number(window.KVPV_ASK_GAP_MS??10),minMs:1,maxMs:steps[ceiling],batchSize:8,pendingSamples:batch.length,
 
         acceptedSamples:accepted,ignoredSamples:ignored,changes,lastAction,
 

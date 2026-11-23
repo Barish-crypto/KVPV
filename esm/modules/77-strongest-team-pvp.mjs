@@ -69,7 +69,7 @@ export function initialize(){
 const W=window,KEY='KVPV_STRONGEST_PVP',old=W[KEY];
 try{old?.stop?.('reload');}catch(e){__getKVPV7()?.diagnostics?.record?.(e);}
 const actor=String(W.__KVPV_OWN_ACTOR_ID||'');
-const C={enabled:true,nativeAttack:true,dodgeTH:true,pollMs:1000};
+const C={enabled:true,nativeAttack:true,dodgeTH:true,pollMs:120};
 const S={timer:null,armedDodge:false,casts:0,blocked:0,thCasts:0,basicCasts:0,transformCasts:0,
  lastSkill:null,lastCastAt:null,reason:'waiting_scene_82',lastError:'',enemyId:''};
 const prop=__captureESMFunction((__esmLocal1=((o,k)=>o?.property?.get?.(k))),"prop");

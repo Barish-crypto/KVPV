@@ -29,7 +29,7 @@ export function initialize(){
       th?.setBasicOnly?.(false);
       const profile=th?.setTianQuanFiveBasics?.(true,0);
       if(profile?.available===false||profile?.enabled===false)throw Error('Thiên Quan full basic profile unavailable');
-      th?.setScanInterval?.(1000);
+      th?.setScanInterval?.(10);
       th?.setBasicRotation?.([8005,8007,8008,8009,8004,8002,8003,8001,8006]);
       th?.setTianQuanMpackExtras?.(true);
       th?.setTianQuanTuyetHoc?.(true);
@@ -42,7 +42,7 @@ export function initialize(){
       // interleaved rotation only. Re-enable by hand if ever needed:
       //   KVPV_TH300.setBurst(true)   (or KVPV_COMBO_POLICY.configure({burst:{enabled:true}}))
       th?.setBurst?.(false);
-      th?.setClientPace?.(1000);
+      th?.setClientPace?.(10);
       th?.setAfterTHWait?.(10);
       th?.setTianQuanVisualSpeed?.(1);
       th?.setTianQuanTuyetHoc?.(true);

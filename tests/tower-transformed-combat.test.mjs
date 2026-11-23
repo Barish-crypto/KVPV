@@ -115,7 +115,7 @@ test('transformed native skills run in the three towers without bypassing native
     for (scopeKind of ['LINH_LUNG', 'PHU_VAN', 'THIEN_QUAN']) {
       selectedSkillId = allowedSkillId;
       rowSkillId = allowedSkillId;
-      advance(1000); // past the shared one-second ask gap
+      advance(200); // past ask_gap_100
       await engine.tick();
       assert.equal(engine.status().reason, 'native_cast_requested');
     }
@@ -124,7 +124,7 @@ test('transformed native skills run in the three towers without bypassing native
 
     rowSkillId = unsupportedSkillId;
     selectedSkillId = unsupportedSkillId;
-    advance(1000);
+    advance(200);
     await engine.tick();
     assert.equal(engine.status().reason, 'native_skill_not_enabled');
     assert.equal(selected, 3);
@@ -134,7 +134,7 @@ test('transformed native skills run in the three towers without bypassing native
       key === 'position' ? { x: 300, y: 0 } : null;
     rowSkillId = allowedSkillId;
     selectedSkillId = allowedSkillId;
-    advance(1000);
+    advance(200);
     await engine.tick();
     assert.equal(engine.status().reason, 'waiting_distance_310');
     assert.equal(selected, 3);
@@ -224,7 +224,7 @@ test('Ma Than transformation works outside tower scopes and avoids duplicate req
     globalThis.KVPV_TQ_MA_THAN = { status: () => ({ enabled: true, scope: maThanScope }) };
     const timerCountBeforeTransform = intervals.length;
     initializeTransform();
-    const transformTimer = intervals.slice(timerCountBeforeTransform).find(timer => timer.ms === 1000);
+    const transformTimer = intervals.slice(timerCountBeforeTransform).find(timer => timer.ms === 100);
     assert.ok(transformTimer);
     transformTimer.callback();
     assert.equal(window.KVPV_TRANSFORM10.status().activationReason, 'delegated_ma_than_transform');

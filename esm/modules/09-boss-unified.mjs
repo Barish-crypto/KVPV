@@ -90,7 +90,7 @@ __esmLocal4=tick;
    __getKVPV2().start(modes[mode]);
    S.mode=mode;S.enabled=true;S.reason='native_single_owner_'+mode;
    if(S.timer===null){const owner=__getKVPV4()?.timers?.setInterval?__getKVPV4().timers:W;
-     if(typeof W.setInterval==='function'&&typeof owner?.setInterval==='function')S.timer=owner.setInterval(__captureESMFunction((__esmLocal6=(()=>tick())),""),1000);
+     if(typeof W.setInterval==='function'&&typeof owner?.setInterval==='function')S.timer=owner.setInterval(__captureESMFunction((__esmLocal6=(()=>tick())),""),250);
    }
    return status();
  }

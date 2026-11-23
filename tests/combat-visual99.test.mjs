@@ -27,7 +27,7 @@ function installFixture() {
     setTimeout,
     clearTimeout,
     console: { info() {}, warn() {}, error() {} },
-    KVPV_ASK_GAP_MS: 1000,
+    KVPV_ASK_GAP_MS: 10,
     _Ba: {
       _rJ: { _O$: { ins: { actorId, isDead: false } } },
       _s3: { _ZJ: { ins: { curShowId: 0 } } },
@@ -141,7 +141,7 @@ test('tween governor widens the shared ask gap under pressure and restores it', 
   initialize();
   const visual = fixture.w.KVPV_COMBAT_VISUAL;
   assert.equal(visual.status().governor.enabled, true);
-  assert.equal(visual.status().governor.currentGapMs, 1000);
+  assert.equal(visual.status().governor.currentGapMs, 10);
 
   for (let i = 0; i < 8; i++) fixture.avatar.getActionTween('attack', true, 1);
   visual.sampleGovernor(Date.now() + 100);
@@ -150,10 +150,10 @@ test('tween governor widens the shared ask gap under pressure and restores it', 
 
   const pressured = visual.status().governor;
   assert.ok(pressured.throttleMs >= 10, 'sustained high animation rate must widen the gap');
-  assert.equal(fixture.w.KVPV_ASK_GAP_MS, 1000 + pressured.throttleMs);
+  assert.equal(fixture.w.KVPV_ASK_GAP_MS, 10 + pressured.throttleMs);
   assert.equal(visual.status().factor, 20, 'temporary visual cap is untouched by the governor');
 
   visual.configure({ governor: false });
-  assert.equal(fixture.w.KVPV_ASK_GAP_MS, 1000);
+  assert.equal(fixture.w.KVPV_ASK_GAP_MS, 10);
   assert.equal(visual.status().governor.active, false);
 });

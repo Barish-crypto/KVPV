@@ -89,7 +89,7 @@ try{old?.stop?.('reload');}catch(e){__getKVPV6()?.diagnostics?.record?.(e);}
 const actor=String(W.__KVPV_OWN_ACTOR_ID||'');
 const C=Object.freeze({skills:(W.KVPV_SKILL_CATALOG?.basicIds??[8001,8002,8003,8004,8005,8007,8008,8009,8006]).slice(),tuyetHoc:(W.KVPV_SKILL_CATALOG?.activeIds??[1001,1002,1003,1004,1005,1006,1007,1008]).slice(),
  hpRetreat:0.10,hpResume:0.15,distance:600,fleeBelow:580,step:260,
- pollMs:1000,idleMs:800,moveGapMs:450,maxScan:300,moveFactor:5});
+ pollMs:150,idleMs:800,moveGapMs:450,maxScan:300,moveFactor:5});
 const S={enabled:false,timer:null,timerMs:null,retreat:false,casts:0,moves:0,blocked:0,
  lastCast:null,lastMove:-Infinity,lastDestination:null,enemyId:'',nearDistance:null,
  thCasts:0,basicCasts:0,moveBase:null,moveApplied:null,reason:'off',lastError:''};

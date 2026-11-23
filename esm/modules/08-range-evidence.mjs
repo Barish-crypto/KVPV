@@ -759,8 +759,8 @@ export function initialize(){
 
   
 
-  const CFG={min:300,max:312,goal:302,tolerance:5,scanMs:1000,basicOnly:false,basicAnimationSpeed:1,tqBasicVisualSpeed:1,tqTuyetHocVisualSpeed:99,clientPaceMs:null,afterTHWaitMs:0,moveWaitMs:150,castTtlMs:3500,minCastConfirmations:2,paceMs:75};
-  const askGap=()=>{const n=Number(W.KVPV_ASK_GAP_MS??1000);return Number.isFinite(n)&&n>=1&&n<=1000?n:1000;};
+  const CFG={min:300,max:312,goal:302,tolerance:5,scanMs:10,basicOnly:false,basicAnimationSpeed:1,tqBasicVisualSpeed:1,tqTuyetHocVisualSpeed:99,clientPaceMs:null,afterTHWaitMs:0,moveWaitMs:150,castTtlMs:3500,minCastConfirmations:2,paceMs:75};
+  const askGap=()=>{const n=Number(W.KVPV_ASK_GAP_MS??10);return Number.isFinite(n)&&n>=1&&n<=1000?n:10;};
   let statusReentrant=false;
 
   const scopedCombat=__captureESMFunction((__esmLocal34=(()=>__getKVPV3()?.scopeProfile?.(__getKVPV4()?.status?.()?.kind)??null)),"scopedCombat");
@@ -799,7 +799,7 @@ base=value;}});}
   function setClientPace(value=1){if(value===null){CFG.clientPaceMs=null;return {clientPaceMs:null};}const n=Number(value);if(!Number.isFinite(n)||n<0||n>1000)throw Error('Client pace must be 0..1000 ms');CFG.clientPaceMs=n;return {clientPaceMs:n};}
 __esmLocal42=setClientPace;
 
-  function setScanInterval(value=1000){const n=Number(value);if(!Number.isInteger(n)||n<1||n>5000)throw Error('Scan interval must be 1..5000 ms');CFG.scanMs=Math.max(1000,n);if(ST.timer!==null){(__getKVPV20()?.timers?.clearInterval??W.clearInterval)(ST.timer);const schedule=__getKVPV20()?.timers?.setInterval??W.setInterval;ST.timer=typeof schedule==='function'?schedule(tick,CFG.scanMs):null;}return {scanMs:CFG.scanMs,running:ST.running,nativeCooldownPreserved:true};}
+  function setScanInterval(value=10){const n=Number(value);if(!Number.isInteger(n)||n<1||n>100)throw Error('Scan interval must be 1..100 ms');CFG.scanMs=n;if(ST.timer!==null){(__getKVPV20()?.timers?.clearInterval??W.clearInterval)(ST.timer);const schedule=__getKVPV20()?.timers?.setInterval??W.setInterval;ST.timer=typeof schedule==='function'?schedule(tick,CFG.scanMs):null;}return {scanMs:CFG.scanMs,running:ST.running,nativeCooldownPreserved:true};}
 __esmLocal43=setScanInterval;
 
 
@@ -3020,11 +3020,11 @@ __esmLocal266=bind;
   }
   function tick(){if(!ST.running)return;ensureScanMates();__getKVPV14()?.sync?.();localLogCleanupSync();
     ensureTianQuanRotation();
-    if(tqFive?.active()&&ST.timer!=null&&ST.scheduledScanMs!==1000){
+    if(tqFive?.active()&&ST.timer!=null&&ST.scheduledScanMs!==10){
       (__getKVPV20()?.timers?.clearInterval??W.clearInterval)(ST.timer);
-      ST.scheduledScanMs=1000;
+      ST.scheduledScanMs=10;
       const schedule=__getKVPV20()?.timers?.setInterval??W.setInterval;
-      ST.timer=typeof schedule==='function'?schedule(tick,1000):null;
+      ST.timer=typeof schedule==='function'?schedule(tick,10):null;
     }
 
     ST.lastTickAt=Date.now();
@@ -3618,7 +3618,7 @@ __esmLocal359=setBasicRotation;
 __esmLocal361=releaseOutsideScope;
 
 
-  function setBasicOnly(enabled=true){CFG.basicOnly=!!enabled;CFG.scanMs=1000;
+  function setBasicOnly(enabled=true){CFG.basicOnly=!!enabled;CFG.scanMs=100;
 
     if(enabled){mixed.enabled=true;mixed.primary=true;mixed.rotation=[8001];mixed.rotationCursor=0;mixed.wantBasic=true;mixed.basicPaceMs=0;mixed.ready.clear();burst.enabled=false;CFG.clientPaceMs=0;}
 

@@ -65,7 +65,7 @@ export function initialize(){
  const W=window,old=__getKVPV1();old?.stop?.();
  const actor=String(W.__KVPV_OWN_ACTOR_ID??'');
  const catalog=W.KVPV_SKILL_CATALOG;
- const askGap=()=>{const n=Number(W.KVPV_ASK_GAP_MS??1000);return Number.isFinite(n)&&n>=1&&n<=1000?n:1000;};
+ const askGap=()=>{const n=Number(W.KVPV_ASK_GAP_MS??10);return Number.isFinite(n)&&n>=1&&n<=1000?n:10;};
  const basicIds=(catalog?.basicIds??[8001,8002,8003,8004,8005,8007,8008,8009,8006]).map(Number);
  const activeIds=(catalog?.activeIds??[1001,1002,1003,1004,1005,1006,1007,1008]).map(Number);
  const ids=[...new Set([...basicIds,...activeIds])];
@@ -95,7 +95,7 @@ export function initialize(){
  }
 __esmLocal2=ring;
 
- const S={enabled:false,armed:false,busy:false,timer:null,timerMs:1000,lastTimerTickAt:null,schedulerLagMs:0,casts:0,checks:0,lastSkill:null,reason:'off',error:'',cursor:0,sweep:{cursor:0,basicCursor:0,basicStreak:0,weave:false,lastAt:-Infinity,pending:null},lastTargetSearchAt:0,targetSearches:0,reasonCounts:Object.create(null),lastCastAt:0,lastCooldown:null,lastCooldownAt:0,lastTargetType:null,knownSkillIds:[],filteredCloseSkillIds:[],lastNativeSelectedSkill:null,lastNativeSelectionPreview:null,nativeSelectionWaitMs:null,confirmedRangedAvailable:[],ringDistance:null,ringReady:false,ringGoal:null,lastRange:null,moveBase:null,moveApplied:null};
+ const S={enabled:false,armed:false,busy:false,timer:null,timerMs:10,lastTimerTickAt:null,schedulerLagMs:0,casts:0,checks:0,lastSkill:null,reason:'off',error:'',cursor:0,sweep:{cursor:0,basicCursor:0,basicStreak:0,weave:false,lastAt:-Infinity,pending:null},lastTargetSearchAt:0,targetSearches:0,reasonCounts:Object.create(null),lastCastAt:0,lastCooldown:null,lastCooldownAt:0,lastTargetType:null,knownSkillIds:[],filteredCloseSkillIds:[],lastNativeSelectedSkill:null,lastNativeSelectionPreview:null,nativeSelectionWaitMs:null,confirmedRangedAvailable:[],ringDistance:null,ringReady:false,ringGoal:null,lastRange:null,moveBase:null,moveApplied:null};
  const fastPollReasons=new Set(['native_cast_requested','native_selection_boundary','native_selection_changed','no_native_ready_skill','native_skill_not_enabled','filtered_close_range_skill']);
  // native_cast_requested is intentionally polled at 16ms by the explicit branch
  // below (post-cast ask gate), so it is not an "immediate" reason here.
@@ -201,9 +201,12 @@ __esmLocal6=state;
 __esmLocal7=recordReason;
 
  function pollInterval(){
-  // One-second floor: combat state is still re-checked every tick, but no KVPV
-  // poll runs in the millisecond range. Native casts and cooldowns stay native.
-  return 1000;
+  if(basicSkillIds.has(S.lastSkill)&&basicFastPollReasons.has(S.reason))return 1;
+  if(S.reason==='native_cast_requested'||S.reason==='ask_gap'||S.reason==='waiting_ready_skill_thuong_or_tuyet_hoc')return 10;
+  if(immediatePollReasons.has(S.reason))return 1;
+  if(S.reason==='native_selection_boundary'&&Number.isFinite(S.nativeSelectionWaitMs))
+   return Math.max(1,Math.min(4,Math.ceil(S.nativeSelectionWaitMs*0.75-Math.min(4,S.schedulerLagMs))));
+  return fastPollReasons.has(S.reason)?4:targetPollReasons.has(S.reason)?4:10;
  }
  function observeTimer(ms){
   const now=Date.now();
@@ -362,7 +365,7 @@ __esmLocal7=recordReason;
 __esmLocal8=tick;
 
  function stop(){S.enabled=false;S.armed=false;restoreMove();
-  if(S.timer!==null){const owner=__getKVPV9()?.timers?.clearInterval?__getKVPV9().timers:W;owner?.clearInterval?.(S.timer);S.timer=null;}S.timerMs=1000;S.lastTimerTickAt=null;S.schedulerLagMs=0;
+  if(S.timer!==null){const owner=__getKVPV9()?.timers?.clearInterval?__getKVPV9().timers:W;owner?.clearInterval?.(S.timer);S.timer=null;}S.timerMs=16;S.lastTimerTickAt=null;S.schedulerLagMs=0;
   S.reason='stopped';return state();}
 __esmLocal17=stop;
 

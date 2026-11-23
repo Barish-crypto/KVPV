@@ -53,7 +53,7 @@ test('move-attack is active by default and only allows a safe ring band once lea
   assert.equal(status.active, true);
   assert.equal(status.goal, 310);
   assert.equal(status.tolerance, 24);
-  assert.equal(status.intervalMs, 1000);
+  assert.equal(status.intervalMs, 200);
   assert.equal(status.arcDeg, 12);
   // Without a movement lease the orbit must stay completely passive.
   assert.equal(status.owner, false);
@@ -105,7 +105,7 @@ test('config validates bounds and can fully revert to standing combat', () => {
   assert.equal(disabled.enabled, false);
   assert.equal(disabled.active, false);
   assert.equal(policy.allow(300), false);
-  const reenabled = policy.configure({ enabled: true, goal: 300, tolerance: 12, intervalMs: 1000, arcDeg: 20 });
+  const reenabled = policy.configure({ enabled: true, goal: 300, tolerance: 12, intervalMs: 100, arcDeg: 20 });
   assert.equal(reenabled.active, true);
   assert.equal(reenabled.goal, 300);
   assert.equal(reenabled.arcDeg, 20);
@@ -255,7 +255,7 @@ test('orbit learns the highest damage-per-second sector and stands there', () =>
   const policy = w.KVPV_MOVE_ATTACK;
   policy.stop();
   policy.start();
-  policy.configure({ resetSpots: true, smart: { minDwellMs: 500, holdMs: 60000, exploreMs: 0 } });
+  policy.configure({ resetSpots: true, smart: { minDwellMs: 500, holdMs: 60000 } });
 
   const sectorPoint = (sector, goal = 310, bx = 310, by = 0) => {
     const step = (Math.PI * 2) / 8, angle = -Math.PI + (sector + 0.5) * step;
@@ -278,16 +278,13 @@ test('orbit learns the highest damage-per-second sector and stands there', () =>
     assert.equal(policy.status().reason, 'spot_sampling', 'the orbit stands still inside a sampled sector');
     const movesBefore = f.moves.length;
     assert.equal(f.moves.length, movesBefore, 'holding does not issue new waypoints');
-    tick(1000);
-    policy.cast();
+    tick(600);
     policy.recordDamage(900000);
 
     // Sample sector 4 with a much weaker hit.
     put(sectorPoint(4));
     tick(300);
-    tick(1000);
-    tick(1000);
-    policy.cast();
+    tick(600);
     policy.recordDamage(1000);
 
     const spots = policy.status().spots;
@@ -298,7 +295,7 @@ test('orbit learns the highest damage-per-second sector and stands there', () =>
 
     // Back in the winning sector: the orbit must hold and keep attacking.
     put(sectorPoint(0));
-    tick(1000);
+    tick(600);
     const held = policy.status();
     assert.equal(held.spots.mode, 'best');
     assert.equal(held.spots.holding, true);

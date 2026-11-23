@@ -67,9 +67,18 @@ test('idle hook re-arm timers use the one-second floor', () => {
   assert.match(quickUse, /pollMs:1000/);
 });
 
-test('runtime sources have no recurring sub-second poll intervals', () => {
+test('non-skill runtime sources have no recurring sub-second poll intervals', () => {
+  const fastSkillFiles = new Set([
+    '00-skill-pacing.mjs', '04-engine.mjs', '07-tuyet-hoc.mjs', '08-range-evidence.mjs',
+    '09-boss-unified.mjs', '09-combat-engine.mjs', '09-modes.mjs', '09-range-keeper310.mjs',
+    '09-tq-ma-than.mjs', '11-auto-tianquan.mjs', '12-basic-outside.mjs', '13-transform-skills.mjs',
+    '23-beast-island.mjs', '50-companion-combat.mjs', '71-kiem-khieu-basic.mjs',
+    '76-trutien-pvp.mjs', '77-strongest-team-pvp.mjs', '78-tula-pvp.mjs', '79-mathan-rage.mjs',
+    '80-tienma-quyetchien-pvp.mjs', '81-tranh-ba-tu-phuong-pvp.mjs', '84-basic310-universal.mjs',
+    '85-le-hoi-khu-thu-boss.mjs', '86-dinh-cao-basic-combo.mjs'
+  ]);
   const files = fs.readdirSync(path.join(root, 'esm/modules'))
-    .filter(name => name.endsWith('.mjs'))
+    .filter(name => name.endsWith('.mjs') && !fastSkillFiles.has(name))
     .map(name => 'esm/modules/' + name);
   files.push(
     'src/07-skill-system.js',

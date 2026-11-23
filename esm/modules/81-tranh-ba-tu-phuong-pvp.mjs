@@ -79,7 +79,7 @@ export function initialize(){
   try{old?.stop?.('reload');}catch(_){}
   const actor=String(W.__KVPV_OWN_ACTOR_ID||'');
   // 16ms is past the native cooldown/100ms ask gate; 1ms only burns CPU.
-  const C={pollMs:1000,mapId:null,enabled:true,moveGapMs:80,stopDistance:180,maxChaseDistance:2000,visualSpeed:99999};
+  const C={pollMs:16,mapId:null,enabled:true,moveGapMs:80,stopDistance:180,maxChaseDistance:2000,visualSpeed:99999};
    const S={timer:null,casts:0,th:0,basic:0,transform:0,blocked:0,reason:'map_not_calibrated',error:'',lastSkill:null,readyTH:0,readyBasic:0,moves:0,lastMoveAt:0,visualScaled:0,visualUnavailable:0};
   const MOVE={obj:null,base:null,applied:null,factor:99};
   const prop=__captureESMFunction((__esmLocal1=((r,k)=>r?.property?.get?.(k))),"prop");

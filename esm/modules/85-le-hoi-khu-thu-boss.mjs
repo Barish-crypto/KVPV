@@ -104,9 +104,9 @@ __esmLocal13=calibrateHere;
 function stop(reason='stopped'){S.enabled=false;releaseGuard();const clear=__getKVPV5()?.timers?.clearInterval??W.clearInterval;if(S.timer!=null&&typeof clear==='function')clear(S.timer);S.timer=null;S.reason=reason;}
 __esmLocal14=stop;
 
-function start(){S.enabled=true;const schedule=__getKVPV5()?.timers?.setInterval??W.setInterval;if(S.timer===null&&typeof schedule==='function')S.timer=schedule(tick,1000);S.reason=S.mapId===null?'requires_event_map_calibration':'started';return status();}
+function start(){S.enabled=true;const schedule=__getKVPV5()?.timers?.setInterval??W.setInterval;if(S.timer===null&&typeof schedule==='function')S.timer=schedule(tick,16);S.reason=S.mapId===null?'requires_event_map_calibration':'started';return status();}
 
-function status(){return {enabled:S.enabled,calibratedMap:S.mapId,sceneType:S.sceneType,inside:inside(),skill:'skill_thuong_and_tuyet_hoc',goal:310,pollMs:1000,casts:S.casts,moves:S.moves,distance:S.distance,reason:S.reason,error:S.error,filteredNon8001:S.filtered,nativeCooldown:false,allowKNB:false};}
+function status(){return {enabled:S.enabled,calibratedMap:S.mapId,sceneType:S.sceneType,inside:inside(),skill:'skill_thuong_and_tuyet_hoc',goal:310,pollMs:16,casts:S.casts,moves:S.moves,distance:S.distance,reason:S.reason,error:S.error,filteredNon8001:S.filtered,nativeCooldown:false,allowKNB:false};}
 __esmLocal15=status;
 
 W[KEY]=Object.freeze({calibrateHere,status,tick,start,stop});

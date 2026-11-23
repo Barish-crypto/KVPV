@@ -42,25 +42,25 @@ function installGlobals() {
   return w;
 }
 
-test('shared ask gap defaults to 1000ms and remains user-configurable', () => {
+test('shared ask gap defaults to 10ms and remains user-configurable', () => {
   const w = installGlobals();
   initPacing();
   const pacing = w.KVPV_SKILL_PACING.create();
-  assert.equal(w.KVPV_ASK_GAP_MS, 1000);
-  assert.equal(pacing.status().askGapMs, 1000);
+  assert.equal(w.KVPV_ASK_GAP_MS, 10);
+  assert.equal(pacing.status().askGapMs, 10);
   w.KVPV_ASK_GAP_MS = 100;
   assert.equal(pacing.status().askGapMs, 100, 'console override must be visible in status');
-  w.KVPV_ASK_GAP_MS = 1000;
+  w.KVPV_ASK_GAP_MS = 10;
 });
 
-test('TH300 sweep and combo status report the 1000ms ask gap with a 1000ms scan', () => {
+test('TH300 sweep and combo status report the 10ms ask gap with a 10ms scan', () => {
   const w = installGlobals();
   initPacing();
   initRange();
-  assert.equal(w.KVPV_COMBO_POLICY.status().askGapMs, 1000);
+  assert.equal(w.KVPV_COMBO_POLICY.status().askGapMs, 10);
   const source = read('esm/modules/08-range-evidence.mjs');
-  assert.match(source, /scanMs:1000,/);
-  assert.match(source, /const askGap=\(\)=>\{const n=Number\(W\.KVPV_ASK_GAP_MS\?\?1000\)/);
+  assert.match(source, /scanMs:10,/);
+  assert.match(source, /const askGap=\(\)=>\{const n=Number\(W\.KVPV_ASK_GAP_MS\?\?10\)/);
   assert.match(source, /<askGap\(\)/);
   assert.doesNotMatch(source, /KVPV_PLAYER_ASK_AT\?\?-Infinity\)<100/);
 });
@@ -78,13 +78,13 @@ test('every canonical ask gate uses the shared gap, not a hardcoded 100ms', () =
     assert.doesNotMatch(source, /ask_gap_100/, `${file} still reports the old reason`);
   }
   const engine = read('esm/modules/09-combat-engine.mjs');
-  assert.match(engine, /timerMs:1000/);
-  assert.match(engine, /return 1000;/);
+  assert.match(engine, /timerMs:10/);
+  assert.match(engine, /return fastPollReasons\.has\(S\.reason\)\?4:targetPollReasons\.has\(S\.reason\)\?4:10/);
   const outside = read('esm/modules/12-basic-outside.mjs');
-  assert.match(outside, /castGap=__captureESMFunction\(\(__esmLocal12=\(\(\)=>\{const n=Number\(W\.KVPV_ASK_GAP_MS\?\?1000\)/);
+  assert.match(outside, /castGap=__captureESMFunction\(\(__esmLocal12=\(\(\)=>\{const n=Number\(W\.KVPV_ASK_GAP_MS\?\?10\)/);
   const autoTq = read('esm/modules/11-auto-tianquan.mjs');
-  assert.match(autoTq, /setScanInterval\?\.\(1000\)/);
-  assert.match(autoTq, /setClientPace\?\.\(1000\)/);
+  assert.match(autoTq, /setScanInterval\?\.\(10\)/);
+  assert.match(autoTq, /setClientPace\?\.\(10\)/);
   assert.match(autoTq, /setTianQuanFiveBasics\?\.\(true,0\)/);
 });
 
