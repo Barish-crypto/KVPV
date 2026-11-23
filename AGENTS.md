@@ -115,6 +115,7 @@ This setup enables automated updates where code changes pushed to GitHub are aut
 
 - `KVPV_ASK_GAP_MS` defaults to 10 ms and the skill-use controllers use millisecond cadence for quick casting; `08-range-evidence` tries up to 5 ready basic candidates per ask; non-skill idle/utility polls stay on a one-second floor
 - Far-ring tower profiles `16-phu-van-th.mjs`, `17-linh-lung-th.mjs` and `11-auto-tianquan.mjs` share the Phu Van-style TH300 config: scan 1 ms, basic animation 99, interleaved 310, burst off. Only the owner/gating differs (Linh Lung climber, Tian Quan desktop control)
+- Legacy `KVPV_TH300_RESTORE` and `KVPV_TQ_BASIC_FORCE` are disabled no-op APIs. Do not re-enable their activate/force paths: they override the shared far-ring config with basic-only, TH-off and client speed 1
 - `KVPV_COMBAT_VISUAL` defaults to unlimited speed with the finite 1e9 engine cap for combat effect tweens, but the character's own `attack*`, `skill_*` and `技能攻击` actions are excluded and play at native speed so the model does not snap/freeze between casts. Use `configure({unlimited:false})` from the console to cap effects at 99. The visual governor samples every 100 ms and widens the shared ask gap under effect pressure; `auto-daily-main` stays on the one-second floor.
 - The shared PvE sweep never arms `strictChain`: it resets the chain for every auto cast so Tuyệt Học also fires continuously. Direct PvP callers still use `KVPV_SKILL_CAST_VERIFY.chainArm()` before dispatch
 - The system uses native game client features for combat instead of external skill selection
