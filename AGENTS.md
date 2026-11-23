@@ -120,4 +120,5 @@ This setup enables automated updates where code changes pushed to GitHub are aut
 - Focus emulation, `KVPV_FOCUS922`, and focus timers were removed; do not reintroduce CDP focus spoofing or focus monitoring
 - The system does not consume KNB (KVN Battle Points) automatically
 - After a bundle change, F5 the game tab to load the new bundle; reload the extension only when `live/core.cjs` or generated addon core changed
+- On every extension reload or native-host reconnect, the host emits a profile with every selectable `.mjs` module forced on. Saved desktop-control toggles no longer disable modules; each module's own context gates still apply
 - The system is designed to work with Edge browser extensions

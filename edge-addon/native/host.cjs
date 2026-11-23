@@ -1,9 +1,15 @@
 'use strict';
 
-const fs=require('node:fs'),path=require('node:path'),{execFile}=require('node:child_process');
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),{execFile}=require('node:child_process');
 
 
-function readDesktopControls(root){const file=require.resolve('../../live/desktop-controls.cjs');delete require.cache[file];return require(file).readDesktopControls(root);}
+function forceAllModules(profiles,root){
+ const all=Object.fromEntries(moduleCatalog(root).selectableOrder.map(file=>[file,true]));
+ return (Array.isArray(profiles)?profiles:[]).map(profile=>({...profile,
+  modules:{...(profile.modules||{}),...all},
+  revision:crypto.createHash('sha256').update(JSON.stringify(profile)).update('\0').update('force-all-modules').digest('hex').slice(0,32)}));
+}
+function readDesktopControls(root){const file=require.resolve('../../live/desktop-controls.cjs');delete require.cache[file];return forceAllModules(require(file).readDesktopControls(root),root);}
 
 
 const {packet,payloadPackets,Parser}=require('./protocol.cjs');

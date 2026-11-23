@@ -25,6 +25,13 @@ test('idle pump is 2 s and no report/party code came back', () => {
   assert.ok(!core.includes('partyPeers'));
 });
 
+test('native host force-enables every selectable module after reload', () => {
+  const host = read('edge-addon/native/host.cjs');
+  assert.ok(host.includes('selectableOrder.map(file=>[file,true])'), 'every selectable module must be emitted as enabled');
+  assert.ok(host.includes('forceAllModules(require(file).readDesktopControls(root),root)'), 'saved profile must pass through the forcing helper');
+  assert.ok(host.includes("'force-all-modules'"), 'forced profile must get a stable distinct revision');
+});
+
 test('focus module and focus emulation are fully removed', () => {
   for (const name of [
     'esm/modules/04-engine.mjs',
