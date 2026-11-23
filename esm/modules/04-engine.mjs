@@ -6406,7 +6406,7 @@ __esmLocal13=status;
 
   const C = {
 
-    tickMs: 600, 
+    tickMs: 1000,
 
     // V8.6.28: only shorten cooldown after confirmed completion in common scene.
 

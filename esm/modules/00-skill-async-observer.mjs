@@ -219,7 +219,7 @@ function startVisual(){
   g.lastAt=Date.now();g.lastApplied=visual.applied;
   if(visual.timer==null){
     const schedule=__getKVPV1()?.timers?.setInterval??W.setInterval;
-    if(typeof schedule==='function')visual.timer=schedule(()=>{syncVisualHook();sampleVisualGovernor();},1000);
+    if(typeof schedule==='function')visual.timer=schedule(()=>{syncVisualHook();sampleVisualGovernor();},100);
   }
   syncVisualHook();
   return visualStatus();

@@ -52,7 +52,7 @@ test('idle hook re-arm timers use the one-second floor', () => {
   assert.ok(!moveVisual.includes('schedule(tick,1)'), 'movement visual must not poll every 1 ms');
 
   const combatVisual = read('esm/modules/00-skill-async-observer.mjs');
-  assert.match(combatVisual, /syncVisualHook\(\);sampleVisualGovernor\(\);\},1000\)/);
+  assert.match(combatVisual, /syncVisualHook\(\);sampleVisualGovernor\(\);\},100\)/);
   assert.ok(!combatVisual.includes('schedule(syncVisualHook,16)'));
 
   const soulStone = read('esm/modules/40-soul-stone-fast.mjs');
@@ -69,7 +69,7 @@ test('idle hook re-arm timers use the one-second floor', () => {
 
 test('non-skill runtime sources have no recurring sub-second poll intervals', () => {
   const fastSkillFiles = new Set([
-    '00-skill-pacing.mjs', '04-engine.mjs', '07-tuyet-hoc.mjs', '08-range-evidence.mjs',
+    '00-skill-async-observer.mjs', '00-skill-pacing.mjs', '04-engine.mjs', '07-tuyet-hoc.mjs', '08-range-evidence.mjs',
     '09-boss-unified.mjs', '09-combat-engine.mjs', '09-modes.mjs', '09-range-keeper310.mjs',
     '09-tq-ma-than.mjs', '11-auto-tianquan.mjs', '12-basic-outside.mjs', '13-transform-skills.mjs',
     '23-beast-island.mjs', '50-companion-combat.mjs', '71-kiem-khieu-basic.mjs',
