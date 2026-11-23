@@ -1,12 +1,12 @@
 {
   "version": "1.0.0",
-  "buildId": "012af85d9776",
+  "buildId": "f6be0f902c22",
   "file": "KVPV_V1_FULL.js",
-  "sha256": "b660423bbd74e68f9b1454e4e9324599f52eb698a19238d83c82add5de4bdb9d",
+  "sha256": "d2b6aca06c2908e8ba67acf61677f68ab2f38e0bb5d68ac7fa21b8ab09c6fb44",
   "extension": {
     "file": "KVPV_V1_ESM.js",
-    "buildId": "8f7c494ec7a0",
-    "sha256": "1aad556465f0b56547b0d8d501ada970a5d20a711480ca3e821ba4e672078a57"
+    "buildId": "dd045989f160",
+    "sha256": "44b72b056a9f3bccde32d1c86e433055e3293e4f2fbe1be5478bbfad98150c13"
   },
   "rustCore": {
     "abi": 1,
@@ -84,7 +84,6 @@
     "36-fast-actions.js",
     "37-reborn-goals.js",
     "38-reborn-executors.js",
-    "39-executor-report.js",
     "40-soul-stone-fast.js",
     "41-season-rewards.js",
     "42-world-eye.js",
@@ -141,7 +140,8 @@
     "88-lilian-team-rewards.js",
     "89-free-daily-sign.js",
     "99-manual-entry.js",
-    "99-z-pb-boss-daily.js"
+    "99-z-pb-boss-daily.js",
+    "90-self-invincibility.js"
   ],
   "consolidatedSources": [],
   "embeddedModules": [
@@ -163,7 +163,6 @@
     "08-range-evidence.js",
     "32-xa-menh-lv2-cd0.js",
     "32-combat-stall.js",
-    "39-executor-report.js",
     "43-context-brain.js",
     "99-z-pb-boss-daily.js",
     "07-tuyet-hoc.js",
@@ -173,7 +172,8 @@
     "36-fast-actions.js",
     "72-desktop-control.js",
     "73-frame-click.js",
-    "99-manual-entry.js"
+    "99-manual-entry.js",
+    "90-self-invincibility.js"
   ],
   "liveModules": [
     "00-boss-recovery.js",
@@ -200,7 +200,6 @@
     "08-range-evidence.js",
     "32-xa-menh-lv2-cd0.js",
     "32-combat-stall.js",
-    "39-executor-report.js",
     "42-world-eye.js",
     "43-context-brain.js",
     "45-monster-plate.js",
@@ -300,6 +299,7 @@
     "77-strongest-team-pvp.js",
     "78-tula-pvp.js",
     "80-tienma-quyetchien-pvp.js",
-    "81-tranh-ba-tu-phuong-pvp.js"
+    "81-tranh-ba-tu-phuong-pvp.js",
+    "90-self-invincibility.js"
   ]
 }

@@ -57,6 +57,13 @@ function tick(){if(!S.enabled||!owned())return;
   if(Date.now()<S.nextRetry){S.reason='entry_backoff';return;}
   const event=calendar()?.active?.find(__captureESMFunction((__esmLocal6=(e=>e?.key==='diet_tho_hao')),""));
   if(!event){S.reason='waiting_event_calendar';return;}
+  // 62-event-priority owns the verified diet_tho_hao entry RPC. When it is
+  // reserving or already retrying this event, defer instead of sending a
+  // second rqEtScene from this module's independent state machine.
+  const entryOwner=W.KVPV_EVENT_PRIORITY?.status?.();
+  if(entryOwner?.hold?.key==='diet_tho_hao'||entryOwner?.eventEntry?.key==='diet_tho_hao'){
+    S.reason='event_priority_entry_owner';return;
+  }
   const state=Number(W._Ba?._$d?._oet?.ins?.state);
   if(state!==1){S.reason='waiting_native_open_state';return;}
   if(__getKVPV2()?.manual===true||W._Ba?._rJ?._O$?.ins?.isDead===true||W.document?.hidden===true||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){S.reason='paused';return;}

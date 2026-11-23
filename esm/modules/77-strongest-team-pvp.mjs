@@ -1,6 +1,6 @@
 /* ===== KVPV SRC =====
  * Chiến đội PvP, đánh người trong scene đã vào.
- * Ưu tiên cast gốc và né tuyệt học của địch đang chọn. Không dùng bộ skill map thường PvE và không dùng sàn hỏi 100 ms của PvE.
+ * Ưu tiên cast gốc và né tuyệt học của địch đang chọn. Không dùng bộ skill map thường PvE và không dùng sàn hỏi chung của PvE.
  * Vào map tổ đội nằm ở src/16-strongest-team.js. Chưa có RPC vào đã kiểm thì không tự vào từ đoạn này.
  */
 import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_ENTRY_POLICY as __getKVPV1,getKVPV_HITRUN1 as __getKVPV2,getKVPV_PVP_LUOFENG as __getKVPV3,getKVPV_STRONGEST_TEAM as __getKVPV4,getKVPV_TH300 as __getKVPV5,getKVPV_TRANSFORM10 as __getKVPV6,getKVPV_V1 as __getKVPV7} from '../api.mjs';
@@ -79,7 +79,7 @@ const component=__captureESMFunction((__esmLocal4=((role,key)=>types()[key]?role
 const me=__captureESMFunction((__esmLocal5=(()=>W._C?._Ba?.instance?.getRole?.(Number(actor))??null)),"me");
 const owned=__captureESMFunction((__esmLocal6=(()=>!!actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
 const transformSkill=__captureESMFunction((__esmLocal7=(id=>__getKVPV6()?.transformed?.()===true&&__getKVPV6()?.has?.(Number(id))===true)),"transformSkill");
-function castSkill(combat,id){if(transformSkill(id))return __callKVPV0(combat,id);return combat.combat(id);}
+function castSkill(combat,id){if(transformSkill(id))return __callKVPV0(combat,id);if(W.KVPV_SKILL_CAST_VERIFY?.cast)return W.KVPV_SKILL_CAST_VERIFY.cast(id,combat?.target,combat,'77-strongest-team-pvp');return combat.combat(id);}
 __esmLocal8=castSkill;
 
 const inEvent=__captureESMFunction((__esmLocal9=(()=>{
@@ -119,7 +119,7 @@ const readySkills=__captureESMFunction((__esmLocal14=((selector,at)=>{
              ...(Array.isArray(selector?._wet)?selector._wet:[])];
  return rows.filter(__captureESMFunction((__esmLocal15=(row=>{
   const k=Number(row?.[0]),until=Number(row?.[1]);
-   return Number.isSafeInteger(k)&&(k>=1001&&k<=1008||k>=8001&&k<=8005||transformSkill(k))&&
+   return Number.isSafeInteger(k)&&(W.KVPV_SKILL_CATALOG?.isCombo?.(k)===true||transformSkill(k))&&
          Number.isFinite(until)&&until<at;
  })),""));
 })),"readySkills");
@@ -144,6 +144,7 @@ function tick(){
  if(__getKVPV0()?.priority?.()===true||
     __getKVPV5()?.status?.(false)?.running===true||
     __getKVPV2()?.status?.(false)?.running===true){S.reason='foreign_combat_owner';return;}
+ if(W.KVPV_SKILL_CAST_VERIFY?.chainGate?.()===true){S.reason='strict_chain_wait';return;}
  if(C.nativeAttack&&W.KVPV?.core?.scene?.combat?.claim?.('77-strongest-team-pvp',100)!==true){S.reason='combat_dispatch_wait';return;}
  if(typeof combat?.combat!=='function'||typeof combat?.isCooldown!=='function'||
     typeof combat?.isValidTarget!=='function'||typeof combat?.isValidRange!=='function'||
@@ -152,19 +153,22 @@ function tick(){
    S.blocked++;S.reason='native_cooldown_target_or_range';return;
  }
  const now=Date.now(),rows=readySkills(selector,now);
- // Native selectors decide within the ready group, TH before basic. Never forge a ready timestamp.
+ W.KVPV_COMBO_POLICY?.captureRows?.(selector);
+ // Native selectors decide within the ready group; TH is withheld unless the shared rare-TH policy allows it.
   const transformed=rows.filter(__captureESMFunction((__esmLocal17=(r=>transformSkill(r[0]))),""));
-  const th=rows.filter(__captureESMFunction((__esmLocal18=(r=>Number(r[0])>=1001&&Number(r[0])<=1008)),""));
-  const basic=rows.filter(__captureESMFunction((__esmLocal19=(r=>Number(r[0])>=8001&&Number(r[0])<=8005)),""));
-  const pool=transformed.length?transformed:th.length?th:basic;
+  const th=rows.filter(__captureESMFunction((__esmLocal18=(r=>W.KVPV_SKILL_CATALOG?.isActive?.(r[0])===true)),""));
+  const basic=rows.filter(__captureESMFunction((__esmLocal19=(r=>W.KVPV_SKILL_CATALOG?.isBasic?.(r[0])===true)),""));
+  const thAllowed=W.KVPV_TH_POLICY?.allow?.(now)===true;
+  const pool=transformed.length?transformed:(thAllowed&&th.length?th:basic.length?basic:th);
  if(!pool.length){S.reason='no_native_ready_skills';return;}
  const skill=Number(selector._f7t(pool,[],1));
  if(!Number.isSafeInteger(skill)||!pool.some(__captureESMFunction((__esmLocal20=(r=>Number(r[0])===skill)),""))){S.reason='selector_rejected';return;}
  if(!inEvent()||!enemyValid(combat.target)||combat.target!==target){S.reason='event_target_changed';return;}
-  castSkill(combat,skill);
+ if(W.KVPV_SKILL_CAST_VERIFY?.chainArm?.(skill)===false){S.reason='strict_chain_wait';return;}
+ castSkill(combat,skill);
  S.casts++;S.lastCastAt=now;S.lastSkill=skill;
   if(transformSkill(skill)){S.transformCasts++;S.reason='native_transform_skill_cast';}
-  else if(skill>=1001&&skill<=1008){S.thCasts++;S.reason='native_tian_quan_cast';}
+  else if(W.KVPV_SKILL_CATALOG?.isActive?.(skill)===true){S.thCasts++;S.reason='native_active_cast';}
   else{S.basicCasts++;S.reason='native_basic_cast';}
 }
 __esmLocal16=tick;

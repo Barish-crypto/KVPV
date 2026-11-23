@@ -87,7 +87,7 @@ export function initialize(){
 const W=window,KEY='KVPV_TIENMA_PVP',old=W[KEY];
 try{old?.stop?.('reload');}catch(e){__getKVPV6()?.diagnostics?.record?.(e);}
 const actor=String(W.__KVPV_OWN_ACTOR_ID||'');
-const C=Object.freeze({skills:[8001,8002,8003,8004,8005],tuyetHoc:[1001,1002,1003,1004,1005,1006,1007,1008],
+const C=Object.freeze({skills:(W.KVPV_SKILL_CATALOG?.basicIds??[8001,8002,8003,8004,8005,8007,8008,8009,8006]).slice(),tuyetHoc:(W.KVPV_SKILL_CATALOG?.activeIds??[1001,1002,1003,1004,1005,1006,1007,1008]).slice(),
  hpRetreat:0.10,hpResume:0.15,distance:600,fleeBelow:580,step:260,
  pollMs:150,idleMs:800,moveGapMs:450,maxScan:300,moveFactor:5});
 const S={enabled:false,timer:null,timerMs:null,retreat:false,casts:0,moves:0,blocked:0,
@@ -95,7 +95,7 @@ const S={enabled:false,timer:null,timerMs:null,retreat:false,casts:0,moves:0,blo
  thCasts:0,basicCasts:0,moveBase:null,moveApplied:null,reason:'off',lastError:''};
 const MOVE={obj:null,base:null,applied:null};
 const transformSkill=__captureESMFunction((__esmLocal1=(id=>__getKVPV5()?.transformed?.()===true&&__getKVPV5()?.has?.(Number(id))===true)),"transformSkill");
-function castSkill(combat,id){if(transformSkill(id))return __callKVPV0(combat,id);return combat.combat(id);}
+function castSkill(combat,id){if(transformSkill(id))return __callKVPV0(combat,id);if(W.KVPV_SKILL_CAST_VERIFY?.cast)return W.KVPV_SKILL_CAST_VERIFY.cast(id,combat?.target,combat,'80-tienma');return combat.combat(id);}
 __esmLocal2=castSkill;
 
 const prop=__captureESMFunction((__esmLocal3=((r,k)=>r?.property?.get?.(k))),"prop");
@@ -203,15 +203,18 @@ function attack(self,combat,selector,selected){
  if(combat.isCooldown()!==false||combat.isValidTarget()!==true||combat.isValidRange()!==true){
   S.blocked++;S.reason='native_cooldown_target_or_range';return;
  }
+ if(W.KVPV_SKILL_CAST_VERIFY?.chainGate?.()===true){S.reason='strict_chain_wait';return;}
  const now=Date.now(),rows=[
   ...(Array.isArray(selector?._rtt)?selector._rtt:[]),
   ...(Array.isArray(selector?._wet)?selector._wet:[])
   ].filter(__captureESMFunction((__esmLocal22=(r=>(C.tuyetHoc.includes(Number(r?.[0]))||C.skills.includes(Number(r?.[0]))||transformSkill(r?.[0]))&&Number.isFinite(Number(r?.[1]))&&Number(r[1])<now)),""));
-  const transformed=rows.filter(__captureESMFunction((__esmLocal23=(r=>transformSkill(r[0]))),"")),th=rows.filter(__captureESMFunction((__esmLocal24=(r=>C.tuyetHoc.includes(Number(r[0])))),"")),basic=rows.filter(__captureESMFunction((__esmLocal25=(r=>C.skills.includes(Number(r[0])))),"")),pool=transformed.length?transformed:th.length?th:basic;
+ W.KVPV_COMBO_POLICY?.captureRows?.(selector);
+  const transformed=rows.filter(__captureESMFunction((__esmLocal23=(r=>transformSkill(r[0]))),"")),th=rows.filter(__captureESMFunction((__esmLocal24=(r=>C.tuyetHoc.includes(Number(r[0])))),"")),basic=rows.filter(__captureESMFunction((__esmLocal25=(r=>C.skills.includes(Number(r[0])))),"")),thAllowed=W.KVPV_TH_POLICY?.allow?.(now)===true,pool=transformed.length?transformed:(thAllowed&&th.length?th:basic.length?basic:th);
  if(!pool.length){S.reason='no_native_ready_tian_quan_skills';return;}
  const picked=Number(selector._f7t(pool,[],1));
  if(!pool.some(__captureESMFunction((__esmLocal26=(r=>Number(r[0])===picked)),""))){S.reason='native_selector_rejected';return;}
  if(!inside()||!enemy(combat.target,self)||combat.target!==selected)return;
+ if(W.KVPV_SKILL_CAST_VERIFY?.chainArm?.(picked)===false){S.reason='strict_chain_wait';return;}
   castSkill(combat,picked);
  S.casts++;S.lastCast=now;S.lastSkill=picked;
   if(transformSkill(picked)){S.transformCasts=(S.transformCasts||0)+1;S.reason='native_transform_skill_cast';}
@@ -264,7 +267,7 @@ __esmLocal29=schedule;
 
 function status(){
  const self=me(),hp=prop(self,'hp');
- return {enabled:S.enabled,inside:inside(),map:map(),actor,skills:[...C.tuyetHoc,...C.skills,...(__getKVPV5()?.skills?.().map(__captureESMFunction((__esmLocal31=(x=>x.id)),""))||[])],combo:'native transformed skills, Tuyet Hoc, then basics',
+ return {enabled:S.enabled,inside:inside(),map:map(),actor,skills:[...C.skills,...C.tuyetHoc,...(__getKVPV5()?.skills?.().map(__captureESMFunction((__esmLocal31=(x=>x.id)),""))||[])],combo:'native transformed skills, basics first, Tuyet Hoc only when rare-TH policy allows',
   hpPercent:Array.isArray(hp)&&Number(hp[1])>0?Number((100*hp[0]/hp[1]).toFixed(1)):null,
   retreat:S.retreat,enemyId:S.enemyId,lastSkill:S.lastSkill,transformCasts:S.transformCasts||0,thCasts:S.thCasts,basicCasts:S.basicCasts,moveSpeed:{factor:C.moveFactor,active:!!MOVE.obj,base:S.moveBase,applied:S.moveApplied},nearestEnemyDistance:S.nearDistance,
   targetDistance:C.distance,casts:S.casts,moves:S.moves,blocked:S.blocked,

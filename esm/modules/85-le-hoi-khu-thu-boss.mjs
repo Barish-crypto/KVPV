@@ -1,6 +1,6 @@
 /* ===== KVPV SRC =====
  * Lễ hội khu thú, đánh boss đã canh đúng map.
- * Dùng bộ skill chung 100 ms. Không áp số tầm của map khác. Không vào map khi sự kiện chưa mở theo lịch đã kiểm.
+ * Dùng bộ skill chung với sàn hỏi KVPV_ASK_GAP_MS. Không áp số tầm của map khác. Không vào map khi sự kiện chưa mở theo lịch đã kiểm.
  */
 import {getKVPV_ENTRY_POLICY as __getKVPV0,getKVPV_EVENT_PRIORITY as __getKVPV1,getKVPV_HITRUN1 as __getKVPV2,getKVPV_TH300 as __getKVPV3,getKVPV_TRANH_BA_TU_PHUONG as __getKVPV4,getKVPV_V1 as __getKVPV5} from '../api.mjs';
 function __captureESMFunction(fn,name){
@@ -56,7 +56,7 @@ const excluded=__captureESMFunction((__esmLocal6=(()=>__getKVPV4()?.status?.()?.
 function releaseGuard(){const g=G;if(!g.combat)return;try{if(g.combat.combat===g.wrapper){if(g.descriptor)Object.defineProperty(g.combat,'combat',g.descriptor);else delete g.combat.combat;}}catch(e){S.error=String(e?.message??e);}G.combat=G.wrapper=G.descriptor=null;}
 __esmLocal7=releaseGuard;
 
-function installGuard(c){if(G.combat===c&&c?.combat===G.wrapper)return true;releaseGuard();if(typeof c?.combat!=='function')return false;const original=c.combat,descriptor=Object.getOwnPropertyDescriptor(c,'combat');if(descriptor?.configurable===false&&descriptor.writable!==true)return false;const wrapper=__captureESMFunction((__esmLocal9=(function(skill,...args){const n=Number(skill);if(S.enabled&&own()&&inside()&&!((n>=8001&&n<=8005)||(n>=1001&&n<=1008)||W.KVPV_FORM_SKILL?.(n)===true)){S.filtered++;return;}return original.call(this,skill,...args);})),"wrapper");try{Object.defineProperty(c,'combat',{configurable:descriptor?.configurable??true,writable:descriptor?.writable??true,enumerable:descriptor?.enumerable??false,value:wrapper});G.combat=c;G.wrapper=wrapper;G.descriptor=descriptor;return true;}catch(e){S.error=String(e?.message??e);return false;}}
+function installGuard(c){if(G.combat===c&&c?.combat===G.wrapper)return true;releaseGuard();if(typeof c?.combat!=='function')return false;const original=c.combat,descriptor=Object.getOwnPropertyDescriptor(c,'combat');if(descriptor?.configurable===false&&descriptor.writable!==true)return false;const wrapper=__captureESMFunction((__esmLocal9=(function(skill,...args){const n=Number(skill);if(S.enabled&&own()&&inside()&&!((n>=8001&&n<=8006)||(n>=1001&&n<=1008)||W.KVPV_FORM_SKILL?.(n)===true)){S.filtered++;return;}return original.call(this,skill,...args);})),"wrapper");try{Object.defineProperty(c,'combat',{configurable:descriptor?.configurable??true,writable:descriptor?.writable??true,enumerable:descriptor?.enumerable??false,value:wrapper});G.combat=c;G.wrapper=wrapper;G.descriptor=descriptor;return true;}catch(e){S.error=String(e?.message??e);return false;}}
 __esmLocal8=installGuard;
 
 const inside=__captureESMFunction((__esmLocal10=(()=>own()&&S.mapId>0&&map()===S.mapId&&type()===S.sceneType&&
@@ -79,17 +79,19 @@ function tick(){try{
  if(!installGuard(combat)){S.reason='combat_guard_unavailable';return;}
  const a=pos(role),b=pos(target);if(!a||!b){S.reason='waiting_positions';return;}
  const d=Math.hypot(a.x-b.x,a.y-b.y);S.distance=Math.round(d*100)/100;
+ // Hand movement to the orbit so the character circles the ring while casting.
+ if(W.KVPV_MOVE_ATTACK?.status?.()?.owner!==true)W.KVPV_MOVE_ATTACK?.owner?.(true,310);
  if(Math.abs(d-310)>5){
-  if(d>1&&typeof mover?.moveTo==='function'&&Date.now()-S.lastMove>=800&&mover.running?.()!==true){
+  if(W.KVPV_MOVE_ATTACK?.orbitActive?.()!==true&&d>1&&typeof mover?.moveTo==='function'&&Date.now()-S.lastMove>=800&&mover.running?.()!==true){
    mover.moveTo(b.x+(a.x-b.x)*310/d,b.y+(a.y-b.y)*310/d);S.moves++;S.lastMove=Date.now();
   }
-  S.reason='moving_to_310';return;
+  S.reason=W.KVPV_MOVE_ATTACK?.orbitActive?.()===true?'move_attack_orbit_owner':'moving_to_310';return;
  }
  if(combat?.isValidTarget?.()!==true||combat?.isValidRange?.()!==true){S.reason='native_range_invalid';return;}
  if(typeof selector?._f7t!=='function'||typeof combat?.combat!=='function'){S.reason='waiting_ready_skill_thuong_or_tuyet_hoc';return;}
  const skill=Number(W.KVPV_MAP_SKILL_SWEEP?.(selector,S.sweep)??-1);
  if(skill<=0||W.KVPV_MAP_SKILL_SWEEP_COMMIT?.(S.sweep,skill)!==true||combat.target!==target||!inside()){S.reason='selector_changed';return;}
- combat.combat(skill);W.KVPV_GAP_SKILL_RETREAT?.(role,target,skill);S.casts++;S.lastCastAt=Date.now();S.reason='cast_'+skill;
+ if(W.KVPV_SKILL_CAST_VERIFY?.cast)W.KVPV_SKILL_CAST_VERIFY.cast(skill,target,combat,'85-le-hoi');else combat.combat(skill);W.KVPV_GAP_SKILL_RETREAT?.(role,target,skill);S.casts++;S.lastCastAt=Date.now();S.reason='cast_'+skill;
  }catch(e){S.error=String(e?.message??e);S.reason='error';}}
 __esmLocal11=tick;
 

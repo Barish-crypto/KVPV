@@ -35,6 +35,7 @@ const meanings={
   setBossLevel:'đổi lựa chọn cấp boss cho nhân vật hiện tại',getItem:'đọc giá trị đã lưu',setItem:'ghi giá trị vào bộ lưu trữ',
   setBasicOnly:'bật/tắt chế độ nhân vật chỉ dùng đòn tay 8001 trong Thiên Quan, Linh Lung, Phù Văn và Tru Tiên',
   setBasicAnimationSpeed:'đặt hệ số phát hoạt ảnh 8001 phía client; không phải hệ số sát thương server',
+  KVPV_COMBAT_VISUAL:'điều khiển hệ số hoạt ảnh chiến đấu toàn cục phía client, mặc định vô hạn (cap 1e9); chỉ đổi timeScale của clip, không đổi hồi chiêu/sát thương server',
   setBasicPace:'đặt khoảng chờ thêm phía client cho đòn tay; 0 nghĩa là không thêm thời gian chờ',
   setClientPace:'đặt khoảng chờ thêm chung giữa các lần thử tung chiêu phía client',
   setInterleaved:'bật/tắt bộ chọn xen đòn thường và đặt khoảng cách mục tiêu',

@@ -48,7 +48,23 @@ export function initialize(){
 
   const W=window,old=__getKVPV6(),carry=old?._handoff?.();old?.stop?.('reload');
 
-  if(__getKVPV5()?.ownsProgression?.())return;
+  // When the red-dot module owns progression this scanner deliberately does
+  // nothing. It must still publish an API: a bare `return` left
+  // KVPV_SOUL_STONE_FAST undefined, so the desktop-control apply loop kept the
+  // module in "waiting_module_api" forever and the dashboard reported the whole
+  // profile as not applied. The idle stub keeps the module visible and
+  // stoppable without ever upgrading anything, and `initialize()` re-checks
+  // ownership the next time the profile is re-applied.
+  if(__getKVPV5()?.ownsProgression?.()){
+    const idle=Object.freeze({
+      sync(){},
+      stop(){return idle.status();},
+      status(){return {enabled:false,pollMs:0,reason:'red_dot_owns_progression',requests:0,confirmed:0,pending:null,error:'',allowKNB:false,delegated:true};},
+      _handoff(){return {actor:String(W.__KVPV_OWN_ACTOR_ID||''),pending:null,saved:undefined,workerSaved:undefined,drained:false,requests:0,confirmed:0};}
+    });
+    W.KVPV_SOUL_STONE_FAST=idle;
+    return;
+  }
 
   const actor=String(W.__KVPV_OWN_ACTOR_ID||''),same=carry?.actor===actor;
 

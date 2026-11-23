@@ -50,7 +50,16 @@ export function initialize(){
 
  'use strict';const W=window,actor=String(W.__KVPV_OWN_ACTOR_ID||'');
 
- __getKVPV0()?.stop?.();if(actor!=='10228867268946')return;
+ // This capture session is bound to one account. On any other actor it must
+ // still publish an API: a bare `return` left KVPV_CRYSTAL_CAPTURE undefined,
+ // so the desktop-control apply loop reported the whole profile as
+ // "waiting_module_api" on every other character. The idle stub does nothing
+ // and sends nothing, but lets the profile resolve.
+ __getKVPV0()?.stop?.();if(actor!=='10228867268946'){
+  const idle=Object.freeze({status(){return {actor,active:false,until:0,hooks:[],map:null,records:[],errors:[],note:'capture session bound to another account; nothing attached'};},stop(){}});
+  W.KVPV_CRYSTAL_CAPTURE=idle;
+  return;
+ }
 
  const key='__KVPV_CRYSTAL_CAPTURE_20261024_SESSION2',S=W[key]??(W[key]={until:Date.now()+900000,records:[],errors:[]});
 

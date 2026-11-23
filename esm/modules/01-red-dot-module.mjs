@@ -33,6 +33,11 @@
  *   370-372 Cửu Tiêu Lệnh quà miễn phí, 321 cuối tuần, 257 điểm danh ngày, 259 quà online,
  *   57 Treo Máy Hằng Yêu getXiangyaoReward, 15/16/156 Luyện Khí, 119/195/850 dung luyện, 48/49 ghép,
  *   2 dùng đạo cụ an toàn, 46/159 Cổ Bảo, 682 Boss Ma Thần tầng cao nhất bằng thể lực miễn phí rồi giao đội cho 47-boss-team.
+ * Nhận thưởng miễn phí đã kiểm chứng từ client: 1052 Tháp Ma (TbEW), 256 Đăng nhập 7 ngày (TqKP),
+ *   875/908 Cây Tiền (Trwf/TmGG), 956/957/958 Hoạt động tuần (TMUT/TuNU/TafP), 899 Tháp Thiên (TuNm),
+ *   1492 quà cấp Lật Thẻ (TXhU), 1493 quà Parkour (TzbR), nhiệm vụ điểm sự kiện (Tznq),
+ *   320 quà mốc (Tmee), 288-296 quà loại hiện tại (Tqjm). Chỉ nhận khi state native báo claimable,
+ *   so sánh snapshot trước/sau để xác nhận server, hết giờ thì khóa cùng trạng thái, không mua/KNB.
  * 56-free-treasure.js không được gửi lượt quay. Đường UI cha/con nằm ở 44-red-navigator.js.
  */
 import { getKVPV_ADVENTURE as __getKVPV0, getKVPV_BOSS_TEAM as __getKVPV1, getKVPV_CONFIRM_POPUPS as __getKVPV2, getKVPV_DAILY as __getKVPV3, getKVPV_DAILY_TRIAL as __getKVPV4, getKVPV_ENTRY_POLICY as __getKVPV5, getKVPV_EVENT_PRIORITY as __getKVPV6, getKVPV_MAIN_SOLO as __getKVPV7, getKVPV_RED_DOT as __getKVPV8, getKVPV_RED_DOT_MODULE as __getKVPV9, getKVPV_RED_DOT_TASKS as __getKVPV10, getKVPV_RED_NAVIGATOR as __getKVPV11, getKVPV_TEAM_COORDINATOR as __getKVPV12, getKVPV_TIEN_TON_AUTO as __getKVPV13, getKVPV_V1 as __getKVPV14, getKVPV_V8 as __getKVPV15, getKVPV_V864 as __getKVPV16, getKVPV_V871 as __getKVPV17 } from '../api.mjs';
@@ -573,6 +578,35 @@ let __esmLocal510;
 let __esmLocal511;
 let __esmLocal512;
 let __esmLocal513;
+let __esmLocal514;
+let __esmLocal515;
+let __esmLocal516;
+let __esmLocal517;
+let __esmLocal518;
+let __esmLocal519;
+let __esmLocal520;
+let __esmLocal521;
+let __esmLocal522;
+let __esmLocal523;
+let __esmLocal524;
+let __esmLocal525;
+let __esmLocal526;
+let __esmLocal527;
+let __esmLocal528;
+let __esmLocal529;
+let __esmLocal530;
+let __esmLocal531;
+let __esmLocal532;
+let __esmLocal533;
+let __esmLocal534;
+let __esmLocal535;
+let __esmLocal536;
+let __esmLocal537;
+let __esmLocal538;
+let __esmLocal539;
+let __esmLocal540;
+let __esmLocal541;
+let __esmLocal542;
 export { __esmLocal0 as local_anonymous_1_1_0 };
 export { __esmLocal1 as local_anonymous_40_57_1 };
 export { __esmLocal2 as local_syncPluginMappings_2 };
@@ -1087,6 +1121,35 @@ export { __esmLocal510 as local_anonymous_3363_61_510 };
 export { __esmLocal511 as local_anonymous_3363_70_511 };
 export { __esmLocal512 as local_anonymous_3367_46_512 };
 export { __esmLocal513 as local_anonymous_3367_125_513 };
+export { __esmLocal514 as local_free_claim_names_514 };
+export { __esmLocal515 as local_festival_reds_515 };
+export { __esmLocal516 as local_free_claim_active_516 };
+export { __esmLocal517 as local_demon_tower_claim_517 };
+export { __esmLocal518 as local_login_7_day_row_518 };
+export { __esmLocal519 as local_login_7_day_claim_519 };
+export { __esmLocal520 as local_money_tree_level_520 };
+export { __esmLocal521 as local_money_tree_task_row_521 };
+export { __esmLocal522 as local_money_tree_task_522 };
+export { __esmLocal523 as local_week_award_523 };
+export { __esmLocal524 as local_week_big_row_524 };
+export { __esmLocal525 as local_week_big_525 };
+export { __esmLocal526 as local_week_daily_row_526 };
+export { __esmLocal527 as local_week_daily_527 };
+export { __esmLocal528 as local_sky_tower_row_528 };
+export { __esmLocal529 as local_sky_tower_task_529 };
+export { __esmLocal530 as local_sky_tower_claim_530 };
+export { __esmLocal531 as local_free_claim_pending_531 };
+export { __esmLocal532 as local_current_type_reds_532 };
+export { __esmLocal533 as local_festival_claim_533 };
+export { __esmLocal534 as local_pass_gift_level_534 };
+export { __esmLocal535 as local_pass_gift_claim_535 };
+export { __esmLocal536 as local_parkour_level_536 };
+export { __esmLocal537 as local_parkour_claim_537 };
+export { __esmLocal538 as local_node_reward_row_538 };
+export { __esmLocal539 as local_node_reward_claim_539 };
+export { __esmLocal540 as local_current_type_claim_540 };
+export { __esmLocal541 as local_xianfu_reward_row_541 };
+export { __esmLocal542 as local_xianfu_reward_item_542 };
 export function initialize() {
   // Canonical owner of direct red-dot actions; red-navigator owns UI navigation.
   (__captureESMFunction((__esmLocal0 = (() => {
@@ -1103,6 +1166,17 @@ export function initialize() {
       [1424, { act: 1501, kind: 'daily' }], [586, { act: 10001, kind: 'hq' }]
     ]);
     const loginAwardIds = new Set(loginAwardDefs.keys());
+    // Free claim-only systems added from the verified client bundle. Every entry maps a
+    // native red dot to one narrow claim handler; none of these paths buys or spends KNB.
+    const freeClaimRed = new Map([
+      [1052, 'demonTower'], [256, 'login7Day'], [875, 'moneyTree'], [908, 'moneyTree'],
+      [956, 'weeklyActivity'], [957, 'weeklyActivity'], [958, 'weeklyActivity'], [899, 'skyTower'],
+      [1492, 'passGift'], [1493, 'parkour'], [320, 'nodeReward'],
+      ...[258, 410, 523, 524, 571, 789, 790, 791, 1265, 1266, 1267, 1268, 1485, 1486, 1487, 596]
+        .map(__captureESMFunction((__esmLocal515 = (id => [id, 'festivalTask'])), "")),
+      ...[288, 289, 290, 291, 292, 293, 294, 296].map(__captureESMFunction((__esmLocal532 = (id => [id, 'currentType'])), ""))
+    ]);
+    const freeClaimNames = [...new Set(freeClaimRed.values())];
     const adventureCarry = __getKVPV0()?._handoff?.(), adventureActor = String(W.__KVPV_OWN_ACTOR_ID || ''), sameAdventure = adventureCarry?.actor === adventureActor;
     __getKVPV0()?.stop?.(); __getKVPV17()?.stop?.();
     old?.stop?.();
@@ -1154,12 +1228,15 @@ export function initialize() {
       payTurntableReward: { pending: null, blocked: null, lastSend: 0, lastRefresh: 0, blocking: false, reason: 'waiting' },
       happyFrenzy: { pending: null, blocked: null, lastSend: 0, blocking: false, reason: 'waiting' },
       mail: { pending: null, blocked: null, bagBlocked: null, lastSend: 0, lastRefresh: 0, blocking: false, reason: 'waiting', claimed: 0, deleted: 0 },
-      xianfu: { pending: null, blocked: null, lastSend: 0, blocking: false, reason: 'waiting', ack: 0, cursor: new Map(), lastRefresh: 0, watcher: false, ackOk: null, ackErr: null, lastTaskQuery: 0 },
+      xianfu: { pending: null, blocked: null, lastSend: 0, blocking: false, reason: 'waiting', ack: 0, cursor: new Map(), lastRefresh: 0, watcher: false, ackOk: null, ackErr: null, lastTaskQuery: 0, blockedAt: 0, blockedTries: 0 },
       xianfuAppearance: { pending: null, blocked: null, lastSend: 0, blocking: false, reason: 'waiting' },
       weaponIllusion: { pending: null, blocked: null, lastSend: 0, blocking: false, reason: 'waiting' },
       appearanceIllusion: { pending: null, blocked: null, lastSend: 0, blocking: false, reason: 'waiting' },
       thanhVanMeditation: { pending: null, blocked: null, lastSend: 0, blocking: false, reason: 'waiting', confirmed: 0 },
-      maThan: { pending: null, blocked: null, lastSend: 0, blocking: false, reason: 'waiting', confirmed: 0, selected: null }
+      maThan: { pending: null, blocked: null, lastSend: 0, blocking: false, reason: 'waiting', confirmed: 0, selected: null },
+      ...Object.fromEntries(freeClaimNames.map(__captureESMFunction((__esmLocal514 = (name => [name, {
+        pending: null, blocked: null, lastSend: 0, blocking: false, reason: 'waiting', claimed: 0
+      }])), "")))
     };
     let redScanReady = false;
     // Shared red-dot catalog, active-state mapping, and handler dispatch.
@@ -1256,7 +1333,7 @@ export function initialize() {
       [1049, { name: 'Xem quảng cáo hoặc còn lượt quay', module: '', route: 'tính năng 1139 mở và còn lượt xem hoặc lượt quay; không tự xem', automatic: false }],
       [1050, { name: 'Còn lượt xem quảng cáo', module: '', route: 'tính năng 1139 mở, còn lượt xem và đã hết thời gian chờ; không tự xem', automatic: false }],
       [1051, { name: 'Hộp chuyển tiếp TP', module: '', route: 'bật khi nhận tin server tpbox; không tự nhảy', automatic: false }],
-      [1052, { name: 'Phó bản còn lượt hoặc còn thưởng', module: '', route: 'canReceiveRwd hoặc leftNum > 0; không tự nhận hoặc vào', automatic: false }],
+      [1052, { name: 'Tháp Ma – Nhận thưởng tầng', module: 'src/01-red-dot-module.js', route: 'chỉ nhận phần thưởng tầng khi canReceiveRwd đúng bằng reqGetDemonTowerLevelReward(1); không vào phó bản, không mua lượt/KNB', automatic: true }],
       [1423, { name: 'Quà Đăng Nhập – Thưởng ngày', module: 'src/01-red-dot-module.js', route: 'native getFestivalLoginReward(id) for state-1 rewards; wait for login-award state ACK; no purchases', automatic: true }],
       [1495, { name: 'Cộng đồng WeChat chưa tắt dấu trong ngày', module: '', route: 'weiXinCommunity, cờ lưu theo ngày còn bật; không tự bấm', automatic: false }],
       [3, { name: 'Linh Thú – Chúc Phúc tiến cấp', module: 'src/01-red-dot-module.js', route: 'ưu tiên red dot 3; ép cờ _bolZD=false trước khi gọi rankPet để game không tự mua đá bằng KNB; chỉ chạy khi đủ vật liệu miễn phí trong túi; chờ ACK', automatic: true }],
@@ -1293,6 +1370,7 @@ export function initialize() {
     const navigatorIds = new Set([249]);
     const registeredHandlers = new Map();
     let redDotControls = { groups: {}, ids: {} };
+    let ignoredControlKeys = [];
     const redScanMs = 10000;
     const levelUpOff = new Set([0, 1, 7, 22, 28, 150, 641]);
     let redAt = -Infinity, redActive = new Set(), redAudit = [], cloakRpRefreshAt = -Infinity, thanhVanRedRefreshAt = -Infinity;
@@ -1300,7 +1378,10 @@ export function initialize() {
     let watchdogTimer = null;
     const runtimeHealth = {
       lastTickStartedAt: 0, lastTickCompletedAt: 0, lastTickDurationMs: 0, consecutiveTickErrors: 0,
-      timerRecoveries: 0, lastRecoveryAt: 0, lastRecovery: '', lastHandlerId: null, events: []
+      timerRecoveries: 0, lastRecoveryAt: 0, lastRecovery: '', lastHandlerId: null, events: [],
+      // Read-only timing for lag attribution: no new timers, no behavior change.
+      tickRuns: 0, maxTickDurationMs: 0, slowTicks: 0,
+      inspectScans: 0, maxInspectMs: 0, stageRuns: 0, maxStageMs: 0
     };
     const handlerHealth = new Map();
     const handlerFailureLimit = 3, handlerQuarantineMs = 30000, handlerMaxQuarantines = 3, watchdogTimeoutMs = 15000;
@@ -1343,11 +1424,15 @@ export function initialize() {
     const svipRpc = __captureESMFunction((__esmLocal4 = (() => W._Ba?._ke?._bYt?.instance)), "svipRpc");
     function inspectRed(force) {
       if (!force && Date.now() - redAt < redScanMs) return;
-      redAt = Date.now();
+      const scanAt = Date.now();
+      redAt = scanAt;
       const rp = W._Ba?._Xo?._Ko?.instance, u = rp?._Uu;
       redScanReady = !!u && typeof rp?.getRpKeyState === 'function';
       const keys = u && typeof u.keys === 'function' ? [...u.keys()] : Object.keys(u ?? {});
       redActive = new Set(keys.slice(0, 4096).map(Number).filter(__captureESMFunction((__esmLocal6 = (id => Number.isSafeInteger(id) && id >= 0 && rp?.getRpKeyState?.(id) === true)), "")));
+      const scanMs = Date.now() - scanAt;
+      runtimeHealth.inspectScans++;
+      if (scanMs > runtimeHealth.maxInspectMs) runtimeHealth.maxInspectMs = scanMs;
     }
     __esmLocal5 = inspectRed;
 
@@ -1436,6 +1521,10 @@ export function initialize() {
       if (id === 325) list.push({ id: 'svipRewards325', kind: 'claim', state: svipPending ? svipPending.reason : 'ready' });
       if (id === 57) list.push({ id: 'dailyMonster', kind: 'claim', state: S.dailyMonster.pending ? 'waiting_ack' : S.dailyMonster.reason });
       if (id === 141) list.push({ id: 'adventure', kind: 'work', state: S.adventure.reason });
+      if (freeClaimRed.has(id)) {
+        const name = freeClaimRed.get(id), T = S[name];
+        list.push({ id: 'freeClaim:' + name, kind: 'claim', state: T.pending ? 'waiting_ack' : T.reason });
+      }
       if (navigatorIds.has(id) && __getKVPV11()) list.push({ id: 'KVPV_RED_NAVIGATOR', kind: 'work', state: 'delegated' });
       const plugins = __getKVPV15()?.report?.()?.plugins;
       if (Array.isArray(plugins)) for (const plugin of plugins) {
@@ -1490,9 +1579,22 @@ export function initialize() {
       const ids = new Set(catalog.map(([id]) => String(id)));
       const groups = new Set(catalog.map(([, meta]) => controlGroupFor(meta)));
       const nextGroups = { ...value.groups }, nextIds = { ...value.ids };
-      if (Object.entries(nextGroups).some(([group, on]) => !groups.has(group) || typeof on !== 'boolean') ||
-        Object.entries(nextIds).some(([id, on]) => !ids.has(id) || typeof on !== 'boolean'))
-        throw Error('Red-dot controls contain an unknown group or red-dot ID');
+      if (Object.entries(nextGroups).some(([, on]) => typeof on !== 'boolean') ||
+        Object.entries(nextIds).some(([, on]) => typeof on !== 'boolean'))
+        throw Error('Invalid red-dot controls');
+      // A profile saved against an older catalog may still carry group names
+      // that no longer exist (the old "Thú Cưỡi" labels, for example). Throwing
+      // here made KVPV_DESKTOP_CONTROL.tick() set failedRevision and skip every
+      // later setting (combo policy, tower, self invincibility) for that actor.
+      // Drop only the stale keys, report them, and keep the profile applied.
+      ignoredControlKeys = [
+        ...Object.keys(nextGroups).filter(group => !groups.has(group)).map(group => 'group:' + group),
+        ...Object.keys(nextIds).filter(id => !ids.has(id)).map(id => 'id:' + id)
+      ];
+      for (const key of ignoredControlKeys) {
+        if (key.startsWith('group:')) delete nextGroups[key.slice(6)];
+        else delete nextIds[key.slice(3)];
+      }
       redDotControls = { groups: nextGroups, ids: nextIds };
       return { groups: { ...nextGroups }, ids: { ...nextIds } };
     }
@@ -1570,6 +1672,7 @@ export function initialize() {
         if ([8, 12, 13, 105, 106, 107].includes(id)) return S.mount.blocking === true && S.mount.pending?.redId === id;
         if ([3, 4, 5, 102, 103, 104].includes(id)) return S.linhThu.blocking === true && S.linhThu.pending?.redId === id;
         if ([260, 261, 262, 263, 264, 265, 266, 267, 680].includes(id)) return S.treasureFree.blocking === true && S.treasureFree.pending?.redId === id;
+        if (freeClaimRed.has(id)) return S[freeClaimRed.get(id)].blocking === true;
         return handlersFor(id).length > 0;
       })), ""));
       const addPending = id => {
@@ -1608,7 +1711,8 @@ export function initialize() {
         S.compose.pending ? S.compose.pending.kind === 1 ? 48 : 49 : null,
         S.mount.bulkBless ? 12 : null,
         S.linhThu.pending?.redId,
-        S.linhThu.bulkBless ? 3 : null
+        S.linhThu.bulkBless ? 3 : null,
+        ...freeClaimNames.map(__captureESMFunction((__esmLocal531 = (name => S[name].pending?.redId)), ""))
       ].forEach(addPending);
       __esmLocal17 = compareRedDotPriority;
       return active.sort(compareRedDotWaitPriority);
@@ -1644,6 +1748,22 @@ export function initialize() {
     const xianfuModel = __captureESMFunction((__esmLocal21 = (() => W._Ba?._Q9?._ttt?.ins)), "xianfuModel");
     const xianfuRpc = __captureESMFunction((__esmLocal22 = (() => W._Ba?._Q9?._$dt?.ins)), "xianfuRpc");
     const xianfuBuild = __captureESMFunction((__esmLocal23 = (id => xianfuModel()?.getBuildData?.(id))), "xianfuBuild");
+    // Client getBuildProduceAward([type], rewardItems) uses the second argument only for the
+    // reward popup; build the same item list from the finished building's config row.
+    function xianfuRewardItems(id) {
+      const build = xianfuBuild(id), level = Number(build?.[1]), produced = build?.[8];
+      const cfg = W._ft?._Jdt?.ins?.getCfgByIdAndLv?.(id, level);
+      if (!Array.isArray(produced) || !Array.isArray(cfg?.[5])) return [];
+      return produced.flatMap(__captureESMFunction((__esmLocal542 = (row => {
+        const choice = cfg[5][Number(row?.[0])];
+        if (!Array.isArray(choice)) return [];
+        const itemId = Number(row[1] ? choice[5] : choice[0]);
+        const qty = Number(row[1] ? choice[6] : 1);
+        if (!Number.isFinite(itemId) || itemId <= 0 || !Number.isFinite(qty) || qty <= 0) return [];
+        const prepared = W._ft?._iZ?.getInitPrtItem?.(itemId, qty, 0, null);
+        return [prepared || [itemId, qty]];
+      })), ""));
+    }
     function xianfuWatch() {
       const notify = W._Sa?.notify, T = S.xianfu;
       if (T.watcher || typeof notify?.on !== 'function') return;
@@ -1668,6 +1788,56 @@ export function initialize() {
       return true;
     }
     __esmLocal29 = xianfuRefresh;
+
+    // The furnace (red dot 78, building 2) used to be able to latch itself shut.
+    // `T.blocked` only cleared when the server state changed on its own, which
+    // never happens for a furnace that is already full: one rejected claim left
+    // the task stuck at `ack_timeout_no_retry` for the rest of the session.
+    // A blocked entry is now retried after a bounded wait instead.
+    const XIANFU_BLOCK_RETRY_MS = 60000;
+    const FURNACE_BUILDING_ID = 2;
+    // Buildings 0/1 report "output ready" as status 3. The furnace was only
+    // checked for 2, so a client that uses the same enum never reached the
+    // claim and never reached the craft either.
+    const FURNACE_COLLECT_STATUSES = Object.freeze([2, 3]);
+
+    // One Vietnamese sentence per furnace gate, so a status paste answers
+    // "vì sao lò không luyện" without decoding English reason keys.
+    const FURNACE_DIAGNOSIS = Object.freeze({
+      waiting_furnace_data: 'chưa đọc được dữ liệu lò luyện đơn',
+      furnace_not_ready: 'lò chưa ở trạng thái rảnh',
+      furnace_busy: 'lò đang luyện, chờ mẻ hiện tại xong',
+      waiting_pill_limit_model: 'client không có model giới hạn đan dược',
+      waiting_furnace_recipe_config: 'thiếu cấu hình công thức của lò',
+      waiting_pill_limit_data: 'chưa đọc được số đan đã có / đã dùng / giới hạn',
+      no_furnace_recipes: 'cấu hình lò không có công thức nào',
+      pill_limit_reached: 'đã đạt giới hạn số đan được luyện',
+      waiting_furnace_energy: 'không đủ nộ khí để luyện thêm',
+      no_ready_xianfu_work: 'không có việc Tiên Phủ nào sẵn sàng',
+      ack_timeout_no_retry: 'server chưa xác nhận, đang giữ để không gửi trùng',
+      xianfu_blocked_retry: 'server từ chối, đã mở khoá để thử lại',
+      send_error_no_retry: 'lỗi khi gọi hàm của client',
+      waiting_server_ack: 'đã gửi, đang chờ server xác nhận',
+      waiting_craft_ack: 'đã gửi lệnh luyện, đang chờ xác nhận',
+      waiting_pill_collection_ack: 'đã gửi lệnh nhận đan, đang chờ xác nhận',
+      craft_acknowledged: 'đã luyện xong một mẻ',
+      collection_acknowledged: 'đã nhận đan từ lò',
+      refreshing_xianfu_state: 'đang làm mới dữ liệu Tiên Phủ',
+      red_dot_clear: 'chấm đỏ 78 đã tắt'
+    });
+    function furnaceStatusText(status) {
+      if (!Number.isFinite(status)) return 'chưa rõ trạng thái lò';
+      if (status === 0) return 'lò đang rảnh';
+      if (status === 1) return 'lò đang luyện';
+      if (FURNACE_COLLECT_STATUSES.includes(status)) return 'lò có đan chờ nhận';
+      return 'trạng thái lò ' + status;
+    }
+    function xianfuFurnaceDiagnosis() {
+      const b = xianfuBuild(FURNACE_BUILDING_ID), reason = String(S.xianfu.reason || '');
+      const head = FURNACE_DIAGNOSIS[reason] || reason || 'chưa có trạng thái';
+      if (!Array.isArray(b)) return head + ' · chưa đọc được công trình lò';
+      return head + ' · ' + furnaceStatusText(Number(b[3]));
+    }
 
     function xianfuRecipeState(buildingId) {
       const m = xianfuModel(), b = xianfuBuild(buildingId), cfg = W._ft?._Jdt?.ins, pills = W._Ba?.n_xD?._pVt?.ins;
@@ -2342,7 +2512,15 @@ export function initialize() {
         else if (T.blocked.kind === 'collect') current = xianfuSig(T.blocked.ids || []);
         else if (T.blocked.kind === 'craft') current = xianfuRecipeState(T.blocked.buildingId).signature || '';
         else current = xianfuSig([0, 1, 2]);
-        if (current === T.blocked.before) { T.reason = 'ack_timeout_no_retry'; return; } T.blocked = null;
+        if (current !== T.blocked.before) { T.blocked = null; T.blockedAt = 0; T.blockedTries = 0; }
+        else if (!T.blockedAt) { T.blockedAt = Date.now(); T.reason = 'ack_timeout_no_retry'; return; }
+        else if (Date.now() - T.blockedAt >= XIANFU_BLOCK_RETRY_MS) {
+          // Retry instead of waiting for a state change that will never come.
+          // A furnace that is already full keeps the same signature forever, so
+          // the old latch stopped the task for the whole session.
+          T.blockedTries = Math.min(99, Number(T.blockedTries || 0) + 1);
+          T.blocked = null; T.blockedAt = 0; T.reason = 'xianfu_blocked_retry';
+        } else { T.reason = 'ack_timeout_no_retry'; return; }
       }
       if (!m || !r) { T.reason = 'waiting_xianfu_model'; return; }
       if (xianfuRefresh()) { T.reason = 'refreshing_xianfu_state'; return; }
@@ -2350,7 +2528,7 @@ export function initialize() {
         const id = redId === 76 ? 0 : 1, b = xianfuBuild(id);
         if (!Array.isArray(b) || Number(b[3]) !== 3 || typeof r.getBuildProduceAward !== 'function') { T.reason = 'no_collectible_building'; return; }
         const before = xianfuSig([id]); T.pending = { kind: 'collect', redId, ids: [id], before, at: Date.now() }; T.lastSend = Date.now(); T.blocking = true; T.reason = 'waiting_server_ack'; S.sent++;
-        try { r.getBuildProduceAward([id]); } catch (e) { T.blocked = { kind: 'collect', ids: [id], before, at: Date.now() }; T.pending = null; T.blocking = false; T.reason = 'send_error_no_retry'; S.lastError = String(e); }
+        try { r.getBuildProduceAward([id], xianfuRewardItems(id)); } catch (e) { T.blocked = { kind: 'collect', ids: [id], before, at: Date.now() }; T.pending = null; T.blocking = false; T.reason = 'send_error_no_retry'; S.lastError = String(e); }
         return;
       }
       if ([85, 86, 87, 88].includes(redId)) {
@@ -2361,22 +2539,24 @@ export function initialize() {
         return;
       }
       if (redId !== 78 || !api.isActive(78)) { T.reason = 'red_dot_clear'; return; }
-      for (const id of [2]) {
+      for (const id of [FURNACE_BUILDING_ID]) {
         const b = xianfuBuild(id), status = Number(b?.[3]);
-        if (!Array.isArray(b)) continue;
-        if (status === 2) {
+        if (!Array.isArray(b) || !Number.isFinite(status)) { T.reason = 'waiting_furnace_data'; return; }
+        if (FURNACE_COLLECT_STATUSES.includes(status)) {
           const before = xianfuSig([id]); T.pending = { kind: 'collect', redId: 78, ids: [id], before, at: Date.now() }; T.lastSend = Date.now(); T.blocking = true; T.reason = 'waiting_pill_collection_ack'; S.sent++;
-          try { r.getBuildProduceAward([id]); } catch (e) { T.blocked = { kind: 'collect', ids: [id], before, at: Date.now() }; T.pending = null; T.blocking = false; T.reason = 'send_error_no_retry'; S.lastError = String(e); }
+          try { r.getBuildProduceAward([id], xianfuRewardItems(id)); } catch (e) { T.blocked = { kind: 'collect', ids: [id], before, at: Date.now() }; T.blockedAt = 0; T.pending = null; T.blocking = false; T.reason = 'send_error_no_retry'; S.lastError = String(e); }
           return;
         }
-        if (status === 0) {
-          const state = xianfuRecipeState(id);
-          if (!state.ready) continue;
-          const before = state.signature, ack = T.ack, choice = state.choice;
-          T.pending = { kind: 'craft', redId: 78, buildingId: id, level: state.level, choice, before, ack, at: Date.now() }; T.lastSend = Date.now(); T.blocking = true; T.reason = 'waiting_craft_ack'; S.sent++;
-          try { r.makeItem([id, [[choice.index, choice.qty]]]); } catch (e) { T.blocked = { kind: 'craft', buildingId: id, before, at: Date.now() }; T.pending = null; T.blocking = false; T.reason = 'send_error_no_retry'; S.lastError = String(e); }
-          return;
-        }
+        if (status !== 0) { T.reason = 'furnace_busy'; return; }
+        const state = xianfuRecipeState(id);
+        // Never fall through to `no_ready_xianfu_work` here: that generic reason
+        // hid every real furnace gate (energy, pill limit, missing config), which
+        // is why "lò không luyện" had no visible cause.
+        if (!state.ready) { T.reason = state.reason || 'furnace_not_ready'; return; }
+        const before = state.signature, ack = T.ack, choice = state.choice;
+        T.pending = { kind: 'craft', redId: 78, buildingId: id, level: state.level, choice, before, ack, at: Date.now() }; T.lastSend = Date.now(); T.blocking = true; T.reason = 'waiting_craft_ack'; S.sent++;
+        try { r.makeItem([id, [[choice.index, choice.qty]]]); } catch (e) { T.blocked = { kind: 'craft', buildingId: id, before, at: Date.now() }; T.blockedAt = 0; T.pending = null; T.blocking = false; T.reason = 'send_error_no_retry'; S.lastError = String(e); }
+        return;
       }
       T.reason = 'no_ready_xianfu_work';
     }
@@ -3159,6 +3339,293 @@ export function initialize() {
       return { ready: api.isActive(259) && !!ready, reason: !api.isActive(259) ? 'red_dot_clear' : ready ? 'ready' : 'no_claimable_online_reward', id: ready?.[0] ?? 0, signature: JSON.stringify(data) };
     }
     __esmLocal200 = onlineRewardState;
+
+    // Free claim-only systems. One pending per handler, narrow snapshot ACK, and no
+    // purchase, ad, or instant-complete RPC is ever registered here.
+    const freeClaimSpecs = new Map();
+    function freeClaimSend(rpc, method, args, opcode) {
+      if (typeof rpc?.[method] === 'function') return rpc[method](...args);
+      if (typeof W._v?.ins?.send === 'function') return W._v.ins.send(opcode, args.length ? args : null);
+      return false;
+    }
+    function runFreeClaim(name) {
+      const T = S[name], spec = freeClaimSpecs.get(name);
+      if (!T || !spec) { S.reason = 'free_claim_spec_missing'; return; }
+      T.blocking = false;
+      if (T.pending) {
+        const after = spec.snapshot();
+        if (after && after !== T.pending.before) {
+          T.pending = null; T.blocked = null; T.reason = 'server_acknowledged_' + name;
+          T.claimed++; S.confirmed++; return;
+        }
+        if (Date.now() - Number(T.pending.at) > 30000) {
+          T.blocked = { before: T.pending.before, key: T.pending.key, at: T.pending.at }; T.pending = null;
+          T.reason = 'ack_timeout_no_retry'; return;
+        }
+        T.blocking = true; T.reason = 'waiting_' + name + '_ack'; return;
+      }
+      if (!S.enabled || !owned() || Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0) ||
+        __getKVPV2()?.beforeTask?.() === true || !svipContext()) { T.reason = 'waiting_safe_context'; return; }
+      if (!spec.reds.some(__captureESMFunction((__esmLocal516 = (id => api.isActive(id))), ""))) { T.reason = 'red_dot_clear'; return; }
+      const state = spec.state();
+      if (!state?.ready) { T.reason = state?.reason || 'no_claimable_' + name; return; }
+      if (T.blocked) {
+        if (T.blocked.key === state.key && T.blocked.before === state.snapshot) { T.reason = 'ack_timeout_no_retry'; return; }
+        T.blocked = null;
+      }
+      if (Date.now() - T.lastSend < 800) { T.blocking = true; T.reason = 'request_cooldown'; return; }
+      T.pending = { redId: state.redId || spec.reds[0], key: state.key, before: state.snapshot, at: Date.now() };
+      T.lastSend = T.pending.at; T.blocking = true; T.reason = 'waiting_' + name + '_ack'; S.sent++;
+      try {
+        const result = state.send();
+        if (result === false) throw Error('native_free_claim_returned_false');
+      } catch (error) {
+        T.blocked = { ...T.pending }; T.pending = null; T.blocking = false;
+        T.reason = 'send_error_no_retry'; S.lastError = String(error);
+      }
+    }
+
+    freeClaimSpecs.set('demonTower', {
+      reds: [1052],
+      snapshot() {
+        const m = W._Ba?._cm?._u3n?.ins;
+        return m ? JSON.stringify([m.canReceiveRwd, Number(m.level), m._h_0]) : '';
+      },
+      state() {
+        const m = W._Ba?._cm?._u3n?.ins, rpc = W._Ba?._cm?._Y2n?.ins;
+        if (!m || typeof rpc?.reqGetDemonTowerLevelReward !== 'function')
+          return { ready: false, reason: 'waiting_demon_tower_data' };
+        if (m.canReceiveRwd !== true) return { ready: false, reason: 'no_demon_tower_level_reward' };
+        return { ready: true, key: 'level', snapshot: this.snapshot(),
+          send: __captureESMFunction((__esmLocal517 = (() => rpc.reqGetDemonTowerLevelReward(1))), "send") };
+      }
+    });
+
+    freeClaimSpecs.set('login7Day', {
+      reds: [256],
+      snapshot() {
+        const rows = W._Ba?._sj?._cFt?.instance?.seveDayInfo?.[1];
+        return Array.isArray(rows) ? JSON.stringify(rows) : '';
+      },
+      state() {
+        const m = W._Ba?._sj?._cFt?.instance, rpc = W._Ba?._sj?._vFt?.ins;
+        const info = m?.seveDayInfo, rows = Array.isArray(info?.[1]) ? info[1] : [];
+        const day = Number(info?.[0] ?? m?.curDay);
+        if (!m || !Number.isFinite(day) || typeof rpc?.getSeveDayAward !== 'function')
+          return { ready: false, reason: 'waiting_login_7_day_data' };
+        const row = rows.find(__captureESMFunction((__esmLocal518 = (x => Number(x?.[0]) === day && Number(x?.[1]) === 0)), ""));
+        if (!row) return { ready: false, reason: 'no_claimable_login_7_day_reward' };
+        return { ready: true, key: 'day:' + day, snapshot: this.snapshot(),
+          send: __captureESMFunction((__esmLocal519 = (() => rpc.getSeveDayAward(day))), "send") };
+      }
+    });
+
+    freeClaimSpecs.set('moneyTree', {
+      reds: [875, 908],
+      snapshot() {
+        const m = W._Ba?.__1?.tree_coin?._re?.instance;
+        if (!m) return '';
+        return JSON.stringify([m.getLevelReward?.(143), m.getTaskListByActid?.(143)]);
+      },
+      state() {
+        const m = W._Ba?.__1?.tree_coin?._re?.instance, rpc = W._Ba?.__1?.tree_coin?._bin?.ins;
+        if (!m || typeof rpc?.GetTreeCoinLevelReward !== 'function' || typeof rpc?.FinishTreeCoinTask !== 'function')
+          return { ready: false, reason: 'waiting_money_tree_data' };
+        if (m.getStateByActId?.(143) !== true) return { ready: false, reason: 'money_tree_not_active' };
+        const level = Number(m.getlevel?.(143)), claimed = m.getLevelReward?.(143) || [];
+        if (Number.isFinite(level)) {
+          for (let i = 1; i <= Math.min(5, level); i++) if (!claimed.includes(i)) {
+            return { ready: true, redId: 875, key: 'level:' + i, snapshot: this.snapshot(),
+              send: __captureESMFunction((__esmLocal520 = (() => freeClaimSend(rpc, 'GetTreeCoinLevelReward', [143, i], 'Trwf'))), "send") };
+          }
+        }
+        const task = (m.getTaskListByActid?.(143) || []).find(__captureESMFunction((__esmLocal521 = (x => Number(x?.[1]) === 1)), ""));
+        if (!task) return { ready: false, reason: 'no_claimable_money_tree_reward' };
+        const id = Number(task[0]);
+        return { ready: true, redId: 875, key: 'task:' + id, snapshot: this.snapshot(),
+          send: __captureESMFunction((__esmLocal522 = (() => freeClaimSend(rpc, 'FinishTreeCoinTask', [143, id], 'TmGG'))), "send") };
+      }
+    });
+
+    freeClaimSpecs.set('weeklyActivity', {
+      reds: [956, 957, 958],
+      snapshot() {
+        const m = W._Ba?._Be?._Pe?.ins;
+        return m ? JSON.stringify([m.weekAwdState, m.rewardList, m.bigRewardList]) : '';
+      },
+      state() {
+        const m = W._Ba?._Be?._Pe?.ins, rpc = W._Ba?._n1?._t1?._U_t?.ins;
+        if (!m || !rpc) return { ready: false, reason: 'waiting_weekly_activity_data' };
+        if (api.isActive(958) && Number(m.weekAwdState) === 1) {
+          return { ready: true, redId: 958, key: 'weekAward', snapshot: this.snapshot(),
+            send: __captureESMFunction((__esmLocal523 = (() => freeClaimSend(rpc, 'getWeekActiveReward', [], 'TafP'))), "send") };
+        }
+        if (api.isActive(957)) {
+          const big = (Array.isArray(m.bigRewardList) ? m.bigRewardList : []).find(__captureESMFunction((__esmLocal524 = (x => Number(x?.[1]) === 1)), ""));
+          if (big) {
+            const id = Number(big[0]);
+            return { ready: true, redId: 957, key: 'big:' + id, snapshot: this.snapshot(),
+              send: __captureESMFunction((__esmLocal525 = (() => freeClaimSend(rpc, 'getWeekActiveBigReward', [id], 'TuNU'))), "send") };
+          }
+        }
+        if (api.isActive(956)) {
+          const weekday = Number(new Date(Number(W._Sa?.svrTime ?? Date.now())).getDay()) || 7;
+          const weekCard = W._Ba?._MJ?._xJ?.ins?.hasWeekCard?.() === true;
+          const row = (Array.isArray(m.rewardList) ? m.rewardList : []).find(__captureESMFunction((__esmLocal526 = (x => {
+            const state = Number(x?.[1]);
+            if (state === 2) return weekCard;
+            if (state !== 0) return false;
+            const cfg = W._ft?._cki?.ins?.getCfgById?.(Number(x?.[0]));
+            return Number(cfg?.[1]) === weekday;
+          })), ""));
+          if (row) {
+            const id = Number(row[0]);
+            return { ready: true, redId: 956, key: 'daily:' + id, snapshot: this.snapshot(),
+              send: __captureESMFunction((__esmLocal527 = (() => freeClaimSend(rpc, 'signWeekActive', [id], 'TMUT'))), "send") };
+          }
+        }
+        return { ready: false, reason: 'no_claimable_weekly_activity_reward' };
+      }
+    });
+
+    freeClaimSpecs.set('skyTower', {
+      reds: [899],
+      snapshot() {
+        const m = W._Ba?.__1?.tower_sky?._ve?.ins;
+        if (!m) return '';
+        return JSON.stringify((m.taskIds?.(147) || []).map(__captureESMFunction((__esmLocal528 = (id => [id, m.taskInfo?.(147, id)?.[1]])), "")));
+      },
+      state() {
+        const m = W._Ba?.__1?.tower_sky?._ve?.ins, rpc = W._Ba?.__1?.tower_sky?._Cin?.ins;
+        if (!m || typeof rpc?.c2sGetPoint !== 'function')
+          return { ready: false, reason: 'waiting_sky_tower_data' };
+        if (Number(m.state?.(147)) !== 1) return { ready: false, reason: 'sky_tower_not_active' };
+        const id = (m.taskIds?.(147) || []).find(__captureESMFunction((__esmLocal529 = (taskId => Number(m.taskInfo?.(147, taskId)?.[1]) === 1)), ""));
+        if (!Number.isFinite(Number(id))) return { ready: false, reason: 'no_claimable_sky_tower_point' };
+        return { ready: true, key: 'point:' + id, snapshot: this.snapshot(),
+          send: __captureESMFunction((__esmLocal530 = (() => freeClaimSend(rpc, 'c2sGetPoint', [147, Number(id)], 'TuNm'))), "send") };
+      }
+    });
+
+    const festivalClaimReds = [258, 410, 523, 524, 571, 789, 790, 791, 1265, 1266, 1267, 1268, 1485, 1486, 1487, 596];
+    freeClaimSpecs.set('festivalTask', {
+      reds: festivalClaimReds,
+      snapshot() {
+        const m = W._Ba?.__1?.act_give_rank?._j1?.instance;
+        if (!m) return '';
+        const cfg = this.config?.(m);
+        const taskId = Number(cfg?.[2]);
+        return JSON.stringify([m._fts, taskId, m.taskInfo?.(taskId)]);
+      },
+      config(m) {
+        const act = Number(m?._fts), scope = W._Ba?.__1?.act_give_rank;
+        return scope?.FitActIdToDatas?.[act] || scope?.FitActIdToDatasHQ?.[act] || null;
+      },
+      state() {
+        const m = W._Ba?.__1?.act_give_rank?._j1?.instance, rpc = W._Ba?.__1?.act_give_rank?._ytn?.instance;
+        if (!m || typeof rpc?.GetFestivalActivityScoreTaskReward !== 'function')
+          return { ready: false, reason: 'waiting_festival_task_data' };
+        const cfg = this.config(m);
+        const taskId = Number(cfg?.[2]);
+        if (!Number.isFinite(taskId) || taskId < 0) return { ready: false, reason: 'waiting_festival_task_config' };
+        const row = m.taskInfo?.(taskId);
+        if (Number(row?.[1]) !== 1) return { ready: false, reason: 'no_claimable_festival_task' };
+        const redId = Number(cfg[1]?.[0]);
+        return { ready: true, redId: festivalClaimReds.includes(redId) ? redId : festivalClaimReds[0],
+          key: 'festival:' + taskId, snapshot: this.snapshot(),
+          send: __captureESMFunction((__esmLocal533 = (() => freeClaimSend(rpc, 'GetFestivalActivityScoreTaskReward', [taskId], 'Tznq'))), "send") };
+      }
+    });
+
+    freeClaimSpecs.set('passGift', {
+      reds: [1492],
+      snapshot() {
+        const m = W._Ba?._g5n?._qAh?.instance;
+        return m ? JSON.stringify(m.c_getRewards?.() || []) : '';
+      },
+      state() {
+        const m = W._Ba?._g5n?._qAh?.instance, rpc = W._Ba?._g5n?.__5n?.instance;
+        if (!m || typeof rpc?.c_getPassLevelGiftReward !== 'function')
+          return { ready: false, reason: 'waiting_pass_gift_data' };
+        if (m.c_isOpen !== true) return { ready: false, reason: 'pass_gift_not_active' };
+        const levels = W._ft?._QUh?.ins?.c_getLevels?.() || [];
+        const id = levels.find(__captureESMFunction((__esmLocal534 = (level => Number(m.c_getLevelState?.(level)) === 1)), ""));
+        if (!Number.isFinite(Number(id))) return { ready: false, reason: 'no_claimable_pass_gift' };
+        return { ready: true, key: 'pass:' + id, snapshot: this.snapshot(),
+          send: __captureESMFunction((__esmLocal535 = (() => freeClaimSend(rpc, 'c_getPassLevelGiftReward', [Number(id)], 'TXhU'))), "send") };
+      }
+    });
+
+    freeClaimSpecs.set('parkour', {
+      reds: [1493],
+      snapshot() {
+        const m = W._Ba?.parkour?._Xe?.inst;
+        return m ? JSON.stringify([m.getCommonLevel?.(), m.getLevel?.()]) : '';
+      },
+      state() {
+        const m = W._Ba?.parkour?._Xe?.inst, rpc = W._Ba?.parkour?._c5n?.inst;
+        if (!m || typeof rpc?.getParkourLevelReward !== 'function')
+          return { ready: false, reason: 'waiting_parkour_data' };
+        const levels = W._ft?._YUh?.ins?.getLevels?.() || [];
+        const level = levels.find(__captureESMFunction((__esmLocal536 = (lv => Number(m.awardState?.(lv, 0)) === 1)), ""));
+        if (!Number.isFinite(Number(level))) return { ready: false, reason: 'no_claimable_parkour_reward' };
+        return { ready: true, key: 'parkour:' + level, snapshot: this.snapshot(),
+          send: __captureESMFunction((__esmLocal537 = (() => freeClaimSend(rpc, 'getParkourLevelReward', [], 'TzbR'))), "send") };
+      }
+    });
+
+    freeClaimSpecs.set('nodeReward', {
+      reds: [320],
+      snapshot() {
+        const m = W._Ba?._aFt?._uFt?.instance;
+        return m ? JSON.stringify(m.nodes || []) : '';
+      },
+      state() {
+        const m = W._Ba?._aFt?._uFt?.instance, rpc = W._Ba?._aFt?._rFt?.instance;
+        if (!m || typeof rpc?.getAward !== 'function') return { ready: false, reason: 'waiting_node_reward_data' };
+        const svip = Number(W._Ba?._ke?._Le?.instance?.curSvipLv ?? 0);
+        const node = (Array.isArray(m.nodes) ? m.nodes : []).find(__captureESMFunction((__esmLocal538 = (row => {
+          return Number(row?.[2]) === 1 && Number(row?.[1] || 0) <= svip;
+        })), ""));
+        if (!node) return { ready: false, reason: 'no_claimable_node_reward' };
+        const id = Number(node[0]);
+        return { ready: true, key: 'node:' + id, snapshot: this.snapshot(),
+          send: __captureESMFunction((__esmLocal539 = (() => freeClaimSend(rpc, 'getAward', [id], 'Tmee'))), "send") };
+      }
+    });
+
+    freeClaimSpecs.set('currentType', {
+      reds: [288, 289, 290, 291, 292, 293, 294, 296],
+      snapshot() {
+        const m = W._Ba?._sBt?._uBt?.instance;
+        if (!m) return '';
+        const type = Number(m.curType), row = m.taskList?.[type];
+        return JSON.stringify([type, row]);
+      },
+      state() {
+        const m = W._Ba?._sBt?._uBt?.instance, rpc = W._Ba?._sBt?._rBt?.instance;
+        if (!m || typeof rpc?.getAward !== 'function') return { ready: false, reason: 'waiting_current_type_data' };
+        const type = Number(m.curType), row = m.taskList?.[type];
+        if (!Number.isFinite(type) || Number(row?.[2]) !== 1 || Number(row?.[4]) === 1)
+          return { ready: false, reason: 'no_claimable_current_type_reward' };
+        const redId = type >= 1 && type <= 7 ? 287 + type : 296;
+        return { ready: true, redId, key: 'currentType:' + type, snapshot: this.snapshot(),
+          send: __captureESMFunction((__esmLocal540 = (() => freeClaimSend(rpc, 'getAward', [], 'Tqjm'))), "send") };
+      }
+    });
+
+    const freeClaimLabels = {
+      demonTower: { name: 'Tháp Ma – Nhận thưởng tầng', route: 'native reqGetDemonTowerLevelReward(1) / TbEW only while canReceiveRwd is true; wait for tower level ACK; no attempt purchase or KNB' },
+      login7Day: { name: 'Đăng nhập 7 ngày – Nhận quà ngày', route: 'native getSeveDayAward(day) / TqKP for a state-0 day reward already reached; wait for seveDayInfo ACK; no cumulative or paid reward' },
+      moneyTree: { name: 'Cây Tiền – Nhận thưởng miễn phí', route: 'native GetTreeCoinLevelReward / Trwf for unclaimed levels and FinishTreeCoinTask / TmGG for state-1 tasks; wait for model ACK; never use FreeGrowTreeCoin with paid currency' },
+      weeklyActivity: { name: 'Hoạt động tuần – Nhận thưởng đã mở', route: 'native signWeekActive / getWeekActiveBigReward / getWeekActiveReward only for native claimable rows and week milestone; wait for weekly state ACK; no purchase' },
+      skyTower: { name: 'Tháp Thiên – Nhận điểm nhiệm vụ', route: 'native c2sGetPoint / TuNm only for taskInfo state 1 in active event 147; wait for task state ACK; no next-layer or purchase RPC' },
+      passGift: { name: 'Lật Thẻ – Nhận quà vượt ải', route: 'native c_getPassLevelGiftReward / TXhU for claimable pass levels only; wait for reward-state ACK; no paid pass' },
+      parkour: { name: 'Parkour – Nhận quà thành tích', route: 'native getParkourLevelReward / TzbR only when the client marks a level reward claimable; wait for parkour state ACK; no paid retry' },
+      festivalTask: { name: 'Sự kiện – Nhận thưởng nhiệm vụ điểm', route: 'native GetFestivalActivityScoreTaskReward / Tznq for state-1 score tasks only; wait for score-task info ACK; no rank or paid reward' },
+      nodeReward: { name: 'Mốc phần thưởng – Nhận quà', route: 'native getAward / Tmee for claimable node rewards only; wait for model ACK; no purchase' },
+      currentType: { name: 'Quà loại hiện tại – Nhận thưởng', route: 'native getAward / Tqjm only while the client reports a claimable current-type reward; wait for model ACK; no purchase' }
+    };
 
     function runOnlineReward() {
       const T = S.onlineReward, m = W._Ba?._s6t?._e6t?.ins; T.blocking = false;
@@ -4428,7 +4895,7 @@ export function initialize() {
     const smeltSpecs = {
       equip: { redId: 119, event: 5081, items: __captureESMFunction((__esmLocal330 = (() => W._Ba?._Ic?._aQ?.ins?.getCanFusionItems?.())), "items"), rpc: __captureESMFunction((__esmLocal331 = (() => W._Ba?._Ic?._oJ?.instance)), "rpc"), method: 'c2sOneKeyFusion' },
       holy: { redId: 195, event: 5765, items: __captureESMFunction((__esmLocal332 = (() => W._Ba?._MT?.immortalsEquipSb?._Mtt?.ins?.getSmeltRank?.())), "items"), rpc: __captureESMFunction((__esmLocal333 = (() => W._Ba?._MT?.immortalsEquipSb?._xtt?.ins)), "rpc"), method: 'oneKeySmelt' },
-      pet: { redId: 850, event: 6297, items: __captureESMFunction((__esmLocal334 = (() => W._Ba?._Ic?._aQ?.ins?.getAnmlFusions?.())), "items"), rpc: __captureESMFunction((__esmLocal335 = (() => W._Ba?._Ol?._C0n?.ins)), "rpc"), method: 'oneKeyResolve' }
+      pet: { redId: 850, event: 6297, items: __captureESMFunction((__esmLocal334 = (() => W._Ba?._Ic?._aQ?.ins?.getAnmlFusions?.(850))), "items"), rpc: __captureESMFunction((__esmLocal335 = (() => W._Ba?._Ol?._C0n?.ins)), "rpc"), method: 'oneKeyResolve' }
     };
     const smeltAckOwner = {}, smeltAckCallbacks = {};
     let smeltAckEventsReady = false;
@@ -4879,6 +5346,7 @@ export function initialize() {
       const now = Date.now();
       if (now - S.lastStageTickAt < 200) return;
       S.lastStageTickAt = now;
+      const stageAt = Date.now();
       try {
         const daily = __getKVPV3(), stage = W._Ba?._Co?._Mo?.ins;
         if (!daily) { S.stageReason = 'daily_module_unavailable'; return; }
@@ -4904,6 +5372,10 @@ export function initialize() {
       } catch (error) {
         S.stageReason = 'tick_error'; S.lastError = String(error?.stack ?? error);
         recordHealthEvent('stage_flow_error', { error: S.lastError.slice(0, 500) });
+      } finally {
+        const stageMs = Date.now() - stageAt;
+        runtimeHealth.stageRuns++;
+        if (stageMs > runtimeHealth.maxStageMs) runtimeHealth.maxStageMs = stageMs;
       }
     }
 
@@ -5166,6 +5638,7 @@ export function initialize() {
         else if (S.coBao.chainPlacement) runCoBao(159);
         if (S.onlineReward.pending) runOnlineReward();
         if (S.dailyMonster.pending) runDailyMonster();
+        for (const name of freeClaimNames) if (S[name].pending) runFreeClaim(name);
         if (S.adventure.blocking) runAdventure();
         if (S.payTurntableReward.pending) runPayTurntableReward();
         if (S.happyFrenzy.pending) runHappyFrenzy();
@@ -5221,6 +5694,9 @@ export function initialize() {
       } finally {
         runtimeHealth.lastTickCompletedAt = Date.now();
         runtimeHealth.lastTickDurationMs = runtimeHealth.lastTickCompletedAt - tickAt;
+        runtimeHealth.tickRuns++;
+        if (runtimeHealth.lastTickDurationMs > runtimeHealth.maxTickDurationMs) runtimeHealth.maxTickDurationMs = runtimeHealth.lastTickDurationMs;
+        if (runtimeHealth.lastTickDurationMs >= 50) runtimeHealth.slowTicks++;
         if (!tickFailed) runtimeHealth.consecutiveTickErrors = 0;
       }
     }
@@ -5376,6 +5852,13 @@ export function initialize() {
       register(148, { name: 'Phụ Hồn Thời Trang', module: 'src/01-red-dot-module.js', route: 'native addFashRefine theo từng loại; kiểm tra vật phẩm và cấp; chờ server ACK', automatic: true, handler: __captureESMFunction((__esmLocal423 = (() => runAppearanceSoul('fashion'))), "handler") });
       register(155, { name: 'Phụ Hồn Linh Tí', module: 'src/01-red-dot-module.js', route: 'native addHandRefine theo từng loại; kiểm tra vật phẩm và cấp; chờ server ACK', automatic: true, handler: __captureESMFunction((__esmLocal424 = (() => runAppearanceSoul('arm'))), "handler") });
       register(63, { name: 'Rã Phù Văn', module: 'src/01-red-dot-module.js', route: 'native resolveRune theo rflags; giữ phù văn cần xác nhận; chờ cập nhật túi xác nhận', automatic: true, handler: runRuneResolve });
+      for (const [id, name] of freeClaimRed) {
+        const label = freeClaimLabels[name];
+        register(id, {
+          name: label.name, module: 'src/01-red-dot-module.js', route: label.route,
+          automatic: true, handler: __captureESMFunction((() => runFreeClaim(name)), "handler")
+        });
+      }
     }
     __esmLocal390 = syncBuiltInHandlers;
 
@@ -5526,6 +6009,11 @@ export function initialize() {
                   pendingAcks.some(item => item.stalled) ? 'pending_ack_stalled' : 'healthy',
           reason: S.reason, lastError: S.lastError, lastTickStartedAt: runtimeHealth.lastTickStartedAt,
           lastTickCompletedAt: runtimeHealth.lastTickCompletedAt, lastTickDurationMs: runtimeHealth.lastTickDurationMs,
+          timing: {
+            tickRuns: runtimeHealth.tickRuns, maxTickDurationMs: runtimeHealth.maxTickDurationMs, slowTicks: runtimeHealth.slowTicks,
+            inspectScans: runtimeHealth.inspectScans, maxInspectMs: runtimeHealth.maxInspectMs,
+            stageRuns: runtimeHealth.stageRuns, maxStageMs: runtimeHealth.maxStageMs
+          },
           consecutiveTickErrors: runtimeHealth.consecutiveTickErrors, timerRecoveries: runtimeHealth.timerRecoveries,
           lastRecoveryAt: runtimeHealth.lastRecoveryAt, lastRecovery: runtimeHealth.lastRecovery, lastHandlerId: runtimeHealth.lastHandlerId,
           activeRedIds: [...redActive].slice(0, 64).map(redId => {
@@ -5570,8 +6058,14 @@ export function initialize() {
       },
       status: __captureESMFunction((__esmLocal467 = (() => ({
         enabled: S.enabled, pollMs: redScanMs, workCadenceMs: redScanMs, redDotSnapshotMs: redScanMs, catalogSyncMs: redScanMs, auditRefreshMs: redScanMs,
+        redDotControlKeysIgnored: ignoredControlKeys.slice(0, 32),
         dispatchPolicy: 'red-dot dispatcher and native auto-stage run on independent timers',
         stageFlow: { running: S.stageTimer !== null, intervalMs: 250, reason: S.stageReason, lastTickAt: S.lastStageTickAt },
+        timing: {
+          tickRuns: runtimeHealth.tickRuns, maxTickDurationMs: runtimeHealth.maxTickDurationMs, slowTicks: runtimeHealth.slowTicks,
+          inspectScans: runtimeHealth.inspectScans, maxInspectMs: runtimeHealth.maxInspectMs,
+          stageRuns: runtimeHealth.stageRuns, maxStageMs: runtimeHealth.maxStageMs
+        },
         reason: S.reason, sent: S.sent, confirmed: S.confirmed, lastError: S.lastError,
         personalDungeon: __getKVPV4()?.status?.() ?? null,
         expGroup: { reason: S.expGroup.reason, blocking: S.expGroup.blocking, red53: api.isActive(53), coordinator: __getKVPV12()?.status?.() ?? null },
@@ -5671,7 +6165,11 @@ export function initialize() {
         treasureFree: { reason: S.treasureFree.reason, pending: !!S.treasureFree.pending, blocked: !!S.treasureFree.blocked },
         xianfu: {
           reason: S.xianfu.reason, pending: S.xianfu.pending ? { ...S.xianfu.pending } : null, blocked: !!S.xianfu.blocked, ack: S.xianfu.ack,
-          furnace: (__captureESMFunction((__esmLocal498 = (() => { const m = xianfuModel(); return { energy: Number(m?.typeInfos?.(0)), buildings: [0, 1, 2].map(__captureESMFunction((__esmLocal499 = (id => { const b = xianfuBuild(id); return { id, level: Number(b?.[1]), status: Number(b?.[3]) }; })), "")) }; })), ""))(),
+          blockedTries: Number(S.xianfu.blockedTries || 0), blockedRetryInMs: S.xianfu.blockedAt ? Math.max(0, XIANFU_BLOCK_RETRY_MS - (Date.now() - S.xianfu.blockedAt)) : 0,
+          // One Vietnamese sentence for the pill furnace (red dot 78), including
+          // the live building status, so "lò không luyện" always has a cause.
+          diagnosis: xianfuFurnaceDiagnosis(),
+          furnace: (__captureESMFunction((__esmLocal498 = (() => { const m = xianfuModel(); return { energy: Number(m?.typeInfos?.(0)), max: Number(m?.getSmeltMaxNum?.()), buildings: [0, 1, 2].map(__captureESMFunction((__esmLocal499 = (id => { const b = xianfuBuild(id); return { id, level: Number(b?.[1]), status: Number(b?.[3]) }; })), "")) }; })), ""))(),
           tasks: (__captureESMFunction((__esmLocal500 = (() => { const p = xianfuTaskSnapshot(); return { ready: p.ready, reason: p.reason, eligible: p.eligible, rows: p.rows, milestoneValue: p.milestoneValue, claimed: p.claimed }; })), ""))(),
           handbook: Object.fromEntries([85, 86, 87, 88].map(__captureESMFunction((__esmLocal501 = (id => [id, (__captureESMFunction((__esmLocal502 = (() => { const p = xianfuHandbookState(id); return { ready: p.ready, reason: p.reason, choices: p.choices?.slice(0, 12) }; })), ""))()])), "")))
         },

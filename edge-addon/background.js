@@ -3,11 +3,16 @@
 
 importScripts('core.js','input-click.js');
 
-const diagnosticsSent=new Map(),heartbeatSent=new Map();
+/* The dashboard/report pipeline is gone. What remains is actor detection,
+ * bundle injection and desktop-profile delivery; topology is cached for 2 s.
+ * A 2 s pump halves the remaining CDP probes per tab without delaying anything
+ * user-visible (profiles still arrive immediately when the host emits them).
+ * A frozen tab must not hold the shared pump until the 12 s CDP timeout. */
+const PUMP_INTERVAL_MS=2000,PUMP_TAB_TIMEOUT_MS=3000;
 
 const tabs=new Map(),desiredTabs=new Set(),core=self.KVPV_EDGE_CORE;
 
-let desktopControls=[],partyPeers=[],port=null,payload=null,transfer=null,profilesReady=false,nativeState='Chưa kết nối bộ theo dõi',queue=Promise.resolve(),busy=false,pumpAgain=false,reconnectTimer=null,reconnectDelay=1000,stableConnectionTimer=null;
+let desktopControls=[],port=null,payload=null,transfer=null,profilesReady=false,nativeState='Chưa kết nối bộ theo dõi',queue=Promise.resolve(),busy=false,pumpAgain=false,reconnectTimer=null,reconnectDelay=1000,stableConnectionTimer=null;
 let restoreTimer=null,restorePromise=null;
 const desiredTabsReady=chrome.storage.session.get('kvpvDesiredTabs').then(({kvpvDesiredTabs})=>{
   if(Array.isArray(kvpvDesiredTabs))for(const tabId of kvpvDesiredTabs)if(Number.isInteger(tabId)&&tabId>=0)desiredTabs.add(tabId);
@@ -158,7 +163,6 @@ async function receive(m){
 
   if(m.type==='desktopControls'){if(Array.isArray(m.profiles)&&m.profiles.length<=8)desktopControls=m.profiles;return;}
 
-  if(m.type==='partyPeers'){if(Array.isArray(m.peers)&&m.peers.length<=32)partyPeers=m.peers;return;}
 
   if(m.type==='state'){nativeState=m.text;return;}
 
@@ -200,6 +204,11 @@ async function receive(m){
 
 }
 
+function bounded(task,ms){let timer=null;
+  return Promise.race([task,new Promise(resolve=>{timer=setTimeout(()=>resolve(null),ms);})])
+    .finally(()=>{if(timer!==null)clearTimeout(timer);});
+}
+
 async function pump(){
 
   if(busy){pumpAgain=true;return;}if(!payload||!profilesReady)return;busy=true;
@@ -210,27 +219,12 @@ async function pump(){
 
     // Independent tabs must not wait for a slow or backgrounded game tab.
 
-    await Promise.allSettled(Array.from(tabs,async([tabId,entry])=>{try{
+    await Promise.allSettled(Array.from(tabs,([tabId,entry])=>bounded((async()=>{try{
 
       const tab=await chrome.tabs.get(tabId);if(!core.gameURL(tab.url)){await detach(tabId);return;}
-      entry.adapter.url=tab.url;const result=await entry.bridge.sync(snapshot,partyPeers,desktopControls);
+      entry.adapter.url=tab.url;await entry.bridge.sync(snapshot,desktopControls);
 
-      const now=Date.now();
-      for(const actor of result?.heartbeats??[]){
-        const key=String(actor);
-        if(now-(heartbeatSent.get(key)||0)<5000)continue;
-        if(port){port.postMessage({type:'heartbeat',actor:key});heartbeatSent.set(key,now);}
-      }
-
-      for(const report of result?.diagnostics??[]){
-
-        const key=String(report.actor),stamp=report.build+'/'+report.at;if(diagnosticsSent.get(key)===stamp)continue;
-
-        if(port){port.postMessage({type:'diagnostics',report});diagnosticsSent.set(key,stamp);}
-
-      }
-
-    }catch(e){entry.reason=String(e.message||e).slice(0,300);}}));
+    }catch(e){entry.reason=String(e.message||e).slice(0,300);}})(),PUMP_TAB_TIMEOUT_MS)));
 
   }finally{busy=false;if(pumpAgain||payload!==snapshot){pumpAgain=false;void pump();}}
 
@@ -305,7 +299,7 @@ chrome.runtime.onMessage.addListener((m,sender,reply)=>{
 
 });
 
-setInterval(pump,500);
+setInterval(pump,PUMP_INTERVAL_MS);
 
 
 setInterval(()=>{for(const entry of tabs.values())if(entry.input?.status().enabled)void entry.input.tick();},1000);

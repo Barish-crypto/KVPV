@@ -1,10 +1,11 @@
 /* ===== KVPV SRC =====
  * Trụ Tiên PvP.
- * Chỉ skill thường gốc 8001-8005. Không gửi tuyệt học ra ngoài.
+ * Chỉ dùng skill thường trong catalog đã lọc, gồm cả skill nhảy 8006. Không gửi tuyệt học ra ngoài.
  * Mượn đúng danh sách thường của Thiên Quan. Không mang hook chọn target hay di chuyển boss của Thiên Quan sang.
  * Có thể chỉnh tween hình của một cast đồng bộ rồi trả descriptor gốc ngay. Không hook kéo dài và không sửa hồi chiêu gốc.
  */
 import {getKVPV_DAILY as __getKVPV0,getKVPV_FAR_SCOPE as __getKVPV1,getKVPV_HITRUN1 as __getKVPV2,getKVPV_MODE as __getKVPV3,getKVPV_PVP_LUOFENG as __getKVPV4,getKVPV_TH300 as __getKVPV5,getKVPV_V1 as __getKVPV6} from '../api.mjs';
+import {SKILL_CATALOG_API} from '../data/skill-catalog-api.mjs';
 function __captureESMFunction(fn,name){
   if(fn.name!==name)Object.defineProperty(fn,"name",{value:name,configurable:true});
   return fn;
@@ -49,6 +50,7 @@ let __esmLocal36;
 let __esmLocal37;
 let __esmLocal38;
 let __esmLocal39;
+let __esmLocal2800;
 export {__esmLocal0 as local_anonymous_5_1_0};
 export {__esmLocal1 as local_prop_1};
 export {__esmLocal2 as local_id_2};
@@ -90,7 +92,7 @@ export {__esmLocal37 as local_anonymous_226_32_37};
 export {__esmLocal38 as local_anonymous_229_34_38};
 export {__esmLocal39 as local_start_39};
 export function initialize(){
-/* Tru Tien PvP mode: native basic attacks 8001-8005 only; no outgoing Tuyet Hoc.
+/* Tru Tien PvP mode: catalog manual basics including jump 8006; no outgoing Tuyet Hoc.
  * No HP retreat, healing, auto target switching, invented RPC or native cooldown rewrite.
  * Optional remote-player TH dodge delegates to KVPV_PVP_LUOFENG.
  */
@@ -114,10 +116,11 @@ const scope=__captureESMFunction((__esmLocal7=(()=>{const s=__getKVPV1()?.status
 const own=__captureESMFunction((__esmLocal8=(()=>!!actorId&&actorId===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"own");
 const live=__captureESMFunction((__esmLocal9=(r=>{const hp=prop(r,'hp');return !!r&&r.isValid!==false&&(!Array.isArray(hp)||Number(hp[0])>0);})),"live");
 const enemy=__captureESMFunction((__esmLocal10=((t,actor)=>live(t)&&t!==actor&&id(t)!==actorId&&Number(prop(t,'type'))===4&&!!id(t))),"enemy");
-const isBasic=__captureESMFunction((__esmLocal11=(x=>Number.isSafeInteger(Number(x))&&Number(x)>=8001&&Number(x)<=8005)),"isBasic");
-const priorityBasic=[8005,8004,8002,8003,8001];
-// Borrow ONLY native basics from Tian Quan. Do not import its boss targeting/movement hooks.
-const tqRoster=Object.freeze([8001,8002,8003,8004,8005]);
+const catalog=W.KVPV_SKILL_CATALOG??SKILL_CATALOG_API;
+const isBasic=__captureESMFunction((__esmLocal11=(x=>catalog.isBasic(x)===true)),"isBasic");
+const priorityBasic=[8005,8004,8002,8003,8001,8006];
+// Catalog basic roster only. No Tuyet Hoc or boss targeting/movement hooks here.
+const tqRoster=Object.freeze(catalog.basicIds.slice());
 const companionTypes=Object.freeze([['pet',2],['fuwa',9],['ride',7]]);
 const learned=__captureESMFunction((__esmLocal12=(selector=>new Set([...(selector?._rtt??[]),...(selector?._wet??[])].map(__captureESMFunction((__esmLocal13=(row=>Number(row?.[0]))),"")).filter(Number.isSafeInteger)))),"learned");
 function companionTick(role,target,now){
@@ -182,7 +185,8 @@ function selectionState(role,target){
 }
 
 function ranked(rows){
- const order=priorityBasic;
+ const nativeIds=rows.map(__captureESMFunction((__esmLocal2800=(row=>Number(row?.[0]))),"nativeIds"));
+ const order=W.KVPV_COMBO_POLICY?.fallbackOrder?.('basic',nativeIds)??priorityBasic;
  const score=__captureESMFunction((__esmLocal18=(n=>{const sample=S.perSkill.get(n);return sample&&sample.hits>=2?sample.damage/sample.hits:null;})),"score");
  return rows.slice().sort(__captureESMFunction((__esmLocal19=((a,b)=>{
    const ai=Number(a[0]),bi=Number(b[0]),as=score(ai),bs=score(bi);
@@ -232,12 +236,13 @@ __esmLocal23=setVisualSpeed;
 // Adjust only one synchronous native basic cast's visual tween; restore the original
 // method descriptor immediately. No persistent hooks or native cooldown changes.
 function castBasicWithVisual(combat,skill){
+ if(W.KVPV_COMBAT_VISUAL?.enabled?.())return (W.KVPV_SKILL_CAST_VERIFY?.cast?W.KVPV_SKILL_CAST_VERIFY.cast(skill,combat.target,combat,'76-trutien-pvp'):combat.combat(skill));
  const factor=S.visual.factor;
- if(factor===1)return combat.combat(skill);
+ if(factor===1)return (W.KVPV_SKILL_CAST_VERIFY?.cast?W.KVPV_SKILL_CAST_VERIFY.cast(skill,combat.target,combat,'76-trutien-pvp'):combat.combat(skill));
  S.visual.calls++;
  const avatar=combat?._Qrt,original=avatar?.getActionTween,descriptor=avatar&&Object.getOwnPropertyDescriptor(avatar,'getActionTween');
  if(typeof original!=='function'||descriptor&&descriptor.configurable===false){
-   S.visual.unavailable++;return combat.combat(skill);
+   S.visual.unavailable++;return (W.KVPV_SKILL_CAST_VERIFY?.cast?W.KVPV_SKILL_CAST_VERIFY.cast(skill,combat.target,combat,'76-trutien-pvp'):combat.combat(skill));
  }
  let action;try{action=combat?._mvt?.(skill)?.[5];}catch(_){}
  const expected=typeof action==='string'&&action.trim()?action:'attack';
@@ -255,8 +260,8 @@ function castBasicWithVisual(combat,skill){
  try{
    Object.defineProperty(avatar,'getActionTween',{configurable:true,writable:true,
      enumerable:descriptor?.enumerable??false,value:wrapped});
- }catch(e){S.visual.unavailable++;return combat.combat(skill);}
- try{return combat.combat(skill);}
+ }catch(e){S.visual.unavailable++;return (W.KVPV_SKILL_CAST_VERIFY?.cast?W.KVPV_SKILL_CAST_VERIFY.cast(skill,combat.target,combat,'76-trutien-pvp'):combat.combat(skill));}
+ try{return (W.KVPV_SKILL_CAST_VERIFY?.cast?W.KVPV_SKILL_CAST_VERIFY.cast(skill,combat.target,combat,'76-trutien-pvp'):combat.combat(skill));}
  finally{
    if(avatar.getActionTween===wrapped){
      try{if(descriptor)Object.defineProperty(avatar,'getActionTween',descriptor);
@@ -299,7 +304,7 @@ function status(){
   lastSkill:S.lastSkill,lastCastAt:S.lastCastAt,paceMs:10,armed:S.enabled,
   visual:{...S.visual,scope:'TRU_TIEN',visualOnly:true},
   tqSkillProfile:{requested:tqRoster.slice(),learned:[...learned(component(r,'_Eet'))].filter(__captureESMFunction((__esmLocal30=(x=>tqRoster.includes(x))),"")),
-    missing:tqRoster.filter(__captureESMFunction((__esmLocal31=(x=>!learned(component(r,'_Eet')).has(x))),"")),source:'Tian Quan five native basics; no Tuyet Hoc or boss hooks'},
+    missing:tqRoster.filter(__captureESMFunction((__esmLocal31=(x=>!learned(component(r,'_Eet')).has(x))),"")),source:'catalog manual basics including jump 8006; no Tuyet Hoc or boss hooks'},
   companions:{enabled:S.companions,scanMs:50,attempts:{...S.companionAttempts},lastSkill:S.companionLastSkill,lastTarget:S.companionLastTarget,
     blocked:S.companionBlocked,retryAfter:{...S.companionRetryAfter},errors:S.companionErrors,nativePvPTargetAcceptanceRequired:true},
   skillIds:{th:[],basic:tqRoster.slice()},
@@ -307,7 +312,7 @@ function status(){
   autoDodge:S.autoDodge,dodge:__getKVPV4()?.status?.()??null,
   allIn:true,autoRetreat:false,autoHeal:false,autoApproach:false,autoTarget:false,
   reason:S.reason,error:S.error,
-  note:'TRU_TIEN only native 8001-8005, no outgoing TH. 9999 is visual-only and may not affect native cast gating. A player must be selected for attacks; arm may wait without one. Native cooldown/range/target still required.'};
+  note:'TRU_TIEN uses catalog manual basics including jump 8006, no outgoing TH. 9999 is visual-only and may not affect native cast gating. A player must be selected for attacks; arm may wait without one. Native cooldown/range/target still required.'};
 }
 __esmLocal29=status;
 
@@ -342,6 +347,7 @@ function tick(){
   const selection=selectionState(r,t);
   if(!selection.ok){link(null,null);S.reason=selection.reason;return;}
   link(r,t);
+  if(W.KVPV_SKILL_CAST_VERIFY?.chainGate?.()===true){S.reason='strict_chain_wait';return;}
   companionTick(r,t,Date.now()); // independent of master's native cooldown
   if(typeof c?.isCooldown!=='function'||c.isCooldown()!==false){S.blockedCooldown++;S.reason='native_cooldown';return;}
   if(typeof c?.isValidTarget!=='function'||c.isValidTarget()!==true){S.reason='native_target_invalid';return;}
@@ -349,6 +355,7 @@ function tick(){
   if(typeof s?._f7t!=='function'||typeof c?.combat!=='function'){S.reason='native_selector_unavailable';return;}
   if(W.KVPV?.core?.scene?.combat?.claim?.('76-trutien-pvp',100)!==true){S.reason='combat_dispatch_wait';return;}
   const now=Date.now(),list=[...(Array.isArray(s._rtt)?s._rtt:[]),...(Array.isArray(s._wet)?s._wet:[])];
+  W.KVPV_COMBO_POLICY?.captureRows?.(s);
   const ready=list.filter(__captureESMFunction((__esmLocal34=(row=>Number.isFinite(Number(row?.[1]))&&Number(row[1])<now)),""));
   const basic=ranked(ready.filter(__captureESMFunction((__esmLocal35=(row=>isBasic(row?.[0]))),"")));
   if(!basic.length){S.reason='no_ready_basic';return;}
@@ -364,6 +371,7 @@ function tick(){
   }
   if(c.target!==t||!enemy(t,r)){S.reason='target_changed';return;}
   if(S.focusLock&&S.focusId!==id(t)){S.reason='focus_changed';return;}
+  if(W.KVPV_SKILL_CAST_VERIFY?.chainArm?.(skill)===false){S.reason='strict_chain_wait';return;}
   // Dispatch immediately when native gates admit, keeping original per-skill cooldown.
   castBasicWithVisual(c,skill);S.attacks++;S.basicAttempts++;
   S.lastSkill=skill;S.lastCastAt=now;S.lastGroup='BASIC';S.reason='native_basic_cast';

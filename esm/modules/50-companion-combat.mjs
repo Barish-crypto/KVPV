@@ -268,7 +268,7 @@ __esmLocal17=dispatchRoad;
     }
     const selected=Number(selector.selectSkill());
     if(selected!==preview.id){S.reason='native_selection_changed';return;}
-    combat.combat(selected,0,targetKind);
+    if(W.KVPV_SKILL_CAST_VERIFY?.cast)W.KVPV_SKILL_CAST_VERIFY.cast(selected,combat.target,combat,'50-companion-combat',0,targetKind);else combat.combat(selected,0,targetKind);
 
       if(key==='mansion')S.mansionAttempts++;S.attempts++;S.lastSkill=selected;S.lastTarget=identity(destination);
 

@@ -44,7 +44,7 @@ FULL vẫn chạy các tác vụ map/nhiệm vụ đã cấu hình, nhưng khôn
 
 ## Điều khiển
 
-Combat không có lệnh chọn combo riêng trong bản này. Dùng trạng thái/autobattle native trong game để điều khiển việc đánh.
+Combo dùng `KVPV_COMBO_POLICY` trên **mọi map**: PvE qua `KVPV_MAP_SKILL_SWEEP`, PvP giữ native `_f7t(pool)` nhưng cùng cấp thứ tự fallback và telemetry. Mặc định `source:'native'` — lấy thứ tự `_rtt`/`_wet` đang có trong game làm nền, rồi xếp lại trong cùng nhóm theo damage đã xác minh; `8006` luôn đứng cuối. Xem `KVPV_COMBO_POLICY.status().nativeBase` hoặc dòng **Nguồn combo** trên dashboard (cập nhật theo đúng map đang đánh). Để so sánh lại bộ cấu hình cũ: `KVPV_COMBO_POLICY.configure({source:'custom'})`. Trạng thái/autobattle native trong game vẫn là nguồn chọn mục tiêu và cooldown.
 
 ## Tổ chức nguồn
 
@@ -167,6 +167,7 @@ Có thể giới hạn tầng đích, ví dụ `KVPV_LINHLUNG_TH.start({targetFl
 - Đổi mục tiêu/tầng: dừng quyền combat cũ, theo dõi quái mới và ghi thống kê riêng. Nhận diện quái không phụ thuộc tên có chữ Boss.
 - Rời tháp: bỏ bộ đánh xa của tháp và trả lại chế độ phù hợp với map; Thiên Quan tiếp tục dùng luồng riêng đã có.
 - Chuyển tầng, nhận thưởng và xác nhận thắng vẫn do bộ Linh Lung hiện có xử lý. Không bỏ qua giới hạn thời gian trận của game.
+- Nếu đang `fighting` một tầng nhưng `KVPV_FAR_SCOPE.status().kind` không còn là `LINH_LUNG` (ví dụ đã sang Thiên Quan), tower tự dừng sau 5 giây thay vì coi nhiệm vụ map khác là cùng một trận. `KVPV_LINHLUNG_TH.status().tower` báo `scopeKind`, `scopeMismatchMs`, `scopeGuardActive`; không gửi thêm `rqEtScene`/nhận thưởng khi đã dừng.
 
 Kiểm tra hoặc dừng:
 
@@ -455,7 +456,7 @@ KVPV_TH300.status(false).playerSkillIds
 ```
 Trường `learnedSource` là `native_vX` khi tìm được danh sách gốc, hoặc `player_model_fallback` khi chưa thấy. Kết quả `ids` chỉ là các skill **đủ điều kiện được chọn**, chưa chứng minh đã tung và gây sát thương trên server.
 
-**Khác với kích hoạt nội tại Thánh Trang**: Bát Hoang 3021, Xá Mệnh 3031, Cuồng Long 3061 do server/native gameplay kích hoạt theo điều kiện riêng; không nằm trong danh sách chiêu đánh tay.
+**Khác với kích hoạt nội tại Thánh Trang**: Bát Hoang 3021, Xá Mệnh 3031, Cuồng Long 3061 là skill nội tại type 4. Config `skill` trong `configs_yuenan.mpacks` cho thấy `3021/3031` có effect `[62,30220001]`/`[62,30320001]`, sinh ra `3022/3032` dạng type 1, cooldown 0, variety 2 (`-Chủ Động`) **khi nội tại kích hoạt theo đòn đánh**. Native mode có thể hiển thị hàng con này, nhưng `combat()` mở panel 724 cho variety 2; vì vậy custom combo tiếp tục loại `3021/3022/3031/3032/3061`. Kiểm tra qua `KVPV_COMBO_POLICY.status().holyRelicProcs` hoặc dòng **Thánh Trang** trên dashboard. Ép chúng vào combo không tăng damage và không phải là bug bị sót.
 
 ## Thiên Quan: hồi phục xong không cần 100% HP (2026-10-31)
 

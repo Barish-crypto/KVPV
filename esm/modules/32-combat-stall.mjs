@@ -47,6 +47,7 @@ export function initialize(){
  const safe=__captureESMFunction((__esmLocal1=(fn=>{try{return fn();}catch(e){return {error:String(e?.message||e)};}})),"safe");
  const state=__captureESMFunction((__esmLocal2=((obj,...args)=>safe(__captureESMFunction((__esmLocal3=(()=>obj?.status?.(...args)??null)),"")))),"state");
  function observeProgress({own,scene,far,mode,th,basics,hr,engine,basic310,companion,keeper,target,targetType,targetOcc,targetHp}){
+   const now=Date.now();
    // Any current V1 combat owner counts as active. The legacy flags alone never
    // match the current controller stack, which made stall detection inert.
    const active=engine?.enabled===true||basic310?.enabled===true||companion?.enabled===true||

@@ -67,6 +67,15 @@ test('diet tho hao retries bounded instead of one attempt per day', () => {
   assert.match(source, /if\(S\.key!==key\)\{S\.key=key;S\.attempts=0;S\.nextRetry=0;\}/);
 });
 
+test('diet tho hao defers entry to the event priority owner', () => {
+  const source = read('esm/modules/80-diet-tho-hao-auto.mjs');
+  const ownerAt = source.indexOf('const entryOwner=W.KVPV_EVENT_PRIORITY?.status?.();');
+  const sendAt = source.indexOf('rpc.rqEtScene(scene,1)', ownerAt);
+  assert.ok(ownerAt >= 0 && sendAt > ownerAt, 'event owner gate must precede native entry');
+  assert.match(source, /entryOwner\?\.hold\?\.key==='diet_tho_hao'\|\|entryOwner\?\.eventEntry\?\.key==='diet_tho_hao'/);
+  assert.match(source, /S\.reason='event_priority_entry_owner';return;/);
+});
+
 test('festival free clears pending ACK on timeout with bounded retry', () => {
   const source = read('esm/modules/68-festival-free.mjs');
   assert.match(source, /Date\.now\(\)-p\.at>=30000/);
@@ -78,7 +87,20 @@ test('festival free clears pending ACK on timeout with bounded retry', () => {
 test('mathan rage uses bounded ACK retry and no console.table in status', () => {
   const source = read('esm/modules/79-mathan-rage.mjs');
   assert.ok(!source.includes('console.table'), 'status() must not spam console');
-  assert.match(source, /S\.failures>=3/);
-  assert.match(source, /S\.nextRetryAt=Date\.now\(\)\+Math\.min\(30000,2000\*S\.failures\)/);
-  assert.match(source, /if\(W\.KVPV_MATHAN_RAGE===api\)delete W\.KVPV_MATHAN_RAGE;/);
+  // A permanent halt after three failures froze the summon for the rest of the
+  // session ("kích nộ vài lần rồi đơ"), so the retry budget is now per cycle and
+  // the backoff escalates instead of latching.
+  assert.ok(!source.includes('S.halted=true'), 'no permanent halt may be latched');
+  assert.match(source, /S\.attemptsThisCycle>=cfg\.maxAttemptsPerCycle/);
+  assert.match(source, /S\.nextRetryAt=Date\.now\(\)\+Math\.min\(cfg\.maxBackoffMs,2000\*Math\.pow\(2,Math\.min\(S\.failures-1,4\)\)\)/);
+  assert.match(source, /if\(S\.cycleKey!==key\)\{S\.cycleKey=key;S\.attemptsThisCycle=0;/);
+  // This used to pin `delete W.KVPV_MATHAN_RAGE`. That delete was the bug: the
+  // module unregistered its own public API, and the handoff at the top of
+  // initialize() then left `KVPV_MATHAN_RAGE` undefined after a re-inject
+  // ("Uncaught ReferenceError: KVPV_MATHAN_RAGE is not defined"). A module must
+  // never delete its own window.KVPV_* global.
+  assert.ok(!/delete\s+W\.KVPV_MATHAN/.test(source), 'stop() must not unregister the public API');
+  assert.match(source, /function publish\(\)/);
+  assert.match(source, /if\(W\.KVPV_MATHAN_RAGE!==api\)W\.KVPV_MATHAN_RAGE=api;/);
+  assert.match(source, /^ publish\(\);\n if\(!valid\(\)\)/m, 'every poll must re-assert the global');
 });

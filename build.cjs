@@ -6,6 +6,7 @@ const vm=require('node:vm');
 const crypto=require('node:crypto');
 const {spawnSync}=require('node:child_process');
 const {compileModuleRuntime,moduleCatalog,moduleRuntimeStart,moduleRuntimeEnd}=require('./live/runtime-bundles.cjs');
+const {CONTROL_PROFILE_VERSION}=require('./live/desktop-controls.cjs');
 
 const root=__dirname;
 const esmDir=path.join(root,'esm');
@@ -136,6 +137,8 @@ const rustBootstrap=`if(window.__KVPV_RUST_CORE_BUILD!==${JSON.stringify(rustCor
 const moduleInputs=[
   path.join(esmDir,'api.mjs'),
   path.join(esmDir,'index.mjs'),
+  path.join(esmDir,'data','skill-catalog.generated.mjs'),
+  path.join(esmDir,'data','skill-catalog-api.mjs'),
   ...actualFiles.map(name=>path.join(moduleDir,name))
 ];
 const hash=crypto.createHash('sha256');
@@ -187,7 +190,7 @@ function makeBundle(id,esmFormat){
     prepareUpdate+
     '}else{\n'+prelude+'\nif(!__KVPV_V1_READY)return;\n'+rustBootstrap+'}\n'+
     'window.__KVPV_CONTROL_SCHEMA=Object.freeze('+controlSchemaText+');\n'+
-    'window.__KVPV_CONTROL_PROFILE_VERSION=6;\n'+
+    'window.__KVPV_CONTROL_PROFILE_VERSION='+CONTROL_PROFILE_VERSION+';\n'+
     moduleRuntimeStart+'\n'+runtimeCode+'\n'+moduleRuntimeEnd+'\n'+
     'if(!__KVPV_RUNTIME_ENTRY?.moduleInitializers)throw Error(\'Runtime module initializers missing\');\n'+
     '})();\n';
@@ -201,7 +204,7 @@ const patch='/* Paste into the existing game Console; no refresh required. */\n(
   rustBootstrap+prepareUpdate+
   'const __KVPV_V1_BUILD=Object.freeze('+metadata+');\n'+
   'window.__KVPV_CONTROL_SCHEMA=Object.freeze('+controlSchemaText+');\n'+
-  'window.__KVPV_CONTROL_PROFILE_VERSION=6;\n'+
+  'window.__KVPV_CONTROL_PROFILE_VERSION='+CONTROL_PROFILE_VERSION+';\n'+
   moduleRuntimeStart+'\n'+runtimeCode+'\n'+moduleRuntimeEnd+'\n'+
   'if(!__KVPV_RUNTIME_ENTRY?.moduleInitializers)throw Error(\'Runtime module initializers missing\');\n'+
   '})();\n';

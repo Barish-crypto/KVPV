@@ -4,8 +4,8 @@
  * approachNormalMap đi tới điểm trên vòng 310, không chạy tới chân quái. |d-310|<=5 hoặc d<1 thì trả false để nhánh cast chạy.
  * Đã ở trong vòng mà mover còn chạy thì stop, rồi khi đã đứng và đủ 800 ms thì bước ra 310.
  * Cast gọi combat.combat(id) rồi KVPV_GAP_SKILL_RETREAT. Hook _f7t chỉ gọi sweep khi isValidRange. selectSkill của tick bị thay bằng KVPV_MAP_SKILL_SWEEP khi ở ngoài và trong tầm.
- * castGap 100 ms. Khối cưỡng bức cooldown và animation giữ nguyên dạng false && để không bao giờ chạy.
- * Sau skill nhảy hoặc lao thật, không hỏi skill mới cho đến khi đứng lại trên vòng 310.
+ * castGap theo KVPV_ASK_GAP_MS (mặc định 10 ms). Khối cưỡng bức cooldown và animation giữ nguyên dạng false && để không bao giờ chạy.
+ * Skill nhảy 8006 có trong combo; sau khi nhảy thật, không hỏi skill mới cho đến khi đứng lại trên vòng 310.
  */
 import {getKVPV_ACCOUNT_POLICY as __getKVPV0,getKVPV_BASIC10 as __getKVPV1,getKVPV_BEAST_ISLAND as __getKVPV2,getKVPV_BOSS_TEAM as __getKVPV3,getKVPV_DAILY as __getKVPV4,getKVPV_EIGHT_CHEST as __getKVPV5,getKVPV_EVENT_PRIORITY as __getKVPV6,getKVPV_FAR_SCOPE as __getKVPV7,getKVPV_PEAK_CHEST as __getKVPV8,getKVPV_ROAD_CADENCE as __getKVPV9,getKVPV_TERRITORY_LOOT as __getKVPV10,getKVPV_TH300 as __getKVPV11,getKVPV_TQ_SCOPE as __getKVPV12,getKVPV_TRANSFORM10 as __getKVPV13,getKVPV_V1 as __getKVPV14} from '../api.mjs';
 import {call_KVPV_TRANSFORM10_select as __callKVPV0} from "./13-transform-skills.mjs";
@@ -17,6 +17,20 @@ export function estimateRecentDamage(recent,lifetimeMean){
   let estimate=values[0];
   for(let i=1;i<values.length;i++)estimate+=alpha*(values[i]-estimate);
   return estimate;
+}
+export function rankAdaptiveSkills(rows,skills,fallback,explore=false,minHits=2){
+  const get=id=>skills?.get?.(Number(id));
+  return rows.slice().sort((a,b)=>{
+    const ah=Number(get(a?.[0])?.hits)||0,bh=Number(get(b?.[0])?.hits)||0;
+    if(explore&&ah!==bh)return ah-bh;
+    const as=ah>=minHits&&get(a?.[0])?estimateRecentDamage(get(a?.[0]).recent,get(a?.[0]).damage/ah):null,
+      bs=bh>=minHits&&get(b?.[0])?estimateRecentDamage(get(b?.[0]).recent,get(b?.[0]).damage/bh):null;
+    if(as!==null||bs!==null){
+      if(as===null)return 1;if(bs===null)return -1;
+      if(as!==bs)return bs-as;
+    }
+    return fallback(a,b);
+  });
 }
 export function call_KVPV_BASIC10_start(...args){const target=globalThis["KVPV_BASIC10"];const fn=globalThis["KVPV_BASIC10"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_BASIC10.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_BASIC10_stop(...args){const target=globalThis["KVPV_BASIC10"];const fn=globalThis["KVPV_BASIC10"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_BASIC10.stop is not available");return Reflect.apply(fn,target,args);}
@@ -189,15 +203,15 @@ export function initialize(){
   const W=window;__getKVPV1()?.stop?.();
   let skillPriority='basic_force_default';
   let forcedTween=null;
-  const pveBasic=__captureESMFunction((__esmLocal1=(id=>Number.isInteger(Number(id))&&Number(id)>=8001&&Number(id)<=8005)),"pveBasic");
+  const pveBasic=__captureESMFunction((__esmLocal1=(id=>W.KVPV_SKILL_CATALOG?.isBasic?.(id)===true)),"pveBasic");
 
   const actor=String(W.__KVPV_OWN_ACTOR_ID||'');
 
   const S={enabled:true,timer:null,timerMs:16,rapidPoll:false,hooks:[],role:null,lastCast:-Infinity,attempts:0,blocked:0,reason:'starting',lastError:'',prefer:'basic',cursor:0,basicCursor:0,basicReady:new Map(),sweep:{cursor:0,basicCursor:0,weave:false,lastAt:-Infinity,pending:null},targetSearches:0,normalMapSearches:0,lastNormalMapSearch:-Infinity,lastNormalApproach:-Infinity,normalMapMoves:0,basicAttempts:0,tuyetHocAttempts:0,forceActive:false,forceCombat:null,forceTarget:null,forceScene:null,forceCooldownReads:0,forceAnimationReads:0,forceAnimationPatched:0,hongHoangStage:null};
 
-  const basic=__captureESMFunction((__esmLocal2=(id=>Number.isSafeInteger(Number(id))&&Number(id)>=8001&&Number(id)<=8005)),"basic");
+  const basic=__captureESMFunction((__esmLocal2=(id=>W.KVPV_SKILL_CATALOG?.isBasic?.(id)===true)),"basic");
 
-  const tuyetHoc=__captureESMFunction((__esmLocal3=(id=>Number.isSafeInteger(Number(id))&&Number(id)>=1001&&Number(id)<=1008)),"tuyetHoc");
+  const tuyetHoc=__captureESMFunction((__esmLocal3=(id=>W.KVPV_SKILL_CATALOG?.isActive?.(id)===true)),"tuyetHoc");
 
   const allowed=__captureESMFunction((__esmLocal4=(id=>basic(id)||tuyetHoc(id)||__getKVPV13()?.has?.(id))),"allowed");
 
@@ -216,7 +230,7 @@ export function initialize(){
   const road=__captureESMFunction((__esmLocal10=(()=>sceneType()===41&&W._Ba?._cm?._q3t?.ins?.getHasTeamByType?.(1)===true)),"road");
 
   const roadForce=__captureESMFunction((__esmLocal11=(()=>road()&&skillPriority==='basic_force_default'&&__getKVPV9()?.enabled===true&&__getKVPV9()?.combatMode!=='basic8001')),"roadForce");
-  const castGap=__captureESMFunction((__esmLocal12=(()=>100)),"castGap");
+  const castGap=__captureESMFunction((__esmLocal12=(()=>{const n=Number(W.KVPV_ASK_GAP_MS??10);return Number.isFinite(n)&&n>=1&&n<=1000?n:10;})),"castGap");
   // Poll faster only for an actionable target, never multiply native cast calls.
   const pollInterval=__captureESMFunction((__esmLocal13=(()=>road()&&!roadForce()?100:S.rapidPoll?(skillPriority==='basic_force_default'?1:4):Math.max(16,Number(__getKVPV0()?.pollingGap?.()??0)||0))),"pollInterval");
 
@@ -231,7 +245,7 @@ export function initialize(){
   function restoreRoadSpeed(){for(const [clip,state] of roadSpeedClips)try{if(clip._nt===state.applied)clip.timeScale=state.before;}catch(e){S.lastError=String(e);}roadSpeedClips.clear();}
 __esmLocal16=restoreRoadSpeed;
 
-  function roadAnimationCall(native,self,args){const factor=roadAnimationSpeed(),avatar=self?._Qrt,me=W._C?._Ba?.instance?.getRole?.(Number(actor));if(factor<=1||Number(args[0])!==8001||!road()||!owner()||__getKVPV9()?.enabled===false||(__getKVPV9()?.combatMode!=='basic8001'&&!__getKVPV9()?.fast1ms)||self.owner!==me||typeof avatar?.getActionTween!=='function')return native.apply(self,args);const original=avatar.getActionTween,action=String(self._mvt?.(8001)?.[5]||'attack');const wrapped=__captureESMFunction((__esmLocal18=(function(...a){if(a[0]!==action)return original.apply(this,a);const before=Number(a[2]??1);if(!Number.isFinite(before)||before<=0)return original.apply(this,a);a[2]=Math.min(factor,before*factor);const tween=original.apply(this,a),clip=this.getCurAction;if(clip&&typeof clip==='object'&&roadSpeedClips.size<32)roadSpeedClips.set(clip,{before,applied:a[2]});return tween;})),"wrapped");avatar.getActionTween=wrapped;try{return native.apply(self,args);}finally{if(avatar.getActionTween===wrapped)avatar.getActionTween=original;}}
+  function roadAnimationCall(native,self,args){if(W.KVPV_COMBAT_VISUAL?.enabled?.())return native.apply(self,args);const factor=roadAnimationSpeed(),avatar=self?._Qrt,me=W._C?._Ba?.instance?.getRole?.(Number(actor));if(factor<=1||Number(args[0])!==8001||!road()||!owner()||__getKVPV9()?.enabled===false||(__getKVPV9()?.combatMode!=='basic8001'&&!__getKVPV9()?.fast1ms)||self.owner!==me||typeof avatar?.getActionTween!=='function')return native.apply(self,args);const original=avatar.getActionTween,action=String(self._mvt?.(8001)?.[5]||'attack');const wrapped=__captureESMFunction((__esmLocal18=(function(...a){if(a[0]!==action)return original.apply(this,a);const before=Number(a[2]??1);if(!Number.isFinite(before)||before<=0)return original.apply(this,a);a[2]=Math.min(factor,before*factor);const tween=original.apply(this,a),clip=this.getCurAction;if(clip&&typeof clip==='object'&&roadSpeedClips.size<32)roadSpeedClips.set(clip,{before,applied:a[2]});return tween;})),"wrapped");avatar.getActionTween=wrapped;try{return native.apply(self,args);}finally{if(avatar.getActionTween===wrapped)avatar.getActionTween=original;}}
 __esmLocal17=roadAnimationCall;
 
   function releaseRoadCast(){restoreRoadSpeed();if(!roadCast)return;const h=roadCast;if(h.obj.combat===h.fn){if(h.descriptor)Object.defineProperty(h.obj,'combat',h.descriptor);else delete h.obj.combat;}roadCast=null;lastRoadCast=-Infinity;}
@@ -299,8 +313,17 @@ __esmLocal30=approachRoad;
     const a=position(role),b=position(combat.target),m=role?.getComponent?.(W._d?._Yct?._zet);
     if(!a||!b||![a.x,a.y,b.x,b.y].every(Number.isFinite)||typeof m?.moveTo!=='function')return false;
     const d=Math.hypot(a.x-b.x,a.y-b.y);
-    if(d<1||Math.abs(d-310)<=5)return false;
-    if(d+2<310&&m.running?.()===true){try{m.stop?.();}catch(_){}}
+    if(d<1)return false;
+    if(Math.abs(d-310)<=5){
+      // Standing on the ring: lease movement to the orbit so the character keeps
+      // circling while the cast branch below keeps firing. Casting never checks
+      // the mover, only the native range band.
+      if(W.KVPV_MOVE_ATTACK?.status?.()?.owner!==true)W.KVPV_MOVE_ATTACK?.owner?.(true,310);
+      return false;
+    }
+    // Out of band: the active orbit owns the walk back in; never double-move.
+    if(W.KVPV_MOVE_ATTACK?.orbitActive?.()===true)return false;
+    if(d+2<310&&W.KVPV_MOVE_ATTACK?.orbitActive?.()!==true&&m.running?.()===true){try{m.stop?.();}catch(_){}}
     if(m.running?.()!==true&&Date.now()-S.lastNormalApproach>=800){
       S.lastNormalApproach=Date.now();
       m.moveTo(b.x+(a.x-b.x)*310/d,b.y+(a.y-b.y)*310/d);S.normalMapMoves++;
@@ -316,7 +339,7 @@ __esmLocal31=approachNormalMap;
   const entityId=__captureESMFunction((__esmLocal71=(o=>String(prop(o,'id')??o?.id??''))),"entityId");
   const adaptive={enabled:true,minHits:2,exploreEvery:7,ttlMs:3500,maxPending:64,maxContexts:16,maxSkillsPerContext:32,
     storageKey:'KVPV_ADAPTIVE_COMBO_V1:'+encodeURIComponent(actor),storageLoaded:false,storageStatus:'not_loaded',
-    storageError:'',persistTimer:null,owner:{},target:null,key:'',pending:[],contexts:new Map(),matchedHits:0,ambiguousHits:0,lastError:''};
+    storageError:'',storageRecoveredFrom:'',persistTimer:null,owner:{},target:null,key:'',pending:[],contexts:new Map(),matchedHits:0,ambiguousHits:0,lastError:''};
   function adaptiveKey(target){return liveScene()+'/'+sceneType()+'/'+entityId(target);}
   function adaptiveStorageError(status,error){
     adaptive.storageStatus=status;adaptive.storageError=String(error?.message??error??status).slice(0,200);
@@ -351,14 +374,21 @@ __esmLocal31=approachNormalMap;
       const storage=W.localStorage;
       if(typeof storage?.getItem!=='function')throw Error('localStorage.getItem is not available');
       const raw=storage.getItem(adaptive.storageKey);
-      if(raw===null){adaptive.storageStatus='ready';return;}
-      if(typeof raw!=='string'||raw.length>262144)throw Error('stored profile exceeds its size limit');
-      const parsed=JSON.parse(raw);
-      if(!validAdaptiveProfile(parsed)){adaptiveStorageError('corrupt','stored profile failed validation');return;}
+      if(raw===null){adaptive.storageStatus='ready';adaptive.storageError='';adaptive.storageRecoveredFrom='';return;}
+      const resetAdaptive=reason=>{
+        console.warn('[KVPV BASIC10] adaptive profile storage corrupt: '+reason+'; resetting');
+        try{storage.removeItem(adaptive.storageKey);}catch(_){}
+        adaptive.contexts.clear();adaptive.pending=[];adaptive.matchedHits=0;adaptive.ambiguousHits=0;
+        adaptive.storageStatus='ready';adaptive.storageError='';adaptive.storageRecoveredFrom=reason;
+      };
+      if(typeof raw!=='string'||raw.length>262144){resetAdaptive('stored profile exceeds its size limit');return;}
+      let parsed=null;
+      try{parsed=JSON.parse(raw);}catch(error){resetAdaptive('stored profile invalid JSON');return;}
+      if(!validAdaptiveProfile(parsed)){resetAdaptive('stored profile failed validation');return;}
       for(const row of parsed.contexts){
         adaptive.contexts.set(row.key,{...row,explorations:row.explorations,skills:new Map(row.skills.map(s=>[s.id,{...s,recent:[]}]))});
       }
-      adaptive.storageStatus='ready';adaptive.storageError='';
+      adaptive.storageStatus='ready';adaptive.storageError='';adaptive.storageRecoveredFrom='';
     }catch(error){adaptiveStorageError('error',error);}
   }
   function persistAdaptiveProfiles(){
@@ -463,18 +493,7 @@ __esmLocal31=approachNormalMap;
     const profile=adaptiveProfile(target);if(!profile)return rows.sort(fallback);
     const explore=profile.casts>0&&profile.casts%adaptive.exploreEvery===0;
     if(explore)profile.explorations++;
-    return rows.sort((a,b)=>{
-      const aid=Number(a?.[0]),bid=Number(b?.[0]),
-        ah=profile.skills.get(aid)?.hits||0,bh=profile.skills.get(bid)?.hits||0;
-      if(explore&&ah!==bh)return ah-bh;
-      const as=ah>=adaptive.minHits?estimateRecentDamage(profile.skills.get(aid).recent,profile.skills.get(aid).damage/ah):null,
-        bs=bh>=adaptive.minHits?estimateRecentDamage(profile.skills.get(bid).recent,profile.skills.get(bid).damage/bh):null;
-      if(as!==null||bs!==null){
-        if(as===null)return 1;if(bs===null)return -1;
-        if(as!==bs)return bs-as;
-      }
-      return fallback(a,b);
-    });
+    return rankAdaptiveSkills(rows,profile.skills,fallback,explore,adaptive.minHits);
   }
   function adaptiveStatus(){
     const profile=adaptive.contexts.get(adaptive.key);
@@ -482,7 +501,7 @@ __esmLocal31=approachNormalMap;
     return {enabled:adaptive.enabled,active:!!profile&&adaptive.target!==null,scope:'PvE controller-owned combos',
       minimumMatchedHits:adaptive.minHits,exploreEvery:adaptive.exploreEvery,explorationChecks:profile?.explorations??0,context:adaptive.key||null,
       contexts:adaptive.contexts.size,matchedHits:adaptive.matchedHits,ambiguousHits:adaptive.ambiguousHits,pending:adaptive.pending.length,
-      persistence:{status:adaptive.storageStatus,error:adaptive.storageError,actorScoped:true,maxContexts:adaptive.maxContexts},
+      persistence:{status:adaptive.storageStatus,error:adaptive.storageError,recoveredFrom:adaptive.storageRecoveredFrom,actorScoped:true,maxContexts:adaptive.maxContexts},
       lastError:adaptive.lastError,skills:profile?[...profile.skills.values()].map(s=>({
         id:s.id,attempts:s.attempts,matchedHits:s.hits,matchedDamage:s.damage,
         meanDamage:s.hits?s.damage/s.hits:null,
@@ -639,7 +658,14 @@ __esmLocal46=hook;
 
         if(W._Ba?._rJ?._O$?.ins?.isDead===true||combat.isValidTarget?.()!==true||combat.isValidRange?.()!==true||Date.now()-S.lastCast<castGap())return -1;
 
-        const id=Number(W.KVPV_MAP_SKILL_SWEEP?.(this,S.sweep,native)??-1);
+        // Outside-tower matched-hit evidence lives in this controller. Hand the
+        // shared sweep a ranking hook so confirmed per-target damage is actually
+        // applied; it only reorders native-ready rows already chosen by the sweep.
+        const sweepOptions={rankBasic:(ids,readyRows,fallback)=>
+          rankAdaptive(ids.map(id=>[id,readyRows.get(id)]),
+            (a,b)=>fallback(Number(a[0]),Number(b[0])),combat.target)
+            .map(row=>Number(row[0]))};
+        const id=Number(W.KVPV_MAP_SKILL_SWEEP?.(this,S.sweep,native,sweepOptions)??-1);
         if(!pveBasic(id)&&!tuyetHoc(id)&&W.KVPV_FORM_SKILL?.(id)!==true)return -1;
         return id;
 
@@ -669,7 +695,9 @@ __esmLocal46=hook;
 
         }
 
-        const result=native.apply(this,arguments);
+        const result=W.KVPV_SKILL_CAST_VERIFY?.track
+          ? W.KVPV_SKILL_CAST_VERIFY.track(Number(id),this.target,()=>native.apply(this,arguments),'12-basic-outside')
+          : native.apply(this,arguments);
         W.KVPV_GAP_SKILL_RETREAT?.(S.role,this.target,id);
         if(S.enabled&&outside()&&owner()&&!road()&&Number(prop(this.target,'type'))===1&&
           (basic(Number(id))||tuyetHoc(Number(id))))recordAdaptiveCast(Number(id),this.target);
@@ -842,9 +870,9 @@ __esmLocal63=tick;
   
 
   function status(){return {enabled:S.enabled,active:S.hooks.length>0&&outside(),intervalMs:S.timerMs,activePollMs:skillPriority==='basic_force_default'?1:4,idlePollMs:16,roadPollMs:100,rapidPoll:S.rapidPoll,skillClientWaitMs:null,combo:road()?'native_combat':skillPriority,skillPriority,nextPreferred:skillPriority==='basic_force_default'?'basic':skillPriority==='interleaved'?S.prefer:'tuyet_hoc',
-    defaultBasicForce:{enabled:skillPriority==='basic_force_default',active:S.forceActive,skillIds:[8001,8002,8003,8004,8005],cooldownFalseReturns:S.forceCooldownReads,animationFalseReads:S.forceAnimationReads,animationPatched:S.forceAnimationPatched,animationForced:!!forcedTween,serverCooldownModified:false},basicClientWaitMs:road()?null:castGap(),basicAttempts:S.basicAttempts,tuyetHocAttempts:S.tuyetHocAttempts,
+    defaultBasicForce:{enabled:skillPriority==='basic_force_default',active:S.forceActive,skillIds:(W.KVPV_SKILL_CATALOG?.basicIds??[8001,8002,8003,8004,8005,8007,8008,8009,8006]).slice(),cooldownFalseReturns:S.forceCooldownReads,animationFalseReads:S.forceAnimationReads,animationPatched:S.forceAnimationPatched,animationForced:!!forcedTween,serverCooldownModified:false},basicClientWaitMs:road()?null:castGap(),basicAttempts:S.basicAttempts,tuyetHocAttempts:S.tuyetHocAttempts,
 
-    roadMelee:{active:road(),targetSearches:S.targetSearches,basicOnly:roadForce(),basicSkill:roadForce()?[8001,8002,8003,8004,8005]:null,nativeCooldownBypass:roadForce()&&S.forceActive,aoePriority:false,radius:__getKVPV9()?.approachDistance??80,distance:S.role?roadDistance(S.role,S.role.getComponent?.(W._d?._Yct?._Het)):null,fullBasicRotation:true,nativeCombat:road()},normalMapClear:{eligible:normalMapClear(),targetSearches:S.normalMapSearches,targetType:1,nativeSelection:true,moves:S.normalMapMoves},adaptiveCombo:adaptiveStatus(),attempts:S.attempts,blockedSkills:S.blocked,reason:S.reason,lastError:S.lastError,
+    roadMelee:{active:road(),targetSearches:S.targetSearches,basicOnly:roadForce(),basicSkill:roadForce()?[8001,8002,8003,8004,8005,8007,8008,8009,8006]:null,nativeCooldownBypass:roadForce()&&S.forceActive,aoePriority:false,radius:__getKVPV9()?.approachDistance??80,distance:S.role?roadDistance(S.role,S.role.getComponent?.(W._d?._Yct?._Het)):null,fullBasicRotation:true,nativeCombat:road()},normalMapClear:{eligible:normalMapClear(),targetSearches:S.normalMapSearches,targetType:1,nativeSelection:true,moves:S.normalMapMoves},adaptiveCombo:adaptiveStatus(),attempts:S.attempts,blockedSkills:S.blocked,reason:S.reason,lastError:S.lastError,
 
     note:roadForce()?'Road Trial BASIC FORCE runs only against native in-range monsters; approach and target selection stay native.':'Road native combat stays available when BASIC FORCE is disabled.'};}
 __esmLocal64=status;

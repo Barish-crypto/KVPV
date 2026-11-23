@@ -2,11 +2,9 @@
 
 const fs=require('node:fs'),path=require('node:path'),{execFile}=require('node:child_process');
 
-const {readPartyPeers}=require('../../live/party-relay.cjs');
 
 function readDesktopControls(root){const file=require.resolve('../../live/desktop-controls.cjs');delete require.cache[file];return require(file).readDesktopControls(root);}
 
-const {saveDiagnostics,touchDiagnostics}=require('../../live/diagnostics.cjs');
 
 const {packet,payloadPackets,Parser}=require('./protocol.cjs');
 
@@ -49,9 +47,9 @@ function changed(){clearTimeout(debounce);debounce=setTimeout(()=>{debounce=null
 
 function start(){if(active){if(current&&!building)emitFull();return;}active=true;
 
- watchers=watchSources(root,changed);updateTimer=setInterval(checkGit,300000);setTimeout(checkGit,15000);relayTimer=setInterval(()=>{try{send({type:'partyPeers',peers:readPartyPeers(root)});const profiles=readDesktopControls(root);if(profileKey(profiles)!==profileSignature)emitProfiles(profiles);else send({type:'desktopControls',profiles});}catch(_){}},1000);build();}
+ watchers=watchSources(root,changed);updateTimer=setInterval(checkGit,300000);setTimeout(checkGit,15000);relayTimer=setInterval(()=>{try{const profiles=readDesktopControls(root);/* The 27 KB profile used to be re-sent over native messaging every second even when unchanged; emitFull() already delivers it on every watch/reconnect, and a real edit changes profileKey. */if(profileKey(profiles)!==profileSignature)emitProfiles(profiles);}catch(_){}},1000);build();}
 
-const parser=new Parser(message=>{if(message.type==='diagnostics'&&active){try{saveDiagnostics(root,message.report);}catch(e){console.error('Diagnostics: '+e.message);}}else if(message.type==='heartbeat'&&active){try{touchDiagnostics(root,message.actor);}catch(e){console.error('Diagnostics heartbeat: '+e.message);}}else if(message.type==='watch')start();else if(message.type==='sync'&&active){if(current&&!building)emitFull();else if(!building)build();}});
+const parser=new Parser(message=>{if(message.type==='watch')start();else if(message.type==='sync'&&active){if(current&&!building)emitFull();else if(!building)build();}});
 
 process.stdin.on('data',bytes=>{try{parser.push(bytes);}catch(e){console.error(e.message);process.exit(2);}});
 

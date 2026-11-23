@@ -48,6 +48,16 @@ function __captureESMFunction(fn,name){
   if(fn.name!==name)Object.defineProperty(fn,"name",{value:name,configurable:true});
   return fn;
 }
+// Tự Vượt bật sau khi tích đủ 3 quái/wave, không đợi giết đủ cfg[2].
+// Nếu ải yêu cầu ít hơn 3 thì dùng số của ải đó.
+export const TU_VUOT_WAVE_GATE=3;
+export function tuVuotWaveReady(curWare,needed){
+  const wave=Number(curWare);
+  if(!Number.isFinite(wave))return false;
+  const raw=Number(needed);
+  const required=Number.isFinite(raw)&&raw>=0?Math.min(TU_VUOT_WAVE_GATE,raw):TU_VUOT_WAVE_GATE;
+  return wave>=required;
+}
 function __captureESMMethod(receiver,key,kind){
   let owner=receiver;
   while(owner!==null&&(typeof owner==="object"||typeof owner==="function")&&!Object.prototype.hasOwnProperty.call(owner,key))owner=Object.getPrototypeOf(owner);
@@ -1057,12 +1067,10 @@ __esmLocal27=tuVuotObserve;
     const d=tvData();
     if(!d.valid||!common()||job||inTeam()||inMission())return false;
     if(d.m.auto)return false;
-    
-    
-    if(d.needed>=0 && Number(d.m.curWare)>=d.needed) {
-      tuVuot.run={level:d.level,map:d.targetMap,requestedAt:now(),
-        entered:false,enteredAt:0,leftAt:0};
-    }
+    // Chỉ cần 3 quái/wave đã tích thì bật auto; không chờ đủ d.needed.
+    if(!tuVuotWaveReady(d.m.curWare,d.needed))return false;
+    tuVuot.run={level:d.level,map:d.targetMap,requestedAt:now(),
+      entered:false,enteredAt:0,leftAt:0};
     if(window.KVPV?.core?.scene?.acquire?.('stage','tu-vuot')===false)return false;
     try {d.m.auto=true;}
     catch(e){window.KVPV?.core?.scene?.release?.('stage');throw e;}
@@ -1113,7 +1121,11 @@ __esmLocal31=tuVuotReset;
 
   function tuVuotStatus() {
     const d=tvData();
+    const wave=Number(d.m?.curWare);
+    const waveReady=tuVuotWaveReady(d.m?.curWare,d.needed);
     const ret={level:d.level,map:d.targetMap,gameAuto:!!d.m?.auto,
+      wave:Number.isFinite(wave)?wave:null,needed:d.needed,
+      waveGate:Math.min(TU_VUOT_WAVE_GATE,Math.max(0,d.needed)),waveReady,
       failures:tuVuot.failures,maxFailures:C.tuVuotMaxConsecutiveFailures,
       rejected:tuVuot.rejected,maxRejected:C.tuVuotMaxRejectedEntries,
       locked:tuVuot.stopped,reason:tuVuot.reason,
@@ -1130,6 +1142,7 @@ __esmLocal31=tuVuotReset;
         !timer&&!__getKVPV7()?.ownsProgression?.()?'Auto Daily dang dung':job?('Dang lam '+job.type):
         inMission()?'Dang lam nhiem vu':inTeam()?'Dang trong doi':
         !common()?'Dang o canh khac':
+        !waveReady?'Cho tich du '+Math.min(TU_VUOT_WAVE_GATE,Math.max(0,d.needed))+' quai':
         now()<tuVuot.nextTryAt?'Cho retry':
         __getKVPV5()?.blocking?.()?'Dang cho ACK trang bi':'San sang khi scheduler ranh'};
     console.table([ret]);return ret;
@@ -2039,11 +2052,21 @@ __esmLocal87=configureTimeline;
   configureTimeline();
   const eventAnnouncements = new Set();
 
+  // Event windows must follow the SERVER clock, not the player's PC clock. A PC
+  // that is a minute off would otherwise enter a timed event late (or early and
+  // get rejected). `_Sa.svrTime` is epoch milliseconds; a bogus or missing value
+  // falls back to the local clock instead of trusting nonsense.
+  function serverMs(){
+    const sv=Number(typeof _Sa!=='undefined'?_Sa.svrTime:NaN);
+    if(Number.isFinite(sv)&&sv>1e12&&Math.abs(sv-Date.now())<=12*3600000)return sv;
+    return Date.now();
+  }
+
   function vnClock() {
     const parts=Object.fromEntries(Intl.DateTimeFormat('en-GB',{
       timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit',
       hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'
-    }).formatToParts(new Date()).map(__captureESMFunction((__esmLocal89=(x=>[x.type,x.value])),"")));
+    }).formatToParts(new Date(serverMs())).map(__captureESMFunction((__esmLocal89=(x=>[x.type,x.value])),"")));
     const y=+parts.year, m=+parts.month, d=+parts.day;
     return {
       y,m,d,h:+parts.hour,min:+parts.minute,sec:+parts.second,
@@ -2350,7 +2373,7 @@ __esmLocal116=__captureESMMethod(this,"status","init");
     const getList=__captureESMFunction((__esmLocal119=(key=>{
       try {
         const arr=key==='equip'?b.getCanFusionItems():
-          key==='pet'?b.getAnmlFusions():im?.getSmeltRank?.();
+          key==='pet'?b.getAnmlFusions(850):im?.getSmeltRank?.();
         return Array.isArray(arr)?arr:null;
       } catch(e) { console.warn('Đọc danh sách dung luyện',key,e);return null; }
     })),"getList");

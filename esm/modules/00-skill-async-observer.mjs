@@ -24,6 +24,7 @@ let __esmLocal7;
 let __esmLocal8;
 let __esmLocal9;
 let __esmLocal10;
+let __esmLocal11;
 export {__esmLocal0 as local_anonymous_3_1_0};
 export {__esmLocal1 as local_owned_1};
 export {__esmLocal2 as local_role_2};
@@ -41,11 +42,216 @@ export function initialize(){
 (__captureESMFunction((__esmLocal0=(() => {
  'use strict';
  const W=window,old=__getKVPV0();old?.stop?.();
+ W.KVPV_COMBAT_VISUAL?.stop?.();
  const actor=String(W.__KVPV_OWN_ACTOR_ID??'');
- const ids=[8001,8002,8003,8004,8005,1001,1002,1003,1004,1005,1006,1007,1008];
+ const catalog=W.KVPV_SKILL_CATALOG;
+ const ids=catalog?[...catalog.basicIds,...catalog.activeIds]:[8001,8002,8003,8004,8005,8007,8008,8009,8006,1001,1002,1003,1004,1005,1006,1007,1008];
  const S={timer:null,enabled:true,busy:false,checks:0,updatedAt:0,reason:'waiting_role',skills:[],nativeSkills:[],error:''};
  const rotation={owner:{},role:null,total:0,lastAt:0,lastMap:null,lastSkill:null,repeatStreak:0,
    recent:[],byMap:new Map(),error:''};
+ // Expected-vs-observed skill emission. 1039 is published by the native client
+ // when the cast animation/effect starts; matching the exact skill id proves the
+ // client emitted the requested skill, not that the server accepted or hit.
+const verify={seq:0,ttlMs:1500,maxPending:64,pending:[],recent:[],confirmed:0,expired:0,mismatch:0,
+  unexpected:0,ambiguous:0,byId:Object.create(null),lastAt:0,lastError:'',
+  server:{confirmed:0,ambiguous:0,filtered:0,unexpected:0,byServerId:Object.create(null),recent:[]},
+  hitWatch:{target:null,owner:{},attached:false}};
+// Server damage broadcast Trts -> event 1012 is the only per-cast server signal:
+// publish(1012, source, marker, damage, flags, receiver), marker = skillId*10000.
+const SERVER_DAMAGE_FLAGS=4|16|32|64|128|256;
+// Optional strict chain: one cast is armed at commit time and the next sweep is
+// blocked until a unique matching server damage event confirms it. This cannot
+// make a server hit happen; it only prevents the client from firing the next
+// skill while the previous one is still unproven.
+const chain={enabled:false,timeoutMs:500,maxMisses:2,backoffMs:1500,pending:null,holdUntil:0,fallbackUntil:0,
+  armed:0,confirmed:0,misses:0,lastReason:'disabled'};
+const CHAIN_KEYS=new Set(['strictChain','chainTimeoutMs','chainMaxMisses','chainBackoffMs']);
+// Global combat animation visual speed. This is the single owner of the tween
+// scale so per-module wrappers cannot multiply each other. It only edits the
+// client animation timeScale argument; server cooldown, damage, RPC and world
+// coordinates are never touched. "Unlimited" is clamped to a finite cap: Laya
+// tweens need a finite timeScale, and beyond this cap a clip already finishes
+// within one frame, so there is no visual benefit to a larger number.
+const VISUAL_MAX_FACTOR=1000000000;
+function normalizeVisualFactor(value){
+  if(value===Infinity||value==='max'||value==='unlimited'||value==='infinite')
+    return {factor:VISUAL_MAX_FACTOR,requested:Infinity,unlimited:true};
+  const n=Number(value);
+  if(!Number.isFinite(n)||n<1||n>VISUAL_MAX_FACTOR)throw Error('Visual factor must be 1..1e9, Infinity or unlimited/max');
+  return {factor:n,requested:n,unlimited:n===VISUAL_MAX_FACTOR};
+}
+const visual={enabled:true,factor:VISUAL_MAX_FACTOR,requested:Infinity,unlimited:true,
+  timer:null,hook:null,applied:0,unavailable:0,
+  lastAction:null,lastSkill:null,currentSkill:null,observed:[],reason:'waiting_avatar',error:''};
+const NON_COMBAT_ANIM=/^(?:stand|idle|run|walk|move|sprint|jump|dead|die|hurt|sit|ride|mount|fall|revive|born|climb|swim|standby|站立|待机|奔跑|跑步|行走|移动|死亡|受伤|跳跃|骑乘|坐下)/i;
+function visualOwned(){
+  return !!actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&W._Ba?._rJ?._O$?.ins?.isDead!==true&&!W.__KVPV_UNIVERSAL_HALTED;
+}
+function visualRole(){
+  return W._C?._Ba?.instance?.getRole?.(Number(actor))??null;
+}
+function visualEnabled(){
+  return visual.enabled===true&&Number(visual.factor)>1;
+}
+function visualGetActionTween(original){
+  return function kvpvCombatVisualTween(...args){
+    if(visualEnabled()&&visualOwned()){
+      const name=String(args[0]??'');
+      if(name&&!NON_COMBAT_ANIM.test(name)){
+        const before=Number(args[2]??1);
+        if(Number.isFinite(before)&&before>0){
+          args[2]=Math.min(visual.factor,before*visual.factor);
+          visual.applied++;visual.lastAction=name;visual.lastSkill=Number(visual.currentSkill)||null;
+          if(visual.observed.length<24&&!visual.observed.includes(name))visual.observed.push(name);
+        }
+      }
+    }
+    return original.apply(this,args);
+  };
+}
+function releaseVisualHook(){
+  const hook=visual.hook;if(!hook)return;visual.hook=null;
+  try{
+    if(hook.avatar.getActionTween===hook.wrapper){
+      if(hook.descriptor)Object.defineProperty(hook.avatar,'getActionTween',hook.descriptor);
+      else delete hook.avatar.getActionTween;
+    }
+  }catch(error){visual.error=String(error?.message??error);}
+}
+function syncVisualHook(){
+  try{
+    if(!visualEnabled()||!visualOwned()){
+      releaseVisualHook();visual.reason=visualEnabled()?'actor_or_halted':'disabled';return;
+    }
+    const role=visualRole(),combat=role?.getComponent?.(W._d?._Yct?._Het);
+    const avatar=role?.property?.get?.('avatar')??combat?._Qrt;
+    if(!avatar||typeof avatar.getActionTween!=='function'){
+      releaseVisualHook();visual.reason='waiting_avatar';return;
+    }
+    if(visual.hook?.avatar===avatar&&avatar.getActionTween===visual.hook.wrapper){
+      visual.reason='visual_armed';return;
+    }
+    releaseVisualHook();
+    const descriptor=Object.getOwnPropertyDescriptor(avatar,'getActionTween');
+    if(descriptor&&descriptor.configurable===false){
+      visual.reason='native_visual_nonconfigurable';visual.unavailable++;return;
+    }
+    const wrapper=visualGetActionTween(avatar.getActionTween);
+    Object.defineProperty(avatar,'getActionTween',{configurable:true,writable:true,
+      enumerable:descriptor?.enumerable??false,value:wrapper});
+    visual.hook={avatar,descriptor,wrapper};visual.reason='visual_armed';
+  }catch(error){visual.error=String(error?.message??error);visual.reason='error';}
+}
+function configureVisual(config={}){
+  if(!config||typeof config!=='object'||Array.isArray(config))throw Error('Visual config must be an object');
+  if(config.enabled!==undefined&&typeof config.enabled!=='boolean')throw Error('enabled must be boolean');
+  if(config.unlimited!==undefined&&typeof config.unlimited!=='boolean')throw Error('unlimited must be boolean');
+  let normalized=null;
+  if(config.factor!==undefined||config.unlimited!==undefined){
+    const requested=config.unlimited===true?Infinity:(config.factor!==undefined?config.factor:(config.unlimited===false?99:config.factor));
+    normalized=normalizeVisualFactor(requested);
+  }
+  if(config.enabled!==undefined)visual.enabled=config.enabled;
+  if(normalized){visual.factor=normalized.factor;visual.requested=normalized.requested;visual.unlimited=normalized.unlimited;}
+  if(!visualEnabled())releaseVisualHook();else syncVisualHook();
+  return visualStatus();
+}
+function visualStatus(){
+  return {enabled:visual.enabled,factor:visual.factor,requestedFactor:visual.requested,unlimited:visual.unlimited,
+    cap:VISUAL_MAX_FACTOR,active:visualEnabled(),hookActive:!!visual.hook,
+    applied:visual.applied,unavailable:visual.unavailable,lastAction:visual.lastAction,
+    lastSkill:visual.lastSkill,observedActions:visual.observed.slice(),reason:visual.reason,
+    error:visual.error,visualOnly:true,serverCooldownUnchanged:true,serverDamageUnchanged:true,
+    note:'Scales only the client getActionTween timeScale argument for combat animations. Unlimited mode uses a finite 1e9 cap because Laya tweens require a finite timeScale and the clip already completes within one frame. Movement/idle animations are excluded; no RPC, cooldown, damage or coordinate is modified.'};
+}
+function stopVisual(reason='stopped'){
+  visual.enabled=false;releaseVisualHook();
+  const clear=__getKVPV1()?.timers?.clearInterval??W.clearInterval;
+  if(visual.timer!=null&&typeof clear==='function')clear(visual.timer);
+  visual.timer=null;visual.reason=reason;
+}
+function startVisual(){
+  visual.enabled=true;
+  if(visual.timer==null){
+    const schedule=__getKVPV1()?.timers?.setInterval??W.setInterval;
+    if(typeof schedule==='function')visual.timer=schedule(syncVisualHook,16);
+  }
+  syncVisualHook();
+  return visualStatus();
+}
+function validChainConfig(config){
+  if(!config||typeof config!=='object'||Array.isArray(config))return false;
+  for(const [key,value] of Object.entries(config)){
+    if(!CHAIN_KEYS.has(key))return false;
+    if(key==='strictChain'){if(typeof value!=='boolean')return false;continue;}
+    const bounds=key==='chainTimeoutMs'?[100,3000]:key==='chainMaxMisses'?[1,5]:[100,10000];
+    if(!Number.isSafeInteger(value)||value<bounds[0]||value>bounds[1])return false;
+  }
+  return Object.keys(config).length>0;
+}
+function chainFail(token,reason){
+  if(!token||chain.pending!==token)return;
+  chain.pending=null;chain.misses++;chain.lastReason=reason;
+  if(chain.misses>=chain.maxMisses){
+    chain.fallbackUntil=Date.now()+chain.backoffMs;
+    chain.lastReason='fallback_'+reason;
+  }else chain.holdUntil=Date.now()+chain.backoffMs;
+}
+function chainGate(){
+  if(!chain.enabled)return false;
+  const now=Date.now();
+  if(chain.fallbackUntil&&now>=chain.fallbackUntil){chain.fallbackUntil=0;chain.misses=0;chain.lastReason='fallback_expired';}
+  if(now<chain.fallbackUntil)return false;
+  if(now<chain.holdUntil)return true;
+  const token=chain.pending;
+  if(!token)return false;
+  if(token.serverConfirmed){
+    chain.pending=null;chain.misses=0;chain.confirmed++;chain.lastReason='confirmed';return false;
+  }
+  if(token.serverAmbiguous){chainFail(token,'server_ambiguous');return true;}
+  if(token.canceled){chainFail(token,'cast_canceled');return true;}
+  if(now-token.at>chain.timeoutMs){chainFail(token,'confirm_timeout');return true;}
+  return true;
+}
+function chainBegin(skillId){
+  if(!chain.enabled||chainGate())return false;
+  if(chain.pending)return false;
+  const token=expectCast(skillId,null,'strict-chain');
+  if(!token)return false;
+  token.chain=true;token.bound=false;
+  chain.pending=token;chain.armed++;chain.lastReason='armed';
+  return true;
+}
+// Direct PvP callers do not go through KVPV_MAP_SKILL_SWEEP_COMMIT, so they
+// must arm the same token before their own cast. Returns true when strict
+// chain is disabled or a new token was armed; false means "do not cast yet".
+function chainArm(skillId){
+  if(!chain.enabled)return true;
+  if(chainGate())return false;
+  return chainBegin(skillId);
+}
+function chainStatus(){
+  const now=Date.now(),token=chain.pending;
+  return {enabled:chain.enabled,timeoutMs:chain.timeoutMs,maxMisses:chain.maxMisses,backoffMs:chain.backoffMs,
+    holding:now<chain.holdUntil,holdMsLeft:Math.max(0,chain.holdUntil-now),
+    fallback:now<chain.fallbackUntil,fallbackMsLeft:Math.max(0,chain.fallbackUntil-now),
+    armed:chain.armed,confirmed:chain.confirmed,misses:chain.misses,lastReason:chain.lastReason,
+    pending:token?{seq:token.seq,id:token.id,at:token.at,ageMs:now-token.at,bound:token.bound===true,
+      emissionConfirmed:token.confirmed===true,serverConfirmed:token.serverConfirmed===true,
+      serverAmbiguous:token.serverAmbiguous===true}:null,
+    note:'Strict chain waits for a unique 1012 direct-hit marker before the next cast; a miss or no-damage cast is unobservable and ends in timeout/backoff.'};
+}
+function configureChain(config={}){
+  if(!validChainConfig(config))throw Error('Invalid strict chain configuration');
+  if(config.strictChain!==undefined)chain.enabled=config.strictChain;
+  if(config.chainTimeoutMs!==undefined)chain.timeoutMs=config.chainTimeoutMs;
+  if(config.chainMaxMisses!==undefined)chain.maxMisses=config.chainMaxMisses;
+  if(config.chainBackoffMs!==undefined)chain.backoffMs=config.chainBackoffMs;
+  if(!chain.enabled){chain.pending=null;chain.holdUntil=0;chain.fallbackUntil=0;chain.misses=0;chain.lastReason='disabled';}
+  return chainStatus();
+}
+function resetChain(){chain.pending=null;chain.holdUntil=0;chain.fallbackUntil=0;chain.misses=0;chain.lastReason='reset';return chainStatus();}
+ const REMAP_SCENES=new Set([3102,7301,2403]);
  const pollMs=250; // Cast events are observed immediately; inventory polling stays lightweight.
  const suiteControllers=[
    ['combatEngine','KVPV_COMBAT_ENGINE',[]],
@@ -83,10 +289,136 @@ export function initialize(){
    try{a.on(1039,rotation.owner,onNativeCast);rotation.role=a;rotation.error='';}
    catch(e){rotation.error=String(e?.message??e);}
  }
+ const verifyKey=__captureESMFunction((__esmLocal11=(o=>String(o?.property?.get?.('id')??o?.id??''))),"verifyKey");
+ function expectCast(skillId,target,meta){
+   const id=Number(skillId);
+   if(!Number.isSafeInteger(id)||id<=0){verify.lastError='invalid_skill_id';return null;}
+  const scene=Number(W._Ba?._$a?._yo?.ins?.intoSce?.[0]??W._C?._Mn?._Cn?.currentID??0);
+  const token={seq:++verify.seq,id,at:Date.now(),targetKey:verifyKey(target)||null,scene:Number.isFinite(scene)?scene:null,
+    meta:String(meta??'').slice(0,80),confirmed:false,canceled:false,serverHandled:false,
+    chain:false,bound:false,serverConfirmed:false,serverAmbiguous:false};
+   verify.pending.push(token);
+   while(verify.pending.length>verify.maxPending){
+     const dropped=verify.pending.shift();
+     if(!dropped.confirmed&&!dropped.canceled)verify.expired++;
+   }
+   return token;
+ }
+ function cancelCast(token){if(token)token.canceled=true;}
+function trackCast(skillId,target,call,meta){
+  const id=Number(skillId);
+  let token=null;
+  if(chain.pending&&chain.pending.chain&&!chain.pending.bound&&chain.pending.id===id&&Date.now()-chain.pending.at<=1000){
+    token=chain.pending;token.bound=true;
+    if(!token.targetKey)token.targetKey=verifyKey(target)||null;
+    token.meta=String(meta??'').slice(0,80);
+  }else token=expectCast(skillId,target,meta);
+  try{return call();}catch(error){cancelCast(token);if(chain.pending===token)chainFail(token,'cast_threw');throw error;}
+}
+ function castWithVerify(skillId,target,combat,meta,...args){
+   W.KVPV_TH_POLICY?.record?.(Number(skillId));
+   visual.currentSkill=Number(skillId)||null;
+   try{return trackCast(skillId,target,()=>combat?.combat?.(skillId,...args),meta);}
+   finally{visual.currentSkill=null;}
+ }
+ function observeCast(targetId,skillId){
+   const id=Number(skillId),now=Date.now(),key=verifyKey(targetId);
+   if(!Number.isSafeInteger(id)||id<=0)return;
+   const matches=verify.pending.filter(token=>!token.confirmed&&!token.canceled&&token.id===id&&
+     now-token.at>=0&&now-token.at<=verify.ttlMs&&
+     (!token.targetKey||!key||token.targetKey===key));
+  if(matches.length){
+    for(const token of matches){token.confirmed=true;token.emissionConfirmed=true;}
+     if(matches.length>1)verify.ambiguous++;
+     verify.confirmed++;verify.byId[id]=(verify.byId[id]||0)+1;verify.lastAt=now;verify.lastError='';
+   }else if(verify.pending.some(token=>!token.confirmed&&!token.canceled&&now-token.at<=verify.ttlMs)){
+     verify.mismatch++;
+   }else verify.unexpected++;
+   verify.recent.push({at:now,id,targetId:String(targetId??''),matched:matches.length>0,ambiguous:matches.length>1});
+   if(verify.recent.length>32)verify.recent.shift();
+ }
+ function verifyStatus(){
+   const observed=verify.confirmed+verify.expired+verify.mismatch;
+   return {enabled:true,ttlMs:verify.ttlMs,maxPending:verify.maxPending,
+     pending:verify.pending.filter(token=>!token.confirmed&&!token.canceled).length,
+     confirmed:verify.confirmed,expired:verify.expired,mismatch:verify.mismatch,
+     unexpected:verify.unexpected,ambiguous:verify.ambiguous,lastAt:verify.lastAt,lastError:verify.lastError,
+     emissionAccuracyPct:observed>0?Math.round(verify.confirmed/observed*10000)/100:null,
+     byId:{...verify.byId},recent:verify.recent.slice(),
+     serverDamageConfirmed:verify.server.confirmed,serverAmbiguous:verify.server.ambiguous,
+     serverFilteredHits:verify.server.filtered,serverUnexpectedHits:verify.server.unexpected,
+    serverBySkillId:{...verify.server.byServerId},serverRecent:verify.server.recent.slice(),
+    unverifiedByServer:Math.max(0,verify.confirmed-verify.server.confirmed),
+    serverDamageRatePct:verify.confirmed>0?Math.round(verify.server.confirmed/verify.confirmed*10000)/100:null,
+    strictChain:chainStatus(),
+    note:'1039 is client emission only. serverDamageConfirmed requires a unique server Trts/1012 direct-hit marker matching the expected skill and target; an accepted cast that deals no damage is unobservable. Strict chain can only wait for that proof, never force a server hit.'};
+ }
+ function sweepVerify(now=Date.now()){
+   verify.pending=verify.pending.filter(token=>{
+     if(!token.confirmed&&!token.canceled&&now-token.at>verify.ttlMs){verify.expired++;return false;}
+     return !token.confirmed&&!token.canceled;
+   });
+ }
+
+ function onServerDamage(source,marker,damage,flags,receiver){
+   if(!S.enabled||!owned())return;
+   const now=Date.now();
+   if(String(source)!==actor&&Number(source)!==Number(actor))return;
+   const amount=Number(damage);
+   if(!Number.isFinite(amount)||amount<=0){
+     verify.server.filtered++;return;
+   }
+   if((Number(flags)||0)&SERVER_DAMAGE_FLAGS){verify.server.filtered++;return;}
+   const raw=Number(marker),id=raw/10000;
+   if(!Number.isSafeInteger(raw)||raw%10000!==0||!Number.isSafeInteger(id)||id<=0){
+     verify.server.filtered++;return;
+   }
+   const receiverKey=verifyKey(receiver);
+   const matches=verify.pending.filter(token=>{
+     if(token.serverHandled||token.canceled||now-token.at<0||now-token.at>verify.ttlMs)return false;
+     const remap=REMAP_SCENES.has(Number(token.scene))&&token.id>=8001&&token.id<=8009&&id===8014;
+     if(token.id!==id&&!remap)return false;
+     return !token.targetKey||!receiverKey||token.targetKey===receiverKey;
+   });
+  if(!matches.length){verify.server.unexpected++;return;}
+  for(const token of matches)token.serverHandled=true;
+  verify.server.recent.push({at:now,id,seq:matches[0]?.seq??null,targetId:receiverKey||String(receiver??''),damage:amount,matches:matches.length});
+  if(verify.server.recent.length>32)verify.server.recent.shift();
+  if(matches.length!==1){
+    for(const token of matches)token.serverAmbiguous=true;
+    verify.server.ambiguous++;return;
+  }
+  matches[0].serverConfirmed=true;matches[0].serverAt=now;
+  verify.server.confirmed++;
+   verify.server.byServerId[id]=(verify.server.byServerId[id]||0)+1;
+  // Feed the spatial damage map: this is the only authoritative per-cast damage
+  // number, so the move-and-attack controller can learn which spot actually
+  // produces more damage (and fewer misses) instead of orbiting blindly.
+  try{window.KVPV_MOVE_ATTACK?.recordDamage?.(amount,id);}catch(_){}
+ }
+ function detachHit(){
+   const bound=verify.hitWatch.target;verify.hitWatch.target=null;verify.hitWatch.attached=false;
+   if(bound){try{bound.off?.(1012,verify.hitWatch.owner,onServerDamage);}catch(e){verify.lastError=String(e?.message??e);}}
+ }
+ function attachHit(target){
+   if(!target||verify.hitWatch.target===target)return;
+   detachHit();
+   if(typeof target.on!=='function'||typeof target.off!=='function')return;
+   try{target.on(1012,verify.hitWatch.owner,onServerDamage);verify.hitWatch.target=target;verify.hitWatch.attached=true;}
+   catch(e){verify.lastError=String(e?.message??e);}
+ }
+ function syncHitWatch(){
+   if(!S.enabled){detachHit();return;}
+   const a=role();
+   const combat=a?.getComponent?.(W._d?._Yct?._Het);
+   attachHit(combat?.target??null);
+ }
+
  function onNativeCast(targetId,skillId){
    if(!S.enabled||!owned())return;
    const id=Number(skillId);
    if(!Number.isSafeInteger(id)||id<=0)return;
+   observeCast(targetId,id);
    const now=Date.now(),rawMap=Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
    const mapId=Number.isSafeInteger(rawMap)&&rawMap>0?rawMap:null,mapKey=mapId===null?'unknown':String(mapId);
    let map=rotation.byMap.get(mapKey);
@@ -107,7 +439,9 @@ export function initialize(){
  }
  async function scan(){
    if(!S.enabled||S.busy)return;
-   if(!owned()){S.reason='waiting_actor';detachRole();return;}
+   sweepVerify();
+   syncHitWatch();
+   if(!owned()){S.reason='waiting_actor';detachRole();detachHit();return;}
    S.busy=true;
    try{
      // Never call selectSkill/combat/isCooldown here: native decisions are authoritative.
@@ -137,13 +471,14 @@ export function initialize(){
  }
 __esmLocal3=scan;
 
- function stop(){S.enabled=false;if(S.timer!==null)(__getKVPV1()?.timers?.clearInterval??W.clearInterval)?.(S.timer);S.timer=null;detachRole();}
+ function stop(){S.enabled=false;if(S.timer!==null)(__getKVPV1()?.timers?.clearInterval??W.clearInterval)?.(S.timer);S.timer=null;detachRole();detachHit();}
 __esmLocal7=stop;
 
  function start(){S.enabled=true;if(S.timer===null){const owner=__getKVPV1()?.timers?.setInterval?__getKVPV1().timers:W;const set=owner?.setInterval;if(typeof W.setInterval==='function'&&typeof set==='function')S.timer=set.call(owner,__captureESMFunction((__esmLocal9=(()=>{void scan();})),""),pollMs);else S.reason='waiting_timer_api';}void scan();return status();}
 __esmLocal8=start;
 
  function status(){return {enabled:S.enabled,actor,observerOnly:true,castsByObserver:0,pollMs,checks:S.checks,updatedAt:S.updatedAt,reason:S.reason,error:S.error,
+   castVerification:verifyStatus(),
    skills:S.skills.slice(),nativeSkills:S.nativeSkills.slice(),rotation:{source:'native_actor_event_1039',serverOutcomeProven:false,
      casts:rotation.total,lastAt:rotation.lastAt,lastMap:rotation.lastMap,lastSkill:rotation.lastSkill,
      consecutiveSameSkill:rotation.repeatStreak,eventListenerAttached:!!rotation.role,error:rotation.error,
@@ -175,7 +510,12 @@ __esmLocal10=status;
    },controllers};
  }
 
+ W.KVPV_SKILL_CAST_VERIFY=Object.freeze({expect:expectCast,cancel:cancelCast,track:trackCast,cast:castWithVerify,observe:observeCast,observeDamage:onServerDamage,status:verifyStatus,
+   configureChain,chainGate,chainBegin,chainArm,chainStatus,resetChain});
  W.KVPV_SKILL_ASYNC_OBSERVER=Object.freeze({scan,start,stop,status,suiteStatus});
+ W.KVPV_COMBAT_VISUAL=Object.freeze({configure:configureVisual,status:visualStatus,enabled:visualEnabled,
+   sync:syncVisualHook,start:startVisual,stop:stopVisual});
+ startVisual();
  start();
 })),""))();
 }

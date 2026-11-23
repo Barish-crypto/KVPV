@@ -1,8 +1,8 @@
 /* ===== KVPV SRC =====
  * Tu La Lôi Đài. KVPV_TULA_PVP.
  * Chỉ scene 58 hoặc 61 và chỉ boss mà game đã chọn. Không đánh người bằng bộ này.
- * Skill thường 8001-8005 và tuyệt học 1001-1008 theo luật riêng của Tu La, poll 16 ms, đuổi tối đa 2000, dừng cách 180.
- * Không copy bộ hỏi 100 ms của map PvE. PvP giữ người gửi của chính nó.
+ * Skill thường 8001-8005, nhảy 8006 và tuyệt học 1001-1008 theo luật riêng của Tu La, poll 16 ms, đuổi tối đa 2000, dừng cách 180.
+ * Dùng chung sàn hỏi KVPV_ASK_GAP_MS nhưng giữ người gửi PvP của chính nó.
  */
 import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_ENTRY_POLICY as __getKVPV2,getKVPV_FAR_SCOPE as __getKVPV3,getKVPV_HITRUN1 as __getKVPV4,getKVPV_PVP_LUOFENG as __getKVPV5,getKVPV_TH300 as __getKVPV6,getKVPV_TRANSFORM10 as __getKVPV7,getKVPV_V1 as __getKVPV8} from '../api.mjs';
 import {call_KVPV_TRANSFORM10_cast as __callKVPV0} from "./13-transform-skills.mjs";
@@ -75,18 +75,19 @@ export function initialize(){
 const W=window,KEY='KVPV_TULA_PVP',old=W[KEY],actor=String(W.__KVPV_OWN_ACTOR_ID||'');
 try{old?.stop?.('reload');}catch(e){__getKVPV8()?.diagnostics?.record?.(e);}
 const C={enabled:old?.config?.enabled!==false,pollMs:16,moveFactor:99,stopDistance:180,
-  maxChaseDistance:2000,moveGapMs:450,skills:[8001,8002,8003,8004,8005],
-  tuyetHoc:[1001,1002,1003,1004,1005,1006,1007,1008],
+  maxChaseDistance:2000,moveGapMs:450,skills:(W.KVPV_SKILL_CATALOG?.basicIds??[8001,8002,8003,8004,8005,8007,8008,8009,8006]).slice(),
+  tuyetHoc:(W.KVPV_SKILL_CATALOG?.activeIds??[1001,1002,1003,1004,1005,1006,1007,1008]).slice(),
   // Prefer the weakest nearby PLAYER (Tu La is a PvP arena). Falls back to
   // the native boss target when no eligible player exists or selection fails.
   preferWeakPlayers:true,playerReselectMs:800,playerAckMs:1500,maxPlayerCandidates:20};
+const askGap=()=>{const n=Number(W.KVPV_ASK_GAP_MS??10);return Number.isFinite(n)&&n>=1&&n<=1000?n:10;};
 const PICK={pendingId:'',pendingAt:0,lockedId:'',chosenFight:null,mode:'native_boss',selectCalls:0,selectFailures:0,fallbacks:0,lastSelectAt:0,lastReason:'',candidateCount:0};
 const S={timer:null,armed:false,enemyId:'',reason:'waiting_tula',lastError:'',armedCount:0,disarmedCount:0,
   casts:0,thCasts:0,basicCasts:0,lastSkill:null,blocked:0,moveBase:null,moveApplied:null,
   moves:0,distance:null,lastMoveAt:0,movement:'waiting_boss_target'};
 const MOVE={obj:null,base:null,applied:null};
 const transformSkill=__captureESMFunction((__esmLocal1=(id=>__getKVPV7()?.transformed?.()===true&&__getKVPV7()?.has?.(Number(id))===true)),"transformSkill");
-function castSkill(combat,id){if(transformSkill(id))return __callKVPV0(combat,id);return combat.combat(id);}
+function castSkill(combat,id){if(transformSkill(id))return __callKVPV0(combat,id);if(W.KVPV_SKILL_CAST_VERIFY?.cast)return W.KVPV_SKILL_CAST_VERIFY.cast(id,combat?.target,combat,'78-tula-pvp');return combat.combat(id);}
 __esmLocal2=castSkill;
 
 const prop=__captureESMFunction((__esmLocal3=((r,k)=>r?.property?.get?.(k))),"prop");
@@ -213,12 +214,19 @@ function comboAttack(r,target){
   S.reason='native_combat_components_unavailable';return;
  }
  if(combat.isCooldown()!==false||combat.isValidTarget()!==true||combat.isValidRange()!==true){S.blocked++;S.reason='native_cooldown_target_or_range';return;}
+ if(W.KVPV_SKILL_CAST_VERIFY?.chainGate?.()===true){S.reason='strict_chain_wait';return;}
  const now=Date.now(),rows=[...(Array.isArray(selector._rtt)?selector._rtt:[]),...(Array.isArray(selector._wet)?selector._wet:[])]
   .filter(__captureESMFunction((__esmLocal14=(row=>(C.tuyetHoc.includes(Number(row?.[0]))||C.skills.includes(Number(row?.[0]))||transformSkill(row?.[0]))&&Number.isFinite(Number(row?.[1]))&&Number(row[1])<now)),""));
- const transformed=rows.filter(__captureESMFunction((__esmLocal15=(row=>transformSkill(row[0]))),"")),th=rows.filter(__captureESMFunction((__esmLocal16=(row=>C.tuyetHoc.includes(Number(row[0])))),"")),basic=rows.filter(__captureESMFunction((__esmLocal17=(row=>C.skills.includes(Number(row[0])))),"")),pool=transformed.length?transformed:th.length?th:basic;
+ W.KVPV_COMBO_POLICY?.captureRows?.(selector);
+ const transformed=rows.filter(__captureESMFunction((__esmLocal15=(row=>transformSkill(row[0]))),"")),th=rows.filter(__captureESMFunction((__esmLocal16=(row=>C.tuyetHoc.includes(Number(row[0])))),"")),basic=rows.filter(__captureESMFunction((__esmLocal17=(row=>C.skills.includes(Number(row[0])))),"")),thAllowed=W.KVPV_TH_POLICY?.allow?.(now)===true,pool=transformed.length?transformed:(thAllowed&&th.length?th:basic.length?basic:th);
  if(!pool.length){S.reason='no_native_ready_tian_quan_skills';return;}
+ // This controller calls the native selector directly, so it must honour the
+ // same shared ask gate as KVPV_MAP_SKILL_SWEEP callers.
+ if(Date.now()-Number(W.KVPV_PLAYER_ASK_AT??-Infinity)<askGap()){S.reason='ask_gap';return;}
+ W.KVPV_PLAYER_ASK_AT=Date.now();
  const skill=Number(selector._f7t(pool,[],1));
  if(!pool.some(__captureESMFunction((__esmLocal18=(row=>Number(row[0])===skill)),""))||!active()||combat.target!==target||!validTarget(target,r)){S.reason='native_selector_or_target_changed';return;}
+ if(W.KVPV_SKILL_CAST_VERIFY?.chainArm?.(skill)===false){S.reason='strict_chain_wait';return;}
  castSkill(combat,skill);S.casts++;S.lastSkill=skill;
  if(transformSkill(skill)){S.transformCasts=(S.transformCasts||0)+1;S.reason='native_transform_skill_cast';}
  else if(C.tuyetHoc.includes(skill)){S.thCasts++;S.reason='native_tian_quan_tuyet_hoc_cast';}
@@ -291,8 +299,8 @@ __esmLocal22=safeTick;
 
 function status(){
  return {enabled:C.enabled,inside:active(),actor,enemyId:S.enemyId,autoDodgeOwned:S.armed,
-   armedCount:S.armedCount,disarmedCount:S.disarmedCount,reason:S.reason,lastError:S.lastError,
-   combo:{priority:'native transformed skills, Tuyet Hoc 1001-1008, basics 8001-8005',casts:S.casts,transformCasts:S.transformCasts||0,thCasts:S.thCasts,basicCasts:S.basicCasts,lastSkill:S.lastSkill,blocked:S.blocked},
+   armedCount:S.armedCount,disarmedCount:S.disarmedCount,reason:S.reason,askGapMs:askGap(),lastError:S.lastError,
+   combo:{priority:'native transformed skills, basics first, Tuyet Hoc only when rare-TH policy allows',casts:S.casts,transformCasts:S.transformCasts||0,thCasts:S.thCasts,basicCasts:S.basicCasts,lastSkill:S.lastSkill,blocked:S.blocked},
    movementSpeed:{factor:C.moveFactor,active:!!MOVE.obj,base:S.moveBase,applied:S.moveApplied,clientSide:true},
    movement:{mode:'weak_player_or_native_boss',state:S.movement,distance:S.distance,moves:S.moves,
      stopDistance:C.stopDistance,maxChaseDistance:C.maxChaseDistance},

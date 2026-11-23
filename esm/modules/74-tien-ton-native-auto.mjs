@@ -113,7 +113,7 @@ __esmLocal9=disableAuto;
   if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){S.reason='waiting_user_ui';return;}
   const reserve=NS.timeline?.reservation?.({atMs:Date.now(),flags:daily?.config||{},excludeKeys:['tien_ton'],forTask:'long'});
   if(reserve&&!(reserve.key==='vinh_du'&&reserve.phase==='upcoming')){S.reason='reserved_'+reserve.key;return;}
-  const entry=W._Ba?._sst?._Cht?.inst;if(typeof entry?.checkEnterScene!=='function'||!entry.checkEnterScene(2171)){S.reason='native_entry_denied';return;}
+  const entry=W._Ba?._sst?._Cht?.inst;if(typeof entry?.checkEnterScene!=='function'||!entry.checkEnterScene(2171,false)){S.reason='native_entry_denied';return;}
   const key=d.day+'/'+d.rest+'/'+d.participated,p=manager();
   let panel=p?.getPanelById?.(203)??p?.getDialogById?.(203);
   const visible=p?.isOpened?.(203)===true;

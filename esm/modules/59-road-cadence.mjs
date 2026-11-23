@@ -157,11 +157,11 @@ __esmLocal7=target;
 
   if(!scope()||String(targetId)!==id(S.combat?.target)||Number(prop(S.combat?.target,'type'))!==1)return;
 
-  const skill=Number(skillId);if(!((skill>=8001&&skill<=8009)||(skill>=1001&&skill<=1008)))return;
+  const skill=Number(skillId);if(!W.KVPV_SKILL_CATALOG?.isCombo?.(skill))return;
 
   target(S.combat.target);
-  if(skill>=8001&&skill<=8005)S.basicStreak=Math.min(2,S.basicStreak+1);
-  else if(skill>=1001&&skill<=1008)S.basicStreak=0;
+  if(W.KVPV_SKILL_CATALOG?.isBasic?.(skill))S.basicStreak=Math.min(2,S.basicStreak+1);
+  else if(W.KVPV_SKILL_CATALOG?.isActive?.(skill))S.basicStreak=0;
   const previous=samples.at(-1);if(previous&&previous.readyAt===null&&previous.targetId===String(targetId)&&Date.now()>previous.at){previous.readyAt=Date.now();previous.recoverySource='next_native_cast_upper_bound';}samples.push({at:Date.now(),id:skill,targetId:String(targetId),occ:Number(prop(S.target,'occ')),map:Number(W._C?._Mn?._Cn?.currentID),hitAt:null,readyAt:null,damage:0});
 
   if(samples.length>240)samples.splice(0,samples.length-240);S.cacheAt=-Infinity;
@@ -216,7 +216,7 @@ __esmLocal12=observe;
 
    damagePerCycleMs:g.cycles.length?g.cycleDamage/Math.max(1,g.cycles.reduce(__captureESMFunction((__esmLocal17=((a,b)=>a+b)),""),0)):null}))),""));
 
-  const occ=Number(prop(S.combat?.target,'occ')),candidates=rows.filter(__captureESMFunction((__esmLocal18=(r=>r.occ===occ&&r.id>=8001&&r.id<=8009&&r.hits>=8&&r.measuredCycles>=8&&r.hits/r.casts>=.8)),""));
+  const occ=Number(prop(S.combat?.target,'occ')),candidates=rows.filter(__captureESMFunction((__esmLocal18=(r=>r.occ===occ&&W.KVPV_SKILL_CATALOG?.isBasic?.(r.id)===true&&r.hits>=8&&r.measuredCycles>=8&&r.hits/r.casts>=.8)),""));
 
   candidates.sort(__captureESMFunction((__esmLocal19=((a,b)=>b.damagePerCycleMs-a.damagePerCycleMs)),""));
 
@@ -242,7 +242,7 @@ __esmLocal13=report;
      combat.isValidRange?.()!==true||combat.isCooldown?.()!==false||
      combat?._jh?.isPlaying===true)return null;
   const occ=Number(prop(tar,'occ'));
-  const measured=report().rows.filter(__captureESMFunction((__esmLocal22=(r=>r.occ===occ&&r.id>=8001&&r.id<=8005&&r.hits>=8&&
+  const measured=report().rows.filter(__captureESMFunction((__esmLocal22=(r=>r.occ===occ&&W.KVPV_SKILL_CATALOG?.isBasic?.(r.id)===true&&r.hits>=8&&
      r.measuredCycles>=8&&r.casts>0&&r.hits/r.casts>=.8&&Number.isFinite(r.damagePerCycleMs))),""));
   if(measured.length<2){S.unprovenFallbacks++;return null;}
   const quality=new Map(measured.map(__captureESMFunction((__esmLocal23=(r=>[r.id,r.damagePerCycleMs])),"")));
@@ -250,7 +250,7 @@ __esmLocal13=report;
     Array.isArray(row)&&Number.isFinite(Number(row[1]))&&Number(row[1])<Date.now())),""));
   const basics=ready.filter(__captureESMFunction((__esmLocal25=(row=>quality.has(Number(row[0])))),"")).sort(__captureESMFunction((__esmLocal26=((a,b)=>
     quality.get(Number(b[0]))-quality.get(Number(a[0])))),""));
-  const th=ready.filter(__captureESMFunction((__esmLocal27=(row=>Number(row[0])>=1001&&Number(row[0])<=1008)),""));
+  const th=ready.filter(__captureESMFunction((__esmLocal27=(row=>W.KVPV_SKILL_CATALOG?.isActive?.(row[0])===true)),""));
   if(S.basicStreak>=2&&th.length){S.plannedTH++;return {kind:'tuyet_hoc',rows:th};}
   if(basics.length){S.plannedBasic++;return {kind:'proven_basic',rows:basics};}
   return null;

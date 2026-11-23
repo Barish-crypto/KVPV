@@ -1,6 +1,6 @@
 /* ===== KVPV SRC =====
  * Giữ cấu hình skill thường dùng trong Thiên Quan.
- * Danh sách 8001-8005 và cờ tuyệt học để mode TH300 và profile desktop đọc.
+ * Danh sách 8001-8005, skill nhảy 8006 và cờ tuyệt học để mode TH300 và profile desktop đọc.
  * Không tự cast. Controller đang sở hữu map mới được gửi.
  */
 import {getKVPV_TQ_BASIC_PROFILE as __getKVPV0} from '../api.mjs';
@@ -46,7 +46,7 @@ export function initialize(){
   window.KVPV_TQ_BASIC_PROFILE=Object.freeze({create(env){
 __esmLocal1=__captureESMMethod(this,"create","init");
 
-    const allIds=[8001,8002,8003,8004,8005];let ids=allIds.slice();
+    const allIds=[8005,8007,8008,8009,8004,8002,8003,8001,8006];let ids=allIds.slice();
     let enabled=false,waitMs=10,tuyetHoc=false;
     const active=__captureESMFunction((__esmLocal3=(()=>enabled&&['THIEN_QUAN','LINH_LUNG','PHU_VAN'].includes(env.scope()))),"active");
     const learned=__captureESMFunction((__esmLocal4=(()=>ids.filter(__captureESMFunction((__esmLocal5=(id=>env.learned().includes(id))),"")))),"learned");
@@ -58,7 +58,7 @@ __esmLocal28=__captureESMMethod(this,"setTuyetHoc","init");
 tuyetHoc=!!value;return report();},wait:__captureESMFunction((__esmLocal29=(()=>waitMs)),"wait"),ids:__captureESMFunction((__esmLocal30=(()=>ids.slice())),"ids"),report,
       configure(on=true,wait=0,skillIds=null){
 __esmLocal31=__captureESMMethod(this,"configure","init");
-if(!Number.isFinite(wait)||wait<0||wait>1000)throw Error('Wait must be 0..1000ms');if(skillIds!==null&&(!Array.isArray(skillIds)||!skillIds.length||skillIds.some(__captureESMFunction((__esmLocal32=(id=>!allIds.includes(Number(id)))),""))))throw Error('Basic profile requires native IDs 8001..8005');enabled=!!on;waitMs=wait;ids=skillIds===null?allIds.slice():[...new Set(skillIds.map(Number))];return report();}});
+if(!Number.isFinite(wait)||wait<0||wait>1000)throw Error('Wait must be 0..1000ms');if(skillIds!==null&&(!Array.isArray(skillIds)||!skillIds.length||skillIds.some(__captureESMFunction((__esmLocal32=(id=>!allIds.includes(Number(id)))),""))))throw Error('Basic profile requires player native IDs 8001-8005, 8007-8009 or jump 8006');enabled=!!on;waitMs=wait;ids=skillIds===null?allIds.slice():[...new Set(skillIds.map(Number))];return report();}});
   }});
 })),""))();
 

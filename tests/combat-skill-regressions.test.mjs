@@ -1,0 +1,557 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { initialize as initCombatStall } from '../esm/modules/32-combat-stall.mjs';
+import { initialize as initMaThan } from '../esm/modules/09-tq-ma-than.mjs';
+import { initialize as initMathanRage } from '../esm/modules/79-mathan-rage.mjs';
+import { initialize as initSkillObserver } from '../esm/modules/00-skill-async-observer.mjs';
+
+function installCombatStallGlobals() {
+  const target = {
+    property: {
+      get(key) {
+        if (key === 'type') return 1;
+        if (key === 'hp') return [1000, 1000];
+        return null;
+      }
+    }
+  };
+  const w = {
+    __KVPV_OWN_ACTOR_ID: '123456',
+    _Ba: { _rJ: { _O$: { ins: { actorId: '123456', isDead: false } } }, _$a: { _yo: { ins: { intoSce: null } } } },
+    _C: {
+      _Mn: { _Cn: { currentID: 1 } },
+      _Ba: { instance: { getRole: () => ({
+        getComponent(key) {
+          if (key === 'combat') return { target, combat() {}, isCooldown: () => false };
+          if (key === 'skill') return { _f7t() {} };
+          return null;
+        }
+      }) } }
+    },
+    _d: { _Yct: { _Het: 'combat', _Eet: 'skill' } }
+  };
+  Object.defineProperty(globalThis, 'window', { configurable: true, writable: true, value: w });
+  globalThis.KVPV_COMBAT_ENGINE = { enabled: true, status: () => ({ enabled: true, reason: 'armed' }) };
+  delete globalThis.KVPV_BASIC310_UNIVERSAL;
+  delete globalThis.KVPV_COMPANION_COMBAT;
+  delete globalThis.KVPV_RANGE_KEEP310;
+  delete globalThis.KVPV_MODE;
+  delete globalThis.KVPV_TH300;
+  delete globalThis.KVPV_HITRUN1;
+  delete globalThis.KVPV_BASIC10;
+  delete globalThis.KVPV_TQ_BASIC_FORCE;
+  delete globalThis.KVPV_THAC_AN_CD0;
+  delete globalThis.KVPV_XA_MENH_LV2;
+  return w;
+}
+
+test('combat stall snapshot survives a live target and active controller', () => {
+  const w = installCombatStallGlobals();
+  initCombatStall();
+  const snap = w.KVPV_COMBAT_STALL.snapshot();
+  assert.equal(snap.progress.state, 'observing');
+  assert.equal(snap.progress.reason, 'collecting_samples');
+  assert.ok(snap.progress.samples >= 1);
+  assert.equal(snap.diagnosis.code, 'no_known_blocker');
+});
+
+function installGlobals(values) {
+  const saved = [];
+  for (const [key, value] of Object.entries(values)) {
+    saved.push([key, Object.getOwnPropertyDescriptor(globalThis, key)]);
+    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  }
+  return () => {
+    for (const [key, descriptor] of saved.reverse()) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  };
+}
+
+function maThanFixture() {
+  let manual = false, hold = false, transformCalls = 0;
+  const model = { sendTrans: true, curStrength: 100, curShowId: 0, isTransforming: () => false };
+  const target = { property: { get: key => key === 'type' ? 1 : null } };
+  const combat = {
+    target,
+    isValidTarget: () => true,
+    isValidRange: () => true,
+    isCooldown: () => false
+  };
+  const w = {
+    __KVPV_OWN_ACTOR_ID: '123456',
+    __KVPV_USER_UI_UNTIL: 0,
+    _Ba: {
+      _rJ: { _O$: { ins: { actorId: '123456', isDead: false } } },
+      _s3: { _ZJ: { ins: model }, _Kyt: { ins: { Transforming() { transformCalls++; model.sendTrans = true; } } } },
+      _Do: { _Ho: { inst: { getFcIsOpen: () => true } } }
+    },
+    _C: { _Ba: { instance: { getRole: () => ({ getComponent: key => key === 'combat' ? combat : null }) } } },
+    _d: { _Yct: { _Het: 'combat' } },
+    _ft: { _gY: { ins: { getCfgById: () => [0, 0, [100]] } } },
+    setInterval() { return null; },
+    clearInterval() {},
+    setTimeout
+  };
+  const restore = installGlobals({
+    window: w,
+    KVPV_ENTRY_POLICY: { get manual() { return manual; } },
+    KVPV_EVENT_PRIORITY: { hold: () => hold },
+    KVPV_TQ_MA_THAN: undefined,
+    KVPV_V1: undefined
+  });
+  return { w, model, restore, setManual: value => { manual = value; }, setHold: value => { hold = value; }, getTransformCalls: () => transformCalls };
+}
+
+test('direct native selector callers and dungeon finish reserve the shared ask gate correctly', () => {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const read = name => fs.readFileSync(path.join(root, 'esm', 'modules', name), 'utf8');
+  const tula = read('78-tula-pvp.mjs');
+  const kiemKhieu = read('71-kiem-khieu-basic.mjs');
+  const range = read('08-range-evidence.mjs');
+  assert.match(tula, /KVPV_PLAYER_ASK_AT=Date\.now\(\);\s*const skill=Number\(selector\._f7t/);
+  assert.match(kiemKhieu, /KVPV_PLAYER_ASK_AT=Date\.now\(\);\s*const ranked=rankAdaptive/);
+  const finish = range.slice(range.indexOf('function dungeonFinishBasic'), range.indexOf('function onHit'));
+  assert.ok(finish.indexOf('combat.claim') < finish.indexOf('KVPV_PLAYER_ASK_AT=Date.now()'),
+    'claim must happen before stamping the shared ask clock');
+});
+
+test('skill emission verification matches exact 1039 id and reports misses honestly', async () => {
+  let castListener = null, damageListener = null;
+  const target = {
+    property: { get: key => key === 'id' ? '9001' : null },
+    on(event, owner, cb) { if (event === 1012) damageListener = cb; },
+    off() {}
+  };
+  const selector = { _rtt: [], _wet: [] };
+  let emitted = null;
+  const combat = {
+    target,
+    combat(id) { emitted = id; castListener?.('9001', id); }
+  };
+  const role = {
+    on(event, owner, cb) { if (event === 1039) castListener = cb; },
+    off() {},
+    getComponent(key) { return key === 'selector' ? selector : key === 'combat' ? combat : null; }
+  };
+  const w = {
+    __KVPV_OWN_ACTOR_ID: '123456',
+    _Ba: { _rJ: { _O$: { ins: { actorId: '123456' } } } },
+    _C: { _Ba: { instance: { getRole: () => role } } },
+    _d: { _Yct: { _Eet: 'selector', _Het: 'combat' } },
+    setInterval() { return null; },
+    clearInterval() {}
+  };
+  const restore = installGlobals({
+    window: w,
+    KVPV_SKILL_ASYNC_OBSERVER: undefined,
+    KVPV_SKILL_CAST_VERIFY: undefined,
+    KVPV_V1: undefined
+  });
+  const realNow = Date.now;
+  let clock = 1000;
+  Date.now = () => clock;
+  try {
+    initSkillObserver();
+    await Promise.resolve();
+    const verify = w.KVPV_SKILL_CAST_VERIFY;
+    assert.ok(verify, 'verification API must be installed');
+    assert.equal(typeof castListener, 'function');
+
+    verify.expect(8005, target);
+    castListener('9001', 8005);
+    assert.equal(verify.status().confirmed, 1);
+
+    verify.expect(8004, target);
+    castListener('9001', 1001);
+    assert.equal(verify.status().mismatch, 1, 'a different skill id must not be counted as correct');
+
+    assert.equal(typeof damageListener, 'function', 'server damage listener must attach to live target');
+    verify.cast(1008, target, combat, 'test');
+    assert.equal(emitted, 1008);
+    assert.equal(verify.status().confirmed, 2);
+    assert.equal(verify.status().emissionAccuracyPct, 66.67);
+
+    damageListener('123456', 1008 * 10000, 2500, 0, target);
+    assert.equal(verify.status().serverDamageConfirmed, 1, 'unique server damage marker must confirm the cast');
+    assert.equal(verify.status().serverDamageRatePct, 50);
+    assert.equal(verify.status().unverifiedByServer, 1);
+    damageListener('123456', 1008 * 10000, 2500, 4, target);
+    assert.equal(verify.status().serverFilteredHits, 1, 'auxiliary damage flags must be filtered');
+
+    verify.expect(8001, target);
+    verify.expect(8001, target);
+    damageListener('123456', 8001 * 10000, 1000, 0, target);
+    assert.equal(verify.status().serverAmbiguous, 1, 'overlapping same-id casts must not be uniquely confirmed');
+    assert.equal(verify.status().serverDamageConfirmed, 1);
+
+    verify.expect(8002, target);
+    clock += 2000;
+    await w.KVPV_SKILL_ASYNC_OBSERVER.scan();
+    assert.ok(verify.status().expired >= 1, 'missing cast event must be counted as unverified');
+    assert.equal(verify.status().emissionAccuracyPct, Math.round(2 / (2 + 1 + verify.status().expired) * 10000) / 100);
+  } finally {
+    Date.now = realNow;
+    w.KVPV_SKILL_ASYNC_OBSERVER.stop();
+    restore();
+  }
+});
+
+test('strict chain waits for unique server damage, then times out and falls back honestly', async () => {
+  let castListener = null, damageListener = null;
+  const target = { property: { get: key => key === 'id' ? '9001' : null }, on(event, owner, cb) { if (event === 1012) damageListener = cb; }, off() {} };
+  let emitted = null;
+  const combat = { target, combat(id) { emitted = id; castListener?.('9001', id); } };
+  const role = {
+    on(event, owner, cb) { if (event === 1039) castListener = cb; },
+    off() {},
+    getComponent(key) { return key === 'combat' ? combat : null; }
+  };
+  const w = {
+    __KVPV_OWN_ACTOR_ID: '123456',
+    _Ba: { _rJ: { _O$: { ins: { actorId: '123456' } } } },
+    _C: { _Ba: { instance: { getRole: () => role } } },
+    _d: { _Yct: { _Eet: 'selector', _Het: 'combat' } },
+    setInterval() { return null; },
+    clearInterval() {}
+  };
+  const restore = installGlobals({
+    window: w,
+    KVPV_SKILL_ASYNC_OBSERVER: undefined,
+    KVPV_SKILL_CAST_VERIFY: undefined,
+    KVPV_V1: undefined
+  });
+  const realNow = Date.now;
+  let clock = 5000;
+  Date.now = () => clock;
+  try {
+    initSkillObserver();
+    await Promise.resolve();
+    const verify = w.KVPV_SKILL_CAST_VERIFY;
+    assert.ok(verify, 'verification API must be installed');
+    assert.throws(() => verify.configureChain({ chainTimeoutMs: 50 }), /Invalid strict chain configuration/);
+    verify.configureChain({ strictChain: true, chainTimeoutMs: 200, chainMaxMisses: 2, chainBackoffMs: 150 });
+    assert.equal(verify.chainGate(), false, 'strict chain starts open');
+
+    assert.equal(verify.chainArm(8005), true, 'direct PvP cast must arm the chain');
+    assert.equal(verify.chainStatus().pending.id, 8005);
+    assert.equal(verify.chainArm(8004), false, 'a second direct cast cannot overwrite the armed token');
+    assert.equal(verify.chainStatus().pending.id, 8005);
+    assert.equal(verify.chainGate(), true, 'sweep and direct callers must wait while a cast is unconfirmed');
+    verify.cast(8005, target, combat, 'strict-test');
+    assert.equal(emitted, 8005);
+    assert.equal(verify.chainStatus().pending.bound, true, 'the armed token must be reused by the cast');
+    castListener('9001', 8005);
+    damageListener('123456', 8005 * 10000, 2500, 0, target);
+    assert.equal(verify.chainGate(), false, 'unique matching server damage releases the chain');
+    assert.equal(verify.chainStatus().confirmed, 1);
+
+    verify.chainBegin(8004);
+    verify.cast(8004, target, combat, 'strict-test');
+    clock += 250;
+    assert.equal(verify.chainGate(), true, 'missing server proof must block the next cast');
+    let chain = verify.chainStatus();
+    assert.equal(chain.holding, true);
+    assert.equal(chain.misses, 1);
+    assert.equal(chain.lastReason, 'confirm_timeout');
+
+    clock += 150;
+    assert.equal(verify.chainGate(), false, 'backoff must expire instead of stalling forever');
+    verify.chainBegin(8003);
+    verify.cast(8003, target, combat, 'strict-test');
+    clock += 250;
+    assert.equal(verify.chainGate(), true);
+    chain = verify.chainStatus();
+    assert.equal(chain.fallback, true, 'repeated misses degrade to normal cadence');
+    assert.equal(chain.misses, 2);
+    clock += 150;
+    assert.equal(verify.chainGate(), false, 'fallback window also expires');
+  } finally {
+    w.KVPV_SKILL_CAST_VERIFY?.configureChain?.({ strictChain: false });
+    Date.now = realNow;
+    w.KVPV_SKILL_ASYNC_OBSERVER?.stop();
+    restore();
+  }
+});
+
+test('strict chain is wired into the shared sweep and control profile', () => {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const read = name => fs.readFileSync(path.join(root, name), 'utf8');
+  const sweep = read('esm/modules/08-range-evidence.mjs');
+  assert.match(sweep, /strictChain:false,chainTimeoutMs:500,chainMaxMisses:2,chainBackoffMs:1500/);
+  assert.match(sweep, /KVPV_SKILL_CAST_VERIFY\?\.chainGate\?\.\(\)===true\)return -1;/);
+  assert.match(sweep, /KVPV_SKILL_CAST_VERIFY\?\.chainBegin\?\.\(Number\(id\)\)/);
+  assert.match(sweep, /configureChain\?\.\(strict\)/);
+
+  for (const name of ['76-trutien-pvp', '77-strongest-team-pvp', '78-tula-pvp', '80-tienma-quyetchien-pvp', '81-tranh-ba-tu-phuong-pvp']) {
+    const pvp = read(`esm/modules/${name}.mjs`);
+    assert.match(pvp, /KVPV_SKILL_CAST_VERIFY\?\.chainArm\?\./, `${name} must arm strict chain before a direct cast`);
+  }
+  const strongest = read('esm/modules/77-strongest-team-pvp.mjs');
+  assert.match(strongest, /KVPV_SKILL_CAST_VERIFY\?\.cast/, 'PvP 77 basics must use cast verification');
+
+  const controls = read('live/desktop-controls.cjs');
+  const desktop = read('esm/modules/72-desktop-control.mjs');
+  const build = read('build.cjs');
+  assert.match(controls, /'source','strictChain','chainTimeoutMs','chainMaxMisses','chainBackoffMs','holyProcTag'/);
+  assert.match(controls, /!\['native','custom'\]\.includes\(value\.source\)/);
+  assert.match(controls, /validHolyProcTagControls/);
+  assert.match(controls, /validComboPolicyControls/);
+  assert.match(desktop, /api\.configure\(comboConfig\)/);
+  assert.match(desktop, /api\.configureHolyProcTag\(tagConfig\)/);
+  assert.match(desktop, /api\.requestHolyProcTag\(\)/);
+  assert.match(controls, /validSelfInvincibilityControls/);
+  assert.match(desktop, /api\.configure\(\{...desired\.selfInvincibility\}\)/);
+  assert.match(build, /__KVPV_CONTROL_PROFILE_VERSION='\+CONTROL_PROFILE_VERSION\+';/);
+});
+
+test('Ma Than ACK timeout clears a stuck latch and backs off instead of blocking forever', () => {
+  const f = maThanFixture();
+  const realNow = Date.now;
+  let clock = 1000;
+  Date.now = () => clock;
+  try {
+    initMaThan();
+    const api = f.w.KVPV_TQ_MA_THAN;
+    api.tick();
+    assert.equal(api.status().reason, 'awaiting_native_ack');
+    assert.ok(api.status().pending?.sent);
+
+    clock = 17000;
+    api.tick();
+    const status = api.status();
+    assert.equal(status.reason, 'native_ack_timeout_retry_after_backoff');
+    assert.equal(status.pending, null);
+    assert.equal(status.ackTimeouts, 1);
+    assert.equal(f.getTransformCalls(), 0);
+  } finally {
+    Date.now = realNow;
+    f.w.KVPV_TQ_MA_THAN.stop();
+    f.restore();
+  }
+});
+
+test('Ma Than yields while the player is using the UI', () => {
+  const f = maThanFixture();
+  try {
+    initMaThan();
+    f.w.__KVPV_USER_UI_UNTIL = Date.now() + 5000;
+    f.w.KVPV_TQ_MA_THAN.tick();
+    assert.equal(f.w.KVPV_TQ_MA_THAN.status().reason, 'user_ui');
+    assert.equal(f.getTransformCalls(), 0);
+  } finally {
+    f.w.KVPV_TQ_MA_THAN.stop();
+    f.restore();
+  }
+});
+
+test('Ma Than summon yields to manual mode and event priority', async () => {
+  const w = {
+    __KVPV_OWN_ACTOR_ID: '123456',
+    _Ba: { _rJ: { _O$: { ins: { actorId: '123456', isDead: false } } }, _u3: { _YQ: { ins: {} } } },
+    _C: { _Ba: { instance: { getRole: () => ({ property: { get: () => null } }) } } },
+    _Sa: { svrTime: 1000, notify: { on() {}, off() {} } },
+    setInterval() { return null; },
+    clearInterval() {},
+    setTimeout,
+    clearTimeout
+  };
+  const restore = installGlobals({
+    window: w,
+    KVPV_ENTRY_POLICY: { manual: true },
+    KVPV_EVENT_PRIORITY: { hold: () => true },
+    KVPV_MATHAN_RAGE: undefined,
+    KVPV_V1: undefined
+  });
+  try {
+    initMathanRage();
+    await w.KVPV_MATHAN_RAGE.sync();
+    assert.equal(w.KVPV_MATHAN_RAGE.status().reason, 'manual_combat');
+    assert.equal(w.KVPV_MATHAN_RAGE.status().requests, 0);
+  } finally {
+    w.KVPV_MATHAN_RAGE.stop();
+    restore();
+  }
+});
+
+test('moveTo hook replacements name the owner instead of a generic external hook', () => {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const read = name => fs.readFileSync(path.join(root, name), 'utf8');
+  const sweep = read('esm/modules/08-range-evidence.mjs');
+  assert.ok(sweep.includes("'Hook replaced by '+owner+': '+k"), 'restore must name the replacing hook owner');
+  assert.match(sweep, /__KVPV_HOOK_OWNER',\{value:'KVPV_TH300'\}/);
+  assert.match(read('esm/modules/09-modes.mjs'), /__KVPV_HOOK_OWNER',\{value:'KVPV_MODES'\}/);
+  assert.match(read('esm/modules/09-range-keeper310.mjs'), /__KVPV_HOOK_OWNER',\{value:'KVPV_RANGE_KEEP310'\}/);
+  const engine = read('esm/modules/04-engine.mjs');
+  assert.equal((engine.match(/__KVPV_HOOK_OWNER',\{value:'KVPV_HITRUN'\}/g) || []).length, 2,
+    'HitRun must tag both movement and stop wrappers');
+});
+
+test('Ma Than keeps charging while the orbit keeps the native mover busy', () => {
+  const f = maThanFixture();
+  const realNow = Date.now;
+  let clock = 1000;
+  Date.now = () => clock;
+  try {
+    f.model.sendTrans = false;
+    const combat = { target: { property: { get: () => 1 } }, isValidTarget: () => true, isValidRange: () => true, isCooldown: () => false };
+    const mover = { running: () => true };
+    f.w._d._Yct._oft = 'mover';
+    f.w._C._Ba.instance.getRole = () => ({ getComponent: key => key === 'combat' ? combat : key === 'mover' ? mover : null });
+    initMaThan();
+    const api = f.w.KVPV_TQ_MA_THAN;
+    api.tick();
+    assert.equal(api.status().reason, 'waiting_native_movement');
+    assert.equal(f.getTransformCalls(), 0);
+    // A permanent orbit never yields a still frame. After the bounded wait the
+    // module must attempt anyway instead of stalling the charge forever.
+    clock += 1600;
+    api.tick();
+    assert.equal(f.getTransformCalls(), 1, 'bounded movement wait lets the charge through');
+    assert.equal(api.status().reason, 'native_transform_requested');
+  } finally {
+    Date.now = realNow;
+    f.w.KVPV_TQ_MA_THAN?.stop();
+    f.restore();
+  }
+});
+
+test('Ma Than escapes a permanently stuck sendTrans flag instead of waiting forever', () => {
+  const f = maThanFixture();
+  const realNow = Date.now;
+  let clock = 1000;
+  Date.now = () => clock;
+  try {
+    initMaThan();
+    const api = f.w.KVPV_TQ_MA_THAN;
+    api.tick();
+    assert.equal(api.status().reason, 'awaiting_native_ack');
+    clock = 8000;
+    api.tick();
+    assert.equal(api.status().reason, 'native_ack_timeout_retry_after_backoff');
+    clock = 20000;
+    api.tick();
+    assert.equal(api.status().ackTimeouts, 1, 'the timeout is counted, never latched');
+    assert.equal(api.status().reason, 'awaiting_native_ack');
+    // sendTrans has now been true for 19s with no form active. Past the stale
+    // window the module must try a real request rather than sit on the flag.
+    clock = 30001;
+    api.tick();
+    assert.equal(api.status().staleResets, 1);
+    assert.equal(f.getTransformCalls(), 1, 'stale native flag is bypassed with one real attempt');
+  } finally {
+    Date.now = realNow;
+    f.w.KVPV_TQ_MA_THAN?.stop();
+    f.restore();
+  }
+});
+
+test('Ma Than summon still fires when the client has no notify bus', async () => {
+  const model = { endTimer: 0, callEndTimer: 0, msShowid: 5 };
+  let calls = 0;
+  const w = {
+    __KVPV_OWN_ACTOR_ID: '123456',
+    _Ba: { _rJ: { _O$: { ins: { actorId: '123456', isDead: false } } }, _u3: { _YQ: { ins: model }, _ern: { ins: { CallBackSpiritEquipShow() { calls++; } } } } },
+    _C: { _Ba: { instance: { getRole: () => ({ property: { get: () => [0] } }) } } },
+    _Sa: { svrTime: 1000 }, // no notify: the event bus is optional in some builds
+    setInterval() { return null; },
+    clearInterval() {},
+    setTimeout,
+    clearTimeout
+  };
+  const restore = installGlobals({
+    window: w,
+    KVPV_ENTRY_POLICY: { manual: false },
+    KVPV_EVENT_PRIORITY: { hold: () => false },
+    KVPV_MATHAN_RAGE: undefined,
+    KVPV_V1: undefined
+  });
+  const realNow = Date.now;
+  let clock = 1000;
+  Date.now = () => clock;
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    initMathanRage();
+    const api = w.KVPV_MATHAN_RAGE;
+    for (let i = 0; i < 3; i++) {
+      await api.sync();
+      await api.sync();
+      const status = api.status();
+      assert.equal(status.halted, false, `attempt ${status.attemptsThisCycle} must not latch a permanent halt`);
+      clock += 60000;
+    }
+    const status = api.status();
+    // The summon must actually reach the native handler: a missing event bus is
+    // not a reason to stop trying. This was the "nút triệu hồi chưa khả dụng" bug.
+    assert.ok(calls >= 3, `native CallBackSpiritEquipShow must be called, got ${calls}`);
+    assert.equal(status.ackNote, 'notify_unavailable');
+    assert.equal(status.halted, false);
+    assert.match(status.reason, /thử lại/);
+    assert.ok(status.attemptsThisCycle <= status.maxAttemptsPerCycle);
+    assert.ok(status.requests >= 3);
+  } finally {
+    Date.now = realNow;
+    console.warn = warn;
+    w.KVPV_MATHAN_RAGE?.stop();
+    restore();
+  }
+});
+
+// `stop()` used to `delete window.KVPV_MATHAN_RAGE` and `window.KVPV_MATHAN_SUMMON`.
+// Because `initialize()` hands off by calling the previous instance's `stop()`,
+// every re-inject erased the public API; when anything later in the load chain
+// failed, the console then threw
+// "Uncaught ReferenceError: KVPV_MATHAN_RAGE is not defined". No other module in
+// this project unregisters its own global, so this pins the convention.
+test('Ma Than never unregisters KVPV_MATHAN_RAGE, not even on stop or handoff', async () => {
+  const w = {
+    __KVPV_OWN_ACTOR_ID: '123456',
+    _Ba: { _rJ: { _O$: { ins: { actorId: '123456', isDead: false } } }, _u3: { _YQ: { ins: {} } } },
+    _C: { _Ba: { instance: { getRole: () => ({ property: { get: () => null } }) } } },
+    _Sa: { svrTime: 1000 },
+    setInterval() { return null; },
+    clearInterval() {},
+    setTimeout,
+    clearTimeout
+  };
+  const restore = installGlobals({
+    window: w,
+    KVPV_ENTRY_POLICY: { manual: true },
+    KVPV_EVENT_PRIORITY: { hold: () => false },
+    KVPV_MATHAN_RAGE: undefined,
+    KVPV_V1: undefined
+  });
+  try {
+    initMathanRage();
+    const first = w.KVPV_MATHAN_RAGE;
+    assert.equal(typeof first, 'object', 'initialize must publish the API');
+    assert.equal(typeof first.status, 'function');
+
+    const stopped = first.stop();
+    assert.equal(stopped.running, false);
+    assert.equal(w.KVPV_MATHAN_RAGE, first, 'stop must not unregister the API');
+    assert.equal(w.KVPV_MATHAN_SUMMON, first, 'stop must not unregister KVPV_MATHAN_SUMMON either');
+    assert.equal(first.status().published, true);
+    assert.match(first.status().diagnosis, /đã tắt/, 'a stopped module must say so instead of blaming the actor');
+
+    // Re-inject: the new instance stops the old one during the handoff and must
+    // leave a working global behind, not a hole.
+    initMathanRage();
+    assert.equal(typeof w.KVPV_MATHAN_RAGE, 'object', 'a handoff must not leave the global undefined');
+    assert.notEqual(w.KVPV_MATHAN_RAGE, first, 'the handoff must install the new instance');
+    assert.equal(w.KVPV_MATHAN_RAGE.status().published, true);
+
+    // Anything that removes the global behind our back is repaired on the next poll.
+    delete w.KVPV_MATHAN_RAGE;
+    await w.KVPV_MATHAN_SUMMON.sync();
+    assert.equal(typeof w.KVPV_MATHAN_RAGE, 'object', 'the poll must re-register the API');
+  } finally {
+    w.KVPV_MATHAN_RAGE?.stop();
+    restore();
+  }
+});

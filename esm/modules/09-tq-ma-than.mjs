@@ -1,7 +1,9 @@
 /* ===== KVPV SRC =====
- * Ma Thần trong Thiên Quan. KVPV_TQ_MA_THAN.
- * Chỉ chạy khi FAR_SCOPE.kind là THIEN_QUAN và TH300 đang chạy.
+ * Ma Thần — biến thân bằng nộ miễn phí. KVPV_TQ_MA_THAN.
+ * Chạy trên MỌI map: chỉ cần đúng nhân vật đang điều khiển và chưa bị halt toàn cục.
  * Boss loại 1 đủ điều kiện: actor đúng, đang sở hữu dạng, nộ miễn phí đầy. Gọi Transforming() một lần mỗi lần nạp.
+ * Ngưỡng nộ (cfg 92001) chỉ chắc chắn có ở Thiên Quan. Map khác thiếu ngưỡng thì để nút gốc quyết định,
+ * không chặn cứng, nếu không Ma Thần sẽ không bao giờ dùng được ngoài Thiên Quan.
  * Nhường khi người chơi đang thao tác hoặc sự kiện ưu tiên hơn. Không tiêu KNB và không mua nộ.
  * Skill lúc đã biến nằm ở đoạn 13-transform-skills trong 07-skill-system.js.
  */
@@ -34,41 +36,95 @@ export function initialize(){
     const actor = String(W.__KVPV_OWN_ACTOR_ID ?? '');
     const modelNow = W._Ba?._s3?._ZJ?.ins;
     const carryLive = carry?.actor === actor && (modelNow?.sendTrans === true || Number(modelNow?.curShowId) > 0);
-    const S = { enabled: true, timer: null, lastAt: carry?.actor === actor ? carry.lastAt : 0, pending: carryLive ? carry.pending : null, lastStrength: carry?.actor === actor ? carry.lastStrength : null, requests: carry?.actor === actor ? carry.requests : 0, reason: 'armed', lastError: '' };
+    const S = { enabled: true, timer: null, lastAt: carry?.actor === actor ? carry.lastAt : 0, pending: carryLive ? carry.pending : null, lastStrength: carry?.actor === actor ? carry.lastStrength : null, requests: carry?.actor === actor ? carry.requests : 0, ackTimeouts: carry?.actor === actor ? Number(carry.ackTimeouts) || 0 : 0, reason: 'armed', lastError: '',
+      reasonSince: Date.now(), sendSince: 0, moveSince: 0, retryAt: 0, staleResets: 0, strengthKnown: false };
+    // Every wait below is bounded. A native flag that never clears must degrade
+    // into a retry, never into a permanent "đơ".
+    const ACK_MS = 6000, STALE_MS = 20000, MOVE_WAIT_MS = 1500, LOCAL_RETRY_MS = 600;
+    function say(reason) { if (S.reason !== reason) { S.reason = reason; S.reasonSince = Date.now(); } }
+    function backoff() { return Math.min(30000, 5000 * Math.max(1, S.ackTimeouts)); }
     function scope() {
         return String(W._Ba?._rJ?._O$?.ins?.actorId ?? '') !== '' && W.__KVPV_UNIVERSAL_HALTED !== true;
     }
 __esmLocal1=scope;
 
-    function moving(role) { return W._d?._Yct?._uft?.isFlying === true || role?.getComponent?.(W._d?._Yct?._oft)?.running?.() === true; }
+    function flying() { return W._d?._Yct?._uft?.isFlying === true; }
+    function moveRunning(role) { return role?.getComponent?.(W._d?._Yct?._oft)?.running?.() === true; }
     function tick() {
         if (!S.enabled) return;
         try {
-            if (!scope()) { S.reason = 'actor_mismatch'; return; }
-            if (__getKVPV1()?.manual === true) { S.reason = 'manual_combat'; return; }
-            if (__getKVPV0()?.hold?.() === true) { S.reason = 'event_priority'; return; }
+            if (!scope()) { say('actor_mismatch'); return; }
+            if (__getKVPV1()?.manual === true) { say('manual_combat'); return; }
+            if (__getKVPV0()?.hold?.() === true) { say('event_priority'); return; }
+            const now = Date.now();
+            if (now < Number(W.__KVPV_USER_UI_UNTIL || 0)) { say('user_ui'); return; }
             const m = W._Ba?._s3?._ZJ?.ins, need = Number(W._ft?._gY?.ins?.getCfgById?.(92001)?.[2]?.[0]), energy = Number(m?.curStrength);
             S.lastStrength = energy;
-            if (m?.isTransforming?.() === true || Number(m?.curShowId) > 0) { S.pending = null; S.reason = 'native_form_active'; return; }
-            if (!Number.isFinite(need) || need <= 0 || !Number.isFinite(energy)) { S.reason = 'native_strength_unavailable'; return; }
-            if (energy < need) { S.pending = null; S.reason = 'charging_rage'; return; }
-            if (m?.sendTrans === true) { S.reason = 'awaiting_native_ack_no_retry'; return; }
-            if (S.lastAt && Date.now() - S.lastAt < 400) { S.reason = 'native_transform_requested'; return; }
-            S.pending = null;
-            if (W._Ba?._rJ?._O$?.ins?.isDead === true) { S.reason = 'dead'; return; }
+            S.strengthKnown = Number.isFinite(need) && need > 0 && Number.isFinite(energy);
+            if (m?.isTransforming?.() === true || Number(m?.curShowId) > 0) {
+                S.pending = null; S.ackTimeouts = 0; S.sendSince = 0; S.retryAt = 0; S.moveSince = 0;
+                say('native_form_active'); return;
+            }
+            // The transformation model is the only hard requirement. The free-rage
+            // threshold (cfg 92001) is not guaranteed outside Thiên Quan: when it
+            // is missing the old guard dead-ended at `native_strength_unavailable`
+            // forever, which is exactly why Ma Thần never fired on other maps.
+            // With an unknown threshold the native button decides — every combat
+            // gate below still applies and the client rejects a premature call on
+            // its own. A *known* threshold still holds while the rage charges.
+            if (!m) { say('native_strength_unavailable'); return; }
+            if (S.strengthKnown && energy < need) {
+                // A consumed charge is a fresh start: clear every latch so the
+                // next full rage is not paying for the previous cycle's timeout.
+                S.pending = null; S.ackTimeouts = 0; S.sendSince = 0; S.retryAt = 0;
+                say('charging_rage'); return;
+            }
+            if (m?.sendTrans === true) {
+                if (!S.sendSince) S.sendSince = now;
+                const held = now - S.sendSince;
+                if (held >= STALE_MS) {
+                    // sendTrans has been stuck far longer than any real ACK while
+                    // no form is active. Treat the flag as stale and try one real
+                    // request instead of waiting on it forever. The retry budget is
+                    // cleared so an old ACK backoff cannot block this escape hatch.
+                    S.staleResets++; S.sendSince = 0; S.pending = null; S.retryAt = 0;
+                    say('native_flag_stale_retry');
+                } else {
+                    if (!S.pending?.sent) S.pending = { at: now, strength: energy, sent: true };
+                    if (now - Number(S.pending.at || 0) > ACK_MS) {
+                        S.ackTimeouts++; S.pending = null;
+                        S.retryAt = now + backoff();
+                        say('native_ack_timeout_retry_after_backoff'); return;
+                    }
+                    say('awaiting_native_ack'); return;
+                }
+            } else { S.sendSince = 0; S.pending = null; }
+            if (S.retryAt && now < S.retryAt) { say('retry_backoff'); return; }
+            if (S.lastAt && now - S.lastAt < 400) { say('native_transform_requested'); return; }
+            if (W._Ba?._rJ?._O$?.ins?.isDead === true) { say('dead'); return; }
             const role = W._C?._Ba?.instance?.getRole?.(Number(W._Ba?._rJ?._O$?.ins?.actorId));
-            if (moving(role)) { S.reason = 'waiting_native_movement'; return; }
+            if (flying()) { say('waiting_native_movement'); return; }
+            if (moveRunning(role)) {
+                if (!S.moveSince) S.moveSince = now;
+                // A continuous orbit keeps the native mover busy on every frame.
+                // Waiting for a still window would stall the charge forever, so
+                // wait only briefly and then let the native call decide: sendTrans
+                // tells us whether the client accepted it.
+                if (now - S.moveSince < MOVE_WAIT_MS) { say('waiting_native_movement'); return; }
+                say('moving_but_attempting');
+            } else S.moveSince = 0;
             // Same native combat gates as 13-transform-skills: never transform with
             // no valid target, out of range, or while the native cooldown is active.
             const combat = role?.getComponent?.(W._d?._Yct?._Het);
-            if (combat?.isValidTarget?.() !== true) { S.reason = 'waiting_valid_target'; return; }
-            if (combat?.isValidRange?.() !== true) { S.reason = 'waiting_valid_range'; return; }
-            if (combat?.isCooldown?.() !== false) { S.reason = 'native_cooldown'; return; }
-            const rpc = W._Ba?._s3?._Kyt?.ins; if (typeof rpc?.Transforming !== 'function') { S.reason = 'native_rpc_unavailable'; return; }
+            if (Number(combat?.target?.property?.get?.('type')) !== 1) { say('waiting_type1_boss'); return; }
+            if (combat?.isValidTarget?.() !== true) { say('waiting_valid_target'); return; }
+            if (combat?.isValidRange?.() !== true) { say('waiting_valid_range'); return; }
+            if (combat?.isCooldown?.() !== false) { say('native_cooldown'); return; }
+            const rpc = W._Ba?._s3?._Kyt?.ins; if (typeof rpc?.Transforming !== 'function') { say('native_rpc_unavailable'); return; }
             rpc.Transforming();
-            if (m?.sendTrans === true) { S.requests++; S.lastAt = Date.now(); S.pending = { at: S.lastAt, strength: energy, sent: true }; S.reason = 'native_transform_requested'; }
-            else S.reason = 'native_locally_blocked_retry';
-        } catch (e) { S.lastError = String(e?.message ?? e); S.reason = 'native_error_no_retry'; }
+            if (m?.sendTrans === true) { S.requests++; S.lastAt = now; S.sendSince = now; S.pending = { at: now, strength: energy, sent: true }; say(S.strengthKnown ? 'native_transform_requested' : 'native_transform_requested_unknown_strength'); }
+            else { S.retryAt = now + LOCAL_RETRY_MS; say('native_locally_blocked_retry'); }
+        } catch (e) { S.lastError = String(e?.message ?? e); say('native_error_no_retry'); }
     }
 __esmLocal2=tick;
 
@@ -81,13 +137,46 @@ __esmLocal2=tick;
     }
 __esmLocal3=stop;
 
+    // One Vietnamese sentence per gate, so a status paste answers "vì sao chưa
+    // dùng được" without decoding English keys. Keep this list in sync with say().
+    const MA_THAN_DIAGNOSIS = Object.freeze({
+        armed: 'đã bật, chờ nộ đầy',
+        actor_mismatch: 'chưa nhận đúng nhân vật đang điều khiển',
+        manual_combat: 'bạn đang bật vào map thủ công nên nhường',
+        event_priority: 'sự kiện ưu tiên cao hơn đang giữ lượt',
+        user_ui: 'bạn đang mở UI trong game nên tạm nhường',
+        native_form_active: 'đang ở dạng Ma Thần rồi',
+        native_strength_unavailable: 'client không có model biến thân Ma Thần (_Ba._s3._ZJ.ins)',
+        charging_rage: 'nộ chưa đầy, đang tích',
+        awaiting_native_ack: 'đã gửi lệnh biến thân, đang chờ client xác nhận',
+        native_ack_timeout_retry_after_backoff: 'client không xác nhận, sẽ gửi lại sau giãn cách',
+        retry_backoff: 'đang trong thời gian chờ trước khi gửi lại',
+        native_transform_requested: 'vừa gửi lệnh biến thân',
+        native_transform_requested_unknown_strength: 'map này không có ngưỡng nộ (cfg 92001), đã gửi lệnh biến thân để nút gốc tự quyết',
+        dead: 'nhân vật đã chết',
+        waiting_native_movement: 'đang bay/đang chạy, chờ một nhịp',
+        moving_but_attempting: 'đang chạy nhưng vẫn thử biến thân',
+        waiting_type1_boss: 'chưa chọn boss (cần mục tiêu loại 1)',
+        waiting_valid_target: 'mục tiêu không hợp lệ',
+        waiting_valid_range: 'mục tiêu ngoài tầm đánh',
+        native_cooldown: 'client đang trong hồi chiêu nên chưa cho biến thân',
+        native_rpc_unavailable: 'không tìm thấy hàm Transforming của client',
+        native_locally_blocked_retry: 'client từ chối tại chỗ, sẽ thử lại',
+        native_error_no_retry: 'lỗi khi gọi client',
+        native_flag_stale_retry: 'cờ sendTrans của client bị kẹt, đã gỡ và gửi lệnh thật'
+    });
+    function diagnosis() {
+        const text = MA_THAN_DIAGNOSIS[S.reason];
+        if (text) return text;
+        return 'đang chờ: ' + S.reason;
+    }
     function status() {
         const m = W._Ba?._s3?._ZJ?.ins, need = Number(W._ft?._gY?.ins?.getCfgById?.(92001)?.[2]?.[0]), energy = Number(m?.curStrength);
-        return { enabled: S.enabled, scope: scope(), energy, need, full: Number.isFinite(energy) && Number.isFinite(need) && energy >= need, transforming: m?.isTransforming?.() === true, reason: S.reason, requests: S.requests, pending: S.pending, lastError: S.lastError, allowKNB: false };
+        return { enabled: S.enabled, scope: scope(), energy, need, strengthKnown: S.strengthKnown, full: S.strengthKnown && energy >= need, transforming: m?.isTransforming?.() === true, reason: S.reason, diagnosis: diagnosis(), reasonMs: Date.now() - Number(S.reasonSince || Date.now()), requests: S.requests, pending: S.pending, ackTimeouts: S.ackTimeouts, staleResets: S.staleResets, retryInMs: Math.max(0, Number(S.retryAt || 0) - Date.now()), modelFound: !!m, rpcFound: typeof W._Ba?._s3?._Kyt?.ins?.Transforming === 'function', lastError: S.lastError, allowKNB: false };
     }
 __esmLocal4=status;
 
-    W.KVPV_TQ_MA_THAN = Object.freeze({ status, tick, stop, _handoff: __captureESMFunction((__esmLocal5=(() => ({ actor, lastAt: S.lastAt, pending: S.pending, lastStrength: S.lastStrength, requests: S.requests }))),"_handoff") });
+    W.KVPV_TQ_MA_THAN = Object.freeze({ status, tick, stop, _handoff: __captureESMFunction((__esmLocal5=(() => ({ actor, lastAt: S.lastAt, pending: S.pending, lastStrength: S.lastStrength, requests: S.requests, ackTimeouts: S.ackTimeouts }))),"_handoff") });
     S.timer = W.setInterval(tick, 100);
     try { W._Sa?.notify?.on?.(5827, S, tick); } catch (_) {}
     tick();

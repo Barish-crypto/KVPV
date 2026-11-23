@@ -121,7 +121,7 @@ __esmLocal13=applyMoveBoost;
   const ready=__captureESMFunction((__esmLocal15=((selector,now)=>[...(Array.isArray(selector?._rtt)?selector._rtt:[]),
     ...(Array.isArray(selector?._wet)?selector._wet:[])].filter(__captureESMFunction((__esmLocal16=(x=>{
       const skill=Number(x?.[0]),time=Number(x?.[1]);
-       return Number.isInteger(skill)&&(skill>=1001&&skill<=1008||skill>=8001&&skill<=8005||transformSkill(skill))&&
+       return Number.isInteger(skill)&&(W.KVPV_SKILL_CATALOG?.isCombo?.(skill)===true||transformSkill(skill))&&
         Number.isFinite(time)&&time<now;
     })),"")))),"ready");
   // Native walking at the game's default speed; avoid repeated path resets.
@@ -157,6 +157,9 @@ __esmLocal17=approach;
        __getKVPV0()?.priority?.()){
       releaseMoveBoost();S.reason='other_combat_owner';return;
     }
+    if(W.KVPV_SKILL_CAST_VERIFY?.chainGate?.()===true){
+      releaseMoveBoost();S.reason='strict_chain_wait';return;
+    }
     if(W.KVPV?.core?.scene?.combat?.claim?.('81-tranh-ba-tu-phuong-pvp',100)!==true){
       releaseMoveBoost();S.reason='combat_dispatch_wait';return;
     }
@@ -172,19 +175,23 @@ __esmLocal17=approach;
       S.blocked++;releaseDispatch();S.reason='native_cooldown_range_or_target';return;
     }
      const rows=ready(selector,Date.now()),transformed=rows.filter(__captureESMFunction((__esmLocal19=(x=>transformSkill(x[0]))),"")),
-       th=rows.filter(__captureESMFunction((__esmLocal20=(x=>Number(x[0])>=1001&&Number(x[0])<=1008)),"")),
-       basic=rows.filter(__captureESMFunction((__esmLocal21=(x=>Number(x[0])>=8001&&Number(x[0])<=8005)),"")),pool=transformed.length?transformed:th.length?th:basic;
+      th=rows.filter(__captureESMFunction((__esmLocal20=(x=>W.KVPV_SKILL_CATALOG?.isActive?.(x[0])===true)),"")),
+      basic=rows.filter(__captureESMFunction((__esmLocal21=(x=>W.KVPV_SKILL_CATALOG?.isBasic?.(x[0])===true)),"")),
+      thAllowed=W.KVPV_TH_POLICY?.allow?.()===true,pool=transformed.length?transformed:(thAllowed&&th.length?th:basic.length?basic:th);
+    W.KVPV_COMBO_POLICY?.captureRows?.(selector);
     S.readyTH=th.length;S.readyBasic=basic.length;
     if(!pool.length){releaseDispatch();S.reason='no_native_ready_combo_skills';return;}
     const skill=Number(selector._f7t(pool,[],1));
     if(!pool.some(__captureESMFunction((__esmLocal22=(x=>Number(x[0])===skill)),""))){releaseDispatch();S.reason='native_selector_rejected';return;}
     if(!inside()||combat.target!==target||!enemy(target,self)){releaseDispatch();return;}
+    if(W.KVPV_SKILL_CAST_VERIFY?.chainArm?.(skill)===false){releaseDispatch();S.reason='strict_chain_wait';return;}
      if(transformSkill(skill)){__callKVPV0(combat,skill);S.casts++;S.transform++;S.lastSkill=skill;S.reason='native_transform_skill_cast';return;}
      const avatar=combat?._Qrt,original=avatar?.getActionTween,own=avatar&&Object.getOwnPropertyDescriptor(avatar,'getActionTween');
     let wrapped=null,visual=false;
     try{
       let action=null;try{action=combat?._mvt?.(skill)?.[5];}catch(_){}
-      if(typeof original==='function'&&typeof action==='string'&&action.trim()){
+      const globalVisual=W.KVPV_COMBAT_VISUAL?.enabled?.()===true;
+      if(!globalVisual&&typeof original==='function'&&typeof action==='string'&&action.trim()){
         wrapped=__captureESMFunction((__esmLocal23=(function(...args){
           if(args[0]!==action)return original.apply(this,args);
           const before=Number(args[2]??1);if(!Number.isFinite(before)||before<=0)return original.apply(this,args);
@@ -196,13 +203,13 @@ __esmLocal17=approach;
           visual=avatar.getActionTween===wrapped;
         }catch(_){S.visualUnavailable++;}
       }else S.visualUnavailable++;
-      combat.combat(skill);S.casts++;S.lastSkill=skill;if(visual)S.visualScaled++;
+      if(W.KVPV_SKILL_CAST_VERIFY?.cast)W.KVPV_SKILL_CAST_VERIFY.cast(skill,combat.target,combat,'81-tranh-ba');else combat.combat(skill);S.casts++;S.lastSkill=skill;if(visual)S.visualScaled++;
     }finally{
       if(visual&&avatar.getActionTween===wrapped){
         if(own)Object.defineProperty(avatar,'getActionTween',own);else delete avatar.getActionTween;
       }
     }
-    if(skill>=1001&&skill<=1008){S.th++;S.reason='native_tuyet_hoc_combo_cast';}
+    if(W.KVPV_SKILL_CATALOG?.isActive?.(skill)===true){S.th++;S.reason='native_active_combo_cast';}
     else{S.basic++;S.reason='native_basic_combo_fallback';}
   }
 __esmLocal18=tick;
@@ -229,7 +236,7 @@ __esmLocal27=calibrateHere;
 
    function status(){return {actor,enabled:C.enabled,eventActive:liveEvent(),inside:inside(),
      map:map(),verifiedMap:C.mapId,casts:S.casts,transformCasts:S.transform,thCasts:S.th,basicCasts:S.basic,
-     combo:{priority:'native transformed skills, Tuyet Hoc 1001-1008, then native basics 8001-8005',readyTuyetHoc:S.readyTH,readyBasic:S.readyBasic,pollMs:C.pollMs,moveGapMs:C.moveGapMs,visualSpeed:C.visualSpeed,transformVisualSpeed:null,visualOnly:true,nativeSkillSpeed:true},
+     combo:{priority:'native transformed skills, basics first, Tuyet Hoc only when rare-TH policy allows',readyTuyetHoc:S.readyTH,readyBasic:S.readyBasic,pollMs:C.pollMs,moveGapMs:C.moveGapMs,visualSpeed:C.visualSpeed,transformVisualSpeed:null,visualOnly:true,nativeSkillSpeed:true},
     blocked:S.blocked,moves:S.moves,movementSpeedBoost:{factor:MOVE.factor,active:!!MOVE.obj,base:MOVE.base,applied:MOVE.applied,clientSide:true,serverAcceptedUnverified:true},visualScaled:S.visualScaled,visualUnavailable:S.visualUnavailable,lastSkill:S.lastSkill,reason:S.reason,error:S.error};}
 __esmLocal28=status;
 

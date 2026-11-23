@@ -27,18 +27,23 @@ export function initialize(){
       const th=__getKVPV3();
       th?.setDistance?.(310);
       th?.setBasicOnly?.(false);
-      const profile=th?.setTianQuanThreeBasics?.(true,0);
-      if(profile?.available===false||profile?.enabled===false)throw Error('Thiên Quan three-basic profile unavailable');
-      th?.setScanInterval?.(100);
-      th?.setBasicRotation?.([8001,8002,8003]);
+      const profile=th?.setTianQuanFiveBasics?.(true,0);
+      if(profile?.available===false||profile?.enabled===false)throw Error('Thiên Quan full basic profile unavailable');
+      th?.setScanInterval?.(10);
+      th?.setBasicRotation?.([8005,8007,8008,8009,8004,8002,8003,8001,8006]);
       th?.setTianQuanMpackExtras?.(true);
       th?.setTianQuanTuyetHoc?.(true);
       th?.setInterleaved?.(true,310);
       th?.setPrimaryBasic?.(true);
       th?.setSkillPriority?.('interleaved');
-      th?.setBurst?.(true);
-      th?.setClientPace?.(100);
-      th?.setAfterTHWait?.(100);
+      // Burst was removed from every automatic path: the batch dispatch bypassed
+      // both the after-TH wait and the client pacer, so it fired heavy actives far
+      // faster than the client could render them. The profile now uses the plain
+      // interleaved rotation only. Re-enable by hand if ever needed:
+      //   KVPV_TH300.setBurst(true)   (or KVPV_COMBO_POLICY.configure({burst:{enabled:true}}))
+      th?.setBurst?.(false);
+      th?.setClientPace?.(10);
+      th?.setAfterTHWait?.(10);
       th?.setTianQuanVisualSpeed?.(1);
       th?.setTianQuanTuyetHoc?.(true);
       th?.setBasicOnly?.(true);
@@ -47,7 +52,7 @@ export function initialize(){
         th?.setTianQuanTuyetHoc?.(true);
         __getKVPV4()?.stop?.('four basic skills only');
         __getKVPV6()?.setEnabled?.(false);
-        console?.info?.('[KVPV V1] Tian Quan burst trial: native Tuyet Hoc batches; native readiness/cooldown gates preserved.');
+        console?.info?.('[KVPV V1] Tian Quan: interleaved basic-first rotation; native readiness/cooldown gates preserved. Burst is off.');
       }catch(e){__getKVPV9()?.diagnostics?.record?.(e);console?.warn?.('[KVPV V1] Auto Thiên Quan:',String(e));throw e;}
     },
     stop(){

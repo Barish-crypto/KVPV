@@ -28,7 +28,7 @@ export function initialize(){
   const W=window,actor=String(W.__KVPV_OWN_ACTOR_ID||'');
   const profileKey='KVPV_CONTEXT_BRAIN_PROFILE_V1:'+encodeURIComponent(actor);
   const maxContexts=1000,maxActionsPerContext=30,maxProfileChars=2000000;
-  const profileState={status:'not_loaded',error:''};
+  const profileState={status:'not_loaded',error:'',recoveredFrom:''};
   let savedProfile=null,profileLoaded=false;
   const autoPve={enabled:false,timer:null,startedAt:0,ownedStage:false,attempts:0,reason:'starting',lastError:''};
   const stageProgress={key:'',map:null,level:null,samples:0,lastChangeAt:0,completed:0,mapChanges:0};
@@ -183,11 +183,18 @@ export function initialize(){
       const storage=W.localStorage;
       if(typeof storage?.getItem!=='function'){storageError('unavailable','localStorage.getItem is not available');profileLoaded=true;return null;}
       const raw=storage.getItem(profileKey);
-      if(raw===null){savedProfile=blankProfile();profileState.status='ready';profileState.error='';profileLoaded=true;return savedProfile;}
-      if(typeof raw!=='string'||raw.length>maxProfileChars){storageError('corrupt','stored profile exceeds its size limit');profileLoaded=true;return null;}
-      const parsed=JSON.parse(raw);
-      if(!validProfile(parsed)){storageError('corrupt','stored profile failed validation');profileLoaded=true;return null;}
-      savedProfile=parsed;profileState.status='ready';profileState.error='';profileLoaded=true;
+      if(raw===null){savedProfile=blankProfile();profileState.status='ready';profileState.error='';profileState.recoveredFrom='';profileLoaded=true;return savedProfile;}
+      const resetProfile=reason=>{
+        console.warn('[KVPV CONTEXT BRAIN] profile storage corrupt: '+reason+'; resetting');
+        try{storage.removeItem(profileKey);}catch(_){}
+        savedProfile=blankProfile();profileState.status='ready';profileState.error='';profileState.recoveredFrom=reason;profileLoaded=true;
+        return savedProfile;
+      };
+      if(typeof raw!=='string'||raw.length>maxProfileChars)return resetProfile('stored profile exceeds its size limit');
+      let parsed=null;
+      try{parsed=JSON.parse(raw);}catch(error){return resetProfile('stored profile invalid JSON');}
+      if(!validProfile(parsed))return resetProfile('stored profile failed validation');
+      savedProfile=parsed;profileState.status='ready';profileState.error='';profileState.recoveredFrom='';profileLoaded=true;
       return savedProfile;
     }catch(error){storageError('error',error);profileLoaded=true;return null;}
   }
@@ -204,7 +211,7 @@ export function initialize(){
 
   function profileSnapshot(){
     const data=loadProfile();
-    return {enabled:true,status:profileState.status,error:profileState.error,actorScoped:true,
+    return {enabled:true,status:profileState.status,error:profileState.error,recoveredFrom:profileState.recoveredFrom,actorScoped:true,
       maxContexts,maxActionsPerContext,contexts:data?data.contexts.map(c=>({...c,actions:c.actions.map(a=>({...a}))})):[]};
   }
 
@@ -214,7 +221,7 @@ export function initialize(){
       const storage=W.localStorage;
       if(typeof storage?.removeItem!=='function')throw Error('localStorage.removeItem is not available');
       storage.removeItem(profileKey);
-      savedProfile=blankProfile();profileLoaded=true;profileState.status='ready';profileState.error='';
+      savedProfile=blankProfile();profileLoaded=true;profileState.status='ready';profileState.error='';profileState.recoveredFrom='';
       return {ok:true,profile:profileSnapshot()};
     }catch(error){storageError('error',error);return {ok:false,status:profileState.status,error:profileState.error};}
   }

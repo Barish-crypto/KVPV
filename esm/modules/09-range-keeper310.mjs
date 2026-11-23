@@ -60,7 +60,12 @@ function targetEligible(scope,target){
  if(Number(target.property?.get?.('type'))!==1)return false;
  return scope?.inside===true?__getKVPV3()?.eligible?.(target)===true:keeperScope(scope);
 }
-function holdDistance(scope,target){
+function holdDistance(scope,target,currentDistance){
+ // The opt-in Holy Relic proc tag borrows the keeper for one short approach.
+ // It uses the same bounded goal as the combat engine's 310 gate and is cleared
+ // by the first real cast, after which this function returns to the normal goal.
+ const tagged=Number(W.KVPV_COMBO_POLICY?.holyProcTagGoal?.(currentDistance));
+ if(Number.isFinite(tagged)&&tagged>0)return tagged;
  if(scope?.kind!=='EXPEDITION')return C.distance;
  const distance=Number(__getKVPV3()?.expeditionCastDistance?.(target));
  return Number.isFinite(distance)&&distance>0?distance:null;
@@ -90,12 +95,14 @@ function guardApproach(mover,role,target){
    W._Ba?._rJ?._O$?.ins?.isDead!==true&&
    !(rec?.running===true&&rec.phase!=='FIGHT')&&
    a&&b&&Number.isFinite(Number(x))&&Number.isFinite(Number(y));
-  if(safe){const hold=holdDistance(scope,target),d=Math.hypot(a.x-b.x,a.y-b.y),next=Math.hypot(Number(x)-b.x,Number(y)-b.y);
+  if(safe){const d=Math.hypot(a.x-b.x,a.y-b.y),hold=holdDistance(scope,target,d),next=Math.hypot(Number(x)-b.x,Number(y)-b.y);
+   // Orbit-owned waypoints are a deliberate standoff path; never block them.
+   if(W.KVPV_MOVE_ATTACK?.owning?.()===true)return native.apply(this,[x,y,...rest]);
    if(hold!=null&&Math.abs(d-hold)<=C.tolerance&&next<hold-C.tolerance){blockedApproaches++;S.reason='blocked_native_approach_for_close_skill';return;}
   }
   return native.apply(this,[x,y,...rest]);
  })),"fn");
- try{Object.defineProperty(mover,'moveTo',{configurable:true,writable:true,enumerable:own?.enumerable??false,value:fn});hook={m:mover,own,fn};}catch(_){}
+ try{Object.defineProperty(fn,'__KVPV_HOOK_OWNER',{value:'KVPV_RANGE_KEEP310'});Object.defineProperty(mover,'moveTo',{configurable:true,writable:true,enumerable:own?.enumerable??false,value:fn});hook={m:mover,own,fn};}catch(_){}
 }
 __esmLocal4=guardApproach;
 
@@ -116,17 +123,21 @@ function tick(){
   if(boss&&boss!==target){combat.setTarget(boss);target=combat.target||boss;}
  }
  if(!mover||typeof mover.moveTo!=='function'||!targetEligible(scope,target)){S.reason='waiting_native_target_or_mover';releaseHook();stopOwnPath();withdrawDispatch();return;}
- const hold=holdDistance(scope,target);
+ const a=pos(role),b=pos(target);
+ if(!a||!b){S.reason='waiting_positions';releaseHook();stopOwnPath();withdrawDispatch();return;}
+ const d=Math.hypot(a.x-b.x,a.y-b.y);S.distance=Math.round(d*100)/100;
+ const hold=holdDistance(scope,target,d);
  if(hold==null){S.reason='waiting_expedition_cast_distance';releaseHook();stopOwnPath();withdrawDispatch();return;}
  S.holdDistance=hold;
+ // Lease movement to the active orbit so it can circle the ring while casting;
+ // the keeper then stops issuing its own waypoints instead of fighting it.
+ // A lease already held by the range controller keeps its own radius.
+ if(W.KVPV_MOVE_ATTACK?.status?.()?.owner!==true)W.KVPV_MOVE_ATTACK?.owner?.(true,hold);
+ if(W.KVPV_MOVE_ATTACK?.orbitActive?.()===true){releaseHook();stopOwnPath();S.reason='move_attack_orbit_owner';return;}
  guardApproach(mover,role,target);
  if(ownPath&&(ownPath.mover!==mover||ownPath.target!==target))stopOwnPath();
  const hp=role?.property?.get?.('hp');
  if(Array.isArray(hp)&&Number(hp[1])>0)S.hpPct=Number(hp[0])*100/Number(hp[1]);
- // The keeper only holds position during FIGHT; recovery phases yield above.
- const a=pos(role),b=pos(target);
- if(!a||!b){S.reason='waiting_positions';releaseHook();stopOwnPath();withdrawDispatch();return;}
- const d=Math.hypot(a.x-b.x,a.y-b.y);S.distance=Math.round(d*100)/100;
  if(Math.abs(d-hold)<=C.tolerance){
   // Old Hit & Run handoff: stop only the remaining path started by our keeper.
   if(ownPath&&ownPath.mover===mover&&ownPath.target===target){

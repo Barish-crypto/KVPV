@@ -5,6 +5,28 @@
  */
 import {getKVPV_COMBAT_METRICS as __getKVPV0} from '../api.mjs';
 export function call_KVPV_COMBAT_METRICS_create(...args){const target=globalThis["KVPV_COMBAT_METRICS"];const fn=globalThis["KVPV_COMBAT_METRICS"]?.["create"];if(typeof fn!=='function')throw Error("KVPV_COMBAT_METRICS.create is not available");return Reflect.apply(fn,target,args);}
+export function combatBurstWindow(s,windowMs=30000){
+  const spanMs=Number.isSafeInteger(windowMs)&&windowMs>0?windowMs:30000;
+  const start=Number(s?.startedAt),end=Number(s?.endedAt??Date.now());
+  if(!Number.isFinite(start)||!Number.isFinite(end))return null;
+  const cutoff=start+spanMs,elapsedMs=Math.max(0,Math.min(end-start,spanMs));
+  const casts=(Array.isArray(s?.castEvents)?s.castEvents:[]).filter(e=>{const at=Number(e?.at);return Number.isFinite(at)&&at>=start&&at<cutoff;});
+  const events=(Array.isArray(s?.damageEvents)?s.damageEvents:[]).filter(e=>{const at=Number(e?.at);return Number.isFinite(at)&&at>=start&&at<cutoff;});
+  const bySkill={};let matchedDamage=0;
+  for(const event of events){
+    const id=Number(event?.id),damage=Number(event?.damage);
+    if(!Number.isSafeInteger(id)||!Number.isFinite(damage)||damage<=0)continue;
+    matchedDamage+=damage;
+    const row=bySkill[id]??(bySkill[id]={id,casts:0,hits:0,matchedDamage:0});
+    row.hits++;row.matchedDamage+=damage;
+  }
+  for(const cast of casts){
+    const id=Number(cast?.id);if(!Number.isSafeInteger(id))continue;
+    const row=bySkill[id]??(bySkill[id]={id,casts:0,hits:0,matchedDamage:0});row.casts++;
+  }
+  return {windowMs:spanMs,elapsedMs,complete:end>=cutoff,casts:casts.length,matchedDamage,
+    matchedDps:elapsedMs>0?matchedDamage*100/elapsedMs:null,bySkill:Object.values(bySkill)};
+}
 function __captureESMFunction(fn,name){
   if(fn.name!==name)Object.defineProperty(fn,"name",{value:name,configurable:true});
   return fn;
@@ -83,7 +105,7 @@ __esmLocal1=__captureESMMethod(this,"create","init");
     let active=null;const completed=[];
     const at=__captureESMFunction((__esmLocal2=(()=>Date.now())),"at");
     const combatStates=new Set(['fighting','native_cooldown','skill_readiness','waiting_pace','waiting_burst_gap','dungeon_native_finish_2pct']);
-    const group=__captureESMFunction((__esmLocal3=(id=>id>=8001&&id<=8005?'basic':id>=1001&&id<=1008?'tuyetHoc':'other')),"group");
+    const group=__captureESMFunction((__esmLocal3=(id=>{const catalog=globalThis.KVPV_SKILL_CATALOG;return catalog?.isBasic?.(id)?'basic':catalog?.isActive?.(id)?'tuyetHoc':'other';})),"group");
     const rate=__captureESMFunction((__esmLocal4=((damage,ms)=>ms>0?damage*100/ms:null)),"rate");
     function finishAnimation(now,interrupted=false){if(!active?.animation)return;const wait=active.animation,r=row(wait.id),duration=Math.max(0,now-wait.startedAt);if(r){r.animationWaitMs+=duration;r.animationWaitEpisodes++;r.animationWaitMaxMs=Math.max(r.animationWaitMaxMs,duration);}if(interrupted)active.animationCensored++;active.animation=null;}
 __esmLocal5=finishAnimation;
@@ -102,7 +124,7 @@ __esmLocal7=row;
       const matchedDamage=skills.reduce(__captureESMFunction((__esmLocal18=((n,r)=>n+r.matchedDamage)),""),0);
       return {key:s.key,bossId:s.bossId,occ:s.occ,scene:s.scene,startedAt:s.startedAt,endedAt:s.endedAt,reason:s.reason,
         bossName:s.bossName??'',actor:s.actor??null,elapsedMs,attackWindowMs,state:s.state,timeMs,recoveryResumes:s.resumes,
-        summary:{matchedDamage,matchedDps:rate(matchedDamage,elapsedMs),attackWindowContributionDps:rate(matchedDamage,attackWindowMs),rolling10sMatchedDps:rate(recent.reduce(__captureESMFunction((__esmLocal19=((n,e)=>n+e.damage)),""),0),windowMs),rollingWindowMs:windowMs,rollingBufferTruncated:s.rollingTruncated},groups,
+        summary:{matchedDamage,matchedDps:rate(matchedDamage,elapsedMs),attackWindowContributionDps:rate(matchedDamage,attackWindowMs),rolling10sMatchedDps:rate(recent.reduce(__captureESMFunction((__esmLocal19=((n,e)=>n+e.damage)),""),0),windowMs),rollingWindowMs:windowMs,rollingBufferTruncated:s.rollingTruncated},groups,burst30s:combatBurstWindow(s),
         animationAttribution:'FIGHT animation-blocked time attributed to the latest observed controller cast, not proven skill duration or server lock. In-progress waits are included in total only; waits ended by a cast or encounter close are censored.',animationCensored:s.animationCensored,paceMs:s.paceMs,paceReason:s.paceReason,paceHistory:s.paceHistory.map(__captureESMFunction((__esmLocal20=(x=>({...x}))),"")),skills};}
 __esmLocal8=snapshot;
 
@@ -115,7 +137,7 @@ __esmLocal21=close;
       open(info){
 __esmLocal22=__captureESMMethod(this,"open","init");
 if(active?.key===info.key)return;close();const now=at();active={...info,startedAt:now,endedAt:null,reason:'active',
-        lastCastId:null,animation:null,animationCensored:0,updatedAt:now,state:'initializing',timeMs:{},attackWindowMs:0,eligible:false,damageEvents:[],rollingTruncated:false,skills:new Map(),pending:new Map(),resumes:0,paceMs:null,paceReason:null,paceHistory:[]};},
+        lastCastId:null,animation:null,animationCensored:0,updatedAt:now,state:'initializing',timeMs:{},attackWindowMs:0,eligible:false,damageEvents:[],castEvents:[],rollingTruncated:false,skills:new Map(),pending:new Map(),resumes:0,paceMs:null,paceReason:null,paceHistory:[]};},
       close,
       state(reason,phase,pace,paceReason){
 __esmLocal23=__captureESMMethod(this,"state","init");
@@ -133,19 +155,20 @@ if(!active)return;charge(at());
       cast(serial,id,pace){
 __esmLocal24=__captureESMMethod(this,"cast","init");
 const r=row(id);if(!r)return;finishAnimation(at(),true);active.lastCastId=id;r.attempts++;r.lastPaceMs=pace;
+        active.castEvents.push({id,at:at()});if(active.castEvents.length>256)active.castEvents.shift();
         if(active.pending.size>=250){const [old,oldId]=active.pending.entries().next().value;row(oldId).interrupted++;active.pending.delete(old);}active.pending.set(serial,id);},
       result(serial,hit,damage=0,interrupted=false){
 __esmLocal25=__captureESMMethod(this,"result","init");
 if(!active?.pending.has(serial))return;const id=active.pending.get(serial),r=row(id);active.pending.delete(serial);
-        if(hit){const amount=Number.isFinite(Number(damage))&&Number(damage)>0?Number(damage):0;r.hits++;r.matchedDamage+=amount;const now=at();active.damageEvents.push({id,damage:amount,at:now});while(active.damageEvents.length&&active.damageEvents[0].at<=now-10000)active.damageEvents.shift();if(active.damageEvents.length>1024){active.damageEvents.shift();active.rollingTruncated=true;}}else if(interrupted)r.interrupted++;else r.unconfirmed++;},
+        if(hit){const amount=Number.isFinite(Number(damage))&&Number(damage)>0?Number(damage):0;r.hits++;r.matchedDamage+=amount;const now=at();active.damageEvents.push({id,damage:amount,at:now});while(active.damageEvents.length&&active.damageEvents[0].at<=now-30000)active.damageEvents.shift();if(active.damageEvents.length>1024){active.damageEvents.shift();active.rollingTruncated=true;}}else if(interrupted)r.interrupted++;else r.unconfirmed++;},
       resume(){
 __esmLocal26=__captureESMMethod(this,"resume","init");
 if(active)active.resumes++;},
       report(){
 __esmLocal27=__captureESMMethod(this,"report","init");
 return {current:active?snapshot(active,at()):null,completed:JSON.parse(JSON.stringify(completed)),
-        limits:{completedBosses:20,skillsPerBoss:64,pendingCasts:250,rollingDamageEvents:1024},
-        interpretation:'Matched direct-hit DPS only; may omit DOT/later multi-hit/companion damage. Encounter DPS includes positioning/dodge/recovery. Attack-window contribution divides by controller FIGHT attack/readiness time, not individual skill duration. Unconfirmed is not a proven miss. Rolling DPS uses at most 10 seconds and a bounded event buffer. No automatic combo changes.'};}
+        limits:{completedBosses:20,skillsPerBoss:64,pendingCasts:250,rollingDamageEvents:1024,burstWindowMs:30000,burstCastEvents:256},
+        interpretation:'Matched direct-hit DPS only; may omit DOT/later multi-hit/companion damage. Encounter DPS includes positioning/dodge/recovery. Attack-window contribution divides by controller FIGHT attack/readiness time, not individual skill duration. Unconfirmed is not a proven miss. Rolling DPS uses at most 10 seconds and a bounded event buffer. burst30s covers only the first 30 seconds of the encounter and uses the same bounded direct-hit events. No automatic combo changes.'};}
     });
   }});
 })),""))();

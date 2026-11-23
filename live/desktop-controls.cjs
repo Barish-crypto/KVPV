@@ -3,6 +3,15 @@
 
 'use strict';const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 
+const CONTROL_PROFILE_VERSION=10;
+
+// The native host re-reads the profile once a second just to compare a stamp.
+// Cache the validated projection by file identity; writeModuleControls() drops
+// the entry right after the atomic rename, so a real edit is still seen at once.
+const controlProfileCache=new Map();
+function controlCacheKey(file,stat){return file+'\0'+stat.mtimeMs+'\0'+stat.size+'\0'+stat.ino;}
+function invalidateControlCache(root){controlProfileCache.delete(path.join(root,'.kvpv-live','desktop-controls.json'));}
+
 const baseSchema={
  ...require('../windows-app/control-schema.json'),
  ...require('./dashboard-module-schema.json')
@@ -12,7 +21,7 @@ const lifecycleSchema=Object.fromEntries(esmManifest.modules.flatMap(module=>{
  const functions=new Set(module.functions||[]);
  const apis=(module.apis||[]).filter(api=>
   functions.has(`call_${api}_stop`)&&
-  !['KVPV_DESKTOP_CONTROL','KVPV_EXECUTOR_REPORT','KVPV_CHECK','KVPV_V1'].includes(api));
+  !['KVPV_DESKTOP_CONTROL','KVPV_CHECK','KVPV_V1'].includes(api));
  return apis.length?[ [module.name,apis] ]:[];
 }));
 const schema={...lifecycleSchema};
@@ -34,27 +43,77 @@ function validRedDotControls(value){
   ids.every(([id,on])=>/^\d{1,5}$/.test(id)&&typeof on==='boolean');
 }
 
+function validHolyProcTagControls(value){
+ if(!value||typeof value!=='object'||Array.isArray(value))return false;
+ const keys=['enabled','cooldownMs','timeoutMs','minGoal','step','request'],entries=Object.entries(value);
+ if(entries.length===0||entries.some(([key])=>!keys.includes(key)))return false;
+ if(value.enabled===undefined||typeof value.enabled!=='boolean')return false;
+ if(value.request!==undefined&&typeof value.request!=='boolean')return false;
+ for(const [key,min,max] of [['cooldownMs',1000,300000],['timeoutMs',1000,60000],['minGoal',30,500],['step',10,200]])
+  if(value[key]!==undefined&&(!Number.isSafeInteger(value[key])||value[key]<min||value[key]>max))return false;
+ return true;
+}
+
+function validComboPolicyControls(value){
+ if(!value||typeof value!=='object'||Array.isArray(value))return false;
+ const keys=['source','strictChain','chainTimeoutMs','chainMaxMisses','chainBackoffMs','holyProcTag'],entries=Object.entries(value);
+ if(entries.length===0||entries.some(([key])=>!keys.includes(key)))return false;
+ if(value.source!==undefined&&!['native','custom'].includes(value.source))return false;
+ if(value.strictChain!==undefined&&typeof value.strictChain!=='boolean')return false;
+ if(value.holyProcTag!==undefined&&!validHolyProcTagControls(value.holyProcTag))return false;
+ for(const [key,min,max] of [['chainTimeoutMs',100,3000],['chainMaxMisses',1,5],['chainBackoffMs',100,10000]])
+  if(value[key]!==undefined&&(!Number.isSafeInteger(value[key])||value[key]<min||value[key]>max))return false;
+ return true;
+}
+
+function validSelfInvincibilityControls(value){
+ if(!value||typeof value!=='object'||Array.isArray(value))return false;
+ const keys=['enabled','mode','hpPct','cooldownMs','skills'],entries=Object.entries(value);
+ if(entries.length===0||entries.some(([key])=>!keys.includes(key)))return false;
+ if(value.enabled===undefined||typeof value.enabled!=='boolean')return false;
+ if(value.mode!==undefined&&!['low_hp','manual'].includes(value.mode))return false;
+ if(value.hpPct!==undefined&&(!Number.isFinite(Number(value.hpPct))||Number(value.hpPct)<1||Number(value.hpPct)>100))return false;
+ if(value.cooldownMs!==undefined&&(!Number.isSafeInteger(value.cooldownMs)||value.cooldownMs<1000||value.cooldownMs>120000))return false;
+ if(value.skills!==undefined){
+  const allowed=[9152,7708,7703];
+  if(!Array.isArray(value.skills)||value.skills.length===0||value.skills.length>allowed.length||
+     value.skills.some(id=>!allowed.includes(Number(id))))return false;
+ }
+ return true;
+}
+
+function profileValidationIssue(p){
+
+ if(p?.combatProfiles!==undefined){const validator=require.resolve('./combat-profiles.cjs');delete require.cache[validator];if(!require(validator).validCombatProfiles(p.combatProfiles))return 'invalid combatProfiles';}
+
+ if(p?.comboPolicy!==undefined&&!validComboPolicyControls(p.comboPolicy))return 'invalid comboPolicy';
+
+ if(p?.selfInvincibility!==undefined&&!validSelfInvincibilityControls(p.selfInvincibility))return 'invalid selfInvincibility';
+
+ if(p?.roadMinCastMs!==undefined&&(!Number.isSafeInteger(p.roadMinCastMs)||p.roadMinCastMs<0||p.roadMinCastMs>5000))return 'invalid roadMinCastMs';
+
+ if(p?.roadCombatMode!==undefined&&!['native','basic8001'].includes(p.roadCombatMode))return 'invalid roadCombatMode';
+ if(p?.towerBasicOnly!==undefined&&typeof p.towerBasicOnly!=='boolean')return 'invalid towerBasicOnly';
+
+ if(!p||typeof p!=='object'||Array.isArray(p))return 'profile is not an object';
+ if(!/^[a-f0-9]{32}$/.test(p.revision))return 'invalid revision';
+
+ if(p.distance!==undefined&&(!Number.isFinite(p.distance)||p.distance<281||p.distance>600))return 'invalid distance';
+
+ if(p.animationSpeed!==undefined&&![1,9,99,99999].includes(p.animationSpeed))return 'invalid animationSpeed';
+
+ if(p.stageAuto!==undefined&&typeof p.stageAuto!=='boolean')return 'invalid stageAuto';
+ if(p.dailyEnabled!==undefined&&p.dailyEnabled!==true)return 'invalid dailyEnabled';
+
+ if(p.modules!==undefined&&(!p.modules||typeof p.modules!=='object'||Array.isArray(p.modules)||Object.entries(p.modules).some(([k,v])=>!Object.hasOwn(schema,k)||typeof v!=='boolean')))return 'invalid modules';
+ if(p.redDots!==undefined&&!validRedDotControls(p.redDots))return 'invalid redDots';
+
+ return null;
+}
+
 function validateProfile(p){
-
- if(p?.combatProfiles!==undefined){const validator=require.resolve('./combat-profiles.cjs');delete require.cache[validator];if(!require(validator).validCombatProfiles(p.combatProfiles))return null;}
-
- if(p?.roadMinCastMs!==undefined&&(!Number.isSafeInteger(p.roadMinCastMs)||p.roadMinCastMs<0||p.roadMinCastMs>5000))return null;
-
- if(p?.roadCombatMode!==undefined&&!['native','basic8001'].includes(p.roadCombatMode)||p?.towerBasicOnly!==undefined&&typeof p.towerBasicOnly!=='boolean')return null;
-
- if(!p||typeof p!=='object'||Array.isArray(p)||!/^[a-f0-9]{32}$/.test(p.revision))return null;
-
- if(p.distance!==undefined&&(!Number.isFinite(p.distance)||p.distance<281||p.distance>600))return null;
-
- if(p.animationSpeed!==undefined&&![1,9,99,99999].includes(p.animationSpeed))return null;
-
- if(p.stageAuto!==undefined&&typeof p.stageAuto!=='boolean'||p.dailyEnabled!==undefined&&p.dailyEnabled!==true)return null;
-
- if(p.modules!==undefined&&(!p.modules||typeof p.modules!=='object'||Array.isArray(p.modules)||Object.entries(p.modules).some(([k,v])=>!Object.hasOwn(schema,k)||typeof v!=='boolean')))return null;
- if(p.redDots!==undefined&&!validRedDotControls(p.redDots))return null;
-
- return {revision:p.revision,...(p.modules?{modules:{...p.modules}}:{}),...(p.redDots?{redDots:{groups:{...p.redDots.groups},ids:{...p.redDots.ids}}}:{}),...Object.fromEntries(['distance','animationSpeed','stageAuto','dailyEnabled','roadCombatMode','towerBasicOnly','roadMinCastMs','combatProfiles'].filter(k=>p[k]!==undefined).map(k=>[k,p[k]]))};
-
+ if(profileValidationIssue(p))return null;
+ return {revision:p.revision,...(p.modules?{modules:{...p.modules}}:{}),...(p.redDots?{redDots:{groups:{...p.redDots.groups},ids:{...p.redDots.ids}}}:{}),...(p.comboPolicy?{comboPolicy:{...p.comboPolicy}}:{}),...(p.selfInvincibility?{selfInvincibility:{...p.selfInvincibility}}:{}),...Object.fromEntries(['distance','animationSpeed','stageAuto','dailyEnabled','roadCombatMode','towerBasicOnly','roadMinCastMs','combatProfiles'].filter(k=>p[k]!==undefined).map(k=>[k,p[k]]))};
 }
 
 function readControlDocument(root){
@@ -66,21 +125,33 @@ function readControlDocument(root){
  const doc=JSON.parse(fs.readFileSync(file,'utf8'));
  if(doc?.schema!==1||!doc.actors||typeof doc.actors!=='object'||Array.isArray(doc.actors)||Object.keys(doc.actors).length>8)throw Error('Desktop controls file has an invalid schema');
  for(const [actor,profile]of Object.entries(doc.actors)){
-  if(!/^[1-9]\d{4,24}$/.test(actor)||!validateProfile(profile))throw Error('Desktop controls file contains an invalid actor profile');
+  if(!/^[1-9]\d{4,24}$/.test(actor))throw Error(`Desktop controls file contains an invalid actor key: ${actor.slice(0,32)}`);
+  const issue=profileValidationIssue(profile);
+  if(issue)throw Error(`Desktop controls file contains an invalid actor profile (${actor.slice(0,32)}: ${issue})`);
  }
  return doc;
 }
 
-function readDesktopControls(root){try{
- const doc=readControlDocument(root);
- return Object.entries(doc.actors).slice(0,8).map(([actor,profile])=>({actor,...validateProfile(profile)}));
- }catch(_){return [];}}
+function readDesktopControls(root){
+ const file=path.join(root,'.kvpv-live','desktop-controls.json');
+ let stat;try{stat=fs.lstatSync(file);}catch(_){controlProfileCache.delete(file);return [];}
+ const key=controlCacheKey(file,stat),cached=controlProfileCache.get(key);
+ if(cached)return cached;
+ try{
+  const doc=readControlDocument(root);
+  const profiles=Object.entries(doc.actors).slice(0,8).map(([actor,profile])=>({actor,...validateProfile(profile)}));
+  controlProfileCache.clear();controlProfileCache.set(key,profiles);
+  return profiles;
+ }catch(_){controlProfileCache.delete(key);return [];}
+}
 
-function writeModuleControls(root,actor,modules,redDots){
+function writeModuleControls(root,actor,modules,redDots,comboPolicy,selfInvincibility){
  if(typeof actor!=='string'||!/^[1-9]\d{4,24}$/.test(actor))throw Error('Invalid character reference');
  if(!modules||typeof modules!=='object'||Array.isArray(modules)||Object.keys(modules).length>Object.keys(schema).length||
   Object.entries(modules).some(([file,on])=>!Object.hasOwn(schema,file)||typeof on!=='boolean'))throw Error('Invalid module selection');
  if(redDots!==undefined&&!validRedDotControls(redDots))throw Error('Invalid red-dot selection');
+ if(comboPolicy!==undefined&&!validComboPolicyControls(comboPolicy))throw Error('Invalid combo policy');
+ if(selfInvincibility!==undefined&&!validSelfInvincibilityControls(selfInvincibility))throw Error('Invalid self-invincibility policy');
 
  const dir=path.join(root,'.kvpv-live'),file=path.join(dir,'desktop-controls.json');
  fs.mkdirSync(dir,{recursive:true});
@@ -92,16 +163,22 @@ function writeModuleControls(root,actor,modules,redDots){
   ...previous,
   revision:crypto.randomBytes(16).toString('hex'),
   modules:{...(previous.modules||{}),...modules},
-  ...(redDots!==undefined?{redDots:{groups:{...redDots.groups},ids:{...redDots.ids}}}:{})
+  ...(redDots!==undefined?{redDots:{groups:{...redDots.groups},ids:{...redDots.ids}}}:{}),
+  ...(comboPolicy!==undefined?{comboPolicy:{...(previous.comboPolicy||{}),...comboPolicy}}:{}),
+  ...(selfInvincibility!==undefined?{selfInvincibility:{...(previous.selfInvincibility||{}),...selfInvincibility}}:{})
  };
  if(!validateProfile(profile))throw Error('Module profile failed validation');
  doc.actors[actor]=profile;
  const json=JSON.stringify(doc,null,2);
  if(Buffer.byteLength(json,'utf8')>32768)throw Error('Desktop controls file exceeds 32 KB');
  const temp=file+'.'+process.pid+'.'+crypto.randomBytes(6).toString('hex')+'.tmp';
- try{fs.writeFileSync(temp,json+'\n',{encoding:'utf8',mode:0o600});fs.renameSync(temp,file);}
+ try{
+  fs.writeFileSync(temp,json+'\n',{encoding:'utf8',mode:0o600});
+  fs.renameSync(temp,file);
+  invalidateControlCache(root);
+ }
  finally{try{fs.unlinkSync(temp);}catch(error){if(error.code!=='ENOENT')throw error;}}
- return {revision:profile.revision,modules:profile.modules,redDots:profile.redDots||null};
+ return {revision:profile.revision,modules:profile.modules,redDots:profile.redDots||null,comboPolicy:profile.comboPolicy||null,selfInvincibility:profile.selfInvincibility||null};
 }
 
-module.exports={validateProfile,validRedDotControls,readDesktopControls,writeModuleControls,readControlDocument,moduleSchema:schema};
+module.exports={CONTROL_PROFILE_VERSION,profileValidationIssue,validateProfile,validRedDotControls,validComboPolicyControls,validSelfInvincibilityControls,readDesktopControls,writeModuleControls,readControlDocument,moduleSchema:schema};

@@ -1,0 +1,109 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { readFileSync } from 'node:fs';
+import { initialize as initPacing } from '../esm/modules/00-skill-pacing.mjs';
+import { initialize as initRange } from '../esm/modules/08-range-evidence.mjs';
+
+function read(relative) {
+  return readFileSync(new URL(`../${relative}`, import.meta.url), 'utf8');
+}
+
+function installGlobals() {
+  const w = {
+    __KVPV_OWN_ACTOR_ID: '123456',
+    setInterval() { return {}; },
+    clearInterval() {},
+    setTimeout,
+    clearTimeout,
+    console: { info() {}, warn() {}, error() {} },
+    _Ba: {
+      _rJ: { _O$: { ins: { actorId: '123456', level: 100, isDead: false } } },
+      _$a: { SceneUtil: { curScene: 1 }, _yo: { ins: { intoSce: null } } },
+      _s3: { _ZJ: { ins: { curShowId: 0 } } },
+      _Co: { _Mo: { ins: { curLv: 1 } } },
+      _Ic: { _aQ: { ins: { getItemCountById: () => 0 } } },
+      _ke: { _Le: { instance: { curSvipLv: 0 } } }
+    },
+    _vX: { ins: { skills: [] } },
+    _ft: {
+      _nY: { ins: { getSkillVariety: () => 0, getCfgBySkillIdAndLv: () => [] } },
+      _po: { ins: { getCfgById: () => [] } },
+      _gY: { ins: { getCfgById: () => [] } }
+    },
+    _et: { getSvipLimit: () => 0 },
+    _d: { _Yct: { _Eet: 'skill', _Het: 'combat', _zet: 'mover' } },
+    _C: { _Mn: { _Cn: { currentID: 1 } }, _Ba: { instance: { getRole: () => null } } },
+    KVPV: { core: { scene: { combat: { claim: () => true, withdraw() {} } } } },
+    KVPV_PLAYER_ASK_AT: -Infinity,
+    KVPV_COMBAT_METRICS: { create() { return { report: () => ({ current: null, completed: [] }) }; } }
+  };
+  Object.defineProperty(globalThis, 'window', { configurable: true, writable: true, value: w });
+  Object.defineProperty(globalThis, 'KVPV_COMBAT_METRICS', { configurable: true, writable: true, value: w.KVPV_COMBAT_METRICS });
+  return w;
+}
+
+test('shared ask gap defaults to 10ms and remains user-configurable', () => {
+  const w = installGlobals();
+  initPacing();
+  const pacing = w.KVPV_SKILL_PACING.create();
+  assert.equal(w.KVPV_ASK_GAP_MS, 10);
+  assert.equal(pacing.status().askGapMs, 10);
+  w.KVPV_ASK_GAP_MS = 100;
+  assert.equal(pacing.status().askGapMs, 100, 'console override must be visible in status');
+  w.KVPV_ASK_GAP_MS = 10;
+});
+
+test('TH300 sweep and combo status report the 10ms ask gap with a 10ms scan', () => {
+  const w = installGlobals();
+  initPacing();
+  initRange();
+  assert.equal(w.KVPV_COMBO_POLICY.status().askGapMs, 10);
+  const source = read('esm/modules/08-range-evidence.mjs');
+  assert.match(source, /scanMs:10,/);
+  assert.match(source, /const askGap=\(\)=>\{const n=Number\(W\.KVPV_ASK_GAP_MS\?\?10\)/);
+  assert.match(source, /<askGap\(\)/);
+  assert.doesNotMatch(source, /KVPV_PLAYER_ASK_AT\?\?-Infinity\)<100/);
+});
+
+test('every canonical ask gate uses the shared gap, not a hardcoded 100ms', () => {
+  for (const file of [
+    'esm/modules/08-range-evidence.mjs',
+    'esm/modules/09-combat-engine.mjs',
+    'esm/modules/71-kiem-khieu-basic.mjs',
+    'esm/modules/78-tula-pvp.mjs'
+  ]) {
+    const source = read(file);
+    assert.match(source, /askGap\(\)/, `${file} must use the shared gap`);
+    assert.doesNotMatch(source, /KVPV_PLAYER_ASK_AT\?\?-Infinity\)<100/, `${file} still has the old gate`);
+    assert.doesNotMatch(source, /ask_gap_100/, `${file} still reports the old reason`);
+  }
+  const engine = read('esm/modules/09-combat-engine.mjs');
+  assert.match(engine, /timerMs:10/);
+  assert.match(engine, /return fastPollReasons\.has\(S\.reason\)\?4:targetPollReasons\.has\(S\.reason\)\?4:10/);
+  const outside = read('esm/modules/12-basic-outside.mjs');
+  assert.match(outside, /castGap=__captureESMFunction\(\(__esmLocal12=\(\(\)=>\{const n=Number\(W\.KVPV_ASK_GAP_MS\?\?10\)/);
+  const autoTq = read('esm/modules/11-auto-tianquan.mjs');
+  assert.match(autoTq, /setScanInterval\?\.\(10\)/);
+  assert.match(autoTq, /setClientPace\?\.\(10\)/);
+  assert.match(autoTq, /setTianQuanFiveBasics\?\.\(true,0\)/);
+});
+
+test('adaptive pacing is capped so our own throttle never beats native cooldown', () => {
+  const w = installGlobals();
+  initPacing();
+  const pacer = w.KVPV_SKILL_PACING.create();
+  assert.equal(pacer.pace(), 1);
+  // 40 unconfirmed batches: the old pacer climbed to 500ms and stayed there,
+  // which starved casts far below the native cooldown rate.
+  for (let i = 0; i < 40 * 8; i++) pacer.observe(false, true);
+  assert.equal(pacer.pace(), 75, 'client pace ceiling stays at 75ms');
+  assert.equal(pacer.status().maxMs, 75);
+  for (let i = 0; i < 40 * 8; i++) pacer.observe(true, true);
+  assert.equal(pacer.pace(), 1, 'confirmed hits still pull the pace back down');
+  const tuned = pacer.configure({ maxMs: 25 });
+  assert.equal(tuned.maxMs, 25);
+  assert.ok(pacer.pace() <= 25);
+  let threw = false;
+  try { pacer.configure({ maxMs: 0 }); } catch { threw = true; }
+  assert.equal(threw, true, 'maxMs below 1 must be rejected');
+});

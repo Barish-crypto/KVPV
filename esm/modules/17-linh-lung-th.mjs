@@ -55,16 +55,24 @@ const tower=__getKVPV1();
 
       if(!tower?.start)throw Error('Thiếu bộ vượt Linh Lung Tháp');
 
-      enabled=true;__getKVPV3().armTianQuan();return tower.start(options);},
+      enabled=true;
+      // Burst is gone from the tower path. It used to be armed here on every
+      // start(), which meant the one place that farms the longest also ran the
+      // one setting that fired heavy actives faster than the client could draw
+      // them. The tower now runs the normal basic-first rotation; this call only
+      // guarantees burst is OFF even if a console session left it on.
+      try{W.KVPV_COMBO_POLICY?.configure?.({burst:{enabled:false}});}catch(_){}
+      __getKVPV3().armTianQuan();return tower.start(options);},
 
     stop(){
 __esmLocal3=__captureESMMethod(this,"stop","init");
-enabled=false;const result=__getKVPV1()?.stop?.('Dừng vượt Linh Lung Tuyệt Học');__getKVPV3()?.syncMap?.();return result;},
+enabled=false;
+const result=__getKVPV1()?.stop?.('Dừng vượt Linh Lung Tuyệt Học');__getKVPV3()?.syncMap?.();return result;},
 
     status(){
 __esmLocal4=__captureESMMethod(this,"status","init");
 return {enabled,scope:__getKVPV0()?.status?.(),tower:__getKVPV1()?.status?.(false),
-
+      burst30s:W.KVPV_COMBO_POLICY?.status?.()?.burst30s??null,
       combat:__getKVPV4()?.status?.(false),recovery:{enabled:true,leavePct:35,returnPct:100,finishBossHpPct:2}};}
 
   });

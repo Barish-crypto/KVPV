@@ -34,6 +34,11 @@ Tsự kiện trùng giờ được xếp theo: đang mở trước → kết th�
 - `diet_tho_hao` → `rqEtScene(2411|2412, 1)`
 - `tien_duyen_tac_chien` → `KVPV_TIEN_DUYEN_DAI_CHIEN.start()`
 
+Riêng `diet_tho_hao`, `KVPV_EVENT_PRIORITY` là **entry owner duy nhất**. Module
+`80-diet-tho-hao-auto` kiểm tra `hold.key`/`eventEntry.key` và nhường khi event
+đang được reserve hoặc đang retry (`event_priority_entry_owner`), nên bật all-on
+không gửi trùng `rqEtScene`.
+
 Các sự kiện `notice` **không có RPC đã xác minh** (Tranh Bá Tứ Phương, Chiến Đội, Sa Thành, Tầm Tiên) vẫn chỉ giữ chỗ + báo để người chơi tự bấm. Không bịa opcode.
 
 ## Thử lại có giới hạn

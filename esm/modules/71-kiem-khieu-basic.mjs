@@ -1,6 +1,6 @@
 /* ===== KVPV SRC =====
  * Đánh trong Kiếm Khiếu bằng bộ skill thường và tuyệt học. KVPV_KIEM_KHIEU_BASIC.
- * Dùng sweep chung, sàn 100 ms. Có tăng hình di chuyển cục bộ cho một cast rồi trả method gốc ngay.
+ * Dùng sweep chung, sàn hỏi KVPV_ASK_GAP_MS. Có tăng hình di chuyển cục bộ cho một cast rồi trả method gốc ngay.
  * Việc vào phiên và cửa sổ server nằm ở src/71-kiem-khieu.js. Đoạn này chỉ đánh khi đã ở trong map.
  */
 // Scene-84 combo and movement controller; separate from the Kiếm Khiêu event/window flow.
@@ -64,7 +64,8 @@ export function initialize(){
 (__captureESMFunction((__esmLocal0=(()=>{'use strict';
 const W=window,actor=String(W.__KVPV_OWN_ACTOR_ID||''),old=__getKVPV1();
 old?.stop?.('reload');
-const C={tuyetHoc:[1001,1002,1003,1004,1005,1006,1007,1008],skills:[8001,8002,8003,8004,8005],moveFactor:99};
+const C={tuyetHoc:[1001,1002,1003,1004,1005,1006,1007,1008],skills:[8005,8007,8008,8009,8004,8002,8003,8001,8006],moveFactor:99};
+const askGap=()=>{const n=Number(W.KVPV_ASK_GAP_MS??10);return Number.isFinite(n)&&n>=1&&n<=1000?n:10;};
 const S={enabled:true,timer:null,casts:0,transformCasts:0,thCasts:0,basicCasts:0,lastSkill:null,reason:'waiting_scene',error:'',blocked:0,lastOwnerRecoveryAt:0,filtered:0,guard:null,moveBase:null,moveApplied:null,movement:'waiting',sweep:{cursor:0,basicCursor:0,weave:false,lastAt:-Infinity,pending:null},visual:{factor:9999,calls:0,applied:0,unavailable:0,conflicts:0}};
 const MOVE={obj:null,base:null,applied:null};
 const adaptive={enabled:true,minHits:2,exploreEvery:7,ttlMs:3500,maxPending:64,maxContexts:12,
@@ -138,10 +139,11 @@ function adaptiveStatus(){
 }
 // Visual-only acceleration for one native cast; restore the original tween method immediately.
 function castSkill(combat,skill){
+ if(W.KVPV_COMBAT_VISUAL?.enabled?.())return (W.KVPV_SKILL_CAST_VERIFY?.cast?W.KVPV_SKILL_CAST_VERIFY.cast(skill,combat.target,combat,'71-kiem-khieu'):combat.combat(skill));
  const avatar=combat?._Qrt,original=avatar?.getActionTween;
  const descriptor=avatar&&Object.getOwnPropertyDescriptor(avatar,'getActionTween');
  if(typeof original!=='function'||(descriptor&&descriptor.configurable===false)){
-  S.visual.unavailable++;return combat.combat(skill);
+  S.visual.unavailable++;return (W.KVPV_SKILL_CAST_VERIFY?.cast?W.KVPV_SKILL_CAST_VERIFY.cast(skill,combat.target,combat,'71-kiem-khieu'):combat.combat(skill));
  }
  let action;try{action=combat?._mvt?.(skill)?.[5];}catch(_){}
  const expected=typeof action==='string'&&action.trim()?action:'attack';
@@ -153,9 +155,9 @@ function castSkill(combat,skill){
   return original.apply(this,args);
  })),"wrapped");
  try{Object.defineProperty(avatar,'getActionTween',{configurable:true,writable:true,enumerable:descriptor?.enumerable??false,value:wrapped});}
- catch(_){S.visual.unavailable++;return combat.combat(skill);}
+ catch(_){S.visual.unavailable++;return (W.KVPV_SKILL_CAST_VERIFY?.cast?W.KVPV_SKILL_CAST_VERIFY.cast(skill,combat.target,combat,'71-kiem-khieu'):combat.combat(skill));}
  S.visual.calls++;
- try{return combat.combat(skill);}
+ try{return (W.KVPV_SKILL_CAST_VERIFY?.cast?W.KVPV_SKILL_CAST_VERIFY.cast(skill,combat.target,combat,'71-kiem-khieu'):combat.combat(skill));}
  finally{
   if(avatar.getActionTween===wrapped){
    try{if(descriptor)Object.defineProperty(avatar,'getActionTween',descriptor);else delete avatar.getActionTween;}
@@ -226,7 +228,11 @@ function tick(){if(!S.enabled){detachAdaptiveTarget();return;}
   let id;
   if(ready.length){
    if(typeof combat?.isCooldown!=='function'||combat.isCooldown()!==false){S.blocked++;S.reason='native_cooldown';return;}
+   // Direct native selector path: reserve the shared ask window here too.
+   if(Date.now()-Number(W.KVPV_PLAYER_ASK_AT??-Infinity)<askGap()){S.reason='ask_gap';return;}
+   W.KVPV_PLAYER_ASK_AT=Date.now();
    const ranked=rankAdaptive(ready,target);id=Number(sel._f7t(ranked,[],1));
+   if(id!==Number(ranked[0]?.[0])){S.reason='native_selector_id_mismatch';return;}
    if(!transformSkill(id)){S.reason='native_tian_quan_skill_rejected';return;}
   }else{
    id=Number(W.KVPV_MAP_SKILL_SWEEP?.(sel,S.sweep)??-1);
@@ -246,7 +252,7 @@ function setAdaptiveRanking(enabled=true){adaptive.enabled=!!enabled;if(!adaptiv
 function stop(reason='stopped'){S.enabled=false;detachAdaptiveTarget();releaseGuard();restoreMove();const clear=__getKVPV4()?.timers?.clearInterval??W.clearInterval;if(S.timer!=null&&typeof clear==='function')clear(S.timer);S.timer=null;S.reason=reason;}
 __esmLocal19=stop;
 
-function status(){return {enabled:S.enabled,inside:type()===84,skills:[...C.tuyetHoc,...C.skills,...(__getKVPV3()?.skills?.().map(__captureESMFunction((__esmLocal21=(x=>x.id)),""))||[])],combo:'transformed skills, then skill thuong plus every tuyet hoc',pollMs:100,nativeCooldownPreserved:false,tuyetHoc:true,casts:S.casts,transformCasts:S.transformCasts,thCasts:S.thCasts,basicCasts:S.basicCasts,lastSkill:S.lastSkill,adaptiveCombo:adaptiveStatus(),blockedCooldown:S.blocked,filteredNonCombo:S.filtered,filterActive:!!S.guard,sceneId:W._C?._Mn?._Cn?.currentID??null,sceneType:type(),actorMatch:!!own(),targetType:(__captureESMFunction((__esmLocal22=(()=>{const r=W._C?._Ba?.instance?.getRole?.(Number(actor));return comp(r,'_Het')?.target?.property?.get?.('type')??null;})),""))(),combatMode:__getKVPV2()?.status?.(false)?.mode??null,timerActive:S.timer!==null,moveFactor:C.moveFactor,movement:S.movement,moveBase:S.moveBase,moveApplied:S.moveApplied,moveActive:!!MOVE.obj,visual:{...S.visual,transformVisualFactor:null,visualOnly:false,nativeSkillSpeed:true},reason:S.reason,error:S.error};}
+function status(){return {enabled:S.enabled,inside:type()===84,skills:[...C.tuyetHoc,...C.skills,...(__getKVPV3()?.skills?.().map(__captureESMFunction((__esmLocal21=(x=>x.id)),""))||[])],combo:'transformed skills, then skill thuong plus every tuyet hoc',pollMs:100,askGapMs:askGap(),nativeCooldownPreserved:false,tuyetHoc:true,casts:S.casts,transformCasts:S.transformCasts,thCasts:S.thCasts,basicCasts:S.basicCasts,lastSkill:S.lastSkill,adaptiveCombo:adaptiveStatus(),blockedCooldown:S.blocked,filteredNonCombo:S.filtered,filterActive:!!S.guard,sceneId:W._C?._Mn?._Cn?.currentID??null,sceneType:type(),actorMatch:!!own(),targetType:(__captureESMFunction((__esmLocal22=(()=>{const r=W._C?._Ba?.instance?.getRole?.(Number(actor));return comp(r,'_Het')?.target?.property?.get?.('type')??null;})),""))(),combatMode:__getKVPV2()?.status?.(false)?.mode??null,timerActive:S.timer!==null,moveFactor:C.moveFactor,movement:S.movement,moveBase:S.moveBase,moveApplied:S.moveApplied,moveActive:!!MOVE.obj,visual:{...S.visual,transformVisualFactor:null,visualOnly:false,nativeSkillSpeed:true},reason:S.reason,error:S.error};}
 __esmLocal20=status;
 
 W.KVPV_KIEM_KHIEU_BASIC=Object.freeze({tick,status,stop,setAdaptiveRanking});

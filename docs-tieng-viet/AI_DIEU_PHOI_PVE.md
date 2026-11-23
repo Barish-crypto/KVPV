@@ -9,6 +9,7 @@ Tác vụ chỉ bắt đầu khi actor/session hợp lệ, nhân vật sống, k
 - `KVPV_CONTEXT_BRAIN.stopAutoPve()` dừng timer; nếu brain đã bắt đầu stage, nó cũng dừng controller stage đó.
 - `KVPV_CONTEXT_BRAIN.startAutoPve()` bật lại controller stage đã có và tiếp tục điều phối.
 - Chế độ Tự Vượt được khởi động tự động khi module nạp và actor đã xác thực; nếu controller native bị tắt, brain chờ và không tự bật lại.
+- Ngưỡng bật auto: chỉ cần tích đủ **3 quái/wave** (`curWare >= 3`, hoặc thấp hơn nếu ải yêu cầu ít hơn 3). Không đợi giết đủ số quái `cfg[2]` của ải. Gate này được áp đồng thời trong `03-daily-core.mjs` (controller canonical) và `04-engine.mjs` (scheduler legacy). `KVPV_DAILY.tuVuotStatus()` trả thêm `wave`, `needed`, `waveGate`, `waveReady` để kiểm tra. Dashboard có panel **Tự Vượt** trong phần chẩn đoán, hiển thị số wave đã tích / ngưỡng bật / yêu cầu ải / cấp / việc đang chạy / auto game. Các điều kiện an toàn khác (scene, event hold, ACK, UI/manual) vẫn giữ nguyên.
 
 ## Profile cục bộ
 

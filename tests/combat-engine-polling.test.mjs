@@ -27,7 +27,7 @@ test('combat polling adapts to idle, target-ready, and cast-ready states', async
   };
   const role = { getComponent: type => type === 'skill' ? skill : type === 'combat' ? combat : null };
 
-  // Monotonic clock to control ask_gap_100 timing
+  // Monotonic clock to control the shared ask gap (10ms by default)
   const realNow = Date.now;
   let clock = realNow();
 
@@ -42,6 +42,7 @@ test('combat polling adapts to idle, target-ready, and cast-ready states', async
     _d: { _Yct: { _Eet: 'skill', _Het: 'combat', _zet: 'mover' } },
     _ft: { _po: { ins: { getCfgById: () => [] } } },
     KVPV: { core: { scene: { combat: { claim: () => true } } } },
+    KVPV_ASK_GAP_MS: 10,
     KVPV_MAP_SKILL_SWEEP: (skillObj, _sweep) => {
       if (cooldown) return -1;
       // Check if selectedSkill is ready in _rtt (past timestamp)
@@ -90,14 +91,14 @@ test('combat polling adapts to idle, target-ready, and cast-ready states', async
 
     // Initial state: cooldown=true, sweep returns -1 → waiting
     assert.equal(engine.status().reason, 'waiting_ready_skill_thuong_or_tuyet_hoc');
-    assert.equal(engine.status().pollIntervalMs, 16);
+    assert.equal(engine.status().pollIntervalMs, 10);
     assert.equal(casts, 0);
 
     // Tick with cooldown=false: should cast selectedSkill (1001, Tuyet Hoc)
     cooldown = false;
     await tickWithClock();
     assert.equal(engine.status().reason, 'native_cast_requested');
-    assert.equal(engine.status().pollIntervalMs, 16);
+    assert.equal(engine.status().pollIntervalMs, 10);
     assert.equal(casts, 1);
 
     // Switch to basic skill 8001 and tick past ask_gap
@@ -108,11 +109,11 @@ test('combat polling adapts to idle, target-ready, and cast-ready states', async
     // basicSkillIds has 8001, basicFastPollReasons has native_cast_requested → 1ms
     assert.equal(engine.status().pollIntervalMs, 1);
 
-    // Cooldown back on: sweep returns -1, but 100ms gap not yet met → ask_gap_100
+    // Cooldown back on: sweep returns -1, but ask gap not yet met → ask_gap
     cooldown = true;
     await tickWithClock(); // 200ms advance, past ask_gap → sweep returns -1
     assert.equal(engine.status().reason, 'waiting_ready_skill_thuong_or_tuyet_hoc');
-    assert.equal(engine.status().pollIntervalMs, 16);
+    assert.equal(engine.status().pollIntervalMs, 10);
 
     // Non-basic Tuyet Hoc skill
     selectedSkill = 1002;
@@ -122,13 +123,13 @@ test('combat polling adapts to idle, target-ready, and cast-ready states', async
     assert.equal(engine.status().lastSkill, 1002);
     assert.equal(engine.status().reason, 'native_cast_requested');
     // 1002 is not in basicSkillIds → native_cast_requested → 16
-    assert.equal(engine.status().pollIntervalMs, 16);
+    assert.equal(engine.status().pollIntervalMs, 10);
 
     // Future-only skill → sweep returns -1 (no ready skill)
     skill._rtt = [[1001, clock + 20]];
     await tickWithClock();
     assert.equal(engine.status().reason, 'waiting_ready_skill_thuong_or_tuyet_hoc');
-    assert.equal(engine.status().pollIntervalMs, 16);
+    assert.equal(engine.status().pollIntervalMs, 10);
 
     // Scheduler lag detection via interval callback
     cooldown = true;
@@ -143,7 +144,7 @@ test('combat polling adapts to idle, target-ready, and cast-ready states', async
     globalThis.KVPV_FAR_SCOPE.inside = () => false;
     await tickWithClock();
     assert.equal(engine.status().reason, 'outside_boss_scope');
-    assert.equal(engine.status().pollIntervalMs, 16);
+    assert.equal(engine.status().pollIntervalMs, 10);
     engine.stop();
   } finally {
     Date.now = realNow;

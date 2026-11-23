@@ -4,14 +4,25 @@
  * tick() chọn một job. finish() xóa job hiện tại, nhả lease cảnh daily và đặt idleUntil. Nó không lập tức nhảy sang việc kế.
  * Tới giờ sự kiện, Tự Vượt ngừng mở ải mới khi EVENT_PRIORITY.hold() còn hiệu lực. Đang ở trong ải và phase là opening thì thoát, không thoát map lạ chỉ vì module tháp đang bật.
  * Thần Thú Đảo vô hạn không do engine tự vào scene 48 khi beast island đã nhận handlesInfinite. Job thanthu còn sót được chuyển cho module đảo.
- * Nửa sau file là các khối phiên bản nối thêm trong cùng closure: HitRun, Linh Lung liên tục, focus, boss Ma Thần, vệ tinh chỉ đọc, học combat. Mỗi khối có banner phiên bản riêng.
+ * Nửa sau file là các khối phiên bản nối thêm trong cùng closure: HitRun, Linh Lung liên tục, boss Ma Thần, vệ tinh chỉ đọc, học combat. Mỗi khối có banner phiên bản riêng.
  * Không tiêu KNB. Không retry lệnh chưa được server ACK. Một nhân vật một phiên.
  */
-import {getKVPV_ALWAYS923 as __getKVPV0,getKVPV_ASYNC928 as __getKVPV1,getKVPV_ASYNC_V35 as __getKVPV2,getKVPV_AUDIT28 as __getKVPV3,getKVPV_AUTO_DUNG_LUYEN as __getKVPV4,getKVPV_AUTO_MO_LUYEN as __getKVPV5,getKVPV_AUTO_VUOT as __getKVPV6,getKVPV_BATCH_FIX as __getKVPV7,getKVPV_BG_RESOURCES as __getKVPV8,getKVPV_BIENTHAN33 as __getKVPV9,getKVPV_BOSS92 as __getKVPV10,getKVPV_BOSS921 as __getKVPV11,getKVPV_BOSS_LOG as __getKVPV12,getKVPV_BOSS_NHOM as __getKVPV13,getKVPV_BOSS_POSITION as __getKVPV14,getKVPV_BOSS_RECOVERY as __getKVPV15,getKVPV_BOSS_TEAM as __getKVPV16,getKVPV_BUILD_CLEAN as __getKVPV17,getKVPV_CONFIRM_POPUPS as __getKVPV18,getKVPV_CRYSTAL_CLONES as __getKVPV19,getKVPV_CUONG_HOA as __getKVPV20,getKVPV_DAILY as __getKVPV21,getKVPV_DAILY_CLOCK as __getKVPV22,getKVPV_DAO_FISH as __getKVPV23,getKVPV_DESKTOP_CONTROL as __getKVPV24,getKVPV_DINH_CAO_AUTO as __getKVPV25,getKVPV_DINH_CAO_CLAIM as __getKVPV26,getKVPV_DODGE9022 as __getKVPV27,getKVPV_DUC_HON as __getKVPV28,getKVPV_DUNG_LUYEN_UI as __getKVPV29,getKVPV_ENTRY_POLICY as __getKVPV30,getKVPV_EVENTS13 as __getKVPV31,getKVPV_EVENTS24 as __getKVPV32,getKVPV_EVENTS25 as __getKVPV33,getKVPV_EVENTS9 as __getKVPV34,getKVPV_EVENT_PRIORITY as __getKVPV35,getKVPV_EXP as __getKVPV36,getKVPV_EXP_4ACC as __getKVPV37,getKVPV_FAR_SCOPE as __getKVPV38,getKVPV_FAST926 as __getKVPV39,getKVPV_FOCUS922 as __getKVPV40,getKVPV_GEAR36 as __getKVPV41,getKVPV_GHEP as __getKVPV42,getKVPV_HEALTH34 as __getKVPV43,getKVPV_HITRUN1 as __getKVPV44,getKVPV_HITRUN_AUTO as __getKVPV45,getKVPV_HITRUN_FIX as __getKVPV46,getKVPV_HONG_HOANG as __getKVPV47,getKVPV_KHAM_DA_HON as __getKVPV48,getKVPV_LANH_DIA as __getKVPV49,getKVPV_LINHLUNG922 as __getKVPV50,getKVPV_MAIL_AUTO as __getKVPV51,getKVPV_MAIN_SOLO as __getKVPV52,getKVPV_MAN_HOANG as __getKVPV53,getKVPV_MATHAN32 as __getKVPV54,getKVPV_MATHAN_READY as __getKVPV55,getKVPV_QUEST_ATLAS as __getKVPV56,getKVPV_QUEST_GUARD as __getKVPV57,getKVPV_RED_DOT_MODULE as __getKVPV58,getKVPV_SMELT25 as __getKVPV59,getKVPV_SOLO_EXP30 as __getKVPV60,getKVPV_TD925 as __getKVPV61,getKVPV_TD_ROUTE_FIX as __getKVPV62,getKVPV_TEAM_AUTO_OK as __getKVPV63,getKVPV_TERRITORY_LOOT as __getKVPV64,getKVPV_THAN_THU_ONLY as __getKVPV65,getKVPV_TIANKIEP45 as __getKVPV66,getKVPV_TIENDUYEN_FIX as __getKVPV67,getKVPV_TIENVI_AUTO as __getKVPV68,getKVPV_TIEN_PHU as __getKVPV69,getKVPV_TIEN_TON_AUTO as __getKVPV70,getKVPV_TIEN_TON_TRACE as __getKVPV71,getKVPV_TIEN_TUYEN as __getKVPV72,getKVPV_TINH_THAN as __getKVPV73,getKVPV_TOWER_MANUAL925 as __getKVPV74,getKVPV_TQ112 as __getKVPV75,getKVPV_TQ113 as __getKVPV76,getKVPV_TQ114 as __getKVPV77,getKVPV_TQ115 as __getKVPV78,getKVPV_TQ117 as __getKVPV79,getKVPV_TQ118 as __getKVPV80,getKVPV_TQ119 as __getKVPV81,getKVPV_TQ_SCOPE as __getKVPV82,getKVPV_TT_ADDON as __getKVPV83,getKVPV_TULA26 as __getKVPV84,getKVPV_TULA27 as __getKVPV85,getKVPV_TUYET_HOC as __getKVPV86,getKVPV_TU_LA_AUTO as __getKVPV87,getKVPV_TU_VUOT as __getKVPV88,getKVPV_TU_VUOT_ASYNC as __getKVPV89,getKVPV_UNIFIED29 as __getKVPV90,getKVPV_UNIVERSAL35 as __getKVPV91,getKVPV_UNIVERSAL36 as __getKVPV92,getKVPV_UPGRADES as __getKVPV93,getKVPV_V1 as __getKVPV94,getKVPV_V121_PERF as __getKVPV95,getKVPV_V122_RETURN as __getKVPV96,getKVPV_V123_SURVIVAL as __getKVPV97,getKVPV_V124_EFFICIENCY as __getKVPV98,getKVPV_V125_ORBIT as __getKVPV99,getKVPV_V126_SIGNAL as __getKVPV100,getKVPV_V127_BASIC as __getKVPV101,getKVPV_V127_HEAL as __getKVPV102,getKVPV_V129_RANGE as __getKVPV103,getKVPV_V12_COMBAT as __getKVPV104,getKVPV_V8 as __getKVPV105,getKVPV_V81 as __getKVPV106,getKVPV_V82 as __getKVPV107,getKVPV_V83 as __getKVPV108,getKVPV_V84 as __getKVPV109,getKVPV_V85 as __getKVPV110,getKVPV_V86 as __getKVPV111,getKVPV_V861 as __getKVPV112,getKVPV_V862 as __getKVPV113,getKVPV_V863 as __getKVPV114,getKVPV_V864 as __getKVPV115,getKVPV_V865 as __getKVPV116,getKVPV_V866 as __getKVPV117,getKVPV_V868 as __getKVPV118,getKVPV_V869 as __getKVPV119,getKVPV_V870 as __getKVPV120,getKVPV_V871 as __getKVPV121,getKVPV_V873 as __getKVPV122,getKVPV_V874 as __getKVPV123,getKVPV_V875 as __getKVPV124,getKVPV_V876 as __getKVPV125,getKVPV_V877 as __getKVPV126,getKVPV_V878 as __getKVPV127,getKVPV_V878_STRENGTH as __getKVPV128,getKVPV_V879_FAST as __getKVPV129,getKVPV_V879_STONE as __getKVPV130,getKVPV_V880 as __getKVPV131,getKVPV_V881 as __getKVPV132,getKVPV_V9 as __getKVPV133,getKVPV_V92 as __getKVPV134,getKVPV_V921 as __getKVPV135,getKVPV_V922 as __getKVPV136,getKVPV_V923 as __getKVPV137,getKVPV_V924_STAR as __getKVPV138,getKVPV_VINH_DU_AUTO as __getKVPV139,getKVPV_VINH_DU_TRACE as __getKVPV140,getKVPV_YEU_VUONG as __getKVPV141} from '../api.mjs';
+import {getKVPV_ALWAYS923 as __getKVPV0,getKVPV_ASYNC928 as __getKVPV1,getKVPV_ASYNC_V35 as __getKVPV2,getKVPV_AUDIT28 as __getKVPV3,getKVPV_AUTO_DUNG_LUYEN as __getKVPV4,getKVPV_AUTO_MO_LUYEN as __getKVPV5,getKVPV_AUTO_VUOT as __getKVPV6,getKVPV_BATCH_FIX as __getKVPV7,getKVPV_BG_RESOURCES as __getKVPV8,getKVPV_BIENTHAN33 as __getKVPV9,getKVPV_BOSS92 as __getKVPV10,getKVPV_BOSS921 as __getKVPV11,getKVPV_BOSS_LOG as __getKVPV12,getKVPV_BOSS_NHOM as __getKVPV13,getKVPV_BOSS_POSITION as __getKVPV14,getKVPV_BOSS_RECOVERY as __getKVPV15,getKVPV_BOSS_TEAM as __getKVPV16,getKVPV_BUILD_CLEAN as __getKVPV17,getKVPV_CONFIRM_POPUPS as __getKVPV18,getKVPV_CRYSTAL_CLONES as __getKVPV19,getKVPV_CUONG_HOA as __getKVPV20,getKVPV_DAILY as __getKVPV21,getKVPV_DAILY_CLOCK as __getKVPV22,getKVPV_DAO_FISH as __getKVPV23,getKVPV_DESKTOP_CONTROL as __getKVPV24,getKVPV_DINH_CAO_AUTO as __getKVPV25,getKVPV_DINH_CAO_CLAIM as __getKVPV26,getKVPV_DODGE9022 as __getKVPV27,getKVPV_DUC_HON as __getKVPV28,getKVPV_DUNG_LUYEN_UI as __getKVPV29,getKVPV_ENTRY_POLICY as __getKVPV30,getKVPV_EVENTS13 as __getKVPV31,getKVPV_EVENTS24 as __getKVPV32,getKVPV_EVENTS25 as __getKVPV33,getKVPV_EVENTS9 as __getKVPV34,getKVPV_EVENT_PRIORITY as __getKVPV35,getKVPV_EXP as __getKVPV36,getKVPV_EXP_4ACC as __getKVPV37,getKVPV_FAR_SCOPE as __getKVPV38,getKVPV_FAST926 as __getKVPV39,getKVPV_GEAR36 as __getKVPV41,getKVPV_GHEP as __getKVPV42,getKVPV_HEALTH34 as __getKVPV43,getKVPV_HITRUN1 as __getKVPV44,getKVPV_HITRUN_AUTO as __getKVPV45,getKVPV_HITRUN_FIX as __getKVPV46,getKVPV_HONG_HOANG as __getKVPV47,getKVPV_KHAM_DA_HON as __getKVPV48,getKVPV_LANH_DIA as __getKVPV49,getKVPV_LINHLUNG922 as __getKVPV50,getKVPV_MAIL_AUTO as __getKVPV51,getKVPV_MAIN_SOLO as __getKVPV52,getKVPV_MAN_HOANG as __getKVPV53,getKVPV_MATHAN32 as __getKVPV54,getKVPV_MATHAN_READY as __getKVPV55,getKVPV_QUEST_ATLAS as __getKVPV56,getKVPV_QUEST_GUARD as __getKVPV57,getKVPV_RED_DOT_MODULE as __getKVPV58,getKVPV_SMELT25 as __getKVPV59,getKVPV_SOLO_EXP30 as __getKVPV60,getKVPV_TD925 as __getKVPV61,getKVPV_TD_ROUTE_FIX as __getKVPV62,getKVPV_TEAM_AUTO_OK as __getKVPV63,getKVPV_TERRITORY_LOOT as __getKVPV64,getKVPV_THAN_THU_ONLY as __getKVPV65,getKVPV_TIANKIEP45 as __getKVPV66,getKVPV_TIENDUYEN_FIX as __getKVPV67,getKVPV_TIENVI_AUTO as __getKVPV68,getKVPV_TIEN_PHU as __getKVPV69,getKVPV_TIEN_TON_AUTO as __getKVPV70,getKVPV_TIEN_TON_TRACE as __getKVPV71,getKVPV_TIEN_TUYEN as __getKVPV72,getKVPV_TINH_THAN as __getKVPV73,getKVPV_TOWER_MANUAL925 as __getKVPV74,getKVPV_TQ112 as __getKVPV75,getKVPV_TQ113 as __getKVPV76,getKVPV_TQ114 as __getKVPV77,getKVPV_TQ115 as __getKVPV78,getKVPV_TQ117 as __getKVPV79,getKVPV_TQ118 as __getKVPV80,getKVPV_TQ119 as __getKVPV81,getKVPV_TQ_SCOPE as __getKVPV82,getKVPV_TT_ADDON as __getKVPV83,getKVPV_TULA26 as __getKVPV84,getKVPV_TULA27 as __getKVPV85,getKVPV_TUYET_HOC as __getKVPV86,getKVPV_TU_LA_AUTO as __getKVPV87,getKVPV_TU_VUOT as __getKVPV88,getKVPV_TU_VUOT_ASYNC as __getKVPV89,getKVPV_UNIFIED29 as __getKVPV90,getKVPV_UNIVERSAL35 as __getKVPV91,getKVPV_UNIVERSAL36 as __getKVPV92,getKVPV_UPGRADES as __getKVPV93,getKVPV_V1 as __getKVPV94,getKVPV_V121_PERF as __getKVPV95,getKVPV_V122_RETURN as __getKVPV96,getKVPV_V123_SURVIVAL as __getKVPV97,getKVPV_V124_EFFICIENCY as __getKVPV98,getKVPV_V125_ORBIT as __getKVPV99,getKVPV_V126_SIGNAL as __getKVPV100,getKVPV_V127_BASIC as __getKVPV101,getKVPV_V127_HEAL as __getKVPV102,getKVPV_V129_RANGE as __getKVPV103,getKVPV_V12_COMBAT as __getKVPV104,getKVPV_V8 as __getKVPV105,getKVPV_V81 as __getKVPV106,getKVPV_V82 as __getKVPV107,getKVPV_V83 as __getKVPV108,getKVPV_V84 as __getKVPV109,getKVPV_V85 as __getKVPV110,getKVPV_V86 as __getKVPV111,getKVPV_V861 as __getKVPV112,getKVPV_V862 as __getKVPV113,getKVPV_V863 as __getKVPV114,getKVPV_V864 as __getKVPV115,getKVPV_V865 as __getKVPV116,getKVPV_V866 as __getKVPV117,getKVPV_V868 as __getKVPV118,getKVPV_V869 as __getKVPV119,getKVPV_V870 as __getKVPV120,getKVPV_V871 as __getKVPV121,getKVPV_V873 as __getKVPV122,getKVPV_V874 as __getKVPV123,getKVPV_V875 as __getKVPV124,getKVPV_V876 as __getKVPV125,getKVPV_V877 as __getKVPV126,getKVPV_V878 as __getKVPV127,getKVPV_V878_STRENGTH as __getKVPV128,getKVPV_V879_FAST as __getKVPV129,getKVPV_V879_STONE as __getKVPV130,getKVPV_V880 as __getKVPV131,getKVPV_V881 as __getKVPV132,getKVPV_V9 as __getKVPV133,getKVPV_V92 as __getKVPV134,getKVPV_V921 as __getKVPV135,getKVPV_V922 as __getKVPV136,getKVPV_V923 as __getKVPV137,getKVPV_V924_STAR as __getKVPV138,getKVPV_VINH_DU_AUTO as __getKVPV139,getKVPV_VINH_DU_TRACE as __getKVPV140,getKVPV_YEU_VUONG as __getKVPV141} from '../api.mjs';
 import {call_KVPV_BOSS_RECOVERY_geometry as __callKVPV0} from "./00-boss-recovery.mjs";
 import {call_KVPV_BOSS_RECOVERY_fullHP as __callKVPV1} from "./00-boss-recovery.mjs";
 import {pvpCoordinateDistance as __pvpCoordinateDistance} from "./00-far-scope.mjs";
 import {call_KVPV_HITRUN1_stop as __callKVPV2} from "./07-th300-hitrun-compat.mjs";
+
+// Pure decision helper for the Linh Lung tower scope guard. Kept at module scope
+// so it can be regression-tested without booting the whole game closure.
+export function linhLungScopeGuardDecision({phase,pendingFloor,scopeKind,mismatchMs,graceMs}={}){
+  if(phase!=='fighting'||pendingFloor==null)return {action:'none',reason:'not_fighting'};
+  if(scopeKind==='LINH_LUNG')return {action:'none',reason:'linh_lung'};
+  if(scopeKind==null||scopeKind==='')return {action:'none',reason:'scope_unknown'};
+  if(Number.isFinite(mismatchMs)&&mismatchMs>=graceMs)return {action:'stop',reason:'scope_changed'};
+  return {action:'wait',reason:'scope_mismatch_grace'};
+}
+
 export function call_KVPV_ALWAYS923_start(...args){const target=globalThis["KVPV_ALWAYS923"];const fn=globalThis["KVPV_ALWAYS923"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_ALWAYS923.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_ALWAYS923_stop(...args){const target=globalThis["KVPV_ALWAYS923"];const fn=globalThis["KVPV_ALWAYS923"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_ALWAYS923.stop is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_ALWAYS923_status(...args){const target=globalThis["KVPV_ALWAYS923"];const fn=globalThis["KVPV_ALWAYS923"]?.["status"];if(typeof fn!=='function')throw Error("KVPV_ALWAYS923.status is not available");return Reflect.apply(fn,target,args);}
@@ -55,11 +66,6 @@ export function call_KVPV_FAST926_status(...args){const target=globalThis["KVPV_
 export function call_KVPV_FAST926_diagnostics(...args){const target=globalThis["KVPV_FAST926"];const fn=globalThis["KVPV_FAST926"]?.["diagnostics"];if(typeof fn!=='function')throw Error("KVPV_FAST926.diagnostics is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_FAST926_start(...args){const target=globalThis["KVPV_FAST926"];const fn=globalThis["KVPV_FAST926"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_FAST926.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_FAST926_stop(...args){const target=globalThis["KVPV_FAST926"];const fn=globalThis["KVPV_FAST926"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_FAST926.stop is not available");return Reflect.apply(fn,target,args);}
-export function call_KVPV_FOCUS922_start(...args){const target=globalThis["KVPV_FOCUS922"];const fn=globalThis["KVPV_FOCUS922"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_FOCUS922.start is not available");return Reflect.apply(fn,target,args);}
-export function call_KVPV_FOCUS922_stop(...args){const target=globalThis["KVPV_FOCUS922"];const fn=globalThis["KVPV_FOCUS922"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_FOCUS922.stop is not available");return Reflect.apply(fn,target,args);}
-export function call_KVPV_FOCUS922_status(...args){const target=globalThis["KVPV_FOCUS922"];const fn=globalThis["KVPV_FOCUS922"]?.["status"];if(typeof fn!=='function')throw Error("KVPV_FOCUS922.status is not available");return Reflect.apply(fn,target,args);}
-export function call_KVPV_FOCUS922_report(...args){const target=globalThis["KVPV_FOCUS922"];const fn=globalThis["KVPV_FOCUS922"]?.["report"];if(typeof fn!=='function')throw Error("KVPV_FOCUS922.report is not available");return Reflect.apply(fn,target,args);}
-export function call_KVPV_FOCUS922_requestWakeLock(...args){const target=globalThis["KVPV_FOCUS922"];const fn=globalThis["KVPV_FOCUS922"]?.["requestWakeLock"];if(typeof fn!=='function')throw Error("KVPV_FOCUS922.requestWakeLock is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_HEALTH34_start(...args){const target=globalThis["KVPV_HEALTH34"];const fn=globalThis["KVPV_HEALTH34"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_HEALTH34.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_HEALTH34_stop(...args){const target=globalThis["KVPV_HEALTH34"];const fn=globalThis["KVPV_HEALTH34"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_HEALTH34.stop is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_HEALTH34_status(...args){const target=globalThis["KVPV_HEALTH34"];const fn=globalThis["KVPV_HEALTH34"]?.["status"];if(typeof fn!=='function')throw Error("KVPV_HEALTH34.status is not available");return Reflect.apply(fn,target,args);}
@@ -330,6 +336,15 @@ export function call_KVPV_V924_STAR_team(...args){const target=globalThis["KVPV_
 function __captureESMFunction(fn,name){
   if(fn.name!==name)Object.defineProperty(fn,"name",{value:name,configurable:true});
   return fn;
+}
+// Legacy scheduler dùng chung ngưỡng 3 wave với bản canonical 03-daily-core.
+const ENGINE_TU_VUOT_WAVE_GATE=3;
+function engineTuVuotWaveReady(curWare,needed){
+  const wave=Number(curWare);
+  if(!Number.isFinite(wave))return false;
+  const raw=Number(needed);
+  const required=Number.isFinite(raw)&&raw>=0?Math.min(ENGINE_TU_VUOT_WAVE_GATE,raw):ENGINE_TU_VUOT_WAVE_GATE;
+  return wave>=required;
 }
 function __captureESMMethod(receiver,key,kind){
   let owner=receiver;
@@ -2101,20 +2116,6 @@ let __esmLocal1758;
 let __esmLocal1759;
 let __esmLocal1760;
 let __esmLocal1761;
-let __esmLocal1762;
-let __esmLocal1763;
-let __esmLocal1764;
-let __esmLocal1765;
-let __esmLocal1766;
-let __esmLocal1767;
-let __esmLocal1768;
-let __esmLocal1769;
-let __esmLocal1770;
-let __esmLocal1771;
-let __esmLocal1772;
-let __esmLocal1773;
-let __esmLocal1774;
-let __esmLocal1775;
 let __esmLocal1776;
 let __esmLocal1777;
 let __esmLocal1778;
@@ -3119,6 +3120,7 @@ let __esmLocal2776;
 let __esmLocal2777;
 let __esmLocal2778;
 let __esmLocal2779;
+let __esmLocal2780;
 export {__esmLocal0 as local_anonymous_15_1_0};
 export {__esmLocal1 as local_anonymous_39_18_1};
 export {__esmLocal2 as local_tnow_2};
@@ -4882,20 +4884,6 @@ export {__esmLocal1758 as local_scan_1758};
 export {__esmLocal1759 as local_history_1759};
 export {__esmLocal1760 as local_setTargetFloor_1760};
 export {__esmLocal1761 as local_status_1761};
-export {__esmLocal1762 as local_anonymous_23074_1_1762};
-export {__esmLocal1763 as local_ts_1763};
-export {__esmLocal1764 as local_getTower_1764};
-export {__esmLocal1765 as local_towerState_1765};
-export {__esmLocal1766 as local_snapshot_1766};
-export {__esmLocal1767 as local_requestWakeLock_1767};
-export {__esmLocal1768 as local_onVisibility_1768};
-export {__esmLocal1769 as local_onFocus_1769};
-export {__esmLocal1770 as local_onBlur_1770};
-export {__esmLocal1771 as local_pulse_1771};
-export {__esmLocal1772 as local_quickPoll_1772};
-export {__esmLocal1773 as local_stop_1773};
-export {__esmLocal1774 as local_start_1774};
-export {__esmLocal1775 as local_report_1775};
 export {__esmLocal1776 as local_anonymous_23354_1_1776};
 export {__esmLocal1777 as local_actor_1777};
 export {__esmLocal1778 as local_validActor_1778};
@@ -5900,6 +5888,7 @@ export {__esmLocal2776 as local_undo_2776};
 export {__esmLocal2777 as local_status_2777};
 export {__esmLocal2778 as local_anonymous_38882_49_2778};
 export {__esmLocal2779 as local_enable_2779};
+export {__esmLocal2780 as local_build_reward_items_2780};
 function __forwardProvide(fn, self, mode) {
   const depth = Number(globalThis.__KVPV_PROVIDE_DEPTH || 0);
   if (depth >= 8 || typeof fn !== 'function') return null;
@@ -7112,17 +7101,12 @@ __esmLocal88=tuVuotObserve;
 
     if(d.m.auto)return false;
 
-    
+    // Đủ 3 quái/wave thì bật auto, không chờ giết đủ d.needed.
+    if(!engineTuVuotWaveReady(d.m.curWare,d.needed))return false;
 
-    
+    tuVuot.run={level:d.level,map:d.targetMap,requestedAt:now(),
 
-    if(d.needed>=0 && Number(d.m.curWare)>=d.needed) {
-
-      tuVuot.run={level:d.level,map:d.targetMap,requestedAt:now(),
-
-        entered:false,enteredAt:0,leftAt:0};
-
-    }
+      entered:false,enteredAt:0,leftAt:0};
 
     if(window.KVPV?.core?.scene?.acquire?.('stage','tu-vuot')===false)return false;
 
@@ -7216,7 +7200,15 @@ __esmLocal92=tuVuotReset;
 
     const d=tvData();
 
+    const wave=Number(d.m?.curWare);
+
+    const waveReady=engineTuVuotWaveReady(d.m?.curWare,d.needed);
+
     const ret={level:d.level,map:d.targetMap,gameAuto:!!d.m?.auto,
+
+      wave:Number.isFinite(wave)?wave:null,needed:d.needed,
+
+      waveGate:Math.min(ENGINE_TU_VUOT_WAVE_GATE,Math.max(0,d.needed)),waveReady,
 
       failures:tuVuot.failures,maxFailures:C.tuVuotMaxConsecutiveFailures,
 
@@ -7247,6 +7239,8 @@ __esmLocal92=tuVuotReset;
         inMission()?'Dang lam nhiem vu':inTeam()?'Dang trong doi':
 
         !common()?'Dang o canh khac':
+
+        !waveReady?'Cho tich du '+Math.min(ENGINE_TU_VUOT_WAVE_GATE,Math.max(0,d.needed))+' quai':
 
         now()<tuVuot.nextTryAt?'Cho retry':
 
@@ -9427,7 +9421,7 @@ __esmLocal175=__captureESMMethod(this,"status","init");
 
         const arr=key==='equip'?b.getCanFusionItems():
 
-          key==='pet'?b.getAnmlFusions():im?.getSmeltRank?.();
+          key==='pet'?b.getAnmlFusions(850):im?.getSmeltRank?.();
 
         return Array.isArray(arr)?arr:null;
 
@@ -14522,6 +14516,16 @@ __esmLocal399=ducTask;
   const r=__captureESMFunction((__esmLocal403=(()=>_Ba?._Q9?._$dt?.ins)),"r");
 
   const build=__captureESMFunction((__esmLocal404=(id=>h()?.getBuildData?.(id))),"build");
+  const buildRewardItems=__captureESMFunction((__esmLocal2780=(id=>{
+    const b=build(id),cfg=W._ft?._Jdt?.ins?.getCfgByIdAndLv?.(id,Number(b?.[1])),produced=b?.[8];
+    if(!Array.isArray(produced)||!Array.isArray(cfg?.[5]))return[];
+    return produced.flatMap(row=>{
+      const choice=cfg[5][Number(row?.[0])];if(!Array.isArray(choice))return[];
+      const itemId=Number(row[1]?choice[5]:choice[0]),qty=Number(row[1]?choice[6]:1);
+      if(!Number.isFinite(itemId)||itemId<=0||!Number.isFinite(qty)||qty<=0)return[];
+      return[W._ft?._iZ?.getInitPrtItem?.(itemId,qty,0,null)||[itemId,qty]];
+    });
+  })),"buildRewardItems");
 
   const energy=__captureESMFunction((__esmLocal405=(()=>Number(h()?.typeInfos?.(0)))),"energy");
 
@@ -14621,7 +14625,7 @@ __esmLocal409=recipes;
 
         before:homeSig(id),probe:__captureESMFunction((__esmLocal418=(()=>homeSig(id))),"probe"),
 
-        run:__captureESMFunction((__esmLocal419=(()=>{r().getBuildProduceAward([id]);if(id<2)S.lastClaim[id]=now();})),"run"),
+        run:__captureESMFunction((__esmLocal419=(()=>{r().getBuildProduceAward([id],buildRewardItems(id));if(id<2)S.lastClaim[id]=now();})),"run"),
 
         done:__captureESMFunction((__esmLocal420=(()=>{refreshHome();})),"done")};
 
@@ -25651,7 +25655,10 @@ __esmLocal1430=push;
 
     S.lastWarning.set(key,t);push('warning',detail);
 
-    console.warn('[MAIN SOLO]',detail);
+    // 'not-running' is an expected hand-off: a disabled Auto Daily is left off
+    // on purpose and restarted only in an idle/common scene. Keep it in the
+    // supervisor history, but do not print the long scheduler stack to console.
+    if(key!=='not-running')console.warn('[MAIN SOLO]',detail);
 
   }
 __esmLocal1431=once;
@@ -26427,9 +26434,12 @@ __esmLocal1468=diagnostics;
 __esmLocal1469=exportReport;
 
 
+    // timers() keeps the console table for manual inspection. Telemetry passes
+    // false: the report polls every 2 s and must not print a ~100-row table or
+    // lose the per-slot run times behind a display-only call.
     W.KVPV_UNIFIED29=Object.freeze({installed:true,version:'8.6.29',
 
-      status,diagnostics,eventState,exportReport,timers:__captureESMFunction((__esmLocal1471=(()=>__KVPV29.status(true))),"timers"),
+      status,diagnostics,eventState,exportReport,timers:__captureESMFunction((__esmLocal1471=((show=true)=>__KVPV29.status(show))),"timers"),
 
       schedulerErrors:__KVPV29.errors,main:M});
 
@@ -29796,6 +29806,7 @@ return v91?.resume?.();}});
     autoExitAfterConfirmedWin:true,exitDelayMs:6000,exitTimeoutMs:22000,
 
     initialLoadTimeoutMs:30000,refreshEveryMs:10000,
+    scopeGuardGraceMs:5000,
 
     maxHistory:200};
 
@@ -29813,7 +29824,8 @@ return v91?.resume?.();}});
 
     targetFloor:null,processedFloor:null,exitRequestedAt:0,
 
-    startFloor:null,enteredInstance:false,pausedUntil:0,cooldownRounds:0,pauseReason:''};
+    startFloor:null,enteredInstance:false,pausedUntil:0,cooldownRounds:0,pauseReason:'',
+    scopeKind:null,scopeMismatchSince:0,scopeMismatchMs:0};
 
   const now=__captureESMFunction((__esmLocal1727=(()=>Date.now())),"now"),n=__captureESMFunction((__esmLocal1728=(x=>{const v=Number(x);return Number.isSafeInteger(v)?v:null;})),"n");
 
@@ -29969,6 +29981,34 @@ __esmLocal1743=error;
 
   }return true;}
 __esmLocal1744=actorOK;
+
+
+  // If the character leaves Linh Lung while a floor is still marked fighting,
+  // stop instead of treating another map's mission as the same battle.
+  function scopeGuard(){
+    if(S.phase!=='fighting'||!S.pending){S.scopeMismatchSince=0;S.scopeMismatchMs=0;S.scopeKind=null;return true;}
+
+    let kind=null;
+    try{kind=W.KVPV_FAR_SCOPE?.status?.()?.kind??null;}catch(_){}
+
+    S.scopeKind=kind;
+    if(kind==='LINH_LUNG'){S.scopeMismatchSince=0;S.scopeMismatchMs=0;return true;}
+    if(kind==null||kind==='')return true; // unknown scope: battle timeout is still the authority
+
+    if(!S.scopeMismatchSince)S.scopeMismatchSince=now();
+    S.scopeMismatchMs=now()-S.scopeMismatchSince;
+
+    const decision=linhLungScopeGuardDecision({phase:S.phase,pendingFloor:S.pending.floor,
+      scopeKind:kind,mismatchMs:S.scopeMismatchMs,graceMs:C.scopeGuardGraceMs});
+
+    if(decision.action==='stop'){
+      error(`Scope changed to ${kind} while fighting floor ${S.pending.floor}; tower stopped without changing floor`);
+      return false;
+    }
+
+    S.reason=`Scope ${kind} trong lúc fighting ${S.pending.floor}; đợi xác nhận`;
+    return true;
+  }
 
 
   function safeToEnter(){
@@ -30225,6 +30265,8 @@ __esmLocal1753=followFloor;
       return;
     }
 
+    if(!scopeGuard())return;
+
     if(!S.startedAt)return;
 
     if(S.pausedUntil){
@@ -30312,6 +30354,7 @@ __esmLocal1754=tick;
     S.floorAttempts.clear();S.history.length=0;S.lastModelFetch=0;
 
     S.invalidSince=0;S.targetFloor=target;S.exitRequestedAt=0;
+    S.scopeKind=null;S.scopeMismatchSince=0;S.scopeMismatchMs=0;
 
     S.startFloor=floor().current??null;S.pausedUntil=0;S.cooldownRounds=0;S.pauseReason='';
 
@@ -30387,6 +30430,9 @@ __esmLocal1755=start;
 
       battleWindowEstimateOnly:true,
 
+      scopeKind:S.scopeKind??null,scopeMismatchMs:S.scopeMismatchMs||0,
+      scopeGuardGraceMs:C.scopeGuardGraceMs,scopeGuardActive:S.phase==='fighting'&&!!S.pending,
+
       lastError:S.lastError||null,allowedToEnter:safeToEnter(),
 
       currentScene:typeof _Ba!=='undefined'?_Ba?._$a?.SceneUtil?.curScene:null};
@@ -30426,309 +30472,6 @@ return {version:'9.2.3',tower:tower.status(false),previous:legacy?.status?.()};}
   console.info('[KVPV V9.2.2] Linh Lung Auto installed. Run KVPV_V922.tower.start({targetFloor:450}) or .start() to keep climbing.');
 
 })),""))();
-
-
-
-/* KVPV V9.2.3 — Focus & Response Continuous Monitor (client-only)
- * Run in DevTools > Sources > Snippets, context: game-frame.
- * Purpose: keep screen awake when supported, watch actual page visibility and
- * timer throttling, optionally poll V9.2.2 Tower state more frequently.
- * It does not forge document.hidden/visibilityState, patch browser APIs,
- * send extra server requests or modify fight/HP/skills/buffs.
- * Faster client polling is NOT lower network RTT or faster server processing.
- */
-
- 
-
-(__captureESMFunction((__esmLocal1762=(() => {
-
-  'use strict';
-
-  const W = window;
-
-  try { __getKVPV40()?.stop?.(); } catch(_){__getKVPV94()?.diagnostics?.record(_);}
-
-  const S = {
-
-    installed: true, enabled: false, wakeLockEnabled: false, lastPulse: 0, pulses: 0,
-
-    maxGapMs: 0, longGaps: 0, wakeLock: null, wakeLockError: null,
-
-    wakeRequested: false, monitorTimer: null, quickTimer: null,
-
-    visibilityEvents: 0, focusEvents: 0, focusSince: 0,
-
-    phaseChanges: [], previousTowerPhase: null, lastWarning: 0,
-
-    startedAt: 0, quickPollMs: 400
-
-  };
-
-  const ts = __captureESMFunction((__esmLocal1763=(() => performance.now())),"ts");
-
-  const getTower = __captureESMFunction((__esmLocal1764=(() => __getKVPV136()?.tower || __getKVPV50() || null)),"getTower");
-
-  const towerState = __captureESMFunction((__esmLocal1765=(() => {
-
-    const tower = getTower();
-
-    if (!tower?.status) return null;
-
-    try { return tower.status(false); }
-
-    catch (_) { return null; }
-
-  })),"towerState");
-
-  
-
-  function snapshot() {
-
-    return {
-
-      running: S.enabled,
-
-      pageVisible: document.visibilityState === 'visible',
-
-      documentHasFocus: document.hasFocus(),
-
-      wakeLockActive: S.wakeLock?.released === false,
-
-      wakeLockEnabled: S.wakeLockEnabled,
-
-      wakeLockError: S.wakeLockError,
-
-      monitorPulses: S.pulses,
-
-      longTimerGaps: S.longGaps,
-
-      maximumTimerGapMs: Math.round(S.maxGapMs),
-
-      towerActive: !!towerState()?.active,
-
-      towerPhase: towerState()?.phase || null,
-
-      fastClientPollMs: S.quickPollMs,
-
-      note: 'No synthetic focus. No extra RPC. No guaranteed server speedup.'
-
-    };
-
-  }
-__esmLocal1766=snapshot;
-
-
-  async function requestWakeLock() {
-
-    S.wakeLockError='Blocked game iframe: Wake Lock disabled by design';
-
-    return false;
-
-  }
-__esmLocal1767=requestWakeLock;
-
-
-  function onVisibility() {
-
-    S.visibilityEvents++;
-
-    if (document.visibilityState === 'visible') {
-
-      S.lastPulse = ts(); // ignore foreground transition when measuring timer gaps
-
-      // Wake Lock permanently disabled to avoid iframe Permissions Policy violation.
-
-    }
-
-  }
-__esmLocal1768=onVisibility;
-
-
-  function onFocus() { S.focusEvents++; S.focusSince = Date.now(); }
-__esmLocal1769=onFocus;
-
-
-  function onBlur() { S.focusEvents++; }
-__esmLocal1770=onBlur;
-
-
-  function pulse() {
-
-    if (!S.enabled) return;
-
-    const current = ts();
-
-    if (S.lastPulse) {
-
-      const delta = current - S.lastPulse;
-
-      S.maxGapMs = Math.max(S.maxGapMs, delta);
-
-      if (delta > 1300) {
-
-        S.longGaps++;
-
-        if (Date.now() - S.lastWarning > 60000) {
-
-          S.lastWarning = Date.now();
-
-          console.warn('[KVPV FOCUS] Timer gap:', Math.round(delta),
-
-            'ms. Check sleeping tabs, Energy Saver, window occlusion.');
-
-        }
-
-      }
-
-    }
-
-    S.lastPulse = current;
-
-    S.pulses++;
-
-    const p = towerState();
-
-    if (p?.phase && p.phase !== S.previousTowerPhase) {
-
-      S.phaseChanges.push({at: Date.now(), phase: p.phase, floor: p.pendingFloor});
-
-      if (S.phaseChanges.length > 200) S.phaseChanges.shift();
-
-      S.previousTowerPhase = p.phase;
-
-    }
-
-  }
-__esmLocal1771=pulse;
-
-
-  function quickPoll() {
-
-    if (!S.enabled) return;
-
-    const tower = getTower();
-
-    if (!tower?.tick || !towerState()?.active) return;
-
-    try { tower.tick(); }
-
-    catch (error) {
-
-      console.warn('[KVPV FOCUS] Fast Tower polling encountered an error:', error);
-
-      // Tower's own interval and status remain in charge of server acknowledgements.
-
-    }
-
-  }
-__esmLocal1772=quickPoll;
-
-
-  
-
-  function stop() {
-
-    S.enabled = false;
-
-    clearInterval(S.monitorTimer); clearInterval(S.quickTimer);
-
-    S.monitorTimer = S.quickTimer = null;
-
-    document.removeEventListener('visibilitychange', onVisibility);
-
-    W.removeEventListener('focus', onFocus);
-
-    W.removeEventListener('blur', onBlur);
-
-    const lock = S.wakeLock; S.wakeLock = null;
-
-    try { lock?.release?.(); } catch(_){__getKVPV94()?.diagnostics?.record(_);}
-
-    return snapshot();
-
-  }
-__esmLocal1773=stop;
-
-
-  
-
-  function start(opts = {}) {
-
-    if (S.enabled) return snapshot();
-
-    const opt = Number(opts.quickPollMs ?? 400);
-
-    if (!Number.isFinite(opt) || opt < 250 || opt > 1000)
-
-      throw Error('quickPollMs must be between 250 and 1000 ms');
-
-    S.quickPollMs = Math.round(opt);
-
-    // Disabled by default: game-frame iframe cannot request Screen Wake Lock.
-
-    S.wakeLockEnabled = false; // iframe policy: never request Wake Lock
-
-    S.wakeLockError = null;
-
-    S.startedAt = Date.now(); S.enabled = true;
-
-    S.pulses = 0; S.lastPulse = ts(); S.longGaps = 0; S.maxGapMs = 0;
-
-    S.phaseChanges.length = 0; S.previousTowerPhase = null;
-
-    document.addEventListener('visibilitychange', onVisibility);
-
-    W.addEventListener('focus', onFocus);
-
-    W.addEventListener('blur', onBlur);
-
-    S.monitorTimer = setInterval(pulse, 500);
-
-    S.quickTimer = setInterval(quickPoll, S.quickPollMs);
-
-    // Do not modify V9.2.2's fixed loop, or send any standalone RPC.
-
-    // Wake Lock permanently disabled to avoid iframe Permissions Policy violation.
-
-    console.info('[KVPV FOCUS] Active: passive visibility monitoring and fast client polling.');
-
-    console.info('[KVPV FOCUS] Focus cannot be forced when another window/tab is active.');
-
-    return snapshot();
-
-  }
-__esmLocal1774=start;
-
-
-  
-
-  function report() {
-
-    const s = snapshot();
-
-    console.table([s]);
-
-    console.table(S.phaseChanges);
-
-    return {status: s, towerPhaseChanges: [...S.phaseChanges]};
-
-  }
-__esmLocal1775=report;
-
-
-  W.KVPV_FOCUS922 = Object.freeze({start, stop, status: snapshot, report, requestWakeLock});
-
-  console.info('[KVPV FOCUS] Ready (Wake Lock OFF). Run KVPV_FOCUS922.start({quickPollMs:400})');
-
-})),""))();
-
-
-
-// Hot-swap the previous Focus module and start with Wake Lock disabled.
-
- 
-
-__getKVPV40().start({quickPollMs:400});
 
 
 
@@ -30772,9 +30515,7 @@ __getKVPV40().start({quickPollMs:400});
 
      towerReason:t.reason||null,retryInSeconds:t.retryInSeconds||0,
 
-     focusRunning:!!__getKVPV40()?.status?.()?.running,
-
-     pageVisible:document.visibilityState==='visible',
+      pageVisible:document.visibilityState==='visible',
 
      lastMessage:state.lastMessage,
 
@@ -30795,14 +30536,6 @@ __esmLocal1779=report;
      state.lastMessage='Actor changed; supervisor stopped';
 
      stop(); return;
-
-   }
-
-   const f=__getKVPV40();
-
-   if(f?.status && !f.status().running) {
-
-     try{f.start({quickPollMs:400});}catch(e){state.lastMessage='Focus retry: '+e;}
 
    }
 
@@ -30868,9 +30601,7 @@ __esmLocal1781=start;
 
      try{__getKVPV136()?.tower?.stop?.('Stopped by user');}catch(_){__getKVPV94()?.diagnostics?.record(_);}
 
-     try{__getKVPV40()?.stop?.();}catch(_){__getKVPV94()?.diagnostics?.record(_);}
-
-   }
+    }
 
    state.lastMessage='Stopped by user';return report();
 
@@ -32456,7 +32187,7 @@ __esmLocal1889=protect;
 
       rows=kind==='equip'?b?.getCanFusionItems?.():
 
-        kind==='pet'?b?.getAnmlFusions?.():holy?.getSmeltRank?.();
+        kind==='pet'?b?.getAnmlFusions?.(850):holy?.getSmeltRank?.();
 
     }catch(e){ST.reasons[kind]='Danh sach chua san sang: '+e.message;return null;}
 
@@ -34559,6 +34290,8 @@ __esmLocal2003=safe;
 
       })),"wrapped");
 
+      Object.defineProperty(wrapped,'__KVPV_HOOK_OWNER',{value:'KVPV_HITRUN'});
+
       Object.defineProperty(S.mover,name,{configurable:true,writable:true,
 
         enumerable:own?.enumerable??false,value:wrapped});
@@ -34600,6 +34333,8 @@ __esmLocal2003=safe;
           return original.apply(this,args);
 
         })),"wrapped");
+
+        Object.defineProperty(wrapped,'__KVPV_HOOK_OWNER',{value:'KVPV_HITRUN'});
 
         Object.defineProperty(S.mover,'stop',{configurable:true,writable:true,
 
@@ -44176,7 +43911,7 @@ __esmLocal2565=resetAttempt;
 
     if(S.sentKey===x.requestKey)return no(S.pending?'Đang chờ kết quả Ghép':'Đã gửi cùng trạng thái lượt, chờ server thay đổi');
 
-    if(!entry.checkEnterScene(2171))return no('Game không cho vào map Tiên Tôn 2171');
+    if(!entry.checkEnterScene(2171,false))return no('Game không cho vào map Tiên Tôn 2171');
 
     x.ready=true;x.reason='READY';return x;
 
@@ -47424,7 +47159,6 @@ export {getKVPV_DAILY} from '../api.mjs';
 export {getKVPV_DUC_HON} from '../api.mjs';
 export {getKVPV_EVENTS9} from '../api.mjs';
 export {getKVPV_FAST926} from '../api.mjs';
-export {getKVPV_FOCUS922} from '../api.mjs';
 export {getKVPV_GEAR36} from '../api.mjs';
 export {getKVPV_HEALTH34} from '../api.mjs';
 export {getKVPV_HITRUN1} from '../api.mjs';
@@ -47516,7 +47250,6 @@ export const api=Object.freeze({
   get KVPV_DUC_HON(){return globalThis.KVPV_DUC_HON;},
   get KVPV_EVENTS9(){return globalThis.KVPV_EVENTS9;},
   get KVPV_FAST926(){return globalThis.KVPV_FAST926;},
-  get KVPV_FOCUS922(){return globalThis.KVPV_FOCUS922;},
   get KVPV_GEAR36(){return globalThis.KVPV_GEAR36;},
   get KVPV_HEALTH34(){return globalThis.KVPV_HEALTH34;},
   get KVPV_HITRUN1(){return globalThis.KVPV_HITRUN1;},

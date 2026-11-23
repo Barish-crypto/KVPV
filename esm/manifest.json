@@ -26,7 +26,6 @@
     "08-range-evidence.js",
     "32-xa-menh-lv2-cd0.js",
     "32-combat-stall.js",
-    "39-executor-report.js",
     "42-world-eye.js",
     "43-context-brain.js",
     "45-monster-plate.js",
@@ -126,7 +125,8 @@
     "77-strongest-team-pvp.js",
     "78-tula-pvp.js",
     "80-tienma-quyetchien-pvp.js",
-    "81-tranh-ba-tu-phuong-pvp.js"
+    "81-tranh-ba-tu-phuong-pvp.js",
+    "90-self-invincibility.js"
   ],
   "counts": {
     "apiFunctions": 897,
@@ -8956,7 +8956,6 @@
         "KVPV_DUC_HON",
         "KVPV_EVENTS9",
         "KVPV_FAST926",
-        "KVPV_FOCUS922",
         "KVPV_GEAR36",
         "KVPV_HEALTH34",
         "KVPV_HITRUN1",
@@ -9078,11 +9077,6 @@
         "call_KVPV_FAST926_diagnostics",
         "call_KVPV_FAST926_start",
         "call_KVPV_FAST926_stop",
-        "call_KVPV_FOCUS922_start",
-        "call_KVPV_FOCUS922_stop",
-        "call_KVPV_FOCUS922_status",
-        "call_KVPV_FOCUS922_report",
-        "call_KVPV_FOCUS922_requestWakeLock",
         "call_KVPV_HEALTH34_start",
         "call_KVPV_HEALTH34_stop",
         "call_KVPV_HEALTH34_status",
@@ -23447,118 +23441,6 @@
           "kind": "method",
           "line": 23053,
           "column": 10
-        },
-        {
-          "name": "anonymous_23074_1",
-          "binding": "__esmLocal1762",
-          "exported": "local_anonymous_23074_1_1762",
-          "kind": "arrow",
-          "line": 23074,
-          "column": 1
-        },
-        {
-          "name": "ts",
-          "binding": "__esmLocal1763",
-          "exported": "local_ts_1763",
-          "kind": "arrow",
-          "line": 23098,
-          "column": 13
-        },
-        {
-          "name": "getTower",
-          "binding": "__esmLocal1764",
-          "exported": "local_getTower_1764",
-          "kind": "arrow",
-          "line": 23100,
-          "column": 19
-        },
-        {
-          "name": "towerState",
-          "binding": "__esmLocal1765",
-          "exported": "local_towerState_1765",
-          "kind": "arrow",
-          "line": 23102,
-          "column": 21
-        },
-        {
-          "name": "snapshot",
-          "binding": "__esmLocal1766",
-          "exported": "local_snapshot_1766",
-          "kind": "declaration",
-          "line": 23116,
-          "column": 2
-        },
-        {
-          "name": "requestWakeLock",
-          "binding": "__esmLocal1767",
-          "exported": "local_requestWakeLock_1767",
-          "kind": "declaration",
-          "line": 23150,
-          "column": 2
-        },
-        {
-          "name": "onVisibility",
-          "binding": "__esmLocal1768",
-          "exported": "local_onVisibility_1768",
-          "kind": "declaration",
-          "line": 23158,
-          "column": 2
-        },
-        {
-          "name": "onFocus",
-          "binding": "__esmLocal1769",
-          "exported": "local_onFocus_1769",
-          "kind": "declaration",
-          "line": 23172,
-          "column": 2
-        },
-        {
-          "name": "onBlur",
-          "binding": "__esmLocal1770",
-          "exported": "local_onBlur_1770",
-          "kind": "declaration",
-          "line": 23174,
-          "column": 2
-        },
-        {
-          "name": "pulse",
-          "binding": "__esmLocal1771",
-          "exported": "local_pulse_1771",
-          "kind": "declaration",
-          "line": 23176,
-          "column": 2
-        },
-        {
-          "name": "quickPoll",
-          "binding": "__esmLocal1772",
-          "exported": "local_quickPoll_1772",
-          "kind": "declaration",
-          "line": 23224,
-          "column": 2
-        },
-        {
-          "name": "stop",
-          "binding": "__esmLocal1773",
-          "exported": "local_stop_1773",
-          "kind": "declaration",
-          "line": 23246,
-          "column": 2
-        },
-        {
-          "name": "start",
-          "binding": "__esmLocal1774",
-          "exported": "local_start_1774",
-          "kind": "declaration",
-          "line": 23270,
-          "column": 2
-        },
-        {
-          "name": "report",
-          "binding": "__esmLocal1775",
-          "exported": "local_report_1775",
-          "kind": "declaration",
-          "line": 23318,
-          "column": 2
         },
         {
           "name": "anonymous_23354_1",
@@ -45939,347 +45821,6 @@
       "unsupportedFunctions": []
     },
     {
-      "name": "39-executor-report.js",
-      "module": "./modules/39-executor-report.mjs",
-      "apis": [
-        "KVPV_EXECUTOR_REPORT"
-      ],
-      "functions": [
-        "call_KVPV_EXECUTOR_REPORT_snapshot"
-      ],
-      "localFunctions": [
-        {
-          "name": "anonymous_4_1",
-          "binding": "__esmLocal0",
-          "exported": "local_anonymous_4_1_0",
-          "kind": "arrow",
-          "line": 4,
-          "column": 1
-        },
-        {
-          "name": "str",
-          "binding": "__esmLocal1",
-          "exported": "local_str_1",
-          "kind": "arrow",
-          "line": 14,
-          "column": 12
-        },
-        {
-          "name": "economySnapshot",
-          "binding": "__esmLocal2",
-          "exported": "local_economySnapshot_2",
-          "kind": "declaration",
-          "line": 16,
-          "column": 2
-        },
-        {
-          "name": "integer",
-          "binding": "__esmLocal3",
-          "exported": "local_integer_3",
-          "kind": "arrow",
-          "line": 19,
-          "column": 18
-        },
-        {
-          "name": "anonymous_24_71",
-          "binding": "__esmLocal4",
-          "exported": "local_anonymous_24_71_4",
-          "kind": "arrow",
-          "line": 24,
-          "column": 71
-        },
-        {
-          "name": "anonymous_35_27",
-          "binding": "__esmLocal5",
-          "exported": "local_anonymous_35_27_5",
-          "kind": "arrow",
-          "line": 35,
-          "column": 27
-        },
-        {
-          "name": "snapshot",
-          "binding": "__esmLocal6",
-          "exported": "local_snapshot_6",
-          "kind": "declaration",
-          "line": 38,
-          "column": 2
-        },
-        {
-          "name": "anonymous_50_49",
-          "binding": "__esmLocal7",
-          "exported": "local_anonymous_50_49_7",
-          "kind": "arrow",
-          "line": 50,
-          "column": 49
-        },
-        {
-          "name": "anonymous_54_31",
-          "binding": "__esmLocal8",
-          "exported": "local_anonymous_54_31_8",
-          "kind": "arrow",
-          "line": 54,
-          "column": 31
-        },
-        {
-          "name": "anonymous_60_34",
-          "binding": "__esmLocal9",
-          "exported": "local_anonymous_60_34_9",
-          "kind": "arrow",
-          "line": 60,
-          "column": 34
-        },
-        {
-          "name": "anonymous_84_132",
-          "binding": "__esmLocal10",
-          "exported": "local_anonymous_84_132_10",
-          "kind": "arrow",
-          "line": 84,
-          "column": 132
-        },
-        {
-          "name": "anonymous_114_76",
-          "binding": "__esmLocal11",
-          "exported": "local_anonymous_114_76_11",
-          "kind": "arrow",
-          "line": 114,
-          "column": 76
-        },
-        {
-          "name": "anonymous_133_56",
-          "binding": "__esmLocal12",
-          "exported": "local_anonymous_133_56_12",
-          "kind": "arrow",
-          "line": 133,
-          "column": 56
-        },
-        {
-          "name": "anonymous_139_529",
-          "binding": "__esmLocal13",
-          "exported": "local_anonymous_139_529_13",
-          "kind": "arrow",
-          "line": 139,
-          "column": 529
-        },
-        {
-          "name": "anonymous_147_54",
-          "binding": "__esmLocal14",
-          "exported": "local_anonymous_147_54_14",
-          "kind": "arrow",
-          "line": 147,
-          "column": 54
-        },
-        {
-          "name": "anonymous_153_41",
-          "binding": "__esmLocal15",
-          "exported": "local_anonymous_153_41_15",
-          "kind": "arrow",
-          "line": 153,
-          "column": 41
-        },
-        {
-          "name": "anonymous_163_101",
-          "binding": "__esmLocal16",
-          "exported": "local_anonymous_163_101_16",
-          "kind": "arrow",
-          "line": 163,
-          "column": 101
-        },
-        {
-          "name": "anonymous_169_27",
-          "binding": "__esmLocal17",
-          "exported": "local_anonymous_169_27_17",
-          "kind": "arrow",
-          "line": 169,
-          "column": 27
-        },
-        {
-          "name": "anonymous_169_123",
-          "binding": "__esmLocal18",
-          "exported": "local_anonymous_169_123_18",
-          "kind": "arrow",
-          "line": 169,
-          "column": 123
-        },
-        {
-          "name": "anonymous_171_73",
-          "binding": "__esmLocal19",
-          "exported": "local_anonymous_171_73_19",
-          "kind": "arrow",
-          "line": 171,
-          "column": 73
-        },
-        {
-          "name": "anonymous_171_156",
-          "binding": "__esmLocal20",
-          "exported": "local_anonymous_171_156_20",
-          "kind": "arrow",
-          "line": 171,
-          "column": 156
-        },
-        {
-          "name": "anonymous_173_161",
-          "binding": "__esmLocal21",
-          "exported": "local_anonymous_173_161_21",
-          "kind": "arrow",
-          "line": 173,
-          "column": 161
-        },
-        {
-          "name": "anonymous_173_330",
-          "binding": "__esmLocal22",
-          "exported": "local_anonymous_173_330_22",
-          "kind": "arrow",
-          "line": 173,
-          "column": 330
-        },
-        {
-          "name": "anonymous_175_23",
-          "binding": "__esmLocal23",
-          "exported": "local_anonymous_175_23_23",
-          "kind": "arrow",
-          "line": 175,
-          "column": 23
-        },
-        {
-          "name": "anonymous_195_155",
-          "binding": "__esmLocal24",
-          "exported": "local_anonymous_195_155_24",
-          "kind": "arrow",
-          "line": 195,
-          "column": 155
-        },
-        {
-          "name": "anonymous_195_196",
-          "binding": "__esmLocal25",
-          "exported": "local_anonymous_195_196_25",
-          "kind": "arrow",
-          "line": 195,
-          "column": 196
-        },
-        {
-          "name": "anonymous_207_87",
-          "binding": "__esmLocal26",
-          "exported": "local_anonymous_207_87_26",
-          "kind": "arrow",
-          "line": 207,
-          "column": 87
-        },
-        {
-          "name": "anonymous_207_118",
-          "binding": "__esmLocal27",
-          "exported": "local_anonymous_207_118_27",
-          "kind": "arrow",
-          "line": 207,
-          "column": 118
-        },
-        {
-          "name": "anonymous_209_108",
-          "binding": "__esmLocal28",
-          "exported": "local_anonymous_209_108_28",
-          "kind": "arrow",
-          "line": 209,
-          "column": 108
-        },
-        {
-          "name": "anonymous_209_147",
-          "binding": "__esmLocal29",
-          "exported": "local_anonymous_209_147_29",
-          "kind": "arrow",
-          "line": 209,
-          "column": 147
-        },
-        {
-          "name": "anonymous_214_46",
-          "binding": "__esmLocal30",
-          "exported": "local_anonymous_214_46_30",
-          "kind": "arrow",
-          "line": 214,
-          "column": 46
-        },
-        {
-          "name": "anonymous_224_47",
-          "binding": "__esmLocal31",
-          "exported": "local_anonymous_224_47_31",
-          "kind": "arrow",
-          "line": 224,
-          "column": 47
-        },
-        {
-          "name": "anonymous_236_20",
-          "binding": "__esmLocal32",
-          "exported": "local_anonymous_236_20_32",
-          "kind": "arrow",
-          "line": 236,
-          "column": 20
-        },
-        {
-          "name": "anonymous_238_57",
-          "binding": "__esmLocal33",
-          "exported": "local_anonymous_238_57_33",
-          "kind": "arrow",
-          "line": 238,
-          "column": 57
-        },
-        {
-          "name": "anonymous_245_211",
-          "binding": "__esmLocal34",
-          "exported": "local_anonymous_245_211_34",
-          "kind": "arrow",
-          "line": 245,
-          "column": 211
-        },
-        {
-          "name": "anonymous_247_65",
-          "binding": "__esmLocal35",
-          "exported": "local_anonymous_247_65_35",
-          "kind": "arrow",
-          "line": 247,
-          "column": 65
-        },
-        {
-          "name": "anonymous_247_79",
-          "binding": "__esmLocal36",
-          "exported": "local_anonymous_247_79_36",
-          "kind": "arrow",
-          "line": 247,
-          "column": 79
-        },
-        {
-          "name": "cfg",
-          "binding": "__esmLocal37",
-          "exported": "local_cfg_37",
-          "kind": "arrow",
-          "line": 250,
-          "column": 18
-        },
-        {
-          "name": "anonymous_250_87",
-          "binding": "__esmLocal38",
-          "exported": "local_anonymous_250_87_38",
-          "kind": "arrow",
-          "line": 250,
-          "column": 87
-        },
-        {
-          "name": "anonymous_250_130",
-          "binding": "__esmLocal39",
-          "exported": "local_anonymous_250_130_39",
-          "kind": "arrow",
-          "line": 250,
-          "column": 130
-        },
-        {
-          "name": "anonymous_251_192",
-          "binding": "__esmLocal40",
-          "exported": "local_anonymous_251_192_40",
-          "kind": "arrow",
-          "line": 251,
-          "column": 192
-        }
-      ],
-      "unsupportedFunctions": []
-    },
-    {
       "name": "40-soul-stone-fast.js",
       "module": "./modules/40-soul-stone-fast.mjs",
       "apis": [
@@ -55282,6 +54823,23 @@
           "column": 11
         }
       ],
+      "unsupportedFunctions": []
+    },
+    {
+      "name": "90-self-invincibility.js",
+      "module": "./modules/90-self-invincibility.mjs",
+      "apis": [
+        "KVPV_SELF_INVINCIBILITY"
+      ],
+      "functions": [
+        "call_KVPV_SELF_INVINCIBILITY_configure",
+        "call_KVPV_SELF_INVINCIBILITY_enable",
+        "call_KVPV_SELF_INVINCIBILITY_disable",
+        "call_KVPV_SELF_INVINCIBILITY_request",
+        "call_KVPV_SELF_INVINCIBILITY_sync",
+        "call_KVPV_SELF_INVINCIBILITY_status"
+      ],
+      "localFunctions": [],
       "unsupportedFunctions": []
     }
   ]

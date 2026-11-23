@@ -39,6 +39,36 @@ function normalizeModuleSet(root, requested) {
   return selectableOrder.filter(name => selected.has(name));
 }
 
+// esbuild prints one statement per line, which pushed KVPV_V1_FULL.js past
+// 86k lines. Full minification would fix the count but destroy console stack
+// traces (two giant lines). Instead join only at boundaries that already end a
+// statement/branch. Keeping identifiers and syntax untouched preserves both
+// behaviour and readable function names; the bundler still parses the result.
+const COMPACT_MAX_LINE = 95;
+const SAFE_JOIN_END = /[;{}:,]$/;
+const UNSAFE_JOIN_START = /^(\/\/|\/\*|\*|\)|\]|\(|\[|\.|\?\.|\+\+|--|=>|\+|-|\/|`)/;
+
+function compactRuntime(code) {
+  const out = [];
+  let current = '';
+  for (const line of code.split('\n')) {
+    if (!current) { current = line; continue; }
+    const left = current.trimEnd(), right = line.trimStart();
+    const safe = left && right &&
+      !left.includes('//') && !left.includes('/*') && !left.includes('*/') &&
+      ((left.match(/`/g) || []).length % 2) === 0 &&
+      SAFE_JOIN_END.test(left) && !UNSAFE_JOIN_START.test(right);
+    if (safe && current.length + 1 + right.length <= COMPACT_MAX_LINE) {
+      current = left + ' ' + right;
+    } else {
+      out.push(current);
+      current = line;
+    }
+  }
+  if (current) out.push(current);
+  return out.join('\n');
+}
+
 function compileModuleRuntime(root, requested = []) {
   const { esmDir, baseline, bootstrap, selectableOrder } = moduleCatalog(root);
   const defaultFullProfile = requested === null;
@@ -52,13 +82,21 @@ function compileModuleRuntime(root, requested = []) {
   );
   const initializers = included.map(file => `${JSON.stringify(file)}:${names.get(file)}`).join(',');
   const installOrder = selectableOrder.map(file => `${JSON.stringify(file)}:${names.get(file)}`).join(',');
-  const initializeBootstrap = bootstrap.map(file => `${names.get(file)}();`).join('\n');
+  const initializeBootstrap = bootstrap.map(file => `__kvpvSafeInit(${JSON.stringify(file)},${names.get(file)});`).join('\n');
   const initializeDefaultProfile = defaultFullProfile
     ? `if(typeof window.KVPV_DESKTOP_CONTROL?.receive!=='function')throw Error('Built-in full profile API unavailable');if(!window.KVPV_DESKTOP_CONTROL.receive([{actor:String(window.__KVPV_OWN_ACTOR_ID??''),revision:${JSON.stringify(crypto.createHash('sha256').update(JSON.stringify(selectableOrder)).digest('hex').slice(0, 32))},modules:${JSON.stringify(Object.fromEntries(selectableOrder.map(file => [file, selectedModules.includes(file)])))} }]))throw Error('Built-in full profile rejected');`
     : '';
   const source = [
     ...imports,
     `const moduleInitializers=Object.freeze({${initializers}});`,
+    // One module throwing during boot must not abort the rest of the chain.
+    // An unguarded throw left every later module uninitialised, so its
+    // window.KVPV_* global was simply missing ("KVPV_X is not defined") with no
+    // clue at the call site. Failures are collected on window.KVPV_INIT_ERRORS.
+    'const __kvpvInitErrors={};' +
+      'function __kvpvSafeInit(name,fn){try{fn();}catch(e){__kvpvInitErrors[name]=String(e?.message??e);' +
+      'try{console.warn("[KVPV INIT] "+name+" lỗi: "+__kvpvInitErrors[name]);}catch(_){}}}' +
+      'try{window.KVPV_INIT_ERRORS=__kvpvInitErrors;}catch(_){}',
     `window.__KVPV_RUNTIME_MODULE_SET=Object.freeze(${JSON.stringify(selectableOrder)});`,
     `window.__KVPV_CONTROL_INSTALLERS=Object.freeze({${installOrder}});`,
     initializeBootstrap,
@@ -76,7 +114,7 @@ function compileModuleRuntime(root, requested = []) {
     write: false
   });
   if (output.errors?.length) throw new Error(output.errors.map(error => error.text).join('\n'));
-  return { code: output.outputFiles[0].text, modules: selectableOrder, moduleSet: JSON.stringify(selectableOrder) };
+  return { code: compactRuntime(output.outputFiles[0].text), modules: selectableOrder, moduleSet: JSON.stringify(selectableOrder) };
 }
 
 function replaceRuntime(baseFull, code) {

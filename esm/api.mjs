@@ -1,3 +1,6 @@
+import {installSkillCatalog} from './data/skill-catalog-api.mjs';
+installSkillCatalog();
+
 export function getKVPV_ACCOUNT_FEATURES(){return globalThis.KVPV_ACCOUNT_FEATURES;}
 export function getKVPV_ACCOUNT_POLICY(){return globalThis.KVPV_ACCOUNT_POLICY;}
 export function getKVPV_ADVENTURE(){return globalThis.KVPV_ADVENTURE;}
@@ -61,7 +64,6 @@ export function getKVPV_EVENTS24(){return globalThis.KVPV_EVENTS24;}
 export function getKVPV_EVENTS25(){return globalThis.KVPV_EVENTS25;}
 export function getKVPV_EVENTS9(){return globalThis.KVPV_EVENTS9;}
 export function getKVPV_EVENT_PRIORITY(){return globalThis.KVPV_EVENT_PRIORITY;}
-export function getKVPV_EXECUTOR_REPORT(){return globalThis.KVPV_EXECUTOR_REPORT;}
 export function getKVPV_EXP(){return globalThis.KVPV_EXP;}
 export function getKVPV_EXPERIMENTAL_BOOST(){return globalThis.KVPV_EXPERIMENTAL_BOOST;}
 export function getKVPV_EXP_4ACC(){return globalThis.KVPV_EXP_4ACC;}
@@ -71,7 +73,6 @@ export function getKVPV_FAR_SCOPE(){return globalThis.KVPV_FAR_SCOPE;}
 export function getKVPV_FAST926(){return globalThis.KVPV_FAST926;}
 export function getKVPV_FAST927(){return globalThis.KVPV_FAST927;}
 export function getKVPV_FESTIVAL_FREE(){return globalThis.KVPV_FESTIVAL_FREE;}
-export function getKVPV_FOCUS922(){return globalThis.KVPV_FOCUS922;}
 export function getKVPV_FOUR_SCANS(){return globalThis.KVPV_FOUR_SCANS;}
 export function getKVPV_FOUR_WORSHIP(){return globalThis.KVPV_FOUR_WORSHIP;}
 export function getKVPV_FREE_DAILY_BAG(){return globalThis.KVPV_FREE_DAILY_BAG;}
@@ -141,12 +142,17 @@ export function getKVPV_RUNE_BOSS(){return globalThis.KVPV_RUNE_BOSS;}
 export function getKVPV_RUNE_INLAY931(){return globalThis.KVPV_RUNE_INLAY931;}
 export function getKVPV_SEASON_REWARDS(){return globalThis.KVPV_SEASON_REWARDS;}
 export function getKVPV_SKILL_ASYNC_OBSERVER(){return globalThis.KVPV_SKILL_ASYNC_OBSERVER;}
+export function getKVPV_COMBAT_VISUAL(){return globalThis.KVPV_COMBAT_VISUAL;}
 export function getKVPV_SKILL_PACING(){return globalThis.KVPV_SKILL_PACING;}
+export function getKVPV_ASK_GAP_MS(){return globalThis.KVPV_ASK_GAP_MS;}
+export function getKVPV_FRAME_CLICK(){return globalThis.KVPV_FRAME_CLICK;}
+export function getKVPV_MOVE_ATTACK(){return globalThis.KVPV_MOVE_ATTACK;}
 export function getKVPV_SKILL_REWARDS(){return globalThis.KVPV_SKILL_REWARDS;}
 export function getKVPV_SMELT25(){return globalThis.KVPV_SMELT25;}
 export function getKVPV_SOLO_EXP30(){return globalThis.KVPV_SOLO_EXP30;}
 export function getKVPV_SOUL_STONE_FAST(){return globalThis.KVPV_SOUL_STONE_FAST;}
 export function getKVPV_SPENDING_POLICY(){return globalThis.KVPV_SPENDING_POLICY;}
+export function getKVPV_SELF_INVINCIBILITY(){return globalThis.KVPV_SELF_INVINCIBILITY;}
 export function getKVPV_STAR_REWARD932(){return globalThis.KVPV_STAR_REWARD932;}
 export function getKVPV_STRONGEST_PVP(){return globalThis.KVPV_STRONGEST_PVP;}
 export function getKVPV_STRONGEST_TEAM(){return globalThis.KVPV_STRONGEST_TEAM;}

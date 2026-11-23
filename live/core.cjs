@@ -39,17 +39,23 @@ function gameURL(url){try{const u=new URL(url);return /^https?:$/.test(u.protoco
 
 function frameIds(tree,out=new Set()){if(tree?.frame?.id)out.add(tree.frame.id);for(const child of tree?.childFrames||[])frameIds(child,out);return out;}
 const heartbeatLeaseMs=120000;
+/* Target.getTargets + Page.getFrameTree for every page and iframe used to run
+ * on every 500 ms pump, per tab. Frame trees change only on navigation, so
+ * re-enumerate at most every 2 s and reuse the topology in between. New
+ * execution contexts still arrive through Runtime.executionContextCreated. */
+const TOPOLOGY_TTL_MS=2000;
 
 const probe=`(() => {
  const W=window,p=W._Ba?._rJ?._O$?.ins,actor=String(p?.actorId||'');
  if(!p||!(/^[1-9]\\d{4,24}$/).test(actor))return {ready:false};
- let diagnostics=null;try{diagnostics=W.KVPV_EXECUTOR_REPORT?.snapshot?.()??null;}catch(_){}
- if(!W._ft||!W._Sa)return {ready:false,actor,diagnostics,reason:'waiting_runtime'};
- if(W.__KVPV_UNIVERSAL_HALTED||W.KVPV_V1&&String(W.__KVPV_OWN_ACTOR_ID)!==actor)return {ready:false,actor,diagnostics,reason:'account_changed_open_new_tab'};
- if(p.isDead===true)return {ready:false,actor,diagnostics,reason:'waiting_revive'};
+ // The report snapshot and its CDP transfer were removed with the dashboard.
+ // The probe only resolves the actor and runtime state needed to inject FULL.
+ if(!W._ft||!W._Sa)return {ready:false,actor,reason:'waiting_runtime'};
+ if(W.__KVPV_UNIVERSAL_HALTED||W.KVPV_V1&&String(W.__KVPV_OWN_ACTOR_ID)!==actor)return {ready:false,actor,reason:'account_changed_open_new_tab'};
+ if(p.isDead===true)return {ready:false,actor,reason:'waiting_revive'};
  const types=W._d?._Yct,world=W._C?._Ba?.instance,role=world?.getRole?.(Number(actor))||world?.getRole?.(actor);
- if(!types?._Eet||!types?._Het||!types?._zet||!role?.getComponent?.(types._Eet)||!role.getComponent(types._Het)||!role.getComponent(types._zet))return {ready:false,actor,diagnostics,reason:'waiting_components'};
- return {ready:true,actor,hasRuntime:!!W.KVPV_V1,loaded:W.__KVPV_LIVE_BUILD||null,runtimeModules:Array.isArray(W.__KVPV_RUNTIME_MODULE_SET)?W.__KVPV_RUNTIME_MODULE_SET:null,diagnostics};
+ if(!types?._Eet||!types?._Het||!types?._zet||!role?.getComponent?.(types._Eet)||!role.getComponent(types._Het)||!role.getComponent(types._zet))return {ready:false,actor,reason:'waiting_components'};
+ return {ready:true,actor,hasRuntime:!!W.KVPV_V1,loaded:W.__KVPV_LIVE_BUILD||null,runtimeModules:Array.isArray(W.__KVPV_RUNTIME_MODULE_SET)?W.__KVPV_RUNTIME_MODULE_SET:null};
 })()`;
 
 function injection(full,build){return `(() => { const before=${probe};if(!before.ready)return before;\n${full}\nif(!window.KVPV_V1)throw Error('FULL did not install');window.__KVPV_LIVE_BUILD=${JSON.stringify(build)};return {ready:true,loaded:window.__KVPV_LIVE_BUILD};})()\n//# sourceURL=KVPV_LIVE_FULL.js`;}
@@ -57,7 +63,14 @@ function sameModuleSet(left,right){if(!Array.isArray(left)||!Array.isArray(right
 
 class GameBridge{
 
-  constructor(cdp,log=()=>{}){this.cdp=cdp;this.log=log;this.targets=new Map();this.contexts=new Map();this.attempts=new Map();this.errors=new Map();this.contextActors=new Map();this.inFlight=new Map();this.pendingDiagnostics=[];
+  constructor(cdp,log=()=>{}){this.cdp=cdp;this.log=log;this.targets=new Map();this.contexts=new Map();this.attempts=new Map();this.errors=new Map();this.contextActors=new Map();this.inFlight=new Map();
+    // Per-context stamp of the last injected profile. Re-sending the same
+    // ~27 KB control profile into every frame on every pump was pure CDP and
+    // page-main-thread work. The stamp itself is also cached by array identity:
+    // stringifying that profile once per pump was needless host work. Topology
+    // is cached for TOPOLOGY_TTL_MS so the pump does not re-enumerate targets.
+    this.contextInjections=new Map();this.topology=null;this.wakeAt=new Map();
+    this.lastControls=null;this.controlsStamp='[]';
 
     cdp.on('event',m=>{
 
@@ -65,9 +78,9 @@ class GameBridge{
 
       if(m.method==='Runtime.executionContextCreated'&&p.context?.auxData?.isDefault===true){const c=p.context;this.contexts.set(sid+'/'+c.id,{...c,sessionId:sid});}
 
-      if(m.method==='Runtime.executionContextDestroyed'){const key=sid+'/'+p.executionContextId;this.contexts.delete(key);this.contextActors.delete(key);this.attempts.delete(key);this.errors.delete(key);this.inFlight.delete(key);}
+      if(m.method==='Runtime.executionContextDestroyed'){const key=sid+'/'+p.executionContextId;this.contexts.delete(key);this.contextActors.delete(key);this.attempts.delete(key);this.errors.delete(key);this.inFlight.delete(key);this.contextInjections.delete(key);}
 
-      if(m.method==='Runtime.executionContextsCleared')for(const [key,c]of this.contexts)if(c.sessionId===sid){this.contexts.delete(key);this.contextActors.delete(key);this.attempts.delete(c.uniqueId||key);this.errors.delete(c.uniqueId||key);this.inFlight.delete(key);}
+      if(m.method==='Runtime.executionContextsCleared')for(const [key,c]of this.contexts)if(c.sessionId===sid){this.contexts.delete(key);this.contextActors.delete(key);this.attempts.delete(c.uniqueId||key);this.errors.delete(c.uniqueId||key);this.inFlight.delete(key);this.contextInjections.delete(key);}
 
       if(m.method==='Target.detachedFromTarget')this.removeSession(p.sessionId);
 
@@ -75,7 +88,7 @@ class GameBridge{
 
   }
 
-  removeSession(sid){for(const [id,s]of this.targets)if(s===sid)this.targets.delete(id);for(const [key,c]of this.contexts)if(c.sessionId===sid){this.contexts.delete(key);this.contextActors.delete(key);this.attempts.delete(c.uniqueId||key);this.errors.delete(c.uniqueId||key);this.inFlight.delete(key);}}
+  removeSession(sid){this.wakeAt.delete(sid);for(const [id,s]of this.targets)if(s===sid)this.targets.delete(id);for(const [key,c]of this.contexts)if(c.sessionId===sid){this.contexts.delete(key);this.contextActors.delete(key);this.attempts.delete(c.uniqueId||key);this.errors.delete(c.uniqueId||key);this.inFlight.delete(key);this.contextInjections.delete(key);}}
 
   async attach(info){if(this.targets.has(info.targetId))return this.targets.get(info.targetId);
 
@@ -85,13 +98,26 @@ class GameBridge{
 
   }
 
+  /* An unfocused but visible second game tab can be frozen by Edge sleeping
+     tabs / occluded-window throttling. These two CDP calls keep the page active
+     and the screen marked unlocked without stealing the OS window and without
+     spoofing page focus. Both are no-ops on an already active page; unsupported
+     domains are ignored. Re-assert at most every 30 s so a later freeze is
+     undone. Focus telemetry and focus emulation were removed by request. */
+  async keepAwake(sessionId){
+    const now=Date.now();if(now-(this.wakeAt.get(sessionId)||0)<30000)return;
+    this.wakeAt.set(sessionId,now);
+    try{await this.cdp.send('Page.setWebLifecycleState',{state:'active'},sessionId);}catch(_){}
+    try{await this.cdp.send('Emulation.setIdleOverride',{isUserActive:true,isScreenUnlocked:true},sessionId);}catch(_){}
+  }
+
   async evaluate(context,expression){const result=await this.cdp.send('Runtime.evaluate',{
 
     expression,returnByValue:true,awaitPromise:false,...(context.uniqueId?{uniqueContextId:context.uniqueId}:{contextId:context.id})
 
   },context.sessionId);if(result.exceptionDetails)throw Error(result.exceptionDetails.exception?.description||result.exceptionDetails.text);return result.result?.value;}
 
-  async scanContext(context,key,payload,partyPeers,desktopControls){
+  async scanContext(context,key,payload,desktopControls,stamp=''){
 
     try{
 
@@ -99,15 +125,19 @@ class GameBridge{
       if(this.contexts.get(key)!==context)return;
       if(state?.actor)this.contextActors.set(key,{actor:String(state.actor),at:Date.now()});
       else this.contextActors.delete(key);
-      if(state?.diagnostics){this.pendingDiagnostics.push(state.diagnostics);if(this.pendingDiagnostics.length>32)this.pendingDiagnostics.shift();}
       if(!state?.ready)return;
       const runtime=payload?.byActor?.get(String(state.actor))||payload;
 
-      if(Array.isArray(partyPeers)&&partyPeers.length<=32)await this.evaluate(context,
-        'window.KVPV_TEAM_COORDINATOR?.receive?.('+JSON.stringify(partyPeers)+')');
+      // Include the loaded build: a fresh bundle reinstalls the control API,
+      // so the profile must be pushed again even if the profile itself is
+      // unchanged. A new execution context has no stamp and always receives it.
+      const injectStamp=stamp+'|'+String(state.loaded||'')+'|'+(state.hasRuntime?1:0);
+      if(this.contextInjections.get(key)!==injectStamp){
+        if(Array.isArray(desktopControls)&&desktopControls.length<=8&&desktopControls.length)await this.evaluate(context,
+          'window.KVPV_DESKTOP_CONTROL?.receive?.('+JSON.stringify(desktopControls)+')');
 
-      if(Array.isArray(desktopControls)&&desktopControls.length<=8&&desktopControls.length)await this.evaluate(context,
-        'window.KVPV_DESKTOP_CONTROL?.receive?.('+JSON.stringify(desktopControls)+')');
+        this.contextInjections.set(key,injectStamp);
+      }
 
       if(state.hasRuntime&&!Array.isArray(state.runtimeModules))return;
       if(Array.isArray(state.runtimeModules)&&!sameModuleSet(state.runtimeModules,runtime.modules||[]))return;
@@ -158,44 +188,51 @@ class GameBridge{
 
   }
 
-  async sync(payload,partyPeers=[],desktopControls=[]){
+  async sync(payload,desktopControls=[]){
 
-    let targetInfos=[];
-    try{({targetInfos}=await this.cdp.send('Target.getTargets'));}
-    catch(error){
-      const message=String(error?.message||error||'unknown');
-      this.log('TARGETS ERROR: '+message.slice(0,300));
-      return {pages:0,contexts:this.contexts.size,diagnostics:[],heartbeats:[]};
-    }
-    targetInfos=Array.isArray(targetInfos)?targetInfos:[];
-    const live=new Set(targetInfos.map(t=>t.targetId));
+    const startedAt=Date.now();
+    if(!this.topology||startedAt-this.topology.at>=TOPOLOGY_TTL_MS){
+      let targetInfos=[];
+      try{({targetInfos}=await this.cdp.send('Target.getTargets'));}
+      catch(error){
+        const message=String(error?.message||error||'unknown');
+        this.log('TARGETS ERROR: '+message.slice(0,300));
+        this.topology=null;
+        return {pages:0,contexts:this.contexts.size,heartbeats:[]};
+      }
+      targetInfos=Array.isArray(targetInfos)?targetInfos:[];
+      const live=new Set(targetInfos.map(t=>t.targetId));
 
-    for(const [id,sid]of this.targets)if(!live.has(id))this.removeSession(sid);
+      for(const [id,sid]of this.targets)if(!live.has(id))this.removeSession(sid);
 
-    const allowed=new Set(),pages=targetInfos.filter(t=>t.type==='page'&&gameURL(t.url));
+      const allowed=new Set(),pages=targetInfos.filter(t=>t.type==='page'&&gameURL(t.url));
 
-    for(const page of pages){try{const sid=await this.attach(page);const tree=await this.cdp.send('Page.getFrameTree',{},sid);frameIds(tree.frameTree,allowed);}catch(_){}}
+      for(const page of pages){try{const sid=await this.attach(page);void this.keepAwake(sid);const tree=await this.cdp.send('Page.getFrameTree',{},sid);frameIds(tree.frameTree,allowed);}catch(_){}}
 
-    
+      const authorizedTargets=new Set(pages.map(t=>t.targetId));let expanded=true;
 
-    
+      while(expanded){expanded=false;
 
-    const authorizedTargets=new Set(pages.map(t=>t.targetId));let expanded=true;
+        for(const target of targetInfos)if(target.type==='iframe'&&!authorizedTargets.has(target.targetId)&&
 
-    while(expanded){expanded=false;
+          (allowed.has(target.targetId)||allowed.has(target.parentFrameId)||authorizedTargets.has(target.parentId))){
 
-      for(const target of targetInfos)if(target.type==='iframe'&&!authorizedTargets.has(target.targetId)&&
+          authorizedTargets.add(target.targetId);allowed.add(target.targetId);expanded=true;
 
-        (allowed.has(target.targetId)||allowed.has(target.parentFrameId)||authorizedTargets.has(target.parentId))){
+          try{const sid=await this.attach(target);const tree=await this.cdp.send('Page.getFrameTree',{},sid);frameIds(tree.frameTree,allowed);}catch(_){}
 
-        authorizedTargets.add(target.targetId);allowed.add(target.targetId);expanded=true;
-
-        try{const sid=await this.attach(target);const tree=await this.cdp.send('Page.getFrameTree',{},sid);frameIds(tree.frameTree,allowed);}catch(_){}
+        }
 
       }
-
+      this.topology={at:Date.now(),pages,allowed};
     }
 
+    const pages=this.topology.pages,allowed=this.topology.allowed;
+    // background.js replaces the array only when the host emits a new profile.
+    // Reuse the serialized stamp until that happens instead of stringifying
+    // the whole control document on every tab/pump.
+    if(desktopControls!==this.lastControls){this.lastControls=desktopControls;this.controlsStamp=JSON.stringify(desktopControls??[]);}
+    const stamp=this.controlsStamp;
     const activeContexts=new Set();
 
     for(const context of [...this.contexts.values()]){
@@ -205,7 +242,7 @@ class GameBridge{
       const key=context.sessionId+'/'+context.id;
       activeContexts.add(key);
       if(!this.inFlight.has(key)){
-        const task=this.scanContext(context,key,payload,partyPeers,desktopControls);
+        const task=this.scanContext(context,key,payload,desktopControls,stamp);
         this.inFlight.set(key,task);
         const clear=()=>{if(this.inFlight.get(key)===task)this.inFlight.delete(key);};
         task.then(clear,clear);
@@ -221,8 +258,7 @@ class GameBridge{
 
     for(const [key,context]of this.contexts)if(!activeContexts.has(key)){this.contextActors.delete(key);this.attempts.delete(context.uniqueId||key);this.errors.delete(context.uniqueId||key);}
 
-    const diagnostics=this.pendingDiagnostics.splice(0);
-    return {pages:pages.length,contexts:this.contexts.size,diagnostics,heartbeats:[...heartbeats]};
+    return {pages:pages.length,contexts:this.contexts.size,heartbeats:[...heartbeats]};
 
   }
 

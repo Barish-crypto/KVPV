@@ -56,3 +56,21 @@ Hồ sơ này ghi lại các chỉ số đọc từ ảnh người dùng gửi n
 - Giá trị được chép theo ảnh; nên chụp lại để cập nhật trước khi so sánh sau nâng cấp.
 - Những con số này chưa xác định công thức PvP, thứ tự áp dụng thuộc tính, hay cách server xử lý sát thương/phòng thủ cố định.
 - Khi kiểm tra hiệu quả nâng cấp, ghi lại chế độ, kỹ năng, mục tiêu, buff/debuff và sát thương từng hit; thay đổi từng yếu tố một nếu có thể.
+
+## Mốc bổ sung 23/11/2026 (ảnh panel "Thuộc tính nhân vật")
+
+| Chỉ số | Giá trị |
+|---|---:|
+| EXP | 648.047.757 / 2.629.599.000 |
+| Cấp | 899 |
+| ID hiển thị | 10228867268946 |
+| Tấn công | 3.356.339.032 |
+| Sinh lực | 73.189.675.586 |
+| Phòng thủ | 1.522.478.687 |
+| Xuyên thấu | 515.113.570 |
+| **Chính xác** | **438.715.394** |
+| Né tránh | 463.780.025 |
+| Bạo kích | 480.299.542 |
+| Kháng bạo | 564.546.316 |
+
+Lưu ý quan trọng: so với mốc 08/11/2026, lực chiến tăng từ ~26,9B lên ~56,0B (từ status riêng) và **Chính xác tăng từ 220.594.616 lên 438.715.394 (~1,99×)**. Accuracy tăng cùng chiều với lực chiến trong hai mốc này, nhưng vẫn là aggregate riêng; muốn tăng tiếp phải ưu tiên các nguồn cộng accuracy thật (passive effect `9`, Thánh Trang/Phù Văn cộng %, level skill `2305` và các skill tier cao trong catalog). Giá trị này là ảnh chụp tại thời điểm chụp, không phải dữ liệu live.

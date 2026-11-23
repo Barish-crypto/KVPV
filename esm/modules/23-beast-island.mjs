@@ -202,11 +202,23 @@ export function initialize(){
   const S={enabled:true,timer:null,lease:false,phase:'WAITING',reason:'starting',lastError:'',
 
     lastRefresh:-Infinity,lastEntry:-Infinity,lastAction:-Infinity,lastTableHook:-Infinity,tableHook:false,idleSince:null,action:'',bossCombatOcc:null,infiniteFight:false,eventExitAt:0,stageAuto:null,hooks:[],bossTrialAt:0,bossQuotaSeen:null,bossFailures:0,bossCandidates:[],manualInside:false,
-    infinite:{witnessed:{},defeated:{},diedAt:{},selected:null,lastSelectAt:0,donePending:false}};
+    infinite:{witnessed:{},defeated:{},diedAt:{},unseenAt:{},selected:null,lastSelectAt:0,donePending:false,exitAttempts:0,exitAt:0,blockedAt:0,gaveUp:false}};
 
   if(carry?.actor===actor&&Number.isFinite(carry.lastEntry))S.lastEntry=carry.lastEntry;
 
   if(carry?.actor===actor&&carry.infinite&&typeof carry.infinite==='object')S.infinite=carry.infinite;
+  // A handoff from an older build carries the old shape, so heal every field the
+  // infinite policy now relies on. Without this, a live bundle swap would throw
+  // on `state.unseenAt[key]` and park the module at reason='error'.
+  {
+    const inf=S.infinite;
+    for(const key of ['witnessed','defeated','diedAt','unseenAt'])
+      if(!inf[key]||typeof inf[key]!=='object'||Array.isArray(inf[key]))inf[key]={};
+    for(const key of ['lastSelectAt','exitAttempts','exitAt','blockedAt'])
+      if(!Number.isFinite(Number(inf[key])))inf[key]=0;
+    inf.donePending=inf.donePending===true;
+    inf.gaveUp=inf.gaveUp===true;
+  }
 
   const model=__captureESMFunction((__esmLocal3=(()=>W._Ba?._dP?._P5t?.ins)),"model"), cfg=__captureESMFunction((__esmLocal4=(()=>W._ft?._gci?.ins)),"cfg");
 
@@ -300,9 +312,18 @@ __esmLocal24=infiniteData;
 __esmLocal29=infiniteDoneToday;
 
 
+  // Bounded exit policy for the infinite run. `exit()` only ever fired once:
+  // if rqEtScene(0) was throttled or rejected, the module returned early on
+  // every tick with `three_infinite_bosses_dead_waiting_exit`, kept the scene
+  // lease, and the whole daily queue sat behind it for the rest of the day.
+  const INFINITE_EXIT_RETRY_MS=15000,INFINITE_EXIT_MAX_TRIES=8,INFINITE_EXIT_CONFIRM_MS=3000;
+  const INFINITE_UNSEEN_GRACE_MS=10000,INFINITE_BLOCK_MAX_MS=90000,INFINITE_ENTRY_BACKOFF_MS=5000;
+
   function completeInfinite(){
 
-    S.infinite.donePending=true;S.reason='three_infinite_bosses_dead_waiting_exit';
+    const state=S.infinite;
+
+    state.donePending=true;state.exitAttempts=0;state.exitAt=0;S.reason='three_infinite_bosses_dead_waiting_exit';
 
     if(S.phase!=='EXITING')exit('infinite_three_bosses_dead');
 
@@ -320,11 +341,20 @@ __esmLocal30=completeInfinite;
 
     if(!q.inside&&state.donePending){
 
-      if(W._Ba?._$a?.SceneUtil?.isCommonScene===true){
+      // Already outside scene 48, so the run is over. `isCommonScene` only
+      // confirms the switch landed; waiting for it forever is what froze the
+      // module when the native scene change never reported back.
+      const confirmed=W._Ba?._$a?.SceneUtil?.isCommonScene===true;
+
+      if(!state.exitAt)state.exitAt=now;
+
+      if(confirmed||now-state.exitAt>=INFINITE_EXIT_CONFIRM_MS){
 
         try{W.localStorage?.setItem(infiniteKey,dayKey());}catch(_){ }
 
-        state.donePending=false;release();S.phase='WAITING';S.reason='infinite_complete_server_exit_confirmed';
+        state.donePending=false;state.exitAt=0;state.exitAttempts=0;
+        release();S.phase='WAITING';
+        S.reason=confirmed?'infinite_complete_server_exit_confirmed':'infinite_complete_outside_map';
 
       }
 
@@ -332,13 +362,71 @@ __esmLocal30=completeInfinite;
 
     }
 
+    if(q.inside&&state.donePending){
+
+      // Still inside after the run finished: rqEtScene(0) did not take. Retry
+      // it on a timer, and stop after a bounded number of tries so one bad
+      // scene request cannot block the daily queue until midnight.
+      if(!state.exitAt||now-state.exitAt>=INFINITE_EXIT_RETRY_MS){
+
+        state.exitAt=now;state.exitAttempts=(Number(state.exitAttempts)||0)+1;
+
+        if(state.exitAttempts<=INFINITE_EXIT_MAX_TRIES){exit('infinite_exit_retry_'+state.exitAttempts);}
+        else{
+
+          try{W.localStorage?.setItem(infiniteKey,dayKey());}catch(_){ }
+
+          // `gaveUp` stops the loop that would otherwise restart the whole
+          // completion path on the next tick: complete -> exit -> fail -> give
+          // up -> complete ...
+          state.donePending=false;state.exitAt=0;state.exitAttempts=0;state.gaveUp=true;
+          release();S.phase='WAITING';S.reason='infinite_exit_gave_up_after_'+INFINITE_EXIT_MAX_TRIES+'_tries';
+
+        }
+
+      }else S.reason='infinite_waiting_exit_retry';
+
+      return true;
+
+    }
+
     if(q.inside){
 
-      if(!q.valid){S.infiniteFight=false;S.bossCombatOcc=null;S.reason='infinite_waiting_three_boss_rows';return true;}
+      if(!q.valid){
+        S.infiniteFight=false;S.bossCombatOcc=null;
+        // Same open-ended wait as the lease stall: if the client never returns
+        // three usable rows, leave the map instead of standing there all day.
+        if(!state.blockedAt)state.blockedAt=now;
+        if(now-state.blockedAt>=INFINITE_BLOCK_MAX_MS){state.blockedAt=0;S.manualInside=false;exit('infinite_bad_rows_over_90s');return true;}
+        S.reason='infinite_waiting_three_boss_rows';return true;
+      }
 
       if(S.phase==='ENTERING'||S.phase==='WAITING')S.phase='ACTIVE';
 
-      if(!S.lease&&!reserve()){S.reason='infinite_scene_reserved';return true;}
+      if(state.gaveUp){
+        // The exit never took and the day is already marked done. Keep trying to
+        // leave on a slow timer without re-running the completion path.
+        S.infiniteFight=false;S.bossCombatOcc=null;
+        if(!state.exitAt||now-state.exitAt>=INFINITE_EXIT_RETRY_MS){state.exitAt=now;exit('infinite_gave_up_leave_map');}
+        else S.reason='infinite_gave_up_waiting_exit';
+        return true;
+      }
+
+      if(!S.lease&&!reserve()){
+
+        // Standing inside the infinite map without the scene lease (another
+        // module owns it, or HitRun is running) used to be an open-ended wait.
+        // Give it a bounded window, then leave so the daily queue can move on.
+        if(!state.blockedAt)state.blockedAt=now;
+
+        if(now-state.blockedAt>=INFINITE_BLOCK_MAX_MS){
+          state.blockedAt=0;S.manualInside=false;exit('infinite_scene_blocked_over_90s');return true;
+        }
+
+        S.reason='infinite_scene_reserved';return true;
+
+      }
+      state.blockedAt=0;
 
       if(arb()?.renew?.('combat')!==true){release();S.reason='infinite_lease_lost';return true;}
 
@@ -346,13 +434,28 @@ __esmLocal30=completeInfinite;
 
       for(const b of q.all){const key=String(b.area),row=byArea.get(key),raw=Number(row?.rawState);
 
-        if(raw===0){state.witnessed[key]=true;delete state.diedAt[key];}
+        if(raw===0){state.witnessed[key]=true;delete state.diedAt[key];delete state.unseenAt[key];}
 
-        else if(Number.isFinite(raw)&&raw>0&&state.witnessed[key]&&!state.defeated[key]){
+        else if(Number.isFinite(raw)&&raw>0&&!state.defeated[key]){
 
-          if(!state.diedAt[key])state.diedAt[key]=now;
+          if(state.witnessed[key]){
 
-          if(now-state.diedAt[key]>=5000){state.defeated[key]=true;delete state.diedAt[key];}
+            if(!state.diedAt[key])state.diedAt[key]=now;
+
+            if(now-state.diedAt[key]>=5000){state.defeated[key]=true;delete state.diedAt[key];}
+
+          }else{
+
+            // Dead before this instance ever saw it alive: a reload, a late
+            // entry, or the row arrived already cleared. `witnessed` can never
+            // become true for that row, so the old code parked the character
+            // at "0 of 3" with no live boss and no exit path. Count it after a
+            // grace period instead of hanging.
+            if(!state.unseenAt[key])state.unseenAt[key]=now;
+
+            if(now-state.unseenAt[key]>=INFINITE_UNSEEN_GRACE_MS){state.defeated[key]=true;delete state.unseenAt[key];}
+
+          }
 
         }
 
@@ -378,6 +481,7 @@ __esmLocal30=completeInfinite;
 
     S.infiniteFight=false;
     if(infiniteDoneToday())return false;
+    state.gaveUp=false;
 
     if(__getKVPV8()?.isActive?.(561)!==true)return false;
 
@@ -396,11 +500,17 @@ __esmLocal30=completeInfinite;
 
     if(!live){S.reason='infinite_waiting_followed_live_boss';return true;}
 
+    // The infinite path had no entry backoff at all: a rejected entry was
+    // re-requested on every tick (~1 s), spamming rqEtScene. The floor-2 path
+    // already backs off 60 s, so mirror the idea with a shorter window here.
+    if(now-S.lastEntry<INFINITE_ENTRY_BACKOFF_MS){S.reason='infinite_entry_backoff';return true;}
+
     if(typeof rpc()?.rqEtScene!=='function'||!reserve()){S.reason='infinite_scene_reserved';return true;}
 
     state.witnessed=Object.fromEntries(q.all.map(__captureESMFunction((__esmLocal35=(x=>[String(x.area),Number(x.rawState)===0])),"")));
 
-    state.defeated={};state.diedAt={};state.selected=live.id;state.lastSelectAt=now;state.donePending=false;
+    state.defeated={};state.diedAt={};state.unseenAt={};state.selected=live.id;state.lastSelectAt=now;state.donePending=false;
+    state.exitAt=0;state.exitAttempts=0;state.blockedAt=0;state.gaveUp=false;
 
     q.m.setTempTargetOcc?.(live.id,1);S.phase='ENTERING';S.lastEntry=now;
 
@@ -690,7 +800,7 @@ __esmLocal60=releaseBasicGuard;
     releaseBasicGuard();if(typeof c?.combat!=='function')return false;
     const original=c.combat,descriptor=Object.getOwnPropertyDescriptor(c,'combat');
     if(descriptor&&descriptor.configurable===false)return false;
-    const wrap=__captureESMFunction((__esmLocal62=(function(skill,...args){const n=Number(skill);if(S.enabled&&owned()&&S.lease&&S.phase==='ACTIVE'&&S.bossCombatOcc!==null&&!((n>=8001&&n<=8005)||(n>=1001&&n<=1008)||W.KVPV_FORM_SKILL?.(n)===true)){B.filtered++;return;}return original.call(this,skill,...args);})),"wrap");
+    const wrap=__captureESMFunction((__esmLocal62=(function(skill,...args){const n=Number(skill);if(S.enabled&&owned()&&S.lease&&S.phase==='ACTIVE'&&S.bossCombatOcc!==null&&!W.KVPV_SKILL_CATALOG?.isCombo?.(n)&&W.KVPV_FORM_SKILL?.(n)!==true){B.filtered++;return;}return original.call(this,skill,...args);})),"wrap");
     try{Object.defineProperty(c,'combat',{configurable:true,writable:true,enumerable:descriptor?.enumerable??false,value:wrap});B.guard={combat:c,wrap,descriptor};return true;}catch(e){S.lastError=String(e?.message||e);return false;}
   }
 __esmLocal61=installBasicGuard;
@@ -707,18 +817,76 @@ __esmLocal61=installBasicGuard;
       const a=rolePos(role),b=rolePos(target);if(!a||!b){B.reason='waiting_position';return;}
       const d=Math.hypot(a.x-b.x,a.y-b.y);B.distance=Math.round(d*100)/100;
       if(d<1){B.reason='invalid_distance';return;}
+      // Hand movement to the orbit so the character circles the ring while casting.
+      if(W.KVPV_MOVE_ATTACK?.status?.()?.owner!==true)W.KVPV_MOVE_ATTACK?.owner?.(true,310);
       if(Math.abs(d-310)>5){
-        if(typeof mover?.moveTo==='function'&&Date.now()-B.lastMove>=800&&mover.running?.()!==true){mover.moveTo(b.x+(a.x-b.x)*310/d,b.y+(a.y-b.y)*310/d);B.moves++;B.lastMove=Date.now();}
-        B.reason='moving_to_310';return;
+        if(W.KVPV_MOVE_ATTACK?.orbitActive?.()!==true&&typeof mover?.moveTo==='function'&&Date.now()-B.lastMove>=800&&mover.running?.()!==true){mover.moveTo(b.x+(a.x-b.x)*310/d,b.y+(a.y-b.y)*310/d);B.moves++;B.lastMove=Date.now();}
+        B.reason=W.KVPV_MOVE_ATTACK?.orbitActive?.()===true?'move_attack_orbit_owner':'moving_to_310';return;
       }
       if(combat.isValidTarget?.()!==true||combat.isValidRange?.()!==true){B.reason='native_range';return;}
       if(typeof selector?._f7t!=='function'){B.reason='waiting_ready_skill_thuong_or_tuyet_hoc';return;}
       const skill=Number(W.KVPV_MAP_SKILL_SWEEP?.(selector,B.sweep)??-1);
       if(skill<=0||W.KVPV_MAP_SKILL_SWEEP_COMMIT?.(B.sweep,skill)!==true||combat.target!==target||!basicCombatReady(target)){B.reason='selector_changed';return;}
-      combat.combat(skill);W.KVPV_GAP_SKILL_RETREAT?.(role,target,skill);B.casts++;B.reason='cast_'+skill;
+      if(W.KVPV_SKILL_CAST_VERIFY?.cast)W.KVPV_SKILL_CAST_VERIFY.cast(skill,target,combat,'23-beast-island');else combat.combat(skill);W.KVPV_GAP_SKILL_RETREAT?.(role,target,skill);B.casts++;B.reason='cast_'+skill;
     }catch(e){S.lastError=String(e?.message||e);B.reason='error';}
   }
 __esmLocal63=basicBossTick;
+
+  // One Vietnamese sentence for the infinite map. "Kẹt" almost always means a
+  // `reason` the player cannot read, so the blocking gate is spelled out here
+  // instead of leaving a raw key in the dashboard.
+  function infiniteDiagnosis(){
+    const r=String(S.reason||''),state=S.infinite,defeated=Object.keys(state.defeated||{}).length;
+    if(r.startsWith('infinite_exit_retry_'))return 'đang xin thoát map vô hạn, lần thử '+state.exitAttempts+'/'+INFINITE_EXIT_MAX_TRIES;
+    if(r==='infinite_waiting_exit_retry')return 'chờ nhịp thử thoát tiếp theo (15 giây mỗi lần)';
+    if(r==='three_infinite_bosses_dead_waiting_exit')return 'đã hạ đủ 3 boss, đang chờ server xác nhận thoát map';
+    if(r==='infinite_complete_outside_map')return 'đã ra khỏi map vô hạn (server không kịp báo cảnh thường), tính là xong lượt';
+    if(r==='infinite_complete_server_exit_confirmed')return 'đã về cảnh thường, lượt vô hạn hôm nay xong';
+    if(r.startsWith('infinite_exit_gave_up'))return 'xin thoát '+INFINITE_EXIT_MAX_TRIES+' lần không được, đã bỏ lượt để không chặn việc khác';
+    if(r==='infinite_gave_up_waiting_exit')return 'đã bỏ lượt vô hạn hôm nay, chờ nhịp thử thoát map tiếp theo';
+    if(r==='infinite_gave_up_leave_map')return 'đã bỏ lượt vô hạn hôm nay, đang xin thoát map';
+    if(r.startsWith('infinite_scene_blocked'))return 'đứng trong map quá 90 giây mà không có lượt scene, đã tự thoát';
+    if(r.startsWith('infinite_bad_rows'))return 'client không trả đủ 3 dòng boss trong 90 giây, đã tự thoát';
+    if(r==='infinite_scene_reserved')return 'đang trong map vô hạn nhưng module khác đang giữ lượt scene';
+    if(r==='infinite_entry_backoff')return 'vừa xin vào map, chờ 5 giây rồi thử lại';
+    if(r==='infinite_waiting_three_boss_rows')return 'client chưa trả đủ 3 dòng boss của map vô hạn';
+    if(r==='infinite_waiting_followed_live_boss')return 'chưa có boss nào đang sống để vào';
+    if(r==='infinite_waiting_native_config')return 'thiếu cấu hình tab/boss của client';
+    if(r==='infinite_waiting_red_dot_priority')return 'đang nhường cho ưu tiên chấm đỏ';
+    if(r==='infinite_waiting_safe_common_scene')return 'chưa ở cảnh thường hoặc đang làm việc khác nên chưa vào';
+    if(r.startsWith('infinite_bosses_'))return 'đang đánh boss vô hạn, đã hạ '+defeated+'/3';
+    if(r==='infinite_lease_lost')return 'mất lượt scene, đang xin lại';
+    // The map also stalls on floor-2 reasons, and those were the ones the
+    // dashboard showed as an empty line. Anything unknown still prints, so the
+    // panel never goes blank while the module is alive.
+    const floor2={
+      red_dot_first_then_native_stage:'chờ xử lý chấm đỏ xong rồi mới vào map',
+      waiting_native_config_and_server_quotas:'client chưa trả đủ hạn mức Phượng Huyết / Long Phách / boss',
+      waiting_respawn:'chờ boss hồi sinh',
+      entry_backoff:'vừa xin vào map, chờ 60 giây',
+      other_activity:'đang làm việc khác hoặc không ở cảnh thường',
+      target_layer_locked:'tầng boss chưa mở',
+      scene_reserved:'module khác đang giữ lượt scene',
+      waiting_native_revive:'đang chờ hồi sinh',
+      native_gathering:'nhân vật đang hái (native gathering)',
+      priority_quest:'nhường cho nhiệm vụ ưu tiên',
+      waiting_exit_confirmation:'chờ server xác nhận thoát map',
+      switch_to_target_layer:'đang chuyển sang tầng boss khác',
+      long_phach_wait_over_60s:'chờ Long Phách quá 60 giây, đã thoát map',
+      respawn_wait_release_map:'chờ hồi sinh quá lâu, đã nhả map',
+      boss_stall_max_retries:'boss đứng quá lâu, đã thoát map',
+      server_daily_quotas_completed:'đã xong hạn mức ngày',
+      three_server_confirmed_boss_kills_daily_continue:'đã đủ 3 boss, chuyển việc khác',
+      manual_floor2_complete_no_auto_exit:'map thủ công: xong nhưng không tự thoát',
+      manual_floor2_keep_scene:'map thủ công: giữ nguyên map'
+    };
+    if(floor2[r])return floor2[r];
+    if(r.startsWith('native_boss_'))return 'đang đánh boss tầng '+bossLevel;
+    if(r==='native_collect_path')return 'đang đi thu thập Phượng Huyết / Long Phách';
+    if(r.startsWith('yield_event_'))return 'nhường cho sự kiện';
+    if(r==='error')return 'lỗi: '+(S.lastError||'không rõ');
+    return r?'đang ở trạng thái '+r:'';
+  }
 
   function status(){
 
@@ -735,6 +903,9 @@ __esmLocal63=basicBossTick;
       bossLevel,
       bossSelection:manualBossLevel!==null?'manual_override':mainActor?'main_800_850_900_by_ack':cloneActor?'clone_700_750_750_by_ack':'default_750',
       bossOrder:bossOrder.slice(),infiniteFirst:true,infiniteDoneToday:infiniteDoneToday(),infiniteProgress:Object.keys(S.infinite.defeated||{}).length+'/3',
+      infiniteDiagnosis:infiniteDiagnosis(),
+      infiniteExit:{pending:S.infinite.donePending===true,attempts:Number(S.infinite.exitAttempts)||0,maxAttempts:INFINITE_EXIT_MAX_TRIES,nextRetryInMs:S.infinite.exitAt?Math.max(0,INFINITE_EXIT_RETRY_MS-(Date.now()-Number(S.infinite.exitAt))):0},
+      infiniteUnseen:Object.keys(S.infinite.unseenAt||{}).length,
       availableBossLevels:[...S.bossCandidates],bossFailures:S.bossFailures,
 
       bossLayer:bossLayer(),manualInside:S.manualInside,
@@ -744,7 +915,7 @@ __esmLocal63=basicBossTick;
       lastError:S.lastError,
 
       allowKNB:false,
-      basicCombat:{enabled:true,active:S.bossCombatOcc!==null&&S.lease,skillIds:[8001,8002,8003,8004,8005,1001,1002,1003,1004,1005,1006,1007,1008],goal:310,pollMs:100,casts:B.casts,moves:B.moves,distance:B.distance,reason:B.reason,filteredNon8001:B.filtered}
+      basicCombat:{enabled:true,active:S.bossCombatOcc!==null&&S.lease,skillIds:[...(W.KVPV_SKILL_CATALOG?.basicIds??[]),...(W.KVPV_SKILL_CATALOG?.activeIds??[])],goal:310,pollMs:100,casts:B.casts,moves:B.moves,distance:B.distance,reason:B.reason,filteredNon8001:B.filtered}
 
     };
 

@@ -1,7 +1,7 @@
 /* ===== KVPV SRC =====
  * Giữ nhịp hỏi skill để không hỏi dồn đến mức ngắt kết nối.
  * Nhịp dựa trên các phát đánh trúng đã quan sát xong, không dựa trên số lần gửi.
- * Người chơi PvE dùng sàn 100 ms ở bộ skill chung. File nhịp này không hạ sàn đó và không bỏ qua hồi của Linh Thú, Phúc Oa, Phi Phong, Ngự Thú.
+ * Người chơi PvE dùng sàn hỏi chung `KVPV_ASK_GAP_MS`, mặc định 10 ms. Có thể đổi trong console (ví dụ `window.KVPV_ASK_GAP_MS=100` để lui lại bản cũ). File nhịp này không bỏ qua hồi của Linh Thú, Phúc Oa, Phi Phong, Ngự Thú.
  */
 import {getKVPV_SKILL_PACING as __getKVPV0} from '../api.mjs';
 export function call_KVPV_SKILL_PACING_create(...args){const target=globalThis["KVPV_SKILL_PACING"];const fn=globalThis["KVPV_SKILL_PACING"]?.["create"];if(typeof fn!=='function')throw Error("KVPV_SKILL_PACING.create is not available");return Reflect.apply(fn,target,args);}
@@ -22,12 +22,14 @@ let __esmLocal2;
 let __esmLocal3;
 let __esmLocal4;
 let __esmLocal5;
+let __esmLocal6;
 export {__esmLocal0 as local_anonymous_8_1_0};
 export {__esmLocal1 as local_create_1};
 export {__esmLocal2 as local_context_2};
 export {__esmLocal3 as local_observe_3};
 export {__esmLocal4 as local_pace_4};
 export {__esmLocal5 as local_status_5};
+export {__esmLocal6 as local_configure_6};
 export function initialize(){
 
 
@@ -35,6 +37,538 @@ export function initialize(){
 
 
 /* Bounded pacing based on completed direct-hit observations, not send counts. */
+
+window.KVPV_ASK_GAP_MS=10;
+
+// Cross-map "basic first, Tuyet Hoc rarely" policy. Both a minimum basic
+// streak and a wall-clock gap must pass before an active skill is offered.
+// It never edits cooldown or forces a cast; it only withholds TH from pools.
+const th={enabled:true,minGapMs:5000,basicStreak:12,lastThAt:0,basicSinceTh:0,thCasts:0,skippedTh:0};
+function thAllow(now=Date.now()){
+  if(!th.enabled)return true;
+  return now-th.lastThAt>=th.minGapMs&&th.basicSinceTh>=th.basicStreak;
+}
+function thRecord(id,now=Date.now()){
+  const active=window.KVPV_SKILL_CATALOG?.isActive?.(id)===true;
+  if(active){th.lastThAt=now;th.basicSinceTh=0;th.thCasts++;}
+  else th.basicSinceTh++;
+  return thStatus();
+}
+function thConfigure(config={}){
+  if(!config||typeof config!=='object'||Array.isArray(config))throw Error('TH config must be an object');
+  if(config.enabled!==undefined&&typeof config.enabled!=='boolean')throw Error('TH enabled must be boolean');
+  if(config.minGapMs!==undefined&&(!Number.isSafeInteger(config.minGapMs)||config.minGapMs<0||config.minGapMs>600000))
+    throw Error('TH minGapMs must be 0..600000');
+  if(config.basicStreak!==undefined&&(!Number.isSafeInteger(config.basicStreak)||config.basicStreak<1||config.basicStreak>200))
+    throw Error('TH basicStreak must be 1..200');
+  if(config.enabled!==undefined)th.enabled=config.enabled;
+  if(config.minGapMs!==undefined)th.minGapMs=config.minGapMs;
+  if(config.basicStreak!==undefined)th.basicStreak=config.basicStreak;
+  return thStatus();
+}
+function thStatus(){
+  return {enabled:th.enabled,minGapMs:th.minGapMs,basicStreak:th.basicStreak,
+    basicSinceTh:th.basicSinceTh,lastThAt:th.lastThAt,thCasts:th.thCasts,skippedTh:th.skippedTh,
+    allowed:thAllow(),note:'Both minimum basics since last TH and wall-clock gap must pass; native readiness still required.'};
+}
+window.KVPV_TH_POLICY=Object.freeze({allow:thAllow,record:thRecord,configure:thConfigure,status:thStatus,
+  skip(){th.skippedTh++;return thStatus();}});
+
+// Active "move while attacking". Native combat() does not check the mover; the
+// real blockers were our own stop-before-cast, gap-retreat and the animation
+// tween. Keep a bounded native moveTo path alive around the boss while the
+// basic-first sweep fires. Only native moveTo/speed are used; no RPC/cooldown/
+// range/target/animation value is changed. This is a client path, server still
+// decides which attacks land.
+const ma={enabled:true,goal:310,tolerance:24,intervalMs:200,arcDeg:12,holds:0,castsWhileMoving:0,selfLease:true};
+const orbit={timer:null,moves:0,totalMoves:0,skipped:0,lastAt:0,lastPoint:null,reason:'waiting_game',dir:1,
+  owner:false,ownerAt:0,ownerReason:'no_lease',owning:false,
+  ticks:0,lastTickAt:0,errors:0,lastError:'',startedAt:0,castTimes:[],
+  dwellSector:-1,dwellAt:0,spotHolds:0,farScope:'',
+  stillPoint:null,stillSamples:0,selfLeases:0,pvpGuard:'',announced:false,stillScope:'',
+  skips:{disabled:0,halted:0,hidden:0,user_ui:0,manual:0,event_priority:0,no_lease:0,no_context:0,invalid_point:0,move_error:0,still_scope:0}};
+// Cast-rate window: answers "how fast is it actually going" without the user
+// having to diff two snapshots by hand.
+const MA_RATE_WINDOW_MS=10000;
+function maSkip(key,reason=key){orbit.skipped++;if(orbit.skips[key]!=null)orbit.skips[key]++;orbit.reason=reason;return maStatus();}
+// The orbit only drives movement while the range controller leases it. Without
+// a fresh lease another controller (native HitRun / Tru Tien chase / dungeon
+// finish approach) owns movement and the orbit must stay completely passive.
+const MA_LEASE_MS=1500;
+// Zero-setup fallback. Several maps have no controller that ever leases
+// movement (no range keeper, no basic-310 hook), which used to leave the orbit
+// permanently passive there. The orbit now leases itself once the character has
+// stood still inside the ring band for a few samples and no PvP module owns the
+// fight. A real controller lease always wins, and releasing with owner(false)
+// re-arms the grace period so the two cannot ping-pong.
+const MA_SELF_LEASE_STILL_SAMPLES=4;
+const MA_SELF_LEASE_GRACE_MS=2500;
+// Only take over when the character already stands roughly on the ring. If the
+// real cast band of some exotic map were far away, walking to the default goal
+// would fight the client's own range check, so staying passive is safer.
+const MA_SELF_LEASE_BAND=40;
+const MA_PVP_KEYS=Object.freeze(['KVPV_PVP_LUOFENG','KVPV_TULA_PVP','KVPV_TIENMA_PVP','KVPV_TRANH_BA_TU_PHUONG']);
+// Thiên Quan / Linh Lung / Phù Văn punish close range: the orbit must never
+// stand nearer than the far ring, no matter which controller holds the lease or
+// what the spatial map would prefer.
+const FAR_RING_SCOPES=Object.freeze(['THIEN_QUAN','LINH_LUNG','PHU_VAN']);
+const FAR_RING_MIN=310;
+const FAR_RING_SLACK=8;
+// Scopes that want a stationary fight. All three far-ring Bosses belong here:
+// 310 is already the outer edge of the cast band, so circling cannot buy any
+// more damage, while every step costs a real risk. Walking the ring is a chord,
+// not an arc: a 45-degree sector jump at radius 310 passes 310*cos(22.5)=286
+// units from the Boss, i.e. inside the ring, which the far-ring back-off then
+// pushes straight back out. That ping-pong is what looks like "di chuyển lộn
+// xộn", and it drags the character into Boss range on high floors where one hit
+// kills. Standing on the ring keeps the same damage and the smallest exposure.
+// These scopes keep the far-ring standoff, they only drop the orbit.
+let stillScopes=['THIEN_QUAN','LINH_LUNG','PHU_VAN'];
+function maFarScope(){
+  const kind=String(window.KVPV_FAR_SCOPE?.status?.()?.kind??'');
+  return FAR_RING_SCOPES.includes(kind)?kind:'';
+}
+function maStillScope(){
+  const kind=String(window.KVPV_FAR_SCOPE?.status?.()?.kind??'');
+  return stillScopes.includes(kind)?kind:'';
+}
+function maOwned(){return orbit.owner===true&&Date.now()-orbit.ownerAt<=MA_LEASE_MS;}
+function maOwner(ok,goal){
+  orbit.owner=ok!==false;
+  orbit.ownerAt=Date.now();
+  orbit.ownerReason=orbit.owner?'leased_to_range_controller':'native_movement_owner';
+  const g=Number(goal);
+  if(orbit.owner&&Number.isFinite(g)&&g>0&&g<=2000){
+    const far=maFarScope();
+    orbit.farScope=far;
+    ma.goal=far?Math.max(g,FAR_RING_MIN):g;
+  }
+  return maStatus();
+}
+function maAllow(distance,goal=ma.goal){
+  if(!ma.enabled||!maOwned())return false;
+  const d=Number(distance),g=Number(goal),tol=Number(ma.tolerance);
+  if(!(Number.isFinite(d)&&Number.isFinite(g)&&d>0&&Math.abs(d-g)<=tol))return false;
+  if(maFarScope()&&d<FAR_RING_MIN-FAR_RING_SLACK)return false;
+  return true;
+}
+// PvP arenas keep their own footwork (dodge, chase, weak-player targeting).
+// Naming the owner here keeps the self-lease from ever fighting them.
+function maPvpActive(){
+  for(const key of MA_PVP_KEYS){
+    let st=null;
+    // A PvP module that is still booting can throw from its own status(). That
+    // must never reach the orbit tick, or the whole orbit dies with a JS error.
+    try{st=window[key]?.status?.()??null;}catch(_){continue;}
+    if(!st||st.enabled!==true)continue;
+    if(st.inside===true||st.active===true||st.eventActive===true)return key;
+  }
+  return '';
+}
+function maSelfLease(ctx,now,distance){
+  if(ma.selfLease!==true)return false;
+  const pvp=maPvpActive();
+  orbit.pvpGuard=pvp;
+  if(pvp)return false;
+  if(now-orbit.ownerAt<MA_SELF_LEASE_GRACE_MS)return false;
+  if(!(distance>0&&Math.abs(distance-ma.goal)<=ma.tolerance+MA_SELF_LEASE_BAND))return false;
+  const last=orbit.stillPoint;
+  if(!last||Math.hypot(ctx.a.x-last.x,ctx.a.y-last.y)>1.5){
+    orbit.stillPoint={x:ctx.a.x,y:ctx.a.y};
+    orbit.stillSamples=1;
+    return false;
+  }
+  orbit.stillSamples++;
+  if(orbit.stillSamples<MA_SELF_LEASE_STILL_SAMPLES)return false;
+  maOwner(true,ma.goal);
+  orbit.ownerReason='self_leased_idle';
+  orbit.selfLeases++;
+  return maOwned();
+}
+function maGate(){
+  if(!ma.enabled)return 'disabled';
+  if(window.__KVPV_UNIVERSAL_HALTED===true)return 'halted';
+  if(window.document?.hidden===true)return 'hidden';
+  if(Number(window.__KVPV_USER_UI_UNTIL??0)>Date.now())return 'user_ui';
+  if(window.KVPV_ENTRY_POLICY?.manual===true)return 'manual';
+  if(window.KVPV_EVENT_PRIORITY?.hold?.()===true)return 'event_priority';
+  return null;
+}
+function maContext(){
+  const id=String(window.__KVPV_OWN_ACTOR_ID??'');
+  if(!id||id!==String(window._Ba?._rJ?._O$?.ins?.actorId??''))return null;
+  if(window._Ba?._rJ?._O$?.ins?.isDead===true)return null;
+  const role=window._C?._Ba?.instance?.getRole?.(Number(id)),key=window._d?._Yct??{};
+  const combat=role?.getComponent?.(key._Het),mover=role?.getComponent?.(key._zet),target=combat?.target;
+  const type=Number(target?.property?.get?.('type'));
+  if((type!==0&&type!==1)||typeof mover?.moveTo!=='function')return null;
+  const hp=target.property.get('hp');
+  if(Array.isArray(hp)&&Number(hp[0])<=0)return null;
+  const pa=role?.property?.get?.('position'),pb=target.property.get('position');
+  const a={x:Number(pa?.x),y:Number(pa?.y)},b={x:Number(pb?.x),y:Number(pb?.y)};
+  if(![a.x,a.y,b.x,b.y].every(Number.isFinite))return null;
+  const scene=String(window._Ba?._$a?._yo?.ins?.intoSce?.[0]??'');
+  const tid=String(target?.property?.get?.('id')??target?.id??'');
+  const occ=String(target.property.get?.('occ')??'');
+  return {mover,a,b,key:`${scene}/${occ}/${tid||'unknown'}`};
+}
+
+// ---------------------------------------------------------------------------
+// Spatial damage map ("stand where the damage is").
+// The only trustworthy per-cast signal is the server damage broadcast
+// (Trts -> 1012), so the orbit measures expected damage per second of dwell
+// time in each 45-degree sector around the Boss. A sector that misses more
+// often simply accumulates less damage for the same dwell, so the score folds
+// power and accuracy into one number without ever touching cooldown or RPC.
+const SPOT_SECTORS=8;
+const smart={enabled:true,minDwellMs:2500,holdMs:12000,exploreMs:6000,maxContexts:12};
+const spots={map:new Map(),key:'',sector:-1,best:-1,target:-1,mode:'scan',holding:false,
+  heldSince:0,bestSince:0,exploreUntil:0,lastCastSector:-1,lastCastAt:0};
+function maSpotBucket(key){
+  let bucket=spots.map.get(key);
+  if(!bucket){
+    bucket={sectors:Array.from({length:SPOT_SECTORS},()=>({dwellMs:0,damage:0,hits:0,casts:0,lastAt:0})),since:Date.now()};
+    spots.map.set(key,bucket);
+    while(spots.map.size>smart.maxContexts)spots.map.delete(spots.map.keys().next().value);
+  }
+  return bucket;
+}
+function maSectorOf(ctx){
+  const step=(Math.PI*2)/SPOT_SECTORS;
+  const idx=Math.floor((Math.atan2(ctx.a.y-ctx.b.y,ctx.a.x-ctx.b.x)+Math.PI)/step);
+  return Number.isFinite(idx)?((idx%SPOT_SECTORS)+SPOT_SECTORS)%SPOT_SECTORS:-1;
+}
+function maSectorPoint(ctx,sector,goal){
+  const step=(Math.PI*2)/SPOT_SECTORS,angle=-Math.PI+(sector+0.5)*step;
+  return {x:ctx.b.x+Math.cos(angle)*goal,y:ctx.b.y+Math.sin(angle)*goal};
+}
+function maSectorScore(entry){
+  const dwell=Number(entry?.dwellMs)||0;
+  return dwell>0?(Number(entry?.damage)||0)/(dwell/1000):0;
+}
+function maBestSector(bucket){
+  let best=-1,bestScore=-1,qualified=0;
+  for(let i=0;i<bucket.sectors.length;i++){
+    const entry=bucket.sectors[i];
+    if((Number(entry.dwellMs)||0)<smart.minDwellMs)continue;
+    qualified++;
+    const score=maSectorScore(entry);
+    if(score>bestScore){bestScore=score;best=i;}
+  }
+  return qualified>=2?best:-1;
+}
+function maLeastSampled(bucket){
+  let pick=0,least=Infinity;
+  for(let i=0;i<bucket.sectors.length;i++){
+    const dwell=Number(bucket.sectors[i].dwellMs)||0;
+    if(dwell<least){least=dwell;pick=i;}
+  }
+  return pick;
+}
+// Advances the scan/exploit state machine and returns the sector to stand in.
+function maSpotTarget(ctx,bucket,sector,distance,now){
+  const entry=bucket.sectors[sector];
+  if(entry&&orbit.dwellSector===sector&&orbit.dwellAt&&now>orbit.dwellAt)
+    entry.dwellMs+=Math.min(600,now-orbit.dwellAt);
+  orbit.dwellSector=sector;orbit.dwellAt=now;
+  const best=maBestSector(bucket);
+  spots.best=best;
+  if(!smart.enabled)return {sector:-1,best:-1,mode:'off'};
+  if(spots.mode==='best'){
+    if(!spots.bestSince)spots.bestSince=now;
+    if(best<0||now-spots.bestSince>=smart.holdMs){
+      // Re-sample the ring so a changed Boss or map cannot lock us onto a spot
+      // that used to be good.
+      spots.mode='scan';spots.bestSince=0;spots.exploreUntil=now+smart.exploreMs;
+    }
+  }
+  if(spots.mode==='scan'&&best>=0&&now>=spots.exploreUntil){spots.mode='best';spots.bestSince=now;}
+  if(spots.mode==='best'&&best>=0)return {sector:best,best,mode:'best'};
+  // Scan: finish sampling the current sector before walking to the next one, so
+  // the dwell sample is comparable instead of a drive-by.
+  const current=bucket.sectors[sector];
+  const target=current&&(Number(current.dwellMs)||0)<smart.minDwellMs?sector:maLeastSampled(bucket);
+  return {sector:target,best,mode:'scan'};
+}
+
+function orbitTick(){
+  // Never let one bad frame kill the timer silently: count it and keep going.
+  orbit.ticks++;orbit.lastTickAt=Date.now();
+  try{
+    return orbitTickUnsafe();
+  }catch(error){
+    orbit.errors++;orbit.lastError=String(error?.message??error).slice(0,200);orbit.reason='tick_error';
+    return maStatus();
+  }
+}
+function orbitTickUnsafe(){
+  const gate=maGate();
+  if(gate)return maSkip(gate);
+  // Stationary scopes: never issue a waypoint. The range controller keeps the
+  // 310 standoff on its own because orbitActive() reports false here, so the
+  // character stands still and keeps casting instead of circling.
+  const still=maStillScope();
+  orbit.stillScope=still;
+  if(still){spots.holding=false;return maSkip('still_scope','standing_still');}
+  const ctx=maContext();
+  if(!ctx)return maSkip('no_context','waiting_actor_or_target');
+  const now=Date.now();
+  if(now-orbit.lastAt<ma.intervalMs)return maStatus();
+  const distance=Math.hypot(ctx.a.x-ctx.b.x,ctx.a.y-ctx.b.y);
+  // No controller leased movement. Rather than stay passive forever on maps
+  // without a range keeper, lease ourselves once we have proved the character
+  // is standing still and a real Boss is within reach.
+  if(!maOwned()&&!maSelfLease(ctx,now,distance))return maSkip('no_lease','no_movement_lease');
+  // Hard standoff for the three far-ring Bosses: back out first, before any
+  // spot sampling or sector decision can hold us in close range.
+  const far=maFarScope();
+  orbit.farScope=far;
+  if(far&&distance<FAR_RING_MIN-FAR_RING_SLACK){
+    spots.holding=false;
+    const angle=Math.atan2(ctx.a.y-ctx.b.y,ctx.a.x-ctx.b.x);
+    const bx=ctx.b.x+Math.cos(angle)*FAR_RING_MIN,by=ctx.b.y+Math.sin(angle)*FAR_RING_MIN;
+    if(Number.isFinite(bx)&&Number.isFinite(by)){
+      try{
+        orbit.owning=true;
+        ctx.mover.moveTo(bx,by);
+        orbit.lastPoint={x:bx,y:by,distance,at:now};orbit.lastAt=now;orbit.totalMoves++;
+        orbit.reason='far_scope_backoff';
+      }catch(error){orbit.errors++;orbit.lastError=String(error?.message??error).slice(0,200);return maSkip('move_error');}
+      finally{orbit.owning=false;}
+      return maStatus();
+    }
+  }
+  const sector=maSectorOf(ctx);
+  spots.key=ctx.key;spots.sector=sector;
+  const bucket=maSpotBucket(ctx.key);
+  // Far-ring maps never use the sector map. A sector jump is a chord, not an
+  // arc: at radius 310 it dips to 310*cos(22.5)=286 from the Boss, inside the
+  // ring the back-off then pushes back out. The resulting ping-pong reads as
+  // chaotic movement and drags the character into one-shot range. These maps
+  // use the smooth arc orbit instead, and only when the user re-enables the
+  // orbit with configure({stillScopes:[]}).
+  const decision=far?{sector:-1,best:-1,mode:'far_ring_arc'}:maSpotTarget(ctx,bucket,sector,distance,now);
+  spots.target=decision.sector;
+  if(far)spots.holding=false;
+  // Smart mode: walk to the best-scoring sector and stand there to attack. The
+  // score is server-confirmed damage per second of dwell, so a spot that misses
+  // more often scores lower without any accuracy hack.
+  if(decision.sector>=0&&maAllow(distance,ma.goal)){
+    const point=maSectorPoint(ctx,decision.sector,ma.goal);
+    const near=Math.hypot(ctx.a.x-point.x,ctx.a.y-point.y)<=Math.max(26,ma.goal*0.09);
+    if(near){
+      spots.holding=true;orbit.spotHolds++;
+      orbit.lastPoint={x:point.x,y:point.y,distance,at:now};
+      orbit.reason=decision.mode==='best'?'holding_best_spot':'spot_sampling';
+      return maStatus();
+    }
+    spots.holding=false;
+    try{
+      orbit.owning=true;
+      ctx.mover.moveTo(point.x,point.y);
+      orbit.lastPoint={x:point.x,y:point.y,distance,at:now};orbit.lastAt=now;orbit.totalMoves++;
+      orbit.reason=decision.mode==='best'?'spot_approach_best':'spot_approach_sample';
+    }catch(error){orbit.errors++;orbit.lastError=String(error?.message??error).slice(0,200);return maSkip('move_error');}
+    finally{orbit.owning=false;}
+    return maStatus();
+  }
+  spots.holding=false;
+  let angle=Math.atan2(ctx.a.y-ctx.b.y,ctx.a.x-ctx.b.x);
+  let reason='orbit_waypoint';
+  if(!maAllow(distance,ma.goal)){reason='reanchor';orbit.dir*=-1;orbit.moves=0;}
+  else{
+    angle+=orbit.dir*ma.arcDeg*Math.PI/180;
+    if(++orbit.moves%16===0)orbit.dir*=-1;
+  }
+  const x=ctx.b.x+Math.cos(angle)*ma.goal,y=ctx.b.y+Math.sin(angle)*ma.goal;
+  if(!Number.isFinite(x)||!Number.isFinite(y))return maSkip('invalid_point');
+  try{
+    // Mark this moveTo as orbit-owned so the range controller's movement guard
+    // lets it through instead of counting it as foreign steering.
+    orbit.owning=true;
+    ctx.mover.moveTo(x,y);
+    orbit.lastPoint={x,y,distance,at:now};orbit.lastAt=now;orbit.reason=reason;
+    orbit.totalMoves++;
+  }catch(error){orbit.errors++;orbit.lastError=String(error?.message??error).slice(0,200);return maSkip('move_error');}
+  finally{orbit.owning=false;}
+  return maStatus();
+}
+function maStartOrbit(){
+  if(orbit.timer!=null)return;
+  const schedule=window.KVPV_V1?.timers?.setInterval??window.setInterval;
+  if(typeof schedule==='function')orbit.timer=schedule(orbitTick,ma.intervalMs);
+  orbit.lastAt=0;orbit.startedAt=Date.now();orbitTick();
+  if(!orbit.announced){
+    orbit.announced=true;
+    try{
+      window.console?.info?.('[KVPV] move-attack bật sẵn, không cần cấu hình',{
+        goal:ma.goal,selfLease:ma.selfLease,smart:smart.enabled,farRing:[...FAR_RING_SCOPES],still:[...stillScopes]});
+    }catch(_){}
+  }
+}
+function maStopOrbit(reason='stopped'){
+  const clear=window.KVPV_V1?.timers?.clearInterval??window.clearInterval;
+  if(orbit.timer!=null&&typeof clear==='function')clear(orbit.timer);
+  orbit.timer=null;orbit.reason=reason;
+}
+function maConfigure(config={}){
+  if(!config||typeof config!=='object'||Array.isArray(config))throw Error('Move-attack config must be an object');
+  if(config.enabled!==undefined&&typeof config.enabled!=='boolean')throw Error('Move-attack enabled must be boolean');
+  if(config.goal!==undefined&&(!Number.isFinite(Number(config.goal))||Number(config.goal)<1||Number(config.goal)>2000))
+    throw Error('Move-attack goal must be 1..2000');
+  if(config.tolerance!==undefined&&(!Number.isFinite(Number(config.tolerance))||Number(config.tolerance)<0||Number(config.tolerance)>200))
+    throw Error('Move-attack tolerance must be 0..200');
+  if(config.intervalMs!==undefined&&(!Number.isSafeInteger(config.intervalMs)||config.intervalMs<50||config.intervalMs>2000))
+    throw Error('Move-attack intervalMs must be 50..2000');
+  if(config.arcDeg!==undefined&&(!Number.isFinite(Number(config.arcDeg))||Number(config.arcDeg)<1||Number(config.arcDeg)>45))
+    throw Error('Move-attack arcDeg must be 1..45');
+  if(config.selfLease!==undefined&&typeof config.selfLease!=='boolean')
+    throw Error('Move-attack selfLease must be boolean');
+  if(config.stillScopes!==undefined){
+    if(!Array.isArray(config.stillScopes))throw Error('Move-attack stillScopes must be an array');
+    const next=[];
+    for(const raw of config.stillScopes){
+      if(typeof raw!=='string')throw Error('Move-attack stillScopes must contain strings');
+      const kind=raw.trim().toUpperCase();
+      if(!FAR_RING_SCOPES.includes(kind))throw Error('Move-attack stillScopes only accepts '+FAR_RING_SCOPES.join('/'));
+      if(!next.includes(kind))next.push(kind);
+    }
+    stillScopes=next;
+  }
+  if(config.smart!==undefined){
+    if(typeof config.smart==='boolean')smart.enabled=config.smart;
+    else if(config.smart&&typeof config.smart==='object'&&!Array.isArray(config.smart)){
+      const s=config.smart;
+      if(s.enabled!==undefined){
+        if(typeof s.enabled!=='boolean')throw Error('Move-attack smart.enabled must be boolean');
+        smart.enabled=s.enabled;
+      }
+      for(const [key,min,max] of [['minDwellMs',500,60000],['holdMs',1000,300000],['exploreMs',0,120000],['maxContexts',1,64]]){
+        if(s[key]===undefined)continue;
+        const value=Number(s[key]);
+        if(!Number.isSafeInteger(value)||value<min||value>max)
+          throw Error('Move-attack smart.'+key+' must be an integer '+min+'..'+max);
+        smart[key]=value;
+      }
+    }else throw Error('Move-attack smart must be a boolean or an object');
+    if(!smart.enabled){spots.mode='scan';spots.best=-1;spots.target=-1;spots.holding=false;}
+  }
+  if(config.resetSpots===true){spots.map.clear();spots.key='';spots.best=-1;spots.target=-1;spots.mode='scan';spots.holding=false;spots.bestSince=0;spots.exploreUntil=0;}
+  const wasActive=ma.enabled&&orbit.timer!=null;
+  if(config.enabled!==undefined)ma.enabled=config.enabled;
+  if(config.goal!==undefined)ma.goal=Number(config.goal);
+  if(config.tolerance!==undefined)ma.tolerance=Number(config.tolerance);
+  if(config.intervalMs!==undefined)ma.intervalMs=config.intervalMs;
+  if(config.arcDeg!==undefined)ma.arcDeg=Number(config.arcDeg);
+  if(config.selfLease!==undefined)ma.selfLease=config.selfLease;
+  orbit.stillPoint=null;orbit.stillSamples=0;
+  if(wasActive)maStopOrbit('reconfigured');
+  if(ma.enabled)maStartOrbit();else maStopOrbit('disabled');
+  return maStatus();
+}
+function maHold(){ma.holds++;return maStatus();}
+function maCast(){
+  ma.castsWhileMoving++;
+  const now=Date.now();
+  orbit.castTimes.push(now);
+  const cut=now-MA_RATE_WINDOW_MS;
+  while(orbit.castTimes.length&&orbit.castTimes[0]<cut)orbit.castTimes.shift();
+  if(orbit.castTimes.length>4000)orbit.castTimes.splice(0,orbit.castTimes.length-4000);
+  // Remember which sector the cast happened in so a server damage event can be
+  // attributed to the spot the player was actually standing on.
+  if(spots.key&&spots.sector>=0){
+    spots.lastCastSector=spots.sector;spots.lastCastAt=now;
+    const bucket=maSpotBucket(spots.key),entry=bucket.sectors[spots.sector];
+    if(entry){entry.casts++;entry.lastAt=now;}
+  }
+  return maStatus();
+}
+// Called from the server damage broadcast (Trts -> 1012). This is the only
+// trustworthy damage number, so the spot map is built from it.
+function maRecordDamage(amount){
+  const value=Number(amount);
+  if(!smart.enabled||!Number.isFinite(value)||value<=0||!spots.key)return maStatus();
+  const now=Date.now();
+  const sector=now-spots.lastCastAt<=2000&&spots.lastCastSector>=0?spots.lastCastSector:spots.sector;
+  if(sector<0)return maStatus();
+  const bucket=maSpotBucket(spots.key),entry=bucket.sectors[sector];
+  if(entry){entry.damage+=value;entry.hits++;entry.lastAt=now;}
+  return maStatus();
+}
+function maSpotsStatus(){
+  const bucket=spots.key?spots.map.get(spots.key):null;
+  const sectors=bucket?bucket.sectors.map((entry,index)=>({
+    sector:index,dwellMs:Math.round(entry.dwellMs),damage:Math.round(entry.damage),
+    hits:entry.hits,casts:entry.casts,
+    dps:Math.round(maSectorScore(entry)*100)/100,
+    hitRatePct:entry.casts>0?Math.round(entry.hits*1000/entry.casts)/10:null})):[];
+  return {enabled:smart.enabled,key:spots.key,mode:spots.mode,target:spots.target,best:spots.best,
+    sector:spots.sector,holding:spots.holding,holds:orbit.spotHolds,
+    // Far-ring maps never sample sectors (a sector chord dips inside the ring),
+    // so `mode` keeps its last value there and this flag tells the truth.
+    farRingArc:maFarScope()!=='',
+    heldMs:spots.bestSince?Date.now()-spots.bestSince:0,minDwellMs:smart.minDwellMs,
+    holdMs:smart.holdMs,exploreMs:smart.exploreMs,sectors,
+    note:'Each 45-degree sector scores server-confirmed damage per second of dwell, so accuracy is folded in: a spot that misses more often scores lower. The orbit stands still in the best sector and only walks when the score changes or the ring band is lost.'};
+}
+function maCastRate(){
+  const now=Date.now(),cut=now-MA_RATE_WINDOW_MS;
+  while(orbit.castTimes.length&&orbit.castTimes[0]<cut)orbit.castTimes.shift();
+  const span=Math.min(MA_RATE_WINDOW_MS,Math.max(1,now-(orbit.startedAt||now)));
+  return Math.round(orbit.castTimes.length/(span/1000)*10)/10;
+}
+// One Vietnamese sentence per orbit reason, so `status().diagnosis` never has to
+// be decoded from raw English keys. This is what the console/status reader sees.
+const MA_DIAGNOSIS_TEXT=Object.freeze({
+  disabled:'move-attack đang tắt',
+  halted:'bị cờ halt toàn cục chặn',
+  hidden:'tab đang ẩn nên tạm dừng',
+  user_ui:'bạn đang mở UI nên tạm nhường',
+  manual:'chế độ vào map thủ công đang bật',
+  event_priority:'sự kiện ưu tiên cao hơn đang giữ lượt',
+  no_context:'chưa thấy boss hoặc nhân vật chưa sẵn sàng',
+  holding_best_spot:'đang đứng đúng ô damage cao nhất, không di chuyển',
+  spot_sampling:'đang đo damage từng hướng',
+  spot_approach_best:'đang đi tới ô damage cao nhất',
+  spot_approach_sample:'đang đi tới ô cần lấy mẫu',
+  far_scope_backoff:'đang lùi ra vành xa 310 cho boss hệ xa',
+  still_scope:'chế độ đứng yên tại vành 310 — không di chuyển',
+  standing_still:'đứng yên tại vành 310, giữ tầm xa tối đa và xả đòn liên tục',
+  orbit_waypoint:'đang đi vòng quanh boss',
+  reanchor:'đang chỉnh lại về đúng vành',
+  waiting_game:'chờ vào game',
+  reconfigured:'vừa đổi cấu hình',
+  stopped:'đã dừng'
+});
+function maDiagnosis(){
+  if(!ma.enabled)return MA_DIAGNOSIS_TEXT.disabled;
+  const reason=orbit.reason;
+  if(reason==='no_movement_lease')
+    return ma.selfLease===true?'chưa giữ lượt di chuyển, tự giữ sau ~1s đứng yên cạnh boss':'chưa giữ lượt di chuyển (selfLease đang tắt)';
+  if(reason==='tick_error'||reason==='move_error')return 'lỗi: '+orbit.lastError;
+  return MA_DIAGNOSIS_TEXT[reason]||('đang chạy: '+reason);
+}
+function maStatus(){
+  return {enabled:ma.enabled,active:orbit.timer!=null,goal:ma.goal,tolerance:ma.tolerance,
+    intervalMs:ma.intervalMs,arcDeg:ma.arcDeg,holds:ma.holds,castsWhileMoving:ma.castsWhileMoving,
+    castsPerSec:maCastRate(),rateWindowMs:MA_RATE_WINDOW_MS,
+    moves:orbit.moves,totalMoves:orbit.totalMoves,skipped:orbit.skipped,skips:{...orbit.skips},
+    lastPoint:orbit.lastPoint?{...orbit.lastPoint}:null,reason:orbit.reason,
+    ticks:orbit.ticks,lastTickAt:orbit.lastTickAt,lastTickAge:orbit.lastTickAt?Date.now()-orbit.lastTickAt:null,
+    errors:orbit.errors,lastError:orbit.lastError,
+    owner:maOwned(),ownerReason:orbit.ownerReason,owning:orbit.owning===true,leaseMs:MA_LEASE_MS,
+    selfLease:ma.selfLease===true,selfLeases:orbit.selfLeases,pvpGuard:orbit.pvpGuard||'',
+    farScope:maFarScope(),farRingMin:FAR_RING_MIN,
+    stillScope:maStillScope(),stillScopes:[...stillScopes],
+    diagnosis:maDiagnosis(),
+    spots:maSpotsStatus(),
+    note:'Issues bounded native moveTo waypoints around the boss while the basic-first sweep fires. Native cooldown/range/target and client cast acceptance are unchanged; server still confirms hits.'};
+}
+window.KVPV_MOVE_ATTACK=Object.freeze({enabled:()=>ma.enabled,allow:maAllow,configure:maConfigure,
+  status:maStatus,hold:maHold,cast:maCast,sync:orbitTick,start:maStartOrbit,stop:maStopOrbit,
+  owner:maOwner,owning:()=>orbit.owning===true,recordDamage:maRecordDamage,spots:maSpotsStatus,
+  orbitActive:()=>ma.enabled&&maOwned()&&orbit.timer!=null&&maStillScope()===''});
+maStartOrbit();
 
 (__captureESMFunction((__esmLocal0=(() => {
 
@@ -44,7 +578,13 @@ __esmLocal1=__captureESMMethod(this,"create","init");
 
     
 
-    const steps=[1,5,10,25,50,75,125,200,350,500];let pace=1,context='',batch=[],changes=0,accepted=0,ignored=0,lastAction='learning';
+    const steps=[1,5,10,25,50,75,125,200,350,500];
+    let pace=1,context='',batch=[],changes=0,accepted=0,ignored=0,lastAction='learning';
+    // Our own throttle must never become the bottleneck. The adaptive pacer used
+    // to climb all the way to 500ms after a few unconfirmed casts (a death
+    // spiral: fewer casts -> fewer confirmations -> slower pace). Native
+    // cooldown is the real gate, so the client pace ceiling stays at 75ms.
+    let ceiling=steps.indexOf(75);
 
     return Object.freeze({
 
@@ -66,21 +606,31 @@ if(!qualified){ignored++;return;}accepted++;batch.push(hit===true);
 
         
 
-        if(hits>=7&&index>0){pace=steps[index-1];changes++;lastAction='faster_after_observed_hits';}
+        if(hits>=6&&index>0){pace=steps[index-1];changes++;lastAction='faster_after_observed_hits';}
 
-        else if(hits<=4&&index<steps.length-1){pace=steps[index+1];changes++;lastAction='slower_after_missing_confirmations';}
+        else if(hits<=2&&index<ceiling){pace=steps[index+1];changes++;lastAction='slower_after_missing_confirmations';}
 
         else lastAction='hold_inconclusive';
 
       },
 
+      configure(config={}){
+__esmLocal6=__captureESMMethod(this,"configure","init");
+if(config&&typeof config==='object'&&config.maxMs!==undefined){
+  const value=Number(config.maxMs);
+  if(!Number.isFinite(value)||value<1||value>500)throw Error('Pacing maxMs must be 1..500');
+  let best=0;for(let i=0;i<steps.length;i++)if(steps[i]<=value)best=i;
+  ceiling=best;if(steps.indexOf(pace)>ceiling)pace=steps[ceiling];
+}
+return this.status();},
+
       pace:__captureESMFunction((__esmLocal4=(()=>pace)),"pace"),
 
-      status:__captureESMFunction((__esmLocal5=(()=>({enabled:true,context,paceMs:pace,minMs:1,maxMs:500,batchSize:8,pendingSamples:batch.length,
+      status:__captureESMFunction((__esmLocal5=(()=>({enabled:true,context,paceMs:pace,askGapMs:Number(window.KVPV_ASK_GAP_MS??10),minMs:1,maxMs:steps[ceiling],batchSize:8,pendingSamples:batch.length,
 
         acceptedSamples:accepted,ignoredSamples:ignored,changes,lastAction,
 
-        note:'Only skills already proven by two direct cast-hit pairs affect tuning. Missing confirmation is not proof of a server rejection.'}))),"status")
+        note:'Only skills already proven by two direct cast-hit pairs affect tuning. Missing confirmation is not proof of a server rejection. Pace is capped so our own throttle never drops below the native cooldown rate.'}))),"status")
 
     });
 

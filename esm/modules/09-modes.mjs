@@ -158,6 +158,7 @@ __esmLocal4=releaseEntryMove;
 
     })),"fn");
 
+    Object.defineProperty(fn,'__KVPV_HOOK_OWNER',{value:'KVPV_MODES'});
     Object.defineProperty(m,'moveTo',{configurable:true,writable:true,enumerable:own?.enumerable??false,value:fn});entryMoveHook={m,own,fn};
 
   }

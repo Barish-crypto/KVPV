@@ -3057,7 +3057,11 @@ const s=status();console.table([{
 
   if(W[NAME]?.installed){console.info('[ESCORT934] Da nap san. status():',W[NAME].status());return;}
 
-  const C={enabled:true,autoStart:true,autoClaim:true,onlyDouble:false,
+  // onlyDouble: the fairy escort only spends a daily attempt while the server
+  // reports the x2 window (isDouble / scene state 23). Attempts are scarce, so
+  // doing them outside x2 wastes the day. Set config.onlyDouble=false to allow
+  // starting without x2.
+  const C={enabled:true,autoStart:true,autoClaim:true,onlyDouble:true,
 
     pollMs:900,minActionGapMs:1200,ackTimeoutMs:30000,
 

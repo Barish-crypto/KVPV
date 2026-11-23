@@ -96,7 +96,7 @@ old?.stop?.('reload');
 const actor=String(W.__KVPV_OWN_ACTOR_ID||''),same=carry?.actor===actor;
 // Only manually attended large events verified in the existing Daily schedule.
 // This is a scene reservation, NOT an event-entry executor or a reward request.
-const C={enabled:true,pollMs:250,cacheMs:100,exitRetryMs:15000,exitStageForEvent:true,
+const C={enabled:true,pollMs:100,cacheMs:150,exitRetryMs:3000,exitStageForEvent:true,
  manualLeadMinutes:same?(carry?.manualLeadMinutes??5):5,
  manualPriorityKeys:{
    tien_ma:true,tien_duyen_tac_chien:true,chien_doi:true,tranh_ba_tu_phuong:true,
@@ -109,7 +109,18 @@ const S={timer:null,cachedAt:0,hold:null,lastHoldKey:'',paused:same?(carry.pause
   lastExitAt:same?(carry.lastExitAt||0):0,lastExitKey:same?(carry.lastExitKey||''):'',
   entry:same&&carry?.entry?{...carry.entry}:null,
   reason:'waiting',lastError:'',history:same?(carry.history||[]).slice(-60):[]};
-const ENTRY={maxAttempts:3,retryMs:15000,ackTimeoutMs:30000,dedupeMs:15000};
+// Punctual entry policy. A timed event is a hard deadline: the old 30 s ACK
+// wait plus 15 s/30 s backoff and a 3-attempt cap could burn two minutes and then
+// give up while the window was still open. Now the ACK is short, retries are
+// sub-second, the backoff is capped, and the only real stop is the window end.
+const ENTRY={maxAttempts:120,retryMs:800,retryMaxMs:5000,ackTimeoutMs:4000,dedupeMs:0};
+// Event windows follow the server clock when it is available, so a PC clock that
+// is a minute off cannot make entry late (or early and rejected).
+function serverMs(){
+ const sv=Number(W._Sa?.svrTime);
+ if(Number.isFinite(sv)&&sv>1e12&&Math.abs(sv-Date.now())<=12*3600000)return sv;
+ return Date.now();
+}
 const owned=__captureESMFunction((__esmLocal1=(()=>!!actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
 const model=__captureESMFunction((__esmLocal2=(()=>W._Ba?._Co?._Mo?.ins)),"model");
 const scene=__captureESMFunction((__esmLocal3=(()=>W._Ba?._$a)),"scene");
@@ -159,12 +170,12 @@ __esmLocal12=guardPending;
 
 // Use Daily's authoritative read-only event calendar. Never fabricate event
 // windows or treat schedule-only entries as executable automatic actions.
-function manualReservation(daily,now){
+function manualReservation(daily){
  if(daily?.config?.enableEventSchedule===false||typeof daily?.lichData!=='function')return null;
  const calendar=daily.lichData();
  if(!calendar||!Array.isArray(calendar.active)||!Array.isArray(calendar.upcoming))return null;
  const lead=Math.max(0,Math.min(10,Number(C.manualLeadMinutes)||0));
- const wallMinute=now/60000+420; // VN is UTC+7, no DST; Daily uses VN wall-clock minutes.
+ const wallMinute=serverMs()/60000+420; // VN is UTC+7, no DST; Daily uses VN wall-clock minutes.
  const eligible=__captureESMFunction((__esmLocal14=((e,phase)=>{
   if(!e||e.action==='auto'||e.unlock)return null;
   // Only entries from Daily's authoritative calendar can reserve the stage.
@@ -218,10 +229,11 @@ function hold(){
   const planner=NS.timeline,daily=__getKVPV1();
   if(!planner?.config?.enabled){S.hold=null;return null;}
   const auto=planner.reservation?.({atMs:now,flags:daily.config,forTask:'stage'});
-  const manual=manualReservation(daily,now);
+  const manual=manualReservation(daily);
   const reservation=chooseReservation(auto,manual);
   S.hold=reservation&&reservation.key?{key:reservation.key,name:reservation.name,
-    phase:reservation.phase,time:reservation.time,minutesUntil:reservation.minutesUntil??null,
+    phase:reservation.phase,time:reservation.time,end:Number.isFinite(Number(reservation.end))?Number(reservation.end):null,
+    minutesUntil:reservation.minutesUntil??null,
     mode:reservation.requiresManualEntry===true?'manual':'auto',
     requiresManualEntry:reservation.requiresManualEntry===true}:null;
   const key=S.hold?.key+'/'+S.hold?.phase+'/'+S.hold?.mode;
@@ -253,9 +265,11 @@ function yieldStage(event=hold()){
   if(inside){S.pending={actor,map,eventKey:event.key,at:Date.now()};if(!watch())cancel('cannot_monitor_manual_input');}
   m.auto=false;NS.core?.scene?.release?.('stage');S.paused++;note('stage_auto_paused',event.key);
  }
- if((inside||tqInside)&&C.exitStageForEvent){
+  if((inside||tqInside)&&C.exitStageForEvent){
   const now=Date.now(),tag=event.key+'/'+map;
-  if(now-S.lastExitAt>=Math.max(5000,C.exitRetryMs)||S.lastExitKey!==tag){
+  // Leave fast enough to be free when the window opens: a 15 s exit retry could
+  // keep the character inside the dungeon past the entry minute.
+  if(now-S.lastExitAt>=Math.max(2500,C.exitRetryMs)||S.lastExitKey!==tag){
    const exit=sc?._Gr?.ins?.exitDungeon;
    if(typeof exit==='function'){
     S.lastExitAt=now;S.lastExitKey=tag;
@@ -319,7 +333,12 @@ function resetEntry(reason){
 function enterOpening(event){
  const now=Date.now();
  if(!event||event.phase!=='opening'){if(S.entry&&S.entry.phase!=='opening')resetEntry('window_not_open');return;}
- if(scene()?.SceneUtil?.isCommonScene!==true)return;
+ // Hard deadline: the window end is the only thing that may stop retrying.
+ const wallMinute=serverMs()/60000+420;
+ const endMinute=Number.isFinite(Number(event.end))?Number(event.end):null;
+ if(endMinute!==null&&wallMinute>=endMinute){resetEntry('window_closed');S.reason='event_window_closed';return;}
+ // Still inside a dungeon/stage: the exit request must land before entry can work.
+ if(scene()?.SceneUtil?.isCommonScene!==true){S.reason='waiting_stage_exit_before_entry';return;}
  const e=S.entry;
  // New event/day/key resets the bounded retry counter.
  const id=event.key+'/'+(event.time||'')+'/'+(event.dateKey||'');
@@ -331,21 +350,25 @@ function enterOpening(event){
   const plan=entryPlan(event);
   if(plan?.inside?.()){S.confirmedEvents=(S.confirmedEvents||0)+1;note('entry_ack_confirmed',event.key);resetEntry('confirmed');return;}
   if(now-state.pendingSince>ENTRY.ackTimeoutMs){
-   state.attempts++;state.pendingSince=0;state.nextRetryAt=now+Math.min(30000,ENTRY.retryMs*state.attempts);
-   state.lastReason='entry_ack_timeout';note('entry_ack_timeout',event.key+'/' +state.attempts);
-   if(state.attempts>=ENTRY.maxAttempts){state.nextRetryAt=Infinity;state.lastReason='entry_retry_limit';}
+   // `attempts` counts real sends only: a timeout schedules the next send, it is
+   // not a send of its own, otherwise the budget would be spent twice as fast.
+   state.pendingSince=0;
+   state.nextRetryAt=now+Math.min(ENTRY.retryMaxMs,ENTRY.retryMs*Math.max(1,state.attempts));
+   state.lastReason='entry_ack_timeout';note('entry_ack_timeout',event.key+'/'+state.attempts);
    S.reason=state.lastReason;return;
   }
   S.reason='waiting_event_entry_ack';return;
  }
  if(now<state.nextRetryAt){S.reason='event_entry_backoff';return;}
- if(state.attempts>=ENTRY.maxAttempts){S.reason='entry_retry_limit';return;}
- if(e.enteredKey===event.key&&now-(e.enteredAt||0)<ENTRY.dedupeMs)return;
+ if(state.attempts>=ENTRY.maxAttempts){
+  // Safety valve only: keep a slow retry instead of giving up while the window
+  // is still open, because missing a timed event cannot be undone.
+  state.nextRetryAt=now+ENTRY.retryMaxMs;state.lastReason='entry_retry_slow';S.reason='entry_retry_slow';return;
+ }
  const plan=entryPlan(event);
  if(!plan){S.reason='no_verified_entry_for_'+event.key;return;}
  try{
   plan.send();state.attempts++;state.pendingSince=now;state.lastAt=now;
-  e.enteredKey=event.key;e.enteredAt=now;
   S.reason='event_entry_requested';note('native_enter',event.key+'/'+state.attempts);
  }catch(err){state.attempts++;state.nextRetryAt=now+ENTRY.retryMs;state.lastReason='entry_send_error';
   S.lastError=String(err?.message||err);S.reason='event_entry_send_error';}
@@ -373,6 +396,7 @@ __esmLocal28=stop;
 function status(){return {enabled:C.enabled,actor,hold:hold(),observedActivities:observedActivities(),reason:S.reason,paused:S.paused,
  resumed:S.resumed,pendingResume:S.pending?{map:S.pending.map,eventKey:S.pending.eventKey,at:S.pending.at}:null,
  exitRequests:S.exitRequests,stageEnabled:__getKVPV1()?.config?.enableTuVuot??null,
+ clockSkewMs:serverMs()-Date.now(),
  eventEntry:S.entry?{key:S.entry.key,attempts:S.entry.attempts,maxAttempts:ENTRY.maxAttempts,
   pendingSince:S.entry.pendingSince||0,nextRetryAt:Number.isFinite(S.entry.nextRetryAt)?S.entry.nextRetryAt:null,
   nextRetryInMs:S.entry.nextRetryAt&&Number.isFinite(S.entry.nextRetryAt)?Math.max(0,S.entry.nextRetryAt-Date.now()):null,

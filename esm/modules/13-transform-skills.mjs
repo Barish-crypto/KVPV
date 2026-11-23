@@ -1,7 +1,7 @@
 /* ===== KVPV SRC =====
  * Khi đang biến thân thì chỉ đánh skill của dạng hiện tại.
  * Đọc model dạng gốc, chọn qua selector gốc, kiểm hồi và tầm gốc. Không gửi 8001-8005 hay 1001-1008 trong lúc form còn active.
- * Vẫn tôn trọng đồng hồ hỏi 100 ms của người chơi. Hết biến thì bộ skill chung nhận lại.
+ * Vẫn tôn trọng đồng hồ hỏi KVPV_ASK_GAP_MS của người chơi. Hết biến thì bộ skill chung nhận lại.
  * Không tiêu KNB để giữ dạng.
  */
 import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_DINH_CAO_BASIC_COMBO as __getKVPV2,getKVPV_FAR_SCOPE as __getKVPV3,getKVPV_KIEM_KHIEU_BASIC as __getKVPV4,getKVPV_STRONGEST_PVP as __getKVPV5,getKVPV_TH300 as __getKVPV6,getKVPV_TIENMA_PVP as __getKVPV7,getKVPV_TQ_SCOPE as __getKVPV8,getKVPV_TRANH_BA_TU_PHUONG as __getKVPV9,getKVPV_TRANSFORM10 as __getKVPV10,getKVPV_TRUTIEN_PVP as __getKVPV11,getKVPV_TULA_PVP as __getKVPV12,getKVPV_V1 as __getKVPV13,getKVPV_TQ_MA_THAN as __getKVPV14} from '../api.mjs';
@@ -97,7 +97,10 @@ export function initialize(){
 
   const normalize=__captureESMFunction((__esmLocal1=(s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').toLowerCase().replace(/[^a-z0-9]/g,''))),"normalize");
 
-  const wanted=names.map(normalize),ready=new Map();let enabled=true,cursor=0,selections=0,lastError='',timer=null,lastForm='',cachedSkills=[],cachedSkillIds=new Set(),skillsCachedAt=-Infinity;
+  const wanted=names.map(normalize),ready=new Map();let enabled=true,cursor=0,selections=0,lastError='',timer=null,lastForm='',cachedSkills=[],cachedSkillIds=new Set(),skillsCachedAt=-Infinity,moveSince=0;
+  // A continuous orbit keeps the native mover busy on every frame. Waiting for a
+  // still window would stall the transformation forever, so the wait is bounded.
+  const MOVE_WAIT_MS=1500;
 
   const transformed=__captureESMFunction((__esmLocal2=(()=>String(W._Ba?._rJ?._O$?.ins?.actorId??'')===actor&&!W.__KVPV_UNIVERSAL_HALTED&&Number(W._Ba?._s3?._ZJ?.ins?.curShowId)>0)),"transformed");
   const basicOnlyCombat=__captureESMFunction((__esmLocal3=(()=>{
@@ -160,6 +163,8 @@ __esmLocal11=select;
 
   function cast(combat,id,...args){
     const native=combat?.combat;if(typeof native!=='function')return false;
+    const verify=W.KVPV_SKILL_CAST_VERIFY;
+    if(verify?.track)return verify.track(Number(id),combat?.target,()=>native.apply(combat,[id,...args]),'13-transform-skills');
     return native.apply(combat,[id,...args]);
   }
 __esmLocal12=cast;
@@ -199,10 +204,23 @@ __esmLocal12=cast;
       const maThan=__getKVPV14()?.status?.();
       if(maThan?.enabled===true&&maThan.scope===true){activationReason='delegated_ma_than_transform';return;}
 
-      if(([14,71].includes(type)&&Number(W._Ba?._$a?._yo?.ins?.intoSce?.[3])===9)||who?.isDead!==false||combat?.isValidTarget?.()!==true||combat?.isValidRange?.()!==true||combat?.isCooldown?.()!==false||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)||__getKVPV0()?.priority?.()===true||targetType===4&&!pvp){activationReason='waiting_native_combat';return;}
+      // No scene-specific clause here any more. The old guard skipped the
+      // transform whenever skill type was 14/71 *and* intoSce[3] === 9, which
+      // made Ma Thần map-dependent: outside that scene the rule never matched
+      // and inside it the transform was blocked outright. 09-tq-ma-than owns
+      // the dedicated path and delegates before this line, so the remaining
+      // gates below are the native combat conditions only — valid on every map.
+      if(who?.isDead!==false||combat?.isValidTarget?.()!==true||combat?.isValidRange?.()!==true||combat?.isCooldown?.()!==false||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)||__getKVPV0()?.priority?.()===true||targetType===4&&!pvp){activationReason='waiting_native_combat';return;}
       if(pvp&&(targetType!==4||target?.isValid===false||combat?.isValidRange?.()!==true)){activationReason='waiting_coordinated_pvp_target';return;}
 
-      if(W._d?._Yct?._uft?.isFlying===true||role?.getComponent?.(W._d?._Yct?._oft)?.running?.()===true){activationReason='waiting_native_movement';return;}
+      if(W._d?._Yct?._uft?.isFlying===true){activationReason='waiting_native_movement';return;}
+      if(role?.getComponent?.(W._d?._Yct?._oft)?.running?.()===true){
+        if(!moveSince)moveSince=Date.now();
+        // Wait only briefly, then let the native call decide: sendTrans tells us
+        // whether the client accepted the request.
+        if(Date.now()-moveSince<MOVE_WAIT_MS){activationReason='waiting_native_movement';return;}
+        activationReason='moving_but_attempting';
+      }else moveSince=0;
 
       const need=Number(W._ft?._gY?.ins?.getCfgById?.(92001)?.[2]?.[0]),strength=Number(m?.curStrength),form=Number(m?.curFightShowId);
 

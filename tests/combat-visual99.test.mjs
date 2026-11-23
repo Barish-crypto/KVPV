@@ -1,0 +1,135 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { readFileSync } from 'node:fs';
+import { initialize } from '../esm/modules/00-skill-async-observer.mjs';
+
+function installFixture() {
+  const tweenCalls = [];
+  const actorId = '123456';
+  const originalTween = function getActionTween(name, play, speed) {
+    tweenCalls.push({ name, play, speed });
+    return { name, speed };
+  };
+  const avatar = { getActionTween: originalTween };
+  let combatCalls = 0;
+  const combat = {
+    _Qrt: avatar,
+    combat(...args) { combatCalls++; return args; }
+  };
+  const role = {
+    getComponent() { return combat; },
+    property: { get(key) { return key === 'avatar' ? avatar : undefined; } }
+  };
+  const w = {
+    __KVPV_OWN_ACTOR_ID: actorId,
+    setInterval() { return { id: 'visual' }; },
+    clearInterval() {},
+    setTimeout,
+    clearTimeout,
+    console: { info() {}, warn() {}, error() {} },
+    _Ba: {
+      _rJ: { _O$: { ins: { actorId, isDead: false } } },
+      _s3: { _ZJ: { ins: { curShowId: 0 } } },
+      _Co: { _Mo: { ins: { curLv: 1 } } }
+    },
+    _d: { _Yct: { _Het: 'combat' } },
+    _C: { _Ba: { instance: { getRole: () => role } } }
+  };
+  Object.defineProperty(globalThis, 'window', { configurable: true, writable: true, value: w });
+  Object.defineProperty(globalThis, 'KVPV_V1', { configurable: true, writable: true, value: undefined });
+  return { w, avatar, originalTween, combat, tweenCalls, get combatCalls() { return combatCalls; } };
+}
+
+function read(relative) {
+  return readFileSync(new URL(`../${relative}`, import.meta.url), 'utf8');
+}
+
+test('combat visual controller defaults to unlimited (finite engine cap) on the owned actor', () => {
+  const fixture = installFixture();
+  initialize();
+  const visual = fixture.w.KVPV_COMBAT_VISUAL;
+  assert.ok(visual, 'global visual controller is installed');
+  const status = visual.status();
+  assert.equal(status.enabled, true);
+  assert.equal(status.factor, 1000000000);
+  assert.equal(status.requestedFactor, Infinity);
+  assert.equal(status.unlimited, true);
+  assert.equal(status.cap, 1000000000);
+  assert.equal(status.active, true);
+  assert.equal(status.hookActive, true);
+  assert.equal(status.visualOnly, true);
+
+  fixture.avatar.getActionTween('attack', true, 1);
+  assert.equal(fixture.tweenCalls.at(-1).speed, 1000000000);
+  assert.equal(status.applied + 1, visual.status().applied);
+  assert.equal(fixture.combatCalls, 0, 'visual scaling never casts or sends a skill');
+});
+
+test('movement, idle and death animations are left at native speed', () => {
+  const fixture = installFixture();
+  initialize();
+  for (const name of ['run', 'walk', 'stand', 'idle', 'dead', '骑乘']) {
+    fixture.avatar.getActionTween(name, true, 1);
+    assert.equal(fixture.tweenCalls.at(-1).speed, 1, `${name} must not be scaled`);
+  }
+  fixture.avatar.getActionTween('技能攻击', true, 2);
+  assert.equal(fixture.tweenCalls.at(-1).speed, 1000000000);
+});
+
+test('disable restores the native tween method; invalid factors are rejected', () => {
+  const fixture = installFixture();
+  initialize();
+  const visual = fixture.w.KVPV_COMBAT_VISUAL;
+  assert.notEqual(fixture.avatar.getActionTween, fixture.originalTween);
+  visual.configure({ enabled: false });
+  assert.equal(fixture.avatar.getActionTween, fixture.originalTween, 'original method is restored');
+  fixture.avatar.getActionTween('attack', true, 1);
+  assert.equal(fixture.tweenCalls.at(-1).speed, 1);
+  assert.throws(() => visual.configure({ factor: 0 }), /Visual factor/);
+  const reenabled = visual.configure({ enabled: true, factor: 9 });
+  assert.equal(reenabled.factor, 9);
+  assert.equal(reenabled.unlimited, false);
+  fixture.avatar.getActionTween('attack', true, 1);
+  assert.equal(fixture.tweenCalls.at(-1).speed, 9);
+});
+
+test('unlimited config accepts max aliases and can revert to a finite factor', () => {
+  const fixture = installFixture();
+  initialize();
+  const visual = fixture.w.KVPV_COMBAT_VISUAL;
+  for (const value of ['unlimited', 'max', 'infinite', Infinity]) {
+    const status = visual.configure({ factor: value });
+    assert.equal(status.unlimited, true, `${String(value)} must enable unlimited mode`);
+    assert.equal(status.factor, 1000000000);
+    fixture.avatar.getActionTween('attack', true, 1);
+    assert.equal(fixture.tweenCalls.at(-1).speed, 1000000000);
+  }
+  const reverted = visual.configure({ unlimited: false });
+  assert.equal(reverted.factor, 99);
+  assert.equal(reverted.unlimited, false);
+  fixture.avatar.getActionTween('attack', true, 1);
+  assert.equal(fixture.tweenCalls.at(-1).speed, 99);
+  const shorthand = visual.configure({ unlimited: true });
+  assert.equal(shorthand.unlimited, true);
+  assert.equal(shorthand.factor, 1000000000);
+});
+
+test('per-module visual hooks defer to the single global owner', () => {
+  for (const file of [
+    'esm/modules/08-range-evidence.mjs',
+    'esm/modules/12-basic-outside.mjs',
+    'esm/modules/71-kiem-khieu-basic.mjs',
+    'esm/modules/76-trutien-pvp.mjs',
+    'esm/modules/81-tranh-ba-tu-phuong-pvp.mjs'
+  ]) {
+    assert.match(read(file), /KVPV_COMBAT_VISUAL\?\.enabled/, `${file} must avoid double scaling`);
+  }
+  assert.match(read('esm/api.mjs'), /getKVPV_COMBAT_VISUAL\(\)/);
+  const source = read('esm/modules/00-skill-async-observer.mjs');
+  assert.doesNotMatch(source, /GMcommand|attr_buff/i);
+  assert.doesNotMatch(source, /timeScale\s*=/, 'only the tween speed argument is changed');
+  assert.doesNotMatch(source, /_f7t|mover\.speed\s*=/, 'no cooldown selector or world movement is touched');
+  assert.match(source, /W\.KVPV_COMBAT_VISUAL=Object\.freeze/);
+  assert.match(source, /VISUAL_MAX_FACTOR=1000000000/);
+  assert.match(source, /normalizeVisualFactor\(value\)/);
+});
