@@ -809,7 +809,7 @@ __esmLocal43=setScanInterval;
 
     moves:0,castAttempts:0,confirmedPairs:0,basicImpactSerial:null,basicTailReleases:0,lastDistance:null,lastHitDistance:null,
 
-    arrivalSample:null,arrivalSnap:false,positionSample:null,positionRetries:0,positionOffset:0,positionCommands:0,positionPause:null,positionRecovery:0,movement:[],positioning:true,ownMove:false,moveGoal:null,lastInvocation:-Infinity,lastTHAt:-Infinity,fastCasts:0,blockedSteering:0,tqWeaveTuyet:false,tqTuyetCursor:0,askTries:0,askFallbacks:0,askMisses:0,askFirstHit:0,farRingJumpSkips:0,burstThSkips:0,
+    arrivalSample:null,arrivalSnap:false,positionSample:null,positionRetries:0,positionOffset:0,positionCommands:0,positionPause:null,positionRecovery:0,movement:[],positioning:true,ownMove:false,moveGoal:null,lastInvocation:-Infinity,lastTHAt:-Infinity,fastCasts:0,blockedSteering:0,tqWeaveTuyet:false,tqTuyetCursor:0,askTries:0,askFallbacks:0,askMisses:0,askFirstHit:0,jumpInBasicSkips:0,farRingJumpSkips:0,burstThSkips:0,
 
     finishTarget:null,finishCursor:0,finishLastMove:-Infinity,finishMoveAttempts:0,lastBackgroundTick:-Infinity,skillCursor:0,lastOwnerPhase:null,resumes:0,lastReason:'off',lastError:'',tqSelectedBasic:null,scaledTowerSkillAnimations:0,scaledTowerBasicAnimations:0,history:[]};
   const thCalibration={autoLocked:false,skillId:null,completedAt:null,reason:'not_started',minHitsPerSkill:3,maxUnconfirmedPerSkill:3};
@@ -1514,9 +1514,12 @@ __esmLocal175=tqActiveExtraIds;
     // damage-ordered sweep but replaces "no gap" with a wall-clock gap.
     burstEnabled:false,burstWindowMs:30000,burstActiveOrder:defaultThOrder.slice(),burstThGapMs:1500,
     strictChain:false,chainTimeoutMs:500,chainMaxMisses:2,chainBackoffMs:1500,
-    // Jump 8006 leaps toward the target by design. At a far-ring Boss that
-    // breaks the 310 standoff and, on a floor where the Boss one-shots, the leap
-    // is fatal. Dropped from the basic pool there unless explicitly re-enabled.
+    // Jump 8006 leaps toward the target by design and arms the 2.5s ring-return
+    // hold, which reads as a freeze after one full basic cycle. Off in the
+    // automatic pool everywhere; opt in with configure({jumpInBasic:true}).
+    jumpInBasic:false,
+    // Far-ring Bosses additionally require an explicit opt-in because the leap
+    // breaks the 310 standoff and can be fatal on high floors.
     farRingJump:false,
     selection:'round_robin'};
   const burstState={key:'',startedAt:0,endsAt:0,casts:0,thCasts:0,lastThAt:0,thSkips:0,bySkill:Object.create(null)};
@@ -1636,6 +1639,10 @@ __esmLocal175=tqActiveExtraIds;
         throw Error('Combo selection must be damage_first or round_robin');
       comboPolicy.selection=config.selection;
     }
+    if(config.jumpInBasic!==undefined){
+      if(typeof config.jumpInBasic!=='boolean')throw Error('Combo jumpInBasic must be a boolean');
+      comboPolicy.jumpInBasic=config.jumpInBasic;
+    }
     if(config.farRingJump!==undefined){
       if(typeof config.farRingJump!=='boolean')throw Error('Combo farRingJump must be a boolean');
       comboPolicy.farRingJump=config.farRingJump;
@@ -1698,10 +1705,12 @@ __esmLocal175=tqActiveExtraIds;
   function comboStatus(){return {source:comboPolicy.source,cadence:comboPolicy.cadence,askGapMs:askGap(),selection:comboPolicy.selection,
     askChain:{tries:ST.askTries,firstHit:ST.askFirstHit,fallbacks:ST.askFallbacks,misses:ST.askMisses,
       hitRatePct:ST.askTries>0?Math.round(ST.askFirstHit*1000/ST.askTries)/10:null,
-      note:'Fallback chain tries up to 3 ready candidates per ask so a native rejection no longer wastes the slot.'},
+      note:'Fallback chain tries up to 5 ready candidates per ask so a native rejection no longer wastes the slot.'},
     basicOrder:comboPolicy.basicOrder.slice(),jumpSkillIds:JUMP_SKILL_IDS.slice(),thOrder:comboPolicy.thOrder.slice(),burst30s:bossBurstStatus(),burstLab:burstLabStatus(),
+    jump:{inBasic:comboPolicy.jumpInBasic===true,jumpSkips:ST.jumpInBasicSkips,
+      note:'8006 is off in the automatic basic pool: it arms the 2.5s ring-return hold and reads as a freeze after one full cycle. configure({jumpInBasic:true}) opts back in.'},
     farRing:{active:farRingBoss(),goal:farRingGoal(),jumpAllowed:comboPolicy.farRingJump===true,jumpSkips:ST.farRingJumpSkips,
-      note:'At Thiên Quan / Linh Lung / Phù Văn the jump 8006 is removed from the basic pool: it leaps toward the Boss and breaks the 310 standoff. configure({farRingJump:true}) restores it.'},
+      note:'At Thiên Quan / Linh Lung / Phù Văn the jump 8006 stays excluded even with jumpInBasic until configure({farRingJump:true}).'},
     catalog:{meta:SKILL_CATALOG_META,basicCount:SKILL_CATALOG_BASIC_IDS.length,activeCount:SKILL_CATALOG_ACTIVE_IDS.length,
       excludedCount:SKILL_CATALOG_EXCLUDED_IDS.length,basicIds:SKILL_CATALOG_BASIC_IDS.slice(),activeIds:SKILL_CATALOG_ACTIVE_IDS.slice(),
       playerZeroMsBasicIds:SKILL_CATALOG_PLAYER_ZERO_MS_BASIC_IDS.slice(),bossZeroMsBasicIds:BOSS_ZERO_MS_BASIC_IDS.slice(),
@@ -1990,6 +1999,14 @@ __esmLocal175=tqActiveExtraIds;
         for(const id of readyIds)if(!seen.has(id)){seen.add(id);unique.push(id);}
         return finishBasicOrder(unique);})()
       : comboBasicOrder(readyIds,readyBasic,baseBasic);
+    // One full basic cycle used to end on 8006. The leap arms the 2.5s
+    // KVPV_GAP_SKILL_RETREAT hold, which stalls every ask while walking back to
+    // 310. Keep the combo continuous by leaving the jump out of the automatic
+    // pool; configure({jumpInBasic:true}) opts back in for manual play.
+    if(comboPolicy.jumpInBasic!==true&&!farRingBoss()&&orderedBasic.includes(8006)){
+      orderedBasic=orderedBasic.filter(id=>Number(id)!==8006);
+      ST.jumpInBasicSkips++;
+    }
     // Far-ring Bosses: 8006 is a leap toward the target, so offering it would
     // trade the 310 standoff for a jump into one-shot range. Drop it from the
     // basic pool there. Re-enable with configure({farRingJump:true}).

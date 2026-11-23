@@ -154,10 +154,10 @@ test('skill sweep offers strongest ready basic first and passes the real ready r
   assert.equal(second, 8002, 'cooling 8005 must be excluded; strongest ready skill next');
 });
 
-test('jump 8006 joins the combo and arms the 310-ring recovery gate', () => {
+test('jump 8006 joins the combo when opted in and arms the 310-ring recovery gate', () => {
   const { w } = installGlobals();
   initialize();
-  w.KVPV_COMBO_POLICY.configure({ source: 'custom', basicOrder: [8005, 8004, 8002, 8003, 8001, 8006] });
+  w.KVPV_COMBO_POLICY.configure({ source: 'custom', basicOrder: [8005, 8004, 8002, 8003, 8001, 8006], jumpInBasic: true });
   const now = Date.now(), readyAt = now - 10;
   const selector = {
     _rtt: [[8001, readyAt], [8002, readyAt], [8003, readyAt], [8004, readyAt], [8005, readyAt], [8006, readyAt]],
@@ -179,7 +179,30 @@ test('jump 8006 joins the combo and arms the 310-ring recovery gate', () => {
   assert.equal(w.KVPV_MAP_SKILL_SWEEP(selector, pace, pick), -1, 'no new skill until back on the 310 ring');
 });
 
-test('native source uses runtime row order as fallback and keeps jump last', () => {
+test('jump 8006 stays out of the automatic basic pool by default', () => {
+  const { w } = installGlobals();
+  initialize();
+  w.KVPV_COMBO_POLICY.configure({ source: 'custom', basicOrder: [8005, 8004, 8002, 8003, 8001, 8006] });
+  const now = Date.now(), readyAt = now - 10;
+  const selector = {
+    _rtt: [[8001, readyAt], [8002, readyAt], [8003, readyAt], [8004, readyAt], [8005, readyAt], [8006, readyAt]],
+    _wet: [], _Tet: -1, _Net: 1
+  };
+  const pick = (rows) => Number(rows[0][0]);
+  const pace = { cursor: 0, basicCursor: 0, weave: false, basicStreak: 0, lastAt: -Infinity, pending: null };
+  const seen = [];
+  for (let i = 0; i < 6; i++) {
+    w.KVPV_PLAYER_ASK_AT = -Infinity;
+    pace.pending = null;
+    seen.push(w.KVPV_MAP_SKILL_SWEEP(selector, pace, pick));
+  }
+  assert.deepEqual(seen, [8005, 8004, 8002, 8003, 8001, 8005], 'jump must not break the basic cycle');
+  const jump = w.KVPV_COMBO_POLICY.status().jump;
+  assert.equal(jump.inBasic, false);
+  assert.ok(jump.jumpSkips > 0, 'the filtered jump must be visible in status');
+});
+
+test('native source uses runtime row order as fallback and excludes jump by default', () => {
   const { w } = installGlobals();
   initialize();
   w.KVPV_COMBO_POLICY.configure({ source: 'native', cadence: 8 });
@@ -196,7 +219,7 @@ test('native source uses runtime row order as fallback and keeps jump last', () 
     pace.pending = null;
     seen.push(w.KVPV_MAP_SKILL_SWEEP(selector, pace, pick));
   }
-  assert.deepEqual(seen, [8003, 8005, 8004, 8006], 'runtime row order is the fallback; 8006 is pushed last');
+  assert.deepEqual(seen, [8003, 8005, 8004, 8003], 'runtime row order is the fallback; 8006 is filtered out');
   const status = w.KVPV_COMBO_POLICY.status();
   assert.deepEqual(status.nativeBase.basic, [8003, 8005, 8006, 8004]);
   assert.equal(status.nativeBase.fallback, false);

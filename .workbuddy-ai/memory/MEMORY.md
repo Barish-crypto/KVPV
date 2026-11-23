@@ -12,7 +12,7 @@ Chi tiết từng lần sửa nằm trong `.workbuddy-ai/memory/YYYY-MM-DD.md` (
 - `72` vòng apply phải `pendingModules.push(file);continue;` — `return` làm 98 module sau đó chết đói. `40`/`55` publish idle stub. `validHolyProcTag(value.holyProcTag)` (không phải `value`). Self-heal `43 resetProfile()`, `12 resetAdaptive()`.
 
 ## Combat
-- Roster 8001-8032: đòn thường 0 ms = `8001-8005,8007-8009`; `8006` nhảy 10 s; `8016-8020` boss-only; `8010-8015` cd 1-4 s. `DEFAULT_BASIC_ORDER=[8005,8007,8008,8009,8004,8002,8003,8001,8006]`.
+- Roster 8001-8032: đòn thường 0 ms = `8001-8005,8007-8009`; `8006` nhảy 10 s; `8016-8020` boss-only; `8010-8015` cd 1-4 s. `DEFAULT_BASIC_ORDER=[8005,8007,8008,8009,8004,8002,8003,8001,8006]` nhưng `8006` bị filter khỏi pool tự động mọi map (`jumpInBasic:false`) vì arms 2.5 s ring-return hold → đơ sau 1 vòng skill; opt-in `configure({jumpInBasic:true})`, far-ring vẫn cần `farRingJump:true`.
 - `KVPV_ASK_GAP_MS=10` (`08/09/12/71/78`), TH300 scan 10 ms, engine `timerMs=10`. Basic-first `cadence=12` + `KVPV_TH_POLICY` = 12 đòn thường AND 5000 ms. PvP 77/78/80/81 có basic pool riêng.
 - Đòn bẩy DPS: một ask đi 3 ứng viên trong một cửa sổ `KVPV_PLAYER_ASK_OPEN`; pacer trần 75 ms; `selection` round_robin|damage_first. `08` memo `getSkillVariety` mỗi sweep (108→21 native call).
 - `KVPV_COMBAT_VISUAL` mặc định bật, tốc tween `1e9` cho effect; `{unlimited:false}`→99. Loại move/idle/death **và** animation đánh của nhân vật (`attack*`, `skill_*`, `技能攻击`) — các tên này chạy native để không snap/freeze sau mỗi cast. Chỉ thị giác.

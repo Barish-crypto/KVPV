@@ -410,15 +410,18 @@ test('diagnosis always reads as a Vietnamese sentence and survives a broken PvP 
   assert.equal(status.pvpGuard, '');
 });
 
-test('the jump skill is removed from the basic pool at a far-ring boss', () => {
+test('the jump skill is off by default and still gated at a far-ring boss', () => {
   const source = read('esm/modules/08-range-evidence.mjs');
   // 8006 is a leap toward the target. Offering it while the far ring demands a
   // 310 standoff trades distance for a jump into one-shot range, which is how
   // the character used to die at high Linh Lung / Phù Văn floors.
+  assert.match(source, /jumpInBasic:false/);
   assert.match(source, /farRingJump:false/);
   assert.match(source, /let orderedBasic=typeof options\?\.rankBasic/);
+  assert.match(source, /if\(comboPolicy\.jumpInBasic!==true&&!farRingBoss\(\)&&orderedBasic\.includes\(8006\)\)\{/);
   assert.match(source, /if\(farRingBoss\(\)&&comboPolicy\.farRingJump!==true&&orderedBasic\.includes\(8006\)\)\{/);
   assert.match(source, /orderedBasic=orderedBasic\.filter\(id=>Number\(id\)!==8006\)/);
+  assert.match(source, /Combo jumpInBasic must be a boolean/);
   assert.match(source, /Combo farRingJump must be a boolean/);
   // The filter has to run before the ask loop reads the pool, otherwise the
   // jump is still offered on the very tick that matters.
