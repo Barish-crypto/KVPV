@@ -269,7 +269,7 @@ __esmLocal10=tick;
 __esmLocal13=beforeTask;
 
 
-  function status(){return {enabled:S.enabled,priority:'before_scene_tasks_and_quick_use',confirmAll:S.confirmAll,allowKNB:false,unknownCosts:'manual',asynchronous:true,pollMs:100,requests:S.requests,
+  function status(){return {enabled:S.enabled,priority:'before_scene_tasks_and_quick_use',confirmAll:S.confirmAll,allowKNB:false,unknownCosts:'manual',asynchronous:true,pollMs:1000,requests:S.requests,
 
     reason:S.reason,lastError:S.lastError,skipped:S.skipped.map(__captureESMFunction((__esmLocal15=(x=>({...x}))),"")),history:S.history.map(__captureESMFunction((__esmLocal16=(x=>({...x}))),""))};}
 __esmLocal14=status;
@@ -281,7 +281,7 @@ __esmLocal14=status;
 __esmLocal17=stop;
 
 
-  function start(){S.enabled=true;if(S.timer===null)S.timer=(__getKVPV1()?.timers?.setInterval??W.setInterval)(tick,100);schedule();return status();}
+  function start(){S.enabled=true;if(S.timer===null)S.timer=(__getKVPV1()?.timers?.setInterval??W.setInterval)(tick,1000);schedule();return status();}
 __esmLocal18=start;
 
 

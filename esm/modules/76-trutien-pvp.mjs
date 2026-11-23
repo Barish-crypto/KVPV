@@ -305,7 +305,7 @@ function status(){
   visual:{...S.visual,scope:'TRU_TIEN',visualOnly:true},
   tqSkillProfile:{requested:tqRoster.slice(),learned:[...learned(component(r,'_Eet'))].filter(__captureESMFunction((__esmLocal30=(x=>tqRoster.includes(x))),"")),
     missing:tqRoster.filter(__captureESMFunction((__esmLocal31=(x=>!learned(component(r,'_Eet')).has(x))),"")),source:'catalog manual basics including jump 8006; no Tuyet Hoc or boss hooks'},
-  companions:{enabled:S.companions,scanMs:50,attempts:{...S.companionAttempts},lastSkill:S.companionLastSkill,lastTarget:S.companionLastTarget,
+  companions:{enabled:S.companions,scanMs:1000,attempts:{...S.companionAttempts},lastSkill:S.companionLastSkill,lastTarget:S.companionLastTarget,
     blocked:S.companionBlocked,retryAfter:{...S.companionRetryAfter},errors:S.companionErrors,nativePvPTargetAcceptanceRequired:true},
   skillIds:{th:[],basic:tqRoster.slice()},
   observedSkills:[...S.perSkill.values()].map(__captureESMFunction((__esmLocal32=(row=>({...row,averageDamage:row.hits?row.damage/row.hits:null}))),"")),

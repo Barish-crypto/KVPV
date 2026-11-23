@@ -915,7 +915,7 @@ __esmLocal63=basicBossTick;
       lastError:S.lastError,
 
       allowKNB:false,
-      basicCombat:{enabled:true,active:S.bossCombatOcc!==null&&S.lease,skillIds:[...(W.KVPV_SKILL_CATALOG?.basicIds??[]),...(W.KVPV_SKILL_CATALOG?.activeIds??[])],goal:310,pollMs:100,casts:B.casts,moves:B.moves,distance:B.distance,reason:B.reason,filteredNon8001:B.filtered}
+      basicCombat:{enabled:true,active:S.bossCombatOcc!==null&&S.lease,skillIds:[...(W.KVPV_SKILL_CATALOG?.basicIds??[]),...(W.KVPV_SKILL_CATALOG?.activeIds??[])],goal:310,pollMs:1000,casts:B.casts,moves:B.moves,distance:B.distance,reason:B.reason,filteredNon8001:B.filtered}
 
     };
 
@@ -976,7 +976,7 @@ __esmLocal66=stop;
     S.enabled=true;
 
     const schedule=__getKVPV10()?.timers?.setInterval??W.setInterval;
-    if(typeof W.setInterval==='function'&&typeof schedule==='function')S.timer=schedule(__captureESMFunction((__esmLocal68=(()=>{basicBossTick();const now=Date.now();if(now-B.lastMainTick>=1000){B.lastMainTick=now;tick();}})),""),16);
+    if(typeof W.setInterval==='function'&&typeof schedule==='function')S.timer=schedule(__captureESMFunction((__esmLocal68=(()=>{basicBossTick();const now=Date.now();if(now-B.lastMainTick>=1000){B.lastMainTick=now;tick();}})),""),1000);
     else S.timer=schedule(tick,1000);
 
     watchThanThu();tick();

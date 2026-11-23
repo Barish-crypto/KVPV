@@ -135,7 +135,7 @@
 
   }
 
-  function begin(){started=Date.now();timer=window.setInterval(check,500);check();}
+  function begin(){started=Date.now();timer=window.setInterval(check,1000);check();}
 
   if(scoped)begin();else if(window.parent!==window)send(window.parent,'request');
 

@@ -130,12 +130,12 @@ __esmLocal10=tick;
 function stop(reason='stop'){S.enabled=false;releaseCrystalGuard();const clear=__getKVPV10()?.timers?.clearInterval??W.clearInterval;if(S.timer!==null&&typeof clear==='function')clear(S.timer);S.timer=null;S.reason=reason;}
 __esmLocal13=stop;
 
-function status(){return {enabled:S.enabled,skill:S.skill,crystalMap:CRYSTAL_MAP,crystalScene:CRYSTAL_SCENE,crystalSkills:[...BASIC_IDS,...(W.KVPV_SKILL_CATALOG?.activeIds??[])],crystalMode:'native range, skill thuong plus tuyet hoc',crystalCasts:S.crystalCasts,crystalBlockedNonBasic:S.crystalBlocked,goal:crystalScope()?null:310,tolerance:crystalScope()?null:5,pollMs:16,insideExcludedEvent:excluded(),distance:S.distance,casts:S.casts,moves:S.moves,lastCastAt:S.lastCastAt,reason:S.reason,error:S.error,nativeCooldown:false,nativeRange:true};}
+function status(){return {enabled:S.enabled,skill:S.skill,crystalMap:CRYSTAL_MAP,crystalScene:CRYSTAL_SCENE,crystalSkills:[...BASIC_IDS,...(W.KVPV_SKILL_CATALOG?.activeIds??[])],crystalMode:'native range, skill thuong plus tuyet hoc',crystalCasts:S.crystalCasts,crystalBlockedNonBasic:S.crystalBlocked,goal:crystalScope()?null:310,tolerance:crystalScope()?null:5,pollMs:1000,insideExcludedEvent:excluded(),distance:S.distance,casts:S.casts,moves:S.moves,lastCastAt:S.lastCastAt,reason:S.reason,error:S.error,nativeCooldown:false,nativeRange:true};}
 __esmLocal14=status;
 
 W.KVPV_BASIC310_UNIVERSAL=Object.freeze({status,tick,stop});
 const schedule=__getKVPV10()?.timers?.setInterval??W.setInterval;
-if(typeof W.setInterval==='function'&&typeof schedule==='function')S.timer=schedule(tick,16);
+if(typeof W.setInterval==='function'&&typeof schedule==='function')S.timer=schedule(tick,1000);
 tick();
 })),""))();
 }

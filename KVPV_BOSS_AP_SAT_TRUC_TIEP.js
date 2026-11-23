@@ -86,7 +86,7 @@
     if (typeof native !== 'function' || descriptor?.configurable === false) throw Error('Không thể chặn đòn nối tiếp; hủy thử.');
     const fn = function (...args) { if (castRequested || fired || tookHit || pendingRestore || Date.now() >= endsAt) return undefined; const a = prop(role, 'position'), b = prop(target, 'position'); if (!a || !b || ![a.x, a.y, b.x, b.y].every(Number.isFinite) || Math.hypot(a.x - b.x, a.y - b.y) > 90) return undefined; castRequested = true; return native.apply(this, args); };
     Object.defineProperty(combat, 'combat', { value: fn, configurable: true, writable: true }); hook = { fn, descriptor };
-    timer = W.setInterval(tick, 50); tick();
+    timer = W.setInterval(tick, 1000); tick();
     W.console.info('[KVPV] Thử áp sát 80 đơn vị: tối đa một lần tung chiêu khi vào gần hoặc 5 giây rồi khôi phục đánh xa. Chạy trực tiếp, không yêu cầu dự báo; vẫn có thể trúng đòn Boss. Khôi phục: KVPV_MELEE_TRIAL.restore()');
   } catch (e) { restore('startup failed'); throw e; }
 })();

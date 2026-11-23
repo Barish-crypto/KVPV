@@ -72,7 +72,7 @@ export function initialize(){
  const W=window,KEY='KVPV_DINH_CAO_BASIC_COMBO',old=W[KEY];
  try{old?.stop?.('reload');}catch(_){}
  const actor=String(W.__KVPV_OWN_ACTOR_ID||''),isBasic=__captureESMFunction((__esmLocal1=(id=>W.KVPV_SKILL_CATALOG?.isBasic?.(id)===true)),"isBasic");
- const C={enabled:true,pollMs:16,moveGapMs:80,castGapMs:100,moveFactor:99,stopDistance:180,maxChaseDistance:2000};
+ const C={enabled:true,pollMs:1000,moveGapMs:80,castGapMs:100,moveFactor:99,stopDistance:180,maxChaseDistance:2000};
  const S={timer:null,reason:'outside_combo_scope',lastError:'',blockedNonBasic:0,filteredSelections:0,casts:0,moves:0,lastSkill:null,lastMoveAt:0,lastCastAt:0,movement:'waiting',sweep:{cursor:0,basicCursor:0,weave:false,lastAt:-Infinity,pending:null}};
  let siegeCheckAt=0,siegeReady=false;
  const H={selector:null,selectorFn:null,selectorDescriptor:null,combat:null,combatFn:null,combatDescriptor:null};

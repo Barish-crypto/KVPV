@@ -230,9 +230,9 @@ export function initialize(){
   const road=__captureESMFunction((__esmLocal10=(()=>sceneType()===41&&W._Ba?._cm?._q3t?.ins?.getHasTeamByType?.(1)===true)),"road");
 
   const roadForce=__captureESMFunction((__esmLocal11=(()=>road()&&skillPriority==='basic_force_default'&&__getKVPV9()?.enabled===true&&__getKVPV9()?.combatMode!=='basic8001')),"roadForce");
-  const castGap=__captureESMFunction((__esmLocal12=(()=>{const n=Number(W.KVPV_ASK_GAP_MS??10);return Number.isFinite(n)&&n>=1&&n<=1000?n:10;})),"castGap");
+  const castGap=__captureESMFunction((__esmLocal12=(()=>{const n=Number(W.KVPV_ASK_GAP_MS??1000);return Number.isFinite(n)&&n>=1&&n<=1000?n:1000;})),"castGap");
   // Poll faster only for an actionable target, never multiply native cast calls.
-  const pollInterval=__captureESMFunction((__esmLocal13=(()=>road()&&!roadForce()?100:S.rapidPoll?(skillPriority==='basic_force_default'?1:4):Math.max(16,Number(__getKVPV0()?.pollingGap?.()??0)||0))),"pollInterval");
+  const pollInterval=__captureESMFunction((__esmLocal13=(()=>1000)),"pollInterval");
 
   let roadSelector=null;
 

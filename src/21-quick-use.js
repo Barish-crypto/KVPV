@@ -109,7 +109,7 @@
 
   }
 
-  function status(){return {enabled:S.enabled,actorId:actor,pollMs:50,asynchronous:true,
+  function status(){return {enabled:S.enabled,actorId:actor,pollMs:1000,asynchronous:true,
 
     hookAttached:!!S.hook,requests:S.requests,lastItem:S.lastItem?{...S.lastItem}:null,reason:S.reason,lastError:S.lastError,
 

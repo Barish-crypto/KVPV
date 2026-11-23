@@ -128,7 +128,7 @@
 
   }
 
-  W.KVPV_SOUL_STONE_FAST=Object.freeze({sync:tick,stop,status:()=>({enabled:S.enabled,pollMs:1,reason:S.reason,requests:S.requests,confirmed:S.confirmed,pending:S.pending,error:S.error,allowKNB:false}),
+  W.KVPV_SOUL_STONE_FAST=Object.freeze({sync:tick,stop,status:()=>({enabled:S.enabled,pollMs:1000,reason:S.reason,requests:S.requests,confirmed:S.confirmed,pending:S.pending,error:S.error,allowKNB:false}),
 
     _handoff:()=>({actor,pending:S.pending,saved:S.saved,workerSaved:S.workerSaved,drained:S.drained,requests:S.requests,confirmed:S.confirmed})});
 

@@ -45,9 +45,9 @@
     if(!descriptor||!('value' in descriptor)||!descriptor.writable||!Number.isFinite(descriptor.value)||descriptor.value<=0){reason='config_unavailable_or_already_modified';return;}
     patch={cfg,descriptor,bossId,occ,scene};Object.defineProperty(cfg,'3',{...descriptor,value:0});applied++;reason='selected_boss_client_range_zero';error='';
   }catch(e){error=String(e.message||e);restore();reason='error';}}
-  function status(){return {actor,running,field:'monster_res[3]',target:patch?{bossId:patch.bossId,occ:patch.occ,scene:patch.scene,originalValue:patch.descriptor.value,currentCachedValue:patch.cfg[3]}:null,applied,reason,lastRestore,lastError:error,pollMs:500,playerControl:'Known script combat and boost controllers stopped at installation; native skills left to game.',limits:'Client configuration only, not proven Boss attack range. Selected native Boss only. Previous config restored on target change/death/no target/stop. External changes preserved. Runs until stopped or page reload; reload requires rerunning this snippet. No HP writes or initiated attacks.'};}
+  function status(){return {actor,running,field:'monster_res[3]',target:patch?{bossId:patch.bossId,occ:patch.occ,scene:patch.scene,originalValue:patch.descriptor.value,currentCachedValue:patch.cfg[3]}:null,applied,reason,lastRestore,lastError:error,pollMs:1000,playerControl:'Known script combat and boost controllers stopped at installation; native skills left to game.',limits:'Client configuration only, not proven Boss attack range. Selected native Boss only. Previous config restored on target change/death/no target/stop. External changes preserved. Runs until stopped or page reload; reload requires rerunning this snippet. No HP writes or initiated attacks.'};}
   W.KVPV_BOSS_RANGE0_AUTO=Object.freeze({stop,status,sync,export:()=>JSON.stringify(status(),null,2)});
-  sync();if(running)timer=W.setInterval(sync,500);
+  sync();if(running)timer=W.setInterval(sync,1000);
   console.info('[KVPV] Tự đặt monster_res[3]=0 cho Boss đang chọn. Dừng và hoàn tác: KVPV_BOSS_RANGE0_AUTO.stop().');
   return status();
 })();

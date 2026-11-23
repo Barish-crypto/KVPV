@@ -24,7 +24,7 @@
   }
   function check(){if(!running)return;if(!same()){stop('actor_boss_map_or_scope_changed');return;}const hp=prop(boss,'hp');if(Array.isArray(hp))lastSeen=hp.slice();if(!owned()){stop('hp_replaced_or_changed_after_patch');return;}if(Date.now()-startedAt>=5000)stop('5_second_trial_complete');}
   function report(){check();return JSON.parse(JSON.stringify({actor,bossId,occ,scene:map,startedAt,at:Date.now(),running,reason,restoration,before:saved.slice(0,2),temporaryValue:[Math.max(1,Math.ceil(saved[0]/2)),saved[1]],lastObserved:lastSeen.slice(0,2),currentClientHp:same()?prop(boss,'hp'):null,serverDamageConfirmed:false,limits:'Only the local hp property is replaced. A lower UI value is not server damage or proof of a kill. No attack/reward requests. Restores the prior client snapshot only while this patch still owns the HP array; preserves newer HP updates. Five-second timeout depends on the page event loop.'}));}
-  try{boss.property.set('hp',patched);lastSeen=patched.slice();timer=w.setInterval(check,250);}catch(e){stop('installation_failed');throw e;}
+  try{boss.property.set('hp',patched);lastSeen=patched.slice();timer=w.setInterval(check,1000);}catch(e){stop('installation_failed');throw e;}
   w.KVPV_BOSS_HP_TRIAL=Object.freeze({stop,report,export:()=>JSON.stringify(report(),null,2)});
   console.info('[KVPV] HP client giảm một nửa trong tối đa 5 giây. Hoàn tác: KVPV_BOSS_HP_TRIAL.stop().');
   return report();

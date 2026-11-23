@@ -79,7 +79,7 @@
     if (typeof native !== 'function' || descriptor?.configurable === false) throw Error('Không thể chặn đòn nối tiếp; hủy thử.');
     const fn = function (...args) { if (castRequested || fired || tookHit || pendingRestore || Date.now() >= endsAt) return undefined; castRequested = true; return native.apply(this, args); };
     Object.defineProperty(combat, 'combat', { value: fn, configurable: true, writable: true }); hook = { fn, descriptor };
-    timer = W.setInterval(tick, 50); tick();
+    timer = W.setInterval(tick, 1000); tick();
     W.console.info('[KVPV] Áp sát có điều kiện: tối đa một lần tung chiêu hoặc 1,2 giây rồi khôi phục đánh xa. Không áp sát khi thiếu dự báo. Khôi phục: KVPV_MELEE_TRIAL.restore()');
   } catch (e) { restore('startup failed'); throw e; }
 })();

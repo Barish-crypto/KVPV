@@ -76,7 +76,7 @@
   if(typeof W.setInterval!=='function')return status();
   const owner=W.KVPV_V1?.timers?.setInterval?W.KVPV_V1.timers:W;
   if(typeof owner?.setInterval!=='function')return status();
-  S.timer=owner.setInterval(tick,750);tick();return status();
+  S.timer=owner.setInterval(tick,1000);tick();return status();
  }
  function status(){return {enabled:S.enabled,actor,scans:S.scans,map:S.map,mapChanges:S.changes,lastAt:S.lastAt,
   priority:S.priority,stalled:S.stalled,stalls:S.stalls,lastProgressAt:S.lastProgressAt,

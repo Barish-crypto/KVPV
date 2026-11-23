@@ -186,11 +186,11 @@ __esmLocal5=tick;
 __esmLocal10=stop;
 
 
-  W.KVPV_SOUL_STONE_FAST=Object.freeze({sync:tick,stop,status:__captureESMFunction((__esmLocal11=(()=>({enabled:S.enabled,pollMs:200,reason:S.reason,requests:S.requests,confirmed:S.confirmed,pending:S.pending,error:S.error,allowKNB:false}))),"status"),
+  W.KVPV_SOUL_STONE_FAST=Object.freeze({sync:tick,stop,status:__captureESMFunction((__esmLocal11=(()=>({enabled:S.enabled,pollMs:1000,reason:S.reason,requests:S.requests,confirmed:S.confirmed,pending:S.pending,error:S.error,allowKNB:false}))),"status"),
 
     _handoff:__captureESMFunction((__esmLocal12=(()=>({actor,pending:S.pending,saved:S.saved,workerSaved:S.workerSaved,drained:S.drained,requests:S.requests,confirmed:S.confirmed}))),"_handoff")});
 
-  S.timer=(__getKVPV8()?.timers?.setInterval??W.setInterval)(tick,200);tick();
+  S.timer=(__getKVPV8()?.timers?.setInterval??W.setInterval)(tick,1000);tick();
 
 })),""))();
 

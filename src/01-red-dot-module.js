@@ -3175,7 +3175,7 @@
     try { const m = W._Ba?._OJ?._GJ?.inst; if (m) m._bolZD = false; } catch { }
     S.enabled = true; S.adventure.enabled = true; S.startedAt = Date.now(); redScanReady = false;
     const schedule = W.KVPV_V1?.timers?.setInterval ?? W.setInterval;
-    if (typeof schedule === 'function') S.timer = schedule(tick, 15);
+    if (typeof schedule === 'function') S.timer = schedule(tick, 1000);
     tick();
   }
   function register(id, meta = {}) {
@@ -3351,7 +3351,7 @@
     blocksProgression() { return blockingRedIds().length > 0; },
     ownsProgression() { return S.enabled; },
     status: () => ({
-      enabled: S.enabled, pollMs: 15, workCadenceMs: 15, redDotSnapshotMs: 20, catalogSyncMs: 500, auditRefreshMs: 250,
+      enabled: S.enabled, pollMs: 1000, workCadenceMs: 1000, redDotSnapshotMs: 1000, catalogSyncMs: 1000, auditRefreshMs: 1000,
       reason: S.reason, sent: S.sent, confirmed: S.confirmed, lastError: S.lastError,
       personalDungeon: W.KVPV_DAILY_TRIAL?.status?.() ?? null,
       expGroup: { reason: S.expGroup.reason, blocking: S.expGroup.blocking, red53: api.isActive(53), coordinator: W.KVPV_TEAM_COORDINATOR?.status?.() ?? null },

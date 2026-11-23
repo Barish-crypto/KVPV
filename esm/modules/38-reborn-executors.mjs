@@ -394,7 +394,7 @@ __esmLocal40=stop;
 
   W.KVPV_REBORN_EXECUTORS=Object.freeze({sync,stop,cobaoStageGoal,_coProbe:coProbe,_coRun:coRun,_arenaProbe:arenaProbe,_arenaRun:arenaRun,
 
-    status:__captureESMFunction((__esmLocal41=(()=>({enabled:S.enabled,actor,cobao:{...S.cobao,pollMs:1,bagScanMs:100,plan:coPlan()},arena:{...S.arena,plan:arenaPlan()},allowKNB:false}))),"status"),
+    status:__captureESMFunction((__esmLocal41=(()=>({enabled:S.enabled,actor,cobao:{...S.cobao,pollMs:1000,bagScanMs:1000,plan:coPlan()},arena:{...S.arena,plan:arenaPlan()},allowKNB:false}))),"status"),
 
     _handoff:__captureESMFunction((__esmLocal42=(()=>({actor,cobao:S.cobao,arena:S.arena,lease:S.lease,savedOld:S.savedOld}))),"_handoff")});
 
@@ -406,7 +406,7 @@ __esmLocal40=stop;
 
     }catch(e){if(!/Trung module ID|already exists/i.test(String(e)))throw e;}__getKVPV12()?.toggle?.(d.id,true);}
 
-  S.timer=(__getKVPV11()?.timers?.setInterval??W.setInterval)(sync,500);S.fastTimer=(__getKVPV11()?.timers?.setInterval??W.setInterval)(fastCo,50);sync();
+  S.timer=(__getKVPV11()?.timers?.setInterval??W.setInterval)(sync,1000);S.fastTimer=(__getKVPV11()?.timers?.setInterval??W.setInterval)(fastCo,1000);sync();
 
 })),""))();
 

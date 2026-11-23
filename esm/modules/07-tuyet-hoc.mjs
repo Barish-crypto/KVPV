@@ -101,7 +101,7 @@ export function initialize(){
 
   const CFG={goal:280.4,tolerance:0.45,moveIntervalMs:1500,
 
-    scanMs:500,closeGuard:330};
+    scanMs:1000,closeGuard:330};
 
   const S={running:false,stopped:false,selector:null,combat:null,target:null,
 

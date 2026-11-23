@@ -161,7 +161,7 @@ __esmLocal8=attach;
 __esmLocal10=tick;
 
 
-  function status(){return {enabled:S.enabled,actorId:actor,pollMs:100,asynchronous:true,
+  function status(){return {enabled:S.enabled,actorId:actor,pollMs:1000,asynchronous:true,
 
     hookAttached:!!S.hook,requests:S.requests,lastItem:S.lastItem?{...S.lastItem}:null,reason:S.reason,lastError:S.lastError,
 
@@ -183,7 +183,7 @@ __esmLocal11=status;
 __esmLocal13=stop;
 
 
-  function start(){S.enabled=true;if(S.timer===null)S.timer=(__getKVPV2()?.timers?.setInterval??W.setInterval)(tick,100);schedule();return status();}
+  function start(){S.enabled=true;if(S.timer===null)S.timer=(__getKVPV2()?.timers?.setInterval??W.setInterval)(tick,1000);schedule();return status();}
 __esmLocal14=start;
 
 

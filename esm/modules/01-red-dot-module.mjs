@@ -5553,7 +5553,7 @@ export function initialize() {
       const schedule = __getKVPV14()?.timers?.setInterval ?? W.setInterval;
       const cancel = __getKVPV14()?.timers?.clearInterval ?? W.clearInterval;
       if (typeof schedule !== 'function' || typeof cancel !== 'function') return;
-      if (S.stageTimer === null) { S.stageTimer = schedule(tickStageFlow, 250); S.stageReason = 'timer_restored'; }
+      if (S.stageTimer === null) { S.stageTimer = schedule(tickStageFlow, 1000); S.stageReason = 'timer_restored'; }
       if (!timerMissing && Date.now() - runtimeHealth.lastTickStartedAt < watchdogTimeoutMs) return;
       if (!timerMissing) cancel(S.timer);
       S.timer = schedule(tick, redScanMs); runtimeHealth.lastRecoveryAt = Date.now();
@@ -5720,7 +5720,7 @@ export function initialize() {
         S.enabled = true; S.adventure.enabled = true;
         if (S.stageTimer === null) {
           const schedule = __getKVPV14()?.timers?.setInterval ?? W.setInterval;
-          if (typeof schedule === 'function') { S.stageTimer = schedule(tickStageFlow, 250); S.stageReason = 'timer_restored'; }
+          if (typeof schedule === 'function') { S.stageTimer = schedule(tickStageFlow, 1000); S.stageReason = 'timer_restored'; }
         }
         return;
       }
@@ -5728,7 +5728,7 @@ export function initialize() {
       const schedule = __getKVPV14()?.timers?.setInterval ?? W.setInterval;
       if (typeof schedule === 'function') {
         S.timer = schedule(tick, redScanMs); runtimeHealth.lastTickStartedAt = Date.now();
-        S.stageTimer = schedule(tickStageFlow, 250); S.stageReason = 'starting';
+        S.stageTimer = schedule(tickStageFlow, 1000); S.stageReason = 'starting';
         watchdogTimer = schedule(restartStalledTimer, 5000);
       }
       tick();
@@ -6001,7 +6001,7 @@ export function initialize() {
         return {
           enabled: S.enabled, timerActive: S.timer !== null, tickStalled,
           dispatchPolicy: 'red-dot dispatcher and native auto-stage run on independent timers',
-          stageFlow: { running: S.stageTimer !== null, intervalMs: 250, reason: S.stageReason, lastTickAt: S.lastStageTickAt },
+          stageFlow: { running: S.stageTimer !== null, intervalMs: 1000, reason: S.stageReason, lastTickAt: S.lastStageTickAt },
           diagnosis: !S.enabled ? 'stopped' : S.timer === null ? 'dispatcher_timer_missing' : tickStalled ? 'dispatcher_tick_stalled' :
             runtimeHealth.consecutiveTickErrors ? 'dispatcher_tick_errors' :
               handlerFaults.some(item => item.disabled) ? 'handler_disabled' :
@@ -6060,7 +6060,7 @@ export function initialize() {
         enabled: S.enabled, pollMs: redScanMs, workCadenceMs: redScanMs, redDotSnapshotMs: redScanMs, catalogSyncMs: redScanMs, auditRefreshMs: redScanMs,
         redDotControlKeysIgnored: ignoredControlKeys.slice(0, 32),
         dispatchPolicy: 'red-dot dispatcher and native auto-stage run on independent timers',
-        stageFlow: { running: S.stageTimer !== null, intervalMs: 250, reason: S.stageReason, lastTickAt: S.lastStageTickAt },
+        stageFlow: { running: S.stageTimer !== null, intervalMs: 1000, reason: S.stageReason, lastTickAt: S.lastStageTickAt },
         timing: {
           tickRuns: runtimeHealth.tickRuns, maxTickDurationMs: runtimeHealth.maxTickDurationMs, slowTicks: runtimeHealth.slowTicks,
           inspectScans: runtimeHealth.inspectScans, maxInspectMs: runtimeHealth.maxInspectMs,

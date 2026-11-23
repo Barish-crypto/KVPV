@@ -375,7 +375,7 @@ __esmLocal29=legacy;
       const u = __getKVPV14()?.config;
       
       if (u && !reserve()) {
-        u.checkMs = 50; u.backgroundGapMs = 50; u.noActivityNearEvents = false;
+        u.checkMs = 1000; u.backgroundGapMs = 1000; u.noActivityNearEvents = false;
         
         if (u.maxRequestsPerHour) for (const k of Object.keys(u.maxRequestsPerHour)) u.maxRequestsPerHour[k] = 3600;
       }
@@ -435,7 +435,7 @@ __esmLocal39=__captureESMMethod(this,"independent","get");
  return S.enabled && S.taken; },
     
     status: __captureESMFunction((__esmLocal40=(() => ({
-      enabled: S.enabled, actor, sharedQueue: false, pollMs: 50, reason: S.reason, sent: S.sent, confirmed: S.confirmed,
+      enabled: S.enabled, actor, sharedQueue: false, pollMs: 1000, reason: S.reason, sent: S.sent, confirmed: S.confirmed,
       
       redDots: __getKVPV11()?.status?.().redDots ?? [],
       

@@ -82,12 +82,12 @@ __esmLocal5=tick;
 function stop(reason='stopped'){S.enabled=false;release();const clear=__getKVPV2()?.timers?.clearInterval??W.clearInterval;if(S.timer!=null&&typeof clear==='function')clear(S.timer);S.timer=null;S.reason=reason;}
 __esmLocal7=stop;
 
-function status(){return {enabled:S.enabled,actorMatch:!!owned(),excluded:excluded(),pollMs:100,visualFactor:VISUAL_FACTOR,hookActive:!!S.hook,applied:S.applied,observedActions:S.observed.slice(),matched:S.matched,lastAction:S.lastAction,reason:S.reason,error:S.error,visualOnly:true,nativeMovementPreserved:true};}
+function status(){return {enabled:S.enabled,actorMatch:!!owned(),excluded:excluded(),pollMs:1000,visualFactor:VISUAL_FACTOR,hookActive:!!S.hook,applied:S.applied,observedActions:S.observed.slice(),matched:S.matched,lastAction:S.lastAction,reason:S.reason,error:S.error,visualOnly:true,nativeMovementPreserved:true};}
 __esmLocal8=status;
 
 W.KVPV_MOVE_VISUAL99=Object.freeze({tick,stop,status});
 const schedule=__getKVPV2()?.timers?.setInterval??W.setInterval;
-if(typeof W.setInterval==='function'&&typeof schedule==='function')S.timer=schedule(tick,100);
+if(typeof W.setInterval==='function'&&typeof schedule==='function')S.timer=schedule(tick,1000);
 tick();
 })),""))();
 

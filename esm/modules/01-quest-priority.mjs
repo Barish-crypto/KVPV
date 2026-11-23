@@ -154,7 +154,7 @@ __esmLocal11=sync;
   function stop(reason='manual'){S.enabled=false;if(S.timer!==null)(__getKVPV11()?.timers?.clearInterval??W.clearInterval)(S.timer);S.timer=null;if(reason!=='reload')restore();}
 __esmLocal13=stop;
 
-  function start(){if(S.timer!==null)return;S.enabled=true;{const schedule=__getKVPV11()?.timers?.setInterval??W.setInterval;if(typeof schedule==='function')S.timer=schedule(sync,500);}sync();}
+  function start(){if(S.timer!==null)return;S.enabled=true;{const schedule=__getKVPV11()?.timers?.setInterval??W.setInterval;if(typeof schedule==='function')S.timer=schedule(sync,1000);}sync();}
 __esmLocal14=start;
 
   W.KVPV_QUEST_PRIORITY=Object.freeze({start,stop,sync,hasPriority,blocks,

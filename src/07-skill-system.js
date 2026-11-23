@@ -84,7 +84,7 @@ function __KVPV_SKILL_SOURCE_00_skill_async_observer_js() {
  const actor=String(W.__KVPV_OWN_ACTOR_ID??'');
  const ids=[8001,8002,8003,8004,8005,1001,1002,1003,1004,1005,1006,1007,1008];
  const S={timer:null,enabled:true,busy:false,checks:0,updatedAt:0,reason:'waiting_role',skills:[],error:''};
- const pollMs=10; // Read-only TH readiness sampling, never a casting interval.
+ const pollMs=1000; // Read-only TH readiness sampling, never a casting interval.
  const owned=()=>!!actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED;
  const role=()=>{const world=W._C?._Ba?.instance;return world?.getRole?.(Number(actor))??world?.getRole?.(actor);};
  async function scan(){
@@ -290,7 +290,7 @@ function __KVPV_SKILL_SOURCE_07_tuyet_hoc_js() {
 
   const CFG={goal:280.4,tolerance:0.45,moveIntervalMs:1500,
 
-    scanMs:500,closeGuard:330,warnNoHitMs:25000};
+    scanMs:1000,closeGuard:330,warnNoHitMs:25000};
 
   const S={running:false,stopped:false,selector:null,combat:null,target:null,
 
@@ -687,7 +687,7 @@ function __KVPV_SKILL_SOURCE_08_range_evidence_js() {
 
 
 
-  const CFG={min:300,max:312,goal:302,tolerance:5,scanMs:100,basicOnly:false,basicAnimationSpeed:1,tqBasicVisualSpeed:1,tqTuyetHocVisualSpeed:99,clientPaceMs:null,afterTHWaitMs:0,moveWaitMs:150,castTtlMs:3500,minCastConfirmations:2,paceMs:75};
+  const CFG={min:300,max:312,goal:302,tolerance:5,scanMs:1000,basicOnly:false,basicAnimationSpeed:1,tqBasicVisualSpeed:1,tqTuyetHocVisualSpeed:99,clientPaceMs:null,afterTHWaitMs:0,moveWaitMs:150,castTtlMs:3500,minCastConfirmations:2,paceMs:75};
   let statusReentrant=false;
 
   const scopedCombat=()=>W.KVPV_DESKTOP_CONTROL?.scopeProfile?.(W.KVPV_FAR_SCOPE?.status?.()?.kind)??null;
@@ -2514,7 +2514,7 @@ function __KVPV_SKILL_SOURCE_08_range_evidence_js() {
 
   }
 
-  function setBasicOnly(enabled=true){CFG.basicOnly=!!enabled;CFG.scanMs=100;
+  function setBasicOnly(enabled=true){CFG.basicOnly=!!enabled;CFG.scanMs=1000;
 
     if(enabled){mixed.enabled=true;mixed.primary=true;mixed.rotation=[8001];mixed.rotationCursor=0;mixed.wantBasic=true;mixed.basicPaceMs=0;mixed.ready.clear();burst.enabled=false;CFG.clientPaceMs=0;}
 
@@ -2658,7 +2658,7 @@ function __KVPV_SKILL_SOURCE_09_boss_unified_js() {
    W.KVPV_MODE.start(modes[mode]);
    S.mode=mode;S.enabled=true;S.reason='native_single_owner_'+mode;
    if(S.timer===null){const owner=W.KVPV_V1?.timers?.setInterval?W.KVPV_V1.timers:W;
-     if(typeof W.setInterval==='function'&&typeof owner?.setInterval==='function')S.timer=owner.setInterval(()=>tick(),250);
+     if(typeof W.setInterval==='function'&&typeof owner?.setInterval==='function')S.timer=owner.setInterval(()=>tick(),1000);
    }
    return status();
  }
@@ -2811,7 +2811,7 @@ function __KVPV_SKILL_SOURCE_09_combat_engine_js() {
   if(typeof W.setInterval!=='function'){S.reason='waiting_timer_api';return state();}
   S.enabled=true;
   if(S.timer===null){const owner=W.KVPV_V1?.timers?.setInterval?W.KVPV_V1.timers:W;
-   S.timer=owner.setInterval(()=>{void tick();},1);}
+   S.timer=owner.setInterval(()=>{void tick();},1000);}
   S.reason='armed';return state();}
  W.KVPV_COMBAT_ENGINE=Object.freeze({start,stop,tick,status:state,skillIds:ids.slice()});
  // Startup is timerless in preflight; in the real game, arm once and wait for boss scope.
@@ -3140,7 +3140,7 @@ function __KVPV_SKILL_SOURCE_09_modes_js() {
 
     const schedule=W.KVPV_V1?.timers?.setInterval??W.setInterval;
 
-    if(mapTimer==null&&typeof schedule==='function')mapTimer=schedule(syncMap,75);
+    if(mapTimer==null&&typeof schedule==='function')mapTimer=schedule(syncMap,1000);
 
   }
 
@@ -3448,7 +3448,7 @@ function __KVPV_SKILL_SOURCE_09_range_keeper310_js() {
 'use strict';
 const W=window,actor=String(W.__KVPV_OWN_ACTOR_ID||''),prev=W.KVPV_RANGE_KEEP310;
 prev?.stop?.();
-const C={distance:310,tolerance:2,pollMs:250,minMoveMs:800};
+const C={distance:310,tolerance:2,pollMs:1000,minMoveMs:800};
 const S={enabled:false,timer:null,lastMoveAt:0,moves:0,distance:null,scope:'OUTSIDE',reason:'off',error:'',lastScopeAt:0,phase:'FIGHT',hpPct:null,retreats:0,ownMovePending:false,arrivalStops:0};
 const owned=()=>actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED;
 const pos=o=>{const p=o?.property?.get?.('position');return Number.isFinite(Number(p?.x))&&Number.isFinite(Number(p?.y))?{x:Number(p.x),y:Number(p.y)}:null;};
@@ -3630,7 +3630,7 @@ function cdStop(reason='manual'){
 function cdStatus(){return {enabled:CD.enabled,active:!!CD.hook&&CD.hook.obj.isCooldown===CD.hook.fn&&cdScope(),
  forcedTrue:0,forcedFalse:CD.forced,returnValueWhenActive:false,reason:CD.reason,serverCooldownModified:false};}
 W.KVPV_TQ_8001_CD=Object.freeze({status:cdStatus,stop:cdStop});
-if(typeof W.setInterval==='function')CD.timer=W.setInterval(cdSync,1);
+if(typeof W.setInterval==='function')CD.timer=W.setInterval(cdSync,1000);
 cdSync();
 W.KVPV_TH300_RESTORE=Object.freeze({activate,status:()=>({mode:W.KVPV_MODE?.status?.(),th:W.KVPV_TH300?.status?.(false),newEngine:W.KVPV_COMBAT_ENGINE?.status?.()})});
 activate();
@@ -3660,7 +3660,7 @@ function __KVPV_SKILL_SOURCE_10_experimental_boost_js() {
 
   const state={enabled:true,timer:null,move:null,hooks:new Map(),nextCompanionScan:0,lastError:''};
 
-  const config={companionFactor:10,moveFactor:99,movementSyncMs:16,companionScanMs:100,clientWaitMs:{}};
+  const config={companionFactor:10,moveFactor:99,movementSyncMs:1000,companionScanMs:1000,clientWaitMs:{}};
 
   const ownActor=()=>actor&&String(W._Ba?._rJ?._O$?.ins?.actorId??'')===actor&&!W.__KVPV_UNIVERSAL_HALTED;
 
@@ -5274,7 +5274,7 @@ function __KVPV_SKILL_SOURCE_23_beast_island_js() {
       lastError:S.lastError,
 
       allowKNB:false,
-      basicCombat:{enabled:true,active:S.bossCombatOcc!==null&&S.lease,skillIds:[8001],goal:310,pollMs:1,casts:B.casts,moves:B.moves,distance:B.distance,reason:B.reason,filteredNon8001:B.filtered}
+      basicCombat:{enabled:true,active:S.bossCombatOcc!==null&&S.lease,skillIds:[8001],goal:310,pollMs:1000,casts:B.casts,moves:B.moves,distance:B.distance,reason:B.reason,filteredNon8001:B.filtered}
 
     };
 
@@ -5309,7 +5309,7 @@ function __KVPV_SKILL_SOURCE_23_beast_island_js() {
     S.enabled=true;
 
     const schedule=W.KVPV_V1?.timers?.setInterval??W.setInterval;
-    if(typeof W.setInterval==='function'&&typeof schedule==='function')S.timer=schedule(()=>{basicBossTick();const now=Date.now();if(now-B.lastMainTick>=1000){B.lastMainTick=now;tick();}},1);
+    if(typeof W.setInterval==='function'&&typeof schedule==='function')S.timer=schedule(()=>{basicBossTick();const now=Date.now();if(now-B.lastMainTick>=1000){B.lastMainTick=now;tick();}},1000);
     else S.timer=schedule(tick,1000);
 
     tick();
@@ -5573,7 +5573,7 @@ function __KVPV_SKILL_SOURCE_50_companion_combat_js() {
 
   try{old?.stop?.();}catch(e){W.KVPV_V1?.diagnostics?.record?.(e);}
 
-  const actor=String(W.__KVPV_OWN_ACTOR_ID??''),allowed=new Set(['THIEN_QUAN','LINH_LUNG','PHU_VAN','TRU_TIEN']),scanMs=50;
+  const actor=String(W.__KVPV_OWN_ACTOR_ID??''),allowed=new Set(['THIEN_QUAN','LINH_LUNG','PHU_VAN','TRU_TIEN']),scanMs=1000;
 
   const S={enabled:true,timer:null,role:null,ride:null,mansion:null,mansionAttempts:0,dispatching:false,reason:'starting',lastError:'',
 
@@ -5836,10 +5836,10 @@ function tick(){if(!S.enabled)return;
  }catch(e){S.error=String(e?.message??e);S.reason='error';}
 }
 function stop(reason='stopped'){S.enabled=false;releaseGuard();restoreMove();const clear=W.KVPV_V1?.timers?.clearInterval??W.clearInterval;if(S.timer!=null&&typeof clear==='function')clear(S.timer);S.timer=null;S.reason=reason;}
-function status(){return {enabled:S.enabled,inside:type()===84,skills:[...C.tuyetHoc,...C.skills,...(W.KVPV_TRANSFORM10?.skills?.().map(x=>x.id)||[])],combo:'native transformed skills, then Tuyet Hoc, then basics',pollMs:1,nativeCooldownPreserved:true,tuyetHoc:true,casts:S.casts,transformCasts:S.transformCasts,thCasts:S.thCasts,basicCasts:S.basicCasts,lastSkill:S.lastSkill,blockedCooldown:S.blocked,filteredNonCombo:S.filtered,filterActive:!!S.guard,sceneId:W._C?._Mn?._Cn?.currentID??null,sceneType:type(),actorMatch:!!own(),targetType:(()=>{const r=W._C?._Ba?.instance?.getRole?.(Number(actor));return comp(r,'_Het')?.target?.property?.get?.('type')??null;})(),combatMode:W.KVPV_MODE?.status?.(false)?.mode??null,timerActive:S.timer!==null,moveFactor:C.moveFactor,movement:S.movement,moveBase:S.moveBase,moveApplied:S.moveApplied,moveActive:!!MOVE.obj,visual:{...S.visual,transformVisualFactor:null,visualOnly:false,nativeSkillSpeed:true},reason:S.reason,error:S.error};}
+function status(){return {enabled:S.enabled,inside:type()===84,skills:[...C.tuyetHoc,...C.skills,...(W.KVPV_TRANSFORM10?.skills?.().map(x=>x.id)||[])],combo:'native transformed skills, then Tuyet Hoc, then basics',pollMs:1000,nativeCooldownPreserved:true,tuyetHoc:true,casts:S.casts,transformCasts:S.transformCasts,thCasts:S.thCasts,basicCasts:S.basicCasts,lastSkill:S.lastSkill,blockedCooldown:S.blocked,filteredNonCombo:S.filtered,filterActive:!!S.guard,sceneId:W._C?._Mn?._Cn?.currentID??null,sceneType:type(),actorMatch:!!own(),targetType:(()=>{const r=W._C?._Ba?.instance?.getRole?.(Number(actor));return comp(r,'_Het')?.target?.property?.get?.('type')??null;})(),combatMode:W.KVPV_MODE?.status?.(false)?.mode??null,timerActive:S.timer!==null,moveFactor:C.moveFactor,movement:S.movement,moveBase:S.moveBase,moveApplied:S.moveApplied,moveActive:!!MOVE.obj,visual:{...S.visual,transformVisualFactor:null,visualOnly:false,nativeSkillSpeed:true},reason:S.reason,error:S.error};}
 W.KVPV_KIEM_KHIEU_BASIC=Object.freeze({tick,status,stop});
 const schedule=W.KVPV_V1?.timers?.setInterval??W.setInterval;
-if(typeof W.setInterval==='function'&&typeof schedule==='function')S.timer=schedule(tick,1);
+if(typeof W.setInterval==='function'&&typeof schedule==='function')S.timer=schedule(tick,1000);
 tick();
 })();/* KVPV_SKILL_SOURCE_END 71-kiem-khieu-basic.js */
 }
@@ -6024,7 +6024,7 @@ function status(){
   visual:{...S.visual,scope:'TRU_TIEN',visualOnly:true},
   tqSkillProfile:{requested:tqRoster.slice(),learned:[...learned(component(r,'_Eet'))].filter(x=>tqRoster.includes(x)),
     missing:tqRoster.filter(x=>!learned(component(r,'_Eet')).has(x)),source:'Tian Quan five native basics; no Tuyet Hoc or boss hooks'},
-  companions:{enabled:S.companions,scanMs:50,attempts:{...S.companionAttempts},lastSkill:S.companionLastSkill,lastTarget:S.companionLastTarget,
+  companions:{enabled:S.companions,scanMs:1000,attempts:{...S.companionAttempts},lastSkill:S.companionLastSkill,lastTarget:S.companionLastTarget,
     blocked:S.companionBlocked,retryAfter:{...S.companionRetryAfter},errors:S.companionErrors,nativePvPTargetAcceptanceRequired:true},
   skillIds:{th:[],basic:tqRoster.slice()},
   observedSkills:[...S.perSkill.values()].map(row=>({...row,averageDamage:row.hits?row.damage/row.hits:null})),
@@ -6137,7 +6137,7 @@ function __KVPV_SKILL_SOURCE_77_strongest_team_pvp_js() {
 const W=window,KEY='KVPV_STRONGEST_PVP',old=W[KEY];
 try{old?.stop?.('reload');}catch(e){W.KVPV_V1?.diagnostics?.record?.(e);}
 const actor=String(W.__KVPV_OWN_ACTOR_ID||'');
-const C={enabled:true,nativeAttack:true,dodgeTH:true,pollMs:120};
+const C={enabled:true,nativeAttack:true,dodgeTH:true,pollMs:1000};
 const S={timer:null,armedDodge:false,casts:0,blocked:0,thCasts:0,basicCasts:0,transformCasts:0,
  lastSkill:null,lastCastAt:null,reason:'waiting_scene_82',lastError:'',enemyId:''};
 const prop=(o,k)=>o?.property?.get?.(k);
@@ -6267,7 +6267,7 @@ try{old?.stop?.('reload');}catch(e){W.KVPV_V1?.diagnostics?.record?.(e);}
 const actor=String(W.__KVPV_OWN_ACTOR_ID||'');
 const C=Object.freeze({skills:[8001,8002,8003,8004,8005],tuyetHoc:[1001,1002,1003,1004,1005,1006,1007,1008],
  hpRetreat:0.10,hpResume:0.15,distance:600,fleeBelow:580,step:260,
- pollMs:150,idleMs:800,moveGapMs:450,maxScan:300,moveFactor:5});
+ pollMs:1000,idleMs:800,moveGapMs:450,maxScan:300,moveFactor:5});
 const S={enabled:false,timer:null,timerMs:null,retreat:false,casts:0,moves:0,blocked:0,
  lastCast:null,lastMove:-Infinity,lastDestination:null,enemyId:'',nearDistance:null,
  thCasts:0,basicCasts:0,moveBase:null,moveApplied:null,reason:'off',lastError:''};
@@ -6450,7 +6450,7 @@ function __KVPV_SKILL_SOURCE_81_tranh_ba_tu_phuong_pvp_js() {
   const W=window,KEY='KVPV_TRANH_BA_TU_PHUONG',old=W[KEY];
   try{old?.stop?.('reload');}catch(_){}
   const actor=String(W.__KVPV_OWN_ACTOR_ID||'');
-  const C={pollMs:1,mapId:null,enabled:true,moveGapMs:80,stopDistance:180,maxChaseDistance:2000,visualSpeed:99999};
+  const C={pollMs:1000,mapId:null,enabled:true,moveGapMs:80,stopDistance:180,maxChaseDistance:2000,visualSpeed:99999};
    const S={timer:null,casts:0,th:0,basic:0,transform:0,blocked:0,reason:'map_not_calibrated',error:'',lastSkill:null,readyTH:0,readyBasic:0,moves:0,lastMoveAt:0,visualScaled:0,visualUnavailable:0};
   const MOVE={obj:null,base:null,applied:null,factor:99};
   const prop=(r,k)=>r?.property?.get?.(k);
@@ -6665,10 +6665,10 @@ function tick(){try{
  combat.combat(8001);S.casts++;S.lastCastAt=Date.now();S.reason='cast_8001';
  }catch(e){S.error=String(e?.message??e);S.reason='error';}}
 function stop(reason='stop'){S.enabled=false;releaseCrystalGuard();const clear=W.KVPV_V1?.timers?.clearInterval??W.clearInterval;if(S.timer!==null&&typeof clear==='function')clear(S.timer);S.timer=null;S.reason=reason;}
-function status(){return {enabled:S.enabled,skill:8001,crystalMap:CRYSTAL_MAP,crystalScene:CRYSTAL_SCENE,crystalSkills:BASIC_IDS.slice(),crystalMode:'native range, no standoff',crystalCasts:S.crystalCasts,crystalBlockedNonBasic:S.crystalBlocked,goal:crystalScope()?null:310,tolerance:crystalScope()?null:5,pollMs:1,insideExcludedEvent:excluded(),distance:S.distance,casts:S.casts,moves:S.moves,lastCastAt:S.lastCastAt,reason:S.reason,error:S.error,nativeCooldown:true,nativeRange:true};}
+function status(){return {enabled:S.enabled,skill:8001,crystalMap:CRYSTAL_MAP,crystalScene:CRYSTAL_SCENE,crystalSkills:BASIC_IDS.slice(),crystalMode:'native range, no standoff',crystalCasts:S.crystalCasts,crystalBlockedNonBasic:S.crystalBlocked,goal:crystalScope()?null:310,tolerance:crystalScope()?null:5,pollMs:1000,insideExcludedEvent:excluded(),distance:S.distance,casts:S.casts,moves:S.moves,lastCastAt:S.lastCastAt,reason:S.reason,error:S.error,nativeCooldown:true,nativeRange:true};}
 W.KVPV_BASIC310_UNIVERSAL=Object.freeze({status,tick,stop});
 const schedule=W.KVPV_V1?.timers?.setInterval??W.setInterval;
-if(typeof W.setInterval==='function'&&typeof schedule==='function')S.timer=schedule(tick,1);
+if(typeof W.setInterval==='function'&&typeof schedule==='function')S.timer=schedule(tick,1000);
 tick();
 })();/* KVPV_SKILL_SOURCE_END 84-basic310-universal.js */
 }
@@ -6731,10 +6731,10 @@ function calibrateHere(){if(!own()||!(map()>0)||!Number.isFinite(type())||
  Number(W._Ba?._$a?._yo?.ins?.intoSce?.[0])!==map())throw Error('Enter the verified Le Hoi Khu Thu event map first');
  S.mapId=map();S.sceneType=type();S.reason='calibrated';tick();return status();}
 function stop(reason='stopped'){S.enabled=false;releaseGuard();const clear=W.KVPV_V1?.timers?.clearInterval??W.clearInterval;if(S.timer!=null&&typeof clear==='function')clear(S.timer);S.timer=null;S.reason=reason;}
-function status(){return {enabled:S.enabled,calibratedMap:S.mapId,sceneType:S.sceneType,inside:inside(),skill:8001,goal:310,pollMs:1,casts:S.casts,moves:S.moves,distance:S.distance,reason:S.reason,error:S.error,filteredNon8001:S.filtered,nativeCooldown:true,allowKNB:false};}
+function status(){return {enabled:S.enabled,calibratedMap:S.mapId,sceneType:S.sceneType,inside:inside(),skill:8001,goal:310,pollMs:1000,casts:S.casts,moves:S.moves,distance:S.distance,reason:S.reason,error:S.error,filteredNon8001:S.filtered,nativeCooldown:true,allowKNB:false};}
 W[KEY]=Object.freeze({calibrateHere,status,tick,stop});
 const schedule=W.KVPV_V1?.timers?.setInterval??W.setInterval;
-if(typeof W.setInterval==='function'&&typeof schedule==='function')S.timer=schedule(tick,1);
+if(typeof W.setInterval==='function'&&typeof schedule==='function')S.timer=schedule(tick,1000);
 })();/* KVPV_SKILL_SOURCE_END 85-le-hoi-khu-thu-boss.js */
 }
 
@@ -6750,7 +6750,7 @@ function __KVPV_SKILL_SOURCE_86_dinh_cao_basic_combo_js() {
  const W=window,KEY='KVPV_DINH_CAO_BASIC_COMBO',old=W[KEY];
  try{old?.stop?.('reload');}catch(_){}
  const actor=String(W.__KVPV_OWN_ACTOR_ID||''),isBasic=id=>Number.isSafeInteger(Number(id))&&Number(id)>=8001&&Number(id)<=8005;
- const C={enabled:true,pollMs:16,moveGapMs:80,castGapMs:80,moveFactor:99,stopDistance:180,maxChaseDistance:2000};
+ const C={enabled:true,pollMs:1000,moveGapMs:80,castGapMs:80,moveFactor:99,stopDistance:180,maxChaseDistance:2000};
  const S={timer:null,reason:'outside_combo_scope',lastError:'',blockedNonBasic:0,filteredSelections:0,casts:0,moves:0,lastSkill:null,lastMoveAt:0,lastCastAt:0,movement:'waiting'};
  let siegeCheckAt=0,siegeReady=false;
  const H={selector:null,selectorFn:null,selectorDescriptor:null,combat:null,combatFn:null,combatDescriptor:null};

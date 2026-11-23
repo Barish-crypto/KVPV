@@ -245,7 +245,7 @@
       const u = W.KVPV_UPGRADES?.config;
       
       if (u && !reserve()) {
-        u.checkMs = 50; u.backgroundGapMs = 50; u.noActivityNearEvents = false;
+        u.checkMs = 1000; u.backgroundGapMs = 1000; u.noActivityNearEvents = false;
         
         if (u.maxRequestsPerHour) for (const k of Object.keys(u.maxRequestsPerHour)) u.maxRequestsPerHour[k] = 3600;
       }
@@ -297,7 +297,7 @@
     start, stop, sync: tick, canDirectDuringPve, legacyBusy: () => S.upgrades?.busy.call(S.upgrades.object) ?? true, get independent() { return S.enabled && S.taken; },
     
     status: () => ({
-      enabled: S.enabled, actor, sharedQueue: false, pollMs: 50, reason: S.reason, sent: S.sent, confirmed: S.confirmed,
+      enabled: S.enabled, actor, sharedQueue: false, pollMs: 1000, reason: S.reason, sent: S.sent, confirmed: S.confirmed,
       
       redDots: W.KVPV_RED_DOT_MODULE?.status?.().redDots ?? [],
       

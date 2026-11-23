@@ -12,7 +12,7 @@
  if(W.KVPV_DAILY?.config)return; // preserve active jobs, ACK and pending on live reload
  const timers=W.KVPV_V1.timers;
  const __KVPV29={
-  every(fn,ms){return timers.setInterval(fn,Math.max(250,Number(ms)||600));},
+  every(fn,ms){return timers.setInterval(fn,Math.max(1000,Number(ms)||1000));},
   cancel(id){if(id!=null)timers.clearInterval(id);},
   tag(){return true;}
  };

@@ -71,7 +71,7 @@
   timer=W.setInterval(()=>{
     if(String(user()?.actorId||'')!==actor||boss.isValid===false||me?.getComponent?.(Comp)?.target!==boss||String(W._C?._Mn?._Cn?.currentID??'')!==scene)stop('actor/Boss/map changed');
     else if(Date.now()-startedAt>=180000)stop('3-minute observation complete');
-  },500);
+  },1000);
   W.KVPV_BOSS_SCOUT=Object.freeze({report,export:()=>JSON.stringify(report(),null,2),stop});
   const initial=report();W.console.table(initial.skills.map(s=>({id:s.skillId,name:s.name,source:s.configSource})));
   W.console.info('[KVPV] Đang đọc Boss, không tự áp sát. Lấy dữ liệu: copy(KVPV_BOSS_SCOUT.export()). Muốn quan sát trước khi đánh, tắt auto game bằng UI.');

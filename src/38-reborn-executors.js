@@ -257,7 +257,7 @@
 
   W.KVPV_REBORN_EXECUTORS=Object.freeze({sync,stop,cobaoStageGoal,_coProbe:coProbe,_coRun:coRun,_arenaProbe:arenaProbe,_arenaRun:arenaRun,
 
-    status:()=>({enabled:S.enabled,actor,cobao:{...S.cobao,pollMs:1,bagScanMs:100,plan:coPlan()},arena:{...S.arena,plan:arenaPlan()},allowKNB:false}),
+    status:()=>({enabled:S.enabled,actor,cobao:{...S.cobao,pollMs:1000,bagScanMs:1000,plan:coPlan()},arena:{...S.arena,plan:arenaPlan()},allowKNB:false}),
 
     _handoff:()=>({actor,cobao:S.cobao,arena:S.arena,lease:S.lease,savedOld:S.savedOld})});
 

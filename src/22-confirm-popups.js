@@ -197,7 +197,7 @@
 
     return now<S.priorityUntil;}
 
-  function status(){return {enabled:S.enabled,priority:'before_scene_tasks_and_quick_use',confirmAll:S.confirmAll,allowKNB:false,unknownCosts:'manual',asynchronous:true,pollMs:100,requests:S.requests,
+  function status(){return {enabled:S.enabled,priority:'before_scene_tasks_and_quick_use',confirmAll:S.confirmAll,allowKNB:false,unknownCosts:'manual',asynchronous:true,pollMs:1000,requests:S.requests,
 
     reason:S.reason,lastError:S.lastError,skipped:S.skipped.map(x=>({...x})),history:S.history.map(x=>({...x}))};}
 

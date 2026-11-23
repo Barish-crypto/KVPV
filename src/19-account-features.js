@@ -997,7 +997,7 @@
 
   }
 
-  const C={enabled:true,autoRefine:true,pollMs:750,minGapMs:1500,
+  const C={enabled:true,autoRefine:true,pollMs:1000,minGapMs:1500,
 
     ackTimeoutMs:30000,maxAttemptsPerQuest:40,maxItemPerUpgrade:10000,
 
@@ -1345,7 +1345,7 @@
 
   const C={enabled:true,autoInlay:true,requireCommonScene:true,
 
-    pollMs:750,minGapMs:1600,ackTimeoutMs:30000,maxRequestsPerQuest:8,
+    pollMs:1000,minGapMs:1600,ackTimeoutMs:30000,maxRequestsPerQuest:8,
 
     slots:[1,2,3,4,5,6,7,8],maxHistory:80};
 
@@ -1707,7 +1707,7 @@
 
     sceneId: 34,
 
-    pollMs: 900,
+    pollMs: 1000,
 
     minGapMs: 2500,
 
@@ -2067,7 +2067,7 @@
 
   if(W[NAME]?.installed){console.info('[BEAUTY933] Already installed');return;}
 
-  const C={enabled:true,autoActivate:true,pollMs:800,minGapMs:1000,
+  const C={enabled:true,autoActivate:true,pollMs:1000,minGapMs:1000,
 
     ackTimeoutMs:30000,maxCommandsSession:90,maxHistory:100};
 
@@ -2403,7 +2403,7 @@
 
   const C={enabled:true,autoStart:true,autoClaim:true,onlyDouble:true,
 
-    pollMs:900,minActionGapMs:1200,ackTimeoutMs:30000,
+    pollMs:1000,minActionGapMs:1200,ackTimeoutMs:30000,
 
     refreshAfterMs:3000,readWhenNoModel:true,maxActionsPerSession:10,
 

@@ -680,7 +680,7 @@ export function initialize(){
  const __KVPV29={
   every(fn,ms){
 __esmLocal1=__captureESMMethod(this,"every","init");
-return timers.setInterval(fn,Math.max(250,Number(ms)||600));},
+return timers.setInterval(fn,Math.max(1000,Number(ms)||1000));},
   cancel(id){
 __esmLocal2=__captureESMMethod(this,"cancel","init");
 if(id!=null)timers.clearInterval(id);},

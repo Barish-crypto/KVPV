@@ -75,7 +75,7 @@ function tick(){
 }
 __esmLocal4=tick;
 
-function status(){const h=S.history.slice(-30),v=h.map(__captureESMFunction((__esmLocal6=(x=>x.speedPerSec)),"")),average=v.length?v.reduce(__captureESMFunction((__esmLocal7=((a,b)=>a+b)),""),0)/v.length:0;return {enabled:S.enabled,actorMatch:!!owned(),excluded:excluded(),pollMs:100,samples:S.samples,distanceObserved:Math.round(S.distance*100)/100,avgRecentSpeed:Math.round(average*100)/100,peakSpeed:S.peakSpeed,possibleReversals:S.rollbacks,reason:S.reason,error:S.error,readOnly:true,note:'Client-observed coordinates only: reversals can be ordinary turns; server speed acceptance cannot be proven without server data.'};}
+function status(){const h=S.history.slice(-30),v=h.map(__captureESMFunction((__esmLocal6=(x=>x.speedPerSec)),"")),average=v.length?v.reduce(__captureESMFunction((__esmLocal7=((a,b)=>a+b)),""),0)/v.length:0;return {enabled:S.enabled,actorMatch:!!owned(),excluded:excluded(),pollMs:1000,samples:S.samples,distanceObserved:Math.round(S.distance*100)/100,avgRecentSpeed:Math.round(average*100)/100,peakSpeed:S.peakSpeed,possibleReversals:S.rollbacks,reason:S.reason,error:S.error,readOnly:true,note:'Client-observed coordinates only: reversals can be ordinary turns; server speed acceptance cannot be proven without server data.'};}
 __esmLocal5=status;
 
 function report(){return {...status(),recent:S.history.slice(-60).map(__captureESMFunction((__esmLocal9=(x=>({...x}))),""))};}
@@ -86,7 +86,7 @@ __esmLocal10=stop;
 
 W.KVPV_MOVEMENT_OBSERVER=Object.freeze({status,report,tick,stop});
 const schedule=__getKVPV2()?.timers?.setInterval??W.setInterval;
-if(typeof W.setInterval==='function'&&typeof schedule==='function')S.timer=schedule(tick,100);
+if(typeof W.setInterval==='function'&&typeof schedule==='function')S.timer=schedule(tick,1000);
 tick();
 })),""))();
 }

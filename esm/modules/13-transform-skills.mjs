@@ -255,7 +255,7 @@ __esmLocal13=activate;
 
       if(enabled&&transformed()&&(__getKVPV3()??__getKVPV8())?.inside?.()===true&&__getKVPV6()?.status?.(false)?.running)__getKVPV6().sync();
 
-    })),""),100);
+    })),""),1000);
 
   }
 __esmLocal14=schedule;

@@ -84,7 +84,7 @@ export function initialize(){
 
   try{old?.stop?.();}catch(e){__getKVPV4()?.diagnostics?.record?.(e);}
 
-  const actor=String(W.__KVPV_OWN_ACTOR_ID??''),allowed=new Set(['THIEN_QUAN','LINH_LUNG','PHU_VAN','TRU_TIEN']),scanMs=8;
+  const actor=String(W.__KVPV_OWN_ACTOR_ID??''),allowed=new Set(['THIEN_QUAN','LINH_LUNG','PHU_VAN','TRU_TIEN']),scanMs=1000;
 
   const S={enabled:true,timer:null,timerMs:scanMs,role:null,ride:null,mansion:null,mansionAttempts:0,dispatching:false,reason:'starting',lastError:'',
 
@@ -150,18 +150,8 @@ __esmLocal10=playerSkill;
   }
 
   function nextScanInterval(){
-    const now=Date.now();
-    let nearestReadyMs=Infinity;
-    for(const key of ['pet','fuwa','ride','mansion']){
-      const selector=component(prop(S.role,key+'Context'),'_Eet');
-      if(!selector)continue;
-      const preview=previewNativeSkill(selector);
-      if(preview?.boundary&&Number.isFinite(preview.waitMs)&&preview.waitMs>=0)
-        nearestReadyMs=Math.min(nearestReadyMs,preview.waitMs);
-    }
-    return nearestReadyMs<=scanMs
-      ?Math.max(1,Math.min(scanMs,Math.ceil(nearestReadyMs*0.75)))
-      :scanMs;
+    // One-second floor; native cooldowns and client readiness remain untouched.
+    return 1000;
   }
 
   function scheduleScan(ms){

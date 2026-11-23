@@ -45,26 +45,51 @@ test('focus module and focus emulation are fully removed', () => {
   assert.ok(!read('KVPV_V1_FULL.js').includes('KVPV_FOCUS922'), 'bundle must not boot the focus module');
 });
 
-test('idle hook re-arm timers do not run at frame rate', () => {
+test('idle hook re-arm timers use the one-second floor', () => {
   const moveVisual = read('esm/modules/82-move-visual99.mjs');
-  assert.match(moveVisual, /schedule\(tick,100\)/);
-  assert.match(moveVisual, /pollMs:100/);
+  assert.match(moveVisual, /schedule\(tick,1000\)/);
+  assert.match(moveVisual, /pollMs:1000/);
   assert.ok(!moveVisual.includes('schedule(tick,1)'), 'movement visual must not poll every 1 ms');
 
   const combatVisual = read('esm/modules/00-skill-async-observer.mjs');
-  assert.match(combatVisual, /syncVisualHook\(\);sampleVisualGovernor\(\);\},100\)/);
+  assert.match(combatVisual, /syncVisualHook\(\);sampleVisualGovernor\(\);\},1000\)/);
   assert.ok(!combatVisual.includes('schedule(syncVisualHook,16)'));
 
   const soulStone = read('esm/modules/40-soul-stone-fast.mjs');
-  assert.match(soulStone, /setInterval\)\(tick,200\)/);
-  assert.match(soulStone, /pollMs:200/);
+  assert.match(soulStone, /setInterval\)\(tick,1000\)/);
+  assert.match(soulStone, /pollMs:1000/);
 
   const boost = read('esm/modules/10-experimental-boost.mjs');
-  assert.match(boost, /movementSyncMs:100/);
+  assert.match(boost, /movementSyncMs:1000/);
 
   const quickUse = read('esm/modules/21-quick-use.mjs');
-  assert.match(quickUse, /setInterval\)\(tick,100\)/);
-  assert.match(quickUse, /pollMs:100/);
+  assert.match(quickUse, /setInterval\)\(tick,1000\)/);
+  assert.match(quickUse, /pollMs:1000/);
+});
+
+test('runtime sources have no recurring sub-second poll intervals', () => {
+  const files = fs.readdirSync(path.join(root, 'esm/modules'))
+    .filter(name => name.endsWith('.mjs'))
+    .map(name => 'esm/modules/' + name);
+  files.push(
+    'src/07-skill-system.js',
+    'KVPV_BOSS_AP_SAT_THU.js',
+    'KVPV_BOSS_AP_SAT_TRUC_TIEP.js',
+    'KVPV_BOSS_RANGE0_SKILL_NATIVE.js',
+    'KVPV_BOSS_RANGE0_TU_DONG_NATIVE.js',
+    'KVPV_DOC_BOSS_TRUOC_KHI_DANH.js',
+    'KVPV_THU_BOSS_1_HP_3S.js',
+    'KVPV_THU_CONFIG_BOSS_15S.js',
+    'KVPV_THU_HP_BOSS_5S.js',
+    'android/loader.js'
+  );
+  const intervalCall = /\b(?:setInterval|schedule|set\.call)\s*\([^\n]{0,180}?,\s*(?:[1-9]|[1-9][0-9]|[1-9][0-9]{2})\s*\)/;
+  const intervalField = /\b(?:pollMs|scanMs|intervalMs|checkMs|backgroundGapMs|watchMs|movementSyncMs|companionScanMs|bagScanMs)\s*[:=]\s*(?:[1-9]|[1-9][0-9]|[1-9][0-9]{2})\b/;
+  for (const name of files) {
+    const source = read(name);
+    assert.ok(!intervalCall.test(source), name + ' still arms a recurring timer below 1000ms');
+    assert.ok(!intervalField.test(source), name + ' still declares a sub-second poll field');
+  }
 });
 
 test('desktop profile reads are cached but a real write is visible immediately', () => {

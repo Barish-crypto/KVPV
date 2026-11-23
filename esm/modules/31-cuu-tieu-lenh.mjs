@@ -77,7 +77,7 @@ __esmLocal5=tick;
  function stop(){S.enabled=false;if(S.timer!==null)(__getKVPV3()?.timers?.clearInterval??W.clearInterval)?.(S.timer);S.timer=null;}
 __esmLocal6=stop;
 
- function start(){S.enabled=true;if(S.timer!==null)return status();const owner=__getKVPV3()?.timers?.setInterval?__getKVPV3().timers:W;const set=owner?.setInterval;if(typeof W.setInterval==='function'&&typeof set==='function')S.timer=set.call(owner,tick,500);else S.reason='waiting_timer_api';return status();}
+ function start(){S.enabled=true;if(S.timer!==null)return status();const owner=__getKVPV3()?.timers?.setInterval?__getKVPV3().timers:W;const set=owner?.setInterval;if(typeof W.setInterval==='function'&&typeof set==='function')S.timer=set.call(owner,tick,1000);else S.reason='waiting_timer_api';return status();}
 __esmLocal7=start;
 
  W.KVPV_CUU_TIEU_LENH=Object.freeze({start,stop,tick,status,registerNativeAdapter});

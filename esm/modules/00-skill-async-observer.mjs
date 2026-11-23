@@ -219,7 +219,7 @@ function startVisual(){
   g.lastAt=Date.now();g.lastApplied=visual.applied;
   if(visual.timer==null){
     const schedule=__getKVPV1()?.timers?.setInterval??W.setInterval;
-    if(typeof schedule==='function')visual.timer=schedule(()=>{syncVisualHook();sampleVisualGovernor();},100);
+    if(typeof schedule==='function')visual.timer=schedule(()=>{syncVisualHook();sampleVisualGovernor();},1000);
   }
   syncVisualHook();
   return visualStatus();
@@ -297,7 +297,7 @@ function configureChain(config={}){
 }
 function resetChain(){chain.pending=null;chain.holdUntil=0;chain.fallbackUntil=0;chain.misses=0;chain.lastReason='reset';return chainStatus();}
  const REMAP_SCENES=new Set([3102,7301,2403]);
- const pollMs=250; // Cast events are observed immediately; inventory polling stays lightweight.
+ const pollMs=1000; // Cast events are observed immediately; inventory polling runs once per second.
  const suiteControllers=[
    ['combatEngine','KVPV_COMBAT_ENGINE',[]],
    ['th300Combat','KVPV_TH300',[false]],

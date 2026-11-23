@@ -30,7 +30,7 @@
   try{
     Object.defineProperty(cfg,'3',{...descriptor,value:patched});
     for(const [o,f]of [[me,playerHit],[boss,bossHit]])if(typeof o?.on==='function'&&typeof o?.off==='function'){o.on(1012,owner,f);subscriptions.push([o,1012,f]);}
-    sample();timer=W.setInterval(()=>{if(check())sample();},250);
+    sample();timer=W.setInterval(()=>{if(check())sample();},1000);
   }catch(e){stop('installation_failed');throw e;}
   W.KVPV_BOSS_CONFIG_TRIAL=Object.freeze({status:report,report,stop,export:()=>JSON.stringify(report(),null,2)});
   console.info('[KVPV] Thử monster_res[3] = 0 trong 15 giây. Hoàn tác ngay: KVPV_BOSS_CONFIG_TRIAL.stop().');

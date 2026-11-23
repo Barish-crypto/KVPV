@@ -119,7 +119,7 @@ __esmLocal8=stop;
   if(typeof W.setInterval!=='function')return status();
   const owner=__getKVPV7()?.timers?.setInterval?__getKVPV7().timers:W;
   if(typeof owner?.setInterval!=='function')return status();
-  S.timer=owner.setInterval(tick,750);tick();return status();
+  S.timer=owner.setInterval(tick,1000);tick();return status();
  }
 __esmLocal9=start;
 

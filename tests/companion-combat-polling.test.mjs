@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { initialize } from '../esm/modules/50-companion-combat.mjs';
 
-test('companion fallback scan tightens near native skill readiness', () => {
+test('companion fallback scan stays on a one-second floor', () => {
   const keys = ['window', 'KVPV_V1', 'KVPV_FAR_SCOPE', 'KVPV_COMPANION_COMBAT'];
   const previous = new Map(keys.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   const intervals = [];
@@ -49,12 +49,12 @@ test('companion fallback scan tightens near native skill readiness', () => {
   try {
     initialize();
     const combat = window.KVPV_COMPANION_COMBAT;
-    assert.ok(combat.status().pollIntervalMs >= 1);
-    assert.ok(combat.status().pollIntervalMs < 8);
+    assert.equal(combat.status().pollIntervalMs, 1000);
+    assert.equal(combat.status().scanMs, 1000);
 
     selector._rtt = [[8001, Date.now() + 100]];
     intervals[0].callback();
-    assert.equal(combat.status().pollIntervalMs, 8);
+    assert.equal(combat.status().pollIntervalMs, 1000);
     combat.stop();
   } finally {
     for (const [key, descriptor] of previous) {

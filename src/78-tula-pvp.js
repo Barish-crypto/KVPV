@@ -11,7 +11,7 @@
 'use strict';
 const W=window,KEY='KVPV_TULA_PVP',old=W[KEY],actor=String(W.__KVPV_OWN_ACTOR_ID||'');
 try{old?.stop?.('reload');}catch(e){W.KVPV_V1?.diagnostics?.record?.(e);}
-const C={enabled:old?.config?.enabled!==false,pollMs:16,moveFactor:99,stopDistance:180,
+const C={enabled:old?.config?.enabled!==false,pollMs:1000,moveFactor:99,stopDistance:180,
   maxChaseDistance:2000,moveGapMs:450,skills:[8001,8002,8003,8004,8005],
   tuyetHoc:[1001,1002,1003,1004,1005,1006,1007,1008]};
 const S={timer:null,armed:false,enemyId:'',reason:'waiting_tula',lastError:'',armedCount:0,disarmedCount:0,

@@ -415,7 +415,7 @@ __esmLocal9=syncMap;
 
     const schedule=__getKVPV12()?.timers?.setInterval??W.setInterval;
 
-    if(mapTimer==null&&typeof schedule==='function')mapTimer=schedule(syncMap,75);
+    if(mapTimer==null&&typeof schedule==='function')mapTimer=schedule(syncMap,1000);
 
   }
 __esmLocal10=watchMap;
