@@ -45,6 +45,24 @@ test('focus module and focus emulation are fully removed', () => {
   assert.ok(!read('KVPV_V1_FULL.js').includes('KVPV_FOCUS922'), 'bundle must not boot the focus module');
 });
 
+test('idle hook re-arm timers do not run at frame rate', () => {
+  const moveVisual = read('esm/modules/82-move-visual99.mjs');
+  assert.match(moveVisual, /schedule\(tick,100\)/);
+  assert.match(moveVisual, /pollMs:100/);
+  assert.ok(!moveVisual.includes('schedule(tick,1)'), 'movement visual must not poll every 1 ms');
+
+  const combatVisual = read('esm/modules/00-skill-async-observer.mjs');
+  assert.match(combatVisual, /schedule\(syncVisualHook,100\)/);
+  assert.ok(!combatVisual.includes('schedule(syncVisualHook,16)'));
+
+  const soulStone = read('esm/modules/40-soul-stone-fast.mjs');
+  assert.match(soulStone, /setInterval\)\(tick,200\)/);
+  assert.match(soulStone, /pollMs:200/);
+
+  const boost = read('esm/modules/10-experimental-boost.mjs');
+  assert.match(boost, /movementSyncMs:100/);
+});
+
 test('desktop profile reads are cached but a real write is visible immediately', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'kvpv-controls-cache-'));
   const actor = '10158939833447';

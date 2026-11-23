@@ -174,7 +174,7 @@ function startVisual(){
   visual.enabled=true;
   if(visual.timer==null){
     const schedule=__getKVPV1()?.timers?.setInterval??W.setInterval;
-    if(typeof schedule==='function')visual.timer=schedule(syncVisualHook,16);
+    if(typeof schedule==='function')visual.timer=schedule(syncVisualHook,100);
   }
   syncVisualHook();
   return visualStatus();

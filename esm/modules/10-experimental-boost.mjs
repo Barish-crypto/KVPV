@@ -63,7 +63,7 @@ export function initialize(){
 
   const state={enabled:true,timer:null,move:null,hooks:new Map(),nextCompanionScan:0,lastError:''};
 
-  const config={companionFactor:10,moveFactor:99,movementSyncMs:16,companionScanMs:100,clientWaitMs:{}};
+  const config={companionFactor:10,moveFactor:99,movementSyncMs:100,companionScanMs:100,clientWaitMs:{}};
 
   const ownActor=__captureESMFunction((__esmLocal1=(()=>actor&&String(W._Ba?._rJ?._O$?.ins?.actorId??'')===actor&&!W.__KVPV_UNIVERSAL_HALTED)),"ownActor");
 
