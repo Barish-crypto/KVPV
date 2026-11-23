@@ -45,23 +45,23 @@ function read(relative) {
   return readFileSync(new URL(`../${relative}`, import.meta.url), 'utf8');
 }
 
-test('combat visual controller defaults to unlimited (finite engine cap) on the owned actor', () => {
+test('combat visual controller defaults to a temporary factor 20 cap on the owned actor', () => {
   const fixture = installFixture();
   initialize();
   const visual = fixture.w.KVPV_COMBAT_VISUAL;
   assert.ok(visual, 'global visual controller is installed');
   const status = visual.status();
   assert.equal(status.enabled, true);
-  assert.equal(status.factor, 1000000000);
-  assert.equal(status.requestedFactor, Infinity);
-  assert.equal(status.unlimited, true);
+  assert.equal(status.factor, 20);
+  assert.equal(status.requestedFactor, 20);
+  assert.equal(status.unlimited, false);
   assert.equal(status.cap, 1000000000);
   assert.equal(status.active, true);
   assert.equal(status.hookActive, true);
   assert.equal(status.visualOnly, true);
 
   fixture.avatar.getActionTween('attack', true, 1);
-  assert.equal(fixture.tweenCalls.at(-1).speed, 1000000000);
+  assert.equal(fixture.tweenCalls.at(-1).speed, 20);
   assert.equal(status.applied + 1, visual.status().applied);
   assert.equal(fixture.combatCalls, 0, 'visual scaling never casts or sends a skill');
 });
@@ -74,7 +74,7 @@ test('movement, idle and death animations are left at native speed', () => {
     assert.equal(fixture.tweenCalls.at(-1).speed, 1, `${name} must not be scaled`);
   }
   fixture.avatar.getActionTween('技能攻击', true, 2);
-  assert.equal(fixture.tweenCalls.at(-1).speed, 1000000000);
+  assert.equal(fixture.tweenCalls.at(-1).speed, 20);
 });
 
 test('disable restores the native tween method; invalid factors are rejected', () => {
@@ -106,10 +106,10 @@ test('unlimited config accepts max aliases and can revert to a finite factor', (
     assert.equal(fixture.tweenCalls.at(-1).speed, 1000000000);
   }
   const reverted = visual.configure({ unlimited: false });
-  assert.equal(reverted.factor, 99);
+  assert.equal(reverted.factor, 20);
   assert.equal(reverted.unlimited, false);
   fixture.avatar.getActionTween('attack', true, 1);
-  assert.equal(fixture.tweenCalls.at(-1).speed, 99);
+  assert.equal(fixture.tweenCalls.at(-1).speed, 20);
   const shorthand = visual.configure({ unlimited: true });
   assert.equal(shorthand.unlimited, true);
   assert.equal(shorthand.factor, 1000000000);
@@ -132,6 +132,7 @@ test('per-module visual hooks defer to the single global owner', () => {
   assert.doesNotMatch(source, /_f7t|mover\.speed\s*=/, 'no cooldown selector or world movement is touched');
   assert.match(source, /W\.KVPV_COMBAT_VISUAL=Object\.freeze/);
   assert.match(source, /VISUAL_MAX_FACTOR=1000000000/);
+  assert.match(source, /VISUAL_SAFE_FACTOR=20/);
   assert.match(source, /normalizeVisualFactor\(value\)/);
 });
 
@@ -150,7 +151,7 @@ test('tween governor widens the shared ask gap under pressure and restores it', 
   const pressured = visual.status().governor;
   assert.ok(pressured.throttleMs >= 10, 'sustained high animation rate must widen the gap');
   assert.equal(fixture.w.KVPV_ASK_GAP_MS, 1000 + pressured.throttleMs);
-  assert.equal(visual.status().factor, 1000000000, 'unlimited visual speed is untouched');
+  assert.equal(visual.status().factor, 20, 'temporary visual cap is untouched by the governor');
 
   visual.configure({ governor: false });
   assert.equal(fixture.w.KVPV_ASK_GAP_MS, 1000);
