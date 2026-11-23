@@ -86,6 +86,10 @@ const visual={enabled:true,factor:VISUAL_MAX_FACTOR,requested:Infinity,unlimited
   governor:{enabled:true,active:false,baselineMs:5,lastWrittenMs:5,lastAt:0,lastApplied:0,
     throttleMs:0,rate:0,highSamples:0,lowSamples:0,maxThrottleMs:70,highRate:45,lowRate:12}};
 const NON_COMBAT_ANIM=/^(?:stand|idle|run|walk|move|sprint|jump|dead|die|hurt|sit|ride|mount|fall|revive|born|climb|swim|standby|站立|待机|奔跑|跑步|行走|移动|死亡|受伤|跳跃|骑乘|坐下)/i;
+// The character's own attack/skill actions must play at native speed. Scaling
+// these to 1e9 finishes the pose inside one frame, which looks like a ~150-200ms
+// freeze between casts. Only other combat effect tweens are accelerated.
+const ACTOR_COMBAT_ANIM=/^(?:attack(?:_\d+(?:_\d+)?)?|skill_\d+|技能攻击)$/i;
 function visualOwned(){
   return !!actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&W._Ba?._rJ?._O$?.ins?.isDead!==true&&!W.__KVPV_UNIVERSAL_HALTED;
 }
@@ -99,7 +103,7 @@ function visualGetActionTween(original){
   return function kvpvCombatVisualTween(...args){
     if(visualEnabled()&&visualOwned()){
       const name=String(args[0]??'');
-      if(name&&!NON_COMBAT_ANIM.test(name)){
+      if(name&&!NON_COMBAT_ANIM.test(name)&&!ACTOR_COMBAT_ANIM.test(name)){
         const before=Number(args[2]??1);
         if(Number.isFinite(before)&&before>0){
           args[2]=Math.min(visual.factor,before*visual.factor);
@@ -204,7 +208,7 @@ function visualStatus(){
       maxThrottleMs:visual.governor.maxThrottleMs,highRate:visual.governor.highRate,lowRate:visual.governor.lowRate},
     lastSkill:visual.lastSkill,observedActions:visual.observed.slice(),reason:visual.reason,
     error:visual.error,visualOnly:true,serverCooldownUnchanged:true,serverDamageUnchanged:true,
-    note:'Scales only the client getActionTween timeScale argument for combat animations. Unlimited mode uses a finite 1e9 cap because Laya tweens require a finite timeScale and the clip already completes within one frame. Movement/idle animations are excluded; no RPC, cooldown, damage or coordinate is modified.'};
+    note:'Scales only the client getActionTween timeScale argument for combat effect tweens. The character own attack/skill actions run at native speed so the model does not snap or freeze between casts. Unlimited mode uses a finite 1e9 cap because Laya tweens require a finite timeScale. Movement/idle animations are excluded; no RPC, cooldown, damage or coordinate is modified.'};
 }
 function stopVisual(reason='stopped'){
   visual.enabled=false;releaseVisualHook();

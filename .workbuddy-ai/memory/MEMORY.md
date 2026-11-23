@@ -15,7 +15,7 @@ Chi tiết từng lần sửa nằm trong `.workbuddy-ai/memory/YYYY-MM-DD.md` (
 - Roster 8001-8032: đòn thường 0 ms = `8001-8005,8007-8009`; `8006` nhảy 10 s; `8016-8020` boss-only; `8010-8015` cd 1-4 s. `DEFAULT_BASIC_ORDER=[8005,8007,8008,8009,8004,8002,8003,8001,8006]`.
 - `KVPV_ASK_GAP_MS=10` (`08/09/12/71/78`), TH300 scan 10 ms, engine `timerMs=10`. Basic-first `cadence=12` + `KVPV_TH_POLICY` = 12 đòn thường AND 5000 ms. PvP 77/78/80/81 có basic pool riêng.
 - Đòn bẩy DPS: một ask đi 3 ứng viên trong một cửa sổ `KVPV_PLAYER_ASK_OPEN`; pacer trần 75 ms; `selection` round_robin|damage_first. `08` memo `getSkillVariety` mỗi sweep (108→21 native call).
-- `KVPV_COMBAT_VISUAL` mặc định bật, tốc tween `1e9`; `{unlimited:false}`→99; loại move/idle/death. Chỉ thị giác.
+- `KVPV_COMBAT_VISUAL` mặc định bật, tốc tween `1e9` cho effect; `{unlimited:false}`→99. Loại move/idle/death **và** animation đánh của nhân vật (`attack*`, `skill_*`, `技能攻击`) — các tên này chạy native để không snap/freeze sau mỗi cast. Chỉ thị giác.
 - **Burst 30s đã bỏ khỏi mọi đường tự động** (`burstEnabled:false`; `17` ép tắt; `11` `setBurst(false)`; bookkeeping nằm trong `if(burstOn)`). Chỉ bật tay console, khi đó `burstThGapMs=1500` chặn TH ~0.8/s. Lỗi cũ `thAllowed=burstActive||...` bỏ qua TH_POLICY → 7-8 TH/s → giật. Status `burst30s.*`; A/B `measureStart/Stop/measureCompare`.
 - Thánh Trang `3021/3031/3061` passive, `3022/3032` proc variety-2 không ép cast; opt-in `configureHolyProcTag` + `requestHolyProcTag()`.
 - Boss bất tử do server (`attr_buff` 31/32, lỗi 133092/133093) — không fake. Tự bất tử opt-in `90` bằng skill đã học (7708→2691/2692, 9152→2163/2165+8002/8003, 7703→2631). `attr_item` 5/137 accuracy, 6/138 dodge qua `AttrUtil.setAttrs2`.
