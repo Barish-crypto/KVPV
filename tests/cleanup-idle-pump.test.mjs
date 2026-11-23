@@ -52,7 +52,7 @@ test('idle hook re-arm timers do not run at frame rate', () => {
   assert.ok(!moveVisual.includes('schedule(tick,1)'), 'movement visual must not poll every 1 ms');
 
   const combatVisual = read('esm/modules/00-skill-async-observer.mjs');
-  assert.match(combatVisual, /schedule\(syncVisualHook,100\)/);
+  assert.match(combatVisual, /syncVisualHook\(\);sampleVisualGovernor\(\);\},100\)/);
   assert.ok(!combatVisual.includes('schedule(syncVisualHook,16)'));
 
   const soulStone = read('esm/modules/40-soul-stone-fast.mjs');
@@ -61,6 +61,10 @@ test('idle hook re-arm timers do not run at frame rate', () => {
 
   const boost = read('esm/modules/10-experimental-boost.mjs');
   assert.match(boost, /movementSyncMs:100/);
+
+  const quickUse = read('esm/modules/21-quick-use.mjs');
+  assert.match(quickUse, /setInterval\)\(tick,100\)/);
+  assert.match(quickUse, /pollMs:100/);
 });
 
 test('desktop profile reads are cached but a real write is visible immediately', () => {

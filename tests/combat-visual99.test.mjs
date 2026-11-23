@@ -133,3 +133,25 @@ test('per-module visual hooks defer to the single global owner', () => {
   assert.match(source, /VISUAL_MAX_FACTOR=1000000000/);
   assert.match(source, /normalizeVisualFactor\(value\)/);
 });
+
+test('tween governor widens the shared ask gap under pressure and restores it', () => {
+  const fixture = installFixture();
+  initialize();
+  const visual = fixture.w.KVPV_COMBAT_VISUAL;
+  assert.equal(visual.status().governor.enabled, true);
+  assert.equal(visual.status().governor.currentGapMs, 10);
+
+  for (let i = 0; i < 8; i++) fixture.avatar.getActionTween('attack', true, 1);
+  visual.sampleGovernor(Date.now() + 100);
+  for (let i = 0; i < 8; i++) fixture.avatar.getActionTween('attack', true, 1);
+  visual.sampleGovernor(Date.now() + 200);
+
+  const pressured = visual.status().governor;
+  assert.ok(pressured.throttleMs >= 10, 'sustained high animation rate must widen the gap');
+  assert.equal(fixture.w.KVPV_ASK_GAP_MS, 10 + pressured.throttleMs);
+  assert.equal(visual.status().factor, 1000000000, 'unlimited visual speed is untouched');
+
+  visual.configure({ governor: false });
+  assert.equal(fixture.w.KVPV_ASK_GAP_MS, 10);
+  assert.equal(visual.status().governor.active, false);
+});

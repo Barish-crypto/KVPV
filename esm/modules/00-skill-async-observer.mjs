@@ -82,7 +82,9 @@ function normalizeVisualFactor(value){
 }
 const visual={enabled:true,factor:VISUAL_MAX_FACTOR,requested:Infinity,unlimited:true,
   timer:null,hook:null,applied:0,unavailable:0,
-  lastAction:null,lastSkill:null,currentSkill:null,observed:[],reason:'waiting_avatar',error:''};
+  lastAction:null,lastSkill:null,currentSkill:null,observed:[],reason:'waiting_avatar',error:'',
+  governor:{enabled:true,active:false,baselineMs:10,lastWrittenMs:10,lastAt:0,lastApplied:0,
+    throttleMs:0,rate:0,highSamples:0,lowSamples:0,maxThrottleMs:70,highRate:45,lowRate:12}};
 const NON_COMBAT_ANIM=/^(?:stand|idle|run|walk|move|sprint|jump|dead|die|hurt|sit|ride|mount|fall|revive|born|climb|swim|standby|站立|待机|奔跑|跑步|行走|移动|死亡|受伤|跳跃|骑乘|坐下)/i;
 function visualOwned(){
   return !!actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&W._Ba?._rJ?._O$?.ins?.isDead!==true&&!W.__KVPV_UNIVERSAL_HALTED;
@@ -142,10 +144,39 @@ function syncVisualHook(){
     visual.hook={avatar,descriptor,wrapper};visual.reason='visual_armed';
   }catch(error){visual.error=String(error?.message??error);visual.reason='error';}
 }
+// Adaptive cast-gap governor. The game client itself reports "TweenJS数量过多"
+// when it creates effect tweens faster than it recycles them. We keep the
+// requested unlimited visual speed and only widen the shared ask gap while the
+// observed combat animation rate is high, then slowly hand the original gap
+// back. Every combat module reads window.KVPV_ASK_GAP_MS on each ask, so one
+// write here is enough; no cooldown, RPC or damage value is ever modified.
+function sampleVisualGovernor(now=Date.now()){
+  const g=visual.governor;if(!g.enabled)return visualStatus().governor;
+  const current=Number(W.KVPV_ASK_GAP_MS);
+  if(Number.isFinite(current)&&current>=1&&current<=1000&&current!==g.lastWrittenMs&&current!==g.baselineMs){
+    g.baselineMs=current;g.throttleMs=0;g.lastWrittenMs=current;g.highSamples=0;g.lowSamples=0;
+  }
+  const elapsed=now-g.lastAt;g.lastAt=now;
+  if(elapsed<50||elapsed>5000){g.lastApplied=visual.applied;return visualStatus().governor;}
+  const delta=Math.max(0,visual.applied-g.lastApplied);g.lastApplied=visual.applied;
+  g.rate=Math.round(delta*1000/elapsed);
+  if(g.rate>=g.highRate){
+    g.highSamples++;g.lowSamples=0;
+    if(g.highSamples>=2&&g.throttleMs<g.maxThrottleMs){g.throttleMs=Math.min(g.maxThrottleMs,g.throttleMs+10);g.highSamples=0;}
+  }else if(g.rate<=g.lowRate){
+    g.lowSamples++;g.highSamples=0;
+    if(g.lowSamples>=10&&g.throttleMs>0){g.throttleMs=Math.max(0,g.throttleMs-5);g.lowSamples=0;}
+  }else{g.highSamples=0;g.lowSamples=0;}
+  const next=g.baselineMs+g.throttleMs;
+  if(next!==g.lastWrittenMs){W.KVPV_ASK_GAP_MS=next;g.lastWrittenMs=next;}
+  g.active=g.throttleMs>0;
+  return visualStatus().governor;
+}
 function configureVisual(config={}){
   if(!config||typeof config!=='object'||Array.isArray(config))throw Error('Visual config must be an object');
   if(config.enabled!==undefined&&typeof config.enabled!=='boolean')throw Error('enabled must be boolean');
   if(config.unlimited!==undefined&&typeof config.unlimited!=='boolean')throw Error('unlimited must be boolean');
+  if(config.governor!==undefined&&typeof config.governor!=='boolean')throw Error('governor must be boolean');
   let normalized=null;
   if(config.factor!==undefined||config.unlimited!==undefined){
     const requested=config.unlimited===true?Infinity:(config.factor!==undefined?config.factor:(config.unlimited===false?99:config.factor));
@@ -153,6 +184,13 @@ function configureVisual(config={}){
   }
   if(config.enabled!==undefined)visual.enabled=config.enabled;
   if(normalized){visual.factor=normalized.factor;visual.requested=normalized.requested;visual.unlimited=normalized.unlimited;}
+  if(config.governor!==undefined){
+    const g=visual.governor;g.enabled=config.governor;
+    if(!g.enabled){
+      g.throttleMs=0;g.active=false;g.highSamples=0;g.lowSamples=0;g.lastWrittenMs=g.baselineMs;
+      W.KVPV_ASK_GAP_MS=g.baselineMs;
+    }
+  }
   if(!visualEnabled())releaseVisualHook();else syncVisualHook();
   return visualStatus();
 }
@@ -160,6 +198,10 @@ function visualStatus(){
   return {enabled:visual.enabled,factor:visual.factor,requestedFactor:visual.requested,unlimited:visual.unlimited,
     cap:VISUAL_MAX_FACTOR,active:visualEnabled(),hookActive:!!visual.hook,
     applied:visual.applied,unavailable:visual.unavailable,lastAction:visual.lastAction,
+    governor:{enabled:visual.governor.enabled,active:visual.governor.active,
+      baselineMs:visual.governor.baselineMs,currentGapMs:Number(W.KVPV_ASK_GAP_MS??visual.governor.baselineMs),
+      throttleMs:visual.governor.throttleMs,appliedPerSec:visual.governor.rate,
+      maxThrottleMs:visual.governor.maxThrottleMs,highRate:visual.governor.highRate,lowRate:visual.governor.lowRate},
     lastSkill:visual.lastSkill,observedActions:visual.observed.slice(),reason:visual.reason,
     error:visual.error,visualOnly:true,serverCooldownUnchanged:true,serverDamageUnchanged:true,
     note:'Scales only the client getActionTween timeScale argument for combat animations. Unlimited mode uses a finite 1e9 cap because Laya tweens require a finite timeScale and the clip already completes within one frame. Movement/idle animations are excluded; no RPC, cooldown, damage or coordinate is modified.'};
@@ -172,9 +214,12 @@ function stopVisual(reason='stopped'){
 }
 function startVisual(){
   visual.enabled=true;
+  const g=visual.governor,base=Number(W.KVPV_ASK_GAP_MS);
+  if(Number.isFinite(base)&&base>=1&&base<=1000){g.baselineMs=base;g.lastWrittenMs=base;}
+  g.lastAt=Date.now();g.lastApplied=visual.applied;
   if(visual.timer==null){
     const schedule=__getKVPV1()?.timers?.setInterval??W.setInterval;
-    if(typeof schedule==='function')visual.timer=schedule(syncVisualHook,100);
+    if(typeof schedule==='function')visual.timer=schedule(()=>{syncVisualHook();sampleVisualGovernor();},100);
   }
   syncVisualHook();
   return visualStatus();
@@ -514,7 +559,7 @@ __esmLocal10=status;
    configureChain,chainGate,chainBegin,chainArm,chainStatus,resetChain});
  W.KVPV_SKILL_ASYNC_OBSERVER=Object.freeze({scan,start,stop,status,suiteStatus});
  W.KVPV_COMBAT_VISUAL=Object.freeze({configure:configureVisual,status:visualStatus,enabled:visualEnabled,
-   sync:syncVisualHook,start:startVisual,stop:stopVisual});
+   sync:syncVisualHook,start:startVisual,stop:stopVisual,sampleGovernor:sampleVisualGovernor});
  startVisual();
  start();
 })),""))();
