@@ -284,10 +284,10 @@ test('strict chain is wired into the shared sweep and control profile', () => {
   const sweep = read('esm/modules/08-range-evidence.mjs');
   assert.match(sweep, /strictChain:false,chainTimeoutMs:500,chainMaxMisses:2,chainBackoffMs:1500/);
   assert.match(sweep, /KVPV_SKILL_CAST_VERIFY\?\.chainGate\?\.\(\)===true\)return -1;/);
-  assert.match(sweep, /KVPV_SKILL_CAST_VERIFY\?\.chainBegin\?\.\(Number\(id\)\)/);
+  assert.doesNotMatch(sweep, /KVPV_SKILL_CAST_VERIFY\?\.chainBegin\?\.\(Number\(id\)\)/);
   assert.match(sweep, /chainPendingId=Number\(W\.KVPV_SKILL_CAST_VERIFY\?\.chainStatus\?\.\(\)\.pending\?\.id\|\|0\)/);
   assert.match(sweep, /!catalogBasicId\(chainPendingId\)/);
-  assert.match(sweep, /if\(catalogBasicId\(Number\(id\)\)\)W\.KVPV_SKILL_CAST_VERIFY\?\.resetChain\?\.\(\)/);
+  assert.match(sweep, /W\.KVPV_SKILL_CAST_VERIFY\?\.resetChain\?\.\(\);/);
   assert.match(sweep, /configureChain\?\.\(strict\)/);
 
   for (const name of ['76-trutien-pvp', '77-strongest-team-pvp', '78-tula-pvp', '80-tienma-quyetchien-pvp', '81-tranh-ba-tu-phuong-pvp']) {

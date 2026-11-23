@@ -2081,8 +2081,11 @@ __esmLocal175=tqActiveExtraIds;
     const pending=pace?.pending;
     if(!pending||Number(pending.id)!==Number(id)||Date.now()-pending.at>40)return false;
     W.KVPV_TH_POLICY?.record?.(Number(id));
-    if(catalogBasicId(Number(id)))W.KVPV_SKILL_CAST_VERIFY?.resetChain?.();
-    else W.KVPV_SKILL_CAST_VERIFY?.chainBegin?.(Number(id));
+    // The shared PvE sweep never arms strict chain. Waiting for unique server
+    // damage before the next ask costs 500ms (or a 1500ms backoff after two
+    // misses) and reads as a stall after a Tuyet Hoc burst. Direct PvP callers
+    // still use chainArm(); the escort/tower owners keep their own gates.
+    W.KVPV_SKILL_CAST_VERIFY?.resetChain?.();
     if(pace.burstKey&&pace.burstKey===burstState.key&&Date.now()<burstState.endsAt){
       burstState.casts++;const skillId=Number(id);burstState.bySkill[skillId]=(Number(burstState.bySkill[skillId])||0)+1;
       // The burst gap is measured against real active casts, not against asks.
