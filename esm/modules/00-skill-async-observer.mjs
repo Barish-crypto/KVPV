@@ -73,9 +73,6 @@ const CHAIN_KEYS=new Set(['strictChain','chainTimeoutMs','chainMaxMisses','chain
 // tweens need a finite timeScale, and beyond this cap a clip already finishes
 // within one frame, so there is no visual benefit to a larger number.
 const VISUAL_MAX_FACTOR=1000000000;
-// Temporary default while diagnosing TweenJS count growth.
-// Console override: KVPV_COMBAT_VISUAL.configure({unlimited:true})
-const VISUAL_SAFE_FACTOR=20;
 function normalizeVisualFactor(value){
   if(value===Infinity||value==='max'||value==='unlimited'||value==='infinite')
     return {factor:VISUAL_MAX_FACTOR,requested:Infinity,unlimited:true};
@@ -83,7 +80,7 @@ function normalizeVisualFactor(value){
   if(!Number.isFinite(n)||n<1||n>VISUAL_MAX_FACTOR)throw Error('Visual factor must be 1..1e9, Infinity or unlimited/max');
   return {factor:n,requested:n,unlimited:n===VISUAL_MAX_FACTOR};
 }
-const visual={enabled:true,factor:VISUAL_SAFE_FACTOR,requested:VISUAL_SAFE_FACTOR,unlimited:false,
+const visual={enabled:true,factor:VISUAL_MAX_FACTOR,requested:Infinity,unlimited:true,
   timer:null,hook:null,applied:0,unavailable:0,
   lastAction:null,lastSkill:null,currentSkill:null,observed:[],reason:'waiting_avatar',error:'',
   governor:{enabled:true,active:false,baselineMs:10,lastWrittenMs:10,lastAt:0,lastApplied:0,
@@ -182,7 +179,7 @@ function configureVisual(config={}){
   if(config.governor!==undefined&&typeof config.governor!=='boolean')throw Error('governor must be boolean');
   let normalized=null;
   if(config.factor!==undefined||config.unlimited!==undefined){
-    const requested=config.unlimited===true?Infinity:(config.factor!==undefined?config.factor:(config.unlimited===false?VISUAL_SAFE_FACTOR:config.factor));
+    const requested=config.unlimited===true?Infinity:(config.factor!==undefined?config.factor:(config.unlimited===false?99:config.factor));
     normalized=normalizeVisualFactor(requested);
   }
   if(config.enabled!==undefined)visual.enabled=config.enabled;
@@ -207,7 +204,7 @@ function visualStatus(){
       maxThrottleMs:visual.governor.maxThrottleMs,highRate:visual.governor.highRate,lowRate:visual.governor.lowRate},
     lastSkill:visual.lastSkill,observedActions:visual.observed.slice(),reason:visual.reason,
     error:visual.error,visualOnly:true,serverCooldownUnchanged:true,serverDamageUnchanged:true,
-    note:'Scales only the client getActionTween timeScale argument for combat animations. Default is temporarily capped at 20 while diagnosing TweenJS count growth; configure({unlimited:true}) opts back into the finite 1e9 engine cap. Movement/idle animations are excluded; no RPC, cooldown, damage or coordinate is modified.'};
+    note:'Scales only the client getActionTween timeScale argument for combat animations. Unlimited mode uses a finite 1e9 cap because Laya tweens require a finite timeScale and the clip already completes within one frame. Movement/idle animations are excluded; no RPC, cooldown, damage or coordinate is modified.'};
 }
 function stopVisual(reason='stopped'){
   visual.enabled=false;releaseVisualHook();

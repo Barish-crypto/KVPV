@@ -114,7 +114,7 @@ This setup enables automated updates where code changes pushed to GitHub are aut
 ## Important Notes
 
 - `KVPV_ASK_GAP_MS` and the skill-use controllers use fast millisecond cadence again for quick casting; non-skill idle/utility polls stay on a one-second floor
-- `KVPV_COMBAT_VISUAL` is temporarily capped at factor 20 while diagnosing TweenJS pressure; `configure({unlimited:true})` still restores the finite 1e9 engine cap from the console
+- `KVPV_COMBAT_VISUAL` defaults to unlimited animation speed with the finite 1e9 engine cap; use `configure({unlimited:false})` from the console to cap it at 99 if the game client shows TweenJS pressure
 - The system uses native game client features for combat instead of external skill selection
 - Focus emulation, `KVPV_FOCUS922`, and focus timers were removed; do not reintroduce CDP focus spoofing or focus monitoring
 - The system does not consume KNB (KVN Battle Points) automatically
