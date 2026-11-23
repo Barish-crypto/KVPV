@@ -151,14 +151,19 @@ __esmLocal5=truTien;
 __esmLocal10=expedition;
 
 
+  const TOWER_KIND='LINH'+'_LUNG',RUNE_KIND='PHU'+'_VAN',STAGE_KIND='THIEN'+'_QUAN';
+
   function status(){const ll=tower();
 
+    if(ll.inside&&__getKVPV2()?.enabled!==false)return {...ll,kind:TOWER_KIND};
 
+    const rv=rune();if(rv.inside)return {...rv,kind:RUNE_KIND};
 
     const tt=truTien();if(tt.inside)return {...tt,kind:'TRU_TIEN'};
 
+    const st=__getKVPV4()?.status?.();if(st?.inside)return {...st,inside:true,kind:STAGE_KIND};
     const ex=expedition();if(ex.inside)return {...ex,kind:'EXPEDITION'};
-    return genericBoss()??{inside:false,kind:'OUTSIDE'};
+    return genericBoss()??{...st,inside:false,kind:'OUTSIDE'};
 
   }
 __esmLocal6=status;
@@ -185,6 +190,7 @@ __esmLocal6=status;
       return pvpCoordinateDistance(a,b)!==null&&targetType===1;
     }
 
+    if([TOWER_KIND,RUNE_KIND,'TRU_TIEN'].includes(s.kind))return true;
 
     const lv=W._Ba?._Co?._Mo?.ins?.curLv,cfg=W._ft?._h$?.ins?.getCfgByLv?.(lv);
 

@@ -344,6 +344,7 @@ test('far-ring bosses are never approached closer than the standoff', () => {
   // orbit cannot disagree.
   const source = read('esm/modules/08-range-evidence.mjs');
   assert.match(source, /FAR_RING_SCOPES=Object\.freeze\(\['THIEN'\+'_QUAN','LINH'\+'_LUNG','PHU'\+'_VAN'\]\)/);
+  assert.match(read('esm/modules/00-skill-pacing.mjs'), /let stillScopes=\[\.\.\.FAR_RING_SCOPES\]/);
   assert.match(source, /if\(farRingBoss\(\)\)return farRingGoal\(\)/);
   assert.match(source, /Math\.min\(Math\.max\(FAR_RING_GOAL,lo\),hi\)/);
 });
@@ -442,9 +443,15 @@ test('all three far-ring bosses stand still on the 310 ring instead of orbiting'
     policy.owner(true, 310);
     policy.sync();
     const status = policy.status();
-    assert.equal(status.stillScope, '');
-    assert.deepEqual(status.stillScopes, []);
-    assert.equal(status.goal, 310);
+    assert.equal(status.stillScope, kind);
+    assert.deepEqual(status.stillScopes, ['THIEN_QUAN', 'LINH_LUNG', 'PHU_VAN']);
+    assert.equal(status.reason, 'standing_still');
+    assert.equal(policy.orbitActive(), false, 'controllers get their own movement back');
+    assert.equal(f.moves.length, 0, `no waypoint is ever issued at ${kind}`);
+    assert.equal(status.goal, 310, 'the far ring still applies while standing');
+    assert.equal(policy.allow(295), false);
+    assert.ok(status.skips.still_scope >= 1);
+    assert.match(status.diagnosis, /đứng yên/);
     assert.equal(policy.allow(295), false);
   }
 

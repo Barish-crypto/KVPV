@@ -760,9 +760,10 @@ export function initialize(){
 
   const CFG={min:300,max:312,goal:302,tolerance:5,scanMs:10,basicOnly:false,basicAnimationSpeed:1,tqBasicVisualSpeed:1,tqTuyetHocVisualSpeed:99,clientPaceMs:null,afterTHWaitMs:0,moveWaitMs:150,castTtlMs:3500,minCastConfirmations:2,paceMs:75};
   const askGap=()=>{const n=Number(W.KVPV_ASK_GAP_MS??10);return Number.isFinite(n)&&n>=1&&n<=1000?n:10;};
-  const tqDistanceOnly=__captureESMFunction((__esmLocal35=(()=>false)),"tqDistanceOnly");
-  const tqConfiguredGoal=__captureESMFunction((__esmLocal36=(()=>null)),"tqConfiguredGoal");
-  const stageOcc=__captureESMFunction((__esmLocal37=(()=>null)),"stageOcc");
+  const STAGE_KIND='THIEN'+'_QUAN',TOWER_KIND='LINH'+'_LUNG',RUNE_KIND='PHU'+'_VAN';
+  const tqDistanceOnly=__captureESMFunction((__esmLocal35=(()=>__getKVPV16()?.enabled===true&&__getKVPV4()?.status?.()?.kind===STAGE_KIND)),"tqDistanceOnly");
+  const tqConfiguredGoal=__captureESMFunction((__esmLocal36=(()=>{const p=__getKVPV16(),d=Number(p?.distance);return p?.enabled===false&&__getKVPV4()?.status?.()?.kind===STAGE_KIND&&Number.isFinite(d)&&d>280&&d<=600?d:null;})),"tqConfiguredGoal");
+  const stageOcc=__captureESMFunction((__esmLocal37=(()=>{const k=String(__getKVPV4()?.status?.()?.kind??'');if(k===TOWER_KIND||k===RUNE_KIND||k==='TRU_TIEN'){const t=role().c?.target;return __callKVPV1(t)?Number(prop(t,'occ')):null;}try{const lv=Number(W._Ba?._Co?._Mo?.ins?.curLv),c=W._ft?._h$?.ins?.getCfgByLv?.(lv);const n=c?Number(W._ft._h$.ins.occ(c,lv)):NaN;return Number.isSafeInteger(n)&&n>0?n:null;}catch(_){return null;}})),"stageOcc");
   const FAR_RING_SCOPES=Object.freeze(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
   let statusReentrant=false;
 
@@ -1048,6 +1049,7 @@ __esmLocal77=thGapActive;
     rows.sort(__captureESMFunction((__esmLocal82=((a,b)=>(apexRobustDamage(b)??0)-(apexRobustDamage(a)??0)||a.id-b.id)),""));return rows[0]?.id??null;}
 __esmLocal79=strongestThGapBasic;
 
+  const tqFive=__getKVPV15()?.create?.({scope:__captureESMFunction((__esmLocal83=(()=>__getKVPV4()?.status?.()?.kind??(__getKVPV17()?.inside?.()===true?STAGE_KIND:'OUTSIDE'))),"scope"),context:__captureESMFunction((__esmLocal84=(()=>scene()+'/'+identity(role().c?.target))),"context"),phase:__captureESMFunction((__esmLocal85=(()=>combatOwner()?.phase)),"phase"),hp:__captureESMFunction((__esmLocal86=(()=>{const h=prop(role().a,'hp');return Array.isArray(h)&&Number(h[1])>0?Number(h[0])/Number(h[1])*100:null;})),"hp"),learned:__captureESMFunction((__esmLocal87=(()=>[...(role().s?._rtt??[]),...(role().s?._wet??[])].map(__captureESMFunction((__esmLocal88=(r=>Number(r?.[0]))),"")))),"learned")})??null;
 
     for(const key of ['goal','min','max','scanMs']){const descriptor=Object.getOwnPropertyDescriptor(CFG,key);let base=CFG[key];Object.defineProperty(CFG,key,{enumerable:true,configurable:true,get(){
 __esmLocal89=__captureESMMethod(this,"get","init");
@@ -1293,7 +1295,10 @@ __esmLocal137=skill1008Info;
 __esmLocal157=candidate;
 
   const isTuyetHocSkill=__captureESMFunction((__esmLocal160=(id=>Number.isSafeInteger(Number(id))&&Number(id)>=1001&&Number(id)<=1008)),"isTuyetHocSkill");
-  const tianQuanThMode=__captureESMFunction((__esmLocal161=(()=>false)),"tianQuanThMode");
+  const tianQuanThMode=__captureESMFunction((__esmLocal161=(()=>['SCAN','STRICT'].includes(ST.mode)&&
+    __getKVPV18()===true&&
+    ['BOSS_TH300_SCAN','BOSS_TH300'].includes(__getKVPV6()?.status?.(false)?.mode)&&
+    __getKVPV4()?.status?.()?.kind===STAGE_KIND)),"tianQuanThMode");
   function tuyetHocCalibration(occ=ST.targetOcc){
     const roster=skillNames().map(__captureESMFunction((__esmLocal163=(x=>Number(x.id))),"")).filter(isTuyetHocSkill);
     const rows=roster.map(__captureESMFunction((__esmLocal164=(id=>{const m=stats(occ,id);return {id,hits:m.hits,attempts:m.attempts,unconfirmed:m.unconfirmed,

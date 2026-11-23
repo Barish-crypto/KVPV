@@ -40,7 +40,7 @@ export function initialize(){
 
 window.KVPV_ASK_GAP_MS=10;
 const FAR_RING_SCOPES=Object.freeze(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
-let stillScopes=Object.freeze([]);
+let stillScopes=[...FAR_RING_SCOPES];
 
 // Cross-map "basic first, Tuyet Hoc rarely" policy. Both a minimum basic
 // streak and a wall-clock gap must pass before an active skill is offered.
