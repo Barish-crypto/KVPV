@@ -135,6 +135,7 @@ export function initialize(){
     const actual=Number(get(target,'occ'));
 
 
+    const expected=['LINH'+'_LUNG','PHU'+'_VAN','TRU_TIEN'].includes(__getKVPV1()?.status?.().kind)&&__callKVPV0(target)?actual:stageOcc();
     if(expected===null || actual!==expected)return {ok:false,reason:'not_current_tianquan_boss'};
 
     if(typeof self.isValidTarget!=='function' || self.isValidTarget()!==true)

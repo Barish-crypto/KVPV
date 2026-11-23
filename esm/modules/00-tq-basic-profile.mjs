@@ -47,6 +47,8 @@ __esmLocal1=__captureESMMethod(this,"create","init");
 
     const allIds=[8005,8007,8008,8009,8004,8002,8003,8001,8006];let ids=allIds.slice();
     let enabled=false,waitMs=10,tuyetHoc=false;
+    const TOWER_SCOPE='LINH'+'_LUNG',RUNE_SCOPE='PHU'+'_VAN',STAGE_SCOPE='THIEN'+'_QUAN';
+    const active=__captureESMFunction((__esmLocal3=(()=>enabled&&[STAGE_SCOPE,TOWER_SCOPE,RUNE_SCOPE].includes(env.scope()))),"active");
     const learned=__captureESMFunction((__esmLocal4=(()=>ids.filter(__captureESMFunction((__esmLocal5=(id=>env.learned().includes(id))),"")))),"learned");
     function report(){return {enabled,active:active(),tuyetHocEnabled:tuyetHoc,tuyetHocActive:active()&&tuyetHoc,waitClientMs:waitMs,ids,learned:learned()};}
 __esmLocal23=report;

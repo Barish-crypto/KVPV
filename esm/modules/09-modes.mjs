@@ -88,7 +88,7 @@ export function initialize(){
   'use strict';
 
   const W=window, TAG='[KVPV V12.9.4 MODES]';
-  const tqNoHeal=__captureESMFunction((__esmLocal2=(()=>false)),"tqNoHeal");
+  const tqNoHeal=__captureESMFunction((__esmLocal2=(()=>__getKVPV9()?.enabled===true&&__getKVPV2()?.status?.()?.kind==='THIEN'+'_QUAN')),"tqNoHeal");
 
   const MODE=Object.freeze({OFF:'OFF',BOSS:'BOSS',BOSS_TH:'BOSS_TH',BOSS_TH300:'BOSS_TH300',BOSS_TH300_SCAN:'BOSS_TH300_SCAN'});
 
@@ -129,6 +129,7 @@ __esmLocal4=releaseEntryMove;
       const castDistance=expeditionBoss?Number(__getKVPV2()?.expeditionCastDistance?.(target)):NaN;
       const a=me?.property?.get?.('position'),b=target?.property?.get?.('position'),entryGoal=expeditionBoss?castDistance:tqDistance();
 
+      const tianQuanRing=scope?.kind==='THIEN'+'_QUAN'&&__getKVPV7()?.basicRangeProbeGoal?.()==null&&
         (tqNoHeal()||!hr?.running||hr.phase==='FIGHT');
       const closeLimit=expeditionBoss?entryGoal-2:Math.max(280,entryGoal-2);
       if(scopedMode&&valid()&&scope?.inside&&(tianQuanRing||expeditionBoss)&&

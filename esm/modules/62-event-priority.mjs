@@ -252,6 +252,8 @@ function yieldStage(event=hold()){
  // Tian Quan may be running with native stage-auto disabled. It must still
  // relinquish combat ownership and leave on a verified timed reservation.
    __getKVPV4()?.status?.()?.inside===true;
+ const tqInside=__getKVPV4()?.status?.()?.kind==='THIEN'+'_QUAN'&&
+   __getKVPV4()?.status?.()?.inside===true;
  if(tqInside){
    try{__getKVPV6()?.stop?.('yield_to_scheduled_event_'+event.key);}
    catch(e){S.lastError=String(e);note('tq_combat_stop_error',event.key);}

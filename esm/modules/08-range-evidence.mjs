@@ -2876,6 +2876,7 @@ __esmLocal257=selectBasic;
 
       const ranked=__captureESMFunction((__esmLocal286=(rows=>filter(rows).sort(__captureESMFunction((__esmLocal287=((a,b)=>{
 
+      const tower=['LINH'+'_LUNG','PHU'+'_VAN','TRU_TIEN'].includes(__getKVPV4()?.status?.().kind),fairTurn=ST.castAttempts%4===0;
         if((skillPriority==='tuyet_hoc_first'||tower&&!mixed.enabled)&&!fairTurn){const delta=score(b[0])-score(a[0]);if(delta)return delta;}
 
         return order.indexOf(Number(a[0]))-order.indexOf(Number(b[0]));

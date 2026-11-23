@@ -148,6 +148,7 @@ __esmLocal4=classify;
 
     const stageClaim=tasks.find(__captureESMFunction((__esmLocal6=(q=>q.state===1&&q.kind==='STAGE')),"")),claim=stageClaim??tasks.find(__captureESMFunction((__esmLocal7=(q=>q.state===1)),""));
     const stageTask=tasks.find(__captureESMFunction((__esmLocal8=(q=>q.state===0&&q.kind==='STAGE')),""));
+    const supported=['LEVEL','STAGE','LINH'+'_LUNG','FABAO','EQUIPMENT','CO_BAO','ARENA'];
     const selected=claim??stageTask??tasks.find(__captureESMFunction((__esmLocal9=(q=>q.state===0&&supported.includes(q.kind))),""))??null;
 
     return {root:r,eraLevel:Number(m?.lv),tasks,selected,
