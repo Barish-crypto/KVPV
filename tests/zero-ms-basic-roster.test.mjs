@@ -86,7 +86,6 @@ test('runtime combo policy exposes the expanded roster', () => {
 test('all canonical rosters use the verified player basic set', () => {
   const files = {
     'esm/modules/00-tq-basic-profile.mjs': '8007,8008,8009',
-    'esm/modules/09-th300-scan-default.mjs': '8007,8008,8009',
     'esm/modules/11-auto-tianquan.mjs': '8007,8008,8009',
     'esm/modules/71-kiem-khieu-basic.mjs': '8007,8008,8009',
     'esm/modules/12-basic-outside.mjs': '8007,8008,8009',

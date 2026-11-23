@@ -14,7 +14,7 @@
  * Trong burst, luật "12 thường + 5 giây" được thay bằng `burstThGapMs` (mặc định 1500 ms), KHÔNG phải bỏ hẳn:
  * bản cũ bỏ hẳn nên mỗi trận bắn ~8 tuyệt học/giây và client giật. Hạ `burstThGapMs` nếu máy còn theo kịp.
  */
-import {getKVPV_ACCOUNT_POLICY as __getKVPV0,getKVPV_BASIC10 as __getKVPV1,getKVPV_COMBAT_METRICS as __getKVPV2,getKVPV_DESKTOP_CONTROL as __getKVPV3,getKVPV_FAR_SCOPE as __getKVPV4,getKVPV_HITRUN1 as __getKVPV5,getKVPV_MODE as __getKVPV6,getKVPV_RANGE281 as __getKVPV7,getKVPV_SKILL_PACING as __getKVPV9,getKVPV_TH300 as __getKVPV10,getKVPV_TQ112 as __getKVPV11,getKVPV_TQ113 as __getKVPV12,getKVPV_TQ_BASIC_FORCE as __getKVPV14,getKVPV_TQ_BASIC_PROFILE as __getKVPV15,getKVPV_TQ_POSITION_ONLY as __getKVPV16,getKVPV_TQ_SCOPE as __getKVPV17,getKVPV_TQ_SINGLE_STRONGEST_TH as __getKVPV18,getKVPV_TRANSFORM10 as __getKVPV19,getKVPV_V1 as __getKVPV20} from '../api.mjs';
+import {getKVPV_ACCOUNT_POLICY as __getKVPV0,getKVPV_BASIC10 as __getKVPV1,getKVPV_COMBAT_METRICS as __getKVPV2,getKVPV_DESKTOP_CONTROL as __getKVPV3,getKVPV_FAR_SCOPE as __getKVPV4,getKVPV_HITRUN1 as __getKVPV5,getKVPV_MODE as __getKVPV6,getKVPV_RANGE281 as __getKVPV7,getKVPV_SKILL_PACING as __getKVPV9,getKVPV_TH300 as __getKVPV10,getKVPV_TQ112 as __getKVPV11,getKVPV_TQ113 as __getKVPV12,getKVPV_TQ_BASIC_PROFILE as __getKVPV15,getKVPV_TQ_POSITION_ONLY as __getKVPV16,getKVPV_TQ_SCOPE as __getKVPV17,getKVPV_TQ_SINGLE_STRONGEST_TH as __getKVPV18,getKVPV_TRANSFORM10 as __getKVPV19,getKVPV_V1 as __getKVPV20} from '../api.mjs';
 import {call_KVPV_TRANSFORM10_status as __callKVPV0} from "./13-transform-skills.mjs";
 import {call_KVPV_FAR_SCOPE_eligible as __callKVPV1} from "./00-far-scope.mjs";
 import {SKILL_CATALOG_META,SKILL_CATALOG_BASIC_IDS,SKILL_CATALOG_ACTIVE_IDS,
@@ -3043,7 +3043,7 @@ __esmLocal266=bind;
     if(scanMate.timer!=null){W.clearInterval(scanMate.timer);scanMate.timer=null;}
     W.KVPV_TH300_SCAN_MATES=false;
   }
-  function tick(){if(!ST.running)return;ensureScanMates();__getKVPV14()?.sync?.();localLogCleanupSync();
+  function tick(){if(!ST.running)return;ensureScanMates();localLogCleanupSync();
     ensureTianQuanRotation();
     if(tqFive?.active()&&ST.timer!=null&&ST.scheduledScanMs!==10){
       (__getKVPV20()?.timers?.clearInterval??W.clearInterval)(ST.timer);
@@ -3497,7 +3497,7 @@ __esmLocal316=start;
 __esmLocal317=repairPolling;
 
 
-  function stop(reason='user'){if(reason==='user'||String(reason).startsWith('Người dùng dừng'))__getKVPV14()?.stop?.('th300_manual_stop');else __getKVPV14()?.suspend?.('th300_paused');localLogCleanup.enabled=false;const ownPositioning=ST.positioning&&ST.moveGoal,r=role();ST.running=false;ST.mode='OFF';if(ST.timer!=null){(__getKVPV20()?.timers?.clearInterval ?? W.clearInterval)(ST.timer);ST.timer=null;}
+  function stop(reason='user'){localLogCleanup.enabled=false;const ownPositioning=ST.positioning&&ST.moveGoal,r=role();ST.running=false;ST.mode='OFF';if(ST.timer!=null){(__getKVPV20()?.timers?.clearInterval ?? W.clearInterval)(ST.timer);ST.timer=null;}
 
     restoreSpeedClips();
 

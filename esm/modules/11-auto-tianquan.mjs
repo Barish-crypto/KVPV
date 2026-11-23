@@ -4,7 +4,7 @@
  * Vẫn giữ cổng desktop control và KVPV_TQ_POSITION_ONLY: đứng 310, heal=false.
  * Bộ theo dõi map quyết định lúc thật sự start. Không tự bịa đường vào ải.
  */
-import {getKVPV_BOSS_LOG as __getKVPV0,getKVPV_FAR_SCOPE as __getKVPV1,getKVPV_MODE as __getKVPV2,getKVPV_TH300 as __getKVPV3,getKVPV_TH_FAR as __getKVPV4,getKVPV_TQ115 as __getKVPV5,getKVPV_TQ_BASIC_FORCE as __getKVPV6,getKVPV_TQ_POSITION_ONLY as __getKVPV7,getKVPV_TQ_SINGLE_STRONGEST_TH as __getKVPV8,getKVPV_V1 as __getKVPV9} from '../api.mjs';
+import {getKVPV_MODE as __getKVPV2,getKVPV_TH300 as __getKVPV3,getKVPV_V1 as __getKVPV9} from '../api.mjs';
 function __captureESMFunction(fn,name){
   if(fn.name!==name)Object.defineProperty(fn,"name",{value:name,configurable:true});
   return fn;

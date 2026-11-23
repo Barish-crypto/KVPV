@@ -30,10 +30,8 @@ import {initialize as __initialize29,api as __api29} from "./modules/09-boss-uni
 import {initialize as __initialize30,api as __api30} from "./modules/09-combat-engine.mjs";
 import {initialize as __initialize31,api as __api31} from "./modules/09-modes.mjs";
 import {initialize as __initialize32,api as __api32} from "./modules/09-range-keeper310.mjs";
-import {initialize as __initialize34,api as __api34} from "./modules/09-th300-scan-default.mjs";
 import {initialize as __initialize35,api as __api35} from "./modules/09-tq-ma-than.mjs";
 import {initialize as __initialize36,api as __api36} from "./modules/10-experimental-boost.mjs";
-import {initialize as __initialize37,api as __api37} from "./modules/10-tq-basic-force.mjs";
 import {initialize as __initialize39,api as __api39} from "./modules/11-auto-tianquan.mjs";
 import {initialize as __initialize40,api as __api40} from "./modules/12-basic-outside.mjs";
 import {initialize as __initialize41,api as __api41} from "./modules/13-transform-skills.mjs";
@@ -4970,11 +4968,6 @@ import {local_tick_6 as __function32_10} from "./modules/09-range-keeper310.mjs"
 import {local_status_7 as __function32_11} from "./modules/09-range-keeper310.mjs";
 import {local_stop_8 as __function32_12} from "./modules/09-range-keeper310.mjs";
 import {local_start_9 as __function32_13} from "./modules/09-range-keeper310.mjs";
-import {call_KVPV_TH300_RESTORE_activate as __function34_0} from "./modules/09-th300-scan-default.mjs";
-import {call_KVPV_TH300_RESTORE_status as __function34_1} from "./modules/09-th300-scan-default.mjs";
-import {local_anonymous_2_1_0 as __function34_4} from "./modules/09-th300-scan-default.mjs";
-import {local_activate_1 as __function34_5} from "./modules/09-th300-scan-default.mjs";
-import {local_status_8 as __function34_12} from "./modules/09-th300-scan-default.mjs";
 import {call_KVPV_TQ_MA_THAN_status as __function35_0} from "./modules/09-tq-ma-than.mjs";
 import {call_KVPV_TQ_MA_THAN_tick as __function35_1} from "./modules/09-tq-ma-than.mjs";
 import {call_KVPV_TQ_MA_THAN_stop as __function35_2} from "./modules/09-tq-ma-than.mjs";
@@ -5005,34 +4998,6 @@ import {local_anonymous_134_85_12 as __function36_16} from "./modules/10-experim
 import {local_stop_13 as __function36_17} from "./modules/10-experimental-boost.mjs";
 import {local_start_14 as __function36_18} from "./modules/10-experimental-boost.mjs";
 import {local_sync_15 as __function36_19} from "./modules/10-experimental-boost.mjs";
-import {call_KVPV_TQ_BASIC_FORCE_setEnabled as __function37_0} from "./modules/10-tq-basic-force.mjs";
-import {call_KVPV_TQ_BASIC_FORCE_status as __function37_1} from "./modules/10-tq-basic-force.mjs";
-import {call_KVPV_TQ_BASIC_FORCE_sync as __function37_2} from "./modules/10-tq-basic-force.mjs";
-import {call_KVPV_TQ_BASIC_FORCE_suspend as __function37_3} from "./modules/10-tq-basic-force.mjs";
-import {call_KVPV_TQ_BASIC_FORCE_stop as __function37_4} from "./modules/10-tq-basic-force.mjs";
-import {local_anonymous_4_1_0 as __function37_5} from "./modules/10-tq-basic-force.mjs";
-import {local_scene_1 as __function37_6} from "./modules/10-tq-basic-force.mjs";
-import {local_combat_2 as __function37_7} from "./modules/10-tq-basic-force.mjs";
-import {local_liveFor_3 as __function37_8} from "./modules/10-tq-basic-force.mjs";
-import {local_restoreTween_4 as __function37_9} from "./modules/10-tq-basic-force.mjs";
-import {local_restoreCooldown_5 as __function37_10} from "./modules/10-tq-basic-force.mjs";
-import {local_release_6 as __function37_11} from "./modules/10-tq-basic-force.mjs";
-import {local_parentDescriptor_7 as __function37_12} from "./modules/10-tq-basic-force.mjs";
-import {local_ensureTween_8 as __function37_13} from "./modules/10-tq-basic-force.mjs";
-import {local_readNative_9 as __function37_14} from "./modules/10-tq-basic-force.mjs";
-import {local_writeNative_10 as __function37_15} from "./modules/10-tq-basic-force.mjs";
-import {local_get_11 as __function37_16} from "./modules/10-tq-basic-force.mjs";
-import {local_set_12 as __function37_17} from "./modules/10-tq-basic-force.mjs";
-import {local_get_value_13 as __function37_18} from "./modules/10-tq-basic-force.mjs";
-import {local_get_wrote_14 as __function37_19} from "./modules/10-tq-basic-force.mjs";
-import {local_available_15 as __function37_20} from "./modules/10-tq-basic-force.mjs";
-import {local_configureBasicOnly_16 as __function37_21} from "./modules/10-tq-basic-force.mjs";
-import {local_sync_17 as __function37_22} from "./modules/10-tq-basic-force.mjs";
-import {local_wrapped_18 as __function37_23} from "./modules/10-tq-basic-force.mjs";
-import {local_setEnabled_19 as __function37_24} from "./modules/10-tq-basic-force.mjs";
-import {local_status_20 as __function37_25} from "./modules/10-tq-basic-force.mjs";
-import {local_suspend_21 as __function37_26} from "./modules/10-tq-basic-force.mjs";
-import {local_stop_22 as __function37_27} from "./modules/10-tq-basic-force.mjs";
 import {local_anonymous_5_1_0 as __function39_0} from "./modules/11-auto-tianquan.mjs";
 import {call_KVPV_BASIC10_start as __function40_0} from "./modules/12-basic-outside.mjs";
 import {call_KVPV_BASIC10_stop as __function40_1} from "./modules/12-basic-outside.mjs";
@@ -12376,11 +12341,6 @@ export {__function32_10 as m32_local_tick_6};
 export {__function32_11 as m32_local_status_7};
 export {__function32_12 as m32_local_stop_8};
 export {__function32_13 as m32_local_start_9};
-export {__function34_0 as m34_call_KVPV_TH300_RESTORE_activate};
-export {__function34_1 as m34_call_KVPV_TH300_RESTORE_status};
-export {__function34_4 as m34_local_anonymous_2_1_0};
-export {__function34_5 as m34_local_activate_1};
-export {__function34_12 as m34_local_status_8};
 export {__function35_0 as m35_call_KVPV_TQ_MA_THAN_status};
 export {__function35_1 as m35_call_KVPV_TQ_MA_THAN_tick};
 export {__function35_2 as m35_call_KVPV_TQ_MA_THAN_stop};
@@ -12411,34 +12371,6 @@ export {__function36_16 as m36_local_anonymous_134_85_12};
 export {__function36_17 as m36_local_stop_13};
 export {__function36_18 as m36_local_start_14};
 export {__function36_19 as m36_local_sync_15};
-export {__function37_0 as m37_call_KVPV_TQ_BASIC_FORCE_setEnabled};
-export {__function37_1 as m37_call_KVPV_TQ_BASIC_FORCE_status};
-export {__function37_2 as m37_call_KVPV_TQ_BASIC_FORCE_sync};
-export {__function37_3 as m37_call_KVPV_TQ_BASIC_FORCE_suspend};
-export {__function37_4 as m37_call_KVPV_TQ_BASIC_FORCE_stop};
-export {__function37_5 as m37_local_anonymous_4_1_0};
-export {__function37_6 as m37_local_scene_1};
-export {__function37_7 as m37_local_combat_2};
-export {__function37_8 as m37_local_liveFor_3};
-export {__function37_9 as m37_local_restoreTween_4};
-export {__function37_10 as m37_local_restoreCooldown_5};
-export {__function37_11 as m37_local_release_6};
-export {__function37_12 as m37_local_parentDescriptor_7};
-export {__function37_13 as m37_local_ensureTween_8};
-export {__function37_14 as m37_local_readNative_9};
-export {__function37_15 as m37_local_writeNative_10};
-export {__function37_16 as m37_local_get_11};
-export {__function37_17 as m37_local_set_12};
-export {__function37_18 as m37_local_get_value_13};
-export {__function37_19 as m37_local_get_wrote_14};
-export {__function37_20 as m37_local_available_15};
-export {__function37_21 as m37_local_configureBasicOnly_16};
-export {__function37_22 as m37_local_sync_17};
-export {__function37_23 as m37_local_wrapped_18};
-export {__function37_24 as m37_local_setEnabled_19};
-export {__function37_25 as m37_local_status_20};
-export {__function37_26 as m37_local_suspend_21};
-export {__function37_27 as m37_local_stop_22};
 export {__function39_0 as m39_local_anonymous_5_1_0};
 export {__function40_0 as m40_call_KVPV_BASIC10_start};
 export {__function40_1 as m40_call_KVPV_BASIC10_stop};
@@ -14977,7 +14909,6 @@ export const moduleFunctions=Object.freeze({
   "09-range-keeper310.js":Object.freeze({"call_KVPV_RANGE_KEEP310_tick":__function32_0,"call_KVPV_RANGE_KEEP310_start":__function32_1,"call_KVPV_RANGE_KEEP310_stop":__function32_2,"call_KVPV_RANGE_KEEP310_status":__function32_3,"local_anonymous_2_1_0":__function32_4,"local_owned_1":__function32_5,"local_pos_2":__function32_6,"local_releaseHook_3":__function32_7,"local_guardApproach_4":__function32_8,"local_tick_6":__function32_10,"local_status_7":__function32_11,"local_stop_8":__function32_12,"local_start_9":__function32_13}),
   "09-tq-ma-than.js":Object.freeze({"call_KVPV_TQ_MA_THAN_status":__function35_0,"call_KVPV_TQ_MA_THAN_tick":__function35_1,"call_KVPV_TQ_MA_THAN_stop":__function35_2,"call_KVPV_TQ_MA_THAN__handoff":__function35_3,"local_anonymous_2_1_0":__function35_4,"local_scope_1":__function35_5,"local_tick_2":__function35_6,"local_stop_3":__function35_7,"local_status_4":__function35_8,"local__handoff_5":__function35_9}),
   "10-experimental-boost.js":Object.freeze({"call_KVPV_EXPERIMENTAL_BOOST_start":__function36_0,"call_KVPV_EXPERIMENTAL_BOOST_stop":__function36_1,"call_KVPV_EXPERIMENTAL_BOOST_status":__function36_2,"call_KVPV_EXPERIMENTAL_BOOST_sync":__function36_3,"local_anonymous_4_1_0":__function36_4,"local_ownActor_1":__function36_5,"local_active_2":__function36_6,"local_restoreMove_3":__function36_7,"local_detach_4":__function36_8,"local_attach_5":__function36_9,"local_fn_6":__function36_10,"local_clone_7":__function36_11,"local_anonymous_56_59_8":__function36_12,"local_anonymous_72_77_9":__function36_13,"local_tick_10":__function36_14,"local_status_11":__function36_15,"local_anonymous_134_85_12":__function36_16,"local_stop_13":__function36_17,"local_start_14":__function36_18,"local_sync_15":__function36_19}),
-  "10-tq-basic-force.js":Object.freeze({"call_KVPV_TQ_BASIC_FORCE_setEnabled":__function37_0,"call_KVPV_TQ_BASIC_FORCE_status":__function37_1,"call_KVPV_TQ_BASIC_FORCE_sync":__function37_2,"call_KVPV_TQ_BASIC_FORCE_suspend":__function37_3,"call_KVPV_TQ_BASIC_FORCE_stop":__function37_4,"local_anonymous_4_1_0":__function37_5,"local_scene_1":__function37_6,"local_combat_2":__function37_7,"local_liveFor_3":__function37_8,"local_restoreTween_4":__function37_9,"local_restoreCooldown_5":__function37_10,"local_release_6":__function37_11,"local_parentDescriptor_7":__function37_12,"local_ensureTween_8":__function37_13,"local_readNative_9":__function37_14,"local_writeNative_10":__function37_15,"local_get_11":__function37_16,"local_set_12":__function37_17,"local_get_value_13":__function37_18,"local_get_wrote_14":__function37_19,"local_available_15":__function37_20,"local_configureBasicOnly_16":__function37_21,"local_sync_17":__function37_22,"local_wrapped_18":__function37_23,"local_setEnabled_19":__function37_24,"local_status_20":__function37_25,"local_suspend_21":__function37_26,"local_stop_22":__function37_27}),
   "11-auto-tianquan.js":Object.freeze({"local_anonymous_5_1_0":__function39_0}),
   "12-basic-outside.js":Object.freeze({"call_KVPV_BASIC10_start":__function40_0,"call_KVPV_BASIC10_stop":__function40_1,"call_KVPV_BASIC10_status":__function40_2,"call_KVPV_BASIC10_release":__function40_3,"call_KVPV_BASIC10_sync":__function40_4,"call_KVPV_BASIC10_setSkillPriority":__function40_5,"call_KVPV_BASIC10_isForceActive":__function40_6,"local_anonymous_4_1_0":__function40_7,"local_pveBasic_1":__function40_8,"local_basic_2":__function40_9,"local_tuyetHoc_3":__function40_10,"local_allowed_4":__function40_11,"local_outside_5":__function40_12,"local_sceneType_6":__function40_13,"local_normalMapClear_7":__function40_14,"local_beastScene_8":__function40_15,"local_beastReady_9":__function40_16,"local_road_10":__function40_17,"local_roadForce_11":__function40_18,"local_castGap_12":__function40_19,"local_pollInterval_13":__function40_20,"local_roadWait_14":__function40_21,"local_roadAnimationSpeed_15":__function40_22,"local_restoreRoadSpeed_16":__function40_23,"local_roadAnimationCall_17":__function40_24,"local_wrapped_18":__function40_25,"local_releaseRoadCast_19":__function40_26,"local_syncRoadCast_20":__function40_27,"local_fn_21":__function40_28,"local_releaseRoadSelector_22":__function40_29,"local_syncRoadSelector_23":__function40_30,"local_fn_24":__function40_31,"local_anonymous_73_71_25":__function40_32,"local_anonymous_73_117_26":__function40_33,"local_position_27":__function40_34,"local_roadDistance_28":__function40_35,"local_roadClose_29":__function40_36,"local_approachRoad_30":__function40_37,"local_approachNormalMap_31":__function40_38,"local_owner_32":__function40_39,"local_liveScene_33":__function40_40,"local_forceReady_34":__function40_41,"local_restoreForcedTween_35":__function40_42,"local_parentDescriptor_36":__function40_43,"local_syncForcedTween_37":__function40_44,"local_readNative_38":__function40_45,"local_writeNative_39":__function40_46,"local_get_40":__function40_47,"local_set_41":__function40_48,"local_get_value_42":__function40_49,"local_get_wrote_43":__function40_50,"local_syncForceContext_44":__function40_51,"local_release_45":__function40_52,"local_hook_46":__function40_53,"local_bind_47":__function40_54,"local_anonymous_218_39_48":__function40_55,"local_anonymous_226_31_49":__function40_56,"local_anonymous_226_39_50":__function40_57,"local_anonymous_235_27_51":__function40_58,"local_anonymous_235_35_52":__function40_59,"local_pickBasic_53":__function40_60,"local_anonymous_258_32_54":__function40_61,"local_anonymous_258_156_55":__function40_62,"local_anonymous_264_20_56":__function40_63,"local_anonymous_266_18_57":__function40_64,"local_pickTH_58":__function40_65,"local_anonymous_276_32_59":__function40_66,"local_anonymous_278_18_60":__function40_67,"local_anonymous_291_27_61":__function40_68,"local_anonymous_291_35_62":__function40_69,"local_tick_63":__function40_70,"local_status_64":__function40_71,"local_stop_65":__function40_72,"local_schedule_66":__function40_73,"local_start_67":__function40_74,"local_setSkillPriority_68":__function40_75,"local_isForceActive_69":__function40_76}),
   "13-transform-skills.js":Object.freeze({"call_KVPV_TRANSFORM10_has":__function41_0,"call_KVPV_TRANSFORM10_skills":__function41_1,"call_KVPV_TRANSFORM10_select":__function41_2,"call_KVPV_TRANSFORM10_cast":__function41_3,"call_KVPV_TRANSFORM10_transformed":__function41_4,"call_KVPV_TRANSFORM10__handoff":__function41_5,"call_KVPV_TRANSFORM10_start":__function41_6,"call_KVPV_TRANSFORM10_stop":__function41_7,"call_KVPV_TRANSFORM10_status":__function41_8,"local_anonymous_4_1_0":__function41_9,"local_normalize_1":__function41_10,"local_transformed_2":__function41_11,"local_basicOnlyCombat_3":__function41_12,"local_skillCoordinators_4":__function41_13,"local_coordinatedPvp_5":__function41_14,"local_skills_6":__function41_15,"local_anonymous_57_66_7":__function41_16,"local_anonymous_63_14_8":__function41_17,"local_has_9":__function41_18,"local_anonymous_67_30_10":__function41_19,"local_select_11":__function41_20,"local_cast_12":__function41_21,"local_activate_13":__function41_22,"local_schedule_14":__function41_23,"local_anonymous_138_58_15":__function41_24,"local_skills_16":__function41_25,"local_anonymous_148_64_17":__function41_26,"local__handoff_18":__function41_27,"local_start_19":__function41_28,"local_stop_20":__function41_29,"local_status_21":__function41_30,"local_anonymous_152_285_22":__function41_31}),
@@ -15104,10 +15035,8 @@ export const moduleInitializers=Object.freeze({
   "09-combat-engine.js":__initialize30,
   "09-modes.js":__initialize31,
   "09-range-keeper310.js":__initialize32,
-  "09-th300-scan-default.js":__initialize34,
   "09-tq-ma-than.js":__initialize35,
   "10-experimental-boost.js":__initialize36,
-  "10-tq-basic-force.js":__initialize37,
   "11-auto-tianquan.js":__initialize39,
   "12-basic-outside.js":__initialize40,
   "13-transform-skills.js":__initialize41,
@@ -15235,10 +15164,8 @@ export const moduleApis=Object.freeze({
   "09-combat-engine.js":__api30,
   "09-modes.js":__api31,
   "09-range-keeper310.js":__api32,
-  "09-th300-scan-default.js":__api34,
   "09-tq-ma-than.js":__api35,
   "10-experimental-boost.js":__api36,
-  "10-tq-basic-force.js":__api37,
   "11-auto-tianquan.js":__api39,
   "12-basic-outside.js":__api40,
   "13-transform-skills.js":__api41,
@@ -15407,9 +15334,7 @@ export function initializeAll(){
   __safeInit('31',()=>{__initialize31();});
   __safeInit('30',()=>{__initialize30();});
   __safeInit('32',()=>{__initialize32();});
-  __safeInit('34',()=>{__initialize34();});
   __safeInit('35',()=>{__initialize35();});
-  __safeInit('37',()=>{__initialize37();});
   __safeInit('36',()=>{__initialize36();});
   __safeInit('39',()=>{__initialize39();});
   __safeInit('40',()=>{__initialize40();});

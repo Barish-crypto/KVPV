@@ -42,7 +42,6 @@ function installCombatStallGlobals() {
   delete globalThis.KVPV_TH300;
   delete globalThis.KVPV_HITRUN1;
   delete globalThis.KVPV_BASIC10;
-  delete globalThis.KVPV_TQ_BASIC_FORCE;
   delete globalThis.KVPV_THAC_AN_CD0;
   delete globalThis.KVPV_XA_MENH_LV2;
   return w;

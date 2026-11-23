@@ -1,12 +1,12 @@
 {
   "version": "1.0.0",
-  "buildId": "e26c02f150fe",
+  "buildId": "c911f1fd6276",
   "file": "KVPV_V1_FULL.js",
-  "sha256": "ac1b2c1ca49655a0231f85450232899c439129028385a9a7dd2e3cc472ba30e6",
+  "sha256": "cf80f2d7e1ae2da0a227459943480faaf91fe6317d28b5ae2d425a8d3ac2c405",
   "extension": {
     "file": "KVPV_V1_ESM.js",
-    "buildId": "b1017c39231b",
-    "sha256": "24e3232b99cfc3e2aa1d310b7a3cf86dd802b22a604e87dbd387542bcce42907"
+    "buildId": "b49c64348439",
+    "sha256": "638616262afd4fa653449348f328f7a4d63bbeaace1488cb17573cfccc8bdc9b"
   },
   "rustCore": {
     "abi": 1,
@@ -45,10 +45,8 @@
     "09-combat-engine.js",
     "09-modes.js",
     "09-range-keeper310.js",
-    "09-th300-scan-default.js",
     "09-tq-ma-than.js",
     "10-experimental-boost.js",
-    "10-tq-basic-force.js",
     "11-auto-tianquan.js",
     "12-basic-outside.js",
     "13-transform-skills.js",
@@ -167,7 +165,6 @@
     "99-z-pb-boss-daily.js",
     "07-tuyet-hoc.js",
     "09-modes.js",
-    "09-th300-scan-default.js",
     "16-phu-van-th.js",
     "36-fast-actions.js",
     "72-desktop-control.js",
@@ -236,9 +233,7 @@
     "09-modes.js",
     "09-combat-engine.js",
     "09-range-keeper310.js",
-    "09-th300-scan-default.js",
     "09-tq-ma-than.js",
-    "10-tq-basic-force.js",
     "10-experimental-boost.js",
     "11-auto-tianquan.js",
     "12-basic-outside.js",
