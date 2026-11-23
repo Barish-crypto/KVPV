@@ -1914,7 +1914,11 @@ __esmLocal175=tqActiveExtraIds;
   }
   function mapSkillSweep(selector,pace,nativePick,options){
     if(gapHolding())return -1;
-    if(W.KVPV_SKILL_CAST_VERIFY?.chainGate?.()===true)return -1;
+    // strictChain is for heavy Tuyet Hoc confirmations. A pending basic token
+    // (or the profile's strictChain:true) must not stall the zero-ms basic
+    // cycle; basic casts reset the chain instead of arming it below.
+    const chainPendingId=Number(W.KVPV_SKILL_CAST_VERIFY?.chainStatus?.().pending?.id||0);
+    if(!catalogBasicId(chainPendingId)&&W.KVPV_SKILL_CAST_VERIFY?.chainGate?.()===true)return -1;
     if(!selector||!pace)return -1;
     const pick=typeof nativePick==='function'?nativePick:(typeof selector._f7t==='function'?selector._f7t.bind(selector):null);
     if(!pick)return -1;
@@ -2077,7 +2081,8 @@ __esmLocal175=tqActiveExtraIds;
     const pending=pace?.pending;
     if(!pending||Number(pending.id)!==Number(id)||Date.now()-pending.at>40)return false;
     W.KVPV_TH_POLICY?.record?.(Number(id));
-    W.KVPV_SKILL_CAST_VERIFY?.chainBegin?.(Number(id));
+    if(catalogBasicId(Number(id)))W.KVPV_SKILL_CAST_VERIFY?.resetChain?.();
+    else W.KVPV_SKILL_CAST_VERIFY?.chainBegin?.(Number(id));
     if(pace.burstKey&&pace.burstKey===burstState.key&&Date.now()<burstState.endsAt){
       burstState.casts++;const skillId=Number(id);burstState.bySkill[skillId]=(Number(burstState.bySkill[skillId])||0)+1;
       // The burst gap is measured against real active casts, not against asks.
