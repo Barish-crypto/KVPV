@@ -1,7 +1,7 @@
 /* ===== KVPV SRC =====
  * Giữ nhịp hỏi skill để không hỏi dồn đến mức ngắt kết nối.
  * Nhịp dựa trên các phát đánh trúng đã quan sát xong, không dựa trên số lần gửi.
- * Người chơi PvE dùng sàn hỏi chung `KVPV_ASK_GAP_MS`, mặc định 10 ms. Có thể đổi trong console (ví dụ `window.KVPV_ASK_GAP_MS=100` để lui lại bản cũ). File nhịp này không bỏ qua hồi của Linh Thú, Phúc Oa, Phi Phong, Ngự Thú.
+ * Người chơi PvE dùng sàn hỏi chung `KVPV_ASK_GAP_MS`, mặc định 1000 ms (1 giây) để game client có thời gian dọn tween. Có thể đổi trong console (ví dụ `window.KVPV_ASK_GAP_MS=10` để hỏi nhanh lại). File nhịp này không bỏ qua hồi của Linh Thú, Phúc Oa, Phi Phong, Ngự Thú.
  */
 import {getKVPV_SKILL_PACING as __getKVPV0} from '../api.mjs';
 export function call_KVPV_SKILL_PACING_create(...args){const target=globalThis["KVPV_SKILL_PACING"];const fn=globalThis["KVPV_SKILL_PACING"]?.["create"];if(typeof fn!=='function')throw Error("KVPV_SKILL_PACING.create is not available");return Reflect.apply(fn,target,args);}
@@ -38,7 +38,7 @@ export function initialize(){
 
 /* Bounded pacing based on completed direct-hit observations, not send counts. */
 
-window.KVPV_ASK_GAP_MS=10;
+window.KVPV_ASK_GAP_MS=1000;
 
 // Cross-map "basic first, Tuyet Hoc rarely" policy. Both a minimum basic
 // streak and a wall-clock gap must pass before an active skill is offered.
