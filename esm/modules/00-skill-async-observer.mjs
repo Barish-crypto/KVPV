@@ -83,7 +83,7 @@ function normalizeVisualFactor(value){
 const visual={enabled:true,factor:VISUAL_MAX_FACTOR,requested:Infinity,unlimited:true,
   timer:null,hook:null,applied:0,unavailable:0,
   lastAction:null,lastSkill:null,currentSkill:null,observed:[],reason:'waiting_avatar',error:'',
-  governor:{enabled:true,active:false,baselineMs:10,lastWrittenMs:10,lastAt:0,lastApplied:0,
+  governor:{enabled:true,active:false,baselineMs:5,lastWrittenMs:5,lastAt:0,lastApplied:0,
     throttleMs:0,rate:0,highSamples:0,lowSamples:0,maxThrottleMs:70,highRate:45,lowRate:12}};
 const NON_COMBAT_ANIM=/^(?:stand|idle|run|walk|move|sprint|jump|dead|die|hurt|sit|ride|mount|fall|revive|born|climb|swim|standby|站立|待机|奔跑|跑步|行走|移动|死亡|受伤|跳跃|骑乘|坐下)/i;
 function visualOwned(){

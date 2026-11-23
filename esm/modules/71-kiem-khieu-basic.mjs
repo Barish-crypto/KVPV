@@ -65,7 +65,7 @@ export function initialize(){
 const W=window,actor=String(W.__KVPV_OWN_ACTOR_ID||''),old=__getKVPV1();
 old?.stop?.('reload');
 const C={tuyetHoc:[1001,1002,1003,1004,1005,1006,1007,1008],skills:[8005,8007,8008,8009,8004,8002,8003,8001,8006],moveFactor:99};
-const askGap=()=>{const n=Number(W.KVPV_ASK_GAP_MS??10);return Number.isFinite(n)&&n>=1&&n<=1000?n:10;};
+const askGap=()=>{const n=Number(W.KVPV_ASK_GAP_MS??5);return Number.isFinite(n)&&n>=1&&n<=1000?n:5;};
 const S={enabled:true,timer:null,casts:0,transformCasts:0,thCasts:0,basicCasts:0,lastSkill:null,reason:'waiting_scene',error:'',blocked:0,lastOwnerRecoveryAt:0,filtered:0,guard:null,moveBase:null,moveApplied:null,movement:'waiting',sweep:{cursor:0,basicCursor:0,weave:false,lastAt:-Infinity,pending:null},visual:{factor:9999,calls:0,applied:0,unavailable:0,conflicts:0}};
 const MOVE={obj:null,base:null,applied:null};
 const adaptive={enabled:true,minHits:2,exploreEvery:7,ttlMs:3500,maxPending:64,maxContexts:12,

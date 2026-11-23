@@ -42,7 +42,7 @@ test('combat polling adapts to idle, target-ready, and cast-ready states', async
     _d: { _Yct: { _Eet: 'skill', _Het: 'combat', _zet: 'mover' } },
     _ft: { _po: { ins: { getCfgById: () => [] } } },
     KVPV: { core: { scene: { combat: { claim: () => true } } } },
-    KVPV_ASK_GAP_MS: 10,
+    KVPV_ASK_GAP_MS: 5,
     KVPV_MAP_SKILL_SWEEP: (skillObj, _sweep) => {
       if (cooldown) return -1;
       // Check if selectedSkill is ready in _rtt (past timestamp)

@@ -113,7 +113,7 @@ This setup enables automated updates where code changes pushed to GitHub are aut
 
 ## Important Notes
 
-- `KVPV_ASK_GAP_MS` and the skill-use controllers use fast millisecond cadence again for quick casting; non-skill idle/utility polls stay on a one-second floor
+- `KVPV_ASK_GAP_MS` defaults to 5 ms and the skill-use controllers use fast millisecond cadence for quick casting; `08-range-evidence` tries up to 5 ready basic candidates per ask; non-skill idle/utility polls stay on a one-second floor
 - `KVPV_COMBAT_VISUAL` defaults to unlimited animation speed with the finite 1e9 engine cap; use `configure({unlimited:false})` from the console to cap it at 99 if the game client shows TweenJS pressure. The visual governor samples every 100 ms and widens the shared ask gap under effect pressure; `auto-daily-main` stays on the one-second floor.
 - The system uses native game client features for combat instead of external skill selection
 - Focus emulation, `KVPV_FOCUS922`, and focus timers were removed; do not reintroduce CDP focus spoofing or focus monitoring
