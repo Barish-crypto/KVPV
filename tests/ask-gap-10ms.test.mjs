@@ -83,9 +83,17 @@ test('every canonical ask gate uses the shared gap, not a hardcoded 100ms', () =
   const outside = read('esm/modules/12-basic-outside.mjs');
   assert.match(outside, /castGap=__captureESMFunction\(\(__esmLocal12=\(\(\)=>\{const n=Number\(W\.KVPV_ASK_GAP_MS\?\?10\)/);
   const autoTq = read('esm/modules/11-auto-tianquan.mjs');
-  assert.match(autoTq, /setScanInterval\?\.\(10\)/);
-  assert.match(autoTq, /setClientPace\?\.\(10\)/);
+  assert.match(autoTq, /setScanInterval\?\.\(1\)/);
+  assert.match(autoTq, /setBasicAnimationSpeed\?\.\(99\)/);
   assert.match(autoTq, /setTianQuanFiveBasics\?\.\(true,0\)/);
+  for (const file of ['16-phu-van-th.mjs', '17-linh-lung-th.mjs', '11-auto-tianquan.mjs']) {
+    const src = read('esm/modules/' + file);
+    assert.match(src, /setBasicOnly\?\.\(false\)/, file + ' must share the Phu Van basic config');
+    assert.match(src, /setTianQuanMpackExtras\?\.\(true\)/, file + ' must enable mpack extras');
+    assert.match(src, /setTianQuanTuyetHoc\?\.\(true\)/, file + ' must enable Tuyet Hoc');
+    assert.match(src, /setInterleaved\?\.\(true,\s*310\)/, file + ' must stand at 310');
+    assert.match(src, /setScanInterval\?\.\(1\)/, file + ' must scan at 1ms');
+  }
 });
 
 test('adaptive pacing is capped so our own throttle never beats native cooldown', () => {
