@@ -96,6 +96,7 @@ export function initialize(){
   // exceeding this budget is what produced the disconnect. The per-second window
   // is shared, but minGapMs is per companion: one pet cast must not delay fuwa/ride.
   const rate={windowStart:0,windowCount:0,lastAt:0,maxPerSec:60,minGapMs:0,backoffMs:0,
+    petMaxPerSec:60,petMinGapMs:0,fuwaMaxPerSec:60,fuwaMinGapMs:0,
     rideMaxPerSec:60,rideMinGapMs:0,thanThuMaxPerSec:12,thanThuMinGapMs:40,lanes:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0,other:0},laneCounts:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0,other:0}};
   // Separate from the cast budget: moving a companion is a native path request,
   // not a skill send. Keep it sparse so it cannot restart pathfinding every scan.
@@ -210,9 +211,9 @@ export function initialize(){
   // Phúc Oa has no separate basic row in the catalog: all four Tiên Kỹ IDs
   // are active. Use the native common/basic row (_wet) as the basic attack,
   // with _rtt[0] only as fallback. Self-gate is 1ms; global rate still applies.
-  const phucOaBasicFocus={enabled:true,skillId:0,cooldownMs:1,readyAt:0,casts:0};
+  const phucOaBasicFocus={enabled:true,skillId:0,cooldownMs:0,readyAt:0,casts:0};
   // Pet basic 8012 (Thú Cưng Đánh Thường) now uses the same 1ms self-gate.
-  const petBasicFocus={skillId:8012,cooldownMs:1,readyAt:0,casts:0};
+  const petBasicFocus={skillId:8012,cooldownMs:0,readyAt:0,casts:0};
   function rotatePhucOaSkill(selector){
     const rows=Array.isArray(selector?._rtt)?selector._rtt.filter(row=>
       PHUCOA_SKILL_IDS.has(Number(row?.[0]))):[];
@@ -309,9 +310,12 @@ export function initialize(){
     if(!rate.lanes||typeof rate.lanes!=='object'||Array.isArray(rate.lanes))rate.lanes={pet:0,fuwa:0,ride:0,than_thu:0,mansion:0,other:0};
     if(!rate.laneCounts||typeof rate.laneCounts!=='object'||Array.isArray(rate.laneCounts))rate.laneCounts={pet:0,fuwa:0,ride:0,than_thu:0,mansion:0,other:0};
     const lane=Object.prototype.hasOwnProperty.call(rate.lanes,key)?key:'other';
-    const laneCap=Math.max(0,Math.min(rate.maxPerSec,Number(lane==='ride'?rate.rideMaxPerSec:lane==='than_thu'?rate.thanThuMaxPerSec:0)||0));
+    const laneCaps={pet:rate.petMaxPerSec,fuwa:rate.fuwaMaxPerSec,ride:rate.rideMaxPerSec,than_thu:rate.thanThuMaxPerSec};
+    const laneGaps={pet:rate.petMinGapMs,fuwa:rate.fuwaMinGapMs,ride:rate.rideMinGapMs,than_thu:rate.thanThuMinGapMs};
+    const laneCap=Math.max(0,Math.min(rate.maxPerSec,Number(laneCaps[lane])||0));
     if(laneCap>0&&(Number(rate.laneCounts[lane])||0)>=laneCap)return false;
-    const baseGap=lane==='ride'?Number(rate.rideMinGapMs)||0:lane==='than_thu'?Number(rate.thanThuMinGapMs)||0:rate.minGapMs;
+    const configuredGap=laneGaps[lane];
+    const baseGap=configuredGap===undefined?rate.minGapMs:Number(configuredGap)||0;
     const jitter=!burst&&baseGap>0?(S.attempts*7)%9:0;
     const gap=(burst?0:baseGap)+rate.backoffMs+jitter;
     if(now-(Number(rate.lanes[lane])||0)<gap)return false;
@@ -722,10 +726,8 @@ __esmLocal20=sync;
     if(config.rate!==undefined){const r=config.rate;if(!r||typeof r!=='object'||Array.isArray(r))throw Error('Combat companion rate must be an object');
       if(r.maxPerSec!==undefined&&(!Number.isSafeInteger(r.maxPerSec)||r.maxPerSec<1||r.maxPerSec>60))throw Error('Combat companion rate.maxPerSec must be 1..60');
       if(r.minGapMs!==undefined&&(!Number.isSafeInteger(r.minGapMs)||r.minGapMs<0||r.minGapMs>2000))throw Error('Combat companion rate.minGapMs must be 0..2000');
-      if(r.rideMaxPerSec!==undefined&&(!Number.isSafeInteger(r.rideMaxPerSec)||r.rideMaxPerSec<0||r.rideMaxPerSec>60))throw Error('Combat companion rate.rideMaxPerSec must be 0..60');
-      if(r.rideMinGapMs!==undefined&&(!Number.isSafeInteger(r.rideMinGapMs)||r.rideMinGapMs<0||r.rideMinGapMs>2000))throw Error('Combat companion rate.rideMinGapMs must be 0..2000');
-      if(r.thanThuMaxPerSec!==undefined&&(!Number.isSafeInteger(r.thanThuMaxPerSec)||r.thanThuMaxPerSec<0||r.thanThuMaxPerSec>60))throw Error('Combat companion rate.thanThuMaxPerSec must be 0..60');
-      if(r.thanThuMinGapMs!==undefined&&(!Number.isSafeInteger(r.thanThuMinGapMs)||r.thanThuMinGapMs<0||r.thanThuMinGapMs>2000))throw Error('Combat companion rate.thanThuMinGapMs must be 0..2000');
+      for(const key of ['petMaxPerSec','fuwaMaxPerSec','rideMaxPerSec','thanThuMaxPerSec'])if(r[key]!==undefined&&(!Number.isSafeInteger(r[key])||r[key]<0||r[key]>60))throw Error('Combat companion rate.'+key+' must be 0..60');
+      for(const key of ['petMinGapMs','fuwaMinGapMs','rideMinGapMs','thanThuMinGapMs'])if(r[key]!==undefined&&(!Number.isSafeInteger(r[key])||r[key]<0||r[key]>2000))throw Error('Combat companion rate.'+key+' must be 0..2000');
       Object.assign(rate,r);rate.windowStart=Date.now();rate.windowCount=0;
       for(const lane of ['pet','fuwa','ride','than_thu','mansion','other'])rate.laneCounts[lane]=0;}
     if(config.tempo!==undefined){const t=config.tempo;if(!t||typeof t!=='object'||Array.isArray(t))throw Error('Combat companion tempo must be an object');

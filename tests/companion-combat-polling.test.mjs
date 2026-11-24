@@ -117,7 +117,7 @@ test('companion source flags and global verified target scope are exposed', () =
   assert.ok(source.includes('maxPerSec:60,minGapMs:0'), 'global companion budget must be at the validation ceiling');
   assert.ok(source.includes('rideMaxPerSec:60,rideMinGapMs:0'), 'ride lane must be at the validation ceiling');
   assert.ok(source.includes('thanThuMaxPerSec:12,thanThuMinGapMs:40'), 'Thần Thú must have its own bounded lane');
-  assert.ok(source.includes('const laneCap=Math.max(0,Math.min(rate.maxPerSec,Number(lane===\'ride\'?rate.rideMaxPerSec:lane===\'than_thu\'?rate.thanThuMaxPerSec:0)||0));'), 'ride and Thần Thú caps must stay separate');
+  assert.ok(source.includes('const laneCaps={pet:rate.petMaxPerSec,fuwa:rate.fuwaMaxPerSec,ride:rate.rideMaxPerSec,than_thu:rate.thanThuMaxPerSec};'), 'all boosted lanes must have separate caps');
   assert.ok(source.includes("['pet','fuwa','ride','than_thu','mansion','other']"), 'all lanes must be reset per second');
 
   assert.ok(source.includes('castRate:{...rate,lanes:{...rate.lanes},laneCounts:{...rate.laneCounts}}'), 'ride lane counts must be visible');
@@ -294,11 +294,11 @@ test('continuous mode bypasses client cooldown but keeps animation and send budg
     combat.sync(false);
     assert.equal(casts, 1, 'opt-out restores the native cooldown gate');
 
-    combat.configure({ continuous: true, rate: { minGapMs: 1000, maxPerSec: 60 } });
+    combat.configure({ continuous: true, rate: { minGapMs: 1000, maxPerSec: 60, petMinGapMs: 1000 } });
     combat.sync(false);
     assert.equal(casts, 1, 'global send budget must block the next cast');
 
-    combat.configure({ tempo: { castsPerPoll: 1 }, rate: { minGapMs: 0, maxPerSec: 60, rideMinGapMs: 0 } });
+    combat.configure({ tempo: { castsPerPoll: 1 }, rate: { minGapMs: 0, maxPerSec: 60, rideMinGapMs: 0, petMinGapMs: 0 } });
     petCombat.combat = () => false;
     combat.sync(false);
     assert.ok(combat.status().castRate.backoffMs > 0, 'native false must increase backoff');
@@ -532,12 +532,13 @@ test('Phúc Oa rotates Tiên Kỹ skills with forced cooldown under onlyCommon',
     assert.ok(source.includes('selector._rtt=[own.row,'), 'the next rotated row must lead the native selector');
     assert.ok(source.includes('selector._rtt=rttRestore'), 'the original _rtt array must be restored after the cast');
   assert.ok(source.includes('const phucOaFocus={skillId:0,cooldownMs:14000,readyAt:0,casts:0}'), 'Tài Quyết Vạn Vật focus is opt-in after basic focus');
-  assert.ok(source.includes('const phucOaBasicFocus={enabled:true,skillId:0,cooldownMs:1,readyAt:0,casts:0}'), 'Phúc Oa basic focus must be the default 1ms path');
+  assert.ok(source.includes('const phucOaBasicFocus={enabled:true,skillId:0,cooldownMs:0,readyAt:0,casts:0}'), 'Phúc Oa basic focus must be the default 0ms path');
   assert.ok(source.includes('function rotatePhucOaBasic(selector)'), 'Phúc Oa basic focus needs a native common-row helper');
   assert.ok(source.includes("if(phucOaFocus.skillId>0){\n      if(Date.now()<Number(phucOaFocus.readyAt||0))return null;"), 'focus skill must respect its 14s server cooldown');
   assert.ok(source.includes('phucOaFocus:{skillId:phucOaFocus.skillId'), 'focus state must be visible in status');
   assert.ok(source.includes('lastSkillByCompanion:{...S.lastSkillByCompanion}'), 'per-companion last skill must be visible in status');
-  assert.ok(source.includes('const petBasicFocus={skillId:8012,cooldownMs:1,readyAt:0,casts:0}'), 'pet basic 8012 must be the continuous 1ms focus');
+  assert.ok(source.includes('const petBasicFocus={skillId:8012,cooldownMs:0,readyAt:0,casts:0}'), 'pet basic 8012 must be the continuous 0ms focus');
+  assert.ok(source.includes('petMaxPerSec:60,petMinGapMs:0,fuwaMaxPerSec:60,fuwaMinGapMs:0'), 'pet and Phúc Oa lanes must be at the validation ceiling');
   assert.ok(source.includes('function rotatePetBasicSkill(selector)'), 'pet basic focus needs its own ready row helper');
   assert.ok(source.includes('petBasicFocus:{skillId:petBasicFocus.skillId'), 'pet basic focus state must be visible in status');
     combat.stop();
@@ -1519,7 +1520,7 @@ test('pet basic 8012 casts continuously on a 1ms self-gate', () => {
     initialize();
     const combat = window.KVPV_COMPANION_COMBAT;
     combat.configure({ tempo: { castsPerPoll: 1 }, rate: { minGapMs: 0, maxPerSec: 60, rideMinGapMs: 0 } });
-    assert.deepEqual(combat.status().petBasicFocus, { skillId: 8012, cooldownMs: 1, readyAt: 0, casts: 0 });
+    assert.deepEqual(combat.status().petBasicFocus, { skillId: 8012, cooldownMs: 0, readyAt: 0, casts: 0 });
     combat.sync(false);
     assert.deepEqual(casts, [8012], 'pet basic focus must cast 8012 first');
     assert.equal(combat.status().lastSkillByCompanion.pet, 8012);
