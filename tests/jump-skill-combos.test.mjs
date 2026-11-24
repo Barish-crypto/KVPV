@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import {SKILL_CATALOG_ACTIVE_IDS,SKILL_CATALOG_BASIC_IDS,SKILL_CATALOG_PROC_CHILD_IDS} from '../esm/data/skill-catalog.generated.mjs';
+import {SKILL_CATALOG_ACTIVE_IDS,SKILL_CATALOG_BASIC_IDS,SKILL_CATALOG_PROC_CHILD_IDS,
+  SKILL_CATALOG_PHUCOA_IMMORTAL_IDS} from '../esm/data/skill-catalog.generated.mjs';
+import {SKILL_CATALOG_API} from '../esm/data/skill-catalog-api.mjs';
 
 const read = relative => readFileSync(new URL(`../${relative}`, import.meta.url), 'utf8');
 const includesAll = (source, values, label) => {
@@ -56,6 +58,17 @@ test('every canonical combo roster includes client jump skill 8006', () => {
   assert.match(sources['71-kiem-khieu-basic'], /skills:\[[^\]]*8006/);
   assert.match(sources['78-tula-pvp'], /skills:\(W\.KVPV_SKILL_CATALOG/);
   assert.match(sources['80-tienma-quyetchien-pvp'], /skills:\(W\.KVPV_SKILL_CATALOG/);
+});
+
+test('runtime catalog keeps Phúc Oa Tiên Kỹ outside player Tuyệt Học', () => {
+  assert.deepEqual([...SKILL_CATALOG_PHUCOA_IMMORTAL_IDS], [5611, 5612, 5613, 5614]);
+  for (const id of SKILL_CATALOG_PHUCOA_IMMORTAL_IDS) {
+    assert.equal(SKILL_CATALOG_API.isPhucOa(id), true, `${id} must be known as Phúc Oa`);
+    assert.equal(SKILL_CATALOG_API.isActive(id), false, `${id} must not be a player Tuyệt Học`);
+    assert.equal(SKILL_CATALOG_API.isCombo(id), false, `${id} must not enter manual combos`);
+    assert.ok(!SKILL_CATALOG_ACTIVE_IDS.includes(id));
+    assert.ok(!SKILL_CATALOG_BASIC_IDS.includes(id));
+  }
 });
 
 test('Thánh Trang proc children stay outside the manual combo roster', () => {

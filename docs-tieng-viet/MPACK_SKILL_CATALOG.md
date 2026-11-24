@@ -11,6 +11,7 @@ Nguồn: `client-files-game/configs_yuenan.mpacks` → entry `res` → config `s
 | `skill` | `713dd4d0b2e842c08da62ddeec872331` | 4,172 | định nghĩa row skill: tên, type, cooldown, damage, effect, variety |
 | `skill_id` | `d38d4c395846ba5367acc27e08bc248d` | 35,903 | whitelist cfgId theo từng level; `getCfgById()` trả null nếu cfgId không nằm ở đây |
 | `skill_effect` | `1df88ce5de6a23abe79eddfd35dbc818` | 662 | row hiệu ứng/animation phía client |
+| `fuwa_inmmortal_skill` | `bf019fc079e29164c3a222231e6ea8d0` | 50 | Tiên KỹPhúc Oa: 4 skill đồng hành, KHÔNG phải Tuyệt Học người chơi |
 
 Client đọc bằng `getCfg('skill')`, sort theo `cfgId / 10000` rồi `maxLevel` ở cột 3. `skill_id` chỉ là whitelist ID; nó không chứa tên hay damage.
 
@@ -46,7 +47,7 @@ Client đọc bằng `getCfg('skill')`, sort theo `cfgId / 10000` rồi `maxLeve
 - Whitelist `skill_id`: **35,903** cfgId, trong đó 31,731 cfgId level không nằm riêng trong bảng `skill` (client tự map level về row gốc).
 - `skill_effect`: **662** cfgId.
 - Cặp nội tại → skill con kiểu `-Chủ Động`: **36** row-level, gồm 14 skill cha và 14 skill con.
-- Ứng viên đánh tay (type 0/1, variety không phải 2/3, không phải proc child): **493** skill ID. Đây chỉ là bộ lọc sơ bộ, không phải danh sách tự bật trong runtime.
+- Ứng viên đánh tay (type 0/1, variety không phải 2/3, không phải proc child): **489** skill ID. Đây chỉ là bộ lọc sơ bộ, không phải danh sách tự bật trong runtime.
 
 ### Theo type
 

@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import zipfile
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
@@ -19,8 +20,9 @@ from pathlib import Path
 
 import msgpack
 
-CONFIG_NAMES = ("skill", "skill_id", "skill_effect")
+CONFIG_NAMES = ("skill", "skill_id", "skill_effect", "fuwa_inmmortal_skill")
 SKILL_KEY = hashlib.md5(b"skill").hexdigest()
+FUWA_CONFIG_NAME = "fuwa_inmmortal_skill"
 
 COLUMN_MAP = [
     "cfgId",
@@ -65,6 +67,12 @@ TYPE_LABEL_VI = {
 
 def md5_hex(value: str) -> str:
     return hashlib.md5(value.encode("utf-8")).hexdigest()
+
+
+def write_text_lf(path: Path, content: str) -> None:
+    """Write LF-only files even when Python opens text files in CRLF mode."""
+    with path.open("wb") as handle:
+        handle.write(content.replace("\r\n", "\n").encode("utf-8"))
 
 
 def load_configs(mpack_path: Path):
@@ -149,9 +157,22 @@ def build_proc_links(rows):
     return pairs, parent_by_child, children_by_parent
 
 
+def fuwa_immortal_skill_ids(configs) -> list[int]:
+    """IDs Tiên Kỹ Phúc Oa lấy từ config `fuwa_inmmortal_skill` của client."""
+    rows = configs[FUWA_CONFIG_NAME]
+    cfg_ids = set()
+    for row in rows:
+        requirements = row[1] if len(row) > 1 and isinstance(row[1], list) else []
+        for requirement in requirements:
+            if isinstance(requirement, (list, tuple)) and len(requirement) >= 1:
+                cfg_ids.add(int(requirement[0]))
+    return sorted({cfg_id // 10000 for cfg_id in cfg_ids})
+
+
 def build_catalog(mpack_path: Path):
     top, configs = load_configs(mpack_path)
     skill_rows = configs["skill"]
+    fuwa_ids = set(fuwa_immortal_skill_ids(configs))
     whitelist_cfg_ids, whitelist_levels = normalize_whitelist(configs["skill_id"])
     level_ranges = build_level_ranges(skill_rows)
     proc_pairs, parent_by_child, children_by_parent = build_proc_links(skill_rows)
@@ -208,8 +229,10 @@ def build_catalog(mpack_path: Path):
                 "isProcChild": is_proc_child,
                 "procParentCfgId": parent_by_child.get(cfg_id),
                 "procChildCfgIds": children_by_parent.get(cfg_id, []),
+                "owner": "phuc_oa" if skill_id in fuwa_ids else "player",
                 "manualComboCandidate": (
                     skill_type in (0, 1)
+                    and skill_id not in fuwa_ids
                     and variety not in (2, 3)
                     and not is_proc_child
                     and not has_proc_marker
@@ -265,6 +288,7 @@ def build_catalog(mpack_path: Path):
             "procChildSkillIds": proc_child_skill_ids,
             "procPairCount": len(proc_pairs),
             "manualComboCandidateCount": len(manual_candidates),
+            "phucOaImmortalSkillIds": sorted(fuwa_ids),
         },
         "procPairs": proc_pairs,
         "rows": catalog_rows,
@@ -283,6 +307,7 @@ def build_catalog(mpack_path: Path):
         "procParents": proc_parent_skill_ids,
         "procChildren": proc_child_skill_ids,
         "manualComboCandidates": manual_candidates,
+        "phucOaImmortal": sorted(fuwa_ids),
         "manualBasic": sorted({
             row["skillId"] for row in catalog_rows
             if row["typeClass"] == "basic" and row["manualComboCandidate"]
@@ -316,6 +341,7 @@ def render_markdown(catalog) -> str:
         "skill": "định nghĩa row skill: tên, type, cooldown, damage, effect, variety",
         "skill_id": "whitelist cfgId theo từng level; `getCfgById()` trả null nếu cfgId không nằm ở đây",
         "skill_effect": "row hiệu ứng/animation phía client",
+        "fuwa_inmmortal_skill": "Tiên KỹPhúc Oa: 4 skill đồng hành, KHÔNG phải Tuyệt Học người chơi",
     }
     for name in CONFIG_NAMES:
         info = source["configKeys"][name]
@@ -420,6 +446,7 @@ def build_runtime_module(catalog) -> str:
     all_ids = sorted({row["skillId"] for row in rows})
     proc_parent_ids = sorted(catalog["summary"]["procParentSkillIds"])
     proc_child_ids = sorted(catalog["summary"]["procChildSkillIds"])
+    phuc_oa_ids = sorted(catalog["summary"]["phucOaImmortalSkillIds"])
     excluded_ids = sorted(set(all_ids) - set(basic_ids) - set(active_ids))
 
     damage = {}
@@ -469,6 +496,7 @@ def build_runtime_module(catalog) -> str:
         "basicCount": len(basic_ids),
         "activeCount": len(active_ids),
         "excludedCount": len(excluded_ids),
+        "phucOaImmortalCount": len(phuc_oa_ids),
     }
     proc_pairs = [
         [item["parentSkillId"], item["childSkillId"]]
@@ -484,6 +512,7 @@ def build_runtime_module(catalog) -> str:
         f"export const SKILL_CATALOG_EXCLUDED_IDS=Object.freeze({json.dumps(excluded_ids)});",
         f"export const SKILL_CATALOG_PROC_PARENT_IDS=Object.freeze({json.dumps(proc_parent_ids)});",
         f"export const SKILL_CATALOG_PROC_CHILD_IDS=Object.freeze({json.dumps(proc_child_ids)});",
+        f"export const SKILL_CATALOG_PHUCOA_IMMORTAL_IDS=Object.freeze({json.dumps(phuc_oa_ids)});",
         f"export const SKILL_CATALOG_PROC_PAIRS=Object.freeze({json.dumps(proc_pairs)});",
         f"export const SKILL_CATALOG_DAMAGE=Object.freeze({json.dumps({str(k): v for k, v in sorted(damage.items())}, sort_keys=True)});",
         f"export const SKILL_CATALOG_BASIC_ORDER=Object.freeze({json.dumps(basic_order)});",
@@ -517,15 +546,17 @@ def main() -> None:
     markdown_path = args.out_dir / "MPACK_SKILL_CATALOG.md"
     runtime_path = project_root / "esm" / "data" / "skill-catalog.generated.mjs"
 
-    catalog_path.write_text(
-        json.dumps(catalog, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    write_text_lf(
+        catalog_path,
+        json.dumps(catalog, ensure_ascii=False, indent=2) + "\n"
     )
-    ids_path.write_text(
-        json.dumps(id_map, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    write_text_lf(
+        ids_path,
+        json.dumps(id_map, ensure_ascii=False, indent=2) + "\n"
     )
-    markdown_path.write_text(render_markdown(catalog), encoding="utf-8")
+    write_text_lf(markdown_path, render_markdown(catalog))
     runtime_path.parent.mkdir(parents=True, exist_ok=True)
-    runtime_path.write_text(build_runtime_module(catalog), encoding="utf-8")
+    write_text_lf(runtime_path, build_runtime_module(catalog))
 
     summary = catalog["summary"]
     print(f"rows={summary['rowCount']} skillIds={summary['uniqueSkillIdCount']}")

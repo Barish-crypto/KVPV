@@ -20,6 +20,25 @@ test('mpack skill catalog covers every decoded row and config', () => {
   assert.equal(catalog.rows.length, catalog.summary.rowCount);
 });
 
+test('Phúc Oa Tiên Kỹ skills are owned by Phúc Oa, not manual Tuyệt Học', () => {
+  const expected = [5611, 5612, 5613, 5614];
+  const names = ['Long Chiến Tinh Dã', 'Hủy Thiên Diệt Địa', 'Tịnh Thế Thanh Liên', 'Tài Quyết Vạn Vật'];
+
+  assert.deepEqual(catalog.summary.phucOaImmortalSkillIds, expected);
+  assert.deepEqual(idMap.phucOaImmortal, expected);
+  assert.equal(catalog.source.configKeys.fuwa_inmmortal_skill.md5, 'bf019fc079e29164c3a222231e6ea8d0');
+
+  for (const [index, id] of expected.entries()) {
+    const row = catalog.rows.find((item) => item.skillId === id);
+    assert.ok(row, `${id} must be present in the skill catalog`);
+    assert.equal(row.name, names[index]);
+    assert.equal(row.owner, 'phuc_oa');
+    assert.equal(row.manualComboCandidate, false);
+    assert.ok(!idMap.manualActive.includes(id));
+    assert.ok(!idMap.manualComboCandidates.includes(id));
+  }
+});
+
 test('mpack skill catalog marks proc children separately from manual combos', () => {
   const child = catalog.rows.find((row) => row.cfgId === 30220001);
   const parent = catalog.rows.find((row) => row.cfgId === 30210001);
