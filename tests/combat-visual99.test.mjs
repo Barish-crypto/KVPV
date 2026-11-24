@@ -11,6 +11,12 @@ function installFixture() {
     return { name, speed };
   };
   const avatar = { getActionTween: originalTween };
+  const petAvatar = { getActionTween: originalTween };
+  const fuwaAvatar = { getActionTween: originalTween };
+  const companionContext = target => ({
+    getComponent() { return { _Qrt: target }; },
+    property: { get(key) { return key === 'avatar' ? target : undefined; } }
+  });
   let combatCalls = 0;
   const combat = {
     _Qrt: avatar,
@@ -18,7 +24,12 @@ function installFixture() {
   };
   const role = {
     getComponent() { return combat; },
-    property: { get(key) { return key === 'avatar' ? avatar : undefined; } }
+    property: { get(key) {
+      if (key === 'avatar') return avatar;
+      if (key === 'petContext') return companionContext(petAvatar);
+      if (key === 'fuwaContext') return companionContext(fuwaAvatar);
+      return undefined;
+    } }
   };
   const w = {
     __KVPV_OWN_ACTOR_ID: actorId,
@@ -38,7 +49,7 @@ function installFixture() {
   };
   Object.defineProperty(globalThis, 'window', { configurable: true, writable: true, value: w });
   Object.defineProperty(globalThis, 'KVPV_V1', { configurable: true, writable: true, value: undefined });
-  return { w, avatar, originalTween, combat, tweenCalls, get combatCalls() { return combatCalls; } };
+  return { w, avatar, petAvatar, fuwaAvatar, originalTween, combat, tweenCalls, get combatCalls() { return combatCalls; } };
 }
 
 function read(relative) {
@@ -87,6 +98,26 @@ test('movement, idle and death animations are left at native speed', () => {
   }
   fixture.avatar.getActionTween('技能攻击', true, 2);
   assert.equal(fixture.tweenCalls.at(-1).speed, 2, 'skill action must stay native');
+});
+
+test('companion attack animations use the same unlimited visual cap', () => {
+  const fixture = installFixture();
+  initialize();
+  const visual = fixture.w.KVPV_COMBAT_VISUAL;
+  const status = visual.status();
+  assert.equal(status.companionHooks, 2);
+  assert.deepEqual(status.companionKinds.sort(), ['fuwaContext', 'petContext']);
+
+  fixture.petAvatar.getActionTween('attack', true, 3);
+  assert.equal(fixture.tweenCalls.at(-1).speed, 1000000000, 'pet attack must use the finite unlimited cap');
+  fixture.fuwaAvatar.getActionTween('skill_01', true, 2);
+  assert.equal(fixture.tweenCalls.at(-1).speed, 1000000000, 'fuwa skill must use the finite unlimited cap');
+  fixture.petAvatar.getActionTween('run', true, 1);
+  assert.equal(fixture.tweenCalls.at(-1).speed, 1, 'companion movement stays native');
+
+  visual.configure({ enabled: false });
+  assert.equal(fixture.petAvatar.getActionTween, fixture.originalTween, 'companion hook must be released');
+  assert.equal(fixture.fuwaAvatar.getActionTween, fixture.originalTween);
 });
 
 test('disable restores the native tween method; invalid factors are rejected', () => {

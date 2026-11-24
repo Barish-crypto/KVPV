@@ -81,7 +81,7 @@ function normalizeVisualFactor(value){
   return {factor:n,requested:n,unlimited:n===VISUAL_MAX_FACTOR};
 }
 const visual={enabled:true,factor:VISUAL_MAX_FACTOR,requested:Infinity,unlimited:true,
-  timer:null,hook:null,applied:0,unavailable:0,
+  timer:null,hook:null,mateHooks:new Map(),applied:0,unavailable:0,
   lastAction:null,lastSkill:null,currentSkill:null,observed:[],reason:'waiting_avatar',error:'',
   governor:{enabled:true,active:false,baselineMs:10,lastWrittenMs:10,lastAt:0,lastApplied:0,
     throttleMs:0,rate:0,highSamples:0,lowSamples:0,maxThrottleMs:40,highRate:55,lowRate:18}};
@@ -99,11 +99,11 @@ function visualRole(){
 function visualEnabled(){
   return visual.enabled===true&&Number(visual.factor)>1;
 }
-function visualGetActionTween(original){
+function visualGetActionTween(original,allowActorCombat=false){
   return function kvpvCombatVisualTween(...args){
     if(visualEnabled()&&visualOwned()){
       const name=String(args[0]??'');
-      if(name&&!NON_COMBAT_ANIM.test(name)&&!ACTOR_COMBAT_ANIM.test(name)){
+      if(name&&!NON_COMBAT_ANIM.test(name)&&(allowActorCombat||!ACTOR_COMBAT_ANIM.test(name))){
         const before=Number(args[2]??1);
         if(Number.isFinite(before)&&before>0){
           args[2]=Math.min(visual.factor,before*visual.factor);
@@ -115,7 +115,7 @@ function visualGetActionTween(original){
     return original.apply(this,args);
   };
 }
-function releaseVisualHook(){
+function releasePlayerVisualHook(){
   const hook=visual.hook;if(!hook)return;visual.hook=null;
   try{
     if(hook.avatar.getActionTween===hook.wrapper){
@@ -124,6 +124,43 @@ function releaseVisualHook(){
     }
   }catch(error){visual.error=String(error?.message??error);}
 }
+function releaseCompanionHook(avatar,hook){
+  try{
+    if(avatar.getActionTween===hook.wrapper){
+      if(hook.descriptor)Object.defineProperty(avatar,'getActionTween',hook.descriptor);
+      else delete avatar.getActionTween;
+    }
+  }catch(error){visual.error=String(error?.message??error);}
+  visual.mateHooks.delete(avatar);
+}
+function releaseCompanionHooks(){
+  for(const [avatar,hook] of [...visual.mateHooks])releaseCompanionHook(avatar,hook);
+}
+function releaseVisualHook(){releasePlayerVisualHook();releaseCompanionHooks();}
+function syncCompanionHooks(role){
+  const wanted=new Map();
+  for(const key of ['petContext','fuwaContext','rideContext','mansionContext']){
+    const ctx=role?.property?.get?.(key);
+    const combat=ctx?.getComponent?.(W._d?._Yct?._Het);
+    const avatar=ctx?.property?.get?.('avatar')??combat?._Qrt;
+    if(avatar&&typeof avatar.getActionTween==='function')wanted.set(avatar,key);
+  }
+  for(const [avatar,hook] of [...visual.mateHooks])
+    if(!wanted.has(avatar)||avatar.getActionTween!==hook.wrapper)releaseCompanionHook(avatar,hook);
+  for(const [avatar,key] of wanted){
+    if(avatar===visual.hook?.avatar||visual.mateHooks.has(avatar))continue;
+    const descriptor=Object.getOwnPropertyDescriptor(avatar,'getActionTween');
+    if(descriptor&&descriptor.configurable===false){visual.unavailable++;continue;}
+    // Companion attack/skill poses are their actual attacks, so unlike the player
+    // model they are allowed to use the same finite 1e9 timeScale cap.
+    const wrapper=visualGetActionTween(avatar.getActionTween,true);
+    try{
+      Object.defineProperty(avatar,'getActionTween',{configurable:true,writable:true,
+        enumerable:descriptor?.enumerable??false,value:wrapper});
+      visual.mateHooks.set(avatar,{descriptor,wrapper,key});
+    }catch(error){visual.error=String(error?.message??error);visual.unavailable++;}
+  }
+}
 function syncVisualHook(){
   try{
     if(!visualEnabled()||!visualOwned()){
@@ -131,21 +168,22 @@ function syncVisualHook(){
     }
     const role=visualRole(),combat=role?.getComponent?.(W._d?._Yct?._Het);
     const avatar=role?.property?.get?.('avatar')??combat?._Qrt;
-    if(!avatar||typeof avatar.getActionTween!=='function'){
-      releaseVisualHook();visual.reason='waiting_avatar';return;
+    let blocker='';
+    if(!avatar||typeof avatar.getActionTween!=='function')releasePlayerVisualHook();
+    else if(visual.hook?.avatar===avatar&&avatar.getActionTween===visual.hook.wrapper){}
+    else{
+      releasePlayerVisualHook();
+      const descriptor=Object.getOwnPropertyDescriptor(avatar,'getActionTween');
+      if(descriptor&&descriptor.configurable===false){blocker='native_visual_nonconfigurable';visual.unavailable++;}
+      else{
+        const wrapper=visualGetActionTween(avatar.getActionTween);
+        Object.defineProperty(avatar,'getActionTween',{configurable:true,writable:true,
+          enumerable:descriptor?.enumerable??false,value:wrapper});
+        visual.hook={avatar,descriptor,wrapper};
+      }
     }
-    if(visual.hook?.avatar===avatar&&avatar.getActionTween===visual.hook.wrapper){
-      visual.reason='visual_armed';return;
-    }
-    releaseVisualHook();
-    const descriptor=Object.getOwnPropertyDescriptor(avatar,'getActionTween');
-    if(descriptor&&descriptor.configurable===false){
-      visual.reason='native_visual_nonconfigurable';visual.unavailable++;return;
-    }
-    const wrapper=visualGetActionTween(avatar.getActionTween);
-    Object.defineProperty(avatar,'getActionTween',{configurable:true,writable:true,
-      enumerable:descriptor?.enumerable??false,value:wrapper});
-    visual.hook={avatar,descriptor,wrapper};visual.reason='visual_armed';
+    syncCompanionHooks(role);
+    visual.reason=blocker||((visual.hook||visual.mateHooks.size)?'visual_armed':'waiting_avatar');
   }catch(error){visual.error=String(error?.message??error);visual.reason='error';}
 }
 // Adaptive cast-gap governor. The game client itself reports "TweenJS数量过多"
@@ -201,6 +239,7 @@ function configureVisual(config={}){
 function visualStatus(){
   return {enabled:visual.enabled,factor:visual.factor,requestedFactor:visual.requested,unlimited:visual.unlimited,
     cap:VISUAL_MAX_FACTOR,active:visualEnabled(),hookActive:!!visual.hook,
+    companionHooks:visual.mateHooks.size,companionKinds:[...visual.mateHooks.values()].map(hook=>hook.key),
     applied:visual.applied,unavailable:visual.unavailable,lastAction:visual.lastAction,
     governor:{enabled:visual.governor.enabled,active:visual.governor.active,
       baselineMs:visual.governor.baselineMs,currentGapMs:Number(W.KVPV_ASK_GAP_MS??visual.governor.baselineMs),
@@ -208,7 +247,7 @@ function visualStatus(){
       maxThrottleMs:visual.governor.maxThrottleMs,highRate:visual.governor.highRate,lowRate:visual.governor.lowRate},
     lastSkill:visual.lastSkill,observedActions:visual.observed.slice(),reason:visual.reason,
     error:visual.error,visualOnly:true,serverCooldownUnchanged:true,serverDamageUnchanged:true,
-    note:'Scales only the client getActionTween timeScale argument for combat effect tweens. The character own attack/skill actions run at native speed so the model does not snap or freeze between casts. Unlimited mode uses a finite 1e9 cap because Laya tweens require a finite timeScale. Movement/idle animations are excluded; no RPC, cooldown, damage or coordinate is modified.'};
+    note:'Scales only the client getActionTween timeScale argument. The player own attack/skill actions stay native to avoid snapping, while pet/fuwa/ride companion attack/skill poses use the same finite 1e9 cap. Unlimited mode uses a finite 1e9 cap because Laya tweens require a finite timeScale. Movement/idle/death animations are excluded; no RPC, cooldown, damage or coordinate is modified.'};
 }
 function stopVisual(reason='stopped'){
   visual.enabled=false;releaseVisualHook();
