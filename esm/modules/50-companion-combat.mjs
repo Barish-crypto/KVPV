@@ -206,10 +206,22 @@ export function initialize(){
   // are zeroed before each native selection, so the rotation never waits for
   // 4/10/14/18s. This cannot override the server's own skill cooldown check.
   const PHUCOA_FORCE_COOLDOWN=true;
+  // Tài Quyết Vạn Vật (5614) is the user-requested continuous focus skill.
+  // Client rows are still forced ready, but our own 14s gate matches the
+  // catalog cooldown so we do not spam the server between real cooldowns.
+  const phucOaFocus={skillId:5614,cooldownMs:14000,readyAt:0,casts:0};
   function rotatePhucOaSkill(selector){
     const rows=Array.isArray(selector?._rtt)?selector._rtt.filter(row=>
       PHUCOA_SKILL_IDS.has(Number(row?.[0]))):[];
     if(!rows.length)return null;
+    if(phucOaFocus.skillId>0){
+      if(Date.now()<Number(phucOaFocus.readyAt||0))return null;
+      const focusRow=rows.find(row=>Number(row?.[0])===phucOaFocus.skillId);
+      if(focusRow){
+        if(PHUCOA_FORCE_COOLDOWN)focusRow[1]=0;
+        return {id:phucOaFocus.skillId,row:focusRow,focus:true};
+      }
+    }
     const start=((Number(S.phucOaCursor)||0)%PHUCOA_SKILL_ORDER.length+PHUCOA_SKILL_ORDER.length)%PHUCOA_SKILL_ORDER.length;
     for(let offset=0;offset<PHUCOA_SKILL_ORDER.length;offset++){
       const id=PHUCOA_SKILL_ORDER[(start+offset)%PHUCOA_SKILL_ORDER.length];
@@ -412,7 +424,7 @@ __esmLocal16=dispatchNativeCompanions;
 __esmLocal17=dispatchRoad;
 
   function follow(key,type,role,target,burst=false){
-    let selector=null,onlyCommonRestore=null,rttRestore=null,forcedPreview=false;
+    let selector=null,onlyCommonRestore=null,rttRestore=null,forcedPreview=false,focusCooldown=false;
     try{
 
     const context=key==='ride'?prop(role,'rideContext'):(key==='mansion'?prop(role,'mansionContext'):prop(role,key+'Context'));
@@ -438,7 +450,7 @@ __esmLocal17=dispatchRoad;
     // onlyCommon mode. Borrow that mode for one native selection, and put the
     // next skill in the rotation first so _f7t() cannot keep returning 5613.
     // Both the selector flag and _rtt order are restored in finally below.
-    if(key==='fuwa'&&(!Number.isSafeInteger(preview?.id)||preview.id<=0)&&selector?.onlyCommon===true){
+    if(key==='fuwa'&&selector&&(phucOaFocus.skillId>0||((!Number.isSafeInteger(preview?.id)||preview.id<=0)&&selector.onlyCommon===true))){
       const own=rotatePhucOaSkill(selector);
       if(own){
         try{
@@ -451,8 +463,9 @@ __esmLocal17=dispatchRoad;
           if(rttRestore!==null&&selector)selector._rtt=rttRestore;
           rttRestore=null;S.lastError=String(e?.message??e);
         }
-      }
+      }else if(phucOaFocus.skillId>0){focusCooldown=true;S.reason='phucOa_focus_cooldown';}
     }
+    if(focusCooldown)return;
     // Ngự Thú: force the Thần Thú block and Ảo Hóa skills into the rotation
     // even when the native selector only exposes the ride's own skill rows.
     if(key==='ride'&&selector){
@@ -520,6 +533,10 @@ __esmLocal17=dispatchRoad;
     try{if(typeof combat?.combat==='function')castResult=combat.combat(selected,0,targetKind);}
     catch(e){if(blockOnStackError(e))return;throw e;}
     rateObserve(castResult);
+    if(key==='fuwa'&&phucOaFocus.skillId>0&&selected===phucOaFocus.skillId&&castResult!==false){
+      phucOaFocus.readyAt=Date.now()+Number(phucOaFocus.cooldownMs||14000);
+      phucOaFocus.casts++;
+    }
 
       if(key==='mansion')S.mansionAttempts++;S.attempts++;S.lastSkill=selected;S.lastTarget=identity(destination);
 
@@ -586,6 +603,16 @@ __esmLocal20=sync;
 
   function configure(config={}){if(!config||typeof config!=='object'||Array.isArray(config))throw Error('Combat companion config must be an object');for(const key of ['pet','fuwa','ride','cloak','mansion'])if(config[key]!==undefined){if(typeof config[key]!=='boolean')throw Error('Combat companion '+key+' must be boolean');S.sources[key]=config[key];}
     if(config.mansionVisual!==undefined){if(typeof config.mansionVisual!=='boolean')throw Error('Combat companion mansionVisual must be boolean');mansionVisual.enabled=config.mansionVisual;}
+    if(config.phucOaFocus!==undefined){const f=config.phucOaFocus;
+      if(f===false||f===null){phucOaFocus.skillId=0;}
+      else if(Number.isSafeInteger(f)&&f>=0&&f<=99999){phucOaFocus.skillId=f;}
+      else if(f&&typeof f==='object'&&!Array.isArray(f)){
+        if(f.skillId!==undefined&&(!Number.isSafeInteger(f.skillId)||f.skillId<0||f.skillId>99999))throw Error('Combat companion phucOaFocus.skillId must be 0..99999');
+        if(f.cooldownMs!==undefined&&(!Number.isSafeInteger(f.cooldownMs)||f.cooldownMs<0||f.cooldownMs>60000))throw Error('Combat companion phucOaFocus.cooldownMs must be 0..60000');
+        if(f.skillId!==undefined)phucOaFocus.skillId=f.skillId;
+        if(f.cooldownMs!==undefined)phucOaFocus.cooldownMs=f.cooldownMs;
+      }else throw Error('Combat companion phucOaFocus must be a skill id, false, or an object');
+      phucOaFocus.readyAt=0;}
     if(config.farSupport!==undefined){if(typeof config.farSupport!=='boolean')throw Error('Combat companion farSupport must be boolean');S.farSupport=config.farSupport;}
     if(config.approach!==undefined){const a=config.approach;if(!a||typeof a!=='object'||Array.isArray(a))throw Error('Combat companion approach must be an object');
       const next={...approach,...a};
@@ -614,7 +641,7 @@ __esmLocal20=sync;
     return status();}
   function status(){const combat=component(S.ride,'_Het'),selector=component(S.ride,'_Eet');return {
 
-    sources:{...S.sources},coverage:'global_verified_monster_target',farSupport:S.farSupport!==false,farSupportAllMaps:S.farSupport!==false,farSupportScopes:[...FAR_SUPPORT_SCOPES],farRingMapsMandatory:true,currentFarRing:farRingScope(),farSupportSkips:S.farSupportSkips,lastFarSupport:S.lastFarSupport,approach:{...approach,farRingHold:true},farRingHoldTargets:['player','ride','pet','fuwa'],approachMoves:{...S.approachMoves},approachReason:{...S.approachReason},lastApproach:S.lastApproach,nativeStackGuard:S.stackBlocked,mansionAttempts:S.mansionAttempts,rideFollow:settings().rideFollow!==false,rideForced:S.sources.ride!==false,mansionFollow:settings().mansionFollow===true,mansionForced:S.sources.mansion!==false,mansionPresent:!!S.mansion,mansionVisual:{...mansionVisual},mansionNativeRangeGate:S.farSupport!==true,enabled:S.enabled,mode:'pet_fuwa_ride_mansion_native_basic_and_skills',reason:S.reason,lastError:S.lastError,tempo:{...tempo},scanMs:tempo.scanMs,pollIntervalMs:S.timerMs,clientSkillCooldownMs:null,nativeAutoAttempts:S.nativeAutoAttempts,perCompanion:{...S.perCompanion},lastCompanion:S.lastCompanion,continuous:S.continuous,companionTurn:S.companionTurn,companionCursor:S.companionCursor,castRate:{...rate,lanes:{...rate.lanes},laneCounts:{...rate.laneCounts}},parallelLanes:true,nativeCooldownGate:S.continuous!==true,phucOaCursor:S.phucOaCursor,phucOaForceCooldown:PHUCOA_FORCE_COOLDOWN,thanThuCursor:S.thanThuCursor,rideSkillCursor:S.thanThuCursor,rideSkillOrder:[...RIDE_SKILL_ORDER],mountBasicSkillIds:[...MOUNT_BASIC_SKILL_ORDER],mountIllusionSkillIds:[...MOUNT_ILLUSION_SKILL_ORDER],rideForceCooldown:RIDE_FORCE_COOLDOWN,
+    sources:{...S.sources},coverage:'global_verified_monster_target',farSupport:S.farSupport!==false,farSupportAllMaps:S.farSupport!==false,farSupportScopes:[...FAR_SUPPORT_SCOPES],farRingMapsMandatory:true,currentFarRing:farRingScope(),farSupportSkips:S.farSupportSkips,lastFarSupport:S.lastFarSupport,approach:{...approach,farRingHold:true},farRingHoldTargets:['player','ride','pet','fuwa'],approachMoves:{...S.approachMoves},approachReason:{...S.approachReason},lastApproach:S.lastApproach,nativeStackGuard:S.stackBlocked,mansionAttempts:S.mansionAttempts,rideFollow:settings().rideFollow!==false,rideForced:S.sources.ride!==false,mansionFollow:settings().mansionFollow===true,mansionForced:S.sources.mansion!==false,mansionPresent:!!S.mansion,mansionVisual:{...mansionVisual},mansionNativeRangeGate:S.farSupport!==true,enabled:S.enabled,mode:'pet_fuwa_ride_mansion_native_basic_and_skills',reason:S.reason,lastError:S.lastError,tempo:{...tempo},scanMs:tempo.scanMs,pollIntervalMs:S.timerMs,clientSkillCooldownMs:null,nativeAutoAttempts:S.nativeAutoAttempts,perCompanion:{...S.perCompanion},lastCompanion:S.lastCompanion,continuous:S.continuous,companionTurn:S.companionTurn,companionCursor:S.companionCursor,castRate:{...rate,lanes:{...rate.lanes},laneCounts:{...rate.laneCounts}},parallelLanes:true,nativeCooldownGate:S.continuous!==true,phucOaCursor:S.phucOaCursor,phucOaForceCooldown:PHUCOA_FORCE_COOLDOWN,phucOaFocus:{skillId:phucOaFocus.skillId,cooldownMs:phucOaFocus.cooldownMs,readyAt:phucOaFocus.readyAt,casts:phucOaFocus.casts},thanThuCursor:S.thanThuCursor,rideSkillCursor:S.thanThuCursor,rideSkillOrder:[...RIDE_SKILL_ORDER],mountBasicSkillIds:[...MOUNT_BASIC_SKILL_ORDER],mountIllusionSkillIds:[...MOUNT_ILLUSION_SKILL_ORDER],rideForceCooldown:RIDE_FORCE_COOLDOWN,
 
     attempts:S.attempts,nativeCastSignals:S.nativeCastSignals,lastSkill:S.lastSkill,lastTarget:S.lastTarget,
 

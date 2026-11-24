@@ -495,7 +495,7 @@ test('Phúc Oa rotates Tiên Kỹ skills with forced cooldown under onlyCommon',
   try {
     initialize();
     const combat = window.KVPV_COMPANION_COMBAT;
-    combat.configure({ tempo: { castsPerPoll: 1 }, rate: { minGapMs: 0, maxPerSec: 60, rideMinGapMs: 0 } });
+    combat.configure({ tempo: { castsPerPoll: 1 }, rate: { minGapMs: 0, maxPerSec: 60, rideMinGapMs: 0 }, phucOaFocus: false });
     combat.sync(false);
     assert.equal(fuwaCombat.lastSkill, 5611, 'first cast starts the rotation at 5611');
     combat.sync(false);
@@ -527,6 +527,9 @@ test('Phúc Oa rotates Tiên Kỹ skills with forced cooldown under onlyCommon',
     assert.ok(source.includes('if(onlyCommonRestore!==null&&selector){try{selector.onlyCommon=true;}'), 'native onlyCommon must be restored after the cast');
     assert.ok(source.includes('selector._rtt=[own.row,'), 'the next rotated row must lead the native selector');
     assert.ok(source.includes('selector._rtt=rttRestore'), 'the original _rtt array must be restored after the cast');
+  assert.ok(source.includes('const phucOaFocus={skillId:5614,cooldownMs:14000,readyAt:0,casts:0}'), 'Tài Quyết Vạn Vật must be the continuous focus skill');
+  assert.ok(source.includes("if(phucOaFocus.skillId>0){\n      if(Date.now()<Number(phucOaFocus.readyAt||0))return null;"), 'focus skill must respect its 14s server cooldown');
+  assert.ok(source.includes('phucOaFocus:{skillId:phucOaFocus.skillId'), 'focus state must be visible in status');
     combat.stop();
   } finally {
     for (const [key, descriptor] of previous) {
@@ -814,6 +817,7 @@ test('Linh Thú and Phúc Oa move toward a verified boss with the companion nati
     const tuned = combat.configure({
       tempo: { castsPerPoll: 1 },
       rate: { minGapMs: 0, maxPerSec: 60, rideMinGapMs: 0 },
+      phucOaFocus: false,
       approach: { enabled: true, distance: 240, castDistance: 90, stopDistance: 30, minGapMs: 700 }
     });
     assert.deepEqual(tuned.approach, { enabled: true, distance: 240, castDistance: 90, stopDistance: 30, minGapMs: 700, farRingHold: true });
@@ -938,7 +942,8 @@ test('companions cast in parallel lanes inside one sync under the global budget'
     const combat = window.KVPV_COMPANION_COMBAT;
     const tuned = combat.configure({
       tempo: { castsPerPoll: 1 },
-      rate: { minGapMs: 45, maxPerSec: 60 }
+      rate: { minGapMs: 45, maxPerSec: 60 },
+      phucOaFocus: false
     });
     assert.equal(tuned.parallelLanes, true);
     assert.equal(tuned.mansionForced, true, 'mansion lane must be enabled without native mansionFollow');
@@ -1324,6 +1329,101 @@ test('mansion avatar stays visible between skill casts', () => {
     combat.sync(false);
     assert.equal(avatar.visible, false, 'visual keep-alive must be opt-out configurable');
     assert.equal(combat.status().mansionVisual.lastReason, 'visual_disabled');
+    combat.stop();
+  } finally {
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  }
+});
+
+test('Tài Quyết Vạn Vật is the continuous Phúc Oa focus with a 14s self-gate', () => {
+  const keys = ['window', 'KVPV_V1', 'KVPV_FAR_SCOPE', 'KVPV_COMPANION_COMBAT'];
+  const previous = new Map(keys.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  const casts = [];
+  const target = {
+    property: { get: key => key === 'type' ? 1 : key === 'hp' ? [120, 120] : key === 'id' ? 'mob' : null }
+  };
+  const skillCfg = []; skillCfg[15] = 1;
+  const selector = {
+    _Cet: true,
+    get onlyCommon() { return this._Cet; },
+    set onlyCommon(value) { this._Cet = !!value; },
+    _rtt: [[5613, Date.now() + 18000], [5611, Date.now() + 4000], [5612, Date.now() + 10000], [5614, Date.now() + 14000]],
+    _wet: [],
+    _Tet: -1,
+    selectSkill() {
+      if (this._Cet) return -1;
+      for (const row of this._rtt) if (Number(row?.[1]) < Date.now()) return Number(row[0]);
+      return -1;
+    },
+    property: { get: key => key === 'type' ? 9 : key === 'exterior' ? [0, 0, 0, 0, 0, 0] : null }
+  };
+  const fuwaCombat = {
+    target: null,
+    _jh: null,
+    setTarget(value) { this.target = value; },
+    isValidTarget: () => true,
+    isValidRange: () => true,
+    isCooldown: () => true,
+    combat(id) { casts.push(id); return true; }
+  };
+  const fuwa = {
+    property: { get: key => key === 'type' ? 9 : key === 'id' ? 'fuwa' : null },
+    getComponent: key => key === 'skill' ? selector : key === 'combat' ? fuwaCombat : null,
+    on() {}, off() {}
+  };
+  const master = { target, isValidTarget: () => true, property: { get: () => null } };
+  const role = {
+    property: { get: key => key === 'type' ? 4 : key === 'fuwaContext' ? fuwa : key === 'id' ? 'player' : null },
+    getComponent: () => master,
+    on() {}, off() {}
+  };
+  const window = {
+    __KVPV_OWN_ACTOR_ID: '12345',
+    _Ba: {
+      _rJ: { _O$: { ins: { actorId: '12345', isDead: false } } },
+      _Jtt: { _ant: { ins: { getCfgById: () => skillCfg } } }
+    },
+    _C: { _Ba: { instance: { getRole: () => role } } },
+    _d: { _Yct: { _Eet: 'skill', _Het: 'combat' } },
+    _ft: { _po: { ins: { getCfgById: () => [] } } },
+    KVPV: { core: { scene: { combat: { claim: () => true } } } },
+    setInterval: () => ({}),
+    clearInterval() {}
+  };
+
+  Object.defineProperties(globalThis, {
+    window: { configurable: true, writable: true, value: window },
+    KVPV_V1: { configurable: true, writable: true, value: { scopeProfile: () => ({ rideFollow: false }), timers: {
+      setInterval: window.setInterval.bind(window), clearInterval: window.clearInterval.bind(window)
+    } } },
+    KVPV_FAR_SCOPE: { configurable: true, writable: true, value: { status: () => ({ inside: false, kind: 'OUTSIDE' }) } },
+    KVPV_COMPANION_COMBAT: { configurable: true, writable: true, value: null }
+  });
+
+  try {
+    initialize();
+    const combat = window.KVPV_COMPANION_COMBAT;
+    combat.configure({ tempo: { castsPerPoll: 1 }, rate: { minGapMs: 0, maxPerSec: 60, rideMinGapMs: 0 } });
+    assert.deepEqual(combat.status().phucOaFocus, { skillId: 5614, cooldownMs: 14000, readyAt: 0, casts: 0 });
+    combat.sync(false);
+    assert.deepEqual(casts, [5614], 'focus skill 5614 must be cast first');
+    assert.equal(combat.status().phucOaFocus.casts, 1);
+    assert.ok(combat.status().phucOaFocus.readyAt > Date.now(), 'the 14s self-gate must arm after the cast');
+
+    combat.sync(false);
+    assert.deepEqual(casts, [5614], 'the focus skill must not be spammed inside its 14s cooldown');
+
+    combat.configure({ phucOaFocus: { skillId: 5614, cooldownMs: 0 } });
+    combat.sync(false);
+    assert.deepEqual(casts, [5614, 5614], 'zero cooldown override allows another focus cast');
+
+    combat.configure({ phucOaFocus: false });
+    combat.sync(false);
+    assert.equal(casts.length, 3);
+    assert.equal(casts[2], 5611, 'disabling focus restores the 5611..5614 rotation');
     combat.stop();
   } finally {
     for (const [key, descriptor] of previous) {
