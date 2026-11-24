@@ -209,10 +209,13 @@ export function initialize(){
   // Tài Quyết Vạn Vật (5614) is the user-requested continuous focus skill.
   // Client rows are still forced ready, but our own 14s gate matches the
   // catalog cooldown so we do not spam the server between real cooldowns.
-  const phucOaFocus={skillId:5614,cooldownMs:14000,readyAt:0,casts:0};
-  // Pet basic 8012 (Thú Cưng Đánh Thường) has a 200ms config cooldown. Keep it
-  // on a short self-gate instead of cycling through mixed basic/active rows.
-  const petBasicFocus={skillId:8012,cooldownMs:200,readyAt:0,casts:0};
+  const phucOaFocus={skillId:0,cooldownMs:14000,readyAt:0,casts:0};
+  // Phúc Oa has no separate basic row in the catalog: all four Tiên Kỹ IDs
+  // are active. Use the native common/basic row (_wet) as the basic attack,
+  // with _rtt[0] only as fallback. Self-gate is 1ms; global rate still applies.
+  const phucOaBasicFocus={enabled:true,skillId:0,cooldownMs:1,readyAt:0,casts:0};
+  // Pet basic 8012 (Thú Cưng Đánh Thường) now uses the same 1ms self-gate.
+  const petBasicFocus={skillId:8012,cooldownMs:1,readyAt:0,casts:0};
   function rotatePhucOaSkill(selector){
     const rows=Array.isArray(selector?._rtt)?selector._rtt.filter(row=>
       PHUCOA_SKILL_IDS.has(Number(row?.[0]))):[];
@@ -236,6 +239,16 @@ export function initialize(){
       }
     }
     return null;
+  }
+  function rotatePhucOaBasic(selector){
+    if(phucOaBasicFocus.enabled!==true)return null;
+    if(Date.now()<Number(phucOaBasicFocus.readyAt||0))return {blocked:true};
+    const common=Array.isArray(selector?._wet)?selector._wet:[];
+    const ready=Array.isArray(selector?._rtt)?selector._rtt:[];
+    const source=common.find(row=>Number(row?.[0])>0)??ready.find(row=>Number(row?.[0])>0);
+    if(!source)return null;
+    const id=Number(source[0]);phucOaBasicFocus.skillId=id;
+    return {id,row:[source[0],0,source[2]]};
   }
   function rotatePetBasicSkill(selector){
     if(petBasicFocus.skillId<=0)return null;
@@ -458,11 +471,29 @@ __esmLocal17=dispatchRoad;
     if(approachTarget(key,context,target)){S.reason='approach_in_progress';return;}
 
     let preview=previewNativeSkill(selector);
+    // Phúc Oa basic focus: prefer the native common row with a 1ms self-gate.
+    if(key==='fuwa'&&selector&&phucOaBasicFocus.enabled===true){
+      const basic=rotatePhucOaBasic(selector);
+      if(basic?.blocked){focusCooldown=true;S.reason='phucOa_basic_focus_cooldown';}
+      else if(basic){
+        try{
+          if(rttRestore===null)rttRestore=selector._rtt;
+          selector._rtt=[basic.row,...(rttRestore??[]).filter(row=>row!==basic.row)];
+          if(selector.onlyCommon===true){selector.onlyCommon=false;onlyCommonRestore=true;}
+          forcedPreview=true;
+          preview={id:basic.id,boundary:false,waitMs:null,forced:true};
+        }catch(e){
+          if(rttRestore!==null&&selector)selector._rtt=rttRestore;
+          rttRestore=null;S.lastError=String(e?.message??e);
+        }
+      }
+    }
+    if(focusCooldown)return;
     // Phúc Oa's own Tiên Kỹ rows are hidden while the native selector is in
     // onlyCommon mode. Borrow that mode for one native selection, and put the
     // next skill in the rotation first so _f7t() cannot keep returning 5613.
     // Both the selector flag and _rtt order are restored in finally below.
-    if(key==='fuwa'&&selector&&(phucOaFocus.skillId>0||((!Number.isSafeInteger(preview?.id)||preview.id<=0)&&selector.onlyCommon===true))){
+    if(key==='fuwa'&&selector&&!forcedPreview&&(phucOaFocus.skillId>0||((!Number.isSafeInteger(preview?.id)||preview.id<=0)&&selector.onlyCommon===true))){
       const own=rotatePhucOaSkill(selector);
       if(own){
         try{
@@ -567,6 +598,10 @@ __esmLocal17=dispatchRoad;
       phucOaFocus.readyAt=Date.now()+Number(phucOaFocus.cooldownMs||14000);
       phucOaFocus.casts++;
     }
+    if(key==='fuwa'&&phucOaBasicFocus.enabled===true&&phucOaBasicFocus.skillId>0&&selected===phucOaBasicFocus.skillId&&castResult!==false){
+      phucOaBasicFocus.readyAt=Date.now()+Number(phucOaBasicFocus.cooldownMs||1);
+      phucOaBasicFocus.casts++;
+    }
     if(key==='pet'&&petBasicFocus.skillId>0&&selected===petBasicFocus.skillId&&castResult!==false){
       petBasicFocus.readyAt=Date.now()+Number(petBasicFocus.cooldownMs||200);
       petBasicFocus.casts++;
@@ -647,6 +682,16 @@ __esmLocal20=sync;
         if(f.cooldownMs!==undefined)phucOaFocus.cooldownMs=f.cooldownMs;
       }else throw Error('Combat companion phucOaFocus must be a skill id, false, or an object');
       phucOaFocus.readyAt=0;}
+    if(config.phucOaBasicFocus!==undefined){const b=config.phucOaBasicFocus;
+      if(b===false||b===null)phucOaBasicFocus.enabled=false;
+      else if(typeof b==='boolean')phucOaBasicFocus.enabled=b;
+      else if(b&&typeof b==='object'&&!Array.isArray(b)){
+        if(b.enabled!==undefined&&typeof b.enabled!=='boolean')throw Error('Combat companion phucOaBasicFocus.enabled must be boolean');
+        if(b.cooldownMs!==undefined&&(!Number.isSafeInteger(b.cooldownMs)||b.cooldownMs<0||b.cooldownMs>60000))throw Error('Combat companion phucOaBasicFocus.cooldownMs must be 0..60000');
+        if(b.enabled!==undefined)phucOaBasicFocus.enabled=b.enabled;
+        if(b.cooldownMs!==undefined)phucOaBasicFocus.cooldownMs=b.cooldownMs;
+      }else throw Error('Combat companion phucOaBasicFocus must be boolean, false, or an object');
+      phucOaBasicFocus.readyAt=0;}
     if(config.petBasicFocus!==undefined){const b=config.petBasicFocus;
       if(b===false||b===null){petBasicFocus.skillId=0;}
       else if(Number.isSafeInteger(b)&&b>=0&&b<=99999){petBasicFocus.skillId=b;}
@@ -685,7 +730,7 @@ __esmLocal20=sync;
     return status();}
   function status(){const combat=component(S.ride,'_Het'),selector=component(S.ride,'_Eet');return {
 
-    sources:{...S.sources},coverage:'global_verified_monster_target',farSupport:S.farSupport!==false,farSupportAllMaps:S.farSupport!==false,farSupportScopes:[...FAR_SUPPORT_SCOPES],farRingMapsMandatory:true,currentFarRing:farRingScope(),farSupportSkips:S.farSupportSkips,lastFarSupport:S.lastFarSupport,approach:{...approach,farRingHold:true},farRingHoldTargets:['player','ride','pet','fuwa'],approachMoves:{...S.approachMoves},approachReason:{...S.approachReason},lastApproach:S.lastApproach,nativeStackGuard:S.stackBlocked,mansionAttempts:S.mansionAttempts,rideFollow:settings().rideFollow!==false,rideForced:S.sources.ride!==false,mansionFollow:settings().mansionFollow===true,mansionForced:S.sources.mansion!==false,mansionPresent:!!S.mansion,mansionVisual:{...mansionVisual},mansionNativeRangeGate:S.farSupport!==true,enabled:S.enabled,mode:'pet_fuwa_ride_mansion_native_basic_and_skills',reason:S.reason,lastError:S.lastError,tempo:{...tempo},scanMs:tempo.scanMs,pollIntervalMs:S.timerMs,clientSkillCooldownMs:null,nativeAutoAttempts:S.nativeAutoAttempts,perCompanion:{...S.perCompanion},lastCompanion:S.lastCompanion,continuous:S.continuous,companionTurn:S.companionTurn,companionCursor:S.companionCursor,castRate:{...rate,lanes:{...rate.lanes},laneCounts:{...rate.laneCounts}},parallelLanes:true,nativeCooldownGate:S.continuous!==true,phucOaCursor:S.phucOaCursor,phucOaForceCooldown:PHUCOA_FORCE_COOLDOWN,phucOaFocus:{skillId:phucOaFocus.skillId,cooldownMs:phucOaFocus.cooldownMs,readyAt:phucOaFocus.readyAt,casts:phucOaFocus.casts},petBasicFocus:{skillId:petBasicFocus.skillId,cooldownMs:petBasicFocus.cooldownMs,readyAt:petBasicFocus.readyAt,casts:petBasicFocus.casts},thanThuCursor:S.thanThuCursor,rideSkillCursor:S.thanThuCursor,rideSkillOrder:[...RIDE_SKILL_ORDER],mountBasicSkillIds:[...MOUNT_BASIC_SKILL_ORDER],mountIllusionSkillIds:[...MOUNT_ILLUSION_SKILL_ORDER],rideForceCooldown:RIDE_FORCE_COOLDOWN,
+    sources:{...S.sources},coverage:'global_verified_monster_target',farSupport:S.farSupport!==false,farSupportAllMaps:S.farSupport!==false,farSupportScopes:[...FAR_SUPPORT_SCOPES],farRingMapsMandatory:true,currentFarRing:farRingScope(),farSupportSkips:S.farSupportSkips,lastFarSupport:S.lastFarSupport,approach:{...approach,farRingHold:true},farRingHoldTargets:['player','ride','pet','fuwa'],approachMoves:{...S.approachMoves},approachReason:{...S.approachReason},lastApproach:S.lastApproach,nativeStackGuard:S.stackBlocked,mansionAttempts:S.mansionAttempts,rideFollow:settings().rideFollow!==false,rideForced:S.sources.ride!==false,mansionFollow:settings().mansionFollow===true,mansionForced:S.sources.mansion!==false,mansionPresent:!!S.mansion,mansionVisual:{...mansionVisual},mansionNativeRangeGate:S.farSupport!==true,enabled:S.enabled,mode:'pet_fuwa_ride_mansion_native_basic_and_skills',reason:S.reason,lastError:S.lastError,tempo:{...tempo},scanMs:tempo.scanMs,pollIntervalMs:S.timerMs,clientSkillCooldownMs:null,nativeAutoAttempts:S.nativeAutoAttempts,perCompanion:{...S.perCompanion},lastCompanion:S.lastCompanion,continuous:S.continuous,companionTurn:S.companionTurn,companionCursor:S.companionCursor,castRate:{...rate,lanes:{...rate.lanes},laneCounts:{...rate.laneCounts}},parallelLanes:true,nativeCooldownGate:S.continuous!==true,phucOaCursor:S.phucOaCursor,phucOaForceCooldown:PHUCOA_FORCE_COOLDOWN,phucOaFocus:{skillId:phucOaFocus.skillId,cooldownMs:phucOaFocus.cooldownMs,readyAt:phucOaFocus.readyAt,casts:phucOaFocus.casts},phucOaBasicFocus:{...phucOaBasicFocus},petBasicFocus:{skillId:petBasicFocus.skillId,cooldownMs:petBasicFocus.cooldownMs,readyAt:petBasicFocus.readyAt,casts:petBasicFocus.casts},thanThuCursor:S.thanThuCursor,rideSkillCursor:S.thanThuCursor,rideSkillOrder:[...RIDE_SKILL_ORDER],mountBasicSkillIds:[...MOUNT_BASIC_SKILL_ORDER],mountIllusionSkillIds:[...MOUNT_ILLUSION_SKILL_ORDER],rideForceCooldown:RIDE_FORCE_COOLDOWN,
 
     attempts:S.attempts,nativeCastSignals:S.nativeCastSignals,lastSkill:S.lastSkill,lastSkillByCompanion:{...S.lastSkillByCompanion},lastTarget:S.lastTarget,
 
