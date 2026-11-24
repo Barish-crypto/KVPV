@@ -161,8 +161,8 @@ test('tween governor widens the shared ask gap under pressure and restores it', 
   visual.sampleGovernor(Date.now() + 200);
 
   const pressured = visual.status().governor;
-  assert.equal(pressured.maxThrottleMs, 90, 'governor ceiling must cover heavy effect bursts');
-  assert.equal(pressured.highRate, 35, 'governor must react before tween count spikes');
+  assert.equal(pressured.maxThrottleMs, 40, 'governor ceiling must not slow attack cadence');
+  assert.equal(pressured.highRate, 55, 'governor must only trigger on genuine tween bursts');
   assert.ok(pressured.throttleMs >= 10, 'sustained high animation rate must widen the gap');
   assert.equal(fixture.w.KVPV_ASK_GAP_MS, 10 + pressured.throttleMs);
   assert.equal(visual.status().factor, 1000000000, 'unlimited visual speed is untouched');

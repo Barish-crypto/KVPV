@@ -84,7 +84,7 @@ const visual={enabled:true,factor:VISUAL_MAX_FACTOR,requested:Infinity,unlimited
   timer:null,hook:null,applied:0,unavailable:0,
   lastAction:null,lastSkill:null,currentSkill:null,observed:[],reason:'waiting_avatar',error:'',
   governor:{enabled:true,active:false,baselineMs:10,lastWrittenMs:10,lastAt:0,lastApplied:0,
-    throttleMs:0,rate:0,highSamples:0,lowSamples:0,maxThrottleMs:90,highRate:35,lowRate:12}};
+    throttleMs:0,rate:0,highSamples:0,lowSamples:0,maxThrottleMs:40,highRate:55,lowRate:18}};
 const NON_COMBAT_ANIM=/^(?:stand|idle|run|walk|move|sprint|jump|dead|die|hurt|sit|ride|mount|fall|revive|born|climb|swim|standby|站立|待机|奔跑|跑步|行走|移动|死亡|受伤|跳跃|骑乘|坐下)/i;
 // The character's own attack/skill actions must play at native speed. Scaling
 // these to 1e9 finishes the pose inside one frame, which looks like a ~150-200ms
@@ -169,7 +169,7 @@ function sampleVisualGovernor(now=Date.now()){
     if(g.highSamples>=1&&g.throttleMs<g.maxThrottleMs){g.throttleMs=Math.min(g.maxThrottleMs,g.throttleMs+10);g.highSamples=0;}
   }else if(g.rate<=g.lowRate){
     g.lowSamples++;g.highSamples=0;
-    if(g.lowSamples>=10&&g.throttleMs>0){g.throttleMs=Math.max(0,g.throttleMs-5);g.lowSamples=0;}
+    if(g.lowSamples>=4&&g.throttleMs>0){g.throttleMs=Math.max(0,g.throttleMs-10);g.lowSamples=0;}
   }else{g.highSamples=0;g.lowSamples=0;}
   const next=g.baselineMs+g.throttleMs;
   if(next!==g.lastWrittenMs){W.KVPV_ASK_GAP_MS=next;g.lastWrittenMs=next;}
