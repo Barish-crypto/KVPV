@@ -100,6 +100,11 @@ __esmLocal2=ring;
  // below (post-cast ask gate), so it is not an "immediate" reason here.
  const immediatePollReasons=new Set(['native_selection_changed']);
  const basicFastPollReasons=new Set([...fastPollReasons,'native_cooldown','native_cooldown_unknown']);
+ // These states cannot cast on the next tick; polling them at 10ms only burns
+ // wakeups while the actor is outside a verified boss scope or yielding.
+ const idlePollReasons=new Set(['armed','dead','waiting_actor','waiting_timer_api','waiting_native_components',
+   'waiting_native_boss_target','stopped','yield_priority','yield_recovery','yield_tower_owner',
+   'non_monster_target','honghoang_combat_paused']);
  const basicSkillIds=new Set(basicIds);
  const targetPollReasons=new Set(['waiting_native_boss_target','native_cooldown','native_cooldown_unknown','native_out_of_range','waiting_distance_310','waiting_expedition_cast_distance']);
  const valid=__captureESMFunction((__esmLocal3=(()=>actor!==''&&String(W._Ba?._rJ?._O$?.ins?.actorId??'')===actor&&W.__KVPV_UNIVERSAL_HALTED!==true)),"valid");
@@ -200,6 +205,7 @@ __esmLocal6=state;
 __esmLocal7=recordReason;
 
  function pollInterval(){
+  if(idlePollReasons.has(S.reason))return 100;
   if(basicSkillIds.has(S.lastSkill)&&basicFastPollReasons.has(S.reason))return 1;
   if(S.reason==='native_cast_requested'||S.reason==='ask_gap'||S.reason==='waiting_ready_skill_thuong_or_tuyet_hoc')return 10;
   if(immediatePollReasons.has(S.reason))return 1;

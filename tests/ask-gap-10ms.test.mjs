@@ -86,6 +86,8 @@ test('every canonical ask gate uses the shared gap, not a hardcoded 100ms', () =
     assert.doesNotMatch(source, /ask_gap_100/, `${file} still reports the old reason`);
   }
   const engine = read('esm/modules/09-combat-engine.mjs');
+  assert.match(engine, /const idlePollReasons=new Set/, 'combat engine must back off while outside boss scope');
+  assert.match(engine, /if\(idlePollReasons\.has\(S\.reason\)\)return 100/);
   assert.match(engine, /timerMs:10/);
   assert.match(engine, /return fastPollReasons\.has\(S\.reason\)\?4:targetPollReasons\.has\(S\.reason\)\?4:10/);
   const outside = read('esm/modules/12-basic-outside.mjs');
