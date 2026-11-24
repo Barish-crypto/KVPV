@@ -91,6 +91,11 @@ test('companion source flags and global verified target scope are exposed', () =
   assert.ok(!source.includes('if(!owned()||!scope()||!live(role)'), 'no bare far-scope gate may remain before companion cast');
   assert.ok(source.includes('const tempo={scanMs:3,readyWindowMs:24,boostFactor:0.35,castsPerPoll:2}'), 'companion tempo must default to fast bounded-burst polling');
   assert.ok(source.includes('S.farSupportSkips++'), 'far-support casts must be counted when native range is bypassed');
+  assert.ok(source.includes('function approachTarget(key,context,target)'), 'support companions need a separate approach path');
+  assert.ok(source.includes('approachTarget(key,context,target)'), 'approach must run before native skill selection');
+  assert.ok(source.includes("component(context,'_zet')"), 'approach must use the companion native mover');
+  assert.ok(source.includes('approach:{...approach}'), 'approach policy must be visible in status');
+  assert.ok(!source.includes('speed='), 'approach must not change movement speed');
   assert.ok(source.includes('function followBurst(key,type,role,target)'), 'companion dispatch must use a bounded burst');
   assert.ok(source.includes("const limit=(S.continuous||key==='fuwa'||key==='ride')?configured:1"), 'burst must include every companion in continuous mode');
   assert.ok(source.includes('function rateAllow()'), 'continuous mode must use a global send budget');
@@ -692,6 +697,136 @@ test('Phúc Oa and Linh Thú keep support casts when the native client says out 
     combat.sync(false);
     assert.equal(casts, 1, 'opt-out restores the native range gate');
     assert.equal(combat.status().farSupportSkips, 1, 'blocked cast must not be counted as far support');
+    combat.stop();
+  } finally {
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  }
+});
+
+test('Linh Thú and Phúc Oa move toward a verified boss with the companion native mover', () => {
+  const keys = ['window', 'KVPV_V1', 'KVPV_FAR_SCOPE', 'KVPV_COMPANION_COMBAT'];
+  const previous = new Map(keys.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  const moves = { pet: [], fuwa: [] };
+  const target = {
+    property: {
+      get: key => key === 'type' ? 1 : key === 'hp' ? [120, 120] : key === 'id' ? 'mob' :
+        key === 'position' ? { x: 500, y: 0 } : null
+    }
+  };
+  const skillCfg = []; skillCfg[15] = 1;
+  const selector = {
+    _rtt: [[8001, Date.now() + 60_000]],
+    _wet: [],
+    _Tet: -1,
+    selectSkill() {
+      for (const row of this._rtt) if (Number(row?.[1]) < Date.now()) return Number(row[0]);
+      return -1;
+    },
+    property: { get: key => key === 'type' ? 2 : key === 'exterior' ? [0, 0, 0, 0, 0, 0] : null }
+  };
+  function makeCombat() {
+    return {
+      target: null,
+      _jh: null,
+      setTarget(value) { this.target = value; },
+      isValidTarget: () => true,
+      isValidRange: () => true,
+      isCooldown: () => true,
+      combat() { return true; }
+    };
+  }
+  function makeContext(kind, type) {
+    const combat = makeCombat();
+    const mover = {
+      running: () => false,
+      moveTo(x, y) { moves[kind].push({ x, y }); }
+    };
+    const context = {
+      property: {
+        get: key => key === 'type' ? type : key === 'id' ? kind :
+          key === 'position' ? context._position : null
+      },
+      _position: { x: 0, y: 0 },
+      getComponent: key => key === 'skill' ? selector : key === 'combat' ? combat : key === 'mover' ? mover : null,
+      on() {}, off() {}
+    };
+    return context;
+  }
+  const pet = makeContext('pet', 2);
+  const fuwa = makeContext('fuwa', 9);
+  const master = { target, isValidTarget: () => true, property: { get: () => null } };
+  const role = {
+    property: { get: key => key === 'type' ? 4 : key === 'petContext' ? pet : key === 'fuwaContext' ? fuwa : key === 'id' ? 'player' : null },
+    getComponent: () => master,
+    on() {}, off() {}
+  };
+  const window = {
+    __KVPV_OWN_ACTOR_ID: '12345',
+    _Ba: {
+      _rJ: { _O$: { ins: { actorId: '12345', isDead: false } } },
+      _Jtt: { _ant: { ins: { getCfgById: () => skillCfg } } }
+    },
+    _C: { _Ba: { instance: { getRole: () => role } } },
+    _d: { _Yct: { _Eet: 'skill', _Het: 'combat', _zet: 'mover' } },
+    _ft: { _po: { ins: { getCfgById: () => [] } } },
+    KVPV: { core: { scene: { combat: { claim: () => true } } } },
+    setInterval: () => ({}),
+    clearInterval() {}
+  };
+
+  Object.defineProperties(globalThis, {
+    window: { configurable: true, writable: true, value: window },
+    KVPV_V1: { configurable: true, writable: true, value: { scopeProfile: () => ({ rideFollow: false }), timers: {
+      setInterval: window.setInterval.bind(window), clearInterval: window.clearInterval.bind(window)
+    } } },
+    KVPV_FAR_SCOPE: { configurable: true, writable: true, value: { status: () => ({ inside: false, kind: 'OUTSIDE' }) } },
+    KVPV_COMPANION_COMBAT: { configurable: true, writable: true, value: null }
+  });
+
+  try {
+    initialize();
+    const combat = window.KVPV_COMPANION_COMBAT;
+    const tuned = combat.configure({
+      tempo: { castsPerPoll: 1 },
+      rate: { minGapMs: 0, maxPerSec: 60 },
+      approach: { enabled: true, distance: 240, stopDistance: 130, minGapMs: 700 }
+    });
+    assert.deepEqual(tuned.approach, { enabled: true, distance: 240, stopDistance: 130, minGapMs: 700 });
+    assert.throws(() => combat.configure({ approach: { distance: 100, stopDistance: 100 } }), /stopDistance must be below distance/);
+    assert.throws(() => combat.configure({ approach: { enabled: 'yes' } }), /approach.enabled must be boolean/);
+
+    combat.sync(false);
+    assert.deepEqual(moves.pet, [{ x: 370, y: 0 }], 'Linh Thú must move toward the boss and stop short');
+    assert.deepEqual(moves.fuwa, [{ x: 370, y: 0 }], 'Phúc Oa must use its own native mover');
+    assert.equal(combat.status().approachMoves.pet, 1);
+    assert.equal(combat.status().approachMoves.fuwa, 1);
+    assert.equal(combat.status().lastApproach, 'fuwa');
+    assert.equal(combat.status().contexts.find(entry => entry.kind === 'fuwa').mover, true);
+
+    combat.sync(false);
+    assert.equal(moves.pet.length, 1, 'approach must be throttled separately from the cast budget');
+    assert.equal(moves.fuwa.length, 1);
+    assert.equal(combat.status().approachReason.fuwa, 'approach_throttled');
+
+    combat.configure({ approach: { minGapMs: 0 } });
+    combat.sync(false);
+    assert.equal(moves.pet.length, 2);
+    assert.equal(moves.fuwa.length, 2);
+
+    pet._position = { x: 450, y: 0 };
+    fuwa._position = { x: 450, y: 0 };
+    combat.sync(false);
+    assert.equal(moves.pet.length, 2, 'a companion already inside the approach band must not repath');
+    assert.equal(combat.status().approachReason.pet, 'within_approach_distance');
+
+    const beforeInvalid = moves.pet.length + moves.fuwa.length;
+    target.property.get = key => key === 'type' ? 1 : key === 'hp' ? [0, 120] : key === 'id' ? 'mob' :
+      key === 'position' ? { x: 500, y: 0 } : null;
+    combat.sync(false);
+    assert.equal(moves.pet.length + moves.fuwa.length, beforeInvalid, 'dead target must never trigger companion movement');
     combat.stop();
   } finally {
     for (const [key, descriptor] of previous) {

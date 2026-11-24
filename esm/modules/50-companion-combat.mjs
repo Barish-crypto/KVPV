@@ -1,6 +1,8 @@
 /* ===== KVPV SRC =====
  * Đồng hành đánh theo hồi chiêu và animation gốc. KVPV companion.
  * follow() cho Linh Thú type 2, Phúc Oa type 9, Ngự Thú type 7, mansion type 12.
+ * Pet/Phúc Oa có đường approach riêng: chỉ gọi native mover.moveTo của chính companion
+ * khi còn xa target đã xác thực. Không teleport, không đổi speed/RPC/cooldown.
  * scanMates để trống. ensureScanMates xóa timer và đặt KVPV_TH300_SCAN_MATES=false. Module này không nhường pet, phúc oa, thú cưỡi cho cờ scan đó.
  * Phi Phong không có nhịp hỏi riêng. Không có người gửi skill người chơi thứ hai ở đây.
  * Trước selectSkill phải đọc trạng thái selector của đúng companion, đặt target, qua tầm và hồi gốc. selectSkill một lần. Kết quả khác bản xem trước thì không cast. Đúng thì combat() của cùng companion ngay trong lần gọi đồng bộ đó.
@@ -89,10 +91,13 @@ export function initialize(){
   // it with a conservative global send budget. Server cooldown stays authoritative;
   // exceeding this budget is what produced the disconnect.
   const rate={windowStart:0,windowCount:0,lastAt:0,maxPerSec:16,minGapMs:45,backoffMs:0};
+  // Separate from the cast budget: moving a companion is a native path request,
+  // not a skill send. Keep it sparse so it cannot restart pathfinding every scan.
+  const approach={enabled:true,distance:240,stopDistance:130,minGapMs:700};
 
 
   const S={enabled:true,timer:null,timerMs:tempo.scanMs,role:null,ride:null,mansion:null,mansionAttempts:0,dispatching:false,reason:'starting',lastError:'',
-    farSupport:true,farSupportSkips:0,lastFarSupport:false,continuous:true,companionCursor:0,
+    farSupport:true,farSupportSkips:0,lastFarSupport:false,continuous:true,companionCursor:0,approachAt:{pet:-Infinity,fuwa:-Infinity},approachMoves:{pet:0,fuwa:0},approachReason:{pet:'not_checked',fuwa:'not_checked'},lastApproach:null,
 
     attempts:carry?.actor===actor?Number(carry.attempts)||0:0,nativeCastSignals:carry?.actor===actor?Number(carry.nativeCastSignals)||0:0,lastSkill:null,lastTarget:null,nativeAutoAttempts:0,perCompanion:{pet:0,fuwa:0,ride:0},lastCompanion:null,companionTurn:0,phucOaCursor:0,thanThuCursor:0,
     sources:{pet:true,fuwa:true,ride:true,cloak:true},stackBlocked:W.__KVPV_COMPANION_STACK_BLOCKED===true};
@@ -122,6 +127,34 @@ export function initialize(){
   }
 
   const live=__captureESMFunction((__esmLocal9=(r=>{const hp=prop(r,'hp');return !!r&&r.isValid!==false&&Number(prop(r,'status'))!==1024&&(!Array.isArray(hp)||Number(hp[0])>0);})),"live");
+
+  function actorPosition(actor){const p=prop(actor,'position');const x=Number(p?.x),y=Number(p?.y);return Number.isFinite(x)&&Number.isFinite(y)?{x,y}:null;}
+  // Phúc Oa / Linh Thú follow the player. At a 310 ring the companion can sit
+  // outside its own attack band even though the player target is verified.
+  // Use the companion's own native mover and stop short of the boss; cast gates
+  // and the server still decide whether any skill lands.
+  function approachTarget(key,context,target){
+    if(key!=='pet'&&key!=='fuwa')return false;
+    if(approach.enabled!==true){S.approachReason[key]='approach_disabled';return false;}
+    if(!live(context)||!live(target)){S.approachReason[key]='invalid_companion_or_target';return false;}
+    const a=actorPosition(context),b=actorPosition(target);
+    if(!a||!b){S.approachReason[key]='position_unavailable';return false;}
+    const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);
+    const trigger=Number(approach.distance)||240,stop=Number(approach.stopDistance)||130;
+    if(!Number.isFinite(d)||d<=trigger){S.approachReason[key]='within_approach_distance';return false;}
+    const now=Date.now(),gapMs=Number(approach.minGapMs)||0;
+    if(now-(Number(S.approachAt[key])||-Infinity)<gapMs){S.approachReason[key]='approach_throttled';return false;}
+    const mover=component(context,'_zet');
+    if(typeof mover?.moveTo!=='function'){S.approachReason[key]='companion_mover_unavailable';return false;}
+    if(mover.running?.()===true){S.approachReason[key]='companion_mover_running';return false;}
+    const travel=d-stop;
+    if(!Number.isFinite(travel)||travel<=5){S.approachReason[key]='approach_destination_too_close';return false;}
+    S.approachAt[key]=now;
+    try{mover.moveTo(Math.round(a.x+dx/d*travel),Math.round(a.y+dy/d*travel));}
+    catch(e){S.approachReason[key]='native_move_error';S.lastError=String(e?.message??e);return false;}
+    S.approachMoves[key]=(Number(S.approachMoves[key])||0)+1;S.approachReason[key]='moving_to_target';S.lastApproach=key;
+    return true;
+  }
 
   function isStackError(e){return e instanceof RangeError||/Maximum call stack|stack size/i.test(String(e?.message??e));}
   // Tiên Kỹ Phúc Oa lives on the companion's own _rtt rows. The native
@@ -345,6 +378,10 @@ __esmLocal17=dispatchRoad;
 
     if(W.KVPV?.core?.scene?.combat?.claim?.('50-companion-combat',10,'companion')!==true){S.reason='combat_dispatch_wait';return;}
 
+    // Bring support companions inside their own attack band before asking the
+    // native selector for a skill. This is a native path request only.
+    approachTarget(key,context,target);
+
     let preview=previewNativeSkill(selector);
     // Phúc Oa's own Tiên Kỹ rows are hidden while the native selector is in
     // onlyCommon mode. Borrow that mode for one native selection, and put the
@@ -499,6 +536,15 @@ __esmLocal20=sync;
 
   function configure(config={}){if(!config||typeof config!=='object'||Array.isArray(config))throw Error('Combat companion config must be an object');for(const key of ['pet','fuwa','ride','cloak'])if(config[key]!==undefined){if(typeof config[key]!=='boolean')throw Error('Combat companion '+key+' must be boolean');S.sources[key]=config[key];}
     if(config.farSupport!==undefined){if(typeof config.farSupport!=='boolean')throw Error('Combat companion farSupport must be boolean');S.farSupport=config.farSupport;}
+    if(config.approach!==undefined){const a=config.approach;if(!a||typeof a!=='object'||Array.isArray(a))throw Error('Combat companion approach must be an object');
+      const next={...approach,...a};
+      if(typeof next.enabled!=='boolean')throw Error('Combat companion approach.enabled must be boolean');
+      for(const key of ['distance','stopDistance','minGapMs'])if(!Number.isSafeInteger(next[key]))throw Error('Combat companion approach.'+key+' must be an integer');
+      if(next.distance<60||next.distance>600)throw Error('Combat companion approach.distance must be 60..600');
+      if(next.stopDistance<10||next.stopDistance>500)throw Error('Combat companion approach.stopDistance must be 10..500');
+      if(next.minGapMs<0||next.minGapMs>10000)throw Error('Combat companion approach.minGapMs must be 0..10000');
+      if(next.stopDistance>=next.distance)throw Error('Combat companion approach.stopDistance must be below distance');
+      Object.assign(approach,next);}
     if(config.continuous!==undefined){if(typeof config.continuous!=='boolean')throw Error('Combat companion continuous must be boolean');S.continuous=config.continuous;}
     if(config.rate!==undefined){const r=config.rate;if(!r||typeof r!=='object'||Array.isArray(r))throw Error('Combat companion rate must be an object');
       if(r.maxPerSec!==undefined&&(!Number.isSafeInteger(r.maxPerSec)||r.maxPerSec<1||r.maxPerSec>60))throw Error('Combat companion rate.maxPerSec must be 1..60');
@@ -512,13 +558,13 @@ __esmLocal20=sync;
     return status();}
   function status(){const combat=component(S.ride,'_Het'),selector=component(S.ride,'_Eet');return {
 
-    sources:{...S.sources},coverage:'global_verified_monster_target',farSupport:S.farSupport!==false,farSupportSkips:S.farSupportSkips,lastFarSupport:S.lastFarSupport,nativeStackGuard:S.stackBlocked,mansionAttempts:S.mansionAttempts,rideFollow:settings().rideFollow!==false,mansionFollow:settings().mansionFollow===true,mansionPresent:!!S.mansion,mansionNativeRangeGate:true,enabled:S.enabled,mode:'pet_fuwa_ride_mansion_native_basic_and_skills',reason:S.reason,lastError:S.lastError,tempo:{...tempo},scanMs:tempo.scanMs,pollIntervalMs:S.timerMs,clientSkillCooldownMs:null,nativeAutoAttempts:S.nativeAutoAttempts,perCompanion:{...S.perCompanion},lastCompanion:S.lastCompanion,continuous:S.continuous,companionTurn:S.companionTurn,companionCursor:S.companionCursor,castRate:{...rate},nativeCooldownGate:S.continuous!==true,phucOaCursor:S.phucOaCursor,phucOaForceCooldown:PHUCOA_FORCE_COOLDOWN,thanThuCursor:S.thanThuCursor,rideSkillCursor:S.thanThuCursor,rideSkillOrder:[...RIDE_SKILL_ORDER],mountBasicSkillIds:[...MOUNT_BASIC_SKILL_ORDER],mountIllusionSkillIds:[...MOUNT_ILLUSION_SKILL_ORDER],rideForceCooldown:RIDE_FORCE_COOLDOWN,
+    sources:{...S.sources},coverage:'global_verified_monster_target',farSupport:S.farSupport!==false,farSupportSkips:S.farSupportSkips,lastFarSupport:S.lastFarSupport,approach:{...approach},approachMoves:{...S.approachMoves},approachReason:{...S.approachReason},lastApproach:S.lastApproach,nativeStackGuard:S.stackBlocked,mansionAttempts:S.mansionAttempts,rideFollow:settings().rideFollow!==false,mansionFollow:settings().mansionFollow===true,mansionPresent:!!S.mansion,mansionNativeRangeGate:true,enabled:S.enabled,mode:'pet_fuwa_ride_mansion_native_basic_and_skills',reason:S.reason,lastError:S.lastError,tempo:{...tempo},scanMs:tempo.scanMs,pollIntervalMs:S.timerMs,clientSkillCooldownMs:null,nativeAutoAttempts:S.nativeAutoAttempts,perCompanion:{...S.perCompanion},lastCompanion:S.lastCompanion,continuous:S.continuous,companionTurn:S.companionTurn,companionCursor:S.companionCursor,castRate:{...rate},nativeCooldownGate:S.continuous!==true,phucOaCursor:S.phucOaCursor,phucOaForceCooldown:PHUCOA_FORCE_COOLDOWN,thanThuCursor:S.thanThuCursor,rideSkillCursor:S.thanThuCursor,rideSkillOrder:[...RIDE_SKILL_ORDER],mountBasicSkillIds:[...MOUNT_BASIC_SKILL_ORDER],mountIllusionSkillIds:[...MOUNT_ILLUSION_SKILL_ORDER],rideForceCooldown:RIDE_FORCE_COOLDOWN,
 
     attempts:S.attempts,nativeCastSignals:S.nativeCastSignals,lastSkill:S.lastSkill,lastTarget:S.lastTarget,
 
     nativeRangeGate:true,rangePolicy:'same_verified_master_target',nativeAnimationGate:true,clientSkillWaitMs:null,
 
-    contexts:['pet','fuwa','ride'].map(__captureESMFunction((__esmLocal22=(key=>{const ctx=prop(S.role,key+'Context'),sel=component(ctx,'_Eet'),cc=component(ctx,'_Het');return {kind:key,present:live(ctx),target:identity(cc?.target),onlyCommon:sel?.onlyCommon===true,skills:[...(sel?._rtt??[]),...(sel?._wet??[])].slice(0,12).map(__captureESMFunction((__esmLocal23=(r=>r.slice(0,3))),""))};})),"")),otherCompanions:'independent_native_basics_and_skills'};}
+    contexts:['pet','fuwa','ride'].map(__captureESMFunction((__esmLocal22=(key=>{const ctx=prop(S.role,key+'Context'),sel=component(ctx,'_Eet'),cc=component(ctx,'_Het');return {kind:key,present:live(ctx),target:identity(cc?.target),onlyCommon:sel?.onlyCommon===true,position:actorPosition(ctx),mover:typeof component(ctx,'_zet')?.moveTo==='function',skills:[...(sel?._rtt??[]),...(sel?._wet??[])].slice(0,12).map(__captureESMFunction((__esmLocal23=(r=>r.slice(0,3))),""))};})),"")),otherCompanions:'independent_native_basics_and_skills'};}
 __esmLocal21=status;
 
 
