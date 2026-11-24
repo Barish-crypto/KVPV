@@ -530,6 +530,7 @@ test('Phúc Oa rotates Tiên Kỹ skills with forced cooldown under onlyCommon',
   assert.ok(source.includes('const phucOaFocus={skillId:5614,cooldownMs:14000,readyAt:0,casts:0}'), 'Tài Quyết Vạn Vật must be the continuous focus skill');
   assert.ok(source.includes("if(phucOaFocus.skillId>0){\n      if(Date.now()<Number(phucOaFocus.readyAt||0))return null;"), 'focus skill must respect its 14s server cooldown');
   assert.ok(source.includes('phucOaFocus:{skillId:phucOaFocus.skillId'), 'focus state must be visible in status');
+  assert.ok(source.includes('lastSkillByCompanion:{...S.lastSkillByCompanion}'), 'per-companion last skill must be visible in status');
     combat.stop();
   } finally {
     for (const [key, descriptor] of previous) {
@@ -1410,6 +1411,7 @@ test('Tài Quyết Vạn Vật is the continuous Phúc Oa focus with a 14s self-
     assert.deepEqual(combat.status().phucOaFocus, { skillId: 5614, cooldownMs: 14000, readyAt: 0, casts: 0 });
     combat.sync(false);
     assert.deepEqual(casts, [5614], 'focus skill 5614 must be cast first');
+    assert.equal(combat.status().lastSkillByCompanion.fuwa, 5614, 'per-companion last skill must stay on Phúc Oa');
     assert.equal(combat.status().phucOaFocus.casts, 1);
     assert.ok(combat.status().phucOaFocus.readyAt > Date.now(), 'the 14s self-gate must arm after the cast');
 
