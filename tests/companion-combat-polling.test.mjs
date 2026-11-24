@@ -531,6 +531,9 @@ test('Phúc Oa rotates Tiên Kỹ skills with forced cooldown under onlyCommon',
   assert.ok(source.includes("if(phucOaFocus.skillId>0){\n      if(Date.now()<Number(phucOaFocus.readyAt||0))return null;"), 'focus skill must respect its 14s server cooldown');
   assert.ok(source.includes('phucOaFocus:{skillId:phucOaFocus.skillId'), 'focus state must be visible in status');
   assert.ok(source.includes('lastSkillByCompanion:{...S.lastSkillByCompanion}'), 'per-companion last skill must be visible in status');
+  assert.ok(source.includes('const petBasicFocus={skillId:8012,cooldownMs:200,readyAt:0,casts:0}'), 'pet basic 8012 must be the continuous focus');
+  assert.ok(source.includes('function rotatePetBasicSkill(selector)'), 'pet basic focus needs its own ready row helper');
+  assert.ok(source.includes('petBasicFocus:{skillId:petBasicFocus.skillId'), 'pet basic focus state must be visible in status');
     combat.stop();
   } finally {
     for (const [key, descriptor] of previous) {
@@ -1426,6 +1429,99 @@ test('Tài Quyết Vạn Vật is the continuous Phúc Oa focus with a 14s self-
     combat.sync(false);
     assert.equal(casts.length, 3);
     assert.equal(casts[2], 5611, 'disabling focus restores the 5611..5614 rotation');
+    combat.stop();
+  } finally {
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  }
+});
+
+test('pet basic 8012 casts continuously on a 200ms self-gate', () => {
+  const keys = ['window', 'KVPV_V1', 'KVPV_FAR_SCOPE', 'KVPV_COMPANION_COMBAT'];
+  const previous = new Map(keys.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  const casts = [];
+  const target = {
+    property: { get: key => key === 'type' ? 1 : key === 'hp' ? [120, 120] : key === 'id' ? 'mob' : null }
+  };
+  const skillCfg = []; skillCfg[15] = 0;
+  const selector = {
+    _rtt: [[8012, Date.now() - 1], [8001, Date.now() - 1]],
+    _wet: [],
+    _Tet: -1,
+    selectSkill() {
+      for (const row of this._rtt) if (Number(row?.[1]) < Date.now()) return Number(row[0]);
+      return -1;
+    },
+    property: { get: key => key === 'type' ? 2 : key === 'exterior' ? [0, 0, 0, 0, 0, 0] : null }
+  };
+  const petCombat = {
+    target: null,
+    _jh: null,
+    setTarget(value) { this.target = value; },
+    isValidTarget: () => true,
+    isValidRange: () => true,
+    isCooldown: () => true,
+    combat(id) { casts.push(id); return true; }
+  };
+  const pet = {
+    property: { get: key => key === 'type' ? 2 : key === 'id' ? 'pet' : null },
+    getComponent: key => key === 'skill' ? selector : key === 'combat' ? petCombat : null,
+    on() {}, off() {}
+  };
+  const master = { target, isValidTarget: () => true, property: { get: () => null } };
+  const role = {
+    property: { get: key => key === 'type' ? 4 : key === 'petContext' ? pet : key === 'id' ? 'player' : null },
+    getComponent: () => master,
+    on() {}, off() {}
+  };
+  const window = {
+    __KVPV_OWN_ACTOR_ID: '12345',
+    _Ba: {
+      _rJ: { _O$: { ins: { actorId: '12345', isDead: false } } },
+      _Jtt: { _ant: { ins: { getCfgById: () => skillCfg } } }
+    },
+    _C: { _Ba: { instance: { getRole: () => role } } },
+    _d: { _Yct: { _Eet: 'skill', _Het: 'combat' } },
+    _ft: { _po: { ins: { getCfgById: () => [] } } },
+    KVPV: { core: { scene: { combat: { claim: () => true } } } },
+    setInterval: () => ({}),
+    clearInterval() {}
+  };
+
+  Object.defineProperties(globalThis, {
+    window: { configurable: true, writable: true, value: window },
+    KVPV_V1: { configurable: true, writable: true, value: { scopeProfile: () => ({}), timers: {
+      setInterval: window.setInterval.bind(window), clearInterval: window.clearInterval.bind(window)
+    } } },
+    KVPV_FAR_SCOPE: { configurable: true, writable: true, value: { status: () => ({ inside: false, kind: 'OUTSIDE' }) } },
+    KVPV_COMPANION_COMBAT: { configurable: true, writable: true, value: null }
+  });
+
+  try {
+    initialize();
+    const combat = window.KVPV_COMPANION_COMBAT;
+    combat.configure({ tempo: { castsPerPoll: 1 }, rate: { minGapMs: 0, maxPerSec: 60, rideMinGapMs: 0 } });
+    assert.deepEqual(combat.status().petBasicFocus, { skillId: 8012, cooldownMs: 200, readyAt: 0, casts: 0 });
+    combat.sync(false);
+    assert.deepEqual(casts, [8012], 'pet basic focus must cast 8012 first');
+    assert.equal(combat.status().lastSkillByCompanion.pet, 8012);
+    assert.ok(combat.status().petBasicFocus.readyAt > Date.now(), '200ms self-gate must arm');
+
+    combat.sync(false);
+    assert.deepEqual(casts, [8012], 'focus gate must not fall back to 8001 inside 200ms');
+
+    combat.configure({ petBasicFocus: { skillId: 8012, cooldownMs: 0 } });
+    petCombat._jh = { isPlaying: true };
+    combat.sync(false);
+    assert.deepEqual(casts, [8012], 'native animation gate must still block a focused basic cast');
+    petCombat._jh = null;
+    combat.sync(false);
+    assert.deepEqual(casts, [8012, 8012], 'zero cooldown allows the next basic cast');
+
+    const disabled = combat.configure({ petBasicFocus: false });
+    assert.equal(disabled.petBasicFocus.skillId, 0);
     combat.stop();
   } finally {
     for (const [key, descriptor] of previous) {
