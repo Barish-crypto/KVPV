@@ -90,13 +90,13 @@ export function initialize(){
 
   try{old?.stop?.();}catch(e){__getKVPV4()?.diagnostics?.record?.(e);}
   const actor=String(W.__KVPV_OWN_ACTOR_ID??''),allowed=new Set();
-  const tempo={scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:6};
+  const tempo={scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:8};
   // Continuous mode removes the client cooldown from the selector, but replaces
   // it with a conservative global send budget. Server cooldown stays authoritative;
   // exceeding this budget is what produced the disconnect. The per-second window
   // is shared, but minGapMs is per companion: one pet cast must not delay fuwa/ride.
-  const rate={windowStart:0,windowCount:0,lastAt:0,maxPerSec:32,minGapMs:8,backoffMs:0,
-    rideMaxPerSec:26,rideMinGapMs:1,thanThuMaxPerSec:12,thanThuMinGapMs:40,lanes:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0,other:0},laneCounts:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0,other:0}};
+  const rate={windowStart:0,windowCount:0,lastAt:0,maxPerSec:60,minGapMs:0,backoffMs:0,
+    rideMaxPerSec:60,rideMinGapMs:0,thanThuMaxPerSec:12,thanThuMinGapMs:40,lanes:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0,other:0},laneCounts:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0,other:0}};
   // Separate from the cast budget: moving a companion is a native path request,
   // not a skill send. Keep it sparse so it cannot restart pathfinding every scan.
   const approach={enabled:true,distance:240,castDistance:90,stopDistance:30,minGapMs:700};
