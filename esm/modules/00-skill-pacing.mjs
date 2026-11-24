@@ -223,14 +223,15 @@ function maContext(){
 // often simply accumulates less damage for the same dwell, so the score folds
 // power and accuracy into one number without ever touching cooldown or RPC.
 const SPOT_SECTORS=8;
-// At radius 310 an 18-degree sector chord passes 310*cos(9deg)=306.2 units
-// from the Boss, safely inside the 302..310 cast band. The old 45-degree
-// sector jumped through 286 and ping-ponged with the back-off.
-const FAR_SECTORS=20;
 // Far-ring "back arc": sweep only the 180 degrees opposite the Boss face.
 // Every waypoint is generated on the 310 ring, so the path never cuts across
 // the Boss front or inside the cast band.
 const farArc={center:null,dir:1};
+// Movement is a reaction to server-confirmed dodges, never the default.
+// Flag 8 in Trts/1012 is the client "dodge" label; a cast with no damage is
+// not enough by itself, so both rates use the same rolling window.
+const DODGE_WINDOW_MS=12000,DODGE_MIN_CASTS=6,DODGE_ON_PCT=25,DODGE_OFF_PCT=10;
+const dodgePressure={casts:[],dodges:[],active:false};
 const smart={enabled:true,minDwellMs:2500,holdMs:12000,exploreMs:6000,maxContexts:12,fineFarRing:true};
 const spots={map:new Map(),key:'',bucketKey:'',sectorCount:SPOT_SECTORS,sector:-1,best:-1,target:-1,mode:'scan',holding:false,
   heldSince:0,bestSince:0,exploreUntil:0,lastCastSector:-1,lastCastAt:0};
@@ -298,6 +299,22 @@ function maFarArc(ctx,now){
   }catch(error){orbit.errors++;orbit.lastError=String(error?.message??error).slice(0,200);return maSkip('move_error');}
   finally{orbit.owning=false;}
   return maStatus();
+}
+function maDodgePressure(now=Date.now()){
+  const cut=now-DODGE_WINDOW_MS;
+  while(dodgePressure.casts.length&&dodgePressure.casts[0]<cut)dodgePressure.casts.shift();
+  while(dodgePressure.dodges.length&&dodgePressure.dodges[0]<cut)dodgePressure.dodges.shift();
+  const casts=dodgePressure.casts.length,dodges=dodgePressure.dodges.length;
+  const ratePct=casts>0?dodges*100/casts:0;
+  if(!dodgePressure.active&&casts>=DODGE_MIN_CASTS&&ratePct>=DODGE_ON_PCT)dodgePressure.active=true;
+  else if(dodgePressure.active&&(casts<DODGE_MIN_CASTS||ratePct<DODGE_OFF_PCT))dodgePressure.active=false;
+  return {casts,dodges,ratePct:Math.round(ratePct*10)/10,active:dodgePressure.active,
+    windowMs:DODGE_WINDOW_MS,minCasts:DODGE_MIN_CASTS,onPct:DODGE_ON_PCT,offPct:DODGE_OFF_PCT};
+}
+function maRecordDodge(){
+  dodgePressure.dodges.push(Date.now());
+  if(dodgePressure.dodges.length>4000)dodgePressure.dodges.splice(0,dodgePressure.dodges.length-4000);
+  return maDodgePressure();
 }
 function maSectorScore(entry){
   const dwell=Number(entry?.dwellMs)||0;
@@ -394,20 +411,22 @@ function orbitTickUnsafe(){
   const still=maStillScope();
   orbit.stillScope=still;
   const fine=!!far&&smart.enabled&&smart.fineFarRing===true;
-  if(still&&!fine){spots.holding=false;return maSkip('still_scope','standing_still');}
+  const pressure=maDodgePressure(now);
+  const activeFine=fine&&pressure.active;
+  if(still&&!activeFine){spots.holding=false;return maSkip('still_scope','standing_still');}
   if(now-orbit.lastAt<ma.intervalMs)return maStatus();
   // No controller leased movement. Rather than stay passive forever on maps
   // without a range keeper, lease ourselves once we have proved the character
   // is standing still and a real Boss is within reach.
   if(!maOwned()&&!maSelfLease(ctx,now,distance))return maSkip('no_lease','no_movement_lease');
-  if(fine)return maFarArc(ctx,now);
-  const sectorCount=fine?FAR_SECTORS:SPOT_SECTORS;
+  if(activeFine)return maFarArc(ctx,now);
+  const sectorCount=SPOT_SECTORS;
   const sector=maSectorOf(ctx,sectorCount);
   spots.key=ctx.key;spots.sector=sector;
   const bucket=maSpotBucket(ctx.key,sectorCount);
-  const decision=fine||!far?maSpotTarget(ctx,bucket,sector,distance,now):{sector:-1,best:-1,mode:'far_ring_arc'};
+  const decision=!far?maSpotTarget(ctx,bucket,sector,distance,now):{sector:-1,best:-1,mode:'far_ring_arc'};
   spots.target=decision.sector;
-  if(far&&!fine)spots.holding=false;
+  if(far&&!activeFine)spots.holding=false;
   // Smart mode: walk to the best-scoring sector and stand there to attack. The
   // score is server-confirmed damage per second of dwell, so a spot that misses
   // more often scores lower without any accuracy hack.
@@ -533,6 +552,8 @@ function maCast(){
   ma.castsWhileMoving++;
   const now=Date.now();
   orbit.castTimes.push(now);
+  dodgePressure.casts.push(now);
+  if(dodgePressure.casts.length>4000)dodgePressure.casts.splice(0,dodgePressure.casts.length-4000);
   const cut=now-MA_RATE_WINDOW_MS;
   while(orbit.castTimes.length&&orbit.castTimes[0]<cut)orbit.castTimes.shift();
   if(orbit.castTimes.length>4000)orbit.castTimes.splice(0,orbit.castTimes.length-4000);
@@ -621,7 +642,7 @@ function maStatus(){
     errors:orbit.errors,lastError:orbit.lastError,
     owner:maOwned(),ownerReason:orbit.ownerReason,owning:orbit.owning===true,leaseMs:MA_LEASE_MS,
     selfLease:ma.selfLease===true,selfLeases:orbit.selfLeases,pvpGuard:orbit.pvpGuard||'',
-    farScope:maFarScope(),farRingMin:FAR_RING_MIN,
+    farScope:maFarScope(),farRingMin:FAR_RING_MIN,dodge:maDodgePressure(),
     stillScope:maStillScope(),stillScopes:[...stillScopes],
     diagnosis:maDiagnosis(),
     spots:maSpotsStatus(),
@@ -629,7 +650,7 @@ function maStatus(){
 }
 window.KVPV_MOVE_ATTACK=Object.freeze({enabled:()=>ma.enabled,allow:maAllow,configure:maConfigure,
   status:maStatus,hold:maHold,cast:maCast,sync:orbitTick,start:maStartOrbit,stop:maStopOrbit,
-  owner:maOwner,owning:()=>orbit.owning===true,recordDamage:maRecordDamage,spots:maSpotsStatus,
+  owner:maOwner,owning:()=>orbit.owning===true,recordDamage:maRecordDamage,recordDodge:maRecordDodge,spots:maSpotsStatus,
   orbitActive:()=>ma.enabled&&maOwned()&&orbit.timer!=null&&maStillScope()===''});
 maStartOrbit();
 

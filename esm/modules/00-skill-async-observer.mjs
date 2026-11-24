@@ -54,7 +54,7 @@ export function initialize(){
  // client emitted the requested skill, not that the server accepted or hit.
 const verify={seq:0,ttlMs:1500,maxPending:64,pending:[],recent:[],confirmed:0,expired:0,mismatch:0,
   unexpected:0,ambiguous:0,byId:Object.create(null),lastAt:0,lastError:'',
-  server:{confirmed:0,ambiguous:0,filtered:0,unexpected:0,byServerId:Object.create(null),recent:[]},
+  server:{confirmed:0,ambiguous:0,filtered:0,unexpected:0,dodges:0,byServerId:Object.create(null),recent:[]},
   hitWatch:{target:null,owner:{},attached:false}};
 // Server damage broadcast Trts -> event 1012 is the only per-cast server signal:
 // publish(1012, source, marker, damage, flags, receiver), marker = skillId*10000.
@@ -432,8 +432,9 @@ function trackCast(skillId,target,call,meta){
      unexpected:verify.unexpected,ambiguous:verify.ambiguous,lastAt:verify.lastAt,lastError:verify.lastError,
      emissionAccuracyPct:observed>0?Math.round(verify.confirmed/observed*10000)/100:null,
      byId:{...verify.byId},recent:verify.recent.slice(),
-     serverDamageConfirmed:verify.server.confirmed,serverAmbiguous:verify.server.ambiguous,
-     serverFilteredHits:verify.server.filtered,serverUnexpectedHits:verify.server.unexpected,
+    serverDamageConfirmed:verify.server.confirmed,serverAmbiguous:verify.server.ambiguous,
+    serverFilteredHits:verify.server.filtered,serverUnexpectedHits:verify.server.unexpected,
+    serverDodges:verify.server.dodges,
     serverBySkillId:{...verify.server.byServerId},serverRecent:verify.server.recent.slice(),
     unverifiedByServer:Math.max(0,verify.confirmed-verify.server.confirmed),
     serverDamageRatePct:verify.confirmed>0?Math.round(verify.server.confirmed/verify.confirmed*10000)/100:null,
@@ -450,8 +451,15 @@ function trackCast(skillId,target,call,meta){
  function onServerDamage(source,marker,damage,flags,receiver){
    if(!S.enabled||!owned())return;
    const now=Date.now();
-   if(String(source)!==actor&&Number(source)!==Number(actor))return;
-   const amount=Number(damage);
+  if(String(source)!==actor&&Number(source)!==Number(actor))return;
+  // Client damage-label decoder uses bit 8 for "dodge" (client ~35932).
+  // A dodge is still a server verdict for our cast, so feed it to the
+  // movement controller as pressure, but never as damage.
+  if((Number(flags)||0)&8){
+    verify.server.dodges++;
+    try{window.KVPV_MOVE_ATTACK?.recordDodge?.();}catch(_){}
+  }
+  const amount=Number(damage);
    if(!Number.isFinite(amount)||amount<=0){
      verify.server.filtered++;return;
    }

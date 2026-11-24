@@ -181,6 +181,11 @@ test('skill emission verification matches exact 1039 id and reports misses hones
     assert.equal(verify.status().unverifiedByServer, 1);
     damageListener('123456', 1008 * 10000, 2500, 4, target);
     assert.equal(verify.status().serverFilteredHits, 1, 'auxiliary damage flags must be filtered');
+    let dodgeCalls = 0;
+    w.KVPV_MOVE_ATTACK = { recordDodge() { dodgeCalls++; } };
+    damageListener('123456', 1008 * 10000, 0, 8, target);
+    assert.equal(verify.status().serverDodges, 1, 'flag 8 is a server dodge verdict');
+    assert.equal(dodgeCalls, 1, 'dodge pressure must reach the movement controller');
 
     verify.expect(8001, target);
     verify.expect(8001, target);

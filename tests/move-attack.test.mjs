@@ -432,6 +432,33 @@ test('the jump skill is off by default and still gated at a far-ring boss', () =
   assert.ok(askAt > filterAt, 'the pool is filtered before the ask loop consumes it');
 });
 
+test('far ring sweeps behind the boss only after repeated server dodges', () => {
+  const { w } = installGlobals();
+  const f = addBossFixture(w, 310);
+  w.KVPV_FAR_SCOPE = { status: () => ({ kind: 'THIEN_QUAN' }) };
+  initialize();
+  const policy = w.KVPV_MOVE_ATTACK;
+  policy.configure({ resetSpots: true });
+  policy.owner(true, 310);
+  policy.sync();
+  assert.equal(f.moves.length, 0, 'no movement while dodge pressure is low');
+  assert.equal(policy.status().dodge.active, false);
+
+  for (let i = 0; i < 10; i++) {
+    policy.cast();
+    if (i < 3) policy.recordDodge();
+  }
+  assert.equal(policy.status().dodge.casts, 10);
+  assert.equal(policy.status().dodge.dodges, 3);
+  assert.equal(policy.status().dodge.active, true);
+  policy.sync();
+  assert.ok(f.moves.length >= 1, 'high dodge rate activates the back arc');
+  for (const move of f.moves) {
+    assert.ok(Math.hypot(move.x - 310, move.y) > 302 && Math.hypot(move.x - 310, move.y) < 311);
+    assert.ok(move.x <= 310.01, 'back arc never crosses the boss front');
+  }
+});
+
 test('all three far-ring bosses stand still on the 310 ring and back off if dragged close', () => {
   for (const kind of ['THIEN_QUAN', 'LINH_LUNG', 'PHU_VAN']) {
     const { w } = installGlobals();
