@@ -52,13 +52,13 @@ test('companion fallback scan tightens near native skill readiness', () => {
     const combat = window.KVPV_COMPANION_COMBAT;
     assert.ok(combat.status().pollIntervalMs >= 1);
     assert.ok(combat.status().pollIntervalMs <= 2);
-    assert.deepEqual(combat.status().tempo, { scanMs: 1, readyWindowMs: 24, boostFactor: 0.35, castsPerPoll: 8 });
+    assert.deepEqual(combat.status().tempo, { scanMs: 1, readyWindowMs: 24, boostFactor: 0.35, castsPerPoll: 12 });
     assert.equal(window.KVPV_SKILL_PACKAGE.name, 'KVPV_FINAL_SKILL_PACKAGE');
     assert.equal(typeof window.KVPV_SKILL_PACKAGE.drift, 'function', 'preset drift must be callable');
     assert.equal(window.KVPV_SKILL_PACKAGE.apply(), true, 'preset apply must be callable');
     assert.equal(window.KVPV_SKILL_PACKAGE.status().healthy, true, 'applied preset must be healthy');
     assert.ok(window.KVPV_SKILL_PACKAGE.status().lastApplyAt > 0, 'apply timestamp must be recorded');
-    assert.equal(window.KVPV_SKILL_PACKAGE.status().applied.companion.tempo.castsPerPoll, 8);
+    assert.equal(window.KVPV_SKILL_PACKAGE.status().applied.companion.tempo.castsPerPoll, 12);
     assert.equal(window.KVPV_SKILL_PACKAGE.reset(), true, 'preset reset must be callable');
 
     selector._rtt = [[8001, Date.now() + 100]];
@@ -69,11 +69,11 @@ test('companion fallback scan tightens near native skill readiness', () => {
     assert.deepEqual(tuned.tempo, { scanMs: 4, readyWindowMs: 60, boostFactor: 0.4, castsPerPoll: 3 });
     assert.throws(() => combat.configure({ tempo: { scanMs: 0 } }), /tempo.scanMs/);
     assert.throws(() => combat.configure({ tempo: { castsPerPoll: 0 } }), /tempo.castsPerPoll/);
-    assert.throws(() => combat.configure({ tempo: { castsPerPoll: 9 } }), /tempo.castsPerPoll/);
+    assert.throws(() => combat.configure({ tempo: { castsPerPoll: 17 } }), /tempo.castsPerPoll/);
     assert.throws(() => combat.configure({ continuous: 'yes' }), /continuous must be boolean/);
     assert.throws(() => combat.configure({ rate: { maxPerSec: 0 } }), /rate.maxPerSec/);
     assert.throws(() => combat.configure({ rate: { minGapMs: -1 } }), /rate.minGapMs/);
-    assert.throws(() => combat.configure({ rate: { rideMaxPerSec: 61 } }), /rate.rideMaxPerSec/);
+    assert.throws(() => combat.configure({ rate: { rideMaxPerSec: 121 } }), /rate.rideMaxPerSec/);
     assert.throws(() => combat.configure({ rate: { rideMinGapMs: -1 } }), /rate.rideMinGapMs/);
     combat.stop();
   } finally {
@@ -104,7 +104,7 @@ test('companion source flags and global verified target scope are exposed', () =
   assert.ok(source.includes("coverage:'global_verified_monster_target'"));
   assert.ok(source.includes('if(!owned()||!(scope()||globalScope(role))||!live(role)'), 'the final pre-cast gate must accept a global verified target when standing outside far scope');
   assert.ok(!source.includes('if(!owned()||!scope()||!live(role)'), 'no bare far-scope gate may remain before companion cast');
-  assert.ok(source.includes('const tempo={scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:8}'), 'companion tempo must default to the validation ceiling');
+  assert.ok(source.includes('const tempo={scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:12}'), 'companion tempo must default to the validation ceiling');
   assert.ok(source.includes('S.farSupportSkips++'), 'far-support casts must be counted when native range is bypassed');
   assert.ok(source.includes('const farSupport=S.farSupport!==false&&(scope()||globalScope(role))'), 'every companion skill block must work on every map');
   assert.ok(source.includes('const rideOn=forceAll||S.sources.ride!==false'), 'ride source flag must be authoritative');
@@ -125,9 +125,9 @@ test('companion source flags and global verified target scope are exposed', () =
   assert.ok(source.includes('function followBurst(key,type,role,target)'), 'companion dispatch must use a bounded burst');
   assert.ok(source.includes("const limit=(S.continuous||key==='fuwa'||key==='ride')?configured:1"), 'burst must include every companion in continuous mode');
   assert.ok(source.includes('function rateAllow(key,burst=false)'), 'continuous mode must use per-companion lanes under a global send budget');
-  assert.ok(source.includes('maxPerSec:60,minGapMs:0'), 'global companion budget must be at the validation ceiling');
-  assert.ok(source.includes('rideMaxPerSec:60,rideMinGapMs:0'), 'ride lane must be at the validation ceiling');
-  assert.ok(source.includes('thanThuMaxPerSec:12,thanThuMinGapMs:40'), 'Thần Thú must have its own bounded lane');
+  assert.ok(source.includes('maxPerSec:80,minGapMs:0'), 'global companion budget must be raised');
+  assert.ok(source.includes('rideMaxPerSec:80,rideMinGapMs:0'), 'ride lane must be raised');
+  assert.ok(source.includes('thanThuMaxPerSec:20,thanThuMinGapMs:20'), 'Thần Thú budget must be raised');
   assert.ok(source.includes('const laneCaps={pet:rate.petMaxPerSec,fuwa:rate.fuwaMaxPerSec,ride:rate.rideMaxPerSec,than_thu:rate.thanThuMaxPerSec};'), 'all boosted lanes must have separate caps');
   assert.ok(source.includes("['pet','fuwa','ride','than_thu','mansion','other']"), 'all lanes must be reset per second');
 
@@ -548,7 +548,7 @@ test('Phúc Oa rotates Tiên Kỹ skills with forced cooldown under onlyCommon',
   assert.ok(source.includes("if(phucOaFocus.skillId>0){\n      if(Date.now()<Number(phucOaFocus.readyAt||0))return null;"), 'focus skill must respect its 14s server cooldown');
   assert.ok(source.includes('phucOaFocus:{skillId:phucOaFocus.skillId'), 'focus state must be visible in status');
   assert.ok(source.includes('lastSkillByCompanion:{...S.lastSkillByCompanion}'), 'per-companion last skill must be visible in status');
-  assert.ok(source.includes('const companionCooldown={enabled:true,scale:0.1,lastAt:Object.create(null)}'), 'companion cooldown must default to 10% of catalog value');
+  assert.ok(source.includes('const companionCooldown={enabled:true,scale:0.05,lastAt:Object.create(null)}'), 'companion cooldown must default to 5% of catalog value');
   assert.ok(source.includes('const HOLY_RELIC_SKILLS=Object.freeze({'), 'Thánh Trang skills must be registered in the companion skill registry');
   assert.ok(source.includes('passive:[3021,3031,3041,3051,3061]'), 'Thánh Trang passive rows must be known');
   assert.ok(source.includes('proc:[3022,3032]'), 'Thánh Trang proc rows must be known but not forced');
@@ -556,7 +556,7 @@ test('Phúc Oa rotates Tiên Kỹ skills with forced cooldown under onlyCommon',
   assert.ok(source.includes("S.reason='companion_cooldown_half'"), 'half cooldown gate must expose a readable reason');
   assert.ok(source.includes('companionCooldown:{enabled:companionCooldown.enabled,scale:companionCooldown.scale'), 'half cooldown state must be visible in status');
   assert.ok(source.includes('const petBasicFocus={skillId:8012,cooldownMs:0,readyAt:0,casts:0}'), 'pet basic 8012 must be the continuous 0ms focus');
-  assert.ok(source.includes('petMaxPerSec:60,petMinGapMs:0,fuwaMaxPerSec:60,fuwaMinGapMs:0'), 'pet and Phúc Oa lanes must be at the validation ceiling');
+  assert.ok(source.includes('petMaxPerSec:80,petMinGapMs:0,fuwaMaxPerSec:80,fuwaMinGapMs:0'), 'pet and Phúc Oa lanes must be raised');
   assert.ok(source.includes('function rotatePetBasicSkill(selector)'), 'pet basic focus needs its own ready row helper');
   assert.ok(source.includes('petBasicFocus:{skillId:petBasicFocus.skillId'), 'pet basic focus state must be visible in status');
     combat.stop();
@@ -1830,7 +1830,7 @@ test('companion skills respect half of their catalog cooldown', () => {
     const combat = window.KVPV_COMPANION_COMBAT;
     const tuned = combat.configure({ tempo: { castsPerPoll: 1 }, rate: { minGapMs: 0, maxPerSec: 60, petMinGapMs: 0 } });
     assert.equal(tuned.companionCooldown.enabled, true);
-    assert.equal(tuned.companionCooldown.scale, 0.1);
+    assert.equal(tuned.companionCooldown.scale, 0.05);
     assert.deepEqual(tuned.holyRelicSkills, { passive: [3021, 3031, 3041, 3051, 3061], proc: [3022, 3032] });
     combat.sync(false);
     assert.deepEqual(casts, [8012], 'first cast is allowed');
