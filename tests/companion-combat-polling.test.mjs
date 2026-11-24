@@ -537,7 +537,7 @@ test('Phúc Oa rotates Tiên Kỹ skills with forced cooldown under onlyCommon',
   assert.ok(source.includes("if(phucOaFocus.skillId>0){\n      if(Date.now()<Number(phucOaFocus.readyAt||0))return null;"), 'focus skill must respect its 14s server cooldown');
   assert.ok(source.includes('phucOaFocus:{skillId:phucOaFocus.skillId'), 'focus state must be visible in status');
   assert.ok(source.includes('lastSkillByCompanion:{...S.lastSkillByCompanion}'), 'per-companion last skill must be visible in status');
-  assert.ok(source.includes('const companionCooldown={enabled:true,scale:0.5,lastAt:Object.create(null)}'), 'companion cooldown must default to half of catalog value');
+  assert.ok(source.includes('const companionCooldown={enabled:true,scale:0.1,lastAt:Object.create(null)}'), 'companion cooldown must default to 10% of catalog value');
   assert.ok(source.includes("S.reason='companion_cooldown_half'"), 'half cooldown gate must expose a readable reason');
   assert.ok(source.includes('companionCooldown:{enabled:companionCooldown.enabled,scale:companionCooldown.scale'), 'half cooldown state must be visible in status');
   assert.ok(source.includes('const petBasicFocus={skillId:8012,cooldownMs:0,readyAt:0,casts:0}'), 'pet basic 8012 must be the continuous 0ms focus');
@@ -1815,7 +1815,7 @@ test('companion skills respect half of their catalog cooldown', () => {
     const combat = window.KVPV_COMPANION_COMBAT;
     const tuned = combat.configure({ tempo: { castsPerPoll: 1 }, rate: { minGapMs: 0, maxPerSec: 60, petMinGapMs: 0 } });
     assert.equal(tuned.companionCooldown.enabled, true);
-    assert.equal(tuned.companionCooldown.scale, 0.5);
+    assert.equal(tuned.companionCooldown.scale, 0.1);
     combat.sync(false);
     assert.deepEqual(casts, [8012], 'first cast is allowed');
     assert.equal(combat.status().companionCooldown.lastAt[8012] > 0, true);

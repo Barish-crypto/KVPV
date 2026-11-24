@@ -106,7 +106,7 @@ export function initialize(){
     7701:30000,7702:45000,7703:60000,7708:30000,
     9208:1500
   });
-  const companionCooldown={enabled:true,scale:0.5,lastAt:Object.create(null)};
+  const companionCooldown={enabled:true,scale:0.1,lastAt:Object.create(null)};
   // Separate from the cast budget: moving a companion is a native path request,
   // not a skill send. Keep it sparse so it cannot restart pathfinding every scan.
   const approach={enabled:true,distance:240,castDistance:90,stopDistance:30,minGapMs:700};
