@@ -286,11 +286,12 @@ test('Phúc Oa rotates Tiên Kỹ skills with forced cooldown under onlyCommon',
   }
 });
 
-test('Ngự Thú rotation forces the full 7701..7712 Thần Thú block', () => {
+test('Ngự Thú rotation forces 7701..7712 and 5420..5422', () => {
   const keys = ['window', 'KVPV_V1', 'KVPV_FAR_SCOPE', 'KVPV_COMPANION_COMBAT'];
   const previous = new Map(keys.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   const skillCfg = []; skillCfg[15] = 0;
-  const originalRows = [[3834, Date.now() - 1]];
+  const futureAt = Date.now() + 60_000;
+  const originalRows = [[3834, Date.now() - 1], [7701, futureAt]];
   const selector = {
     _Cet: true,
     get onlyCommon() { return this._Cet; },
@@ -349,18 +350,26 @@ test('Ngự Thú rotation forces the full 7701..7712 Thần Thú block', () => {
   try {
     initialize();
     const combat = window.KVPV_COMPANION_COMBAT;
-    combat.sync(false);
-    assert.equal(rideCombat.lastSkill, 7701, 'rotation starts at 7701');
-    combat.sync(false);
-    assert.equal(rideCombat.lastSkill, 7702);
-    combat.sync(false);
-    assert.equal(rideCombat.lastSkill, 7703);
-    assert.equal(casts, 3);
+    const expected = [7701, 7702, 7703, 7704, 7705, 7706, 7707, 7708, 7709, 7710, 7711, 7712, 5420, 5421, 5422];
+    for (const [index, id] of expected.entries()) {
+      combat.sync(false);
+      assert.equal(rideCombat.lastSkill, id, `ride rotation step ${index + 1} must cast ${id}`);
+    }
+    assert.equal(casts, expected.length, 'every forced ride skill must reach native combat');
     assert.strictEqual(selector._rtt, originalRows, 'the original ride _rtt array must be restored');
+    assert.equal(originalRows[1][1], futureAt, 'forced readiness must not mutate the native ride row');
     assert.equal(selector.onlyCommon, true, 'onlyCommon must be restored after each cast');
     const status = combat.status();
-    assert.equal(status.perCompanion.ride, 3);
-    assert.equal(status.thanThuCursor, 3);
+    assert.equal(status.perCompanion.ride, expected.length);
+    assert.equal(status.thanThuCursor, 0, 'the combined ride cursor must wrap after 5422');
+    assert.equal(status.rideSkillCursor, 0);
+    assert.deepEqual(status.mountIllusionSkillIds, [5420, 5421, 5422]);
+    assert.deepEqual(status.rideSkillOrder, expected);
+    assert.equal(status.rideForceCooldown, true);
+    const source = readFileSync(new URL('../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
+    assert.ok(source.includes('const MOUNT_ILLUSION_SKILL_ORDER=Object.freeze([5420,5421,5422])'));
+    assert.ok(source.includes('const RIDE_SKILL_ORDER=Object.freeze([...THAN_THU_SKILL_ORDER,...MOUNT_ILLUSION_SKILL_ORDER])'));
+    assert.ok(source.includes('if(RIDE_FORCE_COOLDOWN)row[1]=0'));
     combat.stop();
   } finally {
     for (const [key, descriptor] of previous) {

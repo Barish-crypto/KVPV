@@ -137,17 +137,24 @@ export function initialize(){
     }
     return null;
   }
-  // User-approved: force the full 7701..7712 Thần Thú block into the Ngự Thú
-  // rotation. The client marks eight of them passive/support, so they have no
-  // real cooldown row; a forged row makes the native selector accept the ID.
+  // User-approved: force the full 7701..7712 Thần Thú block plus the
+  // 5420..5422 Ảo Hóa-Thú Cưỡi skills into the Ngự Thú rotation. The client
+  // marks part of the block passive/support, so several IDs have no real
+  // cooldown row; a forged ready row makes the native selector accept them.
   // Server still decides whether the request becomes a hit.
   const THAN_THU_SKILL_ORDER=Object.freeze(Array.from({length:12},(_,index)=>7701+index));
-  const THAN_THU_SKILL_IDS=new Set(THAN_THU_SKILL_ORDER);
-  function rotateThanThuSkill(selector){
-    const existing=Array.isArray(selector?._rtt)?selector._rtt.filter(row=>THAN_THU_SKILL_IDS.has(Number(row?.[0]))):[];
-    const id=THAN_THU_SKILL_ORDER[((Number(S.thanThuCursor)||0)%THAN_THU_SKILL_ORDER.length+THAN_THU_SKILL_ORDER.length)%THAN_THU_SKILL_ORDER.length];
-    S.thanThuCursor=(THAN_THU_SKILL_ORDER.indexOf(id)+1)%THAN_THU_SKILL_ORDER.length;
-    const row=existing.find(candidate=>Number(candidate?.[0])===id)||[id,0,0];
+  const MOUNT_ILLUSION_SKILL_ORDER=Object.freeze([5420,5421,5422]);
+  const RIDE_SKILL_ORDER=Object.freeze([...THAN_THU_SKILL_ORDER,...MOUNT_ILLUSION_SKILL_ORDER]);
+  const RIDE_SKILL_IDS=new Set(RIDE_SKILL_ORDER);
+  const RIDE_FORCE_COOLDOWN=true;
+  function rotateRideSkill(selector){
+    const existing=Array.isArray(selector?._rtt)?selector._rtt.filter(row=>RIDE_SKILL_IDS.has(Number(row?.[0]))):[];
+    const cursor=((Number(S.thanThuCursor)||0)%RIDE_SKILL_ORDER.length+RIDE_SKILL_ORDER.length)%RIDE_SKILL_ORDER.length;
+    const id=RIDE_SKILL_ORDER[cursor];
+    S.thanThuCursor=(cursor+1)%RIDE_SKILL_ORDER.length;
+    const source=existing.find(candidate=>Number(candidate?.[0])===id);
+    const row=Array.isArray(source)?[...source]:[id,0,0];
+    if(RIDE_FORCE_COOLDOWN)row[1]=0;
     return {id,row};
   }
   function blockOnStackError(e){if(!isStackError(e))return false;S.stackBlocked=true;W.__KVPV_COMPANION_STACK_BLOCKED=true;S.reason='native_stack_guard';S.lastError=String(e?.message??e);if(S.timer!==null){(__getKVPV4()?.timers?.clearInterval??W.clearInterval)(S.timer);S.timer=null;}return true;}
@@ -316,10 +323,10 @@ __esmLocal17=dispatchRoad;
         }
       }
     }
-    // Ngự Thú: force the full Thần Thú block into the rotation even when the
-    // native selector only exposes the ride's own skill rows.
+    // Ngự Thú: force the Thần Thú block and Ảo Hóa skills into the rotation
+    // even when the native selector only exposes the ride's own skill rows.
     if(key==='ride'&&selector){
-      const own=rotateThanThuSkill(selector);
+      const own=rotateRideSkill(selector);
       try{
         if(rttRestore===null)rttRestore=selector._rtt;
         selector._rtt=[own.row,...(rttRestore??[]).filter(row=>row!==own.row)];
@@ -358,7 +365,7 @@ __esmLocal17=dispatchRoad;
     }
     const selected=Number(selector.selectSkill());
     if(onlyCommonRestore===true){
-      if(!PHUCOA_SKILL_IDS.has(selected)&&!THAN_THU_SKILL_IDS.has(selected)){S.reason='native_selection_changed';return;}
+      if(!PHUCOA_SKILL_IDS.has(selected)&&!RIDE_SKILL_IDS.has(selected)){S.reason='native_selection_changed';return;}
     }else if(selected!==preview.id){S.reason='native_selection_changed';return;}
     try{if(typeof combat?.combat==='function')combat.combat(selected,0,targetKind);}
     catch(e){if(blockOnStackError(e))return;throw e;}
@@ -419,7 +426,7 @@ __esmLocal20=sync;
     return status();}
   function status(){const combat=component(S.ride,'_Het'),selector=component(S.ride,'_Eet');return {
 
-    sources:{...S.sources},coverage:'global_verified_monster_target',farSupport:S.farSupport!==false,farSupportSkips:S.farSupportSkips,lastFarSupport:S.lastFarSupport,nativeStackGuard:S.stackBlocked,mansionAttempts:S.mansionAttempts,rideFollow:settings().rideFollow!==false,mansionFollow:settings().mansionFollow===true,mansionPresent:!!S.mansion,mansionNativeRangeGate:true,enabled:S.enabled,mode:'pet_fuwa_ride_mansion_native_basic_and_skills',reason:S.reason,lastError:S.lastError,tempo:{...tempo},scanMs:tempo.scanMs,pollIntervalMs:S.timerMs,clientSkillCooldownMs:null,nativeAutoAttempts:S.nativeAutoAttempts,perCompanion:{...S.perCompanion},lastCompanion:S.lastCompanion,phucOaCursor:S.phucOaCursor,phucOaForceCooldown:PHUCOA_FORCE_COOLDOWN,thanThuCursor:S.thanThuCursor,
+    sources:{...S.sources},coverage:'global_verified_monster_target',farSupport:S.farSupport!==false,farSupportSkips:S.farSupportSkips,lastFarSupport:S.lastFarSupport,nativeStackGuard:S.stackBlocked,mansionAttempts:S.mansionAttempts,rideFollow:settings().rideFollow!==false,mansionFollow:settings().mansionFollow===true,mansionPresent:!!S.mansion,mansionNativeRangeGate:true,enabled:S.enabled,mode:'pet_fuwa_ride_mansion_native_basic_and_skills',reason:S.reason,lastError:S.lastError,tempo:{...tempo},scanMs:tempo.scanMs,pollIntervalMs:S.timerMs,clientSkillCooldownMs:null,nativeAutoAttempts:S.nativeAutoAttempts,perCompanion:{...S.perCompanion},lastCompanion:S.lastCompanion,phucOaCursor:S.phucOaCursor,phucOaForceCooldown:PHUCOA_FORCE_COOLDOWN,thanThuCursor:S.thanThuCursor,rideSkillCursor:S.thanThuCursor,rideSkillOrder:[...RIDE_SKILL_ORDER],mountIllusionSkillIds:[...MOUNT_ILLUSION_SKILL_ORDER],rideForceCooldown:RIDE_FORCE_COOLDOWN,
 
     attempts:S.attempts,nativeCastSignals:S.nativeCastSignals,lastSkill:S.lastSkill,lastTarget:S.lastTarget,
 
