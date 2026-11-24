@@ -85,10 +85,14 @@ export function initialize(){
   try{old?.stop?.();}catch(e){__getKVPV4()?.diagnostics?.record?.(e);}
   const actor=String(W.__KVPV_OWN_ACTOR_ID??''),allowed=new Set();
   const tempo={scanMs:3,readyWindowMs:24,boostFactor:0.35,castsPerPoll:2};
+  // Continuous mode removes the client cooldown from the selector, but replaces
+  // it with a conservative global send budget. Server cooldown stays authoritative;
+  // exceeding this budget is what produced the disconnect.
+  const rate={windowStart:0,windowCount:0,lastAt:0,maxPerSec:12,minGapMs:60,backoffMs:0};
 
 
   const S={enabled:true,timer:null,timerMs:tempo.scanMs,role:null,ride:null,mansion:null,mansionAttempts:0,dispatching:false,reason:'starting',lastError:'',
-    farSupport:true,farSupportSkips:0,lastFarSupport:false,
+    farSupport:true,farSupportSkips:0,lastFarSupport:false,continuous:true,companionCursor:0,
 
     attempts:carry?.actor===actor?Number(carry.attempts)||0:0,nativeCastSignals:carry?.actor===actor?Number(carry.nativeCastSignals)||0:0,lastSkill:null,lastTarget:null,nativeAutoAttempts:0,perCompanion:{pet:0,fuwa:0,ride:0},lastCompanion:null,phucOaCursor:0,thanThuCursor:0,
     sources:{pet:true,fuwa:true,ride:true,cloak:true},stackBlocked:W.__KVPV_COMPANION_STACK_BLOCKED===true};
@@ -156,6 +160,32 @@ export function initialize(){
     const row=Array.isArray(source)?[...source]:[id,0,0];
     if(RIDE_FORCE_COOLDOWN)row[1]=0;
     return {id,row};
+  }
+  // Any companion row can be cloned to ready for the selector without mutating
+  // the native cooldown table. The global rate limiter below is the real gate.
+  function rotateGenericSkill(selector){
+    const rows=[...(Array.isArray(selector?._rtt)?selector._rtt:[]),...(Array.isArray(selector?._wet)?selector._wet:[])]
+      .filter(row=>Number(row?.[0])>0);
+    if(!rows.length)return null;
+    const cursor=((Number(S.companionCursor)||0)%rows.length+rows.length)%rows.length;
+    const source=rows[cursor];
+    S.companionCursor=(cursor+1)%rows.length;
+    const id=Number(source[0]);
+    return {id,row:[id,0,Number(source[2])||0]};
+  }
+  function rateAllow(){
+    const now=Date.now();
+    if(now-rate.windowStart>=1000){rate.windowStart=now;rate.windowCount=0;}
+    if(rate.windowCount>=rate.maxPerSec)return false;
+    const jitter=rate.minGapMs>0?(S.attempts*7)%9:0;
+    if(now-rate.lastAt<rate.minGapMs+rate.backoffMs+jitter)return false;
+    rate.lastAt=now;rate.windowCount++;
+    return true;
+  }
+  function rateObserve(result){
+    if(!S.continuous)return;
+    if(result===false)rate.backoffMs=Math.min(300,rate.backoffMs+30);
+    else if(rate.backoffMs>0)rate.backoffMs=Math.max(0,rate.backoffMs-5);
   }
   function blockOnStackError(e){if(!isStackError(e))return false;S.stackBlocked=true;W.__KVPV_COMPANION_STACK_BLOCKED=true;S.reason='native_stack_guard';S.lastError=String(e?.message??e);if(S.timer!==null){(__getKVPV4()?.timers?.clearInterval??W.clearInterval)(S.timer);S.timer=null;}return true;}
 
@@ -287,7 +317,7 @@ __esmLocal16=dispatchNativeCompanions;
 __esmLocal17=dispatchRoad;
 
   function follow(key,type,role,target){
-    let selector=null,onlyCommonRestore=null,rttRestore=null;
+    let selector=null,onlyCommonRestore=null,rttRestore=null,forcedPreview=false;
     try{
 
     const context=key==='ride'?prop(role,'rideContext'):(key==='mansion'?prop(role,'mansionContext'):prop(role,key+'Context'));
@@ -299,7 +329,7 @@ __esmLocal17=dispatchRoad;
 
     if(typeof combat?.combat!=='function'||typeof combat?.setTarget!=='function'||typeof selector?.selectSkill!=='function'){S.reason='waiting_native_components';return;}
 
-    if(combat._jh?.isPlaying===true||typeof combat.isCooldown!=='function'||combat.isCooldown()!==false){S.reason='native_companion_cooldown';return;}
+    if(combat._jh?.isPlaying===true||(!S.continuous&&(typeof combat.isCooldown!=='function'||combat.isCooldown()!==false))){S.reason='native_companion_cooldown';return;}
 
     if(W.KVPV?.core?.scene?.combat?.claim?.('50-companion-combat',10,'companion')!==true){S.reason='combat_dispatch_wait';return;}
 
@@ -315,7 +345,8 @@ __esmLocal17=dispatchRoad;
           rttRestore=selector._rtt;
           selector._rtt=[own.row,...(rttRestore??[]).filter(row=>row!==own.row)];
           selector.onlyCommon=false;onlyCommonRestore=true;
-          preview={id:own.id,boundary:false,waitMs:null,forced:false};
+          forcedPreview=true;
+          preview={id:own.id,boundary:false,waitMs:null,forced:true};
         }catch(e){
           if(rttRestore!==null&&selector)selector._rtt=rttRestore;
           rttRestore=null;S.lastError=String(e?.message??e);
@@ -330,10 +361,27 @@ __esmLocal17=dispatchRoad;
         if(rttRestore===null)rttRestore=selector._rtt;
         selector._rtt=[own.row,...(rttRestore??[]).filter(row=>row!==own.row)];
         if(selector.onlyCommon===true){selector.onlyCommon=false;onlyCommonRestore=true;}
-        preview={id:own.id,boundary:false,waitMs:null,forced:false};
+        forcedPreview=true;
+        preview={id:own.id,boundary:false,waitMs:null,forced:true};
       }catch(e){
         if(rttRestore!==null&&selector)selector._rtt=rttRestore;
         rttRestore=null;S.lastError=String(e?.message??e);
+      }
+    }
+    // Continuous mode: any other companion row is cloned to ready as well.
+    if(S.continuous&&!forcedPreview&&selector){
+      const own=rotateGenericSkill(selector);
+      if(own){
+        try{
+          if(rttRestore===null)rttRestore=selector._rtt;
+          selector._rtt=[own.row,...(rttRestore??[]).filter(row=>row!==own.row)];
+          if(selector.onlyCommon===true){selector.onlyCommon=false;onlyCommonRestore=true;}
+          forcedPreview=true;
+          preview={id:own.id,boundary:false,waitMs:null,forced:true};
+        }catch(e){
+          if(rttRestore!==null&&selector)selector._rtt=rttRestore;
+          rttRestore=null;S.lastError=String(e?.message??e);
+        }
       }
     }
     if(preview?.boundary){S.reason='native_selection_boundary';return;}
@@ -363,11 +411,16 @@ __esmLocal17=dispatchRoad;
       S.reason='combat_context_changed';return;
     }
     const selected=Number(selector.selectSkill());
-    if(onlyCommonRestore===true){
+    if(preview?.forced===true){
+      if(selected!==preview.id){S.reason='native_selection_changed';return;}
+    }else if(onlyCommonRestore===true){
       if(!PHUCOA_SKILL_IDS.has(selected)&&!RIDE_SKILL_IDS.has(selected)){S.reason='native_selection_changed';return;}
     }else if(selected!==preview.id){S.reason='native_selection_changed';return;}
-    try{if(typeof combat?.combat==='function')combat.combat(selected,0,targetKind);}
+    if(S.continuous&&!rateAllow()){S.reason='safe_rate_wait';return;}
+    let castResult;
+    try{if(typeof combat?.combat==='function')castResult=combat.combat(selected,0,targetKind);}
     catch(e){if(blockOnStackError(e))return;throw e;}
+    rateObserve(castResult);
 
       if(key==='mansion')S.mansionAttempts++;S.attempts++;S.lastSkill=selected;S.lastTarget=identity(destination);
 
@@ -381,14 +434,12 @@ __esmLocal17=dispatchRoad;
   }
 __esmLocal18=follow;
 
-  // One claim can admit a short bounded burst. Native cooldown/animation and
-  // the selector still decide each individual cast, so a blocked follow ends
-  // the burst immediately instead of spinning.
+  // One claim can admit a short bounded burst. Animation, target, claim and
+  // the global send budget still decide each cast, so a blocked follow ends
+  // the burst immediately instead of spinning into the server.
   function followBurst(key,type,role,target){
     const configured=Math.max(1,Math.min(4,Math.floor(Number(tempo.castsPerPoll)||1)));
-    // Linh Thú basics already dominate the native lane; the bounded burst is
-    // for Tiên Kỹ Phúc Oa and Ngự Thú, where forced rows can be ready back to back.
-    const limit=(key==='fuwa'||key==='ride')?configured:1;
+    const limit=(S.continuous||key==='fuwa'||key==='ride')?configured:1;
     let casts=0;
     for(let index=0;index<limit;index++){
       const before=S.attempts;
@@ -436,6 +487,11 @@ __esmLocal20=sync;
 
   function configure(config={}){if(!config||typeof config!=='object'||Array.isArray(config))throw Error('Combat companion config must be an object');for(const key of ['pet','fuwa','ride','cloak'])if(config[key]!==undefined){if(typeof config[key]!=='boolean')throw Error('Combat companion '+key+' must be boolean');S.sources[key]=config[key];}
     if(config.farSupport!==undefined){if(typeof config.farSupport!=='boolean')throw Error('Combat companion farSupport must be boolean');S.farSupport=config.farSupport;}
+    if(config.continuous!==undefined){if(typeof config.continuous!=='boolean')throw Error('Combat companion continuous must be boolean');S.continuous=config.continuous;}
+    if(config.rate!==undefined){const r=config.rate;if(!r||typeof r!=='object'||Array.isArray(r))throw Error('Combat companion rate must be an object');
+      if(r.maxPerSec!==undefined&&(!Number.isSafeInteger(r.maxPerSec)||r.maxPerSec<1||r.maxPerSec>60))throw Error('Combat companion rate.maxPerSec must be 1..60');
+      if(r.minGapMs!==undefined&&(!Number.isSafeInteger(r.minGapMs)||r.minGapMs<0||r.minGapMs>2000))throw Error('Combat companion rate.minGapMs must be 0..2000');
+      Object.assign(rate,r);rate.windowStart=Date.now();rate.windowCount=0;}
     if(config.tempo!==undefined){const t=config.tempo;if(!t||typeof t!=='object'||Array.isArray(t))throw Error('Combat companion tempo must be an object');
       for(const key of ['scanMs','readyWindowMs'])if(t[key]!==undefined&&(!Number.isSafeInteger(t[key])||t[key]<1||t[key]>200))throw Error('Combat companion tempo.'+key+' must be 1..200');
       if(t.castsPerPoll!==undefined&&(!Number.isSafeInteger(t.castsPerPoll)||t.castsPerPoll<1||t.castsPerPoll>4))throw Error('Combat companion tempo.castsPerPoll must be 1..4');
@@ -444,7 +500,7 @@ __esmLocal20=sync;
     return status();}
   function status(){const combat=component(S.ride,'_Het'),selector=component(S.ride,'_Eet');return {
 
-    sources:{...S.sources},coverage:'global_verified_monster_target',farSupport:S.farSupport!==false,farSupportSkips:S.farSupportSkips,lastFarSupport:S.lastFarSupport,nativeStackGuard:S.stackBlocked,mansionAttempts:S.mansionAttempts,rideFollow:settings().rideFollow!==false,mansionFollow:settings().mansionFollow===true,mansionPresent:!!S.mansion,mansionNativeRangeGate:true,enabled:S.enabled,mode:'pet_fuwa_ride_mansion_native_basic_and_skills',reason:S.reason,lastError:S.lastError,tempo:{...tempo},scanMs:tempo.scanMs,pollIntervalMs:S.timerMs,clientSkillCooldownMs:null,nativeAutoAttempts:S.nativeAutoAttempts,perCompanion:{...S.perCompanion},lastCompanion:S.lastCompanion,phucOaCursor:S.phucOaCursor,phucOaForceCooldown:PHUCOA_FORCE_COOLDOWN,thanThuCursor:S.thanThuCursor,rideSkillCursor:S.thanThuCursor,rideSkillOrder:[...RIDE_SKILL_ORDER],mountIllusionSkillIds:[...MOUNT_ILLUSION_SKILL_ORDER],rideForceCooldown:RIDE_FORCE_COOLDOWN,
+    sources:{...S.sources},coverage:'global_verified_monster_target',farSupport:S.farSupport!==false,farSupportSkips:S.farSupportSkips,lastFarSupport:S.lastFarSupport,nativeStackGuard:S.stackBlocked,mansionAttempts:S.mansionAttempts,rideFollow:settings().rideFollow!==false,mansionFollow:settings().mansionFollow===true,mansionPresent:!!S.mansion,mansionNativeRangeGate:true,enabled:S.enabled,mode:'pet_fuwa_ride_mansion_native_basic_and_skills',reason:S.reason,lastError:S.lastError,tempo:{...tempo},scanMs:tempo.scanMs,pollIntervalMs:S.timerMs,clientSkillCooldownMs:null,nativeAutoAttempts:S.nativeAutoAttempts,perCompanion:{...S.perCompanion},lastCompanion:S.lastCompanion,continuous:S.continuous,companionCursor:S.companionCursor,castRate:{...rate},nativeCooldownGate:S.continuous!==true,phucOaCursor:S.phucOaCursor,phucOaForceCooldown:PHUCOA_FORCE_COOLDOWN,thanThuCursor:S.thanThuCursor,rideSkillCursor:S.thanThuCursor,rideSkillOrder:[...RIDE_SKILL_ORDER],mountIllusionSkillIds:[...MOUNT_ILLUSION_SKILL_ORDER],rideForceCooldown:RIDE_FORCE_COOLDOWN,
 
     attempts:S.attempts,nativeCastSignals:S.nativeCastSignals,lastSkill:S.lastSkill,lastTarget:S.lastTarget,
 

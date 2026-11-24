@@ -63,6 +63,9 @@ test('companion fallback scan tightens near native skill readiness', () => {
     assert.throws(() => combat.configure({ tempo: { scanMs: 0 } }), /tempo.scanMs/);
     assert.throws(() => combat.configure({ tempo: { castsPerPoll: 0 } }), /tempo.castsPerPoll/);
     assert.throws(() => combat.configure({ tempo: { castsPerPoll: 5 } }), /tempo.castsPerPoll/);
+    assert.throws(() => combat.configure({ continuous: 'yes' }), /continuous must be boolean/);
+    assert.throws(() => combat.configure({ rate: { maxPerSec: 0 } }), /rate.maxPerSec/);
+    assert.throws(() => combat.configure({ rate: { minGapMs: -1 } }), /rate.minGapMs/);
     combat.stop();
   } finally {
     for (const [key, descriptor] of previous) {
@@ -80,7 +83,7 @@ test('companion source flags and global verified target scope are exposed', () =
   assert.ok(source.includes("['pet',2,S.sources.pet!==false]"));
   assert.ok(source.includes('sync,status,stop,configure'));
   assert.ok(!source.includes('__getKVPV2()?.eligible?.'), 'companion dispatch must not require far-scope eligibility');
-  assert.ok(source.includes("if(typeof combat?.combat==='function')combat.combat(selected,0,targetKind);"), 'companion must cast through native combat without player TH bookkeeping');
+  assert.ok(source.includes("castResult=combat.combat(selected,0,targetKind)"), 'companion must cast through native combat without player TH bookkeeping');
   assert.ok(!source.includes("cast(selected,combat.target,combat,'50-companion-combat'"), 'companion must not call player cast verification');
 
   assert.ok(source.includes("coverage:'global_verified_monster_target'"));
@@ -89,7 +92,10 @@ test('companion source flags and global verified target scope are exposed', () =
   assert.ok(source.includes('const tempo={scanMs:3,readyWindowMs:24,boostFactor:0.35,castsPerPoll:2}'), 'companion tempo must default to fast bounded-burst polling');
   assert.ok(source.includes('S.farSupportSkips++'), 'far-support casts must be counted when native range is bypassed');
   assert.ok(source.includes('function followBurst(key,type,role,target)'), 'companion dispatch must use a bounded burst');
-  assert.ok(source.includes("const limit=(key==='fuwa'||key==='ride')?configured:1"), 'burst must stay limited to Tiên Kỹ Phúc Oa and Ngự Thú');
+  assert.ok(source.includes("const limit=(S.continuous||key==='fuwa'||key==='ride')?configured:1"), 'burst must include every companion in continuous mode');
+  assert.ok(source.includes('function rateAllow()'), 'continuous mode must use a global send budget');
+  assert.ok(source.includes("S.reason='safe_rate_wait'"), 'rate-limited casts must expose a readable reason');
+  assert.ok(source.includes('rateObserve(castResult)'), 'native false results must feed back into backoff');
   assert.ok(source.includes('farSupport:S.farSupport!==false'), 'far-support policy must be visible in status');
   assert.ok(source.includes('function isStackError(e)'), 'native RangeError must be isolated');
   assert.ok(source.includes("S.reason='native_stack_guard'"), 'stack guard must expose a readable reason');
@@ -161,6 +167,7 @@ test('companions cast at long range on a verified monster target outside far sco
   try {
     initialize();
     const combat = window.KVPV_COMPANION_COMBAT;
+    combat.configure({ tempo: { castsPerPoll: 1 }, rate: { minGapMs: 0, maxPerSec: 60 } });
     combat.sync(false);
     assert.equal(casts, 1, 'pet must cast once on the verified monster even when far-scope rejects the map');
     assert.equal(combat.status().perCompanion.pet, 1);
@@ -173,6 +180,98 @@ test('companions cast at long range on a verified monster target outside far sco
     const attemptsAfterGuard = combat.status().attempts;
     combat.sync(false);
     assert.equal(combat.status().attempts, attemptsAfterGuard, 'blocked companion must not retry after stack overflow');
+    combat.stop();
+  } finally {
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  }
+});
+
+test('continuous mode bypasses client cooldown but keeps animation and send budget', () => {
+  const keys = ['window', 'KVPV_V1', 'KVPV_FAR_SCOPE', 'KVPV_COMPANION_COMBAT'];
+  const previous = new Map(keys.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  let casts = 0;
+  const target = {
+    property: { get: key => key === 'type' ? 1 : key === 'hp' ? [120, 120] : key === 'id' ? 'mob' : null }
+  };
+  const skillCfg = []; skillCfg[15] = 1;
+  const selector = {
+    _rtt: [[8001, Date.now() + 60_000]],
+    _wet: [],
+    _Tet: -1,
+    selectSkill: () => 8001,
+    property: { get: key => key === 'type' ? 2 : key === 'exterior' ? [0, 0, 0, 0, 0, 0] : null }
+  };
+  const petCombat = {
+    target: null,
+    _jh: null,
+    setTarget(value) { this.target = value; },
+    isValidTarget: () => true,
+    isValidRange: () => true,
+    isCooldown: () => true,
+    combat() { casts++; return true; }
+  };
+  const pet = {
+    property: { get: key => key === 'type' ? 2 : key === 'id' ? 'pet' : null },
+    getComponent: type => type === 'skill' ? selector : type === 'combat' ? petCombat : null,
+    on() {}, off() {}
+  };
+  const master = { target, isValidTarget: () => true, property: { get: () => null } };
+  const role = {
+    property: { get: key => key === 'type' ? 4 : key === 'petContext' ? pet : key === 'id' ? 'player' : null },
+    getComponent: () => master,
+    on() {}, off() {}
+  };
+  const window = {
+    __KVPV_OWN_ACTOR_ID: '12345',
+    _Ba: {
+      _rJ: { _O$: { ins: { actorId: '12345', isDead: false } } },
+      _Jtt: { _ant: { ins: { getCfgById: () => skillCfg } } }
+    },
+    _C: { _Ba: { instance: { getRole: () => role } } },
+    _d: { _Yct: { _Eet: 'skill', _Het: 'combat' } },
+    _ft: { _po: { ins: { getCfgById: () => [] } } },
+    KVPV: { core: { scene: { combat: { claim: () => true } } } },
+    setInterval: () => ({}),
+    clearInterval() {}
+  };
+  Object.defineProperties(globalThis, {
+    window: { configurable: true, writable: true, value: window },
+    KVPV_V1: { configurable: true, writable: true, value: { scopeProfile: () => ({}), timers: {
+      setInterval: window.setInterval.bind(window), clearInterval: window.clearInterval.bind(window)
+    } } },
+    KVPV_FAR_SCOPE: { configurable: true, writable: true, value: { status: () => ({ inside: false, kind: 'OUTSIDE' }) } },
+    KVPV_COMPANION_COMBAT: { configurable: true, writable: true, value: null }
+  });
+
+  try {
+    initialize();
+    const combat = window.KVPV_COMPANION_COMBAT;
+    combat.configure({ tempo: { castsPerPoll: 1 }, rate: { minGapMs: 0, maxPerSec: 60 } });
+    assert.equal(combat.status().continuous, true);
+    assert.equal(combat.status().nativeCooldownGate, false);
+    combat.sync(false);
+    assert.equal(casts, 1, 'isCooldown()=true must not block in continuous mode');
+
+    petCombat._jh = { isPlaying: true };
+    combat.sync(false);
+    assert.equal(casts, 1, 'native animation gate must stay active');
+    petCombat._jh = null;
+
+    combat.configure({ continuous: false });
+    combat.sync(false);
+    assert.equal(casts, 1, 'opt-out restores the native cooldown gate');
+
+    combat.configure({ continuous: true, rate: { minGapMs: 1000, maxPerSec: 60 } });
+    combat.sync(false);
+    assert.equal(casts, 1, 'global send budget must block the next cast');
+
+    combat.configure({ tempo: { castsPerPoll: 1 }, rate: { minGapMs: 0, maxPerSec: 60 } });
+    petCombat.combat = () => false;
+    combat.sync(false);
+    assert.ok(combat.status().castRate.backoffMs > 0, 'native false must increase backoff');
     combat.stop();
   } finally {
     for (const [key, descriptor] of previous) {
@@ -259,7 +358,7 @@ test('Phúc Oa rotates Tiên Kỹ skills with forced cooldown under onlyCommon',
   try {
     initialize();
     const combat = window.KVPV_COMPANION_COMBAT;
-    combat.configure({ tempo: { castsPerPoll: 1 } });
+    combat.configure({ tempo: { castsPerPoll: 1 }, rate: { minGapMs: 0, maxPerSec: 60 } });
     combat.sync(false);
     assert.equal(fuwaCombat.lastSkill, 5611, 'first cast starts the rotation at 5611');
     combat.sync(false);
@@ -364,7 +463,7 @@ test('Ngự Thú rotation forces 7701..7712 and 5420..5422', () => {
   try {
     initialize();
     const combat = window.KVPV_COMPANION_COMBAT;
-    combat.configure({ tempo: { castsPerPoll: 1 } });
+    combat.configure({ tempo: { castsPerPoll: 1 }, rate: { minGapMs: 0, maxPerSec: 60 } });
     const expected = [7701, 7702, 7703, 7704, 7705, 7706, 7707, 7708, 7709, 7710, 7711, 7712, 5420, 5421, 5422];
     for (const [index, id] of expected.entries()) {
       combat.sync(false);
@@ -459,6 +558,7 @@ test('Phúc Oa and Linh Thú keep support casts when the native client says out 
   try {
     initialize();
     const combat = window.KVPV_COMPANION_COMBAT;
+    combat.configure({ continuous: false });
     assert.equal(combat.status().farSupport, true);
     combat.sync(false);
     assert.equal(casts, 1, 'verified monster target must receive support fire at the 310 ring');
