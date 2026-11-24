@@ -4,7 +4,7 @@
  * approachNormalMap đi tới điểm trên vòng 310, không chạy tới chân quái. |d-310|<=5 hoặc d<1 thì trả false để nhánh cast chạy.
  * Đã ở trong vòng mà mover còn chạy thì stop, rồi khi đã đứng và đủ 800 ms thì bước ra 310.
  * Cast gọi combat.combat(id) rồi KVPV_GAP_SKILL_RETREAT. Hook _f7t chỉ gọi sweep khi isValidRange. selectSkill của tick bị thay bằng KVPV_MAP_SKILL_SWEEP khi ở ngoài và trong tầm.
- * castGap theo KVPV_ASK_GAP_MS (mặc định 10 ms). Khối cưỡng bức cooldown và animation giữ nguyên dạng false && để không bao giờ chạy.
+ * castGap theo KVPV_ASK_GAP_MS (mặc định 8 ms). Khối cưỡng bức cooldown và animation giữ nguyên dạng false && để không bao giờ chạy.
  * Skill nhảy 8006 có trong combo; sau khi nhảy thật, không hỏi skill mới cho đến khi đứng lại trên vòng 310.
  */
 import {getKVPV_ACCOUNT_POLICY as __getKVPV0,getKVPV_BASIC10 as __getKVPV1,getKVPV_BEAST_ISLAND as __getKVPV2,getKVPV_BOSS_TEAM as __getKVPV3,getKVPV_DAILY as __getKVPV4,getKVPV_EIGHT_CHEST as __getKVPV5,getKVPV_EVENT_PRIORITY as __getKVPV6,getKVPV_FAR_SCOPE as __getKVPV7,getKVPV_PEAK_CHEST as __getKVPV8,getKVPV_ROAD_CADENCE as __getKVPV9,getKVPV_TERRITORY_LOOT as __getKVPV10,getKVPV_TH300 as __getKVPV11,getKVPV_TQ_SCOPE as __getKVPV12,getKVPV_TRANSFORM10 as __getKVPV13,getKVPV_V1 as __getKVPV14} from '../api.mjs';
@@ -230,7 +230,7 @@ export function initialize(){
   const road=__captureESMFunction((__esmLocal10=(()=>sceneType()===41&&W._Ba?._cm?._q3t?.ins?.getHasTeamByType?.(1)===true)),"road");
 
   const roadForce=__captureESMFunction((__esmLocal11=(()=>road()&&skillPriority==='basic_force_default'&&__getKVPV9()?.enabled===true&&__getKVPV9()?.combatMode!=='basic8001')),"roadForce");
-  const castGap=__captureESMFunction((__esmLocal12=(()=>{const n=Number(W.KVPV_ASK_GAP_MS??10);return Number.isFinite(n)&&n>=1&&n<=1000?n:10;})),"castGap");
+  const castGap=__captureESMFunction((__esmLocal12=(()=>{const n=Number(W.KVPV_ASK_GAP_MS??8);return Number.isFinite(n)&&n>=1&&n<=1000?n:8;})),"castGap");
   // Poll faster only for an actionable target, never multiply native cast calls.
   // Never poll faster than the shared ask gate: rapidPoll used to run 1-4ms
   // while castGap() blocked every send, burning wakeups for nothing.

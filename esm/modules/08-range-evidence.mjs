@@ -1,7 +1,7 @@
 /* ===== KVPV SRC =====
  * Một bộ skill chung cho PvE. KVPV_MAP_SKILL_SWEEP và KVPV_MAP_SKILL_SWEEP_COMMIT.
  * Skill thường 8001-8005, thêm skill nhảy 8006 và tuyệt học 1001-1008. Ba lần hỏi thường rồi một lần hỏi tuyệt học.
- * Hỏi lại theo KVPV_ASK_GAP_MS (mặc định 10 ms) qua KVPV_PLAYER_ASK_AT. Có thể đặt lại 100 ms trong console nếu mạng không theo kịp.
+ * Hỏi lại theo KVPV_ASK_GAP_MS (mặc định 8 ms) qua KVPV_PLAYER_ASK_AT. Có thể đặt lại 100 ms trong console nếu mạng không theo kịp.
  * _f7t phải gọi với selector làm this, qua pick.call hoặc guardedNative. guardedNative đóng dấu đồng hồ trước khi gọi gốc, kể cả pick bị từ chối, để không hỏi lại mỗi 16 ms.
  * Truyền bản sao hàng [id,0,0] để timestamp hồi chiêu thật không bị viết lại. Tuyệt học không chờ combat.isCooldown().
  * Bỏ qua skill loại 2 và 3 vì combat() gốc mở panel. Skill nhảy 8006 được đưa vào combo; sau cast phải lùi về vòng 310.
@@ -757,7 +757,7 @@ export function initialize(){
   // again (idempotent); tqFive.active() still gates the five-basics profile to
   // the three tower scopes, so other maps keep their native range/owner gates.
   const CFG={min:300,max:312,goal:302,tolerance:5,scanMs:1,basicOnly:false,basicAnimationSpeed:99,tqBasicVisualSpeed:1,tqTuyetHocVisualSpeed:99,clientPaceMs:null,afterTHWaitMs:0,moveWaitMs:150,castTtlMs:3500,minCastConfirmations:2,paceMs:75};
-  const askGap=()=>{const n=Number(W.KVPV_ASK_GAP_MS??10);return Number.isFinite(n)&&n>=1&&n<=1000?n:10;};
+  const askGap=()=>{const n=Number(W.KVPV_ASK_GAP_MS??8);return Number.isFinite(n)&&n>=1&&n<=1000?n:8;};
   // Scanning faster than the shared ask gate only burns wakeups: the sweep
   // cannot ask again before askGap() anyway. Keep the configured scanMs as a
   // floor for compatibility but never schedule below the current ask gap, so

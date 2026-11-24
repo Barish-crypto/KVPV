@@ -42,30 +42,30 @@ function installGlobals() {
   return w;
 }
 
-test('shared ask gap defaults to 10ms and remains user-configurable', () => {
+test('shared ask gap defaults to 8ms and remains user-configurable', () => {
   const w = installGlobals();
   initPacing();
   const pacing = w.KVPV_SKILL_PACING.create();
-  assert.equal(w.KVPV_ASK_GAP_MS, 10);
-  assert.equal(pacing.status().askGapMs, 10);
+  assert.equal(w.KVPV_ASK_GAP_MS, 8);
+  assert.equal(pacing.status().askGapMs, 8);
   w.KVPV_ASK_GAP_MS = 100;
   assert.equal(pacing.status().askGapMs, 100, 'console override must be visible in status');
-  w.KVPV_ASK_GAP_MS = 10;
+  w.KVPV_ASK_GAP_MS = 8;
 });
 
-test('TH300 sweep and combo status report the 10ms ask gap with a 10ms scan', () => {
+test('TH300 sweep and combo status report the 8ms ask gap with an 8ms scan', () => {
   const w = installGlobals();
   initPacing();
   initRange();
   assert.equal(typeof w.KVPV_TH300?.start, 'function', 'TH300 API must install after initialize');
   assert.equal(typeof w.KVPV_TH300?.status, 'function', 'TH300 status must install after initialize');
-  assert.equal(w.KVPV_COMBO_POLICY.status().askGapMs, 10);
+  assert.equal(w.KVPV_COMBO_POLICY.status().askGapMs, 8);
   const source = read('esm/modules/08-range-evidence.mjs');
   assert.match(source, /scanMs:1,/);
   assert.match(source, /basicAnimationSpeed:99/);
   assert.match(source, /const mixed=\{enabled:true/);
   assert.match(source, /tqFive\?\.setTuyetHoc\?\.\(true\)/);
-  assert.match(source, /const askGap=\(\)=>\{const n=Number\(W\.KVPV_ASK_GAP_MS\?\?10\)/);
+  assert.match(source, /const askGap=\(\)=>\{const n=Number\(W\.KVPV_ASK_GAP_MS\?\?8\)/);
   assert.match(source, /<askGap\(\)/);
   assert.match(source, /const effectiveScanMs=\(\)=>Math\.max\(Number\(CFG\.scanMs\)\|\|1,askGap\(\)\)/);
   assert.doesNotMatch(source, /KVPV_PLAYER_ASK_AT\?\?-Infinity\)<100/);
@@ -91,7 +91,7 @@ test('every canonical ask gate uses the shared gap, not a hardcoded 100ms', () =
   assert.match(engine, /timerMs:10/);
   assert.match(engine, /return fastPollReasons\.has\(S\.reason\)\?4:targetPollReasons\.has\(S\.reason\)\?4:10/);
   const outside = read('esm/modules/12-basic-outside.mjs');
-  assert.match(outside, /castGap=__captureESMFunction\(\(__esmLocal12=\(\(\)=>\{const n=Number\(W\.KVPV_ASK_GAP_MS\?\?10\)/);
+  assert.match(outside, /castGap=__captureESMFunction\(\(__esmLocal12=\(\(\)=>\{const n=Number\(W\.KVPV_ASK_GAP_MS\?\?8\)/);
   assert.ok(outside.includes('Math.max(requested,castGap())'), 'outside poll must not outrun the ask gate');
   assert.match(read('esm/modules/08-range-evidence.mjs'), /W\.KVPV_TH300_RUNNING=true/, 'TH300 must publish a cheap running flag');
   assert.ok(read('esm/modules/84-basic310-universal.mjs').includes('KVPV_TH300_RUNNING'), '84 must yield without building status');
@@ -126,8 +126,8 @@ test('adaptive pacing is capped so our own throttle never beats native cooldown'
   // 40 unconfirmed batches: the old pacer climbed to 500ms and stayed there,
   // which starved casts far below the native cooldown rate.
   for (let i = 0; i < 40 * 8; i++) pacer.observe(false, true);
-  assert.equal(pacer.pace(), 75, 'client pace ceiling stays at 75ms');
-  assert.equal(pacer.status().maxMs, 75);
+  assert.equal(pacer.pace(), 50, 'client pace ceiling stays at 50ms');
+  assert.equal(pacer.status().maxMs, 50);
   for (let i = 0; i < 40 * 8; i++) pacer.observe(true, true);
   assert.equal(pacer.pace(), 1, 'confirmed hits still pull the pace back down');
   const tuned = pacer.configure({ maxMs: 25 });

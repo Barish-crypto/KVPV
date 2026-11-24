@@ -1,7 +1,7 @@
 /* ===== KVPV SRC =====
  * Giữ nhịp hỏi skill để không hỏi dồn đến mức ngắt kết nối.
  * Nhịp dựa trên các phát đánh trúng đã quan sát xong, không dựa trên số lần gửi.
- * Người chơi PvE dùng sàn hỏi chung `KVPV_ASK_GAP_MS`, mặc định 10 ms. Có thể đổi trong console (ví dụ `window.KVPV_ASK_GAP_MS=100` để lui lại bản cũ). File nhịp này không bỏ qua hồi của Linh Thú, Phúc Oa, Phi Phong, Ngự Thú.
+ * Người chơi PvE dùng sàn hỏi chung `KVPV_ASK_GAP_MS`, mặc định 8 ms. Có thể đổi trong console (ví dụ `window.KVPV_ASK_GAP_MS=100` để lui lại bản cũ). File nhịp này không bỏ qua hồi của Linh Thú, Phúc Oa, Phi Phong, Ngự Thú.
  */
 import {getKVPV_SKILL_PACING as __getKVPV0} from '../api.mjs';
 export function call_KVPV_SKILL_PACING_create(...args){const target=globalThis["KVPV_SKILL_PACING"];const fn=globalThis["KVPV_SKILL_PACING"]?.["create"];if(typeof fn!=='function')throw Error("KVPV_SKILL_PACING.create is not available");return Reflect.apply(fn,target,args);}
@@ -39,7 +39,7 @@ export function initialize(){
 
 /* Bounded pacing based on completed direct-hit observations, not send counts. */
 
-window.KVPV_ASK_GAP_MS=10;
+window.KVPV_ASK_GAP_MS=8;
 const FAR_RING_SCOPES=Object.freeze(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
 // All three far-ring scopes stand still and keep casting; the 310 back-off
 // still applies if a controller drags the actor inside the ring.
@@ -587,8 +587,8 @@ __esmLocal1=__captureESMMethod(this,"create","init");
     // Our own throttle must never become the bottleneck. The adaptive pacer used
     // to climb all the way to 500ms after a few unconfirmed casts (a death
     // spiral: fewer casts -> fewer confirmations -> slower pace). Native
-    // cooldown is the real gate, so the client pace ceiling stays at 75ms.
-    let ceiling=steps.indexOf(75);
+    // cooldown is the real gate, so the client pace ceiling is kept low at 50ms.
+    let ceiling=steps.indexOf(50);
 
     return Object.freeze({
 
@@ -632,7 +632,7 @@ return this.status();},
 
       lastAction:__captureESMFunction((__esmLocal4b=(()=>lastAction)),"lastAction"),
 
-      status:__captureESMFunction((__esmLocal5=(()=>({enabled:true,context,paceMs:pace,askGapMs:Number(window.KVPV_ASK_GAP_MS??10),minMs:1,maxMs:steps[ceiling],batchSize:8,pendingSamples:batch.length,
+      status:__captureESMFunction((__esmLocal5=(()=>({enabled:true,context,paceMs:pace,askGapMs:Number(window.KVPV_ASK_GAP_MS??8),minMs:1,maxMs:steps[ceiling],batchSize:8,pendingSamples:batch.length,
 
         acceptedSamples:accepted,ignoredSamples:ignored,changes,lastAction,
 
