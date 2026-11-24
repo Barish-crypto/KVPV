@@ -94,7 +94,8 @@ export function initialize(){
   // it with a conservative global send budget. Server cooldown stays authoritative;
   // exceeding this budget is what produced the disconnect. The per-second window
   // is shared, but minGapMs is per companion: one pet cast must not delay fuwa/ride.
-  const rate={windowStart:0,windowCount:0,lastAt:0,maxPerSec:16,minGapMs:45,backoffMs:0,lanes:{pet:0,fuwa:0,ride:0,mansion:0,other:0}};
+  const rate={windowStart:0,windowCount:0,lastAt:0,maxPerSec:16,minGapMs:45,backoffMs:0,
+    rideMaxPerSec:8,rideMinGapMs:15,lanes:{pet:0,fuwa:0,ride:0,mansion:0,other:0},laneCounts:{pet:0,fuwa:0,ride:0,mansion:0,other:0}};
   // Separate from the cast budget: moving a companion is a native path request,
   // not a skill send. Keep it sparse so it cannot restart pathfinding every scan.
   const approach={enabled:true,distance:240,castDistance:90,stopDistance:30,minGapMs:700};
@@ -236,14 +237,21 @@ export function initialize(){
   }
   function rateAllow(key,burst=false){
     const now=Date.now();
-    if(now-rate.windowStart>=1000){rate.windowStart=now;rate.windowCount=0;}
+    if(now-rate.windowStart>=1000){
+      rate.windowStart=now;rate.windowCount=0;
+      for(const lane of ['pet','fuwa','ride','mansion','other'])rate.laneCounts[lane]=0;
+    }
     if(rate.windowCount>=rate.maxPerSec)return false;
     if(!rate.lanes||typeof rate.lanes!=='object'||Array.isArray(rate.lanes))rate.lanes={pet:0,fuwa:0,ride:0,mansion:0,other:0};
+    if(!rate.laneCounts||typeof rate.laneCounts!=='object'||Array.isArray(rate.laneCounts))rate.laneCounts={pet:0,fuwa:0,ride:0,mansion:0,other:0};
     const lane=Object.prototype.hasOwnProperty.call(rate.lanes,key)?key:'other';
-    const jitter=!burst&&rate.minGapMs>0?(S.attempts*7)%9:0;
-    const gap=(burst?0:rate.minGapMs)+rate.backoffMs+jitter;
+    const rideCap=Math.max(0,Math.min(rate.maxPerSec,Number(rate.rideMaxPerSec)||0));
+    if(lane==='ride'&&rideCap>0&&(Number(rate.laneCounts.ride)||0)>=rideCap)return false;
+    const baseGap=lane==='ride'?Number(rate.rideMinGapMs)||0:rate.minGapMs;
+    const jitter=!burst&&baseGap>0?(S.attempts*7)%9:0;
+    const gap=(burst?0:baseGap)+rate.backoffMs+jitter;
     if(now-(Number(rate.lanes[lane])||0)<gap)return false;
-    rate.lanes[lane]=now;rate.lastAt=now;rate.windowCount++;
+    rate.lanes[lane]=now;rate.lastAt=now;rate.windowCount++;rate.laneCounts[lane]=(Number(rate.laneCounts[lane])||0)+1;
     return true;
   }
   function rateObserve(result){
@@ -570,7 +578,10 @@ __esmLocal20=sync;
     if(config.rate!==undefined){const r=config.rate;if(!r||typeof r!=='object'||Array.isArray(r))throw Error('Combat companion rate must be an object');
       if(r.maxPerSec!==undefined&&(!Number.isSafeInteger(r.maxPerSec)||r.maxPerSec<1||r.maxPerSec>60))throw Error('Combat companion rate.maxPerSec must be 1..60');
       if(r.minGapMs!==undefined&&(!Number.isSafeInteger(r.minGapMs)||r.minGapMs<0||r.minGapMs>2000))throw Error('Combat companion rate.minGapMs must be 0..2000');
-      Object.assign(rate,r);rate.windowStart=Date.now();rate.windowCount=0;}
+      if(r.rideMaxPerSec!==undefined&&(!Number.isSafeInteger(r.rideMaxPerSec)||r.rideMaxPerSec<0||r.rideMaxPerSec>60))throw Error('Combat companion rate.rideMaxPerSec must be 0..60');
+      if(r.rideMinGapMs!==undefined&&(!Number.isSafeInteger(r.rideMinGapMs)||r.rideMinGapMs<0||r.rideMinGapMs>2000))throw Error('Combat companion rate.rideMinGapMs must be 0..2000');
+      Object.assign(rate,r);rate.windowStart=Date.now();rate.windowCount=0;
+      for(const lane of ['pet','fuwa','ride','mansion','other'])rate.laneCounts[lane]=0;}
     if(config.tempo!==undefined){const t=config.tempo;if(!t||typeof t!=='object'||Array.isArray(t))throw Error('Combat companion tempo must be an object');
       for(const key of ['scanMs','readyWindowMs'])if(t[key]!==undefined&&(!Number.isSafeInteger(t[key])||t[key]<1||t[key]>200))throw Error('Combat companion tempo.'+key+' must be 1..200');
       if(t.castsPerPoll!==undefined&&(!Number.isSafeInteger(t.castsPerPoll)||t.castsPerPoll<1||t.castsPerPoll>4))throw Error('Combat companion tempo.castsPerPoll must be 1..4');
@@ -579,7 +590,7 @@ __esmLocal20=sync;
     return status();}
   function status(){const combat=component(S.ride,'_Het'),selector=component(S.ride,'_Eet');return {
 
-    sources:{...S.sources},coverage:'global_verified_monster_target',farSupport:S.farSupport!==false,farSupportAllMaps:S.farSupport!==false,farSupportScopes:[...FAR_SUPPORT_SCOPES],farRingMapsMandatory:true,currentFarRing:farRingScope(),farSupportSkips:S.farSupportSkips,lastFarSupport:S.lastFarSupport,approach:{...approach,farRingHold:false},farRingHoldTarget:'player_ride',approachMoves:{...S.approachMoves},approachReason:{...S.approachReason},lastApproach:S.lastApproach,nativeStackGuard:S.stackBlocked,mansionAttempts:S.mansionAttempts,rideFollow:settings().rideFollow!==false,rideForced:S.sources.ride!==false,mansionFollow:settings().mansionFollow===true,mansionForced:S.sources.mansion!==false,mansionPresent:!!S.mansion,mansionNativeRangeGate:S.farSupport!==true,enabled:S.enabled,mode:'pet_fuwa_ride_mansion_native_basic_and_skills',reason:S.reason,lastError:S.lastError,tempo:{...tempo},scanMs:tempo.scanMs,pollIntervalMs:S.timerMs,clientSkillCooldownMs:null,nativeAutoAttempts:S.nativeAutoAttempts,perCompanion:{...S.perCompanion},lastCompanion:S.lastCompanion,continuous:S.continuous,companionTurn:S.companionTurn,companionCursor:S.companionCursor,castRate:{...rate,lanes:{...rate.lanes}},parallelLanes:true,nativeCooldownGate:S.continuous!==true,phucOaCursor:S.phucOaCursor,phucOaForceCooldown:PHUCOA_FORCE_COOLDOWN,thanThuCursor:S.thanThuCursor,rideSkillCursor:S.thanThuCursor,rideSkillOrder:[...RIDE_SKILL_ORDER],mountBasicSkillIds:[...MOUNT_BASIC_SKILL_ORDER],mountIllusionSkillIds:[...MOUNT_ILLUSION_SKILL_ORDER],rideForceCooldown:RIDE_FORCE_COOLDOWN,
+    sources:{...S.sources},coverage:'global_verified_monster_target',farSupport:S.farSupport!==false,farSupportAllMaps:S.farSupport!==false,farSupportScopes:[...FAR_SUPPORT_SCOPES],farRingMapsMandatory:true,currentFarRing:farRingScope(),farSupportSkips:S.farSupportSkips,lastFarSupport:S.lastFarSupport,approach:{...approach,farRingHold:false},farRingHoldTarget:'player_ride',approachMoves:{...S.approachMoves},approachReason:{...S.approachReason},lastApproach:S.lastApproach,nativeStackGuard:S.stackBlocked,mansionAttempts:S.mansionAttempts,rideFollow:settings().rideFollow!==false,rideForced:S.sources.ride!==false,mansionFollow:settings().mansionFollow===true,mansionForced:S.sources.mansion!==false,mansionPresent:!!S.mansion,mansionNativeRangeGate:S.farSupport!==true,enabled:S.enabled,mode:'pet_fuwa_ride_mansion_native_basic_and_skills',reason:S.reason,lastError:S.lastError,tempo:{...tempo},scanMs:tempo.scanMs,pollIntervalMs:S.timerMs,clientSkillCooldownMs:null,nativeAutoAttempts:S.nativeAutoAttempts,perCompanion:{...S.perCompanion},lastCompanion:S.lastCompanion,continuous:S.continuous,companionTurn:S.companionTurn,companionCursor:S.companionCursor,castRate:{...rate,lanes:{...rate.lanes},laneCounts:{...rate.laneCounts}},parallelLanes:true,nativeCooldownGate:S.continuous!==true,phucOaCursor:S.phucOaCursor,phucOaForceCooldown:PHUCOA_FORCE_COOLDOWN,thanThuCursor:S.thanThuCursor,rideSkillCursor:S.thanThuCursor,rideSkillOrder:[...RIDE_SKILL_ORDER],mountBasicSkillIds:[...MOUNT_BASIC_SKILL_ORDER],mountIllusionSkillIds:[...MOUNT_ILLUSION_SKILL_ORDER],rideForceCooldown:RIDE_FORCE_COOLDOWN,
 
     attempts:S.attempts,nativeCastSignals:S.nativeCastSignals,lastSkill:S.lastSkill,lastTarget:S.lastTarget,
 

@@ -66,6 +66,8 @@ test('companion fallback scan tightens near native skill readiness', () => {
     assert.throws(() => combat.configure({ continuous: 'yes' }), /continuous must be boolean/);
     assert.throws(() => combat.configure({ rate: { maxPerSec: 0 } }), /rate.maxPerSec/);
     assert.throws(() => combat.configure({ rate: { minGapMs: -1 } }), /rate.minGapMs/);
+    assert.throws(() => combat.configure({ rate: { rideMaxPerSec: 61 } }), /rate.rideMaxPerSec/);
+    assert.throws(() => combat.configure({ rate: { rideMinGapMs: -1 } }), /rate.rideMinGapMs/);
     combat.stop();
   } finally {
     for (const [key, descriptor] of previous) {
@@ -109,6 +111,9 @@ test('companion source flags and global verified target scope are exposed', () =
   assert.ok(source.includes('function followBurst(key,type,role,target)'), 'companion dispatch must use a bounded burst');
   assert.ok(source.includes("const limit=(S.continuous||key==='fuwa'||key==='ride')?configured:1"), 'burst must include every companion in continuous mode');
   assert.ok(source.includes('function rateAllow(key,burst=false)'), 'continuous mode must use per-companion lanes under a global send budget');
+  assert.ok(source.includes('rideMaxPerSec:8,rideMinGapMs:15'), 'ride lane must have a bounded experimental budget');
+  assert.ok(source.includes("if(lane==='ride'&&rideCap>0&&(Number(rate.laneCounts.ride)||0)>=rideCap)return false;"), 'ride boost must stay capped per second');
+  assert.ok(source.includes('castRate:{...rate,lanes:{...rate.lanes},laneCounts:{...rate.laneCounts}}'), 'ride lane counts must be visible');
   assert.ok(source.includes('Object.prototype.hasOwnProperty.call(rate.lanes,key)'), 'a companion must not reuse another companion lane');
   assert.ok(source.includes('follow(key,type,role,target,index>0)'), 'a burst must stay on the same lane without consuming another companion gap');
   assert.ok(source.includes('parallelLanes:true'), 'status must expose parallel lane mode');
@@ -185,7 +190,7 @@ test('companions cast at long range on a verified monster target outside far sco
   try {
     initialize();
     const combat = window.KVPV_COMPANION_COMBAT;
-    combat.configure({ tempo: { castsPerPoll: 1 }, rate: { minGapMs: 0, maxPerSec: 60 } });
+    combat.configure({ tempo: { castsPerPoll: 1 }, rate: { minGapMs: 0, maxPerSec: 60, rideMinGapMs: 0 } });
     combat.sync(false);
     assert.equal(casts, 1, 'pet must cast once on the verified monster even when far-scope rejects the map');
     assert.equal(combat.status().perCompanion.pet, 1);
@@ -267,7 +272,7 @@ test('continuous mode bypasses client cooldown but keeps animation and send budg
   try {
     initialize();
     const combat = window.KVPV_COMPANION_COMBAT;
-    combat.configure({ tempo: { castsPerPoll: 1 }, rate: { minGapMs: 0, maxPerSec: 60 } });
+    combat.configure({ tempo: { castsPerPoll: 1 }, rate: { minGapMs: 0, maxPerSec: 60, rideMinGapMs: 0 } });
     assert.equal(combat.status().continuous, true);
     assert.equal(combat.status().nativeCooldownGate, false);
     combat.sync(false);
@@ -286,7 +291,7 @@ test('continuous mode bypasses client cooldown but keeps animation and send budg
     combat.sync(false);
     assert.equal(casts, 1, 'global send budget must block the next cast');
 
-    combat.configure({ tempo: { castsPerPoll: 1 }, rate: { minGapMs: 0, maxPerSec: 60 } });
+    combat.configure({ tempo: { castsPerPoll: 1 }, rate: { minGapMs: 0, maxPerSec: 60, rideMinGapMs: 0 } });
     petCombat.combat = () => false;
     combat.sync(false);
     assert.ok(combat.status().castRate.backoffMs > 0, 'native false must increase backoff');
@@ -386,7 +391,7 @@ test('round-robin scheduling gives Ngự Thú a turn under a shared send budget'
   try {
     initialize();
     const combat = window.KVPV_COMPANION_COMBAT;
-    combat.configure({ tempo: { castsPerPoll: 1 }, rate: { minGapMs: 0, maxPerSec: 1 } });
+    combat.configure({ tempo: { castsPerPoll: 1 }, rate: { minGapMs: 0, maxPerSec: 1, rideMinGapMs: 0 } });
     combat.sync(false);
     assert.equal(combat.status().lastCompanion, 'pet', 'the first turn belongs to the first companion');
     const afterPet = combat.status().attempts;
@@ -487,7 +492,7 @@ test('Phúc Oa rotates Tiên Kỹ skills with forced cooldown under onlyCommon',
   try {
     initialize();
     const combat = window.KVPV_COMPANION_COMBAT;
-    combat.configure({ tempo: { castsPerPoll: 1 }, rate: { minGapMs: 0, maxPerSec: 60 } });
+    combat.configure({ tempo: { castsPerPoll: 1 }, rate: { minGapMs: 0, maxPerSec: 60, rideMinGapMs: 0 } });
     combat.sync(false);
     assert.equal(fuwaCombat.lastSkill, 5611, 'first cast starts the rotation at 5611');
     combat.sync(false);
@@ -592,7 +597,7 @@ test('Ngự Thú rotation forces 25 active mount skills', () => {
   try {
     initialize();
     const combat = window.KVPV_COMPANION_COMBAT;
-    combat.configure({ tempo: { castsPerPoll: 1 }, rate: { minGapMs: 0, maxPerSec: 60 } });
+    combat.configure({ tempo: { castsPerPoll: 1 }, rate: { minGapMs: 0, maxPerSec: 60, rideMinGapMs: 0, rideMaxPerSec: 0 } });
     const expected = [
       7701, 7702, 7703, 7708,
       5406, 5407, 5408, 5409, 5410, 5411, 5418, 5419,
@@ -805,7 +810,7 @@ test('Linh Thú and Phúc Oa move toward a verified boss with the companion nati
     assert.deepEqual(combat.status().approach, { enabled: true, distance: 240, castDistance: 90, stopDistance: 30, minGapMs: 700, farRingHold: false });
     const tuned = combat.configure({
       tempo: { castsPerPoll: 1 },
-      rate: { minGapMs: 0, maxPerSec: 60 },
+      rate: { minGapMs: 0, maxPerSec: 60, rideMinGapMs: 0 },
       approach: { enabled: true, distance: 240, castDistance: 90, stopDistance: 30, minGapMs: 700 }
     });
     assert.deepEqual(tuned.approach, { enabled: true, distance: 240, castDistance: 90, stopDistance: 30, minGapMs: 700, farRingHold: false });
@@ -952,7 +957,7 @@ test('companions cast in parallel lanes inside one sync under the global budget'
     }
 
     const totalAfterParallel = casts.pet.length + casts.fuwa.length + casts.ride.length + casts.mansion.length;
-    combat.configure({ rate: { minGapMs: 0, maxPerSec: 1 } });
+    combat.configure({ rate: { minGapMs: 0, maxPerSec: 1, rideMinGapMs: 0 } });
     combat.sync(false);
     const totalAfterCap = casts.pet.length + casts.fuwa.length + casts.ride.length + casts.mansion.length;
     assert.equal(totalAfterCap, totalAfterParallel + 1, 'global maxPerSec must still cap simultaneous lanes');
@@ -1031,7 +1036,7 @@ test('pet approaches the boss on far-ring maps while player ride stays far', () 
   try {
     initialize();
     const combat = window.KVPV_COMPANION_COMBAT;
-    combat.configure({ tempo: { castsPerPoll: 1 }, rate: { minGapMs: 0, maxPerSec: 60 } });
+    combat.configure({ tempo: { castsPerPoll: 1 }, rate: { minGapMs: 0, maxPerSec: 60, rideMinGapMs: 0 } });
     combat.sync(false);
     assert.equal(moves.length, 1, 'pet must approach the boss even on a far-ring map');
     assert.equal(combat.status().approachReason.pet, 'moving_to_target');
@@ -1126,7 +1131,7 @@ test('ride and mansion skill blocks still work on an outside map', () => {
   try {
     initialize();
     const combat = window.KVPV_COMPANION_COMBAT;
-    combat.configure({ tempo: { castsPerPoll: 1 }, rate: { minGapMs: 0, maxPerSec: 60 } });
+    combat.configure({ tempo: { castsPerPoll: 1 }, rate: { minGapMs: 0, maxPerSec: 60, rideMinGapMs: 0 } });
     combat.sync(false);
     assert.equal(casts.ride.length, 1, 'ride must ignore rideFollow:false on any map');
     assert.equal(casts.mansion.length, 1, 'mansion must work on any map');
@@ -1140,6 +1145,104 @@ test('ride and mansion skill blocks still work on an outside map', () => {
     const before = casts.ride.length + casts.mansion.length;
     combat.sync(false);
     assert.equal(casts.ride.length + casts.mansion.length, before, 'opt-out must restore native range gate');
+    combat.stop();
+  } finally {
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  }
+});
+
+test('ride lane has a bounded fast budget but keeps the animation gate', () => {
+  const keys = ['window', 'KVPV_V1', 'KVPV_FAR_SCOPE', 'KVPV_DESKTOP_CONTROL', 'KVPV_COMPANION_COMBAT'];
+  const previous = new Map(keys.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  const casts = [];
+  const target = {
+    property: { get: key => key === 'type' ? 1 : key === 'hp' ? [120, 120] : key === 'id' ? 'mob' : null }
+  };
+  const skillCfg = []; skillCfg[15] = 0;
+  const selector = {
+    _Cet: true,
+    get onlyCommon() { return this._Cet; },
+    set onlyCommon(value) { this._Cet = !!value; },
+    _rtt: [[3834, Date.now() + 60_000]],
+    _wet: [],
+    _Tet: -1,
+    selectSkill() {
+      if (this._Cet) return -1;
+      for (const row of this._rtt) if (Number(row?.[1]) < Date.now()) return Number(row[0]);
+      return -1;
+    },
+    property: { get: key => key === 'type' ? 7 : key === 'exterior' ? [0, 0, 0, 0, 0, 0] : null }
+  };
+  const rideCombat = {
+    target: null,
+    _jh: null,
+    setTarget(value) { this.target = value; },
+    isValidTarget: () => true,
+    isValidRange: () => true,
+    isCooldown: () => true,
+    combat(id) { casts.push(id); return true; }
+  };
+  const ride = {
+    property: { get: key => key === 'type' ? 7 : key === 'id' ? 'ride' : null },
+    getComponent: key => key === 'skill' ? selector : key === 'combat' ? rideCombat : null,
+    on() {}, off() {}
+  };
+  const master = { target, isValidTarget: () => true, property: { get: () => null } };
+  const role = {
+    property: { get: key => key === 'type' ? 4 : key === 'rideContext' ? ride : key === 'id' ? 'player' : null },
+    getComponent: () => master,
+    on() {}, off() {}
+  };
+  const window = {
+    __KVPV_OWN_ACTOR_ID: '12345',
+    _Ba: {
+      _rJ: { _O$: { ins: { actorId: '12345', isDead: false } } },
+      _Jtt: { _ant: { ins: { getCfgById: () => skillCfg } } }
+    },
+    _C: { _Ba: { instance: { getRole: () => role } } },
+    _d: { _Yct: { _Eet: 'skill', _Het: 'combat' } },
+    _ft: { _po: { ins: { getCfgById: () => [] } } },
+    KVPV: { core: { scene: { combat: { claim: () => true } } } },
+    setInterval: () => ({}),
+    clearInterval() {}
+  };
+
+  Object.defineProperties(globalThis, {
+    window: { configurable: true, writable: true, value: window },
+    KVPV_V1: { configurable: true, writable: true, value: { scopeProfile: () => ({}), timers: {
+      setInterval: window.setInterval.bind(window), clearInterval: window.clearInterval.bind(window)
+    } } },
+    KVPV_FAR_SCOPE: { configurable: true, writable: true, value: { status: () => ({ inside: false, kind: 'OUTSIDE' }) } },
+    KVPV_DESKTOP_CONTROL: { configurable: true, writable: true, value: { scopeProfile: () => ({}) } },
+    KVPV_COMPANION_COMBAT: { configurable: true, writable: true, value: null }
+  });
+
+  try {
+    initialize();
+    const combat = window.KVPV_COMPANION_COMBAT;
+    const tuned = combat.configure({
+      tempo: { castsPerPoll: 1 },
+      rate: { minGapMs: 1000, maxPerSec: 60, rideMaxPerSec: 2, rideMinGapMs: 0 }
+    });
+    assert.equal(tuned.castRate.rideMaxPerSec, 2);
+    assert.equal(tuned.castRate.rideMinGapMs, 0);
+    combat.sync(false);
+    assert.equal(casts.length, 1, 'ride uses its own fast lane despite the global 1000ms gap');
+
+    rideCombat._jh = { isPlaying: true };
+    combat.sync(false);
+    assert.equal(casts.length, 1, 'animation gate must still block a boosted ride cast');
+    rideCombat._jh = null;
+
+    combat.sync(false);
+    assert.equal(casts.length, 2, 'second ride cast is allowed inside the ride budget');
+    combat.sync(false);
+    assert.equal(casts.length, 2, 'ride per-second cap must stop the third cast');
+    assert.equal(combat.status().castRate.laneCounts.ride, 2);
+    assert.equal(combat.status().castRate.windowCount, 2);
     combat.stop();
   } finally {
     for (const [key, descriptor] of previous) {
