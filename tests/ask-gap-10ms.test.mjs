@@ -65,7 +65,10 @@ test('TH300 sweep and combo status report the 10ms ask gap with a 10ms scan', ()
   assert.match(source, /tqFive\?\.setTuyetHoc\?\.\(true\)/);
   assert.match(source, /const askGap=\(\)=>\{const n=Number\(W\.KVPV_ASK_GAP_MS\?\?10\)/);
   assert.match(source, /<askGap\(\)/);
+  assert.match(source, /const effectiveScanMs=\(\)=>Math\.max\(Number\(CFG\.scanMs\)\|\|1,askGap\(\)\)/);
   assert.doesNotMatch(source, /KVPV_PLAYER_ASK_AT\?\?-Infinity\)<100/);
+
+  assert.match(source, /scheduledScanMs:ST\.scheduledScanMs,effectiveScanMs:effectiveScanMs\(\)/);
 });
 
 test('every canonical ask gate uses the shared gap, not a hardcoded 100ms', () => {
@@ -85,6 +88,7 @@ test('every canonical ask gate uses the shared gap, not a hardcoded 100ms', () =
   assert.match(engine, /return fastPollReasons\.has\(S\.reason\)\?4:targetPollReasons\.has\(S\.reason\)\?4:10/);
   const outside = read('esm/modules/12-basic-outside.mjs');
   assert.match(outside, /castGap=__captureESMFunction\(\(__esmLocal12=\(\(\)=>\{const n=Number\(W\.KVPV_ASK_GAP_MS\?\?10\)/);
+  assert.ok(outside.includes('Math.max(requested,castGap())'), 'outside poll must not outrun the ask gate');
   const autoTq = read('esm/modules/11-auto-tianquan.mjs');
   assert.match(autoTq, /setScanInterval\?\.\(1\)/);
   assert.match(autoTq, /setBasicAnimationSpeed\?\.\(99\)/);

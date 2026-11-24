@@ -758,6 +758,12 @@ export function initialize(){
   // the three tower scopes, so other maps keep their native range/owner gates.
   const CFG={min:300,max:312,goal:302,tolerance:5,scanMs:1,basicOnly:false,basicAnimationSpeed:99,tqBasicVisualSpeed:1,tqTuyetHocVisualSpeed:99,clientPaceMs:null,afterTHWaitMs:0,moveWaitMs:150,castTtlMs:3500,minCastConfirmations:2,paceMs:75};
   const askGap=()=>{const n=Number(W.KVPV_ASK_GAP_MS??10);return Number.isFinite(n)&&n>=1&&n<=1000?n:10;};
+  // Scanning faster than the shared ask gate only burns wakeups: the sweep
+  // cannot ask again before askGap() anyway. Keep the configured scanMs as a
+  // floor for compatibility but never schedule below the current ask gap, so
+  // the visual governor's throttling also reduces timer pressure.
+  const effectiveScanMs=()=>Math.max(Number(CFG.scanMs)||1,askGap());
+  function restartScanTimer(){const ms=effectiveScanMs();if(ST.timer!==null){(__getKVPV20()?.timers?.clearInterval??W.clearInterval)(ST.timer);}ST.scheduledScanMs=ms;const schedule=__getKVPV20()?.timers?.setInterval??W.setInterval;ST.timer=typeof schedule==='function'?schedule(tick,ms):null;return ms;}
   const STAGE_KIND='THIEN'+'_QUAN',TOWER_KIND='LINH'+'_LUNG',RUNE_KIND='PHU'+'_VAN';
   const tqDistanceOnly=__captureESMFunction((__esmLocal35=(()=>__getKVPV16()?.enabled===true&&__getKVPV4()?.status?.()?.kind===STAGE_KIND)),"tqDistanceOnly");
   const tqConfiguredGoal=__captureESMFunction((__esmLocal36=(()=>{const p=__getKVPV16(),d=Number(p?.distance);return p?.enabled===false&&__getKVPV4()?.status?.()?.kind===STAGE_KIND&&Number.isFinite(d)&&d>280&&d<=600?d:null;})),"tqConfiguredGoal");
@@ -797,7 +803,7 @@ base=value;}});}
   function setClientPace(value=1){if(value===null){CFG.clientPaceMs=null;return {clientPaceMs:null};}const n=Number(value);if(!Number.isFinite(n)||n<0||n>1000)throw Error('Client pace must be 0..1000 ms');CFG.clientPaceMs=n;return {clientPaceMs:n};}
 __esmLocal42=setClientPace;
 
-  function setScanInterval(value=10){const n=Number(value);if(!Number.isInteger(n)||n<1||n>100)throw Error('Scan interval must be 1..100 ms');CFG.scanMs=n;if(ST.timer!==null){(__getKVPV20()?.timers?.clearInterval??W.clearInterval)(ST.timer);const schedule=__getKVPV20()?.timers?.setInterval??W.setInterval;ST.timer=typeof schedule==='function'?schedule(tick,CFG.scanMs):null;}return {scanMs:CFG.scanMs,running:ST.running,nativeCooldownPreserved:true};}
+  function setScanInterval(value=10){const n=Number(value);if(!Number.isInteger(n)||n<1||n>100)throw Error('Scan interval must be 1..100 ms');CFG.scanMs=n;if(ST.timer!==null)restartScanTimer();return {scanMs:CFG.scanMs,scheduledMs:ST.scheduledScanMs||effectiveScanMs(),running:ST.running,nativeCooldownPreserved:true};}
 __esmLocal43=setScanInterval;
 
 
@@ -3023,12 +3029,7 @@ __esmLocal266=bind;
   }
   function tick(){if(!ST.running)return;ensureScanMates();localLogCleanupSync();
     ensureTianQuanRotation();
-    if(tqFive?.active()&&ST.timer!=null&&ST.scheduledScanMs!==10){
-      (__getKVPV20()?.timers?.clearInterval??W.clearInterval)(ST.timer);
-      ST.scheduledScanMs=10;
-      const schedule=__getKVPV20()?.timers?.setInterval??W.setInterval;
-      ST.timer=typeof schedule==='function'?schedule(tick,10):null;
-    }
+    if(ST.timer!=null&&ST.scheduledScanMs!==effectiveScanMs())restartScanTimer();
 
     ST.lastTickAt=Date.now();
 
@@ -3407,7 +3408,7 @@ __esmLocal299=status;
 
       positionTolerance:CFG.tolerance,positionRetries:ST.positionRetries,positionWaypointExtra:ST.positionOffset,nativeArrivalSnap:ST.arrivalSnap,nativeArrivalExtraTolerance:ST.arrivalSnap?1:0,movementCommands:ST.moves,recoveryResumes:ST.resumes,hitrunPhase:ST.lastOwnerPhase,
 
-      positioning:ST.positioning,paceMs:currentPace(),adaptivePacing:pacer?.status()??null,fastCasts:ST.fastCasts,blockedNativeSteering:ST.blockedSteering,
+      positioning:ST.positioning,paceMs:currentPace(),scanMs:CFG.scanMs,scheduledScanMs:ST.scheduledScanMs,effectiveScanMs:effectiveScanMs(),adaptivePacing:pacer?.status()??null,fastCasts:ST.fastCasts,blockedNativeSteering:ST.blockedSteering,
 
       castAttempts:ST.castAttempts,confirmedCastHitPairs:ST.confirmedPairs,blockedOtherSkills:ST.blocked,
 
@@ -3436,7 +3437,7 @@ __esmLocal300=statusImpl;
 
     ST.positionSample=null;ST.positionRetries=0;ST.positionOffset=0;ST.positionCommands=0;ST.positionPause=null;ST.positionRecovery=0;if(mode==='SCAN'){thCalibration.autoLocked=false;thCalibration.skillId=null;thCalibration.completedAt=null;thCalibration.reason='measuring_confirmed_damage';}ST.mode=mode;ST.running=true;ST.positioning=true;ST.moveGoal=null;ST.lastMove=-Infinity;ST.lastOwnerPhase=null;ST.lastReason='starting';ST.lastError='';
 
-    if(ST.timer==null){const schedule=__getKVPV20()?.timers?.setInterval??W.setInterval;if(typeof schedule==='function')ST.timer=schedule(tick,CFG.scanMs);}ensureScanMates();tick();return status(false);
+    if(ST.timer==null)restartScanTimer();ensureScanMates();tick();return status(false);
 
   }
 __esmLocal316=start;
@@ -3454,9 +3455,7 @@ __esmLocal316=start;
 
     if(ST.timer!=null&&ST.lastTickAt!==null&&Date.now()-ST.lastTickAt<2500)return false;
 
-    if(ST.timer!=null)(__getKVPV20()?.timers?.clearInterval??W.clearInterval)(ST.timer);
-
-    ST.timer=typeof (__getKVPV20()?.timers?.setInterval??W.setInterval)==='function'?(__getKVPV20()?.timers?.setInterval??W.setInterval)(tick,CFG.scanMs):null;
+    restartScanTimer();
 
     ST.timerRepairs++;tick();return true;
 
@@ -3694,7 +3693,7 @@ __esmLocal381=setTianQuanVisualSpeed;
 __esmLocal382=setBasicAnimationSpeed;
 
 
-  function setTianQuanFiveBasics(enabled=true,wait=10){if(!tqFive)return {enabled:false,available:false,reason:'five_basics_profile_not_loaded'};const out=tqFive.configure(enabled,wait);mixed.ready.clear();mixed.rotationCursor=0;if(ST.timer!==null){(__getKVPV20()?.timers?.clearInterval??W.clearInterval)(ST.timer);ST.timer=typeof (__getKVPV20()?.timers?.setInterval??W.setInterval)==='function'?(__getKVPV20()?.timers?.setInterval??W.setInterval)(tick,CFG.scanMs):null;}return out;}
+  function setTianQuanFiveBasics(enabled=true,wait=10){if(!tqFive)return {enabled:false,available:false,reason:'five_basics_profile_not_loaded'};const out=tqFive.configure(enabled,wait);mixed.ready.clear();mixed.rotationCursor=0;if(ST.timer!==null)restartScanTimer();return out;}
 __esmLocal383=setTianQuanFiveBasics;
 
   function setTianQuanTuyetHoc(enabled=true){if(!tqFive)return {enabled:false,available:false,reason:'five_basics_profile_not_loaded'};return tqFive.setTuyetHoc(enabled);}
