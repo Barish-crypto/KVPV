@@ -122,6 +122,10 @@ const MA_PVP_KEYS=Object.freeze(['KVPV_PVP_LUOFENG','KVPV_TULA_PVP','KVPV_TIENMA
 // what the spatial map would prefer.
 const FAR_RING_MIN=310;
 const FAR_RING_SLACK=8;
+// Thiên Quan may stand anywhere inside 300..310. Both controllers must agree
+// on this band; a narrower local gate left the orbit waiting forever while the
+// range controller considered the same position already acceptable.
+const TQ_STAND_TOLERANCE=10;
 // Scopes that want a stationary fight. All three far-ring Bosses belong here:
 // 310 is already the outer edge of the cast band, so circling cannot buy any
 // more damage, while every step costs a real risk. Walking the ring is a chord,
@@ -403,7 +407,7 @@ function orbitTickUnsafe(){
     if(maRingRecovery())return maSkip('still_scope','ring_recovery');
     // Off-ring is the range controller's job: never stop its bounded waypoint
     // and never substitute an orbit or back-arc for it.
-    if(!Number.isFinite(distance)||Math.abs(distance-ma.goal)>5)
+    if(!Number.isFinite(distance)||Math.abs(distance-ma.goal)>TQ_STAND_TOLERANCE)
       return maSkip('still_scope','waiting_ring_recovery');
     if(typeof ctx.mover.stop==='function'){try{ctx.mover.stop();}catch(_){}}
     return maSkip('still_scope','standing_still');
@@ -668,7 +672,7 @@ function maStatus(){
     owner:maOwned(),ownerReason:orbit.ownerReason,owning:orbit.owning===true,leaseMs:MA_LEASE_MS,
     selfLease:ma.selfLease===true,selfLeases:orbit.selfLeases,pvpGuard:orbit.pvpGuard||'',
     farScope:maFarScope(),farRingMin:FAR_RING_MIN,dodge:maDodgePressure(),
-    stillScope:maStillScope(),stillScopes:[...stillScopes],standStillScope:maStandStillScope(),tqStandStill:ma.tqStandStill===true,
+    stillScope:maStillScope(),stillScopes:[...stillScopes],standStillScope:maStandStillScope(),tqStandStill:ma.tqStandStill===true,tqStandTolerance:TQ_STAND_TOLERANCE,
     ringRecovery:maRingRecovery(),
     diagnosis:maDiagnosis(),
     spots:maSpotsStatus(),

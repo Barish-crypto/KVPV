@@ -479,6 +479,7 @@ test('Thiên Quan only radial-recovers to the 310 ring, never orbits', () => {
   let status = policy.status();
   assert.equal(status.standStillScope, true);
   assert.equal(status.tqStandStill, true);
+  assert.equal(status.tqStandTolerance, 10, 'Thiên Quan stand band must be 300..310');
   assert.equal(status.dodge.active, true, 'dodge pressure itself still reports honestly');
   assert.equal(status.ringRecovery, false);
   assert.equal(status.reason, 'waiting_ring_recovery');
@@ -494,7 +495,10 @@ test('Thiên Quan only radial-recovers to the 310 ring, never orbits', () => {
   const range = read('esm/modules/08-range-evidence.mjs');
   assert.match(range, /kind===STAGE_KIND&&W\.KVPV_MOVE_ATTACK\?\.standStill\?\.\(\)===true/);
   assert.match(range, /if\(tqStandStill\(\)\)\{[\s\S]{0,300}const castBand=/);
-  assert.match(range, /if\(tqStandStill\(\)\)\{[\s\S]{0,400}return goal!==null&&outside\(d\)&&Math\.abs\(d-goal\)<=CFG\.tolerance/);
+  assert.match(range, /if\(tqStandStill\(\)\)\{[\s\S]{0,400}return goal!==null&&outside\(d\)&&Math\.abs\(d-goal\)<=TQ_STAND_TOLERANCE/);
+  assert.match(range, /const CFG=\{min:300,max:310/);
+  assert.match(range, /const TQ_STAND_TOLERANCE=10/);
+  assert.match(read('esm/modules/00-skill-pacing.mjs'), /const TQ_STAND_TOLERANCE=10/);
   assert.ok(!/if\(tqStandStill\(\)\)\{[\s\S]{0,400}isValidRange\(\)/.test(range), 'main player must cast from the 310 band, not the native class range');
   assert.match(range, /if\(tqStandStill\(\)\)\{[\s\S]{0,800}ST\.lastReason='standing_still'/);
   assert.match(range, /W\.KVPV_MOVE_ATTACK\?\.beginRingRecovery\?\.\(\)/);

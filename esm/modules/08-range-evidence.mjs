@@ -756,7 +756,11 @@ export function initialize(){
   // 1ms scan and interleaved basics/TH. The tower modules call the same setters
   // again (idempotent); tqFive.active() still gates the five-basics profile to
   // the three tower scopes, so other maps keep their native range/owner gates.
-  const CFG={min:300,max:312,goal:302,tolerance:5,scanMs:1,basicOnly:false,basicAnimationSpeed:99,tqBasicVisualSpeed:1,tqTuyetHocVisualSpeed:99,clientPaceMs:null,afterTHWaitMs:0,moveWaitMs:150,castTtlMs:3500,minCastConfirmations:2,paceMs:75};
+  const CFG={min:300,max:310,goal:302,tolerance:5,scanMs:1,basicOnly:false,basicAnimationSpeed:99,tqBasicVisualSpeed:1,tqTuyetHocVisualSpeed:99,clientPaceMs:null,afterTHWaitMs:0,moveWaitMs:150,castTtlMs:3500,minCastConfirmations:2,paceMs:75};
+  // Thiên Quan stands anywhere in the 300..310 band. The generic 5-unit
+  // tolerance is too narrow for the whole band and used to leave the player
+  // waiting for a ring recovery while already inside the intended band.
+  const TQ_STAND_TOLERANCE=10;
   const askGap=()=>{const n=Number(W.KVPV_ASK_GAP_MS??8);return Number.isFinite(n)&&n>=1&&n<=1000?n:8;};
   // Scanning faster than the shared ask gate only burns wakeups: the sweep
   // cannot ask again before askGap() anyway. Keep the configured scanMs as a
@@ -2329,7 +2333,7 @@ __esmLocal213=unbind;
     // still triggers radial recovery instead of a cast.
     if(tqStandStill()){
       const d=radius(r.a,r.c?.target),goal=targetDistance();
-      return goal!==null&&outside(d)&&Math.abs(d-goal)<=CFG.tolerance+(ST.mode==='SCAN'&&ST.arrivalSnap?1:0)&&(ST.mode!=='STRICT'||d<=goal+0.2);
+      return goal!==null&&outside(d)&&Math.abs(d-goal)<=TQ_STAND_TOLERANCE+(ST.mode==='SCAN'&&ST.arrivalSnap?1:0)&&(ST.mode!=='STRICT'||d<=goal+0.2);
     }
     if(kind==='TRU_TIEN')return r.c?.target?.isValidRange?.()===true;
     const d=radius(r.a,r.c?.target),goal=targetDistance();return goal!==null&&outside(d)&&Math.abs(d-goal)<=CFG.tolerance+(ST.mode==='SCAN'&&ST.arrivalSnap?1:0)&&(ST.mode!=='STRICT'||d<=goal+0.2);}
@@ -3243,8 +3247,7 @@ __esmLocal266=bind;
 
       if(tqStandStill()){
         const goal=targetDistance();
-        const tolerance=CFG.tolerance+(ST.mode==='SCAN'&&ST.arrivalSnap?1:0);
-        const castBand=goal!==null&&outside(d)&&Math.abs(d-goal)<=tolerance&&(ST.mode!=='STRICT'||d<=goal+0.2);
+        const castBand=goal!==null&&outside(d)&&Math.abs(d-goal)<=TQ_STAND_TOLERANCE&&(ST.mode!=='STRICT'||d<=goal+0.2);
         if(castBand){
           // On the ring: stop all paths and cast from the fixed 310 spot.
           if(ST.positioning&&ST.moveGoal){ST.ownMove=true;try{r.m.stop?.();}finally{ST.ownMove=false;}}
