@@ -32,7 +32,7 @@ function addBossFixture(w, distance = 310) {
     }
   };
   const target = {
-    property: { get: key => key === 'type' ? 1 : key === 'hp' ? [1000, 1000] : key === 'position' ? { x: distance, y: 0 } : undefined }
+    property: { get: key => key === 'type' ? 1 : key === 'hp' ? [1000, 1000] : key === 'position' ? { x: distance, y: 0 } : key === 'direction' ? 90 : undefined }
   };
   const role = {
     property: { get: key => key === 'position' ? { x: 0, y: 0 } : undefined },
@@ -446,13 +446,14 @@ test('all three far-ring bosses stand still on the 310 ring and back off if drag
     assert.equal(status.stillScope, kind);
     assert.deepEqual(status.stillScopes, ['THIEN_QUAN', 'LINH_LUNG', 'PHU_VAN']);
     assert.equal(status.spots.fineFarRing, true);
-    assert.equal(status.spots.sectorCount, 20);
+    assert.equal(status.spots.farRingArc, true);
     assert.equal(status.goal, 310);
     assert.equal(policy.allow(295), false, 'must never step inside 302');
     assert.equal(policy.allow(305), true);
     for (const move of f.moves) {
       const radius = Math.hypot(move.x - 310, move.y);
       assert.ok(radius > 302 && radius < 311, `far-ring waypoint ${radius} left the 302..310 band at ${kind}`);
+      assert.ok(move.x <= 310.01, `far-ring waypoint crossed the Boss front at ${kind}`);
     }
     policy.configure({ smart: { fineFarRing: false }, resetSpots: true });
     const frozen = policy.status();
@@ -494,7 +495,7 @@ test('all three far-ring bosses stand still on the 310 ring and back off if drag
   const orbiting = policy.status();
   assert.equal(orbiting.stillScope, '');
   assert.ok(f.moves.length >= 1, 'the orbit walks again once it is re-enabled');
-  assert.equal(orbiting.spots.farRingArc, true, 'far-ring maps are flagged as arc-only');
+  assert.equal(orbiting.spots.farRingArc, false, 'fine arc is off; this is the legacy orbit path');
   assert.equal(orbiting.spots.target, -1, 'no sector target is chosen on a far-ring map');
   assert.equal(orbiting.spots.holding, false);
   assert.ok(['orbit_waypoint', 'reanchor'].includes(orbiting.reason), `unexpected reason ${orbiting.reason}`);

@@ -212,7 +212,7 @@ function maContext(){
   const scene=String(window._Ba?._$a?._yo?.ins?.intoSce?.[0]??'');
   const tid=String(target?.property?.get?.('id')??target?.id??'');
   const occ=String(target.property.get?.('occ')??'');
-  return {mover,a,b,key:`${scene}/${occ}/${tid||'unknown'}`};
+  return {mover,combat,target,a,b,key:`${scene}/${occ}/${tid||'unknown'}`};
 }
 
 // ---------------------------------------------------------------------------
@@ -227,6 +227,10 @@ const SPOT_SECTORS=8;
 // from the Boss, safely inside the 302..310 cast band. The old 45-degree
 // sector jumped through 286 and ping-ponged with the back-off.
 const FAR_SECTORS=20;
+// Far-ring "back arc": sweep only the 180 degrees opposite the Boss face.
+// Every waypoint is generated on the 310 ring, so the path never cuts across
+// the Boss front or inside the cast band.
+const farArc={center:null,dir:1};
 const smart={enabled:true,minDwellMs:2500,holdMs:12000,exploreMs:6000,maxContexts:12,fineFarRing:true};
 const spots={map:new Map(),key:'',bucketKey:'',sectorCount:SPOT_SECTORS,sector:-1,best:-1,target:-1,mode:'scan',holding:false,
   heldSince:0,bestSince:0,exploreUntil:0,lastCastSector:-1,lastCastAt:0};
@@ -249,6 +253,51 @@ function maSectorOf(ctx,count=SPOT_SECTORS){
 function maSectorPoint(ctx,sector,goal,count=SPOT_SECTORS){
   const step=(Math.PI*2)/count,angle=-Math.PI+(sector+0.5)*step;
   return {x:ctx.b.x+Math.cos(angle)*goal,y:ctx.b.y+Math.sin(angle)*goal};
+}
+function maNormPi(angle){
+  let a=Number(angle);
+  if(!Number.isFinite(a))return NaN;
+  while(a>Math.PI)a-=Math.PI*2;
+  while(a<-Math.PI)a+=Math.PI*2;
+  return a;
+}
+function maBossFront(ctx){
+  const deg=Number(ctx.target?.property?.get?.('direction')??ctx.combat?._Qrt?.direction);
+  return Number.isFinite(deg)?(deg-90)*Math.PI/180:NaN;
+}
+function maFarArc(ctx,now){
+  const theta=Math.atan2(ctx.a.y-ctx.b.y,ctx.a.x-ctx.b.x);
+  const front=maBossFront(ctx);
+  farArc.center=Number.isFinite(front)?maNormPi(front+Math.PI):(farArc.center===null?theta:farArc.center);
+  const rel=maNormPi(theta-farArc.center);
+  const limit=Math.PI/2-0.12;
+  let targetRel;
+  if(Math.abs(rel)>limit){targetRel=Math.sign(rel)*limit;farArc.dir=-Math.sign(rel);}
+  else{
+    if(rel>=limit-0.06)farArc.dir=-1;
+    else if(rel<=-limit+0.06)farArc.dir=1;
+    targetRel=rel+farArc.dir*ma.arcDeg*Math.PI/180;
+    if(targetRel>limit){targetRel=limit;farArc.dir=-1;}
+    if(targetRel<-limit){targetRel=-limit;farArc.dir=1;}
+  }
+  const angle=farArc.center+targetRel;
+  const point={x:ctx.b.x+Math.cos(angle)*FAR_RING_MIN,y:ctx.b.y+Math.sin(angle)*FAR_RING_MIN};
+  const gap=Math.abs(maNormPi(angle-theta));
+  spots.key=ctx.key;spots.sector=-1;spots.target=-1;
+  if(gap<0.03||!Number.isFinite(point.x)||!Number.isFinite(point.y)){
+    spots.holding=true;orbit.reason='back_arc_hold';
+    orbit.lastPoint={x:point.x,y:point.y,distance:FAR_RING_MIN,at:now};
+    return maStatus();
+  }
+  spots.holding=false;
+  try{
+    orbit.owning=true;
+    ctx.mover.moveTo(point.x,point.y);
+    orbit.lastPoint={x:point.x,y:point.y,distance:FAR_RING_MIN,at:now};
+    orbit.lastAt=now;orbit.totalMoves++;orbit.reason='back_arc_sweep';
+  }catch(error){orbit.errors++;orbit.lastError=String(error?.message??error).slice(0,200);return maSkip('move_error');}
+  finally{orbit.owning=false;}
+  return maStatus();
 }
 function maSectorScore(entry){
   const dwell=Number(entry?.dwellMs)||0;
@@ -351,6 +400,7 @@ function orbitTickUnsafe(){
   // without a range keeper, lease ourselves once we have proved the character
   // is standing still and a real Boss is within reach.
   if(!maOwned()&&!maSelfLease(ctx,now,distance))return maSkip('no_lease','no_movement_lease');
+  if(fine)return maFarArc(ctx,now);
   const sectorCount=fine?FAR_SECTORS:SPOT_SECTORS;
   const sector=maSectorOf(ctx,sectorCount);
   spots.key=ctx.key;spots.sector=sector;
@@ -519,10 +569,10 @@ function maSpotsStatus(){
     holding:spots.holding,holds:orbit.spotHolds,
     // Far-ring maps never sample sectors (a sector chord dips inside the ring),
     // so `mode` keeps its last value there and this flag tells the truth.
-    farRingArc:maFarScope()!==''&&!smart.fineFarRing,
+    farRingArc:maFarScope()!==''&&smart.fineFarRing,
     heldMs:spots.bestSince?Date.now()-spots.bestSince:0,minDwellMs:smart.minDwellMs,
     holdMs:smart.holdMs,exploreMs:smart.exploreMs,sectors,
-    note:'Each sector scores server-confirmed damage per second of dwell, so accuracy is folded in. Normal maps use 8 sectors of 45 degrees; far-ring maps use 20 sectors of 18 degrees, whose 310-radius chord stays at 306+ inside the 302..310 band.'};
+    note:'Normal maps score 8 sectors of 45 degrees by server-confirmed damage. Far-ring maps sweep only the 180 degrees behind the Boss face in 12-degree arc steps on the 310 ring, never crossing the Boss front or leaving the 302..310 band.'};
 }
 function maCastRate(){
   const now=Date.now(),cut=now-MA_RATE_WINDOW_MS;
