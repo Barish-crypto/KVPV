@@ -90,7 +90,7 @@ export function initialize(){
   const S={enabled:true,timer:null,timerMs:tempo.scanMs,role:null,ride:null,mansion:null,mansionAttempts:0,dispatching:false,reason:'starting',lastError:'',
     farSupport:true,farSupportSkips:0,lastFarSupport:false,
 
-    attempts:carry?.actor===actor?Number(carry.attempts)||0:0,nativeCastSignals:carry?.actor===actor?Number(carry.nativeCastSignals)||0:0,lastSkill:null,lastTarget:null,nativeAutoAttempts:0,perCompanion:{pet:0,fuwa:0,ride:0},lastCompanion:null,phucOaCursor:0,
+    attempts:carry?.actor===actor?Number(carry.attempts)||0:0,nativeCastSignals:carry?.actor===actor?Number(carry.nativeCastSignals)||0:0,lastSkill:null,lastTarget:null,nativeAutoAttempts:0,perCompanion:{pet:0,fuwa:0,ride:0},lastCompanion:null,phucOaCursor:0,thanThuCursor:0,
     sources:{pet:true,fuwa:true,ride:true,cloak:true},stackBlocked:W.__KVPV_COMPANION_STACK_BLOCKED===true};
 
   const prop=__captureESMFunction((__esmLocal1=((r,k)=>r?.property?.get?.(k))),"prop"),types=__captureESMFunction((__esmLocal2=(()=>W._d?._Yct)),"types");
@@ -136,6 +136,19 @@ export function initialize(){
       }
     }
     return null;
+  }
+  // User-approved: force the full 7701..7712 Thần Thú block into the Ngự Thú
+  // rotation. The client marks eight of them passive/support, so they have no
+  // real cooldown row; a forged row makes the native selector accept the ID.
+  // Server still decides whether the request becomes a hit.
+  const THAN_THU_SKILL_ORDER=Object.freeze(Array.from({length:12},(_,index)=>7701+index));
+  const THAN_THU_SKILL_IDS=new Set(THAN_THU_SKILL_ORDER);
+  function rotateThanThuSkill(selector){
+    const existing=Array.isArray(selector?._rtt)?selector._rtt.filter(row=>THAN_THU_SKILL_IDS.has(Number(row?.[0]))):[];
+    const id=THAN_THU_SKILL_ORDER[((Number(S.thanThuCursor)||0)%THAN_THU_SKILL_ORDER.length+THAN_THU_SKILL_ORDER.length)%THAN_THU_SKILL_ORDER.length];
+    S.thanThuCursor=(THAN_THU_SKILL_ORDER.indexOf(id)+1)%THAN_THU_SKILL_ORDER.length;
+    const row=existing.find(candidate=>Number(candidate?.[0])===id)||[id,0,0];
+    return {id,row};
   }
   function blockOnStackError(e){if(!isStackError(e))return false;S.stackBlocked=true;W.__KVPV_COMPANION_STACK_BLOCKED=true;S.reason='native_stack_guard';S.lastError=String(e?.message??e);if(S.timer!==null){(__getKVPV4()?.timers?.clearInterval??W.clearInterval)(S.timer);S.timer=null;}return true;}
 
@@ -303,6 +316,20 @@ __esmLocal17=dispatchRoad;
         }
       }
     }
+    // Ngự Thú: force the full Thần Thú block into the rotation even when the
+    // native selector only exposes the ride's own skill rows.
+    if(key==='ride'&&selector){
+      const own=rotateThanThuSkill(selector);
+      try{
+        if(rttRestore===null)rttRestore=selector._rtt;
+        selector._rtt=[own.row,...(rttRestore??[]).filter(row=>row!==own.row)];
+        if(selector.onlyCommon===true){selector.onlyCommon=false;onlyCommonRestore=true;}
+        preview={id:own.id,boundary:false,waitMs:null,forced:false};
+      }catch(e){
+        if(rttRestore!==null&&selector)selector._rtt=rttRestore;
+        rttRestore=null;S.lastError=String(e?.message??e);
+      }
+    }
     if(preview?.boundary){S.reason='native_selection_boundary';return;}
     if(!Number.isSafeInteger(preview?.id)||preview.id<=0){S.reason='no_ready_native_skill';return;}
     const cfg=W._Ba?._Jtt?._ant?.ins?.getCfgById?.(10000*preview.id+1);
@@ -331,7 +358,7 @@ __esmLocal17=dispatchRoad;
     }
     const selected=Number(selector.selectSkill());
     if(onlyCommonRestore===true){
-      if(!PHUCOA_SKILL_IDS.has(selected)){S.reason='native_selection_changed';return;}
+      if(!PHUCOA_SKILL_IDS.has(selected)&&!THAN_THU_SKILL_IDS.has(selected)){S.reason='native_selection_changed';return;}
     }else if(selected!==preview.id){S.reason='native_selection_changed';return;}
     try{if(typeof combat?.combat==='function')combat.combat(selected,0,targetKind);}
     catch(e){if(blockOnStackError(e))return;throw e;}
@@ -392,7 +419,7 @@ __esmLocal20=sync;
     return status();}
   function status(){const combat=component(S.ride,'_Het'),selector=component(S.ride,'_Eet');return {
 
-    sources:{...S.sources},coverage:'global_verified_monster_target',farSupport:S.farSupport!==false,farSupportSkips:S.farSupportSkips,lastFarSupport:S.lastFarSupport,nativeStackGuard:S.stackBlocked,mansionAttempts:S.mansionAttempts,rideFollow:settings().rideFollow!==false,mansionFollow:settings().mansionFollow===true,mansionPresent:!!S.mansion,mansionNativeRangeGate:true,enabled:S.enabled,mode:'pet_fuwa_ride_mansion_native_basic_and_skills',reason:S.reason,lastError:S.lastError,tempo:{...tempo},scanMs:tempo.scanMs,pollIntervalMs:S.timerMs,clientSkillCooldownMs:null,nativeAutoAttempts:S.nativeAutoAttempts,perCompanion:{...S.perCompanion},lastCompanion:S.lastCompanion,phucOaCursor:S.phucOaCursor,phucOaForceCooldown:PHUCOA_FORCE_COOLDOWN,
+    sources:{...S.sources},coverage:'global_verified_monster_target',farSupport:S.farSupport!==false,farSupportSkips:S.farSupportSkips,lastFarSupport:S.lastFarSupport,nativeStackGuard:S.stackBlocked,mansionAttempts:S.mansionAttempts,rideFollow:settings().rideFollow!==false,mansionFollow:settings().mansionFollow===true,mansionPresent:!!S.mansion,mansionNativeRangeGate:true,enabled:S.enabled,mode:'pet_fuwa_ride_mansion_native_basic_and_skills',reason:S.reason,lastError:S.lastError,tempo:{...tempo},scanMs:tempo.scanMs,pollIntervalMs:S.timerMs,clientSkillCooldownMs:null,nativeAutoAttempts:S.nativeAutoAttempts,perCompanion:{...S.perCompanion},lastCompanion:S.lastCompanion,phucOaCursor:S.phucOaCursor,phucOaForceCooldown:PHUCOA_FORCE_COOLDOWN,thanThuCursor:S.thanThuCursor,
 
     attempts:S.attempts,nativeCastSignals:S.nativeCastSignals,lastSkill:S.lastSkill,lastTarget:S.lastTarget,
 

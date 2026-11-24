@@ -286,6 +286,90 @@ test('Phúc Oa rotates Tiên Kỹ skills with forced cooldown under onlyCommon',
   }
 });
 
+test('Ngự Thú rotation forces the full 7701..7712 Thần Thú block', () => {
+  const keys = ['window', 'KVPV_V1', 'KVPV_FAR_SCOPE', 'KVPV_COMPANION_COMBAT'];
+  const previous = new Map(keys.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  const skillCfg = []; skillCfg[15] = 0;
+  const originalRows = [[3834, Date.now() - 1]];
+  const selector = {
+    _Cet: true,
+    get onlyCommon() { return this._Cet; },
+    set onlyCommon(value) { this._Cet = !!value; },
+    _rtt: originalRows,
+    _wet: [],
+    selectSkill() {
+      if (this._Cet) return -1;
+      for (const row of this._rtt) if (Number(row?.[1]) < Date.now()) return Number(row[0]);
+      return -1;
+    },
+    property: { get: key => key === 'type' ? 7 : key === 'exterior' ? [0, 0, 0, 0, 0, 0] : null }
+  };
+  let casts = 0;
+  const rideCombat = {
+    target: null,
+    setTarget(value) { this.target = value; },
+    isValidTarget: () => true,
+    isValidRange: () => true,
+    isCooldown: () => false,
+    combat(id) { casts++; this.lastSkill = id; }
+  };
+  const ride = {
+    property: { get: key => key === 'type' ? 7 : key === 'id' ? 'ride' : null },
+    getComponent: type => type === 'skill' ? selector : type === 'combat' ? rideCombat : null,
+    on() {}, off() {}
+  };
+  const master = { target: { property: { get: () => 1 } }, isValidTarget: () => true, property: { get: () => null } };
+  const role = {
+    property: { get: key => key === 'type' ? 4 : key === 'rideContext' ? ride : key === 'id' ? 'player' : null },
+    getComponent: () => master,
+    on() {}, off() {}
+  };
+  const window = {
+    __KVPV_OWN_ACTOR_ID: '12345',
+    _Ba: {
+      _rJ: { _O$: { ins: { actorId: '12345', isDead: false } } },
+      _Jtt: { _ant: { ins: { getCfgById: () => skillCfg } } }
+    },
+    _C: { _Ba: { instance: { getRole: () => role } } },
+    _d: { _Yct: { _Eet: 'skill', _Het: 'combat' } },
+    _ft: { _po: { ins: { getCfgById: () => [] } } },
+    KVPV: { core: { scene: { combat: { claim: () => true } } } },
+    setInterval: () => ({}),
+    clearInterval() {}
+  };
+  Object.defineProperties(globalThis, {
+    window: { configurable: true, writable: true, value: window },
+    KVPV_V1: { configurable: true, writable: true, value: { scopeProfile: () => ({}), timers: {
+      setInterval: window.setInterval.bind(window), clearInterval: window.clearInterval.bind(window)
+    } } },
+    KVPV_FAR_SCOPE: { configurable: true, writable: true, value: { status: () => ({ inside: false, kind: 'OUTSIDE' }) } },
+    KVPV_COMPANION_COMBAT: { configurable: true, writable: true, value: null }
+  });
+
+  try {
+    initialize();
+    const combat = window.KVPV_COMPANION_COMBAT;
+    combat.sync(false);
+    assert.equal(rideCombat.lastSkill, 7701, 'rotation starts at 7701');
+    combat.sync(false);
+    assert.equal(rideCombat.lastSkill, 7702);
+    combat.sync(false);
+    assert.equal(rideCombat.lastSkill, 7703);
+    assert.equal(casts, 3);
+    assert.strictEqual(selector._rtt, originalRows, 'the original ride _rtt array must be restored');
+    assert.equal(selector.onlyCommon, true, 'onlyCommon must be restored after each cast');
+    const status = combat.status();
+    assert.equal(status.perCompanion.ride, 3);
+    assert.equal(status.thanThuCursor, 3);
+    combat.stop();
+  } finally {
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  }
+});
+
 test('Phúc Oa and Linh Thú keep support casts when the native client says out of range', () => {
   const keys = ['window', 'KVPV_V1', 'KVPV_FAR_SCOPE', 'KVPV_COMPANION_COMBAT'];
   const previous = new Map(keys.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
