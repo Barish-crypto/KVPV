@@ -7,6 +7,7 @@ import { initialize as initCombatStall } from '../esm/modules/32-combat-stall.mj
 import { initialize as initMaThan } from '../esm/modules/09-tq-ma-than.mjs';
 import { initialize as initMathanRage } from '../esm/modules/79-mathan-rage.mjs';
 import { initialize as initSkillObserver } from '../esm/modules/00-skill-async-observer.mjs';
+import { initialize as initModes } from '../esm/modules/09-modes.mjs';
 
 function installCombatStallGlobals() {
   const target = {
@@ -561,5 +562,55 @@ test('Ma Than never unregisters KVPV_MATHAN_RAGE, not even on stop or handoff', 
   } finally {
     w.KVPV_MATHAN_RAGE?.stop();
     restore();
+  }
+});
+
+test('KVPV_MODE.stop does not recurse when TH300 releases its guarded hook', () => {
+  const keys = ['window', 'KVPV_MODE', 'KVPV_TH300', 'KVPV_V1', 'KVPV_HITRUN_AUTO', 'KVPV_RANGE281', 'KVPV_TQ_SCOPE'];
+  const previous = new Map(keys.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  let th300Stops = 0;
+  let nested = null;
+  const th300 = {
+    stop() {
+      th300Stops++;
+      if (th300Stops < 5) nested = globalThis.KVPV_MODE?.stop?.('nested hook release');
+    }
+  };
+  const w = {
+    __KVPV_OWN_ACTOR_ID: '123456',
+    _Ba: { _rJ: { _O$: { ins: { actorId: '123456', isDead: false } } } },
+    _C: { _Ba: { instance: { getRole: () => null } } },
+    _d: { _Yct: { _Het: 'combat', _zet: 'mover' } },
+    setInterval: () => ({}),
+    clearInterval() {},
+    KVPV_TH300: th300
+  };
+  Object.defineProperties(globalThis, {
+    window: { configurable: true, writable: true, value: w },
+    KVPV_TH300: { configurable: true, writable: true, value: th300 },
+    KVPV_MODE: { configurable: true, writable: true, value: null },
+    KVPV_V1: { configurable: true, writable: true, value: { timers: { setInterval: w.setInterval, clearInterval: w.clearInterval } } }
+  });
+
+  try {
+    initModes();
+    globalThis.KVPV_MODE = w.KVPV_MODE;
+    const beforeStop = th300Stops;
+    const stopped = w.KVPV_MODE.stop('regression');
+    assert.equal(th300Stops, beforeStop + 1, 'TH300.stop must run once, not once per nested mode stop');
+    assert.equal(nested?.nestedStop, true, 'the nested call must be latched out');
+    assert.equal(stopped.mode, 'OFF');
+    assert.ok((stopped.switched ?? stopped.switches) >= 1);
+
+    const modeSource = fs.readFileSync(new URL('../esm/modules/09-modes.mjs', import.meta.url), 'utf8');
+    const thSource = fs.readFileSync(new URL('../esm/modules/08-range-evidence.mjs', import.meta.url), 'utf8');
+    assert.match(modeSource, /if\(modeStopping\)\{/);
+    assert.match(modeSource, /nestedStop:true/);
+    assert.match(thSource, /if\(thStopping\)return \{running:false/);
+  } finally {
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
   }
 });

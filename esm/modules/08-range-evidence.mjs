@@ -808,6 +808,9 @@ __esmLocal42=setClientPace;
 __esmLocal43=setScanInterval;
 
 
+  // KVPV_MODE.stop() -> TH300.stop() -> KVPV_MODE.stop() is a legitimate
+  // hook-release chain; latch it so it cannot recurse.
+  let thStopping=false;
   const ST={running:false,mode:'OFF',s:null,c:null,target:null,targetOcc:null,owner:{},lastMove:0,
 
     timer:null,lastTickAt:null,timerRepairs:0,casts:[],proofs:new Map(),evidence:new Map(),stats:new Map(),seen:new Set(),blocked:0,skillWaits:0,
@@ -3503,13 +3506,19 @@ __esmLocal316=start;
 __esmLocal317=repairPolling;
 
 
-  function stop(reason='user'){localLogCleanup.enabled=false;const ownPositioning=ST.positioning&&ST.moveGoal,r=role();W.KVPV_TH300_RUNNING=false;ST.running=false;ST.mode='OFF';if(ST.timer!=null){(__getKVPV20()?.timers?.clearInterval ?? W.clearInterval)(ST.timer);ST.timer=null;}
+  function stop(reason='user'){
+    if(thStopping)return {running:false,reason:String(reason||ST.lastReason),nestedStop:true};
+    thStopping=true;
+    try{
+      localLogCleanup.enabled=false;const ownPositioning=ST.positioning&&ST.moveGoal,r=role();W.KVPV_TH300_RUNNING=false;ST.running=false;ST.mode='OFF';if(ST.timer!=null){(__getKVPV20()?.timers?.clearInterval ?? W.clearInterval)(ST.timer);ST.timer=null;}
 
-    restoreSpeedClips();
+      restoreSpeedClips();
 
-    if(ST.c && ST.c.obj?.combat?.__KVPV_GUARD_PARENT===ST.c.fn)__getKVPV5()?.stop?.('Release guarded far-skill hook');
+      if(ST.c && ST.c.obj?.combat?.__KVPV_GUARD_PARENT===ST.c.fn)__getKVPV5()?.stop?.('Release guarded far-skill hook');
 
-    unbind();unlisten();if(ownPositioning)r.m?.stop?.();ST.moveGoal=null;ST.lastReason=reason;return status(false);}
+      unbind();unlisten();if(ownPositioning)r.m?.stop?.();ST.moveGoal=null;ST.lastReason=reason;return status(false);
+    }finally{thStopping=false;}
+  }
 __esmLocal318=stop;
 
 

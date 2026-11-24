@@ -99,6 +99,9 @@ export function initialize(){
     history:[],statusErrors:{}};
 
   let scopedMode=null,mapTimer=null,towerAttempt=null,lastScopeKey=null,lastMaintenanceAt=-Infinity,lastTianQuanKey=null,lastTruAcquire=-Infinity,lastTowerRetryAt=-Infinity;
+  // TH300.stop() calls back into KVPV_MODE.stop() to release the guarded
+  // combat hook. Without this latch the two stop() paths recurse forever.
+  let modeStopping=false;
 
   const inFarMap=__captureESMFunction((__esmLocal1=(()=>(__getKVPV2()??__getKVPV10())?.inside?.()!==false)),"inFarMap");
   const tqDistance=__captureESMFunction((__esmLocal3=(()=>Number(__getKVPV9()?.distance??310))),"tqDistance");
@@ -561,20 +564,29 @@ __esmLocal19=choose;
   
 
   function stop(reason='Người dùng dừng combat mode'){
-
-    releaseEntryMove();
-
-    scopedMode=null;lastTianQuanKey=null;if(mapTimer!=null){(__getKVPV12()?.timers?.clearInterval??W.clearInterval)?.(mapTimer);mapTimer=null;}
-
-    stopOwners(reason);S.mode=MODE.OFF;S.reason=reason;S.switches++;
-
-    S.lastChangedAt=new Date().toISOString();log('STOP',reason);
-    try{return status(false);}catch(reportError){
-      S.errors++;S.lastError=String(reportError?.message||reportError);
-      S.reason='Đã dừng mode; lỗi khi đọc trạng thái: '+S.lastError;
-      log('STOP-REPORT-ERROR',S.lastError);
-      return {mode:S.mode,reason:S.reason,lastError:S.lastError};
+    // A nested stop from TH300's hook release must not unwind into another
+    // stopOwners() pass (the two modules call each other by design).
+    if(modeStopping){
+      S.reason=String(reason||S.reason);
+      return {mode:MODE.OFF,reason:S.reason,switches:S.switches,nestedStop:true};
     }
+    modeStopping=true;
+    try{
+
+      releaseEntryMove();
+
+      scopedMode=null;lastTianQuanKey=null;if(mapTimer!=null){(__getKVPV12()?.timers?.clearInterval??W.clearInterval)?.(mapTimer);mapTimer=null;}
+
+      stopOwners(reason);S.mode=MODE.OFF;S.reason=reason;S.switches++;
+
+      S.lastChangedAt=new Date().toISOString();log('STOP',reason);
+      try{return status(false);}catch(reportError){
+        S.errors++;S.lastError=String(reportError?.message||reportError);
+        S.reason='Đã dừng mode; lỗi khi đọc trạng thái: '+S.lastError;
+        log('STOP-REPORT-ERROR',S.lastError);
+        return {mode:S.mode,reason:S.reason,lastError:S.lastError};
+      }
+    }finally{modeStopping=false;}
 
   }
 __esmLocal20=stop;

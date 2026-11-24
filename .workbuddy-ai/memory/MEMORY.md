@@ -9,6 +9,7 @@ Chi tiết từng lần sửa nằm trong `.workbuddy-ai/memory/YYYY-MM-DD.md` (
 - **Không bao giờ `delete` global `window.KVPV_*`** (`79` từng làm → `KVPV_MATHAN_RAGE is not defined`). `stop()` chỉ xoá timer; `publish()` khẳng định lại mỗi poll.
 - Module bọc fn bằng `__captureESMFunction`, publish lên `window`; getter ở `esm/api.mjs`. Test: `installGlobals()`, `_O$` (không phải `_O`), transform cần `advance(200)`. `39` đã chiếm `__esmLocal0..9`.
 - Gate: `KVPV_MAP_SKILL_SWEEP(_COMMIT)`, `KVPV_GAP_SKILL_RETREAT`, `KVPV_PLAYER_ASK_AT`, `KVPV_ENTRY_POLICY.manual`, `KVPV_EVENT_PRIORITY`. An toàn: `allowKNB=false`, không trả phí/GM, không ép cast proc variety 2/3.
+- `KVPV_MODE.stop()` và `KVPV_TH300.stop()` gọi ngược nhau để release guarded hook → **phải giữ latch** `modeStopping` (`09-modes`) và `thStopping` (`08-range-evidence`); nested stop chỉ trả object tối thiểu, không chạy lại `stopOwners()`. Test pin trong `tests/combat-skill-regressions.test.mjs`.
 - `72` vòng apply phải `pendingModules.push(file);continue;` — `return` làm 98 module sau đó chết đói. `40`/`55` publish idle stub. `validHolyProcTag(value.holyProcTag)` (không phải `value`). Self-heal `43 resetProfile()`, `12 resetAdaptive()`.
 
 ## Combat
