@@ -88,7 +88,7 @@ export function initialize(){
   // Continuous mode removes the client cooldown from the selector, but replaces
   // it with a conservative global send budget. Server cooldown stays authoritative;
   // exceeding this budget is what produced the disconnect.
-  const rate={windowStart:0,windowCount:0,lastAt:0,maxPerSec:12,minGapMs:60,backoffMs:0};
+  const rate={windowStart:0,windowCount:0,lastAt:0,maxPerSec:16,minGapMs:45,backoffMs:0};
 
 
   const S={enabled:true,timer:null,timerMs:tempo.scanMs,role:null,ride:null,mansion:null,mansionAttempts:0,dispatching:false,reason:'starting',lastError:'',
@@ -141,12 +141,12 @@ export function initialize(){
     }
     return null;
   }
-  // User-approved: force the full 7701..7712 Thần Thú block plus the
-  // 5420..5422 Ảo Hóa-Thú Cưỡi skills into the Ngự Thú rotation. The client
-  // marks part of the block passive/support, so several IDs have no real
-  // cooldown row; a forged ready row makes the native selector accept them.
-  // Server still decides whether the request becomes a hit.
-  const THAN_THU_SKILL_ORDER=Object.freeze(Array.from({length:12},(_,index)=>7701+index));
+  // User-approved: force only the four Thần Thú IDs with an active client
+  // action (7701/7702/7703/7708) plus the three Ảo Hóa-Thú Cưỡi skills.
+  // The remaining 77xx IDs are passive/support in the client config and were
+  // producing server-rejected cast requests; they stay in the catalog but are
+  // no longer forced into the Ngự Thú rotation. Server still decides hits.
+  const THAN_THU_SKILL_ORDER=Object.freeze([7701,7702,7703,7708]);
   const MOUNT_ILLUSION_SKILL_ORDER=Object.freeze([5420,5421,5422]);
   const RIDE_SKILL_ORDER=Object.freeze([...THAN_THU_SKILL_ORDER,...MOUNT_ILLUSION_SKILL_ORDER]);
   const RIDE_SKILL_IDS=new Set(RIDE_SKILL_ORDER);

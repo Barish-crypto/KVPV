@@ -399,7 +399,7 @@ test('Phúc Oa rotates Tiên Kỹ skills with forced cooldown under onlyCommon',
   }
 });
 
-test('Ngự Thú rotation forces 7701..7712 and 5420..5422', () => {
+test('Ngự Thú rotation forces active Thần Thú and Ảo Hóa skills only', () => {
   const keys = ['window', 'KVPV_V1', 'KVPV_FAR_SCOPE', 'KVPV_COMPANION_COMBAT'];
   const previous = new Map(keys.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   const skillCfg = []; skillCfg[15] = 0;
@@ -464,7 +464,10 @@ test('Ngự Thú rotation forces 7701..7712 and 5420..5422', () => {
     initialize();
     const combat = window.KVPV_COMPANION_COMBAT;
     combat.configure({ tempo: { castsPerPoll: 1 }, rate: { minGapMs: 0, maxPerSec: 60 } });
-    const expected = [7701, 7702, 7703, 7704, 7705, 7706, 7707, 7708, 7709, 7710, 7711, 7712, 5420, 5421, 5422];
+    const expected = [7701, 7702, 7703, 7708, 5420, 5421, 5422];
+    for (const passive of [7704, 7705, 7706, 7707, 7709, 7710, 7711, 7712]) {
+      assert.ok(!expected.includes(passive), `${passive} is passive/support and must stay out of the forced rotation`);
+    }
     for (const [index, id] of expected.entries()) {
       combat.sync(false);
       assert.equal(rideCombat.lastSkill, id, `ride rotation step ${index + 1} must cast ${id}`);
@@ -483,6 +486,7 @@ test('Ngự Thú rotation forces 7701..7712 and 5420..5422', () => {
     const source = readFileSync(new URL('../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
     assert.ok(source.includes('const MOUNT_ILLUSION_SKILL_ORDER=Object.freeze([5420,5421,5422])'));
     assert.ok(source.includes('const RIDE_SKILL_ORDER=Object.freeze([...THAN_THU_SKILL_ORDER,...MOUNT_ILLUSION_SKILL_ORDER])'));
+    assert.ok(source.includes('const THAN_THU_SKILL_ORDER=Object.freeze([7701,7702,7703,7708])'));
     assert.ok(source.includes('if(RIDE_FORCE_COOLDOWN)row[1]=0'));
     combat.stop();
   } finally {
