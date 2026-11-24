@@ -79,6 +79,8 @@ test('companion source flags and global verified target scope are exposed', () =
   assert.ok(source.includes("coverage:'global_verified_monster_target'"));
   assert.ok(source.includes('if(!owned()||!(scope()||globalScope(role))||!live(role)'), 'the final pre-cast gate must accept a global verified target when standing outside far scope');
   assert.ok(!source.includes('if(!owned()||!scope()||!live(role)'), 'no bare far-scope gate may remain before companion cast');
+  assert.ok(source.includes('function isStackError(e)'), 'native RangeError must be isolated');
+  assert.ok(source.includes("S.reason='native_stack_guard'"), 'stack guard must expose a readable reason');
 
 });
 
@@ -151,6 +153,14 @@ test('companions cast at long range on a verified monster target outside far sco
     assert.equal(casts, 1, 'pet must cast once on the verified monster even when far-scope rejects the map');
     assert.equal(combat.status().perCompanion.pet, 1);
     assert.ok(combat.status().attempts >= 1);
+
+    petCombat.combat = () => { throw new RangeError('Maximum call stack size exceeded'); };
+    combat.sync(false);
+    assert.equal(combat.status().nativeStackGuard, true, 'native stack overflow must block further companion dispatch');
+    assert.match(combat.status().reason, /^native_stack_guard$/);
+    const attemptsAfterGuard = combat.status().attempts;
+    combat.sync(false);
+    assert.equal(combat.status().attempts, attemptsAfterGuard, 'blocked companion must not retry after stack overflow');
     combat.stop();
   } finally {
     for (const [key, descriptor] of previous) {
