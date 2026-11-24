@@ -114,6 +114,21 @@ export function initialize(){
     3021:30000,3022:0,3031:35000,3032:0,3041:40000,3051:120000,3061:0
   });
   const companionCooldown={enabled:true,scale:0.1,lastAt:Object.create(null)};
+  // One named runtime preset for the whole tuned skill set. It is descriptive
+  // by default: call apply()/reset() only when explicitly requested.
+  const SKILL_PACKAGE=Object.freeze({
+    name:'KVPV_FINAL_SKILL_PACKAGE',
+    version:'2026-11-25.03',
+    companions:Object.freeze({pet:true,fuwa:true,ride:true,than_thu:true,mansion:true}),
+    tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:8}),
+    rate:Object.freeze({maxPerSec:60,minGapMs:0,petMaxPerSec:60,petMinGapMs:0,fuwaMaxPerSec:60,fuwaMinGapMs:0,rideMaxPerSec:60,rideMinGapMs:0,thanThuMaxPerSec:12,thanThuMinGapMs:40}),
+    approach:Object.freeze({enabled:true,distance:240,castDistance:90,stopDistance:30,minGapMs:700}),
+    focus:Object.freeze({petBasic:8012,petBasicCooldownMs:0,phucOaBasicCooldownMs:0,phucOaSkill5614:false}),
+    cooldown:Object.freeze({enabled:true,scale:0.1}),
+    farSupport:true,
+    tuyetHoc:Object.freeze({priority:true,paceMs:1,visualSpeed:99999}),
+    holyRelicSkills:HOLY_RELIC_SKILLS
+  });
   // Separate from the cast budget: moving a companion is a native path request,
   // not a skill send. Keep it sparse so it cannot restart pathfinding every scan.
   const approach={enabled:true,distance:240,castDistance:90,stopDistance:30,minGapMs:700};
@@ -798,6 +813,34 @@ __esmLocal24=stop;
 
 
   W.KVPV_COMPANION_COMBAT=Object.freeze({sync,status,stop,configure,_handoff:__captureESMFunction((__esmLocal25=(()=>({actor,attempts:S.attempts,nativeCastSignals:S.nativeCastSignals}))),"_handoff")});
+
+  function applySkillPackage(){
+    const cc=W.KVPV_COMPANION_COMBAT;
+    if(!cc)return false;
+    cc.configure({
+      ...SKILL_PACKAGE.companions,
+      tempo:{...SKILL_PACKAGE.tempo},
+      rate:{...SKILL_PACKAGE.rate},
+      approach:{...SKILL_PACKAGE.approach},
+      farSupport:SKILL_PACKAGE.farSupport,
+      phucOaFocus:SKILL_PACKAGE.focus.phucOaSkill5614,
+      phucOaBasicFocus:{enabled:true,cooldownMs:SKILL_PACKAGE.focus.phucOaBasicCooldownMs},
+      petBasicFocus:{skillId:SKILL_PACKAGE.focus.petBasic,cooldownMs:SKILL_PACKAGE.focus.petBasicCooldownMs},
+      companionCooldown:{enabled:SKILL_PACKAGE.cooldown.enabled,scale:SKILL_PACKAGE.cooldown.scale}
+    });
+    const th=W.KVPV_TH300;
+    if(SKILL_PACKAGE.tuyetHoc.priority)th?.setTuyetHocPriority?.(true,SKILL_PACKAGE.tuyetHoc.paceMs);
+    th?.setTianQuanTuyetHocVisualSpeed?.(SKILL_PACKAGE.tuyetHoc.visualSpeed);
+    return true;
+  }
+  function skillPackageStatus(){
+    const cc=W.KVPV_COMPANION_COMBAT?.status?.()??null,th=W.KVPV_TH300?.status?.(false)??null;
+    return {...SKILL_PACKAGE,applied:{
+      companion:cc?{sources:cc.sources,tempo:cc.tempo,castRate:cc.castRate,approach:cc.approach,companionCooldown:cc.companionCooldown,holyRelicSkills:cc.holyRelicSkills}:null,
+      tuyetHoc:th?{tqThPaceMs:th.tqThPaceMs,skillPriority:th.skillPriority}:null
+    }};
+  }
+  W.KVPV_SKILL_PACKAGE=Object.freeze({...SKILL_PACKAGE,apply:applySkillPackage,reset:applySkillPackage,status:skillPackageStatus});
 
   sync();if(owned())scheduleScan(nextScanInterval());
 

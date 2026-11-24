@@ -53,6 +53,10 @@ test('companion fallback scan tightens near native skill readiness', () => {
     assert.ok(combat.status().pollIntervalMs >= 1);
     assert.ok(combat.status().pollIntervalMs <= 2);
     assert.deepEqual(combat.status().tempo, { scanMs: 1, readyWindowMs: 24, boostFactor: 0.35, castsPerPoll: 8 });
+    assert.equal(window.KVPV_SKILL_PACKAGE.name, 'KVPV_FINAL_SKILL_PACKAGE');
+    assert.equal(window.KVPV_SKILL_PACKAGE.apply(), true, 'preset apply must be callable');
+    assert.equal(window.KVPV_SKILL_PACKAGE.status().applied.companion.tempo.castsPerPoll, 8);
+    assert.equal(window.KVPV_SKILL_PACKAGE.reset(), true, 'preset reset must be callable');
 
     selector._rtt = [[8001, Date.now() + 100]];
     intervals[0].callback();
@@ -86,6 +90,8 @@ test('companion source flags and global verified target scope are exposed', () =
   assert.match(source, /function globalScope\(role\)/);
   assert.ok(source.includes("['pet',2,forceAll||S.sources.pet!==false]"));
   assert.ok(source.includes('sync,status,stop,configure'));
+  assert.ok(source.includes('const SKILL_PACKAGE=Object.freeze({'), 'runtime skill preset must be declared');
+  assert.ok(source.includes('W.KVPV_SKILL_PACKAGE=Object.freeze('), 'runtime skill preset must be exposed globally');
   assert.ok(!source.includes('__getKVPV2()?.eligible?.'), 'companion dispatch must not require far-scope eligibility');
   assert.ok(source.includes("castResult=combat.combat(selected,0,targetKind)"), 'companion must cast through native combat without player TH bookkeeping');
   assert.ok(!source.includes("cast(selected,combat.target,combat,'50-companion-combat'"), 'companion must not call player cast verification');
