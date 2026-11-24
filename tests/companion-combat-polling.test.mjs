@@ -93,10 +93,15 @@ test('companion source flags and global verified target scope are exposed', () =
   assert.ok(!source.includes('if(!owned()||!scope()||!live(role)'), 'no bare far-scope gate may remain before companion cast');
   assert.ok(source.includes('const tempo={scanMs:3,readyWindowMs:24,boostFactor:0.35,castsPerPoll:2}'), 'companion tempo must default to fast bounded-burst polling');
   assert.ok(source.includes('S.farSupportSkips++'), 'far-support casts must be counted when native range is bypassed');
+  assert.ok(source.includes('const farSupport=S.farSupport!==false&&(scope()||globalScope(role))'), 'every companion skill block must work on every map');
+  assert.ok(source.includes('const rideOn=forceAll||S.sources.ride!==false||p.rideFollow!==false'), 'ride must not depend on profile rideFollow');
+  assert.ok(source.includes("const FAR_SUPPORT_SCOPES=Object.freeze(['THIEN_QUAN','LINH_LUNG','PHU_VAN'])"), 'far-ring maps must stay explicit');
+  assert.ok(source.includes("if(farRingScope()){S.approachReason[key]='far_ring_hold_distance';return false;}"), 'pet/fuwa must not approach the boss on far-ring maps');
+  assert.ok(source.includes("contexts:['pet','fuwa','ride','mansion']"), 'mansion context must be visible');
   assert.ok(source.includes('function approachTarget(key,context,target)'), 'support companions need a separate approach path');
   assert.ok(source.includes('approachTarget(key,context,target)'), 'approach must run before native skill selection');
   assert.ok(source.includes("component(context,'_zet')"), 'approach must use the companion native mover');
-  assert.ok(source.includes('approach:{...approach}'), 'approach policy must be visible in status');
+  assert.ok(source.includes('approach:{...approach,farRingHold:true}'), 'approach policy and far-ring hold must be visible in status');
   assert.ok(source.includes('castDistance:90'), 'companion casts must wait until the native move has closed the distance');
   assert.ok(source.includes("if(approachTarget(key,context,target)){S.reason='approach_in_progress';return;}"), 'pending approach must not spend a cast token');
   assert.ok(!source.includes('speed='), 'approach must not change movement speed');
@@ -796,13 +801,13 @@ test('Linh Thú and Phúc Oa move toward a verified boss with the companion nati
   try {
     initialize();
     const combat = window.KVPV_COMPANION_COMBAT;
-    assert.deepEqual(combat.status().approach, { enabled: true, distance: 240, castDistance: 90, stopDistance: 30, minGapMs: 700 });
+    assert.deepEqual(combat.status().approach, { enabled: true, distance: 240, castDistance: 90, stopDistance: 30, minGapMs: 700, farRingHold: true });
     const tuned = combat.configure({
       tempo: { castsPerPoll: 1 },
       rate: { minGapMs: 0, maxPerSec: 60 },
       approach: { enabled: true, distance: 240, castDistance: 90, stopDistance: 30, minGapMs: 700 }
     });
-    assert.deepEqual(tuned.approach, { enabled: true, distance: 240, castDistance: 90, stopDistance: 30, minGapMs: 700 });
+    assert.deepEqual(tuned.approach, { enabled: true, distance: 240, castDistance: 90, stopDistance: 30, minGapMs: 700, farRingHold: true });
     assert.throws(() => combat.configure({ approach: { distance: 100, stopDistance: 100 } }), /stopDistance must be below distance/);
     assert.throws(() => combat.configure({ approach: { castDistance: 5 } }), /castDistance must be 20\.\.600/);
     assert.throws(() => combat.configure({ approach: { enabled: 'yes' } }), /approach.enabled must be boolean/);
@@ -950,6 +955,185 @@ test('companions cast in parallel lanes inside one sync under the global budget'
     combat.sync(false);
     const totalAfterCap = casts.pet.length + casts.fuwa.length + casts.ride.length + casts.mansion.length;
     assert.equal(totalAfterCap, totalAfterParallel + 1, 'global maxPerSec must still cap simultaneous lanes');
+    combat.stop();
+  } finally {
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  }
+});
+
+test('far-ring maps keep pet and fuwa at range while still casting', () => {
+  const keys = ['window', 'KVPV_V1', 'KVPV_FAR_SCOPE', 'KVPV_DESKTOP_CONTROL', 'KVPV_COMPANION_COMBAT'];
+  const previous = new Map(keys.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  const moves = [];
+  const casts = [];
+  const target = {
+    property: { get: key => key === 'type' ? 1 : key === 'hp' ? [120, 120] : key === 'id' ? 'mob' :
+      key === 'position' ? { x: 500, y: 0 } : null }
+  };
+  const skillCfg = []; skillCfg[15] = 1;
+  const selector = {
+    _rtt: [[8001, Date.now() - 1]],
+    _wet: [],
+    _Tet: -1,
+    selectSkill: () => 8001,
+    property: { get: key => key === 'type' ? 2 : key === 'exterior' ? [0, 0, 0, 0, 0, 0] : null }
+  };
+  const petCombat = {
+    target: null,
+    _jh: null,
+    setTarget(value) { this.target = value; },
+    isValidTarget: () => true,
+    isValidRange: () => false,
+    isCooldown: () => true,
+    combat() { casts.push(8001); return true; }
+  };
+  const pet = {
+    property: { get: key => key === 'type' ? 2 : key === 'id' ? 'pet' : key === 'position' ? { x: 0, y: 0 } : null },
+    getComponent: key => key === 'skill' ? selector : key === 'combat' ? petCombat :
+      key === 'mover' ? { running: () => false, moveTo(x, y) { moves.push({ x, y }); } } : null,
+    on() {}, off() {}
+  };
+  const master = { target, isValidTarget: () => true, property: { get: () => null } };
+  const role = {
+    property: { get: key => key === 'type' ? 4 : key === 'petContext' ? pet : key === 'id' ? 'player' : null },
+    getComponent: () => master,
+    on() {}, off() {}
+  };
+  const window = {
+    __KVPV_OWN_ACTOR_ID: '12345',
+    _Ba: {
+      _rJ: { _O$: { ins: { actorId: '12345', isDead: false } } },
+      _Jtt: { _ant: { ins: { getCfgById: () => skillCfg } } }
+    },
+    _C: { _Ba: { instance: { getRole: () => role } } },
+    _d: { _Yct: { _Eet: 'skill', _Het: 'combat', _zet: 'mover' } },
+    _ft: { _po: { ins: { getCfgById: () => [] } } },
+    KVPV: { core: { scene: { combat: { claim: () => true } } } },
+    setInterval: () => ({}),
+    clearInterval() {}
+  };
+
+  Object.defineProperties(globalThis, {
+    window: { configurable: true, writable: true, value: window },
+    KVPV_V1: { configurable: true, writable: true, value: { scopeProfile: () => ({}), timers: {
+      setInterval: window.setInterval.bind(window), clearInterval: window.clearInterval.bind(window)
+    } } },
+    KVPV_FAR_SCOPE: { configurable: true, writable: true, value: { status: () => ({ inside: true, kind: 'THIEN_QUAN' }) } },
+    KVPV_DESKTOP_CONTROL: { configurable: true, writable: true, value: { scopeProfile: () => ({}) } },
+    KVPV_COMPANION_COMBAT: { configurable: true, writable: true, value: null }
+  });
+
+  try {
+    initialize();
+    const combat = window.KVPV_COMPANION_COMBAT;
+    combat.configure({ tempo: { castsPerPoll: 1 }, rate: { minGapMs: 0, maxPerSec: 60 } });
+    combat.sync(false);
+    assert.deepEqual(moves, [], 'no companion moveTo on a far-ring map');
+    assert.equal(combat.status().approachReason.pet, 'far_ring_hold_distance');
+    assert.equal(casts.length, 1, 'pet must still cast from the far distance');
+    const status = combat.status();
+    assert.equal(status.currentFarRing, true);
+    assert.equal(status.approach.farRingHold, true);
+    assert.deepEqual(status.farSupportScopes, ['THIEN_QUAN', 'LINH_LUNG', 'PHU_VAN']);
+    combat.stop();
+  } finally {
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  }
+});
+
+test('ride and mansion skill blocks still work on an outside map', () => {
+  const keys = ['window', 'KVPV_V1', 'KVPV_FAR_SCOPE', 'KVPV_DESKTOP_CONTROL', 'KVPV_COMPANION_COMBAT'];
+  const previous = new Map(keys.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  const casts = { ride: [], mansion: [] };
+  const target = {
+    property: { get: key => key === 'type' ? 1 : key === 'hp' ? [120, 120] : key === 'id' ? 'mob' : null }
+  };
+  const skillCfg = []; skillCfg[15] = 0;
+  function makeContext(kind, type) {
+    const selector = {
+      _Cet: true,
+      get onlyCommon() { return this._Cet; },
+      set onlyCommon(value) { this._Cet = !!value; },
+      _rtt: [[3834, Date.now() + 60_000]],
+      _wet: [],
+      _Tet: -1,
+      selectSkill() {
+        if (this._Cet) return -1;
+        for (const row of this._rtt) if (Number(row?.[1]) < Date.now()) return Number(row[0]);
+        return -1;
+      },
+      property: { get: key => key === 'type' ? type : key === 'exterior' ? [0, 0, 0, 0, 0, 0] : null }
+    };
+    return {
+      property: { get: key => key === 'type' ? type : key === 'id' ? kind : null },
+      getComponent: key => key === 'skill' ? selector : key === 'combat' ? {
+        target: null,
+        _jh: null,
+        setTarget(value) { this.target = value; },
+        isValidTarget: () => true,
+        isValidRange: () => false,
+        isCooldown: () => true,
+        combat(id) { casts[kind].push(id); return true; }
+      } : null,
+      on() {}, off() {}
+    };
+  }
+  const ride = makeContext('ride', 7);
+  const mansion = makeContext('mansion', 12);
+  const master = { target, isValidTarget: () => true, property: { get: () => null } };
+  const role = {
+    property: { get: key => key === 'type' ? 4 : key === 'rideContext' ? ride :
+      key === 'mansionContext' ? mansion : key === 'id' ? 'player' : null },
+    getComponent: () => master,
+    on() {}, off() {}
+  };
+  const window = {
+    __KVPV_OWN_ACTOR_ID: '12345',
+    _Ba: {
+      _rJ: { _O$: { ins: { actorId: '12345', isDead: false } } },
+      _Jtt: { _ant: { ins: { getCfgById: () => skillCfg } } }
+    },
+    _C: { _Ba: { instance: { getRole: () => role } } },
+    _d: { _Yct: { _Eet: 'skill', _Het: 'combat' } },
+    _ft: { _po: { ins: { getCfgById: () => [] } } },
+    KVPV: { core: { scene: { combat: { claim: () => true } } } },
+    setInterval: () => ({}),
+    clearInterval() {}
+  };
+
+  Object.defineProperties(globalThis, {
+    window: { configurable: true, writable: true, value: window },
+    KVPV_V1: { configurable: true, writable: true, value: { scopeProfile: () => ({}), timers: {
+      setInterval: window.setInterval.bind(window), clearInterval: window.clearInterval.bind(window)
+    } } },
+    KVPV_FAR_SCOPE: { configurable: true, writable: true, value: { status: () => ({ inside: false, kind: 'OUTSIDE' }) } },
+    KVPV_DESKTOP_CONTROL: { configurable: true, writable: true, value: { scopeProfile: () => ({ rideFollow: false, mansionFollow: false }) } },
+    KVPV_COMPANION_COMBAT: { configurable: true, writable: true, value: null }
+  });
+
+  try {
+    initialize();
+    const combat = window.KVPV_COMPANION_COMBAT;
+    combat.configure({ tempo: { castsPerPoll: 1 }, rate: { minGapMs: 0, maxPerSec: 60 } });
+    combat.sync(false);
+    assert.equal(casts.ride.length, 1, 'ride must ignore rideFollow:false on any map');
+    assert.equal(casts.mansion.length, 1, 'mansion must work on any map');
+    const status = combat.status();
+    assert.equal(status.currentFarRing, false);
+    assert.equal(status.farSupportAllMaps, true);
+    assert.equal(status.rideForced, true);
+    assert.equal(status.farSupportSkips, 2);
+    assert.equal(status.contexts.length, 4);
+    combat.configure({ farSupport: false });
+    const before = casts.ride.length + casts.mansion.length;
+    combat.sync(false);
+    assert.equal(casts.ride.length + casts.mansion.length, before, 'opt-out must restore native range gate');
     combat.stop();
   } finally {
     for (const [key, descriptor] of previous) {
