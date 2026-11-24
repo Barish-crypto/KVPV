@@ -51,11 +51,16 @@ test('companion fallback scan tightens near native skill readiness', () => {
     initialize();
     const combat = window.KVPV_COMPANION_COMBAT;
     assert.ok(combat.status().pollIntervalMs >= 1);
-    assert.ok(combat.status().pollIntervalMs < 8);
+    assert.ok(combat.status().pollIntervalMs <= 6);
+    assert.deepEqual(combat.status().tempo, { scanMs: 6, readyWindowMs: 40, boostFactor: 0.5 });
 
     selector._rtt = [[8001, Date.now() + 100]];
     intervals[0].callback();
-    assert.equal(combat.status().pollIntervalMs, 8);
+    assert.equal(combat.status().pollIntervalMs, 6);
+
+    const tuned = combat.configure({ tempo: { scanMs: 4, readyWindowMs: 60, boostFactor: 0.4 } });
+    assert.deepEqual(tuned.tempo, { scanMs: 4, readyWindowMs: 60, boostFactor: 0.4 });
+    assert.throws(() => combat.configure({ tempo: { scanMs: 0 } }), /tempo.scanMs/);
     combat.stop();
   } finally {
     for (const [key, descriptor] of previous) {
@@ -79,6 +84,7 @@ test('companion source flags and global verified target scope are exposed', () =
   assert.ok(source.includes("coverage:'global_verified_monster_target'"));
   assert.ok(source.includes('if(!owned()||!(scope()||globalScope(role))||!live(role)'), 'the final pre-cast gate must accept a global verified target when standing outside far scope');
   assert.ok(!source.includes('if(!owned()||!scope()||!live(role)'), 'no bare far-scope gate may remain before companion cast');
+  assert.ok(source.includes('const tempo={scanMs:6,readyWindowMs:40,boostFactor:0.5}'), 'companion tempo must default to fast native-readiness polling');
   assert.ok(source.includes('function isStackError(e)'), 'native RangeError must be isolated');
   assert.ok(source.includes("S.reason='native_stack_guard'"), 'stack guard must expose a readable reason');
 

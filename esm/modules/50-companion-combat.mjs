@@ -83,10 +83,11 @@ export function initialize(){
   const W=window,old=__getKVPV0(),carry=old?._handoff?.();
 
   try{old?.stop?.();}catch(e){__getKVPV4()?.diagnostics?.record?.(e);}
-  const actor=String(W.__KVPV_OWN_ACTOR_ID??''),allowed=new Set(),scanMs=8;
+  const actor=String(W.__KVPV_OWN_ACTOR_ID??''),allowed=new Set();
+  const tempo={scanMs:6,readyWindowMs:40,boostFactor:0.5};
 
 
-  const S={enabled:true,timer:null,timerMs:scanMs,role:null,ride:null,mansion:null,mansionAttempts:0,dispatching:false,reason:'starting',lastError:'',
+  const S={enabled:true,timer:null,timerMs:tempo.scanMs,role:null,ride:null,mansion:null,mansionAttempts:0,dispatching:false,reason:'starting',lastError:'',
 
     attempts:carry?.actor===actor?Number(carry.attempts)||0:0,nativeCastSignals:carry?.actor===actor?Number(carry.nativeCastSignals)||0:0,lastSkill:null,lastTarget:null,nativeAutoAttempts:0,perCompanion:{pet:0,fuwa:0,ride:0},lastCompanion:null,
     sources:{pet:true,fuwa:true,ride:true,cloak:true},stackBlocked:W.__KVPV_COMPANION_STACK_BLOCKED===true};
@@ -133,7 +134,7 @@ __esmLocal10=playerSkill;
     if(!selector?._Cet)for(const row of ready){
       const readyAt=Number(row?.[1]);
       if(readyAt<now){id=Number(row?.[0]);break;}
-      if(nextReady===null&&Number.isFinite(readyAt)&&readyAt<=now+25){nextReady=Number(row?.[0]);nextReadyAt=readyAt;}
+      if(nextReady===null&&Number.isFinite(readyAt)&&readyAt<=now+tempo.readyWindowMs){nextReady=Number(row?.[0]);nextReadyAt=readyAt;}
     }
     if(id===-1&&common.length){
       let index;
@@ -142,7 +143,7 @@ __esmLocal10=playerSkill;
         index=mode!==1||Number(exterior?.[5])>0?0:1;
         const row=common[index],readyAt=Number(row?.[1]);
         if(row&&readyAt<now)id=Number(row[0]);
-        else if(Number.isFinite(readyAt)&&readyAt<=now+25)return {id:Number(row?.[0]??-1),boundary:true,waitMs:Math.max(0,readyAt-now)};
+        else if(Number.isFinite(readyAt)&&readyAt<=now+tempo.readyWindowMs)return {id:Number(row?.[0]??-1),boundary:true,waitMs:Math.max(0,readyAt-now)};
       }else{
         index=(Number(selector?._Tet)+1)%common.length;
         if(mode===1&&index===0)index=Number(prop(selector,'exterior')?.[5])>0?0:1;
@@ -152,7 +153,7 @@ __esmLocal10=playerSkill;
     if(id===-1&&nextReady!==null)return {id:nextReady,boundary:true,waitMs:Math.max(0,nextReadyAt-now)};
     const row=[...ready,...common].find(r=>Number(r?.[0])===id);
     const readyAt=Number(row?.[1]);
-    const boundary=Number.isFinite(readyAt)&&readyAt>now&&readyAt<=now+25;
+    const boundary=Number.isFinite(readyAt)&&readyAt>now&&readyAt<=now+tempo.readyWindowMs;
     return {id,boundary,waitMs:boundary?readyAt-now:null,forced:false};
   }
 
@@ -166,9 +167,9 @@ __esmLocal10=playerSkill;
       if(preview?.boundary&&Number.isFinite(preview.waitMs)&&preview.waitMs>=0)
         nearestReadyMs=Math.min(nearestReadyMs,preview.waitMs);
     }
-    return nearestReadyMs<=scanMs
-      ?Math.max(1,Math.min(scanMs,Math.ceil(nearestReadyMs*0.75)))
-      :scanMs;
+    return nearestReadyMs<=tempo.readyWindowMs
+      ?Math.max(1,Math.min(tempo.scanMs,Math.ceil(nearestReadyMs*tempo.boostFactor)))
+      :tempo.scanMs;
   }
 
   function scheduleScan(ms){
@@ -323,10 +324,15 @@ __esmLocal19=unbind;
 __esmLocal20=sync;
 
 
-  function configure(config={}){if(!config||typeof config!=='object'||Array.isArray(config))throw Error('Combat companion config must be an object');for(const key of ['pet','fuwa','ride','cloak'])if(config[key]!==undefined){if(typeof config[key]!=='boolean')throw Error('Combat companion '+key+' must be boolean');S.sources[key]=config[key];}return status();}
+  function configure(config={}){if(!config||typeof config!=='object'||Array.isArray(config))throw Error('Combat companion config must be an object');for(const key of ['pet','fuwa','ride','cloak'])if(config[key]!==undefined){if(typeof config[key]!=='boolean')throw Error('Combat companion '+key+' must be boolean');S.sources[key]=config[key];}
+    if(config.tempo!==undefined){const t=config.tempo;if(!t||typeof t!=='object'||Array.isArray(t))throw Error('Combat companion tempo must be an object');
+      for(const key of ['scanMs','readyWindowMs'])if(t[key]!==undefined&&(!Number.isSafeInteger(t[key])||t[key]<1||t[key]>200))throw Error('Combat companion tempo.'+key+' must be 1..200');
+      if(t.boostFactor!==undefined&&(typeof t.boostFactor!=='number'||!Number.isFinite(t.boostFactor)||t.boostFactor<0.25||t.boostFactor>1))throw Error('Combat companion tempo.boostFactor must be 0.25..1');
+      Object.assign(tempo,t);if(!S.stackBlocked)scheduleScan(nextScanInterval());}
+    return status();}
   function status(){const combat=component(S.ride,'_Het'),selector=component(S.ride,'_Eet');return {
 
-    sources:{...S.sources},coverage:'global_verified_monster_target',nativeStackGuard:S.stackBlocked,mansionAttempts:S.mansionAttempts,rideFollow:settings().rideFollow!==false,mansionFollow:settings().mansionFollow===true,mansionPresent:!!S.mansion,mansionNativeRangeGate:true,enabled:S.enabled,mode:'pet_fuwa_ride_mansion_native_basic_and_skills',reason:S.reason,lastError:S.lastError,scanMs,pollIntervalMs:S.timerMs,clientSkillCooldownMs:null,nativeAutoAttempts:S.nativeAutoAttempts,perCompanion:{...S.perCompanion},lastCompanion:S.lastCompanion,
+    sources:{...S.sources},coverage:'global_verified_monster_target',nativeStackGuard:S.stackBlocked,mansionAttempts:S.mansionAttempts,rideFollow:settings().rideFollow!==false,mansionFollow:settings().mansionFollow===true,mansionPresent:!!S.mansion,mansionNativeRangeGate:true,enabled:S.enabled,mode:'pet_fuwa_ride_mansion_native_basic_and_skills',reason:S.reason,lastError:S.lastError,tempo:{...tempo},scanMs:tempo.scanMs,pollIntervalMs:S.timerMs,clientSkillCooldownMs:null,nativeAutoAttempts:S.nativeAutoAttempts,perCompanion:{...S.perCompanion},lastCompanion:S.lastCompanion,
 
     attempts:S.attempts,nativeCastSignals:S.nativeCastSignals,lastSkill:S.lastSkill,lastTarget:S.lastTarget,
 
