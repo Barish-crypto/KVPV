@@ -84,14 +84,16 @@ function priority(){
 }
 __esmLocal9=priority;
 
+function scheduleTick(ms){if(S.timer===null||S.pollMs===ms)return;const clear=__getKVPV10()?.timers?.clearInterval??W.clearInterval;clear(S.timer);S.pollMs=ms;S.timer=(__getKVPV10()?.timers?.setInterval??W.setInterval)(tick,ms);}
 function tick(){try{
- if(!S.enabled||!own()){releaseCrystalGuard();S.reason='actor_unavailable';return;}
- if(excluded()){releaseCrystalGuard();S.reason='excluded_tranh_ba_tu_phuong';return;}
+ if(!S.enabled||!own()){releaseCrystalGuard();scheduleTick(100);S.reason='actor_unavailable';return;}
+ if(excluded()){releaseCrystalGuard();scheduleTick(100);S.reason='excluded_tranh_ba_tu_phuong';return;}
  const crystal=crystalScope();
  if(!crystal)releaseCrystalGuard();
- if(W._Ba?._rJ?._O$?.ins?.isDead===true){releaseCrystalGuard();S.reason='dead';return;}
- if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){releaseCrystalGuard();S.reason='manual_ui';return;}
- const blocked=priority();if(blocked){releaseCrystalGuard();S.reason=blocked;return;}
+ if(W._Ba?._rJ?._O$?.ins?.isDead===true){releaseCrystalGuard();scheduleTick(100);S.reason='dead';return;}
+ if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){releaseCrystalGuard();scheduleTick(100);S.reason='manual_ui';return;}
+ const blocked=priority();if(blocked){releaseCrystalGuard();scheduleTick(100);S.reason=blocked;return;}
+ scheduleTick(16);
  const role=W._C?._Ba?.instance?.getRole?.(Number(actor)),combat=get(role,'_Het'),selector=get(role,'_Eet'),mover=get(role,'_zet'),target=combat?.target;
  if(crystal&&!installCrystalGuard(combat)){S.reason='crystal_guard_unavailable';return;}
  const kind=Number(target?.property?.get?.('type'));
@@ -131,12 +133,12 @@ __esmLocal10=tick;
 function stop(reason='stop'){S.enabled=false;releaseCrystalGuard();const clear=__getKVPV10()?.timers?.clearInterval??W.clearInterval;if(S.timer!==null&&typeof clear==='function')clear(S.timer);S.timer=null;S.reason=reason;}
 __esmLocal13=stop;
 
-function status(){return {enabled:S.enabled,skill:S.skill,crystalMap:CRYSTAL_MAP,crystalScene:CRYSTAL_SCENE,crystalSkills:[...BASIC_IDS,...(W.KVPV_SKILL_CATALOG?.activeIds??[])],crystalMode:'native range, skill thuong plus tuyet hoc',crystalCasts:S.crystalCasts,crystalBlockedNonBasic:S.crystalBlocked,goal:crystalScope()?null:310,tolerance:crystalScope()?null:5,pollMs:16,insideExcludedEvent:excluded(),distance:S.distance,casts:S.casts,moves:S.moves,lastCastAt:S.lastCastAt,reason:S.reason,error:S.error,nativeCooldown:false,nativeRange:true};}
+function status(){return {enabled:S.enabled,skill:S.skill,crystalMap:CRYSTAL_MAP,crystalScene:CRYSTAL_SCENE,crystalSkills:[...BASIC_IDS,...(W.KVPV_SKILL_CATALOG?.activeIds??[])],crystalMode:'native range, skill thuong plus tuyet hoc',crystalCasts:S.crystalCasts,crystalBlockedNonBasic:S.crystalBlocked,goal:crystalScope()?null:310,tolerance:crystalScope()?null:5,pollMs:S.pollMs||16,insideExcludedEvent:excluded(),distance:S.distance,casts:S.casts,moves:S.moves,lastCastAt:S.lastCastAt,reason:S.reason,error:S.error,nativeCooldown:false,nativeRange:true};}
 __esmLocal14=status;
 
 W.KVPV_BASIC310_UNIVERSAL=Object.freeze({status,tick,stop});
 const schedule=__getKVPV10()?.timers?.setInterval??W.setInterval;
-if(typeof W.setInterval==='function'&&typeof schedule==='function')S.timer=schedule(tick,16);
+if(typeof W.setInterval==='function'&&typeof schedule==='function'){S.pollMs=16;S.timer=schedule(tick,16);}
 tick();
 })),""))();
 }

@@ -201,9 +201,11 @@ function ensureGuard(c){
 }
 __esmLocal11=ensureGuard;
 
+function scheduleTick(ms){if(S.timer===null||S.pollMs===ms)return;const clear=__getKVPV4()?.timers?.clearInterval??W.clearInterval;clear(S.timer);S.pollMs=ms;S.timer=(__getKVPV4()?.timers?.setInterval??W.setInterval)(tick,ms);}
 function tick(){if(!S.enabled){detachAdaptiveTarget();return;}
  try{
-  if(!own()||type()!==84){detachAdaptiveTarget();releaseGuard();restoreMove();S.reason='outside_kiem_khieu';return;}
+  if(!own()||type()!==84){detachAdaptiveTarget();releaseGuard();restoreMove();scheduleTick(100);S.reason='outside_kiem_khieu';return;}
+  scheduleTick(16);
   const role=W._C?._Ba?.instance?.getRole?.(Number(actor)),combat=comp(role,'_Het'),sel=comp(role,'_Eet'),target=combat?.target;
   if(!role||W._Ba?._rJ?._O$?.ins?.isDead===true){detachAdaptiveTarget();releaseGuard();restoreMove();S.reason='waiting_valid_target';return;}
   if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){detachAdaptiveTarget();releaseGuard();restoreMove();S.reason='manual_ui';return;}
@@ -253,12 +255,12 @@ function setAdaptiveRanking(enabled=true){adaptive.enabled=!!enabled;if(!adaptiv
 function stop(reason='stopped'){S.enabled=false;detachAdaptiveTarget();releaseGuard();restoreMove();const clear=__getKVPV4()?.timers?.clearInterval??W.clearInterval;if(S.timer!=null&&typeof clear==='function')clear(S.timer);S.timer=null;S.reason=reason;}
 __esmLocal19=stop;
 
-function status(){return {enabled:S.enabled,inside:type()===84,skills:[...C.tuyetHoc,...C.skills,...(__getKVPV3()?.skills?.().map(__captureESMFunction((__esmLocal21=(x=>x.id)),""))||[])],combo:'transformed skills, then skill thuong plus every tuyet hoc',pollMs:100,askGapMs:askGap(),nativeCooldownPreserved:false,tuyetHoc:true,casts:S.casts,transformCasts:S.transformCasts,thCasts:S.thCasts,basicCasts:S.basicCasts,lastSkill:S.lastSkill,adaptiveCombo:adaptiveStatus(),blockedCooldown:S.blocked,filteredNonCombo:S.filtered,filterActive:!!S.guard,sceneId:W._C?._Mn?._Cn?.currentID??null,sceneType:type(),actorMatch:!!own(),targetType:(__captureESMFunction((__esmLocal22=(()=>{const r=W._C?._Ba?.instance?.getRole?.(Number(actor));return comp(r,'_Het')?.target?.property?.get?.('type')??null;})),""))(),combatMode:__getKVPV2()?.status?.(false)?.mode??null,timerActive:S.timer!==null,moveFactor:C.moveFactor,movement:S.movement,moveBase:S.moveBase,moveApplied:S.moveApplied,moveActive:!!MOVE.obj,visual:{...S.visual,transformVisualFactor:null,visualOnly:false,nativeSkillSpeed:true},reason:S.reason,error:S.error};}
+function status(){return {enabled:S.enabled,inside:type()===84,skills:[...C.tuyetHoc,...C.skills,...(__getKVPV3()?.skills?.().map(__captureESMFunction((__esmLocal21=(x=>x.id)),""))||[])],combo:'transformed skills, then skill thuong plus every tuyet hoc',pollMs:S.pollMs||16,askGapMs:askGap(),nativeCooldownPreserved:false,tuyetHoc:true,casts:S.casts,transformCasts:S.transformCasts,thCasts:S.thCasts,basicCasts:S.basicCasts,lastSkill:S.lastSkill,adaptiveCombo:adaptiveStatus(),blockedCooldown:S.blocked,filteredNonCombo:S.filtered,filterActive:!!S.guard,sceneId:W._C?._Mn?._Cn?.currentID??null,sceneType:type(),actorMatch:!!own(),targetType:(__captureESMFunction((__esmLocal22=(()=>{const r=W._C?._Ba?.instance?.getRole?.(Number(actor));return comp(r,'_Het')?.target?.property?.get?.('type')??null;})),""))(),combatMode:__getKVPV2()?.status?.(false)?.mode??null,timerActive:S.timer!==null,moveFactor:C.moveFactor,movement:S.movement,moveBase:S.moveBase,moveApplied:S.moveApplied,moveActive:!!MOVE.obj,visual:{...S.visual,transformVisualFactor:null,visualOnly:false,nativeSkillSpeed:true},reason:S.reason,error:S.error};}
 __esmLocal20=status;
 
 W.KVPV_KIEM_KHIEU_BASIC=Object.freeze({tick,status,stop,setAdaptiveRanking});
 const schedule=__getKVPV4()?.timers?.setInterval??W.setInterval;
-if(typeof W.setInterval==='function'&&typeof schedule==='function')S.timer=schedule(tick,16);
+if(typeof W.setInterval==='function'&&typeof schedule==='function'){S.pollMs=16;S.timer=schedule(tick,16);}
 tick();
 })),""))();
 }
