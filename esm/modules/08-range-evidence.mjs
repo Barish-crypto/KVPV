@@ -756,7 +756,7 @@ export function initialize(){
   // 1ms scan and interleaved basics/TH. The tower modules call the same setters
   // again (idempotent); tqFive.active() still gates the five-basics profile to
   // the three tower scopes, so other maps keep their native range/owner gates.
-  const CFG={min:300,max:310,goal:302,tolerance:5,scanMs:1,basicOnly:false,basicAnimationSpeed:99,tqBasicVisualSpeed:1,tqTuyetHocVisualSpeed:99,clientPaceMs:null,afterTHWaitMs:0,moveWaitMs:150,castTtlMs:3500,minCastConfirmations:2,paceMs:75};
+  const CFG={min:300,max:310,goal:302,tolerance:5,scanMs:1,basicOnly:false,basicAnimationSpeed:99,tqBasicVisualSpeed:1,tqTuyetHocVisualSpeed:99,clientPaceMs:null,afterTHWaitMs:0,moveWaitMs:150,castTtlMs:3500,minCastConfirmations:2,paceMs:75,tqThPaceMs:10};
   // Thiên Quan stands anywhere in the 300..310 band. The generic 5-unit
   // tolerance is too narrow for the whole band and used to leave the player
   // waiting for a ring recovery while already inside the intended band.
@@ -802,7 +802,7 @@ base=value;}});}
   const transforming=__captureESMFunction((__esmLocal39=(()=>__getKVPV19()?.transformed?.()&&__getKVPV19()?.isEnabled?.()===true)),"transforming");
   const isTransformSkill=__captureESMFunction((__esmLocal40=(id=>transforming()&&__getKVPV19()?.has?.(Number(id))===true)),"isTransformSkill");
 
-  const currentPace=__captureESMFunction((__esmLocal41=(()=>tqFive?.active()?100:(mixed.enabled&&skillPriority==='interleaved'&&
+  const currentPace=__captureESMFunction((__esmLocal41=(()=>tqFive?.active()?CFG.tqThPaceMs:(mixed.enabled&&skillPriority==='interleaved'&&
     (scopedCombat()?.intervalMs??CFG.clientPaceMs??(transforming()?10:(mixed.enabled&&mixed.wantBasic&&mixed.basicPaceMs!==null?mixed.basicPaceMs:(pacer?.pace()??CFG.paceMs))))))),"currentPace");
 
   function setClientPace(value=1){if(value===null){CFG.clientPaceMs=null;return {clientPaceMs:null};}const n=Number(value);if(!Number.isFinite(n)||n<0||n>1000)throw Error('Client pace must be 0..1000 ms');CFG.clientPaceMs=n;return {clientPaceMs:n};}
@@ -3417,7 +3417,7 @@ __esmLocal299=status;
 
       skills:ready.map(__captureESMFunction((__esmLocal306=(x=>({...x,...stats(occ,x.id),verifiedDistance:supportedDistance(occ,x.id),verified:verified(occ,x.id)}))),"")),
 
-      afterTHWaitMs:CFG.afterTHWaitMs,basicHitQuota:mixed.hitQuota,confirmedSinceTH:mixed.confirmedSinceTH,thCycles:mixed.thCycles,primaryBasicEnabled:tqFive?.active()||mixed.primary,primaryBasicSkillId:primaryBasicId(),primaryBasicClientWaitMs:tqFive?.active()?tqFive.wait():mixed.basicPaceMs,primaryBasicNativeCooldown:!tqFive?.active()&&mixed.basicPaceMs===null,primaryBasicBurstBeforeSkill:basicQuota(),basicRotation:basicRotation(),
+      afterTHWaitMs:CFG.afterTHWaitMs,tqThPaceMs:CFG.tqThPaceMs,skillPriority,basicHitQuota:mixed.hitQuota,confirmedSinceTH:mixed.confirmedSinceTH,thCycles:mixed.thCycles,primaryBasicEnabled:tqFive?.active()||mixed.primary,primaryBasicSkillId:primaryBasicId(),primaryBasicClientWaitMs:tqFive?.active()?tqFive.wait():mixed.basicPaceMs,primaryBasicNativeCooldown:!tqFive?.active()&&mixed.basicPaceMs===null,primaryBasicBurstBeforeSkill:basicQuota(),basicRotation:basicRotation(),
 
       excludedBasicSkillIds:tqFive?.active()?[]:[...excludedBasics],tianQuanFiveBasics:tqFive?.report()??null,
 
@@ -3638,6 +3638,19 @@ __esmLocal355=setBasicPace;
   function setAfterTHWait(value=1){if(!Number.isFinite(value)||value<0||value>1000)throw Error('TH wait must be 0..1000 ms');CFG.afterTHWaitMs=value;return value;}
 __esmLocal357=setAfterTHWait;
 
+  function setTianQuanTHPace(value=10){const n=Number(value);if(!Number.isFinite(n)||n<1||n>1000)throw Error('TH pace must be 1..1000 ms');CFG.tqThPaceMs=n;return {paceMs:n,nativeCooldownPreserved:true};}
+
+  // Priority mode is only a scheduling preference. Native cooldown, animation,
+  // target and server confirmation still decide whether a Tuyệt Học lands.
+  function setTuyetHocPriority(enabled=true,paceMs=CFG.tqThPaceMs){
+    const on=enabled===true;
+    if(on)setTianQuanTHPace(paceMs);
+    skillPriority=on?'tuyet_hoc_first':'interleaved';
+    CFG.afterTHWaitMs=0;CFG.clientPaceMs=0;
+    if(on){mixed.hitQuota=null;mixed.wantBasic=false;}
+    return {enabled:on,paceMs:CFG.tqThPaceMs,skillPriority,afterTHWaitMs:CFG.afterTHWaitMs,nativeCooldownPreserved:true};
+  }
+
 
 
 
@@ -3753,7 +3766,7 @@ __esmLocal383=setTianQuanFiveBasics;
   function setTianQuanTuyetHoc(enabled=true){if(!tqFive)return {enabled:false,available:false,reason:'five_basics_profile_not_loaded'};return tqFive.setTuyetHoc(enabled);}
 __esmLocal386=setTianQuanTuyetHoc;
 
-  const api={configureCombo,comboStatus,setLocalLogAutoClear,tianQuan4100Diagnosis,setTianQuan4100BasicSolo,setTianQuan4100Pilot,setTianQuanLuoFeng,setTianQuanCosmic,setTianQuanIdleFill,setTianQuanTHGapBasics,setTianQuanTuyetHocVisualSpeed,setTianQuanBasicVisualSpeed,setTianQuanVisualSpeed,setTianQuanTuyetHoc,setTianQuanMpackExtras,setTianQuanFiveBasics,setBasicAnimationSpeed,isBasicOnly:__captureESMFunction((__esmLocal393=(()=>tqFive?.active()?(basicSolo4100Active()||!tqFive.allowsTuyetHoc()):CFG.basicOnly)),"isBasicOnly"),releaseOutsideScope,setClientPace,setScanInterval,setConfirmedTailCut,setAfterTHWait,setBasicPace,setInterleaved,setBurst,performance,dps,bossInfo,skill1008Info,version:'1.0.0',start,stop,status,report,setDistance,repairPolling,sync:tick,export:__captureESMFunction((__esmLocal394=(()=>JSON.stringify(report(),null,2))),"export"),history:__captureESMFunction((__esmLocal395=(()=>ST.history.slice())),"history")};
+  const api={configureCombo,comboStatus,setLocalLogAutoClear,tianQuan4100Diagnosis,setTianQuan4100BasicSolo,setTianQuan4100Pilot,setTianQuanLuoFeng,setTianQuanCosmic,setTianQuanIdleFill,setTianQuanTHGapBasics,setTianQuanTuyetHocVisualSpeed,setTianQuanBasicVisualSpeed,setTianQuanVisualSpeed,setTianQuanTuyetHoc,setTianQuanTHPace,setTuyetHocPriority,setTianQuanMpackExtras,setTianQuanFiveBasics,setBasicAnimationSpeed,isBasicOnly:__captureESMFunction((__esmLocal393=(()=>tqFive?.active()?(basicSolo4100Active()||!tqFive.allowsTuyetHoc()):CFG.basicOnly)),"isBasicOnly"),releaseOutsideScope,setClientPace,setScanInterval,setConfirmedTailCut,setAfterTHWait,setBasicPace,setInterleaved,setBurst,performance,dps,bossInfo,skill1008Info,version:'1.0.0',start,stop,status,report,setDistance,repairPolling,sync:tick,export:__captureESMFunction((__esmLocal394=(()=>JSON.stringify(report(),null,2))),"export"),history:__captureESMFunction((__esmLocal395=(()=>ST.history.slice())),"history")};
 
   ensureScanMates();
   W.KVPV_TH300=api;

@@ -498,6 +498,9 @@ test('Thiên Quan only radial-recovers to the 310 ring, never orbits', () => {
   assert.match(range, /if\(tqStandStill\(\)\)\{[\s\S]{0,400}return goal!==null&&outside\(d\)&&Math\.abs\(d-goal\)<=TQ_STAND_TOLERANCE/);
   assert.match(range, /const CFG=\{min:300,max:310/);
   assert.match(range, /const TQ_STAND_TOLERANCE=10/);
+  assert.match(range, /tqThPaceMs:10/, 'Tuyệt Học pace must be configurable below the old hardcoded 100ms');
+  assert.match(range, /tqFive\?\.active\(\)\?CFG\.tqThPaceMs/, 'TH300 must use the configurable Tuyệt Học pace');
+  assert.match(range, /function setTuyetHocPriority\(enabled=true,paceMs=CFG\.tqThPaceMs\)/, 'TH priority must be exposed');
   assert.match(read('esm/modules/00-skill-pacing.mjs'), /const TQ_STAND_TOLERANCE=10/);
   assert.ok(!/if\(tqStandStill\(\)\)\{[\s\S]{0,400}isValidRange\(\)/.test(range), 'main player must cast from the 310 band, not the native class range');
   assert.match(range, /if\(tqStandStill\(\)\)\{[\s\S]{0,800}ST\.lastReason='standing_still'/);

@@ -107,6 +107,7 @@ test('every canonical ask gate uses the shared gap, not a hardcoded 100ms', () =
   assert.match(autoTq, /setScanInterval\?\.\(1\)/);
   assert.match(autoTq, /setBasicAnimationSpeed\?\.\(99\)/);
   assert.match(autoTq, /setTianQuanFiveBasics\?\.\(true,0\)/);
+  assert.match(autoTq, /setTuyetHocPriority\?\.\(true,10\)/, 'auto Thiên Quan must use the 10ms Tuyệt Học priority pace');
   for (const file of ['16-phu-van-th.mjs', '17-linh-lung-th.mjs', '11-auto-tianquan.mjs']) {
     const src = read('esm/modules/' + file);
     assert.match(src, /setTianQuanMpackExtras\?\.\(true\)/, file + ' must enable mpack extras');
