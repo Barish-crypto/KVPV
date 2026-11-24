@@ -178,7 +178,7 @@ test('companions cast at long range on a verified monster target outside far sco
   }
 });
 
-test('Phúc Oa casts Tiên Kỹ skills when the native selector is onlyCommon', () => {
+test('Phúc Oa rotates Tiên Kỹ skills when the native selector is onlyCommon', () => {
   const keys = ['window', 'KVPV_V1', 'KVPV_FAR_SCOPE', 'KVPV_COMPANION_COMBAT'];
   const previous = new Map(keys.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   let casts = 0;
@@ -191,12 +191,15 @@ test('Phúc Oa casts Tiên Kỹ skills when the native selector is onlyCommon', 
     _Cet: true,
     get onlyCommon() { return this._Cet; },
     set onlyCommon(value) { this._Cet = !!value; },
-    _rtt: [[5613, now - 1000], [5611, now - 500], [5612, now - 200], [5614, now + 5000]],
+    _rtt: [[5613, now - 1000], [5611, now - 500], [5612, now - 200], [5614, now - 100]],
     _wet: [],
     _Tet: -1,
     _f7t(rows, common) {
       if (this._Cet) return -1;
-      for (const row of rows) if (Number(row?.[1]) < Date.now()) return Number(row[0]);
+      for (const row of rows) if (Number(row?.[1]) < Date.now()) {
+        row[1] = Date.now() + 3000;
+        return Number(row[0]);
+      }
       return -1;
     },
     selectSkill() { return this._f7t(this._rtt, this._wet, 1); },
@@ -253,17 +256,26 @@ test('Phúc Oa casts Tiên Kỹ skills when the native selector is onlyCommon', 
     initialize();
     const combat = window.KVPV_COMPANION_COMBAT;
     combat.sync(false);
-    assert.equal(casts, 1, 'Phúc Oa must cast a Tiên Kỹ skill hidden by onlyCommon');
+    assert.equal(fuwaCombat.lastSkill, 5611, 'first cast starts the rotation at 5611');
+    combat.sync(false);
+    assert.equal(fuwaCombat.lastSkill, 5612, 'second cast moves to the next ready skill');
+    combat.sync(false);
     assert.equal(fuwaCombat.lastSkill, 5613);
+    combat.sync(false);
+    assert.equal(fuwaCombat.lastSkill, 5614, 'fourth cast completes the 5611..5614 rotation');
+    assert.equal(casts, 4, 'every rotation step must reach the native combat call');
     assert.equal(selector.onlyCommon, true, 'the native onlyCommon flag must be restored after casting');
     const status = combat.status();
-    assert.equal(status.perCompanion.fuwa, 1);
-    assert.equal(status.lastSkill, 5613);
+    assert.equal(status.perCompanion.fuwa, 4);
+    assert.equal(status.lastSkill, 5614);
     assert.equal(status.lastCompanion, 'fuwa');
+    assert.equal(status.phucOaCursor, 0, 'cursor wraps back to the first skill');
     assert.equal(status.contexts.find(entry => entry.kind === 'fuwa').onlyCommon, true);
     const source = readFileSync(new URL('../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
     assert.ok(source.includes('selector.onlyCommon=false;onlyCommonRestore=true'), 'onlyCommon must be released for the native selection');
     assert.ok(source.includes('if(onlyCommonRestore!==null&&selector){try{selector.onlyCommon=true;}'), 'native onlyCommon must be restored after the cast');
+    assert.ok(source.includes('selector._rtt=[own.row,'), 'the next rotated row must lead the native selector');
+    assert.ok(source.includes('selector._rtt=rttRestore'), 'the original _rtt array must be restored after the cast');
     combat.stop();
   } finally {
     for (const [key, descriptor] of previous) {

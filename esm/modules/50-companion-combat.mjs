@@ -90,7 +90,7 @@ export function initialize(){
   const S={enabled:true,timer:null,timerMs:tempo.scanMs,role:null,ride:null,mansion:null,mansionAttempts:0,dispatching:false,reason:'starting',lastError:'',
     farSupport:true,farSupportSkips:0,lastFarSupport:false,
 
-    attempts:carry?.actor===actor?Number(carry.attempts)||0:0,nativeCastSignals:carry?.actor===actor?Number(carry.nativeCastSignals)||0:0,lastSkill:null,lastTarget:null,nativeAutoAttempts:0,perCompanion:{pet:0,fuwa:0,ride:0},lastCompanion:null,
+    attempts:carry?.actor===actor?Number(carry.attempts)||0:0,nativeCastSignals:carry?.actor===actor?Number(carry.nativeCastSignals)||0:0,lastSkill:null,lastTarget:null,nativeAutoAttempts:0,perCompanion:{pet:0,fuwa:0,ride:0},lastCompanion:null,phucOaCursor:0,
     sources:{pet:true,fuwa:true,ride:true,cloak:true},stackBlocked:W.__KVPV_COMPANION_STACK_BLOCKED===true};
 
   const prop=__captureESMFunction((__esmLocal1=((r,k)=>r?.property?.get?.(k))),"prop"),types=__captureESMFunction((__esmLocal2=(()=>W._d?._Yct)),"types");
@@ -115,12 +115,20 @@ export function initialize(){
   // Tiên Kỹ Phúc Oa lives on the companion's own _rtt rows. The native
   // selector can run with onlyCommon=true, which hides those rows from both
   // previewNativeSkill() and selectSkill() even when their cooldown is over.
-  const PHUCOA_SKILL_IDS=new Set([5611,5612,5613,5614]);
-  function readyPhucOaSkill(selector){
-    const now=Date.now();
-    for(const row of selector?._rtt??[]){
-      const id=Number(row?.[0]);
-      if(PHUCOA_SKILL_IDS.has(id)&&Number(row?.[1])<now)return id;
+  const PHUCOA_SKILL_ORDER=Object.freeze([5611,5612,5613,5614]);
+  const PHUCOA_SKILL_IDS=new Set(PHUCOA_SKILL_ORDER);
+  function rotatePhucOaSkill(selector){
+    const now=Date.now(),rows=Array.isArray(selector?._rtt)?selector._rtt.filter(row=>
+      PHUCOA_SKILL_IDS.has(Number(row?.[0]))&&Number(row?.[1])<now):[];
+    if(!rows.length)return null;
+    const start=((Number(S.phucOaCursor)||0)%PHUCOA_SKILL_ORDER.length+PHUCOA_SKILL_ORDER.length)%PHUCOA_SKILL_ORDER.length;
+    for(let offset=0;offset<PHUCOA_SKILL_ORDER.length;offset++){
+      const id=PHUCOA_SKILL_ORDER[(start+offset)%PHUCOA_SKILL_ORDER.length];
+      const row=rows.find(candidate=>Number(candidate?.[0])===id);
+      if(row){
+        S.phucOaCursor=(PHUCOA_SKILL_ORDER.indexOf(id)+1)%PHUCOA_SKILL_ORDER.length;
+        return {id,row};
+      }
     }
     return null;
   }
@@ -255,7 +263,7 @@ __esmLocal16=dispatchNativeCompanions;
 __esmLocal17=dispatchRoad;
 
   function follow(key,type,role,target){
-    let selector=null,onlyCommonRestore=null;
+    let selector=null,onlyCommonRestore=null,rttRestore=null;
     try{
 
     const context=key==='ride'?prop(role,'rideContext'):(key==='mansion'?prop(role,'mansionContext'):prop(role,key+'Context'));
@@ -273,13 +281,21 @@ __esmLocal17=dispatchRoad;
 
     let preview=previewNativeSkill(selector);
     // Phúc Oa's own Tiên Kỹ rows are hidden while the native selector is in
-    // onlyCommon mode. Borrow that mode for one native selection so 5611..5614
-    // can actually be asked; the flag is restored in finally below.
+    // onlyCommon mode. Borrow that mode for one native selection, and put the
+    // next skill in the rotation first so _f7t() cannot keep returning 5613.
+    // Both the selector flag and _rtt order are restored in finally below.
     if(key==='fuwa'&&(!Number.isSafeInteger(preview?.id)||preview.id<=0)&&selector?.onlyCommon===true){
-      const own=readyPhucOaSkill(selector);
-      if(own!==null){
-        try{selector.onlyCommon=false;onlyCommonRestore=true;preview={id:own,boundary:false,waitMs:null,forced:false};}
-        catch(e){S.lastError=String(e?.message??e);}
+      const own=rotatePhucOaSkill(selector);
+      if(own){
+        try{
+          rttRestore=selector._rtt;
+          selector._rtt=[own.row,...(rttRestore??[]).filter(row=>row!==own.row)];
+          selector.onlyCommon=false;onlyCommonRestore=true;
+          preview={id:own.id,boundary:false,waitMs:null,forced:false};
+        }catch(e){
+          if(rttRestore!==null&&selector)selector._rtt=rttRestore;
+          rttRestore=null;S.lastError=String(e?.message??e);
+        }
       }
     }
     if(preview?.boundary){S.reason='native_selection_boundary';return;}
@@ -321,6 +337,7 @@ __esmLocal17=dispatchRoad;
       S.reason=key+'_native_cast';
 
     }finally{
+      if(rttRestore!==null&&selector){try{selector._rtt=rttRestore;}catch(_){}}
       if(onlyCommonRestore!==null&&selector){try{selector.onlyCommon=true;}catch(_){}}
     }
   }
@@ -370,7 +387,7 @@ __esmLocal20=sync;
     return status();}
   function status(){const combat=component(S.ride,'_Het'),selector=component(S.ride,'_Eet');return {
 
-    sources:{...S.sources},coverage:'global_verified_monster_target',farSupport:S.farSupport!==false,farSupportSkips:S.farSupportSkips,lastFarSupport:S.lastFarSupport,nativeStackGuard:S.stackBlocked,mansionAttempts:S.mansionAttempts,rideFollow:settings().rideFollow!==false,mansionFollow:settings().mansionFollow===true,mansionPresent:!!S.mansion,mansionNativeRangeGate:true,enabled:S.enabled,mode:'pet_fuwa_ride_mansion_native_basic_and_skills',reason:S.reason,lastError:S.lastError,tempo:{...tempo},scanMs:tempo.scanMs,pollIntervalMs:S.timerMs,clientSkillCooldownMs:null,nativeAutoAttempts:S.nativeAutoAttempts,perCompanion:{...S.perCompanion},lastCompanion:S.lastCompanion,
+    sources:{...S.sources},coverage:'global_verified_monster_target',farSupport:S.farSupport!==false,farSupportSkips:S.farSupportSkips,lastFarSupport:S.lastFarSupport,nativeStackGuard:S.stackBlocked,mansionAttempts:S.mansionAttempts,rideFollow:settings().rideFollow!==false,mansionFollow:settings().mansionFollow===true,mansionPresent:!!S.mansion,mansionNativeRangeGate:true,enabled:S.enabled,mode:'pet_fuwa_ride_mansion_native_basic_and_skills',reason:S.reason,lastError:S.lastError,tempo:{...tempo},scanMs:tempo.scanMs,pollIntervalMs:S.timerMs,clientSkillCooldownMs:null,nativeAutoAttempts:S.nativeAutoAttempts,perCompanion:{...S.perCompanion},lastCompanion:S.lastCompanion,phucOaCursor:S.phucOaCursor,
 
     attempts:S.attempts,nativeCastSignals:S.nativeCastSignals,lastSkill:S.lastSkill,lastTarget:S.lastTarget,
 
