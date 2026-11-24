@@ -103,7 +103,7 @@ const C={enabled:true,pollMs:1000,cacheMs:150,exitRetryMs:3000,exitStageForEvent
  }};
 const S={timer:null,cachedAt:0,hold:null,lastHoldKey:'',paused:same?(carry.paused||0):0,
   resumed:same?(carry.resumed||0):0,exitRequests:same?(carry.exitRequests||0):0,
-  pending:same?(carry.pending||null):null,watching:false,
+  pending:same?(carry.pending||null):null,watching:false,deferredKey:'',
   lastExitAt:same?(carry.lastExitAt||0):0,lastExitKey:same?(carry.lastExitKey||''):'',
   entry:same&&carry?.entry?{...carry.entry}:null,
   reason:'waiting',lastError:'',history:same?(carry.history||[]).slice(-60):[]};
@@ -147,6 +147,13 @@ function siegeState(){
  return {ready,enterable,phase,start,end,time:t,next,joinTag,haveRound,
   map:phase===2?3102:3101,modelFound:!!m,unlock,
   signature:`${Number(row?.[2])}|${start}|${end}|${phase}|${String(joinTag)}|${String(haveRound)}`};
+}
+// Boss maps with no verified event exit must keep farming. A timed reservation
+// cannot be entered from here, so yielding combat would only freeze the actor.
+const BOSS_DEFER_KINDS=Object.freeze(['LINH'+'_LUNG','PHU'+'_VAN','TRU'+'_TIEN','EXPEDITION']);
+function deferInBossScope(){
+ const scope=__getKVPV4()?.status?.();
+ return scope?.inside===true&&BOSS_DEFER_KINDS.includes(scope.kind);
 }
 function note(kind,detail){S.history.push({at:Date.now(),kind,detail:String(detail||'').slice(0,150)});if(S.history.length>60)S.history.shift();}
 __esmLocal6=note;
@@ -262,6 +269,12 @@ function hold(){
   const auto=planner.reservation?.({atMs:now,flags:daily.config,forTask:'stage'});
   const manual=manualReservation(daily);
   const reservation=chooseReservation(auto,manual);
+  if(reservation&&reservation.requiresManualEntry!==true&&deferInBossScope()){
+   if(S.deferredKey!==reservation.key){S.deferredKey=reservation.key;
+    note('event_deferred_uninterruptible_boss',reservation.key);}
+   S.hold=null;S.reason='event_deferred_uninterruptible_boss';return null;
+  }
+  S.deferredKey='';
   S.hold=reservation&&reservation.key?{key:reservation.key,name:reservation.name,
     phase:reservation.phase,time:reservation.time,end:Number.isFinite(Number(reservation.end))?Number(reservation.end):null,
     minutesUntil:reservation.minutesUntil??null,
@@ -278,6 +291,7 @@ __esmLocal23=hold;
 
 function yieldStage(event=hold()){
  if(!event||!owned())return false;
+ if(deferInBossScope()&&event?.requiresManualEntry!==true){S.reason='event_deferred_uninterruptible_boss';return false;}
  const m=model(),sc=scene();
  if(!m)return false;
  const map=stageMap(),inside=sc?.SceneUtil?.isCommonScene===false&&

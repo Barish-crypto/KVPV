@@ -193,7 +193,7 @@ function maGate(){
   if(window.document?.hidden===true)return 'hidden';
   if(Number(window.__KVPV_USER_UI_UNTIL??0)>Date.now())return 'user_ui';
   if(window.KVPV_ENTRY_POLICY?.manual===true)return 'manual';
-  if(window.KVPV_EVENT_PRIORITY?.hold?.()===true)return 'event_priority';
+  if(window.KVPV_EVENT_PRIORITY?.hold?.())return 'event_priority';
   return null;
 }
 function maContext(){
