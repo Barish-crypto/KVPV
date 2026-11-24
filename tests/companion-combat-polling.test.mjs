@@ -80,7 +80,7 @@ test('companion source flags and global verified target scope are exposed', () =
   const source=readFileSync(new URL('../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
   assert.ok(source.includes('sources:{pet:true,fuwa:true,ride:true,cloak:true}'));
   assert.match(source, /function globalScope\(role\)/);
-  assert.ok(source.includes("['pet',2,S.sources.pet!==false]"));
+  assert.ok(source.includes("['pet',2,forceAll||S.sources.pet!==false]"));
   assert.ok(source.includes('sync,status,stop,configure'));
   assert.ok(!source.includes('__getKVPV2()?.eligible?.'), 'companion dispatch must not require far-scope eligibility');
   assert.ok(source.includes("castResult=combat.combat(selected,0,targetKind)"), 'companion must cast through native combat without player TH bookkeeping');
@@ -272,6 +272,117 @@ test('continuous mode bypasses client cooldown but keeps animation and send budg
     petCombat.combat = () => false;
     combat.sync(false);
     assert.ok(combat.status().castRate.backoffMs > 0, 'native false must increase backoff');
+    combat.stop();
+  } finally {
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  }
+});
+
+test('round-robin scheduling gives Ngự Thú a turn under a shared send budget', () => {
+  const keys = ['window', 'KVPV_V1', 'KVPV_FAR_SCOPE', 'KVPV_COMPANION_COMBAT'];
+  const previous = new Map(keys.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  const target = {
+    property: { get: key => key === 'type' ? 1 : key === 'hp' ? [120, 120] : key === 'id' ? 'mob' : null }
+  };
+  const skillCfg = []; skillCfg[15] = 0;
+  const petSelector = {
+    _rtt: [[8001, Date.now() - 1]],
+    _wet: [],
+    _Tet: -1,
+    selectSkill: () => 8001,
+    property: { get: key => key === 'type' ? 2 : key === 'exterior' ? [0, 0, 0, 0, 0, 0] : null }
+  };
+  const petCombat = {
+    target: null,
+    _jh: null,
+    setTarget(value) { this.target = value; },
+    isValidTarget: () => true,
+    isValidRange: () => true,
+    isCooldown: () => true,
+    combat() { return true; }
+  };
+  const pet = {
+    property: { get: key => key === 'type' ? 2 : key === 'id' ? 'pet' : null },
+    getComponent: type => type === 'skill' ? petSelector : type === 'combat' ? petCombat : null,
+    on() {}, off() {}
+  };
+  const rideSelector = {
+    _Cet: true,
+    get onlyCommon() { return this._Cet; },
+    set onlyCommon(value) { this._Cet = !!value; },
+    _rtt: [[3834, Date.now() - 1]],
+    _wet: [],
+    selectSkill() {
+      for (const row of this._rtt) if (Number(row?.[1]) < Date.now()) return Number(row[0]);
+      return -1;
+    },
+    property: { get: key => key === 'type' ? 7 : key === 'exterior' ? [0, 0, 0, 0, 0, 0] : null }
+  };
+  let rideLastSkill = null;
+  const rideCombat = {
+    target: null,
+    _jh: null,
+    setTarget(value) { this.target = value; },
+    isValidTarget: () => true,
+    isValidRange: () => true,
+    isCooldown: () => true,
+    combat(id) { rideLastSkill = id; return true; }
+  };
+  const ride = {
+    property: { get: key => key === 'type' ? 7 : key === 'id' ? 'ride' : null },
+    getComponent: type => type === 'skill' ? rideSelector : type === 'combat' ? rideCombat : null,
+    on() {}, off() {}
+  };
+  const master = { target, isValidTarget: () => true, property: { get: () => null } };
+  const role = {
+    property: { get: key =>
+      key === 'type' ? 4 : key === 'petContext' ? pet : key === 'rideContext' ? ride : key === 'id' ? 'player' : null },
+    getComponent: () => master,
+    on() {}, off() {}
+  };
+  const window = {
+    __KVPV_OWN_ACTOR_ID: '12345',
+    _Ba: {
+      _rJ: { _O$: { ins: { actorId: '12345', isDead: false } } },
+      _Jtt: { _ant: { ins: { getCfgById: () => skillCfg } } }
+    },
+    _C: { _Ba: { instance: { getRole: () => role } } },
+    _d: { _Yct: { _Eet: 'skill', _Het: 'combat' } },
+    _ft: { _po: { ins: { getCfgById: () => [] } } },
+    KVPV: { core: { scene: { combat: { claim: () => true } } } },
+    setInterval: () => ({}),
+    clearInterval() {}
+  };
+  Object.defineProperties(globalThis, {
+    window: { configurable: true, writable: true, value: window },
+    KVPV_V1: { configurable: true, writable: true, value: { scopeProfile: () => ({}), timers: {
+      setInterval: window.setInterval.bind(window), clearInterval: window.clearInterval.bind(window)
+    } } },
+    KVPV_FAR_SCOPE: { configurable: true, writable: true, value: { status: () => ({ inside: false, kind: 'OUTSIDE' }) } },
+    KVPV_COMPANION_COMBAT: { configurable: true, writable: true, value: null }
+  });
+
+  try {
+    initialize();
+    const combat = window.KVPV_COMPANION_COMBAT;
+    combat.configure({ tempo: { castsPerPoll: 1 }, rate: { minGapMs: 0, maxPerSec: 1 } });
+    combat.sync(false);
+    assert.equal(combat.status().lastCompanion, 'pet', 'the first turn belongs to the first companion');
+    const afterPet = combat.status().attempts;
+
+    combat.configure({ rate: { maxPerSec: 1 } });
+    combat.sync(false);
+    assert.equal(combat.status().lastCompanion, 'ride', 'round-robin must give Ngự Thú the next token before pet');
+    assert.ok([7701, 7702, 7703, 7708, 5420, 5421, 5422].includes(rideLastSkill),
+      'Ngự Thú must cast one of the active forced skills on its turn');
+    assert.equal(combat.status().attempts, afterPet + 1, 'the shared budget must still allow only one cast per sync');
+    assert.equal(combat.status().companionTurn, 2);
+    const source = readFileSync(new URL('../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
+    assert.ok(source.includes('function orderedCompanions(p,forceAll=false)'));
+    assert.ok(source.includes('const companionOrder=orderedCompanions(p);'));
     combat.stop();
   } finally {
     for (const [key, descriptor] of previous) {

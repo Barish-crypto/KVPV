@@ -94,7 +94,7 @@ export function initialize(){
   const S={enabled:true,timer:null,timerMs:tempo.scanMs,role:null,ride:null,mansion:null,mansionAttempts:0,dispatching:false,reason:'starting',lastError:'',
     farSupport:true,farSupportSkips:0,lastFarSupport:false,continuous:true,companionCursor:0,
 
-    attempts:carry?.actor===actor?Number(carry.attempts)||0:0,nativeCastSignals:carry?.actor===actor?Number(carry.nativeCastSignals)||0:0,lastSkill:null,lastTarget:null,nativeAutoAttempts:0,perCompanion:{pet:0,fuwa:0,ride:0},lastCompanion:null,phucOaCursor:0,thanThuCursor:0,
+    attempts:carry?.actor===actor?Number(carry.attempts)||0:0,nativeCastSignals:carry?.actor===actor?Number(carry.nativeCastSignals)||0:0,lastSkill:null,lastTarget:null,nativeAutoAttempts:0,perCompanion:{pet:0,fuwa:0,ride:0},lastCompanion:null,companionTurn:0,phucOaCursor:0,thanThuCursor:0,
     sources:{pet:true,fuwa:true,ride:true,cloak:true},stackBlocked:W.__KVPV_COMPANION_STACK_BLOCKED===true};
 
   const prop=__captureESMFunction((__esmLocal1=((r,k)=>r?.property?.get?.(k))),"prop"),types=__captureESMFunction((__esmLocal2=(()=>W._d?._Yct)),"types");
@@ -112,6 +112,14 @@ export function initialize(){
   function globalScope(role){return !inRoad()&&owned()&&hasTarget(role);}
 
   const settings=__captureESMFunction((__esmLocal8=(()=>__getKVPV1()?.scopeProfile?.(__getKVPV2()?.status?.()?.kind)??{})),"settings");
+  // Round-robin the dispatch order. With a shared send budget a fixed pet-first
+  // order starved the ride companion; every companion now gets a first turn.
+  function orderedCompanions(p,forceAll=false){
+    const base=[['pet',2,forceAll||S.sources.pet!==false],['fuwa',9,forceAll||S.sources.fuwa!==false],['ride',7,S.sources.ride!==false&&p.rideFollow!==false],['mansion',12,p.mansionFollow===true]];
+    const turn=((Number(S.companionTurn)||0)%base.length+base.length)%base.length;
+    S.companionTurn=(turn+1)%base.length;
+    return [...base.slice(turn),...base.slice(0,turn)];
+  }
 
   const live=__captureESMFunction((__esmLocal9=(r=>{const hp=prop(r,'hp');return !!r&&r.isValid!==false&&Number(prop(r,'status'))!==1024&&(!Array.isArray(hp)||Number(hp[0])>0);})),"live");
 
@@ -281,7 +289,7 @@ __esmLocal14=setMansion;
 
     if(inRoad()){dispatchRoad(role,target);return;}
     const p=settings();
-    const companionOrder=[['pet',2,S.sources.pet!==false],['fuwa',9,S.sources.fuwa!==false],['ride',7,S.sources.ride!==false&&p.rideFollow!==false],['mansion',12,p.mansionFollow===true]];
+    const companionOrder=orderedCompanions(p);
     S.dispatching=true;try{for(const [key,type,on] of companionOrder){if(!on)continue;try{followBurst(key,type,role,target);}catch(e){if(!blockOnStackError(e)){S.lastError=String(e?.message??e);S.reason='error';}}if(S.stackBlocked)break;}}finally{S.dispatching=false;}
 
   }catch(e){if(!blockOnStackError(e)){S.lastError=String(e?.message??e);S.reason='error';}}}
@@ -297,7 +305,7 @@ __esmLocal15=onPlayerCast;
       !live(target)||Number(prop(target,'type'))!==1||
       !hasTarget(role))return;
     const p=settings();
-    const companionOrder=[['pet',2,S.sources.pet!==false],['fuwa',9,S.sources.fuwa!==false],['ride',7,S.sources.ride!==false&&p.rideFollow!==false],['mansion',12,p.mansionFollow===true]];
+    const companionOrder=orderedCompanions(p);
     S.dispatching=true;
     try{
       for(const [key,type,on] of companionOrder){
@@ -313,7 +321,7 @@ __esmLocal15=onPlayerCast;
 __esmLocal16=dispatchNativeCompanions;
 
   let lastRoadDispatch=-Infinity;
-  function dispatchRoad(role,target){if(W._Ba?._rJ?._O$?.ins?.isDead===true||S.dispatching||S.stackBlocked||Date.now()-lastRoadDispatch<1||!live(role)||Number(prop(role,'type'))!==4||!live(target)||Number(prop(target,'type'))!==1||component(role,'_Het')?.isValidTarget?.()!==true)return;lastRoadDispatch=Date.now();S.dispatching=true;try{const p=settings();for(const [key,type,on] of [['pet',2,true],['fuwa',9,true],['ride',7,p.rideFollow!==false],['mansion',12,p.mansionFollow===true]]){if(!on)continue;try{followBurst(key,type,role,target);}catch(e){if(!blockOnStackError(e)){S.lastError=String(e?.message??e);S.reason='error';}}if(S.stackBlocked)break;}}finally{S.dispatching=false;}}
+  function dispatchRoad(role,target){if(W._Ba?._rJ?._O$?.ins?.isDead===true||S.dispatching||S.stackBlocked||Date.now()-lastRoadDispatch<1||!live(role)||Number(prop(role,'type'))!==4||!live(target)||Number(prop(target,'type'))!==1||component(role,'_Het')?.isValidTarget?.()!==true)return;lastRoadDispatch=Date.now();S.dispatching=true;try{const p=settings();for(const [key,type,on] of orderedCompanions(p,true)){if(!on)continue;try{followBurst(key,type,role,target);}catch(e){if(!blockOnStackError(e)){S.lastError=String(e?.message??e);S.reason='error';}}if(S.stackBlocked)break;}}finally{S.dispatching=false;}}
 __esmLocal17=dispatchRoad;
 
   function follow(key,type,role,target){
@@ -500,7 +508,7 @@ __esmLocal20=sync;
     return status();}
   function status(){const combat=component(S.ride,'_Het'),selector=component(S.ride,'_Eet');return {
 
-    sources:{...S.sources},coverage:'global_verified_monster_target',farSupport:S.farSupport!==false,farSupportSkips:S.farSupportSkips,lastFarSupport:S.lastFarSupport,nativeStackGuard:S.stackBlocked,mansionAttempts:S.mansionAttempts,rideFollow:settings().rideFollow!==false,mansionFollow:settings().mansionFollow===true,mansionPresent:!!S.mansion,mansionNativeRangeGate:true,enabled:S.enabled,mode:'pet_fuwa_ride_mansion_native_basic_and_skills',reason:S.reason,lastError:S.lastError,tempo:{...tempo},scanMs:tempo.scanMs,pollIntervalMs:S.timerMs,clientSkillCooldownMs:null,nativeAutoAttempts:S.nativeAutoAttempts,perCompanion:{...S.perCompanion},lastCompanion:S.lastCompanion,continuous:S.continuous,companionCursor:S.companionCursor,castRate:{...rate},nativeCooldownGate:S.continuous!==true,phucOaCursor:S.phucOaCursor,phucOaForceCooldown:PHUCOA_FORCE_COOLDOWN,thanThuCursor:S.thanThuCursor,rideSkillCursor:S.thanThuCursor,rideSkillOrder:[...RIDE_SKILL_ORDER],mountIllusionSkillIds:[...MOUNT_ILLUSION_SKILL_ORDER],rideForceCooldown:RIDE_FORCE_COOLDOWN,
+    sources:{...S.sources},coverage:'global_verified_monster_target',farSupport:S.farSupport!==false,farSupportSkips:S.farSupportSkips,lastFarSupport:S.lastFarSupport,nativeStackGuard:S.stackBlocked,mansionAttempts:S.mansionAttempts,rideFollow:settings().rideFollow!==false,mansionFollow:settings().mansionFollow===true,mansionPresent:!!S.mansion,mansionNativeRangeGate:true,enabled:S.enabled,mode:'pet_fuwa_ride_mansion_native_basic_and_skills',reason:S.reason,lastError:S.lastError,tempo:{...tempo},scanMs:tempo.scanMs,pollIntervalMs:S.timerMs,clientSkillCooldownMs:null,nativeAutoAttempts:S.nativeAutoAttempts,perCompanion:{...S.perCompanion},lastCompanion:S.lastCompanion,continuous:S.continuous,companionTurn:S.companionTurn,companionCursor:S.companionCursor,castRate:{...rate},nativeCooldownGate:S.continuous!==true,phucOaCursor:S.phucOaCursor,phucOaForceCooldown:PHUCOA_FORCE_COOLDOWN,thanThuCursor:S.thanThuCursor,rideSkillCursor:S.thanThuCursor,rideSkillOrder:[...RIDE_SKILL_ORDER],mountIllusionSkillIds:[...MOUNT_ILLUSION_SKILL_ORDER],rideForceCooldown:RIDE_FORCE_COOLDOWN,
 
     attempts:S.attempts,nativeCastSignals:S.nativeCastSignals,lastSkill:S.lastSkill,lastTarget:S.lastTarget,
 
