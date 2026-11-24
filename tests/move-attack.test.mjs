@@ -445,20 +445,11 @@ test('all three far-ring bosses stand still on the 310 ring and back off if drag
     const status = policy.status();
     assert.equal(status.stillScope, kind);
     assert.deepEqual(status.stillScopes, ['THIEN_QUAN', 'LINH_LUNG', 'PHU_VAN']);
-    assert.equal(status.spots.fineFarRing, true);
-    assert.equal(status.spots.sectorCount, 20);
+    assert.equal(status.reason, 'standing_still');
+    assert.equal(f.moves.length, 0, `no waypoint is ever issued at ${kind} while in band`);
     assert.equal(status.goal, 310);
-    assert.equal(policy.allow(295), false, 'must never step inside 302');
-    assert.equal(policy.allow(305), true);
-    for (const move of f.moves) {
-      const radius = Math.hypot(move.x - 310, move.y);
-      assert.ok(radius > 302 && radius < 311, `far-ring waypoint ${radius} left the 302..310 band at ${kind}`);
-    }
-    policy.configure({ smart: { fineFarRing: false }, resetSpots: true });
-    const frozen = policy.status();
-    assert.equal(frozen.spots.fineFarRing, false);
-    assert.equal(frozen.reason, 'standing_still');
-    assert.ok(frozen.skips.still_scope >= 1);
+    assert.equal(policy.allow(295), false);
+    assert.ok(status.skips.still_scope >= 1);
   }
 
   // A still scope that is dragged inside the cast band must back off to 310.
@@ -488,7 +479,7 @@ test('all three far-ring bosses stand still on the 310 ring and back off if drag
   w.KVPV_FAR_SCOPE = { status: () => ({ kind: 'LINH_LUNG' }) };
   initialize();
   const policy = w.KVPV_MOVE_ATTACK;
-  policy.configure({ stillScopes: [], smart: { fineFarRing: false }, resetSpots: true });
+  policy.configure({ stillScopes: [], resetSpots: true });
   policy.owner(true, 310);
   policy.sync();
   const orbiting = policy.status();

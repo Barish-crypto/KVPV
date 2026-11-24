@@ -223,31 +223,25 @@ function maContext(){
 // often simply accumulates less damage for the same dwell, so the score folds
 // power and accuracy into one number without ever touching cooldown or RPC.
 const SPOT_SECTORS=8;
-// At radius 310 an 18-degree sector chord passes 310*cos(9deg)=306.2 units
-// from the Boss, safely inside the 302..310 cast band. The old 45-degree
-// sector jumped through 286 and ping-ponged with the back-off.
-const FAR_SECTORS=20;
-const smart={enabled:true,minDwellMs:2500,holdMs:12000,exploreMs:6000,maxContexts:12,fineFarRing:true};
-const spots={map:new Map(),key:'',bucketKey:'',sectorCount:SPOT_SECTORS,sector:-1,best:-1,target:-1,mode:'scan',holding:false,
+const smart={enabled:true,minDwellMs:2500,holdMs:12000,exploreMs:6000,maxContexts:12};
+const spots={map:new Map(),key:'',sector:-1,best:-1,target:-1,mode:'scan',holding:false,
   heldSince:0,bestSince:0,exploreUntil:0,lastCastSector:-1,lastCastAt:0};
-function maSpotBucket(key,count=SPOT_SECTORS){
-  const bucketKey=key+'@'+count;
-  spots.bucketKey=bucketKey;spots.sectorCount=count;
-  let bucket=spots.map.get(bucketKey);
+function maSpotBucket(key){
+  let bucket=spots.map.get(key);
   if(!bucket){
-    bucket={sectors:Array.from({length:count},()=>({dwellMs:0,damage:0,hits:0,casts:0,lastAt:0})),since:Date.now()};
-    spots.map.set(bucketKey,bucket);
+    bucket={sectors:Array.from({length:SPOT_SECTORS},()=>({dwellMs:0,damage:0,hits:0,casts:0,lastAt:0})),since:Date.now()};
+    spots.map.set(key,bucket);
     while(spots.map.size>smart.maxContexts)spots.map.delete(spots.map.keys().next().value);
   }
   return bucket;
 }
-function maSectorOf(ctx,count=SPOT_SECTORS){
-  const step=(Math.PI*2)/count;
+function maSectorOf(ctx){
+  const step=(Math.PI*2)/SPOT_SECTORS;
   const idx=Math.floor((Math.atan2(ctx.a.y-ctx.b.y,ctx.a.x-ctx.b.x)+Math.PI)/step);
-  return Number.isFinite(idx)?((idx%count)+count)%count:-1;
+  return Number.isFinite(idx)?((idx%SPOT_SECTORS)+SPOT_SECTORS)%SPOT_SECTORS:-1;
 }
-function maSectorPoint(ctx,sector,goal,count=SPOT_SECTORS){
-  const step=(Math.PI*2)/count,angle=-Math.PI+(sector+0.5)*step;
+function maSectorPoint(ctx,sector,goal){
+  const step=(Math.PI*2)/SPOT_SECTORS,angle=-Math.PI+(sector+0.5)*step;
   return {x:ctx.b.x+Math.cos(angle)*goal,y:ctx.b.y+Math.sin(angle)*goal};
 }
 function maSectorScore(entry){
@@ -338,31 +332,33 @@ function orbitTickUnsafe(){
       return maStatus();
     }
   }
-  // Far-ring scopes used to freeze completely: a 45-degree sector jump dips
-  // to 286 and ping-pongs with the back-off. With fine 18-degree sectors the
-  // chord stays at 306+, so we can sample positions for accuracy without ever
-  // leaving the 302..310 band. Set smart.fineFarRing=false to freeze again.
+  // Stationary scopes stay frozen once they are back in the cast band: no
+  // orbit waypoint, just continuous casting from the 310 ring.
   const still=maStillScope();
   orbit.stillScope=still;
-  const fine=!!far&&smart.enabled&&smart.fineFarRing===true;
-  if(still&&!fine){spots.holding=false;return maSkip('still_scope','standing_still');}
+  if(still){spots.holding=false;return maSkip('still_scope','standing_still');}
   if(now-orbit.lastAt<ma.intervalMs)return maStatus();
   // No controller leased movement. Rather than stay passive forever on maps
   // without a range keeper, lease ourselves once we have proved the character
   // is standing still and a real Boss is within reach.
   if(!maOwned()&&!maSelfLease(ctx,now,distance))return maSkip('no_lease','no_movement_lease');
-  const sectorCount=fine?FAR_SECTORS:SPOT_SECTORS;
-  const sector=maSectorOf(ctx,sectorCount);
+  const sector=maSectorOf(ctx);
   spots.key=ctx.key;spots.sector=sector;
-  const bucket=maSpotBucket(ctx.key,sectorCount);
-  const decision=fine||!far?maSpotTarget(ctx,bucket,sector,distance,now):{sector:-1,best:-1,mode:'far_ring_arc'};
+  const bucket=maSpotBucket(ctx.key);
+  // Far-ring maps never use the sector map. A sector jump is a chord, not an
+  // arc: at radius 310 it dips to 310*cos(22.5)=286 from the Boss, inside the
+  // ring the back-off then pushes back out. The resulting ping-pong reads as
+  // chaotic movement and drags the character into one-shot range. These maps
+  // use the smooth arc orbit instead, and only when the user re-enables the
+  // orbit with configure({stillScopes:[]}).
+  const decision=far?{sector:-1,best:-1,mode:'far_ring_arc'}:maSpotTarget(ctx,bucket,sector,distance,now);
   spots.target=decision.sector;
-  if(far&&!fine)spots.holding=false;
+  if(far)spots.holding=false;
   // Smart mode: walk to the best-scoring sector and stand there to attack. The
   // score is server-confirmed damage per second of dwell, so a spot that misses
   // more often scores lower without any accuracy hack.
   if(decision.sector>=0&&maAllow(distance,ma.goal)){
-    const point=maSectorPoint(ctx,decision.sector,ma.goal,sectorCount);
+    const point=maSectorPoint(ctx,decision.sector,ma.goal);
     const near=Math.hypot(ctx.a.x-point.x,ctx.a.y-point.y)<=Math.max(26,ma.goal*0.09);
     if(near){
       spots.holding=true;orbit.spotHolds++;
@@ -451,10 +447,6 @@ function maConfigure(config={}){
         if(typeof s.enabled!=='boolean')throw Error('Move-attack smart.enabled must be boolean');
         smart.enabled=s.enabled;
       }
-      if(s.fineFarRing!==undefined){
-        if(typeof s.fineFarRing!=='boolean')throw Error('Move-attack smart.fineFarRing must be boolean');
-        if(smart.fineFarRing!==s.fineFarRing){smart.fineFarRing=s.fineFarRing;spots.map.clear();spots.key='';spots.best=-1;spots.target=-1;spots.mode='scan';spots.holding=false;spots.bestSince=0;spots.exploreUntil=0;}
-      }
       for(const [key,min,max] of [['minDwellMs',500,60000],['holdMs',1000,300000],['exploreMs',0,120000],['maxContexts',1,64]]){
         if(s[key]===undefined)continue;
         const value=Number(s[key]);
@@ -490,7 +482,7 @@ function maCast(){
   // attributed to the spot the player was actually standing on.
   if(spots.key&&spots.sector>=0){
     spots.lastCastSector=spots.sector;spots.lastCastAt=now;
-    const bucket=maSpotBucket(spots.key,spots.sectorCount),entry=bucket.sectors[spots.sector];
+    const bucket=maSpotBucket(spots.key),entry=bucket.sectors[spots.sector];
     if(entry){entry.casts++;entry.lastAt=now;}
   }
   return maStatus();
@@ -503,26 +495,25 @@ function maRecordDamage(amount){
   const now=Date.now();
   const sector=now-spots.lastCastAt<=2000&&spots.lastCastSector>=0?spots.lastCastSector:spots.sector;
   if(sector<0)return maStatus();
-  const bucket=maSpotBucket(spots.key,spots.sectorCount),entry=bucket.sectors[sector];
+  const bucket=maSpotBucket(spots.key),entry=bucket.sectors[sector];
   if(entry){entry.damage+=value;entry.hits++;entry.lastAt=now;}
   return maStatus();
 }
 function maSpotsStatus(){
-  const bucket=spots.bucketKey?spots.map.get(spots.bucketKey):null;
+  const bucket=spots.key?spots.map.get(spots.key):null;
   const sectors=bucket?bucket.sectors.map((entry,index)=>({
     sector:index,dwellMs:Math.round(entry.dwellMs),damage:Math.round(entry.damage),
     hits:entry.hits,casts:entry.casts,
     dps:Math.round(maSectorScore(entry)*100)/100,
     hitRatePct:entry.casts>0?Math.round(entry.hits*1000/entry.casts)/10:null})):[];
   return {enabled:smart.enabled,key:spots.key,mode:spots.mode,target:spots.target,best:spots.best,
-    sector:spots.sector,sectorCount:spots.sectorCount,fineFarRing:smart.fineFarRing,
-    holding:spots.holding,holds:orbit.spotHolds,
+    sector:spots.sector,holding:spots.holding,holds:orbit.spotHolds,
     // Far-ring maps never sample sectors (a sector chord dips inside the ring),
     // so `mode` keeps its last value there and this flag tells the truth.
-    farRingArc:maFarScope()!==''&&!smart.fineFarRing,
+    farRingArc:maFarScope()!=='',
     heldMs:spots.bestSince?Date.now()-spots.bestSince:0,minDwellMs:smart.minDwellMs,
     holdMs:smart.holdMs,exploreMs:smart.exploreMs,sectors,
-    note:'Each sector scores server-confirmed damage per second of dwell, so accuracy is folded in. Normal maps use 8 sectors of 45 degrees; far-ring maps use 20 sectors of 18 degrees, whose 310-radius chord stays at 306+ inside the 302..310 band.'};
+    note:'Each 45-degree sector scores server-confirmed damage per second of dwell, so accuracy is folded in: a spot that misses more often scores lower. The orbit stands still in the best sector and only walks when the score changes or the ring band is lost.'};
 }
 function maCastRate(){
   const now=Date.now(),cut=now-MA_RATE_WINDOW_MS;
