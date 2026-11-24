@@ -78,7 +78,9 @@ test('companion fallback scan tightens near native skill readiness', () => {
 
 test('companion source flags and global verified target scope are exposed', () => {
   const source=readFileSync(new URL('../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
-  assert.ok(source.includes('sources:{pet:true,fuwa:true,ride:true,cloak:true}'));
+  assert.ok(source.includes('sources:{pet:true,fuwa:true,ride:true,cloak:true,mansion:true}'));
+  assert.ok(source.includes('const mansionOn=forceAll||S.sources.mansion!==false||p.mansionFollow===true'), 'mansion must have an independently enabled lane');
+  assert.ok(source.includes("for(const key of ['pet','fuwa','ride','cloak','mansion'])"), 'mansion source must be configurable');
   assert.match(source, /function globalScope\(role\)/);
   assert.ok(source.includes("['pet',2,forceAll||S.sources.pet!==false]"));
   assert.ok(source.includes('sync,status,stop,configure'));
@@ -850,7 +852,7 @@ test('Linh Thú and Phúc Oa move toward a verified boss with the companion nati
 test('companions cast in parallel lanes inside one sync under the global budget', () => {
   const keys = ['window', 'KVPV_V1', 'KVPV_FAR_SCOPE', 'KVPV_COMPANION_COMBAT'];
   const previous = new Map(keys.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  const casts = { pet: [], fuwa: [], ride: [] };
+  const casts = { pet: [], fuwa: [], ride: [], mansion: [] };
   const target = {
     property: { get: key => key === 'type' ? 1 : key === 'hp' ? [120, 120] : key === 'id' ? 'mob' : null }
   };
@@ -885,11 +887,12 @@ test('companions cast in parallel lanes inside one sync under the global budget'
   const pet = makeContext('pet', 2);
   const fuwa = makeContext('fuwa', 9);
   const ride = makeContext('ride', 7);
+  const mansion = makeContext('mansion', 12);
   const master = { target, isValidTarget: () => true, property: { get: () => null } };
   const role = {
     property: { get: key =>
       key === 'type' ? 4 : key === 'petContext' ? pet : key === 'fuwaContext' ? fuwa :
-        key === 'rideContext' ? ride : key === 'id' ? 'player' : null },
+        key === 'rideContext' ? ride : key === 'mansionContext' ? mansion : key === 'id' ? 'player' : null },
     getComponent: () => master,
     on() {}, off() {}
   };
@@ -909,7 +912,7 @@ test('companions cast in parallel lanes inside one sync under the global budget'
 
   Object.defineProperties(globalThis, {
     window: { configurable: true, writable: true, value: window },
-    KVPV_V1: { configurable: true, writable: true, value: { scopeProfile: () => ({}), timers: {
+    KVPV_V1: { configurable: true, writable: true, value: { scopeProfile: () => ({ mansionFollow: false }), timers: {
       setInterval: window.setInterval.bind(window), clearInterval: window.clearInterval.bind(window)
     } } },
     KVPV_FAR_SCOPE: { configurable: true, writable: true, value: { status: () => ({ inside: false, kind: 'OUTSIDE' }) } },
@@ -924,23 +927,28 @@ test('companions cast in parallel lanes inside one sync under the global budget'
       rate: { minGapMs: 45, maxPerSec: 60 }
     });
     assert.equal(tuned.parallelLanes, true);
+    assert.equal(tuned.mansionForced, true, 'mansion lane must be enabled without native mansionFollow');
     combat.sync(false);
     assert.equal(casts.pet.length, 1, 'Linh Thú must cast in the first sync');
     assert.equal(casts.fuwa.length, 1, 'Phúc Oa must not wait for the pet 45ms lane gap');
     assert.equal(casts.ride.length, 1, 'Ngự Thú must not wait for Phúc Oa either');
+    assert.equal(casts.mansion.length, 1, 'Dinh Thự must own its own lane and cast in the same sync');
     const status = combat.status();
     assert.equal(status.perCompanion.pet, 1);
     assert.equal(status.perCompanion.fuwa, 1);
     assert.equal(status.perCompanion.ride, 1);
-    assert.equal(status.castRate.windowCount, 3, 'one global window must still count all three casts');
-    for (const kind of ['pet', 'fuwa', 'ride']) {
+    assert.equal(status.perCompanion.mansion, 1);
+    assert.equal(status.mansionPresent, true);
+    assert.equal(status.mansionFollow, false);
+    assert.equal(status.castRate.windowCount, 4, 'one global window must still count all four casts');
+    for (const kind of ['pet', 'fuwa', 'ride', 'mansion']) {
       assert.ok(status.castRate.lanes[kind] > 0, `${kind} must own a separate rate lane`);
     }
 
-    const totalAfterParallel = casts.pet.length + casts.fuwa.length + casts.ride.length;
+    const totalAfterParallel = casts.pet.length + casts.fuwa.length + casts.ride.length + casts.mansion.length;
     combat.configure({ rate: { minGapMs: 0, maxPerSec: 1 } });
     combat.sync(false);
-    const totalAfterCap = casts.pet.length + casts.fuwa.length + casts.ride.length;
+    const totalAfterCap = casts.pet.length + casts.fuwa.length + casts.ride.length + casts.mansion.length;
     assert.equal(totalAfterCap, totalAfterParallel + 1, 'global maxPerSec must still cap simultaneous lanes');
     combat.stop();
   } finally {
