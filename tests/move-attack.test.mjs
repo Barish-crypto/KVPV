@@ -445,7 +445,7 @@ test('far ring sweeps behind the boss only after repeated server dodges', () => 
   assert.equal(policy.status().dodge.active, false);
 
   for (let i = 0; i < 10; i++) {
-    policy.cast();
+    policy.recordCast();
     if (i < 3) policy.recordDodge();
   }
   assert.equal(policy.status().dodge.casts, 10);

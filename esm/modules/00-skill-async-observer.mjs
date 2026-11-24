@@ -389,6 +389,10 @@ function resetChain(){chain.pending=null;chain.holdUntil=0;chain.fallbackUntil=0
      const dropped=verify.pending.shift();
      if(!dropped.confirmed&&!dropped.canceled)verify.expired++;
    }
+   // This is the authoritative cast emission (1039 path). The movement
+   // controller's own maCast() is only called on some maps, so feeding dodge
+   // pressure from here is what makes its rolling cast count real.
+   try{W.KVPV_MOVE_ATTACK?.recordCast?.();}catch(_){}
    return token;
  }
  function cancelCast(token){if(token)token.canceled=true;}

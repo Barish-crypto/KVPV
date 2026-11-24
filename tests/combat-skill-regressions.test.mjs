@@ -160,6 +160,8 @@ test('skill emission verification matches exact 1039 id and reports misses hones
     const verify = w.KVPV_SKILL_CAST_VERIFY;
     assert.ok(verify, 'verification API must be installed');
     assert.equal(typeof castListener, 'function');
+    let castCalls = 0, dodgeCalls = 0;
+    w.KVPV_MOVE_ATTACK = { recordCast() { castCalls++; }, recordDodge() { dodgeCalls++; } };
 
     verify.expect(8005, target);
     castListener('9001', 8005);
@@ -174,6 +176,7 @@ test('skill emission verification matches exact 1039 id and reports misses hones
     assert.equal(emitted, 1008);
     assert.equal(verify.status().confirmed, 2);
     assert.equal(verify.status().emissionAccuracyPct, 66.67);
+    assert.equal(castCalls, 3, 'every emitted cast feeds dodge-pressure cast count');
 
     damageListener('123456', 1008 * 10000, 2500, 0, target);
     assert.equal(verify.status().serverDamageConfirmed, 1, 'unique server damage marker must confirm the cast');
@@ -181,8 +184,6 @@ test('skill emission verification matches exact 1039 id and reports misses hones
     assert.equal(verify.status().unverifiedByServer, 1);
     damageListener('123456', 1008 * 10000, 2500, 4, target);
     assert.equal(verify.status().serverFilteredHits, 1, 'auxiliary damage flags must be filtered');
-    let dodgeCalls = 0;
-    w.KVPV_MOVE_ATTACK = { recordDodge() { dodgeCalls++; } };
     damageListener('123456', 1008 * 10000, 0, 8, target);
     assert.equal(verify.status().serverDodges, 1, 'flag 8 is a server dodge verdict');
     assert.equal(dodgeCalls, 1, 'dodge pressure must reach the movement controller');

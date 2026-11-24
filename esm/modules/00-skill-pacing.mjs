@@ -311,6 +311,11 @@ function maDodgePressure(now=Date.now()){
   return {casts,dodges,ratePct:Math.round(ratePct*10)/10,active:dodgePressure.active,
     windowMs:DODGE_WINDOW_MS,minCasts:DODGE_MIN_CASTS,onPct:DODGE_ON_PCT,offPct:DODGE_OFF_PCT};
 }
+function maRecordCast(){
+  dodgePressure.casts.push(Date.now());
+  if(dodgePressure.casts.length>4000)dodgePressure.casts.splice(0,dodgePressure.casts.length-4000);
+  return maDodgePressure();
+}
 function maRecordDodge(){
   dodgePressure.dodges.push(Date.now());
   if(dodgePressure.dodges.length>4000)dodgePressure.dodges.splice(0,dodgePressure.dodges.length-4000);
@@ -552,8 +557,6 @@ function maCast(){
   ma.castsWhileMoving++;
   const now=Date.now();
   orbit.castTimes.push(now);
-  dodgePressure.casts.push(now);
-  if(dodgePressure.casts.length>4000)dodgePressure.casts.splice(0,dodgePressure.casts.length-4000);
   const cut=now-MA_RATE_WINDOW_MS;
   while(orbit.castTimes.length&&orbit.castTimes[0]<cut)orbit.castTimes.shift();
   if(orbit.castTimes.length>4000)orbit.castTimes.splice(0,orbit.castTimes.length-4000);
@@ -650,7 +653,7 @@ function maStatus(){
 }
 window.KVPV_MOVE_ATTACK=Object.freeze({enabled:()=>ma.enabled,allow:maAllow,configure:maConfigure,
   status:maStatus,hold:maHold,cast:maCast,sync:orbitTick,start:maStartOrbit,stop:maStopOrbit,
-  owner:maOwner,owning:()=>orbit.owning===true,recordDamage:maRecordDamage,recordDodge:maRecordDodge,spots:maSpotsStatus,
+  owner:maOwner,owning:()=>orbit.owning===true,recordDamage:maRecordDamage,recordCast:maRecordCast,recordDodge:maRecordDodge,spots:maSpotsStatus,
   orbitActive:()=>ma.enabled&&maOwned()&&orbit.timer!=null&&maStillScope()===''});
 maStartOrbit();
 
