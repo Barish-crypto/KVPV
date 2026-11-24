@@ -31,7 +31,8 @@ export function initialize(){
       if(profile?.available===false||profile?.enabled===false)throw Error('Thiên Quan full basic profile unavailable');
       th?.setTianQuanMpackExtras?.(true);
       th?.setTianQuanTuyetHoc?.(true);
-      th?.setTuyetHocPriority?.(true,10);
+      th?.setTuyetHocPriority?.(true,1);
+      th?.setTianQuanTuyetHocVisualSpeed?.(99999);
       th?.setBasicAnimationSpeed?.(99);
       th?.setScanInterval?.(1);
       th?.setInterleaved?.(true,310);
