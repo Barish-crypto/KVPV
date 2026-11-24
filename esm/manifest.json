@@ -35299,35 +35299,11 @@
           "column": 2
         },
         {
-          "name": "setPrimaryBasic",
-          "binding": "__esmLocal356",
-          "exported": "local_setPrimaryBasic_356",
-          "kind": "declaration",
-          "line": 2059,
-          "column": 2
-        },
-        {
           "name": "setAfterTHWait",
           "binding": "__esmLocal357",
           "exported": "local_setAfterTHWait_357",
           "kind": "declaration",
           "line": 2061,
-          "column": 2
-        },
-        {
-          "name": "setBasicHitQuota",
-          "binding": "__esmLocal358",
-          "exported": "local_setBasicHitQuota_358",
-          "kind": "declaration",
-          "line": 2063,
-          "column": 2
-        },
-        {
-          "name": "setBasicRotation",
-          "binding": "__esmLocal359",
-          "exported": "local_setBasicRotation_359",
-          "kind": "declaration",
-          "line": 2065,
           "column": 2
         },
         {
@@ -35344,14 +35320,6 @@
           "exported": "local_releaseOutsideScope_361",
           "kind": "declaration",
           "line": 2067,
-          "column": 2
-        },
-        {
-          "name": "setBasicOnly",
-          "binding": "__esmLocal362",
-          "exported": "local_setBasicOnly_362",
-          "kind": "declaration",
-          "line": 2077,
           "column": 2
         },
         {
@@ -35523,35 +35491,11 @@
           "column": 2
         },
         {
-          "name": "setTianQuanFourBasics",
-          "binding": "__esmLocal384",
-          "exported": "local_setTianQuanFourBasics_384",
-          "kind": "declaration",
-          "line": 2164,
-          "column": 2
-        },
-        {
-          "name": "setTianQuanThreeBasics",
-          "binding": "__esmLocal385",
-          "exported": "local_setTianQuanThreeBasics_385",
-          "kind": "declaration",
-          "line": 2165,
-          "column": 2
-        },
-        {
           "name": "setTianQuanTuyetHoc",
           "binding": "__esmLocal386",
           "exported": "local_setTianQuanTuyetHoc_386",
           "kind": "declaration",
           "line": 2166,
-          "column": 2
-        },
-        {
-          "name": "setSkillPriority",
-          "binding": "__esmLocal389",
-          "exported": "local_setSkillPriority_389",
-          "kind": "declaration",
-          "line": 2169,
           "column": 2
         },
         {
