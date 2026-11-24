@@ -178,7 +178,7 @@ test('companions cast at long range on a verified monster target outside far sco
   }
 });
 
-test('Phúc Oa rotates Tiên Kỹ skills when the native selector is onlyCommon', () => {
+test('Phúc Oa rotates Tiên Kỹ skills with forced cooldown under onlyCommon', () => {
   const keys = ['window', 'KVPV_V1', 'KVPV_FAR_SCOPE', 'KVPV_COMPANION_COMBAT'];
   const previous = new Map(keys.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   let casts = 0;
@@ -191,7 +191,7 @@ test('Phúc Oa rotates Tiên Kỹ skills when the native selector is onlyCommon'
     _Cet: true,
     get onlyCommon() { return this._Cet; },
     set onlyCommon(value) { this._Cet = !!value; },
-    _rtt: [[5613, now - 1000], [5611, now - 500], [5612, now - 200], [5614, now - 100]],
+    _rtt: [[5613, now + 18000], [5611, now + 4000], [5612, now + 10000], [5614, now + 14000]],
     _wet: [],
     _Tet: -1,
     _f7t(rows, common) {
@@ -270,6 +270,7 @@ test('Phúc Oa rotates Tiên Kỹ skills when the native selector is onlyCommon'
     assert.equal(status.lastSkill, 5614);
     assert.equal(status.lastCompanion, 'fuwa');
     assert.equal(status.phucOaCursor, 0, 'cursor wraps back to the first skill');
+    assert.equal(status.phucOaForceCooldown, true, 'client cooldown rows are forced ready');
     assert.equal(status.contexts.find(entry => entry.kind === 'fuwa').onlyCommon, true);
     const source = readFileSync(new URL('../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
     assert.ok(source.includes('selector.onlyCommon=false;onlyCommonRestore=true'), 'onlyCommon must be released for the native selection');

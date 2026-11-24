@@ -117,9 +117,13 @@ export function initialize(){
   // previewNativeSkill() and selectSkill() even when their cooldown is over.
   const PHUCOA_SKILL_ORDER=Object.freeze([5611,5612,5613,5614]);
   const PHUCOA_SKILL_IDS=new Set(PHUCOA_SKILL_ORDER);
+  // User-approved: client-side cooldown rows for Phúc Oa's own Tiên Kỹ skills
+  // are zeroed before each native selection, so the rotation never waits for
+  // 4/10/14/18s. This cannot override the server's own skill cooldown check.
+  const PHUCOA_FORCE_COOLDOWN=true;
   function rotatePhucOaSkill(selector){
-    const now=Date.now(),rows=Array.isArray(selector?._rtt)?selector._rtt.filter(row=>
-      PHUCOA_SKILL_IDS.has(Number(row?.[0]))&&Number(row?.[1])<now):[];
+    const rows=Array.isArray(selector?._rtt)?selector._rtt.filter(row=>
+      PHUCOA_SKILL_IDS.has(Number(row?.[0]))):[];
     if(!rows.length)return null;
     const start=((Number(S.phucOaCursor)||0)%PHUCOA_SKILL_ORDER.length+PHUCOA_SKILL_ORDER.length)%PHUCOA_SKILL_ORDER.length;
     for(let offset=0;offset<PHUCOA_SKILL_ORDER.length;offset++){
@@ -127,6 +131,7 @@ export function initialize(){
       const row=rows.find(candidate=>Number(candidate?.[0])===id);
       if(row){
         S.phucOaCursor=(PHUCOA_SKILL_ORDER.indexOf(id)+1)%PHUCOA_SKILL_ORDER.length;
+        if(PHUCOA_FORCE_COOLDOWN)row[1]=0;
         return {id,row};
       }
     }
@@ -387,7 +392,7 @@ __esmLocal20=sync;
     return status();}
   function status(){const combat=component(S.ride,'_Het'),selector=component(S.ride,'_Eet');return {
 
-    sources:{...S.sources},coverage:'global_verified_monster_target',farSupport:S.farSupport!==false,farSupportSkips:S.farSupportSkips,lastFarSupport:S.lastFarSupport,nativeStackGuard:S.stackBlocked,mansionAttempts:S.mansionAttempts,rideFollow:settings().rideFollow!==false,mansionFollow:settings().mansionFollow===true,mansionPresent:!!S.mansion,mansionNativeRangeGate:true,enabled:S.enabled,mode:'pet_fuwa_ride_mansion_native_basic_and_skills',reason:S.reason,lastError:S.lastError,tempo:{...tempo},scanMs:tempo.scanMs,pollIntervalMs:S.timerMs,clientSkillCooldownMs:null,nativeAutoAttempts:S.nativeAutoAttempts,perCompanion:{...S.perCompanion},lastCompanion:S.lastCompanion,phucOaCursor:S.phucOaCursor,
+    sources:{...S.sources},coverage:'global_verified_monster_target',farSupport:S.farSupport!==false,farSupportSkips:S.farSupportSkips,lastFarSupport:S.lastFarSupport,nativeStackGuard:S.stackBlocked,mansionAttempts:S.mansionAttempts,rideFollow:settings().rideFollow!==false,mansionFollow:settings().mansionFollow===true,mansionPresent:!!S.mansion,mansionNativeRangeGate:true,enabled:S.enabled,mode:'pet_fuwa_ride_mansion_native_basic_and_skills',reason:S.reason,lastError:S.lastError,tempo:{...tempo},scanMs:tempo.scanMs,pollIntervalMs:S.timerMs,clientSkillCooldownMs:null,nativeAutoAttempts:S.nativeAutoAttempts,perCompanion:{...S.perCompanion},lastCompanion:S.lastCompanion,phucOaCursor:S.phucOaCursor,phucOaForceCooldown:PHUCOA_FORCE_COOLDOWN,
 
     attempts:S.attempts,nativeCastSignals:S.nativeCastSignals,lastSkill:S.lastSkill,lastTarget:S.lastTarget,
 
