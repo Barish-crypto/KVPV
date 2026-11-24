@@ -93,7 +93,7 @@ export function initialize(){
   const rate={windowStart:0,windowCount:0,lastAt:0,maxPerSec:16,minGapMs:45,backoffMs:0};
   // Separate from the cast budget: moving a companion is a native path request,
   // not a skill send. Keep it sparse so it cannot restart pathfinding every scan.
-  const approach={enabled:true,distance:240,stopDistance:130,minGapMs:700};
+  const approach={enabled:true,distance:240,stopDistance:30,minGapMs:700};
 
 
   const S={enabled:true,timer:null,timerMs:tempo.scanMs,role:null,ride:null,mansion:null,mansionAttempts:0,dispatching:false,reason:'starting',lastError:'',
@@ -140,7 +140,7 @@ export function initialize(){
     const a=actorPosition(context),b=actorPosition(target);
     if(!a||!b){S.approachReason[key]='position_unavailable';return false;}
     const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);
-    const trigger=Number(approach.distance)||240,stop=Number(approach.stopDistance)||130;
+    const trigger=Number(approach.distance)||240,stop=Number(approach.stopDistance)||30;
     if(!Number.isFinite(d)||d<=trigger){S.approachReason[key]='within_approach_distance';return false;}
     const now=Date.now(),gapMs=Number(approach.minGapMs)||0;
     if(now-(Number(S.approachAt[key])||-Infinity)<gapMs){S.approachReason[key]='approach_throttled';return false;}

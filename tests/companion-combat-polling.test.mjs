@@ -789,18 +789,19 @@ test('Linh Thú and Phúc Oa move toward a verified boss with the companion nati
   try {
     initialize();
     const combat = window.KVPV_COMPANION_COMBAT;
+    assert.deepEqual(combat.status().approach, { enabled: true, distance: 240, stopDistance: 30, minGapMs: 700 });
     const tuned = combat.configure({
       tempo: { castsPerPoll: 1 },
       rate: { minGapMs: 0, maxPerSec: 60 },
-      approach: { enabled: true, distance: 240, stopDistance: 130, minGapMs: 700 }
+      approach: { enabled: true, distance: 240, stopDistance: 30, minGapMs: 700 }
     });
-    assert.deepEqual(tuned.approach, { enabled: true, distance: 240, stopDistance: 130, minGapMs: 700 });
+    assert.deepEqual(tuned.approach, { enabled: true, distance: 240, stopDistance: 30, minGapMs: 700 });
     assert.throws(() => combat.configure({ approach: { distance: 100, stopDistance: 100 } }), /stopDistance must be below distance/);
     assert.throws(() => combat.configure({ approach: { enabled: 'yes' } }), /approach.enabled must be boolean/);
 
     combat.sync(false);
-    assert.deepEqual(moves.pet, [{ x: 370, y: 0 }], 'Linh Thú must move toward the boss and stop short');
-    assert.deepEqual(moves.fuwa, [{ x: 370, y: 0 }], 'Phúc Oa must use its own native mover');
+    assert.deepEqual(moves.pet, [{ x: 470, y: 0 }], 'Linh Thú must move right up to the boss');
+    assert.deepEqual(moves.fuwa, [{ x: 470, y: 0 }], 'Phúc Oa must use its own native mover');
     assert.equal(combat.status().approachMoves.pet, 1);
     assert.equal(combat.status().approachMoves.fuwa, 1);
     assert.equal(combat.status().lastApproach, 'fuwa');
