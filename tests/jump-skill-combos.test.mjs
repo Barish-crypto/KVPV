@@ -21,7 +21,6 @@ test('every canonical combo roster includes client jump skill 8006', () => {
     '23-beast-island': read('esm/modules/23-beast-island.mjs'),
     '85-le-hoi-khu-thu-boss': read('esm/modules/85-le-hoi-khu-thu-boss.mjs'),
     '00-tq-basic-profile': read('esm/modules/00-tq-basic-profile.mjs'),
-    '11-auto-tianquan': read('esm/modules/11-auto-tianquan.mjs'),
     '76-trutien-pvp': read('esm/modules/76-trutien-pvp.mjs'),
     '77-strongest-team-pvp': read('esm/modules/77-strongest-team-pvp.mjs'),
     '78-tula-pvp': read('esm/modules/78-tula-pvp.mjs'),

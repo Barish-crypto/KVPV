@@ -412,31 +412,9 @@ test('one ask walks a fallback chain instead of wasting the slot on a native rej
   assert.equal(chain.misses, 0);
 });
 
-test('damage_first selection keeps offering the strongest ready skill', () => {
+test('combo selection is round-robin only', () => {
   const { w } = installGlobals();
   initialize();
-  w.KVPV_COMBO_POLICY.configure({ source: 'custom', cadence: 3, basicOrder: [8005, 8004, 8002, 8003, 8001], selection: 'damage_first' });
-  const now = Date.now(), readyAt = now - 10;
-  const selector = {
-    _rtt: [[8001, readyAt], [8002, readyAt], [8003, readyAt], [8004, readyAt], [8005, readyAt]],
-    _wet: [], _Tet: -1, _Net: 1
-  };
-  const pick = rows => Number(rows[0][0]);
-  const pace = { cursor: 0, basicCursor: 0, weave: false, basicStreak: 0, lastAt: -Infinity, pending: null };
-  const seen = [];
-  for (let i = 0; i < 3; i++) {
-    w.KVPV_PLAYER_ASK_AT = -Infinity;
-    pace.pending = null;
-    seen.push(w.KVPV_MAP_SKILL_SWEEP(selector, pace, pick));
-  }
-  assert.deepEqual(seen, [8005, 8005, 8005], 'damage_first never rotates away from the top damage skill');
-  assert.equal(w.KVPV_COMBO_POLICY.status().selection, 'damage_first');
-
-  w.KVPV_COMBO_POLICY.configure({ selection: 'round_robin' });
-  w.KVPV_PLAYER_ASK_AT = -Infinity;
-  pace.pending = null;
   assert.equal(w.KVPV_COMBO_POLICY.status().selection, 'round_robin');
-  let threw = false;
-  try { w.KVPV_COMBO_POLICY.configure({ selection: 'strongest' }); } catch { threw = true; }
-  assert.equal(threw, true, 'unknown selection mode must be rejected');
 });
+

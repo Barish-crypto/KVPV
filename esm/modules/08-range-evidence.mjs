@@ -696,13 +696,9 @@ export {__esmLocal351 as local_anonymous_2039_406_351};
 export {__esmLocal352 as local_setBurst_352};
 export {__esmLocal354 as local_setInterleaved_354};
 export {__esmLocal355 as local_setBasicPace_355};
-export {__esmLocal356 as local_setPrimaryBasic_356};
 export {__esmLocal357 as local_setAfterTHWait_357};
-export {__esmLocal358 as local_setBasicHitQuota_358};
-export {__esmLocal359 as local_setBasicRotation_359};
 export {__esmLocal360 as local_anonymous_2065_193_360};
 export {__esmLocal361 as local_releaseOutsideScope_361};
-export {__esmLocal362 as local_setBasicOnly_362};
 export {__esmLocal363 as local_tianQuan4100Diagnosis_363};
 export {__esmLocal364 as local_anonymous_2090_42_364};
 export {__esmLocal365 as local_anonymous_2091_66_365};
@@ -724,10 +720,7 @@ export {__esmLocal380 as local_setTianQuanBasicVisualSpeed_380};
 export {__esmLocal381 as local_setTianQuanVisualSpeed_381};
 export {__esmLocal382 as local_setBasicAnimationSpeed_382};
 export {__esmLocal383 as local_setTianQuanFiveBasics_383};
-export {__esmLocal384 as local_setTianQuanFourBasics_384};
-export {__esmLocal385 as local_setTianQuanThreeBasics_385};
 export {__esmLocal386 as local_setTianQuanTuyetHoc_386};
-export {__esmLocal389 as local_setSkillPriority_389};
 export {__esmLocal393 as local_isBasicOnly_393};
 export {__esmLocal394 as local_export_394};
 export {__esmLocal395 as local_history_395};
@@ -1520,8 +1513,8 @@ __esmLocal175=tqActiveExtraIds;
     jumpInBasic:false,
     // Far-ring Bosses additionally require an explicit opt-in because the leap
     // breaks the 310 standoff and can be fatal on high floors.
-    farRingJump:false,
-    selection:'round_robin'};
+    farRingJump:false};
+
   const burstState={key:'',startedAt:0,endsAt:0,casts:0,thCasts:0,lastThAt:0,thSkips:0,bySkill:Object.create(null)};
   // The burst order helper rebuilds a Map + Set and sorts with a catalog lookup
   // per comparison. It only depends on the ready id set and the burst window, so
@@ -1634,11 +1627,6 @@ __esmLocal175=tqActiveExtraIds;
         throw Error('Combo thOrder must contain unique catalog active ids');
       comboPolicy.thOrder=Object.freeze(normalized);
     }
-    if(config.selection!==undefined){
-      if(config.selection!=='damage_first'&&config.selection!=='round_robin')
-        throw Error('Combo selection must be damage_first or round_robin');
-      comboPolicy.selection=config.selection;
-    }
     if(config.jumpInBasic!==undefined){
       if(typeof config.jumpInBasic!=='boolean')throw Error('Combo jumpInBasic must be a boolean');
       comboPolicy.jumpInBasic=config.jumpInBasic;
@@ -1702,7 +1690,7 @@ __esmLocal175=tqActiveExtraIds;
       source:'catalog direct damage multiplier, ready variety-safe active rows only',
       note:'Burst reorders only native-validated ready Tuyet Hoc rows during the first 30s of an encounter. It preserves cooldown, range, target and proc safety; it cannot force a server hit or kill. thGapMs is the wall-clock floor between two burst actives: the house rule (12 basics + 5s) is replaced by this gap, not removed. Lower it only if the client keeps up.'};
   }
-  function comboStatus(){return {source:comboPolicy.source,cadence:comboPolicy.cadence,askGapMs:askGap(),selection:comboPolicy.selection,
+  function comboStatus(){return {source:comboPolicy.source,cadence:comboPolicy.cadence,askGapMs:askGap(),selection:'round_robin',
     askChain:{tries:ST.askTries,firstHit:ST.askFirstHit,fallbacks:ST.askFallbacks,misses:ST.askMisses,
       hitRatePct:ST.askTries>0?Math.round(ST.askFirstHit*1000/ST.askTries)/10:null,
       note:'Fallback chain tries up to 5 ready candidates per ask so a native rejection no longer wastes the slot.'},
@@ -1880,7 +1868,6 @@ __esmLocal175=tqActiveExtraIds;
     const evidence=thGap?.measured instanceof Map?thGap.measured:null;
     const nativeFallback=Array.isArray(nativeBase)&&nativeBase.length?nativeBase:null;
     const order=nativeFallback&&comboPolicy.source==='native'?nativeFallback:(Array.isArray(comboPolicy.basicOrder)?comboPolicy.basicOrder:basicSolo4100Prior);
-    const damageFirst=comboPolicy.selection==='damage_first';
     const score=id=>{
       const row=evidence?.get?.(Number(id));
       const hits=Number(row?.hits)||0;
@@ -1888,10 +1875,6 @@ __esmLocal175=tqActiveExtraIds;
       // Measured damage always wins; the static catalog multiplier is only a
       // tie-breaker before any direct evidence exists for that skill.
       if(Number.isFinite(robust)&&robust>0)return {rank:2,mean:robust,fallback:0};
-      if(damageFirst){
-        const dmg=Number(catalogDamage(Number(id)));
-        if(Number.isFinite(dmg)&&dmg>0)return {rank:1,mean:dmg,fallback:0};
-      }
       const fallback=order.indexOf(Number(id));
       return {rank:0,mean:0,fallback:fallback<0?999:fallback};
     };
@@ -2036,7 +2019,6 @@ __esmLocal175=tqActiveExtraIds;
       }else{pace.weave=false;thPolicy?.skip?.();}
     }
     const sweep=sweepIds.length>0&&thAllowed&&(pace.weave===true||!orderedBasic.length);
-    const damageFirst=comboPolicy.selection==='damage_first';
     // One ask used to try exactly one candidate: if the native selector rejected
     // it, the whole 10ms slot was wasted. Walk a short fallback chain instead so
     // a rejected top pick still lands a real cast in the same slot.
@@ -2048,7 +2030,7 @@ __esmLocal175=tqActiveExtraIds;
     W.KVPV_PLAYER_ASK_OPEN=true;W.KVPV_PLAYER_ASK_AT=now;
     try{
       if(sweep){
-        const list=sweepIds,start=damageFirst?0:Number(pace.cursor||0)%list.length;
+        const list=sweepIds,start=Number(pace.cursor||0)%list.length;
         for(let i=0;i<list.length&&tries<ASK_TRIES;i++){
           const chosen=list[(start+i)%list.length];tries++;
           const got=Number(sweepPick(pick,selector,[[chosen,0,0]],[],1));
@@ -2058,7 +2040,7 @@ __esmLocal175=tqActiveExtraIds;
         pace.basicStreak=0;
         pace.weave=!orderedBasic.length;
       }else if(orderedBasic.length){
-        const list=orderedBasic,start=damageFirst?0:Number(pace.basicCursor||0)%list.length;
+        const list=orderedBasic,start=Number(pace.basicCursor||0)%list.length;
         for(let i=0;i<list.length&&tries<ASK_TRIES;i++){
           const chosen=list[(start+i)%list.length];tries++;
           const got=Number(sweepPick(pick,selector,[[chosen,readyBasic.get(chosen),0]],[],1));
@@ -3600,20 +3582,11 @@ __esmLocal354=setInterleaved;
 __esmLocal355=setBasicPace;
 
 
-  function setPrimaryBasic(enabled=true){mixed.primary=!!enabled;mixed.primaryStreak=0;mixed.wantBasic=mixed.primary&&!mixed.suspended;mixed.ready.clear();return {enabled:mixed.primary,skillId:primaryBasicId(),clientWaitMs:mixed.basicPaceMs,nativeCombatGate:true};}
-__esmLocal356=setPrimaryBasic;
-
 
   function setAfterTHWait(value=1){if(!Number.isFinite(value)||value<0||value>1000)throw Error('TH wait must be 0..1000 ms');CFG.afterTHWaitMs=value;return value;}
 __esmLocal357=setAfterTHWait;
 
 
-  function setBasicHitQuota(value=null){if(value!==null&&(!Number.isSafeInteger(value)||value<1))throw Error('Hit quota must be a positive integer');mixed.hitQuota=value;mixed.confirmedSinceTH=0;mixed.thCycles=0;mixed.wantBasic=mixed.primary;return value;}
-__esmLocal358=setBasicHitQuota;
-
-
-  function setBasicRotation(ids=[]){if(!Array.isArray(ids)||ids.some(id=>!catalogBasicId(id)))throw Error('Rotation requires allowed catalog basic IDs');mixed.rotation=[...new Set(ids.map(Number))];mixed.rotationCursor=0;mixed.primaryStreak=0;mixed.wantBasic=mixed.primary&&!mixed.suspended;return basicRotation();}
-__esmLocal359=setBasicRotation;
 
 
   function releaseOutsideScope(){if((__getKVPV4()??__getKVPV17())?.inside?.()!==false)return false;
@@ -3627,15 +3600,6 @@ __esmLocal359=setBasicRotation;
   }
 __esmLocal361=releaseOutsideScope;
 
-
-  function setBasicOnly(enabled=true){CFG.basicOnly=!!enabled;CFG.scanMs=100;
-
-    if(enabled){mixed.enabled=true;mixed.primary=true;mixed.rotation=[8001];mixed.rotationCursor=0;mixed.wantBasic=true;mixed.basicPaceMs=0;mixed.ready.clear();burst.enabled=false;CFG.clientPaceMs=0;}
-
-    if(ST.timer!==null){(__getKVPV20()?.timers?.clearInterval??W.clearInterval)(ST.timer);ST.timer=typeof (__getKVPV20()?.timers?.setInterval??W.setInterval)==='function'?(__getKVPV20()?.timers?.setInterval??W.setInterval)(tick,CFG.scanMs):null;}
-
-    return {enabled:CFG.basicOnly,skillId:8001,scanMs:CFG.scanMs,addedClientWaitMs:CFG.clientPaceMs,serverMultiplierVerified:false};}
-__esmLocal362=setBasicOnly;
 
 
   // 1 restores native visuals. 9/30/99 reduce only Tuyet Hoc visual duration.
@@ -3733,22 +3697,10 @@ __esmLocal382=setBasicAnimationSpeed;
   function setTianQuanFiveBasics(enabled=true,wait=10){if(!tqFive)return {enabled:false,available:false,reason:'five_basics_profile_not_loaded'};const out=tqFive.configure(enabled,wait);mixed.ready.clear();mixed.rotationCursor=0;if(ST.timer!==null){(__getKVPV20()?.timers?.clearInterval??W.clearInterval)(ST.timer);ST.timer=typeof (__getKVPV20()?.timers?.setInterval??W.setInterval)==='function'?(__getKVPV20()?.timers?.setInterval??W.setInterval)(tick,CFG.scanMs):null;}return out;}
 __esmLocal383=setTianQuanFiveBasics;
 
-  function setTianQuanFourBasics(enabled=true,wait=1){if(!tqFive)return {enabled:false,available:false,reason:'four_basics_profile_not_loaded'};const out=tqFive.configure(enabled,wait,enabled?[8001,8002,8003,8004]:null);mixed.ready.clear();mixed.rotationCursor=0;if(ST.timer!==null){(__getKVPV20()?.timers?.clearInterval??W.clearInterval)(ST.timer);ST.timer=typeof (__getKVPV20()?.timers?.setInterval??W.setInterval)==='function'?(__getKVPV20()?.timers?.setInterval??W.setInterval)(tick,CFG.scanMs):null;}return out;}
-__esmLocal384=setTianQuanFourBasics;
-
-  function setTianQuanThreeBasics(enabled=true,wait=1){if(!tqFive)return {enabled:false,available:false,reason:'three_basics_profile_not_loaded'};const out=tqFive.configure(enabled,wait,enabled?[8001,8002,8003]:null);mixed.ready.clear();mixed.rotationCursor=0;if(ST.timer!==null){(__getKVPV20()?.timers?.clearInterval??W.clearInterval)(ST.timer);ST.timer=typeof (__getKVPV20()?.timers?.setInterval??W.setInterval)==='function'?(__getKVPV20()?.timers?.setInterval??W.setInterval)(tick,CFG.scanMs):null;}return out;}
-__esmLocal385=setTianQuanThreeBasics;
-
   function setTianQuanTuyetHoc(enabled=true){if(!tqFive)return {enabled:false,available:false,reason:'five_basics_profile_not_loaded'};return tqFive.setTuyetHoc(enabled);}
 __esmLocal386=setTianQuanTuyetHoc;
 
-  function setSkillPriority(value='tuyet_hoc_first'){
-    if(!['tuyet_hoc_first','interleaved'].includes(value))throw Error('Skill priority must be tuyet_hoc_first or interleaved');
-    skillPriority=value;return {skillPriority};
-  }
-__esmLocal389=setSkillPriority;
-
-  const api={configureCombo,comboStatus,setLocalLogAutoClear,tianQuan4100Diagnosis,setTianQuan4100BasicSolo,setTianQuan4100Pilot,setTianQuanLuoFeng,setTianQuanCosmic,setTianQuanIdleFill,setTianQuanTHGapBasics,setTianQuanTuyetHocVisualSpeed,setTianQuanBasicVisualSpeed,setTianQuanVisualSpeed,setTianQuanTuyetHoc,setTianQuanMpackExtras,setTianQuanFiveBasics,setTianQuanFourBasics,setTianQuanThreeBasics,setSkillPriority,setBasicAnimationSpeed,setBasicOnly,isBasicOnly:__captureESMFunction((__esmLocal393=(()=>tqFive?.active()?(basicSolo4100Active()||!tqFive.allowsTuyetHoc()):CFG.basicOnly)),"isBasicOnly"),releaseOutsideScope,setClientPace,setScanInterval,setConfirmedTailCut,setAfterTHWait,setBasicHitQuota,setBasicRotation,setPrimaryBasic,setBasicPace,setInterleaved,setBurst,performance,dps,bossInfo,skill1008Info,version:'1.0.0',start,stop,status,report,setDistance,repairPolling,sync:tick,export:__captureESMFunction((__esmLocal394=(()=>JSON.stringify(report(),null,2))),"export"),history:__captureESMFunction((__esmLocal395=(()=>ST.history.slice())),"history")};
+  const api={configureCombo,comboStatus,setLocalLogAutoClear,tianQuan4100Diagnosis,setTianQuan4100BasicSolo,setTianQuan4100Pilot,setTianQuanLuoFeng,setTianQuanCosmic,setTianQuanIdleFill,setTianQuanTHGapBasics,setTianQuanTuyetHocVisualSpeed,setTianQuanBasicVisualSpeed,setTianQuanVisualSpeed,setTianQuanTuyetHoc,setTianQuanMpackExtras,setTianQuanFiveBasics,setBasicAnimationSpeed,isBasicOnly:__captureESMFunction((__esmLocal393=(()=>tqFive?.active()?(basicSolo4100Active()||!tqFive.allowsTuyetHoc()):CFG.basicOnly)),"isBasicOnly"),releaseOutsideScope,setClientPace,setScanInterval,setConfirmedTailCut,setAfterTHWait,setBasicPace,setInterleaved,setBurst,performance,dps,bossInfo,skill1008Info,version:'1.0.0',start,stop,status,report,setDistance,repairPolling,sync:tick,export:__captureESMFunction((__esmLocal394=(()=>JSON.stringify(report(),null,2))),"export"),history:__captureESMFunction((__esmLocal395=(()=>ST.history.slice())),"history")};
 
   ensureScanMates();
   W.KVPV_TH300=api;

@@ -264,13 +264,9 @@ __esmLocal10=receive;
 
   const combat=__getKVPV3();
 
-  if(desired.towerBasicOnly!==undefined&&typeof combat?.setBasicOnly!=='function')throw Error('Tower combat mode API unavailable');
-
   if(combat&&(combatApi!==combat||applied!==desired.revision)){
 
    operation='apply tower combat settings';
-
-   if(desired.towerBasicOnly!==undefined)combat.setBasicOnly(desired.towerBasicOnly);
 
    if(desired.distance!==undefined)combat.setDistance(desired.distance);
 

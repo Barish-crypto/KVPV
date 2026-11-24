@@ -79,7 +79,6 @@ return {enabled,scope:__getKVPV0()?.status?.(),tower:__getKVPV1()?.status?.(fals
   const W = window;
   if (__getKVPV4()) {
         
-        __getKVPV4().setBasicOnly?.(false);
         __getKVPV4().setTianQuanMpackExtras?.(true);
         __getKVPV4().setTianQuanTuyetHoc?.(true);
         // Client-only basic animation speed; server cooldown and damage are unchanged.
@@ -87,7 +86,6 @@ return {enabled,scope:__getKVPV0()?.status?.(),tower:__getKVPV1()?.status?.(fals
         __getKVPV4().setScanInterval?.(1);
         
         __getKVPV4().setInterleaved?.(true, 310);
-        __getKVPV4().setSkillPriority?.('interleaved');
         try{W.KVPV_COMBO_POLICY?.configure?.({burst:{enabled:false}});}catch(_){}
   }
 })),""))();

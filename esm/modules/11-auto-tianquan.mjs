@@ -24,14 +24,11 @@ export function initialize(){
       const th=__getKVPV3();
       const profile=th?.setTianQuanFiveBasics?.(true,0);
       if(profile?.available===false||profile?.enabled===false)throw Error('Thiên Quan full basic profile unavailable');
-      th?.setBasicRotation?.([8005,8007,8008,8009,8004,8002,8003,8001,8006]);
-      th?.setBasicOnly?.(false);
       th?.setTianQuanMpackExtras?.(true);
       th?.setTianQuanTuyetHoc?.(true);
       th?.setBasicAnimationSpeed?.(99);
       th?.setScanInterval?.(1);
       th?.setInterleaved?.(true,310);
-      th?.setSkillPriority?.('interleaved');
       th?.setBurst?.(false);
         __getKVPV2().armTianQuan();
       }catch(e){__getKVPV9()?.diagnostics?.record?.(e);console?.warn?.('[KVPV V1] Auto Thiên Quan:',String(e));throw e;}
