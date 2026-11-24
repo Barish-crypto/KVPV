@@ -124,6 +124,30 @@ const model=__captureESMFunction((__esmLocal2=(()=>W._Ba?._Co?._Mo?.ins)),"model
 const scene=__captureESMFunction((__esmLocal3=(()=>W._Ba?._$a)),"scene");
 const currentMap=__captureESMFunction((__esmLocal4=(()=>Number(scene()?._yo?.ins?.intoSce?.[0]))),"currentMap");
 const stageMap=__captureESMFunction((__esmLocal5=(()=>Number(W._ft?._h$?.ins?.getCfgByLv?.(model()?.curLv)?.[0]))),"stageMap");
+// Verified Sa Thành path from the checked-in client: rqEtScene(3101/3102)
+// behind fc 874, scene-state type 65 and the Dcs model's round/join/cooldown.
+// Read-only: this never sends a request itself.
+const siegeRpc=()=>W._Ba?._sst?._Cht?.inst;
+function siegeState(){
+ const row=W._Ba?._sst?._ist?.inst?.getCpSceneStateByType?.(65);
+ const start=Number(row?.[4]),end=Number(row?.[5]),t=Number(W._Sa?.svrTime);
+ const stateOk=Array.isArray(row)&&Number(row[0])===65&&Number.isFinite(start)&&
+  Number.isFinite(end)&&Number.isFinite(t)&&t>start&&t<end;
+ const boundary=Number(W._ft?._gY?.ins?.getCfgById?.(243800)?.[2]?.[0]);
+ const phaseMs=Number.isFinite(boundary)&&boundary>=0?boundary*1000:300000;
+ const phase=stateOk?(t>start+phaseMs?2:1):0;
+ const m=W._Ba?._j6?.__vt?.ins;
+ const unlock=typeof W._rka!=='undefined'&&W._rka?.inst?.getFcIsOpen?.(874)===true;
+ const next=Number(m?.nxtEnterTime);
+ const joinTag=m?.joinTag;
+ const haveRound=m?.isHaveRound;
+ const ready=stateOk&&unlock&&typeof siegeRpc()?.rqEtScene==='function';
+ const enterable=ready&&!!m&&(Number.isFinite(next)?t>=next:true)&&
+  (phase===1||(phase===2&&haveRound===true&&joinTag!==true));
+ return {ready,enterable,phase,start,end,time:t,next,joinTag,haveRound,
+  map:phase===2?3102:3101,modelFound:!!m,unlock,
+  signature:`${Number(row?.[2])}|${start}|${end}|${phase}|${String(joinTag)}|${String(haveRound)}`};
+}
 function note(kind,detail){S.history.push({at:Date.now(),kind,detail:String(detail||'').slice(0,150)});if(S.history.length>60)S.history.shift();}
 __esmLocal6=note;
 
@@ -175,9 +199,14 @@ function manualReservation(daily){
  const lead=Math.max(0,Math.min(10,Number(C.manualLeadMinutes)||0));
  const wallMinute=serverMs()/60000+420; // VN is UTC+7, no DST; Daily uses VN wall-clock minutes.
  const eligible=__captureESMFunction((__esmLocal14=((e,phase)=>{
-  if(!e||e.action==='auto'||e.unlock)return null;
+  if(!e||e.action==='auto')return null;
+  // `unlock` is descriptive for mature servers, not a hard calendar veto.
+  // Sa Thành is the one unlock event with a verified native entry path, so
+  // allow it only when the live server state already reports it enterable.
+  const verifiedUnlock=e.key==='sa_thanh'&&siegeState().enterable===true;
+  if(e.unlock&&!verifiedUnlock)return null;
   // Only entries from Daily's authoritative calendar can reserve the stage.
-  const known=C.manualPriorityKeys?.[e.key]===true;
+  const known=C.manualPriorityKeys?.[e.key]===true||verifiedUnlock;
   const highPriority=phase==='opening'&&Number.isInteger(e.priority)&&e.priority>=1&&e.priority<=3;
   // Having a `time` string is not enough. Ordinary boss maps (Thien Quan,
   // Linh Lung, Phu Van, Than Thu) are scheduled too; treating every timed
@@ -325,7 +354,10 @@ function entryPlan(event){
   return {map:2813,send:()=>W.KVPV_TIEN_DUYEN_DAI_CHIEN.start(),
    inside:()=>currentMap()===2811||currentMap()===2813};
  }
- // Other notice events (tranh_ba_tu_phuong, chien_doi, sa_thanh, tam_tien)
+ // Sa Thành entry is owned by the ACK-guarded e25_siege_guard plugin; this
+ // layer only reserves/yields the stage so that plugin can run from a common
+ // scene. Adding a second sender here would double-send rqEtScene.
+ // Other notice events (tranh_ba_tu_phuong, chien_doi, tam_tien)
  // have no verified entry RPC; they remain reservation-only for manual entry.
  return null;
 }
@@ -342,6 +374,8 @@ function enterOpening(event){
  if(endMinute!==null&&wallMinute>=endMinute){resetEntry('window_closed');S.reason='event_window_closed';return;}
  // Still inside a dungeon/stage: the exit request must land before entry can work.
  if(scene()?.SceneUtil?.isCommonScene!==true){S.reason='waiting_stage_exit_before_entry';return;}
+ // Sa Thành is sent by the ACK-guarded e25_siege_guard plugin, not here.
+ if(event.key==='sa_thanh'){S.reason='entry_delegated_to_e25_siege_guard';return;}
  const e=S.entry;
  // New event/day/key resets the bounded retry counter.
  const id=event.key+'/'+(event.time||'')+'/'+(event.dateKey||'');

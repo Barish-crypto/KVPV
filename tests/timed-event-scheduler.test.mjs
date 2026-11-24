@@ -21,10 +21,31 @@ test('EVENT_SCHEDULE assigns explicit priority to every timed event', () => {
   assert.match(entries.find(e => e.includes("key:'tientuyen'")), /priority:2/);
   assert.match(entries.find(e => e.includes("key:'lanhdia'")), /priority:2/);
   // Verified entry RPCs are marked for automatic entry.
-  for (const key of ['tien_ma', 'diet_tho_hao', 'tien_duyen_tac_chien']) {
+  for (const key of ['tien_ma', 'diet_tho_hao', 'tien_duyen_tac_chien', 'sa_thanh']) {
     const entry = entries.find(e => e.includes(`key:'${key}'`));
     assert.match(entry, /entry:/, `${key} must declare verified entry`);
   }
+});
+
+test('Sa Thành cooldown uses a fresh server read after the native getter', () => {
+  const source = read('esm/modules/05-event-manager.mjs');
+  // nxtEnterTime returns `_aMt || _Sa.svrTime`; comparing it against the
+  // earlier `t` snapshot made a ready event look locked by a few ms.
+  assert.match(source, /const gateNow=number\(_Sa\?\.svrTime\);/);
+  assert.match(source, /const cooldownReady=next===null\|\|\(gateNow!==null&&gateNow>=next\);/);
+  assert.match(source, /x\.cooldownReady&&x\.modelFound/);
+  assert.ok(!source.includes('(x.nextEnter===null||x.time>=x.nextEnter)'),
+    'stale nextEnter comparison must not gate Sa Thành again');
+});
+
+test('event priority reserves verified Sa Thành but leaves entry to the ACK guard', () => {
+  const source = read('esm/modules/62-event-priority.mjs');
+  assert.match(source, /verifiedUnlock=e\.key==='sa_thanh'&&siegeState\(\)\.enterable===true/);
+  assert.match(source, /if\(e\.unlock&&!verifiedUnlock\)return null;/);
+  assert.match(source, /if\(event\.key==='sa_thanh'\)\{S\.reason='entry_delegated_to_e25_siege_guard';return;\}/);
+  const plan = source.slice(source.indexOf('function entryPlan('), source.indexOf('function resetEntry('));
+  assert.ok(!plan.includes("event.key==='sa_thanh'"),
+    '62 must not become a second rqEtScene sender beside e25_siege_guard');
 });
 
 test('event priority owns a punctual retry state machine with ACK by scene change', () => {

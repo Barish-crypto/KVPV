@@ -551,11 +551,18 @@ function stateSiege(){const row=sceneData(65),rpc=siegeRpc();
 
  const next=number(eventModel?.nxtEnterTime);
 
+ // Native getter is `_aMt || _Sa.svrTime`, so with no cooldown `next` is
+ // already this same server instant. A fresh read after the getter avoids
+ // rejecting a fresh event by a few milliseconds.
+ const gateNow=number(_Sa?.svrTime);
+
+ const cooldownReady=next===null||(gateNow!==null&&gateNow>=next);
+
  const joinTag=eventModel?.joinTag;
 
  return {ready:stateOk&&unlock&&typeof rpc?.rqEtScene==='function',start,end,time:t,
 
-  phase,unlock,nextEnter:next,joinTag,haveRound:eventModel?.isHaveRound,
+  phase,unlock,nextEnter:next,cooldownReady,joinTag,haveRound:eventModel?.isHaveRound,
 
   modelFound:!!eventModel,signature:`${Number(row?.[2])}|${start}|${end}|${phase}|${String(joinTag)}|${String(eventModel?.isHaveRound)}`};
 
@@ -601,7 +608,7 @@ function probeEvent(k){
 
   const x=stateSiege();const enter=x.ready&&e.active&&config.autoSaThanhJoin&&
 
-   (x.nextEnter===null||x.time>=x.nextEnter)&&x.modelFound&&
+   x.cooldownReady&&x.modelFound&&
 
    (x.phase===1||(x.phase===2&&x.haveRound===true&&x.joinTag!==true));
 
