@@ -40,9 +40,9 @@ export function initialize(){
 
 window.KVPV_ASK_GAP_MS=10;
 const FAR_RING_SCOPES=Object.freeze(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
-// Thiên Quan now uses the smooth far-ring arc orbit; only the other two tower
-// scopes stay still. The 310 back-off still applies to all three.
-let stillScopes=FAR_RING_SCOPES.filter(kind=>kind!==FAR_RING_SCOPES[0]);
+// All three far-ring scopes stand still and keep casting; the 310 back-off
+// still applies if a controller drags the actor inside the ring.
+let stillScopes=[...FAR_RING_SCOPES];
 
 // Cross-map "basic first, Tuyet Hoc rarely" policy. Both a minimum basic
 // streak and a wall-clock gap must pass before an active skill is offered.
@@ -305,26 +305,18 @@ function orbitTick(){
 function orbitTickUnsafe(){
   const gate=maGate();
   if(gate)return maSkip(gate);
-  // Stationary scopes: never issue a waypoint. The range controller keeps the
-  // 310 standoff on its own because orbitActive() reports false here, so the
-  // character stands still and keeps casting instead of circling.
-  const still=maStillScope();
-  orbit.stillScope=still;
-  if(still){spots.holding=false;return maSkip('still_scope','standing_still');}
   const ctx=maContext();
   if(!ctx)return maSkip('no_context','waiting_actor_or_target');
   const now=Date.now();
-  if(now-orbit.lastAt<ma.intervalMs)return maStatus();
   const distance=Math.hypot(ctx.a.x-ctx.b.x,ctx.a.y-ctx.b.y);
-  // No controller leased movement. Rather than stay passive forever on maps
-  // without a range keeper, lease ourselves once we have proved the character
-  // is standing still and a real Boss is within reach.
-  if(!maOwned()&&!maSelfLease(ctx,now,distance))return maSkip('no_lease','no_movement_lease');
-  // Hard standoff for the three far-ring Bosses: back out first, before any
-  // spot sampling or sector decision can hold us in close range.
   const far=maFarScope();
   orbit.farScope=far;
-  if(far&&distance<FAR_RING_MIN-FAR_RING_SLACK){
+  // Hard standoff for the three far-ring Bosses. This must run even for the
+  // stationary scopes: the range keeper yields whenever the orbit timer is
+  // alive, so if the Boss drags us inside the cast band nobody else backs off
+  // and the standing combat stalls forever.
+  if(far&&Math.abs(distance-FAR_RING_MIN)>FAR_RING_SLACK){
+    if(now-orbit.lastAt<ma.intervalMs)return maStatus();
     spots.holding=false;
     const angle=Math.atan2(ctx.a.y-ctx.b.y,ctx.a.x-ctx.b.x);
     const bx=ctx.b.x+Math.cos(angle)*FAR_RING_MIN,by=ctx.b.y+Math.sin(angle)*FAR_RING_MIN;
@@ -339,6 +331,16 @@ function orbitTickUnsafe(){
       return maStatus();
     }
   }
+  // Stationary scopes stay frozen once they are back in the cast band: no
+  // orbit waypoint, just continuous casting from the 310 ring.
+  const still=maStillScope();
+  orbit.stillScope=still;
+  if(still){spots.holding=false;return maSkip('still_scope','standing_still');}
+  if(now-orbit.lastAt<ma.intervalMs)return maStatus();
+  // No controller leased movement. Rather than stay passive forever on maps
+  // without a range keeper, lease ourselves once we have proved the character
+  // is standing still and a real Boss is within reach.
+  if(!maOwned()&&!maSelfLease(ctx,now,distance))return maSkip('no_lease','no_movement_lease');
   const sector=maSectorOf(ctx);
   spots.key=ctx.key;spots.sector=sector;
   const bucket=maSpotBucket(ctx.key);

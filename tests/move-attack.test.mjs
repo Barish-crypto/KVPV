@@ -344,7 +344,7 @@ test('far-ring bosses are never approached closer than the standoff', () => {
   // orbit cannot disagree.
   const source = read('esm/modules/08-range-evidence.mjs');
   assert.match(source, /FAR_RING_SCOPES=Object\.freeze\(\['THIEN'\+'_QUAN','LINH'\+'_LUNG','PHU'\+'_VAN'\]\)/);
-  assert.match(read('esm/modules/00-skill-pacing.mjs'), /let stillScopes=FAR_RING_SCOPES\.filter/);
+  assert.match(read('esm/modules/00-skill-pacing.mjs'), /let stillScopes=\[\.\.\.FAR_RING_SCOPES\]/);
   assert.match(source, /if\(farRingBoss\(\)\)return farRingGoal\(\)/);
   assert.match(source, /Math\.min\(Math\.max\(FAR_RING_GOAL,lo\),hi\)/);
 });
@@ -432,26 +432,8 @@ test('the jump skill is off by default and still gated at a far-ring boss', () =
   assert.ok(askAt > filterAt, 'the pool is filtered before the ask loop consumes it');
 });
 
-test('Linh Lung and Phu Van stand still while Tian Quan orbits on the 310 ring', () => {
-  // Tian Quan now uses the far-ring arc orbit by default.
-  {
-    const { w } = installGlobals();
-    const f = addBossFixture(w, 310);
-    w.KVPV_FAR_SCOPE = { status: () => ({ kind: 'THIEN_QUAN' }) };
-    initialize();
-    const policy = w.KVPV_MOVE_ATTACK;
-    policy.configure({ resetSpots: true });
-    policy.owner(true, 310);
-    policy.sync();
-    const status = policy.status();
-    assert.equal(status.stillScope, '');
-    assert.deepEqual(status.stillScopes, ['LINH_LUNG', 'PHU_VAN']);
-    assert.ok(f.moves.length >= 1, 'Tian Quan issues orbit waypoints by default');
-    assert.equal(status.goal, 310);
-    assert.equal(status.spots.farRingArc, true);
-    assert.equal(status.spots.target, -1, 'far-ring arc never uses a sector chord');
-  }
-  for (const kind of ['LINH_LUNG', 'PHU_VAN']) {
+test('all three far-ring bosses stand still on the 310 ring and back off if dragged close', () => {
+  for (const kind of ['THIEN_QUAN', 'LINH_LUNG', 'PHU_VAN']) {
     const { w } = installGlobals();
     const f = addBossFixture(w, 310);
     w.KVPV_FAR_SCOPE = { status: () => ({ kind }) };
@@ -462,15 +444,31 @@ test('Linh Lung and Phu Van stand still while Tian Quan orbits on the 310 ring',
     policy.sync();
     const status = policy.status();
     assert.equal(status.stillScope, kind);
-    assert.deepEqual(status.stillScopes, ['LINH_LUNG', 'PHU_VAN']);
+    assert.deepEqual(status.stillScopes, ['THIEN_QUAN', 'LINH_LUNG', 'PHU_VAN']);
     assert.equal(status.reason, 'standing_still');
-    assert.equal(policy.orbitActive(), false, 'controllers get their own movement back');
-    assert.equal(f.moves.length, 0, `no waypoint is ever issued at ${kind}`);
-    assert.equal(status.goal, 310, 'the far ring still applies while standing');
+    assert.equal(f.moves.length, 0, `no waypoint is ever issued at ${kind} while in band`);
+    assert.equal(status.goal, 310);
     assert.equal(policy.allow(295), false);
     assert.ok(status.skips.still_scope >= 1);
-    assert.match(status.diagnosis, /đứng yên/);
-    assert.equal(policy.allow(295), false);
+  }
+
+  // A still scope that is dragged inside the cast band must back off to 310.
+  // Otherwise the range keeper yields to the orbit and the actor freezes
+  // outside the cast band forever.
+  {
+    const { w } = installGlobals();
+    const f = addBossFixture(w, 200);
+    w.KVPV_FAR_SCOPE = { status: () => ({ kind: 'LINH_LUNG' }) };
+    initialize();
+    const policy = w.KVPV_MOVE_ATTACK;
+    policy.configure({ resetSpots: true });
+    policy.owner(true, 100);
+    policy.sync();
+    const status = policy.status();
+    assert.equal(status.reason, 'far_scope_backoff');
+    assert.ok(f.moves.length >= 1, 'a too-close still scope issues a back-off waypoint');
+    const last = f.moves[f.moves.length - 1];
+    assert.ok(Math.abs(Math.hypot(last.x - 200, last.y) - 310) < 0.01);
   }
 
   // Re-enabling the orbit keeps the far ring but never walks a 45-degree
