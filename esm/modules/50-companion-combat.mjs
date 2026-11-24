@@ -126,7 +126,7 @@ export function initialize(){
     focus:Object.freeze({petBasic:8012,petBasicCooldownMs:0,phucOaBasicCooldownMs:0,phucOaSkill5614:false}),
     cooldown:Object.freeze({enabled:true,scale:0.05}),
     farSupport:true,
-    tuyetHoc:Object.freeze({priority:true,paceMs:1,visualSpeed:99999}),
+    tuyetHoc:Object.freeze({priority:true,paceMs:1,visualSpeed:1,basicVisualSpeed:1}),
     holyRelicSkills:HOLY_RELIC_SKILLS
   });
   // Separate from the cast budget: moving a companion is a native path request,
@@ -831,7 +831,8 @@ __esmLocal24=stop;
       cooldown:cc.companionCooldown?.enabled!==SKILL_PACKAGE.cooldown.enabled||cc.companionCooldown?.scale!==SKILL_PACKAGE.cooldown.scale,
       farSupport:cc.farSupport!==SKILL_PACKAGE.farSupport,
       holyRelic:JSON.stringify(cc.holyRelicSkills)!==JSON.stringify(SKILL_PACKAGE.holyRelicSkills),
-      tuyetHoc:th?th.tqThPaceMs!==SKILL_PACKAGE.tuyetHoc.paceMs||th.skillPriority!=='tuyet_hoc_first':false
+      tuyetHoc:th?th.tqThPaceMs!==SKILL_PACKAGE.tuyetHoc.paceMs||th.skillPriority!=='tuyet_hoc_first'||
+        th.tqTuyetHocVisualSpeed!==SKILL_PACKAGE.tuyetHoc.visualSpeed||th.tqBasicVisualSpeed!==SKILL_PACKAGE.tuyetHoc.basicVisualSpeed:false
     };
   }
   function applySkillPackage(){
@@ -853,6 +854,8 @@ __esmLocal24=stop;
     const th=W.KVPV_TH300;
     if(SKILL_PACKAGE.tuyetHoc.priority)th?.setTuyetHocPriority?.(true,SKILL_PACKAGE.tuyetHoc.paceMs);
     th?.setTianQuanTuyetHocVisualSpeed?.(SKILL_PACKAGE.tuyetHoc.visualSpeed);
+    th?.setTianQuanBasicVisualSpeed?.(SKILL_PACKAGE.tuyetHoc.basicVisualSpeed);
+    th?.setBasicAnimationSpeed?.(SKILL_PACKAGE.tuyetHoc.basicVisualSpeed);
     skillPackageAppliedAt=Date.now();
     return true;
   }
@@ -860,7 +863,7 @@ __esmLocal24=stop;
     const cc=W.KVPV_COMPANION_COMBAT?.status?.()??null,th=W.KVPV_TH300?.status?.(false)??null,drift=packageDrift();
     return {...SKILL_PACKAGE,drift,healthy:Object.values(drift).every(value=>!value),lastApplyAt:skillPackageAppliedAt,applied:{
       companion:cc?{sources:cc.sources,tempo:cc.tempo,castRate:cc.castRate,approach:cc.approach,companionCooldown:cc.companionCooldown,holyRelicSkills:cc.holyRelicSkills}:null,
-      tuyetHoc:th?{tqThPaceMs:th.tqThPaceMs,skillPriority:th.skillPriority}:null
+      tuyetHoc:th?{tqThPaceMs:th.tqThPaceMs,skillPriority:th.skillPriority,tqTuyetHocVisualSpeed:th.tqTuyetHocVisualSpeed,tqBasicVisualSpeed:th.tqBasicVisualSpeed}:null
     }};
   }
   W.KVPV_SKILL_PACKAGE=Object.freeze({...SKILL_PACKAGE,apply:applySkillPackage,reset:applySkillPackage,drift:packageDrift,status:skillPackageStatus});

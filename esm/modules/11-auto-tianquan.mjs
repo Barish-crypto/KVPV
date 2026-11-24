@@ -32,8 +32,9 @@ export function initialize(){
       th?.setTianQuanMpackExtras?.(true);
       th?.setTianQuanTuyetHoc?.(true);
       th?.setTuyetHocPriority?.(true,1);
-      th?.setTianQuanTuyetHocVisualSpeed?.(99999);
-      th?.setBasicAnimationSpeed?.(99);
+      th?.setTianQuanTuyetHocVisualSpeed?.(1);
+      th?.setTianQuanBasicVisualSpeed?.(1);
+      th?.setBasicAnimationSpeed?.(1);
       th?.setScanInterval?.(1);
       th?.setInterleaved?.(true,310);
       th?.setBurst?.(false);
