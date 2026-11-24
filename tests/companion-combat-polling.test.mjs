@@ -52,11 +52,11 @@ test('companion fallback scan tightens near native skill readiness', () => {
     const combat = window.KVPV_COMPANION_COMBAT;
     assert.ok(combat.status().pollIntervalMs >= 1);
     assert.ok(combat.status().pollIntervalMs <= 3);
-    assert.deepEqual(combat.status().tempo, { scanMs: 3, readyWindowMs: 24, boostFactor: 0.35, castsPerPoll: 4 });
+    assert.deepEqual(combat.status().tempo, { scanMs: 2, readyWindowMs: 24, boostFactor: 0.35, castsPerPoll: 4 });
 
     selector._rtt = [[8001, Date.now() + 100]];
     intervals[0].callback();
-    assert.equal(combat.status().pollIntervalMs, 3);
+    assert.equal(combat.status().pollIntervalMs, 2);
 
     const tuned = combat.configure({ tempo: { scanMs: 4, readyWindowMs: 60, boostFactor: 0.4, castsPerPoll: 3 } });
     assert.deepEqual(tuned.tempo, { scanMs: 4, readyWindowMs: 60, boostFactor: 0.4, castsPerPoll: 3 });
@@ -93,7 +93,7 @@ test('companion source flags and global verified target scope are exposed', () =
   assert.ok(source.includes("coverage:'global_verified_monster_target'"));
   assert.ok(source.includes('if(!owned()||!(scope()||globalScope(role))||!live(role)'), 'the final pre-cast gate must accept a global verified target when standing outside far scope');
   assert.ok(!source.includes('if(!owned()||!scope()||!live(role)'), 'no bare far-scope gate may remain before companion cast');
-  assert.ok(source.includes('const tempo={scanMs:3,readyWindowMs:24,boostFactor:0.35,castsPerPoll:4}'), 'companion tempo must default to fast bounded-burst polling');
+  assert.ok(source.includes('const tempo={scanMs:2,readyWindowMs:24,boostFactor:0.35,castsPerPoll:4}'), 'companion tempo must default to fast bounded-burst polling');
   assert.ok(source.includes('S.farSupportSkips++'), 'far-support casts must be counted when native range is bypassed');
   assert.ok(source.includes('const farSupport=S.farSupport!==false&&(scope()||globalScope(role))'), 'every companion skill block must work on every map');
   assert.ok(source.includes('const rideOn=forceAll||S.sources.ride!==false'), 'ride source flag must be authoritative');
@@ -114,9 +114,9 @@ test('companion source flags and global verified target scope are exposed', () =
   assert.ok(source.includes('function followBurst(key,type,role,target)'), 'companion dispatch must use a bounded burst');
   assert.ok(source.includes("const limit=(S.continuous||key==='fuwa'||key==='ride')?configured:1"), 'burst must include every companion in continuous mode');
   assert.ok(source.includes('function rateAllow(key,burst=false)'), 'continuous mode must use per-companion lanes under a global send budget');
-  assert.ok(source.includes('maxPerSec:24,minGapMs:20'), 'global companion budget must be raised but still bounded');
-  assert.ok(source.includes('rideMaxPerSec:18,rideMinGapMs:5'), 'ride lane must have a bounded experimental budget');
-  assert.ok(source.includes('thanThuMaxPerSec:8,thanThuMinGapMs:100'), 'Thần Thú must have its own bounded lane');
+  assert.ok(source.includes('maxPerSec:28,minGapMs:12'), 'global companion budget must be raised but still bounded');
+  assert.ok(source.includes('rideMaxPerSec:22,rideMinGapMs:2'), 'ride lane must have a bounded experimental budget');
+  assert.ok(source.includes('thanThuMaxPerSec:10,thanThuMinGapMs:60'), 'Thần Thú must have its own bounded lane');
   assert.ok(source.includes('const laneCap=Math.max(0,Math.min(rate.maxPerSec,Number(lane===\'ride\'?rate.rideMaxPerSec:lane===\'than_thu\'?rate.thanThuMaxPerSec:0)||0));'), 'ride and Thần Thú caps must stay separate');
   assert.ok(source.includes("['pet','fuwa','ride','than_thu','mansion','other']"), 'all lanes must be reset per second');
 
