@@ -94,6 +94,8 @@ test('every canonical ask gate uses the shared gap, not a hardcoded 100ms', () =
   assert.match(read('esm/modules/08-range-evidence.mjs'), /W\.KVPV_TH300_RUNNING=true/, 'TH300 must publish a cheap running flag');
   assert.ok(read('esm/modules/84-basic310-universal.mjs').includes('KVPV_TH300_RUNNING'), '84 must yield without building status');
   assert.ok(read('esm/modules/71-kiem-khieu-basic.mjs').includes('KVPV_TH300_RUNNING'), '71 must yield without building status');
+  assert.match(read('esm/modules/00-skill-pacing.mjs'), /lastAction:__captureESMFunction/, 'pacer must expose a light lastAction accessor');
+  assert.match(read('esm/modules/08-range-evidence.mjs'), /pacer\?\.lastAction\?\.\(\)/, 'tick must not build full pacer status');
   for (const file of ['84-basic310-universal.mjs','71-kiem-khieu-basic.mjs']) {
     assert.match(read('esm/modules/'+file), /function scheduleTick\(ms\)/, file + ' must support idle backoff');
   }

@@ -21,6 +21,7 @@ let __esmLocal1;
 let __esmLocal2;
 let __esmLocal3;
 let __esmLocal4;
+let __esmLocal4b;
 let __esmLocal5;
 let __esmLocal6;
 export {__esmLocal0 as local_anonymous_8_1_0};
@@ -628,6 +629,8 @@ if(config&&typeof config==='object'&&config.maxMs!==undefined){
 return this.status();},
 
       pace:__captureESMFunction((__esmLocal4=(()=>pace)),"pace"),
+
+      lastAction:__captureESMFunction((__esmLocal4b=(()=>lastAction)),"lastAction"),
 
       status:__captureESMFunction((__esmLocal5=(()=>({enabled:true,context,paceMs:pace,askGapMs:Number(window.KVPV_ASK_GAP_MS??10),minMs:1,maxMs:steps[ceiling],batchSize:8,pendingSamples:batch.length,
 

@@ -3330,7 +3330,7 @@ __esmLocal266=bind;
 
     }catch(e){ST.lastError=String(e?.message||e);ST.lastReason='error';}
 
-    finally{metrics?.state(ST.lastReason,ST.lastOwnerPhase,currentPace(),pacer?.status()?.lastAction);}
+    finally{metrics?.state(ST.lastReason,ST.lastOwnerPhase,currentPace(),pacer?.lastAction?.()??'learning');}
 
   }
 __esmLocal293=tick;
