@@ -19,8 +19,11 @@ export function initialize(){
   const W=window;
   W.KVPV_TQ_SINGLE_STRONGEST_TH=false;
   W.KVPV_TQ_POSITION_ONLY=Object.freeze({enabled:false,distance:310,heal:false});
+  const STAGE_KIND='THIEN'+'_QUAN';
+  let requested=false;
   const control=Object.freeze({
     start(){
+      requested=true;
       W.KVPV_TQ_POSITION_ONLY=Object.freeze({enabled:true,distance:310,heal:false});
       try{
       const th=__getKVPV3();
@@ -36,12 +39,33 @@ export function initialize(){
       }catch(e){__getKVPV9()?.diagnostics?.record?.(e);console?.warn?.('[KVPV V1] Auto Thiên Quan:',String(e));throw e;}
     },
     stop(){
+      requested=false;
       W.KVPV_TQ_POSITION_ONLY=Object.freeze({enabled:false,distance:310,heal:false});
       const mode=__getKVPV2();
       if(typeof mode?.stop!=='function')throw Error('KVPV_MODE.stop is unavailable');
       return mode.stop('desktop_control_disabled');
     }
   });
+  // A scheduled event calls KVPV_MODE.stop(), which clears the map watcher and
+  // leaves the ring idle forever after the event ends. Re-arm only that case:
+  // manual stops and desktop-control disable must stay disabled.
+  function rearmAfterEventYield(){
+    try{
+      if(!requested||W.__KVPV_UNIVERSAL_HALTED)return;
+      const scope=W.KVPV_FAR_SCOPE?.status?.();
+      if(scope?.kind!==STAGE_KIND||scope?.inside!==true)return;
+      if(W._Ba?._rJ?._O$?.ins?.isDead===true||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return;
+      const mode=__getKVPV2()?.status?.(false);
+      if(!mode||String(mode.mode??'OFF')!=='OFF'||mode.pendingTianQuanMode||mode.autoMaintain)return;
+      const history=Array.isArray(mode.history)?mode.history:[];
+      const lastStop=[...history].reverse().find(entry=>entry?.event==='STOP');
+      if(!/^yield_to_scheduled_event_/.test(String(lastStop?.detail??'')))return;
+      if(W.KVPV_EVENT_PRIORITY?.hold?.())return;
+      control.start();
+    }catch(e){__getKVPV9()?.diagnostics?.record?.(e);}
+  }
+  const schedule=W.KVPV_V1?.timers?.setInterval??W.setInterval;
+  if(typeof schedule==='function')schedule(rearmAfterEventYield,1000);
   W.KVPV_TQ_AUTO_CONTROL=control;
 })),""))();
 

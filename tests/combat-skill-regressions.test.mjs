@@ -8,6 +8,7 @@ import { initialize as initMaThan } from '../esm/modules/09-tq-ma-than.mjs';
 import { initialize as initMathanRage } from '../esm/modules/79-mathan-rage.mjs';
 import { initialize as initSkillObserver } from '../esm/modules/00-skill-async-observer.mjs';
 import { initialize as initModes } from '../esm/modules/09-modes.mjs';
+import { initialize as initTqAuto } from '../esm/modules/11-auto-tianquan.mjs';
 
 function installCombatStallGlobals() {
   const target = {
@@ -562,6 +563,75 @@ test('Ma Than never unregisters KVPV_MATHAN_RAGE, not even on stop or handoff', 
   } finally {
     w.KVPV_MATHAN_RAGE?.stop();
     restore();
+  }
+});
+
+test('Thien Quan re-arms after a scheduled-event yield, not after a manual stop', () => {
+  const keys = ['window', 'KVPV_TQ_AUTO_CONTROL', 'KVPV_TQ_POSITION_ONLY', 'KVPV_TQ_SINGLE_STRONGEST_TH',
+    'KVPV_MODE', 'KVPV_TH300', 'KVPV_V1', 'KVPV_FAR_SCOPE', 'KVPV_EVENT_PRIORITY'];
+  const previous = new Map(keys.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  let timerFn = null;
+  let armCalls = 0;
+  let hold = null;
+  let stopDetail = '';
+  const th300 = {
+    setTianQuanFiveBasics: () => ({ available: true }),
+    setTianQuanMpackExtras() {}, setTianQuanTuyetHoc() {}, setBasicAnimationSpeed() {},
+    setScanInterval() {}, setInterleaved() {}, setBurst() {}
+  };
+  const mode = {
+    armTianQuan() { armCalls++; },
+    stop(reason) { stopDetail = String(reason); return { mode: 'OFF' }; },
+    status: () => ({ mode: 'OFF', pendingTianQuanMode: null, autoMaintain: false,
+      history: [{ event: 'STOP', detail: 'yield_to_scheduled_event_hong_hoang' }] })
+  };
+  const w = {
+    __KVPV_OWN_ACTOR_ID: '123456',
+    __KVPV_USER_UI_UNTIL: 0,
+    _Ba: { _rJ: { _O$: { ins: { actorId: '123456', isDead: false } } } },
+    clearInterval() {},
+    KVPV_TH300: th300,
+    KVPV_FAR_SCOPE: { status: () => ({ kind: 'THIEN' + '_QUAN', inside: true }) },
+    KVPV_EVENT_PRIORITY: { hold: () => hold },
+    KVPV_V1: { timers: { setInterval: (fn) => { timerFn = fn; return {}; } }, diagnostics: { record() {} } }
+  };
+  Object.defineProperties(globalThis, {
+    window: { configurable: true, writable: true, value: w },
+    KVPV_MODE: { configurable: true, writable: true, value: mode },
+    KVPV_TH300: { configurable: true, writable: true, value: th300 },
+    KVPV_V1: { configurable: true, writable: true, value: w.KVPV_V1 },
+    KVPV_FAR_SCOPE: { configurable: true, writable: true, value: w.KVPV_FAR_SCOPE },
+    KVPV_EVENT_PRIORITY: { configurable: true, writable: true, value: w.KVPV_EVENT_PRIORITY }
+  });
+
+  try {
+    initTqAuto();
+    const control = w.KVPV_TQ_AUTO_CONTROL;
+    assert.equal(typeof timerFn, 'function', 'module 11 must keep a low-frequency re-arm poll');
+    control.start();
+    assert.equal(armCalls, 1);
+    assert.equal(w.KVPV_TQ_POSITION_ONLY.enabled, true);
+
+    hold = { key: 'hong_hoang', requiresManualEntry: true };
+    timerFn();
+    assert.equal(armCalls, 1, 'an active event hold must keep the caster disarmed');
+    hold = null;
+    timerFn();
+    assert.equal(armCalls, 2, 'the ring caster must be re-armed once the event hold clears');
+
+    control.stop();
+    assert.equal(stopDetail, 'desktop_control_disabled');
+    timerFn();
+    assert.equal(armCalls, 2, 'an explicit desktop-control stop must stay stopped');
+
+    const source = fs.readFileSync(new URL('../esm/modules/11-auto-tianquan.mjs', import.meta.url), 'utf8');
+    assert.match(source, /yield_to_scheduled_event_/);
+    assert.match(source, /KVPV_EVENT_PRIORITY\?\.hold\?\.\(\)/);
+  } finally {
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
   }
 });
 
