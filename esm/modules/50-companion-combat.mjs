@@ -2,7 +2,8 @@
  * Đồng hành đánh theo hồi chiêu và animation gốc. KVPV companion.
  * follow() cho Linh Thú type 2, Phúc Oa type 9, Ngự Thú type 7, mansion type 12.
  * Pet/Phúc Oa có đường approach riêng: chỉ gọi native mover.moveTo của chính companion
- * khi còn xa target đã xác thực. Không teleport, không đổi speed/RPC/cooldown.
+ * khi còn xa target đã xác thực, và chưa cast cho tới khi vào castDistance.
+ * Không teleport, không đổi speed/RPC/cooldown.
  * scanMates để trống. ensureScanMates xóa timer và đặt KVPV_TH300_SCAN_MATES=false. Module này không nhường pet, phúc oa, thú cưỡi cho cờ scan đó.
  * Phi Phong không có nhịp hỏi riêng. Không có người gửi skill người chơi thứ hai ở đây.
  * Trước selectSkill phải đọc trạng thái selector của đúng companion, đặt target, qua tầm và hồi gốc. selectSkill một lần. Kết quả khác bản xem trước thì không cast. Đúng thì combat() của cùng companion ngay trong lần gọi đồng bộ đó.
@@ -94,7 +95,7 @@ export function initialize(){
   const rate={windowStart:0,windowCount:0,lastAt:0,maxPerSec:16,minGapMs:45,backoffMs:0,lanes:{pet:0,fuwa:0,ride:0,mansion:0,other:0}};
   // Separate from the cast budget: moving a companion is a native path request,
   // not a skill send. Keep it sparse so it cannot restart pathfinding every scan.
-  const approach={enabled:true,distance:240,stopDistance:30,minGapMs:700};
+  const approach={enabled:true,distance:240,castDistance:90,stopDistance:30,minGapMs:700};
 
 
   const S={enabled:true,timer:null,timerMs:tempo.scanMs,role:null,ride:null,mansion:null,mansionAttempts:0,dispatching:false,reason:'starting',lastError:'',
@@ -141,19 +142,24 @@ export function initialize(){
     const a=actorPosition(context),b=actorPosition(target);
     if(!a||!b){S.approachReason[key]='position_unavailable';return false;}
     const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);
-    const trigger=Number(approach.distance)||240,stop=Number(approach.stopDistance)||30;
-    if(!Number.isFinite(d)||d<=trigger){S.approachReason[key]='within_approach_distance';return false;}
-    const now=Date.now(),gapMs=Number(approach.minGapMs)||0;
-    if(now-(Number(S.approachAt[key])||-Infinity)<gapMs){S.approachReason[key]='approach_throttled';return false;}
+    const castAt=Number(approach.castDistance)||Number(approach.stopDistance)||30;
+    // Only hold the cast when we can see both positions and a native mover
+    // exists. Without that information, keep the previous farSupport behavior.
+    if(!Number.isFinite(d)||d<=castAt){S.approachReason[key]='cast_distance_reached';return false;}
     const mover=component(context,'_zet');
     if(typeof mover?.moveTo!=='function'){S.approachReason[key]='companion_mover_unavailable';return false;}
-    if(mover.running?.()===true){S.approachReason[key]='companion_mover_running';return false;}
+    S.approachReason[key]='waiting_companion_approach';S.lastApproach=key;
+    const trigger=Number(approach.distance)||240,stop=Number(approach.stopDistance)||30;
+    if(d<=trigger)return true;
+    const now=Date.now(),gapMs=Number(approach.minGapMs)||0;
+    if(now-(Number(S.approachAt[key])||-Infinity)<gapMs){S.approachReason[key]='approach_throttled';return true;}
+    if(mover.running?.()===true){S.approachReason[key]='companion_mover_running';return true;}
     const travel=d-stop;
-    if(!Number.isFinite(travel)||travel<=5){S.approachReason[key]='approach_destination_too_close';return false;}
+    if(!Number.isFinite(travel)||travel<=5){S.approachReason[key]='approach_destination_too_close';return true;}
     S.approachAt[key]=now;
     try{mover.moveTo(Math.round(a.x+dx/d*travel),Math.round(a.y+dy/d*travel));}
-    catch(e){S.approachReason[key]='native_move_error';S.lastError=String(e?.message??e);return false;}
-    S.approachMoves[key]=(Number(S.approachMoves[key])||0)+1;S.approachReason[key]='moving_to_target';S.lastApproach=key;
+    catch(e){S.approachReason[key]='native_move_error';S.lastError=String(e?.message??e);return true;}
+    S.approachMoves[key]=(Number(S.approachMoves[key])||0)+1;S.approachReason[key]='moving_to_target';
     return true;
   }
 
@@ -383,8 +389,9 @@ __esmLocal17=dispatchRoad;
     if(W.KVPV?.core?.scene?.combat?.claim?.('50-companion-combat',10,'companion')!==true){S.reason='combat_dispatch_wait';return;}
 
     // Bring support companions inside their own attack band before asking the
-    // native selector for a skill. This is a native path request only.
-    approachTarget(key,context,target);
+    // native selector for a skill. Do not spend a cast token while the native
+    // move is still pending; otherwise the skill fires from the old position.
+    if(approachTarget(key,context,target)){S.reason='approach_in_progress';return;}
 
     let preview=previewNativeSkill(selector);
     // Phúc Oa's own Tiên Kỹ rows are hidden while the native selector is in
@@ -543,11 +550,13 @@ __esmLocal20=sync;
     if(config.approach!==undefined){const a=config.approach;if(!a||typeof a!=='object'||Array.isArray(a))throw Error('Combat companion approach must be an object');
       const next={...approach,...a};
       if(typeof next.enabled!=='boolean')throw Error('Combat companion approach.enabled must be boolean');
-      for(const key of ['distance','stopDistance','minGapMs'])if(!Number.isSafeInteger(next[key]))throw Error('Combat companion approach.'+key+' must be an integer');
+      for(const key of ['distance','castDistance','stopDistance','minGapMs'])if(!Number.isSafeInteger(next[key]))throw Error('Combat companion approach.'+key+' must be an integer');
       if(next.distance<60||next.distance>600)throw Error('Combat companion approach.distance must be 60..600');
+      if(next.castDistance<20||next.castDistance>600)throw Error('Combat companion approach.castDistance must be 20..600');
       if(next.stopDistance<10||next.stopDistance>500)throw Error('Combat companion approach.stopDistance must be 10..500');
       if(next.minGapMs<0||next.minGapMs>10000)throw Error('Combat companion approach.minGapMs must be 0..10000');
       if(next.stopDistance>=next.distance)throw Error('Combat companion approach.stopDistance must be below distance');
+      if(next.stopDistance>=next.castDistance)throw Error('Combat companion approach.stopDistance must be below castDistance');
       Object.assign(approach,next);}
     if(config.continuous!==undefined){if(typeof config.continuous!=='boolean')throw Error('Combat companion continuous must be boolean');S.continuous=config.continuous;}
     if(config.rate!==undefined){const r=config.rate;if(!r||typeof r!=='object'||Array.isArray(r))throw Error('Combat companion rate must be an object');

@@ -95,6 +95,8 @@ test('companion source flags and global verified target scope are exposed', () =
   assert.ok(source.includes('approachTarget(key,context,target)'), 'approach must run before native skill selection');
   assert.ok(source.includes("component(context,'_zet')"), 'approach must use the companion native mover');
   assert.ok(source.includes('approach:{...approach}'), 'approach policy must be visible in status');
+  assert.ok(source.includes('castDistance:90'), 'companion casts must wait until the native move has closed the distance');
+  assert.ok(source.includes("if(approachTarget(key,context,target)){S.reason='approach_in_progress';return;}"), 'pending approach must not spend a cast token');
   assert.ok(!source.includes('speed='), 'approach must not change movement speed');
   assert.ok(source.includes('function followBurst(key,type,role,target)'), 'companion dispatch must use a bounded burst');
   assert.ok(source.includes("const limit=(S.continuous||key==='fuwa'||key==='ride')?configured:1"), 'burst must include every companion in continuous mode');
@@ -792,14 +794,15 @@ test('Linh Thú and Phúc Oa move toward a verified boss with the companion nati
   try {
     initialize();
     const combat = window.KVPV_COMPANION_COMBAT;
-    assert.deepEqual(combat.status().approach, { enabled: true, distance: 240, stopDistance: 30, minGapMs: 700 });
+    assert.deepEqual(combat.status().approach, { enabled: true, distance: 240, castDistance: 90, stopDistance: 30, minGapMs: 700 });
     const tuned = combat.configure({
       tempo: { castsPerPoll: 1 },
       rate: { minGapMs: 0, maxPerSec: 60 },
-      approach: { enabled: true, distance: 240, stopDistance: 30, minGapMs: 700 }
+      approach: { enabled: true, distance: 240, castDistance: 90, stopDistance: 30, minGapMs: 700 }
     });
-    assert.deepEqual(tuned.approach, { enabled: true, distance: 240, stopDistance: 30, minGapMs: 700 });
+    assert.deepEqual(tuned.approach, { enabled: true, distance: 240, castDistance: 90, stopDistance: 30, minGapMs: 700 });
     assert.throws(() => combat.configure({ approach: { distance: 100, stopDistance: 100 } }), /stopDistance must be below distance/);
+    assert.throws(() => combat.configure({ approach: { castDistance: 5 } }), /castDistance must be 20\.\.600/);
     assert.throws(() => combat.configure({ approach: { enabled: 'yes' } }), /approach.enabled must be boolean/);
 
     combat.sync(false);
@@ -809,6 +812,8 @@ test('Linh Thú and Phúc Oa move toward a verified boss with the companion nati
     assert.equal(combat.status().approachMoves.fuwa, 1);
     assert.equal(combat.status().lastApproach, 'fuwa');
     assert.equal(combat.status().contexts.find(entry => entry.kind === 'fuwa').mover, true);
+    assert.equal(combat.status().perCompanion.pet, 0, 'no cast may fire while the companion is still outside castDistance');
+    assert.equal(combat.status().perCompanion.fuwa, 0, 'Phúc Oa must not cast from the old position');
 
     combat.sync(false);
     assert.equal(moves.pet.length, 1, 'approach must be throttled separately from the cast budget');
@@ -823,8 +828,10 @@ test('Linh Thú and Phúc Oa move toward a verified boss with the companion nati
     pet._position = { x: 450, y: 0 };
     fuwa._position = { x: 450, y: 0 };
     combat.sync(false);
-    assert.equal(moves.pet.length, 2, 'a companion already inside the approach band must not repath');
-    assert.equal(combat.status().approachReason.pet, 'within_approach_distance');
+    assert.equal(moves.pet.length, 2, 'a companion already inside the cast band must not repath');
+    assert.equal(combat.status().approachReason.pet, 'cast_distance_reached');
+    assert.equal(combat.status().perCompanion.pet, 1, 'cast must resume only after the companion is close enough');
+    assert.equal(combat.status().perCompanion.fuwa, 1);
 
     const beforeInvalid = moves.pet.length + moves.fuwa.length;
     target.property.get = key => key === 'type' ? 1 : key === 'hp' ? [0, 120] : key === 'id' ? 'mob' :
