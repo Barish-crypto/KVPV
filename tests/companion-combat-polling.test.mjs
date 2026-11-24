@@ -178,6 +178,101 @@ test('companions cast at long range on a verified monster target outside far sco
   }
 });
 
+test('Phúc Oa casts Tiên Kỹ skills when the native selector is onlyCommon', () => {
+  const keys = ['window', 'KVPV_V1', 'KVPV_FAR_SCOPE', 'KVPV_COMPANION_COMBAT'];
+  const previous = new Map(keys.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  let casts = 0;
+  const target = {
+    property: { get: key => key === 'type' ? 1 : key === 'hp' ? [120, 120] : key === 'id' ? 'mob' : null }
+  };
+  const skillCfg = []; skillCfg[15] = 1;
+  const now = Date.now();
+  const selector = {
+    _Cet: true,
+    get onlyCommon() { return this._Cet; },
+    set onlyCommon(value) { this._Cet = !!value; },
+    _rtt: [[5613, now - 1000], [5611, now - 500], [5612, now - 200], [5614, now + 5000]],
+    _wet: [],
+    _Tet: -1,
+    _f7t(rows, common) {
+      if (this._Cet) return -1;
+      for (const row of rows) if (Number(row?.[1]) < Date.now()) return Number(row[0]);
+      return -1;
+    },
+    selectSkill() { return this._f7t(this._rtt, this._wet, 1); },
+    property: { get: key => key === 'type' ? 2 : key === 'exterior' ? [0, 0, 0, 0, 0, 0] : null }
+  };
+  const fuwaCombat = {
+    target: null,
+    setTarget(value) { this.target = value; },
+    isValidTarget: () => true,
+    isValidRange: () => true,
+    isCooldown: () => false,
+    combat(id) { casts++; this.lastSkill = id; }
+  };
+  const fuwa = {
+    property: { get: key => key === 'type' ? 9 : key === 'id' ? 'fuwa' : null },
+    getComponent: type => type === 'skill' ? selector : type === 'combat' ? fuwaCombat : null,
+    on() {}, off() {}
+  };
+  const master = {
+    target,
+    isValidTarget: () => true,
+    property: { get: () => null }
+  };
+  const role = {
+    property: { get: key => key === 'type' ? 4 : key === 'fuwaContext' ? fuwa : key === 'id' ? 'player' : null },
+    getComponent: () => master,
+    on() {}, off() {}
+  };
+  const window = {
+    __KVPV_OWN_ACTOR_ID: '12345',
+    _Ba: {
+      _rJ: { _O$: { ins: { actorId: '12345', isDead: false } } },
+      _Jtt: { _ant: { ins: { getCfgById: () => skillCfg } } }
+    },
+    _C: { _Ba: { instance: { getRole: () => role } } },
+    _d: { _Yct: { _Eet: 'skill', _Het: 'combat' } },
+    _ft: { _po: { ins: { getCfgById: () => [] } } },
+    KVPV: { core: { scene: { combat: { claim: () => true } } } },
+    setInterval: () => ({}),
+    clearInterval() {}
+  };
+
+  Object.defineProperties(globalThis, {
+    window: { configurable: true, writable: true, value: window },
+    KVPV_V1: { configurable: true, writable: true, value: { scopeProfile: () => ({ rideFollow: false }), timers: {
+      setInterval: window.setInterval.bind(window),
+      clearInterval: window.clearInterval.bind(window)
+    } } },
+    KVPV_FAR_SCOPE: { configurable: true, writable: true, value: { status: () => ({ inside: false, kind: 'OUTSIDE' }) } },
+    KVPV_COMPANION_COMBAT: { configurable: true, writable: true, value: null }
+  });
+
+  try {
+    initialize();
+    const combat = window.KVPV_COMPANION_COMBAT;
+    combat.sync(false);
+    assert.equal(casts, 1, 'Phúc Oa must cast a Tiên Kỹ skill hidden by onlyCommon');
+    assert.equal(fuwaCombat.lastSkill, 5613);
+    assert.equal(selector.onlyCommon, true, 'the native onlyCommon flag must be restored after casting');
+    const status = combat.status();
+    assert.equal(status.perCompanion.fuwa, 1);
+    assert.equal(status.lastSkill, 5613);
+    assert.equal(status.lastCompanion, 'fuwa');
+    assert.equal(status.contexts.find(entry => entry.kind === 'fuwa').onlyCommon, true);
+    const source = readFileSync(new URL('../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
+    assert.ok(source.includes('selector.onlyCommon=false;onlyCommonRestore=true'), 'onlyCommon must be released for the native selection');
+    assert.ok(source.includes('if(onlyCommonRestore!==null&&selector){try{selector.onlyCommon=true;}'), 'native onlyCommon must be restored after the cast');
+    combat.stop();
+  } finally {
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  }
+});
+
 test('Phúc Oa and Linh Thú keep support casts when the native client says out of range', () => {
   const keys = ['window', 'KVPV_V1', 'KVPV_FAR_SCOPE', 'KVPV_COMPANION_COMBAT'];
   const previous = new Map(keys.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));

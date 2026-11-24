@@ -112,6 +112,18 @@ export function initialize(){
   const live=__captureESMFunction((__esmLocal9=(r=>{const hp=prop(r,'hp');return !!r&&r.isValid!==false&&Number(prop(r,'status'))!==1024&&(!Array.isArray(hp)||Number(hp[0])>0);})),"live");
 
   function isStackError(e){return e instanceof RangeError||/Maximum call stack|stack size/i.test(String(e?.message??e));}
+  // Tiên Kỹ Phúc Oa lives on the companion's own _rtt rows. The native
+  // selector can run with onlyCommon=true, which hides those rows from both
+  // previewNativeSkill() and selectSkill() even when their cooldown is over.
+  const PHUCOA_SKILL_IDS=new Set([5611,5612,5613,5614]);
+  function readyPhucOaSkill(selector){
+    const now=Date.now();
+    for(const row of selector?._rtt??[]){
+      const id=Number(row?.[0]);
+      if(PHUCOA_SKILL_IDS.has(id)&&Number(row?.[1])<now)return id;
+    }
+    return null;
+  }
   function blockOnStackError(e){if(!isStackError(e))return false;S.stackBlocked=true;W.__KVPV_COMPANION_STACK_BLOCKED=true;S.reason='native_stack_guard';S.lastError=String(e?.message??e);if(S.timer!==null){(__getKVPV4()?.timers?.clearInterval??W.clearInterval)(S.timer);S.timer=null;}return true;}
 
   function playerSkill(role,id){const s=component(role,'_Eet');return Number.isSafeInteger(id)&&id>0&&[...(s?._rtt??[]),...(s?._wet??[])].some(__captureESMFunction((__esmLocal11=(r=>Number(r?.[0])===id)),""));}
@@ -243,13 +255,15 @@ __esmLocal16=dispatchNativeCompanions;
 __esmLocal17=dispatchRoad;
 
   function follow(key,type,role,target){
+    let selector=null,onlyCommonRestore=null;
+    try{
 
     const context=key==='ride'?prop(role,'rideContext'):(key==='mansion'?prop(role,'mansionContext'):prop(role,key+'Context'));
     if(key==='ride')setRide(context);else if(key==='mansion')setMansion(context);
 
     if(!context||!live(context)||Number(prop(context,'type'))!==type){S.reason='waiting_native_'+key;return;}
 
-    const combat=component(context,'_Het'),selector=component(context,'_Eet');
+    const combat=component(context,'_Het');selector=component(context,'_Eet');
 
     if(typeof combat?.combat!=='function'||typeof combat?.setTarget!=='function'||typeof selector?.selectSkill!=='function'){S.reason='waiting_native_components';return;}
 
@@ -257,7 +271,17 @@ __esmLocal17=dispatchRoad;
 
     if(W.KVPV?.core?.scene?.combat?.claim?.('50-companion-combat',10,'companion')!==true){S.reason='combat_dispatch_wait';return;}
 
-    const preview=previewNativeSkill(selector);
+    let preview=previewNativeSkill(selector);
+    // Phúc Oa's own Tiên Kỹ rows are hidden while the native selector is in
+    // onlyCommon mode. Borrow that mode for one native selection so 5611..5614
+    // can actually be asked; the flag is restored in finally below.
+    if(key==='fuwa'&&(!Number.isSafeInteger(preview?.id)||preview.id<=0)&&selector?.onlyCommon===true){
+      const own=readyPhucOaSkill(selector);
+      if(own!==null){
+        try{selector.onlyCommon=false;onlyCommonRestore=true;preview={id:own,boundary:false,waitMs:null,forced:false};}
+        catch(e){S.lastError=String(e?.message??e);}
+      }
+    }
     if(preview?.boundary){S.reason='native_selection_boundary';return;}
     if(!Number.isSafeInteger(preview?.id)||preview.id<=0){S.reason='no_ready_native_skill';return;}
     const cfg=W._Ba?._Jtt?._ant?.ins?.getCfgById?.(10000*preview.id+1);
@@ -285,7 +309,9 @@ __esmLocal17=dispatchRoad;
       S.reason='combat_context_changed';return;
     }
     const selected=Number(selector.selectSkill());
-    if(selected!==preview.id){S.reason='native_selection_changed';return;}
+    if(onlyCommonRestore===true){
+      if(!PHUCOA_SKILL_IDS.has(selected)){S.reason='native_selection_changed';return;}
+    }else if(selected!==preview.id){S.reason='native_selection_changed';return;}
     try{if(typeof combat?.combat==='function')combat.combat(selected,0,targetKind);}
     catch(e){if(blockOnStackError(e))return;throw e;}
 
@@ -294,8 +320,9 @@ __esmLocal17=dispatchRoad;
       if(key in S.perCompanion){S.perCompanion[key]++;S.lastCompanion=key;}
       S.reason=key+'_native_cast';
 
-
-
+    }finally{
+      if(onlyCommonRestore!==null&&selector){try{selector.onlyCommon=true;}catch(_){}}
+    }
   }
 __esmLocal18=follow;
 
@@ -349,7 +376,7 @@ __esmLocal20=sync;
 
     nativeRangeGate:true,rangePolicy:'same_verified_master_target',nativeAnimationGate:true,clientSkillWaitMs:null,
 
-    contexts:['pet','fuwa','ride'].map(__captureESMFunction((__esmLocal22=(key=>{const ctx=prop(S.role,key+'Context'),sel=component(ctx,'_Eet'),cc=component(ctx,'_Het');return {kind:key,present:live(ctx),target:identity(cc?.target),skills:[...(sel?._rtt??[]),...(sel?._wet??[])].slice(0,12).map(__captureESMFunction((__esmLocal23=(r=>r.slice(0,3))),""))};})),"")),otherCompanions:'independent_native_basics_and_skills'};}
+    contexts:['pet','fuwa','ride'].map(__captureESMFunction((__esmLocal22=(key=>{const ctx=prop(S.role,key+'Context'),sel=component(ctx,'_Eet'),cc=component(ctx,'_Het');return {kind:key,present:live(ctx),target:identity(cc?.target),onlyCommon:sel?.onlyCommon===true,skills:[...(sel?._rtt??[]),...(sel?._wet??[])].slice(0,12).map(__captureESMFunction((__esmLocal23=(r=>r.slice(0,3))),""))};})),"")),otherCompanions:'independent_native_basics_and_skills'};}
 __esmLocal21=status;
 
 
