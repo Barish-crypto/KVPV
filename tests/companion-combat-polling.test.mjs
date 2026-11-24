@@ -98,8 +98,8 @@ test('companion source flags and global verified target scope are exposed', () =
   assert.ok(source.includes('const farSupport=S.farSupport!==false&&(scope()||globalScope(role))'), 'every companion skill block must work on every map');
   assert.ok(source.includes('const rideOn=forceAll||S.sources.ride!==false'), 'ride source flag must be authoritative');
   assert.ok(source.includes("const FAR_SUPPORT_SCOPES=Object.freeze(['THIEN_QUAN','LINH_LUNG','PHU_VAN'])"), 'far-ring maps must stay explicit');
-  assert.ok(source.includes("if(farRingScope()){S.approachReason[key]='far_ring_hold_distance';return false;}"), 'pet/fuwa must hold range on far-ring maps');
-  assert.ok(source.includes("farRingHoldTargets:['player','ride','pet','fuwa']"), 'whole fighting group must be marked as holding range');
+  assert.ok(!source.includes('far_ring_hold_distance'), 'pet/fuwa must approach on far-ring maps too');
+  assert.ok(source.includes("farRingHoldTargets:['player','ride']"), 'only player and ride must hold range on far-ring maps');
   assert.ok(source.includes("contexts:['pet','fuwa','ride','mansion']"), 'mansion context must be visible');
   assert.ok(source.includes('function keepMansionVisible(context)'), 'mansion avatar needs a visual keep-alive');
   assert.ok(source.includes('mansionVisual:{...mansionVisual}'), 'mansion visual state must be visible in status');
@@ -107,7 +107,7 @@ test('companion source flags and global verified target scope are exposed', () =
   assert.ok(source.includes('function approachTarget(key,context,target)'), 'support companions need a separate approach path');
   assert.ok(source.includes('approachTarget(key,context,target)'), 'approach must run before native skill selection');
   assert.ok(source.includes("component(context,'_zet')"), 'approach must use the companion native mover');
-  assert.ok(source.includes("approach:{...approach,farRingHold:true},farRingHoldTargets:['player','ride','pet','fuwa']"), 'status must show the whole group holds range');
+  assert.ok(source.includes("approach:{...approach,farRingHold:false},farRingHoldTargets:['player','ride']"), 'status must show only player/ride hold range');
   assert.ok(source.includes('castDistance:90'), 'companion casts must wait until the native move has closed the distance');
   assert.ok(source.includes("if(approachTarget(key,context,target)){S.reason='approach_in_progress';return;}"), 'pending approach must not spend a cast token');
   assert.ok(!source.includes('speed='), 'approach must not change movement speed');
@@ -822,14 +822,14 @@ test('Linh Thú and Phúc Oa move toward a verified boss with the companion nati
   try {
     initialize();
     const combat = window.KVPV_COMPANION_COMBAT;
-    assert.deepEqual(combat.status().approach, { enabled: true, distance: 240, castDistance: 90, stopDistance: 30, minGapMs: 700, farRingHold: true });
+    assert.deepEqual(combat.status().approach, { enabled: true, distance: 240, castDistance: 90, stopDistance: 30, minGapMs: 700, farRingHold: false });
     const tuned = combat.configure({
       tempo: { castsPerPoll: 1 },
       rate: { minGapMs: 0, maxPerSec: 60, rideMinGapMs: 0 },
       phucOaFocus: false,
       approach: { enabled: true, distance: 240, castDistance: 90, stopDistance: 30, minGapMs: 700 }
     });
-    assert.deepEqual(tuned.approach, { enabled: true, distance: 240, castDistance: 90, stopDistance: 30, minGapMs: 700, farRingHold: true });
+    assert.deepEqual(tuned.approach, { enabled: true, distance: 240, castDistance: 90, stopDistance: 30, minGapMs: 700, farRingHold: false });
     assert.throws(() => combat.configure({ approach: { distance: 100, stopDistance: 100 } }), /stopDistance must be below distance/);
     assert.throws(() => combat.configure({ approach: { castDistance: 5 } }), /castDistance must be 20\.\.600/);
     assert.throws(() => combat.configure({ approach: { enabled: 'yes' } }), /approach.enabled must be boolean/);
@@ -988,7 +988,7 @@ test('companions cast in parallel lanes inside one sync under the global budget'
   }
 });
 
-test('whole fighting group holds range on far-ring maps while still casting', () => {
+test('pet approaches the boss on far-ring maps while player and ride hold range', () => {
   const keys = ['window', 'KVPV_V1', 'KVPV_FAR_SCOPE', 'KVPV_DESKTOP_CONTROL', 'KVPV_COMPANION_COMBAT'];
   const previous = new Map(keys.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   const moves = [];
@@ -1056,13 +1056,16 @@ test('whole fighting group holds range on far-ring maps while still casting', ()
     const combat = window.KVPV_COMPANION_COMBAT;
     combat.configure({ tempo: { castsPerPoll: 1 }, rate: { minGapMs: 0, maxPerSec: 60, rideMinGapMs: 0 } });
     combat.sync(false);
-    assert.deepEqual(moves, [], 'pet must not approach the boss on a far-ring map');
-    assert.equal(combat.status().approachReason.pet, 'far_ring_hold_distance');
-    assert.equal(casts.length, 1, 'pet must still cast from the far distance');
+    assert.equal(moves.length, 1, 'pet must approach the boss even on a far-ring map');
+    assert.equal(combat.status().approachReason.pet, 'moving_to_target');
+    assert.equal(casts.length, 0, 'cast must wait until pet reaches the band');
+    pet._position = { x: 470, y: 0 };
+    combat.sync(false);
+    assert.equal(casts.length, 1, 'pet must cast once close enough');
     const status = combat.status();
     assert.equal(status.currentFarRing, true);
-    assert.deepEqual(status.farRingHoldTargets, ['player', 'ride', 'pet', 'fuwa']);
-    assert.equal(status.approach.farRingHold, true);
+    assert.deepEqual(status.farRingHoldTargets, ['player', 'ride']);
+    assert.equal(status.approach.farRingHold, false);
     assert.deepEqual(status.farSupportScopes, ['THIEN_QUAN', 'LINH_LUNG', 'PHU_VAN']);
     combat.stop();
   } finally {
