@@ -93,9 +93,8 @@ test('companion source flags and global verified target scope are exposed', () =
   assert.ok(!source.includes('if(!owned()||!scope()||!live(role)'), 'no bare far-scope gate may remain before companion cast');
   assert.ok(source.includes('const tempo={scanMs:3,readyWindowMs:24,boostFactor:0.35,castsPerPoll:2}'), 'companion tempo must default to fast bounded-burst polling');
   assert.ok(source.includes('S.farSupportSkips++'), 'far-support casts must be counted when native range is bypassed');
-  assert.ok(source.includes('const farSupport=S.farSupport!==false&&(scope()||globalScope(role))'), 'every map must release the companion native range gate');
-  assert.ok(source.includes('const rideOn=forceAll||S.sources.ride!==false||p.rideFollow!==false'), 'ride skill block must be mandatory regardless of profile rideFollow');
-  assert.ok(source.includes('farSupportAllMaps:S.farSupport!==false'), 'status must expose the all-map farSupport policy');
+  assert.ok(source.includes("const FAR_SUPPORT_SCOPES=Object.freeze(['THIEN_QUAN','LINH_LUNG','PHU_VAN'])"), 'far-ring maps must release ride/mansion native range');
+  assert.ok(source.includes('const farSupport=S.farSupport!==false&&!inRoad()&&globalScope(role)&&(supportKind||farRingScope())'));
   assert.ok(source.includes("contexts:['pet','fuwa','ride','mansion']"), 'mansion context must be visible in status');
   assert.ok(source.includes('function approachTarget(key,context,target)'), 'support companions need a separate approach path');
   assert.ok(source.includes('approachTarget(key,context,target)'), 'approach must run before native skill selection');
@@ -963,8 +962,8 @@ test('companions cast in parallel lanes inside one sync under the global budget'
   }
 });
 
-test('ride and mansion ignore the player cast band on every map', () => {
-  const keys = ['window', 'KVPV_V1', 'KVPV_FAR_SCOPE', 'KVPV_COMPANION_COMBAT', 'KVPV_DESKTOP_CONTROL'];
+test('ride and mansion ignore the player cast band on far-ring maps', () => {
+  const keys = ['window', 'KVPV_V1', 'KVPV_FAR_SCOPE', 'KVPV_COMPANION_COMBAT'];
   const previous = new Map(keys.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   const casts = { ride: [], mansion: [] };
   const target = {
@@ -1028,8 +1027,7 @@ test('ride and mansion ignore the player cast band on every map', () => {
     KVPV_V1: { configurable: true, writable: true, value: { scopeProfile: () => ({}), timers: {
       setInterval: window.setInterval.bind(window), clearInterval: window.clearInterval.bind(window)
     } } },
-    KVPV_FAR_SCOPE: { configurable: true, writable: true, value: { status: () => ({ inside: false, kind: 'OUTSIDE' }) } },
-    KVPV_DESKTOP_CONTROL: { configurable: true, writable: true, value: { scopeProfile: () => ({ rideFollow: false, mansionFollow: false }) } },
+    KVPV_FAR_SCOPE: { configurable: true, writable: true, value: { status: () => ({ inside: true, kind: 'THIEN_QUAN' }) } },
     KVPV_COMPANION_COMBAT: { configurable: true, writable: true, value: null }
   });
 
@@ -1038,11 +1036,10 @@ test('ride and mansion ignore the player cast band on every map', () => {
     const combat = window.KVPV_COMPANION_COMBAT;
     combat.configure({ tempo: { castsPerPoll: 1 }, rate: { minGapMs: 0, maxPerSec: 60 } });
     combat.sync(false);
-    assert.equal(casts.ride.length, 1, 'Ngự Thú must cast on every map despite native range rejection and rideFollow:false');
-    assert.equal(casts.mansion.length, 1, 'Dinh Thự must cast on every map despite native range rejection');
+    assert.equal(casts.ride.length, 1, 'Ngự Thú must cast from the far ring despite native range rejection');
+    assert.equal(casts.mansion.length, 1, 'Dinh Thự must cast from the far ring despite native range rejection');
     const status = combat.status();
-    assert.equal(status.farSupportAllMaps, true);
-    assert.equal(status.rideForced, true);
+    assert.equal(status.farRingFarSupport, true);
     assert.equal(status.farSupportSkips, 2);
     assert.equal(status.mansionNativeRangeGate, false);
     assert.equal(status.contexts.length, 4, 'mansion must appear beside pet/fuwa/ride');
