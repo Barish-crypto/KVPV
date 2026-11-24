@@ -3,7 +3,7 @@
 Chi tiết từng lần sửa nằm trong `.workbuddy-ai/memory/YYYY-MM-DD.md` (append-only). File này chỉ giữ bất biến + mốc trạng thái.
 
 ## Build / quy tắc sống còn
-- Nguồn chuẩn `esm/modules/*.mjs`; `npm run build` → `KVPV_V1_FULL.js` + ESM + MANIFEST; `npm test` (218 pass lần cuối). `src/` chỉ là snapshot, không build. Extension nạp FULL, không nạp ESM riêng từng nhân vật.
+- Nguồn chuẩn `esm/modules/*.mjs`; `npm run build` → `KVPV_V1_FULL.js` + ESM + MANIFEST; `npm test` (238 pass lần cuối). `src/` chỉ là snapshot, không build. Extension nạp FULL, không nạp ESM riêng từng nhân vật.
 - `live/runtime-bundles.cjs:compactRuntime()` ghép dòng esbuild tại ranh giới an toàn (`;{}:,`, tối đa 95 ký tự) → FULL ~39.7k dòng / 3.62 MB (trước 86k / 4.01 MB). **Không bật full minify**: esbuild `minifyWhitespace` ép thành 2 dòng, mất stack trace. Identifier/syntax giữ nguyên; test pin `tests/full-bundle-lines.test.mjs`. Sửa bundler làm đổi buildId.
 - Host rebuild bundle ~150 ms sau mỗi lần lưu file được watch → bundle đang sửa dở có thể vào tab. **Khai báo biến trước khi dùng**; `receive()` có try/catch → `reason='receive_error'`. Boot mỗi module có `__safeInit`, lỗi → `window.KVPV_INIT_ERRORS`.
 - **Không bao giờ `delete` global `window.KVPV_*`** (`79` từng làm → `KVPV_MATHAN_RAGE is not defined`). `stop()` chỉ xoá timer; `publish()` khẳng định lại mỗi poll.
@@ -19,11 +19,13 @@ Chi tiết từng lần sửa nằm trong `.workbuddy-ai/memory/YYYY-MM-DD.md` (
 - **Burst 30s đã bỏ khỏi mọi đường tự động** (`burstEnabled:false`; `17` ép tắt; `11` `setBurst(false)`; bookkeeping nằm trong `if(burstOn)`). Chỉ bật tay console, khi đó `burstThGapMs=1500` chặn TH ~0.8/s. Lỗi cũ `thAllowed=burstActive||...` bỏ qua TH_POLICY → 7-8 TH/s → giật. Status `burst30s.*`; A/B `measureStart/Stop/measureCompare`.
 - Thánh Trang `3021/3031/3061` passive, `3022/3032` proc variety-2 không ép cast; opt-in `configureHolyProcTag` + `requestHolyProcTag()`.
 - Boss bất tử do server (`attr_buff` 31/32, lỗi 133092/133093) — không fake. Tự bất tử opt-in `90` bằng skill đã học (7708→2691/2692, 9152→2163/2165+8002/8003, 7703→2631). `attr_item` 5/137 accuracy, 6/138 dodge qua `AttrUtil.setAttrs2`.
+- `50-companion-combat` mặc định `farSupport:true`: pet/fuwa bỏ tiền kiểm tra `isValidRange()` của page khi đã có target monster verified (native range dùng cast band 250 của player → pet/fuwa im lặng ở vòng 310). Giữ selectSkill/isValidTarget/cooldown/claim/server ACK; `configure({farSupport:false})` opt-out, status `farSupportSkips`. Ride/mansion không đổi.
+- Catalog skill: `5611-5614` = Tiên Kỹ Phúc Oa (`owner:'phuc_oa'`, excluded); `7701-7712` = Thần Thú (`owner:'than_thu'`, 7701/7702/7703/7708 vẫn active, còn lại excluded). API `isPhucOa/isThanThu`, generated `SKILL_CATALOG_PHUCOA_IMMORTAL_IDS/SKILL_CATALOG_THAN_THU_IDS`. Không xoá 7703/7708 khỏi self-invincibility.
 
 ## Di chuyển / sự kiện
 - `serverMs()` = `_Sa.svrTime` (epoch ms, lệch >12h thì `Date.now()`), dùng ở `03`+`62`. ENTRY `62`: poll 100 ms, ACK 4 s phải là **đổi scene thật** (không phải giá trị throttle của `rqEtScene()`), retry 800 ms→5 s, mềm 120 lần; chỉ dừng khi `event_window_closed`; timeout không tăng `attempts`.
 - Move-and-attack bật (`00-skill-pacing`): orbit 200 ms, `arcDeg:12`, chỉ khi có lease `owner(true,radius)` (`MA_LEASE_MS=1500`), radius kẹp `CFG.min+4..max-3`; nhường `08/09/84/12/85/23`; PvP không đụng.
-- Far-ring Thiên Quan/Linh Lung/Phù Văn: đứng yên ở 310, không waypoint — hop 45° cắt qua 286 gây ping-pong, từng làm rớt tầng cao; spot map tắt, bỏ `8006`. `08.targetDistance()` trả `farRingGoal()`; `maAllow()` từ chối <302. Bản đồ sát thương 8×45° chỉ tính damage server xác nhận.
+- Far-ring Thiên Quan/Linh Lung/Phù Văn: đứng yên ở 310, không waypoint — hop 45° cắt qua 286 gây ping-pong, từng làm rớt tầng cao; spot map tắt, bỏ `8006`. `08.targetDistance()` trả `farRingGoal()`; `maAllow()` từ chối <302. **Thiên Quan là scope đứng yên tuyệt đối** (`KVPV_MOVE_ATTACK.standStill()` mặc định true): mọi orbit/back-arc/back-off/entry move/range-keeper/basic310 điều bị gate, dùng `isValidRange()` native; `configure({tqStandStill:false})` để bật lại. Linh Lung/Phù Văn vẫn giữ arc sweep theo dodge pressure. Bản đồ sát thương 8×45° chỉ tính damage server xác nhận.
 - `KVPV_FRAME_CLICK` (`73`) opt-in, click tổng hợp bị `isTrusted:false` bỏ qua → cần input từ extension; hộ tống `19` `onlyDouble:true`.
 
 ## Tính năng
