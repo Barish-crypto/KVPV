@@ -179,8 +179,12 @@ function manualReservation(daily){
   // Only entries from Daily's authoritative calendar can reserve the stage.
   const known=C.manualPriorityKeys?.[e.key]===true;
   const highPriority=phase==='opening'&&Number.isInteger(e.priority)&&e.priority>=1&&e.priority<=3;
-  const scheduled=typeof e.time==='string'&&e.time.length>0;
-  if(!known&&!highPriority&&!scheduled)return null;
+  // Having a `time` string is not enough. Ordinary boss maps (Thien Quan,
+  // Linh Lung, Phu Van, Than Thu) are scheduled too; treating every timed
+  // entry as a manual event made yieldStage() call exitDungeon on the very
+  // map the user was farming. Only the explicit priority list may reserve
+  // the stage, plus genuinely high-priority events already open.
+  if(!known&&!highPriority)return null;
   const start=Number(e.start),end=Number(e.end);
   if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start)return null;
   const until=start-wallMinute;

@@ -6,6 +6,13 @@ import path from 'node:path';
 const root = path.resolve(import.meta.dirname, '..');
 const read = rel => fs.readFileSync(path.join(root, rel), 'utf8');
 
+test('event priority cannot exit a boss map for an arbitrary scheduled entry', () => {
+  const source = read('esm/modules/62-event-priority.mjs');
+  assert.match(source, /if\(!known&&!highPriority\)return null;/);
+  assert.ok(!source.includes('if(!known&&!highPriority&&!scheduled)return null;'),
+    'a plain time string must not reserve the stage and call exitDungeon');
+});
+
 // These modules had pending locks that were never cleared on ACK timeout,
 // permanently blocking their feature. Guard the timeout recovery branches.
 test('summon boss clears pending lock and lease on entry ACK timeout', () => {
