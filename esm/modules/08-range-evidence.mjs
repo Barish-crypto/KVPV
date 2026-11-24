@@ -2319,10 +2319,16 @@ __esmLocal213=unbind;
   
 
   function atPosition(r){const kind=__getKVPV4()?.status?.()?.kind;
-    // Thiên Quan stand-still fights use the native range check instead of
-    // walking back to the ring: no controller may issue a moveTo there.
-    if(kind==='TRU_TIEN'||tqStandStill())
-      return r.c?.target?.isValidRange?.()===true;
+    // Thiên Quan must both sit on the 310 ring and pass the native range check.
+    // Being merely inside the native band is not enough: being dragged close
+    // must trigger a radial recovery, never a cast from the wrong distance.
+    if(tqStandStill()){
+      const goal=farRingGoal(),d=radius(r.a,r.c?.target);
+      const onRing=goal!==null&&Number.isFinite(d)&&Math.abs(d-goal)<=CFG.tolerance+(ST.mode==='SCAN'&&ST.arrivalSnap?1:0);
+      const native=typeof r.c?.target?.isValidRange==='function'?r.c.target.isValidRange()===true:true;
+      return onRing&&native;
+    }
+    if(kind==='TRU_TIEN')return r.c?.target?.isValidRange?.()===true;
     const d=radius(r.a,r.c?.target),goal=targetDistance();return goal!==null&&outside(d)&&Math.abs(d-goal)<=CFG.tolerance+(ST.mode==='SCAN'&&ST.arrivalSnap?1:0)&&(ST.mode!=='STRICT'||d<=goal+0.2);}
 __esmLocal214=atPosition;
 
@@ -3233,12 +3239,29 @@ __esmLocal266=bind;
       }
 
       if(tqStandStill()){
-        // User policy: Thiên Quan never walks. If the native client says the
-        // target is out of range, wait for the Boss to return instead of
-        // issuing a moveTo that would fight the stand-still gate.
-        if(ST.positioning&&ST.moveGoal){ST.ownMove=true;try{r.m.stop?.();}finally{ST.ownMove=false;}}
-        ST.positioning=false;ST.moveGoal=null;ST.positionSample=null;ST.positionRetries=0;
-        ST.positionOffset=0;ST.positionCommands=0;ST.positionPause=null;ST.lastReason='standing_still';
+        const goal=farRingGoal();
+        const offRing=!Number.isFinite(d)||goal===null||Math.abs(d-goal)>CFG.tolerance;
+        if(!offRing){
+          // On the ring: stop all paths and cast from the fixed 310 spot.
+          if(ST.positioning&&ST.moveGoal){ST.ownMove=true;try{r.m.stop?.();}finally{ST.ownMove=false;}}
+          ST.positioning=false;ST.moveGoal=null;ST.positionSample=null;ST.positionRetries=0;
+          ST.positionOffset=0;ST.positionCommands=0;ST.positionPause=null;ST.lastReason='standing_still';
+          return;
+        }
+        // Off the ring: one bounded radial waypoint back to 310. No orbit,
+        // no back arc, no angular recovery and no second sender.
+        W.KVPV_MOVE_ATTACK?.beginRingRecovery?.();
+        ST.positionPause=null;ST.positionRetries=0;ST.positionOffset=0;
+        if(!a||!b){ST.lastReason='unknown_position';return;}
+        const ux=(a.x-b.x)/Math.max(d,1),uy=(a.y-b.y)/Math.max(d,1);
+        const x=b.x+ux*goal,y=b.y+uy*goal;
+        if(typeof r.m.running==='function'&&r.m.running()&&ST.moveGoal&&
+           Math.hypot(ST.moveGoal.x-x,ST.moveGoal.y-y)<15){ST.lastReason='ring_recovery_in_progress';return;}
+        if(Date.now()-ST.lastMove<CFG.moveWaitMs){ST.lastReason='move_wait';return;}
+        if(typeof r.m.moveTo!=='function'){ST.lastReason='no_mover';return;}
+        ST.positioning=true;ST.ownMove=true;try{r.m.moveTo(x,y);}finally{ST.ownMove=false;}
+        ST.moveGoal={x,y};ST.moves++;ST.positionCommands=1;ST.lastMove=Date.now();
+        ST.lastReason='ring_recovery_to_310';
         return;
       }
       ST.positioning=true;

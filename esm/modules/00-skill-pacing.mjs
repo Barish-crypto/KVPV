@@ -86,6 +86,11 @@ window.KVPV_TH_POLICY=Object.freeze({allow:thAllow,record:thRecord,configure:thC
 // range/target/animation value is changed. This is a client path, server still
 // decides which attacks land.
 const ma={enabled:true,goal:310,tolerance:24,intervalMs:200,arcDeg:12,holds:0,castsWhileMoving:0,selfLease:true,tqStandStill:true};
+// Bounded radial recovery to the 310 ring. Only the range controller may set
+// this; it never grants orbit/back-arc movement.
+let ringRecoveryUntil=0;
+function maBeginRingRecovery(){ringRecoveryUntil=Date.now()+1500;}
+function maRingRecovery(){return Date.now()<ringRecoveryUntil;}
 const orbit={timer:null,moves:0,totalMoves:0,skipped:0,lastAt:0,lastPoint:null,reason:'waiting_game',dir:1,
   owner:false,ownerAt:0,ownerReason:'no_lease',owning:false,
   ticks:0,lastTickAt:0,errors:0,lastError:'',startedAt:0,castTimes:[],
@@ -135,7 +140,8 @@ function maStillScope(){
   return stillScopes.includes(kind)?kind:'';
 }
 // Thiên Quan is the deliberately immobile scope: no orbit, no back-arc sweep
-// and no back-off waypoint. Combat uses the native range check instead.
+// and no back-off waypoint. The range controller may issue one bounded radial
+// move back to the 310 ring; once on the ring nothing walks.
 function maStandStillScope(){return ma.tqStandStill===true&&maStillScope()==='THIEN'+'_QUAN';}
 function maOwned(){return orbit.owner===true&&Date.now()-orbit.ownerAt<=MA_LEASE_MS;}
 function maOwner(ok,goal){
@@ -394,6 +400,11 @@ function orbitTickUnsafe(){
   orbit.farScope=far;
   if(maStandStillScope()){
     spots.holding=false;orbit.stillScope='THIEN_QUAN';
+    if(maRingRecovery())return maSkip('still_scope','ring_recovery');
+    // Off-ring is the range controller's job: never stop its bounded waypoint
+    // and never substitute an orbit or back-arc for it.
+    if(!Number.isFinite(distance)||Math.abs(distance-ma.goal)>5)
+      return maSkip('still_scope','waiting_ring_recovery');
     if(typeof ctx.mover.stop==='function'){try{ctx.mover.stop();}catch(_){}}
     return maSkip('still_scope','standing_still');
   }
@@ -658,6 +669,7 @@ function maStatus(){
     selfLease:ma.selfLease===true,selfLeases:orbit.selfLeases,pvpGuard:orbit.pvpGuard||'',
     farScope:maFarScope(),farRingMin:FAR_RING_MIN,dodge:maDodgePressure(),
     stillScope:maStillScope(),stillScopes:[...stillScopes],standStillScope:maStandStillScope(),tqStandStill:ma.tqStandStill===true,
+    ringRecovery:maRingRecovery(),
     diagnosis:maDiagnosis(),
     spots:maSpotsStatus(),
     note:'Issues bounded native moveTo waypoints around the boss while the basic-first sweep fires. Native cooldown/range/target and client cast acceptance are unchanged; server still confirms hits.'};
@@ -665,6 +677,7 @@ function maStatus(){
 window.KVPV_MOVE_ATTACK=Object.freeze({enabled:()=>ma.enabled,allow:maAllow,configure:maConfigure,
   status:maStatus,hold:maHold,cast:maCast,sync:orbitTick,start:maStartOrbit,stop:maStopOrbit,
   owner:maOwner,owning:()=>orbit.owning===true,standStill:maStandStillScope,
+  beginRingRecovery:maBeginRingRecovery,ringRecovery:maRingRecovery,
   recordDamage:maRecordDamage,recordCast:maRecordCast,recordDodge:maRecordDodge,spots:maSpotsStatus,
   orbitActive:()=>ma.enabled&&maOwned()&&orbit.timer!=null&&maStillScope()===''});
 maStartOrbit();

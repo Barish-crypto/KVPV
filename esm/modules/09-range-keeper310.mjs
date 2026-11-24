@@ -95,7 +95,8 @@ function guardApproach(mover,role,target){
    W._Ba?._rJ?._O$?.ins?.isDead!==true&&
    !(rec?.running===true&&rec.phase!=='FIGHT')&&
    a&&b&&Number.isFinite(Number(x))&&Number.isFinite(Number(y));
-  if(safe&&scope?.kind==='THIEN'+'_QUAN'&&W.KVPV_MOVE_ATTACK?.standStill?.()===true){
+  if(safe&&scope?.kind==='THIEN'+'_QUAN'&&W.KVPV_MOVE_ATTACK?.standStill?.()===true&&
+     W.KVPV_MOVE_ATTACK?.ringRecovery?.()!==true){
    blockedApproaches++;S.reason='stand_still_scope';return;
   }
   if(safe){const d=Math.hypot(a.x-b.x,a.y-b.y),hold=holdDistance(scope,target,d),next=Math.hypot(Number(x)-b.x,Number(y)-b.y);

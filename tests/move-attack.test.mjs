@@ -461,7 +461,7 @@ test('far ring sweeps behind the boss only after repeated server dodges (except 
   }
 });
 
-test('Thiên Quan never moves, even under dodge pressure or when dragged close', () => {
+test('Thiên Quan only radial-recovers to the 310 ring, never orbits', () => {
   const { w } = installGlobals();
   const f = addBossFixture(w, 200);
   w.KVPV_FAR_SCOPE = { status: () => ({ kind: 'THIEN_QUAN' }) };
@@ -476,20 +476,33 @@ test('Thiên Quan never moves, even under dodge pressure or when dragged close',
     if (i < 3) policy.recordDodge();
   }
   policy.sync();
-  const status = policy.status();
+  let status = policy.status();
   assert.equal(status.standStillScope, true);
   assert.equal(status.tqStandStill, true);
   assert.equal(status.dodge.active, true, 'dodge pressure itself still reports honestly');
-  assert.equal(status.reason, 'standing_still');
-  assert.equal(f.moves.length, 0, 'no orbit, no back arc and no back-off moveTo');
+  assert.equal(status.ringRecovery, false);
+  assert.equal(status.reason, 'waiting_ring_recovery');
+  assert.equal(f.moves.length, 0, 'the orbit timer never becomes a second sender');
+
+  policy.beginRingRecovery();
+  policy.sync();
+  status = policy.status();
+  assert.equal(status.ringRecovery, true);
+  assert.equal(status.reason, 'ring_recovery');
+  assert.equal(f.moves.length, 0, 'ring recovery still does not orbit or back-arc');
 
   const range = read('esm/modules/08-range-evidence.mjs');
   assert.match(range, /kind===STAGE_KIND&&W\.KVPV_MOVE_ATTACK\?\.standStill\?\.\(\)===true/);
-  assert.match(range, /if\(tqStandStill\(\)\)\{[\s\S]{0,500}ST\.lastReason='standing_still'/);
+  assert.match(range, /if\(tqStandStill\(\)\)\{[\s\S]{0,300}const onRing=/);
+  assert.match(range, /if\(tqStandStill\(\)\)\{[\s\S]{0,800}ST\.lastReason='standing_still'/);
+  assert.match(range, /W\.KVPV_MOVE_ATTACK\?\.beginRingRecovery\?\.\(\)/);
+  assert.match(range, /ST\.lastReason='ring_recovery_to_310'/);
   assert.match(range, /if\(tqStandStill\(\)\)return false;/);
   const keeper = read('esm/modules/09-range-keeper310.mjs');
   assert.match(keeper, /scope\?\.kind==='THIEN'\+'_QUAN'&&W\.KVPV_MOVE_ATTACK\?\.standStill\?\.\(\)===true/);
-  assert.match(read('esm/modules/84-basic310-universal.mjs'), /W\.KVPV_MOVE_ATTACK\?\.standStill\?\.\(\)===true\)\{S\.reason='stand_still_scope';return;\}/);
+  assert.match(keeper, /W\.KVPV_MOVE_ATTACK\?\.ringRecovery\?\.\(\)!==true/);
+  assert.match(read('esm/modules/84-basic310-universal.mjs'), /W\.KVPV_MOVE_ATTACK\?\.standStill\?\.\(\)===true&&W\.KVPV_MOVE_ATTACK\?\.ringRecovery\?\.\(\)!==true\)\{S\.reason='stand_still_scope';return;\}/);
+  assert.match(read('esm/modules/09-modes.mjs'), /tianQuanStandStill&&W\.KVPV_MOVE_ATTACK\?\.ringRecovery\?\.\(\)!==true/);
 });
 
 test('all three far-ring bosses stand still on the 310 ring and back off if dragged close', () => {
