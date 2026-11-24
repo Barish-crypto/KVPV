@@ -46,7 +46,7 @@ test('combo policy exposes strongest default and validates configuration', () =>
   const status = policy.status();
   assert.equal(status.source, 'native');
   assert.ok(status.nativeBase, 'native runtime order telemetry must be exposed');
-  assert.equal(status.cadence, 12);
+  assert.equal(status.cadence, 8);
   assert.deepEqual(status.basicOrder, SKILL_CATALOG_DEFAULT_BASIC_ORDER, 'custom fallback must start from the catalog default roster');
   assert.deepEqual(status.jumpSkillIds, [8006], 'jump 8006 must be advertised by combo policy');
   assert.deepEqual(status.thOrder, SKILL_CATALOG_ACTIVE_ORDER, 'TH fallback must follow the full catalog order');

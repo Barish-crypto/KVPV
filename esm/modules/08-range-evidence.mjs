@@ -1505,7 +1505,7 @@ __esmLocal175=tqActiveExtraIds;
   // favour descending multiplier, not ascending skill id. For multi-target AoE
   // the total (multiplier x targets) differs; configure({thOrder}) can switch.
   const defaultThOrder=SKILL_CATALOG_ACTIVE_ORDER;
-  const comboPolicy={source:'native',cadence:12,basicOrder:SKILL_CATALOG_DEFAULT_BASIC_ORDER.slice(),thOrder:defaultThOrder.slice(),
+  const comboPolicy={source:'native',cadence:8,basicOrder:SKILL_CATALOG_DEFAULT_BASIC_ORDER.slice(),thOrder:defaultThOrder.slice(),
     // burstThGapMs is the whole reason burst no longer stutters. Burst used to
     // bypass KVPV_TH_POLICY outright, so a fight cast one heavy Tuyet Hoc every
     // ~120 ms (12 zero-cooldown basics at a 10 ms ask floor). That is roughly
@@ -1694,7 +1694,7 @@ __esmLocal175=tqActiveExtraIds;
       complete:metric?.complete??false,bySkill:metric?.bySkill??[],
       activeOrderTop:comboPolicy.burstActiveOrder.slice(0,16),
       source:'catalog direct damage multiplier, ready variety-safe active rows only',
-      note:'Burst reorders only native-validated ready Tuyet Hoc rows during the first 30s of an encounter. It preserves cooldown, range, target and proc safety; it cannot force a server hit or kill. thGapMs is the wall-clock floor between two burst actives: the house rule (12 basics + 5s) is replaced by this gap, not removed. Lower it only if the client keeps up.'};
+      note:'Burst reorders only native-validated ready Tuyet Hoc rows during the first 30s of an encounter. It preserves cooldown, range, target and proc safety; it cannot force a server hit or kill. thGapMs is the wall-clock floor between two burst actives: the house rule (8 basics + 3s) is replaced by this gap, not removed. Lower it only if the client keeps up.'};
   }
   function comboStatus(){return {source:comboPolicy.source,cadence:comboPolicy.cadence,askGapMs:askGap(),selection:'round_robin',
     askChain:{tries:ST.askTries,firstHit:ST.askFirstHit,fallbacks:ST.askFallbacks,misses:ST.askMisses,
@@ -1720,7 +1720,7 @@ __esmLocal175=tqActiveExtraIds;
       childVariety:HOLY_RELIC_PROC.childVariety,excludedFromCombo:HOLY_RELIC_PROC.excludedFromCombo,
       nativeMayDisplay:HOLY_RELIC_PROC.nativeMayDisplay,reason:HOLY_RELIC_PROC.reason},
     useReadyRowsOnly:true,nativeCooldownPreserved:true,nativeRangePreserved:true,nativeSelectorOnly:true,
-    note:'source native keeps the runtime _rtt/_wet order as fallback and tunes only within each group by verified damage; an empty capture marks fallback but keeps the last known native order. source custom restores the configured basicOrder/thOrder fallback. Jump 8006 stays last in native mode until ready and re-enters the 310 ring. Strict chain waits for unique server damage proof and lowers DPS; it cannot force a server hit. Burst30s reorders native-validated ready active rows by catalog damage and replaces the "12 basics + 5s" house rule with burstThGapMs (default 1500 ms) so the client keeps up; it never changes cooldown, range, target or proc safety. Thanh Trang proc children 3022/3032 stay outside the manual combo.'};}
+    note:'source native keeps the runtime _rtt/_wet order as fallback and tunes only within each group by verified damage; an empty capture marks fallback but keeps the last known native order. source custom restores the configured basicOrder/thOrder fallback. Jump 8006 stays last in native mode until ready and re-enters the 310 ring. Strict chain waits for unique server damage proof and lowers DPS; it cannot force a server hit. Burst30s reorders native-validated ready active rows by catalog damage and replaces the "8 basics + 3s" house rule with burstThGapMs (default 1500 ms) so the client keeps up; it never changes cooldown, range, target or proc safety. Thanh Trang proc children 3022/3032 stay outside the manual combo.'};}
   function comboCaptureRows(selector){
     resetVarietyMemo();
     if(comboPolicy.source!=='native')return false;
@@ -2019,7 +2019,7 @@ __esmLocal175=tqActiveExtraIds;
     if(!thAllowed&&sweepIds.length&&pace.weave===true){
       if(burstActive){
         // Hold the weave: the moment the burst gap opens the next ask fires the
-        // active instead of first re-earning 12 basics. Count once per hold so a
+        // active instead of first re-earning 8 basics. Count once per hold so a
         // 100 Hz ask loop cannot inflate the counter.
         if(pace.burstHold!==true){pace.burstHold=true;burstState.thSkips++;ST.burstThSkips++;}
       }else{pace.weave=false;thPolicy?.skip?.();}

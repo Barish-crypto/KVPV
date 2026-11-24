@@ -48,7 +48,7 @@ let stillScopes=[...FAR_RING_SCOPES];
 // Cross-map "basic first, Tuyet Hoc rarely" policy. Both a minimum basic
 // streak and a wall-clock gap must pass before an active skill is offered.
 // It never edits cooldown or forces a cast; it only withholds TH from pools.
-const th={enabled:true,minGapMs:5000,basicStreak:12,lastThAt:0,basicSinceTh:0,thCasts:0,skippedTh:0};
+const th={enabled:true,minGapMs:3000,basicStreak:8,lastThAt:0,basicSinceTh:0,thCasts:0,skippedTh:0};
 function thAllow(now=Date.now()){
   if(!th.enabled)return true;
   return now-th.lastThAt>=th.minGapMs&&th.basicSinceTh>=th.basicStreak;

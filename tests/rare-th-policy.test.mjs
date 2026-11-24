@@ -21,8 +21,8 @@ test('rare-TH policy needs both a basic streak and a wall-clock gap', () => {
   const policy = w.KVPV_TH_POLICY;
   const status = policy.status();
   assert.equal(status.enabled, true);
-  assert.equal(status.minGapMs, 5000);
-  assert.equal(status.basicStreak, 12);
+  assert.equal(status.minGapMs, 3000);
+  assert.equal(status.basicStreak, 8);
 
   const realNow = Date.now;
   let clock = 1000000;
@@ -30,16 +30,16 @@ test('rare-TH policy needs both a basic streak and a wall-clock gap', () => {
   try {
     policy.record(1008); // anchor lastThAt to this clock
     assert.equal(policy.allow(), false, 'fresh session must not open with TH');
-    for (let i = 0; i < 11; i++) policy.record(8001 + (i % 5));
-    assert.equal(policy.allow(), false, '11 basics are not enough');
+    for (let i = 0; i < 7; i++) policy.record(8001 + (i % 5));
+    assert.equal(policy.allow(), false, '7 basics are not enough');
     policy.record(8005);
-    assert.equal(policy.allow(), false, 'streak alone is not enough while 5s gap is open');
-    clock += 5000;
+    assert.equal(policy.allow(), false, 'streak alone is not enough while 3s gap is open');
+    clock += 3000;
     assert.equal(policy.allow(), true);
     policy.record(1008);
     assert.equal(policy.status().thCasts, 2);
     assert.equal(policy.status().basicSinceTh, 0);
-    clock += 5000;
+    clock += 3000;
     assert.equal(policy.allow(), false, 'gap alone is not enough after a TH');
   } finally {
     Date.now = realNow;
@@ -65,7 +65,7 @@ test('every combat controller honours the shared rare-TH gate', () => {
   const observer = read('esm/modules/00-skill-async-observer.mjs');
   assert.match(observer, /KVPV_TH_POLICY\?\.record\?\.\(Number\(skillId\)\)/);
   const sweep = read('esm/modules/08-range-evidence.mjs');
-  assert.match(sweep, /cadence:12/);
+  assert.match(sweep, /cadence:8/);
   // Burst does not get a free pass any more: inside a burst window the house rule
   // is replaced by the wall-clock burstThGapMs floor, never by "no gap at all".
   assert.match(sweep, /thAllowed=burstActive\?burstThReady:\(!thPolicy\|\|thPolicy\.allow\?\.\(now\)===true\)/);
