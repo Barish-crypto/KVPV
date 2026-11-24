@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import { initialize } from '../esm/modules/50-companion-combat.mjs';
 
 test('companion fallback scan tightens near native skill readiness', () => {
@@ -55,6 +56,101 @@ test('companion fallback scan tightens near native skill readiness', () => {
     selector._rtt = [[8001, Date.now() + 100]];
     intervals[0].callback();
     assert.equal(combat.status().pollIntervalMs, 8);
+    combat.stop();
+  } finally {
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  }
+});
+
+
+test('companion source flags and global verified target scope are exposed', () => {
+  const source=readFileSync(new URL('../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
+  assert.ok(source.includes('sources:{pet:true,fuwa:true,ride:true,cloak:true}'));
+  assert.match(source, /function globalScope\(role\)/);
+  assert.ok(source.includes("['pet',2,S.sources.pet!==false]"));
+  assert.ok(source.includes('sync,status,stop,configure'));
+  assert.ok(!source.includes('__getKVPV2()?.eligible?.'), 'companion dispatch must not require far-scope eligibility');
+  assert.ok(source.includes("if(typeof combat?.combat==='function')combat.combat(selected,0,targetKind);"), 'companion must cast through native combat without player TH bookkeeping');
+  assert.ok(!source.includes("cast(selected,combat.target,combat,'50-companion-combat'"), 'companion must not call player cast verification');
+
+  assert.ok(source.includes("coverage:'global_verified_monster_target'"));
+  assert.ok(source.includes('if(!owned()||!(scope()||globalScope(role))||!live(role)'), 'the final pre-cast gate must accept a global verified target when standing outside far scope');
+  assert.ok(!source.includes('if(!owned()||!scope()||!live(role)'), 'no bare far-scope gate may remain before companion cast');
+
+});
+
+test('companions cast at long range on a verified monster target outside far scope', () => {
+  const keys = ['window', 'KVPV_V1', 'KVPV_FAR_SCOPE', 'KVPV_COMPANION_COMBAT'];
+  const previous = new Map(keys.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  let casts = 0;
+  const target = {
+    property: { get: key => key === 'type' ? 1 : key === 'hp' ? [120, 120] : key === 'id' ? 'mob' : null }
+  };
+  const skillCfg = []; skillCfg[15] = 1;
+  const selector = {
+    _rtt: [[8001, Date.now() - 1]],
+    _wet: [],
+    _Tet: -1,
+    selectSkill: () => 8001,
+    property: { get: key => key === 'type' ? 2 : key === 'exterior' ? [0, 0, 0, 0, 0, 0] : null }
+  };
+  const petCombat = {
+    target: null,
+    setTarget(value) { this.target = value; },
+    isValidTarget: () => true,
+    isValidRange: () => true,
+    isCooldown: () => false,
+    combat() { casts++; }
+  };
+  const pet = {
+    property: { get: key => key === 'type' ? 2 : key === 'id' ? 'pet' : null },
+    getComponent: type => type === 'skill' ? selector : type === 'combat' ? petCombat : null,
+    on() {}, off() {}
+  };
+  const master = {
+    target,
+    isValidTarget: () => true,
+    property: { get: () => null }
+  };
+  const role = {
+    property: { get: key => key === 'type' ? 4 : key === 'petContext' ? pet : key === 'id' ? 'player' : null },
+    getComponent: () => master,
+    on() {}, off() {}
+  };
+  const window = {
+    __KVPV_OWN_ACTOR_ID: '12345',
+    _Ba: {
+      _rJ: { _O$: { ins: { actorId: '12345', isDead: false } } },
+      _Jtt: { _ant: { ins: { getCfgById: () => skillCfg } } }
+    },
+    _C: { _Ba: { instance: { getRole: () => role } } },
+    _d: { _Yct: { _Eet: 'skill', _Het: 'combat' } },
+    _ft: { _po: { ins: { getCfgById: () => [] } } },
+    KVPV: { core: { scene: { combat: { claim: () => true } } } },
+    setInterval: () => ({}),
+    clearInterval() {}
+  };
+
+  Object.defineProperties(globalThis, {
+    window: { configurable: true, writable: true, value: window },
+    KVPV_V1: { configurable: true, writable: true, value: { scopeProfile: () => ({}), timers: {
+      setInterval: window.setInterval.bind(window),
+      clearInterval: window.clearInterval.bind(window)
+    } } },
+    KVPV_FAR_SCOPE: { configurable: true, writable: true, value: { status: () => ({ inside: false, kind: 'OUTSIDE' }) } },
+    KVPV_COMPANION_COMBAT: { configurable: true, writable: true, value: null }
+  });
+
+  try {
+    initialize();
+    const combat = window.KVPV_COMPANION_COMBAT;
+    combat.sync(false);
+    assert.equal(casts, 1, 'pet must cast once on the verified monster even when far-scope rejects the map');
+    assert.equal(combat.status().perCompanion.pet, 1);
+    assert.ok(combat.status().attempts >= 1);
     combat.stop();
   } finally {
     for (const [key, descriptor] of previous) {

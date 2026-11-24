@@ -88,7 +88,8 @@ export function initialize(){
 
   const S={enabled:true,timer:null,timerMs:scanMs,role:null,ride:null,mansion:null,mansionAttempts:0,dispatching:false,reason:'starting',lastError:'',
 
-    attempts:carry?.actor===actor?Number(carry.attempts)||0:0,nativeCastSignals:carry?.actor===actor?Number(carry.nativeCastSignals)||0:0,lastSkill:null,lastTarget:null,nativeAutoAttempts:0,perCompanion:{pet:0,fuwa:0,ride:0},lastCompanion:null};
+    attempts:carry?.actor===actor?Number(carry.attempts)||0:0,nativeCastSignals:carry?.actor===actor?Number(carry.nativeCastSignals)||0:0,lastSkill:null,lastTarget:null,nativeAutoAttempts:0,perCompanion:{pet:0,fuwa:0,ride:0},lastCompanion:null,
+    sources:{pet:true,fuwa:true,ride:true,cloak:true}};
 
   const prop=__captureESMFunction((__esmLocal1=((r,k)=>r?.property?.get?.(k))),"prop"),types=__captureESMFunction((__esmLocal2=(()=>W._d?._Yct)),"types");
 
@@ -100,6 +101,9 @@ export function initialize(){
 
   const inRoad=__captureESMFunction((__esmLocal6=(()=>Number(W._ft?._po?.ins?.getCfgById?.(Number(W._C?._Mn?._Cn?.currentID))?.[7])===41&&W._Ba?._cm?._q3t?.ins?.getHasTeamByType?.(1)===true&&__getKVPV3()?.enabled!==false)),"inRoad");
   const scope=__captureESMFunction((__esmLocal7=(()=>{if(inRoad())return true;const s=__getKVPV2()?.status?.();return s?.inside===true&&allowed.has(s.kind);})),"scope");
+  function targetEligible(target){const hp=prop(target,'hp');return live(target)&&Number(prop(target,'type'))===1&&(!Array.isArray(hp)||Number(hp[0])>0);}
+  function hasTarget(role){const master=component(role,'_Het'),target=master?.target;return targetEligible(target)&&master?.isValidTarget?.()===true;}
+  function globalScope(role){return !inRoad()&&owned()&&hasTarget(role);}
 
   const settings=__captureESMFunction((__esmLocal8=(()=>__getKVPV1()?.scopeProfile?.(__getKVPV2()?.status?.()?.kind)??{})),"settings");
 
@@ -188,16 +192,16 @@ __esmLocal14=setMansion;
 
   function onPlayerCast(targetId,skillId){try{
 
-    if(!S.enabled||S.dispatching||!owned()||!scope())return;
+    if(!S.enabled||S.dispatching||!owned()||!(scope()||globalScope(S.role)))return;
 
     const role=S.role,master=component(role,'_Het'),target=master?.target,id=Number(skillId);
 
     if(!live(role)||Number(prop(role,'type'))!==4||!playerSkill(role,id)||!live(target)||identity(target)!==String(targetId)||
-      __getKVPV2()?.eligible?.(target)!==true||master?.isValidTarget?.()!==true)return;
+      !hasTarget(role))return;
 
     if(inRoad()){dispatchRoad(role,target);return;}
     const p=settings();
-    const companionOrder=[['pet',2,true],['fuwa',9,true],['ride',7,p.rideFollow!==false],['mansion',12,p.mansionFollow===true]];
+    const companionOrder=[['pet',2,S.sources.pet!==false],['fuwa',9,S.sources.fuwa!==false],['ride',7,S.sources.ride!==false&&p.rideFollow!==false],['mansion',12,p.mansionFollow===true]];
     S.dispatching=true;try{for(const [key,type,on] of companionOrder)if(on){try{follow(key,type,role,target);}catch(e){S.lastError=String(e?.message??e);S.reason='error';}}}finally{S.dispatching=false;}
 
   }catch(e){S.lastError=String(e?.message??e);S.reason='error';}}
@@ -208,13 +212,12 @@ __esmLocal15=onPlayerCast;
   // and special skills; only native readiness, animation and range admit casts.
   function dispatchNativeCompanions(role,target){
     const master=component(role,'_Het');
-    if(!S.enabled||S.dispatching||!owned()||!scope()||inRoad()||
+    if(!S.enabled||S.dispatching||!owned()||!(scope()||globalScope(role))||inRoad()||
       W._Ba?._rJ?._O$?.ins?.isDead===true||!live(role)||Number(prop(role,'type'))!==4||
       !live(target)||Number(prop(target,'type'))!==1||
-      __getKVPV2()?.eligible?.(target)!==true||
-      typeof master?.isValidTarget!=='function'||master.isValidTarget()!==true)return;
+      !hasTarget(role))return;
     const p=settings();
-    const companionOrder=[['pet',2,true],['fuwa',9,true],['ride',7,p.rideFollow!==false],['mansion',12,p.mansionFollow===true]];
+    const companionOrder=[['pet',2,S.sources.pet!==false],['fuwa',9,S.sources.fuwa!==false],['ride',7,S.sources.ride!==false&&p.rideFollow!==false],['mansion',12,p.mansionFollow===true]];
     S.dispatching=true;
     try{
       for(const [key,type,on] of companionOrder){
@@ -263,12 +266,12 @@ __esmLocal17=dispatchRoad;
 
       if(typeof combat.isValidRange==='function'&&combat.isValidRange()!==true){S.reason='native_companion_range';return;}
 
-    if(!owned()||!scope()||!live(role)||!live(target)||identity(component(role,'_Het')?.target)!==identity(target)){
+    if(!owned()||!(scope()||globalScope(role))||!live(role)||!live(target)||identity(component(role,'_Het')?.target)!==identity(target)){
       S.reason='combat_context_changed';return;
     }
     const selected=Number(selector.selectSkill());
     if(selected!==preview.id){S.reason='native_selection_changed';return;}
-    if(W.KVPV_SKILL_CAST_VERIFY?.cast)W.KVPV_SKILL_CAST_VERIFY.cast(selected,combat.target,combat,'50-companion-combat',0,targetKind);else combat.combat(selected,0,targetKind);
+    if(typeof combat?.combat==='function')combat.combat(selected,0,targetKind);
 
       if(key==='mansion')S.mansionAttempts++;S.attempts++;S.lastSkill=selected;S.lastTarget=identity(destination);
 
@@ -299,9 +302,9 @@ __esmLocal19=unbind;
 
     setRide(prop(role,'rideContext')??null);setMansion(prop(role,'mansionContext')??null);
     if(inRoad()&&owned()&&W._Ba?._rJ?._O$?.ins?.isDead!==true)dispatchRoad(role,component(role,'_Het')?.target);
-    else if(!withStatus&&scope()&&owned())dispatchNativeCompanions(role,component(role,'_Het')?.target);
+    else if(!withStatus&&(scope()||globalScope(role))&&owned())dispatchNativeCompanions(role,component(role,'_Het')?.target);
 
-    if(!role)S.reason='waiting_player';else if(!scope())S.reason='outside_supported_dungeons';
+    if(!role)S.reason='waiting_player';else if(!scope()&&!globalScope(role))S.reason='outside_supported_dungeons';
 
     else if(!S.ride)S.reason='waiting_native_ride';
 
@@ -311,9 +314,10 @@ __esmLocal19=unbind;
 __esmLocal20=sync;
 
 
+  function configure(config={}){if(!config||typeof config!=='object'||Array.isArray(config))throw Error('Combat companion config must be an object');for(const key of ['pet','fuwa','ride','cloak'])if(config[key]!==undefined){if(typeof config[key]!=='boolean')throw Error('Combat companion '+key+' must be boolean');S.sources[key]=config[key];}return status();}
   function status(){const combat=component(S.ride,'_Het'),selector=component(S.ride,'_Eet');return {
 
-    mansionAttempts:S.mansionAttempts,rideFollow:settings().rideFollow!==false,mansionFollow:settings().mansionFollow===true,mansionPresent:!!S.mansion,mansionNativeRangeGate:true,enabled:S.enabled,mode:'pet_fuwa_ride_mansion_native_basic_and_skills',reason:S.reason,lastError:S.lastError,scanMs,pollIntervalMs:S.timerMs,clientSkillCooldownMs:null,nativeAutoAttempts:S.nativeAutoAttempts,perCompanion:{...S.perCompanion},lastCompanion:S.lastCompanion,
+    sources:{...S.sources},coverage:'global_verified_monster_target',mansionAttempts:S.mansionAttempts,rideFollow:settings().rideFollow!==false,mansionFollow:settings().mansionFollow===true,mansionPresent:!!S.mansion,mansionNativeRangeGate:true,enabled:S.enabled,mode:'pet_fuwa_ride_mansion_native_basic_and_skills',reason:S.reason,lastError:S.lastError,scanMs,pollIntervalMs:S.timerMs,clientSkillCooldownMs:null,nativeAutoAttempts:S.nativeAutoAttempts,perCompanion:{...S.perCompanion},lastCompanion:S.lastCompanion,
 
     attempts:S.attempts,nativeCastSignals:S.nativeCastSignals,lastSkill:S.lastSkill,lastTarget:S.lastTarget,
 
@@ -327,7 +331,7 @@ __esmLocal21=status;
 __esmLocal24=stop;
 
 
-  W.KVPV_COMPANION_COMBAT=Object.freeze({sync,status,stop,_handoff:__captureESMFunction((__esmLocal25=(()=>({actor,attempts:S.attempts,nativeCastSignals:S.nativeCastSignals}))),"_handoff")});
+  W.KVPV_COMPANION_COMBAT=Object.freeze({sync,status,stop,configure,_handoff:__captureESMFunction((__esmLocal25=(()=>({actor,attempts:S.attempts,nativeCastSignals:S.nativeCastSignals}))),"_handoff")});
 
   sync();if(owned())scheduleScan(nextScanInterval());
 
