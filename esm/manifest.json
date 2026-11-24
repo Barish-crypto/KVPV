@@ -36340,10 +36340,14 @@
       "name": "11-auto-tianquan.js",
       "module": "./modules/11-auto-tianquan.mjs",
       "apis": [
+        "KVPV_TQ_AUTO_CONTROL",
         "KVPV_TQ_POSITION_ONLY",
         "KVPV_TQ_SINGLE_STRONGEST_TH"
       ],
-      "functions": [],
+      "functions": [
+        "call_KVPV_TQ_AUTO_CONTROL_start",
+        "call_KVPV_TQ_AUTO_CONTROL_stop"
+      ],
       "localFunctions": [
         {
           "name": "anonymous_5_1",

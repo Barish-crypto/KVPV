@@ -188,6 +188,7 @@ export function getKVPV_TQ118(){return globalThis.KVPV_TQ118;}
 export function getKVPV_TQ119(){return globalThis.KVPV_TQ119;}
 export function getKVPV_TQ_BASIC_PROFILE(){return globalThis.KVPV_TQ_BASIC_PROFILE;}
 export function getKVPV_TQ_MA_THAN(){return globalThis.KVPV_TQ_MA_THAN;}
+export function getKVPV_TQ_AUTO_CONTROL(){return globalThis.KVPV_TQ_AUTO_CONTROL;}
 export function getKVPV_TQ_POSITION_ONLY(){return globalThis.KVPV_TQ_POSITION_ONLY;}
 export function getKVPV_TQ_SCOPE(){return globalThis.KVPV_TQ_SCOPE;}
 export function getKVPV_TQ_SINGLE_STRONGEST_TH(){return globalThis.KVPV_TQ_SINGLE_STRONGEST_TH;}
