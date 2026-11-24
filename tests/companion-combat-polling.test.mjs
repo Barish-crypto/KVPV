@@ -538,6 +538,10 @@ test('Phúc Oa rotates Tiên Kỹ skills with forced cooldown under onlyCommon',
   assert.ok(source.includes('phucOaFocus:{skillId:phucOaFocus.skillId'), 'focus state must be visible in status');
   assert.ok(source.includes('lastSkillByCompanion:{...S.lastSkillByCompanion}'), 'per-companion last skill must be visible in status');
   assert.ok(source.includes('const companionCooldown={enabled:true,scale:0.1,lastAt:Object.create(null)}'), 'companion cooldown must default to 10% of catalog value');
+  assert.ok(source.includes('const HOLY_RELIC_SKILLS=Object.freeze({'), 'Thánh Trang skills must be registered in the companion skill registry');
+  assert.ok(source.includes('passive:[3021,3031,3041,3051,3061]'), 'Thánh Trang passive rows must be known');
+  assert.ok(source.includes('proc:[3022,3032]'), 'Thánh Trang proc rows must be known but not forced');
+  assert.ok(source.includes('holyRelicSkills:{passive:[...HOLY_RELIC_SKILLS.passive],proc:[...HOLY_RELIC_SKILLS.proc]}'), 'Thánh Trang registry must be visible in status');
   assert.ok(source.includes("S.reason='companion_cooldown_half'"), 'half cooldown gate must expose a readable reason');
   assert.ok(source.includes('companionCooldown:{enabled:companionCooldown.enabled,scale:companionCooldown.scale'), 'half cooldown state must be visible in status');
   assert.ok(source.includes('const petBasicFocus={skillId:8012,cooldownMs:0,readyAt:0,casts:0}'), 'pet basic 8012 must be the continuous 0ms focus');
@@ -1816,6 +1820,7 @@ test('companion skills respect half of their catalog cooldown', () => {
     const tuned = combat.configure({ tempo: { castsPerPoll: 1 }, rate: { minGapMs: 0, maxPerSec: 60, petMinGapMs: 0 } });
     assert.equal(tuned.companionCooldown.enabled, true);
     assert.equal(tuned.companionCooldown.scale, 0.1);
+    assert.deepEqual(tuned.holyRelicSkills, { passive: [3021, 3031, 3041, 3051, 3061], proc: [3022, 3032] });
     combat.sync(false);
     assert.deepEqual(casts, [8012], 'first cast is allowed');
     assert.equal(combat.status().companionCooldown.lastAt[8012] > 0, true);
