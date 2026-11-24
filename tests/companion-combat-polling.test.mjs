@@ -510,7 +510,7 @@ test('Phúc Oa rotates Tiên Kỹ skills with forced cooldown under onlyCommon',
   }
 });
 
-test('Ngự Thú rotation forces active Thần Thú and Ảo Hóa skills only', () => {
+test('Ngự Thú rotation forces 25 active mount skills', () => {
   const keys = ['window', 'KVPV_V1', 'KVPV_FAR_SCOPE', 'KVPV_COMPANION_COMBAT'];
   const previous = new Map(keys.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   const skillCfg = []; skillCfg[15] = 0;
@@ -575,7 +575,12 @@ test('Ngự Thú rotation forces active Thần Thú and Ảo Hóa skills only', 
     initialize();
     const combat = window.KVPV_COMPANION_COMBAT;
     combat.configure({ tempo: { castsPerPoll: 1 }, rate: { minGapMs: 0, maxPerSec: 60 } });
-    const expected = [7701, 7702, 7703, 7708, 5420, 5421, 5422];
+    const expected = [
+      7701, 7702, 7703, 7708,
+      5406, 5407, 5408, 5409, 5410, 5411, 5418, 5419,
+      5405, 5417, 5404, 5416, 5403, 5415, 5402, 5412, 5413, 5414,
+      5420, 5421, 5422
+    ];
     for (const passive of [7704, 7705, 7706, 7707, 7709, 7710, 7711, 7712]) {
       assert.ok(!expected.includes(passive), `${passive} is passive/support and must stay out of the forced rotation`);
     }
@@ -591,12 +596,13 @@ test('Ngự Thú rotation forces active Thần Thú and Ảo Hóa skills only', 
     assert.equal(status.perCompanion.ride, expected.length);
     assert.equal(status.thanThuCursor, 0, 'the combined ride cursor must wrap after 5422');
     assert.equal(status.rideSkillCursor, 0);
+    assert.deepEqual(status.mountBasicSkillIds, expected.slice(4, 22));
     assert.deepEqual(status.mountIllusionSkillIds, [5420, 5421, 5422]);
     assert.deepEqual(status.rideSkillOrder, expected);
     assert.equal(status.rideForceCooldown, true);
     const source = readFileSync(new URL('../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
     assert.ok(source.includes('const MOUNT_ILLUSION_SKILL_ORDER=Object.freeze([5420,5421,5422])'));
-    assert.ok(source.includes('const RIDE_SKILL_ORDER=Object.freeze([...THAN_THU_SKILL_ORDER,...MOUNT_ILLUSION_SKILL_ORDER])'));
+    assert.ok(source.includes('const RIDE_SKILL_ORDER=Object.freeze([...THAN_THU_SKILL_ORDER,...MOUNT_BASIC_SKILL_ORDER,...MOUNT_ILLUSION_SKILL_ORDER])'));
     assert.ok(source.includes('const THAN_THU_SKILL_ORDER=Object.freeze([7701,7702,7703,7708])'));
     assert.ok(source.includes('if(RIDE_FORCE_COOLDOWN)row[1]=0'));
     combat.stop();

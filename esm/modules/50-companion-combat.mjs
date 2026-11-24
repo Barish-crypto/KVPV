@@ -149,14 +149,18 @@ export function initialize(){
     }
     return null;
   }
-  // User-approved: force only the four Thần Thú IDs with an active client
-  // action (7701/7702/7703/7708) plus the three Ảo Hóa-Thú Cưỡi skills.
-  // The remaining 77xx IDs are passive/support in the client config and were
-  // producing server-rejected cast requests; they stay in the catalog but are
-  // no longer forced into the Ngự Thú rotation. Server still decides hits.
+  // User-approved upgrade: the four Thần Thú IDs with an active client action
+  // (7701/7702/7703/7708), the 5402..5419 Thú Cưỡi / Điển Tàng basic block
+  // ordered by damage, and the three Ảo Hóa skills. All are targetKind 0 with
+  // a 1300ms client cooldown, so the 25-skill cycle can stay ahead of a single
+  // skill's cooldown. The remaining 77xx IDs are passive/support in the client
+  // config and were producing server-rejected requests; they stay out.
   const THAN_THU_SKILL_ORDER=Object.freeze([7701,7702,7703,7708]);
+  const MOUNT_BASIC_SKILL_ORDER=Object.freeze([
+    5406,5407,5408,5409,5410,5411,5418,5419,5405,5417,5404,5416,5403,5415,5402,5412,5413,5414
+  ]);
   const MOUNT_ILLUSION_SKILL_ORDER=Object.freeze([5420,5421,5422]);
-  const RIDE_SKILL_ORDER=Object.freeze([...THAN_THU_SKILL_ORDER,...MOUNT_ILLUSION_SKILL_ORDER]);
+  const RIDE_SKILL_ORDER=Object.freeze([...THAN_THU_SKILL_ORDER,...MOUNT_BASIC_SKILL_ORDER,...MOUNT_ILLUSION_SKILL_ORDER]);
   const RIDE_SKILL_IDS=new Set(RIDE_SKILL_ORDER);
   const RIDE_FORCE_COOLDOWN=true;
   function rotateRideSkill(selector){
@@ -508,7 +512,7 @@ __esmLocal20=sync;
     return status();}
   function status(){const combat=component(S.ride,'_Het'),selector=component(S.ride,'_Eet');return {
 
-    sources:{...S.sources},coverage:'global_verified_monster_target',farSupport:S.farSupport!==false,farSupportSkips:S.farSupportSkips,lastFarSupport:S.lastFarSupport,nativeStackGuard:S.stackBlocked,mansionAttempts:S.mansionAttempts,rideFollow:settings().rideFollow!==false,mansionFollow:settings().mansionFollow===true,mansionPresent:!!S.mansion,mansionNativeRangeGate:true,enabled:S.enabled,mode:'pet_fuwa_ride_mansion_native_basic_and_skills',reason:S.reason,lastError:S.lastError,tempo:{...tempo},scanMs:tempo.scanMs,pollIntervalMs:S.timerMs,clientSkillCooldownMs:null,nativeAutoAttempts:S.nativeAutoAttempts,perCompanion:{...S.perCompanion},lastCompanion:S.lastCompanion,continuous:S.continuous,companionTurn:S.companionTurn,companionCursor:S.companionCursor,castRate:{...rate},nativeCooldownGate:S.continuous!==true,phucOaCursor:S.phucOaCursor,phucOaForceCooldown:PHUCOA_FORCE_COOLDOWN,thanThuCursor:S.thanThuCursor,rideSkillCursor:S.thanThuCursor,rideSkillOrder:[...RIDE_SKILL_ORDER],mountIllusionSkillIds:[...MOUNT_ILLUSION_SKILL_ORDER],rideForceCooldown:RIDE_FORCE_COOLDOWN,
+    sources:{...S.sources},coverage:'global_verified_monster_target',farSupport:S.farSupport!==false,farSupportSkips:S.farSupportSkips,lastFarSupport:S.lastFarSupport,nativeStackGuard:S.stackBlocked,mansionAttempts:S.mansionAttempts,rideFollow:settings().rideFollow!==false,mansionFollow:settings().mansionFollow===true,mansionPresent:!!S.mansion,mansionNativeRangeGate:true,enabled:S.enabled,mode:'pet_fuwa_ride_mansion_native_basic_and_skills',reason:S.reason,lastError:S.lastError,tempo:{...tempo},scanMs:tempo.scanMs,pollIntervalMs:S.timerMs,clientSkillCooldownMs:null,nativeAutoAttempts:S.nativeAutoAttempts,perCompanion:{...S.perCompanion},lastCompanion:S.lastCompanion,continuous:S.continuous,companionTurn:S.companionTurn,companionCursor:S.companionCursor,castRate:{...rate},nativeCooldownGate:S.continuous!==true,phucOaCursor:S.phucOaCursor,phucOaForceCooldown:PHUCOA_FORCE_COOLDOWN,thanThuCursor:S.thanThuCursor,rideSkillCursor:S.thanThuCursor,rideSkillOrder:[...RIDE_SKILL_ORDER],mountBasicSkillIds:[...MOUNT_BASIC_SKILL_ORDER],mountIllusionSkillIds:[...MOUNT_ILLUSION_SKILL_ORDER],rideForceCooldown:RIDE_FORCE_COOLDOWN,
 
     attempts:S.attempts,nativeCastSignals:S.nativeCastSignals,lastSkill:S.lastSkill,lastTarget:S.lastTarget,
 
