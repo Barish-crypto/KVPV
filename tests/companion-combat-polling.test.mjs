@@ -96,6 +96,8 @@ test('companion source flags and global verified target scope are exposed', () =
   assert.ok(source.includes('const farSupport=S.farSupport!==false&&(scope()||globalScope(role))'), 'every map must release the companion native range gate');
   assert.ok(source.includes('const rideOn=forceAll||S.sources.ride!==false||p.rideFollow!==false'), 'ride skill block must be mandatory regardless of profile rideFollow');
   assert.ok(source.includes('farSupportAllMaps:S.farSupport!==false'), 'status must expose the all-map farSupport policy');
+  assert.ok(source.includes("const FAR_SUPPORT_SCOPES=Object.freeze(['THIEN_QUAN','LINH_LUNG','PHU_VAN'])"), 'the three far-ring maps must stay explicitly mandatory in status');
+  assert.ok(source.includes('farRingMapsMandatory:true,currentFarRing:farRingScope()'));
   assert.ok(source.includes("contexts:['pet','fuwa','ride','mansion']"), 'mansion context must be visible in status');
   assert.ok(source.includes('function approachTarget(key,context,target)'), 'support companions need a separate approach path');
   assert.ok(source.includes('approachTarget(key,context,target)'), 'approach must run before native skill selection');
@@ -1042,6 +1044,9 @@ test('ride and mansion ignore the player cast band on every map', () => {
     assert.equal(casts.mansion.length, 1, 'Dinh Thự must cast on every map despite native range rejection');
     const status = combat.status();
     assert.equal(status.farSupportAllMaps, true);
+    assert.deepEqual(status.farSupportScopes, ['THIEN_QUAN', 'LINH_LUNG', 'PHU_VAN']);
+    assert.equal(status.farRingMapsMandatory, true);
+    assert.equal(status.currentFarRing, false, 'this fixture is an outside map, but farSupport still applies');
     assert.equal(status.rideForced, true);
     assert.equal(status.farSupportSkips, 2);
     assert.equal(status.mansionNativeRangeGate, false);
