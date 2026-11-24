@@ -83,7 +83,7 @@ function normalizeVisualFactor(value){
 const visual={enabled:true,factor:VISUAL_MAX_FACTOR,requested:Infinity,unlimited:true,
   timer:null,hook:null,mateHooks:new Map(),applied:0,unavailable:0,
   lastAction:null,lastSkill:null,currentSkill:null,observed:[],reason:'waiting_avatar',error:'',
-  governor:{enabled:true,active:false,baselineMs:10,lastWrittenMs:10,lastAt:0,lastApplied:0,
+  governor:{enabled:false,active:false,baselineMs:10,lastWrittenMs:10,lastAt:0,lastApplied:0,
     throttleMs:0,rate:0,highSamples:0,lowSamples:0,maxThrottleMs:40,highRate:55,lowRate:18}};
 const NON_COMBAT_ANIM=/^(?:stand|idle|run|walk|move|sprint|jump|dead|die|hurt|sit|ride|mount|fall|revive|born|climb|swim|standby|站立|待机|奔跑|跑步|行走|移动|死亡|受伤|跳跃|骑乘|坐下)/i;
 // The character's own attack/skill actions must play at native speed. Scaling
@@ -187,11 +187,15 @@ function syncVisualHook(){
   }catch(error){visual.error=String(error?.message??error);visual.reason='error';}
 }
 // Adaptive cast-gap governor. The game client itself reports "TweenJS数量过多"
-// when it creates effect tweens faster than it recycles them. We keep the
-// requested unlimited visual speed and only widen the shared ask gap while the
-// observed combat animation rate is high, then slowly hand the original gap
-// back. Every combat module reads window.KVPV_ASK_GAP_MS on each ask, so one
-// write here is enough; no cooldown, RPC or damage value is ever modified.
+// when it creates effect tweens faster than it recycles them. By default the
+// governor stays off so a high tween rate never slows the cast cadence: the
+// user asked for as many casts as the native client accepts, with the visual
+// factor left at the 1e9 cap. It can still be opted into with
+// KVPV_COMBAT_VISUAL.configure({governor:true}) on a machine that needs it.
+// When enabled it only widens the shared ask gap while the observed combat
+// animation rate is high, then slowly hands the original gap back. Every
+// combat module reads window.KVPV_ASK_GAP_MS on each ask, so one write here is
+// enough; no cooldown, RPC or damage value is ever modified.
 function sampleVisualGovernor(now=Date.now()){
   const g=visual.governor;if(!g.enabled)return visualStatus().governor;
   const current=Number(W.KVPV_ASK_GAP_MS);
@@ -247,7 +251,7 @@ function visualStatus(){
       maxThrottleMs:visual.governor.maxThrottleMs,highRate:visual.governor.highRate,lowRate:visual.governor.lowRate},
     lastSkill:visual.lastSkill,observedActions:visual.observed.slice(),reason:visual.reason,
     error:visual.error,visualOnly:true,serverCooldownUnchanged:true,serverDamageUnchanged:true,
-    note:'Scales only the client getActionTween timeScale argument. The player own attack/skill actions stay native to avoid snapping, while pet/fuwa/ride companion attack/skill poses use the same finite 1e9 cap. Unlimited mode uses a finite 1e9 cap because Laya tweens require a finite timeScale. Movement/idle/death animations are excluded; no RPC, cooldown, damage or coordinate is modified.'};
+    note:'Scales only the client getActionTween timeScale argument. The player own attack/skill actions stay native to avoid snapping, while pet/fuwa/ride companion attack/skill poses use the same finite 1e9 cap. Unlimited mode uses a finite 1e9 cap because Laya tweens require a finite timeScale. Movement/idle/death animations are excluded; no RPC, cooldown, damage or coordinate is modified. The cast-gap governor is off by default so tween bursts never slow cadence; opt in with configure({governor:true}).'};
 }
 function stopVisual(reason='stopped'){
   visual.enabled=false;releaseVisualHook();

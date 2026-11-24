@@ -179,13 +179,21 @@ test('per-module visual hooks defer to the single global owner', () => {
   assert.match(source, /normalizeVisualFactor\(value\)/);
 });
 
-test('tween governor widens the shared ask gap under pressure and restores it', () => {
+test('tween governor stays off by default and only throttles when opted in', () => {
   const fixture = installFixture();
   initialize();
   const visual = fixture.w.KVPV_COMBAT_VISUAL;
-  assert.equal(visual.status().governor.enabled, true);
+  assert.equal(visual.status().governor.enabled, false, 'high tween rate must not slow the default cast cadence');
   assert.equal(visual.status().governor.currentGapMs, 10);
+  assert.equal(visual.status().factor, 1000000000, 'unlimited visual speed is untouched');
 
+  for (let i = 0; i < 8; i++) fixture.avatar.getActionTween('combat_fx', true, 1);
+  visual.sampleGovernor(Date.now() + 100);
+  for (let i = 0; i < 8; i++) fixture.avatar.getActionTween('combat_fx', true, 1);
+  visual.sampleGovernor(Date.now() + 200);
+  assert.equal(fixture.w.KVPV_ASK_GAP_MS, 10, 'pressure alone must not widen the gap');
+
+  visual.configure({ governor: true });
   for (let i = 0; i < 8; i++) fixture.avatar.getActionTween('combat_fx', true, 1);
   visual.sampleGovernor(Date.now() + 100);
   for (let i = 0; i < 8; i++) fixture.avatar.getActionTween('combat_fx', true, 1);

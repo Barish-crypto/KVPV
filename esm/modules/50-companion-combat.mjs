@@ -84,7 +84,7 @@ export function initialize(){
 
   try{old?.stop?.();}catch(e){__getKVPV4()?.diagnostics?.record?.(e);}
   const actor=String(W.__KVPV_OWN_ACTOR_ID??''),allowed=new Set();
-  const tempo={scanMs:6,readyWindowMs:40,boostFactor:0.5};
+  const tempo={scanMs:3,readyWindowMs:24,boostFactor:0.35,castsPerPoll:2};
 
 
   const S={enabled:true,timer:null,timerMs:tempo.scanMs,role:null,ride:null,mansion:null,mansionAttempts:0,dispatching:false,reason:'starting',lastError:'',
@@ -252,7 +252,7 @@ __esmLocal14=setMansion;
     if(inRoad()){dispatchRoad(role,target);return;}
     const p=settings();
     const companionOrder=[['pet',2,S.sources.pet!==false],['fuwa',9,S.sources.fuwa!==false],['ride',7,S.sources.ride!==false&&p.rideFollow!==false],['mansion',12,p.mansionFollow===true]];
-    S.dispatching=true;try{for(const [key,type,on] of companionOrder){if(!on)continue;try{follow(key,type,role,target);}catch(e){if(!blockOnStackError(e)){S.lastError=String(e?.message??e);S.reason='error';}}if(S.stackBlocked)break;}}finally{S.dispatching=false;}
+    S.dispatching=true;try{for(const [key,type,on] of companionOrder){if(!on)continue;try{followBurst(key,type,role,target);}catch(e){if(!blockOnStackError(e)){S.lastError=String(e?.message??e);S.reason='error';}}if(S.stackBlocked)break;}}finally{S.dispatching=false;}
 
   }catch(e){if(!blockOnStackError(e)){S.lastError=String(e?.message??e);S.reason='error';}}}
 __esmLocal15=onPlayerCast;
@@ -273,8 +273,7 @@ __esmLocal15=onPlayerCast;
       for(const [key,type,on] of companionOrder){
         if(!on)continue;
         try{
-          const before=S.attempts;follow(key,type,role,target);
-          if(S.attempts>before)S.nativeAutoAttempts++;
+          S.nativeAutoAttempts+=followBurst(key,type,role,target);
         }
         catch(e){if(!blockOnStackError(e)){S.lastError=String(e?.message??e);S.reason='error';}}
         if(S.stackBlocked)break;
@@ -284,7 +283,7 @@ __esmLocal15=onPlayerCast;
 __esmLocal16=dispatchNativeCompanions;
 
   let lastRoadDispatch=-Infinity;
-  function dispatchRoad(role,target){if(W._Ba?._rJ?._O$?.ins?.isDead===true||S.dispatching||S.stackBlocked||Date.now()-lastRoadDispatch<1||!live(role)||Number(prop(role,'type'))!==4||!live(target)||Number(prop(target,'type'))!==1||component(role,'_Het')?.isValidTarget?.()!==true)return;lastRoadDispatch=Date.now();S.dispatching=true;try{const p=settings();for(const [key,type,on] of [['pet',2,true],['fuwa',9,true],['ride',7,p.rideFollow!==false],['mansion',12,p.mansionFollow===true]]){if(!on)continue;try{follow(key,type,role,target);}catch(e){if(!blockOnStackError(e)){S.lastError=String(e?.message??e);S.reason='error';}}if(S.stackBlocked)break;}}finally{S.dispatching=false;}}
+  function dispatchRoad(role,target){if(W._Ba?._rJ?._O$?.ins?.isDead===true||S.dispatching||S.stackBlocked||Date.now()-lastRoadDispatch<1||!live(role)||Number(prop(role,'type'))!==4||!live(target)||Number(prop(target,'type'))!==1||component(role,'_Het')?.isValidTarget?.()!==true)return;lastRoadDispatch=Date.now();S.dispatching=true;try{const p=settings();for(const [key,type,on] of [['pet',2,true],['fuwa',9,true],['ride',7,p.rideFollow!==false],['mansion',12,p.mansionFollow===true]]){if(!on)continue;try{followBurst(key,type,role,target);}catch(e){if(!blockOnStackError(e)){S.lastError=String(e?.message??e);S.reason='error';}}if(S.stackBlocked)break;}}finally{S.dispatching=false;}}
 __esmLocal17=dispatchRoad;
 
   function follow(key,type,role,target){
@@ -382,6 +381,24 @@ __esmLocal17=dispatchRoad;
   }
 __esmLocal18=follow;
 
+  // One claim can admit a short bounded burst. Native cooldown/animation and
+  // the selector still decide each individual cast, so a blocked follow ends
+  // the burst immediately instead of spinning.
+  function followBurst(key,type,role,target){
+    const configured=Math.max(1,Math.min(4,Math.floor(Number(tempo.castsPerPoll)||1)));
+    // Linh Thú basics already dominate the native lane; the bounded burst is
+    // for Tiên Kỹ Phúc Oa and Ngự Thú, where forced rows can be ready back to back.
+    const limit=(key==='fuwa'||key==='ride')?configured:1;
+    let casts=0;
+    for(let index=0;index<limit;index++){
+      const before=S.attempts;
+      follow(key,type,role,target);
+      if(S.attempts<=before)break;
+      casts++;
+      if(S.stackBlocked)break;
+    }
+    return casts;
+  }
 
   function unbind(){S.role?.off?.(1039,S,onPlayerCast);S.role=null;setRide(null);setMansion(null);}
 __esmLocal19=unbind;
@@ -421,6 +438,7 @@ __esmLocal20=sync;
     if(config.farSupport!==undefined){if(typeof config.farSupport!=='boolean')throw Error('Combat companion farSupport must be boolean');S.farSupport=config.farSupport;}
     if(config.tempo!==undefined){const t=config.tempo;if(!t||typeof t!=='object'||Array.isArray(t))throw Error('Combat companion tempo must be an object');
       for(const key of ['scanMs','readyWindowMs'])if(t[key]!==undefined&&(!Number.isSafeInteger(t[key])||t[key]<1||t[key]>200))throw Error('Combat companion tempo.'+key+' must be 1..200');
+      if(t.castsPerPoll!==undefined&&(!Number.isSafeInteger(t.castsPerPoll)||t.castsPerPoll<1||t.castsPerPoll>4))throw Error('Combat companion tempo.castsPerPoll must be 1..4');
       if(t.boostFactor!==undefined&&(typeof t.boostFactor!=='number'||!Number.isFinite(t.boostFactor)||t.boostFactor<0.25||t.boostFactor>1))throw Error('Combat companion tempo.boostFactor must be 0.25..1');
       Object.assign(tempo,t);if(!S.stackBlocked)scheduleScan(nextScanInterval());}
     return status();}

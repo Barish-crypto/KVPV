@@ -51,16 +51,18 @@ test('companion fallback scan tightens near native skill readiness', () => {
     initialize();
     const combat = window.KVPV_COMPANION_COMBAT;
     assert.ok(combat.status().pollIntervalMs >= 1);
-    assert.ok(combat.status().pollIntervalMs <= 6);
-    assert.deepEqual(combat.status().tempo, { scanMs: 6, readyWindowMs: 40, boostFactor: 0.5 });
+    assert.ok(combat.status().pollIntervalMs <= 3);
+    assert.deepEqual(combat.status().tempo, { scanMs: 3, readyWindowMs: 24, boostFactor: 0.35, castsPerPoll: 2 });
 
     selector._rtt = [[8001, Date.now() + 100]];
     intervals[0].callback();
-    assert.equal(combat.status().pollIntervalMs, 6);
+    assert.equal(combat.status().pollIntervalMs, 3);
 
-    const tuned = combat.configure({ tempo: { scanMs: 4, readyWindowMs: 60, boostFactor: 0.4 } });
-    assert.deepEqual(tuned.tempo, { scanMs: 4, readyWindowMs: 60, boostFactor: 0.4 });
+    const tuned = combat.configure({ tempo: { scanMs: 4, readyWindowMs: 60, boostFactor: 0.4, castsPerPoll: 3 } });
+    assert.deepEqual(tuned.tempo, { scanMs: 4, readyWindowMs: 60, boostFactor: 0.4, castsPerPoll: 3 });
     assert.throws(() => combat.configure({ tempo: { scanMs: 0 } }), /tempo.scanMs/);
+    assert.throws(() => combat.configure({ tempo: { castsPerPoll: 0 } }), /tempo.castsPerPoll/);
+    assert.throws(() => combat.configure({ tempo: { castsPerPoll: 5 } }), /tempo.castsPerPoll/);
     combat.stop();
   } finally {
     for (const [key, descriptor] of previous) {
@@ -84,8 +86,10 @@ test('companion source flags and global verified target scope are exposed', () =
   assert.ok(source.includes("coverage:'global_verified_monster_target'"));
   assert.ok(source.includes('if(!owned()||!(scope()||globalScope(role))||!live(role)'), 'the final pre-cast gate must accept a global verified target when standing outside far scope');
   assert.ok(!source.includes('if(!owned()||!scope()||!live(role)'), 'no bare far-scope gate may remain before companion cast');
-  assert.ok(source.includes('const tempo={scanMs:6,readyWindowMs:40,boostFactor:0.5}'), 'companion tempo must default to fast native-readiness polling');
+  assert.ok(source.includes('const tempo={scanMs:3,readyWindowMs:24,boostFactor:0.35,castsPerPoll:2}'), 'companion tempo must default to fast bounded-burst polling');
   assert.ok(source.includes('S.farSupportSkips++'), 'far-support casts must be counted when native range is bypassed');
+  assert.ok(source.includes('function followBurst(key,type,role,target)'), 'companion dispatch must use a bounded burst');
+  assert.ok(source.includes("const limit=(key==='fuwa'||key==='ride')?configured:1"), 'burst must stay limited to Tiên Kỹ Phúc Oa and Ngự Thú');
   assert.ok(source.includes('farSupport:S.farSupport!==false'), 'far-support policy must be visible in status');
   assert.ok(source.includes('function isStackError(e)'), 'native RangeError must be isolated');
   assert.ok(source.includes("S.reason='native_stack_guard'"), 'stack guard must expose a readable reason');
@@ -255,6 +259,7 @@ test('Phúc Oa rotates Tiên Kỹ skills with forced cooldown under onlyCommon',
   try {
     initialize();
     const combat = window.KVPV_COMPANION_COMBAT;
+    combat.configure({ tempo: { castsPerPoll: 1 } });
     combat.sync(false);
     assert.equal(fuwaCombat.lastSkill, 5611, 'first cast starts the rotation at 5611');
     combat.sync(false);
@@ -272,6 +277,15 @@ test('Phúc Oa rotates Tiên Kỹ skills with forced cooldown under onlyCommon',
     assert.equal(status.phucOaCursor, 0, 'cursor wraps back to the first skill');
     assert.equal(status.phucOaForceCooldown, true, 'client cooldown rows are forced ready');
     assert.equal(status.contexts.find(entry => entry.kind === 'fuwa').onlyCommon, true);
+
+    combat.configure({ tempo: { castsPerPoll: 2 } });
+    combat.sync(false);
+    assert.equal(casts, 6, 'one claim admits two forced ready casts');
+    assert.equal(fuwaCombat.lastSkill, 5612, 'the burst advances the rotation twice');
+    assert.equal(combat.status().perCompanion.fuwa, 6);
+    assert.equal(combat.status().nativeAutoAttempts, 6, 'both burst casts count as native auto attempts');
+    assert.equal(combat.status().phucOaCursor, 2);
+    assert.equal(selector.onlyCommon, true, 'onlyCommon must survive the burst');
     const source = readFileSync(new URL('../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
     assert.ok(source.includes('selector.onlyCommon=false;onlyCommonRestore=true'), 'onlyCommon must be released for the native selection');
     assert.ok(source.includes('if(onlyCommonRestore!==null&&selector){try{selector.onlyCommon=true;}'), 'native onlyCommon must be restored after the cast');
@@ -350,6 +364,7 @@ test('Ngự Thú rotation forces 7701..7712 and 5420..5422', () => {
   try {
     initialize();
     const combat = window.KVPV_COMPANION_COMBAT;
+    combat.configure({ tempo: { castsPerPoll: 1 } });
     const expected = [7701, 7702, 7703, 7704, 7705, 7706, 7707, 7708, 7709, 7710, 7711, 7712, 5420, 5421, 5422];
     for (const [index, id] of expected.entries()) {
       combat.sync(false);
