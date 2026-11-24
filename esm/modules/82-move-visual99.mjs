@@ -34,8 +34,8 @@ export function initialize(){
 (__captureESMFunction((__esmLocal0=(()=>{'use strict';
 const W=window,old=__getKVPV0();old?.stop?.('reload');
 const actor=String(W.__KVPV_OWN_ACTOR_ID??'');
-const VISUAL_FACTOR=9999;
-const S={enabled:true,timer:null,hook:null,applied:0,reason:'waiting_avatar',error:'',lastAction:null,observed:[],matched:0};
+let visualFactor=9999;
+const S={enabled:true,timer:null,hook:null,applied:0,reason:'waiting_avatar',error:'',lastAction:null,observed:[],matched:0,excludedState:false};
 const owned=__captureESMFunction((__esmLocal1=(()=>!!actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
 const excluded=__captureESMFunction((__esmLocal2=(()=>{
  const e=__getKVPV1()?.status?.();
@@ -53,8 +53,9 @@ __esmLocal3=release;
 const movement=__captureESMFunction((__esmLocal4=(a=>typeof a==='string'&&/(?:run|walk|move|ride|mount|zou|pao|奔跑|跑步|行走|移动)/i.test(a)&&!/(?:attack|skill|hit|hurt|die|idle|cast)/i.test(a))),"movement");
 function tick(){
  try{
+  S.excludedState=excluded();
   if(!S.enabled||!owned()){release();S.reason='actor_or_disabled';return;}
-  if(excluded()){release();S.reason='excluded_tranh_ba_tu_phuong';return;}
+  if(S.excludedState){release();S.reason='excluded_tranh_ba_tu_phuong';return;}
   const role=W._C?._Ba?.instance?.getRole?.(Number(actor));
   const combat=role?.getComponent?.(W._d?._Yct?._Het);
   const avatar=role?.property?.get?.('avatar')??combat?._Qrt;
@@ -64,12 +65,13 @@ function tick(){
   const original=avatar.getActionTween,descriptor=Object.getOwnPropertyDescriptor(avatar,'getActionTween');
   if(descriptor&&descriptor.configurable===false){S.reason='native_visual_nonconfigurable';return;}
   const wrapper=__captureESMFunction((__esmLocal6=(function(...args){
-   if(S.enabled&&owned()&&!excluded()){
+   if(!S.enabled||S.excludedState)return original.apply(this,args);
+   if(owned()){
     const name=String(args[0]??'');if(name&&!S.observed.includes(name)){S.observed.push(name);if(S.observed.length>24)S.observed.shift();}
    }
-   if(S.enabled&&owned()&&!excluded()&&movement(args[0])){
+   if(owned()&&!S.excludedState&&movement(args[0])){
     const speed=Number(args[2]??1);
-    if(Number.isFinite(speed)&&speed>0){args[2]=Math.min(9999,speed*VISUAL_FACTOR);S.applied++;S.matched++;S.lastAction=args[0];}
+    if(Number.isFinite(speed)&&speed>0){args[2]=Math.min(visualFactor,speed*visualFactor);S.applied++;S.matched++;S.lastAction=args[0];}
    }
    return original.apply(this,args);
   })),"wrapper");
@@ -82,10 +84,11 @@ __esmLocal5=tick;
 function stop(reason='stopped'){S.enabled=false;release();const clear=__getKVPV2()?.timers?.clearInterval??W.clearInterval;if(S.timer!=null&&typeof clear==='function')clear(S.timer);S.timer=null;S.reason=reason;}
 __esmLocal7=stop;
 
-function status(){return {enabled:S.enabled,actorMatch:!!owned(),excluded:excluded(),pollMs:1000,visualFactor:VISUAL_FACTOR,hookActive:!!S.hook,applied:S.applied,observedActions:S.observed.slice(),matched:S.matched,lastAction:S.lastAction,reason:S.reason,error:S.error,visualOnly:true,nativeMovementPreserved:true};}
+function configure(config={}){if(!config||typeof config!=='object')throw Error('Move visual config must be an object');if(config.factor!==undefined){const n=Number(config.factor);if(!Number.isFinite(n)||n<1||n>9999)throw Error('Move visual factor must be 1..9999');visualFactor=n;}return status();}
+function status(){return {enabled:S.enabled,actorMatch:!!owned(),excluded:excluded(),pollMs:1000,visualFactor,hookActive:!!S.hook,applied:S.applied,observedActions:S.observed.slice(),matched:S.matched,lastAction:S.lastAction,reason:S.reason,error:S.error,visualOnly:true,nativeMovementPreserved:true};}
 __esmLocal8=status;
 
-W.KVPV_MOVE_VISUAL99=Object.freeze({tick,stop,status});
+W.KVPV_MOVE_VISUAL99=Object.freeze({tick,stop,status,configure});
 const schedule=__getKVPV2()?.timers?.setInterval??W.setInterval;
 if(typeof W.setInterval==='function'&&typeof schedule==='function')S.timer=schedule(tick,1000);
 tick();

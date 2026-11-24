@@ -57,6 +57,9 @@ test('idle hook re-arm timers use the one-second floor', () => {
   assert.match(moveVisual, /schedule\(tick,1000\)/);
   assert.match(moveVisual, /pollMs:1000/);
   assert.ok(!moveVisual.includes('schedule(tick,1)'), 'movement visual must not poll every 1 ms');
+  assert.match(moveVisual, /S\.excludedState=excluded\(\)/, 'move visual wrapper must cache excluded state');
+  assert.match(moveVisual, /configure\(config/);
+
 
   const combatVisual = read('esm/modules/00-skill-async-observer.mjs');
   assert.match(combatVisual, /syncVisualHook\(\);sampleVisualGovernor\(\);\},100\)/);
