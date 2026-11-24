@@ -99,6 +99,10 @@ export function initialize(){
   // Separate from the cast budget: moving a companion is a native path request,
   // not a skill send. Keep it sparse so it cannot restart pathfinding every scan.
   const approach={enabled:true,distance:240,castDistance:90,stopDistance:30,minGapMs:700};
+  // Native Dinh Thự only shows its avatar while a skill is playing. Re-assert
+  // visibility every scan when the native context still exists. This is visual
+  // only: no fake context, no target/cooldown/RPC/server change.
+  const mansionVisual={enabled:true,checks:0,restored:0,lastReason:'not_checked'};
 
 
   const S={enabled:true,timer:null,timerMs:tempo.scanMs,role:null,ride:null,mansion:null,mansionAttempts:0,dispatching:false,reason:'starting',lastError:'',
@@ -110,6 +114,20 @@ export function initialize(){
   const prop=__captureESMFunction((__esmLocal1=((r,k)=>r?.property?.get?.(k))),"prop"),types=__captureESMFunction((__esmLocal2=(()=>W._d?._Yct)),"types");
 
   const component=__captureESMFunction((__esmLocal3=((r,k)=>types()?.[k]?r?.getComponent?.(types()[k]):null)),"component");
+
+  function mansionAvatar(context){return prop(context,'avatar')??component(context,'_Het')?._Qrt??null;}
+  function keepMansionVisible(context){
+    if(mansionVisual.enabled!==true){mansionVisual.lastReason='visual_disabled';return false;}
+    if(!context){mansionVisual.lastReason='no_context';return false;}
+    mansionVisual.checks++;
+    const avatar=mansionAvatar(context);
+    if(!avatar){mansionVisual.lastReason='no_avatar';return false;}
+    if(typeof avatar.visible==='boolean'&&avatar.visible===false){
+      avatar.visible=true;mansionVisual.restored++;mansionVisual.lastReason='visible_restored';return true;
+    }
+    mansionVisual.lastReason=typeof avatar.visible==='boolean'?'visible':'visibility_unavailable';
+    return false;
+  }
 
   const identity=__captureESMFunction((__esmLocal4=(r=>String(r?.id??prop(r,'id')??''))),"identity");
 
@@ -550,7 +568,7 @@ __esmLocal19=unbind;
 
     if(role!==S.role){unbind();S.role=role;role?.on?.(1039,S,onPlayerCast);}
 
-    setRide(prop(role,'rideContext')??null);setMansion(prop(role,'mansionContext')??null);
+    setRide(prop(role,'rideContext')??null);const mansionContext=prop(role,'mansionContext')??null;setMansion(mansionContext);keepMansionVisible(mansionContext);
     if(inRoad()&&owned()&&W._Ba?._rJ?._O$?.ins?.isDead!==true)dispatchRoad(role,component(role,'_Het')?.target);
     else if(!withStatus&&(scope()||globalScope(role))&&owned())dispatchNativeCompanions(role,component(role,'_Het')?.target);
 
@@ -567,6 +585,7 @@ __esmLocal20=sync;
 
 
   function configure(config={}){if(!config||typeof config!=='object'||Array.isArray(config))throw Error('Combat companion config must be an object');for(const key of ['pet','fuwa','ride','cloak','mansion'])if(config[key]!==undefined){if(typeof config[key]!=='boolean')throw Error('Combat companion '+key+' must be boolean');S.sources[key]=config[key];}
+    if(config.mansionVisual!==undefined){if(typeof config.mansionVisual!=='boolean')throw Error('Combat companion mansionVisual must be boolean');mansionVisual.enabled=config.mansionVisual;}
     if(config.farSupport!==undefined){if(typeof config.farSupport!=='boolean')throw Error('Combat companion farSupport must be boolean');S.farSupport=config.farSupport;}
     if(config.approach!==undefined){const a=config.approach;if(!a||typeof a!=='object'||Array.isArray(a))throw Error('Combat companion approach must be an object');
       const next={...approach,...a};
@@ -595,7 +614,7 @@ __esmLocal20=sync;
     return status();}
   function status(){const combat=component(S.ride,'_Het'),selector=component(S.ride,'_Eet');return {
 
-    sources:{...S.sources},coverage:'global_verified_monster_target',farSupport:S.farSupport!==false,farSupportAllMaps:S.farSupport!==false,farSupportScopes:[...FAR_SUPPORT_SCOPES],farRingMapsMandatory:true,currentFarRing:farRingScope(),farSupportSkips:S.farSupportSkips,lastFarSupport:S.lastFarSupport,approach:{...approach,farRingHold:true},farRingHoldTargets:['player','ride','pet','fuwa'],approachMoves:{...S.approachMoves},approachReason:{...S.approachReason},lastApproach:S.lastApproach,nativeStackGuard:S.stackBlocked,mansionAttempts:S.mansionAttempts,rideFollow:settings().rideFollow!==false,rideForced:S.sources.ride!==false,mansionFollow:settings().mansionFollow===true,mansionForced:S.sources.mansion!==false,mansionPresent:!!S.mansion,mansionNativeRangeGate:S.farSupport!==true,enabled:S.enabled,mode:'pet_fuwa_ride_mansion_native_basic_and_skills',reason:S.reason,lastError:S.lastError,tempo:{...tempo},scanMs:tempo.scanMs,pollIntervalMs:S.timerMs,clientSkillCooldownMs:null,nativeAutoAttempts:S.nativeAutoAttempts,perCompanion:{...S.perCompanion},lastCompanion:S.lastCompanion,continuous:S.continuous,companionTurn:S.companionTurn,companionCursor:S.companionCursor,castRate:{...rate,lanes:{...rate.lanes},laneCounts:{...rate.laneCounts}},parallelLanes:true,nativeCooldownGate:S.continuous!==true,phucOaCursor:S.phucOaCursor,phucOaForceCooldown:PHUCOA_FORCE_COOLDOWN,thanThuCursor:S.thanThuCursor,rideSkillCursor:S.thanThuCursor,rideSkillOrder:[...RIDE_SKILL_ORDER],mountBasicSkillIds:[...MOUNT_BASIC_SKILL_ORDER],mountIllusionSkillIds:[...MOUNT_ILLUSION_SKILL_ORDER],rideForceCooldown:RIDE_FORCE_COOLDOWN,
+    sources:{...S.sources},coverage:'global_verified_monster_target',farSupport:S.farSupport!==false,farSupportAllMaps:S.farSupport!==false,farSupportScopes:[...FAR_SUPPORT_SCOPES],farRingMapsMandatory:true,currentFarRing:farRingScope(),farSupportSkips:S.farSupportSkips,lastFarSupport:S.lastFarSupport,approach:{...approach,farRingHold:true},farRingHoldTargets:['player','ride','pet','fuwa'],approachMoves:{...S.approachMoves},approachReason:{...S.approachReason},lastApproach:S.lastApproach,nativeStackGuard:S.stackBlocked,mansionAttempts:S.mansionAttempts,rideFollow:settings().rideFollow!==false,rideForced:S.sources.ride!==false,mansionFollow:settings().mansionFollow===true,mansionForced:S.sources.mansion!==false,mansionPresent:!!S.mansion,mansionVisual:{...mansionVisual},mansionNativeRangeGate:S.farSupport!==true,enabled:S.enabled,mode:'pet_fuwa_ride_mansion_native_basic_and_skills',reason:S.reason,lastError:S.lastError,tempo:{...tempo},scanMs:tempo.scanMs,pollIntervalMs:S.timerMs,clientSkillCooldownMs:null,nativeAutoAttempts:S.nativeAutoAttempts,perCompanion:{...S.perCompanion},lastCompanion:S.lastCompanion,continuous:S.continuous,companionTurn:S.companionTurn,companionCursor:S.companionCursor,castRate:{...rate,lanes:{...rate.lanes},laneCounts:{...rate.laneCounts}},parallelLanes:true,nativeCooldownGate:S.continuous!==true,phucOaCursor:S.phucOaCursor,phucOaForceCooldown:PHUCOA_FORCE_COOLDOWN,thanThuCursor:S.thanThuCursor,rideSkillCursor:S.thanThuCursor,rideSkillOrder:[...RIDE_SKILL_ORDER],mountBasicSkillIds:[...MOUNT_BASIC_SKILL_ORDER],mountIllusionSkillIds:[...MOUNT_ILLUSION_SKILL_ORDER],rideForceCooldown:RIDE_FORCE_COOLDOWN,
 
     attempts:S.attempts,nativeCastSignals:S.nativeCastSignals,lastSkill:S.lastSkill,lastTarget:S.lastTarget,
 

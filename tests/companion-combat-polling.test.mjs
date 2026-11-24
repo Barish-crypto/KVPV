@@ -101,6 +101,9 @@ test('companion source flags and global verified target scope are exposed', () =
   assert.ok(source.includes("if(farRingScope()){S.approachReason[key]='far_ring_hold_distance';return false;}"), 'pet/fuwa must hold range on far-ring maps');
   assert.ok(source.includes("farRingHoldTargets:['player','ride','pet','fuwa']"), 'whole fighting group must be marked as holding range');
   assert.ok(source.includes("contexts:['pet','fuwa','ride','mansion']"), 'mansion context must be visible');
+  assert.ok(source.includes('function keepMansionVisible(context)'), 'mansion avatar needs a visual keep-alive');
+  assert.ok(source.includes('mansionVisual:{...mansionVisual}'), 'mansion visual state must be visible in status');
+  assert.ok(source.includes('if(config.mansionVisual!==undefined)'), 'mansion visual keep-alive must be opt-out configurable');
   assert.ok(source.includes('function approachTarget(key,context,target)'), 'support companions need a separate approach path');
   assert.ok(source.includes('approachTarget(key,context,target)'), 'approach must run before native skill selection');
   assert.ok(source.includes("component(context,'_zet')"), 'approach must use the companion native mover');
@@ -1240,6 +1243,87 @@ test('ride lane has a bounded fast budget but keeps the animation gate', () => {
     assert.equal(casts.length, 2, 'ride per-second cap must stop the third cast');
     assert.equal(combat.status().castRate.laneCounts.ride, 2);
     assert.equal(combat.status().castRate.windowCount, 2);
+    combat.stop();
+  } finally {
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  }
+});
+
+test('mansion avatar stays visible between skill casts', () => {
+  const keys = ['window', 'KVPV_V1', 'KVPV_FAR_SCOPE', 'KVPV_COMPANION_COMBAT'];
+  const previous = new Map(keys.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  const target = {
+    property: { get: key => key === 'type' ? 1 : key === 'hp' ? [120, 120] : key === 'id' ? 'mob' : null }
+  };
+  const skillCfg = []; skillCfg[15] = 0;
+  const selector = {
+    _rtt: [[9001, Date.now() - 1]],
+    _wet: [],
+    _Tet: -1,
+    selectSkill: () => 9001,
+    property: { get: key => key === 'type' ? 12 : key === 'exterior' ? [0, 0, 0, 0, 0, 0] : null }
+  };
+  const avatar = { visible: false };
+  const mansionCombat = {
+    target: null,
+    _jh: null,
+    setTarget(value) { this.target = value; },
+    isValidTarget: () => true,
+    isValidRange: () => true,
+    isCooldown: () => true,
+    combat() { return true; }
+  };
+  const mansion = {
+    property: { get: key => key === 'type' ? 12 : key === 'id' ? 'mansion' : key === 'avatar' ? avatar : null },
+    getComponent: key => key === 'skill' ? selector : key === 'combat' ? mansionCombat : null,
+    on() {}, off() {}
+  };
+  const master = { target, isValidTarget: () => true, property: { get: () => null } };
+  const role = {
+    property: { get: key => key === 'type' ? 4 : key === 'mansionContext' ? mansion : key === 'id' ? 'player' : null },
+    getComponent: () => master,
+    on() {}, off() {}
+  };
+  const window = {
+    __KVPV_OWN_ACTOR_ID: '12345',
+    _Ba: {
+      _rJ: { _O$: { ins: { actorId: '12345', isDead: false } } },
+      _Jtt: { _ant: { ins: { getCfgById: () => skillCfg } } }
+    },
+    _C: { _Ba: { instance: { getRole: () => role } } },
+    _d: { _Yct: { _Eet: 'skill', _Het: 'combat' } },
+    _ft: { _po: { ins: { getCfgById: () => [] } } },
+    KVPV: { core: { scene: { combat: { claim: () => true } } } },
+    setInterval: () => ({}),
+    clearInterval() {}
+  };
+
+  Object.defineProperties(globalThis, {
+    window: { configurable: true, writable: true, value: window },
+    KVPV_V1: { configurable: true, writable: true, value: { scopeProfile: () => ({}), timers: {
+      setInterval: window.setInterval.bind(window), clearInterval: window.clearInterval.bind(window)
+    } } },
+    KVPV_FAR_SCOPE: { configurable: true, writable: true, value: { status: () => ({ inside: false, kind: 'OUTSIDE' }) } },
+    KVPV_COMPANION_COMBAT: { configurable: true, writable: true, value: null }
+  });
+
+  try {
+    initialize();
+    const combat = window.KVPV_COMPANION_COMBAT;
+    assert.equal(avatar.visible, true, 'mansion avatar must be re-shown during boot while its native context exists');
+    assert.equal(combat.status().mansionVisual.restored, 1);
+    assert.equal(combat.status().mansionVisual.lastReason, 'visible_restored');
+
+    assert.throws(() => combat.configure({ mansionVisual: 'yes' }), /mansionVisual must be boolean/);
+    const tuned = combat.configure({ mansionVisual: false });
+    assert.equal(tuned.mansionVisual.enabled, false);
+    avatar.visible = false;
+    combat.sync(false);
+    assert.equal(avatar.visible, false, 'visual keep-alive must be opt-out configurable');
+    assert.equal(combat.status().mansionVisual.lastReason, 'visual_disabled');
     combat.stop();
   } finally {
     for (const [key, descriptor] of previous) {
