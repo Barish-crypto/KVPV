@@ -765,6 +765,7 @@ export function initialize(){
   const effectiveScanMs=()=>Math.max(Number(CFG.scanMs)||1,askGap());
   function restartScanTimer(){const ms=effectiveScanMs();if(ST.timer!==null){(__getKVPV20()?.timers?.clearInterval??W.clearInterval)(ST.timer);}ST.scheduledScanMs=ms;const schedule=__getKVPV20()?.timers?.setInterval??W.setInterval;ST.timer=typeof schedule==='function'?schedule(tick,ms):null;return ms;}
   const STAGE_KIND='THIEN'+'_QUAN',TOWER_KIND='LINH'+'_LUNG',RUNE_KIND='PHU'+'_VAN';
+  const tqStandStill=__captureESMFunction((()=>__getKVPV4()?.status?.()?.kind===STAGE_KIND&&W.KVPV_MOVE_ATTACK?.standStill?.()===true),"tqStandStill");
   const tqDistanceOnly=__captureESMFunction((__esmLocal35=(()=>__getKVPV16()?.enabled===true&&__getKVPV4()?.status?.()?.kind===STAGE_KIND)),"tqDistanceOnly");
   const tqConfiguredGoal=__captureESMFunction((__esmLocal36=(()=>{const p=__getKVPV16(),d=Number(p?.distance);return p?.enabled===false&&__getKVPV4()?.status?.()?.kind===STAGE_KIND&&Number.isFinite(d)&&d>280&&d<=600?d:null;})),"tqConfiguredGoal");
   const stageOcc=__captureESMFunction((__esmLocal37=(()=>{const k=String(__getKVPV4()?.status?.()?.kind??'');if(k===TOWER_KIND||k===RUNE_KIND||k==='TRU_TIEN'){const t=role().c?.target;return __callKVPV1(t)?Number(prop(t,'occ')):null;}try{const lv=Number(W._Ba?._Co?._Mo?.ins?.curLv),c=W._ft?._h$?.ins?.getCfgByLv?.(lv);const n=c?Number(W._ft._h$.ins.occ(c,lv)):NaN;return Number.isSafeInteger(n)&&n>0?n:null;}catch(_){return null;}})),"stageOcc");
@@ -1471,6 +1472,7 @@ __esmLocal175=tqActiveExtraIds;
     moveTo310();return true;
   }
   function gapSkillRetreat(role,target,skillId){
+    if(tqStandStill())return false;
     if(!gapSkill(role,skillId)||!target)return false;
     const now=Date.now();
     gapRetreat.until=now+2500;gapRetreat.armed=now;gapRetreat.role=role;gapRetreat.target=target;gapRetreat.sawClose=false;
@@ -2001,7 +2003,7 @@ __esmLocal175=tqActiveExtraIds;
     // Far-ring Bosses: 8006 is a leap toward the target, so offering it would
     // trade the 310 standoff for a jump into one-shot range. Drop it from the
     // basic pool there. Re-enable with configure({farRingJump:true}).
-    if(farRingBoss()&&comboPolicy.farRingJump!==true&&orderedBasic.includes(8006)){
+    if(farRingBoss()&&(comboPolicy.farRingJump!==true||tqStandStill())&&orderedBasic.includes(8006)){
       orderedBasic=orderedBasic.filter(id=>Number(id)!==8006);
       ST.farRingJumpSkips++;
     }
@@ -2316,7 +2318,12 @@ __esmLocal213=unbind;
 
   
 
-  function atPosition(r){if(__getKVPV4()?.status?.()?.kind==='TRU_TIEN')return r.c?.target?.isValidRange?.()===true;const d=radius(r.a,r.c?.target),goal=targetDistance();return goal!==null&&outside(d)&&Math.abs(d-goal)<=CFG.tolerance+(ST.mode==='SCAN'&&ST.arrivalSnap?1:0)&&(ST.mode!=='STRICT'||d<=goal+0.2);}
+  function atPosition(r){const kind=__getKVPV4()?.status?.()?.kind;
+    // Thiên Quan stand-still fights use the native range check instead of
+    // walking back to the ring: no controller may issue a moveTo there.
+    if(kind==='TRU_TIEN'||tqStandStill())
+      return r.c?.target?.isValidRange?.()===true;
+    const d=radius(r.a,r.c?.target),goal=targetDistance();return goal!==null&&outside(d)&&Math.abs(d-goal)<=CFG.tolerance+(ST.mode==='SCAN'&&ST.arrivalSnap?1:0)&&(ST.mode!=='STRICT'||d<=goal+0.2);}
 __esmLocal214=atPosition;
 
 
@@ -3225,6 +3232,15 @@ __esmLocal266=bind;
 
       }
 
+      if(tqStandStill()){
+        // User policy: Thiên Quan never walks. If the native client says the
+        // target is out of range, wait for the Boss to return instead of
+        // issuing a moveTo that would fight the stand-still gate.
+        if(ST.positioning&&ST.moveGoal){ST.ownMove=true;try{r.m.stop?.();}finally{ST.ownMove=false;}}
+        ST.positioning=false;ST.moveGoal=null;ST.positionSample=null;ST.positionRetries=0;
+        ST.positionOffset=0;ST.positionCommands=0;ST.positionPause=null;ST.lastReason='standing_still';
+        return;
+      }
       ST.positioning=true;
       // Active orbit owns movement; a second native moveTo here would fight it.
       // Keep casting alive while the orbit drives: native combat() never checks

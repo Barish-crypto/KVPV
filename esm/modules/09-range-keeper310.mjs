@@ -95,6 +95,9 @@ function guardApproach(mover,role,target){
    W._Ba?._rJ?._O$?.ins?.isDead!==true&&
    !(rec?.running===true&&rec.phase!=='FIGHT')&&
    a&&b&&Number.isFinite(Number(x))&&Number.isFinite(Number(y));
+  if(safe&&scope?.kind==='THIEN'+'_QUAN'&&W.KVPV_MOVE_ATTACK?.standStill?.()===true){
+   blockedApproaches++;S.reason='stand_still_scope';return;
+  }
   if(safe){const d=Math.hypot(a.x-b.x,a.y-b.y),hold=holdDistance(scope,target,d),next=Math.hypot(Number(x)-b.x,Number(y)-b.y);
    // Orbit-owned waypoints are a deliberate standoff path; never block them.
    if(W.KVPV_MOVE_ATTACK?.owning?.()===true)return native.apply(this,[x,y,...rest]);
@@ -135,6 +138,9 @@ function tick(){
  if(W.KVPV_MOVE_ATTACK?.status?.()?.owner!==true)W.KVPV_MOVE_ATTACK?.owner?.(true,hold);
  if(W.KVPV_MOVE_ATTACK?.orbitActive?.()===true){releaseHook();stopOwnPath();S.reason='move_attack_orbit_owner';return;}
  guardApproach(mover,role,target);
+ if(scope?.kind==='THIEN'+'_QUAN'&&W.KVPV_MOVE_ATTACK?.standStill?.()===true){
+  stopOwnPath();S.reason='stand_still_scope';withdrawDispatch();return;
+ }
  if(ownPath&&(ownPath.mover!==mover||ownPath.target!==target))stopOwnPath();
  const hp=role?.property?.get?.('hp');
  if(Array.isArray(hp)&&Number(hp[1])>0)S.hpPct=Number(hp[0])*100/Number(hp[1]);

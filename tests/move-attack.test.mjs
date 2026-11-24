@@ -420,7 +420,7 @@ test('the jump skill is off by default and still gated at a far-ring boss', () =
   assert.match(source, /farRingJump:false/);
   assert.match(source, /let orderedBasic=typeof options\?\.rankBasic/);
   assert.match(source, /if\(comboPolicy\.jumpInBasic!==true&&!farRingBoss\(\)&&orderedBasic\.includes\(8006\)\)\{/);
-  assert.match(source, /if\(farRingBoss\(\)&&comboPolicy\.farRingJump!==true&&orderedBasic\.includes\(8006\)\)\{/);
+  assert.match(source, /if\(farRingBoss\(\)&&\(comboPolicy\.farRingJump!==true\|\|tqStandStill\(\)\)&&orderedBasic\.includes\(8006\)\)\{/);
   assert.match(source, /orderedBasic=orderedBasic\.filter\(id=>Number\(id\)!==8006\)/);
   assert.match(source, /Combo jumpInBasic must be a boolean/);
   assert.match(source, /Combo farRingJump must be a boolean/);
@@ -432,10 +432,12 @@ test('the jump skill is off by default and still gated at a far-ring boss', () =
   assert.ok(askAt > filterAt, 'the pool is filtered before the ask loop consumes it');
 });
 
-test('far ring sweeps behind the boss only after repeated server dodges', () => {
+test('far ring sweeps behind the boss only after repeated server dodges (except Thiên Quan)', () => {
   const { w } = installGlobals();
   const f = addBossFixture(w, 310);
-  w.KVPV_FAR_SCOPE = { status: () => ({ kind: 'THIEN_QUAN' }) };
+  // Thiên Quan now stands still by explicit user policy; Linh Lung keeps the
+  // server-dodge-driven back arc.
+  w.KVPV_FAR_SCOPE = { status: () => ({ kind: 'LINH_LUNG' }) };
   initialize();
   const policy = w.KVPV_MOVE_ATTACK;
   policy.configure({ resetSpots: true });
@@ -457,6 +459,37 @@ test('far ring sweeps behind the boss only after repeated server dodges', () => 
     assert.ok(Math.hypot(move.x - 310, move.y) > 302 && Math.hypot(move.x - 310, move.y) < 311);
     assert.ok(move.x <= 310.01, 'back arc never crosses the boss front');
   }
+});
+
+test('Thiên Quan never moves, even under dodge pressure or when dragged close', () => {
+  const { w } = installGlobals();
+  const f = addBossFixture(w, 200);
+  w.KVPV_FAR_SCOPE = { status: () => ({ kind: 'THIEN_QUAN' }) };
+  initialize();
+  const policy = w.KVPV_MOVE_ATTACK;
+  policy.stop();
+  policy.start();
+  policy.configure({ resetSpots: true });
+  policy.owner(true, 100);
+  for (let i = 0; i < 10; i++) {
+    policy.recordCast();
+    if (i < 3) policy.recordDodge();
+  }
+  policy.sync();
+  const status = policy.status();
+  assert.equal(status.standStillScope, true);
+  assert.equal(status.tqStandStill, true);
+  assert.equal(status.dodge.active, true, 'dodge pressure itself still reports honestly');
+  assert.equal(status.reason, 'standing_still');
+  assert.equal(f.moves.length, 0, 'no orbit, no back arc and no back-off moveTo');
+
+  const range = read('esm/modules/08-range-evidence.mjs');
+  assert.match(range, /kind===STAGE_KIND&&W\.KVPV_MOVE_ATTACK\?\.standStill\?\.\(\)===true/);
+  assert.match(range, /if\(tqStandStill\(\)\)\{[\s\S]{0,500}ST\.lastReason='standing_still'/);
+  assert.match(range, /if\(tqStandStill\(\)\)return false;/);
+  const keeper = read('esm/modules/09-range-keeper310.mjs');
+  assert.match(keeper, /scope\?\.kind==='THIEN'\+'_QUAN'&&W\.KVPV_MOVE_ATTACK\?\.standStill\?\.\(\)===true/);
+  assert.match(read('esm/modules/84-basic310-universal.mjs'), /W\.KVPV_MOVE_ATTACK\?\.standStill\?\.\(\)===true\)\{S\.reason='stand_still_scope';return;\}/);
 });
 
 test('all three far-ring bosses stand still on the 310 ring and back off if dragged close', () => {

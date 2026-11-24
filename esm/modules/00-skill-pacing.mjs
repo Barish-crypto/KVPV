@@ -85,7 +85,7 @@ window.KVPV_TH_POLICY=Object.freeze({allow:thAllow,record:thRecord,configure:thC
 // basic-first sweep fires. Only native moveTo/speed are used; no RPC/cooldown/
 // range/target/animation value is changed. This is a client path, server still
 // decides which attacks land.
-const ma={enabled:true,goal:310,tolerance:24,intervalMs:200,arcDeg:12,holds:0,castsWhileMoving:0,selfLease:true};
+const ma={enabled:true,goal:310,tolerance:24,intervalMs:200,arcDeg:12,holds:0,castsWhileMoving:0,selfLease:true,tqStandStill:true};
 const orbit={timer:null,moves:0,totalMoves:0,skipped:0,lastAt:0,lastPoint:null,reason:'waiting_game',dir:1,
   owner:false,ownerAt:0,ownerReason:'no_lease',owning:false,
   ticks:0,lastTickAt:0,errors:0,lastError:'',startedAt:0,castTimes:[],
@@ -134,6 +134,9 @@ function maStillScope(){
   const kind=String(window.KVPV_FAR_SCOPE?.status?.()?.kind??'');
   return stillScopes.includes(kind)?kind:'';
 }
+// Thiên Quan is the deliberately immobile scope: no orbit, no back-arc sweep
+// and no back-off waypoint. Combat uses the native range check instead.
+function maStandStillScope(){return ma.tqStandStill===true&&maStillScope()==='THIEN'+'_QUAN';}
 function maOwned(){return orbit.owner===true&&Date.now()-orbit.ownerAt<=MA_LEASE_MS;}
 function maOwner(ok,goal){
   orbit.owner=ok!==false;
@@ -389,6 +392,11 @@ function orbitTickUnsafe(){
   const distance=Math.hypot(ctx.a.x-ctx.b.x,ctx.a.y-ctx.b.y);
   const far=maFarScope();
   orbit.farScope=far;
+  if(maStandStillScope()){
+    spots.holding=false;orbit.stillScope='THIEN_QUAN';
+    if(typeof ctx.mover.stop==='function'){try{ctx.mover.stop();}catch(_){}}
+    return maSkip('still_scope','standing_still');
+  }
   // Hard standoff for the three far-ring Bosses. This must run even for the
   // stationary scopes: the range keeper yields whenever the orbit timer is
   // alive, so if the Boss drags us inside the cast band nobody else backs off
@@ -506,6 +514,8 @@ function maConfigure(config={}){
     throw Error('Move-attack arcDeg must be 1..45');
   if(config.selfLease!==undefined&&typeof config.selfLease!=='boolean')
     throw Error('Move-attack selfLease must be boolean');
+  if(config.tqStandStill!==undefined&&typeof config.tqStandStill!=='boolean')
+    throw Error('Move-attack tqStandStill must be boolean');
   if(config.stillScopes!==undefined){
     if(!Array.isArray(config.stillScopes))throw Error('Move-attack stillScopes must be an array');
     const next=[];
@@ -547,6 +557,7 @@ function maConfigure(config={}){
   if(config.intervalMs!==undefined)ma.intervalMs=config.intervalMs;
   if(config.arcDeg!==undefined)ma.arcDeg=Number(config.arcDeg);
   if(config.selfLease!==undefined)ma.selfLease=config.selfLease;
+  if(config.tqStandStill!==undefined)ma.tqStandStill=config.tqStandStill;
   orbit.stillPoint=null;orbit.stillSamples=0;
   if(wasActive)maStopOrbit('reconfigured');
   if(ma.enabled)maStartOrbit();else maStopOrbit('disabled');
@@ -646,14 +657,15 @@ function maStatus(){
     owner:maOwned(),ownerReason:orbit.ownerReason,owning:orbit.owning===true,leaseMs:MA_LEASE_MS,
     selfLease:ma.selfLease===true,selfLeases:orbit.selfLeases,pvpGuard:orbit.pvpGuard||'',
     farScope:maFarScope(),farRingMin:FAR_RING_MIN,dodge:maDodgePressure(),
-    stillScope:maStillScope(),stillScopes:[...stillScopes],
+    stillScope:maStillScope(),stillScopes:[...stillScopes],standStillScope:maStandStillScope(),tqStandStill:ma.tqStandStill===true,
     diagnosis:maDiagnosis(),
     spots:maSpotsStatus(),
     note:'Issues bounded native moveTo waypoints around the boss while the basic-first sweep fires. Native cooldown/range/target and client cast acceptance are unchanged; server still confirms hits.'};
 }
 window.KVPV_MOVE_ATTACK=Object.freeze({enabled:()=>ma.enabled,allow:maAllow,configure:maConfigure,
   status:maStatus,hold:maHold,cast:maCast,sync:orbitTick,start:maStartOrbit,stop:maStopOrbit,
-  owner:maOwner,owning:()=>orbit.owning===true,recordDamage:maRecordDamage,recordCast:maRecordCast,recordDodge:maRecordDodge,spots:maSpotsStatus,
+  owner:maOwner,owning:()=>orbit.owning===true,standStill:maStandStillScope,
+  recordDamage:maRecordDamage,recordCast:maRecordCast,recordDodge:maRecordDodge,spots:maSpotsStatus,
   orbitActive:()=>ma.enabled&&maOwned()&&orbit.timer!=null&&maStillScope()===''});
 maStartOrbit();
 

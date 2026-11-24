@@ -113,6 +113,8 @@ function tick(){try{
  const d=Math.hypot(a.x-b.x,a.y-b.y);S.distance=Math.round(d*100)/100;
  if(d<1){S.reason='overlap';return;}
  if(Math.abs(d-310)>5){
+  // Thiên Quan stand-still policy: never issue a recovery moveTo here.
+  if(W.KVPV_MOVE_ATTACK?.standStill?.()===true){S.reason='stand_still_scope';return;}
   // The active orbit owns the ring path; let it walk the character back in.
   if(W.KVPV_MOVE_ATTACK?.status?.()?.owner!==true)W.KVPV_MOVE_ATTACK?.owner?.(true,310);
   if(W.KVPV_MOVE_ATTACK?.orbitActive?.()!==true&&typeof mover?.moveTo==='function'&&Date.now()-S.lastMoveAt>=800&&mover.running?.()!==true){

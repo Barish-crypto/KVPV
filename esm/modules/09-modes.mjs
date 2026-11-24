@@ -131,6 +131,12 @@ __esmLocal4=releaseEntryMove;
 
       const tianQuanRing=scope?.kind==='THIEN'+'_QUAN'&&__getKVPV7()?.basicRangeProbeGoal?.()==null&&
         (tqNoHeal()||!hr?.running||hr.phase==='FIGHT');
+      const tianQuanStandStill=scope?.kind==='THIEN'+'_QUAN'&&W.KVPV_MOVE_ATTACK?.standStill?.()===true;
+      if(tianQuanStandStill&&scopedMode&&valid()&&scope?.inside&&
+         Array.isArray(hp)&&Number(hp[1])>0&&Number(hp[0])>0&&
+         __getKVPV2()?.eligible?.(target)){
+        log('TQ-STAND','blocked native movement');return;
+      }
       const closeLimit=expeditionBoss?entryGoal-2:Math.max(280,entryGoal-2);
       if(scopedMode&&valid()&&scope?.inside&&(tianQuanRing||expeditionBoss)&&
 
