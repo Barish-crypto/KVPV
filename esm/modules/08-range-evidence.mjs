@@ -2322,14 +2322,14 @@ __esmLocal213=unbind;
   
 
   function atPosition(r){const kind=__getKVPV4()?.status?.()?.kind;
-    // Thiên Quan must both sit on the 310 ring and pass the native range check.
-    // Being merely inside the native band is not enough: being dragged close
-    // must trigger a radial recovery, never a cast from the wrong distance.
+    // Main player casts from the established 310 band. The native
+    // isValidRange() check uses the player's own class band and can reject the
+    // ring even though combat() still publishes the cast for the server to
+    // confirm. Keep the ring distance as the authority; being dragged close
+    // still triggers radial recovery instead of a cast.
     if(tqStandStill()){
-      const goal=farRingGoal(),d=radius(r.a,r.c?.target);
-      const onRing=goal!==null&&Number.isFinite(d)&&Math.abs(d-goal)<=CFG.tolerance+(ST.mode==='SCAN'&&ST.arrivalSnap?1:0);
-      const native=typeof r.c?.target?.isValidRange==='function'?r.c.target.isValidRange()===true:true;
-      return onRing&&native;
+      const d=radius(r.a,r.c?.target),goal=targetDistance();
+      return goal!==null&&outside(d)&&Math.abs(d-goal)<=CFG.tolerance+(ST.mode==='SCAN'&&ST.arrivalSnap?1:0)&&(ST.mode!=='STRICT'||d<=goal+0.2);
     }
     if(kind==='TRU_TIEN')return r.c?.target?.isValidRange?.()===true;
     const d=radius(r.a,r.c?.target),goal=targetDistance();return goal!==null&&outside(d)&&Math.abs(d-goal)<=CFG.tolerance+(ST.mode==='SCAN'&&ST.arrivalSnap?1:0)&&(ST.mode!=='STRICT'||d<=goal+0.2);}
@@ -3242,9 +3242,10 @@ __esmLocal266=bind;
       }
 
       if(tqStandStill()){
-        const goal=farRingGoal();
-        const offRing=!Number.isFinite(d)||goal===null||Math.abs(d-goal)>CFG.tolerance;
-        if(!offRing){
+        const goal=targetDistance();
+        const tolerance=CFG.tolerance+(ST.mode==='SCAN'&&ST.arrivalSnap?1:0);
+        const castBand=goal!==null&&outside(d)&&Math.abs(d-goal)<=tolerance&&(ST.mode!=='STRICT'||d<=goal+0.2);
+        if(castBand){
           // On the ring: stop all paths and cast from the fixed 310 spot.
           if(ST.positioning&&ST.moveGoal){ST.ownMove=true;try{r.m.stop?.();}finally{ST.ownMove=false;}}
           ST.positioning=false;ST.moveGoal=null;ST.positionSample=null;ST.positionRetries=0;

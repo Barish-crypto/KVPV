@@ -493,7 +493,9 @@ test('Thiên Quan only radial-recovers to the 310 ring, never orbits', () => {
 
   const range = read('esm/modules/08-range-evidence.mjs');
   assert.match(range, /kind===STAGE_KIND&&W\.KVPV_MOVE_ATTACK\?\.standStill\?\.\(\)===true/);
-  assert.match(range, /if\(tqStandStill\(\)\)\{[\s\S]{0,300}const onRing=/);
+  assert.match(range, /if\(tqStandStill\(\)\)\{[\s\S]{0,300}const castBand=/);
+  assert.match(range, /if\(tqStandStill\(\)\)\{[\s\S]{0,400}return goal!==null&&outside\(d\)&&Math\.abs\(d-goal\)<=CFG\.tolerance/);
+  assert.ok(!/if\(tqStandStill\(\)\)\{[\s\S]{0,400}isValidRange\(\)/.test(range), 'main player must cast from the 310 band, not the native class range');
   assert.match(range, /if\(tqStandStill\(\)\)\{[\s\S]{0,800}ST\.lastReason='standing_still'/);
   assert.match(range, /W\.KVPV_MOVE_ATTACK\?\.beginRingRecovery\?\.\(\)/);
   assert.match(range, /ST\.lastReason='ring_recovery_to_310'/);
