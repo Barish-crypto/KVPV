@@ -214,7 +214,7 @@ __esmLocal5=guardEntryMove;
     const key=scope.current+'/'+scope.floor+'/'+id;
     // A native boss/HitRun controller may stop while the same monster stays
     // selected. Previous code treated this as completed forever and froze PvE.
-    // Re-arm only after a bounded delay, never every 75ms scheduler tick.
+    // Re-arm only after a bounded delay, never every map-watcher tick.
     const existing=__getKVPV3()?.status?.(false);
     if(towerAttempt===key&&existing?.running===true)return;
     if(towerAttempt===key&&Date.now()-lastTowerRetryAt<3000)return;
@@ -394,7 +394,7 @@ __esmLocal9=syncMap;
 
     const schedule=__getKVPV12()?.timers?.setInterval??W.setInterval;
 
-    if(mapTimer==null&&typeof schedule==='function')mapTimer=schedule(syncMap,75);
+    if(mapTimer==null&&typeof schedule==='function')mapTimer=schedule(syncMap,250);
 
   }
 __esmLocal10=watchMap;
