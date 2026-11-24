@@ -3430,6 +3430,7 @@ __esmLocal300=statusImpl;
   function start(mode='STRICT'){if(mode!=='STRICT'&&mode!=='SCAN')throw Error('Use STRICT or SCAN');
 
     if(String(W._Ba?._rJ?._O$?.ins?.actorId??'')!==actorId)throw Error('wrong actor');
+    W.KVPV_TH300_RUNNING=true;
 
     if(CFG.goal>600)throw Error('Boss danger range exceeds the bounded far-skill trial');
 
@@ -3463,7 +3464,7 @@ __esmLocal316=start;
 __esmLocal317=repairPolling;
 
 
-  function stop(reason='user'){localLogCleanup.enabled=false;const ownPositioning=ST.positioning&&ST.moveGoal,r=role();ST.running=false;ST.mode='OFF';if(ST.timer!=null){(__getKVPV20()?.timers?.clearInterval ?? W.clearInterval)(ST.timer);ST.timer=null;}
+  function stop(reason='user'){localLogCleanup.enabled=false;const ownPositioning=ST.positioning&&ST.moveGoal,r=role();W.KVPV_TH300_RUNNING=false;ST.running=false;ST.mode='OFF';if(ST.timer!=null){(__getKVPV20()?.timers?.clearInterval ?? W.clearInterval)(ST.timer);ST.timer=null;}
 
     restoreSpeedClips();
 

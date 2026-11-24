@@ -89,6 +89,10 @@ test('every canonical ask gate uses the shared gap, not a hardcoded 100ms', () =
   const outside = read('esm/modules/12-basic-outside.mjs');
   assert.match(outside, /castGap=__captureESMFunction\(\(__esmLocal12=\(\(\)=>\{const n=Number\(W\.KVPV_ASK_GAP_MS\?\?10\)/);
   assert.ok(outside.includes('Math.max(requested,castGap())'), 'outside poll must not outrun the ask gate');
+  assert.match(read('esm/modules/08-range-evidence.mjs'), /W\.KVPV_TH300_RUNNING=true/, 'TH300 must publish a cheap running flag');
+  assert.ok(read('esm/modules/84-basic310-universal.mjs').includes('KVPV_TH300_RUNNING'), '84 must yield without building status');
+  assert.ok(read('esm/modules/71-kiem-khieu-basic.mjs').includes('KVPV_TH300_RUNNING'), '71 must yield without building status');
+
   const autoTq = read('esm/modules/11-auto-tianquan.mjs');
   assert.match(autoTq, /setScanInterval\?\.\(1\)/);
   assert.match(autoTq, /setBasicAnimationSpeed\?\.\(99\)/);

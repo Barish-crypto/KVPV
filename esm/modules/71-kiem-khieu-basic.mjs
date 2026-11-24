@@ -215,6 +215,7 @@ function tick(){if(!S.enabled){detachAdaptiveTarget();return;}
     S.lastOwnerRecoveryAt=Date.now();
     __getKVPV2().stop('Kiem Khieu scene84: handoff player combat to native Tian Quan combo');
    }
+   if(W.KVPV_TH300_RUNNING===true){detachAdaptiveTarget();releaseGuard();restoreMove();S.reason='other_combat_owner';return;}
    const current=__getKVPV2()?.status?.(false)?.mode;
    if(current&&current!=='OFF'){detachAdaptiveTarget();releaseGuard();restoreMove();S.reason='other_combat_owner';return;}
   }
