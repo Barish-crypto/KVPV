@@ -40,7 +40,9 @@ export function initialize(){
 
 window.KVPV_ASK_GAP_MS=10;
 const FAR_RING_SCOPES=Object.freeze(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
-let stillScopes=[...FAR_RING_SCOPES];
+// Thiên Quan now uses the smooth far-ring arc orbit; only the other two tower
+// scopes stay still. The 310 back-off still applies to all three.
+let stillScopes=FAR_RING_SCOPES.filter(kind=>kind!==FAR_RING_SCOPES[0]);
 
 // Cross-map "basic first, Tuyet Hoc rarely" policy. Both a minimum basic
 // streak and a wall-clock gap must pass before an active skill is offered.

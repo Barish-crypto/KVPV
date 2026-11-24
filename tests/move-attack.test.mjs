@@ -344,7 +344,7 @@ test('far-ring bosses are never approached closer than the standoff', () => {
   // orbit cannot disagree.
   const source = read('esm/modules/08-range-evidence.mjs');
   assert.match(source, /FAR_RING_SCOPES=Object\.freeze\(\['THIEN'\+'_QUAN','LINH'\+'_LUNG','PHU'\+'_VAN'\]\)/);
-  assert.match(read('esm/modules/00-skill-pacing.mjs'), /let stillScopes=\[\.\.\.FAR_RING_SCOPES\]/);
+  assert.match(read('esm/modules/00-skill-pacing.mjs'), /let stillScopes=FAR_RING_SCOPES\.filter/);
   assert.match(source, /if\(farRingBoss\(\)\)return farRingGoal\(\)/);
   assert.match(source, /Math\.min\(Math\.max\(FAR_RING_GOAL,lo\),hi\)/);
 });
@@ -432,8 +432,26 @@ test('the jump skill is off by default and still gated at a far-ring boss', () =
   assert.ok(askAt > filterAt, 'the pool is filtered before the ask loop consumes it');
 });
 
-test('all three far-ring bosses stand still on the 310 ring instead of orbiting', () => {
-  for (const kind of ['THIEN_QUAN', 'LINH_LUNG', 'PHU_VAN']) {
+test('Linh Lung and Phu Van stand still while Tian Quan orbits on the 310 ring', () => {
+  // Tian Quan now uses the far-ring arc orbit by default.
+  {
+    const { w } = installGlobals();
+    const f = addBossFixture(w, 310);
+    w.KVPV_FAR_SCOPE = { status: () => ({ kind: 'THIEN_QUAN' }) };
+    initialize();
+    const policy = w.KVPV_MOVE_ATTACK;
+    policy.configure({ resetSpots: true });
+    policy.owner(true, 310);
+    policy.sync();
+    const status = policy.status();
+    assert.equal(status.stillScope, '');
+    assert.deepEqual(status.stillScopes, ['LINH_LUNG', 'PHU_VAN']);
+    assert.ok(f.moves.length >= 1, 'Tian Quan issues orbit waypoints by default');
+    assert.equal(status.goal, 310);
+    assert.equal(status.spots.farRingArc, true);
+    assert.equal(status.spots.target, -1, 'far-ring arc never uses a sector chord');
+  }
+  for (const kind of ['LINH_LUNG', 'PHU_VAN']) {
     const { w } = installGlobals();
     const f = addBossFixture(w, 310);
     w.KVPV_FAR_SCOPE = { status: () => ({ kind }) };
@@ -444,7 +462,7 @@ test('all three far-ring bosses stand still on the 310 ring instead of orbiting'
     policy.sync();
     const status = policy.status();
     assert.equal(status.stillScope, kind);
-    assert.deepEqual(status.stillScopes, ['THIEN_QUAN', 'LINH_LUNG', 'PHU_VAN']);
+    assert.deepEqual(status.stillScopes, ['LINH_LUNG', 'PHU_VAN']);
     assert.equal(status.reason, 'standing_still');
     assert.equal(policy.orbitActive(), false, 'controllers get their own movement back');
     assert.equal(f.moves.length, 0, `no waypoint is ever issued at ${kind}`);
