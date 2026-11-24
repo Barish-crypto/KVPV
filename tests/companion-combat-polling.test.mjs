@@ -114,7 +114,7 @@ test('companion source flags and global verified target scope are exposed', () =
   assert.ok(source.includes('function followBurst(key,type,role,target)'), 'companion dispatch must use a bounded burst');
   assert.ok(source.includes("const limit=(S.continuous||key==='fuwa'||key==='ride')?configured:1"), 'burst must include every companion in continuous mode');
   assert.ok(source.includes('function rateAllow(key,burst=false)'), 'continuous mode must use per-companion lanes under a global send budget');
-  assert.ok(source.includes('rideMaxPerSec:10,rideMinGapMs:15'), 'ride lane must have a bounded experimental budget');
+  assert.ok(source.includes('rideMaxPerSec:12,rideMinGapMs:10'), 'ride lane must have a bounded experimental budget');
   assert.ok(source.includes("if(lane==='ride'&&rideCap>0&&(Number(rate.laneCounts.ride)||0)>=rideCap)return false;"), 'ride boost must stay capped per second');
   assert.ok(source.includes('castRate:{...rate,lanes:{...rate.lanes},laneCounts:{...rate.laneCounts}}'), 'ride lane counts must be visible');
   assert.ok(source.includes('Object.prototype.hasOwnProperty.call(rate.lanes,key)'), 'a companion must not reuse another companion lane');

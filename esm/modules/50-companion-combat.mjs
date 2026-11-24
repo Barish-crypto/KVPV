@@ -95,7 +95,7 @@ export function initialize(){
   // exceeding this budget is what produced the disconnect. The per-second window
   // is shared, but minGapMs is per companion: one pet cast must not delay fuwa/ride.
   const rate={windowStart:0,windowCount:0,lastAt:0,maxPerSec:16,minGapMs:45,backoffMs:0,
-    rideMaxPerSec:10,rideMinGapMs:15,lanes:{pet:0,fuwa:0,ride:0,mansion:0,other:0},laneCounts:{pet:0,fuwa:0,ride:0,mansion:0,other:0}};
+    rideMaxPerSec:12,rideMinGapMs:10,lanes:{pet:0,fuwa:0,ride:0,mansion:0,other:0},laneCounts:{pet:0,fuwa:0,ride:0,mansion:0,other:0}};
   // Separate from the cast budget: moving a companion is a native path request,
   // not a skill send. Keep it sparse so it cannot restart pathfinding every scan.
   const approach={enabled:true,distance:240,castDistance:90,stopDistance:30,minGapMs:700};
