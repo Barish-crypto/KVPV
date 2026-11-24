@@ -89,8 +89,9 @@ export function initialize(){
   const tempo={scanMs:3,readyWindowMs:24,boostFactor:0.35,castsPerPoll:2};
   // Continuous mode removes the client cooldown from the selector, but replaces
   // it with a conservative global send budget. Server cooldown stays authoritative;
-  // exceeding this budget is what produced the disconnect.
-  const rate={windowStart:0,windowCount:0,lastAt:0,maxPerSec:16,minGapMs:45,backoffMs:0};
+  // exceeding this budget is what produced the disconnect. The per-second window
+  // is shared, but minGapMs is per companion: one pet cast must not delay fuwa/ride.
+  const rate={windowStart:0,windowCount:0,lastAt:0,maxPerSec:16,minGapMs:45,backoffMs:0,lanes:{pet:0,fuwa:0,ride:0,mansion:0,other:0}};
   // Separate from the cast budget: moving a companion is a native path request,
   // not a skill send. Keep it sparse so it cannot restart pathfinding every scan.
   const approach={enabled:true,distance:240,stopDistance:30,minGapMs:700};
@@ -218,13 +219,16 @@ export function initialize(){
     const id=Number(source[0]);
     return {id,row:[id,0,Number(source[2])||0]};
   }
-  function rateAllow(){
+  function rateAllow(key,burst=false){
     const now=Date.now();
     if(now-rate.windowStart>=1000){rate.windowStart=now;rate.windowCount=0;}
     if(rate.windowCount>=rate.maxPerSec)return false;
-    const jitter=rate.minGapMs>0?(S.attempts*7)%9:0;
-    if(now-rate.lastAt<rate.minGapMs+rate.backoffMs+jitter)return false;
-    rate.lastAt=now;rate.windowCount++;
+    if(!rate.lanes||typeof rate.lanes!=='object'||Array.isArray(rate.lanes))rate.lanes={pet:0,fuwa:0,ride:0,mansion:0,other:0};
+    const lane=Object.prototype.hasOwnProperty.call(rate.lanes,key)?key:'other';
+    const jitter=!burst&&rate.minGapMs>0?(S.attempts*7)%9:0;
+    const gap=(burst?0:rate.minGapMs)+rate.backoffMs+jitter;
+    if(now-(Number(rate.lanes[lane])||0)<gap)return false;
+    rate.lanes[lane]=now;rate.lastAt=now;rate.windowCount++;
     return true;
   }
   function rateObserve(result){
@@ -361,7 +365,7 @@ __esmLocal16=dispatchNativeCompanions;
   function dispatchRoad(role,target){if(W._Ba?._rJ?._O$?.ins?.isDead===true||S.dispatching||S.stackBlocked||Date.now()-lastRoadDispatch<1||!live(role)||Number(prop(role,'type'))!==4||!live(target)||Number(prop(target,'type'))!==1||component(role,'_Het')?.isValidTarget?.()!==true)return;lastRoadDispatch=Date.now();S.dispatching=true;try{const p=settings();for(const [key,type,on] of orderedCompanions(p,true)){if(!on)continue;try{followBurst(key,type,role,target);}catch(e){if(!blockOnStackError(e)){S.lastError=String(e?.message??e);S.reason='error';}}if(S.stackBlocked)break;}}finally{S.dispatching=false;}}
 __esmLocal17=dispatchRoad;
 
-  function follow(key,type,role,target){
+  function follow(key,type,role,target,burst=false){
     let selector=null,onlyCommonRestore=null,rttRestore=null,forcedPreview=false;
     try{
 
@@ -465,7 +469,7 @@ __esmLocal17=dispatchRoad;
     }else if(onlyCommonRestore===true){
       if(!PHUCOA_SKILL_IDS.has(selected)&&!RIDE_SKILL_IDS.has(selected)){S.reason='native_selection_changed';return;}
     }else if(selected!==preview.id){S.reason='native_selection_changed';return;}
-    if(S.continuous&&!rateAllow()){S.reason='safe_rate_wait';return;}
+    if(S.continuous&&!rateAllow(key,burst)){S.reason='safe_rate_wait';return;}
     let castResult;
     try{if(typeof combat?.combat==='function')castResult=combat.combat(selected,0,targetKind);}
     catch(e){if(blockOnStackError(e))return;throw e;}
@@ -492,7 +496,7 @@ __esmLocal18=follow;
     let casts=0;
     for(let index=0;index<limit;index++){
       const before=S.attempts;
-      follow(key,type,role,target);
+      follow(key,type,role,target,index>0);
       if(S.attempts<=before)break;
       casts++;
       if(S.stackBlocked)break;
@@ -558,7 +562,7 @@ __esmLocal20=sync;
     return status();}
   function status(){const combat=component(S.ride,'_Het'),selector=component(S.ride,'_Eet');return {
 
-    sources:{...S.sources},coverage:'global_verified_monster_target',farSupport:S.farSupport!==false,farSupportSkips:S.farSupportSkips,lastFarSupport:S.lastFarSupport,approach:{...approach},approachMoves:{...S.approachMoves},approachReason:{...S.approachReason},lastApproach:S.lastApproach,nativeStackGuard:S.stackBlocked,mansionAttempts:S.mansionAttempts,rideFollow:settings().rideFollow!==false,mansionFollow:settings().mansionFollow===true,mansionPresent:!!S.mansion,mansionNativeRangeGate:true,enabled:S.enabled,mode:'pet_fuwa_ride_mansion_native_basic_and_skills',reason:S.reason,lastError:S.lastError,tempo:{...tempo},scanMs:tempo.scanMs,pollIntervalMs:S.timerMs,clientSkillCooldownMs:null,nativeAutoAttempts:S.nativeAutoAttempts,perCompanion:{...S.perCompanion},lastCompanion:S.lastCompanion,continuous:S.continuous,companionTurn:S.companionTurn,companionCursor:S.companionCursor,castRate:{...rate},nativeCooldownGate:S.continuous!==true,phucOaCursor:S.phucOaCursor,phucOaForceCooldown:PHUCOA_FORCE_COOLDOWN,thanThuCursor:S.thanThuCursor,rideSkillCursor:S.thanThuCursor,rideSkillOrder:[...RIDE_SKILL_ORDER],mountBasicSkillIds:[...MOUNT_BASIC_SKILL_ORDER],mountIllusionSkillIds:[...MOUNT_ILLUSION_SKILL_ORDER],rideForceCooldown:RIDE_FORCE_COOLDOWN,
+    sources:{...S.sources},coverage:'global_verified_monster_target',farSupport:S.farSupport!==false,farSupportSkips:S.farSupportSkips,lastFarSupport:S.lastFarSupport,approach:{...approach},approachMoves:{...S.approachMoves},approachReason:{...S.approachReason},lastApproach:S.lastApproach,nativeStackGuard:S.stackBlocked,mansionAttempts:S.mansionAttempts,rideFollow:settings().rideFollow!==false,mansionFollow:settings().mansionFollow===true,mansionPresent:!!S.mansion,mansionNativeRangeGate:true,enabled:S.enabled,mode:'pet_fuwa_ride_mansion_native_basic_and_skills',reason:S.reason,lastError:S.lastError,tempo:{...tempo},scanMs:tempo.scanMs,pollIntervalMs:S.timerMs,clientSkillCooldownMs:null,nativeAutoAttempts:S.nativeAutoAttempts,perCompanion:{...S.perCompanion},lastCompanion:S.lastCompanion,continuous:S.continuous,companionTurn:S.companionTurn,companionCursor:S.companionCursor,castRate:{...rate,lanes:{...rate.lanes}},parallelLanes:true,nativeCooldownGate:S.continuous!==true,phucOaCursor:S.phucOaCursor,phucOaForceCooldown:PHUCOA_FORCE_COOLDOWN,thanThuCursor:S.thanThuCursor,rideSkillCursor:S.thanThuCursor,rideSkillOrder:[...RIDE_SKILL_ORDER],mountBasicSkillIds:[...MOUNT_BASIC_SKILL_ORDER],mountIllusionSkillIds:[...MOUNT_ILLUSION_SKILL_ORDER],rideForceCooldown:RIDE_FORCE_COOLDOWN,
 
     attempts:S.attempts,nativeCastSignals:S.nativeCastSignals,lastSkill:S.lastSkill,lastTarget:S.lastTarget,
 

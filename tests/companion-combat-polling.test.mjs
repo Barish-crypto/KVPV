@@ -98,7 +98,10 @@ test('companion source flags and global verified target scope are exposed', () =
   assert.ok(!source.includes('speed='), 'approach must not change movement speed');
   assert.ok(source.includes('function followBurst(key,type,role,target)'), 'companion dispatch must use a bounded burst');
   assert.ok(source.includes("const limit=(S.continuous||key==='fuwa'||key==='ride')?configured:1"), 'burst must include every companion in continuous mode');
-  assert.ok(source.includes('function rateAllow()'), 'continuous mode must use a global send budget');
+  assert.ok(source.includes('function rateAllow(key,burst=false)'), 'continuous mode must use per-companion lanes under a global send budget');
+  assert.ok(source.includes('Object.prototype.hasOwnProperty.call(rate.lanes,key)'), 'a companion must not reuse another companion lane');
+  assert.ok(source.includes('follow(key,type,role,target,index>0)'), 'a burst must stay on the same lane without consuming another companion gap');
+  assert.ok(source.includes('parallelLanes:true'), 'status must expose parallel lane mode');
   assert.ok(source.includes("S.reason='safe_rate_wait'"), 'rate-limited casts must expose a readable reason');
   assert.ok(source.includes('rateObserve(castResult)'), 'native false results must feed back into backoff');
   assert.ok(source.includes('farSupport:S.farSupport!==false'), 'far-support policy must be visible in status');
@@ -828,6 +831,110 @@ test('Linh Thú and Phúc Oa move toward a verified boss with the companion nati
       key === 'position' ? { x: 500, y: 0 } : null;
     combat.sync(false);
     assert.equal(moves.pet.length + moves.fuwa.length, beforeInvalid, 'dead target must never trigger companion movement');
+    combat.stop();
+  } finally {
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  }
+});
+
+test('companions cast in parallel lanes inside one sync under the global budget', () => {
+  const keys = ['window', 'KVPV_V1', 'KVPV_FAR_SCOPE', 'KVPV_COMPANION_COMBAT'];
+  const previous = new Map(keys.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  const casts = { pet: [], fuwa: [], ride: [] };
+  const target = {
+    property: { get: key => key === 'type' ? 1 : key === 'hp' ? [120, 120] : key === 'id' ? 'mob' : null }
+  };
+  const skillCfg = []; skillCfg[15] = 0;
+  function makeSelector() {
+    return {
+      _rtt: [[8001, Date.now() + 60_000]],
+      _wet: [],
+      _Tet: -1,
+      selectSkill() {
+        for (const row of this._rtt) if (Number(row?.[1]) < Date.now()) return Number(row[0]);
+        return -1;
+      },
+      property: { get: key => key === 'type' ? 7 : key === 'exterior' ? [0, 0, 0, 0, 0, 0] : null }
+    };
+  }
+  function makeContext(kind, type) {
+    return {
+      property: { get: key => key === 'type' ? type : key === 'id' ? kind : null },
+      getComponent: key => key === 'skill' ? makeSelector() : key === 'combat' ? {
+        target: null,
+        _jh: null,
+        setTarget(value) { this.target = value; },
+        isValidTarget: () => true,
+        isValidRange: () => true,
+        isCooldown: () => true,
+        combat(id) { casts[kind].push(id); return true; }
+      } : null,
+      on() {}, off() {}
+    };
+  }
+  const pet = makeContext('pet', 2);
+  const fuwa = makeContext('fuwa', 9);
+  const ride = makeContext('ride', 7);
+  const master = { target, isValidTarget: () => true, property: { get: () => null } };
+  const role = {
+    property: { get: key =>
+      key === 'type' ? 4 : key === 'petContext' ? pet : key === 'fuwaContext' ? fuwa :
+        key === 'rideContext' ? ride : key === 'id' ? 'player' : null },
+    getComponent: () => master,
+    on() {}, off() {}
+  };
+  const window = {
+    __KVPV_OWN_ACTOR_ID: '12345',
+    _Ba: {
+      _rJ: { _O$: { ins: { actorId: '12345', isDead: false } } },
+      _Jtt: { _ant: { ins: { getCfgById: () => skillCfg } } }
+    },
+    _C: { _Ba: { instance: { getRole: () => role } } },
+    _d: { _Yct: { _Eet: 'skill', _Het: 'combat' } },
+    _ft: { _po: { ins: { getCfgById: () => [] } } },
+    KVPV: { core: { scene: { combat: { claim: () => true } } } },
+    setInterval: () => ({}),
+    clearInterval() {}
+  };
+
+  Object.defineProperties(globalThis, {
+    window: { configurable: true, writable: true, value: window },
+    KVPV_V1: { configurable: true, writable: true, value: { scopeProfile: () => ({}), timers: {
+      setInterval: window.setInterval.bind(window), clearInterval: window.clearInterval.bind(window)
+    } } },
+    KVPV_FAR_SCOPE: { configurable: true, writable: true, value: { status: () => ({ inside: false, kind: 'OUTSIDE' }) } },
+    KVPV_COMPANION_COMBAT: { configurable: true, writable: true, value: null }
+  });
+
+  try {
+    initialize();
+    const combat = window.KVPV_COMPANION_COMBAT;
+    const tuned = combat.configure({
+      tempo: { castsPerPoll: 1 },
+      rate: { minGapMs: 45, maxPerSec: 60 }
+    });
+    assert.equal(tuned.parallelLanes, true);
+    combat.sync(false);
+    assert.equal(casts.pet.length, 1, 'Linh Thú must cast in the first sync');
+    assert.equal(casts.fuwa.length, 1, 'Phúc Oa must not wait for the pet 45ms lane gap');
+    assert.equal(casts.ride.length, 1, 'Ngự Thú must not wait for Phúc Oa either');
+    const status = combat.status();
+    assert.equal(status.perCompanion.pet, 1);
+    assert.equal(status.perCompanion.fuwa, 1);
+    assert.equal(status.perCompanion.ride, 1);
+    assert.equal(status.castRate.windowCount, 3, 'one global window must still count all three casts');
+    for (const kind of ['pet', 'fuwa', 'ride']) {
+      assert.ok(status.castRate.lanes[kind] > 0, `${kind} must own a separate rate lane`);
+    }
+
+    const totalAfterParallel = casts.pet.length + casts.fuwa.length + casts.ride.length;
+    combat.configure({ rate: { minGapMs: 0, maxPerSec: 1 } });
+    combat.sync(false);
+    const totalAfterCap = casts.pet.length + casts.fuwa.length + casts.ride.length;
+    assert.equal(totalAfterCap, totalAfterParallel + 1, 'global maxPerSec must still cap simultaneous lanes');
     combat.stop();
   } finally {
     for (const [key, descriptor] of previous) {
