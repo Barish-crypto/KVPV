@@ -57,6 +57,8 @@ test('TH300 sweep and combo status report the 10ms ask gap with a 10ms scan', ()
   const w = installGlobals();
   initPacing();
   initRange();
+  assert.equal(typeof w.KVPV_TH300?.start, 'function', 'TH300 API must install after initialize');
+  assert.equal(typeof w.KVPV_TH300?.status, 'function', 'TH300 status must install after initialize');
   assert.equal(w.KVPV_COMBO_POLICY.status().askGapMs, 10);
   const source = read('esm/modules/08-range-evidence.mjs');
   assert.match(source, /scanMs:1,/);

@@ -3657,6 +3657,7 @@ __esmLocal376=setTianQuanCosmic;
   function setTianQuanIdleFill(enabled=true){
     tqIdleFill.enabled=enabled===true;
     return {enabled:tqIdleFill.enabled,minRepeatMs:tqIdleFill.minRepeatMs,
+      maxPendingPerTH:tqIdleFill.maxPendingPerTH,scope:STAGE_KIND,nativeOnly:true};
   }
 __esmLocal377=setTianQuanIdleFill;
 
@@ -3706,7 +3707,7 @@ __esmLocal386=setTianQuanTuyetHoc;
   W.KVPV_TH300=api;
 
   console?.info?.(TAG,'READY/OFF. START: KVPV_MODE.start("BOSS_TH300_SCAN") then KVPV_MODE.start("BOSS_TH300")');
-}
+
 })),""))();
 
 
