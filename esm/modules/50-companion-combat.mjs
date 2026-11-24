@@ -88,6 +88,7 @@ export function initialize(){
 
 
   const S={enabled:true,timer:null,timerMs:tempo.scanMs,role:null,ride:null,mansion:null,mansionAttempts:0,dispatching:false,reason:'starting',lastError:'',
+    farSupport:true,farSupportSkips:0,lastFarSupport:false,
 
     attempts:carry?.actor===actor?Number(carry.attempts)||0:0,nativeCastSignals:carry?.actor===actor?Number(carry.nativeCastSignals)||0:0,lastSkill:null,lastTarget:null,nativeAutoAttempts:0,perCompanion:{pet:0,fuwa:0,ride:0},lastCompanion:null,
     sources:{pet:true,fuwa:true,ride:true,cloak:true},stackBlocked:W.__KVPV_COMPANION_STACK_BLOCKED===true};
@@ -269,7 +270,16 @@ __esmLocal17=dispatchRoad;
 
       if(combat.target!==destination||combat.isValidTarget?.(targetKind)!==true){S.reason='native_target_rejected';return;}
 
-      if(typeof combat.isValidRange==='function'&&combat.isValidRange()!==true){S.reason='native_companion_range';return;}
+      // Phúc Oa / Linh Thú are support attackers: on a verified monster target
+      // outside the supported dungeons the native client range is often the
+      // player's 250-unit cast band, not the companion's. SelectSkill, target
+      // validity, cooldown and the server still decide whether the hit lands.
+      const farSupport=key!=='ride'&&key!=='mansion'&&S.farSupport!==false&&!inRoad()&&globalScope(role);
+      if(typeof combat.isValidRange==='function'&&combat.isValidRange()!==true){
+        if(!farSupport){S.reason='native_companion_range';return;}
+        S.farSupportSkips++;
+      }
+      S.lastFarSupport=farSupport;
 
     if(!owned()||!(scope()||globalScope(role))||!live(role)||!live(target)||identity(component(role,'_Het')?.target)!==identity(target)){
       S.reason='combat_context_changed';return;
@@ -325,6 +335,7 @@ __esmLocal20=sync;
 
 
   function configure(config={}){if(!config||typeof config!=='object'||Array.isArray(config))throw Error('Combat companion config must be an object');for(const key of ['pet','fuwa','ride','cloak'])if(config[key]!==undefined){if(typeof config[key]!=='boolean')throw Error('Combat companion '+key+' must be boolean');S.sources[key]=config[key];}
+    if(config.farSupport!==undefined){if(typeof config.farSupport!=='boolean')throw Error('Combat companion farSupport must be boolean');S.farSupport=config.farSupport;}
     if(config.tempo!==undefined){const t=config.tempo;if(!t||typeof t!=='object'||Array.isArray(t))throw Error('Combat companion tempo must be an object');
       for(const key of ['scanMs','readyWindowMs'])if(t[key]!==undefined&&(!Number.isSafeInteger(t[key])||t[key]<1||t[key]>200))throw Error('Combat companion tempo.'+key+' must be 1..200');
       if(t.boostFactor!==undefined&&(typeof t.boostFactor!=='number'||!Number.isFinite(t.boostFactor)||t.boostFactor<0.25||t.boostFactor>1))throw Error('Combat companion tempo.boostFactor must be 0.25..1');
@@ -332,7 +343,7 @@ __esmLocal20=sync;
     return status();}
   function status(){const combat=component(S.ride,'_Het'),selector=component(S.ride,'_Eet');return {
 
-    sources:{...S.sources},coverage:'global_verified_monster_target',nativeStackGuard:S.stackBlocked,mansionAttempts:S.mansionAttempts,rideFollow:settings().rideFollow!==false,mansionFollow:settings().mansionFollow===true,mansionPresent:!!S.mansion,mansionNativeRangeGate:true,enabled:S.enabled,mode:'pet_fuwa_ride_mansion_native_basic_and_skills',reason:S.reason,lastError:S.lastError,tempo:{...tempo},scanMs:tempo.scanMs,pollIntervalMs:S.timerMs,clientSkillCooldownMs:null,nativeAutoAttempts:S.nativeAutoAttempts,perCompanion:{...S.perCompanion},lastCompanion:S.lastCompanion,
+    sources:{...S.sources},coverage:'global_verified_monster_target',farSupport:S.farSupport!==false,farSupportSkips:S.farSupportSkips,lastFarSupport:S.lastFarSupport,nativeStackGuard:S.stackBlocked,mansionAttempts:S.mansionAttempts,rideFollow:settings().rideFollow!==false,mansionFollow:settings().mansionFollow===true,mansionPresent:!!S.mansion,mansionNativeRangeGate:true,enabled:S.enabled,mode:'pet_fuwa_ride_mansion_native_basic_and_skills',reason:S.reason,lastError:S.lastError,tempo:{...tempo},scanMs:tempo.scanMs,pollIntervalMs:S.timerMs,clientSkillCooldownMs:null,nativeAutoAttempts:S.nativeAutoAttempts,perCompanion:{...S.perCompanion},lastCompanion:S.lastCompanion,
 
     attempts:S.attempts,nativeCastSignals:S.nativeCastSignals,lastSkill:S.lastSkill,lastTarget:S.lastTarget,
 

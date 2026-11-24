@@ -85,6 +85,8 @@ test('companion source flags and global verified target scope are exposed', () =
   assert.ok(source.includes('if(!owned()||!(scope()||globalScope(role))||!live(role)'), 'the final pre-cast gate must accept a global verified target when standing outside far scope');
   assert.ok(!source.includes('if(!owned()||!scope()||!live(role)'), 'no bare far-scope gate may remain before companion cast');
   assert.ok(source.includes('const tempo={scanMs:6,readyWindowMs:40,boostFactor:0.5}'), 'companion tempo must default to fast native-readiness polling');
+  assert.ok(source.includes('S.farSupportSkips++'), 'far-support casts must be counted when native range is bypassed');
+  assert.ok(source.includes('farSupport:S.farSupport!==false'), 'far-support policy must be visible in status');
   assert.ok(source.includes('function isStackError(e)'), 'native RangeError must be isolated');
   assert.ok(source.includes("S.reason='native_stack_guard'"), 'stack guard must expose a readable reason');
 
@@ -167,6 +169,92 @@ test('companions cast at long range on a verified monster target outside far sco
     const attemptsAfterGuard = combat.status().attempts;
     combat.sync(false);
     assert.equal(combat.status().attempts, attemptsAfterGuard, 'blocked companion must not retry after stack overflow');
+    combat.stop();
+  } finally {
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  }
+});
+
+test('Phúc Oa and Linh Thú keep support casts when the native client says out of range', () => {
+  const keys = ['window', 'KVPV_V1', 'KVPV_FAR_SCOPE', 'KVPV_COMPANION_COMBAT'];
+  const previous = new Map(keys.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  let casts = 0;
+  const target = {
+    property: { get: key => key === 'type' ? 1 : key === 'hp' ? [120, 120] : key === 'id' ? 'mob' : null }
+  };
+  const skillCfg = []; skillCfg[15] = 1;
+  const selector = {
+    _rtt: [[8001, Date.now() - 1]],
+    _wet: [],
+    _Tet: -1,
+    selectSkill: () => 8001,
+    property: { get: key => key === 'type' ? 2 : key === 'exterior' ? [0, 0, 0, 0, 0, 0] : null }
+  };
+  const petCombat = {
+    target: null,
+    setTarget(value) { this.target = value; },
+    isValidTarget: () => true,
+    isValidRange: () => false,
+    isCooldown: () => false,
+    combat() { casts++; }
+  };
+  const pet = {
+    property: { get: key => key === 'type' ? 2 : key === 'id' ? 'pet' : null },
+    getComponent: type => type === 'skill' ? selector : type === 'combat' ? petCombat : null,
+    on() {}, off() {}
+  };
+  const master = {
+    target,
+    isValidTarget: () => true,
+    property: { get: () => null }
+  };
+  const role = {
+    property: { get: key => key === 'type' ? 4 : key === 'petContext' ? pet : key === 'fuwaContext' ? pet : key === 'id' ? 'player' : null },
+    getComponent: () => master,
+    on() {}, off() {}
+  };
+  const window = {
+    __KVPV_OWN_ACTOR_ID: '12345',
+    _Ba: {
+      _rJ: { _O$: { ins: { actorId: '12345', isDead: false } } },
+      _Jtt: { _ant: { ins: { getCfgById: () => skillCfg } } }
+    },
+    _C: { _Ba: { instance: { getRole: () => role } } },
+    _d: { _Yct: { _Eet: 'skill', _Het: 'combat' } },
+    _ft: { _po: { ins: { getCfgById: () => [] } } },
+    KVPV: { core: { scene: { combat: { claim: () => true } } } },
+    setInterval: () => ({}),
+    clearInterval() {}
+  };
+
+  Object.defineProperties(globalThis, {
+    window: { configurable: true, writable: true, value: window },
+    KVPV_V1: { configurable: true, writable: true, value: { scopeProfile: () => ({}), timers: {
+      setInterval: window.setInterval.bind(window),
+      clearInterval: window.clearInterval.bind(window)
+    } } },
+    KVPV_FAR_SCOPE: { configurable: true, writable: true, value: { status: () => ({ inside: false, kind: 'OUTSIDE' }) } },
+    KVPV_COMPANION_COMBAT: { configurable: true, writable: true, value: null }
+  });
+
+  try {
+    initialize();
+    const combat = window.KVPV_COMPANION_COMBAT;
+    assert.equal(combat.status().farSupport, true);
+    combat.sync(false);
+    assert.equal(casts, 1, 'verified monster target must receive support fire at the 310 ring');
+    assert.equal(combat.status().farSupportSkips, 1);
+    assert.equal(combat.status().lastFarSupport, true);
+
+    assert.throws(() => combat.configure({ farSupport: 'no' }), /farSupport must be boolean/);
+    combat.configure({ farSupport: false });
+    selector._rtt = [[8001, Date.now() - 1]];
+    combat.sync(false);
+    assert.equal(casts, 1, 'opt-out restores the native range gate');
+    assert.equal(combat.status().farSupportSkips, 1, 'blocked cast must not be counted as far support');
     combat.stop();
   } finally {
     for (const [key, descriptor] of previous) {
