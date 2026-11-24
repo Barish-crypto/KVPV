@@ -166,6 +166,8 @@ __esmLocal5=guardEntryMove;
 
   function syncTowerBoss(){
 
+    const scope=__getKVPV2()?.status?.();
+    if(!['LINH'+'_LUNG','PHU'+'_VAN','TRU_TIEN'].includes(scope?.kind))return;
 
     if(!valid()||W._Ba?._rJ?._O$?.ins?.isDead===true)return;
 
@@ -242,6 +244,8 @@ __esmLocal7=syncTowerBoss;
 
   function syncTianQuanBoss(){
 
+    const scope=__getKVPV2()?.status?.();
+    if(scope?.kind!=='THIEN'+'_QUAN'||scope.inside!==true)return;
 
     if(!valid()||W._Ba?._rJ?._O$?.ins?.isDead===true)return;
 

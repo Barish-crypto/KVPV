@@ -5000,6 +5000,7 @@ import {call_KVPV_BASIC10_release as __function40_3} from "./modules/12-basic-ou
 import {call_KVPV_BASIC10_sync as __function40_4} from "./modules/12-basic-outside.mjs";
 import {call_KVPV_BASIC10_setSkillPriority as __function40_5} from "./modules/12-basic-outside.mjs";
 import {call_KVPV_BASIC10_isForceActive as __function40_6} from "./modules/12-basic-outside.mjs";
+import {local_setSkillPriority_68 as __function40_75} from "./modules/12-basic-outside.mjs";
 import {local_anonymous_4_1_0 as __function40_7} from "./modules/12-basic-outside.mjs";
 import {local_pveBasic_1 as __function40_8} from "./modules/12-basic-outside.mjs";
 import {local_basic_2 as __function40_9} from "./modules/12-basic-outside.mjs";
@@ -12367,6 +12368,7 @@ export {__function40_3 as m40_call_KVPV_BASIC10_release};
 export {__function40_4 as m40_call_KVPV_BASIC10_sync};
 export {__function40_5 as m40_call_KVPV_BASIC10_setSkillPriority};
 export {__function40_6 as m40_call_KVPV_BASIC10_isForceActive};
+export {__function40_75 as m40_local_setSkillPriority_68};
 export {__function40_7 as m40_local_anonymous_4_1_0};
 export {__function40_8 as m40_local_pveBasic_1};
 export {__function40_9 as m40_local_basic_2};
