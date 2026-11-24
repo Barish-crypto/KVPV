@@ -59,7 +59,10 @@ test('TH300 sweep and combo status report the 10ms ask gap with a 10ms scan', ()
   initRange();
   assert.equal(w.KVPV_COMBO_POLICY.status().askGapMs, 10);
   const source = read('esm/modules/08-range-evidence.mjs');
-  assert.match(source, /scanMs:10,/);
+  assert.match(source, /scanMs:1,/);
+  assert.match(source, /basicAnimationSpeed:99/);
+  assert.match(source, /const mixed=\{enabled:true/);
+  assert.match(source, /tqFive\?\.setTuyetHoc\?\.\(true\)/);
   assert.match(source, /const askGap=\(\)=>\{const n=Number\(W\.KVPV_ASK_GAP_MS\?\?10\)/);
   assert.match(source, /<askGap\(\)/);
   assert.doesNotMatch(source, /KVPV_PLAYER_ASK_AT\?\?-Infinity\)<100/);
