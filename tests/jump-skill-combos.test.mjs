@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {SKILL_CATALOG_ACTIVE_IDS,SKILL_CATALOG_BASIC_IDS,SKILL_CATALOG_PROC_CHILD_IDS,
-  SKILL_CATALOG_PHUCOA_IMMORTAL_IDS} from '../esm/data/skill-catalog.generated.mjs';
+  SKILL_CATALOG_META,SKILL_CATALOG_PHUCOA_IMMORTAL_IDS,SKILL_CATALOG_THAN_THU_IDS} from '../esm/data/skill-catalog.generated.mjs';
 import {SKILL_CATALOG_API} from '../esm/data/skill-catalog-api.mjs';
 
 const read = relative => readFileSync(new URL(`../${relative}`, import.meta.url), 'utf8');
@@ -134,4 +134,22 @@ test('Thánh Trang proc telemetry is captured in the runtime', () => {
   assert.ok(!/combat\.combat\((?:3022|3032)/.test(engine + keeper), 'no controller may directly cast a proc row');
   assert.ok(sweep.includes('function holyProcTagObserve'), 'status polling must be a safe distance heartbeat');
   assert.ok(sweep.includes("holyTagState.reason='waiting_distance_sample'"), 'an active tag must not report a vague approach state before sampling');
+});
+
+test('Thần Thú skills stay in the active roster with their own catalog family', () => {
+  const expected=[7701,7702,7703,7704,7705,7706,7707,7708,7709,7710,7711,7712];
+  assert.deepEqual(SKILL_CATALOG_THAN_THU_IDS, expected);
+  assert.equal(SKILL_CATALOG_META.thanThuCount, expected.length);
+  assert.deepEqual(SKILL_CATALOG_API.thanThuIds, expected);
+
+  for (const id of expected) {
+    assert.equal(SKILL_CATALOG_API.isThanThu(id), true, `${id} must be known as Thần Thú`);
+    assert.equal(SKILL_CATALOG_API.isPhucOa(id), false, `${id} must not be tagged Phúc Oa`);
+  }
+  for (const id of [7701, 7702, 7703, 7708]) {
+    assert.equal(SKILL_CATALOG_API.isActive(id), true, `${id} must remain in the active skill roster`);
+  }
+  for (const id of [7704, 7705, 7706, 7707, 7709, 7710, 7711, 7712]) {
+    assert.equal(SKILL_CATALOG_API.isActive(id), false, `${id} is passive/support, not a manual active`);
+  }
 });

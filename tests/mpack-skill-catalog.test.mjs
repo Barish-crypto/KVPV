@@ -39,6 +39,35 @@ test('Phúc Oa Tiên Kỹ skills are owned by Phúc Oa, not manual Tuyệt Học
   }
 });
 
+test('Thần Thú 77xx skills are owned by the divine beast system', () => {
+  const expected = [7701, 7702, 7703, 7704, 7705, 7706, 7707, 7708, 7709, 7710, 7711, 7712];
+  const names = {
+    7701: 'Pháo Hồng Võ',
+    7702: 'Thần Thú Nộ Hống',
+    7703: 'Vô Hạn Hồi Thiên Thuật',
+    7708: 'Thí Thần Lực'
+  };
+
+  assert.deepEqual(catalog.summary.thanThuSkillIds, expected);
+  assert.deepEqual(idMap.thanThu, expected);
+
+  for (const id of expected) {
+    const row = catalog.rows.find((item) => item.skillId === id);
+    assert.ok(row, `${id} must be present in the skill catalog`);
+    assert.equal(row.owner, 'than_thu');
+    assert.notEqual(row.owner, 'player');
+  }
+  for (const [id, name] of Object.entries(names)) {
+    assert.equal(catalog.rows.find((item) => item.skillId === Number(id)).name, name);
+  }
+  for (const id of [7701, 7702, 7703, 7708]) {
+    assert.ok(idMap.manualActive.includes(id), `${id} must stay in the active skill set`);
+  }
+  for (const id of [7704, 7705, 7706, 7707, 7709, 7710, 7711, 7712]) {
+    assert.ok(!idMap.manualActive.includes(id), `${id} is passive/support`);
+  }
+});
+
 test('mpack skill catalog marks proc children separately from manual combos', () => {
   const child = catalog.rows.find((row) => row.cfgId === 30220001);
   const parent = catalog.rows.find((row) => row.cfgId === 30210001);

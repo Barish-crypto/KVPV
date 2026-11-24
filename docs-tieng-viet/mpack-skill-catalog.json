@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-24T13:35:55.384966+00:00",
+  "generatedAt": "2026-11-24T16:04:13.994948+00:00",
   "source": {
     "archive": "C:\\Users\\admin\\Downloads\\KVPV_TU_DONG_GITHUB_EXTENSION_FULL\\KVPV_TU_DONG_GITHUB_EXTENSION\\client-files-game\\configs_yuenan.mpacks",
     "sourceHash": "7c56606025e5d62b",
@@ -1410,6 +1410,20 @@
       5612,
       5613,
       5614
+    ],
+    "thanThuSkillIds": [
+      7701,
+      7702,
+      7703,
+      7704,
+      7705,
+      7706,
+      7707,
+      7708,
+      7709,
+      7710,
+      7711,
+      7712
     ]
   },
   "procPairs": [
@@ -288571,7 +288585,7 @@
       "isProcChild": false,
       "procParentCfgId": null,
       "procChildCfgIds": [],
-      "owner": "player",
+      "owner": "than_thu",
       "manualComboCandidate": true,
       "raw": [
         77010001,
@@ -288650,7 +288664,7 @@
       "isProcChild": false,
       "procParentCfgId": null,
       "procChildCfgIds": [],
-      "owner": "player",
+      "owner": "than_thu",
       "manualComboCandidate": true,
       "raw": [
         77010002,
@@ -288729,7 +288743,7 @@
       "isProcChild": false,
       "procParentCfgId": null,
       "procChildCfgIds": [],
-      "owner": "player",
+      "owner": "than_thu",
       "manualComboCandidate": true,
       "raw": [
         77010003,
@@ -288808,7 +288822,7 @@
       "isProcChild": false,
       "procParentCfgId": null,
       "procChildCfgIds": [],
-      "owner": "player",
+      "owner": "than_thu",
       "manualComboCandidate": true,
       "raw": [
         77010004,
@@ -288887,7 +288901,7 @@
       "isProcChild": false,
       "procParentCfgId": null,
       "procChildCfgIds": [],
-      "owner": "player",
+      "owner": "than_thu",
       "manualComboCandidate": true,
       "raw": [
         77010005,
@@ -288966,7 +288980,7 @@
       "isProcChild": false,
       "procParentCfgId": null,
       "procChildCfgIds": [],
-      "owner": "player",
+      "owner": "than_thu",
       "manualComboCandidate": true,
       "raw": [
         77020001,
@@ -289045,7 +289059,7 @@
       "isProcChild": false,
       "procParentCfgId": null,
       "procChildCfgIds": [],
-      "owner": "player",
+      "owner": "than_thu",
       "manualComboCandidate": true,
       "raw": [
         77020002,
@@ -289124,7 +289138,7 @@
       "isProcChild": false,
       "procParentCfgId": null,
       "procChildCfgIds": [],
-      "owner": "player",
+      "owner": "than_thu",
       "manualComboCandidate": true,
       "raw": [
         77020003,
@@ -289203,7 +289217,7 @@
       "isProcChild": false,
       "procParentCfgId": null,
       "procChildCfgIds": [],
-      "owner": "player",
+      "owner": "than_thu",
       "manualComboCandidate": true,
       "raw": [
         77020004,
@@ -289282,7 +289296,7 @@
       "isProcChild": false,
       "procParentCfgId": null,
       "procChildCfgIds": [],
-      "owner": "player",
+      "owner": "than_thu",
       "manualComboCandidate": true,
       "raw": [
         77020005,
@@ -289362,7 +289376,7 @@
       "isProcChild": false,
       "procParentCfgId": null,
       "procChildCfgIds": [],
-      "owner": "player",
+      "owner": "than_thu",
       "manualComboCandidate": true,
       "raw": [
         77030001,
@@ -289443,7 +289457,7 @@
       "isProcChild": false,
       "procParentCfgId": null,
       "procChildCfgIds": [],
-      "owner": "player",
+      "owner": "than_thu",
       "manualComboCandidate": true,
       "raw": [
         77030002,
@@ -289524,7 +289538,7 @@
       "isProcChild": false,
       "procParentCfgId": null,
       "procChildCfgIds": [],
-      "owner": "player",
+      "owner": "than_thu",
       "manualComboCandidate": true,
       "raw": [
         77030003,
@@ -289605,7 +289619,7 @@
       "isProcChild": false,
       "procParentCfgId": null,
       "procChildCfgIds": [],
-      "owner": "player",
+      "owner": "than_thu",
       "manualComboCandidate": true,
       "raw": [
         77030004,
@@ -289686,7 +289700,7 @@
       "isProcChild": false,
       "procParentCfgId": null,
       "procChildCfgIds": [],
-      "owner": "player",
+      "owner": "than_thu",
       "manualComboCandidate": true,
       "raw": [
         77030005,
@@ -289758,7 +289772,7 @@
       "isProcChild": false,
       "procParentCfgId": null,
       "procChildCfgIds": [],
-      "owner": "player",
+      "owner": "than_thu",
       "manualComboCandidate": false,
       "raw": [
         77040001,
@@ -289828,7 +289842,7 @@
       "isProcChild": false,
       "procParentCfgId": null,
       "procChildCfgIds": [],
-      "owner": "player",
+      "owner": "than_thu",
       "manualComboCandidate": false,
       "raw": [
         77050001,
@@ -289903,7 +289917,7 @@
       "isProcChild": false,
       "procParentCfgId": null,
       "procChildCfgIds": [],
-      "owner": "player",
+      "owner": "than_thu",
       "manualComboCandidate": false,
       "raw": [
         77060001,
@@ -289971,7 +289985,7 @@
       "isProcChild": false,
       "procParentCfgId": null,
       "procChildCfgIds": [],
-      "owner": "player",
+      "owner": "than_thu",
       "manualComboCandidate": false,
       "raw": [
         77070001,
@@ -290043,7 +290057,7 @@
       "isProcChild": false,
       "procParentCfgId": null,
       "procChildCfgIds": [],
-      "owner": "player",
+      "owner": "than_thu",
       "manualComboCandidate": true,
       "raw": [
         77080001,
@@ -290123,7 +290137,7 @@
       "isProcChild": false,
       "procParentCfgId": null,
       "procChildCfgIds": [],
-      "owner": "player",
+      "owner": "than_thu",
       "manualComboCandidate": false,
       "raw": [
         77090001,
@@ -290197,7 +290211,7 @@
       "isProcChild": false,
       "procParentCfgId": null,
       "procChildCfgIds": [],
-      "owner": "player",
+      "owner": "than_thu",
       "manualComboCandidate": false,
       "raw": [
         77100001,
@@ -290267,7 +290281,7 @@
       "isProcChild": false,
       "procParentCfgId": null,
       "procChildCfgIds": [],
-      "owner": "player",
+      "owner": "than_thu",
       "manualComboCandidate": false,
       "raw": [
         77110001,
@@ -290337,7 +290351,7 @@
       "isProcChild": false,
       "procParentCfgId": null,
       "procChildCfgIds": [],
-      "owner": "player",
+      "owner": "than_thu",
       "manualComboCandidate": false,
       "raw": [
         77110002,
@@ -290407,7 +290421,7 @@
       "isProcChild": false,
       "procParentCfgId": null,
       "procChildCfgIds": [],
-      "owner": "player",
+      "owner": "than_thu",
       "manualComboCandidate": false,
       "raw": [
         77110003,
@@ -290477,7 +290491,7 @@
       "isProcChild": false,
       "procParentCfgId": null,
       "procChildCfgIds": [],
-      "owner": "player",
+      "owner": "than_thu",
       "manualComboCandidate": false,
       "raw": [
         77110004,
@@ -290547,7 +290561,7 @@
       "isProcChild": false,
       "procParentCfgId": null,
       "procChildCfgIds": [],
-      "owner": "player",
+      "owner": "than_thu",
       "manualComboCandidate": false,
       "raw": [
         77110005,
@@ -290614,7 +290628,7 @@
       "isProcChild": false,
       "procParentCfgId": null,
       "procChildCfgIds": [],
-      "owner": "player",
+      "owner": "than_thu",
       "manualComboCandidate": false,
       "raw": [
         77120001,

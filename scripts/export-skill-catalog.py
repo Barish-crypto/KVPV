@@ -23,6 +23,15 @@ import msgpack
 CONFIG_NAMES = ("skill", "skill_id", "skill_effect", "fuwa_inmmortal_skill")
 SKILL_KEY = hashlib.md5(b"skill").hexdigest()
 FUWA_CONFIG_NAME = "fuwa_inmmortal_skill"
+# Verified in the checked-in client `skill` config: the 77xx block is the
+# Thần Thú (divine beast) skill family, not ordinary Tuyệt Học.
+THAN_THU_SKILL_IDS = tuple(range(7701, 7713))
+THAN_THU_EXPECTED_NAMES = {
+    7701: "Pháo Hồng Võ",
+    7702: "Thần Thú Nộ Hống",
+    7703: "Vô Hạn Hồi Thiên Thuật",
+    7708: "Thí Thần Lực",
+}
 
 COLUMN_MAP = [
     "cfgId",
@@ -229,7 +238,7 @@ def build_catalog(mpack_path: Path):
                 "isProcChild": is_proc_child,
                 "procParentCfgId": parent_by_child.get(cfg_id),
                 "procChildCfgIds": children_by_parent.get(cfg_id, []),
-                "owner": "phuc_oa" if skill_id in fuwa_ids else "player",
+                "owner": "phuc_oa" if skill_id in fuwa_ids else ("than_thu" if skill_id in THAN_THU_SKILL_IDS else "player"),
                 "manualComboCandidate": (
                     skill_type in (0, 1)
                     and skill_id not in fuwa_ids
@@ -242,6 +251,10 @@ def build_catalog(mpack_path: Path):
         )
 
     catalog_rows.sort(key=lambda item: (item["skillId"], item["levelRange"][0], item["cfgId"]))
+
+    for skill_id, expected_name in THAN_THU_EXPECTED_NAMES.items():
+        if not any(row["skillId"] == skill_id and row["name"] == expected_name for row in catalog_rows):
+            raise ValueError(f"Thần Thú skill {skill_id} no longer matches client name {expected_name!r}")
 
     by_type = Counter(row["type"] for row in catalog_rows)
     by_type_class = Counter(row["typeClass"] for row in catalog_rows)
@@ -289,6 +302,7 @@ def build_catalog(mpack_path: Path):
             "procPairCount": len(proc_pairs),
             "manualComboCandidateCount": len(manual_candidates),
             "phucOaImmortalSkillIds": sorted(fuwa_ids),
+            "thanThuSkillIds": sorted(THAN_THU_SKILL_IDS),
         },
         "procPairs": proc_pairs,
         "rows": catalog_rows,
@@ -308,6 +322,7 @@ def build_catalog(mpack_path: Path):
         "procChildren": proc_child_skill_ids,
         "manualComboCandidates": manual_candidates,
         "phucOaImmortal": sorted(fuwa_ids),
+        "thanThu": sorted(THAN_THU_SKILL_IDS),
         "manualBasic": sorted({
             row["skillId"] for row in catalog_rows
             if row["typeClass"] == "basic" and row["manualComboCandidate"]
@@ -338,7 +353,7 @@ def render_markdown(catalog) -> str:
         "| --- | --- | ---: | --- |",
     ]
     roles = {
-        "skill": "định nghĩa row skill: tên, type, cooldown, damage, effect, variety",
+        "skill": "định nghĩa row skill: tên, type, cooldown, damage, effect, variety; 7701-7712 là Thần Thú",
         "skill_id": "whitelist cfgId theo từng level; `getCfgById()` trả null nếu cfgId không nằm ở đây",
         "skill_effect": "row hiệu ứng/animation phía client",
         "fuwa_inmmortal_skill": "Tiên KỹPhúc Oa: 4 skill đồng hành, KHÔNG phải Tuyệt Học người chơi",
@@ -377,6 +392,8 @@ def render_markdown(catalog) -> str:
         f"- Ứng viên đánh tay (type 0/1, variety không phải 2/3, không phải proc child): "
         f"**{summary['manualComboCandidateCount']:,}** skill ID. Đây chỉ là bộ lọc sơ bộ, "
         "không phải danh sách tự bật trong runtime.",
+        f"- Skill Thần Thú (`7701-7712`): **{len(summary['thanThuSkillIds'])}** ID. "
+        "Chủ động vẫn nằm trong active roster; nội tại/support nằm ngoài danh sách đánh tay.",
         "",
         "### Theo type",
         "",
@@ -447,6 +464,7 @@ def build_runtime_module(catalog) -> str:
     proc_parent_ids = sorted(catalog["summary"]["procParentSkillIds"])
     proc_child_ids = sorted(catalog["summary"]["procChildSkillIds"])
     phuc_oa_ids = sorted(catalog["summary"]["phucOaImmortalSkillIds"])
+    than_thu_ids = sorted(catalog["summary"]["thanThuSkillIds"])
     excluded_ids = sorted(set(all_ids) - set(basic_ids) - set(active_ids))
 
     damage = {}
@@ -497,6 +515,7 @@ def build_runtime_module(catalog) -> str:
         "activeCount": len(active_ids),
         "excludedCount": len(excluded_ids),
         "phucOaImmortalCount": len(phuc_oa_ids),
+        "thanThuCount": len(than_thu_ids),
     }
     proc_pairs = [
         [item["parentSkillId"], item["childSkillId"]]
@@ -513,6 +532,7 @@ def build_runtime_module(catalog) -> str:
         f"export const SKILL_CATALOG_PROC_PARENT_IDS=Object.freeze({json.dumps(proc_parent_ids)});",
         f"export const SKILL_CATALOG_PROC_CHILD_IDS=Object.freeze({json.dumps(proc_child_ids)});",
         f"export const SKILL_CATALOG_PHUCOA_IMMORTAL_IDS=Object.freeze({json.dumps(phuc_oa_ids)});",
+        f"export const SKILL_CATALOG_THAN_THU_IDS=Object.freeze({json.dumps(than_thu_ids)});",
         f"export const SKILL_CATALOG_PROC_PAIRS=Object.freeze({json.dumps(proc_pairs)});",
         f"export const SKILL_CATALOG_DAMAGE=Object.freeze({json.dumps({str(k): v for k, v in sorted(damage.items())}, sort_keys=True)});",
         f"export const SKILL_CATALOG_BASIC_ORDER=Object.freeze({json.dumps(basic_order)});",
