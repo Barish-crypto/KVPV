@@ -22,6 +22,8 @@ export function initialize(){
   
   if (__getKVPV2()) {
     
+    const profile=__getKVPV2().setTianQuanFiveBasics?.(true,0);
+    if(profile?.available===false||profile?.enabled===false)throw Error('Phu Van full basic profile unavailable');
     __getKVPV2().setTianQuanMpackExtras?.(true);
     __getKVPV2().setTianQuanTuyetHoc?.(true);
     
@@ -29,6 +31,7 @@ export function initialize(){
     __getKVPV2().setScanInterval?.(1);
     
     __getKVPV2().setInterleaved?.(true, 310);
+    __getKVPV2().setBurst?.(false);
     W.KVPV_COMBO_POLICY?.configure?.({burst:{enabled:false}});
   }
   
