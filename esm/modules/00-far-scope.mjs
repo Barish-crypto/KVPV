@@ -264,13 +264,13 @@ __esmLocal11=expeditionFinalBoss;
     return 250;
   }
 
-  // Temporary melee/dodge trial: the three far-ring Bosses are fought at the
-  // native cast band instead of the 305 standing ring. The old band is kept
-  // intact and can be restored from the console with
-  // KVPV_FAR_STANDOFF.configure({enabled:true}).
+  // The three far-ring Bosses stand off at 305 by default. The short melee
+  // band (240) is kept as an explicit opt-in for further dodge trials:
+  //   KVPV_FAR_STANDOFF.configure({enabled:false})
+  // and can be turned back off with configure({enabled:true}).
   const FAR_STANDOFF_GOAL=305,FAR_STANDOFF_MIN=300,FAR_STANDOFF_MAX=310;
   const FAR_MELEE_GOAL=240,FAR_MELEE_MIN=220,FAR_MELEE_MAX=260;
-  W.__KVPV_FAR_STANDOFF_OFF=true;
+  W.__KVPV_FAR_STANDOFF_OFF=false;
   W.KVPV_FAR_STANDOFF=Object.freeze({
     get enabled(){return W.__KVPV_FAR_STANDOFF_OFF!==true;},
     get off(){return W.__KVPV_FAR_STANDOFF_OFF===true;},

@@ -62,16 +62,17 @@ function addBossFixture(w, distance = 200) {
   return { moves, mover, target, role };
 }
 
-test('far standoff ships temporarily off and can be restored from the console', () => {
+test('far standoff ships on at 305 and melee is an explicit console opt-in', () => {
   const w = minimalWindow();
   setWindow(w);
   initializeFarScope();
   const toggle = w.KVPV_FAR_STANDOFF;
-  assert.deepEqual(toggle.status(), { enabled: false, off: true, goal: 240, min: 220, max: 260 });
-  assert.deepEqual(toggle.configure({ enabled: true }), { enabled: true, off: false, goal: 305, min: 300, max: 310 });
+  assert.deepEqual(toggle.status(), { enabled: true, off: false, goal: 305, min: 300, max: 310 });
+  assert.equal(toggle.enabled, true);
+  assert.equal(toggle.goal, 305);
+  // Opt into the temporary melee band, then restore the default far ring.
   assert.deepEqual(toggle.configure({ enabled: false }), { enabled: false, off: true, goal: 240, min: 220, max: 260 });
-  assert.equal(toggle.enabled, false);
-  assert.equal(toggle.goal, 240);
+  assert.deepEqual(toggle.configure({ enabled: true }), { enabled: true, off: false, goal: 305, min: 300, max: 310 });
   assert.throws(() => toggle.configure({ enabled: 'yes' }), /boolean/);
 });
 

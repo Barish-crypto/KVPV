@@ -35450,11 +35450,11 @@ function startTqDodge(c,t,fore){
 
   }
 
-  // Boss dodge stays inside the LIVE standoff band: side-dominant at goal 240,
-  // bounded radial+side at 305. Never pushes the player onto the retired ring.
+  // Boss dodge stays inside the LIVE standoff band: radial+side bounded by
+  // maxBossDistance at the default 305 ring, side-dominant inside 220..260 only
+  // when the melee trial is explicitly opted into. Never ping-pong.
   if(bdDodge){
-    const sc=W.KVPV_FAR_STANDOFF?.status?.()||{off:W.__KVPV_FAR_STANDOFF_OFF===true,
-      goal:240,min:220,max:260};
+    const sc=W.KVPV_FAR_STANDOFF?.status?.()||{off:false,goal:305,min:300,max:310};
     const wp=bossDodgeWaypoint(p,b,{...BDCFG,farStandoffOff:sc.off,farStandoff:sc,
       sign:S._tqSide});
     if(wp){qx=wp.x;qy=wp.y;}
@@ -36173,7 +36173,8 @@ W.KVPV_V126_SIGNAL=Object.freeze({version:'12.6.0',config:V126CFG,
  * Execution: hand the forecast to the EXISTING V12 dodge lifecycle
  * (startTqDodge/tickTqDodge/finishTqDodge) so there is still one movement owner.
  * The far-scope gate is relaxed here so all three far-ring maps can dodge; the
- * waypoint stays inside the active standoff band (240 or 305), never ping-pong.
+ * waypoint stays inside the active standoff band (305 by default, 240 only when
+ * the melee trial is opted into), never ping-pong.
  */
 const BDCFG={...BOSS_DODGE_DEFAULTS};
 const BDS={enabled:true,casts:[],impacts:[],learned:[],forecast:null,forecasts:0,
