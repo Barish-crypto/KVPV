@@ -109,6 +109,9 @@ test('companion source flags and global verified target scope are exposed', () =
   assert.ok(source.includes('const CLONE_SAFE=Object.freeze({'), 'clone tab must use a lower request budget');
   assert.ok(source.includes('function effectivePackage()'), 'preset must resolve an actor-aware effective policy');
   assert.ok(source.includes("source.includes('fallback')||source.includes('from_main')"), 'clone detection must follow the control profile source');
+  assert.ok(source.includes("String(W.KVPV_FAR_SCOPE?.status?.()?.kind??'')==='TRU_TIEN'"), 'Trừ Tiên must be detected as a basic-only map');
+  assert.ok(source.includes("truTienBasicOnly:true"), 'package must declare the Trừ Tiên basic-only rule');
+  assert.ok(source.includes("th?.setTuyetHocPriority?.(false);"), 'Trừ Tiên must disable Tuyệt Học priority');
   assert.ok(source.includes("const actor=String(W.__KVPV_OWN_ACTOR_ID??'')"), 'companion policy must bind to the actor owning the tab');
   assert.doesNotMatch(source, /10228867268946|10228867268941/, 'companion policy must not whitelist hardcoded actor IDs');
   assert.ok(!source.includes('__getKVPV2()?.eligible?.'), 'companion dispatch must not require far-scope eligibility');
@@ -2076,6 +2079,59 @@ test('clone tab keeps the same modules but uses a safer cast budget', () => {
     assert.deepEqual(combat.status().sources, { pet: true, fuwa: true, ride: true, than_thu: true, cloak: true, mansion: true }, 'module set stays identical to main');
     assert.equal(combat.configure({ companionCooldown: { thanThuScale: 0.01 } }).companionCooldown.thanThuScale, 0.01);
     combat.stop();
+  } finally {
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  }
+});
+
+test('skill package keeps Trừ Tiên on basic-only instead of forcing Tuyệt Học', () => {
+  const keys = ['window', 'KVPV_V1', 'KVPV_FAR_SCOPE', 'KVPV_TH300', 'KVPV_COMPANION_COMBAT', 'KVPV_SKILL_PACKAGE'];
+  const previous = new Map(keys.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  const thState = {
+    tqThPaceMs: 1, skillPriority: 'interleaved', tqTuyetHocVisualSpeed: 1, tqBasicVisualSpeed: 1, calls: []
+  };
+  const th = {
+    status: () => thState,
+    setTuyetHocPriority(on) { thState.skillPriority = on ? 'tuyet_hoc_first' : 'interleaved'; thState.calls.push(['priority', on]); },
+    setTianQuanTuyetHoc(on) { thState.calls.push(['tuyetHoc', on]); },
+    setTianQuanTuyetHocVisualSpeed(v) { thState.tqTuyetHocVisualSpeed = v; },
+    setTianQuanBasicVisualSpeed(v) { thState.tqBasicVisualSpeed = v; },
+    setBasicAnimationSpeed() {}
+  };
+  const window = {
+    __KVPV_OWN_ACTOR_ID: '12345',
+    _Ba: { _rJ: { _O$: { ins: { actorId: '12345', isDead: false } } } },
+    _C: { _Ba: { instance: { getRole: () => null } } },
+    _d: { _Yct: {} },
+    _ft: { _po: { ins: { getCfgById: () => [] } } },
+    KVPV_FAR_SCOPE: { status: () => ({ inside: true, kind: 'TRU_TIEN' }) },
+    KVPV_TH300: th,
+    setInterval: () => ({}),
+    clearInterval() {}
+  };
+  Object.defineProperties(globalThis, {
+    window: { configurable: true, writable: true, value: window },
+    KVPV_V1: { configurable: true, writable: true, value: { scopeProfile: () => ({}), timers: {
+      setInterval: window.setInterval.bind(window), clearInterval: window.clearInterval.bind(window)
+    } } },
+    KVPV_FAR_SCOPE: { configurable: true, writable: true, value: window.KVPV_FAR_SCOPE },
+    KVPV_TH300: { configurable: true, writable: true, value: th },
+    KVPV_COMPANION_COMBAT: { configurable: true, writable: true, value: null },
+    KVPV_SKILL_PACKAGE: { configurable: true, writable: true, value: null }
+  });
+
+  try {
+    initialize();
+    const preset = window.KVPV_SKILL_PACKAGE;
+    assert.equal(preset.status().tuyetHocScope, 'tru_tien_basic_only');
+    assert.ok(thState.calls.some(([name, on]) => name === 'priority' && on === false), 'TH priority must be disabled on Trừ Tiên');
+    assert.ok(thState.calls.some(([name, on]) => name === 'tuyetHoc' && on === false), 'Tuyệt Học mode must be disabled on Trừ Tiên');
+    assert.ok(!thState.calls.some(([name, on]) => name === 'priority' && on === true), 'TH priority must never be forced on Trừ Tiên');
+    assert.equal(thState.skillPriority, 'interleaved');
+    window.KVPV_COMPANION_COMBAT.stop();
   } finally {
     for (const [key, descriptor] of previous) {
       if (descriptor) Object.defineProperty(globalThis, key, descriptor);

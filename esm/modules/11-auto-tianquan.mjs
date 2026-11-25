@@ -30,8 +30,15 @@ export function initialize(){
       const profile=th?.setTianQuanFiveBasics?.(true,0);
       if(profile?.available===false||profile?.enabled===false)throw Error('Thiên Quan full basic profile unavailable');
       th?.setTianQuanMpackExtras?.(true);
-      th?.setTianQuanTuyetHoc?.(true);
-      th?.setTuyetHocPriority?.(true,1);
+      // Trừ Tiên accepts only catalog basics; forcing Tuyệt Học there makes
+      // the server reject casts. Keep the rest of the far-map profile intact.
+      if(String(W.KVPV_FAR_SCOPE?.status?.()?.kind??'')==='TRU_TIEN'){
+        th?.setTuyetHocPriority?.(false);
+        th?.setTianQuanTuyetHoc?.(false);
+      }else{
+        th?.setTianQuanTuyetHoc?.(true);
+        th?.setTuyetHocPriority?.(true,1);
+      }
       th?.setTianQuanTuyetHocVisualSpeed?.(1);
       th?.setTianQuanBasicVisualSpeed?.(1);
       th?.setBasicAnimationSpeed?.(1);

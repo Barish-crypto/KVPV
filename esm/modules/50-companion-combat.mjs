@@ -125,7 +125,7 @@ export function initialize(){
   // by default: call apply()/reset() only when explicitly requested.
   const SKILL_PACKAGE=Object.freeze({
     name:'KVPV_FINAL_SKILL_PACKAGE',
-    version:'2026-11-25.10',
+    version:'2026-11-25.11',
     companions:Object.freeze({pet:true,fuwa:true,ride:true,than_thu:true,mansion:true}),
     tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:12}),
     rate:Object.freeze({maxPerSec:80,minGapMs:0,petMaxPerSec:80,petMinGapMs:0,fuwaMaxPerSec:80,fuwaMinGapMs:0,rideMaxPerSec:80,rideMinGapMs:0,thanThuMaxPerSec:20,thanThuMinGapMs:20}),
@@ -134,7 +134,7 @@ export function initialize(){
     cooldown:Object.freeze({enabled:true,scale:0.05,thanThuScale:0.05}),
     thanThuNoCooldown:false,
     farSupport:true,
-    tuyetHoc:Object.freeze({priority:true,paceMs:1,visualSpeed:1,basicVisualSpeed:1}),
+    tuyetHoc:Object.freeze({priority:true,paceMs:1,visualSpeed:1,basicVisualSpeed:1,truTienBasicOnly:true}),
     holyRelicSkills:HOLY_RELIC_SKILLS
   });
   // Clone tab mirrors the main module list but sends far fewer casts: both tabs
@@ -145,6 +145,9 @@ export function initialize(){
     rate:Object.freeze({maxPerSec:16,minGapMs:45,petMaxPerSec:16,petMinGapMs:45,fuwaMaxPerSec:16,fuwaMinGapMs:45,rideMaxPerSec:16,rideMinGapMs:45,thanThuMaxPerSec:4,thanThuMinGapMs:250})
   });
   const packageRuntime={cloneSafe:true,actorRole:'main'};
+  // Trừ Tiên is a basic-only PvP map: forcing Tuyệt Học there makes the server
+  // reject the cast with "tham số vô hiệu". The rest of the package still applies.
+  function isTruTien(){return String(W.KVPV_FAR_SCOPE?.status?.()?.kind??'')==='TRU_TIEN';}
   function effectivePackage(){
     const source=String(W.KVPV_DESKTOP_CONTROL?.status?.()?.profileSource??'');
     packageRuntime.actorRole=(source.includes('fallback')||source.includes('from_main'))?'clone':'main';
@@ -935,14 +938,20 @@ __esmLocal24=stop;
       thanThuNoCooldown:cc.thanThuNoCooldown!==P.thanThuNoCooldown,
       farSupport:cc.farSupport!==P.farSupport,
       holyRelic:JSON.stringify(cc.holyRelicSkills)!==JSON.stringify(P.holyRelicSkills),
-      tuyetHoc:th?th.tqThPaceMs!==P.tuyetHoc.paceMs||th.skillPriority!=='tuyet_hoc_first'||
-        th.tqTuyetHocVisualSpeed!==P.tuyetHoc.visualSpeed||th.tqBasicVisualSpeed!==P.tuyetHoc.basicVisualSpeed:false
+      tuyetHoc:th?(isTruTien()?th.skillPriority==='tuyet_hoc_first':th.tqThPaceMs!==P.tuyetHoc.paceMs||th.skillPriority!=='tuyet_hoc_first'||
+        th.tqTuyetHocVisualSpeed!==P.tuyetHoc.visualSpeed||th.tqBasicVisualSpeed!==P.tuyetHoc.basicVisualSpeed):false
     };
   }
   function applySkillPackage(){
     const cc=W.KVPV_COMPANION_COMBAT;
     if(!cc)return false;
     const P=effectivePackage(),drift=packageDrift();
+    // Force the basic-only rule even when drift looks clean: TH mode can be
+    // left behind by another map while skillPriority already reads interleaved.
+    if(P.tuyetHoc.truTienBasicOnly&&isTruTien()){
+      W.KVPV_TH300?.setTuyetHocPriority?.(false);
+      W.KVPV_TH300?.setTianQuanTuyetHoc?.(false);
+    }
     if(Object.values(drift).every(value=>!value)){skillPackageAppliedAt=Date.now();return true;}
     cc.configure({
       ...P.companions,
@@ -957,17 +966,22 @@ __esmLocal24=stop;
       thanThuNoCooldown:P.thanThuNoCooldown
     });
     const th=W.KVPV_TH300;
-    if(P.tuyetHoc.priority)th?.setTuyetHocPriority?.(true,P.tuyetHoc.paceMs);
-    th?.setTianQuanTuyetHocVisualSpeed?.(P.tuyetHoc.visualSpeed);
-    th?.setTianQuanBasicVisualSpeed?.(P.tuyetHoc.basicVisualSpeed);
-    th?.setBasicAnimationSpeed?.(P.tuyetHoc.basicVisualSpeed);
+    if(P.tuyetHoc.truTienBasicOnly&&isTruTien()){
+      th?.setTuyetHocPriority?.(false);
+      th?.setTianQuanTuyetHoc?.(false);
+    }else{
+      if(P.tuyetHoc.priority)th?.setTuyetHocPriority?.(true,P.tuyetHoc.paceMs);
+      th?.setTianQuanTuyetHocVisualSpeed?.(P.tuyetHoc.visualSpeed);
+      th?.setTianQuanBasicVisualSpeed?.(P.tuyetHoc.basicVisualSpeed);
+      th?.setBasicAnimationSpeed?.(P.tuyetHoc.basicVisualSpeed);
+    }
     skillPackageAppliedAt=Date.now();
     return true;
   }
   function skillPackageStatus(){
     const cc=W.KVPV_COMPANION_COMBAT?.status?.()??null,th=W.KVPV_TH300?.status?.(false)??null,drift=packageDrift();
     const P=effectivePackage();
-    return {...P,drift,healthy:Object.values(drift).every(value=>!value),lastApplyAt:skillPackageAppliedAt,actorRole:packageRuntime.actorRole,cloneSafe:packageRuntime.cloneSafe,autoApply:{enabled:packageAuto.enabled,intervalMs:packageAuto.intervalMs,applies:packageAuto.applies,lastAt:packageAuto.lastAt},applied:{
+    return {...P,drift,healthy:Object.values(drift).every(value=>!value),lastApplyAt:skillPackageAppliedAt,actorRole:packageRuntime.actorRole,cloneSafe:packageRuntime.cloneSafe,tuyetHocScope:isTruTien()?'tru_tien_basic_only':'default',autoApply:{enabled:packageAuto.enabled,intervalMs:packageAuto.intervalMs,applies:packageAuto.applies,lastAt:packageAuto.lastAt},applied:{
       companion:cc?{sources:cc.sources,tempo:cc.tempo,castRate:cc.castRate,approach:cc.approach,companionCooldown:cc.companionCooldown,holyRelicSkills:cc.holyRelicSkills}:null,
       tuyetHoc:th?{tqThPaceMs:th.tqThPaceMs,skillPriority:th.skillPriority,tqTuyetHocVisualSpeed:th.tqTuyetHocVisualSpeed,tqBasicVisualSpeed:th.tqBasicVisualSpeed}:null
     }};
