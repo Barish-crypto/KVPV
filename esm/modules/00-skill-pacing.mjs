@@ -249,7 +249,7 @@ const smart={enabled:true,minDwellMs:2500,holdMs:12000,exploreMs:6000,maxContext
 // On entering a far-ring map, drive to the 180-degree arc behind the boss once
 // instead of waiting for a server-confirmed dodge. All waypoints stay on the
 // 310 ring and the existing native gates still decide every cast.
-const farArcOnEntry={enabled:true,ms:12000,key:'',at:0,reachedKey:'',yieldOnReach:true};
+const farArcOnEntry={enabled:true,ms:6000,key:'',at:0,reachedKey:'',yieldOnReach:true};
 const spots={map:new Map(),key:'',bucketKey:'',sectorCount:SPOT_SECTORS,sector:-1,best:-1,target:-1,mode:'scan',holding:false,
   heldSince:0,bestSince:0,exploreUntil:0,lastCastSector:-1,lastCastAt:0};
 function maSpotBucket(key,count=SPOT_SECTORS){
@@ -458,6 +458,9 @@ function orbitTickUnsafe(){
   }
   if(still&&!activeFine){spots.holding=false;return maSkip('still_scope','standing_still');}
   if(now-orbit.lastAt<ma.intervalMs)return maStatus();
+  // Tower windows are only 30s. Take the movement lease on the very first
+  // scan instead of waiting for the normal ~1s standing-still proof.
+  if(entryArc&&!maOwned())maOwner(true,ma.goal);
   // No controller leased movement. Rather than stay passive forever on maps
   // without a range keeper, lease ourselves once we have proved the character
   // is standing still and a real Boss is within reach.

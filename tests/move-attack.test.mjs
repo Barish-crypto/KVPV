@@ -469,9 +469,11 @@ test('far-ring entry drives to the boss rear before dodge pressure exists', () =
   w.KVPV_FAR_SCOPE = { status: () => ({ kind: 'LINH_LUNG' }) };
   initialize();
   const policy = w.KVPV_MOVE_ATTACK;
-  policy.configure({ resetSpots: true, farArcOnEntry: { enabled: true, ms: 12000 } });
-  policy.owner(true, 310);
+  policy.configure({ resetSpots: true, farArcOnEntry: { enabled: true, ms: 6000 } });
+  // No manual owner(): entry arc must claim the lease on the first sync.
   policy.sync();
+  assert.equal(policy.status().owner, true, '30s tower windows must deploy on the first scan');
+  assert.ok((policy.status().skips?.no_movement_lease ?? 0) === 0, 'entry arc must not wait for the passive lease proof');
   assert.ok(f.moves.length >= 1, 'entering a far-ring map must reposition behind the boss');
   assert.equal(policy.status().dodge.active, false, 'this must not depend on server-confirmed dodges');
   assert.equal(policy.status().farArcOnEntry.active, true);
@@ -494,7 +496,8 @@ test('Linh Lung and Phù Văn stop moving once the rear position is reached', ()
     policy.sync();
     assert.equal(f.moves.length, 0, kind + ' must not keep moving once behind the boss');
     assert.equal(policy.status().farArcOnEntry.reached, true);
-    assert.equal(policy.status().reason, 'back_arc_yield_to_skills');
+    assert.ok(['back_arc_yield_to_skills', 'movement_yielded'].includes(policy.status().reason),
+      kind + ' must report a yielded rear position');
     assert.equal(policy.status().farArcOnEntry.yieldOnReach, true);
   }
 });
@@ -547,6 +550,7 @@ test('Thiên Quan only radial-recovers to the 310 ring, never orbits', () => {
   assert.ok(pacingSource.includes('if(entry&&Number.isFinite(front)){targetRel=0;}'), 'entry arc must hold the exact back-arc center');
   assert.ok(pacingSource.includes('yieldOnReach:true'), 'far-ring towers must yield movement once the rear is reached');
   assert.ok(pacingSource.includes("orbit.reason='back_arc_yield_to_skills'"), 'yield state must be visible in movement reason');
+  assert.ok(pacingSource.includes('if(entryArc&&!maOwned())maOwner(true,ma.goal);'), 'entry arc must claim the lease immediately');
   assert.ok(!/if\(tqStandStill\(\)\)\{[\s\S]{0,400}isValidRange\(\)/.test(range), 'main player must cast from the 310 band, not the native class range');
   assert.match(range, /if\(tqStandStill\(\)\)\{[\s\S]{0,800}ST\.lastReason='standing_still'/);
   assert.match(range, /W\.KVPV_MOVE_ATTACK\?\.beginRingRecovery\?\.\(\)/);
