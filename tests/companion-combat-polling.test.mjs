@@ -103,6 +103,9 @@ test('companion source flags and global verified target scope are exposed', () =
   assert.ok(source.includes('function packageDrift()'), 'runtime preset must detect drift');
   assert.ok(source.includes('drift,healthy:Object.values(drift).every(value=>!value),lastApplyAt'), 'runtime preset status must expose drift and health');
   assert.ok(source.includes('applySkillPackage();sync();if(owned())scheduleScan'), 'skill package must auto-apply on every map at boot');
+  assert.ok(source.includes('const packageAuto={enabled:true,intervalMs:2000'), 'skill package must self-heal drift on every map');
+  assert.ok(source.includes('packageAutoCheck();'), 'each scan must check package drift');
+  assert.ok(source.includes('configure:configureSkillPackage'), 'auto-heal must be configurable');
   assert.ok(source.includes("const actor=String(W.__KVPV_OWN_ACTOR_ID??'')"), 'companion policy must bind to the actor owning the tab');
   assert.doesNotMatch(source, /10228867268946|10228867268941/, 'companion policy must not whitelist hardcoded actor IDs');
   assert.ok(!source.includes('__getKVPV2()?.eligible?.'), 'companion dispatch must not require far-scope eligibility');
@@ -1974,6 +1977,53 @@ test('Thần Thú cooldown bypass skips only its own four skills', () => {
     for (let i = 0; i < 5; i++) combat.sync(false);
     assert.equal(casts.length, before + 4, 'the gate must block the fifth cast again when restored');
     assert.equal(combat.status().reason, 'companion_cooldown_half');
+    combat.stop();
+  } finally {
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  }
+});
+
+test('skill package self-heals drift so every map keeps the same policy', async () => {
+  const keys = ['window', 'KVPV_V1', 'KVPV_FAR_SCOPE', 'KVPV_COMPANION_COMBAT', 'KVPV_SKILL_PACKAGE'];
+  const previous = new Map(keys.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  const window = {
+    __KVPV_OWN_ACTOR_ID: '12345',
+    _Ba: { _rJ: { _O$: { ins: { actorId: '12345', isDead: false } } } },
+    _C: { _Ba: { instance: { getRole: () => null } } },
+    _d: { _Yct: {} },
+    _ft: { _po: { ins: { getCfgById: () => [] } } },
+    setInterval: () => ({}),
+    clearInterval() {}
+  };
+  Object.defineProperties(globalThis, {
+    window: { configurable: true, writable: true, value: window },
+    KVPV_V1: { configurable: true, writable: true, value: { scopeProfile: () => ({}), timers: {
+      setInterval: window.setInterval.bind(window), clearInterval: window.clearInterval.bind(window)
+    } } },
+    KVPV_FAR_SCOPE: { configurable: true, writable: true, value: { status: () => ({ inside: false, kind: 'OUTSIDE' }) } },
+    KVPV_COMPANION_COMBAT: { configurable: true, writable: true, value: null },
+    KVPV_SKILL_PACKAGE: { configurable: true, writable: true, value: null }
+  });
+
+  try {
+    initialize();
+    const combat = window.KVPV_COMPANION_COMBAT;
+    const preset = window.KVPV_SKILL_PACKAGE;
+    assert.equal(preset.status().autoApply.enabled, true);
+    preset.configure({ intervalMs: 250 });
+
+    combat.configure({ rate: { maxPerSec: 1 } });
+    assert.equal(combat.status().castRate.maxPerSec, 1);
+    assert.equal(preset.status().healthy, false);
+
+    await new Promise(resolve => setTimeout(resolve, 280));
+    combat.sync(true);
+    assert.equal(combat.status().castRate.maxPerSec, 80, 'package must restore the global rate on every map');
+    assert.ok(preset.status().autoApply.applies >= 1, 'auto-heal must record the repair');
+    assert.equal(preset.status().healthy, true);
     combat.stop();
   } finally {
     for (const [key, descriptor] of previous) {

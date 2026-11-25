@@ -125,7 +125,7 @@ export function initialize(){
   // by default: call apply()/reset() only when explicitly requested.
   const SKILL_PACKAGE=Object.freeze({
     name:'KVPV_FINAL_SKILL_PACKAGE',
-    version:'2026-11-25.07',
+    version:'2026-11-25.08',
     companions:Object.freeze({pet:true,fuwa:true,ride:true,than_thu:true,mansion:true}),
     tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:12}),
     rate:Object.freeze({maxPerSec:80,minGapMs:0,petMaxPerSec:80,petMinGapMs:0,fuwaMaxPerSec:80,fuwaMinGapMs:0,rideMaxPerSec:80,rideMinGapMs:0,thanThuMaxPerSec:20,thanThuMinGapMs:20}),
@@ -745,6 +745,7 @@ __esmLocal19=unbind;
 
     if(!S.enabled)return withStatus?status():undefined;
 
+    packageAutoCheck();
     if(S.stackBlocked){S.reason='native_stack_guard';return withStatus?status():undefined;}
 
     if(!owned()){unbind();S.reason='wrong_actor_or_halted';return withStatus?status():undefined;}
@@ -873,6 +874,31 @@ __esmLocal24=stop;
   W.KVPV_COMPANION_COMBAT=Object.freeze({sync,status,stop,configure,_handoff:__captureESMFunction((__esmLocal25=(()=>({actor,attempts:S.attempts,nativeCastSignals:S.nativeCastSignals}))),"_handoff")});
 
   let skillPackageAppliedAt=0;
+  // The preset is the global skill policy for every in-game map. Re-check it
+  // periodically so a map-specific profile or manual configure cannot leave
+  // one map running with stale companion/Tuyệt Học settings.
+  const packageAuto={enabled:true,intervalMs:2000,lastAt:0,applies:0,applying:false};
+  function packageAutoCheck(){
+    if(!packageAuto.enabled||packageAuto.applying)return;
+    const now=Date.now();
+    if(now-packageAuto.lastAt<packageAuto.intervalMs)return;
+    packageAuto.lastAt=now;
+    if(Object.values(packageDrift()).every(value=>!value))return;
+    packageAuto.applying=true;
+    try{applySkillPackage();packageAuto.applies++;}finally{packageAuto.applying=false;}
+  }
+  function configureSkillPackage(config={}){
+    if(!config||typeof config!=='object'||Array.isArray(config))throw Error('Skill package config must be an object');
+    if(config.autoApply!==undefined){
+      if(typeof config.autoApply!=='boolean')throw Error('Skill package autoApply must be boolean');
+      packageAuto.enabled=config.autoApply;
+    }
+    if(config.intervalMs!==undefined){
+      if(!Number.isSafeInteger(config.intervalMs)||config.intervalMs<250||config.intervalMs>60000)throw Error('Skill package intervalMs must be 250..60000');
+      packageAuto.intervalMs=config.intervalMs;
+    }
+    return {autoApply:packageAuto.enabled,intervalMs:packageAuto.intervalMs};
+  }
   function packageDrift(){
     const cc=W.KVPV_COMPANION_COMBAT?.status?.()??null,th=W.KVPV_TH300?.status?.(false)??null;
     if(!cc)return {companion:true,tuyetHoc:true};
@@ -921,12 +947,12 @@ __esmLocal24=stop;
   }
   function skillPackageStatus(){
     const cc=W.KVPV_COMPANION_COMBAT?.status?.()??null,th=W.KVPV_TH300?.status?.(false)??null,drift=packageDrift();
-    return {...SKILL_PACKAGE,drift,healthy:Object.values(drift).every(value=>!value),lastApplyAt:skillPackageAppliedAt,applied:{
+    return {...SKILL_PACKAGE,drift,healthy:Object.values(drift).every(value=>!value),lastApplyAt:skillPackageAppliedAt,autoApply:{enabled:packageAuto.enabled,intervalMs:packageAuto.intervalMs,applies:packageAuto.applies,lastAt:packageAuto.lastAt},applied:{
       companion:cc?{sources:cc.sources,tempo:cc.tempo,castRate:cc.castRate,approach:cc.approach,companionCooldown:cc.companionCooldown,holyRelicSkills:cc.holyRelicSkills}:null,
       tuyetHoc:th?{tqThPaceMs:th.tqThPaceMs,skillPriority:th.skillPriority,tqTuyetHocVisualSpeed:th.tqTuyetHocVisualSpeed,tqBasicVisualSpeed:th.tqBasicVisualSpeed}:null
     }};
   }
-  W.KVPV_SKILL_PACKAGE=Object.freeze({...SKILL_PACKAGE,apply:applySkillPackage,reset:applySkillPackage,drift:packageDrift,status:skillPackageStatus});
+  W.KVPV_SKILL_PACKAGE=Object.freeze({...SKILL_PACKAGE,apply:applySkillPackage,reset:applySkillPackage,drift:packageDrift,status:skillPackageStatus,configure:configureSkillPackage});
 
   // Apply the packaged skill policy on every map by default. Later map modules
   // do not need to call apply(); users can still override via configure().
