@@ -254,6 +254,7 @@ const farArcOnEntry={enabled:true,ms:6000,key:'',at:0,reachedKey:'',yieldOnReach
 // window. They deploy at the ring with the full skill package on scan one.
 const NO_ENTRY_ARC_SCOPES=Object.freeze(['LINH'+'_LUNG','PHU'+'_VAN']);
 function farArcEntryEnabled(){return farArcOnEntry.enabled&&!NO_ENTRY_ARC_SCOPES.includes(maFarScope());}
+function smartScanEnabled(){return smart.enabled&&!NO_ENTRY_ARC_SCOPES.includes(maFarScope());}
 const spots={map:new Map(),key:'',bucketKey:'',sectorCount:SPOT_SECTORS,sector:-1,best:-1,target:-1,mode:'scan',holding:false,
   heldSince:0,bestSince:0,exploreUntil:0,lastCastSector:-1,lastCastAt:0};
 function maSpotBucket(key,count=SPOT_SECTORS){
@@ -377,7 +378,7 @@ function maSpotTarget(ctx,bucket,sector,distance,now){
   orbit.dwellSector=sector;orbit.dwellAt=now;
   const best=maBestSector(bucket);
   spots.best=best;
-  if(!smart.enabled)return {sector:-1,best:-1,mode:'off'};
+  if(!smartScanEnabled())return {sector:-1,best:-1,mode:'off'};
   if(spots.mode==='best'){
     if(!spots.bestSince)spots.bestSince=now;
     if(best<0||now-spots.bestSince>=smart.holdMs){
@@ -450,7 +451,7 @@ function orbitTickUnsafe(){
   // leaving the 302..310 band. Set smart.fineFarRing=false to freeze again.
   const still=maStillScope();
   orbit.stillScope=still;
-  const fine=!!far&&smart.enabled&&smart.fineFarRing===true;
+  const fine=!!far&&smartScanEnabled()&&smart.fineFarRing===true;
   const pressure=maDodgePressure(now);
   if(far&&farArcEntryEnabled()&&farArcOnEntry.key!==ctx.key){farArcOnEntry.key=ctx.key;farArcOnEntry.at=now;farArcOnEntry.reachedKey='';}
   const entryArc=far&&farArcEntryEnabled()&&farArcOnEntry.ms>0&&farArcOnEntry.key===ctx.key&&now-farArcOnEntry.at<farArcOnEntry.ms;
@@ -529,7 +530,7 @@ function maStartOrbit(){
     orbit.announced=true;
     try{
       window.console?.info?.('[KVPV] move-attack bật sẵn, không cần cấu hình',{
-        goal:ma.goal,selfLease:ma.selfLease,smart:smart.enabled,farRing:[...FAR_RING_SCOPES],still:[...stillScopes]});
+        goal:ma.goal,selfLease:ma.selfLease,smart:smart.enabled,smartForScope:smartScanEnabled(),farRing:[...FAR_RING_SCOPES],still:[...stillScopes]});
     }catch(_){}
   }
 }
@@ -649,7 +650,7 @@ function maSpotsStatus(){
     hits:entry.hits,casts:entry.casts,
     dps:Math.round(maSectorScore(entry)*100)/100,
     hitRatePct:entry.casts>0?Math.round(entry.hits*1000/entry.casts)/10:null})):[];
-  return {enabled:smart.enabled,key:spots.key,mode:spots.mode,target:spots.target,best:spots.best,
+  return {enabled:smart.enabled,enabledForScope:smartScanEnabled(),key:spots.key,mode:spots.mode,target:spots.target,best:spots.best,
     sector:spots.sector,sectorCount:spots.sectorCount,fineFarRing:smart.fineFarRing,
     holding:spots.holding,holds:orbit.spotHolds,
     // Far-ring maps never sample sectors (a sector chord dips inside the ring),
@@ -707,7 +708,7 @@ function maStatus(){
     owner:maOwned(),ownerReason:orbit.ownerReason,owning:orbit.owning===true,leaseMs:MA_LEASE_MS,
     selfLease:ma.selfLease===true,selfLeases:orbit.selfLeases,pvpGuard:orbit.pvpGuard||'',
     farScope:maFarScope(),farRingMin:FAR_RING_MIN,dodge:maDodgePressure(),
-    stillScope:maStillScope(),stillScopes:[...stillScopes],standStillScope:maStandStillScope(),tqStandStill:ma.tqStandStill===true,tqStandTolerance:TQ_STAND_TOLERANCE,
+    stillScope:maStillScope(),smartForScope:smartScanEnabled(),stillScopes:[...stillScopes],standStillScope:maStandStillScope(),tqStandStill:ma.tqStandStill===true,tqStandTolerance:TQ_STAND_TOLERANCE,
     ringRecovery:maRingRecovery(),
     farArcOnEntry:{enabled:farArcOnEntry.enabled,enabledForScope:farArcEntryEnabled(),ms:farArcOnEntry.ms,yieldOnReach:farArcOnEntry.yieldOnReach,reached:farArcOnEntry.reachedKey!=='',active:farArcEntryEnabled()&&farArcOnEntry.ms>0&&farArcOnEntry.key!==''&&Date.now()-farArcOnEntry.at<farArcOnEntry.ms},
     diagnosis:maDiagnosis(),

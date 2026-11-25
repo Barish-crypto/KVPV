@@ -432,15 +432,15 @@ test('the jump skill is off by default and still gated at a far-ring boss', () =
   assert.ok(askAt > filterAt, 'the pool is filtered before the ask loop consumes it');
 });
 
-test('far ring sweeps behind the boss only after repeated server dodges (except Thiên Quan)', () => {
+test('far ring sweeps behind the boss only after repeated server dodges (Thiên Quan only)', () => {
   const { w } = installGlobals();
   const f = addBossFixture(w, 310);
-  // Thiên Quan now stands still by explicit user policy; Linh Lung keeps the
-  // server-dodge-driven back arc.
-  w.KVPV_FAR_SCOPE = { status: () => ({ kind: 'LINH_LUNG' }) };
+  // Linh Lung / Phù Văn disable smart scanning in the 30s tower; only Thiên
+  // Quan keeps the server-dodge-driven back arc.
+  w.KVPV_FAR_SCOPE = { status: () => ({ kind: 'THIEN_QUAN' }) };
   initialize();
   const policy = w.KVPV_MOVE_ATTACK;
-  policy.configure({ resetSpots: true, farArcOnEntry: false });
+  policy.configure({ resetSpots: true, farArcOnEntry: false, tqStandStill: false });
   policy.owner(true, 310);
   policy.sync();
   assert.equal(f.moves.length, 0, 'no movement while dodge pressure is low');
@@ -494,6 +494,8 @@ test('Linh Lung and Phù Văn skip the rear walk and deploy on the first scan', 
     policy.sync();
     assert.equal(f.moves.length, 0, kind + ' must not spend the 30s window walking');
     assert.equal(policy.status().farArcOnEntry.enabledForScope, false);
+    assert.equal(policy.status().smartForScope, false, kind + ' must not run smart spot scanning');
+    assert.equal(policy.status().spots.enabledForScope, false);
     assert.equal(policy.status().farArcOnEntry.active, false);
     assert.equal(policy.status().owner, false, kind + ' must leave movement to the range keeper');
     assert.equal(policy.status().reason, 'standing_still');
@@ -551,6 +553,8 @@ test('Thiên Quan only radial-recovers to the 310 ring, never orbits', () => {
   assert.ok(pacingSource.includes('if(entryArc&&!maOwned())maOwner(true,ma.goal);'), 'entry arc must claim the lease immediately');
   assert.ok(pacingSource.includes("const NO_ENTRY_ARC_SCOPES=Object.freeze(['LINH'+'_LUNG','PHU'+'_VAN'])"), '30s tower maps must skip the rear walk');
   assert.ok(pacingSource.includes('enabledForScope:farArcEntryEnabled()'), 'scope-effective entry arc state must be visible');
+  assert.ok(pacingSource.includes('function smartScanEnabled()'), 'smart scanning must be scope-aware');
+  assert.ok(pacingSource.includes('const fine=!!far&&smartScanEnabled()'), 'tower maps must not fine-scan positions');
   assert.ok(!/if\(tqStandStill\(\)\)\{[\s\S]{0,400}isValidRange\(\)/.test(range), 'main player must cast from the 310 band, not the native class range');
   assert.match(range, /if\(tqStandStill\(\)\)\{[\s\S]{0,800}ST\.lastReason='standing_still'/);
   assert.match(range, /W\.KVPV_MOVE_ATTACK\?\.beginRingRecovery\?\.\(\)/);
