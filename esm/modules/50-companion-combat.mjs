@@ -164,7 +164,13 @@ export function initialize(){
   function isTruTien(){return String(W.KVPV_FAR_SCOPE?.status?.()?.kind??'')==='TRU_TIEN';}
   function effectivePackage(){
     const source=String(W.KVPV_DESKTOP_CONTROL?.status?.()?.profileSource??'');
-    packageRuntime.actorRole=(source.includes('fallback')||source.includes('from_main'))?'clone':'main';
+    const cloneId=String(W.KVPV_DAILY?.config?.tinhThanCloneId??'');
+    // Only explicit signals qualify: a profile inherited from main, or this
+    // actor being the configured clone. Never infer a clone from an unset
+    // main/clone pair — two mirrored tabs would both downgrade to CLONE_SAFE.
+    const inherited=source.includes('fallback')||source.includes('from_main');
+    const explicitClone=!!cloneId&&cloneId===actor;
+    packageRuntime.actorRole=(inherited||explicitClone)?'clone':'main';
     const base=(packageRuntime.actorRole==='clone'&&packageRuntime.cloneSafe)
       ?{...SKILL_PACKAGE,tempo:CLONE_SAFE.tempo,rate:CLONE_SAFE.rate}
       :SKILL_PACKAGE;

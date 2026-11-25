@@ -205,7 +205,10 @@ __esmLocal8=attach;
 
       }
 
-    const ids=new Set([12,1293,...Object.keys(manager?.openTable||manager?._H$t||{}).map(Number)]);
+    // 675 must be polled even while the actor matches: the !owned() branch below
+    // only covers a foreign session, and a manager that omits 675 from openTable
+    // used to leave the disconnect notice unconfirmed on the active actor.
+    const ids=new Set([12,1293,675,...Object.keys(manager?.openTable||manager?._H$t||{}).map(Number)]);
 
     for(const id of ids){
 

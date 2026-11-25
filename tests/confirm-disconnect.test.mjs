@@ -10,7 +10,7 @@ function restore(previous) {
     else delete globalThis[key];
   }
 }
-function fixture() {
+function fixture({ include675InTable = true } = {}) {
   const clicks = [];
   const panel = {
     title: 'Nhắc nhở',
@@ -19,7 +19,7 @@ function fixture() {
     parent: {}, visible: true, destroyed: false
   };
   const manager = {
-    openTable: { 675: {} },
+    openTable: include675InTable ? { 675: {} } : {},
     open() {}, close() {},
     isOpened: id => id === 675,
     getPanelById: id => id === 675 ? panel : null
@@ -55,6 +55,27 @@ test('disconnect notice id 675 is confirmed through the native OK button', async
     await new Promise(resolve => setTimeout(resolve, 10));
     assert.deepEqual(clicks, ['click'], 'native OK button must receive one click');
     assert.ok(popups.status().history.some(item => item.kind === 'disconnect_relogin'), 'click must be recorded as a disconnect relogin');
+    assert.equal(popups.status().history.at(-1).kind, 'disconnect_relogin');
+    popups.stop();
+  } finally {
+    restore(previous);
+  }
+});
+
+test('disconnect 675 is confirmed with a matching actor even when absent from openTable', async () => {
+  const source = readFileSync(new URL('../esm/modules/22-confirm-popups.mjs', import.meta.url), 'utf8');
+  assert.ok(source.includes('const ids=new Set([12,1293,675,'), '675 must be an explicit id in the main loop');
+
+  // actorId matches __KVPV_OWN_ACTOR_ID, so owned() is TRUE and the !owned()
+  // shortcut cannot handle 675. openTable omits 675, so only the explicit id
+  // added to `ids` can reach disconnectNotice()/confirmDisconnect().
+  const { clicks, previous } = fixture({ include675InTable: false });
+  try {
+    initialize();
+    const popups = globalThis.window.KVPV_CONFIRM_POPUPS;
+    popups.sync();
+    await new Promise(resolve => setTimeout(resolve, 10));
+    assert.deepEqual(clicks, ['click'], 'matching actor must still auto-confirm 675');
     assert.equal(popups.status().history.at(-1).kind, 'disconnect_relogin');
     popups.stop();
   } finally {

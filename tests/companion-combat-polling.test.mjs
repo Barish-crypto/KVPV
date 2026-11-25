@@ -2124,6 +2124,55 @@ test('clone tab keeps the same modules but uses a safer cast budget', () => {
   }
 });
 
+test('explicit clone id forces CLONE_SAFE; a non-matching id keeps the normal package', () => {
+  const keys = ['window', 'KVPV_V1', 'KVPV_FAR_SCOPE', 'KVPV_COMPANION_COMBAT',
+    'KVPV_SKILL_PACKAGE', 'KVPV_DESKTOP_CONTROL', 'KVPV_DAILY'];
+  const previous = new Map(keys.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  const boot = cloneId => {
+    const window = {
+      __KVPV_OWN_ACTOR_ID: '12345',
+      _Ba: { _rJ: { _O$: { ins: { actorId: '12345', isDead: false } } } },
+      _C: { _Ba: { instance: { getRole: () => null } } },
+      _d: { _Yct: {} },
+      _ft: { _po: { ins: { getCfgById: () => [] } } },
+      KVPV_DAILY: { config: { tinhThanCloneId: cloneId } },
+      KVPV_DESKTOP_CONTROL: { status: () => ({ profileSource: 'none' }) },
+      setInterval: () => ({}),
+      clearInterval() {}
+    };
+    Object.defineProperties(globalThis, {
+      window: { configurable: true, writable: true, value: window },
+      KVPV_V1: { configurable: true, writable: true, value: { scopeProfile: () => ({}), timers: {
+        setInterval: window.setInterval.bind(window), clearInterval: window.clearInterval.bind(window)
+      } } },
+      KVPV_FAR_SCOPE: { configurable: true, writable: true, value: { status: () => ({ inside: false, kind: 'OUTSIDE' }) } },
+      KVPV_COMPANION_COMBAT: { configurable: true, writable: true, value: null },
+      KVPV_SKILL_PACKAGE: { configurable: true, writable: true, value: null },
+      KVPV_DESKTOP_CONTROL: { configurable: true, writable: true, value: window.KVPV_DESKTOP_CONTROL },
+      KVPV_DAILY: { configurable: true, writable: true, value: window.KVPV_DAILY }
+    });
+    initialize();
+    const status = window.KVPV_SKILL_PACKAGE.status();
+    window.KVPV_COMPANION_COMBAT.stop();
+    return status;
+  };
+  try {
+    const clone = boot('12345');
+    assert.equal(clone.actorRole, 'clone');
+    assert.equal(clone.rate.maxPerSec, 16, 'explicit clone id forces the safe budget');
+    assert.equal(clone.rate.minGapMs, 45);
+
+    const main = boot('99999');
+    assert.equal(main.actorRole, 'main', 'a non-matching clone id must not downgrade the actor');
+    assert.equal(main.rate.maxPerSec, 80, 'normal package stays in force');
+  } finally {
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  }
+});
+
 test('skill package keeps Trừ Tiên on basic-only instead of forcing Tuyệt Học', () => {
   const keys = ['window', 'KVPV_V1', 'KVPV_FAR_SCOPE', 'KVPV_TH300', 'KVPV_COMPANION_COMBAT', 'KVPV_SKILL_PACKAGE'];
   const previous = new Map(keys.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));

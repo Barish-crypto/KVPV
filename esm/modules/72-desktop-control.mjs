@@ -220,7 +220,10 @@ __esmLocal10=receive;
  // a manual stop must stay stopped.
  const FAR_RING_KINDS=['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'];
  const RESTART_STOP=/^(?:yield_to_scheduled_event_|Actor\/session changed|Đổi phạm vi\/map\/tầng|Chết: chờ hồi sinh)/;
- const lastModeRestartAt=new Map();
+ // Shared with 11-auto-tianquan.mjs (rearmAfterInternalStop): both timers read
+ // and write this one stamp, so a single internal STOP re-arms the far ring once
+ // instead of starting Tian Quan twice and resetting lastTianQuanKey.
+ const MODE_REARM_COOLDOWN_MS=2000;
  function modeNeedsRestart(file,api){
   if(file!=='11-auto-tianquan.js'||typeof api?.start!=='function')return false;
   const mode=W.KVPV_MODE?.status?.(false);
@@ -232,9 +235,9 @@ __esmLocal10=receive;
   if(!RESTART_STOP.test(String(last?.detail??'')))return false;
   if(W.KVPV_EVENT_PRIORITY?.hold?.())return false;
   if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return false;
-  const now=Date.now(),at=lastModeRestartAt.get(file)||0;
-  if(now-at<2000)return false;
-  lastModeRestartAt.set(file,now);
+  const now=Date.now(),at=Number(W.__KVPV_FAR_MODE_REARM_AT||0);
+  if(now-at<MODE_REARM_COOLDOWN_MS)return false;
+  W.__KVPV_FAR_MODE_REARM_AT=now;
   return true;
  }
 

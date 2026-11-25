@@ -73,7 +73,10 @@ export function initialize(){
   ];
   const MANUAL_STOP=/^(?:desktop_control_disabled|Người dùng dừng combat mode|Tru Tien:)/;
   const REARM_COOLDOWN_MS=2000;
-  let lastRearmAt=0;
+  // Shared with 72-desktop-control.mjs (modeNeedsRestart): one internal STOP
+  // must re-arm the far ring once, not once per timer. Both writers use this
+  // single stamp; a manual stop is still blocked by MANUAL_STOP below.
+  const lastRearmAt=()=>Number(W.__KVPV_FAR_MODE_REARM_AT||0);
   function internalStop(detail){
     const text=String(detail??'');
     if(MANUAL_STOP.test(text))return false;
@@ -82,7 +85,7 @@ export function initialize(){
   function rearmAfterInternalStop(){
     try{
       if(!requested||W.__KVPV_UNIVERSAL_HALTED)return;
-      if(Date.now()-lastRearmAt<REARM_COOLDOWN_MS)return;
+      if(Date.now()-lastRearmAt()<REARM_COOLDOWN_MS)return;
       const scope=W.KVPV_FAR_SCOPE?.status?.();
       if(!REARM_SCOPES.includes(String(scope?.kind??''))||scope?.inside!==true)return;
       const actor=String(W._Ba?._rJ?._O$?.ins?.actorId??'');
@@ -95,7 +98,7 @@ export function initialize(){
       const lastStop=[...history].reverse().find(entry=>entry?.event==='STOP');
       if(!internalStop(lastStop?.detail))return;
       if(W.KVPV_EVENT_PRIORITY?.hold?.())return;
-      lastRearmAt=Date.now();
+      W.__KVPV_FAR_MODE_REARM_AT=Date.now();
       control.start();
     }catch(e){__getKVPV9()?.diagnostics?.record?.(e);}
   }

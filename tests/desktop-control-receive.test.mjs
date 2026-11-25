@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { initialize as initializeAutoTianQuan } from '../esm/modules/11-auto-tianquan.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const modulePath = path.join(root, 'esm/modules/72-desktop-control.mjs');
@@ -221,4 +223,82 @@ test('a selected far-ring module restarts after KVPV_MODE stops itself', async (
   const fs = await import('node:fs');
   const source = fs.readFileSync(modulePath, 'utf8');
   assert.match(source, /modeNeedsRestart\(file,apis\[0\]\)/);
+});
+
+test('one internal STOP re-arms the far ring once across desktop control and auto Tian Quan', async () => {
+  const FILE = '11-auto-tianquan.js';
+  const API = 'KVPV_TQ_AUTO_CONTROL';
+  let arms = 0;
+  // KVPV_MODE stays pinned to OFF with an internal STOP so both re-arm paths
+  // stay eligible. Only the shared __KVPV_FAR_MODE_REARM_AT stamp can suppress
+  // the second start(); a manual STOP detail is blocked by both blockers.
+  const makeMode = detail => ({ mode: 'OFF', actorValid: true,
+    history: [{ event: 'STOP', detail }] });
+  let modeState = makeMode('Actor/session changed');
+  const scope = { kind: 'THIEN' + '_QUAN', inside: true };
+  const keys = ['window', 'KVPV_V1', 'KVPV_MODE', 'KVPV_TH300', 'KVPV_FAR_SCOPE',
+    'KVPV_EVENT_PRIORITY', 'KVPV_DESKTOP_CONTROL', 'KVPV_TQ_AUTO_CONTROL',
+    'KVPV_TQ_POSITION_ONLY', 'KVPV_TQ_SINGLE_STRONGEST_TH'];
+  const previous = new Map(keys.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  let rearmTimer = null;
+  const win = makeWindow({ schema: { [FILE]: API }, installers: { [FILE]: () => {} }, loaded: [FILE] });
+  win.__KVPV_FAR_MODE_REARM_AT = 0;
+  win.__KVPV_USER_UI_UNTIL = 0;
+  win.KVPV_FAR_SCOPE = { status: () => scope };
+  win.KVPV_MODE = { armTianQuan() { arms++; }, status: () => modeState, stop() {} };
+  win.KVPV_TH300 = {
+    setTianQuanFiveBasics: () => ({ enabled: true }),
+    setTianQuanMpackExtras() {}, setTianQuanTuyetHoc() {}, setTianQuanTuyetHocVisualSpeed() {},
+    setTianQuanBasicVisualSpeed() {}, setBasicAnimationSpeed() {}, setScanInterval() {},
+    setInterleaved() {}, setBurst() {}, setTuyetHocPriority() {}
+  };
+  win.KVPV_EVENT_PRIORITY = { hold: () => false };
+  win.KVPV_V1 = { timers: {
+    setInterval(fn) { rearmTimer = fn; return {}; }, clearInterval() {},
+    setTimeout: () => 0, clearTimeout() {}
+  } };
+  globalThis.window = win;
+  for (const [key, value] of [
+    ['KVPV_V1', win.KVPV_V1], ['KVPV_MODE', win.KVPV_MODE],
+    ['KVPV_TH300', win.KVPV_TH300], ['KVPV_FAR_SCOPE', win.KVPV_FAR_SCOPE],
+    ['KVPV_EVENT_PRIORITY', win.KVPV_EVENT_PRIORITY], ['KVPV_DESKTOP_CONTROL', null],
+    ['KVPV_TQ_AUTO_CONTROL', null], ['KVPV_TQ_POSITION_ONLY', null],
+    ['KVPV_TQ_SINGLE_STRONGEST_TH', null]
+  ]) Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+
+  try {
+    const mod = await import(pathToFileURL(modulePath).href);
+    mod.initialize();
+    initializeAutoTianQuan();
+    const control = win.KVPV_DESKTOP_CONTROL;
+
+    assert.equal(control.receive([{ actor: ACTOR, revision: REVISION, modules: { [FILE]: true } }]), true);
+    assert.equal(arms, 1, 'profile apply arms Tian Quan once');
+    assert.equal(win.__KVPV_FAR_MODE_REARM_AT, 0, 'initial apply must not consume the stamp');
+
+    assert.equal(typeof rearmTimer, 'function', 'auto Tian Quan installed its re-arm timer');
+    rearmTimer();
+    assert.equal(arms, 2, 'auto Tian Quan re-arms once on the internal STOP');
+    assert.ok(win.__KVPV_FAR_MODE_REARM_AT > 0, 'shared stamp is published');
+
+    // modeState is still OFF, so desktop control qualifies too — but the shared
+    // stamp must stop it from starting Tian Quan a second time.
+    control.sync();
+    assert.equal(arms, 2, 'desktop control must not re-arm in the same window');
+
+    // Manual stop stays stopped on both paths even after the stamp is cleared.
+    win.__KVPV_FAR_MODE_REARM_AT = 0;
+    modeState = makeMode('Người dùng dừng combat mode');
+    rearmTimer();
+    control.sync();
+    assert.equal(arms, 2, 'a manual stop must never restart');
+    assert.match(readFileSync(modulePath, 'utf8'), /__KVPV_FAR_MODE_REARM_AT/);
+    assert.match(readFileSync(new URL('../esm/modules/11-auto-tianquan.mjs', import.meta.url), 'utf8'),
+      /__KVPV_FAR_MODE_REARM_AT/, 'both modules must share one re-arm stamp');
+  } finally {
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  }
 });
