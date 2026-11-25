@@ -572,7 +572,7 @@ test('Thiên Quan only radial-recovers to the 310 ring, never orbits', () => {
   const range = read('esm/modules/08-range-evidence.mjs');
   assert.match(range, /kind===STAGE_KIND&&W\.KVPV_MOVE_ATTACK\?\.standStill\?\.\(\)===true/);
   assert.match(range, /if\(tqStandStill\(\)\)\{[\s\S]{0,310}const castBand=/);
-  assert.match(range, /if\(tqStandStill\(\)\)\{[\s\S]{0,200}return goal!==null&&tqAtGoal\(d,goal\)/);
+  assert.match(range, /if\(tqStandStill\(\)\)\{[\s\S]{0,200}return goal!==null&&tqCastBand\(d,goal\)/);
   assert.match(range, /const CFG=\{min:300,max:310/);
   assert.match(range, /const TQ_GOAL_EPSILON=0\.001/);
   assert.match(range, /tqThPaceMs:1/, 'Tuyệt Học pace must default to 1ms below the old hardcoded 100ms');

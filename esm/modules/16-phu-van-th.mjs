@@ -19,25 +19,39 @@ export function initialize(){
 (__captureESMFunction((__esmLocal0=(() => {
   const W = window;
   // Temporary melee/dodge trial: same flag as module 00/08/09/11/17.
-  function farStandoffGoal(){return W.__KVPV_FAR_STANDOFF_OFF===true?240:305;}
+  const STAGE_KIND='THIEN'+'_QUAN';
+  function farStandoffGoal(kind=STAGE_KIND){
+    if(W.__KVPV_FAR_STANDOFF_OFF===true)return 240;
+    return Number(W.KVPV_FAR_STANDOFF?.goalFor?.(kind)??
+      (String(kind)===STAGE_KIND?306:305));
+  }
   function focusOff(){return W.KVPV_TQ_FOCUS?.blocks?.('PHU'+'_VAN')===true;}
+  function sharedProfile(goal){
+    if(!__getKVPV2())return;
+    const profile=__getKVPV2().setTianQuanFiveBasics?.(true,0);
+    if(profile?.available===false||profile?.enabled===false)throw Error('Far-ring full basic profile unavailable');
+    __getKVPV2().setTianQuanMpackExtras?.(true);
+    __getKVPV2().setTianQuanTuyetHoc?.(true);
+    __getKVPV2().setBasicAnimationSpeed?.(1);
+    __getKVPV2().setScanInterval?.(1);
+    __getKVPV2().setInterleaved?.(true, goal);
+    __getKVPV2().setBurst?.(false);
+    W.KVPV_COMBO_POLICY?.configure?.({burst:{enabled:false}});
+  }
   function applyProfile(){
-    if(focusOff()){
-      W.__KVPV_PHUVAN_FOCUS_SKIPPED=true;
+    const blocked=focusOff();
+    W.__KVPV_PHUVAN_FOCUS_SKIPPED=blocked;
+    if(blocked){
+      // Phù Văn entry stays off, but an already-loaded Thiên Quan tab still
+      // needs the far-ring profile and armed watcher or it stands there with
+      // no skill at all. This is idempotent with 11-auto-tianquan.start().
+      if(String(W.KVPV_FAR_SCOPE?.status?.()?.kind??'')!==STAGE_KIND)return;
+      sharedProfile(farStandoffGoal(STAGE_KIND));
+      if(__getKVPV0())__getKVPV0().armTianQuan();
       return;
     }
-    W.__KVPV_PHUVAN_FOCUS_SKIPPED=false;
-    if (__getKVPV2()) {
-      const profile=__getKVPV2().setTianQuanFiveBasics?.(true,0);
-      if(profile?.available===false||profile?.enabled===false)throw Error('Phu Van full basic profile unavailable');
-      __getKVPV2().setTianQuanMpackExtras?.(true);
-      __getKVPV2().setTianQuanTuyetHoc?.(true);
-      __getKVPV2().setBasicAnimationSpeed?.(1);
-      __getKVPV2().setScanInterval?.(1);
-      __getKVPV2().setInterleaved?.(true, farStandoffGoal());
-      __getKVPV2().setBurst?.(false);
-      W.KVPV_COMBO_POLICY?.configure?.({burst:{enabled:false}});
-    }
+    const kind=String(W.KVPV_FAR_SCOPE?.status?.()?.kind??'PHU'+'_VAN');
+    sharedProfile(farStandoffGoal(kind));
     if (__getKVPV1()) __getKVPV1().enabled = true;
     // Register for map changes to ensure settings are applied.
     if (__getKVPV0()) __getKVPV0().armTianQuan();

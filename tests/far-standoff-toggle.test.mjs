@@ -163,6 +163,35 @@ test('Thiên Quan 306 is exact: 305 and 307 are rejected', () => {
   assert.doesNotMatch(read('esm/modules/00-skill-pacing.mjs'), /TQ_STAND_TOLERANCE/);
 });
 
+test('Thiên Quan cast gate uses a fixed band so exact 306 does not freeze skills', () => {
+  const w = minimalWindow();
+  w.KVPV_FAR_SCOPE = { status: () => ({ kind: 'THIEN_QUAN', inside: true }) };
+  setWindow(w);
+  Object.defineProperty(globalThis, 'KVPV_FAR_SCOPE', {
+    configurable: true, writable: true, value: w.KVPV_FAR_SCOPE
+  });
+  Object.defineProperty(globalThis, 'KVPV_COMBAT_METRICS', {
+    configurable: true, writable: true, value: w.KVPV_COMBAT_METRICS
+  });
+  initializeRange();
+  const far = w.KVPV_COMBO_POLICY.status().farRing;
+  assert.equal(far.goal, 306, 'the waypoint is still fixed at 306');
+  assert.equal(far.tqGoalExact, true);
+  assert.equal(far.tqCastBand, 5, 'cast gate is separate from the waypoint');
+  assert.equal(w.KVPV_TH300.atTqGoal(305), false, 'exact-goal API still rejects 305');
+  assert.equal(w.KVPV_TH300.atTqCast(305), true, 'cast can still fire at 305.x');
+  assert.equal(w.KVPV_TH300.atTqCast(306.0005), true);
+  assert.equal(w.KVPV_TH300.atTqCast(301), true);
+  assert.equal(w.KVPV_TH300.atTqCast(310), true);
+  assert.equal(w.KVPV_TH300.atTqCast(300), false, 'outside the 300..310 ring');
+  assert.equal(w.KVPV_TH300.atTqCast(311), false);
+  assert.equal(w.KVPV_TH300.atTqCast(NaN), false);
+  const range = read('esm/modules/08-range-evidence.mjs');
+  assert.match(range, /if\(tqStandStill\(\)\)\{[\s\S]{0,300}return goal!==null&&tqCastBand\(d,goal\);/);
+  assert.match(range, /const castBand=goal!==null&&tqCastBand\(d,goal\);/);
+  assert.doesNotMatch(range, /TQ_STAND_TOLERANCE/);
+});
+
 test('auto Thiên Quan configures 306 (TQ) / 240 (melee) standoff goal', () => {
   const w = minimalWindow();
   const interleaved = [];

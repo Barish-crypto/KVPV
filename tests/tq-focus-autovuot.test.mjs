@@ -3,6 +3,7 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { initialize as initializeFarScope } from '../esm/modules/00-far-scope.mjs';
 import { initialize as initializeAutoTianQuan } from '../esm/modules/11-auto-tianquan.mjs';
+import { initialize as initializePhuVan } from '../esm/modules/16-phu-van-th.mjs';
 import { initialize as initializeLinLung } from '../esm/modules/17-linh-lung-th.mjs';
 
 function read(relative) {
@@ -66,6 +67,30 @@ test('temporary Thiên Quan focus blocks only Linh Lung / Phù Văn and can be r
   assert.equal(focus.blocks('LINH_LUNG'), false);
   assert.equal(focus.blocks('PHU_VAN'), true);
   assert.throws(() => focus.configure({ phuVan: 'yes' }), /boolean/);
+});
+
+test('Phù Văn focus pause still arms the far-ring profile on an already-loaded Thiên Quan tab', () => {
+  const w = minimalWindow();
+  initializeFarScope();
+  w.KVPV_TQ_FOCUS.configure({ enabled: true, linhLung: false, phuVan: false });
+  w.KVPV_FAR_SCOPE = { status: () => ({ kind: 'THIEN_QUAN', inside: true }) };
+  let armed = 0;
+  const interleaved = [];
+  w.KVPV_MODE = { armTianQuan() { armed++; }, syncMap() {}, stop() {} };
+  w.KVPV_TH300 = {
+    setTianQuanFiveBasics: () => ({ enabled: true, available: true }),
+    setTianQuanMpackExtras() {}, setTianQuanTuyetHoc() {},
+    setBasicAnimationSpeed() {}, setScanInterval() {},
+    setInterleaved(...args) { interleaved.push(args); }, setBurst() {}
+  };
+  setGlobal('KVPV_MODE', w.KVPV_MODE);
+  setGlobal('KVPV_TH300', w.KVPV_TH300);
+  setGlobal('KVPV_FAR_SCOPE', w.KVPV_FAR_SCOPE);
+
+  initializePhuVan();
+  assert.equal(w.__KVPV_PHUVAN_FOCUS_SKIPPED, true, 'Phù Văn entry remains paused');
+  assert.equal(armed, 1, 'Thiên Quan watcher is still armed');
+  assert.ok(interleaved.some(args => args[0] === true && args[1] === 306));
 });
 
 test('Linh Lung and Phù Văn entry paths honor the temporary focus toggle', () => {

@@ -1,8 +1,8 @@
-# KVPV V1 Memory
-Daily logs append-only.
+# KVPV Memory
+Daily append-only.
 
 ## Build
-- `esm/modules/*.mjs` source; build→FULL/ESM/MANIFEST; test289; `build-android.cjs`; `live/verify.cjs`. `src/` snapshot; ext loads FULL.
+- `esm/modules/*.mjs` source; build→FULL/ESM/MANIFEST; tests295; `build-android.cjs`; `live/verify.cjs`. `src/` snapshot; ext loads FULL.
 - `compactRuntime` joins<=95, no minify; bundler→buildId. Host rebuild150ms: declare first, `receive` try/catch, `__safeInit`→`KVPV_INIT_ERRORS`.
 - Never `delete window.KVPV_*`; `stop()` clears timers; `publish()` reasserts. `__captureESMFunction`+`api.mjs`; tests `installGlobals()`,`_O$`,`advance(200)`.
 - Gates `MAP_SKILL_SWEEP(_COMMIT)`,`GAP_SKILL_RETREAT`,`PLAYER_ASK_AT`,`ENTRY_POLICY.manual`,`EVENT_PRIORITY`. `allowKNB=false`, no fee/GM/forced holy2/3.
@@ -11,13 +11,13 @@ Daily logs append-only.
 ## Combat
 - `ASK_GAP10`, TH/engine10ms, cadence12+TH=12 AND5000ms; PvP77/78/80/81. DPS3/ask cap75ms `round_robin|damage_first`; `08` memo variety.
 - Visual `1e9` default, `false`→99, skip attack anims. Burst auto-off/manual1500; never `thAllowed=burstActive||...`.
-- Boss server immortal buff31/32; don't fake; opt90 learned skills. Companion `farSupport:true` skips range check verified target; opt-out `configure({farSupport:false})`. `SKILL_PACKAGE` auto MaThan+transform `.28`.
+- Boss server immortal31/32; don't fake; opt90 learned skills. Companion `farSupport:true` skips verified-target range; opt-out `configure({farSupport:false})`. `SKILL_PACKAGE` auto MaThan+transform `.28`.
 
 ## Movement/events
 - `serverMs=_Sa.svrTime` fallback>12h. Entry62 100ms, ACK real scene change, retry.8→5s soft120, only `event_window_closed` stops, timeout no `attempts++`.
 - Move-attack orbit200 arc12 lease `owner(true,radius)`, clamp `min+4..max-3`, yields08/09/84/12/85/23, noPvP.
-- Far ON300..310; LL/PV305; **TQ exact306** via `goalFor`; readers00/08/09/11/16/17/04. Melee220..260/240 opt-in `configure({enabled:false})`/`__KVPV_FAR_STANDOFF_OFF`; restore `configure({enabled:true})`; keep240.
-- TQ stand-still; only08 radial recovery1500; cast by distance not native `isValidRange`250. Boss dodge ON: `combat()`→1039, impact1012 marker `skillId*10000`; learn delay, `v120Forecast` top, V12 one owner; side220..260 only melee, radial<=325 far, never push goal; cd1600, lead330, `stop()`. Server authority.
+- Far ON300..310; LL/PV305; **TQ exact306** via `goalFor`; readers00/08/09/11/16/17/04. Melee220..260/240 opt-in `configure({enabled:false})`/`__KVPV_FAR_STANDOFF_OFF`; restore `configure({enabled:true})`.
+- TQ stand-still; 08 radial recovery1500; goal exact306, cast band301..310 (`tqCastBand`), not native `isValidRange`250; no SCAN/STRICT extras. Boss dodge: `combat()`→1039, impact1012 marker `skillId*10000`; learn delay, `v120Forecast` top, V12 one owner; side220..260 melee, radial<=325 far; cd1600, lead330, `stop()`. Server authority.
 
 ## Features
 - MaThan09/13/79 all maps; `09` ins+actor; `79` notify opt budget4 doneKey1m; `13` wait1500.
