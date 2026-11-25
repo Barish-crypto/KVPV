@@ -144,6 +144,8 @@ test('companion source flags and global verified target scope are exposed', () =
   assert.ok(source.includes('function approachTarget(key,context,target)'), 'support companions need a separate approach path');
   assert.ok(source.includes('approachTarget(key,context,target)'), 'approach must run before native skill selection');
   assert.ok(source.includes("S.approachReason[key]='approach_timeout_fallback'"), 'unreachable companion band must not block casts forever');
+  assert.ok(source.includes('phucOaBasicFocus.enabled===true&&!farRingScope()'), 'far-ring Phúc Oa must skip the common buff row');
+  assert.ok(source.includes('farRingScope()||phucOaFocus.skillId>0'), 'far-ring Phúc Oa must force the Tiên Kỹ rotation');
   assert.ok(source.includes("component(context,'_zet')"), 'approach must use the companion native mover');
   assert.ok(source.includes("approach:{...approach,farRingHold:false},farRingHoldTargets:['player','ride']"), 'status must show only player/ride hold range');
   assert.ok(source.includes('castDistance:90'), 'companion casts must wait until the native move has closed the distance');
@@ -2210,6 +2212,82 @@ test('companions cast on Thiên Quan even when native isValidTarget rejects the 
     combat.sync(false);
     assert.deepEqual(casts, [8012], 'pet must cast on Thiên Quan despite native isValidTarget=false');
     assert.ok(combat.status().farSupportSkips > 0, 'native companion range hint must be bypassed on the far ring');
+    combat.stop();
+  } finally {
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  }
+});
+
+test('Phúc Oa rotates all four Tiên Kỹ skills on far-ring maps', () => {
+  const keys = ['window', 'KVPV_V1', 'KVPV_FAR_SCOPE', 'KVPV_COMPANION_COMBAT'];
+  const previous = new Map(keys.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  const casts = [];
+  const target = { property: { get: key => key === 'type' ? 1 : key === 'hp' ? [120, 120] : key === 'id' ? 'mob' : null } };
+  const skillCfg = []; skillCfg[15] = 0;
+  const selector = {
+    _Cet: true,
+    get onlyCommon() { return this._Cet; },
+    set onlyCommon(value) { this._Cet = !!value; },
+    _rtt: [5611, 5612, 5613, 5614].map(id => [id, Date.now() + 60_000, 1000]),
+    _wet: [[9999, Date.now() - 1, 1000]],
+    selectSkill() {
+      if (this._Cet) return -1;
+      for (const row of this._rtt) if (Number(row?.[1]) < Date.now()) return Number(row[0]);
+      return -1;
+    },
+    property: { get: key => key === 'type' ? 9 : key === 'exterior' ? [0, 0, 0, 0, 0, 0] : null }
+  };
+  const fuwaCombat = {
+    target: null,
+    setTarget(value) { this.target = value; },
+    isValidTarget: () => true,
+    isValidRange: () => false,
+    isCooldown: () => false,
+    combat(id) { casts.push(id); return true; }
+  };
+  const fuwa = {
+    property: { get: key => key === 'type' ? 9 : key === 'id' ? 'fuwa' : null },
+    getComponent: type => type === 'skill' ? selector : type === 'combat' ? fuwaCombat : null,
+    on() {}, off() {}
+  };
+  const master = { target, isValidTarget: () => false, property: { get: () => null } };
+  const role = {
+    property: { get: key => key === 'type' ? 4 : key === 'fuwaContext' ? fuwa : key === 'id' ? 'player' : null },
+    getComponent: () => master,
+    on() {}, off() {}
+  };
+  const window = {
+    __KVPV_OWN_ACTOR_ID: '12345',
+    _Ba: {
+      _rJ: { _O$: { ins: { actorId: '12345', isDead: false } } },
+      _Jtt: { _ant: { ins: { getCfgById: () => skillCfg } } }
+    },
+    _C: { _Ba: { instance: { getRole: () => role } } },
+    _d: { _Yct: { _Eet: 'skill', _Het: 'combat' } },
+    _ft: { _po: { ins: { getCfgById: () => [] } } },
+    KVPV: { core: { scene: { combat: { claim: () => true } } } },
+    setInterval: () => ({}),
+    clearInterval() {}
+  };
+  Object.defineProperties(globalThis, {
+    window: { configurable: true, writable: true, value: window },
+    KVPV_V1: { configurable: true, writable: true, value: { scopeProfile: () => ({}), timers: {
+      setInterval: window.setInterval.bind(window), clearInterval: window.clearInterval.bind(window)
+    } } },
+    KVPV_FAR_SCOPE: { configurable: true, writable: true, value: { status: () => ({ inside: true, kind: 'THIEN_QUAN' }) } },
+    KVPV_COMPANION_COMBAT: { configurable: true, writable: true, value: null }
+  });
+
+  try {
+    initialize();
+    const combat = window.KVPV_COMPANION_COMBAT;
+    combat.configure({ tempo: { castsPerPoll: 1 }, rate: { minGapMs: 0, maxPerSec: 60, fuwaMinGapMs: 0 } });
+    for (let i = 0; i < 4; i++) combat.sync(false);
+    assert.deepEqual(casts, [5611, 5612, 5613, 5614], 'far-ring Phúc Oa must cast all four Tiên Kỹ skills, not the common buff');
+    assert.equal(combat.status().phucOaBasicFocus.farRingUsesTienKy, true);
     combat.stop();
   } finally {
     for (const [key, descriptor] of previous) {
