@@ -2,6 +2,7 @@
  * Nhặt đồ lãnh địa khi job daily đang là lanhdia.
  * Chỉ xét mục tiêu type 1, máu đọc từ property hp, tên thuộc một trong bốn nhóm: thần binh, thời trang, linh tí, linh dực.
  * Luật version 2 ghi nhóm đã thấy trong state.territoryLoot. Nhóm đã xử lý thì bỏ qua, không nhặt thêm ngoài bốn nhóm đó.
+ * cutoff=0 nghĩa là đánh hết máu boss rồi mới chuyển sang boss khác; không giữ lại 11% như cũ.
  * Chỉ chạy đúng actor và khi chưa halt.
  */
 import {getKVPV_DAILY as __getKVPV0,getKVPV_TERRITORY_LOOT as __getKVPV1} from '../api.mjs';
@@ -62,7 +63,7 @@ export function initialize(){
 (__captureESMFunction((__esmLocal0=(() => {
   'use strict';
   const W=window,actor=String(W.__KVPV_OWN_ACTOR_ID||'');
-  let cutoff=11,last={reason:'waiting_territory',selected:null,skipped:[]};
+  let cutoff=0,last={reason:'waiting_territory',selected:null,skipped:[]};
   const prop=__captureESMFunction((__esmLocal1=((o,k)=>o?.property?.get?.(k))),"prop");
   const groups={weapon:'than binh',fashion:'thoi trang',talisman:'linh ti',wings:'linh duc'};
   function lootKind(name){const text=String(name??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[đĐ]/g,'d').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();return Object.keys(groups).find(__captureESMFunction((__esmLocal3=(key=>(' '+text+' ').includes(' '+groups[key]+' '))),""))??null;}
@@ -89,7 +90,7 @@ __esmLocal6=shouldBlock;
   }
 __esmLocal8=decide;
 
-  W.KVPV_TERRITORY_LOOT=Object.freeze({decide,shouldBlock,percent,lootKind,status:__captureESMFunction((__esmLocal16=(()=>({...last,cutoffHPPercent:cutoff,seenLootGroups:(last.seenLootGroups??[]).slice(),skipped:last.skipped.slice()}))),"status"),setCutoff(value=11){
+  W.KVPV_TERRITORY_LOOT=Object.freeze({decide,shouldBlock,percent,lootKind,status:__captureESMFunction((__esmLocal16=(()=>({...last,cutoffHPPercent:cutoff,seenLootGroups:(last.seenLootGroups??[]).slice(),skipped:last.skipped.slice()}))),"status"),setCutoff(value=0){
 __esmLocal17=__captureESMMethod(this,"setCutoff","init");
 if(!Number.isFinite(value)||value<0||value>=100)throw Error('HP cutoff must be 0..99.999 percent');cutoff=value;return cutoff;}});
 })),""))();
