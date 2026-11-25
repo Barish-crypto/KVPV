@@ -3,7 +3,7 @@
  * start(options) bắt buộc có KVPV_LINHLUNG922, gọi armTianQuan() rồi tower.start(options). Thiếu bộ vượt thì ném "Thiếu bộ vượt Linh Lung Tháp".
  * stop() tắt cờ, dừng KVPV_LINHLUNG922 và syncMap.
  * status báo scope, tower, TH300, và hồi máu leave 35% / return 100% / kết boss khi máu boss còn 2%.
- * Khối thứ hai, nếu TH300 đã có, bật tuyệt học, animation 99, scan 1, interleaved 310.
+ * Khối thứ hai, nếu TH300 đã có, bật tuyệt học, animation giữ mặc định 1, scan 1, interleaved 310.
  * Hai chỗ khác có thể gọi start khi daily đang rảnh trên map thường: 29-quest-goals.js khi nhiệm vụ chính là tầng Linh Lung, và 33-progress-planner.js khi thiếu nguyên liệu Pháp Bảo.
  */
 import {getKVPV_FAR_SCOPE as __getKVPV0,getKVPV_LINHLUNG922 as __getKVPV1,getKVPV_LINHLUNG_TH as __getKVPV2,getKVPV_MODE as __getKVPV3,getKVPV_TH300 as __getKVPV4} from '../api.mjs';
@@ -83,8 +83,8 @@ return {enabled,scope:__getKVPV0()?.status?.(),tower:__getKVPV1()?.status?.(fals
         if(profile?.available===false||profile?.enabled===false)throw Error('Linh Lung full basic profile unavailable');
         __getKVPV4().setTianQuanMpackExtras?.(true);
         __getKVPV4().setTianQuanTuyetHoc?.(true);
-        // Client-only basic animation speed; server cooldown and damage are unchanged.
-        __getKVPV4().setBasicAnimationSpeed?.(99);
+        // Keep native animation speed; forcing 99 used to leak into other maps.
+        __getKVPV4().setBasicAnimationSpeed?.(1);
         __getKVPV4().setScanInterval?.(1);
         
         __getKVPV4().setInterleaved?.(true, 310);

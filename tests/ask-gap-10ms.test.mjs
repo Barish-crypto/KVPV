@@ -118,6 +118,8 @@ test('every canonical ask gate uses the shared gap, not a hardcoded 100ms', () =
     assert.match(src, /setScanInterval\?\.\(1\)/, file + ' must scan at 1ms');
     assert.match(src, /setTianQuanFiveBasics\?\.\(true,0\)/, file + ' must share the five-basics profile');
     assert.match(src, /setBurst\?\.\(false\)/, file + ' must keep burst off');
+    assert.match(src, /setBasicAnimationSpeed\?\.\(1\)/, file + ' must keep native animation');
+    assert.doesNotMatch(src, /setBasicAnimationSpeed\?\.\(99\)/, file + ' must not leak 99x animation to other maps');
   }
 });
 
