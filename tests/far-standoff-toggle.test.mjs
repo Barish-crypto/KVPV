@@ -70,9 +70,17 @@ test('far standoff ships on at 305 and melee is an explicit console opt-in', () 
   assert.deepEqual(toggle.status(), { enabled: true, off: false, goal: 305, min: 300, max: 310 });
   assert.equal(toggle.enabled, true);
   assert.equal(toggle.goal, 305);
+  // Scope-aware goal: only Thiên Quan moves to 306; the band stays 300..310.
+  assert.equal(toggle.goalFor('THIEN'+'_QUAN'), 306);
+  assert.equal(toggle.goalFor('LINH'+'_LUNG'), 305);
+  assert.equal(toggle.goalFor('PHU'+'_VAN'), 305);
+  assert.deepEqual(toggle.status('THIEN'+'_QUAN'), { enabled: true, off: false, goal: 306, min: 300, max: 310 });
+  assert.deepEqual(toggle.status('LINH'+'_LUNG'), { enabled: true, off: false, goal: 305, min: 300, max: 310 });
   // Opt into the temporary melee band, then restore the default far ring.
   assert.deepEqual(toggle.configure({ enabled: false }), { enabled: false, off: true, goal: 240, min: 220, max: 260 });
+  assert.equal(toggle.goalFor('THIEN'+'_QUAN'), 240, 'melee opt-in overrides the TQ goal');
   assert.deepEqual(toggle.configure({ enabled: true }), { enabled: true, off: false, goal: 305, min: 300, max: 310 });
+  assert.equal(toggle.goalFor('THIEN'+'_QUAN'), 306, 'TQ goal returns after restore');
   assert.throws(() => toggle.configure({ enabled: 'yes' }), /boolean/);
 });
 
@@ -131,7 +139,7 @@ test('range evidence switches the far-ring cast band with the same toggle', () =
   );
 });
 
-test('auto Thiên Quan configures 305 only while the standoff is enabled', () => {
+test('auto Thiên Quan configures 306 (TQ) / 240 (melee) standoff goal', () => {
   const w = minimalWindow();
   const interleaved = [];
   w.__KVPV_FAR_STANDOFF_OFF = true;
@@ -153,8 +161,8 @@ test('auto Thiên Quan configures 305 only while the standoff is enabled', () =>
 
   w.__KVPV_FAR_STANDOFF_OFF = false;
   w.KVPV_TQ_AUTO_CONTROL.start();
-  assert.equal(w.KVPV_TQ_POSITION_ONLY.distance, 305);
-  assert.ok(interleaved.some(args => args[0] === true && args[1] === 305));
+  assert.equal(w.KVPV_TQ_POSITION_ONLY.distance, 306, 'Thiên Quan stands off at 306');
+  assert.ok(interleaved.some(args => args[0] === true && args[1] === 306));
 });
 
 test('every far-ring controller reads the temporary toggle', () => {

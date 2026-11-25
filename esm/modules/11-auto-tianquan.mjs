@@ -1,7 +1,7 @@
 /* ===== KVPV SRC =====
  * Tự đưa nhân vật vào thế đánh Thiên Quan.
  * Cấu hình skill gom về kiểu Phù Văn: scan 1 ms, animation basic 99, interleaved 305, burst tắt.
- * Vẫn giữ cổng desktop control và KVPV_TQ_POSITION_ONLY: đứng 305, heal=false.
+ * Vẫn giữ cổng desktop control và KVPV_TQ_POSITION_ONLY: đứng 306 (TQ), heal=false.
  * Bộ theo dõi map quyết định lúc thật sự start. Không tự bịa đường vào ải.
  */
 import {getKVPV_MODE as __getKVPV2,getKVPV_TH300 as __getKVPV3,getKVPV_V1 as __getKVPV9} from '../api.mjs';
@@ -17,12 +17,20 @@ export function initialize(){
 /* Tian Quan automation is installed only through the local desktop control. */
 (__captureESMFunction((__esmLocal0=(() => {
   const W=window;
-  // Temporary melee/dodge trial: keep the far-ring modules armed, but move the
-  // configured standoff to the native cast band while the toggle is off.
-  function farStandoffGoal(){return W.__KVPV_FAR_STANDOFF_OFF===true?240:305;}
+  const STAGE_KIND='THIEN'+'_QUAN';
+  // Shared scope-aware goal. Thiên Quan stands off at 306; Linh Lung / Phù Văn
+  // keep 305; the explicit melee opt-in still collapses everything to 240.
+  // Delegate to the single source in 00-far-scope so all controllers agree.
+  // When no scope is live yet, this TQ-only module falls back to its own kind
+  // so KVPV_TQ_POSITION_ONLY/interleaved are deterministically 306.
+  function farStandoffGoal(kind){
+    const scopeKind=String(kind??W.KVPV_FAR_SCOPE?.status?.()?.kind??STAGE_KIND);
+    if(W.__KVPV_FAR_STANDOFF_OFF===true)return 240;
+    return Number(W.KVPV_FAR_STANDOFF?.goalFor?.(scopeKind)??
+      (scopeKind===STAGE_KIND?306:305));
+  }
   W.KVPV_TQ_SINGLE_STRONGEST_TH=false;
   W.KVPV_TQ_POSITION_ONLY=Object.freeze({enabled:false,distance:farStandoffGoal(),heal:false});
-  const STAGE_KIND='THIEN'+'_QUAN';
   let requested=false;
   const control=Object.freeze({
     start(){

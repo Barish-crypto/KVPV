@@ -269,14 +269,23 @@ __esmLocal11=expeditionFinalBoss;
   //   KVPV_FAR_STANDOFF.configure({enabled:false})
   // and can be turned back off with configure({enabled:true}).
   const FAR_STANDOFF_GOAL=305,FAR_STANDOFF_MIN=300,FAR_STANDOFF_MAX=310;
+  const FAR_STANDOFF_TQ_GOAL=306;
   const FAR_MELEE_GOAL=240,FAR_MELEE_MIN=220,FAR_MELEE_MAX=260;
   W.__KVPV_FAR_STANDOFF_OFF=false;
+  // One scope-aware goal for every far-ring controller. Thiên Quan uses 306;
+  // Linh Lung / Phù Văn keep 305. The band stays 300..310 for all three, and
+  // the melee opt-in still overrides everything with 240.
+  function goalFor(kind){
+    if(W.__KVPV_FAR_STANDOFF_OFF===true)return FAR_MELEE_GOAL;
+    return String(kind)==='THIEN'+'_QUAN'?FAR_STANDOFF_TQ_GOAL:FAR_STANDOFF_GOAL;
+  }
   W.KVPV_FAR_STANDOFF=Object.freeze({
     get enabled(){return W.__KVPV_FAR_STANDOFF_OFF!==true;},
     get off(){return W.__KVPV_FAR_STANDOFF_OFF===true;},
     get goal(){return W.__KVPV_FAR_STANDOFF_OFF===true?FAR_MELEE_GOAL:FAR_STANDOFF_GOAL;},
     get min(){return W.__KVPV_FAR_STANDOFF_OFF===true?FAR_MELEE_MIN:FAR_STANDOFF_MIN;},
     get max(){return W.__KVPV_FAR_STANDOFF_OFF===true?FAR_MELEE_MAX:FAR_STANDOFF_MAX;},
+    goalFor,
     configure(config={}){
       if(config.enabled!==undefined){
         if(typeof config.enabled!=='boolean')throw Error('Far standoff enabled must be boolean');
@@ -284,7 +293,9 @@ __esmLocal11=expeditionFinalBoss;
       }
       return this.status();
     },
-    status(){return {enabled:this.enabled,off:this.off,goal:this.goal,min:this.min,max:this.max};}
+    // status() keeps the legacy no-argument shape (goal 305) for older callers;
+    // status(kind) reports the scope-aware goal used by current controllers.
+    status(kind){return {enabled:this.enabled,off:this.off,goal:kind===undefined?this.goal:goalFor(kind),min:this.min,max:this.max};}
   });
 
   W.KVPV_FAR_SCOPE=Object.freeze({status,tower,rune,truTien,expedition,expeditionFinalBoss,expeditionFinalTarget,expeditionCastDistance,inside:__captureESMFunction((__esmLocal8=(()=>status().inside)),"inside"),eligible,genericBoss,setAllBosses(){

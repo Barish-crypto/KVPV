@@ -790,15 +790,21 @@ export function initialize(){
   // applied to the cast distance itself (not just to the walk target) so
   // atPosition()/castReady() keep agreeing with where the orbit stands.
   const farRingBoss=__captureESMFunction((__esmLocal396=(()=>FAR_RING_SCOPES.includes(String(__getKVPV4()?.status?.()?.kind??'')))),"farRingBoss");
+  // Scope-aware goal from the shared helper: 306 on Thiên Quan, 305 elsewhere.
+  function farGoalForCurrent(){
+    const kind=String(__getKVPV4()?.status?.()?.kind??'');
+    // Shared goal source first; standalone fallback keeps Thiên Quan at 306.
+    return Number(W.KVPV_FAR_STANDOFF?.goalFor?.(kind)??(kind==='THIEN'+'_QUAN'?306:FAR_RING_GOAL));
+  }
   const farRingGoal=__captureESMFunction((__esmLocal397=(()=>{
     const lo=CFG.min+4,hi=Math.max(lo,CFG.max-2);
     if(farStandoffOff())return Math.min(Math.max(FAR_MELEE_GOAL,lo),hi);
-    return Math.min(Math.max(FAR_RING_GOAL,lo),hi);
+    return Math.min(Math.max(farGoalForCurrent(),lo),hi);
   })),"farRingGoal");
 
   for(const key of ['goal','min','max','basicOnly']){let base=CFG[key];Object.defineProperty(CFG,key,{enumerable:true,configurable:true,get(){
 __esmLocal37=__captureESMMethod(this,"get","init");
-if(farRingBoss()&&key!=='basicOnly'){if(farStandoffOff()){if(key==='goal')return FAR_MELEE_GOAL;if(key==='min')return FAR_MELEE_MIN;if(key==='max')return FAR_MELEE_MAX;}if(key==='goal')return FAR_RING_GOAL;if(key==='min')return FAR_RING_MIN;if(key==='max')return FAR_RING_MAX;}const fixed=tqConfiguredGoal();if(fixed!==null&&key!=='basicOnly'){if(key==='goal')return fixed;if(key==='max')return fixed+10;return fixed===300?295:fixed>300?300:280;}if(tqDistanceOnly()){if(key==='goal')return FAR_RING_GOAL;if(key==='min')return FAR_RING_MIN;if(key==='max')return FAR_RING_MAX;}const p=scopedCombat();if(!p)return base;if(key==='basicOnly')return p.mode==='basic8001';if(key==='goal')return p.distance;if(key==='max')return p.distance+10;return p.distance===300?295:p.distance>300?300:280;},set(value){
+if(farRingBoss()&&key!=='basicOnly'){if(farStandoffOff()){if(key==='goal')return FAR_MELEE_GOAL;if(key==='min')return FAR_MELEE_MIN;if(key==='max')return FAR_MELEE_MAX;}if(key==='goal')return farGoalForCurrent();if(key==='min')return FAR_RING_MIN;if(key==='max')return FAR_RING_MAX;}const fixed=tqConfiguredGoal();if(fixed!==null&&key!=='basicOnly'){if(key==='goal')return fixed;if(key==='max')return fixed+10;return fixed===300?295:fixed>300?300:280;}if(tqDistanceOnly()){if(key==='goal')return farGoalForCurrent();if(key==='min')return FAR_RING_MIN;if(key==='max')return FAR_RING_MAX;}const p=scopedCombat();if(!p)return base;if(key==='basicOnly')return p.mode==='basic8001';if(key==='goal')return p.distance;if(key==='max')return p.distance+10;return p.distance===300?295:p.distance>300?300:280;},set(value){
 __esmLocal38=__captureESMMethod(this,"set","init");
 base=value;}});}
 
@@ -2328,7 +2334,7 @@ __esmLocal203=tqNativeReadyRepeat;
 
   function targetDistance(){
     if(farRingBoss())return farRingGoal();
-    if(tqDistanceOnly())return farStandoffOff()?FAR_MELEE_GOAL:FAR_RING_GOAL;
+    if(tqDistanceOnly())return farStandoffOff()?FAR_MELEE_GOAL:farGoalForCurrent();
     // floor goes on the cast distance itself so atPosition() and the orbit agree.
     if(farRingBoss())return farRingGoal();
     if(tqFive?.active())return CFG.goal;
@@ -3663,7 +3669,7 @@ __esmLocal319=report;
 
   
 
-  function setDistance(value){const far=farRingBoss(),melee=far&&farStandoffOff(),d=far?(melee?FAR_MELEE_GOAL:FAR_RING_GOAL):Number(value);if(!Number.isFinite(d)||d<=(melee?0:280)||d>600)throw Error('Distance must be in (280,600]');
+  function setDistance(value){const far=farRingBoss(),melee=far&&farStandoffOff(),d=far?(melee?FAR_MELEE_GOAL:farGoalForCurrent()):Number(value);if(!Number.isFinite(d)||d<=(melee?0:280)||d>600)throw Error('Distance must be in (280,600]');
 
     __getKVPV7()?.setTrialRange?.(far?farRingMax():d+10);CFG.goal=d;CFG.min=far?farRingMin():d===300?295:d>300?300:280;CFG.max=far?farRingMax():d+10;
 

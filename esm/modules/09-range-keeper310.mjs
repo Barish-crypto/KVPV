@@ -69,9 +69,9 @@ function holdDistance(scope,target,currentDistance){
  // Temporary melee/dodge trial: the three far-ring bosses are approached to
  // the native cast band instead of the 305 standing ring.
  if(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(scope?.kind)&&W.__KVPV_FAR_STANDOFF_OFF===true)return 240;
- // All three far-ring towers stand in the 300..310 band, goal 305. Ordinary
- // maps keep the legacy 310 standoff; this keeper is shared between them.
- if(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(scope?.kind))return 305;
+ // All three far-ring towers stand in the 300..310 band. Thiên Quan uses 306,
+ // Linh Lung / Phù Văn keep 305. Ordinary maps keep the legacy 310 standoff.
+ if(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(scope?.kind))return Number(W.KVPV_FAR_STANDOFF?.goalFor?.(scope?.kind)??(scope?.kind==='THIEN'+'_QUAN'?306:305));
  if(scope?.kind!=='EXPEDITION')return C.distance;
  const distance=Number(__getKVPV3()?.expeditionCastDistance?.(target));
  return Number.isFinite(distance)&&distance>0?distance:null;

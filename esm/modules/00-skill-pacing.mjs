@@ -135,11 +135,13 @@ const MA_SELF_LEASE_BAND=40;
 const MA_PVP_KEYS=Object.freeze(['KVPV_PVP_LUOFENG','KVPV_TULA_PVP','KVPV_TIENMA_PVP','KVPV_TRANH_BA_TU_PHUONG']);
 // stand nearer than the far ring, no matter which controller holds the lease or
 // what the spatial map would prefer.
-// Far-ring standoff: 300..310 with a 305 goal on all three tower scopes.
-// Map-ordinary 310 movement is untouched; only these scopes use this band.
+// Far-ring standoff: 300..310 band on all three tower scopes. Thiên Quan
+// stands at 306, Linh Lung / Phù Văn keep 305. Map-ordinary 310 movement is
+// untouched; only these scopes use this band.
 const FAR_RING_GOAL=305;
 const FAR_RING_MIN=300;
 const FAR_RING_MAX=310;
+const FAR_STANDOFF_TQ_GOAL=306;
 const FAR_RING_SLACK=3;
 // Temporary melee/dodge trial on the same three scopes. Kept next to the ring
 // constants so every movement decision can switch with one console command.
@@ -160,7 +162,15 @@ const TQ_STAND_TOLERANCE=5;
 // kills. Standing on the ring keeps the same damage and the smallest exposure.
 // These scopes keep the far-ring standoff, they only drop the orbit.
 function farStandoffOff(){return window.__KVPV_FAR_STANDOFF_OFF===true;}
-function farGoal(){return farStandoffOff()?FAR_MELEE_GOAL:FAR_RING_GOAL;}
+// Single scope-aware goal source is KVPV_FAR_STANDOFF.goalFor (00-far-scope).
+// The local fallback keeps Thiên Quan at 306 when pacing runs standalone,
+// before the far-scope module has installed the shared API.
+function farGoal(far){
+  if(farStandoffOff())return FAR_MELEE_GOAL;
+  const api=window.KVPV_FAR_STANDOFF;
+  if(typeof api?.goalFor==='function')return Number(api.goalFor(far)??FAR_RING_GOAL);
+  return String(far)==='THIEN'+'_QUAN'?FAR_STANDOFF_TQ_GOAL:FAR_RING_GOAL;
+}
 function farMin(){return farStandoffOff()?FAR_MELEE_MIN:FAR_RING_MIN;}
 function farMax(){return farStandoffOff()?FAR_MELEE_MAX:FAR_RING_MAX;}
 function maFarScope(){
@@ -187,7 +197,7 @@ function maOwner(ok,goal){
   if(orbit.owner&&Number.isFinite(g)&&g>0&&g<=2000){
     const far=maFarScope();
     orbit.farScope=far;
-    ma.goal=far?farGoal():g;
+    ma.goal=far?farGoal(far):g;
   }
   return maStatus();
 }
@@ -465,7 +475,8 @@ function orbitTickUnsafe(){
     if(now-orbit.lastAt<ma.intervalMs)return maStatus();
     spots.holding=false;
     const angle=Math.atan2(ctx.a.y-ctx.b.y,ctx.a.x-ctx.b.x);
-    const bx=ctx.b.x+Math.cos(angle)*farGoal(),by=ctx.b.y+Math.sin(angle)*farGoal();
+    const ringGoal=farGoal(far);
+    const bx=ctx.b.x+Math.cos(angle)*ringGoal,by=ctx.b.y+Math.sin(angle)*ringGoal;
     if(Number.isFinite(bx)&&Number.isFinite(by)){
       try{
         orbit.owning=true;
