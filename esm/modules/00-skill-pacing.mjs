@@ -250,6 +250,10 @@ const smart={enabled:true,minDwellMs:2500,holdMs:12000,exploreMs:6000,maxContext
 // instead of waiting for a server-confirmed dodge. All waypoints stay on the
 // 310 ring and the existing native gates still decide every cast.
 const farArcOnEntry={enabled:true,ms:6000,key:'',at:0,reachedKey:'',yieldOnReach:true};
+// Linh Lung / Phù Văn only last ~30s: walking to the rear arc wastes the
+// window. They deploy at the ring with the full skill package on scan one.
+const NO_ENTRY_ARC_SCOPES=Object.freeze(['LINH'+'_LUNG','PHU'+'_VAN']);
+function farArcEntryEnabled(){return farArcOnEntry.enabled&&!NO_ENTRY_ARC_SCOPES.includes(maFarScope());}
 const spots={map:new Map(),key:'',bucketKey:'',sectorCount:SPOT_SECTORS,sector:-1,best:-1,target:-1,mode:'scan',holding:false,
   heldSince:0,bestSince:0,exploreUntil:0,lastCastSector:-1,lastCastAt:0};
 function maSpotBucket(key,count=SPOT_SECTORS){
@@ -448,12 +452,12 @@ function orbitTickUnsafe(){
   orbit.stillScope=still;
   const fine=!!far&&smart.enabled&&smart.fineFarRing===true;
   const pressure=maDodgePressure(now);
-  if(far&&farArcOnEntry.enabled&&farArcOnEntry.key!==ctx.key){farArcOnEntry.key=ctx.key;farArcOnEntry.at=now;farArcOnEntry.reachedKey='';}
-  const entryArc=far&&farArcOnEntry.enabled&&farArcOnEntry.ms>0&&farArcOnEntry.key===ctx.key&&now-farArcOnEntry.at<farArcOnEntry.ms;
+  if(far&&farArcEntryEnabled()&&farArcOnEntry.key!==ctx.key){farArcOnEntry.key=ctx.key;farArcOnEntry.at=now;farArcOnEntry.reachedKey='';}
+  const entryArc=far&&farArcEntryEnabled()&&farArcOnEntry.ms>0&&farArcOnEntry.key===ctx.key&&now-farArcOnEntry.at<farArcOnEntry.ms;
   const activeFine=fine&&(pressure.active||entryArc);
   // Linh Lung / Phù Văn: once the rear position is reached, stop issuing moveTo
   // and hand combat back to the skill package. Thiên Quan keeps its own rules.
-  if(fine&&far&&farArcOnEntry.yieldOnReach&&farArcOnEntry.reachedKey===ctx.key&&maFarScope()!=='THIEN'+'_QUAN'){
+  if(fine&&far&&farArcEntryEnabled()&&farArcOnEntry.yieldOnReach&&farArcOnEntry.reachedKey===ctx.key&&maFarScope()!=='THIEN'+'_QUAN'){
     spots.holding=true;orbit.reason='back_arc_yield_to_skills';return maSkip('back_arc_reached','movement_yielded');
   }
   if(still&&!activeFine){spots.holding=false;return maSkip('still_scope','standing_still');}
@@ -650,7 +654,7 @@ function maSpotsStatus(){
     holding:spots.holding,holds:orbit.spotHolds,
     // Far-ring maps never sample sectors (a sector chord dips inside the ring),
     // so `mode` keeps its last value there and this flag tells the truth.
-    farRingArc:maFarScope()!==''&&smart.fineFarRing,farArcOnEntry:{enabled:farArcOnEntry.enabled,ms:farArcOnEntry.ms,yieldOnReach:farArcOnEntry.yieldOnReach,reached:farArcOnEntry.reachedKey!=='',active:farArcOnEntry.enabled&&farArcOnEntry.ms>0&&farArcOnEntry.key!==''&&Date.now()-farArcOnEntry.at<farArcOnEntry.ms},
+    farRingArc:maFarScope()!==''&&smart.fineFarRing,farArcOnEntry:{enabled:farArcOnEntry.enabled,enabledForScope:farArcEntryEnabled(),ms:farArcOnEntry.ms,yieldOnReach:farArcOnEntry.yieldOnReach,reached:farArcOnEntry.reachedKey!=='',active:farArcEntryEnabled()&&farArcOnEntry.ms>0&&farArcOnEntry.key!==''&&Date.now()-farArcOnEntry.at<farArcOnEntry.ms},
     heldMs:spots.bestSince?Date.now()-spots.bestSince:0,minDwellMs:smart.minDwellMs,
     holdMs:smart.holdMs,exploreMs:smart.exploreMs,sectors,
     note:'Normal maps score 8 sectors of 45 degrees by server-confirmed damage. Far-ring maps sweep only the 180 degrees behind the Boss face in 12-degree arc steps on the 310 ring, never crossing the Boss front or leaving the 302..310 band.'};
@@ -705,7 +709,7 @@ function maStatus(){
     farScope:maFarScope(),farRingMin:FAR_RING_MIN,dodge:maDodgePressure(),
     stillScope:maStillScope(),stillScopes:[...stillScopes],standStillScope:maStandStillScope(),tqStandStill:ma.tqStandStill===true,tqStandTolerance:TQ_STAND_TOLERANCE,
     ringRecovery:maRingRecovery(),
-    farArcOnEntry:{enabled:farArcOnEntry.enabled,ms:farArcOnEntry.ms,yieldOnReach:farArcOnEntry.yieldOnReach,reached:farArcOnEntry.reachedKey!=='',active:farArcOnEntry.enabled&&farArcOnEntry.ms>0&&farArcOnEntry.key!==''&&Date.now()-farArcOnEntry.at<farArcOnEntry.ms},
+    farArcOnEntry:{enabled:farArcOnEntry.enabled,enabledForScope:farArcEntryEnabled(),ms:farArcOnEntry.ms,yieldOnReach:farArcOnEntry.yieldOnReach,reached:farArcOnEntry.reachedKey!=='',active:farArcEntryEnabled()&&farArcOnEntry.ms>0&&farArcOnEntry.key!==''&&Date.now()-farArcOnEntry.at<farArcOnEntry.ms},
     diagnosis:maDiagnosis(),
     spots:maSpotsStatus(),
     note:'Issues bounded native moveTo waypoints around the boss while the basic-first sweep fires. Native cooldown/range/target and client cast acceptance are unchanged; server still confirms hits.'};
