@@ -20,32 +20,31 @@ export function initialize(){
   const W = window;
   // Temporary melee/dodge trial: same flag as module 00/08/09/11/17.
   function farStandoffGoal(){return W.__KVPV_FAR_STANDOFF_OFF===true?240:305;}
-  
-  if (__getKVPV2()) {
-    
-    const profile=__getKVPV2().setTianQuanFiveBasics?.(true,0);
-    if(profile?.available===false||profile?.enabled===false)throw Error('Phu Van full basic profile unavailable');
-    __getKVPV2().setTianQuanMpackExtras?.(true);
-    __getKVPV2().setTianQuanTuyetHoc?.(true);
-    
-    __getKVPV2().setBasicAnimationSpeed?.(1);
-    __getKVPV2().setScanInterval?.(1);
-    
-    __getKVPV2().setInterleaved?.(true, farStandoffGoal());
-    __getKVPV2().setBurst?.(false);
-    W.KVPV_COMBO_POLICY?.configure?.({burst:{enabled:false}});
+  function focusOff(){return W.KVPV_TQ_FOCUS?.blocks?.('PHU'+'_VAN')===true;}
+  function applyProfile(){
+    if(focusOff()){
+      W.__KVPV_PHUVAN_FOCUS_SKIPPED=true;
+      return;
+    }
+    W.__KVPV_PHUVAN_FOCUS_SKIPPED=false;
+    if (__getKVPV2()) {
+      const profile=__getKVPV2().setTianQuanFiveBasics?.(true,0);
+      if(profile?.available===false||profile?.enabled===false)throw Error('Phu Van full basic profile unavailable');
+      __getKVPV2().setTianQuanMpackExtras?.(true);
+      __getKVPV2().setTianQuanTuyetHoc?.(true);
+      __getKVPV2().setBasicAnimationSpeed?.(1);
+      __getKVPV2().setScanInterval?.(1);
+      __getKVPV2().setInterleaved?.(true, farStandoffGoal());
+      __getKVPV2().setBurst?.(false);
+      W.KVPV_COMBO_POLICY?.configure?.({burst:{enabled:false}});
+    }
+    if (__getKVPV1()) __getKVPV1().enabled = true;
+    // Register for map changes to ensure settings are applied.
+    if (__getKVPV0()) __getKVPV0().armTianQuan();
   }
-  
-  
-  if (__getKVPV1()) {
-    
-    __getKVPV1().enabled = true;
-  }
-  
-  // Register for map changes to ensure settings are applied
-  if (__getKVPV0()) {
-    __getKVPV0().armTianQuan(); // Ensure Tian Quan mode is active for tower combat
-  }
+  const hooks=Array.isArray(W.__KVPV_TQ_FOCUS_ON_HOOKS)?W.__KVPV_TQ_FOCUS_ON_HOOKS:(W.__KVPV_TQ_FOCUS_ON_HOOKS=[]);
+  hooks.push(applyProfile);
+  applyProfile();
 })),""))();
 
 }

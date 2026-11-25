@@ -41,7 +41,8 @@ export function initialize(){
 
 (__captureESMFunction((__esmLocal0=(() => {
 
-  const W=window;let enabled=__getKVPV2()?.enabled!==false,manualStopped=false,lastAutoAt=0,lastAutoScope='';
+  const W=window;let enabled=__getKVPV2()?.enabled!==false,manualStopped=false,lastAutoAt=0,lastAutoScope='',focusPaused=false;
+  function focusOff(){return W.KVPV_TQ_FOCUS?.blocks?.('LINH'+'_LUNG')===true;}
 
   W.KVPV_LINHLUNG_TH=Object.freeze({
 
@@ -51,11 +52,16 @@ return enabled;},
 
     start(options={}){
 __esmLocal2=__captureESMMethod(this,"start","init");
+if(focusOff()){
+        if(focusPaused===false)focusPaused=enabled;
+        enabled=false;
+        return W.KVPV_LINHLUNG_TH?.status?.();
+      }
 const tower=__getKVPV1();
 
       if(!tower?.start)throw Error('Thiếu bộ vượt Linh Lung Tháp');
 
-      enabled=true;manualStopped=false;
+      enabled=true;manualStopped=false;focusPaused=false;
       __getKVPV3().armTianQuan();return tower.start(options);},
 
     stop(){
@@ -65,17 +71,19 @@ __esmLocal3=__captureESMMethod(this,"stop","init");
 
     status(){
 __esmLocal4=__captureESMMethod(this,"status","init");
-return {enabled,manualStopped,scope:__getKVPV0()?.status?.(),tower:__getKVPV1()?.status?.(false),
+return {enabled,manualStopped,focusPaused,focusOff:focusOff(),scope:__getKVPV0()?.status?.(),tower:__getKVPV1()?.status?.(false),
       burst30s:W.KVPV_COMBO_POLICY?.status?.()?.burst30s??null,autoArmed:lastAutoAt>0,
       combat:__getKVPV4()?.status?.(false),recovery:{enabled:true,leavePct:35,returnPct:100,finishBossHpPct:2}};}
 
   });
+  if(focusOff()){focusPaused=enabled;enabled=false;}
 
   // Quest goals only start this module for one specific main quest. Entering
   // Linh Lung by another route left TH300/HitRun disarmed while companions
   // still attacked, so the main character looked frozen. Auto-arm on map entry
   // unless the user explicitly stopped the tower.
   function autoArm(){
+    if(focusOff())return;
     const scope=W.KVPV_FAR_SCOPE?.status?.(),kind=String(scope?.kind??'');
     if(kind!=='LINH'+'_LUNG')return;
     const key=kind+'/'+String(scope?.current??'')+'/'+String(scope?.floor??'');
@@ -91,6 +99,11 @@ return {enabled,manualStopped,scope:__getKVPV0()?.status?.(),tower:__getKVPV1()?
   }
   const schedule=(__getKVPV5()?.timers?.setInterval??W.setInterval);
   if(typeof schedule==='function'){schedule(autoArm,1000);autoArm();}
+  const hooks=Array.isArray(W.__KVPV_TQ_FOCUS_ON_HOOKS)?W.__KVPV_TQ_FOCUS_ON_HOOKS:(W.__KVPV_TQ_FOCUS_ON_HOOKS=[]);
+  hooks.push(()=>{
+    if(focusOff())return;
+    if(focusPaused){focusPaused=false;enabled=true;}
+  });
 
 })),""))();
 
@@ -98,6 +111,7 @@ return {enabled,manualStopped,scope:__getKVPV0()?.status?.(),tower:__getKVPV1()?
 
 (__captureESMFunction((__esmLocal5=(() => {
   const W = window;
+  if(W.KVPV_TQ_FOCUS?.blocks?.('LINH'+'_LUNG')===true)return;
   // Temporary melee/dodge trial: same flag as module 00/08/09/11/16.
   function farStandoffGoal(){return W.__KVPV_FAR_STANDOFF_OFF===true?240:305;}
   if (__getKVPV4()) {

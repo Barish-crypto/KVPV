@@ -272,6 +272,37 @@ __esmLocal11=expeditionFinalBoss;
   const FAR_STANDOFF_TQ_GOAL=306;
   const FAR_MELEE_GOAL=240,FAR_MELEE_MIN=220,FAR_MELEE_MAX=260;
   W.__KVPV_FAR_STANDOFF_OFF=false;
+  // Temporary single-map focus: run Thiên Quan only. Linh Lung / Phù Văn
+  // entry, auto-arm and profile setup stay dormant until re-enabled here.
+  // configure({enabled:false}) restores both at once without a reload.
+  const TQ_FOCUS={enabled:true,linhLung:false,phuVan:false};
+  function focusBlocks(kind){
+    if(TQ_FOCUS.enabled!==true)return false;
+    const k=String(kind??'');
+    if(k==='LINH'+'_LUNG')return TQ_FOCUS.linhLung!==true;
+    if(k==='PHU'+'_VAN')return TQ_FOCUS.phuVan!==true;
+    return false;
+  }
+  W.KVPV_TQ_FOCUS=Object.freeze({
+    get enabled(){return TQ_FOCUS.enabled===true;},
+    get linhLung(){return TQ_FOCUS.linhLung===true;},
+    get phuVan(){return TQ_FOCUS.phuVan===true;},
+    blocks:focusBlocks,
+    configure(config={}){
+      for(const key of ['enabled','linhLung','phuVan']){
+        if(config[key]!==undefined){
+          if(typeof config[key]!=='boolean')throw Error('TQ focus '+key+' must be boolean');
+          TQ_FOCUS[key]=config[key];
+        }
+      }
+      const out=this.status();
+      const hooks=Array.isArray(W.__KVPV_TQ_FOCUS_ON_HOOKS)?W.__KVPV_TQ_FOCUS_ON_HOOKS:[];
+      for(const hook of hooks){try{hook();}catch(_){}}
+      return out;
+    },
+    status(){return {enabled:TQ_FOCUS.enabled===true,linhLung:TQ_FOCUS.linhLung===true,
+      phuVan:TQ_FOCUS.phuVan===true,blocked:{linhLung:focusBlocks('LINH'+'_LUNG'),phuVan:focusBlocks('PHU'+'_VAN')}};}
+  });
   // One scope-aware goal for every far-ring controller. Thiên Quan uses 306;
   // Linh Lung / Phù Văn keep 305. The band stays 300..310 for all three, and
   // the melee opt-in still overrides everything with 240.

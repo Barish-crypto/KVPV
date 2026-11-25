@@ -5,8 +5,10 @@
  * Bộ theo dõi map quyết định lúc thật sự start. Không tự bịa đường vào ải.
  */
 import {getKVPV_MODE as __getKVPV2,getKVPV_TH300 as __getKVPV3,getKVPV_V1 as __getKVPV9} from '../api.mjs';
+import {TU_VUOT_WAVE_GATE,tuVuotWaveReady} from './03-daily-core.mjs';
 export function call_KVPV_TQ_AUTO_CONTROL_start(...args){const target=globalThis["KVPV_TQ_AUTO_CONTROL"];const fn=globalThis["KVPV_TQ_AUTO_CONTROL"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_TQ_AUTO_CONTROL.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_TQ_AUTO_CONTROL_stop(...args){const target=globalThis["KVPV_TQ_AUTO_CONTROL"];const fn=globalThis["KVPV_TQ_AUTO_CONTROL"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_TQ_AUTO_CONTROL.stop is not available");return Reflect.apply(fn,target,args);}
+export function call_KVPV_TQ_AUTO_CONTROL_status(...args){const target=globalThis["KVPV_TQ_AUTO_CONTROL"];const fn=globalThis["KVPV_TQ_AUTO_CONTROL"]?.["status"];if(typeof fn!=='function')throw Error("KVPV_TQ_AUTO_CONTROL.status is not available");return Reflect.apply(fn,target,args);}
 function __captureESMFunction(fn,name){
   if(fn.name!==name)Object.defineProperty(fn,"name",{value:name,configurable:true});
   return fn;
@@ -32,6 +34,31 @@ export function initialize(){
   W.KVPV_TQ_SINGLE_STRONGEST_TH=false;
   W.KVPV_TQ_POSITION_ONLY=Object.freeze({enabled:false,distance:farStandoffGoal(),heal:false});
   let requested=false;
+  const autoVuot={pressed:0,lastAt:0,lastReason:'idle',ware:null,ready:false,nativeAuto:false};
+  function autoVuotTick(){
+    autoVuot.lastReason='idle';autoVuot.ready=false;
+    if(!requested||W.__KVPV_UNIVERSAL_HALTED===true){autoVuot.lastReason='tq_not_requested';return;}
+    const scope=W.KVPV_FAR_SCOPE?.status?.();
+    if(scope?.kind!==STAGE_KIND||scope?.inside!==true){autoVuot.lastReason='not_tian_quan';return;}
+    const m=W._Ba?._Co?._Mo?.ins;
+    if(!m){autoVuot.lastReason='no_stage_model';return;}
+    let cfg=null;
+    try{cfg=W._ft?._h$?.ins?.getCfgByLv?.(m.curLv);}catch(_){}
+    const wave=Number(m.curWare),needed=Number(cfg?.[2]);
+    autoVuot.ware=Number.isFinite(wave)?wave:null;
+    autoVuot.nativeAuto=m.auto===true;
+    if(autoVuot.nativeAuto){autoVuot.lastReason='native_auto_on';return;}
+    autoVuot.ready=tuVuotWaveReady(wave,needed);
+    if(!autoVuot.ready){autoVuot.lastReason='waiting_3_waves';return;}
+    if(W.KVPV_EVENT_PRIORITY?.hold?.()===true){autoVuot.lastReason='event_hold';return;}
+    const scene=W.KVPV?.core?.scene;
+    if(scene?.can?.('stage')===false){autoVuot.lastReason='scene_busy';return;}
+    if(scene?.acquire?.('stage','tq-auto-vuot')===false){autoVuot.lastReason='scene_lease_denied';return;}
+    try{m.auto=true;}
+    catch(error){scene?.release?.('stage');autoVuot.lastReason='native_write_error';return;}
+    autoVuot.pressed++;autoVuot.lastAt=Date.now();autoVuot.nativeAuto=true;
+    autoVuot.lastReason='pressed';
+  }
   const control=Object.freeze({
     start(){
       requested=true;
@@ -57,14 +84,20 @@ export function initialize(){
       th?.setInterleaved?.(true,farStandoffGoal());
       th?.setBurst?.(false);
         __getKVPV2().armTianQuan();
+        autoVuotTick();
       }catch(e){__getKVPV9()?.diagnostics?.record?.(e);console?.warn?.('[KVPV V1] Auto Thiên Quan:',String(e));throw e;}
     },
     stop(){
-      requested=false;
+      requested=false;autoVuot.ready=false;autoVuot.lastReason='tq_not_requested';
       W.KVPV_TQ_POSITION_ONLY=Object.freeze({enabled:false,distance:farStandoffGoal(),heal:false});
       const mode=__getKVPV2();
       if(typeof mode?.stop!=='function')throw Error('KVPV_MODE.stop is unavailable');
       return mode.stop('desktop_control_disabled');
+    },
+    status(){
+      return {requested,goal:farStandoffGoal(),waveGate:TU_VUOT_WAVE_GATE,
+        ware:autoVuot.ware,ready:autoVuot.ready,nativeAuto:autoVuot.nativeAuto,
+        presses:autoVuot.pressed,lastPressAt:autoVuot.lastAt,reason:autoVuot.lastReason};
     }
   });
   // KVPV_MODE.stop() clears the 250 ms map watcher (scopedMode + mapTimer).
@@ -111,7 +144,7 @@ export function initialize(){
     }catch(e){__getKVPV9()?.diagnostics?.record?.(e);}
   }
   const schedule=W.KVPV_V1?.timers?.setInterval??W.setInterval;
-  if(typeof schedule==='function')schedule(rearmAfterInternalStop,1000);
+  if(typeof schedule==='function')schedule(()=>{rearmAfterInternalStop();autoVuotTick();},1000);
   W.KVPV_TQ_AUTO_CONTROL=control;
 })),""))();
 

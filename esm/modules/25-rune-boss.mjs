@@ -63,9 +63,17 @@ export function initialize(){
 
   const actor=String(W.__KVPV_OWN_ACTOR_ID||''),same=carry?.actor===actor,tag='rune-boss';
 
-  const S={enabled:same?carry.enabled:true,timer:null,lease:false,stageAuto:null,
+  const S={enabled:same?carry.enabled:true,timer:null,lease:false,stageAuto:null,focusPaused:false,
 
     pending:same?carry.pending:null,attempted:same?carry.attempted:null,nextAttempt:0,reason:'waiting',lastError:'',requests:same?carry.requests:0};
+  function focusOff(){return W.KVPV_TQ_FOCUS?.blocks?.('PHU'+'_VAN')===true;}
+  function pauseForFocus(){
+    if(focusOff()){
+      if(S.focusPaused===false)S.focusPaused=S.enabled;
+      S.enabled=false;S.reason='tq_focus_off';release();return true;
+    }
+    return false;
+  }
 
   const model=__captureESMFunction((__esmLocal1=(()=>W._Ba?._IH?._ZY?.inst)),"model"),arb=__captureESMFunction((__esmLocal2=(()=>W.KVPV?.core?.scene)),"arb");
 
@@ -105,6 +113,7 @@ __esmLocal7=reserve;
 
   function tick(){if(__getKVPV2()?.manual===true)return;try{
 
+    if(pauseForFocus())return;
     if(!S.enabled)return;
 
     if(!owned()){stop();return;}
@@ -189,7 +198,8 @@ __esmLocal8=tick;
 __esmLocal9=stop;
 
 
-  function start(){S.enabled=true;__getKVPV5()?.armTianQuan?.();
+  function start(){if(focusOff()){pauseForFocus();return;}
+    S.enabled=true;S.focusPaused=false;__getKVPV5()?.armTianQuan?.();
 
     if(S.timer===null)S.timer=(__getKVPV8()?.timers?.setInterval??W.setInterval)(tick,1000);tick();}
 __esmLocal10=start;
@@ -199,7 +209,7 @@ __esmLocal10=start;
 __esmLocal11=__captureESMMethod(this,"enabled","get");
 return S.enabled;},start,stop,sync:tick,
 
-    status:__captureESMFunction((__esmLocal12=(()=>({enabled:S.enabled,actor,reason:S.reason,pending:S.pending?{...S.pending}:null,
+    status:__captureESMFunction((__esmLocal12=(()=>({enabled:S.enabled,focusPaused:S.focusPaused,focusOff:focusOff(),actor,reason:S.reason,pending:S.pending?{...S.pending}:null,
 
       floor:Number(model()?.currLv),finished:Number(model()?.finishLv),requests:S.requests,lastError:S.lastError,
 
@@ -207,6 +217,8 @@ return S.enabled;},start,stop,sync:tick,
 
     _handoff:__captureESMFunction((__esmLocal13=(()=>({actor,enabled:S.enabled,pending:S.pending?{...S.pending}:null,attempted:S.attempted,requests:S.requests}))),"_handoff")});
 
+  const hooks=Array.isArray(W.__KVPV_TQ_FOCUS_ON_HOOKS)?W.__KVPV_TQ_FOCUS_ON_HOOKS:(W.__KVPV_TQ_FOCUS_ON_HOOKS=[]);
+  hooks.push(()=>{if(!focusOff()&&S.focusPaused){S.focusPaused=false;start();}});
   if(S.enabled)start();
 
 })),""))();
