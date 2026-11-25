@@ -195,7 +195,10 @@ export function initialize(){
   const inRoad=__captureESMFunction((__esmLocal6=(()=>Number(W._ft?._po?.ins?.getCfgById?.(Number(W._C?._Mn?._Cn?.currentID))?.[7])===41&&W._Ba?._cm?._q3t?.ins?.getHasTeamByType?.(1)===true&&__getKVPV3()?.enabled!==false)),"inRoad");
   const scope=__captureESMFunction((__esmLocal7=(()=>{if(inRoad())return true;const s=__getKVPV2()?.status?.();return s?.inside===true&&allowed.has(s.kind);})),"scope");
   function targetEligible(target){const hp=prop(target,'hp');return live(target)&&Number(prop(target,'type'))===1&&(!Array.isArray(hp)||Number(hp[0])>0);}
-  function hasTarget(role){const master=component(role,'_Het'),target=master?.target;return targetEligible(target)&&master?.isValidTarget?.()===true;}
+  // On far-ring maps the native isValidTarget() gate uses the player's 250-unit
+  // cast band and rejects a verified boss at 310. Companion dispatch must still
+  // run there; native SelectSkill/combat/server remain the real authorities.
+  function hasTarget(role){const master=component(role,'_Het'),target=master?.target;return targetEligible(target)&&(farRingScope()||master?.isValidTarget?.()===true);}
   function globalScope(role){return !inRoad()&&owned()&&hasTarget(role);}
 
   const settings=__captureESMFunction((__esmLocal8=(()=>__getKVPV1()?.scopeProfile?.(__getKVPV2()?.status?.()?.kind)??{})),"settings");

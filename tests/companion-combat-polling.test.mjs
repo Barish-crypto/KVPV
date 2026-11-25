@@ -120,6 +120,7 @@ test('companion source flags and global verified target scope are exposed', () =
 
   assert.ok(source.includes("coverage:'global_verified_monster_target'"));
   assert.ok(source.includes('if(!owned()||!(scope()||globalScope(role))||!live(role)'), 'the final pre-cast gate must accept a global verified target when standing outside far scope');
+  assert.ok(source.includes('targetEligible(target)&&(farRingScope()||master?.isValidTarget?.()===true)'), 'far-ring companions must ignore the native 250-unit isValidTarget gate');
   assert.ok(!source.includes('if(!owned()||!scope()||!live(role)'), 'no bare far-scope gate may remain before companion cast');
   assert.ok(source.includes('const tempo={scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:12}'), 'companion tempo must default to the validation ceiling');
   assert.ok(source.includes('S.farSupportSkips++'), 'far-support casts must be counted when native range is bypassed');
@@ -2132,6 +2133,77 @@ test('skill package keeps Trừ Tiên on basic-only instead of forcing Tuyệt H
     assert.ok(!thState.calls.some(([name, on]) => name === 'priority' && on === true), 'TH priority must never be forced on Trừ Tiên');
     assert.equal(thState.skillPriority, 'interleaved');
     window.KVPV_COMPANION_COMBAT.stop();
+  } finally {
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  }
+});
+
+test('companions cast on Thiên Quan even when native isValidTarget rejects the 310 band', () => {
+  const keys = ['window', 'KVPV_V1', 'KVPV_FAR_SCOPE', 'KVPV_COMPANION_COMBAT'];
+  const previous = new Map(keys.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  const casts = [];
+  const target = { property: { get: key => key === 'type' ? 1 : key === 'hp' ? [120, 120] : key === 'id' ? 'mob' : null } };
+  const skillCfg = []; skillCfg[15] = 0;
+  const selector = {
+    _rtt: [[8012, Date.now() - 1]],
+    _wet: [],
+    _Tet: -1,
+    selectSkill: () => 8012,
+    property: { get: key => key === 'type' ? 2 : key === 'exterior' ? [0, 0, 0, 0, 0, 0] : null }
+  };
+  const petCombat = {
+    target: null,
+    setTarget(value) { this.target = value; },
+    isValidTarget: () => true,
+    isValidRange: () => false,
+    isCooldown: () => false,
+    combat(id) { casts.push(id); return true; }
+  };
+  const pet = {
+    property: { get: key => key === 'type' ? 2 : key === 'id' ? 'pet' : null },
+    getComponent: type => type === 'skill' ? selector : type === 'combat' ? petCombat : null,
+    on() {}, off() {}
+  };
+  // Player's native target gate uses the 250-unit band and rejects 310.
+  const master = { target, isValidTarget: () => false, property: { get: () => null } };
+  const role = {
+    property: { get: key => key === 'type' ? 4 : key === 'petContext' ? pet : key === 'id' ? 'player' : null },
+    getComponent: () => master,
+    on() {}, off() {}
+  };
+  const window = {
+    __KVPV_OWN_ACTOR_ID: '12345',
+    _Ba: {
+      _rJ: { _O$: { ins: { actorId: '12345', isDead: false } } },
+      _Jtt: { _ant: { ins: { getCfgById: () => skillCfg } } }
+    },
+    _C: { _Ba: { instance: { getRole: () => role } } },
+    _d: { _Yct: { _Eet: 'skill', _Het: 'combat' } },
+    _ft: { _po: { ins: { getCfgById: () => [] } } },
+    KVPV: { core: { scene: { combat: { claim: () => true } } } },
+    setInterval: () => ({}),
+    clearInterval() {}
+  };
+  Object.defineProperties(globalThis, {
+    window: { configurable: true, writable: true, value: window },
+    KVPV_V1: { configurable: true, writable: true, value: { scopeProfile: () => ({}), timers: {
+      setInterval: window.setInterval.bind(window), clearInterval: window.clearInterval.bind(window)
+    } } },
+    KVPV_FAR_SCOPE: { configurable: true, writable: true, value: { status: () => ({ inside: true, kind: 'THIEN_QUAN' }) } },
+    KVPV_COMPANION_COMBAT: { configurable: true, writable: true, value: null }
+  });
+
+  try {
+    initialize();
+    const combat = window.KVPV_COMPANION_COMBAT;
+    combat.configure({ tempo: { castsPerPoll: 1 }, rate: { minGapMs: 0, maxPerSec: 60, petMinGapMs: 0 }, companionCooldown: false });
+    combat.sync(false);
+    assert.deepEqual(casts, [8012], 'pet must cast on Thiên Quan despite native isValidTarget=false');
+    assert.ok(combat.status().farSupportSkips > 0, 'native companion range hint must be bypassed on the far ring');
+    combat.stop();
   } finally {
     for (const [key, descriptor] of previous) {
       if (descriptor) Object.defineProperty(globalThis, key, descriptor);
