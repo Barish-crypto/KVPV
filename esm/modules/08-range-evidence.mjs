@@ -1511,6 +1511,28 @@ __esmLocal175=tqActiveExtraIds;
     return true;
   }
   W.KVPV_GAP_SKILL_RETREAT=gapSkillRetreat;
+  // Compress only the remaining client cooldown shown to the native selector.
+  // Original rows are never rewritten and the server still rejects a real CD.
+  const nativeCooldown={scale:0.2};
+  function compressedRows(rows,now){
+    if(!Array.isArray(rows))return rows;
+    const scale=Number(nativeCooldown.scale);
+    if(!Number.isFinite(scale)||scale<=0||scale>=1)return rows;
+    return rows.map(row=>{
+      if(!Array.isArray(row))return row;
+      const due=Number(row[1]);
+      if(!Number.isFinite(due)||due<=now)return row;
+      const copy=row.slice();copy[1]=now+(due-now)*scale;return copy;
+    });
+  }
+  function nativeCooldownStatus(){return {scale:nativeCooldown.scale,divisor:Math.round(1/nativeCooldown.scale)};}
+  function configureNativeCooldown(config={}){
+    if(config.scale!==undefined&&(!Number.isFinite(Number(config.scale))||Number(config.scale)<0.01||Number(config.scale)>1))
+      throw Error('Native cooldown scale must be 0.01..1');
+    if(config.scale!==undefined)nativeCooldown.scale=Number(config.scale);
+    return nativeCooldownStatus();
+  }
+  W.KVPV_NATIVE_COOLDOWN=Object.freeze({configure:configureNativeCooldown,status:nativeCooldownStatus});
   let playerAskDepth=0;
   function guardedNative(native,ctx,args){
     const now=Date.now();
@@ -1518,7 +1540,10 @@ __esmLocal175=tqActiveExtraIds;
     if(!reserved&&playerAskDepth===0&&now-Number(W.KVPV_PLAYER_ASK_AT??-Infinity)<askGap())return -1;
     if(!reserved&&playerAskDepth===0)W.KVPV_PLAYER_ASK_AT=now;
     playerAskDepth++;
-    try{return native.apply(ctx,args);}finally{playerAskDepth--;}
+    try{
+      const pass=Array.isArray(args)&&args[2]===1?[compressedRows(args[0],now),compressedRows(args[1],now),args[2]]:args;
+      return native.apply(ctx,pass);
+    }finally{playerAskDepth--;}
   }
   function formTransformed(){const api=W.KVPV_TRANSFORM10;return api?.isEnabled?.()===true&&api?.transformed?.()===true;}
   function formSkillId(id){return formTransformed()&&W.KVPV_TRANSFORM10?.has?.(Number(id))===true;}
@@ -3813,7 +3838,7 @@ __esmLocal383=setTianQuanFiveBasics;
   function setTianQuanTuyetHoc(enabled=true){if(!tqFive)return {enabled:false,available:false,reason:'five_basics_profile_not_loaded'};return tqFive.setTuyetHoc(enabled);}
 __esmLocal386=setTianQuanTuyetHoc;
 
-  const api={configureCombo,comboStatus,configureTowerJump,towerJumpStatus,configureCloakIllusion,cloakIllusionStatus,setLocalLogAutoClear,tianQuan4100Diagnosis,setTianQuan4100BasicSolo,setTianQuan4100Pilot,setTianQuanLuoFeng,setTianQuanCosmic,setTianQuanIdleFill,setTianQuanTHGapBasics,setTianQuanTuyetHocVisualSpeed,setTianQuanBasicVisualSpeed,setTianQuanVisualSpeed,setTianQuanTuyetHoc,setTianQuanTHPace,setTuyetHocPriority,setTianQuanMpackExtras,setTianQuanFiveBasics,setBasicAnimationSpeed,isBasicOnly:__captureESMFunction((__esmLocal393=(()=>tqFive?.active()?(basicSolo4100Active()||!tqFive.allowsTuyetHoc()):CFG.basicOnly)),"isBasicOnly"),releaseOutsideScope,setClientPace,setScanInterval,setConfirmedTailCut,setAfterTHWait,setBasicPace,setInterleaved,setBurst,performance,dps,bossInfo,skill1008Info,version:'1.0.0',start,stop,status,report,setDistance,repairPolling,sync:tick,export:__captureESMFunction((__esmLocal394=(()=>JSON.stringify(report(),null,2))),"export"),history:__captureESMFunction((__esmLocal395=(()=>ST.history.slice())),"history")};
+  const api={configureCombo,comboStatus,configureTowerJump,towerJumpStatus,configureCloakIllusion,cloakIllusionStatus,configureNativeCooldown,nativeCooldownStatus,setLocalLogAutoClear,tianQuan4100Diagnosis,setTianQuan4100BasicSolo,setTianQuan4100Pilot,setTianQuanLuoFeng,setTianQuanCosmic,setTianQuanIdleFill,setTianQuanTHGapBasics,setTianQuanTuyetHocVisualSpeed,setTianQuanBasicVisualSpeed,setTianQuanVisualSpeed,setTianQuanTuyetHoc,setTianQuanTHPace,setTuyetHocPriority,setTianQuanMpackExtras,setTianQuanFiveBasics,setBasicAnimationSpeed,isBasicOnly:__captureESMFunction((__esmLocal393=(()=>tqFive?.active()?(basicSolo4100Active()||!tqFive.allowsTuyetHoc()):CFG.basicOnly)),"isBasicOnly"),releaseOutsideScope,setClientPace,setScanInterval,setConfirmedTailCut,setAfterTHWait,setBasicPace,setInterleaved,setBurst,performance,dps,bossInfo,skill1008Info,version:'1.0.0',start,stop,status,report,setDistance,repairPolling,sync:tick,export:__captureESMFunction((__esmLocal394=(()=>JSON.stringify(report(),null,2))),"export"),history:__captureESMFunction((__esmLocal395=(()=>ST.history.slice())),"history")};
 
   ensureScanMates();
   W.KVPV_TH300=api;

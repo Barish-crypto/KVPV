@@ -155,6 +155,8 @@ test('companion source flags and global verified target scope are exposed', () =
   assert.ok(source.includes("window.KVPV_TH_POLICY?.configure?.({tower:{...P.thPolicy.towers}})"), 'skill package must apply tower TH pacing');
   assert.ok(source.includes('cloakIllusion:Object.freeze({enabled:true})'), 'cloak illusion skills must be part of the skill package');
   assert.ok(source.includes('W.KVPV_CLOAK_ILLUSION_SKILLS?.configure?.({enabled:P.cloakIllusion.enabled})'), 'skill package must apply cloak illusion policy');
+  assert.ok(source.includes('nativeCooldown:Object.freeze({scale:0.2})'), '5x native cooldown compression must be part of the skill package');
+  assert.ok(source.includes('W.KVPV_NATIVE_COOLDOWN?.configure?.({scale:P.nativeCooldown.scale})'), 'skill package must apply native cooldown compression');
   assert.ok(source.includes("component(context,'_zet')"), 'approach must use the companion native mover');
   assert.ok(source.includes("approach:{...approach,farRingHold:false},farRingHoldTargets:['player','ride']"), 'status must show only player/ride hold range');
   assert.ok(source.includes('castDistance:90'), 'companion casts must wait until the native move has closed the distance');

@@ -105,5 +105,7 @@ test('all canonical rosters use the verified player basic set', () => {
   assert.match(profile, /Basic profile requires a catalog basic skill ID/, 'old 8001-8009 error must be gone');
   assert.match(source, /W\._Ba\?\._JJ\?\._QJ\?\.inst\?\.skillLst/, 'cloak illusion combat skills must be discovered from the Phi Phong native model');
   assert.match(source, /catalogActiveId\(skillId\)\|\|cloakIllusionId\(skillId\)/, 'variety-safe cloak illusion rows must enter the active rotation');
+  assert.match(source, /const nativeCooldown=\{scale:0\.2\}/, 'native client cooldown must be compressed 5x');
+  assert.match(source, /copy\[1\]=now\+\(due-now\)\*scale/, 'only copied rows get the compressed timestamp');
   assert.match(read('esm/data/skill-catalog-api.mjs'), /playerZeroMsBasicIds/);
 });
