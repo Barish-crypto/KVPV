@@ -146,6 +146,8 @@ test('companion source flags and global verified target scope are exposed', () =
   assert.ok(source.includes("S.approachReason[key]='approach_timeout_fallback'"), 'unreachable companion band must not block casts forever');
   assert.ok(source.includes('phucOaBasicFocus.enabled===true&&!farRingScope()'), 'far-ring Phúc Oa must skip the common buff row');
   assert.ok(source.includes('farRingScope()||phucOaFocus.skillId>0'), 'far-ring Phúc Oa must force the Tiên Kỹ rotation');
+  assert.ok(source.includes('if(farRingScope())return {...base,approach:FAR_CAST_APPROACH}'), 'far-ring package must cast while still approaching');
+  assert.ok(source.includes('nonBlockingFarRing:true}'), 'far-ring approach must not block the cast');
   assert.ok(source.includes("component(context,'_zet')"), 'approach must use the companion native mover');
   assert.ok(source.includes("approach:{...approach,farRingHold:false},farRingHoldTargets:['player','ride']"), 'status must show only player/ride hold range');
   assert.ok(source.includes('castDistance:90'), 'companion casts must wait until the native move has closed the distance');
@@ -896,14 +898,14 @@ test('Linh Thú and Phúc Oa move toward a verified boss with the companion nati
   try {
     initialize();
     const combat = window.KVPV_COMPANION_COMBAT;
-    assert.deepEqual(combat.status().approach, { enabled: true, distance: 240, castDistance: 90, stopDistance: 30, minGapMs: 700, maxWaitMs: 3000, farRingHold: false });
+    assert.deepEqual(combat.status().approach, { enabled: true, distance: 240, castDistance: 90, stopDistance: 30, minGapMs: 700, maxWaitMs: 3000, nonBlockingFarRing: true, farRingHold: false });
     const tuned = combat.configure({
       tempo: { castsPerPoll: 1 },
       rate: { minGapMs: 0, maxPerSec: 60, rideMinGapMs: 0 },
       phucOaFocus: false,
       approach: { enabled: true, distance: 240, castDistance: 90, stopDistance: 30, minGapMs: 700 }
     });
-    assert.deepEqual(tuned.approach, { enabled: true, distance: 240, castDistance: 90, stopDistance: 30, minGapMs: 700, maxWaitMs: 3000, farRingHold: false });
+    assert.deepEqual(tuned.approach, { enabled: true, distance: 240, castDistance: 90, stopDistance: 30, minGapMs: 700, maxWaitMs: 3000, nonBlockingFarRing: true, farRingHold: false });
     assert.throws(() => combat.configure({ approach: { distance: 100, stopDistance: 100 } }), /stopDistance must be below distance/);
     assert.throws(() => combat.configure({ approach: { castDistance: 5 } }), /castDistance must be 20\.\.600/);
     assert.throws(() => combat.configure({ approach: { enabled: 'yes' } }), /approach.enabled must be boolean/);
@@ -1138,10 +1140,10 @@ test('pet approaches the boss on far-ring maps while player and ride hold range'
     combat.sync(false);
     assert.equal(moves.length, 1, 'pet must approach the boss even on a far-ring map');
     assert.equal(combat.status().approachReason.pet, 'moving_to_target');
-    assert.equal(casts.length, 0, 'cast must wait until pet reaches the band');
+    assert.equal(casts.length, 1, 'far-ring pet must cast while it is still moving toward the boss');
     pet._position = { x: 470, y: 0 };
     combat.sync(false);
-    assert.equal(casts.length, 1, 'pet must cast once close enough');
+    assert.equal(casts.length, 2, 'pet keeps casting after reaching the band');
     const status = combat.status();
     assert.equal(status.currentFarRing, true);
     assert.deepEqual(status.farRingHoldTargets, ['player', 'ride']);
@@ -2288,6 +2290,7 @@ test('Phúc Oa rotates all four Tiên Kỹ skills on far-ring maps', () => {
     for (let i = 0; i < 4; i++) combat.sync(false);
     assert.deepEqual(casts, [5611, 5612, 5613, 5614], 'far-ring Phúc Oa must cast all four Tiên Kỹ skills, not the common buff');
     assert.equal(combat.status().phucOaBasicFocus.farRingUsesTienKy, true);
+    assert.equal(combat.status().approach.nonBlockingFarRing, true, 'far-ring companions must cast while approaching');
     combat.stop();
   } finally {
     for (const [key, descriptor] of previous) {

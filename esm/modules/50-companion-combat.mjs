@@ -125,11 +125,11 @@ export function initialize(){
   // by default: call apply()/reset() only when explicitly requested.
   const SKILL_PACKAGE=Object.freeze({
     name:'KVPV_FINAL_SKILL_PACKAGE',
-    version:'2026-11-25.13',
+    version:'2026-11-25.14',
     companions:Object.freeze({pet:true,fuwa:true,ride:true,than_thu:true,mansion:true}),
     tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:12}),
     rate:Object.freeze({maxPerSec:80,minGapMs:0,petMaxPerSec:80,petMinGapMs:0,fuwaMaxPerSec:80,fuwaMinGapMs:0,rideMaxPerSec:80,rideMinGapMs:0,thanThuMaxPerSec:24,thanThuMinGapMs:15}),
-    approach:Object.freeze({enabled:true,distance:240,castDistance:90,stopDistance:30,minGapMs:700,maxWaitMs:3000}),
+    approach:Object.freeze({enabled:true,distance:240,castDistance:90,stopDistance:30,minGapMs:700,maxWaitMs:3000,nonBlockingFarRing:true}),
     focus:Object.freeze({petBasic:8012,petBasicCooldownMs:0,phucOaBasicCooldownMs:0,phucOaSkill5614:false}),
     cooldown:Object.freeze({enabled:true,scale:0.04,thanThuScale:0.025}),
     thanThuNoCooldown:false,
@@ -144,6 +144,10 @@ export function initialize(){
     tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:2}),
     rate:Object.freeze({maxPerSec:16,minGapMs:45,petMaxPerSec:16,petMinGapMs:45,fuwaMaxPerSec:16,fuwaMinGapMs:45,rideMaxPerSec:16,rideMinGapMs:45,thanThuMaxPerSec:4,thanThuMinGapMs:250})
   });
+  // On far-ring maps the companion may never close to the 90-unit band while
+  // the player walks the 310 ring. Cast from the first scan there instead of
+  // waiting for the normal 3s approach timeout.
+  const FAR_CAST_APPROACH=Object.freeze({enabled:true,distance:240,castDistance:90,stopDistance:30,minGapMs:700,maxWaitMs:3000,nonBlockingFarRing:true});
   const packageRuntime={cloneSafe:true,actorRole:'main'};
   // Trừ Tiên is a basic-only PvP map: forcing Tuyệt Học there makes the server
   // reject the cast with "tham số vô hiệu". The rest of the package still applies.
@@ -151,13 +155,15 @@ export function initialize(){
   function effectivePackage(){
     const source=String(W.KVPV_DESKTOP_CONTROL?.status?.()?.profileSource??'');
     packageRuntime.actorRole=(source.includes('fallback')||source.includes('from_main'))?'clone':'main';
-    if(packageRuntime.actorRole==='clone'&&packageRuntime.cloneSafe)
-      return {...SKILL_PACKAGE,tempo:CLONE_SAFE.tempo,rate:CLONE_SAFE.rate};
-    return SKILL_PACKAGE;
+    const base=(packageRuntime.actorRole==='clone'&&packageRuntime.cloneSafe)
+      ?{...SKILL_PACKAGE,tempo:CLONE_SAFE.tempo,rate:CLONE_SAFE.rate}
+      :SKILL_PACKAGE;
+    if(farRingScope())return {...base,approach:FAR_CAST_APPROACH};
+    return base;
   }
   // Separate from the cast budget: moving a companion is a native path request,
   // not a skill send. Keep it sparse so it cannot restart pathfinding every scan.
-  const approach={enabled:true,distance:240,castDistance:90,stopDistance:30,minGapMs:700,maxWaitMs:3000};
+  const approach={enabled:true,distance:240,castDistance:90,stopDistance:30,minGapMs:700,maxWaitMs:3000,nonBlockingFarRing:true};
   // Native Dinh Thự only shows its avatar while a skill is playing. Re-assert
   // visibility every scan when the native context still exists. This is visual
   // only: no fake context, no target/cooldown/RPC/server change.
@@ -234,6 +240,8 @@ export function initialize(){
     if(!a||!b){S.approachReason[key]='position_unavailable';return false;}
     const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);
     const castAt=Number(approach.castDistance)||Number(approach.stopDistance)||30;
+    // Far-ring maps keep casting while the companion walks toward the boss.
+    const blocked=()=>farRingScope()&&approach.nonBlockingFarRing===true?false:true;
     // Only hold the cast when we can see both positions and a native mover
     // exists. Without that information, keep the previous farSupport behavior.
     if(!Number.isFinite(d)||d<=castAt){S.approachReason[key]='cast_distance_reached';S.approachSince[key]=0;return false;}
@@ -250,17 +258,17 @@ export function initialize(){
     if(typeof mover?.moveTo!=='function'){S.approachReason[key]='companion_mover_unavailable';return false;}
     S.approachReason[key]='waiting_companion_approach';S.lastApproach=key;
     const trigger=Number(approach.distance)||240,stop=Number(approach.stopDistance)||30;
-    if(d<=trigger)return true;
+    if(d<=trigger)return blocked();
     const now=Date.now(),gapMs=Number(approach.minGapMs)||0;
-    if(now-(Number(S.approachAt[key])||-Infinity)<gapMs){S.approachReason[key]='approach_throttled';return true;}
-    if(mover.running?.()===true){S.approachReason[key]='companion_mover_running';return true;}
+    if(now-(Number(S.approachAt[key])||-Infinity)<gapMs){S.approachReason[key]='approach_throttled';return blocked();}
+    if(mover.running?.()===true){S.approachReason[key]='companion_mover_running';return blocked();}
     const travel=d-stop;
-    if(!Number.isFinite(travel)||travel<=5){S.approachReason[key]='approach_destination_too_close';return true;}
+    if(!Number.isFinite(travel)||travel<=5){S.approachReason[key]='approach_destination_too_close';return blocked();}
     S.approachAt[key]=now;
     try{mover.moveTo(Math.round(a.x+dx/d*travel),Math.round(a.y+dy/d*travel));}
-    catch(e){S.approachReason[key]='native_move_error';S.lastError=String(e?.message??e);return true;}
+    catch(e){S.approachReason[key]='native_move_error';S.lastError=String(e?.message??e);return blocked();}
     S.approachMoves[key]=(Number(S.approachMoves[key])||0)+1;S.approachReason[key]='moving_to_target';
-    return true;
+    return blocked();
   }
 
   function isStackError(e){return e instanceof RangeError||/Maximum call stack|stack size/i.test(String(e?.message??e));}
@@ -865,6 +873,7 @@ __esmLocal20=sync;
     if(config.approach!==undefined){const a=config.approach;if(!a||typeof a!=='object'||Array.isArray(a))throw Error('Combat companion approach must be an object');
       const next={...approach,...a};
       if(typeof next.enabled!=='boolean')throw Error('Combat companion approach.enabled must be boolean');
+      if(next.nonBlockingFarRing!==undefined&&typeof next.nonBlockingFarRing!=='boolean')throw Error('Combat companion approach.nonBlockingFarRing must be boolean');
       for(const key of ['distance','castDistance','stopDistance','minGapMs','maxWaitMs'])if(!Number.isSafeInteger(next[key]))throw Error('Combat companion approach.'+key+' must be an integer');
       if(next.distance<60||next.distance>600)throw Error('Combat companion approach.distance must be 60..600');
       if(next.castDistance<20||next.castDistance>600)throw Error('Combat companion approach.castDistance must be 20..600');
