@@ -52,11 +52,11 @@ test('tower maps open Tuyệt Học faster without changing the base policy', ()
   initPacing();
   const policy = w.KVPV_TH_POLICY;
   const status = policy.status();
-  assert.equal(status.minGapMs, 800);
-  assert.equal(status.basicStreak, 3);
+  assert.equal(status.minGapMs, 500);
+  assert.equal(status.basicStreak, 2);
   assert.equal(status.baseMinGapMs, 3000, 'other maps must keep the 3s gap');
   assert.equal(status.baseBasicStreak, 8, 'other maps must keep the 8-basic streak');
-  assert.deepEqual(status.tower, { minGapMs: 800, basicStreak: 3 });
+  assert.deepEqual(status.tower, { minGapMs: 500, basicStreak: 2 });
   const tuned = policy.configure({ tower: { minGapMs: 1000, basicStreak: 3 } });
   assert.equal(tuned.minGapMs, 1000);
   assert.equal(tuned.basicStreak, 3);

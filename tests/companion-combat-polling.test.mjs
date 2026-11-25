@@ -151,7 +151,7 @@ test('companion source flags and global verified target scope are exposed', () =
   assert.ok(source.includes('jump:Object.freeze({towers:true,instantRetreatMs:1200})'), 'tower jump must be part of the skill package');
   assert.ok(source.includes('configureTowerJump?.({enabled:P.jump.towers,instantRetreatMs:P.jump.instantRetreatMs})'), 'skill package must apply the tower jump policy');
   assert.ok(source.includes('jump:(()=>{const j=W.KVPV_COMBO_POLICY?.towerJumpStatus?.()'), 'tower jump drift must be self-healed');
-  assert.ok(source.includes('thPolicy:Object.freeze({towers:Object.freeze({minGapMs:800,basicStreak:3})})'), 'tower TH pacing must be part of the skill package');
+  assert.ok(source.includes('thPolicy:Object.freeze({towers:Object.freeze({minGapMs:500,basicStreak:2})})'), 'tower TH pacing must be part of the skill package');
   assert.ok(source.includes("window.KVPV_TH_POLICY?.configure?.({tower:{...P.thPolicy.towers}})"), 'skill package must apply tower TH pacing');
   assert.ok(source.includes('cloakIllusion:Object.freeze({enabled:true})'), 'cloak illusion skills must be part of the skill package');
   assert.ok(source.includes('W.KVPV_CLOAK_ILLUSION_SKILLS?.configure?.({enabled:P.cloakIllusion.enabled})'), 'skill package must apply cloak illusion policy');
