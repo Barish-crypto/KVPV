@@ -35,6 +35,8 @@ export function initialize(){
 (__captureESMFunction((__esmLocal0=(() => {
 
 'use strict';const W=window,old=__getKVPV1(),c=old?._handoff?.();old?.stop?.();const actor=String(W.__KVPV_OWN_ACTOR_ID||''),same=c?.actor===actor;
+const affiliateIds=()=>{const cfg=__getKVPV0()?.config??{};return [String(cfg.tinhThanMainId||actor||''),String(cfg.tinhThanCloneId||'')].filter(Boolean);};
+const selectedAccount=()=>affiliateIds().includes(actor);
 
 const S={timer:null,pending:same?c.pending:null,sent:new Set(same?c.sent:[]),requests:same?c.requests:0,confirmed:same?c.confirmed:0,last:-Infinity,reason:'waiting',error:''};
 
@@ -44,7 +46,7 @@ const day=__captureESMFunction((__esmLocal3=(()=>new Date(Date.now()+7*3600000).
 
 function tick(){try{
 
-if(!['10228867268946','10228867268941'].includes(actor)||actor!==String(W._Ba?._rJ?._O$?.ins?.actorId??'')||W.__KVPV_UNIVERSAL_HALTED){S.reason='account_not_selected';return;}
+if(!selectedAccount()||actor!==String(W._Ba?._rJ?._O$?.ins?.actorId??'')||W.__KVPV_UNIVERSAL_HALTED){S.reason='account_not_selected';return;}
 
 const model=m(),rpc=r();if(!model||!rpc)return;
 

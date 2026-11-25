@@ -127,7 +127,7 @@ __esmLocal13=restore;
 
   if(!S.enabled||!owned())return;if(__getKVPV4()?.active?.()){S.reason='guild_boss_priority';return;}restore();const peers=__getKVPV7()?.status?.()?.accounts??[];
 
-  const clone=String(__getKVPV1()?.config?.tinhThanCloneId||'10228867268941').trim(),main=String(__getKVPV1()?.config?.tinhThanMainId||'10228867268946').trim();
+  const clone=String(__getKVPV1()?.config?.tinhThanCloneId||'').trim(),main=String(__getKVPV1()?.config?.tinhThanMainId||W.__KVPV_OWN_ACTOR_ID||'').trim();
   const peerIds=peers.map(__captureESMFunction((__esmLocal15=(p=>String(p.actor))),"")),configuredPair=/^[1-9]\d{4,24}$/.test(clone)&&clone!==actor&&peers.length===2&&peerIds.includes(actor)&&peerIds.includes(clone),configuredLeader=/^[1-9]\d{4,24}$/.test(main)&&/^[1-9]\d{4,24}$/.test(clone)&&main!==clone&&actor===main;
   let incoming=null;
   for(const feature of [657,307])for(const row of model()?.getInvitedList?.(feature)??[]){

@@ -49,6 +49,8 @@ export function initialize(){
 (__captureESMFunction((__esmLocal0=(() => {
 
 'use strict';const W=window,old=__getKVPV4(),c=old?._handoff?.();old?.stop?.('reload');const actor=String(W.__KVPV_OWN_ACTOR_ID||''),same=c?.actor===actor;
+const affiliateIds=()=>{const cfg=__getKVPV1()?.config??{};return [String(cfg.tinhThanMainId||actor||''),String(cfg.tinhThanCloneId||'')].filter(Boolean);};
+const selectedAccount=()=>affiliateIds().includes(actor);
 
 const S={timer:null,pending:same?c.pending:null,lastAction:same?c.lastAction:-Infinity,queried:false,entries:same?c.entries:0,refreshes:same?c.refreshes:0,confirmed:same?c.confirmed:0,lease:same?c.lease:false,stageAuto:same?c.stageAuto:null,reason:'waiting_idle',error:''};
 
@@ -82,7 +84,7 @@ if(S.pending){const p=S.pending;
 
 }
 
-if(!['10228867268946','10228867268941'].includes(actor)){S.reason='account_not_selected_unmarried';return;}
+if(!selectedAccount()){S.reason='account_not_selected_unmarried';return;}
 
 if(!safe()){S.reason='yield_current_activity';return;}if(Date.now()-S.lastAction<5000)return;
 
@@ -117,7 +119,7 @@ function stop(reason){if(S.timer!==null)(__getKVPV5()?.timers?.clearInterval??W.
 __esmLocal12=stop;
 
 
-W.KVPV_MARRY_ARENA=Object.freeze({sync:tick,stop,status:__captureESMFunction((__esmLocal13=(()=>({enabled:true,reason:S.reason,lastError:S.error,entries:S.entries,freeRefreshes:S.refreshes,confirmed:S.confirmed,teamPower:model()?.getTotalFightVal?.()??null,remaining:model()?.getRemainCount?.()??null,freeRefresh:model()?.getCanRef?.()===true,pending:S.pending?{kind:S.pending.kind,tier:S.pending.tier,at:S.pending.at}:null,allowKNB:false,selectedAccount:['10228867268946','10228867268941'].includes(actor)}))),"status"),_handoff:__captureESMFunction((__esmLocal14=(()=>({actor,pending:S.pending,lastAction:S.lastAction,entries:S.entries,refreshes:S.refreshes,confirmed:S.confirmed,lease:S.lease,stageAuto:S.stageAuto}))),"_handoff")});
+W.KVPV_MARRY_ARENA=Object.freeze({sync:tick,stop,status:__captureESMFunction((__esmLocal13=(()=>({enabled:true,reason:S.reason,lastError:S.error,entries:S.entries,freeRefreshes:S.refreshes,confirmed:S.confirmed,teamPower:model()?.getTotalFightVal?.()??null,remaining:model()?.getRemainCount?.()??null,freeRefresh:model()?.getCanRef?.()===true,pending:S.pending?{kind:S.pending.kind,tier:S.pending.tier,at:S.pending.at}:null,allowKNB:false,selectedAccount:selectedAccount()}))),"status"),_handoff:__captureESMFunction((__esmLocal14=(()=>({actor,pending:S.pending,lastAction:S.lastAction,entries:S.entries,refreshes:S.refreshes,confirmed:S.confirmed,lease:S.lease,stageAuto:S.stageAuto}))),"_handoff")});
 
 S.timer=(__getKVPV5()?.timers?.setInterval??W.setInterval)(tick,1000);tick();
 

@@ -1,5 +1,5 @@
 /* ===== KVPV SRC =====
- * Quan sát lệnh gốc trên map tinh thể, chỉ account chính 10228867268946, trong cửa sổ session đã đặt.
+ * Quan sát lệnh gốc trên map tinh thể theo actor của từng tab, trong cửa sổ session đã đặt.
  * Ghi record và error. Không gửi đòn, không replay.
  * Map tinh thể 2992, scene type 35, đánh theo tầm gốc và không ép vòng 310. Bộ đánh của map đó nằm ở đoạn 84-basic310 trong 07-skill-system.js.
  */
@@ -44,18 +44,17 @@ export {__esmLocal14 as local_anonymous_66_53_14};
 export {__esmLocal15 as local_anonymous_66_87_15};
 export function initialize(){
 
-/* Temporary native-call observation for the user's main account. No sender/replay. */
+/* Temporary native-call observation for the actor owning this tab. No sender/replay. */
 
 (__captureESMFunction((__esmLocal0=(() => {
 
  'use strict';const W=window,actor=String(W.__KVPV_OWN_ACTOR_ID||'');
+ const mainId=()=>String(W.KVPV_DAILY?.config?.tinhThanMainId||actor||'');
 
- // This capture session is bound to one account. On any other actor it must
- // still publish an API: a bare `return` left KVPV_CRYSTAL_CAPTURE undefined,
- // so the desktop-control apply loop reported the whole profile as
- // "waiting_module_api" on every other character. The idle stub does nothing
- // and sends nothing, but lets the profile resolve.
- __getKVPV0()?.stop?.();if(actor!=='10228867268946'){
+ // The capture session follows the configured main actor, which defaults to the
+ // actor owning this tab. Other actors still publish an idle API so profile
+ // application never reports "waiting_module_api"; the idle stub sends nothing.
+ __getKVPV0()?.stop?.();if(actor!==mainId()){
   const idle=Object.freeze({status(){return {actor,active:false,until:0,hooks:[],map:null,records:[],errors:[],note:'capture session bound to another account; nothing attached'};},stop(){}});
   W.KVPV_CRYSTAL_CAPTURE=idle;
   return;

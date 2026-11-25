@@ -4839,7 +4839,7 @@ export function initialize() {
     __esmLocal326 = inventoryUseExclude;
 
     function clonePropBagFull() {
-      const clone = String(__getKVPV3()?.config?.tinhThanCloneId || '10228867268941').trim();
+      const clone = String(__getKVPV3()?.config?.tinhThanCloneId || '').trim();
       const bag = W._Ba?._Ic?._aQ?.ins;
       return !!clone && String(W._Ba?._rJ?._O$?.ins?.actorId ?? '') === clone && bag?.isBagInited === true &&
         typeof bag.getBagLeftNumById === 'function' && Number(bag.getBagLeftNumById(0)) === 0;
@@ -5167,7 +5167,7 @@ export function initialize() {
         W.KVPV?.core?.scene?.status?.()?.owner || __getKVPV6()?.hold?.()) { T.reason = 'waiting_safe_common_scene'; return; }
       const state = maThanEntryState();
       if (!state.ready) { T.reason = state.reason; return; }
-      const clone = String(__getKVPV3()?.config?.tinhThanCloneId || '10228867268941').trim();
+      const clone = String(__getKVPV3()?.config?.tinhThanCloneId || '').trim();
       if (!/^[1-9]\d{4,24}$/.test(clone) || clone === String(W.__KVPV_OWN_ACTOR_ID || '')) { T.reason = 'waiting_configured_clone_id'; return; }
       if (typeof rpc?.rqEtScene !== 'function') { T.reason = 'native_ma_than_entry_unavailable'; return; }
       if (now - T.lastSend < 1800) { T.blocking = true; T.reason = 'request_cooldown'; return; }
@@ -5303,7 +5303,7 @@ export function initialize() {
       if (!S.enabled || !api.isActive(53)) { T.reason = 'red_dot_clear'; return; }
       if (!owned() || !svipContext() || Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0) || __getKVPV2()?.beforeTask?.() === true) { T.reason = 'waiting_safe_context'; return; }
       const coordinator = __getKVPV12(), state = coordinator?.status?.();
-      if (state?.session?.type === 2) { const main = String(__getKVPV3()?.config?.tinhThanMainId || '10228867268946'), pair = [main, String(__getKVPV3()?.config?.tinhThanCloneId || '10228867268941')].sort(); if (state.session.leader === main && state.session.ids?.length === 2 && pair.every(__captureESMFunction((__esmLocal378 = (id => state.session.ids.includes(id))), ""))) { T.blocking = true; T.reason = String(state.reason || 'waiting_group_dungeon_team'); return; } T.reason = 'other_exp_team_preserved'; return; }
+      if (state?.session?.type === 2) { const main = String(__getKVPV3()?.config?.tinhThanMainId || window.__KVPV_OWN_ACTOR_ID || ''), pair = [main, String(__getKVPV3()?.config?.tinhThanCloneId || '')].sort(); if (state.session.leader === main && state.session.ids?.length === 2 && pair.every(__captureESMFunction((__esmLocal378 = (id => state.session.ids.includes(id))), ""))) { T.blocking = true; T.reason = String(state.reason || 'waiting_group_dungeon_team'); return; } T.reason = 'other_exp_team_preserved'; return; }
       const result = coordinator?.startExpGroup?.();
       T.blocking = result?.started === true && result?.session?.type === 2;
       T.reason = String(result?.reason || state?.reason || 'waiting_team_coordinator');
@@ -5600,7 +5600,7 @@ export function initialize() {
           }
         }
         const expTeamState = __getKVPV12()?.status?.();
-        const expMainId = String(__getKVPV3()?.config?.tinhThanMainId || '10228867268946'), expPair = [expMainId, String(__getKVPV3()?.config?.tinhThanCloneId || '10228867268941')].sort(), expSession = expTeamState?.session;
+        const expMainId = String(__getKVPV3()?.config?.tinhThanMainId || window.__KVPV_OWN_ACTOR_ID || ''), expPair = [expMainId, String(__getKVPV3()?.config?.tinhThanCloneId || '')].sort(), expSession = expTeamState?.session;
         S.expGroup.blocking = expSession?.type === 2 && expSession.leader === expMainId && expSession.ids?.length === 2 && expPair.every(__captureESMFunction((__esmLocal383 = (id => expSession.ids.includes(id))), ""));
         if (S.expGroup.blocking) { S.expGroup.reason = String(expTeamState.reason || 'group_dungeon_active'); S.reason = 'group_exp_priority_' + S.expGroup.reason; return; }
         else if (!api.isActive(53)) S.expGroup.reason = 'red_dot_clear';

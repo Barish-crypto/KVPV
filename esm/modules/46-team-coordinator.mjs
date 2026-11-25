@@ -200,9 +200,9 @@ export function initialize(){
 
  const defs=[{type:2,map:2091,model:__captureESMFunction((__esmLocal6=(()=>W._Ba?._cm?._vJ?.ins)),"model")},{type:6,map:2702,model:__captureESMFunction((__esmLocal7=(()=>W._Ba?._n4t?._t4t?.ins)),"model")}];
 
- const expMain=__captureESMFunction((__esmLocal8=(()=>String(__getKVPV1()?.config?.tinhThanMainId||'10228867268946').trim())),"expMain");
+ const expMain=__captureESMFunction((__esmLocal8=(()=>String(__getKVPV1()?.config?.tinhThanMainId||W.__KVPV_OWN_ACTOR_ID||'').trim())),"expMain");
 
- const expClone=__captureESMFunction((__esmLocal9=(()=>String(__getKVPV1()?.config?.tinhThanCloneId||'10228867268941').trim())),"expClone");
+ const expClone=__captureESMFunction((__esmLocal9=(()=>String(__getKVPV1()?.config?.tinhThanCloneId||'').trim())),"expClone");
 
  const boat=__captureESMFunction((__esmLocal10=(()=>W._Ba?._htt?._stt?.inst)),"boat");
 

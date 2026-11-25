@@ -183,7 +183,9 @@ export function initialize(){
 
   const limits=Object.freeze({phoenix:20,dragon:2,boss:3});
 
-  const mainActor=actor==='10228867268946',cloneActor=actor==='10228867268941';
+  const mainId=()=>String(__getKVPV2()?.config?.tinhThanMainId||actor||'');
+  const cloneId=()=>String(__getKVPV2()?.config?.tinhThanCloneId||'');
+  const mainActor=actor===mainId(),cloneActor=actor===cloneId();
 
   const bossOrder=mainActor?[800,850,900]:cloneActor?[700,750,750]:[750,750,750];
 
@@ -651,7 +653,7 @@ __esmLocal47=exit;
     const collections=[d.phoenix,d.dragon].filter(__captureESMFunction((__esmLocal50=(q=>q.remaining>0)),""));
     // Main account: only a server-confirmed 3/3 boss quota completes this objective.
     // Exit once, then release the scene so the remaining Daily queue can proceed.
-    if(actor==='10228867268946'&&d.boss.used>=3&&d.boss.remaining===0&&collections.length===0){
+    if(mainActor&&d.boss.used>=3&&d.boss.remaining===0&&collections.length===0){
       if(d.inside){
         S.manualInside=false;
         if(S.phase!=='EXITING')exit('three_server_confirmed_boss_kills');

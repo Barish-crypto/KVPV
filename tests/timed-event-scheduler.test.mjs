@@ -120,6 +120,21 @@ test('frontline timed entry retries within the window instead of one-shot', () =
   assert.match(source, /if \(F\.attempted !== clock\.key\) \{ F\.attempted = clock\.key; F\.attempts = 0; F\.nextRetry = 0; \}/);
 });
 
+test('no module hardcodes actor IDs; every connected actor uses its own tab', () => {
+  const dir = path.join(root, 'esm/modules');
+  for (const file of fs.readdirSync(dir).filter(name => name.endsWith('.mjs'))) {
+    const src = fs.readFileSync(path.join(dir, file), 'utf8');
+    assert.doesNotMatch(src, /10228867268946|10228867268941/, `${file} must not hardcode actor IDs`);
+  }
+  const daily = read('esm/modules/03-daily-core.mjs');
+  assert.ok(daily.includes("tinhThanMainId: String(window.__KVPV_OWN_ACTOR_ID || '')"), 'default main must be the actor owning the tab');
+  assert.ok(daily.includes("tinhThanCloneId: ''"), 'default clone must be empty until configured');
+  assert.ok(read('esm/modules/23-beast-island.mjs').includes("__getKVPV2()?.config?.tinhThanMainId||actor||''"));
+  assert.ok(read('esm/modules/55-crystal-capture.mjs').includes("W.KVPV_DAILY?.config?.tinhThanMainId||actor||''"));
+  assert.ok(read('esm/modules/65-marry-arena.mjs').includes('selectedAccount()'));
+  assert.ok(read('esm/modules/69-marry-rewards.mjs').includes('selectedAccount()'));
+});
+
 test('tien duyen timed entry clears its pending lock on ACK timeout', () => {
   const source = read('esm/modules/86-tien-duyen-dai-chien.mjs');
   assert.doesNotMatch(source, /10228867268946|10228867268941/, 'Tiên Duyên must not whitelist hardcoded actor IDs');

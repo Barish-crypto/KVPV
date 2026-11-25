@@ -736,8 +736,8 @@ return true;}
     enableTinhThan: true, 
     autoTeam: true, 
     autoApproveTeam: true, 
-    tinhThanCloneId: '10228867268941', // duy nhat clone1
-    tinhThanMainId: '10228867268946', // verified main actor for private Ma Than invitations
+    tinhThanCloneId: '', // optionally configured clone; empty means every connected actor acts on its own tab
+    tinhThanMainId: String(window.__KVPV_OWN_ACTOR_ID || ''), // main actor is the owner of this tab/profile
     tinhThanInviteCloneMs: 30 * 1000, 
     tinhThanFirstPublicDelayMs: 0, 
     tinhThanPublicInviteMs: 30 * 1000, 
