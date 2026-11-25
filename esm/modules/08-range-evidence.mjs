@@ -2859,7 +2859,7 @@ __esmLocal257=selectBasic;
 
       if(!eligible(r.c?.target)||!Array.isArray(active))return -1;
 
-      if(mixed.enabled&&!mixed.suspended&&mixed.wantBasic&&skillPriority==='interleaved'){
+      if(mixed.enabled&&!mixed.suspended&&mixed.wantBasic){
 
         if(!castReady()||!nativeReady(r.c))return -1;
 
@@ -3647,7 +3647,7 @@ __esmLocal357=setAfterTHWait;
     if(on)setTianQuanTHPace(paceMs);
     skillPriority=on?'tuyet_hoc_first':'interleaved';
     CFG.afterTHWaitMs=0;CFG.clientPaceMs=0;
-    if(on){mixed.hitQuota=null;mixed.wantBasic=false;}
+    mixed.hitQuota=null;mixed.wantBasic=true;
     return {enabled:on,paceMs:CFG.tqThPaceMs,skillPriority,afterTHWaitMs:CFG.afterTHWaitMs,nativeCooldownPreserved:true};
   }
 

@@ -501,6 +501,8 @@ test('Thiên Quan only radial-recovers to the 310 ring, never orbits', () => {
   assert.match(range, /tqThPaceMs:1/, 'Tuyệt Học pace must default to 1ms below the old hardcoded 100ms');
   assert.match(range, /tqFive\?\.active\(\)\?CFG\.tqThPaceMs/, 'TH300 must use the configurable Tuyệt Học pace');
   assert.match(range, /function setTuyetHocPriority\(enabled=true,paceMs=CFG\.tqThPaceMs\)/, 'TH priority must be exposed');
+  assert.match(range, /if\(mixed\.enabled&&!mixed\.suspended&&mixed\.wantBasic\)\{/, 'basic skills must still interleave when TH priority is active');
+  assert.match(range, /mixed\.hitQuota=null;mixed\.wantBasic=true;/, 'TH priority must keep basic skills armed on every map');
   assert.match(read('esm/modules/00-skill-pacing.mjs'), /const TQ_STAND_TOLERANCE=10/);
   assert.ok(!/if\(tqStandStill\(\)\)\{[\s\S]{0,400}isValidRange\(\)/.test(range), 'main player must cast from the 310 band, not the native class range');
   assert.match(range, /if\(tqStandStill\(\)\)\{[\s\S]{0,800}ST\.lastReason='standing_still'/);

@@ -912,7 +912,9 @@ __esmLocal24=stop;
   }
   W.KVPV_SKILL_PACKAGE=Object.freeze({...SKILL_PACKAGE,apply:applySkillPackage,reset:applySkillPackage,drift:packageDrift,status:skillPackageStatus});
 
-  sync();if(owned())scheduleScan(nextScanInterval());
+  // Apply the packaged skill policy on every map by default. Later map modules
+  // do not need to call apply(); users can still override via configure().
+  applySkillPackage();sync();if(owned())scheduleScan(nextScanInterval());
 
 })),""))();
 

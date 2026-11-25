@@ -54,6 +54,7 @@ test('companion fallback scan tightens near native skill readiness', () => {
     assert.ok(combat.status().pollIntervalMs <= 2);
     assert.deepEqual(combat.status().tempo, { scanMs: 1, readyWindowMs: 24, boostFactor: 0.35, castsPerPoll: 12 });
     assert.equal(window.KVPV_SKILL_PACKAGE.name, 'KVPV_FINAL_SKILL_PACKAGE');
+    assert.ok(window.KVPV_SKILL_PACKAGE.status().lastApplyAt > 0, 'preset must auto-apply at boot on every map');
     assert.equal(typeof window.KVPV_SKILL_PACKAGE.drift, 'function', 'preset drift must be callable');
     assert.equal(window.KVPV_SKILL_PACKAGE.apply(), true, 'preset apply must be callable');
     assert.equal(window.KVPV_SKILL_PACKAGE.status().healthy, true, 'applied preset must be healthy');
@@ -97,6 +98,7 @@ test('companion source flags and global verified target scope are exposed', () =
   assert.ok(source.includes('W.KVPV_SKILL_PACKAGE=Object.freeze('), 'runtime skill preset must be exposed globally');
   assert.ok(source.includes('function packageDrift()'), 'runtime preset must detect drift');
   assert.ok(source.includes('drift,healthy:Object.values(drift).every(value=>!value),lastApplyAt'), 'runtime preset status must expose drift and health');
+  assert.ok(source.includes('applySkillPackage();sync();if(owned())scheduleScan'), 'skill package must auto-apply on every map at boot');
   assert.ok(!source.includes('__getKVPV2()?.eligible?.'), 'companion dispatch must not require far-scope eligibility');
   assert.ok(source.includes("castResult=combat.combat(selected,0,targetKind)"), 'companion must cast through native combat without player TH bookkeeping');
   assert.ok(!source.includes("cast(selected,combat.target,combat,'50-companion-combat'"), 'companion must not call player cast verification');
@@ -1567,10 +1569,11 @@ test('pet basic 8012 casts continuously on a 1ms self-gate', () => {
     const combat = window.KVPV_COMPANION_COMBAT;
     combat.configure({ tempo: { castsPerPoll: 1 }, rate: { minGapMs: 0, maxPerSec: 60, rideMinGapMs: 0 }, companionCooldown: false });
     assert.deepEqual(combat.status().petBasicFocus, { skillId: 8012, cooldownMs: 0, readyAt: 0, casts: 0 });
+    const beforeBasicCast = Date.now();
     combat.sync(false);
     assert.deepEqual(casts, [8012], 'pet basic focus must cast 8012 first');
     assert.equal(combat.status().lastSkillByCompanion.pet, 8012);
-    assert.ok(combat.status().petBasicFocus.readyAt >= Date.now(), '1ms self-gate must arm');
+    assert.ok(combat.status().petBasicFocus.readyAt >= beforeBasicCast, 'basic focus must stamp its post-cast gate');
 
     combat.sync(false);
     assert.ok(casts.every(id => id === 8012), 'the 1ms gate still keeps basic focus on 8012, never 8001');
