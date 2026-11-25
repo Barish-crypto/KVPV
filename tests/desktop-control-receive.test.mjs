@@ -14,9 +14,9 @@ const REVISION = 'a'.repeat(32);
 //   FRAME ERROR: ReferenceError: rejectedProfile is not defined
 //     at Object.receive (KVPV_LIVE_FULL.js:11025:27)
 // receive() is now total: it reports a failure instead of breaking the frame.
-function makeWindow({ schema = {}, installers = {}, loaded = [], combo = null } = {}) {
+function makeWindow({ schema = {}, installers = {}, loaded = [], combo = null, actor = ACTOR, daily = null } = {}) {
   const win = {
-    __KVPV_OWN_ACTOR_ID: ACTOR,
+    __KVPV_OWN_ACTOR_ID: actor,
     __KVPV_CONTROL_SCHEMA: schema,
     __KVPV_RUNTIME_MODULE_SET: loaded,
     __KVPV_CONTROL_INSTALLERS: installers,
@@ -27,7 +27,8 @@ function makeWindow({ schema = {}, installers = {}, loaded = [], combo = null } 
     console
   };
   if (combo) win.KVPV_COMBO_POLICY = combo;
-  win._Ba = { _rJ: { _O$: { ins: { actorId: ACTOR, isDead: false } } }, _Co: { _Mo: { ins: { auto: false } } }, _s3: {} };
+  if (daily) win.KVPV_DAILY = daily;
+  win._Ba = { _rJ: { _O$: { ins: { actorId: actor, isDead: false } } }, _Co: { _Mo: { ins: { auto: false } } }, _s3: {} };
   return win;
 }
 
@@ -129,6 +130,40 @@ test('a genuinely invalid holy-proc tag is still rejected as comboPolicy', async
   }]);
   assert.equal(result, false);
   assert.equal(api.status().rejectedProfile, 'comboPolicy');
+});
+
+test('clone actor inherits the main profile only when it has none of its own', async () => {
+  const CLONE = '10228867268941';
+  const mainProfile = {
+    actor: ACTOR,
+    revision: REVISION,
+    modules: {},
+    distance: 310,
+    combatProfiles: { THIEN_QUAN: { mode: 'mixed', distance: 310, intervalMs: 10 } }
+  };
+
+  const inherited = await boot({ actor: CLONE, daily: { config: { tinhThanMainId: ACTOR, tinhThanCloneId: CLONE } } });
+  assert.equal(inherited.api.receive([mainProfile]), true);
+  assert.equal(inherited.api.status().profileSource, 'main_fallback');
+  assert.equal(inherited.api.status().distance, 310);
+  assert.deepEqual(inherited.api.scopeProfile('THIEN_QUAN'), mainProfile.combatProfiles.THIEN_QUAN);
+
+  const explicitRevision = 'b'.repeat(32);
+  const cloneProfile = { ...mainProfile, actor: CLONE, revision: explicitRevision, distance: 300 };
+  const explicit = await boot({ actor: CLONE, daily: { config: { tinhThanMainId: ACTOR, tinhThanCloneId: CLONE } } });
+  assert.equal(explicit.api.receive([mainProfile, cloneProfile]), true);
+  assert.equal(explicit.api.status().profileSource, 'own');
+  assert.equal(explicit.api.status().requested, explicitRevision);
+  assert.equal(explicit.api.status().distance, 300);
+
+  const single = await boot({ actor: CLONE });
+  assert.equal(single.api.receive([mainProfile]), true, 'one other actor profile is treated as the main profile');
+  assert.equal(single.api.status().profileSource, 'single_main_fallback');
+
+  const unpaired = await boot({ actor: CLONE });
+  const thirdActor = '10228867268942';
+  assert.equal(unpaired.api.receive([mainProfile, { ...mainProfile, actor: thirdActor, revision: 'c'.repeat(32) }]), false,
+    'with several actor profiles, an unconfigured clone must not guess which one is main');
 });
 
 test('the shipped receive() cannot leak an exception to the caller', async () => {

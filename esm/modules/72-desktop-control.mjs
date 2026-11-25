@@ -69,7 +69,7 @@ export function initialize(){
 
  const actor=String(W.__KVPV_OWN_ACTOR_ID||''),schema=W.__KVPV_CONTROL_SCHEMA??{},retryablePreviousFailure=String(previousStatus?.lastError||'').includes('Module API unavailable after install:');
 
- let desired=carry?.actor===actor?carry.desired:null,applied='',timer=null,reason='waiting_desktop',error='',combatApi=null,redDotsApi=null,redDotsRevision='',comboApi=null,comboRevision='',holyTagAppliedKey='',selfInvApi=null,selfInvRevision='',stageRevision='',stageStopRevision='',stageStopApi=null,failedRevision=carry?.actor===actor&&!retryablePreviousFailure?carry.failedRevision:'',reloadRequired=false,startErrors=[],pendingModules=[],rejectedProfile='';
+ let desired=carry?.actor===actor?carry.desired:null,applied='',timer=null,reason='waiting_desktop',error='',combatApi=null,redDotsApi=null,redDotsRevision='',comboApi=null,comboRevision='',holyTagAppliedKey='',selfInvApi=null,selfInvRevision='',stageRevision='',stageStopRevision='',stageStopApi=null,failedRevision=carry?.actor===actor&&!retryablePreviousFailure?carry.failedRevision:'',reloadRequired=false,startErrors=[],pendingModules=[],rejectedProfile='',profileSource='none';
 
  const targets=new Map(),states=new Map(),stoppedApis=new Map(),installRetryAt=new Map();
 
@@ -161,7 +161,26 @@ __esmLocal7=valid;
  // defined") and stop the whole control profile. A failed apply must degrade to
  // a reported error instead of breaking the frame.
  function receive(rows){try{
-  if(!Array.isArray(rows)||rows.length>8)return false;const p=rows.find(__captureESMFunction((__esmLocal11=(x=>String(x?.actor)===actor)),""));if(!p)return false;if(!valid(p)){reason='invalid_desktop_profile';rejectedProfile=invalidReason(p);error='Hồ sơ điều khiển bị từ chối ở trường: '+rejectedProfile;return false;}
+  if(!Array.isArray(rows)||rows.length>8)return false;
+  let p=rows.find(__captureESMFunction((__esmLocal11=(x=>String(x?.actor)===actor)),""));
+  profileSource=p?'own':'none';
+  // A clone without its own saved profile follows the configured main actor.
+  // An explicit clone profile still wins; this only fills the missing case.
+  if(!p){
+   const cfg=W.KVPV_DAILY?.config??{},main=String(cfg.tinhThanMainId||''),clone=String(cfg.tinhThanCloneId||'');
+   if(actor&&clone&&actor===clone&&main&&main!==actor){
+    const source=rows.find(x=>String(x?.actor)===main);
+    if(source){p={...source,actor};profileSource='main_fallback';}
+   }
+   // With only one other actor profile in the document, treat it as the main
+   // profile for this tab. More than one candidate is ambiguous: require an
+   // explicit clone config or a saved profile for this actor instead.
+   if(!p){
+    const others=rows.filter(x=>String(x?.actor)!==actor);
+    if(others.length===1){p={...others[0],actor};profileSource='single_main_fallback';}
+   }
+  }
+  if(!p)return false;if(!valid(p)){reason='invalid_desktop_profile';rejectedProfile=invalidReason(p);error='Hồ sơ điều khiển bị từ chối ở trường: '+rejectedProfile;return false;}
 
   rejectedProfile='';
   if(desired?.revision!==p.revision){desired=JSON.parse(JSON.stringify(p));error='';failedRevision='';installRetryAt.clear();}
@@ -330,7 +349,7 @@ __esmLocal13=stop;
 
  W.KVPV_DESKTOP_CONTROL=Object.freeze({receive,sync:tick,stop,scopeProfile,distance:__captureESMFunction((__esmLocal14=(()=>scopeProfile(__getKVPV1()?.status?.()?.kind)?.distance??desired?.distance)),"distance"),stageAllowed:__captureESMFunction((__esmLocal15=(()=>desired?.stageAuto===true||desired?.modules?.['62-resume-stage.js']===true)),"stageAllowed"),
 
-  status:__captureESMFunction((__esmLocal16=(()=>({reason,lastError:error,reloadRequired,rejectedProfile,startErrors:startErrors.slice(-8),pendingModules:pendingModules.slice(-16),runtimeModules:Array.isArray(W.__KVPV_RUNTIME_MODULE_SET)?W.__KVPV_RUNTIME_MODULE_SET:[],requested:desired?.revision??null,applied,modules:desired?.modules??{},redDots:desired?.redDots??null,comboPolicy:desired?.comboPolicy??null,selfInvincibility:desired?.selfInvincibility??null,distance:desired?.distance??null,animationSpeed:desired?.animationSpeed??null,stageAuto:desired?.stageAuto??null}))),"status"),_handoff:__captureESMFunction((__esmLocal17=(()=>({actor,desired,failedRevision}))),"_handoff")});
+  status:__captureESMFunction((__esmLocal16=(()=>({reason,lastError:error,reloadRequired,rejectedProfile,profileSource,startErrors:startErrors.slice(-8),pendingModules:pendingModules.slice(-16),runtimeModules:Array.isArray(W.__KVPV_RUNTIME_MODULE_SET)?W.__KVPV_RUNTIME_MODULE_SET:[],requested:desired?.revision??null,applied,modules:desired?.modules??{},redDots:desired?.redDots??null,comboPolicy:desired?.comboPolicy??null,selfInvincibility:desired?.selfInvincibility??null,distance:desired?.distance??null,animationSpeed:desired?.animationSpeed??null,stageAuto:desired?.stageAuto??null}))),"status"),_handoff:__captureESMFunction((__esmLocal17=(()=>({actor,desired,failedRevision}))),"_handoff")});
 
  timer=(__getKVPV4()?.timers?.setInterval??W.setInterval)(tick,1000);
 
