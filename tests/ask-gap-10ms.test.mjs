@@ -123,7 +123,7 @@ test('every canonical ask gate uses the shared gap, not a hardcoded 100ms', () =
     const src = read('esm/modules/' + file);
     assert.match(src, /setTianQuanMpackExtras\?\.\(true\)/, file + ' must enable mpack extras');
     assert.match(src, /setTianQuanTuyetHoc\?\.\(true\)/, file + ' must enable Tuyet Hoc');
-    assert.match(src, /setInterleaved\?\.\(true,\s*295\)/, file + ' must stand at the 295 far-ring goal');
+    assert.match(src, /setInterleaved\?\.\(true,\s*305\)/, file + ' must stand at the 305 far-ring goal');
     assert.match(src, /setScanInterval\?\.\(1\)/, file + ' must scan at 1ms');
     assert.match(src, /setTianQuanFiveBasics\?\.\(true,0\)/, file + ' must share the five-basics profile');
     assert.match(src, /setBurst\?\.\(false\)/, file + ' must keep burst off');

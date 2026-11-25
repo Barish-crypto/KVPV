@@ -66,9 +66,9 @@ function holdDistance(scope,target,currentDistance){
  // by the first real cast, after which this function returns to the normal goal.
  const tagged=Number(W.KVPV_COMBO_POLICY?.holyProcTagGoal?.(currentDistance));
  if(Number.isFinite(tagged)&&tagged>0)return tagged;
- // All three far-ring towers stand in the 290..300 band, goal 295. Ordinary
+ // All three far-ring towers stand in the 300..310 band, goal 305. Ordinary
  // maps keep the legacy 310 standoff; this keeper is shared between them.
- if(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(scope?.kind))return 295;
+ if(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(scope?.kind))return 305;
  if(scope?.kind!=='EXPEDITION')return C.distance;
  const distance=Number(__getKVPV3()?.expeditionCastDistance?.(target));
  return Number.isFinite(distance)&&distance>0?distance:null;

@@ -135,11 +135,11 @@ const MA_SELF_LEASE_BAND=40;
 const MA_PVP_KEYS=Object.freeze(['KVPV_PVP_LUOFENG','KVPV_TULA_PVP','KVPV_TIENMA_PVP','KVPV_TRANH_BA_TU_PHUONG']);
 // stand nearer than the far ring, no matter which controller holds the lease or
 // what the spatial map would prefer.
-// Far-ring standoff: 290..300 with a 295 goal on all three tower scopes.
+// Far-ring standoff: 300..310 with a 305 goal on all three tower scopes.
 // Map-ordinary 310 movement is untouched; only these scopes use this band.
-const FAR_RING_GOAL=295;
-const FAR_RING_MIN=290;
-const FAR_RING_MAX=300;
+const FAR_RING_GOAL=305;
+const FAR_RING_MIN=300;
+const FAR_RING_MAX=310;
 const FAR_RING_SLACK=3;
 // Both controllers must agree on the band; a narrower local gate left the
 // orbit waiting forever while the range controller considered the position

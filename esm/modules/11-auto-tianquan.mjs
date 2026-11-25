@@ -1,7 +1,7 @@
 /* ===== KVPV SRC =====
  * Tự đưa nhân vật vào thế đánh Thiên Quan.
- * Cấu hình skill gom về kiểu Phù Văn: scan 1 ms, animation basic 99, interleaved 295, burst tắt.
- * Vẫn giữ cổng desktop control và KVPV_TQ_POSITION_ONLY: đứng 295, heal=false.
+ * Cấu hình skill gom về kiểu Phù Văn: scan 1 ms, animation basic 99, interleaved 305, burst tắt.
+ * Vẫn giữ cổng desktop control và KVPV_TQ_POSITION_ONLY: đứng 305, heal=false.
  * Bộ theo dõi map quyết định lúc thật sự start. Không tự bịa đường vào ải.
  */
 import {getKVPV_MODE as __getKVPV2,getKVPV_TH300 as __getKVPV3,getKVPV_V1 as __getKVPV9} from '../api.mjs';
@@ -18,13 +18,13 @@ export function initialize(){
 (__captureESMFunction((__esmLocal0=(() => {
   const W=window;
   W.KVPV_TQ_SINGLE_STRONGEST_TH=false;
-  W.KVPV_TQ_POSITION_ONLY=Object.freeze({enabled:false,distance:295,heal:false});
+  W.KVPV_TQ_POSITION_ONLY=Object.freeze({enabled:false,distance:305,heal:false});
   const STAGE_KIND='THIEN'+'_QUAN';
   let requested=false;
   const control=Object.freeze({
     start(){
       requested=true;
-      W.KVPV_TQ_POSITION_ONLY=Object.freeze({enabled:true,distance:295,heal:false});
+      W.KVPV_TQ_POSITION_ONLY=Object.freeze({enabled:true,distance:305,heal:false});
       try{
       const th=__getKVPV3();
       const profile=th?.setTianQuanFiveBasics?.(true,0);
@@ -43,14 +43,14 @@ export function initialize(){
       th?.setTianQuanBasicVisualSpeed?.(1);
       th?.setBasicAnimationSpeed?.(1);
       th?.setScanInterval?.(1);
-      th?.setInterleaved?.(true,295);
+      th?.setInterleaved?.(true,305);
       th?.setBurst?.(false);
         __getKVPV2().armTianQuan();
       }catch(e){__getKVPV9()?.diagnostics?.record?.(e);console?.warn?.('[KVPV V1] Auto Thiên Quan:',String(e));throw e;}
     },
     stop(){
       requested=false;
-      W.KVPV_TQ_POSITION_ONLY=Object.freeze({enabled:false,distance:295,heal:false});
+      W.KVPV_TQ_POSITION_ONLY=Object.freeze({enabled:false,distance:305,heal:false});
       const mode=__getKVPV2();
       if(typeof mode?.stop!=='function')throw Error('KVPV_MODE.stop is unavailable');
       return mode.stop('desktop_control_disabled');

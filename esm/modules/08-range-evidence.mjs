@@ -757,10 +757,10 @@ export function initialize(){
   // again (idempotent); tqFive.active() still gates the five-basics profile to
   // the three tower scopes, so other maps keep their native range/owner gates.
   const CFG={min:300,max:310,goal:302,tolerance:5,scanMs:1,basicOnly:false,basicAnimationSpeed:99,tqBasicVisualSpeed:1,tqTuyetHocVisualSpeed:99,clientPaceMs:null,afterTHWaitMs:0,moveWaitMs:150,castTtlMs:3500,minCastConfirmations:2,paceMs:75,tqThPaceMs:1};
-  // All three far-ring scopes stand in the 290..300 band with a 295 goal.
+  // All three far-ring scopes stand in the 300..310 band with a 305 goal.
   // The generic 5-unit tolerance is too narrow for the whole band and used to
   // leave the player waiting for a ring recovery while already inside it.
-  const FAR_RING_GOAL=295,FAR_RING_MIN=290,FAR_RING_MAX=300;
+  const FAR_RING_GOAL=305,FAR_RING_MIN=300,FAR_RING_MAX=310;
   const TQ_STAND_TOLERANCE=5;
   const askGap=()=>{const n=Number(W.KVPV_ASK_GAP_MS??8);return Number.isFinite(n)&&n>=1&&n<=1000?n:8;};
   // Scanning faster than the shared ask gate only burns wakeups: the sweep
