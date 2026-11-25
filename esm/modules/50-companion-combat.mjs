@@ -125,7 +125,7 @@ export function initialize(){
   // by default: call apply()/reset() only when explicitly requested.
   const SKILL_PACKAGE=Object.freeze({
     name:'KVPV_FINAL_SKILL_PACKAGE',
-    version:'2026-11-25.09',
+    version:'2026-11-25.10',
     companions:Object.freeze({pet:true,fuwa:true,ride:true,than_thu:true,mansion:true}),
     tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:12}),
     rate:Object.freeze({maxPerSec:80,minGapMs:0,petMaxPerSec:80,petMinGapMs:0,fuwaMaxPerSec:80,fuwaMinGapMs:0,rideMaxPerSec:80,rideMinGapMs:0,thanThuMaxPerSec:20,thanThuMinGapMs:20}),
@@ -141,8 +141,8 @@ export function initialize(){
   // together otherwise double the request rate and the secondary account is
   // the one the server disconnects first.
   const CLONE_SAFE=Object.freeze({
-    tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:4}),
-    rate:Object.freeze({maxPerSec:24,minGapMs:20,petMaxPerSec:24,petMinGapMs:20,fuwaMaxPerSec:24,fuwaMinGapMs:20,rideMaxPerSec:24,rideMinGapMs:20,thanThuMaxPerSec:8,thanThuMinGapMs:60})
+    tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:2}),
+    rate:Object.freeze({maxPerSec:16,minGapMs:45,petMaxPerSec:16,petMinGapMs:45,fuwaMaxPerSec:16,fuwaMinGapMs:45,rideMaxPerSec:16,rideMinGapMs:45,thanThuMaxPerSec:4,thanThuMinGapMs:250})
   });
   const packageRuntime={cloneSafe:true,actorRole:'main'};
   function effectivePackage(){

@@ -2067,10 +2067,12 @@ test('clone tab keeps the same modules but uses a safer cast budget', () => {
     const status = preset.status();
     assert.equal(status.actorRole, 'clone');
     assert.equal(status.cloneSafe, true);
-    assert.equal(status.tempo.castsPerPoll, 4);
-    assert.equal(status.rate.maxPerSec, 24);
-    assert.equal(status.rate.thanThuMaxPerSec, 8);
-    assert.equal(combat.status().castRate.maxPerSec, 24, 'clone runtime must load the safe budget');
+    assert.equal(status.tempo.castsPerPoll, 2);
+    assert.equal(status.rate.maxPerSec, 16);
+    assert.equal(status.rate.minGapMs, 45);
+    assert.equal(status.rate.thanThuMaxPerSec, 4);
+    assert.equal(status.rate.thanThuMinGapMs, 250);
+    assert.equal(combat.status().castRate.maxPerSec, 16, 'clone runtime must load the known-good safe budget');
     assert.deepEqual(combat.status().sources, { pet: true, fuwa: true, ride: true, than_thu: true, cloak: true, mansion: true }, 'module set stays identical to main');
     assert.equal(combat.configure({ companionCooldown: { thanThuScale: 0.01 } }).companionCooldown.thanThuScale, 0.01);
     combat.stop();
