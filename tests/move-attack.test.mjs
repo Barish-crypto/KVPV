@@ -440,7 +440,7 @@ test('far ring sweeps behind the boss only after repeated server dodges (except 
   w.KVPV_FAR_SCOPE = { status: () => ({ kind: 'LINH_LUNG' }) };
   initialize();
   const policy = w.KVPV_MOVE_ATTACK;
-  policy.configure({ resetSpots: true });
+  policy.configure({ resetSpots: true, farArcOnEntry: false });
   policy.owner(true, 310);
   policy.sync();
   assert.equal(f.moves.length, 0, 'no movement while dodge pressure is low');
@@ -461,6 +461,24 @@ test('far ring sweeps behind the boss only after repeated server dodges (except 
   }
 });
 
+test('far-ring entry drives to the boss rear before dodge pressure exists', () => {
+  const { w } = installGlobals();
+  const f = addBossFixture(w, 310);
+  w.KVPV_FAR_SCOPE = { status: () => ({ kind: 'LINH_LUNG' }) };
+  initialize();
+  const policy = w.KVPV_MOVE_ATTACK;
+  policy.configure({ resetSpots: true, farArcOnEntry: { enabled: true, ms: 8000 } });
+  policy.owner(true, 310);
+  policy.sync();
+  assert.ok(f.moves.length >= 1, 'entering a far-ring map must reposition behind the boss');
+  assert.equal(policy.status().dodge.active, false, 'this must not depend on server-confirmed dodges');
+  assert.equal(policy.status().farArcOnEntry.active, true);
+  for (const move of f.moves) {
+    assert.ok(Math.hypot(move.x - 310, move.y) > 302 && Math.hypot(move.x - 310, move.y) < 311);
+    assert.ok(move.x <= 310.01, 'entry arc never crosses the boss front');
+  }
+});
+
 test('Thiên Quan only radial-recovers to the 310 ring, never orbits', () => {
   const { w } = installGlobals();
   const f = addBossFixture(w, 200);
@@ -469,7 +487,7 @@ test('Thiên Quan only radial-recovers to the 310 ring, never orbits', () => {
   const policy = w.KVPV_MOVE_ATTACK;
   policy.stop();
   policy.start();
-  policy.configure({ resetSpots: true });
+  policy.configure({ resetSpots: true, farArcOnEntry: false });
   policy.owner(true, 100);
   for (let i = 0; i < 10; i++) {
     policy.recordCast();
