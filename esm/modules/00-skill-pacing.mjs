@@ -249,7 +249,7 @@ const smart={enabled:true,minDwellMs:2500,holdMs:12000,exploreMs:6000,maxContext
 // On entering a far-ring map, drive to the 180-degree arc behind the boss once
 // instead of waiting for a server-confirmed dodge. All waypoints stay on the
 // 310 ring and the existing native gates still decide every cast.
-const farArcOnEntry={enabled:true,ms:8000,key:'',at:0};
+const farArcOnEntry={enabled:true,ms:12000,key:'',at:0};
 const spots={map:new Map(),key:'',bucketKey:'',sectorCount:SPOT_SECTORS,sector:-1,best:-1,target:-1,mode:'scan',holding:false,
   heldSince:0,bestSince:0,exploreUntil:0,lastCastSector:-1,lastCastAt:0};
 function maSpotBucket(key,count=SPOT_SECTORS){
@@ -283,14 +283,17 @@ function maBossFront(ctx){
   const deg=Number(ctx.target?.property?.get?.('direction')??ctx.combat?._Qrt?.direction);
   return Number.isFinite(deg)?(deg-90)*Math.PI/180:NaN;
 }
-function maFarArc(ctx,now){
+function maFarArc(ctx,now,entry=false){
   const theta=Math.atan2(ctx.a.y-ctx.b.y,ctx.a.x-ctx.b.x);
   const front=maBossFront(ctx);
   farArc.center=Number.isFinite(front)?maNormPi(front+Math.PI):(farArc.center===null?theta:farArc.center);
   const rel=maNormPi(theta-farArc.center);
   const limit=Math.PI/2-0.12;
   let targetRel;
-  if(Math.abs(rel)>limit){targetRel=Math.sign(rel)*limit;farArc.dir=-Math.sign(rel);}
+  // Entry mode aims for the exact middle of the back arc instead of slowly
+  // sweeping 12-degree steps and bouncing around the edge.
+  if(entry&&Number.isFinite(front)){targetRel=0;}
+  else if(Math.abs(rel)>limit){targetRel=Math.sign(rel)*limit;farArc.dir=-Math.sign(rel);}
   else{
     if(rel>=limit-0.06)farArc.dir=-1;
     else if(rel<=-limit+0.06)farArc.dir=1;
@@ -453,7 +456,7 @@ function orbitTickUnsafe(){
   // without a range keeper, lease ourselves once we have proved the character
   // is standing still and a real Boss is within reach.
   if(!maOwned()&&!maSelfLease(ctx,now,distance))return maSkip('no_lease','no_movement_lease');
-  if(activeFine)return maFarArc(ctx,now);
+  if(activeFine)return maFarArc(ctx,now,entryArc);
   const sectorCount=SPOT_SECTORS;
   const sector=maSectorOf(ctx,sectorCount);
   spots.key=ctx.key;spots.sector=sector;

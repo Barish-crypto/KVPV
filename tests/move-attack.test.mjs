@@ -464,10 +464,12 @@ test('far ring sweeps behind the boss only after repeated server dodges (except 
 test('far-ring entry drives to the boss rear before dodge pressure exists', () => {
   const { w } = installGlobals();
   const f = addBossFixture(w, 310);
+  // Start in front of the boss so the rear position is not already occupied.
+  f.role.property.get = key => key === 'position' ? { x: 620, y: 0 } : undefined;
   w.KVPV_FAR_SCOPE = { status: () => ({ kind: 'LINH_LUNG' }) };
   initialize();
   const policy = w.KVPV_MOVE_ATTACK;
-  policy.configure({ resetSpots: true, farArcOnEntry: { enabled: true, ms: 8000 } });
+  policy.configure({ resetSpots: true, farArcOnEntry: { enabled: true, ms: 12000 } });
   policy.owner(true, 310);
   policy.sync();
   assert.ok(f.moves.length >= 1, 'entering a far-ring map must reposition behind the boss');
@@ -522,6 +524,9 @@ test('Thiên Quan only radial-recovers to the 310 ring, never orbits', () => {
   assert.match(range, /if\(mixed\.enabled&&!mixed\.suspended&&mixed\.wantBasic\)\{/, 'basic skills must still interleave when TH priority is active');
   assert.match(range, /mixed\.hitQuota=null;mixed\.wantBasic=true;/, 'TH priority must keep basic skills armed on every map');
   assert.match(read('esm/modules/00-skill-pacing.mjs'), /const TQ_STAND_TOLERANCE=10/);
+  const pacingSource = read('esm/modules/00-skill-pacing.mjs');
+  assert.ok(pacingSource.includes('maFarArc(ctx,now,entryArc)'), 'entry arc must drive straight to the boss rear');
+  assert.ok(pacingSource.includes('if(entry&&Number.isFinite(front)){targetRel=0;}'), 'entry arc must hold the exact back-arc center');
   assert.ok(!/if\(tqStandStill\(\)\)\{[\s\S]{0,400}isValidRange\(\)/.test(range), 'main player must cast from the 310 band, not the native class range');
   assert.match(range, /if\(tqStandStill\(\)\)\{[\s\S]{0,800}ST\.lastReason='standing_still'/);
   assert.match(range, /W\.KVPV_MOVE_ATTACK\?\.beginRingRecovery\?\.\(\)/);
