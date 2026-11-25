@@ -481,6 +481,24 @@ test('far-ring entry drives to the boss rear before dodge pressure exists', () =
   }
 });
 
+test('Linh Lung and Phù Văn stop moving once the rear position is reached', () => {
+  for (const kind of ['LINH_LUNG', 'PHU_VAN']) {
+    const { w } = installGlobals();
+    // Default fixture already stands at the rear (boss faces east, player west).
+    const f = addBossFixture(w, 310);
+    w.KVPV_FAR_SCOPE = { status: () => ({ kind }) };
+    initialize();
+    const policy = w.KVPV_MOVE_ATTACK;
+    policy.configure({ resetSpots: true, farArcOnEntry: { enabled: true, ms: 12000, yieldOnReach: true } });
+    policy.owner(true, 310);
+    policy.sync();
+    assert.equal(f.moves.length, 0, kind + ' must not keep moving once behind the boss');
+    assert.equal(policy.status().farArcOnEntry.reached, true);
+    assert.equal(policy.status().reason, 'back_arc_yield_to_skills');
+    assert.equal(policy.status().farArcOnEntry.yieldOnReach, true);
+  }
+});
+
 test('Thiên Quan only radial-recovers to the 310 ring, never orbits', () => {
   const { w } = installGlobals();
   const f = addBossFixture(w, 200);
@@ -527,6 +545,8 @@ test('Thiên Quan only radial-recovers to the 310 ring, never orbits', () => {
   const pacingSource = read('esm/modules/00-skill-pacing.mjs');
   assert.ok(pacingSource.includes('maFarArc(ctx,now,entryArc)'), 'entry arc must drive straight to the boss rear');
   assert.ok(pacingSource.includes('if(entry&&Number.isFinite(front)){targetRel=0;}'), 'entry arc must hold the exact back-arc center');
+  assert.ok(pacingSource.includes('yieldOnReach:true'), 'far-ring towers must yield movement once the rear is reached');
+  assert.ok(pacingSource.includes("orbit.reason='back_arc_yield_to_skills'"), 'yield state must be visible in movement reason');
   assert.ok(!/if\(tqStandStill\(\)\)\{[\s\S]{0,400}isValidRange\(\)/.test(range), 'main player must cast from the 310 band, not the native class range');
   assert.match(range, /if\(tqStandStill\(\)\)\{[\s\S]{0,800}ST\.lastReason='standing_still'/);
   assert.match(range, /W\.KVPV_MOVE_ATTACK\?\.beginRingRecovery\?\.\(\)/);
