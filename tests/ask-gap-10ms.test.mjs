@@ -113,6 +113,10 @@ test('every canonical ask gate uses the shared gap, not a hardcoded 100ms', () =
   assert.match(linhLung, /function autoArm\(\)/, 'Linh Lung must auto-arm its tower controller on map entry');
   assert.ok(linhLung.includes("kind!=='LINH'+'_LUNG'"), 'auto-arm must only fire on Linh Lung');
   assert.ok(linhLung.includes('if(manualStopped)return;'), 'manual stop must not be overridden by auto-arm');
+  const towerEngine = read('esm/modules/04-engine.mjs');
+  assert.ok(towerEngine.includes('function revisitFloor(value)'), 'tower must expose lower-floor revisit');
+  assert.ok(towerEngine.includes('start,stop,status,revisitFloor,'), 'revisitFloor must be published on KVPV_LINHLUNG922');
+  assert.ok(towerEngine.includes('if(f>p.current)throw Error(\'Revisit floor must be at or below current floor\')'), 'revisit must not climb above current floor');
   assert.match(autoTq, /setTianQuanTuyetHocVisualSpeed\?\.\(1\)/, 'Tuyệt Học visual must stay at native default');
   assert.match(autoTq, /setTianQuanBasicVisualSpeed\?\.\(1\)/, 'basic visual must stay at native default');
   for (const file of ['16-phu-van-th.mjs', '17-linh-lung-th.mjs', '11-auto-tianquan.mjs']) {

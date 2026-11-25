@@ -29793,7 +29793,7 @@ return v91?.resume?.();}});
 
     previousDailyActive:false,previousV873:null,
 
-    targetFloor:null,processedFloor:null,exitRequestedAt:0,
+    targetFloor:null,processedFloor:null,exitRequestedAt:0,revisit:null,lastRevisitAt:0,
 
     startFloor:null,enteredInstance:false,pausedUntil:0,cooldownRounds:0,pauseReason:'',
     scopeKind:null,scopeMismatchSince:0,scopeMismatchMs:0};
@@ -30393,7 +30393,7 @@ __esmLocal1755=start;
       scopeKind:S.scopeKind??null,scopeMismatchMs:S.scopeMismatchMs||0,
       scopeGuardGraceMs:C.scopeGuardGraceMs,scopeGuardActive:S.phase==='fighting'&&!!S.pending,
 
-      lastError:S.lastError||null,allowedToEnter:safeToEnter(),
+      lastError:S.lastError||null,allowedToEnter:safeToEnter(),revisit:S.revisit??null,
 
       currentScene:typeof _Ba!=='undefined'?_Ba?._$a?.SceneUtil?.curScene:null};
 
@@ -30402,10 +30402,32 @@ __esmLocal1755=start;
   }
 __esmLocal1757=status;
 
+  // Opt-in: reload an already cleared floor to fight it again for its chest.
+  // This does not touch the upward-only auto-climb state machine.
+  function revisitFloor(value){
+    if(!S.enabled)throw Error('Start the Tower first');
+    if(!actorOK())throw Error('Actor/session changed');
+    if(_Ba?._rJ?._O$?.ins?.isDead===true)throw Error('Character is dead');
+    const f=n(value);
+    if(f===null||f<1)throw Error('Invalid revisit floor');
+    const p=floor();
+    if(!p.ready)throw Error('Tower progress not ready');
+    if(f>p.current)throw Error('Revisit floor must be at or below current floor');
+    const cfg=configFloor(f),sceneId=n(cfg?.[0]);
+    if(cfg===null||sceneId===null)throw Error('No scene config for floor '+f);
+    if(Date.now()-S.lastRevisitAt<5000){S.reason='Revisit throttled';return status();}
+    const rpc=native();
+    if(typeof rpc?.rqEtScene!=='function')throw Error('Native rqEtScene unavailable');
+    S.lastRevisitAt=now();
+    S.revisit={floor:f,sceneId,at:S.lastRevisitAt,sent:false,error:null};
+    try{rpc.rqEtScene(sceneId,f);S.revisit.sent=true;S.reason='Revisit floor '+f+' requested';log('REVISIT-FLOOR',f+'/'+sceneId);}
+    catch(e){S.revisit.error=String(e);error('Revisit floor failed: '+String(e));}
+    return status();
+  }
 
   const tower=Object.freeze({installed:true,version:'9.2.3',config:C,
 
-    start,stop,status,scan:__captureESMFunction((__esmLocal1758=(()=>{const p=floor();console.log('[LINH LUNG] native model:',p);return p;})),"scan"),
+    start,stop,status,revisitFloor,scan:__captureESMFunction((__esmLocal1758=(()=>{const p=floor();console.log('[LINH LUNG] native model:',p);return p;})),"scan"),
 
     history:__captureESMFunction((__esmLocal1759=(()=>S.history.slice())),"history"),tick,
 
