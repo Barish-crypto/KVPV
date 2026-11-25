@@ -122,6 +122,10 @@ test('frontline timed entry retries within the window instead of one-shot', () =
 
 test('tien duyen timed entry clears its pending lock on ACK timeout', () => {
   const source = read('esm/modules/86-tien-duyen-dai-chien.mjs');
+  assert.doesNotMatch(source, /10228867268946|10228867268941/, 'Tiên Duyên must not whitelist hardcoded actor IDs');
+  assert.ok(source.includes('const mainId=()=>String(K.marryBattle?.config?.mainId'), 'main role must come from runtime config');
+  assert.ok(source.includes("actor===mainId()?'main':actor===cloneId()?'clone':'none'"), 'role must be derived from the connected actor');
+  assert.ok(source.includes('battle.config.mainId=mainId();battle.config.cloneId=cloneId();'), 'native battle config must follow the connected actor');
   assert.match(source, /S\.entryPending=false;S\.entryAttempts\+\+;/);
   assert.match(source, /S\.entryNextRetry=Date\.now\(\)\+Math\.min\(30000,10000\*S\.entryAttempts\)/);
   assert.match(source, /S\.entryAttempts>=3\?'event_entry_retry_limit':'event_entry_timeout_will_retry'/);

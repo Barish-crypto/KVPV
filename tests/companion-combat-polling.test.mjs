@@ -99,6 +99,8 @@ test('companion source flags and global verified target scope are exposed', () =
   assert.ok(source.includes('function packageDrift()'), 'runtime preset must detect drift');
   assert.ok(source.includes('drift,healthy:Object.values(drift).every(value=>!value),lastApplyAt'), 'runtime preset status must expose drift and health');
   assert.ok(source.includes('applySkillPackage();sync();if(owned())scheduleScan'), 'skill package must auto-apply on every map at boot');
+  assert.ok(source.includes("const actor=String(W.__KVPV_OWN_ACTOR_ID??'')"), 'companion policy must bind to the actor owning the tab');
+  assert.doesNotMatch(source, /10228867268946|10228867268941/, 'companion policy must not whitelist hardcoded actor IDs');
   assert.ok(!source.includes('__getKVPV2()?.eligible?.'), 'companion dispatch must not require far-scope eligibility');
   assert.ok(source.includes("castResult=combat.combat(selected,0,targetKind)"), 'companion must cast through native combat without player TH bookkeeping');
   assert.ok(!source.includes("cast(selected,combat.target,combat,'50-companion-combat'"), 'companion must not call player cast verification');

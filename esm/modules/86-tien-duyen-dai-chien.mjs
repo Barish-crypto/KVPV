@@ -1,6 +1,7 @@
 /* ===== KVPV SRC =====
  * Tiên Duyên Đại Chiến. KVPV_TIEN_DUYEN_DAI_CHIEN.
- * Chỉ hai actor đã gán: main 10228867268946 và clone 10228867268941. Actor khác role none và không tự start.
+ * Role được lấy runtime từ marryBattle.config / cấu hình Tiến Thần, không gán cứng actor ID.
+ * Mỗi actor kết nối extension tự xác định main/clone trong tab của chính nó.
  * Map giai đoạn 2811 và 2813, boss 2812. Cross global thì chọn 2813, không thì 2811.
  * start() do sự kiện ưu tiên gọi khi cửa sự kiện đã kiểm. Tick 250 ms. Không tiêu KNB.
  */
@@ -76,11 +77,16 @@ export function initialize(){
 (__captureESMFunction((__esmLocal0=(()=>{'use strict';
  const W=window,K=W.KVPV||(W.KVPV={}),old=__getKVPV1();
  try{old?.stop?.('reload');}catch(_){}
- const MAIN='10228867268946',CLONE='10228867268941',BOSS=2812,STAGES=[2811,2813];
+ const BOSS=2812,STAGES=[2811,2813];
  const actor=String(W.__KVPV_OWN_ACTOR_ID||''),S={enabled:false,timer:null,reason:'waiting_event',filtered:0,skillCalls:0,error:'',entryPending:false,entryAt:0,entryMap:0,entrySent:0,entryConfirmed:0,entryAttempts:0,entryNextRetry:0};
  const G={selector:null,combat:null};
+ // marryBattle already defaults mainId to the actor owning this tab. Fall back
+ // to the configured Tiến Thần pair, then to this tab's own actor, so every
+ // connected actor can run the event without a hardcoded ID whitelist.
+ const mainId=()=>String(K.marryBattle?.config?.mainId||__getKVPV0()?.config?.tinhThanMainId||actor||'');
+ const cloneId=()=>String(K.marryBattle?.config?.cloneId||__getKVPV0()?.config?.tinhThanCloneId||'');
  const owned=__captureESMFunction((__esmLocal1=(()=>!!actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
- const role=__captureESMFunction((__esmLocal2=(()=>actor===MAIN?'main':actor===CLONE?'clone':'none')),"role");
+ const role=__captureESMFunction((__esmLocal2=(()=>actor===mainId()?'main':actor===cloneId()?'clone':'none')),"role");
  const map=__captureESMFunction((__esmLocal3=(()=>Number(W._Ba?._$a?._yo?.ins?.intoSce?.[0]??W._C?._Mn?._Cn?.currentID))),"map");
  const inEvent=__captureESMFunction((__esmLocal4=(()=>[...STAGES,BOSS].includes(map()))),"inEvent");
  const common=__captureESMFunction((__esmLocal5=(()=>{try{return W._Ba?._$a?.SceneUtil?.isCommonSceneByType?.(W._Ba?._$a?.SceneUtil?.curScene)===true;}catch(_){return W._Ba?._$a?.SceneUtil?.isCommonScene===true;}})),"common");
@@ -163,7 +169,7 @@ __esmLocal17=installMain8001;
   if(inEvent()){
    const battle=K.marryBattle;
    if(!battle||battle.version!=='11.8.0'){S.reason='native_battle_module_unavailable';return;}
-   battle.config.mainId=MAIN;battle.config.cloneId=CLONE;
+   battle.config.mainId=mainId();battle.config.cloneId=cloneId();
    if(S.entryPending){S.entryPending=false;S.entryConfirmed++;}
    if(battle.status?.().enabled!==true)battle.start();
    S.reason=map()===BOSS?(role()==='main'?'main_boss_8001':'clone_boss_chest_priority'):'native_20_box_stage';
