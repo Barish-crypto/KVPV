@@ -143,6 +143,7 @@ test('companion source flags and global verified target scope are exposed', () =
   assert.ok(source.includes('if(config.stackRecovery!==undefined)'), 'stack recovery must be opt-out configurable');
   assert.ok(source.includes('function approachTarget(key,context,target)'), 'support companions need a separate approach path');
   assert.ok(source.includes('approachTarget(key,context,target)'), 'approach must run before native skill selection');
+  assert.ok(source.includes("S.approachReason[key]='approach_timeout_fallback'"), 'unreachable companion band must not block casts forever');
   assert.ok(source.includes("component(context,'_zet')"), 'approach must use the companion native mover');
   assert.ok(source.includes("approach:{...approach,farRingHold:false},farRingHoldTargets:['player','ride']"), 'status must show only player/ride hold range');
   assert.ok(source.includes('castDistance:90'), 'companion casts must wait until the native move has closed the distance');
@@ -893,14 +894,14 @@ test('Linh Thú and Phúc Oa move toward a verified boss with the companion nati
   try {
     initialize();
     const combat = window.KVPV_COMPANION_COMBAT;
-    assert.deepEqual(combat.status().approach, { enabled: true, distance: 240, castDistance: 90, stopDistance: 30, minGapMs: 700, farRingHold: false });
+    assert.deepEqual(combat.status().approach, { enabled: true, distance: 240, castDistance: 90, stopDistance: 30, minGapMs: 700, maxWaitMs: 3000, farRingHold: false });
     const tuned = combat.configure({
       tempo: { castsPerPoll: 1 },
       rate: { minGapMs: 0, maxPerSec: 60, rideMinGapMs: 0 },
       phucOaFocus: false,
       approach: { enabled: true, distance: 240, castDistance: 90, stopDistance: 30, minGapMs: 700 }
     });
-    assert.deepEqual(tuned.approach, { enabled: true, distance: 240, castDistance: 90, stopDistance: 30, minGapMs: 700, farRingHold: false });
+    assert.deepEqual(tuned.approach, { enabled: true, distance: 240, castDistance: 90, stopDistance: 30, minGapMs: 700, maxWaitMs: 3000, farRingHold: false });
     assert.throws(() => combat.configure({ approach: { distance: 100, stopDistance: 100 } }), /stopDistance must be below distance/);
     assert.throws(() => combat.configure({ approach: { castDistance: 5 } }), /castDistance must be 20\.\.600/);
     assert.throws(() => combat.configure({ approach: { enabled: 'yes' } }), /approach.enabled must be boolean/);
@@ -925,13 +926,19 @@ test('Linh Thú and Phúc Oa move toward a verified boss with the companion nati
     assert.equal(moves.pet.length, 2);
     assert.equal(moves.fuwa.length, 2);
 
+    combat.configure({ approach: { maxWaitMs: 0 } });
+    combat.sync(false);
+    assert.equal(combat.status().approachReason.pet, 'approach_timeout_fallback', 'unreachable band must stop blocking casts');
+    const castsAfterFallback = combat.status().perCompanion.pet;
+    assert.ok(castsAfterFallback > 0, 'companion must cast after the approach timeout');
+
     pet._position = { x: 450, y: 0 };
     fuwa._position = { x: 450, y: 0 };
     combat.sync(false);
     assert.equal(moves.pet.length, 2, 'a companion already inside the cast band must not repath');
     assert.equal(combat.status().approachReason.pet, 'cast_distance_reached');
-    assert.equal(combat.status().perCompanion.pet, 1, 'cast must resume only after the companion is close enough');
-    assert.equal(combat.status().perCompanion.fuwa, 1);
+    assert.equal(combat.status().perCompanion.pet, castsAfterFallback + 1, 'cast must continue after the companion is close enough');
+    assert.equal(combat.status().perCompanion.fuwa, castsAfterFallback + 1);
 
     const beforeInvalid = moves.pet.length + moves.fuwa.length;
     target.property.get = key => key === 'type' ? 1 : key === 'hp' ? [0, 120] : key === 'id' ? 'mob' :

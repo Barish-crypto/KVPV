@@ -125,11 +125,11 @@ export function initialize(){
   // by default: call apply()/reset() only when explicitly requested.
   const SKILL_PACKAGE=Object.freeze({
     name:'KVPV_FINAL_SKILL_PACKAGE',
-    version:'2026-11-25.11',
+    version:'2026-11-25.12',
     companions:Object.freeze({pet:true,fuwa:true,ride:true,than_thu:true,mansion:true}),
     tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:12}),
     rate:Object.freeze({maxPerSec:80,minGapMs:0,petMaxPerSec:80,petMinGapMs:0,fuwaMaxPerSec:80,fuwaMinGapMs:0,rideMaxPerSec:80,rideMinGapMs:0,thanThuMaxPerSec:20,thanThuMinGapMs:20}),
-    approach:Object.freeze({enabled:true,distance:240,castDistance:90,stopDistance:30,minGapMs:700}),
+    approach:Object.freeze({enabled:true,distance:240,castDistance:90,stopDistance:30,minGapMs:700,maxWaitMs:3000}),
     focus:Object.freeze({petBasic:8012,petBasicCooldownMs:0,phucOaBasicCooldownMs:0,phucOaSkill5614:false}),
     cooldown:Object.freeze({enabled:true,scale:0.05,thanThuScale:0.05}),
     thanThuNoCooldown:false,
@@ -157,7 +157,7 @@ export function initialize(){
   }
   // Separate from the cast budget: moving a companion is a native path request,
   // not a skill send. Keep it sparse so it cannot restart pathfinding every scan.
-  const approach={enabled:true,distance:240,castDistance:90,stopDistance:30,minGapMs:700};
+  const approach={enabled:true,distance:240,castDistance:90,stopDistance:30,minGapMs:700,maxWaitMs:3000};
   // Native Dinh Thự only shows its avatar while a skill is playing. Re-assert
   // visibility every scan when the native context still exists. This is visual
   // only: no fake context, no target/cooldown/RPC/server change.
@@ -165,7 +165,7 @@ export function initialize(){
 
 
   const S={enabled:true,timer:null,timerMs:tempo.scanMs,role:null,ride:null,mansion:null,mansionAttempts:0,dispatching:false,reason:'starting',lastError:'',
-    farSupport:true,farSupportSkips:0,lastFarSupport:false,continuous:true,companionCursor:0,approachAt:{pet:-Infinity,fuwa:-Infinity},approachMoves:{pet:0,fuwa:0},approachReason:{pet:'not_checked',fuwa:'not_checked'},lastApproach:null,
+    farSupport:true,farSupportSkips:0,lastFarSupport:false,continuous:true,companionCursor:0,approachAt:{pet:-Infinity,fuwa:-Infinity},approachSince:{pet:0,fuwa:0},approachMoves:{pet:0,fuwa:0},approachReason:{pet:'not_checked',fuwa:'not_checked'},lastApproach:null,
 
     attempts:carry?.actor===actor?Number(carry.attempts)||0:0,nativeCastSignals:carry?.actor===actor?Number(carry.nativeCastSignals)||0:0,lastSkill:null,lastSkillByCompanion:{pet:null,fuwa:null,ride:null,than_thu:null,mansion:null},lastTarget:null,nativeAutoAttempts:0,perCompanion:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0},lastCompanion:null,companionTurn:0,phucOaCursor:0,thanThuCursor:0,rideCursor:0,
     sources:{pet:true,fuwa:true,ride:true,than_thu:true,cloak:true,mansion:true},stackBlocked:W.__KVPV_COMPANION_STACK_BLOCKED===true,stackRecoveries:0,stackRecoveredAt:0};
@@ -236,7 +236,16 @@ export function initialize(){
     const castAt=Number(approach.castDistance)||Number(approach.stopDistance)||30;
     // Only hold the cast when we can see both positions and a native mover
     // exists. Without that information, keep the previous farSupport behavior.
-    if(!Number.isFinite(d)||d<=castAt){S.approachReason[key]='cast_distance_reached';return false;}
+    if(!Number.isFinite(d)||d<=castAt){S.approachReason[key]='cast_distance_reached';S.approachSince[key]=0;return false;}
+    // A follower may never reach the small cast band from the 310 ring. Do not
+    // block casts forever: after a bounded native move attempt, fall back to
+    // farSupport and let SelectSkill/combat/server decide the hit.
+    const nowFallback=Date.now();
+    if(!Number(S.approachSince[key]))S.approachSince[key]=nowFallback;
+    const maxWaitMs=Number(approach.maxWaitMs);
+    if(Number.isFinite(maxWaitMs)&&maxWaitMs>=0&&nowFallback-S.approachSince[key]>=maxWaitMs){
+      S.approachReason[key]='approach_timeout_fallback';S.approachSince[key]=0;return false;
+    }
     const mover=component(context,'_zet');
     if(typeof mover?.moveTo!=='function'){S.approachReason[key]='companion_mover_unavailable';return false;}
     S.approachReason[key]='waiting_companion_approach';S.lastApproach=key;
@@ -854,11 +863,12 @@ __esmLocal20=sync;
     if(config.approach!==undefined){const a=config.approach;if(!a||typeof a!=='object'||Array.isArray(a))throw Error('Combat companion approach must be an object');
       const next={...approach,...a};
       if(typeof next.enabled!=='boolean')throw Error('Combat companion approach.enabled must be boolean');
-      for(const key of ['distance','castDistance','stopDistance','minGapMs'])if(!Number.isSafeInteger(next[key]))throw Error('Combat companion approach.'+key+' must be an integer');
+      for(const key of ['distance','castDistance','stopDistance','minGapMs','maxWaitMs'])if(!Number.isSafeInteger(next[key]))throw Error('Combat companion approach.'+key+' must be an integer');
       if(next.distance<60||next.distance>600)throw Error('Combat companion approach.distance must be 60..600');
       if(next.castDistance<20||next.castDistance>600)throw Error('Combat companion approach.castDistance must be 20..600');
       if(next.stopDistance<10||next.stopDistance>500)throw Error('Combat companion approach.stopDistance must be 10..500');
       if(next.minGapMs<0||next.minGapMs>10000)throw Error('Combat companion approach.minGapMs must be 0..10000');
+      if(next.maxWaitMs<0||next.maxWaitMs>60000)throw Error('Combat companion approach.maxWaitMs must be 0..60000');
       if(next.stopDistance>=next.distance)throw Error('Combat companion approach.stopDistance must be below distance');
       if(next.stopDistance>=next.castDistance)throw Error('Combat companion approach.stopDistance must be below castDistance');
       Object.assign(approach,next);}
