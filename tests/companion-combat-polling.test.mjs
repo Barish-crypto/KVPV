@@ -115,6 +115,10 @@ test('companion source flags and global verified target scope are exposed', () =
   assert.ok(source.includes('function keepMansionVisible(context)'), 'mansion avatar needs a visual keep-alive');
   assert.ok(source.includes('mansionVisual:{...mansionVisual}'), 'mansion visual state must be visible in status');
   assert.ok(source.includes('if(config.mansionVisual!==undefined)'), 'mansion visual keep-alive must be opt-out configurable');
+  assert.ok(source.includes('const stackRecovery={enabled:true,delayMs:3000,reducedMs:8000,timer:null,recoveries:0,reducedUntil:0,lastAt:0}'), 'stack guard must auto-recover instead of staying blocked forever');
+  assert.ok(source.includes('function scheduleStackRecovery()'), 'stack guard must schedule a bounded recovery');
+  assert.ok(source.includes('const recovering=Date.now()<Number(stackRecovery.reducedUntil||0)'), 'recovered companion must run at a reduced burst');
+  assert.ok(source.includes('if(config.stackRecovery!==undefined)'), 'stack recovery must be opt-out configurable');
   assert.ok(source.includes('function approachTarget(key,context,target)'), 'support companions need a separate approach path');
   assert.ok(source.includes('approachTarget(key,context,target)'), 'approach must run before native skill selection');
   assert.ok(source.includes("component(context,'_zet')"), 'approach must use the companion native mover');
@@ -123,7 +127,7 @@ test('companion source flags and global verified target scope are exposed', () =
   assert.ok(source.includes("if(approachTarget(key,context,target)){S.reason='approach_in_progress';return;}"), 'pending approach must not spend a cast token');
   assert.ok(!source.includes('speed='), 'approach must not change movement speed');
   assert.ok(source.includes('function followBurst(key,type,role,target)'), 'companion dispatch must use a bounded burst');
-  assert.ok(source.includes("const limit=(S.continuous||key==='fuwa'||key==='ride')?configured:1"), 'burst must include every companion in continuous mode');
+  assert.ok(source.includes("const limit=recovering?1:((S.continuous||key==='fuwa'||key==='ride')?configured:1)"), 'burst must include every companion in continuous mode but drop to one during recovery');
   assert.ok(source.includes('function rateAllow(key,burst=false)'), 'continuous mode must use per-companion lanes under a global send budget');
   assert.ok(source.includes('maxPerSec:80,minGapMs:0'), 'global companion budget must be raised');
   assert.ok(source.includes('rideMaxPerSec:80,rideMinGapMs:0'), 'ride lane must be raised');
@@ -143,7 +147,7 @@ test('companion source flags and global verified target scope are exposed', () =
 
 });
 
-test('companions cast at long range on a verified monster target outside far scope', () => {
+test('companions cast at long range on a verified monster target outside far scope', async () => {
   const keys = ['window', 'KVPV_V1', 'KVPV_FAR_SCOPE', 'KVPV_COMPANION_COMBAT'];
   const previous = new Map(keys.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   let casts = 0;
@@ -208,7 +212,11 @@ test('companions cast at long range on a verified monster target outside far sco
   try {
     initialize();
     const combat = window.KVPV_COMPANION_COMBAT;
-    combat.configure({ tempo: { castsPerPoll: 1 }, rate: { minGapMs: 0, maxPerSec: 60, rideMinGapMs: 0 } });
+    combat.configure({
+      tempo: { castsPerPoll: 1 },
+      rate: { minGapMs: 0, maxPerSec: 60, rideMinGapMs: 0 },
+      stackRecovery: { delayMs: 5, reducedMs: 3000 }
+    });
     combat.sync(false);
     assert.equal(casts, 1, 'pet must cast once on the verified monster even when far-scope rejects the map');
     assert.equal(combat.status().perCompanion.pet, 1);
@@ -216,11 +224,30 @@ test('companions cast at long range on a verified monster target outside far sco
 
     petCombat.combat = () => { throw new RangeError('Maximum call stack size exceeded'); };
     combat.sync(false);
-    assert.equal(combat.status().nativeStackGuard, true, 'native stack overflow must block further companion dispatch');
+    assert.equal(combat.status().nativeStackGuard, true, 'native stack overflow must pause companion dispatch');
     assert.match(combat.status().reason, /^native_stack_guard$/);
+    assert.equal(combat.status().stackRecovery.recoveries, 0);
     const attemptsAfterGuard = combat.status().attempts;
     combat.sync(false);
-    assert.equal(combat.status().attempts, attemptsAfterGuard, 'blocked companion must not retry after stack overflow');
+    assert.equal(combat.status().attempts, attemptsAfterGuard, 'paused companion must not retry before recovery');
+
+    await new Promise(resolve => setTimeout(resolve, 20));
+    assert.equal(combat.status().nativeStackGuard, false, 'stack guard must auto-recover after the short pause');
+    assert.match(combat.status().reason, /^recovered_from_stack_guard$/);
+    assert.equal(combat.status().stackRecoveries, 1);
+    assert.equal(combat.status().stackRecovery.reduced, true, 'recovery window must keep the burst low');
+
+    petCombat.combat = function () { casts++; };
+    combat.sync(false);
+    assert.equal(casts, 2, 'companion must cast again after recovery');
+
+    combat.configure({ stackRecovery: false });
+    petCombat.combat = () => { throw new RangeError('Maximum call stack size exceeded'); };
+    combat.sync(false);
+    assert.equal(combat.status().nativeStackGuard, true, 'opt-out must restore the permanent guard');
+    await new Promise(resolve => setTimeout(resolve, 20));
+    assert.equal(combat.status().nativeStackGuard, true, 'opt-out must not schedule a recovery timer');
+    assert.equal(combat.status().stackRecoveries, 1);
     combat.stop();
   } finally {
     for (const [key, descriptor] of previous) {
