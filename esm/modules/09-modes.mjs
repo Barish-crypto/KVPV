@@ -92,7 +92,7 @@ export function initialize(){
 
   const MODE=Object.freeze({OFF:'OFF',BOSS:'BOSS',BOSS_TH:'BOSS_TH',BOSS_TH300:'BOSS_TH300',BOSS_TH300_SCAN:'BOSS_TH300_SCAN'});
 
-  const initialActor=String(W.__KVPV_OWN_ACTOR_ID || W._Ba?._rJ?._O$?.ins?.actorId || '');
+  let initialActor=String(W.__KVPV_OWN_ACTOR_ID || W._Ba?._rJ?._O$?.ins?.actorId || '');
 
   const S={mode:'OFF',reason:'Chưa chọn mode',switches:0,errors:0,lastError:'',lastChangedAt:null,
 
@@ -304,6 +304,9 @@ __esmLocal8=syncTianQuanBoss;
 
   function syncMap(){
 
+    // A relogin while the mode is already OFF must adopt the new owned actor
+    // too; otherwise 11/72 keep seeing actorValid:false and never re-arm.
+    if(S.mode===MODE.OFF)refreshActor('syncMap');
     if(!scopedMode)return;
 
     if(!valid()){stop('Actor/session changed');return;}
@@ -420,6 +423,21 @@ __esmLocal10=watchMap;
   const log=__captureESMFunction((__esmLocal13=((event,detail='')=>{S.history.push({at:new Date().toISOString(),event,detail});
 
     if(S.history.length>40)S.history.shift();})),"log");
+
+  // A relogin changes actorId mid-session. The old frozen initialActor made
+  // valid() false forever, so 11/72 treated the actor as invalid and refused
+  // to re-arm. Adopt the new actor only from a settled OFF state and only when
+  // it is non-empty, owned by this tab and the session is not halted. This
+  // writes a dedicated event: it never adds a STOP entry nor changes S.reason.
+  function refreshActor(reason=''){
+    const actor=actorNow();
+    if(!actor||actor===initialActor)return false;
+    if(String(W.__KVPV_OWN_ACTOR_ID??'')!==actor)return false;
+    if(W.__KVPV_UNIVERSAL_HALTED===true)return false;
+    initialActor=actor;
+    log('ACTOR_REFRESH',String(reason||actor));
+    return true;
+  }
 
   const readStatus=__captureESMFunction((controller,name)=>{try{
 
@@ -580,6 +598,9 @@ __esmLocal19=choose;
       stopOwners(reason);S.mode=MODE.OFF;S.reason=reason;S.switches++;
 
       S.lastChangedAt=new Date().toISOString();log('STOP',reason);
+      // Keep the original STOP detail intact for the whitelist re-arm in 11/72,
+      // but adopt the new owned actor right away so actorValid turns true.
+      if(S.mode===MODE.OFF&&String(reason||'').startsWith('Actor/session changed'))refreshActor(reason);
       try{return status(false);}catch(reportError){
         S.errors++;S.lastError=String(reportError?.message||reportError);
         S.reason='Đã dừng mode; lỗi khi đọc trạng thái: '+S.lastError;

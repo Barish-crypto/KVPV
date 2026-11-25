@@ -725,3 +725,119 @@ test('KVPV_MODE.stop does not recurse when TH300 releases its guarded hook', () 
     }
   }
 });
+
+test('mode adopts a relogged owned actor without losing the STOP detail', () => {
+  const keys = ['window', 'KVPV_MODE', 'KVPV_TH300', 'KVPV_V1', 'KVPV_FAR_SCOPE',
+    'KVPV_EVENT_PRIORITY', 'KVPV_TQ_AUTO_CONTROL', 'KVPV_TQ_POSITION_ONLY', 'KVPV_TQ_SINGLE_STRONGEST_TH'];
+  const previous = new Map(keys.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  let rearmTimer = null;
+  const th300 = {
+    start() {}, stop() {},
+    setTianQuanFiveBasics: () => ({ enabled: true }),
+    setTianQuanMpackExtras() {}, setTianQuanTuyetHoc() {}, setTianQuanTuyetHocVisualSpeed() {},
+    setTianQuanBasicVisualSpeed() {}, setBasicAnimationSpeed() {}, setScanInterval() {},
+    setInterleaved() {}, setBurst() {}, setTuyetHocPriority() {}
+  };
+  const w = {
+    __KVPV_OWN_ACTOR_ID: 'A',
+    __KVPV_USER_UI_UNTIL: 0,
+    __KVPV_FAR_MODE_REARM_AT: 0,
+    _Ba: { _rJ: { _O$: { ins: { actorId: 'A', isDead: false } } } },
+    _C: { _Ba: { instance: { getRole: () => null } } },
+    _d: { _Yct: { _Het: 'combat', _zet: 'mover' } },
+    setInterval: () => ({}),
+    clearInterval() {},
+    KVPV: { combat: { config: {} } },
+    KVPV_TH300: th300,
+    KVPV_FAR_SCOPE: { status: () => ({ kind: 'THIEN' + '_QUAN', inside: true }),
+      eligible: () => false, inside: () => true },
+    KVPV_EVENT_PRIORITY: { hold: () => false },
+    KVPV_V1: { timers: {
+      setInterval(fn) { rearmTimer = fn; return {}; }, clearInterval() {}
+    }, diagnostics: { record() {} } }
+  };
+  Object.defineProperties(globalThis, {
+    window: { configurable: true, writable: true, value: w },
+    KVPV_MODE: { configurable: true, writable: true, value: null },
+    KVPV_TH300: { configurable: true, writable: true, value: th300 },
+    KVPV_V1: { configurable: true, writable: true, value: w.KVPV_V1 },
+    KVPV_FAR_SCOPE: { configurable: true, writable: true, value: w.KVPV_FAR_SCOPE },
+    KVPV_EVENT_PRIORITY: { configurable: true, writable: true, value: w.KVPV_EVENT_PRIORITY },
+    KVPV_TQ_AUTO_CONTROL: { configurable: true, writable: true, value: null },
+    KVPV_TQ_POSITION_ONLY: { configurable: true, writable: true, value: null },
+    KVPV_TQ_SINGLE_STRONGEST_TH: { configurable: true, writable: true, value: null }
+  });
+
+  try {
+    initModes();
+    globalThis.KVPV_MODE = w.KVPV_MODE;
+    const mode = w.KVPV_MODE;
+    assert.equal(mode.status(false).actorId, 'A');
+    assert.equal(mode.status(false).actorValid, true);
+
+    // Arm while actor A owns the tab.
+    mode.armTianQuan();
+    assert.equal(mode.status(false).mode, 'BOSS_TH300_SCAN');
+
+    // Relogin to B (both the session actor and the bound actor) and let the
+    // map poll observe the change while the mode is still active.
+    w._Ba._rJ._O$.ins.actorId = 'B';
+    w.__KVPV_OWN_ACTOR_ID = 'B';
+    mode.syncMap();
+    const after = mode.status(false);
+    assert.equal(after.mode, 'OFF');
+    assert.equal(after.actorId, 'B', 'initialActor must be refreshed on the internal STOP');
+    assert.equal(after.actorValid, true, '11/72 must no longer see actorValid:false');
+    assert.equal(mode.history().filter(e => e.event === 'STOP' &&
+      e.detail === 'Actor/session changed').length, 1, 'exactly one original STOP detail survives');
+    const refreshEvent = mode.history().find(e => e.event === 'ACTOR_REFRESH');
+    assert.ok(refreshEvent, 'refresh writes its own event');
+    assert.equal(refreshEvent.detail, 'Actor/session changed',
+      'the original STOP reason is passed through, not replaced by a new STOP');
+
+    // 11 re-arm is no longer blocked by actorValid:false. Its timer sees the
+    // real 09 mode with mode OFF and the internal STOP in history.
+    initTqAuto();
+    assert.equal(typeof rearmTimer, 'function');
+    const tqTimer = rearmTimer; // mode.watchMap reuses the same scheduler slot
+    w.KVPV_TQ_AUTO_CONTROL.start();
+    assert.equal(mode.status(false).mode, 'BOSS_TH300_SCAN');
+    w.KVPV_MODE.stop('Actor/session changed');
+    assert.equal(mode.status(false).actorValid, true, 'a second session change stays valid');
+    tqTimer();
+    assert.equal(mode.status(false).mode, 'BOSS_TH300_SCAN', 'actorValid must not block re-arm');
+
+    // A manual stop stays stopped even though the actor is now valid.
+    w.KVPV_MODE.stop('Người dùng dừng combat mode');
+    rearmTimer();
+    assert.equal(mode.status(false).mode, 'OFF', 'manual stop must never re-arm');
+
+    // A foreign actor (not owned by this tab) must not refresh the lock.
+    w._Ba._rJ._O$.ins.actorId = 'C';
+    mode.syncMap();
+    assert.equal(mode.status(false).actorId, 'B', 'a foreign actor cannot adopt the lock');
+    assert.equal(mode.status(false).actorValid, false);
+
+    // A halted session must not refresh even with an otherwise owned actor.
+    w.__KVPV_OWN_ACTOR_ID = 'C';
+    w.__KVPV_UNIVERSAL_HALTED = true;
+    mode.syncMap();
+    assert.equal(mode.status(false).actorId, 'B', 'a halted session cannot adopt the lock');
+    w.__KVPV_UNIVERSAL_HALTED = false;
+    mode.syncMap();
+    assert.equal(mode.status(false).actorId, 'C', 'the owned actor is adopted once unhalted');
+    assert.equal(mode.status(false).actorValid, true);
+
+    const source = fs.readFileSync(new URL('../esm/modules/09-modes.mjs', import.meta.url), 'utf8');
+    assert.match(source, /let initialActor=/);
+    assert.match(source, /function refreshActor\(reason=''\)\{/);
+    assert.match(source, /if\(S\.mode===MODE\.OFF&&String\(reason\|\|''\)\.startsWith\('Actor\/session changed'\)\)refreshActor\(reason\)/);
+    assert.match(source, /if\(S\.mode===MODE\.OFF\)refreshActor\('syncMap'\)/);
+    assert.doesNotMatch(source, /log\('STOP',reason\+.*ACTOR_REFRESH/);
+  } finally {
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  }
+});
