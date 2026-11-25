@@ -125,7 +125,7 @@ export function initialize(){
   // by default: call apply()/reset() only when explicitly requested.
   const SKILL_PACKAGE=Object.freeze({
     name:'KVPV_FINAL_SKILL_PACKAGE',
-    version:'2026-11-25.08',
+    version:'2026-11-25.09',
     companions:Object.freeze({pet:true,fuwa:true,ride:true,than_thu:true,mansion:true}),
     tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:12}),
     rate:Object.freeze({maxPerSec:80,minGapMs:0,petMaxPerSec:80,petMinGapMs:0,fuwaMaxPerSec:80,fuwaMinGapMs:0,rideMaxPerSec:80,rideMinGapMs:0,thanThuMaxPerSec:20,thanThuMinGapMs:20}),
@@ -137,6 +137,21 @@ export function initialize(){
     tuyetHoc:Object.freeze({priority:true,paceMs:1,visualSpeed:1,basicVisualSpeed:1}),
     holyRelicSkills:HOLY_RELIC_SKILLS
   });
+  // Clone tab mirrors the main module list but sends far fewer casts: both tabs
+  // together otherwise double the request rate and the secondary account is
+  // the one the server disconnects first.
+  const CLONE_SAFE=Object.freeze({
+    tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:4}),
+    rate:Object.freeze({maxPerSec:24,minGapMs:20,petMaxPerSec:24,petMinGapMs:20,fuwaMaxPerSec:24,fuwaMinGapMs:20,rideMaxPerSec:24,rideMinGapMs:20,thanThuMaxPerSec:8,thanThuMinGapMs:60})
+  });
+  const packageRuntime={cloneSafe:true,actorRole:'main'};
+  function effectivePackage(){
+    const source=String(W.KVPV_DESKTOP_CONTROL?.status?.()?.profileSource??'');
+    packageRuntime.actorRole=(source.includes('fallback')||source.includes('from_main'))?'clone':'main';
+    if(packageRuntime.actorRole==='clone'&&packageRuntime.cloneSafe)
+      return {...SKILL_PACKAGE,tempo:CLONE_SAFE.tempo,rate:CLONE_SAFE.rate};
+    return SKILL_PACKAGE;
+  }
   // Separate from the cast budget: moving a companion is a native path request,
   // not a skill send. Keep it sparse so it cannot restart pathfinding every scan.
   const approach={enabled:true,distance:240,castDistance:90,stopDistance:30,minGapMs:700};
@@ -897,57 +912,62 @@ __esmLocal24=stop;
       if(!Number.isSafeInteger(config.intervalMs)||config.intervalMs<250||config.intervalMs>60000)throw Error('Skill package intervalMs must be 250..60000');
       packageAuto.intervalMs=config.intervalMs;
     }
-    return {autoApply:packageAuto.enabled,intervalMs:packageAuto.intervalMs};
+    if(config.cloneSafe!==undefined){
+      if(typeof config.cloneSafe!=='boolean')throw Error('Skill package cloneSafe must be boolean');
+      packageRuntime.cloneSafe=config.cloneSafe;
+    }
+    return {autoApply:packageAuto.enabled,intervalMs:packageAuto.intervalMs,cloneSafe:packageRuntime.cloneSafe,actorRole:packageRuntime.actorRole};
   }
   function packageDrift(){
-    const cc=W.KVPV_COMPANION_COMBAT?.status?.()??null,th=W.KVPV_TH300?.status?.(false)??null;
+    const P=effectivePackage(),cc=W.KVPV_COMPANION_COMBAT?.status?.()??null,th=W.KVPV_TH300?.status?.(false)??null;
     if(!cc)return {companion:true,tuyetHoc:true};
     const matches=(expected,live)=>Object.entries(expected).every(([key,value])=>live?.[key]===value);
     return {
-      companions:!matches(SKILL_PACKAGE.companions,cc.sources),
-      tempo:!matches(SKILL_PACKAGE.tempo,cc.tempo),
-      rate:!matches(SKILL_PACKAGE.rate,cc.castRate),
-      approach:!matches(SKILL_PACKAGE.approach,cc.approach),
-      focus:cc.petBasicFocus?.skillId!==SKILL_PACKAGE.focus.petBasic||
-        cc.petBasicFocus?.cooldownMs!==SKILL_PACKAGE.focus.petBasicCooldownMs||
-        cc.phucOaBasicFocus?.cooldownMs!==SKILL_PACKAGE.focus.phucOaBasicCooldownMs||
-        cc.phucOaFocus?.skillId!==(Number(SKILL_PACKAGE.focus.phucOaSkill5614)||0),
-      cooldown:cc.companionCooldown?.enabled!==SKILL_PACKAGE.cooldown.enabled||cc.companionCooldown?.scale!==SKILL_PACKAGE.cooldown.scale||cc.companionCooldown?.thanThuScale!==SKILL_PACKAGE.cooldown.thanThuScale,
-      thanThuNoCooldown:cc.thanThuNoCooldown!==SKILL_PACKAGE.thanThuNoCooldown,
-      farSupport:cc.farSupport!==SKILL_PACKAGE.farSupport,
-      holyRelic:JSON.stringify(cc.holyRelicSkills)!==JSON.stringify(SKILL_PACKAGE.holyRelicSkills),
-      tuyetHoc:th?th.tqThPaceMs!==SKILL_PACKAGE.tuyetHoc.paceMs||th.skillPriority!=='tuyet_hoc_first'||
-        th.tqTuyetHocVisualSpeed!==SKILL_PACKAGE.tuyetHoc.visualSpeed||th.tqBasicVisualSpeed!==SKILL_PACKAGE.tuyetHoc.basicVisualSpeed:false
+      companions:!matches(P.companions,cc.sources),
+      tempo:!matches(P.tempo,cc.tempo),
+      rate:!matches(P.rate,cc.castRate),
+      approach:!matches(P.approach,cc.approach),
+      focus:cc.petBasicFocus?.skillId!==P.focus.petBasic||
+        cc.petBasicFocus?.cooldownMs!==P.focus.petBasicCooldownMs||
+        cc.phucOaBasicFocus?.cooldownMs!==P.focus.phucOaBasicCooldownMs||
+        cc.phucOaFocus?.skillId!==(Number(P.focus.phucOaSkill5614)||0),
+      cooldown:cc.companionCooldown?.enabled!==P.cooldown.enabled||cc.companionCooldown?.scale!==P.cooldown.scale||cc.companionCooldown?.thanThuScale!==P.cooldown.thanThuScale,
+      thanThuNoCooldown:cc.thanThuNoCooldown!==P.thanThuNoCooldown,
+      farSupport:cc.farSupport!==P.farSupport,
+      holyRelic:JSON.stringify(cc.holyRelicSkills)!==JSON.stringify(P.holyRelicSkills),
+      tuyetHoc:th?th.tqThPaceMs!==P.tuyetHoc.paceMs||th.skillPriority!=='tuyet_hoc_first'||
+        th.tqTuyetHocVisualSpeed!==P.tuyetHoc.visualSpeed||th.tqBasicVisualSpeed!==P.tuyetHoc.basicVisualSpeed:false
     };
   }
   function applySkillPackage(){
     const cc=W.KVPV_COMPANION_COMBAT;
     if(!cc)return false;
-    const drift=packageDrift();
+    const P=effectivePackage(),drift=packageDrift();
     if(Object.values(drift).every(value=>!value)){skillPackageAppliedAt=Date.now();return true;}
     cc.configure({
-      ...SKILL_PACKAGE.companions,
-      tempo:{...SKILL_PACKAGE.tempo},
-      rate:{...SKILL_PACKAGE.rate},
-      approach:{...SKILL_PACKAGE.approach},
-      farSupport:SKILL_PACKAGE.farSupport,
-      phucOaFocus:SKILL_PACKAGE.focus.phucOaSkill5614,
-      phucOaBasicFocus:{enabled:true,cooldownMs:SKILL_PACKAGE.focus.phucOaBasicCooldownMs},
-      petBasicFocus:{skillId:SKILL_PACKAGE.focus.petBasic,cooldownMs:SKILL_PACKAGE.focus.petBasicCooldownMs},
-      companionCooldown:{enabled:SKILL_PACKAGE.cooldown.enabled,scale:SKILL_PACKAGE.cooldown.scale,thanThuScale:SKILL_PACKAGE.cooldown.thanThuScale},
-      thanThuNoCooldown:SKILL_PACKAGE.thanThuNoCooldown
+      ...P.companions,
+      tempo:{...P.tempo},
+      rate:{...P.rate},
+      approach:{...P.approach},
+      farSupport:P.farSupport,
+      phucOaFocus:P.focus.phucOaSkill5614,
+      phucOaBasicFocus:{enabled:true,cooldownMs:P.focus.phucOaBasicCooldownMs},
+      petBasicFocus:{skillId:P.focus.petBasic,cooldownMs:P.focus.petBasicCooldownMs},
+      companionCooldown:{enabled:P.cooldown.enabled,scale:P.cooldown.scale,thanThuScale:P.cooldown.thanThuScale},
+      thanThuNoCooldown:P.thanThuNoCooldown
     });
     const th=W.KVPV_TH300;
-    if(SKILL_PACKAGE.tuyetHoc.priority)th?.setTuyetHocPriority?.(true,SKILL_PACKAGE.tuyetHoc.paceMs);
-    th?.setTianQuanTuyetHocVisualSpeed?.(SKILL_PACKAGE.tuyetHoc.visualSpeed);
-    th?.setTianQuanBasicVisualSpeed?.(SKILL_PACKAGE.tuyetHoc.basicVisualSpeed);
-    th?.setBasicAnimationSpeed?.(SKILL_PACKAGE.tuyetHoc.basicVisualSpeed);
+    if(P.tuyetHoc.priority)th?.setTuyetHocPriority?.(true,P.tuyetHoc.paceMs);
+    th?.setTianQuanTuyetHocVisualSpeed?.(P.tuyetHoc.visualSpeed);
+    th?.setTianQuanBasicVisualSpeed?.(P.tuyetHoc.basicVisualSpeed);
+    th?.setBasicAnimationSpeed?.(P.tuyetHoc.basicVisualSpeed);
     skillPackageAppliedAt=Date.now();
     return true;
   }
   function skillPackageStatus(){
     const cc=W.KVPV_COMPANION_COMBAT?.status?.()??null,th=W.KVPV_TH300?.status?.(false)??null,drift=packageDrift();
-    return {...SKILL_PACKAGE,drift,healthy:Object.values(drift).every(value=>!value),lastApplyAt:skillPackageAppliedAt,autoApply:{enabled:packageAuto.enabled,intervalMs:packageAuto.intervalMs,applies:packageAuto.applies,lastAt:packageAuto.lastAt},applied:{
+    const P=effectivePackage();
+    return {...P,drift,healthy:Object.values(drift).every(value=>!value),lastApplyAt:skillPackageAppliedAt,actorRole:packageRuntime.actorRole,cloneSafe:packageRuntime.cloneSafe,autoApply:{enabled:packageAuto.enabled,intervalMs:packageAuto.intervalMs,applies:packageAuto.applies,lastAt:packageAuto.lastAt},applied:{
       companion:cc?{sources:cc.sources,tempo:cc.tempo,castRate:cc.castRate,approach:cc.approach,companionCooldown:cc.companionCooldown,holyRelicSkills:cc.holyRelicSkills}:null,
       tuyetHoc:th?{tqThPaceMs:th.tqThPaceMs,skillPriority:th.skillPriority,tqTuyetHocVisualSpeed:th.tqTuyetHocVisualSpeed,tqBasicVisualSpeed:th.tqBasicVisualSpeed}:null
     }};

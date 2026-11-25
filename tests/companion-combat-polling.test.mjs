@@ -106,6 +106,9 @@ test('companion source flags and global verified target scope are exposed', () =
   assert.ok(source.includes('const packageAuto={enabled:true,intervalMs:2000'), 'skill package must self-heal drift on every map');
   assert.ok(source.includes('packageAutoCheck();'), 'each scan must check package drift');
   assert.ok(source.includes('configure:configureSkillPackage'), 'auto-heal must be configurable');
+  assert.ok(source.includes('const CLONE_SAFE=Object.freeze({'), 'clone tab must use a lower request budget');
+  assert.ok(source.includes('function effectivePackage()'), 'preset must resolve an actor-aware effective policy');
+  assert.ok(source.includes("source.includes('fallback')||source.includes('from_main')"), 'clone detection must follow the control profile source');
   assert.ok(source.includes("const actor=String(W.__KVPV_OWN_ACTOR_ID??'')"), 'companion policy must bind to the actor owning the tab');
   assert.doesNotMatch(source, /10228867268946|10228867268941/, 'companion policy must not whitelist hardcoded actor IDs');
   assert.ok(!source.includes('__getKVPV2()?.eligible?.'), 'companion dispatch must not require far-scope eligibility');
@@ -2024,6 +2027,52 @@ test('skill package self-heals drift so every map keeps the same policy', async 
     assert.equal(combat.status().castRate.maxPerSec, 80, 'package must restore the global rate on every map');
     assert.ok(preset.status().autoApply.applies >= 1, 'auto-heal must record the repair');
     assert.equal(preset.status().healthy, true);
+    combat.stop();
+  } finally {
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  }
+});
+
+test('clone tab keeps the same modules but uses a safer cast budget', () => {
+  const keys = ['window', 'KVPV_V1', 'KVPV_FAR_SCOPE', 'KVPV_COMPANION_COMBAT', 'KVPV_SKILL_PACKAGE', 'KVPV_DESKTOP_CONTROL'];
+  const previous = new Map(keys.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  const window = {
+    __KVPV_OWN_ACTOR_ID: '12345',
+    _Ba: { _rJ: { _O$: { ins: { actorId: '12345', isDead: false } } } },
+    _C: { _Ba: { instance: { getRole: () => null } } },
+    _d: { _Yct: {} },
+    _ft: { _po: { ins: { getCfgById: () => [] } } },
+    KVPV_DESKTOP_CONTROL: { status: () => ({ profileSource: 'main_fallback' }) },
+    setInterval: () => ({}),
+    clearInterval() {}
+  };
+  Object.defineProperties(globalThis, {
+    window: { configurable: true, writable: true, value: window },
+    KVPV_V1: { configurable: true, writable: true, value: { scopeProfile: () => ({}), timers: {
+      setInterval: window.setInterval.bind(window), clearInterval: window.clearInterval.bind(window)
+    } } },
+    KVPV_FAR_SCOPE: { configurable: true, writable: true, value: { status: () => ({ inside: false, kind: 'OUTSIDE' }) } },
+    KVPV_COMPANION_COMBAT: { configurable: true, writable: true, value: null },
+    KVPV_SKILL_PACKAGE: { configurable: true, writable: true, value: null },
+    KVPV_DESKTOP_CONTROL: { configurable: true, writable: true, value: window.KVPV_DESKTOP_CONTROL }
+  });
+
+  try {
+    initialize();
+    const combat = window.KVPV_COMPANION_COMBAT;
+    const preset = window.KVPV_SKILL_PACKAGE;
+    const status = preset.status();
+    assert.equal(status.actorRole, 'clone');
+    assert.equal(status.cloneSafe, true);
+    assert.equal(status.tempo.castsPerPoll, 4);
+    assert.equal(status.rate.maxPerSec, 24);
+    assert.equal(status.rate.thanThuMaxPerSec, 8);
+    assert.equal(combat.status().castRate.maxPerSec, 24, 'clone runtime must load the safe budget');
+    assert.deepEqual(combat.status().sources, { pet: true, fuwa: true, ride: true, than_thu: true, cloak: true, mansion: true }, 'module set stays identical to main');
+    assert.equal(combat.configure({ companionCooldown: { thanThuScale: 0.01 } }).companionCooldown.thanThuScale, 0.01);
     combat.stop();
   } finally {
     for (const [key, descriptor] of previous) {
