@@ -141,6 +141,11 @@ const FAR_RING_GOAL=305;
 const FAR_RING_MIN=300;
 const FAR_RING_MAX=310;
 const FAR_RING_SLACK=3;
+// Temporary melee/dodge trial on the same three scopes. Kept next to the ring
+// constants so every movement decision can switch with one console command.
+const FAR_MELEE_GOAL=240;
+const FAR_MELEE_MIN=220;
+const FAR_MELEE_MAX=260;
 // Both controllers must agree on the band; a narrower local gate left the
 // orbit waiting forever while the range controller considered the position
 // already acceptable.
@@ -154,11 +159,18 @@ const TQ_STAND_TOLERANCE=5;
 // xộn", and it drags the character into Boss range on high floors where one hit
 // kills. Standing on the ring keeps the same damage and the smallest exposure.
 // These scopes keep the far-ring standoff, they only drop the orbit.
+function farStandoffOff(){return window.__KVPV_FAR_STANDOFF_OFF===true;}
+function farGoal(){return farStandoffOff()?FAR_MELEE_GOAL:FAR_RING_GOAL;}
+function farMin(){return farStandoffOff()?FAR_MELEE_MIN:FAR_RING_MIN;}
+function farMax(){return farStandoffOff()?FAR_MELEE_MAX:FAR_RING_MAX;}
 function maFarScope(){
   const kind=String(window.KVPV_FAR_SCOPE?.status?.()?.kind??'');
   return FAR_RING_SCOPES.includes(kind)?kind:'';
 }
 function maStillScope(){
+  // The standing ring is suspended during the melee trial; the scope itself
+  // stays recognized so the orbit can guide the player to the closer band.
+  if(farStandoffOff())return '';
   const kind=String(window.KVPV_FAR_SCOPE?.status?.()?.kind??'');
   return stillScopes.includes(kind)?kind:'';
 }
@@ -175,7 +187,7 @@ function maOwner(ok,goal){
   if(orbit.owner&&Number.isFinite(g)&&g>0&&g<=2000){
     const far=maFarScope();
     orbit.farScope=far;
-    ma.goal=far?FAR_RING_GOAL:g;
+    ma.goal=far?farGoal():g;
   }
   return maStatus();
 }
@@ -183,7 +195,7 @@ function maAllow(distance,goal=ma.goal){
   if(!ma.enabled||!maOwned())return false;
   const d=Number(distance),g=Number(goal),tol=Number(ma.tolerance);
   if(!(Number.isFinite(d)&&Number.isFinite(g)&&d>0&&Math.abs(d-g)<=tol))return false;
-  if(maFarScope()&&d<FAR_RING_MIN-FAR_RING_SLACK)return false;
+  if(maFarScope()&&d<farMin()-FAR_RING_SLACK)return false;
 
   return true;
 }
@@ -273,8 +285,8 @@ const farArcOnEntry={enabled:true,ms:6000,key:'',at:0,reachedKey:'',yieldOnReach
 // Linh Lung / Phù Văn only last ~30s: walking to the rear arc wastes the
 // window. They deploy at the ring with the full skill package on scan one.
 const NO_ENTRY_ARC_SCOPES=Object.freeze(['LINH'+'_LUNG','PHU'+'_VAN']);
-function farArcEntryEnabled(){return farArcOnEntry.enabled&&!NO_ENTRY_ARC_SCOPES.includes(maFarScope());}
-function smartScanEnabled(){return smart.enabled&&!NO_ENTRY_ARC_SCOPES.includes(maFarScope());}
+function farArcEntryEnabled(){return !farStandoffOff()&&farArcOnEntry.enabled&&!NO_ENTRY_ARC_SCOPES.includes(maFarScope());}
+function smartScanEnabled(){return !farStandoffOff()&&smart.enabled&&!NO_ENTRY_ARC_SCOPES.includes(maFarScope());}
 const spots={map:new Map(),key:'',bucketKey:'',sectorCount:SPOT_SECTORS,sector:-1,best:-1,target:-1,mode:'scan',holding:false,
   heldSince:0,bestSince:0,exploreUntil:0,lastCastSector:-1,lastCastAt:0};
 function maSpotBucket(key,count=SPOT_SECTORS){
@@ -327,20 +339,20 @@ function maFarArc(ctx,now,entry=false){
     if(targetRel<-limit){targetRel=-limit;farArc.dir=1;}
   }
   const angle=farArc.center+targetRel;
-  const point={x:ctx.b.x+Math.cos(angle)*FAR_RING_MIN,y:ctx.b.y+Math.sin(angle)*FAR_RING_MIN};
+  const point={x:ctx.b.x+Math.cos(angle)*farMin(),y:ctx.b.y+Math.sin(angle)*farMin()};
   const gap=Math.abs(maNormPi(angle-theta));
   spots.key=ctx.key;spots.sector=-1;spots.target=-1;
   if(gap<0.03||!Number.isFinite(point.x)||!Number.isFinite(point.y)){
     spots.holding=true;orbit.reason=entry&&farArcOnEntry.yieldOnReach?'back_arc_yield_to_skills':'back_arc_hold';
     if(entry&&farArcOnEntry.yieldOnReach&&maFarScope()!=='THIEN'+'_QUAN')farArcOnEntry.reachedKey=ctx.key;
-    orbit.lastPoint={x:point.x,y:point.y,distance:FAR_RING_MIN,at:now};
+    orbit.lastPoint={x:point.x,y:point.y,distance:farMin(),at:now};
     return maStatus();
   }
   spots.holding=false;
   try{
     orbit.owning=true;
     ctx.mover.moveTo(point.x,point.y);
-    orbit.lastPoint={x:point.x,y:point.y,distance:FAR_RING_MIN,at:now};
+    orbit.lastPoint={x:point.x,y:point.y,distance:farMin(),at:now};
     orbit.lastAt=now;orbit.totalMoves++;orbit.reason='back_arc_sweep';
   }catch(error){orbit.errors++;orbit.lastError=String(error?.message??error).slice(0,200);return maSkip('move_error');}
   finally{orbit.owning=false;}
@@ -449,11 +461,11 @@ function orbitTickUnsafe(){
   // stationary scopes: the range keeper yields whenever the orbit timer is
   // alive, so if the Boss drags us inside the cast band nobody else backs off
   // and the standing combat stalls forever.
-  if(far&&(distance<FAR_RING_MIN-FAR_RING_SLACK||distance>FAR_RING_MAX+FAR_RING_SLACK)){
+  if(far&&(distance<farMin()-FAR_RING_SLACK||distance>farMax()+FAR_RING_SLACK)){
     if(now-orbit.lastAt<ma.intervalMs)return maStatus();
     spots.holding=false;
     const angle=Math.atan2(ctx.a.y-ctx.b.y,ctx.a.x-ctx.b.x);
-    const bx=ctx.b.x+Math.cos(angle)*FAR_RING_GOAL,by=ctx.b.y+Math.sin(angle)*FAR_RING_GOAL;
+    const bx=ctx.b.x+Math.cos(angle)*farGoal(),by=ctx.b.y+Math.sin(angle)*farGoal();
     if(Number.isFinite(bx)&&Number.isFinite(by)){
       try{
         orbit.owning=true;
@@ -727,7 +739,7 @@ function maStatus(){
     errors:orbit.errors,lastError:orbit.lastError,
     owner:maOwned(),ownerReason:orbit.ownerReason,owning:orbit.owning===true,leaseMs:MA_LEASE_MS,
     selfLease:ma.selfLease===true,selfLeases:orbit.selfLeases,pvpGuard:orbit.pvpGuard||'',
-    farScope:maFarScope(),farRingMin:FAR_RING_MIN,dodge:maDodgePressure(),
+    farScope:maFarScope(),farStandoffEnabled:!farStandoffOff(),farRingMin:farMin(),farRingMax:farMax(),dodge:maDodgePressure(),
     stillScope:maStillScope(),smartForScope:smartScanEnabled(),stillScopes:[...stillScopes],standStillScope:maStandStillScope(),tqStandStill:ma.tqStandStill===true,tqStandTolerance:TQ_STAND_TOLERANCE,
     ringRecovery:maRingRecovery(),
     farArcOnEntry:{enabled:farArcOnEntry.enabled,enabledForScope:farArcEntryEnabled(),ms:farArcOnEntry.ms,yieldOnReach:farArcOnEntry.yieldOnReach,reached:farArcOnEntry.reachedKey!=='',active:farArcEntryEnabled()&&farArcOnEntry.ms>0&&farArcOnEntry.key!==''&&Date.now()-farArcOnEntry.at<farArcOnEntry.ms},

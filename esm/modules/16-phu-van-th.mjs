@@ -18,7 +18,8 @@ export function initialize(){
 
 (__captureESMFunction((__esmLocal0=(() => {
   const W = window;
-  
+  // Temporary melee/dodge trial: same flag as module 00/08/09/11/17.
+  function farStandoffGoal(){return W.__KVPV_FAR_STANDOFF_OFF===true?240:305;}
   
   if (__getKVPV2()) {
     
@@ -30,7 +31,7 @@ export function initialize(){
     __getKVPV2().setBasicAnimationSpeed?.(1);
     __getKVPV2().setScanInterval?.(1);
     
-    __getKVPV2().setInterleaved?.(true, 305);
+    __getKVPV2().setInterleaved?.(true, farStandoffGoal());
     __getKVPV2().setBurst?.(false);
     W.KVPV_COMBO_POLICY?.configure?.({burst:{enabled:false}});
   }

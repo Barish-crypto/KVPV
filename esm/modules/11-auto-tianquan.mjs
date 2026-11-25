@@ -17,14 +17,17 @@ export function initialize(){
 /* Tian Quan automation is installed only through the local desktop control. */
 (__captureESMFunction((__esmLocal0=(() => {
   const W=window;
+  // Temporary melee/dodge trial: keep the far-ring modules armed, but move the
+  // configured standoff to the native cast band while the toggle is off.
+  function farStandoffGoal(){return W.__KVPV_FAR_STANDOFF_OFF===true?240:305;}
   W.KVPV_TQ_SINGLE_STRONGEST_TH=false;
-  W.KVPV_TQ_POSITION_ONLY=Object.freeze({enabled:false,distance:305,heal:false});
+  W.KVPV_TQ_POSITION_ONLY=Object.freeze({enabled:false,distance:farStandoffGoal(),heal:false});
   const STAGE_KIND='THIEN'+'_QUAN';
   let requested=false;
   const control=Object.freeze({
     start(){
       requested=true;
-      W.KVPV_TQ_POSITION_ONLY=Object.freeze({enabled:true,distance:305,heal:false});
+      W.KVPV_TQ_POSITION_ONLY=Object.freeze({enabled:true,distance:farStandoffGoal(),heal:false});
       try{
       const th=__getKVPV3();
       const profile=th?.setTianQuanFiveBasics?.(true,0);
@@ -43,14 +46,14 @@ export function initialize(){
       th?.setTianQuanBasicVisualSpeed?.(1);
       th?.setBasicAnimationSpeed?.(1);
       th?.setScanInterval?.(1);
-      th?.setInterleaved?.(true,305);
+      th?.setInterleaved?.(true,farStandoffGoal());
       th?.setBurst?.(false);
         __getKVPV2().armTianQuan();
       }catch(e){__getKVPV9()?.diagnostics?.record?.(e);console?.warn?.('[KVPV V1] Auto Thiên Quan:',String(e));throw e;}
     },
     stop(){
       requested=false;
-      W.KVPV_TQ_POSITION_ONLY=Object.freeze({enabled:false,distance:305,heal:false});
+      W.KVPV_TQ_POSITION_ONLY=Object.freeze({enabled:false,distance:farStandoffGoal(),heal:false});
       const mode=__getKVPV2();
       if(typeof mode?.stop!=='function')throw Error('KVPV_MODE.stop is unavailable');
       return mode.stop('desktop_control_disabled');

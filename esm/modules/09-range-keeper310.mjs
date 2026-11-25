@@ -66,6 +66,9 @@ function holdDistance(scope,target,currentDistance){
  // by the first real cast, after which this function returns to the normal goal.
  const tagged=Number(W.KVPV_COMBO_POLICY?.holyProcTagGoal?.(currentDistance));
  if(Number.isFinite(tagged)&&tagged>0)return tagged;
+ // Temporary melee/dodge trial: the three far-ring bosses are approached to
+ // the native cast band instead of the 305 standing ring.
+ if(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(scope?.kind)&&W.__KVPV_FAR_STANDOFF_OFF===true)return 240;
  // All three far-ring towers stand in the 300..310 band, goal 305. Ordinary
  // maps keep the legacy 310 standoff; this keeper is shared between them.
  if(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(scope?.kind))return 305;

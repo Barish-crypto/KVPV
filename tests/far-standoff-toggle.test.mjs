@@ -1,0 +1,170 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { readFileSync } from 'node:fs';
+import { initialize as initializeFarScope } from '../esm/modules/00-far-scope.mjs';
+import { initialize as initializePacing } from '../esm/modules/00-skill-pacing.mjs';
+import { initialize as initializeRange } from '../esm/modules/08-range-evidence.mjs';
+import { initialize as initializeAutoTianQuan } from '../esm/modules/11-auto-tianquan.mjs';
+
+function read(relative) {
+  return readFileSync(new URL(`../${relative}`, import.meta.url), 'utf8');
+}
+
+function setWindow(w) {
+  Object.defineProperty(globalThis, 'window', { configurable: true, writable: true, value: w });
+}
+
+function minimalWindow() {
+  return {
+    __KVPV_OWN_ACTOR_ID: '123456',
+    setInterval() { return {}; },
+    clearInterval() {},
+    setTimeout,
+    clearTimeout,
+    console: { info() {}, warn() {}, error() {} },
+    _Ba: {
+      _rJ: { _O$: { ins: { actorId: '123456', level: 100, isDead: false } } },
+      _$a: { SceneUtil: { curScene: 1 }, _yo: { ins: { intoSce: null } } },
+      _s3: { _ZJ: { ins: { curShowId: 0 } } },
+      _Co: { _Mo: { ins: { curLv: 1 } } },
+      _Ic: { _aQ: { ins: { getItemCountById: () => 0 } } },
+      _ke: { _Le: { instance: { curSvipLv: 0 } } }
+    },
+    _vX: { ins: { skills: [] } },
+    _ft: {
+      _nY: { ins: { getSkillVariety: () => 0, getCfgBySkillIdAndLv: () => [] } },
+      _po: { ins: { getCfgById: () => [] } },
+      _gY: { ins: { getCfgById: () => [] } }
+    },
+    _et: { getSvipLimit: () => 0 },
+    _d: { _Yct: { _Eet: 'skill', _Het: 'combat', _zet: 'mover' } },
+    _C: { _Mn: { _Cn: { currentID: 1 } }, _Ba: { instance: { getRole: () => null } } },
+    KVPV: { core: { scene: { combat: { claim: () => true, withdraw() {} } } } },
+    KVPV_PLAYER_ASK_AT: -Infinity,
+    KVPV_ENTRY_POLICY: { manual: false },
+    KVPV_EVENT_PRIORITY: { hold: () => false },
+    KVPV_COMBAT_METRICS: { create() { return { report: () => ({ current: null, completed: [] }) }; } }
+  };
+}
+
+function addBossFixture(w, distance = 200) {
+  const moves = [];
+  const mover = { moveTo(x, y) { moves.push({ x, y }); } };
+  const target = {
+    property: { get: key => key === 'type' ? 1 : key === 'hp' ? [1000, 1000] : key === 'position' ? { x: distance, y: 0 } : undefined }
+  };
+  const role = {
+    property: { get: key => key === 'position' ? { x: 0, y: 0 } : undefined },
+    getComponent: key => key === 'combat' ? { target } : key === 'mover' ? mover : null
+  };
+  w._Ba._rJ._O$.ins.actorId = '123456';
+  w._C._Ba.instance.getRole = () => role;
+  return { moves, mover, target, role };
+}
+
+test('far standoff ships temporarily off and can be restored from the console', () => {
+  const w = minimalWindow();
+  setWindow(w);
+  initializeFarScope();
+  const toggle = w.KVPV_FAR_STANDOFF;
+  assert.deepEqual(toggle.status(), { enabled: false, off: true, goal: 240, min: 220, max: 260 });
+  assert.deepEqual(toggle.configure({ enabled: true }), { enabled: true, off: false, goal: 305, min: 300, max: 310 });
+  assert.deepEqual(toggle.configure({ enabled: false }), { enabled: false, off: true, goal: 240, min: 220, max: 260 });
+  assert.equal(toggle.enabled, false);
+  assert.equal(toggle.goal, 240);
+  assert.throws(() => toggle.configure({ enabled: 'yes' }), /boolean/);
+});
+
+test('move attack uses the melee band when standoff is off and restores the ring when on', () => {
+  const w = minimalWindow();
+  const f = addBossFixture(w, 200);
+  w.KVPV_FAR_SCOPE = { status: () => ({ kind: 'LINH_LUNG' }) };
+  w.__KVPV_FAR_STANDOFF_OFF = true;
+  setWindow(w);
+  initializePacing();
+  const policy = w.KVPV_MOVE_ATTACK;
+  policy.stop();
+  policy.start();
+  policy.configure({ stillScopes: [], resetSpots: true });
+  policy.owner(true, 100);
+  assert.equal(policy.status().goal, 240, 'far scope leases the melee goal, not 305');
+  assert.equal(policy.status().farScope, 'LINH_LUNG');
+  assert.equal(policy.status().farStandoffEnabled, false);
+  assert.equal(policy.status().farRingMin, 220);
+  assert.equal(policy.status().standStillScope, false, 'standing still is suspended for the melee trial');
+  assert.equal(policy.allow(240), true);
+  assert.equal(policy.allow(305), false);
+  policy.sync();
+  const point = policy.status().lastPoint;
+  assert.ok(point && Math.abs(Math.hypot(point.x - 200, point.y) - 240) < 0.01, 'back-off guide targets the melee band');
+  assert.ok(f.moves.length >= 1);
+
+  w.__KVPV_FAR_STANDOFF_OFF = false;
+  policy.owner(true, 100);
+  assert.equal(policy.status().goal, 305);
+  assert.equal(policy.status().farRingMin, 300);
+  assert.equal(policy.status().farStandoffEnabled, true);
+});
+
+test('range evidence switches the far-ring cast band with the same toggle', () => {
+  const w = minimalWindow();
+  w.KVPV_FAR_SCOPE = { status: () => ({ kind: 'LINH_LUNG', inside: true }) };
+  w.__KVPV_FAR_STANDOFF_OFF = true;
+  setWindow(w);
+  Object.defineProperty(globalThis, 'KVPV_FAR_SCOPE', {
+    configurable: true, writable: true, value: w.KVPV_FAR_SCOPE
+  });
+  Object.defineProperty(globalThis, 'KVPV_COMBAT_METRICS', {
+    configurable: true, writable: true, value: w.KVPV_COMBAT_METRICS
+  });
+  initializeRange();
+  const far = w.KVPV_COMBO_POLICY.status().farRing;
+  assert.equal(far.active, true);
+  assert.equal(far.standoffEnabled, false);
+  assert.deepEqual({ goal: far.goal, min: far.min, max: far.max }, { goal: 240, min: 220, max: 260 });
+  w.__KVPV_FAR_STANDOFF_OFF = false;
+  const restored = w.KVPV_COMBO_POLICY.status().farRing;
+  assert.deepEqual(
+    { goal: restored.goal, min: restored.min, max: restored.max },
+    { goal: 305, min: 300, max: 310 }
+  );
+});
+
+test('auto Thiên Quan configures 305 only while the standoff is enabled', () => {
+  const w = minimalWindow();
+  const interleaved = [];
+  w.__KVPV_FAR_STANDOFF_OFF = true;
+  w.KVPV_MODE = { armTianQuan() {} };
+  w.KVPV_TH300 = {
+    setTianQuanFiveBasics: () => ({ enabled: true }),
+    setTianQuanMpackExtras() {}, setTianQuanTuyetHoc() {}, setTianQuanTuyetHocVisualSpeed() {},
+    setTianQuanBasicVisualSpeed() {}, setBasicAnimationSpeed() {}, setScanInterval() {},
+    setInterleaved(...args) { interleaved.push(args); }, setBurst() {}, setTuyetHocPriority() {}
+  };
+  Object.defineProperty(globalThis, 'KVPV_MODE', { configurable: true, writable: true, value: w.KVPV_MODE });
+  Object.defineProperty(globalThis, 'KVPV_TH300', { configurable: true, writable: true, value: w.KVPV_TH300 });
+  setWindow(w);
+  initializeAutoTianQuan();
+  assert.equal(w.KVPV_TQ_POSITION_ONLY.distance, 240);
+  w.KVPV_TQ_AUTO_CONTROL.start();
+  assert.equal(w.KVPV_TQ_POSITION_ONLY.distance, 240);
+  assert.ok(interleaved.some(args => args[0] === true && args[1] === 240));
+
+  w.__KVPV_FAR_STANDOFF_OFF = false;
+  w.KVPV_TQ_AUTO_CONTROL.start();
+  assert.equal(w.KVPV_TQ_POSITION_ONLY.distance, 305);
+  assert.ok(interleaved.some(args => args[0] === true && args[1] === 305));
+});
+
+test('every far-ring controller reads the temporary toggle', () => {
+  const files = [
+    '00-far-scope.mjs', '00-skill-pacing.mjs', '08-range-evidence.mjs',
+    '09-range-keeper310.mjs', '11-auto-tianquan.mjs', '16-phu-van-th.mjs',
+    '17-linh-lung-th.mjs'
+  ];
+  for (const file of files) {
+    assert.match(read('esm/modules/' + file), /__KVPV_FAR_STANDOFF_OFF/, file + ' must honor the toggle');
+  }
+  assert.match(read('esm/modules/09-range-keeper310.mjs'), /includes\(scope\?\.kind\)&&W\.__KVPV_FAR_STANDOFF_OFF===true\)return 240/);
+  assert.match(read('esm/modules/08-range-evidence.mjs'), /const FAR_MELEE_GOAL=240,FAR_MELEE_MIN=220,FAR_MELEE_MAX=260/);
+});

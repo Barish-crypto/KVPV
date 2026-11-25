@@ -264,6 +264,29 @@ __esmLocal11=expeditionFinalBoss;
     return 250;
   }
 
+  // Temporary melee/dodge trial: the three far-ring Bosses are fought at the
+  // native cast band instead of the 305 standing ring. The old band is kept
+  // intact and can be restored from the console with
+  // KVPV_FAR_STANDOFF.configure({enabled:true}).
+  const FAR_STANDOFF_GOAL=305,FAR_STANDOFF_MIN=300,FAR_STANDOFF_MAX=310;
+  const FAR_MELEE_GOAL=240,FAR_MELEE_MIN=220,FAR_MELEE_MAX=260;
+  W.__KVPV_FAR_STANDOFF_OFF=true;
+  W.KVPV_FAR_STANDOFF=Object.freeze({
+    get enabled(){return W.__KVPV_FAR_STANDOFF_OFF!==true;},
+    get off(){return W.__KVPV_FAR_STANDOFF_OFF===true;},
+    get goal(){return W.__KVPV_FAR_STANDOFF_OFF===true?FAR_MELEE_GOAL:FAR_STANDOFF_GOAL;},
+    get min(){return W.__KVPV_FAR_STANDOFF_OFF===true?FAR_MELEE_MIN:FAR_STANDOFF_MIN;},
+    get max(){return W.__KVPV_FAR_STANDOFF_OFF===true?FAR_MELEE_MAX:FAR_STANDOFF_MAX;},
+    configure(config={}){
+      if(config.enabled!==undefined){
+        if(typeof config.enabled!=='boolean')throw Error('Far standoff enabled must be boolean');
+        W.__KVPV_FAR_STANDOFF_OFF=config.enabled!==true;
+      }
+      return this.status();
+    },
+    status(){return {enabled:this.enabled,off:this.off,goal:this.goal,min:this.min,max:this.max};}
+  });
+
   W.KVPV_FAR_SCOPE=Object.freeze({status,tower,rune,truTien,expedition,expeditionFinalBoss,expeditionFinalTarget,expeditionCastDistance,inside:__captureESMFunction((__esmLocal8=(()=>status().inside)),"inside"),eligible,genericBoss,setAllBosses(){
 __esmLocal9=__captureESMMethod(this,"setAllBosses","init");
 return status();}});

@@ -98,6 +98,8 @@ return {enabled,manualStopped,scope:__getKVPV0()?.status?.(),tower:__getKVPV1()?
 
 (__captureESMFunction((__esmLocal5=(() => {
   const W = window;
+  // Temporary melee/dodge trial: same flag as module 00/08/09/11/16.
+  function farStandoffGoal(){return W.__KVPV_FAR_STANDOFF_OFF===true?240:305;}
   if (__getKVPV4()) {
         
         const profile=__getKVPV4().setTianQuanFiveBasics?.(true,0);
@@ -108,7 +110,7 @@ return {enabled,manualStopped,scope:__getKVPV0()?.status?.(),tower:__getKVPV1()?
         __getKVPV4().setBasicAnimationSpeed?.(1);
         __getKVPV4().setScanInterval?.(1);
         
-        __getKVPV4().setInterleaved?.(true, 305);
+        __getKVPV4().setInterleaved?.(true, farStandoffGoal());
         __getKVPV4().setBurst?.(false);
         try{W.KVPV_COMBO_POLICY?.configure?.({burst:{enabled:false}});}catch(_){}
   }
