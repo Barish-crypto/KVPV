@@ -153,6 +153,28 @@ __esmLocal7=valid;
   if(p.selfInvincibility!==undefined&&!validSelfInvincibility(p.selfInvincibility))return 'selfInvincibility';
   if(p.modules!==undefined&&!(p.modules&&typeof p.modules==='object'&&!Array.isArray(p.modules)&&Object.entries(p.modules).every(__captureESMFunction((__esmLocal9=(([file,on])=>Object.prototype.hasOwnProperty.call(schema,file)&&typeof on==='boolean')),""))))return 'modules';
   return 'unknown';
+}
+
+ // Deterministic 32-hex revision for a merged profile: apply again when either
+ // the main module set or the actor's own settings change.
+ function syncRevision(...parts){
+  const text=parts.map(x=>String(x??'')).join('|');let out='';
+  for(let seed=0;seed<4;seed++){
+   let h=(0x811c9dc5^seed)>>>0;
+   for(let i=0;i<text.length;i++){h^=text.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0;}
+   out+=h.toString(16).padStart(8,'0');
+  }
+  return out;
+ }
+ function mainProfileRow(rows){
+  const cfg=W.KVPV_DAILY?.config??{},main=String(cfg.tinhThanMainId||''),clone=String(cfg.tinhThanCloneId||'');
+  if(actor&&main&&actor===main)return null;
+  if(actor&&clone&&actor===clone&&main&&main!==actor){
+   const row=rows.find(x=>String(x?.actor)===main);
+   if(row)return {row,configured:true};
+  }
+  const others=rows.filter(x=>String(x?.actor)!==actor);
+  return others.length===1?{row:others[0],configured:false}:null;
  }
 
  // The host rebuilds the bundle ~150 ms after every source save, so a rebuild
@@ -164,21 +186,15 @@ __esmLocal7=valid;
   if(!Array.isArray(rows)||rows.length>8)return false;
   let p=rows.find(__captureESMFunction((__esmLocal11=(x=>String(x?.actor)===actor)),""));
   profileSource=p?'own':'none';
+  const mainInfo=mainProfileRow(rows);
+  let fellBack=false;
   // A clone without its own saved profile follows the configured main actor.
-  // An explicit clone profile still wins; this only fills the missing case.
-  if(!p){
-   const cfg=W.KVPV_DAILY?.config??{},main=String(cfg.tinhThanMainId||''),clone=String(cfg.tinhThanCloneId||'');
-   if(actor&&clone&&actor===clone&&main&&main!==actor){
-    const source=rows.find(x=>String(x?.actor)===main);
-    if(source){p={...source,actor};profileSource='main_fallback';}
-   }
-   // With only one other actor profile in the document, treat it as the main
-   // profile for this tab. More than one candidate is ambiguous: require an
-   // explicit clone config or a saved profile for this actor instead.
-   if(!p){
-    const others=rows.filter(x=>String(x?.actor)!==actor);
-    if(others.length===1){p={...others[0],actor};profileSource='single_main_fallback';}
-   }
+  if(!p&&mainInfo){p={...mainInfo.row,actor};profileSource=mainInfo.configured?'main_fallback':'single_main_fallback';fellBack=true;}
+  // Module selection is always synchronized from main. Other fields stay
+  // actor-specific when an explicit profile exists.
+  if(!fellBack&&p&&mainInfo&&mainInfo.row!==p&&String(mainInfo.row?.actor)!==actor){
+   p={...p,modules:{...(mainInfo.row.modules??{})},revision:syncRevision(mainInfo.row.revision,p.revision)};
+   profileSource=mainInfo.configured?'own_modules_from_main':'own_modules_from_single_main';
   }
   if(!p)return false;if(!valid(p)){reason='invalid_desktop_profile';rejectedProfile=invalidReason(p);error='Hồ sơ điều khiển bị từ chối ở trường: '+rejectedProfile;return false;}
 

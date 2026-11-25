@@ -132,35 +132,40 @@ test('a genuinely invalid holy-proc tag is still rejected as comboPolicy', async
   assert.equal(api.status().rejectedProfile, 'comboPolicy');
 });
 
-test('clone actor inherits the main profile only when it has none of its own', async () => {
+test('clone actor follows the main module set and inherits its profile when missing', async () => {
   const CLONE = '10228867268941';
+  const schema = { 'sync-module.js': 'KVPV_SYNC_MODULE' };
+  const installers = { 'sync-module.js': () => {} };
   const mainProfile = {
     actor: ACTOR,
     revision: REVISION,
-    modules: {},
+    modules: { 'sync-module.js': true },
     distance: 310,
     combatProfiles: { THIEN_QUAN: { mode: 'mixed', distance: 310, intervalMs: 10 } }
   };
 
-  const inherited = await boot({ actor: CLONE, daily: { config: { tinhThanMainId: ACTOR, tinhThanCloneId: CLONE } } });
+  const inherited = await boot({ actor: CLONE, schema, installers, daily: { config: { tinhThanMainId: ACTOR, tinhThanCloneId: CLONE } } });
   assert.equal(inherited.api.receive([mainProfile]), true);
   assert.equal(inherited.api.status().profileSource, 'main_fallback');
   assert.equal(inherited.api.status().distance, 310);
   assert.deepEqual(inherited.api.scopeProfile('THIEN_QUAN'), mainProfile.combatProfiles.THIEN_QUAN);
 
   const explicitRevision = 'b'.repeat(32);
-  const cloneProfile = { ...mainProfile, actor: CLONE, revision: explicitRevision, distance: 300 };
-  const explicit = await boot({ actor: CLONE, daily: { config: { tinhThanMainId: ACTOR, tinhThanCloneId: CLONE } } });
+  const cloneProfile = { ...mainProfile, actor: CLONE, revision: explicitRevision, distance: 300, modules: {} };
+  const explicit = await boot({ actor: CLONE, schema, installers, daily: { config: { tinhThanMainId: ACTOR, tinhThanCloneId: CLONE } } });
   assert.equal(explicit.api.receive([mainProfile, cloneProfile]), true);
-  assert.equal(explicit.api.status().profileSource, 'own');
-  assert.equal(explicit.api.status().requested, explicitRevision);
-  assert.equal(explicit.api.status().distance, 300);
+  const synced = explicit.api.status();
+  assert.equal(synced.profileSource, 'own_modules_from_main');
+  assert.match(synced.requested, /^[a-f0-9]{32}$/);
+  assert.notEqual(synced.requested, explicitRevision);
+  assert.deepEqual(synced.modules, mainProfile.modules, 'clone must run exactly the main module set');
+  assert.equal(synced.distance, 300, 'clone-specific non-module settings stay intact');
 
-  const single = await boot({ actor: CLONE });
+  const single = await boot({ actor: CLONE, schema, installers });
   assert.equal(single.api.receive([mainProfile]), true, 'one other actor profile is treated as the main profile');
   assert.equal(single.api.status().profileSource, 'single_main_fallback');
 
-  const unpaired = await boot({ actor: CLONE });
+  const unpaired = await boot({ actor: CLONE, schema, installers });
   const thirdActor = '10228867268942';
   assert.equal(unpaired.api.receive([mainProfile, { ...mainProfile, actor: thirdActor, revision: 'c'.repeat(32) }]), false,
     'with several actor profiles, an unconfigured clone must not guess which one is main');
