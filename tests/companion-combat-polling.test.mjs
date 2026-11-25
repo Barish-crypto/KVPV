@@ -141,6 +141,9 @@ test('companion source flags and global verified target scope are exposed', () =
   assert.ok(source.includes('function scheduleStackRecovery()'), 'stack guard must schedule a bounded recovery');
   assert.ok(source.includes('const recovering=Date.now()<Number(stackRecovery.reducedUntil||0)'), 'recovered companion must run at a reduced burst');
   assert.ok(source.includes('if(config.stackRecovery!==undefined)'), 'stack recovery must be opt-out configurable');
+  assert.ok(source.includes('const stackDiag={enabled:true,frames:12'), 'stack overflow must be detectable with a bounded diagnostic');
+  assert.ok(source.includes("blockOnStackError(e,'native_combat_'+key+'_'+selected)"), 'native cast errors must record the source companion and skill');
+  assert.ok(source.includes('W.KVPV_COMPANION_COMBAT=Object.freeze({sync,status,stop,configure,probeStack,'), 'manual stack probe must be published for in-game diagnosis');
   assert.ok(source.includes('function approachTarget(key,context,target)'), 'support companions need a separate approach path');
   assert.ok(source.includes('approachTarget(key,context,target)'), 'approach must run before native skill selection');
   assert.ok(source.includes("S.approachReason[key]='approach_timeout_fallback'"), 'unreachable companion band must not block casts forever');
@@ -275,6 +278,15 @@ test('companions cast at long range on a verified monster target outside far sco
     assert.match(combat.status().reason, /^recovered_from_stack_guard$/);
     assert.equal(combat.status().stackRecoveries, 1);
     assert.equal(combat.status().stackRecovery.reduced, true, 'recovery window must keep the burst low');
+    const diag = combat.status().stackDiag;
+    assert.equal(diag.enabled, true);
+    assert.match(diag.last.message, /Maximum call stack/);
+    assert.match(diag.last.source, /^native_combat_/);
+    assert.ok(diag.last.frames.length > 0, 'captured error must include stack frames');
+    assert.ok(diag.maxDepth > 0, 'guard must sample a call-stack depth');
+    assert.equal(diag.events.length, 1, 'diagnostics must keep a bounded event history');
+    const probe = combat.probeStack();
+    assert.ok(probe.depth > 0 && probe.guardActive === false, 'probe must return current depth without changing the guard');
 
     petCombat.combat = function () { casts++; };
     combat.sync(false);
