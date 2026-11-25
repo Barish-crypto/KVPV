@@ -119,6 +119,10 @@ test('companion source flags and global verified target scope are exposed', () =
   assert.ok(source.includes('function keepMansionVisible(context)'), 'mansion avatar needs a visual keep-alive');
   assert.ok(source.includes('mansionVisual:{...mansionVisual}'), 'mansion visual state must be visible in status');
   assert.ok(source.includes('if(config.mansionVisual!==undefined)'), 'mansion visual keep-alive must be opt-out configurable');
+  assert.ok(source.includes('const thanThuNoCooldown={enabled:true}'), 'Thần Thú cooldown bypass must be an explicit toggle');
+  assert.ok(source.includes('if(thanThuNoCooldown.enabled&&THAN_THU_SKILL_IDS.has(Number(id)))return 0;'), 'only Thần Thú skills skip the client cooldown gate');
+  assert.ok(source.includes('if(config.thanThuNoCooldown!==undefined)'), 'Thần Thú cooldown bypass must be configurable');
+  assert.ok(source.includes('thanThuNoCooldown:thanThuNoCooldown.enabled'), 'bypass state must be visible in status');
   assert.ok(source.includes('const stackRecovery={enabled:true,delayMs:3000,reducedMs:8000,timer:null,recoveries:0,reducedUntil:0,lastAt:0}'), 'stack guard must auto-recover instead of staying blocked forever');
   assert.ok(source.includes('function scheduleStackRecovery()'), 'stack guard must schedule a bounded recovery');
   assert.ok(source.includes('const recovering=Date.now()<Number(stackRecovery.reducedUntil||0)'), 'recovered companion must run at a reduced burst');
@@ -1873,6 +1877,97 @@ test('companion skills respect half of their catalog cooldown', () => {
     combat.configure({ companionCooldown: false });
     combat.sync(false);
     assert.deepEqual(casts, [8012, 8012], 'opt-out restores immediate casts');
+    combat.stop();
+  } finally {
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  }
+});
+
+test('Thần Thú cooldown bypass skips only its own four skills', () => {
+  const keys = ['window', 'KVPV_V1', 'KVPV_FAR_SCOPE', 'KVPV_COMPANION_COMBAT'];
+  const previous = new Map(keys.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  const casts = [];
+  const target = { property: { get: key => key === 'type' ? 1 : key === 'id' ? 'mob' : null } };
+  const skillCfg = []; skillCfg[15] = 0;
+  const originalRows = [7701, 7702, 7703, 7708].map(id => [id, Date.now() - 1, 1000]);
+  const selector = {
+    _Cet: true,
+    get onlyCommon() { return this._Cet; },
+    set onlyCommon(value) { this._Cet = !!value; },
+    _rtt: originalRows,
+    _wet: [],
+    selectSkill() {
+      if (this._Cet) return -1;
+      for (const row of this._rtt) if (Number(row?.[1]) < Date.now()) return Number(row[0]);
+      return -1;
+    },
+    property: { get: key => key === 'type' ? 7 : key === 'exterior' ? [0, 0, 0, 0, 0, 0] : null }
+  };
+  const rideCombat = {
+    target: null,
+    _jh: null,
+    setTarget(value) { this.target = value; },
+    isValidTarget: () => true,
+    isValidRange: () => true,
+    isCooldown: () => false,
+    combat(id) { casts.push(id); return true; }
+  };
+  const ride = {
+    property: { get: key => key === 'type' ? 7 : key === 'id' ? 'ride' : null },
+    getComponent: type => type === 'skill' ? selector : type === 'combat' ? rideCombat : null,
+    on() {}, off() {}
+  };
+  const master = { target, isValidTarget: () => true, property: { get: () => null } };
+  const role = {
+    property: { get: key => key === 'type' ? 4 : key === 'rideContext' ? ride : key === 'id' ? 'player' : null },
+    getComponent: () => master,
+    on() {}, off() {}
+  };
+  const window = {
+    __KVPV_OWN_ACTOR_ID: '12345',
+    _Ba: {
+      _rJ: { _O$: { ins: { actorId: '12345', isDead: false } } },
+      _Jtt: { _ant: { ins: { getCfgById: () => skillCfg } } }
+    },
+    _C: { _Ba: { instance: { getRole: () => role } } },
+    _d: { _Yct: { _Eet: 'skill', _Het: 'combat' } },
+    _ft: { _po: { ins: { getCfgById: () => [] } } },
+    KVPV: { core: { scene: { combat: { claim: () => true } } } },
+    setInterval: () => ({}),
+    clearInterval() {}
+  };
+  Object.defineProperties(globalThis, {
+    window: { configurable: true, writable: true, value: window },
+    KVPV_V1: { configurable: true, writable: true, value: { scopeProfile: () => ({}), timers: {
+      setInterval: window.setInterval.bind(window), clearInterval: window.clearInterval.bind(window)
+    } } },
+    KVPV_FAR_SCOPE: { configurable: true, writable: true, value: { status: () => ({ inside: false, kind: 'OUTSIDE' }) } },
+    KVPV_COMPANION_COMBAT: { configurable: true, writable: true, value: null }
+  });
+
+  try {
+    initialize();
+    const combat = window.KVPV_COMPANION_COMBAT;
+    const tuned = combat.configure({
+      tempo: { castsPerPoll: 1 },
+      rate: { minGapMs: 0, maxPerSec: 60, rideMaxPerSec: 0, thanThuMaxPerSec: 60, thanThuMinGapMs: 0 },
+      companionCooldown: { enabled: true, scale: 0.05 },
+      thanThuNoCooldown: true,
+      pet: false, fuwa: false, ride: false, mansion: false, thanThu: true
+    });
+    assert.equal(tuned.thanThuNoCooldown, true);
+    for (let i = 0; i < 5; i++) combat.sync(false);
+    assert.deepEqual(casts, [7701, 7702, 7703, 7708, 7701], 'Thần Thú must recast 7701 inside its normal 1.5s gate');
+    assert.equal(combat.status().perCompanion.than_thu, 5);
+
+    combat.configure({ thanThuNoCooldown: false });
+    const before = casts.length;
+    for (let i = 0; i < 5; i++) combat.sync(false);
+    assert.equal(casts.length, before + 4, 'the gate must block the fifth cast again when restored');
+    assert.equal(combat.status().reason, 'companion_cooldown_half');
     combat.stop();
   } finally {
     for (const [key, descriptor] of previous) {
