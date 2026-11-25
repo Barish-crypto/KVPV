@@ -50,6 +50,7 @@ test('companion fallback scan tightens near native skill readiness', () => {
   try {
     initialize();
     const combat = window.KVPV_COMPANION_COMBAT;
+    assert.equal(combat.status().thanThuNoCooldown, false, 'server rejected the trial, so the bypass must boot disabled');
     assert.ok(combat.status().pollIntervalMs >= 1);
     assert.ok(combat.status().pollIntervalMs <= 2);
     assert.deepEqual(combat.status().tempo, { scanMs: 1, readyWindowMs: 24, boostFactor: 0.35, castsPerPoll: 12 });
@@ -119,7 +120,7 @@ test('companion source flags and global verified target scope are exposed', () =
   assert.ok(source.includes('function keepMansionVisible(context)'), 'mansion avatar needs a visual keep-alive');
   assert.ok(source.includes('mansionVisual:{...mansionVisual}'), 'mansion visual state must be visible in status');
   assert.ok(source.includes('if(config.mansionVisual!==undefined)'), 'mansion visual keep-alive must be opt-out configurable');
-  assert.ok(source.includes('const thanThuNoCooldown={enabled:true}'), 'Thần Thú cooldown bypass must be an explicit toggle');
+  assert.ok(source.includes('const thanThuNoCooldown={enabled:false}'), 'Thần Thú cooldown bypass must stay off by default after server rejected it');
   assert.ok(source.includes('if(thanThuNoCooldown.enabled&&THAN_THU_SKILL_IDS.has(Number(id)))return 0;'), 'only Thần Thú skills skip the client cooldown gate');
   assert.ok(source.includes('if(config.thanThuNoCooldown!==undefined)'), 'Thần Thú cooldown bypass must be configurable');
   assert.ok(source.includes('thanThuNoCooldown:thanThuNoCooldown.enabled'), 'bypass state must be visible in status');

@@ -116,7 +116,7 @@ export function initialize(){
   const companionCooldown={enabled:true,scale:0.05,lastAt:Object.create(null)};
   // Experiment: drop only the Thần Thú client cooldown gate. Animation gate,
   // the 20/s Thần Thú lane and the global budget still limit actual sends.
-  const thanThuNoCooldown={enabled:true};
+  const thanThuNoCooldown={enabled:false};
   // A native Maximum-call-stack error used to stop companion casts forever.
   // Pause briefly, then re-arm at a reduced burst so one long-tab wake cannot
   // permanently disarm the skill block. No cooldown/server gate is relaxed.
@@ -125,14 +125,14 @@ export function initialize(){
   // by default: call apply()/reset() only when explicitly requested.
   const SKILL_PACKAGE=Object.freeze({
     name:'KVPV_FINAL_SKILL_PACKAGE',
-    version:'2026-11-25.05',
+    version:'2026-11-25.06',
     companions:Object.freeze({pet:true,fuwa:true,ride:true,than_thu:true,mansion:true}),
     tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:12}),
     rate:Object.freeze({maxPerSec:80,minGapMs:0,petMaxPerSec:80,petMinGapMs:0,fuwaMaxPerSec:80,fuwaMinGapMs:0,rideMaxPerSec:80,rideMinGapMs:0,thanThuMaxPerSec:20,thanThuMinGapMs:20}),
     approach:Object.freeze({enabled:true,distance:240,castDistance:90,stopDistance:30,minGapMs:700}),
     focus:Object.freeze({petBasic:8012,petBasicCooldownMs:0,phucOaBasicCooldownMs:0,phucOaSkill5614:false}),
     cooldown:Object.freeze({enabled:true,scale:0.05}),
-    thanThuNoCooldown:true,
+    thanThuNoCooldown:false,
     farSupport:true,
     tuyetHoc:Object.freeze({priority:true,paceMs:1,visualSpeed:1,basicVisualSpeed:1}),
     holyRelicSkills:HOLY_RELIC_SKILLS
