@@ -49,9 +49,13 @@ let stillScopes=[...FAR_RING_SCOPES];
 // streak and a wall-clock gap must pass before an active skill is offered.
 // It never edits cooldown or forces a cast; it only withholds TH from pools.
 const th={enabled:true,minGapMs:3000,basicStreak:8,lastThAt:0,basicSinceTh:0,thCasts:0,skippedTh:0};
+// The two 30s tower maps cannot wait for the normal 8 basics + 3s gap.
+const thTower={minGapMs:1200,basicStreak:4};
+function thParams(){return NO_ENTRY_ARC_SCOPES.includes(window.KVPV_FAR_SCOPE?.status?.()?.kind)&&th.enabled?thTower:th;}
 function thAllow(now=Date.now()){
   if(!th.enabled)return true;
-  return now-th.lastThAt>=th.minGapMs&&th.basicSinceTh>=th.basicStreak;
+  const p=thParams();
+  return now-th.lastThAt>=p.minGapMs&&th.basicSinceTh>=p.basicStreak;
 }
 function thRecord(id,now=Date.now()){
   const active=window.KVPV_SKILL_CATALOG?.isActive?.(id)===true;
@@ -69,10 +73,21 @@ function thConfigure(config={}){
   if(config.enabled!==undefined)th.enabled=config.enabled;
   if(config.minGapMs!==undefined)th.minGapMs=config.minGapMs;
   if(config.basicStreak!==undefined)th.basicStreak=config.basicStreak;
+  if(config.tower!==undefined){
+    if(!config.tower||typeof config.tower!=='object'||Array.isArray(config.tower))throw Error('TH tower config must be an object');
+    for(const [key,min,max] of [['minGapMs',0,600000],['basicStreak',1,200]]){
+      if(config.tower[key]===undefined)continue;
+      const value=Number(config.tower[key]);
+      if(!Number.isSafeInteger(value)||value<min||value>max)throw Error('TH tower.'+key+' must be an integer '+min+'..'+max);
+      thTower[key]=value;
+    }
+  }
   return thStatus();
 }
 function thStatus(){
-  return {enabled:th.enabled,minGapMs:th.minGapMs,basicStreak:th.basicStreak,
+  const p=thParams();
+  return {enabled:th.enabled,minGapMs:p.minGapMs,basicStreak:p.basicStreak,
+    baseMinGapMs:th.minGapMs,baseBasicStreak:th.basicStreak,tower:{...thTower},
     basicSinceTh:th.basicSinceTh,lastThAt:th.lastThAt,thCasts:th.thCasts,skippedTh:th.skippedTh,
     allowed:thAllow(),note:'Both minimum basics since last TH and wall-clock gap must pass; native readiness still required.'};
 }

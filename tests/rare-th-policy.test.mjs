@@ -46,6 +46,24 @@ test('rare-TH policy needs both a basic streak and a wall-clock gap', () => {
   }
 });
 
+test('tower maps open Tuyệt Học faster without changing the base policy', () => {
+  const w = installGlobals();
+  w.KVPV_FAR_SCOPE = { status: () => ({ kind: 'LINH_LUNG' }) };
+  initPacing();
+  const policy = w.KVPV_TH_POLICY;
+  const status = policy.status();
+  assert.equal(status.minGapMs, 1200);
+  assert.equal(status.basicStreak, 4);
+  assert.equal(status.baseMinGapMs, 3000, 'other maps must keep the 3s gap');
+  assert.equal(status.baseBasicStreak, 8, 'other maps must keep the 8-basic streak');
+  assert.deepEqual(status.tower, { minGapMs: 1200, basicStreak: 4 });
+  const tuned = policy.configure({ tower: { minGapMs: 1000, basicStreak: 3 } });
+  assert.equal(tuned.minGapMs, 1000);
+  assert.equal(tuned.basicStreak, 3);
+  w.KVPV_FAR_SCOPE = { status: () => ({ kind: 'OUTSIDE' }) };
+  assert.equal(policy.status().minGapMs, 3000);
+});
+
 test('policy is configurable and can be turned off for the old behaviour', () => {
   const w = installGlobals();
   initPacing();
