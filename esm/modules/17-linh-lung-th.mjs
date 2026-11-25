@@ -108,7 +108,7 @@ return {enabled,manualStopped,scope:__getKVPV0()?.status?.(),tower:__getKVPV1()?
         __getKVPV4().setBasicAnimationSpeed?.(1);
         __getKVPV4().setScanInterval?.(1);
         
-        __getKVPV4().setInterleaved?.(true, 310);
+        __getKVPV4().setInterleaved?.(true, 295);
         __getKVPV4().setBurst?.(false);
         try{W.KVPV_COMBO_POLICY?.configure?.({burst:{enabled:false}});}catch(_){}
   }

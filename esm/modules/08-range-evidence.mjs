@@ -757,10 +757,11 @@ export function initialize(){
   // again (idempotent); tqFive.active() still gates the five-basics profile to
   // the three tower scopes, so other maps keep their native range/owner gates.
   const CFG={min:300,max:310,goal:302,tolerance:5,scanMs:1,basicOnly:false,basicAnimationSpeed:99,tqBasicVisualSpeed:1,tqTuyetHocVisualSpeed:99,clientPaceMs:null,afterTHWaitMs:0,moveWaitMs:150,castTtlMs:3500,minCastConfirmations:2,paceMs:75,tqThPaceMs:1};
-  // Thiên Quan stands anywhere in the 300..310 band. The generic 5-unit
-  // tolerance is too narrow for the whole band and used to leave the player
-  // waiting for a ring recovery while already inside the intended band.
-  const TQ_STAND_TOLERANCE=10;
+  // All three far-ring scopes stand in the 290..300 band with a 295 goal.
+  // The generic 5-unit tolerance is too narrow for the whole band and used to
+  // leave the player waiting for a ring recovery while already inside it.
+  const FAR_RING_GOAL=295,FAR_RING_MIN=290,FAR_RING_MAX=300;
+  const TQ_STAND_TOLERANCE=5;
   const askGap=()=>{const n=Number(W.KVPV_ASK_GAP_MS??8);return Number.isFinite(n)&&n>=1&&n<=1000?n:8;};
   // Scanning faster than the shared ask gate only burns wakeups: the sweep
   // cannot ask again before askGap() anyway. Keep the configured scanMs as a
@@ -782,7 +783,6 @@ export function initialize(){
   // These three Bosses must always be fought from the far ring. The floor is
   // applied to the cast distance itself (not just to the walk target) so
   // atPosition()/castReady() keep agreeing with where the orbit stands.
-  const FAR_RING_GOAL=310;
   const farRingBoss=__captureESMFunction((__esmLocal396=(()=>FAR_RING_SCOPES.includes(String(__getKVPV4()?.status?.()?.kind??'')))),"farRingBoss");
   const farRingGoal=__captureESMFunction((__esmLocal397=(()=>{
     const lo=CFG.min+4,hi=Math.max(lo,CFG.max-2);
@@ -791,7 +791,7 @@ export function initialize(){
 
   for(const key of ['goal','min','max','basicOnly']){let base=CFG[key];Object.defineProperty(CFG,key,{enumerable:true,configurable:true,get(){
 __esmLocal37=__captureESMMethod(this,"get","init");
-if(tqDistanceOnly()){if(key==='goal')return 310;if(key==='min')return 300;if(key==='max')return 320;}const fixed=tqConfiguredGoal();if(fixed!==null&&key!=='basicOnly'){if(key==='goal')return fixed;if(key==='max')return fixed+10;return fixed===300?295:fixed>300?300:280;}const p=scopedCombat();if(!p)return base;if(key==='basicOnly')return p.mode==='basic8001';if(key==='goal')return p.distance;if(key==='max')return p.distance+10;return p.distance===300?295:p.distance>300?300:280;},set(value){
+const fixed=tqConfiguredGoal();if(fixed!==null&&key!=='basicOnly'){if(key==='goal')return fixed;if(key==='max')return fixed+10;return fixed===300?295:fixed>300?300:280;}if(farRingBoss()&&key!=='basicOnly'){if(key==='goal')return FAR_RING_GOAL;if(key==='min')return FAR_RING_MIN;if(key==='max')return FAR_RING_MAX;}if(tqDistanceOnly()){if(key==='goal')return FAR_RING_GOAL;if(key==='min')return FAR_RING_MIN;if(key==='max')return FAR_RING_MAX;}const p=scopedCombat();if(!p)return base;if(key==='basicOnly')return p.mode==='basic8001';if(key==='goal')return p.distance;if(key==='max')return p.distance+10;return p.distance===300?295:p.distance>300?300:280;},set(value){
 __esmLocal38=__captureESMMethod(this,"set","init");
 base=value;}});}
 
@@ -1480,22 +1480,23 @@ __esmLocal175=tqActiveExtraIds;
   function gapMover(role){const key=W._d?._Yct?._zet;return key?role?.getComponent?.(key):null;}
   function gapDistance(){const a=gapPoint(gapRetreat.role),b=gapPoint(gapRetreat.target);return a&&b?Math.hypot(a.x-b.x,a.y-b.y):NaN;}
   function gapSkill(role,skillId){const selector=gapSelector(role),n=Number(skillId);return n>0&&(JUMP_SKILL_SET.has(n)||n===Number(selector?._Let?.[0])||n===Number(selector?._ket?.[0]));}
+  function farRetreatGoal(){return farRingBoss()?farRingGoal():310;}
   function moveTo310(){
     const a=gapPoint(gapRetreat.role),b=gapPoint(gapRetreat.target),d=gapDistance();
     if(!a||!b||d<1)return false;
     const now=Date.now();if(now-gapRetreat.lastMove<200)return true;
     const mover=gapMover(gapRetreat.role);if(typeof mover?.moveTo!=='function')return false;
-    const x=b.x+(a.x-b.x)*310/d,y=b.y+(a.y-b.y)*310/d;
+    const goal=farRetreatGoal(),x=b.x+(a.x-b.x)*goal/d,y=b.y+(a.y-b.y)*goal/d;
     if(!Number.isFinite(x)||!Number.isFinite(y))return false;
     mover.moveTo(x,y);gapRetreat.lastMove=now;return true;
   }
   function gapHolding(){
     if(!gapRetreat.until||Date.now()>gapRetreat.until){gapRetreat.until=0;return false;}
-    const d=gapDistance();
-    if(W.KVPV_MOVE_ATTACK?.allow?.(d,310)===true){gapRetreat.until=0;W.KVPV_MOVE_ATTACK?.hold?.();return false;}
-    if(Number.isFinite(d)&&d<300)gapRetreat.sawClose=true;
+    const d=gapDistance(),goal=farRetreatGoal(),close=farRingBoss()?FAR_RING_MIN:300;
+    if(W.KVPV_MOVE_ATTACK?.allow?.(d,goal)===true){gapRetreat.until=0;W.KVPV_MOVE_ATTACK?.hold?.();return false;}
+    if(Number.isFinite(d)&&d<close)gapRetreat.sawClose=true;
     if(Date.now()-gapRetreat.armed<400)return true;
-    if(Number.isFinite(d)&&Math.abs(d-310)<=8&&(gapRetreat.sawClose||Date.now()-gapRetreat.armed>700)){gapRetreat.until=0;return false;}
+    if(Number.isFinite(d)&&Math.abs(d-goal)<=8&&(gapRetreat.sawClose||Date.now()-gapRetreat.armed>700)){gapRetreat.until=0;return false;}
     moveTo310();return true;
   }
   function gapSkillRetreat(role,target,skillId){
@@ -2319,7 +2320,8 @@ __esmLocal203=tqNativeReadyRepeat;
   
 
   function targetDistance(){
-    if(tqDistanceOnly())return 310;
+    if(farRingBoss())return farRingGoal();
+    if(tqDistanceOnly())return FAR_RING_GOAL;
     // floor goes on the cast distance itself so atPosition() and the orbit agree.
     if(farRingBoss())return farRingGoal();
     if(tqFive?.active())return CFG.goal;
@@ -3654,9 +3656,9 @@ __esmLocal319=report;
 
   
 
-  function setDistance(value){const d=tqDistanceOnly()?310:Number(value);if(!Number.isFinite(d)||d<=280||d>600)throw Error('Distance must be in (280,600]');
+  function setDistance(value){const far=farRingBoss(),d=far?FAR_RING_GOAL:Number(value);if(!Number.isFinite(d)||d<=280||d>600)throw Error('Distance must be in (280,600]');
 
-    __getKVPV7()?.setTrialRange?.(d+10);CFG.goal=d;CFG.min=d===300?295:d>300?300:280;CFG.max=d+10;
+    __getKVPV7()?.setTrialRange?.(far?FAR_RING_MAX:d+10);CFG.goal=d;CFG.min=far?FAR_RING_MIN:d===300?295:d>300?300:280;CFG.max=far?FAR_RING_MAX:d+10;
 
     ST.lastMove=-Infinity;ST.moveGoal=null;ST.positioning=true;if(ST.running)tick();return status(false);}
 __esmLocal325=setDistance;

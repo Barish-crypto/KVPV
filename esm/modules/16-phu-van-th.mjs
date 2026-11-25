@@ -30,7 +30,7 @@ export function initialize(){
     __getKVPV2().setBasicAnimationSpeed?.(1);
     __getKVPV2().setScanInterval?.(1);
     
-    __getKVPV2().setInterleaved?.(true, 310);
+    __getKVPV2().setInterleaved?.(true, 295);
     __getKVPV2().setBurst?.(false);
     W.KVPV_COMBO_POLICY?.configure?.({burst:{enabled:false}});
   }

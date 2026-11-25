@@ -214,6 +214,30 @@ __esmLocal7=valid;
 __esmLocal10=receive;
 
 
+ // Second safety net: the saved profile still says "on" after KVPV_MODE
+ // stopped itself, so the same-API shortcut in tick() would never call start()
+ // again. Only an owned far-ring scope and an internal STOP reason qualify;
+ // a manual stop must stay stopped.
+ const FAR_RING_KINDS=['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'];
+ const RESTART_STOP=/^(?:yield_to_scheduled_event_|Actor\/session changed|Đổi phạm vi\/map\/tầng|Chết: chờ hồi sinh)/;
+ const lastModeRestartAt=new Map();
+ function modeNeedsRestart(file,api){
+  if(file!=='11-auto-tianquan.js'||typeof api?.start!=='function')return false;
+  const mode=W.KVPV_MODE?.status?.(false);
+  if(!mode||String(mode.mode??'OFF')!=='OFF'||mode.pendingTianQuanMode||mode.autoMaintain||mode.actorValid===false)return false;
+  const scope=W.KVPV_FAR_SCOPE?.status?.();
+  if(!FAR_RING_KINDS.includes(String(scope?.kind??''))||scope?.inside!==true)return false;
+  const history=Array.isArray(mode.history)?mode.history:[];
+  const last=[...history].reverse().find(entry=>entry?.event==='STOP');
+  if(!RESTART_STOP.test(String(last?.detail??'')))return false;
+  if(W.KVPV_EVENT_PRIORITY?.hold?.())return false;
+  if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return false;
+  const now=Date.now(),at=lastModeRestartAt.get(file)||0;
+  if(now-at<2000)return false;
+  lastModeRestartAt.set(file,now);
+  return true;
+ }
+
  function tick(){let operation='profile update';try{
 
   if(String(W._Ba?._rJ?._O$?.ins?.actorId??'')!==actor||W.__KVPV_UNIVERSAL_HALTED)return;
@@ -265,7 +289,14 @@ __esmLocal10=receive;
     installRetryAt.delete(file);
    }
    if(apis.some(api=>!api||typeof api.stop!=='function')){installRetryAt.set(file,Date.now()+5000);pendingModules.push(file);continue;}
-   if(Array.isArray(previous)&&previous.length===apis.length&&previous.every((api,index)=>api===apis[index])&&states.get(file)===on)continue;
+   if(Array.isArray(previous)&&previous.length===apis.length&&previous.every((api,index)=>api===apis[index])&&states.get(file)===on){
+    if(on&&modeNeedsRestart(file,apis[0])){
+     operation='restart '+file;
+     try{apis[0].start();}
+     catch(e){startErrors.push({file,module:names[0],error:String(e?.message??e)});}
+    }
+    continue;
+   }
    {
     const install=W.__KVPV_CONTROL_INSTALLERS?.[file];
     if(!installed){

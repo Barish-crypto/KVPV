@@ -135,12 +135,16 @@ const MA_SELF_LEASE_BAND=40;
 const MA_PVP_KEYS=Object.freeze(['KVPV_PVP_LUOFENG','KVPV_TULA_PVP','KVPV_TIENMA_PVP','KVPV_TRANH_BA_TU_PHUONG']);
 // stand nearer than the far ring, no matter which controller holds the lease or
 // what the spatial map would prefer.
-const FAR_RING_MIN=310;
-const FAR_RING_SLACK=8;
-// Thiên Quan may stand anywhere inside 300..310. Both controllers must agree
-// on this band; a narrower local gate left the orbit waiting forever while the
-// range controller considered the same position already acceptable.
-const TQ_STAND_TOLERANCE=10;
+// Far-ring standoff: 290..300 with a 295 goal on all three tower scopes.
+// Map-ordinary 310 movement is untouched; only these scopes use this band.
+const FAR_RING_GOAL=295;
+const FAR_RING_MIN=290;
+const FAR_RING_MAX=300;
+const FAR_RING_SLACK=3;
+// Both controllers must agree on the band; a narrower local gate left the
+// orbit waiting forever while the range controller considered the position
+// already acceptable.
+const TQ_STAND_TOLERANCE=5;
 // Scopes that want a stationary fight. All three far-ring Bosses belong here:
 // 310 is already the outer edge of the cast band, so circling cannot buy any
 // more damage, while every step costs a real risk. Walking the ring is a chord,
@@ -171,7 +175,7 @@ function maOwner(ok,goal){
   if(orbit.owner&&Number.isFinite(g)&&g>0&&g<=2000){
     const far=maFarScope();
     orbit.farScope=far;
-    ma.goal=far?Math.max(g,FAR_RING_MIN):g;
+    ma.goal=far?FAR_RING_GOAL:g;
   }
   return maStatus();
 }
@@ -180,6 +184,7 @@ function maAllow(distance,goal=ma.goal){
   const d=Number(distance),g=Number(goal),tol=Number(ma.tolerance);
   if(!(Number.isFinite(d)&&Number.isFinite(g)&&d>0&&Math.abs(d-g)<=tol))return false;
   if(maFarScope()&&d<FAR_RING_MIN-FAR_RING_SLACK)return false;
+
   return true;
 }
 // PvP arenas keep their own footwork (dodge, chase, weak-player targeting).
@@ -444,11 +449,11 @@ function orbitTickUnsafe(){
   // stationary scopes: the range keeper yields whenever the orbit timer is
   // alive, so if the Boss drags us inside the cast band nobody else backs off
   // and the standing combat stalls forever.
-  if(far&&Math.abs(distance-FAR_RING_MIN)>FAR_RING_SLACK){
+  if(far&&(distance<FAR_RING_MIN-FAR_RING_SLACK||distance>FAR_RING_MAX+FAR_RING_SLACK)){
     if(now-orbit.lastAt<ma.intervalMs)return maStatus();
     spots.holding=false;
     const angle=Math.atan2(ctx.a.y-ctx.b.y,ctx.a.x-ctx.b.x);
-    const bx=ctx.b.x+Math.cos(angle)*FAR_RING_MIN,by=ctx.b.y+Math.sin(angle)*FAR_RING_MIN;
+    const bx=ctx.b.x+Math.cos(angle)*FAR_RING_GOAL,by=ctx.b.y+Math.sin(angle)*FAR_RING_GOAL;
     if(Number.isFinite(bx)&&Number.isFinite(by)){
       try{
         orbit.owning=true;

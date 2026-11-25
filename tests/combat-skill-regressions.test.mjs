@@ -566,24 +566,33 @@ test('Ma Than never unregisters KVPV_MATHAN_RAGE, not even on stop or handoff', 
   }
 });
 
-test('Thien Quan re-arms after a scheduled-event yield, not after a manual stop', () => {
+test('far-ring caster re-arms after internal mode stops, not after manual stops', () => {
   const keys = ['window', 'KVPV_TQ_AUTO_CONTROL', 'KVPV_TQ_POSITION_ONLY', 'KVPV_TQ_SINGLE_STRONGEST_TH',
     'KVPV_MODE', 'KVPV_TH300', 'KVPV_V1', 'KVPV_FAR_SCOPE', 'KVPV_EVENT_PRIORITY'];
   const previous = new Map(keys.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  const realNow = Date.now;
+  let timeOffset = 0;
+  Date.now = () => realNow() + timeOffset;
   let timerFn = null;
   let armCalls = 0;
   let hold = null;
   let stopDetail = '';
+  let scopeState = { kind: 'THIEN' + '_QUAN', inside: true };
+  let modeState = { mode: 'OFF', actorValid: true, pendingTianQuanMode: null, autoMaintain: false,
+    history: [{ event: 'STOP', detail: 'yield_to_scheduled_event_hong_hoang' }] };
   const th300 = {
     setTianQuanFiveBasics: () => ({ available: true }),
     setTianQuanMpackExtras() {}, setTianQuanTuyetHoc() {}, setBasicAnimationSpeed() {},
     setScanInterval() {}, setInterleaved() {}, setBurst() {}
   };
   const mode = {
-    armTianQuan() { armCalls++; },
-    stop(reason) { stopDetail = String(reason); return { mode: 'OFF' }; },
-    status: () => ({ mode: 'OFF', pendingTianQuanMode: null, autoMaintain: false,
-      history: [{ event: 'STOP', detail: 'yield_to_scheduled_event_hong_hoang' }] })
+    armTianQuan() { armCalls++; modeState = { ...modeState, mode: 'BOSS_TH300_SCAN', history: [] }; },
+    stop(reason) {
+      stopDetail = String(reason);
+      modeState = { ...modeState, mode: 'OFF', history: [{ event: 'STOP', detail: stopDetail }] };
+      return { mode: 'OFF' };
+    },
+    status: () => modeState
   };
   const w = {
     __KVPV_OWN_ACTOR_ID: '123456',
@@ -591,9 +600,15 @@ test('Thien Quan re-arms after a scheduled-event yield, not after a manual stop'
     _Ba: { _rJ: { _O$: { ins: { actorId: '123456', isDead: false } } } },
     clearInterval() {},
     KVPV_TH300: th300,
-    KVPV_FAR_SCOPE: { status: () => ({ kind: 'THIEN' + '_QUAN', inside: true }) },
+    KVPV_FAR_SCOPE: { status: () => scopeState },
     KVPV_EVENT_PRIORITY: { hold: () => hold },
     KVPV_V1: { timers: { setInterval: (fn) => { timerFn = fn; return {}; } }, diagnostics: { record() {} } }
+  };
+  const stop = (detail, scope = { kind: 'THIEN' + '_QUAN', inside: true }) => {
+    scopeState = scope;
+    modeState = { ...modeState, mode: 'OFF', actorValid: true, pendingTianQuanMode: null,
+      autoMaintain: false, history: [{ event: 'STOP', detail }] };
+    timeOffset += 3000;
   };
   Object.defineProperties(globalThis, {
     window: { configurable: true, writable: true, value: w },
@@ -613,6 +628,7 @@ test('Thien Quan re-arms after a scheduled-event yield, not after a manual stop'
     assert.equal(w.KVPV_TQ_POSITION_ONLY.enabled, true);
 
     hold = { key: 'hong_hoang', requiresManualEntry: true };
+    stop('yield_to_scheduled_event_hong_hoang');
     timerFn();
     assert.equal(armCalls, 1, 'an active event hold must keep the caster disarmed');
     hold = null;
@@ -624,10 +640,35 @@ test('Thien Quan re-arms after a scheduled-event yield, not after a manual stop'
     timerFn();
     assert.equal(armCalls, 2, 'an explicit desktop-control stop must stay stopped');
 
+    control.start();
+    assert.equal(armCalls, 3);
+    stop('Actor/session changed');
+    timerFn();
+    assert.equal(armCalls, 4, 'a session change after relogin must re-arm the watcher');
+
+    stop('Đổi phạm vi/map/tầng', { kind: 'LINH' + '_LUNG', inside: true });
+    timerFn();
+    assert.equal(armCalls, 5, 'Linh Lung tower must re-arm after a floor change');
+
+    stop('Chết: chờ hồi sinh, giữ chế độ tự động', { kind: 'PHU' + '_VAN', inside: true });
+    timerFn();
+    assert.equal(armCalls, 6, 'Phu Van tower must re-arm after the death hold');
+
+    stop('Người dùng dừng combat mode');
+    timerFn();
+    assert.equal(armCalls, 6, 'a manual KVPV_MODE.stop() must stay stopped');
+
+    stop('yield_to_scheduled_event_hong_hoang', { kind: 'OUTSIDE', inside: false });
+    timerFn();
+    assert.equal(armCalls, 6, 'no re-arm outside a far-ring scope');
+
     const source = fs.readFileSync(new URL('../esm/modules/11-auto-tianquan.mjs', import.meta.url), 'utf8');
     assert.match(source, /yield_to_scheduled_event_/);
+    assert.ok(source.includes('Actor\\/session changed'));
+    assert.match(source, /REARM_SCOPES/);
     assert.match(source, /KVPV_EVENT_PRIORITY\?\.hold\?\.\(\)/);
   } finally {
+    Date.now = realNow;
     for (const [key, descriptor] of previous) {
       if (descriptor) Object.defineProperty(globalThis, key, descriptor);
       else delete globalThis[key];

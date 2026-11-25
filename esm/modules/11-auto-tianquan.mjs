@@ -1,7 +1,7 @@
 /* ===== KVPV SRC =====
  * Tự đưa nhân vật vào thế đánh Thiên Quan.
- * Cấu hình skill gom về kiểu Phù Văn: scan 1 ms, animation basic 99, interleaved 310, burst tắt.
- * Vẫn giữ cổng desktop control và KVPV_TQ_POSITION_ONLY: đứng 310, heal=false.
+ * Cấu hình skill gom về kiểu Phù Văn: scan 1 ms, animation basic 99, interleaved 295, burst tắt.
+ * Vẫn giữ cổng desktop control và KVPV_TQ_POSITION_ONLY: đứng 295, heal=false.
  * Bộ theo dõi map quyết định lúc thật sự start. Không tự bịa đường vào ải.
  */
 import {getKVPV_MODE as __getKVPV2,getKVPV_TH300 as __getKVPV3,getKVPV_V1 as __getKVPV9} from '../api.mjs';
@@ -18,13 +18,13 @@ export function initialize(){
 (__captureESMFunction((__esmLocal0=(() => {
   const W=window;
   W.KVPV_TQ_SINGLE_STRONGEST_TH=false;
-  W.KVPV_TQ_POSITION_ONLY=Object.freeze({enabled:false,distance:310,heal:false});
+  W.KVPV_TQ_POSITION_ONLY=Object.freeze({enabled:false,distance:295,heal:false});
   const STAGE_KIND='THIEN'+'_QUAN';
   let requested=false;
   const control=Object.freeze({
     start(){
       requested=true;
-      W.KVPV_TQ_POSITION_ONLY=Object.freeze({enabled:true,distance:310,heal:false});
+      W.KVPV_TQ_POSITION_ONLY=Object.freeze({enabled:true,distance:295,heal:false});
       try{
       const th=__getKVPV3();
       const profile=th?.setTianQuanFiveBasics?.(true,0);
@@ -43,39 +43,61 @@ export function initialize(){
       th?.setTianQuanBasicVisualSpeed?.(1);
       th?.setBasicAnimationSpeed?.(1);
       th?.setScanInterval?.(1);
-      th?.setInterleaved?.(true,310);
+      th?.setInterleaved?.(true,295);
       th?.setBurst?.(false);
         __getKVPV2().armTianQuan();
       }catch(e){__getKVPV9()?.diagnostics?.record?.(e);console?.warn?.('[KVPV V1] Auto Thiên Quan:',String(e));throw e;}
     },
     stop(){
       requested=false;
-      W.KVPV_TQ_POSITION_ONLY=Object.freeze({enabled:false,distance:310,heal:false});
+      W.KVPV_TQ_POSITION_ONLY=Object.freeze({enabled:false,distance:295,heal:false});
       const mode=__getKVPV2();
       if(typeof mode?.stop!=='function')throw Error('KVPV_MODE.stop is unavailable');
       return mode.stop('desktop_control_disabled');
     }
   });
-  // A scheduled event calls KVPV_MODE.stop(), which clears the map watcher and
-  // leaves the ring idle forever after the event ends. Re-arm only that case:
-  // manual stops and desktop-control disable must stay disabled.
-  function rearmAfterEventYield(){
+  // KVPV_MODE.stop() clears the 250 ms map watcher (scopedMode + mapTimer).
+  // syncMap() calls it on a session/actor change, a map/floor change, death and
+  // scheduled-event yields. The desktop profile still marks this module as ON,
+  // so nothing else calls start() again and all three far rings stay idle.
+  // Re-arm those internal stops; an explicit user/control stop must stay off.
+  const REARM_SCOPES=Object.freeze([STAGE_KIND,'LINH'+'_LUNG','PHU'+'_VAN']);
+  const REARM_STOP=[
+    /^yield_to_scheduled_event_/,
+    /^Actor\/session changed$/,
+    /^Đổi phạm vi\/map\/tầng$/,
+    /^Chết: chờ hồi sinh/
+  ];
+  const MANUAL_STOP=/^(?:desktop_control_disabled|Người dùng dừng combat mode|Tru Tien:)/;
+  const REARM_COOLDOWN_MS=2000;
+  let lastRearmAt=0;
+  function internalStop(detail){
+    const text=String(detail??'');
+    if(MANUAL_STOP.test(text))return false;
+    return REARM_STOP.some(pattern=>pattern.test(text));
+  }
+  function rearmAfterInternalStop(){
     try{
       if(!requested||W.__KVPV_UNIVERSAL_HALTED)return;
+      if(Date.now()-lastRearmAt<REARM_COOLDOWN_MS)return;
       const scope=W.KVPV_FAR_SCOPE?.status?.();
-      if(scope?.kind!==STAGE_KIND||scope?.inside!==true)return;
+      if(!REARM_SCOPES.includes(String(scope?.kind??''))||scope?.inside!==true)return;
+      const actor=String(W._Ba?._rJ?._O$?.ins?.actorId??'');
+      if(!actor||actor!==String(W.__KVPV_OWN_ACTOR_ID??''))return;
       if(W._Ba?._rJ?._O$?.ins?.isDead===true||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return;
       const mode=__getKVPV2()?.status?.(false);
       if(!mode||String(mode.mode??'OFF')!=='OFF'||mode.pendingTianQuanMode||mode.autoMaintain)return;
+      if(mode.actorValid===false)return;
       const history=Array.isArray(mode.history)?mode.history:[];
       const lastStop=[...history].reverse().find(entry=>entry?.event==='STOP');
-      if(!/^yield_to_scheduled_event_/.test(String(lastStop?.detail??'')))return;
+      if(!internalStop(lastStop?.detail))return;
       if(W.KVPV_EVENT_PRIORITY?.hold?.())return;
+      lastRearmAt=Date.now();
       control.start();
     }catch(e){__getKVPV9()?.diagnostics?.record?.(e);}
   }
   const schedule=W.KVPV_V1?.timers?.setInterval??W.setInterval;
-  if(typeof schedule==='function')schedule(rearmAfterEventYield,1000);
+  if(typeof schedule==='function')schedule(rearmAfterInternalStop,1000);
   W.KVPV_TQ_AUTO_CONTROL=control;
 })),""))();
 

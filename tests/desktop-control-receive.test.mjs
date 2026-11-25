@@ -178,3 +178,47 @@ test('the shipped receive() cannot leak an exception to the caller', async () =>
   assert.match(source, /reason='receive_error';error='Hồ sơ điều khiển lỗi khi áp: '/);
   assert.match(source, /catch\(e\)\{\s*reason='receive_error'/);
 });
+
+test('a selected far-ring module restarts after KVPV_MODE stops itself', async () => {
+  const FILE = '11-auto-tianquan.js';
+  const API = 'KVPV_TQ_AUTO_CONTROL';
+  let starts = 0;
+  let modeState = { mode: 'OFF', actorValid: true, history: [] };
+  let scope = { kind: 'THIEN' + '_QUAN', inside: true };
+  const control = {
+    start() { starts++; modeState = { mode: 'BOSS_TH300_SCAN', actorValid: true, history: [] }; },
+    stop() { modeState = { ...modeState, mode: 'OFF' }; }
+  };
+  const win = makeWindow({ schema: { [FILE]: API }, installers: { [FILE]: () => {} }, loaded: [FILE] });
+  win.KVPV_TQ_AUTO_CONTROL = control;
+  win.KVPV_MODE = { status: () => modeState };
+  win.KVPV_FAR_SCOPE = { status: () => scope };
+  win.KVPV_EVENT_PRIORITY = { hold: () => null };
+  globalThis.window = win;
+  const mod = await import(pathToFileURL(modulePath).href);
+  mod.initialize();
+  const api = win.KVPV_DESKTOP_CONTROL;
+  assert.equal(api.receive([{ actor: ACTOR, revision: REVISION, modules: { [FILE]: true } }]), true);
+  assert.equal(starts, 1, 'profile apply must start the module once');
+
+  const internalStop = detail => {
+    modeState = { mode: 'OFF', actorValid: true, pendingTianQuanMode: null,
+      autoMaintain: false, history: [{ event: 'STOP', detail }] };
+  };
+  internalStop('Người dùng dừng combat mode');
+  api.sync();
+  assert.equal(starts, 1, 'a manual KVPV_MODE.stop() must stay stopped');
+
+  internalStop('Actor/session changed');
+  api.sync();
+  assert.equal(starts, 2, 'a relogin session change must restart the caster');
+
+  scope = { kind: 'PHU' + '_VAN', inside: true };
+  internalStop('Đổi phạm vi/map/tầng');
+  api.sync();
+  assert.equal(starts, 2, 'the restart guard must suppress a duplicate call');
+
+  const fs = await import('node:fs');
+  const source = fs.readFileSync(modulePath, 'utf8');
+  assert.match(source, /modeNeedsRestart\(file,apis\[0\]\)/);
+});
