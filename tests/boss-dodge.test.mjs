@@ -54,6 +54,13 @@ test('forecast only appears inside the lead window and before the learned impact
   assert.equal(soon.etaMs, 200);
   assert.equal(soon.source, 'boss-dodge-cast');
   assert.equal(soon.marker, 90050000);
+  // startTqDodge()/v129RecordDodge()/TQ117.begin() read the legacy `at`/`eta`
+  // field names, not `impactAt`/`etaMs`. The alias must be exact and finite.
+  assert.equal(soon.at, soon.impactAt);
+  assert.equal(soon.eta, soon.etaMs);
+  assert.ok(Number.isFinite(soon.at), 'fore.at must be finite for impactAt/returnsAfter');
+  assert.ok(Number.isFinite(soon.eta), 'fore.eta must be finite for the dodge log');
+  assert.ok(Number.isFinite(soon.at + 400), 'returnsAfter must not become NaN');
   assert.ok(bossDodgeForecast(casts, learned, 1700), 'still inside stale window after impact');
   assert.equal(bossDodgeForecast(casts, learned, 6000), null, 'stale forecast discarded');
 });

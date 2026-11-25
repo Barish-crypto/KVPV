@@ -98,7 +98,9 @@ export function bossDodgeLearnDelays(casts=[],impacts=[],opts={}){
   return out.sort((a,b)=>b.samples-a.samples||b.confidence-a.confidence);
 }
 /* Pick the soonest imminent impact from a fresh cast using learned delays.
- * Returns {skillId,castAt,impactAt,etaMs,confidence,samples,source} or null. */
+ * Returns {skillId,marker,castAt,impactAt,etaMs,confidence,samples,source} plus
+ * the legacy aliases {at:impactAt,eta:etaMs} consumed by startTqDodge(),
+ * v129RecordDodge() and KVPV_TQ117.begin(), or null. */
 export function bossDodgeForecast(casts=[],learned=[],now=0,opts={}){
   const cfg={...BOSS_DODGE_DEFAULTS,...(opts||{})};
   const byId=new Map();
@@ -111,9 +113,14 @@ export function bossDodgeForecast(casts=[],learned=[],now=0,opts={}){
     if(!m)continue;
     const impactAt=at+m.medianMs,etaMs=impactAt-Number(now||0);
     if(etaMs<-cfg.staleMs||etaMs>cfg.leadMs)continue;
-    if(!best||etaMs<best.etaMs||(etaMs===best.etaMs&&m.confidence>best.confidence))
-      best={skillId:id,marker:id*10000,castAt:at,impactAt,etaMs:Math.round(etaMs),
+    if(!best||etaMs<best.etaMs||(etaMs===best.etaMs&&m.confidence>best.confidence)){
+      const roundedEta=Math.round(etaMs);
+      // `at`/`eta` are aliases required by the existing V12 dodge lifecycle:
+      // startTqDodge reads fore.at / fore.eta, v129RecordDodge reads fore.at.
+      best={skillId:id,marker:id*10000,castAt:at,impactAt,etaMs:roundedEta,
+        at:impactAt,eta:roundedEta,
         confidence:m.confidence,samples:m.samples,source:'boss-dodge-cast'};
+    }
   }
   return best;
 }
