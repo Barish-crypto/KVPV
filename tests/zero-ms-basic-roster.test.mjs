@@ -85,7 +85,7 @@ test('runtime combo policy exposes the expanded roster', () => {
 
 test('all canonical rosters use the verified player basic set', () => {
   const files = {
-    'esm/modules/00-tq-basic-profile.mjs': '8007,8008,8009',
+    'esm/modules/00-tq-basic-profile.mjs': 'SKILL_CATALOG_BASIC_ORDER',
     'esm/modules/71-kiem-khieu-basic.mjs': '8007,8008,8009',
     'esm/modules/12-basic-outside.mjs': '8007,8008,8009',
     'esm/modules/78-tula-pvp.mjs': '8007,8008,8009',
@@ -98,7 +98,10 @@ test('all canonical rosters use the verified player basic set', () => {
   }
   const source = read('esm/modules/08-range-evidence.mjs');
   assert.match(source, /PLAYER_BASIC_SET\.has\(n\)/, 'Tower basic gate uses verified player IDs');
-  assert.match(source, /const ids=SKILL_CATALOG_DEFAULT_BASIC_ORDER\.slice\(\),p=tqFive\.report\(\)/, 'Tian Quan rotation cannot revert to six IDs');
+  assert.match(source, /const ids=\(towerScope\?SKILL_CATALOG_BASIC_ORDER:SKILL_CATALOG_DEFAULT_BASIC_ORDER\)\.slice\(\),p=tqFive\.report\(\)/, 'tower maps use the full basic catalog while Tian Quan keeps its verified roster');
   assert.doesNotMatch(source, /n<8001\|\|n>8006/, 'old six-ID gate must be gone');
+  const profile = read('esm/modules/00-tq-basic-profile.mjs');
+  assert.match(profile, /const allIds=SKILL_CATALOG_BASIC_ORDER\.slice\(\)/, 'five-basics profile must accept the full catalog');
+  assert.match(profile, /Basic profile requires a catalog basic skill ID/, 'old 8001-8009 error must be gone');
   assert.match(read('esm/data/skill-catalog-api.mjs'), /playerZeroMsBasicIds/);
 });

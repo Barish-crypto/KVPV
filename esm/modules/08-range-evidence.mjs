@@ -18,7 +18,7 @@ import {call_KVPV_TRANSFORM10_status as __callKVPV0} from "./13-transform-skills
 import {call_KVPV_FAR_SCOPE_eligible as __callKVPV1} from "./00-far-scope.mjs";
 import {SKILL_CATALOG_META,SKILL_CATALOG_BASIC_IDS,SKILL_CATALOG_ACTIVE_IDS,
   SKILL_CATALOG_EXCLUDED_IDS,SKILL_CATALOG_ACTIVE_ORDER,
-  SKILL_CATALOG_DEFAULT_BASIC_ORDER,SKILL_CATALOG_PLAYER_ZERO_MS_BASIC_IDS,
+  SKILL_CATALOG_BASIC_ORDER,SKILL_CATALOG_DEFAULT_BASIC_ORDER,SKILL_CATALOG_PLAYER_ZERO_MS_BASIC_IDS,
   SKILL_CATALOG_BOSS_ZERO_MS_BASIC_IDS} from '../data/skill-catalog.generated.mjs';
 import {SKILL_CATALOG_API} from '../data/skill-catalog-api.mjs';
 
@@ -1083,7 +1083,8 @@ __esmLocal93=learnedBasics;
 
 
   function ensureTianQuanRotation(){
-    const ids=SKILL_CATALOG_DEFAULT_BASIC_ORDER.slice(),p=tqFive.report();
+    const towerScope=['LINH'+'_LUNG','PHU'+'_VAN'].includes(__getKVPV4()?.status?.()?.kind);
+    const ids=(towerScope?SKILL_CATALOG_BASIC_ORDER:SKILL_CATALOG_DEFAULT_BASIC_ORDER).slice(),p=tqFive.report();
     // A configured Tuyet Hoc burst owns its selection policy. Do not replace
     // its chosen basic roster or re-enable mixed basic-first rotation per tick.
     if(burst.enabled&&p.enabled&&p.tuyetHocEnabled&&p.waitClientMs===0){
