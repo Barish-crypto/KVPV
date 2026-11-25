@@ -148,10 +148,12 @@ const FAR_RING_SLACK=3;
 const FAR_MELEE_GOAL=240;
 const FAR_MELEE_MIN=220;
 const FAR_MELEE_MAX=260;
-// Both controllers must agree on the band; a narrower local gate left the
-// orbit waiting forever while the range controller considered the position
-// already acceptable.
-const TQ_STAND_TOLERANCE=5;
+// Thiên Quan has one fixed standoff point: 306, never 305/307. The epsilon
+// only absorbs Math.hypot float noise; it is NOT a range tolerance.
+const TQ_GOAL_EPSILON=0.001;
+function tqAtGoal(distance,goal=306){
+  return Number.isFinite(distance)&&Number.isFinite(goal)&&Math.abs(distance-goal)<=TQ_GOAL_EPSILON;
+}
 // Scopes that want a stationary fight. All three far-ring Bosses belong here:
 // 310 is already the outer edge of the cast band, so circling cannot buy any
 // more damage, while every step costs a real risk. Walking the ring is a chord,
@@ -204,6 +206,9 @@ function maOwner(ok,goal){
 function maAllow(distance,goal=ma.goal){
   if(!ma.enabled||!maOwned())return false;
   const d=Number(distance),g=Number(goal),tol=Number(ma.tolerance);
+  // A standing Thiên Quan lease accepts only the fixed 306 point. Other
+  // scopes keep the normal move-attack tolerance band.
+  if(maStandStillScope())return tqAtGoal(d,g);
   if(!(Number.isFinite(d)&&Number.isFinite(g)&&d>0&&Math.abs(d-g)<=tol))return false;
   if(maFarScope()&&d<farMin()-FAR_RING_SLACK)return false;
 
@@ -462,7 +467,7 @@ function orbitTickUnsafe(){
     if(maRingRecovery())return maSkip('still_scope','ring_recovery');
     // Off-ring is the range controller's job: never stop its bounded waypoint
     // and never substitute an orbit or back-arc for it.
-    if(!Number.isFinite(distance)||Math.abs(distance-ma.goal)>TQ_STAND_TOLERANCE)
+    if(!tqAtGoal(distance,ma.goal))
       return maSkip('still_scope','waiting_ring_recovery');
     if(typeof ctx.mover.stop==='function'){try{ctx.mover.stop();}catch(_){}}
     return maSkip('still_scope','standing_still');
@@ -751,7 +756,7 @@ function maStatus(){
     owner:maOwned(),ownerReason:orbit.ownerReason,owning:orbit.owning===true,leaseMs:MA_LEASE_MS,
     selfLease:ma.selfLease===true,selfLeases:orbit.selfLeases,pvpGuard:orbit.pvpGuard||'',
     farScope:maFarScope(),farStandoffEnabled:!farStandoffOff(),farRingMin:farMin(),farRingMax:farMax(),dodge:maDodgePressure(),
-    stillScope:maStillScope(),smartForScope:smartScanEnabled(),stillScopes:[...stillScopes],standStillScope:maStandStillScope(),tqStandStill:ma.tqStandStill===true,tqStandTolerance:TQ_STAND_TOLERANCE,
+    stillScope:maStillScope(),smartForScope:smartScanEnabled(),stillScopes:[...stillScopes],standStillScope:maStandStillScope(),tqStandStill:ma.tqStandStill===true,tqGoalExact:true,tqGoalEpsilon:TQ_GOAL_EPSILON,
     ringRecovery:maRingRecovery(),
     farArcOnEntry:{enabled:farArcOnEntry.enabled,enabledForScope:farArcEntryEnabled(),ms:farArcOnEntry.ms,yieldOnReach:farArcOnEntry.yieldOnReach,reached:farArcOnEntry.reachedKey!=='',active:farArcEntryEnabled()&&farArcOnEntry.ms>0&&farArcOnEntry.key!==''&&Date.now()-farArcOnEntry.at<farArcOnEntry.ms},
     diagnosis:maDiagnosis(),

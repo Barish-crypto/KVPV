@@ -555,7 +555,8 @@ test('Thiên Quan only radial-recovers to the 310 ring, never orbits', () => {
   assert.equal(status.goal, 306, 'Thiên Quan stands at 306 during ring recovery');
   assert.equal(status.standStillScope, true);
   assert.equal(status.tqStandStill, true);
-  assert.equal(status.tqStandTolerance, 5, 'far-ring stand band must be 300..310');
+  assert.equal(status.tqGoalExact, true, 'Thiên Quan uses one exact 306 goal');
+  assert.equal(status.tqGoalEpsilon, 0.001, 'epsilon only absorbs float noise');
   assert.equal(status.dodge.active, true, 'dodge pressure itself still reports honestly');
   assert.equal(status.ringRecovery, false);
   assert.equal(status.reason, 'waiting_ring_recovery');
@@ -571,15 +572,15 @@ test('Thiên Quan only radial-recovers to the 310 ring, never orbits', () => {
   const range = read('esm/modules/08-range-evidence.mjs');
   assert.match(range, /kind===STAGE_KIND&&W\.KVPV_MOVE_ATTACK\?\.standStill\?\.\(\)===true/);
   assert.match(range, /if\(tqStandStill\(\)\)\{[\s\S]{0,310}const castBand=/);
-  assert.match(range, /if\(tqStandStill\(\)\)\{[\s\S]{0,400}return goal!==null&&outside\(d\)&&Math\.abs\(d-goal\)<=TQ_STAND_TOLERANCE/);
+  assert.match(range, /if\(tqStandStill\(\)\)\{[\s\S]{0,200}return goal!==null&&tqAtGoal\(d,goal\)/);
   assert.match(range, /const CFG=\{min:300,max:310/);
-  assert.match(range, /const TQ_STAND_TOLERANCE=5/);
+  assert.match(range, /const TQ_GOAL_EPSILON=0\.001/);
   assert.match(range, /tqThPaceMs:1/, 'Tuyệt Học pace must default to 1ms below the old hardcoded 100ms');
   assert.match(range, /tqFive\?\.active\(\)\?CFG\.tqThPaceMs/, 'TH300 must use the configurable Tuyệt Học pace');
   assert.match(range, /function setTuyetHocPriority\(enabled=true,paceMs=CFG\.tqThPaceMs\)/, 'TH priority must be exposed');
   assert.match(range, /if\(mixed\.enabled&&!mixed\.suspended&&mixed\.wantBasic\)\{/, 'basic skills must still interleave when TH priority is active');
   assert.match(range, /mixed\.hitQuota=null;mixed\.wantBasic=true;/, 'TH priority must keep basic skills armed on every map');
-  assert.match(read('esm/modules/00-skill-pacing.mjs'), /const TQ_STAND_TOLERANCE=5/);
+  assert.match(read('esm/modules/00-skill-pacing.mjs'), /const TQ_GOAL_EPSILON=0\.001/);
   const pacingSource = read('esm/modules/00-skill-pacing.mjs');
   assert.ok(pacingSource.includes('maFarArc(ctx,now,entryArc)'), 'entry arc must drive straight to the boss rear');
   assert.ok(pacingSource.includes('if(entry&&Number.isFinite(front)){targetRel=0;}'), 'entry arc must hold the exact back-arc center');
@@ -593,7 +594,7 @@ test('Thiên Quan only radial-recovers to the 310 ring, never orbits', () => {
   assert.ok(!/if\(tqStandStill\(\)\)\{[\s\S]{0,400}isValidRange\(\)/.test(range), 'main player must cast from the 310 band, not the native class range');
   assert.match(range, /if\(tqStandStill\(\)\)\{[\s\S]{0,800}ST\.lastReason='standing_still'/);
   assert.match(range, /W\.KVPV_MOVE_ATTACK\?\.beginRingRecovery\?\.\(\)/);
-  assert.match(range, /ST\.lastReason='ring_recovery_to_310'/);
+  assert.match(range, /ST\.lastReason='ring_recovery_to_goal'/);
   assert.match(range, /if\(tqStandStill\(\)\)return false;/);
   const keeper = read('esm/modules/09-range-keeper310.mjs');
   assert.match(keeper, /scope\?\.kind==='THIEN'\+'_QUAN'&&W\.KVPV_MOVE_ATTACK\?\.standStill\?\.\(\)===true/);
@@ -604,14 +605,15 @@ test('Thiên Quan only radial-recovers to the 310 ring, never orbits', () => {
 
 test('all three far-ring bosses stand still on the 305/306 ring and back off if dragged close', () => {
   for (const kind of ['THIEN_QUAN', 'LINH_LUNG', 'PHU_VAN']) {
-    const expectedGoal = kind === 'THIEN_QUAN' ? 306 : 305;
+    const exact = kind === 'THIEN_QUAN';
+    const expectedGoal = exact ? 306 : 305;
     const { w } = installGlobals();
-    const f = addBossFixture(w, 305);
+    const f = addBossFixture(w, expectedGoal);
     w.KVPV_FAR_SCOPE = { status: () => ({ kind }) };
     initialize();
     const policy = w.KVPV_MOVE_ATTACK;
     policy.configure({ resetSpots: true });
-    policy.owner(true, 305);
+    policy.owner(true, expectedGoal);
     policy.sync();
     const status = policy.status();
     assert.equal(status.stillScope, kind);
@@ -620,11 +622,11 @@ test('all three far-ring bosses stand still on the 305/306 ring and back off if 
     assert.equal(status.spots.farRingArc, true);
     assert.equal(status.goal, expectedGoal);
     assert.equal(policy.allow(295), false, 'must never step inside the 300 band');
-    assert.equal(policy.allow(300), true);
-    assert.equal(policy.allow(305), true);
+    assert.equal(policy.allow(300), !exact, 'Thiên Quan accepts only 306');
+    assert.equal(policy.allow(305), !exact, 'Thiên Quan never accepts 305');
     assert.equal(policy.allow(306), true);
     for (const move of f.moves) {
-      const radius = Math.hypot(move.x - 305, move.y);
+      const radius = Math.hypot(move.x - expectedGoal, move.y);
       assert.ok(radius > 299 && radius < 311, `far-ring waypoint ${radius} left the 300..310 band at ${kind}`);
       assert.ok(move.x <= 306, `far-ring waypoint crossed the Boss front at ${kind}`);
     }

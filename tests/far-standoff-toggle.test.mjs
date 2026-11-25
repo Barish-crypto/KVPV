@@ -139,6 +139,30 @@ test('range evidence switches the far-ring cast band with the same toggle', () =
   );
 });
 
+test('Thiên Quan 306 is exact: 305 and 307 are rejected', () => {
+  const w = minimalWindow();
+  w.KVPV_FAR_SCOPE = { status: () => ({ kind: 'THIEN_QUAN', inside: true }) };
+  setWindow(w);
+  Object.defineProperty(globalThis, 'KVPV_FAR_SCOPE', {
+    configurable: true, writable: true, value: w.KVPV_FAR_SCOPE
+  });
+  Object.defineProperty(globalThis, 'KVPV_COMBAT_METRICS', {
+    configurable: true, writable: true, value: w.KVPV_COMBAT_METRICS
+  });
+  initializeRange();
+  const far = w.KVPV_COMBO_POLICY.status().farRing;
+  assert.equal(far.goal, 306);
+  assert.equal(far.tqGoalExact, true);
+  assert.equal(far.tqGoalEpsilon, 0.001, 'epsilon absorbs float noise only');
+  assert.equal(w.KVPV_TH300.atTqGoal(306), true);
+  assert.equal(w.KVPV_TH300.atTqGoal(306.0005), true, 'sub-millimetre noise still means 306');
+  assert.equal(w.KVPV_TH300.atTqGoal(305), false);
+  assert.equal(w.KVPV_TH300.atTqGoal(307), false);
+  assert.equal(w.KVPV_TH300.atTqGoal(NaN), false);
+  assert.doesNotMatch(read('esm/modules/08-range-evidence.mjs'), /TQ_STAND_TOLERANCE/);
+  assert.doesNotMatch(read('esm/modules/00-skill-pacing.mjs'), /TQ_STAND_TOLERANCE/);
+});
+
 test('auto Thiên Quan configures 306 (TQ) / 240 (melee) standoff goal', () => {
   const w = minimalWindow();
   const interleaved = [];

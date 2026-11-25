@@ -757,12 +757,16 @@ export function initialize(){
   // again (idempotent); tqFive.active() still gates the five-basics profile to
   // the three tower scopes, so other maps keep their native range/owner gates.
   const CFG={min:300,max:310,goal:302,tolerance:5,scanMs:1,basicOnly:false,basicAnimationSpeed:99,tqBasicVisualSpeed:1,tqTuyetHocVisualSpeed:99,clientPaceMs:null,afterTHWaitMs:0,moveWaitMs:150,castTtlMs:3500,minCastConfirmations:2,paceMs:75,tqThPaceMs:1};
-  // All three far-ring scopes stand in the 300..310 band with a 305 goal.
-  // The generic 5-unit tolerance is too narrow for the whole band and used to
-  // leave the player waiting for a ring recovery while already inside it.
+  // All three far-ring scopes live in the 300..310 band. Linh Lung / Phù Văn
+  // use 305; Thiên Quan uses exactly 306 with no 305/307 tolerance.
   const FAR_RING_GOAL=305,FAR_RING_MIN=300,FAR_RING_MAX=310;
   const FAR_MELEE_GOAL=240,FAR_MELEE_MIN=220,FAR_MELEE_MAX=260;
-  const TQ_STAND_TOLERANCE=5;
+  // Thiên Quan stands at 306 only. The epsilon absorbs Math.hypot float noise;
+  // it is not a 300..310 tolerance and never accepts 305 or 307.
+  const TQ_GOAL_EPSILON=0.001;
+  function tqAtGoal(d,goal=306){
+    return Number.isFinite(d)&&Number.isFinite(goal)&&Math.abs(d-goal)<=TQ_GOAL_EPSILON;
+  }
   // Temporary melee/dodge trial. Every far-ring gate reads this one flag so a
   // console toggle cannot leave one controller on the old 305 ring.
   function farStandoffOff(){return W.__KVPV_FAR_STANDOFF_OFF===true;}
@@ -1810,7 +1814,7 @@ __esmLocal175=tqActiveExtraIds;
     basicOrder:comboPolicy.basicOrder.slice(),jumpSkillIds:JUMP_SKILL_IDS.slice(),thOrder:comboPolicy.thOrder.slice(),burst30s:bossBurstStatus(),burstLab:burstLabStatus(),
     jump:{inBasic:comboPolicy.jumpInBasic===true,jumpSkips:ST.jumpInBasicSkips,
       note:towerJumpScope()?'8006 is auto-enabled for Linh Lung / Phu Van; cooldown ignored and radial retreat starts immediately':'8006 is off in the automatic basic pool: it arms the 2.5s ring-return hold and reads as a freeze after one full cycle. configure({jumpInBasic:true}) opts back in.'},
-    farRing:{active:farRingBoss(),standoffEnabled:!farStandoffOff(),goal:farRingGoal(),min:farRingMin(),max:farRingMax(),jumpAllowed:comboPolicy.farRingJump===true,jumpSkips:ST.farRingJumpSkips},
+    farRing:{active:farRingBoss(),standoffEnabled:!farStandoffOff(),goal:farRingGoal(),min:farRingMin(),max:farRingMax(),tqGoalExact:true,tqGoalEpsilon:TQ_GOAL_EPSILON,jumpAllowed:comboPolicy.farRingJump===true,jumpSkips:ST.farRingJumpSkips},
     catalog:{meta:SKILL_CATALOG_META,basicCount:SKILL_CATALOG_BASIC_IDS.length,activeCount:SKILL_CATALOG_ACTIVE_IDS.length,
       excludedCount:SKILL_CATALOG_EXCLUDED_IDS.length,basicIds:SKILL_CATALOG_BASIC_IDS.slice(),activeIds:SKILL_CATALOG_ACTIVE_IDS.slice(),
       playerZeroMsBasicIds:SKILL_CATALOG_PLAYER_ZERO_MS_BASIC_IDS.slice(),bossZeroMsBasicIds:BOSS_ZERO_MS_BASIC_IDS.slice(),
@@ -2433,7 +2437,7 @@ __esmLocal213=unbind;
     // still triggers radial recovery instead of a cast.
     if(tqStandStill()){
       const d=radius(r.a,r.c?.target),goal=targetDistance();
-      return goal!==null&&outside(d)&&Math.abs(d-goal)<=TQ_STAND_TOLERANCE+(ST.mode==='SCAN'&&ST.arrivalSnap?1:0)&&(ST.mode!=='STRICT'||d<=goal+0.2);
+      return goal!==null&&tqAtGoal(d,goal);
     }
     if(kind==='TRU_TIEN')return r.c?.target?.isValidRange?.()===true;
     const d=radius(r.a,r.c?.target),goal=targetDistance();return goal!==null&&outside(d)&&Math.abs(d-goal)<=CFG.tolerance+(ST.mode==='SCAN'&&ST.arrivalSnap?1:0)&&(ST.mode!=='STRICT'||d<=goal+0.2);}
@@ -3347,7 +3351,7 @@ __esmLocal266=bind;
 
       if(tqStandStill()){
         const goal=targetDistance();
-        const castBand=goal!==null&&outside(d)&&Math.abs(d-goal)<=TQ_STAND_TOLERANCE&&(ST.mode!=='STRICT'||d<=goal+0.2);
+        const castBand=goal!==null&&tqAtGoal(d,goal);
         if(castBand){
           // On the ring: stop all paths and cast from the fixed 310 spot.
           if(ST.positioning&&ST.moveGoal){ST.ownMove=true;try{r.m.stop?.();}finally{ST.ownMove=false;}}
@@ -3355,8 +3359,8 @@ __esmLocal266=bind;
           ST.positionOffset=0;ST.positionCommands=0;ST.positionPause=null;ST.lastReason='standing_still';
           return;
         }
-        // Off the ring: one bounded radial waypoint back to 310. No orbit,
-        // no back arc, no angular recovery and no second sender.
+        // Off the exact goal: one bounded radial waypoint back to 306 on
+        // Thiên Quan. No orbit, no back arc, no angular recovery, no second sender.
         W.KVPV_MOVE_ATTACK?.beginRingRecovery?.();
         ST.positionPause=null;ST.positionRetries=0;ST.positionOffset=0;
         if(!a||!b){ST.lastReason='unknown_position';return;}
@@ -3368,7 +3372,7 @@ __esmLocal266=bind;
         if(typeof r.m.moveTo!=='function'){ST.lastReason='no_mover';return;}
         ST.positioning=true;ST.ownMove=true;try{r.m.moveTo(x,y);}finally{ST.ownMove=false;}
         ST.moveGoal={x,y};ST.moves++;ST.positionCommands=1;ST.lastMove=Date.now();
-        ST.lastReason='ring_recovery_to_310';
+        ST.lastReason='ring_recovery_to_goal';
         return;
       }
       ST.positioning=true;
@@ -3866,7 +3870,7 @@ __esmLocal383=setTianQuanFiveBasics;
   function setTianQuanTuyetHoc(enabled=true){if(!tqFive)return {enabled:false,available:false,reason:'five_basics_profile_not_loaded'};return tqFive.setTuyetHoc(enabled);}
 __esmLocal386=setTianQuanTuyetHoc;
 
-  const api={configureCombo,comboStatus,configureTowerJump,towerJumpStatus,configureCloakIllusion,cloakIllusionStatus,configureNativeCooldown,nativeCooldownStatus,configureDamageFirst,damageFirstStatus,setLocalLogAutoClear,tianQuan4100Diagnosis,setTianQuan4100BasicSolo,setTianQuan4100Pilot,setTianQuanLuoFeng,setTianQuanCosmic,setTianQuanIdleFill,setTianQuanTHGapBasics,setTianQuanTuyetHocVisualSpeed,setTianQuanBasicVisualSpeed,setTianQuanVisualSpeed,setTianQuanTuyetHoc,setTianQuanTHPace,setTuyetHocPriority,setTianQuanMpackExtras,setTianQuanFiveBasics,setBasicAnimationSpeed,isBasicOnly:__captureESMFunction((__esmLocal393=(()=>tqFive?.active()?(basicSolo4100Active()||!tqFive.allowsTuyetHoc()):CFG.basicOnly)),"isBasicOnly"),releaseOutsideScope,setClientPace,setScanInterval,setConfirmedTailCut,setAfterTHWait,setBasicPace,setInterleaved,setBurst,performance,dps,bossInfo,skill1008Info,version:'1.0.0',start,stop,status,report,setDistance,repairPolling,sync:tick,export:__captureESMFunction((__esmLocal394=(()=>JSON.stringify(report(),null,2))),"export"),history:__captureESMFunction((__esmLocal395=(()=>ST.history.slice())),"history")};
+  const api={configureCombo,comboStatus,configureTowerJump,towerJumpStatus,configureCloakIllusion,cloakIllusionStatus,configureNativeCooldown,nativeCooldownStatus,configureDamageFirst,damageFirstStatus,setLocalLogAutoClear,tianQuan4100Diagnosis,setTianQuan4100BasicSolo,setTianQuan4100Pilot,setTianQuanLuoFeng,setTianQuanCosmic,setTianQuanIdleFill,setTianQuanTHGapBasics,setTianQuanTuyetHocVisualSpeed,setTianQuanBasicVisualSpeed,setTianQuanVisualSpeed,setTianQuanTuyetHoc,setTianQuanTHPace,setTuyetHocPriority,setTianQuanMpackExtras,setTianQuanFiveBasics,setBasicAnimationSpeed,atTqGoal:tqAtGoal,isBasicOnly:__captureESMFunction((__esmLocal393=(()=>tqFive?.active()?(basicSolo4100Active()||!tqFive.allowsTuyetHoc()):CFG.basicOnly)),"isBasicOnly"),releaseOutsideScope,setClientPace,setScanInterval,setConfirmedTailCut,setAfterTHWait,setBasicPace,setInterleaved,setBurst,performance,dps,bossInfo,skill1008Info,version:'1.0.0',start,stop,status,report,setDistance,repairPolling,sync:tick,export:__captureESMFunction((__esmLocal394=(()=>JSON.stringify(report(),null,2))),"export"),history:__captureESMFunction((__esmLocal395=(()=>ST.history.slice())),"history")};
 
   ensureScanMates();
   W.KVPV_TH300=api;
