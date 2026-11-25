@@ -162,7 +162,7 @@ test('companion source flags and global verified target scope are exposed', () =
   assert.ok(source.includes('animation:Object.freeze({instant:true,governor:false})'), 'instant animation must be part of the skill package');
   assert.ok(source.includes('W.KVPV_NATIVE_COOLDOWN?.configure?.({scale:P.nativeCooldown.scale})'), 'skill package must apply native cooldown compression');
   assert.ok(source.includes('damageFirst:Object.freeze({enabled:true,fairEvery:8})'), 'damage-first must be part of the skill package');
-  assert.ok(source.includes("version:'2026-11-25.27'"), 'skill package must carry the restored cooldown profile version');
+  assert.ok(source.includes("version:'2026-11-25.28'"), 'skill package must carry the restored cooldown profile version');
   assert.ok(source.includes('W.KVPV_DAMAGE_FIRST?.configure?.({...P.damageFirst})'), 'skill package must apply damage-first policy');
   assert.ok(source.includes("component(context,'_zet')"), 'approach must use the companion native mover');
   assert.ok(source.includes("approach:{...approach,farRingHold:false},farRingHoldTargets:['player','ride']"), 'status must show only player/ride hold range');
@@ -2165,6 +2165,95 @@ test('explicit clone id forces CLONE_SAFE; a non-matching id keeps the normal pa
     const main = boot('99999');
     assert.equal(main.actorRole, 'main', 'a non-matching clone id must not downgrade the actor');
     assert.equal(main.rate.maxPerSec, 80, 'normal package stays in force');
+  } finally {
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  }
+});
+
+test('skill package owns auto Ma Than and transform start/stop', () => {
+  const keys = ['window', 'KVPV_V1', 'KVPV_FAR_SCOPE', 'KVPV_COMPANION_COMBAT', 'KVPV_SKILL_PACKAGE',
+    'KVPV_TQ_MA_THAN', 'KVPV_TRANSFORM10'];
+  const previous = new Map(keys.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  const calls = { maStart: 0, maStop: [], trStart: 0, trStop: 0 };
+  const maThan = {
+    enabled: true,
+    start() { calls.maStart++; this.enabled = true; },
+    stop(reason) { calls.maStop.push(String(reason)); this.enabled = false; },
+    status() { return { enabled: this.enabled, reason: 'armed' }; }
+  };
+  const transform = {
+    enabled: true,
+    start() { calls.trStart++; this.enabled = true; },
+    stop() { calls.trStop++; this.enabled = false; },
+    status() { return { enabled: this.enabled }; }
+  };
+  const window = {
+    __KVPV_OWN_ACTOR_ID: '12345',
+    _Ba: { _rJ: { _O$: { ins: { actorId: '12345', isDead: false } } } },
+    _C: { _Ba: { instance: { getRole: () => null } } },
+    _d: { _Yct: {} },
+    _ft: { _po: { ins: { getCfgById: () => [] } } },
+    KVPV_TQ_MA_THAN: maThan,
+    KVPV_TRANSFORM10: transform,
+    setInterval: () => ({}),
+    clearInterval() {}
+  };
+  Object.defineProperties(globalThis, {
+    window: { configurable: true, writable: true, value: window },
+    KVPV_V1: { configurable: true, writable: true, value: { scopeProfile: () => ({}), timers: {
+      setInterval: window.setInterval.bind(window), clearInterval: window.clearInterval.bind(window)
+    } } },
+    KVPV_FAR_SCOPE: { configurable: true, writable: true, value: { status: () => ({ inside: false, kind: 'OUTSIDE' }) } },
+    KVPV_COMPANION_COMBAT: { configurable: true, writable: true, value: null },
+    KVPV_SKILL_PACKAGE: { configurable: true, writable: true, value: null },
+    KVPV_TQ_MA_THAN: { configurable: true, writable: true, value: maThan },
+    KVPV_TRANSFORM10: { configurable: true, writable: true, value: transform }
+  });
+
+  try {
+    initialize();
+    const preset = window.KVPV_SKILL_PACKAGE;
+    assert.equal(preset.version, '2026-11-25.28');
+    assert.deepEqual(preset.maThan, { enabled: true });
+    assert.deepEqual(preset.transform, { enabled: true });
+    assert.equal(calls.maStart, 1, 'boot apply starts Ma Than');
+    assert.equal(calls.trStart, 1, 'boot apply starts transform');
+    assert.equal(preset.status().applied.maThan?.enabled, true);
+    assert.equal(preset.status().applied.transform?.enabled, true);
+    assert.equal(preset.drift().maThan, false);
+    assert.equal(preset.drift().transform, false);
+
+    // Another controller stopping either module is detected and re-armed even
+    // when every companion field is still clean.
+    maThan.enabled = false;
+    transform.enabled = false;
+    assert.equal(preset.drift().maThan, true);
+    assert.equal(preset.drift().transform, true);
+    preset.apply();
+    assert.equal(maThan.enabled, true);
+    assert.equal(transform.enabled, true);
+    assert.equal(preset.drift().maThan, false);
+    assert.equal(preset.drift().transform, false);
+
+    const configured = preset.configure({ maThan: { enabled: false }, transform: false });
+    assert.deepEqual(configured.maThan, { enabled: false });
+    assert.deepEqual(configured.transform, { enabled: false });
+    assert.equal(preset.status().maThan.enabled, false, 'effective package follows the runtime override');
+    assert.equal(preset.status().transform.enabled, false);
+    preset.apply();
+    assert.equal(calls.maStop.at(-1), 'skill_package_disabled');
+    assert.equal(calls.trStop, 1);
+    assert.equal(maThan.enabled, false);
+    assert.equal(transform.enabled, false);
+    assert.equal(preset.drift().maThan, false, 'disabled state is clean after apply');
+    assert.equal(preset.drift().transform, false);
+
+    assert.throws(() => preset.configure({ maThan: 'yes' }), /boolean/);
+    assert.throws(() => preset.configure({ transform: { enabled: 1 } }), /boolean/);
+    window.KVPV_COMPANION_COMBAT.stop();
   } finally {
     for (const [key, descriptor] of previous) {
       if (descriptor) Object.defineProperty(globalThis, key, descriptor);

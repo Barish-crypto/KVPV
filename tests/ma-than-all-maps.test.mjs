@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { initialize as initMaThan } from '../esm/modules/09-tq-ma-than.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = file => fs.readFileSync(path.join(root, 'esm/modules', file), 'utf8');
@@ -15,6 +16,69 @@ const control = read('72-desktop-control.mjs');
 // Ma Thần must behave the same on every map. Two independent things used to
 // make it Thiên Quan-only: a hard scene check in the transform path, and a
 // rage-threshold guard that dead-ended wherever cfg 92001 is absent.
+test('start() re-arms the owner after stop without calling Transforming itself', () => {
+  const keys = ['window', 'KVPV_TQ_MA_THAN', 'KVPV_V1', 'KVPV_ENTRY_POLICY', 'KVPV_EVENT_PRIORITY'];
+  const previous = new Map(keys.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  let started = 0, cleared = 0, notifyOn = 0, notifyOff = 0, transformCalls = 0;
+  const model = { sendTrans: false, curStrength: 100, curShowId: 0, isTransforming: () => false };
+  const w = {
+    __KVPV_OWN_ACTOR_ID: '123456',
+    __KVPV_USER_UI_UNTIL: 0,
+    _Ba: {
+      _rJ: { _O$: { ins: { actorId: '123456', isDead: false } } },
+      _s3: { _ZJ: { ins: model }, _Kyt: { ins: { Transforming() { transformCalls++; } } } }
+    },
+    _C: { _Ba: { instance: { getRole: () => null } } }, // no type-1 boss -> tick never casts
+    _d: { _Yct: { _Het: 'combat' } },
+    _ft: { _gY: { ins: { getCfgById: () => [0, 0, [100]] } } },
+    _Sa: { notify: { on() { notifyOn++; }, off() { notifyOff++; } } },
+    setInterval() { started++; return { id: started }; },
+    clearInterval() { cleared++; }
+  };
+  Object.defineProperties(globalThis, {
+    window: { configurable: true, writable: true, value: w },
+    KVPV_TQ_MA_THAN: { configurable: true, writable: true, value: null },
+    KVPV_V1: { configurable: true, writable: true, value: undefined },
+    KVPV_ENTRY_POLICY: { configurable: true, writable: true, value: { manual: false } },
+    KVPV_EVENT_PRIORITY: { configurable: true, writable: true, value: { hold: () => false } }
+  });
+
+  try {
+    initMaThan();
+    const api = w.KVPV_TQ_MA_THAN;
+    assert.equal(typeof api.start, 'function');
+    assert.equal(api.status().enabled, true);
+    assert.equal(started, 1, 'boot installed the 100 ms timer');
+    assert.equal(notifyOn, 1, 'boot subscribed to the native event');
+    assert.equal(transformCalls, 0, 'boot tick must not transform without a type-1 boss');
+
+    api.stop('skill_package_disabled');
+    assert.equal(api.status().enabled, false);
+    assert.equal(cleared, 1);
+    assert.equal(notifyOff, 1);
+
+    const before = transformCalls;
+    api.start();
+    assert.equal(api.status().enabled, true);
+    assert.equal(started, 2, 'timer recreated');
+    assert.equal(notifyOn, 2, 'native event re-subscribed');
+    assert.equal(transformCalls, before, 'start() must not call Transforming directly');
+    api.start();
+    assert.equal(started, 2, 'start() is idempotent while enabled');
+
+    assert.match(maThan, /if \(S\.enabled === true\) return status\(\);/);
+    assert.match(maThan, /S\.timer = W\.setInterval\(tick, 100\)/);
+    assert.match(maThan, /W\._Sa\?\.notify\?\.on\?\.\(5827, S, tick\)/);
+    assert.match(maThan, /status, tick, start, stop/);
+    api.stop();
+  } finally {
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  }
+});
+
 test('the transform owner carries no map or scene gate', () => {
   const code = maThan.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   assert.ok(!/THIEN_QUAN/.test(code), 'no Thiên Quan scope check');

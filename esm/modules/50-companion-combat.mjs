@@ -129,7 +129,7 @@ export function initialize(){
   // by default: call apply()/reset() only when explicitly requested.
   const SKILL_PACKAGE=Object.freeze({
     name:'KVPV_FINAL_SKILL_PACKAGE',
-    version:'2026-11-25.27',
+    version:'2026-11-25.28',
     companions:Object.freeze({pet:true,fuwa:true,ride:true,than_thu:true,mansion:true}),
     tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:12}),
     rate:Object.freeze({maxPerSec:80,minGapMs:0,petMaxPerSec:80,petMinGapMs:0,fuwaMaxPerSec:80,fuwaMinGapMs:0,rideMaxPerSec:80,rideMinGapMs:0,thanThuMaxPerSec:24,thanThuMinGapMs:15}),
@@ -145,6 +145,10 @@ export function initialize(){
     nativeCooldown:Object.freeze({scale:1}),
     animation:Object.freeze({instant:true,governor:false}),
     damageFirst:Object.freeze({enabled:true,fairEvery:8}),
+    // Auto Ma Thần + Biến Thân are packaged here for drift/apply/status. The
+    // two owning modules stay authoritative: no direct Transforming() call.
+    maThan:Object.freeze({enabled:true}),
+    transform:Object.freeze({enabled:true}),
     holyRelicSkills:HOLY_RELIC_SKILLS
   });
   // Clone tab mirrors the main module list but sends far fewer casts: both tabs
@@ -158,7 +162,7 @@ export function initialize(){
   // the player walks the 310 ring. Cast from the first scan there instead of
   // waiting for the normal 3s approach timeout.
   const FAR_CAST_APPROACH=Object.freeze({enabled:true,distance:240,castDistance:90,stopDistance:30,minGapMs:700,maxWaitMs:3000,nonBlockingFarRing:true});
-  const packageRuntime={cloneSafe:true,actorRole:'main'};
+  const packageRuntime={cloneSafe:true,actorRole:'main',maThan:true,transform:true};
   // Trừ Tiên is a basic-only PvP map: forcing Tuyệt Học there makes the server
   // reject the cast with "tham số vô hiệu". The rest of the package still applies.
   function isTruTien(){return String(W.KVPV_FAR_SCOPE?.status?.()?.kind??'')==='TRU_TIEN';}
@@ -171,9 +175,12 @@ export function initialize(){
     const inherited=source.includes('fallback')||source.includes('from_main');
     const explicitClone=!!cloneId&&cloneId===actor;
     packageRuntime.actorRole=(inherited||explicitClone)?'clone':'main';
+    // Auto Ma Thần / Biến Thân follow the same runtime override on the main and
+    // clone budgets and on every map, including the far ring.
+    const autoSkills={maThan:{enabled:packageRuntime.maThan},transform:{enabled:packageRuntime.transform}};
     const base=(packageRuntime.actorRole==='clone'&&packageRuntime.cloneSafe)
-      ?{...SKILL_PACKAGE,tempo:CLONE_SAFE.tempo,rate:CLONE_SAFE.rate}
-      :SKILL_PACKAGE;
+      ?{...SKILL_PACKAGE,...autoSkills,tempo:CLONE_SAFE.tempo,rate:CLONE_SAFE.rate}
+      :{...SKILL_PACKAGE,...autoSkills};
     if(farRingScope())return {...base,approach:FAR_CAST_APPROACH};
     return base;
   }
@@ -976,11 +983,21 @@ __esmLocal24=stop;
       if(typeof config.cloneSafe!=='boolean')throw Error('Skill package cloneSafe must be boolean');
       packageRuntime.cloneSafe=config.cloneSafe;
     }
-    return {autoApply:packageAuto.enabled,intervalMs:packageAuto.intervalMs,cloneSafe:packageRuntime.cloneSafe,actorRole:packageRuntime.actorRole};
+    for(const key of ['maThan','transform']){
+      if(config[key]===undefined)continue;
+      const value=config[key];
+      const enabled=typeof value==='boolean'?value:(value&&typeof value==='object'&&!Array.isArray(value)?value.enabled:undefined);
+      if(typeof enabled!=='boolean')throw Error('Skill package '+key+' must be boolean or {enabled:boolean}');
+      packageRuntime[key]=enabled;
+    }
+    return {autoApply:packageAuto.enabled,intervalMs:packageAuto.intervalMs,cloneSafe:packageRuntime.cloneSafe,actorRole:packageRuntime.actorRole,
+      maThan:{enabled:packageRuntime.maThan},transform:{enabled:packageRuntime.transform}};
   }
   function packageDrift(){
     const P=effectivePackage(),cc=W.KVPV_COMPANION_COMBAT?.status?.()??null,th=W.KVPV_TH300?.status?.(false)??null;
-    if(!cc)return {companion:true,tuyetHoc:true};
+    const maThanDrift=()=>{const s=W.KVPV_TQ_MA_THAN?.status?.();return s?s.enabled!==P.maThan.enabled:false;};
+    const transformDrift=()=>{const s=W.KVPV_TRANSFORM10?.status?.();return s?s.enabled!==P.transform.enabled:false;};
+    if(!cc)return {companion:true,tuyetHoc:true,maThan:maThanDrift(),transform:transformDrift()};
     const matches=(expected,live)=>Object.entries(expected).every(([key,value])=>live?.[key]===value);
     return {
       companions:!matches(P.companions,cc.sources),
@@ -1000,6 +1017,8 @@ __esmLocal24=stop;
       nativeCooldown:(()=>{const s=W.KVPV_NATIVE_COOLDOWN?.status?.();return s?s.scale!==P.nativeCooldown.scale:false;})(),
       animation:(()=>{const s=W.KVPV_COMBAT_VISUAL?.status?.();return s?(s.unlimited!==P.animation.instant||s.governor.enabled!==P.animation.governor):false;})(),
       damageFirst:(()=>{const s=W.KVPV_DAMAGE_FIRST?.status?.();return s?s.enabled!==P.damageFirst.enabled||s.fairEvery!==P.damageFirst.fairEvery:false;})(),
+      maThan:maThanDrift(),
+      transform:transformDrift(),
       holyRelic:JSON.stringify(cc.holyRelicSkills)!==JSON.stringify(P.holyRelicSkills),
       tuyetHoc:th?(isTruTien()?th.skillPriority==='tuyet_hoc_first':th.tqThPaceMs!==P.tuyetHoc.paceMs||th.skillPriority!=='tuyet_hoc_first'||
         th.tqTuyetHocVisualSpeed!==P.tuyetHoc.visualSpeed||th.tqBasicVisualSpeed!==P.tuyetHoc.basicVisualSpeed):false
@@ -1022,6 +1041,13 @@ __esmLocal24=stop;
       W.KVPV_TH300?.setTuyetHocPriority?.(false);
       W.KVPV_TH300?.setTianQuanTuyetHoc?.(false);
     }
+    // Re-arm the two auto-owners even when every other field is clean. They
+    // keep their own gating: start() only re-arms a stopped module, never casts
+    // Transforming() and never bypasses the native rage/target/cooldown rules.
+    if(P.maThan.enabled)W.KVPV_TQ_MA_THAN?.start?.();
+    else W.KVPV_TQ_MA_THAN?.stop?.('skill_package_disabled');
+    if(P.transform.enabled)W.KVPV_TRANSFORM10?.start?.();
+    else W.KVPV_TRANSFORM10?.stop?.();
     if(Object.values(drift).every(value=>!value)){skillPackageAppliedAt=Date.now();return true;}
     cc.configure({
       ...P.companions,
@@ -1059,7 +1085,9 @@ __esmLocal24=stop;
       cloakIllusion:W.KVPV_CLOAK_ILLUSION_SKILLS?.status?.()??null,
       nativeCooldown:W.KVPV_NATIVE_COOLDOWN?.status?.()??null,
       animation:W.KVPV_COMBAT_VISUAL?.status?.()??null,
-      damageFirst:W.KVPV_DAMAGE_FIRST?.status?.()??null
+      damageFirst:W.KVPV_DAMAGE_FIRST?.status?.()??null,
+      maThan:W.KVPV_TQ_MA_THAN?.status?.(false)??null,
+      transform:W.KVPV_TRANSFORM10?.status?.(false)??null
     }};
   }
   W.KVPV_SKILL_PACKAGE=Object.freeze({...SKILL_PACKAGE,apply:applySkillPackage,reset:applySkillPackage,drift:packageDrift,status:skillPackageStatus,configure:configureSkillPackage});

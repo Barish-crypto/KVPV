@@ -7,6 +7,7 @@
  */
 import {getKVPV_EVENT_PRIORITY as __getKVPV0,getKVPV_ENTRY_POLICY as __getKVPV1,getKVPV_TQ_MA_THAN as __getKVPV2,getKVPV_V1 as __getKVPV3} from '../api.mjs';
 export function call_KVPV_TQ_MA_THAN_status(...args){const target=globalThis["KVPV_TQ_MA_THAN"];const fn=globalThis["KVPV_TQ_MA_THAN"]?.["status"];if(typeof fn!=='function')throw Error("KVPV_TQ_MA_THAN.status is not available");return Reflect.apply(fn,target,args);}
+export function call_KVPV_TQ_MA_THAN_start(...args){const target=globalThis["KVPV_TQ_MA_THAN"];const fn=globalThis["KVPV_TQ_MA_THAN"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_TQ_MA_THAN.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_TQ_MA_THAN_tick(...args){const target=globalThis["KVPV_TQ_MA_THAN"];const fn=globalThis["KVPV_TQ_MA_THAN"]?.["tick"];if(typeof fn!=='function')throw Error("KVPV_TQ_MA_THAN.tick is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_TQ_MA_THAN_stop(...args){const target=globalThis["KVPV_TQ_MA_THAN"];const fn=globalThis["KVPV_TQ_MA_THAN"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_TQ_MA_THAN.stop is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_TQ_MA_THAN__handoff(...args){const target=globalThis["KVPV_TQ_MA_THAN"];const fn=globalThis["KVPV_TQ_MA_THAN"]?.["_handoff"];if(typeof fn!=='function')throw Error("KVPV_TQ_MA_THAN._handoff is not available");return Reflect.apply(fn,target,args);}
@@ -20,12 +21,14 @@ let __esmLocal2;
 let __esmLocal3;
 let __esmLocal4;
 let __esmLocal5;
+let __esmLocal6;
 export {__esmLocal0 as local_anonymous_2_1_0};
 export {__esmLocal1 as local_scope_1};
 export {__esmLocal2 as local_tick_2};
 export {__esmLocal3 as local_stop_3};
 export {__esmLocal4 as local_status_4};
 export {__esmLocal5 as local__handoff_5};
+export {__esmLocal6 as local_start_6};
 export function initialize(){
 /* Active combat: trigger owned Ma Than transformation once per free full-rage charge. */
 (__captureESMFunction((__esmLocal0=(() => {
@@ -134,6 +137,18 @@ __esmLocal2=tick;
     }
 __esmLocal3=stop;
 
+    // Re-arm hook for KVPV_SKILL_PACKAGE.apply(). Idempotent, and deliberately
+    // does not call Transforming(): every rage/target/cooldown gate still lives
+    // in tick(), so a package apply can never fire a transform by itself.
+    function start() {
+        if (S.enabled === true) return status();
+        S.enabled = true;
+        if (S.timer == null) S.timer = W.setInterval(tick, 100);
+        try { W._Sa?.notify?.on?.(5827, S, tick); } catch (_) {}
+        return status();
+    }
+__esmLocal6=start;
+
     // One Vietnamese sentence per gate, so a status paste answers "vì sao chưa
     // dùng được" without decoding English keys. Keep this list in sync with say().
     const MA_THAN_DIAGNOSIS = Object.freeze({
@@ -173,7 +188,7 @@ __esmLocal3=stop;
     }
 __esmLocal4=status;
 
-    W.KVPV_TQ_MA_THAN = Object.freeze({ status, tick, stop, _handoff: __captureESMFunction((__esmLocal5=(() => ({ actor, lastAt: S.lastAt, pending: S.pending, lastStrength: S.lastStrength, requests: S.requests, ackTimeouts: S.ackTimeouts }))),"_handoff") });
+    W.KVPV_TQ_MA_THAN = Object.freeze({ status, tick, start, stop, _handoff: __captureESMFunction((__esmLocal5=(() => ({ actor, lastAt: S.lastAt, pending: S.pending, lastStrength: S.lastStrength, requests: S.requests, ackTimeouts: S.ackTimeouts }))),"_handoff") });
     S.timer = W.setInterval(tick, 100);
     try { W._Sa?.notify?.on?.(5827, S, tick); } catch (_) {}
     tick();
