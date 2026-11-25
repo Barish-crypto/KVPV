@@ -1459,7 +1459,8 @@ __esmLocal175=tqActiveExtraIds;
   // The two 30s tower maps auto-enable jump 8006 with an immediate radial
   // retreat; every other scope keeps the conservative opt-in behavior.
   const TOWER_JUMP_SCOPES=Object.freeze(['LINH'+'_LUNG','PHU'+'_VAN']);
-  const towerJumpScope=__captureESMFunction((()=>TOWER_JUMP_SCOPES.includes(__getKVPV4()?.status?.()?.kind)),"towerJumpScope");
+  const towerJump={enabled:true,retreatMs:1200};
+  const towerJumpScope=__captureESMFunction((()=>towerJump.enabled&&TOWER_JUMP_SCOPES.includes(__getKVPV4()?.status?.()?.kind)),"towerJumpScope");
   function gapPoint(entity){const p=entity?.property?.get?.('position'),x=Number(p?.x),y=Number(p?.y);return Number.isFinite(x)&&Number.isFinite(y)?{x,y}:null;}
   function gapSelector(role){const key=W._d?._Yct?._Eet;return key?role?.getComponent?.(key):null;}
   function gapMover(role){const key=W._d?._Yct?._zet;return key?role?.getComponent?.(key):null;}
@@ -1487,7 +1488,7 @@ __esmLocal175=tqActiveExtraIds;
     if(tqStandStill())return false;
     if(!gapSkill(role,skillId)||!target)return false;
     const now=Date.now(),tower=towerJumpScope();
-    gapRetreat.until=now+(tower?1200:2500);
+    gapRetreat.until=now+(tower?towerJump.retreatMs:2500);
     gapRetreat.armed=now-(tower?1000:0);
     gapRetreat.role=role;gapRetreat.target=target;gapRetreat.sawClose=false;
     // On tower maps start the radial recovery in the same tick as the cast;
@@ -1702,6 +1703,21 @@ __esmLocal175=tqActiveExtraIds;
     if(Object.keys(strict).length>0)W.KVPV_SKILL_CAST_VERIFY?.configureChain?.(strict);
     return comboStatus();
   }
+  function towerJumpStatus(){
+    return {enabled:towerJump.enabled,retreatMs:towerJump.retreatMs,
+      scopes:[...TOWER_JUMP_SCOPES],activeScope:towerJumpScope(),
+      jumpInBasic:comboPolicy.jumpInBasic,farRingJump:comboPolicy.farRingJump};
+  }
+  function configureTowerJump(config={}){
+    if(config.enabled!==undefined&&typeof config.enabled!=='boolean')throw Error('Tower jump.enabled must be a boolean');
+    if(config.retreatMs!==undefined&&(!Number.isSafeInteger(config.retreatMs)||config.retreatMs<200||config.retreatMs>2500))
+      throw Error('Tower jump.retreatMs must be an integer 200..2500');
+    if(config.enabled!==undefined)towerJump.enabled=config.enabled;
+    if(config.retreatMs!==undefined)towerJump.retreatMs=config.retreatMs;
+    comboPolicy.jumpInBasic=towerJump.enabled;
+    comboPolicy.farRingJump=towerJump.enabled;
+    return towerJumpStatus();
+  }
   function bossBurstStatus(){
     const now=Date.now(),metric=combatBurstWindow(metrics?.report?.()?.current,comboPolicy.burstWindowMs);
     return {enabled:comboPolicy.burstEnabled,windowMs:comboPolicy.burstWindowMs,
@@ -1867,7 +1883,7 @@ __esmLocal175=tqActiveExtraIds;
     nativeOrderState.holy={parents:[],children:[],seen:{},at:0,count:0,transform:formTransformed()};
     return comboStatus().nativeHoly;
   }
-  W.KVPV_COMBO_POLICY=Object.freeze({configure:configureCombo,status:comboStatus,fallbackOrder:comboFallbackOrder,burstOrder:bossBurstActiveOrder,captureRows:comboCaptureRows,resetNativeHoly,
+  W.KVPV_COMBO_POLICY=Object.freeze({configure:configureCombo,status:comboStatus,configureTowerJump,towerJumpStatus,fallbackOrder:comboFallbackOrder,burstOrder:bossBurstActiveOrder,captureRows:comboCaptureRows,resetNativeHoly,
     configureHolyProcTag,requestHolyProcTag,cancelHolyProcTag,holyProcTagGoal,holyProcTagObserve,holyProcTagCast,
     measureStart,measureStop,measurements,measureCompare,
     catalog:SKILL_CATALOG_API,isBasicSkill:catalogBasicId,isActiveSkill:catalogActiveId,isComboSkill:catalogComboId});
@@ -3776,7 +3792,7 @@ __esmLocal383=setTianQuanFiveBasics;
   function setTianQuanTuyetHoc(enabled=true){if(!tqFive)return {enabled:false,available:false,reason:'five_basics_profile_not_loaded'};return tqFive.setTuyetHoc(enabled);}
 __esmLocal386=setTianQuanTuyetHoc;
 
-  const api={configureCombo,comboStatus,setLocalLogAutoClear,tianQuan4100Diagnosis,setTianQuan4100BasicSolo,setTianQuan4100Pilot,setTianQuanLuoFeng,setTianQuanCosmic,setTianQuanIdleFill,setTianQuanTHGapBasics,setTianQuanTuyetHocVisualSpeed,setTianQuanBasicVisualSpeed,setTianQuanVisualSpeed,setTianQuanTuyetHoc,setTianQuanTHPace,setTuyetHocPriority,setTianQuanMpackExtras,setTianQuanFiveBasics,setBasicAnimationSpeed,isBasicOnly:__captureESMFunction((__esmLocal393=(()=>tqFive?.active()?(basicSolo4100Active()||!tqFive.allowsTuyetHoc()):CFG.basicOnly)),"isBasicOnly"),releaseOutsideScope,setClientPace,setScanInterval,setConfirmedTailCut,setAfterTHWait,setBasicPace,setInterleaved,setBurst,performance,dps,bossInfo,skill1008Info,version:'1.0.0',start,stop,status,report,setDistance,repairPolling,sync:tick,export:__captureESMFunction((__esmLocal394=(()=>JSON.stringify(report(),null,2))),"export"),history:__captureESMFunction((__esmLocal395=(()=>ST.history.slice())),"history")};
+  const api={configureCombo,comboStatus,configureTowerJump,towerJumpStatus,setLocalLogAutoClear,tianQuan4100Diagnosis,setTianQuan4100BasicSolo,setTianQuan4100Pilot,setTianQuanLuoFeng,setTianQuanCosmic,setTianQuanIdleFill,setTianQuanTHGapBasics,setTianQuanTuyetHocVisualSpeed,setTianQuanBasicVisualSpeed,setTianQuanVisualSpeed,setTianQuanTuyetHoc,setTianQuanTHPace,setTuyetHocPriority,setTianQuanMpackExtras,setTianQuanFiveBasics,setBasicAnimationSpeed,isBasicOnly:__captureESMFunction((__esmLocal393=(()=>tqFive?.active()?(basicSolo4100Active()||!tqFive.allowsTuyetHoc()):CFG.basicOnly)),"isBasicOnly"),releaseOutsideScope,setClientPace,setScanInterval,setConfirmedTailCut,setAfterTHWait,setBasicPace,setInterleaved,setBurst,performance,dps,bossInfo,skill1008Info,version:'1.0.0',start,stop,status,report,setDistance,repairPolling,sync:tick,export:__captureESMFunction((__esmLocal394=(()=>JSON.stringify(report(),null,2))),"export"),history:__captureESMFunction((__esmLocal395=(()=>ST.history.slice())),"history")};
 
   ensureScanMates();
   W.KVPV_TH300=api;

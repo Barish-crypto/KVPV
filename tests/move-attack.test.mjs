@@ -420,7 +420,7 @@ test('jump is auto-enabled on tower maps with immediate 310 retreat and no coold
   assert.match(source, /const TOWER_JUMP_SCOPES=Object\.freeze\(\['LINH'\+'_LUNG','PHU'\+'_VAN'\]\)/);
   assert.match(source, /ids\.includes\(id\)&&\(\(towerJumpScope\(\)&&id===8006\)/);
   assert.match(source, /if\(tower\)\{gapRetreat\.lastMove=0;moveTo310\(\);\}/);
-  assert.match(source, /gapRetreat\.until=now\+\(tower\?1200:2500\)/);
+  assert.match(source, /gapRetreat\.until=now\+\(tower\?towerJump\.retreatMs:2500\)/);
   assert.match(source, /let orderedBasic=typeof options\?\.rankBasic/);
   assert.match(source, /if\(comboPolicy\.jumpInBasic!==true&&!farRingBoss\(\)&&orderedBasic\.includes\(8006\)\)\{/);
   assert.match(source, /if\(farRingBoss\(\)&&\(comboPolicy\.farRingJump!==true\|\|tqStandStill\(\)\)&&orderedBasic\.includes\(8006\)\)\{/);

@@ -148,6 +148,9 @@ test('companion source flags and global verified target scope are exposed', () =
   assert.ok(source.includes('farRingScope()||phucOaFocus.skillId>0'), 'far-ring Phúc Oa must force the Tiên Kỹ rotation');
   assert.ok(source.includes('if(farRingScope())return {...base,approach:FAR_CAST_APPROACH}'), 'far-ring package must cast while still approaching');
   assert.ok(source.includes('nonBlockingFarRing:true}'), 'far-ring approach must not block the cast');
+  assert.ok(source.includes('jump:Object.freeze({towers:true,instantRetreatMs:1200})'), 'tower jump must be part of the skill package');
+  assert.ok(source.includes('configureTowerJump?.({enabled:P.jump.towers,instantRetreatMs:P.jump.instantRetreatMs})'), 'skill package must apply the tower jump policy');
+  assert.ok(source.includes('jump:(()=>{const j=W.KVPV_COMBO_POLICY?.towerJumpStatus?.()'), 'tower jump drift must be self-healed');
   assert.ok(source.includes("component(context,'_zet')"), 'approach must use the companion native mover');
   assert.ok(source.includes("approach:{...approach,farRingHold:false},farRingHoldTargets:['player','ride']"), 'status must show only player/ride hold range');
   assert.ok(source.includes('castDistance:90'), 'companion casts must wait until the native move has closed the distance');
