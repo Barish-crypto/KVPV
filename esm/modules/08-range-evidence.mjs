@@ -1392,9 +1392,23 @@ __esmLocal175=tqActiveExtraIds;
   // The native Tuyet Hoc roster is the complete 1001..1008 group. Do not
   // filter that roster by the name of one specific skill (1007); native row
   // presence is the eligibility check. Extra MPACK rows remain name/config gated.
+  // Cloak illusion skills live in the Phi Phong model's skillLst, not in the
+  // exported mpack catalog. Pick up only variety-safe native rows so they join
+  // the same active rotation without forcing a panel/open skill.
+  const cloakIllusion={enabled:true,ids:[]};
+  function refreshCloakIllusion(){
+    if(!cloakIllusion.enabled){cloakIllusion.ids=[];return cloakIllusion.ids;}
+    const list=W._Ba?._JJ?._QJ?.inst?.skillLst;
+    const rows=Array.isArray(list)?list:[...Object.values(list??{})];
+    cloakIllusion.ids=[...new Set(rows.map(row=>Number(row?.[0]??row?.id??row)).filter(id=>
+      Number.isSafeInteger(id)&&id>0&&!catalogBasicId(id)&&!catalogActiveId(id)&&
+      tqSkillVariety(id)!==2&&tqSkillVariety(id)!==3&&!excludedBasics.has(id)).sort((a,b)=>a-b))];
+    return cloakIllusion.ids;
+  }
+  const cloakIllusionId=__captureESMFunction((id=>cloakIllusion.enabled&&cloakIllusion.ids.includes(Number(id))),"cloakIllusionId");
   const tqSelectableNative=__captureESMFunction((__esmLocal179=(id=>{
     const skillId=Number(id);
-    return catalogActiveId(skillId)?candidate(skillId):tqMpackExtraAllowed(skillId)&&hangMaSkillName(skillId);
+    return (catalogActiveId(skillId)||cloakIllusionId(skillId))?candidate(skillId):tqMpackExtraAllowed(skillId)&&hangMaSkillName(skillId);
   })),"tqSelectableNative");
   // One player kit. Skill thường 8001-8005, jump 8006 and Tuyệt Học 1001-1008 are
   // asked at the shared ask gap (10 ms by default). Neither waits for animation or its cooldown row.
@@ -1436,7 +1450,7 @@ __esmLocal175=tqActiveExtraIds;
     const fromRows=[...(role().s?._rtt??[])].filter(tqTuyetHocOwned).map(row=>Number(row[0]));
     const learned=(typeof _vX!=='undefined'?_vX?.ins?.skills:null)??W._vX?.ins?.skills??W._Ba?._rJ?._O$?.ins?.skills??[];
     const fromLearned=(Array.isArray(learned)?learned:[]).map(row=>Number(row?.[0])).filter(id=>catalogActiveId(id)&&tqSkillVariety(id)!==2&&tqSkillVariety(id)!==3);
-    return [...new Set([...fromRows,...fromLearned])].sort((a,b)=>a-b);
+    return [...new Set([...fromRows,...fromLearned,...refreshCloakIllusion()])].sort((a,b)=>a-b);
   }
   function tqActiveRowReady(row,now=Date.now()){
     const id=Number(row?.[0]);
@@ -1718,6 +1732,12 @@ __esmLocal175=tqActiveExtraIds;
     comboPolicy.farRingJump=towerJump.enabled;
     return towerJumpStatus();
   }
+  function cloakIllusionStatus(){return {enabled:cloakIllusion.enabled,ids:refreshCloakIllusion().slice()};}
+  function configureCloakIllusion(config={}){
+    if(config.enabled!==undefined&&typeof config.enabled!=='boolean')throw Error('Cloak illusion.enabled must be a boolean');
+    if(config.enabled!==undefined)cloakIllusion.enabled=config.enabled;
+    return cloakIllusionStatus();
+  }
   function bossBurstStatus(){
     const now=Date.now(),metric=combatBurstWindow(metrics?.report?.()?.current,comboPolicy.burstWindowMs);
     return {enabled:comboPolicy.burstEnabled,windowMs:comboPolicy.burstWindowMs,
@@ -1887,6 +1907,7 @@ __esmLocal175=tqActiveExtraIds;
     configureHolyProcTag,requestHolyProcTag,cancelHolyProcTag,holyProcTagGoal,holyProcTagObserve,holyProcTagCast,
     measureStart,measureStop,measurements,measureCompare,
     catalog:SKILL_CATALOG_API,isBasicSkill:catalogBasicId,isActiveSkill:catalogActiveId,isComboSkill:catalogComboId});
+  W.KVPV_CLOAK_ILLUSION_SKILLS=Object.freeze({configure:configureCloakIllusion,status:cloakIllusionStatus});
 
   function nativeIdsFromRows(rows,filter){
     const out=[],seen=new Set();
@@ -3792,7 +3813,7 @@ __esmLocal383=setTianQuanFiveBasics;
   function setTianQuanTuyetHoc(enabled=true){if(!tqFive)return {enabled:false,available:false,reason:'five_basics_profile_not_loaded'};return tqFive.setTuyetHoc(enabled);}
 __esmLocal386=setTianQuanTuyetHoc;
 
-  const api={configureCombo,comboStatus,configureTowerJump,towerJumpStatus,setLocalLogAutoClear,tianQuan4100Diagnosis,setTianQuan4100BasicSolo,setTianQuan4100Pilot,setTianQuanLuoFeng,setTianQuanCosmic,setTianQuanIdleFill,setTianQuanTHGapBasics,setTianQuanTuyetHocVisualSpeed,setTianQuanBasicVisualSpeed,setTianQuanVisualSpeed,setTianQuanTuyetHoc,setTianQuanTHPace,setTuyetHocPriority,setTianQuanMpackExtras,setTianQuanFiveBasics,setBasicAnimationSpeed,isBasicOnly:__captureESMFunction((__esmLocal393=(()=>tqFive?.active()?(basicSolo4100Active()||!tqFive.allowsTuyetHoc()):CFG.basicOnly)),"isBasicOnly"),releaseOutsideScope,setClientPace,setScanInterval,setConfirmedTailCut,setAfterTHWait,setBasicPace,setInterleaved,setBurst,performance,dps,bossInfo,skill1008Info,version:'1.0.0',start,stop,status,report,setDistance,repairPolling,sync:tick,export:__captureESMFunction((__esmLocal394=(()=>JSON.stringify(report(),null,2))),"export"),history:__captureESMFunction((__esmLocal395=(()=>ST.history.slice())),"history")};
+  const api={configureCombo,comboStatus,configureTowerJump,towerJumpStatus,configureCloakIllusion,cloakIllusionStatus,setLocalLogAutoClear,tianQuan4100Diagnosis,setTianQuan4100BasicSolo,setTianQuan4100Pilot,setTianQuanLuoFeng,setTianQuanCosmic,setTianQuanIdleFill,setTianQuanTHGapBasics,setTianQuanTuyetHocVisualSpeed,setTianQuanBasicVisualSpeed,setTianQuanVisualSpeed,setTianQuanTuyetHoc,setTianQuanTHPace,setTuyetHocPriority,setTianQuanMpackExtras,setTianQuanFiveBasics,setBasicAnimationSpeed,isBasicOnly:__captureESMFunction((__esmLocal393=(()=>tqFive?.active()?(basicSolo4100Active()||!tqFive.allowsTuyetHoc()):CFG.basicOnly)),"isBasicOnly"),releaseOutsideScope,setClientPace,setScanInterval,setConfirmedTailCut,setAfterTHWait,setBasicPace,setInterleaved,setBurst,performance,dps,bossInfo,skill1008Info,version:'1.0.0',start,stop,status,report,setDistance,repairPolling,sync:tick,export:__captureESMFunction((__esmLocal394=(()=>JSON.stringify(report(),null,2))),"export"),history:__captureESMFunction((__esmLocal395=(()=>ST.history.slice())),"history")};
 
   ensureScanMates();
   W.KVPV_TH300=api;

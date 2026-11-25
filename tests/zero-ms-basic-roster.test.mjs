@@ -103,5 +103,7 @@ test('all canonical rosters use the verified player basic set', () => {
   const profile = read('esm/modules/00-tq-basic-profile.mjs');
   assert.match(profile, /const allIds=SKILL_CATALOG_BASIC_ORDER\.slice\(\)/, 'five-basics profile must accept the full catalog');
   assert.match(profile, /Basic profile requires a catalog basic skill ID/, 'old 8001-8009 error must be gone');
+  assert.match(source, /W\._Ba\?\._JJ\?\._QJ\?\.inst\?\.skillLst/, 'cloak illusion combat skills must be discovered from the Phi Phong native model');
+  assert.match(source, /catalogActiveId\(skillId\)\|\|cloakIllusionId\(skillId\)/, 'variety-safe cloak illusion rows must enter the active rotation');
   assert.match(read('esm/data/skill-catalog-api.mjs'), /playerZeroMsBasicIds/);
 });

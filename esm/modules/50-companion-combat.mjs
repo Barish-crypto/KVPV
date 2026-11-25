@@ -125,7 +125,7 @@ export function initialize(){
   // by default: call apply()/reset() only when explicitly requested.
   const SKILL_PACKAGE=Object.freeze({
     name:'KVPV_FINAL_SKILL_PACKAGE',
-    version:'2026-11-25.16',
+    version:'2026-11-25.17',
     companions:Object.freeze({pet:true,fuwa:true,ride:true,than_thu:true,mansion:true}),
     tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:12}),
     rate:Object.freeze({maxPerSec:80,minGapMs:0,petMaxPerSec:80,petMinGapMs:0,fuwaMaxPerSec:80,fuwaMinGapMs:0,rideMaxPerSec:80,rideMinGapMs:0,thanThuMaxPerSec:24,thanThuMinGapMs:15}),
@@ -137,6 +137,7 @@ export function initialize(){
     tuyetHoc:Object.freeze({priority:true,paceMs:1,visualSpeed:1,basicVisualSpeed:1,truTienBasicOnly:true}),
     jump:Object.freeze({towers:true,instantRetreatMs:1200}),
     thPolicy:Object.freeze({towers:Object.freeze({minGapMs:1200,basicStreak:4})}),
+    cloakIllusion:Object.freeze({enabled:true}),
     holyRelicSkills:HOLY_RELIC_SKILLS
   });
   // Clone tab mirrors the main module list but sends far fewer casts: both tabs
@@ -965,6 +966,7 @@ __esmLocal24=stop;
       farSupport:cc.farSupport!==P.farSupport,
       jump:(()=>{const j=W.KVPV_COMBO_POLICY?.towerJumpStatus?.();return j?j.enabled!==P.jump.towers||j.retreatMs!==P.jump.instantRetreatMs:false;})(),
       thPolicy:(()=>{const s=window.KVPV_TH_POLICY?.status?.();return s?s.tower?.minGapMs!==P.thPolicy.towers.minGapMs||s.tower?.basicStreak!==P.thPolicy.towers.basicStreak||s.baseMinGapMs!==3000||s.baseBasicStreak!==8:false;})(),
+      cloakIllusion:(()=>{const s=W.KVPV_CLOAK_ILLUSION_SKILLS?.status?.();return s?s.enabled!==P.cloakIllusion.enabled:false;})(),
       holyRelic:JSON.stringify(cc.holyRelicSkills)!==JSON.stringify(P.holyRelicSkills),
       tuyetHoc:th?(isTruTien()?th.skillPriority==='tuyet_hoc_first':th.tqThPaceMs!==P.tuyetHoc.paceMs||th.skillPriority!=='tuyet_hoc_first'||
         th.tqTuyetHocVisualSpeed!==P.tuyetHoc.visualSpeed||th.tqBasicVisualSpeed!==P.tuyetHoc.basicVisualSpeed):false
@@ -977,6 +979,7 @@ __esmLocal24=stop;
     // Jump 8006 is part of this package on the two 30s tower maps.
     W.KVPV_COMBO_POLICY?.configureTowerJump?.({enabled:P.jump.towers,instantRetreatMs:P.jump.instantRetreatMs});
     window.KVPV_TH_POLICY?.configure?.({tower:{...P.thPolicy.towers}});
+    W.KVPV_CLOAK_ILLUSION_SKILLS?.configure?.({enabled:P.cloakIllusion.enabled});
     // Force the basic-only rule even when drift looks clean: TH mode can be
     // left behind by another map while skillPriority already reads interleaved.
     if(P.tuyetHoc.truTienBasicOnly&&isTruTien()){
@@ -1016,7 +1019,8 @@ __esmLocal24=stop;
       companion:cc?{sources:cc.sources,tempo:cc.tempo,castRate:cc.castRate,approach:cc.approach,companionCooldown:cc.companionCooldown,holyRelicSkills:cc.holyRelicSkills}:null,
       tuyetHoc:th?{tqThPaceMs:th.tqThPaceMs,skillPriority:th.skillPriority,tqTuyetHocVisualSpeed:th.tqTuyetHocVisualSpeed,tqBasicVisualSpeed:th.tqBasicVisualSpeed}:null,
       jump:W.KVPV_COMBO_POLICY?.towerJumpStatus?.()??null,
-      thPolicy:window.KVPV_TH_POLICY?.status?.()??null
+      thPolicy:window.KVPV_TH_POLICY?.status?.()??null,
+      cloakIllusion:W.KVPV_CLOAK_ILLUSION_SKILLS?.status?.()??null
     }};
   }
   W.KVPV_SKILL_PACKAGE=Object.freeze({...SKILL_PACKAGE,apply:applySkillPackage,reset:applySkillPackage,drift:packageDrift,status:skillPackageStatus,configure:configureSkillPackage});
