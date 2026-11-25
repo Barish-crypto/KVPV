@@ -113,7 +113,7 @@ export function initialize(){
     // active variety-2 proc rows and must not be spammed as normal skills.
     3021:30000,3022:0,3031:35000,3032:0,3041:40000,3051:120000,3061:0
   });
-  const companionCooldown={enabled:true,scale:0.04,thanThuScale:0.025,lastAt:Object.create(null)};
+  const companionCooldown={enabled:true,scale:0.05,thanThuScale:0.05,lastAt:Object.create(null)};
   // Experiment: drop only the Thần Thú client cooldown gate. Animation gate,
   // the 20/s Thần Thú lane and the global budget still limit actual sends.
   const thanThuNoCooldown={enabled:false};
@@ -129,20 +129,20 @@ export function initialize(){
   // by default: call apply()/reset() only when explicitly requested.
   const SKILL_PACKAGE=Object.freeze({
     name:'KVPV_FINAL_SKILL_PACKAGE',
-    version:'2026-11-25.26',
+    version:'2026-11-25.27',
     companions:Object.freeze({pet:true,fuwa:true,ride:true,than_thu:true,mansion:true}),
     tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:12}),
     rate:Object.freeze({maxPerSec:80,minGapMs:0,petMaxPerSec:80,petMinGapMs:0,fuwaMaxPerSec:80,fuwaMinGapMs:0,rideMaxPerSec:80,rideMinGapMs:0,thanThuMaxPerSec:24,thanThuMinGapMs:15}),
     approach:Object.freeze({enabled:true,distance:240,castDistance:90,stopDistance:30,minGapMs:700,maxWaitMs:3000,nonBlockingFarRing:true}),
     focus:Object.freeze({petBasic:8012,petBasicCooldownMs:0,phucOaBasicCooldownMs:0,phucOaSkill5614:false}),
-    cooldown:Object.freeze({enabled:true,scale:0.04,thanThuScale:0.025}),
+    cooldown:Object.freeze({enabled:true,scale:0.05,thanThuScale:0.05}),
     thanThuNoCooldown:false,
     farSupport:true,
     tuyetHoc:Object.freeze({priority:true,paceMs:1,visualSpeed:1,basicVisualSpeed:1,truTienBasicOnly:true}),
     jump:Object.freeze({towers:true,instantRetreatMs:1200}),
     thPolicy:Object.freeze({towers:Object.freeze({minGapMs:1500,basicStreak:4})}),
     cloakIllusion:Object.freeze({enabled:true}),
-    nativeCooldown:Object.freeze({scale:0.5}),
+    nativeCooldown:Object.freeze({scale:1}),
     animation:Object.freeze({instant:true,governor:false}),
     damageFirst:Object.freeze({enabled:true,fairEvery:8}),
     holyRelicSkills:HOLY_RELIC_SKILLS
