@@ -20,6 +20,169 @@ export function linhLungScopeGuardDecision({phase,pendingFloor,scopeKind,mismatc
   return {action:'wait',reason:'scope_mismatch_grace'};
 }
 
+/* ===== BOSS DODGE — pure decision core (client-observable signals only) =====
+ * Confirmed from the shipped client bundle:
+ *   boss.combat(skillId) => owner.publish(1039, targetId, skillId)   [client action]
+ *   server result        => victim.publish(1012, source, skillId*10000, damage, flags, receiver)
+ * No telegraph / AoE-warning symbol exists in the client, so the earliest honest
+ * signal is the combat() call. The cast->impact delay is learned from repeated,
+ * matched pairs. Nothing here fabricates damage, server ACK or cooldown changes.
+ * These helpers are pure so they can be regression-tested without a game frame.
+ */
+export const BOSS_DODGE_DEFAULTS=Object.freeze({
+  enabled:true,minPairs:2,minDelayMs:320,maxDelayMs:2800,maxJitterRatio:0.30,
+  minConfidence:0.60,leadMs:330,castDuplicateMs:220,hitDuplicateMs:650,
+  staleMs:3800,cooldownMs:1600,radial:40,side:120,maxBossDistance:325,
+  nearBand:260,forecastToleranceMs:80,sideMin:70,sideMax:180
+});
+function bdNum(v,fallback){const n=Number(v);return Number.isFinite(n)?n:fallback;}
+function bdSkillOf(event){
+  const raw=Number(event?.skillId);
+  if(Number.isSafeInteger(raw)&&raw>0)return raw;
+  const marker=Number(event?.marker);
+  if(Number.isSafeInteger(marker)&&marker>0&&marker%10000===0)return marker/10000;
+  return 0;
+}
+function bdMedian(values){
+  if(!values.length)return null;
+  const s=[...values].sort((a,b)=>a-b),h=Math.floor(s.length/2);
+  return s.length%2?s[h]:(s[h-1]+s[h])/2;
+}
+/* Learn per-skill cast->impact delay from matched pairs.
+ * casts:[{at,skillId}] impacts:[{at,skillId|marker,damage?}]
+ * Returns qualified models sorted by sample count (best first). */
+export function bossDodgeLearnDelays(casts=[],impacts=[],opts={}){
+  const cfg={...BOSS_DODGE_DEFAULTS,...(opts||{})};
+  const hits=new Map();
+  for(const h of impacts){
+    const at=bdNum(h?.at,NaN),id=bdSkillOf(h);
+    if(!Number.isFinite(at)||!id)continue;
+    let arr=hits.get(id);if(!arr)hits.set(id,arr=[]);
+    arr.push(at);
+  }
+  for(const arr of hits.values())arr.sort((a,b)=>a-b);
+  const used=new Set();
+  const models=new Map();
+  const ordered=[...casts].filter(c=>Number.isFinite(bdNum(c?.at,NaN))&&bdSkillOf(c)>0)
+    .sort((a,b)=>Number(a.at)-Number(b.at));
+  for(const c of ordered){
+    const id=bdSkillOf(c),at=Number(c.at);
+    let m=models.get(id);
+    if(!m)models.set(id,m={id,delays:[],lastCastAt:-Infinity});
+    if(at-m.lastCastAt<cfg.castDuplicateMs)continue; // duplicate cast packet
+    const arr=hits.get(id)||[];
+    let delay=null,pick=-1;
+    for(let i=0;i<arr.length;i++){
+      if(used.has(i))continue;
+      const d=arr[i]-at;
+      if(d<cfg.minDelayMs)continue;
+      if(d>cfg.maxDelayMs)break;
+      delay=d;pick=i;break;
+    }
+    if(delay===null)continue;
+    used.add(pick);
+    m.lastCastAt=at;
+    m.delays.push(delay);
+    if(m.delays.length>6)m.delays.shift();
+  }
+  const out=[];
+  for(const m of models.values()){
+    if(m.delays.length<cfg.minPairs)continue;
+    const median=bdMedian(m.delays);
+    const deviation=Math.max(...m.delays.map(v=>Math.abs(v-median)));
+    const confidence=Math.max(0,Math.min(1,1-deviation/Math.max(1,median*cfg.maxJitterRatio)));
+    if(confidence<cfg.minConfidence)continue;
+    out.push({skillId:m.id,medianMs:Math.round(median),confidence:+confidence.toFixed(2),
+      samples:m.delays.length,delays:m.delays.slice()});
+  }
+  return out.sort((a,b)=>b.samples-a.samples||b.confidence-a.confidence);
+}
+/* Pick the soonest imminent impact from a fresh cast using learned delays.
+ * Returns {skillId,castAt,impactAt,etaMs,confidence,samples,source} or null. */
+export function bossDodgeForecast(casts=[],learned=[],now=0,opts={}){
+  const cfg={...BOSS_DODGE_DEFAULTS,...(opts||{})};
+  const byId=new Map();
+  for(const m of learned||[])if(m&&m.skillId>0)byId.set(m.skillId,m);
+  const ordered=[...casts].filter(c=>Number.isFinite(bdNum(c?.at,NaN))&&bdSkillOf(c)>0)
+    .sort((a,b)=>Number(b.at)-Number(a.at));
+  let best=null;
+  for(const c of ordered){
+    const id=bdSkillOf(c),at=Number(c.at),m=byId.get(id);
+    if(!m)continue;
+    const impactAt=at+m.medianMs,etaMs=impactAt-Number(now||0);
+    if(etaMs<-cfg.staleMs||etaMs>cfg.leadMs)continue;
+    if(!best||etaMs<best.etaMs||(etaMs===best.etaMs&&m.confidence>best.confidence))
+      best={skillId:id,marker:id*10000,castAt:at,impactAt,etaMs:Math.round(etaMs),
+        confidence:m.confidence,samples:m.samples,source:'boss-dodge-cast'};
+  }
+  return best;
+}
+/* Directional dodge waypoint. When the far standoff is off (melee trial, goal
+ * 240) the step is SIDE-dominant and clamped inside the melee band, so a dodge
+ * never pushes the player back out to the retired 305 ring. With standoff on it
+ * keeps the legacy radial-out-then-side geometry bounded by maxBossDistance. */
+export function bossDodgeWaypoint(player,boss,opts={}){
+  const cfg={...BOSS_DODGE_DEFAULTS,...(opts||{})};
+  const p=player,b=boss;
+  if(!p||!b||![p.x,p.y,b.x,b.y].every(Number.isFinite))return null;
+  const dx=p.x-b.x,dy=p.y-b.y,d=Math.hypot(dx,dy);
+  if(d<0.001)return null;
+  const ux=dx/d,uy=dy/d,sign=cfg.sign===1?1:-1;
+  const far=cfg.farStandoff||{};
+  const band=cfg.farStandoffOff===true||far.off===true;
+  let radial=bdNum(cfg.radial,cfg.radial),side=bdNum(cfg.side,cfg.side);
+  side=Math.max(cfg.sideMin,Math.min(cfg.sideMax,side));
+  let targetD=d,dir='side';
+  if(band){
+    const min=bdNum(far.min,220),max=bdNum(far.max,260);
+    // Stay inside the melee band: only a small radial nudge, mostly tangent.
+    radial=Math.min(radial,18);
+    targetD=Math.max(min,Math.min(max,d+radial));
+    if(targetD<=min&&d<=min)radial=0;
+    dir=radial>0?'side-out':'side';
+  }else{
+    const limit=Math.max(cfg.maxBossDistance,d);
+    targetD=Math.min(limit,Math.max(d,d+radial));
+    dir=radial>0?'radial-side':'side';
+  }
+  const qx=b.x+ux*targetD-uy*side*sign;
+  const qy=b.y+uy*targetD+ux*side*sign;
+  const qd=Math.hypot(qx-b.x,qy-b.y);
+  if(band&&qd>far.max){
+    const f=far.max/qd;
+    return {x:b.x+(qx-b.x)*f,y:b.y+(qy-b.y)*f,direction:dir,
+      distanceFromBoss:Math.round(far.max),radial:Math.round(radial),side:Math.round(side)};
+  }
+  if(!band&&qd>cfg.maxBossDistance){
+    const f=cfg.maxBossDistance/qd;
+    return {x:b.x+(qx-b.x)*f,y:b.y+(qy-b.y)*f,direction:dir,
+      distanceFromBoss:Math.round(cfg.maxBossDistance),radial:Math.round(radial),side:Math.round(side)};
+  }
+  return {x:qx,y:qy,direction:dir,distanceFromBoss:Math.round(qd),
+    radial:Math.round(radial),side:Math.round(side)};
+}
+/* Full gate decision. Returns {action:'dodge'|'wait',reason,...}. */
+export function bossDodgeDecide(ctx={}){
+  const cfg={...BOSS_DODGE_DEFAULTS,...(ctx.config||{})};
+  if(cfg.enabled===false)return {action:'wait',reason:'disabled'};
+  const fore=ctx.forecast;
+  if(!fore)return {action:'wait',reason:'no_forecast'};
+  if(Number.isFinite(cfg.minConfidence)&&fore.confidence<cfg.minConfidence)
+    return {action:'wait',reason:'low_confidence',confidence:fore.confidence};
+  if(fore.etaMs<-cfg.forecastToleranceMs||fore.etaMs>cfg.leadMs)
+    return {action:'wait',reason:'outside_window',etaMs:fore.etaMs};
+  const cd=cfg.cooldownMs;
+  const since=Number(ctx.now||0)-Number(ctx.lastDodgeAt==null?-Infinity:ctx.lastDodgeAt);
+  if(Number.isFinite(since)&&since<cd)
+    return {action:'wait',reason:'cooldown',cooldownLeftMs:Math.round(cd-since)};
+  const waypoint=bossDodgeWaypoint(ctx.player,ctx.boss,{...cfg,sign:ctx.sign});
+  if(!waypoint)return {action:'wait',reason:'position_missing'};
+  const d=Math.hypot(ctx.player.x-ctx.boss.x,ctx.player.y-ctx.boss.y);
+  if(d>cfg.maxBossDistance+40)return {action:'wait',reason:'boss_too_far',distance:Math.round(d)};
+  return {action:'dodge',reason:'cast_forecast',waypoint,direction:waypoint.direction,
+    etaMs:fore.etaMs,confidence:fore.confidence,distance:Math.round(d)};
+}
+
 export function call_KVPV_ALWAYS923_start(...args){const target=globalThis["KVPV_ALWAYS923"];const fn=globalThis["KVPV_ALWAYS923"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_ALWAYS923.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_ALWAYS923_stop(...args){const target=globalThis["KVPV_ALWAYS923"];const fn=globalThis["KVPV_ALWAYS923"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_ALWAYS923.stop is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_ALWAYS923_status(...args){const target=globalThis["KVPV_ALWAYS923"];const fn=globalThis["KVPV_ALWAYS923"]?.["status"];if(typeof fn!=='function')throw Error("KVPV_ALWAYS923.status is not available");return Reflect.apply(fn,target,args);}
@@ -34410,6 +34573,9 @@ function onBossDamage(source,marker,damage,flags,receiver){
 
   try{v126Observer.onHit(Number(marker),at,Number(damage),Number(flags));}catch(_){__getKVPV94()?.diagnostics?.record(_);}
 
+  // Boss dodge learns the cast->impact delay from the same 1012 marker stream.
+  try{W.KVPV_BOSS_DODGE?.observeImpact?.(Number(marker),at,Number(damage));}catch(_){__getKVPV94()?.diagnostics?.record(_);}
+
   if(Number(marker)!==90220000)return;
 
   const sample=S._bossSurvival?.observe9022(at);
@@ -35239,7 +35405,10 @@ S._tq112=tqModel();
 S._tqDodge=null;
 
 function startTqDodge(c,t,fore){
-  if(__getKVPV82()?.inside?.()!==true){S._tq112.markBlocked('outside Tian Quan');return false;}
+  const bdDodge=String(fore?.source||'')==='boss-dodge-cast';
+  const farScope=__getKVPV38()?.status?.();
+  const farOk=farScope?.inside===true&&['THIEN_QUAN','LINH_LUNG','PHU_VAN'].includes(farScope?.kind);
+  if(__getKVPV82()?.inside?.()!==true&&!farOk){S._tq112.markBlocked('outside boss scope');return false;}
 
   const p=pos(c.me),b=pos(c.boss);
 
@@ -35274,6 +35443,16 @@ function startTqDodge(c,t,fore){
 
   }
 
+  // Boss dodge stays inside the LIVE standoff band: side-dominant at goal 240,
+  // bounded radial+side at 305. Never pushes the player onto the retired ring.
+  if(bdDodge){
+    const sc=W.KVPV_FAR_STANDOFF?.status?.()||{off:W.__KVPV_FAR_STANDOFF_OFF===true,
+      goal:240,min:220,max:260};
+    const wp=bossDodgeWaypoint(p,b,{...BDCFG,farStandoffOff:sc.off,farStandoff:sc,
+      sign:S._tqSide});
+    if(wp){qx=wp.x;qy=wp.y;}
+  }
+
   const basicCadence=String(fore?.source||'').startsWith('v127-basic');
 
   // V12.9: an unverified "safe-zone" short step can override the radial
@@ -35282,7 +35461,9 @@ function startTqDodge(c,t,fore){
 
   const knownHazard=Number(S._tq114?.status?.()?.activeThreats||0)>0;
 
-  const smartWaypoint=(!basicCadence||knownHazard)
+  // A boss-dodge forecast already carries band-safe geometry; do not let the
+  // legacy 325-cap zone planner overwrite it and push back toward the old ring.
+  const smartWaypoint=(!bdDodge&&(!basicCadence||knownHazard))
 
     ?S._tq114?.plan?.(c,t,fore):null;
 
@@ -35307,6 +35488,8 @@ function startTqDodge(c,t,fore){
     S.waypoint={x:qx,y:qy};
 
     sendMove(t);S._tqDodge.moves++;S._tqDodge.lastMoveAt=t;
+
+    if(bdDodge)try{W.KVPV_BOSS_DODGE?._begin?.(t);}catch(_){__getKVPV94()?.diagnostics?.record(_);}
 
     try{v129RecordDodge(fore,d,Math.hypot(qx-b.x,qy-b.y),!!smartWaypoint,t);}catch(_){__getKVPV94()?.diagnostics?.record(_);}
 
@@ -35337,6 +35520,7 @@ function finishTqDodge(reason){
   if(S.phase!=='DODGE')return;
 
   const timedBasic=String(S._tqDodge?.source||'').startsWith('v127-basic');
+  const bdDodge=String(S._tqDodge?.source||'')==='boss-dodge-cast';
 
   S.phase='FIGHT';
 
@@ -35353,6 +35537,8 @@ function finishTqDodge(reason){
   S._tq114?.end?.();
 
   S._tq117?.end?.(reason,clock());
+
+  if(bdDodge)try{W.KVPV_BOSS_DODGE?._finish?.(reason);}catch(_){__getKVPV94()?.diagnostics?.record(_);}
 
   S._tq112.markReturn();
 
@@ -35972,6 +36158,160 @@ W.KVPV_V126_SIGNAL=Object.freeze({version:'12.6.0',config:V126CFG,
   exportJSON:v126Observer.exportJSON,enable:v126Observer.enable,
 
   note:'Preview/measurement only. No automated dodge decision added in V12.6.'});
+
+/* ===== BOSS DODGE — runtime controller =====
+ * Detection: wrap the selected boss native combat() to observe cast calls;
+ * read the already-subscribed 1012 damage events through observeImpact().
+ * Decision: the pure BOSS_DODGE_* helpers declared above.
+ * Execution: hand the forecast to the EXISTING V12 dodge lifecycle
+ * (startTqDodge/tickTqDodge/finishTqDodge) so there is still one movement owner.
+ * The far-scope gate is relaxed here so all three far-ring maps can dodge; the
+ * waypoint stays inside the active standoff band (240 or 305), never ping-pong.
+ */
+const BDCFG={...BOSS_DODGE_DEFAULTS};
+const BDS={enabled:true,casts:[],impacts:[],learned:[],forecast:null,forecasts:0,
+  lastDodgeAt:-Infinity,attempts:0,dodges:0,succeeded:0,damaged:0,damageWindow:false,
+  lastReason:'idle',lastError:'',activeScope:'',bossId:'',sign:1,leaseHeld:false,
+  bound:null,lastCastAt:-Infinity};
+function bdScope(){
+  try{
+    const st=__getKVPV38()?.status?.(),kind=String(st?.kind??'');
+    return {inside:st?.inside===true,kind,
+      far:['THIEN_QUAN','LINH_LUNG','PHU_VAN'].includes(kind),
+      off:W.__KVPV_FAR_STANDOFF_OFF===true,
+      goal:Number(W.KVPV_FAR_STANDOFF?.goal??(W.__KVPV_FAR_STANDOFF_OFF===true?240:305)),
+      min:Number(W.KVPV_FAR_STANDOFF?.min??(W.__KVPV_FAR_STANDOFF_OFF===true?220:300)),
+      max:Number(W.KVPV_FAR_STANDOFF?.max??(W.__KVPV_FAR_STANDOFF_OFF===true?260:310))};
+  }catch(e){return {inside:false,kind:'',far:false,off:false,goal:305,min:300,max:310};}
+}
+function bdTrim(now){
+  const keep=Math.max(BDCFG.staleMs,BDCFG.maxDelayMs)+5000;
+  while(BDS.casts.length&&BDS.casts[0].at<now-keep)BDS.casts.shift();
+  while(BDS.impacts.length&&BDS.impacts[0].at<now-keep)BDS.impacts.shift();
+}
+function bdObserveCast(skillId,at=clock()){
+  if(!BDCFG.enabled||!BDS.enabled)return false;
+  const id=Number(skillId);
+  if(!Number.isSafeInteger(id)||id<=0||id>1000000)return false;
+  const last=BDS.casts[BDS.casts.length-1];
+  if(last&&last.skillId===id&&at-last.at<BDCFG.castDuplicateMs)return false;
+  BDS.casts.push({at,skillId:id});if(BDS.casts.length>240)BDS.casts.shift();
+  BDS.lastCastAt=at;
+  BDS.learned=bossDodgeLearnDelays(BDS.casts,BDS.impacts,BDCFG);
+  BDS.forecast=bossDodgeForecast(BDS.casts,BDS.learned,at,BDCFG);
+  return true;
+}
+function bdObserveImpact(marker,at=clock(),damage=0){
+  if(!BDCFG.enabled||!BDS.enabled)return false;
+  const m=Number(marker);
+  if(!Number.isSafeInteger(m)||m<=0||m%10000!==0)return false;
+  const last=BDS.impacts[BDS.impacts.length-1];
+  if(last&&last.marker===m&&at-last.at<BDCFG.hitDuplicateMs)return false;
+  BDS.impacts.push({at,marker:m,skillId:m/10000,damage:Number(damage)||0});
+  if(BDS.impacts.length>240)BDS.impacts.shift();
+  if(BDS.damageWindow&&Number(damage)>0)BDS.damaged++;
+  BDS.learned=bossDodgeLearnDelays(BDS.casts,BDS.impacts,BDCFG);
+  return true;
+}
+function bdForecast(at=clock()){
+  if(!BDCFG.enabled||!BDS.enabled)return null;
+  bdTrim(at);
+  const before=BDS.forecast?.castAt;
+  BDS.forecast=bossDodgeForecast(BDS.casts,BDS.learned,at,BDCFG);
+  if(BDS.forecast&&BDS.forecast.castAt!==before)BDS.forecasts++;
+  return BDS.forecast;
+}
+function bdDetach(){
+  const b=BDS.bound;if(!b)return;
+  BDS.bound=null;
+  if(b.comp.combat!==b.wrapped)return;
+  try{if(b.own)Object.defineProperty(b.comp,'combat',b.own);else delete b.comp.combat;}
+  catch(e){BDS.lastError=String(e);}
+}
+function bdAttach(boss){
+  bdDetach();
+  if(!boss){BDS.lastError='no boss selected';return false;}
+  const comp=boss.getComponent?.(W._d?._Yct?._Het);
+  if(!comp||typeof comp.combat!=='function'){BDS.lastError='boss combat() not exposed';return false;}
+  const own=Object.getOwnPropertyDescriptor(comp,'combat');
+  if(own&&!own.configurable){BDS.lastError='boss combat non-configurable';return false;}
+  const original=comp.combat;
+  const wrapped=function(...args){
+    if(this===comp){try{bdObserveCast(Number(args[0]),clock());}catch(e){BDS.lastError=String(e);}}
+    return original.apply(this,args);
+  };
+  try{
+    Object.defineProperty(comp,'combat',{configurable:true,writable:true,
+      enumerable:own?.enumerable??false,value:wrapped});
+    BDS.bound={comp,own,original,wrapped};BDS.bossId=oid(boss);BDS.lastError='';
+    return true;
+  }catch(e){BDS.lastError=String(e);return false;}
+}
+function bdReleaseLease(){
+  if(!BDS.leaseHeld)return;
+  BDS.leaseHeld=false;
+  try{W.KVPV_MOVE_ATTACK?.owner?.(false);}catch(e){BDS.lastError=String(e);}
+}
+function bdRestoreLease(){
+  if(BDS.leaseHeld)return;
+  BDS.leaseHeld=true;
+  try{W.KVPV_MOVE_ATTACK?.owner?.(true,bdScope().goal);}catch(e){BDS.lastError=String(e);}
+}
+function bdBegin(t){
+  // Invoked by startTqDodge only for our own forecast source.
+  BDS.attempts++;BDS.dodges++;BDS.lastDodgeAt=t;BDS.sign=BDS.sign===1?-1:1;
+  BDS.damageWindow=true;BDS.lastReason='dodge_started';bdReleaseLease();
+}
+function bdFinish(reason){
+  if(BDS.damageWindow){if(BDS.damaged===0)BDS.succeeded++;BDS.damageWindow=false;}
+  bdRestoreLease();BDS.lastReason=String(reason);
+}
+function bdTick(c,t){
+  if(!BDCFG.enabled||!BDS.enabled)return null;
+  const sc=bdScope();BDS.activeScope=sc.kind;
+  if(!BDS.bound||String(BDS.bossId)!==String(S.bossId))bdAttach(c.boss||S.boss);
+  return bdForecast(t);
+}
+function bdStatus(show=false){
+  const data={version:'1.0.0',enabled:BDCFG.enabled&&BDS.enabled,
+    config:{...BDCFG},activeScope:BDS.activeScope,bossId:BDS.bossId,
+    castsObserved:BDS.casts.length,impactsObserved:BDS.impacts.length,
+    forecasts:BDS.forecasts,leadMs:BDCFG.leadMs,confidence:BDS.forecast?.confidence??null,
+    pending:BDS.forecast?{skillId:BDS.forecast.skillId,etaMs:BDS.forecast.etaMs,
+      confidence:BDS.forecast.confidence,samples:BDS.forecast.samples}:null,
+    learned:BDS.learned,attempts:BDS.attempts,dodges:BDS.dodges,
+    succeeded:BDS.succeeded,damaged:BDS.damaged,lastReason:BDS.lastReason,
+    lastError:BDS.lastError,hooked:!!BDS.bound,leaseHeld:BDS.leaseHeld,
+    note:'Client combat() cast + 1012 impact pairs only. No telegraph, damage, ACK or cooldown spoofing.'};
+  if(show)console.log('[BOSS DODGE]',data);
+  return data;
+}
+W.KVPV_BOSS_DODGE=Object.freeze({
+  version:'1.0.0',config:BDCFG,status:bdStatus,
+  configure(config={}){
+    const keys={enabled:'boolean',leadMs:'number',cooldownMs:'number',radial:'number',
+      side:'number',maxBossDistance:'number',minConfidence:'number',minPairs:'number',
+      staleMs:'number',forecastToleranceMs:'number'};
+    for(const k of Object.keys(config||{})){
+      if(!Object.hasOwn(keys,k))continue;
+      if(keys[k]==='boolean'){if(typeof config[k]!=='boolean')throw Error('KVPV_BOSS_DODGE.'+k+' must be boolean');BDCFG[k]=config[k];}
+      else{const n=Number(config[k]);if(!Number.isFinite(n))throw Error('KVPV_BOSS_DODGE.'+k+' must be finite');BDCFG[k]=n;}
+    }
+    BDS.enabled=BDCFG.enabled;
+    if(!BDCFG.enabled){BDS.forecast=null;bdDetach();bdReleaseLease();}
+    return bdStatus(false);
+  },
+  enable(v=true){return this.configure({enabled:v!==false});},
+  stop(){BDCFG.enabled=false;BDS.enabled=false;BDS.forecast=null;BDS.damageWindow=false;
+    bdDetach();bdReleaseLease();BDS.lastReason='stopped';return bdStatus(false);},
+  observeCast:bdObserveCast,observeImpact:bdObserveImpact,forecast:bdForecast,tick:bdTick,
+  attach(boss){return bdAttach(boss||S.boss);},detach:bdDetach,
+  decide(ctx={}){return bossDodgeDecide({...ctx,config:BDCFG,
+    now:ctx.now??clock(),lastDodgeAt:ctx.lastDodgeAt??BDS.lastDodgeAt,
+    forecast:ctx.forecast??BDS.forecast});},
+  _begin:bdBegin,_finish:bdFinish,
+  note:'Default ON for the far-ring dodge trial. Disable with KVPV_BOSS_DODGE.stop() or configure({enabled:false}).'
+});
 
 
 
@@ -38524,6 +38864,11 @@ function v120Forecast(t){
 
   if(!V120CFG.allowDodge)return null;
 
+  // Boss dodge: learned cast->impact forecast from the native combat() call.
+  // Highest priority because it is an observed boss skill, not a cadence guess.
+  try{const bd=W.KVPV_BOSS_DODGE?.forecast?.(t);if(bd)return bd;}
+  catch(_){__getKVPV94()?.diagnostics?.record(_);}
+
   const basic=v120Optional(__captureESMFunction((__esmLocal2248=(()=>v127Basic.predict(t))),""),'basic-3500',t);
 
   if(basic)return basic;
@@ -38545,6 +38890,9 @@ __esmLocal2247=v120Forecast;
 
 
 function v120Step(c,t,h){
+
+  // Refresh the boss cast hook and the live forecast on every combat tick.
+  try{W.KVPV_BOSS_DODGE?.tick?.(c,t);}catch(_){__getKVPV94()?.diagnostics?.record(_);}
 
   const phase=S.phase;
 
