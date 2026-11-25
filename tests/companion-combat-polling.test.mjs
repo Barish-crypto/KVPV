@@ -51,17 +51,17 @@ test('companion fallback scan tightens near native skill readiness', () => {
     initialize();
     const combat = window.KVPV_COMPANION_COMBAT;
     assert.equal(combat.status().thanThuNoCooldown, false, 'server rejected the trial, so the bypass must boot disabled');
-    assert.equal(combat.status().companionCooldown.thanThuScale, 0.01, 'Thần Thú must start on its lower 1% gate');
+    assert.equal(combat.status().companionCooldown.thanThuScale, 0.025, 'Thần Thú must start on its disconnect-safe 2.5% gate');
     assert.ok(combat.status().pollIntervalMs >= 1);
     assert.ok(combat.status().pollIntervalMs <= 2);
-    assert.deepEqual(combat.status().tempo, { scanMs: 1, readyWindowMs: 24, boostFactor: 0.35, castsPerPoll: 16 });
+    assert.deepEqual(combat.status().tempo, { scanMs: 1, readyWindowMs: 24, boostFactor: 0.35, castsPerPoll: 12 });
     assert.equal(window.KVPV_SKILL_PACKAGE.name, 'KVPV_FINAL_SKILL_PACKAGE');
     assert.ok(window.KVPV_SKILL_PACKAGE.status().lastApplyAt > 0, 'preset must auto-apply at boot on every map');
     assert.equal(typeof window.KVPV_SKILL_PACKAGE.drift, 'function', 'preset drift must be callable');
     assert.equal(window.KVPV_SKILL_PACKAGE.apply(), true, 'preset apply must be callable');
     assert.equal(window.KVPV_SKILL_PACKAGE.status().healthy, true, 'applied preset must be healthy');
     assert.ok(window.KVPV_SKILL_PACKAGE.status().lastApplyAt > 0, 'apply timestamp must be recorded');
-    assert.equal(window.KVPV_SKILL_PACKAGE.status().applied.companion.tempo.castsPerPoll, 16);
+    assert.equal(window.KVPV_SKILL_PACKAGE.status().applied.companion.tempo.castsPerPoll, 12);
     assert.equal(window.KVPV_SKILL_PACKAGE.reset(), true, 'preset reset must be callable');
 
     selector._rtt = [[8001, Date.now() + 100]];
@@ -122,7 +122,7 @@ test('companion source flags and global verified target scope are exposed', () =
   assert.ok(source.includes('if(!owned()||!(scope()||globalScope(role))||!live(role)'), 'the final pre-cast gate must accept a global verified target when standing outside far scope');
   assert.ok(source.includes('targetEligible(target)&&(farRingScope()||master?.isValidTarget?.()===true)'), 'far-ring companions must ignore the native 250-unit isValidTarget gate');
   assert.ok(!source.includes('if(!owned()||!scope()||!live(role)'), 'no bare far-scope gate may remain before companion cast');
-  assert.ok(source.includes('const tempo={scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:16}'), 'companion tempo must default to the validation ceiling');
+  assert.ok(source.includes('const tempo={scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:12}'), 'companion tempo must stay at the disconnect-safe burst');
   assert.ok(source.includes('S.farSupportSkips++'), 'far-support casts must be counted when native range is bypassed');
   assert.ok(source.includes('const farSupport=S.farSupport!==false&&(scope()||globalScope(role))'), 'every companion skill block must work on every map');
   assert.ok(source.includes('const rideOn=forceAll||S.sources.ride!==false'), 'ride source flag must be authoritative');
@@ -158,10 +158,11 @@ test('companion source flags and global verified target scope are exposed', () =
   assert.ok(source.includes("window.KVPV_TH_POLICY?.configure?.({tower:{...P.thPolicy.towers}})"), 'skill package must apply tower TH pacing');
   assert.ok(source.includes('cloakIllusion:Object.freeze({enabled:true})'), 'cloak illusion skills must be part of the skill package');
   assert.ok(source.includes('W.KVPV_CLOAK_ILLUSION_SKILLS?.configure?.({enabled:P.cloakIllusion.enabled})'), 'skill package must apply cloak illusion policy');
-  assert.ok(source.includes('nativeCooldown:Object.freeze({scale:0})'), 'client cooldown bypass must be part of the skill package');
+  assert.ok(source.includes('nativeCooldown:Object.freeze({scale:0.5})'), 'client cooldown hint must keep a safe 2x compression');
   assert.ok(source.includes('animation:Object.freeze({instant:true,governor:false})'), 'instant animation must be part of the skill package');
   assert.ok(source.includes('W.KVPV_NATIVE_COOLDOWN?.configure?.({scale:P.nativeCooldown.scale})'), 'skill package must apply native cooldown compression');
   assert.ok(source.includes('damageFirst:Object.freeze({enabled:true,fairEvery:8})'), 'damage-first must be part of the skill package');
+  assert.ok(source.includes("version:'2026-11-25.26'"), 'skill package must carry the disconnect-safe profile version');
   assert.ok(source.includes('W.KVPV_DAMAGE_FIRST?.configure?.({...P.damageFirst})'), 'skill package must apply damage-first policy');
   assert.ok(source.includes("component(context,'_zet')"), 'approach must use the companion native mover');
   assert.ok(source.includes("approach:{...approach,farRingHold:false},farRingHoldTargets:['player','ride']"), 'status must show only player/ride hold range');
@@ -173,7 +174,7 @@ test('companion source flags and global verified target scope are exposed', () =
   assert.ok(source.includes('function rateAllow(key,burst=false)'), 'continuous mode must use per-companion lanes under a global send budget');
   assert.ok(source.includes('maxPerSec:80,minGapMs:0'), 'global companion budget must be raised');
   assert.ok(source.includes('rideMaxPerSec:80,rideMinGapMs:0'), 'ride lane must be raised');
-  assert.ok(source.includes('thanThuMaxPerSec:28,thanThuMinGapMs:12'), 'Thần Thú budget must be raised');
+  assert.ok(source.includes('thanThuMaxPerSec:24,thanThuMinGapMs:15'), 'Thần Thú budget must stay at the disconnect-safe rate');
   assert.ok(source.includes('const laneCaps={pet:rate.petMaxPerSec,fuwa:rate.fuwaMaxPerSec,ride:rate.rideMaxPerSec,than_thu:rate.thanThuMaxPerSec};'), 'all boosted lanes must have separate caps');
   assert.ok(source.includes("['pet','fuwa','ride','than_thu','mansion','other']"), 'all lanes must be reset per second');
 
@@ -626,7 +627,7 @@ test('Phúc Oa rotates Tiên Kỹ skills with forced cooldown under onlyCommon',
   assert.ok(source.includes("if(phucOaFocus.skillId>0){\n      if(Date.now()<Number(phucOaFocus.readyAt||0))return null;"), 'focus skill must respect its 14s server cooldown');
   assert.ok(source.includes('phucOaFocus:{skillId:phucOaFocus.skillId'), 'focus state must be visible in status');
   assert.ok(source.includes('lastSkillByCompanion:{...S.lastSkillByCompanion}'), 'per-companion last skill must be visible in status');
-  assert.ok(source.includes('const companionCooldown={enabled:true,scale:0.02,thanThuScale:0.01,lastAt:Object.create(null)}'), 'companion cooldown must default to 2% with a separate 1% Thần Thú scale');
+  assert.ok(source.includes('const companionCooldown={enabled:true,scale:0.04,thanThuScale:0.025,lastAt:Object.create(null)}'), 'companion cooldown must keep a nonzero gate after the server disconnect');
   assert.ok(source.includes('THAN_THU_SKILL_IDS.has(Number(id))?companionCooldown.thanThuScale:companionCooldown.scale'), 'Thần Thú must use its own cooldown scale');
   assert.ok(source.includes('c.thanThuScale<0.01'), 'per-family scale must stay above zero after server rejected a full bypass');
   assert.ok(source.includes('const HOLY_RELIC_SKILLS=Object.freeze({'), 'Thánh Trang skills must be registered in the companion skill registry');
@@ -1917,7 +1918,7 @@ test('companion skills respect half of their catalog cooldown', () => {
     const combat = window.KVPV_COMPANION_COMBAT;
     const tuned = combat.configure({ tempo: { castsPerPoll: 1 }, rate: { minGapMs: 0, maxPerSec: 60, petMinGapMs: 0 } });
     assert.equal(tuned.companionCooldown.enabled, true);
-    assert.equal(tuned.companionCooldown.scale, 0.02);
+    assert.equal(tuned.companionCooldown.scale, 0.04);
     assert.deepEqual(tuned.holyRelicSkills, { passive: [3021, 3031, 3041, 3051, 3061], proc: [3022, 3032] });
     combat.sync(false);
     assert.deepEqual(casts, [8012], 'first cast is allowed');

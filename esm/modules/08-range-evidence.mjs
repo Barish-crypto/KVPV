@@ -1513,7 +1513,7 @@ __esmLocal175=tqActiveExtraIds;
   W.KVPV_GAP_SKILL_RETREAT=gapSkillRetreat;
   // Compress only the remaining client cooldown shown to the native selector.
   // Original rows are never rewritten and the server still rejects a real CD.
-  const nativeCooldown={scale:0};
+  const nativeCooldown={scale:0.5};
   function compressedRows(rows,now){
     if(!Array.isArray(rows))return rows;
     const scale=Number(nativeCooldown.scale);
