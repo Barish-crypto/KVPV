@@ -1513,7 +1513,7 @@ __esmLocal175=tqActiveExtraIds;
   W.KVPV_GAP_SKILL_RETREAT=gapSkillRetreat;
   // Compress only the remaining client cooldown shown to the native selector.
   // Original rows are never rewritten and the server still rejects a real CD.
-  const nativeCooldown={scale:0.5};
+  const nativeCooldown={scale:0};
   function compressedRows(rows,now){
     if(!Array.isArray(rows))return rows;
     const scale=Number(nativeCooldown.scale);
@@ -1527,8 +1527,8 @@ __esmLocal175=tqActiveExtraIds;
   }
   function nativeCooldownStatus(){return {scale:nativeCooldown.scale,divisor:Math.round(1/nativeCooldown.scale)};}
   function configureNativeCooldown(config={}){
-    if(config.scale!==undefined&&(!Number.isFinite(Number(config.scale))||Number(config.scale)<0.01||Number(config.scale)>1))
-      throw Error('Native cooldown scale must be 0.01..1');
+    if(config.scale!==undefined&&(!Number.isFinite(Number(config.scale))||Number(config.scale)<0||Number(config.scale)>1))
+      throw Error('Native cooldown scale must be 0..1');
     if(config.scale!==undefined)nativeCooldown.scale=Number(config.scale);
     return nativeCooldownStatus();
   }

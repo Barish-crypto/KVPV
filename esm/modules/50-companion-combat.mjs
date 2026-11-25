@@ -125,7 +125,7 @@ export function initialize(){
   // by default: call apply()/reset() only when explicitly requested.
   const SKILL_PACKAGE=Object.freeze({
     name:'KVPV_FINAL_SKILL_PACKAGE',
-    version:'2026-11-25.23',
+    version:'2026-11-25.24',
     companions:Object.freeze({pet:true,fuwa:true,ride:true,than_thu:true,mansion:true}),
     tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:12}),
     rate:Object.freeze({maxPerSec:80,minGapMs:0,petMaxPerSec:80,petMinGapMs:0,fuwaMaxPerSec:80,fuwaMinGapMs:0,rideMaxPerSec:80,rideMinGapMs:0,thanThuMaxPerSec:24,thanThuMinGapMs:15}),
@@ -138,7 +138,8 @@ export function initialize(){
     jump:Object.freeze({towers:true,instantRetreatMs:1200}),
     thPolicy:Object.freeze({towers:Object.freeze({minGapMs:1500,basicStreak:4})}),
     cloakIllusion:Object.freeze({enabled:true}),
-    nativeCooldown:Object.freeze({scale:0.5}),
+    nativeCooldown:Object.freeze({scale:0}),
+    animation:Object.freeze({instant:true,governor:false}),
     damageFirst:Object.freeze({enabled:true,fairEvery:8}),
     holyRelicSkills:HOLY_RELIC_SKILLS
   });
@@ -970,6 +971,7 @@ __esmLocal24=stop;
       thPolicy:(()=>{const s=window.KVPV_TH_POLICY?.status?.();return s?s.tower?.minGapMs!==P.thPolicy.towers.minGapMs||s.tower?.basicStreak!==P.thPolicy.towers.basicStreak||s.baseMinGapMs!==1500||s.baseBasicStreak!==4:false;})(),
       cloakIllusion:(()=>{const s=W.KVPV_CLOAK_ILLUSION_SKILLS?.status?.();return s?s.enabled!==P.cloakIllusion.enabled:false;})(),
       nativeCooldown:(()=>{const s=W.KVPV_NATIVE_COOLDOWN?.status?.();return s?s.scale!==P.nativeCooldown.scale:false;})(),
+      animation:(()=>{const s=W.KVPV_COMBAT_VISUAL?.status?.();return s?(s.unlimited!==P.animation.instant||s.governor.enabled!==P.animation.governor):false;})(),
       damageFirst:(()=>{const s=W.KVPV_DAMAGE_FIRST?.status?.();return s?s.enabled!==P.damageFirst.enabled||s.fairEvery!==P.damageFirst.fairEvery:false;})(),
       holyRelic:JSON.stringify(cc.holyRelicSkills)!==JSON.stringify(P.holyRelicSkills),
       tuyetHoc:th?(isTruTien()?th.skillPriority==='tuyet_hoc_first':th.tqThPaceMs!==P.tuyetHoc.paceMs||th.skillPriority!=='tuyet_hoc_first'||
@@ -985,6 +987,7 @@ __esmLocal24=stop;
     window.KVPV_TH_POLICY?.configure?.({tower:{...P.thPolicy.towers}});
     W.KVPV_CLOAK_ILLUSION_SKILLS?.configure?.({enabled:P.cloakIllusion.enabled});
     W.KVPV_NATIVE_COOLDOWN?.configure?.({scale:P.nativeCooldown.scale});
+    W.KVPV_COMBAT_VISUAL?.configure?.({enabled:true,unlimited:P.animation.instant,governor:P.animation.governor});
     W.KVPV_DAMAGE_FIRST?.configure?.({...P.damageFirst});
     // Force the basic-only rule even when drift looks clean: TH mode can be
     // left behind by another map while skillPriority already reads interleaved.
@@ -1028,6 +1031,7 @@ __esmLocal24=stop;
       thPolicy:window.KVPV_TH_POLICY?.status?.()??null,
       cloakIllusion:W.KVPV_CLOAK_ILLUSION_SKILLS?.status?.()??null,
       nativeCooldown:W.KVPV_NATIVE_COOLDOWN?.status?.()??null,
+      animation:W.KVPV_COMBAT_VISUAL?.status?.()??null,
       damageFirst:W.KVPV_DAMAGE_FIRST?.status?.()??null
     }};
   }
