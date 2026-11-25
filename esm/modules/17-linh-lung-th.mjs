@@ -6,7 +6,7 @@
  * Khối thứ hai, nếu TH300 đã có, bật tuyệt học, animation giữ mặc định 1, scan 1, interleaved 310.
  * Hai chỗ khác có thể gọi start khi daily đang rảnh trên map thường: 29-quest-goals.js khi nhiệm vụ chính là tầng Linh Lung, và 33-progress-planner.js khi thiếu nguyên liệu Pháp Bảo.
  */
-import {getKVPV_FAR_SCOPE as __getKVPV0,getKVPV_LINHLUNG922 as __getKVPV1,getKVPV_LINHLUNG_TH as __getKVPV2,getKVPV_MODE as __getKVPV3,getKVPV_TH300 as __getKVPV4} from '../api.mjs';
+import {getKVPV_FAR_SCOPE as __getKVPV0,getKVPV_LINHLUNG922 as __getKVPV1,getKVPV_LINHLUNG_TH as __getKVPV2,getKVPV_MODE as __getKVPV3,getKVPV_TH300 as __getKVPV4,getKVPV_V1 as __getKVPV5} from '../api.mjs';
 export function call_KVPV_LINHLUNG_TH_start(...args){const target=globalThis["KVPV_LINHLUNG_TH"];const fn=globalThis["KVPV_LINHLUNG_TH"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_LINHLUNG_TH.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_LINHLUNG_TH_stop(...args){const target=globalThis["KVPV_LINHLUNG_TH"];const fn=globalThis["KVPV_LINHLUNG_TH"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_LINHLUNG_TH.stop is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_LINHLUNG_TH_status(...args){const target=globalThis["KVPV_LINHLUNG_TH"];const fn=globalThis["KVPV_LINHLUNG_TH"]?.["status"];if(typeof fn!=='function')throw Error("KVPV_LINHLUNG_TH.status is not available");return Reflect.apply(fn,target,args);}
@@ -41,7 +41,7 @@ export function initialize(){
 
 (__captureESMFunction((__esmLocal0=(() => {
 
-  const W=window;let enabled=__getKVPV2()?.enabled!==false;
+  const W=window;let enabled=__getKVPV2()?.enabled!==false,manualStopped=false,lastAutoAt=0,lastAutoScope='';
 
   W.KVPV_LINHLUNG_TH=Object.freeze({
 
@@ -55,21 +55,42 @@ const tower=__getKVPV1();
 
       if(!tower?.start)throw Error('Thiếu bộ vượt Linh Lung Tháp');
 
-      enabled=true;
+      enabled=true;manualStopped=false;
       __getKVPV3().armTianQuan();return tower.start(options);},
 
     stop(){
 __esmLocal3=__captureESMMethod(this,"stop","init");
-enabled=false;
-const result=__getKVPV1()?.stop?.('Dừng vượt Linh Lung Tuyệt Học');__getKVPV3()?.syncMap?.();return result;},
+      enabled=false;manualStopped=true;
+      const result=__getKVPV1()?.stop?.('Dừng vượt Linh Lung Tuyệt Học');__getKVPV3()?.syncMap?.();return result;},
 
     status(){
 __esmLocal4=__captureESMMethod(this,"status","init");
-return {enabled,scope:__getKVPV0()?.status?.(),tower:__getKVPV1()?.status?.(false),
-      burst30s:W.KVPV_COMBO_POLICY?.status?.()?.burst30s??null,
+return {enabled,manualStopped,scope:__getKVPV0()?.status?.(),tower:__getKVPV1()?.status?.(false),
+      burst30s:W.KVPV_COMBO_POLICY?.status?.()?.burst30s??null,autoArmed:lastAutoAt>0,
       combat:__getKVPV4()?.status?.(false),recovery:{enabled:true,leavePct:35,returnPct:100,finishBossHpPct:2}};}
 
   });
+
+  // Quest goals only start this module for one specific main quest. Entering
+  // Linh Lung by another route left TH300/HitRun disarmed while companions
+  // still attacked, so the main character looked frozen. Auto-arm on map entry
+  // unless the user explicitly stopped the tower.
+  function autoArm(){
+    const scope=W.KVPV_FAR_SCOPE?.status?.(),kind=String(scope?.kind??'');
+    if(kind!=='LINH'+'_LUNG')return;
+    const key=kind+'/'+String(scope?.current??'')+'/'+String(scope?.floor??'');
+    if(key===lastAutoScope&&Date.now()-lastAutoAt<10000)return;
+    lastAutoScope=key;
+    if(manualStopped)return;
+    const towerActive=W.KVPV_LINHLUNG922?.status?.(false)?.active===true;
+    const mode=String(W.KVPV_MODE?.status?.(false)?.mode??'OFF');
+    if(towerActive&&mode!=='OFF')return;
+    if(Date.now()-lastAutoAt<3000)return;
+    lastAutoAt=Date.now();
+    try{W.KVPV_LINHLUNG_TH.start();}catch(_){}
+  }
+  const schedule=(__getKVPV5()?.timers?.setInterval??W.setInterval);
+  if(typeof schedule==='function'){schedule(autoArm,1000);autoArm();}
 
 })),""))();
 

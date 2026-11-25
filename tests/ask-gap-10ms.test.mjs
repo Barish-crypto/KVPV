@@ -109,6 +109,10 @@ test('every canonical ask gate uses the shared gap, not a hardcoded 100ms', () =
   assert.match(autoTq, /setTianQuanFiveBasics\?\.\(true,0\)/);
   assert.match(autoTq, /setTuyetHocPriority\?\.\(true,1\)/, 'auto Thiên Quan must use the 1ms Tuyệt Học priority pace');
   assert.ok(autoTq.includes("kind??'')==='TRU_TIEN'"), 'auto Thiên Quan must recognise Trừ Tiên basic-only scope');
+  const linhLung = read('esm/modules/17-linh-lung-th.mjs');
+  assert.match(linhLung, /function autoArm\(\)/, 'Linh Lung must auto-arm its tower controller on map entry');
+  assert.ok(linhLung.includes("kind!=='LINH'+'_LUNG'"), 'auto-arm must only fire on Linh Lung');
+  assert.ok(linhLung.includes('if(manualStopped)return;'), 'manual stop must not be overridden by auto-arm');
   assert.match(autoTq, /setTianQuanTuyetHocVisualSpeed\?\.\(1\)/, 'Tuyệt Học visual must stay at native default');
   assert.match(autoTq, /setTianQuanBasicVisualSpeed\?\.\(1\)/, 'basic visual must stay at native default');
   for (const file of ['16-phu-van-th.mjs', '17-linh-lung-th.mjs', '11-auto-tianquan.mjs']) {
