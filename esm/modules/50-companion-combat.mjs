@@ -125,7 +125,7 @@ export function initialize(){
   // by default: call apply()/reset() only when explicitly requested.
   const SKILL_PACKAGE=Object.freeze({
     name:'KVPV_FINAL_SKILL_PACKAGE',
-    version:'2026-11-25.22',
+    version:'2026-11-25.23',
     companions:Object.freeze({pet:true,fuwa:true,ride:true,than_thu:true,mansion:true}),
     tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:12}),
     rate:Object.freeze({maxPerSec:80,minGapMs:0,petMaxPerSec:80,petMinGapMs:0,fuwaMaxPerSec:80,fuwaMinGapMs:0,rideMaxPerSec:80,rideMinGapMs:0,thanThuMaxPerSec:24,thanThuMinGapMs:15}),
@@ -139,6 +139,7 @@ export function initialize(){
     thPolicy:Object.freeze({towers:Object.freeze({minGapMs:1500,basicStreak:4})}),
     cloakIllusion:Object.freeze({enabled:true}),
     nativeCooldown:Object.freeze({scale:0.5}),
+    damageFirst:Object.freeze({enabled:true,fairEvery:8}),
     holyRelicSkills:HOLY_RELIC_SKILLS
   });
   // Clone tab mirrors the main module list but sends far fewer casts: both tabs
@@ -969,6 +970,7 @@ __esmLocal24=stop;
       thPolicy:(()=>{const s=window.KVPV_TH_POLICY?.status?.();return s?s.tower?.minGapMs!==P.thPolicy.towers.minGapMs||s.tower?.basicStreak!==P.thPolicy.towers.basicStreak||s.baseMinGapMs!==1500||s.baseBasicStreak!==4:false;})(),
       cloakIllusion:(()=>{const s=W.KVPV_CLOAK_ILLUSION_SKILLS?.status?.();return s?s.enabled!==P.cloakIllusion.enabled:false;})(),
       nativeCooldown:(()=>{const s=W.KVPV_NATIVE_COOLDOWN?.status?.();return s?s.scale!==P.nativeCooldown.scale:false;})(),
+      damageFirst:(()=>{const s=W.KVPV_DAMAGE_FIRST?.status?.();return s?s.enabled!==P.damageFirst.enabled||s.fairEvery!==P.damageFirst.fairEvery:false;})(),
       holyRelic:JSON.stringify(cc.holyRelicSkills)!==JSON.stringify(P.holyRelicSkills),
       tuyetHoc:th?(isTruTien()?th.skillPriority==='tuyet_hoc_first':th.tqThPaceMs!==P.tuyetHoc.paceMs||th.skillPriority!=='tuyet_hoc_first'||
         th.tqTuyetHocVisualSpeed!==P.tuyetHoc.visualSpeed||th.tqBasicVisualSpeed!==P.tuyetHoc.basicVisualSpeed):false
@@ -983,6 +985,7 @@ __esmLocal24=stop;
     window.KVPV_TH_POLICY?.configure?.({tower:{...P.thPolicy.towers}});
     W.KVPV_CLOAK_ILLUSION_SKILLS?.configure?.({enabled:P.cloakIllusion.enabled});
     W.KVPV_NATIVE_COOLDOWN?.configure?.({scale:P.nativeCooldown.scale});
+    W.KVPV_DAMAGE_FIRST?.configure?.({...P.damageFirst});
     // Force the basic-only rule even when drift looks clean: TH mode can be
     // left behind by another map while skillPriority already reads interleaved.
     if(P.tuyetHoc.truTienBasicOnly&&isTruTien()){
@@ -1024,7 +1027,8 @@ __esmLocal24=stop;
       jump:W.KVPV_COMBO_POLICY?.towerJumpStatus?.()??null,
       thPolicy:window.KVPV_TH_POLICY?.status?.()??null,
       cloakIllusion:W.KVPV_CLOAK_ILLUSION_SKILLS?.status?.()??null,
-      nativeCooldown:W.KVPV_NATIVE_COOLDOWN?.status?.()??null
+      nativeCooldown:W.KVPV_NATIVE_COOLDOWN?.status?.()??null,
+      damageFirst:W.KVPV_DAMAGE_FIRST?.status?.()??null
     }};
   }
   W.KVPV_SKILL_PACKAGE=Object.freeze({...SKILL_PACKAGE,apply:applySkillPackage,reset:applySkillPackage,drift:packageDrift,status:skillPackageStatus,configure:configureSkillPackage});

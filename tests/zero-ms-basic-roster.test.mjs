@@ -107,5 +107,7 @@ test('all canonical rosters use the verified player basic set', () => {
   assert.match(source, /catalogActiveId\(skillId\)\|\|cloakIllusionId\(skillId\)/, 'variety-safe cloak illusion rows must enter the active rotation');
   assert.match(source, /const nativeCooldown=\{scale:0\.5\}/, 'native client cooldown must be compressed 2x');
   assert.match(source, /copy\[1\]=now\+\(due-now\)\*scale/, 'only copied rows get the compressed timestamp');
+  assert.match(source, /const damageFirst=\{enabled:true,fairEvery:8\}/, 'damage-first must apply on every map');
+  assert.match(source, /damageFirst\.enabled\|\|skillPriority==='tuyet_hoc_first'/, 'map roster must use verified damage ranking');
   assert.match(read('esm/data/skill-catalog-api.mjs'), /playerZeroMsBasicIds/);
 });

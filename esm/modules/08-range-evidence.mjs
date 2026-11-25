@@ -1533,6 +1533,19 @@ __esmLocal175=tqActiveExtraIds;
     return nativeCooldownStatus();
   }
   W.KVPV_NATIVE_COOLDOWN=Object.freeze({configure:configureNativeCooldown,status:nativeCooldownStatus});
+  // Pick the highest verified-damage ready skill on every map. Keep a periodic
+  // round-robin turn so procs and variety still get exercised.
+  const damageFirst={enabled:true,fairEvery:8};
+  function damageFirstStatus(){return {enabled:damageFirst.enabled,fairEvery:damageFirst.fairEvery};}
+  function configureDamageFirst(config={}){
+    if(config.enabled!==undefined&&typeof config.enabled!=='boolean')throw Error('Damage-first.enabled must be a boolean');
+    if(config.fairEvery!==undefined&&(!Number.isSafeInteger(config.fairEvery)||config.fairEvery<2||config.fairEvery>64))
+      throw Error('Damage-first.fairEvery must be an integer 2..64');
+    if(config.enabled!==undefined)damageFirst.enabled=config.enabled;
+    if(config.fairEvery!==undefined)damageFirst.fairEvery=config.fairEvery;
+    return damageFirstStatus();
+  }
+  W.KVPV_DAMAGE_FIRST=Object.freeze({configure:configureDamageFirst,status:damageFirstStatus});
   let playerAskDepth=0;
   function guardedNative(native,ctx,args){
     const now=Date.now();
@@ -2964,8 +2977,8 @@ __esmLocal257=selectBasic;
 
       const ranked=__captureESMFunction((__esmLocal286=(rows=>filter(rows).sort(__captureESMFunction((__esmLocal287=((a,b)=>{
 
-      const tower=['LINH'+'_LUNG','PHU'+'_VAN','TRU_TIEN'].includes(__getKVPV4()?.status?.().kind),fairTurn=ST.castAttempts%4===0;
-        if((skillPriority==='tuyet_hoc_first'||tower&&!mixed.enabled)&&!fairTurn){const delta=score(b[0])-score(a[0]);if(delta)return delta;}
+      const tower=['LINH'+'_LUNG','PHU'+'_VAN','TRU_TIEN'].includes(__getKVPV4()?.status?.().kind),fairTurn=ST.castAttempts%damageFirst.fairEvery===0;
+        if((damageFirst.enabled||skillPriority==='tuyet_hoc_first'||tower&&!mixed.enabled)&&!fairTurn){const delta=score(b[0])-score(a[0]);if(delta)return delta;}
 
         return order.indexOf(Number(a[0]))-order.indexOf(Number(b[0]));
 
@@ -3838,7 +3851,7 @@ __esmLocal383=setTianQuanFiveBasics;
   function setTianQuanTuyetHoc(enabled=true){if(!tqFive)return {enabled:false,available:false,reason:'five_basics_profile_not_loaded'};return tqFive.setTuyetHoc(enabled);}
 __esmLocal386=setTianQuanTuyetHoc;
 
-  const api={configureCombo,comboStatus,configureTowerJump,towerJumpStatus,configureCloakIllusion,cloakIllusionStatus,configureNativeCooldown,nativeCooldownStatus,setLocalLogAutoClear,tianQuan4100Diagnosis,setTianQuan4100BasicSolo,setTianQuan4100Pilot,setTianQuanLuoFeng,setTianQuanCosmic,setTianQuanIdleFill,setTianQuanTHGapBasics,setTianQuanTuyetHocVisualSpeed,setTianQuanBasicVisualSpeed,setTianQuanVisualSpeed,setTianQuanTuyetHoc,setTianQuanTHPace,setTuyetHocPriority,setTianQuanMpackExtras,setTianQuanFiveBasics,setBasicAnimationSpeed,isBasicOnly:__captureESMFunction((__esmLocal393=(()=>tqFive?.active()?(basicSolo4100Active()||!tqFive.allowsTuyetHoc()):CFG.basicOnly)),"isBasicOnly"),releaseOutsideScope,setClientPace,setScanInterval,setConfirmedTailCut,setAfterTHWait,setBasicPace,setInterleaved,setBurst,performance,dps,bossInfo,skill1008Info,version:'1.0.0',start,stop,status,report,setDistance,repairPolling,sync:tick,export:__captureESMFunction((__esmLocal394=(()=>JSON.stringify(report(),null,2))),"export"),history:__captureESMFunction((__esmLocal395=(()=>ST.history.slice())),"history")};
+  const api={configureCombo,comboStatus,configureTowerJump,towerJumpStatus,configureCloakIllusion,cloakIllusionStatus,configureNativeCooldown,nativeCooldownStatus,configureDamageFirst,damageFirstStatus,setLocalLogAutoClear,tianQuan4100Diagnosis,setTianQuan4100BasicSolo,setTianQuan4100Pilot,setTianQuanLuoFeng,setTianQuanCosmic,setTianQuanIdleFill,setTianQuanTHGapBasics,setTianQuanTuyetHocVisualSpeed,setTianQuanBasicVisualSpeed,setTianQuanVisualSpeed,setTianQuanTuyetHoc,setTianQuanTHPace,setTuyetHocPriority,setTianQuanMpackExtras,setTianQuanFiveBasics,setBasicAnimationSpeed,isBasicOnly:__captureESMFunction((__esmLocal393=(()=>tqFive?.active()?(basicSolo4100Active()||!tqFive.allowsTuyetHoc()):CFG.basicOnly)),"isBasicOnly"),releaseOutsideScope,setClientPace,setScanInterval,setConfirmedTailCut,setAfterTHWait,setBasicPace,setInterleaved,setBurst,performance,dps,bossInfo,skill1008Info,version:'1.0.0',start,stop,status,report,setDistance,repairPolling,sync:tick,export:__captureESMFunction((__esmLocal394=(()=>JSON.stringify(report(),null,2))),"export"),history:__captureESMFunction((__esmLocal395=(()=>ST.history.slice())),"history")};
 
   ensureScanMates();
   W.KVPV_TH300=api;
