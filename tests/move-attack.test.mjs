@@ -411,13 +411,16 @@ test('diagnosis always reads as a Vietnamese sentence and survives a broken PvP 
   assert.equal(status.pvpGuard, '');
 });
 
-test('the jump skill is off by default and still gated at a far-ring boss', () => {
+test('jump is auto-enabled on tower maps with immediate 310 retreat and no cooldown', () => {
   const source = read('esm/modules/08-range-evidence.mjs');
-  // 8006 is a leap toward the target. Offering it while the far ring demands a
-  // 310 standoff trades distance for a jump into one-shot range, which is how
-  // the character used to die at high Linh Lung / Phù Văn floors.
-  assert.match(source, /jumpInBasic:false/);
-  assert.match(source, /farRingJump:false/);
+  // 8006 stays opt-in outside the two 30s tower maps. On those maps it runs
+  // with the client cooldown ignored and a radial moveTo in the cast's own tick.
+  assert.match(source, /jumpInBasic:towerJumpScope\(\)/);
+  assert.match(source, /farRingJump:towerJumpScope\(\)/);
+  assert.match(source, /const TOWER_JUMP_SCOPES=Object\.freeze\(\['LINH'\+'_LUNG','PHU'\+'_VAN'\]\)/);
+  assert.match(source, /ids\.includes\(id\)&&\(\(towerJumpScope\(\)&&id===8006\)/);
+  assert.match(source, /if\(tower\)\{gapRetreat\.lastMove=0;moveTo310\(\);\}/);
+  assert.match(source, /gapRetreat\.until=now\+\(tower\?1200:2500\)/);
   assert.match(source, /let orderedBasic=typeof options\?\.rankBasic/);
   assert.match(source, /if\(comboPolicy\.jumpInBasic!==true&&!farRingBoss\(\)&&orderedBasic\.includes\(8006\)\)\{/);
   assert.match(source, /if\(farRingBoss\(\)&&\(comboPolicy\.farRingJump!==true\|\|tqStandStill\(\)\)&&orderedBasic\.includes\(8006\)\)\{/);

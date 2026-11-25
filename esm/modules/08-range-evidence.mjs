@@ -1456,6 +1456,10 @@ __esmLocal175=tqActiveExtraIds;
     finally{W.KVPV_SKILL_SWEEP_CALL=false;}
   }
   const gapRetreat={until:0,armed:0,role:null,target:null,sawClose:false,lastMove:0};
+  // The two 30s tower maps auto-enable jump 8006 with an immediate radial
+  // retreat; every other scope keeps the conservative opt-in behavior.
+  const TOWER_JUMP_SCOPES=Object.freeze(['LINH'+'_LUNG','PHU'+'_VAN']);
+  const towerJumpScope=__captureESMFunction((()=>TOWER_JUMP_SCOPES.includes(__getKVPV4()?.status?.()?.kind)),"towerJumpScope");
   function gapPoint(entity){const p=entity?.property?.get?.('position'),x=Number(p?.x),y=Number(p?.y);return Number.isFinite(x)&&Number.isFinite(y)?{x,y}:null;}
   function gapSelector(role){const key=W._d?._Yct?._Eet;return key?role?.getComponent?.(key):null;}
   function gapMover(role){const key=W._d?._Yct?._zet;return key?role?.getComponent?.(key):null;}
@@ -1482,8 +1486,13 @@ __esmLocal175=tqActiveExtraIds;
   function gapSkillRetreat(role,target,skillId){
     if(tqStandStill())return false;
     if(!gapSkill(role,skillId)||!target)return false;
-    const now=Date.now();
-    gapRetreat.until=now+2500;gapRetreat.armed=now;gapRetreat.role=role;gapRetreat.target=target;gapRetreat.sawClose=false;
+    const now=Date.now(),tower=towerJumpScope();
+    gapRetreat.until=now+(tower?1200:2500);
+    gapRetreat.armed=now-(tower?1000:0);
+    gapRetreat.role=role;gapRetreat.target=target;gapRetreat.sawClose=false;
+    // On tower maps start the radial recovery in the same tick as the cast;
+    // no 400ms grace period and no 2.5s freeze after the leap.
+    if(tower){gapRetreat.lastMove=0;moveTo310();}
     return true;
   }
   W.KVPV_GAP_SKILL_RETREAT=gapSkillRetreat;
@@ -1526,10 +1535,10 @@ __esmLocal175=tqActiveExtraIds;
     // Jump 8006 leaps toward the target by design and arms the 2.5s ring-return
     // hold, which reads as a freeze after one full basic cycle. Off in the
     // automatic pool everywhere; opt in with configure({jumpInBasic:true}).
-    jumpInBasic:false,
+    jumpInBasic:towerJumpScope(),
     // Far-ring Bosses additionally require an explicit opt-in because the leap
     // breaks the 310 standoff and can be fatal on high floors.
-    farRingJump:false};
+    farRingJump:towerJumpScope()};
 
   const burstState={key:'',startedAt:0,endsAt:0,casts:0,thCasts:0,lastThAt:0,thSkips:0,bySkill:Object.create(null)};
   // The burst order helper rebuilds a Map + Set and sorts with a catalog lookup
@@ -1712,7 +1721,7 @@ __esmLocal175=tqActiveExtraIds;
       note:'Fallback chain tries up to 5 ready candidates per ask so a native rejection no longer wastes the slot.'},
     basicOrder:comboPolicy.basicOrder.slice(),jumpSkillIds:JUMP_SKILL_IDS.slice(),thOrder:comboPolicy.thOrder.slice(),burst30s:bossBurstStatus(),burstLab:burstLabStatus(),
     jump:{inBasic:comboPolicy.jumpInBasic===true,jumpSkips:ST.jumpInBasicSkips,
-      note:'8006 is off in the automatic basic pool: it arms the 2.5s ring-return hold and reads as a freeze after one full cycle. configure({jumpInBasic:true}) opts back in.'},
+      note:towerJumpScope()?'8006 is auto-enabled for Linh Lung / Phu Van; cooldown ignored and radial retreat starts immediately':'8006 is off in the automatic basic pool: it arms the 2.5s ring-return hold and reads as a freeze after one full cycle. configure({jumpInBasic:true}) opts back in.'},
     farRing:{active:farRingBoss(),goal:farRingGoal(),jumpAllowed:comboPolicy.farRingJump===true,jumpSkips:ST.farRingJumpSkips},
     catalog:{meta:SKILL_CATALOG_META,basicCount:SKILL_CATALOG_BASIC_IDS.length,activeCount:SKILL_CATALOG_ACTIVE_IDS.length,
       excludedCount:SKILL_CATALOG_EXCLUDED_IDS.length,basicIds:SKILL_CATALOG_BASIC_IDS.slice(),activeIds:SKILL_CATALOG_ACTIVE_IDS.slice(),
@@ -1904,7 +1913,7 @@ __esmLocal175=tqActiveExtraIds;
   function comboReadyRows(ids,active,common,now){
     const rows=[...active,...common].filter(row=>{
       const id=Number(row?.[0]);
-      return ids.includes(id)&&Number.isFinite(Number(row?.[1]))&&Number(row[1])<now;
+      return ids.includes(id)&&((towerJumpScope()&&id===8006)||(Number.isFinite(Number(row?.[1]))&&Number(row[1])<now));
     });
     const seen=new Set(),unique=[];
     for(const row of rows){const id=Number(row[0]);if(!seen.has(id)){seen.add(id);unique.push([id,Number(row[1])]);}}
