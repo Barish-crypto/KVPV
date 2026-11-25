@@ -21,8 +21,8 @@ test('TH policy needs both a basic streak and a wall-clock gap', () => {
   const policy = w.KVPV_TH_POLICY;
   const status = policy.status();
   assert.equal(status.enabled, true);
-  assert.equal(status.minGapMs, 500);
-  assert.equal(status.basicStreak, 2);
+  assert.equal(status.minGapMs, 1500);
+  assert.equal(status.basicStreak, 4);
 
   const realNow = Date.now;
   let clock = 1000000;
@@ -30,16 +30,16 @@ test('TH policy needs both a basic streak and a wall-clock gap', () => {
   try {
     policy.record(1008); // anchor lastThAt to this clock
     assert.equal(policy.allow(), false, 'fresh session must not open with TH');
-    policy.record(8001);
-    assert.equal(policy.allow(), false, '1 basic is not enough');
+    for (let i = 0; i < 3; i++) policy.record(8001 + i);
+    assert.equal(policy.allow(), false, '3 basics are not enough');
     policy.record(8005);
-    assert.equal(policy.allow(), false, '2 basics still need the 500ms gap');
-    clock += 500;
+    assert.equal(policy.allow(), false, '4 basics still need the 1500ms gap');
+    clock += 1500;
     assert.equal(policy.allow(), true);
     policy.record(1008);
     assert.equal(policy.status().thCasts, 2);
     assert.equal(policy.status().basicSinceTh, 0);
-    clock += 500;
+    clock += 1500;
     assert.equal(policy.allow(), false, 'gap alone is not enough after a TH');
   } finally {
     Date.now = realNow;
@@ -52,16 +52,16 @@ test('tower maps open Tuyệt Học faster without changing the base policy', ()
   initPacing();
   const policy = w.KVPV_TH_POLICY;
   const status = policy.status();
-  assert.equal(status.minGapMs, 500);
-  assert.equal(status.basicStreak, 2);
-  assert.equal(status.baseMinGapMs, 500, 'base policy now applies to every map');
-  assert.equal(status.baseBasicStreak, 2, 'base policy now applies to every map');
-  assert.deepEqual(status.tower, { minGapMs: 500, basicStreak: 2 });
+  assert.equal(status.minGapMs, 1500);
+  assert.equal(status.basicStreak, 4);
+  assert.equal(status.baseMinGapMs, 1500, 'base policy now applies to every map');
+  assert.equal(status.baseBasicStreak, 4, 'base policy now applies to every map');
+  assert.deepEqual(status.tower, { minGapMs: 1500, basicStreak: 4 });
   const tuned = policy.configure({ tower: { minGapMs: 1000, basicStreak: 3 } });
   assert.equal(tuned.minGapMs, 1000);
   assert.equal(tuned.basicStreak, 3);
   w.KVPV_FAR_SCOPE = { status: () => ({ kind: 'OUTSIDE' }) };
-  assert.equal(policy.status().minGapMs, 500);
+  assert.equal(policy.status().minGapMs, 1500);
 });
 
 test('policy is configurable and can be turned off for the old behaviour', () => {

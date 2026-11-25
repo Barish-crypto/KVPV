@@ -125,7 +125,7 @@ export function initialize(){
   // by default: call apply()/reset() only when explicitly requested.
   const SKILL_PACKAGE=Object.freeze({
     name:'KVPV_FINAL_SKILL_PACKAGE',
-    version:'2026-11-25.21',
+    version:'2026-11-25.22',
     companions:Object.freeze({pet:true,fuwa:true,ride:true,than_thu:true,mansion:true}),
     tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:12}),
     rate:Object.freeze({maxPerSec:80,minGapMs:0,petMaxPerSec:80,petMinGapMs:0,fuwaMaxPerSec:80,fuwaMinGapMs:0,rideMaxPerSec:80,rideMinGapMs:0,thanThuMaxPerSec:24,thanThuMinGapMs:15}),
@@ -136,9 +136,9 @@ export function initialize(){
     farSupport:true,
     tuyetHoc:Object.freeze({priority:true,paceMs:1,visualSpeed:1,basicVisualSpeed:1,truTienBasicOnly:true}),
     jump:Object.freeze({towers:true,instantRetreatMs:1200}),
-    thPolicy:Object.freeze({towers:Object.freeze({minGapMs:500,basicStreak:2})}),
+    thPolicy:Object.freeze({towers:Object.freeze({minGapMs:1500,basicStreak:4})}),
     cloakIllusion:Object.freeze({enabled:true}),
-    nativeCooldown:Object.freeze({scale:0.2}),
+    nativeCooldown:Object.freeze({scale:0.5}),
     holyRelicSkills:HOLY_RELIC_SKILLS
   });
   // Clone tab mirrors the main module list but sends far fewer casts: both tabs
@@ -966,7 +966,7 @@ __esmLocal24=stop;
       thanThuNoCooldown:cc.thanThuNoCooldown!==P.thanThuNoCooldown,
       farSupport:cc.farSupport!==P.farSupport,
       jump:(()=>{const j=W.KVPV_COMBO_POLICY?.towerJumpStatus?.();return j?j.enabled!==P.jump.towers||j.retreatMs!==P.jump.instantRetreatMs:false;})(),
-      thPolicy:(()=>{const s=window.KVPV_TH_POLICY?.status?.();return s?s.tower?.minGapMs!==P.thPolicy.towers.minGapMs||s.tower?.basicStreak!==P.thPolicy.towers.basicStreak||s.baseMinGapMs!==500||s.baseBasicStreak!==2:false;})(),
+      thPolicy:(()=>{const s=window.KVPV_TH_POLICY?.status?.();return s?s.tower?.minGapMs!==P.thPolicy.towers.minGapMs||s.tower?.basicStreak!==P.thPolicy.towers.basicStreak||s.baseMinGapMs!==1500||s.baseBasicStreak!==4:false;})(),
       cloakIllusion:(()=>{const s=W.KVPV_CLOAK_ILLUSION_SKILLS?.status?.();return s?s.enabled!==P.cloakIllusion.enabled:false;})(),
       nativeCooldown:(()=>{const s=W.KVPV_NATIVE_COOLDOWN?.status?.();return s?s.scale!==P.nativeCooldown.scale:false;})(),
       holyRelic:JSON.stringify(cc.holyRelicSkills)!==JSON.stringify(P.holyRelicSkills),
