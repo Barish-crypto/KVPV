@@ -85,7 +85,8 @@ export function initialize(){
 
     generations:new Map(carry?.actor===actor?carry.generations:[]),seen:new Map(carry?.actor===actor?carry.seen:[]),
 
-    requests:carry?.actor===actor?carry.requests:0,reason:'starting',lastError:'',skipped:[],history:[]};
+    requests:carry?.actor===actor?carry.requests:0,reason:'starting',lastError:'',skipped:[],history:[],
+    disconnectAuto:carry?.actor===actor?carry.disconnectAuto!==false:true};
 
   const ui=__captureESMFunction((__esmLocal1=(()=>W._ft?._Y4n?.ins)),"ui");
 
@@ -94,6 +95,15 @@ export function initialize(){
   const norm=__captureESMFunction((__esmLocal3=(text=>String(text??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').trim().toLowerCase())),"norm");
 
   const agree=__captureESMFunction((__esmLocal4=(button=>button&&button.visible!==false&&button.disabled!==true&&button.gray!==true&&/^dong y\s*(?:\(\s*\d+\s*\))?$/.test(norm(button.label)))),"agree");
+  const disconnectNotice=(id,title,content)=>{const heading=norm(title);const body=norm(content);return S.disconnectAuto===true&&id===675&&(!heading||/nhac nho/.test(heading))&&/^ngat ket noi voi server\s*!?\s*$/.test(body);};
+  function confirmDisconnect(panel){const id=675,button=panel?.okBtn;
+    if(!panel||panel.destroyed===true||panel.visible===false||!panel.parent||!agree(button)||typeof button.event!=='function')return false;
+    const generation=S.generations.get(id)||0,seen=S.seen.get(id);
+    if(seen?.panel===panel&&seen.generation===generation)return false;
+    S.seen.set(id,{panel,generation});if(S.seen.size>200)S.seen.delete(S.seen.keys().next().value);
+    S.requests++;S.reason='disconnect_relogin_requested';
+    S.history.push({at:Date.now(),id,kind:'disconnect_relogin'});if(S.history.length>60)S.history.shift();
+    button.event('click');S.priorityUntil=Date.now()+10;schedule();return true;}
 
   function detach(){const h=S.hook;if(h&&h.obj.open===h.fn){if(h.descriptor)Object.defineProperty(h.obj,'open',h.descriptor);else delete h.obj.open;}S.hook=null;}
 __esmLocal5=detach;
@@ -121,9 +131,11 @@ __esmLocal8=attach;
 
   function tick(){if(!S.enabled||S.busy)return false;S.busy=true;try{
 
-    if(!owned()){stop();S.reason='actor_or_session_changed';return;}
-
     const manager=ui();attach(manager);S.skipped=[];
+
+    if(!owned()){const panel=manager?.isOpened?.(675)===true?(manager.getPanelById?.(675)||manager.getDialogById?.(675)):null;
+      if(panel&&disconnectNotice(675,panel.title??panel.titleTxt?.text??'',panel.contentTxt?.innerHTML??panel.contentTxt?.text??panel.content)&&confirmDisconnect(panel))return true;
+      stop();S.reason='actor_or_session_changed';return;}
 
     
 
@@ -222,6 +234,7 @@ __esmLocal8=attach;
       if(paidText&&!nativeResult){S.skipped.push({id,reason:'potential_currency_cost'});continue;}
 
       const information=id===12&&typeof panel._oBn?.run!=='function';
+      const disconnect=disconnectNotice(id,panel.title??panel.titleTxt?.text??'',panel.contentTxt?.innerHTML??panel.contentTxt?.text??panel.content??panel.contentTxt?.text);
 
       
 
@@ -235,14 +248,14 @@ __esmLocal8=attach;
 
         typeof bag?.quickOneKeyFusion==='function'&&handler?.method===bag.quickOneKeyFusion&&handler?.caller===bag&&typeof handler?.run==='function';
 
-      if(!information&&!result&&!fusion){S.skipped.push({id,reason:'unverified_action_cost'});continue;}
+      if(!information&&!result&&!fusion&&!disconnect){S.skipped.push({id,reason:'unverified_action_cost'});continue;}
 
       const nativeGeneric=id===12&&typeof panel._aBn==='function';
 
       if(!nativeGeneric&&typeof button.event!=='function'&&!(result&&typeof panel.close==='function'))continue;
 
+      if(disconnect){if(confirmDisconnect(panel))return true;continue;}
       S.seen.set(id,{panel,generation});if(S.seen.size>200)S.seen.delete(S.seen.keys().next().value);
-
       S.requests++;S.reason='native_agree_requested';S.history.push({at:Date.now(),id,kind:fusion?'bag_quick_fusion':information?'information':result?'battle_result':'confirmation'});if(S.history.length>60)S.history.shift();
 
       if(nativeGeneric)panel._aBn();else if(result&&typeof panel.close==='function')panel.close();else button.event('click');
@@ -269,7 +282,7 @@ __esmLocal10=tick;
 __esmLocal13=beforeTask;
 
 
-  function status(){return {enabled:S.enabled,priority:'before_scene_tasks_and_quick_use',confirmAll:S.confirmAll,allowKNB:false,unknownCosts:'manual',asynchronous:true,pollMs:1000,requests:S.requests,
+  function status(){return {enabled:S.enabled,priority:'before_scene_tasks_and_quick_use',confirmAll:S.confirmAll,disconnectAuto:S.disconnectAuto,allowKNB:false,unknownCosts:'manual',asynchronous:true,pollMs:1000,requests:S.requests,
 
     reason:S.reason,lastError:S.lastError,skipped:S.skipped.map(__captureESMFunction((__esmLocal15=(x=>({...x}))),"")),history:S.history.map(__captureESMFunction((__esmLocal16=(x=>({...x}))),""))};}
 __esmLocal14=status;
@@ -286,12 +299,13 @@ __esmLocal18=start;
 
 
   W.KVPV_CONFIRM_POPUPS=Object.freeze({start,stop,status,sync:schedule,beforeTask,
+    configure(config={}){if(!config||typeof config!=='object'||Array.isArray(config))throw Error('Confirm popups config must be an object');if(config.disconnectAuto!==undefined){if(typeof config.disconnectAuto!=='boolean')throw Error('Confirm popups disconnectAuto must be boolean');S.disconnectAuto=config.disconnectAuto;schedule();}return status();},
 
     setAll(value){
 __esmLocal19=__captureESMMethod(this,"setAll","init");
 S.confirmAll=value===true;schedule();return status();},
 
-    _handoff:__captureESMFunction((__esmLocal20=(()=>({actor,confirmAll:S.confirmAll,generations:[...S.generations],seen:[...S.seen],requests:S.requests}))),"_handoff")});start();
+    _handoff:__captureESMFunction((__esmLocal20=(()=>({actor,confirmAll:S.confirmAll,disconnectAuto:S.disconnectAuto,generations:[...S.generations],seen:[...S.seen],requests:S.requests}))),"_handoff")});start();
 
 })),""))();
 
