@@ -3382,7 +3382,10 @@ __esmLocal266=bind;
           if(ST.positioning&&ST.moveGoal){ST.ownMove=true;try{r.m.stop?.();}finally{ST.ownMove=false;}}
           ST.positioning=false;ST.moveGoal=null;ST.positionSample=null;ST.positionRetries=0;
           ST.positionOffset=0;ST.positionCommands=0;ST.positionPause=null;ST.lastReason='standing_still';
-          return;
+          // Holding the ring is not a reason to stop casting. If the exact
+          // waypoint tolerance just missed but the shared cast band still
+          // accepts the distance, fire from here instead of standing frozen.
+          fastCast(r);return;
         }
         // Off the exact goal: one bounded radial waypoint back to 306/307.
         // No orbit, no back arc, no angular recovery, no second sender.

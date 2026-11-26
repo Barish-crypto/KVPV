@@ -961,7 +961,9 @@ test('all three far rings re-acquire a lost native boss target instead of idling
     for (const kind of ['THIEN' + '_QUAN', 'LINH' + '_LUNG', 'PHU' + '_VAN']) {
       for (const key of keys) Object.defineProperty(globalThis, key, { configurable: true, writable: true, value: null });
       const searches = [];
-      let eligibleTarget = false,targetType = 4;
+      // A previous-wave boss can still be a live monster (type 1, hp > 0)
+      // while no longer matching the active wave's scope eligibility.
+      let eligibleTarget = false,targetType = 1;
       const target = {
         property: {
           get(key) {
@@ -1037,8 +1039,96 @@ test('all three far rings re-acquire a lost native boss target instead of idling
     assert.match(source, /reacquireFarTarget\(scope,target,'tower'\)/);
     assert.match(source, /reacquireFarTarget\(scope,target,'tian_quan'\)/);
     assert.match(source, /user\.selectTar\(1,-1\)/);
-    assert.match(source, /const hasLiveMonster=!!target&&target\.isValid!==false&&type===1/);
+    assert.match(source, /if\(__callKVPV1\(target\)\)return false;/);
+    assert.match(source, /lastTianQuanKey===key&&tqFighting/);
+    assert.match(source, /lastTowerRetryAt<3000/);
   } finally {
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  }
+});
+
+test('Thiên Quan rearms HitRun if it stops on an unchanged wave key', () => {
+  const keys = ['window', 'KVPV_MODE', 'KVPV_TH300', 'KVPV_V1', 'KVPV_FAR_SCOPE',
+    'KVPV_FAR_STANDOFF', 'KVPV_MOVE_ATTACK', 'KVPV_TQ_POSITION_ONLY', 'KVPV_HITRUN1',
+    'KVPV_HITRUN_AUTO', 'KVPV_RANGE281', 'KVPV_TH_FAR', 'KVPV_TQ_SCOPE',
+    'KVPV_BASIC10', 'KVPV_EXPERIMENTAL_BOOST'];
+  const previous = new Map(keys.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  const realNow = Date.now;
+  let now = realNow();
+  Date.now = () => now;
+  try {
+    for (const key of keys) Object.defineProperty(globalThis, key, { configurable: true, writable: true, value: null });
+    const target = {
+      property: { get: key => key === 'type' ? 1 : key === 'hp' ? [1000, 1000] :
+        key === 'id' ? 'boss1' : key === 'occ' ? 100 : key === 'position' ? { x: 306, y: 0 } : undefined }
+    };
+    const role = {
+      property: { get: key => key === 'position' ? { x: 0, y: 0 } : key === 'hp' ? [1000, 1000] : undefined },
+      getComponent: key => key === 'combat' ? { target, combat() {} } : key === 'mover' ? { moveTo() {}, stop() {} } : null
+    };
+    const scope = { kind: 'THIEN' + '_QUAN', inside: true, current: 1, floor: 1 };
+    const farScope = { status: () => scope, inside: () => true, eligible: () => true, goalFor: () => 306 };
+    const hrState = { running: false, phase: 'OFF', bossId: 'boss1', starts: 0 };
+    const hitrun = {
+      start() { hrState.starts++; hrState.running = true; hrState.phase = 'FIGHT'; return {}; },
+      stop() { hrState.running = false; hrState.phase = 'OFF'; },
+      status: () => hrState
+    };
+    const w = {
+      __KVPV_OWN_ACTOR_ID: '123456',
+      __KVPV_USER_UI_UNTIL: 0,
+      __KVPV_UNIVERSAL_HALTED: false,
+      _Ba: {
+        _rJ: { _O$: { ins: { actorId: '123456', isDead: false, selectTar() {} } } },
+        _Co: { _Mo: { ins: { curLv: 7, auto: false } } }
+      },
+      _C: { _Ba: { instance: { getRole: () => role } } },
+      _d: { _Yct: { _Het: 'combat', _zet: 'mover' } },
+      console: { info() {}, warn() {}, error() {}, table() {} },
+      setInterval: () => ({}),
+      clearInterval() {},
+      KVPV_FAR_SCOPE: farScope,
+      KVPV_FAR_STANDOFF: { goalFor: () => 306 },
+      KVPV_MOVE_ATTACK: { standStill: () => true, ringRecovery: () => true, owning: () => false, allow: () => false },
+      KVPV_TQ_POSITION_ONLY: { enabled: false, distance: 306 },
+      KVPV_TH300: { start() {}, stop() {}, sync() {}, status: () => ({ running: true, confirmedSkills: [] }) },
+      KVPV_RANGE281: { setTrialRange() {}, enable() {} },
+      KVPV_V1: { timers: { setInterval: () => ({}), clearInterval() {} }, diagnostics: { record() {} } }
+    };
+    Object.defineProperties(globalThis, {
+      window: { configurable: true, writable: true, value: w },
+      KVPV_MODE: { configurable: true, writable: true, value: null },
+      KVPV_FAR_SCOPE: { configurable: true, writable: true, value: farScope },
+      KVPV_FAR_STANDOFF: { configurable: true, writable: true, value: w.KVPV_FAR_STANDOFF },
+      KVPV_MOVE_ATTACK: { configurable: true, writable: true, value: w.KVPV_MOVE_ATTACK },
+      KVPV_TQ_POSITION_ONLY: { configurable: true, writable: true, value: w.KVPV_TQ_POSITION_ONLY },
+      KVPV_TH300: { configurable: true, writable: true, value: w.KVPV_TH300 },
+      KVPV_RANGE281: { configurable: true, writable: true, value: w.KVPV_RANGE281 },
+      KVPV_V1: { configurable: true, writable: true, value: w.KVPV_V1 },
+      KVPV_HITRUN1: { configurable: true, writable: true, value: hitrun },
+      KVPV_HITRUN_AUTO: { configurable: true, writable: true,
+        value: { rearm() {}, stop() {}, repairPolling() {}, status: () => ({ enabled: true, lastMode: 'session-unavailable' }) } }
+    });
+
+    initModes();
+    const mode = w.KVPV_MODE;
+    mode.start('BOSS_TH300_SCAN');
+    mode.syncMap();
+    assert.equal(hrState.starts, 1, 'first live boss arms HitRun');
+
+    hrState.running = false; hrState.phase = 'OFF';
+    now += 1000;
+    mode.syncMap();
+    assert.equal(hrState.starts, 1, 'same key respects the 3s rearm cooldown');
+
+    now += 4000;
+    mode.syncMap();
+    assert.equal(hrState.starts, 2, 'stopped HitRun on the same boss re-arms after cooldown');
+  } finally {
+    Date.now = realNow;
     for (const [key, descriptor] of previous) {
       if (descriptor) Object.defineProperty(globalThis, key, descriptor);
       else delete globalThis[key];

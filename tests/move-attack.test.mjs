@@ -595,7 +595,7 @@ test('Thiên Quan only radial-recovers to the 310 ring, never orbits', () => {
   assert.ok(pacingSource.includes('function smartScanEnabled(kind=maFarScope())'), 'smart scanning must be scope-aware');
   assert.ok(pacingSource.includes('const fine=!!far&&smartScanEnabled(far)'), 'tower maps must not fine-scan positions');
   assert.ok(!/if\(tqStandStill\(\)\)\{[\s\S]{0,400}isValidRange\(\)/.test(range), 'main player must cast from the 310 band, not the native class range');
-  assert.match(range, /if\(tqStandStill\(\)\)\{[\s\S]{0,800}ST\.lastReason='standing_still'/);
+  assert.match(range, /if\(tqStandStill\(\)\)\{[\s\S]{0,800}ST\.lastReason='standing_still';[\s\S]{0,300}fastCast\(r\);return;/);
   assert.match(range, /W\.KVPV_MOVE_ATTACK\?\.beginRingRecovery\?\.\(\)/);
   assert.match(range, /ST\.lastReason='ring_recovery_to_goal'/);
   assert.match(range, /if\(tqStandStill\(\)\)return false;/);

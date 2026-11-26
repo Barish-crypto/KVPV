@@ -98,7 +98,7 @@ export function initialize(){
 
     history:[],statusErrors:{}};
 
-  let scopedMode=null,mapTimer=null,towerAttempt=null,lastScopeKey=null,lastMaintenanceAt=-Infinity,lastTianQuanKey=null,lastTruAcquire=-Infinity,lastTowerRetryAt=-Infinity;
+  let scopedMode=null,mapTimer=null,towerAttempt=null,lastScopeKey=null,lastMaintenanceAt=-Infinity,lastTianQuanKey=null,lastTruAcquire=-Infinity,lastTowerRetryAt=-Infinity,lastTqRetryAt=-Infinity;
   // A lost/dead native target used to freeze all three far rings: TH300 waits
   // on `not_tianquan_boss`, HitRun yields to TH300, and the only native target
   // search lived in the Tru Tien branch. Keep one bounded re-acquire path.
@@ -252,7 +252,9 @@ __esmLocal5=guardEntryMove;
     // selected. Previous code treated this as completed forever and froze PvE.
     // Re-arm only after a bounded delay, never every map-watcher tick.
     const existing=__getKVPV3()?.status?.(false);
-    if(towerAttempt===key&&existing?.running===true)return;
+    const towerFighting=existing?.running===true&&
+      (existing?.phase===undefined||existing.phase==='FIGHT');
+    if(towerAttempt===key&&towerFighting)return;
     if(towerAttempt===key&&Date.now()-lastTowerRetryAt<3000)return;
 
     const hr=__getKVPV3()?.status?.(false);
@@ -292,13 +294,20 @@ __esmLocal7=syncTowerBoss;
 
     const id=String(target.property?.get?.('id')??target.id??''),occ=Number(target.property?.get?.('occ'));
 
-    const key=scope.current+'/'+String(W._Ba?._Co?._Mo?.ins?.curLv??'')+'/'+occ+'/'+id;if(!id||lastTianQuanKey===key)return;
+    const key=scope.current+'/'+String(W._Ba?._Co?._Mo?.ins?.curLv??'')+'/'+occ+'/'+id;
+    if(!id)return;
 
     const hr=__getKVPV3()?.status?.(false);
+    const tqFighting=hr?.running===true&&hr.phase==='FIGHT';
+    // A boss can stop HitRun during a wave (event yield, retreat or floor
+    // transition) without changing id/occ. The old same-key return left the
+    // actor parked at the far ring forever; re-arm after a bounded cooldown.
+    if(lastTianQuanKey===key&&tqFighting)return;
+    if(lastTianQuanKey===key&&Date.now()-lastTqRetryAt<3000)return;
 
     if(!tqNoHeal()&&lastTianQuanKey===null&&hr?.running&&String(hr.bossId)===id){lastTianQuanKey=key;return;}
 
-    lastTianQuanKey=key;
+    lastTianQuanKey=key;lastTqRetryAt=Date.now();
 
     try{
 
@@ -364,7 +373,7 @@ __esmLocal8=syncTianQuanBoss;
       __getKVPV7()?.setClientPace?.(1); // restore original default for other modes
     if(scope){const key=scope.kind+'/'+scope.current+'/'+(scope.floor??'');
 
-      if(lastScopeKey!==null&&lastScopeKey!==key){stopOwners('Đổi phạm vi/map/tầng');S.mode=MODE.OFF;towerAttempt=null;lastTianQuanKey=null;}
+      if(lastScopeKey!==null&&lastScopeKey!==key){stopOwners('Đổi phạm vi/map/tầng');S.mode=MODE.OFF;towerAttempt=null;lastTianQuanKey=null;lastTqRetryAt=-Infinity;}
 
 
       lastScopeKey=key;}
@@ -452,16 +461,14 @@ __esmLocal10=watchMap;
 
   // Native-only target recovery. selectTar(1,-1) is the same monsters-only call
   // already used for Tru Tien and the generic combat engine; it does not touch
-  // RPC, cooldown, range or server state. Never steal a valid Boss target.
+  // RPC, cooldown, range or server state. The scope eligibility gate is the
+  // authority: a stale live monster from the previous wave is not a valid Boss
+  // target and must not freeze the ring forever.
   function reacquireFarTarget(scope,target,reason){
     if(!scope||scope.inside!==true||!FAR_RING_KINDS.includes(String(scope.kind??'')))return false;
-    // Never disturb a live monster target whose class/occ is merely not yet
-    // recognized by the scope gate. Only a missing, dead, invalid or non-monster
-    // target needs native re-selection; the old TH300 wait stays intact otherwise.
-    const type=Number(target?.property?.get?.('type')),hp=target?.property?.get?.('hp');
-    const hasLiveMonster=!!target&&target.isValid!==false&&type===1&&
-      (!Array.isArray(hp)||Number(hp[0])>0);
-    if(hasLiveMonster)return false;
+    // Keep the current target only when this scope still accepts it. On Thiên
+    // Quan the gate checks the config occ for the active wave, so a leftover
+    // live monster from the prior wave correctly falls through to native re-selection.
     if(__callKVPV1(target))return false;
     const now=Date.now();
     if(now-lastFarTargetSearchAt<1000)return false;
@@ -645,7 +652,7 @@ __esmLocal19=choose;
 
       releaseEntryMove();
 
-      scopedMode=null;lastTianQuanKey=null;if(mapTimer!=null){(__getKVPV12()?.timers?.clearInterval??W.clearInterval)?.(mapTimer);mapTimer=null;}
+      scopedMode=null;lastTianQuanKey=null;lastTqRetryAt=-Infinity;if(mapTimer!=null){(__getKVPV12()?.timers?.clearInterval??W.clearInterval)?.(mapTimer);mapTimer=null;}
 
       stopOwners(reason);S.mode=MODE.OFF;S.reason=reason;S.switches++;
 
@@ -794,7 +801,7 @@ __esmLocal21=start;
 
   
 
-  function armTianQuan(){lastTianQuanKey=null;watchMap(MODE.BOSS_TH300_SCAN);syncMap();return status(false);}
+  function armTianQuan(){lastTianQuanKey=null;lastTqRetryAt=-Infinity;watchMap(MODE.BOSS_TH300_SCAN);syncMap();return status(false);}
 __esmLocal22=armTianQuan;
 
 
