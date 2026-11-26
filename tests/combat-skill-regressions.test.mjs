@@ -841,3 +841,112 @@ test('mode adopts a relogged owned actor without losing the STOP detail', () => 
     }
   }
 });
+
+test('tower native moveTo never chases inward while ring recovery is armed', () => {
+  const keys = ['window', 'KVPV_MODE', 'KVPV_TH300', 'KVPV_V1', 'KVPV_FAR_SCOPE',
+    'KVPV_FAR_STANDOFF', 'KVPV_MOVE_ATTACK', 'KVPV_TQ_POSITION_ONLY', 'KVPV_HITRUN1',
+    'KVPV_HITRUN_AUTO', 'KVPV_RANGE281', 'KVPV_TH_FAR', 'KVPV_TQ_SCOPE',
+    'KVPV_BASIC10', 'KVPV_EXPERIMENTAL_BOOST'];
+  const previous = new Map(keys.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  const nativeMoves = [];
+  let targetX = 307;
+  const target = {
+    property: {
+      get(key) {
+        if (key === 'type') return 1;
+        if (key === 'hp') return [1000, 1000];
+        if (key === 'id') return 'boss1';
+        if (key === 'position') return { x: targetX, y: 0 };
+        return undefined;
+      }
+    }
+  };
+  const mover = { moveTo(x, y) { nativeMoves.push({ x, y }); } };
+  const role = {
+    property: { get: key => key === 'position' ? { x: 0, y: 0 } : key === 'hp' ? [1000, 1000] : undefined },
+    getComponent: key => key === 'combat' ? { target } : key === 'mover' ? mover : null
+  };
+  const scope = { kind: 'LINH' + '_LUNG', inside: true, current: 1, floor: 1 };
+  const farScope = {
+    status: () => scope,
+    inside: () => true,
+    eligible: () => true,
+    goalFor: kind => kind === 'THIEN' + '_QUAN' ? 306 : 307
+  };
+  const th300 = {
+    start() {}, stop() {}, sync() {},
+    status: () => ({ running: true, confirmedSkills: [] })
+  };
+  const w = {
+    __KVPV_OWN_ACTOR_ID: '123456',
+    __KVPV_USER_UI_UNTIL: 0,
+    __KVPV_UNIVERSAL_HALTED: false,
+    _Ba: { _rJ: { _O$: { ins: { actorId: '123456', isDead: false } } } },
+    _C: { _Ba: { instance: { getRole: () => role } } },
+    _d: { _Yct: { _Het: 'combat', _zet: 'mover' } },
+    console: { info() {}, warn() {}, error() {}, table() {} },
+    setInterval: () => ({}),
+    clearInterval() {},
+    KVPV_FAR_SCOPE: farScope,
+    KVPV_FAR_STANDOFF: { goalFor: kind => farScope.goalFor(kind) },
+    KVPV_MOVE_ATTACK: {
+      standStill: () => true,
+      ringRecovery: () => true,
+      owning: () => false,
+      allow: () => false
+    },
+    KVPV_TQ_POSITION_ONLY: { enabled: true, distance: 307 },
+    KVPV_TH300: th300,
+    KVPV_V1: { timers: { setInterval: () => ({}), clearInterval() {} }, diagnostics: { record() {} } }
+  };
+  Object.defineProperties(globalThis, {
+    window: { configurable: true, writable: true, value: w },
+    KVPV_MODE: { configurable: true, writable: true, value: null },
+    KVPV_FAR_SCOPE: { configurable: true, writable: true, value: farScope },
+    KVPV_FAR_STANDOFF: { configurable: true, writable: true, value: w.KVPV_FAR_STANDOFF },
+    KVPV_MOVE_ATTACK: { configurable: true, writable: true, value: w.KVPV_MOVE_ATTACK },
+    KVPV_TQ_POSITION_ONLY: { configurable: true, writable: true, value: w.KVPV_TQ_POSITION_ONLY },
+    KVPV_TH300: { configurable: true, writable: true, value: th300 },
+    KVPV_V1: { configurable: true, writable: true, value: w.KVPV_V1 },
+    KVPV_HITRUN1: { configurable: true, writable: true, value: { status: () => ({ running: true }), stop() {} } },
+    KVPV_HITRUN_AUTO: { configurable: true, writable: true, value: { status: () => ({ enabled: true }), rearm() {} } }
+  });
+
+  try {
+    initModes();
+    const mode = w.KVPV_MODE;
+    assert.equal(mode.start('BOSS_TH300_SCAN').mode, 'BOSS_TH300_SCAN');
+    mode.syncMap();
+    assert.equal(mover.moveTo.__KVPV_HOOK_OWNER, 'KVPV_MODES');
+
+    // Boss sits at x=307, actor at the origin. A waypoint at x=1 is radius
+    // 306 from the boss: a one-unit inward chase. The later ENTRY-310 guard
+    // alone would allow it, so this must be stopped by the standstill guard.
+    mover.moveTo(1, 0);
+    assert.equal(nativeMoves.length, 0, 'a native chase must not pull the actor off 307');
+
+    // A waypoint at the actor's own position keeps radius 307 and must pass.
+    mover.moveTo(0, 0);
+    assert.deepEqual(nativeMoves.at(-1), { x: 0, y: 0 }, 'an on-ring waypoint must pass');
+
+    // Boss moved out to x=320: radius 307 from the boss is x=13. Radial
+    // recovery back to the exact goal must still be allowed.
+    targetX = 320;
+    mover.moveTo(13, 0);
+    assert.deepEqual(nativeMoves.at(-1), { x: 13, y: 0 }, 'radial recovery to goal must pass');
+
+    targetX = 307;
+    mover.moveTo(-3, 0);
+    assert.deepEqual(nativeMoves.at(-1), { x: -3, y: 0 }, 'outward correction must pass');
+
+    const source = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)),
+      '../esm/modules/09-modes.mjs'), 'utf8');
+    assert.match(source, /W\.KVPV_FAR_STANDOFF\?\.goalFor\?\.\(scope\?\.kind\)/);
+    assert.match(source, /dWay<dNow-0\.5&&\(onBand\|\|Math\.abs\(dWay-goal\)>1\)/);
+  } finally {
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  }
+});

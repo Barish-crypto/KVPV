@@ -17,7 +17,7 @@ Daily details: `.workbuddy-ai/memory/YYYY-MM-DD.md` (append-only). Only durable 
 ## Movement / events
 - `serverMs()` uses `_Sa.svrTime`. Entry `62`: 100ms poll, ACK must be real scene change, retry 0.8->5s, soft 120, only `event_window_closed` stops.
 - Move-attack 200ms / arc 12deg needs lease; yields to `08/09/84/12/85/23`, never PvP.
-- Far-ring cast band 300..310; exact goals TQ `306`, Linh Lung / Phù Văn `307` via `goalFor`. Melee 220..260 / 240 is opt-in `configure({enabled:false})`. All three stand still; `08` radial recovery 1500ms, epsilon .001, cast via `tqCastBand()` not native 250 range.
+- Far-ring cast band 300..310; exact goals TQ `306`, Linh Lung / Phù Văn `307` via `goalFor`. Melee 220..260 / 240 is opt-in `configure({enabled:false})`. All three stand still; `08` radial recovery 1500ms, epsilon .001, cast via `tqCastBand()` not native 250 range. `09-modes` also drops every native inward waypoint while on band, even when `ringRecovery()` is armed; only radial/outward correction to the exact goal passes.
 - Boss dodge: native `combat()` -> `1039`, impact `1012` marker `skillId*10000`; learn delay, V12 single owner, cooldown 1600ms, lead 330ms, `stop()` disables. Server stays authority.
 
 ## Features

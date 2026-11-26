@@ -141,6 +141,24 @@ __esmLocal4=releaseEntryMove;
          __getKVPV2()?.eligible?.(target)){
         log('TQ-STAND','blocked native movement');return;
       }
+      // Ring recovery can stay armed while the boss keeps closing, so the
+      // blanket standstill block above is not enough. Once the actor is on the
+      // 300..310 band, every inward waypoint is a chase and must be dropped.
+      // Off-band, only the single radial correction back to the exact 306/307
+      // goal may move inward; a too-close actor may only correct outward.
+      if(farStandStill&&scopedMode&&valid()&&scope?.inside&&a&&b&&
+         Array.isArray(hp)&&Number(hp[1])>0&&Number(hp[0])>0&&
+         __getKVPV2()?.eligible?.(target)&&Number.isFinite(x)&&Number.isFinite(y)){
+        const goal=Number(W.KVPV_FAR_STANDOFF?.goalFor?.(scope?.kind)??
+          __getKVPV2()?.goalFor?.(scope?.kind)??
+          (scope?.kind==='THIEN'+'_QUAN'?306:307));
+        const dNow=Math.hypot(a.x-b.x,a.y-b.y),dWay=Math.hypot(x-b.x,y-b.y);
+        const onBand=Math.abs(dNow-goal)<=5;
+        if(Number.isFinite(goal)&&Number.isFinite(dNow)&&Number.isFinite(dWay)&&
+           dWay<dNow-0.5&&(onBand||Math.abs(dWay-goal)>1)){
+          log('TQ-STAND','blocked inward waypoint');return;
+        }
+      }
       const closeLimit=expeditionBoss?entryGoal-2:Math.max(280,entryGoal-2);
       if(scopedMode&&valid()&&scope?.inside&&(tianQuanRing||expeditionBoss)&&
 
