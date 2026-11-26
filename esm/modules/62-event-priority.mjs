@@ -459,7 +459,18 @@ function status(){return {enabled:C.enabled,actor,hold:hold(),observedActivities
  note:'Automatic events keep native Daily entry; manual-only events reserve time but require user entry. Restore only in the same stage without manual input. No invented RPC or KNB.'};}
 __esmLocal29=status;
 
-W.KVPV_EVENT_PRIORITY=Object.freeze({config:C,hold,yieldStage,tick,start,stop,status,
+// Shared stage gate for force-enabled task modules. Far-ring owners only keep
+// their uninterruptible boss scope when the reservation was already deferred by
+// hold(); a manual event hold still vetoes every stage writer.
+function canStageNow(owner='stage'){
+ const h=hold();if(!h)return true;
+ const scope=__getKVPV4()?.status?.();
+ const far=scope?.inside===true&&!!scope?.kind&&
+  ['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(String(scope.kind));
+ return far&&String(owner).startsWith('far:')&&h.requiresManualEntry!==true;
+}
+
+W.KVPV_EVENT_PRIORITY=Object.freeze({config:C,hold,canStageNow,yieldStage,tick,start,stop,status,
  _handoff:__captureESMFunction((__esmLocal31=(()=>({actor,paused:S.paused,resumed:S.resumed,exitRequests:S.exitRequests,
   pending:S.pending?{...S.pending}:null,entry:S.entry?{...S.entry}:null,confirmedEvents:S.confirmedEvents||0,
   lastExitAt:S.lastExitAt,lastExitKey:S.lastExitKey,history:S.history.slice(-60),

@@ -16,23 +16,43 @@ export function initialize(){
 (__captureESMFunction((__esmLocal0=(() => {
 
 'use strict';const W=window,actor=String(W.__KVPV_OWN_ACTOR_ID||'');
+const MARKER='__KVPV_STAGE_RESUME_20261024_USER_V2',OWNER_KEY='stage-resume',OWNER='stage';
 function owned(){return !!actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED;}
+function alreadyResumed(){const marker=W[MARKER];return !!marker&&String(marker.actor??'')===actor;}
+function stageOwnership(){return W.KVPV_STAGE_OWNERSHIP;}
 function start(){
   if(!owned())throw Error('Stage resume actor is unavailable');
+  // The marker enforces the documented one-shot-per-actor rule. A repeated
+  // dashboard apply used to call tuVuotStart again and fight with Daily Trial.
+  if(alreadyResumed())return __getKVPV0()?.tuVuotStatus?.()??null;
   if(W.KVPV_DESKTOP_CONTROL?.stageAllowed?.()!==true)throw Error('Tự Vượt chưa được bật trong dashboard');
   if(typeof __getKVPV0()?.tuVuotStart!=='function')throw Error('Auto Daily stage API unavailable');
   if(__getKVPV1()?.hold?.())throw Error('A higher-priority event is active');
-  const work=__getKVPV2()?._handoff?.()?.work;if(work)work.dailyEnabled=true;
-  __callKVPV0();
-  const marker={actor,at:Date.now()};W.__KVPV_STAGE_RESUME_20261024_USER_V2=marker;W.__KVPV_STAGE_RESUME_20261024_USER=marker;
+  if(W._Ba?._rJ?._O$?.ins?.isDead===true)throw Error('Actor is dead');
+  if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))throw Error('Manual UI is active');
+  const scope=W.KVPV_FAR_SCOPE?.status?.();
+  if(scope?.inside===true)throw Error('Far-ring scope owns the actor');
+  const lease=W.KVPV?.core?.scene?.status?.();
+  if(lease?.owner&&lease.owner!==OWNER)throw Error('Scene lease owner: '+String(lease.owner));
+  if(stageOwnership()&&stageOwnership().acquire?.(OWNER_KEY,OWNER,15000)!==true)throw Error('Stage resume ownership is held');
+  try{
+   const work=__getKVPV2()?._handoff?.()?.work;if(work)work.dailyEnabled=true;
+   __callKVPV0();
+  }catch(error){
+   stageOwnership()?.release?.(OWNER_KEY,OWNER);
+   throw error;
+  }
+  const marker={actor,at:Date.now()};W[MARKER]=marker;W.__KVPV_STAGE_RESUME_20261024_USER=marker;
   return __getKVPV0()?.tuVuotStatus?.()??null;
 }
 function stop(){
   if(owned())__getKVPV0()?.tuVuotStop?.();
+  stageOwnership()?.release?.(OWNER_KEY,OWNER);
   const stage=W._Ba?._Co?._Mo?.ins;if(stage)stage.auto=false;
   return __getKVPV0()?.tuVuotStatus?.()??null;
 }
-W.KVPV_STAGE_RESUME_CONTROL=Object.freeze({start,stop,status:()=>({enabled:__getKVPV0()?.config?.enableTuVuot===true})});
+W.KVPV_STAGE_RESUME_CONTROL=Object.freeze({start,stop,status:()=>({enabled:__getKVPV0()?.config?.enableTuVuot===true,
+  alreadyResumed:alreadyResumed(),ownership:stageOwnership()?.status?.()?.holders??[]})});
 
 })),""))();
 

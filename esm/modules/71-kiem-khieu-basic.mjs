@@ -140,6 +140,12 @@ function adaptiveStatus(){
 // Visual-only acceleration for one native cast; restore the original tween method immediately.
 function castSkill(combat,skill){
  if(W.KVPV_COMBAT_VISUAL?.enabled?.())return (W.KVPV_SKILL_CAST_VERIFY?.cast?W.KVPV_SKILL_CAST_VERIFY.cast(skill,combat.target,combat,'71-kiem-khieu'):combat.combat(skill));
+ // 82 already owns the visual hook. Stacking a second getActionTween wrapper
+ // here used to fight it over the same avatar method.
+ if(W.KVPV_MOVE_VISUAL99?.status?.()?.hookActive===true){
+  S.visual.conflicts++;
+  return (W.KVPV_SKILL_CAST_VERIFY?.cast?W.KVPV_SKILL_CAST_VERIFY.cast(skill,combat.target,combat,'71-kiem-khieu'):combat.combat(skill));
+ }
  const avatar=combat?._Qrt,original=avatar?.getActionTween;
  const descriptor=avatar&&Object.getOwnPropertyDescriptor(avatar,'getActionTween');
  if(typeof original!=='function'||(descriptor&&descriptor.configurable===false)){
@@ -210,16 +216,20 @@ function tick(){if(!S.enabled){detachAdaptiveTarget();return;}
   if(!role||W._Ba?._rJ?._O$?.ins?.isDead===true){detachAdaptiveTarget();releaseGuard();restoreMove();S.reason='waiting_valid_target';return;}
   if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){detachAdaptiveTarget();releaseGuard();restoreMove();S.reason='manual_ui';return;}
   if(![1,4].includes(Number(target?.property?.get?.('type')))||target?.isValid===false){detachAdaptiveTarget();releaseGuard();restoreMove();S.reason='waiting_valid_target';return;}
-  S.movement=applyMove(role);
+  // Boost movement only when this sender owns the movement lane. The combat
+  // claim below is separate; a lost movement lane must not leave another
+  // module's speed change in place or stop the native skill sender.
+  if(W.KVPV?.core?.scene?.combat?.claim?.('71-kiem-khieu-basic',60,'movement')===true){
+   S.movement=applyMove(role);
+  }else{
+   restoreMove();S.movement='movement_dispatch_wait';
+  }
+  // A mode STOP here was unowned: scene 84 never owns KVPV_MODE, so a shared
+  // far-ring/Tian Quan caster could be stopped while this module only meant to
+  // yield. Yield to the owner instead of killing it.
   const mode=__getKVPV2()?.status?.(false)?.mode;
-  if(mode&&mode!=='OFF'){
-   if(Date.now()-S.lastOwnerRecoveryAt>=5000&&typeof __getKVPV2()?.stop==='function'){
-    S.lastOwnerRecoveryAt=Date.now();
-    __getKVPV2().stop('Kiem Khieu scene84: handoff player combat to native Tian Quan combo');
-   }
-   if(W.KVPV_TH300_RUNNING===true){detachAdaptiveTarget();releaseGuard();restoreMove();S.reason='other_combat_owner';return;}
-   const current=__getKVPV2()?.status?.(false)?.mode;
-   if(current&&current!=='OFF'){detachAdaptiveTarget();releaseGuard();restoreMove();S.reason='other_combat_owner';return;}
+  if(W.KVPV_TH300_RUNNING===true||mode&&mode!=='OFF'){
+   detachAdaptiveTarget();releaseGuard();restoreMove();S.reason='other_combat_owner';return;
   }
   syncAdaptiveTarget(Number(prop(target,'type'))===1?target:null);
   if(combat.isValidTarget?.()!==true||combat.isValidRange?.()!==true){releaseGuard();restoreMove();S.reason='native_target_or_range';return;}

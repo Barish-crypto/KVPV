@@ -1348,3 +1348,40 @@ test('Thiên Quan rearms HitRun if it stops on an unchanged wave key', () => {
     }
   }
 });
+
+test('force-enabled modules arbitrate combat, movement and stage ownership', () => {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const read = file => fs.readFileSync(path.join(root, file), 'utf8');
+
+  const scene = read('esm/modules/02-scene.mjs');
+  assert.match(scene, /'player','companion','movement'/, 'scene must expose a movement lane');
+  assert.match(scene, /export function createStageOwnership/, 'stage ownership must be a shared API');
+  assert.match(scene, /W\.KVPV_STAGE_OWNERSHIP=stageOwnership/, 'stage ownership must be published');
+  assert.match(scene, /String\(scope\?\.kind\?\?''\)/, 'dispatcher context must include far-ring scope');
+
+  const basic310 = read('esm/modules/84-basic310-universal.mjs');
+  assert.match(basic310, /return 'far_ring_owner'/, 'generic 310 sender must yield to far-ring caster');
+  assert.match(basic310, /claim\?\.\('84-basic310-universal',50,'movement'\)/, '310 movement must claim a lane');
+
+  const engine = read('esm/modules/09-combat-engine.mjs');
+  assert.match(engine, /claim\?\.\('09-combat-engine',60,'movement'\)/, 'engine movement must claim a lane');
+  assert.match(engine, /if\(!movementOwner\|\|!canBoostMove\(moveRole\)\)restoreMove\(\)/, 'engine must restore a lost movement lane');
+
+  const kiemKhieu = read('esm/modules/71-kiem-khieu-basic.mjs');
+  assert.doesNotMatch(kiemKhieu, /__getKVPV2\(\)\.stop\('Kiem Khieu scene84/, 'scene 84 must not stop a shared mode');
+  assert.match(kiemKhieu, /claim\?\.\('71-kiem-khieu-basic',60,'movement'\)/, 'scene 84 boost must claim movement');
+  assert.match(kiemKhieu, /KVPV_MOVE_VISUAL99\?\.status\?\.\(\)\?\.hookActive===true/, 'scene 84 must not stack visual hooks');
+
+  const linhLung = read('esm/modules/17-linh-lung-th.mjs');
+  assert.match(linhLung, /function autoArmGate\(\)/, 'Linh Lung auto-arm needs shared gates');
+  assert.match(linhLung, /KVPV_EVENT_PRIORITY\?\.hold\?\.\(\)/, 'auto-arm must yield to events');
+  assert.match(linhLung, /scene_lease_/, 'auto-arm must yield to an active task lease');
+
+  const resume = read('esm/modules/62-resume-stage.mjs');
+  assert.match(resume, /alreadyResumed\(\)/, 'stage resume must be one-shot per actor');
+  assert.match(resume, /acquire\?\.\(OWNER_KEY,OWNER,15000\)/, 'stage resume must own the stage');
+
+  const trial = read('esm/modules/20-daily-trial.mjs');
+  assert.match(trial, /h\?\.key==='stage-resume'/, 'daily trial must not steal a live stage resume');
+  assert.match(trial, /release\?\.\('daily-trial','combat'\)/, 'daily trial must release stage ownership');
+});

@@ -223,6 +223,8 @@ __esmLocal14=key;
 
     const a=arbiter();if(S.lease&&a?.status?.().tag==='daily-trial')a.release?.('combat');S.lease=false;
 
+    W.KVPV_STAGE_OWNERSHIP?.release?.('daily-trial','combat');
+
     const stage=W._Ba?._Co?._Mo?.ins;
 
     if(owned()&&S.stageAuto===true&&stage?.auto===false&&!__getKVPV7()?.hold?.())stage.auto=true;S.stageAuto=null;
@@ -239,9 +241,19 @@ __esmLocal15=release;
 
     
 
-    if(lease?.owner==='stage'&&common()&&!busy())a.release?.('stage');
+    const ownership=W.KVPV_STAGE_OWNERSHIP;
+    if(lease?.owner==='stage'&&common()&&!busy()){
+      // A fresh stage-resume holder must not be stolen just because we are in
+      // a common scene. Its 15s lease expires on its own; only an unowned or
+      // stale stage lease may be released here.
+      const holders=Array.isArray(ownership?.status?.()?.holders)?ownership.status().holders:[];
+      if(holders.some(h=>h?.key==='stage-resume'&&Number(h.expiresInMs)>0))return false;
+      a.release?.('stage');
+    }
 
     else if(lease?.owner&&lease.tag!=='daily-trial')return false;
+
+    if(ownership&&ownership.acquire?.('daily-trial','combat',30000)!==true)return false;
 
     const stage=W._Ba?._Co?._Mo?.ins;
 

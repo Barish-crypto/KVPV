@@ -118,7 +118,7 @@ test('every canonical ask gate uses the shared gap, not a stale hardcoded defaul
   const linhLung = read('esm/modules/17-linh-lung-th.mjs');
   assert.match(linhLung, /function autoArm\(\)/, 'Linh Lung must auto-arm its tower controller on map entry');
   assert.ok(linhLung.includes("kind!=='LINH'+'_LUNG'"), 'auto-arm must only fire on Linh Lung');
-  assert.ok(linhLung.includes('if(manualStopped)return;'), 'manual stop must not be overridden by auto-arm');
+  assert.match(linhLung, /if\(manualStopped\)return autoArmBlock\('manual_stopped'\)/, 'manual stop must not be overridden by auto-arm');
   const towerEngine = read('esm/modules/04-engine.mjs');
   assert.ok(towerEngine.includes('function revisitFloor(value)'), 'tower must expose lower-floor revisit');
   assert.ok(towerEngine.includes('start,stop,status,revisitFloor,'), 'revisitFloor must be published on KVPV_LINHLUNG922');

@@ -4,7 +4,9 @@ Daily details: `.workbuddy-ai/memory/YYYY-MM-DD.md` (append-only). Only durable 
 ## Build / safety
 - Truth is `esm/modules/*.mjs`; `npm run build` -> FULL/ESM/MANIFEST; `build-android.cjs` -> Android. `src/` is a snapshot; extension loads FULL. Build ID is deterministic.
 - Host rebuilds ~150ms after watched saves: declare before use, `receive()` in try/catch, boot via `__safeInit`, errors in `window.KVPV_INIT_ERRORS`. Never `delete window.KVPV_*`; `stop()` clears timers only.
-- Hard policy: no KNB / fee / GM / forced holy proc; keep `allowKNB=false`, gates `MAP_SKILL_SWEEP(_COMMIT)`, `GAP_SKILL_RETREAT`, `PLAYER_ASK_AT`, `ENTRY_POLICY.manual`, `EVENT_PRIORITY`.
+- Hard policy: no KNB / fee / GM / forced holy proc; keep `allowKNB=false`, gates `MAP_SKILL_SWEEP(_COMMIT)`, `GAP_SKILL_RETREAT`, `PLAYER_ASK_AT`, `ENTRY_POLICY.manual`, `EVENT_PRIORITY`. Host force-enables all 97 modules; resolve conflicts by arbitration, never by disabling modules.
+- `KVPV.core.scene.combat` has `player|companion|movement` lanes; context includes actor/map/scene plus far-ring `scope.kind/current/floor`, so lane owners reset on scope change. No mover/speed mutation before winning the movement lane.
+- `KVPV_STAGE_OWNERSHIP` (from `02-scene`) is the shared stage writer lock: `stage-resume` vs `daily-trial`; `KVPV_EVENT_PRIORITY.canStageNow(owner)` is the shared event gate. Manual event holds always veto; far owners only bypass auto reservations already deferred by `hold()`.
 - Keep `modeStopping` + `thStopping` latches. `09-modes.start()` is routine-quiet (`verbose=false` → no `console.table`); TH300 starts must always call `HITRUN_AUTO.rearm()` even when `W.KVPV.combat.config` exists, otherwise HitRun stays OFF and `canFight()` blocks every far-ring cast. Module `72` must `pendingModules.push(file);continue;`. Keep `40/55` idle stubs; self-heal `43.resetProfile()`, `12.resetAdaptive()`.
 
 ## Combat
@@ -13,6 +15,8 @@ Daily details: `.workbuddy-ai/memory/YYYY-MM-DD.md` (append-only). Only durable 
 - Server owns boss immortality; never fake it. Self-invincibility `90` uses learned skills only. Keep profile `hpPct=35` (never 99): a high threshold makes `90` re-select self every poll and steals the far-ring boss target. In TQ/LL/PV combat modes `90` skips self-target casts above 35% HP; genuine low HP and manual `request()` still work.
 - Companion budgets: main 12/s, clone 5/s, castsPerPoll 2/1, minGap 0, Thần Thú 4/2 @15ms; player ~10/s. Explicit `companionRole` wins. `farSupport:true` skips native range only after verified target. Skill package `.31` auto-adds Ma Thần + Biến Thân, restores the tower Tuyệt Học gate, keeps tower jump opt-in.
 - Catalog: 8006 jump is opt-in everywhere, including both towers; no auto-enable that can break the fixed ring. 5611-5614 = Phúc Oa, 7701-7712 = Thần Thú.
+- `84-basic310` yields to `far_ring_owner` on TQ/LL/PV and claims `movement` before `moveTo`. `09-combat-engine` and `71` claim `movement` before applying speed boost; `71` never calls `KVPV_MODE.stop()` and never stacks `getActionTween` over `KVPV_MOVE_VISUAL99.hookActive`.
+- `17.autoArm()` must pass focus/manual/event/actor/halt/dead/UI/scene-lease gates; `62-resume-stage` is one-shot per actor and holds `stage-resume`; `20-daily-trial` must not steal a live `stage-resume` lease.
 
 ## Movement / events
 - `serverMs()` uses `_Sa.svrTime`. Entry `62`: 100ms poll, ACK must be real scene change, retry 0.8->5s, soft 120, only `event_window_closed` stops.

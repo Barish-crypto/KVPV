@@ -69,6 +69,11 @@ __esmLocal7=installCrystalGuard;
 
 function priority(){
  if(__getKVPV4()?.manual===true||__getKVPV5()?.hold?.()||__getKVPV2()?.priority?.())return 'priority_owner';
+ // Far rings have their own 306/307 caster and stand-still controller. The
+ // generic 310 sender must not claim the player lane in a gap where mode is
+ // briefly OFF, or it will move the actor out of the ring band.
+ const far=W.KVPV_FAR_SCOPE?.status?.();
+ if(far?.inside===true&&['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(String(far?.kind??'')))return 'far_ring_owner';
  const q=__getKVPV3()?.quickState?.();
  if(q?.running===true&&!['idle','rảnh','ranh',''].includes(String(q?.job??'').toLowerCase()))return 'daily_job';
  if(__getKVPV8()?.status?.(false)?.running===true||__getKVPV6()?.status?.(false)?.running===true)return 'boss_owner';
@@ -115,6 +120,9 @@ function tick(){try{
  if(Math.abs(d-310)>5){
   // Thiên Quan stand-still policy: never issue a recovery moveTo here.
   if(W.KVPV_MOVE_ATTACK?.standStill?.()===true&&W.KVPV_MOVE_ATTACK?.ringRecovery?.()!==true){S.reason='stand_still_scope';return;}
+  // Movement is a separate arbitration lane. Never mutate mover state while
+  // another sender owns movement (ring recovery, keeper, orbit, visual boots).
+  if(W.KVPV?.core?.scene?.combat?.claim?.('84-basic310-universal',50,'movement')!==true){S.reason='movement_dispatch_wait';return;}
   // The active orbit owns the ring path; let it walk the character back in.
   if(W.KVPV_MOVE_ATTACK?.status?.()?.owner!==true)W.KVPV_MOVE_ATTACK?.owner?.(true,310);
   if(W.KVPV_MOVE_ATTACK?.orbitActive?.()!==true&&typeof mover?.moveTo==='function'&&Date.now()-S.lastMoveAt>=800&&mover.running?.()!==true){

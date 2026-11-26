@@ -231,13 +231,14 @@ __esmLocal7=recordReason;
 
  async function tick(){
   if(S.busy||!S.enabled||!valid()){restoreMove();return;}
-  let moveRole=null;
+  let moveRole=null,movementOwner=false;
   S.busy=true;
   S.nativeSelectionWaitMs=null;
   try{
    moveRole=components().a;
-   if(canBoostMove(moveRole))applyMove(moveRole);else restoreMove();
-   if(hongHoang()){S.reason='honghoang_combat_paused';return;}
+   // Never mutate mover speed before this sender owns both the player lane and
+   // the movement lane. Ring recovery and visual boosters own movement too.
+   if(hongHoang()){restoreMove();S.reason='honghoang_combat_paused';return;}
    if(!far()){
     const daily=__getKVPV2()?.quickState?.();
     const scope=__getKVPV5()?.status?.();
@@ -280,6 +281,9 @@ __esmLocal7=recordReason;
     if(gate.needed&&!gate.ok){restoreMove();S.reason='waiting_expedition_cast_distance';return;}
    }
    if(W.KVPV?.core?.scene?.combat?.claim?.('09-combat-engine',70)!==true){restoreMove();S.reason='combat_dispatch_wait';return;}
+   if(canBoostMove(moveRole)&&W.KVPV?.core?.scene?.combat?.claim?.('09-combat-engine',60,'movement')===true){
+    movementOwner=applyMove(moveRole);
+   }else restoreMove();
    const firstRing=ring(nativeTarget);
    S.ringDistance=firstRing.distance;S.ringReady=firstRing.ok;if(Number.isFinite(firstRing.goal))S.ringGoal=firstRing.goal;
    if(firstRing.needed&&!firstRing.ok){S.reason=__getKVPV5()?.status?.()?.kind==='EXPEDITION'?'waiting_expedition_cast_distance':'waiting_distance_310';return;}
@@ -362,7 +366,7 @@ __esmLocal7=recordReason;
    if(W.KVPV_SKILL_CAST_VERIFY?.cast)W.KVPV_SKILL_CAST_VERIFY.cast(chosen,target,combat,'09-combat-engine-transform');else combat.combat(chosen);W.KVPV_COMBO_POLICY?.holyProcTagCast?.();S.lastSkill=chosen;S.casts++;S.lastCastAt=Date.now();S.reason='native_cast_requested';
   }catch(e){S.reason='error';S.error=String(e?.message??e);}
   finally{
-   try{if(!canBoostMove(moveRole))restoreMove();}
+   try{if(!movementOwner||!canBoostMove(moveRole))restoreMove();}
    catch(error){S.error=String(error?.message??error);S.reason='movement_boost_error';restoreMove();}
    recordReason();S.busy=false;if(S.enabled&&S.timer!==null)schedule(pollInterval());
   }

@@ -41,7 +41,7 @@ export function initialize(){
 
 (__captureESMFunction((__esmLocal0=(() => {
 
-  const W=window;let enabled=__getKVPV2()?.enabled!==false,manualStopped=false,lastAutoAt=0,lastAutoScope='',focusPaused=false;
+  const W=window;let enabled=__getKVPV2()?.enabled!==false,manualStopped=false,lastAutoAt=0,lastAutoScope='',focusPaused=false,lastAutoBlocked='';
   function focusOff(){return W.KVPV_TQ_FOCUS?.blocks?.('LINH'+'_LUNG')===true;}
 
   W.KVPV_LINHLUNG_TH=Object.freeze({
@@ -72,7 +72,7 @@ __esmLocal3=__captureESMMethod(this,"stop","init");
     status(){
 __esmLocal4=__captureESMMethod(this,"status","init");
 return {enabled,manualStopped,focusPaused,focusOff:focusOff(),scope:__getKVPV0()?.status?.(),tower:__getKVPV1()?.status?.(false),
-      burst30s:W.KVPV_COMBO_POLICY?.status?.()?.burst30s??null,autoArmed:lastAutoAt>0,
+      burst30s:W.KVPV_COMBO_POLICY?.status?.()?.burst30s??null,autoArmed:lastAutoAt>0,autoArmBlocked:lastAutoBlocked,
       combat:__getKVPV4()?.status?.(false),recovery:{enabled:true,leavePct:35,returnPct:100,finishBossHpPct:2}};}
 
   });
@@ -82,20 +82,40 @@ return {enabled,manualStopped,focusPaused,focusOff:focusOff(),scope:__getKVPV0()
   // Linh Lung by another route left TH300/HitRun disarmed while companions
   // still attacked, so the main character looked frozen. Auto-arm on map entry
   // unless the user explicitly stopped the tower.
+  function autoArmBlock(reason){lastAutoBlocked=reason;return reason;}
+  // Force-all activation means this timer runs on every actor. It must not
+  // arm Linh Lung while another task, event, manual UI or far-ring scope owns
+  // the same actor; otherwise the tower caster and the task fight over the
+  // native target and the actor stands on the ring with no casts.
+  function autoArmGate(){
+    if(focusOff())return autoArmBlock('tq_focus');
+    if(manualStopped)return autoArmBlock('manual_stopped');
+    if(W.KVPV_ENTRY_POLICY?.manual===true)return autoArmBlock('manual_entry_policy');
+    if(W.KVPV_EVENT_PRIORITY?.hold?.())return autoArmBlock('event_hold');
+    const actor=String(W.__KVPV_OWN_ACTOR_ID||'');
+    if(actor&&actor!==String(W._Ba?._rJ?._O$?.ins?.actorId??''))return autoArmBlock('actor_mismatch');
+    if(W.__KVPV_UNIVERSAL_HALTED===true)return autoArmBlock('halted');
+    if(W._Ba?._rJ?._O$?.ins?.isDead===true)return autoArmBlock('dead');
+    if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return autoArmBlock('manual_ui');
+    const lease=W.KVPV?.core?.scene?.status?.();
+    if(lease?.owner==='stage'||lease?.owner==='daily'||
+       (lease?.owner==='combat'&&String(lease.tag??'')==='daily-trial'))return autoArmBlock('scene_lease_'+String(lease?.owner??''));
+    return null;
+  }
   function autoArm(){
-    if(focusOff())return;
     const scope=W.KVPV_FAR_SCOPE?.status?.(),kind=String(scope?.kind??'');
-    if(kind!=='LINH'+'_LUNG')return;
+    if(kind!=='LINH'+'_LUNG'){lastAutoBlocked='outside_linh_lung';return;}
+    const blocked=autoArmGate();
+    if(blocked)return;
     const key=kind+'/'+String(scope?.current??'')+'/'+String(scope?.floor??'');
-    if(key===lastAutoScope&&Date.now()-lastAutoAt<10000)return;
+    if(key===lastAutoScope&&Date.now()-lastAutoAt<10000){lastAutoBlocked='same_scope';return;}
     lastAutoScope=key;
-    if(manualStopped)return;
     const towerActive=W.KVPV_LINHLUNG922?.status?.(false)?.active===true;
     const mode=String(W.KVPV_MODE?.status?.(false)?.mode??'OFF');
-    if(towerActive&&mode!=='OFF')return;
-    if(Date.now()-lastAutoAt<3000)return;
-    lastAutoAt=Date.now();
-    try{W.KVPV_LINHLUNG_TH.start();}catch(_){}
+    if(towerActive&&mode!=='OFF'){lastAutoBlocked='tower_active';return;}
+    if(Date.now()-lastAutoAt<3000){lastAutoBlocked='auto_cooldown';return;}
+    lastAutoAt=Date.now();lastAutoBlocked='';
+    try{W.KVPV_LINHLUNG_TH.start();}catch(e){lastAutoBlocked='start_error';}
   }
   const schedule=(__getKVPV5()?.timers?.setInterval??W.setInterval);
   if(typeof schedule==='function'){schedule(autoArm,1000);autoArm();}

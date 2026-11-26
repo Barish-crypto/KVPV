@@ -1,7 +1,8 @@
 /* ===== KVPV SRC =====
  * Trọng tài cảnh KVPV.core.scene.
- * Giữ và nhả lease để hai module không cùng chiếm một map. Có claim combat theo lane người chơi và lane đồng hành, kèm ưu tiên.
- * Module không sở hữu lane thì không được chọn skill hay gửi đòn.
+ * Giữ và nhả lease để hai module không cùng chiếm một map. Có claim combat theo lane người chơi, lane đồng hành và lane di chuyển, kèm ưu tiên.
+ * Module không sở hữu lane thì không được chọn skill, gửi đòn hoặc đổi tốc độ di chuyển.
+ * Stage ownership tách riêng: resume ải và thí luyện không được giành stage.auto của nhau.
  * API này không tự gửi RPC game và không tự tạo timer riêng.
  */
 import {getKVPV_CONFIRM_POPUPS as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_DAILY_TRIAL as __getKVPV2,getKVPV_EIGHT_FLOOR as __getKVPV3,getKVPV_FAR_SCOPE as __getKVPV4,getKVPV_HITRUN1 as __getKVPV5,getKVPV_MODE as __getKVPV6,getKVPV_TQ_SCOPE as __getKVPV7} from '../api.mjs';
@@ -92,7 +93,7 @@ export function createCombatDispatcher({now=Date.now,context=()=>'',settleMs=250
   function claim(sender,priority,channel='player'){
     if(typeof sender!=='string'||!/^[a-z0-9._-]{1,64}$/i.test(sender)||
        !Number.isSafeInteger(priority)||priority<0||priority>100||
-       !['player','companion'].includes(channel))
+       !['player','companion','movement'].includes(channel))
       throw new TypeError('Invalid combat sender claim');
     refreshContext();
     const at=now(),lane=laneFor(channel),previous=lane.candidates.get(sender);
@@ -101,7 +102,7 @@ export function createCombatDispatcher({now=Date.now,context=()=>'',settleMs=250
   }
 
   function withdraw(sender,channel='player'){
-    if(typeof sender!=='string'||!['player','companion'].includes(channel))
+    if(typeof sender!=='string'||!['player','companion','movement'].includes(channel))
       throw new TypeError('Invalid combat sender withdrawal');
     refreshContext();
     const lane=lanes.get(channel);
@@ -132,6 +133,57 @@ export function createCombatDispatcher({now=Date.now,context=()=>'',settleMs=250
   return Object.freeze({claim,withdraw,status,reset});
 }
 
+export function createStageOwnership({now=Date.now,ttlMs=15000}={}){
+  if(typeof now!=='function'||!Number.isFinite(ttlMs)||ttlMs<1000)
+    throw new TypeError('Invalid stage ownership options');
+
+  const holders=new Map();
+  const validKey=value=>typeof value==='string'&&/^[a-z0-9._:-]{1,64}$/i.test(value);
+  const leaseMs=value=>Number.isFinite(value)?Math.max(1000,Math.min(60000,value)):ttlMs;
+
+  function live(key,at=now()){
+    const holder=holders.get(key);
+    if(!holder)return null;
+    if(holder.until<=at){holders.delete(key);return null;}
+    return holder;
+  }
+
+  function acquire(key,owner,duration=ttlMs){
+    if(!validKey(key)||!validKey(owner))throw new TypeError('Invalid stage ownership key');
+    const holder=live(key);
+    if(holder&&holder.owner!==owner)return false;
+    holders.set(key,{owner,until:now()+leaseMs(duration)});
+    return true;
+  }
+
+  function renew(key,owner,duration=ttlMs){
+    if(!validKey(key)||!validKey(owner))throw new TypeError('Invalid stage ownership key');
+    const holder=live(key);
+    if(!holder||holder.owner!==owner)return false;
+    holder.until=now()+leaseMs(duration);
+    return true;
+  }
+
+  function release(key,owner){
+    if(!validKey(key)||!validKey(owner))throw new TypeError('Invalid stage ownership key');
+    const holder=live(key);
+    if(!holder||holder.owner!==owner)return false;
+    holders.delete(key);
+    return true;
+  }
+
+  function status(){
+    const at=now();
+    for(const [key,holder]of holders)if(holder.until<=at)holders.delete(key);
+    return {holders:[...holders.entries()].map(([key,holder])=>({
+      key,owner:holder.owner,expiresInMs:Math.max(0,holder.until-at)}))};
+  }
+
+  function reset(){holders.clear();}
+
+  return Object.freeze({acquire,renew,release,status,reset});
+}
+
 export function initialize(){
 
 
@@ -156,13 +208,21 @@ export function initialize(){
 
   const combatDispatcher=createCombatDispatcher({
     now,
-    context:()=>[
-      String(W._Ba?._rJ?._O$?.ins?.actorId??initialActor),
-      Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]),
-      Number(W._Ba?._$a?._yo?.ins?.intoSce?.[0]),
-      Number(W._Ba?._$a?.SceneUtil?.curScene)
-    ].join(':')
+    context:()=>{
+      const scope=__getKVPV4()?.status?.();
+      return [
+        String(W._Ba?._rJ?._O$?.ins?.actorId??initialActor),
+        Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]),
+        Number(W._Ba?._$a?._yo?.ins?.intoSce?.[0]),
+        Number(W._Ba?._$a?.SceneUtil?.curScene),
+        String(scope?.kind??''),
+        String(scope?.current??''),
+        String(scope?.floor??'')
+      ].join(':');
+    }
   });
+  const stageOwnership=createStageOwnership({now,ttlMs:15000});
+  W.KVPV_STAGE_OWNERSHIP=stageOwnership;
 
   
 
@@ -380,13 +440,13 @@ const l=lease(),stage=stageState();return {
       denied:state.denied,grants:state.grants,
 
       canCombat:!conflict('combat'),canDaily:!conflict('daily'),canStage:!conflict('stage'),
-      combatDispatch:combatDispatcher.status()};},
+      combatDispatch:combatDispatcher.status(),stageOwnership:stageOwnership.status()};},
 
     history:__captureESMFunction((__esmLocal17=(()=>state.history.slice())),"history")
 
   });
 
-  NS.core=Object.freeze({version:'10.1.0',config:opts,scene,
+  NS.core=Object.freeze({version:'10.2.0',config:opts,scene,
 
     start(){
 __esmLocal18=__captureESMMethod(this,"start","init");
@@ -394,11 +454,11 @@ opts.enabled=true;return this.status();},
 
     stop(){
 __esmLocal19=__captureESMMethod(this,"stop","init");
-opts.enabled=false;state.lease=null;combatDispatcher.reset();return this.status();},
+opts.enabled=false;state.lease=null;combatDispatcher.reset();stageOwnership.reset();return this.status();},
 
     status(){
 __esmLocal20=__captureESMMethod(this,"status","init");
-return {version:'10.1.0',enabled:opts.enabled,scene:scene.status()};}
+return {version:'10.2.0',enabled:opts.enabled,scene:scene.status()};}
 
   });
 
