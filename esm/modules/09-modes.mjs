@@ -108,7 +108,7 @@ export function initialize(){
   // scope gate. Watch the shared caster counter and run one bounded recovery
   // instead of leaving the actor parked at 306/307 with no skill sender.
   const FAR_NO_CAST_WATCHDOG_MS=4000,FAR_WATCHDOG_COOLDOWN_MS=5000;
-  let lastFarCastCount=0,lastFarCastAt=-Infinity,lastFarWatchdogAt=-Infinity,farWatchdogRecoveries=0;
+  let lastFarCastCount=0,lastFarCastAt=-Infinity,lastFarWatchdogAt=-Infinity,farWatchdogRecoveries=0,lastFarWatchdogReason='';
   // TH300.stop() calls back into KVPV_MODE.stop() to release the guarded
   // combat hook. Without this latch the two stop() paths recurse forever.
   let modeStopping=false;
@@ -504,13 +504,16 @@ __esmLocal10=watchMap;
 
   function resetFarWatchdog(reason=''){
     lastFarCastCount=0;lastFarCastAt=-Infinity;lastFarWatchdogAt=-Infinity;lastFarForcedKey='';
+    lastFarWatchdogReason='';
     if(reason)log('FAR-WATCHDOG-RESET',String(reason));
   }
 
   // Last-resort recovery for the shared "stands at 306/307 but casts nothing"
   // state. It only runs after a real no-cast window, never on entry, and it
-  // keeps every user/UI/death/event/manual gate. Recovery is native target
-  // selection plus the existing controller handoff; no RPC or cooldown edits.
+  // keeps every user/UI/death/event/manual gate. The earlier version only
+  // called the handoff helpers, which could stay blocked by their own 3s
+  // cooldowns while the caster/timer was already dead. Restore the caster,
+  // owner and native target directly, bounded by the watchdog cooldown.
   function observeFarCastWatchdog(){
     const scope=__getKVPV2()?.status?.();
     if(!scope||scope.inside!==true||!FAR_RING_KINDS.includes(String(scope.kind??'')))return;
@@ -531,10 +534,29 @@ __esmLocal10=watchMap;
     let targetOk=false;
     try{targetOk=__callKVPV1(target)===true;}catch(_){targetOk=false;}
     lastFarWatchdogAt=now;farWatchdogRecoveries++;
-    const reason=targetOk?'no_cast_rearm':'no_cast_target';
-    if(reacquireFarTarget(scope,target,'watchdog_'+reason,{force:!targetOk}))return;
-    if(scope.kind==='THIEN'+'_QUAN')syncTianQuanBoss();else syncTowerBoss();
-    log('FAR-WATCHDOG',String(scope.kind)+'/'+reason);
+    const reason=targetOk?'no_cast_rearm':'no_cast_target',actions=[];
+    if(!targetOk&&reacquireFarTarget(scope,target,'watchdog_'+reason,{force:true}))actions.push('target_select');
+
+    if(st?.running!==true){
+      try{__getKVPV7()?.start?.('SCAN');actions.push('th300_start');}
+      catch(error){actions.push('th300_start_error');S.lastError=String(error?.message||error);}
+    }else if(st?.timerActive===false||(Number.isFinite(st?.tickAgeMs)&&st.tickAgeMs>2500)){
+      try{if(__getKVPV7()?.repairPolling?.()===true)actions.push('th300_poll_repair');}
+      catch(error){actions.push('th300_repair_error');S.lastError=String(error?.message||error);}
+    }
+
+    if(targetOk){
+      const hr=__getKVPV3()?.status?.(false);
+      if(!tqNoHeal()&&!(hr?.running===true&&hr.phase==='FIGHT')){
+        try{__callKVPV3();actions.push('hitrun_start');}catch(error){actions.push('hitrun_start_error');S.lastError=String(error?.message||error);}
+        try{__callKVPV5();actions.push('auto_rearm');}catch(error){actions.push('auto_rearm_error');S.lastError=String(error?.message||error);}
+      }
+      if(scope.kind==='THIEN'+'_QUAN')syncTianQuanBoss();else syncTowerBoss();
+      try{__getKVPV7()?.sync?.();actions.push('th300_sync');}catch(error){actions.push('th300_sync_error');S.lastError=String(error?.message||error);}
+    }
+
+    lastFarWatchdogReason=reason+'/'+(actions.join('+')||'no_action');
+    log('FAR-WATCHDOG',String(scope.kind)+'/'+lastFarWatchdogReason);
   }
 
   // A relogin changes actorId mid-session. The old frozen initialActor made
@@ -658,7 +680,8 @@ __esmLocal17=cleanState;
         cooldownMs:FAR_WATCHDOG_COOLDOWN_MS,castCount:lastFarCastCount,
         lastCastAt:lastFarCastAt<0?null:lastFarCastAt,
         sinceCastMs:lastFarCastAt<0?null:Date.now()-lastFarCastAt,
-        lastRecoveryAt:lastFarWatchdogAt<0?null:lastFarWatchdogAt},
+        lastRecoveryAt:lastFarWatchdogAt<0?null:lastFarWatchdogAt,
+        lastReason:lastFarWatchdogReason||null},
 
       errors:S.errors,lastError:S.lastError,history:S.history.slice(-8),
 

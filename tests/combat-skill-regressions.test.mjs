@@ -1178,13 +1178,14 @@ test('far-ring no-cast watchdog recovers a stopped controller but respects event
       getComponent: key => key === 'combat' ? { target, combat() {} } : key === 'mover' ? { moveTo() {}, stop() {} } : null
     };
     const farScope = { status: () => scope, inside: () => true, eligible: () => true, goalFor: () => 307 };
+    const th300 = { start() {}, stop() {}, sync() {}, repairPolling() { return true; },
+      status: () => ({ running: true, fastCasts: 0, confirmedSkills: [] }) };
     const hrState = { running: false, phase: 'OFF', starts: 0 };
     const hitrun = {
       start() { hrState.starts++; hrState.running = true; hrState.phase = 'FIGHT'; return {}; },
       stop() { hrState.running = false; hrState.phase = 'OFF'; },
       status: () => hrState
     };
-    const th300 = { start() {}, stop() {}, sync() {}, status: () => ({ running: true, fastCasts: 0, confirmedSkills: [] }) };
     let eventHold = null;
     const w = {
       __KVPV_OWN_ACTOR_ID: '123456',
@@ -1237,11 +1238,14 @@ test('far-ring no-cast watchdog recovers a stopped controller but respects event
     assert.equal(mode.status(false).farWatchdog.recoveries, 0, 'event hold defers the watchdog');
 
     eventHold = null;
+    th300.status = () => ({ running: true, fastCasts: 0, timerActive: false, confirmedSkills: [] });
     now += 1000;
     mode.syncMap();
     const report = mode.status(false);
     assert.equal(report.farWatchdog.recoveries, 1, 'no-cast window triggers one bounded recovery');
     assert.ok(report.farWatchdog.sinceCastMs >= 4000, 'watchdog waits for a real no-cast window');
+    assert.match(report.farWatchdog.lastReason ?? '', /th300_poll_repair/, 'watchdog repairs the caster timer directly');
+    assert.ok(hrState.starts >= 2, 'watchdog start reaches the native HitRun owner');
     assert.match(report.history.at(-1)?.event ?? '', /FAR-WATCHDOG|TOWER-HITRUN|TQ-BOSS-HANDOFF/);
   } finally {
     Date.now = realNow;
