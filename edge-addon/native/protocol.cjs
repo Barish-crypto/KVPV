@@ -5,7 +5,7 @@ const crypto=require('node:crypto');
 
 function packet(message){const body=Buffer.from(JSON.stringify(message),'utf8');if(body.length>1024*1024)throw Error('Native message too large');const header=Buffer.alloc(4);header.writeUInt32LE(body.length);return Buffer.concat([header,body]);}
 
-function* payloadPackets(p){const size=128*1024,bytes=Buffer.from(p.full??p.bytes),sha256=crypto.createHash('sha256').update(bytes).digest('hex');yield {type:'begin',build:p.build,sha256,bytes:bytes.length,chunks:Math.ceil(bytes.length/size),actor:p.actor??null,modules:p.modules??[]};
+function* payloadPackets(p){const size=128*1024,bytes=Buffer.isBuffer(p.bytes)?p.bytes:Buffer.from(p.full??p.bytes),sha256=p.sha256||crypto.createHash('sha256').update(bytes).digest('hex');yield {type:'begin',build:p.build,sha256,bytes:bytes.length,chunks:Math.ceil(bytes.length/size),actor:p.actor??null,modules:p.modules??[]};
 
  for(let i=0;i<bytes.length;i+=size)yield {type:'chunk',sha256,index:i/size,data:bytes.subarray(i,i+size).toString('base64')};yield {type:'end',sha256};}
 

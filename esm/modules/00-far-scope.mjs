@@ -180,7 +180,9 @@ __esmLocal6=status;
 
     const hp=target.property?.get?.('hp');if(Array.isArray(hp)&&Number(hp[0])<=0)return false;
 
-    const s=status();if(!s.inside)return false;
+    // The scope was resolved above; a synchronous property read cannot change
+    // the physical map, so reuse it instead of re-running every scope probe.
+    const s=scope;if(!s.inside)return false;
     if(s.kind==='ALL_BOSS'){const candidate=genericBoss(target);return candidate!==null&&candidate.bossId===s.bossId&&candidate.occ===s.occ;}
 
     if(s.kind==='EXPEDITION'){

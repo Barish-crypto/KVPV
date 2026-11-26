@@ -30,6 +30,11 @@ test('native host force-enables every selectable module after reload', () => {
   assert.ok(host.includes('selectableOrder.map(file=>[file,true])'), 'every selectable module must be emitted as enabled');
   assert.ok(host.includes('forceAllModules(require(file).readDesktopControls(root),root)'), 'saved profile must pass through the forcing helper');
   assert.ok(host.includes("'force-all-modules'"), 'forced profile must get a stable distinct revision');
+  assert.match(host, /if\(forcedProfilesCache&&forcedProfilesKey===key\)return forcedProfilesCache/, 'unchanged profiles must not be re-parsed every relay tick');
+  assert.match(host, /selectableOrderCache/, 'module catalog must be memoized between ticks');
+  assert.match(host, /emitProfiles\(profiles,key\)/, 'a changed profile must reuse its computed key');
+  assert.match(read('edge-addon/native/protocol.cjs'), /sha256=p\.sha256\|\|/, 'artifact hash must not be recomputed per emission');
+  assert.match(read('live/verify.cjs'), /cached\(root,digest\)/, 'build cache must reuse the source digest');
 });
 
 test('focus module and focus emulation are fully removed', () => {

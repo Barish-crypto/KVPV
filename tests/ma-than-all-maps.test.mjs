@@ -121,7 +121,7 @@ test('the secondary transform path is map-agnostic and bounded while moving', ()
 // so every module after it in the schema order was silently never installed.
 test('a stuck module cannot starve the modules after it', () => {
   // Two loops share this header; the apply loop is the last one.
-  const start = control.lastIndexOf('for(const file of Object.keys(schema)){');
+  const start = control.lastIndexOf('for(const file of schemaFiles){');
   const end = control.indexOf("reason='waiting_local_profile'", start);
   assert.ok(start > 0 && end > start, 'apply loop located');
   const loop = control.slice(start, end);

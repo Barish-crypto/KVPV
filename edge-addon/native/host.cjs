@@ -3,13 +3,35 @@
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),{execFile}=require('node:child_process');
 
 
+function fileStamp(file){try{const s=fs.statSync(file);return s.mtimeMs+'\0'+s.size+'\0'+s.ino;}catch(_){return 'missing';}}
+let selectableOrderCache=null,selectableKey='';
+function selectableModules(root){
+ const key=[path.join(root,'esm','manifest.json'),path.join(root,'windows-app','control-schema.json'),
+  path.join(root,'live','dashboard-module-schema.json'),path.join(root,'live','desktop-controls.cjs')]
+  .map(fileStamp).join('\0');
+ if(!selectableOrderCache||key!==selectableKey){selectableOrderCache=moduleCatalog(root).selectableOrder;selectableKey=key;}
+ return selectableOrderCache;
+}
 function forceAllModules(profiles,root){
- const all=Object.fromEntries(moduleCatalog(root).selectableOrder.map(file=>[file,true]));
+ const selectableOrder=selectableModules(root);
+ const all=Object.fromEntries(selectableOrder.map(file=>[file,true]));
  return (Array.isArray(profiles)?profiles:[]).map(profile=>({...profile,
   modules:{...(profile.modules||{}),...all},
   revision:crypto.createHash('sha256').update(JSON.stringify(profile)).update('\0').update('force-all-modules').digest('hex').slice(0,32)}));
 }
-function readDesktopControls(root){const file=require.resolve('../../live/desktop-controls.cjs');delete require.cache[file];return forceAllModules(require(file).readDesktopControls(root),root);}
+let forcedProfilesCache=null,forcedProfilesKey='';
+function readDesktopControls(root){
+ const file=require.resolve('../../live/desktop-controls.cjs');
+ // The relay used to re-require the profile module every second, which threw
+ // away its own mtime cache and re-parsed every profile. Keep the pinned call,
+ // but only redo it when the profile file or the control module really changed.
+ const key=fileStamp(path.join(root,'.kvpv-live','desktop-controls.json'))+'\0'+fileStamp(file);
+ if(forcedProfilesCache&&forcedProfilesKey===key)return forcedProfilesCache;
+ delete require.cache[file];
+ forcedProfilesCache=forceAllModules(require(file).readDesktopControls(root),root);
+ forcedProfilesKey=key;
+ return forcedProfilesCache;
+}
 
 
 const {packet,payloadPackets,Parser}=require('./protocol.cjs');
@@ -33,9 +55,9 @@ let active=false,building=false,queued=false,debounce=null,current=null,watchers
 const send=m=>process.stdout.write(packet(m)),state=text=>send({type:'state',text});
 
 function profileKey(profiles){return JSON.stringify(profiles.map(profile=>[profile.actor,profile.revision,profile.modules]));}
-function emitBundle(bundle,actor=null){for(const m of payloadPackets({...bundle,actor}))send(m);}
+function emitBundle(bundle,actor=null){for(const m of payloadPackets({build:bundle.build,sha256:bundle.sha256,bytes:bundle.bytes,modules:bundle.modules,actor}))send(m);}
 function emitFull(profiles=readDesktopControls(root)){if(!current)return;profileSignature=profileKey(profiles);send({type:'profilesBegin'});send({type:'desktopControls',profiles});emitBundle(current);send({type:'profilesReady'});}
-function emitProfiles(profiles){profileSignature=profileKey(profiles);send({type:'profilesBegin'});send({type:'desktopControls',profiles});send({type:'profilesReady'});}
+function emitProfiles(profiles,key=profileKey(profiles)){profileSignature=key;send({type:'profilesBegin'});send({type:'desktopControls',profiles});send({type:'profilesReady'});}
 
 function build(){if(!active)return;if(building){queued=true;return;}building=true;state('Đang build bản đồng bộ…');
 
@@ -43,7 +65,7 @@ function build(){if(!active)return;if(building){queued=true;return;}building=tru
 
   building=false;if(error){current=null;state('Build lỗi, giữ bản đang chạy. '+String(stderr||stdout||error.message).slice(-600));}
 
-  else try{current={...readArtifact(root),modules:moduleCatalog(root).selectableOrder};if(!queued&&!debounce){state((stdout.includes('CACHED ')?'Dùng bản đã xác thực · ':'Đã build · ')+current.build);emitFull();}}catch(e){current=null;state(e.message);}
+  else try{current={...readArtifact(root),modules:selectableModules(root)};if(!queued&&!debounce){state((stdout.includes('CACHED ')?'Dùng bản đã xác thực · ':'Đã build · ')+current.build);emitFull();}}catch(e){current=null;state(e.message);}
 
   if(queued){queued=false;build();}
 
@@ -53,7 +75,7 @@ function changed(){clearTimeout(debounce);debounce=setTimeout(()=>{debounce=null
 
 function start(){if(active){if(current&&!building)emitFull();return;}active=true;
 
- watchers=watchSources(root,changed);updateTimer=setInterval(checkGit,300000);setTimeout(checkGit,15000);relayTimer=setInterval(()=>{try{const profiles=readDesktopControls(root);/* The 27 KB profile used to be re-sent over native messaging every second even when unchanged; emitFull() already delivers it on every watch/reconnect, and a real edit changes profileKey. */if(profileKey(profiles)!==profileSignature)emitProfiles(profiles);}catch(_){}},1000);build();}
+ watchers=watchSources(root,changed);updateTimer=setInterval(checkGit,300000);setTimeout(checkGit,15000);relayTimer=setInterval(()=>{try{const profiles=readDesktopControls(root),key=profileKey(profiles);/* The 27 KB profile used to be re-sent over native messaging every second even when unchanged; emitFull() already delivers it on every watch/reconnect, and a real edit changes profileKey. */if(key!==profileSignature)emitProfiles(profiles,key);}catch(_){}},1000);build();}
 
 const parser=new Parser(message=>{if(message.type==='watch')start();else if(message.type==='sync'&&active){if(current&&!building)emitFull();else if(!building)build();}});
 

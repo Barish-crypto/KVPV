@@ -794,7 +794,7 @@ export function initialize(){
   const tqStandStill=__captureESMFunction((()=>FAR_RING_SCOPES.includes(__getKVPV4()?.status?.()?.kind)&&W.KVPV_MOVE_ATTACK?.standStill?.()===true),"tqStandStill");
   const tqDistanceOnly=__captureESMFunction((__esmLocal35=(()=>__getKVPV16()?.enabled===true&&__getKVPV4()?.status?.()?.kind===STAGE_KIND)),"tqDistanceOnly");
   const tqConfiguredGoal=__captureESMFunction((__esmLocal36=(()=>{const p=__getKVPV16(),d=Number(p?.distance);return p?.enabled===false&&__getKVPV4()?.status?.()?.kind===STAGE_KIND&&Number.isFinite(d)&&d>280&&d<=600?d:null;})),"tqConfiguredGoal");
-  const stageOcc=__captureESMFunction((__esmLocal37=(()=>{const k=String(__getKVPV4()?.status?.()?.kind??'');if(k===TOWER_KIND||k===RUNE_KIND||k==='TRU_TIEN'){const t=role().c?.target;return __callKVPV1(t)?Number(prop(t,'occ')):null;}try{const lv=Number(W._Ba?._Co?._Mo?.ins?.curLv),c=W._ft?._h$?.ins?.getCfgByLv?.(lv);const n=c?Number(W._ft._h$.ins.occ(c,lv)):NaN;return Number.isSafeInteger(n)&&n>0?n:null;}catch(_){return null;}})),"stageOcc");
+  const stageOcc=__captureESMFunction((__esmLocal37=((kind=String(__getKVPV4()?.status?.()?.kind??''))=>{if(kind===TOWER_KIND||kind===RUNE_KIND||kind==='TRU_TIEN'){const t=role().c?.target;return __callKVPV1(t)?Number(prop(t,'occ')):null;}try{const lv=Number(W._Ba?._Co?._Mo?.ins?.curLv),c=W._ft?._h$?.ins?.getCfgByLv?.(lv);const n=c?Number(W._ft._h$.ins.occ(c,lv)):NaN;return Number.isSafeInteger(n)&&n>0?n:null;}catch(_){return null;}})),"stageOcc");
   let statusReentrant=false;
 
   const scopedCombat=__captureESMFunction((__esmLocal34=(()=>__getKVPV3()?.scopeProfile?.(__getKVPV4()?.status?.()?.kind)??null)),"scopedCombat");
@@ -1304,7 +1304,13 @@ __esmLocal132=role;
 __esmLocal133=stageOcc;
 
 
-  function eligible(t){if(!t||t.isValid===false)return false;const scope=__getKVPV4()?.status?.();const type=Number(prop(t,'type'));if(type!==1&&!(scope?.inside&&scope.kind==='TRU_TIEN'&&type===3))return false;return stageOcc()!==null&&Number(prop(t,'occ'))===stageOcc();}
+  function eligible(t,scope=__getKVPV4()?.status?.()){
+    if(!t||t.isValid===false)return false;
+    const type=Number(prop(t,'type'));
+    if(type!==1&&!(scope?.inside&&scope.kind==='TRU_TIEN'&&type===3))return false;
+    const occ=stageOcc(scope?.kind);
+    return occ!==null&&Number(prop(t,'occ'))===occ;
+  }
 __esmLocal134=eligible;
 
 
@@ -3167,8 +3173,10 @@ __esmLocal266=bind;
     if(ST.timer!=null&&ST.scheduledScanMs!==effectiveScanMs())restartScanTimer();
 
     ST.lastTickAt=Date.now();
+    // Scope probes every map source. Reuse one snapshot for this synchronous
+    // tick instead of re-resolving the same physical map at every gate.
+    const scope=__getKVPV4()?.status?.();
 
-    
     // User-requested: no extension-side polling gap. Native cooldown gates remain intact.
     ST.lastBackgroundTick=Date.now();
 
@@ -3190,7 +3198,7 @@ __esmLocal266=bind;
 
       if(!bind(r)){ST.lastReason='hook_failed';return;}
 
-      if(!eligible(r.c.target)){unlisten();ST.lastReason=__getKVPV4()?.status?.()?.kind==='TRU_TIEN'?'trutien_waiting_native_monster_target':'not_tianquan_boss';return;}
+      if(!eligible(r.c.target,scope)){unlisten();ST.lastReason=scope?.kind==='TRU_TIEN'?'trutien_waiting_native_monster_target':'not_tianquan_boss';return;}
 
       
 
@@ -3210,7 +3218,7 @@ __esmLocal266=bind;
       if(towerFinish()&&canFight()){
         W.KVPV_MOVE_ATTACK?.owner?.(false);
         ST.positioning=false;ST.moveGoal=null;
-        const kind=__getKVPV4()?.status?.()?.kind,
+        const kind=scope?.kind,
           targetKey=kind+'/'+scene()+'/'+identity(r.c.target),
           a=loc(r.a),b=loc(r.c.target),d=radius(r.a,r.c.target);
         const nativeRange=Number(W._ft?._tY?.ins?.getCfgById?.(Number(prop(r.c.target,'occ')))?.[3]);
@@ -3249,7 +3257,7 @@ __esmLocal266=bind;
       ST.finishTarget=null;ST.finishCursor=0;ST.finishMoveAttempts=0;ST.finishLastMove=-Infinity;
 
       // Tru Tien uses native chase/range, not the Tian Quan 310-position controller.
-      if(__getKVPV4()?.status?.()?.kind==='TRU_TIEN'){
+      if(scope?.kind==='TRU_TIEN'){
         W.KVPV_MOVE_ATTACK?.owner?.(false);
         ST.positioning=false;ST.moveGoal=null;ST.lastDistance=radius(r.a,r.c.target);
         if(!canFight()){ST.lastReason='trutien_hitrun_wait';return;}

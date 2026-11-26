@@ -76,10 +76,9 @@ export function initialize(){
     const gate=stageGate('tq-auto-entry');
     return gate?pressStageAuto(gate.m,gate.scene,'entries','entry_pressed'):false;
   }
-  function autoVuotTick(){
+  function autoVuotTick(scope=W.KVPV_FAR_SCOPE?.status?.()){
     autoVuot.lastReason='idle';autoVuot.ready=false;
     if(!requested||W.__KVPV_UNIVERSAL_HALTED===true){autoVuot.lastReason='tq_not_requested';return;}
-    const scope=W.KVPV_FAR_SCOPE?.status?.();
     if(scope?.inside!==true){
       if(enterFromCommon(scope))return;
       if(autoVuot.lastReason==='idle')autoVuot.lastReason='not_tian_quan';return;
@@ -153,11 +152,10 @@ export function initialize(){
     if(MANUAL_STOP.test(text))return false;
     return REARM_STOP.some(pattern=>pattern.test(text));
   }
-  function rearmAfterInternalStop(){
+  function rearmAfterInternalStop(scope){
     try{
       if(!requested||W.__KVPV_UNIVERSAL_HALTED)return;
       if(Date.now()-lastRearmAt()<REARM_COOLDOWN_MS)return;
-      const scope=W.KVPV_FAR_SCOPE?.status?.();
       if(!REARM_SCOPES.includes(String(scope?.kind??''))||scope?.inside!==true)return;
       const actor=String(W._Ba?._rJ?._O$?.ins?.actorId??'');
       if(!actor||actor!==String(W.__KVPV_OWN_ACTOR_ID??''))return;
@@ -174,7 +172,10 @@ export function initialize(){
     }catch(e){__getKVPV9()?.diagnostics?.record?.(e);}
   }
   const schedule=W.KVPV_V1?.timers?.setInterval??W.setInterval;
-  if(typeof schedule==='function')schedule(()=>{rearmAfterInternalStop();autoVuotTick();},1000);
+  if(typeof schedule==='function')schedule(()=>{
+    const scope=W.KVPV_FAR_SCOPE?.status?.();
+    rearmAfterInternalStop(scope);autoVuotTick(scope);
+  },1000);
   W.KVPV_TQ_AUTO_CONTROL=control;
 })),""))();
 

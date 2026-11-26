@@ -41,7 +41,7 @@ async function main(){
 
    // Another host may have finished between our cache read and lock acquisition.
 
-   if(cached(root))continue;
+   if(cached(root,digest))continue;
 
    await new Promise((resolve,reject)=>execFile(process.execPath,[path.join(root,'build.cjs')],
 

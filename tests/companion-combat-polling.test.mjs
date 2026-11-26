@@ -100,10 +100,10 @@ test('companion source flags and global verified target scope are exposed', () =
   assert.ok(source.includes('sync,status,stop,configure'));
   assert.ok(source.includes('const SKILL_PACKAGE=Object.freeze({'), 'runtime skill preset must be declared');
   assert.ok(source.includes('W.KVPV_SKILL_PACKAGE=Object.freeze('), 'runtime skill preset must be exposed globally');
-  assert.ok(source.includes('function packageDrift()'), 'runtime preset must detect drift');
+  assert.match(source, /function packageDrift\(P=effectivePackage\(\)\)/, 'runtime preset must detect drift');
   assert.match(source, /drift,healthy:Object\.values\(drift\)\.every\(value=>!value\),[\s\S]{0,80}lastApplyAt/, 'runtime preset status must expose drift and health');
-  assert.ok(source.includes('function skillPackageDiagnosis()'), 'skill package must explain why casts are quiet');
-  assert.ok(source.includes('diagnosis:skillPackageDiagnosis()'), 'one-line diagnosis must be in status');
+  assert.match(source, /function skillPackageDiagnosis\(P=effectivePackage\(\),drift=packageDrift\(P\)\)/, 'skill package must explain why casts are quiet');
+  assert.ok(source.includes('diagnosis:skillPackageDiagnosis(P,drift)'), 'one-line diagnosis must be in status');
   assert.ok(source.includes('diagnosis:skillPackageDiagnosis,'), 'one-line diagnosis must be callable from the console');
   assert.ok(source.includes('applySkillPackage();sync();if(owned())scheduleScan'), 'skill package must auto-apply on every map at boot');
   assert.ok(source.includes('const packageAuto={enabled:true,intervalMs:2000'), 'skill package must self-heal drift on every map');

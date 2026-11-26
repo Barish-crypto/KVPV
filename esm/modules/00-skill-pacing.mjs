@@ -176,22 +176,22 @@ function farGoal(far){
 }
 function farMin(){return farStandoffOff()?FAR_MELEE_MIN:FAR_RING_MIN;}
 function farMax(){return farStandoffOff()?FAR_MELEE_MAX:FAR_RING_MAX;}
-function maFarScope(){
-  const kind=String(window.KVPV_FAR_SCOPE?.status?.()?.kind??'');
+function maFarScope(scope=window.KVPV_FAR_SCOPE?.status?.()){
+  const kind=String(scope?.kind??'');
   return FAR_RING_SCOPES.includes(kind)?kind:'';
 }
-function maStillScope(){
+function maStillScope(scope=window.KVPV_FAR_SCOPE?.status?.()){
   // The standing ring is suspended during the melee trial; the scope itself
   // stays recognized so the orbit can guide the player to the closer band.
   if(farStandoffOff())return '';
-  const kind=String(window.KVPV_FAR_SCOPE?.status?.()?.kind??'');
+  const kind=String(scope?.kind??'');
   return stillScopes.includes(kind)?kind:'';
 }
 // All three far-ring scopes are deliberately immobile now: no orbit, no
 // back-arc sweep and no duplicate back-off waypoint. The range controller may
 // issue one bounded radial move back to the fixed goal; once there nothing
 // walks. Thiên Quan stays at 306, Linh Lung / Phù Văn at 307.
-function maStandStillScope(){return ma.tqStandStill===true&&maStillScope()!=='';}
+function maStandStillScope(scope){return ma.tqStandStill===true&&maStillScope(scope)!=='';}
 function maOwned(){return orbit.owner===true&&Date.now()-orbit.ownerAt<=MA_LEASE_MS;}
 function maOwner(ok,goal){
   orbit.owner=ok!==false;
@@ -303,8 +303,8 @@ const farArcOnEntry={enabled:true,ms:6000,key:'',at:0,reachedKey:'',yieldOnReach
 // Linh Lung / Phù Văn only last ~30s: walking to the rear arc wastes the
 // window. They deploy at the ring with the full skill package on scan one.
 const NO_ENTRY_ARC_SCOPES=Object.freeze(['LINH'+'_LUNG','PHU'+'_VAN']);
-function farArcEntryEnabled(){return !farStandoffOff()&&farArcOnEntry.enabled&&!NO_ENTRY_ARC_SCOPES.includes(maFarScope());}
-function smartScanEnabled(){return !farStandoffOff()&&smart.enabled&&!NO_ENTRY_ARC_SCOPES.includes(maFarScope());}
+function farArcEntryEnabled(kind=maFarScope()){return !farStandoffOff()&&farArcOnEntry.enabled&&!NO_ENTRY_ARC_SCOPES.includes(kind);}
+function smartScanEnabled(kind=maFarScope()){return !farStandoffOff()&&smart.enabled&&!NO_ENTRY_ARC_SCOPES.includes(kind);}
 const spots={map:new Map(),key:'',bucketKey:'',sectorCount:SPOT_SECTORS,sector:-1,best:-1,target:-1,mode:'scan',holding:false,
   heldSince:0,bestSince:0,exploreUntil:0,lastCastSector:-1,lastCastAt:0};
 function maSpotBucket(key,count=SPOT_SECTORS){
@@ -463,10 +463,13 @@ function orbitTickUnsafe(){
   if(!ctx)return maSkip('no_context','waiting_actor_or_target');
   const now=Date.now();
   const distance=Math.hypot(ctx.a.x-ctx.b.x,ctx.a.y-ctx.b.y);
-  const far=maFarScope();
+  // One scope snapshot per tick: status() probes every map source, and the
+  // physical map cannot change inside a synchronous orbit tick.
+  const scope=window.KVPV_FAR_SCOPE?.status?.();
+  const far=maFarScope(scope);
   orbit.farScope=far;
-  if(maStandStillScope()){
-    spots.holding=false;orbit.stillScope=maStillScope();
+  if(maStandStillScope(scope)){
+    spots.holding=false;orbit.stillScope=maStillScope(scope);
     if(maRingRecovery())return maSkip('still_scope','ring_recovery');
     // Off-goal is the range controller's job: never stop its bounded waypoint
     // and never substitute an orbit or back-arc for it.
@@ -480,7 +483,7 @@ function orbitTickUnsafe(){
   // alive, so if the Boss drags us inside the cast band nobody else backs off
   // and the standing combat stalls forever.
   if(far&&(distance<farMin()-FAR_RING_SLACK||distance>farMax()+FAR_RING_SLACK)){
-    if(now-orbit.lastAt<ma.intervalMs)return maStatus();
+    if(now-orbit.lastAt<ma.intervalMs)return maStatus(scope);
     spots.holding=false;
     const angle=Math.atan2(ctx.a.y-ctx.b.y,ctx.a.x-ctx.b.x);
     const ringGoal=farGoal(far);
@@ -493,27 +496,27 @@ function orbitTickUnsafe(){
         orbit.reason='far_scope_backoff';
       }catch(error){orbit.errors++;orbit.lastError=String(error?.message??error).slice(0,200);return maSkip('move_error');}
       finally{orbit.owning=false;}
-      return maStatus();
+      return maStatus(scope);
     }
   }
   // Far-ring scopes used to freeze completely: a 45-degree sector jump dips
   // to 286 and ping-pongs with the back-off. With fine 18-degree sectors the
   // chord stays above the inner band, so sampling never leaves 300..310. Set
   // smart.fineFarRing=false to freeze again.
-  const still=maStillScope();
+  const still=maStillScope(scope);
   orbit.stillScope=still;
-  const fine=!!far&&smartScanEnabled()&&smart.fineFarRing===true;
+  const fine=!!far&&smartScanEnabled(far)&&smart.fineFarRing===true;
   const pressure=maDodgePressure(now);
-  if(far&&farArcEntryEnabled()&&farArcOnEntry.key!==ctx.key){farArcOnEntry.key=ctx.key;farArcOnEntry.at=now;farArcOnEntry.reachedKey='';}
-  const entryArc=far&&farArcEntryEnabled()&&farArcOnEntry.ms>0&&farArcOnEntry.key===ctx.key&&now-farArcOnEntry.at<farArcOnEntry.ms;
+  if(far&&farArcEntryEnabled(far)&&farArcOnEntry.key!==ctx.key){farArcOnEntry.key=ctx.key;farArcOnEntry.at=now;farArcOnEntry.reachedKey='';}
+  const entryArc=far&&farArcEntryEnabled(far)&&farArcOnEntry.ms>0&&farArcOnEntry.key===ctx.key&&now-farArcOnEntry.at<farArcOnEntry.ms;
   const activeFine=fine&&(pressure.active||entryArc);
   // Linh Lung / Phù Văn: once the rear position is reached, stop issuing moveTo
   // and hand combat back to the skill package. Thiên Quan keeps its own rules.
-  if(fine&&far&&farArcEntryEnabled()&&farArcOnEntry.yieldOnReach&&farArcOnEntry.reachedKey===ctx.key&&maFarScope()!=='THIEN'+'_QUAN'){
+  if(fine&&far&&farArcEntryEnabled(far)&&farArcOnEntry.yieldOnReach&&farArcOnEntry.reachedKey===ctx.key&&far!=='THIEN'+'_QUAN'){
     spots.holding=true;orbit.reason='back_arc_yield_to_skills';return maSkip('back_arc_reached','movement_yielded');
   }
   if(still&&!activeFine){spots.holding=false;return maSkip('still_scope','standing_still');}
-  if(now-orbit.lastAt<ma.intervalMs)return maStatus();
+  if(now-orbit.lastAt<ma.intervalMs)return maStatus(scope);
   // Tower windows are only 30s. Take the movement lease on the very first
   // scan instead of waiting for the normal ~1s standing-still proof.
   if(entryArc&&!maOwned())maOwner(true,ma.goal);
@@ -539,7 +542,7 @@ function orbitTickUnsafe(){
       spots.holding=true;orbit.spotHolds++;
       orbit.lastPoint={x:point.x,y:point.y,distance,at:now};
       orbit.reason=decision.mode==='best'?'holding_best_spot':'spot_sampling';
-      return maStatus();
+      return maStatus(scope);
     }
     spots.holding=false;
     try{
@@ -549,7 +552,7 @@ function orbitTickUnsafe(){
       orbit.reason=decision.mode==='best'?'spot_approach_best':'spot_approach_sample';
     }catch(error){orbit.errors++;orbit.lastError=String(error?.message??error).slice(0,200);return maSkip('move_error');}
     finally{orbit.owning=false;}
-    return maStatus();
+    return maStatus(scope);
   }
   spots.holding=false;
   let angle=Math.atan2(ctx.a.y-ctx.b.y,ctx.a.x-ctx.b.x);
@@ -570,7 +573,7 @@ function orbitTickUnsafe(){
     orbit.totalMoves++;
   }catch(error){orbit.errors++;orbit.lastError=String(error?.message??error).slice(0,200);return maSkip('move_error');}
   finally{orbit.owning=false;}
-  return maStatus();
+  return maStatus(scope);
 }
 function maStartOrbit(){
   if(orbit.timer!=null)return;
@@ -748,7 +751,9 @@ function maDiagnosis(){
   if(reason==='tick_error'||reason==='move_error')return 'lỗi: '+orbit.lastError;
   return MA_DIAGNOSIS_TEXT[reason]||('đang chạy: '+reason);
 }
-function maStatus(){
+function maStatus(scope=window.KVPV_FAR_SCOPE?.status?.()){
+  const far=maFarScope(scope),still=maStillScope(scope);
+  const arc=!farStandoffOff()&&farArcOnEntry.enabled&&!NO_ENTRY_ARC_SCOPES.includes(far);
   return {enabled:ma.enabled,active:orbit.timer!=null,goal:ma.goal,tolerance:ma.tolerance,
     intervalMs:ma.intervalMs,arcDeg:ma.arcDeg,holds:ma.holds,castsWhileMoving:ma.castsWhileMoving,
     castsPerSec:maCastRate(),rateWindowMs:MA_RATE_WINDOW_MS,
@@ -758,10 +763,10 @@ function maStatus(){
     errors:orbit.errors,lastError:orbit.lastError,
     owner:maOwned(),ownerReason:orbit.ownerReason,owning:orbit.owning===true,leaseMs:MA_LEASE_MS,
     selfLease:ma.selfLease===true,selfLeases:orbit.selfLeases,pvpGuard:orbit.pvpGuard||'',
-    farScope:maFarScope(),farStandoffEnabled:!farStandoffOff(),farRingMin:farMin(),farRingMax:farMax(),dodge:maDodgePressure(),
-    stillScope:maStillScope(),smartForScope:smartScanEnabled(),stillScopes:[...stillScopes],standStillScope:maStandStillScope(),tqStandStill:ma.tqStandStill===true,tqGoalExact:true,tqGoalEpsilon:TQ_GOAL_EPSILON,
+    farScope:far,farStandoffEnabled:!farStandoffOff(),farRingMin:farMin(),farRingMax:farMax(),dodge:maDodgePressure(),
+    stillScope:still,smartForScope:!farStandoffOff()&&smart.enabled&&!NO_ENTRY_ARC_SCOPES.includes(far),stillScopes:[...stillScopes],standStillScope:ma.tqStandStill===true&&still!=='',tqStandStill:ma.tqStandStill===true,tqGoalExact:true,tqGoalEpsilon:TQ_GOAL_EPSILON,
     ringRecovery:maRingRecovery(),
-    farArcOnEntry:{enabled:farArcOnEntry.enabled,enabledForScope:farArcEntryEnabled(),ms:farArcOnEntry.ms,yieldOnReach:farArcOnEntry.yieldOnReach,reached:farArcOnEntry.reachedKey!=='',active:farArcEntryEnabled()&&farArcOnEntry.ms>0&&farArcOnEntry.key!==''&&Date.now()-farArcOnEntry.at<farArcOnEntry.ms},
+    farArcOnEntry:{enabled:farArcOnEntry.enabled,enabledForScope:arc,ms:farArcOnEntry.ms,yieldOnReach:farArcOnEntry.yieldOnReach,reached:farArcOnEntry.reachedKey!=='',active:arc&&farArcOnEntry.ms>0&&farArcOnEntry.key!==''&&Date.now()-farArcOnEntry.at<farArcOnEntry.ms},
     diagnosis:maDiagnosis(),
     spots:maSpotsStatus(),
     note:'Issues bounded native moveTo waypoints around the boss while the basic-first sweep fires. Native cooldown/range/target and client cast acceptance are unchanged; server still confirms hits.'};

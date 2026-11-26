@@ -167,7 +167,8 @@ export function initialize(){
   // reject the cast with "tham số vô hiệu". The rest of the package still applies.
   function isTruTien(){return String(W.KVPV_FAR_SCOPE?.status?.()?.kind??'')==='TRU_TIEN';}
   function effectivePackage(){
-    const source=String(W.KVPV_DESKTOP_CONTROL?.status?.()?.profileSource??'');
+    const control=W.KVPV_DESKTOP_CONTROL?.status?.()??{};
+    const source=String(control.profileSource??'');
     const cloneId=String(W.KVPV_DAILY?.config?.tinhThanCloneId??'');
     // Only explicit signals qualify: a profile inherited from main, or this
     // actor being the configured clone. Never infer a clone from an unset
@@ -177,7 +178,7 @@ export function initialize(){
     // An explicit per-actor profile role wins over profileSource. A clone that
     // owns a full profile reports "own" and must not silently inherit the main
     // 80/s budget; two active actors would otherwise both run the main rate.
-    const role=String(W.KVPV_DESKTOP_CONTROL?.status?.()?.companionRole??'').toLowerCase();
+    const role=String(control.companionRole??'').toLowerCase();
     const explicitRole=role==='clone'||role==='main'?role:'';
     packageRuntime.actorRole=explicitRole||((inherited||explicitClone)?'clone':'main');
     // Auto Ma Thần / Biến Thân follow the same runtime override on the main and
@@ -548,6 +549,10 @@ __esmLocal10=playerSkill;
 
   function scheduleScan(ms){
     if(!S.enabled)return;
+    // The scan callback asks for the next interval every tick. Re-arming a
+    // timer with the same delay via clearInterval/setInterval is pure churn at
+    // 1ms cadence; only a real interval change needs a new timer.
+    if(S.timer!==null&&S.timerMs===ms)return;
     if(S.timer!==null)(__getKVPV4()?.timers?.clearInterval??W.clearInterval)(S.timer);
     S.timerMs=ms;
     S.timer=(__getKVPV4()?.timers?.setInterval??W.setInterval)(()=>{
@@ -998,8 +1003,8 @@ __esmLocal24=stop;
     return {autoApply:packageAuto.enabled,intervalMs:packageAuto.intervalMs,cloneSafe:packageRuntime.cloneSafe,actorRole:packageRuntime.actorRole,
       maThan:{enabled:packageRuntime.maThan},transform:{enabled:packageRuntime.transform}};
   }
-  function packageDrift(){
-    const P=effectivePackage(),cc=W.KVPV_COMPANION_COMBAT?.status?.()??null,th=W.KVPV_TH300?.status?.(false)??null;
+  function packageDrift(P=effectivePackage()){
+    const cc=W.KVPV_COMPANION_COMBAT?.status?.()??null,th=W.KVPV_TH300?.status?.(false)??null;
     const maThanDrift=()=>{const s=W.KVPV_TQ_MA_THAN?.status?.();return s?s.enabled!==P.maThan.enabled:false;};
     const transformDrift=()=>{const s=W.KVPV_TRANSFORM10?.status?.();return s?s.enabled!==P.transform.enabled:false;};
     if(!cc)return {companion:true,tuyetHoc:true,maThan:maThanDrift(),transform:transformDrift()};
@@ -1093,9 +1098,9 @@ __esmLocal24=stop;
   // One pasteable Vietnamese line for "the package is on but nothing casts".
   // Diagnostics only: it reads the same gates the dispatcher uses and never
   // relaxes ask gap, rate, native range, cooldown, or stack guard.
-  function skillPackageDiagnosis(){
+  function skillPackageDiagnosis(P=effectivePackage(),drift=packageDrift(P)){
     if(!W.KVPV_COMPANION_COMBAT)return 'gói skill chưa có KVPV_COMPANION_COMBAT để áp dụng';
-    const P=effectivePackage(),cc=W.KVPV_COMPANION_COMBAT?.status?.()??null,th=W.KVPV_TH300?.status?.(false)??null,drift=packageDrift();
+    const cc=W.KVPV_COMPANION_COMBAT?.status?.()??null,th=W.KVPV_TH300?.status?.(false)??null;
     if(!cc)return 'gói skill chưa đọc được trạng thái companion';
     const ask=Number(W.KVPV_ASK_GAP_MS??100),lines=[];
     lines.push(packageRuntime.actorRole==='clone'?'actor clone: '+P.rate.maxPerSec+' cast/s':'actor chính: '+P.rate.maxPerSec+' cast/s');
@@ -1104,18 +1109,18 @@ __esmLocal24=stop;
     if(cc.nativeStackGuard===true)lines.push('đang khóa do Maximum call-stack');
     if(cc.reason==='safe_rate_wait')lines.push('đang chờ nhịp cast an toàn');
     if(cc.reason==='native_companion_range')lines.push('bị cổng tầm native chặn');
-    const five=th?.tianQuanFiveBasics;
-    if(!isTruTien()&&five?.tuyetHocEnabled===false)lines.push('tuyệt học đang tắt trong profile 5 skill');
-    else if(!isTruTien()&&five?.enabled===false)lines.push('profile 5 skill đang tắt');
+    const five=th?.tianQuanFiveBasics,truTien=isTruTien();
+    if(!truTien&&five?.tuyetHocEnabled===false)lines.push('tuyệt học đang tắt trong profile 5 skill');
+    else if(!truTien&&five?.enabled===false)lines.push('profile 5 skill đang tắt');
     const drifted=Object.keys(drift).filter(key=>drift[key]===true);
     if(drifted.length)lines.push('drift: '+drifted.join(','));
     lines.push('reason='+String(cc.reason||''));
     return lines.join('; ');
   }
   function skillPackageStatus(){
-    const cc=W.KVPV_COMPANION_COMBAT?.status?.()??null,th=W.KVPV_TH300?.status?.(false)??null,drift=packageDrift();
-    const P=effectivePackage();
-    return {...P,drift,healthy:Object.values(drift).every(value=>!value),diagnosis:skillPackageDiagnosis(),lastApplyAt:skillPackageAppliedAt,actorRole:packageRuntime.actorRole,cloneSafe:packageRuntime.cloneSafe,tuyetHocScope:isTruTien()?'tru_tien_basic_only':'default',autoApply:{enabled:packageAuto.enabled,intervalMs:packageAuto.intervalMs,applies:packageAuto.applies,lastAt:packageAuto.lastAt},applied:{
+    const cc=W.KVPV_COMPANION_COMBAT?.status?.()??null,th=W.KVPV_TH300?.status?.(false)??null;
+    const P=effectivePackage(),drift=packageDrift(P);
+    return {...P,drift,healthy:Object.values(drift).every(value=>!value),diagnosis:skillPackageDiagnosis(P,drift),lastApplyAt:skillPackageAppliedAt,actorRole:packageRuntime.actorRole,cloneSafe:packageRuntime.cloneSafe,tuyetHocScope:isTruTien()?'tru_tien_basic_only':'default',autoApply:{enabled:packageAuto.enabled,intervalMs:packageAuto.intervalMs,applies:packageAuto.applies,lastAt:packageAuto.lastAt},applied:{
       companion:cc?{sources:cc.sources,tempo:cc.tempo,castRate:cc.castRate,approach:cc.approach,companionCooldown:cc.companionCooldown,holyRelicSkills:cc.holyRelicSkills}:null,
       tuyetHoc:th?{tqThPaceMs:th.tqThPaceMs,skillPriority:th.skillPriority,tqTuyetHocVisualSpeed:th.tqTuyetHocVisualSpeed,tqBasicVisualSpeed:th.tqBasicVisualSpeed,
         tianQuanFiveBasics:th.tianQuanFiveBasics??null,allowsTuyetHoc:th.tianQuanFiveBasics?.active===true&&th.tianQuanFiveBasics?.tuyetHocEnabled===true}:null,

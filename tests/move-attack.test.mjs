@@ -591,9 +591,9 @@ test('Thiên Quan only radial-recovers to the 310 ring, never orbits', () => {
   assert.ok(pacingSource.includes("orbit.reason='back_arc_yield_to_skills'"), 'yield state must be visible in movement reason');
   assert.ok(pacingSource.includes('if(entryArc&&!maOwned())maOwner(true,ma.goal);'), 'entry arc must claim the lease immediately');
   assert.ok(pacingSource.includes("const NO_ENTRY_ARC_SCOPES=Object.freeze(['LINH'+'_LUNG','PHU'+'_VAN'])"), '30s tower maps must skip the rear walk');
-  assert.ok(pacingSource.includes('enabledForScope:farArcEntryEnabled()'), 'scope-effective entry arc state must be visible');
-  assert.ok(pacingSource.includes('function smartScanEnabled()'), 'smart scanning must be scope-aware');
-  assert.ok(pacingSource.includes('const fine=!!far&&smartScanEnabled()'), 'tower maps must not fine-scan positions');
+  assert.ok(pacingSource.includes('enabledForScope:arc'), 'scope-effective entry arc state must be visible');
+  assert.ok(pacingSource.includes('function smartScanEnabled(kind=maFarScope())'), 'smart scanning must be scope-aware');
+  assert.ok(pacingSource.includes('const fine=!!far&&smartScanEnabled(far)'), 'tower maps must not fine-scan positions');
   assert.ok(!/if\(tqStandStill\(\)\)\{[\s\S]{0,400}isValidRange\(\)/.test(range), 'main player must cast from the 310 band, not the native class range');
   assert.match(range, /if\(tqStandStill\(\)\)\{[\s\S]{0,800}ST\.lastReason='standing_still'/);
   assert.match(range, /W\.KVPV_MOVE_ATTACK\?\.beginRingRecovery\?\.\(\)/);
