@@ -943,6 +943,11 @@ test('tower native moveTo never chases inward while ring recovery is armed', () 
       '../esm/modules/09-modes.mjs'), 'utf8');
     assert.match(source, /W\.KVPV_FAR_STANDOFF\?\.goalFor\?\.\(scope\?\.kind\)/);
     assert.match(source, /dWay<dNow-0\.5&&\(onBand\|\|Math\.abs\(dWay-goal\)>1\)/);
+    assert.match(source, /function start\(modeName,verbose=false\)/);
+    assert.match(source, /th300Target&&!tqNoHeal\(\)&&!\(z\.boss\?\.running===true&&z\.boss\?\.phase==='FIGHT'\)/);
+    assert.match(source, /try\{return status\(verbose===true\);\}catch\(reportError\)/);
+    assert.match(source, /if\(th300Target&&!tqNoHeal\(\)&&__getKVPV4\(\)\)\{\s*try\{__callKVPV11\(\);\}/);
+    assert.match(source, /if\(W\.KVPV\?\.combat\?\.config\)W\.KVPV\.combat\.config\.autoArm=!tqNoHeal\(\);/);
   } finally {
     for (const [key, descriptor] of previous) {
       if (descriptor) Object.defineProperty(globalThis, key, descriptor);

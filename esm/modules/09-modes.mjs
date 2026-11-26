@@ -778,7 +778,7 @@ __esmLocal20=stop;
     try{return status(false);}catch(_){return {mode:S.mode,reason:S.reason,lastError:S.lastError};}
   }
 
-  function start(modeName){
+  function start(modeName,verbose=false){
 
     let target;try{target=choose(modeName);}catch(e){return failStart(String(e?.message||e));}
 
@@ -823,15 +823,24 @@ __esmLocal20=stop;
 
     // An idempotent command never destroys an active session.
 
-    const z=inspect();
+    const z=inspect(),th300Target=[MODE.BOSS_TH300,MODE.BOSS_TH300_SCAN].includes(target);
 
     if(previous===target &&
 
        (target===MODE.BOSS || (target===MODE.BOSS_TH && z.th?.enabled===true) ||
 
-        ([MODE.BOSS_TH300,MODE.BOSS_TH300_SCAN].includes(target)&&z.long?.running===true)) &&
+        (th300Target&&z.long?.running===true)) &&
 
-       (z.auto?.enabled||z.boss?.running||tqNoHeal()&&z.long?.running===true))return status(false);
+       (z.auto?.enabled||z.boss?.running||tqNoHeal()&&z.long?.running===true)){
+      // Re-arming an already started mode must never stop the live owners.
+      // With the legacy combat facade present, the old branch only flipped a
+      // flag and left HitRun OFF, so maintenance called start() again every
+      // 2s and printed a console.table each time.
+      if(th300Target&&!tqNoHeal()&&!(z.boss?.running===true&&z.boss?.phase==='FIGHT')){
+        try{__callKVPV11();}catch(e){log('AUTO-REARM-ERROR',String(e?.message||e));}
+      }
+      return status(false);
+    }
 
     stopOwners('Chuyển combat mode '+previous+' → '+target);
 
@@ -857,14 +866,19 @@ __esmLocal20=stop;
 
         if(target===MODE.BOSS_TH300)__getKVPV7().start('STRICT');
 
+        // The V10 combat facade exposes config, but flipping that flag alone
+        // never calls HITRUN_AUTO.rearm(). HitRun stayed OFF while TH300 kept
+        // starting, which made canFight() reject every cast. Always rearm the
+        // existing owner for TH300 modes, regardless of the facade shape.
         if(W.KVPV?.combat?.config)W.KVPV.combat.config.autoArm=!tqNoHeal();
-
-
         else if(tqNoHeal())stopTqHealing('TQ 310 distance only');
-        else{if(!__getKVPV4()||!__getKVPV3())throw Error('Thiếu module combat trong V1');
-          __callKVPV11();const ar=__callKVPV12(false);
+        else if(!__getKVPV4()||!__getKVPV3())throw Error('Thiếu module combat trong V1');
 
-          if(ar?.enabled!==true)throw Error('Boss auto-arm chưa bật');}
+        if(th300Target&&!tqNoHeal()&&__getKVPV4()){
+          try{__callKVPV11();}catch(e){log('AUTO-REARM-ERROR',String(e?.message||e));}
+          const ar=__callKVPV12(false);
+          if(ar?.enabled!==true)throw Error('Boss auto-arm chưa bật');
+        }
 
         if([MODE.BOSS_TH300,MODE.BOSS_TH300_SCAN].includes(target))__getKVPV7().sync?.();
 
@@ -877,7 +891,7 @@ __esmLocal20=stop;
       S.lastError='';log('START',target);
       // Startup has succeeded at this point. A status/report walk may inspect
       // native game objects and must never tear down the active combat owner.
-      try{return status(true);}catch(reportError){
+      try{return status(verbose===true);}catch(reportError){
         S.errors++;S.lastError=String(reportError?.message||reportError);
         S.reason='Đã bật '+target+'; lỗi khi đọc trạng thái: '+S.lastError;
         log('START-REPORT-ERROR',S.lastError);
@@ -890,7 +904,7 @@ __esmLocal20=stop;
 
       stopOwners('Start '+target+' thất bại: '+S.lastError);S.mode=MODE.OFF;S.reason='Không khởi động được '+target+': '+S.lastError;
 
-      console?.warn?.(TAG,S.lastError);return status(true);
+      console?.warn?.(TAG,S.lastError);return status(verbose===true);
 
     }
 

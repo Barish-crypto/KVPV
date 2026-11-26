@@ -5,7 +5,7 @@ Daily details: `.workbuddy-ai/memory/YYYY-MM-DD.md` (append-only). Only durable 
 - Truth is `esm/modules/*.mjs`; `npm run build` -> FULL/ESM/MANIFEST; `build-android.cjs` -> Android. `src/` is a snapshot; extension loads FULL. Build ID is deterministic.
 - Host rebuilds ~150ms after watched saves: declare before use, `receive()` in try/catch, boot via `__safeInit`, errors in `window.KVPV_INIT_ERRORS`. Never `delete window.KVPV_*`; `stop()` clears timers only.
 - Hard policy: no KNB / fee / GM / forced holy proc; keep `allowKNB=false`, gates `MAP_SKILL_SWEEP(_COMMIT)`, `GAP_SKILL_RETREAT`, `PLAYER_ASK_AT`, `ENTRY_POLICY.manual`, `EVENT_PRIORITY`.
-- Keep `modeStopping` + `thStopping` latches. Module `72` must `pendingModules.push(file);continue;`. Keep `40/55` idle stubs; self-heal `43.resetProfile()`, `12.resetAdaptive()`.
+- Keep `modeStopping` + `thStopping` latches. `09-modes.start()` is routine-quiet (`verbose=false` → no `console.table`); TH300 starts must always call `HITRUN_AUTO.rearm()` even when `W.KVPV.combat.config` exists, otherwise HitRun stays OFF and `canFight()` blocks every far-ring cast. Module `72` must `pendingModules.push(file);continue;`. Keep `40/55` idle stubs; self-heal `43.resetProfile()`, `12.resetAdaptive()`.
 
 ## Combat
 - `KVPV_ASK_GAP_MS=100` default (clamp 1..5000). TH policy: 12 basics AND 5000ms. PvP pools separate. 5 candidates per ask, pacer 75ms, `round_robin|damage_first`.
