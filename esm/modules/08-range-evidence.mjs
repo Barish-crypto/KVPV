@@ -854,7 +854,7 @@ __esmLocal43=setScanInterval;
     arrivalSample:null,arrivalSnap:false,positionSample:null,positionRetries:0,positionOffset:0,positionCommands:0,positionPause:null,positionRecovery:0,movement:[],positioning:true,ownMove:false,moveGoal:null,lastInvocation:-Infinity,lastTHAt:-Infinity,fastCasts:0,blockedSteering:0,tqWeaveTuyet:false,tqTuyetCursor:0,askTries:0,askFallbacks:0,askMisses:0,askFirstHit:0,jumpInBasicSkips:0,farRingJumpSkips:0,burstThSkips:0,
 
     finishTarget:null,finishCursor:0,finishLastMove:-Infinity,finishMoveAttempts:0,lastBackgroundTick:-Infinity,skillCursor:0,lastOwnerPhase:null,resumes:0,lastReason:'off',lastError:'',tqSelectedBasic:null,scaledTowerSkillAnimations:0,scaledTowerBasicAnimations:0,
-    ringRecoveryAt:null,ringRecoveryDistance:null,ringRecoveryRetries:0,history:[]};
+    ringRecoveryAt:null,ringRecoveryDistance:null,ringRecoveryRetries:0,castBlock:null,history:[]};
   const thCalibration={autoLocked:false,skillId:null,completedAt:null,reason:'not_started',minHitsPerSkill:3,maxUnconfirmedPerSkill:3};
 
   const mixed={enabled:true,primary:false,primaryStreak:0,hitQuota:null,confirmedSinceTH:0,thCycles:0,rotation:[],rotationCursor:0,wantBasic:false,suspended:false,unconfirmed:0,basicPaceMs:null,ready:new Map(),attempts:0,hits:0,damage:0,examples:[]};
@@ -2474,7 +2474,17 @@ __esmLocal214=atPosition;
 
   
 
-  function castReady(){const r=role();return canFight()&&!ST.positioning&&atPosition(r);}
+  function castReady(){
+    const r=role();
+    if(!canFight()){ST.castBlock='cannot_fight';return false;}
+    if(ST.positioning){ST.castBlock='positioning';return false;}
+    if(!atPosition(r)){
+      const d=radius(r.a,r.c?.target),goal=targetDistance();
+      ST.castBlock=goal===null?'no_ring_goal':'distance_'+(Number.isFinite(d)?Math.round(d*100)/100:'?')+'_goal_'+goal;
+      return false;
+    }
+    ST.castBlock=null;return true;
+  }
 __esmLocal215=castReady;
 
 
@@ -3609,7 +3619,7 @@ __esmLocal299=status;
 
       positionTolerance:CFG.tolerance,positionRetries:ST.positionRetries,positionWaypointExtra:ST.positionOffset,nativeArrivalSnap:ST.arrivalSnap,nativeArrivalExtraTolerance:ST.arrivalSnap?1:0,movementCommands:ST.moves,recoveryResumes:ST.resumes,hitrunPhase:ST.lastOwnerPhase,
 
-      positioning:ST.positioning,ringRecovery:{at:ST.ringRecoveryAt,distance:ST.ringRecoveryDistance,retries:ST.ringRecoveryRetries},paceMs:currentPace(),scanMs:CFG.scanMs,scheduledScanMs:ST.scheduledScanMs,effectiveScanMs:effectiveScanMs(),adaptivePacing:pacer?.status()??null,fastCasts:ST.fastCasts,blockedNativeSteering:ST.blockedSteering,
+      positioning:ST.positioning,castBlock:ST.castBlock,ringRecovery:{at:ST.ringRecoveryAt,distance:ST.ringRecoveryDistance,retries:ST.ringRecoveryRetries},paceMs:currentPace(),scanMs:CFG.scanMs,scheduledScanMs:ST.scheduledScanMs,effectiveScanMs:effectiveScanMs(),adaptivePacing:pacer?.status()??null,fastCasts:ST.fastCasts,blockedNativeSteering:ST.blockedSteering,
 
       castAttempts:ST.castAttempts,confirmedCastHitPairs:ST.confirmedPairs,blockedOtherSkills:ST.blocked,
 

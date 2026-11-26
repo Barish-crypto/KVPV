@@ -600,6 +600,11 @@ test('Thiên Quan only radial-recovers to the 310 ring, never orbits', () => {
   assert.match(range, /ST\.lastReason='ring_recovery_to_goal'/);
   assert.match(range, /ST\.ringRecoveryAt>=1200&&Math\.abs\(d-ST\.ringRecoveryDistance\)<0\.5/);
   assert.match(range, /ST\.lastReason='ring_recovery_stuck_reset'/);
+  assert.match(range, /function castReady\(\)\{\s*const r=role\(\);/);
+  assert.match(range, /ST\.castBlock='cannot_fight'/);
+  assert.match(range, /ST\.castBlock='positioning'/);
+  assert.match(range, /ST\.castBlock=goal===null\?'no_ring_goal':'distance_'/);
+  assert.match(range, /positioning:ST\.positioning,castBlock:ST\.castBlock,ringRecovery:/);
   assert.match(range, /if\(tqStandStill\(\)\)return false;/);
   const keeper = read('esm/modules/09-range-keeper310.mjs');
   assert.match(keeper, /function farStandStill\(scope\)\{\s*return \['THIEN'\+'_QUAN','LINH'\+'_LUNG','PHU'\+'_VAN'\]\.includes\(scope\?\.kind\)&&\s*W\.KVPV_MOVE_ATTACK\?\.standStill\?\.\(\)===true;\s*\}/);
