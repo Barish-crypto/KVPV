@@ -1004,6 +1004,12 @@ __esmLocal24=stop;
     const transformDrift=()=>{const s=W.KVPV_TRANSFORM10?.status?.();return s?s.enabled!==P.transform.enabled:false;};
     if(!cc)return {companion:true,tuyetHoc:true,maThan:maThanDrift(),transform:transformDrift()};
     const matches=(expected,live)=>Object.entries(expected).every(([key,value])=>live?.[key]===value);
+    // tqFive owns the real "Tuyệt Học is allowed in the tower" gate. TH300
+    // status always publishes it; fixtures without the field stay neutral.
+    const thFive=th?.tianQuanFiveBasics;
+    const thFiveOk=!thFive||(isTruTien()
+      ? thFive.tuyetHocEnabled!==true
+      : thFive.tuyetHocEnabled===true&&thFive.enabled!==false);
     return {
       companions:!matches(P.companions,cc.sources),
       tempo:!matches(P.tempo,cc.tempo),
@@ -1025,8 +1031,8 @@ __esmLocal24=stop;
       maThan:maThanDrift(),
       transform:transformDrift(),
       holyRelic:JSON.stringify(cc.holyRelicSkills)!==JSON.stringify(P.holyRelicSkills),
-      tuyetHoc:th?(isTruTien()?th.skillPriority==='tuyet_hoc_first':th.tqThPaceMs!==P.tuyetHoc.paceMs||th.skillPriority!=='tuyet_hoc_first'||
-        th.tqTuyetHocVisualSpeed!==P.tuyetHoc.visualSpeed||th.tqBasicVisualSpeed!==P.tuyetHoc.basicVisualSpeed):false
+      tuyetHoc:th?((isTruTien()?th.skillPriority==='tuyet_hoc_first':th.tqThPaceMs!==P.tuyetHoc.paceMs||th.skillPriority!=='tuyet_hoc_first'||
+        th.tqTuyetHocVisualSpeed!==P.tuyetHoc.visualSpeed||th.tqBasicVisualSpeed!==P.tuyetHoc.basicVisualSpeed)||!thFiveOk):false
     };
   }
   function applySkillPackage(){
@@ -1053,6 +1059,21 @@ __esmLocal24=stop;
     else W.KVPV_TQ_MA_THAN?.stop?.('skill_package_disabled');
     if(P.transform.enabled)W.KVPV_TRANSFORM10?.start?.();
     else W.KVPV_TRANSFORM10?.stop?.();
+    // Restore the tower Tuyệt Học gate on every apply, even when companion
+    // fields look clean. tqFive.tuyetHoc is map state another controller can
+    // switch off without touching this package; the old early return skipped it.
+    const th=W.KVPV_TH300;
+    if(P.tuyetHoc.truTienBasicOnly&&isTruTien()){
+      th?.setTuyetHocPriority?.(false);
+      th?.setTianQuanTuyetHoc?.(false);
+    }else{
+      if(P.tuyetHoc.priority)th?.setTuyetHocPriority?.(true,P.tuyetHoc.paceMs);
+      if(P.tuyetHoc.priority&&th?.tianQuanFiveBasics?.enabled===false)th?.setTianQuanFiveBasics?.(true,0);
+      th?.setTianQuanTuyetHoc?.(true);
+      th?.setTianQuanTuyetHocVisualSpeed?.(P.tuyetHoc.visualSpeed);
+      th?.setTianQuanBasicVisualSpeed?.(P.tuyetHoc.basicVisualSpeed);
+      th?.setBasicAnimationSpeed?.(P.tuyetHoc.basicVisualSpeed);
+    }
     if(Object.values(drift).every(value=>!value)){skillPackageAppliedAt=Date.now();return true;}
     cc.configure({
       ...P.companions,
@@ -1066,16 +1087,6 @@ __esmLocal24=stop;
       companionCooldown:{enabled:P.cooldown.enabled,scale:P.cooldown.scale,thanThuScale:P.cooldown.thanThuScale},
       thanThuNoCooldown:P.thanThuNoCooldown
     });
-    const th=W.KVPV_TH300;
-    if(P.tuyetHoc.truTienBasicOnly&&isTruTien()){
-      th?.setTuyetHocPriority?.(false);
-      th?.setTianQuanTuyetHoc?.(false);
-    }else{
-      if(P.tuyetHoc.priority)th?.setTuyetHocPriority?.(true,P.tuyetHoc.paceMs);
-      th?.setTianQuanTuyetHocVisualSpeed?.(P.tuyetHoc.visualSpeed);
-      th?.setTianQuanBasicVisualSpeed?.(P.tuyetHoc.basicVisualSpeed);
-      th?.setBasicAnimationSpeed?.(P.tuyetHoc.basicVisualSpeed);
-    }
     skillPackageAppliedAt=Date.now();
     return true;
   }
@@ -1084,7 +1095,7 @@ __esmLocal24=stop;
   // relaxes ask gap, rate, native range, cooldown, or stack guard.
   function skillPackageDiagnosis(){
     if(!W.KVPV_COMPANION_COMBAT)return 'gói skill chưa có KVPV_COMPANION_COMBAT để áp dụng';
-    const P=effectivePackage(),cc=W.KVPV_COMPANION_COMBAT?.status?.()??null,drift=packageDrift();
+    const P=effectivePackage(),cc=W.KVPV_COMPANION_COMBAT?.status?.()??null,th=W.KVPV_TH300?.status?.(false)??null,drift=packageDrift();
     if(!cc)return 'gói skill chưa đọc được trạng thái companion';
     const ask=Number(W.KVPV_ASK_GAP_MS??500),lines=[];
     lines.push(packageRuntime.actorRole==='clone'?'actor clone: '+P.rate.maxPerSec+' cast/s':'actor chính: '+P.rate.maxPerSec+' cast/s');
@@ -1093,6 +1104,9 @@ __esmLocal24=stop;
     if(cc.nativeStackGuard===true)lines.push('đang khóa do Maximum call-stack');
     if(cc.reason==='safe_rate_wait')lines.push('đang chờ nhịp cast an toàn');
     if(cc.reason==='native_companion_range')lines.push('bị cổng tầm native chặn');
+    const five=th?.tianQuanFiveBasics;
+    if(!isTruTien()&&five?.tuyetHocEnabled===false)lines.push('tuyệt học đang tắt trong profile 5 skill');
+    else if(!isTruTien()&&five?.enabled===false)lines.push('profile 5 skill đang tắt');
     const drifted=Object.keys(drift).filter(key=>drift[key]===true);
     if(drifted.length)lines.push('drift: '+drifted.join(','));
     lines.push('reason='+String(cc.reason||''));
@@ -1103,7 +1117,8 @@ __esmLocal24=stop;
     const P=effectivePackage();
     return {...P,drift,healthy:Object.values(drift).every(value=>!value),diagnosis:skillPackageDiagnosis(),lastApplyAt:skillPackageAppliedAt,actorRole:packageRuntime.actorRole,cloneSafe:packageRuntime.cloneSafe,tuyetHocScope:isTruTien()?'tru_tien_basic_only':'default',autoApply:{enabled:packageAuto.enabled,intervalMs:packageAuto.intervalMs,applies:packageAuto.applies,lastAt:packageAuto.lastAt},applied:{
       companion:cc?{sources:cc.sources,tempo:cc.tempo,castRate:cc.castRate,approach:cc.approach,companionCooldown:cc.companionCooldown,holyRelicSkills:cc.holyRelicSkills}:null,
-      tuyetHoc:th?{tqThPaceMs:th.tqThPaceMs,skillPriority:th.skillPriority,tqTuyetHocVisualSpeed:th.tqTuyetHocVisualSpeed,tqBasicVisualSpeed:th.tqBasicVisualSpeed}:null,
+      tuyetHoc:th?{tqThPaceMs:th.tqThPaceMs,skillPriority:th.skillPriority,tqTuyetHocVisualSpeed:th.tqTuyetHocVisualSpeed,tqBasicVisualSpeed:th.tqBasicVisualSpeed,
+        tianQuanFiveBasics:th.tianQuanFiveBasics??null,allowsTuyetHoc:th.tianQuanFiveBasics?.active===true&&th.tianQuanFiveBasics?.tuyetHocEnabled===true}:null,
       jump:W.KVPV_COMBO_POLICY?.towerJumpStatus?.()??null,
       thPolicy:window.KVPV_TH_POLICY?.status?.()??null,
       cloakIllusion:W.KVPV_CLOAK_ILLUSION_SKILLS?.status?.()??null,

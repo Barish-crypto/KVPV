@@ -115,6 +115,10 @@ test('companion source flags and global verified target scope are exposed', () =
   assert.ok(source.includes("String(W.KVPV_FAR_SCOPE?.status?.()?.kind??'')==='TRU_TIEN'"), 'Trừ Tiên must be detected as a basic-only map');
   assert.ok(source.includes("truTienBasicOnly:true"), 'package must declare the Trừ Tiên basic-only rule');
   assert.ok(source.includes("th?.setTuyetHocPriority?.(false);"), 'Trừ Tiên must disable Tuyệt Học priority');
+  assert.ok(source.includes('thFive.tuyetHocEnabled===true'), 'package drift must watch the real tower Tuyệt Học gate');
+  assert.match(source, /setTianQuanTuyetHoc\?\.\(true\)[\s\S]{0,400}if\(Object\.values\(drift\)\.every\(value=>!value\)\)/,
+    'Tuyệt Học restore must run before the clean-drift early return');
+  assert.ok(source.includes('tianQuanFiveBasics:th.tianQuanFiveBasics??null'), 'package status must expose the tower gate');
   assert.ok(source.includes("const actor=String(W.__KVPV_OWN_ACTOR_ID??'')"), 'companion policy must bind to the actor owning the tab');
   assert.doesNotMatch(source, /10228867268946|10228867268941/, 'companion policy must not whitelist hardcoded actor IDs');
   assert.ok(!source.includes('__getKVPV2()?.eligible?.'), 'companion dispatch must not require far-scope eligibility');
@@ -2361,6 +2365,78 @@ test('skill package keeps Trừ Tiên on basic-only instead of forcing Tuyệt H
     assert.ok(!thState.calls.some(([name, on]) => name === 'priority' && on === true), 'TH priority must never be forced on Trừ Tiên');
     assert.equal(thState.skillPriority, 'interleaved');
     window.KVPV_COMPANION_COMBAT.stop();
+  } finally {
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  }
+});
+
+test('skill package restores the tower Tuyệt Học gate when only tqFive drifted', () => {
+  const keys = ['window', 'KVPV_V1', 'KVPV_FAR_SCOPE', 'KVPV_TH300', 'KVPV_COMPANION_COMBAT', 'KVPV_SKILL_PACKAGE'];
+  const previous = new Map(keys.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  const thState = {
+    tqThPaceMs: 1, skillPriority: 'interleaved', tqTuyetHocVisualSpeed: 1, tqBasicVisualSpeed: 1, calls: [],
+    tianQuanFiveBasics: { enabled: true, active: true, tuyetHocEnabled: false, tuyetHocActive: false }
+  };
+  const th = {
+    status: () => thState,
+    setTuyetHocPriority(on, pace) {
+      thState.skillPriority = on ? 'tuyet_hoc_first' : 'interleaved';
+      if (Number.isFinite(pace)) thState.tqThPaceMs = pace;
+      thState.calls.push(['priority', on]);
+    },
+    setTianQuanTuyetHoc(on) {
+      thState.tianQuanFiveBasics.tuyetHocEnabled = on;
+      thState.tianQuanFiveBasics.tuyetHocActive = on;
+      thState.calls.push(['tuyetHoc', on]);
+    },
+    setTianQuanFiveBasics(on) { thState.tianQuanFiveBasics.enabled = on; },
+    setTianQuanTuyetHocVisualSpeed(v) { thState.tqTuyetHocVisualSpeed = v; },
+    setTianQuanBasicVisualSpeed(v) { thState.tqBasicVisualSpeed = v; },
+    setBasicAnimationSpeed() {}
+  };
+  const window = {
+    __KVPV_OWN_ACTOR_ID: '12345',
+    _Ba: { _rJ: { _O$: { ins: { actorId: '12345', isDead: false } } } },
+    _C: { _Ba: { instance: { getRole: () => null } } },
+    _d: { _Yct: {} },
+    _ft: { _po: { ins: { getCfgById: () => [] } } },
+    KVPV_FAR_SCOPE: { status: () => ({ inside: true, kind: 'THIEN_QUAN' }) },
+    KVPV_TH300: th,
+    setInterval: () => ({}),
+    clearInterval() {}
+  };
+  Object.defineProperties(globalThis, {
+    window: { configurable: true, writable: true, value: window },
+    KVPV_V1: { configurable: true, writable: true, value: { scopeProfile: () => ({}), timers: {
+      setInterval: window.setInterval.bind(window), clearInterval: window.clearInterval.bind(window)
+    } } },
+    KVPV_FAR_SCOPE: { configurable: true, writable: true, value: window.KVPV_FAR_SCOPE },
+    KVPV_TH300: { configurable: true, writable: true, value: th },
+    KVPV_COMPANION_COMBAT: { configurable: true, writable: true, value: null },
+    KVPV_SKILL_PACKAGE: { configurable: true, writable: true, value: null }
+  });
+
+  try {
+    initialize();
+    const preset = window.KVPV_SKILL_PACKAGE;
+    assert.equal(thState.tianQuanFiveBasics.tuyetHocEnabled, true, 'boot apply must open the Tuyệt Học gate');
+
+    // Simulate another controller switching only the tower gate off while every
+    // companion/visual field still matches the package (the old early return).
+    thState.tianQuanFiveBasics.tuyetHocEnabled = false;
+    const ccSnapshot = window.KVPV_COMPANION_COMBAT.status();
+    window.KVPV_COMPANION_COMBAT = { status: () => ccSnapshot, configure() {}, stop() {} };
+    assert.equal(preset.drift().tuyetHoc, true, 'tqFive flag must count as Tuyệt Học drift');
+    assert.match(preset.diagnosis(), /tuyệt học đang tắt trong profile 5 skill/);
+    assert.equal(preset.apply(), true);
+    assert.ok(thState.calls.some(([name, on]) => name === 'tuyetHoc' && on === true), 'apply must call setTianQuanTuyetHoc(true)');
+    assert.equal(thState.tianQuanFiveBasics.tuyetHocEnabled, true);
+    assert.equal(thState.skillPriority, 'tuyet_hoc_first');
+    assert.equal(preset.drift().tuyetHoc, false, 'restored preset must be clean again');
+    assert.equal(preset.status().applied.tuyetHoc.allowsTuyetHoc, true);
   } finally {
     for (const [key, descriptor] of previous) {
       if (descriptor) Object.defineProperty(globalThis, key, descriptor);
