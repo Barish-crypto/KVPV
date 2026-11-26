@@ -134,6 +134,31 @@ test('router dedupes repeated map ticks and re-dispatches after a map change', (
   assert.equal(w.KVPV_MAP_TASK_ROUTER.status().route.map, 888);
 });
 
+test('after tower entry, later ticks skip gate checks until forced', () => {
+  const { w, calls } = baseWindow();
+  armTowerControllers(w, calls);
+  w.KVPV_FAR_SCOPE.status = () => ({ inside: true, kind: 'LINH' + '_LUNG' });
+  setWindow(w);
+  initializeRouterModule();
+  calls.length = 0;
+
+  let status = w.KVPV_MAP_TASK_ROUTER.dispatch({ force: true });
+  assert.equal(status.reason, 'tower_armed');
+  assert.deepEqual(calls, ['linh-lung']);
+
+  w.KVPV_EVENT_PRIORITY.hold = () => ({ key: 'timed_event' });
+  calls.length = 0;
+  status = w.KVPV_MAP_TASK_ROUTER.dispatch();
+  assert.equal(status.reason, 'already_entered', 'same map must not re-check gates');
+  assert.deepEqual(calls, [], 'no controller call on skipped tick');
+  assert.equal(status.blocked, 0, 'skipped tick must not count as blocked');
+
+  status = w.KVPV_MAP_TASK_ROUTER.dispatch({ force: true });
+  assert.equal(status.reason, 'event_hold', 'force still re-checks gates');
+  assert.equal(status.blocked, 1);
+  assert.deepEqual(calls, []);
+});
+
 test('router preserves event, manual, profile and suppression gates', () => {
   const eventCase = baseWindow();
   eventCase.w.KVPV_EVENT_PRIORITY.hold = () => ({ key: 'timed_event' });

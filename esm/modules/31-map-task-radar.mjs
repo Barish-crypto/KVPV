@@ -273,9 +273,12 @@ __esmLocal10=status;
   const map=Number.isFinite(options.map)?Number(options.map):Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
   const inside=scope?.inside===true,kind=inside?String(scope?.kind??''):'OUTSIDE';
   const key=FAR_ROUTE_KINDS.includes(kind)?'scope:'+kind:routeKey(map)??'map:none';
+  // Once a map/scope has been acknowledged, skip every later radar tick for
+  // that same key. The target controller owns its own gates; router-level
+  // checks apply only to first entry (or an explicit force:true re-dispatch).
+  if(options.force!==true&&key===R.key){R.reason='already_entered';return routerStatus();}
   const gate=routeGate();
   if(gate){R.reason=gate;R.blocked++;routerNote('blocked',gate,{key});return routerStatus();}
-  if(options.force!==true&&key===R.key&&now-R.lastAt<R.cooldownMs){R.reason='already_dispatched';return routerStatus();}
   R.busy=true;
   try{
    const result=FAR_ROUTE_KINDS.includes(kind)?runTower(scope):
