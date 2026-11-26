@@ -158,9 +158,9 @@ test('companion source flags and global verified target scope are exposed', () =
   assert.ok(source.includes('farRingScope()||phucOaFocus.skillId>0'), 'far-ring Phúc Oa must force the Tiên Kỹ rotation');
   assert.ok(source.includes('if(farRingScope())return {...base,approach:FAR_CAST_APPROACH}'), 'far-ring package must cast while still approaching');
   assert.ok(source.includes('nonBlockingFarRing:true}'), 'far-ring approach must not block the cast');
-  assert.ok(source.includes('jump:Object.freeze({towers:true,instantRetreatMs:1200})'), 'tower jump must be part of the skill package');
   assert.ok(source.includes('configureTowerJump?.({enabled:P.jump.towers,instantRetreatMs:P.jump.instantRetreatMs})'), 'skill package must apply the tower jump policy');
   assert.ok(source.includes('jump:(()=>{const j=W.KVPV_COMBO_POLICY?.towerJumpStatus?.()'), 'tower jump drift must be self-healed');
+  assert.ok(source.includes('jump:Object.freeze({towers:false,instantRetreatMs:1200})'), 'tower jump must stay opt-in so 8006 cannot break the fixed standoff');
   assert.ok(source.includes('thPolicy:Object.freeze({towers:Object.freeze({minGapMs:1500,basicStreak:4})})'), 'tower TH pacing must be part of the skill package');
   assert.ok(source.includes("window.KVPV_TH_POLICY?.configure?.({tower:{...P.thPolicy.towers}})"), 'skill package must apply tower TH pacing');
   assert.ok(source.includes('cloakIllusion:Object.freeze({enabled:true})'), 'cloak illusion skills must be part of the skill package');
@@ -169,7 +169,7 @@ test('companion source flags and global verified target scope are exposed', () =
   assert.ok(source.includes('animation:Object.freeze({instant:true,governor:false})'), 'instant animation must be part of the skill package');
   assert.ok(source.includes('W.KVPV_NATIVE_COOLDOWN?.configure?.({scale:P.nativeCooldown.scale})'), 'skill package must apply native cooldown compression');
   assert.ok(source.includes('damageFirst:Object.freeze({enabled:true,fairEvery:8})'), 'damage-first must be part of the skill package');
-  assert.ok(source.includes("version:'2026-11-26.30'"), 'skill package must carry the restored cooldown profile version');
+  assert.ok(source.includes("version:'2026-11-26.31'"), 'skill package must carry the restored cooldown profile version');
   assert.ok(source.includes('W.KVPV_DAMAGE_FIRST?.configure?.({...P.damageFirst})'), 'skill package must apply damage-first policy');
   assert.ok(source.includes("component(context,'_zet')"), 'approach must use the companion native mover');
   assert.ok(source.includes("approach:{...approach,farRingHold:false},farRingHoldTargets:['player','ride']"), 'status must show only player/ride hold range');
@@ -2272,7 +2272,7 @@ test('skill package owns auto Ma Than and transform start/stop', () => {
   try {
     initialize();
     const preset = window.KVPV_SKILL_PACKAGE;
-    assert.equal(preset.version, '2026-11-26.30');
+    assert.equal(preset.version, '2026-11-26.31');
     assert.deepEqual(preset.maThan, { enabled: true });
     assert.deepEqual(preset.transform, { enabled: true });
     assert.doesNotMatch(preset.status().diagnosis, /sàn hỏi skill (?:500|2000)ms/, '100ms is no longer diagnosed as slow');

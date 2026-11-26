@@ -129,7 +129,7 @@ export function initialize(){
   // by default: call apply()/reset() only when explicitly requested.
   const SKILL_PACKAGE=Object.freeze({
     name:'KVPV_FINAL_SKILL_PACKAGE',
-    version:'2026-11-26.30',
+    version:'2026-11-26.31',
     companions:Object.freeze({pet:true,fuwa:true,ride:true,than_thu:true,mansion:true}),
     tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:2}),
     rate:Object.freeze({maxPerSec:12,minGapMs:0,petMaxPerSec:12,petMinGapMs:0,fuwaMaxPerSec:12,fuwaMinGapMs:0,rideMaxPerSec:12,rideMinGapMs:0,thanThuMaxPerSec:4,thanThuMinGapMs:15}),
@@ -139,7 +139,7 @@ export function initialize(){
     thanThuNoCooldown:false,
     farSupport:true,
     tuyetHoc:Object.freeze({priority:true,paceMs:1,visualSpeed:1,basicVisualSpeed:1,truTienBasicOnly:true}),
-    jump:Object.freeze({towers:true,instantRetreatMs:1200}),
+    jump:Object.freeze({towers:false,instantRetreatMs:1200}),
     thPolicy:Object.freeze({towers:Object.freeze({minGapMs:1500,basicStreak:4})}),
     cloakIllusion:Object.freeze({enabled:true}),
     nativeCooldown:Object.freeze({scale:1}),

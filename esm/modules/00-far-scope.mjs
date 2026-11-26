@@ -153,9 +153,12 @@ __esmLocal10=expedition;
 
   const TOWER_KIND='LINH'+'_LUNG',RUNE_KIND='PHU'+'_VAN',STAGE_KIND='THIEN'+'_QUAN';
 
-  function status(){const ll=tower();
+  function status(){    const ll=tower();
 
-    if(ll.inside&&__getKVPV2()?.enabled!==false)return {...ll,kind:TOWER_KIND};
+    // Physical map wins over module state. The TQ focus pause switches
+    // KVPV_LINHLUNG_TH.enabled off, but the actor can still walk into Linh
+    // Lung; hiding the scope there disabled standstill and the 307 ring.
+    if(ll.inside)return {...ll,kind:TOWER_KIND};
 
     const rv=rune();if(rv.inside)return {...rv,kind:RUNE_KIND};
 

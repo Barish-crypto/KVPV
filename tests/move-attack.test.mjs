@@ -440,10 +440,11 @@ test('diagnosis always reads as a Vietnamese sentence and survives a broken PvP 
   assert.equal(status.pvpGuard, '');
 });
 
-test('jump is auto-enabled on tower maps with immediate 310 retreat and no cooldown', () => {
+test('jump stays opt-in on tower maps so a leap cannot break the fixed standoff', () => {
   const source = read('esm/modules/08-range-evidence.mjs');
-  // 8006 stays opt-in outside the two 30s tower maps. On those maps it runs
-  // with the client cooldown ignored and a radial moveTo in the cast's own tick.
+  // 8006 is a leap toward the target. It is opt-in everywhere now; the radial
+  // retreat path remains for the manual configureTowerJump({enabled:true}) trial.
+  assert.match(source, /const towerJump=\{enabled:false,retreatMs:1200\}/);
   assert.match(source, /jumpInBasic:towerJumpScope\(\)/);
   assert.match(source, /farRingJump:towerJumpScope\(\)/);
   assert.match(source, /const TOWER_JUMP_SCOPES=Object\.freeze\(\['LINH'\+'_LUNG','PHU'\+'_VAN'\]\)/);

@@ -1497,10 +1497,11 @@ __esmLocal175=tqActiveExtraIds;
     finally{W.KVPV_SKILL_SWEEP_CALL=false;}
   }
   const gapRetreat={until:0,armed:0,role:null,target:null,sawClose:false,lastMove:0};
-  // The two 30s tower maps auto-enable jump 8006 with an immediate radial
-  // retreat; every other scope keeps the conservative opt-in behavior.
+  // 8006 is a leap toward the target, so it is incompatible with the fixed
+  // 306/307 standoff. It stays opt-in on the two tower maps; the radial retreat
+  // is kept for the manual trial via configureTowerJump({enabled:true}).
   const TOWER_JUMP_SCOPES=Object.freeze(['LINH'+'_LUNG','PHU'+'_VAN']);
-  const towerJump={enabled:true,retreatMs:1200};
+  const towerJump={enabled:false,retreatMs:1200};
   const towerJumpScope=__captureESMFunction((()=>towerJump.enabled&&TOWER_JUMP_SCOPES.includes(__getKVPV4()?.status?.()?.kind)),"towerJumpScope");
   function gapPoint(entity){const p=entity?.property?.get?.('position'),x=Number(p?.x),y=Number(p?.y);return Number.isFinite(x)&&Number.isFinite(y)?{x,y}:null;}
   function gapSelector(role){const key=W._d?._Yct?._Eet;return key?role?.getComponent?.(key):null;}
@@ -1823,7 +1824,7 @@ __esmLocal175=tqActiveExtraIds;
       note:'Fallback chain tries up to 5 ready candidates per ask so a native rejection no longer wastes the slot.'},
     basicOrder:comboPolicy.basicOrder.slice(),jumpSkillIds:JUMP_SKILL_IDS.slice(),thOrder:comboPolicy.thOrder.slice(),burst30s:bossBurstStatus(),burstLab:burstLabStatus(),
     jump:{inBasic:comboPolicy.jumpInBasic===true,jumpSkips:ST.jumpInBasicSkips,
-      note:towerJumpScope()?'8006 is auto-enabled for Linh Lung / Phu Van; cooldown ignored and radial retreat starts immediately':'8006 is off in the automatic basic pool: it arms the 2.5s ring-return hold and reads as a freeze after one full cycle. configure({jumpInBasic:true}) opts back in.'},
+      note:towerJumpScope()?'8006 is enabled for Linh Lung / Phu Van; radial retreat starts immediately':'8006 is off in the automatic basic pool, including both tower maps, so a leap cannot break the fixed 306/307 standoff. configureTowerJump({enabled:true}) opts back in.'},
     farRing:{active:farRingBoss(),standoffEnabled:!farStandoffOff(),goal:farRingGoal(),min:farRingMin(),max:farRingMax(),tqGoalExact:true,tqGoalEpsilon:TQ_GOAL_EPSILON,tqCastBand:TQ_CAST_BAND,jumpAllowed:comboPolicy.farRingJump===true,jumpSkips:ST.farRingJumpSkips},
     catalog:{meta:SKILL_CATALOG_META,basicCount:SKILL_CATALOG_BASIC_IDS.length,activeCount:SKILL_CATALOG_ACTIVE_IDS.length,
       excludedCount:SKILL_CATALOG_EXCLUDED_IDS.length,basicIds:SKILL_CATALOG_BASIC_IDS.slice(),activeIds:SKILL_CATALOG_ACTIVE_IDS.slice(),

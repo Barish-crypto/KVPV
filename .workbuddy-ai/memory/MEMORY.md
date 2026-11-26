@@ -11,8 +11,8 @@ Daily details: `.workbuddy-ai/memory/YYYY-MM-DD.md` (append-only). Only durable 
 - `KVPV_ASK_GAP_MS=100` default (clamp 1..5000). TH policy: 12 basics AND 5000ms. PvP pools separate. 3 candidates per ask, pacer 75ms, `round_robin|damage_first`.
 - Visual tween `1e9` (`false` -> 99); skip move/idle/death/attack animations. Auto burst off; manual burst `burstThGapMs=1500`, never bypass TH policy.
 - Server owns boss immortality; never fake it. Self-invincibility `90` uses learned skills only.
-- Companion budgets: main 12/s, clone 5/s, castsPerPoll 2/1, minGap 0, Thần Thú 4/2 @15ms; player ~10/s. Explicit `companionRole` wins. `farSupport:true` skips native range only after verified target. Skill package `.30` auto-adds Ma Thần + Biến Thân and restores the tower Tuyệt Học gate.
-- Catalog: 8006 jump excluded by default (tower auto-enable is filtered when standstill). 5611-5614 = Phúc Oa, 7701-7712 = Thần Thú.
+- Companion budgets: main 12/s, clone 5/s, castsPerPoll 2/1, minGap 0, Thần Thú 4/2 @15ms; player ~10/s. Explicit `companionRole` wins. `farSupport:true` skips native range only after verified target. Skill package `.31` auto-adds Ma Thần + Biến Thân, restores the tower Tuyệt Học gate, keeps tower jump opt-in.
+- Catalog: 8006 jump is opt-in everywhere, including both towers; no auto-enable that can break the fixed ring. 5611-5614 = Phúc Oa, 7701-7712 = Thần Thú.
 
 ## Movement / events
 - `serverMs()` uses `_Sa.svrTime`. Entry `62`: 100ms poll, ACK must be real scene change, retry 0.8->5s, soft 120, only `event_window_closed` stops.
@@ -22,7 +22,7 @@ Daily details: `.workbuddy-ai/memory/YYYY-MM-DD.md` (append-only). Only durable 
 
 ## Features
 - Ma Thần `09/13/79`: all maps; `79` budget 4/cycle, doneKey 1m; `13` gate 1500ms.
-- TQ focus ON blocks Linh Lung/Phù Văn; restore with `KVPV_TQ_FOCUS.configure({enabled:false})`. Three TQ waves auto-press via `KVPV_TQ_AUTO_CONTROL`.
+- TQ focus ON blocks Linh Lung/Phù Văn auto-entry, but `KVPV_FAR_SCOPE.status()` still reports the physical tower scope; restore entry with `KVPV_TQ_FOCUS.configure({enabled:false})`. Three TQ waves auto-press via `KVPV_TQ_AUTO_CONTROL`.
 - Xianfu furnace: red dot 78, building 2, collectible `[2,3]`, `b[3]===0`, blocked retry 60s.
 - Beast `23`: scene 48 infinite (3 bosses, 3h cycle), scene 49 floor-2 quests, Long Phách wait 60s. Linh Lung 922 guard 5s.
 

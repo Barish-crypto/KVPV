@@ -69,6 +69,36 @@ test('temporary Thiên Quan focus blocks only Linh Lung / Phù Văn and can be r
   assert.throws(() => focus.configure({ phuVan: 'yes' }), /boolean/);
 });
 
+test('TQ focus pause cannot hide the physical Linh Lung scope from far-ring gates', () => {
+  const keys = ['KVPV_LINHLUNG922', 'KVPV_LINHLUNG_TH'];
+  const previous = new Map(keys.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  try {
+    const w = minimalWindow();
+    w._Ba._$a._yo.ins = { intoSce: [2201, 0, 0, 1], isInMission: true };
+    w._Ba._$a.SceneUtil.isCommonScene = false;
+    w._C._Mn._Cn.currentID = 2201;
+    w._Ba._tQ = { _$Y: { ins: { finishLevel: 0 } } };
+    w._ft._u$ = { ins: { getCfgByLv: () => [2201] } };
+    w.KVPV_LINHLUNG922 = { status: () => ({ pendingFloor: 1 }) };
+    // This is exactly what TQ focus leaves behind: the tower module is paused,
+    // but the actor is still standing inside the map.
+    w.KVPV_LINHLUNG_TH = { enabled: false };
+    setGlobal('KVPV_LINHLUNG922', w.KVPV_LINHLUNG922);
+    setGlobal('KVPV_LINHLUNG_TH', w.KVPV_LINHLUNG_TH);
+
+    initializeFarScope();
+    const scope = w.KVPV_FAR_SCOPE.status();
+    assert.equal(scope.inside, true);
+    assert.equal(scope.kind, 'LINH_LUNG', 'map position must win over the paused module');
+    assert.doesNotMatch(read('esm/modules/00-far-scope.mjs'), /ll\.inside&&__getKVPV2\(\)\?\.enabled!==false/);
+  } finally {
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  }
+});
+
 test('Phù Văn focus pause still arms the far-ring profile on an already-loaded Thiên Quan tab', () => {
   const w = minimalWindow();
   initializeFarScope();
