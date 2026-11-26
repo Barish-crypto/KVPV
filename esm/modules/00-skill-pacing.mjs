@@ -39,7 +39,7 @@ export function initialize(){
 
 /* Bounded pacing based on completed direct-hit observations, not send counts. */
 
-window.KVPV_ASK_GAP_MS=500;
+window.KVPV_ASK_GAP_MS=100;
 const FAR_RING_SCOPES=Object.freeze(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
 // All three far-ring scopes stand still and keep casting; the 310 back-off
 // still applies if a controller drags the actor inside the ring.
@@ -832,7 +832,7 @@ return this.status();},
 
       lastAction:__captureESMFunction((__esmLocal4b=(()=>lastAction)),"lastAction"),
 
-      status:__captureESMFunction((__esmLocal5=(()=>({enabled:true,context,paceMs:pace,askGapMs:Number(window.KVPV_ASK_GAP_MS??500),minMs:1,maxMs:steps[ceiling],batchSize:8,pendingSamples:batch.length,
+      status:__captureESMFunction((__esmLocal5=(()=>({enabled:true,context,paceMs:pace,askGapMs:Number(window.KVPV_ASK_GAP_MS??100),minMs:1,maxMs:steps[ceiling],batchSize:8,pendingSamples:batch.length,
 
         acceptedSamples:accepted,ignoredSamples:ignored,changes,lastAction,
 

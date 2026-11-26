@@ -64,7 +64,7 @@ export function initialize(){
  const W=window,old=__getKVPV1();old?.stop?.();
  const actor=String(W.__KVPV_OWN_ACTOR_ID??'');
  const catalog=W.KVPV_SKILL_CATALOG;
- const askGap=()=>{const n=Number(W.KVPV_ASK_GAP_MS??500);return Number.isFinite(n)&&n>=1&&n<=5000?n:500;};
+ const askGap=()=>{const n=Number(W.KVPV_ASK_GAP_MS??100);return Number.isFinite(n)&&n>=1&&n<=5000?n:100;};
  const basicIds=(catalog?.basicIds??[8001,8002,8003,8004,8005,8007,8008,8009,8006]).map(Number);
  const activeIds=(catalog?.activeIds??[1001,1002,1003,1004,1005,1006,1007,1008]).map(Number);
  const ids=[...new Set([...basicIds,...activeIds])];

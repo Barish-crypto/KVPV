@@ -780,7 +780,7 @@ export function initialize(){
   function farStandoffOff(){return W.__KVPV_FAR_STANDOFF_OFF===true;}
   function farRingMin(){return farStandoffOff()?FAR_MELEE_MIN:FAR_RING_MIN;}
   function farRingMax(){return farStandoffOff()?FAR_MELEE_MAX:FAR_RING_MAX;}
-  const askGap=()=>{const n=Number(W.KVPV_ASK_GAP_MS??500);return Number.isFinite(n)&&n>=1&&n<=5000?n:500;};
+  const askGap=()=>{const n=Number(W.KVPV_ASK_GAP_MS??100);return Number.isFinite(n)&&n>=1&&n<=5000?n:100;};
   // Scanning faster than the shared ask gate only burns wakeups: the sweep
   // cannot ask again before askGap() anyway. Keep the configured scanMs as a
   // floor for compatibility but never schedule below the current ask gap, so

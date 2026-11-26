@@ -90,14 +90,14 @@ export function initialize(){
 
   try{old?.stop?.();}catch(e){__getKVPV4()?.diagnostics?.record?.(e);}
   const actor=String(W.__KVPV_OWN_ACTOR_ID??''),allowed=new Set();
-  const tempo={scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:4};
+  const tempo={scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:2};
   // Continuous mode removes the client cooldown from the selector, but replaces
   // it with a conservative global send budget. Server cooldown stays authoritative;
   // exceeding this budget is what produced the disconnect. The per-second window
   // is shared, but minGapMs is per companion: one pet cast must not delay fuwa/ride.
-  const rate={windowStart:0,windowCount:0,lastAt:0,maxPerSec:24,minGapMs:0,backoffMs:0,
-    petMaxPerSec:24,petMinGapMs:0,fuwaMaxPerSec:24,fuwaMinGapMs:0,
-    rideMaxPerSec:24,rideMinGapMs:0,thanThuMaxPerSec:6,thanThuMinGapMs:15,lanes:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0,other:0},laneCounts:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0,other:0}};
+  const rate={windowStart:0,windowCount:0,lastAt:0,maxPerSec:12,minGapMs:0,backoffMs:0,
+    petMaxPerSec:12,petMinGapMs:0,fuwaMaxPerSec:12,fuwaMinGapMs:0,
+    rideMaxPerSec:12,rideMinGapMs:0,thanThuMaxPerSec:4,thanThuMinGapMs:15,lanes:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0,other:0},laneCounts:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0,other:0}};
   // Instead of forcing every companion row ready forever, gate each skill by
   // a fraction of its catalog cooldown. Native animation/target/server gates remain.
   const HOLY_RELIC_SKILLS=Object.freeze({
@@ -115,7 +115,7 @@ export function initialize(){
   });
   const companionCooldown={enabled:true,scale:0.05,thanThuScale:0.05,lastAt:Object.create(null)};
   // Experiment: drop only the Thần Thú client cooldown gate. Animation gate,
-  // the 20/s Thần Thú lane and the global budget still limit actual sends.
+  // the 4/s Thần Thú lane and the global budget still limit actual sends.
   const thanThuNoCooldown={enabled:false};
   // A native Maximum-call-stack error used to stop companion casts forever.
   // Pause briefly, then re-arm at a reduced burst so one long-tab wake cannot
@@ -129,10 +129,10 @@ export function initialize(){
   // by default: call apply()/reset() only when explicitly requested.
   const SKILL_PACKAGE=Object.freeze({
     name:'KVPV_FINAL_SKILL_PACKAGE',
-    version:'2026-11-26.29',
+    version:'2026-11-26.30',
     companions:Object.freeze({pet:true,fuwa:true,ride:true,than_thu:true,mansion:true}),
-    tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:4}),
-    rate:Object.freeze({maxPerSec:24,minGapMs:0,petMaxPerSec:24,petMinGapMs:0,fuwaMaxPerSec:24,fuwaMinGapMs:0,rideMaxPerSec:24,rideMinGapMs:0,thanThuMaxPerSec:6,thanThuMinGapMs:15}),
+    tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:2}),
+    rate:Object.freeze({maxPerSec:12,minGapMs:0,petMaxPerSec:12,petMinGapMs:0,fuwaMaxPerSec:12,fuwaMinGapMs:0,rideMaxPerSec:12,rideMinGapMs:0,thanThuMaxPerSec:4,thanThuMinGapMs:15}),
     approach:Object.freeze({enabled:true,distance:240,castDistance:90,stopDistance:30,minGapMs:700,maxWaitMs:3000,nonBlockingFarRing:true}),
     focus:Object.freeze({petBasic:8012,petBasicCooldownMs:0,phucOaBasicCooldownMs:0,phucOaSkill5614:false}),
     cooldown:Object.freeze({enabled:true,scale:0.05,thanThuScale:0.05}),
@@ -156,7 +156,7 @@ export function initialize(){
   // the one the server disconnects first.
   const CLONE_SAFE=Object.freeze({
     tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:1}),
-    rate:Object.freeze({maxPerSec:10,minGapMs:0,petMaxPerSec:10,petMinGapMs:0,fuwaMaxPerSec:10,fuwaMinGapMs:0,rideMaxPerSec:10,rideMinGapMs:0,thanThuMaxPerSec:3,thanThuMinGapMs:15})
+    rate:Object.freeze({maxPerSec:5,minGapMs:0,petMaxPerSec:5,petMinGapMs:0,fuwaMaxPerSec:5,fuwaMinGapMs:0,rideMaxPerSec:5,rideMinGapMs:0,thanThuMaxPerSec:2,thanThuMinGapMs:15})
   });
   // On far-ring maps the companion may never close to the 90-unit band while
   // the player walks the 310 ring. Cast from the first scan there instead of
@@ -1097,7 +1097,7 @@ __esmLocal24=stop;
     if(!W.KVPV_COMPANION_COMBAT)return 'gói skill chưa có KVPV_COMPANION_COMBAT để áp dụng';
     const P=effectivePackage(),cc=W.KVPV_COMPANION_COMBAT?.status?.()??null,th=W.KVPV_TH300?.status?.(false)??null,drift=packageDrift();
     if(!cc)return 'gói skill chưa đọc được trạng thái companion';
-    const ask=Number(W.KVPV_ASK_GAP_MS??500),lines=[];
+    const ask=Number(W.KVPV_ASK_GAP_MS??100),lines=[];
     lines.push(packageRuntime.actorRole==='clone'?'actor clone: '+P.rate.maxPerSec+' cast/s':'actor chính: '+P.rate.maxPerSec+' cast/s');
     if(Number.isFinite(ask)&&ask>=1500)lines.push('sàn hỏi skill '+ask+'ms (~'+(1000/ask).toFixed(1)+' lượt/s)');
     if(cc.enabled!==true)lines.push('companion combat đang tắt');

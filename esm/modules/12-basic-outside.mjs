@@ -230,7 +230,7 @@ export function initialize(){
   const road=__captureESMFunction((__esmLocal10=(()=>sceneType()===41&&W._Ba?._cm?._q3t?.ins?.getHasTeamByType?.(1)===true)),"road");
 
   const roadForce=__captureESMFunction((__esmLocal11=(()=>road()&&skillPriority==='basic_force_default'&&__getKVPV9()?.enabled===true&&__getKVPV9()?.combatMode!=='basic8001')),"roadForce");
-  const castGap=__captureESMFunction((__esmLocal12=(()=>{const n=Number(W.KVPV_ASK_GAP_MS??500);return Number.isFinite(n)&&n>=1&&n<=5000?n:500;})),"castGap");
+  const castGap=__captureESMFunction((__esmLocal12=(()=>{const n=Number(W.KVPV_ASK_GAP_MS??100);return Number.isFinite(n)&&n>=1&&n<=5000?n:100;})),"castGap");
   // Poll faster only for an actionable target, never multiply native cast calls.
   // Never poll faster than the shared ask gate: rapidPoll used to run 1-4ms
   // while castGap() blocked every send, burning wakeups for nothing.
