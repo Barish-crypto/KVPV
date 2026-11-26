@@ -224,3 +224,58 @@ test('Thiên Quan presses tự vượt at 3 waves, never at 2, with native auto 
   assert.equal(control.stop().stopped, true);
   assert.equal(control.status().requested, false);
 });
+
+test('Thiên Quan enters from the common scene at 3 waves instead of waiting inside the map', () => {
+  const w = minimalWindow();
+  const timers = [];
+  w.KVPV_V1 = {
+    timers: {
+      setInterval(fn) { timers.push(fn); return { id: timers.length }; },
+      clearInterval() {}
+    },
+    diagnostics: { record() {} }
+  };
+  w.KVPV_MODE = { armTianQuan() {}, stop() { return { stopped: true }; } };
+  w.KVPV_TH300 = {
+    setTianQuanFiveBasics: () => ({ enabled: true, available: true }),
+    setTianQuanMpackExtras() {}, setTianQuanTuyetHoc() {},
+    setTuyetHocPriority() {}, setTianQuanTuyetHocVisualSpeed() {},
+    setTianQuanBasicVisualSpeed() {}, setBasicAnimationSpeed() {},
+    setScanInterval() {}, setInterleaved() {}, setBurst() {}
+  };
+  w.KVPV_DAILY = { tuVuotCanRun: () => true };
+  w.KVPV_ENTRY_POLICY = { manual: false };
+  w.KVPV_FAR_SCOPE = { status: () => ({ kind: 'OUTSIDE', inside: false }) };
+  w._Ba._Co._Mo.ins.curWare = 2;
+  setGlobal('KVPV_MODE', w.KVPV_MODE);
+  setGlobal('KVPV_TH300', w.KVPV_TH300);
+  setGlobal('KVPV_FAR_SCOPE', w.KVPV_FAR_SCOPE);
+  setGlobal('KVPV_DAILY', w.KVPV_DAILY);
+  setGlobal('KVPV_V1', w.KVPV_V1);
+
+  initializeAutoTianQuan();
+  const control = w.KVPV_TQ_AUTO_CONTROL;
+  const stage = w._Ba._Co._Mo.ins;
+  control.start();
+  const tick = () => timers.forEach(fn => fn());
+
+  assert.equal(stage.auto, false, '2 waves must not enter');
+  assert.equal(control.status().entries, 0);
+  assert.equal(control.status().reason, 'waiting_3_waves');
+
+  stage.curWare = 3;
+  tick();
+  assert.equal(stage.auto, true, '3 waves set the native stage-auto flag from the common scene');
+  assert.equal(control.status().entries, 1);
+  assert.equal(control.status().presses, 0, 'inside-map auto-press is separate from entry');
+  assert.equal(control.status().reason, 'entry_pressed');
+
+  tick();
+  assert.equal(control.status().entries, 1, 'native auto is idempotent');
+
+  stage.auto = false;
+  w.KVPV_EVENT_PRIORITY.hold = () => ({ key: 'diet_tho_hao' });
+  tick();
+  assert.equal(stage.auto, false, 'a priority event still blocks entry');
+  assert.equal(control.status().reason, 'event_hold');
+});

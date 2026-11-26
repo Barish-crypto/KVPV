@@ -34,23 +34,59 @@ export function initialize(){
   W.KVPV_TQ_SINGLE_STRONGEST_TH=false;
   W.KVPV_TQ_POSITION_ONLY=Object.freeze({enabled:false,distance:farStandoffGoal(),heal:false});
   let requested=false;
-  const autoVuot={pressed:0,lastAt:0,lastReason:'idle',ware:null,ready:false,nativeAuto:false};
+  const autoVuot={pressed:0,entries:0,lastAt:0,lastReason:'idle',ware:null,ready:false,nativeAuto:false};
+  function stageWave(){
+    const m=W._Ba?._Co?._Mo?.ins;
+    if(!m)return {m:null,wave:NaN,needed:NaN};
+    let cfg=null;
+    try{cfg=W._ft?._h$?.ins?.getCfgByLv?.(m.curLv);}catch(_){}
+    return {m,wave:Number(m.curWare),needed:Number(cfg?.[2])};
+  }
+  // TQ entry is the same verified native stage-auto flag used by Daily. The
+  // old tick only worked after the actor was already inside Thiên Quan, so a
+  // tab that had never entered the map waited forever. From the common scene,
+  // press it here with the same 3-wave gate, event/manual locks and stage
+  // lease arbitration before touching m.auto.
+  function enterFromCommon(scope){
+    if(String(scope?.kind??'')!=='OUTSIDE'||scope?.inside===true)return false;
+    const {m,wave,needed}=stageWave();
+    if(!m){autoVuot.lastReason='no_stage_model';return false;}
+    autoVuot.ware=Number.isFinite(wave)?wave:null;
+    autoVuot.nativeAuto=m.auto===true;
+    if(autoVuot.nativeAuto){autoVuot.lastReason='native_auto_on';return false;}
+    if(W.KVPV_DAILY?.tuVuotCanRun?.()===false){autoVuot.lastReason='daily_tu_vuot_disabled';return false;}
+    if(W.KVPV_EVENT_PRIORITY?.hold?.()){autoVuot.lastReason='event_hold';return false;}
+    if(W.KVPV_ENTRY_POLICY?.manual===true){autoVuot.lastReason='manual_entry_policy';return false;}
+    if(W._Ba?._rJ?._O$?.ins?.isDead===true||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){
+      autoVuot.lastReason='waiting_user_or_revive';return false;
+    }
+    autoVuot.ready=tuVuotWaveReady(wave,needed);
+    if(!autoVuot.ready){autoVuot.lastReason='waiting_3_waves';return false;}
+    const scene=W.KVPV?.core?.scene;
+    if(scene?.can?.('stage')===false){autoVuot.lastReason='scene_busy';return false;}
+    if(scene?.acquire?.('stage','tq-auto-entry')===false){autoVuot.lastReason='scene_lease_denied';return false;}
+    try{m.auto=true;}
+    catch(error){scene?.release?.('stage');autoVuot.lastReason='native_write_error';return false;}
+    autoVuot.entries++;autoVuot.lastAt=Date.now();autoVuot.nativeAuto=true;
+    autoVuot.lastReason='entry_pressed';return true;
+  }
   function autoVuotTick(){
     autoVuot.lastReason='idle';autoVuot.ready=false;
     if(!requested||W.__KVPV_UNIVERSAL_HALTED===true){autoVuot.lastReason='tq_not_requested';return;}
     const scope=W.KVPV_FAR_SCOPE?.status?.();
-    if(scope?.kind!==STAGE_KIND||scope?.inside!==true){autoVuot.lastReason='not_tian_quan';return;}
-    const m=W._Ba?._Co?._Mo?.ins;
+    if(scope?.inside!==true){
+      if(enterFromCommon(scope))return;
+      if(autoVuot.lastReason==='idle')autoVuot.lastReason='not_tian_quan';return;
+    }
+    if(scope?.kind!==STAGE_KIND){autoVuot.lastReason='not_tian_quan';return;}
+    const {m,wave,needed}=stageWave();
     if(!m){autoVuot.lastReason='no_stage_model';return;}
-    let cfg=null;
-    try{cfg=W._ft?._h$?.ins?.getCfgByLv?.(m.curLv);}catch(_){}
-    const wave=Number(m.curWare),needed=Number(cfg?.[2]);
     autoVuot.ware=Number.isFinite(wave)?wave:null;
     autoVuot.nativeAuto=m.auto===true;
     if(autoVuot.nativeAuto){autoVuot.lastReason='native_auto_on';return;}
     autoVuot.ready=tuVuotWaveReady(wave,needed);
     if(!autoVuot.ready){autoVuot.lastReason='waiting_3_waves';return;}
-    if(W.KVPV_EVENT_PRIORITY?.hold?.()===true){autoVuot.lastReason='event_hold';return;}
+    if(W.KVPV_EVENT_PRIORITY?.hold?.()){autoVuot.lastReason='event_hold';return;}
     const scene=W.KVPV?.core?.scene;
     if(scene?.can?.('stage')===false){autoVuot.lastReason='scene_busy';return;}
     if(scene?.acquire?.('stage','tq-auto-vuot')===false){autoVuot.lastReason='scene_lease_denied';return;}
@@ -97,7 +133,8 @@ export function initialize(){
     status(){
       return {requested,goal:farStandoffGoal(),waveGate:TU_VUOT_WAVE_GATE,
         ware:autoVuot.ware,ready:autoVuot.ready,nativeAuto:autoVuot.nativeAuto,
-        presses:autoVuot.pressed,lastPressAt:autoVuot.lastAt,reason:autoVuot.lastReason};
+        presses:autoVuot.pressed,entries:autoVuot.entries,lastPressAt:autoVuot.lastAt,
+        reason:autoVuot.lastReason};
     }
   });
   // KVPV_MODE.stop() clears the 250 ms map watcher (scopedMode + mapTimer).
