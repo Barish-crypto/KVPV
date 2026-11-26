@@ -1,5 +1,7 @@
 # Tự cập nhật code vào game
 
+> **Đã ngừng dùng (26/11/2026):** luồng watcher `live/start.ps1` + `live/watch.cjs` đã bị xóa. `BAT_TU_CAP_NHAT.bat` giờ chỉ in hướng dẫn, không khởi động gì. Cách hiện tại: cài native host (`CAI_DONG_BO_EDGE.bat` hoặc `CAI_DONG_BO_CHROME.bat`), bật đồng bộ tab trong tiện ích; Native Host sẽ đẩy bundle mới mỗi lần build. GitHub auto-sync dùng `CAI_GITHUB_AUTO_SYNC.bat`. Phần dưới chỉ còn giá trị lịch sử.
+
 1. Chạy `BAT_TU_CAP_NHAT.bat` trong thư mục dự án.
 2. Đăng nhập game trong cửa sổ Chrome riêng vừa mở. Acc chính và clone dùng tab/cửa sổ game riêng.
 3. Giữ bộ theo dõi chạy nền. Mỗi lần sửa và lưu module ESM trong `esm/modules/`, nó tự build, xác thực artifact và nạp bản mới vào các game-frame đang đăng nhập. Không copy/paste, Snippet, F5 hay reload extension.

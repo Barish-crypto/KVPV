@@ -25,6 +25,16 @@ test('idle pump is 2 s and no report/party code came back', () => {
   assert.ok(!core.includes('partyPeers'));
 });
 
+test('obsolete watcher launcher no longer points at deleted scripts', () => {
+  const start = read('BAT_TU_CAP_NHAT.bat');
+  const stop = read('TAT_TU_CAP_NHAT.bat');
+  assert.ok(!start.includes('powershell.exe'), 'start bat must not launch the deleted watcher script');
+  assert.ok(!stop.includes('powershell.exe'), 'stop bat must not launch the leftover watcher script');
+  assert.ok(start.includes('CAI_DONG_BO_EDGE.bat'), 'start bat must point to the active sync method');
+  assert.ok(start.includes('CAI_GITHUB_AUTO_SYNC.bat'), 'start bat must mention GitHub auto-sync');
+  assert.ok(read('TU_CAP_NHAT.md').includes('Đã ngừng dùng'), 'old guide must be marked retired');
+});
+
 test('native host force-enables every selectable module after reload', () => {
   const host = read('edge-addon/native/host.cjs');
   assert.ok(host.includes('selectableOrder.map(file=>[file,true])'), 'every selectable module must be emitted as enabled');

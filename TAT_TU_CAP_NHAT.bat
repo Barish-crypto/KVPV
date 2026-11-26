@@ -1,3 +1,4 @@
 @echo off
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0live\stop.ps1"
+echo [KVPV] There is no watcher to stop anymore.
+echo The game tab keeps running; use the extension sync toggle to disconnect if needed.
 pause

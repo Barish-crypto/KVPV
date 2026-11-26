@@ -12,9 +12,8 @@ Xem [DONG_BO_TAB_EDGE.md](DONG_BO_TAB_EDGE.md). Cách này không cần chuyển
 **Dùng tab Chrome đã đăng nhập:** chạy `CAI_DONG_BO_CHROME.bat`, mở `chrome://extensions`, bật **Developer mode**, rồi chọn **Load unpacked** và thư mục `edge-addon`. Sau đó bấm biểu tượng tiện ích → **Bật đồng bộ tab này**.
 Xem [DONG_BO_TAB_CHROME.md](DONG_BO_TAB_CHROME.md). Chrome 125 trở lên được hỗ trợ; Edge và Chrome dùng chung addon và bundle, nhưng mỗi trình duyệt phải được cài host riêng.
 
-Phương án khác: chạy `BAT_TU_CAP_NHAT.bat`, đăng nhập game ở cửa sổ Edge riêng được mở.
-Khi lưu module trong `esm/modules/`, bộ theo dõi tự build và xác thực hash artifact rồi nạp bản mới vào game-frame đang mở.
-Không cần cài tiện ích hoặc copy/paste. Xem [TU_CAP_NHAT.md](TU_CAP_NHAT.md) để bật, dừng và xem log.
+Cách tự cập nhật hiện tại: cài native host cho Edge/Chrome (`CAI_DONG_BO_EDGE.bat` / `CAI_DONG_BO_CHROME.bat`), rồi bật **đồng bộ tab này** trong tiện ích. Native Host đẩy bundle mới sang tab game sau mỗi lần build; không cần watcher, Snippet hay copy/paste. GitHub auto-sync dùng `CAI_GITHUB_AUTO_SYNC.bat`.
+`BAT_TU_CAP_NHAT.bat` / `TAT_TU_CAP_NHAT.bat` và [TU_CAP_NHAT.md](TU_CAP_NHAT.md) là luồng watcher cũ, đã ngừng từ 26/11/2026 và chỉ còn giá trị lịch sử.
 
 ## Hành vi hiện tại
 
