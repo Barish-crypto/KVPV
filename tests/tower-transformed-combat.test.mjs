@@ -74,6 +74,7 @@ test('transformed native skills run in the three towers without bypassing native
     KVPV_MAP_SKILL_SWEEP_COMMIT: () => true,
     KVPV_GAP_SKILL_RETREAT: () => {},
     KVPV_PLAYER_ASK_AT: -Infinity,
+    KVPV_ASK_GAP_MS: 100,
     setInterval(callback, ms) { const timer = { callback, ms }; intervals.push(timer); return timer; },
     clearInterval() {},
     setTimeout

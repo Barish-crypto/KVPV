@@ -199,7 +199,7 @@ function syncVisualHook(){
 function sampleVisualGovernor(now=Date.now()){
   const g=visual.governor;if(!g.enabled)return visualStatus().governor;
   const current=Number(W.KVPV_ASK_GAP_MS);
-  if(Number.isFinite(current)&&current>=1&&current<=1000&&current!==g.lastWrittenMs&&current!==g.baselineMs){
+  if(Number.isFinite(current)&&current>=1&&current<=5000&&current!==g.lastWrittenMs&&current!==g.baselineMs){
     g.baselineMs=current;g.throttleMs=0;g.lastWrittenMs=current;g.highSamples=0;g.lowSamples=0;
   }
   const elapsed=now-g.lastAt;g.lastAt=now;
@@ -262,7 +262,7 @@ function stopVisual(reason='stopped'){
 function startVisual(){
   visual.enabled=true;
   const g=visual.governor,base=Number(W.KVPV_ASK_GAP_MS);
-  if(Number.isFinite(base)&&base>=1&&base<=1000){g.baselineMs=base;g.lastWrittenMs=base;}
+  if(Number.isFinite(base)&&base>=1&&base<=5000){g.baselineMs=base;g.lastWrittenMs=base;}
   g.lastAt=Date.now();g.lastApplied=visual.applied;
   if(visual.timer==null){
     const schedule=__getKVPV1()?.timers?.setInterval??W.setInterval;

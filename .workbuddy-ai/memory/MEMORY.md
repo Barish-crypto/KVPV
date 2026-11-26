@@ -9,7 +9,7 @@ Daily append-only.
 - MODE/TH300 stop latches `modeStopping`/`thStopping`; `72` push+continue; `40/55` stubs; `validHolyProcTag(value.holyProcTag)`; self-heal43/12.
 
 ## Combat
-- `ASK_GAP10`, TH/engine10ms, cadence12+TH=12 AND5000ms; PvP77/78/80/81. DPS3/ask cap75ms `round_robin|damage_first`; `08` memo variety.
+- `ASK_GAP=2000ms` default, clamp1..5000, live console override (`=3000` slower, `=8` old fast); TH/engine scan follows gap, cadence12+TH=12 AND5000ms; PvP77/78/80/81. DPS3/ask cap50ms `round_robin|damage_first`; `08` memo variety.
 - Visual `1e9` default, `false`→99, skip attack anims. Burst auto-off/manual1500; never `thAllowed=burstActive||...`.
 - Boss server immortal31/32; don't fake; opt90 learned skills. Companion `farSupport:true` skips verified-target range; opt-out `configure({farSupport:false})`. `SKILL_PACKAGE` auto MaThan+transform `.28`. Profile field `companionRole:'main'|'clone'` is explicit and wins over `profileSource`; clone keeps 97 modules but CLONE_SAFE. Disconnect-safe cast budget v`.29`: main 24/s, clone 10/s, castsPerPoll 4/1, minGap0, thanThu 6/3 at 15ms. Player stays ~10/s; don't raise companion budget back to 80.
 

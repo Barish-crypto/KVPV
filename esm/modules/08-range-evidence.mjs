@@ -1,7 +1,7 @@
 /* ===== KVPV SRC =====
  * Một bộ skill chung cho PvE. KVPV_MAP_SKILL_SWEEP và KVPV_MAP_SKILL_SWEEP_COMMIT.
  * Skill thường 8001-8005, thêm skill nhảy 8006 và tuyệt học 1001-1008. Ba lần hỏi thường rồi một lần hỏi tuyệt học.
- * Hỏi lại theo KVPV_ASK_GAP_MS (mặc định 8 ms) qua KVPV_PLAYER_ASK_AT. Có thể đặt lại 100 ms trong console nếu mạng không theo kịp.
+ * Hỏi lại theo KVPV_ASK_GAP_MS (mặc định 2000 ms) qua KVPV_PLAYER_ASK_AT. Có thể đặt lại 3000 ms trong console nếu vẫn quá tải, hoặc 8 ms để về bản nhanh cũ.
  * _f7t phải gọi với selector làm this, qua pick.call hoặc guardedNative. guardedNative đóng dấu đồng hồ trước khi gọi gốc, kể cả pick bị từ chối, để không hỏi lại mỗi 16 ms.
  * Truyền bản sao hàng [id,0,0] để timestamp hồi chiêu thật không bị viết lại. Tuyệt học không chờ combat.isCooldown().
  * Bỏ qua skill loại 2 và 3 vì combat() gốc mở panel. Skill nhảy 8006 được đưa vào combo; sau cast phải lùi về vòng 310.
@@ -780,7 +780,7 @@ export function initialize(){
   function farStandoffOff(){return W.__KVPV_FAR_STANDOFF_OFF===true;}
   function farRingMin(){return farStandoffOff()?FAR_MELEE_MIN:FAR_RING_MIN;}
   function farRingMax(){return farStandoffOff()?FAR_MELEE_MAX:FAR_RING_MAX;}
-  const askGap=()=>{const n=Number(W.KVPV_ASK_GAP_MS??8);return Number.isFinite(n)&&n>=1&&n<=1000?n:8;};
+  const askGap=()=>{const n=Number(W.KVPV_ASK_GAP_MS??2000);return Number.isFinite(n)&&n>=1&&n<=5000?n:2000;};
   // Scanning faster than the shared ask gate only burns wakeups: the sweep
   // cannot ask again before askGap() anyway. Keep the configured scanMs as a
   // floor for compatibility but never schedule below the current ask gap, so
