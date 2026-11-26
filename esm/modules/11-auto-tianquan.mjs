@@ -42,33 +42,39 @@ export function initialize(){
     try{cfg=W._ft?._h$?.ins?.getCfgByLv?.(m.curLv);}catch(_){}
     return {m,wave:Number(m.curWare),needed:Number(cfg?.[2])};
   }
-  // TQ entry is the same verified native stage-auto flag used by Daily. The
-  // old tick only worked after the actor was already inside Thiên Quan, so a
-  // tab that had never entered the map waited forever. From the common scene,
-  // press it here with the same 3-wave gate, event/manual locks and stage
-  // lease arbitration before touching m.auto.
-  function enterFromCommon(scope){
-    if(String(scope?.kind??'')!=='OUTSIDE'||scope?.inside===true)return false;
+  function stageGate(leaseOwner){
     const {m,wave,needed}=stageWave();
-    if(!m){autoVuot.lastReason='no_stage_model';return false;}
+    if(!m){autoVuot.lastReason='no_stage_model';return null;}
     autoVuot.ware=Number.isFinite(wave)?wave:null;
     autoVuot.nativeAuto=m.auto===true;
-    if(autoVuot.nativeAuto){autoVuot.lastReason='native_auto_on';return false;}
-    if(W.KVPV_DAILY?.tuVuotCanRun?.()===false){autoVuot.lastReason='daily_tu_vuot_disabled';return false;}
-    if(W.KVPV_EVENT_PRIORITY?.hold?.()){autoVuot.lastReason='event_hold';return false;}
-    if(W.KVPV_ENTRY_POLICY?.manual===true){autoVuot.lastReason='manual_entry_policy';return false;}
+    const deny=reason=>{autoVuot.lastReason=reason;return null;};
+    if(autoVuot.nativeAuto)return deny('native_auto_on');
+    if(W.KVPV_DAILY?.tuVuotCanRun?.()===false)return deny('daily_tu_vuot_disabled');
+    if(W.KVPV_EVENT_PRIORITY?.hold?.())return deny('event_hold');
+    if(W.KVPV_ENTRY_POLICY?.manual===true)return deny('manual_entry_policy');
     if(W._Ba?._rJ?._O$?.ins?.isDead===true||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){
-      autoVuot.lastReason='waiting_user_or_revive';return false;
+      return deny('waiting_user_or_revive');
     }
     autoVuot.ready=tuVuotWaveReady(wave,needed);
-    if(!autoVuot.ready){autoVuot.lastReason='waiting_3_waves';return false;}
+    if(!autoVuot.ready)return deny('waiting_3_waves');
     const scene=W.KVPV?.core?.scene;
-    if(scene?.can?.('stage')===false){autoVuot.lastReason='scene_busy';return false;}
-    if(scene?.acquire?.('stage','tq-auto-entry')===false){autoVuot.lastReason='scene_lease_denied';return false;}
+    if(scene?.can?.('stage')===false)return deny('scene_busy');
+    if(scene?.acquire?.('stage',leaseOwner)===false)return deny('scene_lease_denied');
+    return {m,scene};
+  }
+  function pressStageAuto(m,scene,counter,reason){
     try{m.auto=true;}
     catch(error){scene?.release?.('stage');autoVuot.lastReason='native_write_error';return false;}
-    autoVuot.entries++;autoVuot.lastAt=Date.now();autoVuot.nativeAuto=true;
-    autoVuot.lastReason='entry_pressed';return true;
+    autoVuot[counter]++;autoVuot.lastAt=Date.now();autoVuot.nativeAuto=true;
+    autoVuot.lastReason=reason;return true;
+  }
+  // Common-scene entry and in-map tự vượt use the same native stage-auto flag.
+  // Sharing the gate keeps daily/event/manual/lease policy identical on both
+  // paths; only the lease owner and status counter differ.
+  function enterFromCommon(scope){
+    if(String(scope?.kind??'')!=='OUTSIDE'||scope?.inside===true)return false;
+    const gate=stageGate('tq-auto-entry');
+    return gate?pressStageAuto(gate.m,gate.scene,'entries','entry_pressed'):false;
   }
   function autoVuotTick(){
     autoVuot.lastReason='idle';autoVuot.ready=false;
@@ -79,21 +85,8 @@ export function initialize(){
       if(autoVuot.lastReason==='idle')autoVuot.lastReason='not_tian_quan';return;
     }
     if(scope?.kind!==STAGE_KIND){autoVuot.lastReason='not_tian_quan';return;}
-    const {m,wave,needed}=stageWave();
-    if(!m){autoVuot.lastReason='no_stage_model';return;}
-    autoVuot.ware=Number.isFinite(wave)?wave:null;
-    autoVuot.nativeAuto=m.auto===true;
-    if(autoVuot.nativeAuto){autoVuot.lastReason='native_auto_on';return;}
-    autoVuot.ready=tuVuotWaveReady(wave,needed);
-    if(!autoVuot.ready){autoVuot.lastReason='waiting_3_waves';return;}
-    if(W.KVPV_EVENT_PRIORITY?.hold?.()){autoVuot.lastReason='event_hold';return;}
-    const scene=W.KVPV?.core?.scene;
-    if(scene?.can?.('stage')===false){autoVuot.lastReason='scene_busy';return;}
-    if(scene?.acquire?.('stage','tq-auto-vuot')===false){autoVuot.lastReason='scene_lease_denied';return;}
-    try{m.auto=true;}
-    catch(error){scene?.release?.('stage');autoVuot.lastReason='native_write_error';return;}
-    autoVuot.pressed++;autoVuot.lastAt=Date.now();autoVuot.nativeAuto=true;
-    autoVuot.lastReason='pressed';
+    const gate=stageGate('tq-auto-vuot');
+    if(gate)pressStageAuto(gate.m,gate.scene,'pressed','pressed');
   }
   const control=Object.freeze({
     start(){
