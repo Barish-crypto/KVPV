@@ -54,14 +54,14 @@ test('companion fallback scan tightens near native skill readiness', () => {
     assert.equal(combat.status().companionCooldown.thanThuScale, 0.05, 'Thần Thú must start on the restored 5% gate');
     assert.ok(combat.status().pollIntervalMs >= 1);
     assert.ok(combat.status().pollIntervalMs <= 2);
-    assert.deepEqual(combat.status().tempo, { scanMs: 1, readyWindowMs: 24, boostFactor: 0.35, castsPerPoll: 12 });
+    assert.deepEqual(combat.status().tempo, { scanMs: 1, readyWindowMs: 24, boostFactor: 0.35, castsPerPoll: 4 });
     assert.equal(window.KVPV_SKILL_PACKAGE.name, 'KVPV_FINAL_SKILL_PACKAGE');
     assert.ok(window.KVPV_SKILL_PACKAGE.status().lastApplyAt > 0, 'preset must auto-apply at boot on every map');
     assert.equal(typeof window.KVPV_SKILL_PACKAGE.drift, 'function', 'preset drift must be callable');
     assert.equal(window.KVPV_SKILL_PACKAGE.apply(), true, 'preset apply must be callable');
     assert.equal(window.KVPV_SKILL_PACKAGE.status().healthy, true, 'applied preset must be healthy');
     assert.ok(window.KVPV_SKILL_PACKAGE.status().lastApplyAt > 0, 'apply timestamp must be recorded');
-    assert.equal(window.KVPV_SKILL_PACKAGE.status().applied.companion.tempo.castsPerPoll, 12);
+    assert.equal(window.KVPV_SKILL_PACKAGE.status().applied.companion.tempo.castsPerPoll, 4);
     assert.equal(window.KVPV_SKILL_PACKAGE.reset(), true, 'preset reset must be callable');
 
     selector._rtt = [[8001, Date.now() + 100]];
@@ -122,7 +122,7 @@ test('companion source flags and global verified target scope are exposed', () =
   assert.ok(source.includes('if(!owned()||!(scope()||globalScope(role))||!live(role)'), 'the final pre-cast gate must accept a global verified target when standing outside far scope');
   assert.ok(source.includes('targetEligible(target)&&(farRingScope()||master?.isValidTarget?.()===true)'), 'far-ring companions must ignore the native 250-unit isValidTarget gate');
   assert.ok(!source.includes('if(!owned()||!scope()||!live(role)'), 'no bare far-scope gate may remain before companion cast');
-  assert.ok(source.includes('const tempo={scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:12}'), 'companion tempo must stay at the disconnect-safe burst');
+  assert.ok(source.includes('const tempo={scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:4}'), 'companion tempo must stay at the disconnect-safe burst');
   assert.ok(source.includes('S.farSupportSkips++'), 'far-support casts must be counted when native range is bypassed');
   assert.ok(source.includes('const farSupport=S.farSupport!==false&&(scope()||globalScope(role))'), 'every companion skill block must work on every map');
   assert.ok(source.includes('const rideOn=forceAll||S.sources.ride!==false'), 'ride source flag must be authoritative');
@@ -162,7 +162,7 @@ test('companion source flags and global verified target scope are exposed', () =
   assert.ok(source.includes('animation:Object.freeze({instant:true,governor:false})'), 'instant animation must be part of the skill package');
   assert.ok(source.includes('W.KVPV_NATIVE_COOLDOWN?.configure?.({scale:P.nativeCooldown.scale})'), 'skill package must apply native cooldown compression');
   assert.ok(source.includes('damageFirst:Object.freeze({enabled:true,fairEvery:8})'), 'damage-first must be part of the skill package');
-  assert.ok(source.includes("version:'2026-11-25.28'"), 'skill package must carry the restored cooldown profile version');
+  assert.ok(source.includes("version:'2026-11-26.29'"), 'skill package must carry the restored cooldown profile version');
   assert.ok(source.includes('W.KVPV_DAMAGE_FIRST?.configure?.({...P.damageFirst})'), 'skill package must apply damage-first policy');
   assert.ok(source.includes("component(context,'_zet')"), 'approach must use the companion native mover');
   assert.ok(source.includes("approach:{...approach,farRingHold:false},farRingHoldTargets:['player','ride']"), 'status must show only player/ride hold range');
@@ -172,9 +172,9 @@ test('companion source flags and global verified target scope are exposed', () =
   assert.ok(source.includes('function followBurst(key,type,role,target)'), 'companion dispatch must use a bounded burst');
   assert.ok(source.includes("const limit=recovering?1:((S.continuous||key==='fuwa'||key==='ride')?configured:1)"), 'burst must include every companion in continuous mode but drop to one during recovery');
   assert.ok(source.includes('function rateAllow(key,burst=false)'), 'continuous mode must use per-companion lanes under a global send budget');
-  assert.ok(source.includes('maxPerSec:80,minGapMs:0'), 'global companion budget must be raised');
-  assert.ok(source.includes('rideMaxPerSec:80,rideMinGapMs:0'), 'ride lane must be raised');
-  assert.ok(source.includes('thanThuMaxPerSec:24,thanThuMinGapMs:15'), 'Thần Thú budget must stay at the disconnect-safe rate');
+  assert.ok(source.includes('maxPerSec:24,minGapMs:0'), 'global companion budget must be raised');
+  assert.ok(source.includes('rideMaxPerSec:24,rideMinGapMs:0'), 'ride lane must be raised');
+  assert.ok(source.includes('thanThuMaxPerSec:6,thanThuMinGapMs:15'), 'Thần Thú budget must stay at the disconnect-safe rate');
   assert.ok(source.includes('const laneCaps={pet:rate.petMaxPerSec,fuwa:rate.fuwaMaxPerSec,ride:rate.rideMaxPerSec,than_thu:rate.thanThuMaxPerSec};'), 'all boosted lanes must have separate caps');
   assert.ok(source.includes("['pet','fuwa','ride','than_thu','mansion','other']"), 'all lanes must be reset per second');
 
@@ -637,7 +637,7 @@ test('Phúc Oa rotates Tiên Kỹ skills with forced cooldown under onlyCommon',
   assert.ok(source.includes("S.reason='companion_cooldown_half'"), 'half cooldown gate must expose a readable reason');
   assert.ok(source.includes('companionCooldown:{enabled:companionCooldown.enabled,scale:companionCooldown.scale,thanThuScale:companionCooldown.thanThuScale'), 'per-family cooldown state must be visible in status');
   assert.ok(source.includes('const petBasicFocus={skillId:8012,cooldownMs:0,readyAt:0,casts:0}'), 'pet basic 8012 must be the continuous 0ms focus');
-  assert.ok(source.includes('petMaxPerSec:80,petMinGapMs:0,fuwaMaxPerSec:80,fuwaMinGapMs:0'), 'pet and Phúc Oa lanes must be raised');
+  assert.ok(source.includes('petMaxPerSec:24,petMinGapMs:0,fuwaMaxPerSec:24,fuwaMinGapMs:0'), 'pet and Phúc Oa lanes must be raised');
   assert.ok(source.includes('function rotatePetBasicSkill(selector)'), 'pet basic focus needs its own ready row helper');
   assert.ok(source.includes('petBasicFocus:{skillId:petBasicFocus.skillId'), 'pet basic focus state must be visible in status');
     combat.stop();
@@ -2064,7 +2064,7 @@ test('skill package self-heals drift so every map keeps the same policy', async 
 
     await new Promise(resolve => setTimeout(resolve, 280));
     combat.sync(true);
-    assert.equal(combat.status().castRate.maxPerSec, 80, 'package must restore the global rate on every map');
+    assert.equal(combat.status().castRate.maxPerSec, 24, 'package must restore the global rate on every map');
     assert.ok(preset.status().autoApply.applies >= 1, 'auto-heal must record the repair');
     assert.equal(preset.status().healthy, true);
     combat.stop();
@@ -2107,12 +2107,12 @@ test('clone tab keeps the same modules but uses a safer cast budget', () => {
     const status = preset.status();
     assert.equal(status.actorRole, 'clone');
     assert.equal(status.cloneSafe, true);
-    assert.equal(status.tempo.castsPerPoll, 2);
-    assert.equal(status.rate.maxPerSec, 16);
-    assert.equal(status.rate.minGapMs, 45);
-    assert.equal(status.rate.thanThuMaxPerSec, 4);
-    assert.equal(status.rate.thanThuMinGapMs, 250);
-    assert.equal(combat.status().castRate.maxPerSec, 16, 'clone runtime must load the known-good safe budget');
+    assert.equal(status.tempo.castsPerPoll, 1);
+    assert.equal(status.rate.maxPerSec, 10);
+    assert.equal(status.rate.minGapMs, 0);
+    assert.equal(status.rate.thanThuMaxPerSec, 3);
+    assert.equal(status.rate.thanThuMinGapMs, 15);
+    assert.equal(combat.status().castRate.maxPerSec, 10, 'clone runtime must load the known-good safe budget');
     assert.deepEqual(combat.status().sources, { pet: true, fuwa: true, ride: true, than_thu: true, cloak: true, mansion: true }, 'module set stays identical to main');
     assert.equal(combat.configure({ companionCooldown: { thanThuScale: 0.01 } }).companionCooldown.thanThuScale, 0.01);
     combat.stop();
@@ -2159,12 +2159,12 @@ test('explicit clone id forces CLONE_SAFE; a non-matching id keeps the normal pa
   try {
     const clone = boot('12345');
     assert.equal(clone.actorRole, 'clone');
-    assert.equal(clone.rate.maxPerSec, 16, 'explicit clone id forces the safe budget');
-    assert.equal(clone.rate.minGapMs, 45);
+    assert.equal(clone.rate.maxPerSec, 10, 'explicit clone id forces the safe budget');
+    assert.equal(clone.rate.minGapMs, 0);
 
     const main = boot('99999');
     assert.equal(main.actorRole, 'main', 'a non-matching clone id must not downgrade the actor');
-    assert.equal(main.rate.maxPerSec, 80, 'normal package stays in force');
+    assert.equal(main.rate.maxPerSec, 24, 'normal package stays in force');
   } finally {
     for (const [key, descriptor] of previous) {
       if (descriptor) Object.defineProperty(globalThis, key, descriptor);
@@ -2206,13 +2206,13 @@ test('explicit desktop companionRole forces CLONE_SAFE for an own profile', () =
   try {
     const clone = boot('clone');
     assert.equal(clone.actorRole, 'clone');
-    assert.equal(clone.rate.maxPerSec, 16, 'own-profile clone still gets the safe budget');
-    assert.equal(clone.rate.minGapMs, 45);
-    assert.equal(clone.tempo.castsPerPoll, 2);
+    assert.equal(clone.rate.maxPerSec, 10, 'own-profile clone still gets the safe budget');
+    assert.equal(clone.rate.minGapMs, 0);
+    assert.equal(clone.tempo.castsPerPoll, 1);
 
     const main = boot('main');
     assert.equal(main.actorRole, 'main');
-    assert.equal(main.rate.maxPerSec, 80);
+    assert.equal(main.rate.maxPerSec, 24);
     assert.equal(main.rate.minGapMs, 0);
   } finally {
     for (const [key, descriptor] of previous) {
@@ -2265,7 +2265,7 @@ test('skill package owns auto Ma Than and transform start/stop', () => {
   try {
     initialize();
     const preset = window.KVPV_SKILL_PACKAGE;
-    assert.equal(preset.version, '2026-11-25.28');
+    assert.equal(preset.version, '2026-11-26.29');
     assert.deepEqual(preset.maThan, { enabled: true });
     assert.deepEqual(preset.transform, { enabled: true });
     assert.equal(calls.maStart, 1, 'boot apply starts Ma Than');
