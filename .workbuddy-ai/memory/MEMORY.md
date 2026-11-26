@@ -25,6 +25,7 @@ Daily details: `.workbuddy-ai/memory/YYYY-MM-DD.md` (append-only). Only durable 
 - TQ focus is OFF by default; ON blocks Linh Lung/Phù Văn auto-entry, but `KVPV_FAR_SCOPE.status()` still reports the physical tower scope; restore entry with `KVPV_TQ_FOCUS.configure({enabled:false})`. Three TQ waves auto-press via `KVPV_TQ_AUTO_CONTROL`, and `enterFromCommon()` can set native stage-auto from a common scene with the same wave/event/manual/lease gates. `KVPV_EVENT_PRIORITY.hold()` returns an object or null — always test truthiness, never `===true`. Automatic event holds defer only inside Linh Lung / Phù Văn / Trừ Tiên / Expedition; Thiên Quan keeps its original event-yield path because deferring it hid the hold from `11-auto-tianquan` and let stage-auto press.
 - Xianfu furnace: red dot 78, building 2, collectible `[2,3]`, `b[3]===0`, blocked retry 60s.
 - Beast `23`: scene 48 infinite (3 bosses, 3h cycle), scene 49 floor-2 quests, Long Phách wait 60s. Linh Lung 922 guard 5s.
+- `KVPV_MAP_TASK_ROUTER` lives in `31-map-task-radar`: physical map is the route key, three tower scopes delegate to `11/17/25` controllers, generic maps use registered handlers or safe sync of `29/31`. Always preserve event/manual/profile/actor/UI/death gates; no RPC/spend/lease; dedupe by scope/map.
 
 ## Telemetry
 - Dashboard/reports/diagnostics/party relay/module `39` deleted; do not re-enable. Live bundle: `window.__KVPV_LIVE_BUILD`.
