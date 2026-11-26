@@ -17,12 +17,12 @@ Daily details: `.workbuddy-ai/memory/YYYY-MM-DD.md` (append-only). Only durable 
 ## Movement / events
 - `serverMs()` uses `_Sa.svrTime`. Entry `62`: 100ms poll, ACK must be real scene change, retry 0.8->5s, soft 120, only `event_window_closed` stops.
 - Move-attack 200ms / arc 12deg needs lease; yields to `08/09/84/12/85/23`, never PvP.
-- Far-ring cast band 300..310; exact goals TQ `306`, Linh Lung / Phù Văn `307` via `goalFor`. Melee 220..260 / 240 is opt-in `configure({enabled:false})`. All three stand still; `08` radial recovery 1500ms, epsilon .001, cast via `tqCastBand()` not native 250 range. `09-modes` also drops every native inward waypoint while on band, even when `ringRecovery()` is armed; only radial/outward correction to the exact goal passes.
+- Far-ring cast band 300..310; exact goals TQ `306`, Linh Lung / Phù Văn `307` via `goalFor`. Melee 220..260 / 240 is opt-in `configure({enabled:false})`. All three stand still; `08` radial recovery 1500ms, epsilon .001, cast via `tqCastBand()` not native 250 range. `09-modes` also drops every native inward waypoint while on band, even when `ringRecovery()` is armed; only radial/outward correction to the exact goal passes. If the native boss target is lost, `09-modes.reacquireFarTarget()` calls `selectTar(1,-1)` at most once/second on all three scopes; never steal a valid target.
 - Boss dodge: native `combat()` -> `1039`, impact `1012` marker `skillId*10000`; learn delay, V12 single owner, cooldown 1600ms, lead 330ms, `stop()` disables. Server stays authority.
 
 ## Features
 - Ma Thần `09/13/79`: all maps; `79` budget 4/cycle, doneKey 1m; `13` gate 1500ms.
-- TQ focus is OFF by default; ON blocks Linh Lung/Phù Văn auto-entry, but `KVPV_FAR_SCOPE.status()` still reports the physical tower scope; restore entry with `KVPV_TQ_FOCUS.configure({enabled:false})`. Three TQ waves auto-press via `KVPV_TQ_AUTO_CONTROL`, and `enterFromCommon()` can set native stage-auto from a common scene with the same wave/event/manual/lease gates. `KVPV_EVENT_PRIORITY.hold()` returns an object or null — always test truthiness, never `===true`.
+- TQ focus is OFF by default; ON blocks Linh Lung/Phù Văn auto-entry, but `KVPV_FAR_SCOPE.status()` still reports the physical tower scope; restore entry with `KVPV_TQ_FOCUS.configure({enabled:false})`. Three TQ waves auto-press via `KVPV_TQ_AUTO_CONTROL`, and `enterFromCommon()` can set native stage-auto from a common scene with the same wave/event/manual/lease gates. `KVPV_EVENT_PRIORITY.hold()` returns an object or null — always test truthiness, never `===true`. Automatic event holds defer inside all three far rings (`BOSS_DEFER_KINDS` includes `THIEN_QUAN`); manual reservations still yield.
 - Xianfu furnace: red dot 78, building 2, collectible `[2,3]`, `b[3]===0`, blocked retry 60s.
 - Beast `23`: scene 48 infinite (3 bosses, 3h cycle), scene 49 floor-2 quests, Long Phách wait 60s. Linh Lung 922 guard 5s.
 

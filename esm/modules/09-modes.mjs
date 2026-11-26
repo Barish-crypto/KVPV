@@ -99,6 +99,11 @@ export function initialize(){
     history:[],statusErrors:{}};
 
   let scopedMode=null,mapTimer=null,towerAttempt=null,lastScopeKey=null,lastMaintenanceAt=-Infinity,lastTianQuanKey=null,lastTruAcquire=-Infinity,lastTowerRetryAt=-Infinity;
+  // A lost/dead native target used to freeze all three far rings: TH300 waits
+  // on `not_tianquan_boss`, HitRun yields to TH300, and the only native target
+  // search lived in the Tru Tien branch. Keep one bounded re-acquire path.
+  const FAR_RING_KINDS=Object.freeze(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
+  let lastFarTargetSearchAt=-Infinity,farTargetSearches=0;
   // TH300.stop() calls back into KVPV_MODE.stop() to release the guarded
   // combat hook. Without this latch the two stop() paths recurse forever.
   let modeStopping=false;
@@ -225,6 +230,7 @@ __esmLocal5=guardEntryMove;
 
     }
 
+    if(reacquireFarTarget(scope,target,'tower'))return;
     if(!__callKVPV1(target))return;
     if(scope.kind==='ALL_BOSS'&&(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)||W.KVPV?.core?.scene?.can?.('combat','hitrun')===false))return;
     const playerPosition=me?.property?.get?.('position'),targetPosition=target?.property?.get?.('position');
@@ -281,6 +287,7 @@ __esmLocal7=syncTowerBoss;
 
     const target=me?.getComponent?.(W._d?._Yct?._Het)?.target;
 
+    if(reacquireFarTarget(scope,target,'tian_quan'))return;
     if(!__callKVPV4(target))return;
 
     const id=String(target.property?.get?.('id')??target.id??''),occ=Number(target.property?.get?.('occ'));
@@ -443,6 +450,24 @@ __esmLocal10=watchMap;
 
     if(S.history.length>40)S.history.shift();})),"log");
 
+  // Native-only target recovery. selectTar(1,-1) is the same monsters-only call
+  // already used for Tru Tien and the generic combat engine; it does not touch
+  // RPC, cooldown, range or server state. Never steal a valid Boss target.
+  function reacquireFarTarget(scope,target,reason){
+    if(!scope||scope.inside!==true||!FAR_RING_KINDS.includes(String(scope.kind??'')))return false;
+    if(__callKVPV1(target))return false;
+    const now=Date.now();
+    if(now-lastFarTargetSearchAt<1000)return false;
+    if(W._Ba?._rJ?._O$?.ins?.isDead===true||now<Number(W.__KVPV_USER_UI_UNTIL||0))return false;
+    const user=W._Ba?._rJ?._O$?.ins;
+    if(typeof user?.selectTar!=='function')return false;
+    lastFarTargetSearchAt=now;farTargetSearches++;
+    try{user.selectTar(1,-1);log('FAR-TARGET-SEARCH',String(scope.kind)+'/'+String(reason||'no_eligible_target'));}
+    catch(error){S.lastError=String(error?.message||error);log('FAR-TARGET-ERROR',S.lastError);}
+    S.reason='Far ring: đang chọn lại Boss';
+    return true;
+  }
+
   // A relogin changes actorId mid-session. The old frozen initialActor made
   // valid() false forever, so 11/72 treated the actor as invalid and refused
   // to re-arm. Adopt the new actor only from a settled OFF state and only when
@@ -559,6 +584,7 @@ __esmLocal17=cleanState;
       longRangeProof:z.long?.confirmedSkills||z.long?.confirmedOver300||[],longScan:z.long?.operation==='SCAN',
 
       range281Enabled:z.range?.enabled===true && z.range?.hookAttached===true,
+      farTargetSearches,
 
       errors:S.errors,lastError:S.lastError,history:S.history.slice(-8),
 

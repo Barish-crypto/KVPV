@@ -950,3 +950,96 @@ test('tower native moveTo never chases inward while ring recovery is armed', () 
     }
   }
 });
+
+test('all three far rings re-acquire a lost native boss target instead of idling', () => {
+  const keys = ['window', 'KVPV_MODE', 'KVPV_TH300', 'KVPV_V1', 'KVPV_FAR_SCOPE',
+    'KVPV_FAR_STANDOFF', 'KVPV_MOVE_ATTACK', 'KVPV_TQ_POSITION_ONLY', 'KVPV_HITRUN1',
+    'KVPV_HITRUN_AUTO', 'KVPV_RANGE281', 'KVPV_TH_FAR', 'KVPV_TQ_SCOPE',
+    'KVPV_BASIC10', 'KVPV_EXPERIMENTAL_BOOST'];
+  const previous = new Map(keys.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  try {
+    for (const kind of ['THIEN' + '_QUAN', 'LINH' + '_LUNG', 'PHU' + '_VAN']) {
+      for (const key of keys) Object.defineProperty(globalThis, key, { configurable: true, writable: true, value: null });
+      const searches = [];
+      let eligibleTarget = false;
+      const target = {
+        property: {
+          get(key) {
+            if (key === 'type') return 1;
+            if (key === 'hp') return [1000, 1000];
+            if (key === 'id') return 'boss1';
+            if (key === 'occ') return 100;
+            if (key === 'position') return { x: 307, y: 0 };
+            return undefined;
+          }
+        }
+      };
+      const role = {
+        property: { get: key => key === 'position' ? { x: 0, y: 0 } : key === 'hp' ? [1000, 1000] : undefined },
+        getComponent: key => key === 'combat' ? { target, combat() {} } : key === 'mover' ? { moveTo() {}, stop() {} } : null
+      };
+      const scope = { kind, inside: true, current: 1, floor: 1 };
+      const farScope = {
+        status: () => scope,
+        inside: () => true,
+        eligible: candidate => eligibleTarget && candidate === target,
+        goalFor: candidateKind => candidateKind === 'THIEN' + '_QUAN' ? 306 : 307
+      };
+      const th300 = { start() {}, stop() {}, sync() {}, status: () => ({ running: true, confirmedSkills: [] }) };
+      const w = {
+        __KVPV_OWN_ACTOR_ID: '123456',
+        __KVPV_USER_UI_UNTIL: 0,
+        __KVPV_UNIVERSAL_HALTED: false,
+        _Ba: { _rJ: { _O$: { ins: { actorId: '123456', isDead: false, selectTar(type, id) { searches.push([type, id]); } } } } },
+        _C: { _Ba: { instance: { getRole: () => role } } },
+        _d: { _Yct: { _Het: 'combat', _zet: 'mover' } },
+        console: { info() {}, warn() {}, error() {}, table() {} },
+        setInterval: () => ({}),
+        clearInterval() {},
+        KVPV_FAR_SCOPE: farScope,
+        KVPV_FAR_STANDOFF: { goalFor: candidateKind => farScope.goalFor(candidateKind) },
+        KVPV_MOVE_ATTACK: { standStill: () => true, ringRecovery: () => true, owning: () => false, allow: () => false },
+        KVPV_TQ_POSITION_ONLY: { enabled: true, distance: kind === 'THIEN' + '_QUAN' ? 306 : 307 },
+        KVPV_TH300: th300,
+        KVPV_RANGE281: { setTrialRange() {}, enable() {} },
+        KVPV_V1: { timers: { setInterval: () => ({}), clearInterval() {} }, diagnostics: { record() {} } }
+      };
+      Object.defineProperties(globalThis, {
+        window: { configurable: true, writable: true, value: w },
+        KVPV_MODE: { configurable: true, writable: true, value: null },
+        KVPV_FAR_SCOPE: { configurable: true, writable: true, value: farScope },
+        KVPV_FAR_STANDOFF: { configurable: true, writable: true, value: w.KVPV_FAR_STANDOFF },
+        KVPV_MOVE_ATTACK: { configurable: true, writable: true, value: w.KVPV_MOVE_ATTACK },
+        KVPV_TQ_POSITION_ONLY: { configurable: true, writable: true, value: w.KVPV_TQ_POSITION_ONLY },
+        KVPV_TH300: { configurable: true, writable: true, value: th300 },
+        KVPV_V1: { configurable: true, writable: true, value: w.KVPV_V1 },
+        KVPV_HITRUN1: { configurable: true, writable: true,
+          value: { start() {}, stop() {}, status: () => ({ running: true, phase: 'FIGHT' }) } },
+        KVPV_HITRUN_AUTO: { configurable: true, writable: true,
+          value: { rearm() {}, stop() {}, repairPolling() {}, status: () => ({ enabled: true, lastMode: 'session-unavailable' }) } }
+      });
+
+      initModes();
+      const mode = w.KVPV_MODE;
+      assert.equal(mode.start('BOSS_TH300_SCAN').mode, 'BOSS_TH300_SCAN', kind);
+      mode.syncMap();
+      assert.deepEqual(searches, [[1, -1]], kind + ' must re-select a lost boss via native selectTar');
+      assert.equal(mode.status(false).farTargetSearches, 1, kind + ' must expose the recovery count');
+      mode.syncMap();
+      assert.equal(searches.length, 1, kind + ' recovery stays bounded to once per second');
+      eligibleTarget = true;
+      mode.syncMap();
+      assert.equal(searches.length, 1, kind + ' must not steal a valid boss target');
+    }
+    const source = fs.readFileSync(new URL('../esm/modules/09-modes.mjs', import.meta.url), 'utf8');
+    assert.match(source, /FAR_RING_KINDS=Object\.freeze\(\['THIEN'\+'_QUAN','LINH'\+'_LUNG','PHU'\+'_VAN'\]\)/);
+    assert.match(source, /reacquireFarTarget\(scope,target,'tower'\)/);
+    assert.match(source, /reacquireFarTarget\(scope,target,'tian_quan'\)/);
+    assert.match(source, /user\.selectTar\(1,-1\)/);
+  } finally {
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  }
+});
