@@ -127,25 +127,24 @@ test('every canonical ask gate uses the shared gap, not a hardcoded 100ms', () =
   ]) {
     assert.match(src, /setTianQuanMpackExtras\?\.\(true\)/, file + ' must enable mpack extras');
     assert.match(src, /setTianQuanTuyetHoc\?\.\(true\)/, file + ' must enable Tuyet Hoc');
-    assert.match(src, /setInterleaved\?\.\(true,\s*(?:305|goal|farStandoffGoal\(\))\)/, file + ' must use the far-ring standoff goal');
+    assert.match(src, /setInterleaved\?\.\(true,\s*(?:30[567]|goal|farStandoffGoal\(\))\)/, file + ' must use the far-ring standoff goal');
     assert.match(src, /setScanInterval\?\.\(1\)/, file + ' must scan at 1ms');
     assert.match(src, /setTianQuanFiveBasics\?\.\(true,0\)/, file + ' must share the five-basics profile');
     assert.match(src, /setBurst\?\.\(false\)/, file + ' must keep burst off');
     assert.match(src, /setBasicAnimationSpeed\?\.\(1\)/, file + ' must keep native animation');
     assert.doesNotMatch(src, /setBasicAnimationSpeed\?\.\(99\)/, file + ' must not leak 99x animation to other maps');
   }
-  // Phù Văn / Linh Lung stay on 305; only Thiên Quan owns the 306 goal.
-  assert.match(
-    read('esm/modules/17-linh-lung-th.mjs'),
-    /function farStandoffGoal\(\)\{return W\.__KVPV_FAR_STANDOFF_OFF===true\?240:305;\}/,
-    '17-linh-lung-th.mjs must keep the 305 ring'
-  );
+  // Thiên Quan is fixed at 306; Phù Văn / Linh Lung are fixed at 307.
+  const linhLungProfile = read('esm/modules/17-linh-lung-th.mjs');
+  assert.match(linhLungProfile, /function farStandoffGoal\(kind='LINH'\+'_LUNG'\)/, '17-linh-lung-th.mjs must resolve Linh Lung');
+  assert.match(linhLungProfile, /goalFor\?\.\(kind\)\?\?307/, '17-linh-lung-th.mjs must fall back to 307');
+  assert.match(linhLungProfile, /__KVPV_FAR_STANDOFF_OFF/, '17-linh-lung-th.mjs must honor the melee toggle');
   const phuVan = read('esm/modules/16-phu-van-th.mjs');
   assert.match(phuVan, /function farStandoffGoal\(kind=STAGE_KIND\)/, '16-phu-van-th.mjs must resolve the current scope');
-  assert.match(phuVan, /String\(kind\)===STAGE_KIND\?306:305/, '16-phu-van-th.mjs must fall back to 306 on Thiên Quan');
+  assert.match(phuVan, /String\(kind\)===STAGE_KIND\?306:307/, '16-phu-van-th.mjs must fall back to 306/307');
   assert.match(tianQuan, /const STAGE_KIND='THIEN'\+'_QUAN'/, 'auto Thiên Quan declares its scope kind');
   assert.match(tianQuan, /goalFor\?\.\(scopeKind\)/, 'auto Thiên Quan reads the shared scope-aware goal');
-  assert.match(tianQuan, /scopeKind===STAGE_KIND\?306:305/, 'auto Thiên Quan falls back to 306 for its own scope');
+  assert.match(tianQuan, /scopeKind===STAGE_KIND\?306:307/, 'auto Thiên Quan falls back to 306 for its own scope');
   assert.match(tianQuan, /__KVPV_FAR_STANDOFF_OFF/, 'auto Thiên Quan must honor the melee toggle');
 });
 

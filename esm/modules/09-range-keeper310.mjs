@@ -60,6 +60,10 @@ function targetEligible(scope,target){
  if(Number(target.property?.get?.('type'))!==1)return false;
  return scope?.inside===true?__getKVPV3()?.eligible?.(target)===true:keeperScope(scope);
 }
+function farStandStill(scope){
+ return ['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(scope?.kind)&&
+   W.KVPV_MOVE_ATTACK?.standStill?.()===true;
+}
 function holdDistance(scope,target,currentDistance){
  // The opt-in Holy Relic proc tag borrows the keeper for one short approach.
  // It uses the same bounded goal as the combat engine's 310 gate and is cleared
@@ -67,11 +71,11 @@ function holdDistance(scope,target,currentDistance){
  const tagged=Number(W.KVPV_COMBO_POLICY?.holyProcTagGoal?.(currentDistance));
  if(Number.isFinite(tagged)&&tagged>0)return tagged;
  // Temporary melee/dodge trial: the three far-ring bosses are approached to
- // the native cast band instead of the 305 standing ring.
+ // the native cast band instead of the fixed standing ring.
  if(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(scope?.kind)&&W.__KVPV_FAR_STANDOFF_OFF===true)return 240;
- // All three far-ring towers stand in the 300..310 band. Thiên Quan uses 306,
- // Linh Lung / Phù Văn keep 305. Ordinary maps keep the legacy 310 standoff.
- if(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(scope?.kind))return Number(W.KVPV_FAR_STANDOFF?.goalFor?.(scope?.kind)??(scope?.kind==='THIEN'+'_QUAN'?306:305));
+ // All three far-ring towers stand in the 300..310 cast band. Thiên Quan uses
+ // a fixed 306, Linh Lung / Phù Văn a fixed 307. Ordinary maps keep legacy 310.
+ if(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(scope?.kind))return Number(W.KVPV_FAR_STANDOFF?.goalFor?.(scope?.kind)??(scope?.kind==='THIEN'+'_QUAN'?306:307));
  if(scope?.kind!=='EXPEDITION')return C.distance;
  const distance=Number(__getKVPV3()?.expeditionCastDistance?.(target));
  return Number.isFinite(distance)&&distance>0?distance:null;
@@ -101,7 +105,7 @@ function guardApproach(mover,role,target){
    W._Ba?._rJ?._O$?.ins?.isDead!==true&&
    !(rec?.running===true&&rec.phase!=='FIGHT')&&
    a&&b&&Number.isFinite(Number(x))&&Number.isFinite(Number(y));
-  if(safe&&scope?.kind==='THIEN'+'_QUAN'&&W.KVPV_MOVE_ATTACK?.standStill?.()===true&&
+  if(safe&&farStandStill(scope)&&
      W.KVPV_MOVE_ATTACK?.ringRecovery?.()!==true){
    blockedApproaches++;S.reason='stand_still_scope';return;
   }
@@ -145,7 +149,7 @@ function tick(){
  if(W.KVPV_MOVE_ATTACK?.status?.()?.owner!==true)W.KVPV_MOVE_ATTACK?.owner?.(true,hold);
  if(W.KVPV_MOVE_ATTACK?.orbitActive?.()===true){releaseHook();stopOwnPath();S.reason='move_attack_orbit_owner';return;}
  guardApproach(mover,role,target);
- if(scope?.kind==='THIEN'+'_QUAN'&&W.KVPV_MOVE_ATTACK?.standStill?.()===true){
+ if(farStandStill(scope)){
   stopOwnPath();S.reason='stand_still_scope';withdrawDispatch();return;
  }
  if(ownPath&&(ownPath.mover!==mover||ownPath.target!==target))stopOwnPath();

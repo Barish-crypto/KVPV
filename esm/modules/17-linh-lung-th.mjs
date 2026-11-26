@@ -113,7 +113,10 @@ return {enabled,manualStopped,focusPaused,focusOff:focusOff(),scope:__getKVPV0()
   const W = window;
   if(W.KVPV_TQ_FOCUS?.blocks?.('LINH'+'_LUNG')===true)return;
   // Temporary melee/dodge trial: same flag as module 00/08/09/11/16.
-  function farStandoffGoal(){return W.__KVPV_FAR_STANDOFF_OFF===true?240:305;}
+  function farStandoffGoal(kind='LINH'+'_LUNG'){
+    if(W.__KVPV_FAR_STANDOFF_OFF===true)return 240;
+    return Number(W.KVPV_FAR_STANDOFF?.goalFor?.(kind)??307);
+  }
   if (__getKVPV4()) {
         
         const profile=__getKVPV4().setTianQuanFiveBasics?.(true,0);

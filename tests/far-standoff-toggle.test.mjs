@@ -62,25 +62,26 @@ function addBossFixture(w, distance = 200) {
   return { moves, mover, target, role };
 }
 
-test('far standoff ships on at 305 and melee is an explicit console opt-in', () => {
+test('far standoff ships on at 307 and melee is an explicit console opt-in', () => {
   const w = minimalWindow();
   setWindow(w);
   initializeFarScope();
   const toggle = w.KVPV_FAR_STANDOFF;
-  assert.deepEqual(toggle.status(), { enabled: true, off: false, goal: 305, min: 300, max: 310 });
+  assert.deepEqual(toggle.status(), { enabled: true, off: false, goal: 307, min: 300, max: 310 });
   assert.equal(toggle.enabled, true);
-  assert.equal(toggle.goal, 305);
-  // Scope-aware goal: only Thiên Quan moves to 306; the band stays 300..310.
+  assert.equal(toggle.goal, 307);
+  // Scope-aware goal: Thiên Quan is fixed at 306, the other two at 307.
   assert.equal(toggle.goalFor('THIEN'+'_QUAN'), 306);
-  assert.equal(toggle.goalFor('LINH'+'_LUNG'), 305);
-  assert.equal(toggle.goalFor('PHU'+'_VAN'), 305);
+  assert.equal(toggle.goalFor('LINH'+'_LUNG'), 307);
+  assert.equal(toggle.goalFor('PHU'+'_VAN'), 307);
   assert.deepEqual(toggle.status('THIEN'+'_QUAN'), { enabled: true, off: false, goal: 306, min: 300, max: 310 });
-  assert.deepEqual(toggle.status('LINH'+'_LUNG'), { enabled: true, off: false, goal: 305, min: 300, max: 310 });
+  assert.deepEqual(toggle.status('LINH'+'_LUNG'), { enabled: true, off: false, goal: 307, min: 300, max: 310 });
   // Opt into the temporary melee band, then restore the default far ring.
   assert.deepEqual(toggle.configure({ enabled: false }), { enabled: false, off: true, goal: 240, min: 220, max: 260 });
   assert.equal(toggle.goalFor('THIEN'+'_QUAN'), 240, 'melee opt-in overrides the TQ goal');
-  assert.deepEqual(toggle.configure({ enabled: true }), { enabled: true, off: false, goal: 305, min: 300, max: 310 });
+  assert.deepEqual(toggle.configure({ enabled: true }), { enabled: true, off: false, goal: 307, min: 300, max: 310 });
   assert.equal(toggle.goalFor('THIEN'+'_QUAN'), 306, 'TQ goal returns after restore');
+  assert.equal(toggle.goalFor('LINH'+'_LUNG'), 307, 'LL goal returns after restore');
   assert.throws(() => toggle.configure({ enabled: 'yes' }), /boolean/);
 });
 
@@ -96,7 +97,7 @@ test('move attack uses the melee band when standoff is off and restores the ring
   policy.start();
   policy.configure({ stillScopes: [], resetSpots: true });
   policy.owner(true, 100);
-  assert.equal(policy.status().goal, 240, 'far scope leases the melee goal, not 305');
+  assert.equal(policy.status().goal, 240, 'far scope leases the melee goal, not 307');
   assert.equal(policy.status().farScope, 'LINH_LUNG');
   assert.equal(policy.status().farStandoffEnabled, false);
   assert.equal(policy.status().farRingMin, 220);
@@ -110,7 +111,7 @@ test('move attack uses the melee band when standoff is off and restores the ring
 
   w.__KVPV_FAR_STANDOFF_OFF = false;
   policy.owner(true, 100);
-  assert.equal(policy.status().goal, 305);
+  assert.equal(policy.status().goal, 307);
   assert.equal(policy.status().farRingMin, 300);
   assert.equal(policy.status().farStandoffEnabled, true);
 });
@@ -135,7 +136,7 @@ test('range evidence switches the far-ring cast band with the same toggle', () =
   const restored = w.KVPV_COMBO_POLICY.status().farRing;
   assert.deepEqual(
     { goal: restored.goal, min: restored.min, max: restored.max },
-    { goal: 305, min: 300, max: 310 }
+    { goal: 307, min: 300, max: 310 }
   );
 });
 
@@ -190,6 +191,34 @@ test('Thiên Quan cast gate uses a fixed band so exact 306 does not freeze skill
   assert.match(range, /if\(tqStandStill\(\)\)\{[\s\S]{0,300}return goal!==null&&tqCastBand\(d,goal\);/);
   assert.match(range, /const castBand=goal!==null&&tqCastBand\(d,goal\);/);
   assert.doesNotMatch(range, /TQ_STAND_TOLERANCE/);
+});
+
+test('Linh Lung / Phù Văn 307 is exact for waypoints, with a separate cast band', () => {
+  for (const kind of ['LINH'+'_LUNG', 'PHU'+'_VAN']) {
+    const w = minimalWindow();
+    w.KVPV_FAR_SCOPE = { status: () => ({ kind, inside: true }) };
+    setWindow(w);
+    Object.defineProperty(globalThis, 'KVPV_FAR_SCOPE', {
+      configurable: true, writable: true, value: w.KVPV_FAR_SCOPE
+    });
+    Object.defineProperty(globalThis, 'KVPV_COMBAT_METRICS', {
+      configurable: true, writable: true, value: w.KVPV_COMBAT_METRICS
+    });
+    initializeRange();
+    const far = w.KVPV_COMBO_POLICY.status().farRing;
+    assert.equal(far.goal, 307, kind + ' stands off at 307');
+    assert.equal(far.tqGoalExact, true);
+    assert.equal(w.KVPV_TH300.atTqGoal(307, 307), true, kind + ' waypoint is exactly 307');
+    assert.equal(w.KVPV_TH300.atTqGoal(306, 307), false, '306 belongs to Thiên Quan only');
+    assert.equal(w.KVPV_TH300.atTqGoal(308, 307), false);
+    assert.equal(w.KVPV_TH300.atTqCast(302, 307), true);
+    assert.equal(w.KVPV_TH300.atTqCast(307, 307), true);
+    assert.equal(w.KVPV_TH300.atTqCast(310, 307), true);
+    assert.equal(w.KVPV_TH300.atTqCast(300, 307), false);
+    assert.equal(w.KVPV_TH300.atTqCast(311, 307), false);
+  }
+  const range = read('esm/modules/08-range-evidence.mjs');
+  assert.match(range, /FAR_RING_SCOPES\.includes\(__getKVPV4\(\)\?\.status\?\.\(\)\?\.kind\)&&W\.KVPV_MOVE_ATTACK\?\.standStill\?\.\(\)===true/);
 });
 
 test('auto Thiên Quan configures 306 (TQ) / 240 (melee) standoff goal', () => {

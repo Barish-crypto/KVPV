@@ -11,7 +11,7 @@ import {
 
 const engine = () => readFileSync(new URL('../esm/modules/04-engine.mjs', import.meta.url), 'utf8');
 const MELEE = { off: true, goal: 240, min: 220, max: 260 };
-const RING = { off: false, goal: 305, min: 300, max: 310 };
+const RING = { off: false, goal: 307, min: 300, max: 310 };
 
 test('cast detection learns the cast->impact delay from matched 1012 markers', () => {
   const casts = [{ at: 1000, skillId: 9005 }, { at: 5000, skillId: 9005 }, { at: 9000, skillId: 9005 }];
@@ -83,7 +83,7 @@ test('dodge is decided before impact and a cooldown blocks the immediate second 
   assert.equal(blocked.cooldownLeftMs, BOSS_DODGE_DEFAULTS.cooldownMs);
 });
 
-test('dodge waypoint stays in the melee band and never returns to the 305 standoff', () => {
+test('dodge waypoint stays in the melee band and never returns to the standing ring', () => {
   const melee = bossDodgeWaypoint({ x: 0, y: 0 }, { x: 240, y: 0 }, {
     farStandoffOff: true, farStandoff: MELEE, radial: 95, side: 120
   });
@@ -118,7 +118,7 @@ test('runtime wires cast hook, impact stream, band geometry, lease handoff and o
   assert.match(src, /KVPV_BOSS_DODGE\?\.tick\?\.\(c,t\)/, 'cast hook is refreshed on each combat tick');
   assert.match(src, /KVPV_MOVE_ATTACK\?\.owner\?\.\(false\)/, 'dodge releases the range lease');
   assert.match(src, /KVPV_MOVE_ATTACK\?\.owner\?\.\(true,bdScope\(\)\.goal\)/, 'dodge restores the live goal');
-  assert.match(src, /KVPV_FAR_STANDOFF\?\.goalFor\?\.\(kind\)/, 'bdScope resolves the scope-aware goal (TQ 306 / 305 others)');
+  assert.match(src, /KVPV_FAR_STANDOFF\?\.goalFor\?\.\(kind\)/, 'bdScope resolves the scope-aware goal (TQ 306 / 307 others)');
   assert.match(src, /_begin:bdBegin,_finish:bdFinish/);
   assert.match(src, /stop\(\)\{BDCFG\.enabled=false;BDS\.enabled=false/);
   assert.match(src, /farOk=farScope\?\.inside===true&&\['THIEN_QUAN','LINH_LUNG','PHU_VAN'\]/,

@@ -325,16 +325,17 @@ test('far-ring bosses are never approached closer than the standoff', () => {
 
   // A controller tries to lease a close distance: the far ring must win.
   policy.owner(true, 100);
-  assert.equal(policy.status().goal, 305, 'far ring overrides a smaller lease radius');
+  assert.equal(policy.status().goal, 307, 'far ring overrides a smaller lease radius');
   assert.equal(policy.status().farScope, 'LINH_LUNG');
 
   policy.sync();
   assert.equal(policy.status().reason, 'far_scope_backoff');
   const point = policy.status().lastPoint;
-  assert.ok(Math.abs(Math.hypot(point.x - 200, point.y) - 305) < 0.01, 'back-off waypoint sits on the far ring');
+  assert.ok(Math.abs(Math.hypot(point.x - 200, point.y) - 307) < 0.01, 'back-off waypoint sits on the far ring');
   assert.equal(policy.allow(295), false, 'positions below the 300 band are never allowed');
   assert.equal(policy.allow(300), true);
   assert.equal(policy.allow(305), true);
+  assert.equal(policy.allow(307), true);
 
   // Leaving the scope restores normal behaviour.
   w.KVPV_FAR_SCOPE = { status: () => ({ kind: 'OUTSIDE' }) };
@@ -348,13 +349,13 @@ test('far-ring bosses are never approached closer than the standoff', () => {
   assert.match(read('esm/modules/00-skill-pacing.mjs'), /let stillScopes=\[\.\.\.FAR_RING_SCOPES\]/);
   assert.match(source, /if\(farRingBoss\(\)\)return farRingGoal\(\)/);
   assert.match(source, /Math\.min\(Math\.max\(farGoalForCurrent\(\),lo\),hi\)/);
-  assert.match(source, /const FAR_RING_GOAL=305,FAR_RING_MIN=300,FAR_RING_MAX=310/);
-  assert.match(read('esm/modules/00-skill-pacing.mjs'), /const FAR_RING_GOAL=305;\s*const FAR_RING_MIN=300;\s*const FAR_RING_MAX=310/);
+  assert.match(source, /const FAR_RING_GOAL=307,FAR_RING_MIN=300,FAR_RING_MAX=310/);
+  assert.match(read('esm/modules/00-skill-pacing.mjs'), /const FAR_RING_GOAL=307;\s*const FAR_RING_MIN=300;\s*const FAR_RING_MAX=310/);
   assert.match(read('esm/modules/09-range-keeper310.mjs'), /'THIEN'\+'_QUAN','LINH'\+'_LUNG','PHU'\+'_VAN'\]\.includes\(scope\?\.kind\)\)return Number\(W\.KVPV_FAR_STANDOFF\?\.goalFor/);
 });
 
-test('Thiên Quan back off is 306 while Linh Lung / Phù Văn stay 305', () => {
-  for (const [kind, goal] of [['THIEN_QUAN', 306], ['LINH_LUNG', 305], ['PHU_VAN', 305]]) {
+test('Thiên Quan back off is 306 while Linh Lung / Phù Văn use 307', () => {
+  for (const [kind, goal] of [['THIEN_QUAN', 306], ['LINH_LUNG', 307], ['PHU_VAN', 307]]) {
     const { w } = installGlobals();
     addBossFixture(w, 200); // dragged inside the cast band
     w.KVPV_FAR_SCOPE = { status: () => ({ kind }) };
@@ -373,7 +374,7 @@ test('Thiên Quan back off is 306 while Linh Lung / Phù Văn stay 305', () => {
     assert.equal(policy.allow(295), false, 'never steps inside the 300 band');
     assert.equal(policy.allow(300), true);
     assert.equal(policy.allow(goal), true);
-    assert.equal(policy.allow(306), true, goal + ' ring always allows 306');
+    assert.equal(policy.allow(306), true, '306 stays inside the cast band when still scopes are opted out');
   }
 });
 
@@ -520,18 +521,19 @@ test('far-ring entry drives to the boss rear before dodge pressure exists', () =
 test('Linh Lung and Phù Văn skip the rear walk and deploy on the first scan', () => {
   for (const kind of ['LINH_LUNG', 'PHU_VAN']) {
     const { w } = installGlobals();
-    const f = addBossFixture(w, 305);
+    const f = addBossFixture(w, 307);
     w.KVPV_FAR_SCOPE = { status: () => ({ kind }) };
     initialize();
     const policy = w.KVPV_MOVE_ATTACK;
     policy.configure({ resetSpots: true, farArcOnEntry: { enabled: true, ms: 6000, yieldOnReach: true } });
+    policy.owner(true, 307);
     policy.sync();
     assert.equal(f.moves.length, 0, kind + ' must not spend the 30s window walking');
     assert.equal(policy.status().farArcOnEntry.enabledForScope, false);
     assert.equal(policy.status().smartForScope, false, kind + ' must not run smart spot scanning');
     assert.equal(policy.status().spots.enabledForScope, false);
     assert.equal(policy.status().farArcOnEntry.active, false);
-    assert.equal(policy.status().owner, false, kind + ' must leave movement to the range keeper');
+    assert.equal(policy.status().owner, true, kind + ' follows the range keeper lease at 307');
     assert.equal(policy.status().reason, 'standing_still');
   }
 });
@@ -570,7 +572,7 @@ test('Thiên Quan only radial-recovers to the 310 ring, never orbits', () => {
   assert.equal(f.moves.length, 0, 'ring recovery still does not orbit or back-arc');
 
   const range = read('esm/modules/08-range-evidence.mjs');
-  assert.match(range, /kind===STAGE_KIND&&W\.KVPV_MOVE_ATTACK\?\.standStill\?\.\(\)===true/);
+  assert.match(range, /FAR_RING_SCOPES\.includes\(__getKVPV4\(\)\?\.status\?\.\(\)\?\.kind\)&&W\.KVPV_MOVE_ATTACK\?\.standStill\?\.\(\)===true/);
   assert.match(range, /if\(tqStandStill\(\)\)\{[\s\S]{0,310}const castBand=/);
   assert.match(range, /if\(tqStandStill\(\)\)\{[\s\S]{0,200}return goal!==null&&tqCastBand\(d,goal\)/);
   assert.match(range, /const CFG=\{min:300,max:310/);
@@ -597,16 +599,15 @@ test('Thiên Quan only radial-recovers to the 310 ring, never orbits', () => {
   assert.match(range, /ST\.lastReason='ring_recovery_to_goal'/);
   assert.match(range, /if\(tqStandStill\(\)\)return false;/);
   const keeper = read('esm/modules/09-range-keeper310.mjs');
-  assert.match(keeper, /scope\?\.kind==='THIEN'\+'_QUAN'&&W\.KVPV_MOVE_ATTACK\?\.standStill\?\.\(\)===true/);
+  assert.match(keeper, /function farStandStill\(scope\)\{\s*return \['THIEN'\+'_QUAN','LINH'\+'_LUNG','PHU'\+'_VAN'\]\.includes\(scope\?\.kind\)&&\s*W\.KVPV_MOVE_ATTACK\?\.standStill\?\.\(\)===true;\s*\}/);
   assert.match(keeper, /W\.KVPV_MOVE_ATTACK\?\.ringRecovery\?\.\(\)!==true/);
   assert.match(read('esm/modules/84-basic310-universal.mjs'), /W\.KVPV_MOVE_ATTACK\?\.standStill\?\.\(\)===true&&W\.KVPV_MOVE_ATTACK\?\.ringRecovery\?\.\(\)!==true\)\{S\.reason='stand_still_scope';return;\}/);
-  assert.match(read('esm/modules/09-modes.mjs'), /tianQuanStandStill&&W\.KVPV_MOVE_ATTACK\?\.ringRecovery\?\.\(\)!==true/);
+  assert.match(read('esm/modules/09-modes.mjs'), /farStandStill&&W\.KVPV_MOVE_ATTACK\?\.ringRecovery\?\.\(\)!==true/);
 });
 
-test('all three far-ring bosses stand still on the 305/306 ring and back off if dragged close', () => {
+test('all three far-ring bosses stand still on their exact fixed goal and never orbit', () => {
   for (const kind of ['THIEN_QUAN', 'LINH_LUNG', 'PHU_VAN']) {
-    const exact = kind === 'THIEN_QUAN';
-    const expectedGoal = exact ? 306 : 305;
+    const expectedGoal = kind === 'THIEN_QUAN' ? 306 : 307;
     const { w } = installGlobals();
     const f = addBossFixture(w, expectedGoal);
     w.KVPV_FAR_SCOPE = { status: () => ({ kind }) };
@@ -622,14 +623,11 @@ test('all three far-ring bosses stand still on the 305/306 ring and back off if 
     assert.equal(status.spots.farRingArc, true);
     assert.equal(status.goal, expectedGoal);
     assert.equal(policy.allow(295), false, 'must never step inside the 300 band');
-    assert.equal(policy.allow(300), !exact, 'Thiên Quan accepts only 306');
-    assert.equal(policy.allow(305), !exact, 'Thiên Quan never accepts 305');
-    assert.equal(policy.allow(306), true);
-    for (const move of f.moves) {
-      const radius = Math.hypot(move.x - expectedGoal, move.y);
-      assert.ok(radius > 299 && radius < 311, `far-ring waypoint ${radius} left the 300..310 band at ${kind}`);
-      assert.ok(move.x <= 306, `far-ring waypoint crossed the Boss front at ${kind}`);
-    }
+    assert.equal(policy.allow(300), false, 'only the fixed goal is accepted');
+    assert.equal(policy.allow(305), false, 'standing still rejects the old ring');
+    assert.equal(policy.allow(306), expectedGoal === 306, '306 belongs to Thiên Quan only');
+    assert.equal(policy.allow(expectedGoal), true);
+    assert.equal(f.moves.length, 0, 'a fixed standoff never issues its own waypoint');
     policy.configure({ smart: { fineFarRing: false }, resetSpots: true });
     const frozen = policy.status();
     assert.equal(frozen.spots.fineFarRing, false);
@@ -637,9 +635,8 @@ test('all three far-ring bosses stand still on the 305/306 ring and back off if 
     assert.ok(frozen.skips.still_scope >= 1);
   }
 
-  // A still scope that is dragged inside the cast band must back off to 305.
-  // Otherwise the range keeper yields to the orbit and the actor freezes
-  // outside the cast band forever.
+  // A too-close still scope leaves the one radial recovery waypoint to the
+  // range controller; the orbit must not add a second movement sender.
   {
     const { w } = installGlobals();
     const f = addBossFixture(w, 200);
@@ -650,10 +647,9 @@ test('all three far-ring bosses stand still on the 305/306 ring and back off if 
     policy.owner(true, 100);
     policy.sync();
     const status = policy.status();
-    assert.equal(status.reason, 'far_scope_backoff');
-    assert.ok(f.moves.length >= 1, 'a too-close still scope issues a back-off waypoint');
-    const last = f.moves[f.moves.length - 1];
-    assert.ok(Math.abs(Math.hypot(last.x - 200, last.y) - 305) < 0.01);
+    assert.equal(status.goal, 307);
+    assert.equal(status.reason, 'waiting_ring_recovery');
+    assert.equal(f.moves.length, 0, 'range-owned recovery must not be duplicated by the orbit');
   }
 
   // Re-enabling the orbit keeps the far ring but never walks a 45-degree

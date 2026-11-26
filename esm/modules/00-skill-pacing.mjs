@@ -135,10 +135,10 @@ const MA_SELF_LEASE_BAND=40;
 const MA_PVP_KEYS=Object.freeze(['KVPV_PVP_LUOFENG','KVPV_TULA_PVP','KVPV_TIENMA_PVP','KVPV_TRANH_BA_TU_PHUONG']);
 // stand nearer than the far ring, no matter which controller holds the lease or
 // what the spatial map would prefer.
-// Far-ring standoff: 300..310 band on all three tower scopes. Thiên Quan
-// stands at 306, Linh Lung / Phù Văn keep 305. Map-ordinary 310 movement is
-// untouched; only these scopes use this band.
-const FAR_RING_GOAL=305;
+// Far-ring cast band: 300..310 on all three tower scopes. Thiên Quan stands
+// at a fixed 306, Linh Lung / Phù Văn at a fixed 307. Map-ordinary 310 movement
+// is untouched; only these scopes use this band.
+const FAR_RING_GOAL=307;
 const FAR_RING_MIN=300;
 const FAR_RING_MAX=310;
 const FAR_STANDOFF_TQ_GOAL=306;
@@ -148,8 +148,9 @@ const FAR_RING_SLACK=3;
 const FAR_MELEE_GOAL=240;
 const FAR_MELEE_MIN=220;
 const FAR_MELEE_MAX=260;
-// Thiên Quan has one fixed standoff point: 306, never 305/307. The epsilon
-// only absorbs Math.hypot float noise; it is NOT a range tolerance.
+// Every far-ring scope has one fixed standoff point: 306 on Thiên Quan, 307
+// on Linh Lung / Phù Văn. The epsilon only absorbs Math.hypot float noise; it
+// is NOT a range tolerance and never accepts the neighbouring integer.
 const TQ_GOAL_EPSILON=0.001;
 function tqAtGoal(distance,goal=306){
   return Number.isFinite(distance)&&Number.isFinite(goal)&&Math.abs(distance-goal)<=TQ_GOAL_EPSILON;
@@ -165,8 +166,8 @@ function tqAtGoal(distance,goal=306){
 // These scopes keep the far-ring standoff, they only drop the orbit.
 function farStandoffOff(){return window.__KVPV_FAR_STANDOFF_OFF===true;}
 // Single scope-aware goal source is KVPV_FAR_STANDOFF.goalFor (00-far-scope).
-// The local fallback keeps Thiên Quan at 306 when pacing runs standalone,
-// before the far-scope module has installed the shared API.
+// The local fallback keeps Thiên Quan at 306 and Linh Lung / Phù Văn at 307
+// when pacing runs standalone, before the shared API is installed.
 function farGoal(far){
   if(farStandoffOff())return FAR_MELEE_GOAL;
   const api=window.KVPV_FAR_STANDOFF;
@@ -186,10 +187,11 @@ function maStillScope(){
   const kind=String(window.KVPV_FAR_SCOPE?.status?.()?.kind??'');
   return stillScopes.includes(kind)?kind:'';
 }
-// Thiên Quan is the deliberately immobile scope: no orbit, no back-arc sweep
-// and no back-off waypoint. The range controller may issue one bounded radial
-// move back to the 310 ring; once on the ring nothing walks.
-function maStandStillScope(){return ma.tqStandStill===true&&maStillScope()==='THIEN'+'_QUAN';}
+// All three far-ring scopes are deliberately immobile now: no orbit, no
+// back-arc sweep and no duplicate back-off waypoint. The range controller may
+// issue one bounded radial move back to the fixed goal; once there nothing
+// walks. Thiên Quan stays at 306, Linh Lung / Phù Văn at 307.
+function maStandStillScope(){return ma.tqStandStill===true&&maStillScope()!=='';}
 function maOwned(){return orbit.owner===true&&Date.now()-orbit.ownerAt<=MA_LEASE_MS;}
 function maOwner(ok,goal){
   orbit.owner=ok!==false;
@@ -206,8 +208,9 @@ function maOwner(ok,goal){
 function maAllow(distance,goal=ma.goal){
   if(!ma.enabled||!maOwned())return false;
   const d=Number(distance),g=Number(goal),tol=Number(ma.tolerance);
-  // A standing Thiên Quan lease accepts only the fixed 306 point. Other
-  // scopes keep the normal move-attack tolerance band.
+  // A standing far-ring lease accepts only its fixed point: 306 on Thiên
+  // Quan, 307 on Linh Lung / Phù Văn. Only the melee opt-in restores the
+  // normal move-attack tolerance band.
   if(maStandStillScope())return tqAtGoal(d,g);
   if(!(Number.isFinite(d)&&Number.isFinite(g)&&d>0&&Math.abs(d-g)<=tol))return false;
   if(maFarScope()&&d<farMin()-FAR_RING_SLACK)return false;
@@ -463,9 +466,9 @@ function orbitTickUnsafe(){
   const far=maFarScope();
   orbit.farScope=far;
   if(maStandStillScope()){
-    spots.holding=false;orbit.stillScope='THIEN_QUAN';
+    spots.holding=false;orbit.stillScope=maStillScope();
     if(maRingRecovery())return maSkip('still_scope','ring_recovery');
-    // Off-ring is the range controller's job: never stop its bounded waypoint
+    // Off-goal is the range controller's job: never stop its bounded waypoint
     // and never substitute an orbit or back-arc for it.
     if(!tqAtGoal(distance,ma.goal))
       return maSkip('still_scope','waiting_ring_recovery');
@@ -495,8 +498,8 @@ function orbitTickUnsafe(){
   }
   // Far-ring scopes used to freeze completely: a 45-degree sector jump dips
   // to 286 and ping-pongs with the back-off. With fine 18-degree sectors the
-  // chord stays at 306+, so we can sample positions for accuracy without ever
-  // leaving the 302..310 band. Set smart.fineFarRing=false to freeze again.
+  // chord stays above the inner band, so sampling never leaves 300..310. Set
+  // smart.fineFarRing=false to freeze again.
   const still=maStillScope();
   orbit.stillScope=still;
   const fine=!!far&&smartScanEnabled()&&smart.fineFarRing===true;

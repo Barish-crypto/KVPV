@@ -757,17 +757,17 @@ export function initialize(){
   // again (idempotent); tqFive.active() still gates the five-basics profile to
   // the three tower scopes, so other maps keep their native range/owner gates.
   const CFG={min:300,max:310,goal:302,tolerance:5,scanMs:1,basicOnly:false,basicAnimationSpeed:99,tqBasicVisualSpeed:1,tqTuyetHocVisualSpeed:99,clientPaceMs:null,afterTHWaitMs:0,moveWaitMs:150,castTtlMs:3500,minCastConfirmations:2,paceMs:75,tqThPaceMs:1};
-  // All three far-ring scopes live in the 300..310 band. Linh Lung / Phù Văn
-  // use 305; Thiên Quan uses exactly 306 with no 305/307 tolerance.
-  const FAR_RING_GOAL=305,FAR_RING_MIN=300,FAR_RING_MAX=310;
+  // All three far-ring scopes live in the 300..310 cast band. Thiên Quan uses
+  // a fixed 306; Linh Lung / Phù Văn use a fixed 307 with no extra tolerance.
+  const FAR_RING_GOAL=307,FAR_RING_MIN=300,FAR_RING_MAX=310;
   const FAR_MELEE_GOAL=240,FAR_MELEE_MIN=220,FAR_MELEE_MAX=260;
-  // Thiên Quan stands at 306 only. The epsilon absorbs Math.hypot float noise;
-  // it is not a 300..310 tolerance and never accepts 305 or 307.
+  // The waypoint epsilon absorbs Math.hypot float noise; it is not a 300..310
+  // tolerance and never accepts the neighbouring integer.
   const TQ_GOAL_EPSILON=0.001;
   function tqAtGoal(d,goal=306){
     return Number.isFinite(d)&&Number.isFinite(goal)&&Math.abs(d-goal)<=TQ_GOAL_EPSILON;
   }
-  // The standoff waypoint stays fixed at 306. The client never reports an
+  // The standoff waypoint stays fixed at 306/307. The client never reports an
   // exact floating-point distance, so casting must use its own fixed band;
   // otherwise castReady() stays false while radial recovery keeps walking and
   // the actor looks frozen. No SCAN +1 / STRICT +0.2 extras here.
@@ -776,7 +776,7 @@ export function initialize(){
     return outside(d)&&Number.isFinite(goal)&&Math.abs(d-goal)<=TQ_CAST_BAND;
   }
   // Temporary melee/dodge trial. Every far-ring gate reads this one flag so a
-  // console toggle cannot leave one controller on the old 305 ring.
+  // console toggle cannot leave one controller on the standing ring.
   function farStandoffOff(){return W.__KVPV_FAR_STANDOFF_OFF===true;}
   function farRingMin(){return farStandoffOff()?FAR_MELEE_MIN:FAR_RING_MIN;}
   function farRingMax(){return farStandoffOff()?FAR_MELEE_MAX:FAR_RING_MAX;}
@@ -788,11 +788,13 @@ export function initialize(){
   const effectiveScanMs=()=>Math.max(Number(CFG.scanMs)||1,askGap());
   function restartScanTimer(){const ms=effectiveScanMs();if(ST.timer!==null){(__getKVPV20()?.timers?.clearInterval??W.clearInterval)(ST.timer);}ST.scheduledScanMs=ms;const schedule=__getKVPV20()?.timers?.setInterval??W.setInterval;ST.timer=typeof schedule==='function'?schedule(tick,ms):null;return ms;}
   const STAGE_KIND='THIEN'+'_QUAN',TOWER_KIND='LINH'+'_LUNG',RUNE_KIND='PHU'+'_VAN';
-  const tqStandStill=__captureESMFunction((()=>__getKVPV4()?.status?.()?.kind===STAGE_KIND&&W.KVPV_MOVE_ATTACK?.standStill?.()===true),"tqStandStill");
+  const FAR_RING_SCOPES=Object.freeze(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
+  // All three far-ring scopes now use the fixed-waypoint/cast-band split that
+  // Thiên Quan introduced, so standing still also applies to Linh Lung / Phù Văn.
+  const tqStandStill=__captureESMFunction((()=>FAR_RING_SCOPES.includes(__getKVPV4()?.status?.()?.kind)&&W.KVPV_MOVE_ATTACK?.standStill?.()===true),"tqStandStill");
   const tqDistanceOnly=__captureESMFunction((__esmLocal35=(()=>__getKVPV16()?.enabled===true&&__getKVPV4()?.status?.()?.kind===STAGE_KIND)),"tqDistanceOnly");
   const tqConfiguredGoal=__captureESMFunction((__esmLocal36=(()=>{const p=__getKVPV16(),d=Number(p?.distance);return p?.enabled===false&&__getKVPV4()?.status?.()?.kind===STAGE_KIND&&Number.isFinite(d)&&d>280&&d<=600?d:null;})),"tqConfiguredGoal");
   const stageOcc=__captureESMFunction((__esmLocal37=(()=>{const k=String(__getKVPV4()?.status?.()?.kind??'');if(k===TOWER_KIND||k===RUNE_KIND||k==='TRU_TIEN'){const t=role().c?.target;return __callKVPV1(t)?Number(prop(t,'occ')):null;}try{const lv=Number(W._Ba?._Co?._Mo?.ins?.curLv),c=W._ft?._h$?.ins?.getCfgByLv?.(lv);const n=c?Number(W._ft._h$.ins.occ(c,lv)):NaN;return Number.isSafeInteger(n)&&n>0?n:null;}catch(_){return null;}})),"stageOcc");
-  const FAR_RING_SCOPES=Object.freeze(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
   let statusReentrant=false;
 
   const scopedCombat=__captureESMFunction((__esmLocal34=(()=>__getKVPV3()?.scopeProfile?.(__getKVPV4()?.status?.()?.kind)??null)),"scopedCombat");
@@ -802,10 +804,10 @@ export function initialize(){
   // applied to the cast distance itself (not just to the walk target) so
   // atPosition()/castReady() keep agreeing with where the orbit stands.
   const farRingBoss=__captureESMFunction((__esmLocal396=(()=>FAR_RING_SCOPES.includes(String(__getKVPV4()?.status?.()?.kind??'')))),"farRingBoss");
-  // Scope-aware goal from the shared helper: 306 on Thiên Quan, 305 elsewhere.
+  // Scope-aware goal from the shared helper: 306 on Thiên Quan, 307 elsewhere.
   function farGoalForCurrent(){
     const kind=String(__getKVPV4()?.status?.()?.kind??'');
-    // Shared goal source first; standalone fallback keeps Thiên Quan at 306.
+    // Shared goal source first; standalone fallback keeps 306 / 307 exact.
     return Number(W.KVPV_FAR_STANDOFF?.goalFor?.(kind)??(kind==='THIEN'+'_QUAN'?306:FAR_RING_GOAL));
   }
   const farRingGoal=__captureESMFunction((__esmLocal397=(()=>{
@@ -3361,14 +3363,14 @@ __esmLocal266=bind;
         const goal=targetDistance();
         const castBand=goal!==null&&tqCastBand(d,goal);
         if(castBand){
-          // On the ring: stop all paths and cast from the fixed 310 spot.
+          // On the ring: stop all paths and cast from the fixed standoff spot.
           if(ST.positioning&&ST.moveGoal){ST.ownMove=true;try{r.m.stop?.();}finally{ST.ownMove=false;}}
           ST.positioning=false;ST.moveGoal=null;ST.positionSample=null;ST.positionRetries=0;
           ST.positionOffset=0;ST.positionCommands=0;ST.positionPause=null;ST.lastReason='standing_still';
           return;
         }
-        // Off the exact goal: one bounded radial waypoint back to 306 on
-        // Thiên Quan. No orbit, no back arc, no angular recovery, no second sender.
+        // Off the exact goal: one bounded radial waypoint back to 306/307.
+        // No orbit, no back arc, no angular recovery, no second sender.
         W.KVPV_MOVE_ATTACK?.beginRingRecovery?.();
         ST.positionPause=null;ST.positionRetries=0;ST.positionOffset=0;
         if(!a||!b){ST.lastReason='unknown_position';return;}
