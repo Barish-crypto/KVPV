@@ -455,6 +455,13 @@ __esmLocal10=watchMap;
   // RPC, cooldown, range or server state. Never steal a valid Boss target.
   function reacquireFarTarget(scope,target,reason){
     if(!scope||scope.inside!==true||!FAR_RING_KINDS.includes(String(scope.kind??'')))return false;
+    // Never disturb a live monster target whose class/occ is merely not yet
+    // recognized by the scope gate. Only a missing, dead, invalid or non-monster
+    // target needs native re-selection; the old TH300 wait stays intact otherwise.
+    const type=Number(target?.property?.get?.('type')),hp=target?.property?.get?.('hp');
+    const hasLiveMonster=!!target&&target.isValid!==false&&type===1&&
+      (!Array.isArray(hp)||Number(hp[0])>0);
+    if(hasLiveMonster)return false;
     if(__callKVPV1(target))return false;
     const now=Date.now();
     if(now-lastFarTargetSearchAt<1000)return false;

@@ -6,9 +6,9 @@ import path from 'node:path';
 const root = path.resolve(import.meta.dirname, '..');
 const read = rel => fs.readFileSync(path.join(root, rel), 'utf8');
 
-test('automatic event holds defer inside all three far rings', () => {
+test('automatic event holds defer inside Linh Lung and Phù Văn', () => {
   const source = read('esm/modules/62-event-priority.mjs');
-  assert.match(source, /const BOSS_DEFER_KINDS=Object\.freeze\(\['THIEN'\+'_QUAN','LINH'\+'_LUNG','PHU'\+'_VAN','TRU'\+'_TIEN','EXPEDITION'\]\)/);
+  assert.match(source, /const BOSS_DEFER_KINDS=Object\.freeze\(\['LINH'\+'_LUNG','PHU'\+'_VAN','TRU'\+'_TIEN','EXPEDITION'\]\)/);
   assert.match(source, /if\(reservation&&reservation\.requiresManualEntry!==true&&deferInBossScope\(\)\)/);
   assert.match(source, /if\(deferInBossScope\(\)&&event\?\.requiresManualEntry!==true\)/);
   const pacing = read('esm/modules/00-skill-pacing.mjs');

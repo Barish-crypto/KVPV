@@ -150,11 +150,9 @@ function siegeState(){
 }
 // Boss maps with no verified event exit must keep farming. A timed reservation
 // cannot be entered from here, so yielding combat would only freeze the actor.
-// Thiên Quan used to be the exception: it has a native exit, but the exit stops
-// KVPV_MODE and clears its map watcher, so an automatic reservation left the
-// fixed-306 caster OFF after the event window closed. Defer it like the towers;
-// manual-only events still keep their explicit reservation/yield path.
-const BOSS_DEFER_KINDS=Object.freeze(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN','TRU'+'_TIEN','EXPEDITION']);
+// Thiên Quan keeps its original event-yield path: deferring it suppressed the
+// hold seen by 11-auto-tianquan and let stage-auto press during an event.
+const BOSS_DEFER_KINDS=Object.freeze(['LINH'+'_LUNG','PHU'+'_VAN','TRU'+'_TIEN','EXPEDITION']);
 function deferInBossScope(){
  const scope=__getKVPV4()?.status?.();
  return scope?.inside===true&&BOSS_DEFER_KINDS.includes(scope.kind);

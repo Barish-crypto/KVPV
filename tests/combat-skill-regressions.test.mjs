@@ -961,11 +961,11 @@ test('all three far rings re-acquire a lost native boss target instead of idling
     for (const kind of ['THIEN' + '_QUAN', 'LINH' + '_LUNG', 'PHU' + '_VAN']) {
       for (const key of keys) Object.defineProperty(globalThis, key, { configurable: true, writable: true, value: null });
       const searches = [];
-      let eligibleTarget = false;
+      let eligibleTarget = false,targetType = 4;
       const target = {
         property: {
           get(key) {
-            if (key === 'type') return 1;
+            if (key === 'type') return targetType;
             if (key === 'hp') return [1000, 1000];
             if (key === 'id') return 'boss1';
             if (key === 'occ') return 100;
@@ -1027,6 +1027,7 @@ test('all three far rings re-acquire a lost native boss target instead of idling
       assert.equal(mode.status(false).farTargetSearches, 1, kind + ' must expose the recovery count');
       mode.syncMap();
       assert.equal(searches.length, 1, kind + ' recovery stays bounded to once per second');
+      targetType = 1;
       eligibleTarget = true;
       mode.syncMap();
       assert.equal(searches.length, 1, kind + ' must not steal a valid boss target');
@@ -1036,6 +1037,7 @@ test('all three far rings re-acquire a lost native boss target instead of idling
     assert.match(source, /reacquireFarTarget\(scope,target,'tower'\)/);
     assert.match(source, /reacquireFarTarget\(scope,target,'tian_quan'\)/);
     assert.match(source, /user\.selectTar\(1,-1\)/);
+    assert.match(source, /const hasLiveMonster=!!target&&target\.isValid!==false&&type===1/);
   } finally {
     for (const [key, descriptor] of previous) {
       if (descriptor) Object.defineProperty(globalThis, key, descriptor);
