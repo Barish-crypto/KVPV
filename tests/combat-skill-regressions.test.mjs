@@ -1365,6 +1365,8 @@ test('force-enabled modules arbitrate combat, movement and stage ownership', () 
 
   const engine = read('esm/modules/09-combat-engine.mjs');
   assert.match(engine, /claim\?\.\('09-combat-engine',60,'movement'\)/, 'engine movement must claim a lane');
+  assert.ok(engine.indexOf("'09-combat-engine',60,'movement'") < engine.indexOf("running===true){S.reason='yield_tower_owner'"),
+    'movement boost must stay active while TH300 owns casting');
   assert.match(engine, /if\(!movementOwner\|\|!canBoostMove\(moveRole\)\)restoreMove\(\)/, 'engine must restore a lost movement lane');
 
   const kiemKhieu = read('esm/modules/71-kiem-khieu-basic.mjs');
