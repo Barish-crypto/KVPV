@@ -11,7 +11,7 @@ Daily append-only.
 ## Combat
 - `ASK_GAP10`, TH/engine10ms, cadence12+TH=12 AND5000ms; PvP77/78/80/81. DPS3/ask cap75ms `round_robin|damage_first`; `08` memo variety.
 - Visual `1e9` default, `false`→99, skip attack anims. Burst auto-off/manual1500; never `thAllowed=burstActive||...`.
-- Boss server immortal31/32; don't fake; opt90 learned skills. Companion `farSupport:true` skips verified-target range; opt-out `configure({farSupport:false})`. `SKILL_PACKAGE` auto MaThan+transform `.28`.
+- Boss server immortal31/32; don't fake; opt90 learned skills. Companion `farSupport:true` skips verified-target range; opt-out `configure({farSupport:false})`. `SKILL_PACKAGE` auto MaThan+transform `.28`. Profile field `companionRole:'main'|'clone'` is explicit and wins over `profileSource`; clone keeps 97 modules but CLONE_SAFE 16/s, gap45, 2/poll.
 
 ## Movement/events
 - `serverMs=_Sa.svrTime` fallback>12h. Entry62 100ms, ACK real scene change, retry.8→5s soft120, only `event_window_closed` stops, timeout no `attempts++`.
