@@ -94,6 +94,7 @@ function profileValidationIssue(p){
 
  if(p?.roadCombatMode!==undefined&&!['native','basic8001'].includes(p.roadCombatMode))return 'invalid roadCombatMode';
  if(p?.towerBasicOnly!==undefined&&typeof p.towerBasicOnly!=='boolean')return 'invalid towerBasicOnly';
+ if(p?.companionRole!==undefined&&!['main','clone'].includes(p.companionRole))return 'invalid companionRole';
 
  if(!p||typeof p!=='object'||Array.isArray(p))return 'profile is not an object';
  if(!/^[a-f0-9]{32}$/.test(p.revision))return 'invalid revision';
@@ -113,7 +114,7 @@ function profileValidationIssue(p){
 
 function validateProfile(p){
  if(profileValidationIssue(p))return null;
- return {revision:p.revision,...(p.modules?{modules:{...p.modules}}:{}),...(p.redDots?{redDots:{groups:{...p.redDots.groups},ids:{...p.redDots.ids}}}:{}),...(p.comboPolicy?{comboPolicy:{...p.comboPolicy}}:{}),...(p.selfInvincibility?{selfInvincibility:{...p.selfInvincibility}}:{}),...Object.fromEntries(['distance','animationSpeed','stageAuto','dailyEnabled','roadCombatMode','towerBasicOnly','roadMinCastMs','combatProfiles'].filter(k=>p[k]!==undefined).map(k=>[k,p[k]]))};
+ return {revision:p.revision,...(p.modules?{modules:{...p.modules}}:{}),...(p.redDots?{redDots:{groups:{...p.redDots.groups},ids:{...p.redDots.ids}}}:{}),...(p.comboPolicy?{comboPolicy:{...p.comboPolicy}}:{}),...(p.selfInvincibility?{selfInvincibility:{...p.selfInvincibility}}:{}),...Object.fromEntries(['distance','animationSpeed','stageAuto','dailyEnabled','roadCombatMode','towerBasicOnly','roadMinCastMs','companionRole','combatProfiles'].filter(k=>p[k]!==undefined).map(k=>[k,p[k]]))};
 }
 
 function readControlDocument(root){
@@ -178,7 +179,7 @@ function writeModuleControls(root,actor,modules,redDots,comboPolicy,selfInvincib
   invalidateControlCache(root);
  }
  finally{try{fs.unlinkSync(temp);}catch(error){if(error.code!=='ENOENT')throw error;}}
- return {revision:profile.revision,modules:profile.modules,redDots:profile.redDots||null,comboPolicy:profile.comboPolicy||null,selfInvincibility:profile.selfInvincibility||null};
+ return {revision:profile.revision,modules:profile.modules,redDots:profile.redDots||null,comboPolicy:profile.comboPolicy||null,selfInvincibility:profile.selfInvincibility||null,companionRole:profile.companionRole||null};
 }
 
 module.exports={CONTROL_PROFILE_VERSION,profileValidationIssue,validateProfile,validRedDotControls,validComboPolicyControls,validSelfInvincibilityControls,readDesktopControls,writeModuleControls,readControlDocument,moduleSchema:schema};

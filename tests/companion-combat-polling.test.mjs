@@ -2173,6 +2173,55 @@ test('explicit clone id forces CLONE_SAFE; a non-matching id keeps the normal pa
   }
 });
 
+test('explicit desktop companionRole forces CLONE_SAFE for an own profile', () => {
+  const keys = ['window', 'KVPV_V1', 'KVPV_FAR_SCOPE', 'KVPV_COMPANION_COMBAT',
+    'KVPV_SKILL_PACKAGE', 'KVPV_DESKTOP_CONTROL'];
+  const previous = new Map(keys.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  const boot = role => {
+    const window = {
+      __KVPV_OWN_ACTOR_ID: '12345',
+      _Ba: { _rJ: { _O$: { ins: { actorId: '12345', isDead: false } } } },
+      _C: { _Ba: { instance: { getRole: () => null } } },
+      _d: { _Yct: {} },
+      _ft: { _po: { ins: { getCfgById: () => [] } } },
+      KVPV_DESKTOP_CONTROL: { status: () => ({ profileSource: 'own', companionRole: role }) },
+      setInterval: () => ({}),
+      clearInterval() {}
+    };
+    Object.defineProperties(globalThis, {
+      window: { configurable: true, writable: true, value: window },
+      KVPV_V1: { configurable: true, writable: true, value: { scopeProfile: () => ({}), timers: {
+        setInterval: window.setInterval.bind(window), clearInterval: window.clearInterval.bind(window)
+      } } },
+      KVPV_FAR_SCOPE: { configurable: true, writable: true, value: { status: () => ({ inside: false, kind: 'OUTSIDE' }) } },
+      KVPV_COMPANION_COMBAT: { configurable: true, writable: true, value: null },
+      KVPV_SKILL_PACKAGE: { configurable: true, writable: true, value: null },
+      KVPV_DESKTOP_CONTROL: { configurable: true, writable: true, value: window.KVPV_DESKTOP_CONTROL }
+    });
+    initialize();
+    const status = window.KVPV_SKILL_PACKAGE.status();
+    window.KVPV_COMPANION_COMBAT.stop();
+    return status;
+  };
+  try {
+    const clone = boot('clone');
+    assert.equal(clone.actorRole, 'clone');
+    assert.equal(clone.rate.maxPerSec, 16, 'own-profile clone still gets the safe budget');
+    assert.equal(clone.rate.minGapMs, 45);
+    assert.equal(clone.tempo.castsPerPoll, 2);
+
+    const main = boot('main');
+    assert.equal(main.actorRole, 'main');
+    assert.equal(main.rate.maxPerSec, 80);
+    assert.equal(main.rate.minGapMs, 0);
+  } finally {
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  }
+});
+
 test('skill package owns auto Ma Than and transform start/stop', () => {
   const keys = ['window', 'KVPV_V1', 'KVPV_FAR_SCOPE', 'KVPV_COMPANION_COMBAT', 'KVPV_SKILL_PACKAGE',
     'KVPV_TQ_MA_THAN', 'KVPV_TRANSFORM10'];

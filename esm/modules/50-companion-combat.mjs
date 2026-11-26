@@ -174,7 +174,12 @@ export function initialize(){
     // main/clone pair — two mirrored tabs would both downgrade to CLONE_SAFE.
     const inherited=source.includes('fallback')||source.includes('from_main');
     const explicitClone=!!cloneId&&cloneId===actor;
-    packageRuntime.actorRole=(inherited||explicitClone)?'clone':'main';
+    // An explicit per-actor profile role wins over profileSource. A clone that
+    // owns a full profile reports "own" and must not silently inherit the main
+    // 80/s budget; two active actors would otherwise both run the main rate.
+    const role=String(W.KVPV_DESKTOP_CONTROL?.status?.()?.companionRole??'').toLowerCase();
+    const explicitRole=role==='clone'||role==='main'?role:'';
+    packageRuntime.actorRole=explicitRole||((inherited||explicitClone)?'clone':'main');
     // Auto Ma Thần / Biến Thân follow the same runtime override on the main and
     // clone budgets and on every map, including the far ring.
     const autoSkills={maThan:{enabled:packageRuntime.maThan},transform:{enabled:packageRuntime.transform}};

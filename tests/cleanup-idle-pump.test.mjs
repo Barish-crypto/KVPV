@@ -9,7 +9,7 @@ import { createRequire } from 'node:module';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = name => fs.readFileSync(path.join(root, name), 'utf8');
 const require = createRequire(import.meta.url);
-const { readDesktopControls, writeModuleControls } = require('../live/desktop-controls.cjs');
+const { readDesktopControls, writeModuleControls, profileValidationIssue, validateProfile } = require('../live/desktop-controls.cjs');
 
 test('idle pump is 2 s and no report/party code came back', () => {
   const background = read('edge-addon/background.js');
@@ -136,4 +136,12 @@ test('desktop profile reads are cached but a real write is visible immediately',
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test('companionRole is explicit and validated in desktop profiles', () => {
+  const revision = 'd'.repeat(32);
+  assert.equal(profileValidationIssue({ revision, companionRole: 'clone' }), null);
+  assert.equal(profileValidationIssue({ revision, companionRole: 'main' }), null);
+  assert.equal(profileValidationIssue({ revision, companionRole: 'fallback' }), 'invalid companionRole');
+  assert.equal(validateProfile({ revision, companionRole: 'clone' }).companionRole, 'clone');
 });

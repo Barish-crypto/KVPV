@@ -153,7 +153,7 @@ test('clone actor follows the main module set and inherits its profile when miss
   assert.deepEqual(inherited.api.scopeProfile('THIEN_QUAN'), mainProfile.combatProfiles.THIEN_QUAN);
 
   const explicitRevision = 'b'.repeat(32);
-  const cloneProfile = { ...mainProfile, actor: CLONE, revision: explicitRevision, distance: 300, modules: {} };
+  const cloneProfile = { ...mainProfile, actor: CLONE, revision: explicitRevision, distance: 300, companionRole: 'clone', modules: {} };
   const explicit = await boot({ actor: CLONE, schema, installers, daily: { config: { tinhThanMainId: ACTOR, tinhThanCloneId: CLONE } } });
   assert.equal(explicit.api.receive([mainProfile, cloneProfile]), true);
   const synced = explicit.api.status();
@@ -162,6 +162,7 @@ test('clone actor follows the main module set and inherits its profile when miss
   assert.notEqual(synced.requested, explicitRevision);
   assert.deepEqual(synced.modules, mainProfile.modules, 'clone must run exactly the main module set');
   assert.equal(synced.distance, 300, 'clone-specific non-module settings stay intact');
+  assert.equal(synced.companionRole, 'clone', 'clone rate role must survive module sync');
 
   const single = await boot({ actor: CLONE, schema, installers });
   assert.equal(single.api.receive([mainProfile]), true, 'one other actor profile is treated as the main profile');

@@ -5,7 +5,7 @@ Daily append-only.
 - `esm/modules/*.mjs` source; build→FULL/ESM/MANIFEST; tests295; `build-android.cjs`; `live/verify.cjs`. `src/` snapshot; ext loads FULL.
 - `compactRuntime` joins<=95, no minify; bundler→buildId. Host rebuild150ms: declare first, `receive` try/catch, `__safeInit`→`KVPV_INIT_ERRORS`.
 - Never `delete window.KVPV_*`; `stop()` clears timers; `publish()` reasserts. `__captureESMFunction`+`api.mjs`; tests `installGlobals()`,`_O$`,`advance(200)`.
-- Gates `MAP_SKILL_SWEEP(_COMMIT)`,`GAP_SKILL_RETREAT`,`PLAYER_ASK_AT`,`ENTRY_POLICY.manual`,`EVENT_PRIORITY`. `allowKNB=false`, no fee/GM/forced holy2/3.
+- Gates `MAP_SKILL_SWEEP(_COMMIT)`,`GAP_SKILL_RETREAT`,`PLAYER_ASK_AT`,`ENTRY_POLICY.manual`,`EVENT_PRIORITY`. **CẤM KNB**, fee/GM/forced holy2/3.
 - MODE/TH300 stop latches `modeStopping`/`thStopping`; `72` push+continue; `40/55` stubs; `validHolyProcTag(value.holyProcTag)`; self-heal43/12.
 
 ## Combat
