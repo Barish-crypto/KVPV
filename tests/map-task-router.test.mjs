@@ -60,20 +60,35 @@ function baseWindow() {
 }
 
 function armTowerControllers(w, calls) {
-  w.KVPV_MODE = { status: () => ({ mode: 'OFF' }) };
+  const state = {
+    mode: 'OFF',
+    tq: { requested: false },
+    ll: { enabled: false, manualStopped: false },
+    pv: { enabled: false }
+  };
+  w.KVPV_MODE = { status: () => ({ mode: state.mode }) };
   w.KVPV_TQ_AUTO_CONTROL = {
-    start() { calls.push('tq'); },
-    status: () => ({ requested: false })
+    start() { calls.push('tq'); state.tq.requested = true; },
+    status: () => ({ ...state.tq })
   };
   w.KVPV_LINHLUNG_TH = {
-    start() { calls.push('linh-lung'); },
-    status: () => ({ enabled: false, manualStopped: false })
+    start() { calls.push('linh-lung'); state.ll.enabled = true; state.mode = 'BOSS_TH300_SCAN'; },
+    stop() { calls.push('linh-lung-stop'); state.ll.enabled = false; state.mode = 'OFF'; },
+    status: () => ({ ...state.ll })
   };
   w.KVPV_RUNE_BOSS = {
-    start() { calls.push('phu-van'); },
+    start() { calls.push('phu-van'); state.pv.enabled = true; },
     sync() { calls.push('phu-van-sync'); },
-    status: () => ({ enabled: false })
+    status: () => ({ ...state.pv })
   };
+  state.reset = () => {
+    state.mode = 'OFF';
+    state.tq.requested = false;
+    state.ll.enabled = false;
+    state.ll.manualStopped = false;
+    state.pv.enabled = false;
+  };
+  return state;
 }
 
 test('router auto-arms all three physical tower scopes', () => {
@@ -84,10 +99,11 @@ test('router auto-arms all three physical tower scopes', () => {
   ];
   for (const [kind, expectedCall, reason] of cases) {
     const { w, calls } = baseWindow();
-    armTowerControllers(w, calls);
+    const state = armTowerControllers(w, calls);
     w.KVPV_FAR_SCOPE.status = () => ({ inside: true, kind, current: 2201, floor: 3 });
     setWindow(w);
     initializeRouterModule();
+    state.reset();
     calls.length = 0;
     const status = w.KVPV_MAP_TASK_ROUTER.dispatch({ force: true });
     assert.equal(status.reason, reason, kind);
@@ -136,27 +152,74 @@ test('router dedupes repeated map ticks and re-dispatches after a map change', (
 
 test('after tower entry, later ticks skip gate checks until forced', () => {
   const { w, calls } = baseWindow();
-  armTowerControllers(w, calls);
+  const state = armTowerControllers(w, calls);
   w.KVPV_FAR_SCOPE.status = () => ({ inside: true, kind: 'LINH' + '_LUNG' });
   setWindow(w);
   initializeRouterModule();
+  state.reset();
   calls.length = 0;
 
-  let status = w.KVPV_MAP_TASK_ROUTER.dispatch({ force: true });
-  assert.equal(status.reason, 'tower_armed');
-  assert.deepEqual(calls, ['linh-lung']);
+  const realNow = Date.now;
+  try {
+    Date.now = () => 100000;
+    let status = w.KVPV_MAP_TASK_ROUTER.dispatch({ force: true });
+    assert.equal(status.reason, 'tower_armed');
+    assert.deepEqual(calls, ['linh-lung']);
 
-  w.KVPV_EVENT_PRIORITY.hold = () => ({ key: 'timed_event' });
+    w.KVPV_EVENT_PRIORITY.hold = () => ({ key: 'timed_event' });
+    calls.length = 0;
+    Date.now = () => 104000;
+    status = w.KVPV_MAP_TASK_ROUTER.dispatch();
+    assert.equal(status.reason, 'already_entered', 'active same map must not re-check gates');
+    assert.deepEqual(calls, [], 'no controller call on skipped tick');
+    assert.equal(status.blocked, 0, 'skipped tick must not count as blocked');
+
+    status = w.KVPV_MAP_TASK_ROUTER.dispatch({ force: true });
+    assert.equal(status.reason, 'event_hold', 'force still re-checks gates');
+    assert.equal(status.blocked, 1);
+    assert.deepEqual(calls, []);
+  } finally {
+    Date.now = realNow;
+  }
+});
+
+test('acknowledged Linh Lung route re-arms a stopped caster without re-checking entry gates', () => {
+  const { w, calls } = baseWindow();
+  const state = armTowerControllers(w, calls);
+  w.KVPV_FAR_SCOPE.status = () => ({ inside: true, kind: 'LINH' + '_LUNG' });
+  setWindow(w);
+  initializeRouterModule();
+  state.reset();
   calls.length = 0;
-  status = w.KVPV_MAP_TASK_ROUTER.dispatch();
-  assert.equal(status.reason, 'already_entered', 'same map must not re-check gates');
-  assert.deepEqual(calls, [], 'no controller call on skipped tick');
-  assert.equal(status.blocked, 0, 'skipped tick must not count as blocked');
 
-  status = w.KVPV_MAP_TASK_ROUTER.dispatch({ force: true });
-  assert.equal(status.reason, 'event_hold', 'force still re-checks gates');
-  assert.equal(status.blocked, 1);
-  assert.deepEqual(calls, []);
+  const realNow = Date.now;
+  try {
+    Date.now = () => 100000;
+    let status = w.KVPV_MAP_TASK_ROUTER.dispatch({ force: true });
+    assert.equal(status.reason, 'tower_armed');
+    assert.deepEqual(calls, ['linh-lung']);
+
+    // Simulate HitRun/mode stopping on its own inside the same map. An event
+    // hold is active too: the recovery path must not re-run router entry gates.
+    state.ll.enabled = false;
+    state.mode = 'OFF';
+    w.KVPV_EVENT_PRIORITY.hold = () => ({ key: 'timed_event' });
+    calls.length = 0;
+    Date.now = () => 104000;
+    status = w.KVPV_MAP_TASK_ROUTER.dispatch();
+    assert.match(status.reason, /^same_key_rearm:/);
+    assert.deepEqual(calls, ['linh-lung']);
+    assert.equal(status.blocked, 0, 'recovery must not count as a blocked entry');
+
+    state.ll.manualStopped = true;
+    calls.length = 0;
+    Date.now = () => 108000;
+    status = w.KVPV_MAP_TASK_ROUTER.dispatch();
+    assert.equal(status.reason, 'already_entered', 'manual stop stays respected');
+    assert.deepEqual(calls, []);
+  } finally {
+    Date.now = realNow;
+  }
 });
 
 test('router preserves event, manual, profile and suppression gates', () => {

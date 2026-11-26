@@ -149,6 +149,10 @@ __esmLocal10=status;
   ['LINH'+'_LUNG']:'17-linh-lung-th.js',
   ['PHU'+'_VAN']:'25-rune-boss.js'
  });
+ // An acknowledged route still skips all entry gates, but a controller that
+ // stopped on its own must be re-armed or the actor stands at the far ring
+ // with no caster. Never re-run entry gates on this recovery path.
+ const SAME_KEY_REARM_MS=3000;
  const oldRouter=W.KVPV_MAP_TASK_ROUTER,carryRouter=oldRouter?._handoff?.();
  const R={enabled:carryRouter?.enabled!==false,
   cooldownMs:Number.isFinite(carryRouter?.cooldownMs)?Math.max(0,Math.min(60000,carryRouter.cooldownMs)):1000,
@@ -243,6 +247,21 @@ __esmLocal10=status;
    rune.start();return {action:'rune_start',reason:'rune_armed'};
   }catch(error){R.errors++;R.lastError=String(error?.message??error);return {action:'error',reason:'controller_error'};}
  }
+ function needsSameKeyRecovery(key){
+  const kind=key.startsWith('scope:')?key.slice(6):'';
+  if(!FAR_ROUTE_KINDS.includes(kind)||R.suppressed.has(kind))return false;
+  if(Date.now()-R.lastAt<SAME_KEY_REARM_MS)return false;
+  try{
+   if(kind==='LINH'+'_LUNG'){
+    const state=W.KVPV_LINHLUNG_TH?.status?.()??{},
+      mode=String(W.KVPV_MODE?.status?.(false)?.mode??'OFF');
+    return state.manualStopped!==true&&(state.enabled!==true||mode==='OFF');
+   }
+   if(kind==='THIEN'+'_QUAN')
+    return W.KVPV_TQ_AUTO_CONTROL?.status?.()?.requested!==true;
+   return (W.KVPV_RUNE_BOSS?.status?.()?.enabled??false)!==true;
+  }catch(_){return false;}
+ }
  function runGeneric(context){
   const specific=R.handlers['map:'+context.map],wildcard=R.handlers['map:*'],handler=specific??wildcard;
   if(handler){
@@ -274,9 +293,20 @@ __esmLocal10=status;
   const inside=scope?.inside===true,kind=inside?String(scope?.kind??''):'OUTSIDE';
   const key=FAR_ROUTE_KINDS.includes(kind)?'scope:'+kind:routeKey(map)??'map:none';
   // Once a map/scope has been acknowledged, skip every later radar tick for
-  // that same key. The target controller owns its own gates; router-level
-  // checks apply only to first entry (or an explicit force:true re-dispatch).
-  if(options.force!==true&&key===R.key){R.reason='already_entered';return routerStatus();}
+  // that same key. The only exception is a bounded re-arm when the controller
+  // stopped by itself: that is not an entry re-check, so event/manual/actor/UI
+  // gates stay untouched. force:true remains the explicit full re-dispatch.
+  if(options.force!==true&&key===R.key){
+   if(!needsSameKeyRecovery(key)){R.reason='already_entered';return routerStatus();}
+   R.busy=true;
+   try{
+    const result=runTower(scope);
+    R.lastAt=now;R.dispatches++;R.reason='same_key_rearm:'+String(result?.reason??'dispatched');
+    routerNote('same_key_rearm',R.reason,{key});
+   }catch(error){R.errors++;R.lastError=String(error?.message??error);R.reason='router_error';routerNote('error',R.lastError,{key});}
+   finally{R.busy=false;}
+   return routerStatus();
+  }
   const gate=routeGate();
   if(gate){R.reason=gate;R.blocked++;routerNote('blocked',gate,{key});return routerStatus();}
   R.busy=true;
