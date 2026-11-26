@@ -775,6 +775,9 @@ export function initialize(){
   function tqCastBand(d,goal=306){
     return outside(d)&&Number.isFinite(goal)&&Math.abs(d-goal)<=TQ_CAST_BAND;
   }
+  function resetRingRecovery(){
+    ST.ringRecoveryAt=null;ST.ringRecoveryDistance=null;ST.ringRecoveryRetries=0;
+  }
   // Temporary melee/dodge trial. Every far-ring gate reads this one flag so a
   // console toggle cannot leave one controller on the standing ring.
   function farStandoffOff(){return W.__KVPV_FAR_STANDOFF_OFF===true;}
@@ -850,7 +853,8 @@ __esmLocal43=setScanInterval;
 
     arrivalSample:null,arrivalSnap:false,positionSample:null,positionRetries:0,positionOffset:0,positionCommands:0,positionPause:null,positionRecovery:0,movement:[],positioning:true,ownMove:false,moveGoal:null,lastInvocation:-Infinity,lastTHAt:-Infinity,fastCasts:0,blockedSteering:0,tqWeaveTuyet:false,tqTuyetCursor:0,askTries:0,askFallbacks:0,askMisses:0,askFirstHit:0,jumpInBasicSkips:0,farRingJumpSkips:0,burstThSkips:0,
 
-    finishTarget:null,finishCursor:0,finishLastMove:-Infinity,finishMoveAttempts:0,lastBackgroundTick:-Infinity,skillCursor:0,lastOwnerPhase:null,resumes:0,lastReason:'off',lastError:'',tqSelectedBasic:null,scaledTowerSkillAnimations:0,scaledTowerBasicAnimations:0,history:[]};
+    finishTarget:null,finishCursor:0,finishLastMove:-Infinity,finishMoveAttempts:0,lastBackgroundTick:-Infinity,skillCursor:0,lastOwnerPhase:null,resumes:0,lastReason:'off',lastError:'',tqSelectedBasic:null,scaledTowerSkillAnimations:0,scaledTowerBasicAnimations:0,
+    ringRecoveryAt:null,ringRecoveryDistance:null,ringRecoveryRetries:0,history:[]};
   const thCalibration={autoLocked:false,skillId:null,completedAt:null,reason:'not_started',minHitsPerSkill:3,maxUnconfirmedPerSkill:3};
 
   const mixed={enabled:true,primary:false,primaryStreak:0,hitQuota:null,confirmedSinceTH:0,thCycles:0,rotation:[],rotationCursor:0,wantBasic:false,suspended:false,unconfirmed:0,basicPaceMs:null,ready:new Map(),attempts:0,hits:0,damage:0,examples:[]};
@@ -3371,6 +3375,7 @@ __esmLocal266=bind;
 
         if(ST.positioning&&ST.moveGoal&&W.KVPV_MOVE_ATTACK?.allow?.(d,goal)!==true){ST.ownMove=true;try{r.m.stop?.();}finally{ST.ownMove=false;}}
 
+        resetRingRecovery();
         ST.positioning=false;ST.moveGoal=null;ST.positionSample=null;ST.positionRetries=0;ST.positionOffset=0;ST.positionCommands=0;ST.positionPause=null;ST.positionRecovery=0;ST.lastReason='holding_far';fastCast(r);return;
 
       }
@@ -3381,6 +3386,7 @@ __esmLocal266=bind;
         if(castBand){
           // On the ring: stop all paths and cast from the fixed standoff spot.
           if(ST.positioning&&ST.moveGoal){ST.ownMove=true;try{r.m.stop?.();}finally{ST.ownMove=false;}}
+          resetRingRecovery();
           ST.positioning=false;ST.moveGoal=null;ST.positionSample=null;ST.positionRetries=0;
           ST.positionOffset=0;ST.positionCommands=0;ST.positionPause=null;ST.lastReason='standing_still';
           // Holding the ring is not a reason to stop casting. If the exact
@@ -3396,7 +3402,23 @@ __esmLocal266=bind;
         const ux=(a.x-b.x)/Math.max(d,1),uy=(a.y-b.y)/Math.max(d,1);
         const x=b.x+ux*goal,y=b.y+uy*goal;
         if(typeof r.m.running==='function'&&r.m.running()&&ST.moveGoal&&
-           Math.hypot(ST.moveGoal.x-x,ST.moveGoal.y-y)<15){ST.lastReason='ring_recovery_in_progress';return;}
+           Math.hypot(ST.moveGoal.x-x,ST.moveGoal.y-y)<15){
+          // The mover can stay "running" forever on a blocked radial path.
+          // Track real distance progress, not path activity: a stalled path is
+          // stopped and re-issued so the actor cannot idle outside 300..310.
+          const recoveryNow=Date.now();
+          if(ST.ringRecoveryAt==null){ST.ringRecoveryAt=recoveryNow;ST.ringRecoveryDistance=d;ST.ringRecoveryRetries=0;}
+          const stalled=recoveryNow-ST.ringRecoveryAt>=1200&&Math.abs(d-ST.ringRecoveryDistance)<0.5;
+          if(!stalled){ST.lastReason='ring_recovery_in_progress';return;}
+          ST.ringRecoveryRetries++;
+          ST.ringRecoveryAt=recoveryNow;ST.ringRecoveryDistance=d;ST.moveGoal=null;ST.lastMove=-Infinity;
+          ST.ownMove=true;try{r.m.stop?.();}finally{ST.ownMove=false;}
+          note('RING-RECOVERY-RETRY',{distance:d,goal,retry:ST.ringRecoveryRetries});
+          if(ST.ringRecoveryRetries>3){resetRingRecovery();ST.lastReason='ring_recovery_stuck_reset';return;}
+        }else if(ST.ringRecoveryAt!==null){
+          // A fresh target or external mover change invalidates the old sample.
+          ST.ringRecoveryAt=null;ST.ringRecoveryDistance=null;ST.ringRecoveryRetries=0;
+        }
         if(Date.now()-ST.lastMove<CFG.moveWaitMs){ST.lastReason='move_wait';return;}
         if(typeof r.m.moveTo!=='function'){ST.lastReason='no_mover';return;}
         ST.positioning=true;ST.ownMove=true;try{r.m.moveTo(x,y);}finally{ST.ownMove=false;}
@@ -3587,7 +3609,7 @@ __esmLocal299=status;
 
       positionTolerance:CFG.tolerance,positionRetries:ST.positionRetries,positionWaypointExtra:ST.positionOffset,nativeArrivalSnap:ST.arrivalSnap,nativeArrivalExtraTolerance:ST.arrivalSnap?1:0,movementCommands:ST.moves,recoveryResumes:ST.resumes,hitrunPhase:ST.lastOwnerPhase,
 
-      positioning:ST.positioning,paceMs:currentPace(),scanMs:CFG.scanMs,scheduledScanMs:ST.scheduledScanMs,effectiveScanMs:effectiveScanMs(),adaptivePacing:pacer?.status()??null,fastCasts:ST.fastCasts,blockedNativeSteering:ST.blockedSteering,
+      positioning:ST.positioning,ringRecovery:{at:ST.ringRecoveryAt,distance:ST.ringRecoveryDistance,retries:ST.ringRecoveryRetries},paceMs:currentPace(),scanMs:CFG.scanMs,scheduledScanMs:ST.scheduledScanMs,effectiveScanMs:effectiveScanMs(),adaptivePacing:pacer?.status()??null,fastCasts:ST.fastCasts,blockedNativeSteering:ST.blockedSteering,
 
       castAttempts:ST.castAttempts,confirmedCastHitPairs:ST.confirmedPairs,blockedOtherSkills:ST.blocked,
 
@@ -3615,7 +3637,7 @@ __esmLocal300=statusImpl;
 
     __getKVPV7()?.setTrialRange?.(CFG.max);
 
-    ST.positionSample=null;ST.positionRetries=0;ST.positionOffset=0;ST.positionCommands=0;ST.positionPause=null;ST.positionRecovery=0;if(mode==='SCAN'){thCalibration.autoLocked=false;thCalibration.skillId=null;thCalibration.completedAt=null;thCalibration.reason='measuring_confirmed_damage';}ST.mode=mode;ST.running=true;ST.positioning=true;ST.moveGoal=null;ST.lastMove=-Infinity;ST.lastOwnerPhase=null;ST.lastReason='starting';ST.lastError='';
+    resetRingRecovery();ST.positionSample=null;ST.positionRetries=0;ST.positionOffset=0;ST.positionCommands=0;ST.positionPause=null;ST.positionRecovery=0;if(mode==='SCAN'){thCalibration.autoLocked=false;thCalibration.skillId=null;thCalibration.completedAt=null;thCalibration.reason='measuring_confirmed_damage';}ST.mode=mode;ST.running=true;ST.positioning=true;ST.moveGoal=null;ST.lastMove=-Infinity;ST.lastOwnerPhase=null;ST.lastReason='starting';ST.lastError='';
 
     if(ST.timer==null)restartScanTimer();ensureScanMates();tick();return status(false);
 

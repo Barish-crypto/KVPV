@@ -548,6 +548,13 @@ __esmLocal10=watchMap;
     if(targetOk){
       const hr=__getKVPV3()?.status?.(false);
       if(!tqNoHeal()&&!(hr?.running===true&&hr.phase==='FIGHT')){
+        // A stopped HitRun keeps its old bossId. Starting again without
+        // clearing that latch immediately safety-stops on "Boss target lost".
+        const targetId=String(target.property?.get?.('id')??target.id??'');
+        if(String(hr?.bossId??'')!==''&&String(hr.bossId)!==targetId){
+          try{__callKVPV2('watchdog stale boss');actions.push('hitrun_stop_stale');}
+          catch(error){actions.push('hitrun_stop_error');S.lastError=String(error?.message||error);}
+        }
         try{__callKVPV3();actions.push('hitrun_start');}catch(error){actions.push('hitrun_start_error');S.lastError=String(error?.message||error);}
         try{__callKVPV5();actions.push('auto_rearm');}catch(error){actions.push('auto_rearm_error');S.lastError=String(error?.message||error);}
       }

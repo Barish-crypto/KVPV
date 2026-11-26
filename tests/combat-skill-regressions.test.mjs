@@ -1043,6 +1043,7 @@ test('all three far rings re-acquire a lost native boss target instead of idling
     assert.match(source, /reacquireFarTarget\(scope,target,'floor_changed',\{force:true,forceKey:generationKey\}\)/);
     assert.match(source, /reacquireFarTarget\(scope,target,'wave_changed',\{force:true,forceKey:generationKey\}\)/);
     assert.match(source, /observeFarCastWatchdog\(\)/);
+    assert.match(source, /hitrun_stop_stale/);
     assert.match(source, /lastTianQuanKey===key&&tqFighting/);
     assert.match(source, /lastTowerRetryAt<3000/);
   } finally {
