@@ -103,6 +103,7 @@ export function getKVPV_MAIN_SOLO(){return globalThis.KVPV_MAIN_SOLO;}
 export function getKVPV_MANUAL_ENTRY(){return globalThis.KVPV_MANUAL_ENTRY;}
 export function getKVPV_MAN_HOANG(){return globalThis.KVPV_MAN_HOANG;}
 export function getKVPV_MAP_TASK_RADAR(){return globalThis.KVPV_MAP_TASK_RADAR;}
+export function getKVPV_MAP_TASK_ROUTER(){return globalThis.KVPV_MAP_TASK_ROUTER;}
 export function getKVPV_MARRY_ARENA(){return globalThis.KVPV_MARRY_ARENA;}
 export function getKVPV_MARRY_REWARDS(){return globalThis.KVPV_MARRY_REWARDS;}
 export function getKVPV_MATERIAL_RESERVE(){return globalThis.KVPV_MATERIAL_RESERVE;}

@@ -2,6 +2,11 @@
  * Radar nhiệm vụ trên mọi map. KVPV_MAP_TASK_RADAR.
  * Đọc scene hiện tại và task gốc, ghi snapshot, đếm scan, change, stall. Không chiếm combat và không giữ lease cảnh.
  * Executor sự kiện và daily vẫn là người làm. Radar không tự RPC, không tiêu tiền, không tự thoát map.
+ *
+ * KVPV_MAP_TASK_ROUTER là lớp điều phối đi sau radar: nhận diện map vật lý qua
+ * KVPV_FAR_SCOPE (ba map tháp) hoặc currentID (map thường), rồi chỉ gọi các
+ * controller đã có sẵn gate. Router không tự rqEtScene, không bỏ qua event,
+ * manual policy, lease, user UI hay actor ownership.
  */
 import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_ENTRY_POLICY as __getKVPV2,getKVPV_EVENT_PRIORITY as __getKVPV3,getKVPV_FOUR_SCANS as __getKVPV4,getKVPV_MAP_TASK_RADAR as __getKVPV5,getKVPV_QUEST_GOALS as __getKVPV6,getKVPV_V1 as __getKVPV7} from '../api.mjs';
 export function call_KVPV_MAP_TASK_RADAR_start(...args){const target=globalThis["KVPV_MAP_TASK_RADAR"];const fn=globalThis["KVPV_MAP_TASK_RADAR"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_MAP_TASK_RADAR.start is not available");return Reflect.apply(fn,target,args);}
@@ -103,7 +108,9 @@ __esmLocal5=priority;
    S.priority=priority(next);S.snapshot=next;S.scans++;S.lastAt=now;
    S.reason=S.stalled?'stalled_observation_no_unsafe_retry':changed?'map_changed_observed':'observing_any_map';
    S.error='';
-   // Monitoring is deliberately non-invasive. Existing event/task controllers already poll.
+   // Monitoring is deliberately non-invasive. The router only wakes controllers
+   // that already own their own gates; it never performs a scene RPC itself.
+   W.KVPV_MAP_TASK_ROUTER?.dispatch?.({map:next.map});
   }catch(e){S.error=String(e?.message??e);S.reason='reader_error';}
   finally{S.busy=false;}
  }
@@ -133,6 +140,160 @@ __esmLocal10=status;
  W.KVPV_MAP_TASK_RADAR=Object.freeze({start,stop,tick,status,
   _handoff:__captureESMFunction((__esmLocal11=(()=>({actor,scans:S.scans,changes:S.changes,stalls:S.stalls,completed:S.completed,
    events:S.events,missed:S.missed,history:S.history.slice(-60)}))),"_handoff")});
+
+ // Map-aware router. The physical map is the route key, but every action below
+ // delegates to a controller that already owns its own event/manual/ACK gates.
+ const FAR_ROUTE_KINDS=Object.freeze(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
+ const FAR_ROUTE_FILES=Object.freeze({
+  ['THIEN'+'_QUAN']:'11-auto-tianquan.js',
+  ['LINH'+'_LUNG']:'17-linh-lung-th.js',
+  ['PHU'+'_VAN']:'25-rune-boss.js'
+ });
+ const oldRouter=W.KVPV_MAP_TASK_ROUTER,carryRouter=oldRouter?._handoff?.();
+ const R={enabled:carryRouter?.enabled!==false,
+  cooldownMs:Number.isFinite(carryRouter?.cooldownMs)?Math.max(0,Math.min(60000,carryRouter.cooldownMs)):1000,
+  timer:null,busy:false,key:carryRouter?.key??null,lastAt:Number(carryRouter?.lastAt)||0,
+  route:carryRouter?.route??null,reason:carryRouter?.reason??'waiting',
+  dispatches:Number(carryRouter?.dispatches)||0,blocked:Number(carryRouter?.blocked)||0,
+  errors:Number(carryRouter?.errors)||0,lastError:'',
+  history:Array.isArray(carryRouter?.history)?carryRouter.history.slice(-40):[],
+  handlers:Object.create(null),suppressed:new Set(Array.isArray(carryRouter?.suppressed)?carryRouter.suppressed:[])};
+ function routerNote(action,reason,extra={}){
+  R.history.push({at:Date.now(),action,reason,...extra});
+  if(R.history.length>40)R.history.shift();
+ }
+ function moduleEnabled(file){
+  const modules=W.KVPV_DESKTOP_CONTROL?.status?.()?.modules;
+  if(!modules||typeof modules!=='object')return true;
+  return modules[file]===true;
+ }
+ function routeGate(){
+  if(!R.enabled)return 'router_disabled';
+  if(!owned())return 'waiting_actor';
+  if(__getKVPV2()?.manual===true)return 'manual_entry_policy';
+  if(__getKVPV3()?.hold?.())return 'event_hold';
+  if(W._Ba?._rJ?._O$?.ins?.isDead===true||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return 'waiting_user_or_revive';
+  return null;
+ }
+ function routeKey(value){
+  if(value===null||value===undefined||value==='')return null;
+  const raw=String(value);
+  if(raw==='map:*')return raw;
+  if(raw.startsWith('map:')){const n=Number(raw.slice(4));return Number.isFinite(n)&&n>0?'map:'+n:null;}
+  if(raw.startsWith('scope:')){const kind=raw.slice(6);return FAR_ROUTE_KINDS.includes(kind)||kind==='OUTSIDE'?'scope:'+kind:null;}
+  const n=Number(raw);return Number.isFinite(n)&&n>0?'map:'+n:null;
+ }
+ function routes(){return Object.entries(R.handlers).map(([key,spec])=>({key,type:spec.type,handler:spec.type==='global'?spec.handler:'function'}));}
+ function register(value,handler){
+  const key=routeKey(value);if(!key)throw Error('Map route key required');
+  const spec=typeof handler==='function'?{type:'function',handler}:
+   typeof handler==='string'&&/^[A-Za-z_$][\w$]*\.[A-Za-z_$][\w$]*$/.test(handler)?{type:'global',handler}:null;
+  if(!spec)throw Error('Map route handler must be a function or Global.method');
+  R.handlers[key]=spec;R.reason='route_registered:'+key;return routes();
+ }
+ function unregister(value){const key=routeKey(value);if(key)delete R.handlers[key];return routes();}
+ function suppress(value){
+  const kind=String(value??'');if(!FAR_ROUTE_KINDS.includes(kind))throw Error('Unknown far-ring route');
+  R.suppressed.add(kind);R.reason='route_suppressed';return routerStatus();
+ }
+ function unsuppress(value){R.suppressed.delete(String(value??''));return routerStatus();}
+ function configure(config={}){
+  if(config.enabled!==undefined){
+   if(typeof config.enabled!=='boolean')throw Error('Router enabled must be boolean');
+   R.enabled=config.enabled;
+  }
+  if(config.cooldownMs!==undefined){
+   const ms=Number(config.cooldownMs);
+   if(!Number.isFinite(ms)||ms<0||ms>60000)throw Error('Router cooldownMs must be 0..60000');
+   R.cooldownMs=ms;
+  }
+  return routerStatus();
+ }
+ function runHandler(spec,context){
+  if(!spec)return null;
+  if(spec.type==='function')return spec.handler(context);
+  const [globalName,method]=spec.handler.split('.'),target=W[globalName],fn=target?.[method];
+  if(typeof fn!=='function')throw Error('Route controller unavailable: '+spec.handler);
+  return fn.call(target,context);
+ }
+ function runTower(scope){
+  const kind=String(scope?.kind??'');
+  if(R.suppressed.has(kind))return {action:'none',reason:'route_suppressed'};
+  const file=FAR_ROUTE_FILES[kind];
+  if(!file)return {action:'none',reason:'unknown_far_scope'};
+  if(!moduleEnabled(file))return {action:'none',reason:'module_disabled_in_profile'};
+  try{
+   if(kind==='THIEN'+'_QUAN'){
+    const control=W.KVPV_TQ_AUTO_CONTROL;
+    if(typeof control?.start!=='function')return {action:'none',reason:'tq_controller_unavailable'};
+    if(control.status?.()?.requested===true)return {action:'already_active',reason:'tq_requested'};
+    control.start();return {action:'tq_start',reason:'tq_armed'};
+   }
+   if(kind==='LINH'+'_LUNG'){
+    const tower=W.KVPV_LINHLUNG_TH;
+    if(typeof tower?.start!=='function')return {action:'none',reason:'linh_lung_controller_unavailable'};
+    const state=tower.status?.()??{},mode=String(W.KVPV_MODE?.status?.(false)?.mode??'OFF');
+    if(state.manualStopped===true)return {action:'none',reason:'tower_manually_stopped'};
+    if(state.enabled===true&&mode!=='OFF')return {action:'already_active',reason:'tower_active'};
+    tower.start();return {action:'linh_lung_start',reason:'tower_armed'};
+   }
+   const rune=W.KVPV_RUNE_BOSS;
+   if(typeof rune?.start!=='function')return {action:'none',reason:'phu_van_controller_unavailable'};
+   if(rune.status?.()?.enabled===true){rune.sync?.();return {action:'rune_sync',reason:'rune_already_enabled'};}
+   rune.start();return {action:'rune_start',reason:'rune_armed'};
+  }catch(error){R.errors++;R.lastError=String(error?.message??error);return {action:'error',reason:'controller_error'};}
+ }
+ function runGeneric(context){
+  const specific=R.handlers['map:'+context.map],wildcard=R.handlers['map:*'],handler=specific??wildcard;
+  if(handler){
+   try{runHandler(handler,context);return {action:'route_handler',reason:'handled',detail:specific?'map:'+context.map:'map:*'};}
+   catch(error){R.errors++;R.lastError=String(error?.message??error);return {action:'error',reason:'route_handler_error'};}
+  }
+  const calls=[];
+  if(moduleEnabled('29-quest-goals.js')&&typeof W.KVPV_QUEST_GOALS?.sync==='function'){
+   W.KVPV_QUEST_GOALS.sync();calls.push('KVPV_QUEST_GOALS.sync');
+  }
+  if(moduleEnabled('31-four-async-scans.js')&&typeof W.KVPV_FOUR_SCANS?.refreshOpportunities==='function'){
+   W.KVPV_FOUR_SCANS.refreshOpportunities();calls.push('KVPV_FOUR_SCANS.refreshOpportunities');
+  }
+  if(!calls.length)return {action:'none',reason:'no_verified_executor'};
+  return {action:'generic_sync',reason:'controllers_synced',detail:calls.join(',')};
+ }
+ function routerStatus(){
+  return {enabled:R.enabled,cooldownMs:R.cooldownMs,busy:R.busy,key:R.key,lastAt:R.lastAt,route:R.route,
+   reason:R.reason,dispatches:R.dispatches,blocked:R.blocked,errors:R.errors,lastError:R.lastError,
+   routes:routes(),history:R.history.slice(-20),allowKNB:false,readOnly:false,
+   note:'Map-aware dispatch only to already-gated controllers; no RPC, no spending, no scene lease.'};
+ }
+ function dispatch(options={}){
+  if(R.busy)return routerStatus();
+  const now=Date.now();
+  let scope=options.scope;
+  if(scope===undefined)try{scope=W.KVPV_FAR_SCOPE?.status?.()??null;}catch(_){scope=null;}
+  const map=Number.isFinite(options.map)?Number(options.map):Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
+  const inside=scope?.inside===true,kind=inside?String(scope?.kind??''):'OUTSIDE';
+  const key=FAR_ROUTE_KINDS.includes(kind)?'scope:'+kind:routeKey(map)??'map:none';
+  const gate=routeGate();
+  if(gate){R.reason=gate;R.blocked++;routerNote('blocked',gate,{key});return routerStatus();}
+  if(options.force!==true&&key===R.key&&now-R.lastAt<R.cooldownMs){R.reason='already_dispatched';return routerStatus();}
+  R.busy=true;
+  try{
+   const result=FAR_ROUTE_KINDS.includes(kind)?runTower(scope):
+    runGeneric({map:Number.isFinite(map)?map:null,scope,kind,snapshot:W.KVPV_MAP_TASK_RADAR?.status?.()?.snapshot??null});
+   R.key=key;R.lastAt=now;R.route={key,kind,map:Number.isFinite(map)?map:null,floor:scope?.floor??null};
+   R.dispatches++;R.reason=result?.reason??'dispatched';R.lastError='';
+   routerNote(result?.action??'dispatch',R.reason,{key,detail:result?.detail??null});
+  }catch(error){R.errors++;R.lastError=String(error?.message??error);R.reason='router_error';routerNote('error',R.lastError,{key});}
+  finally{R.busy=false;}
+  return routerStatus();
+ }
+ function routerStart(){R.enabled=true;W.KVPV_MAP_TASK_RADAR?.start?.();return routerStatus();}
+ function routerStop(){R.enabled=false;return routerStatus();}
+ W.KVPV_MAP_TASK_ROUTER=Object.freeze({start:routerStart,stop:routerStop,dispatch,register,unregister,
+  suppress,unsuppress,configure,status:routerStatus,routes,
+  _handoff:()=>({enabled:R.enabled,cooldownMs:R.cooldownMs,key:R.key,lastAt:R.lastAt,route:R.route,
+   reason:R.reason,dispatches:R.dispatches,blocked:R.blocked,errors:R.errors,
+   history:R.history.slice(-40),suppressed:[...R.suppressed]})});
  start();
 })),""))();
 
@@ -140,4 +301,5 @@ __esmLocal10=status;
 export {getKVPV_MAP_TASK_RADAR} from '../api.mjs';
 export const api=Object.freeze({
   get KVPV_MAP_TASK_RADAR(){return globalThis.KVPV_MAP_TASK_RADAR;},
+  get KVPV_MAP_TASK_ROUTER(){return globalThis.KVPV_MAP_TASK_ROUTER;},
 });
