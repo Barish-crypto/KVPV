@@ -82,6 +82,18 @@ __esmLocal1=genericBoss;
 
     for(const n of floors){const cfg=W._ft?._u$?.ins?.getCfgByLv?.(n);if(Number(cfg?.[0])===current){floor=n;break;}}
 
+    // A stopped/pending tower state clears the floor hints while the actor is
+    // still physically inside the tower scene. Fall back to the authoritative
+    // floor config so scope/kind and the 307 ring never collapse to OUTSIDE.
+    if(floor===null&&current>0&&(entry?.isInMission===true||W._Ba?._$a?.SceneUtil?.isCommonScene===false)){
+      const max=Number(W._ft?._u$?.ins?.maxLv);
+      const upper=Number.isSafeInteger(max)&&max>0?Math.min(max,500):Math.max(80,...floors);
+      for(let n=1;n<=upper;n++){
+        const cfg=W._ft?._u$?.ins?.getCfgByLv?.(n);
+        if(Number(cfg?.[0])===current){floor=n;break;}
+      }
+    }
+
     const inside=floor!==null&&current>0&&(entry?.isInMission===true||W._Ba?._$a?.SceneUtil?.isCommonScene===false);
 
     return {inside,current,floor,highestFloor:Number.isFinite(progress)?progress:null};

@@ -43,6 +43,24 @@ export function initialize(){
 
   const W=window;let enabled=__getKVPV2()?.enabled!==false,manualStopped=false,lastAutoAt=0,lastAutoScope='',focusPaused=false,lastAutoBlocked='';
   function focusOff(){return W.KVPV_TQ_FOCUS?.blocks?.('LINH'+'_LUNG')===true;}
+  function farStandoffGoal(kind='LINH'+'_LUNG'){
+    if(W.__KVPV_FAR_STANDOFF_OFF===true)return 240;
+    return Number(W.KVPV_FAR_STANDOFF?.goalFor?.(kind)??307);
+  }
+  function applyProfile(){
+    if(focusOff()||!__getKVPV4())return true;
+    const profile=__getKVPV4().setTianQuanFiveBasics?.(true,0);
+    if(profile?.available===false||profile?.enabled===false)return false;
+    __getKVPV4().setTianQuanMpackExtras?.(true);
+    __getKVPV4().setTianQuanTuyetHoc?.(true);
+    __getKVPV4().setBasicAnimationSpeed?.(1);
+    __getKVPV4().setScanInterval?.(1);
+    __getKVPV4().setInterleaved?.(true, farStandoffGoal());
+    __getKVPV4().setBurst?.(false);
+    try{W.KVPV_COMBO_POLICY?.configure?.({burst:{enabled:false}});}catch(_){}
+    return true;
+  }
+  W.__KVPV_LINHLUNG_APPLY_PROFILE=applyProfile;
 
   W.KVPV_LINHLUNG_TH=Object.freeze({
 
@@ -109,12 +127,11 @@ return {enabled,manualStopped,focusPaused,focusOff:focusOff(),scope:__getKVPV0()
     if(blocked)return;
     const key=kind+'/'+String(scope?.current??'')+'/'+String(scope?.floor??'');
     if(key===lastAutoScope&&Date.now()-lastAutoAt<10000){lastAutoBlocked='same_scope';return;}
-    lastAutoScope=key;
     const towerActive=W.KVPV_LINHLUNG922?.status?.(false)?.active===true;
     const mode=String(W.KVPV_MODE?.status?.(false)?.mode??'OFF');
     if(towerActive&&mode!=='OFF'){lastAutoBlocked='tower_active';return;}
     if(Date.now()-lastAutoAt<3000){lastAutoBlocked='auto_cooldown';return;}
-    lastAutoAt=Date.now();lastAutoBlocked='';
+    lastAutoScope=key;lastAutoAt=Date.now();lastAutoBlocked='';
     try{W.KVPV_LINHLUNG_TH.start();}catch(e){lastAutoBlocked='start_error';}
   }
   const schedule=(__getKVPV5()?.timers?.setInterval??W.setInterval);
@@ -123,6 +140,9 @@ return {enabled,manualStopped,focusPaused,focusOff:focusOff(),scope:__getKVPV0()
   hooks.push(()=>{
     if(focusOff())return;
     if(focusPaused){focusPaused=false;enabled=true;}
+    // Focus off used to skip the one-shot profile block entirely. Reapply the
+    // verified 307 interleaved profile when Linh Lung becomes available again.
+    applyProfile();
   });
 
 })),""))();
@@ -130,27 +150,11 @@ return {enabled,manualStopped,focusPaused,focusOff:focusOff(),scope:__getKVPV0()
 
 
 (__captureESMFunction((__esmLocal5=(() => {
-  const W = window;
-  if(W.KVPV_TQ_FOCUS?.blocks?.('LINH'+'_LUNG')===true)return;
-  // Temporary melee/dodge trial: same flag as module 00/08/09/11/16.
-  function farStandoffGoal(kind='LINH'+'_LUNG'){
-    if(W.__KVPV_FAR_STANDOFF_OFF===true)return 240;
-    return Number(W.KVPV_FAR_STANDOFF?.goalFor?.(kind)??307);
-  }
-  if (__getKVPV4()) {
-        
-        const profile=__getKVPV4().setTianQuanFiveBasics?.(true,0);
-        if(profile?.available===false||profile?.enabled===false)throw Error('Linh Lung full basic profile unavailable');
-        __getKVPV4().setTianQuanMpackExtras?.(true);
-        __getKVPV4().setTianQuanTuyetHoc?.(true);
-        // Keep native animation speed; forcing 99 used to leak into other maps.
-        __getKVPV4().setBasicAnimationSpeed?.(1);
-        __getKVPV4().setScanInterval?.(1);
-        
-        __getKVPV4().setInterleaved?.(true, farStandoffGoal());
-        __getKVPV4().setBurst?.(false);
-        try{W.KVPV_COMBO_POLICY?.configure?.({burst:{enabled:false}});}catch(_){}
-  }
+  // The profile setup is shared with the focus-restore hook so turning TQ
+  // focus off cannot leave Linh Lung at the generic 310 interleaved goal.
+  if(window.__KVPV_LINHLUNG_APPLY_PROFILE?.()!==true&&
+     window.KVPV_TQ_FOCUS?.blocks?.('LINH'+'_LUNG')!==true)
+    throw Error('Linh Lung full basic profile unavailable');
 })),""))();
 
 }

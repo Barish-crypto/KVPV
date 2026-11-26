@@ -16,7 +16,8 @@ test('Linh Lung scope guard only stops a fighting floor after the grace window',
   );
   assert.deepEqual(
     linhLungScopeGuardDecision({ phase: 'fighting', pendingFloor: 1368, scopeKind: 'LINH_LUNG', mismatchMs: 9000, graceMs: 5000 }),
-    { action: 'stop', reason: 'scope_changed' }
+    { action: 'none', reason: 'scope_ok' },
+    'a verified Linh Lung fight must never be stopped as a scope mismatch'
   );
   assert.deepEqual(
     linhLungScopeGuardDecision({ phase: 'fighting', pendingFloor: 1368, scopeKind: null, mismatchMs: 9000, graceMs: 5000 }),
@@ -52,6 +53,8 @@ test('scope guard reads FarScope, reports telemetry, and issues no RPC', () => {
 
   assert.match(body, /W\.KVPV_FAR_SCOPE\?\.status\?\.\(\)\?\.kind/);
   assert.match(body, /linhLungScopeGuardDecision/);
+  assert.match(body, /const expected='LINH'\+'_LUNG'/);
+  assert.match(body, /scopeGuardReason/);
   assert.match(body, /Scope changed to \$\{kind\}/);
   assert.doesNotMatch(body, /rqEtScene|getCpAward|combat\.combat/);
 
@@ -59,4 +62,22 @@ test('scope guard reads FarScope, reports telemetry, and issues no RPC', () => {
   assert.match(source, /S\.scopeKind=null;S\.scopeMismatchSince=0;S\.scopeMismatchMs=0;/);
   assert.match(source, /scopeKind:S\.scopeKind\?\?null/);
   assert.match(source, /scopeGuardActive:S\.phase==='fighting'&&!!S\.pending/);
+});
+
+test('Linh Lung auto-arm and far scope survive a stopped tower model', () => {
+  const root = new URL('../esm/modules/', import.meta.url);
+  const module17 = readFileSync(new URL('17-linh-lung-th.mjs', root), 'utf8');
+  const farScope = readFileSync(new URL('00-far-scope.mjs', root), 'utf8');
+
+  assert.match(module17, /expectedScopeKind|autoArmGate/, 'Linh Lung auto-arm keeps shared gates');
+  const armAt = module17.indexOf('function autoArmGate()');
+  const scopeAt = module17.indexOf('lastAutoScope=key;', armAt);
+  const activeAt = module17.indexOf("towerActive&&mode!=='OFF'", armAt);
+  assert.ok(scopeAt > activeAt, 'lastAutoScope must only be committed after all gates pass');
+
+  assert.match(module17, /__KVPV_LINHLUNG_APPLY_PROFILE/);
+  assert.match(module17, /applyProfile\(\);/, 'focus restore must reapply the 307 profile');
+  assert.match(farScope, /for\(let n=1;n<=upper;n\+\+\)/,
+    'physical tower scene must resolve a floor even when the model pending state is cleared');
+  assert.match(farScope, /maxLv/);
 });

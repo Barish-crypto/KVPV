@@ -73,6 +73,13 @@ export function initialize(){
  const confirmedRanged=new Set(activeIds);
  const rangedKinds=new Set(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN','EXPEDITION']);
  const ringGoal=310,ringTolerance=2,moveFactor=99;
+ function ringGoalFor(kind){
+  const explicit=Number(W.KVPV_FAR_STANDOFF?.goalFor?.(kind));
+  if(Number.isFinite(explicit)&&explicit>0)return explicit;
+  if(kind==='THIEN'+'_QUAN')return 306;
+  if(kind==='LINH'+'_LUNG'||kind==='PHU'+'_VAN')return 307;
+  return ringGoal;
+ }
  const MOVE={obj:null,base:null,applied:null};
  const position=__captureESMFunction((__esmLocal1=(o=>{const p=o?.property?.get?.('position'),x=Number(p?.x),y=Number(p?.y);return p&&Number.isFinite(x)&&Number.isFinite(y)?{x,y}:null;})),"position");
  function ring(target){const scope=__getKVPV5()?.status?.(),kind=scope?.kind;
@@ -84,7 +91,7 @@ export function initialize(){
   // The goal is produced by the same state the 310 keeper consumes, and is
   // cleared by one real cast; no proc row is ever synthesized or selected.
   const tagGoal=Number(W.KVPV_COMBO_POLICY?.holyProcTagGoal?.(distance));
-  let goal=Number.isFinite(tagGoal)&&tagGoal>0?tagGoal:ringGoal;
+  let goal=Number.isFinite(tagGoal)&&tagGoal>0?tagGoal:ringGoalFor(kind);
   if(kind==='EXPEDITION'&&!Number.isFinite(tagGoal)){
    goal=Number(__getKVPV5()?.expeditionCastDistance?.(target));
    if(!Number.isFinite(goal)||goal<=0)return {needed:true,ok:false,distance,goal:null};

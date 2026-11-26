@@ -1364,6 +1364,8 @@ test('force-enabled modules arbitrate combat, movement and stage ownership', () 
   assert.match(basic310, /claim\?\.\('84-basic310-universal',50,'movement'\)/, '310 movement must claim a lane');
 
   const engine = read('esm/modules/09-combat-engine.mjs');
+  assert.match(engine, /function ringGoalFor\(kind\)/, 'fallback caster must resolve far-ring goals');
+  assert.match(engine, /tagGoal:ringGoalFor\(kind\)/, 'fallback caster must not force 310 on Linh Lung');
   assert.match(engine, /claim\?\.\('09-combat-engine',60,'movement'\)/, 'engine movement must claim a lane');
   assert.ok(engine.indexOf("'09-combat-engine',60,'movement'") < engine.indexOf("running===true){S.reason='yield_tower_owner'"),
     'movement boost must stay active while TH300 owns casting');

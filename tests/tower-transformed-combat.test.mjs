@@ -37,7 +37,7 @@ test('transformed native skills run in the three towers without bypassing native
   const target = {
     property: {
       get: key => key === 'type' ? 1 : key === 'hp' ? [100, 100] :
-        key === 'position' ? { x: 310, y: 0 } : null
+        key === 'position' ? { x: 307, y: 0 } : null
     }
   };
   const skill = {

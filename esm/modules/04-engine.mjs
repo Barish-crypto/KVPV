@@ -13,9 +13,12 @@ import {pvpCoordinateDistance as __pvpCoordinateDistance} from "./00-far-scope.m
 import {call_KVPV_HITRUN1_stop as __callKVPV2} from "./07-th300-hitrun-compat.mjs";
 
 // so it can be regression-tested without booting the whole game closure.
-export function linhLungScopeGuardDecision({phase,pendingFloor,scopeKind,mismatchMs,graceMs}={}){
+export function linhLungScopeGuardDecision({phase,pendingFloor,scopeKind,mismatchMs,graceMs,expectedScopeKind='LINH'+'_LUNG'}={}){
   if(phase!=='fighting'||pendingFloor==null)return {action:'none',reason:'not_fighting'};
   if(scopeKind==null||scopeKind==='')return {action:'none',reason:'scope_unknown'};
+  // A verified Linh Lung fight is the expected state, not a scope mismatch.
+  // The grace timer may only run for a genuinely different scope.
+  if(scopeKind===expectedScopeKind)return {action:'none',reason:'scope_ok'};
   if(Number.isFinite(mismatchMs)&&mismatchMs>=graceMs)return {action:'stop',reason:'scope_changed'};
   return {action:'wait',reason:'scope_mismatch_grace'};
 }
@@ -29966,7 +29969,7 @@ return v91?.resume?.();}});
     targetFloor:null,processedFloor:null,exitRequestedAt:0,revisit:null,lastRevisitAt:0,
 
     startFloor:null,enteredInstance:false,pausedUntil:0,cooldownRounds:0,pauseReason:'',
-    scopeKind:null,scopeMismatchSince:0,scopeMismatchMs:0};
+    scopeKind:null,scopeMismatchSince:0,scopeMismatchMs:0,scopeGuardReason:'idle'};
 
   const now=__captureESMFunction((__esmLocal1727=(()=>Date.now())),"now"),n=__captureESMFunction((__esmLocal1728=(x=>{const v=Number(x);return Number.isSafeInteger(v)?v:null;})),"n");
 
@@ -30126,19 +30129,29 @@ __esmLocal1744=actorOK;
 
   // stop instead of treating another map's mission as the same battle.
   function scopeGuard(){
-    if(S.phase!=='fighting'||!S.pending){S.scopeMismatchSince=0;S.scopeMismatchMs=0;S.scopeKind=null;return true;}
+    if(S.phase!=='fighting'||!S.pending){
+      S.scopeMismatchSince=0;S.scopeMismatchMs=0;S.scopeKind=null;S.scopeGuardReason='idle';return true;
+    }
 
     let kind=null;
     try{kind=W.KVPV_FAR_SCOPE?.status?.()?.kind??null;}catch(_){}
 
     S.scopeKind=kind;
-    if(kind==null||kind==='')return true; // unknown scope: battle timeout is still the authority
+    if(kind==null||kind===''){
+      S.scopeGuardReason='scope_unknown';return true; // battle timeout stays authoritative
+    }
+
+    const expected='LINH'+'_LUNG';
+    let decision=linhLungScopeGuardDecision({phase:S.phase,pendingFloor:S.pending.floor,
+      scopeKind:kind,mismatchMs:S.scopeMismatchMs,graceMs:C.scopeGuardGraceMs,expectedScopeKind:expected});
+    S.scopeGuardReason=decision.reason;
+    if(decision.action==='none')return true; // verified Linh Lung fight: never stop it
 
     if(!S.scopeMismatchSince)S.scopeMismatchSince=now();
     S.scopeMismatchMs=now()-S.scopeMismatchSince;
-
-    const decision=linhLungScopeGuardDecision({phase:S.phase,pendingFloor:S.pending.floor,
-      scopeKind:kind,mismatchMs:S.scopeMismatchMs,graceMs:C.scopeGuardGraceMs});
+    decision=linhLungScopeGuardDecision({phase:S.phase,pendingFloor:S.pending.floor,
+      scopeKind:kind,mismatchMs:S.scopeMismatchMs,graceMs:C.scopeGuardGraceMs,expectedScopeKind:expected});
+    S.scopeGuardReason=decision.reason;
 
     if(decision.action==='stop'){
       error(`Scope changed to ${kind} while fighting floor ${S.pending.floor}; tower stopped without changing floor`);
@@ -30484,7 +30497,7 @@ __esmLocal1754=tick;
     S.floorAttempts.clear();S.history.length=0;S.lastModelFetch=0;
 
     S.invalidSince=0;S.targetFloor=target;S.exitRequestedAt=0;
-    S.scopeKind=null;S.scopeMismatchSince=0;S.scopeMismatchMs=0;
+    S.scopeKind=null;S.scopeMismatchSince=0;S.scopeMismatchMs=0;S.scopeGuardReason='idle';
 
     S.startFloor=floor().current??null;S.pausedUntil=0;S.cooldownRounds=0;S.pauseReason='';
 
@@ -30561,7 +30574,8 @@ __esmLocal1755=start;
       battleWindowEstimateOnly:true,
 
       scopeKind:S.scopeKind??null,scopeMismatchMs:S.scopeMismatchMs||0,
-      scopeGuardGraceMs:C.scopeGuardGraceMs,scopeGuardActive:S.phase==='fighting'&&!!S.pending,
+      scopeGuardGraceMs:C.scopeGuardGraceMs,scopeGuardReason:S.scopeGuardReason||'idle',
+      scopeGuardActive:S.phase==='fighting'&&!!S.pending,
 
       lastError:S.lastError||null,allowedToEnter:safeToEnter(),revisit:S.revisit??null,
 
