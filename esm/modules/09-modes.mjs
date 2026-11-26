@@ -103,7 +103,12 @@ export function initialize(){
   // on `not_tianquan_boss`, HitRun yields to TH300, and the only native target
   // search lived in the Tru Tien branch. Keep one bounded re-acquire path.
   const FAR_RING_KINDS=Object.freeze(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
-  let lastFarTargetSearchAt=-Infinity,farTargetSearches=0;
+  let lastFarTargetSearchAt=-Infinity,farTargetSearches=0,lastFarForcedKey='';
+  // A controller can also stop while the old target still passes the loose
+  // scope gate. Watch the shared caster counter and run one bounded recovery
+  // instead of leaving the actor parked at 306/307 with no skill sender.
+  const FAR_NO_CAST_WATCHDOG_MS=4000,FAR_WATCHDOG_COOLDOWN_MS=5000;
+  let lastFarCastCount=0,lastFarCastAt=-Infinity,lastFarWatchdogAt=-Infinity,farWatchdogRecoveries=0;
   // TH300.stop() calls back into KVPV_MODE.stop() to release the guarded
   // combat hook. Without this latch the two stop() paths recurse forever.
   let modeStopping=false;
@@ -230,6 +235,10 @@ __esmLocal5=guardEntryMove;
 
     }
 
+    // A new floor/wave is a new target generation. Force one native re-select
+    // before trusting the loose Linh Lung / Phù Văn eligibility gate.
+    const generationKey=scope.kind+'/'+String(scope.current??'')+'/'+String(scope.floor??'');
+    if(reacquireFarTarget(scope,target,'floor_changed',{force:true,forceKey:generationKey}))return;
     if(reacquireFarTarget(scope,target,'tower'))return;
     if(!__callKVPV1(target))return;
     if(scope.kind==='ALL_BOSS'&&(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)||W.KVPV?.core?.scene?.can?.('combat','hitrun')===false))return;
@@ -289,6 +298,11 @@ __esmLocal7=syncTowerBoss;
 
     const target=me?.getComponent?.(W._d?._Yct?._Het)?.target;
 
+    // Same target-generation rule for Thiên Quan: a new wave/curLv must not
+    // inherit the previous wave's native selection.
+    const generationKey=scope.kind+'/'+String(scope.current??'')+'/'+String(W._Ba?._Co?._Mo?.ins?.curLv??'')+
+      '/'+String(target?.property?.get?.('occ')??'')+'/'+String(target?.property?.get?.('id')??target?.id??'');
+    if(reacquireFarTarget(scope,target,'wave_changed',{force:true,forceKey:generationKey}))return;
     if(reacquireFarTarget(scope,target,'tian_quan'))return;
     if(!__callKVPV4(target))return;
 
@@ -373,7 +387,7 @@ __esmLocal8=syncTianQuanBoss;
       __getKVPV7()?.setClientPace?.(1); // restore original default for other modes
     if(scope){const key=scope.kind+'/'+scope.current+'/'+(scope.floor??'');
 
-      if(lastScopeKey!==null&&lastScopeKey!==key){stopOwners('Đổi phạm vi/map/tầng');S.mode=MODE.OFF;towerAttempt=null;lastTianQuanKey=null;lastTqRetryAt=-Infinity;}
+      if(lastScopeKey!==null&&lastScopeKey!==key){stopOwners('Đổi phạm vi/map/tầng');S.mode=MODE.OFF;towerAttempt=null;lastTianQuanKey=null;lastTqRetryAt=-Infinity;resetFarWatchdog('scope_changed');}
 
 
       lastScopeKey=key;}
@@ -433,7 +447,7 @@ __esmLocal8=syncTianQuanBoss;
 
     if(S.mode===MODE.OFF&&W._Ba?._rJ?._O$?.ins?.isDead!==true){try{start(scopedMode);}catch(e){S.lastError=String(e?.message||e);S.reason=S.lastError;}}
 
-    if(S.mode!==MODE.OFF){syncTowerBoss();syncTianQuanBoss();}
+    if(S.mode!==MODE.OFF){syncTowerBoss();syncTianQuanBoss();observeFarCastWatchdog();}
 
   }
 __esmLocal9=syncMap;
@@ -464,22 +478,63 @@ __esmLocal10=watchMap;
   // RPC, cooldown, range or server state. The scope eligibility gate is the
   // authority: a stale live monster from the previous wave is not a valid Boss
   // target and must not freeze the ring forever.
-  function reacquireFarTarget(scope,target,reason){
+  function reacquireFarTarget(scope,target,reason,options={}){
     if(!scope||scope.inside!==true||!FAR_RING_KINDS.includes(String(scope.kind??'')))return false;
+    const force=options.force===true,forcedKey=String(options.forceKey??'');
+    // A floor/wave change is a new target generation. Linh Lung / Phù Văn only
+    // have a loose type-1 gate, so a leftover live monster would otherwise stay
+    // "eligible" and freeze the ring. Force one native re-select per key.
+    if(force&&forcedKey!==''&&forcedKey===lastFarForcedKey)return false;
     // Keep the current target only when this scope still accepts it. On Thiên
     // Quan the gate checks the config occ for the active wave, so a leftover
     // live monster from the prior wave correctly falls through to native re-selection.
-    if(__callKVPV1(target))return false;
+    if(!force&&__callKVPV1(target))return false;
     const now=Date.now();
     if(now-lastFarTargetSearchAt<1000)return false;
     if(W._Ba?._rJ?._O$?.ins?.isDead===true||now<Number(W.__KVPV_USER_UI_UNTIL||0))return false;
     const user=W._Ba?._rJ?._O$?.ins;
     if(typeof user?.selectTar!=='function')return false;
     lastFarTargetSearchAt=now;farTargetSearches++;
+    if(force&&forcedKey!=='')lastFarForcedKey=forcedKey;
     try{user.selectTar(1,-1);log('FAR-TARGET-SEARCH',String(scope.kind)+'/'+String(reason||'no_eligible_target'));}
     catch(error){S.lastError=String(error?.message||error);log('FAR-TARGET-ERROR',S.lastError);}
     S.reason='Far ring: đang chọn lại Boss';
     return true;
+  }
+
+  function resetFarWatchdog(reason=''){
+    lastFarCastCount=0;lastFarCastAt=-Infinity;lastFarWatchdogAt=-Infinity;lastFarForcedKey='';
+    if(reason)log('FAR-WATCHDOG-RESET',String(reason));
+  }
+
+  // Last-resort recovery for the shared "stands at 306/307 but casts nothing"
+  // state. It only runs after a real no-cast window, never on entry, and it
+  // keeps every user/UI/death/event/manual gate. Recovery is native target
+  // selection plus the existing controller handoff; no RPC or cooldown edits.
+  function observeFarCastWatchdog(){
+    const scope=__getKVPV2()?.status?.();
+    if(!scope||scope.inside!==true||!FAR_RING_KINDS.includes(String(scope.kind??'')))return;
+    const st=__getKVPV7()?.status?.(false);
+    const casts=Number(st?.fastCasts??0);
+    if(!Number.isFinite(casts))return;
+    const now=Date.now();
+    // First observation arms the window even when the caster has never cast.
+    if(lastFarCastAt<0){lastFarCastCount=casts;lastFarCastAt=now;return;}
+    if(casts!==lastFarCastCount){lastFarCastCount=casts;lastFarCastAt=now;return;}
+    if(now-lastFarCastAt<FAR_NO_CAST_WATCHDOG_MS)return;
+    if(now-lastFarWatchdogAt<FAR_WATCHDOG_COOLDOWN_MS)return;
+    if(!valid()||W._Ba?._rJ?._O$?.ins?.isDead===true||now<Number(W.__KVPV_USER_UI_UNTIL||0)||
+       W.document?.hidden===true||W.KVPV_ENTRY_POLICY?.manual===true||W.KVPV_EVENT_PRIORITY?.hold?.())return;
+    const me=W._C?._Ba?.instance?.getRole?.(Number(initialActor));
+    const target=me?.getComponent?.(W._d?._Yct?._Het)?.target;
+    if(!target)return;
+    let targetOk=false;
+    try{targetOk=__callKVPV1(target)===true;}catch(_){targetOk=false;}
+    lastFarWatchdogAt=now;farWatchdogRecoveries++;
+    const reason=targetOk?'no_cast_rearm':'no_cast_target';
+    if(reacquireFarTarget(scope,target,'watchdog_'+reason,{force:!targetOk}))return;
+    if(scope.kind==='THIEN'+'_QUAN')syncTianQuanBoss();else syncTowerBoss();
+    log('FAR-WATCHDOG',String(scope.kind)+'/'+reason);
   }
 
   // A relogin changes actorId mid-session. The old frozen initialActor made
@@ -598,7 +653,12 @@ __esmLocal17=cleanState;
       longRangeProof:z.long?.confirmedSkills||z.long?.confirmedOver300||[],longScan:z.long?.operation==='SCAN',
 
       range281Enabled:z.range?.enabled===true && z.range?.hookAttached===true,
-      farTargetSearches,
+      farTargetSearches,farForcedKey:lastFarForcedKey,
+      farWatchdog:{recoveries:farWatchdogRecoveries,noCastMs:FAR_NO_CAST_WATCHDOG_MS,
+        cooldownMs:FAR_WATCHDOG_COOLDOWN_MS,castCount:lastFarCastCount,
+        lastCastAt:lastFarCastAt<0?null:lastFarCastAt,
+        sinceCastMs:lastFarCastAt<0?null:Date.now()-lastFarCastAt,
+        lastRecoveryAt:lastFarWatchdogAt<0?null:lastFarWatchdogAt},
 
       errors:S.errors,lastError:S.lastError,history:S.history.slice(-8),
 
@@ -652,7 +712,7 @@ __esmLocal19=choose;
 
       releaseEntryMove();
 
-      scopedMode=null;lastTianQuanKey=null;lastTqRetryAt=-Infinity;if(mapTimer!=null){(__getKVPV12()?.timers?.clearInterval??W.clearInterval)?.(mapTimer);mapTimer=null;}
+      scopedMode=null;lastTianQuanKey=null;lastTqRetryAt=-Infinity;resetFarWatchdog('stop');if(mapTimer!=null){(__getKVPV12()?.timers?.clearInterval??W.clearInterval)?.(mapTimer);mapTimer=null;}
 
       stopOwners(reason);S.mode=MODE.OFF;S.reason=reason;S.switches++;
 
@@ -801,7 +861,7 @@ __esmLocal21=start;
 
   
 
-  function armTianQuan(){lastTianQuanKey=null;lastTqRetryAt=-Infinity;watchMap(MODE.BOSS_TH300_SCAN);syncMap();return status(false);}
+  function armTianQuan(){lastTianQuanKey=null;lastTqRetryAt=-Infinity;resetFarWatchdog('arm');watchMap(MODE.BOSS_TH300_SCAN);syncMap();return status(false);}
 __esmLocal22=armTianQuan;
 
 

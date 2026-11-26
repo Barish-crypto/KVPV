@@ -1312,10 +1312,11 @@ __esmLocal133=stageOcc;
 
   function eligible(t,scope=__getKVPV4()?.status?.()){
     if(!t||t.isValid===false)return false;
-    const type=Number(prop(t,'type'));
-    if(type!==1&&!(scope?.inside&&scope.kind==='TRU_TIEN'&&type===3))return false;
-    const occ=stageOcc(scope?.kind);
-    return occ!==null&&Number(prop(t,'occ'))===occ;
+    // One authority for every far-ring owner. The old local stageOcc() read the
+    // current target's own occ for Linh Lung / Phù Văn, so a leftover monster
+    // was compared with itself and stayed "eligible" after a wave change.
+    // KVPV_FAR_SCOPE.eligible() also owns TRU_TIEN / Thiên Quan exceptions.
+    try{return __callKVPV1(t)===true;}catch(_){return false;}
   }
 __esmLocal134=eligible;
 
