@@ -276,10 +276,11 @@ __esmLocal11=expeditionFinalBoss;
   const FAR_STANDOFF_TQ_GOAL=306;
   const FAR_MELEE_GOAL=240,FAR_MELEE_MIN=220,FAR_MELEE_MAX=260;
   W.__KVPV_FAR_STANDOFF_OFF=false;
-  // Temporary single-map focus: run Thiên Quan only. Linh Lung / Phù Văn
-  // entry, auto-arm and profile setup stay dormant until re-enabled here.
-  // configure({enabled:false}) restores both at once without a reload.
-  const TQ_FOCUS={enabled:true,linhLung:false,phuVan:false};
+  // Single-map focus is opt-in for short tests only. The normal profile runs
+  // all three far rings, so leaving this on by default stopped the Linh Lung
+  // auto-arm and the Phù Văn rqEtScene(2201) entry path on every fresh tab.
+  // configure({enabled:true}) still pauses both towers without a reload.
+  const TQ_FOCUS={enabled:false,linhLung:false,phuVan:false};
   function focusBlocks(kind){
     if(TQ_FOCUS.enabled!==true)return false;
     const k=String(kind??'');

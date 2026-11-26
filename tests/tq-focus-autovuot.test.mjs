@@ -47,25 +47,33 @@ function setGlobal(name, value) {
   Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
 }
 
-test('temporary Thiên Quan focus blocks only Linh Lung / Phù Văn and can be restored', () => {
+test('focus is off by default so all three far rings can run; opt-in still pauses both towers', () => {
   const w = minimalWindow();
   initializeFarScope();
   const focus = w.KVPV_TQ_FOCUS;
   assert.deepEqual(focus.status(), {
+    enabled: false, linhLung: false, phuVan: false,
+    blocked: { linhLung: false, phuVan: false }
+  });
+  assert.equal(focus.blocks('THIEN_QUAN'), false);
+  assert.equal(focus.blocks('LINH_LUNG'), false);
+  assert.equal(focus.blocks('PHU_VAN'), false);
+
+  assert.deepEqual(focus.configure({ enabled: true, linhLung: false, phuVan: false }), {
     enabled: true, linhLung: false, phuVan: false,
     blocked: { linhLung: true, phuVan: true }
   });
   assert.equal(focus.blocks('THIEN_QUAN'), false);
   assert.equal(focus.blocks('LINH_LUNG'), true);
   assert.equal(focus.blocks('PHU_VAN'), true);
-  assert.deepEqual(focus.configure({ enabled: false }), {
-    enabled: false, linhLung: false, phuVan: false,
-    blocked: { linhLung: false, phuVan: false }
-  });
-  assert.equal(focus.blocks('PHU_VAN'), false);
+
   focus.configure({ enabled: true, linhLung: true });
   assert.equal(focus.blocks('LINH_LUNG'), false);
   assert.equal(focus.blocks('PHU_VAN'), true);
+  assert.deepEqual(focus.configure({ enabled: false }), {
+    enabled: false, linhLung: true, phuVan: false,
+    blocked: { linhLung: false, phuVan: false }
+  });
   assert.throws(() => focus.configure({ phuVan: 'yes' }), /boolean/);
 });
 
@@ -126,6 +134,7 @@ test('Phù Văn focus pause still arms the far-ring profile on an already-loaded
 test('Linh Lung and Phù Văn entry paths honor the temporary focus toggle', () => {
   const w = minimalWindow();
   initializeFarScope();
+  w.KVPV_TQ_FOCUS.configure({ enabled: true, linhLung: false, phuVan: false });
   let towerStarts = 0;
   let armed = 0;
   w.KVPV_LINHLUNG922 = { start() { towerStarts++; return { ok: true }; }, stop() {} };
