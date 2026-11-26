@@ -221,6 +221,18 @@ test('Linh Lung / Phù Văn 307 is exact for waypoints, with a separate cast ban
   assert.match(range, /FAR_RING_SCOPES\.includes\(__getKVPV4\(\)\?\.status\?\.\(\)\?\.kind\)&&W\.KVPV_MOVE_ATTACK\?\.standStill\?\.\(\)===true/);
 });
 
+test('legacy local visual fallback declares its far-scope flags on all three maps', () => {
+  const source = read('esm/modules/08-range-evidence.mjs');
+  const start = source.indexOf('function animationCall(');
+  const end = source.indexOf('__esmLocal122=animationCall', start);
+  assert.ok(start >= 0 && end > start, 'animationCall must exist');
+  const body = source.slice(start, end);
+  assert.match(body, /scope=String\(__getKVPV4\(\)\?\.status\?\.\(\)\?\.kind\?\?''\)/);
+  assert.match(body, /inTower=FAR_RING_SCOPES\.includes\(scope\)/, 'all three towers keep the legacy visual fallback');
+  assert.match(body, /inTQ=scope===STAGE_KIND&&tqFive\?\.active\(\)===true&&ST\.running===true/);
+  assert.match(body, /inTQ&&tqFive\.allowsTuyetHoc\(\)/, 'tqFive is dereferenced only after inTQ passes');
+});
+
 test('auto Thiên Quan configures 306 (TQ) / 240 (melee) standoff goal', () => {
   const w = minimalWindow();
   const interleaved = [];

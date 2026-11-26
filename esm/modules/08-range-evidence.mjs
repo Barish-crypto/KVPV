@@ -1165,6 +1165,12 @@ __esmLocal117=restoreSpeedClips;
     // the global visual controller is disabled (legacy/A-B fallback).
     if(W.KVPV_COMBAT_VISUAL?.enabled?.())return native.apply(self,args);
     const id=Number(args[0]),avatar=self?._Qrt,
+      // Keep the legacy local visual fallback alive when the global controller
+      // is disabled. These scope flags were lost in an earlier refactor, which
+      // made every combat animation throw on all three far-ring maps.
+      scope=String(__getKVPV4()?.status?.()?.kind??''),
+      inTower=FAR_RING_SCOPES.includes(scope),
+      inTQ=scope===STAGE_KIND&&tqFive?.active()===true&&ST.running===true,
       thVisual=id>=1001&&id<=1008&&inTQ&&tqFive.allowsTuyetHoc()===true&&CFG.tqTuyetHocVisualSpeed>1,
       tqBasicVisual=inTQ&&id>=8001&&id<=8005&&CFG.tqBasicVisualSpeed>1,
       towerSkillVisual=inTower&&!isBasic(id)&&candidate(id)&&CFG.basicAnimationSpeed>1,

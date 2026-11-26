@@ -9,7 +9,7 @@ Daily details: `.workbuddy-ai/memory/YYYY-MM-DD.md` (append-only). Only durable 
 
 ## Combat
 - `KVPV_ASK_GAP_MS=100` default (clamp 1..5000). TH policy: 12 basics AND 5000ms. PvP pools separate. 5 candidates per ask, pacer 75ms, `round_robin|damage_first`.
-- Visual tween `1e9` (`false` -> 99); skip move/idle/death/attack animations. Auto burst off; manual burst `burstThGapMs=1500`, never bypass TH policy.
+- Visual tween `1e9` (`false` -> 99); skip move/idle/death/attack animations. Auto burst off; manual burst `burstThGapMs=1500`, never bypass TH policy. `08.animationCall()` legacy fallback must declare `scope/inTower/inTQ`; losing them throws on all three far rings when global visual is disabled.
 - Server owns boss immortality; never fake it. Self-invincibility `90` uses learned skills only.
 - Companion budgets: main 12/s, clone 5/s, castsPerPoll 2/1, minGap 0, Thần Thú 4/2 @15ms; player ~10/s. Explicit `companionRole` wins. `farSupport:true` skips native range only after verified target. Skill package `.31` auto-adds Ma Thần + Biến Thân, restores the tower Tuyệt Học gate, keeps tower jump opt-in.
 - Catalog: 8006 jump is opt-in everywhere, including both towers; no auto-enable that can break the fixed ring. 5611-5614 = Phúc Oa, 7701-7712 = Thần Thú.
