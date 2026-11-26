@@ -8,7 +8,7 @@ Daily details: `.workbuddy-ai/memory/YYYY-MM-DD.md` (append-only). Only durable 
 - Keep `modeStopping` + `thStopping` latches. Module `72` must `pendingModules.push(file);continue;`. Keep `40/55` idle stubs; self-heal `43.resetProfile()`, `12.resetAdaptive()`.
 
 ## Combat
-- `KVPV_ASK_GAP_MS=100` default (clamp 1..5000). TH policy: 12 basics AND 5000ms. PvP pools separate. 3 candidates per ask, pacer 75ms, `round_robin|damage_first`.
+- `KVPV_ASK_GAP_MS=100` default (clamp 1..5000). TH policy: 12 basics AND 5000ms. PvP pools separate. 5 candidates per ask, pacer 75ms, `round_robin|damage_first`.
 - Visual tween `1e9` (`false` -> 99); skip move/idle/death/attack animations. Auto burst off; manual burst `burstThGapMs=1500`, never bypass TH policy.
 - Server owns boss immortality; never fake it. Self-invincibility `90` uses learned skills only.
 - Companion budgets: main 12/s, clone 5/s, castsPerPoll 2/1, minGap 0, Thần Thú 4/2 @15ms; player ~10/s. Explicit `companionRole` wins. `farSupport:true` skips native range only after verified target. Skill package `.31` auto-adds Ma Thần + Biến Thân, restores the tower Tuyệt Học gate, keeps tower jump opt-in.

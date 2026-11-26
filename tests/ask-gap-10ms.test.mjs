@@ -61,6 +61,12 @@ test('TH300 sweep and combo status report the 100ms ask gap with a 1ms scan conf
   assert.equal(typeof w.KVPV_TH300?.status, 'function', 'TH300 status must install after initialize');
   assert.equal(w.KVPV_COMBO_POLICY.status().askGapMs, 100);
   const source = read('esm/modules/08-range-evidence.mjs');
+  assert.ok(source.includes('mặc định 100 ms'), 'range header must advertise the active 100ms default');
+  assert.ok(!source.includes('mặc định 500 ms'), 'range header must not keep the old 500ms default');
+  assert.ok(source.includes('12 đòn thường và 5000 ms'), 'range header must match the TH policy');
+  assert.ok(read('esm/modules/00-skill-pacing.mjs').includes('mặc định 100 ms'), 'pacing header must match the active default');
+  assert.match(source, /const ASK_TRIES=5;/);
+  assert.ok(read('docs-tieng-viet/HUONG_DAN.md').includes('thử tối đa 5 ứng viên'), 'guide must match ASK_TRIES=5');
   assert.match(source, /scanMs:1,/);
   assert.match(source, /basicAnimationSpeed:99/);
   assert.match(source, /const mixed=\{enabled:true/);

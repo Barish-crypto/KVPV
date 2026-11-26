@@ -62,8 +62,14 @@ function check(){
   const head=git(['rev-parse','HEAD']);
   const remote=git(['rev-parse','@{u}']);
   if(head===remote){writeStatus('up_to_date',`branch=${branch}; commit=${head.slice(0,12)}`);return;}
+  const counts=git(['rev-list','--left-right','--count','HEAD...@{u}']).trim().split(/\s+/).map(Number);
+  const [ahead,behind]=counts;
+  if(!Number.isFinite(ahead)||!Number.isFinite(behind))throw Error('Không đếm được ahead/behind so với upstream');
+  if(ahead>0&&behind===0){writeStatus('local_ahead',`branch=${branch}; local hơn remote ${ahead} commit; không pull, không tự push`);return;}
+  if(ahead>0&&behind>0){writeStatus('diverged',`branch=${branch}; local ${ahead} / remote ${behind} commit; không tự merge, rebase hoặc reset`);return;}
+  // behind=0 is handled above; only a clean fast-forward reaches this point.
   try{git(['merge-base','--is-ancestor',head,remote]);}
-  catch(_){writeStatus('diverged','Nhánh local khác remote; không tự merge, rebase hoặc reset');return;}
+  catch(_){writeStatus('diverged',`branch=${branch}; local khác remote; không tự merge, rebase hoặc reset`);return;}
   // While files are changing, the Native Host verification waits for this lock.
   try{const fd=fs.openSync(maintenance,'wx');fs.writeFileSync(fd,`git-sync ${process.pid}\n`);fs.closeSync(fd);ownedMaintenance=true;}
   catch(e){writeStatus('paused','maintenance lock vừa được tạo bởi một tác vụ khác');return;}
