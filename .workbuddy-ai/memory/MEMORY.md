@@ -9,7 +9,7 @@ Daily append-only details live in `YYYY-MM-DD.md`; this file keeps durable invar
 - `KVPV_MODE.stop()` / `KVPV_TH300.stop()` call each other: keep latches `modeStopping` and `thStopping`. Module `72` must `pendingModules.push(file); continue;`. Keep `40/55` idle stubs and self-heal `43.resetProfile()` / `12.resetAdaptive()`.
 
 ## Combat
-- `KVPV_ASK_GAP_MS=2000` default, clamp `1..5000`; console overrides allowed. TH/engine scan follows the gap; basic cadence 12 plus TH policy = 12 basics AND 5000 ms. PvP pools stay separate (`77/78/80/81`). DPS: three candidates per ask window, pacer cap 75 ms, `round_robin|damage_first`; `08` memoizes skill variety.
+- `KVPV_ASK_GAP_MS=500` default, clamp `1..5000`; console overrides allowed (`=2000` slower, `=8` old fast). TH/engine scan follows the gap; basic cadence 12 plus TH policy = 12 basics AND 5000 ms. PvP pools stay separate (`77/78/80/81`). DPS: three candidates per ask window, pacer cap 75 ms, `round_robin|damage_first`; `08` memoizes skill variety.
 - Visual tween `1e9` (`false` -> 99); skip movement/idle/death/attack animations. Auto burst is off; manual burst uses `burstThGapMs=1500`, never bypass TH policy with `burstActive||...`.
 - Server owns boss immortality (`attr_buff` 31/32, errors 133092/133093); do not fake it. Opt-in self-invincibility `90` uses learned skills only.
 - Companion `farSupport:true` skips native range only after verified monster target; `configure({farSupport:false})` opts out. Skill package `.29` auto-adds Ma Thần + Biến Thân. Explicit `companionRole:'main'|'clone'` wins over `profileSource`. Disconnect-safe budgets: main 24/s, clone 10/s, castsPerPoll 4/1, minGap 0, Thần Thú 6/3 at 15 ms. Player stays ~10/s; do not restore 80/s companion budget.

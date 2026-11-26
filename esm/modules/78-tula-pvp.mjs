@@ -80,7 +80,7 @@ const C={enabled:old?.config?.enabled!==false,pollMs:16,moveFactor:99,stopDistan
   // Prefer the weakest nearby PLAYER (Tu La is a PvP arena). Falls back to
   // the native boss target when no eligible player exists or selection fails.
   preferWeakPlayers:true,playerReselectMs:800,playerAckMs:1500,maxPlayerCandidates:20};
-const askGap=()=>{const n=Number(W.KVPV_ASK_GAP_MS??2000);return Number.isFinite(n)&&n>=1&&n<=5000?n:2000;};
+const askGap=()=>{const n=Number(W.KVPV_ASK_GAP_MS??500);return Number.isFinite(n)&&n>=1&&n<=5000?n:500;};
 const PICK={pendingId:'',pendingAt:0,lockedId:'',chosenFight:null,mode:'native_boss',selectCalls:0,selectFailures:0,fallbacks:0,lastSelectAt:0,lastReason:'',candidateCount:0};
 const S={timer:null,armed:false,enemyId:'',reason:'waiting_tula',lastError:'',armedCount:0,disarmedCount:0,
   casts:0,thCasts:0,basicCasts:0,lastSkill:null,blocked:0,moveBase:null,moveApplied:null,

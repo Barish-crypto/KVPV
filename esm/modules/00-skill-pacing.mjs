@@ -1,7 +1,7 @@
 /* ===== KVPV SRC =====
  * Giữ nhịp hỏi skill để không hỏi dồn đến mức ngắt kết nối.
  * Nhịp dựa trên các phát đánh trúng đã quan sát xong, không dựa trên số lần gửi.
- * Người chơi PvE dùng sàn hỏi chung `KVPV_ASK_GAP_MS`, mặc định 2000 ms để tránh quá tải gửi lệnh. Có thể đổi trong console (`window.KVPV_ASK_GAP_MS=3000` để chậm hơn nữa, hoặc `=8` để về bản nhanh cũ). File nhịp này không bỏ qua hồi của Linh Thú, Phúc Oa, Phi Phong, Ngự Thú.
+ * Người chơi PvE dùng sàn hỏi chung `KVPV_ASK_GAP_MS`, mặc định 500 ms — đủ thấy skill đánh liên tục mà vẫn chậm hơn bản 8 ms từng gây disconnect. Có thể đổi trong console (`window.KVPV_ASK_GAP_MS=2000` để chậm hơn, hoặc `=8` để về bản nhanh cũ). File nhịp này không bỏ qua hồi của Linh Thú, Phúc Oa, Phi Phong, Ngự Thú.
  */
 import {getKVPV_SKILL_PACING as __getKVPV0} from '../api.mjs';
 export function call_KVPV_SKILL_PACING_create(...args){const target=globalThis["KVPV_SKILL_PACING"];const fn=globalThis["KVPV_SKILL_PACING"]?.["create"];if(typeof fn!=='function')throw Error("KVPV_SKILL_PACING.create is not available");return Reflect.apply(fn,target,args);}
@@ -39,7 +39,7 @@ export function initialize(){
 
 /* Bounded pacing based on completed direct-hit observations, not send counts. */
 
-window.KVPV_ASK_GAP_MS=2000;
+window.KVPV_ASK_GAP_MS=500;
 const FAR_RING_SCOPES=Object.freeze(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
 // All three far-ring scopes stand still and keep casting; the 310 back-off
 // still applies if a controller drags the actor inside the ring.
@@ -832,7 +832,7 @@ return this.status();},
 
       lastAction:__captureESMFunction((__esmLocal4b=(()=>lastAction)),"lastAction"),
 
-      status:__captureESMFunction((__esmLocal5=(()=>({enabled:true,context,paceMs:pace,askGapMs:Number(window.KVPV_ASK_GAP_MS??2000),minMs:1,maxMs:steps[ceiling],batchSize:8,pendingSamples:batch.length,
+      status:__captureESMFunction((__esmLocal5=(()=>({enabled:true,context,paceMs:pace,askGapMs:Number(window.KVPV_ASK_GAP_MS??500),minMs:1,maxMs:steps[ceiling],batchSize:8,pendingSamples:batch.length,
 
         acceptedSamples:accepted,ignoredSamples:ignored,changes,lastAction,
 

@@ -2271,7 +2271,7 @@ test('skill package owns auto Ma Than and transform start/stop', () => {
     assert.equal(preset.version, '2026-11-26.29');
     assert.deepEqual(preset.maThan, { enabled: true });
     assert.deepEqual(preset.transform, { enabled: true });
-    assert.match(preset.status().diagnosis, /sàn hỏi skill 2000ms/);
+    assert.doesNotMatch(preset.status().diagnosis, /sàn hỏi skill 2000ms/, '500ms is no longer diagnosed as slow');
     assert.match(preset.diagnosis(), /actor chính: 24 cast\/s/);
     assert.equal(calls.maStart, 1, 'boot apply starts Ma Than');
     assert.equal(calls.trStart, 1, 'boot apply starts transform');
