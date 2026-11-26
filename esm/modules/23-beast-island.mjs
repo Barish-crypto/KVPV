@@ -1,7 +1,7 @@
 /* ===== KVPV SRC =====
  * Thần Thú Đảo. KVPV_BEAST_ISLAND.
  * Scene 49 là tầng 2: Phượng Huyết, Long Phách và boss. Scene 48 là map vô hạn 3 boss.
- * handleInfinite khi còn boss sống thì infiniteFight và bossCombatOcc để basicBossTick đánh. Hết lượt trong ngày thì tắt infiniteFight.
+ * handleInfinite khi còn boss sống thì infiniteFight và bossCombatOcc để basicBossTick đánh. Một lượt scene 48 là chu kỳ 3 giờ: chỉ thoát sau khi hạ đủ 3 boss.
  * basicCombatReady nhận scene 48 chỉ khi infiniteFight, còn lại scene 49. Đánh bằng bộ skill chung, đứng 310, setTarget khi target combat khác boss.
  * hold() sự kiện: chưa vào 48/49 thì nhả lease và chờ. Đang ở trong và phase opening thì rqEtScene(0) tối đa một lần mỗi 15 giây. Trong 5 phút dẫn trước giờ mở, nếu đã ở trong map thì vẫn làm tiếp.
  * Engine daily không tự vào scene 48 khi handlesInfinite() đã true.
@@ -182,6 +182,10 @@ export function initialize(){
   const tag='beast-island-2';
 
   const limits=Object.freeze({phoenix:20,dragon:2,boss:3});
+  // Scene 48 is a 3-hour cycle: one entry per cycle, and the run only ends
+  // after all three bosses are dead. Scene 49 may leave early only for Long
+  // Phách, then comes back after its own respawn window.
+  const INFINITE_CYCLE_MS=3*3600000,LONG_PHACH_WAIT_MS=60000;
 
   const mainId=()=>String(__getKVPV2()?.config?.tinhThanMainId||actor||'');
   const cloneId=()=>String(__getKVPV2()?.config?.tinhThanCloneId||'');
@@ -189,7 +193,8 @@ export function initialize(){
 
   const bossOrder=mainActor?[800,850,900]:cloneActor?[700,750,750]:[750,750,750];
 
-  const infiniteKey='KVPV_BEAST_INFINITE_DONE_'+actor;
+  const infiniteKey='KVPV_BEAST_INFINITE_AT_'+actor;
+  const longPhachKey='KVPV_BEAST_LONG_PHACH_AT_'+actor;
 
   const dayKey=__captureESMFunction((__esmLocal1=(()=>__getKVPV3()?.key?.()||new Date(Date.now()+2*3600000).toISOString().slice(0,10))),"dayKey");
 
@@ -204,7 +209,7 @@ export function initialize(){
   const S={enabled:true,timer:null,lease:false,phase:'WAITING',reason:'starting',lastError:'',
 
     lastRefresh:-Infinity,lastEntry:-Infinity,lastAction:-Infinity,lastTableHook:-Infinity,tableHook:false,idleSince:null,action:'',bossCombatOcc:null,infiniteFight:false,eventExitAt:0,stageAuto:null,hooks:[],bossTrialAt:0,bossQuotaSeen:null,bossFailures:0,bossCandidates:[],manualInside:false,
-    infinite:{witnessed:{},defeated:{},diedAt:{},unseenAt:{},selected:null,lastSelectAt:0,donePending:false,exitAttempts:0,exitAt:0,blockedAt:0,gaveUp:false}};
+    infinite:{witnessed:{},defeated:{},diedAt:{},unseenAt:{},selected:null,lastSelectAt:0,donePending:false,exitAttempts:0,exitAt:0,blockedAt:0,gaveUp:false,entryMarked:false}};
 
   if(carry?.actor===actor&&Number.isFinite(carry.lastEntry))S.lastEntry=carry.lastEntry;
 
@@ -220,6 +225,7 @@ export function initialize(){
       if(!Number.isFinite(Number(inf[key])))inf[key]=0;
     inf.donePending=inf.donePending===true;
     inf.gaveUp=inf.gaveUp===true;
+    inf.entryMarked=inf.entryMarked===true||storedAt(infiniteKey)>0;
   }
 
   const model=__captureESMFunction((__esmLocal3=(()=>W._Ba?._dP?._P5t?.ins)),"model"), cfg=__captureESMFunction((__esmLocal4=(()=>W._ft?._gci?.ins)),"cfg");
@@ -310,7 +316,29 @@ __esmLocal10=snapshot;
 __esmLocal24=infiniteData;
 
 
-  function infiniteDoneToday(){try{return W.localStorage?.getItem(infiniteKey)===dayKey();}catch(_){return false;}}
+  function storedAt(key){try{const n=Number(W.localStorage?.getItem(key));return Number.isFinite(n)&&n>0?n:0;}catch(_){return 0;}}
+  function infiniteCycle(now=Date.now()){
+    const last=storedAt(infiniteKey),next=last?last+INFINITE_CYCLE_MS:0;
+    return {lastEntryAt:last||null,nextEntryAt:next||null,remainingMs:next?Math.max(0,next-now):0,ready:!next||now>=next,cooldownHours:3};
+  }
+  function markInfiniteEntry(now){try{W.localStorage?.setItem(infiniteKey,String(now));}catch(_){}}
+  // A manual teleport into scene 48 also spends the 3-hour cycle. Mark it once
+  // on first sight; never overwrite an existing timestamp while still inside,
+  // otherwise a long run would keep pushing its own cooldown forward.
+  function ensureInfiniteMark(now){
+    const state=S.infinite;
+    if(state.entryMarked)return;
+    if(!storedAt(infiniteKey))markInfiniteEntry(now);
+    state.entryMarked=true;
+  }
+  function longPhachWindow(now=Date.now()){
+    const until=storedAt(longPhachKey);
+    return {waitUntil:until||null,remainingMs:until?Math.max(0,until-now):0,ready:!until||now>=until,retryMs:LONG_PHACH_WAIT_MS};
+  }
+  function markLongPhachWait(now){try{W.localStorage?.setItem(longPhachKey,String(now+LONG_PHACH_WAIT_MS));}catch(_){}}
+  function clearLongPhachWait(){try{W.localStorage?.removeItem(longPhachKey);}catch(_){}}
+  // Kept as a status alias for older dashboards; the real gate is the 3-hour cycle.
+  function infiniteDoneToday(){return !infiniteCycle().ready;}
 __esmLocal29=infiniteDoneToday;
 
 
@@ -352,8 +380,6 @@ __esmLocal30=completeInfinite;
 
       if(confirmed||now-state.exitAt>=INFINITE_EXIT_CONFIRM_MS){
 
-        try{W.localStorage?.setItem(infiniteKey,dayKey());}catch(_){ }
-
         state.donePending=false;state.exitAt=0;state.exitAttempts=0;
         release();S.phase='WAITING';
         S.reason=confirmed?'infinite_complete_server_exit_confirmed':'infinite_complete_outside_map';
@@ -376,8 +402,6 @@ __esmLocal30=completeInfinite;
         if(state.exitAttempts<=INFINITE_EXIT_MAX_TRIES){exit('infinite_exit_retry_'+state.exitAttempts);}
         else{
 
-          try{W.localStorage?.setItem(infiniteKey,dayKey());}catch(_){ }
-
           // `gaveUp` stops the loop that would otherwise restart the whole
           // completion path on the next tick: complete -> exit -> fail -> give
           // up -> complete ...
@@ -394,20 +418,22 @@ __esmLocal30=completeInfinite;
 
     if(q.inside){
 
+      ensureInfiniteMark(now);
+
       if(!q.valid){
         S.infiniteFight=false;S.bossCombatOcc=null;
-        // Same open-ended wait as the lease stall: if the client never returns
-        // three usable rows, leave the map instead of standing there all day.
+        // One entry is worth three bosses, so a late client table is no longer
+        // a reason to burn the run. Keep the scene and wait for the three rows.
         if(!state.blockedAt)state.blockedAt=now;
-        if(now-state.blockedAt>=INFINITE_BLOCK_MAX_MS){state.blockedAt=0;S.manualInside=false;exit('infinite_bad_rows_over_90s');return true;}
-        S.reason='infinite_waiting_three_boss_rows';return true;
+        S.reason=now-state.blockedAt>=INFINITE_BLOCK_MAX_MS?'infinite_bad_rows_over_90s':'infinite_waiting_three_boss_rows';
+        return true;
       }
 
       if(S.phase==='ENTERING'||S.phase==='WAITING')S.phase='ACTIVE';
 
       if(state.gaveUp){
-        // The exit never took and the day is already marked done. Keep trying to
-        // leave on a slow timer without re-running the completion path.
+        // All three bosses are already dead and the 3-hour cooldown started at
+        // entry. Keep trying to leave without re-running the completion path.
         S.infiniteFight=false;S.bossCombatOcc=null;
         if(!state.exitAt||now-state.exitAt>=INFINITE_EXIT_RETRY_MS){state.exitAt=now;exit('infinite_gave_up_leave_map');}
         else S.reason='infinite_gave_up_waiting_exit';
@@ -416,16 +442,11 @@ __esmLocal30=completeInfinite;
 
       if(!S.lease&&!reserve()){
 
-        // Standing inside the infinite map without the scene lease (another
-        // module owns it, or HitRun is running) used to be an open-ended wait.
-        // Give it a bounded window, then leave so the daily queue can move on.
+        // Keep retrying the lease instead of exiting: the 3-hour entry window
+        // is already spent, so leaving here would waste the whole run.
         if(!state.blockedAt)state.blockedAt=now;
-
-        if(now-state.blockedAt>=INFINITE_BLOCK_MAX_MS){
-          state.blockedAt=0;S.manualInside=false;exit('infinite_scene_blocked_over_90s');return true;
-        }
-
-        S.reason='infinite_scene_reserved';return true;
+        S.reason=now-state.blockedAt>=INFINITE_BLOCK_MAX_MS?'infinite_scene_blocked_over_90s':'infinite_scene_reserved';
+        return true;
 
       }
       state.blockedAt=0;
@@ -482,8 +503,10 @@ __esmLocal30=completeInfinite;
     }
 
     S.infiniteFight=false;
-    if(infiniteDoneToday())return false;
+    const cycle=infiniteCycle(now);
+    if(!cycle.ready){S.reason='infinite_cycle_cooldown';return false;}
     state.gaveUp=false;
+    state.entryMarked=false;
 
     if(__getKVPV8()?.isActive?.(561)!==true)return false;
 
@@ -502,9 +525,8 @@ __esmLocal30=completeInfinite;
 
     if(!live){S.reason='infinite_waiting_followed_live_boss';return true;}
 
-    // The infinite path had no entry backoff at all: a rejected entry was
-    // re-requested on every tick (~1 s), spamming rqEtScene. The floor-2 path
-    // already backs off 60 s, so mirror the idea with a shorter window here.
+    // The 3-hour cycle is the real gate; this short backoff only prevents two
+    // entry requests landing in the same second while the scene switches.
     if(now-S.lastEntry<INFINITE_ENTRY_BACKOFF_MS){S.reason='infinite_entry_backoff';return true;}
 
     if(typeof rpc()?.rqEtScene!=='function'||!reserve()){S.reason='infinite_scene_reserved';return true;}
@@ -515,6 +537,7 @@ __esmLocal30=completeInfinite;
     state.exitAt=0;state.exitAttempts=0;state.blockedAt=0;state.gaveUp=false;
 
     q.m.setTempTargetOcc?.(live.id,1);S.phase='ENTERING';S.lastEntry=now;
+    markInfiniteEntry(now);state.entryMarked=true;
 
     rpc().rqEtScene(Number(q.c.getSingleInfo(live.id)[0]),Number(q.tab.lv)||0);
 
@@ -593,12 +616,18 @@ __esmLocal47=exit;
     const d=snapshot(),now=Date.now();refresh();
     const eventHold=__getKVPV5()?.hold?.();
     if(eventHold){
-      const inside=d.inside||infiniteData().inside;
+      const infInside=infiniteData().inside,inside=d.inside||infInside;
       S.infiniteFight=false;S.bossCombatOcc=null;
       if(!inside){
         if(S.lease)release();
         if(S.phase==='ENTERING'||S.phase==='ACTIVE'||S.phase==='EXITING')S.phase='WAITING';
         S.reason='yield_event_'+(eventHold.key||'');return;
+      }
+      // One entry buys three bosses for three hours. An event may preempt the
+      // fight, but leaving before all three are dead throws that entry away.
+      if(infInside&&!S.infinite.donePending&&Object.keys(S.infinite.defeated||{}).length<3){
+        if(S.lease)release();
+        S.reason='yield_event_keep_infinite_scene_'+(eventHold.key||'');return;
       }
       if(eventHold.phase==='opening'){
         S.manualInside=false;
@@ -624,9 +653,9 @@ __esmLocal47=exit;
         if((user()?.isDead===true&&now-S.bossTrialAt>10000)||now-S.bossTrialAt>90000){
           S.bossFailures++;S.bossTrialAt=now;
           if(S.bossFailures>=3){
-            S.manualInside=false;
-            exit('boss_stall_max_retries');
-            return;
+            // Floor 2 only leaves when the quests are done (or Long Phách is
+            // waiting). Restart the attempt in place instead of wasting entry.
+            S.bossFailures=0;S.bossTrialAt=now;S.reason='boss_stall_max_retries';
           }
         }
       }else if(!d.inside)S.bossTrialAt=0;
@@ -651,6 +680,7 @@ __esmLocal47=exit;
     }
 
     const collections=[d.phoenix,d.dragon].filter(__captureESMFunction((__esmLocal50=(q=>q.remaining>0)),""));
+    if(d.dragon.remaining===0)clearLongPhachWait();
     // Main account: only a server-confirmed 3/3 boss quota completes this objective.
     // Exit once, then release the scene so the remaining Daily queue can proceed.
     if(mainActor&&d.boss.used>=3&&d.boss.remaining===0&&collections.length===0){
@@ -674,6 +704,9 @@ __esmLocal47=exit;
       if(__getKVPV7()?.blocks?.('beast_island')){S.reason='priority_quest';release();return;}
 
       if(!todo.length){S.phase='DONE';S.reason='server_daily_quotas_completed';return;}
+
+      const lp=longPhachWindow(now);
+      if(!lp.ready){S.reason='long_phach_waiting_cooldown';return;}
 
       if(now-S.lastEntry<60000){S.reason='entry_backoff';return;}
 
@@ -715,15 +748,24 @@ __esmLocal47=exit;
 
     const next=todo.find(__captureESMFunction((__esmLocal54=(q=>Number(q.row[0])===d.map&&m.getMABossIsLive?.(q.row[4],q===d.boss?1:2,q.row[1])===true)),""));
 
-    if(!next){if(todo.every(__captureESMFunction((__esmLocal55=(q=>Number(q.row[0])!==d.map)),""))){if(S.manualInside){S.reason='manual_floor2_keep_scene';return;}exit('switch_to_target_layer');return;}S.reason='waiting_respawn';S.idleSince??=now;const dragonPending=d.dragon.remaining>0&&Number(d.dragon.row?.[0])===d.map;if(dragonPending&&now-S.idleSince>60000){S.manualInside=false;exit('long_phach_wait_over_60s');return;}if(now-S.idleSince>45000&&!S.manualInside)exit('respawn_wait_release_map');return;}
+    if(!next){
+      if(todo.every(__captureESMFunction((__esmLocal55=(q=>Number(q.row[0])!==d.map)),""))){if(S.manualInside){S.reason='manual_floor2_keep_scene';return;}exit('switch_to_target_layer');return;}
+      S.reason='waiting_respawn';S.idleSince??=now;
+      const dragonPending=d.dragon.remaining>0&&Number(d.dragon.row?.[0])===d.map;
+      if(dragonPending&&now-S.idleSince>=LONG_PHACH_WAIT_MS){S.dragonTrialAt=0;markLongPhachWait(now);S.manualInside=false;exit('long_phach_wait_over_60s');return;}
+      // Phượng Huyết / boss waiting is part of the quest: stay in the map.
+      return;
+    }
 
     S.idleSince=null;
 
     const occ=next.row[4];
 
     const kind=next===d.boss?1:3;
-    if(kind===3&&next===d.dragon){S.dragonTrialAt??=now;if(now-S.dragonTrialAt>60000){S.manualInside=false;exit('long_phach_wait_over_60s');return;}}
-    else S.dragonTrialAt=0;
+    if(kind===3&&next===d.dragon){
+      S.dragonTrialAt??=now;
+      if(now-S.dragonTrialAt>=LONG_PHACH_WAIT_MS){markLongPhachWait(now);S.manualInside=false;exit('long_phach_wait_over_60s');return;}
+    }else S.dragonTrialAt=0;
 
     const key=kind+'/'+occ+'/'+next.used;
 
@@ -839,16 +881,19 @@ __esmLocal63=basicBossTick;
   // instead of leaving a raw key in the dashboard.
   function infiniteDiagnosis(){
     const r=String(S.reason||''),state=S.infinite,defeated=Object.keys(state.defeated||{}).length;
-    if(r.startsWith('infinite_exit_retry_'))return 'đang xin thoát map vô hạn, lần thử '+state.exitAttempts+'/'+INFINITE_EXIT_MAX_TRIES;
-    if(r==='infinite_waiting_exit_retry')return 'chờ nhịp thử thoát tiếp theo (15 giây mỗi lần)';
+    const cycle=infiniteCycle(),lp=longPhachWindow();
+    if(r==='infinite_cycle_cooldown')return 'đã vào map vô hạn trong chu kỳ 3 giờ, còn '+Math.ceil(cycle.remainingMs/60000)+' phút thì vào lại';
+    if(r==='long_phach_waiting_cooldown')return 'Long Phách đang hồi, còn '+Math.ceil(lp.remainingMs/1000)+' giây rồi vào lại tầng 2';
+    if(r.startsWith('infinite_exit_retry_'))return 'đã hạ đủ 3 boss, đang xin thoát map vô hạn (lần '+state.exitAttempts+'/'+INFINITE_EXIT_MAX_TRIES+')';
+    if(r==='infinite_waiting_exit_retry')return 'đã hạ đủ 3 boss, chờ nhịp thử thoát tiếp theo (15 giây mỗi lần)';
     if(r==='three_infinite_bosses_dead_waiting_exit')return 'đã hạ đủ 3 boss, đang chờ server xác nhận thoát map';
     if(r==='infinite_complete_outside_map')return 'đã ra khỏi map vô hạn (server không kịp báo cảnh thường), tính là xong lượt';
-    if(r==='infinite_complete_server_exit_confirmed')return 'đã về cảnh thường, lượt vô hạn hôm nay xong';
-    if(r.startsWith('infinite_exit_gave_up'))return 'xin thoát '+INFINITE_EXIT_MAX_TRIES+' lần không được, đã bỏ lượt để không chặn việc khác';
-    if(r==='infinite_gave_up_waiting_exit')return 'đã bỏ lượt vô hạn hôm nay, chờ nhịp thử thoát map tiếp theo';
-    if(r==='infinite_gave_up_leave_map')return 'đã bỏ lượt vô hạn hôm nay, đang xin thoát map';
-    if(r.startsWith('infinite_scene_blocked'))return 'đứng trong map quá 90 giây mà không có lượt scene, đã tự thoát';
-    if(r.startsWith('infinite_bad_rows'))return 'client không trả đủ 3 dòng boss trong 90 giây, đã tự thoát';
+    if(r==='infinite_complete_server_exit_confirmed')return 'đã về cảnh thường, lượt vô hạn này xong (chu kỳ 3 giờ tính từ lúc vào)';
+    if(r.startsWith('infinite_exit_gave_up'))return 'đã hạ đủ 3 boss nhưng lệnh thoát chưa được, vẫn giữ map cho tới khi thoát';
+    if(r==='infinite_gave_up_waiting_exit')return 'đã hạ đủ 3 boss, chờ nhịp xin thoát map tiếp theo';
+    if(r==='infinite_gave_up_leave_map')return 'đã hạ đủ 3 boss, đang xin thoát map';
+    if(r.startsWith('infinite_scene_blocked'))return 'quá 90 giây chưa có lượt scene, nhưng vẫn giữ map vô hạn để không mất lượt 3 giờ';
+    if(r.startsWith('infinite_bad_rows'))return 'client quá 90 giây chưa trả đủ 3 dòng boss, vẫn giữ map vô hạn để không mất lượt';
     if(r==='infinite_scene_reserved')return 'đang trong map vô hạn nhưng module khác đang giữ lượt scene';
     if(r==='infinite_entry_backoff')return 'vừa xin vào map, chờ 5 giây rồi thử lại';
     if(r==='infinite_waiting_three_boss_rows')return 'client chưa trả đủ 3 dòng boss của map vô hạn';
@@ -858,13 +903,14 @@ __esmLocal63=basicBossTick;
     if(r==='infinite_waiting_safe_common_scene')return 'chưa ở cảnh thường hoặc đang làm việc khác nên chưa vào';
     if(r.startsWith('infinite_bosses_'))return 'đang đánh boss vô hạn, đã hạ '+defeated+'/3';
     if(r==='infinite_lease_lost')return 'mất lượt scene, đang xin lại';
+    if(r.startsWith('yield_event_keep_infinite_scene'))return 'nhường sự kiện nhưng vẫn giữ map vô hạn, chưa hạ đủ 3 boss';
     // The map also stalls on floor-2 reasons, and those were the ones the
     // dashboard showed as an empty line. Anything unknown still prints, so the
     // panel never goes blank while the module is alive.
     const floor2={
       red_dot_first_then_native_stage:'chờ xử lý chấm đỏ xong rồi mới vào map',
       waiting_native_config_and_server_quotas:'client chưa trả đủ hạn mức Phượng Huyết / Long Phách / boss',
-      waiting_respawn:'chờ boss hồi sinh',
+      waiting_respawn:'chờ hồi sinh nhưng vẫn giữ map tầng 2, chỉ thoát khi xong nhiệm vụ hoặc chờ Long Phách',
       entry_backoff:'vừa xin vào map, chờ 60 giây',
       other_activity:'đang làm việc khác hoặc không ở cảnh thường',
       target_layer_locked:'tầng boss chưa mở',
@@ -874,9 +920,9 @@ __esmLocal63=basicBossTick;
       priority_quest:'nhường cho nhiệm vụ ưu tiên',
       waiting_exit_confirmation:'chờ server xác nhận thoát map',
       switch_to_target_layer:'đang chuyển sang tầng boss khác',
-      long_phach_wait_over_60s:'chờ Long Phách quá 60 giây, đã thoát map',
-      respawn_wait_release_map:'chờ hồi sinh quá lâu, đã nhả map',
-      boss_stall_max_retries:'boss đứng quá lâu, đã thoát map',
+      long_phach_wait_over_60s:'chờ Long Phách quá 60 giây, đã thoát map và sẽ vào lại sau khi hồi',
+      respawn_wait_release_map:'đang chờ hồi sinh, vẫn giữ map tầng 2',
+      boss_stall_max_retries:'boss tầng 2 đứng quá lâu, đang thử lại tại chỗ (không thoát map)',
       server_daily_quotas_completed:'đã xong hạn mức ngày',
       three_server_confirmed_boss_kills_daily_continue:'đã đủ 3 boss, chuyển việc khác',
       manual_floor2_complete_no_auto_exit:'map thủ công: xong nhưng không tự thoát',
@@ -904,7 +950,9 @@ __esmLocal63=basicBossTick;
 
       bossLevel,
       bossSelection:manualBossLevel!==null?'manual_override':mainActor?'main_800_850_900_by_ack':cloneActor?'clone_700_750_750_by_ack':'default_750',
-      bossOrder:bossOrder.slice(),infiniteFirst:true,infiniteDoneToday:infiniteDoneToday(),infiniteProgress:Object.keys(S.infinite.defeated||{}).length+'/3',
+      bossOrder:bossOrder.slice(),infiniteFirst:true,infiniteDoneToday:infiniteDoneToday(),
+      infiniteCycle:infiniteCycle(),longPhachWait:longPhachWindow(),
+      infiniteProgress:Object.keys(S.infinite.defeated||{}).length+'/3',
       infiniteDiagnosis:infiniteDiagnosis(),
       infiniteExit:{pending:S.infinite.donePending===true,attempts:Number(S.infinite.exitAttempts)||0,maxAttempts:INFINITE_EXIT_MAX_TRIES,nextRetryInMs:S.infinite.exitAt?Math.max(0,INFINITE_EXIT_RETRY_MS-(Date.now()-Number(S.infinite.exitAt))):0},
       infiniteUnseen:Object.keys(S.infinite.unseenAt||{}).length,
