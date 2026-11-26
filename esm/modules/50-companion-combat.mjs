@@ -1079,10 +1079,29 @@ __esmLocal24=stop;
     skillPackageAppliedAt=Date.now();
     return true;
   }
+  // One pasteable Vietnamese line for "the package is on but nothing casts".
+  // Diagnostics only: it reads the same gates the dispatcher uses and never
+  // relaxes ask gap, rate, native range, cooldown, or stack guard.
+  function skillPackageDiagnosis(){
+    if(!W.KVPV_COMPANION_COMBAT)return 'gói skill chưa có KVPV_COMPANION_COMBAT để áp dụng';
+    const P=effectivePackage(),cc=W.KVPV_COMPANION_COMBAT?.status?.()??null,drift=packageDrift();
+    if(!cc)return 'gói skill chưa đọc được trạng thái companion';
+    const ask=Number(W.KVPV_ASK_GAP_MS??2000),lines=[];
+    lines.push(packageRuntime.actorRole==='clone'?'actor clone: '+P.rate.maxPerSec+' cast/s':'actor chính: '+P.rate.maxPerSec+' cast/s');
+    if(Number.isFinite(ask)&&ask>=1500)lines.push('sàn hỏi skill '+ask+'ms (~'+(1000/ask).toFixed(1)+' lượt/s)');
+    if(cc.enabled!==true)lines.push('companion combat đang tắt');
+    if(cc.nativeStackGuard===true)lines.push('đang khóa do Maximum call-stack');
+    if(cc.reason==='safe_rate_wait')lines.push('đang chờ nhịp cast an toàn');
+    if(cc.reason==='native_companion_range')lines.push('bị cổng tầm native chặn');
+    const drifted=Object.keys(drift).filter(key=>drift[key]===true);
+    if(drifted.length)lines.push('drift: '+drifted.join(','));
+    lines.push('reason='+String(cc.reason||''));
+    return lines.join('; ');
+  }
   function skillPackageStatus(){
     const cc=W.KVPV_COMPANION_COMBAT?.status?.()??null,th=W.KVPV_TH300?.status?.(false)??null,drift=packageDrift();
     const P=effectivePackage();
-    return {...P,drift,healthy:Object.values(drift).every(value=>!value),lastApplyAt:skillPackageAppliedAt,actorRole:packageRuntime.actorRole,cloneSafe:packageRuntime.cloneSafe,tuyetHocScope:isTruTien()?'tru_tien_basic_only':'default',autoApply:{enabled:packageAuto.enabled,intervalMs:packageAuto.intervalMs,applies:packageAuto.applies,lastAt:packageAuto.lastAt},applied:{
+    return {...P,drift,healthy:Object.values(drift).every(value=>!value),diagnosis:skillPackageDiagnosis(),lastApplyAt:skillPackageAppliedAt,actorRole:packageRuntime.actorRole,cloneSafe:packageRuntime.cloneSafe,tuyetHocScope:isTruTien()?'tru_tien_basic_only':'default',autoApply:{enabled:packageAuto.enabled,intervalMs:packageAuto.intervalMs,applies:packageAuto.applies,lastAt:packageAuto.lastAt},applied:{
       companion:cc?{sources:cc.sources,tempo:cc.tempo,castRate:cc.castRate,approach:cc.approach,companionCooldown:cc.companionCooldown,holyRelicSkills:cc.holyRelicSkills}:null,
       tuyetHoc:th?{tqThPaceMs:th.tqThPaceMs,skillPriority:th.skillPriority,tqTuyetHocVisualSpeed:th.tqTuyetHocVisualSpeed,tqBasicVisualSpeed:th.tqBasicVisualSpeed}:null,
       jump:W.KVPV_COMBO_POLICY?.towerJumpStatus?.()??null,
@@ -1095,7 +1114,7 @@ __esmLocal24=stop;
       transform:W.KVPV_TRANSFORM10?.status?.(false)??null
     }};
   }
-  W.KVPV_SKILL_PACKAGE=Object.freeze({...SKILL_PACKAGE,apply:applySkillPackage,reset:applySkillPackage,drift:packageDrift,status:skillPackageStatus,configure:configureSkillPackage});
+  W.KVPV_SKILL_PACKAGE=Object.freeze({...SKILL_PACKAGE,apply:applySkillPackage,reset:applySkillPackage,drift:packageDrift,status:skillPackageStatus,diagnosis:skillPackageDiagnosis,configure:configureSkillPackage});
 
   // Apply the packaged skill policy on every map by default. Later map modules
   // do not need to call apply(); users can still override via configure().

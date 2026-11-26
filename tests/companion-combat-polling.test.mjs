@@ -101,7 +101,10 @@ test('companion source flags and global verified target scope are exposed', () =
   assert.ok(source.includes('const SKILL_PACKAGE=Object.freeze({'), 'runtime skill preset must be declared');
   assert.ok(source.includes('W.KVPV_SKILL_PACKAGE=Object.freeze('), 'runtime skill preset must be exposed globally');
   assert.ok(source.includes('function packageDrift()'), 'runtime preset must detect drift');
-  assert.ok(source.includes('drift,healthy:Object.values(drift).every(value=>!value),lastApplyAt'), 'runtime preset status must expose drift and health');
+  assert.match(source, /drift,healthy:Object\.values\(drift\)\.every\(value=>!value\),[\s\S]{0,80}lastApplyAt/, 'runtime preset status must expose drift and health');
+  assert.ok(source.includes('function skillPackageDiagnosis()'), 'skill package must explain why casts are quiet');
+  assert.ok(source.includes('diagnosis:skillPackageDiagnosis()'), 'one-line diagnosis must be in status');
+  assert.ok(source.includes('diagnosis:skillPackageDiagnosis,'), 'one-line diagnosis must be callable from the console');
   assert.ok(source.includes('applySkillPackage();sync();if(owned())scheduleScan'), 'skill package must auto-apply on every map at boot');
   assert.ok(source.includes('const packageAuto={enabled:true,intervalMs:2000'), 'skill package must self-heal drift on every map');
   assert.ok(source.includes('packageAutoCheck();'), 'each scan must check package drift');
@@ -2268,6 +2271,8 @@ test('skill package owns auto Ma Than and transform start/stop', () => {
     assert.equal(preset.version, '2026-11-26.29');
     assert.deepEqual(preset.maThan, { enabled: true });
     assert.deepEqual(preset.transform, { enabled: true });
+    assert.match(preset.status().diagnosis, /sàn hỏi skill 2000ms/);
+    assert.match(preset.diagnosis(), /actor chính: 24 cast\/s/);
     assert.equal(calls.maStart, 1, 'boot apply starts Ma Than');
     assert.equal(calls.trStart, 1, 'boot apply starts transform');
     assert.equal(preset.status().applied.maThan?.enabled, true);
