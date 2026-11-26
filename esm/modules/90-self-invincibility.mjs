@@ -291,13 +291,26 @@ export function initialize() {
     return tick();
   }
 
+  // A high-hpPct profile turns this watchdog into a permanent self-target
+  // cast. On a far ring that steals the native boss target from TH300/HitRun,
+  // leaving the actor parked at 306/307 with no skill casts. Keep the actual
+  // low-HP trigger (and an explicit request) intact.
+  const FAR_RING_KINDS = new Set(['THIEN' + '_QUAN', 'LINH' + '_LUNG', 'PHU' + '_VAN']);
+  const FAR_COMBAT_MODES = new Set(['BOSS_TH', 'BOSS_TH300', 'BOSS_TH300_SCAN']);
+  function farRingBossPriority() {
+    const scope = globalThis.KVPV_FAR_SCOPE?.status?.();
+    if (!scope || scope.inside !== true || !FAR_RING_KINDS.has(String(scope.kind ?? ''))) return false;
+    const mode = String(globalThis.KVPV_MODE?.status?.(false)?.mode ?? 'OFF');
+    return FAR_COMBAT_MODES.has(mode);
+  }
+
   function tick() {
     if (!S.enabled) { S.reason = 'disabled'; return status(); }
     const actor = liveActor();
     if (!actor) { S.reason = 'waiting_owned_actor'; return status(); }
+    const eventHold = globalThis.KVPV_EVENT_PRIORITY?.hold?.();
     if (W.__KVPV_UNIVERSAL_HALTED === true || W.document?.hidden === true ||
-        globalThis.KVPV_ENTRY_POLICY?.manual === true ||
-        globalThis.KVPV_EVENT_PRIORITY?.hold?.() === true) {
+        globalThis.KVPV_ENTRY_POLICY?.manual === true || eventHold) {
       S.reason = 'paused';
       return status();
     }
@@ -305,6 +318,10 @@ export function initialize() {
     if (Date.now() - S.lastCastAt < S.cooldownMs) { S.reason = 'watchdog_cooldown'; return status(); }
     const hpPercent = selfInvincibilityHpPercent(actor);
     const forced = S.pendingRequest > Date.now();
+    if (!forced && farRingBossPriority() && (hpPercent === null || hpPercent > 35)) {
+      S.reason = 'far_ring_boss_priority';
+      return status();
+    }
     if (!forced && (S.mode !== 'low_hp' || hpPercent === null || hpPercent > S.hpPct)) {
       S.reason = 'waiting_low_hp';
       return status();

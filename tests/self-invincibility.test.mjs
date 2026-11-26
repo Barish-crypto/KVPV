@@ -20,7 +20,7 @@ function cfgFor(id, level, targetKind, scenes, cooldownMs = 3000) {
   return cfg;
 }
 
-function installFixture({ scene = 2163, skills = [[9152, 1]], hp = [30, 100], ready = [9152] } = {}) {
+function installFixture({ scene = 2163, skills = [[9152, 1]], hp = [30, 100], ready = [9152], farScope = null, mode = 'OFF', eventHold = null } = {}) {
   const casts = [];
   const selections = [];
   const readyIds = new Set(ready);
@@ -70,13 +70,15 @@ function installFixture({ scene = 2163, skills = [[9152, 1]], hp = [30, 100], re
     setInterval() { return { interval: true }; },
     clearInterval() {}
   };
-  const previous = new Map(['window', 'KVPV_V1', 'KVPV_ENTRY_POLICY', 'KVPV_EVENT_PRIORITY']
+  const previous = new Map(['window', 'KVPV_V1', 'KVPV_ENTRY_POLICY', 'KVPV_EVENT_PRIORITY', 'KVPV_FAR_SCOPE', 'KVPV_MODE']
     .map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   for (const [key, value] of Object.entries({
     window: w,
     KVPV_V1: undefined,
     KVPV_ENTRY_POLICY: { manual: false },
-    KVPV_EVENT_PRIORITY: { hold: () => false }
+    KVPV_EVENT_PRIORITY: { hold: () => eventHold },
+    KVPV_FAR_SCOPE: { status: () => farScope },
+    KVPV_MODE: { status: () => ({ mode }) }
   })) {
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   }
@@ -127,6 +129,33 @@ test('low-HP trigger casts a learned self-target skill through the native select
     assert.equal(status.effectiveCooldownMs, 1000);
     assert.equal(status.protectionGapMs, 0, '1s watchdog cooldown must not create a gap under a 3s protection');
     assert.equal(status.estimatedUptimePct, 100);
+  } finally {
+    fixture.restore();
+  }
+});
+
+test('far-ring boss combat blocks high-HP self-target casts but keeps the real low-HP trigger', () => {
+  const fixture = installFixture({
+    hp: [99, 100],
+    farScope: { inside: true, kind: 'LINH' + '_LUNG' },
+    mode: 'BOSS_TH300_SCAN'
+  });
+  try {
+    initialize();
+    const api = fixture.w.KVPV_SELF_INVINCIBILITY;
+    api.configure({ enabled: true, mode: 'low_hp', hpPct: 99, skills: [9152] });
+
+    globalThis.KVPV_EVENT_PRIORITY.hold = () => ({ key: 'timed_event' });
+    assert.equal(api.sync().reason, 'paused', 'event hold returns an object, not true');
+    globalThis.KVPV_EVENT_PRIORITY.hold = () => null;
+
+    assert.equal(api.sync().reason, 'far_ring_boss_priority');
+    assert.equal(fixture.casts.length, 0, 'self-target cast must not steal the boss target');
+    assert.equal(fixture.selections.length, 0);
+
+    fixture.actor.property.get = key => key === 'hp' ? [20, 100] : null;
+    assert.equal(api.sync().reason, 'native_cast_requested');
+    assert.equal(fixture.casts.length, 1);
   } finally {
     fixture.restore();
   }
