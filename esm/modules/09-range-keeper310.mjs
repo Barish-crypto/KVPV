@@ -84,7 +84,7 @@ function withdrawDispatch(){try{W.KVPV?.core?.scene?.combat?.withdraw?.('09-rang
 function stopOwnPath(){if(!ownPath)return;try{if(ownPath.mover.running?.()===true)ownPath.mover.stop?.();}catch(e){S.error=String(e?.message??e);}ownPath=null;S.ownMovePending=false;}
 // Intercept only native auto-approach toward the selected PvE target at the 310 ring.
 // Preserve manual input and recovery movement; never fake movement or skill reach.
-let hook=null,blockedApproaches=0,ownPath=null;
+let hook=null,blockedApproaches=0,ownPath=null,ringRecoveryPasses=0,ringRecoveryHolds=0;
 function releaseHook(){if(!hook)return;const h=hook;hook=null;if(h.m.moveTo!==h.fn)return;
  try{if(h.own)Object.defineProperty(h.m,'moveTo',h.own);else delete h.m.moveTo;}catch(_){}
 }
@@ -105,6 +105,12 @@ function guardApproach(mover,role,target){
    W._Ba?._rJ?._O$?.ins?.isDead!==true&&
    !(rec?.running===true&&rec.phase!=='FIGHT')&&
    a&&b&&Number.isFinite(Number(x))&&Number.isFinite(Number(y));
+  // A bounded radial correction is the one inward moveTo allowed on all three
+  // far rings. Let it through this guard unchanged; TH300 still blocks every
+  // other native chase with ST.ownMove/lease checks.
+  if(safe&&farStandStill(scope)&&W.KVPV_MOVE_ATTACK?.ringRecovery?.()===true){
+   ringRecoveryPasses++;return native.apply(this,[x,y,...rest]);
+  }
   if(safe&&farStandStill(scope)&&
      W.KVPV_MOVE_ATTACK?.ringRecovery?.()!==true){
    blockedApproaches++;S.reason='stand_still_scope';return;
@@ -150,6 +156,13 @@ function tick(){
  if(W.KVPV_MOVE_ATTACK?.orbitActive?.()===true){releaseHook();stopOwnPath();S.reason='move_attack_orbit_owner';return;}
  guardApproach(mover,role,target);
  if(farStandStill(scope)){
+  // Ring recovery is owned by 08-range-evidence. Withdrawing here cancelled
+  // its radial waypoint every 250ms, so the actor stayed parked at 316.x with
+  // fastCasts=0. Keep the path alive and only stop our own stale keeper path.
+  if(W.KVPV_MOVE_ATTACK?.ringRecovery?.()===true){
+   if(ownPath){ownPath=null;S.ownMovePending=false;}
+   ringRecoveryHolds++;S.reason='ring_recovery_owner';return;
+  }
   stopOwnPath();S.reason='stand_still_scope';withdrawDispatch();return;
  }
  if(ownPath&&(ownPath.mover!==mover||ownPath.target!==target))stopOwnPath();
@@ -175,7 +188,7 @@ function tick(){
 }
 __esmLocal6=tick;
 
-function status(){const scope=__getKVPV3()?.status?.();return {...S,actor,goal:Number.isFinite(S.holdDistance)?S.holdDistance:C.distance,tolerance:C.tolerance,timer:S.timer!==null,liveScope:scope?.kind??'UNKNOWN',liveInside:scope?.inside===true,liveMap:scope?.current??null,scopeSampleAgeMs:S.lastScopeAt?Date.now()-S.lastScopeAt:null,blockedApproaches,moveGuard:!!hook};}
+function status(){const scope=__getKVPV3()?.status?.();return {...S,actor,goal:Number.isFinite(S.holdDistance)?S.holdDistance:C.distance,tolerance:C.tolerance,timer:S.timer!==null,liveScope:scope?.kind??'UNKNOWN',liveInside:scope?.inside===true,liveMap:scope?.current??null,scopeSampleAgeMs:S.lastScopeAt?Date.now()-S.lastScopeAt:null,blockedApproaches,ringRecoveryPasses,ringRecoveryHolds,moveGuard:!!hook};}
 __esmLocal7=status;
 
 function stop(){releaseHook();stopOwnPath();withdrawDispatch();S.enabled=false;if(S.timer!==null){(__getKVPV6()?.timers??W).clearInterval?.(S.timer);S.timer=null;}S.reason='stopped';return status();}

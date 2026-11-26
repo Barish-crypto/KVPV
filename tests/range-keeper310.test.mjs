@@ -19,6 +19,7 @@ function setupRangeKeeper({ map = 74001, scene = 74, sceneType = 74, common = fa
   const actorPosition = { x: 0, y: 0 };
   const targetPosition = { x: 500, y: 0 };
   const moves = [];
+  const withdrawals = [];
   const target = {
     isValid: true,
     property: {
@@ -47,7 +48,7 @@ function setupRangeKeeper({ map = 74001, scene = 74, sceneType = 74, common = fa
     _ft: { _po: { ins: { getCfgById: () => [map, 0, 0, 0, 0, 0, 0, sceneType] } } },
     setInterval(callback, ms) { return { callback, ms }; },
     clearInterval() {},
-    KVPV: { core: { scene: { combat: { claim: () => claimGranted, withdraw: () => true } } } }
+    KVPV: { core: { scene: { combat: { claim: () => claimGranted, withdraw: reason => { withdrawals.push(reason); return true; } } } } }
   };
   const restore = installGlobals({
     window,
@@ -60,7 +61,7 @@ function setupRangeKeeper({ map = 74001, scene = 74, sceneType = 74, common = fa
     KVPV_V1: { timers: { setInterval: window.setInterval.bind(window), clearInterval: window.clearInterval.bind(window) } }
   });
   initializeRangeKeeper();
-  return { window, actorPosition, targetPosition, moves, mover, restore };
+  return { window, actorPosition, targetPosition, moves, withdrawals, mover, restore };
 }
 
 for (const context of [
@@ -115,6 +116,45 @@ test('range keeper leaves Crystal-map positioning to the native basic-only contr
     state.restore();
   }
 });
+
+for (const kind of ['THIEN_QUAN', 'LINH_LUNG', 'PHU_VAN']) {
+  test(`range keeper keeps a radial recovery path alive on ${kind}`, () => {
+    const state = setupRangeKeeper({ kind });
+    state.actorPosition.x = 0;
+    state.targetPosition.x = 316.7838379715733;
+    const goal = kind === 'THIEN_QUAN' ? 306 : 307;
+    let recovering = true;
+    state.window.KVPV_MOVE_ATTACK = {
+      standStill: () => true,
+      ringRecovery: () => recovering,
+      orbitActive: () => false,
+      owning: () => false,
+      status: () => ({ owner: false }),
+      owner() {}
+    };
+    try {
+      const keeper = state.window.KVPV_RANGE_KEEP310;
+      keeper.tick();
+      assert.equal(keeper.status().reason, 'ring_recovery_owner');
+      assert.equal(keeper.status().ringRecoveryHolds, 1);
+      assert.equal(state.withdrawals.length, 0, 'withdraw must not cancel the TH300 radial path');
+      assert.equal(state.moves.length, 0, 'keeper must not issue a competing waypoint');
+
+      state.mover.moveTo(goal, 0);
+      assert.equal(state.moves.length, 1);
+      assert.equal(state.moves[0].x, goal, 'radial recovery reaches the exact fixed goal');
+      assert.equal(keeper.status().ringRecoveryPasses, 1);
+
+      recovering = false;
+      keeper.tick();
+      assert.equal(keeper.status().reason, 'stand_still_scope');
+      assert.equal(state.withdrawals.length, 1, 'normal standstill still withdraws native chase');
+      keeper.stop();
+    } finally {
+      state.restore();
+    }
+  });
+}
 
 test('range keeper yields movement when manual mode is active', () => {
   const state = setupRangeKeeper({ map: 101, scene: 1, sceneType: 1, common: true, kind: 'OUTSIDE', claimGranted: false });

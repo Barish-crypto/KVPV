@@ -604,8 +604,14 @@ test('Thiên Quan only radial-recovers to the 310 ring, never orbits', () => {
   const keeper = read('esm/modules/09-range-keeper310.mjs');
   assert.match(keeper, /function farStandStill\(scope\)\{\s*return \['THIEN'\+'_QUAN','LINH'\+'_LUNG','PHU'\+'_VAN'\]\.includes\(scope\?\.kind\)&&\s*W\.KVPV_MOVE_ATTACK\?\.standStill\?\.\(\)===true;\s*\}/);
   assert.match(keeper, /W\.KVPV_MOVE_ATTACK\?\.ringRecovery\?\.\(\)!==true/);
+  assert.match(keeper, /if\(safe&&farStandStill\(scope\)&&W\.KVPV_MOVE_ATTACK\?\.ringRecovery\?\.\(\)===true\)\{\s*ringRecoveryPasses\+\+;return native\.apply\(this,\[x,y,\.\.\.rest\]\);\s*\}/);
+  assert.match(keeper, /S\.reason='ring_recovery_owner';return;/);
+  assert.match(keeper, /scopeSampleAgeMs:S\.lastScopeAt\?Date\.now\(\)-S\.lastScopeAt:null,blockedApproaches,ringRecoveryPasses,ringRecoveryHolds,moveGuard:!!hook\}/);
   assert.match(read('esm/modules/84-basic310-universal.mjs'), /W\.KVPV_MOVE_ATTACK\?\.standStill\?\.\(\)===true&&W\.KVPV_MOVE_ATTACK\?\.ringRecovery\?\.\(\)!==true\)\{S\.reason='stand_still_scope';return;\}/);
-  assert.match(read('esm/modules/09-modes.mjs'), /farStandStill&&W\.KVPV_MOVE_ATTACK\?\.ringRecovery\?\.\(\)!==true/);
+  const modes = read('esm/modules/09-modes.mjs');
+  assert.match(modes, /farStandStill&&W\.KVPV_MOVE_ATTACK\?\.ringRecovery\?\.\(\)!==true/);
+  assert.match(modes, /if\(W\.KVPV_MOVE_ATTACK\?\.ringRecovery\?\.\(\)===true&&\s*Number\.isFinite\(goal\)&&Math\.abs\(dWay-goal\)<=0\.001\)\{\s*farRingRecoveryPasses\+\+;log\('TQ-STAND','radial recovery waypoint'\);\s*return native\.apply\(this,\[x,y,\.\.\.args\]\);\s*\}/);
+  assert.match(modes, /farTargetSearches,farForcedKey:lastFarForcedKey,farRingRecoveryPasses,/);
 });
 
 test('all three far-ring bosses stand still on their exact fixed goal and never orbit', () => {

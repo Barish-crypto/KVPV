@@ -116,7 +116,7 @@ export function initialize(){
   const inFarMap=__captureESMFunction((__esmLocal1=(()=>(__getKVPV2()??__getKVPV10())?.inside?.()!==false)),"inFarMap");
   const tqDistance=__captureESMFunction((__esmLocal3=(()=>Number(__getKVPV9()?.distance??310))),"tqDistance");
 
-  let entryMoveHook=null;
+  let entryMoveHook=null,farRingRecoveryPasses=0;
 
   function releaseEntryMove(){const h=entryMoveHook;if(h&&h.m.moveTo===h.fn){if(h.own)Object.defineProperty(h.m,'moveTo',h.own);else delete h.m.moveTo;}entryMoveHook=null;}
 __esmLocal4=releaseEntryMove;
@@ -164,6 +164,15 @@ __esmLocal4=releaseEntryMove;
           (scope?.kind==='THIEN'+'_QUAN'?306:307));
         const dNow=Math.hypot(a.x-b.x,a.y-b.y),dWay=Math.hypot(x-b.x,y-b.y);
         const onBand=Math.abs(dNow-goal)<=5;
+        // TH300 radial recovery targets 306 on Thiên Quan / 307 on the two
+        // towers. The legacy closeLimit below rewrites any inward waypoint
+        // under 308 back to 310, which turned the 306 correction into an
+        // endless chase. Pass the exact recovery goal through untouched.
+        if(W.KVPV_MOVE_ATTACK?.ringRecovery?.()===true&&
+           Number.isFinite(goal)&&Math.abs(dWay-goal)<=0.001){
+          farRingRecoveryPasses++;log('TQ-STAND','radial recovery waypoint');
+          return native.apply(this,[x,y,...args]);
+        }
         if(Number.isFinite(goal)&&Number.isFinite(dNow)&&Number.isFinite(dWay)&&
            dWay<dNow-0.5&&(onBand||Math.abs(dWay-goal)>1)){
           log('TQ-STAND','blocked inward waypoint');return;
@@ -682,7 +691,7 @@ __esmLocal17=cleanState;
       longRangeProof:z.long?.confirmedSkills||z.long?.confirmedOver300||[],longScan:z.long?.operation==='SCAN',
 
       range281Enabled:z.range?.enabled===true && z.range?.hookAttached===true,
-      farTargetSearches,farForcedKey:lastFarForcedKey,
+      farTargetSearches,farForcedKey:lastFarForcedKey,farRingRecoveryPasses,
       farWatchdog:{recoveries:farWatchdogRecoveries,noCastMs:FAR_NO_CAST_WATCHDOG_MS,
         cooldownMs:FAR_WATCHDOG_COOLDOWN_MS,castCount:lastFarCastCount,
         lastCastAt:lastFarCastAt<0?null:lastFarCastAt,
