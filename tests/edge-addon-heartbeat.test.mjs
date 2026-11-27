@@ -82,27 +82,54 @@ async function assertStaleActorReloads(GameBridge) {
     async send(method) { sent.push(method); return {}; }
   };
   const bridge = new GameBridge(cdp, message => logs.push(message));
+  const reloads = () => sent.filter(method => method === 'Page.reload').length;
+  let state = { ready: false, actor: '10228867268946', reason: 'account_changed_open_new_tab' };
+
   const context = { id: 1, sessionId: 'game-session' };
   const key = 'game-session/1';
   bridge.contexts.set(key, context);
-  bridge.evaluate = async () => ({ ready: false, actor: '10228867268946', reason: 'account_changed_open_new_tab' });
+  bridge.evaluate = async () => state;
 
   await bridge.scanContext(context, key, {}, []);
-  assert.equal(sent.filter(method => method === 'Page.reload').length, 1);
+  assert.equal(reloads(), 1);
+  assert.equal(bridge.contextActors.get(key)?.ready, false,
+    'a tab mid-switch is visible to heartbeats but not actionable until its runtime is ready');
   await bridge.scanContext(context, key, {}, []);
-  assert.equal(sent.filter(method => method === 'Page.reload').length, 1,
+  assert.equal(reloads(), 1,
     'a stale actor must be reloaded once, not once per pump');
   assert.match(logs.join('\n'), /RELOAD actor 10228867268946 account_changed_open_new_tab/);
 
+  // A real Page.reload destroys the execution context and gives the next one a
+  // new id. The cooldown must follow the session/actor/reason, not that id.
+  const reloaded = { id: 2, sessionId: 'game-session' };
+  const reloadedKey = 'game-session/2';
+  bridge.contexts.set(reloadedKey, reloaded);
+  await bridge.scanContext(reloaded, reloadedKey, {}, []);
+  assert.equal(reloads(), 1,
+    'a mismatch that survives a reload must not loop with a fresh context id');
+
+  // An intentional actor switch is a different transition and still gets one
+  // bounded repair.
+  state = { ready: false, actor: '10228867268947', reason: 'account_changed_open_new_tab' };
+  const switched = { id: 3, sessionId: 'game-session' };
+  const switchedKey = 'game-session/3';
+  bridge.contexts.set(switchedKey, switched);
+  await bridge.scanContext(switched, switchedKey, {}, []);
+  assert.equal(reloads(), 2,
+    'switching to another actor must still repair that tab once');
+
   bridge.accountReloads.clear();
   sent.length = 0;
-  bridge.evaluate = async () => ({ ready: true, actor: '10228867268946', rejectedProfile: 'unknown_key:scopeLock', loaded: 'old-build', hasRuntime: true });
-  await bridge.scanContext(context, key, {}, []);
-  assert.equal(sent.filter(method => method === 'Page.reload').length, 1,
+  state = { ready: true, actor: '10228867268946', rejectedProfile: 'unknown_key:scopeLock', loaded: 'old-build', hasRuntime: true, runtimeModules: [] };
+  await bridge.scanContext(reloaded, reloadedKey, {}, []);
+  assert.equal(reloads(), 1,
     'an old runtime that rejects scopeLock must be replaced, not fed the same profile again');
+  assert.equal(bridge.contextActors.get(reloadedKey)?.actor, '10228867268946');
+  assert.equal(bridge.contextActors.get(reloadedKey)?.ready, true,
+    'a settled runtime must be actionable for dashboard actions');
 }
 
-test('a stale actor lock reloads its tab instead of leaving the main account idle', async t => {
+test('a stale actor lock reloads once per actor transition instead of leaving the main account idle', async t => {
   await t.test('Edge extension core', async () => {
     const sandbox = { self: {}, URL };
     runInNewContext(source, sandbox);
@@ -129,7 +156,7 @@ async function assertTruTienDashboardAction(GameBridge) {
   const bridge = new GameBridge({ on() {}, async send() { return {}; } });
   const context = { id: 1 };
   bridge.contexts.set('game/1', context);
-  bridge.contextActors.set('game/1', { actor: '10228867268946', at: Date.now() });
+  bridge.contextActors.set('game/1', { actor: '10228867268946', ready: true, at: Date.now() });
   let expression = '',evaluations=0,installs=0,startOptions=null;
   let state={actor:'10228867268946',enabled:false,reason:'off',selectedPlayer:false,targetId:''};
   const page={__KVPV_CONTROL_INSTALLERS:{}};
@@ -164,7 +191,7 @@ async function assertTruTienDashboardAction(GameBridge) {
   const stopped=await bridge.truTienAction('stop');
   assert.equal(stopped.enabled,false);
   bridge.contexts.set('game/2', { id: 2 });
-  bridge.contextActors.set('game/2', { actor: '10228867268947', at: Date.now() });
+  bridge.contextActors.set('game/2', { actor: '10228867268947', ready: true, at: Date.now() });
   await assert.rejects(bridge.truTienAction('start'), /nhiều nhân vật/);
   assert.equal(evaluations, 3);
   await assert.rejects(bridge.truTienAction('arbitrary'), /Invalid Tru Tien action/);

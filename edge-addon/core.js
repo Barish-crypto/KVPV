@@ -37,7 +37,9 @@ class GameBridge{
     this.contextInjections=new Map();this.topology=null;this.wakeAt=new Map();
     // A tab whose frozen __KVPV_OWN_ACTOR_ID belongs to another actor can never
     // accept a profile or a new bundle. Reload it once instead of leaving the
-    // main account permanently idle while the clone tab keeps working.
+    // main account permanently idle while the clone tab keeps working. The
+    // cooldown is keyed by session + actor + reason, never by execution-context
+    // id, because a reload gives the next context a brand-new id.
     this.accountReloads=new Map();
     this.lastControls=null;this.controlsStamp='[]';
 
@@ -87,10 +89,16 @@ class GameBridge{
   },context.sessionId);if(result.exceptionDetails)throw Error(result.exceptionDetails.exception?.description||result.exceptionDetails.text);return result.result?.value;}
 
   async reloadForActor(context,key,state){
-    const now=Date.now();
-    if(now-Number(this.accountReloads.get(key)||0)<60000)return;
-    this.accountReloads.set(key,now);
-    this.log('RELOAD actor '+String(state?.actor||'')+' '+(String(state?.rejectedProfile||'')||String(state?.reason||'')));
+    const now=Date.now(),reason=String(state?.rejectedProfile||'')||String(state?.reason||'');
+    // A reload destroys the execution context and the next one gets a new id,
+    // so the pump-local `key` is useless as a cooldown identity. Scope the
+    // cooldown to the CDP session + actor + reason: a genuine A->B switch gets
+    // its own repair, while a mismatch that survives a reload cannot loop.
+    const cooldownKey=String(context?.sessionId||key)+'|'+String(state?.actor||'')+'|'+reason;
+    if(now-Number(this.accountReloads.get(cooldownKey)||0)<60000)return;
+    if(this.accountReloads.size>64)for(const [stored,at]of this.accountReloads)if(now-at>60000)this.accountReloads.delete(stored);
+    this.accountReloads.set(cooldownKey,now);
+    this.log('RELOAD actor '+String(state?.actor||'')+' '+reason);
     try{await this.cdp.send('Page.reload',{ignoreCache:false},context.sessionId);}
     catch(error){this.log('RELOAD ERROR: '+String(error?.message||error));}
   }
@@ -101,7 +109,10 @@ class GameBridge{
 
       const state=await this.evaluate(context,probe);
       if(this.contexts.get(key)!==context)return;
-      if(state?.actor)this.contextActors.set(key,{actor:String(state.actor),at:Date.now()});
+      // Keep advertising the actor for heartbeats even before the runtime is
+      // ready, but mark it so dashboard actions cannot target a tab that is
+      // still switching actors or waiting for revive.
+      if(state?.actor)this.contextActors.set(key,{actor:String(state.actor),ready:state.ready===true,at:Date.now()});
       else this.contextActors.delete(key);
       // A stale actor lock or an old runtime that still rejects scopeLock can
       // never be repaired by re-sending the profile. One bounded reload lets
@@ -147,7 +158,7 @@ class GameBridge{
     const now=Date.now(),candidates=[];
     for(const [key,record]of this.contextActors){
       const context=this.contexts.get(key);
-      if(!context||typeof record?.actor!=='string'||!/^[1-9]\d{4,24}$/.test(record.actor)||
+      if(!context||record?.ready!==true||typeof record?.actor!=='string'||!/^[1-9]\d{4,24}$/.test(record.actor)||
         !Number.isFinite(record.at)||record.at>now||now-record.at>heartbeatLeaseMs)continue;
       candidates.push({context,actor:record.actor});
     }
