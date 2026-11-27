@@ -198,6 +198,7 @@ function ranked(rows){
 }
 __esmLocal17=ranked;
 
+const farRingOwned=__captureESMFunction((()=>{const scope=__getKVPV1()?.status?.();return scope?.inside===true&&__getKVPV1()?.isFarRing?.(scope?.kind)===true;}),"farRingOwned");
 const occupied=__captureESMFunction((__esmLocal20=(()=>{
  const daily=__getKVPV0()?.quickState?.();
  // Daily must be tested before PvE ownership, or PvP may stop Daily's combat.
@@ -321,6 +322,8 @@ function tick(){
   if(!scope()||scene()!==S.scene||!own()){stop('left_trutien_or_actor_changed');return;}
   const r=me(),c=component(r,'_Het'),s=component(r,'_Eet'),t=c?.target;
   if(!live(r)||W._Ba?._rJ?._O$?.ins?.isDead===true){S.reason='player_dead';return;}
+  // Tru Tiên is scene 52 only. A standing-ring owner outranks this PvP sender.
+  if(farRingOwned()){S.reason='far_ring_owner';return;}
   // Release a rearmed PvE owner before waiting for a manually selected PvP target.
   let owner=occupied();
   if((owner==='combat_mode_owner'||owner==='boss_owner')&&
@@ -388,6 +391,7 @@ function start(opts={}){
  if(!__getKVPV4()?.start)throw Error('La Phong PvP observer from PR #2 is not loaded');
  const owner=occupied();
  if(owner==='daily_priority'||owner==='daily_job')throw Error('Auto Daily has priority; PvP will not interrupt it');
+ if(farRingOwned())throw Error('Far ring owns the actor; Tru Tiên will not take over');
  if(owner){
    if(typeof __getKVPV3()?.stop!=='function')throw Error('Cannot release Boss combat owner; use KVPV_MODE.stop() first');
    __getKVPV3().stop(); // Explicit PvP start takes over, disables auto reacquire monsters.

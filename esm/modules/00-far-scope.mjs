@@ -348,7 +348,10 @@ __esmLocal11=expeditionFinalBoss;
     status(kind){return {enabled:this.enabled,off:this.off,goal:kind===undefined?this.goal:goalFor(kind),min:this.min,max:this.max};}
   });
 
-  W.KVPV_FAR_SCOPE=Object.freeze({status,tower,rune,truTien,expedition,expeditionFinalBoss,expeditionFinalTarget,expeditionCastDistance,inside:__captureESMFunction((__esmLocal8=(()=>status().inside)),"inside"),eligible,genericBoss,setAllBosses(){
+  // Shared owner check for every force-enabled module. A PvP/event sender must
+  // not stop or overwrite a combat mode that belongs to one of the three rings.
+  function isFarRing(kind=status().kind){return [STAGE_KIND,TOWER_KIND,RUNE_KIND].includes(String(kind??''));}
+  W.KVPV_FAR_SCOPE=Object.freeze({status,tower,rune,truTien,expedition,expeditionFinalBoss,expeditionFinalTarget,expeditionCastDistance,inside:__captureESMFunction((__esmLocal8=(()=>status().inside)),"inside"),isFarRing,eligible,genericBoss,setAllBosses(){
 __esmLocal9=__captureESMMethod(this,"setAllBosses","init");
 return status();}});
 

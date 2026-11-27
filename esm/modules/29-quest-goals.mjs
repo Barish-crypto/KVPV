@@ -249,7 +249,7 @@ __esmLocal14=restoreStage;
 
       if(__getKVPV12()?.config){__getKVPV12().config.questFirst=false;__getKVPV12().tick?.();}
 
-      daily.tuVuotStart();note('cobao_farming_stage_'+target);}
+      if(W.KVPV_EVENT_PRIORITY?.canStageNow?.('stage:cobao_farming')!==false){daily.tuVuotStart();note('cobao_farming_stage_'+target);}}
 
     catch(e){restoreStage();throw e;}
 

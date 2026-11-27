@@ -226,6 +226,10 @@ function tick(){
  if(!S.enabled)return;
  if(!owned()||!inside()){restoreMove();S.reason='outside_verified_tien_ma';S.retreat=false;return;}
  if(!canRun()){restoreMove();S.reason='manual_or_foreign_owner';return;}
+ // Tiên Ma never owns the three standing rings: if the physical scope is a
+ // far ring, yield instead of stopping the shared TH300/HitRun owner.
+ const far=W.KVPV_FAR_SCOPE?.status?.();
+ if(W.KVPV_FAR_SCOPE?.isFarRing?.(far?.kind)===true&&far?.inside===true){restoreMove();S.reason='far_ring_owner';return;}
  const mode=__getKVPV3()?.status?.(false)?.mode;
  if(mode&&mode!=='OFF'){
   if(typeof __getKVPV3()?.stop==='function')__getKVPV3().stop('yield_to_tien_ma_quyet_chien');

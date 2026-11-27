@@ -731,7 +731,7 @@ __esmLocal47=bind;
     }
     if(S.hongHoangStage){
       const previous=S.hongHoangStage;
-      if(previous.auto&&previous.model?.auto===false)previous.model.auto=true;
+      if(previous.auto&&previous.model?.auto===false&&W.KVPV_EVENT_PRIORITY?.canStageNow?.('stage:honghoang_return')!==false)previous.model.auto=true;
       S.hongHoangStage=null;
     }
 

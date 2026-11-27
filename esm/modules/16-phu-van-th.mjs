@@ -50,8 +50,9 @@ export function initialize(){
       if(__getKVPV0())__getKVPV0().armTianQuan();
       return;
     }
-    const kind=String(W.KVPV_FAR_SCOPE?.status?.()?.kind??'PHU'+'_VAN');
-    sharedProfile(farStandoffGoal(kind));
+    const scope=W.KVPV_FAR_SCOPE?.status?.();
+    if(scope?.inside!==true||String(scope?.kind??'')!=='PHU'+'_VAN')return;
+    sharedProfile(farStandoffGoal('PHU'+'_VAN'));
     if (__getKVPV1()) __getKVPV1().enabled = true;
     // Register for map changes to ensure settings are applied.
     if (__getKVPV0()) __getKVPV0().armTianQuan();

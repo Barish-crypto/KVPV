@@ -49,6 +49,8 @@ export function initialize(){
   }
   function applyProfile(){
     if(focusOff()||!__getKVPV4())return true;
+    const scope=W.KVPV_FAR_SCOPE?.status?.();
+    if(scope?.inside!==true||String(scope?.kind??'')!=='LINH'+'_LUNG')return true;
     const profile=__getKVPV4().setTianQuanFiveBasics?.(true,0);
     if(profile?.available===false||profile?.enabled===false)return false;
     __getKVPV4().setTianQuanMpackExtras?.(true);

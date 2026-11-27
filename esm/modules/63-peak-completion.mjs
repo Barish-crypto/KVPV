@@ -66,7 +66,7 @@ const d=__getKVPV0(),q=d?.quickState?.();
 
 if(W._Ba?._$a?.SceneUtil?.isCommonScene!==true||q?.running!==true||!['rảnh','ranh'].includes(q.job)||W.KVPV?.core?.scene?.status?.()?.owner||W._Ba?._$a?._yo?.ins?.isInMission!==false||W._Ba?._cm?._q3t?.ins?.getHasTeams?.()===true||W._Ba?._rJ?._O$?.ins?.isDead!==false){S.reason='completed_waiting_current_job';return;}
 
-if(S.resumeKey!==today&&typeof d.tuVuotStart==='function'){const work=__getKVPV4()?._handoff?.()?.work;if(work)work.dailyEnabled=true;d.tuVuotStart();S.resumeKey=today;}
+if(S.resumeKey!==today&&typeof d.tuVuotStart==='function'&&W.KVPV_EVENT_PRIORITY?.canStageNow?.('stage:peak_completion')!==false){const work=__getKVPV4()?._handoff?.()?.work;if(work)work.dailyEnabled=true;d.tuVuotStart();S.resumeKey=today;}
 
 S.reason='completed_daily_and_stage_resume';
 

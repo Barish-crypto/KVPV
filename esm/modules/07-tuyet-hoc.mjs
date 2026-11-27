@@ -329,11 +329,10 @@ __esmLocal20=attachTarget;
 
       if(!c.a||!c.combat||!c.selector||!c.mover){S.lastReason='no_live_components';return;}
 
-      if(!bind(c)){S.lastReason='hook_failed';return;}
-
+      // Do not install persistent combat/selector hooks outside this module's
+      // own scene+mode. A force-enabled bundle would otherwise leave them
+      // armed forever and stack with TH300 / basic-outside wrappers.
       if(!sceneOk(c)){detachTarget();S.lastReason='not_tianquan';return;}
-
-      attachTarget(c.combat.target);
 
       if(__getKVPV1()?.status?.(false)?.mode!=='BOSS_TH'){
 
@@ -348,6 +347,10 @@ __esmLocal20=attachTarget;
         S.lastReason='hitrun_'+(hr?.phase||'off');return;}
 
       if(W.document?.hidden){S.lastReason='tab_background';return;}
+
+      if(!bind(c)){S.lastReason='hook_failed';return;}
+
+      attachTarget(c.combat.target);
 
       const next=__getKVPV3()?.status?.(false)?.nextImpactInMs;
 

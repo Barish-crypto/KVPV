@@ -45,6 +45,7 @@ const excluded=__captureESMFunction((__esmLocal2=(()=>{
  return false;
 })),"excluded");
 function release(){const h=S.hook;if(!h)return;S.hook=null;
+ if(W.__KVPV_VISUAL_TWEEN_OWNER==='KVPV_MOVE_VISUAL99')W.__KVPV_VISUAL_TWEEN_OWNER='';
  try{if(h.avatar.getActionTween===h.wrapper){if(h.descriptor)Object.defineProperty(h.avatar,'getActionTween',h.descriptor);else delete h.avatar.getActionTween;}}
  catch(e){S.error=String(e?.message??e);}
 }
@@ -76,7 +77,7 @@ function tick(){
    return original.apply(this,args);
   })),"wrapper");
   Object.defineProperty(avatar,'getActionTween',{configurable:true,writable:true,enumerable:descriptor?.enumerable??false,value:wrapper});
-  S.hook={avatar,descriptor,wrapper};S.reason='visual99_armed';
+  S.hook={avatar,descriptor,wrapper};W.__KVPV_VISUAL_TWEEN_OWNER='KVPV_MOVE_VISUAL99';S.reason='visual99_armed';
  }catch(e){S.error=String(e?.message??e);S.reason='error';}
 }
 __esmLocal5=tick;
@@ -85,7 +86,7 @@ function stop(reason='stopped'){S.enabled=false;release();const clear=__getKVPV2
 __esmLocal7=stop;
 
 function configure(config={}){if(!config||typeof config!=='object')throw Error('Move visual config must be an object');if(config.factor!==undefined){const n=Number(config.factor);if(!Number.isFinite(n)||n<1||n>9999)throw Error('Move visual factor must be 1..9999');visualFactor=n;}return status();}
-function status(){return {enabled:S.enabled,actorMatch:!!owned(),excluded:excluded(),pollMs:1000,visualFactor,hookActive:!!S.hook,applied:S.applied,observedActions:S.observed.slice(),matched:S.matched,lastAction:S.lastAction,reason:S.reason,error:S.error,visualOnly:true,nativeMovementPreserved:true};}
+function status(){return {enabled:S.enabled,actorMatch:!!owned(),excluded:excluded(),pollMs:1000,visualFactor,hookActive:!!S.hook,tweenOwner:String(W.__KVPV_VISUAL_TWEEN_OWNER??''),applied:S.applied,observedActions:S.observed.slice(),matched:S.matched,lastAction:S.lastAction,reason:S.reason,error:S.error,visualOnly:true,nativeMovementPreserved:true};}
 __esmLocal8=status;
 
 W.KVPV_MOVE_VISUAL99=Object.freeze({tick,stop,status,configure});

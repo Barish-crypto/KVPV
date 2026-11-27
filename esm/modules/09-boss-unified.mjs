@@ -85,6 +85,8 @@ __esmLocal4=tick;
      const pvpOwner=activePvpOwner();
      if(pvpOwner)throw Error('Expedition combat yielded to active PvP owner: '+pvpOwner);
    }
+   const far=__getKVPV1()?.status?.();
+   if(far?.inside===true&&__getKVPV1()?.isFarRing?.(far?.kind)===true)throw Error('Far ring owns the actor');
    if(typeof __getKVPV2()?.start!=='function')throw Error('Native combat coordinator missing');
    // A single transition, never activate multiple mode senders.
    __getKVPV2().start(modes[mode]);

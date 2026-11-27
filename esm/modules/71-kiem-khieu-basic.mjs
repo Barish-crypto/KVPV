@@ -142,7 +142,7 @@ function castSkill(combat,skill){
  if(W.KVPV_COMBAT_VISUAL?.enabled?.())return (W.KVPV_SKILL_CAST_VERIFY?.cast?W.KVPV_SKILL_CAST_VERIFY.cast(skill,combat.target,combat,'71-kiem-khieu'):combat.combat(skill));
  // 82 already owns the visual hook. Stacking a second getActionTween wrapper
  // here used to fight it over the same avatar method.
- if(W.KVPV_MOVE_VISUAL99?.status?.()?.hookActive===true){
+ if(W.KVPV_MOVE_VISUAL99?.status?.()?.hookActive===true||String(W.__KVPV_VISUAL_TWEEN_OWNER??'')!==''){
   S.visual.conflicts++;
   return (W.KVPV_SKILL_CAST_VERIFY?.cast?W.KVPV_SKILL_CAST_VERIFY.cast(skill,combat.target,combat,'71-kiem-khieu'):combat.combat(skill));
  }

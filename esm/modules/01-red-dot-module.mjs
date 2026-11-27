@@ -4519,7 +4519,8 @@ export function initialize() {
       }
       if (inside) {
         F.enteredAt ||= Date.now(); F.blocking = true; F.reason = 'fighting_frontline';
-        const stage = W._Ba?._Co?._Mo?.ins; if (stage && stage.auto !== true) stage.auto = true;
+        const stage = W._Ba?._Co?._Mo?.ins;
+        if (stage && stage.auto !== true && W.KVPV_EVENT_PRIORITY?.canStageNow?.('stage:frontline')!==false) stage.auto = true;
         try {
           W.KVPV.frontline1300?.refresh?.();
           const state = boss?.getCpSceneStateByType?.(scene), ids = W._ft?._q6i?.ins?.getOccAll?.(state?.[8]) || [];

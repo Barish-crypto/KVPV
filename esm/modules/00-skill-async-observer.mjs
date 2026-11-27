@@ -117,6 +117,7 @@ function visualGetActionTween(original,allowActorCombat=false){
 }
 function releasePlayerVisualHook(){
   const hook=visual.hook;if(!hook)return;visual.hook=null;
+  if(W.__KVPV_VISUAL_TWEEN_OWNER==='KVPV_COMBAT_VISUAL')W.__KVPV_VISUAL_TWEEN_OWNER='';
   try{
     if(hook.avatar.getActionTween===hook.wrapper){
       if(hook.descriptor)Object.defineProperty(hook.avatar,'getActionTween',hook.descriptor);
@@ -166,6 +167,10 @@ function syncVisualHook(){
     if(!visualEnabled()||!visualOwned()){
       releaseVisualHook();visual.reason=visualEnabled()?'actor_or_halted':'disabled';return;
     }
+    const owner=String(W.__KVPV_VISUAL_TWEEN_OWNER??'');
+    if(owner&&owner!=='KVPV_COMBAT_VISUAL'){
+      releasePlayerVisualHook();visual.reason='visual_owner_'+owner;return;
+    }
     const role=visualRole(),combat=role?.getComponent?.(W._d?._Yct?._Het);
     const avatar=role?.property?.get?.('avatar')??combat?._Qrt;
     let blocker='';
@@ -179,7 +184,7 @@ function syncVisualHook(){
         const wrapper=visualGetActionTween(avatar.getActionTween);
         Object.defineProperty(avatar,'getActionTween',{configurable:true,writable:true,
           enumerable:descriptor?.enumerable??false,value:wrapper});
-        visual.hook={avatar,descriptor,wrapper};
+        visual.hook={avatar,descriptor,wrapper};W.__KVPV_VISUAL_TWEEN_OWNER='KVPV_COMBAT_VISUAL';
       }
     }
     syncCompanionHooks(role);

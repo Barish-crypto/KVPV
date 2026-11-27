@@ -119,6 +119,7 @@ export function initialize(){
     const daily=__getKVPV1();
     if(resumeController&&daily?.tuVuotCanRun?.()!==true){
       if(typeof daily?.tuVuotStart!=='function')return { ...autoPveStatus(), reason:'stage_controller_unavailable' };
+      if(W.KVPV_EVENT_PRIORITY?.canStageNow?.('stage:auto_pve')===false)return { ...autoPveStatus(), reason:'event_stage_hold' };
       daily.tuVuotStart();
     }
     const schedule=__getKVPV5()?.timers?.setInterval??W.setInterval;

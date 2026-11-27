@@ -350,7 +350,7 @@ __esmLocal10=receive;
 // Legacy dailyEnabled is accepted for protocol compatibility and intentionally ignored.
    // dailyEnabled is accepted for protocol compatibility but no longer starts a daily scheduler.
 // Stage progression resumes through the red-dot main loop after red work clears.
-   if(desired.stageAuto===true){operation='resume stage automation';const stage=W._Ba?._Co?._Mo?.ins;if(stage)stage.auto=true;}
+   if(desired.stageAuto===true&&W.KVPV_EVENT_PRIORITY?.canStageNow?.('stage:desktop')!==false){operation='resume stage automation';const stage=W._Ba?._Co?._Mo?.ins;if(stage)stage.auto=true;}
 
    stageRevision=desired.revision;
 
