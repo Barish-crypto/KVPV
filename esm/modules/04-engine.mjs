@@ -39199,7 +39199,16 @@ function tick(){
 
     const selected=c.boss;
 
-    if(selected && oid(selected)!==S.bossId)throw Error('Target changed');
+    // A new wave/floor selects a new native boss while this tick is already
+    // queued. Throwing here logs a scary console.error and leaves AUTO with a
+    // "Safety stop: Target changed" latch; the far-ring handoff cannot restart
+    // it cleanly. Release this controller and let the next handoff/AUTO scan
+    // bind the new boss id instead.
+    if(selected && oid(selected)!==S.bossId){
+      S.lastError='Target changed';
+      stop('Target generation changed; waiting for handoff');
+      return;
+    }
 
     if(!selected){
 

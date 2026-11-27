@@ -1,12 +1,12 @@
 {
   "version": "1.0.0",
-  "buildId": "67ed00590051",
+  "buildId": "1b58bcd59545",
   "file": "KVPV_V1_FULL.js",
-  "sha256": "d68d778188836583a6af4e6fb4c47fb3fd119b9cb8b7e4a2f2796ab40b4bcd74",
+  "sha256": "28b3690a076a8f7c88d14a775bb71c669ffb9d8f330923c33bb23238040bab8b",
   "extension": {
     "file": "KVPV_V1_ESM.js",
-    "buildId": "dc1ecbcf3759",
-    "sha256": "226fd42a47746b7c3f995c80c30ce8d7640acd733987a2ffc10481589a39fd7e"
+    "buildId": "0b6168d6e980",
+    "sha256": "9f1678da5604a15671c965485fe1607b316ab2182756d41b63b1d3e671e8e5f6"
   },
   "rustCore": {
     "abi": 1,

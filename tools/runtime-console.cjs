@@ -111,7 +111,13 @@ function makeHarness(options = {}) {
       static now() { return now; }
     },
     _Ba: {
-      _rJ: { _O$: { ins: { actorId: actor, isDead: false, hp: 100, maxHp: 100, level: 100 } } },
+      _rJ: { _O$: { ins: {
+        actorId: actor, isDead: false, hp: 100, maxHp: 100, level: 100,
+        selectTar(type, mode) {
+          sandbox.__KVPV_HARNESS_SELECTS.push({ type, mode, at: Date.now() });
+          return true;
+        }
+      } } },
       _$a: {
         _yo: {
           ins: {
@@ -210,6 +216,7 @@ function makeHarness(options = {}) {
   };
   sandbox.__KVPV_HARNESS_CASTS = [];
   sandbox.__KVPV_HARNESS_MOVES = [];
+  sandbox.__KVPV_HARNESS_SELECTS = [];
   sandbox.__KVPV_HARNESS_MOVER = {
     stop() {}, moveTo(x, y) { sandbox.__KVPV_HARNESS_MOVES.push({ x, y }); },
     getMovePoint: () => null, running: () => false, _fut: 0
@@ -299,6 +306,7 @@ function makeHarness(options = {}) {
       activeJobs: jobs.size,
       casts: Array.isArray(sandbox.__KVPV_HARNESS_CASTS) ? sandbox.__KVPV_HARNESS_CASTS.slice() : [],
       moves: Array.isArray(sandbox.__KVPV_HARNESS_MOVES) ? sandbox.__KVPV_HARNESS_MOVES.slice() : [],
+      selects: Array.isArray(sandbox.__KVPV_HARNESS_SELECTS) ? sandbox.__KVPV_HARNESS_SELECTS.slice() : [],
       errors: [
         ...Object.entries(initErrors).map(([module, message]) => ({ source: 'init:' + module, message })),
         ...uncaught.map(item => ({ source: item.source, message: item.message })),
@@ -307,29 +315,32 @@ function makeHarness(options = {}) {
     };
   }
 
+  function applyBossProps() {
+    bossTarget.property.get = key => ({
+      type: 1,
+      occ: bossTarget.__harnessOcc ?? 99,
+      hp: bossTarget.__harnessHp ?? [1000, 1000],
+      id: bossTarget.__harnessId ?? '9900001',
+      name: 'Boss',
+      position: { x: bossTarget.__harnessX ?? (scenario ? 307 : 10), y: 0 }
+    }[key] ?? null);
+  }
+
   function setBossDistance(distance) {
     bossTarget.__harnessX = Number(distance);
     bossTarget.__harnessHp = [1000, 1000];
-    bossTarget.property.get = key => ({
-      type: 1,
-      occ: 99,
-      hp: bossTarget.__harnessHp,
-      id: '9900001',
-      name: 'Boss',
-      position: { x: bossTarget.__harnessX, y: 0 }
-    }[key] ?? null);
+    applyBossProps();
   }
 
   function setBossHp(current, max) {
     bossTarget.__harnessHp = [current, max];
-    bossTarget.property.get = key => ({
-      type: 1,
-      occ: 99,
-      hp: bossTarget.__harnessHp || [1000, 1000],
-      id: '9900001',
-      name: 'Boss',
-      position: { x: bossTarget.__harnessX ?? (scenario ? 307 : 10), y: 0 }
-    }[key] ?? null);
+    applyBossProps();
+  }
+
+  function setBossGeneration(id, occ = 99) {
+    bossTarget.__harnessId = String(id);
+    bossTarget.__harnessOcc = Number(occ);
+    applyBossProps();
   }
 
   function injectSkills() {
@@ -338,7 +349,8 @@ function makeHarness(options = {}) {
     sandbox.__KVPV_HARNESS_SKILL._wet = [[8005, 0, 0]];
   }
 
-  return { sandbox, context, boot, advance, invoke, driveFarRing, injectSkills, setBossHp, setBossDistance, report };
+  return { sandbox, context, boot, advance, invoke, driveFarRing, injectSkills,
+    setBossHp, setBossDistance, setBossGeneration, report };
 }
 
 function run(options = {}) {

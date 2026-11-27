@@ -1143,7 +1143,7 @@ test('a far-ring floor or wave change forces a native re-select even when loose 
       mode.syncMap();
       assert.equal(searches.length, 2, kind + ' re-selects on a new wave/floor generation');
       const forcedKey = mode.status(false).farForcedKey;
-      assert.match(forcedKey, kind === 'THIEN' + '_QUAN' ? /\/8\// : /\/2$/,
+      assert.match(forcedKey, kind === 'THIEN' + '_QUAN' ? /\/8\// : /\/2\//,
         kind + ' exposes the forced generation key');
     }
   } finally {
@@ -1415,6 +1415,6 @@ test('far-ring watchdog forces a deterministic TH300 ring recovery', () => {
   assert.match(modes, /lastRecovery:S\.lastFarRecovery\?\?null/, 'watchdog status must expose the action');
   assert.match(modes, /syncTowerBoss\(\);syncTianQuanBoss\(\);observeFarCastWatchdog\(\);\s*\}/,
     'liveness must not depend on KVPV_MODE being non-OFF');
-  assert.match(modes, /if\(!targetOk\)\{[\s\S]{0,400}reacquireFarTarget\(scope,target,'watchdog_'\+reason,\{force:true,forceKey:key\}\)/,
+  assert.match(modes, /if\(!targetOk\)\{[\s\S]{0,900}reacquireFarTarget\(scope,target,'watchdog_'\+reason,\{force:true,forceKey:key\}\)/,
     'watchdog must reselect even when the native target is missing');
 });

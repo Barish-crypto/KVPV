@@ -247,7 +247,11 @@ __esmLocal5=guardEntryMove;
 
     // A new floor/wave is a new target generation. Force one native re-select
     // before trusting the loose Linh Lung / Phù Văn eligibility gate.
-    const generationKey=scope.kind+'/'+String(scope.current??'')+'/'+String(scope.floor??'');
+    // A Linh Lung wave can spawn a new boss without changing the floor. The
+    // loose tower/rune eligibility gate still accepts the old type-1 monster,
+    // so the key must include the native boss identity as Thiên Quan does.
+    const generationKey=scope.kind+'/'+String(scope.current??'')+'/'+String(scope.floor??'')+
+      '/'+String(target?.property?.get?.('occ')??'')+'/'+String(target?.property?.get?.('id')??target?.id??'');
     if(reacquireFarTarget(scope,target,'floor_changed',{force:true,forceKey:generationKey}))return;
     if(reacquireFarTarget(scope,target,'tower'))return;
     if(!__callKVPV1(target))return;
@@ -511,6 +515,16 @@ __esmLocal10=watchMap;
     if(typeof user?.selectTar!=='function')return false;
     lastFarTargetSearchAt=now;farTargetSearches++;
     if(force&&forcedKey!=='')lastFarForcedKey=forcedKey;
+    // HITRUN treats a target id change as "Target changed" and safety-stops
+    // with a console error before the new wave can be handed off. Release the
+    // old boss first; the next handoff/watchdog pass starts HitRun on the new
+    // native target without an error or a stale bossId latch.
+    if(force){
+      try{
+        const hr=__getKVPV3()?.status?.(false);
+        if(hr?.running)__callKVPV2('Far-ring target generation change');
+      }catch(error){S.lastError=String(error?.message||error);}
+    }
     try{user.selectTar(1,-1);log('FAR-TARGET-SEARCH',String(scope.kind)+'/'+String(reason||'no_eligible_target'));}
     catch(error){S.lastError=String(error?.message||error);log('FAR-TARGET-ERROR',S.lastError);}
     S.reason='Far ring: đang chọn lại Boss';
@@ -596,7 +610,11 @@ __esmLocal10=watchMap;
       try{dispatcher?.forceClaim?.('08-range-evidence',80,'player');actions.push('lane_claim');}catch(_){ }
     }
     if(!targetOk){
-      const key=String(scope.kind)+'/'+String(scope.current??'')+'/'+String(scope.floor??'');
+      // Use the boss identity and the recovery counter: one failed native
+      // re-select must not lock the watchdog to a key it can never retry.
+      const key=String(scope.kind)+'/'+String(scope.current??'')+'/'+String(scope.floor??'')+
+        '/'+String(target?.property?.get?.('occ')??'')+'/'+String(target?.property?.get?.('id')??target?.id??'')+
+        '/'+farWatchdogRecoveries;
       if(reacquireFarTarget(scope,target,'watchdog_'+reason,{force:true,forceKey:key}))actions.push('target_select');
       // selectTar() is native and synchronous; re-read once so the same
       // recovery pass can cast/move instead of waiting another 5s cycle.

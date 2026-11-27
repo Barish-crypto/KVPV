@@ -94,6 +94,47 @@ test('post-clear radial retreat issues one 307 waypoint even when the next boss 
   assert.deepEqual(harness.report().errors, []);
 });
 
+test('Linh Lung reacquires a new boss wave inside the same floor', () => {
+  const harness = makeHarness({ scenario: 'LINH_LUNG' });
+  harness.boot();
+  harness.driveFarRing();
+  harness.advance(100, 20);
+  const initial = harness.report().selects.length;
+
+  // Floor 139 stays the same; only the native boss generation changes.
+  harness.setBossGeneration('99123456789012', 228482);
+  harness.advance(100, 20);
+  assert.equal(harness.report().selects.length, initial + 1,
+    'a same-floor boss change must trigger one native selectTar(1,-1)');
+  assert.equal(harness.report().selects.at(-1).type, 1);
+  assert.equal(harness.report().selects.at(-1).mode, -1);
+
+  harness.advance(100, 15);
+  harness.setBossGeneration('99123456789013', 228483);
+  harness.advance(100, 20);
+  assert.equal(harness.report().selects.length, initial + 2,
+    'each new boss generation gets its own bounded reselect');
+  const hitrun = harness.sandbox.KVPV_HITRUN1.status(false);
+  assert.equal(hitrun.running, true, 'HitRun must rebind the new wave boss');
+  assert.equal(hitrun.bossId, '99123456789013');
+  assert.deepEqual(harness.report().errors, []);
+});
+
+test('far-ring target generation keys include the native boss identity', () => {
+  const modes = read('esm/modules/09-modes.mjs');
+  assert.ok(modes.includes("target?.property?.get?.('occ')??''"),
+    'tower generation key must include the native boss occ');
+  assert.ok(modes.includes("target?.property?.get?.('id')??target?.id??''"),
+    'tower generation key must include the native boss id');
+  assert.match(modes, /\/'\+farWatchdogRecoveries;/);
+  assert.match(modes, /if\(hr\?\.running\)__callKVPV2\('Far-ring target generation change'\)/,
+    'HitRun must be released before native selectTar changes the boss');
+  const engine = read('esm/modules/04-engine.mjs');
+  assert.ok(!engine.includes("throw Error('Target changed')"),
+    'a wave boss change is a handoff, not a console.error safety stop');
+  assert.match(engine, /stop\('Target generation changed; waiting for handoff'\)/);
+});
+
 test('blocked far-ring handoff retries quickly instead of waiting the full 3s', () => {
   const modes = read('esm/modules/09-modes.mjs');
   assert.match(modes, /const wait=lastFarRecoveryBlocked\?600:3000/);
