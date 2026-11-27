@@ -117,7 +117,7 @@ __esmLocal6=scopeProfile;
   if(value.cooldownMs!==undefined&&(!Number.isSafeInteger(value.cooldownMs)||value.cooldownMs<1000||value.cooldownMs>120000))return false;
   if(value.skills!==undefined){const allowed=[9152,7708,7703];if(!Array.isArray(value.skills)||value.skills.length===0||value.skills.length>allowed.length||value.skills.some(id=>!allowed.includes(Number(id))))return false;}
   return true;}
- function valid(p){return p&&String(p.actor)===actor&&/^[a-f0-9]{32}$/.test(p.revision)&&Object.keys(p).every(__captureESMFunction((__esmLocal8=(k=>['actor','revision','modules','redDots','distance','animationSpeed','stageAuto','dailyEnabled','roadCombatMode','towerBasicOnly','roadMinCastMs','companionRole','combatProfiles','comboPolicy','selfInvincibility','scopeLock'].includes(k))),""))&&
+ function valid(p){return p&&String(p.actor)===actor&&/^[a-f0-9]{32}$/.test(p.revision)&&Object.keys(p).every(__captureESMFunction((__esmLocal8=(k=>['actor','revision','modules','redDots','distance','animationSpeed','stageAuto','dailyEnabled','roadCombatMode','towerBasicOnly','roadMinCastMs','companionRole','combatProfiles','comboPolicy','selfInvincibility','scopeLock','skillCooldowns','eventDays','outsideVisualSpeed'].includes(k))),""))&&
 
   (p.distance===undefined||Number.isFinite(p.distance)&&p.distance>=281&&p.distance<=600)&&(p.animationSpeed===undefined||[1,9,99,99999].includes(p.animationSpeed))&&
 
@@ -137,7 +137,7 @@ __esmLocal7=valid;
   if(!p)return 'missing';
   if(String(p.actor)!==actor)return 'actor';
   if(!/^[a-f0-9]{32}$/.test(String(p.revision)))return 'revision';
-  const allowed=['actor','revision','modules','redDots','distance','animationSpeed','stageAuto','dailyEnabled','roadCombatMode','towerBasicOnly','roadMinCastMs','companionRole','combatProfiles','comboPolicy','selfInvincibility','scopeLock'];
+  const allowed=['actor','revision','modules','redDots','distance','animationSpeed','stageAuto','dailyEnabled','roadCombatMode','towerBasicOnly','roadMinCastMs','companionRole','combatProfiles','comboPolicy','selfInvincibility','scopeLock','skillCooldowns','eventDays','outsideVisualSpeed'];
   const extra=Object.keys(p).filter(k=>!allowed.includes(k));
   if(extra.length)return 'unknown_key:'+extra.slice(0,4).join('|');
   if(p.distance!==undefined&&!(Number.isFinite(p.distance)&&p.distance>=281&&p.distance<=600))return 'distance';

@@ -65,6 +65,24 @@ test('receive accepts a valid profile without throwing', async () => {
   assert.deepEqual(status.pendingModules, []);
 });
 
+test('legacy profile keys are ignored instead of rejecting the main TQ cast profile', async () => {
+  const { api } = await boot();
+  const profile = {
+    actor: ACTOR,
+    revision: REVISION,
+    modules: {},
+    skillCooldowns: { 8005: 100 },
+    eventDays: { d1: true },
+    outsideVisualSpeed: 8,
+    combatProfiles: { THIEN_QUAN: { mode: 'mixed', distance: 306, intervalMs: 50 } },
+    scopeLock: 'THIEN_QUAN'
+  };
+  assert.equal(api.receive([profile]), true);
+  assert.equal(api.status().rejectedProfile, '');
+  assert.deepEqual(api.scopeProfile('THIEN_QUAN'), profile.combatProfiles.THIEN_QUAN);
+  assert.equal(api.status().scopeLock, 'THIEN_QUAN');
+});
+
 test('status always exposes rejectedProfile, even before any profile arrives', async () => {
   const { api } = await boot();
   const status = api.status();
