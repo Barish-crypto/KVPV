@@ -99,7 +99,7 @@ const SCENARIOS={
       "file": "20-daily-trial.js",
       "global": "KVPV_DAILY_TRIAL",
       "kind": "stage",
-      "autoHold": true,
+      "autoHold": false,
       "states": [
         "idle",
         "active",
@@ -112,7 +112,7 @@ const SCENARIOS={
       "file": "14-eight-floor.js",
       "global": "KVPV_EIGHT_FLOOR",
       "kind": "stage",
-      "autoHold": true,
+      "autoHold": false,
       "states": [
         "idle",
         "active",
@@ -125,7 +125,7 @@ const SCENARIOS={
       "file": "64-eight-chest.js",
       "global": "KVPV_EIGHT_CHEST",
       "kind": "reward",
-      "autoHold": true,
+      "autoHold": false,
       "states": [
         "idle",
         "active",
@@ -138,7 +138,7 @@ const SCENARIOS={
       "file": "05-event-manager.js",
       "global": "KVPV_EVENTS9",
       "kind": "event",
-      "autoHold": true,
+      "autoHold": false,
       "states": [
         "idle",
         "active",
@@ -151,7 +151,7 @@ const SCENARIOS={
       "file": "05-event-manager.js",
       "global": "KVPV_EVENTS13",
       "kind": "event",
-      "autoHold": true,
+      "autoHold": false,
       "states": [
         "idle",
         "active",
@@ -164,7 +164,7 @@ const SCENARIOS={
       "file": "05-event-manager.js",
       "global": "KVPV_EVENTS24",
       "kind": "event",
-      "autoHold": true,
+      "autoHold": false,
       "states": [
         "idle",
         "active",
@@ -177,7 +177,7 @@ const SCENARIOS={
       "file": "05-event-manager.js",
       "global": "KVPV_EVENTS25",
       "kind": "event",
-      "autoHold": true,
+      "autoHold": false,
       "states": [
         "idle",
         "active",
@@ -190,7 +190,7 @@ const SCENARIOS={
       "file": "62-event-priority.js",
       "global": "KVPV_EVENT_PRIORITY",
       "kind": "arbitrator",
-      "autoHold": true,
+      "autoHold": false,
       "states": [
         "idle",
         "holding",
@@ -203,7 +203,7 @@ const SCENARIOS={
       "file": "68-festival-free.js",
       "global": "KVPV_FESTIVAL_FREE",
       "kind": "event",
-      "autoHold": true,
+      "autoHold": false,
       "states": [
         "idle",
         "active",
@@ -216,7 +216,7 @@ const SCENARIOS={
       "file": "70-four-worship.js",
       "global": "KVPV_FOUR_WORSHIP",
       "kind": "event",
-      "autoHold": true,
+      "autoHold": false,
       "states": [
         "idle",
         "active",
@@ -229,7 +229,7 @@ const SCENARIOS={
       "file": "57-free-daily-bag.js",
       "global": "KVPV_FREE_DAILY_BAG",
       "kind": "reward",
-      "autoHold": true,
+      "autoHold": false,
       "states": [
         "idle",
         "claimed",
@@ -241,7 +241,7 @@ const SCENARIOS={
       "file": "89-free-daily-sign.js",
       "global": "KVPV_FREE_DAILY_SIGN",
       "kind": "reward",
-      "autoHold": true,
+      "autoHold": false,
       "states": [
         "idle",
         "signed",
@@ -253,7 +253,7 @@ const SCENARIOS={
       "file": "48-guild-boss.js",
       "global": "KVPV_GUILD_BOSS",
       "kind": "boss",
-      "autoHold": true,
+      "autoHold": false,
       "states": [
         "idle",
         "active",
@@ -266,7 +266,7 @@ const SCENARIOS={
       "file": "58-idle-daily.js",
       "global": "KVPV_IDLE_DAILY",
       "kind": "scheduler",
-      "autoHold": true,
+      "autoHold": false,
       "states": [
         "idle",
         "active",
@@ -279,7 +279,7 @@ const SCENARIOS={
       "file": "88-lilian-team-rewards.js",
       "global": "KVPV_LILIAN_TEAM_REWARDS",
       "kind": "reward",
-      "autoHold": true,
+      "autoHold": false,
       "states": [
         "idle",
         "claimed",
@@ -291,7 +291,7 @@ const SCENARIOS={
       "file": "67-login-streak.js",
       "global": "KVPV_LOGIN_STREAK",
       "kind": "reward",
-      "autoHold": true,
+      "autoHold": false,
       "states": [
         "idle",
         "claimed",
@@ -303,7 +303,7 @@ const SCENARIOS={
       "file": "65-marry-arena.js",
       "global": "KVPV_MARRY_ARENA",
       "kind": "event",
-      "autoHold": true,
+      "autoHold": false,
       "states": [
         "idle",
         "active",
@@ -316,7 +316,7 @@ const SCENARIOS={
       "file": "69-marry-rewards.js",
       "global": "KVPV_MARRY_REWARDS",
       "kind": "reward",
-      "autoHold": true,
+      "autoHold": false,
       "states": [
         "idle",
         "claimed",
@@ -328,7 +328,7 @@ const SCENARIOS={
       "file": "79-mathan-rage.mjs",
       "global": "KVPV_MATHAN_RAGE",
       "kind": "boss",
-      "autoHold": true,
+      "autoHold": false,
       "states": [
         "idle",
         "summoning",
@@ -341,7 +341,7 @@ const SCENARIOS={
       "file": "09-tq-ma-than.mjs",
       "global": "KVPV_MATHAN_SUMMON",
       "kind": "boss",
-      "autoHold": true,
+      "autoHold": false,
       "states": [
         "idle",
         "active",
@@ -353,7 +353,7 @@ const SCENARIOS={
       "file": "61-peak-chest.js",
       "global": "KVPV_PEAK_CHEST",
       "kind": "reward",
-      "autoHold": true,
+      "autoHold": false,
       "states": [
         "idle",
         "claimed",
@@ -365,7 +365,7 @@ const SCENARIOS={
       "file": "63-peak-completion.mjs",
       "global": "KVPV_PEAK_COMPLETION",
       "kind": "event",
-      "autoHold": true,
+      "autoHold": false,
       "states": [
         "idle",
         "active",
@@ -378,7 +378,7 @@ const SCENARIOS={
       "file": "60-quiz-auto.mjs",
       "global": "KVPV_QUIZ_AUTO",
       "kind": "event",
-      "autoHold": true,
+      "autoHold": false,
       "states": [
         "idle",
         "active",
@@ -391,7 +391,7 @@ const SCENARIOS={
       "file": "25-rune-boss.mjs",
       "global": "KVPV_RUNE_BOSS",
       "kind": "boss",
-      "autoHold": true,
+      "autoHold": false,
       "states": [
         "idle",
         "active",
@@ -404,7 +404,7 @@ const SCENARIOS={
       "file": "41-season-rewards.mjs",
       "global": "KVPV_SEASON_REWARDS",
       "kind": "reward",
-      "autoHold": true,
+      "autoHold": false,
       "states": [
         "idle",
         "claimed",
@@ -416,7 +416,7 @@ const SCENARIOS={
       "file": "24-summon-boss.mjs",
       "global": "KVPV_SUMMON_BOSS",
       "kind": "boss",
-      "autoHold": true,
+      "autoHold": false,
       "states": [
         "idle",
         "active",
@@ -429,7 +429,7 @@ const SCENARIOS={
       "file": "86-tien-duyen-dai-chien.mjs",
       "global": "KVPV_TIEN_DUYEN_DAI_CHIEN",
       "kind": "event",
-      "autoHold": true,
+      "autoHold": false,
       "states": [
         "idle",
         "active",
@@ -445,7 +445,7 @@ const SCENARIOS={
       "file": "86-xianfu-tasks.mjs",
       "global": "KVPV_XIANFU_TASKS",
       "kind": "event",
-      "autoHold": true,
+      "autoHold": false,
       "states": [
         "idle",
         "active",
@@ -458,7 +458,7 @@ const SCENARIOS={
       "file": "87-crossserver-achievements.mjs",
       "global": "KVPV_CROSSSERVER_ACHIEVEMENTS",
       "kind": "event",
-      "autoHold": true,
+      "autoHold": false,
       "states": [
         "idle",
         "active",

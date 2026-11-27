@@ -79,7 +79,7 @@ function toggle(file,enabled){if(busy||!target())return;lock(true);err("");api("
 function setAll(enabled){if(busy||!target())return;if(!enabled&&!window.confirm("Tắt toàn bộ module cho "+(el("all").checked?"tất cả nhân vật":"nhân vật này")+"?"))return;lock(true);err("");api("/api/set-all",{actor:target(),enabled:enabled}).then(apply).catch(err).finally(function(){lock(false)})}
 function preset(id){if(busy||!target())return;if(!window.confirm("Chuyển sang cấu hình tối thiểu Thiên Quan cho "+(el("all").checked?"tất cả nhân vật":"nhân vật này")+"? Các module ngoài danh sách sẽ bị tắt."))return;lock(true);err("");api("/api/preset",{actor:target(),preset:id}).then(apply).catch(err).finally(function(){lock(false)})}
 function setCategory(id,enabled){if(busy||!target())return;if(!enabled&&!window.confirm("Tắt nhóm này cho "+(el("all").checked?"tất cả nhân vật":"nhân vật này")+"?"))return;lock(true);err("");api("/api/category",{actor:target(),category:id,enabled:enabled}).then(apply).catch(err).finally(function(){lock(false)})}
-el("actor").onchange=function(e){actor=e.target.value;render()};el("all").onchange=function(){el("actor").disabled=this.checked;render()};el("cat").onchange=render;el("q").oninput=render;el("f").onchange=render;el("preset").onclick=function(){preset("tianquan")};el("on").onclick=function(){setAll(true)};el("off").onclick=function(){setAll(false)};
+el("actor").onchange=function(e){actor=e.target.value;renderActors();render()};el("all").onchange=function(){el("actor").disabled=this.checked;if(!this.checked&&!state.actors.some(function(a){return a.actor===actor}))actor=state.actors[0]&&state.actors[0].actor||"";renderActors();render()};el("cat").onchange=render;el("q").oninput=render;el("f").onchange=render;el("preset").onclick=function(){preset("tianquan")};el("on").onclick=function(){setAll(true)};el("off").onclick=function(){setAll(false)};
 if(el("scnBypass"))el("scnBypass").onchange=function(){scenarioMutation("/api/scenario/defaults",{commonSceneBypass:this.checked},"Đã lưu commonSceneBypass. Bản đang chạy giữ nguyên; bấm Build & áp dụng khi sẵn sàng.")};if(el("scnKind"))el("scnKind").onchange=renderScenarios;if(el("scnQ"))el("scnQ").oninput=renderScenarios;if(el("scnCheck"))el("scnCheck").onclick=scenarioCheck;if(el("scnBuild"))el("scnBuild").onclick=scenarioBuildNow;
 refresh()})();
 </script></body></html>`;
@@ -125,10 +125,22 @@ function createDashboardServer(options = {}) {
       if (req.method === 'GET' && url.pathname === '/api/state') return json(res, 200, { ok: true, state: state() });
       if (req.method === 'POST') {
         const input = await body(req);
-        if (url.pathname === '/api/toggle') return json(res, 200, { ok: true, state: applyModuleToggle(root, input.actor, input.file, input.enabled, catalog) });
-        if (url.pathname === '/api/set-all') return json(res, 200, { ok: true, state: applyModuleSetAll(root, input.actor, input.enabled, catalog) });
-        if (url.pathname === '/api/preset') return json(res, 200, { ok: true, state: applyModulePreset(root, input.actor, input.preset, catalog) });
-        if (url.pathname === '/api/category') return json(res, 200, { ok: true, state: applyModuleCategory(root, input.actor, input.category, input.enabled, catalog) });
+        if (url.pathname === '/api/toggle') {
+          applyModuleToggle(root, input.actor, input.file, input.enabled, catalog);
+          return json(res, 200, { ok: true, state: state() });
+        }
+        if (url.pathname === '/api/set-all') {
+          applyModuleSetAll(root, input.actor, input.enabled, catalog);
+          return json(res, 200, { ok: true, state: state() });
+        }
+        if (url.pathname === '/api/preset') {
+          applyModulePreset(root, input.actor, input.preset, catalog);
+          return json(res, 200, { ok: true, state: state() });
+        }
+        if (url.pathname === '/api/category') {
+          applyModuleCategory(root, input.actor, input.category, input.enabled, catalog);
+          return json(res, 200, { ok: true, state: state() });
+        }
         if (url.pathname === '/api/scenario/defaults') {
           scenario.setCommonSceneBypass(scenarioRoot, input.commonSceneBypass, { build: scenarioBuild });
           return json(res, 200, { ok: true, state: state() });

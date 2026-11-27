@@ -28,6 +28,40 @@ function fixture(ids = [actor]) {
   return dir;
 }
 
+function fakeNode(tag) {
+  return {
+    tag, children: [], parent: null, style: {}, value: '', textContent: '',
+    className: '', type: '', disabled: false, checked: false,
+    append(...nodes) {
+      nodes.forEach(node => { node.parent = this; this.children.push(node); });
+    },
+    replaceChildren(...nodes) {
+      this.children = [];
+      this.append(...nodes);
+    },
+    setAttribute(name, value) { this[name] = value; },
+    querySelectorAll(selector) {
+      const found = [];
+      const selectors = String(selector).split(',').map(item => item.trim());
+      const matches = node => {
+        if (node.tag !== 'button') return false;
+        const classes = String(node.className || '').split(/\s+/);
+        return selectors.some(item => {
+          const wanted = /^button\.([a-z-]+)$/.exec(item);
+          if (wanted) return classes.includes(wanted[1]);
+          return item === 'button' && classes.some(name => name === 'sw' || name === 'mini');
+        });
+      };
+      const visit = node => {
+        if (matches(node)) found.push(node);
+        node.children.forEach(visit);
+      };
+      visit(this);
+      return found;
+    }
+  };
+}
+
 function scenarioFixture(dir) {
   const scenarioDir = path.join(dir, 'scenario-repo');
   fs.mkdirSync(path.join(scenarioDir, 'config'), { recursive: true });
@@ -271,6 +305,90 @@ test('standalone dashboard serves its own UI and module API over localhost', asy
   }
 });
 
+test('module mutations keep scenario state available to the dashboard', async () => {
+  const dir = fixture([actor, otherActor]);
+  const catalog = moduleCatalog(root);
+  const server = createDashboardServer({ root: dir, catalog, scenarioRoot: root, scenarioBuild: false });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const base = 'http://127.0.0.1:' + server.address().port;
+  try {
+    const mutations = [
+      ['/api/toggle', { actor, file: target, enabled: false }],
+      ['/api/set-all', { actor, enabled: true }],
+      ['/api/preset', { actor, preset: 'tianquan' }],
+      ['/api/category', { actor, category: 'event', enabled: false }]
+    ];
+    for (const [path, body] of mutations) {
+      const result = await (await fetch(base + path, {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body)
+      })).json();
+      assert.equal(result.ok, true, path);
+      assert.ok(result.state.scenarios, 'scenario panel state must survive ' + path);
+      assert.equal(result.state.actors.length, 2, path);
+    }
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('switching actor in the dashboard renders and toggles that actor only', async () => {
+  const dir = fixture([actor, otherActor]);
+  const catalog = moduleCatalog(root);
+  applyModuleToggle(dir, actor, target, false, catalog);
+  let state = dashboardState(dir, catalog);
+  state.scenarios = scenarioDashboard.scenarioState(root);
+  const inline = read('dashboard/server.cjs').match(/<script>([\s\S]*?)<\/script>/)?.[1];
+  assert.ok(inline, 'dashboard script must be embedded in server.cjs');
+  const dom = Object.fromEntries(['actor', 'all', 'cat', 'q', 'f', 'sum', 'err', 'list', 'conn', 'preset', 'on', 'off',
+    'scn', 'scnSum', 'scnBypass', 'scnKind', 'scnQ', 'scnCheck', 'scnBuild', 'scnList', 'scnNote']
+    .map(id => [id, fakeNode(id)]));
+  dom.cat.value = 'all';
+  dom.f.value = 'all';
+  dom.scnKind.value = 'all';
+  const doc = { getElementById: id => dom[id], createElement: tag => fakeNode(tag) };
+  const respond = next => ({ ok: true, json: async () => ({ ok: true, state: next }) });
+  const toggleCalls = [];
+  const fakeFetch = async (url, options = {}) => {
+    if (url === '/api/state') return respond(state);
+    if (url === '/api/toggle') {
+      const body = JSON.parse(options.body);
+      toggleCalls.push(body);
+      const next = applyModuleToggle(dir, body.actor, body.file, body.enabled, catalog);
+      next.scenarios = state.scenarios;
+      state = next;
+      return respond(state);
+    }
+    throw Error('unexpected request: ' + url);
+  };
+  const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+  try {
+    new Function('document', 'fetch', 'window', inline)(doc, fakeFetch, { confirm: () => true });
+    await settle();
+    const switches = () => dom.list.querySelectorAll('button.sw');
+    const findSwitch = file => switches().find(button => button.parent.children[0].children[0].textContent === file);
+    assert.equal(findSwitch(target)['aria-pressed'], 'false', 'first actor starts with the module off');
+
+    dom.actor.value = otherActor;
+    dom.actor.onchange({ target: dom.actor });
+    await settle();
+    assert.equal(dom.actor.value, otherActor);
+    assert.equal(findSwitch(target)['aria-pressed'], 'true', 'second actor has its own switch state');
+    assert.ok(dom.scnList.children.length > 0, 'scenario panel survives actor switch');
+
+    findSwitch(target).onclick();
+    await settle();
+    assert.equal(toggleCalls.length, 1);
+    assert.equal(toggleCalls[0].actor, otherActor, 'toggle must target the selected actor');
+    const persisted = dashboardState(dir, catalog);
+    assert.equal(persisted.actors.find(row => row.actor === otherActor).modules[target], false);
+    assert.equal(persisted.actors.find(row => row.actor === actor).modules[target], false,
+      'the previously selected actor must not change');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('dashboard exposes and edits scenario config with its own auto-check', async () => {
   const dir = fixture();
   const scenarioDir = scenarioFixture(dir);
@@ -299,7 +417,7 @@ test('dashboard exposes and edits scenario config with its own auto-check', asyn
 
     const globalName = 'KVPV_DEMON_KING_RECOVERY';
     const hold = await (await post('/api/scenario/auto-hold', { global: globalName, enabled: true })).json();
-    assert.equal(hold.state.scenarios.autoHoldCount, 32);
+    assert.equal(hold.state.scenarios.autoHoldCount, initial.state.scenarios.autoHoldCount + 1);
     assert.equal(hold.state.scenarios.modules.find(module => module.global === globalName).autoHold, true);
     assert.equal(hold.state.scenarios.generatedFresh, true);
     const onDisk = JSON.parse(fs.readFileSync(path.join(scenarioDir, 'config', 'module-scenarios.json'), 'utf8'));
@@ -334,39 +452,6 @@ test('dashboard switches stay clickable after a toggle', async () => {
   const catalog = moduleCatalog(root);
   const inline = read('dashboard/server.cjs').match(/<script>([\s\S]*?)<\/script>/)?.[1];
   assert.ok(inline, 'dashboard script must be embedded in server.cjs');
-  function fakeNode(tag) {
-    return {
-      tag, children: [], parent: null, style: {}, value: '', textContent: '',
-      className: '', type: '', disabled: false, checked: false,
-      append(...nodes) {
-        nodes.forEach(node => { node.parent = this; this.children.push(node); });
-      },
-      replaceChildren(...nodes) {
-        this.children = [];
-        this.append(...nodes);
-      },
-      setAttribute(name, value) { this[name] = value; },
-      querySelectorAll(selector) {
-        const found = [];
-        const selectors = String(selector).split(',').map(item => item.trim());
-        const matches = node => {
-          if (node.tag !== 'button') return false;
-          const classes = String(node.className || '').split(/\s+/);
-          return selectors.some(item => {
-            const wanted = /^button\.([a-z-]+)$/.exec(item);
-            if (wanted) return classes.includes(wanted[1]);
-            return item === 'button' && classes.some(name => name === 'sw' || name === 'mini');
-          });
-        };
-        const visit = node => {
-          if (matches(node)) found.push(node);
-          node.children.forEach(visit);
-        };
-        visit(this);
-        return found;
-      }
-    };
-  }
   try {
     let state = dashboardState(dir, catalog);
     state.scenarios = scenarioDashboard.scenarioState(root);
