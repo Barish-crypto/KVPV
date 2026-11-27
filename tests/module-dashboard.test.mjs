@@ -274,6 +274,8 @@ test('standalone dashboard serves its own UI and module API over localhost', asy
 test('dashboard exposes and edits scenario config with its own auto-check', async () => {
   const dir = fixture();
   const scenarioDir = scenarioFixture(dir);
+  fs.mkdirSync(path.join(scenarioDir, '.kvpv-live'), { recursive: true });
+  fs.writeFileSync(path.join(scenarioDir, '.kvpv-live', 'maintenance.lock'), '1');
   const catalog = moduleCatalog(root);
   const buildCalls = [];
   const scenario = {
@@ -293,6 +295,7 @@ test('dashboard exposes and edits scenario config with its own auto-check', asyn
     assert.equal(initial.state.scenarios.scenarios.length, 4);
     assert.equal(initial.state.scenarios.defaults.commonSceneBypass, true);
     assert.equal(initial.state.scenarios.generatedFresh, true);
+    assert.equal(initial.state.scenarios.buildHeld, true, 'config edits must stay available while build is held');
 
     const globalName = 'KVPV_DEMON_KING_RECOVERY';
     const hold = await (await post('/api/scenario/auto-hold', { global: globalName, enabled: true })).json();

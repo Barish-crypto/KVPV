@@ -48,6 +48,7 @@ function scenarioState(root = DEFAULT_ROOT) {
     modules: config.modules,
     scenarios: config.scenarios,
     autoHoldCount: config.modules.filter(module => module.autoHold === true).length,
+    buildHeld: fs.existsSync(path.join(root, '.kvpv-live', 'maintenance.lock')),
     generatedFresh
   };
 }
