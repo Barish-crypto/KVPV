@@ -25,6 +25,19 @@ test('idle pump is 2 s and no report/party code came back', () => {
   assert.ok(!core.includes('partyPeers'));
 });
 
+test('native connection tolerates profile bursts and silent hosts', () => {
+  const background = read('edge-addon/background.js');
+  const host = read('edge-addon/native/host.cjs');
+  assert.ok(background.includes('PROFILE_PUMP_DEBOUNCE_MS=250'), 'profile updates must be coalesced');
+  assert.ok(background.includes('function schedulePump'), 'pump must be scheduled, not fired per profile packet');
+  assert.ok(background.includes("m.type==='heartbeat'"), 'extension must consume host heartbeats');
+  assert.ok(background.includes('NATIVE_SILENT_MS=90000'), 'silent host must trigger a reconnect');
+  assert.ok(background.includes('i+=4'), 'attachAll must batch CDP attaches');
+  assert.ok(host.includes('heartbeatTimer=setInterval'), 'host must emit liveness heartbeats');
+  assert.ok(host.includes('writeQueue'), 'bundle packets must be queued through stdout');
+  assert.ok(host.includes("process.stdout.once('drain',done)"), 'queued writes must respect backpressure');
+});
+
 test('obsolete watcher launcher no longer points at deleted scripts', () => {
   const start = read('BAT_TU_CAP_NHAT.bat');
   const stop = read('TAT_TU_CAP_NHAT.bat');

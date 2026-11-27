@@ -44,9 +44,22 @@ function checkGit(){void gitAutoUpdate().then(r=>{if(r.status==='updated')state(
 
 if(process.argv[2]!=='chrome-extension://'+id+'/')process.exit(2);
 
-let active=false,building=false,queued=false,debounce=null,current=null,watchers=[],relayTimer=null,profileSignature=null;
+let active=false,building=false,queued=false,debounce=null,current=null,watchers=[],relayTimer=null,heartbeatTimer=null,profileSignature=null;
 
-const send=m=>process.stdout.write(packet(m)),state=text=>send({type:'state',text});
+/* Native messaging writes are queued so a 3.7 MB bundle cannot flood the pipe
+   in one synchronous burst. Chrome kills the host when stdout stalls, so each
+   packet waits for drain before the next one is written. */
+let writeQueue=Promise.resolve();
+function send(m){
+ let body;try{body=packet(m);}catch(error){console.error(error.message);process.exit(2);}
+ writeQueue=writeQueue.then(()=>new Promise(resolve=>{
+  if(process.stdout.write(body))return resolve();
+  const done=()=>{process.stdout.off('drain',done);process.stdout.off('close',done);resolve();};
+  process.stdout.once('drain',done);process.stdout.once('close',done);
+ })).catch(()=>{});
+ return writeQueue;
+}
+const state=text=>send({type:'state',text});
 
 function profileKey(profiles){return JSON.stringify(profiles.map(profile=>[profile.actor,profile.revision,profile.modules]));}
 function emitBundle(bundle,actor=null){for(const m of payloadPackets({build:bundle.build,sha256:bundle.sha256,bytes:bundle.bytes,modules:bundle.modules,actor}))send(m);}
@@ -69,10 +82,11 @@ function changed(){clearTimeout(debounce);debounce=setTimeout(()=>{debounce=null
 
 function start(){if(active){if(current&&!building)emitFull();return;}active=true;
 
- watchers=watchSources(root,changed);updateTimer=setInterval(checkGit,300000);setTimeout(checkGit,15000);relayTimer=setInterval(()=>{try{const profiles=readDesktopControls(root),key=profileKey(profiles);/* The 27 KB profile used to be re-sent over native messaging every second even when unchanged; emitFull() already delivers it on every watch/reconnect, and a real edit changes profileKey. */if(key!==profileSignature)emitProfiles(profiles,key);}catch(_){}},1000);build();}
+ watchers=watchSources(root,changed);updateTimer=setInterval(checkGit,300000);setTimeout(checkGit,15000);relayTimer=setInterval(()=>{try{const profiles=readDesktopControls(root),key=profileKey(profiles);/* The 27 KB profile used to be re-sent over native messaging every second even when unchanged; emitFull() already delivers it on every watch/reconnect, and a real edit changes profileKey. */if(key!==profileSignature)emitProfiles(profiles,key);}catch(_){}},1000);
+ heartbeatTimer=setInterval(()=>send({type:'heartbeat',at:Date.now()}),30000);build();}
 
 const parser=new Parser(message=>{if(message.type==='watch')start();else if(message.type==='sync'&&active){if(current&&!building)emitFull();else if(!building)build();}});
 
 process.stdin.on('data',bytes=>{try{parser.push(bytes);}catch(e){console.error(e.message);process.exit(2);}});
 
-process.stdin.on('end',()=>{active=false;clearInterval(relayTimer);clearTimeout(debounce);for(const w of watchers)w.close();process.exit(0);});
+process.stdin.on('end',()=>{active=false;clearInterval(relayTimer);clearInterval(heartbeatTimer);clearTimeout(debounce);for(const w of watchers)w.close();process.exit(0);});

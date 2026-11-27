@@ -8,11 +8,11 @@ importScripts('core.js','input-click.js');
  * A 2 s pump halves the remaining CDP probes per tab without delaying anything
  * user-visible (profiles still arrive immediately when the host emits them).
  * A frozen tab must not hold the shared pump until the 12 s CDP timeout. */
-const PUMP_INTERVAL_MS=2000,PUMP_TAB_TIMEOUT_MS=3000;
+const PUMP_INTERVAL_MS=2000,PUMP_TAB_TIMEOUT_MS=3000,PROFILE_PUMP_DEBOUNCE_MS=250,NATIVE_SILENT_MS=90000;
 
 const tabs=new Map(),desiredTabs=new Set(),core=self.KVPV_EDGE_CORE;
 
-let desktopControls=[],port=null,payload=null,transfer=null,profilesReady=false,nativeState='Chưa kết nối bộ theo dõi',queue=Promise.resolve(),busy=false,pumpAgain=false,reconnectTimer=null,reconnectDelay=1000,stableConnectionTimer=null;
+let desktopControls=[],port=null,payload=null,transfer=null,profilesReady=false,nativeState='Chưa kết nối bộ theo dõi',queue=Promise.resolve(),busy=false,pumpAgain=false,reconnectTimer=null,reconnectDelay=1000,stableConnectionTimer=null,lastNativeAt=0,pumpTimer=null;
 let restoreTimer=null,restorePromise=null;
 const desiredTabsReady=chrome.storage.session.get('kvpvDesiredTabs').then(({kvpvDesiredTabs})=>{
   if(Array.isArray(kvpvDesiredTabs))for(const tabId of kvpvDesiredTabs)if(Number.isInteger(tabId)&&tabId>=0)desiredTabs.add(tabId);
@@ -72,7 +72,7 @@ async function restoreDesiredTabs(){
     }));
     for(const result of results)if(result.status==='rejected')console.warn('Auto-attach tab failed: '+String(result.reason?.message||result.reason));
     await persistDesiredTabs();
-    if(tabs.size){connect();if(payload&&profilesReady)void pump();}
+    if(tabs.size){connect();if(payload&&profilesReady)schedulePump(0);}
   })();
   try{await restorePromise;}finally{restorePromise=null;}
 
@@ -103,7 +103,7 @@ async function attach(tabId){
 
     await chrome.debugger.sendCommand({tabId},'Target.setAutoAttach',{autoAttach:true,waitForDebuggerOnStart:false,flatten:true});
 
-    connect();if(payload&&profilesReady)await entry.bridge.sync(payload);return report(entry);
+    connect();if(payload&&profilesReady)schedulePump(0);return report(entry);
 
   }catch(e){await chrome.debugger.detach({tabId}).catch(()=>{});throw e;}
 
@@ -119,10 +119,10 @@ function connect(){
   try{nextPort=chrome.runtime.connectNative('com.kvpv.localwatch');}
   catch(e){nativeState='Lỗi kết nối bộ theo dõi: '+String(e.message||e);scheduleNativeReconnect();return;}
 
-  port=nextPort;nativeState='Đang kết nối file trên máy…';
+  port=nextPort;lastNativeAt=Date.now();nativeState='Đang kết nối file trên máy…';
   stableConnectionTimer=setTimeout(()=>{reconnectDelay=1000;stableConnectionTimer=null;},60000);
 
-  nextPort.onMessage.addListener(message=>{queue=queue.then(()=>receive(message)).catch(e=>{nativeState='Lỗi dữ liệu: '+e.message;transfer=null;});});
+  nextPort.onMessage.addListener(message=>{lastNativeAt=Date.now();queue=queue.then(()=>receive(message)).catch(e=>{nativeState='Lỗi dữ liệu: '+e.message;transfer=null;});});
 
   nextPort.onDisconnect.addListener(()=>{
     const error=chrome.runtime.lastError?.message;
@@ -155,11 +155,18 @@ function disconnectNative(){
 
 }
 
+function schedulePump(delay=PROFILE_PUMP_DEBOUNCE_MS){
+ if(pumpTimer!==null)return;
+ pumpTimer=setTimeout(()=>{pumpTimer=null;void pump();},delay);
+}
+
 async function receive(m){
 
   if(m.type==='profilesBegin'){profilesReady=false;if(busy)pumpAgain=true;return;}
 
-  if(m.type==='profilesReady'){profilesReady=true;void pump();return;}
+  if(m.type==='heartbeat'){lastNativeAt=Date.now();return;}
+
+  if(m.type==='profilesReady'){profilesReady=true;schedulePump();return;}
 
   if(m.type==='desktopControls'){if(Array.isArray(m.profiles)&&m.profiles.length<=8)desktopControls=m.profiles;return;}
 
@@ -198,7 +205,7 @@ async function receive(m){
     if(t.actor===null)payload={...received,byActor:new Map()};
     else if(payload)payload.byActor.set(t.actor,received);
     else throw Error('Thiếu FULL nền trước bundle nhân vật');
-    nativeState='Đã kiểm thử · FULL '+received.build;if(profilesReady)void pump();
+    nativeState='Đã kiểm thử · FULL '+received.build;if(profilesReady)schedulePump();
 
   }
 
@@ -211,6 +218,7 @@ function bounded(task,ms){let timer=null;
 
 async function pump(){
 
+  if(pumpTimer!==null){clearTimeout(pumpTimer);pumpTimer=null;}
   if(busy){pumpAgain=true;return;}if(!payload||!profilesReady)return;busy=true;
 
   const snapshot=payload;
@@ -236,7 +244,9 @@ async function attachAll(){
 
   const candidates=(await chrome.tabs.query({})).filter(tab=>core.gameURL(tab.url)).slice(0,32);
 
-  const results=await Promise.allSettled(candidates.map(tab=>attach(tab.id)));
+  const results=[];
+  // Attaching 32 tabs at once used to saturate CDP and drop the native port.
+  for(let i=0;i<candidates.length;i+=4)results.push(...await Promise.allSettled(candidates.slice(i,i+4).map(tab=>attach(tab.id))));
 
   const attached=results.filter(r=>r.status==='fulfilled').length,failed=results.length-attached;
 
@@ -299,6 +309,7 @@ chrome.runtime.onMessage.addListener((m,sender,reply)=>{
 
 });
 
+setInterval(()=>{if(port&&Date.now()-lastNativeAt>NATIVE_SILENT_MS){nativeState='Bộ theo dõi im lặng; kết nối lại';port.disconnect();}},30000);
 setInterval(pump,PUMP_INTERVAL_MS);
 
 
