@@ -225,9 +225,13 @@ __esmLocal6=status;
       // the handoff path rejects its own reselected target and never re-arms.
       if(String(tqAcceptedTarget.id)===id&&Number(tqAcceptedTarget.occ)===occ)return true;
       // A Thiên Quan wave can hand off to a second boss whose native occ is not
-      // the one the stage config advertised for the first boss. Accept one new
-      // native generation only after the stage map/mission is confirmed.
-      if(String(tqAcceptedTarget.id)!==id&&
+      // the one the stage config advertised for the first boss. Some promoted
+      // generations keep the same template id and only change occ, so compare
+      // the full (id, occ) generation pair. Accept one new native generation
+      // only after the stage map/mission is confirmed.
+      const generationChanged=String(tqAcceptedTarget.id)!==id||
+        Number(tqAcceptedTarget.occ)!==occ;
+      if(generationChanged&&
          (s.type===35||s.mission===true||s.observedStageMap===true)){
         tqAcceptedTarget={id,occ,at:Date.now()};return true;
       }

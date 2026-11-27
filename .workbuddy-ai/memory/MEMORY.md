@@ -19,7 +19,7 @@ Daily log `.workbuddy-ai/memory/YYYY-MM-DD.md` (append-only). Durable invariants
 - Self-invincibility `90` learned skills, `hpPct=35`, skip self-target >35% in TQ/LL/PV. Budgets 12/5/4@15ms.
 - `84-basic310`/`71` claim movement before move/boost. `KVPV_TH300.recoverFarRing()`: one 306/307 radial `moveTo` off-band or `fastCast()` on band; rearm retries 600ms. Watchdog uses physical scope.
 - Band 300..310, TQ 306, LL/PV 307, stand still; radial recovery 1500ms/eps .001. `09-range-keeper310` never withdraws in `ringRecovery()`; stall <0.5/1200ms → radial retry. Profiles 306/307 @50ms main.
-- `reacquireFarTarget()` `selectTar(1,-1)` ≤1/s, no steal; key has `occ/id`; release HitRun before reselect; target-id change = clean handoff. Watchdog 4s/5s repairs target/TH300/HitRun/package.
+- `reacquireFarTarget()` `selectTar(1,-1)` ≤1/s, no steal; key has `occ/id`; release HitRun before reselect; target-id change = clean handoff. TQ eligibility also keys on `(id,occ)` pair: same id + new occ is a new generation. Watchdog 4s/5s repairs target/TH300/HitRun/package.
 
 ## Features/dashboard
 - TQ focus OFF default; ON blocks LL/PV auto-entry. Beast `23`: scene 48 (3 bosses/3h + hold), 49 quests, Long Phách 60s; Phượng Huyết red-dot.

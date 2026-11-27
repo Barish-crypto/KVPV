@@ -209,6 +209,27 @@ test('Thien Quan keeps casting after a second boss generation in the same wave',
   assert.deepEqual(stable.errors, []);
 });
 
+test('Thien Quan keeps casting when a promoted boss keeps its id but changes occ', () => {
+  const harness = makeHarness({ scenario: 'THIEN_QUAN' });
+  harness.boot();
+  harness.driveFarRing();
+  harness.advance(100, 30);
+  const before = harness.report().casts.length;
+  const selectsBefore = harness.report().selects.length;
+  assert.ok(before > 0, 'the first boss must be casting before the handoff');
+
+  // The native template id can stay the same when a boss is promoted; only
+  // occ advances. The generation key and eligibility must both follow occ.
+  harness.setBossGeneration('9900001', 228482);
+  harness.advance(100, 40);
+  const after = harness.report();
+  assert.ok(after.casts.length > before + 5, 'casts must resume on the same-id occ change');
+  assert.equal(after.selects.length, selectsBefore + 1, 'only one bounded native reselect');
+  assert.equal(harness.sandbox.KVPV_FAR_SCOPE.eligible(harness.sandbox.__KVPV_HARNESS_COMBAT.target), true,
+    'the promoted boss stays eligible on later scans');
+  assert.deepEqual(after.errors, []);
+});
+
 test('Linh Lung boss handoff reasserts the canonical skill package immediately', () => {
   const harness = makeHarness({ scenario: 'LINH_LUNG' });
   harness.boot();
