@@ -28690,11 +28690,17 @@ __esmLocal1606=status;
 
   const originalActor=W.__KVPV_OWN_ACTOR_ID;
 
-  if(!originalActor || actor()!==originalActor || !D?.quickState ||
+  // E13/E24/E25 are installed by 05-event-manager, which force-all installs
+  // after this module. Every read below is optional, so a pending legacy
+  // namespace must not suppress this installer. Report exactly which hard
+  // dependency is absent instead of guessing at the console.
+  const missingV9=[];
+  if(!originalActor||actor()!==originalActor)missingV9.push('actor');
+  if(!D?.quickState)missingV9.push('daily');
+  if(!V?.toggle)missingV9.push('v8');
+  if(missingV9.length){
 
-     !V?.toggle || !E13?.status || !E24?.status || !E25?.status){
-
-    console.error('[KVPV V9] Thieu V8.6.46 FULL dependencies / sai game-frame');
+    console.error('[KVPV V9] Thieu dependency: '+missingV9.join(','));
 
     return;
 
@@ -28764,9 +28770,9 @@ __esmLocal1616=ensureActor;
 
     if(!CFG.disableLegacyDoubleSend)return;
 
-    E13.config.autoEscortFree=false;
+    if(E13?.config)E13.config.autoEscortFree=false;
 
-    E13.config.allowPremium=false;
+    if(E13?.config)E13.config.allowPremium=false;
 
     if(E24?.config)E24.config.allowPremium=false;
 
@@ -28798,7 +28804,7 @@ __esmLocal1618=schedule;
 
     const declared=D.lichEvents?.()||[];
 
-    let e13=[];try{e13=E13.status(false)?.rows||[];}catch(e){state.lastError=String(e);}
+    let e13=[];try{e13=E13?.status?.(false)?.rows||[];}catch(e){state.lastError=String(e);}
 
     return declared.map(__captureESMFunction((__esmLocal1622=(x=>{
 
@@ -28838,9 +28844,9 @@ __esmLocal1621=modules;
 
       totalScheduled:D.lichEvents?.()?.length||0,
 
-      event25:E25.status(false)?.actions||[],
+      event25:E25?.status?.(false)?.actions||[],
 
-      event24Reward:E24.worldRewardStatus?.()||null,
+      event24Reward:E24?.worldRewardStatus?.()||null,
 
       legacyDuplicateProtection:CFG.disableLegacyDoubleSend,
 
@@ -28934,7 +28940,7 @@ __esmLocal1627=stop;
 
   function pauseEventActions(){
 
-    E25.stop?.();E24.stop?.();E13.stop?.();
+    E25?.stop?.();E24?.stop?.();E13?.stop?.();
 
     log('PAUSE_EVENT_ACTIONS');return status(false);
 
@@ -28946,7 +28952,7 @@ __esmLocal1628=pauseEventActions;
 
     if(!ensureActor())return null;
 
-    E13.start?.();E24.start?.();E25.start?.();keepLegacyOff();
+    E13?.start?.();E24?.start?.();E25?.start?.();keepLegacyOff();
 
     start();log('RESUME_EVENT_ACTIONS');return status(false);
 
@@ -28960,7 +28966,7 @@ __esmLocal1629=resumeEventActions;
 
     const result={version:'9.0.0',at:new Date().toISOString(),actor:actor(),modes,rows,
 
-      pending:E25.status(false)?.actions?.filter(__captureESMFunction((__esmLocal1631=(x=>x.pending||x.lock)),""))||[],
+      pending:E25?.status?.(false)?.actions?.filter(__captureESMFunction((__esmLocal1631=(x=>x.pending||x.lock)),""))||[],
 
       note:'Only observed client modules and server state; schedule-only events are not auto-completed.'};
 
@@ -28974,7 +28980,7 @@ __esmLocal1630=audit;
 
     legacyPluginsDisabled:legacy,errors:state.lastError,history:state.log.slice(-50),
 
-    event25:E25.diagnostics?.(),event24:E24.worldRewardStatus?.(),
+    event25:E25?.diagnostics?.(),event24:E24?.worldRewardStatus?.(),
 
     core:D.quickState?.(),unified:__getKVPV90()?.status?.(false)||null};}
 __esmLocal1632=diagnostics;
@@ -28988,7 +28994,7 @@ __esmLocal1632=diagnostics;
 
       status:status(false),schedule:schedule(),modules:modules(),
 
-      event25:E25.status(false),history:state.log.slice()},null,2);
+      event25:E25?.status?.(false),history:state.log.slice()},null,2);
 
     if(typeof Blob==='undefined'||!document?.createElement||!W.URL?.createObjectURL)return data;
 
