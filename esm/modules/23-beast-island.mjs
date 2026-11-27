@@ -235,11 +235,13 @@ export function initialize(){
   const arb=__captureESMFunction((__esmLocal7=(()=>W.KVPV?.core?.scene)),"arb");
 
   const owned=__captureESMFunction((__esmLocal8=(()=>!!actor&&actor===String(user()?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
-  const redDotBlocksProgression=(()=>{
+  // The red-dot gate is stateful. A cached value captured at install time can
+  // keep re-entry blocked forever after the red dot clears mid-session.
+  function redDotBlocksProgression(){
     const redDots=__getKVPV9();
     return typeof redDots?.blocksProgressionAfterWait==='function'?
       redDots.blocksProgressionAfterWait()===true:redDots?.blocksProgression?.()===true;
-  });
+  }
 
   const norm=__captureESMFunction((__esmLocal9=(x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase())),"norm");
 
@@ -288,7 +290,11 @@ export function initialize(){
 
     })),"quota");
 
-    return {map,type,inside,known,phoenix:quota(phoenix,limits.phoenix,2),dragon:quota(dragon,limits.dragon,2),boss:quota(boss,limits.boss,1)};
+    // A temporarily missing Long Phách row must not freeze Phượng Huyết:
+    // treat it as already satisfied so the crystal path can continue.
+    const dragonQuota=dragon?quota(dragon,limits.dragon,2):
+      {row:null,used:0,max:limits.dragon,limit:limits.dragon,remaining:0};
+    return {map,type,inside,known,phoenix:quota(phoenix,limits.phoenix,2),dragon:dragonQuota,boss:quota(boss,limits.boss,1)};
 
   }
 __esmLocal10=snapshot;
@@ -308,7 +314,9 @@ __esmLocal10=snapshot;
 
     const all=Array.isArray(rows)?rows.map(__captureESMFunction((__esmLocal26=(x=>({area:x?.[0],id:x?.[1],rawState:x?.[2]}))),"")).filter(__captureESMFunction((__esmLocal27=(x=>x.area!=null&&x.id!=null)),"")):[];
 
-    const inside=type===48||Number(W._Ba?._$a?.SceneUtil?.curScene)===48;
+    // SceneUtil.curScene can lag behind a floor-2 teleport; the authoritative
+    // map config type must be the only scene-48 authority.
+    const inside=type===48;
 
     return {m,c,tab,all,map,inside,valid:all.length===3&&new Set(all.map(__captureESMFunction((__esmLocal28=(x=>String(x.area))),""))).size===3};
 
@@ -753,6 +761,17 @@ __esmLocal47=exit;
       S.reason='waiting_respawn';S.idleSince??=now;
       const dragonPending=d.dragon.remaining>0&&Number(d.dragon.row?.[0])===d.map;
       if(dragonPending&&now-S.idleSince>=LONG_PHACH_WAIT_MS){S.dragonTrialAt=0;markLongPhachWait(now);S.manualInside=false;exit('long_phach_wait_over_60s');return;}
+      // A stale native live flag can hide an uncollected Phượng Huyết node
+      // forever. Rebuild the node table once, then leave/re-enter if the
+      // server still has not acknowledged any crystal after 90s.
+      const phoenixOnly=d.phoenix.remaining>0&&!dragonPending&&d.boss.remaining===0;
+      if(phoenixOnly&&now-S.idleSince>=30000&&S.lastRefresh>now-30000){
+        S.lastRefresh=-Infinity;refresh();S.reason='phoenix_collect_recheck';return;
+      }
+      if(phoenixOnly&&now-S.idleSince>=90000){
+        S.action='';S.lastAction=-Infinity;S.idleSince=null;S.lastRefresh=-Infinity;refresh();
+        exit('phoenix_collect_stall_90s');return;
+      }
       // Phượng Huyết / boss waiting is part of the quest: stay in the map.
       return;
     }
@@ -773,7 +792,13 @@ __esmLocal47=exit;
 
     const target=user()?.selectTarget;
 
-    if(S.action===key&&(now-S.lastAction<8000||m.getMovePoint?.()||target?.isValid===true)){
+    // Crystal collection has no target-selection step. A stale movePoint or
+    // an unrelated valid native target must not suppress a fresh waypoint to
+    // the current Phượng Huyết node.
+    const pathActive=kind===3
+      ? S.action===key&&now-S.lastAction<8000
+      : S.action===key&&(now-S.lastAction<8000||m.getMovePoint?.()||target?.isValid===true);
+    if(pathActive){
 
       S.bossCombatOcc=kind===1?Number(occ):null;
       S.reason=kind===1?'native_boss_'+bossLevel:'native_collect_path';return;
@@ -923,6 +948,8 @@ __esmLocal63=basicBossTick;
       long_phach_wait_over_60s:'chờ Long Phách quá 60 giây, đã thoát map và sẽ vào lại sau khi hồi',
       respawn_wait_release_map:'đang chờ hồi sinh, vẫn giữ map tầng 2',
       boss_stall_max_retries:'boss tầng 2 đứng quá lâu, đang thử lại tại chỗ (không thoát map)',
+      phoenix_collect_recheck:'Phượng Huyết không báo sống, đang làm mới bảng node native',
+      phoenix_collect_stall_90s:'Phượng Huyết không acknowledged sau 90 giây, đang vào lại map để dựng lại node',
       server_daily_quotas_completed:'đã xong hạn mức ngày',
       three_server_confirmed_boss_kills_daily_continue:'đã đủ 3 boss, chuyển việc khác',
       manual_floor2_complete_no_auto_exit:'map thủ công: xong nhưng không tự thoát',

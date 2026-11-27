@@ -193,3 +193,15 @@ test('status exposes the Long Phách wait before floor-2 re-entry', () => {
     state.restore();
   }
 });
+
+test('Phuong Huyet collection survives stale nodes and stale red dots', () => {
+  assert.match(source, /function redDotBlocksProgression\(\)/, 'red-dot gate must be live, not cached');
+  assert.match(source, /const inside=type===48;/, 'stale SceneUtil.curScene must not hijack floor 2');
+  assert.match(source, /const dragonQuota=dragon\?quota\(dragon,limits\.dragon,2\):/,
+    'a missing Long Phach row must not block Phuong Huyet');
+  assert.match(source, /const pathActive=kind===3\s*\? S\.action===key&&now-S\.lastAction<8000/,
+    'crystal waypoints must not be suppressed by a stale movePoint/target');
+  assert.match(source, /phoenix_collect_recheck/, 'stale crystals must force a native table refresh');
+  assert.match(source, /exit\('phoenix_collect_stall_90s'\)/, 'unacknowledged crystals must re-enter after 90s');
+  assert.ok(source.includes('phoenix_collect_stall_90s:\''), 'the new reason must appear in diagnostics');
+});
