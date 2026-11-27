@@ -106,6 +106,7 @@ test('standalone dashboard serves its own UI and module API over localhost', asy
     assert.match(html, /KVPV Modules/);
     assert.match(html, /id="actor"/);
     assert.match(html, /id="cat"/);
+    assert.doesNotMatch(html, /id="refresh"/);
     assert.match(html, /Tất cả nhóm/);
     assert.match(html, /className="grp"/);
     assert.match(html, /x\.category/);
