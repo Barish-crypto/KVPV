@@ -216,6 +216,7 @@ __esmLocal5=guardEntryMove;
 
     const scope=__getKVPV2()?.status?.();
     if(!['LINH'+'_LUNG','PHU'+'_VAN','TRU_TIEN'].includes(scope?.kind))return;
+    if(String(W.KVPV_DESKTOP_CONTROL?.status?.()?.scopeLock??'ALL')==='THIEN_QUAN')return;
 
     if(!valid()||W._Ba?._rJ?._O$?.ins?.isDead===true)return;
 
@@ -379,6 +380,17 @@ __esmLocal8=syncTianQuanBoss;
     guardEntryMove();
 
     const scope=__getKVPV2()?.status?.();
+    if(String(W.KVPV_DESKTOP_CONTROL?.status?.()?.scopeLock??'ALL')==='THIEN_QUAN'&&
+       scope?.inside===true&&scope?.kind!=='THIEN_QUAN'){
+      const z=inspect();
+      if(S.mode!==MODE.OFF||z.long?.running||z.boss?.running||z.auto?.enabled){
+        stopOwners('Scope lock: chỉ Thiên Quan');S.mode=MODE.OFF;towerAttempt=null;
+      }
+      releaseEntryMove();resetFarWatchdog('scope_lock');
+      S.reason='Scope lock: chỉ Thiên Quan';S.lastError=S.reason;
+      lastScopeKey=scope.kind+'/'+scope.current+'/'+(scope.floor??'');
+      return;
+    }
     // TH300 SCAN is the active skill sender. Its restored mixed profile is
     // configured at activation, not overwritten on every map poll.
     // In particular, forcing basic 8005 alone at distance 310 can leave the
@@ -541,6 +553,9 @@ __esmLocal10=watchMap;
   // reacquires the native target and HitRun; this also clears any sticky
   // positioning state inside TH300 before the first no-cast watchdog window.
   function rearmFarRing(key,reason){
+    const lockedScope=__getKVPV2()?.status?.();
+    if(String(W.KVPV_DESKTOP_CONTROL?.status?.()?.scopeLock??'ALL')==='THIEN_QUAN'&&
+       lockedScope?.inside===true&&lockedScope.kind!=='THIEN_QUAN')return false;
     const now=Date.now();
     // A blocked handoff (e.g. the new wave's boss was not selectable yet)
     // must retry quickly; a successful recovery still keeps the 3s guard.
@@ -564,6 +579,9 @@ __esmLocal10=watchMap;
   function observeFarCastWatchdog(){
     const scope=__getKVPV2()?.status?.();
     if(!scope||scope.inside!==true||!FAR_RING_KINDS.includes(String(scope.kind??'')))return;
+    if(String(W.KVPV_DESKTOP_CONTROL?.status?.()?.scopeLock??'ALL')==='THIEN_QUAN'&&scope.kind!=='THIEN_QUAN'){
+      resetFarWatchdog('scope_lock');return;
+    }
     const st=__getKVPV7()?.status?.(false);
     const casts=Number(st?.fastCasts??0);
     if(!Number.isFinite(casts))return;
@@ -739,11 +757,6 @@ __esmLocal16=stopOwners;
 
   function cleanState(){
 
-    const z=inspect();
-
-    if(([MODE.BOSS,MODE.BOSS_TH,MODE.BOSS_TH300,MODE.BOSS_TH300_SCAN].includes(S.mode)) && z.boss?.running!==true)
-
-
     return S.reason;
 
   }
@@ -870,6 +883,11 @@ __esmLocal20=stop;
     let target;try{target=choose(modeName);}catch(e){return failStart(String(e?.message||e));}
 
     if(target===MODE.OFF)return stop();
+
+    if(String(W.KVPV_DESKTOP_CONTROL?.status?.()?.scopeLock??'ALL')==='THIEN_QUAN'){
+      const sc=__getKVPV2()?.status?.();
+      if(sc?.inside===true&&sc?.kind!=='THIEN_QUAN')return failStart('Scope lock: chỉ Thiên Quan');
+    }
 
     if(W._Ba?._rJ?._O$?.ins?.isDead===true)return failStart('Nhân vật đã chết; hồi sinh rồi START lại');
 

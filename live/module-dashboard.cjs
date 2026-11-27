@@ -88,6 +88,7 @@ function dashboardState(root, catalog = moduleCatalog(root)) {
   const profiles = controls.readDesktopControls(root);
   const actors = profiles.slice(0, 8).map(profile => ({
     actor: profile.actor,
+    scopeLock: profile.scopeLock ?? 'ALL',
     modules: Object.fromEntries(catalog.selectableOrder.map(file => [
       file, profile.modules?.[file] !== false
     ]))
@@ -141,7 +142,7 @@ function applyModuleSetAll(root, actor, enabled, catalog = moduleCatalog(root)) 
   const actors = targetActors(root, actor);
   if (typeof enabled !== 'boolean') throw Error('Invalid module state');
   const modules = Object.fromEntries(catalog.selectableOrder.map(file => [file, enabled]));
-  for (const id of actors) controls.writeModuleControls(root, id, modules);
+  for (const id of actors) controls.writeModuleControls(root, id, modules, undefined, undefined, undefined, 'ALL');
   return dashboardState(root, catalog);
 }
 
@@ -152,7 +153,8 @@ function applyModulePreset(root, actor, preset, catalog = moduleCatalog(root)) {
   if (files.some(file => !catalog.selectableOrder.includes(file))) throw Error('Preset module missing from catalog');
   const enabled = new Set(files);
   const modules = Object.fromEntries(catalog.selectableOrder.map(file => [file, enabled.has(file)]));
-  for (const id of actors) controls.writeModuleControls(root, id, modules);
+  const scopeLock = preset === 'tianquan' ? 'THIEN_QUAN' : 'ALL';
+  for (const id of actors) controls.writeModuleControls(root, id, modules, undefined, undefined, undefined, scopeLock);
   return dashboardState(root, catalog);
 }
 

@@ -105,6 +105,7 @@ test('Thien Quan preset enables only the minimal ring module set', () => {
       .sort();
     assert.deepEqual(enabled, [...PRESETS.tianquan].sort());
     assert.equal(enabled.length, 12);
+    assert.equal(state.actors[0].scopeLock, 'THIEN_QUAN');
     assert.ok(enabled.includes('50-companion-combat.js'), 'canonical skill package must stay on');
     assert.ok(enabled.includes('07-th300-hitrun-compat.js'), 'HitRun must stay on');
     assert.equal(state.actors[0].modules['03-daily-core.js'], false);
@@ -123,11 +124,12 @@ test('dashboard changes can target every saved actor at once', () => {
     for (const row of preset.actors) {
       const on = Object.entries(row.modules).filter(([, value]) => value === true).map(([file]) => file).sort();
       assert.deepEqual(on, [...PRESETS.tianquan].sort());
+      assert.equal(row.scopeLock, 'THIEN_QUAN');
     }
     const toggled = applyModuleToggle(dir, '*', target, false, catalog);
-    assert.ok(toggled.actors.every(row => row.modules[target] === false));
+    assert.ok(toggled.actors.every(row => row.modules[target] === false&&row.scopeLock === 'THIEN_QUAN'));
     const all = applyModuleSetAll(dir, '*', true, catalog);
-    assert.ok(all.actors.every(row => Object.values(row.modules).every(value => value === true)));
+    assert.ok(all.actors.every(row => Object.values(row.modules).every(value => value === true)&&row.scopeLock === 'ALL'));
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -184,6 +186,7 @@ test('standalone dashboard serves its own UI and module API over localhost', asy
       .map(([file]) => file)
       .sort();
     assert.deepEqual(presetOn, [...PRESETS.tianquan].sort());
+    assert.equal(preset.state.actors[0].scopeLock, 'THIEN_QUAN');
 
     const allActors = await (await fetch(base + '/api/preset', {
       method: 'POST', headers: { 'content-type': 'application/json' },
@@ -191,7 +194,8 @@ test('standalone dashboard serves its own UI and module API over localhost', asy
     })).json();
     assert.ok(allActors.state.actors.every(row => {
       const on = Object.entries(row.modules).filter(([, value]) => value === true).map(([file]) => file).sort();
-      return JSON.stringify(on) === JSON.stringify([...PRESETS.tianquan].sort());
+      return row.scopeLock === 'THIEN_QUAN' &&
+        JSON.stringify(on) === JSON.stringify([...PRESETS.tianquan].sort());
     }));
 
     const badPreset = await fetch(base + '/api/preset', {

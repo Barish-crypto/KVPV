@@ -105,6 +105,7 @@ function profileValidationIssue(p){
 
  if(p.stageAuto!==undefined&&typeof p.stageAuto!=='boolean')return 'invalid stageAuto';
  if(p.dailyEnabled!==undefined&&p.dailyEnabled!==true)return 'invalid dailyEnabled';
+ if(p.scopeLock!==undefined&&!['ALL','THIEN_QUAN'].includes(p.scopeLock))return 'invalid scopeLock';
 
  if(p.modules!==undefined&&(!p.modules||typeof p.modules!=='object'||Array.isArray(p.modules)||Object.entries(p.modules).some(([k,v])=>!Object.hasOwn(schema,k)||typeof v!=='boolean')))return 'invalid modules';
  if(p.redDots!==undefined&&!validRedDotControls(p.redDots))return 'invalid redDots';
@@ -114,7 +115,7 @@ function profileValidationIssue(p){
 
 function validateProfile(p){
  if(profileValidationIssue(p))return null;
- return {revision:p.revision,...(p.modules?{modules:{...p.modules}}:{}),...(p.redDots?{redDots:{groups:{...p.redDots.groups},ids:{...p.redDots.ids}}}:{}),...(p.comboPolicy?{comboPolicy:{...p.comboPolicy}}:{}),...(p.selfInvincibility?{selfInvincibility:{...p.selfInvincibility}}:{}),...Object.fromEntries(['distance','animationSpeed','stageAuto','dailyEnabled','roadCombatMode','towerBasicOnly','roadMinCastMs','companionRole','combatProfiles'].filter(k=>p[k]!==undefined).map(k=>[k,p[k]]))};
+ return {revision:p.revision,...(p.modules?{modules:{...p.modules}}:{}),...(p.redDots?{redDots:{groups:{...p.redDots.groups},ids:{...p.redDots.ids}}}:{}),...(p.comboPolicy?{comboPolicy:{...p.comboPolicy}}:{}),...(p.selfInvincibility?{selfInvincibility:{...p.selfInvincibility}}:{}),...Object.fromEntries(['distance','animationSpeed','stageAuto','dailyEnabled','roadCombatMode','towerBasicOnly','roadMinCastMs','companionRole','combatProfiles','scopeLock'].filter(k=>p[k]!==undefined).map(k=>[k,p[k]]))};
 }
 
 function readControlDocument(root){
@@ -146,13 +147,14 @@ function readDesktopControls(root){
  }catch(_){controlProfileCache.delete(key);return [];}
 }
 
-function writeModuleControls(root,actor,modules,redDots,comboPolicy,selfInvincibility){
+function writeModuleControls(root,actor,modules,redDots,comboPolicy,selfInvincibility,scopeLock){
  if(typeof actor!=='string'||!/^[1-9]\d{4,24}$/.test(actor))throw Error('Invalid character reference');
  if(!modules||typeof modules!=='object'||Array.isArray(modules)||Object.keys(modules).length>Object.keys(schema).length||
   Object.entries(modules).some(([file,on])=>!Object.hasOwn(schema,file)||typeof on!=='boolean'))throw Error('Invalid module selection');
  if(redDots!==undefined&&!validRedDotControls(redDots))throw Error('Invalid red-dot selection');
  if(comboPolicy!==undefined&&!validComboPolicyControls(comboPolicy))throw Error('Invalid combo policy');
  if(selfInvincibility!==undefined&&!validSelfInvincibilityControls(selfInvincibility))throw Error('Invalid self-invincibility policy');
+ if(scopeLock!==undefined&&!['ALL','THIEN_QUAN'].includes(scopeLock))throw Error('Invalid scope lock');
 
  const dir=path.join(root,'.kvpv-live'),file=path.join(dir,'desktop-controls.json');
  fs.mkdirSync(dir,{recursive:true});
@@ -166,7 +168,8 @@ function writeModuleControls(root,actor,modules,redDots,comboPolicy,selfInvincib
   modules:{...(previous.modules||{}),...modules},
   ...(redDots!==undefined?{redDots:{groups:{...redDots.groups},ids:{...redDots.ids}}}:{}),
   ...(comboPolicy!==undefined?{comboPolicy:{...(previous.comboPolicy||{}),...comboPolicy}}:{}),
-  ...(selfInvincibility!==undefined?{selfInvincibility:{...(previous.selfInvincibility||{}),...selfInvincibility}}:{})
+  ...(selfInvincibility!==undefined?{selfInvincibility:{...(previous.selfInvincibility||{}),...selfInvincibility}}:{}),
+  ...(scopeLock!==undefined?{scopeLock}:{})
  };
  if(!validateProfile(profile))throw Error('Module profile failed validation');
  doc.actors[actor]=profile;

@@ -37,6 +37,30 @@ test('Linh Lung far-ring scenario starts TH300 at the 307 goal without errors', 
   assert.ok(report.drive.fired > 100);
 });
 
+test('Thien Quan scope lock stops core combat inside Linh Lung', () => {
+  const harness = makeHarness({ scenario: 'LINH_LUNG' });
+  harness.boot();
+  const control = harness.sandbox.KVPV_DESKTOP_CONTROL;
+  harness.sandbox.KVPV_DESKTOP_CONTROL = Object.freeze({
+    ...control,
+    status: () => ({ ...(control?.status?.() ?? {}), scopeLock: 'THIEN_QUAN' })
+  });
+
+  const start = harness.invoke('locked mode start', () =>
+    harness.sandbox.KVPV_MODE.start('BOSS_TH300_SCAN'));
+  assert.equal(start.ok, true);
+  assert.match(start.value.lastError, /Scope lock/);
+
+  harness.driveFarRing();
+  harness.advance(100, 20);
+  const mode = harness.sandbox.KVPV_MODE.status(false);
+  assert.equal(mode.mode, 'OFF');
+  assert.match(mode.reason, /Scope lock/);
+  assert.equal(harness.sandbox.KVPV_HITRUN1.status(false).running, false,
+    'HitRun must not stay armed in a locked-out map');
+  assert.deepEqual(harness.report().errors, []);
+});
+
 test('far-cast watchdog recovers a stalled skill sweep without waiting for AI', () => {
   const harness = makeHarness({ scenario: 'LINH_LUNG', stallSkill: true });
   harness.boot();
