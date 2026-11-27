@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
-const { run } = require('../tools/runtime-console.cjs');
+const { makeHarness, run } = require('../tools/runtime-console.cjs');
 const read = name => fs.readFileSync(path.join(root, name), 'utf8');
 
 test('generated full bundle boots with no initializer, timer or console errors', () => {
@@ -35,6 +35,20 @@ test('Linh Lung far-ring scenario starts TH300 at the 307 goal without errors', 
   assert.equal(th.value.running, true);
   assert.equal(th.value.goalDistance, 307);
   assert.ok(report.drive.fired > 100);
+});
+
+test('far-cast watchdog recovers a stalled skill sweep without waiting for AI', () => {
+  const harness = makeHarness({ scenario: 'LINH_LUNG', stallSkill: true });
+  harness.boot();
+  harness.driveFarRing();
+  harness.advance(100, 50);
+  const watchdog = harness.sandbox.KVPV_MODE.status().farWatchdog;
+  assert.equal(watchdog.recoveries, 1);
+  assert.match(watchdog.lastReason, /skill_profile_rearm/);
+  harness.injectSkills();
+  harness.advance(100, 20);
+  assert.ok(harness.sandbox.__KVPV_HARNESS_CASTS.length > 0, 'casts must resume after the self-heal');
+  assert.deepEqual(harness.report().errors, []);
 });
 
 test('force-all ordering no longer blocks the V9 installer on later event modules', () => {

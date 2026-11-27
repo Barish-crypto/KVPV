@@ -101,6 +101,23 @@ export function createCombatDispatcher({now=Date.now,context=()=>'',settleMs=250
     return select(lane,at)===sender&&at-lane.ownerSince>=settleMs;
   }
 
+  // Emergency preemption for deterministic far-ring recovery. The normal
+  // claim() keeps its settle window so routine senders cannot flap ownership;
+  // a recovery that already won the lane must not be told to wait 250ms while
+  // the actor stands outside the 300..310 band.
+  function forceClaim(sender,priority,channel='player'){
+    if(typeof sender!=='string'||!/^[a-z0-9._-]{1,64}$/i.test(sender)||
+       !Number.isSafeInteger(priority)||priority<0||priority>100||
+       !['player','companion','movement'].includes(channel))
+      throw new TypeError('Invalid combat sender claim');
+    refreshContext();
+    const at=now(),lane=laneFor(channel),previous=lane.candidates.get(sender);
+    lane.candidates.set(sender,{priority,firstSeen:previous?.priority===priority?previous.firstSeen:at,expiresAt:at+ttlMs});
+    if(select(lane,at)!==sender)return false;
+    lane.ownerSince=at-settleMs;
+    return true;
+  }
+
   function withdraw(sender,channel='player'){
     if(typeof sender!=='string'||!['player','companion','movement'].includes(channel))
       throw new TypeError('Invalid combat sender withdrawal');
@@ -130,7 +147,7 @@ export function createCombatDispatcher({now=Date.now,context=()=>'',settleMs=250
 
   function reset(){contextKey=null;lanes.clear();}
 
-  return Object.freeze({claim,withdraw,status,reset});
+  return Object.freeze({claim,forceClaim,withdraw,status,reset});
 }
 
 export function createStageOwnership({now=Date.now,ttlMs=15000}={}){

@@ -20,6 +20,24 @@ test('selects the highest-priority active sender after the settle window', () =>
   assert.equal(dispatcher.claim('event', 80), true);
 });
 
+test('forceClaim lets emergency recovery preempt a settled lane owner', () => {
+  let time = 0;
+  const dispatcher = createCombatDispatcher({
+    now: () => time,
+    context: () => 'actor:map:scene',
+    settleMs: 100,
+    ttlMs: 500
+  });
+
+  assert.equal(dispatcher.claim('09-combat-engine', 60, 'movement'), false);
+  time = 100;
+  assert.equal(dispatcher.claim('09-combat-engine', 60, 'movement'), true);
+  assert.equal(dispatcher.claim('08-far-ring-recovery', 90, 'movement'), false);
+  assert.equal(dispatcher.forceClaim('08-far-ring-recovery', 90, 'movement'), true);
+  assert.equal(dispatcher.status().lanes.movement.owner, '08-far-ring-recovery');
+  assert.equal(dispatcher.claim('08-far-ring-recovery', 90, 'movement'), true);
+});
+
 test('resets ownership on a scene change and expires stale senders', () => {
   let time = 0;
   let context = 'actor:map-a:scene-a';

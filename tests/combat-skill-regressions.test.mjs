@@ -1398,7 +1398,7 @@ test('far-ring watchdog forces a deterministic TH300 ring recovery', () => {
   assert.match(range, /function recoverFarRing\(reason=''\)/);
   assert.match(range, /recoverFarRing,sync:tick/, 'TH300 must expose the deterministic recovery');
   assert.match(range, /ST\.positionPause=null;ST\.positionRecovery=0/, 'recovery must clear sticky positioning');
-  assert.match(range, /claim\?\.\('08-far-ring-recovery',90,'movement'\)/, 'recovery must own movement');
+  assert.match(range, /forceClaim\?\.\('08-far-ring-recovery',90,'movement'\)/, 'recovery must own movement without waiting for the settle window');
   assert.match(range, /beginRingRecovery\?\.\(\)/, 'recovery must arm radial pass-through');
   assert.match(range, /watchdog_radial_recovery/, 'off-band recovery must issue an exact waypoint');
   assert.match(range, /farRecoveries:ST\.farRecoveries\|\|0/, 'recovery telemetry must be visible');

@@ -3721,7 +3721,7 @@ __esmLocal317=repairPolling;
     ST.positionOffset=0;ST.positionCommands=0;ST.positionPause=null;ST.positionRecovery=0;
     ST.arrivalSample=null;ST.arrivalSnap=false;resetRingRecovery();ST.castBlock=null;
 
-    const movementOwned=W.KVPV?.core?.scene?.combat?.claim?.('08-far-ring-recovery',90,'movement')===true;
+    const movementOwned=W.KVPV?.core?.scene?.combat?.forceClaim?.('08-far-ring-recovery',90,'movement')===true;
     try{
       if(!movementOwned){ST.lastReason='movement_dispatch_wait';return {active:false,reason:'movement_dispatch_wait',actions};}
       if(!tqCastBand(d,goal)){

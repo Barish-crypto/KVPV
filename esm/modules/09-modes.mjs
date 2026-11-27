@@ -558,7 +558,38 @@ __esmLocal10=watchMap;
     let target=combat?.target, targetOk=false;
     try{targetOk=__callKVPV1(target)===true;}catch(_){targetOk=false;}
     lastFarWatchdogAt=now;farWatchdogRecoveries++;
+    const castReason=String(st?.lastReason??''),castBlock=String(st?.castBlock??'');
+    // A live native target can still fail the native isValidTarget gate. Treat
+    // that as a target stall so the same pass reselects instead of waiting 5s.
+    if(!targetOk||castReason==='native_target_invalid'||castReason==='not_tianquan_boss')targetOk=false;
     const reason=targetOk?'no_cast_rearm':'no_cast_target',actions=[];
+
+    // "Stands still and casts nothing" reasons that are not fixed by restarting
+    // the controller: a stalled ask gate or a stale lower-priority lane owner.
+    // Resetting the ask timestamp only re-opens our own 100ms pacer; it never
+    // touches native cooldowns, server casts or the TH policy.
+    if(castReason==='waiting_ready_skill_thuong_or_tuyet_hoc'||castReason==='dungeon_finish_waiting_pace'){
+      W.KVPV_PLAYER_ASK_AT=0;W.KVPV_PLAYER_ASK_OPEN=false;
+      const goal=Number(__getKVPV2()?.goalFor?.(scope.kind)??st?.goalDistance??307);
+      try{
+        __getKVPV7()?.setTianQuanFiveBasics?.(true,0);
+        __getKVPV7()?.setTianQuanTuyetHoc?.(true);
+        __getKVPV7()?.setTuyetHocPriority?.(true,1);
+        __getKVPV7()?.setBasicAnimationSpeed?.(1);
+        __getKVPV7()?.setInterleaved?.(true,goal);
+        actions.push('skill_profile_rearm');
+      }catch(error){actions.push('skill_profile_error');S.lastError=String(error?.message||error);}
+    }
+    if(castReason==='combat_dispatch_wait'){
+      const dispatcher=W.KVPV?.core?.scene?.combat;
+      const rows=Array.isArray(dispatcher?.status?.()?.lanes?.player?.candidates)
+        ? dispatcher.status().lanes.player.candidates:[];
+      for(const row of rows){
+        if(String(row?.sender??'')==='08-range-evidence'||typeof dispatcher?.withdraw!=='function')continue;
+        try{dispatcher.withdraw(row.sender,'player');actions.push('lane_clear:'+row.sender);}catch(_){ }
+      }
+      try{dispatcher?.forceClaim?.('08-range-evidence',80,'player');actions.push('lane_claim');}catch(_){ }
+    }
     if(!targetOk){
       const key=String(scope.kind)+'/'+String(scope.current??'')+'/'+String(scope.floor??'');
       if(reacquireFarTarget(scope,target,'watchdog_'+reason,{force:true,forceKey:key}))actions.push('target_select');
