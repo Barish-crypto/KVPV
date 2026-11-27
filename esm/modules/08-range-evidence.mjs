@@ -1764,7 +1764,8 @@ __esmLocal175=tqActiveExtraIds;
       if(!config.burst||typeof config.burst!=='object'||Array.isArray(config.burst))throw Error('Combo burst must be an object');
       if(config.burst.enabled!==undefined){
         if(typeof config.burst.enabled!=='boolean')throw Error('Combo burst.enabled must be a boolean');
-        comboPolicy.burstEnabled=config.burst.enabled;
+        // One package only: the alternate burst package can no longer be armed.
+        comboPolicy.burstEnabled=false;
       }
       if(config.burst.windowMs!==undefined){
         const value=Number(config.burst.windowMs);
@@ -3701,22 +3702,11 @@ __esmLocal317=repairPolling;
       return {active:false,reason:'no_ring_goal',actions:[]};
 
     const actions=[];
-    // A controller stop/reload can leave the shared 8001-8005 + Tuyệt Học
-    // package disabled while the actor is still physically on the far ring.
-    // Reassert the canonical package here so recovery never depends on the
-    // 11/16/17 install hooks having survived the latest mode handoff.
-    const profile=setTianQuanFiveBasics?.(true,0);
-    if(profile?.available===false||profile?.enabled===false)
-      return {active:false,reason:'basic_profile_unavailable',actions};
-    setTianQuanMpackExtras?.(true);
-    setTianQuanTuyetHoc?.(true);
-    setTuyetHocPriority?.(true,1);
-    setBasicAnimationSpeed?.(1);
-    setScanInterval?.(1);
-    setInterleaved(true,goal);
-    setBurst(false);
-    try{W.KVPV_COMBO_POLICY?.configure?.({burst:{enabled:false}});}catch(_){}
-    actions.push('skill_profile');
+    // Every map and every recovery path uses the one canonical package.
+    const applied=W.KVPV_SKILL_PACKAGE?.applyToScope?.(String(scope.kind),goal);
+    if(applied?.applied===false)
+      return {active:false,reason:'skill_package_'+applied.reason,actions};
+    actions.push('skill_package');
     ST.positioning=false;ST.moveGoal=null;ST.positionSample=null;ST.positionRetries=0;
     ST.positionOffset=0;ST.positionCommands=0;ST.positionPause=null;ST.positionRecovery=0;
     ST.arrivalSample=null;ST.arrivalSnap=false;resetRingRecovery();ST.castBlock=null;
@@ -4009,7 +3999,7 @@ __esmLocal383=setTianQuanFiveBasics;
   function setTianQuanTuyetHoc(enabled=true){if(!tqFive)return {enabled:false,available:false,reason:'five_basics_profile_not_loaded'};return tqFive.setTuyetHoc(enabled);}
 __esmLocal386=setTianQuanTuyetHoc;
 
-  const api={configureCombo,comboStatus,configureTowerJump,towerJumpStatus,configureCloakIllusion,cloakIllusionStatus,configureNativeCooldown,nativeCooldownStatus,configureDamageFirst,damageFirstStatus,setLocalLogAutoClear,tianQuan4100Diagnosis,setTianQuan4100BasicSolo,setTianQuan4100Pilot,setTianQuanLuoFeng,setTianQuanCosmic,setTianQuanIdleFill,setTianQuanTHGapBasics,setTianQuanTuyetHocVisualSpeed,setTianQuanBasicVisualSpeed,setTianQuanVisualSpeed,setTianQuanTuyetHoc,setTianQuanTHPace,setTuyetHocPriority,setTianQuanMpackExtras,setTianQuanFiveBasics,setBasicAnimationSpeed,atTqGoal:tqAtGoal,atTqCast:tqCastBand,isBasicOnly:__captureESMFunction((__esmLocal393=(()=>tqFive?.active()?(basicSolo4100Active()||!tqFive.allowsTuyetHoc()):CFG.basicOnly)),"isBasicOnly"),releaseOutsideScope,setClientPace,setScanInterval,setConfirmedTailCut,setAfterTHWait,setBasicPace,setInterleaved,setBurst,performance,dps,bossInfo,skill1008Info,version:'1.0.0',start,stop,status,report,setDistance,repairPolling,recoverFarRing,sync:tick,export:__captureESMFunction((__esmLocal394=(()=>JSON.stringify(report(),null,2))),"export"),history:__captureESMFunction((__esmLocal395=(()=>ST.history.slice())),"history")};
+  const api={configureCombo,comboStatus,configureTowerJump,towerJumpStatus,configureCloakIllusion,cloakIllusionStatus,configureNativeCooldown,nativeCooldownStatus,configureDamageFirst,damageFirstStatus,setLocalLogAutoClear,tianQuan4100Diagnosis,setTianQuanTuyetHocVisualSpeed,setTianQuanBasicVisualSpeed,setTianQuanVisualSpeed,setTianQuanTuyetHoc,setTianQuanTHPace,setTuyetHocPriority,setTianQuanMpackExtras,setTianQuanFiveBasics,setBasicAnimationSpeed,atTqGoal:tqAtGoal,atTqCast:tqCastBand,isBasicOnly:__captureESMFunction((__esmLocal393=(()=>tqFive?.active()?(basicSolo4100Active()||!tqFive.allowsTuyetHoc()):CFG.basicOnly)),"isBasicOnly"),releaseOutsideScope,setClientPace,setScanInterval,setConfirmedTailCut,setAfterTHWait,setBasicPace,setInterleaved,setBurst,performance,dps,bossInfo,skill1008Info,version:'1.0.0',start,stop,status,report,setDistance,repairPolling,recoverFarRing,sync:tick,export:__captureESMFunction((__esmLocal394=(()=>JSON.stringify(report(),null,2))),"export"),history:__captureESMFunction((__esmLocal395=(()=>ST.history.slice())),"history")};
 
   ensureScanMates();
   W.KVPV_TH300=api;

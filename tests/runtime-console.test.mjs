@@ -44,7 +44,7 @@ test('far-cast watchdog recovers a stalled skill sweep without waiting for AI', 
   harness.advance(100, 50);
   const watchdog = harness.sandbox.KVPV_MODE.status().farWatchdog;
   assert.equal(watchdog.recoveries, 1);
-  assert.match(watchdog.lastReason, /skill_profile_rearm/);
+  assert.match(watchdog.lastReason, /skill_package_rearm/);
   harness.injectSkills();
   harness.advance(100, 20);
   assert.ok(harness.sandbox.__KVPV_HARNESS_CASTS.length > 0, 'casts must resume after the self-heal');

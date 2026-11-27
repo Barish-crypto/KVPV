@@ -51,16 +51,8 @@ export function initialize(){
     if(focusOff()||!__getKVPV4())return true;
     const scope=W.KVPV_FAR_SCOPE?.status?.();
     if(scope?.inside!==true||String(scope?.kind??'')!=='LINH'+'_LUNG')return true;
-    const profile=__getKVPV4().setTianQuanFiveBasics?.(true,0);
-    if(profile?.available===false||profile?.enabled===false)return false;
-    __getKVPV4().setTianQuanMpackExtras?.(true);
-    __getKVPV4().setTianQuanTuyetHoc?.(true);
-    __getKVPV4().setBasicAnimationSpeed?.(1);
-    __getKVPV4().setScanInterval?.(1);
-    __getKVPV4().setInterleaved?.(true, farStandoffGoal());
-    __getKVPV4().setBurst?.(false);
-    try{W.KVPV_COMBO_POLICY?.configure?.({burst:{enabled:false}});}catch(_){}
-    return true;
+    const applied=W.KVPV_SKILL_PACKAGE?.applyToScope?.('LINH'+'_LUNG',farStandoffGoal());
+    return applied?.applied!==false;
   }
   W.__KVPV_LINHLUNG_APPLY_PROFILE=applyProfile;
 

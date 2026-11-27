@@ -113,22 +113,19 @@ test('Phù Văn focus pause still arms the far-ring profile on an already-loaded
   w.KVPV_TQ_FOCUS.configure({ enabled: true, linhLung: false, phuVan: false });
   w.KVPV_FAR_SCOPE = { status: () => ({ kind: 'THIEN_QUAN', inside: true }) };
   let armed = 0;
-  const interleaved = [];
+  const applied = [];
   w.KVPV_MODE = { armTianQuan() { armed++; }, syncMap() {}, stop() {} };
-  w.KVPV_TH300 = {
-    setTianQuanFiveBasics: () => ({ enabled: true, available: true }),
-    setTianQuanMpackExtras() {}, setTianQuanTuyetHoc() {},
-    setBasicAnimationSpeed() {}, setScanInterval() {},
-    setInterleaved(...args) { interleaved.push(args); }, setBurst() {}
-  };
+  w.KVPV_TH300 = {};
+  w.KVPV_SKILL_PACKAGE = { applyToScope(...args) { applied.push(args); return { applied: true }; } };
   setGlobal('KVPV_MODE', w.KVPV_MODE);
   setGlobal('KVPV_TH300', w.KVPV_TH300);
+  setGlobal('KVPV_SKILL_PACKAGE', w.KVPV_SKILL_PACKAGE);
   setGlobal('KVPV_FAR_SCOPE', w.KVPV_FAR_SCOPE);
 
   initializePhuVan();
   assert.equal(w.__KVPV_PHUVAN_FOCUS_SKIPPED, true, 'Phù Văn entry remains paused');
   assert.equal(armed, 1, 'Thiên Quan watcher is still armed');
-  assert.ok(interleaved.some(args => args[0] === true && args[1] === 306));
+  assert.ok(applied.some(args => Number(args[1]) === 306));
 });
 
 test('Linh Lung and Phù Văn entry paths honor the temporary focus toggle', () => {

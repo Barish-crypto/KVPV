@@ -1134,7 +1134,32 @@ __esmLocal24=stop;
       transform:W.KVPV_TRANSFORM10?.status?.(false)??null
     }};
   }
-  W.KVPV_SKILL_PACKAGE=Object.freeze({...SKILL_PACKAGE,apply:applySkillPackage,reset:applySkillPackage,drift:packageDrift,status:skillPackageStatus,diagnosis:skillPackageDiagnosis,configure:configureSkillPackage});
+  // One package for every map. The per-map installers (11/16/17) and the
+  // far-ring recovery/watchdog must all call this entry point instead of
+  // carrying their own copies of the basic/Tuyet Hoc/interleaved profile.
+  function applyToScope(kind=W.KVPV_FAR_SCOPE?.status?.()?.kind??'',goal=undefined){
+    const th=W.KVPV_TH300,scope=String(kind??'');
+    if(!th)return {applied:false,reason:'th300_unavailable',scope};
+    const allowTuyetHoc=scope!=='TRU_TIEN';
+    const standoff=Number(goal??W.KVPV_FAR_SCOPE?.goalFor?.(scope)??
+      (scope==='THIEN'+'_QUAN'?306:307));
+    const profile=th.setTianQuanFiveBasics?.(true,0);
+    if(profile?.available===false||profile?.enabled===false)
+      return {applied:false,reason:'basic_profile_unavailable',scope};
+    th.setTianQuanMpackExtras?.(true);
+    th.setTianQuanTuyetHoc?.(allowTuyetHoc);
+    th.setTuyetHocPriority?.(allowTuyetHoc,1);
+    th.setTianQuanTuyetHocVisualSpeed?.(1);
+    th.setTianQuanBasicVisualSpeed?.(1);
+    th.setBasicAnimationSpeed?.(1);
+    th.setScanInterval?.(1);
+    th.setInterleaved?.(true,standoff);
+    th.setBurst?.(false);
+    try{W.KVPV_COMBO_POLICY?.configure?.({burst:{enabled:false}});}catch(_){}
+    applySkillPackage();
+    return {applied:true,scope,goal:standoff,allowTuyetHoc};
+  }
+  W.KVPV_SKILL_PACKAGE=Object.freeze({...SKILL_PACKAGE,apply:applySkillPackage,reset:applySkillPackage,applyToScope,drift:packageDrift,status:skillPackageStatus,diagnosis:skillPackageDiagnosis,configure:configureSkillPackage});
 
   // Apply the packaged skill policy on every map by default. Later map modules
   // do not need to call apply(); users can still override via configure().

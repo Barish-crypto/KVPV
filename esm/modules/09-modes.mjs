@@ -572,12 +572,9 @@ __esmLocal10=watchMap;
       W.KVPV_PLAYER_ASK_AT=0;W.KVPV_PLAYER_ASK_OPEN=false;
       const goal=Number(__getKVPV2()?.goalFor?.(scope.kind)??st?.goalDistance??307);
       try{
-        __getKVPV7()?.setTianQuanFiveBasics?.(true,0);
-        __getKVPV7()?.setTianQuanTuyetHoc?.(true);
-        __getKVPV7()?.setTuyetHocPriority?.(true,1);
-        __getKVPV7()?.setBasicAnimationSpeed?.(1);
-        __getKVPV7()?.setInterleaved?.(true,goal);
-        actions.push('skill_profile_rearm');
+        const applied=W.KVPV_SKILL_PACKAGE?.applyToScope?.(String(scope.kind),goal);
+        if(applied?.applied===false)throw Error('skill package: '+applied.reason);
+        actions.push('skill_package_rearm');
       }catch(error){actions.push('skill_profile_error');S.lastError=String(error?.message||error);}
     }
     if(castReason==='combat_dispatch_wait'){

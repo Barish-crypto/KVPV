@@ -110,11 +110,7 @@ test('every canonical ask gate uses the shared gap, not a stale hardcoded defaul
 
 
   const autoTq = read('esm/modules/11-auto-tianquan.mjs');
-  assert.match(autoTq, /setScanInterval\?\.\(1\)/);
-  assert.match(autoTq, /setBasicAnimationSpeed\?\.\(1\)/, 'basic animation must stay at native default');
-  assert.match(autoTq, /setTianQuanFiveBasics\?\.\(true,0\)/);
-  assert.match(autoTq, /setTuyetHocPriority\?\.\(true,1\)/, 'auto Thiên Quan must use the 1ms Tuyệt Học priority pace');
-  assert.ok(autoTq.includes("kind??'')==='TRU_TIEN'"), 'auto Thiên Quan must recognise Trừ Tiên basic-only scope');
+  assert.match(autoTq, /KVPV_SKILL_PACKAGE\?\.applyToScope\?\./, 'TQ must use the one canonical package');
   const linhLung = read('esm/modules/17-linh-lung-th.mjs');
   assert.match(linhLung, /function autoArm\(\)/, 'Linh Lung must auto-arm its tower controller on map entry');
   assert.ok(linhLung.includes("kind!=='LINH'+'_LUNG'"), 'auto-arm must only fire on Linh Lung');
@@ -123,23 +119,24 @@ test('every canonical ask gate uses the shared gap, not a stale hardcoded defaul
   assert.ok(towerEngine.includes('function revisitFloor(value)'), 'tower must expose lower-floor revisit');
   assert.ok(towerEngine.includes('start,stop,status,revisitFloor,'), 'revisitFloor must be published on KVPV_LINHLUNG922');
   assert.ok(towerEngine.includes('if(f>p.current)throw Error(\'Revisit floor must be at or below current floor\')'), 'revisit must not climb above current floor');
-  assert.match(autoTq, /setTianQuanTuyetHocVisualSpeed\?\.\(1\)/, 'Tuyệt Học visual must stay at native default');
-  assert.match(autoTq, /setTianQuanBasicVisualSpeed\?\.\(1\)/, 'basic visual must stay at native default');
   const tianQuan = read('esm/modules/11-auto-tianquan.mjs');
   for (const [file, src] of [
     ['16-phu-van-th.mjs', read('esm/modules/16-phu-van-th.mjs')],
     ['17-linh-lung-th.mjs', read('esm/modules/17-linh-lung-th.mjs')],
     ['11-auto-tianquan.mjs', tianQuan]
   ]) {
-    assert.match(src, /setTianQuanMpackExtras\?\.\(true\)/, file + ' must enable mpack extras');
-    assert.match(src, /setTianQuanTuyetHoc\?\.\(true\)/, file + ' must enable Tuyet Hoc');
-    assert.match(src, /setInterleaved\?\.\(true,\s*(?:30[567]|goal|farStandoffGoal\(\))\)/, file + ' must use the far-ring standoff goal');
-    assert.match(src, /setScanInterval\?\.\(1\)/, file + ' must scan at 1ms');
-    assert.match(src, /setTianQuanFiveBasics\?\.\(true,0\)/, file + ' must share the five-basics profile');
-    assert.match(src, /setBurst\?\.\(false\)/, file + ' must keep burst off');
-    assert.match(src, /setBasicAnimationSpeed\?\.\(1\)/, file + ' must keep native animation');
+    assert.match(src, /KVPV_SKILL_PACKAGE\?\.applyToScope\?\./, file + ' must use the one canonical package');
+    assert.match(src, /farStandoffGoal/, file + ' must pass the scope standoff goal');
+    assert.doesNotMatch(src, /setTianQuanFiveBasics\?\.\(true,0\)/, file + ' must not carry another package');
+    assert.doesNotMatch(src, /setInterleaved\?\.\(true,/, file + ' must not carry another package');
     assert.doesNotMatch(src, /setBasicAnimationSpeed\?\.\(99\)/, file + ' must not leak 99x animation to other maps');
   }
+  const packageSource = read('esm/modules/50-companion-combat.mjs');
+  assert.match(packageSource, /scope!=='TRU_TIEN'/, 'the single package owns the Trừ Tiên basic-only rule');
+  assert.match(packageSource, /setTianQuanFiveBasics\?\.\(true,0\)/);
+  assert.match(packageSource, /setScanInterval\?\.\(1\)/);
+  assert.match(packageSource, /setInterleaved\?\.\(true,standoff\)/);
+  assert.match(packageSource, /setBasicAnimationSpeed\?\.\(1\)/);
   // Thiên Quan is fixed at 306; Phù Văn / Linh Lung are fixed at 307.
   const linhLungProfile = read('esm/modules/17-linh-lung-th.mjs');
   assert.match(linhLungProfile, /function farStandoffGoal\(kind='LINH'\+'_LUNG'\)/, '17-linh-lung-th.mjs must resolve Linh Lung');

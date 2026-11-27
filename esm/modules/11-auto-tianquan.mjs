@@ -92,25 +92,8 @@ export function initialize(){
       requested=true;
       W.KVPV_TQ_POSITION_ONLY=Object.freeze({enabled:true,distance:farStandoffGoal(),heal:false});
       try{
-      const th=__getKVPV3();
-      const profile=th?.setTianQuanFiveBasics?.(true,0);
-      if(profile?.available===false||profile?.enabled===false)throw Error('Thiên Quan full basic profile unavailable');
-      th?.setTianQuanMpackExtras?.(true);
-      // Trừ Tiên accepts only catalog basics; forcing Tuyệt Học there makes
-      // the server reject casts. Keep the rest of the far-map profile intact.
-      if(String(W.KVPV_FAR_SCOPE?.status?.()?.kind??'')==='TRU_TIEN'){
-        th?.setTuyetHocPriority?.(false);
-        th?.setTianQuanTuyetHoc?.(false);
-      }else{
-        th?.setTianQuanTuyetHoc?.(true);
-        th?.setTuyetHocPriority?.(true,1);
-      }
-      th?.setTianQuanTuyetHocVisualSpeed?.(1);
-      th?.setTianQuanBasicVisualSpeed?.(1);
-      th?.setBasicAnimationSpeed?.(1);
-      th?.setScanInterval?.(1);
-      th?.setInterleaved?.(true,farStandoffGoal());
-      th?.setBurst?.(false);
+        const applied=W.KVPV_SKILL_PACKAGE?.applyToScope?.(W.KVPV_FAR_SCOPE?.status?.()?.kind??'THIEN_QUAN',farStandoffGoal());
+        if(applied?.applied===false)throw Error('Far-ring skill package unavailable: '+applied.reason);
         __getKVPV2().armTianQuan();
         autoVuotTick();
       }catch(e){__getKVPV9()?.diagnostics?.record?.(e);console?.warn?.('[KVPV V1] Auto Thiên Quan:',String(e));throw e;}

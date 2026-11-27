@@ -1403,9 +1403,8 @@ test('far-ring watchdog forces a deterministic TH300 ring recovery', () => {
   assert.match(range, /watchdog_radial_recovery/, 'off-band recovery must issue an exact waypoint');
   assert.match(range, /farRecoveries:ST\.farRecoveries\|\|0/, 'recovery telemetry must be visible');
   assert.match(range, /if\(!ST\.running\)\{try\{start\('SCAN'\);\}/, 'recovery must re-arm a stopped caster');
-  assert.match(range, /setTianQuanFiveBasics\?\.\(true,0\)/, 'recovery must reassert the 8001-8005 package');
-  assert.match(range, /setTianQuanTuyetHoc\?\.\(true\)/, 'recovery must restore Tuyet Hoc');
-  assert.match(range, /setInterleaved\(true,goal\)/, 'recovery must restore the far-ring interleaved profile');
+  assert.match(range, /KVPV_SKILL_PACKAGE\?\.applyToScope\?\./, 'recovery must use the one canonical package');
+  assert.doesNotMatch(range, /setTianQuanFiveBasics\?\.\(true,0\)/, 'recovery must not carry another package');
 
   const modes = read('esm/modules/09-modes.mjs');
   assert.match(modes, /function rearmFarRing\(key,reason\)/, 'handoff must re-arm ring state');

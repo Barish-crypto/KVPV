@@ -235,28 +235,25 @@ test('legacy local visual fallback declares its far-scope flags on all three map
 
 test('auto Thiên Quan configures 306 (TQ) / 240 (melee) standoff goal', () => {
   const w = minimalWindow();
-  const interleaved = [];
+  const applied = [];
   w.__KVPV_FAR_STANDOFF_OFF = true;
   w.KVPV_MODE = { armTianQuan() {} };
-  w.KVPV_TH300 = {
-    setTianQuanFiveBasics: () => ({ enabled: true }),
-    setTianQuanMpackExtras() {}, setTianQuanTuyetHoc() {}, setTianQuanTuyetHocVisualSpeed() {},
-    setTianQuanBasicVisualSpeed() {}, setBasicAnimationSpeed() {}, setScanInterval() {},
-    setInterleaved(...args) { interleaved.push(args); }, setBurst() {}, setTuyetHocPriority() {}
-  };
+  w.KVPV_TH300 = {};
+  w.KVPV_SKILL_PACKAGE = { applyToScope(...args) { applied.push(args); return { applied: true }; } };
   Object.defineProperty(globalThis, 'KVPV_MODE', { configurable: true, writable: true, value: w.KVPV_MODE });
   Object.defineProperty(globalThis, 'KVPV_TH300', { configurable: true, writable: true, value: w.KVPV_TH300 });
+  Object.defineProperty(globalThis, 'KVPV_SKILL_PACKAGE', { configurable: true, writable: true, value: w.KVPV_SKILL_PACKAGE });
   setWindow(w);
   initializeAutoTianQuan();
   assert.equal(w.KVPV_TQ_POSITION_ONLY.distance, 240);
   w.KVPV_TQ_AUTO_CONTROL.start();
   assert.equal(w.KVPV_TQ_POSITION_ONLY.distance, 240);
-  assert.ok(interleaved.some(args => args[0] === true && args[1] === 240));
+  assert.ok(applied.some(args => Number(args[1]) === 240));
 
   w.__KVPV_FAR_STANDOFF_OFF = false;
   w.KVPV_TQ_AUTO_CONTROL.start();
   assert.equal(w.KVPV_TQ_POSITION_ONLY.distance, 306, 'Thiên Quan stands off at 306');
-  assert.ok(interleaved.some(args => args[0] === true && args[1] === 306));
+  assert.ok(applied.some(args => Number(args[1]) === 306));
 });
 
 test('every far-ring controller reads the temporary toggle', () => {

@@ -26,17 +26,8 @@ export function initialize(){
       (String(kind)===STAGE_KIND?306:307));
   }
   function focusOff(){return W.KVPV_TQ_FOCUS?.blocks?.('PHU'+'_VAN')===true;}
-  function sharedProfile(goal){
-    if(!__getKVPV2())return;
-    const profile=__getKVPV2().setTianQuanFiveBasics?.(true,0);
-    if(profile?.available===false||profile?.enabled===false)throw Error('Far-ring full basic profile unavailable');
-    __getKVPV2().setTianQuanMpackExtras?.(true);
-    __getKVPV2().setTianQuanTuyetHoc?.(true);
-    __getKVPV2().setBasicAnimationSpeed?.(1);
-    __getKVPV2().setScanInterval?.(1);
-    __getKVPV2().setInterleaved?.(true, goal);
-    __getKVPV2().setBurst?.(false);
-    W.KVPV_COMBO_POLICY?.configure?.({burst:{enabled:false}});
+  function sharedProfile(kind){
+    W.KVPV_SKILL_PACKAGE?.applyToScope?.(kind,farStandoffGoal(kind));
   }
   function applyProfile(){
     const blocked=focusOff();
@@ -46,13 +37,13 @@ export function initialize(){
       // needs the far-ring profile and armed watcher or it stands there with
       // no skill at all. This is idempotent with 11-auto-tianquan.start().
       if(String(W.KVPV_FAR_SCOPE?.status?.()?.kind??'')!==STAGE_KIND)return;
-      sharedProfile(farStandoffGoal(STAGE_KIND));
+      sharedProfile(STAGE_KIND);
       if(__getKVPV0())__getKVPV0().armTianQuan();
       return;
     }
     const scope=W.KVPV_FAR_SCOPE?.status?.();
     if(scope?.inside!==true||String(scope?.kind??'')!=='PHU'+'_VAN')return;
-    sharedProfile(farStandoffGoal('PHU'+'_VAN'));
+    sharedProfile('PHU'+'_VAN');
     if (__getKVPV1()) __getKVPV1().enabled = true;
     // Register for map changes to ensure settings are applied.
     if (__getKVPV0()) __getKVPV0().armTianQuan();
