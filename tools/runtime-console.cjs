@@ -114,6 +114,10 @@ function makeHarness(options = {}) {
       static now() { return now; }
     },
     _Ba: {
+      ...(options.sceneRpc ? { _sst: { _Cht: { inst: {
+        rqEtScene(...args) { sandbox.__KVPV_HARNESS_SCENE_CALLS.push(args); return true; },
+        checkEnterScene() { return true; }
+      } } } } : {}),
       _rJ: { _O$: { ins: {
         actorId: actor, isDead: false, hp: 100, maxHp: 100, level: 100,
         selectTar(type, mode) {
@@ -222,6 +226,7 @@ function makeHarness(options = {}) {
   sandbox.__KVPV_HARNESS_CASTS = [];
   sandbox.__KVPV_HARNESS_MOVES = [];
   sandbox.__KVPV_HARNESS_SELECTS = [];
+  sandbox.__KVPV_HARNESS_SCENE_CALLS = [];
   sandbox.__KVPV_HARNESS_MOVER = {
     stop() {}, moveTo(x, y) { sandbox.__KVPV_HARNESS_MOVES.push({ x, y }); },
     getMovePoint: () => null, running: () => false, _fut: 0
@@ -313,6 +318,7 @@ function makeHarness(options = {}) {
       casts: Array.isArray(sandbox.__KVPV_HARNESS_CASTS) ? sandbox.__KVPV_HARNESS_CASTS.slice() : [],
       moves: Array.isArray(sandbox.__KVPV_HARNESS_MOVES) ? sandbox.__KVPV_HARNESS_MOVES.slice() : [],
       selects: Array.isArray(sandbox.__KVPV_HARNESS_SELECTS) ? sandbox.__KVPV_HARNESS_SELECTS.slice() : [],
+      sceneCalls: Array.isArray(sandbox.__KVPV_HARNESS_SCENE_CALLS) ? sandbox.__KVPV_HARNESS_SCENE_CALLS.slice() : [],
       errors: [
         ...Object.entries(initErrors).map(([module, message]) => ({ source: 'init:' + module, message })),
         ...uncaught.map(item => ({ source: item.source, message: item.message })),

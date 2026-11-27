@@ -200,3 +200,42 @@ test('force-all ordering no longer blocks the V9 installer on later event module
   assert.match(engine, /E13\?\.stop\?\./);
   assert.match(engine, /E13\?\.start\?\./);
 });
+
+test('a fighting TQ ring rejects every request to switch to another dungeon', () => {
+  const harness = makeHarness({ scenario: 'THIEN_QUAN', sceneRpc: true });
+  harness.boot();
+  const guard = harness.sandbox.KVPV_SCENE_ENTRY_GUARD;
+  const rpc = harness.sandbox._Ba._sst._Cht.inst;
+  const scope = harness.sandbox.KVPV_FAR_SCOPE.status();
+
+  assert.equal(guard.status().installed, true);
+  assert.equal(scope.kind, 'THIEN_QUAN');
+  assert.equal(scope.inside, true);
+
+  assert.equal(rpc.rqEtScene(7401, 5), false, 'Linh Lung must not replace a live TQ dungeon');
+  assert.equal(guard.status().lastReason, 'inside_far_ring');
+  assert.equal(guard.status().denied, 1);
+  assert.equal(rpc.rqEtScene(scope.current, scope.floor), true, 'same dungeon floor changes stay legal');
+  assert.equal(rpc.rqEtScene(0), true, 'an explicit exit stays legal');
+  assert.deepEqual(harness.sandbox.__KVPV_HARNESS_SCENE_CALLS, [[scope.current, scope.floor], [0]]);
+  assert.deepEqual(harness.report().errors, []);
+});
+
+test('Chỉ TQ scope lock blocks non-TQ dungeon entry outside the ring', () => {
+  const harness = makeHarness({ sceneRpc: true });
+  harness.boot();
+  const control = harness.sandbox.KVPV_DESKTOP_CONTROL;
+  harness.sandbox.KVPV_DESKTOP_CONTROL = Object.freeze({
+    ...control,
+    status: () => ({ ...(control?.status?.() ?? {}), scopeLock: 'THIEN_QUAN' })
+  });
+  const rpc = harness.sandbox._Ba._sst._Cht.inst;
+  const guard = harness.sandbox.KVPV_SCENE_ENTRY_GUARD;
+
+  assert.equal(rpc.rqEtScene(7401, 1), false);
+  assert.equal(guard.status().lastReason, 'scope_lock_non_tq');
+  assert.equal(rpc.rqEtScene(2995, 1), true);
+  assert.equal(rpc.rqEtScene(0), true);
+  assert.deepEqual(harness.sandbox.__KVPV_HARNESS_SCENE_CALLS, [[2995, 1], [0]]);
+  assert.deepEqual(harness.report().errors, []);
+});
