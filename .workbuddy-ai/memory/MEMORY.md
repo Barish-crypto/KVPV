@@ -6,6 +6,7 @@ Daily log `.workbuddy-ai/memory/YYYY-MM-DD.md` (append-only). Durable invariants
 - Host rebuilds ~150ms: declare before use, `receive()` try/catch, `__safeInit`, errors in `KVPV_INIT_ERRORS`; never `delete window.KVPV_*`; `stop()` clears timers. Force `04-engine`→`05-event-manager`.
 - No 3.7MB paste; ext/F5. `maintenance.lock` holds build; no verify. Native: queued writes; reload ext for `edge-addon/*`.
 - Stale actor: 60s reload keyed `sessionId|actor|reason`; only `contextActors.ready` actionable. 72 ignores legacy keys `skillCooldowns|eventDays|outsideVisualSpeed`; rejection voids TQ 306/50ms.
+- Scheduler status APIs (`KVPV_DAILY`, `KVPV_V9`, `KVPV_EVENTS13`, `KVPV_EVENTS25`) print only with `status(true)`; default quiet during combat.
 
 ## Policy/arbitration
 - No KNB/fee/GM/forced holy proc; `allowKNB=false`. Keep `MAP_SKILL_SWEEP(_COMMIT)`, `GAP_SKILL_RETREAT`, `PLAYER_ASK_AT`, `ENTRY_POLICY.manual`, `EVENT_PRIORITY`. Host 97 ON; saved `false` wins.

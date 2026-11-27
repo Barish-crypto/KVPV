@@ -769,7 +769,7 @@ __esmLocal39=stop;
 
 
 
-function status(print=true){const rows=keys.map(probeEvent);
+function status(print=false){const rows=keys.map(probeEvent);
 
  const out={enabled:config.enabled,actor:S.actor,autoDaily:D.quickState(),
 
@@ -1193,7 +1193,7 @@ __esmLocal67=install;
 
   
 
-  function status(print=true){
+  function status(print=false){
 
     const b=E.status(false);
 
@@ -1734,7 +1734,7 @@ __esmLocal123=stop;
 
   
 
-  function status(print=true){observe();const actions=defs.map(__captureESMFunction((__esmLocal125=(d=>{const p=offer(d.k);return {
+  function status(print=false){observe();const actions=defs.map(__captureESMFunction((__esmLocal125=(d=>{const p=offer(d.k);return {
 
       key:d.k,module:d.id,registered:S.ids.includes(d.id),ready:p.ready,
 

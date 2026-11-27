@@ -20,6 +20,21 @@ test('generated full bundle boots with no initializer, timer or console errors',
   assert.ok(report.drive.fired > 100, 'recurring module timers must actually run');
 });
 
+test('scheduler status calls stay silent by default', () => {
+  const harness = makeHarness();
+  harness.boot();
+  for (const name of ['KVPV_DAILY', 'KVPV_V9', 'KVPV_EVENTS13', 'KVPV_EVENTS25']) {
+    const api = harness.sandbox[name];
+    const status = api?.status;
+    assert.equal(typeof status, 'function', name + '.status must exist');
+    const before = harness.report().console.length;
+    status.call(api);
+    const after = harness.report().console.length;
+    assert.equal(after, before, name + '.status() must not spam the console during combat');
+  }
+  assert.deepEqual(harness.report().errors, []);
+});
+
 test('Linh Lung far-ring scenario starts TH300 at the 307 goal without errors', () => {
   const report = run({ scenario: 'LINH_LUNG', steps: 120, stepMs: 100 });
   assert.deepEqual(report.initErrors, {});

@@ -4734,7 +4734,7 @@ __esmLocal270=stop;
   }
 __esmLocal271=reset;
 
-  function status() {
+  function status(print=false) {
     const hong=job?.type==='honghoang'?hongData():null;
     const out={running:!!timer,job:job?.type||'rảnh',step:job?.step||'-',
       hongHoangJob:hong?{
@@ -4768,7 +4768,7 @@ __esmLocal271=reset;
       lichDangMo:C.enableEventSchedule?eventScheduleStatus().active.map(__captureESMFunction((__esmLocal274=(x=>x.name)),"")):[],
       tienTonTrace:{dangGhi:tienTonState.active,soLenh:tienTonState.calls.length,trongGio:tienTonWindow()},
       hongHoangSapMo:preparingHongHoang()?.time||'-'};
-    console.log(out);return out;
+    if(print)console.log(out);return out;
   }
 __esmLocal273=status;
 

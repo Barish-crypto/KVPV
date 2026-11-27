@@ -13976,7 +13976,7 @@ __esmLocal325=reset;
 
   
 
-  function status() {
+  function status(print=false) {
 
     const out={running:!!timer,job:job?.type||'rảnh',step:job?.step||'-',
 
@@ -14030,7 +14030,7 @@ __esmLocal325=reset;
 
       hongHoangSapMo:preparingHongHoang()?.time||'-'};
 
-    console.log(out);return out;
+    if(print)console.log(out);return out;
 
   }
 __esmLocal327=status;
@@ -28830,7 +28830,7 @@ __esmLocal1621=modules;
 
   
 
-  function status(print=true){
+  function status(print=false){
 
     const q=D.quickState?.()||{},s=schedule();
 
@@ -29884,7 +29884,7 @@ __esmLocal1714=exportReport;
 
     status(){
 __esmLocal1720=__captureESMMethod(this,"status","init");
-return {version:VERSION,legacy:v91?.status?.(),boss:boss.status()};},
+return {version:VERSION,legacy:v91?.status?.(false),boss:boss.status()};},
 
     audit(){
 __esmLocal1721=__captureESMMethod(this,"audit","init");
