@@ -3,17 +3,19 @@
 
 importScripts('core.js','input-click.js');
 
-/* The dashboard/report pipeline is gone. What remains is actor detection,
- * bundle injection and desktop-profile delivery; topology is cached for 2 s.
- * A 2 s pump halves the remaining CDP probes per tab without delaying anything
- * user-visible (profiles still arrive immediately when the host emits them).
- * A frozen tab must not hold the shared pump until the 12 s CDP timeout. */
+/* Reports are gone, but the module dashboard uses the same native
+ * profile relay: actor detection, bundle injection and desktop-profile delivery.
+ * Topology is cached for 2 s. A 2 s pump halves the remaining CDP probes per tab
+ * without delaying anything user-visible. A frozen tab must not hold the shared
+ * pump until the 12 s CDP timeout. */
 const PUMP_INTERVAL_MS=2000,PUMP_TAB_TIMEOUT_MS=3000;
 
 const tabs=new Map(),desiredTabs=new Set(),core=self.KVPV_EDGE_CORE;
 
 let desktopControls=[],port=null,payload=null,transfer=null,profilesReady=false,nativeState='Chưa kết nối bộ theo dõi',queue=Promise.resolve(),busy=false,pumpAgain=false,reconnectTimer=null,reconnectDelay=1000,stableConnectionTimer=null;
 let restoreTimer=null,restorePromise=null;
+let dashboardRequested=false,moduleDashboardState=null,nativeRequestId=0;
+const nativeRequests=new Map();
 const desiredTabsReady=chrome.storage.session.get('kvpvDesiredTabs').then(({kvpvDesiredTabs})=>{
   if(Array.isArray(kvpvDesiredTabs))for(const tabId of kvpvDesiredTabs)if(Number.isInteger(tabId)&&tabId>=0)desiredTabs.add(tabId);
 });
@@ -111,7 +113,7 @@ async function attach(tabId){
 
 function connect(){
 
-  if(port||!tabs.size)return;
+  if(port||(!tabs.size&&!dashboardRequested))return;
 
   if(reconnectTimer){clearTimeout(reconnectTimer);reconnectTimer=null;}
 
@@ -137,9 +139,38 @@ function connect(){
 
 }
 
+function requestNative(type,extra={},timeoutMs=15000){
+ if(!port)throw Error('Bộ theo dõi trên máy chưa kết nối');
+ const id=String(++nativeRequestId);
+ return new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>{nativeRequests.delete(id);reject(Error('Bộ theo dõi không phản hồi'));},timeoutMs);
+  nativeRequests.set(id,{resolve,reject,timer});
+  try{port.postMessage({...extra,type,requestId:id});}
+  catch(e){nativeRequests.delete(id);clearTimeout(timer);reject(e);}
+ });
+}
+
+async function moduleDashboardAction(m){
+ dashboardRequested=true;connect();
+ if(!port)throw Error('Không kết nối được bộ theo dõi trên máy');
+ const type=['moduleToggle','moduleSetAll'].includes(m.type)?m.type:'moduleDashboard';
+ if(type!=='moduleDashboard'){
+  if(typeof m.actor!=='string'||!/^[1-9]\d{4,24}$/.test(m.actor))throw Error('Nhân vật không hợp lệ');
+  if(typeof m.enabled!=='boolean')throw Error('Trạng thái module không hợp lệ');
+ }
+ if(type==='moduleToggle'&&typeof m.file!=='string')throw Error('Module không hợp lệ');
+ const extra=type==='moduleToggle'
+  ?{actor:m.actor,file:m.file,enabled:m.enabled}
+  :type==='moduleSetAll'?{actor:m.actor,enabled:m.enabled}:{};
+ const response=await requestNative(type,extra);
+ if(response.ok!==true)throw Error(response.error||'Bộ theo dõi từ chối thay đổi');
+ moduleDashboardState=response.state||null;
+ return moduleDashboardState;
+}
+
 function scheduleNativeReconnect(){
 
-  if(!tabs.size||reconnectTimer)return;
+  if((!tabs.size&&!dashboardRequested)||reconnectTimer)return;
   const delay=reconnectDelay;reconnectDelay=Math.min(reconnectDelay*2,30000);
   reconnectTimer=setTimeout(()=>{reconnectTimer=null;connect();},delay);
 
@@ -156,6 +187,12 @@ function disconnectNative(){
 }
 
 async function receive(m){
+
+  if(m.requestId!==undefined&&nativeRequests.has(String(m.requestId))){
+   const pending=nativeRequests.get(String(m.requestId));nativeRequests.delete(String(m.requestId));clearTimeout(pending.timer);
+   if(m.ok===false)pending.reject(Error(m.error||'Bộ theo dõi báo lỗi'));else pending.resolve(m);
+   return;
+  }
 
   if(m.type==='profilesBegin'){profilesReady=false;if(busy)pumpAgain=true;return;}
 
@@ -230,7 +267,7 @@ async function pump(){
 
 }
 
-async function detach(tabId){await desiredTabsReady;desiredTabs.delete(tabId);await persistDesiredTabs();tabs.get(tabId)?.input?.setEnabled(false);tabs.delete(tabId);await chrome.debugger.detach({tabId}).catch(()=>{});if(!tabs.size){disconnectNative();nativeState='Đã ngắt đồng bộ';}}
+async function detach(tabId){await desiredTabsReady;desiredTabs.delete(tabId);await persistDesiredTabs();tabs.get(tabId)?.input?.setEnabled(false);tabs.delete(tabId);await chrome.debugger.detach({tabId}).catch(()=>{});if(!tabs.size&&!dashboardRequested){disconnectNative();nativeState='Đã ngắt đồng bộ';}}
 
 async function attachAll(){
 
@@ -262,9 +299,9 @@ chrome.debugger.onEvent.addListener((source,method,params)=>{const entry=tabs.ge
 
 });
 
-chrome.debugger.onDetach.addListener(source=>{tabs.delete(source.tabId);if(desiredTabs.has(source.tabId))scheduleDesiredTabRestore();if(!tabs.size)disconnectNative();});
+chrome.debugger.onDetach.addListener(source=>{tabs.delete(source.tabId);if(desiredTabs.has(source.tabId))scheduleDesiredTabRestore();if(!tabs.size&&!dashboardRequested)disconnectNative();});
 
-chrome.tabs.onRemoved.addListener(tabId=>{tabs.delete(tabId);void desiredTabsReady.then(async()=>{if(desiredTabs.delete(tabId))await persistDesiredTabs();}).catch(e=>console.error('Could not forget closed tab: '+String(e.message||e)));if(!tabs.size)disconnectNative();});
+chrome.tabs.onRemoved.addListener(tabId=>{tabs.delete(tabId);void desiredTabsReady.then(async()=>{if(desiredTabs.delete(tabId))await persistDesiredTabs();}).catch(e=>console.error('Could not forget closed tab: '+String(e.message||e)));if(!tabs.size&&!dashboardRequested)disconnectNative();});
 
 chrome.alarms.create('kvpv-restore-tabs',{periodInMinutes:0.5});
 chrome.alarms.onAlarm.addListener(alarm=>{if(alarm.name==='kvpv-restore-tabs')scheduleDesiredTabRestore(0);});
@@ -276,6 +313,8 @@ chrome.runtime.onMessage.addListener((m,sender,reply)=>{
   if(sender.id!==chrome.runtime.id||sender.tab||!sender.url?.startsWith(chrome.runtime.getURL('')))return false;
 
   (async()=>{
+
+    if(['moduleDashboard','moduleToggle','moduleSetAll'].includes(m.type))return await moduleDashboardAction(m);
 
     if(m.type==='attachAll')return await attachAll();
 

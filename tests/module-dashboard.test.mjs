@@ -1,0 +1,107 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const require = createRequire(import.meta.url);
+const read = name => fs.readFileSync(path.join(root, name), 'utf8');
+const { moduleCatalog } = require('../live/runtime-bundles.cjs');
+const { forceAllModules, dashboardState, applyModuleToggle, applyModuleSetAll } = require('../live/module-dashboard.cjs');
+
+const actor = '10228867268946';
+const target = '09-combat-engine.js';
+
+function fixture() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kvpv-module-dashboard-'));
+  fs.mkdirSync(path.join(dir, '.kvpv-live'), { recursive: true });
+  fs.writeFileSync(path.join(dir, '.kvpv-live', 'desktop-controls.json'), JSON.stringify({
+    schema: 1,
+    actors: { [actor]: { revision: 'a'.repeat(32), distance: 306, modules: {} } }
+  }) + '\n');
+  return dir;
+}
+
+test('force-all defaults every module on but preserves an explicit off value', () => {
+  const catalog = moduleCatalog(root);
+  const other = catalog.selectableOrder.find(file => file !== target);
+  const [profile] = forceAllModules([{ actor, revision: 'a'.repeat(32), modules: { [target]: false } }], root, catalog);
+  assert.equal(profile.modules[target], false);
+  assert.equal(profile.modules[other], true);
+  assert.equal(Object.keys(profile.modules).length, catalog.selectableOrder.length);
+
+  const [again] = forceAllModules([{ actor, revision: 'a'.repeat(32), modules: { [target]: false } }], root, catalog);
+  assert.equal(again.revision, profile.revision, 'forced revision stays stable for the same selection');
+  const [changed] = forceAllModules([{ actor, revision: 'a'.repeat(32), modules: {} }], root, catalog);
+  assert.notEqual(changed.revision, profile.revision, 'a real toggle must change the injected profile revision');
+});
+
+test('dashboard state lists the full catalog with per-actor switch state', () => {
+  const dir = fixture();
+  try {
+    const catalog = moduleCatalog(root);
+    const state = dashboardState(dir, catalog);
+    assert.equal(state.default, 'all_on');
+    assert.equal(state.modules.length, catalog.selectableOrder.length);
+    assert.equal(state.modules.length, 97);
+    assert.ok(state.modules.every(module => module.file && module.label && module.group));
+    assert.deepEqual(state.actors.map(row => row.actor), [actor]);
+    assert.equal(state.actors[0].modules[target], true);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('dashboard toggles persist and preserve unrelated profile settings', () => {
+  const dir = fixture();
+  try {
+    const catalog = moduleCatalog(root);
+    const off = applyModuleToggle(dir, actor, target, false, catalog);
+    assert.equal(off.actors[0].modules[target], false);
+    const doc = JSON.parse(fs.readFileSync(path.join(dir, '.kvpv-live', 'desktop-controls.json'), 'utf8'));
+    assert.equal(doc.actors[actor].distance, 306, 'unrelated controls must survive a module toggle');
+    assert.match(doc.actors[actor].revision, /^[a-f0-9]{32}$/);
+
+    const on = applyModuleToggle(dir, actor, target, true, catalog);
+    assert.equal(on.actors[0].modules[target], true);
+    assert.throws(() => applyModuleToggle(dir, actor, '99-not-a-module.js', false, catalog), /Invalid module file/);
+    assert.throws(() => applyModuleToggle(dir, '1', target, false, catalog), /Invalid character reference/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('bulk off and bulk on write the whole actor module set', () => {
+  const dir = fixture();
+  try {
+    const catalog = moduleCatalog(root);
+    const off = applyModuleSetAll(dir, actor, false, catalog);
+    assert.ok(Object.values(off.actors[0].modules).every(value => value === false));
+    const on = applyModuleSetAll(dir, actor, true, catalog);
+    assert.ok(Object.values(on.actors[0].modules).every(value => value === true));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('extension dashboard is wired to the native host and popup', () => {
+  const html = read('edge-addon/dashboard.html');
+  const script = read('edge-addon/dashboard.js');
+  const background = read('edge-addon/background.js');
+  const host = read('edge-addon/native/host.cjs');
+  const popup = read('edge-addon/popup.html');
+
+  assert.match(html, /id="actor"/);
+  assert.match(html, /id="search"/);
+  assert.match(script, /send\('moduleDashboard'\)/);
+  assert.match(script, /send\('moduleToggle'/);
+  assert.match(script, /send\('moduleSetAll'/);
+  assert.match(background, /\['moduleDashboard','moduleToggle','moduleSetAll'\]\.includes\(m\.type\)/);
+  assert.match(background, /function requestNative\(/);
+  assert.match(host, /applyModuleToggle\(root,message\.actor,message\.file,message\.enabled\)/);
+  assert.match(host, /applyModuleSetAll\(root,message\.actor,message\.enabled\)/);
+  assert.match(popup, /id="moduleDashboard"/);
+});

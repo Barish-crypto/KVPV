@@ -35,11 +35,12 @@ test('obsolete watcher launcher no longer points at deleted scripts', () => {
   assert.ok(read('TU_CAP_NHAT.md').includes('Đã ngừng dùng'), 'old guide must be marked retired');
 });
 
-test('native host force-enables every selectable module after reload', () => {
+test('native host defaults every selectable module to on but honors saved off values', () => {
   const host = read('edge-addon/native/host.cjs');
-  assert.ok(host.includes('selectableOrder.map(file=>[file,true])'), 'every selectable module must be emitted as enabled');
+  const helper = read('live/module-dashboard.cjs');
+  assert.ok(helper.includes('profile?.modules?.[file] !== false'), 'only an explicit false may disable a module');
   assert.ok(host.includes('forceAllModules(require(file).readDesktopControls(root),root)'), 'saved profile must pass through the forcing helper');
-  assert.ok(host.includes("'force-all-modules'"), 'forced profile must get a stable distinct revision');
+  assert.ok(helper.includes("'force-all-modules'"), 'forced profile must get a stable distinct revision');
   assert.match(host, /if\(forcedProfilesCache&&forcedProfilesKey===key\)return forcedProfilesCache/, 'unchanged profiles must not be re-parsed every relay tick');
   assert.match(host, /selectableOrderCache/, 'module catalog must be memoized between ticks');
   assert.match(host, /emitProfiles\(profiles,key\)/, 'a changed profile must reuse its computed key');
