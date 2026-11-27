@@ -52,7 +52,7 @@ function makeHarness(options = {}) {
   const scenario = String(options.scenario || '').toUpperCase();
   const linhLong = scenario === 'LINH_LUNG';
   const thienQuan = scenario === 'THIEN_QUAN';
-  const mission = linhLong || thienQuan;
+  const mission = options.inMission === true || linhLong || thienQuan;
   const farScene = linhLong ? 7301 : thienQuan ? 2995 : 1;
   const farFloor = 139;
   const storageData = new Map();

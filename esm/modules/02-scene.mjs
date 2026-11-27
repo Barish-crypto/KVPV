@@ -383,6 +383,11 @@ export function initialize(){
   function entryDecision(args){
     refreshAutoLock();
     if(!sceneEntry.locked)return {allow:true,reason:'not_locked'};
+    // A cooldown hold only prevents swapping dungeons while still inside one.
+    // Once back on a common map the actor is free to enter Yêu Vương or any
+    // other task; the owning module still gates its own cooldown re-entry.
+    if(W._Ba?._$a?.SceneUtil?.isCommonScene===true)
+      return {allow:true,reason:'common_scene_allowed'};
     const target=Number(args?.[0]);
     if(!Number.isFinite(target))return {allow:true,reason:'no_target'};
     if(target===0)return {allow:true,reason:'exit_allowed'};

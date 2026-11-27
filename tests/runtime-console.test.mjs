@@ -230,8 +230,8 @@ test('a done TQ ring blocks another dungeon until combat resumes', () => {
   assert.deepEqual(harness.report().errors, []);
 });
 
-test('map changes stay untouched outside a far ring unless a module locks its cooldown', () => {
-  const harness = makeHarness({ sceneRpc: true });
+test('inside a dungeon a settled cooldown holds other dungeon maps', () => {
+  const harness = makeHarness({ sceneRpc: true, inMission: true });
   harness.boot();
   const rpc = harness.sandbox._Ba._sst._Cht.inst;
   const guard = harness.sandbox.KVPV_SCENE_ENTRY_GUARD;
@@ -249,7 +249,7 @@ test('map changes stay untouched outside a far ring unless a module locks its co
 });
 
 test('any event cooldown status holds the map until that event reports ready', () => {
-  const harness = makeHarness({ sceneRpc: true });
+  const harness = makeHarness({ sceneRpc: true, inMission: true });
   harness.boot();
   const rpc = harness.sandbox._Ba._sst._Cht.inst;
   const guard = harness.sandbox.KVPV_SCENE_ENTRY_GUARD;
@@ -267,7 +267,7 @@ test('any event cooldown status holds the map until that event reports ready', (
 });
 
 test('several settled events hold together and release independently', () => {
-  const harness = makeHarness({ sceneRpc: true });
+  const harness = makeHarness({ sceneRpc: true, inMission: true });
   harness.boot();
   const rpc = harness.sandbox._Ba._sst._Cht.inst;
   const guard = harness.sandbox.KVPV_SCENE_ENTRY_GUARD;
@@ -287,7 +287,7 @@ test('several settled events hold together and release independently', () => {
 });
 
 test('registered event APIs are checked automatically for cooldown holds', () => {
-  const harness = makeHarness({ sceneRpc: true });
+  const harness = makeHarness({ sceneRpc: true, inMission: true });
   harness.boot();
   const rpc = harness.sandbox._Ba._sst._Cht.inst;
   const guard = harness.sandbox.KVPV_SCENE_ENTRY_GUARD;
@@ -302,5 +302,19 @@ test('registered event APIs are checked automatically for cooldown holds', () =>
 
   harness.sandbox.KVPV_TEST_EVENT.status = () => ({ reason: 'idle', nextEntryAt: 0 });
   assert.equal(rpc.rqEtScene(7401, 1), true, 'auto hold clears when the event is ready');
+  assert.deepEqual(harness.report().errors, []);
+});
+
+test('a common map ignores settled holds so manual boss entry stays possible', () => {
+  const harness = makeHarness({ sceneRpc: true });
+  harness.boot();
+  const rpc = harness.sandbox._Ba._sst._Cht.inst;
+  const guard = harness.sandbox.KVPV_SCENE_ENTRY_GUARD;
+
+  assert.equal(harness.sandbox._Ba._$a.SceneUtil.isCommonScene, true);
+  guard.lock('infinite_cycle_cooldown', { owner: 'infinite_cycle_cooldown', until: Date.now() + 60000 });
+  assert.equal(guard.status().locked, true, 'the owning event keeps its own cooldown hold');
+  assert.equal(rpc.rqEtScene(2616, 1), true, 'Yêu Vương entry from a common map is allowed');
+  assert.equal(guard.status().lastReason, '', 'no denial is recorded on a common map');
   assert.deepEqual(harness.report().errors, []);
 });
