@@ -158,4 +158,21 @@ function applyModulePreset(root, actor, preset, catalog = moduleCatalog(root)) {
   return dashboardState(root, catalog);
 }
 
-module.exports = { forceAllModules, dashboardState, applyModuleToggle, applyModuleSetAll, applyModulePreset, categoryOf, CATEGORIES, PRESETS, ACTOR_RE };
+function applyModuleCategory(root, actor, category, enabled, catalog = moduleCatalog(root)) {
+  const actors = targetActors(root, actor);
+  if (!CATEGORIES.some(item => item.id === category)) throw Error('Invalid module category');
+  if (typeof enabled !== 'boolean') throw Error('Invalid module state');
+  const targets = new Set(catalog.selectableOrder.filter(file => categoryOf(file).id === category));
+  for (const id of actors) {
+    const doc = controls.readControlDocument(root);
+    const previous = doc.actors[id];
+    if (!previous) throw Error('Character profile not found');
+    const modules = Object.fromEntries(catalog.selectableOrder.map(file => [
+      file, targets.has(file) ? enabled : previous.modules?.[file] !== false
+    ]));
+    controls.writeModuleControls(root, id, modules);
+  }
+  return dashboardState(root, catalog);
+}
+
+module.exports = { forceAllModules, dashboardState, applyModuleToggle, applyModuleSetAll, applyModulePreset, applyModuleCategory, categoryOf, CATEGORIES, PRESETS, ACTOR_RE };

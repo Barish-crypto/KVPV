@@ -10,7 +10,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
 const read = name => fs.readFileSync(path.join(root, name), 'utf8');
 const { moduleCatalog } = require('../live/runtime-bundles.cjs');
-const { forceAllModules, dashboardState, applyModuleToggle, applyModuleSetAll, applyModulePreset, CATEGORIES, PRESETS } = require('../live/module-dashboard.cjs');
+const { forceAllModules, dashboardState, applyModuleToggle, applyModuleSetAll, applyModulePreset, applyModuleCategory, CATEGORIES, PRESETS } = require('../live/module-dashboard.cjs');
 const { createDashboardServer } = require('../dashboard/server.cjs');
 
 const actor = '10228867268946';
@@ -135,6 +135,27 @@ test('dashboard changes can target every saved actor at once', () => {
   }
 });
 
+test('category toggles only affect that category and preserve scope lock', () => {
+  const dir = fixture();
+  try {
+    const catalog = moduleCatalog(root);
+    const preset = applyModulePreset(dir, actor, 'tianquan', catalog);
+    const before = preset.actors[0].modules;
+    const off = applyModuleCategory(dir, actor, 'event', false, catalog);
+    for (const module of off.modules) {
+      const expected = module.category === 'event' ? false : before[module.file];
+      assert.equal(off.actors[0].modules[module.file], expected, module.file);
+    }
+    assert.equal(off.actors[0].scopeLock, 'THIEN_QUAN');
+    const on = applyModuleCategory(dir, actor, 'event', true, catalog);
+    assert.ok(on.modules.filter(module => module.category === 'event')
+      .every(module => on.actors[0].modules[module.file] === true));
+    assert.throws(() => applyModuleCategory(dir, actor, 'missing', false, catalog), /Invalid module category/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('standalone dashboard serves its own UI and module API over localhost', async () => {
   const dir = fixture();
   const catalog = moduleCatalog(root);
@@ -152,6 +173,8 @@ test('standalone dashboard serves its own UI and module API over localhost', asy
     assert.match(html, /id="cat"/);
     assert.match(html, /id="preset"/);
     assert.match(html, /\/api\/preset/);
+    assert.match(html, /grp-act/);
+    assert.match(html, /\/api\/category/);
     assert.doesNotMatch(html, /id="refresh"/);
     assert.match(html, /Tất cả nhóm/);
     assert.match(html, /className="grp"/);
@@ -205,6 +228,21 @@ test('standalone dashboard serves its own UI and module API over localhost', asy
     assert.equal(badPreset.status, 400);
     assert.match((await badPreset.json()).error, /Invalid module preset/);
 
+    const category = await (await fetch(base + '/api/category', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ actor, category: 'event', enabled: false })
+    })).json();
+    assert.ok(category.state.modules.filter(module => module.category === 'event')
+      .every(module => category.state.actors[0].modules[module.file] === false));
+    assert.equal(category.state.actors[0].scopeLock, 'THIEN_QUAN');
+
+    const badCategory = await fetch(base + '/api/category', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ actor, category: 'missing', enabled: false })
+    });
+    assert.equal(badCategory.status, 400);
+    assert.match((await badCategory.json()).error, /Invalid module category/);
+
     const invalid = await fetch(base + '/api/toggle', {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ actor, file: '99-missing.js', enabled: false })
@@ -237,7 +275,9 @@ test('dashboard switches stay clickable after a toggle', async () => {
       querySelectorAll(selector) {
         const found = [];
         const visit = node => {
+          if (selector === 'button' && /^(sw|mini)$/.test(node.className)) found.push(node);
           if (selector === 'button.sw' && node.className === 'sw') found.push(node);
+          if (selector === 'button.mini' && node.className === 'mini') found.push(node);
           node.children.forEach(visit);
         };
         visit(this);
@@ -271,6 +311,8 @@ test('dashboard switches stay clickable after a toggle', async () => {
     const switches = () => dom.list.querySelectorAll('button.sw');
     assert.ok(switches().length > 0);
     assert.ok(switches().every(button => button.disabled === false), 'initial switches are clickable');
+    assert.ok(dom.list.querySelectorAll('button.mini').every(button => button.disabled === false),
+      'initial group buttons are clickable');
 
     const first = switches()[0];
     const file = first.parent.children[0].children[0].textContent;
@@ -280,6 +322,8 @@ test('dashboard switches stay clickable after a toggle', async () => {
 
     assert.notEqual(state.actors[0].modules[file], before);
     assert.ok(switches().every(button => button.disabled === false), 'switches stay clickable after one toggle');
+    assert.ok(dom.list.querySelectorAll('button.mini').every(button => button.disabled === false),
+      'group buttons stay clickable after one toggle');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
