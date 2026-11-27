@@ -1402,6 +1402,10 @@ test('far-ring watchdog forces a deterministic TH300 ring recovery', () => {
   assert.match(range, /beginRingRecovery\?\.\(\)/, 'recovery must arm radial pass-through');
   assert.match(range, /watchdog_radial_recovery/, 'off-band recovery must issue an exact waypoint');
   assert.match(range, /farRecoveries:ST\.farRecoveries\|\|0/, 'recovery telemetry must be visible');
+  assert.match(range, /if\(!ST\.running\)\{try\{start\('SCAN'\);\}/, 'recovery must re-arm a stopped caster');
+  assert.match(range, /setTianQuanFiveBasics\?\.\(true,0\)/, 'recovery must reassert the 8001-8005 package');
+  assert.match(range, /setTianQuanTuyetHoc\?\.\(true\)/, 'recovery must restore Tuyet Hoc');
+  assert.match(range, /setInterleaved\(true,goal\)/, 'recovery must restore the far-ring interleaved profile');
 
   const modes = read('esm/modules/09-modes.mjs');
   assert.match(modes, /function rearmFarRing\(key,reason\)/, 'handoff must re-arm ring state');
@@ -1410,4 +1414,8 @@ test('far-ring watchdog forces a deterministic TH300 ring recovery', () => {
   assert.match(modes, /recoverFarRing\?\.\(reason\)/, 'no-cast watchdog must force ring recovery');
   assert.match(modes, /far_recover_blocked:/, 'blocked recovery must be reported');
   assert.match(modes, /lastRecovery:S\.lastFarRecovery\?\?null/, 'watchdog status must expose the action');
+  assert.match(modes, /syncTowerBoss\(\);syncTianQuanBoss\(\);observeFarCastWatchdog\(\);\s*\}/,
+    'liveness must not depend on KVPV_MODE being non-OFF');
+  assert.match(modes, /if\(!targetOk\)\{[\s\S]{0,400}reacquireFarTarget\(scope,target,'watchdog_'\+reason,\{force:true,forceKey:key\}\)/,
+    'watchdog must reselect even when the native target is missing');
 });

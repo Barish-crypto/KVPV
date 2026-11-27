@@ -459,7 +459,10 @@ __esmLocal8=syncTianQuanBoss;
 
     if(S.mode===MODE.OFF&&W._Ba?._rJ?._O$?.ins?.isDead!==true){try{start(scopedMode);}catch(e){S.lastError=String(e?.message||e);S.reason=S.lastError;}}
 
-    if(S.mode!==MODE.OFF){syncTowerBoss();syncTianQuanBoss();observeFarCastWatchdog();}
+    // Far-ring liveness must not depend on KVPV_MODE still being non-OFF.
+    // Another force-enabled sender can stop the shared mode; the watchdog
+    // then has to keep repairing the physical ring from the scope alone.
+    syncTowerBoss();syncTianQuanBoss();observeFarCastWatchdog();
 
   }
 __esmLocal9=syncMap;
@@ -551,13 +554,19 @@ __esmLocal10=watchMap;
     if(!valid()||W._Ba?._rJ?._O$?.ins?.isDead===true||now<Number(W.__KVPV_USER_UI_UNTIL||0)||
        W.document?.hidden===true||W.KVPV_ENTRY_POLICY?.manual===true||W.KVPV_EVENT_PRIORITY?.hold?.())return;
     const me=W._C?._Ba?.instance?.getRole?.(Number(initialActor));
-    const target=me?.getComponent?.(W._d?._Yct?._Het)?.target;
-    if(!target)return;
-    let targetOk=false;
+    const combat=me?.getComponent?.(W._d?._Yct?._Het);
+    let target=combat?.target, targetOk=false;
     try{targetOk=__callKVPV1(target)===true;}catch(_){targetOk=false;}
     lastFarWatchdogAt=now;farWatchdogRecoveries++;
     const reason=targetOk?'no_cast_rearm':'no_cast_target',actions=[];
-    if(!targetOk&&reacquireFarTarget(scope,target,'watchdog_'+reason,{force:true}))actions.push('target_select');
+    if(!targetOk){
+      const key=String(scope.kind)+'/'+String(scope.current??'')+'/'+String(scope.floor??'');
+      if(reacquireFarTarget(scope,target,'watchdog_'+reason,{force:true,forceKey:key}))actions.push('target_select');
+      // selectTar() is native and synchronous; re-read once so the same
+      // recovery pass can cast/move instead of waiting another 5s cycle.
+      target=combat?.target;
+      try{targetOk=__callKVPV1(target)===true;}catch(_){targetOk=false;}
+    }
 
     if(st?.running!==true){
       try{__getKVPV7()?.start?.('SCAN');actions.push('th300_start');}

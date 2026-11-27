@@ -3689,6 +3689,10 @@ __esmLocal317=repairPolling;
        W.KVPV_ENTRY_POLICY?.manual===true||W.KVPV_EVENT_PRIORITY?.hold?.()||
        W.__KVPV_UNIVERSAL_HALTED===true)
       return {active:false,reason:'gated',actions:[]};
+    // A shared mode can be stopped by another force-enabled sender while the
+    // physical far ring is still live. Re-arm the caster here so recovery never
+    // depends on KVPV_MODE's current value.
+    if(!ST.running){try{start('SCAN');}catch(error){ST.lastError=String(error?.message||error);}}
     const r=role();
     if(!r.a||!r.s||!r.c||!r.m||!eligible(r.c.target,scope))
       return {active:false,reason:'no_eligible_target',actions:[]};
@@ -3697,6 +3701,22 @@ __esmLocal317=repairPolling;
       return {active:false,reason:'no_ring_goal',actions:[]};
 
     const actions=[];
+    // A controller stop/reload can leave the shared 8001-8005 + Tuyệt Học
+    // package disabled while the actor is still physically on the far ring.
+    // Reassert the canonical package here so recovery never depends on the
+    // 11/16/17 install hooks having survived the latest mode handoff.
+    const profile=setTianQuanFiveBasics?.(true,0);
+    if(profile?.available===false||profile?.enabled===false)
+      return {active:false,reason:'basic_profile_unavailable',actions};
+    setTianQuanMpackExtras?.(true);
+    setTianQuanTuyetHoc?.(true);
+    setTuyetHocPriority?.(true,1);
+    setBasicAnimationSpeed?.(1);
+    setScanInterval?.(1);
+    setInterleaved(true,goal);
+    setBurst(false);
+    try{W.KVPV_COMBO_POLICY?.configure?.({burst:{enabled:false}});}catch(_){}
+    actions.push('skill_profile');
     ST.positioning=false;ST.moveGoal=null;ST.positionSample=null;ST.positionRetries=0;
     ST.positionOffset=0;ST.positionCommands=0;ST.positionPause=null;ST.positionRecovery=0;
     ST.arrivalSample=null;ST.arrivalSnap=false;resetRingRecovery();ST.castBlock=null;
