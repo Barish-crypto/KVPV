@@ -51,6 +51,56 @@ test('far-cast watchdog recovers a stalled skill sweep without waiting for AI', 
   assert.deepEqual(harness.report().errors, []);
 });
 
+test('post-clear radial retreat issues one 307 waypoint even when the next boss is ineligible', () => {
+  const harness = makeHarness({ scenario: 'LINH_LUNG' });
+  harness.setBossDistance(20);
+  harness.boot();
+  const before = harness.report().moves.length;
+
+  const eligible = harness.invoke('recoverFarRing(post_clear)', () =>
+    harness.sandbox.KVPV_TH300.recoverFarRing('post_clear'));
+  assert.equal(eligible.ok, true);
+  assert.equal(eligible.value.active, true);
+  assert.equal(eligible.value.distance, 20);
+  assert.equal(eligible.value.goal, 307);
+  assert.ok(eligible.value.actions.includes('radial_waypoint'));
+  assert.ok(harness.report().moves.length > before, 'off-band recovery must actually move the actor');
+  const waypoint = harness.report().moves[before];
+  assert.ok(Math.abs(Math.hypot(waypoint.x - 20, waypoint.y) - 307) < 0.001,
+    'the waypoint must sit on the shared 307 ring, not beside the boss');
+
+  // A freshly spawned wave boss can be type 1 but not yet accepted by the
+  // scope model. Retreat must not wait for eligibility to catch up.
+  harness.sandbox.KVPV_FAR_SCOPE = Object.freeze({
+    ...harness.sandbox.KVPV_FAR_SCOPE,
+    eligible: () => false
+  });
+  const fresh = harness.invoke('recoverFarRing(fresh_boss)', () =>
+    harness.sandbox.KVPV_TH300.recoverFarRing('post_clear_fresh_boss'));
+  assert.equal(fresh.value.active, true);
+  assert.ok(fresh.value.actions.includes('radial_waypoint'));
+
+  // A dead/invalid leftover target is not a retreat anchor.
+  harness.setBossHp(0, 1000);
+  const dead = harness.invoke('recoverFarRing(dead)', () =>
+    harness.sandbox.KVPV_TH300.recoverFarRing('post_clear_dead'));
+  assert.equal(dead.value.active, false);
+  assert.equal(dead.value.reason, 'no_eligible_target');
+  harness.sandbox.__KVPV_HARNESS_COMBAT.target.isValid = false;
+  const stale = harness.invoke('recoverFarRing(stale)', () =>
+    harness.sandbox.KVPV_TH300.recoverFarRing('post_clear_stale'));
+  assert.equal(stale.value.active, false);
+  assert.equal(stale.value.reason, 'no_eligible_target');
+  assert.deepEqual(harness.report().errors, []);
+});
+
+test('blocked far-ring handoff retries quickly instead of waiting the full 3s', () => {
+  const modes = read('esm/modules/09-modes.mjs');
+  assert.match(modes, /const wait=lastFarRecoveryBlocked\?600:3000/);
+  assert.match(modes, /lastFarRecoveryBlocked=!active/);
+  assert.match(modes, /lastFarRecoveryBlocked=true;return false/);
+});
+
 test('force-all ordering no longer blocks the V9 installer on later event modules', () => {
   const engine = read('esm/modules/04-engine.mjs');
   assert.ok(!engine.includes("missingV9.push('events24')"), 'EVENTS24 is installed after this module');

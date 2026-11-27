@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createCombatDispatcher, createStageOwnership } from '../esm/modules/02-scene.mjs';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const read = name => fs.readFileSync(path.join(root, name), 'utf8');
 
 test('selects the highest-priority active sender after the settle window', () => {
   let time = 0;
@@ -130,4 +136,10 @@ test('stage ownership is exclusive, renewable and expires', () => {
   time += 1001;
   assert.deepEqual(ownership.status().holders, []);
   assert.equal(ownership.acquire('daily-trial', 'stage'), true);
+});
+
+test('scene combat facade exposes emergency forceClaim to recovery owners', () => {
+  const source = read('esm/modules/02-scene.mjs');
+  assert.match(source, /forceClaim\(sender,priority,channel='player'\)\{/);
+  assert.match(source, /combatDispatcher\.forceClaim\(sender,priority,channel\)/);
 });

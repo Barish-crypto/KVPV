@@ -418,6 +418,9 @@ __esmLocal10=conflict;
       claim(sender,priority,channel='player'){
         return actorValid()&&opts.enabled&&combatDispatcher.claim(sender,priority,channel);
       },
+      forceClaim(sender,priority,channel='player'){
+        return actorValid()&&opts.enabled&&combatDispatcher.forceClaim(sender,priority,channel);
+      },
       withdraw(sender,channel='player'){return combatDispatcher.withdraw(sender,channel);},
       status(){return combatDispatcher.status();}
     }),

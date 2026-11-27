@@ -209,7 +209,11 @@ function makeHarness(options = {}) {
     _fut: 0
   };
   sandbox.__KVPV_HARNESS_CASTS = [];
-  sandbox.__KVPV_HARNESS_MOVER = { stop() {}, moveTo() {}, getMovePoint: () => null, running: () => false, _fut: 0 };
+  sandbox.__KVPV_HARNESS_MOVES = [];
+  sandbox.__KVPV_HARNESS_MOVER = {
+    stop() {}, moveTo(x, y) { sandbox.__KVPV_HARNESS_MOVES.push({ x, y }); },
+    getMovePoint: () => null, running: () => false, _fut: 0
+  };
   sandbox.__KVPV_HARNESS_SKILL = {
     addSkill() {}, useSkill() {},
     _rtt: options.stallSkill ? [] : [[8005, 0, 0]],
@@ -294,6 +298,7 @@ function makeHarness(options = {}) {
       console: consoleRecords.slice(),
       activeJobs: jobs.size,
       casts: Array.isArray(sandbox.__KVPV_HARNESS_CASTS) ? sandbox.__KVPV_HARNESS_CASTS.slice() : [],
+      moves: Array.isArray(sandbox.__KVPV_HARNESS_MOVES) ? sandbox.__KVPV_HARNESS_MOVES.slice() : [],
       errors: [
         ...Object.entries(initErrors).map(([module, message]) => ({ source: 'init:' + module, message })),
         ...uncaught.map(item => ({ source: item.source, message: item.message })),
@@ -302,13 +307,38 @@ function makeHarness(options = {}) {
     };
   }
 
+  function setBossDistance(distance) {
+    bossTarget.__harnessX = Number(distance);
+    bossTarget.__harnessHp = [1000, 1000];
+    bossTarget.property.get = key => ({
+      type: 1,
+      occ: 99,
+      hp: bossTarget.__harnessHp,
+      id: '9900001',
+      name: 'Boss',
+      position: { x: bossTarget.__harnessX, y: 0 }
+    }[key] ?? null);
+  }
+
+  function setBossHp(current, max) {
+    bossTarget.__harnessHp = [current, max];
+    bossTarget.property.get = key => ({
+      type: 1,
+      occ: 99,
+      hp: bossTarget.__harnessHp || [1000, 1000],
+      id: '9900001',
+      name: 'Boss',
+      position: { x: bossTarget.__harnessX ?? (scenario ? 307 : 10), y: 0 }
+    }[key] ?? null);
+  }
+
   function injectSkills() {
     sandbox.__KVPV_HARNESS_SKILL_READY = true;
     sandbox.__KVPV_HARNESS_SKILL._rtt = [[8005, 0, 0]];
     sandbox.__KVPV_HARNESS_SKILL._wet = [[8005, 0, 0]];
   }
 
-  return { sandbox, context, boot, advance, invoke, driveFarRing, injectSkills, report };
+  return { sandbox, context, boot, advance, invoke, driveFarRing, injectSkills, setBossHp, setBossDistance, report };
 }
 
 function run(options = {}) {

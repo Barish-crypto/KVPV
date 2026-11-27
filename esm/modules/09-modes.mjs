@@ -109,7 +109,7 @@ export function initialize(){
   // instead of leaving the actor parked at 306/307 with no skill sender.
   const FAR_NO_CAST_WATCHDOG_MS=4000,FAR_WATCHDOG_COOLDOWN_MS=5000;
   let lastFarCastCount=0,lastFarCastAt=-Infinity,lastFarWatchdogAt=-Infinity,farWatchdogRecoveries=0,lastFarWatchdogReason='';
-  let lastFarRecoveryKey='',lastFarRecoveryAt=0;
+  let lastFarRecoveryKey='',lastFarRecoveryAt=0,lastFarRecoveryBlocked=false;
   // TH300.stop() calls back into KVPV_MODE.stop() to release the guarded
   // combat hook. Without this latch the two stop() paths recurse forever.
   let modeStopping=false;
@@ -519,7 +519,7 @@ __esmLocal10=watchMap;
 
   function resetFarWatchdog(reason=''){
     lastFarCastCount=0;lastFarCastAt=-Infinity;lastFarWatchdogAt=-Infinity;lastFarForcedKey='';
-    lastFarWatchdogReason='';lastFarRecoveryKey='';lastFarRecoveryAt=0;
+    lastFarWatchdogReason='';lastFarRecoveryKey='';lastFarRecoveryAt=0;lastFarRecoveryBlocked=false;
     if(reason)log('FAR-WATCHDOG-RESET',String(reason));
   }
 
@@ -528,9 +528,17 @@ __esmLocal10=watchMap;
   // positioning state inside TH300 before the first no-cast watchdog window.
   function rearmFarRing(key,reason){
     const now=Date.now();
-    if(key===lastFarRecoveryKey&&now-lastFarRecoveryAt<3000)return false;
+    // A blocked handoff (e.g. the new wave's boss was not selectable yet)
+    // must retry quickly; a successful recovery still keeps the 3s guard.
+    const wait=lastFarRecoveryBlocked?600:3000;
+    if(key===lastFarRecoveryKey&&now-lastFarRecoveryAt<wait)return false;
     lastFarRecoveryKey=key;lastFarRecoveryAt=now;
-    try{return __getKVPV7()?.recoverFarRing?.(reason)===true;}catch(_){return false;}
+    try{
+      const result=__getKVPV7()?.recoverFarRing?.(reason);
+      const active=result===true||result?.active===true;
+      lastFarRecoveryBlocked=!active;
+      return active;
+    }catch(_){lastFarRecoveryBlocked=true;return false;}
   }
 
   // Last-resort recovery for the shared "stands at 306/307 but casts nothing"

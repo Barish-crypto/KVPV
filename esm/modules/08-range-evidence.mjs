@@ -3695,9 +3695,23 @@ __esmLocal317=repairPolling;
     // depends on KVPV_MODE's current value.
     if(!ST.running){try{start('SCAN');}catch(error){ST.lastError=String(error?.message||error);}}
     const r=role();
-    if(!r.a||!r.s||!r.c||!r.m||!eligible(r.c.target,scope))
+    if(!r.a||!r.s||!r.c||!r.m)
+      return {active:false,reason:'no_actor_components',actions:[]};
+    // After a stage clear the next wave's boss can still be a fresh native
+    // type-1 entity whose occ has not caught up with the far-scope model yet.
+    // eligibility is required to CAST, but radial retreat only needs a live
+    // native boss position: waiting for eligibility is what makes the actor
+    // hug the boss for several watchdog cycles.
+    let target=r.c.target;
+    if(!eligible(target,scope)){
+      const type=Number(target?.property?.get?.('type'));
+      const hp=target?.property?.get?.('hp');
+      const alive=!Array.isArray(hp)||Number(hp[0])>0;
+      if(target?.isValid===false||type!==1||!alive||!loc(target))target=null;
+    }
+    if(!target)
       return {active:false,reason:'no_eligible_target',actions:[]};
-    const goal=targetDistance(),d=radius(r.a,r.c?.target);
+    const goal=targetDistance(),d=radius(r.a,target);
     if(goal===null||!Number.isFinite(d))
       return {active:false,reason:'no_ring_goal',actions:[]};
 
@@ -3715,7 +3729,7 @@ __esmLocal317=repairPolling;
     try{
       if(!movementOwned){ST.lastReason='movement_dispatch_wait';return {active:false,reason:'movement_dispatch_wait',actions};}
       if(!tqCastBand(d,goal)){
-        const a=loc(r.a),b=loc(r.c.target);
+        const a=loc(r.a),b=loc(target);
         if(!a||!b||typeof r.m.moveTo!=='function'){
           ST.lastReason='no_mover';return {active:false,reason:'no_mover',actions};
         }
