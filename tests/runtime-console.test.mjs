@@ -194,6 +194,27 @@ test('Thien Quan keeps casting after a second boss generation in the same wave',
   assert.deepEqual(stable.errors, []);
 });
 
+test('Linh Lung boss handoff reasserts the canonical skill package immediately', () => {
+  const harness = makeHarness({ scenario: 'LINH_LUNG' });
+  harness.boot();
+  harness.sandbox.KVPV_SKILL_PACKAGE.configure({ autoApply: false });
+  harness.driveFarRing();
+  harness.advance(100, 20);
+  const before = harness.sandbox.KVPV_SKILL_PACKAGE.status().lastApplyAt;
+  const timeBefore = harness.sandbox.Date.now();
+  const castsBefore = harness.report().casts.length;
+
+  harness.setBossGeneration('99123456789012', 228482);
+  // Well inside the package auto-apply window: any reapply here is the handoff.
+  harness.advance(100, 8);
+  const after = harness.sandbox.KVPV_SKILL_PACKAGE.status().lastApplyAt;
+  assert.ok(after > before, 'handoff must reapply the package before the 2s auto-apply timer');
+  assert.ok(after >= timeBefore && after - timeBefore <= 500,
+    'reapply must come from the handoff, not the periodic timer');
+  assert.ok(harness.report().casts.length > castsBefore, 'casts stay continuous across the handoff');
+  assert.deepEqual(harness.report().errors, []);
+});
+
 test('far-ring target generation keys include the native boss identity', () => {
   const modes = read('esm/modules/09-modes.mjs');
   assert.ok(modes.includes("target?.property?.get?.('occ')??''"),

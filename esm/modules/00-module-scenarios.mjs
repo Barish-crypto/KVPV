@@ -47,7 +47,7 @@ const SCENARIOS={
       "file": "23-beast-island.js",
       "global": "KVPV_BEAST_ISLAND",
       "kind": "dungeon",
-      "autoHold": true,
+      "autoHold": false,
       "states": [
         "idle",
         "active_3_bosses",
@@ -85,7 +85,7 @@ const SCENARIOS={
       "file": "03-daily-core.js",
       "global": "KVPV_DAILY",
       "kind": "scheduler",
-      "autoHold": true,
+      "autoHold": false,
       "states": [
         "idle",
         "job_running",
@@ -99,7 +99,7 @@ const SCENARIOS={
       "file": "20-daily-trial.js",
       "global": "KVPV_DAILY_TRIAL",
       "kind": "stage",
-      "autoHold": true,
+      "autoHold": false,
       "states": [
         "idle",
         "active",

@@ -292,6 +292,7 @@ __esmLocal5=guardEntryMove;
 
       __callKVPV3();__getKVPV7().sync?.();log('TOWER-HITRUN',key);
       rearmFarRing('tower/'+key,'tower_handoff');
+      rearmFarSkillPackage(scope);
 
     }catch(e){S.lastError=String(e?.message||e);log('TOWER-HANDOFF-BLOCKED',S.lastError);}
 
@@ -359,6 +360,7 @@ __esmLocal7=syncTowerBoss;
 
       __getKVPV7().sync?.();S.lastError='';S.switches++;S.lastChangedAt=new Date().toISOString();log('TQ-BOSS-HANDOFF',key);
       rearmFarRing('tq/'+key,'tq_handoff');
+      rearmFarSkillPackage(scope);
 
     }catch(e){S.lastError=String(e?.message||e);log('TQ-HANDOFF-BLOCKED',S.lastError);}
 
@@ -570,6 +572,21 @@ __esmLocal10=watchMap;
     }catch(_){lastFarRecoveryBlocked=true;return false;}
   }
 
+  // One canonical package re-assert for every far-ring handoff and no-cast
+  // recovery. Linh Lung can freeze with a valid boss and a non-obvious TH300
+  // reason; re-applying the package keeps the basic/Tuyet Hoc cycle continuous
+  // instead of depending on the exact stall reason seen by the watchdog.
+  function rearmFarSkillPackage(scope,actions){
+    if(!scope||!FAR_RING_KINDS.includes(String(scope.kind??'')))return false;
+    const goal=Number(__getKVPV2()?.goalFor?.(scope.kind)??307);
+    try{
+      const applied=W.KVPV_SKILL_PACKAGE?.applyToScope?.(String(scope.kind),goal);
+      if(applied?.applied===false)throw Error('skill package: '+applied.reason);
+      if(Array.isArray(actions))actions.push('skill_package_rearm');
+      return true;
+    }catch(error){S.lastError=String(error?.message||error);if(Array.isArray(actions))actions.push('skill_profile_error');return false;}
+  }
+
   // Last-resort recovery for the shared "stands at 306/307 but casts nothing"
   // state. It only runs after a real no-cast window, never on entry, and it
   // keeps every user/UI/death/event/manual gate. The earlier version only
@@ -608,14 +625,9 @@ __esmLocal10=watchMap;
     // the controller: a stalled ask gate or a stale lower-priority lane owner.
     // Resetting the ask timestamp only re-opens our own 100ms pacer; it never
     // touches native cooldowns, server casts or the TH policy.
-    if(castReason==='waiting_ready_skill_thuong_or_tuyet_hoc'||castReason==='dungeon_finish_waiting_pace'){
+    if(reason==='no_cast_rearm'||castReason==='waiting_ready_skill_thuong_or_tuyet_hoc'||castReason==='dungeon_finish_waiting_pace'){
       W.KVPV_PLAYER_ASK_AT=0;W.KVPV_PLAYER_ASK_OPEN=false;
-      const goal=Number(__getKVPV2()?.goalFor?.(scope.kind)??st?.goalDistance??307);
-      try{
-        const applied=W.KVPV_SKILL_PACKAGE?.applyToScope?.(String(scope.kind),goal);
-        if(applied?.applied===false)throw Error('skill package: '+applied.reason);
-        actions.push('skill_package_rearm');
-      }catch(error){actions.push('skill_profile_error');S.lastError=String(error?.message||error);}
+      rearmFarSkillPackage(scope,actions);
     }
     if(castReason==='combat_dispatch_wait'){
       const dispatcher=W.KVPV?.core?.scene?.combat;
