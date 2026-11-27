@@ -37,6 +37,31 @@ test('Linh Lung far-ring scenario starts TH300 at the 307 goal without errors', 
   assert.ok(report.drive.fired > 100);
 });
 
+test('Thien Quan scope lock still lets the owned player cast at 306', () => {
+  const harness = makeHarness({ scenario: 'THIEN_QUAN' });
+  harness.boot();
+  const control = harness.sandbox.KVPV_DESKTOP_CONTROL;
+  harness.sandbox.KVPV_DESKTOP_CONTROL = Object.freeze({
+    ...control,
+    status: () => ({ ...(control?.status?.() ?? {}), scopeLock: 'THIEN_QUAN' })
+  });
+
+  const scope = harness.invoke('farScope.status', () => harness.sandbox.KVPV_FAR_SCOPE?.status?.());
+  assert.equal(scope.value.kind, 'THIEN_QUAN');
+  assert.equal(scope.value.inside, true);
+  const start = harness.invoke('mode.start', () => harness.sandbox.KVPV_MODE?.start?.('BOSS_TH300_SCAN'));
+  assert.equal(start.ok, true);
+  assert.equal(start.value.mode, 'BOSS_TH300_SCAN');
+  assert.equal(start.value.lastError, '');
+
+  harness.advance(100, 60);
+  const th = harness.sandbox.KVPV_TH300.status(false);
+  assert.equal(th.goalDistance, 306);
+  assert.ok(th.fastCasts > 0, 'the player controller must keep casting on the TQ ring');
+  assert.ok(harness.report().casts.length > 0);
+  assert.deepEqual(harness.report().errors, []);
+});
+
 test('Thien Quan scope lock stops core combat inside Linh Lung', () => {
   const harness = makeHarness({ scenario: 'LINH_LUNG' });
   harness.boot();

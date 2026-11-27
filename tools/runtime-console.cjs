@@ -50,7 +50,10 @@ function makeHarness(options = {}) {
   };
 
   const scenario = String(options.scenario || '').toUpperCase();
-  const farScene = 7301;
+  const linhLong = scenario === 'LINH_LUNG';
+  const thienQuan = scenario === 'THIEN_QUAN';
+  const mission = linhLong || thienQuan;
+  const farScene = linhLong ? 7301 : thienQuan ? 2995 : 1;
   const farFloor = 139;
   const storageData = new Map();
   const localStorageStub = {
@@ -121,17 +124,17 @@ function makeHarness(options = {}) {
       _$a: {
         _yo: {
           ins: {
-            intoSce: [scenario === 'LINH_LUNG' ? farScene : 1],
-            isInMission: scenario === 'LINH_LUNG'
+            intoSce: [mission ? farScene : 1],
+            isInMission: mission
           }
         },
         SceneUtil: {
-          isCommonScene: scenario !== 'LINH_LUNG',
-          curScene: scenario === 'LINH_LUNG' ? farScene : 1
+          isCommonScene: !mission,
+          curScene: mission ? farScene : 1
         }
       },
       _tQ: { _$Y: { ins: { finishLevel: farFloor - 1 } } },
-      _Co: { _Mo: { ins: { curLv: farFloor, curScene: scenario === 'LINH_LUNG' ? farScene : 1, scene: 1 } } }
+      _Co: { _Mo: { ins: { curLv: farFloor, curScene: mission ? farScene : 1, scene: 1 } } }
     },
     _C: {
       _Ba: {
@@ -181,6 +184,8 @@ function makeHarness(options = {}) {
         }
       },
       _tY: { ins: { isBoss: () => true } },
+      // Thiên Quan combat maps are type 35; Linh Lung uses the tower config.
+      _po: { ins: { getCfgById: () => [0, 0, 0, 0, 0, 0, 0, thienQuan ? 35 : 1] } },
       _h$: { ins: { getCfgByLv: () => [1], occ: () => 99 } },
       getRole: () => ({}),
       getMapInfo: () => ({ id: 1 })
@@ -262,6 +267,7 @@ function makeHarness(options = {}) {
     const calls = [];
     calls.push(invoke('farScope.status', () => sandbox.KVPV_FAR_SCOPE?.status?.()));
     calls.push(invoke('mode.start', () => sandbox.KVPV_MODE?.start?.('BOSS_TH300_SCAN')));
+    if (thienQuan) calls.push(invoke('tq.arm', () => sandbox.KVPV_TQ_AUTO_CONTROL?.start?.()));
     calls.push(invoke('linhLung.arm', () => sandbox.KVPV_LINHLUNG_TH?.request?.() ?? sandbox.KVPV_LINHLUNG_TH?.start?.()));
     calls.push(invoke('th300.status', () => sandbox.KVPV_TH300?.status?.()));
     calls.push(invoke('hitrun.status', () => sandbox.KVPV_HITRUN_AUTO?.status?.()));

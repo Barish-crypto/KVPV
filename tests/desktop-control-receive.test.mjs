@@ -93,6 +93,21 @@ test('an unknown profile key is reported by name', async () => {
   assert.equal(api.status().rejectedProfile, 'unknown_key:extraKey');
 });
 
+test('the Chỉ TQ scopeLock is accepted and exposed by runtime control', async () => {
+  // The standalone dashboard writes scopeLock:'THIEN_QUAN' into every saved
+  // profile. The host validates and emits it, but runtime valid() still listed
+  // it as an unknown key, so the whole profile was rejected, 11-auto-tianquan
+  // never started, and only the independent companion kept casting.
+  const { api } = await boot();
+  assert.equal(api.receive([{ actor: ACTOR, revision: REVISION, modules: {}, scopeLock: 'THIEN_QUAN' }]), true);
+  assert.equal(api.status().rejectedProfile, '');
+  assert.equal(api.status().scopeLock, 'THIEN_QUAN');
+
+  const invalid = await boot();
+  assert.equal(invalid.api.receive([{ actor: ACTOR, revision: REVISION, modules: {}, scopeLock: 'LINH_LUNG' }]), false);
+  assert.equal(invalid.api.status().rejectedProfile, 'scopeLock');
+});
+
 test('receive is total even when the window is only half wired', async () => {
   // A schema entry with no matching installer is the "runtime is older than the
   // profile" case: it must ask for a reload, not throw.
