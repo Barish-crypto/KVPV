@@ -8,12 +8,9 @@ const path = require('node:path');
 const { makeHarness } = require('./runtime-console.cjs');
 
 const root = path.resolve(__dirname, '..');
-const configPath = path.join(root, 'config', 'module-scenarios.json');
-const generatedPath = path.join(root, 'esm', 'modules', '00-module-scenarios.mjs');
-const bundlePath = path.join(root, 'KVPV_V1_FULL.js');
 
-function loadConfig() {
-  return JSON.parse(fs.readFileSync(configPath, 'utf8'));
+function loadConfig(rootDir = root) {
+  return JSON.parse(fs.readFileSync(path.join(rootDir, 'config', 'module-scenarios.json'), 'utf8'));
 }
 
 function resolveDeadlines(value, now = Date.now()) {
@@ -31,9 +28,12 @@ function resolveDeadlines(value, now = Date.now()) {
 }
 
 function run(options = {}) {
-  const config = options.config || loadConfig();
+  const rootDir = options.root || root;
+  const config = options.config || loadConfig(rootDir);
   const failures = [];
   const checks = [];
+  const generatedPath = options.generatedPath || path.join(rootDir, 'esm', 'modules', '00-module-scenarios.mjs');
+  const bundlePath = options.bundlePath || path.join(rootDir, 'KVPV_V1_FULL.js');
   const generated = fs.readFileSync(generatedPath, 'utf8');
   const bundle = fs.readFileSync(bundlePath, 'utf8');
 

@@ -12,6 +12,7 @@ const read = name => fs.readFileSync(path.join(root, name), 'utf8');
 const { moduleCatalog } = require('../live/runtime-bundles.cjs');
 const { forceAllModules, dashboardState, applyModuleToggle, applyModuleSetAll, applyModulePreset, applyModuleCategory, CATEGORIES, PRESETS } = require('../live/module-dashboard.cjs');
 const { createDashboardServer } = require('../dashboard/server.cjs');
+const scenarioDashboard = require('../live/scenario-dashboard.cjs');
 
 const actor = '10228867268946';
 const otherActor = '10228867268941';
@@ -25,6 +26,15 @@ function fixture(ids = [actor]) {
     actors: Object.fromEntries(ids.map(id => [id, { revision: 'a'.repeat(32), distance: 306, modules: {} }]))
   }) + '\n');
   return dir;
+}
+
+function scenarioFixture(dir) {
+  const scenarioDir = path.join(dir, 'scenario-repo');
+  fs.mkdirSync(path.join(scenarioDir, 'config'), { recursive: true });
+  fs.mkdirSync(path.join(scenarioDir, 'esm', 'modules'), { recursive: true });
+  fs.copyFileSync(path.join(root, 'config', 'module-scenarios.json'), path.join(scenarioDir, 'config', 'module-scenarios.json'));
+  fs.copyFileSync(path.join(root, 'esm', 'modules', '00-module-scenarios.mjs'), path.join(scenarioDir, 'esm', 'modules', '00-module-scenarios.mjs'));
+  return scenarioDir;
 }
 
 test('force-all defaults every module on but preserves an explicit off value', () => {
@@ -175,6 +185,10 @@ test('standalone dashboard serves its own UI and module API over localhost', asy
     assert.match(html, /\/api\/preset/);
     assert.match(html, /grp-act/);
     assert.match(html, /\/api\/category/);
+    assert.match(html, /id="scn"/);
+    assert.match(html, /id="scnBypass"/);
+    assert.match(html, /\/api\/scenario\/auto-hold/);
+    assert.match(html, /\/api\/scenario\/check/);
     assert.doesNotMatch(html, /id="refresh"/);
     assert.match(html, /Tất cả nhóm/);
     assert.match(html, /className="grp"/);
@@ -255,6 +269,51 @@ test('standalone dashboard serves its own UI and module API over localhost', asy
   }
 });
 
+test('dashboard exposes and edits scenario config with its own auto-check', async () => {
+  const dir = fixture();
+  const scenarioDir = scenarioFixture(dir);
+  const catalog = moduleCatalog(root);
+  const server = createDashboardServer({ root: dir, catalog, scenarioRoot: scenarioDir, scenarioBuild: false, scenarioOptions: { bundlePath: path.join(root, 'KVPV_V1_FULL.js') } });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const base = 'http://127.0.0.1:' + server.address().port;
+  const post = (url, data) => fetch(base + url, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data)
+  });
+  try {
+    const initial = await (await fetch(base + '/api/state')).json();
+    assert.equal(initial.state.scenarios.version, 1);
+    assert.equal(initial.state.scenarios.modules.length, 32);
+    assert.equal(initial.state.scenarios.scenarios.length, 4);
+    assert.equal(initial.state.scenarios.defaults.commonSceneBypass, true);
+    assert.equal(initial.state.scenarios.generatedFresh, true);
+
+    const globalName = 'KVPV_DEMON_KING_RECOVERY';
+    const hold = await (await post('/api/scenario/auto-hold', { global: globalName, enabled: true })).json();
+    assert.equal(hold.state.scenarios.autoHoldCount, 32);
+    assert.equal(hold.state.scenarios.modules.find(module => module.global === globalName).autoHold, true);
+    assert.equal(hold.state.scenarios.generatedFresh, true);
+    const onDisk = JSON.parse(fs.readFileSync(path.join(scenarioDir, 'config', 'module-scenarios.json'), 'utf8'));
+    assert.equal(onDisk.modules.find(module => module.global === globalName).autoHold, true);
+
+    const bypass = await (await post('/api/scenario/defaults', { commonSceneBypass: false })).json();
+    assert.equal(bypass.state.scenarios.defaults.commonSceneBypass, false);
+    assert.equal(bypass.state.actors[0].modules[target], true, 'scenario edits must not touch actor modules');
+
+    const checked = await (await post('/api/scenario/check', {})).json();
+    assert.equal(checked.ok, true);
+    assert.equal(checked.result.ok, true, JSON.stringify(checked.result.failures));
+    assert.equal(checked.result.modules, 32);
+    assert.equal(checked.result.scenarios, 4);
+
+    const invalid = await post('/api/scenario/auto-hold', { global: 'KVPV_NOPE', enabled: true });
+    assert.equal(invalid.status, 400);
+    assert.match((await invalid.json()).error, /Unknown scenario global/);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('dashboard switches stay clickable after a toggle', async () => {
   const dir = fixture();
   const catalog = moduleCatalog(root);
@@ -274,10 +333,18 @@ test('dashboard switches stay clickable after a toggle', async () => {
       setAttribute(name, value) { this[name] = value; },
       querySelectorAll(selector) {
         const found = [];
+        const selectors = String(selector).split(',').map(item => item.trim());
+        const matches = node => {
+          if (node.tag !== 'button') return false;
+          const classes = String(node.className || '').split(/\s+/);
+          return selectors.some(item => {
+            const wanted = /^button\.([a-z-]+)$/.exec(item);
+            if (wanted) return classes.includes(wanted[1]);
+            return item === 'button' && classes.some(name => name === 'sw' || name === 'mini');
+          });
+        };
         const visit = node => {
-          if (selector === 'button' && /^(sw|mini)$/.test(node.className)) found.push(node);
-          if (selector === 'button.sw' && node.className === 'sw') found.push(node);
-          if (selector === 'button.mini' && node.className === 'mini') found.push(node);
+          if (matches(node)) found.push(node);
           node.children.forEach(visit);
         };
         visit(this);
@@ -287,17 +354,29 @@ test('dashboard switches stay clickable after a toggle', async () => {
   }
   try {
     let state = dashboardState(dir, catalog);
-    const dom = Object.fromEntries(['actor', 'all', 'cat', 'q', 'f', 'sum', 'err', 'list', 'conn', 'preset', 'on', 'off']
+    state.scenarios = scenarioDashboard.scenarioState(root);
+    const dom = Object.fromEntries(['actor', 'all', 'cat', 'q', 'f', 'sum', 'err', 'list', 'conn', 'preset', 'on', 'off',
+      'scn', 'scnSum', 'scnBypass', 'scnKind', 'scnQ', 'scnCheck', 'scnList', 'scnNote']
       .map(id => [id, fakeNode(id)]));
     dom.cat.value = 'all';
     dom.f.value = 'all';
+    dom.scnKind.value = 'all';
     const doc = { getElementById: id => dom[id], createElement: tag => fakeNode(tag) };
     const respond = next => ({ ok: true, json: async () => ({ ok: true, state: next }) });
     const fakeFetch = async (url, options = {}) => {
       if (url === '/api/state') return respond(state);
       if (url === '/api/toggle') {
         const body = JSON.parse(options.body);
-        state = applyModuleToggle(dir, actor, body.file, body.enabled, catalog);
+        const next = applyModuleToggle(dir, actor, body.file, body.enabled, catalog);
+        next.scenarios = state.scenarios;
+        state = next;
+        return respond(state);
+      }
+      if (url === '/api/scenario/auto-hold') {
+        const body = JSON.parse(options.body);
+        const module = state.scenarios.modules.find(item => item.global === body.global);
+        module.autoHold = body.enabled;
+        state.scenarios.autoHoldCount = state.scenarios.modules.filter(item => item.autoHold === true).length;
         return respond(state);
       }
       throw Error('unexpected request: ' + url);
@@ -324,6 +403,18 @@ test('dashboard switches stay clickable after a toggle', async () => {
     assert.ok(switches().every(button => button.disabled === false), 'switches stay clickable after one toggle');
     assert.ok(dom.list.querySelectorAll('button.mini').every(button => button.disabled === false),
       'group buttons stay clickable after one toggle');
+
+    const scenarioSwitches = () => dom.scnList.querySelectorAll('button.sw');
+    assert.equal(scenarioSwitches().length, 32);
+    assert.ok(scenarioSwitches().every(button => button.disabled === false), 'scenario switches are clickable');
+    const firstScenario = scenarioSwitches()[0];
+    const scenarioGlobal = firstScenario.parent.children[0].children[0].textContent;
+    const scenarioBefore = state.scenarios.modules.find(module => module.global === scenarioGlobal).autoHold;
+    firstScenario.onclick();
+    await settle();
+    assert.notEqual(state.scenarios.modules.find(module => module.global === scenarioGlobal).autoHold, scenarioBefore);
+    assert.ok(scenarioSwitches().every(button => button.disabled === false), 'scenario switches stay clickable after a toggle');
+    assert.ok(switches().every(button => button.disabled === false), 'module switches still work after a scenario toggle');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
