@@ -97,10 +97,11 @@ test('standalone dashboard serves its own UI and module API over localhost', asy
   try {
     const page = await fetch(base + '/');
     assert.equal(page.status, 200);
-    assert.match(await page.text(), /KVPV — Module Dashboard/);
-    const script = await fetch(base + '/app.js');
-    assert.equal(script.status, 200);
-    assert.match(await script.text(), /\/api\/toggle/);
+    const html = await page.text();
+    assert.match(html, /KVPV Modules/);
+    assert.match(html, /id="actor"/);
+    assert.match(html, /\/api\/state/);
+    assert.match(html, /\/api\/toggle/);
 
     const initial = await (await fetch(base + '/api/state')).json();
     assert.equal(initial.state.modules.length, 97);
@@ -131,8 +132,13 @@ test('standalone dashboard serves its own UI and module API over localhost', asy
 });
 
 test('dashboard UI lives outside the extension', () => {
-  assert.match(read('dashboard/index.html'), /id="actor"/);
-  assert.match(read('dashboard/app.js'), /api\('\/api\/state'\)/);
+  const serverSource = read('dashboard/server.cjs');
+  assert.match(serverSource, /id="actor"/);
+  assert.match(serverSource, /\/api\/state/);
+  assert.match(serverSource, /\/api\/toggle/);
+  for (const file of ['index.html', 'app.js', 'styles.css']) {
+    assert.ok(!fs.existsSync(path.join(root, 'dashboard', file)), file + ' must be folded into server.cjs');
+  }
   assert.match(read('package.json'), /"dashboard": "node dashboard\/server\.cjs"/);
   assert.match(read('OPEN_DASHBOARD.bat'), /http:\/\/127\.0\.0\.1:8765/);
 
