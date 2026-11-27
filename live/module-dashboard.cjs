@@ -29,6 +29,23 @@ const CATEGORY_OVERRIDES = Object.freeze({
   '31-cuu-tieu-lenh.js': 'quest'
 });
 
+const PRESETS = Object.freeze({
+  tianquan: Object.freeze([
+    '09-tq-ma-than.js',
+    '11-auto-tianquan.js',
+    '09-range-keeper310.js',
+    '84-basic310-universal.js',
+    '62-resume-stage.js',
+    '07-th300-hitrun-compat.js',
+    '09-combat-engine.js',
+    '50-companion-combat.js',
+    '13-transform-skills.js',
+    '86-dinh-cao-basic-combo.js',
+    '79-mathan-rage.js',
+    '62-event-priority.js'
+  ])
+});
+
 const CATEGORY_RULES = Object.freeze([
   ['event', /pvp|event|trutien|tienma|marry|le-hoi|festival|four-worship|crossserver|lilian|dai-chien|tien-duyen|login-streak|free-daily-sign|quiz/i],
   ['far', /tianquan|linh-lung|phu-van|rune|range-keeper|basic310|eight-floor|resume-stage|tq-ma-than|beast-island|summon-boss|guild-boss|boss-unified|strongest-team|honor-targets|boss-team|demon-king|honghoang|world-eye|monster-plate|team-coordinator/i],
@@ -116,4 +133,15 @@ function applyModuleSetAll(root, actor, enabled, catalog = moduleCatalog(root)) 
   return dashboardState(root, catalog);
 }
 
-module.exports = { forceAllModules, dashboardState, applyModuleToggle, applyModuleSetAll, categoryOf, CATEGORIES, ACTOR_RE };
+function applyModulePreset(root, actor, preset, catalog = moduleCatalog(root)) {
+  if (typeof actor !== 'string' || !ACTOR_RE.test(actor)) throw Error('Invalid character reference');
+  const files = PRESETS[String(preset)];
+  if (!Array.isArray(files)) throw Error('Invalid module preset');
+  if (files.some(file => !catalog.selectableOrder.includes(file))) throw Error('Preset module missing from catalog');
+  const enabled = new Set(files);
+  const modules = Object.fromEntries(catalog.selectableOrder.map(file => [file, enabled.has(file)]));
+  controls.writeModuleControls(root, actor, modules);
+  return dashboardState(root, catalog);
+}
+
+module.exports = { forceAllModules, dashboardState, applyModuleToggle, applyModuleSetAll, applyModulePreset, categoryOf, CATEGORIES, PRESETS, ACTOR_RE };

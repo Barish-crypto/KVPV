@@ -10,7 +10,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
 const read = name => fs.readFileSync(path.join(root, name), 'utf8');
 const { moduleCatalog } = require('../live/runtime-bundles.cjs');
-const { forceAllModules, dashboardState, applyModuleToggle, applyModuleSetAll, CATEGORIES } = require('../live/module-dashboard.cjs');
+const { forceAllModules, dashboardState, applyModuleToggle, applyModuleSetAll, applyModulePreset, CATEGORIES, PRESETS } = require('../live/module-dashboard.cjs');
 const { createDashboardServer } = require('../dashboard/server.cjs');
 
 const actor = '10228867268946';
@@ -93,6 +93,26 @@ test('bulk off and bulk on write the whole actor module set', () => {
   }
 });
 
+test('Thien Quan preset enables only the minimal ring module set', () => {
+  const dir = fixture();
+  try {
+    const catalog = moduleCatalog(root);
+    const state = applyModulePreset(dir, actor, 'tianquan', catalog);
+    const enabled = Object.entries(state.actors[0].modules)
+      .filter(([, on]) => on === true)
+      .map(([file]) => file)
+      .sort();
+    assert.deepEqual(enabled, [...PRESETS.tianquan].sort());
+    assert.equal(enabled.length, 12);
+    assert.ok(enabled.includes('50-companion-combat.js'), 'canonical skill package must stay on');
+    assert.ok(enabled.includes('07-th300-hitrun-compat.js'), 'HitRun must stay on');
+    assert.equal(state.actors[0].modules['03-daily-core.js'], false);
+    assert.throws(() => applyModulePreset(dir, actor, 'missing', catalog), /Invalid module preset/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('standalone dashboard serves its own UI and module API over localhost', async () => {
   const dir = fixture();
   const catalog = moduleCatalog(root);
@@ -106,6 +126,8 @@ test('standalone dashboard serves its own UI and module API over localhost', asy
     assert.match(html, /KVPV Modules/);
     assert.match(html, /id="actor"/);
     assert.match(html, /id="cat"/);
+    assert.match(html, /id="preset"/);
+    assert.match(html, /\/api\/preset/);
     assert.doesNotMatch(html, /id="refresh"/);
     assert.match(html, /Tất cả nhóm/);
     assert.match(html, /className="grp"/);
@@ -130,6 +152,23 @@ test('standalone dashboard serves its own UI and module API over localhost', asy
       body: JSON.stringify({ actor, enabled: true })
     })).json();
     assert.ok(Object.values(bulk.state.actors[0].modules).every(value => value === true));
+
+    const preset = await (await fetch(base + '/api/preset', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ actor, preset: 'tianquan' })
+    })).json();
+    const presetOn = Object.entries(preset.state.actors[0].modules)
+      .filter(([, on]) => on === true)
+      .map(([file]) => file)
+      .sort();
+    assert.deepEqual(presetOn, [...PRESETS.tianquan].sort());
+
+    const badPreset = await fetch(base + '/api/preset', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ actor, preset: 'missing' })
+    });
+    assert.equal(badPreset.status, 400);
+    assert.match((await badPreset.json()).error, /Invalid module preset/);
 
     const invalid = await fetch(base + '/api/toggle', {
       method: 'POST', headers: { 'content-type': 'application/json' },
@@ -173,7 +212,7 @@ test('dashboard switches stay clickable after a toggle', async () => {
   }
   try {
     let state = dashboardState(dir, catalog);
-    const dom = Object.fromEntries(['actor', 'cat', 'q', 'f', 'sum', 'err', 'list', 'conn', 'on', 'off']
+    const dom = Object.fromEntries(['actor', 'cat', 'q', 'f', 'sum', 'err', 'list', 'conn', 'preset', 'on', 'off']
       .map(id => [id, fakeNode(id)]));
     dom.cat.value = 'all';
     dom.f.value = 'all';

@@ -6,7 +6,7 @@
 const http = require('node:http');
 const path = require('node:path');
 const { moduleCatalog } = require('../live/runtime-bundles.cjs');
-const { dashboardState, applyModuleToggle, applyModuleSetAll } = require('../live/module-dashboard.cjs');
+const { dashboardState, applyModuleToggle, applyModuleSetAll, applyModulePreset } = require('../live/module-dashboard.cjs');
 
 const DEFAULT_ROOT = path.resolve(__dirname, '..');
 const MAX_BODY = 16 * 1024;
@@ -36,7 +36,7 @@ button.primary{background:var(--acc);border-color:var(--acc);color:#fff}button.d
 .empty{padding:18px;text-align:center;color:var(--mut)}
 .grp{margin-top:9px}.grp h2{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--mut);margin:0 0 4px 2px}
 </style></head><body><div class="wrap">
-<div class="bar"><h1>KVPV Modules</h1><span class="pill" id="conn">…</span><select id="actor"></select><select id="cat"><option value="all">Tất cả nhóm</option></select><input id="q" type="search" placeholder="Tìm module / API…"><select id="f"><option value="all">Tất cả</option><option value="on">Bật</option><option value="off">Tắt</option></select><button id="on" class="primary">Bật hết</button><button id="off" class="danger">Tắt hết</button></div>
+<div class="bar"><h1>KVPV Modules</h1><span class="pill" id="conn">…</span><select id="actor"></select><select id="cat"><option value="all">Tất cả nhóm</option></select><input id="q" type="search" placeholder="Tìm module / API…"><select id="f"><option value="all">Tất cả</option><option value="on">Bật</option><option value="off">Tắt</option></select><button id="preset" title="Bật đúng bộ tối thiểu cho Thiên Quan">Chỉ TQ</button><button id="on" class="primary">Bật hết</button><button id="off" class="danger">Tắt hết</button></div>
 <div class="sum" id="sum">Đang đọc…</div><div class="err" id="err"></div><div id="list"><div class="empty">Đang tải…</div></div>
 </div><script>
 (function(){"use strict";
@@ -56,7 +56,8 @@ function apply(next){state=next;if(!state.actors.some(function(a){return a.actor
 function lock(on){busy=on;var list=el("list");list.style.pointerEvents=on?"none":"";Array.prototype.forEach.call(list.querySelectorAll("button.sw"),function(b){b.disabled=on||!actor})}
 function toggle(file,enabled){if(busy||!actor)return;lock(true);err("");api("/api/toggle",{actor:actor,file:file,enabled:enabled}).then(apply).catch(err).finally(function(){lock(false)})}
 function setAll(enabled){if(busy||!actor)return;if(!enabled&&!window.confirm("Tắt toàn bộ module cho nhân vật này?"))return;lock(true);err("");api("/api/set-all",{actor:actor,enabled:enabled}).then(apply).catch(err).finally(function(){lock(false)})}
-el("actor").onchange=function(e){actor=e.target.value;render()};el("cat").onchange=render;el("q").oninput=render;el("f").onchange=render;el("on").onclick=function(){setAll(true)};el("off").onclick=function(){setAll(false)};
+function preset(id){if(busy||!actor)return;if(!window.confirm("Chuyển sang cấu hình tối thiểu Thiên Quan? Các module ngoài danh sách sẽ bị tắt."))return;lock(true);err("");api("/api/preset",{actor:actor,preset:id}).then(apply).catch(err).finally(function(){lock(false)})}
+el("actor").onchange=function(e){actor=e.target.value;render()};el("cat").onchange=render;el("q").oninput=render;el("f").onchange=render;el("preset").onclick=function(){preset("tianquan")};el("on").onclick=function(){setAll(true)};el("off").onclick=function(){setAll(false)};
 refresh()})();
 </script></body></html>`;
 
@@ -99,6 +100,7 @@ function createDashboardServer(options = {}) {
         const input = await body(req);
         if (url.pathname === '/api/toggle') return json(res, 200, { ok: true, state: applyModuleToggle(root, input.actor, input.file, input.enabled, catalog) });
         if (url.pathname === '/api/set-all') return json(res, 200, { ok: true, state: applyModuleSetAll(root, input.actor, input.enabled, catalog) });
+        if (url.pathname === '/api/preset') return json(res, 200, { ok: true, state: applyModulePreset(root, input.actor, input.preset, catalog) });
       }
       if (req.method === 'GET' && ['/', '/index.html'].includes(url.pathname)) {
         const bytes = Buffer.from(PAGE, 'utf8');
