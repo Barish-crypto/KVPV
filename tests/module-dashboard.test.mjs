@@ -11,6 +11,7 @@ const require = createRequire(import.meta.url);
 const read = name => fs.readFileSync(path.join(root, name), 'utf8');
 const { moduleCatalog } = require('../live/runtime-bundles.cjs');
 const { forceAllModules, dashboardState, applyModuleToggle, applyModuleSetAll } = require('../live/module-dashboard.cjs');
+const { createDashboardServer } = require('../dashboard/server.cjs');
 
 const actor = '10228867268946';
 const target = '09-combat-engine.js';
@@ -87,21 +88,64 @@ test('bulk off and bulk on write the whole actor module set', () => {
   }
 });
 
-test('extension dashboard is wired to the native host and popup', () => {
-  const html = read('edge-addon/dashboard.html');
-  const script = read('edge-addon/dashboard.js');
+test('standalone dashboard serves its own UI and module API over localhost', async () => {
+  const dir = fixture();
+  const catalog = moduleCatalog(root);
+  const server = createDashboardServer({ root: dir, catalog });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const base = 'http://127.0.0.1:' + server.address().port;
+  try {
+    const page = await fetch(base + '/');
+    assert.equal(page.status, 200);
+    assert.match(await page.text(), /KVPV — Module Dashboard/);
+    const script = await fetch(base + '/app.js');
+    assert.equal(script.status, 200);
+    assert.match(await script.text(), /\/api\/toggle/);
+
+    const initial = await (await fetch(base + '/api/state')).json();
+    assert.equal(initial.state.modules.length, 97);
+    assert.equal(initial.state.actors[0].modules[target], true);
+
+    const toggled = await (await fetch(base + '/api/toggle', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ actor, file: target, enabled: false })
+    })).json();
+    assert.equal(toggled.state.actors[0].modules[target], false);
+
+    const bulk = await (await fetch(base + '/api/set-all', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ actor, enabled: true })
+    })).json();
+    assert.ok(Object.values(bulk.state.actors[0].modules).every(value => value === true));
+
+    const invalid = await fetch(base + '/api/toggle', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ actor, file: '99-missing.js', enabled: false })
+    });
+    assert.equal(invalid.status, 400);
+    assert.match((await invalid.json()).error, /Invalid module file/);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('dashboard UI lives outside the extension', () => {
+  assert.match(read('dashboard/index.html'), /id="actor"/);
+  assert.match(read('dashboard/app.js'), /api\('\/api\/state'\)/);
+  assert.match(read('package.json'), /"dashboard": "node dashboard\/server\.cjs"/);
+  assert.match(read('OPEN_DASHBOARD.bat'), /http:\/\/127\.0\.0\.1:8765/);
+
   const background = read('edge-addon/background.js');
   const host = read('edge-addon/native/host.cjs');
   const popup = read('edge-addon/popup.html');
-
-  assert.match(html, /id="actor"/);
-  assert.match(html, /id="search"/);
-  assert.match(script, /send\('moduleDashboard'\)/);
-  assert.match(script, /send\('moduleToggle'/);
-  assert.match(script, /send\('moduleSetAll'/);
-  assert.match(background, /\['moduleDashboard','moduleToggle','moduleSetAll'\]\.includes\(m\.type\)/);
-  assert.match(background, /function requestNative\(/);
-  assert.match(host, /applyModuleToggle\(root,message\.actor,message\.file,message\.enabled\)/);
-  assert.match(host, /applyModuleSetAll\(root,message\.actor,message\.enabled\)/);
-  assert.match(popup, /id="moduleDashboard"/);
+  const build = read('build-edge-addon.cjs');
+  for (const [name, source] of Object.entries({ background, host, popup, build })) {
+    assert.ok(!source.includes('moduleDashboard'), name + ' must not carry dashboard UI wiring');
+    assert.ok(!source.includes('moduleToggle'), name + ' must not carry dashboard toggles');
+  }
+  assert.ok(!fs.existsSync(path.join(root, 'edge-addon', 'dashboard.html')));
+  assert.ok(!fs.existsSync(path.join(root, 'edge-addon', 'dashboard.js')));
+  assert.match(host, /forceAllModules\(require\(file\)\.readDesktopControls\(root\),root\)/,
+    'the host still honors saved off values, but exposes no dashboard API');
 });

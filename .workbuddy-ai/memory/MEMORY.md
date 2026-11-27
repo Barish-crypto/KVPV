@@ -29,7 +29,7 @@ Daily log: `.workbuddy-ai/memory/YYYY-MM-DD.md` (append-only). Only durable inva
 - `KVPV_MAP_TASK_ROUTER` in `31-map-task-radar`: physical map key; tower scopes delegate to `11/17/25`, generic maps to `29/31`; gates preserved on first entry, `already_entered` skips checks until map change/`force:true`, except bounded 3s `same_key_rearm:`; no RPC/spend/lease.
 
 ## Module dashboard
-- `edge-addon/dashboard.html/js` opens from popup; native messages `moduleDashboard/moduleToggle/moduleSetAll` use `requestId` and write profiles via `live/module-dashboard.cjs`; reports/diagnostics/party relay/module `39` stay deleted.
+- Standalone app in `dashboard/` (`npm run dashboard`, http://127.0.0.1:8765) with its own localhost API; NOT part of extension UI. `live/module-dashboard.cjs` is shared with the host only for the `false`-wins force-all rule. Reports/diagnostics/party relay/module `39` stay deleted.
 
 ## Telemetry
 - Dashboard/reports/diagnostics/party relay/module `39` deleted; do not re-enable. Live build `window.__KVPV_LIVE_BUILD`. Use `KVPV_UNIFIED29.timers(false)`, not `KVPV_V1.timers.status()`. Focus features removed; keep keepAwake/idle 30s/pump 2s (max 3s), TweenJS unlimited, `01.setControls` drops obsolete controls.

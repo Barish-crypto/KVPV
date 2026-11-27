@@ -13,6 +13,6 @@ const core=source.slice(source.indexOf('function gameURL('),source.indexOf('modu
 
 new vm.Script(core);fs.writeFileSync(path.join(dir,'core.js'),core);
 
-for(const f of ['background.js','popup.js','dashboard.js'])new vm.Script(fs.readFileSync(path.join(dir,f),'utf8'),{filename:f});
+for(const f of ['background.js','popup.js'])new vm.Script(fs.readFileSync(path.join(dir,f),'utf8'),{filename:f});
 
 console.log('Built Chromium (Edge/Chrome) addon core');

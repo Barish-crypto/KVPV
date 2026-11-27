@@ -14,7 +14,6 @@ async function runTruTien(type){try{const r=await chrome.runtime.sendMessage({ty
 document.getElementById('attach').onclick=()=>run('attach');document.getElementById('detach').onclick=()=>run('detach');
 
 document.getElementById('attachAll').onclick=()=>run('attachAll');
-document.getElementById('moduleDashboard').onclick=()=>window.open(chrome.runtime.getURL('dashboard.html'),'_blank');
 document.getElementById('truTienStart').onclick=()=>runTruTien('truTienStart');
 document.getElementById('truTienStop').onclick=()=>runTruTien('truTienStop');
 

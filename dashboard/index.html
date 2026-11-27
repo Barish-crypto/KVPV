@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KVPV — Module Dashboard</title>
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>KVPV — Module Dashboard</h1>
+      <div class="sub">Ứng dụng chạy riêng trên máy. Đọc/ghi trực tiếp profile module theo từng nhân vật; extension sẽ đẩy profile mới sang tab game đang đồng bộ.</div>
+    </div>
+    <div class="row"><span class="pill" id="conn">Đang đọc…</span><button id="refresh">Làm mới</button></div>
+  </header>
+
+  <section class="panel">
+    <div class="row">
+      <label for="actor">Nhân vật</label><select id="actor"></select>
+      <input id="search" type="search" placeholder="Tìm module hoặc API…" aria-label="Tìm module">
+      <select id="filter" aria-label="Lọc trạng thái">
+        <option value="all">Tất cả</option><option value="on">Đang bật</option><option value="off">Đang tắt</option>
+      </select>
+    </div>
+    <div class="stats">
+      <span><b id="total">0</b> module</span>
+      <span><b id="onCount">0</b> đang bật</span>
+      <span><b id="offCount">0</b> đang tắt</span>
+    </div>
+    <div class="row actions">
+      <button id="allOn" class="primary">Bật tất cả</button>
+      <button id="allOff" class="danger">Tắt tất cả</button>
+    </div>
+    <div class="err" id="error" role="alert"></div>
+    <p class="note">Mặc định là bật tất cả. Chỉ lựa chọn <code>tắt</code> được lưu rõ ràng mới giữ sau rebuild. Nếu tab game báo <code>reload_required</code>, tải lại tab game một lần.</p>
+  </section>
+
+  <section class="panel" id="list"><div class="empty">Đang tải danh sách module…</div></section>
+</div>
+<script src="/app.js"></script>
+</body>
+</html>

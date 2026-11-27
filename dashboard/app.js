@@ -5,11 +5,14 @@ let state = null;
 let actor = '';
 let busy = false;
 
-function send(type, extra = {}) {
-  return chrome.runtime.sendMessage({ type, ...extra }).then(result => {
-    if (!result?.ok) throw Error(result?.error || 'Không có phản hồi từ extension');
-    return result.result;
-  });
+async function api(path, payload) {
+  const options = payload === undefined
+    ? { method: 'GET' }
+    : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) };
+  const response = await fetch(path, options);
+  const result = await response.json();
+  if (!response.ok || result?.ok !== true) throw Error(result?.error || '_server_error');
+  return result.state;
 }
 
 function error(message) {
@@ -19,19 +22,18 @@ function error(message) {
 async function refresh() {
   try {
     error('');
-    const next = await send('moduleDashboard');
+    const next = await api('/api/state');
     if (!next || !Array.isArray(next.modules) || !Array.isArray(next.actors)) throw Error('Dữ liệu module không hợp lệ');
     state = next;
-    actor = actor && state.actors.some(row => row.actor === actor)
-      ? actor : (state.actors[0]?.actor || '');
+    actor = actor && state.actors.some(row => row.actor === actor) ? actor : (state.actors[0]?.actor || '');
     renderActors();
     render();
     el('conn').textContent = state.actors.length
-      ? 'Sẵn sàng · ' + state.modules.length + ' module'
+      ? 'Local · ' + state.modules.length + ' module'
       : 'Chưa có nhân vật';
   } catch (e) {
     error(e);
-    el('list').innerHTML = '<div class="empty">Không tải được danh sách module. Hãy gắn tab game một lần rồi thử lại.</div>';
+    el('list').innerHTML = '<div class="empty">Không tải được state. Kiểm tra server dashboard đang chạy.</div>';
   }
 }
 
@@ -100,9 +102,9 @@ function item(module, on) {
   name.className = 'name';
   const file = document.createElement('strong');
   file.textContent = module.file;
-  const api = document.createElement('span');
-  api.textContent = module.label;
-  name.append(file, api);
+  const apiName = document.createElement('span');
+  apiName.textContent = module.label;
+  name.append(file, apiName);
   const button = document.createElement('button');
   button.className = 'switch';
   button.type = 'button';
@@ -114,8 +116,8 @@ function item(module, on) {
   return row;
 }
 
-async function apply(result) {
-  state = result;
+async function apply(next) {
+  state = next;
   if (!state.actors.some(row => row.actor === actor)) actor = state.actors[0]?.actor || '';
   renderActors();
   render();
@@ -127,7 +129,7 @@ async function toggle(file, enabled) {
   el('list').style.pointerEvents = 'none';
   try {
     error('');
-    await apply(await send('moduleToggle', { actor, file, enabled }));
+    await apply(await api('/api/toggle', { actor, file, enabled }));
   } catch (e) {
     error(e);
   } finally {
@@ -143,7 +145,7 @@ async function setAll(enabled) {
   el('list').style.pointerEvents = 'none';
   try {
     error('');
-    await apply(await send('moduleSetAll', { actor, enabled }));
+    await apply(await api('/api/set-all', { actor, enabled }));
   } catch (e) {
     error(e);
   } finally {
@@ -158,6 +160,5 @@ el('filter').addEventListener('change', render);
 el('refresh').addEventListener('click', () => void refresh());
 el('allOn').addEventListener('click', () => void setAll(true));
 el('allOff').addEventListener('click', () => void setAll(false));
-el('backToPopup').addEventListener('click', () => { window.location.href = chrome.runtime.getURL('popup.html'); });
 
 void refresh();
