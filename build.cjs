@@ -114,6 +114,11 @@ const actualInitializers=[...indexSource.matchAll(/__initialize\d+\(\);/g)].map(
 if(expectedInitializers.length!==actualInitializers.length||expectedInitializers.some((call,index)=>call!==actualInitializers[index]))
   throw Error('ESM entry initialization order does not match esm/manifest.json');
 
+const scenarioConfigText=fs.readFileSync(path.join(root,'config','module-scenarios.json'),'utf8');
+const generatedScenario=fs.readFileSync(path.join(moduleDir,'00-module-scenarios.mjs'),'utf8');
+if(!generatedScenario.includes(JSON.stringify(JSON.parse(scenarioConfigText),null,2)))
+  throw Error('Generated module scenarios are stale; run node tools/generate-module-scenarios.cjs');
+
 const controlSchema=require('./windows-app/control-schema.json');
 const dashboardModuleSchema=require('./live/dashboard-module-schema.json');
 for(const file of Object.keys(dashboardModuleSchema))if(Object.hasOwn(controlSchema,file))
@@ -149,6 +154,8 @@ for(const file of [
   path.join(root,'windows-app','control-schema.json'),
   path.join(root,'live','dashboard-module-schema.json'),
   path.join(root,'live','runtime-bundles.cjs'),
+  path.join(root,'config','module-scenarios.json'),
+  path.join(root,'tools','generate-module-scenarios.cjs'),
   path.join(rustDir,'Cargo.toml'),
   path.join(rustDir,'Cargo.lock'),
   path.join(root,'rust-toolchain.toml'),

@@ -1,12 +1,12 @@
 {
   "version": "1.0.0",
-  "buildId": "f46106e4cec2",
+  "buildId": "692d5d998536",
   "file": "KVPV_V1_FULL.js",
-  "sha256": "eef9c989784ed9c90dfacf95004492301662f47aa47dbf590b063781c9bdc8d1",
+  "sha256": "986d18adba5ea9326cd18f92e541ffad42c642a0ef3c3c6dac1df8a34960e8d7",
   "extension": {
     "file": "KVPV_V1_ESM.js",
-    "buildId": "36bb465161cb",
-    "sha256": "53998bec478e3b2421cfce85e47cde34e1ea0c744cb9684608ddf002a41c0ef8"
+    "buildId": "70dbf9c48b66",
+    "sha256": "d86ae4518c646d9c4022a2a27b53ae6b7099ca7938f6307426be4369af7d19de"
   },
   "rustCore": {
     "abi": 1,
@@ -139,7 +139,8 @@
     "89-free-daily-sign.js",
     "99-manual-entry.js",
     "99-z-pb-boss-daily.js",
-    "90-self-invincibility.js"
+    "90-self-invincibility.js",
+    "00-module-scenarios.js"
   ],
   "consolidatedSources": [],
   "embeddedModules": [
@@ -170,7 +171,8 @@
     "72-desktop-control.js",
     "73-frame-click.js",
     "99-manual-entry.js",
-    "90-self-invincibility.js"
+    "90-self-invincibility.js",
+    "00-module-scenarios.js"
   ],
   "liveModules": [
     "00-boss-recovery.js",
@@ -295,6 +297,7 @@
     "78-tula-pvp.js",
     "80-tienma-quyetchien-pvp.js",
     "81-tranh-ba-tu-phuong-pvp.js",
-    "90-self-invincibility.js"
+    "90-self-invincibility.js",
+    "00-module-scenarios.js"
   ]
 }

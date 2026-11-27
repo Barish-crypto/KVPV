@@ -124,7 +124,8 @@
     "78-tula-pvp.js",
     "80-tienma-quyetchien-pvp.js",
     "81-tranh-ba-tu-phuong-pvp.js",
-    "90-self-invincibility.js"
+    "90-self-invincibility.js",
+    "00-module-scenarios.js"
   ],
   "counts": {
     "apiFunctions": 897,
@@ -54545,6 +54546,16 @@
         "call_KVPV_SELF_INVINCIBILITY_sync",
         "call_KVPV_SELF_INVINCIBILITY_status"
       ],
+      "localFunctions": [],
+      "unsupportedFunctions": []
+    },
+    {
+      "name": "00-module-scenarios.js",
+      "module": "./modules/00-module-scenarios.mjs",
+      "apis": [
+        "KVPV_MODULE_SCENARIOS"
+      ],
+      "functions": [],
       "localFunctions": [],
       "unsupportedFunctions": []
     }

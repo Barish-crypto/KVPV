@@ -271,6 +271,42 @@ export function initialize(){
     'nextRetryAt','retryAt','pausedUntil','until','nextAt'];
   const HOLD_MS_KEYS=['sceneHoldInMs','cooldownMs','nextRetryInMs','retryInMs'];
 
+  function scenarioConfig(){return W.KVPV_MODULE_SCENARIOS||null;}
+  function configSources(){
+    const cfg=scenarioConfig();
+    const list=Array.isArray(cfg?.modules)?cfg.modules
+      .filter(module=>module?.autoHold===true&&typeof module.global==='string')
+      .map(module=>module.global):null;
+    return list&&list.length?list:AUTO_HOLD_SOURCES;
+  }
+  function configModule(name){
+    const cfg=scenarioConfig();
+    return Array.isArray(cfg?.modules)?cfg.modules.find(module=>module?.global===name)||null:null;
+  }
+  function configSettledRe(moduleCfg){
+    const cfg=scenarioConfig();
+    const parts=[...(Array.isArray(cfg?.defaults?.settledReasons)?cfg.defaults.settledReasons:[]),
+      ...(Array.isArray(moduleCfg?.settledReasons)?moduleCfg.settledReasons:[])];
+    return parts.length?new RegExp(parts.join('|'),'i'):SETTLED_HOLD_RE;
+  }
+  function configUntilKeys(moduleCfg){
+    const cfg=scenarioConfig();
+    return [...(Array.isArray(cfg?.defaults?.deadlineKeys)?cfg.defaults.deadlineKeys:HOLD_UNTIL_KEYS),
+      ...(Array.isArray(moduleCfg?.deadlinePaths)?moduleCfg.deadlinePaths:[])];
+  }
+  function configMsKeys(){
+    const cfg=scenarioConfig();
+    return Array.isArray(cfg?.defaults?.deadlineMsKeys)?cfg.defaults.deadlineMsKeys:HOLD_MS_KEYS;
+  }
+  function getPath(object,path){
+    return String(path||'').split('.').reduce((value,key)=>value?.[key],object);
+  }
+  function sourceNames(){
+    const set=new Set(configSources());
+    for(const name of autoSources)set.add(name);
+    return [...set];
+  }
+
   function numberMs(value){const n=Number(value);return Number.isFinite(n)&&n>0?n:0;}
   function setHoldInternal(owner,reason,until=0){
     const key=String(owner||'manual');
@@ -287,7 +323,7 @@ export function initialize(){
     return active;
   }
 
-  function holdState(owner,state){
+  function holdState(owner,state,moduleCfg){
     if(!state||typeof state!=='object')return null;
     const explicit=state.sceneHold;
     if(explicit&&typeof explicit==='object'){
@@ -296,24 +332,18 @@ export function initialize(){
     }
     const text=[state.reason,state.lastReason,state.phase,state.status,state.diagnosis]
       .filter(Boolean).map(String).join(' ');
-    if(!SETTLED_HOLD_RE.test(text))return null;
+    if(!configSettledRe(moduleCfg).test(text))return null;
     const t=Date.now();
     let until=0;
-    const containers=[state];
-    for(const value of Object.values(state)){
-      if(value&&typeof value==='object'&&!Array.isArray(value))containers.push(value);
+    for(const key of configUntilKeys(moduleCfg)){
+      const n=Number(getPath(state,key));
+      if(Number.isFinite(n)&&n>t){until=n;break;}
     }
-    for(const container of containers){
-      for(const key of HOLD_UNTIL_KEYS){
-        const n=Number(container?.[key]);
-        if(Number.isFinite(n)&&n>t){until=n;break;}
-      }
-      if(until)break;
-      for(const key of HOLD_MS_KEYS){
-        const ms=Number(container?.[key]);
+    if(!until){
+      for(const key of configMsKeys()){
+        const ms=Number(getPath(state,key));
         if(Number.isFinite(ms)&&ms>0){until=t+ms;break;}
       }
-      if(until)break;
     }
     if(!until)return null;
     return {reason:String(state.reason||state.phase||state.status||owner),until};
@@ -332,13 +362,13 @@ export function initialize(){
     return sceneEntryStatus();
   }
   function refreshAutoHolds(){
-    for(const name of autoSources){
+    for(const name of sourceNames()){
       const owner='source:'+name;
       const api=W[name];
       if(!api||typeof api.status!=='function'){clearHoldInternal(owner);continue;}
       let state=null;
       try{state=api.status();}catch(_){clearHoldInternal(owner);continue;}
-      const detected=holdState(owner,state);
+      const detected=holdState(owner,state,configModule(name));
       if(detected)setHoldInternal(owner,name+':'+detected.reason,detected.until);
       else clearHoldInternal(owner);
     }
@@ -386,7 +416,8 @@ export function initialize(){
     // A cooldown hold only prevents swapping dungeons while still inside one.
     // Once back on a common map the actor is free to enter Yêu Vương or any
     // other task; the owning module still gates its own cooldown re-entry.
-    if(W._Ba?._$a?.SceneUtil?.isCommonScene===true)
+    if(scenarioConfig()?.defaults?.commonSceneBypass!==false&&
+       W._Ba?._$a?.SceneUtil?.isCommonScene===true)
       return {allow:true,reason:'common_scene_allowed'};
     const target=Number(args?.[0]);
     if(!Number.isFinite(target))return {allow:true,reason:'no_target'};
@@ -404,6 +435,7 @@ export function initialize(){
     return {installed:sceneEntry.installed,locked:sceneEntry.locked,reason:sceneEntry.reason,
       until:sceneEntry.until||null,denied:sceneEntry.denied,
       lastReason:sceneEntry.lastReason,lastTarget:sceneEntry.lastTarget,
+      scenarioVersion:scenarioConfig()?.version??null,
       holds:active.map(hold=>({owner:hold.owner,reason:hold.reason,until:hold.until||null}))};
   }
 

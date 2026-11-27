@@ -125,6 +125,7 @@ import {initialize as __initialize130,api as __api130} from "./modules/89-free-d
 import {initialize as __initialize131,api as __api131} from "./modules/99-manual-entry.mjs";
 import {initialize as __initialize132,api as __api132} from "./modules/99-z-pb-boss-daily.mjs";
 import {initialize as __initialize133,api as __api133} from "./modules/90-self-invincibility.mjs";
+import {initialize as __initialize134,api as __api134} from "./modules/00-module-scenarios.mjs";
 import {call_KVPV_ACCOUNT_POLICY_pollingGap as __function0_0} from "./modules/00-account-policy.mjs";
 import {call_KVPV_ACCOUNT_POLICY_status as __function0_1} from "./modules/00-account-policy.mjs";
 import {local_anonymous_6_1_0 as __function0_2} from "./modules/00-account-policy.mjs";
@@ -15119,6 +15120,7 @@ export const moduleInitializers=Object.freeze({
   "99-manual-entry.js":__initialize131,
   "99-z-pb-boss-daily.js":__initialize132,
   "90-self-invincibility.js":__initialize133,
+  "00-module-scenarios.js":__initialize134,
 });
 export const moduleApis=Object.freeze({
   "00-account-policy.js":__api0,
@@ -15248,6 +15250,7 @@ export const moduleApis=Object.freeze({
   "99-manual-entry.js":__api131,
   "99-z-pb-boss-daily.js":__api132,
   "90-self-invincibility.js":__api133,
+  "00-module-scenarios.js":__api134,
 });
 let initialized=false;
 const __initErrors={};
@@ -15386,6 +15389,7 @@ export function initializeAll(){
   __safeInit('119',()=>{__initialize119();});
   __safeInit('120',()=>{__initialize120();});
   __safeInit('133',()=>{__initialize133();});
+  __safeInit('134',()=>{__initialize134();});
   globalThis.KVPV_DESKTOP_CONTROL?.sync?.();
   initialized=true;
   return moduleApis;

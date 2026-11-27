@@ -6,7 +6,9 @@
     "build": "node build.cjs",
     "test": "node --experimental-vm-modules --test tests/*.test.mjs",
     "dashboard": "node dashboard/server.cjs",
-    "source-manager": "node tools/source-manager/server.cjs"
+    "source-manager": "node tools/source-manager/server.cjs",
+    "scenarios:generate": "node tools/generate-module-scenarios.cjs",
+    "scenarios:check": "node tools/module-scenarios.cjs"
   },
   "devDependencies": {
     "esbuild": "^0.28.2"
