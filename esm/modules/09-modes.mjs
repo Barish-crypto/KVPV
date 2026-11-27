@@ -109,6 +109,7 @@ export function initialize(){
   // instead of leaving the actor parked at 306/307 with no skill sender.
   const FAR_NO_CAST_WATCHDOG_MS=4000,FAR_WATCHDOG_COOLDOWN_MS=5000;
   let lastFarCastCount=0,lastFarCastAt=-Infinity,lastFarWatchdogAt=-Infinity,farWatchdogRecoveries=0,lastFarWatchdogReason='';
+  let lastFarRecoveryKey='',lastFarRecoveryAt=0;
   // TH300.stop() calls back into KVPV_MODE.stop() to release the guarded
   // combat hook. Without this latch the two stop() paths recurse forever.
   let modeStopping=false;
@@ -285,6 +286,7 @@ __esmLocal5=guardEntryMove;
       if(scope.kind==='ALL_BOSS')__getKVPV7().setDistance(scope.goal);
 
       __callKVPV3();__getKVPV7().sync?.();log('TOWER-HITRUN',key);
+      rearmFarRing('tower/'+key,'tower_handoff');
 
     }catch(e){S.lastError=String(e?.message||e);log('TOWER-HANDOFF-BLOCKED',S.lastError);}
 
@@ -351,6 +353,7 @@ __esmLocal7=syncTowerBoss;
       if(!tqNoHeal()&&__callKVPV6(false)?.running!==true)__callKVPV7();
 
       __getKVPV7().sync?.();S.lastError='';S.switches++;S.lastChangedAt=new Date().toISOString();log('TQ-BOSS-HANDOFF',key);
+      rearmFarRing('tq/'+key,'tq_handoff');
 
     }catch(e){S.lastError=String(e?.message||e);log('TQ-HANDOFF-BLOCKED',S.lastError);}
 
@@ -513,8 +516,18 @@ __esmLocal10=watchMap;
 
   function resetFarWatchdog(reason=''){
     lastFarCastCount=0;lastFarCastAt=-Infinity;lastFarWatchdogAt=-Infinity;lastFarForcedKey='';
-    lastFarWatchdogReason='';
+    lastFarWatchdogReason='';lastFarRecoveryKey='';lastFarRecoveryAt=0;
     if(reason)log('FAR-WATCHDOG-RESET',String(reason));
+  }
+
+  // One bounded ring re-arm per scope/floor/wave handoff. Entry already
+  // reacquires the native target and HitRun; this also clears any sticky
+  // positioning state inside TH300 before the first no-cast watchdog window.
+  function rearmFarRing(key,reason){
+    const now=Date.now();
+    if(key===lastFarRecoveryKey&&now-lastFarRecoveryAt<3000)return false;
+    lastFarRecoveryKey=key;lastFarRecoveryAt=now;
+    try{return __getKVPV7()?.recoverFarRing?.(reason)===true;}catch(_){return false;}
   }
 
   // Last-resort recovery for the shared "stands at 306/307 but casts nothing"
@@ -569,6 +582,17 @@ __esmLocal10=watchMap;
       }
       if(scope.kind==='THIEN'+'_QUAN')syncTianQuanBoss();else syncTowerBoss();
       try{__getKVPV7()?.sync?.();actions.push('th300_sync');}catch(error){actions.push('th300_sync_error');S.lastError=String(error?.message||error);}
+      // Force the ring state machine itself to recover. Controller re-arms
+      // alone cannot clear a sticky positioning/moveGoal state inside TH300.
+      try{
+        const recovery=__getKVPV7()?.recoverFarRing?.(reason);
+        if(recovery){
+          S.lastFarRecovery=recovery;
+          actions.push(recovery.active
+            ? 'far_recover:'+(recovery.actions.join('+')||'noop')
+            : 'far_recover_blocked:'+recovery.reason);
+        }
+      }catch(error){actions.push('far_recover_error');S.lastError=String(error?.message||error);}
     }
 
     lastFarWatchdogReason=reason+'/'+(actions.join('+')||'no_action');
@@ -697,7 +721,7 @@ __esmLocal17=cleanState;
         lastCastAt:lastFarCastAt<0?null:lastFarCastAt,
         sinceCastMs:lastFarCastAt<0?null:Date.now()-lastFarCastAt,
         lastRecoveryAt:lastFarWatchdogAt<0?null:lastFarWatchdogAt,
-        lastReason:lastFarWatchdogReason||null},
+        lastReason:lastFarWatchdogReason||null,lastRecovery:S.lastFarRecovery??null},
 
       errors:S.errors,lastError:S.lastError,history:S.history.slice(-8),
 

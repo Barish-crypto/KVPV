@@ -1389,3 +1389,25 @@ test('force-enabled modules arbitrate combat, movement and stage ownership', () 
   assert.match(trial, /h\?\.key==='stage-resume'/, 'daily trial must not steal a live stage resume');
   assert.match(trial, /release\?\.\('daily-trial','combat'\)/, 'daily trial must release stage ownership');
 });
+
+test('far-ring watchdog forces a deterministic TH300 ring recovery', () => {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const read = file => fs.readFileSync(path.join(root, file), 'utf8');
+
+  const range = read('esm/modules/08-range-evidence.mjs');
+  assert.match(range, /function recoverFarRing\(reason=''\)/);
+  assert.match(range, /recoverFarRing,sync:tick/, 'TH300 must expose the deterministic recovery');
+  assert.match(range, /ST\.positionPause=null;ST\.positionRecovery=0/, 'recovery must clear sticky positioning');
+  assert.match(range, /claim\?\.\('08-far-ring-recovery',90,'movement'\)/, 'recovery must own movement');
+  assert.match(range, /beginRingRecovery\?\.\(\)/, 'recovery must arm radial pass-through');
+  assert.match(range, /watchdog_radial_recovery/, 'off-band recovery must issue an exact waypoint');
+  assert.match(range, /farRecoveries:ST\.farRecoveries\|\|0/, 'recovery telemetry must be visible');
+
+  const modes = read('esm/modules/09-modes.mjs');
+  assert.match(modes, /function rearmFarRing\(key,reason\)/, 'handoff must re-arm ring state');
+  assert.match(modes, /rearmFarRing\('tower\/'\+key,'tower_handoff'\)/);
+  assert.match(modes, /rearmFarRing\('tq\/'\+key,'tq_handoff'\)/);
+  assert.match(modes, /recoverFarRing\?\.\(reason\)/, 'no-cast watchdog must force ring recovery');
+  assert.match(modes, /far_recover_blocked:/, 'blocked recovery must be reported');
+  assert.match(modes, /lastRecovery:S\.lastFarRecovery\?\?null/, 'watchdog status must expose the action');
+});

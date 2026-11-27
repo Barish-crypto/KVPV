@@ -412,6 +412,7 @@ let __esmLocal394;
 let __esmLocal395;
 let __esmLocal396;
 let __esmLocal397;
+let __esmLocal398;
 export {__esmLocal33 as local_anonymous_55_1_33};
 export {__esmLocal34 as local_scopedCombat_34};
 export {__esmLocal35 as local_tqDistanceOnly_35};
@@ -3619,7 +3620,7 @@ __esmLocal299=status;
 
       positionTolerance:CFG.tolerance,positionRetries:ST.positionRetries,positionWaypointExtra:ST.positionOffset,nativeArrivalSnap:ST.arrivalSnap,nativeArrivalExtraTolerance:ST.arrivalSnap?1:0,movementCommands:ST.moves,recoveryResumes:ST.resumes,hitrunPhase:ST.lastOwnerPhase,
 
-      positioning:ST.positioning,castBlock:ST.castBlock,ringRecovery:{at:ST.ringRecoveryAt,distance:ST.ringRecoveryDistance,retries:ST.ringRecoveryRetries},paceMs:currentPace(),scanMs:CFG.scanMs,scheduledScanMs:ST.scheduledScanMs,effectiveScanMs:effectiveScanMs(),adaptivePacing:pacer?.status()??null,fastCasts:ST.fastCasts,blockedNativeSteering:ST.blockedSteering,
+      positioning:ST.positioning,castBlock:ST.castBlock,ringRecovery:{at:ST.ringRecoveryAt,distance:ST.ringRecoveryDistance,retries:ST.ringRecoveryRetries},farRecoveries:ST.farRecoveries||0,farRecoveryLast:ST.farRecoveryLast??null,paceMs:currentPace(),scanMs:CFG.scanMs,scheduledScanMs:ST.scheduledScanMs,effectiveScanMs:effectiveScanMs(),adaptivePacing:pacer?.status()??null,fastCasts:ST.fastCasts,blockedNativeSteering:ST.blockedSteering,
 
       castAttempts:ST.castAttempts,confirmedCastHitPairs:ST.confirmedPairs,blockedOtherSkills:ST.blocked,
 
@@ -3673,6 +3674,63 @@ __esmLocal316=start;
 
   }
 __esmLocal317=repairPolling;
+
+  // Deterministic far-ring recovery. The watchdog calls this after a real
+  // no-cast window. It clears sticky positioning state that can freeze the
+  // caster, wins the movement lane, issues exactly one radial waypoint when
+  // off-band, and fires a cast when already on the band. This is a recovery
+  // of the normal paths, not a bypass: actor/death/UI/event/manual/target
+  // gates still apply and native cooldown/range remain authoritative.
+  function recoverFarRing(reason=''){
+    const scope=__getKVPV4()?.status?.();
+    if(!scope||scope.inside!==true||!FAR_RING_SCOPES.includes(String(scope.kind??'')))
+      return {active:false,reason:'not_far_ring',actions:[]};
+    if(W._Ba?._rJ?._O$?.ins?.isDead===true||W.document?.hidden===true||
+       W.KVPV_ENTRY_POLICY?.manual===true||W.KVPV_EVENT_PRIORITY?.hold?.()||
+       W.__KVPV_UNIVERSAL_HALTED===true)
+      return {active:false,reason:'gated',actions:[]};
+    const r=role();
+    if(!r.a||!r.s||!r.c||!r.m||!eligible(r.c.target,scope))
+      return {active:false,reason:'no_eligible_target',actions:[]};
+    const goal=targetDistance(),d=radius(r.a,r.c?.target);
+    if(goal===null||!Number.isFinite(d))
+      return {active:false,reason:'no_ring_goal',actions:[]};
+
+    const actions=[];
+    ST.positioning=false;ST.moveGoal=null;ST.positionSample=null;ST.positionRetries=0;
+    ST.positionOffset=0;ST.positionCommands=0;ST.positionPause=null;ST.positionRecovery=0;
+    ST.arrivalSample=null;ST.arrivalSnap=false;resetRingRecovery();ST.castBlock=null;
+
+    const movementOwned=W.KVPV?.core?.scene?.combat?.claim?.('08-far-ring-recovery',90,'movement')===true;
+    try{
+      if(!movementOwned){ST.lastReason='movement_dispatch_wait';return {active:false,reason:'movement_dispatch_wait',actions};}
+      if(!tqCastBand(d,goal)){
+        const a=loc(r.a),b=loc(r.c.target);
+        if(!a||!b||typeof r.m.moveTo!=='function'){
+          ST.lastReason='no_mover';return {active:false,reason:'no_mover',actions};
+        }
+        W.KVPV_MOVE_ATTACK?.beginRingRecovery?.();
+        const ux=(a.x-b.x)/Math.max(d,1),uy=(a.y-b.y)/Math.max(d,1);
+        const x=b.x+ux*goal,y=b.y+uy*goal;
+        ST.ownMove=true;
+        try{r.m.stop?.();r.m.moveTo(x,y);}finally{ST.ownMove=false;}
+        ST.moveGoal={x,y};ST.moves++;ST.lastMove=Date.now();
+        ST.lastReason='watchdog_radial_recovery';actions.push('radial_waypoint');
+      }else{
+        actions.push('cast_attempt');
+        try{fastCast(r);}catch(error){ST.lastError=String(error?.message||error);actions.push('cast_error');}
+      }
+      if(repairPolling())actions.push('poll_repair');
+      else try{tick();}catch(error){ST.lastError=String(error?.message||error);actions.push('tick_error');}
+      ST.farRecoveries=(ST.farRecoveries||0)+1;
+      ST.farRecoveryLast={at:Date.now(),reason:String(reason||''),distance:+d.toFixed(2),goal,actions:[...actions]};
+      return {active:true,reason:String(reason||''),distance:+d.toFixed(2),goal,
+        actions,castBlock:ST.castBlock,lastReason:ST.lastReason,fastCasts:ST.fastCasts};
+    }finally{
+      if(movementOwned)W.KVPV?.core?.scene?.combat?.withdraw?.('08-far-ring-recovery','movement');
+    }
+  }
+__esmLocal398=recoverFarRing;
 
 
   function stop(reason='user'){
@@ -3931,7 +3989,7 @@ __esmLocal383=setTianQuanFiveBasics;
   function setTianQuanTuyetHoc(enabled=true){if(!tqFive)return {enabled:false,available:false,reason:'five_basics_profile_not_loaded'};return tqFive.setTuyetHoc(enabled);}
 __esmLocal386=setTianQuanTuyetHoc;
 
-  const api={configureCombo,comboStatus,configureTowerJump,towerJumpStatus,configureCloakIllusion,cloakIllusionStatus,configureNativeCooldown,nativeCooldownStatus,configureDamageFirst,damageFirstStatus,setLocalLogAutoClear,tianQuan4100Diagnosis,setTianQuan4100BasicSolo,setTianQuan4100Pilot,setTianQuanLuoFeng,setTianQuanCosmic,setTianQuanIdleFill,setTianQuanTHGapBasics,setTianQuanTuyetHocVisualSpeed,setTianQuanBasicVisualSpeed,setTianQuanVisualSpeed,setTianQuanTuyetHoc,setTianQuanTHPace,setTuyetHocPriority,setTianQuanMpackExtras,setTianQuanFiveBasics,setBasicAnimationSpeed,atTqGoal:tqAtGoal,atTqCast:tqCastBand,isBasicOnly:__captureESMFunction((__esmLocal393=(()=>tqFive?.active()?(basicSolo4100Active()||!tqFive.allowsTuyetHoc()):CFG.basicOnly)),"isBasicOnly"),releaseOutsideScope,setClientPace,setScanInterval,setConfirmedTailCut,setAfterTHWait,setBasicPace,setInterleaved,setBurst,performance,dps,bossInfo,skill1008Info,version:'1.0.0',start,stop,status,report,setDistance,repairPolling,sync:tick,export:__captureESMFunction((__esmLocal394=(()=>JSON.stringify(report(),null,2))),"export"),history:__captureESMFunction((__esmLocal395=(()=>ST.history.slice())),"history")};
+  const api={configureCombo,comboStatus,configureTowerJump,towerJumpStatus,configureCloakIllusion,cloakIllusionStatus,configureNativeCooldown,nativeCooldownStatus,configureDamageFirst,damageFirstStatus,setLocalLogAutoClear,tianQuan4100Diagnosis,setTianQuan4100BasicSolo,setTianQuan4100Pilot,setTianQuanLuoFeng,setTianQuanCosmic,setTianQuanIdleFill,setTianQuanTHGapBasics,setTianQuanTuyetHocVisualSpeed,setTianQuanBasicVisualSpeed,setTianQuanVisualSpeed,setTianQuanTuyetHoc,setTianQuanTHPace,setTuyetHocPriority,setTianQuanMpackExtras,setTianQuanFiveBasics,setBasicAnimationSpeed,atTqGoal:tqAtGoal,atTqCast:tqCastBand,isBasicOnly:__captureESMFunction((__esmLocal393=(()=>tqFive?.active()?(basicSolo4100Active()||!tqFive.allowsTuyetHoc()):CFG.basicOnly)),"isBasicOnly"),releaseOutsideScope,setClientPace,setScanInterval,setConfirmedTailCut,setAfterTHWait,setBasicPace,setInterleaved,setBurst,performance,dps,bossInfo,skill1008Info,version:'1.0.0',start,stop,status,report,setDistance,repairPolling,recoverFarRing,sync:tick,export:__captureESMFunction((__esmLocal394=(()=>JSON.stringify(report(),null,2))),"export"),history:__captureESMFunction((__esmLocal395=(()=>ST.history.slice())),"history")};
 
   ensureScanMates();
   W.KVPV_TH300=api;
