@@ -5168,8 +5168,13 @@ export function initialize() {
         W.KVPV?.core?.scene?.status?.()?.owner || __getKVPV6()?.hold?.()) { T.reason = 'waiting_safe_common_scene'; return; }
       const state = maThanEntryState();
       if (!state.ready) { T.reason = state.reason; return; }
-      const clone = String(__getKVPV3()?.config?.tinhThanCloneId || '').trim();
-      if (!/^[1-9]\d{4,24}$/.test(clone) || clone === String(W.__KVPV_OWN_ACTOR_ID || '')) { T.reason = 'waiting_configured_clone_id'; return; }
+      if (String(W.KVPV_DESKTOP_CONTROL?.status?.()?.companionRole ?? '').toLowerCase() === 'clone') { T.reason = 'clone_waits_for_main_invite'; return; }
+      const bossTeam = W.KVPV_BOSS_TEAM?.status?.() ?? {};
+      const peers = W.KVPV_TEAM_COORDINATOR?.status?.()?.accounts ?? [];
+      const clone = String(bossTeam.roster?.find(id => String(id) !== String(W.__KVPV_OWN_ACTOR_ID ?? '')) ||
+        peers.find(p => p?.role === 'clone' && String(p.actor) !== String(W.__KVPV_OWN_ACTOR_ID ?? ''))?.actor ||
+        __getKVPV3()?.config?.tinhThanCloneId || '').trim();
+      if (!/^[1-9]\d{4,24}$/.test(clone) || clone === String(W.__KVPV_OWN_ACTOR_ID || '')) { T.reason = 'waiting_clone_peer'; return; }
       if (typeof rpc?.rqEtScene !== 'function') { T.reason = 'native_ma_than_entry_unavailable'; return; }
       if (now - T.lastSend < 1800) { T.blocking = true; T.reason = 'request_cooldown'; return; }
       const choice = state.selected;

@@ -70,9 +70,13 @@
   return {started:true,reason:S.reason,session:S.session};
  }
 
+ function localRole(){const explicit=String(W.KVPV_DESKTOP_CONTROL?.status?.()?.companionRole??'').toLowerCase();if(explicit==='main'||explicit==='clone')return explicit;
+  const main=String(W.KVPV_DAILY?.config?.tinhThanMainId??'').trim(),clone=String(W.KVPV_DAILY?.config?.tinhThanCloneId??'').trim();
+  return actor===main?'main':actor===clone?'clone':'';}
+
  function announce(){const power=Number(W._Ba?._qo?._Ro?.ins?.fight);if(!Number.isFinite(power)||power<=0)return;
 
-  const reason=idleReason(),p={actor,power,at:Date.now(),idle:reason==='idle',idleReason:reason,room:party()?.getHasTeams?.()===true?Number(party()?.roomId):null,
+  const reason=idleReason(),p={actor,power,at:Date.now(),role:localRole(),idle:reason==='idle',idleReason:reason,room:party()?.getHasTeams?.()===true?Number(party()?.roomId):null,
 
    quotas:defs.map(d=>[d.type,quota(d)]),session:S.session,boatSession:S.boatSession};S.peers.set(actor,p);S.channel?.postMessage(p);}
 
@@ -323,7 +327,8 @@
   const session=p.session;if(session&&(!Array.isArray(session.ids)||![2,4].includes(session.ids.length)||session.ids.length===2&&session.type!==2||new Set(session.ids).size!==session.ids.length||!session.ids.every(id=>/^\d{5,20}$/.test(String(id)))||!session.ids.includes(session.leader)||![2,6].includes(session.type)||session.map!==(session.type===2?2091:2702)||session.tier!==1||typeof session.key!=='string'||session.key.length>200||session.matching!==undefined&&typeof session.matching!=='boolean'))return;
 
   const bs=p.boatSession;if(bs&&(!Array.isArray(bs.ids)||bs.ids.length!==2||new Set(bs.ids).size!==2||!bs.ids.every(id=>/^\d{5,20}$/.test(String(id)))||!bs.ids.includes(bs.leader)||bs.type!==4||bs.map!==2641||bs.tier!==1||typeof bs.key!=='string'||bs.key.length>200))return;
-  S.peers.set(String(p.actor),{actor:String(p.actor),power:p.power,at:Date.now(),idle:p.idle===true,idleReason:String(p.idleReason||'unknown').slice(0,80),quotas:p.quotas.map(r=>[Number(r?.[0]),Number(r?.[1])]),session:session?{leader:session.leader,ids:[...session.ids],type:session.type,map:session.map,tier:session.tier,key:session.key,createdAt:Number(session.createdAt)||0,inviteStartedAt:Number(session.inviteStartedAt)||0,abortSent:session.abortSent===true,matching:session.matching===true}:null,boatSession:bs?{leader:bs.leader,ids:[...bs.ids],type:4,map:2641,tier:1,key:bs.key,createdAt:Number(bs.createdAt)||0}:null});if(S.peers.size>32)S.peers.delete(S.peers.keys().next().value);
+  const role=p.role==='main'||p.role==='clone'?p.role:'';
+  S.peers.set(String(p.actor),{actor:String(p.actor),power:p.power,at:Date.now(),role,idle:p.idle===true,idleReason:String(p.idleReason||'unknown').slice(0,80),quotas:p.quotas.map(r=>[Number(r?.[0]),Number(r?.[1])]),session:session?{leader:session.leader,ids:[...session.ids],type:session.type,map:session.map,tier:session.tier,key:session.key,createdAt:Number(session.createdAt)||0,inviteStartedAt:Number(session.inviteStartedAt)||0,abortSent:session.abortSent===true,matching:session.matching===true}:null,boatSession:bs?{leader:bs.leader,ids:[...bs.ids],type:4,map:2641,tier:1,key:bs.key,createdAt:Number(bs.createdAt)||0}:null});if(S.peers.size>32)S.peers.delete(S.peers.keys().next().value);
 
  }
 
@@ -331,7 +336,7 @@
 
  function receive(rows){if(!S.enabled||!owned()||!Array.isArray(rows)||rows.length>32)return;S.relayAt=Date.now();for(const p of rows){if(!Number.isFinite(p?.at)||Date.now()-p.at>15000||p.at>Date.now()+2000)continue;observe(p);}}
 
- W.KVPV_TEAM_COORDINATOR=Object.freeze({sync:tick,stop,receive,startExpGroup:requestExpGroup,status:()=>({enabled:S.enabled,reason:S.reason,lastError:S.error,session:S.session,dragonBoat:{reason:S.boatReason,session:S.boatSession},self:S.peers.get(actor)??null,accounts:peers().map(p=>({actor:p.actor,power:p.power,idle:p.idle,idleReason:p.idleReason})),startHandlerVerified:!!S.hook,expFailUntil:S.expFailUntil,expCooldownMs:Math.max(0,S.expFailUntil-Date.now()),allowKNB:false,scope:Date.now()-S.relayAt<15000?'local_machine_profiles':'same_origin_browser_profile'}),_handoff:()=>({actor,session:S.session,boatSession:S.boatSession,locks:[...S.locks],seenBattle:S.seenBattle,joinedRoom:S.joinedRoom,expFailUntil:S.expFailUntil})});
+ W.KVPV_TEAM_COORDINATOR=Object.freeze({sync:tick,stop,receive,startExpGroup:requestExpGroup,status:()=>({enabled:S.enabled,reason:S.reason,lastError:S.error,session:S.session,dragonBoat:{reason:S.boatReason,session:S.boatSession},self:S.peers.get(actor)??null,accounts:peers().map(p=>({actor:p.actor,power:p.power,role:p.role??'',idle:p.idle,idleReason:p.idleReason})),startHandlerVerified:!!S.hook,expFailUntil:S.expFailUntil,expCooldownMs:Math.max(0,S.expFailUntil-Date.now()),allowKNB:false,scope:Date.now()-S.relayAt<15000?'local_machine_profiles':'same_origin_browser_profile'}),_handoff:()=>({actor,session:S.session,boatSession:S.boatSession,locks:[...S.locks],seenBattle:S.seenBattle,joinedRoom:S.joinedRoom,expFailUntil:S.expFailUntil})});
 
  S.timer=(W.KVPV_V1?.timers?.setInterval??W.setInterval)(tick,1000);tick();
 

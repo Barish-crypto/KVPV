@@ -671,7 +671,7 @@
 
   start();
 
-  console.info(TAG,'Active: adaptive retreat diagnostics + 30s tower clock + Boss-only fast scan.');
+  console.info(TAG,'Active: 30s tower clock + Boss-only fast scan.');
 
 })();
 

@@ -2,6 +2,7 @@
  * Đội boss riêng Ma Thần và Tinh Thần. KVPV_BOSS_TEAM.
  * Model và rpc thuộc the_secret_of_the_stars. Clone chỉ nhường việc đang làm khi lời mời trưởng nhóm đã kiểm.
  * Chấm đỏ 682 chọn tầng Ma Thần cao nhất bằng thể lực miễn phí, rồi module này tạo phòng map 2711 và mời clone. Clone tự nhận lời mời đã xác minh.
+ * Main/clone được xác định từ companionRole do coordinator phát thanh; không cần ID cố định.
  * Không dùng KNB và không dùng vật phẩm hồi thể lực.
  */
 import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_ENTRY_POLICY as __getKVPV2,getKVPV_EVENT_PRIORITY as __getKVPV3,getKVPV_GUILD_BOSS as __getKVPV4,getKVPV_HITRUN1 as __getKVPV5,getKVPV_MODE as __getKVPV6,getKVPV_TEAM_COORDINATOR as __getKVPV7,getKVPV_V1 as __getKVPV8} from '../api.mjs';
@@ -87,6 +88,30 @@ export function initialize(){
 
  const rows=__captureESMFunction((__esmLocal7=(()=>Array.isArray(model()?.teamPlayerData)?model().teamPlayerData.filter(__captureESMFunction((__esmLocal8=(row=>/^[1-9]\d{4,24}$/.test(String(row?.[0]??'')))),"")):[])),"rows");
 
+ function localRole(){const explicit=String(W.KVPV_DESKTOP_CONTROL?.status?.()?.companionRole??'').toLowerCase();if(explicit==='main'||explicit==='clone')return explicit;
+  const main=String(__getKVPV1()?.config?.tinhThanMainId??'').trim(),clone=String(__getKVPV1()?.config?.tinhThanCloneId??'').trim();
+  return actor===main?'main':actor===clone?'clone':'';}
+
+ function resolveBossPair(peers,incoming){
+  const accounts=(Array.isArray(peers)?peers:[]).map(p=>({actor:String(p?.actor??''),role:p?.role==='main'||p?.role==='clone'?p.role:'',power:Number(p?.power)||0})).filter(p=>/^[1-9]\d{4,24}$/.test(p.actor));
+  const others=accounts.filter(p=>p.actor!==actor),ids=accounts.map(p=>p.actor);
+  const confMain=String(__getKVPV1()?.config?.tinhThanMainId??'').trim(),confClone=String(__getKVPV1()?.config?.tinhThanCloneId??'').trim();
+  const peerMain=accounts.find(p=>p.role==='main'&&p.actor!==actor)?.actor??'';
+  const peerClone=accounts.find(p=>p.role==='clone'&&p.actor!==actor)?.actor??'';
+  const role=localRole();
+  if(role==='main')return {leader:actor,clone:peerClone||(confClone&&confClone!==actor?confClone:others.length===1?others[0].actor:'')};
+  if(role==='clone')return {leader:peerMain||(confMain&&confMain!==actor?confMain:incoming?String(incoming[0]??''):''),clone:actor};
+  if(confMain===actor)return {leader:actor,clone:confClone&&confClone!==actor?confClone:others.length===1?others[0].actor:''};
+  if(confClone===actor)return {leader:confMain&&confMain!==actor?confMain:incoming?String(incoming[0]??''):'',clone:actor};
+  if(peerClone||peerMain){if(peerClone===actor)return {leader:peerMain,clone:actor};if(peerMain===actor)return {leader:actor,clone:peerClone};}
+  if(accounts.length===2&&ids.includes(actor)){
+   const sorted=[...accounts].sort((a,b)=>b.power-a.power||a.actor.localeCompare(b.actor));
+   const leader=sorted[0]?.actor??actor,other=sorted.find(p=>p.actor!==leader)?.actor??'';
+   return actor===leader?{leader,clone:other}:{leader,clone:actor};
+  }
+  return {leader:'',clone:''};
+ }
+
  function call(key,method,...args){if(S.locks.has(key)||typeof rpc()?.[method]!=='function')return false;S.locks.add(key);rpc()[method](...args);return true;}
 __esmLocal9=call;
 
@@ -127,15 +152,19 @@ __esmLocal13=restore;
 
   if(!S.enabled||!owned())return;if(__getKVPV4()?.active?.()){S.reason='guild_boss_priority';return;}restore();const peers=__getKVPV7()?.status?.()?.accounts??[];
 
-  const clone=String(__getKVPV1()?.config?.tinhThanCloneId||'').trim(),main=String(__getKVPV1()?.config?.tinhThanMainId||W.__KVPV_OWN_ACTOR_ID||'').trim();
-  const peerIds=peers.map(__captureESMFunction((__esmLocal15=(p=>String(p.actor))),"")),configuredPair=/^[1-9]\d{4,24}$/.test(clone)&&clone!==actor&&peers.length===2&&peerIds.includes(actor)&&peerIds.includes(clone),configuredLeader=/^[1-9]\d{4,24}$/.test(main)&&/^[1-9]\d{4,24}$/.test(clone)&&main!==clone&&actor===main;
-  let incoming=null;
+  const peerIds=peers.map(__captureESMFunction((__esmLocal15=(p=>String(p.actor))),""));
+  let rawInvite=null;
   for(const feature of [657,307])for(const row of model()?.getInvitedList?.(feature)??[]){
-   const map=Number(row?.[2]),inviter=String(row?.[0]??'');
-   const trustedInviter=peerIds.includes(inviter)||(actor===clone&&inviter===main);
-   if(inviter!==actor&&trustedInviter&&((feature===657&&map===2711)||(feature===307&&map===2371))){incoming=row;break;}
+   const map=Number(row?.[2]);
+   if(String(row?.[0]??'')!==actor&&((feature===657&&map===2711)||(feature===307&&map===2371))){rawInvite=row;break;}
   }
-  if(configuredLeader||configuredPair){S.leader=actor;S.roster=[actor,clone];}
+  const pair=resolveBossPair(peers,rawInvite),clone=pair.clone,main=pair.leader;
+  const confMain=String(__getKVPV1()?.config?.tinhThanMainId??'').trim();
+  const incoming=rawInvite&&(peerIds.includes(String(rawInvite[0]))||String(rawInvite[0])===main||String(rawInvite[0])===confMain)?rawInvite:null;
+  const verifiedClone=/^[1-9]\d{4,24}$/.test(clone)&&clone!==actor&&peerIds.includes(clone);
+  const verifiedLeader=/^[1-9]\d{4,24}$/.test(main)&&main!==clone&&actor===main&&verifiedClone;
+  const verifiedPair=verifiedClone&&(localRole()==='main'||peerIds.includes(actor));
+  if(verifiedLeader||verifiedPair){S.leader=actor;S.roster=[actor,clone];}
   else if(incoming){S.leader=String(incoming[0]);S.roster=[S.leader,actor];}
   else if(peers.length===4){if(!S.leader){S.leader=peerIds[0];S.roster=peerIds;}}
   else {S.leader=null;S.roster=[];S.reason='waiting_verified_main_clone_invitation';return;}
@@ -244,7 +273,7 @@ __esmLocal14=tick;
 __esmLocal21=stop;
 
 
- W.KVPV_BOSS_TEAM=Object.freeze({sync:tick,stop,ownsBossTeams:__captureESMFunction((__esmLocal22=(()=>S.enabled)),"ownsBossTeams"),priority:__captureESMFunction((__esmLocal23=(()=>S.enabled&&(!!S.pending||__getKVPV4()?.priority?.()===true))),"priority"),status:__captureESMFunction((__esmLocal24=(()=>({enabled:S.enabled,leader:S.leader,roster:S.roster,pending:S.pending,createAttempts:S.createAttempts,reason:S.reason,lastError:S.error,allowKNB:false}))),"status"),
+ W.KVPV_BOSS_TEAM=Object.freeze({sync:tick,stop,ownsBossTeams:__captureESMFunction((__esmLocal22=(()=>S.enabled)),"ownsBossTeams"),priority:__captureESMFunction((__esmLocal23=(()=>S.enabled&&(!!S.pending||__getKVPV4()?.priority?.()===true))),"priority"),status:__captureESMFunction((__esmLocal24=(()=>({enabled:S.enabled,role:localRole(),leader:S.leader,roster:S.roster,pending:S.pending,createAttempts:S.createAttempts,reason:S.reason,lastError:S.error,allowKNB:false}))),"status"),
 
   _handoff:__captureESMFunction((__esmLocal25=(()=>({actor,locks:[...S.locks],pending:S.pending,leader:S.leader,roster:S.roster,saved:S.saved,inviteAt:S.inviteAt}))),"_handoff")});
 
