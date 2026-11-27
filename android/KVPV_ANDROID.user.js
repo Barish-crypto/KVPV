@@ -139,7 +139,9 @@
  if(p.isDead===true)return {ready:false,actor,reason:'waiting_revive'};
  const types=W._d?._Yct,world=W._C?._Ba?.instance,role=world?.getRole?.(Number(actor))||world?.getRole?.(actor);
  if(!types?._Eet||!types?._Het||!types?._zet||!role?.getComponent?.(types._Eet)||!role.getComponent(types._Het)||!role.getComponent(types._zet))return {ready:false,actor,reason:'waiting_components'};
- return {ready:true,actor,hasRuntime:!!W.KVPV_V1,loaded:W.__KVPV_LIVE_BUILD||null,runtimeModules:Array.isArray(W.__KVPV_RUNTIME_MODULE_SET)?W.__KVPV_RUNTIME_MODULE_SET:null};
+ const ctl=W.KVPV_DESKTOP_CONTROL?.status?.()||{};
+ return {ready:true,actor,hasRuntime:!!W.KVPV_V1,loaded:W.__KVPV_LIVE_BUILD||null,runtimeModules:Array.isArray(W.__KVPV_RUNTIME_MODULE_SET)?W.__KVPV_RUNTIME_MODULE_SET:null,
+   controlReason:String(ctl.reason||''),rejectedProfile:String(ctl.rejectedProfile||'')};
 })();
 
       if(!ready.ready){status.reason=ready.reason||'waiting_game';publish();return;}

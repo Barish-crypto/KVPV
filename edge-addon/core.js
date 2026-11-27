@@ -18,7 +18,9 @@ const probe=`(() => {
  if(p.isDead===true)return {ready:false,actor,reason:'waiting_revive'};
  const types=W._d?._Yct,world=W._C?._Ba?.instance,role=world?.getRole?.(Number(actor))||world?.getRole?.(actor);
  if(!types?._Eet||!types?._Het||!types?._zet||!role?.getComponent?.(types._Eet)||!role.getComponent(types._Het)||!role.getComponent(types._zet))return {ready:false,actor,reason:'waiting_components'};
- return {ready:true,actor,hasRuntime:!!W.KVPV_V1,loaded:W.__KVPV_LIVE_BUILD||null,runtimeModules:Array.isArray(W.__KVPV_RUNTIME_MODULE_SET)?W.__KVPV_RUNTIME_MODULE_SET:null};
+ const ctl=W.KVPV_DESKTOP_CONTROL?.status?.()||{};
+ return {ready:true,actor,hasRuntime:!!W.KVPV_V1,loaded:W.__KVPV_LIVE_BUILD||null,runtimeModules:Array.isArray(W.__KVPV_RUNTIME_MODULE_SET)?W.__KVPV_RUNTIME_MODULE_SET:null,
+   controlReason:String(ctl.reason||''),rejectedProfile:String(ctl.rejectedProfile||'')};
 })()`;
 
 function injection(full,build){return `(() => { const before=${probe};if(!before.ready)return before;\n${full}\nif(!window.KVPV_V1)throw Error('FULL did not install');window.__KVPV_LIVE_BUILD=${JSON.stringify(build)};return {ready:true,loaded:window.__KVPV_LIVE_BUILD};})()\n//# sourceURL=KVPV_LIVE_FULL.js`;}
@@ -33,6 +35,10 @@ class GameBridge{
     // stringifying that profile once per pump was needless host work. Topology
     // is cached for TOPOLOGY_TTL_MS so the pump does not re-enumerate targets.
     this.contextInjections=new Map();this.topology=null;this.wakeAt=new Map();
+    // A tab whose frozen __KVPV_OWN_ACTOR_ID belongs to another actor can never
+    // accept a profile or a new bundle. Reload it once instead of leaving the
+    // main account permanently idle while the clone tab keeps working.
+    this.accountReloads=new Map();
     this.lastControls=null;this.controlsStamp='[]';
 
     cdp.on('event',m=>{
@@ -80,6 +86,15 @@ class GameBridge{
 
   },context.sessionId);if(result.exceptionDetails)throw Error(result.exceptionDetails.exception?.description||result.exceptionDetails.text);return result.result?.value;}
 
+  async reloadForActor(context,key,state){
+    const now=Date.now();
+    if(now-Number(this.accountReloads.get(key)||0)<60000)return;
+    this.accountReloads.set(key,now);
+    this.log('RELOAD actor '+String(state?.actor||'')+' '+(String(state?.rejectedProfile||'')||String(state?.reason||'')));
+    try{await this.cdp.send('Page.reload',{ignoreCache:false},context.sessionId);}
+    catch(error){this.log('RELOAD ERROR: '+String(error?.message||error));}
+  }
+
   async scanContext(context,key,payload,desktopControls,stamp=''){
 
     try{
@@ -88,6 +103,12 @@ class GameBridge{
       if(this.contexts.get(key)!==context)return;
       if(state?.actor)this.contextActors.set(key,{actor:String(state.actor),at:Date.now()});
       else this.contextActors.delete(key);
+      // A stale actor lock or an old runtime that still rejects scopeLock can
+      // never be repaired by re-sending the profile. One bounded reload lets
+      // the page re-lock its identity and take the updated bundle.
+      if(state?.reason==='account_changed_open_new_tab'||/^unknown_key:/.test(String(state?.rejectedProfile||''))){
+        await this.reloadForActor(context,key,state);return;
+      }
       if(!state?.ready)return;
       const runtime=payload?.byActor?.get(String(state.actor))||payload;
 

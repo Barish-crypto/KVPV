@@ -75,6 +75,44 @@ async function assertTargetDiscoveryFailureIsIgnored(GameBridge) {
   assert.match(logMessages[0] || '', /TARGETS ERROR:/);
 }
 
+async function assertStaleActorReloads(GameBridge) {
+  const sent = [], logs = [];
+  const cdp = {
+    on() {},
+    async send(method) { sent.push(method); return {}; }
+  };
+  const bridge = new GameBridge(cdp, message => logs.push(message));
+  const context = { id: 1, sessionId: 'game-session' };
+  const key = 'game-session/1';
+  bridge.contexts.set(key, context);
+  bridge.evaluate = async () => ({ ready: false, actor: '10228867268946', reason: 'account_changed_open_new_tab' });
+
+  await bridge.scanContext(context, key, {}, []);
+  assert.equal(sent.filter(method => method === 'Page.reload').length, 1);
+  await bridge.scanContext(context, key, {}, []);
+  assert.equal(sent.filter(method => method === 'Page.reload').length, 1,
+    'a stale actor must be reloaded once, not once per pump');
+  assert.match(logs.join('\n'), /RELOAD actor 10228867268946 account_changed_open_new_tab/);
+
+  bridge.accountReloads.clear();
+  sent.length = 0;
+  bridge.evaluate = async () => ({ ready: true, actor: '10228867268946', rejectedProfile: 'unknown_key:scopeLock', loaded: 'old-build', hasRuntime: true });
+  await bridge.scanContext(context, key, {}, []);
+  assert.equal(sent.filter(method => method === 'Page.reload').length, 1,
+    'an old runtime that rejects scopeLock must be replaced, not fed the same profile again');
+}
+
+test('a stale actor lock reloads its tab instead of leaving the main account idle', async t => {
+  await t.test('Edge extension core', async () => {
+    const sandbox = { self: {}, URL };
+    runInNewContext(source, sandbox);
+    await assertStaleActorReloads(sandbox.self.KVPV_EDGE_CORE.GameBridge);
+  });
+  await t.test('live watcher core', async () => {
+    await assertStaleActorReloads(LiveGameBridge);
+  });
+});
+
 test('sync treats target-discovery failures as an empty, non-fatal state', async t => {
   await t.test('Edge extension core', async () => {
     const sandbox = { self: {}, URL };
