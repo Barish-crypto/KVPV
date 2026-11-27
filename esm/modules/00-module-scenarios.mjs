@@ -99,7 +99,7 @@ const SCENARIOS={
       "file": "20-daily-trial.js",
       "global": "KVPV_DAILY_TRIAL",
       "kind": "stage",
-      "autoHold": false,
+      "autoHold": true,
       "states": [
         "idle",
         "active",

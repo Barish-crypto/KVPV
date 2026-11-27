@@ -184,6 +184,10 @@ __esmLocal10=expedition;
 __esmLocal6=status;
 
 
+  // One accepted native generation per Thiên Quan boss. The stage config can
+  // advertise the first boss occ for the whole wave, so a promoted second boss
+  // with a different occ must still be accepted after the stage map is proven.
+  let tqAcceptedTarget={id:'',occ:0,at:0};
   function eligible(target){if(!target||target.isValid===false)return false;
     const targetType=Number(target.property?.get?.('type'));
     const scope=status();
@@ -212,8 +216,23 @@ __esmLocal6=status;
     const lv=W._Ba?._Co?._Mo?.ins?.curLv,cfg=W._ft?._h$?.ins?.getCfgByLv?.(lv);
 
     const expected=Number(cfg&&W._ft?._h$?.ins?.occ?.(cfg,lv));
+    const occ=Number(target.property?.get?.('occ'));
+    const id=String(target.property?.get?.('id')??target.id??'');
 
-    return expected>0&&Number(target.property?.get?.('occ'))===expected;
+    if(expected>0&&occ===expected){tqAcceptedTarget={id,occ,at:Date.now()};return true;}
+    if(s.kind===STAGE_KIND&&s.inside===true&&id){
+      // The same promoted boss stays eligible on every later scan; otherwise
+      // the handoff path rejects its own reselected target and never re-arms.
+      if(String(tqAcceptedTarget.id)===id&&Number(tqAcceptedTarget.occ)===occ)return true;
+      // A Thiên Quan wave can hand off to a second boss whose native occ is not
+      // the one the stage config advertised for the first boss. Accept one new
+      // native generation only after the stage map/mission is confirmed.
+      if(String(tqAcceptedTarget.id)!==id&&
+         (s.type===35||s.mission===true||s.observedStageMap===true)){
+        tqAcceptedTarget={id,occ,at:Date.now()};return true;
+      }
+    }
+    return false;
 
   }
 __esmLocal7=eligible;

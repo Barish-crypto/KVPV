@@ -169,6 +169,31 @@ test('Linh Lung reacquires a new boss wave inside the same floor', () => {
   assert.deepEqual(harness.report().errors, []);
 });
 
+test('Thien Quan keeps casting after a second boss generation in the same wave', () => {
+  const harness = makeHarness({ scenario: 'THIEN_QUAN' });
+  harness.boot();
+  harness.driveFarRing();
+  harness.advance(100, 30);
+  const before = harness.report().casts.length;
+  const selectsBefore = harness.report().selects.length;
+  assert.ok(before > 0, 'the first boss must be casting before the handoff');
+
+  // A promoted boss can expose an occ that differs from the wave config's
+  // first boss. The native stage proof must keep it eligible and casting.
+  harness.setBossGeneration('99123456789012', 228482);
+  harness.advance(100, 40);
+  const after = harness.report();
+  assert.ok(after.casts.length > before + 5, 'casts must resume on the second boss');
+  assert.equal(after.selects.length, selectsBefore + 1, 'only one bounded native reselect');
+  assert.equal(harness.sandbox.KVPV_FAR_SCOPE.eligible(harness.sandbox.__KVPV_HARNESS_COMBAT.target), true,
+    'the promoted boss stays eligible on later scans');
+
+  harness.advance(100, 20);
+  const stable = harness.report();
+  assert.ok(stable.casts.length > after.casts.length, 'no freeze after the handoff settles');
+  assert.deepEqual(stable.errors, []);
+});
+
 test('far-ring target generation keys include the native boss identity', () => {
   const modes = read('esm/modules/09-modes.mjs');
   assert.ok(modes.includes("target?.property?.get?.('occ')??''"),
