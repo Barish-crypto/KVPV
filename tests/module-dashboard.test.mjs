@@ -143,6 +143,74 @@ test('standalone dashboard serves its own UI and module API over localhost', asy
   }
 });
 
+test('dashboard switches stay clickable after a toggle', async () => {
+  const dir = fixture();
+  const catalog = moduleCatalog(root);
+  const inline = read('dashboard/server.cjs').match(/<script>([\s\S]*?)<\/script>/)?.[1];
+  assert.ok(inline, 'dashboard script must be embedded in server.cjs');
+  function fakeNode(tag) {
+    return {
+      tag, children: [], parent: null, style: {}, value: '', textContent: '',
+      className: '', type: '', disabled: false,
+      append(...nodes) {
+        nodes.forEach(node => { node.parent = this; this.children.push(node); });
+      },
+      replaceChildren(...nodes) {
+        this.children = [];
+        this.append(...nodes);
+      },
+      setAttribute(name, value) { this[name] = value; },
+      querySelectorAll(selector) {
+        const found = [];
+        const visit = node => {
+          if (selector === 'button.sw' && node.className === 'sw') found.push(node);
+          node.children.forEach(visit);
+        };
+        visit(this);
+        return found;
+      }
+    };
+  }
+  try {
+    let state = dashboardState(dir, catalog);
+    const dom = Object.fromEntries(['actor', 'cat', 'q', 'f', 'sum', 'err', 'list', 'conn', 'on', 'off']
+      .map(id => [id, fakeNode(id)]));
+    dom.cat.value = 'all';
+    dom.f.value = 'all';
+    const doc = { getElementById: id => dom[id], createElement: tag => fakeNode(tag) };
+    const respond = next => ({ ok: true, json: async () => ({ ok: true, state: next }) });
+    const fakeFetch = async (url, options = {}) => {
+      if (url === '/api/state') return respond(state);
+      if (url === '/api/toggle') {
+        const body = JSON.parse(options.body);
+        state = applyModuleToggle(dir, actor, body.file, body.enabled, catalog);
+        return respond(state);
+      }
+      throw Error('unexpected request: ' + url);
+    };
+    const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+
+    new Function('document', 'fetch', 'window', inline)(doc, fakeFetch, { confirm: () => true });
+    await settle();
+
+    assert.equal(dom.list.children.length, 6);
+    const switches = () => dom.list.querySelectorAll('button.sw');
+    assert.ok(switches().length > 0);
+    assert.ok(switches().every(button => button.disabled === false), 'initial switches are clickable');
+
+    const first = switches()[0];
+    const file = first.parent.children[0].children[0].textContent;
+    const before = state.actors[0].modules[file];
+    first.onclick();
+    await settle();
+
+    assert.notEqual(state.actors[0].modules[file], before);
+    assert.ok(switches().every(button => button.disabled === false), 'switches stay clickable after one toggle');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('dashboard UI lives outside the extension', () => {
   const serverSource = read('dashboard/server.cjs');
   assert.match(serverSource, /id="actor"/);
