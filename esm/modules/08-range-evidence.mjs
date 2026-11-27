@@ -2247,7 +2247,7 @@ __esmLocal182=outside;
 
   function combatOwner(){
 
-    return tqDistanceOnly()?{running:true,phase:'FIGHT',owner:'TQ_DISTANCE_ONLY',leavePct:0}:
+    return tqDistanceOnly()?{running:true,phase:'FIGHT',owner:'TQ_DISTANCE_ONLY'}:
       __getKVPV5()?.status?.(false);
 
   }

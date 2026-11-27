@@ -2,7 +2,7 @@
  * Cửa điều khiển Linh Lung Tháp. KVPV_LINHLUNG_TH.
  * start(options) bắt buộc có KVPV_LINHLUNG922, gọi armTianQuan() rồi tower.start(options). Thiếu bộ vượt thì ném "Thiếu bộ vượt Linh Lung Tháp".
  * stop() tắt cờ, dừng KVPV_LINHLUNG922 và syncMap.
- * status báo scope, tower, TH300, và hồi máu leave 35% / return 100% / kết boss khi máu boss còn 2%.
+ * status báo scope, tower và TH300. Không có chế độ chờ hồi máu.
  * Khối thứ hai, nếu TH300 đã có, bật tuyệt học, animation giữ mặc định 1, scan 1, interleaved 310.
  * Hai chỗ khác có thể gọi start khi daily đang rảnh trên map thường: 29-quest-goals.js khi nhiệm vụ chính là tầng Linh Lung, và 33-progress-planner.js khi thiếu nguyên liệu Pháp Bảo.
  */
@@ -85,7 +85,7 @@ __esmLocal3=__captureESMMethod(this,"stop","init");
 __esmLocal4=__captureESMMethod(this,"status","init");
 return {enabled,manualStopped,focusPaused,focusOff:focusOff(),scope:__getKVPV0()?.status?.(),tower:__getKVPV1()?.status?.(false),
       burst30s:W.KVPV_COMBO_POLICY?.status?.()?.burst30s??null,autoArmed:lastAutoAt>0,autoArmBlocked:lastAutoBlocked,
-      combat:__getKVPV4()?.status?.(false),recovery:{enabled:true,leavePct:35,returnPct:100,finishBossHpPct:2}};}
+      combat:__getKVPV4()?.status?.(false)};}
 
   });
   if(focusOff()){focusPaused=enabled;enabled=false;}

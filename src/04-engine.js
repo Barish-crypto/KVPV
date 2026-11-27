@@ -26025,15 +26025,13 @@ start();console.log('[V8.6.21] Duc Hon executor ready; Tien The is owned by red-
 
     hitMemoryMs:12000,minHitDetectPct:2,damageBufferPct:6,
 
-    maxAdaptiveResumePct:100,resumeFightPct:100,returnPct:100,
-
-    healRiseToFightPct:5,healConfirmMs:350,
+    maxAdaptiveResumePct:100,
 
     boss9022MinPeriodMs:2200,boss9022MaxPeriodMs:6500,
 
     boss9022LeadMs:850,boss9022AfterMs:400,boss9022RiskBufferPct:8,
 
-    minRetreatMs:1200,minOrbitLaps:0,leavePct:35,bossSurvival:true
+    minOrbitLaps:0,bossSurvival:true
 
   });
 
@@ -26111,79 +26109,15 @@ start();console.log('[V8.6.21] Duc Hon executor ready; Tien The is owned by red-
 
     }
 
-    function riskHp(at){
-
-      const hit=strongest(at);
-
-      return c.bossSurvival===false ? c.resumeFightPct :
-
-        Math.max(c.resumeFightPct,Math.min(c.maxAdaptiveResumePct,hit+c.damageBufferPct));
-
-    }
-
-    function fight({at,hpPct}){
+    function fight({at}){
 
       const eta=next9022(at),strong=strongest(at);
 
-      const predicted=eta!==null&&eta<=c.boss9022LeadMs&&
-
-        strong>=c.minHitDetectPct&&
-
-        hpPct<=Math.max(c.leavePct,Math.min(c.maxAdaptiveResumePct,strong+c.boss9022RiskBufferPct));
-
-      return {retreat:hpPct<=c.leavePct,predicted:false,forecastRisk:predicted,eta,strong};
+      return {retreat:false,predicted:false,forecastRisk:false,eta,strong};
 
     }
 
-    function retreat({at,hpPct,minObservedPct,retreatAt,orbitLaps}){
-
-      const healed=Math.max(0,hpPct-minObservedPct);
-
-      const required=riskHp(at);
-
-      const healReady=healed>=c.healRiseToFightPct&&hpPct>=required;
-
-      const fullReady=hpPct>=Math.max(c.returnPct,required);
-
-      const eta=next9022(at);
-
-      const strikeSoon=eta!==null&&eta<=c.boss9022LeadMs;
-
-      const justHit=last9022!==null&&at-last9022>=0&&at-last9022<=c.boss9022AfterMs;
-
-      const eligible=hpPct>=100&&at-retreatAt>=c.minRetreatMs&&orbitLaps>=c.minOrbitLaps&&
-
-        (healReady||fullReady)&&!strikeSoon&&!justHit;
-
-      if(!eligible){gateAt=null;return {resume:false,healed,required,eta};}
-
-      if(gateAt===null)gateAt=at;
-
-      return {resume:at-gateAt>=c.healConfirmMs,healed,required,eta};
-
-    }
-
-    return Object.freeze({observeHp,observe9022,next9022,strongest,riskHp,fight,retreat,
-
-      // V12.2: update only the recovery confirmation gate on the live tracker.
-
-      // HP safety thresholds and boss forecast guards remain unchanged.
-
-      setHealConfirmMs(value){
-
-        const ms=Math.round(Number(value));
-
-        if(!Number.isFinite(ms)||ms<250||ms>800)return false;
-
-        if(ms!==c.healConfirmMs){c.healConfirmMs=ms;gateAt=null;}
-
-        return true;
-
-      },
-
-      getHealConfirmMs(){return c.healConfirmMs;},
-
-      resetGate(){gateAt=null;},
+    return Object.freeze({observeHp,observe9022,next9022,strongest,fight,
 
       status(at){return {strongestHitPct:strongest(at),eta9022:next9022(at),
 
@@ -26236,26 +26170,6 @@ const C = {
 
   logRoutineInfo: false, // diagnostics kept in history; avoid console flood
 
-  leavePct: 35,
-
-
-
-  
-
-  returnPct: 100,
-
-
-
-  
-
-  resumeFightPct: 100,
-
-
-
-  
-
-  healRiseToFightPct: 5,
-
 
 
   
@@ -26273,10 +26187,6 @@ const C = {
 
 
   
-
-  minRetreatMs: 1200,
-
-  noHealMs: 14500,
 
   maxRetreatMs: Infinity,
 
@@ -26350,12 +26260,6 @@ const C = {
 
   
 
-  healConfirmMs: 350,
-
-
-
-  
-
   boss9022MinPeriodMs:2200,
 
   boss9022MaxPeriodMs:6500,
@@ -26372,21 +26276,13 @@ const C = {
 
 
 
-  // Keep the requested cycle fixed even when older adaptive code proposes changes.
-
-  for(const [key,value] of Object.entries({leavePct:35,returnPct:100,resumeFightPct:100}))
-
-    Object.defineProperty(C,key,{value,writable:false,configurable:false,enumerable:true});
-
 
 
   const S={running:false,phase:'OFF',reason:'OFF',timer:null,me:null,boss:null,
 
     mover:null,combat:null,bossId:'',scene:'', startedAt:0,retreatAt:0,
 
-    startBossPos:null,startBossHP:null,healBasePct:null,bestHealPct:null,
-
-    minObservedPct:null,healObserved:false,damage9022:0,
+    startBossPos:null,startBossHP:null,damage9022:0,
 
     lastHpPct:null,hpMax:null,orbitRadius:null,waypoint:null,
 
@@ -26404,99 +26300,7 @@ const C = {
 
   };
 
-/* ==== V12.7.1: STRICT LOW-HP HEAL HOLD (inside native HitRun owner) ====
- * Health is authoritative client-observed [current,max]; no RPC or new timer.
- * Do not allow the 3.5s dodge to re-engage while HP has not recovered.
- */
 
-const V1271HEALCFG={enabled:true,resumePct:100,stalledWarnEveryMs:30000};
-
-function v1271Floor(){
-
-  const scope=W.KVPV_FAR_SCOPE?.status?.();
-  // TQ only: report effective 45%-HP gate; other maps retain 100%.
-  return scope?.kind==='THIEN_QUAN'&&scope.inside===true?45:100;
-
-}
-
-function v1271PrepareRecovery(hpPct){
-
-  // Full-health recovery cannot be disabled by a legacy toggle.
-
-  const sufficient=Number.isFinite(hpPct)&&hpPct>=v1271Floor();
-
-  // A momentary spike above the threshold is not enough; re-confirm stable HP.
-
-  if(!sufficient||S._v1271HpReady!==true)S._bossSurvival?.resetGate?.();
-
-  S._v1271HpReady=sufficient;
-
-}
-
-
-
-function v1271ReturnAllowed(hpPct,decision){
-
-  if(!decision?.resume)return false;
-
-  return Number.isFinite(hpPct)&&hpPct>=100&&S._v1271HpReady===true;
-
-}
-
-
-
-function v1271NoHealHold(t,spent){
-
-  if(spent<=C.noHealMs||S.healObserved)return false;
-
-  if(!S._v1271NoHealWarnAt||t-S._v1271NoHealWarnAt>=V1271HEALCFG.stalledWarnEveryMs){
-
-    S._v1271NoHealWarnAt=t;
-
-    note('warn','V12.7.1: HP not healing; HOLD RETREAT, do NOT resume attack. Check healing source.');
-
-  }
-
-  return true;
-
-}
-
-W.KVPV_V127_HEAL=Object.freeze({version:'12.7.1',config:V1271HEALCFG,
-
-  enable(v=true){if(!v)return false;V1271HEALCFG.enabled=true;
-
-    S._bossSurvival?.resetGate?.();S._v1271HpReady=false;return this.status(false);},
-
-  setResumePct(v){const n=Number(v);
-
-    if(n!==100)return false;
-
-    V1271HEALCFG.resumePct=n;
-
-    S._bossSurvival?.resetGate?.();S._v1271HpReady=false;return this.status(false);},
-
-  status(print=false){const h=S.lastHpPct,goal=v1271Floor();
-
-    const out={version:'12.7.1',enabled:V1271HEALCFG.enabled,
-
-      phase:S.phase,hpPct:h==null?null:+h.toFixed(2),leavePct:C.leavePct,
-
-      resumeHpPct:goal,waitingForHeal:S.phase==='RETREAT'&&S.running,
-
-      missingHpPct:h==null?null:+Math.max(0,goal-h).toFixed(2),
-
-      noHealWarning:!!S._v1271NoHealWarnAt,
-
-      healObserved:!!S.healObserved,running:S.running,
-
-      note:goal===45?'Thiên Quan: release after HP recovers at least 5 percentage points, is at least 45%, and outside native Boss range; TH300 then positions to 310. Other maps retain 100%.':
-        'HP <=35%: orbit outside Boss client range; resume only at 100% HP after stable confirmation.'};
-
-    if(print)console.table([out]);return out;}
-
-});
-
-/* ==== END V12.7.1 HEAL HOLD ==== */
 
 
 
@@ -27143,18 +26947,6 @@ function enterRetreat(c,h,t){
 
   S.retreatAt=t;
 
-  S.healBasePct=h.pct;
-
-  S.bestHealPct=h.pct;
-
-  S.minObservedPct=h.pct;
-
-  S.healObserved=false;
-
-  S._v1271HpReady=false;
-
-  S._v1271NoHealWarnAt=0;
-
   S.damage9022=0;
 
 
@@ -27207,7 +26999,6 @@ function enterRetreat(c,h,t){
 
   S.waypointCount=0;
 
-  S._bossSurvival?.resetGate?.();
 
 
 
@@ -27245,12 +27036,6 @@ function enterRetreat(c,h,t){
 
 
 
-  try{W.KVPV_V122_RETURN?._enter?.({at:t,bossId:S.bossId,
-
-    bossTypeId:prop(c.boss,'occ'),bossName:prop(c.boss,'name'),hpPct:h.pct});}
-
-  catch(e){v122Log('advisor-error',{message:String(e)});V122S.errors++;}
-
   newWaypoint(b,p,t);
 
   sendMove(t);
@@ -27264,10 +27049,6 @@ function enterRetreat(c,h,t){
   function leaveRetreat(reason){
 
     if(S.phase!=='RETREAT')return;
-
-    try{W.KVPV_V122_RETURN?._exit?.({at:clock(),hpPct:S.lastHpPct,reason});}
-
-    catch(e){v122Log('advisor-error',{message:String(e)});V122S.errors++;}
 
     S.phase='FIGHT';
 
@@ -28515,9 +28296,7 @@ function createKite115(){
 
   function minStartHp(){
 
-    return Math.max(Number(KITE115CFG.minHpPct)||50,
-
-      Number(C.leavePct)+10,Number(C.resumeFightPct||40)+5);
+    return Number(KITE115CFG.minHpPct)||50;
 
   }
 
@@ -28525,9 +28304,7 @@ function createKite115(){
 
   function minContinueHp(){
 
-    return Math.max(Number(C.leavePct)+5,
-
-      Math.min(minStartHp()-3,Number(KITE115CFG.continueHpPct)||40));
+    return Math.min(minStartHp()-3,Number(KITE115CFG.continueHpPct)||40);
 
   }
 
@@ -28818,8 +28595,6 @@ function createKite115(){
     }
 
     if(!KITE115CFG.enabled){end('disabled',t);return;}
-
-    if(h.pct<=C.leavePct){end('low HP -> RETREAT',t);enterRetreat(c,h,t);return;}
 
     if(h.pct<minContinueHp()){end('HP under kite continue threshold ('+minContinueHp()+'%)',t);return;}
 
@@ -29695,262 +29470,7 @@ W.KVPV_TQ119=Object.freeze({version:'11.9.0',config:TQ119CFG,
 
 
 
-/* ==== V12.2 ADAPTIVE RETURN: PASSIVE PER-BOSS RETREAT LEARNING ====
- * Uses HitRun's existing retreat enter/exit events. No timer, network calls,
- * forced attack or HP-threshold relaxation. Auto-tune defaults OFF.
- * Optional tuning modifies ONLY the confirmation delay of the existing
- * BossSurvival recovery tracker and only when a NEW retreat begins.
- */
 
-const V122CFG={enabled:true,autoTune:false,minReturns:8,
-
-  baselineConfirmMs:C.healConfirmMs,minConfirmMs:250,maxConfirmMs:650,
-
-  quickRelapseMs:9000,maxBossProfiles:30,maxCyclesPerBoss:32};
-
-const V122S={profiles:new Map(),active:null,currentKey:'',lastApply:null,
-
-  recommendations:0,applied:0,aborted:0,errors:0,history:[]};
-
-function v122Finite(v){return typeof v==='number'&&Number.isFinite(v);}
-
-function v122Profile(key,name=''){
-
-  let p=V122S.profiles.get(key);
-
-  if(!p){
-
-    if(V122S.profiles.size>=V122CFG.maxBossProfiles){
-
-      const oldest=V122S.profiles.keys().next().value;
-
-      V122S.profiles.delete(oldest);
-
-    }
-
-    p={key,name,cycles:[],lastReturnAt:null,lastSuccessful:null};
-
-    V122S.profiles.set(key,p);
-
-  }
-
-  if(name)p.name=name;
-
-  return p;
-
-}
-
-function v122Records(p){return p?p.cycles.filter(x=>x.success):[];}
-
-function v122Suggest(p){
-
-  const rows=v122Records(p),n=rows.length;
-
-  const relapses=rows.filter(x=>x.quickRelapse).length;
-
-  const avgHp=n?rows.reduce((a,x)=>a+x.returnHp,0)/n:null;
-
-  const avgRetreatMs=n?rows.reduce((a,x)=>a+x.durationMs,0)/n:null;
-
-  let candidate=V122CFG.baselineConfirmMs,reason='insufficient verified returns';
-
-  if(n>=V122CFG.minReturns){
-
-    if(relapses>=Math.max(2,Math.ceil(n*.25))){
-
-      candidate=Math.min(V122CFG.maxConfirmMs,V122CFG.baselineConfirmMs+200);
-
-      reason='frequent quick re-retreat; keep a longer recovery confirmation';
-
-    }else if(relapses===0 && avgHp>=Math.max(55,C.resumeFightPct+12)){
-
-      candidate=Math.max(V122CFG.minConfirmMs,V122CFG.baselineConfirmMs-100);
-
-      reason='stable high-HP returns; cautiously shorten confirmation';
-
-    }else reason='insufficient evidence for a faster, safe return';
-
-  }
-
-  return {bossKey:p?.key||null,completedReturns:n,quickRelapses:relapses,
-
-    avgReturnHpPct:avgHp===null?null:+avgHp.toFixed(2),
-
-    avgRetreatSeconds:avgRetreatMs===null?null:+(avgRetreatMs/1000).toFixed(2),
-
-    proposedConfirmMs:candidate,baselineConfirmMs:V122CFG.baselineConfirmMs,
-
-    eligible:n>=V122CFG.minReturns,reason};
-
-}
-
-function v122Log(event,details={}){
-
-  V122S.history.push({at:Date.now(),event,...details});
-
-  if(V122S.history.length>50)V122S.history.shift();
-
-}
-
-function v122Enter({at,bossId,bossTypeId,bossName,hpPct}){
-
-  if(!V122CFG.enabled||!v122Finite(at)||!v122Finite(hpPct))return;
-
-  const key=String(bossTypeId||bossId||'');
-
-  if(!key)return;
-
-  const p=v122Profile(key,String(bossName||''));V122S.currentKey=key;
-
-  // A fresh retreat soon after a true return may mean the prior decision
-
-  // was premature. Attribute it to that prior completed cycle, never a Kite.
-
-  if(p.lastSuccessful && p.lastReturnAt!==null &&
-
-     at>=p.lastReturnAt && at-p.lastReturnAt<=V122CFG.quickRelapseMs){
-
-    if(!p.lastSuccessful.quickRelapse){
-
-      p.lastSuccessful.quickRelapse=true;
-
-      v122Log('quick-relapse',{bossKey:key,delayMs:Math.round(at-p.lastReturnAt)});
-
-    }
-
-  }
-
-  const proposal=v122Suggest(p);V122S.recommendations++;
-
-  const wanted=V122CFG.autoTune?proposal.proposedConfirmMs:V122CFG.baselineConfirmMs;
-
-  const applied=S._bossSurvival?.setHealConfirmMs?.(wanted)===true;
-
-  if(applied && V122CFG.autoTune && proposal.eligible){
-
-    V122S.applied++;
-
-    V122S.lastApply={bossKey:key,healConfirmMs:wanted,reason:proposal.reason,at:Date.now()};
-
-  }
-
-  V122S.active={key,at,startHp:hpPct,confirmMs:applied?wanted:null};
-
-  v122Log('retreat-start',{bossKey:key,hpPct:+hpPct.toFixed(2),confirmMs:wanted});
-
-}
-
-function v122Exit({at,hpPct,reason}){
-
-  const a=V122S.active;
-
-  if(!a)return;
-
-  V122S.active=null;
-
-  const p=V122S.profiles.get(a.key);
-
-  if(!p)return;
-
-  const isReturn=String(reason||'').startsWith('BOSS SURVIVAL');
-
-  const safeAt=v122Finite(at)&&at>=a.at?at:a.at;
-
-  const retHp=v122Finite(hpPct)?hpPct:a.startHp;
-
-  const row={success:isReturn,startedHp:a.startHp,returnHp:retHp,
-
-    durationMs:safeAt-a.at,quickRelapse:false,reason:String(reason||'').slice(0,120)};
-
-  p.cycles.push(row);
-
-  if(p.cycles.length>V122CFG.maxCyclesPerBoss)p.cycles.shift();
-
-  if(isReturn){p.lastReturnAt=safeAt;p.lastSuccessful=row;}
-
-  else {p.lastReturnAt=null;p.lastSuccessful=null;V122S.aborted++;}
-
-  v122Log(isReturn?'recovered':'retreat-ended',{bossKey:a.key,hpPct:+retHp.toFixed(2),reason:row.reason});
-
-}
-
-function v122Abort(reason='controller stopped'){
-
-  if(V122S.active)v122Exit({at:clock(),hpPct:S.lastHpPct,reason});
-
-}
-
-function v122Status(show=false){
-
-  const p=V122S.profiles.get(V122S.currentKey);
-
-  const recommendation=v122Suggest(p);
-
-  const ret={version:'12.2.0',enabled:V122CFG.enabled,autoTune:V122CFG.autoTune,
-
-    bossKey:V122S.currentKey||null,bossProfiles:V122S.profiles.size,
-
-    activeRetreat:V122S.active?{...V122S.active}:null,
-
-    healConfirmMs:S._bossSurvival?.getHealConfirmMs?.()??null,
-
-    hpLeavePct:C.leavePct,hpResumePct:C.resumeFightPct,
-
-    recommendation,changesApplied:V122S.applied,aborted:V122S.aborted,
-
-    lastApply:V122S.lastApply,recent:V122S.history.slice(-10),
-
-    v121TelemetryAvailable:W.KVPV_V121_PERF?.version==='12.1.0',
-
-    limitations:'Client-observed returns only; not a guarantee of survival or personal DPS. No extra timers/RPC.'};
-
-  if(show){
-
-    console.table([{boss:ret.bossKey,returns:recommendation.completedReturns,
-
-      quickRelapses:recommendation.quickRelapses,avgHp:recommendation.avgReturnHpPct,
-
-      confirmMs:ret.healConfirmMs,proposedMs:recommendation.proposedConfirmMs,
-
-      autoTune:ret.autoTune}]);
-
-    console.table(ret.recent);
-
-  }
-
-  return ret;
-
-}
-
-W.KVPV_V122_RETURN=Object.freeze({version:'12.2.0',config:V122CFG,
-
-  status:v122Status,propose(){return v122Suggest(V122S.profiles.get(V122S.currentKey));},
-
-  setAutoTune(v=true){
-
-    V122CFG.autoTune=!!v;
-
-    if(!V122CFG.autoTune)S._bossSurvival?.setHealConfirmMs?.(V122CFG.baselineConfirmMs);
-
-    return v122Status(false);
-
-  },
-
-  stop(){
-
-    V122CFG.enabled=false;V122CFG.autoTune=false;
-
-    S._bossSurvival?.setHealConfirmMs?.(V122CFG.baselineConfirmMs);
-
-    return v122Status(false);
-
-  },
-
-  start(){V122CFG.enabled=true;return v122Status(false);},
-
-  _enter:v122Enter,_exit:v122Exit,_abort:v122Abort});
-
-/* ==== END V12.2 RETURN ADVISOR ==== */
 
 
 
@@ -30569,28 +30089,6 @@ function v120Step(c,t,h){
 
   if(phase==='FIGHT'||phase==='DODGE'||phase==='KITE_OUT'||phase==='KITE_IN'){
 
-    let survival=null;
-
-    try{survival=W.KVPV_V123_SURVIVAL?._decision?.({at:t,hpPct:h.pct,
-
-      leavePct:C.leavePct,bossId:S.bossId});}catch(_){/* optional guard never interrupts fight */}
-
-    if(survival?.retreat===true&&h.pct<=C.leavePct){
-
-      if(phase==='DODGE')try{finishTqDodge('V12.3 survival retreat');}catch(_){window.KVPV_V1?.diagnostics?.record(_);}
-
-      if(phase==='KITE_OUT'||phase==='KITE_IN')
-
-        try{S._tq115?.end?.('V12.3 survival retreat',t);}catch(_){window.KVPV_V1?.diagnostics?.record(_);}
-
-      enterRetreat(c,h,t);
-
-      return v120Record('RETREAT','V12.3 '+survival.reason+' at '+
-
-        survival.hpPct+'% (trigger '+survival.thresholdPct+'%)',t);
-
-    }
-
   }
 
   if(phase==='FIGHT'){
@@ -30677,18 +30175,6 @@ function v120Step(c,t,h){
 
   if(phase==='DODGE'){
 
-    // Emergency heal always supersedes an in-progress skill dodge.
-
-    if(h.pct<=C.leavePct){
-
-      finishTqDodge('V12 emergency HP -> RETREAT');
-
-      enterRetreat(c,h,t);V120ST.safetyRecoveries++;
-
-      return v120Record('RETREAT','emergency HP during DODGE',t);
-
-    }
-
     tickTqDodge(c,t);
 
     return v120Record(S.phase==='DODGE'?'DODGE':'FIGHT','dodge lifecycle',t);
@@ -30696,18 +30182,6 @@ function v120Step(c,t,h){
   }
 
   if(phase==='KITE_OUT'||phase==='KITE_IN'){
-
-    // HP recovery always precedes timed combat optimization.
-
-    if(h.pct<=C.leavePct){
-
-      S._tq115?.end?.('V12 emergency HP during Kite',t);
-
-      enterRetreat(c,h,t);V120ST.safetyRecoveries++;
-
-      return v120Record('RETREAT','emergency HP during KITE',t);
-
-    }
 
     // Return to FIGHT immediately once a real/temporary 3.5s cadence is armed.
 
@@ -30719,9 +30193,9 @@ function v120Step(c,t,h){
 
     }
 
-    // Unlike V11, enforce heal priority even if the kite module is disabled
+    // If the optional kite module throws, release control safely; never
 
-    // or throws. Fallback is a safe release, not another independent mover.
+    // start another independent mover.
 
     const ok=v120Optional(()=>{S._tq115?.tickKite?.(c,t,h);return true;},'kite-tick',t);
 
@@ -30915,211 +30389,11 @@ function tick(){
 
     }
 
-    // A retreat with lost own movement hooks cannot continue safely.
 
-    if(S.phase==='RETREAT' && S.hooks.length===0){
-
-      throw Error('V12 movement guard lost during retreat');
-
-    }
-
-    if(S.phase!=='RETREAT')return;
-
-    const b=pos(S.boss),p=pos(c.me);
-
-    if(!b||!p)throw Error('Position disappeared');
-
-    // Follow the current Boss center; discard paths that approach its range.
-
-    const ring=recoveryRadius();
-
-    const recoveryDistance=gap(p,b),previousDistance=S._retreatDistance;
-
-    S._retreatDistance=recoveryDistance;
-
-    S.orbitRadius=Math.max(ring,S.orbitRadius||0);
-
-    // Keep a safe outward path alive while the native mover traverses it.
-
-    // Reissuing moveTo every tick can continually restart pathfinding/animation.
-
-    if(S.waypoint && gap(p,b)<ring-25 && gap(S.waypoint,b)<ring-10)S.waypoint=null;
-
-    if(S.waypoint && v125SegmentDistance(b,p,S.waypoint)<
-
-       Math.min(recoveryGeometry().range+20,Math.max(1,gap(p,b)-2)))S.waypoint=null;
-
-    const bh=hp(S.boss);
-
-    if(bh&&bh.current<=0){leaveRetreat('Boss defeated');stop('Boss defeated');return;}
-
-    if(bh?.max&&S.startBossHP?.max&&
-
-       (bh.current-S.startBossHP.current)/bh.max*100>C.bossHealResetPct)
-
-      throw Error('Boss HP reset during retreat');
-
-
-
-    // The current HP must have truly increased from the minimum; no stale 'best heal'.
-
-    S.minObservedPct=Math.min(S.minObservedPct,h.pct);
-
-    S.bestHealPct=Math.max(S.bestHealPct,h.pct);
-
-    if(h.pct-S.minObservedPct>=1)S.healObserved=true;
-
-    const spent=t-S.retreatAt;
-
-    measureOrbit(p,b);
-
-    // V12.7.1: The old BossSurvival could release combat at ~40% after a +5% heal.
-
-    // Hold the native guard until current HP is truly full, never rounded to 100.
-
-    // Tian Quan only: resume once safely outside Boss reach, without a full-HP gate.
-    // Retain emergency retreat at 35% and the native controller on other maps.
-    const tqEarlyScope=W.KVPV_FAR_SCOPE?.status?.();
-    const tqEarlyResume=tqEarlyScope?.kind==='THIEN_QUAN'&&tqEarlyScope.inside===true&&
-      Number.isFinite(h.pct)&&h.pct>=45&&spent>=C.minRetreatMs&&
-      Number.isFinite(recoveryDistance)&&
-      recoveryDistance>=Math.max(310,recoveryGeometry().range+20);
-    if(tqEarlyResume){
-      leaveRetreat('THIEN_QUAN resume at '+h.pct.toFixed(1)+
-        '% HP: outside Boss reach; TH300 returns to far casting position');
-      return;
-    }
-    v1271PrepareRecovery(h.pct);
-
-    const decision=S._bossSurvival.retreat({
-
-      at:t,hpPct:h.pct,minObservedPct:S.minObservedPct,
-
-      retreatAt:S.retreatAt,orbitLaps:S.orbitLaps
-
-    });
-
-    if(W.KVPV_BOSS_RECOVERY.fullHP(h)&&v1271ReturnAllowed(h.pct,decision)){
-
-      leaveRetreat('BOSS SURVIVAL | HP '+h.pct.toFixed(1)+'% | Heal +'+
-
-        decision.healed.toFixed(1)+'% | Required '+decision.required.toFixed(1)+'%');
-
-      return;
-
-    }
-
-    if(spent>C.noHealMs&&!S.healObserved && !v1271NoHealHold(t,spent))
-
-      throw Error('No healing detected');
-
-    if(spent>C.maxRetreatMs)throw Error('Retreat timeout');
-
-    if(S.blockedChases>C.maxChaseBlocks||S.gameStops>C.maxGameStops)
-
-      throw Error('Native Auto interfered with movement');
-
-
-
-    const dangerEdge=recoveryGeometry().range+40;
-
-    const slippedInside=Number.isFinite(previousDistance)&&previousDistance>=dangerEdge&&
-
-      recoveryDistance<dangerEdge&&recoveryDistance<previousDistance-15;
-
-    const trappedInside=recoveryDistance<dangerEdge&&t-S.lastProgressAt>=700;
-
-    if((slippedInside||trappedInside)&&t-(S._lastEmergencyEscapeAt??-Infinity)>=900){
-
-      S._lastEmergencyEscapeAt=t;S._emergencyEscapes=(S._emergencyEscapes||0)+1;
-
-      const escape=v125Plan(b,p,t,true,S._emergencyEscapes);
-
-      if(escape){S.waypoint=escape;S.waypointAt=t;S.waypointCount++;}
-
-      else newWaypoint(b,p,t);
-
-      S.lastProgressAt=t;S.progressPosition={...p};
-
-      traceBoss('escape','Native path near Boss; change side at distance '+recoveryDistance.toFixed(1));
-
-      sendMove(t);return;
-
-    }
-
-
-
-    if(S._stallAt!==S.retreatAt){
-
-      S._stallAt=S.retreatAt;S.lastProgressAt=t;S.progressPosition={...p};
-
-    }
-
-    const moved=gap(p,S.progressPosition);
-
-    if(moved!==null&&moved>=Math.max(5,Number(C.minProgress)||5)){
-
-      S.progressPosition={...p};S.lastProgressAt=t;S._stallCycles=0;
-
-    }
-
-    // V11.1: bounded-rate, alternating radial/tangent escape when native pathing
-
-    // stalls. Does not touch RPC, Boss target, native attack cooldown or manual stop.
-
-    if(t-S.lastProgressAt>=2200){
-
-      const cycles=(S._stallCycles||0)+1;
-
-      S._stallCycles=cycles;
-
-      S.stallRecoveries=(S.stallRecoveries||0)+1;
-
-      const dx=p.x-b.x,dy=p.y-b.y;
-
-      const dist=Math.hypot(dx,dy);
-
-      const ux=dist>1?dx/dist:(S._ux??1);
-
-      const uy=dist>1?dy/dist:(S._uy??0);
-
-      // Switch sides on every attempt, broaden arc at most up to 150 units.
-
-      const side=cycles%2===0?1:-1;
-
-      const tangent=70+Math.min(80,Math.floor((cycles-1)/2)*20);
-
-      const radial=dist<Math.max(100,S.orbitRadius-35)?115:35;
-
-      // V12.5: one movement owner; short arc reversal before legacy escape.
-
-      S.waypoint=v125Plan(b,p,t,true,cycles)||
-
-        {x:p.x+ux*radial-uy*tangent*side,
-
-         y:p.y+uy*radial+ux*tangent*side};
-
-      S.waypointAt=t;S.waypointCount++;
-
-      S.lastProgressAt=t;S.progressPosition={...p};
-
-      if(cycles===3||cycles%8===0)
-
-        note('warn','HitRun path stalled; alternate escape '+cycles+' (no forced restart)');
-
-      sendMove(t);return;
-
-    }
-
-    if(!S.waypoint||gap(p,S.waypoint)<=C.nearWaypoint||t-S.waypointAt>=4500){
-
-      newWaypoint(b,p,t);sendMove(t);return;
-
-    }
-
-    if(t-S.lastMoveAt>=900&&S.mover.running?.()===false)sendMove(t);
-
-    W.KVPV?.core?.scene?.renew?.('combat');
+    // No HP-regeneration retreat phase remains. Any legacy RETREAT phase
+    // resumes immediately; no heal gate, no retreat orbit, no wait timer.
+    if(S.phase==='RETREAT')S.phase='FIGHT';
+    return;
 
   }catch(e){
 
@@ -31140,10 +30414,6 @@ function tick(){
   function start(){
 
     if(S.running)return status();
-
-    if(C.leavePct<30||C.leavePct>95||C.returnPct<=C.leavePct||C.returnPct>100)
-
-      throw Error('Invalid HP thresholds');
 
     if(C.orbitRadius<80||C.orbitRadius>C.maxOrbitRadius||C.stepDeg<8||C.stepDeg>90||
 
@@ -31175,12 +30445,6 @@ function tick(){
 
       W.KVPV_DODGE9022?.stop?.('replaced by Hit&Run');
 
-      try{W.KVPV?.adaptive?.beforeStart?.({scene:getScene(),
-
-        bossTypeId:prop(c.boss,'occ'),bossId:oid(c.boss),config:C});}
-
-      catch(e){console.warn('[V10.5] Adaptive preview ignored:',String(e));}
-
       S._bossSurvival=W.KVPV.bossSurvival.createTracker(C);
 
       S.me=c.me;S.mover=c.mover;S.combat=c.combat;S.boss=c.boss;
@@ -31205,8 +30469,6 @@ function tick(){
 
       S.lastError='';S.missingSince=null;S.streakRecover=0;S.observedDangerRadius=0;
 
-      S._v1271HpReady=false;S._v1271NoHealWarnAt=0;
-
       S._analyticsSampleAt=0;S._analyticsWarnAt=0;
 
       S._9022LastAt=0;S._9022PeriodMs=0;S._9022Samples=0;
@@ -31225,17 +30487,13 @@ function tick(){
 
       S.running=true;S.reason='RUNNING';S.phase='FIGHT';
 
-      if(h.pct<=C.leavePct)enterRetreat(c,h,clock());
-
       try{S._tq113?.attach?.(c.boss);}catch(e){console.warn('[TQ113] Optional cast observation failed:',String(e));}
 
       try{v126Observer.start(c.boss);}catch(e){console.warn('[V126] Observer attach failed:',String(e));}
 
       try{v127Basic.attach(c.boss);}catch(e){console.warn('[V127] Mirror observer attach failed:',String(e));}
 
-      try{W.KVPV?.adaptive?.afterStart?.();}catch(_){window.KVPV_V1?.diagnostics?.record(_);}
-
-      note('info','START HP '+h.pct.toFixed(1)+'%. Leave '+C.leavePct+'%, return '+C.returnPct+'%');
+      note('info','START HP '+h.pct.toFixed(1)+'%');
 
       return status();
 
@@ -31257,8 +30515,6 @@ function tick(){
 
       // Restore any modified HP config and always release the acquired lease.
 
-      try{W.KVPV?.adaptive?.abort?.();}catch(_){window.KVPV_V1?.diagnostics?.record(_);}
-
       try{arbiter?.release?.('combat');}catch(_){window.KVPV_V1?.diagnostics?.record(_);}
 
       throw e;
@@ -31270,10 +30526,6 @@ function tick(){
   
 
   function stop(reason='Manual stop'){
-
-    // V12.2: close an incomplete retreat without counting it as a successful return.
-
-    try{W.KVPV_V122_RETURN?._abort?.(reason);}catch(_){window.KVPV_V1?.diagnostics?.record(_);}
 
     // End only telemetry session; no game state or RPC is changed.
 
@@ -31313,12 +30565,6 @@ function tick(){
 
     try{W.KVPV?.core?.scene?.release?.('combat');}catch(_){window.KVPV_V1?.diagnostics?.record(_);}
 
-    if(hadSession)try{W.KVPV?.adaptive?.afterStop?.(reason);}catch(e){
-
-      console.warn('[V10.5] Adaptive cleanup warning',String(e));
-
-    }
-
     note('warn','OFF: '+reason);
 
     return status();
@@ -31335,7 +30581,7 @@ function tick(){
 
       hpPct:S.lastHpPct!=null?+S.lastHpPct.toFixed(1):null,
 
-      leavePct:C.leavePct,returnPct:100,orbitRadius:S.orbitRadius,
+      orbitRadius:S.orbitRadius,
 
       bossRange:recoveryGeometry().range,bossRangeKnown:recoveryGeometry().known,
 
@@ -31350,10 +30596,6 @@ function tick(){
       orbitDegrees:+S.orbitArcDeg.toFixed(1),waypointsIssued:S.waypointCount,
 
       retreatSeconds:S.phase==='RETREAT'?+((t-S.retreatAt)/1000).toFixed(1):0,
-
-      healedSinceMinimumPct:S.minObservedPct!=null&&S.bestHealPct!=null?
-
-        +(S.bestHealPct-S.minObservedPct).toFixed(1):null,
 
       hits9022WhileRetreat:S.damage9022,
 
@@ -31382,8 +30624,6 @@ function tick(){
       bossSignal126:W.KVPV_V126_SIGNAL?.status?.(false)||null,
 
       basicStrike127:W.KVPV_V127_BASIC?.status?.(false)||null,
-
-      hpRecovery1271:W.KVPV_V127_HEAL?.status?.(false)||null,
 
       companionCombat118:S._tq118?.status?.()||null,
 
@@ -31658,16 +30898,6 @@ function tick(){
       if(Date.now()-stopSeenAt<RECOVERY_DELAY_MS){
 
         lastMode='recovery-cooldown';lastBlocked='Waiting for stable native Boss selection';return status();
-
-      }
-
-      const health=liveHpPct();
-
-      const minimum=Math.max(45,Number(addon.config?.leavePct||35)+10);
-
-      if(health===null || health<minimum){
-
-        lastMode='recovery-wait-hp';lastBlocked='Live HP below safe restart threshold or unavailable';return status();
 
       }
 
@@ -32527,11 +31757,7 @@ function tick(){
 
       const confident=sufficient&&observedMs>=60000&&p.retreats>=C.minRetreatsForConfidence;
 
-      const leave=clamp(Math.ceil(Math.max(35,strong+C.damageBufferPct)),35,75);
-
-      const resume=clamp(Math.ceil(Math.max(40,leave+10,strong+12)),45,90);
-
-      return {key:p.key,name:p.bossName,scene:p.scene,bossTypeId:p.bossTypeId,
+              return {key:p.key,name:p.bossName,scene:p.scene,bossTypeId:p.bossTypeId,
 
         encounters:p.encounters,samples:p.samples,observedSeconds:round(observedMs/1000),
 
@@ -32560,16 +31786,6 @@ function tick(){
         estimated9022PeriodMs:p.estimated9022PeriodMs,
 
         confidence:confident?'moderate':sufficient?'preliminary':'insufficient',
-
-        suggestion:sufficient?{
-
-          leavePct:leave,resumeFightPct:resume,
-
-          reason:'Observed HP drops plus reserve; review manually before applying',
-
-          applied:false
-
-        }:null,
 
         lastAt:p.lastAt};
 
@@ -32672,9 +31888,7 @@ function tick(){
 
         cycle9022:s.estimated9022PeriodMs,
 
-        confidence:s.confidence,leaveSuggestion:s.suggestion?.leavePct??null,
-
-        resumeSuggestion:s.suggestion?.resumeFightPct??null
+        confidence:s.confidence
 
       }]);return s;}
 
@@ -32735,10 +31949,6 @@ function tick(){
     if(s.owner==='combat'&&s.hitrunRunning!==true)
 
       add('combat-lease','info','Scene lease may be temporary; core will expire naturally.');
-
-    if(s.phase==='RETREAT'&&s.hitrunRunning===true && s.retreatTooLong===true)
-
-      add('retreat-review','warn','HitRun retreat unusually long; do not force scene change.');
 
     if(s.autoMode==='already-attempted'||s.autoMode==='start-failed')
 
@@ -33668,14 +32878,6 @@ function tick(){
 
           note:'No progress in exposed telemetry; server ACK still unknown'};
 
-      }else if(plan.valid&&plan.phase==='active-combat'&&s?.phase==='RETREAT'&&
-
-        at-state.progressSince>=config.stuckRetreatMs){
-
-        stall={type:'combat-retreat-slow',ms:at-state.progressSince,
-
-          note:'Review pathing and HP; no automatic scene reset'};
-
       }
 
       if(stall&&state.current?.stall?.type!==stall.type){state.suspectedStalls++;
@@ -33857,18 +33059,6 @@ function tick(){
         const remain=diff(num(previous.stageMonstersRemaining),num(current.stageMonstersRemaining));
 
         if(remain>0&&!(kills>0))evidence.push({kind:'stage-remaining-decreased',delta:remain,strength:'strong'});
-
-      }
-
-      if(kind==='combat'&&current.phase==='RETREAT'){
-
-        const rise=diff(num(current.hpPct),num(previous.hpPct));
-
-        if(rise>0.5)evidence.push({kind:'hp-recovered',delta:+rise.toFixed(2),strength:'strong'});
-
-        const retreats=diff(num(current.retreats),num(previous.retreats));
-
-        if(retreats>0)evidence.push({kind:'retreat-finished',delta:retreats,strength:'strong'});
 
       }
 
@@ -37276,277 +36466,6 @@ function tick(){
 
 })();
 
-/* V10.5 Pure adaptive policy. No window, timers, native game access, or RPC. */
-
- 
-
-(() => {
-
-  'use strict';
-
-  const W=window, NS=W.KVPV||(W.KVPV={});
-
-  const isFiniteNumber=x=>typeof x==='number'&&Number.isFinite(x);
-
-  const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
-
-  function compute({base,profile,now=Date.now(),settings={}}={}){
-
-    const deny=reason=>({ok:false,reason});
-
-    if(!base||typeof base!=='object')return deny('missing combat configuration');
-
-    if(!profile||profile.confidence!=='moderate'||!profile.suggestion)
-
-      return deny('not enough reliable analytics');
-
-    const minEncounters=clamp(Math.ceil(settings.minEncounters||2),2,10);
-
-    if(!isFiniteNumber(profile.encounters)||profile.encounters<minEncounters)
-
-      return deny('needs more Boss encounters');
-
-    const age=now-profile.lastAt;
-
-    if(!isFiniteNumber(now)||!isFiniteNumber(profile.lastAt)||age<0||
-
-       age>Math.max(60000,settings.maxProfileAgeMs||30*60000))
-
-      return deny('analytics profile is stale');
-
-    for(const k of ['leavePct','resumeFightPct','returnPct'])
-
-      if(!isFiniteNumber(base[k]))return deny('invalid baseline '+k);
-
-    if(base.leavePct<30||base.leavePct>75||base.resumeFightPct<0||
-
-       base.resumeFightPct>90||base.returnPct<=base.leavePct||
-
-       base.returnPct>100||base.resumeFightPct>=base.returnPct)
-
-      return deny('baseline outside conservative adjustment range');
-
-    const suggestion=profile.suggestion;
-
-    if(!isFiniteNumber(suggestion.leavePct)||!isFiniteNumber(suggestion.resumeFightPct))
-
-      return deny('invalid recommendation');
-
-    if(profile.samples<30||profile.observedSeconds<60||profile.retreats<2)
-
-      return deny('not enough samples, time or retreats');
-
-    // Conservative mode only raises thresholds; changes max 10 percentage points per Boss.
-
-    const maxIncrease=clamp(Number(settings.maxIncreasePct)||10,1,10);
-
-    const leave=clamp(Math.round(suggestion.leavePct),base.leavePct,
-
-      Math.min(75,base.leavePct+maxIncrease));
-
-    const resume=clamp(Math.round(suggestion.resumeFightPct),base.resumeFightPct,
-
-      Math.min(90,base.resumeFightPct+maxIncrease));
-
-    const returned=Math.max(base.returnPct,Math.ceil(resume+2),Math.ceil(leave+2));
-
-    if(returned>100||leave>=returned||resume>=returned)
-
-      return deny('cannot maintain valid HP threshold ordering');
-
-    if(leave===base.leavePct&&resume===base.resumeFightPct&&returned===base.returnPct)
-
-      return deny('no useful conservative adjustment');
-
-    return {ok:true,reason:'conservative adjustment based on observed Boss encounters',
-
-      proposed:{leavePct:leave,resumeFightPct:resume,returnPct:returned},
-
-      baseline:{leavePct:base.leavePct,resumeFightPct:base.resumeFightPct,returnPct:base.returnPct},
-
-      key:profile.key,confidence:profile.confidence};
-
-  }
-
-  NS.adaptivePolicy=Object.freeze({version:'10.5.0',compute});
-
-})();
-
-/* V10.5 guarded autonomous adapter. Affects LOCAL HitRun HP config only.
- * Never sends network messages, never changes game/native timers and never
- * mutates thresholds during an active fight. On stop, restore exact baseline.
- */
-
- 
-
-(() => {
-
-  'use strict';
-
-  const W=window,NS=W.KVPV||(W.KVPV={});
-
-  const policy=NS.adaptivePolicy;
-
-  if(!policy?.compute){console.warn('[V10.5] Adaptive policy unavailable');return;}
-
-  const config={enabled:true,autoApply:true,maxIncreasePct:10,
-
-    minEncounters:2,maxProfileAgeMs:30*60000,cooldownOnFailureMs:30*60000};
-
-  let active=null,attempts=0,applied=0,rollbacks=0,skipped=0;
-
-  const failures=new Map(),events=[];
-
-  const log=(kind,details)=>{
-
-    events.push({at:Date.now(),kind,...details});
-
-    if(events.length>60)events.shift();
-
-  };
-
-  const keyFor=({scene,bossTypeId,bossId})=>
-
-    String(scene)+'/'+(bossTypeId===null||bossTypeId===undefined||bossTypeId===''?
-
-      'instance:'+String(bossId):'kind:'+String(bossTypeId));
-
-  function profileFor(boss){
-
-    const key=keyFor(boss);
-
-    const p=NS.analytics?.report?.(key);
-
-    return {key,profile:p};
-
-  }
-
-  
-
-  function preview(boss,base){
-
-    if(!boss||!base)return {ok:false,reason:'Boss and combat config required'};
-
-    const {key,profile}=profileFor(boss);
-
-    const failedUntil=failures.get(key)||0;
-
-    if(failedUntil>Date.now())return {ok:false,key,reason:'cooldown after a combat safety stop',until:failedUntil};
-
-    return policy.compute({base,profile,settings:config,now:Date.now()});
-
-  }
-
-  function beforeStart({scene,bossTypeId,bossId,config:hpConfig}={}){
-
-    attempts++;
-
-    if(active)return {ok:false,reason:'previous combat thresholds not yet restored'};
-
-    if(!config.enabled||!config.autoApply){skipped++;return {ok:false,reason:'adaptive disabled'};}
-
-    if(!hpConfig||typeof hpConfig!=='object')return {ok:false,reason:'missing HP config'};
-
-    const boss={scene,bossTypeId,bossId},plan=preview(boss,hpConfig);
-
-    if(!plan.ok){skipped++;return plan;}
-
-    const saved=Object.fromEntries(Object.keys(plan.proposed).map(k=>[k,hpConfig[k]]));
-
-    // All validation is complete before the first mutation. Changes are local to this fight.
-
-    for(const [k,value] of Object.entries(plan.proposed))hpConfig[k]=value;
-
-    active={key:plan.key,boss,baseline:saved,applied:{...plan.proposed},
-
-      object:hpConfig,started:false,at:Date.now()};
-
-    applied++;log('applied',{key:plan.key,from:saved,to:plan.proposed});
-
-    return plan;
-
-  }
-
-  function restore(reason='fight ended'){
-
-    if(!active)return false;
-
-    const previous=active;active=null;
-
-    for(const [k,value] of Object.entries(previous.baseline)){
-
-      // Respect user edits made during the fight; only revert our own unchanged values.
-
-      if(previous.object[k]===previous.applied[k])previous.object[k]=value;
-
-    }
-
-    rollbacks++;log('restored',{key:previous.key,reason});
-
-    return previous;
-
-  }
-
-  function afterStart(){if(active)active.started=true;}
-
-  function afterStop(reason='stopped'){
-
-    const before=active;
-
-    const info=restore(reason);
-
-    const safety=/safety stop|character died|movement disabled|no healing|target lost|hp format|boss hp reset|repositioned|scene changed/i.test(String(reason));
-
-    if(before&&safety){
-
-      failures.set(before.key,Date.now()+Math.max(60000,config.cooldownOnFailureMs));
-
-      log('cooldown',{key:before.key,reason:String(reason)});
-
-    }
-
-    return !!info;
-
-  }
-
-  
-
-  function status(){
-
-    const now=Date.now();
-
-    for(const [k,t] of failures)if(t<=now)failures.delete(k);
-
-    return {version:'10.5.0',enabled:config.enabled,autoApply:config.autoApply,
-
-      active:active?{key:active.key,baseline:active.baseline,applied:active.applied}:null,
-
-      attempted:attempts,applied,restored:rollbacks,skipped,failedBosses:failures.size};
-
-  }
-
-  NS.adaptive=Object.freeze({version:'10.5.0',config,
-
-    beforeStart,afterStart,afterStop,abort:()=>afterStop('start failed'),
-
-    preview,status,history:()=>events.slice(),
-
-    start(){config.enabled=true;config.autoApply=true;return status();},
-
-    stop(){config.autoApply=false;return status();},
-
-    reset(){if(active)return {ok:false,reason:'Cannot reset during active adaptation'};
-
-      failures.clear();events.length=0;attempts=0;applied=0;rollbacks=0;skipped=0;
-
-      return status();}
-
-  });
-
-  console.info('[V10.5] Adaptive Boss Survival ready (conservative, reversible, between fights only).');
-
-})();
-
 /* V10.5 on-demand diagnosis, read-only. No background polling or game RPC. */
 
  
@@ -37576,8 +36495,6 @@ function tick(){
     const combat=safe(()=>NS.combat?.status?.());
 
     const analytics=safe(()=>NS.analytics?.status?.());
-
-    const adaptive=safe(()=>NS.adaptive?.status?.());
 
     const recovery=safe(()=>NS.recovery?.status?.());
 
@@ -37626,8 +36543,6 @@ function tick(){
     else if(combat.auto==='scene-busy')add('HitRun','info','Waiting for scene or event','Check Scene Manager');
 
     if(analytics?.errors)add('Analytics','warn','Telemetry errors: '+analytics.errors,'KVPV.analytics.status()');
-
-    if(adaptive?.active)add('Adaptive','info','Temporary HP thresholds active; restored on stop','KVPV.adaptive.status()');
 
     if(recovery?.failures)add('Recovery','warn','Poll repair failures: '+recovery.failures,'KVPV.recovery.status()');
 
@@ -38217,17 +37132,13 @@ function tick(){
 
   }
 
-  function decision({at,hpPct,leavePct,bossId}={}){
+  function decision({at,bossId}={}){
 
-    const no=reason=>({retreat:false,reason});
+    const no=(reason=>({retreat:false,reason}));
 
     if(!C.enabled)return no('disabled');
 
-    if(!ok(at)||!ok(hpPct)||!ok(leavePct)||hpPct<0||hpPct>100||leavePct<0||leavePct>100)
-
-      return no('invalid sample');
-
-    if(!bossId||String(bossId)!==S.bossId)return no('boss/session not observed');
+    if(!ok(at)||!bossId||String(bossId)!==S.bossId)return no('boss/session not observed');
 
     trim(at);
 
@@ -38245,33 +37156,9 @@ function tick(){
 
     if(!strong&&!burst)return no('insufficient danger evidence');
 
-    // Raise the retreat trigger only. NEVER lower native safety thresholds.
-
-    const predicted=strong?greatest:total;
-
-    const earlyTrigger=clamp(leavePct+Math.min(C.maxExtraPct,predicted+C.safetyBufferPct),
-
-      leavePct,C.maxEarlyHpPct);
-
-    if(hpPct<=leavePct)return no('native low HP retreat takes priority');
-
-    if(hpPct>earlyTrigger)return no('HP above early risk threshold');
-
-    const kind=strong?'large hit':'short burst';
-
-    const value={retreat:true,reason:kind+' observed',
-
-      hpPct:Number(hpPct.toFixed(2)),thresholdPct:Number(earlyTrigger.toFixed(2)),
+    return {retreat:false,reason:'observation only; HP-regeneration retreat disabled',
 
       hitCount:e.length,observedLossPct:Number(total.toFixed(2)),at};
-
-    S.earlyRetreats++;S.lastDecision=value;
-
-    S.recent.push(value);if(S.recent.length>20)S.recent.shift();
-
-    S.events=[]; // decision consumed; prevent duplicate action
-
-    return value;
 
   }
 

@@ -84,7 +84,6 @@
     if(String(W._Ba?._rJ?._O$?.ins?.actorId??'')!==originalActor)return 'actor_changed';
     if(W.__KVPV_UNIVERSAL_HALTED===true)return 'halted';
     if(!hr?.running||hr.phase!=='FIGHT')return 'hitrun_not_fight';
-    if(Number(hr.hpPct)<Math.max(Number(hr.leavePct||35)+10,48))return 'hp_not_ready';
     if(!c.actor||!c.mover||!c.combat||typeof c.mover.moveTo!=='function')return 'components_missing';
     if(Number(c.mover._fut)===3||Number(c.mover._fut)===4)return 'movement_disabled';
     if(W.document?.hidden===true)return 'background_tab';

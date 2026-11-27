@@ -215,13 +215,11 @@ export function getKVPV_V1(){return globalThis.KVPV_V1;}
 export function getKVPV_V111_COMBAT(){return globalThis.KVPV_V111_COMBAT;}
 export function getKVPV_V11_STABLE(){return globalThis.KVPV_V11_STABLE;}
 export function getKVPV_V121_PERF(){return globalThis.KVPV_V121_PERF;}
-export function getKVPV_V122_RETURN(){return globalThis.KVPV_V122_RETURN;}
 export function getKVPV_V123_SURVIVAL(){return globalThis.KVPV_V123_SURVIVAL;}
 export function getKVPV_V124_EFFICIENCY(){return globalThis.KVPV_V124_EFFICIENCY;}
 export function getKVPV_V125_ORBIT(){return globalThis.KVPV_V125_ORBIT;}
 export function getKVPV_V126_SIGNAL(){return globalThis.KVPV_V126_SIGNAL;}
 export function getKVPV_V127_BASIC(){return globalThis.KVPV_V127_BASIC;}
-export function getKVPV_V127_HEAL(){return globalThis.KVPV_V127_HEAL;}
 export function getKVPV_V129_RANGE(){return globalThis.KVPV_V129_RANGE;}
 export function getKVPV_V12_COMBAT(){return globalThis.KVPV_V12_COMBAT;}
 export function getKVPV_V8(){return globalThis.KVPV_V8;}

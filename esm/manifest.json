@@ -195,8 +195,7 @@
         "KVPV_BOSS_RECOVERY"
       ],
       "functions": [
-        "call_KVPV_BOSS_RECOVERY_geometry",
-        "call_KVPV_BOSS_RECOVERY_fullHP"
+        "call_KVPV_BOSS_RECOVERY_geometry"
       ],
       "localFunctions": [
         {
@@ -213,14 +212,6 @@
           "exported": "local_geometry_1",
           "kind": "declaration",
           "line": 13,
-          "column": 2
-        },
-        {
-          "name": "fullHP",
-          "binding": "__esmLocal2",
-          "exported": "local_fullHP_2",
-          "kind": "declaration",
-          "line": 20,
           "column": 2
         }
       ],
@@ -8992,13 +8983,11 @@
         "KVPV_UNIVERSAL36",
         "KVPV_UPGRADES",
         "KVPV_V121_PERF",
-        "KVPV_V122_RETURN",
         "KVPV_V123_SURVIVAL",
         "KVPV_V124_EFFICIENCY",
         "KVPV_V125_ORBIT",
         "KVPV_V126_SIGNAL",
         "KVPV_V127_BASIC",
-        "KVPV_V127_HEAL",
         "KVPV_V129_RANGE",
         "KVPV_V12_COMBAT",
         "KVPV_V8",
@@ -9176,14 +9165,6 @@
         "call_KVPV_V121_PERF_start",
         "call_KVPV_V121_PERF__observe",
         "call_KVPV_V121_PERF__end",
-        "call_KVPV_V122_RETURN_status",
-        "call_KVPV_V122_RETURN_propose",
-        "call_KVPV_V122_RETURN_setAutoTune",
-        "call_KVPV_V122_RETURN_stop",
-        "call_KVPV_V122_RETURN_start",
-        "call_KVPV_V122_RETURN__enter",
-        "call_KVPV_V122_RETURN__exit",
-        "call_KVPV_V122_RETURN__abort",
         "call_KVPV_V123_SURVIVAL_status",
         "call_KVPV_V123_SURVIVAL_reset",
         "call_KVPV_V123_SURVIVAL_enable",
@@ -9203,9 +9184,6 @@
         "call_KVPV_V127_BASIC_status",
         "call_KVPV_V127_BASIC_sync",
         "call_KVPV_V127_BASIC_enable",
-        "call_KVPV_V127_HEAL_enable",
-        "call_KVPV_V127_HEAL_setResumePct",
-        "call_KVPV_V127_HEAL_status",
         "call_KVPV_V129_RANGE_status",
         "call_KVPV_V129_RANGE_setExtraDistance",
         "call_KVPV_V129_RANGE_enable",
@@ -25035,52 +25013,12 @@
           "column": 51
         },
         {
-          "name": "riskHp",
-          "binding": "__esmLocal1975",
-          "exported": "local_riskHp_1975",
-          "kind": "declaration",
-          "line": 26400,
-          "column": 4
-        },
-        {
           "name": "fight",
           "binding": "__esmLocal1976",
           "exported": "local_fight_1976",
           "kind": "declaration",
           "line": 26410,
           "column": 4
-        },
-        {
-          "name": "retreat",
-          "binding": "__esmLocal1977",
-          "exported": "local_retreat_1977",
-          "kind": "declaration",
-          "line": 26424,
-          "column": 4
-        },
-        {
-          "name": "setHealConfirmMs",
-          "binding": "__esmLocal1978",
-          "exported": "local_setHealConfirmMs_1978",
-          "kind": "method",
-          "line": 26458,
-          "column": 22
-        },
-        {
-          "name": "getHealConfirmMs",
-          "binding": "__esmLocal1979",
-          "exported": "local_getHealConfirmMs_1979",
-          "kind": "method",
-          "line": 26470,
-          "column": 22
-        },
-        {
-          "name": "resetGate",
-          "binding": "__esmLocal1980",
-          "exported": "local_resetGate_1980",
-          "kind": "method",
-          "line": 26472,
-          "column": 15
         },
         {
           "name": "status",
@@ -25097,62 +25035,6 @@
           "kind": "arrow",
           "line": 26501,
           "column": 1
-        },
-        {
-          "name": "v1271Floor",
-          "binding": "__esmLocal1983",
-          "exported": "local_v1271Floor_1983",
-          "kind": "declaration",
-          "line": 26700,
-          "column": 0
-        },
-        {
-          "name": "v1271PrepareRecovery",
-          "binding": "__esmLocal1984",
-          "exported": "local_v1271PrepareRecovery_1984",
-          "kind": "declaration",
-          "line": 26708,
-          "column": 0
-        },
-        {
-          "name": "v1271ReturnAllowed",
-          "binding": "__esmLocal1985",
-          "exported": "local_v1271ReturnAllowed_1985",
-          "kind": "declaration",
-          "line": 26724,
-          "column": 0
-        },
-        {
-          "name": "v1271NoHealHold",
-          "binding": "__esmLocal1986",
-          "exported": "local_v1271NoHealHold_1986",
-          "kind": "declaration",
-          "line": 26734,
-          "column": 0
-        },
-        {
-          "name": "enable",
-          "binding": "__esmLocal1987",
-          "exported": "local_enable_1987",
-          "kind": "method",
-          "line": 26752,
-          "column": 8
-        },
-        {
-          "name": "setResumePct",
-          "binding": "__esmLocal1988",
-          "exported": "local_setResumePct_1988",
-          "kind": "method",
-          "line": 26756,
-          "column": 14
-        },
-        {
-          "name": "status",
-          "binding": "__esmLocal1989",
-          "exported": "local_status_1989",
-          "kind": "method",
-          "line": 26764,
-          "column": 8
         },
         {
           "name": "clock",
@@ -32731,14 +32613,6 @@
           "kind": "arrow",
           "line": 11,
           "column": 10
-        },
-        {
-          "name": "hp",
-          "binding": "__esmLocal2",
-          "exported": "local_hp_2",
-          "kind": "declaration",
-          "line": 12,
-          "column": 0
         },
         {
           "name": "status",

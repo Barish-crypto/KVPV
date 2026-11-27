@@ -1,16 +1,16 @@
 {
   "version": "1.0.0",
-  "buildId": "3c4d6690adeb",
+  "buildId": "d472f90b778d",
   "file": "KVPV_V1_FULL.js",
-  "sha256": "d081204641660b7c8399e64e100236e71b4bd77fd8edc255955ec5bd7c8e2714",
+  "sha256": "50580e1be2b477ea4d90a1f48196a26d3962ca8c2913a506870a6fa12f0e9f4e",
   "extension": {
     "file": "KVPV_V1_ESM.js",
-    "buildId": "2da3c6dbde2c",
-    "sha256": "370326bfbda3f5a16fdea82958f00d48501d0b62836b580c83bc9c61c7bd53ab"
+    "buildId": "7d369c25197c",
+    "sha256": "266a3d582f0ce74c7efcc927b30754824a578ccb97fb793416d6662237b3ea00"
   },
   "rustCore": {
     "abi": 1,
-    "sha256": "8de9c0f29668bf3516737110bfd8068aebecc69c1eaccf03cef0d1bd7d9dd442"
+    "sha256": "119baf0de0ed3730cc050db5bcaf9005881713c911adf6c9eea055b62afa42eb"
   },
   "modules": [
     "00-account-policy.js",

@@ -457,17 +457,17 @@ Trường `learnedSource` là `native_vX` khi tìm được danh sách gốc, ho
 
 **Khác với kích hoạt nội tại Thánh Trang**: Bát Hoang 3021, Xá Mệnh 3031, Cuồng Long 3061 là skill nội tại type 4. Config `skill` trong `configs_yuenan.mpacks` cho thấy `3021/3031` có effect `[62,30220001]`/`[62,30320001]`, sinh ra `3022/3032` dạng type 1, cooldown 0, variety 2 (`-Chủ Động`) **khi nội tại kích hoạt theo đòn đánh**. Native mode có thể hiển thị hàng con này, nhưng `combat()` mở panel 724 cho variety 2; vì vậy custom combo tiếp tục loại `3021/3022/3031/3032/3061`. Kiểm tra qua `KVPV_COMBO_POLICY.status().holyRelicProcs` hoặc dòng **Thánh Trang** trên dashboard. Ép chúng vào combo không tăng damage và không phải là bug bị sót.
 
-## Thiên Quan: hồi phục xong không cần 100% HP (2026-10-31)
+## Thiên Quan: combat never waits for regeneration (2026-11-28)
 
-The old HitRun core required **100% HP in all scenes** to return from `RETREAT`. For a confirmed `THIEN_QUAN` scene (`KVPV_FAR_SCOPE.status().inside===true`), it now allows early release of its native attack/movement guard when all are true: HP is **at least 45%**, HP has **actually risen at least 5 percentage points** since retreat minimum, the original `minRetreatMs=1200` has elapsed, actor is a finite distance at least `max(300, Boss native range+20)` away from the Boss, and the actor has not changed or died (preexisting safety guards). `TH300` then repositions to its goal **310** and dispatches skills through existing native cooldown/range gates. This **does not attack while HitRun is RETREAT** and does not force client/server hit chance.
+All HP-regeneration holds are removed. The bot no longer retreats to wait for healing, no longer requires a full-HP confirmation, and no longer pauses TH300 or the far-ring skill package while waiting for HP to rise. Combat resumes through the existing native cooldown/range gates; any legacy `RETREAT` phase is converted back to `FIGHT` immediately.
 
-For all other maps, the 100% HP release policy stays unchanged. HP at or below 35% still triggers RETREAT; if HP does not recover enough, retreat remains active. No item upgrades, KNB spending, new network requests, cooldown or animation bypass.
+This removes the old heal-gate APIs and their dashboard entries. No item upgrades, KNB spending, new network requests, cooldown or animation bypass.
 
 Inspect after syncing:
 ```js
 KVPV_HITRUN1.status(false)
-KVPV_V127_HEAL.status(false)
 KVPV_TH300.status(false)
+KVPV_FAR_SCOPE.status()
 ```
 
-For the previous positioning pause, check `KVPV_TH300.status(false).goalDistance` and `positioning` alongside `hitrunPhase`; `position_stalled_bounded` can be stale when the HitRun owner is in RETREAT, since TH300's position-correction loop does not own movement in that phase. This update releases ownership earlier when healthy enough, allowing TH300 to reposition rather than overriding the native movement gate.
+If `KVPV_TH300.status(false).lastReason` is `position_stalled_bounded`, check `goalDistance` and `positioning` alongside `hitrunPhase`; TH300 owns only its bounded radial recovery and never waits for HP.

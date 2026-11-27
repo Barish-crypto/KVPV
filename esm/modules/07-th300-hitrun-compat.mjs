@@ -38,25 +38,14 @@ function ownActor() {
   return Boolean(actor) && String(W._Ba?._rJ?._O$?.ins?.actorId ?? '') === actor && !W.__KVPV_UNIVERSAL_HALTED;
 }
 
-function hp() {
-  const W = globalThis;
-  const role = W._C?._Ba?.instance?.getRole?.(Number(actor));
-  const value = role?.property?.get?.('hp');
-  return Array.isArray(value) && Number(value[1]) > 0 ? (100 * Number(value[0])) / Number(value[1]) : null;
-}
-
 function status() {
-  const pct = hp();
-  if (state.running && pct !== null) {
-    if (pct <= 35) state.phase = 'RETREAT';
-    else if (pct >= 100) state.phase = 'FIGHT';
-  }
+  state.phase = 'FIGHT';
   return {
     ...state,
-    phase: state.phase,
-    hpPct: pct,
+    phase: 'FIGHT',
+    hpPct: null,
     compatibility: true,
-    combatRunning: state.running && state.phase === 'FIGHT',
+    combatRunning: state.running,
   };
 }
 
@@ -148,7 +137,6 @@ export function call_KVPV_HITRUN_AUTO_repairPolling(...args) {
 export {
   initialize as local_anonymous_5_1_0,
   ownActor as local_own_1,
-  hp as local_hp_2,
   status as local_status_3,
   start as local_start_4,
   stop as local_stop_5,

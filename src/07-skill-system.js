@@ -510,10 +510,6 @@ function __KVPV_SKILL_SOURCE_07_tuyet_hoc_js() {
 
         S.lastReason='hitrun_'+(hr?.phase||'off');return;}
 
-      if(Number(hr.hpPct)<Math.max(48,Number(hr.leavePct||35)+10)){
-
-        S.lastReason='low_hp';return;}
-
       if(W.document?.hidden){S.lastReason='tab_background';return;}
 
       const next=W.KVPV_V127_BASIC?.status?.(false)?.nextImpactInMs;
@@ -1245,7 +1241,7 @@ function __KVPV_SKILL_SOURCE_08_range_evidence_js() {
 
   function combatOwner(){
 
-    return tqDistanceOnly()?{running:true,phase:'FIGHT',owner:'TQ_DISTANCE_ONLY',leavePct:0}:
+    return tqDistanceOnly()?{running:true,phase:'FIGHT',owner:'TQ_DISTANCE_ONLY'}:
       W.KVPV_HITRUN1?.status?.(false);
 
   }
@@ -1264,11 +1260,9 @@ function __KVPV_SKILL_SOURCE_08_range_evidence_js() {
 
   }
 
-  function canFight(){if(W._Ba?._rJ?._O$?.ins?.isDead===true||(W.KVPV_FAR_SCOPE??W.KVPV_TQ_SCOPE)?.inside?.()===false)return false;const hr=combatOwner(),r=role(),hp=prop(r.a,'hp');
+  function canFight(){if(W._Ba?._rJ?._O$?.ins?.isDead===true||(W.KVPV_FAR_SCOPE??W.KVPV_TQ_SCOPE)?.inside?.()===false)return false;const hr=combatOwner(),r=role();
 
-    const pct=Array.isArray(hp)&&Number(hp[1])>0?Number(hp[0])/Number(hp[1])*100:hr?.hpPct;
-
-    return hr?.running===true&&hr.phase==='FIGHT'&&Number.isFinite(pct)&&pct>Number(hr.leavePct??35)&&r.m?._fut!==3&&r.m?._fut!==4;}
+    return hr?.running===true&&hr.phase==='FIGHT'&&r.m?._fut!==3&&r.m?._fut!==4;}
 
   function stats(occ,id){const k=key(occ,id);if(!ST.stats.has(k))ST.stats.set(k,{attempts:0,hits:0,damage:0,unconfirmed:0});return ST.stats.get(k);}
 

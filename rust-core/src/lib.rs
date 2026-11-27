@@ -38,15 +38,10 @@ pub extern "C" fn kvpv_boss_recovery_ring(
     min_ring.max(kvpv_boss_recovery_range(native_range, fallback_range) + margin)
 }
 
-#[no_mangle]
-pub extern "C" fn kvpv_boss_recovery_full_hp(current: f64, maximum: f64) -> u32 {
-    u32::from(current.is_finite() && maximum.is_finite() && maximum > 0.0 && current >= maximum)
-}
-
 #[cfg(test)]
 mod tests {
     use super::{
-        kvpv_account_polling_mode, kvpv_boss_recovery_full_hp, kvpv_boss_recovery_range,
+        kvpv_account_polling_mode, kvpv_boss_recovery_range,
         kvpv_boss_recovery_range_known, kvpv_boss_recovery_ring, kvpv_preflight_ready,
     };
 
@@ -87,13 +82,4 @@ mod tests {
         assert_eq!(kvpv_boss_recovery_ring(600.0, 350.0, 80.0, 360.0), 680.0);
     }
 
-    #[test]
-    fn full_hp_requires_finite_current_and_positive_maximum() {
-        assert_eq!(kvpv_boss_recovery_full_hp(100.0, 100.0), 1);
-        assert_eq!(kvpv_boss_recovery_full_hp(101.0, 100.0), 1);
-        assert_eq!(kvpv_boss_recovery_full_hp(99.999, 100.0), 0);
-        assert_eq!(kvpv_boss_recovery_full_hp(100.0, 0.0), 0);
-        assert_eq!(kvpv_boss_recovery_full_hp(f64::INFINITY, 100.0), 0);
-        assert_eq!(kvpv_boss_recovery_full_hp(100.0, f64::NAN), 0);
-    }
 }
