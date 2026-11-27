@@ -10,7 +10,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
 const read = name => fs.readFileSync(path.join(root, name), 'utf8');
 const { moduleCatalog } = require('../live/runtime-bundles.cjs');
-const { forceAllModules, dashboardState, applyModuleToggle, applyModuleSetAll } = require('../live/module-dashboard.cjs');
+const { forceAllModules, dashboardState, applyModuleToggle, applyModuleSetAll, CATEGORIES } = require('../live/module-dashboard.cjs');
 const { createDashboardServer } = require('../dashboard/server.cjs');
 
 const actor = '10228867268946';
@@ -49,6 +49,11 @@ test('dashboard state lists the full catalog with per-actor switch state', () =>
     assert.equal(state.modules.length, catalog.selectableOrder.length);
     assert.equal(state.modules.length, 97);
     assert.ok(state.modules.every(module => module.file && module.label && module.group));
+    assert.equal(CATEGORIES.length, 6);
+    assert.deepEqual(state.categories.map(category => category.id), CATEGORIES.map(category => category.id));
+    assert.ok(state.modules.every(module => module.category && module.categoryName));
+    assert.ok(state.categories.every(category => state.modules.some(module => module.category === category.id)));
+    assert.deepEqual(state.modules.find(module => module.file === target).categoryName, 'Chiến đấu & kỹ năng');
     assert.deepEqual(state.actors.map(row => row.actor), [actor]);
     assert.equal(state.actors[0].modules[target], true);
   } finally {
@@ -100,11 +105,17 @@ test('standalone dashboard serves its own UI and module API over localhost', asy
     const html = await page.text();
     assert.match(html, /KVPV Modules/);
     assert.match(html, /id="actor"/);
+    assert.match(html, /id="cat"/);
+    assert.match(html, /Tất cả nhóm/);
+    assert.match(html, /className="grp"/);
+    assert.match(html, /x\.category/);
     assert.match(html, /\/api\/state/);
     assert.match(html, /\/api\/toggle/);
 
     const initial = await (await fetch(base + '/api/state')).json();
     assert.equal(initial.state.modules.length, 97);
+    assert.equal(initial.state.categories.length, 6);
+    assert.ok(initial.state.modules.every(module => module.category && module.categoryName));
     assert.equal(initial.state.actors[0].modules[target], true);
 
     const toggled = await (await fetch(base + '/api/toggle', {

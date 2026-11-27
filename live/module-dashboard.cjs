@@ -11,6 +11,37 @@ const controls = require('./desktop-controls.cjs');
 
 const ACTOR_RE = /^[1-9]\d{4,24}$/;
 
+const CATEGORIES = Object.freeze([
+  { id: 'combat', name: 'Chiến đấu & kỹ năng' },
+  { id: 'far', name: 'Vòng xa & phó bản' },
+  { id: 'event', name: 'Sự kiện & PvP' },
+  { id: 'quest', name: 'Nhiệm vụ & tiến trình' },
+  { id: 'loot', name: 'Đồ & thu thập' },
+  { id: 'system', name: 'Hệ thống & hỗ trợ' }
+]);
+
+const CATEGORY_OVERRIDES = Object.freeze({
+  '31-skill-rewards.js': 'loot',
+  '57-free-daily-bag.js': 'loot',
+  '64-eight-chest.js': 'loot',
+  '74-tien-ton-native-auto.js': 'combat',
+  '60-quiz-auto.js': 'event',
+  '31-cuu-tieu-lenh.js': 'quest'
+});
+
+const CATEGORY_RULES = Object.freeze([
+  ['event', /pvp|event|trutien|tienma|marry|le-hoi|festival|four-worship|crossserver|lilian|dai-chien|tien-duyen|login-streak|free-daily-sign|quiz/i],
+  ['far', /tianquan|linh-lung|phu-van|rune|range-keeper|basic310|eight-floor|resume-stage|tq-ma-than|beast-island|summon-boss|guild-boss|boss-unified|strongest-team|honor-targets|boss-team|demon-king|honghoang|world-eye|monster-plate|team-coordinator/i],
+  ['combat', /combat|hitrun|th300|skill|basic-outside|transform|dinh-cao|kiem-khieu|experimental-boost|move-visual|movement-observer|mathan-rage|diet-tho-hao|tien-ton/i],
+  ['quest', /daily|quest|goal|progress|reborn|map-task|navigator|road|adventure|stage|material-reserve|parallel-actions/i],
+  ['loot', /fabao|equipment|treasure|craft|appearance|soul-stone|item-trace|crystal|bag|quick-use|confirm-popups|pet|peak|season|xianfu|rewards|sign|co-bao|free-|chest/i]
+]);
+
+function categoryOf(file) {
+  const id = CATEGORY_OVERRIDES[file] || CATEGORY_RULES.find(([, pattern]) => pattern.test(file))?.[0] || 'system';
+  return CATEGORIES.find(category => category.id === id) || CATEGORIES.at(-1);
+}
+
 function forceAllModules(profiles, root, catalog = moduleCatalog(root)) {
   const selectableOrder = catalog.selectableOrder;
   return (Array.isArray(profiles) ? profiles : []).map(profile => {
@@ -47,11 +78,17 @@ function dashboardState(root, catalog = moduleCatalog(root)) {
   return {
     schema: 1,
     default: 'all_on',
-    modules: catalog.selectableOrder.map(file => ({
-      file,
-      label: apiLabel(catalog, file),
-      group: file.slice(0, 2)
-    })),
+    categories: CATEGORIES.map(category => ({ ...category })),
+    modules: catalog.selectableOrder.map(file => {
+      const category = categoryOf(file);
+      return {
+        file,
+        label: apiLabel(catalog, file),
+        group: file.slice(0, 2),
+        category: category.id,
+        categoryName: category.name
+      };
+    }),
     actors
   };
 }
@@ -79,4 +116,4 @@ function applyModuleSetAll(root, actor, enabled, catalog = moduleCatalog(root)) 
   return dashboardState(root, catalog);
 }
 
-module.exports = { forceAllModules, dashboardState, applyModuleToggle, applyModuleSetAll, ACTOR_RE };
+module.exports = { forceAllModules, dashboardState, applyModuleToggle, applyModuleSetAll, categoryOf, CATEGORIES, ACTOR_RE };
