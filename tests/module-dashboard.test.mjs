@@ -189,6 +189,8 @@ test('standalone dashboard serves its own UI and module API over localhost', asy
     assert.match(html, /id="scnBypass"/);
     assert.match(html, /\/api\/scenario\/auto-hold/);
     assert.match(html, /\/api\/scenario\/check/);
+    assert.match(html, /id="scnBuild"/);
+    assert.match(html, /\/api\/scenario\/build/);
     assert.doesNotMatch(html, /id="refresh"/);
     assert.match(html, /Tất cả nhóm/);
     assert.match(html, /className="grp"/);
@@ -273,7 +275,12 @@ test('dashboard exposes and edits scenario config with its own auto-check', asyn
   const dir = fixture();
   const scenarioDir = scenarioFixture(dir);
   const catalog = moduleCatalog(root);
-  const server = createDashboardServer({ root: dir, catalog, scenarioRoot: scenarioDir, scenarioBuild: false, scenarioOptions: { bundlePath: path.join(root, 'KVPV_V1_FULL.js') } });
+  const buildCalls = [];
+  const scenario = {
+    ...scenarioDashboard,
+    build: root => { buildCalls.push(root); return scenarioDashboard.scenarioState(root); }
+  };
+  const server = createDashboardServer({ root: dir, catalog, scenarioRoot: scenarioDir, scenario, scenarioOptions: { bundlePath: path.join(root, 'KVPV_V1_FULL.js') } });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const base = 'http://127.0.0.1:' + server.address().port;
   const post = (url, data) => fetch(base + url, {
@@ -304,6 +311,11 @@ test('dashboard exposes and edits scenario config with its own auto-check', asyn
     assert.equal(checked.result.ok, true, JSON.stringify(checked.result.failures));
     assert.equal(checked.result.modules, 32);
     assert.equal(checked.result.scenarios, 4);
+
+    assert.deepEqual(buildCalls, [], 'normal scenario edits must not trigger a build');
+    const built = await (await post('/api/scenario/build', {})).json();
+    assert.equal(built.ok, true);
+    assert.deepEqual(buildCalls, [scenarioDir], 'build is now explicit');
 
     const invalid = await post('/api/scenario/auto-hold', { global: 'KVPV_NOPE', enabled: true });
     assert.equal(invalid.status, 400);
@@ -356,7 +368,7 @@ test('dashboard switches stay clickable after a toggle', async () => {
     let state = dashboardState(dir, catalog);
     state.scenarios = scenarioDashboard.scenarioState(root);
     const dom = Object.fromEntries(['actor', 'all', 'cat', 'q', 'f', 'sum', 'err', 'list', 'conn', 'preset', 'on', 'off',
-      'scn', 'scnSum', 'scnBypass', 'scnKind', 'scnQ', 'scnCheck', 'scnList', 'scnNote']
+      'scn', 'scnSum', 'scnBypass', 'scnKind', 'scnQ', 'scnCheck', 'scnBuild', 'scnList', 'scnNote']
       .map(id => [id, fakeNode(id)]));
     dom.cat.value = 'all';
     dom.f.value = 'all';

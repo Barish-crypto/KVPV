@@ -4,7 +4,7 @@ Daily log `.workbuddy-ai/memory/YYYY-MM-DD.md` (append-only). Durable invariants
 ## Build/runtime
 - Source `esm/modules/*.mjs`; build→FULL/ESM/MANIFEST + Android; `src/` snapshot; ext loads FULL.
 - Host rebuilds ~150ms: declare before use, `receive()` try/catch, `__safeInit`, errors in `KVPV_INIT_ERRORS`; never `delete window.KVPV_*`; `stop()` clears timers. Force `04-engine`→`05-event-manager`.
-- No 3.7MB console paste; use ext/F5. Native: queued writes; reload ext after `edge-addon/*` edits.
+- No 3.7MB paste; ext/F5. `maintenance.lock` holds build; no verify. Native: queued writes; reload ext for `edge-addon/*`.
 - Stale actor: 60s reload keyed `sessionId|actor|reason`; only `contextActors.ready` actionable.
 
 ## Policy/arbitration

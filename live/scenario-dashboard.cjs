@@ -129,4 +129,15 @@ function check(root = DEFAULT_ROOT, options = {}) {
   return scenarioTool.run({ ...options, root });
 }
 
-module.exports = { DEFAULT_ROOT, configPath, read, scenarioState, setCommonSceneBypass, setAutoHold, check, validate };
+function build(root = DEFAULT_ROOT) {
+  assertBuildAllowed(root);
+  try {
+    execFileSync(process.execPath, [path.join(root, 'build.cjs')], { cwd: root, stdio: 'pipe' });
+  } catch (error) {
+    const text = String(error?.stderr || error?.stdout || error?.message || error).trim();
+    throw Error('Build failed; bản đang chạy không đổi: ' + text);
+  }
+  return scenarioState(root);
+}
+
+module.exports = { DEFAULT_ROOT, configPath, read, scenarioState, setCommonSceneBypass, setAutoHold, check, build, validate };
