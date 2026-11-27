@@ -106,6 +106,14 @@ const ma={enabled:true,goal:310,tolerance:24,intervalMs:200,arcDeg:12,holds:0,ca
 let ringRecoveryUntil=0;
 function maBeginRingRecovery(){ringRecoveryUntil=Date.now()+1500;}
 function maRingRecovery(){return Date.now()<ringRecoveryUntil;}
+let centerTapUntil=0,centerTapPoint=null;
+function maBeginCenterTap(point,ms=1800){
+  const x=Number(point?.x),y=Number(point?.y);
+  centerTapPoint=Number.isFinite(x)&&Number.isFinite(y)?{x,y}:null;
+  centerTapUntil=centerTapPoint?Date.now()+Math.max(200,Number(ms)||1800):0;
+  return centerTapPoint;
+}
+function maCenterTap(){return Date.now()<centerTapUntil?centerTapPoint:null;}
 const orbit={timer:null,moves:0,totalMoves:0,skipped:0,lastAt:0,lastPoint:null,reason:'waiting_game',dir:1,
   owner:false,ownerAt:0,ownerReason:'no_lease',owning:false,
   ticks:0,lastTickAt:0,errors:0,lastError:'',startedAt:0,castTimes:[],
@@ -765,7 +773,7 @@ function maStatus(scope=window.KVPV_FAR_SCOPE?.status?.()){
     selfLease:ma.selfLease===true,selfLeases:orbit.selfLeases,pvpGuard:orbit.pvpGuard||'',
     farScope:far,farStandoffEnabled:!farStandoffOff(),farRingMin:farMin(),farRingMax:farMax(),dodge:maDodgePressure(),
     stillScope:still,smartForScope:!farStandoffOff()&&smart.enabled&&!NO_ENTRY_ARC_SCOPES.includes(far),stillScopes:[...stillScopes],standStillScope:ma.tqStandStill===true&&still!=='',tqStandStill:ma.tqStandStill===true,tqGoalExact:true,tqGoalEpsilon:TQ_GOAL_EPSILON,
-    ringRecovery:maRingRecovery(),
+    ringRecovery:maRingRecovery(),centerTap:maCenterTap(),
     farArcOnEntry:{enabled:farArcOnEntry.enabled,enabledForScope:arc,ms:farArcOnEntry.ms,yieldOnReach:farArcOnEntry.yieldOnReach,reached:farArcOnEntry.reachedKey!=='',active:arc&&farArcOnEntry.ms>0&&farArcOnEntry.key!==''&&Date.now()-farArcOnEntry.at<farArcOnEntry.ms},
     diagnosis:maDiagnosis(),
     spots:maSpotsStatus(),
@@ -775,6 +783,7 @@ window.KVPV_MOVE_ATTACK=Object.freeze({enabled:()=>ma.enabled,allow:maAllow,conf
   status:maStatus,hold:maHold,cast:maCast,sync:orbitTick,start:maStartOrbit,stop:maStopOrbit,
   owner:maOwner,owning:()=>orbit.owning===true,standStill:maStandStillScope,
   beginRingRecovery:maBeginRingRecovery,ringRecovery:maRingRecovery,
+  beginCenterTap:maBeginCenterTap,centerTap:maCenterTap,
   recordDamage:maRecordDamage,recordCast:maRecordCast,recordDodge:maRecordDodge,spots:maSpotsStatus,
   orbitActive:()=>ma.enabled&&maOwned()&&orbit.timer!=null&&maStillScope()===''});
 maStartOrbit();

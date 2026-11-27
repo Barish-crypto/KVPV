@@ -855,7 +855,9 @@ __esmLocal43=setScanInterval;
     arrivalSample:null,arrivalSnap:false,positionSample:null,positionRetries:0,positionOffset:0,positionCommands:0,positionPause:null,positionRecovery:0,movement:[],positioning:true,ownMove:false,moveGoal:null,lastInvocation:-Infinity,lastTHAt:-Infinity,fastCasts:0,blockedSteering:0,tqWeaveTuyet:false,tqTuyetCursor:0,askTries:0,askFallbacks:0,askMisses:0,askFirstHit:0,jumpInBasicSkips:0,farRingJumpSkips:0,burstThSkips:0,
 
     finishTarget:null,finishCursor:0,finishLastMove:-Infinity,finishMoveAttempts:0,lastBackgroundTick:-Infinity,skillCursor:0,lastOwnerPhase:null,resumes:0,lastReason:'off',lastError:'',tqSelectedBasic:null,scaledTowerSkillAnimations:0,scaledTowerBasicAnimations:0,
-    ringRecoveryAt:null,ringRecoveryDistance:null,ringRecoveryRetries:0,castBlock:null,history:[]};
+    ringRecoveryAt:null,ringRecoveryDistance:null,ringRecoveryRetries:0,
+    lastBossKey:null,lastBossPos:null,centerTap:{active:false,phase:'idle',key:null,pos:null,goal:null,at:0,doneKey:null,taps:0},
+    castBlock:null,history:[]};
   const thCalibration={autoLocked:false,skillId:null,completedAt:null,reason:'not_started',minHitsPerSkill:3,maxUnconfirmedPerSkill:3};
 
   const mixed={enabled:true,primary:false,primaryStreak:0,hitQuota:null,confirmedSinceTH:0,thCycles:0,rotation:[],rotationCursor:0,wantBasic:false,suspended:false,unconfirmed:0,basicPaceMs:null,ready:new Map(),attempts:0,hits:0,damage:0,examples:[]};
@@ -3215,6 +3217,13 @@ __esmLocal266=bind;
 
       const r=role();if(!r.a||!r.s||!r.c||!r.m){ST.lastReason='missing_components';return;}
 
+      const bossTarget=r.c.target,bossHp=prop(bossTarget,'hp'),bossKey=centreBossKey(bossTarget);
+      if(Array.isArray(bossHp)&&Number.isFinite(Number(bossHp[0]))&&Number(bossHp[0])<=0&&
+         FAR_RING_SCOPES.includes(String(scope?.kind??''))){
+        centreTapTick(r,scope,bossTarget,bossKey);return;
+      }
+      rememberCentreBoss(bossTarget,scope);
+
       const owner=combatOwner(),previousPhase=ST.lastOwnerPhase;
 
       ST.lastOwnerPhase=owner?.phase??'OFF';
@@ -3621,7 +3630,7 @@ __esmLocal299=status;
 
       positionTolerance:CFG.tolerance,positionRetries:ST.positionRetries,positionWaypointExtra:ST.positionOffset,nativeArrivalSnap:ST.arrivalSnap,nativeArrivalExtraTolerance:ST.arrivalSnap?1:0,movementCommands:ST.moves,recoveryResumes:ST.resumes,hitrunPhase:ST.lastOwnerPhase,
 
-      positioning:ST.positioning,castBlock:ST.castBlock,ringRecovery:{at:ST.ringRecoveryAt,distance:ST.ringRecoveryDistance,retries:ST.ringRecoveryRetries},farRecoveries:ST.farRecoveries||0,farRecoveryLast:ST.farRecoveryLast??null,paceMs:currentPace(),scanMs:CFG.scanMs,scheduledScanMs:ST.scheduledScanMs,effectiveScanMs:effectiveScanMs(),adaptivePacing:pacer?.status()??null,fastCasts:ST.fastCasts,blockedNativeSteering:ST.blockedSteering,
+      positioning:ST.positioning,castBlock:ST.castBlock,ringRecovery:{at:ST.ringRecoveryAt,distance:ST.ringRecoveryDistance,retries:ST.ringRecoveryRetries},centreTap:{...ST.centerTap},lastBossKey:ST.lastBossKey,lastBossPos:ST.lastBossPos?{...ST.lastBossPos}:null,farRecoveries:ST.farRecoveries||0,farRecoveryLast:ST.farRecoveryLast??null,paceMs:currentPace(),scanMs:CFG.scanMs,scheduledScanMs:ST.scheduledScanMs,effectiveScanMs:effectiveScanMs(),adaptivePacing:pacer?.status()??null,fastCasts:ST.fastCasts,blockedNativeSteering:ST.blockedSteering,
 
       castAttempts:ST.castAttempts,confirmedCastHitPairs:ST.confirmedPairs,blockedOtherSkills:ST.blocked,
 
@@ -3755,6 +3764,81 @@ __esmLocal317=repairPolling;
     }
   }
 __esmLocal398=recoverFarRing;
+
+  // One post-boss centre tap: after a boss dies, touch its exact last position
+  // once so the next wave/spawn advances, then return to the 306/307 band.
+  // This is a bounded native moveTo under the movement lane; it never claims
+  // a target, casts, sends RPC, or changes cooldowns.
+  const CENTRE_TAP_RADIUS=12,CENTRE_TAP_IN_MS=1800,CENTRE_TAP_OUT_MS=2200;
+
+  function centreBossKey(target){return String(identity(target)||'')+'/'+String(prop(target,'occ')??'');}
+
+  function rememberCentreBoss(target,scope){
+    if(!target||!FAR_RING_SCOPES.includes(String(scope?.kind??'')))return;
+    try{if(__callKVPV1(target)!==true)return;}catch(_){return;}
+    const pos=loc(target);if(!pos)return;
+    ST.lastBossKey=centreBossKey(target);ST.lastBossPos={x:pos.x,y:pos.y};
+  }
+
+  function centreTapAllowed(scope){
+    return scope?.inside===true&&FAR_RING_SCOPES.includes(String(scope?.kind??''))&&
+      String(W._Ba?._rJ?._O$?.ins?.actorId??'')===actorId&&
+      W._Ba?._rJ?._O$?.ins?.isDead!==true&&W.document?.hidden!==true&&
+      W.KVPV_ENTRY_POLICY?.manual!==true&&W.KVPV_EVENT_PRIORITY?.hold?.()!==true&&
+      W.__KVPV_UNIVERSAL_HALTED!==true;
+  }
+
+  function centreTapTick(r,scope,target,key){
+    const ct=ST.centerTap;
+    if(ct.active&&ct.key!==key){ct.active=false;ct.phase='idle';ct.key=null;ct.pos=null;}
+    const pos=loc(target)||ST.lastBossPos,a=loc(r.a),goal=targetDistance();
+    if(!pos||!a||goal===null){ST.lastReason='centre_tap_no_position';return true;}
+    const d=Math.hypot(a.x-pos.x,a.y-pos.y);
+    if(!ct.active){
+      if(ct.doneKey===key){ST.lastReason='centre_tap_done';return true;}
+      if(!centreTapAllowed(scope)){ST.lastReason='centre_tap_gated';return true;}
+      if(W.KVPV?.core?.scene?.combat?.forceClaim?.('08-centre-tap',90,'movement')!==true){
+        ST.lastReason='centre_tap_dispatch_wait';return true;
+      }
+      try{
+        W.KVPV_MOVE_ATTACK?.beginCenterTap?.(pos,CENTRE_TAP_IN_MS);
+        ST.ownMove=true;try{r.m.stop?.();r.m.moveTo(pos.x,pos.y);}finally{ST.ownMove=false;}
+      }finally{W.KVPV?.core?.scene?.combat?.withdraw?.('08-centre-tap','movement');}
+      Object.assign(ct,{active:true,phase:'in',key,pos:{x:pos.x,y:pos.y},goal,
+        at:Date.now(),taps:(ct.taps||0)+1});
+      ST.moves++;ST.lastMove=Date.now();ST.lastReason='centre_tap_enter';
+      note('CENTRE-TAP-ENTER',{key,distance:+d.toFixed(2),goal});
+      return true;
+    }
+    if(ct.phase==='in'){
+      if(d<=CENTRE_TAP_RADIUS||Date.now()-ct.at>=CENTRE_TAP_IN_MS){
+        if(W.KVPV?.core?.scene?.combat?.forceClaim?.('08-centre-tap-exit',90,'movement')!==true){
+          ST.lastReason='centre_tap_exit_dispatch_wait';return true;
+        }
+        try{
+          W.KVPV_MOVE_ATTACK?.beginRingRecovery?.();
+          const ux=(a.x-pos.x)/Math.max(d,1),uy=(a.y-pos.y)/Math.max(d,1);
+          const x=pos.x+ux*goal,y=pos.y+uy*goal;
+          ST.ownMove=true;try{r.m.stop?.();r.m.moveTo(x,y);}finally{ST.ownMove=false;}
+          ST.moveGoal={x,y};ST.moves++;ST.lastMove=Date.now();
+          Object.assign(ct,{phase:'out',at:Date.now()});
+        }finally{W.KVPV?.core?.scene?.combat?.withdraw?.('08-centre-tap-exit','movement');}
+        ST.lastReason='centre_tap_exit';
+        note('CENTRE-TAP-EXIT',{key,distance:+d.toFixed(2),goal});
+      }else ST.lastReason='centre_tap_in_progress';
+      return true;
+    }
+    if(ct.phase==='out'){
+      if(tqCastBand(d,goal)||Date.now()-ct.at>=CENTRE_TAP_OUT_MS){
+        resetRingRecovery();
+        Object.assign(ct,{active:false,phase:'idle',key:null,pos:null,goal:null,doneKey:key});
+        ST.positioning=false;ST.moveGoal=null;ST.lastReason='centre_tap_done';
+        note('CENTRE-TAP-DONE',{key,distance:+d.toFixed(2)});
+      }else ST.lastReason='centre_tap_out_progress';
+      return true;
+    }
+    return false;
+  }
 
 
   function stop(reason='user'){
@@ -3907,7 +3991,8 @@ __esmLocal357=setAfterTHWait;
 
     if(ST.c&&ST.c.obj?.combat?.__KVPV_GUARD_PARENT===ST.c.fn)__getKVPV5()?.stop?.('Leave far-map hook ownership');
 
-    unbind();unlisten();ST.moveGoal=null;return true;
+    unbind();unlisten();ST.moveGoal=null;
+    ST.centerTap.active=false;ST.centerTap.phase='idle';ST.centerTap.key=null;ST.centerTap.pos=null;return true;
 
   }
 __esmLocal361=releaseOutsideScope;

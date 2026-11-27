@@ -158,6 +158,34 @@ test('post-clear radial retreat issues one 307 waypoint even when the next boss 
   assert.deepEqual(harness.report().errors, []);
 });
 
+test('post-boss centre tap touches the boss core then returns to the far ring', () => {
+  for (const [scenario, goal] of [['THIEN_QUAN', 306], ['LINH_LUNG', 307]]) {
+    const harness = makeHarness({ scenario });
+    harness.boot();
+    harness.driveFarRing();
+    harness.advance(100, 20);
+    const before = harness.report().moves.length;
+
+    harness.setBossHp(0, 1000);
+    harness.advance(100, 3);
+    const entered = harness.sandbox.KVPV_TH300.status(false);
+    assert.equal(entered.centreTap.taps, 1, scenario + ' must tap the core once per boss');
+    assert.equal(entered.centreTap.phase, 'in');
+    const moves = harness.report().moves.slice(before);
+    assert.ok(moves.some(move => Math.abs(move.x - 307) < 0.001 && Math.abs(move.y) < 0.001),
+      scenario + ' must issue one native moveTo at the exact boss position');
+
+    harness.advance(100, 25);
+    const done = harness.sandbox.KVPV_TH300.status(false);
+    assert.equal(done.centreTap.active, false);
+    assert.match(String(done.centreTap.doneKey), /9900001/);
+    const exitMoves = harness.report().moves.slice(before);
+    assert.ok(exitMoves.some(move => Math.abs(Math.hypot(move.x - 307, move.y) - goal) < 0.001),
+      scenario + ' must return to the ' + goal + ' ring after the core tap');
+    assert.deepEqual(harness.report().errors, []);
+  }
+});
+
 test('Linh Lung reacquires a new boss wave inside the same floor', () => {
   const harness = makeHarness({ scenario: 'LINH_LUNG' });
   harness.boot();

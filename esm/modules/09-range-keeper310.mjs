@@ -108,6 +108,11 @@ function guardApproach(mover,role,target){
   // A bounded radial correction is the one inward moveTo allowed on all three
   // far rings. Let it through this guard unchanged; TH300 still blocks every
   // other native chase with ST.ownMove/lease checks.
+  const centreTap=W.KVPV_MOVE_ATTACK?.centerTap?.();
+  if(safe&&farStandStill(scope)&&centreTap&&
+     Math.hypot(Number(x)-centreTap.x,Number(y)-centreTap.y)<=0.001){
+   ringRecoveryPasses++;return native.apply(this,[x,y,...rest]);
+  }
   if(safe&&farStandStill(scope)&&W.KVPV_MOVE_ATTACK?.ringRecovery?.()===true){
    ringRecoveryPasses++;return native.apply(this,[x,y,...rest]);
   }

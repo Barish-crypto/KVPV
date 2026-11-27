@@ -147,6 +147,15 @@ __esmLocal4=releaseEntryMove;
         (tqNoHeal()||!hr?.running||hr.phase==='FIGHT');
       const farStandStill=['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(scope?.kind)&&
         W.KVPV_MOVE_ATTACK?.standStill?.()===true;
+      // One bounded post-boss centre tap is a deliberate waypoint, not a
+      // native chase. Let that exact point through before standstill blocks.
+      const centreTap=W.KVPV_MOVE_ATTACK?.centerTap?.();
+      if(centreTap&&scopedMode&&valid()&&scope?.inside&&a&&b&&
+         Array.isArray(hp)&&Number(hp[1])>0&&Number(hp[0])>0&&
+         Number.isFinite(x)&&Number.isFinite(y)&&
+         Math.hypot(x-centreTap.x,y-centreTap.y)<=0.001){
+        log('TQ-STAND','centre tap waypoint');return native.apply(this,[x,y,...args]);
+      }
       if(farStandStill&&W.KVPV_MOVE_ATTACK?.ringRecovery?.()!==true&&scopedMode&&valid()&&scope?.inside&&
          Array.isArray(hp)&&Number(hp[1])>0&&Number(hp[0])>0&&
          __getKVPV2()?.eligible?.(target)){
