@@ -516,11 +516,11 @@ __esmLocal30=completeInfinite;
       S.reason='infinite_cycle_cooldown';
       // After three bosses the 3-hour cooldown is a settled/done state: keep
       // the actor from drifting into another dungeon until the cycle reopens.
-      W.KVPV_SCENE_ENTRY_GUARD?.lock?.('infinite_cycle_cooldown',{until:cycle.nextEntryAt||0});
+      W.KVPV_SCENE_ENTRY_GUARD?.lock?.('infinite_cycle_cooldown',{owner:'infinite_cycle_cooldown',until:cycle.nextEntryAt||0});
       return false;
     }
     const guard=W.KVPV_SCENE_ENTRY_GUARD;
-    if(guard?.status?.().reason==='infinite_cycle_cooldown')guard.unlock('infinite_cycle_ready');
+    if(guard?.status?.().holds?.some?.(hold=>hold.owner==='infinite_cycle_cooldown'))guard.unlock('infinite_cycle_cooldown');
     state.gaveUp=false;
     state.entryMarked=false;
 

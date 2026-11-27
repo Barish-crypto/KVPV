@@ -243,7 +243,64 @@ test('map changes stay untouched outside a far ring unless a module locks its co
   assert.equal(rpc.rqEtScene(7401, 1), false, 'a finished task may lock the map during its cooldown');
   assert.equal(guard.status().lastReason, 'infinite_cycle_cooldown');
 
-  guard.unlock('infinite_cycle_ready');
+  guard.unlock('infinite_cycle_cooldown');
   assert.equal(rpc.rqEtScene(7401, 1), true);
+  assert.deepEqual(harness.report().errors, []);
+});
+
+test('any event cooldown status holds the map until that event reports ready', () => {
+  const harness = makeHarness({ sceneRpc: true });
+  harness.boot();
+  const rpc = harness.sandbox._Ba._sst._Cht.inst;
+  const guard = harness.sandbox.KVPV_SCENE_ENTRY_GUARD;
+  const until = Date.now() + 60000;
+
+  guard.sync('event_cooldown', { reason: 'event_cooldown', cooldownUntil: until });
+  assert.equal(rpc.rqEtScene(7401, 1), false, 'a done event holds other dungeons');
+  assert.equal(guard.status().holds.some(hold => hold.owner === 'event_cooldown'), true);
+  assert.equal(rpc.rqEtScene(0), true, 'exiting the settled event is still allowed');
+
+  guard.sync('event_cooldown', { reason: 'event_ready', cooldownUntil: 0 });
+  assert.equal(guard.status().holds.some(hold => hold.owner === 'event_cooldown'), false);
+  assert.equal(rpc.rqEtScene(7401, 1), true, 'the hold frees as soon as the event is ready');
+  assert.deepEqual(harness.report().errors, []);
+});
+
+test('several settled events hold together and release independently', () => {
+  const harness = makeHarness({ sceneRpc: true });
+  harness.boot();
+  const rpc = harness.sandbox._Ba._sst._Cht.inst;
+  const guard = harness.sandbox.KVPV_SCENE_ENTRY_GUARD;
+  const until = Date.now() + 60000;
+
+  guard.lock('beast_island_cooldown', { owner: 'beast_island', until });
+  guard.sync('peak_completion', { reason: 'three_bosses_dead_waiting_cooldown', nextRetryAt: until });
+  assert.ok(guard.status().holds.some(hold => hold.owner === 'beast_island'));
+  assert.ok(guard.status().holds.some(hold => hold.owner === 'peak_completion'));
+  assert.equal(rpc.rqEtScene(7401, 1), false);
+
+  guard.unlock('beast_island');
+  assert.equal(rpc.rqEtScene(7401, 1), false, 'another event still holds the map');
+  guard.sync('peak_completion', { reason: 'idle' });
+  assert.equal(rpc.rqEtScene(7401, 1), true);
+  assert.deepEqual(harness.report().errors, []);
+});
+
+test('registered event APIs are checked automatically for cooldown holds', () => {
+  const harness = makeHarness({ sceneRpc: true });
+  harness.boot();
+  const rpc = harness.sandbox._Ba._sst._Cht.inst;
+  const guard = harness.sandbox.KVPV_SCENE_ENTRY_GUARD;
+  const until = Date.now() + 60000;
+  harness.sandbox.KVPV_TEST_EVENT = {
+    status: () => ({ reason: 'festival_cooldown', nextEntryAt: until })
+  };
+
+  guard.registerSource('KVPV_TEST_EVENT');
+  assert.equal(rpc.rqEtScene(7401, 1), false, 'auto-detected event cooldown holds the map');
+  assert.ok(guard.status().holds.some(hold => hold.owner === 'source:KVPV_TEST_EVENT'));
+
+  harness.sandbox.KVPV_TEST_EVENT.status = () => ({ reason: 'idle', nextEntryAt: 0 });
+  assert.equal(rpc.rqEtScene(7401, 1), true, 'auto hold clears when the event is ready');
   assert.deepEqual(harness.report().errors, []);
 });

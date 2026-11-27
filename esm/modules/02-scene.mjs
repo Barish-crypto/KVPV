@@ -245,20 +245,123 @@ export function initialize(){
   W.KVPV_STAGE_OWNERSHIP=stageOwnership;
 
   // Every module (engine, daily, red dots, events, Beast Island, ...) reaches
-  // the same native rqEtScene. Do not reject map changes just because a far-ring
-  // scope exists. Only a settled/done state holds the map: a cleared far-ring
-  // run waiting for the next wave, or an explicit cooldown lock such as the
-  // 3-hour Beast Island infinite cycle. Once combat resumes the lock is gone.
+  // the same native rqEtScene. Never reject a map swap just because a far-ring
+  // or dungeon scope exists. A hold may only come from a settled/done state:
+  // a cleared far-ring waiting for its next wave, or any event/dungeon whose
+  // own status reports a cooldown/backoff/waiting-entry window. Holds are
+  // named so several events can finish without clobbering one another, and
+  // release independently when each cycle is ready again.
   const sceneEntry={installed:false,locked:false,reason:'',until:0,
-    denied:0,lastReason:'',lastTarget:null,history:[]};
+    denied:0,lastReason:'',lastTarget:null,history:[],holds:new Map()};
+  const AUTO_HOLD_SOURCES=Object.freeze([
+    'KVPV_BEAST_ISLAND','KVPV_CROSSSERVER_ACHIEVEMENTS','KVPV_DAILY',
+    'KVPV_DAILY_TRIAL','KVPV_EIGHT_CHEST','KVPV_EIGHT_FLOOR','KVPV_EVENTS9',
+    'KVPV_EVENTS13','KVPV_EVENTS24','KVPV_EVENTS25','KVPV_EVENT_PRIORITY',
+    'KVPV_FESTIVAL_FREE','KVPV_FOUR_WORSHIP','KVPV_FREE_DAILY_BAG',
+    'KVPV_FREE_DAILY_SIGN','KVPV_GUILD_BOSS','KVPV_IDLE_DAILY',
+    'KVPV_LILIAN_TEAM_REWARDS','KVPV_LOGIN_STREAK','KVPV_MARRY_ARENA',
+    'KVPV_MARRY_REWARDS','KVPV_MATHAN_RAGE','KVPV_MATHAN_SUMMON',
+    'KVPV_PEAK_CHEST','KVPV_PEAK_COMPLETION','KVPV_QUIZ_AUTO',
+    'KVPV_RUNE_BOSS','KVPV_SEASON_REWARDS','KVPV_SUMMON_BOSS',
+    'KVPV_TIEN_DUYEN_DAI_CHIEN','KVPV_XIANFU_TASKS'
+  ]);
+  const autoSources=new Set(AUTO_HOLD_SOURCES);
+  const SETTLED_HOLD_RE=/(cooldown|backoff|done|finished|completed|three_.*dead|waiting[_-]?(cycle|entry|round|cooldown|retry)|entry_backoff|infinite_cycle|đã xong|đã hạ|đã nhận|chờ \d+|hết hạn)/i;
+  const HOLD_UNTIL_KEYS=['sceneHoldUntil','cooldownUntil','nextEntryAt','nextAttempt',
+    'nextRetryAt','retryAt','pausedUntil','until','nextAt'];
+  const HOLD_MS_KEYS=['sceneHoldInMs','cooldownMs','nextRetryInMs','retryInMs'];
 
-  function setLock(reason,until=0){
-    sceneEntry.locked=true;sceneEntry.reason=String(reason||'scene_locked');
-    sceneEntry.until=Number(until)||0;
+  function numberMs(value){const n=Number(value);return Number.isFinite(n)&&n>0?n:0;}
+  function setHoldInternal(owner,reason,until=0){
+    const key=String(owner||'manual');
+    sceneEntry.holds.set(key,{owner:key,reason:String(reason||key),until:numberMs(until),at:Date.now()});
   }
-  function clearLock(reason){sceneEntry.locked=false;sceneEntry.reason=String(reason||'');sceneEntry.until=0;}
-  function lockScene(reason,options={}){setLock(reason,options?.until);return sceneEntryStatus();}
-  function unlockScene(reason='manual'){clearLock(reason);return sceneEntryStatus();}
+  function clearHoldInternal(owner){sceneEntry.holds.delete(String(owner));}
+  function publishHolds(){
+    const t=Date.now();
+    for(const [owner,hold] of sceneEntry.holds)if(hold.until&&t>=hold.until)sceneEntry.holds.delete(owner);
+    const active=[...sceneEntry.holds.values()].sort((a,b)=>a.at-b.at);
+    sceneEntry.locked=active.length>0;
+    sceneEntry.reason=active.length?active[active.length-1].reason:'';
+    sceneEntry.until=active.reduce((max,hold)=>Math.max(max,hold.until||0),0)||0;
+    return active;
+  }
+
+  function holdState(owner,state){
+    if(!state||typeof state!=='object')return null;
+    const explicit=state.sceneHold;
+    if(explicit&&typeof explicit==='object'){
+      if(explicit.active===false)return null;
+      return {reason:String(explicit.reason||owner),until:numberMs(explicit.until)};
+    }
+    const text=[state.reason,state.lastReason,state.phase,state.status,state.diagnosis]
+      .filter(Boolean).map(String).join(' ');
+    if(!SETTLED_HOLD_RE.test(text))return null;
+    const t=Date.now();
+    let until=0;
+    const containers=[state];
+    for(const value of Object.values(state)){
+      if(value&&typeof value==='object'&&!Array.isArray(value))containers.push(value);
+    }
+    for(const container of containers){
+      for(const key of HOLD_UNTIL_KEYS){
+        const n=Number(container?.[key]);
+        if(Number.isFinite(n)&&n>t){until=n;break;}
+      }
+      if(until)break;
+      for(const key of HOLD_MS_KEYS){
+        const ms=Number(container?.[key]);
+        if(Number.isFinite(ms)&&ms>0){until=t+ms;break;}
+      }
+      if(until)break;
+    }
+    if(!until)return null;
+    return {reason:String(state.reason||state.phase||state.status||owner),until};
+  }
+
+  function syncHold(owner,state){
+    const detected=holdState(owner,state);
+    if(detected)setHoldInternal(owner,detected.reason,detected.until);
+    else clearHoldInternal(owner);
+    return sceneEntryStatus();
+  }
+  function registerSource(name){
+    const key=String(name||'');
+    if(!/^KVPV_[A-Za-z0-9_]+$/.test(key))throw Error('Scene hold source must be a KVPV_* global');
+    autoSources.add(key);
+    return sceneEntryStatus();
+  }
+  function refreshAutoHolds(){
+    for(const name of autoSources){
+      const owner='source:'+name;
+      const api=W[name];
+      if(!api||typeof api.status!=='function'){clearHoldInternal(owner);continue;}
+      let state=null;
+      try{state=api.status();}catch(_){clearHoldInternal(owner);continue;}
+      const detected=holdState(owner,state);
+      if(detected)setHoldInternal(owner,name+':'+detected.reason,detected.until);
+      else clearHoldInternal(owner);
+    }
+  }
+
+  function lockScene(reason,options={}){
+    const owner=String(options?.owner??reason??'manual');
+    setHoldInternal(owner,reason,options?.until);
+    return sceneEntryStatus();
+  }
+  function unlockScene(reason='manual'){
+    const key=String(reason||'manual');
+    if(key==='all'||key==='manual'){
+      for(const owner of [...sceneEntry.holds.keys()]){
+        if(!String(owner).startsWith('source:')&&owner!=='far_ring_done_waiting')clearHoldInternal(owner);
+      }
+    }else{
+      for(const [owner,hold] of [...sceneEntry.holds]){
+        if(owner===key||hold.reason===key||hold.reason.endsWith(':'+key))clearHoldInternal(owner);
+      }
+    }
+    return sceneEntryStatus();
+  }
 
   function autoDoneScope(){
     const far=__getKVPV4?.(),scope=far?.status?.()||{};
@@ -270,13 +373,15 @@ export function initialize(){
   }
 
   function refreshAutoLock(){
-    const auto=autoDoneScope(),autoOwned=!sceneEntry.reason||sceneEntry.reason.startsWith('far_ring_');
-    if(autoOwned){if(auto)setLock(auto);else if(sceneEntry.locked)clearLock('far_ring_active');}
+    refreshAutoHolds();
+    const auto=autoDoneScope();
+    if(auto)setHoldInternal('far_ring_done_waiting',auto,0);
+    else clearHoldInternal('far_ring_done_waiting');
+    publishHolds();
   }
 
   function entryDecision(args){
     refreshAutoLock();
-    if(sceneEntry.locked&&sceneEntry.until&&Date.now()>=sceneEntry.until)clearLock('lock_expired');
     if(!sceneEntry.locked)return {allow:true,reason:'not_locked'};
     const target=Number(args?.[0]);
     if(!Number.isFinite(target))return {allow:true,reason:'no_target'};
@@ -290,10 +395,11 @@ export function initialize(){
 
   function sceneEntryStatus(){
     refreshAutoLock();
-    if(sceneEntry.locked&&sceneEntry.until&&Date.now()>=sceneEntry.until)clearLock('lock_expired');
+    const active=publishHolds();
     return {installed:sceneEntry.installed,locked:sceneEntry.locked,reason:sceneEntry.reason,
       until:sceneEntry.until||null,denied:sceneEntry.denied,
-      lastReason:sceneEntry.lastReason,lastTarget:sceneEntry.lastTarget};
+      lastReason:sceneEntry.lastReason,lastTarget:sceneEntry.lastTarget,
+      holds:active.map(hold=>({owner:hold.owner,reason:hold.reason,until:hold.until||null}))};
   }
 
   function installSceneEntryGuard(){
@@ -317,7 +423,8 @@ export function initialize(){
   }
 
   W.KVPV_SCENE_ENTRY_GUARD=Object.freeze({status:sceneEntryStatus,decision:entryDecision,
-    lock:lockScene,unlock:unlockScene,install:installSceneEntryGuard});
+    lock:lockScene,unlock:unlockScene,sync:syncHold,registerSource,
+    install:installSceneEntryGuard,sources:AUTO_HOLD_SOURCES});
   installSceneEntryGuard();
 
   
