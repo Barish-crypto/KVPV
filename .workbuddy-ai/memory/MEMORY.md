@@ -9,7 +9,7 @@ Daily log `.workbuddy-ai/memory/YYYY-MM-DD.md` (append-only). Durable invariants
 - Scheduler status APIs (`KVPV_DAILY`, `KVPV_V9`, `KVPV_EVENTS13`, `KVPV_EVENTS25`) print only with `status(true)`; default quiet during combat.
 
 ## Policy/arbitration
-- No KNB/fee/GM/forced holy proc; `allowKNB=false`. Keep `MAP_SKILL_SWEEP(_COMMIT)`, `GAP_SKILL_RETREAT`, `PLAYER_ASK_AT`, `ENTRY_POLICY.manual`, `EVENT_PRIORITY`. Host 97 ON; saved `false` wins.
+- No KNB/fee/GM/forced holy proc; `allowKNB=false`. Keep `MAP_SKILL_SWEEP(_COMMIT)`, `GAP_SKILL_RETREAT`, `PLAYER_ASK_AT`, `ENTRY_POLICY.manual`, `EVENT_PRIORITY`. Host 98 ON; saved `false` wins.
 - `KVPV_SCENE_ENTRY_GUARD` wraps `rqEtScene`, NO blanket rejection: named holds via `lock()`/`sync()` or `source:` holds from `KVPV_MODULE_SCENARIOS`; settled far ring adds a hold. Unlock/expiry/resume frees; common scene bypasses; exit `0` + same-map allowed. Beast 48 holds 3h cooldown.
 - Scenarios: config → generated module → `KVPV_MODULE_SCENARIOS`; dashboard edits regen only; explicit build+rollback; `npm run scenarios:check`.
 - Combat lanes `player|companion|movement`; win movement lane before mover/speed; `forceClaim()` emergency-only. Watchdog repairs `waiting_ready_skill_thuong_or_tuyet_hoc`/`combat_dispatch_wait`. TH300 start always `HITRUN_AUTO.rearm()`.
@@ -24,4 +24,5 @@ Daily log `.workbuddy-ai/memory/YYYY-MM-DD.md` (append-only). Durable invariants
 ## Features/dashboard
 - TQ focus OFF default; ON blocks LL/PV auto-entry. Beast `23`: scene 48 (3 bosses/3h + hold), 49 quests, Long Phách 60s; Phượng Huyết red-dot.
 - Linh Lung 922 guard 5s on real mismatch; `fighting` = `scope_ok`. `already_entered` skips until map change/force.
-- Standalone `dashboard/server.cjs` (127.0.0.1:8765). `Chỉ TQ`=12 modules+`scopeLock:'THIEN_QUAN'`; `Bật hết`=97/97+ALL; `Tất acc`=`actor:'*'`; `72` accepts `scopeLock`; `09-modes` refuses non-TQ.
+- Standalone `dashboard/server.cjs` (127.0.0.1:8765). `Chỉ TQ`=12 modules+`scopeLock:'THIEN_QUAN'`; `Bật hết`=98/98+ALL; `Tất acc`=`actor:'*'`; `72` accepts `scopeLock`; `09-modes` refuses non-TQ.
+- `91-free-tq-rewards.js` holds `_Ba._j6._yeh` "Nhận(10)" countdown only inside TQ, restores native `_meh` on leave/stop, never calls `pickTpRwd()`; dashboard category `far`.

@@ -1,12 +1,12 @@
 {
   "version": "1.0.0",
-  "buildId": "b94fd5bab60c",
+  "buildId": "3c4d6690adeb",
   "file": "KVPV_V1_FULL.js",
-  "sha256": "1058c4a9d5888d5f514943f19e83c208bd07ea7476ded6ab28f8d4573ca1ec99",
+  "sha256": "d081204641660b7c8399e64e100236e71b4bd77fd8edc255955ec5bd7c8e2714",
   "extension": {
     "file": "KVPV_V1_ESM.js",
-    "buildId": "48946e8b468a",
-    "sha256": "5ab834d1ecdecb041cb565ec60f5412bbc8ab838afce7e634f5c868cef3b7316"
+    "buildId": "2da3c6dbde2c",
+    "sha256": "370326bfbda3f5a16fdea82958f00d48501d0b62836b580c83bc9c61c7bd53ab"
   },
   "rustCore": {
     "abi": 1,
@@ -140,7 +140,8 @@
     "99-manual-entry.js",
     "99-z-pb-boss-daily.js",
     "90-self-invincibility.js",
-    "00-module-scenarios.js"
+    "00-module-scenarios.js",
+    "91-free-tq-rewards.js"
   ],
   "consolidatedSources": [],
   "embeddedModules": [
@@ -298,6 +299,7 @@
     "80-tienma-quyetchien-pvp.js",
     "81-tranh-ba-tu-phuong-pvp.js",
     "90-self-invincibility.js",
-    "00-module-scenarios.js"
+    "00-module-scenarios.js",
+    "91-free-tq-rewards.js"
   ]
 }

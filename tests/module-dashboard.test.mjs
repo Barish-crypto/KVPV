@@ -92,7 +92,7 @@ test('dashboard state lists the full catalog with per-actor switch state', () =>
     const state = dashboardState(dir, catalog);
     assert.equal(state.default, 'all_on');
     assert.equal(state.modules.length, catalog.selectableOrder.length);
-    assert.equal(state.modules.length, 97);
+    assert.equal(state.modules.length, 98);
     assert.ok(state.modules.every(module => module.file && module.label && module.group));
     assert.equal(CATEGORIES.length, 6);
     assert.deepEqual(state.categories.map(category => category.id), CATEGORIES.map(category => category.id));
@@ -233,7 +233,7 @@ test('standalone dashboard serves its own UI and module API over localhost', asy
     assert.match(html, /\/api\/toggle/);
 
     const initial = await (await fetch(base + '/api/state')).json();
-    assert.equal(initial.state.modules.length, 97);
+    assert.equal(initial.state.modules.length, 98);
     assert.equal(initial.state.categories.length, 6);
     assert.ok(initial.state.modules.every(module => module.category && module.categoryName));
     assert.equal(initial.state.actors[0].modules[target], true);

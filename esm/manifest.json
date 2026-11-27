@@ -125,11 +125,12 @@
     "80-tienma-quyetchien-pvp.js",
     "81-tranh-ba-tu-phuong-pvp.js",
     "90-self-invincibility.js",
-    "00-module-scenarios.js"
+    "00-module-scenarios.js",
+    "91-free-tq-rewards.js"
   ],
   "counts": {
-    "apiFunctions": 897,
-    "sourceFunctions": 6718,
+    "apiFunctions": 901,
+    "sourceFunctions": 6720,
     "unsupportedFunctions": 0
   },
   "modules": [
@@ -54556,6 +54557,21 @@
         "KVPV_MODULE_SCENARIOS"
       ],
       "functions": [],
+      "localFunctions": [],
+      "unsupportedFunctions": []
+    },
+    {
+      "name": "91-free-tq-rewards.js",
+      "module": "./modules/91-free-tq-rewards.mjs",
+      "apis": [
+        "KVPV_FREE_TQ_REWARDS"
+      ],
+      "functions": [
+        "call_KVPV_FREE_TQ_REWARDS_start",
+        "call_KVPV_FREE_TQ_REWARDS_stop",
+        "call_KVPV_FREE_TQ_REWARDS_sync",
+        "call_KVPV_FREE_TQ_REWARDS_status"
+      ],
       "localFunctions": [],
       "unsupportedFunctions": []
     }

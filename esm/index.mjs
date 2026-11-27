@@ -126,6 +126,7 @@ import {initialize as __initialize131,api as __api131} from "./modules/99-manual
 import {initialize as __initialize132,api as __api132} from "./modules/99-z-pb-boss-daily.mjs";
 import {initialize as __initialize133,api as __api133} from "./modules/90-self-invincibility.mjs";
 import {initialize as __initialize134,api as __api134} from "./modules/00-module-scenarios.mjs";
+import {initialize as __initialize135,api as __api135} from "./modules/91-free-tq-rewards.mjs";
 import {call_KVPV_ACCOUNT_POLICY_pollingGap as __function0_0} from "./modules/00-account-policy.mjs";
 import {call_KVPV_ACCOUNT_POLICY_status as __function0_1} from "./modules/00-account-policy.mjs";
 import {local_anonymous_6_1_0 as __function0_2} from "./modules/00-account-policy.mjs";
@@ -7495,6 +7496,10 @@ import {local_status_2 as __function131_4} from "./modules/99-manual-entry.mjs";
 import {call_KVPV_PB_BOSS_DAILY_status as __function132_0} from "./modules/99-z-pb-boss-daily.mjs";
 import {local_anonymous_2_1_0 as __function132_1} from "./modules/99-z-pb-boss-daily.mjs";
 import {local_status_1 as __function132_2} from "./modules/99-z-pb-boss-daily.mjs";
+import {call_KVPV_FREE_TQ_REWARDS_start as __function133_0} from "./modules/91-free-tq-rewards.mjs";
+import {call_KVPV_FREE_TQ_REWARDS_stop as __function133_1} from "./modules/91-free-tq-rewards.mjs";
+import {call_KVPV_FREE_TQ_REWARDS_sync as __function133_2} from "./modules/91-free-tq-rewards.mjs";
+import {call_KVPV_FREE_TQ_REWARDS_status as __function133_3} from "./modules/91-free-tq-rewards.mjs";
 export * from './api.mjs';
 
 export {__function0_0 as m0_call_KVPV_ACCOUNT_POLICY_pollingGap};
@@ -14863,6 +14868,10 @@ export {__function131_4 as m131_local_status_2};
 export {__function132_0 as m132_call_KVPV_PB_BOSS_DAILY_status};
 export {__function132_1 as m132_local_anonymous_2_1_0};
 export {__function132_2 as m132_local_status_1};
+export {__function133_0 as m133_call_KVPV_FREE_TQ_REWARDS_start};
+export {__function133_1 as m133_call_KVPV_FREE_TQ_REWARDS_stop};
+export {__function133_2 as m133_call_KVPV_FREE_TQ_REWARDS_sync};
+export {__function133_3 as m133_call_KVPV_FREE_TQ_REWARDS_status};
 
 export const moduleFunctions=Object.freeze({
   "00-account-policy.js":Object.freeze({"call_KVPV_ACCOUNT_POLICY_pollingGap":__function0_0,"call_KVPV_ACCOUNT_POLICY_status":__function0_1,"local_anonymous_6_1_0":__function0_2,"local_focused_1":__function0_3,"local_pollingGap_2":__function0_4,"local_status_3":__function0_5,"local_anonymous_39_87_4":__function0_6}),
@@ -14991,6 +15000,7 @@ export const moduleFunctions=Object.freeze({
   "89-free-daily-sign.js":Object.freeze({"call_KVPV_FREE_DAILY_SIGN_start":__function130_0,"call_KVPV_FREE_DAILY_SIGN_stop":__function130_1,"call_KVPV_FREE_DAILY_SIGN_tick":__function130_2,"call_KVPV_FREE_DAILY_SIGN_status":__function130_3,"call_KVPV_FREE_DAILY_SIGN__handoff":__function130_4,"local_anonymous_3_1_0":__function130_5,"local_model_1":__function130_6,"local_api_2":__function130_7,"local_now_3":__function130_8,"local_owned_4":__function130_9,"local_persist_5":__function130_10,"local_restore_6":__function130_11,"local_tick_7":__function130_12,"local_anonymous_22_31_8":__function130_13,"local_start_9":__function130_14,"local_stop_10":__function130_15,"local_status_11":__function130_16,"local_anonymous_34_116_12":__function130_17,"local__handoff_13":__function130_18}),
   "99-manual-entry.js":Object.freeze({"call_KVPV_MANUAL_ENTRY_main":__function131_0,"call_KVPV_MANUAL_ENTRY_status":__function131_1,"local_anonymous_2_1_0":__function131_2,"local_main_1":__function131_3,"local_status_2":__function131_4}),
   "99-z-pb-boss-daily.js":Object.freeze({"call_KVPV_PB_BOSS_DAILY_status":__function132_0,"local_anonymous_2_1_0":__function132_1,"local_status_1":__function132_2}),
+  "91-free-tq-rewards.js":Object.freeze({"call_KVPV_FREE_TQ_REWARDS_start":__function133_0,"call_KVPV_FREE_TQ_REWARDS_stop":__function133_1,"call_KVPV_FREE_TQ_REWARDS_sync":__function133_2,"call_KVPV_FREE_TQ_REWARDS_status":__function133_3}),
 });
 export const moduleInitializers=Object.freeze({
   "00-account-policy.js":__initialize0,
@@ -15121,6 +15131,7 @@ export const moduleInitializers=Object.freeze({
   "99-z-pb-boss-daily.js":__initialize132,
   "90-self-invincibility.js":__initialize133,
   "00-module-scenarios.js":__initialize134,
+  "91-free-tq-rewards.js":__initialize135,
 });
 export const moduleApis=Object.freeze({
   "00-account-policy.js":__api0,
@@ -15251,6 +15262,7 @@ export const moduleApis=Object.freeze({
   "99-z-pb-boss-daily.js":__api132,
   "90-self-invincibility.js":__api133,
   "00-module-scenarios.js":__api134,
+  "91-free-tq-rewards.js":__api135,
 });
 let initialized=false;
 const __initErrors={};
@@ -15390,6 +15402,7 @@ export function initializeAll(){
   __safeInit('120',()=>{__initialize120();});
   __safeInit('133',()=>{__initialize133();});
   __safeInit('134',()=>{__initialize134();});
+  __safeInit('135',()=>{__initialize135();});
   globalThis.KVPV_DESKTOP_CONTROL?.sync?.();
   initialized=true;
   return moduleApis;

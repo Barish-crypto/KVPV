@@ -13,5 +13,6 @@
   "11-auto-tianquan.js": "KVPV_TQ_AUTO_CONTROL",
   "62-resume-stage.js": "KVPV_STAGE_RESUME_CONTROL",
   "85-le-hoi-khu-thu-boss.js": "KVPV_LE_HOI_KHU_THU",
-  "86-dinh-cao-basic-combo.js": "KVPV_DINH_CAO_BASIC_COMBO"
+  "86-dinh-cao-basic-combo.js": "KVPV_DINH_CAO_BASIC_COMBO",
+  "91-free-tq-rewards.js": "KVPV_FREE_TQ_REWARDS"
 }

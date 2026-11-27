@@ -26,7 +26,8 @@ const CATEGORY_OVERRIDES = Object.freeze({
   '64-eight-chest.js': 'loot',
   '74-tien-ton-native-auto.js': 'combat',
   '60-quiz-auto.js': 'event',
-  '31-cuu-tieu-lenh.js': 'quest'
+  '31-cuu-tieu-lenh.js': 'quest',
+  '91-free-tq-rewards.js': 'far'
 });
 
 const PRESETS = Object.freeze({

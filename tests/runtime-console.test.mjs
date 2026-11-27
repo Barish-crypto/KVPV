@@ -13,7 +13,7 @@ const read = name => fs.readFileSync(path.join(root, name), 'utf8');
 test('generated full bundle boots with no initializer, timer or console errors', () => {
   const report = run({ steps: 120, stepMs: 100 });
   assert.equal(report.runtimeReady, '1.0.0');
-  assert.equal(report.moduleSet, 97);
+  assert.equal(report.moduleSet, 98);
   assert.deepEqual(report.initErrors, {});
   assert.deepEqual(report.uncaught, []);
   assert.deepEqual(report.errors, []);
