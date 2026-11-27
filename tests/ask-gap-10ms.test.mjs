@@ -42,36 +42,36 @@ function installGlobals() {
   return w;
 }
 
-test('shared ask gap defaults to 100ms and remains user-configurable', () => {
+test('shared ask gap defaults to 50ms and remains user-configurable', () => {
   const w = installGlobals();
   initPacing();
   const pacing = w.KVPV_SKILL_PACING.create();
-  assert.equal(w.KVPV_ASK_GAP_MS, 100);
-  assert.equal(pacing.status().askGapMs, 100);
+  assert.equal(w.KVPV_ASK_GAP_MS, 50);
+  assert.equal(pacing.status().askGapMs, 50);
   w.KVPV_ASK_GAP_MS = 3000;
   assert.equal(pacing.status().askGapMs, 3000, 'console override must be visible in status');
-  w.KVPV_ASK_GAP_MS = 100;
+  w.KVPV_ASK_GAP_MS = 50;
 });
 
-test('TH300 sweep and combo status report the 100ms ask gap with a 1ms scan config', () => {
+test('TH300 sweep and combo status report the 50ms ask gap with a 1ms scan config', () => {
   const w = installGlobals();
   initPacing();
   initRange();
   assert.equal(typeof w.KVPV_TH300?.start, 'function', 'TH300 API must install after initialize');
   assert.equal(typeof w.KVPV_TH300?.status, 'function', 'TH300 status must install after initialize');
-  assert.equal(w.KVPV_COMBO_POLICY.status().askGapMs, 100);
+  assert.equal(w.KVPV_COMBO_POLICY.status().askGapMs, 50);
   const source = read('esm/modules/08-range-evidence.mjs');
-  assert.ok(source.includes('mặc định 100 ms'), 'range header must advertise the active 100ms default');
+  assert.ok(source.includes('mặc định 50 ms'), 'range header must advertise the active 50ms default');
   assert.ok(!source.includes('mặc định 500 ms'), 'range header must not keep the old 500ms default');
   assert.ok(source.includes('12 đòn thường và 5000 ms'), 'range header must match the TH policy');
-  assert.ok(read('esm/modules/00-skill-pacing.mjs').includes('mặc định 100 ms'), 'pacing header must match the active default');
+  assert.ok(read('esm/modules/00-skill-pacing.mjs').includes('mặc định 50 ms'), 'pacing header must match the active default');
   assert.match(source, /const ASK_TRIES=5;/);
   assert.ok(read('docs-tieng-viet/HUONG_DAN.md').includes('thử tối đa 5 ứng viên'), 'guide must match ASK_TRIES=5');
   assert.match(source, /scanMs:1,/);
   assert.match(source, /basicAnimationSpeed:99/);
   assert.match(source, /const mixed=\{enabled:true/);
   assert.match(source, /tqFive\?\.setTuyetHoc\?\.\(true\)/);
-  assert.match(source, /const askGap=\(\)=>\{const n=Number\(W\.KVPV_ASK_GAP_MS\?\?100\)/);
+  assert.match(source, /const askGap=\(\)=>\{const n=Number\(W\.KVPV_ASK_GAP_MS\?\?50\)/);
   assert.match(source, /<askGap\(\)/);
   assert.match(source, /const effectiveScanMs=\(\)=>Math\.max\(Number\(CFG\.scanMs\)\|\|1,askGap\(\)\)/);
   assert.doesNotMatch(source, /KVPV_PLAYER_ASK_AT\?\?-Infinity\)<100/);
@@ -97,7 +97,7 @@ test('every canonical ask gate uses the shared gap, not a stale hardcoded defaul
   assert.match(engine, /timerMs:10/);
   assert.match(engine, /return fastPollReasons\.has\(S\.reason\)\?4:targetPollReasons\.has\(S\.reason\)\?4:10/);
   const outside = read('esm/modules/12-basic-outside.mjs');
-  assert.match(outside, /castGap=__captureESMFunction\(\(__esmLocal12=\(\(\)=>\{const n=Number\(W\.KVPV_ASK_GAP_MS\?\?100\)/);
+  assert.match(outside, /castGap=__captureESMFunction\(\(__esmLocal12=\(\(\)=>\{const n=Number\(W\.KVPV_ASK_GAP_MS\?\?50\)/);
   assert.ok(outside.includes('Math.max(requested,castGap())'), 'outside poll must not outrun the ask gate');
   assert.match(read('esm/modules/08-range-evidence.mjs'), /W\.KVPV_TH300_RUNNING=true/, 'TH300 must publish a cheap running flag');
   assert.ok(read('esm/modules/84-basic310-universal.mjs').includes('KVPV_TH300_RUNNING'), '84 must yield without building status');

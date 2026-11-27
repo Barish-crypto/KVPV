@@ -1102,7 +1102,7 @@ __esmLocal24=stop;
     if(!W.KVPV_COMPANION_COMBAT)return 'gói skill chưa có KVPV_COMPANION_COMBAT để áp dụng';
     const cc=W.KVPV_COMPANION_COMBAT?.status?.()??null,th=W.KVPV_TH300?.status?.(false)??null;
     if(!cc)return 'gói skill chưa đọc được trạng thái companion';
-    const ask=Number(W.KVPV_ASK_GAP_MS??100),lines=[];
+    const ask=Number(W.KVPV_ASK_GAP_MS??50),lines=[];
     lines.push(packageRuntime.actorRole==='clone'?'actor clone: '+P.rate.maxPerSec+' cast/s':'actor chính: '+P.rate.maxPerSec+' cast/s');
     if(Number.isFinite(ask)&&ask>=1500)lines.push('sàn hỏi skill '+ask+'ms (~'+(1000/ask).toFixed(1)+' lượt/s)');
     if(cc.enabled!==true)lines.push('companion combat đang tắt');
