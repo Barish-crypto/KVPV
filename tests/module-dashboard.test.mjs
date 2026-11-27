@@ -14,14 +14,15 @@ const { forceAllModules, dashboardState, applyModuleToggle, applyModuleSetAll, a
 const { createDashboardServer } = require('../dashboard/server.cjs');
 
 const actor = '10228867268946';
+const otherActor = '10228867268941';
 const target = '09-combat-engine.js';
 
-function fixture() {
+function fixture(ids = [actor]) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kvpv-module-dashboard-'));
   fs.mkdirSync(path.join(dir, '.kvpv-live'), { recursive: true });
   fs.writeFileSync(path.join(dir, '.kvpv-live', 'desktop-controls.json'), JSON.stringify({
     schema: 1,
-    actors: { [actor]: { revision: 'a'.repeat(32), distance: 306, modules: {} } }
+    actors: Object.fromEntries(ids.map(id => [id, { revision: 'a'.repeat(32), distance: 306, modules: {} }]))
   }) + '\n');
   return dir;
 }
@@ -113,6 +114,25 @@ test('Thien Quan preset enables only the minimal ring module set', () => {
   }
 });
 
+test('dashboard changes can target every saved actor at once', () => {
+  const dir = fixture([actor, otherActor]);
+  try {
+    const catalog = moduleCatalog(root);
+    const preset = applyModulePreset(dir, '*', 'tianquan', catalog);
+    assert.deepEqual(preset.actors.map(row => row.actor), [actor, otherActor]);
+    for (const row of preset.actors) {
+      const on = Object.entries(row.modules).filter(([, value]) => value === true).map(([file]) => file).sort();
+      assert.deepEqual(on, [...PRESETS.tianquan].sort());
+    }
+    const toggled = applyModuleToggle(dir, '*', target, false, catalog);
+    assert.ok(toggled.actors.every(row => row.modules[target] === false));
+    const all = applyModuleSetAll(dir, '*', true, catalog);
+    assert.ok(all.actors.every(row => Object.values(row.modules).every(value => value === true)));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('standalone dashboard serves its own UI and module API over localhost', async () => {
   const dir = fixture();
   const catalog = moduleCatalog(root);
@@ -125,6 +145,8 @@ test('standalone dashboard serves its own UI and module API over localhost', asy
     const html = await page.text();
     assert.match(html, /KVPV Modules/);
     assert.match(html, /id="actor"/);
+    assert.match(html, /id="all"/);
+    assert.match(html, /Tất acc/);
     assert.match(html, /id="cat"/);
     assert.match(html, /id="preset"/);
     assert.match(html, /\/api\/preset/);
@@ -163,6 +185,15 @@ test('standalone dashboard serves its own UI and module API over localhost', asy
       .sort();
     assert.deepEqual(presetOn, [...PRESETS.tianquan].sort());
 
+    const allActors = await (await fetch(base + '/api/preset', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ actor: '*', preset: 'tianquan' })
+    })).json();
+    assert.ok(allActors.state.actors.every(row => {
+      const on = Object.entries(row.modules).filter(([, value]) => value === true).map(([file]) => file).sort();
+      return JSON.stringify(on) === JSON.stringify([...PRESETS.tianquan].sort());
+    }));
+
     const badPreset = await fetch(base + '/api/preset', {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ actor, preset: 'missing' })
@@ -190,7 +221,7 @@ test('dashboard switches stay clickable after a toggle', async () => {
   function fakeNode(tag) {
     return {
       tag, children: [], parent: null, style: {}, value: '', textContent: '',
-      className: '', type: '', disabled: false,
+      className: '', type: '', disabled: false, checked: false,
       append(...nodes) {
         nodes.forEach(node => { node.parent = this; this.children.push(node); });
       },
@@ -212,7 +243,7 @@ test('dashboard switches stay clickable after a toggle', async () => {
   }
   try {
     let state = dashboardState(dir, catalog);
-    const dom = Object.fromEntries(['actor', 'cat', 'q', 'f', 'sum', 'err', 'list', 'conn', 'preset', 'on', 'off']
+    const dom = Object.fromEntries(['actor', 'all', 'cat', 'q', 'f', 'sum', 'err', 'list', 'conn', 'preset', 'on', 'off']
       .map(id => [id, fakeNode(id)]));
     dom.cat.value = 'all';
     dom.f.value = 'all';

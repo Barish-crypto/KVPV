@@ -20,7 +20,8 @@ const PAGE = String.raw`<!doctype html><html lang="vi"><head><meta charset="utf-
 h1{font-size:15px;margin:0 6px 0 0;white-space:nowrap}
 .pill{font-size:11px;color:#20428a;background:#eef4ff;border:1px solid #d7e3ff;border-radius:99px;padding:2px 7px}
 select,input{border:1px solid var(--line);border-radius:6px;padding:5px 7px;font:inherit;color:var(--fg);background:#fff}
-select{min-width:180px}input{flex:1;min-width:170px}
+select{min-width:180px}input{flex:1;min-width:170px}input[type=checkbox]{flex:none;min-width:0;padding:0;width:14px;height:14px;accent-color:var(--acc)}
+.all{display:flex;align-items:center;gap:4px;color:var(--mut);font-size:12px;white-space:nowrap}
 button{border:1px solid var(--line);background:#fff;color:var(--fg);border-radius:6px;padding:5px 8px;font:inherit;cursor:pointer}
 button:hover:not(:disabled){border-color:var(--acc);color:var(--acc)}button:disabled{opacity:.5;cursor:default}
 button.primary{background:var(--acc);border-color:var(--acc);color:#fff}button.danger{color:var(--warn)}
@@ -36,7 +37,7 @@ button.primary{background:var(--acc);border-color:var(--acc);color:#fff}button.d
 .empty{padding:18px;text-align:center;color:var(--mut)}
 .grp{margin-top:9px}.grp h2{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--mut);margin:0 0 4px 2px}
 </style></head><body><div class="wrap">
-<div class="bar"><h1>KVPV Modules</h1><span class="pill" id="conn">…</span><select id="actor"></select><select id="cat"><option value="all">Tất cả nhóm</option></select><input id="q" type="search" placeholder="Tìm module / API…"><select id="f"><option value="all">Tất cả</option><option value="on">Bật</option><option value="off">Tắt</option></select><button id="preset" title="Bật đúng bộ tối thiểu cho Thiên Quan">Chỉ TQ</button><button id="on" class="primary">Bật hết</button><button id="off" class="danger">Tắt hết</button></div>
+<div class="bar"><h1>KVPV Modules</h1><span class="pill" id="conn">…</span><select id="actor"></select><label class="all" title="Áp dụng thay đổi cho mọi nhân vật"><input id="all" type="checkbox"> Tất acc</label><select id="cat"><option value="all">Tất cả nhóm</option></select><input id="q" type="search" placeholder="Tìm module / API…"><select id="f"><option value="all">Tất cả</option><option value="on">Bật</option><option value="off">Tắt</option></select><button id="preset" title="Bật đúng bộ tối thiểu cho Thiên Quan">Chỉ TQ</button><button id="on" class="primary">Bật hết</button><button id="off" class="danger">Tắt hết</button></div>
 <div class="sum" id="sum">Đang đọc…</div><div class="err" id="err"></div><div id="list"><div class="empty">Đang tải…</div></div>
 </div><script>
 (function(){"use strict";
@@ -48,16 +49,17 @@ function renderActors(){var s=el("actor");s.replaceChildren.apply(s,state.actors
 function categories(){if(Array.isArray(state.categories)&&state.categories.length)return state.categories;var seen={},out=[];state.modules.forEach(function(x){var id=x.category||"system";if(!seen[id]){seen[id]=1;out.push({id:id,name:x.categoryName||id})}});return out}
 function renderCategories(){var s=el("cat"),keep=s.value,options=[{value:"all",label:"Tất cả nhóm"}].concat(categories().map(function(c){return {value:c.id,label:c.name}}));s.replaceChildren.apply(s,options.map(function(o){var e=document.createElement("option");e.value=o.value;e.textContent=o.label;return e}));s.value=options.some(function(o){return o.value===keep})?keep:"all"}
 function settings(){var a=state.actors.find(function(x){return x.actor===actor});return a?a.modules:{}}
-function render(){if(!state)return;var m=settings(),q=el("q").value.trim().toLowerCase(),f=el("f").value,cat=el("cat").value,rows=state.modules.filter(function(x){var enabled=m[x.file]===true,id=x.category||"system";if(cat!=="all"&&id!==cat)return false;if(f==="on"&&!enabled||f==="off"&&enabled)return false;return !q||(x.file+" "+x.label+" "+(x.categoryName||"")).toLowerCase().indexOf(q)>=0});
+function target(){return el("all").checked?"*":actor}
+function render(){if(!state)return;el("actor").disabled=el("all").checked;var m=settings(),q=el("q").value.trim().toLowerCase(),f=el("f").value,cat=el("cat").value,rows=state.modules.filter(function(x){var enabled=m[x.file]===true,id=x.category||"system";if(cat!=="all"&&id!==cat)return false;if(f==="on"&&!enabled||f==="off"&&enabled)return false;return !q||(x.file+" "+x.label+" "+(x.categoryName||"")).toLowerCase().indexOf(q)>=0});
 var totalOn=state.modules.filter(function(x){return m[x.file]===true}).length;el("sum").textContent=state.modules.length+" module · "+totalOn+" bật · "+(state.modules.length-totalOn)+" tắt";
 var list=el("list");if(!rows.length){list.innerHTML='<div class="empty">Không có module phù hợp.</div>';return}
 var nodes=categories().map(function(c){return {category:c,items:rows.filter(function(x){return (x.category||"system")===c.id})}}).filter(function(g){return g.items.length>0}).map(function(g){var sec=document.createElement("section");sec.className="grp";var h=document.createElement("h2");h.textContent=g.category.name+" · "+g.items.length;var grid=document.createElement("div");grid.className="grid";g.items.forEach(function(x){var enabled=m[x.file]===true,d=document.createElement("div");d.className="item"+(enabled?"":" off");var n=document.createElement("div");n.className="n";var a=document.createElement("strong");a.textContent=x.file;var b=document.createElement("span");b.textContent=x.label;n.append(a,b);var btn=document.createElement("button");btn.className="sw";btn.type="button";btn.setAttribute("aria-pressed",String(enabled));btn.disabled=busy||!actor;btn.onclick=function(){toggle(x.file,!enabled)};d.append(n,btn);grid.append(d)});sec.append(h,grid);return sec});list.replaceChildren.apply(list,nodes)}
 function apply(next){state=next;if(!state.actors.some(function(a){return a.actor===actor}))actor=state.actors[0]&&state.actors[0].actor||"";renderActors();render()}
 function lock(on){busy=on;var list=el("list");list.style.pointerEvents=on?"none":"";Array.prototype.forEach.call(list.querySelectorAll("button.sw"),function(b){b.disabled=on||!actor})}
-function toggle(file,enabled){if(busy||!actor)return;lock(true);err("");api("/api/toggle",{actor:actor,file:file,enabled:enabled}).then(apply).catch(err).finally(function(){lock(false)})}
-function setAll(enabled){if(busy||!actor)return;if(!enabled&&!window.confirm("Tắt toàn bộ module cho nhân vật này?"))return;lock(true);err("");api("/api/set-all",{actor:actor,enabled:enabled}).then(apply).catch(err).finally(function(){lock(false)})}
-function preset(id){if(busy||!actor)return;if(!window.confirm("Chuyển sang cấu hình tối thiểu Thiên Quan? Các module ngoài danh sách sẽ bị tắt."))return;lock(true);err("");api("/api/preset",{actor:actor,preset:id}).then(apply).catch(err).finally(function(){lock(false)})}
-el("actor").onchange=function(e){actor=e.target.value;render()};el("cat").onchange=render;el("q").oninput=render;el("f").onchange=render;el("preset").onclick=function(){preset("tianquan")};el("on").onclick=function(){setAll(true)};el("off").onclick=function(){setAll(false)};
+function toggle(file,enabled){if(busy||!target())return;lock(true);err("");api("/api/toggle",{actor:target(),file:file,enabled:enabled}).then(apply).catch(err).finally(function(){lock(false)})}
+function setAll(enabled){if(busy||!target())return;if(!enabled&&!window.confirm("Tắt toàn bộ module cho "+(el("all").checked?"tất cả nhân vật":"nhân vật này")+"?"))return;lock(true);err("");api("/api/set-all",{actor:target(),enabled:enabled}).then(apply).catch(err).finally(function(){lock(false)})}
+function preset(id){if(busy||!target())return;if(!window.confirm("Chuyển sang cấu hình tối thiểu Thiên Quan cho "+(el("all").checked?"tất cả nhân vật":"nhân vật này")+"? Các module ngoài danh sách sẽ bị tắt."))return;lock(true);err("");api("/api/preset",{actor:target(),preset:id}).then(apply).catch(err).finally(function(){lock(false)})}
+el("actor").onchange=function(e){actor=e.target.value;render()};el("all").onchange=function(){el("actor").disabled=this.checked;render()};el("cat").onchange=render;el("q").oninput=render;el("f").onchange=render;el("preset").onclick=function(){preset("tianquan")};el("on").onclick=function(){setAll(true)};el("off").onclick=function(){setAll(false)};
 refresh()})();
 </script></body></html>`;
 

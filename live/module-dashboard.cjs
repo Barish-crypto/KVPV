@@ -110,37 +110,49 @@ function dashboardState(root, catalog = moduleCatalog(root)) {
   };
 }
 
-function applyModuleToggle(root, actor, file, enabled, catalog = moduleCatalog(root)) {
+function targetActors(root, actor) {
+  if (actor === '*') {
+    const actors = Object.keys(controls.readControlDocument(root).actors);
+    if (!actors.length) throw Error('Character profile not found');
+    return actors;
+  }
   if (typeof actor !== 'string' || !ACTOR_RE.test(actor)) throw Error('Invalid character reference');
+  return [actor];
+}
+
+function applyModuleToggle(root, actor, file, enabled, catalog = moduleCatalog(root)) {
+  const actors = targetActors(root, actor);
   if (typeof file !== 'string' || !catalog.selectableOrder.includes(file)) throw Error('Invalid module file');
   if (typeof enabled !== 'boolean') throw Error('Invalid module state');
-  const doc = controls.readControlDocument(root);
-  const previous = doc.actors[actor];
-  if (!previous) throw Error('Character profile not found');
-  const modules = Object.fromEntries(catalog.selectableOrder.map(name => [
-    name, previous.modules?.[name] !== false
-  ]));
-  modules[file] = enabled;
-  controls.writeModuleControls(root, actor, modules);
+  for (const id of actors) {
+    const doc = controls.readControlDocument(root);
+    const previous = doc.actors[id];
+    if (!previous) throw Error('Character profile not found');
+    const modules = Object.fromEntries(catalog.selectableOrder.map(name => [
+      name, previous.modules?.[name] !== false
+    ]));
+    modules[file] = enabled;
+    controls.writeModuleControls(root, id, modules);
+  }
   return dashboardState(root, catalog);
 }
 
 function applyModuleSetAll(root, actor, enabled, catalog = moduleCatalog(root)) {
-  if (typeof actor !== 'string' || !ACTOR_RE.test(actor)) throw Error('Invalid character reference');
+  const actors = targetActors(root, actor);
   if (typeof enabled !== 'boolean') throw Error('Invalid module state');
   const modules = Object.fromEntries(catalog.selectableOrder.map(file => [file, enabled]));
-  controls.writeModuleControls(root, actor, modules);
+  for (const id of actors) controls.writeModuleControls(root, id, modules);
   return dashboardState(root, catalog);
 }
 
 function applyModulePreset(root, actor, preset, catalog = moduleCatalog(root)) {
-  if (typeof actor !== 'string' || !ACTOR_RE.test(actor)) throw Error('Invalid character reference');
+  const actors = targetActors(root, actor);
   const files = PRESETS[String(preset)];
   if (!Array.isArray(files)) throw Error('Invalid module preset');
   if (files.some(file => !catalog.selectableOrder.includes(file))) throw Error('Preset module missing from catalog');
   const enabled = new Set(files);
   const modules = Object.fromEntries(catalog.selectableOrder.map(file => [file, enabled.has(file)]));
-  controls.writeModuleControls(root, actor, modules);
+  for (const id of actors) controls.writeModuleControls(root, id, modules);
   return dashboardState(root, catalog);
 }
 
