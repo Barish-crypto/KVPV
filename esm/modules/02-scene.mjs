@@ -3,8 +3,10 @@
  * Giữ và nhả lease để hai module không cùng chiếm một map. Có claim combat theo lane người chơi, lane đồng hành và lane di chuyển, kèm ưu tiên.
  * Module không sở hữu lane thì không được chọn skill, gửi đòn hoặc đổi tốc độ di chuyển.
  * Stage ownership tách riêng: resume ải và thí luyện không được giành stage.auto của nhau.
- * API này không tự khởi tạo đổi cảnh và không tự tạo timer riêng; nó chỉ có thể
- * bọc rqEtScene để từ chối lệnh đổi sang phó bản khác trong lúc đang đánh TQ/LL/PV.
+ * API này không tự khởi tạo đổi cảnh và không tự tạo timer riêng; nó chỉ bọc
+ * rqEtScene để giữ map khi một việc đã xong và đang chờ (TQ/LL/PV đã clear
+ * chờ wave mới, hoặc cooldown 3 giờ của Thần Thú vô hạn). Khi đang đánh hoặc
+ * ở map thường không can thiệp vào lệnh đổi map.
  */
 import {getKVPV_CONFIRM_POPUPS as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_DAILY_TRIAL as __getKVPV2,getKVPV_EIGHT_FLOOR as __getKVPV3,getKVPV_FAR_SCOPE as __getKVPV4,getKVPV_HITRUN1 as __getKVPV5,getKVPV_MODE as __getKVPV6,getKVPV_TQ_SCOPE as __getKVPV7} from '../api.mjs';
 function __captureESMFunction(fn,name){
@@ -243,37 +245,55 @@ export function initialize(){
   W.KVPV_STAGE_OWNERSHIP=stageOwnership;
 
   // Every module (engine, daily, red dots, events, Beast Island, ...) reaches
-  // the same native rqEtScene. Gating each module one by one kept missing a
-  // sender, so arbitrate the shared RPC here: while a far-ring dungeon owns the
-  // player, another dungeon entry is rejected before it reaches the server.
-  const sceneEntry={installed:false,denied:0,lastReason:'',lastTarget:null,history:[]};
+  // the same native rqEtScene. Do not reject map changes just because a far-ring
+  // scope exists. Only a settled/done state holds the map: a cleared far-ring
+  // run waiting for the next wave, or an explicit cooldown lock such as the
+  // 3-hour Beast Island infinite cycle. Once combat resumes the lock is gone.
+  const sceneEntry={installed:false,locked:false,reason:'',until:0,
+    denied:0,lastReason:'',lastTarget:null,history:[]};
 
-  function sceneTypeOf(map){
-    const n=Number(map);
-    if(!Number.isFinite(n)||n<=0)return null;
-    const type=Number(W._ft?._po?.ins?.getCfgById?.(n)?.[7]);
-    return Number.isFinite(type)?type:null;
+  function setLock(reason,until=0){
+    sceneEntry.locked=true;sceneEntry.reason=String(reason||'scene_locked');
+    sceneEntry.until=Number(until)||0;
+  }
+  function clearLock(reason){sceneEntry.locked=false;sceneEntry.reason=String(reason||'');sceneEntry.until=0;}
+  function lockScene(reason,options={}){setLock(reason,options?.until);return sceneEntryStatus();}
+  function unlockScene(reason='manual'){clearLock(reason);return sceneEntryStatus();}
+
+  function autoDoneScope(){
+    const far=__getKVPV4?.(),scope=far?.status?.()||{};
+    if(scope.inside!==true||far?.isFarRing?.(scope.kind)!==true)return null;
+    const mode=String(W.KVPV_MODE?.status?.(false)?.mode??'');
+    const running=W.KVPV_TH300?.status?.(false)?.running===true;
+    if(running||(mode&&mode!=='OFF'))return null;
+    return 'far_ring_done_waiting';
+  }
+
+  function refreshAutoLock(){
+    const auto=autoDoneScope(),autoOwned=!sceneEntry.reason||sceneEntry.reason.startsWith('far_ring_');
+    if(autoOwned){if(auto)setLock(auto);else if(sceneEntry.locked)clearLock('far_ring_active');}
   }
 
   function entryDecision(args){
-    const far=__getKVPV4?.(),scope=far?.status?.()||{};
-    const lock=String(W.KVPV_DESKTOP_CONTROL?.status?.()?.scopeLock??'ALL');
-    const target=Number(args?.[0]),current=Number(scope.current);
-    const inside=scope.inside===true&&far?.isFarRing?.(scope.kind)===true;
-    if(!inside&&lock!=='THIEN_QUAN')return {allow:true,reason:'no_active_guard'};
+    refreshAutoLock();
+    if(sceneEntry.locked&&sceneEntry.until&&Date.now()>=sceneEntry.until)clearLock('lock_expired');
+    if(!sceneEntry.locked)return {allow:true,reason:'not_locked'};
+    const target=Number(args?.[0]);
     if(!Number.isFinite(target))return {allow:true,reason:'no_target'};
     if(target===0)return {allow:true,reason:'exit_allowed'};
-    if(inside&&Number.isFinite(current)&&target===current)return {allow:true,reason:'same_scope'};
-    if(lock==='THIEN_QUAN'&&!inside&&(target===2995||sceneTypeOf(target)===35))
-      return {allow:true,reason:'tq_entry_allowed'};
-    return {allow:false,reason:inside?'inside_far_ring':'scope_lock_non_tq',
+    const scope=__getKVPV4?.()?.status?.()||{};
+    const current=Number(scope.current??W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
+    if(Number.isFinite(current)&&target===current)return {allow:true,reason:'same_scope'};
+    return {allow:false,reason:sceneEntry.reason||'scene_locked',
       target,current:Number.isFinite(current)?current:null,kind:String(scope.kind??'')};
   }
 
   function sceneEntryStatus(){
-    return {installed:sceneEntry.installed,denied:sceneEntry.denied,
-      lastReason:sceneEntry.lastReason,lastTarget:sceneEntry.lastTarget,
-      scopeLock:String(W.KVPV_DESKTOP_CONTROL?.status?.()?.scopeLock??'ALL')};
+    refreshAutoLock();
+    if(sceneEntry.locked&&sceneEntry.until&&Date.now()>=sceneEntry.until)clearLock('lock_expired');
+    return {installed:sceneEntry.installed,locked:sceneEntry.locked,reason:sceneEntry.reason,
+      until:sceneEntry.until||null,denied:sceneEntry.denied,
+      lastReason:sceneEntry.lastReason,lastTarget:sceneEntry.lastTarget};
   }
 
   function installSceneEntryGuard(){
@@ -296,7 +316,8 @@ export function initialize(){
     return sceneEntryStatus();
   }
 
-  W.KVPV_SCENE_ENTRY_GUARD=Object.freeze({status:sceneEntryStatus,decision:entryDecision,install:installSceneEntryGuard});
+  W.KVPV_SCENE_ENTRY_GUARD=Object.freeze({status:sceneEntryStatus,decision:entryDecision,
+    lock:lockScene,unlock:unlockScene,install:installSceneEntryGuard});
   installSceneEntryGuard();
 
   

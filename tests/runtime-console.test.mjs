@@ -201,7 +201,7 @@ test('force-all ordering no longer blocks the V9 installer on later event module
   assert.match(engine, /E13\?\.start\?\./);
 });
 
-test('a fighting TQ ring rejects every request to switch to another dungeon', () => {
+test('a done TQ ring blocks another dungeon until combat resumes', () => {
   const harness = makeHarness({ scenario: 'THIEN_QUAN', sceneRpc: true });
   harness.boot();
   const guard = harness.sandbox.KVPV_SCENE_ENTRY_GUARD;
@@ -212,30 +212,38 @@ test('a fighting TQ ring rejects every request to switch to another dungeon', ()
   assert.equal(scope.kind, 'THIEN_QUAN');
   assert.equal(scope.inside, true);
 
-  assert.equal(rpc.rqEtScene(7401, 5), false, 'Linh Lung must not replace a live TQ dungeon');
-  assert.equal(guard.status().lastReason, 'inside_far_ring');
+  // Boot auto-arms TQ. Simulate the settled/waiting window after a clear.
+  harness.invoke('mode.stop', () => harness.sandbox.KVPV_MODE.stop('test_setup'));
+
+  // Mode is now OFF: the run is finished/waiting, so other dungeons are held.
+  assert.equal(rpc.rqEtScene(7401, 5), false);
+  assert.equal(guard.status().lastReason, 'far_ring_done_waiting');
   assert.equal(guard.status().denied, 1);
   assert.equal(rpc.rqEtScene(scope.current, scope.floor), true, 'same dungeon floor changes stay legal');
   assert.equal(rpc.rqEtScene(0), true, 'an explicit exit stays legal');
-  assert.deepEqual(harness.sandbox.__KVPV_HARNESS_SCENE_CALLS, [[scope.current, scope.floor], [0]]);
+
+  // Once the player controller resumes, map commands are no longer rejected.
+  const start = harness.invoke('mode.start', () => harness.sandbox.KVPV_MODE.start('BOSS_TH300_SCAN'));
+  assert.equal(start.ok, true);
+  assert.equal(guard.status().locked, false);
+  assert.equal(rpc.rqEtScene(7401, 5), true);
   assert.deepEqual(harness.report().errors, []);
 });
 
-test('Chỉ TQ scope lock blocks non-TQ dungeon entry outside the ring', () => {
+test('map changes stay untouched outside a far ring unless a module locks its cooldown', () => {
   const harness = makeHarness({ sceneRpc: true });
   harness.boot();
-  const control = harness.sandbox.KVPV_DESKTOP_CONTROL;
-  harness.sandbox.KVPV_DESKTOP_CONTROL = Object.freeze({
-    ...control,
-    status: () => ({ ...(control?.status?.() ?? {}), scopeLock: 'THIEN_QUAN' })
-  });
   const rpc = harness.sandbox._Ba._sst._Cht.inst;
   const guard = harness.sandbox.KVPV_SCENE_ENTRY_GUARD;
 
-  assert.equal(rpc.rqEtScene(7401, 1), false);
-  assert.equal(guard.status().lastReason, 'scope_lock_non_tq');
-  assert.equal(rpc.rqEtScene(2995, 1), true);
-  assert.equal(rpc.rqEtScene(0), true);
-  assert.deepEqual(harness.sandbox.__KVPV_HARNESS_SCENE_CALLS, [[2995, 1], [0]]);
+  assert.equal(rpc.rqEtScene(7401, 1), true, 'no blanket rejection outside TQ/LL/PV');
+  assert.equal(guard.status().locked, false);
+
+  guard.lock('infinite_cycle_cooldown', { until: Date.now() + 60000 });
+  assert.equal(rpc.rqEtScene(7401, 1), false, 'a finished task may lock the map during its cooldown');
+  assert.equal(guard.status().lastReason, 'infinite_cycle_cooldown');
+
+  guard.unlock('infinite_cycle_ready');
+  assert.equal(rpc.rqEtScene(7401, 1), true);
   assert.deepEqual(harness.report().errors, []);
 });
