@@ -420,6 +420,40 @@ test('dashboard switches stay clickable after a toggle', async () => {
   }
 });
 
+test('scenario edits roll back when a build is blocked and preserve the running build', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kvpv-scenario-rollback-'));
+  const scenarioDir = scenarioFixture(dir);
+  const configFile = path.join(scenarioDir, 'config', 'module-scenarios.json');
+  const generatedFile = path.join(scenarioDir, 'esm', 'modules', '00-module-scenarios.mjs');
+  const beforeConfig = fs.readFileSync(configFile, 'utf8');
+  const beforeGenerated = fs.readFileSync(generatedFile, 'utf8');
+  const unchanged = label => {
+    assert.equal(fs.readFileSync(configFile, 'utf8'), beforeConfig, label + ': config must stay unchanged');
+    assert.equal(fs.readFileSync(generatedFile, 'utf8'), beforeGenerated, label + ': generated module must stay unchanged');
+  };
+  try {
+    assert.throws(
+      () => scenarioDashboard.setAutoHold(scenarioDir, 'KVPV_DEMON_KING_RECOVERY', true),
+      /Build failed after scenario change; config đã khôi phục/
+    );
+    unchanged('failed build');
+
+    const liveDir = path.join(scenarioDir, '.kvpv-live');
+    fs.mkdirSync(liveDir, { recursive: true });
+    const maintenance = path.join(liveDir, 'maintenance.lock');
+    fs.writeFileSync(maintenance, '1');
+    assert.throws(() => scenarioDashboard.setCommonSceneBypass(scenarioDir, false), /MAINTENANCE: giữ bản đang chạy/);
+    unchanged('maintenance lock');
+
+    fs.unlinkSync(maintenance);
+    fs.writeFileSync(path.join(liveDir, 'build.lock'), String(process.pid));
+    assert.throws(() => scenarioDashboard.setCommonSceneBypass(scenarioDir, false), /Build đang chạy/);
+    unchanged('active build lock');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('dashboard UI lives outside the extension', () => {
   const serverSource = read('dashboard/server.cjs');
   assert.match(serverSource, /id="actor"/);

@@ -52,18 +52,59 @@ function scenarioState(root = DEFAULT_ROOT) {
   };
 }
 
+function assertBuildAllowed(root) {
+  const liveDir = path.join(root, '.kvpv-live');
+  const maintenance = path.join(liveDir, 'maintenance.lock');
+  if (fs.existsSync(maintenance) && process.env.KVPV_VERIFY_MAINTENANCE !== '1')
+    throw Error('MAINTENANCE: giữ bản đang chạy; tháo maintenance.lock khi sẵn sàng build.');
+
+  const lock = path.join(liveDir, 'build.lock');
+  if (!fs.existsSync(lock)) return;
+  const owner = Number(fs.readFileSync(lock, 'utf8'));
+  if (!Number.isSafeInteger(owner) || owner <= 0) throw Error('Build lock không hợp lệ; giữ bản đang chạy: ' + lock);
+  let alive = false;
+  try {
+    process.kill(owner, 0);
+    alive = true;
+  } catch (error) {
+    if (error.code === 'EPERM') alive = true;
+    else if (error.code !== 'ESRCH') throw Error('Không kiểm tra được build lock; giữ bản đang chạy: ' + error.message);
+  }
+  if (alive) throw Error('Build đang chạy (pid ' + owner + '); giữ bản đang chạy, thử lại sau.');
+}
+
+function restoreFile(file, text) {
+  if (text === null) {
+    try { fs.unlinkSync(file); } catch (_) {}
+    return;
+  }
+  fs.writeFileSync(file, text);
+}
+
 function apply(root, mutate, options = {}) {
-  const config = read(root);
+  const build = options.build !== false;
+  if (build) assertBuildAllowed(root);
+
+  const configFile = configPath(root);
+  const generatedFile = path.join(root, 'esm', 'modules', '00-module-scenarios.mjs');
+  const originalConfig = fs.readFileSync(configFile, 'utf8');
+  let originalGenerated = null;
+  try { originalGenerated = fs.readFileSync(generatedFile, 'utf8'); } catch (_) {}
+
+  const config = validate(JSON.parse(originalConfig));
   mutate(config);
   validate(config);
-  fs.writeFileSync(configPath(root), JSON.stringify(config, null, 2) + '\n');
+  fs.writeFileSync(configFile, JSON.stringify(config, null, 2) + '\n');
   generate(root);
-  if (options.build !== false) {
+
+  if (build) {
     try {
       execFileSync(process.execPath, [path.join(root, 'build.cjs')], { cwd: root, stdio: 'pipe' });
     } catch (error) {
+      restoreFile(generatedFile, originalGenerated);
+      restoreFile(configFile, originalConfig);
       const text = String(error?.stderr || error?.stdout || error?.message || error).trim();
-      throw Error('Build failed after scenario change: ' + text);
+      throw Error('Build failed after scenario change; config đã khôi phục, bản đang chạy không đổi: ' + text);
     }
   }
   return scenarioState(root);

@@ -10,7 +10,7 @@ Daily log `.workbuddy-ai/memory/YYYY-MM-DD.md` (append-only). Durable invariants
 ## Policy/arbitration
 - No KNB/fee/GM/forced holy proc; `allowKNB=false`. Keep `MAP_SKILL_SWEEP(_COMMIT)`, `GAP_SKILL_RETREAT`, `PLAYER_ASK_AT`, `ENTRY_POLICY.manual`, `EVENT_PRIORITY`. Host 97 ON; saved `false` wins.
 - `KVPV_SCENE_ENTRY_GUARD` wraps `rqEtScene`, NO blanket rejection: named holds via `lock()`/`sync()` or `source:` holds from `KVPV_MODULE_SCENARIOS`; settled far ring adds a hold. Unlock/expiry/resume frees; common scene bypasses; exit `0` + same-map allowed. Beast 48 holds 3h cooldown.
-- Scenarios: config → generated module → `KVPV_MODULE_SCENARIOS`; dashboard edits `commonSceneBypass`/`autoHold`, regenerates+rebuilds; `npm run scenarios:check`.
+- Scenarios: config → generated module → `KVPV_MODULE_SCENARIOS`; dashboard edits bypass/autoHold, regen+build with rollback; `npm run scenarios:check`.
 - Combat lanes `player|companion|movement`; win movement lane before mover/speed; `forceClaim()` emergency-only. Watchdog repairs `waiting_ready_skill_thuong_or_tuyet_hoc`/`combat_dispatch_wait`. TH300 start always `HITRUN_AUTO.rearm()`.
 
 ## Combat/movement
