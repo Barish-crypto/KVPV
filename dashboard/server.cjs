@@ -7,7 +7,8 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const { moduleCatalog } = require('../live/runtime-bundles.cjs');
-const { dashboardState, applyModuleToggle, applyModuleSetAll, applyModulePreset, applyModuleCategory } = require('../live/module-dashboard.cjs');
+const { dashboardState, applyModuleToggle, applyModuleSetAll, applyModulePreset, applyModuleCategory, applyModuleCopy } = require('../live/module-dashboard.cjs');
+const dashboardHistory = require('../live/dashboard-history.cjs');
 const scenarioDashboard = require('../live/scenario-dashboard.cjs');
 
 const DEFAULT_ROOT = path.resolve(__dirname, '..');
@@ -42,9 +43,12 @@ button.primary{background:var(--acc);border-color:var(--acc);color:#fff}button.d
 .scn-head{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}.scn-head h2{font-size:12px;margin:0 4px 0 0}.scn-sum{color:var(--mut);font-size:11px;margin-right:auto}.scn-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:4px}
 .scn-item{display:flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:6px;padding:5px 7px}.scn-item .n{min-width:0;flex:1}.scn-item .n strong{display:block;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.scn-item .n span{display:block;color:var(--mut);font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tag{font-size:10px;color:#475467;background:#f2f4f7;border-radius:99px;padding:1px 6px;white-space:nowrap}.tag.on{color:#067647;background:#ecfdf3}.tag.warn{color:#b54708;background:#fffaeb}.scn-note{color:var(--mut);font-size:10px;margin-top:5px;min-height:13px}
+.tools{margin-top:-4px}.cmp-item{display:flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:6px;padding:4px 7px}.cmp-item .n{min-width:0;flex:1}.cmp-item .n strong{display:block;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cmp-item .n span{display:block;color:var(--mut);font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.note{color:var(--mut);font-size:10px;white-space:nowrap}
 </style></head><body><div class="wrap">
 <div class="bar"><h1>KVPV Modules</h1><span class="pill" id="conn">…</span><span class="pill" id="build" title="Build FULL / ESM từ MANIFEST.json">build …</span><select id="actor"></select><label class="all" title="Áp dụng thay đổi cho mọi nhân vật"><input id="all" type="checkbox"> Tất acc</label><select id="cat"><option value="all">Tất cả nhóm</option></select><input id="q" type="search" placeholder="Tìm module / API…"><select id="f"><option value="all">Tất cả</option><option value="on">Bật</option><option value="off">Tắt</option></select><button id="preset" title="Bật đúng bộ tối thiểu cho Thiên Quan">Chỉ TQ</button><button id="on" class="primary">Bật hết</button><button id="off" class="danger">Tắt hết</button></div>
+<div class="bar tools"><span class="pill" id="histSum">…</span><span class="note" id="histNote"></span><button id="undo" class="mini" type="button" title="Hoàn tác thao tác profile gần nhất">Hoàn tác</button><button id="saveGood" class="mini" type="button" title="Lưu cấu hình module + scopeLock hiện tại làm bản tốt">Lưu bản tốt</button><button id="restoreGood" class="mini danger" type="button" title="Khôi phục bản tốt đã lưu">Dùng bản tốt</button></div>
 <div class="sum" id="sum">Đang đọc…</div><div class="err" id="err"></div><div id="list"><div class="empty">Đang tải…</div></div>
+<section class="scn" id="cmp"><div class="scn-head"><h2>So sánh actor</h2><span class="scn-sum" id="cmpSum">Đang đọc…</span><select id="cmpA"></select><select id="cmpB"></select><button id="cmpCopy" class="mini primary" type="button">Copy A → B</button></div><div id="cmpList"><div class="empty">Đang tải…</div></div><div class="scn-note">Chỉ copy module + scopeLock; role, combo, red dot và khoảng cách của từng actor giữ nguyên.</div></section>
 <section class="scn" id="scn"><div class="scn-head"><h2>Kịch bản module</h2><span class="scn-sum" id="scnSum">Đang đọc…</span><label class="all" title="Cho phép vào map khác khi đang ở map thường"><input id="scnBypass" type="checkbox"> Map thường được đổi</label><select id="scnKind"><option value="all">Mọi loại</option></select><input id="scnQ" type="search" placeholder="Tìm global / file…"><button id="scnCheck" class="mini" type="button">Chạy check</button><button id="scnBuild" class="mini primary" type="button">Build & áp dụng</button></div><div id="scnList"><div class="empty">Đang tải…</div></div><div class="scn-note" id="scnNote">Sửa config chỉ lưu + sinh module; bản đang chạy giữ nguyên. Bấm Build & áp dụng khi sẵn sàng, rồi reload extension.</div></section>
 </div><script>
 (function(){"use strict";
@@ -53,7 +57,10 @@ function raw(p,data){var o=data===undefined?{method:"GET"}:{method:"POST",header
 function api(p,data){return raw(p,data).then(function(j){return j.state})}
 function err(e){el("err").textContent=e?String(e.message||e):""}
 function renderBuild(){var box=el("build"),b=state&&state.build;if(!box||!b)return;var full=String(b.buildId||""),ext=String(b.extensionBuildId||"");box.textContent="full "+(full?full.slice(0,12):"—")+(ext?" · ext "+ext.slice(0,12):"");box.title="FULL build: "+(full||"—")+"\nESM build: "+(ext||"—")+"\n"+(b.file||"")+"\nReload extension sau khi build để nạp bản mới."}
-function refresh(){return api("/api/state").then(function(next){if(!next||!Array.isArray(next.modules)||!Array.isArray(next.actors))throw Error("bad_state");state=next;actor=actor&&next.actors.some(function(a){return a.actor===actor})?actor:(next.actors[0]&&next.actors[0].actor||"");renderActors();renderCategories();renderBuild();render();renderScenarios();el("conn").textContent=next.modules.length+" modules"}).catch(function(e){err(e);el("list").innerHTML='<div class="empty">Không đọc được state.</div>'})}
+function renderHistory(){var h=state&&state.history,sum=el("histSum"),undo=el("undo"),good=el("restoreGood");if(sum)sum.textContent=h?(h.entries?h.entries+" bước undo · gần nhất: "+(h.lastLabel||"—"):"chưa có undo")+(h.good?" · có bản tốt":""):"…";if(undo)undo.disabled=busy||!h||!h.canUndo;if(good)good.disabled=busy||!h||!h.good}
+function historyAction(url,data,message,confirmText){if(busy)return;if(confirmText&&!window.confirm(confirmText))return;lock(true);err("");api(url,data).then(apply).catch(err).finally(function(){lock(false);var note=el("histNote");if(note)note.textContent=message||""})}
+function renderCompare(){var box=el("cmp"),sum=el("cmpSum"),list=el("cmpList"),a=el("cmpA"),b=el("cmpB"),copy=el("cmpCopy");if(!box||!sum||!list||!a||!b)return;var ids=state.actors.map(function(x){return x.actor});function fill(sel,keep,fallback){sel.replaceChildren.apply(sel,ids.map(function(id){var o=document.createElement("option");o.value=id;o.textContent=id;return o}));sel.value=ids.indexOf(keep)>=0?keep:(fallback||ids[0]||"");return sel.value}var av=fill(a,a.value),bv=fill(b,b.value===av?ids.find(function(id){return id!==av}):b.value);if(copy){copy.disabled=busy||!av||!bv||av===bv;copy.textContent="Copy "+av+" → "+bv;copy.onclick=function(){historyAction("/api/copy-profile",{from:av,to:bv},"Đã copy module + scopeLock từ "+av+" sang "+bv+".","Copy cấu hình từ "+av+" sang "+bv+"? Các thiết lập riêng của "+bv+" giữ nguyên.")}}if(av===bv){sum.textContent="Chọn hai actor khác nhau";list.innerHTML='<div class="empty">Chọn hai nhân vật khác nhau để so sánh.</div>';return}var pa=state.actors.find(function(x){return x.actor===av}),pb=state.actors.find(function(x){return x.actor===bv});if(!pa||!pb)return;var diffs=state.modules.filter(function(x){return (pa.modules[x.file]===true)!==(pb.modules[x.file]===true)});var scopeDiff=pa.scopeLock!==pb.scopeLock;sum.textContent=diffs.length+" module khác"+(scopeDiff?" · scopeLock "+pa.scopeLock+" → "+pb.scopeLock:"");if(!diffs.length&&!scopeDiff){list.innerHTML='<div class="empty">Hai profile giống nhau.</div>';return}var nodes=diffs.map(function(x){var d=document.createElement("div");d.className="cmp-item";var n=document.createElement("div");n.className="n";var s=document.createElement("strong");s.textContent=x.file;var t=document.createElement("span");t.textContent=x.label+" · "+(pa.modules[x.file]?"bật":"tắt")+" → "+(pb.modules[x.file]?"bật":"tắt");n.append(s,t);var tag=document.createElement("span");tag.className="tag "+(pa.modules[x.file]?"on":"warn");tag.textContent=pa.modules[x.file]?"chỉ A":"chỉ B";d.append(n,tag);return d});list.replaceChildren.apply(list,nodes)}
+function refresh(){return api("/api/state").then(function(next){if(!next||!Array.isArray(next.modules)||!Array.isArray(next.actors))throw Error("bad_state");state=next;actor=actor&&next.actors.some(function(a){return a.actor===actor})?actor:(next.actors[0]&&next.actors[0].actor||"");renderActors();renderCategories();renderBuild();renderHistory();render();renderCompare();renderScenarios();el("conn").textContent=next.modules.length+" modules"}).catch(function(e){err(e);el("list").innerHTML='<div class="empty">Không đọc được state.</div>'})}
 function renderActors(){var s=el("actor");s.replaceChildren.apply(s,state.actors.map(function(a){var o=document.createElement("option");o.value=a.actor;o.textContent=a.actor;return o}));s.value=actor}
 function categories(){if(Array.isArray(state.categories)&&state.categories.length)return state.categories;var seen={},out=[];state.modules.forEach(function(x){var id=x.category||"system";if(!seen[id]){seen[id]=1;out.push({id:id,name:x.categoryName||id})}});return out}
 function renderCategories(){var s=el("cat"),keep=s.value,options=[{value:"all",label:"Tất cả nhóm"}].concat(categories().map(function(c){return {value:c.id,label:c.name}}));s.replaceChildren.apply(s,options.map(function(o){var e=document.createElement("option");e.value=o.value;e.textContent=o.label;return e}));s.value=options.some(function(o){return o.value===keep})?keep:"all"}
@@ -75,14 +82,16 @@ var nodes=[{kind:null,items:rows}].map(function(g){var sec=document.createElemen
 function scenarioMutation(url,data,message){if(scnBusy)return;scnLock(true);err("");raw(url,data).then(function(j){apply(j.state);var note=el("scnNote");if(note)note.textContent=message}).catch(function(e){err(e);var note=el("scnNote");if(note)note.textContent="Lỗi: "+(e.message||e)}).finally(function(){scnLock(false);renderScenarios()})}
 function scenarioCheck(){if(scnBusy)return;scnLock(true);err("");raw("/api/scenario/check",{}).then(function(j){var r=j.result||{},note=el("scnNote");if(note)note.textContent=(r.ok?"CHECK OK · ":"CHECK LỖI · ")+r.modules+" module · "+r.scenarios+" kịch bản · "+((r.failures||[]).length)+" lỗi"}).catch(function(e){err(e);var note=el("scnNote");if(note)note.textContent="Lỗi check: "+(e.message||e)}).finally(function(){scnLock(false);renderScenarios()})}
 function scenarioBuildNow(){if(scnBusy)return;scnLock(true);err("");raw("/api/scenario/build",{}).then(function(j){apply(j.state);var note=el("scnNote");if(note)note.textContent="BUILD OK · reload extension 1 lần để nạp bản mới."}).catch(function(e){err(e);var note=el("scnNote");if(note)note.textContent="Build lỗi, bản đang chạy giữ nguyên: "+(e.message||e)}).finally(function(){scnLock(false);renderScenarios()})}
-function apply(next){state=next;if(!state.actors.some(function(a){return a.actor===actor}))actor=state.actors[0]&&state.actors[0].actor||"";renderActors();renderBuild();render();renderScenarios()}
-function lock(on){busy=on;var list=el("list");list.style.pointerEvents=on?"none":"";Array.prototype.forEach.call(list.querySelectorAll("button"),function(b){b.disabled=on||!actor})}
+function apply(next){state=next;if(!state.actors.some(function(a){return a.actor===actor}))actor=state.actors[0]&&state.actors[0].actor||"";renderActors();renderBuild();renderHistory();render();renderCompare();renderScenarios()}
+function lock(on){busy=on;var list=el("list");list.style.pointerEvents=on?"none":"";Array.prototype.forEach.call(list.querySelectorAll("button"),function(b){b.disabled=on||!actor});renderHistory();renderCompare()}
 function toggle(file,enabled){if(busy||!target())return;lock(true);err("");api("/api/toggle",{actor:target(),file:file,enabled:enabled}).then(apply).catch(err).finally(function(){lock(false)})}
 function setAll(enabled){if(busy||!target())return;if(!enabled&&!window.confirm("Tắt toàn bộ module cho "+(el("all").checked?"tất cả nhân vật":"nhân vật này")+"?"))return;lock(true);err("");api("/api/set-all",{actor:target(),enabled:enabled}).then(apply).catch(err).finally(function(){lock(false)})}
 function preset(id){if(busy||!target())return;if(!window.confirm("Chuyển sang cấu hình tối thiểu Thiên Quan cho "+(el("all").checked?"tất cả nhân vật":"nhân vật này")+"? Các module ngoài danh sách sẽ bị tắt."))return;lock(true);err("");api("/api/preset",{actor:target(),preset:id}).then(apply).catch(err).finally(function(){lock(false)})}
 function setCategory(id,enabled){if(busy||!target())return;if(!enabled&&!window.confirm("Tắt nhóm này cho "+(el("all").checked?"tất cả nhân vật":"nhân vật này")+"?"))return;lock(true);err("");api("/api/category",{actor:target(),category:id,enabled:enabled}).then(apply).catch(err).finally(function(){lock(false)})}
 el("actor").onchange=function(e){actor=e.target.value;renderActors();render()};el("all").onchange=function(){el("actor").disabled=this.checked;if(!this.checked&&!state.actors.some(function(a){return a.actor===actor}))actor=state.actors[0]&&state.actors[0].actor||"";renderActors();render()};el("cat").onchange=render;el("q").oninput=render;el("f").onchange=render;el("preset").onclick=function(){preset("tianquan")};el("on").onclick=function(){setAll(true)};el("off").onclick=function(){setAll(false)};
 if(el("scnBypass"))el("scnBypass").onchange=function(){scenarioMutation("/api/scenario/defaults",{commonSceneBypass:this.checked},"Đã lưu commonSceneBypass. Bản đang chạy giữ nguyên; bấm Build & áp dụng khi sẵn sàng.")};if(el("scnKind"))el("scnKind").onchange=renderScenarios;if(el("scnQ"))el("scnQ").oninput=renderScenarios;if(el("scnCheck"))el("scnCheck").onclick=scenarioCheck;if(el("scnBuild"))el("scnBuild").onclick=scenarioBuildNow;
+if(el("cmpA"))el("cmpA").onchange=renderCompare;if(el("cmpB"))el("cmpB").onchange=renderCompare;
+if(el("undo"))el("undo").onclick=function(){historyAction("/api/history/undo",{},"Đã hoàn tác thao tác profile gần nhất.","Hoàn tác thao tác profile gần nhất?")};if(el("saveGood"))el("saveGood").onclick=function(){historyAction("/api/history/save-good",{},"Đã lưu bản tốt.")};if(el("restoreGood"))el("restoreGood").onclick=function(){historyAction("/api/history/restore-good",{},"Đã khôi phục bản tốt.","Khôi phục bản tốt, ghi đè module + scopeLock của các actor?")};
 refresh()})();
 </script></body></html>`;
 
@@ -132,7 +141,18 @@ function createDashboardServer(options = {}) {
   const scenarioBuild = options.scenarioBuild === true;
   const scenarioOptions = options.scenarioOptions || {};
   const scenario = options.scenario || scenarioDashboard;
-  const state = () => ({ ...dashboardState(root, catalog), scenarios: scenario.scenarioState(scenarioRoot), build: buildInfo(root) });
+  const state = () => ({
+    ...dashboardState(root, catalog),
+    scenarios: scenario.scenarioState(scenarioRoot),
+    build: buildInfo(root),
+    history: dashboardHistory.status(root)
+  });
+  const withHistory = (label, mutate) => {
+    const before = dashboardHistory.capture(root, catalog);
+    mutate();
+    try { dashboardHistory.push(root, before, label); } catch (_) { /* profile is already applied */ }
+    return state();
+  };
 
   return http.createServer(async (req, res) => {
     try {
@@ -141,19 +161,35 @@ function createDashboardServer(options = {}) {
       if (req.method === 'POST') {
         const input = await body(req);
         if (url.pathname === '/api/toggle') {
-          applyModuleToggle(root, input.actor, input.file, input.enabled, catalog);
-          return json(res, 200, { ok: true, state: state() });
+          return json(res, 200, { ok: true, state: withHistory('toggle ' + input.file, () =>
+            applyModuleToggle(root, input.actor, input.file, input.enabled, catalog)) });
         }
         if (url.pathname === '/api/set-all') {
-          applyModuleSetAll(root, input.actor, input.enabled, catalog);
-          return json(res, 200, { ok: true, state: state() });
+          return json(res, 200, { ok: true, state: withHistory('set-all ' + input.enabled, () =>
+            applyModuleSetAll(root, input.actor, input.enabled, catalog)) });
         }
         if (url.pathname === '/api/preset') {
-          applyModulePreset(root, input.actor, input.preset, catalog);
-          return json(res, 200, { ok: true, state: state() });
+          return json(res, 200, { ok: true, state: withHistory('preset ' + input.preset, () =>
+            applyModulePreset(root, input.actor, input.preset, catalog)) });
         }
         if (url.pathname === '/api/category') {
-          applyModuleCategory(root, input.actor, input.category, input.enabled, catalog);
+          return json(res, 200, { ok: true, state: withHistory('category ' + input.category, () =>
+            applyModuleCategory(root, input.actor, input.category, input.enabled, catalog)) });
+        }
+        if (url.pathname === '/api/copy-profile') {
+          return json(res, 200, { ok: true, state: withHistory('copy ' + input.from + ' -> ' + input.to, () =>
+            applyModuleCopy(root, input.from, input.to, catalog)) });
+        }
+        if (url.pathname === '/api/history/undo') {
+          dashboardHistory.undo(root, catalog);
+          return json(res, 200, { ok: true, state: state() });
+        }
+        if (url.pathname === '/api/history/save-good') {
+          dashboardHistory.saveGood(root, catalog, input.label);
+          return json(res, 200, { ok: true, state: state() });
+        }
+        if (url.pathname === '/api/history/restore-good') {
+          dashboardHistory.restoreGood(root, catalog);
           return json(res, 200, { ok: true, state: state() });
         }
         if (url.pathname === '/api/scenario/defaults') {

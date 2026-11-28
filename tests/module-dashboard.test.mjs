@@ -10,7 +10,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
 const read = name => fs.readFileSync(path.join(root, name), 'utf8');
 const { moduleCatalog } = require('../live/runtime-bundles.cjs');
-const { forceAllModules, dashboardState, applyModuleToggle, applyModuleSetAll, applyModulePreset, applyModuleCategory, CATEGORIES, PRESETS } = require('../live/module-dashboard.cjs');
+const { forceAllModules, dashboardState, applyModuleToggle, applyModuleSetAll, applyModulePreset, applyModuleCategory, applyModuleCopy, CATEGORIES, PRESETS } = require('../live/module-dashboard.cjs');
+const dashboardHistory = require('../live/dashboard-history.cjs');
 const { createDashboardServer } = require('../dashboard/server.cjs');
 const scenarioDashboard = require('../live/scenario-dashboard.cjs');
 
@@ -200,6 +201,63 @@ test('category toggles only affect that category and preserve scope lock', () =>
   }
 });
 
+test('copy profile copies only module switches and scopeLock to another actor', () => {
+  const dir = fixture([actor, otherActor]);
+  const catalog = moduleCatalog(root);
+  try {
+    applyModulePreset(dir, actor, 'tianquan', catalog);
+    applyModuleToggle(dir, otherActor, target, false, catalog);
+    const before = dashboardState(dir, catalog);
+    const source = before.actors.find(row => row.actor === actor);
+    const destination = before.actors.find(row => row.actor === otherActor);
+    assert.notDeepEqual(source.modules, destination.modules);
+    assert.equal(source.scopeLock, 'THIEN_QUAN');
+    assert.equal(destination.scopeLock, 'ALL');
+
+    const after = applyModuleCopy(dir, actor, otherActor, catalog);
+    const copied = after.actors.find(row => row.actor === otherActor);
+    assert.deepEqual(copied.modules, source.modules);
+    assert.equal(copied.scopeLock, 'THIEN_QUAN');
+    assert.deepEqual(after.actors.find(row => row.actor === actor).modules, source.modules);
+
+    const doc = JSON.parse(fs.readFileSync(path.join(dir, '.kvpv-live', 'desktop-controls.json'), 'utf8'));
+    assert.equal(doc.actors[otherActor].distance, 306,
+      'actor-specific controls must survive the copy');
+
+    assert.throws(() => applyModuleCopy(dir, actor, actor, catalog), /must differ/);
+    assert.throws(() => applyModuleCopy(dir, actor, '999', catalog), /Invalid character reference/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('dashboard history undoes mutations and restores a saved baseline', () => {
+  const dir = fixture([actor, otherActor]);
+  const catalog = moduleCatalog(root);
+  try {
+    const baseline = dashboardState(dir, catalog);
+    const before = dashboardHistory.capture(dir, catalog);
+    applyModuleToggle(dir, actor, target, false, catalog);
+    dashboardHistory.push(dir, before, 'toggle ' + target);
+    assert.equal(dashboardHistory.status(dir).canUndo, true);
+    assert.equal(dashboardState(dir, catalog).actors[0].modules[target], false);
+    dashboardHistory.undo(dir, catalog);
+    assert.equal(dashboardState(dir, catalog).actors[0].modules[target],
+      baseline.actors[0].modules[target]);
+    assert.equal(dashboardHistory.status(dir).canUndo, false);
+
+    applyModuleToggle(dir, otherActor, target, false, catalog);
+    dashboardHistory.saveGood(dir, catalog, 'good profile');
+    applyModuleToggle(dir, otherActor, target, true, catalog);
+    assert.equal(dashboardState(dir, catalog).actors[1].modules[target], true);
+    dashboardHistory.restoreGood(dir, catalog);
+    assert.equal(dashboardState(dir, catalog).actors[1].modules[target], false);
+    assert.equal(dashboardHistory.status(dir).good.label, 'good profile');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('standalone dashboard serves its own UI and module API over localhost', async () => {
   const dir = fixture();
   fs.writeFileSync(path.join(dir, 'MANIFEST.json'), JSON.stringify({
@@ -230,6 +288,14 @@ test('standalone dashboard serves its own UI and module API over localhost', asy
     assert.match(html, /\/api\/scenario\/check/);
     assert.match(html, /id="scnBuild"/);
     assert.match(html, /\/api\/scenario\/build/);
+    assert.match(html, /id="cmp"/);
+    assert.match(html, /id="cmpA"/);
+    assert.match(html, /id="cmpB"/);
+    assert.match(html, /\/api\/copy-profile/);
+    assert.match(html, /id="undo"/);
+    assert.match(html, /id="saveGood"/);
+    assert.match(html, /id="restoreGood"/);
+    assert.match(html, /\/api\/history\/undo/);
     assert.doesNotMatch(html, /id="refresh"/);
     assert.match(html, /Tất cả nhóm/);
     assert.match(html, /className="grp"/);
@@ -245,6 +311,8 @@ test('standalone dashboard serves its own UI and module API over localhost', asy
     assert.deepEqual(initial.state.build, {
       buildId: 'abcdef123456', extensionBuildId: '112233445566', file: 'KVPV_V1_FULL.js'
     });
+    assert.equal(initial.state.history.canUndo, false);
+    assert.equal(initial.state.history.good, null);
 
     const toggled = await (await fetch(base + '/api/toggle', {
       method: 'POST', headers: { 'content-type': 'application/json' },
@@ -308,6 +376,29 @@ test('standalone dashboard serves its own UI and module API over localhost', asy
     });
     assert.equal(invalid.status, 400);
     assert.match((await invalid.json()).error, /Invalid module file/);
+
+    const saved = await (await fetch(base + '/api/history/save-good', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}'
+    })).json();
+    assert.ok(saved.state.history.good);
+    const changed = await (await fetch(base + '/api/toggle', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ actor, file: target, enabled: false })
+    })).json();
+    assert.equal(changed.state.history.canUndo, true);
+    const undone = await (await fetch(base + '/api/history/undo', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}'
+    })).json();
+    assert.equal(undone.state.actors[0].modules[target], true, 'undo must restore the pre-toggle state');
+    const changedAgain = await (await fetch(base + '/api/toggle', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ actor, file: target, enabled: false })
+    })).json();
+    assert.equal(changedAgain.state.actors[0].modules[target], false);
+    const restored = await (await fetch(base + '/api/history/restore-good', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}'
+    })).json();
+    assert.equal(restored.state.actors[0].modules[target], true);
   } finally {
     await new Promise(resolve => server.close(resolve));
     fs.rmSync(dir, { recursive: true, force: true });
@@ -393,6 +484,60 @@ test('switching actor in the dashboard renders and toggles that actor only', asy
     assert.equal(persisted.actors.find(row => row.actor === otherActor).modules[target], false);
     assert.equal(persisted.actors.find(row => row.actor === actor).modules[target], false,
       'the previously selected actor must not change');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('compare panel lists actor differences and copies the profile through the API', async () => {
+  const dir = fixture([actor, otherActor]);
+  const catalog = moduleCatalog(root);
+  applyModulePreset(dir, actor, 'tianquan', catalog);
+  applyModuleToggle(dir, otherActor, target, false, catalog);
+  let state = dashboardState(dir, catalog);
+  state.scenarios = scenarioDashboard.scenarioState(root);
+  state.history = dashboardHistory.status(dir);
+  const inline = read('dashboard/server.cjs').match(/<script>([\s\S]*?)<\/script>/)?.[1];
+  const ids = ['actor', 'all', 'cat', 'q', 'f', 'sum', 'err', 'list', 'conn', 'preset', 'on', 'off',
+    'build', 'histSum', 'histNote', 'undo', 'saveGood', 'restoreGood',
+    'cmp', 'cmpSum', 'cmpList', 'cmpA', 'cmpB', 'cmpCopy',
+    'scn', 'scnSum', 'scnBypass', 'scnKind', 'scnQ', 'scnCheck', 'scnBuild', 'scnList', 'scnNote'];
+  const dom = Object.fromEntries(ids.map(id => [id, fakeNode(id)]));
+  dom.cat.value = 'all';
+  dom.f.value = 'all';
+  dom.scnKind.value = 'all';
+  dom.cmpA.value = actor;
+  dom.cmpB.value = otherActor;
+  const doc = { getElementById: id => dom[id], createElement: tag => fakeNode(tag) };
+  const respond = next => ({ ok: true, json: async () => ({ ok: true, state: next }) });
+  const copyCalls = [];
+  const fakeFetch = async (url, options = {}) => {
+    if (url === '/api/state') return respond(state);
+    if (url === '/api/copy-profile') {
+      const body = JSON.parse(options.body);
+      copyCalls.push(body);
+      const next = applyModuleCopy(dir, body.from, body.to, catalog);
+      next.scenarios = state.scenarios;
+      next.history = dashboardHistory.status(dir);
+      state = next;
+      return respond(state);
+    }
+    throw Error('unexpected request: ' + url);
+  };
+  const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+  try {
+    new Function('document', 'fetch', 'window', inline)(doc, fakeFetch, { confirm: () => true });
+    await settle();
+    assert.match(dom.cmpSum.textContent, /module khác/);
+    assert.ok(dom.cmpList.children.length > 0, 'the difference list must be rendered');
+    assert.equal(dom.cmpCopy.disabled, false);
+
+    dom.cmpCopy.onclick();
+    await settle();
+    assert.deepEqual(copyCalls, [{ from: actor, to: otherActor }]);
+    const persisted = dashboardState(dir, catalog);
+    assert.deepEqual(persisted.actors.find(row => row.actor === otherActor).modules,
+      persisted.actors.find(row => row.actor === actor).modules);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

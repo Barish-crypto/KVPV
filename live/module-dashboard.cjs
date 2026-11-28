@@ -159,6 +159,18 @@ function applyModulePreset(root, actor, preset, catalog = moduleCatalog(root)) {
   return dashboardState(root, catalog);
 }
 
+function applyModuleCopy(root, from, to, catalog = moduleCatalog(root)) {
+  if (!ACTOR_RE.test(from) || !ACTOR_RE.test(to)) throw Error('Invalid character reference');
+  if (from === to) throw Error('Source and target must differ');
+  const doc = controls.readControlDocument(root);
+  if (!doc.actors[from] || !doc.actors[to]) throw Error('Character profile not found');
+  const modules = Object.fromEntries(catalog.selectableOrder.map(file => [
+    file, doc.actors[from].modules?.[file] !== false
+  ]));
+  controls.writeModuleControls(root, to, modules, undefined, undefined, undefined, doc.actors[from].scopeLock || 'ALL');
+  return dashboardState(root, catalog);
+}
+
 function applyModuleCategory(root, actor, category, enabled, catalog = moduleCatalog(root)) {
   const actors = targetActors(root, actor);
   if (!CATEGORIES.some(item => item.id === category)) throw Error('Invalid module category');
@@ -176,4 +188,4 @@ function applyModuleCategory(root, actor, category, enabled, catalog = moduleCat
   return dashboardState(root, catalog);
 }
 
-module.exports = { forceAllModules, dashboardState, applyModuleToggle, applyModuleSetAll, applyModulePreset, applyModuleCategory, categoryOf, CATEGORIES, PRESETS, ACTOR_RE };
+module.exports = { forceAllModules, dashboardState, applyModuleToggle, applyModuleSetAll, applyModulePreset, applyModuleCategory, applyModuleCopy, categoryOf, CATEGORIES, PRESETS, ACTOR_RE };
