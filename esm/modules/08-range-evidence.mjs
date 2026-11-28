@@ -3796,23 +3796,28 @@ __esmLocal398=recoverFarRing;
   // target, casts, sends RPC, or changes cooldowns.
   const CENTRE_TAP_RADIUS=12,CENTRE_TAP_IN_MS=1800,CENTRE_TAP_OUT_MS=2200;
   // A boss that the native client has not detected cannot be selected at the
-  // 306/307 ring. Touch the last known boss core, then return to the ring.
-  // Bounded so a genuinely empty wave never becomes an endless shuttle.
-  const CENTRE_PROBE_COOLDOWN_MS=6000,CENTRE_PROBE_MAX=3;
+  // 306/307 ring. Touch the last known boss core once per wave, then return.
+  // Phù Văn previously shuttled in/out forever because a loose eligible gate
+  // kept changing the remembered boss identity and reset the retry budget.
+  const CENTRE_PROBE_COOLDOWN_MS=6000,CENTRE_PROBE_MAX=1;
 
   function centreBossKey(target){return String(identity(target)||'')+'/'+String(prop(target,'occ')??'');}
 
   function rememberCentreBoss(target,scope){
     if(!target||!FAR_RING_SCOPES.includes(String(scope?.kind??'')))return;
     try{if(__callKVPV1(target)!==true)return;}catch(_){return;}
-    const pos=loc(target);if(!pos)return;
-    const nextKey=centreBossKey(target);
-    // A newly detected generation starts a fresh bounded probe budget. The
-    // probe itself may still be running out to the ring; do not cancel it.
-    if(nextKey!==ST.lastBossKey){
-      ST.centerTap.probeKey='';ST.centerTap.probeAttempts=0;ST.centerTap.probeAt=0;
+    // Phù Văn accepts any live monster as eligible. Never use a stray add as
+    // the centre anchor, and never let an identity change re-arm the probe.
+    if(String(scope?.kind??'')==='PHU'+'_VAN'){
+      const occ=Number(prop(target,'occ'));
+      if(Number.isFinite(occ)&&occ>0&&typeof W._ft?._tY?.ins?.isBoss==='function'){
+        let nativeBoss=false;
+        try{nativeBoss=W._ft._tY.ins.isBoss(occ)===true;}catch(_){}
+        if(!nativeBoss)return;
+      }
     }
-    ST.lastBossKey=nextKey;ST.lastBossPos={x:pos.x,y:pos.y};
+    const pos=loc(target);if(!pos)return;
+    ST.lastBossKey=centreBossKey(target);ST.lastBossPos={x:pos.x,y:pos.y};
   }
 
   function centreTapAllowed(scope){
@@ -3824,8 +3829,14 @@ __esmLocal398=recoverFarRing;
   }
 
   function centreProbeKey(scope){
-    return 'probe/'+String(scope?.kind??'')+'/'+scene()+'/'+String(scope?.floor??scope?.current??'')+
-      '/'+String(ST.lastBossKey??'');
+    // Stable for the whole wave/floor. Boss identity is deliberately excluded:
+    // Phù Văn can flip target generations while no boss is detected, which used
+    // to reset the budget and start an endless in/out shuttle.
+    const kind=String(scope?.kind??'');
+    const wave=kind==='THIEN'+'_QUAN'
+      ? String(W._Ba?._Co?._Mo?.ins?.curLv??'')
+      : String(scope?.floor??scope?.current??'');
+    return 'probe/'+kind+'/'+scene()+'/'+wave;
   }
 
   function centreProbeDue(scope){
@@ -3882,6 +3893,12 @@ __esmLocal398=recoverFarRing;
         const wasProbe=ct.probe===true;
         Object.assign(ct,{active:false,phase:'idle',key:null,pos:null,goal:null,doneKey:key,probe:false});
         if(wasProbe){ct.probeAttempts=(ct.probeAttempts||0)+1;ct.probeAt=Date.now();}
+        else{
+          // The post-boss core tap already touched this wave's centre. Do not
+          // follow it with an undetected-boss probe in the same wave.
+          ct.probeKey=centreProbeKey(scope);
+          ct.probeAttempts=CENTRE_PROBE_MAX;
+        }
         ST.positioning=false;ST.moveGoal=null;ST.lastReason=wasProbe?'centre_probe_done':'centre_tap_done';
         note(wasProbe?'CENTRE-PROBE-DONE':'CENTRE-TAP-DONE',{key,distance:+d.toFixed(2)});
       }else ST.lastReason='centre_tap_out_progress';

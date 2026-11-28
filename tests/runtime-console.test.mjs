@@ -179,6 +179,8 @@ test('post-boss centre tap touches the boss core then returns to the far ring', 
     const done = harness.sandbox.KVPV_TH300.status(false);
     assert.equal(done.centreTap.active, false);
     assert.match(String(done.centreTap.doneKey), /9900001/);
+    assert.equal(done.centreTap.probeAttempts, 1,
+      scenario + ' must not add an undetected-boss probe after the post-boss core tap');
     const exitMoves = harness.report().moves.slice(before);
     assert.ok(exitMoves.some(move => Math.abs(Math.hypot(move.x - 307, move.y) - goal) < 0.001),
       scenario + ' must return to the ' + goal + ' ring after the core tap');
@@ -214,12 +216,46 @@ test('undetected boss probes the remembered core then returns to the far ring', 
     assert.ok(exitMoves.some(move => Math.abs(Math.hypot(move.x - 307, move.y) - goal) < 0.001),
       scenario + ' must return to the ' + goal + ' ring after the probe');
 
-    // An empty wave must not become an endless shuttle.
+    // One probe per wave. An empty wave must not become an endless shuttle.
     harness.advance(100, 220);
     const settled = harness.sandbox.KVPV_TH300.status(false);
-    assert.ok(settled.centreTap.probeAttempts <= 3, 'undetected-boss probes must stay bounded');
+    assert.equal(settled.centreTap.probeAttempts, 1);
+    assert.equal(settled.centreTap.taps, 1, 'centre probe must not repeat in one wave');
     assert.deepEqual(harness.report().errors, []);
   }
+});
+
+test('a changing boss identity cannot restart the centre probe in one wave', () => {
+  const harness = makeHarness({ scenario: 'LINH_LUNG' });
+  harness.boot();
+  harness.driveFarRing();
+  harness.advance(100, 20);
+
+  const bossTarget = harness.sandbox.__KVPV_HARNESS_COMBAT.target;
+  harness.sandbox.__KVPV_HARNESS_COMBAT.target = null;
+  harness.advance(100, 30);
+  const first = harness.sandbox.KVPV_TH300.status(false);
+  assert.equal(first.centreTap.taps, 1);
+  assert.equal(first.centreTap.probeAttempts, 1);
+
+  // The loose far-ring gate can observe another generation while the next
+  // boss is still undetected. That must not re-arm the already-spent probe.
+  // Stop HitRun first so its native "boss target lost" safety log is not a
+  // side effect of this synthetic generation swap.
+  harness.invoke('hitrun.stop', () => harness.sandbox.KVPV_HITRUN_AUTO?.stop?.());
+  harness.sandbox.__KVPV_HARNESS_COMBAT.target = bossTarget;
+  harness.setBossGeneration('99123456789099', 228499);
+  harness.advance(100, 3);
+  harness.sandbox.__KVPV_HARNESS_COMBAT.target = null;
+  harness.advance(100, 220);
+
+  const settled = harness.sandbox.KVPV_TH300.status(false);
+  assert.equal(settled.centreTap.taps, 1, 'identity flicker must not cause another core shuttle');
+  assert.equal(settled.centreTap.probeAttempts, 1);
+  // The synthetic generation swap makes native HitRun log its expected
+  // "Boss target lost" safety stop; only unexpected errors fail this test.
+  const unexpected = harness.report().errors.filter(error => !/Boss target lost/.test(String(error.message)));
+  assert.deepEqual(unexpected, []);
 });
 
 test('Linh Lung reacquires a new boss wave inside the same floor', () => {
