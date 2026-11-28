@@ -179,12 +179,63 @@ test('post-boss centre tap touches the boss core then returns to the far ring', 
     const done = harness.sandbox.KVPV_TH300.status(false);
     assert.equal(done.centreTap.active, false);
     assert.match(String(done.centreTap.doneKey), /9900001/);
-    assert.equal(done.centreTap.probeAttempts, 1,
-      scenario + ' must not add an undetected-boss probe after the post-boss core tap');
+    assert.equal(done.centreTap.probeAttempts, 0,
+      scenario + ' the post-boss tap must not spend the next-boss probe');
+    assert.ok(done.centreTap.probeAt > 0,
+      scenario + ' the reserved probe must wait out its cooldown instead of shuttling again');
     const exitMoves = harness.report().moves.slice(before);
     assert.ok(exitMoves.some(move => Math.abs(Math.hypot(move.x - 307, move.y) - goal) < 0.001),
       scenario + ' must return to the ' + goal + ' ring after the core tap');
     assert.deepEqual(harness.report().errors, []);
+  }
+});
+
+test('an undetected second boss resumes casting after the post-boss core tap', () => {
+  for (const [scenario, goal] of [['THIEN_QUAN', 306], ['LINH_LUNG', 307], ['PHU_VAN', 307]]) {
+    const harness = makeHarness({ scenario });
+    harness.boot();
+    harness.driveFarRing();
+    harness.advance(100, 20);
+    const initialCasts = harness.report().casts.length;
+    const bossTarget = harness.sandbox.__KVPV_HARNESS_COMBAT.target;
+    assert.ok(initialCasts > 0, scenario + ' the first boss must cast');
+
+    // Boss 1 dies. One bounded core tap, then back to the ring.
+    harness.setBossHp(0, 1000);
+    harness.advance(100, 30);
+    assert.equal(harness.sandbox.KVPV_TH300.status(false).centreTap.active, false,
+      scenario + ' the post-boss tap must finish');
+
+    // Boss 2 spawns but the native client has not selected it yet. The wave
+    // is unchanged, so the post-boss tap must not have spent this probe.
+    harness.setBossHp(1000, 1000);
+    harness.setBossGeneration('99123456789021', 228482);
+    const movesBeforeProbe = harness.report().moves.length;
+    harness.sandbox.__KVPV_HARNESS_COMBAT.target = null;
+    let probed = null;
+    for (let step = 0; step < 12 && !probed; step++) {
+      harness.advance(100, 10);
+      const status = harness.sandbox.KVPV_TH300.status(false);
+      if (status.centreTap.taps === 2) probed = status;
+    }
+    assert.ok(probed, scenario + ' boss 2 must get one bounded centre probe');
+    assert.ok(probed.centreTap.probe || probed.centreTap.probeAttempts === 1,
+      scenario + ' the next-boss centre waypoint must be a probe');
+
+    // Touching the core lets the native client detect boss 2 again.
+    harness.sandbox.__KVPV_HARNESS_COMBAT.target = bossTarget;
+    harness.advance(100, 40);
+    const resumed = harness.report();
+    assert.ok(resumed.casts.length > initialCasts + 5,
+      scenario + ' casts must resume on boss 2 without a freeze');
+    const settled = harness.sandbox.KVPV_TH300.status(false);
+    assert.equal(settled.centreTap.active, false);
+    assert.equal(settled.centreTap.taps, 2,
+      scenario + ' no further core shuttle once boss 2 is detected');
+    assert.ok(resumed.moves.slice(movesBeforeProbe)
+      .some(move => Math.abs(Math.hypot(move.x - 307, move.y) - goal) < 0.001),
+    scenario + ' must retreat to the ' + goal + ' ring around boss 2');
+    assert.deepEqual(resumed.errors, []);
   }
 });
 

@@ -47,7 +47,7 @@ const SCENARIOS={
       "file": "23-beast-island.js",
       "global": "KVPV_BEAST_ISLAND",
       "kind": "dungeon",
-      "autoHold": true,
+      "autoHold": false,
       "states": [
         "idle",
         "active_3_bosses",
@@ -71,7 +71,7 @@ const SCENARIOS={
       "file": "51-demon-king-recovery.js",
       "global": "KVPV_DEMON_KING_RECOVERY",
       "kind": "boss",
-      "autoHold": true,
+      "autoHold": false,
       "states": [
         "common_scene",
         "other_scene_preserved",
@@ -85,7 +85,7 @@ const SCENARIOS={
       "file": "03-daily-core.js",
       "global": "KVPV_DAILY",
       "kind": "scheduler",
-      "autoHold": true,
+      "autoHold": false,
       "states": [
         "idle",
         "job_running",
@@ -391,7 +391,7 @@ const SCENARIOS={
       "file": "25-rune-boss.mjs",
       "global": "KVPV_RUNE_BOSS",
       "kind": "boss",
-      "autoHold": true,
+      "autoHold": false,
       "states": [
         "idle",
         "active",

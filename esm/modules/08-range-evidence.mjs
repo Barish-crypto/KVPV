@@ -3812,9 +3812,12 @@ __esmLocal398=recoverFarRing;
   // target, casts, sends RPC, or changes cooldowns.
   const CENTRE_TAP_RADIUS=12,CENTRE_TAP_IN_MS=1800,CENTRE_TAP_OUT_MS=2200;
   // A boss that the native client has not detected cannot be selected at the
-  // 306/307 ring. Touch the last known boss core once per wave, then return.
+  // 306/307 ring. Touch the last known boss core once, then return.
   // Phù Văn previously shuttled in/out forever because a loose eligible gate
   // kept changing the remembered boss identity and reset the retry budget.
+  // The key is the wave, never the boss identity, so identity flicker cannot
+  // re-arm a spent probe. A post-boss tap keeps one probe in reserve (below):
+  // the next boss of the same wave often spawns before the client selects it.
   const CENTRE_PROBE_COOLDOWN_MS=6000,CENTRE_PROBE_MAX=1;
 
   function centreBossKey(target){return String(identity(target)||'')+'/'+String(prop(target,'occ')??'');}
@@ -3919,10 +3922,15 @@ __esmLocal398=recoverFarRing;
         Object.assign(ct,{active:false,phase:'idle',key:null,pos:null,goal:null,doneKey:key,probe:false});
         if(wasProbe){ct.probeAttempts=(ct.probeAttempts||0)+1;ct.probeAt=Date.now();}
         else{
-          // The post-boss core tap already touched this wave's centre. Do not
-          // follow it with an undetected-boss probe in the same wave.
+          // The post-boss core tap already touched this wave's centre, so do
+          // not start a second shuttle immediately. Keep exactly one bounded
+          // probe in reserve: when the next boss of this wave spawns but the
+          // native client has not selected it, the cooldown has elapsed and
+          // the probe can touch the remembered core once, then return to the
+          // ring. The key stays wave-scoped so identity flicker cannot re-arm.
           ct.probeKey=centreProbeKey(scope);
-          ct.probeAttempts=CENTRE_PROBE_MAX;
+          ct.probeAttempts=0;
+          ct.probeAt=Date.now();
         }
         ST.positioning=false;ST.moveGoal=null;ST.lastReason=wasProbe?'centre_probe_done':'centre_tap_done';
         note(wasProbe?'CENTRE-PROBE-DONE':'CENTRE-TAP-DONE',{key,distance:+d.toFixed(2)});
