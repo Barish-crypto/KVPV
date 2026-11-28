@@ -159,7 +159,7 @@ test('post-clear radial retreat issues one 307 waypoint even when the next boss 
 });
 
 test('post-boss centre tap touches the boss core then returns to the far ring', () => {
-  for (const [scenario, goal] of [['THIEN_QUAN', 306], ['LINH_LUNG', 307]]) {
+  for (const [scenario, goal] of [['THIEN_QUAN', 306], ['LINH_LUNG', 307], ['PHU_VAN', 307]]) {
     const harness = makeHarness({ scenario });
     harness.boot();
     harness.driveFarRing();
@@ -189,7 +189,7 @@ test('post-boss centre tap touches the boss core then returns to the far ring', 
 });
 
 test('undetected boss probes the remembered core then returns to the far ring', () => {
-  for (const [scenario, goal] of [['THIEN_QUAN', 306], ['LINH_LUNG', 307]]) {
+  for (const [scenario, goal] of [['THIEN_QUAN', 306], ['LINH_LUNG', 307], ['PHU_VAN', 307]]) {
     const harness = makeHarness({ scenario });
     harness.boot();
     harness.driveFarRing();
@@ -221,6 +221,60 @@ test('undetected boss probes the remembered core then returns to the far ring', 
     const settled = harness.sandbox.KVPV_TH300.status(false);
     assert.equal(settled.centreTap.probeAttempts, 1);
     assert.equal(settled.centreTap.taps, 1, 'centre probe must not repeat in one wave');
+    assert.deepEqual(harness.report().errors, []);
+  }
+});
+
+test('centre tap ends at the radial exit and cannot reopen a native chase', () => {
+  const harness = makeHarness({ scenario: 'LINH_LUNG' });
+  harness.boot();
+  const pacing = harness.sandbox.KVPV_MOVE_ATTACK;
+  pacing.beginCenterTap({ x: 307, y: 0 }, 1800);
+  assert.ok(pacing.status().centerTap, 'the core waypoint must be armed while moving in');
+  pacing.beginRingRecovery();
+  assert.equal(pacing.status().centerTap, null,
+    'the core waypoint must be retired as soon as the radial exit starts');
+  assert.equal(pacing.status().ringRecovery, true);
+  pacing.endCenterTap();
+
+  const pacingSource = read('esm/modules/00-skill-pacing.mjs');
+  assert.match(pacingSource, /function maBeginRingRecovery\(\)\{maEndCenterTap\(\);/);
+  const keeper = read('esm/modules/09-range-keeper310.mjs');
+  assert.match(keeper, /ring_recovery_waypoint_only/,
+    'ring recovery must not be a blanket pass for native boss chases');
+  assert.match(keeper, /Math\.abs\(dWay-recGoal\)<=0\.001/);
+  const gap = read('esm/modules/08-range-evidence.mjs');
+  assert.match(gap, /if\(tqStandStill\(\)\)\{gapRetreat\.until=0;return false;\}/,
+    'a gap hold must not suppress the first far-ring casts after a handoff');
+  const modes = read('esm/modules/09-modes.mjs');
+  assert.match(modes, /recoverFarRing\?\.\('no_cast_target_recovery'\)/,
+    'the watchdog must retreat even while the new boss is still ineligible');
+  assert.deepEqual(harness.report().errors, []);
+});
+
+test('centre probe exits radially from the live boss on both towers', () => {
+  for (const scenario of ['LINH_LUNG', 'PHU_VAN']) {
+    const harness = makeHarness({ scenario });
+    harness.boot();
+    harness.driveFarRing();
+    harness.advance(100, 20);
+    const originalTarget = harness.sandbox.__KVPV_HARNESS_COMBAT.target;
+    const before = harness.report().moves.length;
+
+    harness.sandbox.__KVPV_HARNESS_COMBAT.target = null;
+    harness.advance(100, 2);
+    assert.equal(harness.sandbox.KVPV_TH300.status(false).centreTap.phase, 'in');
+
+    // The boss moves after the probe starts. TH300 must use this live position
+    // for the way out, not the remembered core from probe entry.
+    harness.setBossDistance(40);
+    harness.sandbox.__KVPV_HARNESS_COMBAT.target = originalTarget;
+    harness.advance(100, 2);
+    const tap = harness.sandbox.KVPV_TH300.status(false).centreTap;
+    assert.equal(tap.phase, 'out', scenario + ' must leave the core immediately');
+    const exitMoves = harness.report().moves.slice(before);
+    assert.ok(exitMoves.some(move => Math.abs(Math.hypot(move.x - 40, move.y) - 307) < 0.001),
+      scenario + ' must retreat from the live boss position, not the stale core');
     assert.deepEqual(harness.report().errors, []);
   }
 });

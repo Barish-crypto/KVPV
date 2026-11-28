@@ -1143,7 +1143,13 @@ __esmLocal24=stop;
     const allowTuyetHoc=scope!=='TRU_TIEN';
     const standoff=Number(goal??W.KVPV_FAR_SCOPE?.goalFor?.(scope)??
       (scope==='THIEN'+'_QUAN'?306:307));
-    const profile=th.setTianQuanFiveBasics?.(true,0);
+    // Re-applying the package is required on every handoff, but rebuilding the
+    // five-basics profile resets its ready/cursor state and can drop the first
+    // cast after an otherwise clean recovery. Only rebuild when it is not
+    // already in the package's zero-wait state.
+    const five=th.tianQuanFiveBasics;
+    const fiveReady=five?.enabled===true&&five.waitClientMs===0;
+    const profile=fiveReady?five:th.setTianQuanFiveBasics?.(true,0);
     if(profile?.available===false||profile?.enabled===false)
       return {applied:false,reason:'basic_profile_unavailable',scope};
     th.setTianQuanMpackExtras?.(true);

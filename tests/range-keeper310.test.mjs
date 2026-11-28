@@ -140,9 +140,10 @@ for (const kind of ['THIEN_QUAN', 'LINH_LUNG', 'PHU_VAN']) {
       assert.equal(state.withdrawals.length, 0, 'withdraw must not cancel the TH300 radial path');
       assert.equal(state.moves.length, 0, 'keeper must not issue a competing waypoint');
 
-      state.mover.moveTo(goal, 0);
+      const radialX = state.targetPosition.x - goal;
+      state.mover.moveTo(radialX, 0);
       assert.equal(state.moves.length, 1);
-      assert.equal(state.moves[0].x, goal, 'radial recovery reaches the exact fixed goal');
+      assert.equal(state.moves[0].x, radialX, 'radial recovery waypoint sits exactly on the fixed goal ring');
       assert.equal(keeper.status().ringRecoveryPasses, 1);
 
       recovering = false;

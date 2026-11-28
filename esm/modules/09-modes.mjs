@@ -660,6 +660,21 @@ __esmLocal10=watchMap;
       // recovery pass can cast/move instead of waiting another 5s cycle.
       target=combat?.target;
       try{targetOk=__callKVPV1(target)===true;}catch(_){targetOk=false;}
+      // A fresh wave can stay type-1 but fail the scope gate for a moment.
+      // Waiting for the next 5s watchdog while parked near the core is the
+      // intermittent "đơ cast" the user sees. recoverFarRing deliberately
+      // accepts a live ineligible boss for the radial waypoint, and the shared
+      // package re-assert never grants a cast by itself.
+      rearmFarSkillPackage(scope,actions);
+      try{
+        const recovery=__getKVPV7()?.recoverFarRing?.('no_cast_target_recovery');
+        if(recovery){
+          S.lastFarRecovery=recovery;
+          actions.push(recovery.active
+            ? 'far_recover:'+(recovery.actions.join('+')||'noop')
+            : 'far_recover_blocked:'+recovery.reason);
+        }
+      }catch(error){actions.push('far_recover_error');S.lastError=String(error?.message||error);}
     }
 
     if(st?.running!==true){

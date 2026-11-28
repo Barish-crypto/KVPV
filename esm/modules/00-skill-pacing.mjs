@@ -104,9 +104,14 @@ const ma={enabled:true,goal:310,tolerance:24,intervalMs:200,arcDeg:12,holds:0,ca
 // Bounded radial recovery to the 310 ring. Only the range controller may set
 // this; it never grants orbit/back-arc movement.
 let ringRecoveryUntil=0;
-function maBeginRingRecovery(){ringRecoveryUntil=Date.now()+1500;}
-function maRingRecovery(){return Date.now()<ringRecoveryUntil;}
 let centerTapUntil=0,centerTapPoint=null;
+// Leaving the core ends the tap window immediately. Otherwise the movement
+// guards keep whitelisting the old core waypoint for the rest of the 1.8s
+// window and a late native chase can pull the actor back in after the radial
+// exit has already been issued.
+function maEndCenterTap(){centerTapUntil=0;centerTapPoint=null;return null;}
+function maBeginRingRecovery(){maEndCenterTap();ringRecoveryUntil=Date.now()+1500;}
+function maRingRecovery(){return Date.now()<ringRecoveryUntil;}
 function maBeginCenterTap(point,ms=1800){
   const x=Number(point?.x),y=Number(point?.y);
   centerTapPoint=Number.isFinite(x)&&Number.isFinite(y)?{x,y}:null;
@@ -600,6 +605,7 @@ function maStopOrbit(reason='stopped'){
   const clear=window.KVPV_V1?.timers?.clearInterval??window.clearInterval;
   if(orbit.timer!=null&&typeof clear==='function')clear(orbit.timer);
   orbit.timer=null;orbit.reason=reason;
+  maEndCenterTap();ringRecoveryUntil=0;
 }
 function maConfigure(config={}){
   if(!config||typeof config!=='object'||Array.isArray(config))throw Error('Move-attack config must be an object');
@@ -783,7 +789,7 @@ window.KVPV_MOVE_ATTACK=Object.freeze({enabled:()=>ma.enabled,allow:maAllow,conf
   status:maStatus,hold:maHold,cast:maCast,sync:orbitTick,start:maStartOrbit,stop:maStopOrbit,
   owner:maOwner,owning:()=>orbit.owning===true,standStill:maStandStillScope,
   beginRingRecovery:maBeginRingRecovery,ringRecovery:maRingRecovery,
-  beginCenterTap:maBeginCenterTap,centerTap:maCenterTap,
+  beginCenterTap:maBeginCenterTap,centerTap:maCenterTap,endCenterTap:maEndCenterTap,
   recordDamage:maRecordDamage,recordCast:maRecordCast,recordDodge:maRecordDodge,spots:maSpotsStatus,
   orbitActive:()=>ma.enabled&&maOwned()&&orbit.timer!=null&&maStillScope()===''});
 maStartOrbit();

@@ -839,7 +839,7 @@ base=value;}});}
   function setClientPace(value=1){if(value===null){CFG.clientPaceMs=null;return {clientPaceMs:null};}const n=Number(value);if(!Number.isFinite(n)||n<0||n>1000)throw Error('Client pace must be 0..1000 ms');CFG.clientPaceMs=n;return {clientPaceMs:n};}
 __esmLocal42=setClientPace;
 
-  function setScanInterval(value=10){const n=Number(value);if(!Number.isInteger(n)||n<1||n>100)throw Error('Scan interval must be 1..100 ms');CFG.scanMs=n;if(ST.timer!==null)restartScanTimer();return {scanMs:CFG.scanMs,scheduledMs:ST.scheduledScanMs||effectiveScanMs(),running:ST.running,nativeCooldownPreserved:true};}
+  function setScanInterval(value=10){const n=Number(value);if(!Number.isInteger(n)||n<1||n>100)throw Error('Scan interval must be 1..100 ms');CFG.scanMs=n;const after=effectiveScanMs();if(ST.timer!==null&&ST.scheduledScanMs!==after)restartScanTimer();return {scanMs:CFG.scanMs,scheduledMs:ST.scheduledScanMs||effectiveScanMs(),running:ST.running,nativeCooldownPreserved:true};}
 __esmLocal43=setScanInterval;
 
 
@@ -1539,6 +1539,11 @@ __esmLocal175=tqActiveExtraIds;
     mover.moveTo(x,y);gapRetreat.lastMove=now;return true;
   }
   function gapHolding(){
+    // A gap retreat can survive a map handoff into a fixed standoff scope.
+    // standStill has its own radial controller and its exact-waypoint gate, so
+    // keeping the 2.5s gap hold here only suppresses the first casts on the
+    // new boss and looks like a freeze.
+    if(tqStandStill()){gapRetreat.until=0;return false;}
     if(!gapRetreat.until||Date.now()>gapRetreat.until){gapRetreat.until=0;return false;}
     const d=gapDistance(),goal=farRetreatGoal(),close=farRingBoss()?farRingMin():300;
     if(W.KVPV_MOVE_ATTACK?.allow?.(d,goal)===true){gapRetreat.until=0;W.KVPV_MOVE_ATTACK?.hold?.();return false;}
@@ -3228,8 +3233,13 @@ __esmLocal266=bind;
       // normal combat resumes; otherwise the actor would be left at the core.
       const probeState=ST.centerTap;
       if(probeState.active&&probeState.probe&&eligible(r.c.target,scope)){
+        // The boss can move while the probe is inbound. Exit radially from the
+        // live target, not from the remembered core: on Linh Lung / Phù Văn
+        // the loose target gate made the stale anchor the main reason the
+        // actor stayed close after touching the centre.
+        const live=loc(r.c.target);
         centreTapTick(r,scope,r.c.target,probeState.key,
-          {pos:probeState.pos||ST.lastBossPos,probe:true,forceExit:true});return;
+          {pos:live||probeState.pos||ST.lastBossPos,probe:true,forceExit:true});return;
       }
 
       const owner=combatOwner(),previousPhase=ST.lastOwnerPhase;
@@ -3456,7 +3466,13 @@ __esmLocal266=bind;
           ST.ringRecoveryAt=recoveryNow;ST.ringRecoveryDistance=d;ST.moveGoal=null;ST.lastMove=-Infinity;
           ST.ownMove=true;try{r.m.stop?.();}finally{ST.ownMove=false;}
           note('RING-RECOVERY-RETRY',{distance:d,goal,retry:ST.ringRecoveryRetries});
-          if(ST.ringRecoveryRetries>3){resetRingRecovery();ST.lastReason='ring_recovery_stuck_reset';return;}
+          if(ST.ringRecoveryRetries>3){
+            // Resetting to idle here used to leave the actor off-band with no
+            // waypoint and no cast until the next watchdog pass. Retry once
+            // more from a clean sample instead of ending the recovery.
+            resetRingRecovery();ST.moveGoal=null;ST.lastMove=-Infinity;
+            ST.lastReason='ring_recovery_reissue';
+          }
         }else if(ST.ringRecoveryAt!==null){
           // A fresh target or external mover change invalidates the old sample.
           ST.ringRecoveryAt=null;ST.ringRecoveryDistance=null;ST.ringRecoveryRetries=0;
@@ -3806,9 +3822,10 @@ __esmLocal398=recoverFarRing;
   function rememberCentreBoss(target,scope){
     if(!target||!FAR_RING_SCOPES.includes(String(scope?.kind??'')))return;
     try{if(__callKVPV1(target)!==true)return;}catch(_){return;}
-    // Phù Văn accepts any live monster as eligible. Never use a stray add as
-    // the centre anchor, and never let an identity change re-arm the probe.
-    if(String(scope?.kind??'')==='PHU'+'_VAN'){
+    // Both towers accept any live monster as eligible. Never use a stray add
+    // as the centre anchor, and never let an identity change re-arm the probe.
+    const kind=String(scope?.kind??'');
+    if(kind==='PHU'+'_VAN'||kind==='LINH'+'_LUNG'){
       const occ=Number(prop(target,'occ'));
       if(Number.isFinite(occ)&&occ>0&&typeof W._ft?._tY?.ins?.isBoss==='function'){
         let nativeBoss=false;
@@ -3828,15 +3845,22 @@ __esmLocal398=recoverFarRing;
       W.__KVPV_UNIVERSAL_HALTED!==true;
   }
 
+  function centreWaveKey(scope){
+    // Use the native floor counter that actually advances a wave, not the
+    // derived scope.floor (which can flip between pendingFloor / progress+1 /
+    // progress inside one Linh Lung wave and re-arm the probe mid-fight).
+    const kind=String(scope?.kind??'');
+    if(kind==='THIEN'+'_QUAN')return String(W._Ba?._Co?._Mo?.ins?.curLv??'');
+    if(kind==='LINH'+'_LUNG')return String(W._Ba?._tQ?._$Y?.ins?.finishLevel??'');
+    if(kind==='PHU'+'_VAN')return String(W._Ba?._IH?._ZY?.inst?.currLv??'');
+    return String(scope?.floor??scope?.current??'');
+  }
   function centreProbeKey(scope){
     // Stable for the whole wave/floor. Boss identity is deliberately excluded:
     // Phù Văn can flip target generations while no boss is detected, which used
     // to reset the budget and start an endless in/out shuttle.
     const kind=String(scope?.kind??'');
-    const wave=kind==='THIEN'+'_QUAN'
-      ? String(W._Ba?._Co?._Mo?.ins?.curLv??'')
-      : String(scope?.floor??scope?.current??'');
-    return 'probe/'+kind+'/'+scene()+'/'+wave;
+    return 'probe/'+kind+'/'+scene()+'/'+centreWaveKey(scope);
   }
 
   function centreProbeDue(scope){
@@ -3889,6 +3913,7 @@ __esmLocal398=recoverFarRing;
     }
     if(ct.phase==='out'){
       if(tqCastBand(d,goal)||Date.now()-ct.at>=CENTRE_TAP_OUT_MS){
+        W.KVPV_MOVE_ATTACK?.endCenterTap?.();
         resetRingRecovery();
         const wasProbe=ct.probe===true;
         Object.assign(ct,{active:false,phase:'idle',key:null,pos:null,goal:null,doneKey:key,probe:false});
@@ -3915,6 +3940,7 @@ __esmLocal398=recoverFarRing;
       localLogCleanup.enabled=false;const ownPositioning=ST.positioning&&ST.moveGoal,r=role();W.KVPV_TH300_RUNNING=false;ST.running=false;ST.mode='OFF';if(ST.timer!=null){(__getKVPV20()?.timers?.clearInterval ?? W.clearInterval)(ST.timer);ST.timer=null;}
 
       restoreSpeedClips();
+      W.KVPV_MOVE_ATTACK?.endCenterTap?.();
 
       if(ST.c && ST.c.obj?.combat?.__KVPV_GUARD_PARENT===ST.c.fn)__getKVPV5()?.stop?.('Release guarded far-skill hook');
 

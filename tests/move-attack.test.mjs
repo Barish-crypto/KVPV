@@ -201,7 +201,8 @@ test('status exposes live tick and cast-rate diagnostics', () => {
 
 test('range controller leases the orbit on every map and keeps casting alive', () => {
   const source = read('esm/modules/08-range-evidence.mjs');
-  assert.match(source, /gapHolding\(\)[\s\S]{0,260}KVPV_MOVE_ATTACK\?\.allow\?\.\(d,goal\)/);
+  assert.match(source, /if\(tqStandStill\(\)\)\{gapRetreat\.until=0;return false;\}/);
+  assert.match(source, /gapHolding\(\)[\s\S]{0,700}KVPV_MOVE_ATTACK\?\.allow\?\.\(d,goal\)/);
   assert.match(source, /ST\.positioning&&ST\.moveGoal&&W\.KVPV_MOVE_ATTACK\?\.allow\?\.\(d,goal\)!==true/);
   // Lease is granted inside the generic far-ring controller, which runs on all
   // maps, and the radius is clamped into the native cast band.
@@ -599,7 +600,7 @@ test('Thiên Quan only radial-recovers to the 310 ring, never orbits', () => {
   assert.match(range, /W\.KVPV_MOVE_ATTACK\?\.beginRingRecovery\?\.\(\)/);
   assert.match(range, /ST\.lastReason='ring_recovery_to_goal'/);
   assert.match(range, /ST\.ringRecoveryAt>=1200&&Math\.abs\(d-ST\.ringRecoveryDistance\)<0\.5/);
-  assert.match(range, /ST\.lastReason='ring_recovery_stuck_reset'/);
+  assert.match(range, /ST\.lastReason='ring_recovery_reissue'/);
   assert.match(range, /function castReady\(\)\{\s*const r=role\(\);/);
   assert.match(range, /ST\.castBlock='cannot_fight'/);
   assert.match(range, /ST\.castBlock='positioning'/);
@@ -609,7 +610,7 @@ test('Thiên Quan only radial-recovers to the 310 ring, never orbits', () => {
   const keeper = read('esm/modules/09-range-keeper310.mjs');
   assert.match(keeper, /function farStandStill\(scope\)\{\s*return \['THIEN'\+'_QUAN','LINH'\+'_LUNG','PHU'\+'_VAN'\]\.includes\(scope\?\.kind\)&&\s*W\.KVPV_MOVE_ATTACK\?\.standStill\?\.\(\)===true;\s*\}/);
   assert.match(keeper, /W\.KVPV_MOVE_ATTACK\?\.ringRecovery\?\.\(\)!==true/);
-  assert.match(keeper, /if\(safe&&farStandStill\(scope\)&&W\.KVPV_MOVE_ATTACK\?\.ringRecovery\?\.\(\)===true\)\{\s*ringRecoveryPasses\+\+;return native\.apply\(this,\[x,y,\.\.\.rest\]\);\s*\}/);
+  assert.match(keeper, /if\(safe&&farStandStill\(scope\)&&W\.KVPV_MOVE_ATTACK\?\.ringRecovery\?\.\(\)===true\)\{[\s\S]{0,500}Math\.abs\(dWay-recGoal\)<=0\.001[\s\S]{0,200}ringRecoveryPasses\+\+;return native\.apply\(this,\[x,y,\.\.\.rest\]\);[\s\S]{0,120}\}/);
   assert.match(keeper, /S\.reason='ring_recovery_owner';return;/);
   assert.match(keeper, /scopeSampleAgeMs:S\.lastScopeAt\?Date\.now\(\)-S\.lastScopeAt:null,blockedApproaches,ringRecoveryPasses,ringRecoveryHolds,moveGuard:!!hook\}/);
   assert.match(read('esm/modules/84-basic310-universal.mjs'), /W\.KVPV_MOVE_ATTACK\?\.standStill\?\.\(\)===true&&W\.KVPV_MOVE_ATTACK\?\.ringRecovery\?\.\(\)!==true\)\{S\.reason='stand_still_scope';return;\}/);

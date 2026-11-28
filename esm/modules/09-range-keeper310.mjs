@@ -114,7 +114,14 @@ function guardApproach(mover,role,target){
    ringRecoveryPasses++;return native.apply(this,[x,y,...rest]);
   }
   if(safe&&farStandStill(scope)&&W.KVPV_MOVE_ATTACK?.ringRecovery?.()===true){
-   ringRecoveryPasses++;return native.apply(this,[x,y,...rest]);
+   // Ring recovery is a single radial waypoint, not a blanket pass for native
+   // chase. On Linh Lung / Phù Văn the loose target gate let a late native
+   // approach ride this window and pull the actor back to the boss centre.
+   const recGoal=holdDistance(scope,target),dWay=Math.hypot(Number(x)-b.x,Number(y)-b.y);
+   if(Number.isFinite(recGoal)&&Math.abs(dWay-recGoal)<=0.001){
+    ringRecoveryPasses++;return native.apply(this,[x,y,...rest]);
+   }
+   blockedApproaches++;S.reason='ring_recovery_waypoint_only';return;
   }
   if(safe&&farStandStill(scope)&&
      W.KVPV_MOVE_ATTACK?.ringRecovery?.()!==true){

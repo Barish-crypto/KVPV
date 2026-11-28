@@ -52,8 +52,9 @@ function makeHarness(options = {}) {
   const scenario = String(options.scenario || '').toUpperCase();
   const linhLong = scenario === 'LINH_LUNG';
   const thienQuan = scenario === 'THIEN_QUAN';
-  const mission = options.inMission === true || linhLong || thienQuan;
-  const farScene = linhLong ? 7301 : thienQuan ? 2995 : 1;
+  const phuVan = scenario === 'PHU_VAN';
+  const mission = options.inMission === true || linhLong || thienQuan || phuVan;
+  const farScene = linhLong ? 7301 : thienQuan ? 2995 : phuVan ? 2201 : 1;
   const farFloor = 139;
   const storageData = new Map();
   const localStorageStub = {
@@ -138,6 +139,7 @@ function makeHarness(options = {}) {
         }
       },
       _tQ: { _$Y: { ins: { finishLevel: farFloor - 1 } } },
+      ...(phuVan ? { _IH: { _ZY: { inst: { currLv: farFloor, finishLv: farFloor - 1 } } } } : {}),
       _Co: { _Mo: { ins: { curLv: farFloor, curScene: mission ? farScene : 1, scene: 1 } } }
     },
     _C: {
@@ -188,6 +190,7 @@ function makeHarness(options = {}) {
         }
       },
       _tY: { ins: { isBoss: () => true } },
+      _wZ: { ins: { getCfgByLv: n => [n] } },
       // Thiên Quan combat maps are type 35; Linh Lung uses the tower config.
       _po: { ins: { getCfgById: () => [0, 0, 0, 0, 0, 0, 0, thienQuan ? 35 : 1] } },
       _h$: { ins: { getCfgByLv: () => [1], occ: () => 99 } },
