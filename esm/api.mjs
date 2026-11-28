@@ -27,6 +27,7 @@ export function getKVPV_BOSS_POSITION(){return globalThis.KVPV_BOSS_POSITION;}
 export function getKVPV_BOSS_RECOVERY(){return globalThis.KVPV_BOSS_RECOVERY;}
 export function getKVPV_BOSS_TEAM(){return globalThis.KVPV_BOSS_TEAM;}
 export function getKVPV_BOSS_UNIFIED(){return globalThis.KVPV_BOSS_UNIFIED;}
+export function getKVPV_BOT_MANAGER(){return globalThis.KVPV_BOT_MANAGER;}
 export function getKVPV_BUFF_INSPECT(){return globalThis.KVPV_BUFF_INSPECT;}
 export function getKVPV_BUILD_CLEAN(){return globalThis.KVPV_BUILD_CLEAN;}
 export function getKVPV_CHECK(){return globalThis.KVPV_CHECK;}

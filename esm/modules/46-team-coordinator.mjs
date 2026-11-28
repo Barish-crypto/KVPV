@@ -562,6 +562,9 @@ __esmLocal78=receive;
 
 })),""))();
 
+  globalThis.KVPV_BOT_MANAGER?.register({id:'team-coordinator',role:'team-coordination',owns:['team.status'],
+    capacity:1,minIntervalMs:250,handle:()=>{const api=globalThis.KVPV_TEAM_COORDINATOR;
+      return api?{ok:true,status:api.status()}:{ok:false,reason:'unavailable'};}});
 
 }
 export {getKVPV_TEAM_COORDINATOR} from '../api.mjs';

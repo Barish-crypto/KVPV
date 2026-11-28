@@ -1,6 +1,7 @@
 import {initialize as __initialize0,api as __api0} from "./modules/00-account-policy.mjs";
 import {initialize as __initialize1,api as __api1} from "./modules/00-boss-recovery.mjs";
 import {initialize as __initialize2,api as __api2} from "./modules/00-boss-session.mjs";
+import {initialize as __initialize136,api as __api136} from "./modules/00-bot-manager.mjs";
 import {initialize as __initialize3,api as __api3} from "./modules/00-combat-metrics.mjs";
 import {initialize as __initialize4,api as __api4} from "./modules/00-daily-clock.mjs";
 import {initialize as __initialize5,api as __api5} from "./modules/00-far-scope.mjs";
@@ -14954,6 +14955,7 @@ export const moduleInitializers=Object.freeze({
   "00-account-policy.js":__initialize0,
   "00-boss-recovery.js":__initialize1,
   "00-boss-session.js":__initialize2,
+  "00-bot-manager.js":__initialize136,
   "00-combat-metrics.js":__initialize3,
   "00-daily-clock.js":__initialize4,
   "00-far-scope.js":__initialize5,
@@ -15085,6 +15087,7 @@ export const moduleApis=Object.freeze({
   "00-account-policy.js":__api0,
   "00-boss-recovery.js":__api1,
   "00-boss-session.js":__api2,
+  "00-bot-manager.js":__api136,
   "00-combat-metrics.js":__api3,
   "00-daily-clock.js":__api4,
   "00-far-scope.js":__api5,
@@ -15226,6 +15229,7 @@ function __safeInit(id,fn){
 try{globalThis.KVPV_INIT_ERRORS=__initErrors;}catch(_){}
 export function initializeAll(){
   if(initialized)return moduleApis;
+  __safeInit('136',()=>{__initialize136();});
   __safeInit('1',()=>{__initialize1();});
   __safeInit('2',()=>{__initialize2();});
   __safeInit('8',()=>{__initialize8();});

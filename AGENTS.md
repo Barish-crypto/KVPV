@@ -39,6 +39,14 @@ KVPV_TU_DONG_GITHUB_EXTENSION/
 - Never leave a code change uncommitted waiting for a later request. The user explicitly required this on 2026-11-24 after a rollback became impossible because focus changes were never committed.
 - Do not push to GitHub unless the user asks.
 
+## Bot team operating model
+
+- Apply the "specialized bots + manager bot" rule here: one narrow owner per job, a manager that coordinates and enforces load limits. Do not hand one bot the whole combat + dashboard + build + docs workload; it will start dropping tasks.
+- Runtime manager is `esm/modules/00-bot-manager.mjs` (`KVPV_BOT_MANAGER`), booted first. Specialists self-register with `register({id,role,owns,capacity,minIntervalMs,handle})`; work is requested with `delegate(role,{kind})`; `finish(taskId,result)` closes deferred work; `status()` is bounded and read-only.
+- Registered specialists: `far-scope` (scope-detection), `combat-dispatch` (dispatch.status), `team-coordinator` (team.status). Add a role in the module that owns that job; never add game behavior inside the manager.
+- The manager must not call `combat()`, `selectSkill()`, `moveTo()`, RPCs, pick targets, hold a combat lane, bypass `scene.combat.claim()`, or create timers. It only routes, applies capacity/interval limits, expires stale tasks, and reports status.
+- Development workflow: the assistant acts as manager bot, dispatches scoped read-only audits to combat / dashboard-config / build-test specialists, then synthesizes before editing. Keep each specialist brief narrow and self-contained; implementation, build, test and commit stay centralized in the manager turn.
+
 ## Red-Dot Automation: Current Refactor Direction
 
 - The dedicated red-dot source of truth is `esm/modules/01-red-dot-module.mjs`. It owns red-dot catalog mappings, active-ID detection, direct red-dot handlers, pending/ACK state, and the red-dot priority gate. `esm/modules/44-red-navigator.mjs` owns UI navigation and parent/child routes. `esm/modules/01-parallel-actions.mjs` is not the place to add new red-dot feature handlers.

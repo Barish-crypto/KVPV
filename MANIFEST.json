@@ -1,12 +1,12 @@
 {
   "version": "1.0.0",
-  "buildId": "7f37fb4afd82",
+  "buildId": "11f40ee5bd85",
   "file": "KVPV_V1_FULL.js",
-  "sha256": "954960187e8a43e06427be0f7e2a20114123bcb5941a35e4fcd99335310af7b3",
+  "sha256": "48de73309e381075faa09167ac7a597b73352007e88782ffe67669161f714505",
   "extension": {
     "file": "KVPV_V1_ESM.js",
-    "buildId": "b785b7909968",
-    "sha256": "5616763b6ecffbf8a3b452891b8c3295d7bab8b7ae0df0e49541770ec8092350"
+    "buildId": "7ef6b39fa33a",
+    "sha256": "ea31257552f8794f8136cfcc55ed54fccb5fae50d6a5dbaae826e79aab480d47"
   },
   "rustCore": {
     "abi": 1,
@@ -16,6 +16,7 @@
     "00-account-policy.js",
     "00-boss-recovery.js",
     "00-boss-session.js",
+    "00-bot-manager.js",
     "00-combat-metrics.js",
     "00-daily-clock.js",
     "00-far-scope.js",
@@ -145,6 +146,7 @@
   ],
   "consolidatedSources": [],
   "embeddedModules": [
+    "00-bot-manager.js",
     "00-boss-recovery.js",
     "00-preflight.js",
     "00-daily-clock.js",
@@ -176,6 +178,7 @@
     "00-module-scenarios.js"
   ],
   "liveModules": [
+    "00-bot-manager.js",
     "00-boss-recovery.js",
     "00-boss-session.js",
     "00-preflight.js",

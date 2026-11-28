@@ -380,6 +380,9 @@ return status();}});
 
 })),""))();
 
+  globalThis.KVPV_BOT_MANAGER?.register({id:'far-scope',role:'scope-detection',owns:['scope.status'],
+    capacity:1,minIntervalMs:120,handle:()=>{const api=globalThis.KVPV_FAR_SCOPE;
+      return api?{ok:true,status:api.status()}:{ok:false,reason:'unavailable'};}});
 
 }
 export {getKVPV_FAR_SCOPE} from '../api.mjs';

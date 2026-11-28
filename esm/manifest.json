@@ -2,6 +2,7 @@
   "format": "esm",
   "entry": "index.mjs",
   "initializedModules": [
+    "00-bot-manager.js",
     "00-boss-recovery.js",
     "00-boss-session.js",
     "00-preflight.js",
@@ -345,6 +346,16 @@
           "column": 10
         }
       ],
+      "unsupportedFunctions": []
+    },
+    {
+      "name": "00-bot-manager.js",
+      "module": "./modules/00-bot-manager.mjs",
+      "apis": [
+        "KVPV_BOT_MANAGER"
+      ],
+      "functions": [],
+      "localFunctions": [],
       "unsupportedFunctions": []
     },
     {

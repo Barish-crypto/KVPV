@@ -707,6 +707,9 @@ return {version:'10.2.0',enabled:opts.enabled,scene:scene.status()};}
 
 })),""))();
 
+  globalThis.KVPV_BOT_MANAGER?.register({id:'combat-dispatch',role:'combat-dispatch',owns:['dispatch.status'],
+    capacity:1,minIntervalMs:120,handle:()=>{const status=globalThis.KVPV?.core?.scene?.combat?.status;
+      return typeof status==='function'?{ok:true,status:status()}:{ok:false,reason:'unavailable'};}});
 
 }
 export const api=Object.freeze({
