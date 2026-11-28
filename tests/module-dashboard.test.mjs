@@ -202,6 +202,9 @@ test('category toggles only affect that category and preserve scope lock', () =>
 
 test('standalone dashboard serves its own UI and module API over localhost', async () => {
   const dir = fixture();
+  fs.writeFileSync(path.join(dir, 'MANIFEST.json'), JSON.stringify({
+    buildId: 'abcdef123456', file: 'KVPV_V1_FULL.js', extension: { buildId: '112233445566' }
+  }));
   const catalog = moduleCatalog(root);
   const server = createDashboardServer({ root: dir, catalog });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -211,6 +214,8 @@ test('standalone dashboard serves its own UI and module API over localhost', asy
     assert.equal(page.status, 200);
     const html = await page.text();
     assert.match(html, /KVPV Modules/);
+    assert.match(html, /id="build"/);
+    assert.match(html, /renderBuild\(\)/);
     assert.match(html, /id="actor"/);
     assert.match(html, /id="all"/);
     assert.match(html, /Tất acc/);
@@ -237,12 +242,16 @@ test('standalone dashboard serves its own UI and module API over localhost', asy
     assert.equal(initial.state.categories.length, 6);
     assert.ok(initial.state.modules.every(module => module.category && module.categoryName));
     assert.equal(initial.state.actors[0].modules[target], true);
+    assert.deepEqual(initial.state.build, {
+      buildId: 'abcdef123456', extensionBuildId: '112233445566', file: 'KVPV_V1_FULL.js'
+    });
 
     const toggled = await (await fetch(base + '/api/toggle', {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ actor, file: target, enabled: false })
     })).json();
     assert.equal(toggled.state.actors[0].modules[target], false);
+    assert.deepEqual(toggled.state.build, initial.state.build);
 
     const bulk = await (await fetch(base + '/api/set-all', {
       method: 'POST', headers: { 'content-type': 'application/json' },
