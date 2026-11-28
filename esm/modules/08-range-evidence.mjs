@@ -856,7 +856,7 @@ __esmLocal43=setScanInterval;
 
     finishTarget:null,finishCursor:0,finishLastMove:-Infinity,finishMoveAttempts:0,lastBackgroundTick:-Infinity,skillCursor:0,lastOwnerPhase:null,resumes:0,lastReason:'off',lastError:'',tqSelectedBasic:null,scaledTowerSkillAnimations:0,scaledTowerBasicAnimations:0,
     ringRecoveryAt:null,ringRecoveryDistance:null,ringRecoveryRetries:0,
-    lastBossKey:null,lastBossPos:null,centerTap:{active:false,phase:'idle',key:null,pos:null,goal:null,at:0,doneKey:null,taps:0},
+    lastBossKey:null,lastBossPos:null,centerTap:{active:false,phase:'idle',key:null,pos:null,goal:null,at:0,doneKey:null,taps:0,probe:false,probeKey:'',probeAttempts:0,probeAt:0},
     castBlock:null,history:[]};
   const thCalibration={autoLocked:false,skillId:null,completedAt:null,reason:'not_started',minHitsPerSkill:3,maxUnconfirmedPerSkill:3};
 
@@ -3224,13 +3224,34 @@ __esmLocal266=bind;
       }
       rememberCentreBoss(bossTarget,scope);
 
+      // A probe that found its boss must still finish the bounded exit before
+      // normal combat resumes; otherwise the actor would be left at the core.
+      const probeState=ST.centerTap;
+      if(probeState.active&&probeState.probe&&eligible(r.c.target,scope)){
+        centreTapTick(r,scope,r.c.target,probeState.key,
+          {pos:probeState.pos||ST.lastBossPos,probe:true,forceExit:true});return;
+      }
+
       const owner=combatOwner(),previousPhase=ST.lastOwnerPhase;
 
       ST.lastOwnerPhase=owner?.phase??'OFF';
 
       if(!bind(r)){ST.lastReason='hook_failed';return;}
 
-      if(!eligible(r.c.target,scope)){unlisten();ST.lastReason=scope?.kind==='TRU_TIEN'?'trutien_waiting_native_monster_target':'not_tianquan_boss';return;}
+      if(!eligible(r.c.target,scope)){
+        unlisten();
+        if(FAR_RING_SCOPES.includes(String(scope?.kind??''))){
+          const ct=ST.centerTap;
+          if(ct.active&&ct.probe){
+            centreTapTick(r,scope,null,ct.key,{pos:ct.pos||ST.lastBossPos,probe:true});return;
+          }
+          if(ST.lastBossPos&&centreProbeDue(scope)){
+            const probeKey=centreProbeKey(scope)+'#'+(ct.probeAttempts+1);
+            if(centreTapTick(r,scope,null,probeKey,{pos:ST.lastBossPos,probe:true}))return;
+          }
+        }
+        ST.lastReason=scope?.kind==='TRU_TIEN'?'trutien_waiting_native_monster_target':'not_tianquan_boss';return;
+      }
 
       
 
@@ -3765,11 +3786,19 @@ __esmLocal317=repairPolling;
   }
 __esmLocal398=recoverFarRing;
 
-  // One post-boss centre tap: after a boss dies, touch its exact last position
-  // once so the next wave/spawn advances, then return to the 306/307 band.
-  // This is a bounded native moveTo under the movement lane; it never claims
-  // a target, casts, sends RPC, or changes cooldowns.
+  // Bounded centre probe. Two triggers share one state machine:
+  //  1. post-boss: touch the dead boss's exact last position once so the next
+  //     wave/spawn advances;
+  //  2. undetected boss: when the native client has no eligible target at the
+  //     far ring, touch the last known boss core so the client detects the new
+  //     spawn, then return to the 306/307 band.
+  // Every probe is a native moveTo under the movement lane; it never claims a
+  // target, casts, sends RPC, or changes cooldowns.
   const CENTRE_TAP_RADIUS=12,CENTRE_TAP_IN_MS=1800,CENTRE_TAP_OUT_MS=2200;
+  // A boss that the native client has not detected cannot be selected at the
+  // 306/307 ring. Touch the last known boss core, then return to the ring.
+  // Bounded so a genuinely empty wave never becomes an endless shuttle.
+  const CENTRE_PROBE_COOLDOWN_MS=6000,CENTRE_PROBE_MAX=3;
 
   function centreBossKey(target){return String(identity(target)||'')+'/'+String(prop(target,'occ')??'');}
 
@@ -3777,7 +3806,13 @@ __esmLocal398=recoverFarRing;
     if(!target||!FAR_RING_SCOPES.includes(String(scope?.kind??'')))return;
     try{if(__callKVPV1(target)!==true)return;}catch(_){return;}
     const pos=loc(target);if(!pos)return;
-    ST.lastBossKey=centreBossKey(target);ST.lastBossPos={x:pos.x,y:pos.y};
+    const nextKey=centreBossKey(target);
+    // A newly detected generation starts a fresh bounded probe budget. The
+    // probe itself may still be running out to the ring; do not cancel it.
+    if(nextKey!==ST.lastBossKey){
+      ST.centerTap.probeKey='';ST.centerTap.probeAttempts=0;ST.centerTap.probeAt=0;
+    }
+    ST.lastBossKey=nextKey;ST.lastBossPos={x:pos.x,y:pos.y};
   }
 
   function centreTapAllowed(scope){
@@ -3788,14 +3823,26 @@ __esmLocal398=recoverFarRing;
       W.__KVPV_UNIVERSAL_HALTED!==true;
   }
 
-  function centreTapTick(r,scope,target,key){
-    const ct=ST.centerTap;
-    if(ct.active&&ct.key!==key){ct.active=false;ct.phase='idle';ct.key=null;ct.pos=null;}
-    const pos=loc(target)||ST.lastBossPos,a=loc(r.a),goal=targetDistance();
+  function centreProbeKey(scope){
+    return 'probe/'+String(scope?.kind??'')+'/'+scene()+'/'+String(scope?.floor??scope?.current??'')+
+      '/'+String(ST.lastBossKey??'');
+  }
+
+  function centreProbeDue(scope){
+    const ct=ST.centerTap,key=centreProbeKey(scope),now=Date.now();
+    if(ct.probeKey!==key){ct.probeKey=key;ct.probeAttempts=0;ct.probeAt=0;}
+    if(ct.probeAttempts>=CENTRE_PROBE_MAX)return false;
+    return now-ct.probeAt>=CENTRE_PROBE_COOLDOWN_MS;
+  }
+
+  function centreTapTick(r,scope,target,key,options={}){
+    const ct=ST.centerTap,probe=options.probe===true;
+    if(ct.active&&ct.key!==key){ct.active=false;ct.phase='idle';ct.key=null;ct.pos=null;ct.probe=false;}
+    const pos=options.pos||loc(target)||ST.lastBossPos,a=loc(r.a),goal=targetDistance();
     if(!pos||!a||goal===null){ST.lastReason='centre_tap_no_position';return true;}
     const d=Math.hypot(a.x-pos.x,a.y-pos.y);
     if(!ct.active){
-      if(ct.doneKey===key){ST.lastReason='centre_tap_done';return true;}
+      if(!probe&&ct.doneKey===key){ST.lastReason='centre_tap_done';return true;}
       if(!centreTapAllowed(scope)){ST.lastReason='centre_tap_gated';return true;}
       if(W.KVPV?.core?.scene?.combat?.forceClaim?.('08-centre-tap',90,'movement')!==true){
         ST.lastReason='centre_tap_dispatch_wait';return true;
@@ -3805,13 +3852,14 @@ __esmLocal398=recoverFarRing;
         ST.ownMove=true;try{r.m.stop?.();r.m.moveTo(pos.x,pos.y);}finally{ST.ownMove=false;}
       }finally{W.KVPV?.core?.scene?.combat?.withdraw?.('08-centre-tap','movement');}
       Object.assign(ct,{active:true,phase:'in',key,pos:{x:pos.x,y:pos.y},goal,
-        at:Date.now(),taps:(ct.taps||0)+1});
-      ST.moves++;ST.lastMove=Date.now();ST.lastReason='centre_tap_enter';
-      note('CENTRE-TAP-ENTER',{key,distance:+d.toFixed(2),goal});
+        at:Date.now(),taps:(ct.taps||0)+1,probe,
+        probeAt:probe?Date.now():ct.probeAt});
+      ST.moves++;ST.lastMove=Date.now();ST.lastReason=probe?'centre_probe_enter':'centre_tap_enter';
+      note(probe?'CENTRE-PROBE-ENTER':'CENTRE-TAP-ENTER',{key,distance:+d.toFixed(2),goal});
       return true;
     }
     if(ct.phase==='in'){
-      if(d<=CENTRE_TAP_RADIUS||Date.now()-ct.at>=CENTRE_TAP_IN_MS){
+      if(options.forceExit===true||d<=CENTRE_TAP_RADIUS||Date.now()-ct.at>=CENTRE_TAP_IN_MS){
         if(W.KVPV?.core?.scene?.combat?.forceClaim?.('08-centre-tap-exit',90,'movement')!==true){
           ST.lastReason='centre_tap_exit_dispatch_wait';return true;
         }
@@ -3823,17 +3871,19 @@ __esmLocal398=recoverFarRing;
           ST.moveGoal={x,y};ST.moves++;ST.lastMove=Date.now();
           Object.assign(ct,{phase:'out',at:Date.now()});
         }finally{W.KVPV?.core?.scene?.combat?.withdraw?.('08-centre-tap-exit','movement');}
-        ST.lastReason='centre_tap_exit';
-        note('CENTRE-TAP-EXIT',{key,distance:+d.toFixed(2),goal});
+        ST.lastReason=ct.probe?'centre_probe_exit':'centre_tap_exit';
+        note(ct.probe?'CENTRE-PROBE-EXIT':'CENTRE-TAP-EXIT',{key,distance:+d.toFixed(2),goal});
       }else ST.lastReason='centre_tap_in_progress';
       return true;
     }
     if(ct.phase==='out'){
       if(tqCastBand(d,goal)||Date.now()-ct.at>=CENTRE_TAP_OUT_MS){
         resetRingRecovery();
-        Object.assign(ct,{active:false,phase:'idle',key:null,pos:null,goal:null,doneKey:key});
-        ST.positioning=false;ST.moveGoal=null;ST.lastReason='centre_tap_done';
-        note('CENTRE-TAP-DONE',{key,distance:+d.toFixed(2)});
+        const wasProbe=ct.probe===true;
+        Object.assign(ct,{active:false,phase:'idle',key:null,pos:null,goal:null,doneKey:key,probe:false});
+        if(wasProbe){ct.probeAttempts=(ct.probeAttempts||0)+1;ct.probeAt=Date.now();}
+        ST.positioning=false;ST.moveGoal=null;ST.lastReason=wasProbe?'centre_probe_done':'centre_tap_done';
+        note(wasProbe?'CENTRE-PROBE-DONE':'CENTRE-TAP-DONE',{key,distance:+d.toFixed(2)});
       }else ST.lastReason='centre_tap_out_progress';
       return true;
     }
@@ -3851,7 +3901,9 @@ __esmLocal398=recoverFarRing;
 
       if(ST.c && ST.c.obj?.combat?.__KVPV_GUARD_PARENT===ST.c.fn)__getKVPV5()?.stop?.('Release guarded far-skill hook');
 
-      unbind();unlisten();if(ownPositioning)r.m?.stop?.();ST.moveGoal=null;ST.lastReason=reason;return status(false);
+      unbind();unlisten();if(ownPositioning)r.m?.stop?.();ST.moveGoal=null;
+      ST.centerTap.active=false;ST.centerTap.phase='idle';ST.centerTap.key=null;ST.centerTap.pos=null;ST.centerTap.probe=false;
+      ST.lastReason=reason;return status(false);
     }finally{thStopping=false;}
   }
 __esmLocal318=stop;
@@ -3992,7 +4044,7 @@ __esmLocal357=setAfterTHWait;
     if(ST.c&&ST.c.obj?.combat?.__KVPV_GUARD_PARENT===ST.c.fn)__getKVPV5()?.stop?.('Leave far-map hook ownership');
 
     unbind();unlisten();ST.moveGoal=null;
-    ST.centerTap.active=false;ST.centerTap.phase='idle';ST.centerTap.key=null;ST.centerTap.pos=null;return true;
+    ST.centerTap.active=false;ST.centerTap.phase='idle';ST.centerTap.key=null;ST.centerTap.pos=null;ST.centerTap.probe=false;return true;
 
   }
 __esmLocal361=releaseOutsideScope;

@@ -147,10 +147,11 @@ __esmLocal4=releaseEntryMove;
         (tqNoHeal()||!hr?.running||hr.phase==='FIGHT');
       const farStandStill=['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(scope?.kind)&&
         W.KVPV_MOVE_ATTACK?.standStill?.()===true;
-      // One bounded post-boss centre tap is a deliberate waypoint, not a
-      // native chase. Let that exact point through before standstill blocks.
+      // A bounded centre probe (post-boss or undetected-boss) is a deliberate
+      // waypoint, not a native chase. It must pass even when the native client
+      // has not selected a boss yet, so no target position is required here.
       const centreTap=W.KVPV_MOVE_ATTACK?.centerTap?.();
-      if(centreTap&&scopedMode&&valid()&&scope?.inside&&a&&b&&
+      if(centreTap&&scopedMode&&valid()&&scope?.inside&&a&&
          Array.isArray(hp)&&Number(hp[1])>0&&Number(hp[0])>0&&
          Number.isFinite(x)&&Number.isFinite(y)&&
          Math.hypot(x-centreTap.x,y-centreTap.y)<=0.001){

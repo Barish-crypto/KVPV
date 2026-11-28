@@ -415,7 +415,10 @@ test('dashboard exposes and edits scenario config with its own auto-check', asyn
     assert.equal(initial.state.scenarios.generatedFresh, true);
     assert.equal(initial.state.scenarios.buildHeld, true, 'config edits must stay available while build is held');
 
-    const globalName = 'KVPV_DEMON_KING_RECOVERY';
+    // Pick a module that is still off in the current config so the toggle
+    // test stays valid when the dashboard enables auto-hold on other modules.
+    const globalName = initial.state.scenarios.modules.find(module => module.autoHold !== true)?.global;
+    assert.ok(globalName, 'fixture must contain a module without auto-hold');
     const hold = await (await post('/api/scenario/auto-hold', { global: globalName, enabled: true })).json();
     assert.equal(hold.state.scenarios.autoHoldCount, initial.state.scenarios.autoHoldCount + 1);
     assert.equal(hold.state.scenarios.modules.find(module => module.global === globalName).autoHold, true);

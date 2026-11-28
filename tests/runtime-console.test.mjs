@@ -186,6 +186,42 @@ test('post-boss centre tap touches the boss core then returns to the far ring', 
   }
 });
 
+test('undetected boss probes the remembered core then returns to the far ring', () => {
+  for (const [scenario, goal] of [['THIEN_QUAN', 306], ['LINH_LUNG', 307]]) {
+    const harness = makeHarness({ scenario });
+    harness.boot();
+    harness.driveFarRing();
+    harness.advance(100, 20);
+    const before = harness.report().moves.length;
+
+    // The native client has not selected the new boss yet. TH300 must still
+    // use the last confirmed boss core as the probe target.
+    harness.sandbox.__KVPV_HARNESS_COMBAT.target = null;
+    harness.advance(100, 2);
+    const entered = harness.sandbox.KVPV_TH300.status(false);
+    assert.equal(entered.centreTap.probe, true, scenario + ' must mark the center probe');
+    assert.equal(entered.centreTap.taps, 1, scenario + ' must probe once for the undetected boss');
+    assert.equal(entered.centreTap.phase, 'in');
+    const moves = harness.report().moves.slice(before);
+    assert.ok(moves.some(move => Math.abs(move.x - 307) < 0.001 && Math.abs(move.y) < 0.001),
+      scenario + ' must move to the remembered boss core without a native target');
+
+    harness.advance(100, 25);
+    const done = harness.sandbox.KVPV_TH300.status(false);
+    assert.equal(done.centreTap.active, false);
+    assert.equal(done.centreTap.probeAttempts, 1);
+    const exitMoves = harness.report().moves.slice(before);
+    assert.ok(exitMoves.some(move => Math.abs(Math.hypot(move.x - 307, move.y) - goal) < 0.001),
+      scenario + ' must return to the ' + goal + ' ring after the probe');
+
+    // An empty wave must not become an endless shuttle.
+    harness.advance(100, 220);
+    const settled = harness.sandbox.KVPV_TH300.status(false);
+    assert.ok(settled.centreTap.probeAttempts <= 3, 'undetected-boss probes must stay bounded');
+    assert.deepEqual(harness.report().errors, []);
+  }
+});
+
 test('Linh Lung reacquires a new boss wave inside the same floor', () => {
   const harness = makeHarness({ scenario: 'LINH_LUNG' });
   harness.boot();

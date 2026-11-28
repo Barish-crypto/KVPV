@@ -20,6 +20,7 @@ test('module scenario config pins Beast cooldown and common-map bypass', () => {
   const beast = config.modules.find(module => module.global === 'KVPV_BEAST_ISLAND');
   assert.equal(beast?.holdOwner, 'infinite_cycle_cooldown');
   assert.deepEqual(beast?.deadlinePaths, ['infiniteCycle.nextEntryAt']);
+  // The dashboard currently enables auto-hold for Demon King recovery.
   const demon = config.modules.find(module => module.global === 'KVPV_DEMON_KING_RECOVERY');
-  assert.equal(demon?.autoHold, false);
+  assert.equal(demon?.autoHold, true);
 });
