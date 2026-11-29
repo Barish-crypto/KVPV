@@ -2,7 +2,7 @@
  * Cấu hình đánh Phù Văn Tháp lúc nạp.
  * Nếu TH300 có mặt: tắt basic-only, bật mpack Thiên Quan, bật tuyệt học, animation skill thường giữ mặc định (1), scan 1, interleaved đứng 310.
  * Gọi KVPV_MODE.armTianQuan() để mode map xa thức dậy. Không ép visual speed 99 vì nó dính sang map khác sau khi rời tháp.
- * Việc vào map 2201 và thoát khi sự kiện mở nằm ở 25-rune-boss.js.
+ * Không tự vào map 2201. Thoát khi sự kiện mở nằm ở 25-rune-boss.mjs.
  */
 import {getKVPV_MODE as __getKVPV0,getKVPV_PHUVAN_TH as __getKVPV1} from '../api.mjs';
 function __captureESMFunction(fn,name){

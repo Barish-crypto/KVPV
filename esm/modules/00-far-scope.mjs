@@ -324,7 +324,7 @@ __esmLocal11=expeditionFinalBoss;
   W.__KVPV_FAR_STANDOFF_OFF=false;
   // Single-map focus is opt-in for short tests only. The normal profile runs
   // all three far rings, so leaving this on by default stopped the Linh Lung
-  // auto-arm and the Phù Văn rqEtScene(2201) entry path on every fresh tab.
+  // auto-arm and the Phù Văn module on every fresh tab.
   // configure({enabled:true}) still pauses both towers without a reload.
   const TQ_FOCUS={enabled:false,linhLung:false,phuVan:false};
   function focusBlocks(kind){

@@ -29901,10 +29901,7 @@ return v91?.resume?.();}});
  * _ft._u$.ins.getCfgByLv(next)[0] = official dungeon scene ID.
  * _Ba._tQ._kRn.prototype._vRn() uses rqEtScene(sceneId,next).
  * Auto entry sends the cleared floor instead: rqEtScene(sceneId, finishLevel), one below the next challenge.
- * Each boss round lasts 30 seconds (estimatedFightWindowMs). At 30 seconds the replay leaves
- * through rqEtScene(0) and, after the settle wait, enters that same floor again.
- * rqEnterNextLvl/ToCh is not sent while that replay scene is open.
- * finishLevel 0 stays outside.
+ * finishLevel 0 stays outside. After a real visit and the settle wait, that same floor is entered again.
  * _Ba._tQ._kRn.prototype._yRn/_pRn() use getCpAward(sceneId,floor,0/1)
  * for unclaimed awards in copyData[1] and [2].
  * No sweeping, purchases, client stat writes, or result fabrication.
@@ -30318,49 +30315,15 @@ __esmLocal1751=sendFloor;
 __esmLocal1752=complete;
 
 
-  function guardReplayNext(){
-    const rpc=native();
-    if(!rpc||typeof rpc.rqEnterNextLvl!=='function'||rpc.rqEnterNextLvl.__kvpvLinhLungReplay===true)return;
-    const nativeNext=rpc.rqEnterNextLvl;
-    function guarded(...args){
-      const pending=S.pending;
-      const sceneId=Number(_Ba?._$a?._yo?.ins?.intoSce?.[0]??0);
-      if(S.enabled&&pending?.replay===true&&sceneId>0&&sceneId===Number(pending.sceneId)){
-        S.reason='round_30s_no_next';
-        if(!pending.exitSent){
-          pending.exitSent=true;S.exitRequestedAt=now();
-          try{rpc.rqEtScene?.(0);log('Result panel asked for the next floor; leaving the 30s round');}
-          catch(e){S.lastError=String(e);}
-        }
-        return;
-      }
-      return nativeNext.apply(this,args);
-    }
-    guarded.__kvpvLinhLungReplay=true;
-    rpc.rqEnterNextLvl=guarded;
-  }
-
-
   function followFloor(p){
 
     const a=S.pending;if(!a){S.phase='idle';return;}
 
     if(a.replay===true){
       const t=now(),elapsed=t-a.at,inside=!common()||mission();
-      const sceneId=Number(_Ba?._$a?._yo?.ins?.intoSce?.[0]??0);
-      const inReplay=sceneId>0&&sceneId===Number(a.sceneId);
       if(inside){
-        a.entered=true;if(inReplay&&!a.enterAt)a.enterAt=t;a.returnAt=0;S.phase='fighting';
-        if(inReplay&&a.enterAt&&!a.exitSent&&t-a.enterAt>=C.estimatedFightWindowMs){
-          const rpc=native();
-          if(typeof rpc?.rqEtScene==='function'){
-            a.exitSent=true;S.exitRequestedAt=t;
-            try{rpc.rqEtScene(0);log('Cleared-floor round is 30s; leaving');}
-            catch(e){return error('Exit request failed: '+String(e));}
-          }
-        }
-        if(a.exitSent&&t-(S.exitRequestedAt||t)>C.exitTimeoutMs)
-          return error('30s round exit timed out');
+        a.entered=true;if(!a.enterAt)a.enterAt=t;a.returnAt=0;S.phase='fighting';
+        if(t-a.enterAt>C.battleTimeoutMs)return error('Tower battle timed out, no duplicate requests');
         return;
       }
       if(!a.entered&&elapsed>C.enterTimeoutMs)
@@ -30447,8 +30410,6 @@ __esmLocal1753=followFloor;
   function tick(){
 
     if(!S.enabled||!actorOK())return;
-
-    guardReplayNext();
 
 
     if(!scopeGuard())return;
