@@ -137,6 +137,11 @@ export function initialize(){
   // advance it. The 1039 observer is reinitialised periodically, so its
   // counter is deliberately not used here.
   let farThCastCount=0,farCastAttempts=0;
+  // Legacy aliases. A hot rebuild during the counter rename could leave a
+  // cached bundle/status reader on the old names; keep them defined and
+  // mirrored to the same main-actor value so they can never throw. They are
+  // never used by any watchdog decision.
+  let farRotationCastCount=0,farRotationAttached=false;
   let lastFarRecoveryKey='',lastFarRecoveryAt=0,lastFarRecoveryBlocked=false;
   // TH300.stop() calls back into KVPV_MODE.stop() to release the guarded
   // combat hook. Without this latch the two stop() paths recurse forever.
@@ -668,6 +673,7 @@ __esmLocal10=watchMap;
     const attempts=Number(st?.castAttempts??0);
     farThCastCount=Number.isFinite(thCasts)?thCasts:0;
     farCastAttempts=Number.isFinite(attempts)?attempts:0;
+    farRotationCastCount=farCastAttempts;farRotationAttached=true;
     // fastCasts only counts TH300 sends, castAttempts also covers transform
     // and other main-actor lanes. Both are bound to the owned combat component;
     // a pet still hitting the boss cannot hide a frozen main character.
@@ -899,7 +905,8 @@ __esmLocal17=cleanState;
         exitAfterMs:FAR_FROZEN_EXIT_MS,entryRecoveries:farEntryRecoveries,
         exits:farExitCount,exitSentAt:farExitSentAt<0?null:farExitSentAt,
         lastExitReason:lastFarExitReason||null,
-        thCasts:farThCastCount,castAttempts:farCastAttempts},
+        thCasts:farThCastCount,castAttempts:farCastAttempts,
+        rotationCasts:farRotationCastCount,rotationAttached:farRotationAttached},
 
       errors:S.errors,lastError:S.lastError,history:S.history.slice(-8),
 

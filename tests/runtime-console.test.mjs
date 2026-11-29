@@ -551,6 +551,16 @@ test('far-ring target generation keys include the native boss identity', () => {
   assert.match(engine, /stop\('Target generation changed; waiting for handoff'\)/);
 });
 
+test('legacy rotation counter names stay defined after the main-actor rename', () => {
+  const modes = read('esm/modules/09-modes.mjs');
+  assert.match(modes, /let farRotationCastCount=0,farRotationAttached=false;/);
+  assert.match(modes, /farRotationCastCount=farCastAttempts;farRotationAttached=true;/);
+  assert.match(modes, /rotationCasts:farRotationCastCount,rotationAttached:farRotationAttached/);
+  for (const bundle of ['KVPV_V1_FULL.js', 'KVPV_V1_ESM.js']) {
+    assert.match(read(bundle), /farRotationCastCount/, bundle + ' must carry the legacy alias');
+  }
+});
+
 test('blocked far-ring handoff retries quickly instead of waiting the full 3s', () => {
   const modes = read('esm/modules/09-modes.mjs');
   assert.match(modes, /const wait=lastFarRecoveryBlocked\?600:3000/);
