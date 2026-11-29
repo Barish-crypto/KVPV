@@ -12,7 +12,7 @@
  * Debug: KVPV_FAR_SCOPE.status() -> inside, kind, current, floor, stageBossMatches.
  * Start here: eligible(), rồi status() trong phần initialize.
  */
-import {getKVPV_FAR_SCOPE as __getKVPV0,getKVPV_LINHLUNG922 as __getKVPV1,getKVPV_LINHLUNG_TH as __getKVPV2,getKVPV_RUNE_BOSS as __getKVPV3,getKVPV_TQ_SCOPE as __getKVPV4} from '../api.mjs';
+import {getKVPV_LINHLUNG922 as __getKVPV1,getKVPV_RUNE_BOSS as __getKVPV3,getKVPV_TQ_SCOPE as __getKVPV4} from '../api.mjs';
 export function pvpCoordinateDistance(a,b){
   if(!a||!b)return null;
   const ax=Number(a.x),ay=Number(a.y),bx=Number(b.x),by=Number(b.y);

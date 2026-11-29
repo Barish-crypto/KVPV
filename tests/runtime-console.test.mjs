@@ -742,3 +742,21 @@ test('a common map ignores settled holds so manual boss entry stays possible', (
   assert.equal(guard.status().lastReason, '', 'no denial is recorded on a common map');
   assert.deepEqual(harness.report().errors, []);
 });
+
+test('canonical modules keep no unused imports', () => {
+  const dir = path.join(root, 'esm', 'modules');
+  const importRe = /\bimport\s*\{([\s\S]*?)\}\s*from\s*(['"])([^'"]+)\2\s*;/g;
+  for (const file of fs.readdirSync(dir).filter(name => name.endsWith('.mjs'))) {
+    const src = fs.readFileSync(path.join(dir, file), 'utf8');
+    const body = src.replace(importRe, '');
+    for (const match of src.matchAll(importRe)) {
+      for (const raw of match[1].split(',')) {
+        const spec = raw.trim();
+        if (!spec) continue;
+        const alias = spec.split(/\s+as\s+/).pop().trim();
+        assert.match(body, new RegExp('\\b' + alias.replace(/[$]/g, '\\$') + '\\b'),
+          file + ': unused import ' + spec);
+      }
+    }
+  }
+});

@@ -3,7 +3,7 @@
  * status enabled false, reason red-dot-only. Chấm đỏ là nơi chọn việc tự động.
  * File không xếp job và không vào phó bản.
  */
-import {getKVPV_PB_BOSS_DAILY as __getKVPV0} from '../api.mjs';
+
 export function call_KVPV_PB_BOSS_DAILY_status(...args){const target=globalThis["KVPV_PB_BOSS_DAILY"];const fn=globalThis["KVPV_PB_BOSS_DAILY"]?.["status"];if(typeof fn!=='function')throw Error("KVPV_PB_BOSS_DAILY.status is not available");return Reflect.apply(fn,target,args);}
 function __captureESMFunction(fn,name){
   if(fn.name!==name)Object.defineProperty(fn,"name",{value:name,configurable:true});

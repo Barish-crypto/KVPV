@@ -5,7 +5,7 @@
  * Nhường khi người chơi đang thao tác hoặc sự kiện ưu tiên hơn. Không tiêu KNB và không mua nộ.
  * Skill lúc đã biến nằm ở đoạn 13-transform-skills trong 07-skill-system.js.
  */
-import {getKVPV_EVENT_PRIORITY as __getKVPV0,getKVPV_ENTRY_POLICY as __getKVPV1,getKVPV_TQ_MA_THAN as __getKVPV2,getKVPV_V1 as __getKVPV3} from '../api.mjs';
+import {getKVPV_EVENT_PRIORITY as __getKVPV0,getKVPV_ENTRY_POLICY as __getKVPV1,getKVPV_TQ_MA_THAN as __getKVPV2} from '../api.mjs';
 export function call_KVPV_TQ_MA_THAN_status(...args){const target=globalThis["KVPV_TQ_MA_THAN"];const fn=globalThis["KVPV_TQ_MA_THAN"]?.["status"];if(typeof fn!=='function')throw Error("KVPV_TQ_MA_THAN.status is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_TQ_MA_THAN_start(...args){const target=globalThis["KVPV_TQ_MA_THAN"];const fn=globalThis["KVPV_TQ_MA_THAN"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_TQ_MA_THAN.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_TQ_MA_THAN_tick(...args){const target=globalThis["KVPV_TQ_MA_THAN"];const fn=globalThis["KVPV_TQ_MA_THAN"]?.["tick"];if(typeof fn!=='function')throw Error("KVPV_TQ_MA_THAN.tick is not available");return Reflect.apply(fn,target,args);}

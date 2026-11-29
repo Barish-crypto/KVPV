@@ -3,7 +3,7 @@
  * Ghi vết có giới hạn: tối đa 7200 mẫu, 600 sự kiện, lấy mẫu mỗi 500 ms.
  * Chỉ lưu trên client. Không tạo timer tấn công, không moveTo, không gửi gói mạng.
  */
-import {getKVPV_BOSS_LOG as __getKVPV0,getKVPV_V1 as __getKVPV1} from '../api.mjs';
+import {getKVPV_V1 as __getKVPV1} from '../api.mjs';
 export function call_KVPV_BOSS_LOG_start(...args){const target=globalThis["KVPV_BOSS_LOG"];const fn=globalThis["KVPV_BOSS_LOG"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_BOSS_LOG.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_BOSS_LOG_stop(...args){const target=globalThis["KVPV_BOSS_LOG"];const fn=globalThis["KVPV_BOSS_LOG"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_BOSS_LOG.stop is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_BOSS_LOG_status(...args){const target=globalThis["KVPV_BOSS_LOG"];const fn=globalThis["KVPV_BOSS_LOG"]?.["status"];if(typeof fn!=='function')throw Error("KVPV_BOSS_LOG.status is not available");return Reflect.apply(fn,target,args);}

@@ -5,7 +5,7 @@
  * cutoff=0 nghĩa là đánh hết máu boss rồi mới chuyển sang boss khác; không giữ lại 11% như cũ.
  * Chỉ chạy đúng actor và khi chưa halt.
  */
-import {getKVPV_DAILY as __getKVPV0,getKVPV_TERRITORY_LOOT as __getKVPV1} from '../api.mjs';
+import {getKVPV_DAILY as __getKVPV0} from '../api.mjs';
 export function call_KVPV_TERRITORY_LOOT_decide(...args){const target=globalThis["KVPV_TERRITORY_LOOT"];const fn=globalThis["KVPV_TERRITORY_LOOT"]?.["decide"];if(typeof fn!=='function')throw Error("KVPV_TERRITORY_LOOT.decide is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_TERRITORY_LOOT_shouldBlock(...args){const target=globalThis["KVPV_TERRITORY_LOOT"];const fn=globalThis["KVPV_TERRITORY_LOOT"]?.["shouldBlock"];if(typeof fn!=='function')throw Error("KVPV_TERRITORY_LOOT.shouldBlock is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_TERRITORY_LOOT_percent(...args){const target=globalThis["KVPV_TERRITORY_LOOT"];const fn=globalThis["KVPV_TERRITORY_LOOT"]?.["percent"];if(typeof fn!=='function')throw Error("KVPV_TERRITORY_LOOT.percent is not available");return Reflect.apply(fn,target,args);}

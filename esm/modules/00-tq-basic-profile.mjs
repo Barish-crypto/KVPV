@@ -2,7 +2,7 @@
  * Danh sách 8001-8005, skill nhảy 8006 và cờ tuyệt học để mode TH300 và profile desktop đọc.
  * Không tự cast. Controller đang sở hữu map mới được gửi.
  */
-import {getKVPV_TQ_BASIC_PROFILE as __getKVPV0} from '../api.mjs';
+
 import {SKILL_CATALOG_BASIC_ORDER} from '../data/skill-catalog.generated.mjs';
 export function call_KVPV_TQ_BASIC_PROFILE_create(...args){const target=globalThis["KVPV_TQ_BASIC_PROFILE"];const fn=globalThis["KVPV_TQ_BASIC_PROFILE"]?.["create"];if(typeof fn!=='function')throw Error("KVPV_TQ_BASIC_PROFILE.create is not available");return Reflect.apply(fn,target,args);}
 function __captureESMFunction(fn,name){

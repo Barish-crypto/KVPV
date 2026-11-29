@@ -1,7 +1,7 @@
 /* ===== KVPV SRC =====
  * Xác định map ải thật đang đứng, lưu vào confirmedMap.
  */
-import {getKVPV_TQ_SCOPE as __getKVPV0} from '../api.mjs';
+
 export function call_KVPV_TQ_SCOPE_inside(...args){const target=globalThis["KVPV_TQ_SCOPE"];const fn=globalThis["KVPV_TQ_SCOPE"]?.["inside"];if(typeof fn!=='function')throw Error("KVPV_TQ_SCOPE.inside is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_TQ_SCOPE_status(...args){const target=globalThis["KVPV_TQ_SCOPE"];const fn=globalThis["KVPV_TQ_SCOPE"]?.["status"];if(typeof fn!=='function')throw Error("KVPV_TQ_SCOPE.status is not available");return Reflect.apply(fn,target,args);}
 function __captureESMFunction(fn,name){

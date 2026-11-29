@@ -15,7 +15,7 @@
  *   KVPV_MOVE_ATTACK.status() -> diagnosis, reason, ringRecovery, centerTap.
  * Trap: beginRingRecovery() tự kết thúc centerTap — đừng bật cả hai cùng lúc.
  */
-import {getKVPV_SKILL_PACING as __getKVPV0} from '../api.mjs';
+
 export function call_KVPV_SKILL_PACING_create(...args){const target=globalThis["KVPV_SKILL_PACING"];const fn=globalThis["KVPV_SKILL_PACING"]?.["create"];if(typeof fn!=='function')throw Error("KVPV_SKILL_PACING.create is not available");return Reflect.apply(fn,target,args);}
 function __captureESMFunction(fn,name){
   if(fn.name!==name)Object.defineProperty(fn,"name",{value:name,configurable:true});

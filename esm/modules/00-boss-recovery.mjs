@@ -3,7 +3,7 @@
  * Bắt buộc có Rust/WASM: bossRecoveryRange, bossRecoveryRangeKnown, bossRecoveryRing.
  * Module combat đọc kết quả. File này không tự chọn skill và không tự gửi đòn.
  */
-import {getKVPV_BOSS_RECOVERY as __getKVPV0} from '../api.mjs';
+
 export function call_KVPV_BOSS_RECOVERY_geometry(...args){const target=globalThis["KVPV_BOSS_RECOVERY"];const fn=globalThis["KVPV_BOSS_RECOVERY"]?.["geometry"];if(typeof fn!=='function')throw Error("KVPV_BOSS_RECOVERY.geometry is not available");return Reflect.apply(fn,target,args);}
 function __captureESMFunction(fn,name){
   if(fn.name!==name)Object.defineProperty(fn,"name",{value:name,configurable:true});
