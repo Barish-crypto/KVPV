@@ -111,7 +111,6 @@
     "68-festival-free.js",
     "69-marry-rewards.js",
     "70-four-worship.js",
-    "36-fast-actions.js",
     "52-item-trace.js",
     "55-crystal-capture.js",
     "72-desktop-control.js",
@@ -44815,14 +44814,6 @@
           "column": 89
         }
       ],
-      "unsupportedFunctions": []
-    },
-    {
-      "name": "36-fast-actions.js",
-      "module": "./modules/36-fast-actions.mjs",
-      "apis": [],
-      "functions": [],
-      "localFunctions": [],
       "unsupportedFunctions": []
     },
     {

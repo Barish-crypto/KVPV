@@ -1,12 +1,12 @@
 {
   "version": "1.0.0",
-  "buildId": "70566d47082f",
+  "buildId": "7dc8ae377ffc",
   "file": "KVPV_V1_FULL.js",
-  "sha256": "13e1f6bbb5664fbca12fb3858265faa1ea782e2f3815b9f3292f8fa07be798f7",
+  "sha256": "21c6d35294a1041f6bcef6539d246439d906c3d1623e211661a6542f2af3036d",
   "extension": {
     "file": "KVPV_V1_ESM.js",
-    "buildId": "c90bef4b571a",
-    "sha256": "ceb69f7c5cc42bceba43f9544e51eb367366be826da33bf4a1f6fa5534c5c123"
+    "buildId": "78cc484a9b6f",
+    "sha256": "a9b326583bb1c4a308af248b4b4e4f462a606f55fa915f9e05d543559fc27206"
   },
   "rustCore": {
     "abi": 1,
@@ -80,7 +80,6 @@
     "34-co-bao-native.js",
     "34-fabao-treasure.js",
     "35-equipment-treasure.js",
-    "36-fast-actions.js",
     "37-reborn-goals.js",
     "38-reborn-executors.js",
     "40-soul-stone-fast.js",
@@ -170,7 +169,6 @@
     "07-tuyet-hoc.js",
     "09-modes.js",
     "16-phu-van-th.js",
-    "36-fast-actions.js",
     "72-desktop-control.js",
     "73-frame-click.js",
     "99-manual-entry.js",
@@ -287,7 +285,6 @@
     "68-festival-free.js",
     "69-marry-rewards.js",
     "70-four-worship.js",
-    "36-fast-actions.js",
     "52-item-trace.js",
     "55-crystal-capture.js",
     "72-desktop-control.js",
