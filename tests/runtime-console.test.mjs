@@ -191,7 +191,7 @@ test('post-clear radial retreat issues one 310 waypoint even when the next boss 
 });
 
 test('post-boss centre tap touches the boss core then returns to the far ring', () => {
-  for (const [scenario, goal] of [['THIEN_QUAN', 310], ['LINH_LUNG', 310], ['PHU_VAN', 310]]) {
+  for (const [scenario, goal] of [['THIEN_QUAN', 310]]) {
     const harness = makeHarness({ scenario });
     harness.boot();
     harness.driveFarRing();
@@ -223,7 +223,7 @@ test('post-boss centre tap touches the boss core then returns to the far ring', 
 });
 
 test('an undetected second boss resumes casting after the post-boss core tap', () => {
-  for (const [scenario, goal] of [['THIEN_QUAN', 310], ['LINH_LUNG', 310], ['PHU_VAN', 310]]) {
+  for (const [scenario, goal] of [['THIEN_QUAN', 310]]) {
     const harness = makeHarness({ scenario });
     harness.boot();
     harness.driveFarRing();
@@ -348,7 +348,7 @@ test('a frozen far-ring entry exits the map once through the scene guard', () =>
 });
 
 test('undetected boss probes the remembered core then returns to the far ring', () => {
-  for (const [scenario, goal] of [['THIEN_QUAN', 310], ['LINH_LUNG', 310], ['PHU_VAN', 310]]) {
+  for (const [scenario, goal] of [['THIEN_QUAN', 310]]) {
     const harness = makeHarness({ scenario });
     harness.boot();
     harness.driveFarRing();
@@ -405,35 +405,55 @@ test('centre tap ends at the radial exit and cannot reopen a native chase', () =
   const gap = read('esm/modules/08-range-evidence.mjs');
   assert.match(gap, /if\(tqStandStill\(\)\)\{gapRetreat\.until=0;return false;\}/,
     'a gap hold must not suppress the first far-ring casts after a handoff');
+  assert.match(gap, /if\(kind==='LINH'\+'_LUNG'\|\|kind==='PHU'\+'_VAN'\)return false;/,
+    'Linh Lung and Phù Văn must not arm a core tap');
   const modes = read('esm/modules/09-modes.mjs');
   assert.match(modes, /recoverFarRing\?\.\('no_cast_target_recovery'\)/,
     'the watchdog must retreat even while the new boss is still ineligible');
   assert.deepEqual(harness.report().errors, []);
 });
 
-test('centre probe exits radially from the live boss on both towers', () => {
+test('Linh Lung and Phù Văn stay on the ring and cast the skill package', () => {
   for (const scenario of ['LINH_LUNG', 'PHU_VAN']) {
     const harness = makeHarness({ scenario });
     harness.boot();
     harness.driveFarRing();
     harness.advance(100, 20);
-    const originalTarget = harness.sandbox.__KVPV_HARNESS_COMBAT.target;
+    const boss = harness.sandbox.__KVPV_HARNESS_COMBAT.target;
+    const castsBefore = harness.report().casts.length;
+    assert.ok(castsBefore > 0, scenario + ' must cast the skill package from the ring');
+    assert.equal(harness.sandbox.KVPV_TH300.status(false).centreTap.taps, 0);
+
     const before = harness.report().moves.length;
+    harness.setBossHp(0, 1000);
+    harness.advance(100, 10);
+    let st = harness.sandbox.KVPV_TH300.status(false);
+    assert.equal(st.centreTap.taps, 0, scenario + ' a dead boss must not pull the actor in');
+    assert.equal(st.centreTap.active, false);
+    assert.ok(!harness.report().moves.slice(before)
+      .some(move => Math.abs(move.x - 307) < 0.001 && Math.abs(move.y) < 0.001),
+    scenario + ' must not move onto the boss core');
 
+    harness.setBossHp(1000, 1000);
     harness.sandbox.__KVPV_HARNESS_COMBAT.target = null;
-    harness.advance(100, 2);
-    assert.equal(harness.sandbox.KVPV_TH300.status(false).centreTap.phase, 'in');
+    harness.advance(100, 4);
+    st = harness.sandbox.KVPV_TH300.status(false);
+    assert.equal(st.centreTap.taps, 0, scenario + ' a missing boss must not start a core probe');
+    assert.equal(st.centreTap.probeAttempts, 0);
 
-    // The boss moves after the probe starts. TH300 must use this live position
-    // for the way out, not the remembered core from probe entry.
+    harness.sandbox.__KVPV_HARNESS_COMBAT.target = boss;
     harness.setBossDistance(40);
-    harness.sandbox.__KVPV_HARNESS_COMBAT.target = originalTarget;
-    harness.advance(100, 2);
-    const tap = harness.sandbox.KVPV_TH300.status(false).centreTap;
-    assert.equal(tap.phase, 'out', scenario + ' must leave the core immediately');
-    const exitMoves = harness.report().moves.slice(before);
-    assert.ok(exitMoves.some(move => Math.abs(Math.hypot(move.x - 40, move.y) - 310) < 0.001),
-      scenario + ' must retreat from the live boss position, not the stale core');
+    const closeBefore = harness.report().moves.length;
+    harness.advance(100, 12);
+    st = harness.sandbox.KVPV_TH300.status(false);
+    assert.equal(st.centreTap.taps, 0, scenario + ' melee range must not arm a core tap');
+    assert.notEqual(st.centreTap.phase, 'in');
+    const moves = harness.report().moves.slice(closeBefore);
+    assert.ok(!moves.some(move => Math.abs(move.x - 40) < 0.001 && Math.abs(move.y) < 0.001),
+      scenario + ' must not step onto the boss');
+    assert.ok(moves.some(move => Math.abs(Math.hypot(move.x - 40, move.y) - 310) < 0.001),
+      scenario + ' must recover to the 310 ring');
+    assert.match(String(st.lastReason), /ring_recovery|standing_still|holding_far|casting_native_skill|move_wait/);
     assert.deepEqual(harness.report().errors, []);
   }
 });
@@ -448,8 +468,8 @@ test('a changing boss identity cannot restart the centre probe in one wave', () 
   harness.sandbox.__KVPV_HARNESS_COMBAT.target = null;
   harness.advance(100, 30);
   const first = harness.sandbox.KVPV_TH300.status(false);
-  assert.equal(first.centreTap.taps, 1);
-  assert.equal(first.centreTap.probeAttempts, 1);
+  assert.equal(first.centreTap.taps, 0, 'Linh Lung must not probe the core when the boss is missing');
+  assert.equal(first.centreTap.probeAttempts, 0);
 
   // The loose far-ring gate can observe another generation while the next
   // boss is still undetected. That must not re-arm the already-spent probe.
@@ -463,8 +483,8 @@ test('a changing boss identity cannot restart the centre probe in one wave', () 
   harness.advance(100, 220);
 
   const settled = harness.sandbox.KVPV_TH300.status(false);
-  assert.equal(settled.centreTap.taps, 1, 'identity flicker must not cause another core shuttle');
-  assert.equal(settled.centreTap.probeAttempts, 1);
+  assert.equal(settled.centreTap.taps, 0, 'identity flicker must not walk Linh Lung into the core');
+  assert.equal(settled.centreTap.probeAttempts, 0);
   // The synthetic generation swap makes native HitRun log its expected
   // "Boss target lost" safety stop; only unexpected errors fail this test.
   const unexpected = harness.report().errors.filter(error => !/Boss target lost/.test(String(error.message)));

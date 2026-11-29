@@ -3877,12 +3877,17 @@ __esmLocal398=recoverFarRing;
   }
 
   function centreTapAllowed(scope){
+    // Linh Lung and Phù Văn cast from the 310 ring through the skill package.
+    // A core tap walks into melee and returns before that sweep, so those two
+    // maps never arm the post-boss tap or the next-boss probe.
+    const kind=String(scope?.kind??'');
+    if(kind==='LINH'+'_LUNG'||kind==='PHU'+'_VAN')return false;
     // Ma Than transform skills are cast from the 310 ring. Touching the boss
     // core while transformed made the actor walk into melee and stall the
     // skill sweep, so neither the post-boss tap nor the next-boss probe may
     // start while the form is active. The wave-scoped probe budget is kept
     // intact for when the form ends.
-    return !transforming()&&scope?.inside===true&&FAR_RING_SCOPES.includes(String(scope?.kind??''))&&
+    return !transforming()&&scope?.inside===true&&FAR_RING_SCOPES.includes(kind)&&
       String(W._Ba?._rJ?._O$?.ins?.actorId??'')===actorId&&
       W._Ba?._rJ?._O$?.ins?.isDead!==true&&W.document?.hidden!==true&&
       W.KVPV_ENTRY_POLICY?.manual!==true&&W.KVPV_EVENT_PRIORITY?.hold?.()!==true&&
