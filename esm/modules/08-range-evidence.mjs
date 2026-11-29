@@ -2124,30 +2124,8 @@ __esmLocal175=tqActiveExtraIds;
     const learnedThIds=nativeIdsFromRows(learned,tuyet);
     const thBase=comboPolicy.source==='native'&&nativeThIds.length?nativeThIds:thOrder;
     const thIds=orderByBase([...new Set([...nativeThIds,...learnedThIds])],thBase);
-    // Burst is off by default and nothing arms it automatically any more (the
-    // the window bookkeeping — scene()/stageOcc()/identity() plus a template
-    // string on every ask — must not run while it is disabled.
-    const burstOn=comboPolicy.burstEnabled===true;
-    let burstActive=false,bKey='';
-    if(burstOn){
-      bKey=`${scene()}/${stageOcc()??''}/${identity(role().c?.target)||'none'}`;
-      if(!burstState.key||burstState.key!==bKey||now>=burstState.endsAt){
-        burstState.key=bKey;burstState.startedAt=now;burstState.endsAt=now+comboPolicy.burstWindowMs;
-        burstState.casts=0;burstState.thCasts=0;burstState.bySkill=Object.create(null);
-        burstOrderCache.key='';burstOrderCache.ids=null;
-      }
-      burstActive=now<burstState.endsAt;
-    }
-    let sweepIds=thIds;
-    if(burstActive){
-      const orderKey=`${burstState.startedAt}|${thIds.join(',')}`;
-      if(burstOrderCache.key!==orderKey){
-        burstOrderCache.key=orderKey;
-        burstOrderCache.ids=bossBurstActiveOrder(thIds,comboPolicy.burstActiveOrder,catalogDamage);
-      }
-      sweepIds=burstOrderCache.ids;
-    }
-    pace.burstKey=burstActive?bKey:null;
+    const sweepIds=thIds;
+    pace.burstKey=null;
     // The native jump/sprint selector rows mark 8006 too; keep it eligible as
     // the configured combo jump while still excluding any other native gap skill.
     const gapIds=new Set([Number(selector._Let?.[0]),Number(selector._ket?.[0])].filter(id=>id>0&&!JUMP_SKILL_SET.has(id)));
@@ -2189,22 +2167,11 @@ __esmLocal175=tqActiveExtraIds;
     }
     const basicStreak=Number(pace.basicStreak)||0;
     const cadence=Math.max(1,Number(pace.cadence)||comboPolicy.cadence||12);
-    // Rare TH: a wall-clock gap plus a basic streak must both pass.
-    // Burst used to bypass this outright, which turned every burst fight into a
-    // heavy-active firehose (~8 casts/s at a 10 ms ask floor) and stalled the
-    // client. Burst now swaps the house rule for burstThGapMs: still far more
-    // actives than the house rule, but with a floor the client can render.
     const thPolicy=W.KVPV_TH_POLICY;
-    const burstThReady=!burstActive||now-Number(burstState.lastThAt||0)>=comboPolicy.burstThGapMs;
-    const thAllowed=burstActive?burstThReady:(!thPolicy||thPolicy.allow?.(now)===true);
+    const thAllowed=!thPolicy||thPolicy.allow?.(now)===true;
     if(thAllowed)pace.burstHold=false;
     if(!thAllowed&&sweepIds.length&&pace.weave===true){
-      if(burstActive){
-        // Hold the weave: the moment the burst gap opens the next ask fires the
-        // active instead of first re-earning 8 basics. Count once per hold so a
-        // 100 Hz ask loop cannot inflate the counter.
-        if(pace.burstHold!==true){pace.burstHold=true;burstState.thSkips++;ST.burstThSkips++;}
-      }else{pace.weave=false;thPolicy?.skip?.();}
+      pace.weave=false;thPolicy?.skip?.();
     }
     const sweep=sweepIds.length>0&&thAllowed&&(pace.weave===true||!orderedBasic.length);
     // One ask used to try exactly one candidate: if the native selector rejected
@@ -2254,11 +2221,6 @@ __esmLocal175=tqActiveExtraIds;
     // misses) and reads as a stall after a Tuyet Hoc burst. Direct PvP callers
     // still use chainArm(); the escort/tower owners keep their own gates.
     W.KVPV_SKILL_CAST_VERIFY?.resetChain?.();
-    if(pace.burstKey&&pace.burstKey===burstState.key&&Date.now()<burstState.endsAt){
-      burstState.casts++;const skillId=Number(id);burstState.bySkill[skillId]=(Number(burstState.bySkill[skillId])||0)+1;
-      // The burst gap is measured against real active casts, not against asks.
-      if(catalogActiveId(skillId)){burstState.thCasts++;burstState.lastThAt=Date.now();}
-    }
     pace.lastAt=Date.now();pace.pending=null;return true;
   }
   W.KVPV_MAP_SKILL_SWEEP=mapSkillSweep;

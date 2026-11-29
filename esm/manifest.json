@@ -41390,14 +41390,6 @@
           "column": 14
         },
         {
-          "name": "arb",
-          "binding": "__esmLocal2",
-          "exported": "local_arb_2",
-          "kind": "arrow",
-          "line": 19,
-          "column": 44
-        },
-        {
           "name": "owned",
           "binding": "__esmLocal3",
           "exported": "local_owned_3",
@@ -41420,22 +41412,6 @@
           "kind": "arrow",
           "line": 25,
           "column": 15
-        },
-        {
-          "name": "release",
-          "binding": "__esmLocal6",
-          "exported": "local_release_6",
-          "kind": "declaration",
-          "line": 27,
-          "column": 2
-        },
-        {
-          "name": "reserve",
-          "binding": "__esmLocal7",
-          "exported": "local_reserve_7",
-          "kind": "declaration",
-          "line": 37,
-          "column": 2
         },
         {
           "name": "tick",

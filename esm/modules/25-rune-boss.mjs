@@ -1,10 +1,10 @@
 /* ===== KVPV SRC =====
  * Không tự vào Phù Văn và không tự ra map. Server không cho quay lại tầng cũ.
  * Đang đứng map 2201 thì giữ việc đánh. Nút vào và tầng kế của game giữ nguyên.
- * Sự kiện lớn đang opening thì nhường: thoát và nhả lease, không mở tầng mới trong lúc hold.
+ * Sự kiện lớn đang opening thì nhường: thoát, không mở tầng mới trong lúc hold.
  * Không tiêu KNB.
  */
-import {getKVPV_CONFIRM_POPUPS as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_ENTRY_POLICY as __getKVPV2,getKVPV_EVENT_PRIORITY as __getKVPV3,getKVPV_HITRUN1 as __getKVPV4,getKVPV_MODE as __getKVPV5,getKVPV_RUNE_BOSS as __getKVPV7,getKVPV_V1 as __getKVPV8} from '../api.mjs';
+import {getKVPV_CONFIRM_POPUPS as __getKVPV0,getKVPV_ENTRY_POLICY as __getKVPV2,getKVPV_EVENT_PRIORITY as __getKVPV3,getKVPV_MODE as __getKVPV5,getKVPV_RUNE_BOSS as __getKVPV7,getKVPV_V1 as __getKVPV8} from '../api.mjs';
 export function call_KVPV_RUNE_BOSS_start(...args){const target=globalThis["KVPV_RUNE_BOSS"];const fn=globalThis["KVPV_RUNE_BOSS"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_RUNE_BOSS.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_RUNE_BOSS_stop(...args){const target=globalThis["KVPV_RUNE_BOSS"];const fn=globalThis["KVPV_RUNE_BOSS"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_RUNE_BOSS.stop is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_RUNE_BOSS_sync(...args){const target=globalThis["KVPV_RUNE_BOSS"];const fn=globalThis["KVPV_RUNE_BOSS"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_RUNE_BOSS.sync is not available");return Reflect.apply(fn,target,args);}
@@ -23,12 +23,9 @@ function __captureESMMethod(receiver,key,kind){
 }
 let __esmLocal0;
 let __esmLocal1;
-let __esmLocal2;
 let __esmLocal3;
 let __esmLocal4;
 let __esmLocal5;
-let __esmLocal6;
-let __esmLocal7;
 let __esmLocal8;
 let __esmLocal9;
 let __esmLocal10;
@@ -37,12 +34,9 @@ let __esmLocal12;
 let __esmLocal13;
 export {__esmLocal0 as local_anonymous_7_1_0};
 export {__esmLocal1 as local_model_1};
-export {__esmLocal2 as local_arb_2};
 export {__esmLocal3 as local_owned_3};
 export {__esmLocal4 as local_current_4};
 export {__esmLocal5 as local_common_5};
-export {__esmLocal6 as local_release_6};
-export {__esmLocal7 as local_reserve_7};
 export {__esmLocal8 as local_tick_8};
 export {__esmLocal9 as local_stop_9};
 export {__esmLocal10 as local_start_10};
@@ -62,55 +56,27 @@ export function initialize(){
 
   const W=window,old=__getKVPV7(),carry=old?._handoff?.();old?.stop?.();
 
-  const actor=String(W.__KVPV_OWN_ACTOR_ID||''),same=carry?.actor===actor,tag='rune-boss';
+  const actor=String(W.__KVPV_OWN_ACTOR_ID||''),same=carry?.actor===actor;
 
-  const S={enabled:same?carry.enabled:true,timer:null,lease:false,stageAuto:null,focusPaused:false,
+  const S={enabled:same?carry.enabled:true,timer:null,focusPaused:false,
 
-    pending:null,reason:'waiting',lastError:'',requests:same?carry.requests:0};
+    reason:'waiting',lastError:'',requests:same?carry.requests:0};
   function focusOff(){return W.KVPV_TQ_FOCUS?.blocks?.('PHU'+'_VAN')===true;}
   function pauseForFocus(){
     if(focusOff()){
       if(S.focusPaused===false)S.focusPaused=S.enabled;
-      S.enabled=false;S.reason='tq_focus_off';release();return true;
+      S.enabled=false;S.reason='tq_focus_off';return true;
     }
     return false;
   }
 
-  const model=__captureESMFunction((__esmLocal1=(()=>W._Ba?._IH?._ZY?.inst)),"model"),arb=__captureESMFunction((__esmLocal2=(()=>W.KVPV?.core?.scene)),"arb");
+  const model=__captureESMFunction((__esmLocal1=(()=>W._Ba?._IH?._ZY?.inst)),"model");
 
   const owned=__captureESMFunction((__esmLocal3=(()=>!!actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
 
   const current=__captureESMFunction((__esmLocal4=(()=>Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]))),"current");
 
   const common=__captureESMFunction((__esmLocal5=(()=>W._Ba?._$a?.SceneUtil?.isCommonScene===true&&W._Ba?._$a?._yo?.ins?.isInMission!==true)),"common");
-
-  function release(){
-
-    if(S.lease&&arb()?.status?.().tag===tag)arb()?.release?.('combat');S.lease=false;
-
-    const stage=W._Ba?._Co?._Mo?.ins;if(owned()&&S.stageAuto===true&&stage?.auto===false&&!__getKVPV3()?.hold?.())stage.auto=true;
-
-    S.stageAuto=null;
-
-  }
-__esmLocal6=release;
-
-
-  function reserve(){
-
-    const a=arb(),l=a?.status?.(),job=__getKVPV1()?.quickState?.()?.job;
-
-    if(!a||l?.owner&&l.tag!==tag||job&&job!=='rảnh'&&job!=='ranh'||__getKVPV4()?.status?.(false)?.running)return false;
-
-    const stage=W._Ba?._Co?._Mo?.ins;
-
-    if(S.stageAuto===null)S.stageAuto=stage?.auto===true;if(stage?.auto===true)stage.auto=false;
-
-    if(!a.acquire('combat',tag)){release();return false;}S.lease=true;return true;
-
-  }
-__esmLocal7=reserve;
-
 
   function tick(){if(__getKVPV2()?.manual===true)return;try{
     if(pauseForFocus())return;
@@ -121,29 +87,27 @@ __esmLocal7=reserve;
     const eventHold=__getKVPV3()?.hold?.();
     if(eventHold){
       if(eventHold.phase==='opening'&&current()===2201&&!common()&&Date.now()-(S.eventExitAt||0)>=15000){
-        S.eventExitAt=Date.now();S.pending=null;
+        S.eventExitAt=Date.now();
         try{W._Ba?._$a?._Gr?.ins?.exitDungeon?.();}catch(_){}
       }
-      release();S.reason='yield_event_'+(eventHold.key||'');return;
+      S.reason='yield_event_'+(eventHold.key||'');return;
     }
 
     if(__getKVPV0()?.beforeTask?.()===true){S.reason='priority_popup';return;}
 
     if(current()===2201&&!common()){
-      if(S.lease)arb()?.renew?.('combat');
       S.reason='hitrun_far_combat';return;
     }
 
-    release();
-    S.reason='old_floor_unavailable';return;
+    S.reason='old_floor_unavailable';
 
-  }catch(e){S.lastError=String(e);S.reason='error';release();__getKVPV8()?.diagnostics?.record?.(e);}}
+  }catch(e){S.lastError=String(e);S.reason='error';__getKVPV8()?.diagnostics?.record?.(e);}}
 __esmLocal8=tick;
 
 
   function stop(){S.enabled=false;if(S.timer!==null)(__getKVPV8()?.timers?.clearInterval??W.clearInterval)(S.timer);
 
-    S.timer=null;release();__getKVPV5()?.syncMap?.();}
+    S.timer=null;__getKVPV5()?.syncMap?.();}
 __esmLocal9=stop;
 
 
@@ -158,7 +122,7 @@ __esmLocal10=start;
 __esmLocal11=__captureESMMethod(this,"enabled","get");
 return S.enabled;},start,stop,sync:tick,
 
-    status:__captureESMFunction((__esmLocal12=(()=>({enabled:S.enabled,focusPaused:S.focusPaused,focusOff:focusOff(),actor,reason:S.reason,pending:S.pending?{...S.pending}:null,
+    status:__captureESMFunction((__esmLocal12=(()=>({enabled:S.enabled,focusPaused:S.focusPaused,focusOff:focusOff(),actor,reason:S.reason,pending:null,
 
       floor:Number(model()?.currLv),finished:Number(model()?.finishLv),requests:S.requests,lastError:S.lastError,
 
