@@ -273,9 +273,14 @@ export function initialize(){
 
     if(W.__KVPV_UNIVERSAL_HALTED)return false;
 
-    if(!initialActor)return true; // permits offline isolated tests
+    // Owner lock is immutable and is the authority for tab ownership. The
+    // boot-time snapshot can be stale if this module initializes before the
+    // prelude defines the lock; never adopt an actor that the lock rejects.
+    const owner=String(W.__KVPV_OWN_ACTOR_ID??initialActor??'');
 
-    try{return String(_Ba?._rJ?._O$?.ins?.actorId??'')===initialActor;}
+    if(!owner)return true; // permits offline isolated tests
+
+    try{return String(_Ba?._rJ?._O$?.ins?.actorId??'')===owner;}
 
     catch(_){return false;}
 
