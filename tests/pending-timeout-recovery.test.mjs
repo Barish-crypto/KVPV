@@ -37,6 +37,11 @@ test('rune boss clears pending and attempted on entry ACK timeout', () => {
   assert.match(source, /if\(S\.attempted===floorPending\)S\.attempted=null;/);
   assert.match(source, /S\.nextAttempt=Date\.now\(\)\+5000;release\(\);/);
   assert.match(source, /if\(Date\.now\(\)<S\.nextAttempt\)\{S\.reason='entry_backoff';return;\}/);
+  assert.match(source, /const replay=next-1;/);
+  assert.match(source, /rqEtScene\(2201,replay\)/);
+  assert.match(source, /replay<1\)\{release\(\);S\.reason='no_cleared_floor';return;\}/);
+  assert.match(source, /S\.reason='replay_floor_left'/);
+  assert.ok(!source.includes('rqEtScene(2201,floor)'), 'must enter the cleared floor, not the next challenge');
 });
 
 test('guild boss acquires the scene lease before disabling automation', () => {

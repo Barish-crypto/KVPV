@@ -1,6 +1,8 @@
 /* ===== KVPV SRC =====
- * Vào bằng rqEtScene(2201, floor) chỉ khi checkEnterScene(2201) cho phép và nhân vật đang ở map thường, không trong nhiệm vụ.
- * Đang đứng map 2201 thì giữ việc đánh. Sự kiện lớn đang opening thì nhường: thoát và nhả lease, không mở tầng mới trong lúc hold.
+ * Vào lại tầng đã qua bằng rqEtScene(2201, currLv-1). currLv của client là finishLv+1, nên tầng gửi đi là finishLv.
+ * Chỉ gửi khi checkEnterScene(2201) cho phép, nhân vật đang ở map thường, không trong nhiệm vụ, và tầng đó có config.
+ * Chưa có tầng đã qua thì đứng ngoài, không vào tầng kế. Đang đứng map 2201 thì giữ việc đánh. Ra map thì vào lại tầng đó sau 5 giây.
+ * Sự kiện lớn đang opening thì nhường: thoát và nhả lease, không mở tầng mới trong lúc hold.
  * Không tiêu KNB.
  */
 import {getKVPV_CONFIRM_POPUPS as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_ENTRY_POLICY as __getKVPV2,getKVPV_EVENT_PRIORITY as __getKVPV3,getKVPV_HITRUN1 as __getKVPV4,getKVPV_MODE as __getKVPV5,getKVPV_QUEST_PRIORITY as __getKVPV6,getKVPV_RUNE_BOSS as __getKVPV7,getKVPV_V1 as __getKVPV8} from '../api.mjs';
@@ -129,9 +131,11 @@ __esmLocal7=reserve;
 
     if(__getKVPV0()?.beforeTask?.()===true){S.reason='priority_popup';return;}
 
-    const finished=Number(model()?.finishLv),floor=Number(model()?.currLv);
+    const finished=Number(model()?.finishLv),next=Number(model()?.currLv);
 
-    if(!Number.isSafeInteger(finished)||finished<0||!Number.isSafeInteger(floor)||floor!==finished+1){S.reason='waiting_server_progress';return;}
+    if(!Number.isSafeInteger(finished)||finished<0||!Number.isSafeInteger(next)||next!==finished+1){S.reason='waiting_server_progress';return;}
+
+    const replay=next-1;
 
     if(current()===2201&&!common()){
 
@@ -145,7 +149,14 @@ __esmLocal7=reserve;
 
     if(S.pending){
 
-      if(common()&&finished>=S.pending.floor){S.pending=null;release();S.reason='floor_confirmed';}
+      const clearedAlready=S.pending.floor<=finished;
+
+      if(!clearedAlready&&common()&&finished>=S.pending.floor){S.pending=null;release();S.reason='floor_confirmed';}
+
+      else if(clearedAlready&&common()&&S.pending.entered){
+        S.pending=null;S.attempted=null;S.nextAttempt=Date.now()+5000;release();
+        S.reason='replay_floor_left';return;
+      }
 
       else if(common()&&S.pending.entered){S.pending=null;release();S.reason='floor_not_passed';return;}
 
@@ -168,13 +179,15 @@ __esmLocal7=reserve;
 
     if(W._Ba?._rJ?._O$?.ins?.isDead===true){S.reason='waiting_revive';return;}
 
-    const cfg=W._ft?._wZ?.ins?.getCfgByLv?.(floor);
+    if(replay<1){release();S.reason='no_cleared_floor';return;}
+
+    const cfg=W._ft?._wZ?.ins?.getCfgByLv?.(replay);
 
     if(!cfg){release();S.reason='all_floors_completed_or_missing_config';return;}
 
-    if(Number(cfg[0])!==floor){S.reason='invalid_floor_config';return;}
+    if(Number(cfg[0])!==replay){S.reason='invalid_floor_config';return;}
 
-    if(S.attempted===floor){release();S.reason='floor_already_attempted';return;}
+    if(S.attempted===replay){release();S.reason='floor_already_attempted';return;}
 
     if(Date.now()<S.nextAttempt){S.reason='entry_backoff';return;}
 
@@ -184,9 +197,9 @@ __esmLocal7=reserve;
 
     if(!reserve()){S.reason='scene_reserved';return;}
 
-    S.pending={floor,at:Date.now(),entered:false};S.attempted=floor;S.requests++;
+    S.pending={floor:replay,at:Date.now(),entered:false};S.attempted=replay;S.requests++;
 
-    S.reason='entering';rpc.rqEtScene(2201,floor);
+    S.reason='entering';rpc.rqEtScene(2201,replay);
 
   }catch(e){S.lastError=String(e);S.reason='error';release();__getKVPV8()?.diagnostics?.record?.(e);}}
 __esmLocal8=tick;
@@ -211,7 +224,7 @@ return S.enabled;},start,stop,sync:tick,
 
     status:__captureESMFunction((__esmLocal12=(()=>({enabled:S.enabled,focusPaused:S.focusPaused,focusOff:focusOff(),actor,reason:S.reason,pending:S.pending?{...S.pending}:null,
 
-      floor:Number(model()?.currLv),finished:Number(model()?.finishLv),requests:S.requests,lastError:S.lastError,
+      floor:Number(model()?.currLv),finished:Number(model()?.finishLv),replayFloor:Number(model()?.finishLv),requests:S.requests,lastError:S.lastError,
 
       goalDistance:302,recoveryEnabled:true,finishBossHpPct:2,allowKNB:false}))),"status"),
 
