@@ -6,12 +6,15 @@
 /* ===== READ THIS FIRST (contributor notes) =====
  * Owns: một chủ duy nhất bật/tắt mode đánh (BOSS, BOSS_TH, BOSS_TH300, SCAN),
  *   làm handoff boss ở vòng xa và chạy watchdog khi không có cast.
- * Never: không RPC, không cho hai combat owner chạy cùng lúc. Reselect chỉ dùng
- *   native selectTar(1,-1); stop() có latch modeStopping chống đệ quy.
+ * Never: không RPC trực tiếp — khi đơ cast quá lâu chỉ gọi
+ *   KVPV_SCENE_ENTRY_GUARD.exit(), chính guard đó mới rqEtScene(0). Không cho
+ *   hai combat owner chạy cùng lúc; reselect chỉ dùng native selectTar(1,-1).
+ *   stop() có latch modeStopping chống đệ quy.
  * Watch: towerAttempt / lastTianQuanKey là generation key theo cặp (id, occ);
- *   lastFarRecoveryKey/At/Blocked chặn recovery lặp; farWatchdog* đếm lần sửa.
+ *   lastFarRecoveryKey/At/Blocked chặn recovery lặp; farWatchdog* đếm lần sửa;
+ *   farExitSentKey khoá một lần thoát map cho mỗi lần vào/tầng.
  * Debug: KVPV_MODE.status() -> actorValid, bossAutoBlocked,
- *   farWatchdog.lastReason, farWatchdog.lastRecoveryAt.
+ *   farWatchdog.lastReason, farWatchdog.exits, farWatchdog.lastExitReason.
  * Trap: stub HitRun ở 07-th300-hitrun-compat KHÔNG có bossId, nên guard stale
  *   boss trong module này vô dụng khi stub đang được cài.
  */
@@ -120,7 +123,12 @@ export function initialize(){
   // scope gate. Watch the shared caster counter and run one bounded recovery
   // instead of leaving the actor parked at 306/307 with no skill sender.
   const FAR_NO_CAST_WATCHDOG_MS=4000,FAR_WATCHDOG_COOLDOWN_MS=5000;
+  // If the map was just entered and nothing casts for this long, leave it
+  // instead of parking at 306/307 forever. The bound starts from the first
+  // observation and only fires after the normal recovery path had two turns.
+  const FAR_FROZEN_EXIT_MS=20000;
   let lastFarCastCount=0,lastFarCastAt=-Infinity,lastFarWatchdogAt=-Infinity,farWatchdogRecoveries=0,lastFarWatchdogReason='';
+  let farEntryRecoveries=0,farExitSentKey='',farExitSentAt=-Infinity,farExitCount=0,lastFarExitReason='';
   let lastFarRecoveryKey='',lastFarRecoveryAt=0,lastFarRecoveryBlocked=false;
   // TH300.stop() calls back into KVPV_MODE.stop() to release the guarded
   // combat hook. Without this latch the two stop() paths recurse forever.
@@ -570,6 +578,7 @@ __esmLocal10=watchMap;
   function resetFarWatchdog(reason=''){
     lastFarCastCount=0;lastFarCastAt=-Infinity;lastFarWatchdogAt=-Infinity;lastFarForcedKey='';
     lastFarWatchdogReason='';lastFarRecoveryKey='';lastFarRecoveryAt=0;lastFarRecoveryBlocked=false;
+    farEntryRecoveries=0;farExitSentKey='';farExitSentAt=-Infinity;
     if(reason)log('FAR-WATCHDOG-RESET',String(reason));
   }
 
@@ -609,6 +618,31 @@ __esmLocal10=watchMap;
     }catch(error){S.lastError=String(error?.message||error);if(Array.isArray(actions))actions.push('skill_profile_error');return false;}
   }
 
+  // Final safety for "vào map rồi đơ cast": after two bounded repair turns
+  // and a longer no-cast window, ask the scene guard to leave the map once.
+  // It never calls rqEtScene itself and never exits during a centre tap/probe
+  // or while an event/manual/UI/death hold is active (those gates are checked
+  // by the caller before this runs).
+  function maybeExitFrozenFarMap(scope,st,now,actions){
+    const key=String(scope.kind)+'/'+String(scope.current??'')+'/'+String(scope.floor??'');
+    if(farExitSentKey===key)return;
+    const override=Number(W.KVPV_FAR_FROZEN_EXIT_MS);
+    const limit=Number.isFinite(override)&&override>=FAR_NO_CAST_WATCHDOG_MS?override:FAR_FROZEN_EXIT_MS;
+    if(now-lastFarCastAt<limit||farEntryRecoveries<2)return;
+    if(S.mode===MODE.OFF||!scopedMode)return;
+    if(st?.centreTap?.active===true)return;
+    if(W.KVPV_SCENE_ENTRY_GUARD?.status?.()?.locked===true)return;
+    const exit=W.KVPV_SCENE_ENTRY_GUARD?.exit;
+    if(typeof exit!=='function')return;
+    farExitSentKey=key;farExitSentAt=now;farExitCount++;
+    let result=null;
+    try{result=exit('far_cast_frozen');}
+    catch(error){S.lastError=String(error?.message||error);}
+    lastFarExitReason=String(result?.reason??(S.lastError||'scene_exit_requested'));
+    actions.push(result?.ok===true?'far_exit':'far_exit_blocked:'+lastFarExitReason);
+    log('FAR-EXIT',key+'/'+lastFarExitReason);
+  }
+
   // Last-resort recovery for the shared "stands at 306/307 but casts nothing"
   // state. It only runs after a real no-cast window, never on entry, and it
   // keeps every user/UI/death/event/manual gate. The earlier version only
@@ -636,7 +670,7 @@ __esmLocal10=watchMap;
     const combat=me?.getComponent?.(W._d?._Yct?._Het);
     let target=combat?.target, targetOk=false;
     try{targetOk=__callKVPV1(target)===true;}catch(_){targetOk=false;}
-    lastFarWatchdogAt=now;farWatchdogRecoveries++;
+    lastFarWatchdogAt=now;farWatchdogRecoveries++;farEntryRecoveries++;
     const castReason=String(st?.lastReason??''),castBlock=String(st?.castBlock??'');
     // A live native target can still fail the native isValidTarget gate. Treat
     // that as a target stall so the same pass reselects instead of waiting 5s.
@@ -725,6 +759,7 @@ __esmLocal10=watchMap;
       }catch(error){actions.push('far_recover_error');S.lastError=String(error?.message||error);}
     }
 
+    maybeExitFrozenFarMap(scope,st,now,actions);
     lastFarWatchdogReason=reason+'/'+(actions.join('+')||'no_action');
     log('FAR-WATCHDOG',String(scope.kind)+'/'+lastFarWatchdogReason);
   }
@@ -846,7 +881,10 @@ __esmLocal17=cleanState;
         lastCastAt:lastFarCastAt<0?null:lastFarCastAt,
         sinceCastMs:lastFarCastAt<0?null:Date.now()-lastFarCastAt,
         lastRecoveryAt:lastFarWatchdogAt<0?null:lastFarWatchdogAt,
-        lastReason:lastFarWatchdogReason||null,lastRecovery:S.lastFarRecovery??null},
+        lastReason:lastFarWatchdogReason||null,lastRecovery:S.lastFarRecovery??null,
+        exitAfterMs:FAR_FROZEN_EXIT_MS,entryRecoveries:farEntryRecoveries,
+        exits:farExitCount,exitSentAt:farExitSentAt<0?null:farExitSentAt,
+        lastExitReason:lastFarExitReason||null},
 
       errors:S.errors,lastError:S.lastError,history:S.history.slice(-8),
 

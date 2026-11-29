@@ -239,6 +239,82 @@ test('an undetected second boss resumes casting after the post-boss core tap', (
   }
 });
 
+test('transform in Thiên Quan never walks the actor off the 306 ring', () => {
+  const harness = makeHarness({ scenario: 'THIEN_QUAN' });
+  harness.boot();
+  harness.driveFarRing();
+  harness.advance(100, 10);
+  const before = harness.report().moves.length;
+  // Use the native model the transform API reads: replacing KVPV_TRANSFORM10
+  // itself is unreliable because 50-companion-combat re-applies the package.
+  harness.sandbox._Ba._s3 = { _ZJ: { ins: {
+    curShowId: 1, isTransforming: () => true,
+    getTransformingSkills: () => ({ skills: [], comSkills: [] })
+  } } };
+  assert.equal(harness.sandbox.KVPV_TRANSFORM10.transformed(), true);
+
+  // Boss dies: the normal post-boss core tap must not start while transformed.
+  harness.setBossHp(0, 1000);
+  harness.advance(100, 10);
+  let st = harness.sandbox.KVPV_TH300.status(false);
+  assert.equal(st.centreTap.taps, 0, 'a transformed actor must not tap the boss core');
+
+  // Boss 2 is undetected: the reserved wave probe must stay parked too.
+  harness.setBossHp(1000, 1000);
+  harness.sandbox.__KVPV_HARNESS_COMBAT.target = null;
+  harness.advance(100, 90);
+  st = harness.sandbox.KVPV_TH300.status(false);
+  assert.equal(st.centreTap.taps, 0, 'transformed actor must not probe the remembered core');
+  assert.equal(st.centreTap.probeAttempts, 0, 'the probe budget must survive the transformed window');
+  assert.ok(!harness.report().moves.slice(before)
+    .some(move => Math.abs(move.x - 307) < 0.001 && Math.abs(move.y) < 0.001),
+  'no native moveTo to the boss core while transformed');
+  assert.match(st.lastReason, /centre_tap_gated|not_tianquan_boss/);
+  assert.deepEqual(harness.report().errors, []);
+});
+
+test('transforming mid tap retires the core waypoint immediately', () => {
+  const harness = makeHarness({ scenario: 'THIEN_QUAN' });
+  harness.boot();
+  harness.driveFarRing();
+  harness.setBossHp(0, 1000);
+  harness.advance(100, 2);
+  assert.equal(harness.sandbox.KVPV_TH300.status(false).centreTap.phase, 'in');
+  harness.sandbox._Ba._s3 = { _ZJ: { ins: {
+    curShowId: 1, isTransforming: () => true,
+    getTransformingSkills: () => ({ skills: [], comSkills: [] })
+  } } };
+  harness.advance(100, 2);
+  assert.notEqual(harness.sandbox.KVPV_TH300.status(false).centreTap.phase, 'in',
+    'a live form must end the inbound core waypoint on the next tick');
+  assert.deepEqual(harness.report().errors, []);
+});
+
+test('a frozen far-ring entry exits the map once through the scene guard', () => {
+  const harness = makeHarness({ scenario: 'LINH_LUNG', stallSkill: true, sceneRpc: true });
+  harness.boot();
+  harness.driveFarRing();
+  const callsBefore = harness.sandbox.__KVPV_HARNESS_SCENE_CALLS.length;
+  harness.advance(100, 20);
+  assert.equal(harness.sandbox.KVPV_MODE.status(false).farWatchdog.exits, 0,
+    'the short recovery window must not eject the actor');
+
+  harness.advance(100, 240);
+  const report = harness.sandbox.KVPV_MODE.status(false);
+  assert.equal(report.farWatchdog.exits, 1, 'a long frozen entry must request one exit');
+  assert.ok(report.farWatchdog.exitSentAt > 0);
+  assert.match(report.farWatchdog.lastExitReason, /far_cast_frozen/);
+  const exits = harness.sandbox.__KVPV_HARNESS_SCENE_CALLS.slice(callsBefore)
+    .filter(call => Number(call[0]) === 0);
+  assert.equal(exits.length, 1, 'the guarded exit must be sent exactly once');
+  assert.deepEqual(exits[0], [0, 1]);
+
+  harness.advance(100, 100);
+  assert.equal(harness.sandbox.KVPV_MODE.status(false).farWatchdog.exits, 1,
+    'later watchdog turns must not re-send the exit');
+  assert.deepEqual(harness.report().errors, []);
+});
+
 test('undetected boss probes the remembered core then returns to the far ring', () => {
   for (const [scenario, goal] of [['THIEN_QUAN', 306], ['LINH_LUNG', 307], ['PHU_VAN', 307]]) {
     const harness = makeHarness({ scenario });
@@ -508,6 +584,8 @@ test('a done TQ ring blocks another dungeon until combat resumes', () => {
   assert.equal(guard.status().denied, 1);
   assert.equal(rpc.rqEtScene(scope.current, scope.floor), true, 'same dungeon floor changes stay legal');
   assert.equal(rpc.rqEtScene(0), true, 'an explicit exit stays legal');
+  assert.equal(guard.exit('far_cast_frozen').ok, true,
+    'the guarded exit helper must use the same allowed scene request');
 
   // Once the player controller resumes, map commands are no longer rejected.
   const start = harness.invoke('mode.start', () => harness.sandbox.KVPV_MODE.start('BOSS_TH300_SCAN'));

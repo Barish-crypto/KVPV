@@ -11,7 +11,8 @@
 /* ===== READ THIS FIRST (contributor notes) =====
  * Owns: trọng tài lease cảnh, 3 lane combat (player/companion/movement) và
  *   stage ownership. Chỉ bọc rqEtScene để GIỮ map khi việc đã xong và đang chờ
- *   wave/cooldown; không đuổi một trận đang đánh.
+ *   wave/cooldown; không đuổi một trận đang đánh. KVPV_SCENE_ENTRY_GUARD.exit()
+ *   là lối thoát có kiểm guard, chỉ được gọi khi module khác xác nhận đơ cast.
  * Never: không RPC riêng, không timer riêng. Module không có lane thì không
  *   selectSkill, không combat, không đổi tốc độ di chuyển.
  * Watch: state.lease có ttl; sceneEntry.holds là Map các hold có nguồn;
@@ -471,9 +472,22 @@ export function initialize(){
     return sceneEntryStatus();
   }
 
+  // Explicit, guarded map exit for automation recovery. It goes through the
+  // same rqEtScene wrapper as every other scene change, so a settled hold can
+  // still deny it. Callers must decide *when* an exit is legitimate; this
+  // function only sends the one native exit request and reports the result.
+  function requestSceneExit(reason='auto'){
+    const rpc=W._Ba?._sst?._Cht?.inst;
+    if(typeof rpc?.rqEtScene!=='function')return {ok:false,reason:'rpc_unavailable'};
+    const decision=entryDecision([0,1]);
+    if(decision.allow===false)return {ok:false,reason:decision.reason};
+    try{return {ok:rpc.rqEtScene(0,1)!==false,reason:String(reason||'auto')};}
+    catch(error){return {ok:false,reason:String(error?.message||error)};}
+  }
+
   W.KVPV_SCENE_ENTRY_GUARD=Object.freeze({status:sceneEntryStatus,decision:entryDecision,
     lock:lockScene,unlock:unlockScene,sync:syncHold,registerSource,
-    install:installSceneEntryGuard,sources:AUTO_HOLD_SOURCES});
+    exit:requestSceneExit,install:installSceneEntryGuard,sources:AUTO_HOLD_SOURCES});
   installSceneEntryGuard();
 
   

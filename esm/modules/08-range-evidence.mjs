@@ -3855,7 +3855,12 @@ __esmLocal398=recoverFarRing;
   }
 
   function centreTapAllowed(scope){
-    return scope?.inside===true&&FAR_RING_SCOPES.includes(String(scope?.kind??''))&&
+    // Ma Than transform skills are cast from the 306 ring. Touching the boss
+    // core while transformed made the actor walk into melee and stall the
+    // skill sweep, so neither the post-boss tap nor the next-boss probe may
+    // start while the form is active. The wave-scoped probe budget is kept
+    // intact for when the form ends.
+    return !transforming()&&scope?.inside===true&&FAR_RING_SCOPES.includes(String(scope?.kind??''))&&
       String(W._Ba?._rJ?._O$?.ins?.actorId??'')===actorId&&
       W._Ba?._rJ?._O$?.ins?.isDead!==true&&W.document?.hidden!==true&&
       W.KVPV_ENTRY_POLICY?.manual!==true&&W.KVPV_EVENT_PRIORITY?.hold?.()!==true&&
@@ -3889,6 +3894,9 @@ __esmLocal398=recoverFarRing;
 
   function centreTapTick(r,scope,target,key,options={}){
     const ct=ST.centerTap,probe=options.probe===true;
+    // If the form activates while a tap is already inbound, retire the core
+    // waypoint on this tick instead of walking the transformed actor closer.
+    const forceExit=options.forceExit===true||(transforming()&&ct.active&&ct.phase==='in');
     if(ct.active&&ct.key!==key){ct.active=false;ct.phase='idle';ct.key=null;ct.pos=null;ct.probe=false;}
     const pos=options.pos||loc(target)||ST.lastBossPos,a=loc(r.a),goal=targetDistance();
     if(!pos||!a||goal===null){ST.lastReason='centre_tap_no_position';return true;}
@@ -3911,7 +3919,7 @@ __esmLocal398=recoverFarRing;
       return true;
     }
     if(ct.phase==='in'){
-      if(options.forceExit===true||d<=CENTRE_TAP_RADIUS||Date.now()-ct.at>=CENTRE_TAP_IN_MS){
+      if(forceExit||d<=CENTRE_TAP_RADIUS||Date.now()-ct.at>=CENTRE_TAP_IN_MS){
         if(W.KVPV?.core?.scene?.combat?.forceClaim?.('08-centre-tap-exit',90,'movement')!==true){
           ST.lastReason='centre_tap_exit_dispatch_wait';return true;
         }
