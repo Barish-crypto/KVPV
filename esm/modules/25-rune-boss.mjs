@@ -1,7 +1,7 @@
 /* ===== KVPV SRC =====
- * Không gửi rqEtScene(2201, finishLv). Gói TzzV có chỗ để số tầng, nhưng server vẫn mở currLv, tức tầng mới nhất.
- * Nút vào của client cũng chỉ gửi currLv. Danh sách tầng chỉ nhận thưởng mốc. Không có lệnh chọn boss tầng đã qua.
- * Đang ở map 2201 thì giữ việc đánh. Không chặn ToCh và không tự kéo ra map.
+ * Mỗi lượt boss chỉ có 30 giây. Vào lại tầng đã qua bằng rqEtScene(2201, finishLv).
+ * Hết 30 giây, hoặc bảng kết quả chuẩn bị gọi tầng kế, thì ra map bằng rqEtScene(0). Không gửi ToCh.
+ * Ra map xong 5 giây thì vào lại đúng finishLv. Chưa có tầng đã qua thì đứng ngoài.
  * Sự kiện lớn đang opening thì nhường: thoát và nhả lease, không mở tầng mới trong lúc hold.
  * Không tiêu KNB.
  */
@@ -67,7 +67,8 @@ export function initialize(){
 
   const S={enabled:same?carry.enabled:true,timer:null,lease:false,stageAuto:null,focusPaused:false,
 
-    pending:same?carry.pending:null,attempted:same?carry.attempted:null,nextAttempt:0,leaveAt:0,reason:'waiting',lastError:'',requests:same?carry.requests:0};
+    pending:same?carry.pending:null,attempted:same?carry.attempted:null,nextAttempt:0,leaveAt:0,roundAt:0,reason:'waiting',lastError:'',requests:same?carry.requests:0};
+  const ROUND_MS=30000;
   function focusOff(){return W.KVPV_TQ_FOCUS?.blocks?.('PHU'+'_VAN')===true;}
   function pauseForFocus(){
     if(focusOff()){
@@ -113,7 +114,41 @@ __esmLocal6=release;
 __esmLocal7=reserve;
 
 
+  function leaveClearedFloor(){
+    const now=Date.now();
+    if(now-(S.leaveAt||0)<3000)return;
+    S.leaveAt=now;S.roundAt=0;S.reason='round_30s';
+    try{W._Ba?._sst?._Cht?.inst?.rqEtScene?.(0);}catch(e){S.lastError=String(e);}
+  }
+
+  // The result countdown calls rqEnterNextLvl (ToCh, no floor) when it hits 0.
+  // A boss round is only 30 seconds, so that call must leave instead of advancing.
+  function guardNativeNext(){
+    const rpc=W._Ba?._sst?._Cht?.inst;
+    if(!rpc||typeof rpc.rqEnterNextLvl!=='function'||rpc.rqEnterNextLvl.__kvpvRuneReplay===true)return;
+    const nativeNext=rpc.rqEnterNextLvl;
+    function guarded(...args){
+      if(S.enabled&&current()===2201){S.reason='blocked_native_next';leaveClearedFloor();return;}
+      return nativeNext.apply(this,args);
+    }
+    guarded.__kvpvRuneReplay=true;
+    rpc.rqEnterNextLvl=guarded;
+  }
+
+  function resultWantsNext(){
+    const Result=W._Ba?._sst?._EVn,manager=W._ft?._Y4n?.ins;
+    if(typeof Result!=='function'||typeof manager?.isOpened!=='function')return false;
+    for(const raw of Object.keys(manager.openTable||manager._H$t||{})){
+      const id=Number(raw);
+      if(manager.isOpened(id)!==true)continue;
+      const panel=manager.getPanelById?.(id)||manager.getDialogById?.(id);
+      if(panel instanceof Result&&panel._pVn===true&&panel.visible!==false&&panel.destroyed!==true)return true;
+    }
+    return false;
+  }
+
   function tick(){if(__getKVPV2()?.manual===true)return;try{
+    guardNativeNext();
     if(pauseForFocus())return;
     if(!S.enabled)return;
 
@@ -134,15 +169,23 @@ __esmLocal7=reserve;
 
     if(!Number.isSafeInteger(finished)||finished<0||!Number.isSafeInteger(next)||next!==finished+1){S.reason='waiting_server_progress';return;}
 
+    const replay=next-1;
+
     if(current()===2201&&!common()){
+
+      if(!S.roundAt)S.roundAt=Date.now();
 
       if(S.pending)S.pending.entered=true;
 
       if(S.lease)arb()?.renew?.('combat');
 
+      if(resultWantsNext()||Date.now()-S.roundAt>=ROUND_MS){leaveClearedFloor();return;}
+
       S.reason='hitrun_far_combat';return;
 
     }
+
+    S.roundAt=0;
 
     if(S.pending){
 
@@ -176,10 +219,27 @@ __esmLocal7=reserve;
 
     if(W._Ba?._rJ?._O$?.ins?.isDead===true){S.reason='waiting_revive';return;}
 
-    // TzzV accepts a floor, and finishLv is a real config row, but the server
-    // still opens currLv. Sending the cleared floor only lands on the newest one.
-    S.pending=null;S.attempted=null;release();
-    S.reason='server_opens_current_floor';return;
+    if(replay<1){release();S.reason='no_cleared_floor';return;}
+
+    const cfg=W._ft?._wZ?.ins?.getCfgByLv?.(replay);
+
+    if(!cfg){release();S.reason='all_floors_completed_or_missing_config';return;}
+
+    if(Number(cfg[0])!==replay){S.reason='invalid_floor_config';return;}
+
+    if(S.attempted===replay){release();S.reason='floor_already_attempted';return;}
+
+    if(Date.now()<S.nextAttempt){S.reason='entry_backoff';return;}
+
+    const rpc=W._Ba?._sst?._Cht?.inst;
+
+    if(typeof rpc?.rqEtScene!=='function'||rpc.checkEnterScene?.(2201,false)!==true){S.reason='native_entry_not_ready';return;}
+
+    if(!reserve()){S.reason='scene_reserved';return;}
+
+    S.pending={floor:replay,at:Date.now(),entered:false};S.attempted=replay;S.requests++;
+
+    S.reason='entering';rpc.rqEtScene(2201,replay);
 
   }catch(e){S.lastError=String(e);S.reason='error';release();__getKVPV8()?.diagnostics?.record?.(e);}}
 __esmLocal8=tick;
@@ -204,7 +264,7 @@ return S.enabled;},start,stop,sync:tick,
 
     status:__captureESMFunction((__esmLocal12=(()=>({enabled:S.enabled,focusPaused:S.focusPaused,focusOff:focusOff(),actor,reason:S.reason,pending:S.pending?{...S.pending}:null,
 
-      floor:Number(model()?.currLv),finished:Number(model()?.finishLv),replayFloor:Number(model()?.finishLv),requests:S.requests,lastError:S.lastError,
+      floor:Number(model()?.currLv),finished:Number(model()?.finishLv),replayFloor:Number(model()?.finishLv),roundMs:ROUND_MS,requests:S.requests,lastError:S.lastError,
 
       goalDistance:302,recoveryEnabled:true,finishBossHpPct:2,allowKNB:false}))),"status"),
 
