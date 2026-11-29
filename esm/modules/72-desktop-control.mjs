@@ -69,7 +69,7 @@ export function initialize(){
 
  const actor=String(W.__KVPV_OWN_ACTOR_ID||''),schema=W.__KVPV_CONTROL_SCHEMA??{},schemaFiles=Object.keys(schema),retryablePreviousFailure=String(previousStatus?.lastError||'').includes('Module API unavailable after install:');
 
- let desired=carry?.actor===actor?carry.desired:null,applied='',timer=null,reason='waiting_desktop',error='',combatApi=null,redDotsApi=null,redDotsRevision='',comboApi=null,comboRevision='',holyTagAppliedKey='',selfInvApi=null,selfInvRevision='',stageRevision='',stageStopRevision='',stageStopApi=null,failedRevision=carry?.actor===actor&&!retryablePreviousFailure?carry.failedRevision:'',reloadRequired=false,startErrors=[],pendingModules=[],rejectedProfile='',profileSource='none';
+ let desired=carry?.actor===actor?carry.desired:null,applied='',timer=null,reason='waiting_desktop',error='',combatApi=null,redDotsApi=null,redDotsRevision='',comboApi=null,comboRevision='',holyTagAppliedKey='',selfInvApi=null,selfInvRevision='',stageRevision='',failedRevision=carry?.actor===actor&&!retryablePreviousFailure?carry.failedRevision:'',reloadRequired=false,startErrors=[],pendingModules=[],rejectedProfile='',profileSource='none';
 
  const targets=new Map(),states=new Map(),stoppedApis=new Map(),installRetryAt=new Map();
 
@@ -117,13 +117,7 @@ __esmLocal6=scopeProfile;
   if(value.cooldownMs!==undefined&&(!Number.isSafeInteger(value.cooldownMs)||value.cooldownMs<1000||value.cooldownMs>120000))return false;
   if(value.skills!==undefined){const allowed=[9152,7708,7703];if(!Array.isArray(value.skills)||value.skills.length===0||value.skills.length>allowed.length||value.skills.some(id=>!allowed.includes(Number(id))))return false;}
   return true;}
- function valid(p){return p&&String(p.actor)===actor&&/^[a-f0-9]{32}$/.test(p.revision)&&Object.keys(p).every(__captureESMFunction((__esmLocal8=(k=>['actor','revision','modules','redDots','distance','animationSpeed','stageAuto','dailyEnabled','roadCombatMode','towerBasicOnly','roadMinCastMs','companionRole','combatProfiles','comboPolicy','selfInvincibility','scopeLock','skillCooldowns','eventDays','outsideVisualSpeed'].includes(k))),""))&&
-
-  (p.distance===undefined||Number.isFinite(p.distance)&&p.distance>=281&&p.distance<=600)&&(p.animationSpeed===undefined||[1,9,99,99999].includes(p.animationSpeed))&&
-
-  (p.stageAuto===undefined||typeof p.stageAuto==='boolean')&&(p.dailyEnabled===undefined||p.dailyEnabled===true)&&(p.scopeLock===undefined||['ALL','THIEN_QUAN'].includes(p.scopeLock))&&(p.roadCombatMode===undefined||['native','basic8001'].includes(p.roadCombatMode))&&(p.towerBasicOnly===undefined||typeof p.towerBasicOnly==='boolean')&&(p.roadMinCastMs===undefined||Number.isSafeInteger(p.roadMinCastMs)&&p.roadMinCastMs>=0&&p.roadMinCastMs<=5000)&&(p.companionRole===undefined||['main','clone'].includes(p.companionRole))&&
-
-  (p.combatProfiles===undefined||validCombatProfiles(p.combatProfiles))&&(p.redDots===undefined||validRedDotControls(p.redDots))&&(p.comboPolicy===undefined||validComboPolicy(p.comboPolicy))&&(p.selfInvincibility===undefined||validSelfInvincibility(p.selfInvincibility))&&(p.modules===undefined||p.modules&&typeof p.modules==='object'&&!Array.isArray(p.modules)&&Object.entries(p.modules).every(__captureESMFunction((__esmLocal9=(([file,on])=>Object.prototype.hasOwnProperty.call(schema,file)&&typeof on==='boolean')),"")));}
+ function valid(p){return invalidReason(p)==='unknown';}
 __esmLocal7=valid;
 
 
@@ -137,8 +131,7 @@ __esmLocal7=valid;
   if(!p)return 'missing';
   if(String(p.actor)!==actor)return 'actor';
   if(!/^[a-f0-9]{32}$/.test(String(p.revision)))return 'revision';
-  const allowed=['actor','revision','modules','redDots','distance','animationSpeed','stageAuto','dailyEnabled','roadCombatMode','towerBasicOnly','roadMinCastMs','companionRole','combatProfiles','comboPolicy','selfInvincibility','scopeLock','skillCooldowns','eventDays','outsideVisualSpeed'];
-  const extra=Object.keys(p).filter(k=>!allowed.includes(k));
+  const extra=Object.keys(p).filter(__captureESMFunction((__esmLocal8=(k=>['actor','revision','modules','redDots','distance','animationSpeed','stageAuto','dailyEnabled','roadCombatMode','towerBasicOnly','roadMinCastMs','companionRole','combatProfiles','comboPolicy','selfInvincibility','scopeLock','skillCooldowns','eventDays','outsideVisualSpeed'].includes(k))),""));
   if(extra.length)return 'unknown_key:'+extra.slice(0,4).join('|');
   if(p.distance!==undefined&&!(Number.isFinite(p.distance)&&p.distance>=281&&p.distance<=600))return 'distance';
   if(p.animationSpeed!==undefined&&![1,9,99,99999].includes(p.animationSpeed))return 'animationSpeed';
@@ -266,7 +259,7 @@ __esmLocal10=receive;
   if(!desired){reason='waiting_local_profile';return;}
 
 // Stage control updates the native stage flag directly; it does not start Daily.
-  if(desired.stageAuto===false){const stage=W._Ba?._Co?._Mo?.ins;if(stage&&stage.auto===true)stage.auto=false;stageStopRevision=desired.revision;stageStopApi=stage;}
+  if(desired.stageAuto===false){const stage=W._Ba?._Co?._Mo?.ins;if(stage&&stage.auto===true)stage.auto=false;}
 
   if(W._Ba?._rJ?._O$?.ins?.isDead!==false||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){reason='waiting_user_or_revive';return;}
 

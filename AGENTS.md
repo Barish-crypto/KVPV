@@ -44,6 +44,15 @@ KVPV_TU_DONG_GITHUB_EXTENSION/
 - Do not optimize by deleting bounded read-only diagnostics, stubbing scope constants, or merging controllers owned by different modules. Preserve module boundaries and manifest order.
 - No test, benchmark, verify script, regression pin, or export check is required for optimization work. Review the source, rebuild with `npm run build`, and commit.
 
+## Strict Minimal Code Policy (mandatory)
+
+- Before creating any file, module, class, function, wrapper, manager, factory, adapter, registry, or layer: prove the capability does not already exist, cannot live in an existing module, and cannot reuse existing code. Prefer extending or fixing existing source over adding new source.
+- Never create a wrapper that only forwards one call, a manager that only calls another manager, a factory with one implementation, an adapter without a real compatibility need, a utility duplicating existing code, a module holding a single function that belongs in an existing module, or redundant config/registry entries.
+- Do not split code into more modules unless responsibilities are genuinely different. Do not merge policy-owned controllers just because their code looks similar. Do not rewrite the system for style-only changes.
+- Deletion requires proof: check static imports, `esm/index.mjs` fan-out, manifest schema/bootstrap, runtime registration, dynamic imports, event listeners, reflection, and generated bundle inclusion. A missing static call is not proof of dead code.
+- `CODEBASE_AUDIT.md` and `OPTIMIZATION_REPORT.md` are user-requested audit artifacts and are allowed; do not add other ad-hoc report/diagnostic files.
+- Validation stays build + source review; there is no test suite by explicit user order.
+
 ## Commit discipline
 
 - Code changes, generated bundle rebuilds, and project-instruction updates must be committed in the same turn in which they are made. Do not include test results in commit messages.

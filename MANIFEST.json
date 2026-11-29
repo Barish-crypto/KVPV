@@ -1,12 +1,12 @@
 {
   "version": "1.0.0",
-  "buildId": "54416ae14aaa",
+  "buildId": "810f87dc6fe4",
   "file": "KVPV_V1_FULL.js",
-  "sha256": "396b5e5e689db2f33241f6de96de2e8f80e3dee458cf9177c8e97087cee0aa8f",
+  "sha256": "ef0e190feb0f835cedbc71786b82574e9c002168518e33cdf229ebdbaf9e21a8",
   "extension": {
     "file": "KVPV_V1_ESM.js",
-    "buildId": "ae857230724a",
-    "sha256": "82b69fca64989b3db7d6155315099921a999c4ff13db0ae24e0ee1a8b0a843e8"
+    "buildId": "d3ded226a564",
+    "sha256": "821c8ad78370ae31939c2bee87ba85b228cf92af0500838f28cc3eb6a540846b"
   },
   "rustCore": {
     "abi": 1,
@@ -141,7 +141,6 @@
     "00-module-scenarios.js",
     "91-free-tq-rewards.js"
   ],
-  "consolidatedSources": [],
   "embeddedModules": [
     "00-bot-manager.js",
     "00-boss-recovery.js",

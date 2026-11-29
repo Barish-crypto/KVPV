@@ -739,8 +739,6 @@ export {__esmLocal386 as local_setTianQuanTuyetHoc_386};
 export {__esmLocal393 as local_isBasicOnly_393};
 export {__esmLocal394 as local_export_394};
 export {__esmLocal395 as local_history_395};
-export {__esmLocal396 as local_farRingBoss_396};
-export {__esmLocal397 as local_farRingGoal_397};
 export function initialize(){
 /* ===========================================================================
  * KVPV V12.9.6 — 300+ TUYET HOC RANGE VERIFICATION

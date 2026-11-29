@@ -1,0 +1,82 @@
+# OPTIMIZATION_REPORT.md — KVPV V1
+
+Báo cáo sau đợt audit và refactor nhóm 1. Không có thay đổi hành vi, API công khai, event contract hay ownership. Không chạy test theo chỉ thị hiện hành của người dùng (suite test đã bị loại bỏ trước đó); xác thực bằng build + rà soát nguồn.
+
+## 1. Chỉ số trước / sau
+
+| Chỉ số | Trước | Sau | Delta |
+|---|---:|---:|---:|
+| File tracked | 404 | 405* | +1 (báo cáo audit) |
+| Module ESM | 127 | 127 | 0 |
+| File module `.mjs` | 127 | 127 | 0 |
+| LOC nguồn ESM (`api` + `index` + `modules`) | 113.869 | 113.851 | -18 |
+| LOC riêng `modules/*.mjs` | 98.280 | 98.262 | -18 |
+| `KVPV_V1_FULL.js` | 3.754.435 B | 3.752.578 B | -1.857 B |
+| `KVPV_V1_ESM.js` | 3.754.450 B | 3.752.593 B | -1.857 B |
+| Android userscript | 3.760.714 B | 3.758.857 B | -1.857 B |
+| Build ID | `54416ae14aaa` | `810f87dc6fe4` | đổi do hash nguồn |
+
+*Sau khi commit `CODEBASE_AUDIT.md` và báo cáo này.
+
+## 2. Thay đổi đã thực hiện
+
+1. `esm/modules/72-desktop-control.mjs`
+   - `valid(p)` giờ ủy quyền cho `invalidReason(p)` (`unknown` = hợp lệ). Xóa bản mirror 18 field validation; giữ nguyên mọi token reason và thứ tự kiểm tra.
+   - Xóa state chết `stageStopRevision` / `stageStopApi` (chỉ ghi, không đọc); vẫn giữ hành vi tắt `stage.auto` khi `stageAuto===false`.
+2. `build.cjs`
+   - Xóa `consolidatedSources=[]` — luôn rỗng nhưng từng được ghi vào metadata và `MANIFEST.json`.
+3. `README.md:54`
+   - Sửa mô tả sai: `build.cjs` không bundle `esm/index.mjs` vào FULL; runtime được sinh qua `live/runtime-bundles.cjs`, `index.mjs` là catalog/validate/public ESM surface.
+4. 11 `local_*` export chết, đã chứng minh không có trong `esm/index.mjs` fan-out cũng như `manifest.localFunctions`:
+   - `00-far-scope.mjs` `local_expedition_10`
+   - `00-skill-pacing.mjs` `local_configure_6`
+   - `04-engine.mjs` `local_delegateThanThu_3391`, `local_build_reward_items_2780`
+   - `08-range-evidence.mjs` `local_farRingBoss_396`, `local_farRingGoal_397`
+   - `09-combat-engine.mjs` `local_hongHoang_20`
+   - `09-tq-ma-than.mjs` `local_start_6`
+   - `75-pvp-luofeng.mjs` `local_hongHoang_29`
+   - `78-tula-pvp.mjs` `local_weakestPlayer_26`, `local_chooseWeakPlayer_27`
+5. `AGENTS.md` / `.workbuddy-ai/memory/MEMORY.md`
+   - Ghi nhận Strict Minimal Code Policy như yêu cầu của người dùng.
+
+Không tạo module, file wrapper, manager, factory, adapter hay abstraction mới. Không đổi dependency: `esbuild` vẫn là dependency ngoài duy nhất.
+
+## 3. Số lượng thay đổi
+
+| Hạng mục | Số |
+|---|---:|
+| Module bị xóa/gộp | 0 |
+| Function/validator trùng được gộp | 1 cặp (`valid` / `invalidReason`) |
+| Biến/state chết bị xóa | 3 (`stageStopRevision`, `stageStopApi`, `consolidatedSources`) |
+| Export chết bị xóa | 11 |
+| Dependency bị loại bỏ | 0 |
+| File tài liệu mới theo yêu cầu | 2 (`CODEBASE_AUDIT.md`, `OPTIMIZATION_REPORT.md`) |
+
+## 4. CPU / RAM / đo lường
+
+Không có profiler hoặc benchmark trong repo và môi trường này không chạy game, nên **không có số liệu CPU/RAM thực tế**. Không tuyên bố cải thiện hiệu suất đo được.
+
+Chỉ số đo được: kích thước bundle giảm 1.857 byte/bản; LOC nguồn giảm 18 dòng. Các thay đổi ở `72-desktop-control` chủ yếu giảm trùng logic, không đổi độ phức tạp thuật toán. Không dùng cache/memoization mới, không đổi scheduling, không đổi concurrency.
+
+## 5. Xác thực
+
+- `npm run build` — thành công, `Built V1 810f87dc6fe4: 127 ESM source modules; syntax OK`, extension `d3ded226a564` (3.752.239 B).
+- `node build-android.cjs` — thành công, build `810f87dc6fe4`.
+- Kiểm tra catalog bằng nguồn: 127 module = 127 file `.mjs` = 127 import initialize trong `esm/index.mjs`, thứ tự khớp `manifest.modules`.
+- Kiểm tra import/export: 11 alias bị xóa không xuất hiện trong `esm/index.mjs` hay `manifest.localFunctions`; `__esmLocal8` / `__esmLocal9` vẫn được gán trong `invalidReason`, giữ nguyên export tương ứng.
+- Test: **không chạy** — `package.json` không còn script `test` theo yêu cầu trước đó của người dùng. Không có TypeScript/lint config trong repo.
+
+## 6. Rủi ro còn lại / chưa xử lý
+
+| Hạng mục | Lý do chưa làm |
+|---|---|
+| `09-combat-engine.mjs` probe `FAR_SCOPE.status()` ~8 lần/tick, churn array/Set ở poll 1ms | Cần giữ re-validation ngay trước cast; rủi ro ownership nếu gom sai. Để nhóm 2. |
+| Guard red-dot lặp ~50 chỗ | Có side-effect riêng ở vài ca (`restoreBulkBless`); chỉ gom ca byte-identical. |
+| `01-parallel-actions.mjs` ~300 dòng unreachable nhưng export vẫn live | Xóa đổi public API/schema; không tự ý làm. |
+| `esm/index.mjs` 15k LOC dư ở runtime nhưng là catalog/public ESM surface | Xóa phá `export *` và validation build. |
+| 9 getter `api.mjs` không được import | Một số là API console có tài liệu; giữ để tương thích. |
+| 119 bản `__captureESMFunction`, ~840 wrapper safe-call, helper timer/actor lặp | Output của pipeline sinh source; gom đụng ~120 module, rủi ro generator drift. |
+| `04-engine.mjs` 46.498 LOC | Quá lớn, public/runtime-critical; cần audit riêng, không đụng trong đợt nhỏ. |
+| Benchmark CPU/RAM | Không có môi trường đo; ghi rõ chưa đo. |
+
+Không có thay đổi nào được xác nhận gây breaking change trong phạm vi đã làm. Các file untracked cũ trong `.workbuddy-ai/` (screenshot/script/output) không bị đụng vào.

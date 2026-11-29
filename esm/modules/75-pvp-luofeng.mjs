@@ -68,7 +68,6 @@ export {__esmLocal25 as local_status_25};
 export {__esmLocal26 as local_sync_26};
 export {__esmLocal27 as local_start_27};
 export {__esmLocal28 as local_stop_28};
-export {__esmLocal29 as local_hongHoang_29};
 export function initialize(){
 /* La Phong PVP: remote TH(1001..1008) observer + optional native sideways evade.
  * Event 1039 on remote players is unverified: not guaranteed to replicate.

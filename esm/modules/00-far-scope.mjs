@@ -62,7 +62,6 @@ export {__esmLocal6 as local_status_6};
 export {__esmLocal7 as local_eligible_7};
 export {__esmLocal8 as local_inside_8};
 export {__esmLocal9 as local_setAllBosses_9};
-export {__esmLocal10 as local_expedition_10};
 export function initialize(){
 
 

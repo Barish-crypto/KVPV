@@ -64,8 +64,6 @@ export {__esmLocal22 as local_safeTick_22};
 export {__esmLocal23 as local_status_23};
 export {__esmLocal24 as local_start_24};
 export {__esmLocal25 as local_stop_25};
-export {__esmLocal26 as local_weakestPlayer_26};
-export {__esmLocal27 as local_chooseWeakPlayer_27};
 export function initialize(){
 /* Tu La Loi Dai: native Tian Quan skills and boss-only approach.
  * Use only a native-selected boss target in valid scene 58/61.

@@ -8,6 +8,9 @@ Daily log `.workbuddy-ai/memory/YYYY-MM-DD.md` (append-only). Durable invariants
 - Stale actor: 60s reload keyed `sessionId|actor|reason`; only `contextActors.ready` actionable. 72 ignores legacy keys `skillCooldowns|eventDays|outsideVisualSpeed`; rejection voids TQ 306/50ms.
 - Scheduler status APIs (`KVPV_DAILY`, `KVPV_V9`, `KVPV_EVENTS13`, `KVPV_EVENTS25`) print only with `status(true)`; default quiet during combat.
 
+## Strict minimal code policy
+- Extend existing source before creating anything new; no wrapper/manager/factory/adapter/registry/utility duplicate, no extra module for one function, no style-only rewrite. Deletion requires proof across static imports, index fan-out, manifest schema/bootstrap, runtime registration, dynamic imports, reflection, and generated bundle. Preserve public API/order/gates; no tests (removed by user order), validate via build + source review. `CODEBASE_AUDIT.md` / `OPTIMIZATION_REPORT.md` are the only allowed new report files.
+
 ## Policy/arbitration
 - No KNB/fee/GM/forced holy proc; `allowKNB=false`. Keep `MAP_SKILL_SWEEP(_COMMIT)`, `GAP_SKILL_RETREAT`, `PLAYER_ASK_AT`, `ENTRY_POLICY.manual`, `EVENT_PRIORITY`. Host 98 ON; saved `false` wins.
 - `KVPV_SCENE_ENTRY_GUARD` wraps `rqEtScene`, NO blanket rejection: named holds via `lock()`/`sync()` or `source:` holds from `KVPV_MODULE_SCENARIOS`; settled far ring adds a hold. Unlock/expiry/resume frees; common scene bypasses; exit `0` + same-map allowed. Beast 48 holds 3h cooldown.

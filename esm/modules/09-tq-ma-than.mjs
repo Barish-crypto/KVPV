@@ -28,7 +28,6 @@ export {__esmLocal2 as local_tick_2};
 export {__esmLocal3 as local_stop_3};
 export {__esmLocal4 as local_status_4};
 export {__esmLocal5 as local__handoff_5};
-export {__esmLocal6 as local_start_6};
 export function initialize(){
 /* Active combat: trigger owned Ma Than transformation once per free full-rage charge. */
 (__captureESMFunction((__esmLocal0=(() => {

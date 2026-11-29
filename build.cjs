@@ -170,9 +170,8 @@ for(const file of [
 hash.update(rustWasm);
 const buildId=hash.digest('hex').slice(0,12);
 const modules=esmManifest.modules.map(({name,apis=[]})=>({file:name,apis}));
-const consolidatedSources=[];
 const embeddedModules=moduleCatalog(root).baseline;
-const metadata=JSON.stringify({id:buildId,sourceBuild:buildId,release:'1.0.0',recovery:'35-100-observed-ring',rustCore:{abi:1,sha256:rustCoreHash},modules,consolidatedSources,embeddedModules});
+const metadata=JSON.stringify({id:buildId,sourceBuild:buildId,release:'1.0.0',recovery:'35-100-observed-ring',rustCore:{abi:1,sha256:rustCoreHash},modules,embeddedModules});
 const controlSchemaText=JSON.stringify(fullControlSchema);
 const runtimeCode=compileModuleRuntime(root,null).code;
 
@@ -228,7 +227,6 @@ const outputManifest=JSON.stringify({
   extension:{file:'KVPV_V1_ESM.js',buildId:extensionBuildId,sha256:crypto.createHash('sha256').update(extensionBundle).digest('hex')},
   rustCore:{abi:1,sha256:rustCoreHash},
   modules:modules.map(item=>item.file),
-  consolidatedSources,
   embeddedModules,
   liveModules
 },null,2)+'\n';

@@ -53,7 +53,6 @@ export {__esmLocal16 as local_anonymous_99_57_16};
 export {__esmLocal17 as local_stop_17};
 export {__esmLocal18 as local_start_18};
 export {__esmLocal19 as local_anonymous_137_29_19};
-export {__esmLocal20 as local_hongHoang_20};
 export function initialize(){
 /* KVPV single native boss combat engine.
  * Replaces TH300/legacy modes in executable FULL. Single serialized sender.

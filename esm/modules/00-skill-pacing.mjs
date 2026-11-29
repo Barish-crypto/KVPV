@@ -42,7 +42,6 @@ export {__esmLocal2 as local_context_2};
 export {__esmLocal3 as local_observe_3};
 export {__esmLocal4 as local_pace_4};
 export {__esmLocal5 as local_status_5};
-export {__esmLocal6 as local_configure_6};
 export function initialize(){
 
 
