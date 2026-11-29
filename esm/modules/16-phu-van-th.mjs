@@ -22,8 +22,7 @@ export function initialize(){
   const STAGE_KIND='THIEN'+'_QUAN';
   function farStandoffGoal(kind=STAGE_KIND){
     if(W.__KVPV_FAR_STANDOFF_OFF===true)return 240;
-    return Number(W.KVPV_FAR_STANDOFF?.goalFor?.(kind)??
-      (String(kind)===STAGE_KIND?306:307));
+    return Number(W.KVPV_FAR_STANDOFF?.goalFor?.(kind)??310);
   }
   function focusOff(){return W.KVPV_TQ_FOCUS?.blocks?.('PHU'+'_VAN')===true;}
   function sharedProfile(kind){

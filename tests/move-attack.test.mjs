@@ -326,17 +326,17 @@ test('far-ring bosses are never approached closer than the standoff', () => {
 
   // A controller tries to lease a close distance: the far ring must win.
   policy.owner(true, 100);
-  assert.equal(policy.status().goal, 307, 'far ring overrides a smaller lease radius');
+  assert.equal(policy.status().goal, 310, 'far ring overrides a smaller lease radius');
   assert.equal(policy.status().farScope, 'LINH_LUNG');
 
   policy.sync();
   assert.equal(policy.status().reason, 'far_scope_backoff');
   const point = policy.status().lastPoint;
-  assert.ok(Math.abs(Math.hypot(point.x - 200, point.y) - 307) < 0.01, 'back-off waypoint sits on the far ring');
+  assert.ok(Math.abs(Math.hypot(point.x - 200, point.y) - 310) < 0.01, 'back-off waypoint sits on the far ring');
   assert.equal(policy.allow(295), false, 'positions below the 300 band are never allowed');
   assert.equal(policy.allow(300), true);
   assert.equal(policy.allow(305), true);
-  assert.equal(policy.allow(307), true);
+  assert.equal(policy.allow(310), true);
 
   // Leaving the scope restores normal behaviour.
   w.KVPV_FAR_SCOPE = { status: () => ({ kind: 'OUTSIDE' }) };
@@ -350,13 +350,14 @@ test('far-ring bosses are never approached closer than the standoff', () => {
   assert.match(read('esm/modules/00-skill-pacing.mjs'), /let stillScopes=\[\.\.\.FAR_RING_SCOPES\]/);
   assert.match(source, /if\(farRingBoss\(\)\)return farRingGoal\(\)/);
   assert.match(source, /Math\.min\(Math\.max\(farGoalForCurrent\(\),lo\),hi\)/);
-  assert.match(source, /const FAR_RING_GOAL=307,FAR_RING_MIN=300,FAR_RING_MAX=310/);
-  assert.match(read('esm/modules/00-skill-pacing.mjs'), /const FAR_RING_GOAL=307;\s*const FAR_RING_MIN=300;\s*const FAR_RING_MAX=310/);
+  assert.match(source, /const FAR_RING_GOAL=310,FAR_RING_MIN=300,FAR_RING_MAX=310/);
+  assert.match(read('esm/modules/00-skill-pacing.mjs'), /const FAR_RING_GOAL=310;\s*const FAR_RING_MIN=300;\s*const FAR_RING_MAX=310/);
   assert.match(read('esm/modules/09-range-keeper310.mjs'), /'THIEN'\+'_QUAN','LINH'\+'_LUNG','PHU'\+'_VAN'\]\.includes\(scope\?\.kind\)\)return Number\(W\.KVPV_FAR_STANDOFF\?\.goalFor/);
 });
 
-test('Thiên Quan back off is 306 while Linh Lung / Phù Văn use 307', () => {
-  for (const [kind, goal] of [['THIEN_QUAN', 306], ['LINH_LUNG', 307], ['PHU_VAN', 307]]) {
+test('all three far-ring maps back off to 310', () => {
+  for (const kind of ['THIEN_QUAN', 'LINH_LUNG', 'PHU_VAN']) {
+    const goal = 310;
     const { w } = installGlobals();
     addBossFixture(w, 200); // dragged inside the cast band
     w.KVPV_FAR_SCOPE = { status: () => ({ kind }) };
@@ -476,8 +477,8 @@ test('far ring sweeps behind the boss only after repeated server dodges (Thiên 
   const policy = w.KVPV_MOVE_ATTACK;
   policy.configure({ resetSpots: true, farArcOnEntry: false, tqStandStill: false });
   policy.owner(true, 305);
-  assert.equal(policy.status().goal, 306, 'Thiên Quan leases the 306 goal');
-  assert.equal(policy.allow(306), true);
+  assert.equal(policy.status().goal, 310, 'Thiên Quan leases the 310 goal');
+  assert.equal(policy.allow(310), true);
   policy.sync();
   assert.equal(f.moves.length, 0, 'no movement while dodge pressure is low');
   assert.equal(policy.status().dodge.active, false);
@@ -513,7 +514,7 @@ test('far-ring entry drives to the boss rear before dodge pressure exists', () =
   assert.ok(f.moves.length >= 1, 'entering a far-ring map must reposition behind the boss');
   assert.equal(policy.status().dodge.active, false, 'this must not depend on server-confirmed dodges');
   assert.equal(policy.status().farArcOnEntry.active, true);
-  assert.equal(policy.status().goal, 306, 'Thiên Quan entry arc uses the 306 goal');
+  assert.equal(policy.status().goal, 310, 'Thiên Quan entry arc uses the 310 goal');
   for (const move of f.moves) {
     assert.ok(Math.hypot(move.x - 305, move.y) > 299 && Math.hypot(move.x - 305, move.y) < 311);
     assert.ok(move.x <= 306, 'entry arc never crosses the boss front');
@@ -523,7 +524,7 @@ test('far-ring entry drives to the boss rear before dodge pressure exists', () =
 test('Linh Lung and Phù Văn skip the rear walk and deploy on the first scan', () => {
   for (const kind of ['LINH_LUNG', 'PHU_VAN']) {
     const { w } = installGlobals();
-    const f = addBossFixture(w, 307);
+    const f = addBossFixture(w, 310);
     w.KVPV_FAR_SCOPE = { status: () => ({ kind }) };
     initialize();
     const policy = w.KVPV_MOVE_ATTACK;
@@ -535,7 +536,7 @@ test('Linh Lung and Phù Văn skip the rear walk and deploy on the first scan', 
     assert.equal(policy.status().smartForScope, false, kind + ' must not run smart spot scanning');
     assert.equal(policy.status().spots.enabledForScope, false);
     assert.equal(policy.status().farArcOnEntry.active, false);
-    assert.equal(policy.status().owner, true, kind + ' follows the range keeper lease at 307');
+    assert.equal(policy.status().owner, true, kind + ' follows the range keeper lease at 310');
     assert.equal(policy.status().reason, 'standing_still');
   }
 });
@@ -556,10 +557,10 @@ test('Thiên Quan only radial-recovers to the 310 ring, never orbits', () => {
   }
   policy.sync();
   let status = policy.status();
-  assert.equal(status.goal, 306, 'Thiên Quan stands at 306 during ring recovery');
+  assert.equal(status.goal, 310, 'Thiên Quan stands at 310 during ring recovery');
   assert.equal(status.standStillScope, true);
   assert.equal(status.tqStandStill, true);
-  assert.equal(status.tqGoalExact, true, 'Thiên Quan uses one exact 306 goal');
+  assert.equal(status.tqGoalExact, true, 'Thiên Quan uses one exact 310 goal');
   assert.equal(status.tqGoalEpsilon, 0.001, 'epsilon only absorbs float noise');
   assert.equal(status.dodge.active, true, 'dodge pressure itself still reports honestly');
   assert.equal(status.ringRecovery, false);
@@ -622,7 +623,7 @@ test('Thiên Quan only radial-recovers to the 310 ring, never orbits', () => {
 
 test('all three far-ring bosses stand still on their exact fixed goal and never orbit', () => {
   for (const kind of ['THIEN_QUAN', 'LINH_LUNG', 'PHU_VAN']) {
-    const expectedGoal = kind === 'THIEN_QUAN' ? 306 : 307;
+    const expectedGoal = 310;
     const { w } = installGlobals();
     const f = addBossFixture(w, expectedGoal);
     w.KVPV_FAR_SCOPE = { status: () => ({ kind }) };
@@ -640,7 +641,7 @@ test('all three far-ring bosses stand still on their exact fixed goal and never 
     assert.equal(policy.allow(295), false, 'must never step inside the 300 band');
     assert.equal(policy.allow(300), false, 'only the fixed goal is accepted');
     assert.equal(policy.allow(305), false, 'standing still rejects the old ring');
-    assert.equal(policy.allow(306), expectedGoal === 306, '306 belongs to Thiên Quan only');
+    assert.equal(policy.allow(306), false, 'only the exact 310 goal is accepted');
     assert.equal(policy.allow(expectedGoal), true);
     assert.equal(f.moves.length, 0, 'a fixed standoff never issues its own waypoint');
     policy.configure({ smart: { fineFarRing: false }, resetSpots: true });
@@ -662,7 +663,7 @@ test('all three far-ring bosses stand still on their exact fixed goal and never 
     policy.owner(true, 100);
     policy.sync();
     const status = policy.status();
-    assert.equal(status.goal, 307);
+    assert.equal(status.goal, 310);
     assert.equal(status.reason, 'waiting_ring_recovery');
     assert.equal(f.moves.length, 0, 'range-owned recovery must not be duplicated by the orbit');
   }

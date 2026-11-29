@@ -122,7 +122,7 @@ for (const kind of ['THIEN_QUAN', 'LINH_LUNG', 'PHU_VAN']) {
     const state = setupRangeKeeper({ kind });
     state.actorPosition.x = 0;
     state.targetPosition.x = 316.7838379715733;
-    const goal = kind === 'THIEN_QUAN' ? 306 : 307;
+    const goal = 310;
     let recovering = true;
     state.window.KVPV_MOVE_ATTACK = {
       standStill: () => true,

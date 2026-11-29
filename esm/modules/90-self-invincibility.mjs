@@ -293,7 +293,7 @@ export function initialize() {
 
   // A high-hpPct profile turns this watchdog into a permanent self-target
   // cast. On a far ring that steals the native boss target from TH300/HitRun,
-  // leaving the actor parked at 306/307 with no skill casts. Keep the actual
+  // leaving the actor parked at 310 with no skill casts. Keep the actual
   // low-HP trigger (and an explicit request) intact.
   const FAR_RING_KINDS = new Set(['THIEN' + '_QUAN', 'LINH' + '_LUNG', 'PHU' + '_VAN']);
   const FAR_COMBAT_MODES = new Set(['BOSS_TH', 'BOSS_TH300', 'BOSS_TH300_SCAN']);

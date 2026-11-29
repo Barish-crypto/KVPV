@@ -62,26 +62,26 @@ function addBossFixture(w, distance = 200) {
   return { moves, mover, target, role };
 }
 
-test('far standoff ships on at 307 and melee is an explicit console opt-in', () => {
+test('far standoff ships on at 310 and melee is an explicit console opt-in', () => {
   const w = minimalWindow();
   setWindow(w);
   initializeFarScope();
   const toggle = w.KVPV_FAR_STANDOFF;
-  assert.deepEqual(toggle.status(), { enabled: true, off: false, goal: 307, min: 300, max: 310 });
+  assert.deepEqual(toggle.status(), { enabled: true, off: false, goal: 310, min: 300, max: 310 });
   assert.equal(toggle.enabled, true);
-  assert.equal(toggle.goal, 307);
-  // Scope-aware goal: Thiên Quan is fixed at 306, the other two at 307.
-  assert.equal(toggle.goalFor('THIEN'+'_QUAN'), 306);
-  assert.equal(toggle.goalFor('LINH'+'_LUNG'), 307);
-  assert.equal(toggle.goalFor('PHU'+'_VAN'), 307);
-  assert.deepEqual(toggle.status('THIEN'+'_QUAN'), { enabled: true, off: false, goal: 306, min: 300, max: 310 });
-  assert.deepEqual(toggle.status('LINH'+'_LUNG'), { enabled: true, off: false, goal: 307, min: 300, max: 310 });
+  assert.equal(toggle.goal, 310);
+  // All three far-ring maps share the fixed outer 310 edge.
+  assert.equal(toggle.goalFor('THIEN'+'_QUAN'), 310);
+  assert.equal(toggle.goalFor('LINH'+'_LUNG'), 310);
+  assert.equal(toggle.goalFor('PHU'+'_VAN'), 310);
+  assert.deepEqual(toggle.status('THIEN'+'_QUAN'), { enabled: true, off: false, goal: 310, min: 300, max: 310 });
+  assert.deepEqual(toggle.status('LINH'+'_LUNG'), { enabled: true, off: false, goal: 310, min: 300, max: 310 });
   // Opt into the temporary melee band, then restore the default far ring.
   assert.deepEqual(toggle.configure({ enabled: false }), { enabled: false, off: true, goal: 240, min: 220, max: 260 });
   assert.equal(toggle.goalFor('THIEN'+'_QUAN'), 240, 'melee opt-in overrides the TQ goal');
-  assert.deepEqual(toggle.configure({ enabled: true }), { enabled: true, off: false, goal: 307, min: 300, max: 310 });
-  assert.equal(toggle.goalFor('THIEN'+'_QUAN'), 306, 'TQ goal returns after restore');
-  assert.equal(toggle.goalFor('LINH'+'_LUNG'), 307, 'LL goal returns after restore');
+  assert.deepEqual(toggle.configure({ enabled: true }), { enabled: true, off: false, goal: 310, min: 300, max: 310 });
+  assert.equal(toggle.goalFor('THIEN'+'_QUAN'), 310, 'TQ goal returns after restore');
+  assert.equal(toggle.goalFor('LINH'+'_LUNG'), 310, 'LL goal returns after restore');
   assert.throws(() => toggle.configure({ enabled: 'yes' }), /boolean/);
 });
 
@@ -97,7 +97,7 @@ test('move attack uses the melee band when standoff is off and restores the ring
   policy.start();
   policy.configure({ stillScopes: [], resetSpots: true });
   policy.owner(true, 100);
-  assert.equal(policy.status().goal, 240, 'far scope leases the melee goal, not 307');
+  assert.equal(policy.status().goal, 240, 'far scope leases the melee goal, not 310');
   assert.equal(policy.status().farScope, 'LINH_LUNG');
   assert.equal(policy.status().farStandoffEnabled, false);
   assert.equal(policy.status().farRingMin, 220);
@@ -111,7 +111,7 @@ test('move attack uses the melee band when standoff is off and restores the ring
 
   w.__KVPV_FAR_STANDOFF_OFF = false;
   policy.owner(true, 100);
-  assert.equal(policy.status().goal, 307);
+  assert.equal(policy.status().goal, 310);
   assert.equal(policy.status().farRingMin, 300);
   assert.equal(policy.status().farStandoffEnabled, true);
 });
@@ -136,11 +136,11 @@ test('range evidence switches the far-ring cast band with the same toggle', () =
   const restored = w.KVPV_COMBO_POLICY.status().farRing;
   assert.deepEqual(
     { goal: restored.goal, min: restored.min, max: restored.max },
-    { goal: 307, min: 300, max: 310 }
+    { goal: 310, min: 300, max: 310 }
   );
 });
 
-test('Thiên Quan 306 is exact: 305 and 307 are rejected', () => {
+test('the 310 waypoint is exact: 309 and 311 are rejected', () => {
   const w = minimalWindow();
   w.KVPV_FAR_SCOPE = { status: () => ({ kind: 'THIEN_QUAN', inside: true }) };
   setWindow(w);
@@ -152,19 +152,19 @@ test('Thiên Quan 306 is exact: 305 and 307 are rejected', () => {
   });
   initializeRange();
   const far = w.KVPV_COMBO_POLICY.status().farRing;
-  assert.equal(far.goal, 306);
+  assert.equal(far.goal, 310);
   assert.equal(far.tqGoalExact, true);
   assert.equal(far.tqGoalEpsilon, 0.001, 'epsilon absorbs float noise only');
-  assert.equal(w.KVPV_TH300.atTqGoal(306), true);
-  assert.equal(w.KVPV_TH300.atTqGoal(306.0005), true, 'sub-millimetre noise still means 306');
-  assert.equal(w.KVPV_TH300.atTqGoal(305), false);
-  assert.equal(w.KVPV_TH300.atTqGoal(307), false);
+  assert.equal(w.KVPV_TH300.atTqGoal(310), true);
+  assert.equal(w.KVPV_TH300.atTqGoal(310.0005), true, 'sub-millimetre noise still means 310');
+  assert.equal(w.KVPV_TH300.atTqGoal(309), false);
+  assert.equal(w.KVPV_TH300.atTqGoal(311), false);
   assert.equal(w.KVPV_TH300.atTqGoal(NaN), false);
   assert.doesNotMatch(read('esm/modules/08-range-evidence.mjs'), /TQ_STAND_TOLERANCE/);
   assert.doesNotMatch(read('esm/modules/00-skill-pacing.mjs'), /TQ_STAND_TOLERANCE/);
 });
 
-test('Thiên Quan cast gate uses a fixed band so exact 306 does not freeze skills', () => {
+test('the cast gate uses a fixed band so exact 310 does not freeze skills', () => {
   const w = minimalWindow();
   w.KVPV_FAR_SCOPE = { status: () => ({ kind: 'THIEN_QUAN', inside: true }) };
   setWindow(w);
@@ -176,13 +176,13 @@ test('Thiên Quan cast gate uses a fixed band so exact 306 does not freeze skill
   });
   initializeRange();
   const far = w.KVPV_COMBO_POLICY.status().farRing;
-  assert.equal(far.goal, 306, 'the waypoint is still fixed at 306');
+  assert.equal(far.goal, 310, 'the waypoint is fixed at 310');
   assert.equal(far.tqGoalExact, true);
   assert.equal(far.tqCastBand, 5, 'cast gate is separate from the waypoint');
-  assert.equal(w.KVPV_TH300.atTqGoal(305), false, 'exact-goal API still rejects 305');
-  assert.equal(w.KVPV_TH300.atTqCast(305), true, 'cast can still fire at 305.x');
-  assert.equal(w.KVPV_TH300.atTqCast(306.0005), true);
-  assert.equal(w.KVPV_TH300.atTqCast(301), true);
+  assert.equal(w.KVPV_TH300.atTqGoal(309), false, 'exact-goal API still rejects 309');
+  assert.equal(w.KVPV_TH300.atTqCast(305), true, 'cast can still fire inside the band');
+  assert.equal(w.KVPV_TH300.atTqCast(310.0005), true);
+  assert.equal(w.KVPV_TH300.atTqCast(306), true);
   assert.equal(w.KVPV_TH300.atTqCast(310), true);
   assert.equal(w.KVPV_TH300.atTqCast(300), false, 'outside the 300..310 ring');
   assert.equal(w.KVPV_TH300.atTqCast(311), false);
@@ -193,7 +193,7 @@ test('Thiên Quan cast gate uses a fixed band so exact 306 does not freeze skill
   assert.doesNotMatch(range, /TQ_STAND_TOLERANCE/);
 });
 
-test('Linh Lung / Phù Văn 307 is exact for waypoints, with a separate cast band', () => {
+test('Linh Lung / Phù Văn 310 is exact for waypoints, with a separate cast band', () => {
   for (const kind of ['LINH'+'_LUNG', 'PHU'+'_VAN']) {
     const w = minimalWindow();
     w.KVPV_FAR_SCOPE = { status: () => ({ kind, inside: true }) };
@@ -206,16 +206,15 @@ test('Linh Lung / Phù Văn 307 is exact for waypoints, with a separate cast ban
     });
     initializeRange();
     const far = w.KVPV_COMBO_POLICY.status().farRing;
-    assert.equal(far.goal, 307, kind + ' stands off at 307');
+    assert.equal(far.goal, 310, kind + ' stands off at 310');
     assert.equal(far.tqGoalExact, true);
-    assert.equal(w.KVPV_TH300.atTqGoal(307, 307), true, kind + ' waypoint is exactly 307');
-    assert.equal(w.KVPV_TH300.atTqGoal(306, 307), false, '306 belongs to Thiên Quan only');
-    assert.equal(w.KVPV_TH300.atTqGoal(308, 307), false);
-    assert.equal(w.KVPV_TH300.atTqCast(302, 307), true);
-    assert.equal(w.KVPV_TH300.atTqCast(307, 307), true);
-    assert.equal(w.KVPV_TH300.atTqCast(310, 307), true);
-    assert.equal(w.KVPV_TH300.atTqCast(300, 307), false);
-    assert.equal(w.KVPV_TH300.atTqCast(311, 307), false);
+    assert.equal(w.KVPV_TH300.atTqGoal(310, 310), true, kind + ' waypoint is exactly 310');
+    assert.equal(w.KVPV_TH300.atTqGoal(309, 310), false, 'the neighbouring integer is still rejected');
+    assert.equal(w.KVPV_TH300.atTqGoal(311, 310), false);
+    assert.equal(w.KVPV_TH300.atTqCast(305, 310), true);
+    assert.equal(w.KVPV_TH300.atTqCast(310, 310), true);
+    assert.equal(w.KVPV_TH300.atTqCast(300, 310), false);
+    assert.equal(w.KVPV_TH300.atTqCast(311, 310), false);
   }
   const range = read('esm/modules/08-range-evidence.mjs');
   assert.match(range, /FAR_RING_SCOPES\.includes\(__getKVPV4\(\)\?\.status\?\.\(\)\?\.kind\)&&W\.KVPV_MOVE_ATTACK\?\.standStill\?\.\(\)===true/);
@@ -233,7 +232,7 @@ test('legacy local visual fallback declares its far-scope flags on all three map
   assert.match(body, /inTQ&&tqFive\.allowsTuyetHoc\(\)/, 'tqFive is dereferenced only after inTQ passes');
 });
 
-test('auto Thiên Quan configures 306 (TQ) / 240 (melee) standoff goal', () => {
+test('auto Thiên Quan configures 310 / 240 (melee) standoff goal', () => {
   const w = minimalWindow();
   const applied = [];
   w.__KVPV_FAR_STANDOFF_OFF = true;
@@ -252,8 +251,8 @@ test('auto Thiên Quan configures 306 (TQ) / 240 (melee) standoff goal', () => {
 
   w.__KVPV_FAR_STANDOFF_OFF = false;
   w.KVPV_TQ_AUTO_CONTROL.start();
-  assert.equal(w.KVPV_TQ_POSITION_ONLY.distance, 306, 'Thiên Quan stands off at 306');
-  assert.ok(applied.some(args => Number(args[1]) === 306));
+  assert.equal(w.KVPV_TQ_POSITION_ONLY.distance, 310, 'Thiên Quan stands off at 310');
+  assert.ok(applied.some(args => Number(args[1]) === 310));
 });
 
 test('every far-ring controller reads the temporary toggle', () => {

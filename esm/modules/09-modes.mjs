@@ -123,10 +123,10 @@ export function initialize(){
   let lastFarTargetSearchAt=-Infinity,farTargetSearches=0,lastFarForcedKey='';
   // A controller can also stop while the old target still passes the loose
   // scope gate. Watch the shared caster counter and run one bounded recovery
-  // instead of leaving the actor parked at 306/307 with no skill sender.
+  // instead of leaving the actor parked at 310 with no skill sender.
   const FAR_NO_CAST_WATCHDOG_MS=4000,FAR_WATCHDOG_COOLDOWN_MS=5000;
   // If the map was just entered and nothing casts for this long, leave it
-  // instead of parking at 306/307 forever. The bound starts from the first
+  // instead of parking at 310 forever. The bound starts from the first
   // observation and only fires after the normal recovery path had two turns.
   const FAR_FROZEN_EXIT_MS=20000;
   let lastFarCastCount=0,lastFarCastAt=-Infinity,lastFarWatchdogAt=-Infinity,farWatchdogRecoveries=0,lastFarWatchdogReason='';
@@ -198,20 +198,20 @@ __esmLocal4=releaseEntryMove;
       // Ring recovery can stay armed while the boss keeps closing, so the
       // blanket standstill block above is not enough. Once the actor is on the
       // 300..310 band, every inward waypoint is a chase and must be dropped.
-      // Off-band, only the single radial correction back to the exact 306/307
+      // Off-band, only the single radial correction back to the exact 310
       // goal may move inward; a too-close actor may only correct outward.
       if(farStandStill&&scopedMode&&valid()&&scope?.inside&&a&&b&&
          Array.isArray(hp)&&Number(hp[1])>0&&Number(hp[0])>0&&
          __getKVPV2()?.eligible?.(target)&&Number.isFinite(x)&&Number.isFinite(y)){
         const goal=Number(W.KVPV_FAR_STANDOFF?.goalFor?.(scope?.kind)??
           __getKVPV2()?.goalFor?.(scope?.kind)??
-          (scope?.kind==='THIEN'+'_QUAN'?306:307));
+          310);
         const dNow=Math.hypot(a.x-b.x,a.y-b.y),dWay=Math.hypot(x-b.x,y-b.y);
         const onBand=Math.abs(dNow-goal)<=5;
-        // TH300 radial recovery targets 306 on Thiên Quan / 307 on the two
-        // towers. The legacy closeLimit below rewrites any inward waypoint
-        // under 308 back to 310, which turned the 306 correction into an
-        // endless chase. Pass the exact recovery goal through untouched.
+        // TH300 radial recovery targets 310 on all three far rings. The legacy
+        // closeLimit below rewrites any inward waypoint under 308 back to 310;
+        // a recovery waypoint already at 310 matches that rule and must pass
+        // through untouched.
         if(W.KVPV_MOVE_ATTACK?.ringRecovery?.()===true&&
            Number.isFinite(goal)&&Math.abs(dWay-goal)<=0.001){
           farRingRecoveryPasses++;log('TQ-STAND','radial recovery waypoint');
@@ -622,7 +622,7 @@ __esmLocal10=watchMap;
   // instead of depending on the exact stall reason seen by the watchdog.
   function rearmFarSkillPackage(scope,actions){
     if(!scope||!FAR_RING_KINDS.includes(String(scope.kind??'')))return false;
-    const goal=Number(__getKVPV2()?.goalFor?.(scope.kind)??307);
+    const goal=Number(__getKVPV2()?.goalFor?.(scope.kind)??310);
     try{
       const applied=W.KVPV_SKILL_PACKAGE?.applyToScope?.(String(scope.kind),goal);
       if(applied?.applied===false)throw Error('skill package: '+applied.reason);
@@ -656,7 +656,7 @@ __esmLocal10=watchMap;
     log('FAR-EXIT',key+'/'+lastFarExitReason);
   }
 
-  // Last-resort recovery for the shared "stands at 306/307 but casts nothing"
+  // Last-resort recovery for the shared "stands at 310 but casts nothing"
   // state. It only runs after a real no-cast window, never on entry, and it
   // keeps every user/UI/death/event/manual gate. The earlier version only
   // called the handoff helpers, which could stay blocked by their own 3s

@@ -76,8 +76,7 @@ export function initialize(){
  function ringGoalFor(kind){
   const explicit=Number(W.KVPV_FAR_STANDOFF?.goalFor?.(kind));
   if(Number.isFinite(explicit)&&explicit>0)return explicit;
-  if(kind==='THIEN'+'_QUAN')return 306;
-  if(kind==='LINH'+'_LUNG'||kind==='PHU'+'_VAN')return 307;
+  if(kind==='THIEN'+'_QUAN'||kind==='LINH'+'_LUNG'||kind==='PHU'+'_VAN')return ringGoal;
   return ringGoal;
  }
  const MOVE={obj:null,base:null,applied:null};
@@ -246,7 +245,7 @@ __esmLocal7=recordReason;
    // Movement boost is a client-only helper for whoever walks the boss ring.
    // It must be independent of the combat lane: while 08/TH300 owns casting,
    // this engine still owns movement and the actor needs the speed to close
-   // the 306/307 band. Gate it on the movement lane only.
+   // the 310 band. Gate it on the movement lane only.
    if(hongHoang()){restoreMove();S.reason='honghoang_combat_paused';return;}
    if(!far()){
     const daily=__getKVPV2()?.quickState?.();

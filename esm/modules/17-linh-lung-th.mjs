@@ -45,7 +45,7 @@ export function initialize(){
   function focusOff(){return W.KVPV_TQ_FOCUS?.blocks?.('LINH'+'_LUNG')===true;}
   function farStandoffGoal(kind='LINH'+'_LUNG'){
     if(W.__KVPV_FAR_STANDOFF_OFF===true)return 240;
-    return Number(W.KVPV_FAR_STANDOFF?.goalFor?.(kind)??307);
+    return Number(W.KVPV_FAR_STANDOFF?.goalFor?.(kind)??310);
   }
   function applyProfile(){
     if(focusOff()||!__getKVPV4())return true;
@@ -135,7 +135,7 @@ return {enabled,manualStopped,focusPaused,focusOff:focusOff(),scope:__getKVPV0()
     if(focusOff())return;
     if(focusPaused){focusPaused=false;enabled=true;}
     // Focus off used to skip the one-shot profile block entirely. Reapply the
-    // verified 307 interleaved profile when Linh Lung becomes available again.
+    // verified 310 interleaved profile when Linh Lung becomes available again.
     applyProfile();
   });
 

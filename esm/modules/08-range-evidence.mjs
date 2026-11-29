@@ -14,7 +14,7 @@
  * bản cũ bỏ hẳn nên mỗi trận bắn ~8 tuyệt học/giây và client giật. Hạ `burstThGapMs` nếu máy còn theo kịp.
  */
 /* ===== READ THIS FIRST (contributor notes) =====
- * Owns: bộ TH300 — sweep/cast skill, giữ vòng 306/307, centre-tap sau khi boss
+ * Owns: bộ TH300 — sweep/cast skill, giữ vòng 310, centre-tap sau khi boss
  *   chết và centre-probe khi native client chưa phát hiện boss.
  * Never: không RPC, không sửa cooldown native. Probe chỉ chiếm lane movement;
  *   nó KHÔNG select target, KHÔNG cast, KHÔNG đổi cooldown. Cast đi qua claim
@@ -772,22 +772,22 @@ export function initialize(){
   // again (idempotent); tqFive.active() still gates the five-basics profile to
   // the three tower scopes, so other maps keep their native range/owner gates.
   const CFG={min:300,max:310,goal:302,tolerance:5,scanMs:1,basicOnly:false,basicAnimationSpeed:99,tqBasicVisualSpeed:1,tqTuyetHocVisualSpeed:99,clientPaceMs:null,afterTHWaitMs:0,moveWaitMs:150,castTtlMs:3500,minCastConfirmations:2,paceMs:75,tqThPaceMs:1};
-  // All three far-ring scopes live in the 300..310 cast band. Thiên Quan uses
-  // a fixed 306; Linh Lung / Phù Văn use a fixed 307 with no extra tolerance.
-  const FAR_RING_GOAL=307,FAR_RING_MIN=300,FAR_RING_MAX=310;
+  // All three far-ring scopes live in the 300..310 cast band and stand at its
+  // outer 310 edge with no extra tolerance.
+  const FAR_RING_GOAL=310,FAR_RING_MIN=300,FAR_RING_MAX=310;
   const FAR_MELEE_GOAL=240,FAR_MELEE_MIN=220,FAR_MELEE_MAX=260;
   // The waypoint epsilon absorbs Math.hypot float noise; it is not a 300..310
   // tolerance and never accepts the neighbouring integer.
   const TQ_GOAL_EPSILON=0.001;
-  function tqAtGoal(d,goal=306){
+  function tqAtGoal(d,goal=310){
     return Number.isFinite(d)&&Number.isFinite(goal)&&Math.abs(d-goal)<=TQ_GOAL_EPSILON;
   }
-  // The standoff waypoint stays fixed at 306/307. The client never reports an
+  // The standoff waypoint stays fixed at 310. The client never reports an
   // exact floating-point distance, so casting must use its own fixed band;
   // otherwise castReady() stays false while radial recovery keeps walking and
   // the actor looks frozen. No SCAN +1 / STRICT +0.2 extras here.
   const TQ_CAST_BAND=5;
-  function tqCastBand(d,goal=306){
+  function tqCastBand(d,goal=310){
     return outside(d)&&Number.isFinite(goal)&&Math.abs(d-goal)<=TQ_CAST_BAND;
   }
   function resetRingRecovery(){
@@ -831,14 +831,17 @@ export function initialize(){
   // applied to the cast distance itself (not just to the walk target) so
   // atPosition()/castReady() keep agreeing with where the orbit stands.
   const farRingBoss=__captureESMFunction((__esmLocal396=(()=>FAR_RING_SCOPES.includes(String(__getKVPV4()?.status?.()?.kind??'')))),"farRingBoss");
-  // Scope-aware goal from the shared helper: 306 on Thiên Quan, 307 elsewhere.
+  // Scope-aware goal from the shared helper: 310 on all three far rings.
   function farGoalForCurrent(){
     const kind=String(__getKVPV4()?.status?.()?.kind??'');
-    // Shared goal source first; standalone fallback keeps 306 / 307 exact.
-    return Number(W.KVPV_FAR_STANDOFF?.goalFor?.(kind)??(kind==='THIEN'+'_QUAN'?306:FAR_RING_GOAL));
+    // Shared goal source first; standalone fallback keeps 310 exact.
+    return Number(W.KVPV_FAR_STANDOFF?.goalFor?.(kind)??FAR_RING_GOAL);
   }
   const farRingGoal=__captureESMFunction((__esmLocal397=(()=>{
-    const lo=CFG.min+4,hi=Math.max(lo,CFG.max-2);
+    // 310 is the outer edge of the cast band and now the goal itself, so the
+    // clamp must allow CFG.max instead of trimming it to max-2 (which used to
+    // cap a 310 request at 308 and broke exact-goal waypoints).
+    const lo=CFG.min+4,hi=Math.max(lo,CFG.max);
     if(farStandoffOff())return Math.min(Math.max(FAR_MELEE_GOAL,lo),hi);
     return Math.min(Math.max(farGoalForCurrent(),lo),hi);
   })),"farRingGoal");
@@ -1549,7 +1552,7 @@ __esmLocal175=tqActiveExtraIds;
   }
   const gapRetreat={until:0,armed:0,role:null,target:null,sawClose:false,lastMove:0};
   // 8006 is a leap toward the target, so it is incompatible with the fixed
-  // 306/307 standoff. It stays opt-in on the two tower maps; the radial retreat
+  // 310 standoff. It stays opt-in on the two tower maps; the radial retreat
   // is kept for the manual trial via configureTowerJump({enabled:true}).
   const TOWER_JUMP_SCOPES=Object.freeze(['LINH'+'_LUNG','PHU'+'_VAN']);
   const towerJump={enabled:false,retreatMs:1200};
@@ -1881,7 +1884,7 @@ __esmLocal175=tqActiveExtraIds;
       note:'Fallback chain tries up to 5 ready candidates per ask so a native rejection no longer wastes the slot.'},
     basicOrder:comboPolicy.basicOrder.slice(),jumpSkillIds:JUMP_SKILL_IDS.slice(),thOrder:comboPolicy.thOrder.slice(),burst30s:bossBurstStatus(),burstLab:burstLabStatus(),
     jump:{inBasic:comboPolicy.jumpInBasic===true,jumpSkips:ST.jumpInBasicSkips,
-      note:towerJumpScope()?'8006 is enabled for Linh Lung / Phu Van; radial retreat starts immediately':'8006 is off in the automatic basic pool, including both tower maps, so a leap cannot break the fixed 306/307 standoff. configureTowerJump({enabled:true}) opts back in.'},
+      note:towerJumpScope()?'8006 is enabled for Linh Lung / Phu Van; radial retreat starts immediately':'8006 is off in the automatic basic pool, including both tower maps, so a leap cannot break the fixed 310 standoff. configureTowerJump({enabled:true}) opts back in.'},
     farRing:{active:farRingBoss(),standoffEnabled:!farStandoffOff(),goal:farRingGoal(),min:farRingMin(),max:farRingMax(),tqGoalExact:true,tqGoalEpsilon:TQ_GOAL_EPSILON,tqCastBand:TQ_CAST_BAND,jumpAllowed:comboPolicy.farRingJump===true,jumpSkips:ST.farRingJumpSkips},
     catalog:{meta:SKILL_CATALOG_META,basicCount:SKILL_CATALOG_BASIC_IDS.length,activeCount:SKILL_CATALOG_ACTIVE_IDS.length,
       excludedCount:SKILL_CATALOG_EXCLUDED_IDS.length,basicIds:SKILL_CATALOG_BASIC_IDS.slice(),activeIds:SKILL_CATALOG_ACTIVE_IDS.slice(),
@@ -2275,7 +2278,10 @@ __esmLocal181=bossRange;
 
   
 
-  function outside(d){return Number.isFinite(d)&&d>CFG.min&&d<=CFG.max;}
+  // 310 is now the goal itself, so the outer edge needs the same sub-millimetre
+  // float tolerance as the exact-goal helper; otherwise a reported 310.0005
+  // leaves castReady() false and looks like a frozen actor.
+  function outside(d){return Number.isFinite(d)&&d>CFG.min&&d<=CFG.max+0.001;}
 __esmLocal182=outside;
 
 
@@ -3477,7 +3483,7 @@ __esmLocal266=bind;
           // accepts the distance, fire from here instead of standing frozen.
           fastCast(r);return;
         }
-        // Off the exact goal: one bounded radial waypoint back to 306/307.
+        // Off the exact goal: one bounded radial waypoint back to 310.
         // No orbit, no back arc, no angular recovery, no second sender.
         W.KVPV_MOVE_ATTACK?.beginRingRecovery?.();
         ST.positionPause=null;ST.positionRetries=0;ST.positionOffset=0;
@@ -3838,12 +3844,12 @@ __esmLocal398=recoverFarRing;
   //     wave/spawn advances;
   //  2. undetected boss: when the native client has no eligible target at the
   //     far ring, touch the last known boss core so the client detects the new
-  //     spawn, then return to the 306/307 band.
+  //     spawn, then return to the 310 band.
   // Every probe is a native moveTo under the movement lane; it never claims a
   // target, casts, sends RPC, or changes cooldowns.
   const CENTRE_TAP_RADIUS=12,CENTRE_TAP_IN_MS=1800,CENTRE_TAP_OUT_MS=2200;
   // A boss that the native client has not detected cannot be selected at the
-  // 306/307 ring. Touch the last known boss core once, then return.
+  // 310 ring. Touch the last known boss core once, then return.
   // Phù Văn previously shuttled in/out forever because a loose eligible gate
   // kept changing the remembered boss identity and reset the retry budget.
   // The key is the wave, never the boss identity, so identity flicker cannot
@@ -3872,7 +3878,7 @@ __esmLocal398=recoverFarRing;
   }
 
   function centreTapAllowed(scope){
-    // Ma Than transform skills are cast from the 306 ring. Touching the boss
+    // Ma Than transform skills are cast from the 310 ring. Touching the boss
     // core while transformed made the actor walk into melee and stall the
     // skill sweep, so neither the post-boss tap nor the next-boss probe may
     // start while the form is active. The wave-scoped probe budget is kept

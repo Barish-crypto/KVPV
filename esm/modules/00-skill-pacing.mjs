@@ -52,7 +52,7 @@ export function initialize(){
 /* Bounded pacing based on completed direct-hit observations, not send counts. */
 
 window.KVPV_ASK_GAP_MS=50;
-// Far-ring bosses stand at a fixed 306/307 ring and the pacer is already 1ms,
+// Far-ring bosses stand at the fixed 310 ring and the pacer is already 1ms,
 // so the shared 50ms ask floor is the only thing capping main-actor casts at
 // ~20/s. This tighter floor applies ONLY to THIEN_QUAN / LINH_LUNG / PHU_VAN;
 // every other map keeps the documented 50ms default. 8ms was the historical
@@ -166,24 +166,23 @@ const MA_SELF_LEASE_BAND=40;
 const MA_PVP_KEYS=Object.freeze(['KVPV_PVP_LUOFENG','KVPV_TULA_PVP','KVPV_TIENMA_PVP','KVPV_TRANH_BA_TU_PHUONG']);
 // stand nearer than the far ring, no matter which controller holds the lease or
 // what the spatial map would prefer.
-// Far-ring cast band: 300..310 on all three tower scopes. Thiên Quan stands
-// at a fixed 306, Linh Lung / Phù Văn at a fixed 307. Map-ordinary 310 movement
-// is untouched; only these scopes use this band.
-const FAR_RING_GOAL=307;
+// Far-ring cast band: 300..310 on all three tower scopes. All three now
+// stand at the outer 310 edge. Map-ordinary 310 movement is untouched; only
+// these scopes use this band.
+const FAR_RING_GOAL=310;
 const FAR_RING_MIN=300;
 const FAR_RING_MAX=310;
-const FAR_STANDOFF_TQ_GOAL=306;
 const FAR_RING_SLACK=3;
 // Temporary melee/dodge trial on the same three scopes. Kept next to the ring
 // constants so every movement decision can switch with one console command.
 const FAR_MELEE_GOAL=240;
 const FAR_MELEE_MIN=220;
 const FAR_MELEE_MAX=260;
-// Every far-ring scope has one fixed standoff point: 306 on Thiên Quan, 307
-// on Linh Lung / Phù Văn. The epsilon only absorbs Math.hypot float noise; it
-// is NOT a range tolerance and never accepts the neighbouring integer.
+// Every far-ring scope has one fixed standoff point: 310. The epsilon only
+// absorbs Math.hypot float noise; it is NOT a range tolerance and never
+// accepts the neighbouring integer.
 const TQ_GOAL_EPSILON=0.001;
-function tqAtGoal(distance,goal=306){
+function tqAtGoal(distance,goal=310){
   return Number.isFinite(distance)&&Number.isFinite(goal)&&Math.abs(distance-goal)<=TQ_GOAL_EPSILON;
 }
 // Scopes that want a stationary fight. All three far-ring Bosses belong here:
@@ -197,13 +196,13 @@ function tqAtGoal(distance,goal=306){
 // These scopes keep the far-ring standoff, they only drop the orbit.
 function farStandoffOff(){return window.__KVPV_FAR_STANDOFF_OFF===true;}
 // Single scope-aware goal source is KVPV_FAR_STANDOFF.goalFor (00-far-scope).
-// The local fallback keeps Thiên Quan at 306 and Linh Lung / Phù Văn at 307
-// when pacing runs standalone, before the shared API is installed.
+// The local fallback is 310 when pacing runs standalone, before the shared
+// API is installed.
 function farGoal(far){
   if(farStandoffOff())return FAR_MELEE_GOAL;
   const api=window.KVPV_FAR_STANDOFF;
   if(typeof api?.goalFor==='function')return Number(api.goalFor(far)??FAR_RING_GOAL);
-  return String(far)==='THIEN'+'_QUAN'?FAR_STANDOFF_TQ_GOAL:FAR_RING_GOAL;
+  return FAR_RING_GOAL;
 }
 function farMin(){return farStandoffOff()?FAR_MELEE_MIN:FAR_RING_MIN;}
 function farMax(){return farStandoffOff()?FAR_MELEE_MAX:FAR_RING_MAX;}
@@ -221,7 +220,7 @@ function maStillScope(scope=window.KVPV_FAR_SCOPE?.status?.()){
 // All three far-ring scopes are deliberately immobile now: no orbit, no
 // back-arc sweep and no duplicate back-off waypoint. The range controller may
 // issue one bounded radial move back to the fixed goal; once there nothing
-// walks. Thiên Quan stays at 306, Linh Lung / Phù Văn at 307.
+// walks. All three far-ring maps stay at 310.
 function maStandStillScope(scope){return ma.tqStandStill===true&&maStillScope(scope)!=='';}
 function maOwned(){return orbit.owner===true&&Date.now()-orbit.ownerAt<=MA_LEASE_MS;}
 function maOwner(ok,goal){
@@ -239,9 +238,8 @@ function maOwner(ok,goal){
 function maAllow(distance,goal=ma.goal){
   if(!ma.enabled||!maOwned())return false;
   const d=Number(distance),g=Number(goal),tol=Number(ma.tolerance);
-  // A standing far-ring lease accepts only its fixed point: 306 on Thiên
-  // Quan, 307 on Linh Lung / Phù Văn. Only the melee opt-in restores the
-  // normal move-attack tolerance band.
+  // A standing far-ring lease accepts only its fixed point: 310 on all three.
+  // Only the melee opt-in restores the normal move-attack tolerance band.
   if(maStandStillScope())return tqAtGoal(d,g);
   if(!(Number.isFinite(d)&&Number.isFinite(g)&&d>0&&Math.abs(d-g)<=tol))return false;
   if(maFarScope()&&d<farMin()-FAR_RING_SLACK)return false;

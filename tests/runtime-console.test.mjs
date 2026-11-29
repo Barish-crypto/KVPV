@@ -67,7 +67,7 @@ test('far-ring maps cast on a faster ask floor than normal maps', () => {
     'non far-ring maps keep the documented 50ms floor');
 });
 
-test('Linh Lung far-ring scenario starts TH300 at the 307 goal without errors', () => {
+test('Linh Lung far-ring scenario starts TH300 at the 310 goal without errors', () => {
   const report = run({ scenario: 'LINH_LUNG', steps: 120, stepMs: 100 });
   assert.deepEqual(report.initErrors, {});
   assert.deepEqual(report.errors, []);
@@ -80,11 +80,11 @@ test('Linh Lung far-ring scenario starts TH300 at the 307 goal without errors', 
   assert.equal(start.value.lastError, '');
   const th = report.calls.find(call => call.label === 'th300.status');
   assert.equal(th.value.running, true);
-  assert.equal(th.value.goalDistance, 307);
+  assert.equal(th.value.goalDistance, 310);
   assert.ok(report.drive.fired > 100);
 });
 
-test('Thien Quan scope lock still lets the owned player cast at 306', () => {
+test('Thien Quan scope lock still lets the owned player cast at 310', () => {
   const harness = makeHarness({ scenario: 'THIEN_QUAN' });
   harness.boot();
   const control = harness.sandbox.KVPV_DESKTOP_CONTROL;
@@ -103,7 +103,7 @@ test('Thien Quan scope lock still lets the owned player cast at 306', () => {
 
   harness.advance(100, 60);
   const th = harness.sandbox.KVPV_TH300.status(false);
-  assert.equal(th.goalDistance, 306);
+  assert.equal(th.goalDistance, 310);
   assert.ok(th.fastCasts > 0, 'the player controller must keep casting on the TQ ring');
   assert.ok(harness.report().casts.length > 0);
   assert.deepEqual(harness.report().errors, []);
@@ -147,7 +147,7 @@ test('far-cast watchdog recovers a stalled skill sweep without waiting for AI', 
   assert.deepEqual(harness.report().errors, []);
 });
 
-test('post-clear radial retreat issues one 307 waypoint even when the next boss is ineligible', () => {
+test('post-clear radial retreat issues one 310 waypoint even when the next boss is ineligible', () => {
   const harness = makeHarness({ scenario: 'LINH_LUNG' });
   harness.setBossDistance(20);
   harness.boot();
@@ -158,12 +158,12 @@ test('post-clear radial retreat issues one 307 waypoint even when the next boss 
   assert.equal(eligible.ok, true);
   assert.equal(eligible.value.active, true);
   assert.equal(eligible.value.distance, 20);
-  assert.equal(eligible.value.goal, 307);
+  assert.equal(eligible.value.goal, 310);
   assert.ok(eligible.value.actions.includes('radial_waypoint'));
   assert.ok(harness.report().moves.length > before, 'off-band recovery must actually move the actor');
   const waypoint = harness.report().moves[before];
-  assert.ok(Math.abs(Math.hypot(waypoint.x - 20, waypoint.y) - 307) < 0.001,
-    'the waypoint must sit on the shared 307 ring, not beside the boss');
+  assert.ok(Math.abs(Math.hypot(waypoint.x - 20, waypoint.y) - 310) < 0.001,
+    'the waypoint must sit on the shared 310 ring, not beside the boss');
 
   // A freshly spawned wave boss can be type 1 but not yet accepted by the
   // scope model. Retreat must not wait for eligibility to catch up.
@@ -191,7 +191,7 @@ test('post-clear radial retreat issues one 307 waypoint even when the next boss 
 });
 
 test('post-boss centre tap touches the boss core then returns to the far ring', () => {
-  for (const [scenario, goal] of [['THIEN_QUAN', 306], ['LINH_LUNG', 307], ['PHU_VAN', 307]]) {
+  for (const [scenario, goal] of [['THIEN_QUAN', 310], ['LINH_LUNG', 310], ['PHU_VAN', 310]]) {
     const harness = makeHarness({ scenario });
     harness.boot();
     harness.driveFarRing();
@@ -223,7 +223,7 @@ test('post-boss centre tap touches the boss core then returns to the far ring', 
 });
 
 test('an undetected second boss resumes casting after the post-boss core tap', () => {
-  for (const [scenario, goal] of [['THIEN_QUAN', 306], ['LINH_LUNG', 307], ['PHU_VAN', 307]]) {
+  for (const [scenario, goal] of [['THIEN_QUAN', 310], ['LINH_LUNG', 310], ['PHU_VAN', 310]]) {
     const harness = makeHarness({ scenario });
     harness.boot();
     harness.driveFarRing();
@@ -271,7 +271,7 @@ test('an undetected second boss resumes casting after the post-boss core tap', (
   }
 });
 
-test('transform in Thiên Quan never walks the actor off the 306 ring', () => {
+test('transform in Thiên Quan never walks the actor off the 310 ring', () => {
   const harness = makeHarness({ scenario: 'THIEN_QUAN' });
   harness.boot();
   harness.driveFarRing();
@@ -348,7 +348,7 @@ test('a frozen far-ring entry exits the map once through the scene guard', () =>
 });
 
 test('undetected boss probes the remembered core then returns to the far ring', () => {
-  for (const [scenario, goal] of [['THIEN_QUAN', 306], ['LINH_LUNG', 307], ['PHU_VAN', 307]]) {
+  for (const [scenario, goal] of [['THIEN_QUAN', 310], ['LINH_LUNG', 310], ['PHU_VAN', 310]]) {
     const harness = makeHarness({ scenario });
     harness.boot();
     harness.driveFarRing();
@@ -432,7 +432,7 @@ test('centre probe exits radially from the live boss on both towers', () => {
     const tap = harness.sandbox.KVPV_TH300.status(false).centreTap;
     assert.equal(tap.phase, 'out', scenario + ' must leave the core immediately');
     const exitMoves = harness.report().moves.slice(before);
-    assert.ok(exitMoves.some(move => Math.abs(Math.hypot(move.x - 40, move.y) - 307) < 0.001),
+    assert.ok(exitMoves.some(move => Math.abs(Math.hypot(move.x - 40, move.y) - 310) < 0.001),
       scenario + ' must retreat from the live boss position, not the stale core');
     assert.deepEqual(harness.report().errors, []);
   }

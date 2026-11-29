@@ -35207,7 +35207,7 @@ function startTqDodge(c,t,fore){
   // maxBossDistance at the live standing goal, side-dominant inside 220..260 only
   // when the melee trial is explicitly opted into. Never ping-pong.
   if(bdDodge){
-    const sc=W.KVPV_FAR_STANDOFF?.status?.(bdScope().kind)||{off:false,goal:307,min:300,max:310};
+    const sc=W.KVPV_FAR_STANDOFF?.status?.(bdScope().kind)||{off:false,goal:310,min:300,max:310};
     const wp=bossDodgeWaypoint(p,b,{...BDCFG,farStandoffOff:sc.off,farStandoff:sc,
       sign:S._tqSide});
     if(wp){qx=wp.x;qy=wp.y;}
@@ -35926,9 +35926,8 @@ W.KVPV_V126_SIGNAL=Object.freeze({version:'12.6.0',config:V126CFG,
  * Execution: hand the forecast to the EXISTING V12 dodge lifecycle
  * (startTqDodge/tickTqDodge/finishTqDodge) so there is still one movement owner.
  * The far-scope gate is relaxed here so all three far-ring maps can dodge; the
- * waypoint stays inside the active standoff band (307 by default on Linh Lung /
- * Phù Văn, 306 on Thiên Quan, 240 only when the melee trial is opted into), never
- * ping-pong.
+ * waypoint stays inside the active standoff band (310 on all three far rings,
+ * 240 only when the melee trial is opted into), never ping-pong.
  */
 const BDCFG={...BOSS_DODGE_DEFAULTS};
 const BDS={enabled:true,casts:[],impacts:[],learned:[],forecast:null,forecasts:0,
@@ -35941,10 +35940,10 @@ function bdScope(){
     return {inside:st?.inside===true,kind,
       far:['THIEN_QUAN','LINH_LUNG','PHU_VAN'].includes(kind),
       off:W.__KVPV_FAR_STANDOFF_OFF===true,
-      goal:Number(W.KVPV_FAR_STANDOFF?.goalFor?.(kind)??W.KVPV_FAR_STANDOFF?.goal??(W.__KVPV_FAR_STANDOFF_OFF===true?240:307)),
+      goal:Number(W.KVPV_FAR_STANDOFF?.goalFor?.(kind)??W.KVPV_FAR_STANDOFF?.goal??(W.__KVPV_FAR_STANDOFF_OFF===true?240:310)),
       min:Number(W.KVPV_FAR_STANDOFF?.min??(W.__KVPV_FAR_STANDOFF_OFF===true?220:300)),
       max:Number(W.KVPV_FAR_STANDOFF?.max??(W.__KVPV_FAR_STANDOFF_OFF===true?260:310))};
-  }catch(e){return {inside:false,kind:'',far:false,off:false,goal:307,min:300,max:310};}
+  }catch(e){return {inside:false,kind:'',far:false,off:false,goal:310,min:300,max:310};}
 }
 function bdTrim(now){
   const keep=Math.max(BDCFG.staleMs,BDCFG.maxDelayMs)+5000;

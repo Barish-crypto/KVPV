@@ -125,7 +125,7 @@ test('Phù Văn focus pause still arms the far-ring profile on an already-loaded
   initializePhuVan();
   assert.equal(w.__KVPV_PHUVAN_FOCUS_SKIPPED, true, 'Phù Văn entry remains paused');
   assert.equal(armed, 1, 'Thiên Quan watcher is still armed');
-  assert.ok(applied.some(args => Number(args[1]) === 306));
+  assert.ok(applied.some(args => Number(args[1]) === 310));
 });
 
 test('Linh Lung and Phù Văn entry paths honor the temporary focus toggle', () => {

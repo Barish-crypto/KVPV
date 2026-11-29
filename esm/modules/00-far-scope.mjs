@@ -94,7 +94,7 @@ __esmLocal1=genericBoss;
 
     // A stopped/pending tower state clears the floor hints while the actor is
     // still physically inside the tower scene. Fall back to the authoritative
-    // floor config so scope/kind and the 307 ring never collapse to OUTSIDE.
+    // floor config so scope/kind and the 310 ring never collapse to OUTSIDE.
     if(floor===null&&current>0&&(entry?.isInMission===true||W._Ba?._$a?.SceneUtil?.isCommonScene===false)){
       const max=Number(W._ft?._u$?.ins?.maxLv);
       const upper=Number.isSafeInteger(max)&&max>0?Math.min(max,500):Math.max(80,...floors);
@@ -179,7 +179,7 @@ __esmLocal10=expedition;
 
     // Physical map wins over module state. The TQ focus pause switches
     // KVPV_LINHLUNG_TH.enabled off, but the actor can still walk into Linh
-    // Lung; hiding the scope there disabled standstill and the 307 ring.
+    // Lung; hiding the scope there disabled standstill and the 310 ring.
     if(ll.inside)return {...ll,kind:TOWER_KIND};
 
     const rv=rune();if(rv.inside)return {...rv,kind:RUNE_KIND};
@@ -314,13 +314,12 @@ __esmLocal11=expeditionFinalBoss;
     return 250;
   }
 
-  // Linh Lung and Phù Văn stand off at a fixed 307; Thiên Quan stays fixed at
-  // 306. The short melee band (240) is kept as an explicit opt-in for further
+  // All three far-ring maps now stand at the outer 310 edge of the cast band.
+  // The short melee band (240) is kept as an explicit opt-in for further
   // dodge trials:
   //   KVPV_FAR_STANDOFF.configure({enabled:false})
   // and can be turned back off with configure({enabled:true}).
-  const FAR_STANDOFF_GOAL=307,FAR_STANDOFF_MIN=300,FAR_STANDOFF_MAX=310;
-  const FAR_STANDOFF_TQ_GOAL=306;
+  const FAR_STANDOFF_GOAL=310,FAR_STANDOFF_MIN=300,FAR_STANDOFF_MAX=310;
   const FAR_MELEE_GOAL=240,FAR_MELEE_MIN=220,FAR_MELEE_MAX=260;
   W.__KVPV_FAR_STANDOFF_OFF=false;
   // Single-map focus is opt-in for short tests only. The normal profile runs
@@ -355,12 +354,12 @@ __esmLocal11=expeditionFinalBoss;
     status(){return {enabled:TQ_FOCUS.enabled===true,linhLung:TQ_FOCUS.linhLung===true,
       phuVan:TQ_FOCUS.phuVan===true,blocked:{linhLung:focusBlocks('LINH'+'_LUNG'),phuVan:focusBlocks('PHU'+'_VAN')}};}
   });
-  // One scope-aware goal for every far-ring controller. Thiên Quan uses 306;
-  // Linh Lung / Phù Văn use 307. The cast band stays 300..310 for all three,
-  // and the melee opt-in still overrides everything with 240.
+  // One scope-aware goal for every far-ring controller: 310 on all three.
+  // The cast band stays 300..310, and the melee opt-in still overrides
+  // everything with 240.
   function goalFor(kind){
     if(W.__KVPV_FAR_STANDOFF_OFF===true)return FAR_MELEE_GOAL;
-    return String(kind)==='THIEN'+'_QUAN'?FAR_STANDOFF_TQ_GOAL:FAR_STANDOFF_GOAL;
+    return FAR_STANDOFF_GOAL;
   }
   W.KVPV_FAR_STANDOFF=Object.freeze({
     get enabled(){return W.__KVPV_FAR_STANDOFF_OFF!==true;},
@@ -376,7 +375,7 @@ __esmLocal11=expeditionFinalBoss;
       }
       return this.status();
     },
-    // status() keeps its legacy no-argument shape (now goal 307) for older callers;
+    // status() keeps its legacy no-argument shape (now goal 310) for older callers;
     // status(kind) reports the scope-aware goal used by current controllers.
     status(kind){return {enabled:this.enabled,off:this.off,goal:kind===undefined?this.goal:goalFor(kind),min:this.min,max:this.max};}
   });

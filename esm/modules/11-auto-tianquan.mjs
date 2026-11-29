@@ -1,7 +1,7 @@
 /* ===== KVPV SRC =====
  * Tự đưa nhân vật vào thế đánh Thiên Quan.
  * Cấu hình skill gom về kiểu Phù Văn: scan 1 ms, animation basic 99, interleaved theo scope, burst tắt.
- * Vẫn giữ cổng desktop control và KVPV_TQ_POSITION_ONLY: đứng 306 (TQ), heal=false.
+ * Vẫn giữ cổng desktop control và KVPV_TQ_POSITION_ONLY: đứng 310, heal=false.
  * Bộ theo dõi map quyết định lúc thật sự start. Không tự bịa đường vào ải.
  */
 import {getKVPV_MODE as __getKVPV2,getKVPV_TH300 as __getKVPV3,getKVPV_V1 as __getKVPV9} from '../api.mjs';
@@ -20,16 +20,15 @@ export function initialize(){
 (__captureESMFunction((__esmLocal0=(() => {
   const W=window;
   const STAGE_KIND='THIEN'+'_QUAN';
-  // Shared scope-aware goal. Thiên Quan stands off at 306; Linh Lung / Phù Văn
-  // use 307; the explicit melee opt-in still collapses everything to 240.
+  // Shared scope-aware goal: 310 on all three far rings; the explicit melee
+  // opt-in still collapses everything to 240.
   // Delegate to the single source in 00-far-scope so all controllers agree.
-  // When no scope is live yet, this TQ-only module falls back to its own kind
-  // so KVPV_TQ_POSITION_ONLY/interleaved are deterministically 306.
+  // When no scope is live yet, this TQ-only module falls back to 310 so
+  // KVPV_TQ_POSITION_ONLY/interleaved stay deterministic.
   function farStandoffGoal(kind){
     const scopeKind=String(kind??W.KVPV_FAR_SCOPE?.status?.()?.kind??STAGE_KIND);
     if(W.__KVPV_FAR_STANDOFF_OFF===true)return 240;
-    return Number(W.KVPV_FAR_STANDOFF?.goalFor?.(scopeKind)??
-      (scopeKind===STAGE_KIND?306:307));
+    return Number(W.KVPV_FAR_STANDOFF?.goalFor?.(scopeKind)??310);
   }
   W.KVPV_TQ_SINGLE_STRONGEST_TH=false;
   W.KVPV_TQ_POSITION_ONLY=Object.freeze({enabled:false,distance:farStandoffGoal(),heal:false});

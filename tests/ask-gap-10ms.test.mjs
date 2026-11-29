@@ -137,17 +137,16 @@ test('every canonical ask gate uses the shared gap, not a stale hardcoded defaul
   assert.match(packageSource, /setScanInterval\?\.\(1\)/);
   assert.match(packageSource, /setInterleaved\?\.\(true,standoff\)/);
   assert.match(packageSource, /setBasicAnimationSpeed\?\.\(1\)/);
-  // Thiên Quan is fixed at 306; Phù Văn / Linh Lung are fixed at 307.
+  // All three far-ring maps now fall back to 310 when the shared API is absent.
   const linhLungProfile = read('esm/modules/17-linh-lung-th.mjs');
   assert.match(linhLungProfile, /function farStandoffGoal\(kind='LINH'\+'_LUNG'\)/, '17-linh-lung-th.mjs must resolve Linh Lung');
-  assert.match(linhLungProfile, /goalFor\?\.\(kind\)\?\?307/, '17-linh-lung-th.mjs must fall back to 307');
+  assert.match(linhLungProfile, /goalFor\?\.\(kind\)\?\?310/, '17-linh-lung-th.mjs must fall back to 310');
   assert.match(linhLungProfile, /__KVPV_FAR_STANDOFF_OFF/, '17-linh-lung-th.mjs must honor the melee toggle');
   const phuVan = read('esm/modules/16-phu-van-th.mjs');
   assert.match(phuVan, /function farStandoffGoal\(kind=STAGE_KIND\)/, '16-phu-van-th.mjs must resolve the current scope');
-  assert.match(phuVan, /String\(kind\)===STAGE_KIND\?306:307/, '16-phu-van-th.mjs must fall back to 306/307');
+  assert.match(phuVan, /goalFor\?\.\(kind\)\?\?310/, '16-phu-van-th.mjs must fall back to 310');
   assert.match(tianQuan, /const STAGE_KIND='THIEN'\+'_QUAN'/, 'auto Thiên Quan declares its scope kind');
-  assert.match(tianQuan, /goalFor\?\.\(scopeKind\)/, 'auto Thiên Quan reads the shared scope-aware goal');
-  assert.match(tianQuan, /scopeKind===STAGE_KIND\?306:307/, 'auto Thiên Quan falls back to 306 for its own scope');
+  assert.match(tianQuan, /goalFor\?\.\(scopeKind\)\?\?310/, 'auto Thiên Quan reads the shared goal and falls back to 310');
   assert.match(tianQuan, /__KVPV_FAR_STANDOFF_OFF/, 'auto Thiên Quan must honor the melee toggle');
 });
 

@@ -6,8 +6,8 @@
  * Không gọi claim(). Không giả tầm skill.
  */
 /* ===== READ THIS FIRST (contributor notes) =====
- * Owns: hook mover.moveTo để giữ player ở vòng 310 (map thường) hoặc 306/307
- *   (far-ring), nhường đường cho ring recovery, orbit và event.
+ * Owns: hook mover.moveTo để giữ player ở vòng 310 (map thường lẫn far-ring),
+ *   nhường đường cho ring recovery, orbit và event.
  * Never: không gọi claim(), không giả tầm skill, không override input tay hay
  *   moveTo của ring recovery.
  * Watch: C={distance:310,tolerance:2,pollMs:250,minMoveMs:800}; S.ownMovePending;
@@ -84,9 +84,9 @@ function holdDistance(scope,target,currentDistance){
  // Temporary melee/dodge trial: the three far-ring bosses are approached to
  // the native cast band instead of the fixed standing ring.
  if(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(scope?.kind)&&W.__KVPV_FAR_STANDOFF_OFF===true)return 240;
- // All three far-ring towers stand in the 300..310 cast band. Thiên Quan uses
- // a fixed 306, Linh Lung / Phù Văn a fixed 307. Ordinary maps keep legacy 310.
- if(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(scope?.kind))return Number(W.KVPV_FAR_STANDOFF?.goalFor?.(scope?.kind)??(scope?.kind==='THIEN'+'_QUAN'?306:307));
+ // All three far-ring towers stand at the outer 310 edge of the cast band,
+ // the same distance ordinary maps keep.
+ if(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(scope?.kind))return Number(W.KVPV_FAR_STANDOFF?.goalFor?.(scope?.kind)??310);
  if(scope?.kind!=='EXPEDITION')return C.distance;
  const distance=Number(__getKVPV3()?.expeditionCastDistance?.(target));
  return Number.isFinite(distance)&&distance>0?distance:null;
