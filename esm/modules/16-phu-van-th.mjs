@@ -4,7 +4,7 @@
  * Gọi KVPV_MODE.armTianQuan() để mode map xa thức dậy. Không ép visual speed 99 vì nó dính sang map khác sau khi rời tháp.
  * Việc vào map 2201 và thoát khi sự kiện mở nằm ở 25-rune-boss.js.
  */
-import {getKVPV_MODE as __getKVPV0,getKVPV_PHUVAN_TH as __getKVPV1,getKVPV_TH300 as __getKVPV2} from '../api.mjs';
+import {getKVPV_MODE as __getKVPV0,getKVPV_PHUVAN_TH as __getKVPV1} from '../api.mjs';
 function __captureESMFunction(fn,name){
   if(fn.name!==name)Object.defineProperty(fn,"name",{value:name,configurable:true});
   return fn;
@@ -18,11 +18,10 @@ export function initialize(){
 
 (__captureESMFunction((__esmLocal0=(() => {
   const W = window;
-  // Temporary melee/dodge trial: same flag as module 00/08/09/11/17.
+  // Same single goal source as 00/08/09/11/17; raw flag is the standalone fallback.
   const STAGE_KIND='THIEN'+'_QUAN';
-  function farStandoffGoal(kind=STAGE_KIND){
-    if(W.__KVPV_FAR_STANDOFF_OFF===true)return 240;
-    return Number(W.KVPV_FAR_STANDOFF?.goalFor?.(kind)??310);
+  function farStandoffGoal(){
+    return Number(W.KVPV_FAR_STANDOFF?.goalFor?.()??(W.__KVPV_FAR_STANDOFF_OFF===true?240:310));
   }
   function focusOff(){return W.KVPV_TQ_FOCUS?.blocks?.('PHU'+'_VAN')===true;}
   function sharedProfile(kind){

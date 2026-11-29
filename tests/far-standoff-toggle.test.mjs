@@ -268,4 +268,10 @@ test('every far-ring controller reads the temporary toggle', () => {
   assert.match(keeper, /W\.KVPV_FAR_STANDOFF\?\.goalFor\?\.\(\)/);
   assert.match(keeper, /W\.__KVPV_FAR_STANDOFF_OFF===true\?240:310/);
   assert.match(read('esm/modules/08-range-evidence.mjs'), /const FAR_MELEE_GOAL=240,FAR_MELEE_MIN=220,FAR_MELEE_MAX=260/);
+  const pacing = read('esm/modules/00-skill-pacing.mjs');
+  assert.match(pacing, /KVPV_FAR_STANDOFF\?\.off/);
+  assert.match(pacing, /KVPV_FAR_STANDOFF\?\.min/);
+  const range = read('esm/modules/08-range-evidence.mjs');
+  assert.match(range, /KVPV_FAR_STANDOFF\?\.off/);
+  assert.match(range, /KVPV_FAR_STANDOFF\?\.min/);
 });

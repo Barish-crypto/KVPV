@@ -793,11 +793,11 @@ export function initialize(){
   function resetRingRecovery(){
     ST.ringRecoveryAt=null;ST.ringRecoveryDistance=null;ST.ringRecoveryRetries=0;
   }
-  // Temporary melee/dodge trial. Every far-ring gate reads this one flag so a
-  // console toggle cannot leave one controller on the standing ring.
-  function farStandoffOff(){return W.__KVPV_FAR_STANDOFF_OFF===true;}
-  function farRingMin(){return farStandoffOff()?FAR_MELEE_MIN:FAR_RING_MIN;}
-  function farRingMax(){return farStandoffOff()?FAR_MELEE_MAX:FAR_RING_MAX;}
+  // Temporary melee/dodge trial. Every far-ring gate reads the shared toggle
+  // (or the raw flag in standalone mode) so no controller is left behind.
+  function farStandoffOff(){return (W.KVPV_FAR_STANDOFF?.off??(W.__KVPV_FAR_STANDOFF_OFF===true))===true;}
+  function farRingMin(){return Number(W.KVPV_FAR_STANDOFF?.min??(farStandoffOff()?FAR_MELEE_MIN:FAR_RING_MIN));}
+  function farRingMax(){return Number(W.KVPV_FAR_STANDOFF?.max??(farStandoffOff()?FAR_MELEE_MAX:FAR_RING_MAX));}
   const FAR_RING_SCOPES=Object.freeze(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
   const askGap=()=>{const n=Number(W.KVPV_ASK_GAP_MS??50);
     // Far-ring-only faster floor. The shared 50ms default still applies on
@@ -831,11 +831,10 @@ export function initialize(){
   // applied to the cast distance itself (not just to the walk target) so
   // atPosition()/castReady() keep agreeing with where the orbit stands.
   const farRingBoss=__captureESMFunction((__esmLocal396=(()=>FAR_RING_SCOPES.includes(String(__getKVPV4()?.status?.()?.kind??'')))),"farRingBoss");
-  // Scope-aware goal from the shared helper: 310 on all three far rings.
+  // Goal from the shared helper: 310 on all three far rings. The melee
+  // branches below handle the opt-in, so no scope argument is needed here.
   function farGoalForCurrent(){
-    const kind=String(__getKVPV4()?.status?.()?.kind??'');
-    // Shared goal source first; standalone fallback keeps 310 exact.
-    return Number(W.KVPV_FAR_STANDOFF?.goalFor?.(kind)??FAR_RING_GOAL);
+    return Number(W.KVPV_FAR_STANDOFF?.goal??FAR_RING_GOAL);
   }
   const farRingGoal=__captureESMFunction((__esmLocal397=(()=>{
     // 310 is the outer edge of the cast band and now the goal itself, so the

@@ -4,7 +4,7 @@
  * Vẫn giữ cổng desktop control và KVPV_TQ_POSITION_ONLY: đứng 310, heal=false.
  * Bộ theo dõi map quyết định lúc thật sự start. Không tự bịa đường vào ải.
  */
-import {getKVPV_MODE as __getKVPV2,getKVPV_TH300 as __getKVPV3,getKVPV_V1 as __getKVPV9} from '../api.mjs';
+import {getKVPV_MODE as __getKVPV2,getKVPV_V1 as __getKVPV9} from '../api.mjs';
 import {TU_VUOT_WAVE_GATE,tuVuotWaveReady} from './03-daily-core.mjs';
 export function call_KVPV_TQ_AUTO_CONTROL_start(...args){const target=globalThis["KVPV_TQ_AUTO_CONTROL"];const fn=globalThis["KVPV_TQ_AUTO_CONTROL"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_TQ_AUTO_CONTROL.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_TQ_AUTO_CONTROL_stop(...args){const target=globalThis["KVPV_TQ_AUTO_CONTROL"];const fn=globalThis["KVPV_TQ_AUTO_CONTROL"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_TQ_AUTO_CONTROL.stop is not available");return Reflect.apply(fn,target,args);}
@@ -20,15 +20,10 @@ export function initialize(){
 (__captureESMFunction((__esmLocal0=(() => {
   const W=window;
   const STAGE_KIND='THIEN'+'_QUAN';
-  // Shared scope-aware goal: 310 on all three far rings; the explicit melee
-  // opt-in still collapses everything to 240.
-  // Delegate to the single source in 00-far-scope so all controllers agree.
-  // When no scope is live yet, this TQ-only module falls back to 310 so
-  // KVPV_TQ_POSITION_ONLY/interleaved stay deterministic.
-  function farStandoffGoal(kind){
-    const scopeKind=String(kind??W.KVPV_FAR_SCOPE?.status?.()?.kind??STAGE_KIND);
-    if(W.__KVPV_FAR_STANDOFF_OFF===true)return 240;
-    return Number(W.KVPV_FAR_STANDOFF?.goalFor?.(scopeKind)??310);
+  // One goal source (00-far-scope) with a raw-flag fallback for standalone
+  // runs. No scope argument: all three far rings stand at the same distance.
+  function farStandoffGoal(){
+    return Number(W.KVPV_FAR_STANDOFF?.goalFor?.()??(W.__KVPV_FAR_STANDOFF_OFF===true?240:310));
   }
   W.KVPV_TQ_SINGLE_STRONGEST_TH=false;
   W.KVPV_TQ_POSITION_ONLY=Object.freeze({enabled:false,distance:farStandoffGoal(),heal:false});

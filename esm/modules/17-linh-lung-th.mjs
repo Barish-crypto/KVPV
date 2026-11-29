@@ -43,9 +43,8 @@ export function initialize(){
 
   const W=window;let enabled=__getKVPV2()?.enabled!==false,manualStopped=false,lastAutoAt=0,lastAutoScope='',focusPaused=false,lastAutoBlocked='';
   function focusOff(){return W.KVPV_TQ_FOCUS?.blocks?.('LINH'+'_LUNG')===true;}
-  function farStandoffGoal(kind='LINH'+'_LUNG'){
-    if(W.__KVPV_FAR_STANDOFF_OFF===true)return 240;
-    return Number(W.KVPV_FAR_STANDOFF?.goalFor?.(kind)??310);
+  function farStandoffGoal(){
+    return Number(W.KVPV_FAR_STANDOFF?.goalFor?.()??(W.__KVPV_FAR_STANDOFF_OFF===true?240:310));
   }
   function applyProfile(){
     if(focusOff()||!__getKVPV4())return true;

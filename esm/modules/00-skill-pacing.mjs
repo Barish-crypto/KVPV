@@ -194,18 +194,15 @@ function tqAtGoal(distance,goal=310){
 // xộn", and it drags the character into Boss range on high floors where one hit
 // kills. Standing on the ring keeps the same damage and the smallest exposure.
 // These scopes keep the far-ring standoff, they only drop the orbit.
-function farStandoffOff(){return window.__KVPV_FAR_STANDOFF_OFF===true;}
-// Single scope-aware goal source is KVPV_FAR_STANDOFF.goalFor (00-far-scope).
-// The local fallback is 310 when pacing runs standalone, before the shared
-// API is installed.
+function farStandoffOff(){return (window.KVPV_FAR_STANDOFF?.off??(window.__KVPV_FAR_STANDOFF_OFF===true))===true;}
+// Single goal source is KVPV_FAR_STANDOFF (00-far-scope). The literals stay
+// only as standalone fallbacks when pacing runs without that module.
 function farGoal(far){
-  if(farStandoffOff())return FAR_MELEE_GOAL;
-  const api=window.KVPV_FAR_STANDOFF;
-  if(typeof api?.goalFor==='function')return Number(api.goalFor(far)??FAR_RING_GOAL);
-  return FAR_RING_GOAL;
+  return Number(window.KVPV_FAR_STANDOFF?.goalFor?.(far)??
+    (farStandoffOff()?FAR_MELEE_GOAL:FAR_RING_GOAL));
 }
-function farMin(){return farStandoffOff()?FAR_MELEE_MIN:FAR_RING_MIN;}
-function farMax(){return farStandoffOff()?FAR_MELEE_MAX:FAR_RING_MAX;}
+function farMin(){return Number(window.KVPV_FAR_STANDOFF?.min??(farStandoffOff()?FAR_MELEE_MIN:FAR_RING_MIN));}
+function farMax(){return Number(window.KVPV_FAR_STANDOFF?.max??(farStandoffOff()?FAR_MELEE_MAX:FAR_RING_MAX));}
 function maFarScope(scope=window.KVPV_FAR_SCOPE?.status?.()){
   const kind=String(scope?.kind??'');
   return FAR_RING_SCOPES.includes(kind)?kind:'';

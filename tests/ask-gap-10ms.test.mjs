@@ -137,16 +137,19 @@ test('every canonical ask gate uses the shared gap, not a stale hardcoded defaul
   assert.match(packageSource, /setScanInterval\?\.\(1\)/);
   assert.match(packageSource, /setInterleaved\?\.\(true,standoff\)/);
   assert.match(packageSource, /setBasicAnimationSpeed\?\.\(1\)/);
-  // All three far-ring maps now fall back to 310 when the shared API is absent.
+  // All three controllers now use the one goal source with a raw-flag fallback.
+  const oneGoal = /function farStandoffGoal\(\)/;
+  const oneFallback = /KVPV_FAR_STANDOFF\?\.goalFor\?\.\(\)\?\?\(W\.__KVPV_FAR_STANDOFF_OFF===true\?240:310\)/;
   const linhLungProfile = read('esm/modules/17-linh-lung-th.mjs');
-  assert.match(linhLungProfile, /function farStandoffGoal\(kind='LINH'\+'_LUNG'\)/, '17-linh-lung-th.mjs must resolve Linh Lung');
-  assert.match(linhLungProfile, /goalFor\?\.\(kind\)\?\?310/, '17-linh-lung-th.mjs must fall back to 310');
+  assert.match(linhLungProfile, oneGoal, '17-linh-lung-th.mjs must use the shared goal');
+  assert.match(linhLungProfile, oneFallback, '17-linh-lung-th.mjs must fall back to 310/240');
   assert.match(linhLungProfile, /__KVPV_FAR_STANDOFF_OFF/, '17-linh-lung-th.mjs must honor the melee toggle');
   const phuVan = read('esm/modules/16-phu-van-th.mjs');
-  assert.match(phuVan, /function farStandoffGoal\(kind=STAGE_KIND\)/, '16-phu-van-th.mjs must resolve the current scope');
-  assert.match(phuVan, /goalFor\?\.\(kind\)\?\?310/, '16-phu-van-th.mjs must fall back to 310');
+  assert.match(phuVan, oneGoal, '16-phu-van-th.mjs must use the shared goal');
+  assert.match(phuVan, oneFallback, '16-phu-van-th.mjs must fall back to 310/240');
   assert.match(tianQuan, /const STAGE_KIND='THIEN'\+'_QUAN'/, 'auto Thiên Quan declares its scope kind');
-  assert.match(tianQuan, /goalFor\?\.\(scopeKind\)\?\?310/, 'auto Thiên Quan reads the shared goal and falls back to 310');
+  assert.match(tianQuan, oneGoal, 'auto Thiên Quan must use the shared goal');
+  assert.match(tianQuan, oneFallback, 'auto Thiên Quan must fall back to 310/240');
   assert.match(tianQuan, /__KVPV_FAR_STANDOFF_OFF/, 'auto Thiên Quan must honor the melee toggle');
 });
 
