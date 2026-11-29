@@ -166,7 +166,6 @@ export function getKVPV_TEAM_AUTO_OK(){return globalThis.KVPV_TEAM_AUTO_OK;}
 export function getKVPV_TEAM_COORDINATOR(){return globalThis.KVPV_TEAM_COORDINATOR;}
 export function getKVPV_TERRITORY_LOOT(){return globalThis.KVPV_TERRITORY_LOOT;}
 export function getKVPV_TH300(){return globalThis.KVPV_TH300;}
-export function getKVPV_THAC_AN_CD0(){return globalThis.KVPV_THAC_AN_CD0;}
 export function getKVPV_THAN_THU_ONLY(){return globalThis.KVPV_THAN_THU_ONLY;}
 export function getKVPV_TH_FAR(){return globalThis.KVPV_TH_FAR;}
 export function getKVPV_TIANKIEP45(){return globalThis.KVPV_TIANKIEP45;}

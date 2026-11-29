@@ -1419,23 +1419,6 @@
       "unsupportedFunctions": []
     },
     {
-      "name": "01-identity.js",
-      "module": "./modules/01-identity.mjs",
-      "apis": [],
-      "functions": [],
-      "localFunctions": [
-        {
-          "name": "anonymous_6_1",
-          "binding": "__esmLocal0",
-          "exported": "local_anonymous_6_1_0",
-          "kind": "arrow",
-          "line": 6,
-          "column": 1
-        }
-      ],
-      "unsupportedFunctions": []
-    },
-    {
       "name": "01-parallel-actions.js",
       "module": "./modules/01-parallel-actions.mjs",
       "apis": [
@@ -43825,79 +43808,6 @@
           "kind": "arrow",
           "line": 62,
           "column": 8
-        }
-      ],
-      "unsupportedFunctions": []
-    },
-    {
-      "name": "32-thac-an-cd0.js",
-      "module": "./modules/32-thac-an-cd0.mjs",
-      "apis": [],
-      "functions": [],
-      "localFunctions": [
-        {
-          "name": "anonymous_7_1",
-          "binding": "__esmLocal0",
-          "exported": "local_anonymous_7_1_0",
-          "kind": "arrow",
-          "line": 7,
-          "column": 1
-        },
-        {
-          "name": "lookup",
-          "binding": "__esmLocal1",
-          "exported": "local_lookup_1",
-          "kind": "declaration",
-          "line": 22,
-          "column": 2
-        },
-        {
-          "name": "status",
-          "binding": "__esmLocal2",
-          "exported": "local_status_2",
-          "kind": "declaration",
-          "line": 28,
-          "column": 2
-        },
-        {
-          "name": "anonymous_29_27",
-          "binding": "__esmLocal3",
-          "exported": "local_anonymous_29_27_3",
-          "kind": "arrow",
-          "line": 29,
-          "column": 27
-        },
-        {
-          "name": "anonymous_39_31",
-          "binding": "__esmLocal4",
-          "exported": "local_anonymous_39_31_4",
-          "kind": "arrow",
-          "line": 39,
-          "column": 31
-        },
-        {
-          "name": "anonymous_39_52",
-          "binding": "__esmLocal5",
-          "exported": "local_anonymous_39_52_5",
-          "kind": "arrow",
-          "line": 39,
-          "column": 52
-        },
-        {
-          "name": "recover",
-          "binding": "__esmLocal6",
-          "exported": "local_recover_6",
-          "kind": "declaration",
-          "line": 43,
-          "column": 2
-        },
-        {
-          "name": "disabled",
-          "binding": "__esmLocal7",
-          "exported": "local_disabled_7",
-          "kind": "declaration",
-          "line": 59,
-          "column": 2
         }
       ],
       "unsupportedFunctions": []

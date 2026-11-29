@@ -1,12 +1,12 @@
 {
   "version": "1.0.0",
-  "buildId": "5d2607e7a8ed",
+  "buildId": "54416ae14aaa",
   "file": "KVPV_V1_FULL.js",
-  "sha256": "4cdf3e4f3b79e646dff3c7d431b3a8d431e47f262c107679627a3fb1a65482a7",
+  "sha256": "396b5e5e689db2f33241f6de96de2e8f80e3dee458cf9177c8e97087cee0aa8f",
   "extension": {
     "file": "KVPV_V1_ESM.js",
-    "buildId": "b4b532f034a6",
-    "sha256": "93da0550538c39a618db6e1308be46f32c5c5fe70022e870e0c4fa96ba05fc86"
+    "buildId": "ae857230724a",
+    "sha256": "82b69fca64989b3db7d6155315099921a999c4ff13db0ae24e0ee1a8b0a843e8"
   },
   "rustCore": {
     "abi": 1,
@@ -29,7 +29,6 @@
     "00-territory-loot.js",
     "00-thienquan-scope.js",
     "00-tq-basic-profile.js",
-    "01-identity.js",
     "01-parallel-actions.js",
     "01-quest-priority.js",
     "01-red-dot-module.js",
@@ -74,7 +73,6 @@
     "31-map-task-radar.js",
     "31-skill-rewards.js",
     "32-combat-stall.js",
-    "32-thac-an-cd0.js",
     "32-xa-menh-lv2-cd0.js",
     "33-progress-planner.js",
     "34-co-bao-native.js",

@@ -3,7 +3,7 @@
  * progress so các mẫu HP. Cùng một máu chỉ được ghi là nghi ngờ sau ít nhất 4 mẫu và 60 giây. Đó không phải bằng chứng đơ.
  * Chỉ đọc. Không gửi lệnh, không tự hồi phục, không sửa source.
  */
-import {getKVPV_BASIC10 as __getKVPV0,getKVPV_BASIC310_UNIVERSAL as __getKVPV9,getKVPV_COMBAT_ENGINE as __getKVPV10,getKVPV_COMPANION_COMBAT as __getKVPV11,getKVPV_FAR_SCOPE as __getKVPV1,getKVPV_HITRUN1 as __getKVPV2,getKVPV_MODE as __getKVPV3,getKVPV_RANGE_KEEP310 as __getKVPV12,getKVPV_TH300 as __getKVPV4,getKVPV_THAC_AN_CD0 as __getKVPV5,getKVPV_XA_MENH_LV2 as __getKVPV8} from '../api.mjs';
+import {getKVPV_BASIC10 as __getKVPV0,getKVPV_BASIC310_UNIVERSAL as __getKVPV9,getKVPV_COMBAT_ENGINE as __getKVPV10,getKVPV_COMPANION_COMBAT as __getKVPV11,getKVPV_FAR_SCOPE as __getKVPV1,getKVPV_HITRUN1 as __getKVPV2,getKVPV_MODE as __getKVPV3,getKVPV_RANGE_KEEP310 as __getKVPV12,getKVPV_TH300 as __getKVPV4,getKVPV_XA_MENH_LV2 as __getKVPV8} from '../api.mjs';
 function __captureESMFunction(fn,name){
   if(fn.name!==name)Object.defineProperty(fn,"name",{value:name,configurable:true});
   return fn;
@@ -85,7 +85,7 @@ export function initialize(){
    const far=state(__getKVPV1()),mode=state(__getKVPV3(),false),
      th=state(__getKVPV4(),false),basics=state(__getKVPV0()),
      hr=state(__getKVPV2(),false),
-     thac=state(__getKVPV5()),xa=state(__getKVPV8()),
+     xa=state(__getKVPV8()),
      engine=state(__getKVPV10(),false),basic310=state(__getKVPV9(),false),
      companion=state(__getKVPV11(),false),keeper=state(__getKVPV12(),false);
    const me=safe(__captureESMFunction((__esmLocal5=(()=>{
@@ -101,7 +101,6 @@ export function initialize(){
    const progress=observeProgress({own,scene,far,mode,th,basics,hr,engine,basic310,companion,keeper,target,targetType,targetOcc,targetHp});
    const hints=[];
    if(!own)hints.push('game_frame_actor_or_session_not_ready');
-   if(thac?.unresolved?.length)hints.push('thac_an_client_cooldowns_still_zero');
    if(xa?.unresolved===true)hints.push('xa_menh_client_cooldown_still_zero');
    if(!comp||typeof comp?.combat!=='function')hints.push('native_combat_component_missing');
    if(!selector||typeof selector?._f7t!=='function')hints.push('native_skill_selector_missing');
@@ -121,8 +120,8 @@ export function initialize(){
    else if(!comp||typeof comp?.combat!=='function')diagnosis={code:'native_combat_component_missing',confidence:'high',evidence:['native_combat_component_missing'],nextStep:'wait_for_game_components'};
    else if(!selector||typeof selector?._f7t!=='function')diagnosis={code:'native_skill_selector_missing',confidence:'high',evidence:['native_skill_selector_missing'],nextStep:'wait_for_game_components'};
    else if(mode?.mode==='OFF'&&far?.inside===true)diagnosis={code:'far_combat_mode_disabled',confidence:'high',evidence:['far_combat_mode_off_or_waiting'],nextStep:'check_combat_mode_setting'};
-   else if(thac?.unresolved?.length||xa?.unresolved===true)diagnosis={code:'client_cooldown_not_restored',confidence:'high',
-     evidence:hints.filter(hint=>hint==='thac_an_client_cooldowns_still_zero'||hint==='xa_menh_client_cooldown_still_zero'),nextStep:'review_verified_cooldown_recovery'};
+   else if(xa?.unresolved===true)diagnosis={code:'client_cooldown_not_restored',confidence:'high',
+     evidence:hints.filter(hint=>hint==='xa_menh_client_cooldown_still_zero'),nextStep:'review_verified_cooldown_recovery'};
    else if(target==null)diagnosis={code:'waiting_for_native_target',confidence:'medium',evidence:['native_target_missing'],nextStep:'wait_for_target_selection'};
    else if(hints.some(hint=>hint.startsWith('long_range_controller_waiting_')||hint.startsWith('outside_controller_waiting_')||hint.startsWith('combat_engine_waiting_')||hint.startsWith('basic310_waiting_')))
      diagnosis={code:'combat_controller_waiting',confidence:'medium',evidence:hints.filter(hint=>hint.startsWith('long_range_controller_waiting_')||hint.startsWith('outside_controller_waiting_')||hint.startsWith('combat_engine_waiting_')||hint.startsWith('basic310_waiting_')),nextStep:'inspect_controller_status'};
@@ -146,8 +145,7 @@ export function initialize(){
        phase:th?.phase??th?.combatPhase??null,lastError:th?.lastError??null},
      hitrun:{running:hr?.running??null,phase:hr?.phase??null},
      hooks:{tqBasicForce:null},
-     thac:{enabled:thac?.enabled??null,unresolved:thac?.unresolved??[],rollbackCount:thac?.rollbackCount??null},
-     xa:{enabled:xa?.enabled??null,ms:xa?.configCooldownMs??null,rollbackCount:xa?.rollbackCount??null},
+      xa:{enabled:xa?.enabled??null,ms:xa?.configCooldownMs??null,rollbackCount:xa?.rollbackCount??null},
      note:'Read-only snapshot; no server skill outcome proven. Do not infer reason from a still image alone.'};
  }
 __esmLocal4=snapshot;
@@ -156,7 +154,6 @@ __esmLocal4=snapshot;
    
    // combat ownership/animation or forcibly restart a manually stopped mode.
    safe(__captureESMFunction((__esmLocal11=(()=>__getKVPV8()?.recover?.())),""));
-   safe(__captureESMFunction((__esmLocal12=(()=>__getKVPV5()?.recover?.())),""));
    return snapshot();
  }
 __esmLocal10=recover;
