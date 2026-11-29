@@ -22,7 +22,7 @@ KVPV_TU_DONG_GITHUB_EXTENSION/
 ## Key Scripts
 
 - `npm run build` - Run the build script to generate FULL, ESM, MANIFEST, and Android artifacts.
-- No test suite: do not run `npm test`, `node live/verify.cjs`, regression pins, manifest export checks, or any other test/verify command. The `test` script in `package.json` is a no-op stub and must not be relied on.
+- No test suite: do not run `npm test`, `node live/verify.cjs`, regression pins, manifest export checks, or any other test/verify command. There is no `test` script in `package.json`; do not add one.
 - Use read-only source review and `npm run build` as the only validation. Do not open the game/browser or run live mode unless the user explicitly asks.
 
 ## Development Workflow

@@ -4,7 +4,6 @@
   "private": true,
   "scripts": {
     "build": "node build.cjs",
-    "test": "node -e \"console.log('tests removed')\"",
     "dashboard": "node dashboard/server.cjs",
     "source-manager": "node tools/source-manager/server.cjs",
     "scenarios:generate": "node tools/generate-module-scenarios.cjs",
