@@ -80,3 +80,27 @@ Chỉ số đo được: kích thước bundle giảm 1.857 byte/bản; LOC ngu�
 | Benchmark CPU/RAM | Không có môi trường đo; ghi rõ chưa đo. |
 
 Không có thay đổi nào được xác nhận gây breaking change trong phạm vi đã làm. Các file untracked cũ trong `.workbuddy-ai/` (screenshot/script/output) không bị đụng vào.
+
+## 7. Vòng kiểm toán độc lập bổ sung
+
+Audit độc lập trên diff `2d6f60d..HEAD` tìm thấy các điểm sau trên chính thay đổi trước đó:
+
+| Phát hiện | Xử lý | Tương thích |
+|---|---|---|
+| `valid(p)` là pass-through sang `invalidReason`, và ca từ chối gọi `invalidReason` hai lần (`72-desktop-control.mjs:194`) | `receive()` giờ gọi `invalidReason` một lần, dùng `reject` cho cả quyết định và reason. Giữ `valid()` export vì không chứng minh được không có consumer động | Đã kiểm tra: một call site nội bộ, `!` truthiness; token/thứ tự reason giữ nguyên |
+| Comment mô tả `invalidReason` là "Mirror of valid()" sau khi đã đảo chiều | Sửa comment thành mô tả validator duy nhất | Comment-only |
+| Mảng 19 key profile được tạo lại mỗi lần gọi validator | Hoist thành `const PROFILE_KEYS` trong scope module | Cùng danh sách key, cùng thứ tự; `__esmLocal8` vẫn được gán qua `__captureESMFunction` |
+| Sau khi xóa 11 export chết, vẫn còn `let __esmLocalN` + assignment tương ứng (8 file, 11 binding) | Xóa declaration và assignment; giữ nguyên wrapper `__captureESMFunction` để bảo toàn side-effect đặt tên hàm | Các binding không còn trong index fan-out, `manifest.localFunctions` hay internal use; `__captureESMMethod` ở `00-skill-pacing` chỉ trả về method, không side-effect |
+
+Chỉ số sau vòng 2:
+
+| Chỉ số | Trước vòng 2 | Sau vòng 2 |
+|---|---:|---:|
+| LOC ESM | 113.851 | 113.836 |
+| LOC `modules/*.mjs` | 98.262 | 98.247 |
+| `KVPV_V1_FULL.js` | 3.752.578 B | 3.752.104 B |
+| `KVPV_V1_ESM.js` | 3.752.593 B | 3.752.119 B |
+| Android userscript | 3.758.857 B | 3.758.383 B |
+| Build ID | `810f87dc6fe4` | `f62ff6ba1194` |
+
+Xác thực vòng 2: `npm run build` thành công (`f62ff6ba1194`, extension `7d4244f3aacc`), `node build-android.cjs` thành công, 0 binding chết còn lại. Không có module/wrapper/dependency/cache mới. Test vẫn không chạy theo chỉ thị hiện hành.

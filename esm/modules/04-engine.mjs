@@ -863,7 +863,6 @@ let __esmLocal336;
 let __esmLocal337;
 let __esmLocal338;
 let __esmLocal339;
-let __esmLocal3391;
 let __esmLocal340;
 let __esmLocal341;
 let __esmLocal342;
@@ -3278,7 +3277,6 @@ let __esmLocal2776;
 let __esmLocal2777;
 let __esmLocal2778;
 let __esmLocal2779;
-let __esmLocal2780;
 export {__esmLocal0 as local_anonymous_15_1_0};
 export {__esmLocal1 as local_anonymous_39_18_1};
 export {__esmLocal2 as local_tnow_2};
@@ -14126,7 +14124,7 @@ __esmLocal333=lichDay;
   // tuVuotProgressTick; this legacy scheduler owns start() and its own tick state.
   // Mutating in place preserves object identity for modules that captured it.
   window.KVPV_DAILY=Object.assign(window.KVPV_DAILY||{},{quickState:__captureESMFunction((__esmLocal339=(()=>({running:!!timer,job:job?.type||'rảnh',step:job?.step||'-',scene:scene(),common:common(),jobStartedAt:job?.started??null,jobUpdatedAt:job?.at??null}))),"quickState"),
-    delegateThanThu:__captureESMFunction((__esmLocal3391=(()=>{if(job?.type!=='thanthu')return false;finish(true,'Thần Thú chuyển cho bộ điều khiển Vô Hạn → tầng 2');return true;})),"delegateThanThu"),
+    delegateThanThu:__captureESMFunction((()=>{if(job?.type!=='thanthu')return false;finish(true,'Thần Thú chuyển cho bộ điều khiển Vô Hạn → tầng 2');return true;}),"delegateThanThu"),
 
     smelt25Status:__captureESMFunction((__esmLocal340=(()=>{const d=smeltData(),ids=smeltEligible(d,'equip').map(__captureESMFunction((__esmLocal341=(x=>Number(x[2]))),""));const r={enabled:C.smeltEnabled.equip,eligible:ids.length,threshold:25,draining:smeltDrainEquip,currentJob:job?.type||'rảnh',lastAck:smeltAck.equip,backoffUntil:smeltBackoff.equip||0,firstIds:ids.slice(0,25)};console.log('[SMELT25]',r);return r;})),"smelt25Status"),
 
@@ -14659,7 +14657,7 @@ __esmLocal399=ducTask;
   const r=__captureESMFunction((__esmLocal403=(()=>_Ba?._Q9?._$dt?.ins)),"r");
 
   const build=__captureESMFunction((__esmLocal404=(id=>h()?.getBuildData?.(id))),"build");
-  const buildRewardItems=__captureESMFunction((__esmLocal2780=(id=>{
+  const buildRewardItems=__captureESMFunction((id=>{
     const b=build(id),cfg=W._ft?._Jdt?.ins?.getCfgByIdAndLv?.(id,Number(b?.[1])),produced=b?.[8];
     if(!Array.isArray(produced)||!Array.isArray(cfg?.[5]))return[];
     return produced.flatMap(row=>{
@@ -14668,7 +14666,7 @@ __esmLocal399=ducTask;
       if(!Number.isFinite(itemId)||itemId<=0||!Number.isFinite(qty)||qty<=0)return[];
       return[W._ft?._iZ?.getInitPrtItem?.(itemId,qty,0,null)||[itemId,qty]];
     });
-  })),"buildRewardItems");
+  }),"buildRewardItems");
 
   const energy=__captureESMFunction((__esmLocal405=(()=>Number(h()?.typeInfos?.(0)))),"energy");
 

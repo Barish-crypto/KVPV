@@ -32,7 +32,6 @@ let __esmLocal16;
 let __esmLocal17;
 let __esmLocal18;
 let __esmLocal19;
-let __esmLocal20;
 export {__esmLocal0 as local_anonymous_5_1_0};
 export {__esmLocal1 as local_position_1};
 export {__esmLocal2 as local_ring_2};
@@ -113,11 +112,11 @@ __esmLocal2=ring;
  const basicSkillIds=new Set(basicIds);
  const targetPollReasons=new Set(['waiting_native_boss_target','native_cooldown','native_cooldown_unknown','native_out_of_range','waiting_distance_310','waiting_expedition_cast_distance']);
  const valid=__captureESMFunction((__esmLocal3=(()=>actor!==''&&String(W._Ba?._rJ?._O$?.ins?.actorId??'')===actor&&W.__KVPV_UNIVERSAL_HALTED!==true)),"valid");
- const hongHoang=__captureESMFunction((__esmLocal20=(()=>{
+ const hongHoang=__captureESMFunction((()=>{
   const map=Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
   return Number(W._Ba?._$a?.SceneUtil?.curScene)===17||
    Number(W._ft?._po?.ins?.getCfgById?.(map)?.[7])===17;
- })),"hongHoang");
+ }),"hongHoang");
  const far=__captureESMFunction((__esmLocal4=(()=>{
   const x=(__getKVPV5()??__getKVPV8()),scope=x?.status?.();
   if(scope?.inside===true&&scope.kind==='EXPEDITION'){

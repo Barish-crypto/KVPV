@@ -21,7 +21,6 @@ let __esmLocal2;
 let __esmLocal3;
 let __esmLocal4;
 let __esmLocal5;
-let __esmLocal6;
 export {__esmLocal0 as local_anonymous_2_1_0};
 export {__esmLocal1 as local_scope_1};
 export {__esmLocal2 as local_tick_2};
@@ -146,7 +145,6 @@ __esmLocal3=stop;
         try { W._Sa?.notify?.on?.(5827, S, tick); } catch (_) {}
         return status();
     }
-__esmLocal6=start;
 
     // One Vietnamese sentence per gate, so a status paste answers "vì sao chưa
     // dùng được" without decoding English keys. Keep this list in sync with say().

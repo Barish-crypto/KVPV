@@ -38,7 +38,6 @@ let __esmLocal25;
 let __esmLocal26;
 let __esmLocal27;
 let __esmLocal28;
-let __esmLocal29;
 export {__esmLocal0 as local_anonymous_5_1_0};
 export {__esmLocal1 as local_prop_1};
 export {__esmLocal2 as local_id_2};
@@ -87,11 +86,11 @@ const types=__captureESMFunction((__esmLocal3=(()=>W._d?._Yct??{})),"types");
 const me=__captureESMFunction((__esmLocal4=(()=>W._C?._Ba?.instance?.getRole?.(Number(actorId))??null)),"me");
 const component=__captureESMFunction((__esmLocal5=((r,k)=>{const c=types()[k];return c?r?.getComponent?.(c):null;})),"component");
 const scene=__captureESMFunction((__esmLocal6=(()=>String(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]??''))),"scene");
-const hongHoang=__captureESMFunction((__esmLocal29=(()=>{
+const hongHoang=__captureESMFunction((()=>{
  const map=Number(scene());
  return Number(W._Ba?._$a?.SceneUtil?.curScene)===17||
   Number(W._ft?._po?.ins?.getCfgById?.(map)?.[7])===17;
-})),"hongHoang");
+}),"hongHoang");
 const owned=__captureESMFunction((__esmLocal7=(()=>!!actorId&&String(W._Ba?._rJ?._O$?.ins?.actorId??'')===actorId&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
 const pos=__captureESMFunction((__esmLocal8=(r=>{const p=prop(r,'position')??r?.coords??r?.position;const x=Number(p?.x),y=Number(p?.y);return p&&Number.isFinite(x)&&Number.isFinite(y)?{x,y}:null;})),"pos");
 const inTruTien=__captureESMFunction((__esmLocal9=(()=>{const s=__getKVPV4()?.status?.();return s?.inside===true&&s.kind==='TRU_TIEN';})),"inTruTien");

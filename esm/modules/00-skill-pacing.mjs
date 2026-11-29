@@ -35,7 +35,6 @@ let __esmLocal3;
 let __esmLocal4;
 let __esmLocal4b;
 let __esmLocal5;
-let __esmLocal6;
 export {__esmLocal0 as local_anonymous_8_1_0};
 export {__esmLocal1 as local_create_1};
 export {__esmLocal2 as local_context_2};
@@ -851,7 +850,6 @@ if(!qualified){ignored++;return;}accepted++;batch.push(hit===true);
       },
 
       configure(config={}){
-__esmLocal6=__captureESMMethod(this,"configure","init");
 if(config&&typeof config==='object'&&config.maxMs!==undefined){
   const value=Number(config.maxMs);
   if(!Number.isFinite(value)||value<1||value>500)throw Error('Pacing maxMs must be 1..500');

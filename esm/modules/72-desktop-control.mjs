@@ -68,6 +68,7 @@ export function initialize(){
  if(typeof W.KVPV_MATHAN_SUMMON?.status!=='function')W.KVPV_MATHAN_SUMMON={status(){return {enabled:false,running:false,reason:'Engine chưa vào vòng Ma Thần'};},stop(){return this.status();},start(){return this.status();}};
 
  const actor=String(W.__KVPV_OWN_ACTOR_ID||''),schema=W.__KVPV_CONTROL_SCHEMA??{},schemaFiles=Object.keys(schema),retryablePreviousFailure=String(previousStatus?.lastError||'').includes('Module API unavailable after install:');
+ const PROFILE_KEYS=['actor','revision','modules','redDots','distance','animationSpeed','stageAuto','dailyEnabled','roadCombatMode','towerBasicOnly','roadMinCastMs','companionRole','combatProfiles','comboPolicy','selfInvincibility','scopeLock','skillCooldowns','eventDays','outsideVisualSpeed'];
 
  let desired=carry?.actor===actor?carry.desired:null,applied='',timer=null,reason='waiting_desktop',error='',combatApi=null,redDotsApi=null,redDotsRevision='',comboApi=null,comboRevision='',holyTagAppliedKey='',selfInvApi=null,selfInvRevision='',stageRevision='',failedRevision=carry?.actor===actor&&!retryablePreviousFailure?carry.failedRevision:'',reloadRequired=false,startErrors=[],pendingModules=[],rejectedProfile='',profileSource='none';
 
@@ -124,14 +125,14 @@ __esmLocal7=valid;
  function stopEnabledModules(){for(const [file,on]of states){if(!on)continue;const names=Array.isArray(schema[file])?schema[file]:[schema[file]];for(const name of names)W[name]?.stop?.();states.set(file,false);}targets.clear();stoppedApis.clear();}
 
 
- // Mirror of valid() that names the first failing field. `valid()` is all-or-
- // nothing, so a rejected profile used to show only "invalid_desktop_profile"
- // and the dashboard could not tell the user *what* the host sent wrong.
+ // Single profile validator: returns the first failing field, or 'unknown'
+ // when the profile is valid. `valid()` remains as a compatibility boolean
+ // wrapper for exported callers; receive() uses this reason directly.
  function invalidReason(p){
   if(!p)return 'missing';
   if(String(p.actor)!==actor)return 'actor';
   if(!/^[a-f0-9]{32}$/.test(String(p.revision)))return 'revision';
-  const extra=Object.keys(p).filter(__captureESMFunction((__esmLocal8=(k=>['actor','revision','modules','redDots','distance','animationSpeed','stageAuto','dailyEnabled','roadCombatMode','towerBasicOnly','roadMinCastMs','companionRole','combatProfiles','comboPolicy','selfInvincibility','scopeLock','skillCooldowns','eventDays','outsideVisualSpeed'].includes(k))),""));
+  const extra=Object.keys(p).filter(__captureESMFunction((__esmLocal8=(k=>PROFILE_KEYS.includes(k))),""));
   if(extra.length)return 'unknown_key:'+extra.slice(0,4).join('|');
   if(p.distance!==undefined&&!(Number.isFinite(p.distance)&&p.distance>=281&&p.distance<=600))return 'distance';
   if(p.animationSpeed!==undefined&&![1,9,99,99999].includes(p.animationSpeed))return 'animationSpeed';
@@ -191,7 +192,7 @@ __esmLocal7=valid;
    p={...p,modules:{...(mainInfo.row.modules??{})},revision:syncRevision(mainInfo.row.revision,p.revision)};
    profileSource=mainInfo.configured?'own_modules_from_main':'own_modules_from_single_main';
   }
-  if(!p)return false;if(!valid(p)){reason='invalid_desktop_profile';rejectedProfile=invalidReason(p);error='Hồ sơ điều khiển bị từ chối ở trường: '+rejectedProfile;return false;}
+  if(!p)return false;const reject=invalidReason(p);if(reject!=='unknown'){reason='invalid_desktop_profile';rejectedProfile=reject;error='Hồ sơ điều khiển bị từ chối ở trường: '+reject;return false;}
 
   rejectedProfile='';
   if(desired?.revision!==p.revision){desired=JSON.parse(JSON.stringify(p));error='';failedRevision='';installRetryAt.clear();}

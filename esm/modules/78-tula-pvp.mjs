@@ -36,8 +36,6 @@ let __esmLocal22;
 let __esmLocal23;
 let __esmLocal24;
 let __esmLocal25;
-let __esmLocal26;
-let __esmLocal27;
 export {__esmLocal0 as local_anonymous_4_1_0};
 export {__esmLocal1 as local_transformSkill_1};
 export {__esmLocal2 as local_castSkill_2};
@@ -161,7 +159,6 @@ function weakestPlayer(model){
  PICK.lastReason='weak_player_found';PICK.candidateCount=alive.length;
  return alive[0];
 }
-__esmLocal26=weakestPlayer;
 
 function chooseWeakPlayer(r,model){
  const now=Date.now();
@@ -187,7 +184,6 @@ function chooseWeakPlayer(r,model){
  }
  return true;
 }
-__esmLocal27=chooseWeakPlayer;
 
 function approachBoss(r,target,combat){
  const p=prop(r,'position'),q=prop(target,'position'),mover=W._d?._Yct?._zet?

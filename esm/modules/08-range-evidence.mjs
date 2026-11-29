@@ -424,8 +424,6 @@ let __esmLocal389;
 let __esmLocal393;
 let __esmLocal394;
 let __esmLocal395;
-let __esmLocal396;
-let __esmLocal397;
 let __esmLocal398;
 export {__esmLocal33 as local_anonymous_55_1_33};
 export {__esmLocal34 as local_scopedCombat_34};
@@ -828,20 +826,20 @@ export function initialize(){
   // These three Bosses must always be fought from the far ring. The floor is
   // applied to the cast distance itself (not just to the walk target) so
   // atPosition()/castReady() keep agreeing with where the orbit stands.
-  const farRingBoss=__captureESMFunction((__esmLocal396=(()=>FAR_RING_SCOPES.includes(String(__getKVPV4()?.status?.()?.kind??'')))),"farRingBoss");
+  const farRingBoss=__captureESMFunction((()=>FAR_RING_SCOPES.includes(String(__getKVPV4()?.status?.()?.kind??''))),"farRingBoss");
   // Goal from the shared helper: 310 on all three far rings. The melee
   // branches below handle the opt-in, so no scope argument is needed here.
   function farGoalForCurrent(){
     return Number(W.KVPV_FAR_STANDOFF?.goal??FAR_RING_GOAL);
   }
-  const farRingGoal=__captureESMFunction((__esmLocal397=(()=>{
+  const farRingGoal=__captureESMFunction((()=>{
     // 310 is the outer edge of the cast band and now the goal itself, so the
     // clamp must allow CFG.max instead of trimming it to max-2 (which used to
     // cap a 310 request at 308 and broke exact-goal waypoints).
     const lo=CFG.min+4,hi=Math.max(lo,CFG.max);
     if(farStandoffOff())return Math.min(Math.max(FAR_MELEE_GOAL,lo),hi);
     return Math.min(Math.max(farGoalForCurrent(),lo),hi);
-  })),"farRingGoal");
+  }),"farRingGoal");
 
   for(const key of ['goal','min','max','basicOnly']){let base=CFG[key];Object.defineProperty(CFG,key,{enumerable:true,configurable:true,get(){
 __esmLocal37=__captureESMMethod(this,"get","init");
