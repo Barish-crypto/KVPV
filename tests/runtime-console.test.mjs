@@ -539,6 +539,10 @@ test('far-ring target generation keys include the native boss identity', () => {
   assert.ok(modes.includes("target?.property?.get?.('id')??target?.id??''"),
     'tower generation key must include the native boss id');
   assert.match(modes, /\/'\+farWatchdogRecoveries;/);
+  assert.match(modes, /const casts=Math\.max\(farThCastCount,farCastAttempts\)/,
+    'no-cast watchdog must count every main-actor cast lane');
+  assert.doesNotMatch(modes, /KVPV_COMPANION_COMBAT/,
+    'pet/companion combat must never count as a main-actor cast');
   assert.match(modes, /if\(hr\?\.running\)__callKVPV2\('Far-ring target generation change'\)/,
     'HitRun must be released before native selectTar changes the boss');
   const engine = read('esm/modules/04-engine.mjs');

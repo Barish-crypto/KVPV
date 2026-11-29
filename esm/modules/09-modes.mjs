@@ -12,9 +12,11 @@
  *   stop() có latch modeStopping chống đệ quy.
  * Watch: towerAttempt / lastTianQuanKey là generation key theo cặp (id, occ);
  *   lastFarRecoveryKey/At/Blocked chặn recovery lặp; farWatchdog* đếm lần sửa;
- *   farExitSentKey khoá một lần thoát map cho mỗi lần vào/tầng.
+ *   farExitSentKey khoá một lần thoát map cho mỗi lần vào/tầng. no-cast lấy
+ *   max(TH300.fastCasts, TH300.castAttempts) — cả hai chỉ đếm cast của nhân
+ *   vật chính, pet/thần thú/ngự thú không làm watchdog tưởng còn sống.
  * Debug: KVPV_MODE.status() -> actorValid, bossAutoBlocked,
- *   farWatchdog.lastReason, farWatchdog.exits, farWatchdog.lastExitReason.
+ *   farWatchdog.{thCasts,castAttempts,lastReason,exits,lastExitReason}.
  * Trap: stub HitRun ở 07-th300-hitrun-compat KHÔNG có bossId, nên guard stale
  *   boss trong module này vô dụng khi stub đang được cài.
  */
@@ -129,6 +131,12 @@ export function initialize(){
   const FAR_FROZEN_EXIT_MS=20000;
   let lastFarCastCount=0,lastFarCastAt=-Infinity,lastFarWatchdogAt=-Infinity,farWatchdogRecoveries=0,lastFarWatchdogReason='';
   let farEntryRecoveries=0,farExitSentKey='',farExitSentAt=-Infinity,farExitCount=0,lastFarExitReason='';
+  // The main actor can cast through TH300, transform mode or another sender.
+  // TH300.castAttempts is counted on the owned actor's combat component only;
+  // companion/pet/thần thú/ngự thú casts use their own components and cannot
+  // advance it. The 1039 observer is reinitialised periodically, so its
+  // counter is deliberately not used here.
+  let farThCastCount=0,farCastAttempts=0;
   let lastFarRecoveryKey='',lastFarRecoveryAt=0,lastFarRecoveryBlocked=false;
   // TH300.stop() calls back into KVPV_MODE.stop() to release the guarded
   // combat hook. Without this latch the two stop() paths recurse forever.
@@ -656,8 +664,14 @@ __esmLocal10=watchMap;
       resetFarWatchdog('scope_lock');return;
     }
     const st=__getKVPV7()?.status?.(false);
-    const casts=Number(st?.fastCasts??0);
-    if(!Number.isFinite(casts))return;
+    const thCasts=Number(st?.fastCasts??0);
+    const attempts=Number(st?.castAttempts??0);
+    farThCastCount=Number.isFinite(thCasts)?thCasts:0;
+    farCastAttempts=Number.isFinite(attempts)?attempts:0;
+    // fastCasts only counts TH300 sends, castAttempts also covers transform
+    // and other main-actor lanes. Both are bound to the owned combat component;
+    // a pet still hitting the boss cannot hide a frozen main character.
+    const casts=Math.max(farThCastCount,farCastAttempts);
     const now=Date.now();
     // First observation arms the window even when the caster has never cast.
     if(lastFarCastAt<0){lastFarCastCount=casts;lastFarCastAt=now;return;}
@@ -884,7 +898,8 @@ __esmLocal17=cleanState;
         lastReason:lastFarWatchdogReason||null,lastRecovery:S.lastFarRecovery??null,
         exitAfterMs:FAR_FROZEN_EXIT_MS,entryRecoveries:farEntryRecoveries,
         exits:farExitCount,exitSentAt:farExitSentAt<0?null:farExitSentAt,
-        lastExitReason:lastFarExitReason||null},
+        lastExitReason:lastFarExitReason||null,
+        thCasts:farThCastCount,castAttempts:farCastAttempts},
 
       errors:S.errors,lastError:S.lastError,history:S.history.slice(-8),
 

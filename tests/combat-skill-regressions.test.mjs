@@ -1232,10 +1232,21 @@ test('far-ring no-cast watchdog recovers a stopped controller but respects event
 
     initModes();
     const mode = w.KVPV_MODE;
+    let castAttempts = 0;
+    th300.status = () => ({ running: true, fastCasts: 0, castAttempts, timerActive: true, confirmedSkills: [] });
     mode.start('BOSS_TH300_SCAN');
     mode.syncMap();
     mode.syncMap();
     assert.equal(mode.status(false).farWatchdog.recoveries, 0, 'no watchdog on entry');
+
+    // The main actor can cast through transform/another lane without a TH300
+    // fastCast. That must count as alive; pet casts never touch this counter.
+    now += 5000;
+    castAttempts = 7;
+    mode.syncMap();
+    assert.equal(mode.status(false).farWatchdog.recoveries, 0,
+      'a main-actor cast outside TH300 must defer the watchdog');
+    assert.equal(mode.status(false).farWatchdog.castAttempts, 7);
 
     hrState.running = false; hrState.phase = 'OFF';
     eventHold = { key: 'timed_event' };
@@ -1244,7 +1255,7 @@ test('far-ring no-cast watchdog recovers a stopped controller but respects event
     assert.equal(mode.status(false).farWatchdog.recoveries, 0, 'event hold defers the watchdog');
 
     eventHold = null;
-    th300.status = () => ({ running: true, fastCasts: 0, timerActive: false, confirmedSkills: [] });
+    th300.status = () => ({ running: true, fastCasts: 0, castAttempts, timerActive: false, confirmedSkills: [] });
     now += 1000;
     mode.syncMap();
     const report = mode.status(false);
