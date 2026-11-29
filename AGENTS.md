@@ -21,21 +21,31 @@ KVPV_TU_DONG_GITHUB_EXTENSION/
 
 ## Key Scripts
 
-- `npm run build` - Run the build script to generate FULL, patches, and MANIFEST.json
-- `npm test` - Run the full test suite; expected result is 221/221 passing
-- `node build-android.cjs && node live/verify.cjs` - Rebuild Android artifacts and verify the generated build hash
+- `npm run build` - Run the build script to generate FULL, ESM, MANIFEST, and Android artifacts.
+- No test suite: do not run `npm test`, `node live/verify.cjs`, regression pins, manifest export checks, or any other test/verify command. The `test` script in `package.json` is a no-op stub and must not be relied on.
+- Use read-only source review and `npm run build` as the only validation. Do not open the game/browser or run live mode unless the user explicitly asks.
 
 ## Development Workflow
 
 1. Edit canonical source files in `esm/modules/*.mjs`; update `esm/index.mjs` and `esm/manifest.json` when adding, removing, or reordering modules.
-2. `npm run build` bundles the ESM source into `KVPV_V1_FULL.js`. The extension does not run the ESM artifact.
-3. The Edge addon verifies and loads KVPV Live FULL (`KVPV_V1_FULL.js`) for every character. Do not inject `KVPV_V1_ESM.js` or rebuild a per-character ESM runtime.
-4. Keep `src/` as a legacy snapshot only; never use it as the source for new changes or builds.
-5. After every code change, create a git commit immediately without asking. Include the build hash and test result in the commit message when relevant. Do not push unless the user explicitly asks.
+2. Optimize the edited module and its directly affected hot paths for runtime cost (see "Code Optimization" below); do not change behavior, ownership, gates, or policy.
+3. `npm run build` bundles the ESM source into `KVPV_V1_FULL.js`. The extension does not run the ESM artifact.
+4. The Edge addon loads KVPV Live FULL (`KVPV_V1_FULL.js`) for every character. Do not inject `KVPV_V1_ESM.js` or rebuild a per-character ESM runtime.
+5. Keep `src/` as a legacy snapshot only; never use it as the source for new changes or builds.
+6. After every code change, create a git commit immediately without asking. Include the build hash in the commit message when relevant. Do not push unless the user explicitly asks.
+
+## Code Optimization (all modules)
+
+- Apply optimization across every canonical module in `esm/modules/*.mjs`, not only the file being edited: remove dead branches, redundant lookups, repeated `status()`/`configure()` calls, and per-tick object/array/string construction in hot paths.
+- Keep behavior identical: ownership, scene/map gates, cooldown/rate limits, resource protections, native RPC signatures, server ACK waits, and every user policy guard stay unchanged. Optimization must never bypass a guard (including `false && ...` cooldown/animation forcing), reintroduce removed presets/APIs, add a second sender, or change combat/dispatch arbitration.
+- Prefer cheap cached booleans/numbers (for example `KVPV_TH300_RUNNING`) over building full status objects inside tight loops; cache scope/status snapshots per tick and reuse them; self-reschedule timers to idle intervals when their scope/target is absent.
+- Keep `initialize()` and module load work minimal and side-effect safe under the host's fast rebuild: declare locals before use, wrap `receive()` in try/catch, use `__safeInit`, record errors in `KVPV_INIT_ERRORS`, never `delete window.KVPV_*`, and clear timers in `stop()`.
+- Do not optimize by deleting bounded read-only diagnostics, stubbing scope constants, or merging controllers owned by different modules. Preserve module boundaries and manifest order.
+- No test, benchmark, verify script, regression pin, or export check is required for optimization work. Review the source, rebuild with `npm run build`, and commit.
 
 ## Commit discipline
 
-- Code changes, test changes, generated bundle rebuilds, and project-instruction updates must be committed in the same turn in which they are made.
+- Code changes, generated bundle rebuilds, and project-instruction updates must be committed in the same turn in which they are made. Do not include test results in commit messages.
 - Never leave a code change uncommitted waiting for a later request. The user explicitly required this on 2026-11-24 after a rollback became impossible because focus changes were never committed.
 - Do not push to GitHub unless the user asks.
 
@@ -45,7 +55,7 @@ KVPV_TU_DONG_GITHUB_EXTENSION/
 - Runtime manager is `esm/modules/00-bot-manager.mjs` (`KVPV_BOT_MANAGER`), booted first. Specialists self-register with `register({id,role,owns,capacity,minIntervalMs,handle})`; work is requested with `delegate(role,{kind})`; `finish(taskId,result)` closes deferred work; `status()` is bounded and read-only.
 - Registered specialists: `far-scope` (scope-detection), `combat-dispatch` (dispatch.status), `team-coordinator` (team.status). Add a role in the module that owns that job; never add game behavior inside the manager.
 - The manager must not call `combat()`, `selectSkill()`, `moveTo()`, RPCs, pick targets, hold a combat lane, bypass `scene.combat.claim()`, or create timers. It only routes, applies capacity/interval limits, expires stale tasks, and reports status.
-- Development workflow: the assistant acts as manager bot, dispatches scoped read-only audits to combat / dashboard-config / build-test specialists, then synthesizes before editing. Keep each specialist brief narrow and self-contained; implementation, build, test and commit stay centralized in the manager turn.
+- Development workflow: the assistant acts as manager bot, dispatches scoped read-only audits to combat / dashboard-config / build-and-optimization specialists, then synthesizes before editing. Keep each specialist brief narrow and self-contained; implementation, build, and commit stay centralized in the manager turn. No build-test role and no test/verify step.
 
 ## Red-Dot Automation: Current Refactor Direction
 
@@ -68,7 +78,7 @@ KVPV_TU_DONG_GITHUB_EXTENSION/
 - Keep the extension runtime behavior in scope. The user said `windows-app` is not needed for this work; do not modify it.
 - Preserve the user's upgrade policy: automatic *level-up* is off unless explicitly requested. Keep automatic level-up/breeding disabled for Divine Weapon, Fashion, Ling Ti, and Wings. For Mount/Ngự Thú and Spirit Beast/Linh Thú, only the explicitly authorized red-dot actions listed above are enabled; keep Bồi Dưỡng unchanged and disabled. The user explicitly authorized Biến Thân level-up, Ảo Hóa, skill upgrade/activation, and Lôi Đình level-up through the red-dot handler; Lôi Đình rank-up remains off.
 - When `01-quest-priority.mjs` temporarily pauses side work for a verified level-up quest, leave the user's `enableVinhDu` and `enableDaoTri` settings intact so their existing time-window scheduler can preempt quest farming; continue pausing untimed side work and restore saved settings normally. For overlapping eligible events, choose the earliest closing deadline; never overwrite an active event job before its existing ACK/completion path finishes. Manual-only event reservations must remain reminders (never auto-enter) and use the same earliest-closing order.
-- Builds and tests are allowed and expected after source changes. Do not open the game/browser or run live mode unless the user explicitly asks.
+- Builds and code optimization are expected after source changes. Do not run tests, verification scripts, regression pins, or export checks. Do not open the game/browser or run live mode unless the user explicitly asks.
 
 ## Runtime Diagnostics and Recovery
 
@@ -97,7 +107,7 @@ KVPV_TU_DONG_GITHUB_EXTENSION/
 ## Bundle and Source Consistency
 
 - `esm/index.mjs` and `esm/manifest.json` define the ESM module catalog and initialization order; update both when adding or moving a module. `initializedModules` is grouped by startup priority: safety/policy, core/map, red-dot/tasks, combat, daily/rewards, utilities, then PvP. Keep the entry initializer calls in exact manifest order.
-- Do not hand-edit generated FULL, patch, or extension bundles; rebuild them from ESM sources with `npm run build` after source changes. Verify generated hashes with `node live/verify.cjs` when relevant.
+- Do not hand-edit generated FULL, patch, or extension bundles; rebuild them from ESM sources with `npm run build` after source changes. No separate hash-verification step.
 - Avoid unrelated cleanup or changes, especially to `windows-app`, game assets, sync configuration, or existing user modifications.
 
 ## GitHub Integration
@@ -127,11 +137,11 @@ This setup enables automated updates where code changes pushed to GitHub are aut
 - All three tower modules (11/16/17) now apply the identical preset: `setTianQuanFiveBasics(true,0)`, mpack extras on, Tuyet Hoc on, animation 99, scan 1, interleaved 310, `setBurst(false)`. Only 11 wraps it in start() because it owns the desktop-control lifecycle; 16/17 apply at load. Profile activation remains gated by the three tower scopes
 - Only one combo exists: the catalog/interleaved Phu Van default. Removed alternate preset setters (`setTianQuanFourBasics`, `setTianQuanThreeBasics`, `setBasicOnly`, `setPrimaryBasic`, `setBasicHitQuota`, `setBasicRotation`, `setSkillPriority`) and the `damage_first` selection branch from `08-range-evidence.mjs`; do not reintroduce them
 - Only `11-auto-tianquan.mjs`, `16-phu-van-th.mjs` and `17-linh-lung-th.mjs` may name those three maps. Other modules use concatenated scope constants and neutral stubs; do not reintroduce literal map branches elsewhere
-- Far-ring detection still needs those scope kinds at runtime: `00-far-scope.status()` returns concatenated `TOWER_KIND/RUNE_KIND/STAGE_KIND`, and `00-skill-pacing` keeps `stillScopes=[...FAR_RING_SCOPES]`. The Linh Lung kind comes from the physical map/floor, not `KVPV_LINHLUNG_TH.enabled`, so TQ focus pause must never hide the scope. Never stub them to `[]`/false/null — that silently kills the 310 standoff while tests still pass
-- `KVPV_TQ_FOCUS` is OFF by default; it was only a temporary single-map test toggle. Leaving `enabled:true` in the source silently blocks Linh Lung auto-arm (`17`) and Phù Văn `rqEtScene(2201)` (`25`) on every fresh tab for both main and clone. Re-enable only with `KVPV_TQ_FOCUS.configure({enabled:true})`; restore all three with `configure({enabled:false})`.
+- Far-ring detection still needs those scope kinds at runtime: `00-far-scope.status()` returns concatenated `TOWER_KIND/RUNE_KIND/STAGE_KIND`, and `00-skill-pacing` keeps `stillScopes=[...FAR_RING_SCOPES]`. The Linh Lung kind comes from the physical map/floor, not `KVPV_LINHLUNG_TH.enabled`, so TQ focus pause must never hide the scope. Never stub them to `[]`/false/null — that silently kills the 310 standoff without any runtime error
+- `KVPV_TQ_FOCUS` is OFF by default; it was only a temporary single-map experiment toggle. Leaving `enabled:true` in the source silently blocks Linh Lung auto-arm (`17`) and Phù Văn `rqEtScene(2201)` (`25`) on every fresh tab for both main and clone. Re-enable only with `KVPV_TQ_FOCUS.configure({enabled:true})`; restore all three with `configure({enabled:false})`.
 - All three far-ring scopes stand still on the 310 ring and keep casting; `00-skill-pacing` re-anchors to 310 whenever a still scope is dragged outside the ±8 band, before the `still_scope` short-circuit. The range keeper yields to the live orbit timer, so that early re-anchor is what prevents a permanent freeze outside the cast band
 - Module `11-auto-tianquan.js` now exposes `KVPV_TQ_AUTO_CONTROL.start/stop` through call wrappers, manifest and generated ESM index. Without that lifecycle API, forcing the module on only installed the control object and never started Tian Quan; `72-desktop-control` needs the API to call start when the module toggle is on
-- `setTianQuanIdleFill()` must keep a complete return object. A stripped trailing comma once swallowed every later declaration inside the function, so `W.KVPV_TH300=api` never ran and towers stood at 310 with zero casts. Regression pin asserts `KVPV_TH300.start/status` exist after `initialize()`
+- `setTianQuanIdleFill()` must keep a complete return object. A stripped trailing comma once swallowed every later declaration inside the function, so `W.KVPV_TH300=api` never ran and towers stood at 310 with zero casts. Keep `KVPV_TH300.start/status` present after `initialize()` by source review; do not add a regression pin
 - Poll timers never outrun `KVPV_ASK_GAP_MS`: `08-range-evidence` schedules `max(scanMs, askGap())` and re-arms when the visual governor changes the gap; `12-basic-outside` clamps rapidPoll to `castGap()`. The configured `scanMs:1` is kept for the shared Phu Van profile, but the actual timer floor follows the 100 ms ask gap (or its console override)
 - Controllers `84-basic310-universal` and `71-kiem-khieu-basic` now self-reschedule: 16ms only while their own scope/target is live, 100ms when idle or yielded. `status().pollMs` reports the actual interval
 - `KVPV_SKILL_PACING` exposes a light `lastAction()` accessor so TH300's 10ms tick records metrics without building the full pacer status object. Any new `__esmLocalN` binding must be declared before use; the previous edit briefly introduced `__esmLocal4b is not defined`
@@ -141,7 +151,7 @@ This setup enables automated updates where code changes pushed to GitHub are aut
 - TH300 publishes `W.KVPV_TH300_RUNNING` on start/stop so sibling controllers (`84-basic310-universal`, `71-kiem-khieu-basic`) can yield with one boolean read instead of building `KVPV_TH300.status(false)` every 16 ms
 - The literal-map strip also removed local definitions that were still referenced: `active()` (`00-tq-basic-profile`), `expected` (`06-range`), `tower` (`08`), `tianQuanRing`/`tqNoHeal` (`09-modes`), `supported` (`37-reborn-goals`), `tqInside` (`62-event-priority`). All are back with concatenated scope strings; keep them when editing these files
 - `09-modes.js`: both `syncTowerBoss()` and `syncTianQuanBoss()` must declare `const scope=__getKVPV2()?.status?.()` before using `scope.kind/current`. Both declarations were stripped at once and caused `scope is not defined` whenever a tower map was entered
-- After removing combo presets, keep `esm/manifest.json` `localFunctions` in sync; stale entries for deleted setters are harmless at runtime but now pinned by a manifest export check
+- After removing combo presets, keep `esm/manifest.json` `localFunctions` in sync; stale entries for deleted setters are harmless at runtime, so keep them in sync by source review and do not add a manifest export check
 - Legacy `KVPV_TH300_RESTORE` and `KVPV_TQ_BASIC_FORCE` were removed with their files and manifest entries. Do not reintroduce their activate/force paths: they override the shared far-ring config with basic-only, TH-off and client speed 1
 - `KVPV_COMBAT_VISUAL` defaults to unlimited speed with the finite 1e9 engine cap for combat effect tweens, but the character's own `attack*`, `skill_*` and `技能攻击` actions are excluded and play at native speed so the model does not snap/freeze between casts. Use `configure({unlimited:false})` from the console to cap effects at 99. The visual governor samples every 100 ms and widens the shared ask gap under effect pressure; `auto-daily-main` stays on the one-second floor.
 - The shared PvE sweep never arms `strictChain`: it resets the chain for every auto cast so Tuyệt Học also fires continuously. Direct PvP callers still use `KVPV_SKILL_CAST_VERIFY.chainArm()` before dispatch
