@@ -111,7 +111,7 @@ const S={timer:null,cachedAt:0,hold:null,lastHoldKey:'',paused:same?(carry.pause
 // wait plus 15 s/30 s backoff and a 3-attempt cap could burn two minutes and then
 // give up while the window was still open. Now the ACK is short, retries are
 // sub-second, the backoff is capped, and the only real stop is the window end.
-const ENTRY={maxAttempts:120,retryMs:800,retryMaxMs:5000,ackTimeoutMs:4000,dedupeMs:0};
+const ENTRY={maxAttempts:120,retryMs:800,retryMaxMs:5000,ackTimeoutMs:4000};
 // Event windows follow the server clock when it is available, so a PC clock that
 // is a minute off cannot make entry late (or early and rejected).
 function serverMs(){

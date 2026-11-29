@@ -40,7 +40,7 @@ export function initialize(){
  const W=window,prev=__getKVPV2();
  prev?.stop?.();
  const actor=String(W.__KVPV_OWN_ACTOR_ID||'');
- const S={active:true,timer:null,applications:0};
+ const S={timer:null,applications:0};
  const owned=__captureESMFunction((__esmLocal1=(()=>!!actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
  function disable(obj,keys){
    if(!obj||typeof obj!=='object')return;

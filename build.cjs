@@ -170,10 +170,11 @@ for(const file of [
 hash.update(rustWasm);
 const buildId=hash.digest('hex').slice(0,12);
 const modules=esmManifest.modules.map(({name,apis=[]})=>({file:name,apis}));
-const embeddedModules=moduleCatalog(root).baseline;
+const catalog=moduleCatalog(root);
+const embeddedModules=catalog.baseline;
 const metadata=JSON.stringify({id:buildId,sourceBuild:buildId,release:'1.0.0',recovery:'35-100-observed-ring',rustCore:{abi:1,sha256:rustCoreHash},modules,embeddedModules});
 const controlSchemaText=JSON.stringify(fullControlSchema);
-const runtimeCode=compileModuleRuntime(root,null).code;
+const runtimeCode=compileModuleRuntime(root,null,catalog).code;
 
 const prepareUpdate=`
 const W=window;

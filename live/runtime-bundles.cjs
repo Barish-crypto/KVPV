@@ -30,10 +30,10 @@ function moduleCatalog(root) {
   return { esmDir, schema, moduleNames, baseline, bootstrap, selectableOrder };
 }
 
-function normalizeModuleSet(root, requested) {
+function normalizeModuleSet(root, requested, catalog = moduleCatalog(root)) {
   if (!Array.isArray(requested) || requested.length > 128 ||
       requested.some(name => typeof name !== 'string')) throw new Error('Invalid runtime module selection.');
-  const { schema, selectableOrder } = moduleCatalog(root);
+  const { schema, selectableOrder } = catalog;
   const selected = new Set(requested);
   if ([...selected].some(name => !Object.hasOwn(schema, name))) throw new Error('Runtime selection contains a non-controllable module.');
   return selectableOrder.filter(name => selected.has(name));
@@ -69,12 +69,12 @@ function compactRuntime(code) {
   return out.join('\n');
 }
 
-function compileModuleRuntime(root, requested = []) {
-  const { esmDir, baseline, bootstrap, selectableOrder } = moduleCatalog(root);
+function compileModuleRuntime(root, requested = [], catalog = moduleCatalog(root)) {
+  const { esmDir, baseline, bootstrap, selectableOrder } = catalog;
   const defaultFullProfile = requested === null;
   const selectedModules = defaultFullProfile
     ? selectableOrder
-    : normalizeModuleSet(root, requested);
+    : normalizeModuleSet(root, requested, catalog);
   const included = [...baseline, ...selectableOrder];
   const names = new Map(included.map((file, index) => [file, `__initialize${index}`]));
   const imports = included.map(file =>
@@ -127,14 +127,15 @@ function replaceRuntime(baseFull, code) {
 }
 
 function profileRuntime(root, base, requested) {
-  normalizeModuleSet(root, requested);
-  const { selectableOrder } = moduleCatalog(root);
+  const catalog = moduleCatalog(root);
+  normalizeModuleSet(root, requested, catalog);
+  const { selectableOrder } = catalog;
   const moduleSet = JSON.stringify(selectableOrder);
   const cacheKey = `${base.build}:${moduleSet}`;
   const cached = bundleCache.get(cacheKey);
   if (cached) return cached;
 
-  const built = compileModuleRuntime(root, requested);
+  const built = compileModuleRuntime(root, requested, catalog);
   const full = replaceRuntime(base.full, built.code);
   const build = crypto.createHash('sha256')
     .update(cacheKey)

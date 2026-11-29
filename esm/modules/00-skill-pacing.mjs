@@ -330,7 +330,7 @@ const NO_ENTRY_ARC_SCOPES=Object.freeze(['LINH'+'_LUNG','PHU'+'_VAN']);
 function farArcEntryEnabled(kind=maFarScope()){return !farStandoffOff()&&farArcOnEntry.enabled&&!NO_ENTRY_ARC_SCOPES.includes(kind);}
 function smartScanEnabled(kind=maFarScope()){return !farStandoffOff()&&smart.enabled&&!NO_ENTRY_ARC_SCOPES.includes(kind);}
 const spots={map:new Map(),key:'',bucketKey:'',sectorCount:SPOT_SECTORS,sector:-1,best:-1,target:-1,mode:'scan',holding:false,
-  heldSince:0,bestSince:0,exploreUntil:0,lastCastSector:-1,lastCastAt:0};
+  bestSince:0,exploreUntil:0,lastCastSector:-1,lastCastAt:0};
 function maSpotBucket(key,count=SPOT_SECTORS){
   const bucketKey=key+'@'+count;
   spots.bucketKey=bucketKey;spots.sectorCount=count;

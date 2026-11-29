@@ -202,3 +202,92 @@ Sau khi bổ sung stub tối thiểu `window.addEventListener/removeEventListene
 - Regression duy nhất phát hiện được trong vòng QA đã sửa và rebuild.
 - API compatibility note vẫn giữ nguyên: `getKVPV_THAC_AN_CD0` đã bị xóa cùng module chết; không có consumer nội bộ nào còn import, nhưng đây là thay đổi public ESM surface cần nhớ.
 - Không có test suite tự động theo yêu cầu hiện hành của người dùng; bằng chứng dùng build + static integrity + bounded VM smoke.
+
+## 10. Final Complexity Reduction Pass
+
+Điểm xuất phát: commit `094fed9`, build `5a79c117daa3`. Mục tiêu là giảm **nguyên nhân tạo phức tạp**, không chỉ rút vài dòng. Không module, abstraction hay framework mới nào được tạo.
+
+### 10.1 Những nguyên nhân đã loại bỏ
+
+| Nguyên nhân | Trước | Sau | Bằng chứng |
+|---|---|---|---|
+| Catalog runtime được dựng lại nhiều lần cho cùng một dữ liệu |build path: `build.cjs` gọi `moduleCatalog()` ở hai chỗ (trực tiếp + qua `compileModuleRuntime()`); profile path: 3 lần (`normalizeModuleSet` + `profileRuntime` + `compileModuleRuntime`) | build path: 1 lần, `catalog` được truyền sang `compileModuleRuntime`; profile path: 1 lần, truyền sang cả `normalizeModuleSet` và `compileModuleRuntime` | `build.cjs:173-177`, `live/runtime-bundles.cjs:33,72,129-138`; optional default vẫn giữ nguyên chữ ký gọi cũ |
+| `S.active` trong `00-material-reserve.mjs` là state không có read/write | 1 state field được quản lý | 0; `status()` và API vẫn trả literal `active:true` | Không có `S.active` hay `...S`; VM smoke: `KVPV_MATERIAL_RESERVE.status().active === true` |
+| `ENTRY.dedupeMs` trong `62-event-priority.mjs` không có consumer | 1 config field vô dụng | 0 | Không có `ENTRY.dedupeMs`, `ENTRY[...]`, `...ENTRY` |
+| `heldSince` trong `00-skill-pacing.mjs` là state cũ, `heldMs` được tính từ `bestSince` | 1 state path chết | 0 | `maSpotsStatus()` tại `:738` chỉ dùng `bestSince`; generated diff chỉ thay đúng field này |
+
+Chi tiết thay đổi build-time (không đổi runtime output):
+
+```js
+// trước — profileRuntime dựng catalog 3 lần
+normalizeModuleSet(root, requested);          // moduleCatalog(root) #1
+const { selectableOrder } = moduleCatalog(root); // #2
+const built = compileModuleRuntime(root, requested); // #3
+
+// sau — một catalog, truyền qua luồng hiện có
+const catalog = moduleCatalog(root);
+normalizeModuleSet(root, requested, catalog);
+const built = compileModuleRuntime(root, requested, catalog);
+```
+
+### 10.1.1 Các ý lớn hơn bị từ chối
+
+| Ý | Lý do từ chối |
+|---|---|
+| Gom 7.335 import named-export trong `esm/index.mjs` | File là public ESM catalog, được build hash; không có consumer runtime trong repo. Gom cần generator/abstraction mới và đổi public surface — tăng thay vì giảm tổng phức tạp. |
+| Thống nhất validator `live/desktop-controls.cjs` và `72-desktop-control.mjs` | Hai bên đã khác nhau về scope/mode/distance whitelist; thống nhất phải chọn authority và đổi rejection contract. Không có bằng chứng an toàn. |
+| Gộp `claim()`/`forceClaim()` trong `02-scene.mjs` | Cần helper/abstraction mới và chạm arbitration dùng bởi 14 module; thêm call layer. |
+| Gom 6 guard red-dot byte-identical | Chỉ 6 dòng; helper mới tăng số thành phần và tầng gọi. |
+| Bỏ re-validation cuối trước cast trong `09-combat-engine.mjs` | Guard chống đổi scope/target giữa claim và cast; đã được giữ có chủ đích ở commit `6278a02`. |
+| Xóa `04-engine.js` / `09-boss-unified.js` khỏi schema | Vẫn selectable/runtime-critical. |
+
+### 10.2 Chứng minh kiến trúc sau đơn giản hơn
+
+| Chỉ số kiến trúc | Trước | Sau | Ý nghĩa |
+|---|---:|---:|---|
+| Module/component ESM | 127 | 127 | Không thêm thành phần nào |
+| Dependency edges nội bộ | 35 | 35 | Không thêm dependency; các tham số `catalog` đi trong luồng đã có |
+| Circular dependencies | 0 | 0 | Không tạo chu trình mới |
+| Module/wrapper/manager/factory/adapter/framework mới | 0 | 0 | Đúng Strict Minimal Code Policy |
+| Cache/state entries mới | 0 | 0 | Không đổi phức tạp bằng cách dời state sang cache |
+| State fields chết bị xóa | 0 | 3 | `S.active`, `ENTRY.dedupeMs`, `heldSince` |
+| `moduleCatalog()` constructions / build | 2 | 1 | Cùng manifest/schema chỉ đọc và parse một lần |
+| `moduleCatalog()` constructions / profileRuntime | 3 | 1 | Giảm 2 bước xử lý cùng dữ liệu cho mỗi request |
+| ESM LOC | 114.024 | 114.024 | Không phình code; giảm bằng bỏ state/dependency, không bằng style rewrite |
+| Runtime section lines | 41.311 | 41.310 | Bớt 1 dòng sinh ra |
+| `KVPV_V1_FULL.js` | 3.752.457 B | 3.752.410 B | −47 B |
+| `KVPV_V1_ESM.js` | 3.752.472 B | 3.752.425 B | −47 B |
+
+LOC tổng không đổi vì các field bị xóa nằm trên dòng đã có mã khác; tiêu chí giảm ở đây là **số state và số lần xử lý cùng dữ liệu**, không phải số dòng.
+
+Bằng chứng mạnh nhất: diff của phần runtime giữa `HEAD` và bản sau build chỉ có đúng 3 hunk, đều là field bị xóa:
+
+```text
+- mode: "scan", holding: false, heldSince: 0, bestSince: 0, exploreUntil: 0,
++ mode: "scan", holding: false, bestSince: 0, exploreUntil: 0, lastCastSector: -1,
+- const S = { active: true, timer: null, applications: 0 };
++ const S = { timer: null, applications: 0 };
+- const ENTRY = { ..., ackTimeoutMs: 4e3, dedupeMs: 0 };
++ const ENTRY = { ..., ackTimeoutMs: 4e3 };
+```
+
+Refactor `moduleCatalog()` không tạo ra **bất kỳ** dòng runtime diff nào; nó chỉ bỏ công việc lặp lại ở build-time.
+
+### 10.3 Validation
+
+| Kiểm tra | Kết quả |
+|---|---|
+| `node --check build.cjs live/runtime-bundles.cjs esm/*.mjs esm/modules/*.mjs` | `SYNTAX_OK` |
+| `npm run build` | `Built V1 e0e097e86b8b`, 127 ESM modules, syntax OK; extension `554f70e2e9db` |
+| `node build-android.cjs` | `Built Android userscript + import ZIP e0e097e86b8b` |
+| Hash | `KVPV_V1_FULL.js` MATCH `MANIFEST.sha256`; `KVPV_V1_ESM.js` MATCH `MANIFEST.extension.sha256` |
+| Catalog | `modules 127, files 127, imports 127, init 125, schema 98, orderOk true, schemaOk true` |
+| Cycle check | `{ "files": 127, "edges": 35, "cycles": 0 }` |
+| VM smoke | `thrown: null`, `rejectedProfile: ""`, `profileSource: "own"`, 98 runtime modules, `initErrors: []` |
+| API snapshot | `KVPV_MATERIAL_RESERVE.status().active` vẫn là `true` dù `S.active` đã bỏ |
+
+Giới hạn trung thực: VM vẫn dừng ở `ReferenceError: _C is not defined` trong `04-engine.js` do thiếu game-global trong stub; đây không phải lỗi do pass này. Không có test suite tự động theo yêu cầu hiện hành, nên bằng chứng là build + static integrity + bounded VM smoke, không phải in-game FPS/CPU.
+
+### 10.4 Rollback
+
+Rollback point: `094fed9`. Toàn bộ pass nằm trong một commit duy nhất; `git revert <commit-của-pass-này>` khôi phục cả source lẫn artifact mà không cần thao tác tay. Không có file untracked nào được đưa vào commit.
