@@ -8,6 +8,18 @@
  * chờ wave mới, hoặc cooldown 3 giờ của Thần Thú vô hạn). Khi đang đánh hoặc
  * ở map thường không can thiệp vào lệnh đổi map.
  */
+/* ===== READ THIS FIRST (contributor notes) =====
+ * Owns: trọng tài lease cảnh, 3 lane combat (player/companion/movement) và
+ *   stage ownership. Chỉ bọc rqEtScene để GIỮ map khi việc đã xong và đang chờ
+ *   wave/cooldown; không đuổi một trận đang đánh.
+ * Never: không RPC riêng, không timer riêng. Module không có lane thì không
+ *   selectSkill, không combat, không đổi tốc độ di chuyển.
+ * Watch: state.lease có ttl; sceneEntry.holds là Map các hold có nguồn;
+ *   combatDispatcher.lanes và stageOwnership.holders là hai bảng quyền riêng.
+ * Debug: KVPV.core.scene.status() -> owner, canCombat, canDaily, canStage;
+ *   KVPV_SCENE_ENTRY_GUARD.status() -> locked, reason, holds.
+ * Trap: claim() hết hạn rất nhanh; quên withdraw() là lane bị nghẽn.
+ */
 import {getKVPV_CONFIRM_POPUPS as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_DAILY_TRIAL as __getKVPV2,getKVPV_EIGHT_FLOOR as __getKVPV3,getKVPV_FAR_SCOPE as __getKVPV4,getKVPV_HITRUN1 as __getKVPV5,getKVPV_MODE as __getKVPV6,getKVPV_TQ_SCOPE as __getKVPV7} from '../api.mjs';
 function __captureESMFunction(fn,name){
   if(fn.name!==name)Object.defineProperty(fn,"name",{value:name,configurable:true});

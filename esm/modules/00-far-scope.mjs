@@ -2,6 +2,16 @@
  * Nhận biết nhân vật đang đứng ở phạm vi nào.
  * File này không tự rqEtScene và không chiếm lease cảnh.
  */
+/* ===== READ THIS FIRST (contributor notes) =====
+ * Owns: biết nhân vật đang ở scope nào (THIEN_QUAN / LINH_LUNG / PHU_VAN /
+ *   TRU_TIEN / expedition) và target hiện tại có đủ điều kiện đánh hay không.
+ * Never: không rqEtScene, không chiếm scene lease, không tạo timer. Không phải
+ *   authority về tầm đánh: native target, cooldown và range vẫn quyết cuối.
+ * Watch: tqAcceptedTarget là latch (id, occ) của boss TQ được chấp nhận;
+ *   TQ_FOCUS chỉ tạm dừng 2 tháp; stage có thể mất target giữa hai boss.
+ * Debug: KVPV_FAR_SCOPE.status() -> inside, kind, current, floor, stageBossMatches.
+ * Start here: eligible(), rồi status() trong phần initialize.
+ */
 import {getKVPV_FAR_SCOPE as __getKVPV0,getKVPV_LINHLUNG922 as __getKVPV1,getKVPV_LINHLUNG_TH as __getKVPV2,getKVPV_RUNE_BOSS as __getKVPV3,getKVPV_TQ_SCOPE as __getKVPV4} from '../api.mjs';
 export function pvpCoordinateDistance(a,b){
   if(!a||!b)return null;

@@ -3,6 +3,18 @@
  * Nhịp dựa trên các phát đánh trúng đã quan sát xong, không dựa trên số lần gửi.
  * Người chơi PvE dùng sàn hỏi chung `KVPV_ASK_GAP_MS`, mặc định 50 ms — nhanh hơn bản 100 ms nhưng vẫn chậm hơn bản 8 ms từng gây disconnect. Có thể đổi trong console (`window.KVPV_ASK_GAP_MS=2000` để chậm hơn, hoặc `=8` để về bản nhanh cũ). File nhịp này không bỏ qua hồi của Linh Thú, Phúc Oa, Phi Phong, Ngự Thú.
  */
+/* ===== READ THIS FIRST (contributor notes) =====
+ * Owns: nhịp hỏi skill dựa trên hit ĐÃ QUAN SÁT, cửa sổ Tuyệt Học và moveTo
+ *   orbit/spot có giới hạn cho far-ring.
+ * Never: không đếm số lần gửi thành bằng chứng hit; không sửa cooldown/range/
+ *   target; nhịp của mình không được chậm hơn native cooldown. File này CÓ 1
+ *   timer riêng (khác với hầu hết module policy ở đầu manifest).
+ * Watch: KVPV_ASK_GAP_MS mặc định 50; steps/ceiling; bộ đếm th; orbit và
+ *   spots.map; centerTapUntil/ringRecoveryUntil là cửa sổ ngắn, tự hết hạn.
+ * Debug: KVPV_SKILL_PACING.create().status() -> paceMs, askGapMs, pendingSamples;
+ *   KVPV_MOVE_ATTACK.status() -> diagnosis, reason, ringRecovery, centerTap.
+ * Trap: beginRingRecovery() tự kết thúc centerTap — đừng bật cả hai cùng lúc.
+ */
 import {getKVPV_SKILL_PACING as __getKVPV0} from '../api.mjs';
 export function call_KVPV_SKILL_PACING_create(...args){const target=globalThis["KVPV_SKILL_PACING"];const fn=globalThis["KVPV_SKILL_PACING"]?.["create"];if(typeof fn!=='function')throw Error("KVPV_SKILL_PACING.create is not available");return Reflect.apply(fn,target,args);}
 function __captureESMFunction(fn,name){

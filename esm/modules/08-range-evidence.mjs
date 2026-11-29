@@ -13,6 +13,20 @@
  * Trong burst, luật "12 thường + 5 giây" được thay bằng `burstThGapMs` (mặc định 1500 ms), KHÔNG phải bỏ hẳn:
  * bản cũ bỏ hẳn nên mỗi trận bắn ~8 tuyệt học/giây và client giật. Hạ `burstThGapMs` nếu máy còn theo kịp.
  */
+/* ===== READ THIS FIRST (contributor notes) =====
+ * Owns: bộ TH300 — sweep/cast skill, giữ vòng 306/307, centre-tap sau khi boss
+ *   chết và centre-probe khi native client chưa phát hiện boss.
+ * Never: không RPC, không sửa cooldown native. Probe chỉ chiếm lane movement;
+ *   nó KHÔNG select target, KHÔNG cast, KHÔNG đổi cooldown. Cast đi qua claim
+ *   '08-range-evidence' trên lane player.
+ * Watch: ST.lastReason là lý do early-return gần nhất; ST.centreTap giữ
+ *   phase/key/doneKey/probe/probeAttempts; ST.lastBossPos là điểm neo centre.
+ * Probe budget: CENTRE_PROBE_MAX=1 CHO MỖI WAVE, key không dùng id/occ boss.
+ *   Post-boss tap để lại đúng 1 probe sau cooldown 6s cho boss kế tiếp.
+ * Debug: KVPV_TH300.status(false) -> lastReason, castBlock, fastCasts,
+ *   centreTap, positioning, lastBossPos.
+ * Read order: tick() -> eligible() -> fastCast() -> centreTapTick().
+ */
 import {getKVPV_ACCOUNT_POLICY as __getKVPV0,getKVPV_BASIC10 as __getKVPV1,getKVPV_COMBAT_METRICS as __getKVPV2,getKVPV_DESKTOP_CONTROL as __getKVPV3,getKVPV_FAR_SCOPE as __getKVPV4,getKVPV_HITRUN1 as __getKVPV5,getKVPV_MODE as __getKVPV6,getKVPV_RANGE281 as __getKVPV7,getKVPV_SKILL_PACING as __getKVPV9,getKVPV_TH300 as __getKVPV10,getKVPV_TQ112 as __getKVPV11,getKVPV_TQ113 as __getKVPV12,getKVPV_TQ_BASIC_PROFILE as __getKVPV15,getKVPV_TQ_POSITION_ONLY as __getKVPV16,getKVPV_TQ_SCOPE as __getKVPV17,getKVPV_TQ_SINGLE_STRONGEST_TH as __getKVPV18,getKVPV_TRANSFORM10 as __getKVPV19,getKVPV_V1 as __getKVPV20} from '../api.mjs';
 import {call_KVPV_TRANSFORM10_status as __callKVPV0} from "./13-transform-skills.mjs";
 import {call_KVPV_FAR_SCOPE_eligible as __callKVPV1} from "./00-far-scope.mjs";

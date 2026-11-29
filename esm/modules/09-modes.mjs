@@ -3,6 +3,18 @@
  * Vào map xa thì start bộ đánh. Ra map thì trả về mặc định và syncMap.
  * Thiếu HitRun, actor chết, thiếu RANGE281 hoặc TH300 thì ghi START-BLOCKED và trả status lỗi, không ném ra ngoài làm gãy cả bundle.
  */
+/* ===== READ THIS FIRST (contributor notes) =====
+ * Owns: một chủ duy nhất bật/tắt mode đánh (BOSS, BOSS_TH, BOSS_TH300, SCAN),
+ *   làm handoff boss ở vòng xa và chạy watchdog khi không có cast.
+ * Never: không RPC, không cho hai combat owner chạy cùng lúc. Reselect chỉ dùng
+ *   native selectTar(1,-1); stop() có latch modeStopping chống đệ quy.
+ * Watch: towerAttempt / lastTianQuanKey là generation key theo cặp (id, occ);
+ *   lastFarRecoveryKey/At/Blocked chặn recovery lặp; farWatchdog* đếm lần sửa.
+ * Debug: KVPV_MODE.status() -> actorValid, bossAutoBlocked,
+ *   farWatchdog.lastReason, farWatchdog.lastRecoveryAt.
+ * Trap: stub HitRun ở 07-th300-hitrun-compat KHÔNG có bossId, nên guard stale
+ *   boss trong module này vô dụng khi stub đang được cài.
+ */
 import {getKVPV_BASIC10 as __getKVPV0,getKVPV_EXPERIMENTAL_BOOST as __getKVPV1,getKVPV_FAR_SCOPE as __getKVPV2,getKVPV_HITRUN1 as __getKVPV3,getKVPV_HITRUN_AUTO as __getKVPV4,getKVPV_MODE as __getKVPV5,getKVPV_RANGE281 as __getKVPV6,getKVPV_TH300 as __getKVPV7,getKVPV_TH_FAR as __getKVPV8,getKVPV_TQ_POSITION_ONLY as __getKVPV9,getKVPV_TQ_SCOPE as __getKVPV10,getKVPV_TRUTIEN_PVP as __getKVPV11,getKVPV_V1 as __getKVPV12} from '../api.mjs';
 import {call_KVPV_FAR_SCOPE_eligible as __callKVPV0} from "./00-far-scope.mjs";
 import {call_KVPV_FAR_SCOPE_eligible as __callKVPV1} from "./00-far-scope.mjs";

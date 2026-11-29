@@ -5,6 +5,18 @@
  * nút Nhận vẫn hoạt động bình thường nếu người chơi bấm tay.
  * Không gọi API nhận thưởng, không gửi lệnh map, không tiêu KNB.
  */
+/* ===== READ THIS FIRST (contributor notes) =====
+ * Owns: giữ bộ đếm "Nhận(10)" của _Ba._j6._yeh ở mức 10 bằng cách vá _meh,
+ *   CHỈ khi nhân vật đang đứng trong Thiên Quan.
+ * Never: không gọi API nhận thưởng, không gửi lệnh map, không tiêu KNB, không
+ *   vá khi manual/halted/sai map.
+ * Watch: patch={proto,key,original,descriptor,held}; release() chỉ khôi phục nếu
+ *   held function vẫn là bản đang cài; reasonCode giải thích lý do không vá.
+ * Debug: KVPV_FREE_TQ_REWARDS.status() -> patched, scope/inside, holds, ticks,
+ *   lastError.
+ * Trap: đây là patch prototype native. Phải restore khi rời map hoặc stop(),
+ *   nếu không nút Nhận tay của người chơi sẽ hỏng.
+ */
 const API_NAME = 'KVPV_FREE_TQ_REWARDS';
 const HOLD_LABEL = 'Nhận(10)';
 const POLL_MS = 1000;

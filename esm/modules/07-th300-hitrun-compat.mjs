@@ -4,6 +4,16 @@
  * Chưa có thì gắn stub start/stop/status và rearm, để mode không chết khi engine chưa nạp.
  * Stub không tự đánh. Engine trong 04-engine.js mới là HitRun thật.
  */
+/* ===== READ THIS FIRST (contributor notes) =====
+ * Owns: facade HitRun no-op khi engine thật chưa nạp, để 09-modes không crash.
+ * Never: không tự đánh, không RPC, không timer. initialize() trả về ngay nếu
+ *   KVPV_HITRUN1 và KVPV_HITRUN_AUTO đã tồn tại.
+ * Watch: state={enabled,running,phase:'FIGHT',reason}. phase luôn FIGHT nên mọi
+ *   gate đọc phase sẽ thấy "đang đánh" dù stub không gửi skill nào.
+ * Debug: KVPV_HITRUN1.status(false) -> running, reason, compatibility:true;
+ *   KVPV_HITRUN_AUTO.status() -> enabled, timerActive.
+ * Trap: stub KHÔNG có bossId. Đừng dựa vào guard stale boss khi bản này cài.
+ */
 import { getKVPV_HITRUN1 as getLegacyHitrun1, getKVPV_HITRUN_AUTO as getLegacyHitrunAuto } from '../api.mjs';
 
 /*

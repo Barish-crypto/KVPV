@@ -11,6 +11,18 @@
  * Phi Phong không có nhịp hỏi riêng. Không có người gửi skill người chơi thứ hai ở đây.
  * Trước selectSkill phải đọc trạng thái selector của đúng companion, đặt target, qua tầm và hồi gốc. selectSkill một lần. Kết quả khác bản xem trước thì không cast. Đúng thì combat() của cùng companion ngay trong lần gọi đồng bộ đó.
  */
+/* ===== READ THIS FIRST (contributor notes) =====
+ * Owns: companion cast (Linh Thú 2, Phúc Oa 9, Ngự Thú 7, mansion 12) theo
+ *   cooldown/animation gốc, có đường approach riêng bằng native moveTo.
+ * Never: không move player hoặc thú cưỡi, không teleport/đổi speed/RPC/cooldown;
+ *   không giao companion cho cờ scanMates; không cast khi preview bị lệch.
+ * Watch: S={enabled,timer,dispatching,reason,lastError}; rate là budget 3 lane;
+ *   stackRecovery / S.stackBlocked sửa native stack khi bị lỗi.
+ * Debug: KVPV_COMPANION_COMBAT.status() -> enabled, reason, lastError,
+ *   nativeStackGuard, attempts, castRate.
+ * Trap: KVPV_SKILL_PACKAGE.applyToScope() là gói skill chung DUY NHẤT — đừng
+ *   tạo bản thay thế ở module khác.
+ */
 import {getKVPV_COMPANION_COMBAT as __getKVPV0,getKVPV_DESKTOP_CONTROL as __getKVPV1,getKVPV_FAR_SCOPE as __getKVPV2,getKVPV_ROAD_CADENCE as __getKVPV3,getKVPV_V1 as __getKVPV4} from '../api.mjs';
 export function call_KVPV_COMPANION_COMBAT_sync(...args){const target=globalThis["KVPV_COMPANION_COMBAT"];const fn=globalThis["KVPV_COMPANION_COMBAT"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_COMPANION_COMBAT.sync is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_COMPANION_COMBAT_status(...args){const target=globalThis["KVPV_COMPANION_COMBAT"];const fn=globalThis["KVPV_COMPANION_COMBAT"]?.["status"];if(typeof fn!=='function')throw Error("KVPV_COMPANION_COMBAT.status is not available");return Reflect.apply(fn,target,args);}

@@ -5,6 +5,17 @@
  * Map tinh thể 2992 scene 35 và đoạn kết tháp cận chiến không bị chặn cả loạt. TH300 SCAN khi bắt đầu vẫn được phép stop keeper. Vị trí trong tháp lúc scan thuộc TH300.
  * Không gọi claim(). Không giả tầm skill.
  */
+/* ===== READ THIS FIRST (contributor notes) =====
+ * Owns: hook mover.moveTo để giữ player ở vòng 310 (map thường) hoặc 306/307
+ *   (far-ring), nhường đường cho ring recovery, orbit và event.
+ * Never: không gọi claim(), không giả tầm skill, không override input tay hay
+ *   moveTo của ring recovery.
+ * Watch: C={distance:310,tolerance:2,pollMs:250,minMoveMs:800}; S.ownMovePending;
+ *   ringRecoveryPasses/ringRecoveryHolds/blockedApproaches.
+ * Debug: KVPV_RANGE_KEEP310.status() -> reason, goal, distance, ownMovePending,
+ *   ringRecoveryPasses, moveGuard.
+ * Trap: waypoint radial trong ringRecovery chỉ được pass khi |dWay-goal|<=0.001.
+ */
 import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_ENTRY_POLICY as __getKVPV1,getKVPV_EVENT_PRIORITY as __getKVPV2,getKVPV_FAR_SCOPE as __getKVPV3,getKVPV_HITRUN1 as __getKVPV4,getKVPV_RANGE_KEEP310 as __getKVPV5,getKVPV_V1 as __getKVPV6} from '../api.mjs';
 export function call_KVPV_RANGE_KEEP310_tick(...args){const target=globalThis["KVPV_RANGE_KEEP310"];const fn=globalThis["KVPV_RANGE_KEEP310"]?.["tick"];if(typeof fn!=='function')throw Error("KVPV_RANGE_KEEP310.tick is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_RANGE_KEEP310_start(...args){const target=globalThis["KVPV_RANGE_KEEP310"];const fn=globalThis["KVPV_RANGE_KEEP310"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_RANGE_KEEP310.start is not available");return Reflect.apply(fn,target,args);}
