@@ -1,7 +1,8 @@
 /* ===== KVPV SRC =====
- * Mỗi lượt boss chỉ có 30 giây. Vào lại tầng đã qua bằng rqEtScene(2201, finishLv).
+ * Mỗi lượt boss chỉ có 30 giây. Vào một lần bằng rqEtScene(2201, finishLv).
  * Hết 30 giây, hoặc bảng kết quả chuẩn bị gọi tầng kế, thì ra map bằng rqEtScene(0). Không gửi ToCh.
- * Ra map xong 5 giây thì vào lại đúng finishLv. Chưa có tầng đã qua thì đứng ngoài.
+ * Server trả 133082 "Không thể vào bảo đồ nhiều lần" cho lần TzzV sau khi đã ra map. Không có lệnh client khác để vào lại, nên không gửi tiếp.
+ * Chưa có tầng đã qua thì đứng ngoài.
  * Sự kiện lớn đang opening thì nhường: thoát và nhả lease, không mở tầng mới trong lúc hold.
  * Không tiêu KNB.
  */
@@ -67,7 +68,8 @@ export function initialize(){
 
   const S={enabled:same?carry.enabled:true,timer:null,lease:false,stageAuto:null,focusPaused:false,
 
-    pending:same?carry.pending:null,attempted:same?carry.attempted:null,nextAttempt:0,leaveAt:0,roundAt:0,reason:'waiting',lastError:'',requests:same?carry.requests:0};
+    pending:same?carry.pending:null,attempted:same?carry.attempted:null,nextAttempt:0,leaveAt:0,roundAt:0,
+    repeatBlocked:same?carry.repeatBlocked===true:false,reason:'waiting',lastError:'',requests:same?carry.requests:0};
   const ROUND_MS=30000;
   function focusOff(){return W.KVPV_TQ_FOCUS?.blocks?.('PHU'+'_VAN')===true;}
   function pauseForFocus(){
@@ -147,8 +149,24 @@ __esmLocal7=reserve;
     return false;
   }
 
+  // ReqEnterSceneReply shows this code. The client has no second enter command.
+  function watchEnterReply(){
+    const rpc=W._Ba?._sst?._Cht?.inst;
+    if(!rpc||typeof rpc._U4t!=='function'||rpc._U4t.__kvpvRuneReply===true)return;
+    const nativeReply=rpc._U4t;
+    function guarded(packet){
+      if(Number(packet?.[0])===133082){
+        S.repeatBlocked=true;S.pending=null;S.reason='server_blocks_repeat_entry';release();
+      }
+      return nativeReply.apply(this,arguments);
+    }
+    guarded.__kvpvRuneReply=true;
+    rpc._U4t=guarded;
+  }
+
   function tick(){if(__getKVPV2()?.manual===true)return;try{
     guardNativeNext();
+    watchEnterReply();
     if(pauseForFocus())return;
     if(!S.enabled)return;
 
@@ -194,8 +212,8 @@ __esmLocal7=reserve;
       if(!clearedAlready&&common()&&finished>=S.pending.floor){S.pending=null;release();S.reason='floor_confirmed';}
 
       else if(clearedAlready&&common()&&S.pending.entered){
-        S.pending=null;S.attempted=null;S.nextAttempt=Date.now()+5000;release();
-        S.reason='replay_floor_left';return;
+        S.pending=null;S.repeatBlocked=true;release();
+        S.reason='server_blocks_repeat_entry';return;
       }
 
       else if(common()&&S.pending.entered){S.pending=null;release();S.reason='floor_not_passed';return;}
@@ -218,6 +236,8 @@ __esmLocal7=reserve;
     if(__getKVPV6()?.blocks?.('rune_boss')){release();S.reason='priority_quest';return;}
 
     if(W._Ba?._rJ?._O$?.ins?.isDead===true){S.reason='waiting_revive';return;}
+
+    if(S.repeatBlocked){release();S.reason='server_blocks_repeat_entry';return;}
 
     if(replay<1){release();S.reason='no_cleared_floor';return;}
 
@@ -264,11 +284,11 @@ return S.enabled;},start,stop,sync:tick,
 
     status:__captureESMFunction((__esmLocal12=(()=>({enabled:S.enabled,focusPaused:S.focusPaused,focusOff:focusOff(),actor,reason:S.reason,pending:S.pending?{...S.pending}:null,
 
-      floor:Number(model()?.currLv),finished:Number(model()?.finishLv),replayFloor:Number(model()?.finishLv),roundMs:ROUND_MS,requests:S.requests,lastError:S.lastError,
+      floor:Number(model()?.currLv),finished:Number(model()?.finishLv),replayFloor:Number(model()?.finishLv),roundMs:ROUND_MS,repeatBlocked:S.repeatBlocked===true,requests:S.requests,lastError:S.lastError,
 
       goalDistance:302,recoveryEnabled:true,finishBossHpPct:2,allowKNB:false}))),"status"),
 
-    _handoff:__captureESMFunction((__esmLocal13=(()=>({actor,enabled:S.enabled,pending:S.pending?{...S.pending}:null,attempted:S.attempted,requests:S.requests}))),"_handoff")});
+    _handoff:__captureESMFunction((__esmLocal13=(()=>({actor,enabled:S.enabled,pending:S.pending?{...S.pending}:null,attempted:S.attempted,repeatBlocked:S.repeatBlocked===true,requests:S.requests}))),"_handoff")});
 
   const hooks=Array.isArray(W.__KVPV_TQ_FOCUS_ON_HOOKS)?W.__KVPV_TQ_FOCUS_ON_HOOKS:(W.__KVPV_TQ_FOCUS_ON_HOOKS=[]);
   hooks.push(()=>{if(!focusOff()&&S.focusPaused){S.focusPaused=false;start();}});
