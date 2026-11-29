@@ -678,13 +678,21 @@ __esmLocal10=watchMap;
     }
     if(castReason==='combat_dispatch_wait'){
       const dispatcher=W.KVPV?.core?.scene?.combat;
-      const rows=Array.isArray(dispatcher?.status?.()?.lanes?.player?.candidates)
-        ? dispatcher.status().lanes.player.candidates:[];
-      for(const row of rows){
-        if(String(row?.sender??'')==='08-range-evidence'||typeof dispatcher?.withdraw!=='function')continue;
-        try{dispatcher.withdraw(row.sender,'player');actions.push('lane_clear:'+row.sender);}catch(_){ }
+      const dispatch=dispatcher?.status?.();
+      const rows=Array.isArray(dispatch?.lanes?.player?.candidates)?dispatch.lanes.player.candidates:[];
+      const owner=String(dispatch?.lanes?.player?.owner??'');
+      const ownerRow=rows.find(row=>String(row?.sender??'')===owner);
+      // A live owner at this priority or above already outranks the emergency
+      // claim. Clearing it here stripped priority-100 PVP senders for one tick.
+      const liveHigherOwner=owner&&owner!=='08-range-evidence'&&ownerRow&&
+        Number(ownerRow.priority)>=80&&Number(ownerRow.expiresInMs)>0;
+      if(!liveHigherOwner){
+        for(const row of rows){
+          if(String(row?.sender??'')==='08-range-evidence'||typeof dispatcher?.withdraw!=='function')continue;
+          try{dispatcher.withdraw(row.sender,'player');actions.push('lane_clear:'+row.sender);}catch(_){ }
+        }
+        try{dispatcher?.forceClaim?.('08-range-evidence',80,'player');actions.push('lane_claim');}catch(_){ }
       }
-      try{dispatcher?.forceClaim?.('08-range-evidence',80,'player');actions.push('lane_claim');}catch(_){ }
     }
     if(!targetOk){
       // Use the boss identity and the recovery counter: one failed native
