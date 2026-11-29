@@ -12,7 +12,8 @@
  *   gate đọc phase sẽ thấy "đang đánh" dù stub không gửi skill nào.
  * Debug: KVPV_HITRUN1.status(false) -> running, reason, compatibility:true;
  *   KVPV_HITRUN_AUTO.status() -> enabled, timerActive.
- * Trap: stub KHÔNG có bossId. Đừng dựa vào guard stale boss khi bản này cài.
+ * Trap: stub KHÔNG có bossId. Guard stale boss ở 09-modes chỉ có tác dụng sau
+ *   khi 04-engine thay stub bằng HitRun thật (profile mặc định).
  */
 import { getKVPV_HITRUN1 as getLegacyHitrun1, getKVPV_HITRUN_AUTO as getLegacyHitrunAuto } from '../api.mjs';
 

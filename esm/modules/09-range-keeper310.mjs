@@ -81,12 +81,11 @@ function holdDistance(scope,target,currentDistance){
  // by the first real cast, after which this function returns to the normal goal.
  const tagged=Number(W.KVPV_COMBO_POLICY?.holyProcTagGoal?.(currentDistance));
  if(Number.isFinite(tagged)&&tagged>0)return tagged;
- // Temporary melee/dodge trial: the three far-ring bosses are approached to
- // the native cast band instead of the fixed standing ring.
- if(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(scope?.kind)&&W.__KVPV_FAR_STANDOFF_OFF===true)return 240;
- // All three far-ring towers stand at the outer 310 edge of the cast band,
- // the same distance ordinary maps keep.
- if(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(scope?.kind))return Number(W.KVPV_FAR_STANDOFF?.goalFor?.(scope?.kind)??310);
+ // Far-ring goal has one source (00-far-scope): 310, or 240 in the melee
+ // trial. Resolve it directly; the toggle is only needed as a standalone
+ // fallback when this keeper runs without the shared API.
+ if(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(scope?.kind))
+  return Number(W.KVPV_FAR_STANDOFF?.goalFor?.()??(W.__KVPV_FAR_STANDOFF_OFF===true?240:310));
  if(scope?.kind!=='EXPEDITION')return C.distance;
  const distance=Number(__getKVPV3()?.expeditionCastDistance?.(target));
  return Number.isFinite(distance)&&distance>0?distance:null;

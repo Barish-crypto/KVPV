@@ -118,7 +118,7 @@ test('runtime wires cast hook, impact stream, band geometry, lease handoff and o
   assert.match(src, /KVPV_BOSS_DODGE\?\.tick\?\.\(c,t\)/, 'cast hook is refreshed on each combat tick');
   assert.match(src, /KVPV_MOVE_ATTACK\?\.owner\?\.\(false\)/, 'dodge releases the range lease');
   assert.match(src, /KVPV_MOVE_ATTACK\?\.owner\?\.\(true,bdScope\(\)\.goal\)/, 'dodge restores the live goal');
-  assert.match(src, /KVPV_FAR_STANDOFF\?\.goalFor\?\.\(kind\)/, 'bdScope resolves the scope-aware goal (TQ 306 / 307 others)');
+  assert.match(src, /KVPV_FAR_STANDOFF\?\.goalFor\?\.\(\)/, 'bdScope resolves the single 310 far-ring goal');
   assert.match(src, /_begin:bdBegin,_finish:bdFinish/);
   assert.match(src, /stop\(\)\{BDCFG\.enabled=false;BDS\.enabled=false/);
   assert.match(src, /farOk=farScope\?\.inside===true&&\['THIEN_QUAN','LINH_LUNG','PHU_VAN'\]/,

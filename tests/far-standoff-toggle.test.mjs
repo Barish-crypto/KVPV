@@ -264,6 +264,8 @@ test('every far-ring controller reads the temporary toggle', () => {
   for (const file of files) {
     assert.match(read('esm/modules/' + file), /__KVPV_FAR_STANDOFF_OFF/, file + ' must honor the toggle');
   }
-  assert.match(read('esm/modules/09-range-keeper310.mjs'), /includes\(scope\?\.kind\)&&W\.__KVPV_FAR_STANDOFF_OFF===true\)return 240/);
+  const keeper = read('esm/modules/09-range-keeper310.mjs');
+  assert.match(keeper, /W\.KVPV_FAR_STANDOFF\?\.goalFor\?\.\(\)/);
+  assert.match(keeper, /W\.__KVPV_FAR_STANDOFF_OFF===true\?240:310/);
   assert.match(read('esm/modules/08-range-evidence.mjs'), /const FAR_MELEE_GOAL=240,FAR_MELEE_MIN=220,FAR_MELEE_MAX=260/);
 });

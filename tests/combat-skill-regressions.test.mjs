@@ -941,7 +941,7 @@ test('tower native moveTo never chases inward while ring recovery is armed', () 
 
     const source = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)),
       '../esm/modules/09-modes.mjs'), 'utf8');
-    assert.match(source, /W\.KVPV_FAR_STANDOFF\?\.goalFor\?\.\(scope\?\.kind\)/);
+    assert.match(source, /W\.KVPV_FAR_STANDOFF\?\.goalFor\?\.\(\)/);
     assert.match(source, /dWay<dNow-0\.5&&\(onBand\|\|Math\.abs\(dWay-goal\)>1\)/);
     assert.match(source, /function start\(modeName,verbose=false\)/);
     assert.match(source, /th300Target&&!tqNoHeal\(\)&&!\(z\.boss\?\.running===true&&z\.boss\?\.phase==='FIGHT'\)/);

@@ -17,8 +17,8 @@
  *   vật chính, pet/thần thú/ngự thú không làm watchdog tưởng còn sống.
  * Debug: KVPV_MODE.status() -> actorValid, bossAutoBlocked,
  *   farWatchdog.{thCasts,castAttempts,lastReason,exits,lastExitReason}.
- * Trap: stub HitRun ở 07-th300-hitrun-compat KHÔNG có bossId, nên guard stale
- *   boss trong module này vô dụng khi stub đang được cài.
+ * Trap: stub HitRun ở 07-th300-hitrun-compat KHÔNG có bossId. Guard stale boss
+ *   chỉ có tác dụng sau khi 04-engine thay stub bằng HitRun thật (profile mặc định).
  */
 import {getKVPV_BASIC10 as __getKVPV0,getKVPV_EXPERIMENTAL_BOOST as __getKVPV1,getKVPV_FAR_SCOPE as __getKVPV2,getKVPV_HITRUN1 as __getKVPV3,getKVPV_HITRUN_AUTO as __getKVPV4,getKVPV_MODE as __getKVPV5,getKVPV_RANGE281 as __getKVPV6,getKVPV_TH300 as __getKVPV7,getKVPV_TH_FAR as __getKVPV8,getKVPV_TQ_POSITION_ONLY as __getKVPV9,getKVPV_TQ_SCOPE as __getKVPV10,getKVPV_TRUTIEN_PVP as __getKVPV11,getKVPV_V1 as __getKVPV12} from '../api.mjs';
 import {call_KVPV_FAR_SCOPE_eligible as __callKVPV0} from "./00-far-scope.mjs";
@@ -129,6 +129,9 @@ export function initialize(){
   // instead of parking at 310 forever. The bound starts from the first
   // observation and only fires after the normal recovery path had two turns.
   const FAR_FROZEN_EXIT_MS=20000;
+  W.KVPV_FAR_FROZEN_EXIT_MS ??= FAR_FROZEN_EXIT_MS;
+  const farFrozenExitMs=()=>{const n=Number(W.KVPV_FAR_FROZEN_EXIT_MS);
+    return Number.isFinite(n)&&n>=FAR_NO_CAST_WATCHDOG_MS?n:FAR_FROZEN_EXIT_MS;};
   let lastFarCastCount=0,lastFarCastAt=-Infinity,lastFarWatchdogAt=-Infinity,farWatchdogRecoveries=0,lastFarWatchdogReason='';
   let farEntryRecoveries=0,farExitSentKey='',farExitSentAt=-Infinity,farExitCount=0,lastFarExitReason='';
   // The main actor can cast through TH300, transform mode or another sender.
@@ -137,11 +140,8 @@ export function initialize(){
   // advance it. The 1039 observer is reinitialised periodically, so its
   // counter is deliberately not used here.
   let farThCastCount=0,farCastAttempts=0;
-  // Legacy aliases. A hot rebuild during the counter rename could leave a
-  // cached bundle/status reader on the old names; keep them defined and
-  // mirrored to the same main-actor value so they can never throw. They are
-  // never used by any watchdog decision.
-  let farRotationCastCount=0,farRotationAttached=false;
+  // Legacy status keys stay on the public status object, but they now map
+  // straight to the main-actor counters below; no mirrored locals to drift.
   let lastFarRecoveryKey='',lastFarRecoveryAt=0,lastFarRecoveryBlocked=false;
   // TH300.stop() calls back into KVPV_MODE.stop() to release the guarded
   // combat hook. Without this latch the two stop() paths recurse forever.
@@ -203,9 +203,7 @@ __esmLocal4=releaseEntryMove;
       if(farStandStill&&scopedMode&&valid()&&scope?.inside&&a&&b&&
          Array.isArray(hp)&&Number(hp[1])>0&&Number(hp[0])>0&&
          __getKVPV2()?.eligible?.(target)&&Number.isFinite(x)&&Number.isFinite(y)){
-        const goal=Number(W.KVPV_FAR_STANDOFF?.goalFor?.(scope?.kind)??
-          __getKVPV2()?.goalFor?.(scope?.kind)??
-          310);
+        const goal=Number(W.KVPV_FAR_STANDOFF?.goalFor?.()??310);
         const dNow=Math.hypot(a.x-b.x,a.y-b.y),dWay=Math.hypot(x-b.x,y-b.y);
         const onBand=Math.abs(dNow-goal)<=5;
         // TH300 radial recovery targets 310 on all three far rings. The legacy
@@ -622,7 +620,7 @@ __esmLocal10=watchMap;
   // instead of depending on the exact stall reason seen by the watchdog.
   function rearmFarSkillPackage(scope,actions){
     if(!scope||!FAR_RING_KINDS.includes(String(scope.kind??'')))return false;
-    const goal=Number(__getKVPV2()?.goalFor?.(scope.kind)??310);
+    const goal=Number(W.KVPV_FAR_STANDOFF?.goalFor?.()??310);
     try{
       const applied=W.KVPV_SKILL_PACKAGE?.applyToScope?.(String(scope.kind),goal);
       if(applied?.applied===false)throw Error('skill package: '+applied.reason);
@@ -639,8 +637,7 @@ __esmLocal10=watchMap;
   function maybeExitFrozenFarMap(scope,st,now,actions){
     const key=String(scope.kind)+'/'+String(scope.current??'')+'/'+String(scope.floor??'');
     if(farExitSentKey===key)return;
-    const override=Number(W.KVPV_FAR_FROZEN_EXIT_MS);
-    const limit=Number.isFinite(override)&&override>=FAR_NO_CAST_WATCHDOG_MS?override:FAR_FROZEN_EXIT_MS;
+    const limit=farFrozenExitMs();
     if(now-lastFarCastAt<limit||farEntryRecoveries<2)return;
     if(S.mode===MODE.OFF||!scopedMode)return;
     if(st?.centreTap?.active===true)return;
@@ -673,7 +670,6 @@ __esmLocal10=watchMap;
     const attempts=Number(st?.castAttempts??0);
     farThCastCount=Number.isFinite(thCasts)?thCasts:0;
     farCastAttempts=Number.isFinite(attempts)?attempts:0;
-    farRotationCastCount=farCastAttempts;farRotationAttached=true;
     // fastCasts only counts TH300 sends, castAttempts also covers transform
     // and other main-actor lanes. Both are bound to the owned combat component;
     // a pet still hitting the boss cannot hide a frozen main character.
@@ -902,11 +898,11 @@ __esmLocal17=cleanState;
         sinceCastMs:lastFarCastAt<0?null:Date.now()-lastFarCastAt,
         lastRecoveryAt:lastFarWatchdogAt<0?null:lastFarWatchdogAt,
         lastReason:lastFarWatchdogReason||null,lastRecovery:S.lastFarRecovery??null,
-        exitAfterMs:FAR_FROZEN_EXIT_MS,entryRecoveries:farEntryRecoveries,
+        exitAfterMs:farFrozenExitMs(),entryRecoveries:farEntryRecoveries,
         exits:farExitCount,exitSentAt:farExitSentAt<0?null:farExitSentAt,
         lastExitReason:lastFarExitReason||null,
         thCasts:farThCastCount,castAttempts:farCastAttempts,
-        rotationCasts:farRotationCastCount,rotationAttached:farRotationAttached},
+        rotationCasts:farCastAttempts,rotationAttached:lastFarCastAt>=0},
 
       errors:S.errors,lastError:S.lastError,history:S.history.slice(-8),
 

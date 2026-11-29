@@ -352,7 +352,9 @@ test('far-ring bosses are never approached closer than the standoff', () => {
   assert.match(source, /Math\.min\(Math\.max\(farGoalForCurrent\(\),lo\),hi\)/);
   assert.match(source, /const FAR_RING_GOAL=310,FAR_RING_MIN=300,FAR_RING_MAX=310/);
   assert.match(read('esm/modules/00-skill-pacing.mjs'), /const FAR_RING_GOAL=310;\s*const FAR_RING_MIN=300;\s*const FAR_RING_MAX=310/);
-  assert.match(read('esm/modules/09-range-keeper310.mjs'), /'THIEN'\+'_QUAN','LINH'\+'_LUNG','PHU'\+'_VAN'\]\.includes\(scope\?\.kind\)\)return Number\(W\.KVPV_FAR_STANDOFF\?\.goalFor/);
+  const keeper = read('esm/modules/09-range-keeper310.mjs');
+  assert.match(keeper, /'THIEN'\+'_QUAN','LINH'\+'_LUNG','PHU'\+'_VAN'\]\.includes\(scope\?\.kind\)/);
+  assert.match(keeper, /return Number\(W\.KVPV_FAR_STANDOFF\?\.goalFor\?\.\(\)/);
 });
 
 test('all three far-ring maps back off to 310', () => {

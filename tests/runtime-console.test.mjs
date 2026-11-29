@@ -583,14 +583,27 @@ test('far-ring target generation keys include the native boss identity', () => {
   assert.match(engine, /stop\('Target generation changed; waiting for handoff'\)/);
 });
 
-test('legacy rotation counter names stay defined after the main-actor rename', () => {
+test('legacy rotation status keys map directly to main-actor counters', () => {
   const modes = read('esm/modules/09-modes.mjs');
-  assert.match(modes, /let farRotationCastCount=0,farRotationAttached=false;/);
-  assert.match(modes, /farRotationCastCount=farCastAttempts;farRotationAttached=true;/);
-  assert.match(modes, /rotationCasts:farRotationCastCount,rotationAttached:farRotationAttached/);
+  assert.doesNotMatch(modes, /farRotationCastCount|farRotationAttached/,
+    'mirrored alias locals must not drift from the main-actor counters');
+  assert.match(modes, /rotationCasts:farCastAttempts,rotationAttached:lastFarCastAt>=0/);
   for (const bundle of ['KVPV_V1_FULL.js', 'KVPV_V1_ESM.js']) {
-    assert.match(read(bundle), /farRotationCastCount/, bundle + ' must carry the legacy alias');
+    const src = read(bundle);
+    assert.match(src, /rotationCasts\s*:\s*farCastAttempts/, bundle + ' must carry the legacy key');
+    assert.doesNotMatch(src, /farRotationCastCount/, bundle + ' must not carry the old local');
   }
+});
+
+test('far-ring goal has one resolver with no dead scope alias', () => {
+  for (const file of ['09-modes.mjs', '50-companion-combat.mjs', '09-range-keeper310.mjs', '04-engine.mjs']) {
+    const src = read('esm/modules/' + file);
+    assert.doesNotMatch(src, /KVPV_FAR_SCOPE\?\.goalFor|__getKVPV2\(\)\?\.goalFor/,
+      file + ' must not fall back to the undefined scope goal');
+  }
+  const scope = read('esm/modules/00-far-scope.mjs');
+  assert.match(scope, /function goalFor\(\)/);
+  assert.doesNotMatch(scope, /status\(kind\)/);
 });
 
 test('blocked far-ring handoff retries quickly instead of waiting the full 3s', () => {

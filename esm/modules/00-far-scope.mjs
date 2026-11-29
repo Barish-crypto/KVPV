@@ -354,10 +354,10 @@ __esmLocal11=expeditionFinalBoss;
     status(){return {enabled:TQ_FOCUS.enabled===true,linhLung:TQ_FOCUS.linhLung===true,
       phuVan:TQ_FOCUS.phuVan===true,blocked:{linhLung:focusBlocks('LINH'+'_LUNG'),phuVan:focusBlocks('PHU'+'_VAN')}};}
   });
-  // One scope-aware goal for every far-ring controller: 310 on all three.
-  // The cast band stays 300..310, and the melee opt-in still overrides
-  // everything with 240.
-  function goalFor(kind){
+  // One goal for every far-ring controller: 310 on all three maps. Older
+  // callers still pass a scope argument, but it no longer changes the answer;
+  // the melee opt-in is the only override.
+  function goalFor(){
     if(W.__KVPV_FAR_STANDOFF_OFF===true)return FAR_MELEE_GOAL;
     return FAR_STANDOFF_GOAL;
   }
@@ -375,9 +375,8 @@ __esmLocal11=expeditionFinalBoss;
       }
       return this.status();
     },
-    // status() keeps its legacy no-argument shape (now goal 310) for older callers;
-    // status(kind) reports the scope-aware goal used by current controllers.
-    status(kind){return {enabled:this.enabled,off:this.off,goal:kind===undefined?this.goal:goalFor(kind),min:this.min,max:this.max};}
+    // One shape for old and new callers: goal is always the resolved goal.
+    status(){return {enabled:this.enabled,off:this.off,goal:this.goal,min:this.min,max:this.max};}
   });
 
   // Shared owner check for every force-enabled module. A PvP/event sender must

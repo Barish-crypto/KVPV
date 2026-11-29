@@ -35940,7 +35940,7 @@ function bdScope(){
     return {inside:st?.inside===true,kind,
       far:['THIEN_QUAN','LINH_LUNG','PHU_VAN'].includes(kind),
       off:W.__KVPV_FAR_STANDOFF_OFF===true,
-      goal:Number(W.KVPV_FAR_STANDOFF?.goalFor?.(kind)??W.KVPV_FAR_STANDOFF?.goal??(W.__KVPV_FAR_STANDOFF_OFF===true?240:310)),
+      goal:Number(W.KVPV_FAR_STANDOFF?.goalFor?.()??(W.__KVPV_FAR_STANDOFF_OFF===true?240:310)),
       min:Number(W.KVPV_FAR_STANDOFF?.min??(W.__KVPV_FAR_STANDOFF_OFF===true?220:300)),
       max:Number(W.KVPV_FAR_STANDOFF?.max??(W.__KVPV_FAR_STANDOFF_OFF===true?260:310))};
   }catch(e){return {inside:false,kind:'',far:false,off:false,goal:310,min:300,max:310};}
