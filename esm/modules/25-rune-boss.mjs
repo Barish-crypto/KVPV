@@ -2,6 +2,7 @@
  * Vào lại tầng đã qua bằng rqEtScene(2201, currLv-1). currLv của client là finishLv+1, nên tầng gửi đi là finishLv.
  * Chỉ gửi khi checkEnterScene(2201) cho phép, nhân vật đang ở map thường, không trong nhiệm vụ, và tầng đó có config.
  * Chưa có tầng đã qua thì đứng ngoài, không vào tầng kế. Đang đứng map 2201 thì giữ việc đánh. Ra map thì vào lại tầng đó sau 5 giây.
+ * Bảng kết quả map 2201 tự gọi rqEnterNextLvl (ToCh, không kèm số tầng) khi currLv còn dưới maxLv. Lệnh đó bị chặn và thay bằng ra map, rồi vào lại finishLv.
  * Sự kiện lớn đang opening thì nhường: thoát và nhả lease, không mở tầng mới trong lúc hold.
  * Không tiêu KNB.
  */
@@ -67,7 +68,7 @@ export function initialize(){
 
   const S={enabled:same?carry.enabled:true,timer:null,lease:false,stageAuto:null,focusPaused:false,
 
-    pending:same?carry.pending:null,attempted:same?carry.attempted:null,nextAttempt:0,reason:'waiting',lastError:'',requests:same?carry.requests:0};
+    pending:same?carry.pending:null,attempted:same?carry.attempted:null,nextAttempt:0,leaveAt:0,reason:'waiting',lastError:'',requests:same?carry.requests:0};
   function focusOff(){return W.KVPV_TQ_FOCUS?.blocks?.('PHU'+'_VAN')===true;}
   function pauseForFocus(){
     if(focusOff()){
@@ -113,8 +114,42 @@ __esmLocal6=release;
 __esmLocal7=reserve;
 
 
-  function tick(){if(__getKVPV2()?.manual===true)return;try{
+  function leaveClearedFloor(){
+    const now=Date.now();
+    if(now-(S.leaveAt||0)<3000)return;
+    S.leaveAt=now;S.reason='leave_cleared_floor';
+    try{W._Ba?._sst?._Cht?.inst?.rqEtScene?.(0);}catch(e){S.lastError=String(e);}
+  }
 
+  // The result panel arms "Tầng tiếp theo" whenever currLv is still below maxLv.
+  // That button and its countdown both call rqEnterNextLvl, which sends ToCh
+  // with no floor and the server advances. On 2201, leave instead.
+  function guardNativeNext(){
+    const rpc=W._Ba?._sst?._Cht?.inst;
+    if(!rpc||typeof rpc.rqEnterNextLvl!=='function'||rpc.rqEnterNextLvl.__kvpvRuneReplay===true)return;
+    const nativeNext=rpc.rqEnterNextLvl;
+    function guarded(...args){
+      if(S.enabled&&current()===2201){S.reason='blocked_native_next';leaveClearedFloor();return;}
+      return nativeNext.apply(this,args);
+    }
+    guarded.__kvpvRuneReplay=true;
+    rpc.rqEnterNextLvl=guarded;
+  }
+
+  function resultWantsNext(){
+    const Result=W._Ba?._sst?._EVn,manager=W._ft?._Y4n?.ins;
+    if(typeof Result!=='function'||typeof manager?.isOpened!=='function')return false;
+    for(const raw of Object.keys(manager.openTable||manager._H$t||{})){
+      const id=Number(raw);
+      if(manager.isOpened(id)!==true)continue;
+      const panel=manager.getPanelById?.(id)||manager.getDialogById?.(id);
+      if(panel instanceof Result&&panel._pVn===true&&panel.visible!==false&&panel.destroyed!==true)return true;
+    }
+    return false;
+  }
+
+  function tick(){if(__getKVPV2()?.manual===true)return;try{
+    guardNativeNext();
     if(pauseForFocus())return;
     if(!S.enabled)return;
 
@@ -138,6 +173,8 @@ __esmLocal7=reserve;
     const replay=next-1;
 
     if(current()===2201&&!common()){
+
+      if(resultWantsNext()){leaveClearedFloor();return;}
 
       if(S.pending)S.pending.entered=true;
 

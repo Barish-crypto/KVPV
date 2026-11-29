@@ -41,6 +41,10 @@ test('rune boss clears pending and attempted on entry ACK timeout', () => {
   assert.match(source, /rqEtScene\(2201,replay\)/);
   assert.match(source, /replay<1\)\{release\(\);S\.reason='no_cleared_floor';return;\}/);
   assert.match(source, /S\.reason='replay_floor_left'/);
+  assert.match(source, /function guardNativeNext\(\)/);
+  assert.match(source, /if\(S\.enabled&&current\(\)===2201\)\{S\.reason='blocked_native_next';leaveClearedFloor\(\);return;\}/);
+  assert.match(source, /return nativeNext\.apply\(this,args\);/);
+  assert.match(source, /rqEtScene\?\.\(0\)/);
   assert.ok(!source.includes('rqEtScene(2201,floor)'), 'must enter the cleared floor, not the next challenge');
 });
 
