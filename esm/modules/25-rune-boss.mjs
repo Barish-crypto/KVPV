@@ -1,8 +1,7 @@
 /* ===== KVPV SRC =====
- * Vào lại tầng đã qua bằng rqEtScene(2201, currLv-1). currLv của client là finishLv+1, nên tầng gửi đi là finishLv.
- * Chỉ gửi khi checkEnterScene(2201) cho phép, nhân vật đang ở map thường, không trong nhiệm vụ, và tầng đó có config.
- * Chưa có tầng đã qua thì đứng ngoài, không vào tầng kế. Đang đứng map 2201 thì giữ việc đánh. Ra map thì vào lại tầng đó sau 5 giây.
- * Bảng kết quả map 2201 tự gọi rqEnterNextLvl (ToCh, không kèm số tầng) khi currLv còn dưới maxLv. Lệnh đó bị chặn và thay bằng ra map, rồi vào lại finishLv.
+ * Không gửi rqEtScene(2201, finishLv). Gói TzzV có chỗ để số tầng, nhưng server vẫn mở currLv, tức tầng mới nhất.
+ * Nút vào của client cũng chỉ gửi currLv. Danh sách tầng chỉ nhận thưởng mốc. Không có lệnh chọn boss tầng đã qua.
+ * Đang ở map 2201 thì giữ việc đánh. Không chặn ToCh và không tự kéo ra map.
  * Sự kiện lớn đang opening thì nhường: thoát và nhả lease, không mở tầng mới trong lúc hold.
  * Không tiêu KNB.
  */
@@ -114,42 +113,7 @@ __esmLocal6=release;
 __esmLocal7=reserve;
 
 
-  function leaveClearedFloor(){
-    const now=Date.now();
-    if(now-(S.leaveAt||0)<3000)return;
-    S.leaveAt=now;S.reason='leave_cleared_floor';
-    try{W._Ba?._sst?._Cht?.inst?.rqEtScene?.(0);}catch(e){S.lastError=String(e);}
-  }
-
-  // The result panel arms "Tầng tiếp theo" whenever currLv is still below maxLv.
-  // That button and its countdown both call rqEnterNextLvl, which sends ToCh
-  // with no floor and the server advances. On 2201, leave instead.
-  function guardNativeNext(){
-    const rpc=W._Ba?._sst?._Cht?.inst;
-    if(!rpc||typeof rpc.rqEnterNextLvl!=='function'||rpc.rqEnterNextLvl.__kvpvRuneReplay===true)return;
-    const nativeNext=rpc.rqEnterNextLvl;
-    function guarded(...args){
-      if(S.enabled&&current()===2201){S.reason='blocked_native_next';leaveClearedFloor();return;}
-      return nativeNext.apply(this,args);
-    }
-    guarded.__kvpvRuneReplay=true;
-    rpc.rqEnterNextLvl=guarded;
-  }
-
-  function resultWantsNext(){
-    const Result=W._Ba?._sst?._EVn,manager=W._ft?._Y4n?.ins;
-    if(typeof Result!=='function'||typeof manager?.isOpened!=='function')return false;
-    for(const raw of Object.keys(manager.openTable||manager._H$t||{})){
-      const id=Number(raw);
-      if(manager.isOpened(id)!==true)continue;
-      const panel=manager.getPanelById?.(id)||manager.getDialogById?.(id);
-      if(panel instanceof Result&&panel._pVn===true&&panel.visible!==false&&panel.destroyed!==true)return true;
-    }
-    return false;
-  }
-
   function tick(){if(__getKVPV2()?.manual===true)return;try{
-    guardNativeNext();
     if(pauseForFocus())return;
     if(!S.enabled)return;
 
@@ -170,11 +134,7 @@ __esmLocal7=reserve;
 
     if(!Number.isSafeInteger(finished)||finished<0||!Number.isSafeInteger(next)||next!==finished+1){S.reason='waiting_server_progress';return;}
 
-    const replay=next-1;
-
     if(current()===2201&&!common()){
-
-      if(resultWantsNext()){leaveClearedFloor();return;}
 
       if(S.pending)S.pending.entered=true;
 
@@ -216,27 +176,10 @@ __esmLocal7=reserve;
 
     if(W._Ba?._rJ?._O$?.ins?.isDead===true){S.reason='waiting_revive';return;}
 
-    if(replay<1){release();S.reason='no_cleared_floor';return;}
-
-    const cfg=W._ft?._wZ?.ins?.getCfgByLv?.(replay);
-
-    if(!cfg){release();S.reason='all_floors_completed_or_missing_config';return;}
-
-    if(Number(cfg[0])!==replay){S.reason='invalid_floor_config';return;}
-
-    if(S.attempted===replay){release();S.reason='floor_already_attempted';return;}
-
-    if(Date.now()<S.nextAttempt){S.reason='entry_backoff';return;}
-
-    const rpc=W._Ba?._sst?._Cht?.inst;
-
-    if(typeof rpc?.rqEtScene!=='function'||rpc.checkEnterScene?.(2201,false)!==true){S.reason='native_entry_not_ready';return;}
-
-    if(!reserve()){S.reason='scene_reserved';return;}
-
-    S.pending={floor:replay,at:Date.now(),entered:false};S.attempted=replay;S.requests++;
-
-    S.reason='entering';rpc.rqEtScene(2201,replay);
+    // TzzV accepts a floor, and finishLv is a real config row, but the server
+    // still opens currLv. Sending the cleared floor only lands on the newest one.
+    S.pending=null;S.attempted=null;release();
+    S.reason='server_opens_current_floor';return;
 
   }catch(e){S.lastError=String(e);S.reason='error';release();__getKVPV8()?.diagnostics?.record?.(e);}}
 __esmLocal8=tick;
