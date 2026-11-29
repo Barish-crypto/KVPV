@@ -2710,9 +2710,17 @@ __esmLocal228=burstCast;
   }
 __esmLocal236=thGapCast;
 
-  function fastCast(r){
+  function fastCast(r,options={}){
 
-    if(!castReady())return;
+    // Ring recovery used to return before this call, so Linh Lung / Phù Văn
+    // stood outside the 5-unit band with the skill package never asked.
+    // A recovery cast still requires a live fight, a native target and native
+    // range; it does not treat melee as the standing spot.
+    if(options.recovering===true){
+      if(!canFight())return;
+      if(typeof r.c?.isValidTarget==='function'&&r.c.isValidTarget()!==true)return;
+      if(typeof r.c?.isValidRange==='function'&&r.c.isValidRange()!==true)return;
+    }else if(!castReady())return;
 
     if(burst.enabled&&!transforming())return burstCast(r);
 
@@ -2723,7 +2731,10 @@ __esmLocal236=thGapCast;
     if(W.KVPV?.core?.scene?.combat?.claim?.('08-range-evidence',80)!==true){ST.lastReason='combat_dispatch_wait';return;}
     if(!ST.playerSweep)ST.playerSweep={cursor:0,basicCursor:0,weave:false,basicStreak:0,lastAt:-Infinity,pending:null};
     const skill=Number(W.KVPV_MAP_SKILL_SWEEP?.(r.s,ST.playerSweep)??-1);
-    if(skill<=0||W.KVPV_MAP_SKILL_SWEEP_COMMIT?.(ST.playerSweep,skill)!==true){ST.lastReason='waiting_ready_skill_thuong_or_tuyet_hoc';return;}
+    if(skill<=0||W.KVPV_MAP_SKILL_SWEEP_COMMIT?.(ST.playerSweep,skill)!==true){
+      if(options.recovering!==true)ST.lastReason='waiting_ready_skill_thuong_or_tuyet_hoc';
+      return;
+    }
     W.KVPV_SKILL_SWEEP_CAST=true;
     try{r.c.combat(skill);ST.fastCasts++;ST.lastReason='casting_native_skill';
       if(W.KVPV_MOVE_ATTACK?.enabled?.()===true&&r.m?.running?.()===true)W.KVPV_MOVE_ATTACK?.cast?.();
@@ -3260,7 +3271,7 @@ __esmLocal266=bind;
 
       const bossTarget=r.c.target,bossHp=prop(bossTarget,'hp'),bossKey=centreBossKey(bossTarget);
       if(Array.isArray(bossHp)&&Number.isFinite(Number(bossHp[0]))&&Number(bossHp[0])<=0&&
-         FAR_RING_SCOPES.includes(String(scope?.kind??''))){
+         FAR_RING_SCOPES.includes(String(scope?.kind??''))&&centreTapAllowed(scope)){
         centreTapTick(r,scope,bossTarget,bossKey);return;
       }
       rememberCentreBoss(bossTarget,scope);
@@ -3484,9 +3495,13 @@ __esmLocal266=bind;
         }
         // Off the exact goal: one bounded radial waypoint back to 310.
         // No orbit, no back arc, no angular recovery, no second sender.
+        // Linh Lung / Phù Văn keep asking the skill package on the way back.
+        // Waiting for the exact band is what left those two maps silent.
+        const towerRecover=['LINH'+'_LUNG','PHU'+'_VAN'].includes(String(scope?.kind??''));
+        const recoverCast=()=>{if(towerRecover)fastCast(r,{recovering:true});};
         W.KVPV_MOVE_ATTACK?.beginRingRecovery?.();
         ST.positionPause=null;ST.positionRetries=0;ST.positionOffset=0;
-        if(!a||!b){ST.lastReason='unknown_position';return;}
+        if(!a||!b){ST.lastReason='unknown_position';recoverCast();return;}
         const ux=(a.x-b.x)/Math.max(d,1),uy=(a.y-b.y)/Math.max(d,1);
         const x=b.x+ux*goal,y=b.y+uy*goal;
         if(typeof r.m.running==='function'&&r.m.running()&&ST.moveGoal&&
@@ -3497,7 +3512,7 @@ __esmLocal266=bind;
           const recoveryNow=Date.now();
           if(ST.ringRecoveryAt==null){ST.ringRecoveryAt=recoveryNow;ST.ringRecoveryDistance=d;ST.ringRecoveryRetries=0;}
           const stalled=recoveryNow-ST.ringRecoveryAt>=1200&&Math.abs(d-ST.ringRecoveryDistance)<0.5;
-          if(!stalled){ST.lastReason='ring_recovery_in_progress';return;}
+          if(!stalled){ST.lastReason='ring_recovery_in_progress';recoverCast();return;}
           ST.ringRecoveryRetries++;
           ST.ringRecoveryAt=recoveryNow;ST.ringRecoveryDistance=d;ST.moveGoal=null;ST.lastMove=-Infinity;
           ST.ownMove=true;try{r.m.stop?.();}finally{ST.ownMove=false;}
@@ -3513,11 +3528,12 @@ __esmLocal266=bind;
           // A fresh target or external mover change invalidates the old sample.
           ST.ringRecoveryAt=null;ST.ringRecoveryDistance=null;ST.ringRecoveryRetries=0;
         }
-        if(Date.now()-ST.lastMove<CFG.moveWaitMs){ST.lastReason='move_wait';return;}
-        if(typeof r.m.moveTo!=='function'){ST.lastReason='no_mover';return;}
+        if(Date.now()-ST.lastMove<CFG.moveWaitMs){ST.lastReason='move_wait';recoverCast();return;}
+        if(typeof r.m.moveTo!=='function'){ST.lastReason='no_mover';recoverCast();return;}
         ST.positioning=true;ST.ownMove=true;try{r.m.moveTo(x,y);}finally{ST.ownMove=false;}
         ST.moveGoal={x,y};ST.moves++;ST.positionCommands=1;ST.lastMove=Date.now();
         ST.lastReason='ring_recovery_to_goal';
+        recoverCast();
         return;
       }
       ST.positioning=true;
@@ -3930,7 +3946,7 @@ __esmLocal398=recoverFarRing;
     const d=Math.hypot(a.x-pos.x,a.y-pos.y);
     if(!ct.active){
       if(!probe&&ct.doneKey===key){ST.lastReason='centre_tap_done';return true;}
-      if(!centreTapAllowed(scope)){ST.lastReason='centre_tap_gated';return true;}
+      if(!centreTapAllowed(scope)){ST.lastReason='centre_tap_gated';return false;}
       if(W.KVPV?.core?.scene?.combat?.forceClaim?.('08-centre-tap',90,'movement')!==true){
         ST.lastReason='centre_tap_dispatch_wait';return true;
       }

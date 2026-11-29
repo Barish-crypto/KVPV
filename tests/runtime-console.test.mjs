@@ -434,6 +434,7 @@ test('Linh Lung and Phù Văn stay on the ring and cast the skill package', () =
     harness.sandbox.__KVPV_HARNESS_COMBAT.target = boss;
     harness.setBossDistance(40);
     const closeBefore = harness.report().moves.length;
+    const castsAtClose = harness.report().casts.length;
     harness.advance(100, 12);
     st = harness.sandbox.KVPV_TH300.status(false);
     assert.equal(st.centreTap.taps, 0, scenario + ' melee range must not arm a core tap');
@@ -444,6 +445,8 @@ test('Linh Lung and Phù Văn stay on the ring and cast the skill package', () =
     assert.ok(moves.some(move => Math.abs(Math.hypot(move.x - 40, move.y) - 310) < 0.001),
       scenario + ' must recover to the 310 ring');
     assert.match(String(st.lastReason), /ring_recovery|standing_still|holding_far|casting_native_skill|move_wait/);
+    assert.ok(harness.report().casts.length > castsAtClose,
+      scenario + ' must keep casting the skill package while returning to the ring');
     assert.deepEqual(harness.report().errors, []);
   }
 });
