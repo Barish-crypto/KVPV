@@ -132,7 +132,7 @@ __esmLocal7=valid;
   if(!p)return 'missing';
   if(String(p.actor)!==actor)return 'actor';
   if(!/^[a-f0-9]{32}$/.test(String(p.revision)))return 'revision';
-  const extra=Object.keys(p).filter(__captureESMFunction((__esmLocal8=(k=>PROFILE_KEYS.includes(k))),""));
+  const extra=Object.keys(p).filter(__captureESMFunction((__esmLocal8=(k=>!PROFILE_KEYS.includes(k))),""));
   if(extra.length)return 'unknown_key:'+extra.slice(0,4).join('|');
   if(p.distance!==undefined&&!(Number.isFinite(p.distance)&&p.distance>=281&&p.distance<=600))return 'distance';
   if(p.animationSpeed!==undefined&&![1,9,99,99999].includes(p.animationSpeed))return 'animationSpeed';

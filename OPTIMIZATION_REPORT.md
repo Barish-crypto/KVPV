@@ -140,3 +140,65 @@ Phạm vi: CPU, RAM, event loop, allocation, scheduling, cache lifecycle. Không
 | Build ID | `f62ff6ba1194` | `157f6d2d47e9` |
 
 Bundle tăng nhẹ 352 byte do thêm parameter/helper; độ phức tạp runtime giảm, nhưng **không tuyên bố tăng hiệu năng tổng thể** khi chưa đo trong game. Catalog vẫn 127/127/127; build Android thành công.
+
+## 9. QA / regression audit và bản sửa cuối
+
+### 9.1 Phát hiện có thật
+
+VM smoke của `KVPV_V1_FULL.js` ban đầu cho:
+
+```json
+{
+  "thrown": "Built-in full profile rejected",
+  "status": {
+    "reason": "invalid_desktop_profile",
+    "rejectedProfile": "unknown_key:actor|revision|modules",
+    "profileSource": "own"
+  }
+}
+```
+
+Đối chiếu `git diff 2d6f60d..HEAD -- esm/modules/72-desktop-control.mjs` xác nhận đây là regression do chính đợt refactor trước đó:
+
+```js
+// trước (2d6f60d)
+const extra=Object.keys(p).filter(k=>!allowed.includes(k));
+
+// sau refactor (6d96e4a) — SAI, thiếu dấu phủ định
+const extra=Object.keys(p).filter(k=>PROFILE_KEYS.includes(k));
+```
+
+Hệ quả: thay vì tìm key lạ, validator tìm chính các key hợp lệ và từ chối profile ngay tại `actor|revision|modules`. Mọi profile desktop hợp lệ bị chặn, kể cả profile built-in trong smoke.
+
+### 9.2 Bản sửa tối thiểu
+
+Chỉ khôi phục dấu `!`, giữ nguyên `PROFILE_KEYS`, comment, chữ ký hàm và luồng gọi:
+
+```js
+const extra=Object.keys(p).filter(__captureESMFunction((__esmLocal8=(k=>!PROFILE_KEYS.includes(k))),""));
+```
+
+Không thêm module, wrapper, cache hay dependency nào.
+
+### 9.3 Bằng chứng sau sửa
+
+| Kiểm tra | Kết quả |
+|---|---|
+| `npm run build` | `Built V1 5a79c117daa3`, 127 ESM modules, syntax OK; extension `bb19beff01d9` |
+| `node build-android.cjs` | `Built Android userscript + import ZIP 5a79c117daa3` |
+| Generated bundle | `KVPV_V1_FULL.js:5941` chứa `k => !PROFILE_KEYS.includes(k)` |
+| Hash artifact | `KVPV_V1_FULL.js` `fe26f037d3ba…` MATCH `MANIFEST.sha256`; `KVPV_V1_ESM.js` `fc93f3200274…` MATCH `MANIFEST.extension.sha256` |
+| Syntax (`node --check` mọi `.mjs`) | `SYNTAX_OK` |
+| Catalog | `modules 127, files 127, imports 127, init 125, schema 98, orderOk true, schemaOk true` |
+| Dependency graph | `{ "files": 127, "edges": 35, "cycles": 0 }` |
+| VM smoke boot | `thrown: null`, `rejectedProfile: ""`, `profileSource: "own"`, `initErrors: []`, 98 runtime modules được chọn |
+| Console smoke | Vẫn có `[RANGE281] Module V1 chưa sẵn sàng; kiểm tra game-frame.` — đúng với môi trường stub, không phải lỗi profile |
+
+Sau khi bổ sung stub tối thiểu `window.addEventListener/removeEventListener`, luồng đi tiếp vào `install 04-engine.js` rồi dừng ở `ReferenceError: _C is not defined`. Đây là game-global không có trong VM stub, không phải lỗi do refactor. Vì vậy **không tuyên bố đã verify toàn bộ in-game apply**; phạm vi xác nhận là: build thành công, validator/profile đã nhận diện đúng, bundle boot không throw, và lại được đến bước cài module.
+
+### 9.4 Kết luận QA
+
+- Không còn regression nào được xác nhận từ các đợt refactor/performance trước đó.
+- Regression duy nhất phát hiện được trong vòng QA đã sửa và rebuild.
+- API compatibility note vẫn giữ nguyên: `getKVPV_THAC_AN_CD0` đã bị xóa cùng module chết; không có consumer nội bộ nào còn import, nhưng đây là thay đổi public ESM surface cần nhớ.
+- Không có test suite tự động theo yêu cầu hiện hành của người dùng; bằng chứng dùng build + static integrity + bounded VM smoke.
