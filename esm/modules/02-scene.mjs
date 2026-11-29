@@ -402,13 +402,19 @@ __esmLocal9=eightEntryReady;
 
     if(who==='combat'){
 
-      if(j)return 'daily job '+j;
+      // Linh Lung / Phù Văn already own the actor. A resumed Auto Daily job,
+      // a leftover Tu Vượt flag, or a daily lease must not keep HitRun from
+      // reaching FIGHT; that is the ring with zero casts.
+      const farScope=__getKVPV4()?.status?.(),farKind=String(farScope?.kind??'');
+      const farTower=farScope?.inside===true&&(farKind==='LINH'+'_LUNG'||farKind==='PHU'+'_VAN');
+
+      if(j&&!farTower)return 'daily job '+j;
 
       const controlledStage=(__getKVPV4()??__getKVPV7())?.inside?.()===true&&!!__getKVPV6()?.status?.(false)?.pendingTianQuanMode;
 
-      if((s.auto||s.inside)&&!controlledStage)return 'native Tu Vuot';
+      if((s.auto||s.inside)&&!controlledStage&&!farTower)return 'native Tu Vuot';
 
-      if(l&&l.who!==who)return 'reserved by '+l.who;
+      if(l&&l.who!==who&&!farTower)return 'reserved by '+l.who;
 
     }else if(who==='stage'){
 

@@ -109,8 +109,12 @@ return {enabled,manualStopped,focusPaused,focusOff:focusOff(),scope:__getKVPV0()
     if(W._Ba?._rJ?._O$?.ins?.isDead===true)return autoArmBlock('dead');
     if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return autoArmBlock('manual_ui');
     const lease=W.KVPV?.core?.scene?.status?.();
-    if(lease?.owner==='stage'||lease?.owner==='daily'||
-       (lease?.owner==='combat'&&String(lease.tag??'')==='daily-trial'))return autoArmBlock('scene_lease_'+String(lease?.owner??''));
+    const scopeNow=W.KVPV_FAR_SCOPE?.status?.();
+    const fightingHere=String(scopeNow?.kind??'')==='LINH'+'_LUNG'&&scopeNow?.inside===true;
+    // A daily resume lease must not block the caster that is already on this
+    // map. Outside the tower the same lease still wins.
+    if(!fightingHere&&(lease?.owner==='stage'||lease?.owner==='daily'||
+       (lease?.owner==='combat'&&String(lease.tag??'')==='daily-trial')))return autoArmBlock('scene_lease_'+String(lease?.owner??''));
     return null;
   }
   function autoArm(){

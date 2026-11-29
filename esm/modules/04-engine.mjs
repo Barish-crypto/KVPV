@@ -13803,9 +13803,23 @@ __esmLocal320=updateFishTimer;
 
   
 
+  function farTowerOwnsActor(){
+    const scope=window.KVPV_FAR_SCOPE?.status?.(),kind=String(scope?.kind??'');
+    return scope?.inside===true&&(kind==='LINH'+'_LUNG'||kind==='PHU'+'_VAN');
+  }
+
   function tick() {
 
     if (!timer) return;
+
+    // Resuming Auto Daily while these two maps are live used to follow the
+    // leftover job, renew the stage lease, and leave the caster disarmed.
+    // Keep the job for after the actor is back outside. Do not touch the boss.
+    if(farTowerOwnsActor()){
+      window.KVPV?.core?.scene?.release?.('daily');
+      tvDisable();
+      return;
+    }
 
     if(__getKVPV30()?.manual===true&&__getKVPV30()?.idleDaily===true){
 

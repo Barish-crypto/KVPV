@@ -1391,6 +1391,10 @@ test('force-enabled modules arbitrate combat, movement and stage ownership', () 
   assert.match(linhLung, /function autoArmGate\(\)/, 'Linh Lung auto-arm needs shared gates');
   assert.match(linhLung, /KVPV_EVENT_PRIORITY\?\.hold\?\.\(\)/, 'auto-arm must yield to events');
   assert.match(linhLung, /scene_lease_/, 'auto-arm must yield to an active task lease');
+  assert.match(linhLung, /fightingHere&&\(lease\?\.owner==='stage'\|\|lease\?\.owner==='daily'/, 'a resumed daily lease must not disarm Linh Lung while the map is live');
+  const sceneLease = read('esm/modules/02-scene.mjs');
+  assert.match(sceneLease, /farKind==='LINH'\+'_LUNG'\|\|farKind==='PHU'\+'_VAN'/, 'Linh Lung and Phù Văn must outrank a resumed daily job');
+  assert.match(read('esm/modules/04-engine.mjs'), /if\(farTowerOwnsActor\(\)\)/, 'Auto Daily resume must not follow a job inside Linh Lung or Phù Văn');
 
   const resume = read('esm/modules/62-resume-stage.mjs');
   assert.match(resume, /alreadyResumed\(\)/, 'stage resume must be one-shot per actor');
