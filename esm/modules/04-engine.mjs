@@ -29886,9 +29886,11 @@ return v91?.resume?.();}});
  * _Ba._tQ._$Y.ins.copyData[0] / finishLevel = highest completed floor.
  * _ft._u$.ins.getCfgByLv(next)[0] = official dungeon scene ID.
  * _Ba._tQ._kRn.prototype._vRn() uses rqEtScene(sceneId,next).
+ * Auto entry sends the cleared floor instead: rqEtScene(sceneId, finishLevel), one below the next challenge.
+ * finishLevel 0 stays outside. After a real visit and the settle wait, that same floor is entered again.
  * _Ba._tQ._kRn.prototype._yRn/_pRn() use getCpAward(sceneId,floor,0/1)
  * for unclaimed awards in copyData[1] and [2].
- * No sweeping, purchases, client stat writes, bypassing floors or result fabrication.
+ * No sweeping, purchases, client stat writes, or result fabrication.
  * Install once after V9.2.1 FULL. Manual mode: only starts when player explicitly invokes tower.start().
  * NEVER blindly replay a timed-out RPC or an unacknowledged reward request.
  * Continuous means while browser remains open and game frame executes JS. 
@@ -29998,9 +30000,13 @@ __esmLocal1737=log;
 
     const next=f+1,config=configFloor(next),sceneId=n(config?.[0]),max=n(_ft?._u$?.ins?.maxLv);
 
+    const replay=f,replayConfig=replay>=1?configFloor(replay):null,replaySceneId=n(replayConfig?.[0]);
+
     return {ready:true,current:f,next,sceneId,hasNext:!!config&&sceneId!==null&&sceneId>0&&
 
       (max===null||next<=max),maxFloor:max,
+
+      replay,replaySceneId,hasReplay:replay>=1&&replayConfig!=null&&replaySceneId!==null&&replaySceneId>0,
 
       pendingNormal:[...d[1]],pendingLarge:[...d[2]],
 
@@ -30236,15 +30242,9 @@ __esmLocal1749=checkClaim;
 
   function sendFloor(p){
 
-    if(!p.hasNext){S.phase='waiting-new-floor';S.reason='No higher floor configured; monitoring';S.nextAt=now()+60000;return;}
+    if(!p.hasReplay){S.phase='waiting-new-floor';S.reason='No cleared floor to replay';S.nextAt=now()+60000;return;}
 
     if(S.targetFloor!==null&&p.current>=S.targetFloor){S.phase='target-reached';S.reason='Target reached; monitoring';S.nextAt=now()+30000;return;}
-
-    // Continuous run: no 100-floor per-session limit.
-
-    const attempts=S.floorAttempts.get(p.next)||0;
-
-    if(attempts>=C.maxConsecutiveFailures){cooldown('Floor '+p.next+' has 10 confirmed failed attempts');return;}
 
     if(!safeToEnter())return;
 
@@ -30252,15 +30252,14 @@ __esmLocal1749=checkClaim;
 
     const current=floor();
 
-    if(!current.ready||current.current!==p.current||current.sceneId!==p.sceneId)
+    if(!current.ready||current.current!==p.current||current.replaySceneId!==p.replaySceneId)
 
       return error('Tower progress changed while preparing request; refresh needed');
 
     // Commit before the call, so even a synchronous scene event cannot duplicate it.
+    // finishLevel is already this floor, so a repeat visit is not a failed climb.
 
-    S.floorAttempts.set(p.next,attempts+1);
-
-    S.pending={floor:p.next,from:p.current,sceneId:p.sceneId,at:now(),
+    S.pending={floor:p.replay,from:p.current,sceneId:p.replaySceneId,replay:true,at:now(),
 
       enterAt:0,returnAt:0,successAt:0,success:false,
 
@@ -30268,9 +30267,9 @@ __esmLocal1749=checkClaim;
 
     S.phase='entering';
 
-    try{rpc.rqEtScene(p.sceneId,p.next);
+    try{rpc.rqEtScene(p.replaySceneId,p.replay);
 
-      log(`Challenge floor ${p.next} after server-confirmed ${p.current}`);
+      log(`Replay cleared floor ${p.replay}; next challenge would be ${p.next}`);
 
     }catch(e){error('Native challenge failed: '+String(e));}
 
@@ -30305,6 +30304,24 @@ __esmLocal1752=complete;
   function followFloor(p){
 
     const a=S.pending;if(!a){S.phase='idle';return;}
+
+    if(a.replay===true){
+      const t=now(),elapsed=t-a.at,inside=!common()||mission();
+      if(inside){
+        a.entered=true;if(!a.enterAt)a.enterAt=t;a.returnAt=0;S.phase='fighting';
+        if(t-a.enterAt>C.battleTimeoutMs)return error('Tower battle timed out, no duplicate requests');
+        return;
+      }
+      if(!a.entered&&elapsed>C.enterTimeoutMs)
+        return error('No verified entrance after challenge; not retrying blindly');
+      if(!a.entered){S.phase='entering';return;}
+      if(!a.returnAt)a.returnAt=t;
+      if(t-a.returnAt<C.settleAfterReturnMs){S.phase='confirming';return;}
+      S.pending=null;S.phase='idle';S.nextAt=t+C.afterSuccessDelayMs;
+      S.reason='replay_floor_left';
+      log(`Left cleared floor ${a.floor}; re-enter after settle`);
+      return;
+    }
 
     const t=now(),elapsed=t-a.at;
 
@@ -30429,7 +30446,7 @@ __esmLocal1753=followFloor;
 
     if(S.targetFloor!==null&&p.current>=S.targetFloor){S.phase='target-reached';S.reason='Target reached; monitoring';S.nextAt=now()+30000;return;}
 
-    if(!p.hasNext){S.phase='waiting-new-floor';S.reason='Waiting for server to unlock next floor';S.nextAt=now()+60000;return;}
+    if(!p.hasReplay){S.phase='waiting-new-floor';S.reason='No cleared floor to replay';S.nextAt=now()+60000;return;}
 
     sendFloor(p);
 
@@ -30518,7 +30535,7 @@ __esmLocal1755=start;
 
       phase:S.phase,reason:S.reason,highestFloor:p.current??null,
 
-      nextFloor:p.next??null,sceneId:p.sceneId??null,
+      nextFloor:p.next??null,replayFloor:p.replay??null,sceneId:p.replaySceneId??p.sceneId??null,
 
       targetFloor:S.targetFloor,completedThisRun:S.completed,
 

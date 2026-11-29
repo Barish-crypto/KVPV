@@ -33,6 +33,20 @@ test('Linh Lung scope guard only stops a fighting floor after the grace window',
   );
 });
 
+test('Linh Lung auto entry replays the cleared floor, not the next challenge', () => {
+  const sendStart = source.indexOf('function sendFloor(p){');
+  const sendEnd = source.indexOf('__esmLocal1751=sendFloor', sendStart);
+  assert.ok(sendStart >= 0 && sendEnd > sendStart, 'sendFloor must exist');
+  const send = source.slice(sendStart, sendEnd);
+  assert.match(source, /const replay=f,replayConfig=replay>=1\?configFloor\(replay\):null/);
+  assert.match(send, /if\(!p\.hasReplay\)/);
+  assert.match(send, /replay:true/);
+  assert.match(send, /rpc\.rqEtScene\(p\.replaySceneId,p\.replay\)/);
+  assert.doesNotMatch(send, /rqEtScene\(p\.sceneId,p\.next\)/);
+  assert.match(source, /a\.replay===true/);
+  assert.match(source, /S\.reason='replay_floor_left'/);
+});
+
 test('tower tick runs the scope guard before following a pending floor', () => {
   const tickAt = source.indexOf('function tick(){');
   const guardAt = source.indexOf('if(!scopeGuard())return;', tickAt);
