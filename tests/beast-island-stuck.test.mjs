@@ -68,7 +68,7 @@ test('the infinite run is a 3-hour cycle marked at entry', () => {
   assert.match(source, /const infiniteKey='KVPV_BEAST_INFINITE_AT_'\+actor/);
   assert.match(source, /markInfiniteEntry\(now\);state\.entryMarked=true;/);
   assert.match(source, /if\(!cycle\.ready\)\{\s*S\.reason='infinite_cycle_cooldown';/);
-  assert.match(source, /KVPV_SCENE_ENTRY_GUARD\?\.lock\?\.\('infinite_cycle_cooldown'/);
+  assert.doesNotMatch(source, /KVPV_SCENE_ENTRY_GUARD/);
   assert.doesNotMatch(source, /KVPV_BEAST_INFINITE_DONE_/);
 });
 

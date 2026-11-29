@@ -322,28 +322,18 @@ test('transforming mid tap retires the core waypoint immediately', () => {
   assert.deepEqual(harness.report().errors, []);
 });
 
-test('a frozen far-ring entry exits the map once through the scene guard', () => {
+test('a frozen far-ring entry stays in the map', () => {
   const harness = makeHarness({ scenario: 'LINH_LUNG', stallSkill: true, sceneRpc: true });
   harness.boot();
   harness.driveFarRing();
   const callsBefore = harness.sandbox.__KVPV_HARNESS_SCENE_CALLS.length;
-  harness.advance(100, 20);
-  assert.equal(harness.sandbox.KVPV_MODE.status(false).farWatchdog.exits, 0,
-    'the short recovery window must not eject the actor');
-
-  harness.advance(100, 240);
+  harness.advance(100, 260);
   const report = harness.sandbox.KVPV_MODE.status(false);
-  assert.equal(report.farWatchdog.exits, 1, 'a long frozen entry must request one exit');
-  assert.ok(report.farWatchdog.exitSentAt > 0);
-  assert.match(report.farWatchdog.lastExitReason, /far_cast_frozen/);
+  assert.equal(report.farWatchdog.exits, 0, 'a stalled cast must not leave the map');
+  assert.equal(report.farWatchdog.exitSentAt, null);
   const exits = harness.sandbox.__KVPV_HARNESS_SCENE_CALLS.slice(callsBefore)
     .filter(call => Number(call[0]) === 0);
-  assert.equal(exits.length, 1, 'the guarded exit must be sent exactly once');
-  assert.deepEqual(exits[0], [0, 1]);
-
-  harness.advance(100, 100);
-  assert.equal(harness.sandbox.KVPV_MODE.status(false).farWatchdog.exits, 1,
-    'later watchdog turns must not re-send the exit');
+  assert.equal(exits.length, 0, 'no scene exit is sent');
   assert.deepEqual(harness.report().errors, []);
 });
 
@@ -643,123 +633,24 @@ test('force-all ordering no longer blocks the V9 installer on later event module
   assert.match(engine, /E13\?\.start\?\./);
 });
 
-test('a done TQ ring blocks another dungeon until combat resumes', () => {
+test('scene changes are never held or denied', () => {
   const harness = makeHarness({ scenario: 'THIEN_QUAN', sceneRpc: true });
   harness.boot();
   const guard = harness.sandbox.KVPV_SCENE_ENTRY_GUARD;
   const rpc = harness.sandbox._Ba._sst._Cht.inst;
-  const scope = harness.sandbox.KVPV_FAR_SCOPE.status();
-
-  assert.equal(guard.status().installed, true);
-  assert.equal(scope.kind, 'THIEN_QUAN');
-  assert.equal(scope.inside, true);
-
-  // Boot auto-arms TQ. Simulate the settled/waiting window after a clear.
+  const scene = read('esm/modules/02-scene.mjs');
+  assert.doesNotMatch(scene, /root\.rqEtScene=guarded/);
+  assert.equal(guard.status().installed, false);
+  assert.equal(guard.status().locked, false);
+  assert.equal(guard.status().holds.length, 0);
+  assert.equal(guard.decision([7401, 5]).allow, true);
+  assert.equal(guard.exit('far_cast_frozen').ok, false);
   harness.invoke('mode.stop', () => harness.sandbox.KVPV_MODE.stop('test_setup'));
-
-  // Mode is now OFF: the run is finished/waiting, so other dungeons are held.
-  assert.equal(rpc.rqEtScene(7401, 5), false);
-  assert.equal(guard.status().lastReason, 'far_ring_done_waiting');
-  assert.equal(guard.status().denied, 1);
-  assert.equal(rpc.rqEtScene(scope.current, scope.floor), true, 'same dungeon floor changes stay legal');
-  assert.equal(rpc.rqEtScene(0), true, 'an explicit exit stays legal');
-  assert.equal(guard.exit('far_cast_frozen').ok, true,
-    'the guarded exit helper must use the same allowed scene request');
-
-  // Once the player controller resumes, map commands are no longer rejected.
-  const start = harness.invoke('mode.start', () => harness.sandbox.KVPV_MODE.start('BOSS_TH300_SCAN'));
-  assert.equal(start.ok, true);
-  assert.equal(guard.status().locked, false);
-  assert.equal(rpc.rqEtScene(7401, 5), true);
-  assert.deepEqual(harness.report().errors, []);
-});
-
-test('inside a dungeon a settled cooldown holds other dungeon maps', () => {
-  const harness = makeHarness({ sceneRpc: true, inMission: true });
-  harness.boot();
-  const rpc = harness.sandbox._Ba._sst._Cht.inst;
-  const guard = harness.sandbox.KVPV_SCENE_ENTRY_GUARD;
-
-  assert.equal(rpc.rqEtScene(7401, 1), true, 'no blanket rejection outside TQ/LL/PV');
-  assert.equal(guard.status().locked, false);
-
   guard.lock('infinite_cycle_cooldown', { until: Date.now() + 60000 });
-  assert.equal(rpc.rqEtScene(7401, 1), false, 'a finished task may lock the map during its cooldown');
-  assert.equal(guard.status().lastReason, 'infinite_cycle_cooldown');
-
-  guard.unlock('infinite_cycle_cooldown');
-  assert.equal(rpc.rqEtScene(7401, 1), true);
-  assert.deepEqual(harness.report().errors, []);
-});
-
-test('any event cooldown status holds the map until that event reports ready', () => {
-  const harness = makeHarness({ sceneRpc: true, inMission: true });
-  harness.boot();
-  const rpc = harness.sandbox._Ba._sst._Cht.inst;
-  const guard = harness.sandbox.KVPV_SCENE_ENTRY_GUARD;
-  const until = Date.now() + 60000;
-
-  guard.sync('event_cooldown', { reason: 'event_cooldown', cooldownUntil: until });
-  assert.equal(rpc.rqEtScene(7401, 1), false, 'a done event holds other dungeons');
-  assert.equal(guard.status().holds.some(hold => hold.owner === 'event_cooldown'), true);
-  assert.equal(rpc.rqEtScene(0), true, 'exiting the settled event is still allowed');
-
-  guard.sync('event_cooldown', { reason: 'event_ready', cooldownUntil: 0 });
-  assert.equal(guard.status().holds.some(hold => hold.owner === 'event_cooldown'), false);
-  assert.equal(rpc.rqEtScene(7401, 1), true, 'the hold frees as soon as the event is ready');
-  assert.deepEqual(harness.report().errors, []);
-});
-
-test('several settled events hold together and release independently', () => {
-  const harness = makeHarness({ sceneRpc: true, inMission: true });
-  harness.boot();
-  const rpc = harness.sandbox._Ba._sst._Cht.inst;
-  const guard = harness.sandbox.KVPV_SCENE_ENTRY_GUARD;
-  const until = Date.now() + 60000;
-
-  guard.lock('beast_island_cooldown', { owner: 'beast_island', until });
-  guard.sync('peak_completion', { reason: 'three_bosses_dead_waiting_cooldown', nextRetryAt: until });
-  assert.ok(guard.status().holds.some(hold => hold.owner === 'beast_island'));
-  assert.ok(guard.status().holds.some(hold => hold.owner === 'peak_completion'));
-  assert.equal(rpc.rqEtScene(7401, 1), false);
-
-  guard.unlock('beast_island');
-  assert.equal(rpc.rqEtScene(7401, 1), false, 'another event still holds the map');
-  guard.sync('peak_completion', { reason: 'idle' });
-  assert.equal(rpc.rqEtScene(7401, 1), true);
-  assert.deepEqual(harness.report().errors, []);
-});
-
-test('registered event APIs are checked automatically for cooldown holds', () => {
-  const harness = makeHarness({ sceneRpc: true, inMission: true });
-  harness.boot();
-  const rpc = harness.sandbox._Ba._sst._Cht.inst;
-  const guard = harness.sandbox.KVPV_SCENE_ENTRY_GUARD;
-  const until = Date.now() + 60000;
-  harness.sandbox.KVPV_TEST_EVENT = {
-    status: () => ({ reason: 'festival_cooldown', nextEntryAt: until })
-  };
-
-  guard.registerSource('KVPV_TEST_EVENT');
-  assert.equal(rpc.rqEtScene(7401, 1), false, 'auto-detected event cooldown holds the map');
-  assert.ok(guard.status().holds.some(hold => hold.owner === 'source:KVPV_TEST_EVENT'));
-
-  harness.sandbox.KVPV_TEST_EVENT.status = () => ({ reason: 'idle', nextEntryAt: 0 });
-  assert.equal(rpc.rqEtScene(7401, 1), true, 'auto hold clears when the event is ready');
-  assert.deepEqual(harness.report().errors, []);
-});
-
-test('a common map ignores settled holds so manual boss entry stays possible', () => {
-  const harness = makeHarness({ sceneRpc: true });
-  harness.boot();
-  const rpc = harness.sandbox._Ba._sst._Cht.inst;
-  const guard = harness.sandbox.KVPV_SCENE_ENTRY_GUARD;
-
-  assert.equal(harness.sandbox._Ba._$a.SceneUtil.isCommonScene, true);
-  guard.lock('infinite_cycle_cooldown', { owner: 'infinite_cycle_cooldown', until: Date.now() + 60000 });
-  assert.equal(guard.status().locked, true, 'the owning event keeps its own cooldown hold');
-  assert.equal(rpc.rqEtScene(2616, 1), true, 'Yêu Vương entry from a common map is allowed');
-  assert.equal(guard.status().lastReason, '', 'no denial is recorded on a common map');
+  guard.sync('event_cooldown', { reason: 'event_cooldown', cooldownUntil: Date.now() + 60000 });
+  assert.equal(rpc.rqEtScene(7401, 5), true, 'a settled task must not block the next map');
+  assert.equal(rpc.rqEtScene(0, 1), true, 'leaving a map stays a normal scene request');
+  assert.equal(guard.status().locked, false);
   assert.deepEqual(harness.report().errors, []);
 });
 

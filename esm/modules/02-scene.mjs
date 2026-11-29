@@ -3,22 +3,17 @@
  * Giữ và nhả lease để hai module không cùng chiếm một map. Có claim combat theo lane người chơi, lane đồng hành và lane di chuyển, kèm ưu tiên.
  * Module không sở hữu lane thì không được chọn skill, gửi đòn hoặc đổi tốc độ di chuyển.
  * Stage ownership tách riêng: resume ải và thí luyện không được giành stage.auto của nhau.
- * API này không tự khởi tạo đổi cảnh và không tự tạo timer riêng; nó chỉ bọc
- * rqEtScene để giữ map khi một việc đã xong và đang chờ (TQ/LL/PV đã clear
- * chờ wave mới, hoặc cooldown 3 giờ của Thần Thú vô hạn). Khi đang đánh hoặc
- * ở map thường không can thiệp vào lệnh đổi map.
+ * API này không tự khởi tạo đổi cảnh và không tự tạo timer riêng. rqEtScene
+ * đi thẳng tới client: không giữ map, không chặn đổi map, không tự thoát map.
  */
 /* ===== READ THIS FIRST (contributor notes) =====
  * Owns: trọng tài lease cảnh, 3 lane combat (player/companion/movement) và
- *   stage ownership. Chỉ bọc rqEtScene để GIỮ map khi việc đã xong và đang chờ
- *   wave/cooldown; không đuổi một trận đang đánh. KVPV_SCENE_ENTRY_GUARD.exit()
- *   là lối thoát có kiểm guard, chỉ được gọi khi module khác xác nhận đơ cast.
+ *   stage ownership. Không bọc rqEtScene và không thoát map khi đơ cast.
  * Never: không RPC riêng, không timer riêng. Module không có lane thì không
  *   selectSkill, không combat, không đổi tốc độ di chuyển.
- * Watch: state.lease có ttl; sceneEntry.holds là Map các hold có nguồn;
- *   combatDispatcher.lanes và stageOwnership.holders là hai bảng quyền riêng.
- * Debug: KVPV.core.scene.status() -> owner, canCombat, canDaily, canStage;
- *   KVPV_SCENE_ENTRY_GUARD.status() -> locked, reason, holds.
+ * Watch: state.lease có ttl; combatDispatcher.lanes và stageOwnership.holders
+ *   là hai bảng quyền riêng.
+ * Debug: KVPV.core.scene.status() -> owner, canCombat, canDaily, canStage.
  * Trap: claim() hết hạn rất nhanh; quên withdraw() là lane bị nghẽn.
  */
 import {getKVPV_CONFIRM_POPUPS as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_DAILY_TRIAL as __getKVPV2,getKVPV_EIGHT_FLOOR as __getKVPV3,getKVPV_FAR_SCOPE as __getKVPV4,getKVPV_HITRUN1 as __getKVPV5,getKVPV_MODE as __getKVPV6,getKVPV_TQ_SCOPE as __getKVPV7} from '../api.mjs';
@@ -257,238 +252,20 @@ export function initialize(){
   const stageOwnership=createStageOwnership({now,ttlMs:15000});
   W.KVPV_STAGE_OWNERSHIP=stageOwnership;
 
-  // Every module (engine, daily, red dots, events, Beast Island, ...) reaches
-  // the same native rqEtScene. Never reject a map swap just because a far-ring
-  // or dungeon scope exists. A hold may only come from a settled/done state:
-  // a cleared far-ring waiting for its next wave, or any event/dungeon whose
-  // own status reports a cooldown/backoff/waiting-entry window. Holds are
-  // named so several events can finish without clobbering one another, and
-  // release independently when each cycle is ready again.
-  const sceneEntry={installed:false,locked:false,reason:'',until:0,
-    denied:0,lastReason:'',lastTarget:null,history:[],holds:new Map()};
-  const AUTO_HOLD_SOURCES=Object.freeze([
-    'KVPV_BEAST_ISLAND','KVPV_CROSSSERVER_ACHIEVEMENTS','KVPV_DAILY',
-    'KVPV_DAILY_TRIAL','KVPV_EIGHT_CHEST','KVPV_EIGHT_FLOOR','KVPV_EVENTS9',
-    'KVPV_EVENTS13','KVPV_EVENTS24','KVPV_EVENTS25','KVPV_EVENT_PRIORITY',
-    'KVPV_FESTIVAL_FREE','KVPV_FOUR_WORSHIP','KVPV_FREE_DAILY_BAG',
-    'KVPV_FREE_DAILY_SIGN','KVPV_GUILD_BOSS','KVPV_IDLE_DAILY',
-    'KVPV_LILIAN_TEAM_REWARDS','KVPV_LOGIN_STREAK','KVPV_MARRY_ARENA',
-    'KVPV_MARRY_REWARDS','KVPV_MATHAN_RAGE','KVPV_MATHAN_SUMMON',
-    'KVPV_PEAK_CHEST','KVPV_PEAK_COMPLETION','KVPV_QUIZ_AUTO',
-    'KVPV_RUNE_BOSS','KVPV_SEASON_REWARDS','KVPV_SUMMON_BOSS',
-    'KVPV_TIEN_DUYEN_DAI_CHIEN','KVPV_XIANFU_TASKS'
-  ]);
-  const autoSources=new Set(AUTO_HOLD_SOURCES);
-  const SETTLED_HOLD_RE=/(cooldown|backoff|done|finished|completed|three_.*dead|waiting[_-]?(cycle|entry|round|cooldown|retry)|entry_backoff|infinite_cycle|đã xong|đã hạ|đã nhận|chờ \d+|hết hạn)/i;
-  const HOLD_UNTIL_KEYS=['sceneHoldUntil','cooldownUntil','nextEntryAt','nextAttempt',
-    'nextRetryAt','retryAt','pausedUntil','until','nextAt'];
-  const HOLD_MS_KEYS=['sceneHoldInMs','cooldownMs','nextRetryInMs','retryInMs'];
-
-  function scenarioConfig(){return W.KVPV_MODULE_SCENARIOS||null;}
-  function configSources(){
-    const cfg=scenarioConfig();
-    const list=Array.isArray(cfg?.modules)?cfg.modules
-      .filter(module=>module?.autoHold===true&&typeof module.global==='string')
-      .map(module=>module.global):null;
-    return list&&list.length?list:AUTO_HOLD_SOURCES;
-  }
-  function configModule(name){
-    const cfg=scenarioConfig();
-    return Array.isArray(cfg?.modules)?cfg.modules.find(module=>module?.global===name)||null:null;
-  }
-  function configSettledRe(moduleCfg){
-    const cfg=scenarioConfig();
-    const parts=[...(Array.isArray(cfg?.defaults?.settledReasons)?cfg.defaults.settledReasons:[]),
-      ...(Array.isArray(moduleCfg?.settledReasons)?moduleCfg.settledReasons:[])];
-    return parts.length?new RegExp(parts.join('|'),'i'):SETTLED_HOLD_RE;
-  }
-  function configUntilKeys(moduleCfg){
-    const cfg=scenarioConfig();
-    return [...(Array.isArray(cfg?.defaults?.deadlineKeys)?cfg.defaults.deadlineKeys:HOLD_UNTIL_KEYS),
-      ...(Array.isArray(moduleCfg?.deadlinePaths)?moduleCfg.deadlinePaths:[])];
-  }
-  function configMsKeys(){
-    const cfg=scenarioConfig();
-    return Array.isArray(cfg?.defaults?.deadlineMsKeys)?cfg.defaults.deadlineMsKeys:HOLD_MS_KEYS;
-  }
-  function getPath(object,path){
-    return String(path||'').split('.').reduce((value,key)=>value?.[key],object);
-  }
-  function sourceNames(){
-    const set=new Set(configSources());
-    for(const name of autoSources)set.add(name);
-    return [...set];
-  }
-
-  function numberMs(value){const n=Number(value);return Number.isFinite(n)&&n>0?n:0;}
-  function setHoldInternal(owner,reason,until=0){
-    const key=String(owner||'manual');
-    sceneEntry.holds.set(key,{owner:key,reason:String(reason||key),until:numberMs(until),at:Date.now()});
-  }
-  function clearHoldInternal(owner){sceneEntry.holds.delete(String(owner));}
-  function publishHolds(){
-    const t=Date.now();
-    for(const [owner,hold] of sceneEntry.holds)if(hold.until&&t>=hold.until)sceneEntry.holds.delete(owner);
-    const active=[...sceneEntry.holds.values()].sort((a,b)=>a.at-b.at);
-    sceneEntry.locked=active.length>0;
-    sceneEntry.reason=active.length?active[active.length-1].reason:'';
-    sceneEntry.until=active.reduce((max,hold)=>Math.max(max,hold.until||0),0)||0;
-    return active;
-  }
-
-  function holdState(owner,state,moduleCfg){
-    if(!state||typeof state!=='object')return null;
-    const explicit=state.sceneHold;
-    if(explicit&&typeof explicit==='object'){
-      if(explicit.active===false)return null;
-      return {reason:String(explicit.reason||owner),until:numberMs(explicit.until)};
-    }
-    const text=[state.reason,state.lastReason,state.phase,state.status,state.diagnosis]
-      .filter(Boolean).map(String).join(' ');
-    if(!configSettledRe(moduleCfg).test(text))return null;
-    const t=Date.now();
-    let until=0;
-    for(const key of configUntilKeys(moduleCfg)){
-      const n=Number(getPath(state,key));
-      if(Number.isFinite(n)&&n>t){until=n;break;}
-    }
-    if(!until){
-      for(const key of configMsKeys()){
-        const ms=Number(getPath(state,key));
-        if(Number.isFinite(ms)&&ms>0){until=t+ms;break;}
-      }
-    }
-    if(!until)return null;
-    return {reason:String(state.reason||state.phase||state.status||owner),until};
-  }
-
-  function syncHold(owner,state){
-    const detected=holdState(owner,state);
-    if(detected)setHoldInternal(owner,detected.reason,detected.until);
-    else clearHoldInternal(owner);
-    return sceneEntryStatus();
-  }
-  function registerSource(name){
-    const key=String(name||'');
-    if(!/^KVPV_[A-Za-z0-9_]+$/.test(key))throw Error('Scene hold source must be a KVPV_* global');
-    autoSources.add(key);
-    return sceneEntryStatus();
-  }
-  function refreshAutoHolds(){
-    for(const name of sourceNames()){
-      const owner='source:'+name;
-      const api=W[name];
-      if(!api||typeof api.status!=='function'){clearHoldInternal(owner);continue;}
-      let state=null;
-      try{state=api.status();}catch(_){clearHoldInternal(owner);continue;}
-      const detected=holdState(owner,state,configModule(name));
-      if(detected)setHoldInternal(owner,name+':'+detected.reason,detected.until);
-      else clearHoldInternal(owner);
-    }
-  }
-
-  function lockScene(reason,options={}){
-    const owner=String(options?.owner??reason??'manual');
-    setHoldInternal(owner,reason,options?.until);
-    return sceneEntryStatus();
-  }
-  function unlockScene(reason='manual'){
-    const key=String(reason||'manual');
-    if(key==='all'||key==='manual'){
-      for(const owner of [...sceneEntry.holds.keys()]){
-        if(!String(owner).startsWith('source:')&&owner!=='far_ring_done_waiting')clearHoldInternal(owner);
-      }
-    }else{
-      for(const [owner,hold] of [...sceneEntry.holds]){
-        if(owner===key||hold.reason===key||hold.reason.endsWith(':'+key))clearHoldInternal(owner);
-      }
-    }
-    return sceneEntryStatus();
-  }
-
-  function autoDoneScope(){
-    const far=__getKVPV4?.(),scope=far?.status?.()||{};
-    if(scope.inside!==true||far?.isFarRing?.(scope.kind)!==true)return null;
-    const mode=String(W.KVPV_MODE?.status?.(false)?.mode??'');
-    const running=W.KVPV_TH300?.status?.(false)?.running===true;
-    if(running||(mode&&mode!=='OFF'))return null;
-    return 'far_ring_done_waiting';
-  }
-
-  function refreshAutoLock(){
-    refreshAutoHolds();
-    const auto=autoDoneScope();
-    if(auto)setHoldInternal('far_ring_done_waiting',auto,0);
-    else clearHoldInternal('far_ring_done_waiting');
-    publishHolds();
-  }
-
-  function entryDecision(args){
-    refreshAutoLock();
-    if(!sceneEntry.locked)return {allow:true,reason:'not_locked'};
-    // A cooldown hold only prevents swapping dungeons while still inside one.
-    // Once back on a common map the actor is free to enter Yêu Vương or any
-    // other task; the owning module still gates its own cooldown re-entry.
-    if(scenarioConfig()?.defaults?.commonSceneBypass!==false&&
-       W._Ba?._$a?.SceneUtil?.isCommonScene===true)
-      return {allow:true,reason:'common_scene_allowed'};
-    const target=Number(args?.[0]);
-    if(!Number.isFinite(target))return {allow:true,reason:'no_target'};
-    if(target===0)return {allow:true,reason:'exit_allowed'};
-    const scope=__getKVPV4?.()?.status?.()||{};
-    const current=Number(scope.current??W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
-    if(Number.isFinite(current)&&target===current)return {allow:true,reason:'same_scope'};
-    return {allow:false,reason:sceneEntry.reason||'scene_locked',
-      target,current:Number.isFinite(current)?current:null,kind:String(scope.kind??'')};
-  }
-
+  // Scene entry guard is gone. Native rqEtScene is not wrapped, nothing is held, and nothing exits the map from here.
   function sceneEntryStatus(){
-    refreshAutoLock();
-    const active=publishHolds();
-    return {installed:sceneEntry.installed,locked:sceneEntry.locked,reason:sceneEntry.reason,
-      until:sceneEntry.until||null,denied:sceneEntry.denied,
-      lastReason:sceneEntry.lastReason,lastTarget:sceneEntry.lastTarget,
-      scenarioVersion:scenarioConfig()?.version??null,
-      holds:active.map(hold=>({owner:hold.owner,reason:hold.reason,until:hold.until||null}))};
+    return {installed:false,locked:false,reason:'',until:null,denied:0,lastReason:'',lastTarget:null,holds:[]};
   }
-
-  function installSceneEntryGuard(){
-    const root=W._Ba?._sst?._Cht?.inst;
-    if(!root||typeof root.rqEtScene!=='function'||root.__KVPV_SCENE_ENTRY_GUARD===true)
-      return sceneEntryStatus();
-    const original=root.rqEtScene;
-    const guarded=function(...args){
-      const decision=entryDecision(args);
-      if(!decision.allow){
-        sceneEntry.denied++;sceneEntry.lastReason=decision.reason;sceneEntry.lastTarget=decision.target;
-        sceneEntry.history.push({at:now(),...decision});
-        if(sceneEntry.history.length>opts.maxHistory)sceneEntry.history.shift();
-        return false;
-      }
-      return original.apply(this,args);
-    };
-    Object.defineProperty(guarded,'__KVPV_SCENE_ENTRY_GUARD',{value:true,enumerable:false,configurable:false});
-    try{root.rqEtScene=guarded;sceneEntry.installed=true;}catch(_){sceneEntry.installed=false;}
-    return sceneEntryStatus();
-  }
-
-  // Explicit, guarded map exit for automation recovery. It goes through the
-  // same rqEtScene wrapper as every other scene change, so a settled hold can
-  // still deny it. Callers must decide *when* an exit is legitimate; this
-  // function only sends the one native exit request and reports the result.
-  function requestSceneExit(reason='auto'){
-    const rpc=W._Ba?._sst?._Cht?.inst;
-    if(typeof rpc?.rqEtScene!=='function')return {ok:false,reason:'rpc_unavailable'};
-    const decision=entryDecision([0,1]);
-    if(decision.allow===false)return {ok:false,reason:decision.reason};
-    try{return {ok:rpc.rqEtScene(0,1)!==false,reason:String(reason||'auto')};}
-    catch(error){return {ok:false,reason:String(error?.message||error)};}
-  }
-
+  function entryDecision(){return {allow:true,reason:'not_locked'};}
+  function lockScene(){return sceneEntryStatus();}
+  function unlockScene(){return sceneEntryStatus();}
+  function syncHold(){return sceneEntryStatus();}
+  function registerSource(){return sceneEntryStatus();}
+  function installSceneEntryGuard(){return sceneEntryStatus();}
+  function requestSceneExit(){return {ok:false,reason:'guard_removed'};}
   W.KVPV_SCENE_ENTRY_GUARD=Object.freeze({status:sceneEntryStatus,decision:entryDecision,
     lock:lockScene,unlock:unlockScene,sync:syncHold,registerSource,
-    exit:requestSceneExit,install:installSceneEntryGuard,sources:AUTO_HOLD_SOURCES});
-  installSceneEntryGuard();
+    exit:requestSceneExit,install:installSceneEntryGuard,sources:[]});
 
   
 

@@ -6,13 +6,12 @@
 /* ===== READ THIS FIRST (contributor notes) =====
  * Owns: một chủ duy nhất bật/tắt mode đánh (BOSS, BOSS_TH, BOSS_TH300, SCAN),
  *   làm handoff boss ở vòng xa và chạy watchdog khi không có cast.
- * Never: không RPC trực tiếp — khi đơ cast quá lâu chỉ gọi
- *   KVPV_SCENE_ENTRY_GUARD.exit(), chính guard đó mới rqEtScene(0). Không cho
+ * Never: không RPC trực tiếp và không thoát map khi đơ cast. Không cho
  *   hai combat owner chạy cùng lúc; reselect chỉ dùng native selectTar(1,-1).
  *   stop() có latch modeStopping chống đệ quy.
  * Watch: towerAttempt / lastTianQuanKey là generation key theo cặp (id, occ);
- *   lastFarRecoveryKey/At/Blocked chặn recovery lặp; farWatchdog* đếm lần sửa;
- *   farExitSentKey khoá một lần thoát map cho mỗi lần vào/tầng. no-cast lấy
+ *   lastFarRecoveryKey/At/Blocked chặn recovery lặp; farWatchdog* đếm lần sửa.
+ *   no-cast lấy
  *   max(TH300.fastCasts, TH300.castAttempts) — cả hai chỉ đếm cast của nhân
  *   vật chính, pet/thần thú/ngự thú không làm watchdog tưởng còn sống.
  * Debug: KVPV_MODE.status() -> actorValid, bossAutoBlocked,
@@ -629,30 +628,6 @@ __esmLocal10=watchMap;
     }catch(error){S.lastError=String(error?.message||error);if(Array.isArray(actions))actions.push('skill_profile_error');return false;}
   }
 
-  // Final safety for "vào map rồi đơ cast": after two bounded repair turns
-  // and a longer no-cast window, ask the scene guard to leave the map once.
-  // It never calls rqEtScene itself and never exits during a centre tap/probe
-  // or while an event/manual/UI/death hold is active (those gates are checked
-  // by the caller before this runs).
-  function maybeExitFrozenFarMap(scope,st,now,actions){
-    const key=String(scope.kind)+'/'+String(scope.current??'')+'/'+String(scope.floor??'');
-    if(farExitSentKey===key)return;
-    const limit=farFrozenExitMs();
-    if(now-lastFarCastAt<limit||farEntryRecoveries<2)return;
-    if(S.mode===MODE.OFF||!scopedMode)return;
-    if(st?.centreTap?.active===true)return;
-    if(W.KVPV_SCENE_ENTRY_GUARD?.status?.()?.locked===true)return;
-    const exit=W.KVPV_SCENE_ENTRY_GUARD?.exit;
-    if(typeof exit!=='function')return;
-    farExitSentKey=key;farExitSentAt=now;farExitCount++;
-    let result=null;
-    try{result=exit('far_cast_frozen');}
-    catch(error){S.lastError=String(error?.message||error);}
-    lastFarExitReason=String(result?.reason??(S.lastError||'scene_exit_requested'));
-    actions.push(result?.ok===true?'far_exit':'far_exit_blocked:'+lastFarExitReason);
-    log('FAR-EXIT',key+'/'+lastFarExitReason);
-  }
-
   // Last-resort recovery for the shared "stands at 310 but casts nothing"
   // state. It only runs after a real no-cast window, never on entry, and it
   // keeps every user/UI/death/event/manual gate. The earlier version only
@@ -775,7 +750,6 @@ __esmLocal10=watchMap;
       }catch(error){actions.push('far_recover_error');S.lastError=String(error?.message||error);}
     }
 
-    maybeExitFrozenFarMap(scope,st,now,actions);
     lastFarWatchdogReason=reason+'/'+(actions.join('+')||'no_action');
     log('FAR-WATCHDOG',String(scope.kind)+'/'+lastFarWatchdogReason);
   }

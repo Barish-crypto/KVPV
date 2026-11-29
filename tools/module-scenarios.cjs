@@ -57,11 +57,10 @@ function run(options = {}) {
     sandbox[scenario.global] = { status: () => resolveDeadlines(scenario.state) };
     const status = guard.status();
     const decision = guard.decision([2616, 1]);
-    const denied = decision.allow === false;
-    if (denied !== Boolean(scenario.expectDenied))
-      failures.push(`${scenario.name}: expected denied=${Boolean(scenario.expectDenied)}, got ${denied} (${decision.reason})`);
-    if (scenario.holdOwner && !status.holds.some(hold => hold.owner === scenario.holdOwner))
-      failures.push(`${scenario.name}: missing hold owner ${scenario.holdOwner}`);
+    if (decision.allow !== true)
+      failures.push(`${scenario.name}: scene changes must stay allowed (${decision.reason})`);
+    if (status.locked || status.holds.length)
+      failures.push(`${scenario.name}: scene guard must not hold the map`);
     const harnessErrors = harness.report().errors;
     if (harnessErrors.length) failures.push(`${scenario.name}: console errors ${harnessErrors.length}`);
     checks.push({
@@ -81,10 +80,10 @@ function run(options = {}) {
     const until = Date.now() + 60000;
     guard.sync(owner, { reason: 'done_waiting_cooldown', cooldownUntil: until });
     const held = guard.status().holds.some(hold => hold.owner === owner);
-    if (!held) failures.push(`${module.global}: settled state did not create a hold`);
+    if (held) failures.push(`${module.global}: settled state must not create a scene hold`);
     guard.sync(owner, { reason: 'idle', cooldownUntil: 0 });
     const cleared = !guard.status().holds.some(hold => hold.owner === owner);
-    if (!cleared) failures.push(`${module.global}: ready state did not clear the hold`);
+    if (!cleared) failures.push(`${module.global}: ready state left a scene hold`);
     checks.push({ name: 'lifecycle:' + module.global, held, cleared });
   }
 
