@@ -798,15 +798,24 @@ export function initialize(){
   function farStandoffOff(){return W.__KVPV_FAR_STANDOFF_OFF===true;}
   function farRingMin(){return farStandoffOff()?FAR_MELEE_MIN:FAR_RING_MIN;}
   function farRingMax(){return farStandoffOff()?FAR_MELEE_MAX:FAR_RING_MAX;}
-  const askGap=()=>{const n=Number(W.KVPV_ASK_GAP_MS??50);return Number.isFinite(n)&&n>=1&&n<=5000?n:50;};
+  const FAR_RING_SCOPES=Object.freeze(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
+  const askGap=()=>{const n=Number(W.KVPV_ASK_GAP_MS??50);
+    // Far-ring-only faster floor. The shared 50ms default still applies on
+    // every other map and in KVPV_SKILL_PACING.status(), so existing profiles
+    // and dashboards keep their meaning. 8ms is the historical client
+    // disconnect floor: never schedule below it, even with a console override.
+    const far=Number(W.KVPV_FAR_ASK_GAP_MS??30);
+    if(FAR_RING_SCOPES.includes(String(__getKVPV4()?.status?.()?.kind??''))&&
+       Number.isFinite(far)&&far>=8&&far<=5000)return Math.min(n,far);
+    return Number.isFinite(n)&&n>=1&&n<=5000?n:50;};
   // Scanning faster than the shared ask gate only burns wakeups: the sweep
   // cannot ask again before askGap() anyway. Keep the configured scanMs as a
   // floor for compatibility but never schedule below the current ask gap, so
   // the visual governor's throttling also reduces timer pressure.
+  // tick() reschedules when this value changes on far-ring entry/exit.
   const effectiveScanMs=()=>Math.max(Number(CFG.scanMs)||1,askGap());
   function restartScanTimer(){const ms=effectiveScanMs();if(ST.timer!==null){(__getKVPV20()?.timers?.clearInterval??W.clearInterval)(ST.timer);}ST.scheduledScanMs=ms;const schedule=__getKVPV20()?.timers?.setInterval??W.setInterval;ST.timer=typeof schedule==='function'?schedule(tick,ms):null;return ms;}
   const STAGE_KIND='THIEN'+'_QUAN',TOWER_KIND='LINH'+'_LUNG',RUNE_KIND='PHU'+'_VAN';
-  const FAR_RING_SCOPES=Object.freeze(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
   // All three far-ring scopes now use the fixed-waypoint/cast-band split that
   // Thiên Quan introduced, so standing still also applies to Linh Lung / Phù Văn.
   const tqStandStill=__captureESMFunction((()=>FAR_RING_SCOPES.includes(__getKVPV4()?.status?.()?.kind)&&W.KVPV_MOVE_ATTACK?.standStill?.()===true),"tqStandStill");
@@ -1116,7 +1125,15 @@ __esmLocal79=strongestThGapBasic;
 
     for(const key of ['goal','min','max','scanMs']){const descriptor=Object.getOwnPropertyDescriptor(CFG,key);let base=CFG[key];Object.defineProperty(CFG,key,{enumerable:true,configurable:true,get(){
 __esmLocal89=__captureESMMethod(this,"get","init");
-if(tqDistanceOnly()&&key!=='scanMs'){if(farRingBoss()&&farStandoffOff())return key==='goal'?FAR_MELEE_GOAL:key==='min'?FAR_MELEE_MIN:FAR_MELEE_MAX;return key==='goal'?310:key==='min'?300:320;}if(key==='scanMs'&&tqFive?.active())return 100;return descriptor.get?descriptor.get():base;},set(value){
+if(tqDistanceOnly()&&key!=='scanMs'){if(farRingBoss()&&farStandoffOff())return key==='goal'?FAR_MELEE_GOAL:key==='min'?FAR_MELEE_MIN:FAR_MELEE_MAX;return key==='goal'?310:key==='min'?300:320;}
+if(key==='scanMs'&&tqFive?.active()){
+  // The five-basics profile used to pin the scan timer to 100ms even though
+  // the package asks for 1ms. effectiveScanMs() already floors the timer to
+  // the active ask gap, so in the three far-ring maps let the configured 1ms
+  // through: casts now follow KVPV_FAR_ASK_GAP_MS instead of a hidden 100ms
+  // cap. Other maps keep the old 100ms profile cap.
+  return FAR_RING_SCOPES.includes(String(__getKVPV4()?.status?.()?.kind??''))?1:100;}
+return descriptor.get?descriptor.get():base;},set(value){
 __esmLocal90=__captureESMMethod(this,"set","init");
 if(descriptor.set)descriptor.set(value);else base=value;}});}
 
@@ -3681,7 +3698,7 @@ __esmLocal299=status;
 
       positionTolerance:CFG.tolerance,positionRetries:ST.positionRetries,positionWaypointExtra:ST.positionOffset,nativeArrivalSnap:ST.arrivalSnap,nativeArrivalExtraTolerance:ST.arrivalSnap?1:0,movementCommands:ST.moves,recoveryResumes:ST.resumes,hitrunPhase:ST.lastOwnerPhase,
 
-      positioning:ST.positioning,castBlock:ST.castBlock,ringRecovery:{at:ST.ringRecoveryAt,distance:ST.ringRecoveryDistance,retries:ST.ringRecoveryRetries},centreTap:{...ST.centerTap},lastBossKey:ST.lastBossKey,lastBossPos:ST.lastBossPos?{...ST.lastBossPos}:null,farRecoveries:ST.farRecoveries||0,farRecoveryLast:ST.farRecoveryLast??null,paceMs:currentPace(),scanMs:CFG.scanMs,scheduledScanMs:ST.scheduledScanMs,effectiveScanMs:effectiveScanMs(),adaptivePacing:pacer?.status()??null,fastCasts:ST.fastCasts,blockedNativeSteering:ST.blockedSteering,
+      positioning:ST.positioning,castBlock:ST.castBlock,ringRecovery:{at:ST.ringRecoveryAt,distance:ST.ringRecoveryDistance,retries:ST.ringRecoveryRetries},centreTap:{...ST.centerTap},lastBossKey:ST.lastBossKey,lastBossPos:ST.lastBossPos?{...ST.lastBossPos}:null,farRecoveries:ST.farRecoveries||0,farRecoveryLast:ST.farRecoveryLast??null,paceMs:currentPace(),scanMs:CFG.scanMs,scheduledScanMs:ST.scheduledScanMs,effectiveScanMs:effectiveScanMs(),farAskGapMs:Number(W.KVPV_FAR_ASK_GAP_MS??30),adaptivePacing:pacer?.status()??null,fastCasts:ST.fastCasts,blockedNativeSteering:ST.blockedSteering,
 
       castAttempts:ST.castAttempts,confirmedCastHitPairs:ST.confirmedPairs,blockedOtherSkills:ST.blocked,
 
@@ -4096,6 +4113,14 @@ __esmLocal357=setAfterTHWait;
 
   function setTianQuanTHPace(value=10){const n=Number(value);if(!Number.isFinite(n)||n<1||n>1000)throw Error('TH pace must be 1..1000 ms');CFG.tqThPaceMs=n;return {paceMs:n,nativeCooldownPreserved:true};}
 
+  // Console-tunable far-ring ask floor. Native cooldown, lane claims and the
+  // shared non-far 50ms default are untouched; tick() reschedules the scan
+  // timer on the next tick when this changes.
+  function setFarAskGap(value=30){const n=Number(value);
+    if(!Number.isFinite(n)||n<8||n>5000)throw Error('Far-ring ask gap must be 8..5000 ms');
+    W.KVPV_FAR_ASK_GAP_MS=n;
+    return {farAskGapMs:n,effectiveMs:effectiveScanMs(),nativeCooldownPreserved:true};}
+
   // Priority mode is only a scheduling preference. Native cooldown, animation,
   // target and server confirmation still decide whether a Tuyệt Học lands.
   function setTuyetHocPriority(enabled=true,paceMs=CFG.tqThPaceMs){
@@ -4223,7 +4248,7 @@ __esmLocal383=setTianQuanFiveBasics;
   function setTianQuanTuyetHoc(enabled=true){if(!tqFive)return {enabled:false,available:false,reason:'five_basics_profile_not_loaded'};return tqFive.setTuyetHoc(enabled);}
 __esmLocal386=setTianQuanTuyetHoc;
 
-  const api={configureCombo,comboStatus,configureTowerJump,towerJumpStatus,configureCloakIllusion,cloakIllusionStatus,configureNativeCooldown,nativeCooldownStatus,configureDamageFirst,damageFirstStatus,setLocalLogAutoClear,tianQuan4100Diagnosis,setTianQuanTuyetHocVisualSpeed,setTianQuanBasicVisualSpeed,setTianQuanVisualSpeed,setTianQuanTuyetHoc,setTianQuanTHPace,setTuyetHocPriority,setTianQuanMpackExtras,setTianQuanFiveBasics,setBasicAnimationSpeed,atTqGoal:tqAtGoal,atTqCast:tqCastBand,isBasicOnly:__captureESMFunction((__esmLocal393=(()=>tqFive?.active()?(basicSolo4100Active()||!tqFive.allowsTuyetHoc()):CFG.basicOnly)),"isBasicOnly"),releaseOutsideScope,setClientPace,setScanInterval,setConfirmedTailCut,setAfterTHWait,setBasicPace,setInterleaved,setBurst,performance,dps,bossInfo,skill1008Info,version:'1.0.0',start,stop,status,report,setDistance,repairPolling,recoverFarRing,sync:tick,export:__captureESMFunction((__esmLocal394=(()=>JSON.stringify(report(),null,2))),"export"),history:__captureESMFunction((__esmLocal395=(()=>ST.history.slice())),"history")};
+  const api={configureCombo,comboStatus,configureTowerJump,towerJumpStatus,configureCloakIllusion,cloakIllusionStatus,configureNativeCooldown,nativeCooldownStatus,configureDamageFirst,damageFirstStatus,setLocalLogAutoClear,tianQuan4100Diagnosis,setTianQuanTuyetHocVisualSpeed,setTianQuanBasicVisualSpeed,setTianQuanVisualSpeed,setTianQuanTuyetHoc,setTianQuanTHPace,setFarAskGap,setTuyetHocPriority,setTianQuanMpackExtras,setTianQuanFiveBasics,setBasicAnimationSpeed,atTqGoal:tqAtGoal,atTqCast:tqCastBand,isBasicOnly:__captureESMFunction((__esmLocal393=(()=>tqFive?.active()?(basicSolo4100Active()||!tqFive.allowsTuyetHoc()):CFG.basicOnly)),"isBasicOnly"),releaseOutsideScope,setClientPace,setScanInterval,setConfirmedTailCut,setAfterTHWait,setBasicPace,setInterleaved,setBurst,performance,dps,bossInfo,skill1008Info,version:'1.0.0',start,stop,status,report,setDistance,repairPolling,recoverFarRing,sync:tick,export:__captureESMFunction((__esmLocal394=(()=>JSON.stringify(report(),null,2))),"export"),history:__captureESMFunction((__esmLocal395=(()=>ST.history.slice())),"history")};
 
   ensureScanMates();
   W.KVPV_TH300=api;

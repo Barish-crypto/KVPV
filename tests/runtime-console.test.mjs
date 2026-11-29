@@ -35,6 +35,38 @@ test('scheduler status calls stay silent by default', () => {
   assert.deepEqual(harness.report().errors, []);
 });
 
+test('far-ring maps cast on a faster ask floor than normal maps', () => {
+  for (const scenario of ['THIEN_QUAN', 'LINH_LUNG', 'PHU_VAN']) {
+    const harness = makeHarness({ scenario });
+    harness.boot();
+    harness.driveFarRing();
+    harness.advance(100, 4);
+    const th = harness.sandbox.KVPV_TH300;
+    let status = th.status(false);
+    assert.equal(status.farAskGapMs, 30, scenario + ' must expose the far ask floor');
+    assert.equal(status.effectiveScanMs, 30, scenario + ' scan must follow the far floor');
+    assert.equal(status.scheduledScanMs, 30, scenario + ' timer must be rescheduled');
+    assert.equal(typeof th.setFarAskGap, 'function');
+    const applied = th.setFarAskGap(40);
+    assert.equal(applied.farAskGapMs, 40);
+    assert.equal(applied.effectiveMs, 40);
+    assert.equal(applied.nativeCooldownPreserved, true);
+    harness.advance(100, 2);
+    status = th.status(false);
+    assert.equal(status.scheduledScanMs, 40, scenario + ' live override must reschedule');
+    assert.throws(() => th.setFarAskGap(4), /8\.\.5000 ms/,
+      'the historical disconnect floor must stay protected');
+    th.setFarAskGap(30);
+    assert.deepEqual(harness.report().errors, []);
+  }
+  const normal = makeHarness();
+  normal.boot();
+  normal.advance(100, 2);
+  assert.equal(normal.sandbox.KVPV_ASK_GAP_MS, 50, 'global ask default stays 50ms');
+  assert.equal(normal.sandbox.KVPV_TH300.status(false).effectiveScanMs, 50,
+    'non far-ring maps keep the documented 50ms floor');
+});
+
 test('Linh Lung far-ring scenario starts TH300 at the 307 goal without errors', () => {
   const report = run({ scenario: 'LINH_LUNG', steps: 120, stepMs: 100 });
   assert.deepEqual(report.initErrors, {});
