@@ -104,3 +104,39 @@ Chỉ số sau vòng 2:
 | Build ID | `810f87dc6fe4` | `f62ff6ba1194` |
 
 Xác thực vòng 2: `npm run build` thành công (`f62ff6ba1194`, extension `7d4244f3aacc`), `node build-android.cjs` thành công, 0 binding chết còn lại. Không có module/wrapper/dependency/cache mới. Test vẫn không chạy theo chỉ thị hiện hành.
+
+## 8. Performance engineering audit
+
+Phạm vi: CPU, RAM, event loop, allocation, scheduling, cache lifecycle. Không có profiler trong game ở môi trường này; các số liệu dưới là **benchmark proxy trong Node** với source thật được trích ra, không phải đo FPS/CPU in-game. Không tuyên bố cải thiện tổng thể khi chưa đo được.
+
+### 8.1 Điểm nghẽn thực tế đã xử lý
+
+| Vấn đề | Bằng chứng / đo | Xử lý | Kết quả đo |
+|---|---|---|---|
+| `09-combat-engine.mjs` gọi `FAR_SCOPE.status()` ~12 lần/tick ở poll 1 ms; `tower()` fallback tới 500 `getCfgByLv` | Benchmark trích hàm `tower()` thật: 501 config lookup/status; 12 status/tick = 0,06137 ms/tick | Chụp 1 `scope` snapshot đầu `tick()`, truyền vào `far(scope)`/`ring(target,scope)` cho các đọc trước claim; giữ nguyên re-validation cuối trước cast (`:315`, `:328`, `:330`, `:354`) | 5 status/tick = 0,0254 ms/tick; **−58,6% chi phí riêng của thành phần scope-status**. Không suy ra −58,6% CPU tổng |
+| `08-range-evidence.mjs` `ST.proofs/evidence/stats` keyed theo `occ` không bao giờ xóa | Mô phỏng 1.000 spawn × 8 skill × 100 observation: 8.000 entry, ~48,5 MB retained | Thêm `boundMap(map,64)` ngay trong module, giới hạn 64 key/map (reader chỉ đọc `occ` hiện tại) | 64 entry/map, ~5,7 MB retained trong cùng mô phỏng |
+| `20-daily-trial.mjs:303` `setTimeout(0)` không lưu id, `stop()` không hủy | Đọc source: fire-and-forget callback | Lưu `S.copyTimer`, hủy trong `stop()`, null khi fire | Cleanup đầy đủ; không đổi thứ tự xử lý |
+
+### 8.2 bottleneck chỉ "trông có vẻ chậm" — không đổi
+
+- `01-red-dot-module.mjs`: nhiều `getRole`/`filter`/`Set` nhưng quét ở `redScanMs=10000` (0,1 Hz); không đáng đổi.
+- `82-move-visual99.mjs` / `83-movement-observer.mjs`: timer 1000 ms; wrapper tween rẻ.
+- `00-boss-session.mjs` / `00-combat-metrics.mjs`: deep clone trong `status()`, nhưng bounded và tần suất thấp; không sửa.
+- Promise: một `Promise.allSettled` duy nhất trong `stopAll()`, có abort trước; các `await` trong loop được guard bởi `valid()`/generation; không có fan-out vô hạn.
+- Không tìm thấy async boundary giữa native `selectSkill()` và `combat()` trong PvE/PvP.
+- Caches hiện có (`varietyMemo`, `speedClips`, `redDotWaitQueue`, `tuLaClaims`, observer caps) đều có bound/expiry/clear; an toàn.
+
+### 8.3 Chưa xử lý
+
+- `09-range-keeper310.mjs` hook `moveTo` đọc lại scope/status nhiều lần; muốn sửa cần đổi signature `eligible()`/`expeditionFinalBoss()` trong `00-far-scope.mjs`. Rủi ro latch/target ordering, không tự ý đổi.
+- Không có số liệu CPU/RAM in-game; benchmark proxy chỉ chứng minh chi phí tương đối của từng thành phần.
+
+### 8.4 Chỉ số build sau audit hiệu năng
+
+| Chỉ số | Trước | Sau |
+|---|---:|---:|
+| ESM LOC | 113.836 | 113.837 |
+| `KVPV_V1_FULL.js` | 3.752.104 B | 3.752.456 B |
+| Build ID | `f62ff6ba1194` | `157f6d2d47e9` |
+
+Bundle tăng nhẹ 352 byte do thêm parameter/helper; độ phức tạp runtime giảm, nhưng **không tuyên bố tăng hiệu năng tổng thể** khi chưa đo trong game. Catalog vẫn 127/127/127; build Android thành công.

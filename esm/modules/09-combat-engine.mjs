@@ -79,7 +79,7 @@ export function initialize(){
  }
  const MOVE={obj:null,base:null,applied:null};
  const position=__captureESMFunction((__esmLocal1=(o=>{const p=o?.property?.get?.('position'),x=Number(p?.x),y=Number(p?.y);return p&&Number.isFinite(x)&&Number.isFinite(y)?{x,y}:null;})),"position");
- function ring(target){const scope=__getKVPV5()?.status?.(),kind=scope?.kind;
+ function ring(target,scope=__getKVPV5()?.status?.()){const kind=scope?.kind;
   if(!rangedKinds.has(kind))return {needed:false,ok:true,distance:null};
   const a=position(components().a),b=position(target);
   if(!scope?.inside||!a||!b)return {needed:true,ok:false,distance:null};
@@ -117,8 +117,8 @@ __esmLocal2=ring;
   return Number(W._Ba?._$a?.SceneUtil?.curScene)===17||
    Number(W._ft?._po?.ins?.getCfgById?.(map)?.[7])===17;
  }),"hongHoang");
- const far=__captureESMFunction((__esmLocal4=(()=>{
-  const x=(__getKVPV5()??__getKVPV8()),scope=x?.status?.();
+ const far=__captureESMFunction((__esmLocal4=((scope=__getKVPV5()?.status?.())=>{
+  const x=(__getKVPV5()??__getKVPV8());
   if(scope?.inside===true&&scope.kind==='EXPEDITION'){
    const role=W._C?._Ba?.instance?.getRole?.(Number(actor));
    const target=role?.getComponent?.(W._d?._Yct?._Het)?.target;
@@ -239,15 +239,15 @@ __esmLocal7=recordReason;
   S.busy=true;
   S.nativeSelectionWaitMs=null;
   try{
+   const scope=__getKVPV5()?.status?.();
    moveRole=components().a;
    // Movement boost is a client-only helper for whoever walks the boss ring.
    // It must be independent of the combat lane: while 08/TH300 owns casting,
    // this engine still owns movement and the actor needs the speed to close
    // the 310 band. Gate it on the movement lane only.
    if(hongHoang()){restoreMove();S.reason='honghoang_combat_paused';return;}
-   if(!far()){
+   if(!far(scope)){
     const daily=__getKVPV2()?.quickState?.();
-    const scope=__getKVPV5()?.status?.();
     // Daily scene 10 (Yeu Vuong) uses native encounter combat; do not steal its skill sender.
     S.reason=scope?.inside===true&&scope.kind==='EXPEDITION'?'expedition_waiting_final_boss':
       daily?.running===true&&daily?.job==='yeuvuong'&&daily?.step==='fighting'&&Number(daily?.scene)===10
@@ -268,7 +268,7 @@ __esmLocal7=recordReason;
    const {a,skill,combat}=components();
    if(!a||!skill||typeof combat?.combat!=='function'){S.reason='waiting_native_components';return;}
    let nativeTarget=combat.target;
-   if(__getKVPV5()?.status?.()?.kind==='EXPEDITION'&&__getKVPV5()?.expeditionFinalBoss?.(nativeTarget)!==true){
+   if(scope?.kind==='EXPEDITION'&&__getKVPV5()?.expeditionFinalBoss?.(nativeTarget)!==true){
     const boss=__getKVPV5()?.expeditionFinalTarget?.();
     if(boss&&boss!==nativeTarget&&typeof combat.setTarget==='function'){combat.setTarget(boss);nativeTarget=combat.target||boss;}
    }
@@ -280,21 +280,21 @@ __esmLocal7=recordReason;
    const stale=!nativeTarget||(!expeditionBoss&&type===4)||(Array.isArray(hpNow)&&Number(hpNow[0])<=0);
    if(stale){
      const now=Date.now();
-     if(__getKVPV5()?.status?.()?.kind!=='EXPEDITION'&&now-S.lastTargetSearchAt>=1000&&typeof W._Ba?._rJ?._O$?.ins?.selectTar==='function'){
+     if(scope?.kind!=='EXPEDITION'&&now-S.lastTargetSearchAt>=1000&&typeof W._Ba?._rJ?._O$?.ins?.selectTar==='function'){
        S.lastTargetSearchAt=now;W._Ba._rJ._O$.ins.selectTar(1,-1);S.targetSearches++;
      }
      S.reason='waiting_native_boss_target';return;
    }
    if(!Number.isFinite(type)||(!expeditionBoss&&type!==1&&type!==0)){S.reason='non_monster_target';return;}
-   if(__getKVPV5()?.status?.()?.kind==='EXPEDITION'){
-    const gate=ring(nativeTarget);
+   if(scope?.kind==='EXPEDITION'){
+    const gate=ring(nativeTarget,scope);
     S.ringDistance=gate.distance;S.ringReady=gate.ok;if(Number.isFinite(gate.goal))S.ringGoal=gate.goal;
     if(gate.needed&&!gate.ok){S.reason='waiting_expedition_cast_distance';return;}
    }
    if(W.KVPV?.core?.scene?.combat?.claim?.('09-combat-engine',70)!==true){S.reason='combat_dispatch_wait';return;}
-   const firstRing=ring(nativeTarget);
+   const firstRing=ring(nativeTarget,scope);
    S.ringDistance=firstRing.distance;S.ringReady=firstRing.ok;if(Number.isFinite(firstRing.goal))S.ringGoal=firstRing.goal;
-   if(firstRing.needed&&!firstRing.ok){S.reason=__getKVPV5()?.status?.()?.kind==='EXPEDITION'?'waiting_expedition_cast_distance':'waiting_distance_310';return;}
+   if(firstRing.needed&&!firstRing.ok){S.reason=scope?.kind==='EXPEDITION'?'waiting_expedition_cast_distance':'waiting_distance_310';return;}
    // Inspect native selection before interpreting the shared range gate.
    // isValidRange() has no skill-id parameter; false may concern selected melee skill 1001.
    const rowsBefore=[...(skill._rtt??[]),...(skill._wet??[])];

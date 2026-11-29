@@ -1359,6 +1359,7 @@ __esmLocal134=eligible;
 
   function key(occ,id){return String(occ)+'/'+String(id);}
 __esmLocal135=key;
+  function boundMap(map,limit){while(map.size>limit)map.delete(map.keys().next().value);}
 
 
   const scene=__captureESMFunction((__esmLocal136=(()=>String(W._Ba?._$a?._yo?.ins?.intoSce?.[0]??''))),"scene");
@@ -2277,7 +2278,7 @@ __esmLocal184=towerFinish;
 __esmLocal185=canFight;
 
 
-  function stats(occ,id){const k=key(occ,id);if(!ST.stats.has(k))ST.stats.set(k,{attempts:0,hits:0,damage:0,unconfirmed:0});return ST.stats.get(k);}
+  function stats(occ,id){const k=key(occ,id);if(!ST.stats.has(k)){ST.stats.set(k,{attempts:0,hits:0,damage:0,unconfirmed:0});boundMap(ST.stats,64);}return ST.stats.get(k);}
 __esmLocal186=stats;
 
 
@@ -2823,9 +2824,9 @@ __esmLocal238=dungeonFinishBasic;
 
     metrics?.result(cast.serial,true,damage);settle(cast,true);
 
-    const k=key(cast.occ,id),set=ST.proofs.get(k)||new Set();set.add(cast.serial);ST.proofs.set(k,set);
+    const k=key(cast.occ,id),set=ST.proofs.get(k)||new Set();set.add(cast.serial);ST.proofs.set(k,set);boundMap(ST.proofs,64);
 
-    const observations=ST.evidence.get(k)||[];observations.push({castDistance:cast.distance,hitDistance:d});if(observations.length>100)observations.shift();ST.evidence.set(k,observations);
+    const observations=ST.evidence.get(k)||[];observations.push({castDistance:cast.distance,hitDistance:d});if(observations.length>100)observations.shift();ST.evidence.set(k,observations);boundMap(ST.evidence,64);
 
     const metric=stats(cast.occ,id);metric.hits++;metric.damage+=Number(damage);
     if(tqFive?.active()&&id>=1001&&id<=1008){const row=cosmic.thMeasured.get(id)||{hits:0,damage:0};

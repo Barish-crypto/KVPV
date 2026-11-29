@@ -146,7 +146,7 @@ export function initialize(){
 
   const S={timer:null,pending:previous?.actorId===actor&&previous?.pending?{...previous.pending}:null,phase:previous?.phase??'WAITING',reason:'starting',day:handoff?.day??'',sent:new Set(handoff?.sent??[]),history:[],
 
-    nextAt:0,lastRefresh:-Infinity,lastTarget:-Infinity,lastCopyHook:-Infinity,stageAuto:null,lease:false,
+    nextAt:0,lastRefresh:-Infinity,lastTarget:-Infinity,lastCopyHook:-Infinity,copyTimer:null,stageAuto:null,lease:false,
 
     entries:handoff?.entries??0,returns:handoff?.returns??0,sweepRequests:handoff?.sweepRequests??0,sweepConfirmed:handoff?.sweepConfirmed??0,confirmedSweepCost:handoff?.confirmedSweepCost??0,lastError:''};
 
@@ -300,7 +300,7 @@ __esmLocal20=finish;
   
 
   function ended(){const p=S.pending;if(p?.kind==='challenge'&&p.entered&&currentMap()===p.id){p.resultAt=Date.now();note('NATIVE-BATTLE-END',p.id);}}
-  function copyTimes(){if(!C.enabled)return;const at=Date.now();if(at-S.lastCopyHook<250)return;S.lastCopyHook=at;const later=W.setTimeout;if(typeof later==='function')later(()=>tick());}
+  function copyTimes(){if(!C.enabled)return;const at=Date.now();if(at-S.lastCopyHook<250)return;S.lastCopyHook=at;const later=W.setTimeout;if(typeof later==='function')S.copyTimer=later(()=>{S.copyTimer=null;tick();});}
 __esmLocal21=ended;
 
 
@@ -565,7 +565,7 @@ __esmLocal41=tick;
 __esmLocal42=status;
 
 
-  function stop(){C.enabled=false;if(S.timer!=null){(__getKVPV14()?.timers?.clearInterval??W.clearInterval)(S.timer);S.timer=null;}
+  function stop(){C.enabled=false;if(S.timer!=null){(__getKVPV14()?.timers?.clearInterval??W.clearInterval)(S.timer);S.timer=null;}if(S.copyTimer!=null){(__getKVPV14()?.timers?.clearTimeout??W.clearTimeout)(S.copyTimer);S.copyTimer=null;}
 
     W._Sa?.notify?.off?.(5112,S,ended);W._Sa?.notify?.off?.(5108,S,inspireReply);W._Sa?.notify?.off?.(5110,S,copyTimes);release();return {enabled:false,inFlight:!!S.pending};}
 __esmLocal43=stop;
