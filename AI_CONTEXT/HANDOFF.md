@@ -334,12 +334,18 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
     } catch (e) { rec('sample', 'error', String(e?.message || e)); }
   }, 1000);
 
+  const autoCopy = W.setTimeout(() => {
+    try { copy(W.__KVPV_TRACE.export()); console.info('[KVPV TRACE] auto-copied after 180s'); }
+    catch (_) { console.info('[KVPV TRACE] auto-copy blocked; chạy copy(__KVPV_TRACE.export())'); }
+  }, 180000);
+
   W.__KVPV_TRACE = {
     rows,
-    status: () => ({ enabled: true, seq, rows: rows.length }),
+    status: () => ({ enabled: true, seq, rows: rows.length, autoCopyInMs: 180000 }),
     export: () => JSON.stringify(rows, null, 2),
     stop() {
       W.clearInterval(timer);
+      W.clearTimeout(autoCopy);
       W.removeEventListener('error', onError);
       W.removeEventListener('unhandledrejection', onReject);
       try {
@@ -351,7 +357,7 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
       W.__KVPV_TRACE = { enabled: false, status: () => ({ enabled: false, rows: rows.length }), export: () => '' };
     }
   };
-  console.info('[KVPV TRACE] ON — reproduce 2-3 phút, rồi chạy copy(__KVPV_TRACE.export())');
+  console.info('[KVPV TRACE] ON — tự copy sau 180s; reproduce ngay. Dừng bằng __KVPV_TRACE.stop()');
 })();
 ```
 
@@ -359,9 +365,9 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
 
 1. Vào đúng tab game đã load nhân vật và extension KVPV; mở Console (F12).
 2. Dán snippet; nếu có lỗi "Chưa sẵn", reload game rồi thử lại (không cài lại extension).
-3. Reproduce hiện tượng cần trace 2-3 phút (ví dụ: đứng sai vòng 310, `combat_dispatch_wait`, hoặc cast lạ).
-4. Trong Console gõ `copy(__KVPV_TRACE.export())`, dán JSON vào chat này.
-5. Sau khi gửi trace, gõ `__KVPV_TRACE.stop()` để khôi phục runtime.
+3. Reproduce hiện tượng cần trace (ví dụ: đứng sai vòng 310, `combat_dispatch_wait`, hoặc cast lạ). Snippet tự `copy(...)` sau 180 giây; agent tự đọc clipboard, không cần dán lại vào chat.
+4. Nếu auto-copy bị chặn, Console gõ `copy(__KVPV_TRACE.export())`.
+5. Sau khi agent phân tích xong, gõ `__KVPV_TRACE.stop()` để khôi phục runtime.
 
 ### 15.4 Cách đọc trace
 
