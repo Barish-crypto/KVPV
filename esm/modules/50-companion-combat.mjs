@@ -102,14 +102,14 @@ export function initialize(){
 
   try{old?.stop?.();}catch(e){__getKVPV4()?.diagnostics?.record?.(e);}
   const actor=String(W.__KVPV_OWN_ACTOR_ID??''),allowed=new Set();
-  const tempo={scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:4};
+  const tempo={scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:3};
   // Continuous mode removes the client cooldown from the selector, but replaces
   // it with a conservative global send budget. Server cooldown stays authoritative;
   // exceeding this budget is what produced the disconnect. The per-second window
   // is shared, but minGapMs is per companion: one pet cast must not delay fuwa/ride.
-  const rate={windowStart:0,windowCount:0,lastAt:0,maxPerSec:22,minGapMs:0,backoffMs:0,
-    petMaxPerSec:22,petMinGapMs:0,fuwaMaxPerSec:22,fuwaMinGapMs:0,
-    rideMaxPerSec:22,rideMinGapMs:0,thanThuMaxPerSec:8,thanThuMinGapMs:15,lanes:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0,other:0},laneCounts:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0,other:0}};
+  const rate={windowStart:0,windowCount:0,lastAt:0,maxPerSec:18,minGapMs:0,backoffMs:0,
+    petMaxPerSec:18,petMinGapMs:0,fuwaMaxPerSec:18,fuwaMinGapMs:0,
+    rideMaxPerSec:18,rideMinGapMs:0,thanThuMaxPerSec:6,thanThuMinGapMs:15,lanes:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0,other:0},laneCounts:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0,other:0}};
   // Instead of forcing every companion row ready forever, gate each skill by
   // a fraction of its catalog cooldown. Native animation/target/server gates remain.
   const HOLY_RELIC_SKILLS=Object.freeze({
@@ -143,8 +143,8 @@ export function initialize(){
     name:'KVPV_FINAL_SKILL_PACKAGE',
     version:'2026-11-26.31',
     companions:Object.freeze({pet:true,fuwa:true,ride:true,than_thu:true,mansion:true}),
-    tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:4}),
-    rate:Object.freeze({maxPerSec:22,minGapMs:0,petMaxPerSec:22,petMinGapMs:0,fuwaMaxPerSec:22,fuwaMinGapMs:0,rideMaxPerSec:22,rideMinGapMs:0,thanThuMaxPerSec:8,thanThuMinGapMs:15}),
+    tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:3}),
+    rate:Object.freeze({maxPerSec:18,minGapMs:0,petMaxPerSec:18,petMinGapMs:0,fuwaMaxPerSec:18,fuwaMinGapMs:0,rideMaxPerSec:18,rideMinGapMs:0,thanThuMaxPerSec:6,thanThuMinGapMs:15}),
     approach:Object.freeze({enabled:true,distance:240,castDistance:90,stopDistance:30,minGapMs:700,maxWaitMs:3000,nonBlockingFarRing:true}),
     focus:Object.freeze({petBasic:8012,petBasicCooldownMs:0,phucOaBasicCooldownMs:0,phucOaSkill5614:false}),
     cooldown:Object.freeze({enabled:true,scale:0.05,thanThuScale:0.05}),
@@ -152,7 +152,7 @@ export function initialize(){
     farSupport:true,
     tuyetHoc:Object.freeze({priority:true,paceMs:1,visualSpeed:1,basicVisualSpeed:1,truTienBasicOnly:true}),
     jump:Object.freeze({towers:false,instantRetreatMs:1200}),
-    thPolicy:Object.freeze({towers:Object.freeze({minGapMs:500,basicStreak:2})}),
+    thPolicy:Object.freeze({towers:Object.freeze({minGapMs:800,basicStreak:3})}),
     cloakIllusion:Object.freeze({enabled:true}),
     nativeCooldown:Object.freeze({scale:1}),
     animation:Object.freeze({instant:true,governor:false}),
@@ -1055,7 +1055,7 @@ __esmLocal24=stop;
       thanThuNoCooldown:cc.thanThuNoCooldown!==P.thanThuNoCooldown,
       farSupport:cc.farSupport!==P.farSupport,
       jump:(()=>{const j=W.KVPV_COMBO_POLICY?.towerJumpStatus?.();return j?j.enabled!==P.jump.towers||j.retreatMs!==P.jump.instantRetreatMs:false;})(),
-      thPolicy:(()=>{const s=window.KVPV_TH_POLICY?.status?.();return s?s.tower?.minGapMs!==P.thPolicy.towers.minGapMs||s.tower?.basicStreak!==P.thPolicy.towers.basicStreak||s.baseMinGapMs!==500||s.baseBasicStreak!==2:false;})(),
+      thPolicy:(()=>{const s=window.KVPV_TH_POLICY?.status?.();return s?s.tower?.minGapMs!==P.thPolicy.towers.minGapMs||s.tower?.basicStreak!==P.thPolicy.towers.basicStreak||s.baseMinGapMs!==800||s.baseBasicStreak!==3:false;})(),
       cloakIllusion:(()=>{const s=W.KVPV_CLOAK_ILLUSION_SKILLS?.status?.();return s?s.enabled!==P.cloakIllusion.enabled:false;})(),
       nativeCooldown:(()=>{const s=W.KVPV_NATIVE_COOLDOWN?.status?.();return s?s.scale!==P.nativeCooldown.scale:false;})(),
       animation:(()=>{const s=W.KVPV_COMBAT_VISUAL?.status?.();return s?(s.unlimited!==P.animation.instant||s.governor.enabled!==P.animation.governor):false;})(),

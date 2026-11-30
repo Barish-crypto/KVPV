@@ -49,13 +49,12 @@ export function initialize(){
 
 /* Bounded pacing based on completed direct-hit observations, not send counts. */
 
-window.KVPV_ASK_GAP_MS=20;
-// One ask floor for every map: the shared 50ms default capped normal maps at
-// ~20 asks/s while far ring already used 20ms (~50/s). User wants the higher
-// cadence everywhere; native cooldown/animation/server still decide the real
-// cast rate. 8ms remains the historical client-disconnect floor and the
-// far-ring consumer still clamps its own override to >=8ms.
-window.KVPV_FAR_ASK_GAP_MS=20;
+window.KVPV_ASK_GAP_MS=50;
+// Conservative 24/7 profile: normal maps keep the original 50ms ask floor
+// (~20 asks/s) and far ring uses 30ms (~33/s). The earlier 20ms everywhere
+// raised RPC load without a long soak; native cooldown/animation/server still
+// decide the real cast rate. 8ms remains the historical disconnect floor.
+window.KVPV_FAR_ASK_GAP_MS=30;
 const FAR_RING_SCOPES=Object.freeze(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
 // All three far-ring scopes stand still and keep casting; the 310 back-off
 // still applies if a controller drags the actor inside the ring.
@@ -64,10 +63,10 @@ let stillScopes=[...FAR_RING_SCOPES];
 // Cross-map "basic first, Tuyet Hoc rarely" policy. Both a minimum basic
 // streak and a wall-clock gap must pass before an active skill is offered.
 // It never edits cooldown or forces a cast; it only withholds TH from pools.
-const th={enabled:true,minGapMs:500,basicStreak:2,lastThAt:0,basicSinceTh:0,thCasts:0,skippedTh:0};
-// Far rings and the two 30s tower maps use the same tighter basic-first gate;
-// native cooldown/animation still decide whether an offered TH actually casts.
-const thTower={minGapMs:500,basicStreak:2};
+const th={enabled:true,minGapMs:800,basicStreak:3,lastThAt:0,basicSinceTh:0,thCasts:0,skippedTh:0};
+// Conservative 24/7 basic-first gate. Far rings and the two 30s tower maps
+// use the same values; native cooldown/animation still decide actual casts.
+const thTower={minGapMs:800,basicStreak:3};
 function thParams(){return NO_ENTRY_ARC_SCOPES.includes(window.KVPV_FAR_SCOPE?.status?.()?.kind)&&th.enabled?thTower:th;}
 function thAllow(now=Date.now()){
   if(!th.enabled)return true;
