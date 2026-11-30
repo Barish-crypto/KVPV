@@ -1733,10 +1733,14 @@ export function initialize() {
     }
     __esmLocal19 = owned;
 
-    function svipContext() {
-      return W._Ba?._$a?.SceneUtil?.isCommonScene === true &&
-        W._Ba?._$a?._yo?.ins?.isInMission !== true &&
-        !W.KVPV?.core?.scene?.status?.()?.owner;
+    function svipContext(allowCommonMission) {
+      const scene = W._Ba?._$a?.SceneUtil, actor = W._Ba?._$a?._yo?.ins;
+      if (scene?.isCommonScene !== true || W.KVPV?.core?.scene?.status?.()?.owner) return false;
+      if (actor?.isInMission !== true) return true;
+      // Tiên Phủ may leave isInMission set while the client is already back in a
+      // common scene (curSceSwitchState 3). The furnace uses native RPCs only,
+      // so allow that one stale-flag case; every other handler keeps the old gate.
+      return allowCommonMission === true && Number(actor?.curSceSwitchState) === 3;
     }
     __esmLocal20 = svipContext;
 
@@ -2475,7 +2479,7 @@ export function initialize() {
 
     function runXianfu(redId) {
       const T = S.xianfu, m = xianfuModel(), r = xianfuRpc(); T.blocking = false; xianfuWatch();
-      if (!S.enabled || !owned() || !svipContext() || Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0) || __getKVPV2()?.beforeTask?.() === true) { T.reason = 'waiting_safe_context'; return; }
+      if (!S.enabled || !owned() || !svipContext(redId === 78) || Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0) || __getKVPV2()?.beforeTask?.() === true) { T.reason = 'waiting_safe_context'; return; }
       if (T.pending) {
         const p = T.pending;
         if (p.kind === 'craft' && T.ack > p.ack) {

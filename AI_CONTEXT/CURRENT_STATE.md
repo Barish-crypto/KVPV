@@ -11,11 +11,11 @@
 | Item | Giá trị | Class |
 |---|---|---|
 | HEAD trước khi tạo AI_CONTEXT | `1d737ac` (`docs: add consolidated forensic repair master plan`) | CONFIRMED |
-| Build ID hiện tại | `903dd302ce5d` (`MANIFEST.json:buildId`, scoped tower goal) | CONFIRMED |
+| Build ID hiện tại | `55705b6362d7` (`MANIFEST.json:buildId`, furnace safe-context fix) | CONFIRMED |
 | FULL SHA256 | xem `MANIFEST.json` sau rebuild P0-1 (hash cũ `703b97f9564...` chỉ còn lịch sử) | CONFIRMED |
 | Source diff | `git diff HEAD -- esm build.cjs live runtime-v1.js package.json src` trống | CONFIRMED |
 | Số module | 127 trong manifest; 125 initialized | CONFIRMED |
-| Harness forensic | `tests/forensic/kvpv-forensic-tests.mjs`, sau tower-goal fix → 45/45 PASS (exit 0) | CONFIRMED |
+| Harness forensic | `tests/forensic/kvpv-forensic-tests.mjs`, sau furnace fix → 45/45 PASS (exit 0) | CONFIRMED |
 | Test suite dự án | Không có; `package.json` không có script `test` | CONFIRMED |
 | Tracked/untracked | Nhiều báo cáo forensic ở root vẫn **untracked** (xem mục 5) | CONFIRMED |
 
@@ -146,3 +146,15 @@ Chỉ khi người dùng phê duyệt cụ thể từng ID. Khi đó:
 | Linh Lung / Phu Van | `goalFor(kind)` trả 305 cho tháp, `09-modes` dùng `goalFor(scope.kind)`; watcher 5p xác nhận `d→304`, `validRange=true`, fastCasts tăng, HP giảm | CONFIRMED |
 | P0–P3 | Đã đóng phần có thể sửa ở mức source; BUG-11 POSSIBLE/BUG-12 INERT giữ nguyên | CONFIRMED |
 | verify.lock | Lock stale trỏ PID `7388` (đã chết) bị xoá; không rebuild | CONFIRMED |
+
+---
+
+## 11. Lò luyện đơn Tiên Phủ — 2026-11-30 14:10 GMT+7
+
+| Item | Giá trị hiện tại | Class |
+|---|---|---|
+| Lỗi | acc `946`: red 78 active, lò rảnh, energy 18798, `isCommonScene=true`, `curSceSwitchState=3`, nhưng `isInMission=true` → `svipContext()` chặn mọi handler Tiên Phủ | CONFIRMED runtime CDP |
+| Fix | `svipContext(allowCommonMission)` cho riêng red 78 đi qua khi common scene + switch state 3 + không có combat owner; handler khác giữ nguyên | CONFIRMED source `01-red-dot-module.mjs` |
+| Build | `55705b6362d7`; FULL/ESM/MANIFEST/Edge/Android rebuild | CONFIRMED |
+| Harness | 45/45 PASS; không thêm test suite | CONFIRMED |
+| Live verify | Chưa xác nhận: sau reload tab, cả 2 tab vẫn ở màn hình "Game đang khởi động"; extension worker thứ 2 chưa reconnect native | UNKNOWN |

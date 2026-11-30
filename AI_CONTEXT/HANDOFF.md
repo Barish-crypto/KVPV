@@ -440,4 +440,13 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
 - Verify watcher 5 phút: 2 acc chuyển `d 351.27→304`, `validRange=false→true`, `fastCasts` tăng liên tục (`941: 0→2938`, `946: 1311→4697`); occasional `hitrun_OFF`/`combat_dispatch_wait` không còn làm kẹt vĩnh viễn.
 - HP boss giảm trong 5s: `941` mất `38.1B`, `946` mất `142.98B`. Linh Lung đánh thật, đóng task.
 
+---
+
+## 16. Lò luyện đơn Tiên Phủ — BUG-13, build `55705b6362d7`
+
+- Triệu chứng CDP: acc `946` red 78 active, lò rảnh (`status=0`), energy `18798`, `common=true`, `curSceSwitchState=3`, `owner=null`, nhưng `isInMission=true` → `svipContext()` trả false, không bao giờ gọi `makeItem`.
+- Fix tối thiểu: mở rộng hàm hiện có `svipContext(allowCommonMission)`; riêng `runXianfu(78)` truyền `true`. Điều kiện nới chỉ áp khi đã ở common scene, switch state 3 và không có combat owner; các handler Tiên Phủ khác giữ nguyên.
+- Validate: `node --check`, `npm run build`, Android rebuild, harness **45/45**. Build ID `55705b6362d7`.
+- Live verify: **chưa xong**. Sau khi reload 2 tab để nhận bundle, cả 2 vẫn ở màn hình "Game đang khởi động"; một extension worker chưa reconnect native. Không tuyên bố đã chạy thực tế. Nếu cần tiếp tục: đợi game load, xác nhận `String(KVPV_RED_DOT_MODULE.sync)` chứa `redId===78`, rồi so sánh `furnace.energy/status` trước/sau 10 giây.
+
 

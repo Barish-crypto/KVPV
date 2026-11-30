@@ -109,6 +109,13 @@
 - **Lý do:** `initialize()` lặp có đường source arm timer/hook mới mà không dừng cũ; guard một dòng tại init là minimal, không đụng `build.cjs` stop-list.
 - **Trạng thái:** CONFIRMED đã áp dụng (build `51b9ebda73b0`); live patch vẫn giữ instance cũ theo thiết kế, guard chỉ có tác dụng khi installer chạy lại.
 
+## D-29 — Chỉ nới safe-context cho lò luyện đơn Tiên Phủ
+
+- **Quyết định:** `svipContext()` nhận cờ `allowCommonMission`; `runXianfu(78)` truyền `true`, còn `runXianfuTasks`, 76/77 và 85-88 giữ nguyên. Khi `isInMission=true`, chỉ cho phép nếu `isCommonScene===true`, `curSceSwitchState===3` và không có combat owner.
+- **Lý do:** CDP cho thấy red 78 active, lò rảnh, energy đủ nhưng cờ mission stale chặn RPC; furnace chỉ gọi `getBuildProduceAward`/`makeItem`, không mở UI hay vào phó bản.
+- **Alternative bị loại:** bỏ hoàn toàn `isInMission` cho mọi Tiên Phủ — có thể tác vụ trong lúc chuyển scene; đổi handler 84 — ngoài phạm vi và không cần; reload game để xóa cờ — không phải lỗi source.
+- **Trạng thái:** CONFIRMED source/build `55705b6362d7`; harness 45/45 PASS. Live verify UNKNOWN vì tab đang khởi động lại; rollback bằng cách gọi `svipContext()` không đối số trong `runXianfu`.
+
 ## D-28 — Đồng bộ goal tháp giữa scope và standstill guard
 
 - **Quyết định:** `00-far-scope.goalFor(kind)` trả `FAR_STANDOFF_GOAL-5` (305) cho `LINH_LUNG`/`PHU_VAN`; `09-modes:205` gọi `goalFor?.(scope?.kind)` thay vì không đối số. Goal 310 giữ nguyên cho Thiên Quan/đường thường.

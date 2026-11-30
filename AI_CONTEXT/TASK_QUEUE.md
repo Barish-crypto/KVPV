@@ -99,3 +99,14 @@
 | TH300 kẹt gần goal 310 | DONE — `TQ_CAST_BAND=8`, positioning guard chỉ trong band, bỏ radial in-flight guard; build `75450bebe143` | CDP: boss mất 41.27B/208.7B HP trong 5s; fastCasts tăng |
 | Linh Lung / Phu Van kẹt `validRange=false` | DONE — `goalFor(kind)=305` cho tháp, `09-modes` gọi `goalFor(scope.kind)`; build `903dd302ce5d` | `TOWER-GOAL-STATIC`; watcher 5p: `d 351.27→304`, `validRange=true`, fastCasts tăng, HP giảm |
 | Queue P0–P3 | ĐÓNG phần có thể sửa ở mức source; không patch BUG-11/12 khi chưa có evidence | `HANDOFF.md` mục 15.9–15.12; `CURRENT_STATE.md` mục 10 |
+
+---
+
+## 10. BUG-13 — Lò luyện đơn Tiên Phủ (2026-11-30 14:10 GMT+7)
+
+| Việc | Trạng thái | Evidence |
+|---|---|---|
+| Chẩn đoán gate | DONE — red 78 active, lò rảnh, energy đủ, nhưng `isInMission=true` dù `isCommonScene=true` và `curSceSwitchState=3` | CDP read-only acc `10228867268946` |
+| Patch | DONE — mở rộng `svipContext(allowCommonMission)` cho riêng `runXianfu(78)`; không đổi handler 76/77/84/85-88 | `01-red-dot-module.mjs`, build `55705b6362d7` |
+| Validate | harness 45/45, `node --check`, rebuild FULL/ESM/MANIFEST/Edge/Android | `CURRENT_STATE.md` mục 11 |
+| Còn lại | Live verify chưa xong — tab game đang khởi động lại, worker extension thứ 2 chưa reconnect native | UNKNOWN |

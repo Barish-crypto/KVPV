@@ -112,6 +112,15 @@
 - **Tái hiện:** chưa có; cần có callback async thật được đăng ký qua `every()`.
 - **Hướng xử lý:** Không đổi; nếu thêm callback async thì sửa tại chỗ lúc đó. Rollback không cần.
 
+## BUG-13 — Lò luyện đơn Tiên Phủ bị chặn bởi cờ `isInMission` stale
+
+- **Mô tả:** acc có red 78 active, lò rảnh, energy đủ, common scene và không có combat owner, nhưng `svipContext()` vẫn từ chối vì `isInMission=true`; handler Tiên Phủ không gọi `makeItem`.
+- **Mức độ:** MEDIUM-HIGH (feature hoàn toàn không chạy).
+- **Bằng chứng:** CDP read-only acc `10228867268946`: `active78=true`, `furnace.status=0`, `energy=18798`, `common=true`, `curSceSwitchState=3`, `mission=true`, reason `waiting_safe_context` trước khi bị handler 84 ghi đè. Client `client-files-game/a4...js:25797-25805` tính `isCommonScene` từ `intoSce`, `:62252` cập nhật `isInMission` theo chuyển scene — hai nguồn có thể lệch.
+- **Trạng thái:** FIXED in source bởi build `55705b6362d7`; runtime verify UNKNOWN (tab đang khởi động lại sau reload).
+- **Hướng xử lý:** `svipContext(allowCommonMission)` cho red 78 đi qua khi common scene + `curSceSwitchState===3` + không có owner; mọi handler khác giữ gate cũ. Rollback: gọi lại `svipContext()` không đối số trong `runXianfu`.
+- **Regression:** harness 45/45 PASS; build + `node --check` OK. Không đổi RPC, cooldown, red-dot ID hay policy.
+
 ---
 
 ## Các lỗi/claim đã REJECTED
