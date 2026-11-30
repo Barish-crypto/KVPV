@@ -1,6 +1,9 @@
 # KVPV Memory
 Daily log `.workbuddy-ai/memory/YYYY-MM-DD.md` (append-only). Durable invariants only.
 
+## User shortcuts
+- "mở 2 acc" = mở/gắn lại cả 2 tab game KVPV, không cần hỏi lại profile/URL. Edge chạy qua junction `C:\Users\admin\.kvpv-edge-link` với `--remote-debugging-port=9222`; `Default` = actor `10228867268946`, gg_id `3495fd15a0a1f981`; `Profile 3` = actor `10228867268941`, gg_id `3495fdcf53b37981`. Lệnh chi tiết ở `AI_CONTEXT/HANDOFF.md` mục 20. Tab mới thường không tự attach: gọi `attach(tabId)` trong KVPV extension service worker tương ứng (hàm global của `background.js`), rồi verify `__KVPV_OWN_ACTOR_ID` + `__KVPV_LIVE_BUILD` trên cả 2 tab. Nếu chưa có CDP 9222 thì restart Edge với flag trước.
+
 ## Build/runtime
 - Source `esm/modules/*.mjs`; `npm run build`→FULL/ESM/MANIFEST + Edge core, `node build-android.cjs`→Android userscript/ZIP; `src/` snapshot; ext loads FULL.
 - Host rebuilds ~150ms: declare before use, `receive()` try/catch, `__safeInit`, errors in `KVPV_INIT_ERRORS`; never `delete window.KVPV_*`; `stop()` clears timers. Force `04-engine`→`05-event-manager`.
