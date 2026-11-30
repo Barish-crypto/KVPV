@@ -154,4 +154,5 @@
 | Patch 1 | DONE — `lockedTh` ưu tiên skill đã lock; build `6020668d8fdb` | `08:2125-2131/2193-2199`, `node --check` |
 | Live | CDP actor `946`: `fastCasts 331→554`/15s nhưng `confirmed 1→2`, `locked=false`, `best=null`, boss đổi wave 3 lần → BUG-17, patch 1 vô hiệu | `.kvpv-live/diagnostics` CDP snapshot trong turn |
 | Patch 2 | DONE — `preferredTh` = lock nếu có, ngược lại observed-best có `hits>=1`; build `6c7ea99a0efa` | `08:2126-2141/2202-2208`, `node --check`, build + Android, hash khớp |
-| Còn lại | Đang nạp build mới vào tab; đo lại phân bổ cast/HP. Không đổi ngưỡng calibration; nếu muốn STRICT thật sự cần quyết định riêng (BUG-17) | — |
+| Live cuối | CDP build `6c7ea99a0efa`: observed-best `1006` (62.68B/hit) được thử trước, HP boss `376.32B→48.35B`/7.5s; calibration vẫn `locked=false`, fallback do cooldown vẫn còn | `CURRENT_STATE.md` mục 15, `HANDOFF.md` mục 19 |
+| Còn lại | Không đổi ngưỡng calibration; nếu muốn STRICT thật sự cần quyết định riêng (BUG-17). Không có A/B cùng target nên không khẳng định DPS tăng tuyệt đối | — |

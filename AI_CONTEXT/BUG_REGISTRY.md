@@ -146,7 +146,7 @@
 - **Bằng chứng:** source `08-range-evidence.mjs:2121-2126` (`sweepIds=thIds`), `:2187-2192` (`pace.cursor` rotation), `:2694`, `:2325`, `:1397-1418`. Runtime trước D-31: `cosmic.strongestTH=1007` nhưng `calib.best=null, locked=false`; runtime sau D-31 chưa verify.
 - **Trạng thái:** FIXED in source build `6c7ea99a0efa`; live CDP xác nhận build `6020668d8fdb` chỉ sửa được nhánh lock nhưng calibration không bao giờ lock (xem BUG-17), nên đã mở rộng.
 - **Hướng xử lý:** `preferredTh` ưu tiên skill lock khi có; nếu chưa lock thì chọn skill có `stats(occ,id).damage/hits` cao nhất (hits>=1) trong `thIds` và đưa lên đầu `sweepIds`, `start=0`. Phần còn lại vẫn là fallback native-ready. Không đổi cooldown/range/target/RPC, không thêm module/helper, không đổi catalogue.
-- **Regression:** `node --check`, `npm run build`, Android rebuild, hash MANIFEST khớp. Live verify: build mới đang được nạp lại vào tab; kỳ vọng skill có mean damage cao nhất chiếm đa số lượt TH dù `locked=false`.
+- **Regression:** `node --check`, `npm run build`, Android rebuild, hash MANIFEST khớp. Live CDP `6c7ea99a0efa`: skill observed-best `1006` (62.68B/hit) được thử trước (`attempts 1→2`) trong cửa sổ 7.5s, HP boss `376.32B→48.35B`; không có A/B cùng target nên không khẳng định DPS tăng tuyệt đối. Fallback vẫn xảy do native cooldown.
 
 ## BUG-17 — Calibration TH300 không lock được khi boss đổi wave nhanh
 
