@@ -116,6 +116,14 @@
 - **Alternative bị loại:** xoá module khỏi profile/schema — mất tính năng đang có; chỉ thêm `stop` mà thiếu `start` — desktop control restart sẽ không chạy lại được; tạo wrapper riêng — vi phạm minimal policy.
 - **Trạng thái:** CONFIRMED source build `a03a506de639`; harness 45/45. Live verify UNKNOWN. Không đụng `allowKNB:false` hay logic nhiệm vụ.
 
+## D-35 — Đẩy ra ngoài khi đứng quá sát trong cast band
+
+- **Quyết định:** Giữ `TQ_CAST_BAND=8` (đã từng sửa kẹt TH300) nhưng thêm nudge radial ra `goal` khi `goal-d>4` trong nhánh `standing_still`; cast vẫn diễn ra cùng lượt.
+- **Lý do:** live cho thấy `d=303.58` với goal `310` vẫn thỏa cast band, nên actor đứng yên và trông như áp sát. Thu hẹp band về 5 từng gây kẹt ở `d=304`; bắt actor về đúng 310 trước khi cast cũng từng làm mất lượt đánh.
+- **Alternative bị loại:** đổi goal TQ xuống 305 — làm lệch profile/standstill guard và không sửa bản chất band; hạ cast band — tái phát lỗi kẹt cũ; Ngừng cast cho đến khi về goal — giảm DPS.
+- **Rủi ro:** thêm một `moveTo` mỗi 1500ms tối đa, có claim movement + `mover.running()` gate; nếu native path blocked thì cooldown ngăn spam. Không đổi cooldown/range/target/RPC/profile.
+- **Trạng thái:** CONFIRMED source build `44a4ea995cd7`; live UNKNOWN (game rời TQ trước khi đo).
+
 ## D-34 — Giữ calibration TH300 qua đổi wave bằng aggregate theo scene
 
 - **Quyết định:** Thêm `thCalibrationWave` trong `08-range-evidence.mjs`, map theo `scene()` có TTL 10 phút, chỉ dùng cho `tuyetHocCalibration()` và `preferredTh`. Lock không reset khi target/occ đổi trong cùng map; reset khi đổi map. Mọi ngưỡng (`minHitsPerSkill=2`, `maxUnconfirmedPerSkill=3`, `minCastConfirmations=2`) và proof per-occ giữ nguyên.

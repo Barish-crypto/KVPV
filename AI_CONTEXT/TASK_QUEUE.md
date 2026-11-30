@@ -168,3 +168,14 @@
 | Observed-best | DONE — vòng lặp `preferredTh` đọc `calibRow()`; build `0110695d0fc8` | `08:2150`, commit `5b91daa` |
 | Validate | `node --check`, build + Android, hash MANIFEST khớp; live xác nhận aggregate tăng dần qua wave; `locked=true` chưa thấy do game ra khỏi combat | `CURRENT_STATE.md` mục 16 |
 | Còn lại | Đo lại khi game vào TQ ổn định: kỳ vọng `complete=true`, `best/locked` có ID. Không hạ ngưỡng proof | — |
+
+---
+
+## 16. BUG-18 — Thiên Quan áp sát trong cast band (2026-11-30 17:12 GMT+7)
+
+| Việc | Trạng thái | Evidence |
+|---|---|---|
+| Chẩn đoán | DONE — `d=303.58`, goal `310`, cast band 8 → `standing_still` và cast, không có outward nudge | CDP acc `946`, build `0110695d0fc8` |
+| Patch | DONE — nudge radial có movement claim + cooldown 1500ms + `mover.running()` gate, vẫn `fastCast()`; build `44a4ea995cd7` | `08:3500-3534`, commit `c03e464` |
+| Validate | `node --check`, build + Android, hash khớp; build đã inject | `CURRENT_STATE.md` mục 17 |
+| Còn lại | Đo lại khi vào TQ: `d` không đứng dưới ~306, `fastCasts` vẫn tăng, không conflict movement | UNKNOWN |

@@ -219,3 +219,14 @@ Chỉ khi người dùng phê duyệt cụ thể từng ID. Khi đó:
 | Ngưỡng | `minHitsPerSkill=2`, `maxUnconfirmedPerSkill=3`, `minCastConfirmations=2` không đổi; `verified()` per-occ không đổi | CONFIRMED |
 | Live | Build `9d96…`: `attempts/unconfirmed` cộng dồn qua wave (VD acc `946`: `1005 0/2 → 0/3`, `1003 0/2` …). Build `011…` đã nạp cả 2 acc nhưng game chuyển `outside_tianquan_native_combat`, chưa thấy `complete/locked` | CONFIRMED / UNKNOWN |
 | Commit | `cee41a5`, `5b91daa`; rebuild FULL/ESM/MANIFEST/Edge/Android, hash khớp | CONFIRMED |
+
+---
+
+## 17. Thiên Quan áp sát — BUG-18, build `44a4ea995cd7`
+
+| Item | Giá trị hiện tại | Class |
+|---|---|---|
+| Triệu chứng | acc `946`: `kind=THIEN_QUAN`, `goal=310`, `d=303.58`, `reason=casting_native_skill`, `positioning=false`; vẫn trong `TQ_CAST_BAND=8` nên `standing_still` cast luôn | CONFIRMED live CDP |
+| Fix | Nhánh castBand: nếu `goal-d>4`, mover không chạy và quá 1500ms thì claim movement, `moveTo` radial ra `goal`, rồi vẫn `fastCast()` | CONFIRMED source `08:3500-3534` |
+| Build | `44a4ea995cd7`; FULL `64c6979c…`, ESM `9048d94e…`; rebuild Android, hash khớp | CONFIRMED |
+| Live verify | Build đã inject cả 2 acc nhưng game chuyển `LINH_LUNG`/`EXPEDITION`, chưa đo `d` sau nudge | UNKNOWN |

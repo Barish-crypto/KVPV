@@ -157,6 +157,15 @@
 - **Hướng xử lý:** thêm `thCalibrationWave` (map theo `scene()`, TTL 10 phút, tối đa 16 skill) chỉ dùng cho calibration; `onHit`/`expire`/sweep attempt cập nhật aggregate. `tuyetHocCalibration()` đọc aggregate, còn `verified()`/`supportedDistance()`/`stats()` per-occ giữ nguyên cho mọi gate khác. Lock không còn reset khi đổi occ trong cùng map; chỉ reset khi đổi map. `preferredTh` observed-best cũng đọc aggregate.
 - **Regression:** `node --check`, build + Android, hash MANIFEST khớp. Không đổi ngưỡng `minHitsPerSkill=2`, `maxUnconfirmedPerSkill=3`, `minCastConfirmations=2`. Cần đo lại khi game vào TQ ổn định: kỳ vọng `complete=true`, `best/locked` có ID.
 
+## BUG-18 — Thiên Quan áp sát dù vẫn trong cast band
+
+- **Mô tả:** `TQ_CAST_BAND=8` quanh goal `310` chấp nhận `d` xuống tới `302`. Khi `standing_still` ở `d=303.58`, hệ thống dừng path và cast luôn, không có bước đẩy ra ngoài nên nhìn như áp sát Boss.
+- **Mức độ:** MEDIUM (vẫn damage được, nhưng sai standoff mong đợi và dễ bị sát thương/va chạm).
+- **Bằng chứng:** live CDP actor `10228867268946`, build `0110695d0fc8`: `kind=THIEN_QUAN`, `goal=310`, `d=303.58`, `clientRange=320`, `reason=casting_native_skill`, `positioning=false`, `standing_still` nhánh `tqCastBand`. Source `08:785-787`, `:3502-3521`.
+- **Trạng thái:** FIXED in source build `44a4ea995cd7`; live verify UNKNOWN vì game chuyển `LINH_LUNG`/`EXPEDITION` ngay sau khi build nạp.
+- **Hướng xử lý:** trong nhánh `castBand`, nếu `goal-d>4`, mover không chạy và đã quá 1500ms từ lần move trước thì claim movement, `moveTo` một waypoint radial ra đúng `goal`, rồi vẫn `fastCast()`. Không đổi cast band, goal, ngưỡng 300..310, cooldown/RPC/target.
+- **Regression:** `node --check`, build + Android, hash khớp. Khi vào lại TQ: kỳ vọng `d` không đứng dưới `~306` quá 1 chu kỳ nudge, `fastCasts` vẫn tăng, không có conflict `mover.running()===true`.
+
 ---
 
 ## Các lỗi/claim đã REJECTED

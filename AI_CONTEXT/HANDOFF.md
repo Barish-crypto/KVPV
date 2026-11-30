@@ -504,3 +504,13 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
 - Validate: `node --check`, `npm run build`, `node build-android.cjs`, MANIFEST hash khớp FULL/ESM. Live build `9d96…`: `attempts/unconfirmed` cộng dồn rõ ràng qua wave (acc `946`: `1005 0/2→0/3`, `1003 0/2`, `1008 0/1→0/3` …). Build `011…` đã nạp cả 2 acc nhưng cả hai chuyển `outside_tianquan_native_combat` nên chưa quan sát được `complete/locked`.
 - Bước tiếp theo: khi game vào lại TQ ổn định, snapshot `KVPV_TH300.status(false).tuyetHocCalibration`; kỳ vọng `complete=true`, `best`/`selectedSkillId` có ID và `locked=true`. Nếu vẫn không lock dù aggregate đủ ngưỡng, mới xét hạ ngưỡng riêng — chưa làm lúc này.
 - Rollback: revert `cee41a5` + `5b91daa`; trả `tuyetHocCalibration()` về `stats()/verified()/supportedDistance()`, bỏ lock persistence và đưa `preferredTh` về `stats(occ,id)`.
+
+---
+
+## 22. BUG-18 — Thiên Quan áp sát, build `44a4ea995cd7`
+
+- Live trước fix: acc `946` trong `THIEN_QUAN`, `goal=310`, `d=303.58`, `clientRange=320`, `reason=casting_native_skill`, `positioning=false`. Vì `TQ_CAST_BAND=8`, mọi `d` từ 302 đến 318 đều được coi là `castBand`, nhánh `standing_still` dừng path và cast — không có bước đẩy ra ngoài.
+- Fix tối thiểu trong `tqStandStill()`: nếu `goal-d>4`, `mover.running()!==true` và đã >=1500ms từ lần move trước, claim movement lane, `moveTo` một waypoint radial ra đúng `goal`, ghi `ST.lastReason='radial_outward_nudge'`, rồi vẫn gọi `fastCast()` trong cùng lượt. Không thu hẹp cast band (từng gây kẹt `d=304`), không đổi goal/profile/cooldown/RPC/target.
+- `node --check` OK; `npm run build` → `44a4ea995cd7`; Android rebuild; MANIFEST hash khớp FULL/ESM. Commit `c03e464`.
+- Live verify **chưa xong**: build đã nạp cả 2 acc nhưng game chuyển sang `LINH_LUNG` / `EXPEDITION`. Khi vào lại TQ, kiểm tra `KVPV_TH300.status(false).currentDistance` không đứng dưới ~306 quá một chu kỳ nudge, `fastCasts` vẫn tăng và không có `mover.running()===true` conflict.
+- Rollback: bỏ khối `nudge` trong nhánh `castBand`, giữ nguyên `standing_still` + `fastCast()` cũ.
