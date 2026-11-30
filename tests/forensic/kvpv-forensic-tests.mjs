@@ -239,6 +239,9 @@ test('P1-6-RUNTIME-GUARD-STATIC', 'REAL-SOURCE', '08 defers radial/centre waypoi
   const tap = text.slice(tapStart, text.indexOf('function stop(', tapStart));
   assert.match(tap, /if\(r\.m\?\.running\?\.\(\)===true&&!forceExit\)\{ST\.lastReason='centre_tap_native_move_in_flight';return true;\}/);
   assert.ok(tap.indexOf('centre_tap_native_move_in_flight') < tap.indexOf('forceClaim?.(\'08-centre-tap\''), 'tap guard runs before claim');
+
+  assert.match(text, /if\(typeof r\.m\.running==='function'&&r\.m\.running\(\)&&Date\.now\(\)-ST\.lastMove<4500\)\{ST\.lastReason='positioning_in_progress';return;\}/,
+    'positioning defers any native move issued within 4500ms');
 });
 
 test('ACK-SCOPE-STATIC', 'REAL-SOURCE', 'sendAndWait uses owner-scoped listener and single-shot finish (BUG-11)', () => {
