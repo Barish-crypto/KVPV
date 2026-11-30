@@ -261,6 +261,6 @@ Chỉ khi người dùng phê duyệt cụ thể từng ID. Khi đó:
 | Item | Giá trị hiện tại | Class |
 |---|---|---|
 | Gate | `KVPV_TH_POLICY` base/tower `minGapMs=800`, `basicStreak=3` (trước 1500/4); package drift cập nhật | CONFIRMED source `00-skill-pacing.mjs:67-69`, `50-companion-combat.mjs:155/1043` |
-| Live | Cả 2 tab build `dac9e0c8a819`, `gap=800/streak=3`; acc `941` TQ `skipped +1`/10s (trước +7), `thCasts +2`; acc `946` ngoài TQ `thCasts +7` | CONFIRMED |
+| Live | Cả 2 tab build `dac9e0c8a819`, `gap=800/streak=3`; acc `941` TQ `skipped +1`/10s (trước +7), `thCasts +2`; acc `946` **đang OUTSIDE**, `thCasts +7` chỉ là bộ đếm `KVPV_TH_POLICY` chung trên map khác, không phải cast TH300 trong TQ | CONFIRMED |
 | Không đổi | Ask gap 20ms toàn map, companion main 18/3, clone 5/1, native cooldown/animation/target/RPC | CONFIRMED |
 | Commit | `ce188a3`; rebuild FULL/ESM/MANIFEST/Edge/Android, hash khớp; không push | CONFIRMED |
