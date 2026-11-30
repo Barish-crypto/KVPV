@@ -556,3 +556,13 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
 - Live 10s sau nạp: acc `941` `attributed +4 = ambiguous +4`, `serverConfirmed +11`; acc `946` `attributed +14 = ambiguous +14`, `serverConfirmed +16`. Chưa có A/B DPS cùng boss, không khẳng định damage tăng.
 - Nếu muốn giảm hẳn số ambiguous thay vì chỉ gán lại, phải bật strict chain hoặc giảm pending trùng — cả hai làm giảm tần suất cast, trái yêu cầu hiện tại. Cần quyết định riêng.
 - Rollback: bỏ nhánh attribute, trả `return` khi `matches.length!==1` và bỏ counter mới.
+
+---
+
+## 27. Supersede pending trùng skill/target, build `83f08da5e3f3`
+
+- Tiếp D-39: attribute ambiguous giúp không vứt damage, nhưng vẫn có 4-6 pending cùng basic skill/target trong TTL 1500ms. User bảo "làm đi" để giảm hẳn ambiguous.
+- `expectCast()` giờ đánh dấu `canceled/superseded` các token cùng `id` + `targetKey` đã có 1039 emission proof, chưa `serverHandled`, cũ hơn `100ms`. Thêm counter `superseded` vào status. Không đổi TTL, số cast, cooldown, target hay marker.
+- Bản đầu `9c9a09e735ba` (`895a968`) có điều kiện `prev.confirmed` loại nhầm token đã chứng minh emission → live `supersededDelta=0`. Bản sửa `83f08da5e3f3` (`2de656f`) đổi thành `!prev.confirmed` loại; live `superseded +25/+291`, `emissionAccuracyPct=100` cả 2 acc. Chưa có cửa sổ server damage đủ lớn để khẳng định ambiguous giảm.
+- `node --check`, build + Android, hash MANIFEST khớp. Không push.
+- Rủi ro đã chấp nhận: damage của cast cũ có thể gán cho cast mới cùng skill/target — chỉ ảnh hưởng telemetry/damage map, không đổi hit thật. Nếu emission accuracy tụt hoặc damage map sai lệch, revert `2de656f` + `895a968`, giữ D-39.

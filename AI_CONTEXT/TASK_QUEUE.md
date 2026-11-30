@@ -224,3 +224,15 @@
 | Patch | DONE — attribute ambiguous hit cho pending cũ nhất, thêm counter; build `2833e498cd36` | `00-skill-async-observer.mjs:62/500-510/452`, commit `b72a314` |
 | Validate | `node --check`, build + Android, hash khớp; live `attributedDelta=ambigDelta` 4/4 và 14/14 | `CURRENT_STATE.md` mục 21 |
 | Còn lại | Chưa có A/B DPS cùng boss; nếu muốn giảm hẳn ambiguous phải bật strict chain (đổi tần suất) — cần quyết định riêng | — |
+
+---
+
+## 21. Supersede pending trùng skill/target (2026-11-30 17:32 GMT+7)
+
+| Việc | Trạng thái | Evidence |
+|---|---|---|
+| Patch 1 | DONE — supersede mọi token cũ hơn 100ms; build `9c9a09e735ba` | commit `895a968` |
+| Live 1 | `supersededDelta=0` vì token đã `confirmed=true` bị loại — REJECTED | CDP 10s |
+| Patch 2 | DONE — chỉ supersede token emission-confirmed, chưa server-handled; build `83f08da5e3f3` | commit `2de656f`, `CURRENT_STATE.md` mục 22 |
+| Live 2 | `superseded +25/+291`, emission vẫn 100%; chưa đủ server damage để chứng minh ambiguous giảm | CDP 10s |
+| Còn lại | Đo lại khi có boss TQ/Linh Lung ổn định: kỳ vọng `serverAmbiguous/cast` giảm mà `emissionAccuracyPct` vẫn 100% | — |

@@ -276,3 +276,14 @@ Chỉ khi người dùng phê duyệt cụ thể từng ID. Khi đó:
 | Live | Build `2833e498cd36` trên cả 2 acc; 10s: acc `941` `attributed +4 = ambiguous +4`, `serverConfirmed +11`; acc `946` `attributed +14 = ambiguous +14`, `serverConfirmed +16` | CONFIRMED |
 | Không đổi | Cast/target/marker/cooldown/ask gap/companion budget; chỉ attribution telemetry + damage map | CONFIRMED |
 | Commit | `b72a314`; rebuild FULL/ESM/MANIFEST/Edge/Android, hash khớp; không push | CONFIRMED |
+
+---
+
+## 22. Supersede pending cùng skill/target — build `83f08da5e3f3`
+
+| Item | Giá trị hiện tại | Class |
+|---|---|---|
+| Fix | `expectCast()` supersede token cùng `id`/`targetKey` đã emission-confirmed, chưa server-handled, cũ hơn `100ms`; thêm counter `superseded` | CONFIRMED source `00-skill-async-observer.mjs:396-407/56/452` |
+| Sửa lỗi | Bản `9c9a09e735ba` (`895a968`) lọc `prev.confirmed` nên không chạy; bản `83f08da5e3f3` (`2de656f`) chỉ supersede token đã có bằng chứng emission | CONFIRMED |
+| Live | Cả 2 tab build `83f08da5e3f3`, 10s: `superseded +25/+291`, `emissionAccuracyPct=100`; không có cửa sổ server damage đủ để khẳng định ambiguous giảm | CONFIRMED / UNKNOWN |
+| Không đổi | TTL 1500ms, cast frequency, cooldown, target, marker, companion budget | CONFIRMED |
