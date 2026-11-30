@@ -3818,6 +3818,7 @@ __esmLocal317=repairPolling;
   }
 __esmLocal398=recoverFarRing;
 
+  // Runtime sync marker: 2026-11-30 Linh Lung verification.
   // Bounded centre probe. Two triggers share one state machine:
   //  1. post-boss: touch the dead boss's exact last position once so the next
   //     wave/spawn advances;
