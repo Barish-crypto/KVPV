@@ -97,6 +97,12 @@
 - **Alternative bị loại:** thêm `KVPV_CONTEXT_BRAIN` vào stop-list `build.cjs` — rộng hơn và không xử lý trường hợp `initialize()` lặp ngoài patch.
 - **Trạng thái:** CONFIRMED đã áp dụng (build `df16f5a5e42d`); rủi ro PvE tắt một nhịp được ghi trong BUG-03.
 
+## D-16 — P1-4 chỉ latch radar key khi có executor
+
+- **Quyết định:** Trong `31-map-task-radar.mjs:316`, gán `R.key` chỉ khi `result.action` không phải `none`/`error`; vẫn cập nhật `R.lastAt/R.route`.
+- **Lý do:** `no_verified_executor` từng bị ghi nhầm thành `already_entered`; đây là một guard tại đúng chỗ, không thêm retry/timer.
+- **Trạng thái:** CONFIRMED đã áp dụng (build `bbc9190a85a0`).
+
 ---
 
 ## Các phương án đã bị loại (tóm tắt)

@@ -203,12 +203,13 @@ test('RC-02-STATIC', 'REAL-SOURCE', 'four-scans stop() does not clear busy or pe
   assert.equal(/lane\.pending\s*=/.test(body), false);
 });
 
-test('RC-04-STATIC', 'REAL-SOURCE', 'radar latches R.key unconditionally after dispatch result', () => {
+test('RC-04-STATIC', 'REAL-SOURCE', 'radar latches R.key only after a real executor result (inverted after P1-4)', () => {
   const text = src('esm/modules/31-map-task-radar.mjs');
   const start = text.indexOf('function dispatch(options={})');
   const body = text.slice(start, start + 3800);
   assert.match(text, /return \{action:'none',reason:'no_verified_executor'\}/); // runGeneric :278
-  assert.match(body, /R\.key=key;R\.lastAt=now/); // dispatch :316, no action gate
+  assert.match(body, /if\(result\?\.action!=='none'&&result\?\.action!=='error'\)R\.key=key;/); // gated latch
+  assert.match(body, /R\.lastAt=now;R\.route=/); // diagnostics preserved
   assert.match(body, /if\(options\.force!==true&&key===R\.key\)/); // :299
 });
 
@@ -319,6 +320,21 @@ await testAsync('T-12', 'MODEL', 'stopAutoPve before re-init leaves one live tim
   assert.equal(liveTimers, 1);
   init(); // live patch bootstrap re-init
   assert.equal(liveTimers, 1, 'old timer was stopped before new one armed');
+});
+
+await testAsync('T-13', 'MODEL', 'no_verified_executor no longer latches radar key (P1-4)', async () => {
+  const R = { key: '', busy: false, reason: '' };
+  const dispatch = result => {
+    R.busy = true;
+    try {
+      if (result?.action !== 'none' && result?.action !== 'error') R.key = 'map:42';
+      R.reason = result.reason;
+    } finally { R.busy = false; }
+  };
+  dispatch({ action: 'none', reason: 'no_verified_executor' });
+  assert.equal(R.key, '', 'key not latched without executor');
+  const next = () => R.key === 'map:42' ? 'blocked' : 'dispatched';
+  assert.equal(next(), 'dispatched');
 });
 
 await testAsync('T-02', 'MODEL', 'stop during await then restart loses one scan because busy survives', async () => {

@@ -313,7 +313,8 @@ __esmLocal10=status;
   try{
    const result=FAR_ROUTE_KINDS.includes(kind)?runTower(scope):
     runGeneric({map:Number.isFinite(map)?map:null,scope,kind,snapshot:W.KVPV_MAP_TASK_RADAR?.status?.()?.snapshot??null});
-   R.key=key;R.lastAt=now;R.route={key,kind,map:Number.isFinite(map)?map:null,floor:scope?.floor??null};
+   if(result?.action!=='none'&&result?.action!=='error')R.key=key;
+   R.lastAt=now;R.route={key,kind,map:Number.isFinite(map)?map:null,floor:scope?.floor??null};
    R.dispatches++;R.reason=result?.reason??'dispatched';R.lastError='';
    routerNote(result?.action??'dispatch',R.reason,{key,detail:result?.detail??null});
   }catch(error){R.errors++;R.lastError=String(error?.message??error);R.reason='router_error';routerNote('error',R.lastError,{key});}

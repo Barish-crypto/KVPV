@@ -41,9 +41,10 @@
 - **Mô tả:** `runGeneric()` trả `no_verified_executor` nhưng `dispatch()` vẫn lưu key; tick sau bị `already_entered` đến đổi map/force.
 - **Mức độ:** MEDIUM.
 - **Bằng chứng:** `31-map-task-radar.mjs:265-280` (`no_verified_executor :278`), `:314-318` (`R.key=key :316`), `:299-300` same-key skip, `:250-264` recovery condition.
-- **Trạng thái:** CONFIRMED.
-- **Tái hiện:** harness `RC-04-STATIC` + `T-05`.
-- **Hướng xử lý:** P1-4 — chỉ gán key khi `result?.action!=='none'`.
+- **Trạng thái:** FIXED in source bởi P1-4 (build `bbc9190a85a0`).
+- **Tái hiện:** `T-05` giữ làm legacy latch model; `RC-04-STATIC` inverted; `T-13` mô phỏng next-tick không bị chặn.
+- **Hướng xử lý:** đã áp — chỉ gán `R.key` khi `result.action` không phải `none` hoặc `error`; `R.lastAt/R.route` vẫn cập nhật để giữ diagnostics.
+- **Regression test:** harness 32/32 PASS; build OK. Rollback: trả về `R.key=key;R.lastAt=now;...` một dòng.
 
 ## BUG-05 — Dispatcher candidate write-before-verdict / stale `firstSeen`
 
