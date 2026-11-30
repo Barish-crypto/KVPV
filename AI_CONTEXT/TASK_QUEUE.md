@@ -202,3 +202,14 @@
 | Validate | `node --check`, build + Android, hash khớp; live cả 2 tab `ask=20, far=20` | `CURRENT_STATE.md` mục 19 |
 | Không đổi | Companion main 18/3, clone 5/1; cooldown/range/target/RPC/profile | D-36 |
 | Rủi ro | Nếu disconnect tăng ở map thường, revert `KVPV_ASK_GAP_MS=50` | — |
+
+---
+
+## 19. Siết TH policy 800ms/3 basic (2026-11-30 17:25 GMT+7)
+
+| Việc | Trạng thái | Evidence |
+|---|---|---|
+| Patch | DONE — base + tower `1500/4→800/3`, drift check package cập nhật; build `dac9e0c8a819` | commit `ce188a3` |
+| Validate | `node --check` 2 file, build + Android, hash khớp; live `gap=800/streak=3` cả 2 acc | `CURRENT_STATE.md` mục 20 |
+| Live gate | Acc `941` TQ `skipped +1/10s` (trước +7), `thCasts +2`; acc `946` `thCasts +7` dù ngoài TQ | CDP 10s |
+| Còn lại | Không có A/B cùng boss; nếu server từ chối/DPS giảm thì revert 1500/4 | — |

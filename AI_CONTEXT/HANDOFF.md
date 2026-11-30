@@ -535,3 +535,13 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
 - `node --check` OK; `npm run build` → `50aa8d92ad75`; Android rebuild; MANIFEST hash khớp FULL/ESM. Commit `87e64a3`.
 - Live CDP: cả 2 tab `ask=20, far=20`, build mới; acc `941` đang `LINH_LUNG`, acc `946` `OUTSIDE`. Chưa có A/B DPS cùng map, nhưng cấu hình được xác nhận đã nạp.
 - Rollback: trả `window.KVPV_ASK_GAP_MS=50`; giữ nguyên các budget companion.
+
+---
+
+## 25. Siết TH policy, build `dac9e0c8a819`
+
+- Sau D-37, profile gate đo được còn lại là `KVPV_TH_POLICY`: acc `941` trong TQ có `skippedTh 127→134`/10s nhưng chỉ `2` TH cast, `basicSince=24` dù streak yêu cầu 4 — nghẽn ở `minGapMs=1500`, không phải ask gap.
+- Đổi `00-skill-pacing.mjs` base + tower `1500ms/4 basic → 800ms/3 basic`; cập nhật drift check trong `50-companion-combat.mjs:1043` để package không báo sai. Vẫn basic-first, native cooldown/animation/server là gate cuối; không force cast, không đổi ask gap/companion budget/cooldown/range/target/RPC.
+- `node --check` 2 file OK; `npm run build` → `dac9e0c8a819`; Android rebuild; MANIFEST hash khớp. Commit `ce188a3`.
+- Live: cả 2 tab `gap=800/streak=3`; acc `941` TQ `skipped +1/10s` (trước +7), `thCasts +2`; acc `946` ngoài TQ `thCasts +7`. Chưa có A/B cùng boss nên không khẳng định DPS tăng.
+- Rollback: trả `1500/4` trong `00-skill-pacing.mjs` và drift check `50-companion-combat.mjs`.
