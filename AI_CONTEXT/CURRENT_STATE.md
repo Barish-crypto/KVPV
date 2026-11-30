@@ -360,3 +360,15 @@ Chỉ khi người dùng phê duyệt cụ thể từng ID. Khi đó:
 | Sửa lỗi | Picker phải là `selector._f7t`, không phải `combat.combat`; dành slot ask riêng rồi restore `KVPV_PLAYER_ASK_AT` | CONFIRMED source |
 | Live | Bản giữa: `reason=boss_skill_package`, acc `946` `packageCasts +1/10s`, acc `941` vẫn fallback; manual sweep chọn `8005`. Bản cuối nạp xong event đóng, cả 2 map 2021 | CONFIRMED / UNKNOWN |
 | Commit | `686d1c4`, `a8d214b`, `69d79a4`; rebuild FULL/ESM/MANIFEST/Edge/Android, hash khớp; không push | CONFIRMED |
+
+---
+
+## 29. Lỗi `_h._mvt is not a function` trong Tiên Duyên — build `b0f603d0c442`
+
+| Item | Giá trị hiện tại | Class |
+|---|---|---|
+| Lỗi | `Uncaught TypeError: _h._mvt is not a function` tại native `_f.combat`; stack `sweepPick → guardedNative → wrapper → trackCast → combat` | CONFIRMED CDP |
+| Nguyên nhân | `installMain8001()` chạy mỗi `reconcile()` → wrapper selector bị bọc chồng → native picker quay lại hook → gọi `combat()` với đối số selector | CONFIRMED source/generated bundle |
+| Fix | Bỏ hook selector/combat; `castPackage()` chạy từ timer 250ms, hỏi shared sweep, commit, gọi `KVPV_SKILL_CAST_VERIFY.cast()` | CONFIRMED source `86-tien-duyen-dai-chien.mjs:153-171` |
+| Live | 6s sau nạp build `b0f603d0c442`: `mvtExceptions=0`, `td.error=''`; event đã đóng (`map=2992`) nên chưa đo package cast trên boss | CONFIRMED / UNKNOWN |
+| Commit | `485fade` (thử selector hook), `6b6bd6f` (bỏ hook); rebuild FULL/ESM/MANIFEST/Edge/Android, hash khớp; không push | CONFIRMED |

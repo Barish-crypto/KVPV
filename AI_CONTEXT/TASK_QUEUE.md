@@ -305,3 +305,15 @@
 | Patch 3 | DONE — ask-slot riêng cho Tiên Duyên; build `f9113cb19548` | commit `69d79a4` |
 | Validate | `node --check`, build + Android, hash khớp; event đóng trước khi verify bản cuối | `CURRENT_STATE.md` mục 28 |
 | Còn lại | Kỳ event sau: `packageCasts` tăng cả 2 acc, `fallback` giảm, rương/reward nguyên | UNKNOWN |
+
+---
+
+## 28. Sửa `_h._mvt` Tiên Duyên (2026-11-30 20:15 GMT+7)
+
+| Việc | Trạng thái | Evidence |
+|---|---|---|
+| Chẩn đoán | DONE — wrapper selector bọc chồng do `installMain8001()` mỗi tick | CDP stack + source |
+| Thử 1 | REJECTED — chuyển sweep sang selector hook vẫn `_h._mvt`, build `34364323d055` | commit `485fade` |
+| Patch cuối | DONE — bỏ hook, cast từ timer qua verified cast; build `b0f603d0c442` | commit `6b6bd6f` |
+| Validate | `node --check`, build + Android, hash khớp; live 6s `mvtExceptions=0`, `td.error=''` | `CURRENT_STATE.md` mục 29 |
+| Còn lại | Kỳ event sau kiểm tra `packageCasts` tăng, fallback giảm, rương/reward nguyên | UNKNOWN |

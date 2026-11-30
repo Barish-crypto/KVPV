@@ -630,3 +630,13 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
 - Verify phát hiện 2 lỗi: truyền `combat.combat` làm picker → sweep `-1` (gọi tay với `_f7t` chọn `8005`); rồi ask-gap dùng chung 20ms làm lượt native ~1.3s luôn bị chặn. Đã cấp slot ask riêng rồi restore `KVPV_PLAYER_ASK_AT` ngay sau sweep.
 - `node --check`, build + Android, hash MANIFEST khớp. Commits `686d1c4`, `a8d214b`, `69d79a4`. Không push.
 - **Chưa verify trọn vẹn**: bản giữa acc `946` có `packageCasts +1/10s`; bản cuối nạp xong event đã đóng (cả 2 map 2021). Kỳ sau: kỳ vọng `packageCasts` tăng trên cả 2, `fallback` giảm, không mất rương/reward. Rollback revert 3 commit.
+
+---
+
+## 34. `_h._mvt is not a function`, build `b0f603d0c442`
+
+- User báo lỗi; CDP thu được `Uncaught TypeError: _h._mvt is not a function` tại `_f.combat (yuenan_main__7442.min.js:31294)`, stack `KVPV_LIVE_FULL.js:34654 → trackCast → 35899/35888 → guardedNative → sweepPick`.
+- Nguyên nhân: bản `fa3cbacce08b` gọi sweep trong hook `combat`; bản `34364323d055` (`485fade`) chuyển sang hook `selector` nhưng `installMain8001()` vẫn chạy mỗi `reconcile()` 250ms nên wrapper selector bị bọc chồng. Native picker lúc đó là chính wrapper → gọi lại `combat()` với rows của selector → native `_f.combat` nhận đối số sai và nổ `_h._mvt`.
+- Fix cuối (`6b6bd6f`, build `b0f603d0c442`): `86-tien-duyen-dai-chien.mjs` bỏ hoàn toàn hook `_f7t`/`combat`; hàm `castPackage()` chạy từ timer 250ms, hỏi `KVPV_MAP_SKILL_SWEEP` bằng selector thật, commit, rồi `KVPV_SKILL_CAST_VERIFY.cast()`. `marryBattle` giữ nguyên rương/auto-attack native; có cooldown 300ms riêng và fallback native khi sweep rỗng.
+- `node --check`, build + Android, hash MANIFEST khớp. Live 6s sau nạp: `mvtExceptions=0`, `td.error=''`; event đã đóng (`map=2992`, `event_entry_retry_limit`) nên chưa đo package cast trên boss. Không push.
+- Rollback: revert `6b6bd6f` rồi `485fade`. Nếu tái phát, đừng wrap native method trong module này nữa.

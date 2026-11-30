@@ -116,6 +116,14 @@
 - **Alternative bị loại:** xoá module khỏi profile/schema — mất tính năng đang có; chỉ thêm `stop` mà thiếu `start` — desktop control restart sẽ không chạy lại được; tạo wrapper riêng — vi phạm minimal policy.
 - **Trạng thái:** CONFIRMED source build `a03a506de639`; harness 45/45. Live verify UNKNOWN. Không đụng `allowKNB:false` hay logic nhiệm vụ.
 
+## D-47 — Bỏ hook native trong Tiên Duyên để hết `_h._mvt`
+
+- **Quyết định:** `86-tien-duyen-dai-chien.mjs` không wrap `_f7t`/`combat` nữa. `castPackage()` chạy từ timer 250ms, hỏi shared sweep bằng selector thật, commit rồi gọi `KVPV_SKILL_CAST_VERIFY.cast()`. `marryBattle` giữ nguyên luồng rương/auto-attack native.
+- **Lý do:** sau D-46, CDP ghi `Uncaught TypeError: _h._mvt is not a function` tại `_f.combat` với stack `sweepPick → guardedNative → wrapper → trackCast → combat`. Nguyên nhân: `installMain8001()` được gọi mỗi `reconcile()`, wrapper selector bị bọc chồng nên native picker quay lại chính hook, gọi `combat()` với đối số của selector.
+- **Alternative bị loại:** giữ hook nhưng detect wrapper cũ — dễ vỡ khi module khác cũng wrap; bỏ sweep hoàn toàn — trái yêu cầu mở package; disable marryBattle — mất rương/reward. Timer riêng không đụng method native nào nên hết đệ quy.
+- **Trạng thái:** CONFIRMED source build `b0f603d0c442`, commit `6b6bd6f` (sau `485fade`/`34364323d055`). Live 6s sau nạp: `mvtExceptions=0`, `td.error=''`; event đã đóng (`map=2992`, `event_entry_retry_limit`) nên chưa đo `packageCasts` trên boss. Kỳ sau cần xác nhận package cast và rương vẫn nguyên.
+- **Rủi ro:** thêm cast song song với native auto; đã có fallback/commit và native cooldown vẫn giữ. Rollback revert `6b6bd6f` (và cả `485fade`).
+
 ## D-46 — Mở shared skill package trong Tiên Duyên boss 2812 cho cả 2 acc
 
 - **Quyết định:** Giữ `KVPV.marryBattle` làm chủ rương/auto-attack native, nhưng trong `86-tien-duyen-dai-chien.mjs` bỏ filter cứng `8001`; mỗi lượt native attack đi qua `KVPV_MAP_SKILL_SWEEP(_COMMIT)` của package. `mainBoss()` chấp nhận mọi role đã gán (`role()!=='none'`) nên cả 2 acc dùng được. Sweep không có skill thì fallback đúng lệnh native ban đầu, không để event idle.
