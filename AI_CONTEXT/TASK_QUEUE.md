@@ -110,3 +110,14 @@
 | Patch | DONE — mở rộng `svipContext(allowCommonMission)` cho riêng `runXianfu(78)`; không đổi handler 76/77/84/85-88 | `01-red-dot-module.mjs`, build `55705b6362d7` |
 | Validate | harness 45/45, `node --check`, rebuild FULL/ESM/MANIFEST/Edge/Android | `CURRENT_STATE.md` mục 11 |
 | Còn lại | Live verify chưa xong — tab game đang khởi động lại, worker extension thứ 2 chưa reconnect native | UNKNOWN |
+
+---
+
+## 11. BUG-14 — Xác nhận cast-hit cho sweep skill TH300 (2026-11-30 14:36 GMT+7)
+
+| Việc | Trạng thái | Evidence |
+|---|---|---|
+| Truy nguyên nhân | DONE — nhánh `KVPV_SKILL_SWEEP_CAST` return sớm trước `ST.casts.push()`; `onHit()` reject `no_matching_pending_cast` | `08-range-evidence.mjs:3077-3078`, `:2780-2788`, `:3131` |
+| Patch | DONE — ghi cast record ngay trong nhánh sweep; build `9e2c0dd69847` | `node --check`, harness 45/45, rebuild all artifacts |
+| Mục tiêu | Calibration chọn skill có damage multiplier cao nhất (`1008→1001`) và adaptive pacing có sample thật | `defaultThOrder` đã damage-descending; chỉ thiếu confirmation |
+| Còn lại | Live verify chưa xong vì tab dừng ở màn chọn server | UNKNOWN |

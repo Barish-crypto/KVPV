@@ -449,4 +449,14 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
 - Validate: `node --check`, `npm run build`, Android rebuild, harness **45/45**. Build ID `55705b6362d7`.
 - Live verify: **chưa xong**. Sau khi reload 2 tab để nhận bundle, cả 2 vẫn ở màn hình "Game đang khởi động"; một extension worker chưa reconnect native. Không tuyên bố đã chạy thực tế. Nếu cần tiếp tục: đợi game load, xác nhận `String(KVPV_RED_DOT_MODULE.sync)` chứa `redId===78`, rồi so sánh `furnace.energy/status` trước/sau 10 giây.
 
+---
+
+## 17. Bộ skill TH300 — BUG-14, build `9e2c0dd69847`
+
+- Root cause: `fastCast()` đặt `KVPV_SKILL_SWEEP_CAST=true`; hookcombat trả sớm tại `08-range-evidence.mjs:3077-3078`, không chạy khối `ST.casts.push()` ở `:3131`. `onHit()` tại `:2780-2788` vì thế reject `no_matching_pending_cast`.
+- Hệ quả: `stats().hits`, `proofs`, `tuyetHocCalibration` và adaptive pacing luôn 0 dù boss vẫn mất HP. Thứ tự skill mặc định đã damage-descending `1008→1001`, nên chỉ cần khôi phục confirmation để auto-lock/adaptive hoạt động.
+- Fix tối thiểu: ghi pending record ngay trong nhánh sweep (`expire`, `stats().attempts++`, `ambiguousTH`, `ST.casts.push`, `metrics.cast`); không đổi cooldown/range/target/RPC/thứ tự.
+- Build `9e2c0dd69847`, harness **45/45**, rebuild FULL/ESM/MANIFEST/Edge/Android. Dọn verify.lock/2 verify.cjs treo trước khi sync.
+- Live verify **chưa xong**: sau reload để nhận build, 2 tab dừng ở màn "Chọn SV". Khi vào lại game, kiểm tra `KVPV_TH300.status(false)`: `castAttempts`, `confirmedCastHitPairs`, `tuyetHocCalibration.rows[].hits` phải tăng; `adaptivePacing.acceptedSamples` không còn 0.
+
 

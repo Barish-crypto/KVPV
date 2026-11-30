@@ -11,11 +11,11 @@
 | Item | Giá trị | Class |
 |---|---|---|
 | HEAD trước khi tạo AI_CONTEXT | `1d737ac` (`docs: add consolidated forensic repair master plan`) | CONFIRMED |
-| Build ID hiện tại | `55705b6362d7` (`MANIFEST.json:buildId`, furnace safe-context fix) | CONFIRMED |
+| Build ID hiện tại | `9e2c0dd69847` (`MANIFEST.json:buildId`, sweep cast confirmation fix) | CONFIRMED |
 | FULL SHA256 | xem `MANIFEST.json` sau rebuild P0-1 (hash cũ `703b97f9564...` chỉ còn lịch sử) | CONFIRMED |
 | Source diff | `git diff HEAD -- esm build.cjs live runtime-v1.js package.json src` trống | CONFIRMED |
 | Số module | 127 trong manifest; 125 initialized | CONFIRMED |
-| Harness forensic | `tests/forensic/kvpv-forensic-tests.mjs`, sau furnace fix → 45/45 PASS (exit 0) | CONFIRMED |
+| Harness forensic | `tests/forensic/kvpv-forensic-tests.mjs`, sau skill confirmation fix → 45/45 PASS (exit 0) | CONFIRMED |
 | Test suite dự án | Không có; `package.json` không có script `test` | CONFIRMED |
 | Tracked/untracked | Nhiều báo cáo forensic ở root vẫn **untracked** (xem mục 5) | CONFIRMED |
 
@@ -158,3 +158,15 @@ Chỉ khi người dùng phê duyệt cụ thể từng ID. Khi đó:
 | Build | `55705b6362d7`; FULL/ESM/MANIFEST/Edge/Android rebuild | CONFIRMED |
 | Harness | 45/45 PASS; không thêm test suite | CONFIRMED |
 | Live verify | Chưa xác nhận: sau reload tab, cả 2 tab vẫn ở màn hình "Game đang khởi động"; extension worker thứ 2 chưa reconnect native | UNKNOWN |
+
+---
+
+## 12. Bộ skill TH300 — 2026-11-30 14:36 GMT+7
+
+| Item | Giá trị hiện tại | Class |
+|---|---|---|
+| Lỗi | Sweep cast của TH300 đi qua nhánh `KVPV_SKILL_SWEEP_CAST` ở `08:3077`, bỏ qua `ST.casts.push()` tại `:3131`; `onHit()` ở `:2780-2788` không tìm được cast nên `stats().hits`, `proofs` và calibration luôn 0 | CONFIRMED source |
+| Ảnh hưởng | SCAN không bao giờ lock skill mạnh nhất; adaptive pacing `acceptedSamples=0`, `paceMs=1` dù boss vẫn mất HP | CONFIRMED runtime trước fix |
+| Fix | Ghi pending cast ngay trong nhánh sweep, gồm `stats().attempts`, `ambiguousTH`, `metrics.cast()`; không đổi cooldown/range/target/RPC | CONFIRMED source |
+| Build | `9e2c0dd69847`; FULL/ESM/MANIFEST/Edge/Android rebuild, harness 45/45 | CONFIRMED |
+| Live verify | Chưa xong: reload tab để nhận build nhưng game dừng ở màn chọn server | UNKNOWN |

@@ -121,6 +121,15 @@
 - **Hướng xử lý:** `svipContext(allowCommonMission)` cho red 78 đi qua khi common scene + `curSceSwitchState===3` + không có owner; mọi handler khác giữ gate cũ. Rollback: gọi lại `svipContext()` không đối số trong `runXianfu`.
 - **Regression:** harness 45/45 PASS; build + `node --check` OK. Không đổi RPC, cooldown, red-dot ID hay policy.
 
+## BUG-14 — Sweep cast TH300 không có pending record nên không confirm damage
+
+- **Mô tả:** `fastCast()` bật `KVPV_SKILL_SWEEP_CAST` rồi gọi `r.c.combat(id)`; hookcombat gặp cờ này thì return thẳng vào `invokeNative()`, bỏ qua khối tạo `ST.casts`/`stats().attempts`. `onHit()` vì thế reject mọi damage theo `no_matching_pending_cast`.
+- **Mức độ:** MEDIUM (SCAN không lock skill, adaptive pacing không tune; sát thương vẫn xảy ra).
+- **Bằng chứng:** runtime acc `941`: `cosmic.thCasts=73`, `basicCasts=3361`, HP giảm nhưng `castAttempts=0`, `confirmedPairs=0`, 8 skill calibration `hits=0`. Source `08-range-evidence.mjs:3077-3078` vs `:3121-3138`, `:2780-2788`, `:2833`, `:1397-1418`.
+- **Trạng thái:** FIXED in source build `9e2c0dd69847`; live verify UNKNOWN (tab ở màn chọn server sau reload).
+- **Hướng xử lý:** ghi pending cast ngay trong nhánh sweep: `expire()`, `stats().attempts++`, mark `ambiguousTH` cho cùng-id còn pending, `ST.casts.push()` với `occ/targetId/scene/distance`, `metrics.cast()`. Không đổi cooldown, range, target, RPC hay thứ tự ưu tiên.
+- **Regression:** harness 45/45 PASS; `node --check`; rebuild all artifacts. Kiểm tra live khi tab vào lại game: `castAttempts`, `confirmedCastHitPairs` và `tuyetHocCalibration.rows[].hits` phải tăng.
+
 ---
 
 ## Các lỗi/claim đã REJECTED

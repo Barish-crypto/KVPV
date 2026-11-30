@@ -3075,7 +3075,29 @@ __esmLocal257=selectBasic;
     if(!s){ST.lastError='Selector hook unavailable';return false;}
 
     const c=hook(r.c,'combat',__captureESMFunction((__esmLocal288=(native=>__captureESMFunction((__esmLocal289=(function(skillId){
-      if(W.KVPV_SKILL_SWEEP_CAST===true&&this===r.c){ST.lastInvocation=Date.now();return invokeNative(native,this,arguments);}
+      if(W.KVPV_SKILL_SWEEP_CAST===true&&this===r.c){
+        ST.lastInvocation=Date.now();
+        // Sweep casts skip the normal gate block, but without a pending record
+        // onHit() cannot match the damage: TH300 stayed in SCAN forever with
+        // zero confirmed hits despite thousands of casts. Record the same
+        // minimal cast proof here; cooldown/range/target stay native.
+        const id=Number(skillId),occ=Number(prop(this.target,'occ'));
+        if(id>0&&Number.isSafeInteger(occ)&&occ>0){
+          expire();stats(occ,id).attempts++;
+          const targetId=identity(this.target),sceneAt=scene(),time=Date.now();
+          for(const pending of ST.casts)if(!pending.used&&pending.id===id&&pending.targetId===targetId&&
+            pending.scene===sceneAt&&time-pending.time<=CFG.castTtlMs)pending.ambiguousTH=true;
+          ST.castAttempts++;
+          ST.casts.push({serial:ST.castAttempts,id,occ,targetId,scene:sceneAt,time,
+            distance:radius(r.a,this.target),used:false,ambiguousTH:false,
+            basicCast:mixed.enabled&&catalogBasicId(id),mixedBasic:mixed.enabled&&catalogBasicId(id),
+            burstSerial:burst.active?.serial??null,
+            tuningEligible:!catalogBasicId(id)&&!burst.dispatch&&!transforming()&&verified(occ,id)});
+          if(ST.casts.length>250)ST.casts.splice(0,ST.casts.length-250);
+          metrics?.cast(ST.castAttempts,id,currentPace());
+        }
+        return invokeNative(native,this,arguments);
+      }
       if(ST.running&&this===r.c&&basicSolo4100Active()&&catalogActiveId(Number(skillId))){basicSolo4100.blockedTH++;ST.blocked++;return undefined;}
       if(CFG.basicOnly&&!tqFive?.active()&&ST.running&&this===r.c&&(__getKVPV4()??__getKVPV17())?.inside?.()!==false&&Number(skillId)!==(basicRotation()[0]??8001)){ST.blocked++;return undefined;}
 

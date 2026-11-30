@@ -109,6 +109,13 @@
 - **Lý do:** `initialize()` lặp có đường source arm timer/hook mới mà không dừng cũ; guard một dòng tại init là minimal, không đụng `build.cjs` stop-list.
 - **Trạng thái:** CONFIRMED đã áp dụng (build `51b9ebda73b0`); live patch vẫn giữ instance cũ theo thiết kế, guard chỉ có tác dụng khi installer chạy lại.
 
+## D-30 — Ghi cast proof cho sweep skill để tối ưu sát thương
+
+- **Quyết định:** Khi `KVPV_SKILL_SWEEP_CAST===true`, vẫn tạo pending cast record tối thiểu trước khi `invokeNative()`: `expire()`, `stats().attempts++`, mark same-id pending là `ambiguousTH`, đưa vào `ST.casts` với `occ/targetId/scene/distance`, rồi `metrics.cast()`. Giữ nguyên cờ sweep để bỏ qua các gate không liên quan.
+- **Lý do:** TH300 SCAN cast hàng nghìn lần nhưng `onHit()` không tìm được cast để đối chiếu → calibration 0 hit, adaptive pacing không có sample. Thứ tự skill đã là damage-descending (`1008→1001`), nên không cần đổi thứ tự; chỉ cần confirmation hoạt động.
+- **Alternative bị loại:** đổi `defaultThOrder` — đã đúng; bật burst30s — thêm gap 1500ms, giảm DPS; tạo helper/registry mới — vi phạm minimal policy; đọc HP delta trực tiếp để giả damage — không phân biệt được skill.
+- **Trạng thái:** CONFIRMED source build `9e2c0dd69847`; harness 45/45 PASS. Live verify UNKNOWN vì tab dừng ở màn chọn server; rollback = bỏ khối ghi record trong nhánh sweep.
+
 ## D-29 — Chỉ nới safe-context cho lò luyện đơn Tiên Phủ
 
 - **Quyết định:** `svipContext()` nhận cờ `allowCommonMission`; `runXianfu(78)` truyền `true`, còn `runXianfuTasks`, 76/77 và 85-88 giữ nguyên. Khi `isInMission=true`, chỉ cho phép nếu `isCommonScene===true`, `curSceSwitchState===3` và không có combat owner.
