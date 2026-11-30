@@ -26,7 +26,7 @@ export function initialize(){
   function farStandoffGoal(){
     return Number(W.KVPV_FAR_STANDOFF?.goalFor?.()??(W.__KVPV_FAR_STANDOFF_OFF===true?240:310));
   }
-  W.KVPV_TQ_SINGLE_STRONGEST_TH=false;
+  W.KVPV_TQ_SINGLE_STRONGEST_TH=true;
   W.KVPV_TQ_POSITION_ONLY=Object.freeze({enabled:false,distance:farStandoffGoal(),heal:false});
   let requested=false,timer=null;
   const schedule=W.KVPV_V1?.timers?.setInterval??W.setInterval;

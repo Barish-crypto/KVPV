@@ -121,3 +121,14 @@
 | Patch | DONE — ghi cast record ngay trong nhánh sweep; build `9e2c0dd69847` | `node --check`, harness 45/45, rebuild all artifacts |
 | Mục tiêu | Calibration chọn skill có damage multiplier cao nhất (`1008→1001`) và adaptive pacing có sample thật | `defaultThOrder` đã damage-descending; chỉ thiếu confirmation |
 | Còn lại | Live verify chưa xong vì tab dừng ở màn chọn server | UNKNOWN |
+
+---
+
+## 12. Auto-lock skill TH300 mạnh nhất — 2026-11-30 14:47 GMT+7
+
+| Việc | Trạng thái | Evidence |
+|---|---|---|
+| Bật toggle | DONE — `W.KVPV_TQ_SINGLE_STRONGEST_TH=true` | `11-auto-tianquan.mjs:29` |
+| Hạ ngưỡng | DONE — `minHitsPerSkill 3→2`, khớp `minCastConfirmations=2` | `08-range-evidence.mjs:884` |
+| Build | `9a26d3c11a73`, harness 45/45, rebuild all artifacts | `CURRENT_STATE.md` mục 13 |
+| Mục tiêu runtime | `tuyetHocCalibration.best` có ID, `locked=true`, `operation=STRICT`; skill lock theo damage trung bình | UNKNOWN (đợi tab load) |

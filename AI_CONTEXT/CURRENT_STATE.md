@@ -11,11 +11,11 @@
 | Item | Giá trị | Class |
 |---|---|---|
 | HEAD trước khi tạo AI_CONTEXT | `1d737ac` (`docs: add consolidated forensic repair master plan`) | CONFIRMED |
-| Build ID hiện tại | `9e2c0dd69847` (`MANIFEST.json:buildId`, sweep cast confirmation fix) | CONFIRMED |
+| Build ID hiện tại | `9a26d3c11a73` (`MANIFEST.json:buildId`, strongest-skill auto-lock) | CONFIRMED |
 | FULL SHA256 | xem `MANIFEST.json` sau rebuild P0-1 (hash cũ `703b97f9564...` chỉ còn lịch sử) | CONFIRMED |
 | Source diff | `git diff HEAD -- esm build.cjs live runtime-v1.js package.json src` trống | CONFIRMED |
 | Số module | 127 trong manifest; 125 initialized | CONFIRMED |
-| Harness forensic | `tests/forensic/kvpv-forensic-tests.mjs`, sau skill confirmation fix → 45/45 PASS (exit 0) | CONFIRMED |
+| Harness forensic | `tests/forensic/kvpv-forensic-tests.mjs`, sau strongest-skill auto-lock → 45/45 PASS (exit 0) | CONFIRMED |
 | Test suite dự án | Không có; `package.json` không có script `test` | CONFIRMED |
 | Tracked/untracked | Nhiều báo cáo forensic ở root vẫn **untracked** (xem mục 5) | CONFIRMED |
 
@@ -170,3 +170,15 @@ Chỉ khi người dùng phê duyệt cụ thể từng ID. Khi đó:
 | Fix | Ghi pending cast ngay trong nhánh sweep, gồm `stats().attempts`, `ambiguousTH`, `metrics.cast()`; không đổi cooldown/range/target/RPC | CONFIRMED source |
 | Build | `9e2c0dd69847`; FULL/ESM/MANIFEST/Edge/Android rebuild, harness 45/45 | CONFIRMED |
 | Live verify | Chưa xong: reload tab để nhận build nhưng game dừng ở màn chọn server | UNKNOWN |
+
+---
+
+## 13. Auto-lock skill TH300 mạnh nhất — 2026-11-30 14:47 GMT+7
+
+| Item | Giá trị hiện tại | Class |
+|---|---|---|
+| Toggle | `KVPV_TQ_SINGLE_STRONGEST_TH=true` trong `11-auto-tianquan.mjs:29` | CONFIRMED source |
+| Ngưỡng | `thCalibration.minHitsPerSkill=2`, khớp `CFG.minCastConfirmations=2` | CONFIRMED source |
+| Hệ quả | Khi có 2 hit được xác nhận, calibration lock `best` theo damage trung bình rồi chuyển `ST.mode='STRICT'` | CONFIRMED source `08:1397-1418` |
+| Build | `9a26d3c11a73`; rebuild FULL/ESM/MANIFEST/Edge/Android, harness 45/45 | CONFIRMED |
+| Live verify | Đang chờ tab reload xong; không tuyên bố đã lock runtime | UNKNOWN |

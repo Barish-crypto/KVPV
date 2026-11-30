@@ -109,6 +109,14 @@
 - **Lý do:** `initialize()` lặp có đường source arm timer/hook mới mà không dừng cũ; guard một dòng tại init là minimal, không đụng `build.cjs` stop-list.
 - **Trạng thái:** CONFIRMED đã áp dụng (build `51b9ebda73b0`); live patch vẫn giữ instance cũ theo thiết kế, guard chỉ có tác dụng khi installer chạy lại.
 
+## D-31 — Bật auto-lock skill TH300 theo sát thương đã xác nhận
+
+- **Quyết định:** `KVPV_TQ_SINGLE_STRONGEST_TH=true` và `thCalibration.minHitsPerSkill=2`, bằng `CFG.minCastConfirmations=2`.
+- **Lý do:** sau BUG-14, runtime đã có `castAttempts/confirmedPairs` thật và `cosmic.strongestTH=1007`, nhưng `best=null` vì toggle tắt và ngưỡng 3 hit. Với 2 hit được xác nhận, skill đã đạt `verified=true` và có `verifiedDistance>=300`, đủ để so sánh damage trung bình.
+- **Alternative bị loại:** giữ ngưỡng 3 — chậm lock và vẫn bỏ sót skill đã verified; lock theo catalog multiplier — đã có sẵn thứ tự `1008→1001`, nhưng không phản ánh damage thực tế; lock theo hit đơn — `1005` có 1 hit cao nhưng chưa đủ tin cậy.
+- **Rủi ro:** STRICT chỉ cast skill được lock; nếu boss/wave đổi, calibration reset và SCAN lại (`08:2859`). Không đổi cooldown/range/RPC.
+- **Trạng thái:** CONFIRMED source build `9a26d3c11a73`; harness 45/45. Live verify UNKNOWN vì tab đang reload.
+
 ## D-30 — Ghi cast proof cho sweep skill để tối ưu sát thương
 
 - **Quyết định:** Khi `KVPV_SKILL_SWEEP_CAST===true`, vẫn tạo pending cast record tối thiểu trước khi `invokeNative()`: `expire()`, `stats().attempts++`, mark same-id pending là `ambiguousTH`, đưa vào `ST.casts` với `occ/targetId/scene/distance`, rồi `metrics.cast()`. Giữ nguyên cờ sweep để bỏ qua các gate không liên quan.
