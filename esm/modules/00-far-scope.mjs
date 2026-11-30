@@ -354,9 +354,10 @@ __esmLocal11=expeditionFinalBoss;
   // One goal for every far-ring controller: 310 on all three maps. Older
   // callers still pass a scope argument, but it no longer changes the answer;
   // the melee opt-in is the only override.
-  function goalFor(){
+  function goalFor(kind){
     if(W.__KVPV_FAR_STANDOFF_OFF===true)return FAR_MELEE_GOAL;
-    return FAR_STANDOFF_GOAL;
+    const k=String(kind??W.KVPV_FAR_SCOPE?.status?.()?.kind??'');
+    return (k==='LINH'+'_LUNG'||k==='PHU'+'_VAN')?FAR_STANDOFF_GOAL-5:FAR_STANDOFF_GOAL;
   }
   W.KVPV_FAR_STANDOFF=Object.freeze({
     get enabled(){return W.__KVPV_FAR_STANDOFF_OFF!==true;},

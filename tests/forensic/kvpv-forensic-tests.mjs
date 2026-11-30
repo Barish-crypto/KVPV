@@ -245,6 +245,14 @@ test('P1-6-RUNTIME-GUARD-STATIC', 'REAL-SOURCE', '08 defers centre waypoint whil
 
 });
 
+test('TOWER-GOAL-STATIC', 'REAL-SOURCE', 'Linh Lung/Phu Van goal keeps native range margin and 09-modes uses it', () => {
+  const scope = src('esm/modules/00-far-scope.mjs');
+  assert.match(scope, /function goalFor\(kind\)\{/, 'goalFor accepts scope kind');
+  assert.match(scope, /\('LINH'\+'_LUNG'\|\|'PHU'\+'_VAN'\)\?FAR_STANDOFF_GOAL-5:FAR_STANDOFF_GOAL/, 'tower goal margin is 5');
+  const modes = src('esm/modules/09-modes.mjs');
+  assert.match(modes, /goalFor\?\.\(scope\?\.kind\)\?\?310/, 'standstill guard uses scoped tower goal');
+});
+
 test('ACK-SCOPE-STATIC', 'REAL-SOURCE', 'sendAndWait uses owner-scoped listener and single-shot finish (BUG-11)', () => {
   const engine = src('esm/modules/04-engine.mjs');
   const start = engine.indexOf('async function sendAndWait(');

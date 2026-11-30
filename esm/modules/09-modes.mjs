@@ -202,7 +202,7 @@ __esmLocal4=releaseEntryMove;
       if(farStandStill&&scopedMode&&valid()&&scope?.inside&&a&&b&&
          Array.isArray(hp)&&Number(hp[1])>0&&Number(hp[0])>0&&
          __getKVPV2()?.eligible?.(target)&&Number.isFinite(x)&&Number.isFinite(y)){
-        const goal=Number(W.KVPV_FAR_STANDOFF?.goalFor?.()??310);
+        const goal=Number(W.KVPV_FAR_STANDOFF?.goalFor?.(scope?.kind)??310);
         const dNow=Math.hypot(a.x-b.x,a.y-b.y),dWay=Math.hypot(x-b.x,y-b.y);
         const onBand=Math.abs(dNow-goal)<=5;
         // TH300 radial recovery targets 310 on all three far rings. The legacy
