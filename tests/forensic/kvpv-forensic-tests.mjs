@@ -183,6 +183,18 @@ test('DISPATCH-PRUNE-STATIC', 'REAL-SOURCE', 'dispatcher prunes expired candidat
   assert.match(force, pattern, 'forceClaim prunes before previous');
 });
 
+test('REARM-STATIC', 'REAL-SOURCE', '84/71 scheduleTick re-arms when timer is null at same pollMs (P2-12)', () => {
+  for (const file of ['esm/modules/84-basic310-universal.mjs', 'esm/modules/71-kiem-khieu-basic.mjs']) {
+    const text = src(file);
+    const start = text.indexOf('function scheduleTick(ms){');
+    const body = text.slice(start, text.indexOf('function tick', start));
+    assert.ok(start >= 0, `${file}: scheduleTick located`);
+    assert.match(body, /if\(S\.timer===null\)\{S\.pollMs=ms;S\.timer=\(/, `${file}: null timer re-arms`);
+    assert.match(body, /if\(S\.pollMs===ms\)return;/, `${file}: unchanged live poll is a no-op`);
+    assert.equal(body.includes('S.timer===null||S.pollMs===ms'), false, `${file}: combined early return removed`);
+  }
+});
+
 test('P2-11-STATIC', 'REAL-SOURCE', '81 PvP withdraws dispatch on claim-fail and after cast success (P2-11)', () => {
   const text = src('esm/modules/81-tranh-ba-tu-phuong-pvp.mjs');
   const tick = text.slice(text.indexOf('function tick(){'), text.indexOf('W[KEY]=Object.freeze'));

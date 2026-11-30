@@ -92,9 +92,9 @@
 
 - **Mức độ:** MEDIUM.
 - **Bằng chứng:** `84-basic310-universal.mjs:92`, `71-kiem-khieu-basic.mjs:210`: `if(S.timer===null||S.pollMs===ms)return;` timer bị cancel rồi `pollMs` vẫn bằng `ms` → không arm lại.
-- **Trạng thái:** LIKELY.
-- **Tái hiện:** source review; chưa có fixture runtime.
-- **Hướng xử lý:** P2-12 tách 2 nhánh điều kiện.
+- **Trạng thái:** FIXED in source bởi P2-12 (build `d2c7d98b934e`); runtime occurrence vẫn UNKNOWN.
+- **Tái hiện:** `REARM-STATIC` kiểm tra 2 file; không có fixture runtime game.
+- **Hướng xử lý:** đã áp — `S.timer===null` arm lại, `S.pollMs===ms` vẫn no-op khi timer còn sống. Rollback: khôi phục điều kiện gộp.
 
 ## BUG-11 — `sendAndWait` ACK không correlate
 

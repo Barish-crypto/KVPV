@@ -207,7 +207,7 @@ function ensureGuard(c){
 }
 __esmLocal11=ensureGuard;
 
-function scheduleTick(ms){if(S.timer===null||S.pollMs===ms)return;const clear=__getKVPV4()?.timers?.clearInterval??W.clearInterval;clear(S.timer);S.pollMs=ms;S.timer=(__getKVPV4()?.timers?.setInterval??W.setInterval)(tick,ms);}
+function scheduleTick(ms){if(S.timer===null){S.pollMs=ms;S.timer=(__getKVPV4()?.timers?.setInterval??W.setInterval)(tick,ms);return;}if(S.pollMs===ms)return;const clear=__getKVPV4()?.timers?.clearInterval??W.clearInterval;clear(S.timer);S.pollMs=ms;S.timer=(__getKVPV4()?.timers?.setInterval??W.setInterval)(tick,ms);}
 function tick(){if(!S.enabled){detachAdaptiveTarget();return;}
  try{
   if(!own()||type()!==84){detachAdaptiveTarget();releaseGuard();restoreMove();scheduleTick(100);S.reason='outside_kiem_khieu';return;}

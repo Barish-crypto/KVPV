@@ -89,7 +89,7 @@ function priority(){
 }
 __esmLocal9=priority;
 
-function scheduleTick(ms){if(S.timer===null||S.pollMs===ms)return;const clear=__getKVPV10()?.timers?.clearInterval??W.clearInterval;clear(S.timer);S.pollMs=ms;S.timer=(__getKVPV10()?.timers?.setInterval??W.setInterval)(tick,ms);}
+function scheduleTick(ms){if(S.timer===null){S.pollMs=ms;S.timer=(__getKVPV10()?.timers?.setInterval??W.setInterval)(tick,ms);return;}if(S.pollMs===ms)return;const clear=__getKVPV10()?.timers?.clearInterval??W.clearInterval;clear(S.timer);S.pollMs=ms;S.timer=(__getKVPV10()?.timers?.setInterval??W.setInterval)(tick,ms);}
 function tick(){try{
  if(!S.enabled||!own()){releaseCrystalGuard();scheduleTick(100);S.reason='actor_unavailable';return;}
  if(excluded()){releaseCrystalGuard();scheduleTick(100);S.reason='excluded_tranh_ba_tu_phuong';return;}

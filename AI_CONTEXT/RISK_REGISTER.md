@@ -18,7 +18,7 @@
 | RISK-06 | Movement lane nhả trước khi move native kết thúc | CONFIRMED source / LIKELY runtime | MEDIUM-HIGH | POSSIBLE | BUG-07 / P1-6 **BLOCKED** (cần trace) |
 | RISK-07 | Radar `R.key` latch sai → `already_entered` đến đổi map | CONFIRMED source | MEDIUM | LIKELY | BUG-04 / P1-4 |
 | RISK-08 | Focus hook array trùng sau init lặp | LIKELY | MEDIUM | POSSIBLE | BUG-09 / P3-13 |
-| RISK-09 | `scheduleTick()` mất re-arm | LIKELY | MEDIUM | POSSIBLE | BUG-10 / P2-12 |
+| RISK-09 | `scheduleTick()` mất re-arm | CONFIRMED source / UNKNOWN runtime | MEDIUM | POSSIBLE | BUG-10 FIXED bởi P2-12 (`d2c7d98b934e`) |
 | RISK-10 | ACK không correlate / scheduler không await callback | POSSIBLE (latent) | MEDIUM | POSSIBLE | BUG-11/12; **không sửa** khi chưa có evidence |
 | RISK-11 | Focus/PLAYER_ASK multi-writer bị hiểu nhầm là lỗi → sửa nhầm pacer có chủ đích | CONFIRMED multi-writer, intentional | MEDIUM | POSSIBLE | [SYSTEM_INVENTORY.md](./SYSTEM_INVENTORY.md) mục 3; D-11 |
 

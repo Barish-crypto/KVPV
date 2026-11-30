@@ -44,7 +44,7 @@
 | P2-9 | `esm/modules/02-scene.mjs:112/127` | DONE — capture `won`, xoá candidate mới thua; `D-05` inverted + `DISPATCH-CLAIM-CLEANUP-STATIC`; harness 37/37; build `c00bc6266d16` | Xong; `D-01/D-03` control, settle-wait candidate được giữ; runtime UNKNOWN | — |
 | P2-10 | `esm/modules/09-range-keeper310.mjs:93/152-216` | DONE — xoá helper + 10 call sites; harness 35/35; build `6f18ccb9b508` | Xong; `D-06` legacy control, `DEAD-WITHDRAW-STATIC` PASS | — |
 | P2-11 | `esm/modules/81-tranh-ba-tu-phuong-pvp.mjs:147/164/188/212` | DONE — `releaseDispatch()` ở claim-fail + transform cast + normal cast; `P2-11-STATIC`; harness 38/38; build `b6dcf04a47a7` | Xong; `D-01/D-05` control, native cast path giữ nguyên; runtime UNKNOWN | — |
-| P2-12 | `esm/modules/84-basic310-universal.mjs:92`, `71-kiem-khieu-basic.mjs:210` | Tách điều kiện `S.timer===null` khỏi `S.pollMs===ms` | assertion re-arm mới; review; build + commit | Phê duyệt |
+| P2-12 | `esm/modules/84-basic310-universal.mjs:92`, `71-kiem-khieu-basic.mjs:210` | DONE — tách guard `timer===null` (arm lại) và `pollMs===ms` (no-op); `REARM-STATIC`; harness 39/39; build `d2c7d98b934e` | Xong; poll rate/gameplay giữ nguyên; runtime UNKNOWN | — |
 
 ---
 

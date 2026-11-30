@@ -109,6 +109,13 @@
 - **Lý do:** `initialize()` lặp có đường source arm timer/hook mới mà không dừng cũ; guard một dòng tại init là minimal, không đụng `build.cjs` stop-list.
 - **Trạng thái:** CONFIRMED đã áp dụng (build `51b9ebda73b0`); live patch vẫn giữ instance cũ theo thiết kế, guard chỉ có tác dụng khi installer chạy lại.
 
+## D-22 — P2-12 tách guard re-arm của `scheduleTick()`
+
+- **Quyết định:** `84:92` và `71:210` dùng hai nhánh: `S.timer===null` → arm ngay (cập nhật `pollMs`); `S.pollMs===ms` → no-op chỉ khi timer còn sống; nhánh đổi pollMs vẫn clear/re-arm như cũ.
+- **Lý do:** điều kiện gộp cũ không arm lại nếu timer bị huỷ mà `pollMs` vẫn bằng `ms`, làm module im lặng (`BUG-10`).
+- **Alternative bị loại:** bỏ hoàn toàn guard `pollMs===ms` — sẽ clear/re-arm mọi tick, tăng chi phí và có thể trượt chu kỳ poll.
+- **Trạng thái:** CONFIRMED đã áp dụng (build `d2c7d98b934e`); `REARM-STATIC` + harness 39/39 PASS. Runtime occurrence vẫn chưa đo.
+
 ## D-21 — P2-11 giải phóng lease của 81 sau claim-fail/cast
 
 - **Quyết định:** Thêm `releaseDispatch()` vào nhánh claim thất bại, nhánh transform cast và sau `finally` của cast thường trong `81-tranh-ba-tu-phuong-pvp.tick()`; không đổi `_f7t()`, `combat()`, `PLAYER_ASK_*` hay chainArm gate.

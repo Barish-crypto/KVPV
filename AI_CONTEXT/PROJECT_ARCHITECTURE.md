@@ -67,8 +67,8 @@ Lane claimants (verified): `08-range-evidence.mjs:2631/2659/2690/2736` (80/playe
 ### 3.5 Combat/skill pipeline
 - `09-combat-engine.mjs`: `async tick()` `:236-381` nhưng **0 await**; `S.busy` `:239/379`; revalidate target/range/cooldown `:314-341`; `combat.combat` `:343/374`; stop `:384-386`. **CONFIRMED** → RC-06 REJECTED.
 - `50-companion-combat.mjs`: claim companion `:651`, `selectSkill :773`, `combat.combat :783`, 1039 subscriber `:848`, package `applyToScope :1152-1178`. **CONFIRMED**.
-- `84-basic310-universal.mjs`: priority `:75-88`, `TH300_RUNNING` read `:80`, claim player `:108`, movement `:125`, `scheduleTick` `:92`, rearm guard **LIKELY** risk.
-- `71-kiem-khieu-basic.mjs`: movement claim `:222`, player claim `:237`, TH300 yield `:231`, `PLAYER_ASK_AT` write `:246`, `scheduleTick` `:210`.
+- `84-basic310-universal.mjs`: priority `:75-88`, `TH300_RUNNING` read `:80`, claim player `:108`, movement `:125`, `scheduleTick` `:92` (P2-12: null timer arm riêng, pollMs no-op giữ nguyên).
+- `71-kiem-khieu-basic.mjs`: movement claim `:222`, player claim `:237`, TH300 yield `:231`, `PLAYER_ASK_AT` write `:246`, `scheduleTick` `:210` (P2-12 như `84`).
 - Native `selectSkill()` delegates `_f7t()` and mutates readiness; preview phải read-only (`AGENTS.md:100/106`). **CONFIRMED**.
 
 ### 3.6 Radar / four scans
