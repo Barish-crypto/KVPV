@@ -51,11 +51,12 @@ export function initialize(){
 
 window.KVPV_ASK_GAP_MS=50;
 // Far-ring bosses stand at the fixed 310 ring and the pacer is already 1ms,
-// so the shared 50ms ask floor is the only thing capping main-actor casts at
-// ~20/s. This tighter floor applies ONLY to THIEN_QUAN / LINH_LUNG / PHU_VAN;
+// so this shared ask floor is the cap on main-actor asks (~50/s at 20ms).
+// Native cooldown/animation still decide the real cast rate. This tighter
+// floor applies ONLY to THIEN_QUAN / LINH_LUNG / PHU_VAN;
 // every other map keeps the documented 50ms default. 8ms was the historical
 // client-disconnect floor, so the override is clamped to >=8ms in the consumer.
-window.KVPV_FAR_ASK_GAP_MS=30;
+window.KVPV_FAR_ASK_GAP_MS=20;
 const FAR_RING_SCOPES=Object.freeze(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
 // All three far-ring scopes stand still and keep casting; the 310 back-off
 // still applies if a controller drags the actor inside the ring.
