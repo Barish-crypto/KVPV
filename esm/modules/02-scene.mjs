@@ -407,7 +407,12 @@ __esmLocal9=eightEntryReady;
 
     // V10.2: a reservation prevents NEW scene work only; never kicks an active fight.
     const hold=W.KVPV?.timeline?.reservation?.({atMs:now(),flags:__getKVPV1()?.config||null,forTask:who});
-    if(hold&&!(eight&&hold.key==='tranh_ba_dinh_cao'))return 'upcoming event '+hold.key+' ('+hold.time+')';
+    // An upcoming event must not stop a far-ring boss fight that is already
+    // live: HitRun would go OFF and the caster would sit with zero casts for
+    // the whole 5-minute lead. Event priority still yields at opening time.
+    const farScopeNow=__getKVPV4()?.status?.(),farKindNow=String(farScopeNow?.kind??'');
+    const farBossNow=farScopeNow?.inside===true&&(farKindNow==='THIEN'+'_QUAN'||farKindNow==='LINH'+'_LUNG'||farKindNow==='PHU'+'_VAN');
+    if(hold&&!(eight&&hold.key==='tranh_ba_dinh_cao')&&!(who==='combat'&&farBossNow))return 'upcoming event '+hold.key+' ('+hold.time+')';
 
     if(who==='combat'){
 
