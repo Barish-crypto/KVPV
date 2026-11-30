@@ -2,7 +2,7 @@
 
 > Cập nhật lần đầu 2026-11-30 08:25 GMT+7; bổ sung checkpoint migration 08:31 (xem mục 12). Agent tiếp theo: đọc file này **ngay sau** `MASTER_CONTEXT.md`, `DEVELOPMENT_RULES.md`, `CURRENT_STATE.md`, rồi `TASK_QUEUE.md`, mới đọc tài liệu liên quan và source thực tế.
 >
-> Ghi chú phiên khởi tạo (08:25): chưa sửa source, mọi fix khi đó chờ phê duyệt. Trạng thái hiện tại xem mục 14/15.10; build cuối `eb7f9ae50cd1`, harness 44/44.
+> Ghi chú phiên khởi tạo (08:25): chưa sửa source, mọi fix khi đó chờ phê duyệt. Trạng thái hiện tại xem mục 14/15.12; build cuối `903dd302ce5d`, harness 45/45.
 
 ---
 
@@ -432,5 +432,12 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
 - Đã dọn process `verify.cjs`/`build.cjs`/`host.cjs` + xoá `verify.lock`, native host reconnect; extension báo `Đã kiểm thử · FULL ea7db0c4b248` và cả 2 tab nhận build mới.
 - Build hiện tại `ea7db0c4b248` (marker comment đồng bộ, không đổi hành vi); harness 44/44. Script watcher tái dùng: `scripts/cdp-watch-linh-lung.cjs`, output `.kvpv-live/diagnostics/linh-lung-watch-auto.json`.
 - Nếu tab giữ build cũ: kiểm tra service worker `nativeState`, dọn `verify.lock` + process verify/host, không restart Edge (mất session).
+
+### 15.12 Linh Lung — FIXED & VERIFIED
+
+- Root cause cuối: `09-modes:205` dùng `goalFor()` không scope → vẫn kỳ vọng 310, trong khi TH300 đặt goal 305 cho tháp; guard standstill từ chối mọi waypoint 305 nên actor kẹt `d=351.27`.
+- Fix: `00-far-scope.goalFor(kind)` trả 305 cho `LINH_LUNG/PHU_VAN`, `09-modes` gọi `goalFor?.(scope?.kind)` (`4125e9f`, `138484e`). Build `903dd302ce5d`, harness **45/45** (`TOWER-GOAL-STATIC`).
+- Verify watcher 5 phút: 2 acc chuyển `d 351.27→304`, `validRange=false→true`, `fastCasts` tăng liên tục (`941: 0→2938`, `946: 1311→4697`); occasional `hitrun_OFF`/`combat_dispatch_wait` không còn làm kẹt vĩnh viễn.
+- HP boss giảm trong 5s: `941` mất `38.1B`, `946` mất `142.98B`. Linh Lung đánh thật, đóng task.
 
 

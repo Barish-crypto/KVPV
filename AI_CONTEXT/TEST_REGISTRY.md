@@ -15,7 +15,7 @@
 | Validation chuẩn | `npm run build` + source/bundle review | CONFIRMED |
 | Live/game automation | CẤM; **ngoại lệ đã được user bật**: runtime trace Console-only, bounded, có `stop()` (`HANDOFF.md` mục 15). Không auto phát lệnh gameplay. | CONFIRMED user rule 2026-11-30 |
 | Harness forensic | `tests/forensic/kvpv-forensic-tests.mjs` | CONFIRMED |
-| Baseline harness | `TOTAL=28 PASS=28 FAIL=0` (lịch sử); hiện `TOTAL=44 PASS=44 FAIL=0`, exit 0 sau P1-6 runtime fix | CONFIRMED (chạy lại 2026-11-30) |
+| Baseline harness | `TOTAL=28 PASS=28 FAIL=0` (lịch sử); hiện `TOTAL=45 PASS=45 FAIL=0`, exit 0 sau `TOWER-GOAL-STATIC` | CONFIRMED (chạy lại 2026-11-30) |
 
 ---
 

@@ -27,7 +27,7 @@ Mục tiêu tổng thể: tự động hóa có kiểm soát, **không tiêu KNB
 | Test | **Không có script `test`**; không chạy verify/regression pin/export check. Validation = build + source review; harness forensic nằm riêng ở `tests/forensic/` | `package.json:5-11`, `AGENTS.md:22-27`, `AGENTS.md:91`, `tests/forensic/kvpv-forensic-tests.mjs` |
 | Dashboard | `node dashboard/server.cjs` tại `127.0.0.1:8765` | `package.json:7`, memory dự án |
 | Scenario tools | `npm run scenarios:generate`, `npm run scenarios:check` (read-only check, không phải test suite) | `package.json:9-10` |
-| Build hiện tại | `ea7db0c4b248` (`MANIFEST.json:buildId`, sau force-resync, cùng hành vi `eb7f9ae50cd1`); các build trung gian ghi ở `CHANGELOG.md` | `MANIFEST.json`, `git log` |
+| Build hiện tại | `903dd302ce5d` (`MANIFEST.json:buildId`, sau scoped tower goal trong `09-modes`); các build trung gian ghi ở `CHANGELOG.md` | `MANIFEST.json`, `git log` |
 | Số module | 127 module trong `esm/manifest.json`; 125 trong `initializedModules` | `esm/manifest.json`, `CODEBASE_AUDIT.md:13-15` |
 | LOC ESM | ~113.869 (baseline audit); `04-engine.mjs` lớn nhất ~46.498 LOC | `CODEBASE_AUDIT.md:15-17` (baseline historical) |
 
