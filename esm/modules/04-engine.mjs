@@ -9804,7 +9804,7 @@ __esmLocal192=hongData;
     if (h.isInside) {
 
       begin('honghoang','collecting', {
-        baseline:h.count, lastProgress:now(), lastRetargetAt:0, lastRetargetCount:h.count, exitAttempts:0
+        baseline:h.count, lastProgress:now(), lastRetargetAt:0, lastRetargetCount:h.count, exitAttempts:0, reentries:0
 
       });
 
@@ -9829,7 +9829,7 @@ __esmLocal192=hongData;
     }
 
     begin('honghoang','entering', {
-      map:h.map, baseline:h.count, lastRetargetAt:0, lastRetargetCount:h.count, exitAttempts:0
+      map:h.map, baseline:h.count, lastRetargetAt:0, lastRetargetCount:h.count, exitAttempts:0, reentries:0
 
     });
 
@@ -9907,7 +9907,33 @@ __esmLocal193=startHong;
 
     if (!h.isInside) {
 
-      if (common()) return finish(false,'Rời Hồng Hoang trước khi hoàn tất',C.hongHoangRetryMs);
+      if (common()) {
+
+        const enterApi=api();
+
+        if (h.eventOpen && !h.full && !blocked('honghoang') && !inTeam() && !inMission() &&
+
+            h.map && typeof enterApi?.rqEtScene==='function' &&
+
+            Number(j.target.reentries||0)<2 && t-Number(j.target.lastReentryAt||0)>3000) {
+
+          j.target.reentries=Number(j.target.reentries||0)+1;
+
+          j.target.lastReentryAt=t;j.step='entering';j.at=t;j.target.lastProgress=t;
+
+          enterApi.rqEtScene(h.map);
+
+          try{window.KVPV?.actions?.recordCall?.({kind:'hong-enter',targetMap:h.map,baseline:h.count});}catch(_){__getKVPV94()?.diagnostics?.record(_);}
+
+          log('🔁 Hồng Hoang: rời map, thử vào lại ('+j.target.reentries+'/2)');
+
+          return;
+
+        }
+
+        return finish(false,'Rời Hồng Hoang trước khi hoàn tất',C.hongHoangRetryMs);
+
+      }
 
       return;
 

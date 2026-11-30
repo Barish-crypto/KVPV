@@ -2512,7 +2512,7 @@ __esmLocal133=hongData;
     if (h.isInside) {
       begin('honghoang','collecting', {
         baseline:h.count, lastProgress:now(), lastRetargetAt:0,
-        lastRetargetCount:h.count, exitAttempts:0
+        lastRetargetCount:h.count, exitAttempts:0, reentries:0
       });
       log('🎁 Hồng Hoang ưu tiên số 1: chỉ Rương Tiên Pháp');
       return true;
@@ -2526,7 +2526,7 @@ __esmLocal133=hongData;
     }
     begin('honghoang','entering', {
       map:h.map, baseline:h.count, lastProgress:now(), lastRetargetAt:0,
-      lastRetargetCount:h.count, exitAttempts:0
+      lastRetargetCount:h.count, exitAttempts:0, reentries:0
     });
     enterApi.rqEtScene(h.map); // existing native call; return is NOT server ACK
     try{window.KVPV?.actions?.recordCall?.({kind:'hong-enter',targetMap:h.map,baseline:h.count});}catch(_){}
@@ -2566,7 +2566,20 @@ __esmLocal134=startHong;
       return;
     }
     if (!h.isInside) {
-      if (common()) return finish(false,'Rời Hồng Hoang trước khi hoàn tất',C.hongHoangRetryMs);
+      if (common()) {
+        const enterApi=api();
+        if (h.eventOpen && !h.full && !blocked('honghoang') && !inTeam() && !inMission() &&
+            h.map && typeof enterApi?.rqEtScene==='function' &&
+            Number(j.target.reentries||0)<2 && t-Number(j.target.lastReentryAt||0)>3000) {
+          j.target.reentries=Number(j.target.reentries||0)+1;
+          j.target.lastReentryAt=t;j.step='entering';j.at=t;j.target.lastProgress=t;
+          enterApi.rqEtScene(h.map);
+          try{window.KVPV?.actions?.recordCall?.({kind:'hong-enter',targetMap:h.map,baseline:h.count});}catch(_){}
+          log('🔁 Hồng Hoang: rời map, thử vào lại ('+j.target.reentries+'/2)');
+          return;
+        }
+        return finish(false,'Rời Hồng Hoang trước khi hoàn tất',C.hongHoangRetryMs);
+      }
       return;
     }
     
