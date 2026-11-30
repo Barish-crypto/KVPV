@@ -3782,7 +3782,6 @@ __esmLocal317=repairPolling;
     ST.positioning=false;ST.moveGoal=null;ST.positionSample=null;ST.positionRetries=0;
     ST.positionOffset=0;ST.positionCommands=0;ST.positionPause=null;ST.positionRecovery=0;
     ST.arrivalSample=null;ST.arrivalSnap=false;resetRingRecovery();ST.castBlock=null;
-    if(r.m?.running?.()===true){ST.lastReason='native_move_in_flight';return {active:false,reason:'native_move_in_flight',actions};}
 
     const movementOwned=W.KVPV?.core?.scene?.combat?.forceClaim?.('08-far-ring-recovery',90,'movement')===true;
     try{

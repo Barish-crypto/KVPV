@@ -228,13 +228,10 @@ test('REARM-STATIC', 'REAL-SOURCE', '84/71 scheduleTick re-arms when timer is nu
   }
 });
 
-test('P1-6-RUNTIME-GUARD-STATIC', 'REAL-SOURCE', '08 defers radial/centre waypoints while native move is running (P1-6 runtime)', () => {
+test('P1-6-RUNTIME-GUARD-STATIC', 'REAL-SOURCE', '08 defers centre waypoint while native move is running; radial recovery stays live (P1-6 runtime)', () => {
   const text = src('esm/modules/08-range-evidence.mjs');
   const radialStart = text.indexOf('function recoverFarRing(');
   const radial = text.slice(radialStart, text.indexOf('function centreBossKey', radialStart));
-  assert.match(radial, /if\(r\.m\?\.running\?\.\(\)===true\)\{ST\.lastReason='native_move_in_flight';return \{active:false,reason:'native_move_in_flight',actions\};\}/);
-  assert.ok(radial.indexOf('native_move_in_flight') < radial.indexOf('forceClaim?.(\'08-far-ring-recovery\''), 'radial guard runs before claim');
-
   assert.match(text, /Math\.abs\(d-goal\)<=CFG\.tolerance&&Math\.hypot\(ST\.moveGoal\.x-x,ST\.moveGoal\.y-y\)<15/,
     'positioning in-progress guard only applies inside the ring band');
 
