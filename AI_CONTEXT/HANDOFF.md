@@ -620,3 +620,13 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
 - `node --check` 3 file OK; build `02898053b686` rồi `344252a5e5c0`; Android rebuild; MANIFEST hash khớp. Commits `6b15c1c`, `4bdda5b`. Không push.
 - Chưa live verify vì sau khi nạp build event đóng và cả 2 acc `OUTSIDE`. Kỳ sau: kỳ vọng upcoming không làm HitRun `OFF`, `fastCasts` tăng trong lead, event vẫn vào đúng giờ mở, centre-tap không kẹt quá 1.2s.
 - Rollback: revert `4bdda5b` và `6b15c1c`.
+
+---
+
+## 33. Gói skill Tiên Duyên boss 2812, builds `fa3cbacce08b` / `add921abd019` / `f9113cb19548`
+
+- User: "gói skill trong tiên duyên tác chiến hình như không chạy" → chọn "mở gói skill cho cả 2". Live trước fix: `KVPV_TIEN_DUYEN_DAI_CHIEN.reason=main_boss_8001`, `mainSkill=8001`, `filtered=2927/6826`; `KVPV.marryBattle.nativeOnly=true`; scene arbiter giữ 2812 cho team-boss/chest. `KVPV_SKILL_PACKAGE` có apply/drift sạch nhưng không có đường vào main.
+- Fix trong `86-tien-duyen-dai-chien.mjs`: `mainBoss()` chấp nhận `role()!=='none'`; bỏ hook selector/combat khóa 8001; mỗi lượt native attack hỏi `KVPV_MAP_SKILL_SWEEP(sel,S.sweep,sel._f7t)`, commit rồi gọi native với skill được chọn; sweep rỗng thì fallback đúng skill native. Thêm `packageCasts`, `packageFallback` vào status; reason `boss_skill_package`.
+- Verify phát hiện 2 lỗi: truyền `combat.combat` làm picker → sweep `-1` (gọi tay với `_f7t` chọn `8005`); rồi ask-gap dùng chung 20ms làm lượt native ~1.3s luôn bị chặn. Đã cấp slot ask riêng rồi restore `KVPV_PLAYER_ASK_AT` ngay sau sweep.
+- `node --check`, build + Android, hash MANIFEST khớp. Commits `686d1c4`, `a8d214b`, `69d79a4`. Không push.
+- **Chưa verify trọn vẹn**: bản giữa acc `946` có `packageCasts +1/10s`; bản cuối nạp xong event đã đóng (cả 2 map 2021). Kỳ sau: kỳ vọng `packageCasts` tăng trên cả 2, `fallback` giảm, không mất rương/reward. Rollback revert 3 commit.

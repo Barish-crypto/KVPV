@@ -292,3 +292,16 @@
 | Patch 2 | DONE — scene combat lease khi far-ring inside, build `344252a5e5c0` | commit `4bdda5b` |
 | Validate | `node --check` 3 file, build + Android, hash khớp; build đã nạp nhưng event đóng | `CURRENT_STATE.md` mục 27 |
 | Còn lại | Kỳ event sau kiểm tra HitRun không `OFF` vì `upcoming event`, `fastCasts` >0 trong lead, event vẫn vào lúc mở | UNKNOWN |
+
+---
+
+## 27. Skill package trong Tiên Duyên (2026-11-30 20:10 GMT+7)
+
+| Việc | Trạng thái | Evidence |
+|---|---|---|
+| Chẩn đoán | DONE — main bị khóa 8001, package chỉ apply config không vào main path | CDP + source `86-tien-duyen` |
+| Patch 1 | DONE — shared sweep cho cả 2 role, fallback native; build `fa3cbacce08b` | commit `686d1c4` |
+| Patch 2 | DONE — dùng selector `_f7t` làm picker; build `add921abd019` | commit `a8d214b` |
+| Patch 3 | DONE — ask-slot riêng cho Tiên Duyên; build `f9113cb19548` | commit `69d79a4` |
+| Validate | `node --check`, build + Android, hash khớp; event đóng trước khi verify bản cuối | `CURRENT_STATE.md` mục 28 |
+| Còn lại | Kỳ event sau: `packageCasts` tăng cả 2 acc, `fallback` giảm, rương/reward nguyên | UNKNOWN |

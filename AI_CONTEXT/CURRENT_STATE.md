@@ -348,3 +348,15 @@ Chỉ khi người dùng phê duyệt cụ thể từng ID. Khi đó:
 | Fix | Upcoming event defer khi đang trong far-ring boss; combat lease được phép trong ring; centre-tap watchdog 1.2s; event vẫn yield lúc mở | CONFIRMED source `62-event-priority.mjs:155-164/270-282`, `02-scene.mjs:405-412`, `08-range-evidence.mjs:882/3989-4008` |
 | Validate | `node --check` 3 file, build + Android, hash khớp; build nạp nhưng event đóng/cả 2 OUTSIDE → chưa đo được DPS | UNKNOWN |
 | Commit | `6b15c1c`, `4bdda5b`; không push | CONFIRMED |
+
+---
+
+## 28. Gói skill trong Tiên Duyên map 2812 — builds `fa3cbacce08b` / `add921abd019` / `f9113cb19548`
+
+| Item | Giá trị hiện tại | Class |
+|---|---|---|
+| Trước | `reason=main_boss_8001`, `filtered=2927/6826`, main bị khóa 8001; `marryBattle.nativeOnly=true` | CONFIRMED live CDP |
+| Fix | `86-tien-duyen-dai-chien` bỏ filter 8001, redirect native attack qua `KVPV_MAP_SKILL_SWEEP(_COMMIT)`, `mainBoss()` nhận mọi role, fallback native khi sweep rỗng | CONFIRMED source |
+| Sửa lỗi | Picker phải là `selector._f7t`, không phải `combat.combat`; dành slot ask riêng rồi restore `KVPV_PLAYER_ASK_AT` | CONFIRMED source |
+| Live | Bản giữa: `reason=boss_skill_package`, acc `946` `packageCasts +1/10s`, acc `941` vẫn fallback; manual sweep chọn `8005`. Bản cuối nạp xong event đóng, cả 2 map 2021 | CONFIRMED / UNKNOWN |
+| Commit | `686d1c4`, `a8d214b`, `69d79a4`; rebuild FULL/ESM/MANIFEST/Edge/Android, hash khớp; không push | CONFIRMED |

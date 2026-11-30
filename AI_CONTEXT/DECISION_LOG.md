@@ -116,6 +116,14 @@
 - **Alternative bị loại:** xoá module khỏi profile/schema — mất tính năng đang có; chỉ thêm `stop` mà thiếu `start` — desktop control restart sẽ không chạy lại được; tạo wrapper riêng — vi phạm minimal policy.
 - **Trạng thái:** CONFIRMED source build `a03a506de639`; harness 45/45. Live verify UNKNOWN. Không đụng `allowKNB:false` hay logic nhiệm vụ.
 
+## D-46 — Mở shared skill package trong Tiên Duyên boss 2812 cho cả 2 acc
+
+- **Quyết định:** Giữ `KVPV.marryBattle` làm chủ rương/auto-attack native, nhưng trong `86-tien-duyen-dai-chien.mjs` bỏ filter cứng `8001`; mỗi lượt native attack đi qua `KVPV_MAP_SKILL_SWEEP(_COMMIT)` của package. `mainBoss()` chấp nhận mọi role đã gán (`role()!=='none'`) nên cả 2 acc dùng được. Sweep không có skill thì fallback đúng lệnh native ban đầu, không để event idle.
+- **Lý do:** live `reason=main_boss_8001`, `filtered=2927/6826`, `skillCalls=282/730`; `marryBattle.nativeOnly=true`, scene 2812 bị team-boss/chest giữ; `KVPV_SKILL_PACKAGE` có apply nhưng không có đường vào main. User muốn "mở gói skill cho cả 2".
+- **Hai lỗi phát hiện khi verify:** hook đầu truyền `combat.combat` làm native picker → sweep trả `-1`; sửa sang `selector._f7t`. Sau đó vẫn fallback vì các controller khác cập nhật `KVPV_PLAYER_ASK_AT` mỗi 20ms, nên lượt native ~1.3s luôn nằm trong ask-gap; cấp một slot ask riêng rồi restore timestamp ngay.
+- **Trạng thái:** CONFIRMED source builds `fa3cbacce08b`, `add921abd019`, `f9113cb19548`; commits `686d1c4`, `a8d214b`, `69d79a4`. Không live verify trọn vẹn: bản giữa chỉ có `packageCasts +1` trên acc `946`, bản cuối nạp xong event đã đóng (cả 2 về map 2021). Kỳ sau cần thấy `packageCasts` tăng trên cả 2, `fallback` giảm, reward/rương vẫn nguyên.
+- **Rủi ro:** thay đổi skill gốc trong event có thể ảnh hưởng tốc độ dọn boss/chest; fallback native giữ an toàn tối thiểu. Rollback revert 3 commit.
+
 ## D-45 — Tranh thủ cast trong giờ event trên 3 map far-ring
 
 - **Quyết định:** Giữ event entry đúng giờ mở, nhưng trong giai đoạn **upcoming** (lead 5 phút) không cắt combat đang chạy trên Thiên Quan/Linh Lung/Phù Văn: `62-event-priority.mjs` defer hold, `02-scene.mjs` cho phép `acquire('combat','hitrun')` khi `farScope.inside===true`. Thêm watchdog centre-tap: `mover.running()` mà không tiến triển quá 1.2s thì `stop()` để không chặn `fastCast()`.
