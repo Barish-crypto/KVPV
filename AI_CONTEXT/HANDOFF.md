@@ -483,3 +483,13 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
 - **Live final `6c7ea99a0efa`**: CDP xác nhận tab chạy đúng build. Trong cửa sổ một boss liên tục: HP `376.32B→48.35B` trong 7.5s (~43.7B/s), `fastCasts 1884→2052`, `castAttempts 1900→2069`, `confirmed 5`. Skill `1006` có mean `62.68B` là observed-best và được thử trước (`attempts 1→2`), nhưng native cooldown khiến các skill khác vẫn nhận fallback; calibration vẫn `locked=false` (BUG-17 chưa sửa gốc). Không có so sánh A/B cùng target nên không khẳng định tăng DPS tuyệt đối.
 
 
+
+---
+
+## 20. Mở acc phụ trên Edge CDP 9222 — 2026-11-30 16:45 GMT+7
+
+- Profile mapping **CONFIRMED** qua `Preferences` + History: `Default` = actor `10228867268946`, gg_id `3495fd15a0a1f981`; `Profile 3` (tên "Hồ sơ 1") = actor `10228867268941`, gg_id `3495fdcf53b37981`; `Profile 4` là hồ sơ khác, không dùng cho 2 acc hiện tại.
+- Lệnh mở tab acc phụ (Edge đã chạy với `--remote-debugging-port=9222`):
+  `Start-Process 'C:/Program Files (x86)\Microsoft\Edge\Application\msedge.exe' -ArgumentList '--user-data-dir=C:/Users/admin/.kvpv-edge-link','--profile-directory="Profile 3"','--remote-debugging-port=9222','https://play.choingay.vn/1046?platform=pc&gg_id=3495fdcf53b37981&mode=google'`
+- Tab mới **không tự attach**: extension chỉ restore `desiredTabs` cũ. Cách tự động: trong service worker KVPV tương ứng (CDP `/json/list`, `type==='service_worker'`, id `oijpfibnbgjiegokmkncaeaoablehnbp`), dùng `chrome.tabs.query({})` để tìm tab có `gg_id=3495fdcf`, rồi gọi trực tiếp `attach(tabId)` — hàm `attach` là global của `background.js`. Đã chạy thành công: `LOADED 6c7ea99a0efa actor 10228867268941`.
+- Trạng thái cuối: cả 2 tab có `__KVPV_OWN_ACTOR_ID` `...946` và `...941`, cùng build `6c7ea99a0efa`, `KVPV.core.scene.combat` sẵn. Không đổi source/build.
