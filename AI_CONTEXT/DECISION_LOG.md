@@ -116,6 +116,61 @@
 - **Alternative bị loại:** xoá module khỏi profile/schema — mất tính năng đang có; chỉ thêm `stop` mà thiếu `start` — desktop control restart sẽ không chạy lại được; tạo wrapper riêng — vi phạm minimal policy.
 - **Trạng thái:** CONFIRMED source build `a03a506de639`; harness 45/45. Live verify UNKNOWN. Không đụng `allowKNB:false` hay logic nhiệm vụ.
 
+## D-42 — Siết TH policy 500ms/2 basic
+
+- **Quyết định:** `KVPV_TH_POLICY` base + tower `800ms/3 basic → 500ms/2 basic`; package drift cập nhật. Vẫn basic-first, native cooldown/animation/server là gate cuối.
+- **Lý do:** sau D-41, acc `941` TQ vẫn có `skipTh +12/11s` dù `thCasts +11`, và acc chính companion đã chạm cap. TH skills có multiplier cao hơn basic nên giảm gap/streak tiếp là cách tăng damage mà không tăng RPC companion.
+- **Alternative bị loại:** bỏ TH policy — trái yêu cầu basic-first cũ; tăng companion cap thêm nữa — rủi ro disconnect; đổi cooldown/animation — policy cấm.
+- **Trạng thái:** CONFIRMED source build `ae11bfd22fe3`, commit `56f9c68`. Live cả 2 tab `gap=500/streak=2`, 10s `fastCasts +300/+349`, `thCasts +13/+14`. Chưa có A/B cùng boss nên không khẳng định DPS tăng; `skipTh` vẫn tăng nhưng native cooldown là gate cuối.
+- **Rủi ro:** TH được offer thường xuyên hơn; rollback về 800/3 nếu server từ chối hoặc DPS giảm.
+
+## D-41 — Nâng cap companion chính lên 22/s
+
+- **Quyết định:** `SKILL_PACKAGE` và runtime companion chính: `maxPerSec/pet/fuwa/ride 18→22`, `castsPerPoll 3→4`, `thanThuMaxPerSec 6→8`. `CLONE_SAFE` giữ `5/s`, `1 cast/poll`, thần thú `2/s`.
+- **Lý do:** sau D-39/D-40, nút thắt đo được là budget companion acc chính: 10s có `pet12+fuwa5+ride1=18/18`, reason `safe_rate_wait`, `backoff=0`. Tăng cap không đụng cooldown/animation/target.
+- **Alternative bị loại:** nâng clone budget — từng gây rớt acc phụ; bỏ global cap — vi phạm ghi chú disconnect lịch sử; chỉ tăng castsPerPoll mà không tăng cap — vẫn kẹt ở 18/s.
+- **Trạng thái:** CONFIRMED source build `a7bbb297cea0`, commit `587cca0`. Live acc chính `220 casts/10s = 21.9/s`, `window=22`, reason vẫn `safe_rate_wait` (đúng cap mới); clone `5/s`. Không đổi ask gap/TH policy/cooldown/range/target/RPC.
+- **Rủi ro:** tải RPC companion +22%; nếu disconnect revert về 18/3/6.
+
+## D-40 — Supersede pending cùng skill/target đã có bằng chứng emission
+
+- **Quyết định:** Khi `expectCast()` tạo token mới, đánh dấu `canceled/superseded` các token cùng `id` + `targetKey` đã **có 1039 emission proof** (`confirmed=true`), chưa xử lý damage (`serverHandled=false`) và cũ hơn `100ms`. Thêm counter `superseded`. Không đổi TTL, cooldown, cast, target hay marker.
+- **Lý do:** ambiguous chủ yếu là basic `8001-8005` cast lại sau ~160ms nhưng TTL `1500ms` giữ 4-6 pending cùng skill/target. Bản đầu (`9c9a09e735ba`) loại `prev.confirmed` nên `supersededDelta=0`; sửa để chỉ supersede token đã chứng minh emission → emission accuracy giữ 100%.
+- **Alternative bị loại:** bật strict chain toàn cục — giảm tần suất cast, trái yêu cầu trước; hạ TTL xuống ~100ms — mất damage trễ và tăng `unexpected`; giữ nguyên và chỉ attribute — vẫn có damage map nhiễm nhiều token.
+- **Trạng thái:** CONFIRMED source build `83f08da5e3f3`, commit `2de656f` (sau `895a968`). Live 10s: `superseded +25/+291`, `emissionAccuracyPct=100` cả 2 acc; không có cửa sổ server damage đủ lớn để khẳng định ambiguous giảm. Không đổi số cast.
+- **Rủi ro:** damage của cast cũ có thể bị gán cho cast mới cùng skill/target — đã chấp nhận cho telemetry/damage map; không ảnh hưởng server hay hit thật.
+
+## D-39 — Gán damage ambiguous cho pending cũ nhất
+
+- **Quyết định:** Trong `onServerDamage()`, khi nhiều pending cùng skill/target khớp một marker 1012, gán hit cho pending cũ nhất (`matches[0]`), đánh dấu các pending còn lại `serverAmbiguous`, tăng counter `serverAttributedAmbiguous`, vẫn gọi `KVPV_MOVE_ATTACK.recordDamage()`. Không đổi cast, hit, target, marker hay cooldown.
+- **Lý do:** đo live `emissionAccuracyPct=100`, `mismatch=0` → không phải chọn nhầm skill. Nhưng `serverAmbiguous=214` (acc `941`) và `68` (acc `946`) khiến damage bị vứt hoàn toàn, `serverDamageRatePct` chỉ 2.99%/0.6% và damage map không học được gì. Cùng skill + cùng target nên gán cho pending cũ nhất là xử lý hợp lý cho telemetry.
+- **Alternative bị loại:** bật strict chain cho mọi cast — tăng chính xác nhưng giảm tần suất, trái yêu cầu "cast nhiều hơn"; thu hẹp pending TTL — có thể mất damage trễ; chỉ đếm ambiguous mà vẫn bỏ hit — tiếp tục mất tín hiệu.
+- **Trạng thái:** CONFIRMED source build `2833e498cd36`, commit `b72a314`. Live `attributedDelta === ambigDelta` (`4/4`, `14/14`) trong 10s; `serverConfirmed +11/+16`. Chưa có A/B DPS cùng boss.
+
+## D-38 — Siết TH policy còn 800ms/3 basic
+
+- **Quyết định:** `KVPV_TH_POLICY` base và tower cùng đổi `minGapMs 1500→800`, `basicStreak 4→3`; package drift của `50-companion-combat` cập nhật số mới. Vẫn basic-first, không force cast.
+- **Lý do:** sau D-36/D-37, gate lớn nhất đo được là TH policy: acc `941` trong TQ 10s có `skippedTh 127→134` nhưng chỉ `2` TH cast, `allowed=false` vì chưa đủ 1500ms dù đã có 24 basic. Giảm gap/streak để TH được offer thường xuyên hơn mà native cooldown/server vẫn quyết.
+- **Alternative bị loại:** bỏ hoàn toàn TH policy — trái ý user "chủ yếu đánh thường" và tải RPC; đổi cooldown/animation — policy cấm; tăng add-on mà không đo gate — đã làm ở D-36/D-37.
+- **Trạng thái:** CONFIRMED source build `dac9e0c8a819`, commit `ce188a3`. Live cả 2 tab `gap=800/streak=3`; acc `941` `skipped +1/10s` so với `+7/10s` trước, `thCasts +2`. Không khẳng định DPS tăng do cửa sổ có đổi boss.
+- **Rủi ro:** TH casts thường xuyên hơn; rollback về `1500/4` nếu server từ chối hoặc DPS đi xuống.
+
+## D-37 — Ask gap 20ms trên mọi map
+
+- **Quyết định:** `window.KVPV_ASK_GAP_MS` 50→20ms; `KVPV_FAR_ASK_GAP_MS` giữ 20ms. Companion main 18/s + 3 cast/poll và clone-safe 5/s + 1 cast/poll giữ nguyên từ D-36.
+- **Lý do:** user muốn tần suất cast mới áp dụng "toàn map", không chỉ Thiên Quan/Linh Lung/Phù Văn. Các map ngoài far ring trước đây vẫn bị cap ~20 ask/s do 50ms.
+- **Alternative bị loại:** đặt 8ms — chạm sàn disconnect lịch sử; đặt riêng từng map — thêm config/registry không cần thiết; đổi cooldown/animation — vi phạm policy.
+- **Rủi ro:** tăng tải RPC ~2.5x trên map thường; nếu disconnect tăng revert về 50ms. Native cooldown/animation/server vẫn là gate cuối.
+- **Trạng thái:** CONFIRMED source build `50aa8d92ad75`, commit `87e64a3`. Live cả 2 tab `ask=20, far=20`; acc `941` ở `LINH_LUNG`, acc `946` `OUTSIDE`, companion budget không đổi.
+
+## D-36 — Nới tần suất ask/cast cho nhân vật và companion chính
+
+- **Quyết định:** `KVPV_FAR_ASK_GAP_MS` 30→20ms (vẫn >=8ms sàn disconnect); companion chính `rate.maxPerSec/pet/fuwa/ride` 12→18, `tempo.castsPerPoll` 2→3, `thanThuMaxPerSec` 4→6. Clone-safe giữ nguyên 5/s, 1 cast/poll, thần thú 2/s.
+- **Lý do:** user yêu cầu cast nhiều hơn cho cả pet lẫn nhân vật chính. 30ms/12-only là budget an toàn cũ, không còn là giới hạn cần thiết khi native cooldown/server vẫn là gate cuối. Sàn 8ms và backoff khi kết quả false vẫn giữ.
+- **Alternative bị loại:** far gap 8ms — sát sàn disconnect lịch sử; tăng cả clone budget — từng gây rớt acc phụ theo ghi chú `CLONE_SAFE`; chỉnh cooldown/animation — bị policy cấm và đổi gameplay.
+- **Trạng thái:** CONFIRMED source build `d00717f8522f`, commit `07f0cce`. Live acc `941` trong TQ: `fastCasts +225/10.1s = 22.4/s` (trước đó ~15/s), companion clone `+50/10s = 5/s` đúng cap; acc `946` ngoài TQ nên chỉ 1.2/s do không target, không phải budget. Không đổi cooldown/range/target/RPC/profile.
+- **Rủi ro:** tăng tải RPC ~50% ở far ring; nếu có disconnect phải revert ngay về 30/12/2/4. Không halogen/proc/KNB.
+
 ## D-35 — Đẩy ra ngoài khi đứng quá sát trong cast band
 
 - **Quyết định:** Giữ `TQ_CAST_BAND=8` (đã từng sửa kẹt TH300) nhưng thêm nudge radial ra `goal` khi `goal-d>4` trong nhánh `standing_still`; cast vẫn diễn ra cùng lượt.
