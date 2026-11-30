@@ -151,7 +151,15 @@ __esmLocal16=mainBoss;
   hook('combat',combat,'combat',__captureESMFunction((__esmLocal22=(native=>__captureESMFunction((__esmLocal23=(function(skill,...args){
    if(!mainBoss())return native.call(this,skill,...args);
    const sel=component('_Eet'),pick=typeof sel?._f7t==='function'?sel._f7t.bind(sel):native;
-   const selected=Number(W.KVPV_MAP_SKILL_SWEEP?.(sel,S.sweep,pick)??-1);
+   // Other controllers ask the shared sweep every 20ms, so the native
+   // auto-attack cadence (~1.3s) almost always lands inside their ask gap.
+   // Give this single event request a clear slot, then restore the shared
+   // timestamp immediately; no cooldown/animation/server gate is bypassed.
+   const askPrior=W.KVPV_PLAYER_ASK_AT,gap=Number(W.KVPV_ASK_GAP_MS??50);
+   if(Date.now()-Number(askPrior??-Infinity)<gap)W.KVPV_PLAYER_ASK_AT=Date.now()-gap-1;
+   let selected=-1;
+   try{selected=Number(W.KVPV_MAP_SKILL_SWEEP?.(sel,S.sweep,pick)??-1);}
+   finally{W.KVPV_PLAYER_ASK_AT=askPrior;}
    if(selected>0&&W.KVPV_MAP_SKILL_SWEEP_COMMIT?.(S.sweep,selected)===true){
     S.skillCalls++;S.packageCasts++;return native.call(this,selected,...args);
    }
