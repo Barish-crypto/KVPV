@@ -30,7 +30,7 @@ function open(ws) {
 }
 
 let nextId = 1;
-function evaluate(ws, expression) {
+function evaluate(ws, expression, contextId) {
   const id = nextId++;
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => { cleanup(); reject(new Error('CDP evaluate timeout ' + id)); }, 20000);
@@ -47,8 +47,35 @@ function evaluate(ws, expression) {
     };
     function cleanup() { clearTimeout(timer); ws.removeEventListener('message', onMessage); }
     ws.addEventListener('message', onMessage);
-    ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, returnByValue: true, awaitPromise: false } }));
+    const params = { expression, returnByValue: true, awaitPromise: false };
+    if (Number.isInteger(contextId)) params.contextId = contextId;
+    ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params }));
   });
+}
+
+async function findGameContext(ws) {
+  const contexts = [];
+  const onMessage = event => {
+    const message = JSON.parse(event.data);
+    if (message.method === 'Runtime.executionContextCreated') contexts.push(message.params.context);
+  };
+  ws.addEventListener('message', onMessage);
+  ws.send(JSON.stringify({ id: nextId++, method: 'Runtime.enable', params: {} }));
+  await new Promise(resolve => setTimeout(resolve, 1200));
+  for (const context of contexts) {
+    try {
+      const state = await evaluate(ws,
+        'JSON.stringify({actor:String(window.__KVPV_OWN_ACTOR_ID||""),combat:!!window.KVPV?.core?.scene?.combat})',
+        context.id);
+      const parsed = JSON.parse(state || '{}');
+      if (parsed.actor && parsed.combat) {
+        ws.removeEventListener('message', onMessage);
+        return { contextId: context.id, actor: parsed.actor };
+      }
+    } catch (_) {}
+  }
+  ws.removeEventListener('message', onMessage);
+  return null;
 }
 
 const collector = `(() => {
@@ -140,21 +167,27 @@ const collector = `(() => {
   for (const tab of tabs) {
     const ws = new WebSocket(tab.webSocketDebuggerUrl);
     await open(ws);
-    const started = await evaluate(ws, collector);
-    console.error('START', tab.id, JSON.stringify(started));
-    sessions.push({ tab, ws, started });
+    const game = await findGameContext(ws);
+    if (!game) {
+      console.error('SKIP', tab.id, 'no game execution context');
+      ws.close();
+      continue;
+    }
+    const started = await evaluate(ws, collector, game.contextId);
+    console.error('START', tab.id, game.actor, JSON.stringify(started));
+    sessions.push({ tab, ws, started, contextId: game.contextId, actor: game.actor });
   }
 
   console.error('WAIT', WAIT_MS, 'ms');
   await new Promise(resolve => setTimeout(resolve, WAIT_MS));
 
   for (const session of sessions) {
-    const actor = String(session.started?.actor || session.tab.id).replace(/[^a-zA-Z0-9_-]/g, '');
-    const trace = await evaluate(session.ws, 'window.__KVPV_TRACE?.export?.() || "[]"');
+    const actor = String(session.actor || session.started?.actor || session.tab.id).replace(/[^a-zA-Z0-9_-]/g, '');
+    const trace = await evaluate(session.ws, 'window.__KVPV_TRACE?.export?.() || "[]"', session.contextId);
     const out = path.join(OUT, 'cdp-trace-' + actor + '-' + Date.now() + '.json');
     fs.writeFileSync(out, trace, 'utf8');
     console.error('SAVED', out, trace.length);
-    await evaluate(session.ws, 'window.__KVPV_TRACE?.stop?.(); true');
+    await evaluate(session.ws, 'window.__KVPV_TRACE?.stop?.(); true', session.contextId);
     session.ws.close();
   }
 })().catch(error => { console.error('FATAL', error.message); process.exitCode = 1; });
