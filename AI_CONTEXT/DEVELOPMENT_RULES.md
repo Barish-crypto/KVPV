@@ -35,7 +35,7 @@
 
 ### Sau nhiệm vụ
 13. Cập nhật `CURRENT_STATE.md`, `TASK_QUEUE.md`, `BUG_REGISTRY.md` nếu phát hiện lỗi, `DECISION_LOG.md` nếu có quyết định mới, `CHANGELOG.md` nếu sửa source, và `HANDOFF.md`. **QUY TẮC AI_CONTEXT**.
-14. Validate bằng `npm run build` + source review; **không** chạy `npm test`, verify script, regression pin, export check, live mode, browser/game trừ khi user yêu cầu. **CONFIRMED** — `AGENTS.md:22-27`, `AGENTS.md:91`.
+14. Validate bằng `npm run build` + source review; **không** chạy `npm test`, verify script, regression pin, export check, live mode, browser/game trừ khi user yêu cầu. **Ngoại lệ 2026-11-30**: user mở chế độ runtime trace Console-only, bounded 256, có `stop()` (`HANDOFF.md` mục 15) — chỉ quan sát, không phát lệnh gameplay. **CONFIRMED** — `AGENTS.md:22-27`, `AGENTS.md:91`, user turn hiện tại.
 15. Commit source/build/project-instruction changes trong cùng turn; message nêu build hash khi rebuild; không push. **CONFIRMED** — `AGENTS.md:56-60`.
 
 ---

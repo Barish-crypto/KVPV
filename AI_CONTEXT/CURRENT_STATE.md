@@ -90,6 +90,7 @@ Chi tiết: `AI_CONTEXT/BUG_REGISTRY.md`; kế hoạch: `KVPV_REPAIR_MASTER_PLAN
 - P0-3 vẫn ghi nhận rủi ro PvE tắt một nhịp trong `BUG-03`; không đảo ngược quyết định.
 - P1-6 movement early-release: **REJECTED dạng moveTo conflict** — lane reclaim đúng nhưng `mover.running()`/standstill guard chặn moveTo thứ hai; không patch production, không mở game/live. Mở lại nếu trace sau này vượt guard.
 - BUG-11 vẫn POSSIBLE nhưng đã có `ACK-SCOPE-STATIC` (owner riêng, done guard, 2 event code); BUG-12 INERT với `SCHEDULER-SYNC-STATIC`. Cả hai **không sửa** khi chưa có trace; sender không withdraw khác ngoài `81` chưa đổi.
+- User đã chuyển sang **chế độ thu thập runtime trace** (2026-11-30 09:24): Console-only, ring 256, có `stop()`; script nằm ở `HANDOFF.md` mục 15. Trạng thái: **READY, chưa có trace export**. Không tự phát lệnh gameplay.
 
 ---
 
@@ -130,3 +131,4 @@ Chỉ khi người dùng phê duyệt cụ thể từng ID. Khi đó:
 | Source diff | `02-scene`, `81`, `84`, `71`, `16`, `17`, `25` + harness + artifacts build (mỗi patch 1 commit) | CONFIRMED |
 | Đã fix thêm | BUG-05 (P2-8/P2-9), BUG-06 phần `81` (P2-11), BUG-10 (P2-12), BUG-09 (P3-13) | CONFIRMED source / UNKNOWN runtime |
 | Còn lại | BUG-11 POSSIBLE/BUG-12 INERT (đã có evidence nguồn, không patch); sender không withdraw khác chưa đổi; P1-6 REJECTED | CONFIRMED |
+| Runtime trace mode | READY — Console snippet ở `HANDOFF.md` mục 15; chờ user dán snippet trong tab game và gửi `__KVPV_TRACE.export()` | CONFIRMED (turn hiện tại) |

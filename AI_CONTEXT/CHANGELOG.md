@@ -39,6 +39,7 @@
 | `1d4e12b` | 5 forensic reports + `tests/forensic/kvpv-forensic-tests.mjs` (28/28 PASS) |
 | `1d737ac` | `KVPV_REPAIR_MASTER_PLAN.md` |
 | `72acec8` | 10 tài liệu `AI_CONTEXT/*.md` khởi tạo (1.139 dòng); docs-only, không rebuild |
+| commit trong turn này | Bật chế độ runtime trace Console-only: snippet bounded 256 + `stop()` trong `HANDOFF.md:15`; cập nhật `CURRENT_STATE`, `TEST_REGISTRY`, `DEVELOPMENT_RULES`. Không source/build change |
 
 > Các commit docs này không đổi build ID; `MANIFEST.json:buildId` vẫn `c83119a48f56`.
 

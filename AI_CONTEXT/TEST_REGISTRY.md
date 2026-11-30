@@ -13,7 +13,7 @@
 | `package.json` script `test` | KHÔNG CÓ (`package.json:5-11`) | CONFIRMED |
 | Unit/integration suite | KHÔNG CÓ | CONFIRMED |
 | Validation chuẩn | `npm run build` + source/bundle review | CONFIRMED |
-| Live/game automation | CẤM trong giai đoạn hiện tại | CONFIRMED user rule |
+| Live/game automation | CẤM; **ngoại lệ đã được user bật**: runtime trace Console-only, bounded, có `stop()` (`HANDOFF.md` mục 15). Không auto phát lệnh gameplay. | CONFIRMED user rule 2026-11-30 |
 | Harness forensic | `tests/forensic/kvpv-forensic-tests.mjs` | CONFIRMED |
 | Baseline harness | `TOTAL=28 PASS=28 FAIL=0` (lịch sử); hiện `TOTAL=43 PASS=43 FAIL=0`, exit 0 sau BUG-11/12 evidence | CONFIRMED (chạy lại 2026-11-30) |
 

@@ -248,4 +248,126 @@ User yêu cầu đọc HANDOFF, tiếp tục TASK_QUEUE, tự phân tích/sửa/
 
 Checkpoint = P2-8 + P2-9 + P2-11 + P2-12 + P3-13 đã patch/harness/build/docs/commit, cộng P1-6 và BUG-11/12 evidence-only (build cuối `e5ee67a17322`, harness 43/43). Dừng ở đây: không mở game/live. Mọi fix tiếp theo vẫn reproduce → baseline → minimal patch → harness → build → docs → 1 commit, không push.
 
+---
+
+## 15. Chế độ thu thập runtime trace — 2026-11-30 09:24 GMT+7
+
+User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện chạy extension nhưng **không có cổng remote-debugging**, nên không gắn CDP trực tiếp được. Dùng Console của chính tab game; không sửa source, không rebuild.
+
+### 15.1 Quy tắc trace
+
+- Chỉ bật trong phiên đang reproduced; mặc định OFF.
+- Ring buffer cố định **256** bản ghi, mỗi bản ghi có `seq` tăng dần để xếp thứ tự khi `ts` trùng ms.
+- Chỉ ghi transition: `moveTo`, ACK event `5081`/`6365`, mẫu trạng thái **1 Hz**, error/unhandledrejection. Không log mọi tick 50ms/1s, không log payload game, không gửi mạng, không localStorage.
+- `stop()` khôi phục `moveTo`, `notify.on/off`, timer và listener; không để instrumentation vĩnh viễn.
+
+### 15.2 Snippet dán vào Console tab game
+
+```js
+(() => {
+  const W = window;
+  if (W.__KVPV_TRACE && typeof W.__KVPV_TRACE.stop === 'function') W.__KVPV_TRACE.stop();
+  const rows = []; const MAX = 256; let seq = 0;
+  const actor = String(W._Ba?._rJ?._O$?.ins?.actorId ?? '');
+  const combat = W.KVPV?.core?.scene?.combat;
+  const mover = W._C?._Ba?.instance?.getRole?.(Number(actor))?._zet;
+  const notify = W._Sa?.notify;
+  if (!combat || !mover || typeof mover.moveTo !== 'function')
+    throw Error('Chưa sẵn: cần tab game đã load actor và extension KVPV');
+
+  const rec = (module, action, result, extra = {}) => {
+    rows.push({ ts: Date.now(), seq: ++seq, module, action, result, ...extra });
+    if (rows.length > MAX) rows.shift();
+  };
+
+  const hadOwn = Object.prototype.hasOwnProperty.call(mover, 'moveTo');
+  const ownDesc = Object.getOwnPropertyDescriptor(mover, 'moveTo');
+  const nativeMoveTo = mover.moveTo;
+  Object.defineProperty(mover, 'moveTo', {
+    configurable: true, writable: true, enumerable: !!ownDesc?.enumerable,
+    value: function (...args) {
+      const running = typeof mover.running === 'function' ? mover.running() : null;
+      let lane = null;
+      try { lane = combat.status()?.lanes?.movement?.owner ?? null; } catch (_) {}
+      rec('move', 'moveTo', running === true ? 'conflict_candidate' : 'ok',
+        { running, lane, args: args.map(n => Number(n)).filter(Number.isFinite) });
+      return nativeMoveTo.apply(this, args);
+    }
+  });
+
+  const map = new WeakMap();
+  const origOn = notify?.on, origOff = notify?.off;
+  if (notify && typeof origOn === 'function' && typeof origOff === 'function') {
+    notify.on = function (event, owner, cb) {
+      if ((event === 5081 || event === 6365) && typeof cb === 'function') {
+        const wrapped = function (payload) {
+          rec('ack', 'notify', 'ack', { event, payload: JSON.stringify(payload ?? null).slice(0, 240) });
+          return cb.call(this, payload);
+        };
+        map.set(cb, wrapped);
+        return origOn.call(this, event, owner, wrapped);
+      }
+      return origOn.apply(this, arguments);
+    };
+    notify.off = function (event, owner, cb) {
+      return origOff.call(this, event, owner, map.get(cb) || cb);
+    };
+  }
+
+  const onError = e => rec('global', 'error', String(e?.message || 'error'));
+  const onReject = e => rec('global', 'unhandledrejection', String(e?.reason?.message || e?.reason || 'rejection'));
+  W.addEventListener('error', onError);
+  W.addEventListener('unhandledrejection', onReject);
+
+  const timer = W.setInterval(() => {
+    try {
+      const status = combat.status();
+      const sched = W.KVPV_UNIFIED29?.status?.(false);
+      rec('sample', 'state', 'ok', {
+        lane: status?.lanes?.movement?.owner ?? null,
+        context: status?.context ?? null,
+        running: typeof mover.running === 'function' ? mover.running() : null,
+        th: W.KVPV_TH300_RUNNING === true,
+        mode: W.KVPV_MODE?.status?.(false)?.mode ?? null,
+        sched: sched ? { fired: sched.fired, slow: sched.slow, errors: sched.errors } : null
+      });
+    } catch (e) { rec('sample', 'error', String(e?.message || e)); }
+  }, 1000);
+
+  W.__KVPV_TRACE = {
+    rows,
+    status: () => ({ enabled: true, seq, rows: rows.length }),
+    export: () => JSON.stringify(rows, null, 2),
+    stop() {
+      W.clearInterval(timer);
+      W.removeEventListener('error', onError);
+      W.removeEventListener('unhandledrejection', onReject);
+      try {
+        if (hadOwn) Object.defineProperty(mover, 'moveTo', ownDesc);
+        else delete mover.moveTo;
+      } catch (_) {}
+      try { if (notify && origOn) notify.on = origOn; } catch (_) {}
+      try { if (notify && origOff) notify.off = origOff; } catch (_) {}
+      W.__KVPV_TRACE = { enabled: false, status: () => ({ enabled: false, rows: rows.length }), export: () => '' };
+    }
+  };
+  console.info('[KVPV TRACE] ON — reproduce 2-3 phút, rồi chạy copy(__KVPV_TRACE.export())');
+})();
+```
+
+### 15.3 Thứ tự thu thập
+
+1. Vào đúng tab game đã load nhân vật và extension KVPV; mở Console (F12).
+2. Dán snippet; nếu có lỗi "Chưa sẵn", reload game rồi thử lại (không cài lại extension).
+3. Reproduce hiện tượng cần trace 2-3 phút (ví dụ: đứng sai vòng 310, `combat_dispatch_wait`, hoặc cast lạ).
+4. Trong Console gõ `copy(__KVPV_TRACE.export())`, dán JSON vào chat này.
+5. Sau khi gửi trace, gõ `__KVPV_TRACE.stop()` để khôi phục runtime.
+
+### 15.4 Cách đọc trace
+
+- **P1-6**: tìm `moveTo` có `result:"conflict_candidate"` (`mover.running()===true`). Nếu có kèm `lane` thuộc sender khác → movement guard bị vượt, mở lại task.
+- **BUG-11**: so sánh `ack` event `5081`/`6365` với thời điểm `sendAndWait` đang chờ; payload lạ cùng code là bằng chứng cần correlate.
+- **BUG-12**: mẫu `sched.slow`/`sched.errors` tăng dần kèm callback async (nếu xuất hiện) mới mở lại BUG-12.
+- **Context invalidation**: lọc `context` thay đổi giữa hai `seq` liên tiếp; kiểm tra có `lane`/`th` cũ sống sau context change không.
+
 
