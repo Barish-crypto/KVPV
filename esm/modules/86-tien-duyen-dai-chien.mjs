@@ -145,37 +145,35 @@ __esmLocal16=mainBoss;
  // package. Keep native chest/auto-attack ownership, but let each connected
  // actor choose from the one shared skill package. If the sweep has no ready
  // skill, fall back to the native request so the event never goes idle.
- function installMain8001(){
-  if(!mainBoss()){releaseHooks();return;}
-  const selector=component('_Eet'),combat=component('_Het');
-  // Ask the shared package from the SELECTOR hook, never from inside the
-  // combat hook: sweepPick() calls the native picker, which can re-enter
-  // combat() and crash with a malformed skill argument. Combat only commits
-  // the selection and lets the original native call through.
-  hook('selector',selector,'_f7t',__captureESMFunction((__esmLocal18=(native=>__captureESMFunction((__esmLocal19=(function(active,common,mode,...rest){
-   if(!mainBoss())return native.call(this,active,common,mode,...rest);
-   const askPrior=W.KVPV_PLAYER_ASK_AT,gap=Number(W.KVPV_ASK_GAP_MS??50);
-   if(Date.now()-Number(askPrior??-Infinity)<gap)W.KVPV_PLAYER_ASK_AT=Date.now()-gap-1;
-   let selected=-1;
-   try{selected=Number(W.KVPV_MAP_SKILL_SWEEP?.(this,S.sweep,native)??-1);}
-   finally{W.KVPV_PLAYER_ASK_AT=askPrior;}
-   if(selected<=0){S.packageFallback++;return native.call(this,active,common,mode,...rest);}
-   S.skillCalls++;S.packageCasts++;return selected;
-  })),""))),""));
-  hook('combat',combat,'combat',__captureESMFunction((__esmLocal22=(native=>__captureESMFunction((__esmLocal23=(function(skill,...args){
-   if(!mainBoss())return native.call(this,skill,...args);
-   if(S.sweep?.pending&&W.KVPV_MAP_SKILL_SWEEP_COMMIT?.(S.sweep,skill)!==true){
-    S.filtered++;return undefined;
-   }
-   return native.call(this,skill,...args);
-  })),""))),""));
+ // Cast from this module's own 250ms tick instead of wrapping native
+ // selector/combat. Wrapping those methods made sweepPick() re-enter our own
+ // wrapper through the native picker and crash with _h._mvt is not a function.
+ // marryBattle keeps its native chest/auto-attack path untouched; this is an
+ // additional package cast through the shared verified-cast helper.
+ function castPackage(){
+  if(!mainBoss())return;
+  const combat=component('_Het'),selector=component('_Eet');
+  if(!combat||!selector||combat.isValidTarget?.()===false||combat.isCooldown?.()===true)return;
+  const now=Date.now();
+  if(now-Number(S.lastPackageCastAt||0)<300)return;
+  const askPrior=W.KVPV_PLAYER_ASK_AT,gap=Number(W.KVPV_ASK_GAP_MS??50);
+  if(now-Number(askPrior??-Infinity)<gap)W.KVPV_PLAYER_ASK_AT=now-gap-1;
+  let selected=-1;
+  try{selected=Number(W.KVPV_MAP_SKILL_SWEEP?.(selector,S.sweep,selector._f7t?.bind?.(selector))??-1);}
+  finally{W.KVPV_PLAYER_ASK_AT=askPrior;}
+  if(selected<=0||W.KVPV_MAP_SKILL_SWEEP_COMMIT?.(S.sweep,selected)!==true){
+   S.packageFallback++;return;
+  }
+  S.lastPackageCastAt=now;S.skillCalls++;S.packageCasts++;
+  try{W.KVPV_SKILL_CAST_VERIFY?.cast?.(selected,combat.target,combat,'86-tien-duyen');}
+  catch(e){S.error=String(e?.message??e);S.filtered++;}
  }
-__esmLocal17=installMain8001;
+__esmLocal17=castPackage;
 
  function reconcile(){
   if(!owned()){releaseHooks();K.marryBattle?.stop?.();S.reason='actor_changed_or_halted';return;}
   if(role()==='none'){releaseHooks();K.marryBattle?.stop?.();S.reason='account_not_assigned';return;}
-  if(eventOpen()&&!inEvent()){enterEvent();installMain8001();return;}
+  if(eventOpen()&&!inEvent()){enterEvent();castPackage();return;}
   if(inEvent()){
    const battle=K.marryBattle;
    if(!battle||battle.version!=='11.8.0'){S.reason='native_battle_module_unavailable';return;}
@@ -188,7 +186,7 @@ __esmLocal17=installMain8001;
    if(battle?.status?.().enabled===true)battle.stop();
    S.reason='waiting_tien_duyen_tac_chien_window';
   }
-  installMain8001();
+  castPackage();
  }
 __esmLocal24=reconcile;
 
