@@ -143,3 +143,14 @@
 | Patch | DONE — thêm `start()` guard timer, public `start/stop/sync/inspect/levelGoal/status` | `37-reborn-goals.mjs`, build `a03a506de639` |
 | Validate | harness 45/45, `node --check`, rebuild all artifacts | `CURRENT_STATE.md` mục 14 |
 | Còn lại | Live verify chưa xong; lỗi red-dot handler 37 `TypeError ... length` vẫn riêng | UNKNOWN |
+
+---
+
+## 14. BUG-16 — Locked TH300 skill không được fast-cast ưu tiên (2026-11-30 16:35 GMT+7)
+
+| Việc | Trạng thái | Evidence |
+|---|---|---|
+| Truy nguyên nhân | DONE — `selectSkill()` gate có STRICT, nhưng `fastCast()` gọi `KVPV_MAP_SKILL_SWEEP()` trực tiếp và hàm này xoay `thIds` theo catalog | `08-range-evidence.mjs:2694`, `:2325`, `:2121-2126`, `:2187-2192` |
+| Patch | DONE — `lockedTh` đưa skill đã lock lên đầu `sweepIds`, `start=0`, fallback giữ nguyên; build `6020668d8fdb` | `08:2125-2131/2193-2199`, `node --check` |
+| Validate | `npm run build` + `node build-android.cjs`; hash MANIFEST khớp FULL/ESM; grep `lockedTh` trong bundle = 4 | `CURRENT_STATE.md` mục 15 |
+| Còn lại | Live verify UNKNOWN — chưa mở CDP/game trong turn này; khi có trace, kiểm tra `tuyetHocCalibration.locked/selectedSkillId` với skill xuất hiện nhiều nhất và tốc độ giảm HP | — |

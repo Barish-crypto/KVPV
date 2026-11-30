@@ -139,6 +139,15 @@
 - **Hướng xử lý:** thêm `start()` với guard `timer!==null`, public `start/stop/sync/inspect/levelGoal/status`, thay đoạn arm timer cuối file bằng `start()`. Không đổi policy `allowKNB:false`, không đổi logic đọc nhiệm vụ.
 - **Regression:** `node --check`, harness 45/45, rebuild all artifacts. Khi tab load xong, `pendingModules` không còn module này và `KVPV_REBORN_GOALS` phải có `stop/start`.
 
+## BUG-16 — Auto-lock TH300 không áp dụng cho `fastCast()` sweep
+
+- **Mô tả:** `updateTuyetHocCalibration()` đặt `ST.mode='STRICT'` và `thCalibration.skillId`, nhưng `fastCast()` lấy skill từ `W.KVPV_MAP_SKILL_SWEEP()` (`08:2694`), hàm này luôn xoay vòng `thIds` theo catalog. Gate STRICT trong `allowed()` (`08:2325`) chỉ chạy ở hook `selectSkill()`, nên skill mạnh nhất vẫn chia lượt cast với 7 skill yếu hơn.
+- **Mức độ:** MEDIUM (sát thương bị loãng dù calibration đã chọn đúng skill; cooldown/server vẫn chạy bình thường).
+- **Bằng chứng:** source `08-range-evidence.mjs:2121-2126` (`sweepIds=thIds`), `:2187-2192` (`pace.cursor` rotation), `:2694`, `:2325`, `:1397-1418`. Runtime trước D-31: `cosmic.strongestTH=1007` nhưng `calib.best=null, locked=false`; runtime sau D-31 chưa verify.
+- **Trạng thái:** FIXED in source build `6020668d8fdb`; live verify UNKNOWN.
+- **Hướng xử lý:** khi `ST.mode==='STRICT'`, `thCalibration.autoLocked`, có `skillId>0` và `tianQuanThMode()`, đưa skill đó lên đầu `sweepIds` và luôn bắt đầu fallback chain tại nó; phần còn lại của `thIds` vẫn được thử nếu native selector từ chối. Không đổi cooldown/range/target/RPC, không thêm module/helper, không đổi catalogue.
+- **Regression:** `node --check`, `npm run build`, Android rebuild, hash MANIFEST khớp. Khi có CDP: `tuyetHocCalibration.locked=true`, `selectedSkillId` trùng skill được cast nhiều nhất; HP boss giảm nhanh hơn cùng thời gian quan sát.
+
 ---
 
 ## Các lỗi/claim đã REJECTED

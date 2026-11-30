@@ -2123,7 +2123,13 @@ __esmLocal175=tqActiveExtraIds;
     const learnedThIds=nativeIdsFromRows(learned,tuyet);
     const thBase=comboPolicy.source==='native'&&nativeThIds.length?nativeThIds:thOrder;
     const thIds=orderByBase([...new Set([...nativeThIds,...learnedThIds])],thBase);
-    const sweepIds=thIds;
+    // STRICT used to gate only selectSkill(). fastCast() asks this sweep
+    // directly, so the auto-locked highest-damage skill still shared turns
+    // with every other Tuyet Hoc. Always try the locked skill first here;
+    // keep the rest of the native-ready list as fallback so a cooldown never
+    // turns into an idle slot. Cooldown/range/RPC selection stays native.
+    const lockedTh=ST.mode==='STRICT'&&thCalibration.autoLocked&&Number(thCalibration.skillId)>0&&tianQuanThMode()?Number(thCalibration.skillId):0;
+    const sweepIds=lockedTh>0&&thIds.includes(lockedTh)?[lockedTh,...thIds.filter(id=>id!==lockedTh)]:thIds;
     pace.burstKey=null;
     // The native jump/sprint selector rows mark 8006 too; keep it eligible as
     // the configured combo jump while still excluding any other native gap skill.
@@ -2184,11 +2190,11 @@ __esmLocal175=tqActiveExtraIds;
     W.KVPV_PLAYER_ASK_OPEN=true;W.KVPV_PLAYER_ASK_AT=now;
     try{
       if(sweep){
-        const list=sweepIds,start=Number(pace.cursor||0)%list.length;
+        const list=sweepIds,start=lockedTh>0?0:Number(pace.cursor||0)%list.length;
         for(let i=0;i<list.length&&tries<ASK_TRIES;i++){
           const chosen=list[(start+i)%list.length];tries++;
           const got=Number(sweepPick(pick,selector,[[chosen,0,0]],[],1));
-          if(got===chosen){id=chosen;pace.cursor=(start+i+1)%list.length;break;}
+          if(got===chosen){id=chosen;pace.cursor=lockedTh>0?0:(start+i+1)%list.length;break;}
         }
         if(id<0){ST.askMisses++;return -1;}
         pace.basicStreak=0;

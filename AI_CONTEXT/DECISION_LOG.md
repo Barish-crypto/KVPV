@@ -116,6 +116,14 @@
 - **Alternative bị loại:** xoá module khỏi profile/schema — mất tính năng đang có; chỉ thêm `stop` mà thiếu `start` — desktop control restart sẽ không chạy lại được; tạo wrapper riêng — vi phạm minimal policy.
 - **Trạng thái:** CONFIRMED source build `a03a506de639`; harness 45/45. Live verify UNKNOWN. Không đụng `allowKNB:false` hay logic nhiệm vụ.
 
+## D-33 — Ưu tiên skill TH300 đã lock trong `fastCast()` sweep
+
+- **Quyết định:** Khi calibration đã lock (`ST.mode==='STRICT'`, `thCalibration.autoLocked`, `skillId>0`) và vẫn ở scope TH300, `mapSkillSweep()` đưa skill đó lên đầu danh sách quét và mỗi lượt thử bắt đầu từ nó. Các skill native-ready khác vẫn nằm sau làm fallback; `pace.cursor` được giữ ở 0 chỉ trong trạng thái lock.
+- **Lý do:** D-31 chỉ sửa `selectSkill()`/hook gate, nhưng `fastCast()` là sender chính ở far ring và gọi `W.KVPV_MAP_SKILL_SWEEP()` trực tiếp (`08:2694`). Không có bước ưu tiên này thì skill mạnh nhất chỉ chiếm 1/8 lượt TH, không phải "nhiều sát thương nhất".
+- **Alternative bị loại:** Giới hạn cứng `sweepIds=[locked]` — khi skill đang cooldown sẽ bỏ trống lượt cast vì `pace.weave` vẫn bật; đổi `defaultThOrder` theo multiplier catalog — đã có sẵn và D-30 đã loại; thêm helper/ranking registry mới — vi phạm minimal policy; bỏ cơ chế calibration để luôn cast `1008` — không phản ánh damage thực tế đã đo.
+- **Rủi ro:** Khi skill lock chưa native-ready, fallback vẫn có thể cast skill yếu hơn (hành vi cũ), nên DPS không giảm vì idle. STRICT ở hook `selectSkill()` vẫn giữ gate cũ. Không đụng cooldown/range/target/RPC/profile.
+- **Trạng thái:** CONFIRMED source build `6020668d8fdb`; `node --check`, build + Android OK, hash MANIFEST khớp. Live verify UNKNOWN (không mở CDP/game trong turn này). Rollback = bỏ `lockedTh`, trả `sweepIds=thIds` và `start=pace.cursor`.
+
 ## D-31 — Bật auto-lock skill TH300 theo sát thương đã xác nhận
 
 - **Quyết định:** `KVPV_TQ_SINGLE_STRONGEST_TH=true` và `thCalibration.minHitsPerSkill=2`, bằng `CFG.minCastConfirmations=2`.

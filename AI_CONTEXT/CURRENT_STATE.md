@@ -194,3 +194,15 @@ Chỉ khi người dùng phê duyệt cụ thể từng ID. Khi đó:
 | Fix | Thêm `start()` có chặn timer trùng, public `start/stop/sync/inspect/levelGoal/status`, khởi tạo bằng `start()` | CONFIRMED source |
 | Build | `a03a506de639`; rebuild FULL/ESM/MANIFEST/Edge/Android, harness 45/45 | CONFIRMED |
 | Live verify | Chưa xác nhận sau reload; red-dot `TypeError ... length` của handler 37 vẫn là vấn đề riêng | UNKNOWN |
+
+---
+
+## 15. Ưu tiên skill TH300 đã lock trong fast-cast sweep — 2026-11-30 16:35 GMT+7
+
+| Item | Giá trị hiện tại | Class |
+|---|---|---|
+| HEAD trước patch | `cc8ef04` (`a03a506de639`) | CONFIRMED |
+| Lỗi | Auto-lock D-31 chỉ ảnh hưởng hook `selectSkill()`/`allowed()`; `fastCast()` lấy skill qua `KVPV_MAP_SKILL_SWEEP()` nên vẫn xoay 8 skill, loãng damage | CONFIRMED source `08:2121-2126/2187-2192/2694/2325` |
+| Fix | `lockedTh` ưu tiên skill đã lock ở đầu `sweepIds`, `start=0` mỗi lượt, giữ phần còn lại làm fallback native-ready | CONFIRMED source `08:2125-2131/2193-2199` |
+| Build | `6020668d8fdb`; FULL `ff8d6ff4…`, ESM `cb423fb5…`, rebuild Android; `node --check` OK, hash MANIFEST khớp bundle | CONFIRMED |
+| Runtime | Không mở CDP/game trong turn này; không tuyên bố đã tăng DPS thực tế | UNKNOWN |

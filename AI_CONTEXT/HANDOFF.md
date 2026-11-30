@@ -470,4 +470,13 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
 - Build `a03a506de639`, harness **45/45**, rebuild FULL/ESM/MANIFEST/Edge/Android.
 - Live verify chưa xong. Khi tab load xong: `pendingModules` không còn `37-reborn-goals.js`, `Object.keys(KVPV_REBORN_GOALS)` có `start/stop`. Lỗi `TypeError ... length` của red-dot handler 37 ("Yêu Vương") là vấn đề riêng, chưa sửa.
 
+---
+
+## 19. BUG-16 — Fast-cast sweep chưa dùng skill đã lock, build `6020668d8fdb`
+
+- Auto-lock ở D-31 (`ST.mode='STRICT'`, `thCalibration.skillId`) chỉ ảnh hưởng hook `selectSkill()`/`allowed()` tại `08:2325`. Sender chính ở far ring là `fastCast()` (`08:2694`), gọi `W.KVPV_MAP_SKILL_SWEEP()` → `mapSkillSweep()` (`08:2084`) vốn xoay `thIds` theo catalog, nên skill được tính là mạnh nhất vẫn chỉ chiếm một lượt trong 8.
+- Fix tối thiểu trong cùng hàm: khi `ST.mode==='STRICT' && thCalibration.autoLocked && skillId>0 && tianQuanThMode()`, đặt `lockedTh`, đưa skill đó lên đầu `sweepIds`, và mỗi lần sweep bắt đầu từ phần tử 0. Các skill native-ready còn lại vẫn là fallback, nên cooldown không tạo lượt cast trống; `pace.cursor` chỉ bị giữ ở 0 trong trạng thái lock.
+- Không đổi cooldown/range/target/RPC/thứ tự catalog, không thêm module/helper/config. `node --check` OK; `npm run build` → `6020668d8fdb`; Android rebuild; MANIFEST hash khớp FULL/ESM; bundle chứa `lockedTh`.
+- **Live verify UNKNOWN**: turn này không mở CDP/game. Khi có trace lại, kỳ vọng `KVPV_TH300.status(false).tuyetHocCalibration.locked=true`, `selectedSkillId` trùng ID skill chiếm đa số cast, và tốc độ giảm HP tại cùng cửa sổ thời gian cao hơn build `a03a506de639`. Rollback: bỏ `lockedTh`, trả `sweepIds=thIds` và `start=pace.cursor`.
+
 
