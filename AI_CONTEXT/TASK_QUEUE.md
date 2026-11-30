@@ -349,3 +349,13 @@
 | Validate | `node --check` 2 file, build + Android, hash khớp; live config đúng, drift 0, 0 exception | `CURRENT_STATE.md` mục 32 |
 | Giữ lại | Event/verify/re-entry/package fixes không đổi | D-50 |
 | Còn lại | Theo dõi một chu kỳ event đầy đủ trước khi cân nhắc bật lại từng knob | — |
+
+---
+
+## 32. Far-ring nhanh, map khác thận trọng (2026-11-30 21:55 GMT+7)
+
+| Việc | Trạng thái | Evidence |
+|---|---|---|
+| Patch | DONE — far 20ms/500-2/22-4, thường 50ms/800-3/18-3; build `0b6396bbda66` | commit `2d0d16d` |
+| Validate | `node --check` 2 file, build + Android, hash khớp; live map thường đúng config, drift 0, 0 exception | `CURRENT_STATE.md` mục 33 |
+| Còn lại | Khi vào TQ/LL/PV kiểm tra `ccMax=22/tempo=4` và `KVPV_TH_POLICY.status().minGapMs=500` | UNKNOWN |

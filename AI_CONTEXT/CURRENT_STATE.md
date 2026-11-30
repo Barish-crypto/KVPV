@@ -408,3 +408,15 @@ Chỉ khi người dùng phê duyệt cụ thể từng ID. Khi đó:
 | Giữ lại | Mọi fix event/verify/re-entry/package; không revert logic | CONFIRMED source |
 | Live | acc `946` build `c0cb3b2313d1`, `drift=0`, `appliedScopeKey=2152/OUTSIDE`, `KVPV_INIT_ERRORS={}`, 0 exception/5s | CONFIRMED |
 | Commit | `bd67a30`; rebuild FULL/ESM/MANIFEST/Edge/Android, hash khớp; không push | CONFIRMED |
+
+---
+
+## 33. Profile nhanh riêng far-ring — build `0b6396bbda66`
+
+| Item | Giá trị hiện tại | Class |
+|---|---|---|
+| Map thường | ask `50ms`, TH `800/3`, companion main `18/3`, thần thú `6`, clone `5/1/2` | CONFIRMED live |
+| Far-ring | ask `20ms`, TH `500/2` cho cả TQ/LL/PV, companion main `22/4`, thần thú `8`, clone unchanged | CONFIRMED source |
+| Live | acc `946` map `2152` (thường): `ask=50/far=20/gap=800/streak=3/tower=500-2/cc=18/3`, `appliedScopeKey=2152/OUTSIDE`, drift 0, 0 exception | CONFIRMED |
+| Giữ lại | Mọi fix event/verify/re-entry/package; không wrap native | CONFIRMED |
+| Commit | `2d0d16d`; rebuild FULL/ESM/MANIFEST/Edge/Android, hash khớp; không push | CONFIRMED |

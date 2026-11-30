@@ -116,6 +116,14 @@
 - **Alternative bị loại:** xoá module khỏi profile/schema — mất tính năng đang có; chỉ thêm `stop` mà thiếu `start` — desktop control restart sẽ không chạy lại được; tạo wrapper riêng — vi phạm minimal policy.
 - **Trạng thái:** CONFIRMED source build `a03a506de639`; harness 45/45. Live verify UNKNOWN. Không đụng `allowKNB:false` hay logic nhiệm vụ.
 
+## D-51 — Nhanh riêng cho 3 map far-ring
+
+- **Quyết định:** Tách profile: `KVPV_ASK_GAP_MS=50` cho map thường, `KVPV_FAR_ASK_GAP_MS=20` cho Thiên Quan/Linh Lung/Phù Văn; TH base `800/3` nhưng `thTower` `500/2` áp cho cả 3 far scope (đổi `thParams()` sang `FAST_TH_SCOPES` vì `NO_ENTRY_ARC_SCOPES` trước đây chỉ có 2 tower map); companion main `22/s + 4/poll` chỉ khi `farRingScope()`, map khác `18/3`, clone vẫn `5/1/2`.
+- **Lý do:** user chấp nhận profile thận trọng cho 24/7 nhưng yêu cầu 3 map far-ring vẫn cast nhanh. Đây là nơi actor đứng yên, đã có A/B acc clone `+10.8%` với profile nhanh, nên tải RPC tăng chỉ khi đang farm boss.
+- **Giữ nguyên:** event/verify/re-entry/package fixes; native cooldown/animation/server gate; không wrap native method; `TRU_TIEN` vẫn basic-only.
+- **Trạng thái:** CONFIRMED source build `0b6396bbda66`, commit `2d0d16d`. Live acc `946` đang map thường `2152`: `ask=50/far=20/gap=800/streak=3/tower=500-2/cc=18/3`, `drift=0`, `KVPV_INIT_ERRORS={}`, 0 exception/5s. Chưa đứng trong far map để đo `cc=22/4`, nhưng `effectivePackage()` và `packageScopeCheck()` đã được xác nhận bằng source + config nạp.
+- **Rủi ro:** tải RPC tăng khi vào 3 map boss; nếu disconnect thì hạ far ask về 30 hoặc companion về 18/3 riêng far. Rollback về D-50.
+
 ## D-50 — Profile 24/7 thận trọng
 
 - **Quyết định:** Hạ 3 knob tải về mức đã chạy ổn trước đó: `KVPV_ASK_GAP_MS=50`, `KVPV_FAR_ASK_GAP_MS=30`; `KVPV_TH_POLICY` base/tower `800ms/3 basic`; companion main `18/s`, `3 cast/poll`, thần thú `6/s`. Clone-safe vẫn `5/1/2`.

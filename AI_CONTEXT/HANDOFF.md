@@ -669,3 +669,14 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
 - `node --check` 2 file OK; `npm run build` → `c0cb3b2313d1`; Android rebuild; MANIFEST hash khớp. Commit `bd67a30`. Không push.
 - Live acc `946`: `ask=50/far=30/gap=800/streak=3/ccMax=18/tempo=3`, `appliedScopeKey=2152/OUTSIDE`, `drift=0`, `KVPV_INIT_ERRORS={}`, 0 exception/5s.
 - DPS thấp hơn profile aggressive. Nếu bật lại, làm từng knob một sau một chu kỳ event ổn định. Rollback profile aggressive: `20/20 + 500/2 + 22/4`.
+
+---
+
+## 38. Far-ring nhanh, map khác thận trọng, build `0b6396bbda66`
+
+- User chấp nhận profile 24/7 thận trọng nhưng yêu cầu "linh lung, phù văn, thiên quan vẫn phải cast nhanh".
+- `00-skill-pacing.mjs`: `KVPV_ASK_GAP_MS=50` (map thường), `KVPV_FAR_ASK_GAP_MS=20`; TH base `800/3`, `thTower=500/2`; thêm `FAST_TH_SCOPES=['THIEN_QUAN','LINH_LUNG','PHU_VAN']` cho `thParams()` — bản cũ dùng `NO_ENTRY_ARC_SCOPES` chỉ có 2 tower map nên TQ không được nhanh.
+- `50-companion-combat.mjs`: `SKILL_PACKAGE.thPolicy.towers=500/2`; thêm `FAR_FAST` (`22/s`, `4 cast/poll`, thần thú `8`) chỉ áp trong `effectivePackage()` khi `farRingScope()` và `actorRole==='main'`. Map thường vẫn `18/3`, clone vẫn `5/1/2`. `packageScopeCheck()` re-apply theo map nên đổi vào/ra far ring tự đúng.
+- `node --check` 2 file OK; `npm run build` → `0b6396bbda66`; Android rebuild; MANIFEST hash khớp. Commit `2d0d16d`. Không push.
+- Live acc `946` đang map thường `2152`: `ask=50/far=20/gap=800/streak=3/tower=500-2/cc=18/3`, `drift=0`, `KVPV_INIT_ERRORS={}`, 0 exception/5s. Chưa đứng trong far map để đo `22/4`.
+- Rollback về D-50 (`50/30 + 800/3 + 18/3` toàn map) nếu tải tăng khi farm boss.
