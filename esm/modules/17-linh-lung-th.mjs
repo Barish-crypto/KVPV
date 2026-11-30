@@ -41,7 +41,30 @@ export function initialize(){
 
 (__captureESMFunction((__esmLocal0=(() => {
 
-  const W=window;let enabled=__getKVPV2()?.enabled!==false,manualStopped=false,lastAutoAt=0,lastAutoScope='',focusPaused=false,lastAutoBlocked='';
+  const W=window;let enabled=__getKVPV2()?.enabled!==false,manualStopped=false,lastAutoAt=0,lastAutoScope='',focusPaused=false,lastAutoBlocked='',timer=null,focusHook=null;
+  const schedule=__getKVPV5()?.timers?.setInterval??W.setInterval;
+  const clearSchedule=__getKVPV5()?.timers?.clearInterval??W.clearInterval;
+  function armTimer(){if(timer!=null||typeof schedule!=='function')return;timer=schedule(autoArm,1000);}
+  function stopTimer(){if(timer==null)return;try{clearSchedule?.(timer);}finally{timer=null;}}
+  function armFocusHook(){
+    if(focusHook!=null)return;
+    const hooks=Array.isArray(W.__KVPV_TQ_FOCUS_ON_HOOKS)?W.__KVPV_TQ_FOCUS_ON_HOOKS:(W.__KVPV_TQ_FOCUS_ON_HOOKS=[]);
+    focusHook=()=>{
+      if(focusOff())return;
+      if(focusPaused){focusPaused=false;enabled=true;}
+      // Focus off used to skip the one-shot profile block entirely. Reapply the
+      // verified 310 interleaved profile when Linh Lung becomes available again.
+      applyProfile();
+    };
+    hooks.push(focusHook);
+  }
+  function stopFocusHook(){
+    if(focusHook==null)return;
+    const hooks=Array.isArray(W.__KVPV_TQ_FOCUS_ON_HOOKS)?W.__KVPV_TQ_FOCUS_ON_HOOKS:[];
+    const index=hooks.indexOf(focusHook);
+    if(index>=0)hooks.splice(index,1);
+    focusHook=null;
+  }
   function focusOff(){return W.KVPV_TQ_FOCUS?.blocks?.('LINH'+'_LUNG')===true;}
   function farStandoffGoal(){
     return Number(W.KVPV_FAR_STANDOFF?.goalFor?.()??(W.__KVPV_FAR_STANDOFF_OFF===true?240:310));
@@ -63,6 +86,7 @@ return enabled;},
 
     start(options={}){
 __esmLocal2=__captureESMMethod(this,"start","init");
+armTimer();armFocusHook();
 if(focusOff()){
         if(focusPaused===false)focusPaused=enabled;
         enabled=false;
@@ -77,7 +101,7 @@ const tower=__getKVPV1();
 
     stop(){
 __esmLocal3=__captureESMMethod(this,"stop","init");
-      enabled=false;manualStopped=true;
+      stopTimer();stopFocusHook();enabled=false;manualStopped=true;
       const result=__getKVPV1()?.stop?.('Dừng vượt Linh Lung Tuyệt Học');__getKVPV3()?.syncMap?.();return result;},
 
     status(){
@@ -131,16 +155,7 @@ return {enabled,manualStopped,focusPaused,focusOff:focusOff(),scope:__getKVPV0()
     lastAutoScope=key;lastAutoAt=Date.now();lastAutoBlocked='';
     try{W.KVPV_LINHLUNG_TH.start();}catch(e){lastAutoBlocked='start_error';}
   }
-  const schedule=(__getKVPV5()?.timers?.setInterval??W.setInterval);
-  if(typeof schedule==='function'){schedule(autoArm,1000);autoArm();}
-  const hooks=Array.isArray(W.__KVPV_TQ_FOCUS_ON_HOOKS)?W.__KVPV_TQ_FOCUS_ON_HOOKS:(W.__KVPV_TQ_FOCUS_ON_HOOKS=[]);
-  hooks.push(()=>{
-    if(focusOff())return;
-    if(focusPaused){focusPaused=false;enabled=true;}
-    // Focus off used to skip the one-shot profile block entirely. Reapply the
-    // verified 310 interleaved profile when Linh Lung becomes available again.
-    applyProfile();
-  });
+  armTimer();armFocusHook();autoArm();
 
 })),""))();
 

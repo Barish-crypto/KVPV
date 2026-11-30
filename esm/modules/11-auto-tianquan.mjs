@@ -27,7 +27,20 @@ export function initialize(){
   }
   W.KVPV_TQ_SINGLE_STRONGEST_TH=false;
   W.KVPV_TQ_POSITION_ONLY=Object.freeze({enabled:false,distance:farStandoffGoal(),heal:false});
-  let requested=false;
+  let requested=false,timer=null;
+  const schedule=W.KVPV_V1?.timers?.setInterval??W.setInterval;
+  const clearSchedule=W.KVPV_V1?.timers?.clearInterval??W.clearInterval;
+  function armTimer(){
+    if(timer!=null||typeof schedule!=='function')return;
+    timer=schedule(()=>{
+      const scope=W.KVPV_FAR_SCOPE?.status?.();
+      rearmAfterInternalStop(scope);autoVuotTick(scope);
+    },1000);
+  }
+  function stopTimer(){
+    if(timer==null)return;
+    try{clearSchedule?.(timer);}finally{timer=null;}
+  }
   const autoVuot={pressed:0,entries:0,lastAt:0,lastReason:'idle',ware:null,ready:false,nativeAuto:false};
   function stageWave(){
     const m=W._Ba?._Co?._Mo?.ins;
@@ -83,7 +96,7 @@ export function initialize(){
   }
   const control=Object.freeze({
     start(){
-      requested=true;
+      requested=true;armTimer();
       W.KVPV_TQ_POSITION_ONLY=Object.freeze({enabled:true,distance:farStandoffGoal(),heal:false});
       try{
         const applied=W.KVPV_SKILL_PACKAGE?.applyToScope?.(W.KVPV_FAR_SCOPE?.status?.()?.kind??'THIEN_QUAN',farStandoffGoal());
@@ -93,7 +106,7 @@ export function initialize(){
       }catch(e){__getKVPV9()?.diagnostics?.record?.(e);console?.warn?.('[KVPV V1] Auto Thiên Quan:',String(e));throw e;}
     },
     stop(){
-      requested=false;autoVuot.ready=false;autoVuot.lastReason='tq_not_requested';
+      requested=false;autoVuot.ready=false;autoVuot.lastReason='tq_not_requested';stopTimer();
       W.KVPV_TQ_POSITION_ONLY=Object.freeze({enabled:false,distance:farStandoffGoal(),heal:false});
       const mode=__getKVPV2();
       if(typeof mode?.stop!=='function')throw Error('KVPV_MODE.stop is unavailable');
@@ -148,11 +161,7 @@ export function initialize(){
       control.start();
     }catch(e){__getKVPV9()?.diagnostics?.record?.(e);}
   }
-  const schedule=W.KVPV_V1?.timers?.setInterval??W.setInterval;
-  if(typeof schedule==='function')schedule(()=>{
-    const scope=W.KVPV_FAR_SCOPE?.status?.();
-    rearmAfterInternalStop(scope);autoVuotTick(scope);
-  },1000);
+  armTimer();
   W.KVPV_TQ_AUTO_CONTROL=control;
 })),""))();
 
