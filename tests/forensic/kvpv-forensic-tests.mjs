@@ -183,6 +183,14 @@ test('DISPATCH-PRUNE-STATIC', 'REAL-SOURCE', 'dispatcher prunes expired candidat
   assert.match(force, pattern, 'forceClaim prunes before previous');
 });
 
+test('P2-11-STATIC', 'REAL-SOURCE', '81 PvP withdraws dispatch on claim-fail and after cast success (P2-11)', () => {
+  const text = src('esm/modules/81-tranh-ba-tu-phuong-pvp.mjs');
+  const tick = text.slice(text.indexOf('function tick(){'), text.indexOf('W[KEY]=Object.freeze'));
+  assert.match(tick, /combat\?\.claim\?\.\('81-tranh-ba-tu-phuong-pvp',100\)!==true\)\{\s*releaseMoveBoost\(\);releaseDispatch\(\);S\.reason='combat_dispatch_wait';return;/);
+  assert.match(tick, /__callKVPV0\(combat,skill\);S\.casts\+\+;S\.transform\+\+;S\.lastSkill=skill;S\.reason='native_transform_skill_cast';releaseDispatch\(\);return;/);
+  assert.match(tick, /\}\s*finally\{[\s\S]*?\n\s*\}\s*\n\s*releaseDispatch\(\);\s*\n\s*if\(W\.KVPV_SKILL_CATALOG\?\.isActive/);
+});
+
 test('DISPATCH-CLAIM-CLEANUP-STATIC', 'REAL-SOURCE', 'dispatcher drops only losing newly created candidates (P2-9)', () => {
   const text = src('esm/modules/02-scene.mjs');
   const claim = text.slice(text.indexOf('function claim('), text.indexOf('function forceClaim('));

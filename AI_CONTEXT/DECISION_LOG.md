@@ -109,6 +109,13 @@
 - **Lý do:** `initialize()` lặp có đường source arm timer/hook mới mà không dừng cũ; guard một dòng tại init là minimal, không đụng `build.cjs` stop-list.
 - **Trạng thái:** CONFIRMED đã áp dụng (build `51b9ebda73b0`); live patch vẫn giữ instance cũ theo thiết kế, guard chỉ có tác dụng khi installer chạy lại.
 
+## D-21 — P2-11 giải phóng lease của 81 sau claim-fail/cast
+
+- **Quyết định:** Thêm `releaseDispatch()` vào nhánh claim thất bại, nhánh transform cast và sau `finally` của cast thường trong `81-tranh-ba-tu-phuong-pvp.tick()`; không đổi `_f7t()`, `combat()`, `PLAYER_ASK_*` hay chainArm gate.
+- **Lý do:** sender 100 giữ candidate tới TTL dù không cast, làm nghẽn lane (`BUG-06`); withdraw sau native command vẫn giữ nguyên thứ tự claim→command synchronous.
+- **Alternative bị loại:** withdraw trước cast — có thể trao lane trong lúc lệnh native chưa gửi; thêm token/revoke — vi phạm frozen surface.
+- **Trạng thái:** CONFIRMED đã áp dụng (build `b6dcf04a47a7`); harness `P2-11-STATIC` + `D-01/D-05` control, 38/38 PASS. Runtime starvation vẫn chưa đo.
+
 ## D-20 — P2-9 chỉ xoá candidate mới thua verdict
 
 - **Quyết định:** Trong `claim()/forceClaim()`, lưu `const won=select(lane,at)===sender;`; xoá candidate chỉ khi `!won&&!previous`. Candidate đã thắng nhưng đang chờ settle vẫn được giữ; `forceClaim` vẫn đặt `ownerSince=at-settleMs`.

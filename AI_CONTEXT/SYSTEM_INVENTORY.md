@@ -29,7 +29,7 @@
 | `00-thienquan-scope` | `KVPV_TQ_SCOPE` |
 | `00-tq-basic-profile` | `KVPV_TQ_BASIC_PROFILE` |
 | `00-module-scenarios` | `KVPV_MODULE_SCENARIOS` |
-| `02-scene` | `KVPV.core.scene` (dispatcher nội bộ) |
+| `02-scene` | `KVPV.core.scene` (dispatcher nội bộ); `81-tranh-ba-tu-phuong-pvp` release lease sau cast/claim-fail (P2-11) |
 | `03-timeline` | — |
 | `05-event-manager` | `KVPV_EVENTS13`, `KVPV_EVENTS24`, `KVPV_EVENTS25` |
 | `06-range` | `KVPV_RANGE281` (API legacy) |

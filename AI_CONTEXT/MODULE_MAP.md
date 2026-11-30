@@ -143,6 +143,7 @@ esm/data/skill-catalog.generated.mjs -> SKILL_CATALOG_API -> 08 / 09 / 00-skill-
 | P1-6 | `08` → `84/71/09-combat` | movement lane | BLOCKED |
 | P2-8 | `02-scene:110/125` → mọi claimant | arbitration | DONE: prune trước `previous`; `c2d471eac11e` |
 | P2-9 | `02-scene:112/127` → mọi claimant | arbitration | DONE: xoá candidate mới thua; `c00bc6266d16` |
+| P2-11 | `81:163/188/206` → `02-scene.withdraw` | dispatch lease | DONE: withdraw claim-fail + sau cast; `b6dcf04a47a7` |
 
 ---
 

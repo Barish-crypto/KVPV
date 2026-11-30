@@ -161,7 +161,7 @@ __esmLocal17=approach;
       releaseMoveBoost();S.reason='strict_chain_wait';return;
     }
     if(W.KVPV?.core?.scene?.combat?.claim?.('81-tranh-ba-tu-phuong-pvp',100)!==true){
-      releaseMoveBoost();S.reason='combat_dispatch_wait';return;
+      releaseMoveBoost();releaseDispatch();S.reason='combat_dispatch_wait';return;
     }
     const self=me(),combat=comp(self,'_Het'),selector=comp(self,'_Eet'),target=combat?.target;
     if(W._Ba?._rJ?._O$?.ins?.isDead===true){releaseMoveBoost();releaseDispatch();S.reason='dead';return;}
@@ -185,7 +185,7 @@ __esmLocal17=approach;
     if(!pool.some(__captureESMFunction((__esmLocal22=(x=>Number(x[0])===skill)),""))){releaseDispatch();S.reason='native_selector_rejected';return;}
     if(!inside()||combat.target!==target||!enemy(target,self)){releaseDispatch();return;}
     if(W.KVPV_SKILL_CAST_VERIFY?.chainArm?.(skill)===false){releaseDispatch();S.reason='strict_chain_wait';return;}
-     if(transformSkill(skill)){__callKVPV0(combat,skill);S.casts++;S.transform++;S.lastSkill=skill;S.reason='native_transform_skill_cast';return;}
+     if(transformSkill(skill)){__callKVPV0(combat,skill);S.casts++;S.transform++;S.lastSkill=skill;S.reason='native_transform_skill_cast';releaseDispatch();return;}
      const avatar=combat?._Qrt,original=avatar?.getActionTween,own=avatar&&Object.getOwnPropertyDescriptor(avatar,'getActionTween');
     let wrapped=null,visual=false;
     try{
@@ -209,6 +209,7 @@ __esmLocal17=approach;
         if(own)Object.defineProperty(avatar,'getActionTween',own);else delete avatar.getActionTween;
       }
     }
+    releaseDispatch();
     if(W.KVPV_SKILL_CATALOG?.isActive?.(skill)===true){S.th++;S.reason='native_active_combo_cast';}
     else{S.basic++;S.reason='native_basic_combo_fallback';}
   }
