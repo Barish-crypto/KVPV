@@ -34,6 +34,7 @@ export {__esmLocal3 as local_stop_3};
 export {__esmLocal4 as local_status_4};
 export {__esmLocal5 as local_anonymous_32_1_5};
 export function initialize(){
+  const old=globalThis.KVPV_LINHLUNG_TH;try{old?.stop?.();}catch(e){try{globalThis.KVPV_INIT_ERRORS['17-linh-lung-th.js:oldStop']=String(e?.message??e);}catch(_){}}
 
 
 

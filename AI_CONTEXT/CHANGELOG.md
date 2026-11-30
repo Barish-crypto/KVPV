@@ -6,6 +6,7 @@
 
 | Thời gian | Commit / build | File chính | Nội dung | Lý do | Validation | Rollback |
 |---|---|---|---|---|---|---|
+| 2026-11-30 | P1-5 / `51b9ebda73b0` | `11-auto-tianquan.mjs`, `17-linh-lung-th.mjs`, `tests/forensic/kvpv-forensic-tests.mjs` | Guard `old.stop()` trước IIFE; thêm `LIFE-STATIC-6`, `T-14` | Ngăn timer/hook trùng nếu `initialize()` lặp | harness 34/34 PASS, `node --check` OK, `npm run build` OK | xoá 1 dòng guard mỗi file; bỏ 2 test mới |
 | 2026-11-30 | P1-4 / `bbc9190a85a0` | `31-map-task-radar.mjs:314-317`, `tests/forensic/kvpv-forensic-tests.mjs` | Gate `R.key` theo kết quả executor; inversion `RC-04-STATIC`; thêm `T-13` | BUG-04: `no_verified_executor` vẫn latch key gây `already_entered` | harness 32/32 PASS, `node --check` OK, `npm run build` OK | revert 2 dòng về gán vô điều kiện |
 | 2026-11-30 | P0-3 / `df16f5a5e42d` | `43-context-brain.mjs:20-21`, `tests/forensic/kvpv-forensic-tests.mjs` | Guard `old.stopAutoPve()` trước IIFE; inversion `LIFE-STATIC-1`; thêm `T-12` | BUG-03: bootstrap re-init tạo timer thứ 2 | harness 31/31 PASS, `node --check` OK, `npm run build` OK | xoá 1 dòng guard; khôi phục assertion cũ |
 | 2026-11-30 | P0-2 / `ec3d5de3f550` | `08-range-evidence.mjs:3700-3706`, `tests/forensic/kvpv-forensic-tests.mjs` | Đổi chỗ validate goal và gán `KVPV_TH300_RUNNING`; thêm `TH300-STATIC` | BUG-02: flag true sau start thất bại làm 71/84 tự yield | harness 30/30 PASS, `node --check` OK, `npm run build` OK | revert 2 dòng; bỏ `TH300-STATIC` |

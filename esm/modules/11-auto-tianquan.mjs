@@ -16,6 +16,7 @@ function __captureESMFunction(fn,name){
 let __esmLocal0;
 export {__esmLocal0 as local_anonymous_5_1_0};
 export function initialize(){
+  const old=globalThis.KVPV_TQ_AUTO_CONTROL;try{old?.stop?.();}catch(e){try{globalThis.KVPV_INIT_ERRORS['11-auto-tianquan.js:oldStop']=String(e?.message??e);}catch(_){}}
 /* Tian Quan automation is installed only through the local desktop control. */
 (__captureESMFunction((__esmLocal0=(() => {
   const W=window;

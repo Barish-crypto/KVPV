@@ -103,6 +103,12 @@
 - **Lý do:** `no_verified_executor` từng bị ghi nhầm thành `already_entered`; đây là một guard tại đúng chỗ, không thêm retry/timer.
 - **Trạng thái:** CONFIRMED đã áp dụng (build `bbc9190a85a0`).
 
+## D-17 — P1-5 guard `old.stop()` cho 11/17
+
+- **Quyết định:** Trước IIFE của `11-auto-tianquan` và `17-linh-lung-th`, stop instance API cũ nếu tồn tại; catch ghi `KVPV_INIT_ERRORS` theo từng module.
+- **Lý do:** `initialize()` lặp có đường source arm timer/hook mới mà không dừng cũ; guard một dòng tại init là minimal, không đụng `build.cjs` stop-list.
+- **Trạng thái:** CONFIRMED đã áp dụng (build `51b9ebda73b0`); live patch vẫn giữ instance cũ theo thiết kế, guard chỉ có tác dụng khi installer chạy lại.
+
 ---
 
 ## Các phương án đã bị loại (tóm tắt)

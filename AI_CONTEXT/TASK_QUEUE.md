@@ -30,7 +30,7 @@
 | ID | File / line | Việc cần làm | Điều kiện hoàn thành | Blocked by |
 |---|---|---|---|---|
 | P1-4 | `esm/modules/31-map-task-radar.mjs:314-317` | DONE — gate `R.key` theo executor result; harness 32/32; build `bbc9190a85a0` | Xong; `T-05` legacy control, `T-13` PASS | — |
-| P1-5 | `esm/modules/11-auto-tianquan.mjs:18-30`, `17-linh-lung-th.mjs:36-44` | Capture API global + `old.stop()` trước IIFE | source assertion `old.stop` mới; `LIFE-STATIC-4/5`, `T-06`; build + commit; profile `Chỉ TQ` unchanged | Phê duyệt |
+| P1-5 | `esm/modules/11-auto-tianquan.mjs:18-19`, `17-linh-lung-th.mjs:36-37` | DONE — guard `old.stop()` trước IIFE; harness 34/34; build `51b9ebda73b0` | Xong; `LIFE-STATIC-6` + `T-14` PASS; profile `Chỉ TQ` không đổi | — |
 | P1-6 | `esm/modules/08-range-evidence.mjs:3785/3811`, `:3909/3915`, `:3925/3935` | Movement lane bị nhả trước move kết thúc. **Chưa chọn patch** — cần trace arrival/move-complete | Có trace runtime; kỳ vọng `D-07` đổi theo contract mới; build + commit | **BLOCKED**: thiếu runtime trace |
 | P1-7 | `build.cjs:179-187` | KHÔNG thêm 4 module selectable vào stop-list | Giữ nguyên; chỉ review khi có yêu cầu đổi hành vi patch | Không làm mặc định |
 

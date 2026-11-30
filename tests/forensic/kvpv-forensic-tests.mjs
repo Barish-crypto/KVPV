@@ -252,6 +252,20 @@ test('LIFE-STATIC-5', 'REAL-SOURCE', '72-desktop-control only installs a module 
   assert.match(body, /operation='install '\+file;install\(\)/);
 });
 
+test('LIFE-STATIC-6', 'REAL-SOURCE', '11/17 stop previous instance before re-init (P1-5)', () => {
+  for (const [file, globalName] of [
+    ['esm/modules/11-auto-tianquan.mjs', 'KVPV_TQ_AUTO_CONTROL'],
+    ['esm/modules/17-linh-lung-th.mjs', 'KVPV_LINHLUNG_TH']
+  ]) {
+    const text = src(file);
+    const start = text.indexOf('export function initialize()');
+    assert.ok(start >= 0, `${file}: initialize() located`);
+    const head = text.slice(start, start + 700);
+    assert.ok(head.includes(globalName), `${file}: old global inspected`);
+    assert.match(head, /old\?\.stop\?\.\(\)/, `${file}: old instance stopped`);
+  }
+});
+
 test('SCAN-STATIC', 'REAL-SOURCE', 'no requestAnimationFrame in canonical modules', () => {
   const dir = path.join(ROOT, 'esm/modules');
   const hits = fs.readdirSync(dir).filter(f => f.endsWith('.mjs'))
@@ -335,6 +349,28 @@ await testAsync('T-13', 'MODEL', 'no_verified_executor no longer latches radar k
   assert.equal(R.key, '', 'key not latched without executor');
   const next = () => R.key === 'map:42' ? 'blocked' : 'dispatched';
   assert.equal(next(), 'dispatched');
+});
+
+await testAsync('T-14', 'MODEL', 'old.stop before re-init prevents duplicate timer/hook (P1-5)', async () => {
+  let live = 0;
+  let hooks = 0;
+  let oldApi = null;
+  function init() {
+    const old = oldApi;
+    if (old) old.stop();
+    const api = {
+      stop() { live--; hooks--; oldApi = null; },
+      arm() { live++; hooks++; oldApi = api; }
+    };
+    api.arm();
+    return api;
+  }
+  init();
+  assert.equal(live, 1);
+  assert.equal(hooks, 1);
+  init();
+  assert.equal(live, 1, 'no duplicate timer');
+  assert.equal(hooks, 1, 'no duplicate hook');
 });
 
 await testAsync('T-02', 'MODEL', 'stop during await then restart loses one scan because busy survives', async () => {

@@ -34,7 +34,8 @@
 - **Trạng thái:** FIXED in source bởi P0-3 (build `df16f5a5e42d`); số timer thực tế trong game vẫn UNKNOWN.
 - **Tái hiện:** `LIFE-STATIC-1` inverted để assert old.stop; `T-12` mô phỏng re-init có stop; `T-06` giữ làm legacy stale-callback control; `LIFE-STATIC-3/4` unchanged.
 - **Hướng xử lý:** đã áp — guard `stopAutoPve()` trước IIFE, catch ghi `KVPV_INIT_ERRORS['43-context-brain.js:oldStop']`.
-- **Regression test:** harness 31/31 PASS; build OK. Lưu ý: `stopAutoPve()` có thể gọi `tuVuotStop()` nếu `ownedStage`, tức PvE tắt một nhịp rồi `initializeAutoPve()` bật lại. Rollback: xoá 1 dòng guard.
+- **Regression test:** harness 31/31 PASS tại thời điểm patch; build OK. Lưu ý: `stopAutoPve()` có thể gọi `tuVuotStop()` nếu `ownedStage`, tức PvE tắt một nhịp rồi `initializeAutoPve()` bật lại. Rollback: xoá 1 dòng guard.
+- **Related P1-5:** guard `old.stop()` tương tự đã áp cho `11-auto-tianquan` / `17-linh-lung-th` (`LIFE-STATIC-6`, `T-14`); harness cuối 34/34.
 
 ## BUG-04 — Radar latch `R.key` dù không có executor
 
