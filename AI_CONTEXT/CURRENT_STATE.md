@@ -299,3 +299,14 @@ Chỉ khi người dùng phê duyệt cụ thể từng ID. Khi đó:
 | Sau | Acc chính `220 casts/10s = 21.9/s`, `window=22`, lanes `pet16/fuwa5/ride0/thần thú1`; clone `5/s` | CONFIRMED live CDP |
 | Không đổi | Ask gap 20ms, TH policy 800/3, cooldown/range/target/RPC, verify logic | CONFIRMED |
 | Commit | `587cca0`; rebuild FULL/ESM/MANIFEST/Edge/Android, hash khớp; không push | CONFIRMED |
+
+---
+
+## 24. TH policy 500ms/2 basic — build `ae11bfd22fe3`
+
+| Item | Giá trị hiện tại | Class |
+|---|---|---|
+| Gate | `KVPV_TH_POLICY` base/tower `500ms/2 basic` (trước 800/3); drift check cập nhật | CONFIRMED source `00-skill-pacing.mjs:67-69`, `50-companion-combat.mjs:155/1043` |
+| Live | Cả 2 tab build `ae11bfd22fe3`, `gap=500/streak=2`; 10s acc `941`: `fastCasts +300`, `thCasts +13`; acc `946`: `fastCasts +349`, `thCasts +14` | CONFIRMED |
+| Không đổi | Ask gap 20ms toàn map, companion main 22/4, clone 5/1, cooldown/range/target/RPC | CONFIRMED |
+| Commit | `56f9c68`; rebuild FULL/ESM/MANIFEST/Edge/Android, hash khớp; không push | CONFIRMED |

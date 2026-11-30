@@ -247,3 +247,14 @@
 | Patch | DONE — 18→22/s, 3→4 cast/poll, thần thú 6→8; build `a7bbb297cea0` | commit `587cca0` |
 | Validate | `node --check`, build + Android, hash khớp; live `21.9/s` đúng cap 22, clone 5/s | `CURRENT_STATE.md` mục 23 |
 | Rủi ro | Nếu disconnect, revert 18/3/6; clone vẫn 5/1/2 | — |
+
+---
+
+## 23. TH policy 500ms/2 basic (2026-11-30 17:42 GMT+7)
+
+| Việc | Trạng thái | Evidence |
+|---|---|---|
+| Resume | DONE — hoàn tất các edit còn dang từ turn trước (base/tower + drift check) | commit `56f9c68` |
+| Validate | `node --check` 2 file, build + Android, hash khớp; live `gap=500/streak=2` cả 2 acc | `CURRENT_STATE.md` mục 24 |
+| Live | 10s: `fastCasts +300/+349`, `thCasts +13/+14`; `skipTh` vẫn tăng do native cooldown | CDP |
+| Còn lại | Chưa A/B cùng boss; revert 800/3 nếu DPS giảm hoặc server từ chối | — |

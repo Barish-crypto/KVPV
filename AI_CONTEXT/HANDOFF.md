@@ -577,3 +577,12 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
 - `node --check` OK; `npm run build` → `a7bbb297cea0`; Android rebuild; MANIFEST hash khớp. Commit `587cca0`.
 - Live 10s: acc chính `220 casts/10s = 21.9/s`, `window=22`, lanes `pet16/fuwa5/ride0/thần thú1`; acc phụ `50/10s = 5/s` đúng clone-safe. Chưa có A/B DPS cùng boss.
 - Rollback: trả 18/3/6 trong `50-companion-combat.mjs`. Nếu disconnect tăng, revert ngay.
+
+---
+
+## 29. TH policy 500ms/2 basic, build `ae11bfd22fe3`
+
+- Turn trước bị ngắt giữa chừng: đã đổi `00-skill-pacing.mjs` 800→500/3→2 và `SKILL_PACKAGE.thPolicy.towers` nhưng chưa đổi drift check, chưa build/commit. Resume: sửa `50-companion-combat.mjs:1043` thành `500/2`, syntax-check, build `ae11bfd22fe3`, Android rebuild, hash khớp, commit `56f9c68`.
+- Vẫn basic-first; native cooldown/animation/server là gate cuối. Không đổi ask gap 20ms, companion main 22/4, clone 5/1, cooldown/range/target/RPC.
+- Live 10s: cả 2 tab `gap=500/streak=2`; acc `941` `fastCasts +300`, `thCasts +13`; acc `946` `fastCasts +349`, `thCasts +14`. `skipTh` vẫn tăng nhưng native readiness là lý do chính. Chưa A/B cùng boss, không khẳng định DPS tăng.
+- Rollback: trả `800/3` trong `00-skill-pacing.mjs` và drift check `50-companion-combat.mjs`.
