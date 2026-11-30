@@ -258,3 +258,14 @@
 | Validate | `node --check` 2 file, build + Android, hash khớp; live `gap=500/streak=2` cả 2 acc | `CURRENT_STATE.md` mục 24 |
 | Live | 10s: `fastCasts +300/+349`, `thCasts +13/+14`; `skipTh` vẫn tăng do native cooldown | CDP |
 | Còn lại | Chưa A/B cùng boss; revert 800/3 nếu DPS giảm hoặc server từ chối | — |
+
+---
+
+## 24. A/B runtime (2026-11-30 17:48 GMT+7)
+
+| Việc | Trạng thái | Evidence |
+|---|---|---|
+| Chạy A/B | DONE — 4 phase A→B→A→B trên cả 2 acc, 12s/phase, tính HP loss cùng `lastBossKey` | CDP Runtime.evaluate |
+| Kết quả | Acc `941` A +10.8%; acc `946` B cao hơn nhưng window không đủ → UNKNOWN | `CURRENT_STATE.md` mục 25 |
+| Restore | DONE — verify `ask=20/far=20/gap=500/streak=2/ccMain=22/4/ccClone=5/1` | CDP |
+| Hành động | Giữ cấu hình hiện tại; không commit source/build; lặp A/B main khi boss ổn định | D-43 |

@@ -310,3 +310,15 @@ Chỉ khi người dùng phê duyệt cụ thể từng ID. Khi đó:
 | Live | Cả 2 tab build `ae11bfd22fe3`, `gap=500/streak=2`; 10s acc `941`: `fastCasts +300`, `thCasts +13`; acc `946`: `fastCasts +349`, `thCasts +14` | CONFIRMED |
 | Không đổi | Ask gap 20ms toàn map, companion main 22/4, clone 5/1, cooldown/range/target/RPC | CONFIRMED |
 | Commit | `56f9c68`; rebuild FULL/ESM/MANIFEST/Edge/Android, hash khớp; không push | CONFIRMED |
+
+---
+
+## 25. A/B runtime cấu hình cast — 2026-11-30 17:48 GMT+7
+
+| Item | Kết quả | Class |
+|---|---|---|
+| A | `TH 500/2`, ask `20/20`, companion main `22/4`, clone `5/1` | CONFIRMED restore sau A/B |
+| B | `TH 800/3`, ask `50/30`, companion main `18/3`, clone giữ `5/1` | CONFIRMED runtime config |
+| Acc `941` | A `6.44B/s` vs B `5.81B/s` → **+10.8%**; 4 window đủ 11.8s, `fast 351/327/346/220` | CONFIRMED nhưng A/B ngắn |
+| Acc `946` | A `62.9B/s` vs B `72.4B/s` (−13.2%); B window chỉ `6.3s`/`9.5s` do đổi boss | UNKNOWN / không kết luận |
+| Quyết định | Giữ A, không revert; verify runtime restored đúng; không source/build change | CONFIRMED |
