@@ -230,3 +230,15 @@ Chỉ khi người dùng phê duyệt cụ thể từng ID. Khi đó:
 | Fix | Nhánh castBand: nếu `goal-d>4`, mover không chạy và quá 1500ms thì claim movement, `moveTo` radial ra `goal`, rồi vẫn `fastCast()` | CONFIRMED source `08:3500-3534` |
 | Build | `44a4ea995cd7`; FULL `64c6979c…`, ESM `9048d94e…`; rebuild Android, hash khớp | CONFIRMED |
 | Live verify | Build đã inject cả 2 acc nhưng game chuyển `LINH_LUNG`/`EXPEDITION`, chưa đo `d` sau nudge | UNKNOWN |
+
+---
+
+## 18. Tăng tần suất cast — build `d00717f8522f`
+
+| Item | Giá trị hiện tại | Class |
+|---|---|---|
+| Player | `KVPV_FAR_ASK_GAP_MS=20` (trước 30), vẫn clamp >=8ms; `KVPV_ASK_GAP_MS=50` ngoài far ring | CONFIRMED source `00-skill-pacing.mjs:52-56` |
+| Companion | Main: `18 cast/s`, `3 cast/poll`, thần thú `6/s`; clone-safe giữ `5/s`, `1 cast/poll`, `2/s` | CONFIRMED source `50-companion-combat.mjs:105/110/146-147/170-171` |
+| Live | Build đã inject cả 2 acc: `farGap=20`, main `rate=18/tempo=3`, clone `rate=5/tempo=1`. Acc `941` trong TQ: `fastCasts 22.4/s` trong 10.1s, companion `5/s` đúng cap; acc `946` ngoài TQ `1.2/s` do không target | CONFIRMED |
+| Build | `d00717f8522f`; FULL `23d8adfc…`, ESM `a0bdae27…`; rebuild Android, hash khớp | CONFIRMED |
+| Commit | `07f0cce`; không đổi cooldown/range/target/RPC/profile, không push | CONFIRMED |

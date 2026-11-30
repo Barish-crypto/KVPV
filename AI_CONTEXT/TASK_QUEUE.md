@@ -179,3 +179,15 @@
 | Patch | DONE — nudge radial có movement claim + cooldown 1500ms + `mover.running()` gate, vẫn `fastCast()`; build `44a4ea995cd7` | `08:3500-3534`, commit `c03e464` |
 | Validate | `node --check`, build + Android, hash khớp; build đã inject | `CURRENT_STATE.md` mục 17 |
 | Còn lại | Đo lại khi vào TQ: `d` không đứng dưới ~306, `fastCasts` vẫn tăng, không conflict movement | UNKNOWN |
+
+---
+
+## 17. Tăng tần suất cast player + pet (2026-11-30 17:20 GMT+7)
+
+| Việc | Trạng thái | Evidence |
+|---|---|---|
+| Player | DONE — far ask gap 30→20ms; clamp 8ms giữ nguyên | `00-skill-pacing.mjs:56`, build `d00717f8522f` |
+| Companion | DONE — main 12→18/s, castsPerPoll 2→3, thần thú 4→6/s; clone-safe không đổi | `50-companion-combat.mjs:105/110/146-147` |
+| Validate | `node --check` 2 file, build + Android, hash khớp; live `farGap=20`, main `18/3`, clone `5/1` | `CURRENT_STATE.md` mục 18 |
+| Live | Acc `941` TQ `fastCasts 22.4/s` (trước ~15/s), companion clone cap 5/s; acc `946` ngoài TQ 1.2/s do không target | CDP 10s |
+| Rủi ro | Nếu disconnect tăng, revert về 30/12/2/4 và clone vẫn 5/1 | — |

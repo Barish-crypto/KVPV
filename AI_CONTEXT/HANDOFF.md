@@ -514,3 +514,14 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
 - `node --check` OK; `npm run build` → `44a4ea995cd7`; Android rebuild; MANIFEST hash khớp FULL/ESM. Commit `c03e464`.
 - Live verify **chưa xong**: build đã nạp cả 2 acc nhưng game chuyển sang `LINH_LUNG` / `EXPEDITION`. Khi vào lại TQ, kiểm tra `KVPV_TH300.status(false).currentDistance` không đứng dưới ~306 quá một chu kỳ nudge, `fastCasts` vẫn tăng và không có `mover.running()===true` conflict.
 - Rollback: bỏ khối `nudge` trong nhánh `castBand`, giữ nguyên `standing_still` + `fastCast()` cũ.
+
+---
+
+## 23. Tăng tần suất cast player + pet, build `d00717f8522f`
+
+- Đổi trong 2 module hiện có, không thêm option/profile/module: `00-skill-pacing.mjs` far ask gap `30→20ms` (sàn disconnect `8ms` giữ nguyên); `50-companion-combat.mjs` budget companion chính `12→18/s`, `castsPerPoll 2→3`, thần thú `4→6/s`. Cập nhật cả runtime `tempo`/`rate` để package status không drift.
+- Clone-safe **cố tình giữ** `5/s`, `1 cast/poll`, thần thú `2/s`: ghi chú cũ xác nhận acc phụ từng rớt kết nối khi bắn quá many. Ai muốn nới clone cần quyết định riêng.
+- Không đổi cooldown/animation/range/target/RPC/kNB/holy proc. Native cooldown và server vẫn là gate cuối; `rateObserve()` vẫn backoff khi kết quả false.
+- `node --check` 2 file OK; `npm run build` → `d00717f8522f`; Android rebuild; MANIFEST hash khớp. Commit `07f0cce`.
+- Live CDP: cả 2 tab nhận `farGap=20`; main `rate=18/tempo=3`, clone `rate=5/tempo=1`. Acc `941` trong TQ đạt `fastCasts +225/10.1s = 22.4/s` (trước đó ~15/s), companion `+50/10s = 5/s` đúng cap clone. Acc `946` đang `OUTSIDE` nên `1.2/s` — do không target, không phải budget.
+- Rollback: trả far gap 30 và companion 12/2/4; clone giữ nguyên. Nếu thấy disconnect tăng, revert ngay.
