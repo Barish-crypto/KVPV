@@ -235,6 +235,7 @@ test('P1-6-RUNTIME-GUARD-STATIC', 'REAL-SOURCE', '08 defers centre waypoint whil
   assert.match(text, /Math\.abs\(d-goal\)<=CFG\.tolerance&&Math\.hypot\(ST\.moveGoal\.x-x,ST\.moveGoal\.y-y\)<15/,
     'positioning in-progress guard only applies inside the ring band');
   assert.match(text, /const TQ_CAST_BAND=8;/, 'cast band covers near-goal off-by-few stalls');
+  assert.match(text, /const recoverAngle=towerRecover&&ST\.ringRecoveryRetries>0/, 'tower recovery uses angled waypoints after radial stall');
 
   const tapStart = text.indexOf('function centreTapTick(');
   const tap = text.slice(tapStart, text.indexOf('function stop(', tapStart));

@@ -3462,7 +3462,9 @@ __esmLocal266=bind;
         ST.positionPause=null;ST.positionRetries=0;ST.positionOffset=0;
         if(!a||!b){ST.lastReason='unknown_position';recoverCast();return;}
         const ux=(a.x-b.x)/Math.max(d,1),uy=(a.y-b.y)/Math.max(d,1);
-        const x=b.x+ux*goal,y=b.y+uy*goal;
+        const recoverAngle=towerRecover&&ST.ringRecoveryRetries>0?(ST.ringRecoveryRetries%2?1:-1)*Math.min(45,ST.ringRecoveryRetries*15)*Math.PI/180:0;
+        const x=b.x+(ux*Math.cos(recoverAngle)-uy*Math.sin(recoverAngle))*goal,
+          y=b.y+(ux*Math.sin(recoverAngle)+uy*Math.cos(recoverAngle))*goal;
         if(typeof r.m.running==='function'&&r.m.running()&&ST.moveGoal&&
            Math.hypot(ST.moveGoal.x-x,ST.moveGoal.y-y)<15){
           // The mover can stay "running" forever on a blocked radial path.
