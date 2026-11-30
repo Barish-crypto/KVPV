@@ -1,0 +1,102 @@
+# CURRENT_STATE — KVPV
+
+> Cập nhật: 2026-11-30 08:25 GMT+7. Đọc sau `MASTER_CONTEXT.md` + `DEVELOPMENT_RULES.md`, trước khi đọc `HANDOFF.md`.
+>
+> Evidence tags: **CONFIRMED / LIKELY / POSSIBLE / UNKNOWN / REJECTED**. Không ghi điều chưa có bằng chứng là đã xảy ra runtime.
+
+---
+
+## 1. Trạng thái repository
+
+| Item | Giá trị | Class |
+|---|---|---|
+| HEAD trước khi tạo AI_CONTEXT | `1d737ac` (`docs: add consolidated forensic repair master plan`) | CONFIRMED |
+| Build ID hiện tại | `c83119a48f56` (`MANIFEST.json:buildId`) | CONFIRMED |
+| FULL SHA256 | `703b97f956413fdbf1b98205e3bed54f521c1b5fce099a4d993cc7dfde9ec5a9` | CONFIRMED |
+| Source diff | `git diff HEAD -- esm build.cjs live runtime-v1.js package.json src` trống | CONFIRMED |
+| Số module | 127 trong manifest; 125 initialized | CONFIRMED |
+| Harness forensic | `tests/forensic/kvpv-forensic-tests.mjs`, chạy `node ...` → 28/28 PASS (exit 0) | CONFIRMED |
+| Test suite dự án | Không có; `package.json` không có script `test` | CONFIRMED |
+| Tracked/untracked | Nhiều báo cáo forensic ở root vẫn **untracked** (xem mục 5) | CONFIRMED |
+
+---
+
+## 2. Đã hoàn thành
+
+### 2.1 Source/build (các commit gần đây, CONFIRMED qua `git log`)
+- `a023411` xoá 2 module dead (`01-identity`, `32-thac-an-cd0`), rebuild `54416ae14aaa`.
+- `6d96e4a` dedupe desktop validator + drop dead exports, rebuild `810f87dc6fe4`.
+- `805f677` remove residual dead bindings/double validation, rebuild `f62ff6ba1194`.
+- `6278a02` perf: snapshot scope, bound evidence maps, clear copy timer, rebuild `157f6d2d47e9`.
+- `094fed9` fix desktop profile key validation regression, rebuild `5a79c117daa3`.
+- `8a6bce6` final complexity reduction, rebuild `e0e097e86b8b`.
+- `8cc83fb` dispatcher `actorValid()` dùng immutable `W.__KVPV_OWN_ACTOR_ID`, rebuild `23775f2b454d`.
+- `0a1f8a7` watchdog giữ owner `priority>=80`, rebuild `7a54b6e4fb8e`.
+- `8e0046c` `11-auto-tianquan` / `17-linh-lung-th` track+clear timer/hook, rebuild `c83119a48f56`.
+- `d7e6fd0`, `1d4e12b`, `1d737ac` là docs-only; không rebuild.
+
+### 2.2 Forensic
+- Đọc toàn bộ 4 báo cáo gốc và đối chiếu source hiện tại.
+- Tạo/đối chiếu 5 báo cáo tổng hợp + harness + `KVPV_REPAIR_MASTER_PLAN.md` (docs commit `1d4e12b`, `1d737ac`).
+- Sửa các kết luận cũ sai: `31-map-radar`/`00-skill-observer` có `old.stop()`; live patch chỉ re-init bootstrap; `09-combat-engine` không có `await`; `KVPV_MODE` single writer.
+- Harness 28/28 PASS nhưng **không** reproduce runtime game; mọi "CONFIRMED" là source-level trừ khi ghi rõ đã reproduce dispatcher.
+
+---
+
+## 3. Đang lỗi / đang có rủi ro source-level
+
+| ID | Triệu chứng tiềm ẩn | Class | Evidence |
+|---|---|---|---|
+| BUG-01 | `ST.busy` kẹt vĩnh viễn nếu getter native ném trước `try` | CONFIRMED structural | `04-engine.mjs:32992/32994/32996/33012/33034`, caller `:33108` |
+| BUG-02 | Stale `KVPV_TH300_RUNNING` sau `start()` throw → 71/84 tự yield | CONFIRMED source | `08:3703/3705`, `71:231`, `84:80` |
+| BUG-03 | `43-context-brain` timer thứ hai sau live patch | CONFIRMED source / UNKNOWN runtime | `43:323/128`, `runtime-bundles.cjs:85/102`, `manifest.json:31` |
+| BUG-04 | Radar latch `R.key` dù `no_verified_executor` | CONFIRMED | `31-map-radar:278/316/299-300` |
+| BUG-05 | Dispatcher candidate write-before-verdict + stale `firstSeen` | CONFIRMED mechanism | `02-scene.mjs:110-112/125-127/95-96`, harness D-02/D-05 |
+| BUG-06 | 14 sender không withdraw → starvation tới TTL | CONFIRMED code / LIKELY runtime | caller matrix; `02-scene.mjs:111` |
+| BUG-07 | Movement lane nhả trước khi native move kết thúc | CONFIRMED source / LIKELY runtime | `08:3797/3811/3914/3915/3932/3935/3824`, harness D-07 |
+| BUG-08 | `interrupted`/`pending`/`busy` sống qua await/cancel | CONFIRMED mechanism | `31-four-async-scans:152-154/164/179/186/193/244-245` |
+| BUG-09 | Focus hook array push không dedupe | LIKELY | `16:49-50`, `17:59`, `25:134` |
+| BUG-10 | `scheduleTick()` có thể mất re-arm | LIKELY | `84:92`, `71:210` |
+
+Chi tiết: `AI_CONTEXT/BUG_REGISTRY.md`; kế hoạch: `KVPV_REPAIR_MASTER_PLAN.md`.
+
+---
+
+## 4. Chưa kiểm chứng / UNKNOWN
+
+- Không có trace game-frame có sequence number → không khẳng định bug nào đã xảy ra trong session thật.
+- Số timer/listener thực tế sau nhiều live patch chưa đo.
+- Không có bằng chứng native `bag()`/`getItemCountById()` thực sự ném trong game.
+- Không có bằng chứng lệnh native được gửi sau khi dispatcher mất ownership (mọi path claim→command đồng bộ).
+- Stale `firstSeen`, ACK mismatch, adapter async của four-scans, duplicate hook, `scheduleTick` miss: đều chưa reproduce runtime.
+- Không chạy game/browser/live mode trong giai đoạn này (theo yêu cầu).
+
+---
+
+## 5. Thay đổi chưa được xác nhận / chưa commit
+
+| Item | Trạng thái | Ghi chú |
+|---|---|---|
+| 4 báo cáo gốc (`KVPV_SHARED_STATE_AUDIT.md`, `KVPV_SCHEDULER_AUDIT.md`, `KVPV_RACE_CONDITION_REPORT.md`, `KVPV_DISPATCHER_TRACE.md`) | UNTRACKED | Đã đọc và dùng làm bằng chứng; chưa commit |
+| Các báo cáo forensic bổ sung (`KVPV_FORENSIC_REPORT.md`, `KVPV_RUNTIME_AUDIT.md`, `KVPV_EXECUTION_GRAPH.md`, `KVPV_DIAGNOSTIC_PLAN.md`, `KVPV_CALLER_CLEANUP_MATRIX.md`, `KVPV_CROSS_MODULE_FINDINGS.md`, `KVPV_DISPATCHER_REPRODUCTION.md`, `KVPV_DEPENDENCY_CHANGES.md`, `KVPV_RUNTIME_FAILURES.md`, `KVPV_RECOVERY_PLAN.md`) | UNTRACKED | Nội dung đã được tổng hợp vào docs đã commit; file gốc vẫn chưa track |
+| `.workbuddy-ai/memory/2026-11-30.md` | MODIFIED | Workspace memory, không phải source production |
+| `AI_CONTEXT/*.md` | Đang tạo ở phiên này | Sẽ commit docs-only khi hoàn tất |
+
+---
+
+## 6. Đang chờ phê duyệt
+
+- Mọi hạng mục P0-P3 trong `KVPV_REPAIR_MASTER_PLAN.md` và `AI_CONTEXT/TASK_QUEUE.md`.
+- Đặc biệt P0-3 (`43` old.stop) cần xác nhận việc tắt PvE một nhịp trong patch có chấp nhận được không.
+- P1-6 movement early-release cần trace move-complete/arrival trước khi chọn hướng sửa.
+- P2-7/P2-8 dispatcher cần phê duyệt riêng vì đổi arbitration timing.
+
+---
+
+## 7. Điều kiện chuyển sang trạng thái "đang sửa"
+
+Chỉ khi người dùng phê duyệt cụ thể từng ID. Khi đó:
+1. Đọc lại 4 file protocol, mở source thực tế, xác nhận line còn đúng.
+2. Áp đúng 1 fix / 1 commit.
+3. Chạy harness + build + source review; cập nhật docs này, `TASK_QUEUE.md`, `BUG_REGISTRY.md`, `DECISION_LOG.md`, `CHANGELOG.md`, `HANDOFF.md`.
+4. Không push.

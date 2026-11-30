@@ -1,0 +1,93 @@
+# DECISION_LOG — KVPV
+
+> Quyết định kỹ thuật đã được xác nhận bởi source/commit/user. Mỗi entry có bằng chứng. Không ghi quyết định tương lai như đã thực hiện.
+
+---
+
+## D-01 — ESM là nguồn sự thật, không phải `src/` hay bundle
+
+- **Quyết định:** Mọi sửa ở `esm/modules/*.mjs`; rebuild FULL/ESM/Android từ `build.cjs`; không hand-edit bundle.
+- **Lý do:** `AGENTS.md:29-36`, `AGENTS.md:117-121`; `build.cjs:189-217` sinh artifact. `src/` là legacy snapshot.
+- **Trạng thái:** CONFIRMED, đang áp dụng.
+
+## D-02 — Không có test suite; validation = build + source review
+
+- **Quyết định:** Không thêm script `test`, không chạy verify/regression pin/export check/live mode. Harness forensic nằm riêng `tests/forensic/`, không phải suite dự án.
+- **Lý do:** user order; `package.json:5-11` không có `test`; `AGENTS.md:22-27`, `AGENTS.md:91`.
+- **Trạng thái:** CONFIRMED.
+
+## D-03 — Strict minimal code policy
+
+- **Quyết định:** Không tạo wrapper/manager/factory/adapter/registry/module mới khi chưa chứng minh không thể nằm ở code hiện có; deletion cần proof 7 lớp.
+- **Lý do:** `AGENTS.md:47-55`; user order 2026-11-30.
+- **Trạng thái:** CONFIRMED.
+
+## D-04 — Commit ngay sau source change
+
+- **Quyết định:** Mỗi source/build/project-instruction change commit trong cùng turn; message nêu build hash; không push.
+- **Lý do:** user rule 2026-11-24; `AGENTS.md:56-60`.
+- **Trạng thái:** CONFIRMED.
+
+## D-05 — Dispatcher là admission gate, không phải lifecycle guard
+
+- **Quyết định:** Giữ frozen surface `{claim,forceClaim,withdraw,status,reset}`; không thêm token/revoke/generation. Sửa caller-side nếu có async gap thật.
+- **Lý do:** `02-scene.mjs:74-162`; mọi path claim→command synchronous; `KVPV_DISPATCHER_TRACE.md`, `KVPV_CROSS_MODULE_FINDINGS.md`.
+- **Alternative bị loại:** token manager — vi phạm D-03 và không có bằng chứng runtime.
+- **Trạng thái:** CONFIRMED mechanism; UNKNOWN runtime occurrence.
+
+## D-06 — Actor validity lấy immutable owner lock
+
+- **Quyết định:** `02-scene.mjs::actorValid()` dùng `W.__KVPV_OWN_ACTOR_ID` thay vì boot-time `initialActor`.
+- **Lý do:** actor divergence khi relogin; commit `8cc83fb`, rebuild `23775f2b454d`.
+- **Trạng thái:** CONFIRMED đã áp dụng.
+
+## D-07 — Watchdog giữ owner priority>=80
+
+- **Quyết định:** `09-modes.mjs:687-688` skip clear/forceClaim khi player lane có owner live `priority>=80`.
+- **Lý do:** watchdog từng strip priority-100 PVP sender; commit `0a1f8a7`, rebuild `7a54b6e4fb8e`.
+- **Trạng thái:** CONFIRMED đã áp dụng. Không mở rộng guard tới mọi owner khi chưa có evidence.
+
+## D-08 — 11/17 tự track timer/hook, nhưng init vẫn chưa gọi old.stop()
+
+- **Quyết định:** Giữ `stopTimer/stopFocusHook` trong API stop; `start()` arm lại; **không** coi đây là live-patch orphan fix.
+- **Lý do:** commit `8e0046c`, rebuild `c83119a48f56`; live patch selectable module không re-init (`72-desktop-control.mjs:280-288`), nên timer cũ không bị nhân đôi bởi patch thường.
+- **Alternative bị loại:** thêm 4 module vào `build.cjs` stop-list — sẽ dừng automation đang chạy.
+- **Trạng thái:** CONFIRMED source; duplicate chỉ LIKELY nếu `initialize()` lặp.
+
+## D-09 — Radar/observer orphan-loop claim bị loại
+
+- **Quyết định:** Không sửa `31-map-task-radar` / `00-skill-async-observer` theo hướng "thêm old.stop()".
+- **Lý do:** source hiện tại đã có `old?.stop?.()` tại `31:50`, `00:44-45`; báo cáo scheduler cũ đã lỗi thời.
+- **Trạng thái:** REJECTED old finding.
+
+## D-10 — Thứ tự sửa: lifecycle trước dispatcher
+
+- **Quyết định:** P0 lifecycle/shared state (`04-engine`, `08-range-evidence`, `43-context-brain`) → P1 radar/init guard → P2 dispatcher arbitration → P3 hook dedupe.
+- **Lý do:** lifecycle có đường source chứng minh được và affected scope rộng hơn; dispatcher dù reproduce được nhưng không có runtime command-after-loss.
+- **Trạng thái:** CONFIRMED plan, CHỜ PHÊ DUYỆT.
+
+## D-11 — Không clear `lane.busy` trong stop()
+
+- **Quyết định:** Giữ `31-four-async-scans.stop():244-245` không clear busy/pending.
+- **Lý do:** `finally:193` của callback cũ sẽ clear busy của instance mới nếu stop clear sớm; pending là guard chống replay (`31:185`).
+- **Trạng thái:** CONFIRMED rationale.
+
+## D-12 — Forensics gốc được giữ lại nhưng không coi là truth cuối cùng
+
+- **Quyết định:** Dùng 4 báo cáo gốc làm danh sách cần kiểm tra; mọi claim phải đối chiếu source hiện tại; gắn evidence tag.
+- **Lý do:** nhiều line/claim đã drift hoặc bị đảo ngược (D-09).
+- **Trạng thái:** CONFIRMED, đang áp dụng trong AI_CONTEXT.
+
+---
+
+## Các phương án đã bị loại (tóm tắt)
+
+| Phương án | Lý do loại |
+|---|---|
+| Tạo `KVPV_TH300_SCAN` global mới | Global không tồn tại; thật là mode string + operation + flag (`KVPV_ARCHITECTURE_AUDIT.md:18-28`) |
+| Gộp validator host/browser | Hai lớp validate độc lập có chủ đích (`KVPV_ARCHITECTURE_AUDIT.md:53`) |
+| Gộp skill observer/pacing/sender | Ba trách nhiệm khác nhau (`KVPV_ARCHITECTURE_AUDIT.md:59`) |
+| Xoá module stub nhỏ | Mỗi module giữ global + dashboard toggle + export (`CODEBASE_AUDIT.md:43`) |
+| Reintroduce preset setters đã xoá | User đã xác nhận một combo duy nhất (`AGENTS.md:148`, `:165`) |
+| CDP focus spoofing / focus timers | Đã bị xoá; cấm reintroduce (`AGENTS.md:169`) |
+| Sửa `windows-app` | User nói không cần (`AGENTS.md:88`) |

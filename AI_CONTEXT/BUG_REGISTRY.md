@@ -1,0 +1,124 @@
+# BUG_REGISTRY — KVPV
+
+> Mỗi entry: ID, mô tả, mức độ, bằng chứng path:line, trạng thái xác minh, cách tái hiện, hướng xử lý.
+>
+> Quy ước: **CONFIRMED** ở đây phần lớn là source-level; runtime occurrence ghi riêng. Không ghi bug đã reproduce game nếu chỉ reproduce bằng mock.
+
+---
+
+## BUG-01 — `ST.busy` có thể kẹt vĩnh viễn trong `04-engine.execute()`
+
+- **Mô tả:** `ST.busy=true` được gán trước khi đọc getter native; nếu getter ném, `finally` không chạy, mọi tick sau bị chặn.
+- **Mức độ:** HIGH (permanent stuck).
+- **Bằng chứng:** `esm/modules/04-engine.mjs:32986-33036` — busy `:32992`, `bag() :32994`, `getItemCountById?.(op.result) :32996`, `try{ :33012`, `catch :33032`, `finally{ST.pending=null;ST.busy=false;} :33034`; caller `tick()` `void execute(op) :33108`; `stop() :33200` không clear busy.
+- **Trạng thái:** CONFIRMED structural; native throw LIKELY; occurrence trong game UNKNOWN.
+- **Tái hiện:** harness `RC-08-STATIC` (source order) + `T-01` (mock getter throw → busy=true). Command: `node tests/forensic/kvpv-forensic-tests.mjs`.
+- **Hướng xử lý:** P0-1 — chuyển `try{` lên sau `ST.busy=true`; giữ thứ tự/catch/finally.
+- **Regression test:** `RC-08-STATIC` trước PASS → sau FAIL; `T-01` control.
+
+## BUG-02 — Stale `KVPV_TH300_RUNNING` sau start thất bại
+
+- **Mô tả:** flag được gán `true` trước validate; `71`/`84` tự yield theo flag dù TH300 không chạy.
+- **Mức độ:** HIGH.
+- **Bằng chứng:** `08-range-evidence.mjs:3703` gán true; `:3705` `if(CFG.goal>600)throw`; reader `71-kiem-khieu-basic.mjs:231`, `84-basic310-universal.mjs:80`.
+- **Trạng thái:** CONFIRMED source; runtime UNKNOWN.
+- **Tái hiện:** harness `T-08`.
+- **Hướng xử lý:** P0-2 — đổi chỗ validate và gán flag.
+- **Regression test:** `T-08` control + assertion `throw` trước `flag=true`.
+
+## BUG-03 — Duplicate `43-context-brain` timer/callback sau live patch
+
+- **Mô tả:** bootstrap re-init tạo `autoPve` mới và timer mới trong khi timer cũ vẫn chạy; cả hai ghi state/profile chung.
+- **Mức độ:** HIGH.
+- **Bằng chứng:** `43-context-brain.mjs:33` state mới, `:115-128` arm timer, `:139-152` stop, `:320-323` global + `initializeAutoPve()`; `esm/manifest.json:31` bootstrap; `live/runtime-bundles.cjs:24-25/85/102`; `build.cjs:179-217`.
+- **Trạng thái:** CONFIRMED source; số timer thực tế UNKNOWN.
+- **Tái hiện:** harness `LIFE-STATIC-1/3/4` + `T-06` (shared-state callback overwrite).
+- **Hướng xử lý:** P0-3 — `const old=globalThis.KVPV_CONTEXT_BRAIN; old?.stopAutoPve?.();` trước IIFE.
+- **Regression test:** `LIFE-STATIC-1` trước PASS → sau FAIL; xác nhận tắt PvE một nhịp có chấp nhận được.
+
+## BUG-04 — Radar latch `R.key` dù không có executor
+
+- **Mô tả:** `runGeneric()` trả `no_verified_executor` nhưng `dispatch()` vẫn lưu key; tick sau bị `already_entered` đến đổi map/force.
+- **Mức độ:** MEDIUM.
+- **Bằng chứng:** `31-map-task-radar.mjs:265-280` (`no_verified_executor :278`), `:314-318` (`R.key=key :316`), `:299-300` same-key skip, `:250-264` recovery condition.
+- **Trạng thái:** CONFIRMED.
+- **Tái hiện:** harness `RC-04-STATIC` + `T-05`.
+- **Hướng xử lý:** P1-4 — chỉ gán key khi `result?.action!=='none'`.
+
+## BUG-05 — Dispatcher candidate write-before-verdict / stale `firstSeen`
+
+- **Mô tả:** candidate được ghi trước khi verdict; `previous` đọc trước prune → `firstSeen` hết hạn vẫn thắng sender đang sống. Failed claim để lại candidate.
+- **Mức độ:** MEDIUM-HIGH.
+- **Bằng chứng:** `02-scene.mjs:94-102` prune/sort, `:110-112` claim, `:125-129` forceClaim.
+- **Trạng thái:** CONFIRMED mechanism (reproduce trực tiếp bằng dispatcher import thật); runtime occurrence UNKNOWN.
+- **Tái hiện:** harness `D-02`, `D-05`, control `D-02-CONTROL`.
+- **Hướng xử lý:** P2-8 prune trước `previous`; P2-9 xoá candidate khi verdict false và candidate vừa tạo. Cần phê duyệt riêng.
+
+## BUG-06 — 14 claim-only sender không withdraw
+
+- **Mức độ:** MEDIUM.
+- **Bằng chứng:** caller matrix `KVPV_CALLER_CLEANUP_MATRIX.md`; `02-scene.mjs:111` candidate TTL 1200ms; 3 sender `08` có finally withdraw; `81` partial; `09-range-keeper310.mjs:93` dead withdraw.
+- **Trạng thái:** CONFIRMED code; runtime starvation LIKELY.
+- **Tái hiện:** harness `D-01`, `D-06`, `D-07`.
+- **Hướng xử lý:** P2-10/P2-11; broad withdrawal cần phê duyệt từng sender.
+
+## BUG-07 — Movement lane nhả trước khi native move kết thúc
+
+- **Mức độ:** MEDIUM-HIGH.
+- **Bằng chứng:** `08-range-evidence.mjs:3785` forceClaim → `:3797` moveTo → `:3811` withdraw; `:3909/3914/3915`; `:3925/3932/3935`; native `CENTRE_TAP_IN_MS=1800`, `OUT_MS=2200` `:3824`; other claimants `84:125`, `71:222`, `09-combat:261`.
+- **Trạng thái:** CONFIRMED source; runtime conflict LIKELY.
+- **Tái hiện:** harness `D-07` (clock 0 → 250 settle → 500 reclaim trong lúc move mock còn chạy).
+- **Hướng xử lý:** P1-6 — **BLOCKED**, cần trace arrival/move-complete trước khi chọn patch.
+
+## BUG-08 — `interrupted`/`pending`/`busy` sống qua await/cancel
+
+- **Mức độ:** LOW-MEDIUM.
+- **Bằng chứng:** `31-four-async-scans.mjs:152-154` snapshot, `:164` await, `:179` late read, `:186` pending set, `:188` execute, `:191-193` catch/finally, `:244-245` stop không clear busy/pending.
+- **Trạng thái:** CONFIRMED mechanism. `interrupted` runtime POSSIBLE (built-in adapters sync); RC-02 tự hồi 1 scan; RC-03 latch có chủ đích chống replay.
+- **Tái hiện:** harness `T-02`, `T-03`, `T-04`, source assertions `RC-01-STATIC`, `RC-02-STATIC`.
+- **Hướng xử lý:** KHÔNG clear busy/pending; giữ guard. Chỉ đánh giá lại nếu có adapter async thật.
+
+## BUG-09 — Focus hook array push không dedupe
+
+- **Mức độ:** MEDIUM.
+- **Bằng chứng:** `16-phu-van-th.mjs:49-50`, `17-linh-lung-th.mjs:51-59`, `25-rune-boss.mjs:133-134`; reader `00-far-scope.mjs:347-348`; removal chỉ theo identity `17:61-66`.
+- **Trạng thái:** LIKELY (chưa trace runtime).
+- **Tái hiện:** harness `T-06` mô phỏng hook trùng; source assertion chưa có.
+- **Hướng xử lý:** P3-13 — `indexOf(hook)===-1` trước push.
+
+## BUG-10 — `scheduleTick()` có thể mất re-arm
+
+- **Mức độ:** MEDIUM.
+- **Bằng chứng:** `84-basic310-universal.mjs:92`, `71-kiem-khieu-basic.mjs:210`: `if(S.timer===null||S.pollMs===ms)return;` timer bị cancel rồi `pollMs` vẫn bằng `ms` → không arm lại.
+- **Trạng thái:** LIKELY.
+- **Tái hiện:** source review; chưa có fixture runtime.
+- **Hướng xử lý:** P2-12 tách 2 nhánh điều kiện.
+
+## BUG-11 — `sendAndWait` ACK không correlate
+
+- **Mức độ:** MEDIUM (latent).
+- **Bằng chứng:** `04-engine.mjs:31469-31501`, `onEvent=()=>finish(null) :31487` bỏ payload; listener cài trước send `:31491/31497`.
+- **Trạng thái:** POSSIBLE; double-resolve/leak NOT REPRODUCED (`done` guard).
+- **Tái hiện:** chưa có; cần event code trùng.
+- **Hướng xử lý:** Không sửa khi chưa có evidence. Không thêm manager.
+
+## BUG-12 — Unified scheduler không await callback
+
+- **Mức độ:** LOW (latent).
+- **Bằng chứng:** `04-engine.mjs:6244` `slot.callback(...)` không await; `waking` `:6079/6164/6206/6261`; batch 12 callback `:6231-6235`.
+- **Trạng thái:** POSSIBLE; hiện không có `.every()` callback async.
+- **Tái hiện:** chưa có.
+- **Hướng xử lý:** Không đổi; nếu thêm callback async thì sửa tại chỗ lúc đó.
+
+---
+
+## Các lỗi/claim đã REJECTED
+
+| ID cũ | Lý do loại |
+|---|---|
+| RC-06 stale `09-combat-engine.tick()` | File có 0 token `await`; `S.busy` bao một lượt đồng bộ (`09-combat-engine.mjs:236-381`) |
+| S-01 orphan `31-map-radar`/`00-skill-observer` | Đã có `old?.stop?.()` tại `31:50`, `00:44-45` |
+| "Mọi patch chạy lại mọi initializer" | Chỉ bootstrap `__kvpvSafeInit` (`runtime-bundles.cjs:85/102`); selectable install khi API thiếu (`72:280-288`) |
+| `KVPV_MODE` stale multi-writer | Single writer `09-modes.mjs`, reset `syncMap:460` |
+| Duplicate `notify.on` | Guard version; hooks giữ đến unload là thiết kế (`05:1265`) |
+| Command-after-ownership-loss trong production | Mọi path claim→command đã trace đều synchronous |

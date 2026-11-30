@@ -1,0 +1,37 @@
+# CHANGELOG — KVPV source changes
+
+> Ghi lại **thay đổi source/build** có thể kiểm chứng bằng `git log`. Docs-only commits được ghi chú cuối bảng nhưng không phải source change.
+>
+> Quy ước: "Test" trong bảng là build + source review / bounded checks theo rule dự án; **không** có unit test suite. Harness `tests/forensic/` chỉ dùng cho forensic, không chạy live game.
+
+| Thời gian | Commit / build | File chính | Nội dung | Lý do | Validation | Rollback |
+|---|---|---|---|---|---|---|
+| 2026-11-30 | `a023411` / `54416ae14aaa` | `01-identity.mjs`, `32-thac-an-cd0.mjs`, manifest/index/api | Xoá 2 module đã chứng minh dead; dọn reference | Strict minimal code policy; actor lock đã ở bootstrap, cooldown rollback không dùng | build, catalog/import review, không test | revert commit (khôi phục file + manifest + index + api) |
+| 2026-11-30 | `6d96e4a` / `810f87dc6fe4` | `72-desktop-control.mjs`, `build.cjs`, `12-basic-outside.mjs`, `08-range-evidence.mjs`, `README.md` | Dedupe validator, xoá state chết, alias local, metadata cleanup | Giảm complexity không đổi contract | build + source review | revert commit |
+| 2026-11-30 | `805f677` / `f62ff6ba1194` | 8 module ESM | Xoá residual dead bindings và double validation | Sửa lỗi do đợt cleanup trước | build + source review | revert commit |
+| 2026-11-30 | `6278a02` / `157f6d2d47e9` | `09-combat-engine.mjs`, `08-range-evidence.mjs`, `20-daily-trial.mjs` | Snapshot scope một lần/tick, bound evidence maps, clear copy timer | Hot-path cost; giữ revalidation trước cast | build + source review; CPU/RAM **không đo được** | revert commit |
+| 2026-11-30 | `094fed9` / `5a79c117daa3` | `72-desktop-control.mjs` | Khôi phục `!PROFILE_KEYS.includes(k)` | VM smoke found real regression: mọi profile bị từ chối | build + VM smoke (bounded), profileSource own | revert commit |
+| 2026-11-30 | `8a6bce6` / `e0e097e86b8b` | `build.cjs`, `live/runtime-bundles.cjs`, 3 module | Giảm build-time catalog construction 2→1 / 3→1; xoá 3 state field | Complexity reduction; runtime diff chỉ 3 field | build, syntax/hash/catalog/0-cycles/VM smoke; không test | revert commit |
+| 2026-11-30 | `8cc83fb` / `23775f2b454d` | `02-scene.mjs` | `actorValid()` dùng immutable `W.__KVPV_OWN_ACTOR_ID` | Relogin actor divergence làm claim false forever | fixture own=true / foreign=false / restored=true; build | revert commit; không đổi actor lock nếu chưa có thay thế |
+| 2026-11-30 | `0a1f8a7` / `7a54b6e4fb8e` | `09-modes.mjs` | Watchdog bỏ qua clear/forceClaim khi owner player `priority>=80` còn live | Tránh strip priority-100 PVP sender | fixture priority100 no-calls / priority60 recover; build | revert commit |
+| 2026-11-30 | `8e0046c` / `c83119a48f56` | `11-auto-tianquan.mjs`, `17-linh-lung-th.mjs` | Track timer/hook; API stop clear; start re-arm once | Timer/hook bị bỏ lại giữa các stop/start | repeated stop/start fixture; build | revert commit; **không** coi là fix orphan do live patch |
+
+---
+
+## Docs-only commits (không rebuild)
+
+| Commit | Nội dung |
+|---|---|
+| `d7e6fd0` | Archive audit reports and P0 implementation status |
+| `1d4e12b` | 5 forensic reports + `tests/forensic/kvpv-forensic-tests.mjs` (28/28 PASS) |
+| `1d737ac` | `KVPV_REPAIR_MASTER_PLAN.md` |
+
+> Các commit docs này không đổi build ID; `MANIFEST.json:buildId` vẫn `c83119a48f56`.
+
+---
+
+## Quy tắc ghi entry mới
+
+Sau mỗi source change, thêm một dòng với đủ 7 cột: thời gian, commit/build hash, file, nội dung, lý do, validation (nêu rõ không có test nếu vậy), rollback. Không ghi "PASS" khi chỉ chạy source review; ghi đúng tên artifact đã kiểm tra.
+
+Không ghi entry cho đến khi commit tồn tại. Nếu cần ghi trước commit, đánh dấu `PENDING COMMIT` và cập nhật trong cùng turn sau commit.
