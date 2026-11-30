@@ -96,6 +96,16 @@ const collector = `(() => {
   const hadOwn = Object.prototype.hasOwnProperty.call(mover, 'moveTo');
   const ownDesc = Object.getOwnPropertyDescriptor(mover, 'moveTo');
   const nativeMoveTo = mover.moveTo;
+  const hadOwnStop = Object.prototype.hasOwnProperty.call(mover, 'stop');
+  const ownStopDesc = Object.getOwnPropertyDescriptor(mover, 'stop');
+  const nativeStop = mover.stop;
+  if (typeof nativeStop === 'function') Object.defineProperty(mover, 'stop', {
+    configurable: true, writable: true, enumerable: !!ownStopDesc?.enumerable,
+    value: function (...args) {
+      rec('move', 'stop', 'call', { running: typeof mover.running === 'function' ? mover.running() : null });
+      return nativeStop.apply(this, args);
+    }
+  });
   Object.defineProperty(mover, 'moveTo', {
     configurable: true, writable: true, enumerable: !!ownDesc?.enumerable,
     value: function (...args) {
@@ -150,6 +160,7 @@ const collector = `(() => {
       W.removeEventListener('error', onError);
       W.removeEventListener('unhandledrejection', onReject);
       try { if (hadOwn) Object.defineProperty(mover, 'moveTo', ownDesc); else delete mover.moveTo; } catch (_) {}
+      try { if (typeof nativeStop === 'function') { if (hadOwnStop) Object.defineProperty(mover, 'stop', ownStopDesc); else delete mover.stop; } } catch (_) {}
       try { if (notify && origOn) notify.on = origOn; } catch (_) {}
       try { if (notify && origOff) notify.off = origOff; } catch (_) {}
       W.__KVPV_TRACE = { enabled: false, status: () => ({ enabled: false, rows: rows.length }), export: () => '' };
