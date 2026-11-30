@@ -2,7 +2,7 @@
 
 > Cập nhật lần đầu 2026-11-30 08:25 GMT+7; bổ sung checkpoint migration 08:31 (xem mục 12). Agent tiếp theo: đọc file này **ngay sau** `MASTER_CONTEXT.md`, `DEVELOPMENT_RULES.md`, `CURRENT_STATE.md`, rồi `TASK_QUEUE.md`, mới đọc tài liệu liên quan và source thực tế.
 >
-> Ghi chú phiên khởi tạo (08:25): chưa sửa source, mọi fix khi đó chờ phê duyệt. Trạng thái hiện tại xem mục 14/15.8; build cuối `d91538504d1a`, harness 44/44.
+> Ghi chú phiên khởi tạo (08:25): chưa sửa source, mọi fix khi đó chờ phê duyệt. Trạng thái hiện tại xem mục 14/15.9; build cuối `75450bebe143`, harness 44/44.
 
 ---
 
@@ -408,6 +408,14 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
 - Collector bổ sung caller stack (commit `cec3fde`) xác định conflict tới từ `tick2` positioning của `08-range-evidence` (stack `setDistance/setInterleaved` và `start/syncTianQuanBoss`), không phải native chase.
 - Guard cũ tại `08:3589` chỉ chặn khi còn `ST.moveGoal` và waypoint cách <15; thực tế condition không khớp nên lặp `moveTo` ~1.3s. Đã đổi thành `running && Date.now()-ST.lastMove<4500` (commit `bfef122`, build `a6788a7af56c`, harness 44/44).
 - Verify 60s sau build `a6788a7af56c`: conflicts vẫn 79–79. Thêm stop-stack (commit `776269d`) cho thấy **228/231 stop calls là native `_r.update` trong blob game**, chỉ 3–4 từ `tick2`; native `stop()` tự phát `moveTo`. Vậy conflict positioning là native path, không phải extension.
-- Đã revert guard positioning về điều kiện cũ, rebuild `d91538504d1a` (commit `92b3de5`), harness 44/44. Giữ guard P1-6 gốc tại `08:3785`/`:3907`. Không chặn native moveTo vì sẽ phá game.
+- Đã revert guard positioning về điều kiện cũ, rebuild `d91538504d1a` (commit `92b3de5`), harness 44/44. Giữ guard centre-tap `:3907`; bỏ guard radial `:3785` vì nó chặn cả radial recovery/cast. Không chặn native moveTo vì sẽ phá game.
+
+### 15.9 Kẹt Thiên Quan — chẩn đoán và fix
+
+- Snapshot CDP: acc `941` `d=304`, goal `310`, `TQ_CAST_BAND=5` → lệch đúng 1 đơn vị so với band casting; waypoint `x=11506` không tới được (actor đứng `11512`), `native running=true` liên tục. Acc `946` `d≈316`, cũng ngoài band.
+- Fix 1 (`84a9586`): positioning guard chỉ áp dụng khi đã `Math.abs(d-goal)<=CFG.tolerance`.
+- Fix 2 (`58b97ed`): bỏ guard `native_move_in_flight` trong `recoverFarRing`; `farRecoveries` tăng lại (14/4) nhưng vẫn chưa cast.
+- Fix 3 (`b9aadb3`): `TQ_CAST_BAND 5→8`, vẫn nằm trong band 300..310.
+- Verify build `75450bebe143`: acc `941` `reason=casting_native_skill`, `fastCasts 39→417→676`; acc `946` `reason=casting_native_skill`, `fastCasts 4→360→712`. HP boss giảm trong 5s: `941` mất `41.27B`, `946` mất `208.7B`. Đánh thật, không chỉ spam.
 
 

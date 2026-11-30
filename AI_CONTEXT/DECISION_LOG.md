@@ -109,6 +109,13 @@
 - **Lý do:** `initialize()` lặp có đường source arm timer/hook mới mà không dừng cũ; guard một dòng tại init là minimal, không đụng `build.cjs` stop-list.
 - **Trạng thái:** CONFIRMED đã áp dụng (build `51b9ebda73b0`); live patch vẫn giữ instance cũ theo thiết kế, guard chỉ có tác dụng khi installer chạy lại.
 
+## D-27 — Mở kẹt TH300 bằng cast band có chừng mực
+
+- **Quyết định:** `TQ_CAST_BAND 5→8`, positioning guard chỉ áp trong band, bỏ radial `native_move_in_flight` guard (giữ centre-tap). Không đổi goal 310 hay band 300..310.
+- **Lý do:** Snapshot CDP cho thấy acc `941` bị kẹt ở `d=304` với goal `310`, waypoint `11506` không tới được do collision/native loop; acc `946` ở `d≈316`. Cả 2 có target và skill sẵn nhưng không vào `tqCastBand`.
+- **Alternative bị loại:** giữ band 5 và ép moveTo tới 310 — thất bại do collision; chặn toàn bộ native moveTo — phá game; hạ goal — đổi policy range.
+- **Trạng thái:** CONFIRMED build `75450bebe143`, harness 44/44, CDP verify HP boss giảm thật trên cả 2 acc. Rollback: trả band về 5, khôi phục 2 guard.
+
 ## D-26 — P1-6 mở lại từ runtime trace, fix bằng guard tại chỗ
 
 - **Quyết định:** Không thêm lease/timer. Thêm `if(r.m?.running?.()===true)` trước `forceClaim`/`moveTo` trong `recoverFarRing` (`:3785`) và `centreTapTick` (`:3907`, trừ `forceExit`), trả về `native_move_in_flight` để tick/watchdog thử lại.
