@@ -3700,9 +3700,10 @@ __esmLocal300=statusImpl;
   function start(mode='STRICT'){if(mode!=='STRICT'&&mode!=='SCAN')throw Error('Use STRICT or SCAN');
 
     if(String(W._Ba?._rJ?._O$?.ins?.actorId??'')!==actorId)throw Error('wrong actor');
-    W.KVPV_TH300_RUNNING=true;
 
     if(CFG.goal>600)throw Error('Boss danger range exceeds the bounded far-skill trial');
+
+    W.KVPV_TH300_RUNNING=true;
 
     __getKVPV7()?.setTrialRange?.(CFG.max);
 

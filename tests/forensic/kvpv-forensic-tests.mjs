@@ -177,6 +177,16 @@ test('RC-08-STATIC', 'REAL-SOURCE', '04-engine execute() wraps native pre-reads 
   assert.match(text, /void execute\(op\);/);
 });
 
+test('TH300-STATIC', 'REAL-SOURCE', 'TH300 start validates goal before publishing running flag (P0-2)', () => {
+  const text = src('esm/modules/08-range-evidence.mjs');
+  const start = text.indexOf("function start(mode='STRICT')");
+  assert.ok(start >= 0, 'TH300 start located');
+  const body = text.slice(start, start + 420);
+  const guard = body.indexOf('if(CFG.goal>600)throw');
+  const flag = body.indexOf('W.KVPV_TH300_RUNNING=true');
+  assert.ok(guard >= 0 && flag > guard, 'goal validation must precede running flag');
+});
+
 sourceHas('RC-01-STATIC', 'interrupted captured before await at 31-four-async-scans.mjs:152-164',
   'esm/modules/31-four-async-scans.mjs', [
     ['capture', /const interrupted=__getKVPV2\(\)\?\.manual===true/],

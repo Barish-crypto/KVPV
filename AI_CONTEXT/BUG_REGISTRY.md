@@ -21,10 +21,10 @@
 - **Mô tả:** flag được gán `true` trước validate; `71`/`84` tự yield theo flag dù TH300 không chạy.
 - **Mức độ:** HIGH.
 - **Bằng chứng:** `08-range-evidence.mjs:3703` gán true; `:3705` `if(CFG.goal>600)throw`; reader `71-kiem-khieu-basic.mjs:231`, `84-basic310-universal.mjs:80`.
-- **Trạng thái:** CONFIRMED source; runtime UNKNOWN.
-- **Tái hiện:** harness `T-08`.
-- **Hướng xử lý:** P0-2 — đổi chỗ validate và gán flag.
-- **Regression test:** `T-08` control + assertion `throw` trước `flag=true`.
+- **Trạng thái:** FIXED in source bởi P0-2 (build `ec3d5de3f550`); runtime UNKNOWN vẫn giữ nguyên.
+- **Tái hiện:** `T-08` vẫn là legacy model; `TH300-STATIC` assert validate trước flag.
+- **Hướng xử lý:** đã áp — đổi chỗ `if(CFG.goal>600)throw` và gán `W.KVPV_TH300_RUNNING=true`.
+- **Regression test:** harness 30/30 PASS; `T-08` control lỗi cũ; `TH300-STATIC` PASS. Rollback: đảo lại 2 dòng.
 
 ## BUG-03 — Duplicate `43-context-brain` timer/callback sau live patch
 
