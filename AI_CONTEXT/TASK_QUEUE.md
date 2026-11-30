@@ -151,6 +151,7 @@
 | Việc | Trạng thái | Evidence |
 |---|---|---|
 | Truy nguyên nhân | DONE — `selectSkill()` gate có STRICT, nhưng `fastCast()` gọi `KVPV_MAP_SKILL_SWEEP()` trực tiếp và hàm này xoay `thIds` theo catalog | `08-range-evidence.mjs:2694`, `:2325`, `:2121-2126`, `:2187-2192` |
-| Patch | DONE — `lockedTh` đưa skill đã lock lên đầu `sweepIds`, `start=0`, fallback giữ nguyên; build `6020668d8fdb` | `08:2125-2131/2193-2199`, `node --check` |
-| Validate | `npm run build` + `node build-android.cjs`; hash MANIFEST khớp FULL/ESM; grep `lockedTh` trong bundle = 4 | `CURRENT_STATE.md` mục 15 |
-| Còn lại | Live verify UNKNOWN — chưa mở CDP/game trong turn này; khi có trace, kiểm tra `tuyetHocCalibration.locked/selectedSkillId` với skill xuất hiện nhiều nhất và tốc độ giảm HP | — |
+| Patch 1 | DONE — `lockedTh` ưu tiên skill đã lock; build `6020668d8fdb` | `08:2125-2131/2193-2199`, `node --check` |
+| Live | CDP actor `946`: `fastCasts 331→554`/15s nhưng `confirmed 1→2`, `locked=false`, `best=null`, boss đổi wave 3 lần → BUG-17, patch 1 vô hiệu | `.kvpv-live/diagnostics` CDP snapshot trong turn |
+| Patch 2 | DONE — `preferredTh` = lock nếu có, ngược lại observed-best có `hits>=1`; build `6c7ea99a0efa` | `08:2126-2141/2202-2208`, `node --check`, build + Android, hash khớp |
+| Còn lại | Đang nạp build mới vào tab; đo lại phân bổ cast/HP. Không đổi ngưỡng calibration; nếu muốn STRICT thật sự cần quyết định riêng (BUG-17) | — |

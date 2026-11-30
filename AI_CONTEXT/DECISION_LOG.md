@@ -122,7 +122,8 @@
 - **Lý do:** D-31 chỉ sửa `selectSkill()`/hook gate, nhưng `fastCast()` là sender chính ở far ring và gọi `W.KVPV_MAP_SKILL_SWEEP()` trực tiếp (`08:2694`). Không có bước ưu tiên này thì skill mạnh nhất chỉ chiếm 1/8 lượt TH, không phải "nhiều sát thương nhất".
 - **Alternative bị loại:** Giới hạn cứng `sweepIds=[locked]` — khi skill đang cooldown sẽ bỏ trống lượt cast vì `pace.weave` vẫn bật; đổi `defaultThOrder` theo multiplier catalog — đã có sẵn và D-30 đã loại; thêm helper/ranking registry mới — vi phạm minimal policy; bỏ cơ chế calibration để luôn cast `1008` — không phản ánh damage thực tế đã đo.
 - **Rủi ro:** Khi skill lock chưa native-ready, fallback vẫn có thể cast skill yếu hơn (hành vi cũ), nên DPS không giảm vì idle. STRICT ở hook `selectSkill()` vẫn giữ gate cũ. Không đụng cooldown/range/target/RPC/profile.
-- **Trạng thái:** CONFIRMED source build `6020668d8fdb`; `node --check`, build + Android OK, hash MANIFEST khớp. Live verify UNKNOWN (không mở CDP/game trong turn này). Rollback = bỏ `lockedTh`, trả `sweepIds=thIds` và `start=pace.cursor`.
+- **Trạng thái:** ban đầu CONFIRMED source build `6020668d8fdb`; live CDP sau đó cho thấy `locked=false` vì BUG-17, nên quyết định mở rộng ở build `6c7ea99a0efa`: `preferredTh` = skill lock nếu có, ngược lại là skill có mean damage confirmed cao nhất (`hits>=1`) trên target hiện tại. Vẫn giữ fallback và mọi gate native. Rollback = bỏ `preferredTh`, trả `sweepIds=thIds` và `start=pace.cursor`.
+- **Bổ sung lý do:** 226 cast/15s nhưng chỉ 2 hit và boss đổi wave 3 lần; chờ calibration `complete` là chờ vô hạn trong điều kiện thực tế. Dùng damage đã confirm dù chỉ 1 hit vẫn tốt hơn thứ tự catalog tĩnh, và không làm giảm ngưỡng `verified` dùng cho STRICT/range proof.
 
 ## D-31 — Bật auto-lock skill TH300 theo sát thương đã xác nhận
 

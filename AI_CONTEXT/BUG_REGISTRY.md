@@ -144,9 +144,18 @@
 - **Mô tả:** `updateTuyetHocCalibration()` đặt `ST.mode='STRICT'` và `thCalibration.skillId`, nhưng `fastCast()` lấy skill từ `W.KVPV_MAP_SKILL_SWEEP()` (`08:2694`), hàm này luôn xoay vòng `thIds` theo catalog. Gate STRICT trong `allowed()` (`08:2325`) chỉ chạy ở hook `selectSkill()`, nên skill mạnh nhất vẫn chia lượt cast với 7 skill yếu hơn.
 - **Mức độ:** MEDIUM (sát thương bị loãng dù calibration đã chọn đúng skill; cooldown/server vẫn chạy bình thường).
 - **Bằng chứng:** source `08-range-evidence.mjs:2121-2126` (`sweepIds=thIds`), `:2187-2192` (`pace.cursor` rotation), `:2694`, `:2325`, `:1397-1418`. Runtime trước D-31: `cosmic.strongestTH=1007` nhưng `calib.best=null, locked=false`; runtime sau D-31 chưa verify.
-- **Trạng thái:** FIXED in source build `6020668d8fdb`; live verify UNKNOWN.
-- **Hướng xử lý:** khi `ST.mode==='STRICT'`, `thCalibration.autoLocked`, có `skillId>0` và `tianQuanThMode()`, đưa skill đó lên đầu `sweepIds` và luôn bắt đầu fallback chain tại nó; phần còn lại của `thIds` vẫn được thử nếu native selector từ chối. Không đổi cooldown/range/target/RPC, không thêm module/helper, không đổi catalogue.
-- **Regression:** `node --check`, `npm run build`, Android rebuild, hash MANIFEST khớp. Khi có CDP: `tuyetHocCalibration.locked=true`, `selectedSkillId` trùng skill được cast nhiều nhất; HP boss giảm nhanh hơn cùng thời gian quan sát.
+- **Trạng thái:** FIXED in source build `6c7ea99a0efa`; live CDP xác nhận build `6020668d8fdb` chỉ sửa được nhánh lock nhưng calibration không bao giờ lock (xem BUG-17), nên đã mở rộng.
+- **Hướng xử lý:** `preferredTh` ưu tiên skill lock khi có; nếu chưa lock thì chọn skill có `stats(occ,id).damage/hits` cao nhất (hits>=1) trong `thIds` và đưa lên đầu `sweepIds`, `start=0`. Phần còn lại vẫn là fallback native-ready. Không đổi cooldown/range/target/RPC, không thêm module/helper, không đổi catalogue.
+- **Regression:** `node --check`, `npm run build`, Android rebuild, hash MANIFEST khớp. Live verify: build mới đang được nạp lại vào tab; kỳ vọng skill có mean damage cao nhất chiếm đa số lượt TH dù `locked=false`.
+
+## BUG-17 — Calibration TH300 không lock được khi boss đổi wave nhanh
+
+- **Mô tả:** `tuyetHocCalibration().complete` cần mỗi skill có `hits>=2` hoặc `unconfirmed>=3`, nhưng boss đổi target mỗi ~3s làm `listen()` xoá `ST.casts` và stats, trong khi TTL unconfirmed là 3500ms. Hệ quả `complete=false`, `best=null`, `autoLocked=false` dù có hàng trăm cast.
+- **Mức độ:** MEDIUM (toàn bộ cơ chế auto-lock D-31 vô hiệu trong thực tế; patch `7ca3cdf` vì thế không có tác dụng).
+- **Bằng chứng:** live CDP actor `10228867268946`, build `6020668d8fdb`: `fastCasts 331→554` trong 15.3s, `attempts 332→558`, nhưng `confirmed 1→2`, `rows` chỉ `1007:1 hit/100.5B` và `1002:1 hit/36.3B`, `unconfirmed` mỗi skill 0-1, `hp` reset 3 lần (`417B→122B→null→1.16T`). Source `08:1397-1418`, `:2305`, `:2295`, `:2851-2859`.
+- **Trạng thái:** GIẢM THIỂU bằng build `6c7ea99a0efa` — không đổi ngưỡng calibration (tránh nới `verified` chỉ với 1 hit), nhưng sweep giờ dùng observed-best ngay cả khi chưa lock. Root cause calibration vẫn còn nếu cần STRICT thật sự; cần quyết định riêng.
+- **Hướng xử lý nếu muốn lock thật:** hạ `maxUnconfirmedPerSkill` và/hoặc `minCastConfirmations` cho riêng TH300 far-ring, hoặc giữ proof qua đổi wave trong cùng scene; cả hai đều đổi semantics, chưa làm.
+- **Regression:** không đổi ngưỡng hay proof trong patch hiện tại; snapshot live trước/sau phải cho thấy phân bổ cast dịch về skill có damage cao nhất.
 
 ---
 

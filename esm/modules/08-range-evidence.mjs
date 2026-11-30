@@ -2124,12 +2124,20 @@ __esmLocal175=tqActiveExtraIds;
     const thBase=comboPolicy.source==='native'&&nativeThIds.length?nativeThIds:thOrder;
     const thIds=orderByBase([...new Set([...nativeThIds,...learnedThIds])],thBase);
     // STRICT used to gate only selectSkill(). fastCast() asks this sweep
-    // directly, so the auto-locked highest-damage skill still shared turns
-    // with every other Tuyet Hoc. Always try the locked skill first here;
-    // keep the rest of the native-ready list as fallback so a cooldown never
-    // turns into an idle slot. Cooldown/range/RPC selection stays native.
-    const lockedTh=ST.mode==='STRICT'&&thCalibration.autoLocked&&Number(thCalibration.skillId)>0&&tianQuanThMode()?Number(thCalibration.skillId):0;
-    const sweepIds=lockedTh>0&&thIds.includes(lockedTh)?[lockedTh,...thIds.filter(id=>id!==lockedTh)]:thIds;
+    // directly, so the highest-damage skill still shared turns with every
+    // other Tuyet Hoc. Prefer the locked skill; while calibration is still
+    // scanning (boss waves reset its proof before 2 hits), prefer the skill
+    // with the best observed mean damage on this target instead. Keep the
+    // other native-ready ids as fallback so cooldown never wastes the slot.
+    // Cooldown/range/target/RPC selection stays native.
+    let preferredTh=0;
+    if(tianQuanThMode()){
+      if(ST.mode==='STRICT'&&thCalibration.autoLocked&&Number(thCalibration.skillId)>0)preferredTh=Number(thCalibration.skillId);
+      else{const occ=Number(ST.targetOcc);if(occ>0){let bestScore=0;
+        for(const id of thIds){const m=stats(occ,id),score=m.hits>0?m.damage/m.hits:0;if(score>bestScore){bestScore=score;preferredTh=id;}}
+      }}
+    }
+    const sweepIds=preferredTh>0&&thIds.includes(preferredTh)?[preferredTh,...thIds.filter(id=>id!==preferredTh)]:thIds;
     pace.burstKey=null;
     // The native jump/sprint selector rows mark 8006 too; keep it eligible as
     // the configured combo jump while still excluding any other native gap skill.
@@ -2190,11 +2198,11 @@ __esmLocal175=tqActiveExtraIds;
     W.KVPV_PLAYER_ASK_OPEN=true;W.KVPV_PLAYER_ASK_AT=now;
     try{
       if(sweep){
-        const list=sweepIds,start=lockedTh>0?0:Number(pace.cursor||0)%list.length;
+        const list=sweepIds,start=preferredTh>0?0:Number(pace.cursor||0)%list.length;
         for(let i=0;i<list.length&&tries<ASK_TRIES;i++){
           const chosen=list[(start+i)%list.length];tries++;
           const got=Number(sweepPick(pick,selector,[[chosen,0,0]],[],1));
-          if(got===chosen){id=chosen;pace.cursor=lockedTh>0?0:(start+i+1)%list.length;break;}
+          if(got===chosen){id=chosen;pace.cursor=preferredTh>0?0:(start+i+1)%list.length;break;}
         }
         if(id<0){ST.askMisses++;return -1;}
         pace.basicStreak=0;
