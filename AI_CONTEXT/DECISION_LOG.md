@@ -109,6 +109,13 @@
 - **Lý do:** `initialize()` lặp có đường source arm timer/hook mới mà không dừng cũ; guard một dòng tại init là minimal, không đụng `build.cjs` stop-list.
 - **Trạng thái:** CONFIRMED đã áp dụng (build `51b9ebda73b0`); live patch vẫn giữ instance cũ theo thiết kế, guard chỉ có tác dụng khi installer chạy lại.
 
+## D-28 — Đồng bộ goal tháp giữa scope và standstill guard
+
+- **Quyết định:** `00-far-scope.goalFor(kind)` trả `FAR_STANDOFF_GOAL-5` (305) cho `LINH_LUNG`/`PHU_VAN`; `09-modes:205` gọi `goalFor?.(scope?.kind)` thay vì không đối số. Goal 310 giữ nguyên cho Thiên Quan/đường thường.
+- **Lý do:** TH300 đã đặt goal tháp 305 để có margin native range, nhưng `09-modes` vẫn kỳ vọng 310 nên standstill guard từ chối mọi waypoint 305; actor kẹt `d=351.27`, `validRange=false`, fastCasts đứng im.
+- **Alternative bị loại:** hạ `clientRangeLimit` hoặc đổi band 300..310 — đổi policy range; ép moveTo tới 310 — collision/native loop; focus emulation — không sửa được guard.
+- **Trạng thái:** CONFIRMED build `903dd302ce5d`, harness 45/45 với `TOWER-GOAL-STATIC`; watcher CDP 5p xác nhận `d→304`, `validRange=true`, fastCasts tăng, HP giảm thật. Rollback: trả `goalFor` về 310 mọi scope và `09-modes` về `goalFor()`.
+
 ## D-27 — Mở kẹt TH300 bằng cast band có chừng mực
 
 - **Quyết định:** `TQ_CAST_BAND 5→8`, positioning guard chỉ áp trong band, bỏ radial `native_move_in_flight` guard (giữ centre-tap). Không đổi goal 310 hay band 300..310.
@@ -121,7 +128,7 @@
 - **Quyết định:** Không thêm lease/timer. Thêm `if(r.m?.running?.()===true)` trước `forceClaim`/`moveTo` trong `recoverFarRing` (`:3785`) và `centreTapTick` (`:3907`, trừ `forceExit`), trả về `native_move_in_flight` để tick/watchdog thử lại.
 - **Lý do:** Trace `.kvpv-live/diagnostics/runtime-trace-20261130-0943.json` ghi 12/56 moveTo conflict; 4 lần do `08-centre-tap` với `mover.running()===true`, bác bỏ kết luận trước đó rằng `stop()` đủ. Guard tại chỗ là sửa nhỏ nhất; 8 conflict còn lại có lane `null`/`09-combat-engine` và args thập phân → native path.
 - **Alternative bị loại:** giữ movement lease 1800-2200ms với renew timer — thay đổi arbitration/speed boost; bỏ qua conflict — đã có bằng chứng runtime.
-- **Trạng thái:** CONFIRMED đã áp (build `d91538504d1a`); harness 44/44 PASS với `P1-6-RUNTIME-GUARD-STATIC`. Context flapping 9 lần/257s và ACK 6365 vẫn là phát hiện phụ, chưa patch.
+- **Trạng thái:** CONFIRMED đã áp (build `d91538504d1a`); harness 44/44 PASS với `P1-6-RUNTIME-GUARD-STATIC`. Context flapping 9 lần/257s và ACK 6365 vẫn là phát hiện phụ, chưa patch. Guard radial tại `:3785` sau đó đã bị revert ở D-27 vì chặn recovery; chỉ còn guard centre-tap.
 
 ## D-25 — BUG-11/12 giữ latent, bổ sung evidence nguồn
 

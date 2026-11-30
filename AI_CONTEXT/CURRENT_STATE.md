@@ -15,7 +15,7 @@
 | FULL SHA256 | xem `MANIFEST.json` sau rebuild P0-1 (hash cũ `703b97f9564...` chỉ còn lịch sử) | CONFIRMED |
 | Source diff | `git diff HEAD -- esm build.cjs live runtime-v1.js package.json src` trống | CONFIRMED |
 | Số module | 127 trong manifest; 125 initialized | CONFIRMED |
-| Harness forensic | `tests/forensic/kvpv-forensic-tests.mjs`, sau P1-6 runtime fix → 44/44 PASS (exit 0) | CONFIRMED |
+| Harness forensic | `tests/forensic/kvpv-forensic-tests.mjs`, sau tower-goal fix → 45/45 PASS (exit 0) | CONFIRMED |
 | Test suite dự án | Không có; `package.json` không có script `test` | CONFIRMED |
 | Tracked/untracked | Nhiều báo cáo forensic ở root vẫn **untracked** (xem mục 5) | CONFIRMED |
 
@@ -64,7 +64,7 @@ Chi tiết: `AI_CONTEXT/BUG_REGISTRY.md`; kế hoạch: `KVPV_REPAIR_MASTER_PLAN
 
 ## 4. Chưa kiểm chứng / UNKNOWN
 
-- Không có trace game-frame có sequence number → không khẳng định bug nào đã xảy ra trong session thật.
+- Đã có trace CDP có sequence number cho 2 actor (`cdp-trace-*.json`, `linh-lung-watch-auto.json`); vẫn không khẳng định các bug source-level khác đã xảy ra trong game.
 - Số timer/listener thực tế sau nhiều live patch chưa đo.
 - Không có bằng chứng native `bag()`/`getItemCountById()` thực sự ném trong game.
 - Không có bằng chứng lệnh native được gửi sau khi dispatcher mất ownership (mọi path claim→command đồng bộ).
@@ -90,7 +90,7 @@ Chi tiết: `AI_CONTEXT/BUG_REGISTRY.md`; kế hoạch: `KVPV_REPAIR_MASTER_PLAN
 - P0-3 vẫn ghi nhận rủi ro PvE tắt một nhịp trong `BUG-03`; không đảo ngược quyết định.
 - P1-6 movement early-release: **mở lại bằng runtime trace và đã fix** — 4moveTo `08-centre-tap` xảy ra khi `mover.running()===true`; guard mới tại `08:3785`/`:3907`. Trace artifact: `.kvpv-live/diagnostics/runtime-trace-20261130-0943.json`.
 - BUG-11 vẫn POSSIBLE nhưng đã có `ACK-SCOPE-STATIC` (owner riêng, done guard, 2 event code); BUG-12 INERT với `SCHEDULER-SYNC-STATIC`. Cả hai **không sửa** khi chưa có trace; sender không withdraw khác ngoài `81` chưa đổi.
-- User đã chuyển sang **chế độ thu thập runtime trace** (2026-11-30 09:24): Console-only, ring 256, có `stop()`; script nằm ở `HANDOFF.md` mục 15. Trạng thái: **READY, chưa có trace export**. Không tự phát lệnh gameplay.
+- User đã chuyển sang **chế độ thu thập runtime trace** (2026-11-30 09:24); cơ chế chính là CDP 9222 tự động qua `scripts/cdp-trace-collect.cjs`. Trace đã thu và dùng để fix P1-6, TH300 và Linh Lung; xem `HANDOFF.md` mục 15. Không tự phát lệnh gameplay.
 
 ---
 
@@ -131,4 +131,18 @@ Chỉ khi người dùng phê duyệt cụ thể từng ID. Khi đó:
 | Source diff | `02-scene`, `81`, `84`, `71`, `16`, `17`, `25` + harness + artifacts build (mỗi patch 1 commit) | CONFIRMED |
 | Đã fix thêm | BUG-05 (P2-8/P2-9), BUG-06 phần `81` (P2-11), BUG-10 (P2-12), BUG-09 (P3-13) | CONFIRMED source / UNKNOWN runtime |
 | Còn lại | BUG-11 POSSIBLE/BUG-12 INERT; 8 conflict lane null/09-combat-engine là native path; context flapping 9 lần/257s với `th` true | CONFIRMED |
-| Runtime trace mode | **TỰ ĐỘNG qua CDP 9222** — `scripts/cdp-trace-collect.cjs` thu cả 2 actor; trace 60s/acc có 0 conflict sau fix P1-6, acc `941` có 3 ACK trùng | CONFIRMED (turn hiện tại) |
+| Runtime trace mode | **TỰ ĐỘNG qua CDP 9222** — `scripts/cdp-trace-collect.cjs` thu cả 2 actor; trace 60s/acc có 0 conflict sau fix P1-6, acc `941` có 3 ACK trùng | CONFIRMED |
+
+---
+
+## 10. Trạng thái đóng 2026-11-30 13:55 GMT+7
+
+| Item | Giá trị hiện tại | Class |
+|---|---|---|
+| HEAD | `2ceb926` (`docs: Linh Lung fixed and verified on both actors`) | CONFIRMED |
+| Build ID | `903dd302ce5d` (`MANIFEST.json:buildId`) | CONFIRMED |
+| Harness | 45/45 PASS (`TOWER-GOAL-STATIC`) | CONFIRMED |
+| TH300 | Cast band `TQ_CAST_BAND=8`, positioning guard trong band, radial in-flight guard đã bỏ; CDP xác nhận boss mất HP thật | CONFIRMED |
+| Linh Lung / Phu Van | `goalFor(kind)` trả 305 cho tháp, `09-modes` dùng `goalFor(scope.kind)`; watcher 5p xác nhận `d→304`, `validRange=true`, fastCasts tăng, HP giảm | CONFIRMED |
+| P0–P3 | Đã đóng phần có thể sửa ở mức source; BUG-11 POSSIBLE/BUG-12 INERT giữ nguyên | CONFIRMED |
+| verify.lock | Lock stale trỏ PID `7388` (đã chết) bị xoá; không rebuild | CONFIRMED |

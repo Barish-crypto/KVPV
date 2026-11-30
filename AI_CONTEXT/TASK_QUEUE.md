@@ -31,7 +31,7 @@
 |---|---|---|---|---|
 | P1-4 | `esm/modules/31-map-task-radar.mjs:314-317` | DONE — gate `R.key` theo executor result; harness 32/32; build `bbc9190a85a0` | Xong; `T-05` legacy control, `T-13` PASS | — |
 | P1-5 | `esm/modules/11-auto-tianquan.mjs:18-19`, `17-linh-lung-th.mjs:36-37` | DONE — guard `old.stop()` trước IIFE; harness 34/34; build `51b9ebda73b0` | Xong; `LIFE-STATIC-6` + `T-14` PASS; profile `Chỉ TQ` không đổi | — |
-| P1-6 | `08-range-evidence.mjs:3785`, `:3907` | DONE — runtime trace 12/56 conflict mở lại task; guard `mover.running()` trước radial/centre waypoint; `P1-6-RUNTIME-GUARD-STATIC`; harness 44/44; build `d91538504d1a` | Xong; conflict lane null/09-combatEngine là native path, không patch | — |
+| P1-6 | `08-range-evidence.mjs:3911` | DONE — runtime trace 12/56 conflict mở lại task; guard `mover.running()` trước centre-tap (radial guard đã thử rồi revert vì chặn recovery); `P1-6-RUNTIME-GUARD-STATIC`; harness 45/45; build cuối `903dd302ce5d` | Xong; conflict lane null/09-combatEngine là native path, không patch | — |
 | P1-7 | `build.cjs:179-187` | KHÔNG thêm 4 module selectable vào stop-list | Giữ nguyên; chỉ review khi có yêu cầu đổi hành vi patch | Không làm mặc định |
 
 ---
@@ -88,4 +88,14 @@
 - Không file nào CONFLICTING; không quyết định kỹ thuật nào bị đảo ngược.
 - Protocol 5 bước trước nhiệm vụ đã được ghi vào `MASTER_CONTEXT.md` và `DEVELOPMENT_RULES.md`.
 - Hàng đợi P0-P3 giữ nguyên thứ tự; không task source nào được thêm/xoá.
-- Ghi chú trên là trạng thái tại 08:31; P0-1 và các task khác đã hoàn tất sau đó — xem `HANDOFF.md` mục 13/14 và `CHANGELOG.md`.
+- Ghi chú trên là trạng thái tại 08:31; P0-1 và các task khác đã hoàn tất sau đó — xem `HANDOFF.md` mục 13/14/15 và `CHANGELOG.md`.
+
+---
+
+## 9. Đóng bổ sung sau P3 — 2026-11-30 13:55 GMT+7
+
+| Việc | Trạng thái | Evidence |
+|---|---|---|
+| TH300 kẹt gần goal 310 | DONE — `TQ_CAST_BAND=8`, positioning guard chỉ trong band, bỏ radial in-flight guard; build `75450bebe143` | CDP: boss mất 41.27B/208.7B HP trong 5s; fastCasts tăng |
+| Linh Lung / Phu Van kẹt `validRange=false` | DONE — `goalFor(kind)=305` cho tháp, `09-modes` gọi `goalFor(scope.kind)`; build `903dd302ce5d` | `TOWER-GOAL-STATIC`; watcher 5p: `d 351.27→304`, `validRange=true`, fastCasts tăng, HP giảm |
+| Queue P0–P3 | ĐÓNG phần có thể sửa ở mức source; không patch BUG-11/12 khi chưa có evidence | `HANDOFF.md` mục 15.9–15.12; `CURRENT_STATE.md` mục 10 |

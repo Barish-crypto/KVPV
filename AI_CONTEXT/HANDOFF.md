@@ -20,8 +20,8 @@ Xây dựng bộ nhớ dự án bền vững trong `AI_CONTEXT/` để bất k�
 | 10 tài liệu `AI_CONTEXT/*.md` | HOÀN TẤT — commit `72acec8` |
 | Forensics consolidation | HOÀN TẤT trước phiên này (`KVPV_REPAIR_MASTER_PLAN.md`, commit `1d737ac`) |
 | Source changes | KHÔNG CÓ |
-| Build | KHÔNG chạy ở phiên này; build ID hiện tại `c83119a48f56` (`MANIFEST.json`) |
-| Harness forensic | 28/28 PASS (baseline, `node tests/forensic/kvpv-forensic-tests.mjs`) |
+| Build | KHÔNG chạy ở phiên này; build ID hiện tại `903dd302ce5d` (`MANIFEST.json`) |
+| Harness forensic | 45/45 PASS (`node tests/forensic/kvpv-forensic-tests.mjs`) |
 | Chờ phê duyệt | Tất cả task P0-P3 trong `TASK_QUEUE.md` |
 
 ---
@@ -41,7 +41,7 @@ Xây dựng bộ nhớ dự án bền vững trong `AI_CONTEXT/` để bất k�
 - Chưa có phê duyệt cho bất kỳ fix P0-P3.
 - Chưa áp dụng fix nào vào source.
 - Chưa rebuild sau phiên docs này (không cần).
-- Chưa đo runtime game: số timer, command-after-ownership-loss, native throw, move conflict, ACK mismatch — tất cả UNKNOWN.
+- Đã trace runtime có sequence number cho move conflict, context flapping, ACK 6365 và Linh Lung/TH300. Còn UNKNOWN: số timer thực tế, command-after-ownership-loss, native throw và ACK mismatch.
 - Các báo cáo forensic gốc vẫn untracked trong git (xem `CURRENT_STATE.md` mục 5).
 
 ---
@@ -418,13 +418,13 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
 - Fix 3 (`b9aadb3`): `TQ_CAST_BAND 5→8`, vẫn nằm trong band 300..310.
 - Verify build `75450bebe143`: acc `941` `reason=casting_native_skill`, `fastCasts 39→417→676`; acc `946` `reason=casting_native_skill`, `fastCasts 4→360→712`. HP boss giảm trong 5s: `941` mất `41.27B`, `946` mất `208.7B`. Đánh thật, không chỉ spam.
 
-### 15.10 Linh Lung tháp — cùng nhóm lỗi, chờ verify
+### 15.10 Linh Lung tháp — cùng nhóm lỗi (đã verify ở 15.12)
 
 - Watch CDP xác nhận: Linh Lung có target nhưng `validTarget=true`, `validRange=false`, `d≈315.57` rồi `351.27`, goal `310/305`, `fastCasts` đứng im, không tiến dù `ring_recovery_to_goal`.
 - Nguyên nhân: `clientRangeLimit=310` đúng bằng goal 310 → sai số/collision làm native `isValidRange()` từ chối; waypoint radial không thoát được.
 - Đã áp (chưa có cửa sổ target ổn định để verify dứt khoát): waypoint lệch góc ngay từ lần đầu cho `LINH_LUNG/PHU_VAN` (`1c10e04`, `3551ea6`), goal tháp `310→305` để có margin (`b09ccf3`). Build `eb7f9ae50cd1`, harness 44/44.
 - Tab Edge chạy nền có `document.hidden=true`; đã bật `Page.bringToFront` + `Emulation.setFocusEmulationEnabled` qua CDP cho cả 2 tab. Watcher sau focus chưa bắt được cửa sổ Linh Lung có target → trạng thái **PENDING VERIFY**, không báo đã xong.
-- Artifact: `.kvpv-live/diagnostics/linh-lung-watch{,2,3,4}.json`. Tiếp tục monitor tự động; khi có target Linh Lung, so sánh `d`, `validRange`, `fastCasts` trước/sau 5s.
+- Artifact: `.kvpv-live/diagnostics/linh-lung-watch{,2,3,4}.json`. Đã có kết quả verify cuối ở mục 15.12; không cần monitor tiếp.
 
 ### 15.11 Stale build sync — đã xử lý
 
