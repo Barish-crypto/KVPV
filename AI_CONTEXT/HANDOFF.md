@@ -270,10 +270,12 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
   const rows = []; const MAX = 256; let seq = 0;
   const actor = String(W.__KVPV_OWN_ACTOR_ID ?? W._Ba?._rJ?._O$?.ins?.actorId ?? '');
   const combat = W.KVPV?.core?.scene?.combat;
-  const mover = W._C?._Ba?.instance?.getRole?.(Number(actor))?._zet;
+  const role = W._C?._Ba?.instance?.getRole?.(Number(actor));
+  const moverKey = W._d?._Yct?._zet;
+  const mover = moverKey ? role?.getComponent?.(moverKey) : null;
   const notify = W._Sa?.notify;
   if (!combat || !mover || typeof mover.moveTo !== 'function')
-    throw Error('Chưa sẵn: actor=' + actor + ' combat=' + !!combat + ' mover=' + !!mover);
+    throw Error('Chưa sẵn: actor=' + actor + ' role=' + !!role + ' key=' + !!moverKey + ' mover=' + !!mover);
 
   const rec = (module, action, result, extra = {}) => {
     rows.push({ ts: Date.now(), seq: ++seq, module, action, result, ...extra });
