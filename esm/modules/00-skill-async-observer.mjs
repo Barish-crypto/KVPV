@@ -52,7 +52,7 @@ export function initialize(){
  // Expected-vs-observed skill emission. 1039 is published by the native client
  // when the cast animation/effect starts; matching the exact skill id proves the
  // client emitted the requested skill, not that the server accepted or hit.
-const verify={seq:0,ttlMs:1500,maxPending:64,pending:[],recent:[],confirmed:0,expired:0,mismatch:0,
+const verify={seq:0,ttlMs:1500,maxPending:64,pending:[],recent:[],confirmed:0,expired:0,mismatch:0,superseded:0,
   unexpected:0,ambiguous:0,byId:Object.create(null),lastAt:0,lastError:'',
   server:{confirmed:0,ambiguous:0,attributedAmbiguous:0,filtered:0,unexpected:0,dodges:0,byServerId:Object.create(null),recent:[]},
   hitWatch:{target:null,owner:{},attached:false}};
@@ -393,8 +393,19 @@ function resetChain(){chain.pending=null;chain.holdUntil=0;chain.fallbackUntil=0
   const token={seq:++verify.seq,id,at:Date.now(),targetKey:verifyKey(target)||null,scene:Number.isFinite(scene)?scene:null,
     meta:String(meta??'').slice(0,80),confirmed:false,canceled:false,serverHandled:false,
     chain:false,bound:false,serverConfirmed:false,serverAmbiguous:false};
-   verify.pending.push(token);
-   while(verify.pending.length>verify.maxPending){
+  // A basic cast repeats every ~160ms at the current ask gap while a server
+  // hit marker can arrive much later. Keeping every same-skill pending token
+  // alive makes one hit match 4-6 tokens. Supersede tokens older than the
+  // emission window: their 1039 proof has already been observed, and the
+  // damage marker can only be attributed to the newest cast of that same
+  // skill/target. No cast, cooldown or hit is changed.
+  for(const prev of verify.pending){
+    if(prev===token||prev.canceled||prev.confirmed||prev.id!==id||prev.targetKey!==token.targetKey||
+       token.at-prev.at<=100)continue;
+    prev.canceled=true;prev.superseded=true;verify.superseded++;
+  }
+  verify.pending.push(token);
+  while(verify.pending.length>verify.maxPending){
      const dropped=verify.pending.shift();
      if(!dropped.confirmed&&!dropped.canceled)verify.expired++;
    }
@@ -441,7 +452,7 @@ function trackCast(skillId,target,call,meta){
    const observed=verify.confirmed+verify.expired+verify.mismatch;
    return {enabled:true,ttlMs:verify.ttlMs,maxPending:verify.maxPending,
      pending:verify.pending.filter(token=>!token.confirmed&&!token.canceled).length,
-     confirmed:verify.confirmed,expired:verify.expired,mismatch:verify.mismatch,
+     confirmed:verify.confirmed,expired:verify.expired,mismatch:verify.mismatch,superseded:verify.superseded,
      unexpected:verify.unexpected,ambiguous:verify.ambiguous,lastAt:verify.lastAt,lastError:verify.lastError,
      emissionAccuracyPct:observed>0?Math.round(verify.confirmed/observed*10000)/100:null,
      byId:{...verify.byId},recent:verify.recent.slice(),
