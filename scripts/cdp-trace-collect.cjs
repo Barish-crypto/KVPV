@@ -102,7 +102,8 @@ const collector = `(() => {
   if (typeof nativeStop === 'function') Object.defineProperty(mover, 'stop', {
     configurable: true, writable: true, enumerable: !!ownStopDesc?.enumerable,
     value: function (...args) {
-      rec('move', 'stop', 'call', { running: typeof mover.running === 'function' ? mover.running() : null });
+      rec('move', 'stop', 'call', { running: typeof mover.running === 'function' ? mover.running() : null,
+        stack: String(new Error().stack || '').split('\\n').slice(2, 5).join(' | ').slice(0, 320) });
       return nativeStop.apply(this, args);
     }
   });
