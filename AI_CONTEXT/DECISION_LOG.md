@@ -116,6 +116,13 @@
 - **Alternative bị loại:** xoá module khỏi profile/schema — mất tính năng đang có; chỉ thêm `stop` mà thiếu `start` — desktop control restart sẽ không chạy lại được; tạo wrapper riêng — vi phạm minimal policy.
 - **Trạng thái:** CONFIRMED source build `a03a506de639`; harness 45/45. Live verify UNKNOWN. Không đụng `allowKNB:false` hay logic nhiệm vụ.
 
+## D-34 — Giữ calibration TH300 qua đổi wave bằng aggregate theo scene
+
+- **Quyết định:** Thêm `thCalibrationWave` trong `08-range-evidence.mjs`, map theo `scene()` có TTL 10 phút, chỉ dùng cho `tuyetHocCalibration()` và `preferredTh`. Lock không reset khi target/occ đổi trong cùng map; reset khi đổi map. Mọi ngưỡng (`minHitsPerSkill=2`, `maxUnconfirmedPerSkill=3`, `minCastConfirmations=2`) và proof per-occ giữ nguyên.
+- **Lý do:** live CDP cho thấy boss đổi wave mỗi vài giây, xoá stats/occ mới nên `complete=false`, `best=null` dù hàng trăm cast. Giữ aggregate là sửa đúng root cause mà không nới `verified` cho 1 hit hay đổi range proof.
+- **Alternative bị loại:** hạ `minCastConfirmations` xuống 1 — làm range proof yếu đi toàn module; copy stats/proofs sang occ mới — ghi đè semantics của `verified()`/`supportedDistance()`, ảnh hưởng STRICT và gate khác; chờ game ổn định — không kiểm soát được.
+- **Trạng thái:** CONFIRMED source builds `9d96c61d5e05`, `0110695d0fc8`; live xác nhận `attempts/unconfirmed` cộng dồn qua wave, nhưng `locked=true` chưa quan sát được vì game ra `outside_tianquan_native_combat`. Không đổi cooldown/range/target/RPC/profile.
+
 ## D-33 — Ưu tiên skill TH300 đã lock trong `fastCast()` sweep
 
 - **Quyết định:** Khi calibration đã lock (`ST.mode==='STRICT'`, `thCalibration.autoLocked`, `skillId>0`) và vẫn ở scope TH300, `mapSkillSweep()` đưa skill đó lên đầu danh sách quét và mỗi lượt thử bắt đầu từ nó. Các skill native-ready khác vẫn nằm sau làm fallback; `pace.cursor` được giữ ở 0 chỉ trong trạng thái lock.

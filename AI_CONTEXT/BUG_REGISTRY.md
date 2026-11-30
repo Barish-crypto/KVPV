@@ -153,9 +153,9 @@
 - **Mô tả:** `tuyetHocCalibration().complete` cần mỗi skill có `hits>=2` hoặc `unconfirmed>=3`, nhưng boss đổi target mỗi ~3s làm `listen()` xoá `ST.casts` và stats, trong khi TTL unconfirmed là 3500ms. Hệ quả `complete=false`, `best=null`, `autoLocked=false` dù có hàng trăm cast.
 - **Mức độ:** MEDIUM (toàn bộ cơ chế auto-lock D-31 vô hiệu trong thực tế; patch `7ca3cdf` vì thế không có tác dụng).
 - **Bằng chứng:** live CDP actor `10228867268946`, build `6020668d8fdb`: `fastCasts 331→554` trong 15.3s, `attempts 332→558`, nhưng `confirmed 1→2`, `rows` chỉ `1007:1 hit/100.5B` và `1002:1 hit/36.3B`, `unconfirmed` mỗi skill 0-1, `hp` reset 3 lần (`417B→122B→null→1.16T`). Source `08:1397-1418`, `:2305`, `:2295`, `:2851-2859`.
-- **Trạng thái:** GIẢM THIỂU bằng build `6c7ea99a0efa` — không đổi ngưỡng calibration (tránh nới `verified` chỉ với 1 hit), nhưng sweep giờ dùng observed-best ngay cả khi chưa lock. Root cause calibration vẫn còn nếu cần STRICT thật sự; cần quyết định riêng.
-- **Hướng xử lý nếu muốn lock thật:** hạ `maxUnconfirmedPerSkill` và/hoặc `minCastConfirmations` cho riêng TH300 far-ring, hoặc giữ proof qua đổi wave trong cùng scene; cả hai đều đổi semantics, chưa làm.
-- **Regression:** không đổi ngưỡng hay proof trong patch hiện tại; snapshot live trước/sau phải cho thấy phân bổ cast dịch về skill có damage cao nhất.
+- **Trạng thái:** FIXED in source builds `9d96c61d5e05` + `0110695d0fc8`; live xác nhận aggregate cộng dồn `attempts/unconfirmed` qua từng wave trên cùng map. Khẳng định lock runtime vẫn UNKNOWN vì game chuyển `outside_tianquan_native_combat` ngay sau khi nạp build cuối.
+- **Hướng xử lý:** thêm `thCalibrationWave` (map theo `scene()`, TTL 10 phút, tối đa 16 skill) chỉ dùng cho calibration; `onHit`/`expire`/sweep attempt cập nhật aggregate. `tuyetHocCalibration()` đọc aggregate, còn `verified()`/`supportedDistance()`/`stats()` per-occ giữ nguyên cho mọi gate khác. Lock không còn reset khi đổi occ trong cùng map; chỉ reset khi đổi map. `preferredTh` observed-best cũng đọc aggregate.
+- **Regression:** `node --check`, build + Android, hash MANIFEST khớp. Không đổi ngưỡng `minHitsPerSkill=2`, `maxUnconfirmedPerSkill=3`, `minCastConfirmations=2`. Cần đo lại khi game vào TQ ổn định: kỳ vọng `complete=true`, `best/locked` có ID.
 
 ---
 

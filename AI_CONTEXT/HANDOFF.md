@@ -493,3 +493,14 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
   `Start-Process 'C:/Program Files (x86)\Microsoft\Edge\Application\msedge.exe' -ArgumentList '--user-data-dir=C:/Users/admin/.kvpv-edge-link','--profile-directory="Profile 3"','--remote-debugging-port=9222','https://play.choingay.vn/1046?platform=pc&gg_id=3495fdcf53b37981&mode=google'`
 - Tab mới **không tự attach**: extension chỉ restore `desiredTabs` cũ. Cách tự động: trong service worker KVPV tương ứng (CDP `/json/list`, `type==='service_worker'`, id `oijpfibnbgjiegokmkncaeaoablehnbp`), dùng `chrome.tabs.query({})` để tìm tab có `gg_id=3495fdcf`, rồi gọi trực tiếp `attach(tabId)` — hàm `attach` là global của `background.js`. Đã chạy thành công: `LOADED 6c7ea99a0efa actor 10228867268941`.
 - Trạng thái cuối: cả 2 tab có `__KVPV_OWN_ACTOR_ID` `...946` và `...941`, cùng build `6c7ea99a0efa`, `KVPV.core.scene.combat` sẵn. Không đổi source/build.
+
+---
+
+## 21. BUG-17 — Calibration TH300 qua đổi wave, builds `9d96c61d5e05` / `0110695d0fc8`
+
+- Vấn đề: `tuyetHocCalibration()` đọc `stats(occ,id)`; mỗi boss wave đổi `occ` làm stats/proofs về 0, trong khi boss đổi mỗi vài giây. Kết quả live trước fix: hàng trăm cast nhưng `hits<=1/skill`, `unconfirmed 0-1`, `complete=false`, `best=null`, auto-lock vô hiệu.
+- Fix: `thCalibrationWave` (map theo `scene()`, TTL 10 phút, tối đa 16 id) cập nhật tại `expire()`, `onHit()` (cả nhánh ambiguous: chỉ damage/hits, không proof) và 2 điểm ghi sweep attempt. `tuyetHocCalibration()` đọc aggregate; `verified()`/`supportedDistance()`/`stats()` per-occ giữ nguyên cho mọi gate khác. Lock không reset khi đổi occ cùng map, chỉ reset khi đổi map. `preferredTh` observed-best cũng đọc aggregate.
+- Ngưỡng không đổi: `minHitsPerSkill=2`, `maxUnconfirmedPerSkill=3`, `minCastConfirmations=2`. Không đổi cooldown/range/target/RPC/profile; không thêm module/helper ngoài hàm trong cùng file.
+- Validate: `node --check`, `npm run build`, `node build-android.cjs`, MANIFEST hash khớp FULL/ESM. Live build `9d96…`: `attempts/unconfirmed` cộng dồn rõ ràng qua wave (acc `946`: `1005 0/2→0/3`, `1003 0/2`, `1008 0/1→0/3` …). Build `011…` đã nạp cả 2 acc nhưng cả hai chuyển `outside_tianquan_native_combat` nên chưa quan sát được `complete/locked`.
+- Bước tiếp theo: khi game vào lại TQ ổn định, snapshot `KVPV_TH300.status(false).tuyetHocCalibration`; kỳ vọng `complete=true`, `best`/`selectedSkillId` có ID và `locked=true`. Nếu vẫn không lock dù aggregate đủ ngưỡng, mới xét hạ ngưỡng riêng — chưa làm lúc này.
+- Rollback: revert `cee41a5` + `5b91daa`; trả `tuyetHocCalibration()` về `stats()/verified()/supportedDistance()`, bỏ lock persistence và đưa `preferredTh` về `stats(occ,id)`.

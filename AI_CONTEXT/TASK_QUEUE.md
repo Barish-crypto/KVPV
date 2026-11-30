@@ -156,3 +156,15 @@
 | Patch 2 | DONE — `preferredTh` = lock nếu có, ngược lại observed-best có `hits>=1`; build `6c7ea99a0efa` | `08:2126-2141/2202-2208`, `node --check`, build + Android, hash khớp |
 | Live cuối | CDP build `6c7ea99a0efa`: observed-best `1006` (62.68B/hit) được thử trước, HP boss `376.32B→48.35B`/7.5s; calibration vẫn `locked=false`, fallback do cooldown vẫn còn | `CURRENT_STATE.md` mục 15, `HANDOFF.md` mục 19 |
 | Còn lại | Không đổi ngưỡng calibration; nếu muốn STRICT thật sự cần quyết định riêng (BUG-17). Không có A/B cùng target nên không khẳng định DPS tăng tuyệt đối | — |
+
+---
+
+## 15. BUG-17 — Giữ calibration qua đổi wave (2026-11-30 16:55 GMT+7)
+
+| Việc | Trạng thái | Evidence |
+|---|---|---|
+| Aggregate | DONE — `thCalibrationWave` theo scene, TTL 10 phút, dùng riêng cho calibration/observed-best; build `9d96c61d5e05` | `08:2297-2313`, commit `cee41a5` |
+| Lock persistence | DONE — đổi occ trong cùng map không reset lock; chỉ reset khi đổi map | `08:2884-2892` |
+| Observed-best | DONE — vòng lặp `preferredTh` đọc `calibRow()`; build `0110695d0fc8` | `08:2150`, commit `5b91daa` |
+| Validate | `node --check`, build + Android, hash MANIFEST khớp; live xác nhận aggregate tăng dần qua wave; `locked=true` chưa thấy do game ra khỏi combat | `CURRENT_STATE.md` mục 16 |
+| Còn lại | Đo lại khi game vào TQ ổn định: kỳ vọng `complete=true`, `best/locked` có ID. Không hạ ngưỡng proof | — |

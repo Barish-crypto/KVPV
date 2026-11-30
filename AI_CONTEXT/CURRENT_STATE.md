@@ -207,3 +207,15 @@ Chỉ khi người dùng phê duyệt cụ thể từng ID. Khi đó:
 | Build | `6020668d8fdb` → `6c7ea99a0efa`; FULL `fe06e3cb…`, ESM `1e632ed3…`, rebuild Android; `node --check` OK, hash MANIFEST khớp bundle | CONFIRMED |
 | Runtime | CDP actor `10228867268946`: build `6020668d8fdb` boss đổi wave 3 lần/15s, `fastCasts 331→554`, `confirmed 1→2`, `locked=false` → BUG-17. Build `6c7ea99a0efa` đã nạp và đo: cùng 1 boss `376.3B→48.3B` trong 7.5s (~43.7B/s), skill `1006` có mean `62.7B` được ưu tiên nhưng native cooldown vẫn bắt fallback sang skill khác; calibration vẫn `locked=false` | CONFIRMED |
 | Quyết định mở rộng | `preferredTh` dùng observed-best (`hits>=1`) khi chưa lock; không hạ ngưỡng `verified`/proof | CONFIRMED source `08:2126-2141` |
+
+---
+
+## 16. BUG-17 — Calibration TH300 qua đổi wave — 2026-11-30 16:55 GMT+7
+
+| Item | Giá trị hiện tại | Class |
+|---|---|---|
+| Build | `9d96c61d5e05` (aggregate) → `0110695d0fc8` (observed-best dùng aggregate) | CONFIRMED |
+| Fix | `thCalibrationWave` map theo scene, TTL 10 phút; `onHit`/`expire`/sweep cập nhật; `tuyetHocCalibration()` đọc aggregate; lock giữ qua đổi occ cùng map | CONFIRMED source `08:1397-1403/2297-2313/2324/2846/2861-2864/2884-2892/3118/3175` |
+| Ngưỡng | `minHitsPerSkill=2`, `maxUnconfirmedPerSkill=3`, `minCastConfirmations=2` không đổi; `verified()` per-occ không đổi | CONFIRMED |
+| Live | Build `9d96…`: `attempts/unconfirmed` cộng dồn qua wave (VD acc `946`: `1005 0/2 → 0/3`, `1003 0/2` …). Build `011…` đã nạp cả 2 acc nhưng game chuyển `outside_tianquan_native_combat`, chưa thấy `complete/locked` | CONFIRMED / UNKNOWN |
+| Commit | `cee41a5`, `5b91daa`; rebuild FULL/ESM/MANIFEST/Edge/Android, hash khớp | CONFIRMED |
