@@ -228,6 +228,19 @@ test('REARM-STATIC', 'REAL-SOURCE', '84/71 scheduleTick re-arms when timer is nu
   }
 });
 
+test('P1-6-RUNTIME-GUARD-STATIC', 'REAL-SOURCE', '08 defers radial/centre waypoints while native move is running (P1-6 runtime)', () => {
+  const text = src('esm/modules/08-range-evidence.mjs');
+  const radialStart = text.indexOf('function recoverFarRing(');
+  const radial = text.slice(radialStart, text.indexOf('function centreBossKey', radialStart));
+  assert.match(radial, /if\(r\.m\?\.running\?\.\(\)===true\)\{ST\.lastReason='native_move_in_flight';return \{active:false,reason:'native_move_in_flight',actions\};\}/);
+  assert.ok(radial.indexOf('native_move_in_flight') < radial.indexOf('forceClaim?.(\'08-far-ring-recovery\''), 'radial guard runs before claim');
+
+  const tapStart = text.indexOf('function centreTapTick(');
+  const tap = text.slice(tapStart, text.indexOf('function stop(', tapStart));
+  assert.match(tap, /if\(r\.m\?\.running\?\.\(\)===true&&!forceExit\)\{ST\.lastReason='centre_tap_native_move_in_flight';return true;\}/);
+  assert.ok(tap.indexOf('centre_tap_native_move_in_flight') < tap.indexOf('forceClaim?.(\'08-centre-tap\''), 'tap guard runs before claim');
+});
+
 test('ACK-SCOPE-STATIC', 'REAL-SOURCE', 'sendAndWait uses owner-scoped listener and single-shot finish (BUG-11)', () => {
   const engine = src('esm/modules/04-engine.mjs');
   const start = engine.indexOf('async function sendAndWait(');

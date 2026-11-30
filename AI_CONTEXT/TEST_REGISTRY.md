@@ -15,7 +15,7 @@
 | Validation chuẩn | `npm run build` + source/bundle review | CONFIRMED |
 | Live/game automation | CẤM; **ngoại lệ đã được user bật**: runtime trace Console-only, bounded, có `stop()` (`HANDOFF.md` mục 15). Không auto phát lệnh gameplay. | CONFIRMED user rule 2026-11-30 |
 | Harness forensic | `tests/forensic/kvpv-forensic-tests.mjs` | CONFIRMED |
-| Baseline harness | `TOTAL=28 PASS=28 FAIL=0` (lịch sử); hiện `TOTAL=43 PASS=43 FAIL=0`, exit 0 sau BUG-11/12 evidence | CONFIRMED (chạy lại 2026-11-30) |
+| Baseline harness | `TOTAL=28 PASS=28 FAIL=0` (lịch sử); hiện `TOTAL=44 PASS=44 FAIL=0`, exit 0 sau P1-6 runtime fix | CONFIRMED (chạy lại 2026-11-30) |
 
 ---
 
@@ -54,7 +54,7 @@ Chi tiết từng case: `KVPV_REPRODUCTION_TEST_RESULTS.md` ở root.
 | P0-3 `43-context-brain.mjs` | `LIFE-STATIC-1` PASS (legacy), `T-06` PASS | DONE: assertion inverted, `T-12` PASS, harness 31/31 | `T-06` legacy control; brief PvE stop được ghi nhận trong BUG-03 |
 | P1-4 `31-map-radar.mjs` | `RC-04-STATIC` PASS (legacy), `T-05` PASS | DONE: assertion inverted, `T-13` PASS, harness 32/32 | `T-05` legacy control; key chỉ latch khi có executor |
 | P1-5 `11/17` init guard | `LIFE-STATIC-4/5`, `T-06` PASS | DONE: `LIFE-STATIC-6` + `T-14` PASS, harness 34/34 | `T-06` legacy control; không đổi stop-list |
-| P1-6 movement | `D-07` PASS (lane reclaim model) | DONE: `D-07` clarified + `MOVE-RUNNING-GUARD-STATIC`; harness 41/41 | Không patch production; REJECTED dạng moveTo conflict |
+| P1-6 movement | `D-07` PASS (lane reclaim model) | DONE: runtime trace 12 conflicts, `P1-6-RUNTIME-GUARD-STATIC`; harness 44/44 | Guard `08:3785/3907`; 8 conflicts native path |
 | P2-8 dispatcher prune | `D-02` PASS (stale model) | DONE: `D-02` inverted (fresh `firstSeen` + re-settle), `DISPATCH-PRUNE-STATIC` PASS, `D-01/D-03/D-05` control, harness 36/36 | Không đổi freeze surface/priority/settle/TTL |
 | P2-9 failed-claim cleanup | `D-05` PASS (candidate tồn tại) | DONE: `D-05` inverted, `DISPATCH-CLAIM-CLEANUP-STATIC` + `D-02/D-03/D-01` control, harness 37/37 | Settle-wait candidate vẫn được giữ |
 | P2-10 dead withdraw | `D-06` PASS | DONE: `DEAD-WITHDRAW-STATIC` PASS, harness 35/35, grep sender = 0 | `D-06` vẫn giữ làm legacy dispatcher control |

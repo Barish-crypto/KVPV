@@ -109,6 +109,13 @@
 - **Lý do:** `initialize()` lặp có đường source arm timer/hook mới mà không dừng cũ; guard một dòng tại init là minimal, không đụng `build.cjs` stop-list.
 - **Trạng thái:** CONFIRMED đã áp dụng (build `51b9ebda73b0`); live patch vẫn giữ instance cũ theo thiết kế, guard chỉ có tác dụng khi installer chạy lại.
 
+## D-26 — P1-6 mở lại từ runtime trace, fix bằng guard tại chỗ
+
+- **Quyết định:** Không thêm lease/timer. Thêm `if(r.m?.running?.()===true)` trước `forceClaim`/`moveTo` trong `recoverFarRing` (`:3785`) và `centreTapTick` (`:3907`, trừ `forceExit`), trả về `native_move_in_flight` để tick/watchdog thử lại.
+- **Lý do:** Trace `.kvpv-live/diagnostics/runtime-trace-20261130-0943.json` ghi 12/56 moveTo conflict; 4 lần do `08-centre-tap` với `mover.running()===true`, bác bỏ kết luận trước đó rằng `stop()` đủ. Guard tại chỗ là sửa nhỏ nhất; 8 conflict còn lại có lane `null`/`09-combat-engine` và args thập phân → native path.
+- **Alternative bị loại:** giữ movement lease 1800-2200ms với renew timer — thay đổi arbitration/speed boost; bỏ qua conflict — đã có bằng chứng runtime.
+- **Trạng thái:** CONFIRMED đã áp (build `d91538504d1a`); harness 44/44 PASS với `P1-6-RUNTIME-GUARD-STATIC`. Context flapping 9 lần/257s và ACK 6365 vẫn là phát hiện phụ, chưa patch.
+
 ## D-25 — BUG-11/12 giữ latent, bổ sung evidence nguồn
 
 - **Quyết định:** Không đổi `sendAndWait` và không await scheduler callback; thêm `ACK-SCOPE-STATIC` và `SCHEDULER-SYNC-STATIC` vào harness để khóa phạm vi rủi ro.

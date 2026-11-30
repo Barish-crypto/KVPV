@@ -25,13 +25,13 @@
 
 ---
 
-## 3. P1 — P1-4/5 DONE; P1-6 REJECTED (đã có guard); P1-7 giữ nguyên
+## 3. P1 — P1-4/5 DONE; P1-6 FIXED theo runtime trace; P1-7 giữ nguyên
 
 | ID | File / line | Việc cần làm | Điều kiện hoàn thành | Blocked by |
 |---|---|---|---|---|
 | P1-4 | `esm/modules/31-map-task-radar.mjs:314-317` | DONE — gate `R.key` theo executor result; harness 32/32; build `bbc9190a85a0` | Xong; `T-05` legacy control, `T-13` PASS | — |
 | P1-5 | `esm/modules/11-auto-tianquan.mjs:18-19`, `17-linh-lung-th.mjs:36-37` | DONE — guard `old.stop()` trước IIFE; harness 34/34; build `51b9ebda73b0` | Xong; `LIFE-STATIC-6` + `T-14` PASS; profile `Chỉ TQ` không đổi | — |
-| P1-6 | `esm/modules/08-range-evidence.mjs:3786/3812`, `:3910/3916`, `:3926/3936`; guard `84:128`, `23:895`, `09-modes:180-220` | REJECTED — lane reclaim có thật nhưng `mover.running()` + standstill chặn moveTo thứ hai; `D-07` làm rõ, `MOVE-RUNNING-GUARD-STATIC` PASS; harness 41/41 | Xong ở mức chứng minh nguồn; không patch production, không build | — |
+| P1-6 | `08-range-evidence.mjs:3785`, `:3907` | DONE — runtime trace 12/56 conflict mở lại task; guard `mover.running()` trước radial/centre waypoint; `P1-6-RUNTIME-GUARD-STATIC`; harness 44/44; build `d91538504d1a` | Xong; conflict lane null/09-combatEngine là native path, không patch | — |
 | P1-7 | `build.cjs:179-187` | KHÔNG thêm 4 module selectable vào stop-list | Giữ nguyên; chỉ review khi có yêu cầu đổi hành vi patch | Không làm mặc định |
 
 ---

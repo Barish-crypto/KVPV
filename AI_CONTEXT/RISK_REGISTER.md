@@ -15,7 +15,7 @@
 | RISK-03 | `ST.busy` kẹt vĩnh viễn do throw trước `try` | CONFIRMED structural / UNKNOWN runtime | HIGH | POSSIBLE | BUG-01 / P0-1 |
 | RISK-04 | Stale `KVPV_TH300_RUNNING` làm `71`/`84` tự yield | CONFIRMED source | HIGH | LIKELY | BUG-02 / P0-2 |
 | RISK-05 | Dispatcher candidate/stale `firstSeen` gây starvation và `combat_dispatch_wait` | CONFIRMED mechanism / LIKELY runtime | MEDIUM-HIGH | LIKELY | BUG-05/06; stale `firstSeen`, failed-claim candidate, `81` lease đã fix bởi P2-8/P2-9/P2-11 (`b6dcf04a47a7`); các sender khác vẫn còn |
-| RISK-06 | Movement lane nhả trước khi move native kết thúc | Lane reclaim CONFIRMED / moveTo conflict REJECTED | MEDIUM-HIGH | LOW | BUG-07 / P1-6: `mover.running()` + standstill guard; `MOVE-RUNNING-GUARD-STATIC` |
+| RISK-06 | Movement lane nhả trước khi move native kết thúc | CONFIRMED runtime / FIXED source | MEDIUM-HIGH | LOW | BUG-07/P1-6: guard `08:3785`/`:3907`; 8 conflicts còn lại là native path |
 | RISK-07 | Radar `R.key` latch sai → `already_entered` đến đổi map | CONFIRMED source | MEDIUM | LIKELY | BUG-04 / P1-4 |
 | RISK-08 | Focus hook array trùng sau init lặp | CONFIRMED source / UNKNOWN runtime | MEDIUM | POSSIBLE | BUG-09 FIXED bởi P3-13 (`e5ee67a17322`) — identity guard; closure mới vẫn identity mới |
 | RISK-09 | `scheduleTick()` mất re-arm | CONFIRMED source / UNKNOWN runtime | MEDIUM | POSSIBLE | BUG-10 FIXED bởi P2-12 (`d2c7d98b934e`) |

@@ -11,11 +11,11 @@
 | Item | Giá trị | Class |
 |---|---|---|
 | HEAD trước khi tạo AI_CONTEXT | `1d737ac` (`docs: add consolidated forensic repair master plan`) | CONFIRMED |
-| Build ID hiện tại | `e5ee67a17322` (`MANIFEST.json:buildId`, sau P3-13) | CONFIRMED |
+| Build ID hiện tại | `d91538504d1a` (`MANIFEST.json:buildId`, sau P1-6 runtime fix) | CONFIRMED |
 | FULL SHA256 | xem `MANIFEST.json` sau rebuild P0-1 (hash cũ `703b97f9564...` chỉ còn lịch sử) | CONFIRMED |
 | Source diff | `git diff HEAD -- esm build.cjs live runtime-v1.js package.json src` trống | CONFIRMED |
 | Số module | 127 trong manifest; 125 initialized | CONFIRMED |
-| Harness forensic | `tests/forensic/kvpv-forensic-tests.mjs`, sau BUG-11/12 evidence → 43/43 PASS (exit 0) | CONFIRMED |
+| Harness forensic | `tests/forensic/kvpv-forensic-tests.mjs`, sau P1-6 runtime fix → 44/44 PASS (exit 0) | CONFIRMED |
 | Test suite dự án | Không có; `package.json` không có script `test` | CONFIRMED |
 | Tracked/untracked | Nhiều báo cáo forensic ở root vẫn **untracked** (xem mục 5) | CONFIRMED |
 
@@ -53,7 +53,7 @@
 | BUG-04 | Radar latch `R.key` dù `no_verified_executor` | CONFIRMED | `31-map-radar:278/316/299-300` |
 | BUG-05 | Dispatcher candidate write-before-verdict + stale `firstSeen` | CONFIRMED mechanism | `02-scene.mjs:110-112/125-127/95-96`, harness D-02/D-05 |
 | BUG-06 | 14 sender không withdraw → starvation tới TTL | CONFIRMED code / LIKELY runtime | caller matrix; `02-scene.mjs:111` |
-| BUG-07 | Movement lane nhả trước khi native move kết thúc | Lane reclaim CONFIRMED / moveTo conflict REJECTED | `08:3786/3812/3910/3916/3926/3936/3825`, `84:128`, `23:895`, `09-modes:180-220`, harness `D-07` + `MOVE-RUNNING-GUARD-STATIC` |
+| BUG-07 | Movement lane nhả trước khi native move kết thúc | CONFIRMED runtime → FIXED source | `runtime-trace-20261130-0943.json`: 12/56 conflict, 4 `08-centre-tap`; guard `08:3785`/`:3907`; harness `P1-6-RUNTIME-GUARD-STATIC` |
 | BUG-08 | `interrupted`/`pending`/`busy` sống qua await/cancel | CONFIRMED mechanism | `31-four-async-scans:152-154/164/179/186/193/244-245` |
 | BUG-09 | Focus hook array push không dedupe | LIKELY | `16:49-50`, `17:59`, `25:134` |
 | BUG-10 | `scheduleTick()` có thể mất re-arm | LIKELY | `84:92`, `71:210` |
@@ -88,7 +88,7 @@ Chi tiết: `AI_CONTEXT/BUG_REGISTRY.md`; kế hoạch: `KVPV_REPAIR_MASTER_PLAN
 
 - User đã yêu cầu resume `TASK_QUEUE` và tự sửa/kiểm thử/cập nhật AI_CONTEXT; các ID P0-1..P3-13 đã áp dụng xong theo từng commit riêng (xem mục 2.1 và `CHANGELOG.md`).
 - P0-3 vẫn ghi nhận rủi ro PvE tắt một nhịp trong `BUG-03`; không đảo ngược quyết định.
-- P1-6 movement early-release: **REJECTED dạng moveTo conflict** — lane reclaim đúng nhưng `mover.running()`/standstill guard chặn moveTo thứ hai; không patch production, không mở game/live. Mở lại nếu trace sau này vượt guard.
+- P1-6 movement early-release: **mở lại bằng runtime trace và đã fix** — 4moveTo `08-centre-tap` xảy ra khi `mover.running()===true`; guard mới tại `08:3785`/`:3907`. Trace artifact: `.kvpv-live/diagnostics/runtime-trace-20261130-0943.json`.
 - BUG-11 vẫn POSSIBLE nhưng đã có `ACK-SCOPE-STATIC` (owner riêng, done guard, 2 event code); BUG-12 INERT với `SCHEDULER-SYNC-STATIC`. Cả hai **không sửa** khi chưa có trace; sender không withdraw khác ngoài `81` chưa đổi.
 - User đã chuyển sang **chế độ thu thập runtime trace** (2026-11-30 09:24): Console-only, ring 256, có `stop()`; script nằm ở `HANDOFF.md` mục 15. Trạng thái: **READY, chưa có trace export**. Không tự phát lệnh gameplay.
 
@@ -126,9 +126,9 @@ Chỉ khi người dùng phê duyệt cụ thể từng ID. Khi đó:
 | Item | Giá trị hiện tại | Class |
 |---|---|---|
 | User authorization | User yêu cầu resume `TASK_QUEUE`, tự sửa/kiểm thử/cập nhật AI_CONTEXT | CONFIRMED (turn hiện tại) |
-| Build ID | `e5ee67a17322` (sau P3-13) | CONFIRMED |
-| Harness | 43/43 PASS, exit 0 (dispatcher inversions, `P2-11-STATIC`, `REARM-STATIC`, `HOOK-DEDUPE-STATIC`, `MOVE-RUNNING-GUARD-STATIC`, `ACK-SCOPE-STATIC`, `SCHEDULER-SYNC-STATIC`) | CONFIRMED |
+| Build ID | `d91538504d1a` (sau P1-6 runtime fix) | CONFIRMED |
+| Harness | 44/44 PASS, exit 0 (thêm `P1-6-RUNTIME-GUARD-STATIC`) | CONFIRMED |
 | Source diff | `02-scene`, `81`, `84`, `71`, `16`, `17`, `25` + harness + artifacts build (mỗi patch 1 commit) | CONFIRMED |
 | Đã fix thêm | BUG-05 (P2-8/P2-9), BUG-06 phần `81` (P2-11), BUG-10 (P2-12), BUG-09 (P3-13) | CONFIRMED source / UNKNOWN runtime |
-| Còn lại | BUG-11 POSSIBLE/BUG-12 INERT (đã có evidence nguồn, không patch); sender không withdraw khác chưa đổi; P1-6 REJECTED | CONFIRMED |
+| Còn lại | BUG-11 POSSIBLE/BUG-12 INERT; 8 conflict lane null/09-combat-engine là native path; context flapping 9 lần/257s với `th` true | CONFIRMED |
 | Runtime trace mode | READY — Console snippet ở `HANDOFF.md` mục 15; chờ user dán snippet trong tab game và gửi `__KVPV_TRACE.export()` | CONFIRMED (turn hiện tại) |

@@ -101,7 +101,7 @@ Mọi bước nằm trong một JS turn; không await giữa claim và command. 
   -> 08:3797 moveTo
   -> finally 08:3811 withdraw movement
 ```
-Lane movement bị nhả trước native move 1800-2200ms (`08:3825`) → sender khác có thể claim lại (D-07), nhưng `84:128`/`23:895` chặn `moveTo` khi `mover.running()===true`, `71`/`09-combat` chỉ đổi speed, `08` gọi `stop()` trước waypoint của chính nó, và `09-modes:180-220` chặn inward waypoint ngoài ring recovery. **REJECTED** như xung đột moveTo; lane reclaim vẫn CONFIRMED.
+Lane movement bị nhả trước native move 1800-2200ms (`08:3826`) → sender khác có thể claim lại. Trace runtime `runtime-trace-20261130-0943.json` cho thấy 12/56 moveTo có `mover.running()===true` (4 `08-centre-tap`, 4 `09-combat-engine`, 4 lane null) → P1-6 được mở lại. Fix P1-6: `08:3785` guard radial, `08:3907` guard centre tap trước khi claim/move; build `d91538504d1a`. Các conflicts lane null/09-combat là native path, không phải extension moveTo.
 
 ### 4.3 Map change
 ```text

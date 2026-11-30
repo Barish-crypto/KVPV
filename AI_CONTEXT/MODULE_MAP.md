@@ -100,7 +100,7 @@ esm/data/skill-catalog.generated.mjs -> SKILL_CATALOG_API -> 08 / 09 / 00-skill-
 09-modes guardEntryMove :158 / moveTo wrapper :247
 ```
 
-**Xung đột:** lane reclaim sớm (BUG-07) CONFIRMED; moveTo thứ hai bị chặn bởi `84:128`/`23:895`/`09-modes:180-220` → P1-6 REJECTED dạng command conflict; speed boost sau mất lane vẫn POSSIBLE nhưng không phát lệnh move.
+**Xung đột:** lane reclaim sớm CONFIRMED; trace 12/56 moveTo conflict → guard `08:3785`/`:3907` đã áp; 8 conflict còn lại lane `null`/`09-combat-engine` là native path; speed boost sau mất lane vẫn POSSIBLE nhưng không phát lệnh move.
 
 ---
 
@@ -140,7 +140,7 @@ esm/data/skill-catalog.generated.mjs -> SKILL_CATALOG_API -> 08 / 09 / 00-skill-
 | P0-3 | `43-context-brain` → `09-modes`/stage | bootstrap re-init edge | `stopAutoPve` có thể gọi `tuVuotStop` |
 | P1-4 | `31-map-radar` → `31-four-scans` | dispatch/key latch | Radar read-only |
 | P1-5 | `11`, `17` → `00-far-scope`, `09-modes` | init/hook edge | Không đổi stop-list |
-| P1-6 | `08` → `84/71/09-combat` | movement lane | REJECTED: `mover.running()` + standstill guard; harness 41/41 |
+| P1-6 | `08:3785/3907` → own `moveTo` | movement lane | DONE: runtime guard trước waypoint; `d91538504d1a`, harness 44/44 |
 | P2-8 | `02-scene:110/125` → mọi claimant | arbitration | DONE: prune trước `previous`; `c2d471eac11e` |
 | P2-9 | `02-scene:112/127` → mọi claimant | arbitration | DONE: xoá candidate mới thua; `c00bc6266d16` |
 | P2-11 | `81:163/188/206` → `02-scene.withdraw` | dispatch lease | DONE: withdraw claim-fail + sau cast; `b6dcf04a47a7` |
