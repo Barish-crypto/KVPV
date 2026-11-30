@@ -150,7 +150,8 @@ __esmLocal16=mainBoss;
   const combat=component('_Het');
   hook('combat',combat,'combat',__captureESMFunction((__esmLocal22=(native=>__captureESMFunction((__esmLocal23=(function(skill,...args){
    if(!mainBoss())return native.call(this,skill,...args);
-   const selected=Number(W.KVPV_MAP_SKILL_SWEEP?.(component('_Eet'),S.sweep,native)??-1);
+   const sel=component('_Eet'),pick=typeof sel?._f7t==='function'?sel._f7t.bind(sel):native;
+   const selected=Number(W.KVPV_MAP_SKILL_SWEEP?.(sel,S.sweep,pick)??-1);
    if(selected>0&&W.KVPV_MAP_SKILL_SWEEP_COMMIT?.(S.sweep,selected)===true){
     S.skillCalls++;S.packageCasts++;return native.call(this,selected,...args);
    }
