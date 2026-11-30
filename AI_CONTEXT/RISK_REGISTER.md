@@ -19,7 +19,7 @@
 | RISK-07 | Radar `R.key` latch sai → `already_entered` đến đổi map | CONFIRMED source | MEDIUM | LIKELY | BUG-04 / P1-4 |
 | RISK-08 | Focus hook array trùng sau init lặp | CONFIRMED source / UNKNOWN runtime | MEDIUM | POSSIBLE | BUG-09 FIXED bởi P3-13 (`e5ee67a17322`) — identity guard; closure mới vẫn identity mới |
 | RISK-09 | `scheduleTick()` mất re-arm | CONFIRMED source / UNKNOWN runtime | MEDIUM | POSSIBLE | BUG-10 FIXED bởi P2-12 (`d2c7d98b934e`) |
-| RISK-10 | ACK không correlate / scheduler không await callback | POSSIBLE (latent) | MEDIUM | POSSIBLE | BUG-11/12; **không sửa** khi chưa có evidence |
+| RISK-10 | ACK không correlate / scheduler không await callback | BUG-11 POSSIBLE / BUG-12 INERT (source) | MEDIUM | LOW | `ACK-SCOPE-STATIC` + `SCHEDULER-SYNC-STATIC`; không sửa khi chưa có trace |
 | RISK-11 | Focus/PLAYER_ASK multi-writer bị hiểu nhầm là lỗi → sửa nhầm pacer có chủ đích | CONFIRMED multi-writer, intentional | MEDIUM | POSSIBLE | [SYSTEM_INVENTORY.md](./SYSTEM_INVENTORY.md) mục 3; D-11 |
 
 ---

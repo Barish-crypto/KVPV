@@ -70,6 +70,7 @@ Lane claimants (verified): `08-range-evidence.mjs:2631/2659/2690/2736` (80/playe
 - `84-basic310-universal.mjs`: priority `:75-88`, `TH300_RUNNING` read `:80`, claim player `:108`, movement `:125`, `scheduleTick` `:92` (P2-12: null timer arm riêng, pollMs no-op giữ nguyên).
 - `71-kiem-khieu-basic.mjs`: movement claim `:222`, player claim `:237`, TH300 yield `:231`, `PLAYER_ASK_AT` write `:246`, `scheduleTick` `:210` (P2-12 như `84`).
 - Native `selectSkill()` delegates `_f7t()` and mutates readiness; preview phải read-only (`AGENTS.md:100/106`). **CONFIRMED**.
+- `04-engine` ACK/scheduler: `sendAndWait :31469-31501` dùng owner riêng + `done` guard, chỉ event `5081`/`6365`; scheduler `every :6271`, callback sync (`ACK-SCOPE-STATIC`, `SCHEDULER-SYNC-STATIC`). BUG-11 POSSIBLE / BUG-12 INERT.
 
 ### 3.6 Radar / four scans
 - `31-map-task-radar.mjs`: init handoff + `old.stop()` `:50`, radar timer `:125-130`, stop `:119-122`, `runGeneric` `:265-280` (`no_verified_executor :278`), `dispatch` `:287-322`, `R.key=key` `:316`, same-key skip `:299-300`, router `:323-329`. Read-only, no RPC/spending. **CONFIRMED**.

@@ -228,6 +228,35 @@ test('REARM-STATIC', 'REAL-SOURCE', '84/71 scheduleTick re-arms when timer is nu
   }
 });
 
+test('ACK-SCOPE-STATIC', 'REAL-SOURCE', 'sendAndWait uses owner-scoped listener and single-shot finish (BUG-11)', () => {
+  const engine = src('esm/modules/04-engine.mjs');
+  const start = engine.indexOf('async function sendAndWait(');
+  assert.ok(start >= 0, 'sendAndWait located');
+  const body = engine.slice(start, start + 1800);
+  assert.match(body, /const owner=\{\}; let done=false,timer=null;/, 'unique listener owner and done guard');
+  assert.match(body, /if\(done\)return; done=true; cleanup\(\);/, 'single-shot resolution');
+  assert.match(body, /notify\.on\(event,owner,onEvent\)/, 'listener registered before send');
+  assert.match(body, /notify\.off\(event,owner,onEvent\)/, 'listener removed in cleanup');
+  assert.match(body, /try \{ send\(\); \} catch\(e\) \{ finish\(e\); \}/, 'send failure resolves the promise');
+  const events = [...new Set([...engine.matchAll(/sendAndWait\((\d+)/g)].map(m => m[1]))].sort();
+  assert.deepEqual(events, ['5081', '6365'], 'only two ACK event codes use this helper');
+  // Payload correlation is still absent: onEvent ignores its argument. Keep
+  // BUG-11 POSSIBLE until a native trace shows an unrelated ACK on these codes.
+});
+
+test('SCHEDULER-SYNC-STATIC', 'REAL-SOURCE', 'unified scheduler callbacks remain synchronous (BUG-12)', () => {
+  const engine = src('esm/modules/04-engine.mjs');
+  assert.match(engine, /try\{slot\.callback\(\.\.\.slot\.args\);\}/, 'callback runs inside sync try/catch');
+  for (const match of engine.matchAll(/\.every\(/g)) {
+    const window = engine.slice(match.index, match.index + 200);
+    assert.equal(/\basync\b/.test(window), false, `async callback near offset ${match.index}`);
+  }
+  for (const name of ['tick', 'poll', 'watch', 'inspect', 'scan', 'safeTick', 'loop', 'observe']) {
+    assert.equal(new RegExp('async function ' + name + '\\b').test(engine), false, `${name} is not async`);
+  }
+  // No awaitable callback is registered today; the non-awaited call is inert.
+});
+
 test('P2-11-STATIC', 'REAL-SOURCE', '81 PvP withdraws dispatch on claim-fail and after cast success (P2-11)', () => {
   const text = src('esm/modules/81-tranh-ba-tu-phuong-pvp.mjs');
   const tick = text.slice(text.indexOf('function tick(){'), text.indexOf('W[KEY]=Object.freeze'));

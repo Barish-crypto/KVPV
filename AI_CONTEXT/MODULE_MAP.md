@@ -146,6 +146,7 @@ esm/data/skill-catalog.generated.mjs -> SKILL_CATALOG_API -> 08 / 09 / 00-skill-
 | P2-11 | `81:163/188/206` → `02-scene.withdraw` | dispatch lease | DONE: withdraw claim-fail + sau cast; `b6dcf04a47a7` |
 | P2-12 | `84:92`, `71:210` → own `setInterval` | timer re-arm | DONE: tách guard null timer/pollMs; `d2c7d98b934e` |
 | P3-13 | `16:50`, `17:60`, `25:135` → `00-far-scope:347` | focus hook identity | DONE: dedupe trước push; `e5ee67a17322` |
+| BUG-11/12 | `04-engine:31469-31501`, `:6244/6271` → native `notify` / scheduler | ACK + callback contract | Evidence-only: `ACK-SCOPE-STATIC`, `SCHEDULER-SYNC-STATIC`; không đổi build |
 
 ---
 

@@ -67,6 +67,7 @@
 | Route movement `23/85/86` qua movement lane | Risk cao; chưa có trace |
 | Đổi `PLAYER_ASK_*`, target logic, `KVPV_MODE` | Không phải root cause; pacer/single-writer có chủ đích |
 | Chạy game/live/browser automation | Bị cấm ở phase này |
+| Patch BUG-11 ACK correlation / BUG-12 async scheduler | `ACK-SCOPE-STATIC` + `SCHEDULER-SYNC-STATIC` cho thấy rủi ro latent/inert; cần trace ACK lạ hoặc callback async thật trước khi đổi contract |
 
 ---
 

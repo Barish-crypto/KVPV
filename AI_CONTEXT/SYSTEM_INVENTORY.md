@@ -187,7 +187,7 @@
 | Owner | Mechanism | Cleanup | Class |
 |---|---|---|---|
 | `runtime-v1.js:56-114` | `KVPV_V1.timers` interval/timeout registry | clear by id; registry không reset trên live patch | CONFIRMED growth nếu orphan |
-| `04-engine.mjs:6071-6381` | unified scheduler `every()`, 1 native alarm, `waking`, max 12 callbacks/pump | `cancel():6305-6312`, actor change clear slots `:6192-6194` | CONFIRMED sound; async callback POSSIBLE |
+| `04-engine.mjs:6071-6381` | unified scheduler `every()`, 1 native alarm, `waking`, max 12 callbacks/pump | `cancel():6305-6312`, actor change clear slots `:6192-6194` | CONFIRMED sound; `SCHEDULER-SYNC-STATIC`: mọi callback đăng ký hiện đều sync |
 | `09-combat-engine.mjs:229-239` | adaptive `pollInterval()`, `void tick()` | clear-before-set, `stop():384-386` | CONFIRMED no overlap (0 await) |
 | `31-four-async-scans.mjs:244-254` | 4 interval 1200/1500/1700/1900ms + generation | stop generation++, clear timers; busy/pending không clear | CONFIRMED |
 | `31-map-task-radar.mjs:119-130` | 1s radar timer | stop clear; router không giữ timer | CONFIRMED |

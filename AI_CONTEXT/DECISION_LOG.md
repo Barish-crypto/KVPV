@@ -109,6 +109,13 @@
 - **Lý do:** `initialize()` lặp có đường source arm timer/hook mới mà không dừng cũ; guard một dòng tại init là minimal, không đụng `build.cjs` stop-list.
 - **Trạng thái:** CONFIRMED đã áp dụng (build `51b9ebda73b0`); live patch vẫn giữ instance cũ theo thiết kế, guard chỉ có tác dụng khi installer chạy lại.
 
+## D-25 — BUG-11/12 giữ latent, bổ sung evidence nguồn
+
+- **Quyết định:** Không đổi `sendAndWait` và không await scheduler callback; thêm `ACK-SCOPE-STATIC` và `SCHEDULER-SYNC-STATIC` vào harness để khóa phạm vi rủi ro.
+- **Lý do:** `sendAndWait` đã có owner riêng, `done` guard, cleanup, listener trước send và chỉ 2 event code (`5081`/`6365`); vẫn thiếu payload correlation nên giữ POSSIBLE. Scheduler hiện chỉ đăng ký callback sync, nên thiếu `await` đang INERT.
+- **Alternative bị loại:** thêm correlation layer/async scheduler rework — thay đổi native ACK/scheduler contract khi chưa có trace, vi phạm minimal policy.
+- **Trạng thái:** CONFIRMED source; harness 43/43 PASS, build không đổi `e5ee67a17322`. Mở lại khi có trace ACK lạ hoặc callback async thật.
+
 ## D-24 — P1-6 REJECTED: lane reclaim không phải moveTo conflict
 
 - **Quyết định:** Không giữ movement lane sau `moveTo` của `08`; không thêm timer/lease state. Ghi P1-6 là rủi ro đã được bù bởi guard hiện có.

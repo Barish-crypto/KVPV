@@ -69,7 +69,7 @@ tests/forensic/         Harness read-only, không phải test suite dự án
 | Subsystem | Owner chính | Global/API | Ghi chú |
 |---|---|---|---|
 | Policy & safety | `00-account-policy`, `00-spending-policy`, `00-manual-entry-policy`, `62-event-priority` | `KVPV_SPENDING_POLICY`, `KVPV_ENTRY_POLICY`, `KVPV_EVENT_PRIORITY` | `allowKNB=false`, `ENTRY_POLICY.manual` |
-| Runtime/start | `build.cjs`, `live/runtime-bundles.cjs`, `72-desktop-control.mjs` | `KVPV_V1`, `KVPV_DESKTOP_CONTROL`, `KVPV_INIT_ERRORS` | Bootstrap theo manifest; selectable install khi API thiếu (`72:280-288`) |
+| Runtime/start | `build.cjs`, `live/runtime-bundles.cjs`, `72-desktop-control.mjs` | `KVPV_V1`, `KVPV_DESKTOP_CONTROL`, `KVPV_INIT_ERRORS` | Bootstrap theo manifest; selectable install khi API thiếu (`72:280-288`); ACK/scheduler latent đã có evidence nguồn |
 | Scene/dispatcher | `02-scene.mjs` | `KVPV.core.scene.combat` | 3 lane, settle 250ms, TTL 1200ms, freeze surface (`02-scene.mjs:74-162`) |
 | Mode/map | `09-modes.mjs` | `KVPV_MODE` | `syncMap` reset map/scope/floor (`:413-525`) |
 | Far ring / TH300 | `08-range-evidence.mjs`, `00-far-scope`, `00-skill-pacing` | `KVPV_TH300`, `KVPV_FAR_SCOPE`, `KVPV_SKILL_PACING` | band 300..310, TQ 306 / LL-PV 307; P1-6 moveTo conflict REJECTED |

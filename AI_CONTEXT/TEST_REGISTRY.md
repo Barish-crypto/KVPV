@@ -15,7 +15,7 @@
 | Validation chuẩn | `npm run build` + source/bundle review | CONFIRMED |
 | Live/game automation | CẤM trong giai đoạn hiện tại | CONFIRMED user rule |
 | Harness forensic | `tests/forensic/kvpv-forensic-tests.mjs` | CONFIRMED |
-| Baseline harness | `TOTAL=28 PASS=28 FAIL=0` (lịch sử); hiện `TOTAL=41 PASS=41 FAIL=0`, exit 0 sau P1-6 evidence | CONFIRMED (chạy lại 2026-11-30) |
+| Baseline harness | `TOTAL=28 PASS=28 FAIL=0` (lịch sử); hiện `TOTAL=43 PASS=43 FAIL=0`, exit 0 sau BUG-11/12 evidence | CONFIRMED (chạy lại 2026-11-30) |
 
 ---
 
@@ -39,6 +39,7 @@ node tests/forensic/kvpv-forensic-tests.mjs
 - Dispatcher: D-01 starvation, D-02 stale `firstSeen`, D-03 multi forceClaim, D-04 context wipe, D-05 failed claim, D-06 dead withdraw, D-07 movement lane reclaim (với `MOVE-RUNNING-GUARD-STATIC`), D-08 frozen surface.
 - Race/latch: `RC-08-STATIC`, `RC-01-STATIC`, `RC-02-STATIC`, `RC-04-STATIC`, T-01..T-05.
 - Lifecycle: `LIFE-STATIC-1..5`, `SCAN-STATIC`, T-06..T-09.
+- Engine latent: `ACK-SCOPE-STATIC` (owner/done guard/hai event code), `SCHEDULER-SYNC-STATIC` (mọi callback `every()` hiện đồng bộ).
 
 Chi tiết từng case: `KVPV_REPRODUCTION_TEST_RESULTS.md` ở root.
 
@@ -60,6 +61,8 @@ Chi tiết từng case: `KVPV_REPRODUCTION_TEST_RESULTS.md` ở root.
 | P2-11 `81` cleanup | `D-01/D-05` control | DONE: `P2-11-STATIC` PASS, control PASS, harness 38/38 | Native cast path giữ nguyên; `PLAYER_ASK_AT` không nằm trong file này |
 | P2-12 re-arm | source review | DONE: `REARM-STATIC` PASS cho 84/71, harness 39/39 | `pollMs===ms` vẫn no-op khi timer sống |
 | P3-13 hook dedupe | `T-06` control | DONE: `HOOK-DEDUPE-STATIC` PASS, control PASS, harness 40/40 | Identity-only; closure mới sau re-init vẫn identity mới |
+| BUG-11 ACK | source review | DONE: `ACK-SCOPE-STATIC` PASS, harness 43/43 | Payload correlation vẫn thiếu; giữ POSSIBLE |
+| BUG-12 scheduler | source review | DONE: `SCHEDULER-SYNC-STATIC` PASS, harness 43/43 | Callback hiện sync; giữ INERT |
 
 ---
 

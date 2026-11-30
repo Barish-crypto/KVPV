@@ -100,17 +100,17 @@
 
 - **Mức độ:** MEDIUM (latent).
 - **Bằng chứng:** `04-engine.mjs:31469-31501`, `onEvent=()=>finish(null) :31487` bỏ payload; listener cài trước send `:31491/31497`.
-- **Trạng thái:** POSSIBLE; double-resolve/leak NOT REPRODUCED (`done` guard).
-- **Tái hiện:** chưa có; cần event code trùng.
-- **Hướng xử lý:** Không sửa khi chưa có evidence. Không thêm manager.
+- **Trạng thái:** POSSIBLE (latent) — `ACK-SCOPE-STATIC` xác nhận owner riêng, `done` guard, cleanup `off`, listener trước `send`, chỉ 2 event code (`5081`/`6365`); double-resolve/leak vẫn NOT REPRODUCED. Payload correlation vẫn thiếu.
+- **Tái hiện:** chưa có; cần trace native cho thấy ACK không liên quan cùng code 5081/6365 đến trong cửa sổ chờ.
+- **Hướng xử lý:** Không sửa khi chưa có evidence; không thêm manager. Nếu có trace, correlate theo payload ngay trong `sendAndWait`, không đổi API.
 
 ## BUG-12 — Unified scheduler không await callback
 
 - **Mức độ:** LOW (latent).
 - **Bằng chứng:** `04-engine.mjs:6244` `slot.callback(...)` không await; `waking` `:6079/6164/6206/6261`; batch 12 callback `:6231-6235`.
-- **Trạng thái:** POSSIBLE; hiện không có `.every()` callback async.
-- **Tái hiện:** chưa có.
-- **Hướng xử lý:** Không đổi; nếu thêm callback async thì sửa tại chỗ lúc đó.
+- **Trạng thái:** INERT hiện tại — `SCHEDULER-SYNC-STATIC` kiểm tra mọi `.every(` registration và các callback tên `tick/poll/watch/inspect/scan/safeTick/loop/observe` đều không `async`; `slot.callback()` nằm trong try/catch đồng bộ.
+- **Tái hiện:** chưa có; cần có callback async thật được đăng ký qua `every()`.
+- **Hướng xử lý:** Không đổi; nếu thêm callback async thì sửa tại chỗ lúc đó. Rollback không cần.
 
 ---
 
