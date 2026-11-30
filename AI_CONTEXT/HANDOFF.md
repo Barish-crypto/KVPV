@@ -2,7 +2,7 @@
 
 > Cập nhật lần đầu 2026-11-30 08:25 GMT+7; bổ sung checkpoint migration 08:31 (xem mục 12). Agent tiếp theo: đọc file này **ngay sau** `MASTER_CONTEXT.md`, `DEVELOPMENT_RULES.md`, `CURRENT_STATE.md`, rồi `TASK_QUEUE.md`, mới đọc tài liệu liên quan và source thực tế.
 >
-> Ghi chú phiên khởi tạo (08:25): chưa sửa source, mọi fix khi đó chờ phê duyệt. Trạng thái hiện tại xem mục 14; build cuối `d91538504d1a`, harness 44/44.
+> Ghi chú phiên khởi tạo (08:25): chưa sửa source, mọi fix khi đó chờ phê duyệt. Trạng thái hiện tại xem mục 14/15.8; build cuối `d91538504d1a`, harness 44/44.
 
 ---
 
@@ -401,5 +401,13 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
 - Cả 2 có cửa sổ `th:false` ~8-10s khi context `OUTSIDE`, `mode:BOSS_TH300_SCAN` — khác với trace cũ `th:true` kéo dài; không còn dấu hiệu P1-6 sau fix `d91538504d1a`.
 - `sched` vẫn `{}` ở cả 2 acc → BUG-12 vẫn INERT.
 - 3 bản ghi ACK `6365` cùng `ts/payload` ở acc `941` **không đủ để kết luận duplicate native ACK**: collector chỉ wrap callback đã đăng ký, nên đó có thể là fan-out tới 3 `sendAndWait` waiter cùng chờ một event. `done` guard vẫn ngăn double-resolve. Cần instrument notify emit/listener count để phân biệt.
+
+### 15.8 Monitor 180s và fix positioning loop
+
+- CDP 180s: acc `941` ghi **112/168 `moveTo` conflict**, toàn bộ về cùng waypoint `[11506,-1288]`, context `THIEN_QUAN:2993`, lane `09-combat-engine` hoặc `null`. Acc `946` có 5 context transition (2101→2997→7401→7201→2996→THIEN_QUAN), 0 moveTo conflict.
+- Collector bổ sung caller stack (commit `cec3fde`) xác định conflict tới từ `tick2` positioning của `08-range-evidence` (stack `setDistance/setInterleaved` và `start/syncTianQuanBoss`), không phải native chase.
+- Guard cũ tại `08:3589` chỉ chặn khi còn `ST.moveGoal` và waypoint cách <15; thực tế condition không khớp nên lặp `moveTo` ~1.3s. Đã đổi thành `running && Date.now()-ST.lastMove<4500` (commit `bfef122`, build `a6788a7af56c`, harness 44/44).
+- Verify 60s sau build `a6788a7af56c`: conflicts vẫn 79–79. Thêm stop-stack (commit `776269d`) cho thấy **228/231 stop calls là native `_r.update` trong blob game**, chỉ 3–4 từ `tick2`; native `stop()` tự phát `moveTo`. Vậy conflict positioning là native path, không phải extension.
+- Đã revert guard positioning về điều kiện cũ, rebuild `d91538504d1a` (commit `92b3de5`), harness 44/44. Giữ guard P1-6 gốc tại `08:3785`/`:3907`. Không chặn native moveTo vì sẽ phá game.
 
 

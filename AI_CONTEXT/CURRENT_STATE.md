@@ -11,7 +11,7 @@
 | Item | Giá trị | Class |
 |---|---|---|
 | HEAD trước khi tạo AI_CONTEXT | `1d737ac` (`docs: add consolidated forensic repair master plan`) | CONFIRMED |
-| Build ID hiện tại | `d91538504d1a` (`MANIFEST.json:buildId`, sau P1-6 runtime fix) | CONFIRMED |
+| Build ID hiện tại | `d91538504d1a` (`MANIFEST.json:buildId`, sau revert positioning guard) | CONFIRMED |
 | FULL SHA256 | xem `MANIFEST.json` sau rebuild P0-1 (hash cũ `703b97f9564...` chỉ còn lịch sử) | CONFIRMED |
 | Source diff | `git diff HEAD -- esm build.cjs live runtime-v1.js package.json src` trống | CONFIRMED |
 | Số module | 127 trong manifest; 125 initialized | CONFIRMED |

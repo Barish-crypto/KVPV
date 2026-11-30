@@ -68,7 +68,7 @@
 
 - **Mức độ:** MEDIUM-HIGH.
 - **Bằng chứng:** `08-range-evidence.mjs:3785` forceClaim → `:3797` moveTo → `:3811` withdraw; `:3909/3914/3915`; `:3925/3932/3935`; native `CENTRE_TAP_IN_MS=1800`, `OUT_MS=2200` `:3824`; other claimants `84:125`, `71:222`, `09-combat:261`.
-- **Trạng thái:** FIXED in source sau runtime trace (build `d91538504d1a`): 12/56 moveTo conflict, 4 thuộc `08-centre-tap`; guard mới tại `08:3785`/`:3907`.
+- **Trạng thái:** FIXED cho phần extension (build `d91538504d1a`): guard `08:3785`/`:3907`. Các conflict còn lại trong monitor 180s là native path: 228/231 `stop()` tới từ `_r.update` blob game, native `stop()` tự phát `moveTo`; guard positioning đã thử và revert (`92b3de5`).
 - **Tái hiện:** `.kvpv-live/diagnostics/runtime-trace-20261130-0943.json` (235 records/257s); `P1-6-RUNTIME-GUARD-STATIC` harness 44/44. `D-07` vẫn giữ làm lane-reclaim control.
 - **Hướng xử lý:** đã áp guard `r.m?.running?.()===true` trước claim/move trong radial và centre tap. Rollback: bỏ 2 guard; 8 conflicts lane `null`/`09-combat-engine` là native path, không thuộc extension moveTo.
 
