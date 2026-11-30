@@ -152,7 +152,7 @@ export function initialize(){
     farSupport:true,
     tuyetHoc:Object.freeze({priority:true,paceMs:1,visualSpeed:1,basicVisualSpeed:1,truTienBasicOnly:true}),
     jump:Object.freeze({towers:false,instantRetreatMs:1200}),
-    thPolicy:Object.freeze({towers:Object.freeze({minGapMs:800,basicStreak:3})}),
+    thPolicy:Object.freeze({towers:Object.freeze({minGapMs:500,basicStreak:2})}),
     cloakIllusion:Object.freeze({enabled:true}),
     nativeCooldown:Object.freeze({scale:1}),
     animation:Object.freeze({instant:true,governor:false}),
@@ -174,6 +174,12 @@ export function initialize(){
   // the player walks the 310 ring. Cast from the first scan there instead of
   // waiting for the normal 3s approach timeout.
   const FAR_CAST_APPROACH=Object.freeze({enabled:true,distance:240,castDistance:90,stopDistance:30,minGapMs:700,maxWaitMs:3000,nonBlockingFarRing:true});
+  // Only the three far-ring boss maps get the faster companion budget; all
+  // other maps keep the conservative 24/7 values. Clone-safe is never upgraded.
+  const FAR_FAST=Object.freeze({
+    tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:4}),
+    rate:Object.freeze({maxPerSec:22,minGapMs:0,petMaxPerSec:22,petMinGapMs:0,fuwaMaxPerSec:22,fuwaMinGapMs:0,rideMaxPerSec:22,rideMinGapMs:0,thanThuMaxPerSec:8,thanThuMinGapMs:15})
+  });
   const packageRuntime={cloneSafe:true,actorRole:'main',maThan:true,transform:true};
   // Trừ Tiên is a basic-only PvP map: forcing Tuyệt Học there makes the server
   // reject the cast with "tham số vô hiệu". The rest of the package still applies.
@@ -199,7 +205,9 @@ export function initialize(){
     const base=(packageRuntime.actorRole==='clone'&&packageRuntime.cloneSafe)
       ?{...SKILL_PACKAGE,...autoSkills,tempo:CLONE_SAFE.tempo,rate:CLONE_SAFE.rate}
       :{...SKILL_PACKAGE,...autoSkills};
-    if(farRingScope())return {...base,approach:FAR_CAST_APPROACH};
+    if(farRingScope())return {...base,approach:FAR_CAST_APPROACH,
+      tempo:packageRuntime.actorRole==='main'?FAR_FAST.tempo:base.tempo,
+      rate:packageRuntime.actorRole==='main'?FAR_FAST.rate:base.rate};
     return base;
   }
   // Separate from the cast budget: moving a companion is a native path request,
