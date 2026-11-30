@@ -11,10 +11,10 @@
 - **Mô tả:** `ST.busy=true` được gán trước khi đọc getter native; nếu getter ném, `finally` không chạy, mọi tick sau bị chặn.
 - **Mức độ:** HIGH (permanent stuck).
 - **Bằng chứng:** `esm/modules/04-engine.mjs:32986-33036` — busy `:32992`, `bag() :32994`, `getItemCountById?.(op.result) :32996`, `try{ :33012`, `catch :33032`, `finally{ST.pending=null;ST.busy=false;} :33034`; caller `tick()` `void execute(op) :33108`; `stop() :33200` không clear busy.
-- **Trạng thái:** CONFIRMED structural; native throw LIKELY; occurrence trong game UNKNOWN.
-- **Tái hiện:** harness `RC-08-STATIC` (source order) + `T-01` (mock getter throw → busy=true). Command: `node tests/forensic/kvpv-forensic-tests.mjs`.
-- **Hướng xử lý:** P0-1 — chuyển `try{` lên sau `ST.busy=true`; giữ thứ tự/catch/finally.
-- **Regression test:** `RC-08-STATIC` trước PASS → sau FAIL; `T-01` control.
+- **Trạng thái:** FIXED in source bởi P0-1 (build `958aa79a1368`); occurrence trong game vẫn UNKNOWN.
+- **Tái hiện:** legacy `T-01` vẫn mô phỏng lỗi cũ; `T-10` mô phỏng trạng thái đã sửa; `RC-08-STATIC` nay assert `try` trước `bag()`.
+- **Hướng xử lý:** đã áp — `try{` đặt ngay sau `ST.busy=true`; thứ tự lệnh/catch/finally giữ nguyên.
+- **Regression test:** harness 29/29 PASS; `T-01` control lỗi cũ, `T-10` PASS trạng thái mới. Rollback: revert 2 dòng `try{`.
 
 ## BUG-02 — Stale `KVPV_TH300_RUNNING` sau start thất bại
 

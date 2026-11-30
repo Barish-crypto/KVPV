@@ -6,6 +6,7 @@
 
 | Thời gian | Commit / build | File chính | Nội dung | Lý do | Validation | Rollback |
 |---|---|---|---|---|---|---|
+| 2026-11-30 | P0-1 / `958aa79a1368` | `04-engine.mjs:32992-33012`, `tests/forensic/kvpv-forensic-tests.mjs` | Chuyển `try{` lên sau `ST.busy=true`; inversion assertion `RC-08-STATIC`; thêm `T-10` | BUG-01: getter native ném trước try làm kẹt busy vĩnh viễn | harness 29/29 PASS, `node --check` OK, `npm run build` OK | revert 2 dòng `try{`; harness `RC-08-STATIC` về dạng cũ |
 | 2026-11-30 | `a023411` / `54416ae14aaa` | `01-identity.mjs`, `32-thac-an-cd0.mjs`, manifest/index/api | Xoá 2 module đã chứng minh dead; dọn reference | Strict minimal code policy; actor lock đã ở bootstrap, cooldown rollback không dùng | build, catalog/import review, không test | revert commit (khôi phục file + manifest + index + api) |
 | 2026-11-30 | `6d96e4a` / `810f87dc6fe4` | `72-desktop-control.mjs`, `build.cjs`, `12-basic-outside.mjs`, `08-range-evidence.mjs`, `README.md` | Dedupe validator, xoá state chết, alias local, metadata cleanup | Giảm complexity không đổi contract | build + source review | revert commit |
 | 2026-11-30 | `805f677` / `f62ff6ba1194` | 8 module ESM | Xoá residual dead bindings và double validation | Sửa lỗi do đợt cleanup trước | build + source review | revert commit |

@@ -161,19 +161,19 @@ test('D-08', 'REAL-SOURCE', 'frozen dispatcher surface has no token/revoke/gener
  * REAL-SOURCE: structural conditions cited by the older reports
  * ------------------------------------------------------------------ */
 
-test('RC-08-STATIC', 'REAL-SOURCE', '04-engine execute() sets ST.busy before try and uses void execute() at caller', () => {
+test('RC-08-STATIC', 'REAL-SOURCE', '04-engine execute() wraps native pre-reads in try/finally (inverted after P0-1)', () => {
   const text = src('esm/modules/04-engine.mjs');
   const start = text.indexOf('async function execute(op)');
   const end = text.indexOf('__esmLocal1926=execute', start);
   assert.ok(start > 0 && end > start, 'execute() body located');
   const body = text.slice(start, end);
   const busy = body.indexOf('ST.busy=true');
-  const bag = body.indexOf('const b=bag()');
-  const count = body.indexOf('getItemCountById?.(op.result)');
   const tryAt = body.indexOf('try{', busy);
+  const bag = body.indexOf('const b=bag()', tryAt);
+  const count = body.indexOf('getItemCountById?.(op.result)', tryAt);
   const fin = body.indexOf('finally{ST.pending=null;ST.busy=false;}');
-  assert.ok(busy >= 0 && bag > busy && count > bag && tryAt > count && fin > tryAt,
-    'busy=true -> bag() -> getItemCountById -> try -> finally ordering');
+  assert.ok(busy >= 0 && tryAt > busy && bag > tryAt && count > bag && fin > count,
+    'busy=true -> try -> bag() -> getItemCountById -> finally ordering');
   assert.match(text, /void execute\(op\);/);
 });
 
@@ -268,6 +268,27 @@ await testAsync('T-01', 'MODEL', 'exception before try/finally leaves ST.busy st
   await execute().catch(() => {}); // harness catch keeps the runner alive; production caller uses void execute(op)
   assert.equal(ST.busy, true, 'finally was skipped');
   assert.equal(ST.pending, null, 'pending was never created');
+});
+
+await testAsync('T-10', 'MODEL', 'try around native pre-read releases ST.busy after getter throw (P0-1)', async () => {
+  const ST = { busy: false, pending: null, halted: false };
+  const execute = async () => {
+    if (!valid() || ST.busy) return;
+    ST.busy = true;
+    try {
+      const b = bag();
+      if (b) b.getItemCountById?.();
+      ST.pending = { phase: 'waiting' };
+      await Promise.resolve();
+    } catch (_) { ST.halted = true; }
+    finally { ST.pending = null; ST.busy = false; }
+  };
+  function valid() { return true; }
+  function bag() { throw new Error('mock native getter throw'); }
+  await execute();
+  assert.equal(ST.halted, true, 'catch ran');
+  assert.equal(ST.busy, false, 'finally released busy');
+  assert.equal(ST.pending, null, 'finally cleared pending');
 });
 
 await testAsync('T-02', 'MODEL', 'stop during await then restart loses one scan because busy survives', async () => {

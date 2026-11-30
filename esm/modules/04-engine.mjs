@@ -32991,6 +32991,8 @@ __esmLocal1925=halt;
 
     ST.busy=true;
 
+    try{
+
     const b=bag();
 
     if(['stone','props','gearCraft'].includes(k)&&b)op.beforeResult=Number(b.getItemCountById?.(op.result))||0;
@@ -33008,8 +33010,6 @@ __esmLocal1925=halt;
        k==='soulForge'?'material '+op.material:k);
 
     history(k,'sent',detail);
-
-    try{
 
       const ack=await sendWithAck(op,CFG.ackMs);
 

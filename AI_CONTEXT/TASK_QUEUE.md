@@ -19,7 +19,7 @@
 
 | ID | File / line | Việc cần làm | Điều kiện hoàn thành | Blocked by |
 |---|---|---|---|---|
-| P0-1 | `esm/modules/04-engine.mjs:32992-33012` | Chuyển `try{` từ `:33012` lên sau `ST.busy=true :32992`; giữ thứ tự/catch/finally | `RC-08-STATIC` trước PASS → sau FAIL; `T-01` control PASS; build + commit | Phê duyệt người dùng |
+| P0-1 | `esm/modules/04-engine.mjs:32992-33012` | DONE — `try{` chuyển sau `ST.busy=true`; harness 29/29; build `958aa79a1368` | Xong; `T-01` legacy control, `T-10` fixed model | — |
 | P0-2 | `esm/modules/08-range-evidence.mjs:3703/3705` | Đổi chỗ validate `CFG.goal>600` và `KVPV_TH300_RUNNING=true` | `T-08` control PASS + assertion thứ tự; build + commit | Phê duyệt |
 | P0-3 | `esm/modules/43-context-brain.mjs:20-24` | Trước IIFE: `const old=globalThis.KVPV_CONTEXT_BRAIN; old?.stopAutoPve?.();` | `LIFE-STATIC-1` trước PASS → sau FAIL; `T-06` control; build + commit; xác nhận tắt PvE một nhịp | Phê duyệt + xác nhận hành vi PvE |
 
