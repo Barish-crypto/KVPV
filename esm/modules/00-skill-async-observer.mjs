@@ -54,7 +54,7 @@ export function initialize(){
  // client emitted the requested skill, not that the server accepted or hit.
 const verify={seq:0,ttlMs:1500,maxPending:64,pending:[],recent:[],confirmed:0,expired:0,mismatch:0,
   unexpected:0,ambiguous:0,byId:Object.create(null),lastAt:0,lastError:'',
-  server:{confirmed:0,ambiguous:0,filtered:0,unexpected:0,dodges:0,byServerId:Object.create(null),recent:[]},
+  server:{confirmed:0,ambiguous:0,attributedAmbiguous:0,filtered:0,unexpected:0,dodges:0,byServerId:Object.create(null),recent:[]},
   hitWatch:{target:null,owner:{},attached:false}};
 // Server damage broadcast Trts -> event 1012 is the only per-cast server signal:
 // publish(1012, source, marker, damage, flags, receiver), marker = skillId*10000.
@@ -446,6 +446,7 @@ function trackCast(skillId,target,call,meta){
      emissionAccuracyPct:observed>0?Math.round(verify.confirmed/observed*10000)/100:null,
      byId:{...verify.byId},recent:verify.recent.slice(),
     serverDamageConfirmed:verify.server.confirmed,serverAmbiguous:verify.server.ambiguous,
+    serverAttributedAmbiguous:verify.server.attributedAmbiguous,
     serverFilteredHits:verify.server.filtered,serverUnexpectedHits:verify.server.unexpected,
     serverDodges:verify.server.dodges,
     serverBySkillId:{...verify.server.byServerId},serverRecent:verify.server.recent.slice(),
@@ -492,9 +493,15 @@ function trackCast(skillId,target,call,meta){
   for(const token of matches)token.serverHandled=true;
   verify.server.recent.push({at:now,id,seq:matches[0]?.seq??null,targetId:receiverKey||String(receiver??''),damage:amount,matches:matches.length});
   if(verify.server.recent.length>32)verify.server.recent.shift();
+  // Several same-id pending casts can share one server hit marker. Dropping
+  // the hit threw away the only authoritative damage sample and left every
+  // pending token unverified. Attribute it to the oldest pending token (same
+  // skill + target), flag the others as ambiguous, and still feed the damage
+  // map. This changes telemetry/attribution only, never the cast or the hit.
   if(matches.length!==1){
     for(const token of matches)token.serverAmbiguous=true;
-    verify.server.ambiguous++;return;
+    verify.server.ambiguous++;verify.server.attributedAmbiguous++;
+    matches[0].attributedAmbiguous=true;
   }
   matches[0].serverConfirmed=true;matches[0].serverAt=now;
   verify.server.confirmed++;
