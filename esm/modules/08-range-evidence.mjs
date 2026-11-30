@@ -2134,7 +2134,7 @@ __esmLocal175=tqActiveExtraIds;
     if(tianQuanThMode()){
       if(ST.mode==='STRICT'&&thCalibration.autoLocked&&Number(thCalibration.skillId)>0)preferredTh=Number(thCalibration.skillId);
       else{const occ=Number(ST.targetOcc);if(occ>0){let bestScore=0;
-        for(const id of thIds){const m=stats(occ,id),score=m.hits>0?m.damage/m.hits:0;if(score>bestScore){bestScore=score;preferredTh=id;}}
+        for(const id of thIds){const m=calibRow(id),score=m&&m.hits>0?m.damage/m.hits:0;if(score>bestScore){bestScore=score;preferredTh=id;}}
       }}
     }
     const sweepIds=preferredTh>0&&thIds.includes(preferredTh)?[preferredTh,...thIds.filter(id=>id!==preferredTh)]:thIds;
