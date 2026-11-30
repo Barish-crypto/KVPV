@@ -100,7 +100,7 @@ Mọi bước nằm trong một JS turn; không await giữa claim và command. 
   -> 08:3797 moveTo
   -> finally 08:3811 withdraw movement
 ```
-Candidate bị nhả trước khi native move 1800-2200ms (`08:3824`) → sender khác có thể claim lại (harness D-07). **CONFIRMED source / LIKELY runtime**.
+Lane movement bị nhả trước native move 1800-2200ms (`08:3825`) → sender khác có thể claim lại (D-07), nhưng `84:128`/`23:895` chặn `moveTo` khi `mover.running()===true`, `71`/`09-combat` chỉ đổi speed, `08` gọi `stop()` trước waypoint của chính nó, và `09-modes:180-220` chặn inward waypoint ngoài ring recovery. **REJECTED** như xung đột moveTo; lane reclaim vẫn CONFIRMED.
 
 ### 4.3 Map change
 ```text

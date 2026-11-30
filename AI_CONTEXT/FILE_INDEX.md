@@ -82,6 +82,6 @@ Phân loại dùng: **COMPLETE / INCOMPLETE / OUTDATED / MISSING / CONFLICTING**
 
 ## 5. Trạng thái sau autonomous resume (P2-8)
 
-- Build ID `e5ee67a17322` (sau P3-13); harness 40/40 PASS; source changes hiện ở `esm/modules/02-scene.mjs`, `81-tranh-ba-tu-phuong-pvp.mjs`, `84-basic310-universal.mjs`, `71-kiem-khieu-basic.mjs`, `16-phu-van-th.mjs`, `17-linh-lung-th.mjs`, `25-rune-boss.mjs`, `tests/forensic/kvpv-forensic-tests.mjs`. Build resync 3 bundle phụ (`KVPV_FULL_THIEN_QUAN.js`, `KVPV_PB_BOSS_DAILY.js`, `KVPV_SCAN_LIVE_PATCH.js`).
+- Build ID `e5ee67a17322` (không đổi sau P1-6 evidence); harness 41/41 PASS. Source changes hiện ở `esm/modules/02-scene.mjs`, `81-tranh-ba-tu-phuong-pvp.mjs`, `84-basic310-universal.mjs`, `71-kiem-khieu-basic.mjs`, `16-phu-van-th.mjs`, `17-linh-lung-th.mjs`, `25-rune-boss.mjs`, `tests/forensic/kvpv-forensic-tests.mjs`. Build resync 3 bundle phụ (`KVPV_FULL_THIEN_QUAN.js`, `KVPV_PB_BOSS_DAILY.js`, `KVPV_SCAN_LIVE_PATCH.js`).
 - Các doc được đối chiếu/cập nhật trong turn này: `MASTER_CONTEXT`, `PROJECT_ARCHITECTURE`, `SYSTEM_INVENTORY`, `DEVELOPMENT_RULES`, `CURRENT_STATE`, `TASK_QUEUE`, `DECISION_LOG`, `BUG_REGISTRY`, `CHANGELOG`, `HANDOFF`, `FILE_INDEX`, `TEST_REGISTRY`, `MODULE_MAP`, `RISK_REGISTER`.
 - Các file archive `.md` untracked trong `AI_CONTEXT/` vẫn là historical; không tự stage/commit/sửa khi chưa yêu cầu.

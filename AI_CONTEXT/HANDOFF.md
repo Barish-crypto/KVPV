@@ -2,7 +2,7 @@
 
 > Cập nhật lần đầu 2026-11-30 08:25 GMT+7; bổ sung checkpoint migration 08:31 (xem mục 12). Agent tiếp theo: đọc file này **ngay sau** `MASTER_CONTEXT.md`, `DEVELOPMENT_RULES.md`, `CURRENT_STATE.md`, rồi `TASK_QUEUE.md`, mới đọc tài liệu liên quan và source thực tế.
 >
-> Ghi chú phiên khởi tạo (08:25): chưa sửa source, mọi fix khi đó chờ phê duyệt. Trạng thái hiện tại xem mục 14; build cuối `e5ee67a17322`, harness 40/40.
+> Ghi chú phiên khởi tạo (08:25): chưa sửa source, mọi fix khi đó chờ phê duyệt. Trạng thái hiện tại xem mục 14; build cuối `e5ee67a17322`, harness 41/41.
 
 ---
 
@@ -233,16 +233,17 @@ User yêu cầu đọc HANDOFF, tiếp tục TASK_QUEUE, tự phân tích/sửa/
 | P2-9 BUG-05 (failed-claim candidate) | `c33527f` / `c00bc6266d16` | `02-scene.mjs:112/127`: capture `won`, xoá candidate mới thua, giữ settle-wait | `D-05` inverted, `DISPATCH-CLAIM-CLEANUP-STATIC`; harness 37/37; `node --check`; `npm run build` |
 | P2-11 BUG-06 (`81` lease) | `cb7e08a` / `b6dcf04a47a7` | `81-tranh-ba-tu-phuong-pvp.mjs:164/188/212`: withdraw claim-fail + transform cast + normal cast | `P2-11-STATIC`, `D-01/D-05` control; harness 38/38; `node --check`; `npm run build` |
 | P2-12 BUG-10 (re-arm) | `48a0731` / `d2c7d98b934e` | `84-basic310-universal.mjs:92`, `71-kiem-khieu-basic.mjs:210`: tách guard null timer / pollMs | `REARM-STATIC`; harness 39/39; `node --check` 2 file; `npm run build` |
-| P3-13 BUG-09 (hook dedupe) | commit trong turn này / `e5ee67a17322` | `16:50`, `17:60`, `25:133-135`: identity guard trước `hooks.push` | `HOOK-DEDUPE-STATIC`, `T-06` control; harness 40/40; `node --check` 3 file; `npm run build` |
+| P3-13 BUG-09 (hook dedupe) | `4336f2a` / `e5ee67a17322` | `16:50`, `17:60`, `25:133-135`: identity guard trước `hooks.push` | `HOOK-DEDUPE-STATIC`, `T-06` control; harness 40/40; `node --check` 3 file; `npm run build` |
+| P1-6 BUG-07 (movement lane) | harness-only commit trong turn này / build không đổi `e5ee67a17322` | Không sửa production; `D-07` clarified + `MOVE-RUNNING-GUARD-STATIC` | `84:128`/`23:895` `mover.running()`, `71`/`09-combat` speed-only, `08` stop-before-move, `09-modes` standstill; harness 41/41 |
 
 ### Chưa làm / vẫn chặn
 
-- P1-6: **BLOCKED** — cần trace move-complete/arrival; không mở game/live.
-- P0-P3 theo `TASK_QUEUE.md` đã xử lý hết phần có thể sửa ở mức source; mỗi ID 1 patch riêng.
+- P1-6: **REJECTED** dạng moveTo conflict — lane reclaim có thật nhưng `mover.running()` + standstill guard chặn lệnh moveTo thứ hai; mở lại nếu trace game chứng minh guard bị vượt. Không mở game/live.
+- P0-P3 theo `TASK_QUEUE.md` đã xử lý hết phần có thể sửa ở mức source hoặc ghi REJECTED có bằng chứng; mỗi ID 1 commit riêng.
 - Runtime occurrence của mọi fix vẫn UNKNOWN; harness chỉ chứng minh cơ chế/source.
 
 ### Nếu bị ngắt giữa chừng
 
-Checkpoint = P2-8 + P2-9 + P2-11 + P2-12 + P3-13 đã patch/harness/build/docs/commit (build cuối `e5ee67a17322`, harness 40/40). Dừng ở đây: P1-6 cần trace move-complete/arrival; BUG-11/12 latent; không mở game/live. Mọi fix tiếp theo vẫn reproduce → baseline → minimal patch → harness → build → docs → 1 commit, không push.
+Checkpoint = P2-8 + P2-9 + P2-11 + P2-12 + P3-13 đã patch/harness/build/docs/commit, cộng P1-6 evidence-only (build cuối `e5ee67a17322`, harness 41/41). Dừng ở đây: BUG-11/12 latent; không mở game/live. Mọi fix tiếp theo vẫn reproduce → baseline → minimal patch → harness → build → docs → 1 commit, không push.
 
 

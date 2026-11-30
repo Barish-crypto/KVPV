@@ -109,6 +109,13 @@
 - **Lý do:** `initialize()` lặp có đường source arm timer/hook mới mà không dừng cũ; guard một dòng tại init là minimal, không đụng `build.cjs` stop-list.
 - **Trạng thái:** CONFIRMED đã áp dụng (build `51b9ebda73b0`); live patch vẫn giữ instance cũ theo thiết kế, guard chỉ có tác dụng khi installer chạy lại.
 
+## D-24 — P1-6 REJECTED: lane reclaim không phải moveTo conflict
+
+- **Quyết định:** Không giữ movement lane sau `moveTo` của `08`; không thêm timer/lease state. Ghi P1-6 là rủi ro đã được bù bởi guard hiện có.
+- **Lý do:** `D-07` chỉ chứng minh `84` có thể thắng lane lúc 500ms; nhưng `84:128` và `23:895` kiểm tra `mover.running?.()!==true`, `71`/`09-combat` chỉ đổi speed, `08:3798/3915/3933` gọi `r.m.stop?.()` trước moveTo, và `09-modes:180-220` chặn inward waypoint khi standstill. Không có bằng chứng guard bị vượt qua.
+- **Alternative bị loại:** thêm lease 1800-2200ms + renew timer — thay đổi arbitration/speed boost mà không có runtime trace, vi phạm minimal policy.
+- **Trạng thái:** CONFIRMED source; harness `D-07` clarified + `MOVE-RUNNING-GUARD-STATIC`, 41/41 PASS. Không rebuild (không đổi production source). Nếu trace game sau này cho thấy moveTo vẫn chồng, mở lại task với evidence.
+
 ## D-23 — P3-13 dedupe focus hook theo identity
 
 - **Quyết định:** Trước khi push vào `W.__KVPV_TQ_FOCUS_ON_HOOKS`, `16`/`17`/`25` kiểm tra `hooks.indexOf(hook)<0`; `25` gán arrow vào `focusHook` để có identity ổn định trong cùng closure.

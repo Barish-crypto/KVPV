@@ -72,7 +72,7 @@ tests/forensic/         Harness read-only, không phải test suite dự án
 | Runtime/start | `build.cjs`, `live/runtime-bundles.cjs`, `72-desktop-control.mjs` | `KVPV_V1`, `KVPV_DESKTOP_CONTROL`, `KVPV_INIT_ERRORS` | Bootstrap theo manifest; selectable install khi API thiếu (`72:280-288`) |
 | Scene/dispatcher | `02-scene.mjs` | `KVPV.core.scene.combat` | 3 lane, settle 250ms, TTL 1200ms, freeze surface (`02-scene.mjs:74-162`) |
 | Mode/map | `09-modes.mjs` | `KVPV_MODE` | `syncMap` reset map/scope/floor (`:413-525`) |
-| Far ring / TH300 | `08-range-evidence.mjs`, `00-far-scope`, `00-skill-pacing` | `KVPV_TH300`, `KVPV_FAR_SCOPE`, `KVPV_SKILL_PACING` | band 300..310, TQ 306 / LL-PV 307 |
+| Far ring / TH300 | `08-range-evidence.mjs`, `00-far-scope`, `00-skill-pacing` | `KVPV_TH300`, `KVPV_FAR_SCOPE`, `KVPV_SKILL_PACING` | band 300..310, TQ 306 / LL-PV 307; P1-6 moveTo conflict REJECTED |
 | Combat | `09-combat-engine.mjs`, `50-companion-combat.mjs`, `84-basic310-universal.mjs`, PVP modules | `KVPV_COMBAT_ENGINE`, `KVPV_COMPANION_COMBAT`, `KVPV_BASIC310_UNIVERSAL` | Một package skill, một sender player nối tiếp |
 | Red dot | `01-red-dot-module.mjs`, `44-red-navigator.mjs` | `KVPV_RED_DOT` | Handler phải nằm ở `01-red-dot-module` (`AGENTS.md:70-92`) |
 | Events | `05-event-manager.mjs` | `KVPV_EVENTS13/24/25` | Hooks cố ý giữ đến unload (`05:1265`) |

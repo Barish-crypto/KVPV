@@ -101,7 +101,7 @@
 | `04-engine` | ~80 API (`KVPV_V8`, `KVPV_V9`, `KVPV_HITRUN1`, `KVPV_UPGRADES`, `KVPV_HEALTH34`, ...). Xem `esm/manifest.json` entry `04-engine.js` |
 | `07-tuyet-hoc` | — |
 | `07-th300-hitrun-compat` | `KVPV_HITRUN1`, `KVPV_HITRUN_AUTO` |
-| `08-range-evidence` | `KVPV_TH300`, `KVPV_TQ_BASIC_PROFILE`, `KVPV_TQ_SINGLE_STRONGEST_TH` |
+| `08-range-evidence` | `KVPV_TH300`, `KVPV_TQ_BASIC_PROFILE`, `KVPV_TQ_SINGLE_STRONGEST_TH`; P1-6 lane reclaim được bù bởi `mover.running()`/standstill guard |
 | `09-modes` | `KVPV_MODE` |
 | `09-combat-engine` | `KVPV_COMBAT_ENGINE` |
 | `09-range-keeper310` | `KVPV_RANGE_KEEP310` |

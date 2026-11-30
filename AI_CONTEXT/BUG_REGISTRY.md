@@ -68,9 +68,9 @@
 
 - **Mức độ:** MEDIUM-HIGH.
 - **Bằng chứng:** `08-range-evidence.mjs:3785` forceClaim → `:3797` moveTo → `:3811` withdraw; `:3909/3914/3915`; `:3925/3932/3935`; native `CENTRE_TAP_IN_MS=1800`, `OUT_MS=2200` `:3824`; other claimants `84:125`, `71:222`, `09-combat:261`.
-- **Trạng thái:** CONFIRMED source; runtime conflict LIKELY.
-- **Tái hiện:** harness `D-07` (clock 0 → 250 settle → 500 reclaim trong lúc move mock còn chạy).
-- **Hướng xử lý:** P1-6 — **BLOCKED**, cần trace arrival/move-complete trước khi chọn patch.
+- **Trạng thái:** REJECTED as conflicting-moveTo risk — lane reclaim CONFIRMED, nhưng mọi moveTo thứ hai bị chặn bởi `mover.running()`/`09-modes` standstill; `MOVE-RUNNING-GUARD-STATIC` 41/41 PASS. Không patch production.
+- **Tái hiện:** harness `D-07` chỉ chứng minh lane reclaim (0 → 250 settle → 500 reclaim); `MOVE-RUNNING-GUARD-STATIC` chứng minh `84:128`/`23:895` từ chối moveTo khi `mover.running()===true`, `71`/`09-combat` không gọi moveTo, `08` stop-before-move, `09-modes` standstill chặn inward waypoint.
+- **Hướng xử lý:** KHÔNG patch production; ghi REJECTED dạng "second moveTo" cho đến khi có trace cho thấy guard bị vượt qua. Rollback không cần.
 
 ## BUG-08 — `interrupted`/`pending`/`busy` sống qua await/cancel
 

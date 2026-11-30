@@ -15,7 +15,7 @@
 | Validation chuẩn | `npm run build` + source/bundle review | CONFIRMED |
 | Live/game automation | CẤM trong giai đoạn hiện tại | CONFIRMED user rule |
 | Harness forensic | `tests/forensic/kvpv-forensic-tests.mjs` | CONFIRMED |
-| Baseline harness | `TOTAL=28 PASS=28 FAIL=0` (lịch sử); hiện `TOTAL=40 PASS=40 FAIL=0`, exit 0 sau P3-13 | CONFIRMED (chạy lại 2026-11-30) |
+| Baseline harness | `TOTAL=28 PASS=28 FAIL=0` (lịch sử); hiện `TOTAL=41 PASS=41 FAIL=0`, exit 0 sau P1-6 evidence | CONFIRMED (chạy lại 2026-11-30) |
 
 ---
 
@@ -36,7 +36,7 @@ node tests/forensic/kvpv-forensic-tests.mjs
 | `MODEL` | Miniature có nhãn, mô phỏng đường source có số dòng | T-01..T-09 |
 
 **Nhóm case:**
-- Dispatcher: D-01 starvation, D-02 stale `firstSeen`, D-03 multi forceClaim, D-04 context wipe, D-05 failed claim, D-06 dead withdraw, D-07 movement early release, D-08 frozen surface.
+- Dispatcher: D-01 starvation, D-02 stale `firstSeen`, D-03 multi forceClaim, D-04 context wipe, D-05 failed claim, D-06 dead withdraw, D-07 movement lane reclaim (với `MOVE-RUNNING-GUARD-STATIC`), D-08 frozen surface.
 - Race/latch: `RC-08-STATIC`, `RC-01-STATIC`, `RC-02-STATIC`, `RC-04-STATIC`, T-01..T-05.
 - Lifecycle: `LIFE-STATIC-1..5`, `SCAN-STATIC`, T-06..T-09.
 
@@ -53,7 +53,7 @@ Chi tiết từng case: `KVPV_REPRODUCTION_TEST_RESULTS.md` ở root.
 | P0-3 `43-context-brain.mjs` | `LIFE-STATIC-1` PASS (legacy), `T-06` PASS | DONE: assertion inverted, `T-12` PASS, harness 31/31 | `T-06` legacy control; brief PvE stop được ghi nhận trong BUG-03 |
 | P1-4 `31-map-radar.mjs` | `RC-04-STATIC` PASS (legacy), `T-05` PASS | DONE: assertion inverted, `T-13` PASS, harness 32/32 | `T-05` legacy control; key chỉ latch khi có executor |
 | P1-5 `11/17` init guard | `LIFE-STATIC-4/5`, `T-06` PASS | DONE: `LIFE-STATIC-6` + `T-14` PASS, harness 34/34 | `T-06` legacy control; không đổi stop-list |
-| P1-6 movement | `D-07` PASS | Kỳ vọng đổi theo contract move-complete | **BLOCKED**: chưa có trace |
+| P1-6 movement | `D-07` PASS (lane reclaim model) | DONE: `D-07` clarified + `MOVE-RUNNING-GUARD-STATIC`; harness 41/41 | Không patch production; REJECTED dạng moveTo conflict |
 | P2-8 dispatcher prune | `D-02` PASS (stale model) | DONE: `D-02` inverted (fresh `firstSeen` + re-settle), `DISPATCH-PRUNE-STATIC` PASS, `D-01/D-03/D-05` control, harness 36/36 | Không đổi freeze surface/priority/settle/TTL |
 | P2-9 failed-claim cleanup | `D-05` PASS (candidate tồn tại) | DONE: `D-05` inverted, `DISPATCH-CLAIM-CLEANUP-STATIC` + `D-02/D-03/D-01` control, harness 37/37 | Settle-wait candidate vẫn được giữ |
 | P2-10 dead withdraw | `D-06` PASS | DONE: `DEAD-WITHDRAW-STATIC` PASS, harness 35/35, grep sender = 0 | `D-06` vẫn giữ làm legacy dispatcher control |

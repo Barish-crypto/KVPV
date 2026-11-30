@@ -152,18 +152,43 @@ test('DEAD-WITHDRAW-STATIC', 'REAL-SOURCE', '09-range-keeper310 no longer issues
   assert.match(text, /Không gọi claim\(\)/, 'module still documents no claim ownership');
 });
 
-test('D-07', 'REAL-SOURCE', 'movement lane released before native move completes can be re-claimed', () => {
+test('D-07', 'REAL-SOURCE', 'movement lane can be reclaimed mid-move, but native moveTo sites serialize on mover.running() (P1-6)', () => {
   const d = dispatcher();
   d.at(0);
   assert.equal(d.api.forceClaim('08-far-ring-recovery', 90, 'movement'), true);
-  const commands = ['moveTo(310-ring)']; // local mock only
-  d.api.withdraw('08-far-ring-recovery', 'movement'); // source: 08:3811
+  const claims = ['08 radial lane claimed']; // dispatcher-only, no native command
+  d.api.withdraw('08-far-ring-recovery', 'movement'); // source: 08:3812 (P1-6 candidate)
   d.at(250); // first claim after withdrawal must complete the 250 ms settle
   assert.equal(d.api.claim('84-basic310-universal', 50, 'movement'), false);
-  d.at(500); // still below the 1800..2200 ms native move (08:3824)
+  d.at(500); // still below the 1800..2200 ms native move (08:3825)
   assert.equal(d.api.claim('84-basic310-universal', 50, 'movement'), true);
-  commands.push('second moveTo while first is still in flight');
-  assert.equal(commands.length, 2);
+  claims.push('84 wins movement lane at 500ms');
+  assert.equal(claims.length, 2);
+  // Lane ownership alone does not prove a second native moveTo: see the
+  // source-level mover.running() / standstill guards asserted below.
+});
+
+test('MOVE-RUNNING-GUARD-STATIC', 'REAL-SOURCE', 'movement senders block a second native moveTo while one is running (P1-6)', () => {
+  const radial = src('esm/modules/08-range-evidence.mjs');
+  assert.match(radial, /r\.m\.stop\?\.\(\);r\.m\.moveTo\(/, '08 stops its own waypoint before a new moveTo');
+  assert.match(radial, /ST\.ownMove=true;try\{r\.m\.stop\?\.\(\);r\.m\.moveTo\(/, '08 radial/centre waypoints are serialized');
+
+  const basic = src('esm/modules/84-basic310-universal.mjs');
+  assert.match(basic, /orbitActive\?\.\(\)!==true&&typeof mover\?\.moveTo==='function'&&Date\.now\(\)-S\.lastMoveAt>=800&&mover\.running\?\.\(\)!==true/,
+    '84 does not moveTo while native movement is running');
+
+  const beast = src('esm/modules/23-beast-island.mjs');
+  assert.match(beast, /orbitActive\?\.\(\)!==true&&typeof mover\?\.moveTo==='function'&&Date\.now\(\)-B\.lastMove>=800&&mover\.running\?\.\(\)!==true/,
+    '23 does not moveTo while native movement is running');
+
+  const speedOnly71 = src('esm/modules/71-kiem-khieu-basic.mjs');
+  const speedOnlyCombat = src('esm/modules/09-combat-engine.mjs');
+  assert.equal(/\.moveTo\(/.test(speedOnly71), false, '71 only applies a speed boost');
+  assert.equal(/\.moveTo\(/.test(speedOnlyCombat), false, '09-combat only applies a speed boost');
+
+  const modes = src('esm/modules/09-modes.mjs');
+  assert.match(modes, /farStandStill&&W\.KVPV_MOVE_ATTACK\?\.ringRecovery\?\.\(\)!==true/, 'standstill blocks native inward waypoints');
+  assert.match(modes, /blocked native movement/, 'standstill block is observable');
 });
 
 test('D-08', 'REAL-SOURCE', 'frozen dispatcher surface has no token/revoke/generation', () => {
