@@ -242,3 +242,14 @@ Chỉ khi người dùng phê duyệt cụ thể từng ID. Khi đó:
 | Live | Build đã inject cả 2 acc: `farGap=20`, main `rate=18/tempo=3`, clone `rate=5/tempo=1`. Acc `941` trong TQ: `fastCasts 22.4/s` trong 10.1s, companion `5/s` đúng cap; acc `946` ngoài TQ `1.2/s` do không target | CONFIRMED |
 | Build | `d00717f8522f`; FULL `23d8adfc…`, ESM `a0bdae27…`; rebuild Android, hash khớp | CONFIRMED |
 | Commit | `07f0cce`; không đổi cooldown/range/target/RPC/profile, không push | CONFIRMED |
+
+---
+
+## 19. Ask gap 20ms toàn map — build `50aa8d92ad75`
+
+| Item | Giá trị hiện tại | Class |
+|---|---|---|
+| Global | `KVPV_ASK_GAP_MS=20` (trước 50); `KVPV_FAR_ASK_GAP_MS=20` giữ nguyên | CONFIRMED source `00-skill-pacing.mjs:52-58` |
+| Companion | Main `18/s` + `3 cast/poll`; clone `5/s` + `1 cast/poll` — không đổi từ build trước | CONFIRMED |
+| Live | Cả 2 tab build `50aa8d92ad75`: `ask=20, far=20`; acc `941` `LINH_LUNG`, acc `946` `OUTSIDE`; budget companion đúng như cấu hình | CONFIRMED |
+| Commit | `87e64a3`; rebuild FULL/ESM/MANIFEST/Edge/Android, hash khớp; không push | CONFIRMED |

@@ -525,3 +525,13 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
 - `node --check` 2 file OK; `npm run build` → `d00717f8522f`; Android rebuild; MANIFEST hash khớp. Commit `07f0cce`.
 - Live CDP: cả 2 tab nhận `farGap=20`; main `rate=18/tempo=3`, clone `rate=5/tempo=1`. Acc `941` trong TQ đạt `fastCasts +225/10.1s = 22.4/s` (trước đó ~15/s), companion `+50/10s = 5/s` đúng cap clone. Acc `946` đang `OUTSIDE` nên `1.2/s` — do không target, không phải budget.
 - Rollback: trả far gap 30 và companion 12/2/4; clone giữ nguyên. Nếu thấy disconnect tăng, revert ngay.
+
+---
+
+## 24. Ask gap 20ms toàn map, build `50aa8d92ad75`
+
+- Sau D-36 (chỉ far ring hưởng 20ms), user yêu cầu "cho toàn map": đổi `window.KVPV_ASK_GAP_MS` 50→20 trong `00-skill-pacing.mjs`. `KVPV_FAR_ASK_GAP_MS` vẫn 20; sàn disconnect 8ms và native cooldown/animation/server gate giữ nguyên.
+- Companion không đổi: main 18/s + 3 cast/poll, clone-safe 5/s + 1 cast/poll, thần thú 6/2. Không đụng cooldown/range/target/RPC/profile/kNB.
+- `node --check` OK; `npm run build` → `50aa8d92ad75`; Android rebuild; MANIFEST hash khớp FULL/ESM. Commit `87e64a3`.
+- Live CDP: cả 2 tab `ask=20, far=20`, build mới; acc `941` đang `LINH_LUNG`, acc `946` `OUTSIDE`. Chưa có A/B DPS cùng map, nhưng cấu hình được xác nhận đã nạp.
+- Rollback: trả `window.KVPV_ASK_GAP_MS=50`; giữ nguyên các budget companion.

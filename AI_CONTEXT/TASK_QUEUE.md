@@ -191,3 +191,14 @@
 | Validate | `node --check` 2 file, build + Android, hash khớp; live `farGap=20`, main `18/3`, clone `5/1` | `CURRENT_STATE.md` mục 18 |
 | Live | Acc `941` TQ `fastCasts 22.4/s` (trước ~15/s), companion clone cap 5/s; acc `946` ngoài TQ 1.2/s do không target | CDP 10s |
 | Rủi ro | Nếu disconnect tăng, revert về 30/12/2/4 và clone vẫn 5/1 | — |
+
+---
+
+## 18. Ask gap 20ms toàn map (2026-11-30 17:22 GMT+7)
+
+| Việc | Trạng thái | Evidence |
+|---|---|---|
+| Patch | DONE — `KVPV_ASK_GAP_MS` 50→20, far override vẫn 20; build `50aa8d92ad75` | `00-skill-pacing.mjs:52`, commit `87e64a3` |
+| Validate | `node --check`, build + Android, hash khớp; live cả 2 tab `ask=20, far=20` | `CURRENT_STATE.md` mục 19 |
+| Không đổi | Companion main 18/3, clone 5/1; cooldown/range/target/RPC/profile | D-36 |
+| Rủi ro | Nếu disconnect tăng ở map thường, revert `KVPV_ASK_GAP_MS=50` | — |
