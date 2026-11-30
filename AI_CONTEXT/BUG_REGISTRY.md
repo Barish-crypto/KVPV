@@ -101,7 +101,7 @@
 - **Mức độ:** MEDIUM (latent).
 - **Bằng chứng:** `04-engine.mjs:31469-31501`, `onEvent=()=>finish(null) :31487` bỏ payload; listener cài trước send `:31491/31497`.
 - **Trạng thái:** POSSIBLE (latent) — `ACK-SCOPE-STATIC` xác nhận owner riêng, `done` guard, cleanup `off`, listener trước `send`, chỉ 2 event code (`5081`/`6365`); double-resolve/leak vẫn NOT REPRODUCED. Payload correlation vẫn thiếu.
-- **Tái hiện:** CDP trace `cdp-trace-10228867268941-*.json` ghi 3 ACK `6365` cùng `ts=1796008190552`, cùng payload `1796008198554` → duplicate ACK CONFIRMED ở mức notify. Chưa chứng minh ACK lạ làm resolve sai `sendAndWait`.
+- **Tái hiện:** CDP trace `cdp-trace-10228867268941-*.json` ghi 3 ACK `6365` cùng `ts=1796008190552`, cùng payload `1796008198554`. Đây **có thể là fan-out** tới 3 waiter cùng đăng ký, không phải duplicate native ACK; collector wrap callback nên không đếm được số event gốc. Chưa chứng minh ACK lạ làm resolve sai `sendAndWait`.
 - **Hướng xử lý:** Không sửa khi chưa có evidence; không thêm manager. Nếu có trace, correlate theo payload ngay trong `sendAndWait`, không đổi API.
 
 ## BUG-12 — Unified scheduler không await callback

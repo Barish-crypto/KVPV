@@ -400,6 +400,6 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
 - Actor `10228867268946`: 31 records/59s, 1 moveTo, **0 conflict**, 0 context transition, 0 ACK.
 - Cả 2 có cửa sổ `th:false` ~8-10s khi context `OUTSIDE`, `mode:BOSS_TH300_SCAN` — khác với trace cũ `th:true` kéo dài; không còn dấu hiệu P1-6 sau fix `d91538504d1a`.
 - `sched` vẫn `{}` ở cả 2 acc → BUG-12 vẫn INERT.
-- ACK trùng lặp ở acc `941` là bằng chứng mới cho BUG-11 dạng duplicate ACK; `done` guard của `sendAndWait` vẫn ngăn double-resolve.
+- 3 bản ghi ACK `6365` cùng `ts/payload` ở acc `941` **không đủ để kết luận duplicate native ACK**: collector chỉ wrap callback đã đăng ký, nên đó có thể là fan-out tới 3 `sendAndWait` waiter cùng chờ một event. `done` guard vẫn ngăn double-resolve. Cần instrument notify emit/listener count để phân biệt.
 
 
