@@ -229,16 +229,17 @@ User yêu cầu đọc HANDOFF, tiếp tục TASK_QUEUE, tự phân tích/sửa/
 
 | Patch | Commit / build | File source | Test |
 |---|---|---|---|
-| P2-8 BUG-05 (stale `firstSeen`) | commit trong turn này / `c2d471eac11e` | `esm/modules/02-scene.mjs:110/125`: `select(lane,at)` trước `previous` trong `claim`/`forceClaim` | `D-02` inverted, `DISPATCH-PRUNE-STATIC`; harness 36/36; `node --check`; `npm run build` |
+| P2-8 BUG-05 (stale `firstSeen`) | `8ebc26f` / `c2d471eac11e` | `esm/modules/02-scene.mjs:110/125`: `select(lane,at)` trước `previous` trong `claim`/`forceClaim` | `D-02` inverted, `DISPATCH-PRUNE-STATIC`; harness 36/36; `node --check`; `npm run build` |
+| P2-9 BUG-05 (failed-claim candidate) | commit trong turn này / `c00bc6266d16` | `02-scene.mjs:112/127`: capture `won`, xoá candidate mới thua, giữ settle-wait | `D-05` inverted, `DISPATCH-CLAIM-CLEANUP-STATIC`; harness 37/37; `node --check`; `npm run build` |
 
 ### Chưa làm / vẫn chặn
 
 - P1-6: **BLOCKED** — cần trace move-complete/arrival; không mở game/live.
-- P2-9, P2-11, P2-12, P3-13: chưa sửa; mỗi ID vẫn 1 patch riêng.
+- P2-11, P2-12, P3-13: chưa sửa; mỗi ID vẫn 1 patch riêng. P2-9 đã xong ở checkpoint này.
 - Runtime occurrence của mọi fix vẫn UNKNOWN; harness chỉ chứng minh cơ chế/source.
 
 ### Nếu bị ngắt giữa chừng
 
-Checkpoint = P2-8 đã patch/harness/build/docs/commit. Tiếp theo theo thứ tự `TASK_QUEUE.md`: P2-9 → P2-11 → P2-12 → P3-13. Không đụng P1-6 khi chưa có trace.
+Checkpoint = P2-8 + P2-9 đã patch/harness/build/docs/commit. Tiếp theo theo thứ tự `TASK_QUEUE.md`: P2-11 → P2-12 → P3-13. Không đụng P1-6 khi chưa có trace.
 
 

@@ -50,7 +50,7 @@ Nguyên tắc then chốt: dispatcher **chỉ arbitration**, không gửi lệnh
 - `createCombatDispatcher({settleMs=250,ttlMs=1200})` `:74-78`.
 - `refreshContext()` `:89-92`: đổi context key → `lanes.clear()`.
 - `select()` `:94-102`: prune expired `:95-96`, sort `priority desc → firstSeen asc → sender asc` `:97-99`.
-- `claim()` `:104-113`, `forceClaim()` `:119-130` gọi `select(lane,at)` trước khi đọc `previous` (P2-8, build `c2d471eac11e`); `withdraw()` `:132-141`, `status()` `:143-157`, `reset()` `:159`, freeze `:161`.
+- `claim()` `:104-113`, `forceClaim()` `:119-130` gọi `select(lane,at)` trước `previous` (P2-8) và xoá candidate mới thua verdict (P2-9, build `c00bc6266d16`); `withdraw()` `:132-141`, `status()` `:143-157`, `reset()` `:159`, freeze `:161`.
 - `actorValid()` `:272-287` dùng immutable `W.__KVPV_OWN_ACTOR_ID` (commit `8cc83fb`).
 - Wrappers `scene.combat`: claim `:455-457`, force `:458-460`, withdraw `:461`, status `:462`; claim/force gate `actorValid()&&opts.enabled`, withdraw/status không.
 

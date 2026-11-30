@@ -14,7 +14,7 @@
 | RISK-02 | Timer/callback trùng của `43-context-brain` ghi đè profile/stage | CONFIRMED source / UNKNOWN runtime | HIGH | LIKELY | BUG-03 / P0-3 |
 | RISK-03 | `ST.busy` kẹt vĩnh viễn do throw trước `try` | CONFIRMED structural / UNKNOWN runtime | HIGH | POSSIBLE | BUG-01 / P0-1 |
 | RISK-04 | Stale `KVPV_TH300_RUNNING` làm `71`/`84` tự yield | CONFIRMED source | HIGH | LIKELY | BUG-02 / P0-2 |
-| RISK-05 | Dispatcher candidate/stale `firstSeen` gây starvation và `combat_dispatch_wait` | CONFIRMED mechanism / LIKELY runtime | MEDIUM-HIGH | LIKELY | BUG-05/06; stale `firstSeen` đã fix bởi P2-8 (`c2d471eac11e`); failed-claim candidate P2-9 + 14 sender P2-11 vẫn còn |
+| RISK-05 | Dispatcher candidate/stale `firstSeen` gây starvation và `combat_dispatch_wait` | CONFIRMED mechanism / LIKELY runtime | MEDIUM-HIGH | LIKELY | BUG-05/06; stale `firstSeen` + failed-claim candidate đã fix bởi P2-8/P2-9 (`c00bc6266d16`); 14 sender P2-11 vẫn còn |
 | RISK-06 | Movement lane nhả trước khi move native kết thúc | CONFIRMED source / LIKELY runtime | MEDIUM-HIGH | POSSIBLE | BUG-07 / P1-6 **BLOCKED** (cần trace) |
 | RISK-07 | Radar `R.key` latch sai → `already_entered` đến đổi map | CONFIRMED source | MEDIUM | LIKELY | BUG-04 / P1-4 |
 | RISK-08 | Focus hook array trùng sau init lặp | LIKELY | MEDIUM | POSSIBLE | BUG-09 / P3-13 |

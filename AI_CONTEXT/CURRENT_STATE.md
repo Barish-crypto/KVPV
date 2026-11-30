@@ -11,11 +11,11 @@
 | Item | Giá trị | Class |
 |---|---|---|
 | HEAD trước khi tạo AI_CONTEXT | `1d737ac` (`docs: add consolidated forensic repair master plan`) | CONFIRMED |
-| Build ID hiện tại | `c2d471eac11e` (`MANIFEST.json:buildId`, sau P2-8) | CONFIRMED |
+| Build ID hiện tại | `c00bc6266d16` (`MANIFEST.json:buildId`, sau P2-9) | CONFIRMED |
 | FULL SHA256 | xem `MANIFEST.json` sau rebuild P0-1 (hash cũ `703b97f9564...` chỉ còn lịch sử) | CONFIRMED |
 | Source diff | `git diff HEAD -- esm build.cjs live runtime-v1.js package.json src` trống | CONFIRMED |
 | Số module | 127 trong manifest; 125 initialized | CONFIRMED |
-| Harness forensic | `tests/forensic/kvpv-forensic-tests.mjs`, sau P2-8 → 36/36 PASS (exit 0) | CONFIRMED |
+| Harness forensic | `tests/forensic/kvpv-forensic-tests.mjs`, sau P2-9 → 37/37 PASS (exit 0) | CONFIRMED |
 | Test suite dự án | Không có; `package.json` không có script `test` | CONFIRMED |
 | Tracked/untracked | Nhiều báo cáo forensic ở root vẫn **untracked** (xem mục 5) | CONFIRMED |
 
@@ -125,8 +125,8 @@ Chỉ khi người dùng phê duyệt cụ thể từng ID. Khi đó:
 | Item | Giá trị hiện tại | Class |
 |---|---|---|
 | User authorization | User yêu cầu resume `TASK_QUEUE`, tự sửa/kiểm thử/cập nhật AI_CONTEXT | CONFIRMED (turn hiện tại) |
-| Build ID | `c2d471eac11e` (sau P2-8) | CONFIRMED |
-| Harness | 36/36 PASS, exit 0 (`D-02` inverted + `DISPATCH-PRUNE-STATIC`) | CONFIRMED |
-| Source diff | Chỉ `esm/modules/02-scene.mjs` + harness + 3 artifact build (xem `git diff --stat`) | CONFIRMED |
-| Đã fix thêm | BUG-05 phần stale `firstSeen` (P2-8) | CONFIRMED source / UNKNOWN runtime |
-| Còn lại | P2-9, P2-11, P2-12, P3-13; P1-6 BLOCKED (thiếu trace) | CONFIRMED |
+| Build ID | `c00bc6266d16` (sau P2-9) | CONFIRMED |
+| Harness | 37/37 PASS, exit 0 (`D-02/D-05` inverted + `DISPATCH-PRUNE-STATIC` + `DISPATCH-CLAIM-CLEANUP-STATIC`) | CONFIRMED |
+| Source diff | Chỉ `esm/modules/02-scene.mjs` + harness + artifacts build (xem `git diff --stat`) | CONFIRMED |
+| Đã fix thêm | BUG-05: stale `firstSeen` (P2-8) + failed-claim candidate (P2-9) | CONFIRMED source / UNKNOWN runtime |
+| Còn lại | P2-11, P2-12, P3-13; P1-6 BLOCKED (thiếu trace) | CONFIRMED |

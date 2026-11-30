@@ -109,6 +109,13 @@
 - **Lý do:** `initialize()` lặp có đường source arm timer/hook mới mà không dừng cũ; guard một dòng tại init là minimal, không đụng `build.cjs` stop-list.
 - **Trạng thái:** CONFIRMED đã áp dụng (build `51b9ebda73b0`); live patch vẫn giữ instance cũ theo thiết kế, guard chỉ có tác dụng khi installer chạy lại.
 
+## D-20 — P2-9 chỉ xoá candidate mới thua verdict
+
+- **Quyết định:** Trong `claim()/forceClaim()`, lưu `const won=select(lane,at)===sender;`; xoá candidate chỉ khi `!won&&!previous`. Candidate đã thắng nhưng đang chờ settle vẫn được giữ; `forceClaim` vẫn đặt `ownerSince=at-settleMs`.
+- **Lý do:** failed claim từng để lại candidate làm nghẽn lane tới TTL (`D-05`); xoá mọi candidate thua sẽ phá settle của newcomer (`D-01`), nên guard phải kèm `!previous`.
+- **Alternative bị loại:** xoá candidate trong `withdraw()`/caller — vượt phạm vi dispatcher và không phân biệt candidate mới/cũ.
+- **Trạng thái:** CONFIRMED đã áp dụng (build `c00bc6266d16`); harness `D-02/D-05` inverted + `DISPATCH-CLAIM-CLEANUP-STATIC`, 37/37 PASS.
+
 ## D-19 — P2-8 prune candidate trước khi đọc `previous`
 
 - **Quyết định:** Trong `claim()` và `forceClaim()` của `02-scene.mjs`, gọi `select(lane,at)` ngay sau `laneFor(channel)` rồi mới đọc `previous`; giữ nguyên sort, settle 250ms, TTL 1200ms, priority và frozen surface.

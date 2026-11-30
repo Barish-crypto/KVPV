@@ -52,9 +52,9 @@
 - **Mô tả:** candidate được ghi trước khi verdict; `previous` đọc trước prune → `firstSeen` hết hạn vẫn thắng sender đang sống. Failed claim để lại candidate.
 - **Mức độ:** MEDIUM-HIGH.
 - **Bằng chứng:** `02-scene.mjs:94-102` prune/sort, `:110-112` claim, `:125-129` forceClaim.
-- **Trạng thái:** P2-8 FIXED in source (build `c2d471eac11e`): `claim()/forceClaim()` prune expired trước `previous`; P2-9 (failed-claim candidate) vẫn chờ. Runtime occurrence UNKNOWN.
+- **Trạng thái:** P2-8 + P2-9 FIXED in source (build `c00bc6266d16`): prune expired trước `previous`, capture `won`, xoá candidate mới thua nhưng giữ settle-wait. Runtime occurrence UNKNOWN.
 - **Tái hiện:** harness `D-02`, `D-05`, control `D-02-CONTROL`.
-- **Hướng xử lý:** P2-8 prune trước `previous`; P2-9 xoá candidate khi verdict false và candidate vừa tạo. Cần phê duyệt riêng.
+- **Hướng xử lý:** đã áp P2-8 (prune trước `previous`) + P2-9 (xoá candidate khi verdict false và candidate vừa tạo); `D-01/D-03` giữ làm control. Rollback: đảo 2 commit `8ebc26f` / `c00bc6266d16`.
 
 ## BUG-06 — 14 claim-only sender không withdraw
 

@@ -168,7 +168,7 @@
 
 | State | Owner/writer | Reader | Class |
 |---|---|---|---|
-| Dispatcher `lanes` | `02-scene.mjs:81`, mutations `:104-141`, reset `:159` | mọi caller qua `status()` | CONFIRMED: prune trước `previous` từ P2-8; 14 sender không withdraw, candidate sống tới TTL |
+| Dispatcher `lanes` | `02-scene.mjs:81`, mutations `:104-141`, reset `:159` | mọi caller qua `status()` | CONFIRMED: prune trước `previous` (P2-8) + xoá candidate mới thua (P2-9); 14 sender không withdraw, candidate thắng sống tới TTL |
 | `state.lease` / `stageOwnership` | `02-scene.mjs:233/252-253`, TTL 4s/15s | `71:222/237`, `09-combat:491-500` | CONFIRMED TTL-only |
 | `KVPV_TH300_RUNNING` | `08:3703/3972` (1 writer) | `71:231`, `84:80` | CONFIRMED stale-on-failed-start |
 | `KVPV_PLAYER_ASK_AT/_OPEN` | `08:1638/2182/2206/2739`, `09-combat:364/367`, `09-modes:676`, `71:246`, `78:220` | skill pacing modules | CONFIRMED multi-writer, **có chủ đích** |

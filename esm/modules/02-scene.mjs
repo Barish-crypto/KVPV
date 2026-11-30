@@ -109,7 +109,9 @@ export function createCombatDispatcher({now=Date.now,context=()=>'',settleMs=250
     refreshContext();
     const at=now(),lane=laneFor(channel);select(lane,at);const previous=lane.candidates.get(sender);
     lane.candidates.set(sender,{priority,firstSeen:previous?.priority===priority?previous.firstSeen:at,expiresAt:at+ttlMs});
-    return select(lane,at)===sender&&at-lane.ownerSince>=settleMs;
+    const won=select(lane,at)===sender;
+    if(!won&&!previous)lane.candidates.delete(sender);
+    return won&&at-lane.ownerSince>=settleMs;
   }
 
   // Emergency preemption for deterministic far-ring recovery. The normal
@@ -124,7 +126,9 @@ export function createCombatDispatcher({now=Date.now,context=()=>'',settleMs=250
     refreshContext();
     const at=now(),lane=laneFor(channel);select(lane,at);const previous=lane.candidates.get(sender);
     lane.candidates.set(sender,{priority,firstSeen:previous?.priority===priority?previous.firstSeen:at,expiresAt:at+ttlMs});
-    if(select(lane,at)!==sender)return false;
+    const won=select(lane,at)===sender;
+    if(!won&&!previous)lane.candidates.delete(sender);
+    if(!won)return false;
     lane.ownerSince=at-settleMs;
     return true;
   }

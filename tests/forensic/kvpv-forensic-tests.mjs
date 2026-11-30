@@ -86,10 +86,9 @@ test('D-02', 'REAL-SOURCE', 'expired candidate no longer reuses stale firstSeen 
   d.at(200); assert.equal(d.api.claim('B', 50), false);
   d.at(1301); assert.equal(d.api.claim('A', 50), false);
   const rows = d.status().lanes.player.candidates;
-  assert.equal(rows.find(r => r.sender === 'A').expiresInMs, 1200);
-  assert.equal(rows.find(r => r.sender === 'B').expiresInMs, 99);
-  d.at(1551); assert.equal(d.api.claim('A', 50), false); // fresh firstSeen must re-settle
-  d.at(1801); assert.equal(d.api.claim('A', 50), true);
+  assert.equal(rows.find(r => r.sender === 'A').expiresInMs, 1200); // fresh lease from 1301
+  assert.equal(rows.find(r => r.sender === 'B'), undefined); // P2-9: losing new candidate removed
+  d.at(1551); assert.equal(d.api.claim('A', 50), true); // fresh firstSeen re-settles after 250ms
 
   const control = dispatcher();
   control.at(0); control.api.claim('A', 50);
@@ -123,12 +122,21 @@ test('D-04', 'REAL-SOURCE', 'context change clears lanes but a previously admitt
   assert.equal(Object.keys(d.api).includes('revoke'), false);
 });
 
-test('D-05', 'REAL-SOURCE', 'failed claim leaves a candidate behind', () => {
+test('D-05', 'REAL-SOURCE', 'failed claim leaves no newly created candidate (inverted after P2-9)', () => {
   const d = dispatcher();
   d.at(0); d.api.claim('A', 50);
   d.at(250); assert.equal(d.api.claim('A', 50), true);
   d.at(300); assert.equal(d.api.claim('B', 50), false);
-  assert.ok(d.status().lanes.player.candidates.some(r => r.sender === 'B'));
+  assert.equal(d.status().lanes.player.candidates.some(r => r.sender === 'B'), false);
+  assert.equal(d.status().lanes.player.owner, 'A');
+  d.at(600); assert.equal(d.api.claim('B', 50), false); // repeated failure must not accumulate
+  assert.equal(d.status().lanes.player.candidates.some(r => r.sender === 'B'), false);
+
+  const force = dispatcher();
+  force.at(0); force.api.claim('A', 50);
+  force.at(250); assert.equal(force.api.claim('A', 50), true);
+  force.at(260); assert.equal(force.api.forceClaim('B', 10), false);
+  assert.equal(force.status().lanes.player.candidates.some(r => r.sender === 'B'), false);
 });
 
 test('D-06', 'REAL-SOURCE', 'dead withdrawal returns false and creates no lane', () => {
@@ -173,6 +181,19 @@ test('DISPATCH-PRUNE-STATIC', 'REAL-SOURCE', 'dispatcher prunes expired candidat
   const pattern = /const at=now\(\),lane=laneFor\(channel\);select\(lane,at\);const previous=/;
   assert.match(claim, pattern, 'claim prunes before previous');
   assert.match(force, pattern, 'forceClaim prunes before previous');
+});
+
+test('DISPATCH-CLAIM-CLEANUP-STATIC', 'REAL-SOURCE', 'dispatcher drops only losing newly created candidates (P2-9)', () => {
+  const text = src('esm/modules/02-scene.mjs');
+  const claim = text.slice(text.indexOf('function claim('), text.indexOf('function forceClaim('));
+  const force = text.slice(text.indexOf('function forceClaim('), text.indexOf('function withdraw('));
+  for (const [name, body] of [['claim', claim], ['forceClaim', force]]) {
+    assert.match(body, /const won=select\(lane,at\)===sender;/, `${name}: verdict captured`);
+    assert.match(body, /if\(!won&&!previous\)lane\.candidates\.delete\(sender\);/, `${name}: new loser removed`);
+  }
+  assert.match(claim, /return won&&at-lane\.ownerSince>=settleMs;/, 'claim settle gate preserved');
+  assert.match(force, /if\(!won\)return false;/, 'forceClaim losing verdict preserved');
+  assert.match(force, /lane\.ownerSince=at-settleMs;/, 'forceClaim bypass preserved');
 });
 
 /* ------------------------------------------------------------------ *

@@ -82,6 +82,6 @@ Phân loại dùng: **COMPLETE / INCOMPLETE / OUTDATED / MISSING / CONFLICTING**
 
 ## 5. Trạng thái sau autonomous resume (P2-8)
 
-- Build ID `c2d471eac11e`; harness 36/36 PASS; source changes: `esm/modules/02-scene.mjs`, `tests/forensic/kvpv-forensic-tests.mjs`. Build cũng resync 3 bundle phụ (`KVPV_FULL_THIEN_QUAN.js`, `KVPV_PB_BOSS_DAILY.js`, `KVPV_SCAN_LIVE_PATCH.js`) vốn còn mang build ID `c83119a48f56`.
+- Build ID `c00bc6266d16` (sau P2-9); harness 37/37 PASS; source changes vẫn nằm ở `esm/modules/02-scene.mjs`, `tests/forensic/kvpv-forensic-tests.mjs`. Build resync 3 bundle phụ (`KVPV_FULL_THIEN_QUAN.js`, `KVPV_PB_BOSS_DAILY.js`, `KVPV_SCAN_LIVE_PATCH.js`).
 - Các doc được đối chiếu/cập nhật trong turn này: `MASTER_CONTEXT`, `PROJECT_ARCHITECTURE`, `SYSTEM_INVENTORY`, `DEVELOPMENT_RULES`, `CURRENT_STATE`, `TASK_QUEUE`, `DECISION_LOG`, `BUG_REGISTRY`, `CHANGELOG`, `HANDOFF`, `FILE_INDEX`, `TEST_REGISTRY`, `MODULE_MAP`, `RISK_REGISTER`.
 - Các file archive `.md` untracked trong `AI_CONTEXT/` vẫn là historical; không tự stage/commit/sửa khi chưa yêu cầu.
