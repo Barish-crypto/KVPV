@@ -207,7 +207,7 @@ Docs đã cập nhật theo từng patch: `CHANGELOG`, `BUG_REGISTRY`, `TEST_REG
 - P1-6 movement early-release (`08:3811/3915/3935`) vẫn **BLOCKED**, cần trace move-complete/arrival.
 - P2-8/P2-9 dispatcher (`02-scene.mjs`) chưa sửa: đổi arbitration là thay đổi hành vi điều khiển, nằm ngoài ranh giới tự quyết.
 - P2-10/P2-11/P2-12/P3-13 chưa sửa: thiếu bằng chứng runtime hoặc rủi ro vượt minimal fix.
-- Phát hiện mới: 29 file archive `.md` xuất hiện untracked trong `AI_CONTEXT/` do tiến trình ngoài; không đụng vào, không stage, không xoá. `FILE_INDEX.md` vẫn mô tả 14 doc thuộc hệ thống memory.
+- Phát hiện mới: một số file archive `.md` xuất hiện untracked/ignored trong `AI_CONTEXT/` do tiến trình ngoài (`git status` hiện 28 dòng `??`); không đụng vào, không stage, không xoá. `FILE_INDEX.md` vẫn mô tả 14 doc thuộc hệ thống memory.
 
 ### Bước tiếp theo chính xác
 
