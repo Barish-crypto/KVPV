@@ -15,7 +15,7 @@
 | Validation chuẩn | `npm run build` + source/bundle review | CONFIRMED |
 | Live/game automation | CẤM trong giai đoạn hiện tại | CONFIRMED user rule |
 | Harness forensic | `tests/forensic/kvpv-forensic-tests.mjs` | CONFIRMED |
-| Baseline harness | `TOTAL=28 PASS=28 FAIL=0`, exit 0 | CONFIRMED (đã chạy lại 2026-11-30 08:31) |
+| Baseline harness | `TOTAL=28 PASS=28 FAIL=0` (lịch sử); hiện `TOTAL=36 PASS=36 FAIL=0`, exit 0 sau P2-8 | CONFIRMED (chạy lại 2026-11-30) |
 
 ---
 
@@ -54,7 +54,8 @@ Chi tiết từng case: `KVPV_REPRODUCTION_TEST_RESULTS.md` ở root.
 | P1-4 `31-map-radar.mjs` | `RC-04-STATIC` PASS (legacy), `T-05` PASS | DONE: assertion inverted, `T-13` PASS, harness 32/32 | `T-05` legacy control; key chỉ latch khi có executor |
 | P1-5 `11/17` init guard | `LIFE-STATIC-4/5`, `T-06` PASS | DONE: `LIFE-STATIC-6` + `T-14` PASS, harness 34/34 | `T-06` legacy control; không đổi stop-list |
 | P1-6 movement | `D-07` PASS | Kỳ vọng đổi theo contract move-complete | **BLOCKED**: chưa có trace |
-| P2-8/P2-9 dispatcher | `D-02`, `D-05` PASS | Nhánh tương ứng FAIL; `D-01/D-03` control | Cần phê duyệt arbitration |
+| P2-8 dispatcher prune | `D-02` PASS (stale model) | DONE: `D-02` inverted (fresh `firstSeen` + re-settle), `DISPATCH-PRUNE-STATIC` PASS, `D-01/D-03/D-05` control, harness 36/36 | Không đổi freeze surface/priority/settle/TTL |
+| P2-9 failed-claim cleanup | `D-05` PASS (candidate tồn tại) | Kỳ vọng `D-05` inverted; `D-01/D-03` control | Chưa sửa |
 | P2-10 dead withdraw | `D-06` PASS | DONE: `DEAD-WITHDRAW-STATIC` PASS, harness 35/35, grep sender = 0 | `D-06` vẫn giữ làm legacy dispatcher control |
 | P2-11 `81` cleanup | `D-01/D-05` control | control PASS + source review | Kiểm tra `PLAYER_ASK_AT` |
 | P2-12 re-arm | source review | assertion re-arm mới | — |

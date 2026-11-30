@@ -2,7 +2,7 @@
 
 > Mục đích: theo dõi **phạm vi khám phá và vị trí tài liệu**, không sao chép nội dung dài. Nội dung chi tiết nằm ở file được liên kết.
 >
-> Cập nhật 2026-11-30 08:31 GMT+7. Evidence policy xem [DEVELOPMENT_RULES.md](./DEVELOPMENT_RULES.md).
+> Cập nhật 2026-11-30 08:31 GMT+7; bổ sung trạng thái sau P2-8 (xem mục 5). Evidence policy xem [DEVELOPMENT_RULES.md](./DEVELOPMENT_RULES.md).
 
 ---
 
@@ -77,3 +77,11 @@ Phân loại dùng: **COMPLETE / INCOMPLETE / OUTDATED / MISSING / CONFLICTING**
 3. Khi source thay đổi: cập nhật `CURRENT_STATE.md`, `CHANGELOG.md`, `HANDOFF.md`; index chỉ cập nhật nếu phạm vi khám phá thay đổi.
 4. Không đánh dấu COMPLETE khi chưa đọc nội dung; "tồn tại" ≠ "đã kiểm tra".
 5. Source hiện tại là xác minh cuối cùng; báo cáo cũ chỉ là danh sách cần kiểm tra.
+
+---
+
+## 5. Trạng thái sau autonomous resume (P2-8)
+
+- Build ID `c2d471eac11e`; harness 36/36 PASS; source changes: `esm/modules/02-scene.mjs`, `tests/forensic/kvpv-forensic-tests.mjs`. Build cũng resync 3 bundle phụ (`KVPV_FULL_THIEN_QUAN.js`, `KVPV_PB_BOSS_DAILY.js`, `KVPV_SCAN_LIVE_PATCH.js`) vốn còn mang build ID `c83119a48f56`.
+- Các doc được đối chiếu/cập nhật trong turn này: `MASTER_CONTEXT`, `PROJECT_ARCHITECTURE`, `SYSTEM_INVENTORY`, `DEVELOPMENT_RULES`, `CURRENT_STATE`, `TASK_QUEUE`, `DECISION_LOG`, `BUG_REGISTRY`, `CHANGELOG`, `HANDOFF`, `FILE_INDEX`, `TEST_REGISTRY`, `MODULE_MAP`, `RISK_REGISTER`.
+- Các file archive `.md` untracked trong `AI_CONTEXT/` vẫn là historical; không tự stage/commit/sửa khi chưa yêu cầu.

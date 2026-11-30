@@ -80,19 +80,21 @@ test('D-01', 'REAL-SOURCE', 'equal-priority incumbent starves newcomer until ful
   assert.equal(d.status().lanes.player.owner, 'B');
 });
 
-test('D-02', 'REAL-SOURCE', 'expired candidate reuses stale firstSeen when no call prunes it', () => {
+test('D-02', 'REAL-SOURCE', 'expired candidate no longer reuses stale firstSeen (inverted after P2-8)', () => {
   const d = dispatcher();
   d.at(0); assert.equal(d.api.claim('A', 50), false);
   d.at(200); assert.equal(d.api.claim('B', 50), false);
-  d.at(1301); assert.equal(d.api.claim('A', 50), true);
+  d.at(1301); assert.equal(d.api.claim('A', 50), false);
   const rows = d.status().lanes.player.candidates;
   assert.equal(rows.find(r => r.sender === 'A').expiresInMs, 1200);
   assert.equal(rows.find(r => r.sender === 'B').expiresInMs, 99);
+  d.at(1551); assert.equal(d.api.claim('A', 50), false); // fresh firstSeen must re-settle
+  d.at(1801); assert.equal(d.api.claim('A', 50), true);
 
   const control = dispatcher();
   control.at(0); control.api.claim('A', 50);
   control.at(200); control.api.claim('B', 50);
-  control.at(1201); control.status(); // pruning occurs here
+  control.at(1201); control.status(); // pruning through status still works
   control.at(1301); assert.equal(control.api.claim('A', 50), false);
 });
 
@@ -162,6 +164,15 @@ test('D-08', 'REAL-SOURCE', 'frozen dispatcher surface has no token/revoke/gener
   sourceHas('D-08b', 'frozen surface at 02-scene.mjs:161', 'esm/modules/02-scene.mjs', [
     ['Object.freeze', /return Object\.freeze\(\{claim,forceClaim,withdraw,status,reset\}\)/]
   ]);
+});
+
+test('DISPATCH-PRUNE-STATIC', 'REAL-SOURCE', 'dispatcher prunes expired candidates before reading previous (P2-8)', () => {
+  const text = src('esm/modules/02-scene.mjs');
+  const claim = text.slice(text.indexOf('function claim('), text.indexOf('function forceClaim('));
+  const force = text.slice(text.indexOf('function forceClaim('), text.indexOf('function withdraw('));
+  const pattern = /const at=now\(\),lane=laneFor\(channel\);select\(lane,at\);const previous=/;
+  assert.match(claim, pattern, 'claim prunes before previous');
+  assert.match(force, pattern, 'forceClaim prunes before previous');
 });
 
 /* ------------------------------------------------------------------ *

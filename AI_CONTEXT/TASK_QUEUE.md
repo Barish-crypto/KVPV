@@ -1,6 +1,6 @@
 # TASK_QUEUE — KVPV
 
-> Cập nhật lần đầu 2026-11-30 08:25 GMT+7; bổ sung migration 08:31 (xem mục 8). Mọi task sửa source đang **CHỜ PHÊ DUYỆT**. Không task nào được thực hiện ở các phiên docs-only.
+> Cập nhật lần đầu 2026-11-30 08:25 GMT+7; bổ sung migration 08:31 (xem mục 8); autonomous repair tiếp tục theo yêu cầu người dùng 2026-11-30 (xem `HANDOFF.md` mục 14). Các task đã xử lý được ghi DONE từng ID; phần còn lại vẫn giữ điều kiện riêng.
 >
 > Thứ tự ưu tiên theo yêu cầu: lifecycle / orphan loop / stale callback / shared state / cleanup **trước** dispatcher.
 
@@ -40,7 +40,7 @@
 
 | ID | File / line | Việc cần làm | Điều kiện hoàn thành | Blocked by |
 |---|---|---|---|---|
-| P2-8 | `esm/modules/02-scene.mjs:110/125` | Prune expired candidate trước khi đọc `previous` | `D-02` stale branch trước PASS → sau FAIL; control; build + commit | Phê duyệt đổi arbitration |
+| P2-8 | `esm/modules/02-scene.mjs:110/125` | DONE — `select(lane,at)` trước `previous` trong `claim`/`forceClaim`; `D-02` inverted + `DISPATCH-PRUNE-STATIC`; harness 36/36; build `c2d471eac11e` | Xong; `D-01/D-03/D-05` control; runtime UNKNOWN | — |
 | P2-9 | `esm/modules/02-scene.mjs:112/127` | Xoá candidate khi verdict `false` **và** candidate vừa tạo | `D-05` trước PASS → sau FAIL; `D-01/D-03` control; build + commit | Phê duyệt + tách khỏi P2-8 |
 | P2-10 | `esm/modules/09-range-keeper310.mjs:93/152-216` | DONE — xoá helper + 10 call sites; harness 35/35; build `6f18ccb9b508` | Xong; `D-06` legacy control, `DEAD-WITHDRAW-STATIC` PASS | — |
 | P2-11 | `esm/modules/81-tranh-ba-tu-phuong-pvp.mjs:147/163-165/188` | Gọi `releaseDispatch()` ở claim-fail + cast-success | `D-01/D-05` control; review `PLAYER_ASK_AT`; build + commit | Phê duyệt |

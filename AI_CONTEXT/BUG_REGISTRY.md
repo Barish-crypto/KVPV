@@ -52,7 +52,7 @@
 - **Mô tả:** candidate được ghi trước khi verdict; `previous` đọc trước prune → `firstSeen` hết hạn vẫn thắng sender đang sống. Failed claim để lại candidate.
 - **Mức độ:** MEDIUM-HIGH.
 - **Bằng chứng:** `02-scene.mjs:94-102` prune/sort, `:110-112` claim, `:125-129` forceClaim.
-- **Trạng thái:** CONFIRMED mechanism (reproduce trực tiếp bằng dispatcher import thật); runtime occurrence UNKNOWN.
+- **Trạng thái:** P2-8 FIXED in source (build `c2d471eac11e`): `claim()/forceClaim()` prune expired trước `previous`; P2-9 (failed-claim candidate) vẫn chờ. Runtime occurrence UNKNOWN.
 - **Tái hiện:** harness `D-02`, `D-05`, control `D-02-CONTROL`.
 - **Hướng xử lý:** P2-8 prune trước `previous`; P2-9 xoá candidate khi verdict false và candidate vừa tạo. Cần phê duyệt riêng.
 

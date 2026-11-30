@@ -109,6 +109,13 @@
 - **Lý do:** `initialize()` lặp có đường source arm timer/hook mới mà không dừng cũ; guard một dòng tại init là minimal, không đụng `build.cjs` stop-list.
 - **Trạng thái:** CONFIRMED đã áp dụng (build `51b9ebda73b0`); live patch vẫn giữ instance cũ theo thiết kế, guard chỉ có tác dụng khi installer chạy lại.
 
+## D-19 — P2-8 prune candidate trước khi đọc `previous`
+
+- **Quyết định:** Trong `claim()` và `forceClaim()` của `02-scene.mjs`, gọi `select(lane,at)` ngay sau `laneFor(channel)` rồi mới đọc `previous`; giữ nguyên sort, settle 250ms, TTL 1200ms, priority và frozen surface.
+- **Lý do:** expired candidate từng tái dùng `firstSeen` cũ và thắng sender đang sống (`D-02`); `select()` đã có sẵn bước prune, không tạo helper hay đổi arbitration semantics.
+- **Alternative bị loại:** xoá candidate trong `catch`/caller — vượt phạm vi và có thể replay lệnh thật.
+- **Trạng thái:** CONFIRMED đã áp dụng (build `c2d471eac11e`); harness `D-02` inverted + `DISPATCH-PRUNE-STATIC`, 36/36 PASS. Runtime occurrence vẫn UNKNOWN.
+
 ## D-18 — P2-10 xoá withdraw chết của keeper
 
 - **Quyết định:** Xoá `withdrawDispatch()` và 10 call sites trong `09-range-keeper310.mjs`; không thay đổi logic keeper/dispatcher khác.

@@ -67,6 +67,7 @@
   - **REJECTED**: `31-map-task-radar` / `00-skill-async-observer` orphan-loop do init — current `31:50`, `00:44-45` có `old.stop()`.
   - **REJECTED**: `09-combat-engine.tick()` stale snapshot qua await — file có 0 token `await`.
   - **CONFIRMED source / UNKNOWN runtime**: duplicate timer `43-context-brain` sau live patch (`43:323/128`, `runtime-bundles.cjs:85/102`).
+  - **REJECTED sau P2-8**: expired candidate tái dùng `firstSeen` cũ — `02-scene.mjs:110/125` giờ prune qua `select(lane,at)` trước khi đọc `previous`; harness `D-02` đã inverted.
 
 ---
 

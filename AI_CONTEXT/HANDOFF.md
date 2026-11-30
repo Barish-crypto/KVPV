@@ -219,4 +219,26 @@ Dừng ở đây. Không bắt đầu P2/P3 khi chưa có phê duyệt/trace. N�
 
 Mọi patch tiếp theo vẫn: reproduce → baseline → minimal patch → harness → build → 6 docs → 1 commit, không push.
 
+---
+
+## 14. Autonomous resume — 2026-11-30 (sau yêu cầu "resume unfinished tasks")
+
+User yêu cầu đọc HANDOFF, tiếp tục TASK_QUEUE, tự phân tích/sửa/kiểm thử và cập nhật toàn bộ AI_CONTEXT sau mỗi thay đổi. Đây là phê duyệt để tiếp tục các ID còn lại; vẫn giữ nguyên ngưỡng bằng chứng của từng task.
+
+### Đã hoàn thành trong checkpoint này
+
+| Patch | Commit / build | File source | Test |
+|---|---|---|---|
+| P2-8 BUG-05 (stale `firstSeen`) | commit trong turn này / `c2d471eac11e` | `esm/modules/02-scene.mjs:110/125`: `select(lane,at)` trước `previous` trong `claim`/`forceClaim` | `D-02` inverted, `DISPATCH-PRUNE-STATIC`; harness 36/36; `node --check`; `npm run build` |
+
+### Chưa làm / vẫn chặn
+
+- P1-6: **BLOCKED** — cần trace move-complete/arrival; không mở game/live.
+- P2-9, P2-11, P2-12, P3-13: chưa sửa; mỗi ID vẫn 1 patch riêng.
+- Runtime occurrence của mọi fix vẫn UNKNOWN; harness chỉ chứng minh cơ chế/source.
+
+### Nếu bị ngắt giữa chừng
+
+Checkpoint = P2-8 đã patch/harness/build/docs/commit. Tiếp theo theo thứ tự `TASK_QUEUE.md`: P2-9 → P2-11 → P2-12 → P3-13. Không đụng P1-6 khi chưa có trace.
+
 

@@ -141,7 +141,8 @@ esm/data/skill-catalog.generated.mjs -> SKILL_CATALOG_API -> 08 / 09 / 00-skill-
 | P1-4 | `31-map-radar` → `31-four-scans` | dispatch/key latch | Radar read-only |
 | P1-5 | `11`, `17` → `00-far-scope`, `09-modes` | init/hook edge | Không đổi stop-list |
 | P1-6 | `08` → `84/71/09-combat` | movement lane | BLOCKED |
-| P2-8/9 | `02-scene` → mọi claimant | arbitration | Cần phê duyệt riêng |
+| P2-8 | `02-scene:110/125` → mọi claimant | arbitration | DONE: prune trước `previous`; `c2d471eac11e` |
+| P2-9 | `02-scene:112/127` → mọi claimant | arbitration | Chưa sửa: failed claim vẫn giữ candidate |
 
 ---
 

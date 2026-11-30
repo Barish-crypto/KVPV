@@ -11,11 +11,11 @@
 | Item | Giá trị | Class |
 |---|---|---|
 | HEAD trước khi tạo AI_CONTEXT | `1d737ac` (`docs: add consolidated forensic repair master plan`) | CONFIRMED |
-| Build ID hiện tại | `6f18ccb9b508` (`MANIFEST.json:buildId`, sau P2-10) | CONFIRMED |
+| Build ID hiện tại | `c2d471eac11e` (`MANIFEST.json:buildId`, sau P2-8) | CONFIRMED |
 | FULL SHA256 | xem `MANIFEST.json` sau rebuild P0-1 (hash cũ `703b97f9564...` chỉ còn lịch sử) | CONFIRMED |
 | Source diff | `git diff HEAD -- esm build.cjs live runtime-v1.js package.json src` trống | CONFIRMED |
 | Số module | 127 trong manifest; 125 initialized | CONFIRMED |
-| Harness forensic | `tests/forensic/kvpv-forensic-tests.mjs`, sau P2-10 → 35/35 PASS (exit 0) | CONFIRMED |
+| Harness forensic | `tests/forensic/kvpv-forensic-tests.mjs`, sau P2-8 → 36/36 PASS (exit 0) | CONFIRMED |
 | Test suite dự án | Không có; `package.json` không có script `test` | CONFIRMED |
 | Tracked/untracked | Nhiều báo cáo forensic ở root vẫn **untracked** (xem mục 5) | CONFIRMED |
 
@@ -116,4 +116,17 @@ Chỉ khi người dùng phê duyệt cụ thể từng ID. Khi đó:
 | Tài liệu AI_CONTEXT | 10 file cũ + 4 file mới (`FILE_INDEX`, `TEST_REGISTRY`, `MODULE_MAP`, `RISK_REGISTER`) | CONFIRMED |
 | Consistency audit | Không có CONFLICTING; các OUTDATED/INCOMPLETE là trạng thái/protocol, không đảo ngược quyết định kỹ thuật | CONFIRMED |
 | Bug mới | Không phát hiện; BUG-01..12 giữ nguyên | CONFIRMED |
-| Chờ phê duyệt | Mọi task P0-P3 vẫn chờ; chưa có fix nào áp dụng | CONFIRMED |
+| Chờ phê duyệt | Mọi task P0-P3 vẫn chờ; chưa có fix nào áp dụng | CONFIRMED (ghi nhận tại 08:31, đã cũ) |
+
+---
+
+## 9. Cập nhật autonomous resume 2026-11-30 (sau P2-8)
+
+| Item | Giá trị hiện tại | Class |
+|---|---|---|
+| User authorization | User yêu cầu resume `TASK_QUEUE`, tự sửa/kiểm thử/cập nhật AI_CONTEXT | CONFIRMED (turn hiện tại) |
+| Build ID | `c2d471eac11e` (sau P2-8) | CONFIRMED |
+| Harness | 36/36 PASS, exit 0 (`D-02` inverted + `DISPATCH-PRUNE-STATIC`) | CONFIRMED |
+| Source diff | Chỉ `esm/modules/02-scene.mjs` + harness + 3 artifact build (xem `git diff --stat`) | CONFIRMED |
+| Đã fix thêm | BUG-05 phần stale `firstSeen` (P2-8) | CONFIRMED source / UNKNOWN runtime |
+| Còn lại | P2-9, P2-11, P2-12, P3-13; P1-6 BLOCKED (thiếu trace) | CONFIRMED |
