@@ -116,6 +116,14 @@
 - **Alternative bị loại:** xoá module khỏi profile/schema — mất tính năng đang có; chỉ thêm `stop` mà thiếu `start` — desktop control restart sẽ không chạy lại được; tạo wrapper riêng — vi phạm minimal policy.
 - **Trạng thái:** CONFIRMED source build `a03a506de639`; harness 45/45. Live verify UNKNOWN. Không đụng `allowKNB:false` hay logic nhiệm vụ.
 
+## D-45 — Tranh thủ cast trong giờ event trên 3 map far-ring
+
+- **Quyết định:** Giữ event entry đúng giờ mở, nhưng trong giai đoạn **upcoming** (lead 5 phút) không cắt combat đang chạy trên Thiên Quan/Linh Lung/Phù Văn: `62-event-priority.mjs` defer hold, `02-scene.mjs` cho phép `acquire('combat','hitrun')` khi `farScope.inside===true`. Thêm watchdog centre-tap: `mover.running()` mà không tiến triển quá 1.2s thì `stop()` để không chặn `fastCast()`.
+- **Lý do:** live acc `946` `reason=yield_to_vinh_du`, `stageEnabled=false`; acc `941` `event_deferred_uninterruptible_boss` nhưng kẹt `centre_tap_native_move_in_flight`, `fast=0`. Ngoài ra HitRun bị `Scene busy: upcoming event vinh_du` từ scene arbiter → `running=false`, TH300 không có combat owner. Cả 3 lớp gate cùng làm mất cast trong giờ event.
+- **Alternative bị loại:** tắt hẳn `KVPV_EVENT_PRIORITY` — bỏ sót event đúng giờ; đưa TQ vào `BOSS_DEFER_KINDS` vĩnh viễn — cũng bỏ event khi đang boss; bỏ centre-tap hoàn toàn — mất cơ chế detect boss mới/probe; chỉ giảm lead timeline — ảnh hưởng mọi task khác.
+- **Trạng thái:** CONFIRMED source builds `02898053b686`, `344252a5e5c0`; commits `6b15c1c`, `4bdda5b`. Chưa live verify: sau khi nạp build event đã đóng và cả 2 acc `OUTSIDE`. Kỳ vọng kỳ sau: upcoming event không còn làm HitRun `OFF`, `fastCasts` tăng, event vẫn vào lúc mở; centre-tap không đứng ở `native_move_in_flight` quá 1.2s.
+- **Rủi ro:** event entry có thể bị chậm vài giây nếu actor đang trong boss và không thoát kịp; chấp nhận theo yêu cầu "vẫn phải tranh thủ cho cast". Rollback revert 2 commit.
+
 ## D-44 — Watchdog cho ghép Tiên Tôn bị kẹt ở matState=1
 
 - **Quyết định:** Trong `74-tien-ton-native-auto.mjs`, nếu auto gốc đang bật (`atMatch=true`) nhưng `matState=1` liên tục >=20s, gọi `_U4i()` hai lần (tắt/bật auto) rồi `_G4i()` (`rqBeginMatch`) để gửi lại lệnh ghép. Giới hạn 3 lần/lượt, cooldown 20s, reset theo key ngày/lượt; chỉ chạy sau các gate giờ mở, lượt, common map, daily job, combat, user UI, reservation.

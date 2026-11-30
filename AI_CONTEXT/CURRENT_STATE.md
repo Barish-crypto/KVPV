@@ -335,3 +335,16 @@ Chỉ khi người dùng phê duyệt cụ thể từng ID. Khi đó:
 | Fix | Watchdog `matState=1` >=20s → `_U4i()`×2 + `_G4i()`, max 3/lượt, cooldown 20s, sau mọi gate khác; thêm `matchRestarts/matchStuckRetries/matchStuckMs` vào status | CONFIRMED source `74-tien-ton-native-auto.mjs` |
 | Validate | `node --check`, build + Android, hash khớp; build đã nạp nhưng event `daily_or_event_disabled`, `challengeLeft=0` → chưa live-test được | UNKNOWN |
 | Commit | `2758a8e`; không push | CONFIRMED |
+
+---
+
+## 27. Tranh thủ cast trong giờ event — builds `02898053b686` / `344252a5e5c0`
+
+| Item | Giá trị hiện tại | Class |
+|---|---|---|
+| Nguyên nhân 1 | `62-event-priority.mjs` hold theo reservation 5 phút trước event; TQ bị `yield_to_vinh_du`, `stageEnabled=false` | CONFIRMED live CDP |
+| Nguyên nhân 2 | `02-scene.mjs` trả `upcoming event vinh_du` khi `acquire('combat','hitrun')` → HitRun `OFF` → TH300 không có owner | CONFIRMED live CDP |
+| Nguyên nhân 3 | LL/PV kẹt `centre_tap_native_move_in_flight` do `mover.running()` không tiến triển | CONFIRMED live CDP |
+| Fix | Upcoming event defer khi đang trong far-ring boss; combat lease được phép trong ring; centre-tap watchdog 1.2s; event vẫn yield lúc mở | CONFIRMED source `62-event-priority.mjs:155-164/270-282`, `02-scene.mjs:405-412`, `08-range-evidence.mjs:882/3989-4008` |
+| Validate | `node --check` 3 file, build + Android, hash khớp; build nạp nhưng event đóng/cả 2 OUTSIDE → chưa đo được DPS | UNKNOWN |
+| Commit | `6b15c1c`, `4bdda5b`; không push | CONFIRMED |

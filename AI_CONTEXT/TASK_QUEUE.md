@@ -280,3 +280,15 @@
 | Patch | DONE — watchdog 20s, max 3/lượt, cooldown 20s, sau mọi gate; build `dff0f918c2dd` | commit `2758a8e` |
 | Validate | `node --check`, build + Android, hash khớp; build nạp cả 2 acc | `CURRENT_STATE.md` mục 26 |
 | Còn lại | Live-test phiên Tiên Tôn sau: kỳ vọng `matchRestarts` tăng khi kẹt >20s và vào trận nhanh hơn | UNKNOWN |
+
+---
+
+## 26. Cast trong giờ event far-ring (2026-11-30 19:58 GMT+7)
+
+| Việc | Trạng thái | Evidence |
+|---|---|---|
+| Chẩn đoán | DONE — 3 gate: event-priority upcoming hold, scene arbiter chặn HitRun, centre-tap mover kẹt | CDP trước fix |
+| Patch 1 | DONE — upcoming defer + centre-tap watchdog, build `02898053b686` | commit `6b15c1c` |
+| Patch 2 | DONE — scene combat lease khi far-ring inside, build `344252a5e5c0` | commit `4bdda5b` |
+| Validate | `node --check` 3 file, build + Android, hash khớp; build đã nạp nhưng event đóng | `CURRENT_STATE.md` mục 27 |
+| Còn lại | Kỳ event sau kiểm tra HitRun không `OFF` vì `upcoming event`, `fastCasts` >0 trong lead, event vẫn vào lúc mở | UNKNOWN |

@@ -607,3 +607,16 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
 - Module cũ: `atMatch=true` → bỏ qua `_U4i()`; `matState=0/1` → return sớm, không bao giờ gửi lại `rqBeginMatch()`. Fix: watchdog khi `matState=1` >=20s → `_U4i()`×2 + `_G4i()`, tối đa 3 lần/lượt, cooldown 20s, reset theo key ngày/lượt, chỉ sau các gate giờ mở/lượt/common/job/combat/UI/reservation. Thêm `matchRestarts`, `matchStuckRetries`, `matchStuckMs` vào status và `_handoff`.
 - `node --check` OK; `npm run build` → `dff0f918c2dd`; Android rebuild; MANIFEST hash khớp. Commit `2758a8e`. Không push.
 - **Chưa live-test**: sau khi nạp build, event báo `daily_or_event_disabled` và `challengeLeft=0` cả 2 acc. Phiên sau, nếu ghép kẹt >20s kỳ vọng `matchRestarts` tăng và vào trận nhanh hơn. Rollback: bỏ nhánh watchdog, trả early-return `native_matching_in_progress`.
+
+---
+
+## 32. Tranh thủ cast trong giờ event, builds `02898053b686` / `344252a5e5c0`
+
+- User: "trong giờ event Linh Lung, Phù Văn, Thiên Quan không cast được" → "vẫn phải tranh thủ cho cast chứ". Live tìm thấy 3 gate chồng nhau:
+  1. `62-event-priority.mjs` hold reservation 5 phút trước event: acc `946` `yield_to_vinh_du`, `stageEnabled=false`, `paused=1`, `exitRequests=1`.
+  2. `02-scene.mjs` `acquire('combat','hitrun')` bị chặn bởi `upcoming event vinh_du` → `KVPV_HITRUN1.running=false`, TH300 mất combat owner.
+  3. acc `941` dù event defer vẫn kẹt `centre_tap_native_move_in_flight` do `mover.running()` không có tiến triển.
+- Fix: `62-event-priority.mjs` thêm `farBossInside()` và defer hold khi `phase==='upcoming'` trên 3 map far-ring; `02-scene.mjs` cho phép combat lease khi `farScope.inside===true` dù có reservation; `08-range-evidence.mjs::centreTapTick()` watchdog dừng native path sau 1.2s không tiến triển (`centre_tap_stalled_native_move_stopped`). Event vẫn `yieldStage()` lúc mở.
+- `node --check` 3 file OK; build `02898053b686` rồi `344252a5e5c0`; Android rebuild; MANIFEST hash khớp. Commits `6b15c1c`, `4bdda5b`. Không push.
+- Chưa live verify vì sau khi nạp build event đóng và cả 2 acc `OUTSIDE`. Kỳ sau: kỳ vọng upcoming không làm HitRun `OFF`, `fastCasts` tăng trong lead, event vẫn vào đúng giờ mở, centre-tap không kẹt quá 1.2s.
+- Rollback: revert `4bdda5b` và `6b15c1c`.
