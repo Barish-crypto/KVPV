@@ -103,7 +103,8 @@ const collector = `(() => {
       let lane = null;
       try { lane = combat.status()?.lanes?.movement?.owner ?? null; } catch (_) {}
       rec('move', 'moveTo', running === true ? 'conflict_candidate' : 'ok',
-        { running, lane, args: args.map(n => Number(n)).filter(Number.isFinite) });
+        { running, lane, args: args.map(n => Number(n)).filter(Number.isFinite),
+          stack: String(new Error().stack || '').split('\\n').slice(2, 5).join(' | ').slice(0, 320) });
       return nativeMoveTo.apply(this, args);
     }
   });
