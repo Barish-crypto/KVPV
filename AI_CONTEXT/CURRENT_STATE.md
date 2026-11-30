@@ -372,3 +372,15 @@ Chỉ khi người dùng phê duyệt cụ thể từng ID. Khi đó:
 | Fix | Bỏ hook selector/combat; `castPackage()` chạy từ timer 250ms, hỏi shared sweep, commit, gọi `KVPV_SKILL_CAST_VERIFY.cast()` | CONFIRMED source `86-tien-duyen-dai-chien.mjs:153-171` |
 | Live | 6s sau nạp build `b0f603d0c442`: `mvtExceptions=0`, `td.error=''`; event đã đóng (`map=2992`) nên chưa đo package cast trên boss | CONFIRMED / UNKNOWN |
 | Commit | `485fade` (thử selector hook), `6b6bd6f` (bỏ hook); rebuild FULL/ESM/MANIFEST/Edge/Android, hash khớp; không push | CONFIRMED |
+
+---
+
+## 30. Full skill package mọi map — build `1a804432521e`
+
+| Item | Giá trị hiện tại | Class |
+|---|---|---|
+| Patch | `packageScopeCheck()` trong `sync()` gọi `applyToScope(map/kind)` khi đổi map; thêm `appliedScopeKey` | CONFIRMED source `50-companion-combat.mjs:984-1001/836-842/964` |
+| Phạm vi | Mọi map, kể cả event; `TRU_TIEN` vẫn basic-only, tower goal 305, map khác 310 | CONFIRMED |
+| Live | acc `946` build `1a804432521e`, `scopeKey=2994/OUTSIDE`, `drift=0`, `lastError=''` | CONFIRMED |
+| Không đổi | Clone-safe, farSupport, cooldown/animation/range/target/RPC; không wrap native method | CONFIRMED |
+| Commit | `80a77b4`; rebuild FULL/ESM/MANIFEST/Edge/Android, hash khớp; không push | CONFIRMED |

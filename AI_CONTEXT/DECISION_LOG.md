@@ -116,6 +116,14 @@
 - **Alternative bị loại:** xoá module khỏi profile/schema — mất tính năng đang có; chỉ thêm `stop` mà thiếu `start` — desktop control restart sẽ không chạy lại được; tạo wrapper riêng — vi phạm minimal policy.
 - **Trạng thái:** CONFIRMED source build `a03a506de639`; harness 45/45. Live verify UNKNOWN. Không đụng `allowKNB:false` hay logic nhiệm vụ.
 
+## D-48 — Áp dụng full skill package trên mọi map
+
+- **Quyết định:** Trong `50-companion-combat.mjs`, `packageScopeCheck()` chạy từ `sync()` và gọi `applyToScope(kind, goalFor(kind))` mỗi khi key `map/kind` đổi. Status có `appliedScopeKey`. `applySkillPackage()` vẫn chạy định kỳ qua `packageAutoCheck()`.
+- **Lý do:** `applyToScope()` trước đây chỉ được gọi bởi module 11/16/17 (Thiên Quan/Linh Lung/Phù Văn); các map khác và map event chỉ nhận nửa gói (companion/tuyệt học) chứ không có profile basic/TH của TH300. User yêu cầu áp dụng "tất cả map kể cả map event".
+- **Giữ nguyên:** `allowTuyetHoc=false` cho `TRU_TIEN`, goal 305 cho tower/310 cho map khác, `farSupport`/clone-safe/native cooldown/RPC không đổi. Không wrap native method nên không lặp lỗi `_h._mvt`.
+- **Trạng thái:** CONFIRMED source build `1a804432521e`, commit `80a77b4`. Live acc `946`: `scopeKey=2994/OUTSIDE`, build mới, `drift=0`, `lastError=''`. Chưa có A/B DPS trên từng map, nhưng cấu hình package được xác nhận đã apply theo map.
+- **Rủi ro:** re-apply khi đổi map có thể reset cursor basic; chỉ xảy ra đúng lúc map đổi và `applyToScope()` đã có guard giữ profile zero-wait. Rollback bỏ `packageScopeCheck()`.
+
 ## D-47 — Bỏ hook native trong Tiên Duyên để hết `_h._mvt`
 
 - **Quyết định:** `86-tien-duyen-dai-chien.mjs` không wrap `_f7t`/`combat` nữa. `castPackage()` chạy từ timer 250ms, hỏi shared sweep bằng selector thật, commit rồi gọi `KVPV_SKILL_CAST_VERIFY.cast()`. `marryBattle` giữ nguyên luồng rương/auto-attack native.

@@ -640,3 +640,12 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
 - Fix cuối (`6b6bd6f`, build `b0f603d0c442`): `86-tien-duyen-dai-chien.mjs` bỏ hoàn toàn hook `_f7t`/`combat`; hàm `castPackage()` chạy từ timer 250ms, hỏi `KVPV_MAP_SKILL_SWEEP` bằng selector thật, commit, rồi `KVPV_SKILL_CAST_VERIFY.cast()`. `marryBattle` giữ nguyên rương/auto-attack native; có cooldown 300ms riêng và fallback native khi sweep rỗng.
 - `node --check`, build + Android, hash MANIFEST khớp. Live 6s sau nạp: `mvtExceptions=0`, `td.error=''`; event đã đóng (`map=2992`, `event_entry_retry_limit`) nên chưa đo package cast trên boss. Không push.
 - Rollback: revert `6b6bd6f` rồi `485fade`. Nếu tái phát, đừng wrap native method trong module này nữa.
+
+---
+
+## 35. Full skill package mọi map, build `1a804432521e`
+
+- User: "áp dụng gói skill cho tất cả map kể cả map event". Trước đây `applyToScope()` chỉ nằm ở module 11/16/17 (3 far-ring); các map khác chỉ có `applySkillPackage()` định kỳ cho companion/tuyệt học, không có profile basic/TH của TH300 theo map.
+- Fix: `50-companion-combat.mjs` thêm `packageScopeCheck()` gọi từ `sync()`: key `map/kind`, đổi thì `applyToScope(kind, KVPV_FAR_STANDOFF.goalFor(kind))`. Thêm `appliedScopeKey` vào status. `packageAutoCheck()` giữ nguyên. `TRU_TIEN` vẫn basic-only; tower 305/map khác 310; clone-safe/farSupport/cooldown/RPC không đổi; không wrap native method.
+- `node --check` OK; `npm run build` → `1a804432521e`; Android rebuild; MANIFEST hash khớp. Commit `80a77b4`. Không push.
+- Live acc `946`: build mới, `appliedScopeKey='2994/OUTSIDE'`, `drift=0`, `lastError=''`. Chưa có A/B DPS từng map. Rollback: bỏ `packageScopeCheck()` và status field.

@@ -317,3 +317,13 @@
 | Patch cuối | DONE — bỏ hook, cast từ timer qua verified cast; build `b0f603d0c442` | commit `6b6bd6f` |
 | Validate | `node --check`, build + Android, hash khớp; live 6s `mvtExceptions=0`, `td.error=''` | `CURRENT_STATE.md` mục 29 |
 | Còn lại | Kỳ event sau kiểm tra `packageCasts` tăng, fallback giảm, rương/reward nguyên | UNKNOWN |
+
+---
+
+## 29. Full package mọi map (2026-11-30 20:20 GMT+7)
+
+| Việc | Trạng thái | Evidence |
+|---|---|---|
+| Patch | DONE — `packageScopeCheck()` theo key `map/kind`, status `appliedScopeKey`; build `1a804432521e` | commit `80a77b4` |
+| Validate | `node --check`, build + Android, hash khớp; live `scopeKey=2994/OUTSIDE`, drift 0 | `CURRENT_STATE.md` mục 30 |
+| Còn lại | Kiểm tra trên map event/sub-scene khác khi đổi map; đảm bảo không reset cursor có hại | — |
