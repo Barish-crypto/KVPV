@@ -3501,11 +3501,31 @@ __esmLocal266=bind;
         const goal=targetDistance();
         const castBand=goal!==null&&tqCastBand(d,goal);
         if(castBand){
+          // Inside the band but too close: the wide 8-unit cast gate used to
+          // let the actor sit at ~303 and look like it hugs the Boss. Nudge
+          // radially back to the goal once per cooldown, without blocking the
+          // cast. Native movement lane and mover.running() still gate the move.
+          const nudge=goal-d>4&&typeof r.m?.running==='function'&&r.m.running()!==true&&
+            Date.now()-ST.lastMove>=1500;
           // On the ring: stop all paths and cast from the fixed standoff spot.
-          if(ST.positioning&&ST.moveGoal){ST.ownMove=true;try{r.m.stop?.();}finally{ST.ownMove=false;}}
+          if(ST.positioning&&ST.moveGoal&&!nudge){ST.ownMove=true;try{r.m.stop?.();}finally{ST.ownMove=false;}}
           resetRingRecovery();
           ST.positioning=false;ST.moveGoal=null;ST.positionSample=null;ST.positionRetries=0;
           ST.positionOffset=0;ST.positionCommands=0;ST.positionPause=null;ST.lastReason='standing_still';
+          if(nudge){
+            const a=loc(r.a),b=loc(r.c?.target);
+            if(a&&b&&typeof r.m.moveTo==='function'){
+              const owned=W.KVPV?.core?.scene?.combat?.claim?.('08-range-evidence',80,'movement')===true;
+              if(owned){try{
+                const ux=(a.x-b.x)/Math.max(d,1),uy=(a.y-b.y)/Math.max(d,1);
+                const x=b.x+ux*goal,y=b.y+uy*goal;
+                ST.ownMove=true;
+                try{r.m.moveTo(x,y);}finally{ST.ownMove=false;}
+                ST.moveGoal={x,y};ST.moves++;ST.lastMove=Date.now();
+                ST.lastReason='radial_outward_nudge';
+              }finally{W.KVPV?.core?.scene?.combat?.withdraw?.('08-range-evidence','movement');}}
+            }
+          }
           // Holding the ring is not a reason to stop casting. If the exact
           // waypoint tolerance just missed but the shared cast band still
           // accepts the distance, fire from here instead of standing frozen.
