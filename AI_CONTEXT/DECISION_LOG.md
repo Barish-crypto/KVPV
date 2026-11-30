@@ -116,6 +116,14 @@
 - **Alternative bị loại:** xoá module khỏi profile/schema — mất tính năng đang có; chỉ thêm `stop` mà thiếu `start` — desktop control restart sẽ không chạy lại được; tạo wrapper riêng — vi phạm minimal policy.
 - **Trạng thái:** CONFIRMED source build `a03a506de639`; harness 45/45. Live verify UNKNOWN. Không đụng `allowKNB:false` hay logic nhiệm vụ.
 
+## D-44 — Watchdog cho ghép Tiên Tôn bị kẹt ở matState=1
+
+- **Quyết định:** Trong `74-tien-ton-native-auto.mjs`, nếu auto gốc đang bật (`atMatch=true`) nhưng `matState=1` liên tục >=20s, gọi `_U4i()` hai lần (tắt/bật auto) rồi `_G4i()` (`rqBeginMatch`) để gửi lại lệnh ghép. Giới hạn 3 lần/lượt, cooldown 20s, reset theo key ngày/lượt; chỉ chạy sau các gate giờ mở, lượt, common map, daily job, combat, user UI, reservation.
+- **Lý do:** live CDP cho thấy acc `941` ở trạng thái `native_matching_in_progress` với `autoNative=true`, `ownedAuto=false`, `queueAttempts=0`; module chỉ chờ nên không gửi lệnh mới. User xác nhận tắt/bật tay thì vài giây có đối thủ. Inspect native: `_U4i()` toggle `atMatch`, `_G4i()` gọi `rqBeginMatch()` — đúng thao tác tay.
+- **Alternative bị loại:** gọi `_G4i()` liên tục khi `matState=1` — có thể spam server; auto toggle ngay lần đầu — có thể cắt một lượt ghép đang tiến triển; bỏ qua gate — rủi ro cướp cảnh/daily job.
+- **Trạng thái:** CONFIRMED source build `dff0f918c2dd`, commit `2758a8e`. Không live-test được vì sau khi nạp event đã `daily_or_event_disabled` và `challengeLeft=0` cả 2 acc. Khi mở lại phiên sau, kỳ vọng `matchRestarts` tăng nếu ghép kẹt >20s và vào trận nhanh hơn.
+- **Rủi ro:** tự động toggle auto dù auto có thể do user bật thủ công — nhưng trạng thái cuối vẫn `atMatch=true`, tối đa 3 lần/lượt. Rollback về early-return `native_matching_in_progress`.
+
 ## D-43 — A/B runtime giữ cấu hình hiện tại
 
 - **Quyết định:** Giữ A (`TH 500/2`, ask `20/20`, companion main `22/s` + `4/poll`, clone `5/s` + `1/poll`). Không đổi source/build sau A/B.

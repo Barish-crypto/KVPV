@@ -269,3 +269,14 @@
 | Kết quả | Acc `941` A +10.8%; acc `946` B cao hơn nhưng window không đủ → UNKNOWN | `CURRENT_STATE.md` mục 25 |
 | Restore | DONE — verify `ask=20/far=20/gap=500/streak=2/ccMain=22/4/ccClone=5/1` | CDP |
 | Hành động | Giữ cấu hình hiện tại; không commit source/build; lặp A/B main khi boss ổn định | D-43 |
+
+---
+
+## 25. Watchdog ghép Tiên Tôn (2026-11-30 19:55 GMT+7)
+
+| Việc | Trạng thái | Evidence |
+|---|---|---|
+| Chẩn đoán | DONE — module chỉ chờ khi `matState=1`, không retry; toggle tay gọi `_U4i()` + `_G4i()` | CDP + native function source |
+| Patch | DONE — watchdog 20s, max 3/lượt, cooldown 20s, sau mọi gate; build `dff0f918c2dd` | commit `2758a8e` |
+| Validate | `node --check`, build + Android, hash khớp; build nạp cả 2 acc | `CURRENT_STATE.md` mục 26 |
+| Còn lại | Live-test phiên Tiên Tôn sau: kỳ vọng `matchRestarts` tăng khi kẹt >20s và vào trận nhanh hơn | UNKNOWN |

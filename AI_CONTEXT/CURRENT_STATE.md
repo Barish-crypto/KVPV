@@ -322,3 +322,16 @@ Chỉ khi người dùng phê duyệt cụ thể từng ID. Khi đó:
 | Acc `941` | A `6.44B/s` vs B `5.81B/s` → **+10.8%**; 4 window đủ 11.8s, `fast 351/327/346/220` | CONFIRMED nhưng A/B ngắn |
 | Acc `946` | Đang **LINH_LUNG tháp**, không phải TQ: A `62.9B/s` vs B `72.4B/s` (−13.2%); B window chỉ `6.3s`/`9.5s` do đổi wave/boss tháp | UNKNOWN / không kết luận |
 | Quyết định | Giữ A, không revert; verify runtime restored đúng; không source/build change | CONFIRMED |
+
+---
+
+## 26. Tiên Tôn ghép tìm đối thủ chậm — build `dff0f918c2dd`
+
+| Item | Giá trị hiện tại | Class |
+|---|---|---|
+| Triệu chứng | Vào được event nhưng lần đầu ghép lâu; tắt/bật auto tay thì vài giây có đối thủ | CONFIRMED user report |
+| Nguyên nhân | `74-tien-ton-native-auto.mjs` thấy `atMatch=true` thì không toggle; thấy `matState=0/1` thì chỉ `native_matching_in_progress` → không gửi `rqBeginMatch()` mới. Live acc `941`: `autoNative=true`, `ownedAuto=false`, `queueAttempts=0` | CONFIRMED CDP + source |
+| Native | `_U4i()` toggle `atMatch`; `_G4i()` = `checkEnterScene(2171) && _n_i() && rqBeginMatch()` | CONFIRMED CDP function source |
+| Fix | Watchdog `matState=1` >=20s → `_U4i()`×2 + `_G4i()`, max 3/lượt, cooldown 20s, sau mọi gate khác; thêm `matchRestarts/matchStuckRetries/matchStuckMs` vào status | CONFIRMED source `74-tien-ton-native-auto.mjs` |
+| Validate | `node --check`, build + Android, hash khớp; build đã nạp nhưng event `daily_or_event_disabled`, `challengeLeft=0` → chưa live-test được | UNKNOWN |
+| Commit | `2758a8e`; không push | CONFIRMED |

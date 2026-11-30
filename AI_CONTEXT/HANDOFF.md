@@ -597,3 +597,13 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
 - Acc `946` (main): đang **LINH_LUNG tháp**, không phải TQ. A `62.9B/s` vs B `72.4B/s` (−13.2%) nhưng window B chỉ `6.3s`/`9.5s` do đổi wave/boss tháp — **không đủ để kết luận main yếu đi**. Cần lặp bằng metric damage/wave nếu muốn so riêng trên tháp, hoặc chờ TQ ổn định.
 - Đã restore A trong `finally` và verify: `ask=20, far=20, gap=500, streak=2, ccMain=22/4, ccClone=5/1`. Không đổi source/build, không commit production.
 - Quyết định D-43: giữ A. Nếu muốn khẳng định trên acc chính, chạy lại A/B với điều kiện cùng boss ID và thời gian bằng nhau.
+
+---
+
+## 31. Tiên Tôn ghép chậm lần đầu, build `dff0f918c2dd`
+
+- User hỏi tại sao vào được Tiên Tôn nhưng ghép lần đầu lâu, còn tắt/bật tay thì vài giây tìm thấy người. Live CDP lúc 19:4x: acc `941` `autoNative=true`, `ownedAuto=false`, `queueAttempts=0`, reason `native_matching_in_progress`, `matState` dao động `0/1`; acc `946` đã hết lượt.
+- Inspect hàm gốc: `_U4i()` là `atMatch = !atMatch`; `_G4i()` là `checkEnterScene(2171) && _n_i() && rqBeginMatch()`. Vậy thao tác tay thực chất reset auto rồi gửi lại lệnh ghép.
+- Module cũ: `atMatch=true` → bỏ qua `_U4i()`; `matState=0/1` → return sớm, không bao giờ gửi lại `rqBeginMatch()`. Fix: watchdog khi `matState=1` >=20s → `_U4i()`×2 + `_G4i()`, tối đa 3 lần/lượt, cooldown 20s, reset theo key ngày/lượt, chỉ sau các gate giờ mở/lượt/common/job/combat/UI/reservation. Thêm `matchRestarts`, `matchStuckRetries`, `matchStuckMs` vào status và `_handoff`.
+- `node --check` OK; `npm run build` → `dff0f918c2dd`; Android rebuild; MANIFEST hash khớp. Commit `2758a8e`. Không push.
+- **Chưa live-test**: sau khi nạp build, event báo `daily_or_event_disabled` và `challengeLeft=0` cả 2 acc. Phiên sau, nếu ghép kẹt >20s kỳ vọng `matchRestarts` tăng và vào trận nhanh hơn. Rollback: bỏ nhánh watchdog, trả early-return `native_matching_in_progress`.
