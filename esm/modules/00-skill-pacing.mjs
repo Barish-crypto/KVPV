@@ -49,13 +49,12 @@ export function initialize(){
 
 /* Bounded pacing based on completed direct-hit observations, not send counts. */
 
-window.KVPV_ASK_GAP_MS=50;
-// Far-ring bosses stand at the fixed 310 ring and the pacer is already 1ms,
-// so this shared ask floor is the cap on main-actor asks (~50/s at 20ms).
-// Native cooldown/animation still decide the real cast rate. This tighter
-// floor applies ONLY to THIEN_QUAN / LINH_LUNG / PHU_VAN;
-// every other map keeps the documented 50ms default. 8ms was the historical
-// client-disconnect floor, so the override is clamped to >=8ms in the consumer.
+window.KVPV_ASK_GAP_MS=20;
+// One ask floor for every map: the shared 50ms default capped normal maps at
+// ~20 asks/s while far ring already used 20ms (~50/s). User wants the higher
+// cadence everywhere; native cooldown/animation/server still decide the real
+// cast rate. 8ms remains the historical client-disconnect floor and the
+// far-ring consumer still clamps its own override to >=8ms.
 window.KVPV_FAR_ASK_GAP_MS=20;
 const FAR_RING_SCOPES=Object.freeze(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
 // All three far-ring scopes stand still and keep casting; the 310 back-off
