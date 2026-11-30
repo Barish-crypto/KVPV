@@ -387,4 +387,11 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
 - ACK: 3 sự kiện, đều `6365`, payload lệch `+8780ms/+8952ms/-9812ms` so với `ts` ghi nhận; không có `5081`, không có timestamp `sendAndWait` → BUG-11 vẫn POSSIBLE.
 - Scheduler: `sched` luôn `{}` → telemetry `KVPV_UNIFIED29.status(false)` không trả `fired/slow/errors`; BUG-12 vẫn INERT, không có bằng chứng callback async.
 
+### 15.6 Auto trace bridge (không cần Console)
+
+- Server local tạm: `127.0.0.1:8766/trace`, ghi POST body vào `.kvpv-live/diagnostics/auto-trace.json`; CORS mở cho `sendBeacon`.
+- Instrumentation tạm nằm trong `esm/modules/02-scene.mjs` (commit `8ffb2bc`, build `a21edf574ac4`): tự stop console trace cũ, wrap `moveTo`/ACK, sample 1 Hz, `sendBeacon` sau 180s.
+- Native host watch artifact → `emitFull()` → extension tự inject bundle mới vào tab game; **không cần bấm F12 hay dán snippet**.
+- Cleanup sau khi có trace: khôi phục `02-scene.mjs` từ `.kvpv-live/diagnostics/02-scene.auto-trace.backup.mjs`, rebuild, commit revert, tắt server 8766.
+
 
