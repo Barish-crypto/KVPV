@@ -1,0 +1,427 @@
+/*
+ * KVPV read-only forensic reproduction harness.
+ *
+ * Two evidence classes:
+ *   REAL-SOURCE - imports the current canonical createCombatDispatcher or
+ *                 reads canonical source text/bundles; no game state involved.
+ *   MODEL       - a faithful miniature of a documented source path, run with
+ *                 mock timers/promises. A PASS proves the mechanism is
+ *                 executable, NOT that it happened in a live game session.
+ *
+ * No production file is written. No native/game RPC is invoked. All "commands"
+ * below are local strings in this harness.
+ */
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createRequire } from 'node:module';
+
+const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
+const require = createRequire(import.meta.url);
+const read = rel => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+const src = rel => read(rel).replace(/\r\n/g, '\n');
+const results = [];
+
+function record(id, mode, title, ok, detail) {
+  results.push({ id, mode, title, ok, detail });
+  console.log(`${ok ? 'PASS' : 'FAIL'} | ${id} | ${mode} | ${title} | ${detail}`);
+}
+function test(id, mode, title, fn) {
+  try { fn(); record(id, mode, title, true, 'assertions satisfied'); }
+  catch (e) { record(id, mode, title, false, String(e?.message ?? e)); }
+}
+async function testAsync(id, mode, title, fn) {
+  try { await fn(); record(id, mode, title, true, 'assertions satisfied'); }
+  catch (e) { record(id, mode, title, false, String(e?.message ?? e)); }
+}
+function sourceHas(id, title, file, checks) {
+  test(id, 'REAL-SOURCE', title, () => {
+    const text = src(file);
+    for (const [label, re] of checks) assert.match(text, re, `${file}: ${label}`);
+  });
+}
+
+// The dispatcher itself is imported from current canonical source.
+globalThis.window ??= globalThis;
+const { createCombatDispatcher } = await import(
+  pathToFileURL(path.join(ROOT, 'esm/modules/02-scene.mjs')).href
+);
+function dispatcher(initial = 0) {
+  let clock = initial;
+  let ctx = 'ctx-1';
+  const api = createCombatDispatcher({
+    now: () => clock,
+    context: () => ctx,
+    settleMs: 250,
+    ttlMs: 1200
+  });
+  return {
+    api,
+    at: t => { clock = t; },
+    context: v => { ctx = v; },
+    status: () => api.status()
+  };
+}
+
+console.log('=== KVPV FORENSIC REPRODUCTION (read-only) ===');
+
+/* ------------------------------------------------------------------ *
+ * REAL-SOURCE: dispatcher mechanisms
+ * ------------------------------------------------------------------ */
+
+test('D-01', 'REAL-SOURCE', 'equal-priority incumbent starves newcomer until full TTL + settle', () => {
+  const d = dispatcher();
+  d.at(0); assert.equal(d.api.claim('A', 50), false);
+  d.at(250); assert.equal(d.api.claim('A', 50), true);
+  d.at(300); assert.equal(d.api.claim('B', 50), false);
+  d.at(1451); assert.equal(d.api.claim('B', 50), false);
+  d.at(1701); assert.equal(d.api.claim('B', 50), true);
+  assert.equal(d.status().lanes.player.owner, 'B');
+});
+
+test('D-02', 'REAL-SOURCE', 'expired candidate reuses stale firstSeen when no call prunes it', () => {
+  const d = dispatcher();
+  d.at(0); assert.equal(d.api.claim('A', 50), false);
+  d.at(200); assert.equal(d.api.claim('B', 50), false);
+  d.at(1301); assert.equal(d.api.claim('A', 50), true);
+  const rows = d.status().lanes.player.candidates;
+  assert.equal(rows.find(r => r.sender === 'A').expiresInMs, 1200);
+  assert.equal(rows.find(r => r.sender === 'B').expiresInMs, 99);
+
+  const control = dispatcher();
+  control.at(0); control.api.claim('A', 50);
+  control.at(200); control.api.claim('B', 50);
+  control.at(1201); control.status(); // pruning occurs here
+  control.at(1301); assert.equal(control.api.claim('A', 50), false);
+});
+
+test('D-03', 'REAL-SOURCE', 'two forceClaim calls in one timestamp both succeed', () => {
+  const d = dispatcher();
+  d.at(0); d.api.claim('A', 50);
+  d.at(250); assert.equal(d.api.claim('A', 50), true);
+  d.at(260);
+  assert.equal(d.api.forceClaim('B', 80), true);
+  assert.equal(d.api.forceClaim('C', 90), true);
+  assert.equal(d.status().lanes.player.owner, 'C');
+  assert.equal(d.status().lanes.player.candidates.length, 3);
+});
+
+test('D-04', 'REAL-SOURCE', 'context change clears lanes but a previously admitted caller keeps its boolean', () => {
+  const d = dispatcher();
+  d.at(0); d.api.claim('A', 50);
+  d.at(250); const admitted = d.api.claim('A', 50);
+  assert.equal(admitted, true);
+  d.context('ctx-2');
+  const after = d.status();
+  assert.deepEqual(after.lanes.player?.candidates ?? [], []);
+  assert.equal(after.lanes.player?.owner ?? null, null);
+  // The caller still holds `admitted === true`; no revoke API exists.
+  assert.equal(Object.keys(d.api).includes('revalidate'), false);
+  assert.equal(Object.keys(d.api).includes('revoke'), false);
+});
+
+test('D-05', 'REAL-SOURCE', 'failed claim leaves a candidate behind', () => {
+  const d = dispatcher();
+  d.at(0); d.api.claim('A', 50);
+  d.at(250); assert.equal(d.api.claim('A', 50), true);
+  d.at(300); assert.equal(d.api.claim('B', 50), false);
+  assert.ok(d.status().lanes.player.candidates.some(r => r.sender === 'B'));
+});
+
+test('D-06', 'REAL-SOURCE', 'dead withdrawal returns false and creates no lane', () => {
+  const d = dispatcher();
+  assert.equal(d.api.withdraw('09-range-keeper310', 'player'), false);
+  assert.equal(Object.hasOwn(d.status().lanes, 'player'), false);
+});
+
+test('D-07', 'REAL-SOURCE', 'movement lane released before native move completes can be re-claimed', () => {
+  const d = dispatcher();
+  d.at(0);
+  assert.equal(d.api.forceClaim('08-far-ring-recovery', 90, 'movement'), true);
+  const commands = ['moveTo(310-ring)']; // local mock only
+  d.api.withdraw('08-far-ring-recovery', 'movement'); // source: 08:3811
+  d.at(250); // first claim after withdrawal must complete the 250 ms settle
+  assert.equal(d.api.claim('84-basic310-universal', 50, 'movement'), false);
+  d.at(500); // still below the 1800..2200 ms native move (08:3824)
+  assert.equal(d.api.claim('84-basic310-universal', 50, 'movement'), true);
+  commands.push('second moveTo while first is still in flight');
+  assert.equal(commands.length, 2);
+});
+
+test('D-08', 'REAL-SOURCE', 'frozen dispatcher surface has no token/revoke/generation', () => {
+  const keys = Object.keys(dispatcher().api).sort();
+  assert.deepEqual(keys, ['claim', 'forceClaim', 'reset', 'status', 'withdraw']);
+  sourceHas('D-08b', 'frozen surface at 02-scene.mjs:161', 'esm/modules/02-scene.mjs', [
+    ['Object.freeze', /return Object\.freeze\(\{claim,forceClaim,withdraw,status,reset\}\)/]
+  ]);
+});
+
+/* ------------------------------------------------------------------ *
+ * REAL-SOURCE: structural conditions cited by the older reports
+ * ------------------------------------------------------------------ */
+
+test('RC-08-STATIC', 'REAL-SOURCE', '04-engine execute() sets ST.busy before try and uses void execute() at caller', () => {
+  const text = src('esm/modules/04-engine.mjs');
+  const start = text.indexOf('async function execute(op)');
+  const end = text.indexOf('__esmLocal1926=execute', start);
+  assert.ok(start > 0 && end > start, 'execute() body located');
+  const body = text.slice(start, end);
+  const busy = body.indexOf('ST.busy=true');
+  const bag = body.indexOf('const b=bag()');
+  const count = body.indexOf('getItemCountById?.(op.result)');
+  const tryAt = body.indexOf('try{', busy);
+  const fin = body.indexOf('finally{ST.pending=null;ST.busy=false;}');
+  assert.ok(busy >= 0 && bag > busy && count > bag && tryAt > count && fin > tryAt,
+    'busy=true -> bag() -> getItemCountById -> try -> finally ordering');
+  assert.match(text, /void execute\(op\);/);
+});
+
+sourceHas('RC-01-STATIC', 'interrupted captured before await at 31-four-async-scans.mjs:152-164',
+  'esm/modules/31-four-async-scans.mjs', [
+    ['capture', /const interrupted=__getKVPV2\(\)\?\.manual===true/],
+    ['await', /const observed=await adapter\.inspect\(\);/],
+    ['late read', /if\(interrupted\)\{/]
+  ]);
+
+test('RC-02-STATIC', 'REAL-SOURCE', 'four-scans stop() does not clear busy or pending', () => {
+  const text = src('esm/modules/31-four-async-scans.mjs');
+  const start = text.indexOf('function stop(){enabled=false;generation++');
+  const body = text.slice(start, start + 260);
+  assert.ok(body.includes('generation++') && body.includes('clearInterval'));
+  assert.equal(/lane\.busy\s*=/.test(body), false);
+  assert.equal(/lane\.pending\s*=/.test(body), false);
+});
+
+test('RC-04-STATIC', 'REAL-SOURCE', 'radar latches R.key unconditionally after dispatch result', () => {
+  const text = src('esm/modules/31-map-task-radar.mjs');
+  const start = text.indexOf('function dispatch(options={})');
+  const body = text.slice(start, start + 3800);
+  assert.match(text, /return \{action:'none',reason:'no_verified_executor'\}/); // runGeneric :278
+  assert.match(body, /R\.key=key;R\.lastAt=now/); // dispatch :316, no action gate
+  assert.match(body, /if\(options\.force!==true&&key===R\.key\)/); // :299
+});
+
+test('LIFE-STATIC-1', 'REAL-SOURCE', '43-context-brain re-arms autoPve at init without stopping an old instance', () => {
+  const text = src('esm/modules/43-context-brain.mjs');
+  const start = text.indexOf('export function initialize()');
+  const head = text.slice(start, start + 900);
+  assert.equal(/old\??\.stop\?\.\(\)/.test(head), false, 'no old.stop() in initialize head');
+  assert.match(text, /autoPve\.timer=schedule\(autoPveTick,1000\)/);
+  assert.match(text, /initializeAutoPve\(\);/);
+});
+
+test('LIFE-STATIC-2', 'REAL-SOURCE', '31-map-task-radar and 00-skill-async-observer DO stop previous instance (old claim rejected)', () => {
+  assert.match(src('esm/modules/31-map-task-radar.mjs'), /old=\_\_getKVPV5\(\),carry=old\?\._handoff\?\.\(\);old\?\.stop\?\.\(\);/);
+  assert.match(src('esm/modules/00-skill-async-observer.mjs'), /const W=window,old=__getKVPV0\(\);old\?\.stop\?\.\(\);/);
+});
+
+test('LIFE-STATIC-3', 'REAL-SOURCE', 'build.cjs prepareUpdate stop-list omits the five audited controllers', () => {
+  const text = src('build.cjs');
+  const start = text.indexOf('const prepareUpdate=');
+  const body = text.slice(start, text.indexOf('function makeBundle', start));
+  assert.match(body, /W\.KVPV_TH300\?\.stop\?\.\('user'\)/);
+  for (const name of ['KVPV_TQ_AUTO_CONTROL', 'KVPV_LINHLUNG_TH', 'KVPV_MAP_TASK_RADAR', 'KVPV_SKILL_ASYNC_OBSERVER', 'KVPV_CONTEXT_BRAIN'])
+    assert.equal(body.includes(name), false, `stop-list omits ${name}`);
+});
+
+test('LIFE-STATIC-4', 'REAL-SOURCE', '43-context-brain is bootstrap; 11/17/31/00 are dashboard-selectable', () => {
+  const catalog = require(path.join(ROOT, 'live/runtime-bundles.cjs')).moduleCatalog(ROOT);
+  assert.ok(catalog.bootstrap.includes('43-context-brain.js'), '43 is bootstrap');
+  for (const name of ['11-auto-tianquan.js', '17-linh-lung-th.js', '31-map-task-radar.js', '00-skill-async-observer.js'])
+    assert.equal(catalog.bootstrap.includes(name), false, `${name} is not bootstrap`);
+});
+
+test('LIFE-STATIC-5', 'REAL-SOURCE', '72-desktop-control only installs a module when its API is missing', () => {
+  const text = src('esm/modules/72-desktop-control.mjs');
+  const start = text.indexOf('function receive(rows)');
+  const body = text.slice(start);
+  assert.match(body, /apis\.some\(api=>!api\|\|typeof api\.stop!=='function'\)/);
+  assert.match(body, /operation='install '\+file;install\(\)/);
+});
+
+test('SCAN-STATIC', 'REAL-SOURCE', 'no requestAnimationFrame in canonical modules', () => {
+  const dir = path.join(ROOT, 'esm/modules');
+  const hits = fs.readdirSync(dir).filter(f => f.endsWith('.mjs'))
+    .filter(f => /requestAnimationFrame/.test(fs.readFileSync(path.join(dir, f), 'utf8')));
+  assert.deepEqual(hits, []);
+});
+
+/* ------------------------------------------------------------------ *
+ * MODEL: mechanisms with mock timers/promises (never game commands)
+ * ------------------------------------------------------------------ */
+
+await testAsync('T-01', 'MODEL', 'exception before try/finally leaves ST.busy stuck', async () => {
+  const ST = { busy: false, pending: null };
+  const execute = async () => {
+    if (!valid() || ST.busy) return;
+    ST.busy = true;
+    const b = bag(); // throws, exactly as the pre-try native read at 04-engine:32994
+    if (b) b.getItemCountById?.();
+    ST.pending = { phase: 'waiting' };
+    try { await Promise.resolve(); }
+    catch (_) { /* halt */ }
+    finally { ST.pending = null; ST.busy = false; }
+  };
+  function valid() { return true; }
+  function bag() { throw new Error('mock native getter throw'); }
+  await execute().catch(() => {}); // harness catch keeps the runner alive; production caller uses void execute(op)
+  assert.equal(ST.busy, true, 'finally was skipped');
+  assert.equal(ST.pending, null, 'pending was never created');
+});
+
+await testAsync('T-02', 'MODEL', 'stop during await then restart loses one scan because busy survives', async () => {
+  let enabled = true, generation = 0;
+  const lanes = { tui: { busy: false } };
+  const token = generation;
+  const scan = async () => {
+    if (!enabled || lanes.tui.busy) return 'skipped:busy';
+    lanes.tui.busy = true;
+    try {
+      await Promise.resolve(); // mock adapter.inspect()
+      if (!enabled || token !== generation) return 'aborted:generation';
+      return 'executed';
+    } finally { lanes.tui.busy = false; } // source :193
+  };
+  const stop = () => { enabled = false; generation++; /* timers cleared, busy not cleared */ };
+  const start = () => { enabled = true; };
+  const first = scan();
+  stop(); start();
+  const second = await scan();
+  assert.equal(second, 'skipped:busy');
+  assert.equal(await first, 'aborted:generation');
+  assert.equal(lanes.tui.busy, false); // finally in the old continuation
+});
+
+await testAsync('T-03', 'MODEL', 'execute failure leaves pending latch visible through _handoff', async () => {
+  let enabled = true, generation = 0;
+  const lane = { busy: false, pending: null, reason: '' };
+  const adapter = {
+    inspect: async () => ({ tasks: [{ key: 'mock-task' }] }),
+    confirm: async () => false,
+    execute: async () => { throw new Error('mock executor failure'); }
+  };
+  const scan = async () => {
+    lane.busy = true;
+    const token = generation;
+    try {
+      await adapter.inspect();
+      if (!enabled || token !== generation) return;
+      lane.pending = { key: 'mock-task', action: 'local-mock', at: 0 };
+      try { await adapter.execute('mock-task', {}); }
+      catch (e) { lane.reason = 'action_error_pending_no_retry'; }
+    } finally { lane.busy = false; }
+  };
+  await scan();
+  assert.deepEqual(lane.pending, { key: 'mock-task', action: 'local-mock', at: 0 });
+  assert.equal(lane.reason, 'action_error_pending_no_retry');
+});
+
+await testAsync('T-04', 'MODEL', 'interrupted snapshot captured before await is reused after gate closes', async () => {
+  let gateOpen = false;
+  const interrupted = gateOpen; // source: 31-four-async-scans.mjs:152-154
+  await Promise.resolve();
+  gateOpen = true; // T1: user UI / EVENT_PRIORITY.hold()
+  let issued = false;
+  if (interrupted) { /* would yield */ } else { issued = true; } // source :179
+  assert.equal(issued, true, 'stale snapshot allowed the mock action');
+});
+
+test('T-05', 'MODEL', 'radar no_executor result still latches key and blocks the next tick', () => {
+  const R = { key: '', busy: false, reason: '' };
+  const needsSameKeyRecovery = key => key.startsWith('scope:'); // map:* keys are never recoverable
+  const dispatch = result => {
+    if (R.busy) return;
+    R.busy = true;
+    try {
+      // result.action === 'none' / reason 'no_verified_executor' (source :278)
+      R.key = 'map:42'; // source :316, unconditional
+      R.reason = result.reason;
+    } finally { R.busy = false; }
+  };
+  dispatch({ action: 'none', reason: 'no_verified_executor' });
+  const next = () => {
+    if (R.key === 'map:42') {
+      if (!needsSameKeyRecovery(R.key)) { R.reason = 'already_entered'; return 'blocked'; }
+    }
+    return 'dispatched';
+  };
+  assert.equal(next(), 'blocked');
+  assert.equal(R.reason, 'already_entered');
+});
+
+test('T-06', 'MODEL', 'second initialize leaves first timer and hook alive; old callback overwrites new state', () => {
+  const intervals = [];
+  const hooks = [];
+  const shared = { owner: null }; // one window-level state, as in W.KVPV_*
+  function makeInstance(label) {
+    let timer = null, hook = null, localEnabled = true;
+    const arm = () => {
+      timer = { label, callback: () => { shared.owner = label; } };
+      intervals.push(timer);
+      hook = () => { shared.owner = label; };
+      hooks.push(hook);
+    };
+    arm(); // source: 17:158 / 43:323
+    shared.owner = label;
+    return { timer, hook, localEnabled };
+  }
+  const first = makeInstance('old');
+  const second = makeInstance('new'); // no old.stop() in 17:158 / 43:323
+  assert.equal(intervals.length, 2);
+  assert.equal(hooks.length, 2);
+  shared.owner = 'new';
+  first.timer.callback(); // stale callback from previous generation
+  assert.equal(shared.owner, 'old', 'stale callback overwrote newer state');
+});
+
+await testAsync('T-07', 'MODEL', 'stop during pending async write, restart, then old promise writes stale value', async () => {
+  const shared = { KVPV_PLAYER_ASK_OPEN: false };
+  let resolveWrite;
+  async function writeOld() {
+    await new Promise(r => { resolveWrite = r; });
+    shared.KVPV_PLAYER_ASK_OPEN = true; // old continuation writes after context changed
+  }
+  writeOld();
+  shared.KVPV_PLAYER_ASK_OPEN = false; // stop()/watchdog reset at 09-modes:676
+  shared.KVPV_PLAYER_ASK_OPEN = false; // new instance start
+  resolveWrite();
+  await Promise.resolve();
+  assert.equal(shared.KVPV_PLAYER_ASK_OPEN, true, 'stale writer won');
+});
+
+test('T-08', 'MODEL', 'two writers race on shared TH300 flag; single writer with no map reset can stay true', () => {
+  const W = { KVPV_TH300_RUNNING: false };
+  // start(): sets true at 08:3703 before the CFG.goal>600 throw at 08:3705
+  const start = goal => { W.KVPV_TH300_RUNNING = true; if (goal > 600) throw new Error('danger range'); };
+  assert.throws(() => start(700));
+  assert.equal(W.KVPV_TH300_RUNNING, true, 'failed start left flag set');
+  // 71:231 and 84:80 both yield while this stale flag is true.
+  const yields71 = W.KVPV_TH300_RUNNING === true;
+  const yields84 = W.KVPV_TH300_RUNNING === true;
+  assert.equal(yields71 && yields84, true);
+});
+
+test('T-09', 'MODEL', 'guard without generation check can admit two senders in one turn', () => {
+  const admitted = [];
+  let owner = null;
+  const forceClaim = (sender, priority) => {
+    if (priority > (owner?.priority ?? -1)) owner = { sender, priority };
+    admitted.push(sender);
+    return true; // 02-scene.mjs:127-129: each call verifies only itself
+  };
+  forceClaim('B', 80);
+  forceClaim('C', 90);
+  assert.deepEqual(admitted, ['B', 'C']);
+  assert.equal(owner.sender, 'C');
+});
+
+/* ------------------------------------------------------------------ */
+
+const failed = results.filter(r => !r.ok);
+console.log('=== SUMMARY ===');
+console.log(`TOTAL=${results.length} PASS=${results.length - failed.length} FAIL=${failed.length}`);
+if (failed.length) {
+  console.log('FAILED: ' + failed.map(r => r.id).join(', '));
+  process.exitCode = 1;
+}
