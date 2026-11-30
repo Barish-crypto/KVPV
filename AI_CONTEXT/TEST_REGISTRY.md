@@ -55,7 +55,7 @@ Chi tiết từng case: `KVPV_REPRODUCTION_TEST_RESULTS.md` ở root.
 | P1-5 `11/17` init guard | `LIFE-STATIC-4/5`, `T-06` PASS | DONE: `LIFE-STATIC-6` + `T-14` PASS, harness 34/34 | `T-06` legacy control; không đổi stop-list |
 | P1-6 movement | `D-07` PASS | Kỳ vọng đổi theo contract move-complete | **BLOCKED**: chưa có trace |
 | P2-8/P2-9 dispatcher | `D-02`, `D-05` PASS | Nhánh tương ứng FAIL; `D-01/D-03` control | Cần phê duyệt arbitration |
-| P2-10 dead withdraw | `D-06` PASS | control PASS + grep sender = 0 | — |
+| P2-10 dead withdraw | `D-06` PASS | DONE: `DEAD-WITHDRAW-STATIC` PASS, harness 35/35, grep sender = 0 | `D-06` vẫn giữ làm legacy dispatcher control |
 | P2-11 `81` cleanup | `D-01/D-05` control | control PASS + source review | Kiểm tra `PLAYER_ASK_AT` |
 | P2-12 re-arm | source review | assertion re-arm mới | — |
 | P3-13 hook dedupe | `T-06` control | control + assertion dedupe | — |

@@ -183,20 +183,21 @@ Chờ phê duyệt **BUG-01 / P0-1**: `04-engine.mjs:33012` `try{` → ngay sau 
 | P0-2 BUG-02 | `daa79d2` / `ec3d5de3f550` | `08-range-evidence.mjs`: validate goal trước flag | `TH300-STATIC`; `T-08` legacy; harness 30/30 |
 | P0-3 BUG-03 | `8251d69` / `df16f5a5e42d` | `43-context-brain.mjs`: `old.stopAutoPve()` trước init | `LIFE-STATIC-1` inverted, `T-12`; harness 31/31 |
 | P1-4 BUG-04 | `858c686` / `bbc9190a85a0` | `31-map-task-radar.mjs`: gate `R.key` theo executor | `RC-04-STATIC` inverted, `T-13`; harness 32/32 |
-| P1-5 init guard | `51b9ebda73b0` (commit tiếp theo trong turn này) | `11-auto-tianquan.mjs`, `17-linh-lung-th.mjs`: `old.stop()` trước init | `LIFE-STATIC-6`, `T-14`; harness 34/34 |
+| P1-5 init guard | `5ab2d18` / `51b9ebda73b0` | `11-auto-tianquan.mjs`, `17-linh-lung-th.mjs`: `old.stop()` trước init | `LIFE-STATIC-6`, `T-14`; harness 34/34 |
+| P2-10 dead withdraw | commit cùng turn (xem `git log -1`) / `6f18ccb9b508` | `09-range-keeper310.mjs`: xoá helper + 10 call sites | `DEAD-WITHDRAW-STATIC`; harness 35/35 |
 
-Build cuối: `51b9ebda73b0`. `node --check` sạch cho 5 file source. Không có gameplay/skill/API/priority/cooldown/target/movement policy nào bị đổi. Không mở game/browser/live.
+Build cuối: `6f18ccb9b508`. `node --check` sạch cho 6 file source. Không có gameplay/skill/API/priority/cooldown/target/movement policy nào bị đổi. Không mở game/browser/live.
 
 ### Test đã chạy
 
-- `node tests/forensic/kvpv-forensic-tests.mjs` → **34/34 PASS**, exit 0.
+- `node tests/forensic/kvpv-forensic-tests.mjs` → **35/35 PASS**, exit 0.
 - `npm run build` sau mỗi patch → syntax OK.
 - `node --check` cho từng file source đã sửa → OK.
 - `git diff --stat` sau mỗi build → chỉ file source đó + harness + 3 artifact build (`KVPV_V1_FULL.js`, `KVPV_V1_ESM.js`, `MANIFEST.json`) + docs tương ứng.
 
 ### File đã sửa
 
-Production source: `esm/modules/04-engine.mjs`, `08-range-evidence.mjs`, `43-context-brain.mjs`, `31-map-task-radar.mjs`, `11-auto-tianquan.mjs`, `17-linh-lung-th.mjs`.
+Production source: `esm/modules/04-engine.mjs`, `08-range-evidence.mjs`, `43-context-brain.mjs`, `31-map-task-radar.mjs`, `11-auto-tianquan.mjs`, `17-linh-lung-th.mjs`, `09-range-keeper310.mjs`.
 Generated: `KVPV_V1_FULL.js`, `KVPV_V1_ESM.js`, `MANIFEST.json`.
 Test: `tests/forensic/kvpv-forensic-tests.mjs`.
 Docs đã cập nhật theo từng patch: `CHANGELOG`, `BUG_REGISTRY`, `TEST_REGISTRY`, `TASK_QUEUE`, `CURRENT_STATE`, `DECISION_LOG`, `HANDOFF`.
@@ -206,7 +207,7 @@ Docs đã cập nhật theo từng patch: `CHANGELOG`, `BUG_REGISTRY`, `TEST_REG
 - P0/P1 đã xử lý xong ở mức source; runtime occurrence vẫn UNKNOWN (không có trace game-frame).
 - P1-6 movement early-release (`08:3811/3915/3935`) vẫn **BLOCKED**, cần trace move-complete/arrival.
 - P2-8/P2-9 dispatcher (`02-scene.mjs`) chưa sửa: đổi arbitration là thay đổi hành vi điều khiển, nằm ngoài ranh giới tự quyết.
-- P2-10/P2-11/P2-12/P3-13 chưa sửa: thiếu bằng chứng runtime hoặc rủi ro vượt minimal fix.
+- P2-10 đã xử lý (xoá withdraw chết); P2-11/P2-12/P3-13 chưa sửa: thiếu bằng chứng runtime hoặc rủi ro vượt minimal fix.
 - Phát hiện mới: một số file archive `.md` xuất hiện untracked/ignored trong `AI_CONTEXT/` do tiến trình ngoài (`git status` hiện 28 dòng `??`); không đụng vào, không stage, không xoá. `FILE_INDEX.md` vẫn mô tả 14 doc thuộc hệ thống memory.
 
 ### Bước tiếp theo chính xác

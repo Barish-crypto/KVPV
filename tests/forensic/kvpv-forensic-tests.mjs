@@ -135,6 +135,13 @@ test('D-06', 'REAL-SOURCE', 'dead withdrawal returns false and creates no lane',
   assert.equal(Object.hasOwn(d.status().lanes, 'player'), false);
 });
 
+test('DEAD-WITHDRAW-STATIC', 'REAL-SOURCE', '09-range-keeper310 no longer issues a dead dispatch withdrawal (P2-10)', () => {
+  const text = src('esm/modules/09-range-keeper310.mjs');
+  assert.equal(text.includes('withdrawDispatch'), false);
+  assert.equal(text.includes("withdraw?.('09-range-keeper310')"), false);
+  assert.match(text, /Không gọi claim\(\)/, 'module still documents no claim ownership');
+});
+
 test('D-07', 'REAL-SOURCE', 'movement lane released before native move completes can be re-claimed', () => {
   const d = dispatcher();
   d.at(0);

@@ -42,7 +42,7 @@
 |---|---|---|---|---|
 | P2-8 | `esm/modules/02-scene.mjs:110/125` | Prune expired candidate trước khi đọc `previous` | `D-02` stale branch trước PASS → sau FAIL; control; build + commit | Phê duyệt đổi arbitration |
 | P2-9 | `esm/modules/02-scene.mjs:112/127` | Xoá candidate khi verdict `false` **và** candidate vừa tạo | `D-05` trước PASS → sau FAIL; `D-01/D-03` control; build + commit | Phê duyệt + tách khỏi P2-8 |
-| P2-10 | `esm/modules/09-range-keeper310.mjs:93` | Grep chứng minh rồi xoá withdraw chết | `D-06` control; grep sender = 0; build + commit | Phê duyệt |
+| P2-10 | `esm/modules/09-range-keeper310.mjs:93/152-216` | DONE — xoá helper + 10 call sites; harness 35/35; build `6f18ccb9b508` | Xong; `D-06` legacy control, `DEAD-WITHDRAW-STATIC` PASS | — |
 | P2-11 | `esm/modules/81-tranh-ba-tu-phuong-pvp.mjs:147/163-165/188` | Gọi `releaseDispatch()` ở claim-fail + cast-success | `D-01/D-05` control; review `PLAYER_ASK_AT`; build + commit | Phê duyệt |
 | P2-12 | `esm/modules/84-basic310-universal.mjs:92`, `71-kiem-khieu-basic.mjs:210` | Tách điều kiện `S.timer===null` khỏi `S.pollMs===ms` | assertion re-arm mới; review; build + commit | Phê duyệt |
 

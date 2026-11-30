@@ -109,6 +109,12 @@
 - **Lý do:** `initialize()` lặp có đường source arm timer/hook mới mà không dừng cũ; guard một dòng tại init là minimal, không đụng `build.cjs` stop-list.
 - **Trạng thái:** CONFIRMED đã áp dụng (build `51b9ebda73b0`); live patch vẫn giữ instance cũ theo thiết kế, guard chỉ có tác dụng khi installer chạy lại.
 
+## D-18 — P2-10 xoá withdraw chết của keeper
+
+- **Quyết định:** Xoá `withdrawDispatch()` và 10 call sites trong `09-range-keeper310.mjs`; không thay đổi logic keeper/dispatcher khác.
+- **Lý do:** module header khai "Không gọi claim()" và grep toàn `esm/` không tìm sender `09-range-keeper310` trong `claim/forceClaim`; lời gọi luôn trả `false` (`D-06`).
+- **Trạng thái:** CONFIRMED đã áp dụng (build `6f18ccb9b508`); không giải quyết starvation của 14 sender còn lại.
+
 ---
 
 ## Các phương án đã bị loại (tóm tắt)

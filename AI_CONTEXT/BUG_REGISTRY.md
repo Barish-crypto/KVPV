@@ -60,9 +60,9 @@
 
 - **Mức độ:** MEDIUM.
 - **Bằng chứng:** caller matrix `KVPV_CALLER_CLEANUP_MATRIX.md`; `02-scene.mjs:111` candidate TTL 1200ms; 3 sender `08` có finally withdraw; `81` partial; `09-range-keeper310.mjs:93` dead withdraw.
-- **Trạng thái:** CONFIRMED code; runtime starvation LIKELY.
-- **Tái hiện:** harness `D-01`, `D-06`, `D-07`.
-- **Hướng xử lý:** P2-10/P2-11; broad withdrawal cần phê duyệt từng sender.
+- **Trạng thái:** CONFIRMED code; runtime starvation LIKELY. Dead withdrawal của keeper đã bị loại bởi P2-10 (build `6f18ccb9b508`); 14 sender còn lại chưa đổi.
+- **Tái hiện:** harness `D-01`, `D-06`, `D-07`, `DEAD-WITHDRAW-STATIC` (assert keeper sạch).
+- **Hướng xử lý:** P2-10 DONE — xoá helper + 10 call sites vô hiệu; P2-11 vẫn chờ phê duyệt vì đổi arbitration timing.
 
 ## BUG-07 — Movement lane nhả trước khi native move kết thúc
 

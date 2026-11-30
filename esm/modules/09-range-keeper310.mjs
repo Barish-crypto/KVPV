@@ -90,7 +90,6 @@ function holdDistance(scope,target,currentDistance){
  const distance=Number(__getKVPV3()?.expeditionCastDistance?.(target));
  return Number.isFinite(distance)&&distance>0?distance:null;
 }
-function withdrawDispatch(){try{W.KVPV?.core?.scene?.combat?.withdraw?.('09-range-keeper310');}catch(e){S.error=String(e?.message??e);}}
 function stopOwnPath(){if(!ownPath)return;try{if(ownPath.mover.running?.()===true)ownPath.mover.stop?.();}catch(e){S.error=String(e?.message??e);}ownPath=null;S.ownMovePending=false;}
 // Intercept only native auto-approach toward the selected PvE target at the 310 ring.
 // Preserve manual input and recovery movement; never fake movement or skill reach.
@@ -149,14 +148,14 @@ function guardApproach(mover,role,target){
 __esmLocal4=guardApproach;
 
 function tick(){
- if(!S.enabled||!owned()){releaseHook();stopOwnPath();withdrawDispatch();return;}
+ if(!S.enabled||!owned()){releaseHook();stopOwnPath();return;}
  try{
  const scope=__getKVPV3()?.status?.(),kind=scope?.kind;
  S.scope=kind||'OUTSIDE';S.lastScopeAt=Date.now();
- if(!keeperScope(scope)){releaseHook();stopOwnPath();withdrawDispatch();S.reason=crystalMap()?'crystal_no_standoff':'outside_scope';return;}
- if(W._Ba?._rJ?._O$?.ins?.isDead===true||__getKVPV1()?.manual===true||__getKVPV2()?.hold?.()||__getKVPV0()?.priority?.()===true||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){S.reason='yield_priority';releaseHook();stopOwnPath();withdrawDispatch();return;}
+ if(!keeperScope(scope)){releaseHook();stopOwnPath();S.reason=crystalMap()?'crystal_no_standoff':'outside_scope';return;}
+ if(W._Ba?._rJ?._O$?.ins?.isDead===true||__getKVPV1()?.manual===true||__getKVPV2()?.hold?.()||__getKVPV0()?.priority?.()===true||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){S.reason='yield_priority';releaseHook();stopOwnPath();return;}
  const recovery=__getKVPV4()?.status?.(false);
- if(recovery?.running===true&&recovery.phase!=='FIGHT'){S.reason='yield_recovery';releaseHook();stopOwnPath();withdrawDispatch();return;}
+ if(recovery?.running===true&&recovery.phase!=='FIGHT'){S.reason='yield_recovery';releaseHook();stopOwnPath();return;}
  const role=W._C?._Ba?.instance?.getRole?.(Number(actor)),types=W._d?._Yct;
  const mover=role?.getComponent?.(types?._zet),combat=role?.getComponent?.(types?._Het);
  let target=combat?.target;
@@ -164,12 +163,12 @@ function tick(){
   const boss=__getKVPV3()?.expeditionFinalTarget?.();
   if(boss&&boss!==target){combat.setTarget(boss);target=combat.target||boss;}
  }
- if(!mover||typeof mover.moveTo!=='function'||!targetEligible(scope,target)){S.reason='waiting_native_target_or_mover';releaseHook();stopOwnPath();withdrawDispatch();return;}
+ if(!mover||typeof mover.moveTo!=='function'||!targetEligible(scope,target)){S.reason='waiting_native_target_or_mover';releaseHook();stopOwnPath();return;}
  const a=pos(role),b=pos(target);
- if(!a||!b){S.reason='waiting_positions';releaseHook();stopOwnPath();withdrawDispatch();return;}
+ if(!a||!b){S.reason='waiting_positions';releaseHook();stopOwnPath();return;}
  const d=Math.hypot(a.x-b.x,a.y-b.y);S.distance=Math.round(d*100)/100;
  const hold=holdDistance(scope,target,d);
- if(hold==null){S.reason='waiting_expedition_cast_distance';releaseHook();stopOwnPath();withdrawDispatch();return;}
+ if(hold==null){S.reason='waiting_expedition_cast_distance';releaseHook();stopOwnPath();return;}
  S.holdDistance=hold;
  // Lease movement to the active orbit so it can circle the ring while casting;
  // the keeper then stops issuing its own waypoints instead of fighting it.
@@ -185,7 +184,7 @@ function tick(){
    if(ownPath){ownPath=null;S.ownMovePending=false;}
    ringRecoveryHolds++;S.reason='ring_recovery_owner';return;
   }
-  stopOwnPath();S.reason='stand_still_scope';withdrawDispatch();return;
+  stopOwnPath();S.reason='stand_still_scope';return;
  }
  if(ownPath&&(ownPath.mover!==mover||ownPath.target!==target))stopOwnPath();
  const hp=role?.property?.get?.('hp');
@@ -206,14 +205,14 @@ function tick(){
  const x=b.x+(a.x-b.x)/d*goal,y=b.y+(a.y-b.y)/d*goal;
  if(!Number.isFinite(x)||!Number.isFinite(y)){S.reason='invalid_waypoint';return;}
  mover.moveTo(x,y);ownPath={mover,target};S.ownMovePending=true;S.lastMoveAt=Date.now();S.moves++;S.reason=scope?.kind==='EXPEDITION'?'moving_to_expedition_cast_distance':'moving_to_310';
- }catch(e){S.error=String(e?.message??e);S.reason='error';releaseHook();stopOwnPath();withdrawDispatch();}
+ }catch(e){S.error=String(e?.message??e);S.reason='error';releaseHook();stopOwnPath();}
 }
 __esmLocal6=tick;
 
 function status(){const scope=__getKVPV3()?.status?.();return {...S,actor,goal:Number.isFinite(S.holdDistance)?S.holdDistance:C.distance,tolerance:C.tolerance,timer:S.timer!==null,liveScope:scope?.kind??'UNKNOWN',liveInside:scope?.inside===true,liveMap:scope?.current??null,scopeSampleAgeMs:S.lastScopeAt?Date.now()-S.lastScopeAt:null,blockedApproaches,ringRecoveryPasses,ringRecoveryHolds,moveGuard:!!hook};}
 __esmLocal7=status;
 
-function stop(){releaseHook();stopOwnPath();withdrawDispatch();S.enabled=false;if(S.timer!==null){(__getKVPV6()?.timers??W).clearInterval?.(S.timer);S.timer=null;}S.reason='stopped';return status();}
+function stop(){releaseHook();stopOwnPath();S.enabled=false;if(S.timer!==null){(__getKVPV6()?.timers??W).clearInterval?.(S.timer);S.timer=null;}S.reason='stopped';return status();}
 __esmLocal8=stop;
 
 function start(){if(!owned()){S.reason='waiting_actor';return status();}S.enabled=true;if(S.timer===null&&typeof W.setInterval==='function'){S.timer=(__getKVPV6()?.timers??W).setInterval(tick,C.pollMs);}return status();}
