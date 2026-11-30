@@ -116,6 +116,14 @@
 - **Alternative bị loại:** xoá module khỏi profile/schema — mất tính năng đang có; chỉ thêm `stop` mà thiếu `start` — desktop control restart sẽ không chạy lại được; tạo wrapper riêng — vi phạm minimal policy.
 - **Trạng thái:** CONFIRMED source build `a03a506de639`; harness 45/45. Live verify UNKNOWN. Không đụng `allowKNB:false` hay logic nhiệm vụ.
 
+## D-50 — Profile 24/7 thận trọng
+
+- **Quyết định:** Hạ 3 knob tải về mức đã chạy ổn trước đó: `KVPV_ASK_GAP_MS=50`, `KVPV_FAR_ASK_GAP_MS=30`; `KVPV_TH_POLICY` base/tower `800ms/3 basic`; companion main `18/s`, `3 cast/poll`, thần thú `6/s`. Clone-safe vẫn `5/1/2`.
+- **Lý do:** sau audit, source/build sạch và live 10s không exception, nhưng profile tải cao (`20ms` toàn map, `22/s`, `500/2`) chưa có soak 24h và nhiều fix event chưa gặp lại cửa sổ. User duyệt chuyển profile thận trọng để treo 24/7.
+- **Giữ lại:** mọi fix event/far-ring casting, Tiên Tôn matchmaking watchdog, Tiên Duyên package không wrap native, Hồng Hoang re-entry, damage attribution/supersede, all-map `applyToScope`. Không revert logic nào.
+- **Trạng thái:** CONFIRMED source build `c0cb3b2313d1`, commit `bd67a30`. Live acc `946`: `ask=50/far=30/gap=800/streak=3/ccMax=18/tempo=3`, `appliedScopeKey=2152/OUTSIDE`, `drift=0`, `KVPV_INIT_ERRORS={}`, 0 exception trong 5s.
+- **Rủi ro:** DPS thấp hơn profile aggressive; nếu muốn tăng lại sau một chu kỳ event ổn định thì bật từng knob một. Rollback về `20/20 + 500/2 + 22/4`.
+
 ## D-49 — Watchdog vào lại Hồng Hoang khi bị đẩy ra giữa event
 
 - **Quyết định:** Trong `followHong()` của cả `03-daily-core` và `04-engine`, nếu job `honghoang` mà `!h.isInside` nhưng đang ở common scene, event còn mở, chưa đầy lượt, không team/mission/blocked thì gửi lại `rqEtScene(h.map)`, tối đa `2` lần/lượt, tối thiểu `3s` giữa hai lần, reset `step='entering'` và `j.at`. Quá giới hạn thì giữ hành vi cũ `finish(false, ...)`.

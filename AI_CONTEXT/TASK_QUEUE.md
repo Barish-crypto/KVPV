@@ -338,3 +338,14 @@
 | Patch | DONE — re-entry bounded 2 lần, gap 3s, trong 2 bản scheduler; build `d1c82e6d0480` | commit `56be115` |
 | Validate | `node --check`, build + Android, hash khớp; build nạp nhưng event đóng | `CURRENT_STATE.md` mục 31 |
 | Còn lại | Kỳ event sau kiểm tra `hong-enter` mới xuất hiện khi bị đẩy, không vượt 2 lần/lượt | UNKNOWN |
+
+---
+
+## 31. Profile 24/7 thận trọng (2026-11-30 21:50 GMT+7)
+
+| Việc | Trạng thái | Evidence |
+|---|---|---|
+| Patch | DONE — ask 50/30, TH 800/3, companion 18/3, clone unchanged; build `c0cb3b2313d1` | commit `bd67a30` |
+| Validate | `node --check` 2 file, build + Android, hash khớp; live config đúng, drift 0, 0 exception | `CURRENT_STATE.md` mục 32 |
+| Giữ lại | Event/verify/re-entry/package fixes không đổi | D-50 |
+| Còn lại | Theo dõi một chu kỳ event đầy đủ trước khi cân nhắc bật lại từng knob | — |

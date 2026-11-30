@@ -658,3 +658,14 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
 - Fix theo lựa chọn của user: `followHong()` trong `03-daily-core.mjs` và `04-engine.mjs` — khi job hồng hoang mà `!h.isInside` nhưng đã về common scene, event còn mở/chưa full/không team/mission/blocked, gửi lại `rqEtScene(h.map)`, tối đa 2 lần/lượt, gap 3s, reset `step='entering'`/`j.at`; quá limit giữ `finish(false, 'Rời Hồng Hoang trước khi hoàn tất')`.
 - `node --check` 2 file OK; `npm run build` → `d1c82e6d0480`; Android rebuild; MANIFEST hash khớp. Commit `56be115`. Không push.
 - Sau nạp build event đã đóng (`job=rảnh`, map 2021/2997) nên chưa kích hoạt được watchdog. Kỳ sau: kỳ vọng có `hong-enter` mới khi bị đẩy ra, không quá 2 lần/lượt; rollback revert `56be115`.
+
+---
+
+## 37. Profile 24/7 thận trọng, build `c0cb3b2313d1`
+
+- Sau audit treo 24/7: source/build sạch, live 10s không exception, nhưng 3 knob tải cao chưa có soak dài và nhiều fix event chưa gặp lại cửa sổ. User duyệt ("uk") chuyển profile thận trọng.
+- Hạ trong `00-skill-pacing.mjs`: `KVPV_ASK_GAP_MS=50`, `KVPV_FAR_ASK_GAP_MS=30`, TH base/tower `800ms/3 basic`. Trong `50-companion-combat.mjs`: main `18/s`, `castsPerPoll=3`, thần thú `6/s`, drift check cập nhật. Clone-safe vẫn `5/1/2`.
+- **Giữ nguyên mọi fix**: far-ring event casting, Tiên Tôn watchdog, Tiên Duyên package không wrap native, Hồng Hoang re-entry, damage attribution/supersede, all-map `applyToScope`.
+- `node --check` 2 file OK; `npm run build` → `c0cb3b2313d1`; Android rebuild; MANIFEST hash khớp. Commit `bd67a30`. Không push.
+- Live acc `946`: `ask=50/far=30/gap=800/streak=3/ccMax=18/tempo=3`, `appliedScopeKey=2152/OUTSIDE`, `drift=0`, `KVPV_INIT_ERRORS={}`, 0 exception/5s.
+- DPS thấp hơn profile aggressive. Nếu bật lại, làm từng knob một sau một chu kỳ event ổn định. Rollback profile aggressive: `20/20 + 500/2 + 22/4`.

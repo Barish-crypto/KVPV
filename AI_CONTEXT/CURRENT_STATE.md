@@ -395,3 +395,16 @@ Chỉ khi người dùng phê duyệt cụ thể từng ID. Khi đó:
 | Fix | `followHong()` ở `03-daily-core` + `04-engine`: re-entry `rqEtScene` khi ra common scene trong giờ event, tối đa 2 lần/lượt, gap 3s, check eventOpen/full/team/mission/blocked | CONFIRMED source |
 | Validate | `node --check` 2 file, build + Android, hash khớp; build nạp cả 2 acc nhưng event đã đóng (`job=rảnh`, map 2021/2997) | CONFIRMED / UNKNOWN |
 | Commit | `56be115`; không push | CONFIRMED |
+
+---
+
+## 32. Profile 24/7 thận trọng — build `c0cb3b2313d1`
+
+| Item | Giá trị hiện tại | Class |
+|---|---|---|
+| Ask | `KVPV_ASK_GAP_MS=50`, `KVPV_FAR_ASK_GAP_MS=30` | CONFIRMED live |
+| TH | `minGapMs=800`, `basicStreak=3` (base + tower, drift check đồng bộ) | CONFIRMED live |
+| Companion | Main `18/s`, `3 cast/poll`, thần thú `6/s`; clone `5/1/2` | CONFIRMED live |
+| Giữ lại | Mọi fix event/verify/re-entry/package; không revert logic | CONFIRMED source |
+| Live | acc `946` build `c0cb3b2313d1`, `drift=0`, `appliedScopeKey=2152/OUTSIDE`, `KVPV_INIT_ERRORS={}`, 0 exception/5s | CONFIRMED |
+| Commit | `bd67a30`; rebuild FULL/ESM/MANIFEST/Edge/Android, hash khớp; không push | CONFIRMED |
