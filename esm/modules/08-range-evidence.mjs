@@ -1396,8 +1396,8 @@ __esmLocal157=candidate;
     __getKVPV4()?.status?.()?.kind===STAGE_KIND)),"tianQuanThMode");
   function tuyetHocCalibration(occ=ST.targetOcc){
     const roster=skillNames().map(__captureESMFunction((__esmLocal163=(x=>Number(x.id))),"")).filter(isTuyetHocSkill);
-    const rows=roster.map(__captureESMFunction((__esmLocal164=(id=>{const m=stats(occ,id);return {id,hits:m.hits,attempts:m.attempts,unconfirmed:m.unconfirmed,
-      averageDamage:m.hits?m.damage/m.hits:0,verified:verified(occ,id),verifiedDistance:supportedDistance(occ,id)};})),""));
+    const rows=roster.map(__captureESMFunction((__esmLocal164=(id=>{const c=calibRow(id)||{hits:0,attempts:0,unconfirmed:0,damage:0,proofs:0,distance:0};return {id,hits:c.hits,attempts:c.attempts,unconfirmed:c.unconfirmed,
+      averageDamage:c.hits?c.damage/c.hits:0,verified:c.proofs>=CFG.minCastConfirmations,verifiedDistance:c.distance};})),""));
     const complete=rows.length>0&&rows.every(__captureESMFunction((__esmLocal165=(x=>x.hits>=thCalibration.minHitsPerSkill||x.unconfirmed>=thCalibration.maxUnconfirmedPerSkill)),""));
     const eligible=rows.filter(__captureESMFunction((__esmLocal166=(x=>x.hits>=thCalibration.minHitsPerSkill&&x.verified&&x.verifiedDistance>=300)),""))
       .sort(__captureESMFunction((__esmLocal167=((a,b)=>b.averageDamage-a.averageDamage||a.id-b.id)),""));
@@ -2297,6 +2297,21 @@ __esmLocal185=canFight;
   function stats(occ,id){const k=key(occ,id);if(!ST.stats.has(k)){ST.stats.set(k,{attempts:0,hits:0,damage:0,unconfirmed:0});boundMap(ST.stats,64);}return ST.stats.get(k);}
 __esmLocal186=stats;
 
+  // Per-boss stats reset on every wave (occ changes), but damage ranking is a
+  // property of the skill in this map. Keep a bounded per-scene aggregate only
+  // for calibration: verified/range proof used elsewhere stays per-occ.
+  const thCalibrationWave={key:'',at:0,rows:new Map()};
+  function calibRow(id,create=false){
+    const k=String(scene()),now=Date.now();
+    if(thCalibrationWave.key!==k||now-thCalibrationWave.at>600000){
+      thCalibrationWave.key=k;thCalibrationWave.at=now;thCalibrationWave.rows.clear();
+    }
+    const n=Number(id);if(!isTuyetHocSkill(n))return null;
+    let row=thCalibrationWave.rows.get(n);
+    if(!row&&create){row={attempts:0,hits:0,damage:0,unconfirmed:0,proofs:0,distance:0};thCalibrationWave.rows.set(n,row);boundMap(thCalibrationWave.rows,16);}
+    return row??null;
+  }
+
 
   
 
@@ -2306,7 +2321,7 @@ __esmLocal187=settle;
 
   
 
-  function expire(){const t=Date.now();for(const c of ST.casts)if(!c.used&&t-c.time>CFG.castTtlMs){c.used=true;stats(c.occ,c.id).unconfirmed++;metrics?.result(c.serial,false,0,c.metricsInterrupted===true);
+  function expire(){const t=Date.now();for(const c of ST.casts)if(!c.used&&t-c.time>CFG.castTtlMs){c.used=true;stats(c.occ,c.id).unconfirmed++;const cr=calibRow(c.id,true);if(cr)cr.unconfirmed++;metrics?.result(c.serial,false,0,c.metricsInterrupted===true);
 
       if(c.mixedBasic&&!c.metricsInterrupted&&c.targetId===identity(ST.target)&&!tqFive?.active()){mixed.unconfirmed++;if(mixed.hits===0&&mixed.unconfirmed>=3&&!mixed.suspended){mixed.suspended=true;mixed.wantBasic=false;note('BASIC-SUSPENDED',{reason:'three_unconfirmed_basic_results',bossId:c.targetId});}}
 
@@ -2831,6 +2846,7 @@ __esmLocal238=dungeonFinishBasic;
       tqIdleFill.ambiguousHits++;
       metrics?.result(cast.serial,true,damage);
       const metric=stats(cast.occ,id);metric.hits++;metric.damage+=Number(damage);
+      const cr=calibRow(id,true);if(cr){cr.hits++;cr.damage+=Number(damage);}
       note('TH-OVERLAP-HIT-AMBIGUOUS',{id,damage:Number(damage)});
       return;
     }
@@ -2845,6 +2861,8 @@ __esmLocal238=dungeonFinishBasic;
     const observations=ST.evidence.get(k)||[];observations.push({castDistance:cast.distance,hitDistance:d});if(observations.length>100)observations.shift();ST.evidence.set(k,observations);boundMap(ST.evidence,64);
 
     const metric=stats(cast.occ,id);metric.hits++;metric.damage+=Number(damage);
+    const cr=calibRow(id,true);if(cr){cr.hits++;cr.damage+=Number(damage);cr.proofs++;
+      const v=Math.min(Number(cast.distance)||0,Number(d)||0);if(v>cr.distance)cr.distance=v;}
     if(tqFive?.active()&&id>=1001&&id<=1008){const row=cosmic.thMeasured.get(id)||{hits:0,damage:0};
       row.hits++;row.damage+=Number(damage);keepRecentHit(row,damage);cosmic.thMeasured.set(id,row);}
 
@@ -2866,9 +2884,12 @@ __esmLocal246=unlisten;
     const targetKey=identity(t)+'/'+String(prop(t,'occ'))+'/'+scene();
     if(t===ST.target&&targetKey===ST.targetKey)return;
     const previousTargetKey=ST.targetKey;
+    const sameScene=previousTargetKey?previousTargetKey.endsWith('/'+String(scene())):false;
     unlisten();
     if(!eligible(t))return;
-    if(previousTargetKey&&targetKey!==previousTargetKey&&thCalibration.autoLocked){
+    // A wave change inside the same map keeps the skill lock; only a real map
+    // change starts a new calibration. Per-boss stats still reset as before.
+    if(previousTargetKey&&!sameScene&&thCalibration.autoLocked){
       thCalibration.autoLocked=false;thCalibration.skillId=null;thCalibration.completedAt=null;
       thCalibration.reason='new_boss_recalibration';ST.mode='SCAN';
     }
@@ -3097,7 +3118,7 @@ __esmLocal257=selectBasic;
         // minimal cast proof here; cooldown/range/target stay native.
         const id=Number(skillId),occ=Number(prop(this.target,'occ'));
         if(id>0&&Number.isSafeInteger(occ)&&occ>0){
-          expire();stats(occ,id).attempts++;
+          expire();stats(occ,id).attempts++;const cr=calibRow(id,true);if(cr)cr.attempts++;
           const targetId=identity(this.target),sceneAt=scene(),time=Date.now();
           for(const pending of ST.casts)if(!pending.used&&pending.id===id&&pending.targetId===targetId&&
             pending.scene===sceneAt&&time-pending.time<=CFG.castTtlMs)pending.ambiguousTH=true;
@@ -3154,7 +3175,7 @@ __esmLocal257=selectBasic;
 
         if(mixed.enabled){const order=basicRotation();if(order.includes(id))mixed.rotationCursor=(order.indexOf(id)+1)%order.length;mixed.primaryStreak=catalogBasicId(id)?mixed.primaryStreak+1:0;mixed.wantBasic=(mixed.primary?(mixed.hitQuota!==null?mixed.confirmedSinceTH<mixed.hitQuota:mixed.primaryStreak<basicQuota()):!catalogBasicId(id))&&!mixed.suspended;if(catalogBasicId(id))mixed.attempts++;}
 
-        expire();stats(occ,id).attempts++;
+        expire();stats(occ,id).attempts++;const cr=calibRow(id,true);if(cr)cr.attempts++;
 
         // Overlapping same-ID pending casts have ambiguous cast-to-hit identity.
         // They can count toward observed damage but never independent TH range proof.
