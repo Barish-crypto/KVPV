@@ -530,32 +530,5 @@ return {version:'10.2.0',enabled:opts.enabled,scene:scene.status()};}
       return typeof status==='function'?{ok:true,status:status()}:{ok:false,reason:'unavailable'};}});
 
 }
-
-if(globalThis.__KVPV_AUTO_TRACE!==String(window.__KVPV_V1_BUILD?.id??'')){
-  globalThis.__KVPV_AUTO_TRACE=String(window.__KVPV_V1_BUILD?.id??'');
-  const W=window;
-  try{W.__KVPV_TRACE?.stop?.();}catch(_){}
-  const rows=[],MAX=256;let seq=0;
-  const actor=String(W.__KVPV_OWN_ACTOR_ID??'');
-  const combat=W.KVPV?.core?.scene?.combat;
-  const role=W._C?._Ba?.instance?.getRole?.(Number(actor));
-  const moverKey=W._d?._Yct?._zet;
-  const mover=moverKey?role?.getComponent?.(moverKey):null;
-  if(combat&&mover&&typeof mover.moveTo==='function'){
-    const rec=(module,action,result,extra={})=>{rows.push({ts:Date.now(),seq:++seq,module,action,result,...extra});if(rows.length>MAX)rows.shift();};
-    const hadOwn=Object.prototype.hasOwnProperty.call(mover,'moveTo'),ownDesc=Object.getOwnPropertyDescriptor(mover,'moveTo'),nativeMoveTo=mover.moveTo;
-    Object.defineProperty(mover,'moveTo',{configurable:true,writable:true,enumerable:!!ownDesc?.enumerable,value:function(...args){const running=typeof mover.running==='function'?mover.running():null;let lane=null;try{lane=combat.status()?.lanes?.movement?.owner??null;}catch(_){}rec('move','moveTo',running===true?'conflict_candidate':'ok',{running,lane,args:args.map(n=>Number(n)).filter(Number.isFinite)});return nativeMoveTo.apply(this,args);}});
-    const notify=W._Sa?.notify,map=new WeakMap(),origOn=notify?.on,origOff=notify?.off;
-    if(notify&&typeof origOn==='function'&&typeof origOff==='function'){
-      notify.on=function(event,owner,cb){if((event===5081||event===6365)&&typeof cb==='function'){const wrapped=function(payload){rec('ack','notify','ack',{event,payload:JSON.stringify(payload??null).slice(0,240)});return cb.call(this,payload);};map.set(cb,wrapped);return origOn.call(this,event,owner,wrapped);}return origOn.apply(this,arguments);};
-      notify.off=function(event,owner,cb){return origOff.call(this,event,owner,map.get(cb)||cb);};
-    }
-    const onError=e=>rec('global','error',String(e?.message||'error')),onReject=e=>rec('global','unhandledrejection',String(e?.reason?.message||e?.reason||'rejection'));
-    W.addEventListener('error',onError);W.addEventListener('unhandledrejection',onReject);
-    W.setInterval(()=>{try{const status=combat.status(),sched=W.KVPV_UNIFIED29?.status?.(false);rec('sample','state','ok',{lane:status?.lanes?.movement?.owner??null,context:status?.context??null,running:typeof mover.running==='function'?mover.running():null,th:W.KVPV_TH300_RUNNING===true,mode:W.KVPV_MODE?.status?.(false)?.mode??null,sched:sched?{fired:sched.fired,slow:sched.slow,errors:sched.errors}:null});}catch(e){rec('sample','error',String(e?.message||e));}},1000);
-    const send=()=>{try{navigator.sendBeacon('http://127.0.0.1:8766/trace',JSON.stringify(rows));}catch(_){}};
-    W.__KVPV_AUTO_TRACE_EXPORT=send;document.title='KVPVTRACE-INSTALLED-'+String(W.__KVPV_V1_BUILD?.id??'')+' '+document.title;W.setTimeout(send,5000);
-  }
-}
 export const api=Object.freeze({
 });
