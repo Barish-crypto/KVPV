@@ -554,7 +554,7 @@ if(!globalThis.__KVPV_AUTO_TRACE){
     W.addEventListener('error',onError);W.addEventListener('unhandledrejection',onReject);
     W.setInterval(()=>{try{const status=combat.status(),sched=W.KVPV_UNIFIED29?.status?.(false);rec('sample','state','ok',{lane:status?.lanes?.movement?.owner??null,context:status?.context??null,running:typeof mover.running==='function'?mover.running():null,th:W.KVPV_TH300_RUNNING===true,mode:W.KVPV_MODE?.status?.(false)?.mode??null,sched:sched?{fired:sched.fired,slow:sched.slow,errors:sched.errors}:null});}catch(e){rec('sample','error',String(e?.message||e));}},1000);
     const send=()=>{try{navigator.sendBeacon('http://127.0.0.1:8766/trace',JSON.stringify(rows));}catch(_){}};
-    W.__KVPV_AUTO_TRACE_EXPORT=send;W.setTimeout(send,180000);
+    W.__KVPV_AUTO_TRACE_EXPORT=send;W.setTimeout(send,5000);
   }
 }
 export const api=Object.freeze({
