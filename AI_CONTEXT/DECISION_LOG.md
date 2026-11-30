@@ -120,7 +120,7 @@
 
 - **Quyết định:** Giữ A (`TH 500/2`, ask `20/20`, companion main `22/s` + `4/poll`, clone `5/s` + `1/poll`). Không đổi source/build sau A/B.
 - **Phương pháp:** CDP Runtime.evaluate trên cùng 2 tab, 4 chu kỳ A→B→A→B, mỗi phase warmup 1.8s + 12s sample 250ms. A = cấu hình hiện tại; B = `800/3`, ask `50/30`, companion main `18/3`; clone companion giữ nguyên. Chỉ tính HP loss khi `lastBossKey` không đổi trong cặp sample.
-- **Kết quả:** acc `941` (clone, TQ): A dps `6.44B/s` vs B `5.81B/s` → **+10.8%**, cả 4 window đủ 11.8s. Acc `946` (main): A `62.9B/s` vs B `72.4B/s` (−13.2%) nhưng 2 window B chỉ `6.3s`/`9.5s` do đổi boss → **không kết luận được**.
+- **Kết quả:** acc `941` (clone, TQ): A dps `6.44B/s` vs B `5.81B/s` → **+10.8%**, cả 4 window đủ 11.8s. Acc `946` (main) đang **LINH_LUNG tháp**, không phải TQ: A `62.9B/s` vs B `72.4B/s` (−13.2%) nhưng 2 window B chỉ `6.3s`/`9.5s` do đổi wave/boss tháp → **không kết luận được**.
 - **Kết luận:** bằng chứng chắc chỉ có trên acc `941`, ủng hộ giữ A. Cần lặp A/B khi acc chính có boss ổn định trước khi khẳng định trên main. Đã restore cấu hình A và verify `ask=20/far=20/gap=500/streak=2/ccMain=22/4/ccClone=5/1`.
 
 ## D-42 — Siết TH policy 500ms/2 basic

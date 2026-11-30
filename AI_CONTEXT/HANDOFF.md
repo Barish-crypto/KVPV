@@ -594,6 +594,6 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
 - User yêu cầu "bật A/B xem thử có mạnh hơn không". Chạy qua CDP `Runtime.evaluate` trên cùng 2 tab, không rebuild: A = cấu hình hiện tại (`TH 500/2`, ask `20/20`, companion main `22/4`, clone `5/1`); B = cấu hình trước (`TH 800/3`, ask `50/30`, companion main `18/3`, clone `5/1`).
 - 4 phase A→B→A→B, mỗi phase warmup 1.8s + 12s sample 250ms. Chỉ cộng HP giảm khi `lastBossKey` giữ nguyên giữa 2 sample; bỏ qua đổi wave.
 - Acc `941` (clone, TQ): A `6.44B/s` vs B `5.81B/s` → **+10.8%**, cả 4 window đủ 11.8s — bằng chứng ủng hộ cấu hình A.
-- Acc `946` (main): A `62.9B/s` vs B `72.4B/s` (−13.2%) nhưng window B chỉ `6.3s`/`9.5s` do đổi boss/trường hợp target — **không đủ để kết luận main yếu đi**. Cần lặp khi boss ổn định.
+- Acc `946` (main): đang **LINH_LUNG tháp**, không phải TQ. A `62.9B/s` vs B `72.4B/s` (−13.2%) nhưng window B chỉ `6.3s`/`9.5s` do đổi wave/boss tháp — **không đủ để kết luận main yếu đi**. Cần lặp bằng metric damage/wave nếu muốn so riêng trên tháp, hoặc chờ TQ ổn định.
 - Đã restore A trong `finally` và verify: `ask=20, far=20, gap=500, streak=2, ccMain=22/4, ccClone=5/1`. Không đổi source/build, không commit production.
 - Quyết định D-43: giữ A. Nếu muốn khẳng định trên acc chính, chạy lại A/B với điều kiện cùng boss ID và thời gian bằng nhau.

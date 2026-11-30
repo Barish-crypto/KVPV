@@ -320,5 +320,5 @@ Chỉ khi người dùng phê duyệt cụ thể từng ID. Khi đó:
 | A | `TH 500/2`, ask `20/20`, companion main `22/4`, clone `5/1` | CONFIRMED restore sau A/B |
 | B | `TH 800/3`, ask `50/30`, companion main `18/3`, clone giữ `5/1` | CONFIRMED runtime config |
 | Acc `941` | A `6.44B/s` vs B `5.81B/s` → **+10.8%**; 4 window đủ 11.8s, `fast 351/327/346/220` | CONFIRMED nhưng A/B ngắn |
-| Acc `946` | A `62.9B/s` vs B `72.4B/s` (−13.2%); B window chỉ `6.3s`/`9.5s` do đổi boss | UNKNOWN / không kết luận |
+| Acc `946` | Đang **LINH_LUNG tháp**, không phải TQ: A `62.9B/s` vs B `72.4B/s` (−13.2%); B window chỉ `6.3s`/`9.5s` do đổi wave/boss tháp | UNKNOWN / không kết luận |
 | Quyết định | Giữ A, không revert; verify runtime restored đúng; không source/build change | CONFIRMED |
