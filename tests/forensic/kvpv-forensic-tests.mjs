@@ -235,6 +235,9 @@ test('P1-6-RUNTIME-GUARD-STATIC', 'REAL-SOURCE', '08 defers radial/centre waypoi
   assert.match(radial, /if\(r\.m\?\.running\?\.\(\)===true\)\{ST\.lastReason='native_move_in_flight';return \{active:false,reason:'native_move_in_flight',actions\};\}/);
   assert.ok(radial.indexOf('native_move_in_flight') < radial.indexOf('forceClaim?.(\'08-far-ring-recovery\''), 'radial guard runs before claim');
 
+  assert.match(text, /Math\.abs\(d-goal\)<=CFG\.tolerance&&Math\.hypot\(ST\.moveGoal\.x-x,ST\.moveGoal\.y-y\)<15/,
+    'positioning in-progress guard only applies inside the ring band');
+
   const tapStart = text.indexOf('function centreTapTick(');
   const tap = text.slice(tapStart, text.indexOf('function stop(', tapStart));
   assert.match(tap, /if\(r\.m\?\.running\?\.\(\)===true&&!forceExit\)\{ST\.lastReason='centre_tap_native_move_in_flight';return true;\}/);
