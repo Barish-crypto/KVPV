@@ -131,4 +131,4 @@ Chỉ khi người dùng phê duyệt cụ thể từng ID. Khi đó:
 | Source diff | `02-scene`, `81`, `84`, `71`, `16`, `17`, `25` + harness + artifacts build (mỗi patch 1 commit) | CONFIRMED |
 | Đã fix thêm | BUG-05 (P2-8/P2-9), BUG-06 phần `81` (P2-11), BUG-10 (P2-12), BUG-09 (P3-13) | CONFIRMED source / UNKNOWN runtime |
 | Còn lại | BUG-11 POSSIBLE/BUG-12 INERT; 8 conflict lane null/09-combat-engine là native path; context flapping 9 lần/257s với `th` true | CONFIRMED |
-| Runtime trace mode | AUTO — instrument tạm trong `02-scene.mjs`, extension tự inject, collector tự gửi trace tới `127.0.0.1:8766`; không cần Console | CONFIRMED (turn hiện tại) |
+| Runtime trace mode | Đã có trace thủ công và auto bridge đã thử nhưng **KHÔNG xác nhận được beacon**; instrumentation đã revert, build sạch `d91538504d1a` | CONFIRMED (turn hiện tại) |

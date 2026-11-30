@@ -392,6 +392,8 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
 - Server local tạm: `127.0.0.1:8766/trace`, ghi POST body vào `.kvpv-live/diagnostics/auto-trace.json`; CORS mở cho `sendBeacon`.
 - Instrumentation tạm nằm trong `esm/modules/02-scene.mjs` (commit `8ffb2bc`, build `a21edf574ac4`): tự stop console trace cũ, wrap `moveTo`/ACK, sample 1 Hz, `sendBeacon` sau 180s.
 - Native host watch artifact → `emitFull()` → extension tự inject bundle mới vào tab game; **không cần bấm F12 hay dán snippet**.
-- Cleanup sau khi có trace: khôi phục `02-scene.mjs` từ `.kvpv-live/diagnostics/02-scene.auto-trace.backup.mjs`, rebuild, commit revert, tắt server 8766.
+- **Kết quả thử nghiệm:** artifact-watch + inject được kích hoạt qua `esm/modules/02-scene.mjs`, nhưng beacon `sendBeacon(http://127.0.0.1:8766)` không đến server (trang HTTPS → localhost bị chặn hoặc tab game không reload kịp). Không có bằng chứng collector chạy tự động.
+- **Đã cleanup:** khôi phục `02-scene.mjs` từ backup, rebuild về `d91538504d1a`, commit revert `e7ab021`, tắt server 8766. Không để instrumentation tạm trong source.
+- Để automation thật sự khả thi cần một trong: CDP port của Edge đang chạy (hiện không có), hoặc extension reload được điều khiển từ CLI để mở message bridge. Không tự restart Edge vì có thể mất phiên game.
 
 
