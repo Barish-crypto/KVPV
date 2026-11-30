@@ -176,7 +176,7 @@
 | `lane.busy` / `lane.pending` | `31-four-async-scans:88-89/149/173/186/193` | `:146/169-175/258-261` | CONFIRMED mechanism |
 | `chain.pending` | `00-skill-async-observer:66/325-328/350`, `08:2220` | `:290/303/315/331/411` | CONFIRMED bounded (token + 500ms) |
 | `ST.busy` | `04-engine:32292/32992/33034` | `:32990/33076/33188/33246` | CONFIRMED structural stuck |
-| `__KVPV_TQ_FOCUS_ON_HOOKS` | `16:49-50`, `17:51-59`, `25:133-134` | `00-far-scope:347`, `17:63` | LIKELY duplicate after re-init |
+| `__KVPV_TQ_FOCUS_ON_HOOKS` | `16:49-50`, `17:51-59/60`, `25:133-135` | `00-far-scope:347`, `17:63` | P3-13: identity dedupe trước push; duplicate runtime vẫn UNKNOWN |
 | `S.sweep` | `09-combat:101`, mutate qua `MAP_SKILL_SWEEP(_COMMIT) :338-340` ← `08:2212-2221` | `:338/340` | POSSIBLE stale fields |
 | `native combat.target` | game component; `09-combat:273` setTarget | `09:270/309/314/341`, `07:353/359`, `08`, `04-engine:34175` | CONFIRMED shared write; POSSIBLE stale damage |
 

@@ -109,6 +109,13 @@
 - **Lý do:** `initialize()` lặp có đường source arm timer/hook mới mà không dừng cũ; guard một dòng tại init là minimal, không đụng `build.cjs` stop-list.
 - **Trạng thái:** CONFIRMED đã áp dụng (build `51b9ebda73b0`); live patch vẫn giữ instance cũ theo thiết kế, guard chỉ có tác dụng khi installer chạy lại.
 
+## D-23 — P3-13 dedupe focus hook theo identity
+
+- **Quyết định:** Trước khi push vào `W.__KVPV_TQ_FOCUS_ON_HOOKS`, `16`/`17`/`25` kiểm tra `hooks.indexOf(hook)<0`; `25` gán arrow vào `focusHook` để có identity ổn định trong cùng closure.
+- **Lý do:** re-init/push lặp có thể làm `00-far-scope` gọi cùng một profile hook nhiều lần (`BUG-09`); guard một dòng, không registry/timer mới.
+- **Alternative bị loại:** dedupe theo `hook.name` hoặc xoá hook cũ theo tên — có thể xoá nhầm hook của module khác; thay đổi unload contract.
+- **Trạng thái:** CONFIRMED đã áp dụng (build `e5ee67a17322`); `HOOK-DEDUPE-STATIC` + `T-06` control, harness 40/40 PASS. Duplicate runtime vẫn UNKNOWN; closure mới sau re-init vẫn có identity mới.
+
 ## D-22 — P2-12 tách guard re-arm của `scheduleTick()`
 
 - **Quyết định:** `84:92` và `71:210` dùng hai nhánh: `S.timer===null` → arm ngay (cập nhật `pollMs`); `S.pollMs===ms` → no-op chỉ khi timer còn sống; nhánh đổi pollMs vẫn clear/re-arm như cũ.

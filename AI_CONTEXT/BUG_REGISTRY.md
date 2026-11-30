@@ -84,9 +84,9 @@
 
 - **Mức độ:** MEDIUM.
 - **Bằng chứng:** `16-phu-van-th.mjs:49-50`, `17-linh-lung-th.mjs:51-59`, `25-rune-boss.mjs:133-134`; reader `00-far-scope.mjs:347-348`; removal chỉ theo identity `17:61-66`.
-- **Trạng thái:** LIKELY (chưa trace runtime).
-- **Tái hiện:** harness `T-06` mô phỏng hook trùng; source assertion chưa có.
-- **Hướng xử lý:** P3-13 — `indexOf(hook)===-1` trước push.
+- **Trạng thái:** FIXED in source bởi P3-13 (build `e5ee67a17322`): push chỉ khi identity chưa tồn tại; runtime duplicate vẫn UNKNOWN.
+- **Tái hiện:** harness `T-06` giữ làm legacy hook-trùng model; `HOOK-DEDUPE-STATIC` assert identity guard ở 3 file.
+- **Hướng xử lý:** đã áp P3-13 — `hooks.indexOf(hook)<0` trước push. Rollback: bỏ guard (với `25`, gộp lại inline arrow).
 
 ## BUG-10 — `scheduleTick()` có thể mất re-arm
 

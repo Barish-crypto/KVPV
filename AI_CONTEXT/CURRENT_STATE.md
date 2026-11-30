@@ -11,11 +11,11 @@
 | Item | Giá trị | Class |
 |---|---|---|
 | HEAD trước khi tạo AI_CONTEXT | `1d737ac` (`docs: add consolidated forensic repair master plan`) | CONFIRMED |
-| Build ID hiện tại | `d2c7d98b934e` (`MANIFEST.json:buildId`, sau P2-12) | CONFIRMED |
+| Build ID hiện tại | `e5ee67a17322` (`MANIFEST.json:buildId`, sau P3-13) | CONFIRMED |
 | FULL SHA256 | xem `MANIFEST.json` sau rebuild P0-1 (hash cũ `703b97f9564...` chỉ còn lịch sử) | CONFIRMED |
 | Source diff | `git diff HEAD -- esm build.cjs live runtime-v1.js package.json src` trống | CONFIRMED |
 | Số module | 127 trong manifest; 125 initialized | CONFIRMED |
-| Harness forensic | `tests/forensic/kvpv-forensic-tests.mjs`, sau P2-12 → 39/39 PASS (exit 0) | CONFIRMED |
+| Harness forensic | `tests/forensic/kvpv-forensic-tests.mjs`, sau P3-13 → 40/40 PASS (exit 0) | CONFIRMED |
 | Test suite dự án | Không có; `package.json` không có script `test` | CONFIRMED |
 | Tracked/untracked | Nhiều báo cáo forensic ở root vẫn **untracked** (xem mục 5) | CONFIRMED |
 
@@ -125,8 +125,8 @@ Chỉ khi người dùng phê duyệt cụ thể từng ID. Khi đó:
 | Item | Giá trị hiện tại | Class |
 |---|---|---|
 | User authorization | User yêu cầu resume `TASK_QUEUE`, tự sửa/kiểm thử/cập nhật AI_CONTEXT | CONFIRMED (turn hiện tại) |
-| Build ID | `d2c7d98b934e` (sau P2-12) | CONFIRMED |
-| Harness | 39/39 PASS, exit 0 (dispatcher inversions, `P2-11-STATIC`, `REARM-STATIC`) | CONFIRMED |
-| Source diff | `02-scene`, `81`, `84`, `71` + harness + artifacts build (mỗi patch 1 commit) | CONFIRMED |
-| Đã fix thêm | BUG-05 (P2-8/P2-9), BUG-06 phần `81` (P2-11), BUG-10 (P2-12) | CONFIRMED source / UNKNOWN runtime |
-| Còn lại | P3-13; P1-6 BLOCKED (thiếu trace) | CONFIRMED |
+| Build ID | `e5ee67a17322` (sau P3-13) | CONFIRMED |
+| Harness | 40/40 PASS, exit 0 (dispatcher inversions, `P2-11-STATIC`, `REARM-STATIC`, `HOOK-DEDUPE-STATIC`) | CONFIRMED |
+| Source diff | `02-scene`, `81`, `84`, `71`, `16`, `17`, `25` + harness + artifacts build (mỗi patch 1 commit) | CONFIRMED |
+| Đã fix thêm | BUG-05 (P2-8/P2-9), BUG-06 phần `81` (P2-11), BUG-10 (P2-12), BUG-09 (P3-13) | CONFIRMED source / UNKNOWN runtime |
+| Còn lại | P1-6 BLOCKED (thiếu trace); BUG-11/12 latent không sửa; sender không withdraw khác chưa đổi | CONFIRMED |

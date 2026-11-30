@@ -132,7 +132,7 @@ build.cjs prepareUpdate :184-186 stop-list
 | TH300 flag stale | `08:3703/3705` ↔ `71:231`, `84:80` | CONFIRMED source |
 | Radar key latch | `31-map-radar:278/316/299` ↔ route executor | CONFIRMED |
 | Timer/profile trùng | patch bootstrap ↔ `43:323/128` | CONFIRMED source / UNKNOWN runtime |
-| Focus hook trùng | `16:50`, `17:59`, `25:134` ↔ `00-far-scope:347` | LIKELY |
+| Focus hook trùng | `16:50`, `17:59`, `25:134` ↔ `00-far-scope:347` | P3-13: identity dedupe trước push; runtime vẫn UNKNOWN |
 | `ST.busy` kẹt | `04-engine:32992/33012/33034` ↔ caller `:33108` | CONFIRMED structural |
 
 ---

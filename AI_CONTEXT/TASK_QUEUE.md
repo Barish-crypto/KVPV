@@ -52,7 +52,7 @@
 
 | ID | File / line | Việc cần làm | Điều kiện hoàn thành |
 |---|---|---|---|
-| P3-13 | `16-phu-van-th.mjs:49-50`, `25-rune-boss.mjs:133-134`, `17-linh-lung-th.mjs:51-59` | Dedupe hook array theo identity trước `push` | `T-06` control + assertion dedupe; build + commit |
+| P3-13 | `16-phu-van-th.mjs:50`, `17-linh-lung-th.mjs:60`, `25-rune-boss.mjs:133-135` | DONE — identity guard trước `push`; `HOOK-DEDUPE-STATIC`; harness 40/40; build `e5ee67a17322` | Xong; `T-06` legacy control; runtime UNKNOWN |
 
 ---
 

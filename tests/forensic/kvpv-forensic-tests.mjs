@@ -183,6 +183,14 @@ test('DISPATCH-PRUNE-STATIC', 'REAL-SOURCE', 'dispatcher prunes expired candidat
   assert.match(force, pattern, 'forceClaim prunes before previous');
 });
 
+test('HOOK-DEDUPE-STATIC', 'REAL-SOURCE', 'TQ focus hooks deduped by identity before push (P3-13)', () => {
+  assert.match(src('esm/modules/16-phu-van-th.mjs'), /if\(hooks\.indexOf\(applyProfile\)<0\)hooks\.push\(applyProfile\);/);
+  assert.match(src('esm/modules/17-linh-lung-th.mjs'), /if\(hooks\.indexOf\(focusHook\)<0\)hooks\.push\(focusHook\);/);
+  const rune = src('esm/modules/25-rune-boss.mjs');
+  assert.match(rune, /const focusHook=\(\)=>\{if\(!focusOff\(\)&&S\.focusPaused\)\{S\.focusPaused=false;start\(\);\}\};/);
+  assert.match(rune, /if\(hooks\.indexOf\(focusHook\)<0\)hooks\.push\(focusHook\);/);
+});
+
 test('REARM-STATIC', 'REAL-SOURCE', '84/71 scheduleTick re-arms when timer is null at same pollMs (P2-12)', () => {
   for (const file of ['esm/modules/84-basic310-universal.mjs', 'esm/modules/71-kiem-khieu-basic.mjs']) {
     const text = src(file);

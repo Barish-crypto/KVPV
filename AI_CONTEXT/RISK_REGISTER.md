@@ -17,7 +17,7 @@
 | RISK-05 | Dispatcher candidate/stale `firstSeen` gây starvation và `combat_dispatch_wait` | CONFIRMED mechanism / LIKELY runtime | MEDIUM-HIGH | LIKELY | BUG-05/06; stale `firstSeen`, failed-claim candidate, `81` lease đã fix bởi P2-8/P2-9/P2-11 (`b6dcf04a47a7`); các sender khác vẫn còn |
 | RISK-06 | Movement lane nhả trước khi move native kết thúc | CONFIRMED source / LIKELY runtime | MEDIUM-HIGH | POSSIBLE | BUG-07 / P1-6 **BLOCKED** (cần trace) |
 | RISK-07 | Radar `R.key` latch sai → `already_entered` đến đổi map | CONFIRMED source | MEDIUM | LIKELY | BUG-04 / P1-4 |
-| RISK-08 | Focus hook array trùng sau init lặp | LIKELY | MEDIUM | POSSIBLE | BUG-09 / P3-13 |
+| RISK-08 | Focus hook array trùng sau init lặp | CONFIRMED source / UNKNOWN runtime | MEDIUM | POSSIBLE | BUG-09 FIXED bởi P3-13 (`e5ee67a17322`) — identity guard; closure mới vẫn identity mới |
 | RISK-09 | `scheduleTick()` mất re-arm | CONFIRMED source / UNKNOWN runtime | MEDIUM | POSSIBLE | BUG-10 FIXED bởi P2-12 (`d2c7d98b934e`) |
 | RISK-10 | ACK không correlate / scheduler không await callback | POSSIBLE (latent) | MEDIUM | POSSIBLE | BUG-11/12; **không sửa** khi chưa có evidence |
 | RISK-11 | Focus/PLAYER_ASK multi-writer bị hiểu nhầm là lỗi → sửa nhầm pacer có chủ đích | CONFIRMED multi-writer, intentional | MEDIUM | POSSIBLE | [SYSTEM_INVENTORY.md](./SYSTEM_INVENTORY.md) mục 3; D-11 |

@@ -15,7 +15,7 @@
 | Validation chuẩn | `npm run build` + source/bundle review | CONFIRMED |
 | Live/game automation | CẤM trong giai đoạn hiện tại | CONFIRMED user rule |
 | Harness forensic | `tests/forensic/kvpv-forensic-tests.mjs` | CONFIRMED |
-| Baseline harness | `TOTAL=28 PASS=28 FAIL=0` (lịch sử); hiện `TOTAL=39 PASS=39 FAIL=0`, exit 0 sau P2-12 | CONFIRMED (chạy lại 2026-11-30) |
+| Baseline harness | `TOTAL=28 PASS=28 FAIL=0` (lịch sử); hiện `TOTAL=40 PASS=40 FAIL=0`, exit 0 sau P3-13 | CONFIRMED (chạy lại 2026-11-30) |
 
 ---
 
@@ -59,7 +59,7 @@ Chi tiết từng case: `KVPV_REPRODUCTION_TEST_RESULTS.md` ở root.
 | P2-10 dead withdraw | `D-06` PASS | DONE: `DEAD-WITHDRAW-STATIC` PASS, harness 35/35, grep sender = 0 | `D-06` vẫn giữ làm legacy dispatcher control |
 | P2-11 `81` cleanup | `D-01/D-05` control | DONE: `P2-11-STATIC` PASS, control PASS, harness 38/38 | Native cast path giữ nguyên; `PLAYER_ASK_AT` không nằm trong file này |
 | P2-12 re-arm | source review | DONE: `REARM-STATIC` PASS cho 84/71, harness 39/39 | `pollMs===ms` vẫn no-op khi timer sống |
-| P3-13 hook dedupe | `T-06` control | control + assertion dedupe | — |
+| P3-13 hook dedupe | `T-06` control | DONE: `HOOK-DEDUPE-STATIC` PASS, control PASS, harness 40/40 | Identity-only; closure mới sau re-init vẫn identity mới |
 
 ---
 

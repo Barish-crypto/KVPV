@@ -57,7 +57,7 @@ export function initialize(){
       // verified 310 interleaved profile when Linh Lung becomes available again.
       applyProfile();
     };
-    hooks.push(focusHook);
+    if(hooks.indexOf(focusHook)<0)hooks.push(focusHook);
   }
   function stopFocusHook(){
     if(focusHook==null)return;

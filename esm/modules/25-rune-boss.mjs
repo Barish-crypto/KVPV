@@ -131,7 +131,8 @@ return S.enabled;},start,stop,sync:tick,
     _handoff:__captureESMFunction((__esmLocal13=(()=>({actor,enabled:S.enabled,requests:S.requests}))),"_handoff")});
 
   const hooks=Array.isArray(W.__KVPV_TQ_FOCUS_ON_HOOKS)?W.__KVPV_TQ_FOCUS_ON_HOOKS:(W.__KVPV_TQ_FOCUS_ON_HOOKS=[]);
-  hooks.push(()=>{if(!focusOff()&&S.focusPaused){S.focusPaused=false;start();}});
+  const focusHook=()=>{if(!focusOff()&&S.focusPaused){S.focusPaused=false;start();}};
+  if(hooks.indexOf(focusHook)<0)hooks.push(focusHook);
   if(S.enabled)start();
 
 })),""))();
