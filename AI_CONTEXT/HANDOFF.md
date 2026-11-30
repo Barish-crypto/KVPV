@@ -387,13 +387,19 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
 - ACK: 3 sự kiện, đều `6365`, payload lệch `+8780ms/+8952ms/-9812ms` so với `ts` ghi nhận; không có `5081`, không có timestamp `sendAndWait` → BUG-11 vẫn POSSIBLE.
 - Scheduler: `sched` luôn `{}` → telemetry `KVPV_UNIFIED29.status(false)` không trả `fired/slow/errors`; BUG-12 vẫn INERT, không có bằng chứng callback async.
 
-### 15.6 Auto trace bridge (không cần Console)
+### 15.6 Auto trace bridge qua CDP (ĐANG DÙNG)
 
-- Server local tạm: `127.0.0.1:8766/trace`, ghi POST body vào `.kvpv-live/diagnostics/auto-trace.json`; CORS mở cho `sendBeacon`.
-- Instrumentation tạm nằm trong `esm/modules/02-scene.mjs` (commit `8ffb2bc`, build `a21edf574ac4`): tự stop console trace cũ, wrap `moveTo`/ACK, sample 1 Hz, `sendBeacon` sau 180s.
-- Native host watch artifact → `emitFull()` → extension tự inject bundle mới vào tab game; **không cần bấm F12 hay dán snippet**.
-- **Kết quả thử nghiệm:** artifact-watch + inject được kích hoạt qua `esm/modules/02-scene.mjs`, nhưng beacon `sendBeacon(http://127.0.0.1:8766)` không đến server (trang HTTPS → localhost bị chặn hoặc tab game không reload kịp). Không có bằng chứng collector chạy tự động.
-- **Đã cleanup:** khôi phục `02-scene.mjs` từ backup, rebuild về `d91538504d1a`, commit revert `e7ab021`, tắt server 8766. Không để instrumentation tạm trong source.
-- Để automation thật sự khả thi cần một trong: CDP port của Edge đang chạy (hiện không có), hoặc extension reload được điều khiển từ CLI để mở message bridge. Không tự restart Edge vì có thể mất phiên game.
+- Edge được mở lại từ junction `C:\Users\admin\.kvpv-edge-link` → profile gốc, cổng **9222**, giữ extension và session của cả 2 profile.
+- Script `scripts/cdp-trace-collect.cjs` (commit `baacd3d`, `8c61d42`): đọc `/json/list`, chọn đúng execution context chứa `__KVPV_OWN_ACTOR_ID` + `KVPV.core.scene.combat` trong iframe game, inject collector, chờ `KVPV_TRACE_WAIT_MS` (mặc định 90s), tự export và lưu `.kvpv-live/diagnostics/cdp-trace-<actor>-<ts>.json`, rồi `stop()` wrapper.
+- Chạy: `KVPV_TRACE_WAIT_MS=60000 node scripts/cdp-trace-collect.cjs`. Không cần F12, clipboard hay thao tác tay.
+- Thử nghiệm beacon `sendBeacon(http://127.0.0.1:8766)` (artifact-watch) đã thất bại do HTTPS→localhost; đã revert instrumentation tạm (`e7ab021`), build sạch `d91538504d1a`. CDP là cơ chế tự động chính thức.
+
+### 15.7 Kết quả CDP 2 acc 2026-11-30 10:10
+
+- Actor `10228867268941`: 37 records/60s, 1 moveTo, **0 conflict**, 0 context transition; ACK `6365` **3 lần cùng `ts=1796008190552`, cùng payload `1796008198554`**.
+- Actor `10228867268946`: 31 records/59s, 1 moveTo, **0 conflict**, 0 context transition, 0 ACK.
+- Cả 2 có cửa sổ `th:false` ~8-10s khi context `OUTSIDE`, `mode:BOSS_TH300_SCAN` — khác với trace cũ `th:true` kéo dài; không còn dấu hiệu P1-6 sau fix `d91538504d1a`.
+- `sched` vẫn `{}` ở cả 2 acc → BUG-12 vẫn INERT.
+- ACK trùng lặp ở acc `941` là bằng chứng mới cho BUG-11 dạng duplicate ACK; `done` guard của `sendAndWait` vẫn ngăn double-resolve.
 
 
