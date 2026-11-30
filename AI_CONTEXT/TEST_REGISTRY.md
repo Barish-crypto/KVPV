@@ -50,7 +50,7 @@ Chi tiết từng case: `KVPV_REPRODUCTION_TEST_RESULTS.md` ở root.
 |---|---|---|---|
 | P0-1 `04-engine.mjs` | `RC-08-STATIC` PASS (old order), `T-01` PASS | DONE: assertion inverted, `T-10` PASS, harness 29/29 | `try{` chuyển lên trước `bag()`; `T-01` giữ làm legacy control |
 | P0-2 `08-range-evidence.mjs` | `T-08` PASS (legacy) | DONE: `T-08` control + `TH300-STATIC` PASS, harness 30/30 | `throw` trước flag; `T-08` giữ làm legacy control |
-| P0-3 `43-context-brain.mjs` | `LIFE-STATIC-1` PASS, `T-06` PASS | `LIFE-STATIC-1` FAIL, `T-06` control PASS | Xác nhận tắt PvE một nhịp |
+| P0-3 `43-context-brain.mjs` | `LIFE-STATIC-1` PASS (legacy), `T-06` PASS | DONE: assertion inverted, `T-12` PASS, harness 31/31 | `T-06` legacy control; brief PvE stop được ghi nhận trong BUG-03 |
 | P1-4 `31-map-radar.mjs` | `RC-04-STATIC` PASS, `T-05` PASS | `RC-04-STATIC` FAIL, `T-05` control PASS | Key chỉ latch khi có executor |
 | P1-5 `11/17` init guard | `LIFE-STATIC-4/5`, `T-06` PASS | Assertion `old.stop` mới PASS | Không đổi stop-list |
 | P1-6 movement | `D-07` PASS | Kỳ vọng đổi theo contract move-complete | **BLOCKED**: chưa có trace |

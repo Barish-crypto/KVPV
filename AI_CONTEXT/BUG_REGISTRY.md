@@ -31,10 +31,10 @@
 - **Mô tả:** bootstrap re-init tạo `autoPve` mới và timer mới trong khi timer cũ vẫn chạy; cả hai ghi state/profile chung.
 - **Mức độ:** HIGH.
 - **Bằng chứng:** `43-context-brain.mjs:33` state mới, `:115-128` arm timer, `:139-152` stop, `:320-323` global + `initializeAutoPve()`; `esm/manifest.json:31` bootstrap; `live/runtime-bundles.cjs:24-25/85/102`; `build.cjs:179-217`.
-- **Trạng thái:** CONFIRMED source; số timer thực tế UNKNOWN.
-- **Tái hiện:** harness `LIFE-STATIC-1/3/4` + `T-06` (shared-state callback overwrite).
-- **Hướng xử lý:** P0-3 — `const old=globalThis.KVPV_CONTEXT_BRAIN; old?.stopAutoPve?.();` trước IIFE.
-- **Regression test:** `LIFE-STATIC-1` trước PASS → sau FAIL; xác nhận tắt PvE một nhịp có chấp nhận được.
+- **Trạng thái:** FIXED in source bởi P0-3 (build `df16f5a5e42d`); số timer thực tế trong game vẫn UNKNOWN.
+- **Tái hiện:** `LIFE-STATIC-1` inverted để assert old.stop; `T-12` mô phỏng re-init có stop; `T-06` giữ làm legacy stale-callback control; `LIFE-STATIC-3/4` unchanged.
+- **Hướng xử lý:** đã áp — guard `stopAutoPve()` trước IIFE, catch ghi `KVPV_INIT_ERRORS['43-context-brain.js:oldStop']`.
+- **Regression test:** harness 31/31 PASS; build OK. Lưu ý: `stopAutoPve()` có thể gọi `tuVuotStop()` nếu `ownedStage`, tức PvE tắt một nhịp rồi `initializeAutoPve()` bật lại. Rollback: xoá 1 dòng guard.
 
 ## BUG-04 — Radar latch `R.key` dù không có executor
 

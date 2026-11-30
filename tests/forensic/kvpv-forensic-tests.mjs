@@ -212,11 +212,12 @@ test('RC-04-STATIC', 'REAL-SOURCE', 'radar latches R.key unconditionally after d
   assert.match(body, /if\(options\.force!==true&&key===R\.key\)/); // :299
 });
 
-test('LIFE-STATIC-1', 'REAL-SOURCE', '43-context-brain re-arms autoPve at init without stopping an old instance', () => {
+test('LIFE-STATIC-1', 'REAL-SOURCE', '43-context-brain stops old autoPve before re-arming at init (inverted after P0-3)', () => {
   const text = src('esm/modules/43-context-brain.mjs');
   const start = text.indexOf('export function initialize()');
   const head = text.slice(start, start + 900);
-  assert.equal(/old\??\.stop\?\.\(\)/.test(head), false, 'no old.stop() in initialize head');
+  assert.match(head, /KVPV_CONTEXT_BRAIN/, 'old global is inspected');
+  assert.match(head, /stopAutoPve\?\.\(\)/, 'old autoPve is stopped before new closure');
   assert.match(text, /autoPve\.timer=schedule\(autoPveTick,1000\)/);
   assert.match(text, /initializeAutoPve\(\);/);
 });
@@ -299,6 +300,25 @@ await testAsync('T-10', 'MODEL', 'try around native pre-read releases ST.busy af
   assert.equal(ST.halted, true, 'catch ran');
   assert.equal(ST.busy, false, 'finally released busy');
   assert.equal(ST.pending, null, 'finally cleared pending');
+});
+
+await testAsync('T-12', 'MODEL', 'stopAutoPve before re-init leaves one live timer (P0-3)', async () => {
+  let liveTimers = 0;
+  let oldApi = null;
+  function init() {
+    const old = oldApi;
+    if (old) old.stopAutoPve(); // source: 43-context-brain.mjs initialize()
+    const api = {
+      stopAutoPve() { liveTimers--; oldApi = null; },
+      arm() { liveTimers++; oldApi = api; }
+    };
+    api.arm();
+    return api;
+  }
+  init();
+  assert.equal(liveTimers, 1);
+  init(); // live patch bootstrap re-init
+  assert.equal(liveTimers, 1, 'old timer was stopped before new one armed');
 });
 
 await testAsync('T-02', 'MODEL', 'stop during await then restart loses one scan because busy survives', async () => {

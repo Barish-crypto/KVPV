@@ -18,6 +18,7 @@ export {__esmLocal0 as local_anonymous_4_1_0};
 export {__esmLocal1 as local_activity_1};
 export {__esmLocal2 as local_plan_2};
 export function initialize(){
+  const old=globalThis.KVPV_CONTEXT_BRAIN;try{old?.stopAutoPve?.();}catch(e){try{globalThis.KVPV_INIT_ERRORS['43-context-brain.js:oldStop']=String(e?.message??e);}catch(_){}}
 
 /* Context decisions use native state; only the existing stage controller executes PvE. */
 

@@ -21,7 +21,7 @@
 |---|---|---|---|---|
 | P0-1 | `esm/modules/04-engine.mjs:32992-33012` | DONE — `try{` chuyển sau `ST.busy=true`; harness 29/29; build `958aa79a1368` | Xong; `T-01` legacy control, `T-10` fixed model | — |
 | P0-2 | `esm/modules/08-range-evidence.mjs:3700-3706` | DONE — validate trước flag; harness 30/30; build `ec3d5de3f550` | Xong; `T-08` legacy control, `TH300-STATIC` PASS | — |
-| P0-3 | `esm/modules/43-context-brain.mjs:20-24` | Trước IIFE: `const old=globalThis.KVPV_CONTEXT_BRAIN; old?.stopAutoPve?.();` | `LIFE-STATIC-1` trước PASS → sau FAIL; `T-06` control; build + commit; xác nhận tắt PvE một nhịp | Phê duyệt + xác nhận hành vi PvE |
+| P0-3 | `esm/modules/43-context-brain.mjs:20-21` | DONE — guard `old.stopAutoPve()` trước IIFE; harness 31/31; build `df16f5a5e42d` | Xong; `T-06` legacy control, `T-12` PASS; brief PvE stop documented | — |
 
 ---
 

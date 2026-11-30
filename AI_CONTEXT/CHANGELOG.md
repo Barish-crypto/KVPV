@@ -6,6 +6,7 @@
 
 | Thời gian | Commit / build | File chính | Nội dung | Lý do | Validation | Rollback |
 |---|---|---|---|---|---|---|
+| 2026-11-30 | P0-3 / `df16f5a5e42d` | `43-context-brain.mjs:20-21`, `tests/forensic/kvpv-forensic-tests.mjs` | Guard `old.stopAutoPve()` trước IIFE; inversion `LIFE-STATIC-1`; thêm `T-12` | BUG-03: bootstrap re-init tạo timer thứ 2 | harness 31/31 PASS, `node --check` OK, `npm run build` OK | xoá 1 dòng guard; khôi phục assertion cũ |
 | 2026-11-30 | P0-2 / `ec3d5de3f550` | `08-range-evidence.mjs:3700-3706`, `tests/forensic/kvpv-forensic-tests.mjs` | Đổi chỗ validate goal và gán `KVPV_TH300_RUNNING`; thêm `TH300-STATIC` | BUG-02: flag true sau start thất bại làm 71/84 tự yield | harness 30/30 PASS, `node --check` OK, `npm run build` OK | revert 2 dòng; bỏ `TH300-STATIC` |
 | 2026-11-30 | P0-1 / `958aa79a1368` | `04-engine.mjs:32992-33012`, `tests/forensic/kvpv-forensic-tests.mjs` | Chuyển `try{` lên sau `ST.busy=true`; inversion assertion `RC-08-STATIC`; thêm `T-10` | BUG-01: getter native ném trước try làm kẹt busy vĩnh viễn | harness 29/29 PASS, `node --check` OK, `npm run build` OK | revert 2 dòng `try{`; harness `RC-08-STATIC` về dạng cũ |
 | 2026-11-30 | `a023411` / `54416ae14aaa` | `01-identity.mjs`, `32-thac-an-cd0.mjs`, manifest/index/api | Xoá 2 module đã chứng minh dead; dọn reference | Strict minimal code policy; actor lock đã ở bootstrap, cooldown rollback không dùng | build, catalog/import review, không test | revert commit (khôi phục file + manifest + index + api) |

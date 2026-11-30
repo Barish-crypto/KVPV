@@ -90,6 +90,13 @@
 - **Lý do:** user rule bước 5; tránh agent mới bỏ sót trạng thái chờ phê duyệt.
 - **Trạng thái:** CONFIRMED, đã ghi vào `MASTER_CONTEXT.md`, `DEVELOPMENT_RULES.md`, `HANDOFF.md`.
 
+## D-15 — P0-3 dừng autoPve cũ trong `initialize()`
+
+- **Quyết định:** Trước khi closure mới của `43-context-brain` được tạo, gọi `old.stopAutoPve()` nếu `KVPV_CONTEXT_BRAIN` cũ tồn tại; catch ghi `KVPV_INIT_ERRORS['43-context-brain.js:oldStop']`.
+- **Lý do:** bootstrap re-init có đường source tạo timer thứ hai (`43:323/128`); guard là một dòng, không scheduler/manager mới.
+- **Alternative bị loại:** thêm `KVPV_CONTEXT_BRAIN` vào stop-list `build.cjs` — rộng hơn và không xử lý trường hợp `initialize()` lặp ngoài patch.
+- **Trạng thái:** CONFIRMED đã áp dụng (build `df16f5a5e42d`); rủi ro PvE tắt một nhịp được ghi trong BUG-03.
+
 ---
 
 ## Các phương án đã bị loại (tóm tắt)
