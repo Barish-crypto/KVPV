@@ -2,7 +2,7 @@
 
 > Cập nhật lần đầu 2026-11-30 08:25 GMT+7; bổ sung checkpoint migration 08:31 (xem mục 12). Agent tiếp theo: đọc file này **ngay sau** `MASTER_CONTEXT.md`, `DEVELOPMENT_RULES.md`, `CURRENT_STATE.md`, rồi `TASK_QUEUE.md`, mới đọc tài liệu liên quan và source thực tế.
 >
-> Ghi chú phiên khởi tạo (08:25): chưa sửa source, mọi fix khi đó chờ phê duyệt. Trạng thái hiện tại xem mục 14/15.9; build cuối `75450bebe143`, harness 44/44.
+> Ghi chú phiên khởi tạo (08:25): chưa sửa source, mọi fix khi đó chờ phê duyệt. Trạng thái hiện tại xem mục 14/15.10; build cuối `eb7f9ae50cd1`, harness 44/44.
 
 ---
 
@@ -417,5 +417,13 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
 - Fix 2 (`58b97ed`): bỏ guard `native_move_in_flight` trong `recoverFarRing`; `farRecoveries` tăng lại (14/4) nhưng vẫn chưa cast.
 - Fix 3 (`b9aadb3`): `TQ_CAST_BAND 5→8`, vẫn nằm trong band 300..310.
 - Verify build `75450bebe143`: acc `941` `reason=casting_native_skill`, `fastCasts 39→417→676`; acc `946` `reason=casting_native_skill`, `fastCasts 4→360→712`. HP boss giảm trong 5s: `941` mất `41.27B`, `946` mất `208.7B`. Đánh thật, không chỉ spam.
+
+### 15.10 Linh Lung tháp — cùng nhóm lỗi, chờ verify
+
+- Watch CDP xác nhận: Linh Lung có target nhưng `validTarget=true`, `validRange=false`, `d≈315.57` rồi `351.27`, goal `310/305`, `fastCasts` đứng im, không tiến dù `ring_recovery_to_goal`.
+- Nguyên nhân: `clientRangeLimit=310` đúng bằng goal 310 → sai số/collision làm native `isValidRange()` từ chối; waypoint radial không thoát được.
+- Đã áp (chưa có cửa sổ target ổn định để verify dứt khoát): waypoint lệch góc ngay từ lần đầu cho `LINH_LUNG/PHU_VAN` (`1c10e04`, `3551ea6`), goal tháp `310→305` để có margin (`b09ccf3`). Build `eb7f9ae50cd1`, harness 44/44.
+- Tab Edge chạy nền có `document.hidden=true`; đã bật `Page.bringToFront` + `Emulation.setFocusEmulationEnabled` qua CDP cho cả 2 tab. Watcher sau focus chưa bắt được cửa sổ Linh Lung có target → trạng thái **PENDING VERIFY**, không báo đã xong.
+- Artifact: `.kvpv-live/diagnostics/linh-lung-watch{,2,3,4}.json`. Tiếp tục monitor tự động; khi có target Linh Lung, so sánh `d`, `validRange`, `fastCasts` trước/sau 5s.
 
 
