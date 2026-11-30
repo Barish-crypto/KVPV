@@ -426,4 +426,11 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
 - Tab Edge chạy nền có `document.hidden=true`; đã bật `Page.bringToFront` + `Emulation.setFocusEmulationEnabled` qua CDP cho cả 2 tab. Watcher sau focus chưa bắt được cửa sổ Linh Lung có target → trạng thái **PENDING VERIFY**, không báo đã xong.
 - Artifact: `.kvpv-live/diagnostics/linh-lung-watch{,2,3,4}.json`. Tiếp tục monitor tự động; khi có target Linh Lung, so sánh `d`, `validRange`, `fastCasts` trước/sau 5s.
 
+### 15.11 Stale build sync — đã xử lý
+
+- Tab game vẫn giữ `d27eadc02a44` dù manifest đã `eb7f9ae50cd1`; `touch` không đủ vì `live/verified.cjs` hash nội dung. Extension service worker báo `nativeState="Đang build bản đồng bộ…"` với 2 process `verify.cjs` treo và `.kvpv-live/verify.lock` stale.
+- Đã dọn process `verify.cjs`/`build.cjs`/`host.cjs` + xoá `verify.lock`, native host reconnect; extension báo `Đã kiểm thử · FULL ea7db0c4b248` và cả 2 tab nhận build mới.
+- Build hiện tại `ea7db0c4b248` (marker comment đồng bộ, không đổi hành vi); harness 44/44. Script watcher tái dùng: `scripts/cdp-watch-linh-lung.cjs`, output `.kvpv-live/diagnostics/linh-lung-watch-auto.json`.
+- Nếu tab giữ build cũ: kiểm tra service worker `nativeState`, dọn `verify.lock` + process verify/host, không restart Edge (mất session).
+
 
