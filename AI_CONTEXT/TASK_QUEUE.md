@@ -327,3 +327,14 @@
 | Patch | DONE — `packageScopeCheck()` theo key `map/kind`, status `appliedScopeKey`; build `1a804432521e` | commit `80a77b4` |
 | Validate | `node --check`, build + Android, hash khớp; live `scopeKey=2994/OUTSIDE`, drift 0 | `CURRENT_STATE.md` mục 30 |
 | Còn lại | Kiểm tra trên map event/sub-scene khác khi đổi map; đảm bảo không reset cursor có hại | — |
+
+---
+
+## 30. Hồng Hoang re-entry watchdog (2026-11-30 20:55 GMT+7)
+
+| Việc | Trạng thái | Evidence |
+|---|---|---|
+| Chẩn đoán | DONE — không có `hong-exit` do bot; rời scene không rõ nguyên nhân, acc phụ có 2 lần enter sớm | CDP actions history |
+| Patch | DONE — re-entry bounded 2 lần, gap 3s, trong 2 bản scheduler; build `d1c82e6d0480` | commit `56be115` |
+| Validate | `node --check`, build + Android, hash khớp; build nạp nhưng event đóng | `CURRENT_STATE.md` mục 31 |
+| Còn lại | Kỳ event sau kiểm tra `hong-enter` mới xuất hiện khi bị đẩy, không vượt 2 lần/lượt | UNKNOWN |

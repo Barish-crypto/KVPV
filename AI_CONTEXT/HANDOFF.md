@@ -649,3 +649,12 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
 - Fix: `50-companion-combat.mjs` thêm `packageScopeCheck()` gọi từ `sync()`: key `map/kind`, đổi thì `applyToScope(kind, KVPV_FAR_STANDOFF.goalFor(kind))`. Thêm `appliedScopeKey` vào status. `packageAutoCheck()` giữ nguyên. `TRU_TIEN` vẫn basic-only; tower 305/map khác 310; clone-safe/farSupport/cooldown/RPC không đổi; không wrap native method.
 - `node --check` OK; `npm run build` → `1a804432521e`; Android rebuild; MANIFEST hash khớp. Commit `80a77b4`. Không push.
 - Live acc `946`: build mới, `appliedScopeKey='2994/OUTSIDE'`, `drift=0`, `lastError=''`. Chưa có A/B DPS từng map. Rollback: bỏ `packageScopeCheck()` và status field.
+
+---
+
+## 36. Hồng Hoang vào rồi out, build `d1c82e6d0480`
+
+- User: "vì sao hồng hoang acc chính vào mà lại out ra". Live lúc kiểm tra: acc chính đang `map=2181`, `sceneType=17`, `common=false`, `KVPV_DAILY.quickState.job=honghoang`, `step=collecting`, tiến độ `10/20` (acc phụ `16/20`). `KVPV.actions.history()` chỉ có `hong-enter` (acc phụ 2 lần 20:45:02/20:45:17) và `hong-target` tăng counter, **không có `hong-exit`**. `exitRequests=1` của acc chính là từ đợt Tiên Duyên trước, không phải Hồng Hoang. Kết luận: lần out không phải lệnh exit có chủ đích của bot.
+- Fix theo lựa chọn của user: `followHong()` trong `03-daily-core.mjs` và `04-engine.mjs` — khi job hồng hoang mà `!h.isInside` nhưng đã về common scene, event còn mở/chưa full/không team/mission/blocked, gửi lại `rqEtScene(h.map)`, tối đa 2 lần/lượt, gap 3s, reset `step='entering'`/`j.at`; quá limit giữ `finish(false, 'Rời Hồng Hoang trước khi hoàn tất')`.
+- `node --check` 2 file OK; `npm run build` → `d1c82e6d0480`; Android rebuild; MANIFEST hash khớp. Commit `56be115`. Không push.
+- Sau nạp build event đã đóng (`job=rảnh`, map 2021/2997) nên chưa kích hoạt được watchdog. Kỳ sau: kỳ vọng có `hong-enter` mới khi bị đẩy ra, không quá 2 lần/lượt; rollback revert `56be115`.

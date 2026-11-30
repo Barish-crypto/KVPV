@@ -116,6 +116,14 @@
 - **Alternative bị loại:** xoá module khỏi profile/schema — mất tính năng đang có; chỉ thêm `stop` mà thiếu `start` — desktop control restart sẽ không chạy lại được; tạo wrapper riêng — vi phạm minimal policy.
 - **Trạng thái:** CONFIRMED source build `a03a506de639`; harness 45/45. Live verify UNKNOWN. Không đụng `allowKNB:false` hay logic nhiệm vụ.
 
+## D-49 — Watchdog vào lại Hồng Hoang khi bị đẩy ra giữa event
+
+- **Quyết định:** Trong `followHong()` của cả `03-daily-core` và `04-engine`, nếu job `honghoang` mà `!h.isInside` nhưng đang ở common scene, event còn mở, chưa đầy lượt, không team/mission/blocked thì gửi lại `rqEtScene(h.map)`, tối đa `2` lần/lượt, tối thiểu `3s` giữa hai lần, reset `step='entering'` và `j.at`. Quá giới hạn thì giữ hành vi cũ `finish(false, ...)`.
+- **Lý do:** live acc chính vào map `2181` (`sceneType=17`) nhưng user thấy bị out; `KVPV.actions.history()` không có `hong-exit`, chỉ có `hong-enter` (acc phụ 2 lần lúc 20:45:02 và 20:45:17) và counter tăng. Nghĩa là có lần rời scene không do lệnh exit có chủ đích của bot. Watchdog giúp tự vào lại thay vì bỏ lượt.
+- **Alternative bị loại:** retry vô hạn — risk spam RPC/kẹt event; bỏ hẳn `finish(false)` — có thể giữ job treo ngoài event; disable event-priority — không liên quan vì không có `hong-exit` mới.
+- **Trạng thái:** CONFIRMED source build `d1c82e6d0480`, commit `56be115`. Live lúc đo trước fix: acc chính `10/20`, acc phụ `16/20`, `step=collecting`; sau nạp build event đã đóng (`job=rảnh`, map 2021/2997) nên chưa kích hoạt được watchdog. Kỳ event sau cần thấy `hong-enter` mới khi bị đẩy ra và không vượt 2 lần/lượt.
+- **Rủi ro:** nếu native/server liên tục đẩy, tối đa 2 lần rồi vẫn finish; không đổi cooldown/range/target/kNB. Rollback revert `56be115`.
+
 ## D-48 — Áp dụng full skill package trên mọi map
 
 - **Quyết định:** Trong `50-companion-combat.mjs`, `packageScopeCheck()` chạy từ `sync()` và gọi `applyToScope(kind, goalFor(kind))` mỗi khi key `map/kind` đổi. Status có `appliedScopeKey`. `applySkillPackage()` vẫn chạy định kỳ qua `packageAutoCheck()`.

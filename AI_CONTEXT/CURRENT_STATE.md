@@ -384,3 +384,14 @@ Chỉ khi người dùng phê duyệt cụ thể từng ID. Khi đó:
 | Live | acc `946` build `1a804432521e`, `scopeKey=2994/OUTSIDE`, `drift=0`, `lastError=''` | CONFIRMED |
 | Không đổi | Clone-safe, farSupport, cooldown/animation/range/target/RPC; không wrap native method | CONFIRMED |
 | Commit | `80a77b4`; rebuild FULL/ESM/MANIFEST/Edge/Android, hash khớp; không push | CONFIRMED |
+
+---
+
+## 31. Hồng Hoang bị đẩy ra — build `d1c82e6d0480`
+
+| Item | Giá trị hiện tại | Class |
+|---|---|---|
+| Quan sát | Trước fix cả 2 acc vào `map=2181`, `sceneType=17`, `job=honghoang`, `step=collecting` (chính 10/20, phụ 16/20); actions history không có `hong-exit`, có `hong-enter` lặp sớm | CONFIRMED CDP |
+| Fix | `followHong()` ở `03-daily-core` + `04-engine`: re-entry `rqEtScene` khi ra common scene trong giờ event, tối đa 2 lần/lượt, gap 3s, check eventOpen/full/team/mission/blocked | CONFIRMED source |
+| Validate | `node --check` 2 file, build + Android, hash khớp; build nạp cả 2 acc nhưng event đã đóng (`job=rảnh`, map 2021/2997) | CONFIRMED / UNKNOWN |
+| Commit | `56be115`; không push | CONFIRMED |
