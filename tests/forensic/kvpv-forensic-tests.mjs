@@ -234,6 +234,7 @@ test('P1-6-RUNTIME-GUARD-STATIC', 'REAL-SOURCE', '08 defers centre waypoint whil
   const radial = text.slice(radialStart, text.indexOf('function centreBossKey', radialStart));
   assert.match(text, /Math\.abs\(d-goal\)<=CFG\.tolerance&&Math\.hypot\(ST\.moveGoal\.x-x,ST\.moveGoal\.y-y\)<15/,
     'positioning in-progress guard only applies inside the ring band');
+  assert.match(text, /const TQ_CAST_BAND=8;/, 'cast band covers near-goal off-by-few stalls');
 
   const tapStart = text.indexOf('function centreTapTick(');
   const tap = text.slice(tapStart, text.indexOf('function stop(', tapStart));

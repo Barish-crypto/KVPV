@@ -782,7 +782,7 @@ export function initialize(){
   // exact floating-point distance, so casting must use its own fixed band;
   // otherwise castReady() stays false while radial recovery keeps walking and
   // the actor looks frozen. No SCAN +1 / STRICT +0.2 extras here.
-  const TQ_CAST_BAND=5;
+  const TQ_CAST_BAND=8;
   function tqCastBand(d,goal=310){
     return outside(d)&&Number.isFinite(goal)&&Math.abs(d-goal)<=TQ_CAST_BAND;
   }
