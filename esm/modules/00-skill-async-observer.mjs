@@ -400,8 +400,8 @@ function resetChain(){chain.pending=null;chain.holdUntil=0;chain.fallbackUntil=0
   // damage marker can only be attributed to the newest cast of that same
   // skill/target. No cast, cooldown or hit is changed.
   for(const prev of verify.pending){
-    if(prev===token||prev.canceled||prev.confirmed||prev.id!==id||prev.targetKey!==token.targetKey||
-       token.at-prev.at<=100)continue;
+    if(prev===token||prev.canceled||prev.serverHandled||!prev.confirmed||prev.id!==id||
+       prev.targetKey!==token.targetKey||token.at-prev.at<=100)continue;
     prev.canceled=true;prev.superseded=true;verify.superseded++;
   }
   verify.pending.push(token);
