@@ -64,10 +64,10 @@ let stillScopes=[...FAR_RING_SCOPES];
 // Cross-map "basic first, Tuyet Hoc rarely" policy. Both a minimum basic
 // streak and a wall-clock gap must pass before an active skill is offered.
 // It never edits cooldown or forces a cast; it only withholds TH from pools.
-const th={enabled:true,minGapMs:800,basicStreak:3,lastThAt:0,basicSinceTh:0,thCasts:0,skippedTh:0};
+const th={enabled:true,minGapMs:500,basicStreak:2,lastThAt:0,basicSinceTh:0,thCasts:0,skippedTh:0};
 // Far rings and the two 30s tower maps use the same tighter basic-first gate;
 // native cooldown/animation still decide whether an offered TH actually casts.
-const thTower={minGapMs:800,basicStreak:3};
+const thTower={minGapMs:500,basicStreak:2};
 function thParams(){return NO_ENTRY_ARC_SCOPES.includes(window.KVPV_FAR_SCOPE?.status?.()?.kind)&&th.enabled?thTower:th;}
 function thAllow(now=Date.now()){
   if(!th.enabled)return true;
