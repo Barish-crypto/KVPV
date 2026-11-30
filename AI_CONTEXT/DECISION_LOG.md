@@ -78,6 +78,18 @@
 - **Lý do:** nhiều line/claim đã drift hoặc bị đảo ngược (D-09).
 - **Trạng thái:** CONFIRMED, đang áp dụng trong AI_CONTEXT.
 
+## D-13 — Migration bổ sung 4 tài liệu, không tạo trùng lặp
+
+- **Quyết định:** Giữ 10 file AI_CONTEXT hiện có; chỉ tạo `FILE_INDEX.md`, `TEST_REGISTRY.md`, `MODULE_MAP.md`, `RISK_REGISTER.md` sau khi xác nhận MISSING. Không xoá/di chuyển/ghi đè nội dung đúng.
+- **Lý do:** user rule 2026-11-30 migration; inventory xác nhận 4 file chưa tồn tại; 10 file cũ đã có nội dung và commit `72acec8`.
+- **Trạng thái:** CONFIRMED docs-only, không đổi source.
+
+## D-14 — Protocol 5 bước trước mỗi phiên, HANDOFF là checkpoint
+
+- **Quyết định:** Mọi phiên mới đọc `MASTER_CONTEXT.md` → `DEVELOPMENT_RULES.md` → `CURRENT_STATE.md` → `HANDOFF.md` → `TASK_QUEUE.md`; mọi phiên kết thúc cập nhật HANDOFF; nếu ngắt giữa chừng ghi checkpoint rõ phần chưa làm.
+- **Lý do:** user rule bước 5; tránh agent mới bỏ sót trạng thái chờ phê duyệt.
+- **Trạng thái:** CONFIRMED, đã ghi vào `MASTER_CONTEXT.md`, `DEVELOPMENT_RULES.md`, `HANDOFF.md`.
+
 ---
 
 ## Các phương án đã bị loại (tóm tắt)

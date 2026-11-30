@@ -1,6 +1,6 @@
 # HANDOFF — KVPV (tài liệu bàn giao quan trọng nhất)
 
-> Cập nhật 2026-11-30 08:25 GMT+7. Agent tiếp theo: đọc file này **ngay sau** `MASTER_CONTEXT.md`, `DEVELOPMENT_RULES.md`, `CURRENT_STATE.md`, rồi mới đọc tài liệu liên quan và source thực tế.
+> Cập nhật lần đầu 2026-11-30 08:25 GMT+7; bổ sung checkpoint migration 08:31 (xem mục 12). Agent tiếp theo: đọc file này **ngay sau** `MASTER_CONTEXT.md`, `DEVELOPMENT_RULES.md`, `CURRENT_STATE.md`, rồi `TASK_QUEUE.md`, mới đọc tài liệu liên quan và source thực tế.
 >
 > Không có source production nào bị sửa trong phiên khởi tạo này. Mọi fix đang chờ phê duyệt.
 
@@ -17,7 +17,7 @@ Xây dựng bộ nhớ dự án bền vững trong `AI_CONTEXT/` để bất k�
 | Item | Trạng thái |
 |---|---|
 | Discovery (cấu trúc, source, 4 báo cáo gốc, audits, git history) | HOÀN TẤT |
-| 10 tài liệu `AI_CONTEXT/*.md` | ĐANG HOÀN TẤT / sẽ commit docs-only |
+| 10 tài liệu `AI_CONTEXT/*.md` | HOÀN TẤT — commit `72acec8` |
 | Forensics consolidation | HOÀN TẤT trước phiên này (`KVPV_REPAIR_MASTER_PLAN.md`, commit `1d737ac`) |
 | Source changes | KHÔNG CÓ |
 | Build | KHÔNG chạy ở phiên này; build ID hiện tại `c83119a48f56` (`MANIFEST.json`) |
@@ -137,10 +137,35 @@ Chỉ tạo/cập nhật:
 
 **Dừng lại chờ người dùng phê duyệt.** Nếu được phê duyệt, thực hiện theo thứ tự:
 
-1. Đọc lại `MASTER_CONTEXT.md` → `DEVELOPMENT_RULES.md` → `CURRENT_STATE.md` → `HANDOFF.md` → `BUG_REGISTRY.md` entry tương ứng → source thực tế.
+1. Đọc lại `MASTER_CONTEXT.md` → `DEVELOPMENT_RULES.md` → `CURRENT_STATE.md` → `HANDOFF.md` → `TASK_QUEUE.md` → `BUG_REGISTRY.md` entry tương ứng → source thực tế.
 2. Bắt đầu **BUG-01 / P0-1**: `esm/modules/04-engine.mjs`. Chuyển `try{` từ dòng **33012** lên ngay sau `ST.busy=true` dòng **32992**; không đổi thứ tự câu lệnh, `catch(e){halt(k,e);}` hay `finally{ST.pending=null;ST.busy=false;}`.
 3. Chạy `node tests/forensic/kvpv-forensic-tests.mjs` — kỳ vọng `RC-08-STATIC` chuyển FAIL, `T-01` control vẫn PASS, tổng không có FAIL ngoài kỳ vọng.
 4. Chạy `npm run build`; review diff source + bundle; xác nhận `git diff --stat -- esm build.cjs live runtime-v1.js package.json src` chỉ chứa `04-engine.mjs` + artifacts rebuild.
 5. Cập nhật `CURRENT_STATE.md`, `TASK_QUEUE.md`, `BUG_REGISTRY.md`, `DECISION_LOG.md`, `CHANGELOG.md`, `HANDOFF.md` trong cùng turn.
 6. Commit ngay, message nêu build hash; **không push**.
 7. Sau đó mới hỏi phê duyệt cho P0-2, rồi P0-3. Không gộp nhiều fix vào một commit.
+
+---
+
+## 12. Checkpoint migration & consolidation — 2026-11-30 08:31 GMT+7
+
+**Trạng thái:** docs-only migration HOÀN TẤT ở mức nội dung; commit được tạo trong cùng turn (xem `git log -1` trên nhánh hiện tại). Không source production nào thay đổi.
+
+### Đã làm
+- Đọc lại toàn bộ 10 file AI_CONTEXT cũ trước khi sửa; kiểm tra 4 file bổ sung → MISSING → đã tạo: `FILE_INDEX.md`, `TEST_REGISTRY.md`, `MODULE_MAP.md`, `RISK_REGISTER.md`.
+- Inventory: 10 file cũ COMPLETE/đã kiểm tra nội dung; 4 file mới COMPLETE; **0 CONFLICTING**.
+- Consistency audit: module coverage 127/127 khớp `esm/manifest.json`; harness 28/28 PASS; `git diff HEAD -- esm build.cjs live runtime-v1.js package.json src` trống; build ID vẫn `c83119a48f56`.
+- Cập nhật tối thiểu: read order 5 bước (`MASTER_CONTEXT`, `DEVELOPMENT_RULES`, `HANDOFF`, `TASK_QUEUE`), trạng thái docs đã commit `72acec8`, docs-only commit mới trong CHANGELOG, D-13/D-14 trong DECISION_LOG, sections mới trong CURRENT_STATE/TASK_QUEUE/HANDOFF.
+- Không quyết định kỹ thuật nào bị đảo ngược; không xoá/di chuyển/ghi đè lịch sử.
+
+### Chưa làm / chờ
+- Chưa có phê duyệt P0-P3; chưa fix source; chưa rebuild.
+- Chưa trace runtime cho các rủi ro UNKNOWN (xem `RISK_REGISTER.md`).
+- Bốn báo cáo forensic gốc và nhiều báo cáo bổ sung vẫn untracked — giữ nguyên, không tự commit.
+
+### Nếu bị ngắt giữa chừng
+Checkpoint này là trạng thái đã lưu. Phiên docs-only không còn phần nội dung chưa hoàn thành; nếu cần hash commit cụ thể, kiểm tra `git log -1` và `git status --short -- AI_CONTEXT` trước khi tiếp tục. Không chạy fix P0-1 khi chưa có phê duyệt.
+
+### Bước tiếp theo (không đổi)
+Chờ phê duyệt **BUG-01 / P0-1**: `04-engine.mjs:33012` `try{` → ngay sau `:32992`; harness → build → 6 docs → 1 commit. Xem mục 11.
+

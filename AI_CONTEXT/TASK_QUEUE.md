@@ -1,6 +1,6 @@
 # TASK_QUEUE — KVPV
 
-> Cập nhật 2026-11-30 08:25 GMT+7. Mọi task sửa source đang **CHỜ PHÊ DUYỆT**. Không task nào được thực hiện ở phiên khởi tạo AI_CONTEXT.
+> Cập nhật lần đầu 2026-11-30 08:25 GMT+7; bổ sung migration 08:31 (xem mục 8). Mọi task sửa source đang **CHỜ PHÊ DUYỆT**. Không task nào được thực hiện ở các phiên docs-only.
 >
 > Thứ tự ưu tiên theo yêu cầu: lifecycle / orphan loop / stale callback / shared state / cleanup **trước** dispatcher.
 
@@ -10,7 +10,8 @@
 
 | Task | Trạng thái | Evidence |
 |---|---|---|
-| Khởi tạo `AI_CONTEXT` (10 docs) | ĐANG HOÀN TẤT (docs-only) | phiên hiện tại |
+| Khởi tạo `AI_CONTEXT` (10 docs) | HOÀN TẤT — commit `72acec8`, docs-only | [CURRENT_STATE.md](./CURRENT_STATE.md) mục 8 |
+| Migration & consolidation (thêm 4 docs + cập nhật protocol) | HOÀN TẤT ở phiên 08:31; docs-only commit trong cùng turn | [FILE_INDEX.md](./FILE_INDEX.md), [HANDOFF.md](./HANDOFF.md) mục 12 |
 
 ---
 
@@ -77,3 +78,13 @@
 4. Chạy harness `node tests/forensic/kvpv-forensic-tests.mjs` + test đặc thù; `npm run build`; source/bundle diff review.
 5. Cập nhật 6 docs bắt buộc theo `DEVELOPMENT_RULES.md` mục "Sau nhiệm vụ".
 6. Commit source/build trong cùng turn; kèm build hash; không push.
+
+---
+
+## 8. Ghi nhận migration 2026-11-30 08:31 GMT+7
+
+- Inventory: 10 file cũ COMPLETE/đã đối chiếu; 4 file bổ sung (`FILE_INDEX.md`, `TEST_REGISTRY.md`, `MODULE_MAP.md`, `RISK_REGISTER.md`) trước đó MISSING → đã tạo.
+- Không file nào CONFLICTING; không quyết định kỹ thuật nào bị đảo ngược.
+- Protocol 5 bước trước nhiệm vụ đã được ghi vào `MASTER_CONTEXT.md` và `DEVELOPMENT_RULES.md`.
+- Hàng đợi P0-P3 giữ nguyên thứ tự; không task source nào được thêm/xoá.
+- Việc còn lại duy nhất: phê duyệt và thực hiện P0-1; xem [HANDOFF.md](./HANDOFF.md) mục 12.

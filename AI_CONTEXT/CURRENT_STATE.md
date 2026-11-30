@@ -1,6 +1,6 @@
 # CURRENT_STATE — KVPV
 
-> Cập nhật: 2026-11-30 08:25 GMT+7. Đọc sau `MASTER_CONTEXT.md` + `DEVELOPMENT_RULES.md`, trước khi đọc `HANDOFF.md`.
+> Cập nhật lần đầu: 2026-11-30 08:25 GMT+7. Bổ sung migration: 2026-11-30 08:31 GMT+7 (xem mục 8). Đọc sau `MASTER_CONTEXT.md` + `DEVELOPMENT_RULES.md`, trước khi đọc `HANDOFF.md` + `TASK_QUEUE.md`.
 >
 > Evidence tags: **CONFIRMED / LIKELY / POSSIBLE / UNKNOWN / REJECTED**. Không ghi điều chưa có bằng chứng là đã xảy ra runtime.
 
@@ -33,7 +33,7 @@
 - `8cc83fb` dispatcher `actorValid()` dùng immutable `W.__KVPV_OWN_ACTOR_ID`, rebuild `23775f2b454d`.
 - `0a1f8a7` watchdog giữ owner `priority>=80`, rebuild `7a54b6e4fb8e`.
 - `8e0046c` `11-auto-tianquan` / `17-linh-lung-th` track+clear timer/hook, rebuild `c83119a48f56`.
-- `d7e6fd0`, `1d4e12b`, `1d737ac` là docs-only; không rebuild.
+- `d7e6fd0`, `1d4e12b`, `1d737ac`, `72acec8` là docs-only; không rebuild.
 
 ### 2.2 Forensic
 - Đọc toàn bộ 4 báo cáo gốc và đối chiếu source hiện tại.
@@ -80,7 +80,7 @@ Chi tiết: `AI_CONTEXT/BUG_REGISTRY.md`; kế hoạch: `KVPV_REPAIR_MASTER_PLAN
 | 4 báo cáo gốc (`KVPV_SHARED_STATE_AUDIT.md`, `KVPV_SCHEDULER_AUDIT.md`, `KVPV_RACE_CONDITION_REPORT.md`, `KVPV_DISPATCHER_TRACE.md`) | UNTRACKED | Đã đọc và dùng làm bằng chứng; chưa commit |
 | Các báo cáo forensic bổ sung (`KVPV_FORENSIC_REPORT.md`, `KVPV_RUNTIME_AUDIT.md`, `KVPV_EXECUTION_GRAPH.md`, `KVPV_DIAGNOSTIC_PLAN.md`, `KVPV_CALLER_CLEANUP_MATRIX.md`, `KVPV_CROSS_MODULE_FINDINGS.md`, `KVPV_DISPATCHER_REPRODUCTION.md`, `KVPV_DEPENDENCY_CHANGES.md`, `KVPV_RUNTIME_FAILURES.md`, `KVPV_RECOVERY_PLAN.md`) | UNTRACKED | Nội dung đã được tổng hợp vào docs đã commit; file gốc vẫn chưa track |
 | `.workbuddy-ai/memory/2026-11-30.md` | MODIFIED | Workspace memory, không phải source production |
-| `AI_CONTEXT/*.md` | Đang tạo ở phiên này | Sẽ commit docs-only khi hoàn tất |
+| `AI_CONTEXT/*.md` (10 file đầu) | COMMITTED `72acec8` | Docs-only; không rebuild |
 
 ---
 
@@ -100,3 +100,20 @@ Chỉ khi người dùng phê duyệt cụ thể từng ID. Khi đó:
 2. Áp đúng 1 fix / 1 commit.
 3. Chạy harness + build + source review; cập nhật docs này, `TASK_QUEUE.md`, `BUG_REGISTRY.md`, `DECISION_LOG.md`, `CHANGELOG.md`, `HANDOFF.md`.
 4. Không push.
+
+---
+
+## 8. Cập nhật migration 2026-11-30 08:31 GMT+7
+
+| Item | Giá trị hiện tại | Class |
+|---|---|---|
+| HEAD sau khi khởi tạo AI_CONTEXT | `72acec8` (`docs: initialize AI_CONTEXT persistent project memory`) | CONFIRMED |
+| HEAD mục 1 vẫn đúng | `1d737ac` là HEAD **trước** khi tạo AI_CONTEXT — giữ làm baseline lịch sử | CONFIRMED |
+| Build ID | Không đổi: `c83119a48f56` (`MANIFEST.json:buildId`) | CONFIRMED |
+| Source diff | `git diff HEAD -- esm build.cjs live runtime-v1.js package.json src` trống | CONFIRMED |
+| Harness | 28/28 PASS (chạy lại 08:31), exit 0 | CONFIRMED |
+| Module coverage | `SYSTEM_INVENTORY.md` liệt kê 127/127 module trong manifest; 0 missing | CONFIRMED |
+| Tài liệu AI_CONTEXT | 10 file cũ + 4 file mới (`FILE_INDEX`, `TEST_REGISTRY`, `MODULE_MAP`, `RISK_REGISTER`) | CONFIRMED |
+| Consistency audit | Không có CONFLICTING; các OUTDATED/INCOMPLETE là trạng thái/protocol, không đảo ngược quyết định kỹ thuật | CONFIRMED |
+| Bug mới | Không phát hiện; BUG-01..12 giữ nguyên | CONFIRMED |
+| Chờ phê duyệt | Mọi task P0-P3 vẫn chờ; chưa có fix nào áp dụng | CONFIRMED |

@@ -22,20 +22,21 @@
 2. Đọc `AI_CONTEXT/DEVELOPMENT_RULES.md` (file này).
 3. Đọc `AI_CONTEXT/CURRENT_STATE.md`.
 4. Đọc `AI_CONTEXT/HANDOFF.md`.
-5. Đọc tài liệu liên quan trực tiếp (`PROJECT_ARCHITECTURE.md`, `SYSTEM_INVENTORY.md`, `BUG_REGISTRY.md`, `TASK_QUEUE.md`, `DECISION_LOG.md`, báo cáo forensic tương ứng).
-6. Kiểm tra source thực tế trước khi sửa: mở file canonical, xác nhận line/gate/owner/caller/callee còn đúng. **QUY TẮC AI_CONTEXT**; lý do: nhiều báo cáo cũ có line/drift và kết luận đã bị đảo ngược.
+5. Đọc `AI_CONTEXT/TASK_QUEUE.md`.
+6. Đọc tài liệu liên quan trực tiếp (`PROJECT_ARCHITECTURE.md`, `SYSTEM_INVENTORY.md`, `BUG_REGISTRY.md`, `DECISION_LOG.md`, `FILE_INDEX.md`, `TEST_REGISTRY.md`, `MODULE_MAP.md`, `RISK_REGISTER.md`, báo cáo forensic tương ứng).
+7. Kiểm tra source thực tế trước khi sửa: mở file canonical, xác nhận line/gate/owner/caller/callee còn đúng. **QUY TẮC AI_CONTEXT**; lý do: nhiều báo cáo cũ có line/drift và kết luận đã bị đảo ngược.
 
 ### Trong nhiệm vụ
-7. Ưu tiên sửa trong module đã tồn tại; không tạo wrapper/factory/manager/registry mới. **CONFIRMED** — `AGENTS.md:47-55`.
-8. Giữ ownership, scene/map gates, cooldown/rate limits, RPC signatures, server ACK waits và policy guards. **CONFIRMED** — `AGENTS.md:38-46`, `AGENTS.md:100-115`.
-9. Với combat: controller không có lane thì không `selectSkill()`, không `combat()`, không đổi tốc độ di chuyển; claim→native command phải nằm trong cùng synchronous turn. **CONFIRMED** — `AGENTS.md:104-107`, `KVPV_ARCHITECTURE_AUDIT.md:45`, verified `02-scene.mjs:74-162`.
-10. Native `selectSkill()` / `_f7t()` có side effect; chỉ preview bằng read-only selector state, không gọi preview để đo. **CONFIRMED** — `AGENTS.md:100`, `AGENTS.md:106`.
-11. Không bypass cooldown/animation: `false && ...` trong `12-basic-outside.mjs:206,212` phải giữ nguyên. **CONFIRMED** — `AGENTS.md:111`.
+8. Ưu tiên sửa trong module đã tồn tại; không tạo wrapper/factory/manager/registry mới. **CONFIRMED** — `AGENTS.md:47-55`.
+9. Giữ ownership, scene/map gates, cooldown/rate limits, RPC signatures, server ACK waits và policy guards. **CONFIRMED** — `AGENTS.md:38-46`, `AGENTS.md:100-115`.
+10. Với combat: controller không có lane thì không `selectSkill()`, không `combat()`, không đổi tốc độ di chuyển; claim→native command phải nằm trong cùng synchronous turn. **CONFIRMED** — `AGENTS.md:104-107`, `KVPV_ARCHITECTURE_AUDIT.md:45`, verified `02-scene.mjs:74-162`.
+11. Native `selectSkill()` / `_f7t()` có side effect; chỉ preview bằng read-only selector state, không gọi preview để đo. **CONFIRMED** — `AGENTS.md:100`, `AGENTS.md:106`.
+12. Không bypass cooldown/animation: `false && ...` trong `12-basic-outside.mjs:206,212` phải giữ nguyên. **CONFIRMED** — `AGENTS.md:111`.
 
 ### Sau nhiệm vụ
-12. Cập nhật `CURRENT_STATE.md`, `TASK_QUEUE.md`, `BUG_REGISTRY.md` nếu phát hiện lỗi, `DECISION_LOG.md` nếu có quyết định mới, `CHANGELOG.md` nếu sửa source, và `HANDOFF.md`. **QUY TẮC AI_CONTEXT**.
-13. Validate bằng `npm run build` + source review; **không** chạy `npm test`, verify script, regression pin, export check, live mode, browser/game trừ khi user yêu cầu. **CONFIRMED** — `AGENTS.md:22-27`, `AGENTS.md:91`.
-14. Commit source/build/project-instruction changes trong cùng turn; message nêu build hash khi rebuild; không push. **CONFIRMED** — `AGENTS.md:56-60`.
+13. Cập nhật `CURRENT_STATE.md`, `TASK_QUEUE.md`, `BUG_REGISTRY.md` nếu phát hiện lỗi, `DECISION_LOG.md` nếu có quyết định mới, `CHANGELOG.md` nếu sửa source, và `HANDOFF.md`. **QUY TẮC AI_CONTEXT**.
+14. Validate bằng `npm run build` + source review; **không** chạy `npm test`, verify script, regression pin, export check, live mode, browser/game trừ khi user yêu cầu. **CONFIRMED** — `AGENTS.md:22-27`, `AGENTS.md:91`.
+15. Commit source/build/project-instruction changes trong cùng turn; message nêu build hash khi rebuild; không push. **CONFIRMED** — `AGENTS.md:56-60`.
 
 ---
 

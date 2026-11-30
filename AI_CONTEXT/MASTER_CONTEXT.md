@@ -1,6 +1,6 @@
 # MASTER_CONTEXT — KVPV V1
 
-> Persistent project memory. Any AI agent opening this folder should read this file first, then `DEVELOPMENT_RULES.md`, `CURRENT_STATE.md`, `HANDOFF.md`, then documents directly relevant to the task, then verify the actual source before editing.
+> Persistent project memory. Any AI agent opening this folder should read this file first, then `DEVELOPMENT_RULES.md`, `CURRENT_STATE.md`, `HANDOFF.md`, `TASK_QUEUE.md`, then documents directly relevant to the task, then verify the actual source before editing.
 >
 > Evidence policy: every important statement is tagged **CONFIRMED / LIKELY / POSSIBLE / UNKNOWN / REJECTED** and carries a source path (and line where applicable). Do not promote a hypothesis to fact.
 
@@ -97,7 +97,7 @@ tests/forensic/         Harness read-only, không phải test suite dự án
 
 ## 6. Cách đọc bộ nhớ này
 
-- Bắt đầu: `MASTER_CONTEXT.md` → `DEVELOPMENT_RULES.md` → `CURRENT_STATE.md` → `HANDOFF.md`.
+- Bắt đầu: `MASTER_CONTEXT.md` → `DEVELOPMENT_RULES.md` → `CURRENT_STATE.md` → `HANDOFF.md` → `TASK_QUEUE.md`.
 - Theo nhiệm vụ: `PROJECT_ARCHITECTURE.md`, `SYSTEM_INVENTORY.md`, `BUG_REGISTRY.md`, `TASK_QUEUE.md`, `DECISION_LOG.md`, `CHANGELOG.md`.
 - Forensics gốc nằm ở root: `KVPV_SHARED_STATE_AUDIT.md`, `KVPV_SCHEDULER_AUDIT.md`, `KVPV_RACE_CONDITION_REPORT.md`, `KVPV_DISPATCHER_TRACE.md`; bản tổng hợp mới nhất là `KVPV_REPAIR_MASTER_PLAN.md`.
 - Mọi file cũ có thể chứa nhận định đã bị đảo ngược; luôn đối chiếu source hiện tại trước khi dùng. Ví dụ: orphan-loop của `31-map-task-radar`/`00-skill-async-observer` đã **REJECTED** (`31:50`, `00:44-45` có `old.stop()`).
