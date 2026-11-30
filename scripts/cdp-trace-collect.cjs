@@ -1,0 +1,160 @@
+'use strict';
+
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const ROOT = path.resolve(__dirname, '..');
+const CDP = process.env.KVPV_CDP || 'http://127.0.0.1:9222';
+const WAIT_MS = Number(process.env.KVPV_TRACE_WAIT_MS || 90000);
+const OUT = path.join(ROOT, '.kvpv-live', 'diagnostics');
+
+function getJSON(url) {
+  return new Promise((resolve, reject) => {
+    http.get(url, res => {
+      let body = '';
+      res.on('data', chunk => { body += chunk; });
+      res.on('end', () => {
+        try { resolve(JSON.parse(body)); }
+        catch (error) { reject(new Error('CDP JSON: ' + error.message)); }
+      });
+    }).on('error', reject);
+  });
+}
+
+function open(ws) {
+  return new Promise((resolve, reject) => {
+    ws.addEventListener('open', resolve, { once: true });
+    ws.addEventListener('error', reject, { once: true });
+  });
+}
+
+let nextId = 1;
+function evaluate(ws, expression) {
+  const id = nextId++;
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { cleanup(); reject(new Error('CDP evaluate timeout ' + id)); }, 20000);
+    const onMessage = event => {
+      const message = JSON.parse(event.data);
+      if (message.id !== id) return;
+      cleanup();
+      if (message.error) return reject(new Error(message.error.message || 'CDP error'));
+      if (message.result?.exceptionDetails) {
+        const detail = message.result.exceptionDetails;
+        return reject(new Error(detail.exception?.description || detail.text || 'evaluate exception'));
+      }
+      resolve(message.result?.result?.value);
+    };
+    function cleanup() { clearTimeout(timer); ws.removeEventListener('message', onMessage); }
+    ws.addEventListener('message', onMessage);
+    ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, returnByValue: true, awaitPromise: false } }));
+  });
+}
+
+const collector = `(() => {
+  const W = window;
+  try { W.__KVPV_TRACE?.stop?.(); } catch (_) {}
+  const rows = [], MAX = 256; let seq = 0;
+  const actor = String(W.__KVPV_OWN_ACTOR_ID ?? '');
+  const combat = W.KVPV?.core?.scene?.combat;
+  const role = W._C?._Ba?.instance?.getRole?.(Number(actor));
+  const moverKey = W._d?._Yct?._zet;
+  const mover = moverKey ? role?.getComponent?.(moverKey) : null;
+  if (!combat || !mover || typeof mover.moveTo !== 'function')
+    return { started: false, actor, combat: !!combat, role: !!role, key: !!moverKey, mover: !!mover };
+  const rec = (module, action, result, extra = {}) => {
+    rows.push({ ts: Date.now(), seq: ++seq, module, action, result, ...extra });
+    if (rows.length > MAX) rows.shift();
+  };
+  const hadOwn = Object.prototype.hasOwnProperty.call(mover, 'moveTo');
+  const ownDesc = Object.getOwnPropertyDescriptor(mover, 'moveTo');
+  const nativeMoveTo = mover.moveTo;
+  Object.defineProperty(mover, 'moveTo', {
+    configurable: true, writable: true, enumerable: !!ownDesc?.enumerable,
+    value: function (...args) {
+      const running = typeof mover.running === 'function' ? mover.running() : null;
+      let lane = null;
+      try { lane = combat.status()?.lanes?.movement?.owner ?? null; } catch (_) {}
+      rec('move', 'moveTo', running === true ? 'conflict_candidate' : 'ok',
+        { running, lane, args: args.map(n => Number(n)).filter(Number.isFinite) });
+      return nativeMoveTo.apply(this, args);
+    }
+  });
+  const notify = W._Sa?.notify, map = new WeakMap(), origOn = notify?.on, origOff = notify?.off;
+  if (notify && typeof origOn === 'function' && typeof origOff === 'function') {
+    notify.on = function (event, owner, cb) {
+      if ((event === 5081 || event === 6365) && typeof cb === 'function') {
+        const wrapped = function (payload) {
+          rec('ack', 'notify', 'ack', { event, payload: JSON.stringify(payload ?? null).slice(0, 240) });
+          return cb.call(this, payload);
+        };
+        map.set(cb, wrapped);
+        return origOn.call(this, event, owner, wrapped);
+      }
+      return origOn.apply(this, arguments);
+    };
+    notify.off = function (event, owner, cb) { return origOff.call(this, event, owner, map.get(cb) || cb); };
+  }
+  const onError = e => rec('global', 'error', String(e?.message || 'error'));
+  const onReject = e => rec('global', 'unhandledrejection', String(e?.reason?.message || e?.reason || 'rejection'));
+  W.addEventListener('error', onError);
+  W.addEventListener('unhandledrejection', onReject);
+  const timer = W.setInterval(() => {
+    try {
+      const status = combat.status();
+      const sched = W.KVPV_UNIFIED29?.status?.(false);
+      rec('sample', 'state', 'ok', {
+        lane: status?.lanes?.movement?.owner ?? null,
+        context: status?.context ?? null,
+        running: typeof mover.running === 'function' ? mover.running() : null,
+        th: W.KVPV_TH300_RUNNING === true,
+        mode: W.KVPV_MODE?.status?.(false)?.mode ?? null,
+        sched: sched ? { fired: sched.fired, slow: sched.slow, errors: sched.errors } : null
+      });
+    } catch (e) { rec('sample', 'error', String(e?.message || e)); }
+  }, 1000);
+  W.__KVPV_TRACE = {
+    rows,
+    status: () => ({ enabled: true, seq, rows: rows.length }),
+    export: () => JSON.stringify(rows, null, 2),
+    stop() {
+      W.clearInterval(timer);
+      W.removeEventListener('error', onError);
+      W.removeEventListener('unhandledrejection', onReject);
+      try { if (hadOwn) Object.defineProperty(mover, 'moveTo', ownDesc); else delete mover.moveTo; } catch (_) {}
+      try { if (notify && origOn) notify.on = origOn; } catch (_) {}
+      try { if (notify && origOff) notify.off = origOff; } catch (_) {}
+      W.__KVPV_TRACE = { enabled: false, status: () => ({ enabled: false, rows: rows.length }), export: () => '' };
+    }
+  };
+  return { started: true, actor, rows: 0 };
+})()`;
+
+(async () => {
+  fs.mkdirSync(OUT, { recursive: true });
+  const targets = await getJSON(CDP + '/json/list');
+  const tabs = targets.filter(t => t.type === 'page' && /play\.choingay\.vn\/1046/.test(t.url));
+  if (!tabs.length) throw new Error('No game tab on ' + CDP);
+
+  const sessions = [];
+  for (const tab of tabs) {
+    const ws = new WebSocket(tab.webSocketDebuggerUrl);
+    await open(ws);
+    const started = await evaluate(ws, collector);
+    console.error('START', tab.id, JSON.stringify(started));
+    sessions.push({ tab, ws, started });
+  }
+
+  console.error('WAIT', WAIT_MS, 'ms');
+  await new Promise(resolve => setTimeout(resolve, WAIT_MS));
+
+  for (const session of sessions) {
+    const actor = String(session.started?.actor || session.tab.id).replace(/[^a-zA-Z0-9_-]/g, '');
+    const trace = await evaluate(session.ws, 'window.__KVPV_TRACE?.export?.() || "[]"');
+    const out = path.join(OUT, 'cdp-trace-' + actor + '-' + Date.now() + '.json');
+    fs.writeFileSync(out, trace, 'utf8');
+    console.error('SAVED', out, trace.length);
+    await evaluate(session.ws, 'window.__KVPV_TRACE?.stop?.(); true');
+    session.ws.close();
+  }
+})().catch(error => { console.error('FATAL', error.message); process.exitCode = 1; });
