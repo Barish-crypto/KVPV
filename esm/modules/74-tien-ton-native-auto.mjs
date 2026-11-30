@@ -50,7 +50,9 @@ export function initialize(){
  const old=__getKVPV2(),carry=old?._handoff?.();old?.stop?.(true);if(NS.tienTon!==old)NS.tienTon?.stop?.();
  if(!actor||String(W._Ba?._rJ?._O$?.ins?.actorId??'')!==actor)return;
  const same=carry?.actor===actor,C={enabled:false,pollMs:1000,windowStart:1170,windowEnd:1185};
- const S={timer:null,reason:'waiting_window',lastError:'',ownedAuto:same?carry.ownedAuto:false,openKey:same?carry.openKey:null,enableKey:same?carry.enableKey:null,queueKey:same?carry.queueKey:null,queueAt:same?carry.queueAt:0,queueAttempts:same?carry.queueAttempts:0,claimKey:same?carry.claimKey:null,claimAt:same?carry.claimAt:0,claimAttempts:same?carry.claimAttempts:0,claimBackoff:0,claims:same?carry.claims:0,refreshDay:same?carry.refreshDay:null,panelOpens:same?carry.panelOpens:0,autoEnables:same?carry.autoEnables:0,history:same?carry.history.slice(-30):[]};
+ const S={timer:null,reason:'waiting_window',lastError:'',ownedAuto:same?carry.ownedAuto:false,openKey:same?carry.openKey:null,enableKey:same?carry.enableKey:null,queueKey:same?carry.queueKey:null,queueAt:same?carry.queueAt:0,queueAttempts:same?carry.queueAttempts:0,claimKey:same?carry.claimKey:null,claimAt:same?carry.claimAt:0,claimAttempts:same?carry.claimAttempts:0,claimBackoff:0,claims:same?carry.claims:0,refreshDay:same?carry.refreshDay:null,panelOpens:same?carry.panelOpens:0,autoEnables:same?carry.autoEnables:0,
+   matchStuckKey:same?carry.matchStuckKey??null:null,matchStuckAt:same?carry.matchStuckAt??0:0,matchStuckRetries:same?carry.matchStuckRetries??0:0,matchStuckUntil:0,matchRestarts:same?carry.matchRestarts??0:0,
+   history:same?carry.history.slice(-30):[]};
  const model=__captureESMFunction((__esmLocal1=(()=>W._Ba?._Xit?._nst?.inst)),"model"),rpc=__captureESMFunction((__esmLocal2=(()=>W._Ba?._Xit?._hst?.inst)),"rpc"),manager=__captureESMFunction((__esmLocal3=(()=>W._ft?._Y4n?.ins)),"manager");
  const owned=__captureESMFunction((__esmLocal4=(()=>!W.__KVPV_UNIVERSAL_HALTED&&String(W._Ba?._rJ?._O$?.ins?.actorId??'')===actor)),"owned");
  const formatter=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Ho_Chi_Minh',hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
@@ -94,7 +96,7 @@ __esmLocal9=disableAuto;
 
  function tick(){if(!C.enabled)return;try{
   if(!owned()){S.reason='actor_changed';return;}
-  const d=data(),daily=__getKVPV0(),q=daily?.quickState?.();
+  const d=data(),daily=__getKVPV0(),q=daily?.quickState?.(),key=d.day+'/'+d.rest+'/'+d.participated;
   if(daily?.config?.enableTienTonAuto===false||q?.running===false||NS.events?.config?.enabled===false){disableAuto();S.reason='daily_or_event_disabled';return;}
   if(S.refreshDay!==d.day){
    S.claimKey=null;S.claimAt=0;S.claimAttempts=0;S.claimBackoff=0;
@@ -106,15 +108,32 @@ __esmLocal9=disableAuto;
   if(d.rest===null){S.reason='waiting_server_attempts';return;}
   if(d.rest<=0){disableAuto();S.reason='attempts_exhausted';return;}
   if(d.arena){S.reason='native_fight_in_progress';return;}
-  if(d.matching===0||d.matching===1){S.reason='native_matching_in_progress';return;}
   if(!d.common){S.reason='waiting_common_map';return;}
   if(q?.job&&!['rảnh','ranh','idle'].includes(String(q.job))){S.reason='waiting_daily_job';return;}
   if(__getKVPV1()?.status?.(false)?.running===true){S.reason='waiting_current_combat';return;}
   if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){S.reason='waiting_user_ui';return;}
   const reserve=NS.timeline?.reservation?.({atMs:Date.now(),flags:daily?.config||{},excludeKeys:['tien_ton'],forTask:'long'});
   if(reserve&&!(reserve.key==='vinh_du'&&reserve.phase==='upcoming')){S.reason='reserved_'+reserve.key;return;}
+  // Native auto can sit in matState=1 without a fresh rqBeginMatch(). The
+  // user fixes it by toggling auto off/on, which calls _U4i() twice and
+  // re-requests via _G4i(). Do the same, bounded: once per 20s, max 3 per
+  // turn, only after every other gate above has passed.
+  if(d.matching===0||d.matching===1){
+    if(d.matching===1&&model()?.atMatch===true){
+      const now=Date.now(),pm=manager(),panelNow=pm?.getPanelById?.(203)??pm?.getDialogById?.(203);
+      if(S.matchStuckKey!==key){S.matchStuckKey=key;S.matchStuckAt=now;S.matchStuckRetries=0;}
+      if(now-S.matchStuckAt>=20000&&S.matchStuckRetries<3&&now>=Number(S.matchStuckUntil||0)&&
+         typeof panelNow?._U4i==='function'&&typeof panelNow._G4i==='function'){
+        S.matchStuckRetries++;S.matchStuckAt=now;S.matchStuckUntil=now+20000;
+        try{panelNow._U4i();panelNow._U4i();panelNow._G4i();}catch(_){}
+        S.matchRestarts++;note('native_match_restarted');S.reason='native_match_restarted';return;
+      }
+    }else{S.matchStuckKey=null;S.matchStuckAt=0;}
+    S.reason='native_matching_in_progress';return;
+  }
+  S.matchStuckKey=null;S.matchStuckAt=0;
   const entry=W._Ba?._sst?._Cht?.inst;if(typeof entry?.checkEnterScene!=='function'||!entry.checkEnterScene(2171,false)){S.reason='native_entry_denied';return;}
-  const key=d.day+'/'+d.rest+'/'+d.participated,p=manager();
+  const p=manager();
   let panel=p?.getPanelById?.(203)??p?.getDialogById?.(203);
   const visible=p?.isOpened?.(203)===true;
   if(!visible){
@@ -142,7 +161,7 @@ __esmLocal9=disableAuto;
  }catch(e){S.lastError=String(e.message||e).slice(0,300);S.reason='error';}}
 __esmLocal10=tick;
 
- function status(){let d=null;try{d=data();}catch(_){}return {version:'1.0.0',actor,enabled:C.enabled,timerActive:S.timer!==null,reason:S.reason,lastError:S.lastError,ownedAuto:S.ownedAuto,challengeLeft:d?.rest??null,autoNative:d?.autoNative??false,withinHours:d?.withinHours??false,serverOpen:d?.open??false,map:d?.map??null,queueAttempts:S.queueAttempts,queuePending:!!S.queueAt&&Date.now()-S.queueAt<15000,claimPending:!!S.claimKey,claimAttempts:S.claimAttempts,claims:S.claims,panelOpens:S.panelOpens,autoEnables:S.autoEnables,panelId:203,mapId:2171,allowPurchase:false};}
+ function status(){let d=null;try{d=data();}catch(_){}return {version:'1.0.0',actor,enabled:C.enabled,timerActive:S.timer!==null,reason:S.reason,lastError:S.lastError,ownedAuto:S.ownedAuto,challengeLeft:d?.rest??null,autoNative:d?.autoNative??false,withinHours:d?.withinHours??false,serverOpen:d?.open??false,map:d?.map??null,queueAttempts:S.queueAttempts,queuePending:!!S.queueAt&&Date.now()-S.queueAt<15000,matchRestarts:S.matchRestarts,matchStuckRetries:S.matchStuckRetries,matchStuckMs:S.matchStuckAt?Date.now()-S.matchStuckAt:0,claimPending:!!S.claimKey,claimAttempts:S.claimAttempts,claims:S.claims,panelOpens:S.panelOpens,autoEnables:S.autoEnables,panelId:203,mapId:2171,allowPurchase:false};}
 __esmLocal11=status;
 
  function stop(preserveNative=false){C.enabled=false;if(S.timer!==null){(__getKVPV3()?.timers?.clearInterval??W.clearInterval)(S.timer);S.timer=null;}if(!preserveNative)disableAuto();S.reason=preserveNative?'reloading':'stopped';return status();}
@@ -151,7 +170,7 @@ __esmLocal12=stop;
  function start(){C.enabled=true;if(S.timer===null)S.timer=(__getKVPV3()?.timers?.setInterval??W.setInterval)(tick,C.pollMs);tick();return status();}
 __esmLocal13=start;
 
- const api=Object.freeze({version:'1.0.0',config:C,start,stop,tick,status,history:__captureESMFunction((__esmLocal14=(()=>S.history.map(__captureESMFunction((__esmLocal15=(x=>({...x}))),"")))),"history"),_handoff:__captureESMFunction((__esmLocal16=(()=>({actor,enabled:C.enabled,ownedAuto:S.ownedAuto,openKey:S.openKey,enableKey:S.enableKey,queueKey:S.queueKey,queueAt:S.queueAt,queueAttempts:S.queueAttempts,claimKey:S.claimKey,claimAt:S.claimAt,claimAttempts:S.claimAttempts,claims:S.claims,refreshDay:S.refreshDay,panelOpens:S.panelOpens,autoEnables:S.autoEnables,history:S.history.slice()}))),"_handoff")});
+ const api=Object.freeze({version:'1.0.0',config:C,start,stop,tick,status,history:__captureESMFunction((__esmLocal14=(()=>S.history.map(__captureESMFunction((__esmLocal15=(x=>({...x}))),"")))),"history"),_handoff:__captureESMFunction((__esmLocal16=(()=>({actor,enabled:C.enabled,ownedAuto:S.ownedAuto,openKey:S.openKey,enableKey:S.enableKey,queueKey:S.queueKey,queueAt:S.queueAt,queueAttempts:S.queueAttempts,matchStuckKey:S.matchStuckKey,matchStuckAt:S.matchStuckAt,matchStuckRetries:S.matchStuckRetries,matchRestarts:S.matchRestarts,claimKey:S.claimKey,claimAt:S.claimAt,claimAttempts:S.claimAttempts,claims:S.claims,refreshDay:S.refreshDay,panelOpens:S.panelOpens,autoEnables:S.autoEnables,history:S.history.slice()}))),"_handoff")});
  W.KVPV_TIEN_TON_AUTO=api;NS.tienTon=api;
 })),""))();
 
