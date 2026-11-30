@@ -213,3 +213,14 @@
 | Validate | `node --check` 2 file, build + Android, hash khớp; live `gap=800/streak=3` cả 2 acc | `CURRENT_STATE.md` mục 20 |
 | Live gate | Acc `941` TQ `skipped +1/10s` (trước +7), `thCasts +2`; acc `946` `thCasts +7` dù ngoài TQ | CDP 10s |
 | Còn lại | Không có A/B cùng boss; nếu server từ chối/DPS giảm thì revert 1500/4 | — |
+
+---
+
+## 20. Tăng độ chính xác đối chiếu damage (2026-11-30 17:28 GMT+7)
+
+| Việc | Trạng thái | Evidence |
+|---|---|---|
+| Chẩn đoán | DONE — emission đúng 100%, không phải chọn nhầm skill; damage bị vứt do `serverAmbiguous` | CDP `KVPV_SKILL_CAST_VERIFY.status()` |
+| Patch | DONE — attribute ambiguous hit cho pending cũ nhất, thêm counter; build `2833e498cd36` | `00-skill-async-observer.mjs:62/500-510/452`, commit `b72a314` |
+| Validate | `node --check`, build + Android, hash khớp; live `attributedDelta=ambigDelta` 4/4 và 14/14 | `CURRENT_STATE.md` mục 21 |
+| Còn lại | Chưa có A/B DPS cùng boss; nếu muốn giảm hẳn ambiguous phải bật strict chain (đổi tần suất) — cần quyết định riêng | — |

@@ -264,3 +264,15 @@ Chỉ khi người dùng phê duyệt cụ thể từng ID. Khi đó:
 | Live | Cả 2 tab build `dac9e0c8a819`, `gap=800/streak=3`; acc `941` TQ `skipped +1`/10s (trước +7), `thCasts +2`; acc `946` **đang OUTSIDE**, `thCasts +7` chỉ là bộ đếm `KVPV_TH_POLICY` chung trên map khác, không phải cast TH300 trong TQ | CONFIRMED |
 | Không đổi | Ask gap 20ms toàn map, companion main 18/3, clone 5/1, native cooldown/animation/target/RPC | CONFIRMED |
 | Commit | `ce188a3`; rebuild FULL/ESM/MANIFEST/Edge/Android, hash khớp; không push | CONFIRMED |
+
+---
+
+## 21. Độ chính xác đối chiếu damage — build `2833e498cd36`
+
+| Item | Giá trị hiện tại | Class |
+|---|---|---|
+| Trước fix | `emissionAccuracyPct=100`, `mismatch=0` nhưng `serverAmbiguous=214/68`, `serverDamageRatePct=2.99%/0.6%`, damage bị vứt khi có nhiều pending cùng skill/target | CONFIRMED live CDP |
+| Fix | `onServerDamage()` gán marker cho pending cũ nhất, flag các pending còn lại, thêm `serverAttributedAmbiguous`, vẫn `recordDamage()` | CONFIRMED source `00-skill-async-observer.mjs:62/500-510/452` |
+| Live | Build `2833e498cd36` trên cả 2 acc; 10s: acc `941` `attributed +4 = ambiguous +4`, `serverConfirmed +11`; acc `946` `attributed +14 = ambiguous +14`, `serverConfirmed +16` | CONFIRMED |
+| Không đổi | Cast/target/marker/cooldown/ask gap/companion budget; chỉ attribution telemetry + damage map | CONFIRMED |
+| Commit | `b72a314`; rebuild FULL/ESM/MANIFEST/Edge/Android, hash khớp; không push | CONFIRMED |

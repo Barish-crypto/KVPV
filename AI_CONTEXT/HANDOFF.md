@@ -545,3 +545,14 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
 - `node --check` 2 file OK; `npm run build` → `dac9e0c8a819`; Android rebuild; MANIFEST hash khớp. Commit `ce188a3`.
 - Live: cả 2 tab `gap=800/streak=3`; acc `941` TQ `skipped +1/10s` (trước +7), `thCasts +2`; acc `946` **đang OUTSIDE** — `thCasts +7` là bộ đếm policy chung, **không** phải cast TH300 trong TQ. Mọi kết luận về Thiên Quan chỉ lấy acc `941`. Chưa có A/B cùng boss nên không khẳng định DPS tăng.
 - Rollback: trả `1500/4` trong `00-skill-pacing.mjs` và drift check `50-companion-combat.mjs`.
+
+---
+
+## 26. Độ chính xác khi tung gói skill, build `2833e498cd36`
+
+- User hỏi cách tăng độ chính xác. Đo trước khi sửa: `KVPV_SKILL_CAST_VERIFY.status()` cho `emissionAccuracyPct=100`, `mismatch=0`, `ambiguous=0` ở lớp emission — tức native đã nhận đúng skill ID. Vấn đề là `serverAmbiguous=214` (acc `941`) / `68` (acc `946`): nhiều pending cùng skill+target khớp chung một marker 1012, code cũ đánh dấu ambiguous rồi `return`, vứt toàn bộ damage nên `serverDamageRatePct` chỉ `2.99%/0.6%` và `KVPV_MOVE_ATTACK.recordDamage()` không bao giờ chạy cho các hit đó.
+- Fix tối thiểu: trong `onServerDamage()`, vẫn đếm `serverAmbiguous`, nhưng gán hit cho pending cũ nhất (`matches[0]`), đánh dấu các pending còn lại `serverAmbiguous`, thêm `serverAttributedAmbiguous` trong status, và luôn gọi `recordDamage()`. Chỉ đổi telemetry/attribution; không đổi cast, hit, target, marker, cooldown, ask gap hay companion budget.
+- `node --check` OK; `npm run build` → `2833e498cd36`; Android rebuild; MANIFEST hash khớp. Commit `b72a314`.
+- Live 10s sau nạp: acc `941` `attributed +4 = ambiguous +4`, `serverConfirmed +11`; acc `946` `attributed +14 = ambiguous +14`, `serverConfirmed +16`. Chưa có A/B DPS cùng boss, không khẳng định damage tăng.
+- Nếu muốn giảm hẳn số ambiguous thay vì chỉ gán lại, phải bật strict chain hoặc giảm pending trùng — cả hai làm giảm tần suất cast, trái yêu cầu hiện tại. Cần quyết định riêng.
+- Rollback: bỏ nhánh attribute, trả `return` khi `matches.length!==1` và bỏ counter mới.
