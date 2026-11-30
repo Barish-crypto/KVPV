@@ -287,3 +287,15 @@ Chỉ khi người dùng phê duyệt cụ thể từng ID. Khi đó:
 | Sửa lỗi | Bản `9c9a09e735ba` (`895a968`) lọc `prev.confirmed` nên không chạy; bản `83f08da5e3f3` (`2de656f`) chỉ supersede token đã có bằng chứng emission | CONFIRMED |
 | Live | Cả 2 tab build `83f08da5e3f3`, 10s: `superseded +25/+291`, `emissionAccuracyPct=100`; không có cửa sổ server damage đủ để khẳng định ambiguous giảm | CONFIRMED / UNKNOWN |
 | Không đổi | TTL 1500ms, cast frequency, cooldown, target, marker, companion budget | CONFIRMED |
+
+---
+
+## 23. Companion cap 22/s — build `a7bbb297cea0`
+
+| Item | Giá trị hiện tại | Class |
+|---|---|---|
+| Patch | Companion chính `18→22/s`, `castsPerPoll 3→4`, thần thú `6→8/s`; clone giữ `5/1/2` | CONFIRMED source `50-companion-combat.mjs:105/110/146-147` |
+| Trước | Acc chính `pet12+fuwa5+ride1=18/18`, reason `safe_rate_wait`, `backoff=0` | CONFIRMED live CDP |
+| Sau | Acc chính `220 casts/10s = 21.9/s`, `window=22`, lanes `pet16/fuwa5/ride0/thần thú1`; clone `5/s` | CONFIRMED live CDP |
+| Không đổi | Ask gap 20ms, TH policy 800/3, cooldown/range/target/RPC, verify logic | CONFIRMED |
+| Commit | `587cca0`; rebuild FULL/ESM/MANIFEST/Edge/Android, hash khớp; không push | CONFIRMED |

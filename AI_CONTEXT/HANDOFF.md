@@ -566,3 +566,14 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
 - Bản đầu `9c9a09e735ba` (`895a968`) có điều kiện `prev.confirmed` loại nhầm token đã chứng minh emission → live `supersededDelta=0`. Bản sửa `83f08da5e3f3` (`2de656f`) đổi thành `!prev.confirmed` loại; live `superseded +25/+291`, `emissionAccuracyPct=100` cả 2 acc. Chưa có cửa sổ server damage đủ lớn để khẳng định ambiguous giảm.
 - `node --check`, build + Android, hash MANIFEST khớp. Không push.
 - Rủi ro đã chấp nhận: damage của cast cũ có thể gán cho cast mới cùng skill/target — chỉ ảnh hưởng telemetry/damage map, không đổi hit thật. Nếu emission accuracy tụt hoặc damage map sai lệch, revert `2de656f` + `895a968`, giữ D-39.
+
+---
+
+## 28. Companion cap 22/s, build `a7bbb297cea0`
+
+- Sau D-40, ambiguous về 0 và emission vẫn 100%; player gần chạy native-ready. Nút thắt còn lại đo được là companion acc chính: `castRate.laneCounts` chạm `18/18`, reason `safe_rate_wait`, `backoff=0` — không phải cooldown hay target.
+- Đổi `50-companion-combat.mjs` SKILL_PACKAGE + runtime: main `maxPerSec/pet/fuwa/ride 18→22`, `castsPerPoll 3→4`, `thanThuMaxPerSec 6→8`. `CLONE_SAFE` vẫn `5/s`, `1 cast/poll`, thần thú `2/s` (bản cũ ghi rõ tăng budget clone gây rớt acc phụ).
+- Không đổi ask gap 20ms, TH policy 800/3, cooldown/animation/range/target/RPC/verify.
+- `node --check` OK; `npm run build` → `a7bbb297cea0`; Android rebuild; MANIFEST hash khớp. Commit `587cca0`.
+- Live 10s: acc chính `220 casts/10s = 21.9/s`, `window=22`, lanes `pet16/fuwa5/ride0/thần thú1`; acc phụ `50/10s = 5/s` đúng clone-safe. Chưa có A/B DPS cùng boss.
+- Rollback: trả 18/3/6 trong `50-companion-combat.mjs`. Nếu disconnect tăng, revert ngay.

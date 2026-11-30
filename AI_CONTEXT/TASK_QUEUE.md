@@ -236,3 +236,14 @@
 | Patch 2 | DONE — chỉ supersede token emission-confirmed, chưa server-handled; build `83f08da5e3f3` | commit `2de656f`, `CURRENT_STATE.md` mục 22 |
 | Live 2 | `superseded +25/+291`, emission vẫn 100%; chưa đủ server damage để chứng minh ambiguous giảm | CDP 10s |
 | Còn lại | Đo lại khi có boss TQ/Linh Lung ổn định: kỳ vọng `serverAmbiguous/cast` giảm mà `emissionAccuracyPct` vẫn 100% | — |
+
+---
+
+## 22. Nâng cap companion chính 22/s (2026-11-30 17:36 GMT+7)
+
+| Việc | Trạng thái | Evidence |
+|---|---|---|
+| Chẩn đoán | DONE — acc chính kẹt `18/18`, `safe_rate_wait`, không phải cooldown | CDP 10s |
+| Patch | DONE — 18→22/s, 3→4 cast/poll, thần thú 6→8; build `a7bbb297cea0` | commit `587cca0` |
+| Validate | `node --check`, build + Android, hash khớp; live `21.9/s` đúng cap 22, clone 5/s | `CURRENT_STATE.md` mục 23 |
+| Rủi ro | Nếu disconnect, revert 18/3/6; clone vẫn 5/1/2 | — |
