@@ -15,7 +15,7 @@
 
 ---
 
-## 2. P0 — chờ phê duyệt
+## 2. P0 — DONE (đã sửa/cam kết builds)
 
 | ID | File / line | Việc cần làm | Điều kiện hoàn thành | Blocked by |
 |---|---|---|---|---|
@@ -25,7 +25,7 @@
 
 ---
 
-## 3. P1 — chờ phê duyệt / chờ bằng chứng
+## 3. P1 — P1-4/5 DONE; P1-6 BLOCKED; P1-7 giữ nguyên
 
 | ID | File / line | Việc cần làm | Điều kiện hoàn thành | Blocked by |
 |---|---|---|---|---|
@@ -36,7 +36,7 @@
 
 ---
 
-## 4. P2 — dispatcher/cleanup, chờ phê duyệt riêng
+## 4. P2 — dispatcher/cleanup (P2-8/9/10/11/12 DONE)
 
 | ID | File / line | Việc cần làm | Điều kiện hoàn thành | Blocked by |
 |---|---|---|---|---|
@@ -48,7 +48,7 @@
 
 ---
 
-## 5. P3 — ổn định, chờ phê duyệt
+## 5. P3 — ổn định (P3-13 DONE)
 
 | ID | File / line | Việc cần làm | Điều kiện hoàn thành |
 |---|---|---|---|
@@ -87,4 +87,4 @@
 - Không file nào CONFLICTING; không quyết định kỹ thuật nào bị đảo ngược.
 - Protocol 5 bước trước nhiệm vụ đã được ghi vào `MASTER_CONTEXT.md` và `DEVELOPMENT_RULES.md`.
 - Hàng đợi P0-P3 giữ nguyên thứ tự; không task source nào được thêm/xoá.
-- Việc còn lại duy nhất: phê duyệt và thực hiện P0-1; xem [HANDOFF.md](./HANDOFF.md) mục 12.
+- Ghi chú trên là trạng thái tại 08:31; P0-1 và các task khác đã hoàn tất sau đó — xem `HANDOFF.md` mục 13/14 và `CHANGELOG.md`.

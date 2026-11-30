@@ -84,12 +84,12 @@ Chi tiết: `AI_CONTEXT/BUG_REGISTRY.md`; kế hoạch: `KVPV_REPAIR_MASTER_PLAN
 
 ---
 
-## 6. Đang chờ phê duyệt
+## 6. Trạng thái phê duyệt (cập nhật 2026-11-30)
 
-- Mọi hạng mục P0-P3 trong `KVPV_REPAIR_MASTER_PLAN.md` và `AI_CONTEXT/TASK_QUEUE.md`.
-- Đặc biệt P0-3 (`43` old.stop) cần xác nhận việc tắt PvE một nhịp trong patch có chấp nhận được không.
-- P1-6 movement early-release cần trace move-complete/arrival trước khi chọn hướng sửa.
-- P2-7/P2-8 dispatcher cần phê duyệt riêng vì đổi arbitration timing.
+- User đã yêu cầu resume `TASK_QUEUE` và tự sửa/kiểm thử/cập nhật AI_CONTEXT; các ID P0-1..P3-13 đã áp dụng xong theo từng commit riêng (xem mục 2.1 và `CHANGELOG.md`).
+- P0-3 vẫn ghi nhận rủi ro PvE tắt một nhịp trong `BUG-03`; không đảo ngược quyết định.
+- P1-6 movement early-release **vẫn BLOCKED**: cần trace move-complete/arrival; không mở game/live.
+- BUG-11/12 (ACK/scheduler) là latent, **không sửa** khi chưa có evidence; sender không withdraw khác ngoài `81` chưa đổi.
 
 ---
 

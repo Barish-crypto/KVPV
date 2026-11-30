@@ -2,7 +2,7 @@
 
 > Cập nhật lần đầu 2026-11-30 08:25 GMT+7; bổ sung checkpoint migration 08:31 (xem mục 12). Agent tiếp theo: đọc file này **ngay sau** `MASTER_CONTEXT.md`, `DEVELOPMENT_RULES.md`, `CURRENT_STATE.md`, rồi `TASK_QUEUE.md`, mới đọc tài liệu liên quan và source thực tế.
 >
-> Không có source production nào bị sửa trong phiên khởi tạo này. Mọi fix đang chờ phê duyệt.
+> Ghi chú phiên khởi tạo (08:25): chưa sửa source, mọi fix khi đó chờ phê duyệt. Trạng thái hiện tại xem mục 14; build cuối `e5ee67a17322`, harness 40/40.
 
 ---
 
@@ -171,9 +171,9 @@ Chờ phê duyệt **BUG-01 / P0-1**: `04-engine.mjs:33012` `try{` → ngay sau 
 
 ---
 
-## 13. Checkpoint autonomous repair — 2026-11-30 08:45 GMT+7
+## 13. Checkpoint autonomous repair — 2026-11-30 08:45 GMT+7 (lịch sử)
 
-> Mục 11/12 là lịch sử; mục này là trạng thái hiện tại sau khi user cấp quyền tự sửa lỗi đã xác minh.
+> Mục 11/12 và mục này là lịch sử; mục 14 là trạng thái hiện tại.
 
 ### Đã hoàn thành (mỗi patch 1 commit, không push)
 
