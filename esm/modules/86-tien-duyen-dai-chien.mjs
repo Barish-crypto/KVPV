@@ -78,7 +78,7 @@ export function initialize(){
  const W=window,K=W.KVPV||(W.KVPV={}),old=__getKVPV1();
  try{old?.stop?.('reload');}catch(_){}
  const BOSS=2812,STAGES=[2811,2813];
- const actor=String(W.__KVPV_OWN_ACTOR_ID||''),S={enabled:false,timer:null,reason:'waiting_event',filtered:0,skillCalls:0,error:'',entryPending:false,entryAt:0,entryMap:0,entrySent:0,entryConfirmed:0,entryAttempts:0,entryNextRetry:0};
+ const actor=String(W.__KVPV_OWN_ACTOR_ID||''),S={enabled:false,timer:null,reason:'waiting_event',filtered:0,skillCalls:0,packageCasts:0,packageFallback:0,sweep:{},error:'',entryPending:false,entryAt:0,entryMap:0,entrySent:0,entryConfirmed:0,entryAttempts:0,entryNextRetry:0};
  const G={selector:null,combat:null};
  // marryBattle already defaults mainId to the actor owning this tab. Fall back
  // to the configured Tiến Thần pair, then to this tab's own actor, so every
@@ -138,26 +138,23 @@ __esmLocal14=releaseHooks;
  }
 __esmLocal15=hook;
 
- function mainBoss(){return S.enabled&&owned()&&role()==='main'&&map()===BOSS;}
+ function mainBoss(){return S.enabled&&owned()&&role()!=='none'&&map()===BOSS;}
 __esmLocal16=mainBoss;
 
+ // Tiên Duyên boss used to force only 8001 and blocked the shared PvE skill
+ // package. Keep native chest/auto-attack ownership, but let each connected
+ // actor choose from the one shared skill package. If the sweep has no ready
+ // skill, fall back to the native request so the event never goes idle.
  function installMain8001(){
   if(!mainBoss()){releaseHooks();return;}
-  const selector=component('_Eet'),combat=component('_Het');
-  hook('selector',selector,'_f7t',__captureESMFunction((__esmLocal18=(native=>__captureESMFunction((__esmLocal19=(function(active,common,mode,...rest){
-   if(!mainBoss())return native.call(this,active,common,mode,...rest);
-   if(mode!==1){S.filtered++;return -1;}
-   const a=Array.isArray(active)?active.filter(__captureESMFunction((__esmLocal20=(r=>Number(r?.[0])===8001)),"")):[];
-   const c=Array.isArray(common)?common.filter(__captureESMFunction((__esmLocal21=(r=>Number(r?.[0])===8001)),"")):[];
-   if(!a.length&&!c.length){S.filtered++;return -1;}
-   const picked=Number(native.call(this,a,c,mode,...rest));
-   if(picked!==8001){S.filtered++;return -1;}
-   S.skillCalls++;return 8001;
-  })),""))),""));
+  const combat=component('_Het');
   hook('combat',combat,'combat',__captureESMFunction((__esmLocal22=(native=>__captureESMFunction((__esmLocal23=(function(skill,...args){
-   if(mainBoss()&&Number(skill)!==8001){S.filtered++;return;}
-   if(mainBoss())S.skillCalls++;
-   return native.call(this,skill,...args);
+   if(!mainBoss())return native.call(this,skill,...args);
+   const selected=Number(W.KVPV_MAP_SKILL_SWEEP?.(component('_Eet'),S.sweep,native)??-1);
+   if(selected>0&&W.KVPV_MAP_SKILL_SWEEP_COMMIT?.(S.sweep,selected)===true){
+    S.skillCalls++;S.packageCasts++;return native.call(this,selected,...args);
+   }
+   S.packageFallback++;S.filtered++;return native.call(this,skill,...args);
   })),""))),""));
  }
 __esmLocal17=installMain8001;
@@ -172,7 +169,7 @@ __esmLocal17=installMain8001;
    battle.config.mainId=mainId();battle.config.cloneId=cloneId();
    if(S.entryPending){S.entryPending=false;S.entryConfirmed++;}
    if(battle.status?.().enabled!==true)battle.start();
-   S.reason=map()===BOSS?(role()==='main'?'main_boss_8001':'clone_boss_chest_priority'):'native_20_box_stage';
+   S.reason=map()===BOSS?'boss_skill_package':'native_20_box_stage';
   }else{
    const battle=K.marryBattle;
    if(battle?.status?.().enabled===true)battle.stop();
@@ -191,7 +188,7 @@ __esmLocal26=start;
  function stop(reason='manual'){S.enabled=false;if(S.timer!==null){(__getKVPV2()?.timers?.clearInterval??W.clearInterval)(S.timer);S.timer=null;}releaseHooks();if(K.marryBattle?.status?.().enabled===true)K.marryBattle.stop();S.reason=reason;return status();}
 __esmLocal27=stop;
 
- function status(){return {enabled:S.enabled,actor,role:role(),map:map(),eventOpen:eventOpen(),reason:S.reason,entry:{pending:S.entryPending,target:S.entryMap,sent:S.entrySent,confirmed:S.entryConfirmed,attempts:S.entryAttempts,nextRetryInMs:Math.max(0,S.entryNextRetry-Date.now())},mainSkill:role()==='main'&&map()===BOSS?8001:null,filtered:S.filtered,skillCalls:S.skillCalls,battle:K.marryBattle?.status?.()??null,error:S.error};}
+ function status(){return {enabled:S.enabled,actor,role:role(),map:map(),eventOpen:eventOpen(),reason:S.reason,entry:{pending:S.entryPending,target:S.entryMap,sent:S.entrySent,confirmed:S.entryConfirmed,attempts:S.entryAttempts,nextRetryInMs:Math.max(0,S.entryNextRetry-Date.now())},mainSkill:null,filtered:S.filtered,skillCalls:S.skillCalls,packageCasts:S.packageCasts,packageFallback:S.packageFallback,battle:K.marryBattle?.status?.()??null,error:S.error};}
 __esmLocal28=status;
 
  W.KVPV_TIEN_DUYEN_DAI_CHIEN=Object.freeze({start,stop,tick,status});
