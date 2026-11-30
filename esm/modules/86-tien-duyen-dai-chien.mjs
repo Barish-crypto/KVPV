@@ -147,23 +147,27 @@ __esmLocal16=mainBoss;
  // skill, fall back to the native request so the event never goes idle.
  function installMain8001(){
   if(!mainBoss()){releaseHooks();return;}
-  const combat=component('_Het');
-  hook('combat',combat,'combat',__captureESMFunction((__esmLocal22=(native=>__captureESMFunction((__esmLocal23=(function(skill,...args){
-   if(!mainBoss())return native.call(this,skill,...args);
-   const sel=component('_Eet'),pick=typeof sel?._f7t==='function'?sel._f7t.bind(sel):native;
-   // Other controllers ask the shared sweep every 20ms, so the native
-   // auto-attack cadence (~1.3s) almost always lands inside their ask gap.
-   // Give this single event request a clear slot, then restore the shared
-   // timestamp immediately; no cooldown/animation/server gate is bypassed.
+  const selector=component('_Eet'),combat=component('_Het');
+  // Ask the shared package from the SELECTOR hook, never from inside the
+  // combat hook: sweepPick() calls the native picker, which can re-enter
+  // combat() and crash with a malformed skill argument. Combat only commits
+  // the selection and lets the original native call through.
+  hook('selector',selector,'_f7t',__captureESMFunction((__esmLocal18=(native=>__captureESMFunction((__esmLocal19=(function(active,common,mode,...rest){
+   if(!mainBoss())return native.call(this,active,common,mode,...rest);
    const askPrior=W.KVPV_PLAYER_ASK_AT,gap=Number(W.KVPV_ASK_GAP_MS??50);
    if(Date.now()-Number(askPrior??-Infinity)<gap)W.KVPV_PLAYER_ASK_AT=Date.now()-gap-1;
    let selected=-1;
-   try{selected=Number(W.KVPV_MAP_SKILL_SWEEP?.(sel,S.sweep,pick)??-1);}
+   try{selected=Number(W.KVPV_MAP_SKILL_SWEEP?.(this,S.sweep,native)??-1);}
    finally{W.KVPV_PLAYER_ASK_AT=askPrior;}
-   if(selected>0&&W.KVPV_MAP_SKILL_SWEEP_COMMIT?.(S.sweep,selected)===true){
-    S.skillCalls++;S.packageCasts++;return native.call(this,selected,...args);
+   if(selected<=0){S.packageFallback++;return native.call(this,active,common,mode,...rest);}
+   S.skillCalls++;S.packageCasts++;return selected;
+  })),""))),""));
+  hook('combat',combat,'combat',__captureESMFunction((__esmLocal22=(native=>__captureESMFunction((__esmLocal23=(function(skill,...args){
+   if(!mainBoss())return native.call(this,skill,...args);
+   if(S.sweep?.pending&&W.KVPV_MAP_SKILL_SWEEP_COMMIT?.(S.sweep,skill)!==true){
+    S.filtered++;return undefined;
    }
-   S.packageFallback++;S.filtered++;return native.call(this,skill,...args);
+   return native.call(this,skill,...args);
   })),""))),""));
  }
 __esmLocal17=installMain8001;
