@@ -208,16 +208,19 @@ __esmLocal13=idle;
 __esmLocal14=sync;
 
 
+  function start(){S.enabled=true;if(S.timer!==null)return;S.timer=(__getKVPV7()?.timers?.setInterval??W.setInterval)(sync,500);sync();}
+
   function stop(){S.enabled=false;if(S.timer!==null)(__getKVPV7()?.timers?.clearInterval??W.clearInterval)(S.timer);S.timer=null;}
 __esmLocal15=stop;
 
 
 
   W.KVPV_REBORN_GOALS=Object.freeze({
+    start,stop,sync,inspect,levelGoal,
     status:__captureESMFunction((__esmLocal21=(()=>({enabled:S.enabled,actor,reason:S.reason,plan:S.plan,lastError:S.lastError,allowKNB:false}))),"status")
   });
 
-  S.timer=(__getKVPV7()?.timers?.setInterval??W.setInterval)(sync,500);sync();
+  start();
 
 })),""))();
 

@@ -460,4 +460,14 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
 - Live verify **chưa xong**: sau reload để nhận build, 2 tab dừng ở màn "Chọn SV". Khi vào lại game, kiểm tra `KVPV_TH300.status(false)`: `castAttempts`, `confirmedCastHitPairs`, `tuyetHocCalibration.rows[].hits` phải tăng; `adaptivePacing.acceptedSamples` không còn 0.
 - Bản kế `9a26d3c11a73`: bật `KVPV_TQ_SINGLE_STRONGEST_TH=true` (`11:29`) và hạ `minHitsPerSkill=2` (`08:884`) để calibration lock skill có damage trung bình cao nhất sau 2 hit verified. Khi tab load xong, kỳ vọng `tuyetHocCalibration.best` có ID, `locked=true`, `operation=STRICT`. Nếu boss/wave đổi thì reset về SCAN là thiết kế.
 
+---
+
+## 18. `37-reborn-goals.js` pending — BUG-15, build `a03a506de639`
+
+- Triệu chứng: cả 2 acc báo `desktopControl.reason='waiting_module_api'`, `pendingModules=['37-reborn-goals.js']`.
+- Nguyên nhân: `W.KVPV_REBORN_GOALS` chỉ có `status()`; `72-desktop-control.mjs:280/290` yêu cầu API có `stop()`.
+- Fix: thêm `start()` có guard `timer!==null`, public `start/stop/sync/inspect/levelGoal/status`, dùng `start()` để arm timer thay vì gán trực tiếp. Không đổi `allowKNB:false` hay logic nhiệm vụ.
+- Build `a03a506de639`, harness **45/45**, rebuild FULL/ESM/MANIFEST/Edge/Android.
+- Live verify chưa xong. Khi tab load xong: `pendingModules` không còn `37-reborn-goals.js`, `Object.keys(KVPV_REBORN_GOALS)` có `start/stop`. Lỗi `TypeError ... length` của red-dot handler 37 ("Yêu Vương") là vấn đề riêng, chưa sửa.
+
 

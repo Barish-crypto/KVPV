@@ -11,11 +11,11 @@
 | Item | Giá trị | Class |
 |---|---|---|
 | HEAD trước khi tạo AI_CONTEXT | `1d737ac` (`docs: add consolidated forensic repair master plan`) | CONFIRMED |
-| Build ID hiện tại | `9a26d3c11a73` (`MANIFEST.json:buildId`, strongest-skill auto-lock) | CONFIRMED |
+| Build ID hiện tại | `a03a506de639` (`MANIFEST.json:buildId`, reborn-goals API fix) | CONFIRMED |
 | FULL SHA256 | xem `MANIFEST.json` sau rebuild P0-1 (hash cũ `703b97f9564...` chỉ còn lịch sử) | CONFIRMED |
 | Source diff | `git diff HEAD -- esm build.cjs live runtime-v1.js package.json src` trống | CONFIRMED |
 | Số module | 127 trong manifest; 125 initialized | CONFIRMED |
-| Harness forensic | `tests/forensic/kvpv-forensic-tests.mjs`, sau strongest-skill auto-lock → 45/45 PASS (exit 0) | CONFIRMED |
+| Harness forensic | `tests/forensic/kvpv-forensic-tests.mjs`, sau reborn-goals API fix → 45/45 PASS (exit 0) | CONFIRMED |
 | Test suite dự án | Không có; `package.json` không có script `test` | CONFIRMED |
 | Tracked/untracked | Nhiều báo cáo forensic ở root vẫn **untracked** (xem mục 5) | CONFIRMED |
 
@@ -182,3 +182,15 @@ Chỉ khi người dùng phê duyệt cụ thể từng ID. Khi đó:
 | Hệ quả | Khi có 2 hit được xác nhận, calibration lock `best` theo damage trung bình rồi chuyển `ST.mode='STRICT'` | CONFIRMED source `08:1397-1418` |
 | Build | `9a26d3c11a73`; rebuild FULL/ESM/MANIFEST/Edge/Android, harness 45/45 | CONFIRMED |
 | Live verify | Đang chờ tab reload xong; không tuyên bố đã lock runtime | UNKNOWN |
+
+---
+
+## 14. `37-reborn-goals.js` pending module — 2026-11-30 15:24 GMT+7
+
+| Item | Giá trị hiện tại | Class |
+|---|---|---|
+| Triệu chứng | `desktopControl.reason='waiting_module_api'`, `pendingModules=['37-reborn-goals.js']` trên cả 2 acc | CONFIRMED runtime |
+| Nguyên nhân | `W.KVPV_REBORN_GOALS` chỉ public `status()`, thiếu `stop/start` mà `72-desktop-control.mjs:280/290` yêu cầu | CONFIRMED source |
+| Fix | Thêm `start()` có chặn timer trùng, public `start/stop/sync/inspect/levelGoal/status`, khởi tạo bằng `start()` | CONFIRMED source |
+| Build | `a03a506de639`; rebuild FULL/ESM/MANIFEST/Edge/Android, harness 45/45 | CONFIRMED |
+| Live verify | Chưa xác nhận sau reload; red-dot `TypeError ... length` của handler 37 vẫn là vấn đề riêng | UNKNOWN |

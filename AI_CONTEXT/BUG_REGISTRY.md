@@ -130,6 +130,15 @@
 - **Hướng xử lý:** ghi pending cast ngay trong nhánh sweep: `expire()`, `stats().attempts++`, mark `ambiguousTH` cho cùng-id còn pending, `ST.casts.push()` với `occ/targetId/scene/distance`, `metrics.cast()`. Không đổi cooldown, range, target, RPC hay thứ tự ưu tiên.
 - **Regression:** harness 45/45 PASS; `node --check`; rebuild all artifacts. Kiểm tra live khi tab vào lại game: `castAttempts`, `confirmedCastHitPairs` và `tuyetHocCalibration.rows[].hits` phải tăng.
 
+## BUG-15 — `37-reborn-goals.js` public thiếu `stop/start`
+
+- **Mô tả:** module chỉ gán `W.KVPV_REBORN_GOALS={status}` trong khi `72-desktop-control.mjs` yêu cầu mọi module trong profile có API `stop()`. Hệ quả `desktopControl.reason='waiting_module_api'`, `pendingModules` luôn chứa `37-reborn-goals.js`.
+- **Mức độ:** MEDIUM (profile không bao giờ báo `desktop_applied`; luồng module vẫn chạy).
+- **Bằng chứng:** runtime cả 2 acc: `typeof KVPV_REBORN_GOALS='object'`, `Object.keys=['status']`, status `no_reborn_main_quest`; source `37-reborn-goals.mjs` cuối file và `72-desktop-control.mjs:280/290`.
+- **Trạng thái:** FIXED in source build `a03a506de639`; live verify UNKNOWN.
+- **Hướng xử lý:** thêm `start()` với guard `timer!==null`, public `start/stop/sync/inspect/levelGoal/status`, thay đoạn arm timer cuối file bằng `start()`. Không đổi policy `allowKNB:false`, không đổi logic đọc nhiệm vụ.
+- **Regression:** `node --check`, harness 45/45, rebuild all artifacts. Khi tab load xong, `pendingModules` không còn module này và `KVPV_REBORN_GOALS` phải có `stop/start`.
+
 ---
 
 ## Các lỗi/claim đã REJECTED

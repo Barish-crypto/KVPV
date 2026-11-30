@@ -132,3 +132,14 @@
 | Hạ ngưỡng | DONE — `minHitsPerSkill 3→2`, khớp `minCastConfirmations=2` | `08-range-evidence.mjs:884` |
 | Build | `9a26d3c11a73`, harness 45/45, rebuild all artifacts | `CURRENT_STATE.md` mục 13 |
 | Mục tiêu runtime | `tuyetHocCalibration.best` có ID, `locked=true`, `operation=STRICT`; skill lock theo damage trung bình | UNKNOWN (đợi tab load) |
+
+---
+
+## 13. BUG-15 — `37-reborn-goals.js` thiếu API stop/start (2026-11-30 15:24 GMT+7)
+
+| Việc | Trạng thái | Evidence |
+|---|---|---|
+| Chẩn đoán | DONE — `desktopControl.pendingModules=['37-reborn-goals.js']`, global chỉ có `status` | CDP + `72-desktop-control.mjs:280/290` |
+| Patch | DONE — thêm `start()` guard timer, public `start/stop/sync/inspect/levelGoal/status` | `37-reborn-goals.mjs`, build `a03a506de639` |
+| Validate | harness 45/45, `node --check`, rebuild all artifacts | `CURRENT_STATE.md` mục 14 |
+| Còn lại | Live verify chưa xong; lỗi red-dot handler 37 `TypeError ... length` vẫn riêng | UNKNOWN |

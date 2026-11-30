@@ -109,6 +109,13 @@
 - **Lý do:** `initialize()` lặp có đường source arm timer/hook mới mà không dừng cũ; guard một dòng tại init là minimal, không đụng `build.cjs` stop-list.
 - **Trạng thái:** CONFIRMED đã áp dụng (build `51b9ebda73b0`); live patch vẫn giữ instance cũ theo thiết kế, guard chỉ có tác dụng khi installer chạy lại.
 
+## D-32 — Public đầy đủ API điều khiển cho `37-reborn-goals`
+
+- **Quyết định:** Thêm `start()` nội bộ có chặn timer trùng và public `start/stop/sync/inspect/levelGoal/status` trên `W.KVPV_REBORN_GOALS`; thay khởi tạo cuối file bằng `start()`.
+- **Lý do:** `72-desktop-control.mjs` coi module là chưa sẵn nếu API thiếu `stop()`; profile vì thế kẹt ở `waiting_module_api` dù luồng module vẫn chạy.
+- **Alternative bị loại:** xoá module khỏi profile/schema — mất tính năng đang có; chỉ thêm `stop` mà thiếu `start` — desktop control restart sẽ không chạy lại được; tạo wrapper riêng — vi phạm minimal policy.
+- **Trạng thái:** CONFIRMED source build `a03a506de639`; harness 45/45. Live verify UNKNOWN. Không đụng `allowKNB:false` hay logic nhiệm vụ.
+
 ## D-31 — Bật auto-lock skill TH300 theo sát thương đã xác nhận
 
 - **Quyết định:** `KVPV_TQ_SINGLE_STRONGEST_TH=true` và `thCalibration.minHitsPerSkill=2`, bằng `CFG.minCastConfirmations=2`.
