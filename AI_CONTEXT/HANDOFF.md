@@ -268,12 +268,12 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
   const W = window;
   if (W.__KVPV_TRACE && typeof W.__KVPV_TRACE.stop === 'function') W.__KVPV_TRACE.stop();
   const rows = []; const MAX = 256; let seq = 0;
-  const actor = String(W._Ba?._rJ?._O$?.ins?.actorId ?? '');
+  const actor = String(W.__KVPV_OWN_ACTOR_ID ?? W._Ba?._rJ?._O$?.ins?.actorId ?? '');
   const combat = W.KVPV?.core?.scene?.combat;
   const mover = W._C?._Ba?.instance?.getRole?.(Number(actor))?._zet;
   const notify = W._Sa?.notify;
   if (!combat || !mover || typeof mover.moveTo !== 'function')
-    throw Error('Chưa sẵn: cần tab game đã load actor và extension KVPV');
+    throw Error('Chưa sẵn: actor=' + actor + ' combat=' + !!combat + ' mover=' + !!mover);
 
   const rec = (module, action, result, extra = {}) => {
     rows.push({ ts: Date.now(), seq: ++seq, module, action, result, ...extra });
