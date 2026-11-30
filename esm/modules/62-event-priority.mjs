@@ -157,6 +157,11 @@ function deferInBossScope(){
  const scope=__getKVPV4()?.status?.();
  return scope?.inside===true&&BOSS_DEFER_KINDS.includes(scope.kind);
 }
+const FAR_BOSS_KINDS=Object.freeze(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
+function farBossInside(){
+ const scope=__getKVPV4()?.status?.();
+ return scope?.inside===true&&FAR_BOSS_KINDS.includes(scope.kind);
+}
 function note(kind,detail){S.history.push({at:Date.now(),kind,detail:String(detail||'').slice(0,150)});if(S.history.length>60)S.history.shift();}
 __esmLocal6=note;
 
@@ -271,6 +276,15 @@ function hold(){
   const auto=planner.reservation?.({atMs:now,flags:daily.config,forTask:'stage'});
   const manual=manualReservation(daily);
   const reservation=chooseReservation(auto,manual);
+  // Upcoming automatic events reserve the stage early (5m lead). While the
+  // actor is actually fighting on a far-ring boss, keep casting until the
+  // event opens; yieldStage() still runs at opening time, so entry is kept.
+  if(reservation&&reservation.phase==='upcoming'&&reservation.requiresManualEntry!==true&&farBossInside()){
+   const deferredKey=reservation.key+'/upcoming_far';
+   if(S.deferredKey!==deferredKey){S.deferredKey=deferredKey;
+    note('event_deferred_upcoming_far_boss',reservation.key);}
+   S.hold=null;S.reason='event_deferred_upcoming_far_boss';return null;
+  }
   if(reservation&&reservation.requiresManualEntry!==true&&deferInBossScope()){
    if(S.deferredKey!==reservation.key){S.deferredKey=reservation.key;
     note('event_deferred_uninterruptible_boss',reservation.key);}

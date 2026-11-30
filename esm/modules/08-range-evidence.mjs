@@ -879,7 +879,7 @@ __esmLocal43=setScanInterval;
 
     finishTarget:null,finishCursor:0,finishLastMove:-Infinity,finishMoveAttempts:0,lastBackgroundTick:-Infinity,skillCursor:0,lastOwnerPhase:null,resumes:0,lastReason:'off',lastError:'',tqSelectedBasic:null,scaledTowerSkillAnimations:0,scaledTowerBasicAnimations:0,
     ringRecoveryAt:null,ringRecoveryDistance:null,ringRecoveryRetries:0,
-    lastBossKey:null,lastBossPos:null,centerTap:{active:false,phase:'idle',key:null,pos:null,goal:null,at:0,doneKey:null,taps:0,probe:false,probeKey:'',probeAttempts:0,probeAt:0},
+    lastBossKey:null,lastBossPos:null,centerTap:{active:false,phase:'idle',key:null,pos:null,goal:null,at:0,doneKey:null,taps:0,probe:false,probeKey:'',probeAttempts:0,probeAt:0,runAt:0,runX:null,runY:null},
     castBlock:null,history:[]};
   const thCalibration={autoLocked:false,skillId:null,completedAt:null,reason:'not_started',minHitsPerSkill:2,maxUnconfirmedPerSkill:3};
 
@@ -3985,8 +3985,22 @@ __esmLocal398=recoverFarRing;
     if(ct.active&&ct.key!==key){ct.active=false;ct.phase='idle';ct.key=null;ct.pos=null;ct.probe=false;}
     const pos=options.pos||loc(target)||ST.lastBossPos,a=loc(r.a),goal=targetDistance();
     if(!pos||!a||goal===null){ST.lastReason='centre_tap_no_position';return true;}
-    if(r.m?.running?.()===true&&!forceExit){ST.lastReason='centre_tap_native_move_in_flight';return true;}
     const d=Math.hypot(a.x-pos.x,a.y-pos.y);
+    if(r.m?.running?.()===true&&!forceExit){
+      // A native path can stay "running" on a blocked waypoint forever, which
+      // used to hold the whole caster at centre_tap_native_move_in_flight.
+      // Stop it only after 1.2s with no real position progress.
+      const now=Date.now();
+      if(!ct.runAt){ct.runAt=now;ct.runX=a.x;ct.runY=a.y;}
+      const moved=Number.isFinite(ct.runX)&&Number.isFinite(ct.runY)?Math.hypot(a.x-ct.runX,a.y-ct.runY):0;
+      if(now-ct.runAt>=1200&&moved<0.5){
+        ST.ownMove=true;try{r.m.stop?.();}finally{ST.ownMove=false;}
+        ct.runAt=0;ct.runX=null;ct.runY=null;
+        ST.lastReason='centre_tap_stalled_native_move_stopped';return true;
+      }
+      ST.lastReason='centre_tap_native_move_in_flight';return true;
+    }
+    ct.runAt=0;ct.runX=null;ct.runY=null;
     if(!ct.active){
       if(!probe&&ct.doneKey===key){ST.lastReason='centre_tap_done';return true;}
       if(!centreTapAllowed(scope)){ST.lastReason='centre_tap_gated';return false;}
