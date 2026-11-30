@@ -830,7 +830,9 @@ export function initialize(){
   // Goal from the shared helper: 310 on all three far rings. The melee
   // branches below handle the opt-in, so no scope argument is needed here.
   function farGoalForCurrent(){
-    return Number(W.KVPV_FAR_STANDOFF?.goal??FAR_RING_GOAL);
+    const kind=String(__getKVPV4()?.status?.()?.kind??'');
+    const tower=(kind==='LINH'+'_LUNG'||kind==='PHU'+'_VAN')?5:0;
+    return Number(W.KVPV_FAR_STANDOFF?.goal??FAR_RING_GOAL)-tower;
   }
   const farRingGoal=__captureESMFunction((()=>{
     // 310 is the outer edge of the cast band and now the goal itself, so the
