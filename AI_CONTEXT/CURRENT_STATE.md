@@ -472,3 +472,15 @@ Chỉ khi người dùng phê duyệt cụ thể từng ID. Khi đó:
 | Status | `rideNoCooldown=true`, `rideAnimationBypass=true`, `thanThuAnimationBypass=true`, `healthy=true`, `nativeStackGuard=false` | CONFIRMED live |
 | Đo | 20s: ride +460 (~23/s) acc `941`, +1239 (~62/s) acc `946`; soak 30s acc `941` +1616, acc `946` alive nhưng CDP timeout transient do main-thread bận | CONFIRMED CDP |
 | Commit | `153f77d`; rebuild FULL/ESM/MANIFEST/Edge/Android; không push | CONFIRMED |
+
+---
+
+## 38. Nhịp 10ms, giữ bypass ride/Thần Thú — build `28361b336fa1`
+
+| Item | Giá trị hiện tại | Class |
+|---|---|---|
+| Ask / TH | `KVPV_ASK_GAP_MS=10`, `KVPV_FAR_ASK_GAP_MS=10`; TH base+tower `10ms/1 basic` | CONFIRMED live |
+| Companion | `minGapMs=10` cho global/pet/fuwa/ride/thần thú; cap vẫn 120/s, 16 cast/poll | CONFIRMED live |
+| Giữ lại | `rideNoCooldown`, `rideAnimationBypass`, `thanThuAnimationBypass`, pose `factor=1`, server cooldown/target/range | CONFIRMED live |
+| Live | `healthy=true`, `nativeStackGuard=false`, guard inject lại; acc `946` cùng boss HP giảm 282,22B/10s (~28,2B/s) | CONFIRMED CDP |
+| Commit | (xem `git log` trong turn này); rebuild FULL/ESM/MANIFEST/Edge/Android; không push | PENDING |

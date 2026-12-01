@@ -116,6 +116,14 @@
 - **Alternative bị loại:** xoá module khỏi profile/schema — mất tính năng đang có; chỉ thêm `stop` mà thiếu `start` — desktop control restart sẽ không chạy lại được; tạo wrapper riêng — vi phạm minimal policy.
 - **Trạng thái:** CONFIRMED source build `a03a506de639`; harness 45/45. Live verify UNKNOWN. Không đụng `allowKNB:false` hay logic nhiệm vụ.
 
+## D-56 — Hạ nhịp 1ms về 10ms, giữ bypass
+
+- **Quyết định:** Đổi mọi thời gian nhịp từ `1ms` sang `10ms`: `KVPV_ASK_GAP_MS`, `KVPV_FAR_ASK_GAP_MS`, TH base/tower, và toàn bộ companion `minGapMs`. Giữ `basicStreak=1`, cap 120/s, 16 cast/poll, `rideNoCooldown`, animation bypass cho ride/Thần Thú, pose `factor=1`.
+- **Lý do:** user "chỉnh lại 10ms" — yêu cầu chỉnh thời gian, không yêu cầu revert policy/bypass. 10ms vẫn nhanh hơn profile 20/12 trước đó nhưng giảm tải so với 1ms.
+- **Alternative bị loại:** revert hẳn về `0c8183c9677a` (mất bypass ride/Thần Thú và clone 12 → người dùng không yêu cầu); giữ 1ms (đi ngược lệnh); đổi `basicStreak` (không phải thời gian).
+- **Trạng thái:** CONFIRMED build `28361b336fa1`; live `ask=10/10`, TH `[10,1,10]`, gaps `[10,10,10,10]`, flags `[true,true,true]`, `healthy=true`, stack sạch. Acc `946` HP giảm 282,22B/10s cùng boss — vẫn damage thật.
+- **Rủi ro:** thấp hơn 1ms nhưng vẫn profile tải cao; rollback revert commit này về `981d2d73f5fb` nếu muốn lại 1ms.
+
 ## D-55 — Ngự thú casting ở 1ms
 
 - **Quyết định:** Trong `follow()`, gate `_jh.isPlaying` được bỏ cho cả `key==='ride'`. Thêm `rideNoCooldown` (mặc định bật trong package) để `cooldownWaitMs()` trả 0 cho `MOUNT_SKILL_IDS`; vẫn giữ native cooldown (đặc biệt illusion 30s), pose `factor=1`, server cooldown/target/range.

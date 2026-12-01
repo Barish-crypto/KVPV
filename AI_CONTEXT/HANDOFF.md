@@ -724,3 +724,13 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
 - `npm run build` → `981d2d73f5fb`; Android rebuild; live `rideNoCooldown=true`, `rideAnimationBypass=true`, `healthy=true`, guard inject lại.
 - Đo 20s: ride acc `941` +460 (~23/s), acc `946` +1239 (~62/s). Soak 30s: acc `941` +1616, stack sạch, actorAlive; acc `946` bị CDP timeout transient nhưng probe ngay sau vẫn `actor=946`, build đúng, `ride=9158`, `stack=false`, `healthy=true`. Không khẳng định không disconnect trong chu kỳ dài.
 - Rollback: revert commit này về `15ad5f807fee` nếu tải gửi gây rớt kết nối.
+
+---
+
+## 43. Nhịp 10ms, giữ bypass — build `28361b336fa1`
+
+- User: "chỉnh lại 10ms" — chỉ đổi thời gian nhịp, **giữ nguyên** mọi gate/bypass đã thêm (ride/Thần Thú bỏ animation gate, `rideNoCooldown`, pose native).
+- `00-skill-pacing.mjs`: `KVPV_ASK_GAP_MS=10`, `KVPV_FAR_ASK_GAP_MS=10`, TH base/tower `10ms/1 basic`. `08-range-evidence.mjs` chỉ sửa comment. `50-companion-combat.mjs`: runtime + preset + clone + far, mọi `minGapMs` (global/pet/fuwa/ride/thần thú) `1→10`; cap 120/s và 16 cast/poll giữ nguyên.
+- `npm run build` → `28361b336fa1`; Android rebuild. Live cả 2 tab: `ask=10/far=10`, TH `[10,1,10]`, gaps `[10,10,10,10]`, flags `[true,true,true]`, `healthy=true`, `stack=false`, guard inject lại.
+- Đo 10s: acc `946` cùng boss HP giảm 282,22B (~28,2B/s), ride +344; acc `941` đổi boss trong cửa sổ nên HP delta n/a, ride +88. Vẫn là damage thật, không phải cast giả.
+- Rollback: revert commit này về `981d2d73f5fb` nếu muốn lại 1ms. Đây không phải quay về profile 20/12 thận trọng — chỉ là hạ từ 1ms xuống 10ms.

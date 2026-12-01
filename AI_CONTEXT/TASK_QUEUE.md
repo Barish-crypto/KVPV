@@ -403,3 +403,13 @@
 | Patch | DONE — bỏ gate animation cho `ride`, thêm `rideNoCooldown` cho `MOUNT_SKILL_IDS`; build `981d2d73f5fb` | `CURRENT_STATE.md` mục 37 |
 | Validate | DONE — build + Android, hash khớp; ride +460/+1239 lượt/20s, stack sạch, actorAlive; acc `946` CDP timeout transient lúc soak nhưng alive | CDP + D-55 |
 | Còn lại | Theo dõi tải gửi cao (~62/s) trong chu kỳ dài; rollback nếu disconnect | — |
+
+---
+
+## 37. Chỉnh nhịp về 10ms (2026-12-01 13:57 GMT+7)
+
+| Việc | Trạng thái | Evidence |
+|---|---|---|
+| Patch | DONE — ask `10/10`, TH `10/1`, companion gap `10ms` mọi lane; giữ bypass ride/Thần Thú; build `28361b336fa1` | `CURRENT_STATE.md` mục 38 |
+| Validate | DONE — build + Android, hash khớp; live gaps `[10,10,10,10]`, flags vẫn true, `healthy=true`, stack sạch; acc `946` HP -282,22B/10s | CDP + D-56 |
+| Còn lại | Theo dõi tải thực tế thấp hơn 1ms; rollback về `981d2d73f5fb` nếu user muốn lại 1ms | — |

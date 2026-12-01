@@ -1,7 +1,7 @@
 /* ===== KVPV SRC =====
  * Giữ nhịp hỏi skill để không hỏi dồn đến mức ngắt kết nối.
  * Nhịp dựa trên các phát đánh trúng đã quan sát xong, không dựa trên số lần gửi.
- * Người chơi PvE dùng sàn hỏi chung `KVPV_ASK_GAP_MS`, mặc định 1 ms (profile thử nghiệm) — nhanh hơn bản 100 ms nhưng vẫn chậm hơn bản 8 ms từng gây disconnect. Có thể đổi trong console (`window.KVPV_ASK_GAP_MS=2000` để chậm hơn, hoặc `=8` để về bản nhanh cũ). File nhịp này không bỏ qua hồi của Linh Thú, Phúc Oa, Phi Phong, Ngự Thú.
+ * Người chơi PvE dùng sàn hỏi chung `KVPV_ASK_GAP_MS`, mặc định 10 ms (profile thử nghiệm) — nhanh hơn bản 100 ms nhưng vẫn chậm hơn bản 8 ms từng gây disconnect. Có thể đổi trong console (`window.KVPV_ASK_GAP_MS=2000` để chậm hơn, hoặc `=8` để về bản nhanh cũ). File nhịp này không bỏ qua hồi của Linh Thú, Phúc Oa, Phi Phong, Ngự Thú.
  */
 /* ===== READ THIS FIRST (contributor notes) =====
  * Owns: nhịp hỏi skill dựa trên hit ĐÃ QUAN SÁT, cửa sổ Tuyệt Học và moveTo
@@ -49,11 +49,11 @@ export function initialize(){
 
 /* Bounded pacing based on completed direct-hit observations, not send counts. */
 
-window.KVPV_ASK_GAP_MS=1;
-// Experimental 1ms ask floor on every map. Native cooldown/animation/server
-// still decide the real cast rate; 8ms was the old conservative value, not a
-// hard guard any more. Watch for disconnects before keeping this profile.
-window.KVPV_FAR_ASK_GAP_MS=1;
+window.KVPV_ASK_GAP_MS=10;
+// Experimental 10ms ask floor on every map. Native cooldown/animation/server
+// still decide the real cast rate; 8ms was the old conservative value, so this
+// is a bounded experiment, not the historical 1ms disconnect-floor test.
+window.KVPV_FAR_ASK_GAP_MS=10;
 const FAR_RING_SCOPES=Object.freeze(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
 // All three far-ring scopes stand still and keep casting; the 310 back-off
 // still applies if a controller drags the actor inside the ring.
@@ -62,10 +62,10 @@ let stillScopes=[...FAR_RING_SCOPES];
 // Cross-map "basic first, Tuyet Hoc rarely" policy. Both a minimum basic
 // streak and a wall-clock gap must pass before an active skill is offered.
 // It never edits cooldown or forces a cast; it only withholds TH from pools.
-const th={enabled:true,minGapMs:1,basicStreak:1,lastThAt:0,basicSinceTh:0,thCasts:0,skippedTh:0};
-// Experimental 1ms/1-basic gate on every map. Native cooldown/animation/server
+const th={enabled:true,minGapMs:10,basicStreak:1,lastThAt:0,basicSinceTh:0,thCasts:0,skippedTh:0};
+// Experimental 10ms/1-basic gate on every map. Native cooldown/animation/server
 // still decide whether the skill can actually be cast.
-const thTower={minGapMs:1,basicStreak:1};
+const thTower={minGapMs:10,basicStreak:1};
 const FAST_TH_SCOPES=Object.freeze(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
 function thParams(){return FAST_TH_SCOPES.includes(window.KVPV_FAR_SCOPE?.status?.()?.kind)&&th.enabled?thTower:th;}
 function thAllow(now=Date.now()){

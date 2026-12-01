@@ -107,9 +107,9 @@ export function initialize(){
   // it with a conservative global send budget. Server cooldown stays authoritative;
   // exceeding this budget is what produced the disconnect. The per-second window
   // is shared, but minGapMs is per companion: one pet cast must not delay fuwa/ride.
-  const rate={windowStart:0,windowCount:0,lastAt:0,maxPerSec:120,minGapMs:1,backoffMs:0,
-    petMaxPerSec:120,petMinGapMs:1,fuwaMaxPerSec:120,fuwaMinGapMs:1,
-    rideMaxPerSec:120,rideMinGapMs:1,thanThuMaxPerSec:120,thanThuMinGapMs:1,lanes:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0,other:0},laneCounts:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0,other:0}};
+  const rate={windowStart:0,windowCount:0,lastAt:0,maxPerSec:120,minGapMs:10,backoffMs:0,
+    petMaxPerSec:120,petMinGapMs:10,fuwaMaxPerSec:120,fuwaMinGapMs:10,
+    rideMaxPerSec:120,rideMinGapMs:10,thanThuMaxPerSec:120,thanThuMinGapMs:10,lanes:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0,other:0},laneCounts:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0,other:0}};
   // Instead of forcing every companion row ready forever, gate each skill by
   // a fraction of its catalog cooldown. Native animation/target/server gates remain.
   const HOLY_RELIC_SKILLS=Object.freeze({
@@ -145,7 +145,7 @@ export function initialize(){
     version:'2026-11-26.31',
     companions:Object.freeze({pet:true,fuwa:true,ride:true,than_thu:true,mansion:true}),
     tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:16}),
-    rate:Object.freeze({maxPerSec:120,minGapMs:1,petMaxPerSec:120,petMinGapMs:1,fuwaMaxPerSec:120,fuwaMinGapMs:1,rideMaxPerSec:120,rideMinGapMs:1,thanThuMaxPerSec:120,thanThuMinGapMs:1}),
+    rate:Object.freeze({maxPerSec:120,minGapMs:10,petMaxPerSec:120,petMinGapMs:10,fuwaMaxPerSec:120,fuwaMinGapMs:10,rideMaxPerSec:120,rideMinGapMs:10,thanThuMaxPerSec:120,thanThuMinGapMs:10}),
     approach:Object.freeze({enabled:true,distance:240,castDistance:90,stopDistance:30,minGapMs:700,maxWaitMs:3000,nonBlockingFarRing:true}),
     focus:Object.freeze({petBasic:8012,petBasicCooldownMs:0,phucOaBasicCooldownMs:0,phucOaSkill5614:false}),
     cooldown:Object.freeze({enabled:true,scale:0.05,thanThuScale:0.05}),
@@ -154,7 +154,7 @@ export function initialize(){
     farSupport:true,
     tuyetHoc:Object.freeze({priority:true,paceMs:1,visualSpeed:1,basicVisualSpeed:1,truTienBasicOnly:true}),
     jump:Object.freeze({towers:false,instantRetreatMs:1200}),
-    thPolicy:Object.freeze({base:Object.freeze({minGapMs:1,basicStreak:1}),towers:Object.freeze({minGapMs:1,basicStreak:1})}),
+    thPolicy:Object.freeze({base:Object.freeze({minGapMs:10,basicStreak:1}),towers:Object.freeze({minGapMs:10,basicStreak:1})}),
     cloakIllusion:Object.freeze({enabled:true}),
     nativeCooldown:Object.freeze({scale:1}),
     animation:Object.freeze({factor:1,governor:false}),
@@ -165,22 +165,22 @@ export function initialize(){
     transform:Object.freeze({enabled:true}),
     holyRelicSkills:HOLY_RELIC_SKILLS
   });
-  // Clone tab mirrors the main module list. The 1ms experiment uses the same
+  // Clone tab mirrors the main module list. The 10ms experiment uses the same
   // gaps/caps on both tabs; the secondary account is still the first one to
   // watch for server disconnect.
   const CLONE_SAFE=Object.freeze({
     tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:16}),
-    rate:Object.freeze({maxPerSec:120,minGapMs:1,petMaxPerSec:120,petMinGapMs:1,fuwaMaxPerSec:120,fuwaMinGapMs:1,rideMaxPerSec:120,rideMinGapMs:1,thanThuMaxPerSec:120,thanThuMinGapMs:1})
+    rate:Object.freeze({maxPerSec:120,minGapMs:10,petMaxPerSec:120,petMinGapMs:10,fuwaMaxPerSec:120,fuwaMinGapMs:10,rideMaxPerSec:120,rideMinGapMs:10,thanThuMaxPerSec:120,thanThuMinGapMs:10})
   });
   // On far-ring maps the companion may never close to the 90-unit band while
   // the player walks the 310 ring. Cast from the first scan there instead of
   // waiting for the normal 3s approach timeout.
   const FAR_CAST_APPROACH=Object.freeze({enabled:true,distance:240,castDistance:90,stopDistance:30,minGapMs:700,maxWaitMs:3000,nonBlockingFarRing:true});
-  // The 1ms experiment uses the same budget on every map and both roles.
+  // The 10ms experiment uses the same budget on every map and both roles.
   // The named far-ring preset is kept so rollback can restore it separately.
   const FAR_FAST=Object.freeze({
     tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:16}),
-    rate:Object.freeze({maxPerSec:120,minGapMs:1,petMaxPerSec:120,petMinGapMs:1,fuwaMaxPerSec:120,fuwaMinGapMs:1,rideMaxPerSec:120,rideMinGapMs:1,thanThuMaxPerSec:120,thanThuMinGapMs:1})
+    rate:Object.freeze({maxPerSec:120,minGapMs:10,petMaxPerSec:120,petMinGapMs:10,fuwaMaxPerSec:120,fuwaMinGapMs:10,rideMaxPerSec:120,rideMinGapMs:10,thanThuMaxPerSec:120,thanThuMinGapMs:10})
   });
   const packageRuntime={cloneSafe:true,actorRole:'main',maThan:true,transform:true};
   // Trừ Tiên is a basic-only PvP map: forcing Tuyệt Học there makes the server
@@ -574,7 +574,7 @@ __esmLocal10=playerSkill;
     if(!S.enabled)return;
     // The scan callback asks for the next interval every tick. Re-arming a
     // timer with the same delay via clearInterval/setInterval is pure churn at
-    // 1ms cadence; only a real interval change needs a new timer.
+    // Short cadence; only a real interval change needs a new timer.
     if(S.timer!==null&&S.timerMs===ms)return;
     if(S.timer!==null)(__getKVPV4()?.timers?.clearInterval??W.clearInterval)(S.timer);
     S.timerMs=ms;
@@ -657,7 +657,7 @@ __esmLocal17=dispatchRoad;
 
     if(typeof combat?.combat!=='function'||typeof combat?.setTarget!=='function'||typeof selector?.selectSkill!=='function'){S.reason='waiting_native_components';return;}
 
-    // Thần Thú and Ngự Thú may start their next native-ready skill at the 1ms
+    // Thần Thú and Ngự Thú may start their next native-ready skill at this
     // floor even while the previous pose is still playing; other companions
     // keep the animation gate. Server cooldown/target/range stay authoritative.
     if((key!=='than_thu'&&key!=='ride'&&combat._jh?.isPlaying===true)||(!S.continuous&&(typeof combat.isCooldown!=='function'||combat.isCooldown()!==false))){S.reason='native_companion_cooldown';return;}

@@ -799,7 +799,7 @@ export function initialize(){
     // Far-ring-only ask floor. The shared value still applies on every other
     // map and in KVPV_SKILL_PACING.status(), so existing profiles/dashboards
     // keep their meaning. 8ms was the old conservative floor; the current
-    // experimental profile intentionally allows 1ms on an explicit override.
+    // experimental profile intentionally allows 10ms on an explicit override.
     const far=Number(W.KVPV_FAR_ASK_GAP_MS??30);
     if(FAR_RING_SCOPES.includes(String(__getKVPV4()?.status?.()?.kind??''))&&
        Number.isFinite(far)&&far>=1&&far<=5000)return Math.min(n,far);
