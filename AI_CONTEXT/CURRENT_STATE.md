@@ -495,4 +495,4 @@ Chỉ khi người dùng phê duyệt cụ thể từng ID. Khi đó:
 | Fix | `approachTarget()` trả `far_ring_hold`, reset `approachSince`, không gọi `moveTo` khi `farRingScope()`; casting vẫn chạy qua farSupport | CONFIRMED source/bundle |
 | Giữ lại | Map thường vẫn approach cũ, cap 120/s, gap 10ms, ride/Thần Thú bypass, pose native | CONFIRMED source |
 | Live | Build nạp cả 2, `healthy=true`, guard inject lại; **chưa verify** vì cả 2 đang map `2101/OUTSIDE` | PENDING |
-| Commit | (xem `git log` trong turn này); rebuild FULL/ESM/MANIFEST/Edge/Android; không push | PENDING |
+| Commit | `e652493`; rebuild FULL/ESM/MANIFEST/Edge/Android; không push | CONFIRMED |
