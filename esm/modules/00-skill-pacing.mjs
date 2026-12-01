@@ -116,7 +116,7 @@ window.KVPV_TH_POLICY=Object.freeze({allow:thAllow,record:thRecord,configure:thC
 // basic-first sweep fires. Only native moveTo/speed are used; no RPC/cooldown/
 // range/target/animation value is changed. This is a client path, server still
 // decides which attacks land.
-const ma={enabled:true,goal:310,tolerance:24,intervalMs:200,arcDeg:12,holds:0,castsWhileMoving:0,selfLease:true,tqStandStill:true,orbitFarRing:false};
+const ma={enabled:true,goal:310,tolerance:24,intervalMs:200,arcDeg:8,holds:0,castsWhileMoving:0,selfLease:true,tqStandStill:true,orbitFarRing:true};
 // Bounded radial recovery to the 310 ring. Only the range controller may set
 // this; it never grants orbit/back-arc movement.
 let ringRecoveryUntil=0;
@@ -205,6 +205,12 @@ function maFarScope(scope=window.KVPV_FAR_SCOPE?.status?.()){
   const kind=String(scope?.kind??'');
   return FAR_RING_SCOPES.includes(kind)?kind:'';
 }
+// Ring orbit is enabled only for the two towers the user runs (Linh Lung,
+// Phu Van). Thien Quan keeps its centre-tap flow untouched.
+const ORBIT_FAR_KINDS=Object.freeze(['LINH'+'_LUNG','PHU'+'_VAN']);
+function maOrbitFar(scope=window.KVPV_FAR_SCOPE?.status?.()){
+  return ma.orbitFarRing===true&&ORBIT_FAR_KINDS.includes(String(scope?.kind??''))&&scope?.inside===true;
+}
 function maStillScope(scope=window.KVPV_FAR_SCOPE?.status?.()){
   // The standing ring is suspended during the melee trial; the scope itself
   // stays recognized so the orbit can guide the player to the closer band.
@@ -218,7 +224,7 @@ function maStillScope(scope=window.KVPV_FAR_SCOPE?.status?.()){
 // walks. All three far-ring maps stay at 310.
 // Opt-in only: orbitFarRing lets the three far-ring scopes walk the ring while
 // the sweep keeps firing. Default false keeps the proven stand-still profile.
-function maStandStillScope(scope){return ma.tqStandStill===true&&ma.orbitFarRing!==true&&maStillScope(scope)!=='';}
+function maStandStillScope(scope){return ma.tqStandStill===true&&!maOrbitFar(scope)&&maStillScope(scope)!=='';}
 function maOwned(){return orbit.owner===true&&Date.now()-orbit.ownerAt<=MA_LEASE_MS;}
 function maOwner(ok,goal){
   orbit.owner=ok!==false;
@@ -531,7 +537,7 @@ function orbitTickUnsafe(){
   // smart.fineFarRing=false to freeze again.
   // orbitFarRing is the explicit opt-in that lifts the far-ring stand-still
   // gate; without it `still` keeps every far-ring tick standing on the ring.
-  const still=ma.orbitFarRing===true&&far?'':maStillScope(scope);
+  const still=maOrbitFar(scope)?'':maStillScope(scope);
   orbit.stillScope=still;
   const fine=!!far&&smartScanEnabled(far)&&smart.fineFarRing===true;
   const pressure=maDodgePressure(now);
@@ -809,7 +815,7 @@ window.KVPV_MOVE_ATTACK=Object.freeze({enabled:()=>ma.enabled,allow:maAllow,conf
   beginRingRecovery:maBeginRingRecovery,ringRecovery:maRingRecovery,
   beginCenterTap:maBeginCenterTap,centerTap:maCenterTap,endCenterTap:maEndCenterTap,
   recordDamage:maRecordDamage,recordCast:maRecordCast,recordDodge:maRecordDodge,spots:maSpotsStatus,
-  orbitActive:()=>ma.enabled&&maOwned()&&orbit.timer!=null&&(maStillScope()===''||ma.orbitFarRing===true)});
+  orbitActive:()=>ma.enabled&&maOwned()&&orbit.timer!=null&&(maStillScope()===''||maOrbitFar())});
 maStartOrbit();
 
 (__captureESMFunction((__esmLocal0=(() => {
