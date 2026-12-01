@@ -116,6 +116,14 @@
 - **Alternative bị loại:** xoá module khỏi profile/schema — mất tính năng đang có; chỉ thêm `stop` mà thiếu `start` — desktop control restart sẽ không chạy lại được; tạo wrapper riêng — vi phạm minimal policy.
 - **Trạng thái:** CONFIRMED source build `a03a506de639`; harness 45/45. Live verify UNKNOWN. Không đụng `allowKNB:false` hay logic nhiệm vụ.
 
+## D-58 — Ngự thú 200ms, không được burst bỏ gap
+
+- **Quyết định:** Đặt `rideMinGapMs=200` ở runtime và mọi preset; trong `rateAllow()`, đường burst (`gap=0`) chỉ áp khi `key!=='ride'`. Các lane khác vẫn 10ms và burst bình thường; mọi bypass ride/Thần Thú, far-ring hold, cap 120/s giữ nguyên.
+- **Lý do:** user "chỉnh lại ngự thú 200ms". Bản chỉ đổi gap (`35de23786c6c`) vẫn chạy ~15/s vì `followBurst()` truyền `burst=true` cho cast thứ 2+, làm gap=0 — phải chặn riêng cho ride thì 200ms mới có tác dụng.
+- **Alternative bị loại:** hạ `castsPerPoll` chung — ảnh hưởng mọi companion; tắt `rideNoCooldown` — đổi policy khác ngoài yêu cầu; bỏ burst globally — chậm cả pet/fuwa/thần thú.
+- **Trạng thái:** CONFIRMED build `113d8c3b5cfd`; live gaps `[10,200]`, flags vẫn true, `healthy=true`, stack sạch; ride +8/5s acc `941`, +21/5s acc `946` (~4,2/s, khớp trần 5/s).
+- **Rủi ro:** DPS giảm đáng kể so với ~62/s trước; rollback revert commit này về `79c8c40635c4`.
+
 ## D-57 — Phúc Oa giữ vòng ngoài trên map far-ring
 
 - **Quyết định:** Trong `approachTarget()` của `50-companion-combat.mjs`, nếu `farRingScope()` thì trả `far_ring_hold`, reset `approachSince` và không gọi `moveTo` cho pet/fuwa. Map thường giữ approach cũ; farSupport vẫn cho cast từ ring.

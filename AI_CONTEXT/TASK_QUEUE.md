@@ -424,3 +424,13 @@
 | Patch | DONE — early return `far_ring_hold` trong far-ring; build `79c8c40635c4` | `CURRENT_STATE.md` mục 39 |
 | Validate | PARTIAL — build + Android, hash khớp; bundle có `far_ring_hold`; live build nạp, healthy, nhưng cả 2 tab đang `2101/OUTSIDE` | CDP |
 | Còn lại | Vào Thiên Quan rồi kiểm tra `approachReason.fuwa='far_ring_hold'`, `approachMoves.fuwa` không tăng, fuwa không còn ra vào | UNKNOWN |
+
+---
+
+## 39. Ngự thú về 200ms (2026-12-01 16:52 GMT+7)
+
+| Việc | Trạng thái | Evidence |
+|---|---|---|
+| Patch | DONE — `rideMinGapMs=200` mọi preset; `rateAllow()` chặn burst bỏ gap riêng cho ride; build `113d8c3b5cfd` | `CURRENT_STATE.md` mục 40 |
+| Validate | DONE — build + Android, hash khớp; live gaps `[10,200]`, flags vẫn true, ride +8/+21 lượt/5s, stack sạch | CDP + D-58 |
+| Còn lại | Theo dõi DPS vì ride giảm từ ~62/s xuống ~4/s; rollback nếu user muốn nhanh lại | — |

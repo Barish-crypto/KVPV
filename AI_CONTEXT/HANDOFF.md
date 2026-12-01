@@ -745,3 +745,13 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
 - `npm run build` → `79c8c40635c4`; Android rebuild; FULL bundle có `far_ring_hold`. Live cả 2 tab nạp build, `healthy=true`, floor guard inject lại.
 - **Chưa live verify**: thời điểm kiểm tra cả 2 tab đang map `2101/OUTSIDE`. Cần vào Thiên Quan rồi đọc `KVPV_COMPANION_COMBAT.status().approachReason.fuwa` phải là `far_ring_hold` và `approachMoves.fuwa` không tăng; nếu fuwa vẫn chạy thì nguồn move không phải module này.
 - Rollback: revert commit này về `28361b336fa1`.
+
+---
+
+## 45. Ngự thú 200ms — build `113d8c3b5cfd`
+
+- User: "chỉnh lại ngự thú 200ms" — chỉ riêng lane ride, giữ nhịp 10ms của player/pet/fuwa/thần thú và mọi bypass hiện có.
+- `50-companion-combat.mjs`: `rideMinGapMs 10→200` ở runtime + preset main/clone/far. Bản đầu (`35de23786c6c`) vẫn chạy ~15/s vì `followBurst()` gọi `follow(..., burst=true)` cho cast thứ 2 trở đi và `rateAllow()` đặt gap=0 khi burst. Bản cuối sửa `const gap=(burst&&key!=='ride'?0:baseGap)+...` — riêng ride không được bỏ gap. Các lane khác vẫn burst bình thường.
+- `npm run build` cuối → `113d8c3b5cfd`; Android rebuild. Live: `ask=10/10`, gaps `[10,200]`, flags `[true,true,true]`, `healthy=true`, stack sạch, guard inject lại.
+- Đo 5s: ride +8 (~1,6/s) acc `941`, +21 (~4,2/s) acc `946` — khớp trần 5/s của 200ms (trước ~15/s do burst). Thần thú vẫn +7/+11 lượt/5s.
+- Rollback: revert commit này về `79c8c40635c4`; nếu chỉ muốn ride nhanh lại mà vẫn giữ burst, dùng console `KVPV_COMPANION_COMBAT.configure({rate:{rideMinGapMs:10}})` — nhưng burst path sẽ vẫn bỏ gap.
