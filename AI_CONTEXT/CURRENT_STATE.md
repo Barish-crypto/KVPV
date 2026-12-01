@@ -447,4 +447,4 @@ Chỉ khi người dùng phê duyệt cụ thể từng ID. Khi đó:
 | Drift | `KVPV_SKILL_PACKAGE.status().healthy=true` cả 2; drift thPolicy giờ so với `P.thPolicy.base` thay vì hardcode `800/3` | CONFIRMED source/live |
 | Soak | 30s: actorAlive=true cả 2, không disconnect; companion +25/+33 lượt (~1/s) vẫn kẹt `native_companion_cooldown`, player acc chính +453/10s (~45/s) | CONFIRMED CDP |
 | Guard | Floor guard inject lại sau mỗi rebuild, `installed=true` cả 2 | CONFIRMED |
-| Commit | (xem `git log` trong turn này); rebuild FULL/ESM/MANIFEST/Edge/Android; không push | PENDING |
+| Commit | `2858711`; rebuild FULL/ESM/MANIFEST/Edge/Android; không push | CONFIRMED |
