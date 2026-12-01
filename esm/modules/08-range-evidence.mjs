@@ -1137,7 +1137,7 @@ return descriptor.get?descriptor.get():base;},set(value){
 __esmLocal90=__captureESMMethod(this,"set","init");
 if(descriptor.set)descriptor.set(value);else base=value;}});}
 
-  const isBasic=__captureESMFunction((__esmLocal91=(id=>Number.isSafeInteger(Number(id))&&Number(id)>=8001&&Number(id)<=8009)),"isBasic");
+  const isBasic=__captureESMFunction((__esmLocal91=(id=>Number.isSafeInteger(Number(id))&&Number(id)>=8001&&Number(id)<=8013)),"isBasic");
 
   const excludedBasics=new Set([8002]);
 
@@ -1210,9 +1210,9 @@ __esmLocal117=restoreSpeedClips;
       inTower=FAR_RING_SCOPES.includes(scope),
       inTQ=scope===STAGE_KIND&&tqFive?.active()===true&&ST.running===true,
       thVisual=id>=1001&&id<=1008&&inTQ&&tqFive.allowsTuyetHoc()===true&&CFG.tqTuyetHocVisualSpeed>1,
-      tqBasicVisual=inTQ&&id>=8001&&id<=8005&&CFG.tqBasicVisualSpeed>1,
+      tqBasicVisual=inTQ&&id>=8001&&id<=8013&&CFG.tqBasicVisualSpeed>1,
       towerSkillVisual=inTower&&!isBasic(id)&&candidate(id)&&CFG.basicAnimationSpeed>1,
-      towerBasicVisual=inTower&&id>=8001&&id<=8005&&CFG.basicAnimationSpeed>1,
+      towerBasicVisual=inTower&&id>=8001&&id<=8013&&CFG.basicAnimationSpeed>1,
       basicVisual=id===8001&&CFG.basicOnly,
       factor=thVisual?CFG.tqTuyetHocVisualSpeed:tqBasicVisual?CFG.tqBasicVisualSpeed:CFG.basicAnimationSpeed;
     if(factor<=1||(!thVisual&&!tqBasicVisual&&!towerSkillVisual&&!towerBasicVisual&&!basicVisual)||self.owner!==dispatch.actor||
@@ -1382,7 +1382,7 @@ __esmLocal137=skill1008Info;
 
     if(__getKVPV19()?.transformed?.())return __callKVPV2(id);
 
-    if(!Number.isSafeInteger(id)||id<=0||(id>=8001&&id<=8009))return false;
+    if(!Number.isSafeInteger(id)||id<=0||(id>=8001&&id<=8013))return false;
 
     const r=role();return [r.s?._rtt,r.s?._wet].some(__captureESMFunction((__esmLocal158=(rows=>Array.isArray(rows)&&rows.some(__captureESMFunction((__esmLocal159=(row=>Number(row?.[0])===id)),"")))),""));
 
@@ -2691,7 +2691,7 @@ __esmLocal228=burstCast;
     thGap.picking=true;
     try{
       const id=Number(r.s.selectSkill?.()),occ=Number(prop(r.c.target,'occ')),d=radius(r.a,r.c.target);
-      if(!isBasic(id)||id>8005||!allowed(id,occ,d)){ST.lastReason='th_gap_no_ready_basic';return true;}
+      if(!isBasic(id)||id>8013||!allowed(id,occ,d)){ST.lastReason='th_gap_no_ready_basic';return true;}
       const before=ST.castAttempts;r.c.combat(id);
       if(ST.castAttempts>before){thGap.attempts++;ST.fastCasts++;ST.lastReason='th_gap_basic_native_attempt';}
       else ST.lastReason='th_gap_basic_blocked';
@@ -2755,7 +2755,7 @@ __esmLocal237=fastCast;
     }
     const learned=[...(r.s?._rtt??[]),...(r.s?._wet??[])].filter(__captureESMFunction((__esmLocal239=(row=>
       Array.isArray(row)&&Number.isSafeInteger(Number(row[0]))&&
-      Number(row[0])>=8001&&Number(row[0])<=8005&&
+      Number(row[0])>=8001&&Number(row[0])<=8013&&
       selectedBasic(Number(row[0]))&&
       Number.isFinite(Number(row[1]))&&Number(row[1])<now)),""));
     if(!learned.length){
@@ -3161,7 +3161,7 @@ __esmLocal257=selectBasic;
       if(ST.running&&this===r.c&&(__getKVPV4()??__getKVPV17())?.inside?.()!==false){
 
         const id=Number(skillId),occ=Number(prop(this.target,'occ')),d=radius(r.a,this.target);
-        const gapBasic=thGap.picking&&isBasic(id)&&id<=8005&&thGapActive(this)&&thGapNativeReady(this);
+        const gapBasic=thGap.picking&&isBasic(id)&&id<=8013&&thGapActive(this)&&thGapNativeReady(this);
 
         const basicCooldownReady=tqBasicDispatchReady(id,this);
         const liveTowerCast=tqLiveSelection(id);
