@@ -420,3 +420,17 @@ Chỉ khi người dùng phê duyệt cụ thể từng ID. Khi đó:
 | Live | acc `946` map `2152` (thường): `ask=50/far=20/gap=800/streak=3/tower=500-2/cc=18/3`, `appliedScopeKey=2152/OUTSIDE`, drift 0, 0 exception | CONFIRMED |
 | Giữ lại | Mọi fix event/verify/re-entry/package; không wrap native | CONFIRMED |
 | Commit | `2d0d16d`; rebuild FULL/ESM/MANIFEST/Edge/Android, hash khớp; không push | CONFIRMED |
+
+---
+
+## 34. Tăng nhịp cast cả player + companion, mọi map — build `0c8183c9677a`
+
+| Item | Giá trị hiện tại | Class |
+|---|---|---|
+| Ask | `KVPV_ASK_GAP_MS=20` (mọi map), `KVPV_FAR_ASK_GAP_MS=12` (TQ/LL/PV); vẫn không xuống dưới 8ms | CONFIRMED live |
+| TH | base vẫn `800/3`, tower `500/2` (không đụng drift check) | CONFIRMED source |
+| Companion | Main map thường `22/s, 4/poll, thần thú 8`; far `26/s, 5/poll, thần thú 10`; clone `12/s, 2/poll, thần thú 4` | CONFIRMED live |
+| Giữ lại | Clone vẫn thấp hơn main; native cooldown/animation/server gate, dispatch, target, RPC, event/verify/re-entry/package fixes không đổi | CONFIRMED |
+| Live 10s | acc `941`: companion `+108` lượt (~10.8/s), player `+372` (~37/s); acc `946`: companion `+13` (native cooldown kẹt, không phải cap), player `+375` (~37/s); `package.healthy=true` cả 2 | CONFIRMED CDP |
+| Floor guard | `KVPV_CHAN_NHAY_TANG_LANH_DIA` bị mất lúc nạp build, đã inject lại; `installed=true` cả 2 | CONFIRMED |
+| Commit | (xem `git log` trong turn này); rebuild FULL/ESM/MANIFEST/Edge/Android, hash khớp; không push | CONFIRMED |

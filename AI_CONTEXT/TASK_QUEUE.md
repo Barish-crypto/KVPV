@@ -359,3 +359,14 @@
 | Patch | DONE — far 20ms/500-2/22-4, thường 50ms/800-3/18-3; build `0b6396bbda66` | commit `2d0d16d` |
 | Validate | `node --check` 2 file, build + Android, hash khớp; live map thường đúng config, drift 0, 0 exception | `CURRENT_STATE.md` mục 33 |
 | Còn lại | Khi vào TQ/LL/PV kiểm tra `ccMax=22/tempo=4` và `KVPV_TH_POLICY.status().minGapMs=500` | UNKNOWN |
+
+---
+
+## 33. Tăng cast cả 2 acc, cả 2 lớp (2026-12-01 13:16 GMT+7)
+
+| Việc | Trạng thái | Evidence |
+|---|---|---|
+| Patch | DONE — ask `20/12`, main `22/4` map thường + `26/5` far, clone `12/2` (thần thú `8/10/4`); build `0c8183c9677a` | `CURRENT_STATE.md` mục 34 |
+| Validate | DONE — build + Android, hash khớp; live `ask=20/far=12/cc=12` clone, `cc=26` main, `healthy=true`; đo 10s player ~37/s cả 2 | CDP |
+| Giữ lại | Không xuống 8ms, không đụng cooldown/target/RPC/dispatch; floor guard inject lại sau rebuild | D-52 |
+| Còn lại | Theo dõi disconnect trong chu kỳ farm dài; nếu căng hạ clone về `8/1` hoặc ask về `30/20` trước, không vội đụng TH base | — |

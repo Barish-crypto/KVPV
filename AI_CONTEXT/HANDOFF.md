@@ -680,3 +680,15 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
 - `node --check` 2 file OK; `npm run build` → `0b6396bbda66`; Android rebuild; MANIFEST hash khớp. Commit `2d0d16d`. Không push.
 - Live acc `946` đang map thường `2152`: `ask=50/far=20/gap=800/streak=3/tower=500-2/cc=18/3`, `drift=0`, `KVPV_INIT_ERRORS={}`, 0 exception/5s. Chưa đứng trong far map để đo `22/4`.
 - Rollback về D-50 (`50/30 + 800/3 + 18/3` toàn map) nếu tải tăng khi farm boss.
+
+---
+
+## 39. Tăng nhịp cast toàn map, build `0c8183c9677a`
+
+- User: "tôi muốn cast nhiều hơn", chọn **cả 2 acc + cả player lẫn companion**. Trước khi đổi đo 10s: acc phụ cap clone `5/s` nên companion chỉ ~1.4/s, acc chính player ~27/s nhưng companion bị `combat_dispatch_wait`/native cooldown ~1.5/s.
+- `00-skill-pacing.mjs`: `KVPV_ASK_GAP_MS=20`, `KVPV_FAR_ASK_GAP_MS=12`; giữ nguyên sàn disconnect lịch sử 8ms và TH base `800/3` + tower `500/2` (không đụng drift check hardcode). `08-range-evidence.mjs` chỉ sửa comment ask-gap.
+- `50-companion-combat.mjs`: runtime + `SKILL_PACKAGE` main `22/s, 4/poll, thần thú 8`; `FAR_FAST` `26/s, 5/poll, thần thú 10`; `CLONE_SAFE` `12/s, 2/poll, thần thú 4` (vẫn thấp hơn main). Không đụng cooldown/target/RPC/dispatch/event gates.
+- `npm run build` → `0c8183c9677a`; `node build-android.cjs`; MANIFEST hash khớp; generate bundle có `KVPV_ASK_GAP_MS=20`, `far=12`, `maxPerSec 12/22/26`. Không test suite theo lệnh dự án.
+- Live CDP: cả 2 tab tự nạp build mới; `ask=20/far=12`, `cc=12` clone / `cc=26` main, `KVPV_SKILL_PACKAGE.status().healthy=true`. Đo 10s: acc `941` companion +108, player +372; acc `946` companion +13 (vẫn `native_companion_cooldown`, không phải cap), player +375. Không có A/B DPS cùng boss nên **không khẳng định DPS tăng tuyệt đối**.
+- Build reload làm mất console guard Lãnh Địa; đã inject lại `KVPV_CHAN_NHAY_TANG_LANH_DIA.js`, `installed=true` cả 2. Mỗi lần rebuild sau này phải inject lại nếu muốn giữ tầng.
+- Rollback: revert commit này → về `0b6396bbda66`; nếu chỉ muốn hạ tải, hạ clone `12→8` hoặc ask `20→30/far 12→20` trước.

@@ -116,6 +116,14 @@
 - **Alternative bị loại:** xoá module khỏi profile/schema — mất tính năng đang có; chỉ thêm `stop` mà thiếu `start` — desktop control restart sẽ không chạy lại được; tạo wrapper riêng — vi phạm minimal policy.
 - **Trạng thái:** CONFIRMED source build `a03a506de639`; harness 45/45. Live verify UNKNOWN. Không đụng `allowKNB:false` hay logic nhiệm vụ.
 
+## D-52 — Tăng nhịp cast cả player + companion, mọi map
+
+- **Quyết định:** `KVPV_ASK_GAP_MS=20` mọi map, `KVPV_FAR_ASK_GAP_MS=12` trên TQ/LL/PV; companion main `22/s, 4/poll` map thường và `26/s, 5/poll` far-ring, thần thú `8/10`; clone-safe nâng nhưng vẫn thấp hơn main (`12/s, 2/poll`, thần thú `4`). Giữ nguyên TH base `800/3`, tower `500/2`, sàn disconnect 8ms, mọi gate cooldown/range/target/RPC/dispatch/event.
+- **Lý do:** user chọn "cả hai acc / cả hai lớp" sau khi được cho thấy acc phụ bị cap `5/s` (~1.4/s thực tế) và acc chính player ~27/s nhưng companion bị chờ lane. Không hạ TH base vì drift check hardcode `800/3`; không đụng 8ms vì đây là trần disconnect lịch sử.
+- **Alternative bị loại:** đưa clone lên ngang main — từng gây disconnect ở acc phụ; bỏ `combat_dispatch_wait` / force-claim cho companion — vượt arbitration; hạ ask về 8ms — disconnect floor; đổi TH base — bắt sửa drift plumbing ngoài phạm vi.
+- **Trạng thái:** CONFIRMED source build `0c8183c9677a`; rebuild FULL/ESM/MANIFEST/Edge/Android. Live cả 2 tab nạp build, `ask=20/far=12`, `cc=12/26`, `healthy=true`; đo 10s player +372/+375, companion +108/+13 (acc chính vẫn kẹt `native_companion_cooldown`). Không A/B DPS.
+- **Rủi ro:** tải RPC tăng trên mọi map, đặc biệt clone; nếu disconnect hạ clone `12→8` hoặc ask `20→30/far 12→20` trước. Rollback revert commit này về `0b6396bbda66`.
+
 ## D-51 — Nhanh riêng cho 3 map far-ring
 
 - **Quyết định:** Tách profile: `KVPV_ASK_GAP_MS=50` cho map thường, `KVPV_FAR_ASK_GAP_MS=20` cho Thiên Quan/Linh Lung/Phù Văn; TH base `800/3` nhưng `thTower` `500/2` áp cho cả 3 far scope (đổi `thParams()` sang `FAST_TH_SCOPES` vì `NO_ENTRY_ARC_SCOPES` trước đây chỉ có 2 tower map); companion main `22/s + 4/poll` chỉ khi `farRingScope()`, map khác `18/3`, clone vẫn `5/1/2`.

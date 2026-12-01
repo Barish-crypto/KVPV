@@ -1,7 +1,7 @@
 /* ===== KVPV SRC =====
  * Giữ nhịp hỏi skill để không hỏi dồn đến mức ngắt kết nối.
  * Nhịp dựa trên các phát đánh trúng đã quan sát xong, không dựa trên số lần gửi.
- * Người chơi PvE dùng sàn hỏi chung `KVPV_ASK_GAP_MS`, mặc định 50 ms — nhanh hơn bản 100 ms nhưng vẫn chậm hơn bản 8 ms từng gây disconnect. Có thể đổi trong console (`window.KVPV_ASK_GAP_MS=2000` để chậm hơn, hoặc `=8` để về bản nhanh cũ). File nhịp này không bỏ qua hồi của Linh Thú, Phúc Oa, Phi Phong, Ngự Thú.
+ * Người chơi PvE dùng sàn hỏi chung `KVPV_ASK_GAP_MS`, mặc định 20 ms — nhanh hơn bản 100 ms nhưng vẫn chậm hơn bản 8 ms từng gây disconnect. Có thể đổi trong console (`window.KVPV_ASK_GAP_MS=2000` để chậm hơn, hoặc `=8` để về bản nhanh cũ). File nhịp này không bỏ qua hồi của Linh Thú, Phúc Oa, Phi Phong, Ngự Thú.
  */
 /* ===== READ THIS FIRST (contributor notes) =====
  * Owns: nhịp hỏi skill dựa trên hit ĐÃ QUAN SÁT, cửa sổ Tuyệt Học và moveTo
@@ -49,12 +49,12 @@ export function initialize(){
 
 /* Bounded pacing based on completed direct-hit observations, not send counts. */
 
-window.KVPV_ASK_GAP_MS=50;
-// Conservative everywhere except the three far-ring boss maps: those keep the
-// faster 20ms ask floor (~50/s) because the actor stands still and only casts.
-// Native cooldown/animation/server still decide the real cast rate; 8ms is the
-// historical disconnect floor and the far consumer clamps its override.
-window.KVPV_FAR_ASK_GAP_MS=20;
+window.KVPV_ASK_GAP_MS=20;
+// Faster ask floor on every map; the three far-ring boss maps go a step further
+// (~83/s) because the actor stands still and only casts. Native cooldown/
+// animation/server still decide the real cast rate; 8ms is the historical
+// disconnect floor and the far consumer clamps its override.
+window.KVPV_FAR_ASK_GAP_MS=12;
 const FAR_RING_SCOPES=Object.freeze(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
 // All three far-ring scopes stand still and keep casting; the 310 back-off
 // still applies if a controller drags the actor inside the ring.

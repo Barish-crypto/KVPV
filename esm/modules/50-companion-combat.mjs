@@ -102,14 +102,14 @@ export function initialize(){
 
   try{old?.stop?.();}catch(e){__getKVPV4()?.diagnostics?.record?.(e);}
   const actor=String(W.__KVPV_OWN_ACTOR_ID??''),allowed=new Set();
-  const tempo={scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:3};
+  const tempo={scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:4};
   // Continuous mode removes the client cooldown from the selector, but replaces
   // it with a conservative global send budget. Server cooldown stays authoritative;
   // exceeding this budget is what produced the disconnect. The per-second window
   // is shared, but minGapMs is per companion: one pet cast must not delay fuwa/ride.
-  const rate={windowStart:0,windowCount:0,lastAt:0,maxPerSec:18,minGapMs:0,backoffMs:0,
-    petMaxPerSec:18,petMinGapMs:0,fuwaMaxPerSec:18,fuwaMinGapMs:0,
-    rideMaxPerSec:18,rideMinGapMs:0,thanThuMaxPerSec:6,thanThuMinGapMs:15,lanes:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0,other:0},laneCounts:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0,other:0}};
+  const rate={windowStart:0,windowCount:0,lastAt:0,maxPerSec:22,minGapMs:0,backoffMs:0,
+    petMaxPerSec:22,petMinGapMs:0,fuwaMaxPerSec:22,fuwaMinGapMs:0,
+    rideMaxPerSec:22,rideMinGapMs:0,thanThuMaxPerSec:8,thanThuMinGapMs:15,lanes:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0,other:0},laneCounts:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0,other:0}};
   // Instead of forcing every companion row ready forever, gate each skill by
   // a fraction of its catalog cooldown. Native animation/target/server gates remain.
   const HOLY_RELIC_SKILLS=Object.freeze({
@@ -143,8 +143,8 @@ export function initialize(){
     name:'KVPV_FINAL_SKILL_PACKAGE',
     version:'2026-11-26.31',
     companions:Object.freeze({pet:true,fuwa:true,ride:true,than_thu:true,mansion:true}),
-    tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:3}),
-    rate:Object.freeze({maxPerSec:18,minGapMs:0,petMaxPerSec:18,petMinGapMs:0,fuwaMaxPerSec:18,fuwaMinGapMs:0,rideMaxPerSec:18,rideMinGapMs:0,thanThuMaxPerSec:6,thanThuMinGapMs:15}),
+    tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:4}),
+    rate:Object.freeze({maxPerSec:22,minGapMs:0,petMaxPerSec:22,petMinGapMs:0,fuwaMaxPerSec:22,fuwaMinGapMs:0,rideMaxPerSec:22,rideMinGapMs:0,thanThuMaxPerSec:8,thanThuMinGapMs:15}),
     approach:Object.freeze({enabled:true,distance:240,castDistance:90,stopDistance:30,minGapMs:700,maxWaitMs:3000,nonBlockingFarRing:true}),
     focus:Object.freeze({petBasic:8012,petBasicCooldownMs:0,phucOaBasicCooldownMs:0,phucOaSkill5614:false}),
     cooldown:Object.freeze({enabled:true,scale:0.05,thanThuScale:0.05}),
@@ -167,8 +167,8 @@ export function initialize(){
   // together otherwise double the request rate and the secondary account is
   // the one the server disconnects first.
   const CLONE_SAFE=Object.freeze({
-    tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:1}),
-    rate:Object.freeze({maxPerSec:5,minGapMs:0,petMaxPerSec:5,petMinGapMs:0,fuwaMaxPerSec:5,fuwaMinGapMs:0,rideMaxPerSec:5,rideMinGapMs:0,thanThuMaxPerSec:2,thanThuMinGapMs:15})
+    tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:2}),
+    rate:Object.freeze({maxPerSec:12,minGapMs:0,petMaxPerSec:12,petMinGapMs:0,fuwaMaxPerSec:12,fuwaMinGapMs:0,rideMaxPerSec:12,rideMinGapMs:0,thanThuMaxPerSec:4,thanThuMinGapMs:15})
   });
   // On far-ring maps the companion may never close to the 90-unit band while
   // the player walks the 310 ring. Cast from the first scan there instead of
@@ -177,8 +177,8 @@ export function initialize(){
   // Only the three far-ring boss maps get the faster companion budget; all
   // other maps keep the conservative 24/7 values. Clone-safe is never upgraded.
   const FAR_FAST=Object.freeze({
-    tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:4}),
-    rate:Object.freeze({maxPerSec:22,minGapMs:0,petMaxPerSec:22,petMinGapMs:0,fuwaMaxPerSec:22,fuwaMinGapMs:0,rideMaxPerSec:22,rideMinGapMs:0,thanThuMaxPerSec:8,thanThuMinGapMs:15})
+    tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:5}),
+    rate:Object.freeze({maxPerSec:26,minGapMs:0,petMaxPerSec:26,petMinGapMs:0,fuwaMaxPerSec:26,fuwaMinGapMs:0,rideMaxPerSec:26,rideMinGapMs:0,thanThuMaxPerSec:10,thanThuMinGapMs:15})
   });
   const packageRuntime={cloneSafe:true,actorRole:'main',maThan:true,transform:true};
   // Trừ Tiên is a basic-only PvP map: forcing Tuyệt Học there makes the server

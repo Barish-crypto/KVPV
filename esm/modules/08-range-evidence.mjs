@@ -796,7 +796,7 @@ export function initialize(){
   function farRingMax(){return Number(W.KVPV_FAR_STANDOFF?.max??(farStandoffOff()?FAR_MELEE_MAX:FAR_RING_MAX));}
   const FAR_RING_SCOPES=Object.freeze(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
   const askGap=()=>{const n=Number(W.KVPV_ASK_GAP_MS??50);
-    // Far-ring-only faster floor. The shared 50ms default still applies on
+    // Far-ring-only faster floor. The shared 20ms default still applies on
     // every other map and in KVPV_SKILL_PACING.status(), so existing profiles
     // and dashboards keep their meaning. 8ms is the historical client
     // disconnect floor: never schedule below it, even with a console override.
