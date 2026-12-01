@@ -433,4 +433,4 @@ Chỉ khi người dùng phê duyệt cụ thể từng ID. Khi đó:
 | Giữ lại | Clone vẫn thấp hơn main; native cooldown/animation/server gate, dispatch, target, RPC, event/verify/re-entry/package fixes không đổi | CONFIRMED |
 | Live 10s | acc `941`: companion `+108` lượt (~10.8/s), player `+372` (~37/s); acc `946`: companion `+13` (native cooldown kẹt, không phải cap), player `+375` (~37/s); `package.healthy=true` cả 2 | CONFIRMED CDP |
 | Floor guard | `KVPV_CHAN_NHAY_TANG_LANH_DIA` bị mất lúc nạp build, đã inject lại; `installed=true` cả 2 | CONFIRMED |
-| Commit | (xem `git log` trong turn này); rebuild FULL/ESM/MANIFEST/Edge/Android, hash khớp; không push | CONFIRMED |
+| Commit | `ce6985a`; rebuild FULL/ESM/MANIFEST/Edge/Android, hash khớp; không push | CONFIRMED |
