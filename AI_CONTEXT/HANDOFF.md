@@ -704,3 +704,13 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
 - `npm run build` → `b01d4ca3288a`; Android rebuild; live cả 2 tab `ask=1/far=1`, TH `[1,1,1,1]`, visual `[factor=1,unlimited=false,governor=false]`, cc `[120,1,16]`, `healthy=true`, floor guard `installed=true`.
 - Đo 10s: player acc chính `+453` (~45/s), acc phụ đang transition map nên chỉ 35; companion `+18` mỗi acc. Soak 30s: actorAlive=true, không disconnect, companion vẫn ~1/s do `native_companion_cooldown` — cap 120 không tự đẩy được khi native cooldown chặn. **Không có A/B DPS.**
 - Rollback: revert commit này về `0c8183c9677a` (profile 20/12 + 22/26 + clone 12). Chưa coi là profile 24/7; cần soak dài/kỳ event thật.
+
+---
+
+## 41. Thần Thú cast ở 1ms, pose vẫn native — build `15ad5f807fee`
+
+- User: "thần thú không cast kìa", rồi chọn "1ms luôn" khi được hỏi về đánh đổi animation. Chẩn đoán: acc `941` chỉ +10/10s, acc `946` 0/10s; lý do `native_companion_cooldown` = `combat._jh.isPlaying` (pose native chiếm chỗ) cộng `no_ready_native_skill` (cooldown native 30-60s).
+- Sửa một điểm trong `50-companion-combat.mjs::follow()`: gate `_jh.isPlaying` chỉ còn áp khi `key!=='than_thu'`; Thần Thú được bắt đầu skill native-ready tiếp theo dù pose trước còn chạy. Thêm `thanThuAnimationBypass:true` vào status để quan sát. `factor=1`, `unlimited=false`, client cooldown `0.05×cd`, server cooldown/target/range không đổi.
+- `npm run build` → `15ad5f807fee`; Android rebuild; live config `ask=1/far=1`, visual `[1,false]`, `bypass=true`, `healthy=true`, floor guard inject lại.
+- Đo 10s: thần thú +19 (acc `941`) và +15 (acc `946`) so với +10/0 trước; soak 30s +61/+48 (~2/s), `stackBlocked=false`, actorAlive=true, không disconnect. `no_ready_native_skill` vẫn xuất hiện — đó là cooldown native 30-60s, không phải lỗi client.
+- Rollback: revert commit này về `b01d4ca3288a` nếu thấy pose chồng khó nhìn hoặc stack error.

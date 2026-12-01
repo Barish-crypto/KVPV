@@ -654,7 +654,10 @@ __esmLocal17=dispatchRoad;
 
     if(typeof combat?.combat!=='function'||typeof combat?.setTarget!=='function'||typeof selector?.selectSkill!=='function'){S.reason='waiting_native_components';return;}
 
-    if(combat._jh?.isPlaying===true||(!S.continuous&&(typeof combat.isCooldown!=='function'||combat.isCooldown()!==false))){S.reason='native_companion_cooldown';return;}
+    // Thần Thú may start its next native-ready skill at the 1ms floor even
+    // while the previous pose is still playing; other companions keep the
+    // animation gate. Server cooldown/target/range stay authoritative.
+    if((key!=='than_thu'&&combat._jh?.isPlaying===true)||(!S.continuous&&(typeof combat.isCooldown!=='function'||combat.isCooldown()!==false))){S.reason='native_companion_cooldown';return;}
 
     if(W.KVPV?.core?.scene?.combat?.claim?.('50-companion-combat',10,'companion')!==true){S.reason='combat_dispatch_wait';return;}
 
@@ -975,7 +978,7 @@ __esmLocal20=sync;
 
     attempts:S.attempts,nativeCastSignals:S.nativeCastSignals,lastSkill:S.lastSkill,lastSkillByCompanion:{...S.lastSkillByCompanion},lastTarget:S.lastTarget,
 
-    nativeRangeGate:true,rangePolicy:'same_verified_master_target',nativeAnimationGate:true,clientSkillWaitMs:null,
+    nativeRangeGate:true,rangePolicy:'same_verified_master_target',nativeAnimationGate:true,thanThuAnimationBypass:true,clientSkillWaitMs:null,
 
     contexts:['pet','fuwa','ride','mansion'].map(__captureESMFunction((__esmLocal22=(key=>{const ctx=prop(S.role,key+'Context'),sel=component(ctx,'_Eet'),cc=component(ctx,'_Het');return {kind:key,present:live(ctx),target:identity(cc?.target),onlyCommon:sel?.onlyCommon===true,position:actorPosition(ctx),mover:typeof component(ctx,'_zet')?.moveTo==='function',skills:[...(sel?._rtt??[]),...(sel?._wet??[])].slice(0,12).map(__captureESMFunction((__esmLocal23=(r=>r.slice(0,3))),""))};})),"")),otherCompanions:'independent_native_basics_and_skills'};}
 __esmLocal21=status;

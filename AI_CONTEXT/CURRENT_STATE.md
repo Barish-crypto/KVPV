@@ -448,3 +448,15 @@ Chỉ khi người dùng phê duyệt cụ thể từng ID. Khi đó:
 | Soak | 30s: actorAlive=true cả 2, không disconnect; companion +25/+33 lượt (~1/s) vẫn kẹt `native_companion_cooldown`, player acc chính +453/10s (~45/s) | CONFIRMED CDP |
 | Guard | Floor guard inject lại sau mỗi rebuild, `installed=true` cả 2 | CONFIRMED |
 | Commit | `2858711`; rebuild FULL/ESM/MANIFEST/Edge/Android; không push | CONFIRMED |
+
+---
+
+## 36. Thần Thú cast ở 1ms, giữ pose native — build `15ad5f807fee`
+
+| Item | Giá trị hiện tại | Class |
+|---|---|---|
+| Gate | `50-companion-combat.mjs::follow()` bỏ `_jh.isPlaying` riêng cho `key==='than_thu'`; các companion khác vẫn giữ gate | CONFIRMED source |
+| Giữ lại | `factor=1` (pose native), native cooldown/target/range/server, client cooldown 0.05×cd vẫn áp | CONFIRMED live |
+| Status | `thanThuAnimationBypass=true`, `nativeStackGuard=false`, `KVPV_SKILL_PACKAGE.healthy=true` cả 2 | CONFIRMED live |
+| Đo | 10s: thần thú +19 / +15 lượt (trước +10 / 0); soak 30s +61 / +48 (~2/s), không stack error, actorAlive=true | CONFIRMED CDP |
+| Commit | (xem `git log` trong turn này); rebuild FULL/ESM/MANIFEST/Edge/Android; không push | PENDING |

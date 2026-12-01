@@ -381,3 +381,14 @@
 | Validate | DONE — build + Android, hash khớp; live `ask=1/far=1`, TH `[1,1,1,1]`, visual `[1,false,false]`, cc `[120,1,16]`, `healthy=true`; soak 30s không disconnect | CDP + D-53 |
 | Giữ lại | Animation native (factor 1), native cooldown/animation/server/dispatch gate; floor guard inject lại | D-53 |
 | Còn lại | Đây là thử nghiệm — cần soak dài hơn/kỳ event thật trước khi coi là profile treo 24/7; nếu disconnect rollback về `0c8183c9677a` | — |
+
+---
+
+## 35. Thần Thú không cast khi giữ pose native (2026-12-01 13:30 GMT+7)
+
+| Việc | Trạng thái | Evidence |
+|---|---|---|
+| Chẩn đoán | DONE — acc `941` ~1/s, acc `946` 0/10s; `native_companion_cooldown` là gate `_jh.isPlaying` từ animation native + `no_ready_native_skill` (cd native 30-60s) | CDP |
+| Patch | DONE — bỏ gate animation riêng `than_thu`, pose vẫn `factor=1`; build `15ad5f807fee` | `CURRENT_STATE.md` mục 36 |
+| Validate | DONE — build + Android, hash khớp; +19/+15 lượt/10s, soak 30s +61/+48, stack guard sạch, actorAlive | CDP + D-54 |
+| Còn lại | Theo dõi visual chồng pose và `no_ready_native_skill`; rollback nếu stack/disconnect | — |

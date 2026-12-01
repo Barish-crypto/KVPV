@@ -116,6 +116,14 @@
 - **Alternative bị loại:** xoá module khỏi profile/schema — mất tính năng đang có; chỉ thêm `stop` mà thiếu `start` — desktop control restart sẽ không chạy lại được; tạo wrapper riêng — vi phạm minimal policy.
 - **Trạng thái:** CONFIRMED source build `a03a506de639`; harness 45/45. Live verify UNKNOWN. Không đụng `allowKNB:false` hay logic nhiệm vụ.
 
+## D-54 — Thần Thú casting ở 1ms dù pose native
+
+- **Quyết định:** Trong `follow()` của `50-companion-combat.mjs`, gate `combat._jh.isPlaying===true` chỉ áp khi `key!=='than_thu'`; Thần Thú được cast skill native-ready tiếp theo ngay cả khi pose trước còn chạy. Giữ `factor=1`, `unlimited=false`, client cooldown `0.05×cd`, server cooldown/target/range.
+- **Lý do:** user chọn "1ms luôn" sau khi thấy Thần Thú chỉ ~1/s (acc `941`) và 0/10s (acc `946`). Nguyên nhân là animation native làm `_jh.isPlaying` true liên tục; cap 120/s vô dụng nếu gate này chặn. Đây là cách duy nhất giữ tốc độ pose native mà vẫn tăng cast.
+- **Alternative bị loại:** tăng `factor` pose companion — user muốn native; tắt hẳn `KVPV_COMBAT_VISUAL.enabled()` — module `08/71/76/81` cần enabled() để route cast; bỏ `no_ready_native_skill`/server cooldown — không được phép đụng native/server gate.
+- **Trạng thái:** CONFIRMED build `15ad5f807fee`; live `thanThuAnimationBypass=true`, `healthy=true`, stack guard sạch. Thần thú +19/+15 lượt/10s; soak 30s +61/+48, actorAlive=true. `no_ready_native_skill` vẫn xuất hiện do cooldown native 30-60s — không phải lỗi client.
+- **Rủi ro:** pose có thể chồng/cắt nhau; nếu thấy visual lạ hoặc stack error, revert commit này về `b01d4ca3288a`.
+
 ## D-53 — Thử profile 1ms, giữ animation native
 
 - **Quyết định:** `KVPV_ASK_GAP_MS=KVPV_FAR_ASK_GAP_MS=1`; TH base và tower `1ms/1 basic`; companion mọi role/map `maxPerSec=120`, `minGapMs=1`, `castsPerPoll=16`, thần thú `120/s` gap `1ms`. `KVPV_COMBAT_VISUAL` chạy `factor=1`, `unlimited=false`, `governor=false` — pose pet/FAST native, player vốn native.
