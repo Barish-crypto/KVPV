@@ -459,4 +459,4 @@ Chỉ khi người dùng phê duyệt cụ thể từng ID. Khi đó:
 | Giữ lại | `factor=1` (pose native), native cooldown/target/range/server, client cooldown 0.05×cd vẫn áp | CONFIRMED live |
 | Status | `thanThuAnimationBypass=true`, `nativeStackGuard=false`, `KVPV_SKILL_PACKAGE.healthy=true` cả 2 | CONFIRMED live |
 | Đo | 10s: thần thú +19 / +15 lượt (trước +10 / 0); soak 30s +61 / +48 (~2/s), không stack error, actorAlive=true | CONFIRMED CDP |
-| Commit | (xem `git log` trong turn này); rebuild FULL/ESM/MANIFEST/Edge/Android; không push | PENDING |
+| Commit | `22fef6b`; rebuild FULL/ESM/MANIFEST/Edge/Android; không push | CONFIRMED |
