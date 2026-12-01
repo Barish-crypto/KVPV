@@ -814,3 +814,13 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
 - Tức chỉ cần cung orbit lấn vào **5 đơn vị** (304 → 299) là ăn 56 % HP. Orbit ở vành chắc chắn lấn: cung `arcDeg 15°` tại bán kính 305 cắt vào `305·cos7,5° = 302,4`, còn `45°` cắt vào 282.
 - Muốn orbit mà không lấn thì phải đặt `goal 309` + `arcDeg 1–2°` → biên độ ~0,1 đơn vị, thực chất là đứng yên. Không có cấu hình orbit nào vừa an toàn vừa khác biệt so với đứng yên.
 - Kết luận: giữ `orbitFarRing:false` (mặc định). Cờ để lại cho thử nghiệm, không bật trong vận hành.
+
+#### A/B cuối: đứng 310 vs orbit 45° @310 (cùng scope LINH_LUNG, cùng vành 302, mỗi pha 15 s)
+
+| Pha | Cast | Cast/s | Hit nhận | HP |
+|---|---|---|---|---|
+| Đứng yên (`orbitFarRing:false`) | 450 | **30,0** | 2 (0,027/hit) | 100 % |
+| Orbit 45° (`orbitFarRing:true`, goal 310) | 233 | **15,4** | 0 | 100 % |
+
+- Orbit chạy thật (`orbitActive=true`, `distMin 302`), nhưng **cast rate còn một nửa** vì mỗi waypoint làm `atPosition()` sai → nhịp sweep bị ngắt.
+- Đổi lại chỉ tránh được 2 hit chip 0,027 trong 15 s — không đáng. ⇒ Giữ đứng yên; `orbitFarRing` để `false`.
