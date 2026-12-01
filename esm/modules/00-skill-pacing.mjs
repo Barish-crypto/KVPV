@@ -116,7 +116,7 @@ window.KVPV_TH_POLICY=Object.freeze({allow:thAllow,record:thRecord,configure:thC
 // basic-first sweep fires. Only native moveTo/speed are used; no RPC/cooldown/
 // range/target/animation value is changed. This is a client path, server still
 // decides which attacks land.
-const ma={enabled:true,goal:310,tolerance:24,intervalMs:200,arcDeg:8,holds:0,castsWhileMoving:0,selfLease:true,tqStandStill:true,orbitFarRing:true};
+const ma={enabled:true,goal:310,tolerance:24,intervalMs:200,arcDeg:8,holds:0,castsWhileMoving:0,selfLease:true,tqStandStill:true,orbitFarRing:false};
 // Bounded radial recovery to the 310 ring. Only the range controller may set
 // this; it never grants orbit/back-arc movement.
 let ringRecoveryUntil=0;
