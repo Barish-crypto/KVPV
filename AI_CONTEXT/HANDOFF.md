@@ -834,3 +834,11 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
   - `goal 312`: dao động 29 – 58 cast/s, nhiễu.
 - Lần đo cuối ở map 2021 (boss occ `321549`) với `goal 310`: orbit chạy nhưng ăn **1 đòn 55.483.078.709 (59 % HP) tại d=315**, trong khi profile đứng yên chỉ ăn chip 0,006–0,336. ⇒ Vành không an toàn tuyệt đối với mọi boss, và orbit làm khoảng cách dao động 299–319 nên dễ lấn.
 - Chốt: `orbitFarRing` trả về **false** mặc định (build `aae77ec10fbe`). Cờ vẫn dùng được theo scope: `KVPV_MOVE_ATTACK.configure({orbitFarRing:true})`, và vành ngoài chỉnh bằng `KVPV_FAR_STANDOFF.configure({goal:...})`.
+
+#### 46f. Revert toàn bộ orbit — quay về `113d8c3b5cfd`
+
+- User: "thôi bỏ đi, về cái cũ" + "không xài orbit nữa".
+- Đã `git checkout 68da6f1^` cho 3 file: `00-skill-pacing.mjs`, `00-far-scope.mjs`, `08-range-evidence.mjs` ⇒ mất `orbitFarRing`, `maOrbitFar`, bypass `castReady` khi orbit, `configure({goal})` của far-scope, và `arcDeg 8`.
+- Build trả về đúng **`113d8c3b5cfd`** (extension `da05fffb62db`) — trùng byte với bản trước khi thử orbit, xác nhận revert sạch. Commit `a511672`.
+- Live: build `113d8c3b5cfd`, `arcDeg 12`, `orbitFarRing` **không còn tồn tại**, `standStillScope=true`, `orbitActive=false`, vành 300–310 (LL goal 305). Guard Lãnh Địa đã inject lại.
+- Từ giờ chỉ dùng profile đứng yên ở vành; mọi thử nghiệm orbit coi như đã đóng.
