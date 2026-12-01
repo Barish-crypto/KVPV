@@ -370,3 +370,14 @@
 | Validate | DONE — build + Android, hash khớp; live `ask=20/far=12/cc=12` clone, `cc=26` main, `healthy=true`; đo 10s player ~37/s cả 2 | CDP |
 | Giữ lại | Không xuống 8ms, không đụng cooldown/target/RPC/dispatch; floor guard inject lại sau rebuild | D-52 |
 | Còn lại | Theo dõi disconnect trong chu kỳ farm dài; nếu căng hạ clone về `8/1` hoặc ask về `30/20` trước, không vội đụng TH base | — |
+
+---
+
+## 34. Thử profile 1ms, animation native (2026-12-01 13:22 GMT+7)
+
+| Việc | Trạng thái | Evidence |
+|---|---|---|
+| Patch | DONE — ask `1/1`, TH `1/1` base+tower, companion `120/1/16` mọi role/map, visual `factor=1/unlimited=false`; build `b01d4ca3288a` | `CURRENT_STATE.md` mục 35 |
+| Validate | DONE — build + Android, hash khớp; live `ask=1/far=1`, TH `[1,1,1,1]`, visual `[1,false,false]`, cc `[120,1,16]`, `healthy=true`; soak 30s không disconnect | CDP + D-53 |
+| Giữ lại | Animation native (factor 1), native cooldown/animation/server/dispatch gate; floor guard inject lại | D-53 |
+| Còn lại | Đây là thử nghiệm — cần soak dài hơn/kỳ event thật trước khi coi là profile treo 24/7; nếu disconnect rollback về `0c8183c9677a` | — |

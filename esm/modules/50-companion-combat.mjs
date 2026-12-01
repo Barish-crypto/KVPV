@@ -102,14 +102,14 @@ export function initialize(){
 
   try{old?.stop?.();}catch(e){__getKVPV4()?.diagnostics?.record?.(e);}
   const actor=String(W.__KVPV_OWN_ACTOR_ID??''),allowed=new Set();
-  const tempo={scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:4};
+  const tempo={scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:16};
   // Continuous mode removes the client cooldown from the selector, but replaces
   // it with a conservative global send budget. Server cooldown stays authoritative;
   // exceeding this budget is what produced the disconnect. The per-second window
   // is shared, but minGapMs is per companion: one pet cast must not delay fuwa/ride.
-  const rate={windowStart:0,windowCount:0,lastAt:0,maxPerSec:22,minGapMs:0,backoffMs:0,
-    petMaxPerSec:22,petMinGapMs:0,fuwaMaxPerSec:22,fuwaMinGapMs:0,
-    rideMaxPerSec:22,rideMinGapMs:0,thanThuMaxPerSec:8,thanThuMinGapMs:15,lanes:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0,other:0},laneCounts:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0,other:0}};
+  const rate={windowStart:0,windowCount:0,lastAt:0,maxPerSec:120,minGapMs:1,backoffMs:0,
+    petMaxPerSec:120,petMinGapMs:1,fuwaMaxPerSec:120,fuwaMinGapMs:1,
+    rideMaxPerSec:120,rideMinGapMs:1,thanThuMaxPerSec:120,thanThuMinGapMs:1,lanes:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0,other:0},laneCounts:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0,other:0}};
   // Instead of forcing every companion row ready forever, gate each skill by
   // a fraction of its catalog cooldown. Native animation/target/server gates remain.
   const HOLY_RELIC_SKILLS=Object.freeze({
@@ -143,8 +143,8 @@ export function initialize(){
     name:'KVPV_FINAL_SKILL_PACKAGE',
     version:'2026-11-26.31',
     companions:Object.freeze({pet:true,fuwa:true,ride:true,than_thu:true,mansion:true}),
-    tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:4}),
-    rate:Object.freeze({maxPerSec:22,minGapMs:0,petMaxPerSec:22,petMinGapMs:0,fuwaMaxPerSec:22,fuwaMinGapMs:0,rideMaxPerSec:22,rideMinGapMs:0,thanThuMaxPerSec:8,thanThuMinGapMs:15}),
+    tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:16}),
+    rate:Object.freeze({maxPerSec:120,minGapMs:1,petMaxPerSec:120,petMinGapMs:1,fuwaMaxPerSec:120,fuwaMinGapMs:1,rideMaxPerSec:120,rideMinGapMs:1,thanThuMaxPerSec:120,thanThuMinGapMs:1}),
     approach:Object.freeze({enabled:true,distance:240,castDistance:90,stopDistance:30,minGapMs:700,maxWaitMs:3000,nonBlockingFarRing:true}),
     focus:Object.freeze({petBasic:8012,petBasicCooldownMs:0,phucOaBasicCooldownMs:0,phucOaSkill5614:false}),
     cooldown:Object.freeze({enabled:true,scale:0.05,thanThuScale:0.05}),
@@ -152,10 +152,10 @@ export function initialize(){
     farSupport:true,
     tuyetHoc:Object.freeze({priority:true,paceMs:1,visualSpeed:1,basicVisualSpeed:1,truTienBasicOnly:true}),
     jump:Object.freeze({towers:false,instantRetreatMs:1200}),
-    thPolicy:Object.freeze({towers:Object.freeze({minGapMs:500,basicStreak:2})}),
+    thPolicy:Object.freeze({base:Object.freeze({minGapMs:1,basicStreak:1}),towers:Object.freeze({minGapMs:1,basicStreak:1})}),
     cloakIllusion:Object.freeze({enabled:true}),
     nativeCooldown:Object.freeze({scale:1}),
-    animation:Object.freeze({instant:true,governor:false}),
+    animation:Object.freeze({factor:1,governor:false}),
     damageFirst:Object.freeze({enabled:true,fairEvery:8}),
     // Auto Ma Thần + Biến Thân are packaged here for drift/apply/status. The
     // two owning modules stay authoritative: no direct Transforming() call.
@@ -163,22 +163,22 @@ export function initialize(){
     transform:Object.freeze({enabled:true}),
     holyRelicSkills:HOLY_RELIC_SKILLS
   });
-  // Clone tab mirrors the main module list but sends far fewer casts: both tabs
-  // together otherwise double the request rate and the secondary account is
-  // the one the server disconnects first.
+  // Clone tab mirrors the main module list. The 1ms experiment uses the same
+  // gaps/caps on both tabs; the secondary account is still the first one to
+  // watch for server disconnect.
   const CLONE_SAFE=Object.freeze({
-    tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:2}),
-    rate:Object.freeze({maxPerSec:12,minGapMs:0,petMaxPerSec:12,petMinGapMs:0,fuwaMaxPerSec:12,fuwaMinGapMs:0,rideMaxPerSec:12,rideMinGapMs:0,thanThuMaxPerSec:4,thanThuMinGapMs:15})
+    tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:16}),
+    rate:Object.freeze({maxPerSec:120,minGapMs:1,petMaxPerSec:120,petMinGapMs:1,fuwaMaxPerSec:120,fuwaMinGapMs:1,rideMaxPerSec:120,rideMinGapMs:1,thanThuMaxPerSec:120,thanThuMinGapMs:1})
   });
   // On far-ring maps the companion may never close to the 90-unit band while
   // the player walks the 310 ring. Cast from the first scan there instead of
   // waiting for the normal 3s approach timeout.
   const FAR_CAST_APPROACH=Object.freeze({enabled:true,distance:240,castDistance:90,stopDistance:30,minGapMs:700,maxWaitMs:3000,nonBlockingFarRing:true});
-  // Only the three far-ring boss maps get the faster companion budget; all
-  // other maps keep the conservative 24/7 values. Clone-safe is never upgraded.
+  // The 1ms experiment uses the same budget on every map and both roles.
+  // The named far-ring preset is kept so rollback can restore it separately.
   const FAR_FAST=Object.freeze({
-    tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:5}),
-    rate:Object.freeze({maxPerSec:26,minGapMs:0,petMaxPerSec:26,petMinGapMs:0,fuwaMaxPerSec:26,fuwaMinGapMs:0,rideMaxPerSec:26,rideMinGapMs:0,thanThuMaxPerSec:10,thanThuMinGapMs:15})
+    tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:16}),
+    rate:Object.freeze({maxPerSec:120,minGapMs:1,petMaxPerSec:120,petMinGapMs:1,fuwaMaxPerSec:120,fuwaMinGapMs:1,rideMaxPerSec:120,rideMinGapMs:1,thanThuMaxPerSec:120,thanThuMinGapMs:1})
   });
   const packageRuntime={cloneSafe:true,actorRole:'main',maThan:true,transform:true};
   // Trừ Tiên is a basic-only PvP map: forcing Tuyệt Học there makes the server
@@ -1063,10 +1063,10 @@ __esmLocal24=stop;
       thanThuNoCooldown:cc.thanThuNoCooldown!==P.thanThuNoCooldown,
       farSupport:cc.farSupport!==P.farSupport,
       jump:(()=>{const j=W.KVPV_COMBO_POLICY?.towerJumpStatus?.();return j?j.enabled!==P.jump.towers||j.retreatMs!==P.jump.instantRetreatMs:false;})(),
-      thPolicy:(()=>{const s=window.KVPV_TH_POLICY?.status?.();return s?s.tower?.minGapMs!==P.thPolicy.towers.minGapMs||s.tower?.basicStreak!==P.thPolicy.towers.basicStreak||s.baseMinGapMs!==800||s.baseBasicStreak!==3:false;})(),
+      thPolicy:(()=>{const s=window.KVPV_TH_POLICY?.status?.();return s?s.tower?.minGapMs!==P.thPolicy.towers.minGapMs||s.tower?.basicStreak!==P.thPolicy.towers.basicStreak||s.baseMinGapMs!==P.thPolicy.base.minGapMs||s.baseBasicStreak!==P.thPolicy.base.basicStreak:false;})(),
       cloakIllusion:(()=>{const s=W.KVPV_CLOAK_ILLUSION_SKILLS?.status?.();return s?s.enabled!==P.cloakIllusion.enabled:false;})(),
       nativeCooldown:(()=>{const s=W.KVPV_NATIVE_COOLDOWN?.status?.();return s?s.scale!==P.nativeCooldown.scale:false;})(),
-      animation:(()=>{const s=W.KVPV_COMBAT_VISUAL?.status?.();return s?(s.unlimited!==P.animation.instant||s.governor.enabled!==P.animation.governor):false;})(),
+      animation:(()=>{const s=W.KVPV_COMBAT_VISUAL?.status?.();return s?(s.factor!==P.animation.factor||s.unlimited!==false||s.governor.enabled!==P.animation.governor):false;})(),
       damageFirst:(()=>{const s=W.KVPV_DAMAGE_FIRST?.status?.();return s?s.enabled!==P.damageFirst.enabled||s.fairEvery!==P.damageFirst.fairEvery:false;})(),
       maThan:maThanDrift(),
       transform:transformDrift(),
@@ -1081,10 +1081,10 @@ __esmLocal24=stop;
     const P=effectivePackage(),drift=packageDrift();
     // Jump 8006 is part of this package on the two 30s tower maps.
     W.KVPV_COMBO_POLICY?.configureTowerJump?.({enabled:P.jump.towers,instantRetreatMs:P.jump.instantRetreatMs});
-    window.KVPV_TH_POLICY?.configure?.({tower:{...P.thPolicy.towers}});
+    window.KVPV_TH_POLICY?.configure?.({minGapMs:P.thPolicy.base.minGapMs,basicStreak:P.thPolicy.base.basicStreak,tower:{...P.thPolicy.towers}});
     W.KVPV_CLOAK_ILLUSION_SKILLS?.configure?.({enabled:P.cloakIllusion.enabled});
     W.KVPV_NATIVE_COOLDOWN?.configure?.({scale:P.nativeCooldown.scale});
-    W.KVPV_COMBAT_VISUAL?.configure?.({enabled:true,unlimited:P.animation.instant,governor:P.animation.governor});
+    W.KVPV_COMBAT_VISUAL?.configure?.({enabled:true,factor:P.animation.factor,governor:P.animation.governor});
     W.KVPV_DAMAGE_FIRST?.configure?.({...P.damageFirst});
     // Force the basic-only rule even when drift looks clean: TH mode can be
     // left behind by another map while skillPriority already reads interleaved.

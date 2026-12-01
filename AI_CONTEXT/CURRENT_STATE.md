@@ -434,3 +434,17 @@ Chỉ khi người dùng phê duyệt cụ thể từng ID. Khi đó:
 | Live 10s | acc `941`: companion `+108` lượt (~10.8/s), player `+372` (~37/s); acc `946`: companion `+13` (native cooldown kẹt, không phải cap), player `+375` (~37/s); `package.healthy=true` cả 2 | CONFIRMED CDP |
 | Floor guard | `KVPV_CHAN_NHAY_TANG_LANH_DIA` bị mất lúc nạp build, đã inject lại; `installed=true` cả 2 | CONFIRMED |
 | Commit | `ce6985a`; rebuild FULL/ESM/MANIFEST/Edge/Android, hash khớp; không push | CONFIRMED |
+
+---
+
+## 35. Profile thử nghiệm 1ms, giữ animation native — build `b01d4ca3288a`
+
+| Item | Giá trị hiện tại | Class |
+|---|---|---|
+| Ask / TH | `KVPV_ASK_GAP_MS=1`, `KVPV_FAR_ASK_GAP_MS=1`; TH base + tower `1ms/1 basic` | CONFIRMED live |
+| Companion | Mọi role/map: `120/s`, `minGapMs=1`, `16 cast/poll`, thần thú `120/s` gap `1ms` | CONFIRMED live |
+| Animation | `KVPV_COMBAT_VISUAL.factor=1`, `unlimited=false`, `governor=false` — pose pet/FAST vẫn native; player vốn native | CONFIRMED live |
+| Drift | `KVPV_SKILL_PACKAGE.status().healthy=true` cả 2; drift thPolicy giờ so với `P.thPolicy.base` thay vì hardcode `800/3` | CONFIRMED source/live |
+| Soak | 30s: actorAlive=true cả 2, không disconnect; companion +25/+33 lượt (~1/s) vẫn kẹt `native_companion_cooldown`, player acc chính +453/10s (~45/s) | CONFIRMED CDP |
+| Guard | Floor guard inject lại sau mỗi rebuild, `installed=true` cả 2 | CONFIRMED |
+| Commit | (xem `git log` trong turn này); rebuild FULL/ESM/MANIFEST/Edge/Android; không push | PENDING |

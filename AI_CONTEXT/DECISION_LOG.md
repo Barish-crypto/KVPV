@@ -116,6 +116,14 @@
 - **Alternative bị loại:** xoá module khỏi profile/schema — mất tính năng đang có; chỉ thêm `stop` mà thiếu `start` — desktop control restart sẽ không chạy lại được; tạo wrapper riêng — vi phạm minimal policy.
 - **Trạng thái:** CONFIRMED source build `a03a506de639`; harness 45/45. Live verify UNKNOWN. Không đụng `allowKNB:false` hay logic nhiệm vụ.
 
+## D-53 — Thử profile 1ms, giữ animation native
+
+- **Quyết định:** `KVPV_ASK_GAP_MS=KVPV_FAR_ASK_GAP_MS=1`; TH base và tower `1ms/1 basic`; companion mọi role/map `maxPerSec=120`, `minGapMs=1`, `castsPerPoll=16`, thần thú `120/s` gap `1ms`. `KVPV_COMBAT_VISUAL` chạy `factor=1`, `unlimited=false`, `governor=false` — pose pet/FAST native, player vốn native.
+- **Lý do:** user muốn "tất cả 1ms thử xem sao" với điều kiện giữ animation native. `unlimited:false` tự map `factor=99` nên phải truyền explicit `factor:1`. Giữ `enabled:true` vì `08-range-evidence`/`71`/`76`/`81` dùng `KVPV_COMBAT_VISUAL.enabled()` để route cast; tắt hook có thể gây đệ quy.
+- **Alternative bị loại:** override runtime rồi không build — gói tự re-apply mỗi 2s sẽ ghi đè; hạ TH base nhưng giữ drift hardcode `800/3` — `healthy=false` giả và apply lặp; tắt hẳn visual hook — rủi ro cast routing; đưa ask về 8ms — đi ngược yêu cầu thử 1ms.
+- **Trạng thái:** CONFIRMED source build `b01d4ca3288a`; rebuild FULL/ESM/MANIFEST/Edge/Android. Live cả 2 tab đúng config, `healthy=true`, guard inject lại; soak 30s actorAlive=true, không disconnect. Companion vẫn ~1/s do `native_companion_cooldown`, player acc chính ~45/s/10s. Chưa A/B DPS, chưa soak dài.
+- **Rủi ro:** 1ms là vùng từng gây disconnect; đây là profile thử nghiệm, không phải 24/7. Nếu disconnect, revert về `0c8183c9677a`; nếu chỉ hạ tải, tăng ask trước, đừng đụng native cooldown/animation.
+
 ## D-52 — Tăng nhịp cast cả player + companion, mọi map
 
 - **Quyết định:** `KVPV_ASK_GAP_MS=20` mọi map, `KVPV_FAR_ASK_GAP_MS=12` trên TQ/LL/PV; companion main `22/s, 4/poll` map thường và `26/s, 5/poll` far-ring, thần thú `8/10`; clone-safe nâng nhưng vẫn thấp hơn main (`12/s, 2/poll`, thần thú `4`). Giữ nguyên TH base `800/3`, tower `500/2`, sàn disconnect 8ms, mọi gate cooldown/range/target/RPC/dispatch/event.

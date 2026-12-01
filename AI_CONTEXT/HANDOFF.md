@@ -692,3 +692,15 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
 - Live CDP: cả 2 tab tự nạp build mới; `ask=20/far=12`, `cc=12` clone / `cc=26` main, `KVPV_SKILL_PACKAGE.status().healthy=true`. Đo 10s: acc `941` companion +108, player +372; acc `946` companion +13 (vẫn `native_companion_cooldown`, không phải cap), player +375. Không có A/B DPS cùng boss nên **không khẳng định DPS tăng tuyệt đối**.
 - Build reload làm mất console guard Lãnh Địa; đã inject lại `KVPV_CHAN_NHAY_TANG_LANH_DIA.js`, `installed=true` cả 2. Mỗi lần rebuild sau này phải inject lại nếu muốn giữ tầng.
 - Rollback: revert commit này → về `0b6396bbda66`; nếu chỉ muốn hạ tải, hạ clone `12→8` hoặc ask `20→30/far 12→20` trước.
+
+---
+
+## 40. Profile thử nghiệm 1ms, animation native — build `b01d4ca3288a`
+
+- User: "để tất cả 1ms thử xem sao, miễn sao để animation native là được". Áp runtime trước nhưng gói skill tự re-apply mỗi 2s nên phải đổi source + build.
+- `00-skill-pacing.mjs`: `KVPV_ASK_GAP_MS=1`, `KVPV_FAR_ASK_GAP_MS=1`, TH base/tower `1ms/1 basic`. `08-range-evidence.mjs`: clamp far `>=8` → `>=1` (8ms giờ là giá trị cũ, không còn chặn override).
+- `50-companion-combat.mjs`: runtime + `SKILL_PACKAGE` + `CLONE_SAFE` + `FAR_FAST` đều `120/s`, `minGapMs=1`, `castsPerPoll=16`, thần thú `120/s` gap `1ms`. Thêm `thPolicy.base` và đổi drift/apply để configure cả base lẫn tower (bỏ hardcode `800/3`).
+- Animation: `SKILL_PACKAGE.animation` từ `{instant:true}` → `{factor:1,governor:false}`; apply dùng `configure({enabled:true,factor:1,governor:false})`. Lưu ý `unlimited:false` tự map `factor=99`, nên phải truyền explicit `factor:1`. Giữ `enabled:true` vì module khác (`08-range-evidence`, `71`, `76`, `81`) dựa vào `KVPV_COMBAT_VISUAL.enabled()` để route cast; tắt hẳn có thể gây đệ quy.
+- `npm run build` → `b01d4ca3288a`; Android rebuild; live cả 2 tab `ask=1/far=1`, TH `[1,1,1,1]`, visual `[factor=1,unlimited=false,governor=false]`, cc `[120,1,16]`, `healthy=true`, floor guard `installed=true`.
+- Đo 10s: player acc chính `+453` (~45/s), acc phụ đang transition map nên chỉ 35; companion `+18` mỗi acc. Soak 30s: actorAlive=true, không disconnect, companion vẫn ~1/s do `native_companion_cooldown` — cap 120 không tự đẩy được khi native cooldown chặn. **Không có A/B DPS.**
+- Rollback: revert commit này về `0c8183c9677a` (profile 20/12 + 22/26 + clone 12). Chưa coi là profile 24/7; cần soak dài/kỳ event thật.
