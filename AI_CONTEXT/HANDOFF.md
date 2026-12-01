@@ -824,3 +824,13 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
 
 - Orbit chạy thật (`orbitActive=true`, `distMin 302`), nhưng **cast rate còn một nửa** vì mỗi waypoint làm `atPosition()` sai → nhịp sweep bị ngắt.
 - Đổi lại chỉ tránh được 2 hit chip 0,027 trong 15 s — không đáng. ⇒ Giữ đứng yên; `orbitFarRing` để `false`.
+
+#### 46e. Range xa hơn + orbit: 315 hỏng cast, 310 vẫn ăn đòn nặng
+
+- Thêm `KVPV_FAR_STANDOFF.configure({goal:250..320})` (00-far-scope) để đổi vành ngoài; `goal:null` trả về mặc định. Bỏ chênh −5 của LL/PV ⇒ mọi far-ring dùng chung goal 310.
+- Đo với orbit `arcDeg 8`:
+  - `goal 310`: 33,9 – 35,7 cast/s ở d≈302, HP 100 % (map/boss cũ).
+  - `goal 315`: actor bị đẩy ra **320 = trần client**, cast sụp còn **0,4/s** ⇒ không dùng được.
+  - `goal 312`: dao động 29 – 58 cast/s, nhiễu.
+- Lần đo cuối ở map 2021 (boss occ `321549`) với `goal 310`: orbit chạy nhưng ăn **1 đòn 55.483.078.709 (59 % HP) tại d=315**, trong khi profile đứng yên chỉ ăn chip 0,006–0,336. ⇒ Vành không an toàn tuyệt đối với mọi boss, và orbit làm khoảng cách dao động 299–319 nên dễ lấn.
+- Chốt: `orbitFarRing` trả về **false** mặc định (build `aae77ec10fbe`). Cờ vẫn dùng được theo scope: `KVPV_MOVE_ATTACK.configure({orbitFarRing:true})`, và vành ngoài chỉnh bằng `KVPV_FAR_STANDOFF.configure({goal:...})`.
