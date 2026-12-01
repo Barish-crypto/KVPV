@@ -362,8 +362,9 @@ __esmLocal11=expeditionFinalBoss;
   function goalFor(kind){
     if(W.__KVPV_FAR_STANDOFF_OFF===true)return FAR_MELEE_GOAL;
     const o=ringGoalOverride();if(o!==null)return o;
-    const k=String(kind??W.KVPV_FAR_SCOPE?.status?.()?.kind??'');
-    return (k==='LINH'+'_LUNG'||k==='PHU'+'_VAN')?FAR_STANDOFF_GOAL-5:FAR_STANDOFF_GOAL;
+    // Linh Lung / Phu Van used to sit 5 units inside; measured the same cast rate
+    // at 310, so every far ring now shares one outer goal.
+    return FAR_STANDOFF_GOAL;
   }
   W.KVPV_FAR_STANDOFF=Object.freeze({
     get enabled(){return W.__KVPV_FAR_STANDOFF_OFF!==true;},
