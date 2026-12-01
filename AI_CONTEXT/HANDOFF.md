@@ -755,3 +755,17 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
 - `npm run build` cuối → `113d8c3b5cfd`; Android rebuild. Live: `ask=10/10`, gaps `[10,200]`, flags `[true,true,true]`, `healthy=true`, stack sạch, guard inject lại.
 - Đo 5s: ride +8 (~1,6/s) acc `941`, +21 (~4,2/s) acc `946` — khớp trần 5/s của 200ms (trước ~15/s do burst). Thần thú vẫn +7/+11 lượt/5s.
 - Rollback: revert commit này về `79c8c40635c4`; nếu chỉ muốn ride nhanh lại mà vẫn giữ burst, dùng console `KVPV_COMPANION_COMBAT.configure({rate:{rideMinGapMs:10}})` — nhưng burst path sẽ vẫn bỏ gap.
+
+---
+
+## 46. "Đơ cast" khi tab bị ẩn — throttle timer của trình duyệt (không phải lỗi module)
+
+- User: "lâu lâu vẫn còn lỗi đơ cast nhân vật". Đo live (CDP 9222, build `113d8c3b5cfd`, THIEN_QUAN map 1006):
+  - Tab **visible**: `KVPV_TH300.status(false).castAttempts` tăng ~25–37 lượt/giây, 75 s không có cửa sổ nào > 1,8 s mà không cast (`stalls=0`).
+  - Tab **hidden** (`document.hidden=true`): `castAttempts` đứng yên, `tickAgeMs` leo 43 s → 89 s, `timerRepairs` kẹt ở 8, trong khi đó interval 1 s tự tạo trong cùng frame vẫn chạy 1/s.
+  - Test phân biệt: cài 3 interval 10 ms / 100 ms / 1000 ms trong chính game-frame. Khi ẩn: **0,17 lần/giây cho cả ba**. Khi hiện lại: 65/s · 6,9/s · 0,79/s. Kết luận: không phải timer bị clear, mà Chromium/Edge hạ toàn bộ timer của tab ẩn xuống ~1 lần/6 giây (và 1 lần/phút khi bị intensive throttling). Vòng quét combat gần như dừng → nhìn như "đơ cast" cho tới khi bấm lại tab.
+  - `08-range-evidence.mjs::repairPolling()` cố ý `return false` khi `document.hidden===true`, nên không có đường tự cứu trong lúc tab ẩn; hễ hiện lại tab là watchdog sửa trong < 1 s — khớp đúng hiện tượng "lâu lâu".
+- Cách xử lý: tắt throttle ở tầng trình duyệt, không sửa code. Thêm `MO_EDGE_CHONG_THROTTLE.bat` chạy Edge với `--disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-features=IntensiveWakeUpThrottling,CalculateNativeWinOcclusion` trên junction `C:/Users/admin/.kvpv-edge-link` + cổng 9222 (mở cả 2 acc Default/Profile 3). **Phải đóng hết Edge trước khi chạy**, nếu không tab game nằm trong process cũ và vẫn bị throttle.
+- Sau khi mở lại Edge: extension nạp FULL cho tab mới, cần `attach(tabId)` nếu tab chưa tự gắn, và **inject lại** `KVPV_CHAN_NHAY_TANG_LANH_DIA.js` (script console không sống qua lần mở trình duyệt).
+- Ghi chú phụ: trong cửa sổ 75 s lúc tab hiện, 22 % số lần quét trả `combat_dispatch_wait` — đó là cửa sổ settle 250 ms của `createCombatDispatcher` sau khi đổi owner, không phải module khác giữ lane (đã kiểm tra `09-combat-engine`/`84`/`71`/`86` đều `outside_*`). Không phải nguyên nhân đơ.
+- Không đổi source/build trong lần này.
