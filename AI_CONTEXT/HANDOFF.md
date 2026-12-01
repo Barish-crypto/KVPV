@@ -792,3 +792,25 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
 - Vào 240: đòn nặng land trong **0,5 s**, orbit đang chạy (`orbitActive=true`) mà **không né được** ⇒ đòn của boss là targeted, không phải theo vị trí. Đồng thời cast rate tụt còn **~2,4/s** (so ~25/s ở vành) vì vừa chạy vừa cast.
 - Kết luận: melee/orbit **vừa ít cast hơn, vừa ăn 63–81 % HP mỗi đòn** ⇒ không có cấu hình nào tốt hơn vành 305. Đã tự trả về `standoff enabled` (goal 305) + `hpPct 35` sau mỗi lần thử.
 - Dữ kiện phụ: damage **của mình** lên boss phẳng theo khoảng cách (skill 3003 = 1.062.000 ở cả 305 và 145) ⇒ lại gần không tăng DPS, chỉ tăng damage nhận vào.
+
+### 46d. `orbitFarRing` (opt-in) — cơ chế chạy được, nhưng vành an toàn chỉ rộng ~5 đơn vị
+
+- User: "làm, mà nhớ là vừa di chuyển vừa cast". Đã thêm cờ opt-in `orbitFarRing` (mặc định **false**) vào `00-skill-pacing.mjs`:
+  - `maStandStillScope()` bỏ qua khi `orbitFarRing===true`;
+  - trong `orbitTickUnsafe()`: `const still = ma.orbitFarRing===true && far ? '' : maStillScope(scope)`;
+  - `orbitActive()` trả true khi `orbitFarRing` bật;
+  - `configure({orbitFarRing:boolean})` + `status().orbitFarRing`.
+  Build `44346988eab6` (extension `415aedd386bd`), commit `68da6f1`. Đã F5 tab game, extension tự nạp build mới, guard Lãnh Địa inject lại.
+- Live xác nhận `orbitActive=true` trong `LINH_LUNG` khi bật cờ (trước đó luôn false vì `maStillScope()` trả kind).
+- **Nhưng đo được ranh giới an toàn rất hẹp** (cùng acc, boss LL, max HP 97,21B):
+
+| Khoảng cách | Damage 1 đòn | % HP |
+|---|---|---|
+| 304 | 0,027 – 0,111 | ~0 % |
+| **299** | **55.064.804.482** | **56,6 %** |
+| 245 | 75.136.945.133 | 80,7 % |
+| 240 (orbit) | 58.381.567.374 | 62,7 % |
+
+- Tức chỉ cần cung orbit lấn vào **5 đơn vị** (304 → 299) là ăn 56 % HP. Orbit ở vành chắc chắn lấn: cung `arcDeg 15°` tại bán kính 305 cắt vào `305·cos7,5° = 302,4`, còn `45°` cắt vào 282.
+- Muốn orbit mà không lấn thì phải đặt `goal 309` + `arcDeg 1–2°` → biên độ ~0,1 đơn vị, thực chất là đứng yên. Không có cấu hình orbit nào vừa an toàn vừa khác biệt so với đứng yên.
+- Kết luận: giữ `orbitFarRing:false` (mặc định). Cờ để lại cho thử nghiệm, không bật trong vận hành.
