@@ -842,3 +842,13 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
 - Build trả về đúng **`113d8c3b5cfd`** (extension `da05fffb62db`) — trùng byte với bản trước khi thử orbit, xác nhận revert sạch. Commit `a511672`.
 - Live: build `113d8c3b5cfd`, `arcDeg 12`, `orbitFarRing` **không còn tồn tại**, `standStillScope=true`, `orbitActive=false`, vành 300–310 (LL goal 305). Guard Lãnh Địa đã inject lại.
 - Từ giờ chỉ dùng profile đứng yên ở vành; mọi thử nghiệm orbit coi như đã đóng.
+
+### 47. Mở rộng basic 8006–8013
+
+- User: "thêm skill 8006-8013".
+- `SKILL_CATALOG_BASIC_ORDER` / `BASIC_IDS` (generated từ `configs_yuenan.mpacks`) **đã có sẵn** 8001–8013; chỉ có các cap hard-code chặn lại:
+  - `08-range-evidence`: `isBasic()` 8001–8009 → **8001–8013**; `thGap` (`id>8005` → `>8013`); `dungeonFinishBasic` (`<=8005` → `<=8013`); nhánh `id<=8005` của thGap; scale animation basic TQ/tower (`<=8005` → `<=8013`); filter candidate loại basic (`<=8009` → `<=8013`).
+  - `07-tuyet-hoc`: đếm `blockedBasics` (`<=8009` → `<=8013`).
+  - `12-basic-outside`: danh sách fallback road/basic-force thêm 8010–8013.
+- Không đổi `confirmedTailSkill` (`[8001,8005]`): cắt đuôi animation chỉ áp cho 2 chiêu đó theo thiết kế.
+- Build `accaf2e4d91c`. Live: acc `10228867268946` chỉ có native row 8001–8005 nên rotation hiện vẫn 5 chiêu; 8006–8013 sẽ tự vào kit khi nhân vật học (TQ profile lọc theo `learned()` = native rows), không cần sửa thêm.
