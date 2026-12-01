@@ -116,6 +116,14 @@
 - **Alternative bị loại:** xoá module khỏi profile/schema — mất tính năng đang có; chỉ thêm `stop` mà thiếu `start` — desktop control restart sẽ không chạy lại được; tạo wrapper riêng — vi phạm minimal policy.
 - **Trạng thái:** CONFIRMED source build `a03a506de639`; harness 45/45. Live verify UNKNOWN. Không đụng `allowKNB:false` hay logic nhiệm vụ.
 
+## D-57 — Phúc Oa giữ vòng ngoài trên map far-ring
+
+- **Quyết định:** Trong `approachTarget()` của `50-companion-combat.mjs`, nếu `farRingScope()` thì trả `far_ring_hold`, reset `approachSince` và không gọi `moveTo` cho pet/fuwa. Map thường giữ approach cũ; farSupport vẫn cho cast từ ring.
+- **Lý do:** policy của module đã nói pet/fuwa không được đi vào boss ở TQ/LL/PV, nhưng code vẫn move tới `stopDistance=30`, rồi follower kéo ra vòng 310 → lặp. Đây đúng triệu chứng user báo "tự di chuyển liên tục ra vào".
+- **Alternative bị loại:** chỉ tăng `minGapMs` approach — làm chậm dao động chứ không dừng; đổi `castDistance`/`stopDistance` — vẫn đưa fuwa vào boss; tắt farSupport — mất cast.
+- **Trạng thái:** CONFIRMED source build `79c8c40635c4`, FULL bundle chứa `far_ring_hold`; live build nạp và `healthy=true` nhưng cả 2 tab đang `2101/OUTSIDE` nên chưa verify hành vi. Rollback revert commit này.
+- **Kỳ vọng verify:** trong Thiên Quan, `approachReason.fuwa='far_ring_hold'` và `approachMoves.fuwa` không tăng; nếu vẫn di chuyển thì nguồn move không phải module này.
+
 ## D-56 — Hạ nhịp 1ms về 10ms, giữ bypass
 
 - **Quyết định:** Đổi mọi thời gian nhịp từ `1ms` sang `10ms`: `KVPV_ASK_GAP_MS`, `KVPV_FAR_ASK_GAP_MS`, TH base/tower, và toàn bộ companion `minGapMs`. Giữ `basicStreak=1`, cap 120/s, 16 cast/poll, `rideNoCooldown`, animation bypass cho ride/Thần Thú, pose `factor=1`.

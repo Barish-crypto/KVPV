@@ -734,3 +734,14 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
 - `npm run build` → `28361b336fa1`; Android rebuild. Live cả 2 tab: `ask=10/far=10`, TH `[10,1,10]`, gaps `[10,10,10,10]`, flags `[true,true,true]`, `healthy=true`, `stack=false`, guard inject lại.
 - Đo 10s: acc `946` cùng boss HP giảm 282,22B (~28,2B/s), ride +344; acc `941` đổi boss trong cửa sổ nên HP delta n/a, ride +88. Vẫn là damage thật, không phải cast giả.
 - Rollback: revert commit này về `981d2d73f5fb` nếu muốn lại 1ms. Đây không phải quay về profile 20/12 thận trọng — chỉ là hạ từ 1ms xuống 10ms.
+
+---
+
+## 44. Phúc Oa tự di chuyển ra vào trong Thiên Quan — build `79c8c40635c4`
+
+- User: "sửa lỗi phúc oa trong thiên quan nó tự di chuyển liên tục ra vào bot".
+- Nguyên nhân: `50-companion-combat.mjs` có comment policy "pet/fuwa must not walk into the boss" ở 3 map far-ring, nhưng `approachTarget()` vẫn tính `d>240` rồi `moveTo` tới `stopDistance=30`. Khi follower kéo fuwa về phía player ở vòng 310, khoảng cách lại vượt 240 và lặp — dao động ra/vào.
+- Fix: thêm early return ngay sau kiểm tra target: nếu `farRingScope()` thì `S.approachReason[key]='far_ring_hold'`, reset `approachSince`, không `moveTo`. Cast vẫn đi qua farSupport (`blocked()` vốn đã false ở far-ring). Map thường giữ nguyên approach cũ.
+- `npm run build` → `79c8c40635c4`; Android rebuild; FULL bundle có `far_ring_hold`. Live cả 2 tab nạp build, `healthy=true`, floor guard inject lại.
+- **Chưa live verify**: thời điểm kiểm tra cả 2 tab đang map `2101/OUTSIDE`. Cần vào Thiên Quan rồi đọc `KVPV_COMPANION_COMBAT.status().approachReason.fuwa` phải là `far_ring_hold` và `approachMoves.fuwa` không tăng; nếu fuwa vẫn chạy thì nguồn move không phải module này.
+- Rollback: revert commit này về `28361b336fa1`.

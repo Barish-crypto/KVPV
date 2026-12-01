@@ -287,6 +287,10 @@ export function initialize(){
     if(key!=='pet'&&key!=='fuwa')return false;
     if(approach.enabled!==true){S.approachReason[key]='approach_disabled';return false;}
     if(!live(context)||!live(target)){S.approachReason[key]='invalid_companion_or_target';return false;}
+    // Far-ring policy: pet/fuwa hold the ring instead of walking into the boss.
+    // farSupport already casts from range; moving to stopDistance here made the
+    // follower oscillate between the 310 ring and the boss.
+    if(farRingScope()){S.approachReason[key]='far_ring_hold';S.approachSince[key]=0;return false;}
     const a=actorPosition(context),b=actorPosition(target);
     if(!a||!b){S.approachReason[key]='position_unavailable';return false;}
     const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);

@@ -413,3 +413,14 @@
 | Patch | DONE — ask `10/10`, TH `10/1`, companion gap `10ms` mọi lane; giữ bypass ride/Thần Thú; build `28361b336fa1` | `CURRENT_STATE.md` mục 38 |
 | Validate | DONE — build + Android, hash khớp; live gaps `[10,10,10,10]`, flags vẫn true, `healthy=true`, stack sạch; acc `946` HP -282,22B/10s | CDP + D-56 |
 | Còn lại | Theo dõi tải thực tế thấp hơn 1ms; rollback về `981d2d73f5fb` nếu user muốn lại 1ms | — |
+
+---
+
+## 38. Phúc Oa dao động trong Thiên Quan (2026-12-01 14:00 GMT+7)
+
+| Việc | Trạng thái | Evidence |
+|---|---|---|
+| Chẩn đoán | DONE — `approachTarget()` move tới 30 đơn vị từ boss dù policyfar-ring cấm pet/fuwa vào boss; follower kéo ra 310 rồi lặp | source `50-companion` |
+| Patch | DONE — early return `far_ring_hold` trong far-ring; build `79c8c40635c4` | `CURRENT_STATE.md` mục 39 |
+| Validate | PARTIAL — build + Android, hash khớp; bundle có `far_ring_hold`; live build nạp, healthy, nhưng cả 2 tab đang `2101/OUTSIDE` | CDP |
+| Còn lại | Vào Thiên Quan rồi kiểm tra `approachReason.fuwa='far_ring_hold'`, `approachMoves.fuwa` không tăng, fuwa không còn ra vào | UNKNOWN |

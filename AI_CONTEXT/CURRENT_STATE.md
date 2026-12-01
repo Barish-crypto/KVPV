@@ -484,3 +484,15 @@ Chỉ khi người dùng phê duyệt cụ thể từng ID. Khi đó:
 | Giữ lại | `rideNoCooldown`, `rideAnimationBypass`, `thanThuAnimationBypass`, pose `factor=1`, server cooldown/target/range | CONFIRMED live |
 | Live | `healthy=true`, `nativeStackGuard=false`, guard inject lại; acc `946` cùng boss HP giảm 282,22B/10s (~28,2B/s) | CONFIRMED CDP |
 | Commit | `b9ceed4`; rebuild FULL/ESM/MANIFEST/Edge/Android; không push | CONFIRMED |
+
+---
+
+## 39. Giữ Phúc Oa ở vòng ngoài khi far-ring — build `79c8c40635c4`
+
+| Item | Giá trị hiện tại | Class |
+|---|---|---|
+| Nguyên nhân | Comment module yêu cầu pet/fuwa không đi vào boss ở 3 map far-ring, nhưng `approachTarget()` vẫn `moveTo` tới `stopDistance=30`; follower kéo ra vòng 310 rồi lặp | CONFIRMED source |
+| Fix | `approachTarget()` trả `far_ring_hold`, reset `approachSince`, không gọi `moveTo` khi `farRingScope()`; casting vẫn chạy qua farSupport | CONFIRMED source/bundle |
+| Giữ lại | Map thường vẫn approach cũ, cap 120/s, gap 10ms, ride/Thần Thú bypass, pose native | CONFIRMED source |
+| Live | Build nạp cả 2, `healthy=true`, guard inject lại; **chưa verify** vì cả 2 đang map `2101/OUTSIDE` | PENDING |
+| Commit | (xem `git log` trong turn này); rebuild FULL/ESM/MANIFEST/Edge/Android; không push | PENDING |
