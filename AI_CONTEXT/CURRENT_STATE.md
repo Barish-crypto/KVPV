@@ -471,4 +471,4 @@ Chỉ khi người dùng phê duyệt cụ thể từng ID. Khi đó:
 | Giữ lại | Pose native `factor=1`, native cooldown 30s của illusion, server cooldown/target/range, clone/main cùng budget 120/1/16 | CONFIRMED live |
 | Status | `rideNoCooldown=true`, `rideAnimationBypass=true`, `thanThuAnimationBypass=true`, `healthy=true`, `nativeStackGuard=false` | CONFIRMED live |
 | Đo | 20s: ride +460 (~23/s) acc `941`, +1239 (~62/s) acc `946`; soak 30s acc `941` +1616, acc `946` alive nhưng CDP timeout transient do main-thread bận | CONFIRMED CDP |
-| Commit | (xem `git log` trong turn này); rebuild FULL/ESM/MANIFEST/Edge/Android; không push | PENDING |
+| Commit | `153f77d`; rebuild FULL/ESM/MANIFEST/Edge/Android; không push | CONFIRMED |
