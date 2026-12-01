@@ -507,4 +507,4 @@ Chỉ khi người dùng phê duyệt cụ thể từng ID. Khi đó:
 | Burst | `rateAllow()` không cho `key==='ride'` dùng đường burst bỏ gap; lane khác giữ nguyên | CONFIRMED source |
 | Giữ lại | `rideNoCooldown`, ride/Thần Thú animation bypass, cap 120/s, 16 cast/poll, far-ring hold, nhịp ask 10/10 | CONFIRMED live |
 | Đo | 5s: ride +8 (~1,6/s) acc `941`, +21 (~4,2/s) acc `946` — đúng trần 5/s của 200ms; `healthy=true`, stack sạch, guard inject lại | CONFIRMED CDP |
-| Commit | (xem `git log` trong turn này); rebuild FULL/ESM/MANIFEST/Edge/Android; không push | PENDING |
+| Commit | `1e351ee`; rebuild FULL/ESM/MANIFEST/Edge/Android; không push | CONFIRMED |
