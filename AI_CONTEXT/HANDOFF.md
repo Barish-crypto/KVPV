@@ -777,3 +777,18 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
 - `KVPV_BOSS_DODGE` (default ON, `activeScope=LINH_LUNG`, `hooked=true`) có **0 cast / 0 impact / 0 dodge** — chưa từng thấy boss cast trong LL, nên khả năng cao boss chỉ có đòn melee ⇒ dodge trong LL hiện không có gì để né.
 - Chốt: **giữ `KVPV_FAR_STANDOFF.enabled=true` (305/310)** cho LL và Phù Văn; không bật lại `centreTap`, không orbit. Damage lấy từ uptime cast, không từ việc đứng gần.
 - Lưới an toàn nếu cần (runtime, không build): `KVPV_SELF_INVINCIBILITY.configure({hpPct:60})` — hiện `hpPct:35` là quá muộn khi 1 đòn gần chết.
+
+### 46c. Linh Lung — số đo 3 mức khoảng cách (chốt: không melee, không orbit)
+
+Đo live trên acc `10228867268946`, scope `LINH_LUNG`, boss Bắc Minh Kỳ Lân (occ `321543`, config `_tY`: range **225**, 3 skill `10340001`(10) / `10420001`(52) / `90530001`(1560000)).
+
+| Đứng ở | Thời gian | Hit nhận | Damage/hit | HP còn | Cast của mình |
+|---|---|---|---|---|---|
+| **304** (vành hiện tại) | 150 s | 85 | **0,111** | ~100 % | bình thường (~25/s) |
+| **245** | 5 s | 1 | **75.136.945.133** (80,7 % max) | 22,7 % | — |
+| **240 + orbit** (`arcDeg 20`, `orbitActive=true`) | 4,5 s | 1 (tại t=0,53 s) | **58.381.567.374** (62,7 %) | 37,3 % | **11 cast (~2,4/s)** |
+
+- Ở 304 boss **vẫn đánh tới** nhưng chỉ chip 0,111/hit, nhịp không đều (gap 245–2.535 ms, median 1.180 ms) ⇒ không có chu kỳ để né theo nhịp.
+- Vào 240: đòn nặng land trong **0,5 s**, orbit đang chạy (`orbitActive=true`) mà **không né được** ⇒ đòn của boss là targeted, không phải theo vị trí. Đồng thời cast rate tụt còn **~2,4/s** (so ~25/s ở vành) vì vừa chạy vừa cast.
+- Kết luận: melee/orbit **vừa ít cast hơn, vừa ăn 63–81 % HP mỗi đòn** ⇒ không có cấu hình nào tốt hơn vành 305. Đã tự trả về `standoff enabled` (goal 305) + `hpPct 35` sau mỗi lần thử.
+- Dữ kiện phụ: damage **của mình** lên boss phẳng theo khoảng cách (skill 3003 = 1.062.000 ở cả 305 và 145) ⇒ lại gần không tăng DPS, chỉ tăng damage nhận vào.
