@@ -813,8 +813,8 @@ export function initialize(){
   function restartScanTimer(){const ms=effectiveScanMs();if(ST.timer!==null){(__getKVPV20()?.timers?.clearInterval??W.clearInterval)(ST.timer);}ST.scheduledScanMs=ms;const schedule=__getKVPV20()?.timers?.setInterval??W.setInterval;ST.timer=typeof schedule==='function'?schedule(tick,ms):null;return ms;}
   const STAGE_KIND='THIEN'+'_QUAN',TOWER_KIND='LINH'+'_LUNG',RUNE_KIND='PHU'+'_VAN';
   // Measured matched damage on acc 946: 8005 = 34.5B/hit, then 8003 = 18.7B,
-  // 8002 = 13.3B, 8001 = 8.8B, 8004 = 5.9B. The tower package therefore casts
-  // only 8005 and no Tuyet Hoc or jump on the two tower maps.
+  // 8002 = 13.3B, 8001 = 8.8B, 8004 = 5.9B. The tower package casts only 8005
+  // as its basic, together with Tuyet Hoc; no jump and no other basics.
   const TOWER_SINGLE_BASIC=8005;
   const TOWER_SINGLE_SCOPES=Object.freeze(['LINH'+'_LUNG','PHU'+'_VAN']);
   const towerSingleBasicScope=__captureESMFunction((()=>TOWER_SINGLE_SCOPES.includes(__getKVPV4()?.status?.()?.kind)),"towerSingleBasicScope");
@@ -1156,7 +1156,7 @@ __esmLocal93=learnedBasics;
   function ensureTianQuanRotation(){
     const towerScope=towerSingleBasicScope();
     const ids=towerScope?[TOWER_SINGLE_BASIC]:SKILL_CATALOG_DEFAULT_BASIC_ORDER.slice(),p=tqFive.report();
-    const wantTh=!towerScope;
+    const wantTh=true;
     // A configured Tuyet Hoc burst owns its selection policy. Do not replace
     // its chosen basic roster or re-enable mixed basic-first rotation per tick.
     if(burst.enabled&&p.enabled&&p.tuyetHocEnabled&&p.waitClientMs===0){
@@ -1501,7 +1501,7 @@ __esmLocal175=tqActiveExtraIds;
   // asked at the shared ask gap (10 ms by default). Neither waits for animation or its cooldown row.
   // The selector receives a copy, so the real cooldown timestamp stays put.
   // Variety 2 and 3 open a native panel.
-  function tqTowerSkillScope(){return !towerSingleBasicScope()&&tqFive?.active()&&ST.running&&!transforming()&&!basicSolo4100Active()&&!pilot4100THOnly();}
+  function tqTowerSkillScope(){return tqFive?.active()&&ST.running&&!transforming()&&!basicSolo4100Active()&&!pilot4100THOnly();}
   // One sweep used to call getSkillVariety ~108 times for a 21-row kit: every
   // filter pass (basic capture, active capture, gap filter, ready rows) asked the
   // client again for the same id. At the 16 ms scheduler floor that is ~6,700
@@ -2121,9 +2121,9 @@ __esmLocal175=tqActiveExtraIds;
     if(now-Number(W.KVPV_PLAYER_ASK_AT??-Infinity)<askGap())return -1;
     const variety=tqSkillVariety;
     const varietyAllowed=id=>variety(id)!==2&&variety(id)!==3;
-    // Tower package: one proven strongest basic only. No Tuyet Hoc, no jump.
+    // Tower package: 8005 is the only basic; Tuyet Hoc still runs, no jump.
     const singleBasicTower=towerSingleBasicScope();
-    const tuyet=id=>catalogActiveId(id)&&varietyAllowed(id)&&!singleBasicTower;
+    const tuyet=id=>catalogActiveId(id)&&varietyAllowed(id);
     const thuongId=id=>catalogBasicId(id)&&varietyAllowed(id)&&(!singleBasicTower||Number(id)===TOWER_SINGLE_BASIC);
     const active=Array.isArray(selector._rtt)?selector._rtt:[];
     const common=Array.isArray(selector._wet)?selector._wet:[];

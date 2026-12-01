@@ -853,13 +853,13 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
 - Không đổi `confirmedTailSkill` (`[8001,8005]`): cắt đuôi animation chỉ áp cho 2 chiêu đó theo thiết kế.
 - Build `accaf2e4d91c`. Dòng trên nói acc chỉ có 8001–8005 là **sai**: probe `_Ba._rJ._O$.ins.skills` thấy acc đã học `8001–8006` + `8012`. Lý do rotation vẫn 5 chiêu: `8006` bị `farRingJump=false`/`jumpInBasic=false` chặn trên 2 tháp, `8012` là basic của Linh Thú do lane companion cast. `8007–8011`, `8013` chưa học.
 
-### 48. Gói skill 2 tháp: chỉ 1 basic mạnh nhất (8005)
+### 48. Gói skill 2 tháp: chỉ 1 basic mạnh nhất (8005) + Tuyệt Học
 
-- User: "bật lên, lưu ý skill nào mạnh nhất thì mới nhảy và đánh" → chọn `8005` làm skill mạnh nhất, rồi đổi ý: "chỉnh lại gói skill chỉ cast mỗi 1 skill thường mạnh nhất". Bỏ hẳn ý định bật jump 8006.
+- User: "bật lên, lưu ý skill nào mạnh nhất thì mới nhảy và đánh" → chọn `8005` làm skill mạnh nhất, rồi đổi ý: "chỉnh lại gói skill chỉ cast mỗi 1 skill thường mạnh nhất", cuối cùng "bật tuyệt học chứ, kèm theo 8005". Bỏ hẳn ý định bật jump 8006; chốt lại = `8005` + Tuyệt Học.
 - Metric live (`KVPV_TH300.dps()`) trên acc 946: `8005` = 34,5B damage/hit trung bình, cao nhất (8003 18,7B, 8002 13,3B, 8001 8,8B, 8004 5,9B). Config client `damageOf` không có 1,3 cho basic; chiêu 130% user nhớ là `4001 Mãng Chàng` (Linh Thú, 130%/5s, do lane `thanThu` cast) — không phải basic player.
 - Sửa `08-range-evidence.mjs` (chỉ scope `LINH_LUNG`/`PHU_VAN`, không đụng Thiên Quan):
-  - `ensureTianQuanRotation()`: ids = `[8005]`, `tqFive.setTuyetHoc(false)`; early-return so sánh thêm `tuyetHocEnabled===wantTh` và `ids.length===p.ids.length` để không reconfigure mỗi tick.
-  - `mapSkillSweep()`: `tuyet` loại bỏ và `thuongId` chỉ nhận `8005` khi `towerSingleBasicScope()`.
-  - `tqTowerSkillScope()` thêm `!towerSingleBasicScope()`, chặn luôn đường live-token cho phép Tuyệt Học/basic khác lọt qua `allowed()` và `combat()` hook.
-- Build **`6f68ed9ec109`** (extension `095bb6fda51b`), F5 tab xác nhận build, `KVPV_INIT_ERRORS=0`; inject lại guard Lãnh Địa.
-- Thiên Quan / map thường giữ nguyên 5 basic + Tuyệt Học. Chưa quan sát được scope tháp ngay sau rebuild (tab đang `THIEN_QUAN`), nên kiểm chứng bằng source + build, chưa bằng cast log trong tháp.
+  - `ensureTianQuanRotation()`: ids = `[8005]`, `tqFive.setTuyetHoc(true)`; early-return so sánh thêm `tuyetHocEnabled===wantTh` và `ids.length===p.ids.length` để không reconfigure mỗi tick.
+  - `mapSkillSweep()`: `thuongId` chỉ nhận `8005` khi `towerSingleBasicScope()`; `tuyet` giữ nguyên 1001–1008.
+  - `tqTowerSkillScope()` giữ nguyên (không chặn live-token), để Tuyệt Học đi qua `allowed()` và `combat()` hook như cũ.
+- Build cuối **`b07bb2f8873b`** (extension `2359f7c34f17`) — bản trung gian `6f68ed9ec109` chỉ có 8005, đã bị thay thế. F5 tab, `KVPV_INIT_ERRORS=0`, inject lại guard Lãnh Địa.
+- **Verify live trong `LINH_LUNG` (map 2021)**: `playerSkillIds=[8005,1008..1001]`, `basicRotation=[8005]`, `tianQuanFiveBasics={ids:[8005],tuyetHocEnabled:true,tuyetHocActive:true}`, dist 304. `dps()` 30s: `8005` 228 cast / 20 hit, `1001–1008` có cast; các id `3832/3914/4001` là companion lane, không phải basic player. Thiên Quan / map thường giữ nguyên 5 basic + Tuyệt Học.
