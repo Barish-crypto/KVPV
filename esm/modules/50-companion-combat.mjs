@@ -157,7 +157,7 @@ export function initialize(){
     thPolicy:Object.freeze({base:Object.freeze({minGapMs:10,basicStreak:1}),towers:Object.freeze({minGapMs:10,basicStreak:1})}),
     cloakIllusion:Object.freeze({enabled:true}),
     nativeCooldown:Object.freeze({scale:1}),
-    animation:Object.freeze({factor:1,governor:false}),
+    animation:Object.freeze({factor:10,governor:false}),
     damageFirst:Object.freeze({enabled:true,fairEvery:8}),
     // Auto Ma Thần + Biến Thân are packaged here for drift/apply/status. The
     // two owning modules stay authoritative: no direct Transforming() call.

@@ -863,3 +863,12 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
   - `tqTowerSkillScope()` giữ nguyên (không chặn live-token), để Tuyệt Học đi qua `allowed()` và `combat()` hook như cũ.
 - Build cuối **`b07bb2f8873b`** (extension `2359f7c34f17`) — bản trung gian `6f68ed9ec109` chỉ có 8005, đã bị thay thế. F5 tab, `KVPV_INIT_ERRORS=0`, inject lại guard Lãnh Địa.
 - **Verify live trong `LINH_LUNG` (map 2021)**: `playerSkillIds=[8005,1008..1001]`, `basicRotation=[8005]`, `tianQuanFiveBasics={ids:[8005],tuyetHocEnabled:true,tuyetHocActive:true}`, dist 304. `dps()` 30s: `8005` 228 cast / 20 hit, `1001–1008` có cast; các id `3832/3914/4001` là companion lane, không phải basic player. Thiên Quan / map thường giữ nguyên 5 basic + Tuyệt Học.
+
+### 49. Giảm cast rate + animation factor 10
+
+- User: "nếu 228 cast mà có 20 hit thì nên giảm cast lại", rồi "cho factor animation lên x10 đi".
+- Phát hiện `askGap()` dùng `Math.min(KVPV_ASK_GAP_MS, KVPV_FAR_ASK_GAP_MS)` ⇒ `setFarAskGap(120)` **vô tác dụng** vì global vẫn 10. Đổi thành `far` authoritative trong `08-range-evidence.mjs`.
+- A/B live trong `THIEN_QUAN` (12s/pha, cùng boss): gap `10` → 561 cast, ~31,1B/s; `40` → 191 cast, ~24,4B/s; `80` → 101 cast, ~30,5B/s; `120` → 65 cast, ~38,1B/s. Chọn **80ms** làm cân bằng: cast giảm ~80%, matched damage không giảm. Đổi `00-skill-pacing.mjs`: `KVPV_FAR_ASK_GAP_MS=10 → 80`; `KVPV_ASK_GAP_MS` ngoài far-ring vẫn 10.
+- `50-companion-combat.mjs`: preset `SKILL_PACKAGE.animation.factor 1 → 10` (governor vẫn false). Live `KVPV_COMBAT_VISUAL.status()`: `factor=10`, `requestedFactor=10`, `unlimited=false`, `enabled=true`; `KVPV_SKILL_PACKAGE.status().animation={factor:10,governor:false}`.
+- Lưu ý: `reason='visual_owner_KVPV_MOVE_VISUAL99'` nên hook pose của **nhân vật** vẫn thuộc move-visual; factor 10 áp cho pose pet/fuwa/ride (2 companion hook). Không đổi cooldown/damage/RPC.
+- Build cuối **`408151b10503`** (extension `3c99d81627f0`), reload, `KVPV_INIT_ERRORS=0`, guard inject lại. Live `LINH_LUNG`: `ask=80`, `effectiveScanMs=80`, `visual.factor=10`. Bản trung gian: `189bf9159f8b` (askGap authoritative), `8f7072924deb` (factor 10).

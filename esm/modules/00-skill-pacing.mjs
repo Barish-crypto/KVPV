@@ -50,10 +50,10 @@ export function initialize(){
 /* Bounded pacing based on completed direct-hit observations, not send counts. */
 
 window.KVPV_ASK_GAP_MS=10;
-// Experimental 10ms ask floor on every map. Native cooldown/animation/server
-// still decide the real cast rate; 8ms was the old conservative value, so this
-// is a bounded experiment, not the historical 1ms disconnect-floor test.
-window.KVPV_FAR_ASK_GAP_MS=10;
+// Far-ring ask floor raised from 10ms to 80ms: live A/B cut casts from ~47/s
+// to ~8/s while matched damage stayed ~30B/s. Native cooldown/animation/server
+// still decide the real hit rate; the shared 10ms gap remains on other maps.
+window.KVPV_FAR_ASK_GAP_MS=80;
 const FAR_RING_SCOPES=Object.freeze(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
 // All three far-ring scopes stand still and keep casting; the 310 back-off
 // still applies if a controller drags the actor inside the ring.

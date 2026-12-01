@@ -796,13 +796,12 @@ export function initialize(){
   function farRingMax(){return Number(W.KVPV_FAR_STANDOFF?.max??(farStandoffOff()?FAR_MELEE_MAX:FAR_RING_MAX));}
   const FAR_RING_SCOPES=Object.freeze(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
   const askGap=()=>{const n=Number(W.KVPV_ASK_GAP_MS??50);
-    // Far-ring-only ask floor. The shared value still applies on every other
-    // map and in KVPV_SKILL_PACING.status(), so existing profiles/dashboards
-    // keep their meaning. 8ms was the old conservative floor; the current
-    // experimental profile intentionally allows 10ms on an explicit override.
+    // Far-ring ask gap is authoritative so it can also be raised above the
+    // shared value; the shared value still applies on every other map and in
+    // KVPV_SKILL_PACING.status(), so existing profiles/dashboards keep meaning.
     const far=Number(W.KVPV_FAR_ASK_GAP_MS??30);
     if(FAR_RING_SCOPES.includes(String(__getKVPV4()?.status?.()?.kind??''))&&
-       Number.isFinite(far)&&far>=1&&far<=5000)return Math.min(n,far);
+       Number.isFinite(far)&&far>=1&&far<=5000)return far;
     return Number.isFinite(n)&&n>=1&&n<=5000?n:50;};
   // Scanning faster than the shared ask gate only burns wakeups: the sweep
   // cannot ask again before askGap() anyway. Keep the configured scanMs as a
