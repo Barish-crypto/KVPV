@@ -116,6 +116,14 @@
 - **Alternative bị loại:** xoá module khỏi profile/schema — mất tính năng đang có; chỉ thêm `stop` mà thiếu `start` — desktop control restart sẽ không chạy lại được; tạo wrapper riêng — vi phạm minimal policy.
 - **Trạng thái:** CONFIRMED source build `a03a506de639`; harness 45/45. Live verify UNKNOWN. Không đụng `allowKNB:false` hay logic nhiệm vụ.
 
+## D-55 — Ngự thú casting ở 1ms
+
+- **Quyết định:** Trong `follow()`, gate `_jh.isPlaying` được bỏ cho cả `key==='ride'`. Thêm `rideNoCooldown` (mặc định bật trong package) để `cooldownWaitMs()` trả 0 cho `MOUNT_SKILL_IDS`; vẫn giữ native cooldown (đặc biệt illusion 30s), pose `factor=1`, server cooldown/target/range.
+- **Lý do:** user "ngự thú cũng phải 1ms". Đo trước ride chỉ ~1/s do pose native + client gate `0.05×cd`≈65ms; cap 120/s vô dụng nếu các gate này còn.
+- **Alternative bị loại:** hạ `companionCooldown.scale` chung — ảnh hưởng pet/FAST ngoài yêu cầu; tắt `KVPV_COMBAT_VISUAL` — rủi ro route cast ở `08/71/76/81`; bỏ native cooldown illusion — không được đụng native/server gate.
+- **Trạng thái:** CONFIRMED build `981d2d73f5fb`; live `rideNoCooldown=true`, `rideAnimationBypass=true`, `healthy=true`, stack sạch. Ride +460 (~23/s) acc `941`, +1239 (~62/s) acc `946` trong 20s; soak 30s acc `941` +1616, acc `946` alive dù CDP timeout transient. Chưa soak dài.
+- **Rủi ro:** tải gửi rất cao trên acc chính; nếu disconnect, revert về `15ad5f807fee` hoặc tắt riêng `rideNoCooldown` bằng console `KVPV_COMPANION_COMBAT.configure({rideNoCooldown:false})`.
+
 ## D-54 — Thần Thú casting ở 1ms dù pose native
 
 - **Quyết định:** Trong `follow()` của `50-companion-combat.mjs`, gate `combat._jh.isPlaying===true` chỉ áp khi `key!=='than_thu'`; Thần Thú được cast skill native-ready tiếp theo ngay cả khi pose trước còn chạy. Giữ `factor=1`, `unlimited=false`, client cooldown `0.05×cd`, server cooldown/target/range.

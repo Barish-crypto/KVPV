@@ -392,3 +392,14 @@
 | Patch | DONE — bỏ gate animation riêng `than_thu`, pose vẫn `factor=1`; build `15ad5f807fee` | `CURRENT_STATE.md` mục 36 |
 | Validate | DONE — build + Android, hash khớp; +19/+15 lượt/10s, soak 30s +61/+48, stack guard sạch, actorAlive | CDP + D-54 |
 | Còn lại | Theo dõi visual chồng pose và `no_ready_native_skill`; rollback nếu stack/disconnect | — |
+
+---
+
+## 36. Ngự thú cũng 1ms (2026-12-01 13:50 GMT+7)
+
+| Việc | Trạng thái | Evidence |
+|---|---|---|
+| Chẩn đoán | DONE — ride ~1/s, bị `native_companion_cooldown` + `companion_cooldown_half` (0.05×1300≈65ms) | CDP |
+| Patch | DONE — bỏ gate animation cho `ride`, thêm `rideNoCooldown` cho `MOUNT_SKILL_IDS`; build `981d2d73f5fb` | `CURRENT_STATE.md` mục 37 |
+| Validate | DONE — build + Android, hash khớp; ride +460/+1239 lượt/20s, stack sạch, actorAlive; acc `946` CDP timeout transient lúc soak nhưng alive | CDP + D-55 |
+| Còn lại | Theo dõi tải gửi cao (~62/s) trong chu kỳ dài; rollback nếu disconnect | — |

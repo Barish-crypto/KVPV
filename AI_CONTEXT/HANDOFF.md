@@ -714,3 +714,13 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
 - `npm run build` → `15ad5f807fee`; Android rebuild; live config `ask=1/far=1`, visual `[1,false]`, `bypass=true`, `healthy=true`, floor guard inject lại.
 - Đo 10s: thần thú +19 (acc `941`) và +15 (acc `946`) so với +10/0 trước; soak 30s +61/+48 (~2/s), `stackBlocked=false`, actorAlive=true, không disconnect. `no_ready_native_skill` vẫn xuất hiện — đó là cooldown native 30-60s, không phải lỗi client.
 - Rollback: revert commit này về `b01d4ca3288a` nếu thấy pose chồng khó nhìn hoặc stack error.
+
+---
+
+## 42. Ngự thú cast 1ms — build `981d2d73f5fb`
+
+- User: "ngự thú cũng phải 1ms cho tao". Đo trước: ride ~1/s, lý do `native_companion_cooldown` (pose native) + `companion_cooldown_half` (client gate `0.05×cd`≈65ms) + `no_ready_native_skill`.
+- `50-companion-combat.mjs`: gate `_jh.isPlaying` bỏ cho cả `key==='ride'`; thêm state `rideNoCooldown`, config validation, `cooldownWaitMs()` trả 0 cho `MOUNT_SKILL_IDS`, package field `rideNoCooldown:true`, drift/apply/status (`rideNoCooldown`, `rideAnimationBypass`). Không đụng native/server cooldown, target, range, pose factor `1`.
+- `npm run build` → `981d2d73f5fb`; Android rebuild; live `rideNoCooldown=true`, `rideAnimationBypass=true`, `healthy=true`, guard inject lại.
+- Đo 20s: ride acc `941` +460 (~23/s), acc `946` +1239 (~62/s). Soak 30s: acc `941` +1616, stack sạch, actorAlive; acc `946` bị CDP timeout transient nhưng probe ngay sau vẫn `actor=946`, build đúng, `ride=9158`, `stack=false`, `healthy=true`. Không khẳng định không disconnect trong chu kỳ dài.
+- Rollback: revert commit này về `15ad5f807fee` nếu tải gửi gây rớt kết nối.

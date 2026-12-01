@@ -460,3 +460,15 @@ Chỉ khi người dùng phê duyệt cụ thể từng ID. Khi đó:
 | Status | `thanThuAnimationBypass=true`, `nativeStackGuard=false`, `KVPV_SKILL_PACKAGE.healthy=true` cả 2 | CONFIRMED live |
 | Đo | 10s: thần thú +19 / +15 lượt (trước +10 / 0); soak 30s +61 / +48 (~2/s), không stack error, actorAlive=true | CONFIRMED CDP |
 | Commit | `22fef6b`; rebuild FULL/ESM/MANIFEST/Edge/Android; không push | CONFIRMED |
+
+---
+
+## 37. Ngự thú cast 1ms — build `981d2d73f5fb`
+
+| Item | Giá trị hiện tại | Class |
+|---|---|---|
+| Gate | `follow()` bỏ `_jh.isPlaying` cho cả `key==='ride'`; `rideNoCooldown` bỏ client gate `0.05×cd` cho `MOUNT_SKILL_IDS` | CONFIRMED source |
+| Giữ lại | Pose native `factor=1`, native cooldown 30s của illusion, server cooldown/target/range, clone/main cùng budget 120/1/16 | CONFIRMED live |
+| Status | `rideNoCooldown=true`, `rideAnimationBypass=true`, `thanThuAnimationBypass=true`, `healthy=true`, `nativeStackGuard=false` | CONFIRMED live |
+| Đo | 20s: ride +460 (~23/s) acc `941`, +1239 (~62/s) acc `946`; soak 30s acc `941` +1616, acc `946` alive nhưng CDP timeout transient do main-thread bận | CONFIRMED CDP |
+| Commit | (xem `git log` trong turn này); rebuild FULL/ESM/MANIFEST/Edge/Android; không push | PENDING |

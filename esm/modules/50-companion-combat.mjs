@@ -129,6 +129,7 @@ export function initialize(){
   // Experiment: drop only the Thần Thú client cooldown gate. Animation gate,
   // the 4/s Thần Thú lane and the global budget still limit actual sends.
   const thanThuNoCooldown={enabled:false};
+  const rideNoCooldown={enabled:false};
   // A native Maximum-call-stack error used to stop companion casts forever.
   // Pause briefly, then re-arm at a reduced burst so one long-tab wake cannot
   // permanently disarm the skill block. No cooldown/server gate is relaxed.
@@ -149,6 +150,7 @@ export function initialize(){
     focus:Object.freeze({petBasic:8012,petBasicCooldownMs:0,phucOaBasicCooldownMs:0,phucOaSkill5614:false}),
     cooldown:Object.freeze({enabled:true,scale:0.05,thanThuScale:0.05}),
     thanThuNoCooldown:false,
+    rideNoCooldown:true,
     farSupport:true,
     tuyetHoc:Object.freeze({priority:true,paceMs:1,visualSpeed:1,basicVisualSpeed:1,truTienBasicOnly:true}),
     jump:Object.freeze({towers:false,instantRetreatMs:1200}),
@@ -438,6 +440,7 @@ export function initialize(){
   }
   function cooldownWaitMs(id){
     if(thanThuNoCooldown.enabled&&THAN_THU_SKILL_IDS.has(Number(id)))return 0;
+    if(rideNoCooldown.enabled&&MOUNT_SKILL_IDS.has(Number(id)))return 0;
     if(companionCooldown.enabled!==true)return 0;
     const cd=skillCooldownMs(id);
     if(cd<=0)return 0;
@@ -654,10 +657,10 @@ __esmLocal17=dispatchRoad;
 
     if(typeof combat?.combat!=='function'||typeof combat?.setTarget!=='function'||typeof selector?.selectSkill!=='function'){S.reason='waiting_native_components';return;}
 
-    // Thần Thú may start its next native-ready skill at the 1ms floor even
-    // while the previous pose is still playing; other companions keep the
-    // animation gate. Server cooldown/target/range stay authoritative.
-    if((key!=='than_thu'&&combat._jh?.isPlaying===true)||(!S.continuous&&(typeof combat.isCooldown!=='function'||combat.isCooldown()!==false))){S.reason='native_companion_cooldown';return;}
+    // Thần Thú and Ngự Thú may start their next native-ready skill at the 1ms
+    // floor even while the previous pose is still playing; other companions
+    // keep the animation gate. Server cooldown/target/range stay authoritative.
+    if((key!=='than_thu'&&key!=='ride'&&combat._jh?.isPlaying===true)||(!S.continuous&&(typeof combat.isCooldown!=='function'||combat.isCooldown()!==false))){S.reason='native_companion_cooldown';return;}
 
     if(W.KVPV?.core?.scene?.combat?.claim?.('50-companion-combat',10,'companion')!==true){S.reason='combat_dispatch_wait';return;}
 
@@ -893,6 +896,10 @@ __esmLocal20=sync;
       if(typeof config.thanThuNoCooldown!=='boolean')throw Error('Combat companion thanThuNoCooldown must be boolean');
       thanThuNoCooldown.enabled=config.thanThuNoCooldown;
       companionCooldown.lastAt=Object.create(null);}
+    if(config.rideNoCooldown!==undefined){
+      if(typeof config.rideNoCooldown!=='boolean')throw Error('Combat companion rideNoCooldown must be boolean');
+      rideNoCooldown.enabled=config.rideNoCooldown;
+      companionCooldown.lastAt=Object.create(null);}
     if(config.stackRecovery!==undefined){const r=config.stackRecovery;
       if(typeof r==='boolean')stackRecovery.enabled=r;
       else if(r&&typeof r==='object'&&!Array.isArray(r)){
@@ -978,7 +985,7 @@ __esmLocal20=sync;
 
     attempts:S.attempts,nativeCastSignals:S.nativeCastSignals,lastSkill:S.lastSkill,lastSkillByCompanion:{...S.lastSkillByCompanion},lastTarget:S.lastTarget,
 
-    nativeRangeGate:true,rangePolicy:'same_verified_master_target',nativeAnimationGate:true,thanThuAnimationBypass:true,clientSkillWaitMs:null,
+    nativeRangeGate:true,rangePolicy:'same_verified_master_target',nativeAnimationGate:true,thanThuAnimationBypass:true,rideAnimationBypass:true,rideNoCooldown:rideNoCooldown.enabled,clientSkillWaitMs:null,
 
     contexts:['pet','fuwa','ride','mansion'].map(__captureESMFunction((__esmLocal22=(key=>{const ctx=prop(S.role,key+'Context'),sel=component(ctx,'_Eet'),cc=component(ctx,'_Het');return {kind:key,present:live(ctx),target:identity(cc?.target),onlyCommon:sel?.onlyCommon===true,position:actorPosition(ctx),mover:typeof component(ctx,'_zet')?.moveTo==='function',skills:[...(sel?._rtt??[]),...(sel?._wet??[])].slice(0,12).map(__captureESMFunction((__esmLocal23=(r=>r.slice(0,3))),""))};})),"")),otherCompanions:'independent_native_basics_and_skills'};}
 __esmLocal21=status;
@@ -1064,6 +1071,7 @@ __esmLocal24=stop;
         cc.phucOaFocus?.skillId!==(Number(P.focus.phucOaSkill5614)||0),
       cooldown:cc.companionCooldown?.enabled!==P.cooldown.enabled||cc.companionCooldown?.scale!==P.cooldown.scale||cc.companionCooldown?.thanThuScale!==P.cooldown.thanThuScale,
       thanThuNoCooldown:cc.thanThuNoCooldown!==P.thanThuNoCooldown,
+      rideNoCooldown:cc.rideNoCooldown!==P.rideNoCooldown,
       farSupport:cc.farSupport!==P.farSupport,
       jump:(()=>{const j=W.KVPV_COMBO_POLICY?.towerJumpStatus?.();return j?j.enabled!==P.jump.towers||j.retreatMs!==P.jump.instantRetreatMs:false;})(),
       thPolicy:(()=>{const s=window.KVPV_TH_POLICY?.status?.();return s?s.tower?.minGapMs!==P.thPolicy.towers.minGapMs||s.tower?.basicStreak!==P.thPolicy.towers.basicStreak||s.baseMinGapMs!==P.thPolicy.base.minGapMs||s.baseBasicStreak!==P.thPolicy.base.basicStreak:false;})(),
@@ -1128,7 +1136,8 @@ __esmLocal24=stop;
       phucOaBasicFocus:{enabled:true,cooldownMs:P.focus.phucOaBasicCooldownMs},
       petBasicFocus:{skillId:P.focus.petBasic,cooldownMs:P.focus.petBasicCooldownMs},
       companionCooldown:{enabled:P.cooldown.enabled,scale:P.cooldown.scale,thanThuScale:P.cooldown.thanThuScale},
-      thanThuNoCooldown:P.thanThuNoCooldown
+      thanThuNoCooldown:P.thanThuNoCooldown,
+      rideNoCooldown:P.rideNoCooldown
     });
     skillPackageAppliedAt=Date.now();
     return true;
