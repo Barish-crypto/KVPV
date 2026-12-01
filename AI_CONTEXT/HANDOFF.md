@@ -769,3 +769,11 @@ User đã yêu cầu chuyển sang chế độ thu thập trace. Edge hiện ch�
 - Sau khi mở lại Edge: extension nạp FULL cho tab mới, cần `attach(tabId)` nếu tab chưa tự gắn, và **inject lại** `KVPV_CHAN_NHAY_TANG_LANH_DIA.js` (script console không sống qua lần mở trình duyệt).
 - Ghi chú phụ: trong cửa sổ 75 s lúc tab hiện, 22 % số lần quét trả `combat_dispatch_wait` — đó là cửa sổ settle 250 ms của `createCombatDispatcher` sau khi đổi owner, không phải module khác giữ lane (đã kiểm tra `09-combat-engine`/`84`/`71`/`86` đều `outside_*`). Không phải nguyên nhân đơ.
 - Không đổi source/build trong lần này.
+
+### 46b. Linh Lung — không mở melee band (chốt bằng số live)
+
+- User: "không được đâu, HP tụt nhanh lắm, chỉ dính 1 đòn là sắp đi rồi" khi được đề nghị `KVPV_FAR_STANDOFF.configure({enabled:false})` (band 220–260) để vào tầm boss.
+- Đo cùng lúc ở map 922 (`far.kind=LINH_LUNG, inside=true`): HP **93.147.965.602 / 93.147.965.602 (đầy)**, `KVPV_TH300` chạy `ring_recovery_to_goal`, `currentDistance 351` → `goal 305`. Tức ở ring 305–310 boss không với tới; vào 240 là ăn đòn.
+- `KVPV_BOSS_DODGE` (default ON, `activeScope=LINH_LUNG`, `hooked=true`) có **0 cast / 0 impact / 0 dodge** — chưa từng thấy boss cast trong LL, nên khả năng cao boss chỉ có đòn melee ⇒ dodge trong LL hiện không có gì để né.
+- Chốt: **giữ `KVPV_FAR_STANDOFF.enabled=true` (305/310)** cho LL và Phù Văn; không bật lại `centreTap`, không orbit. Damage lấy từ uptime cast, không từ việc đứng gần.
+- Lưới an toàn nếu cần (runtime, không build): `KVPV_SELF_INVINCIBILITY.configure({hpPct:60})` — hiện `hpPct:35` là quá muộn khi 1 đòn gần chết.
