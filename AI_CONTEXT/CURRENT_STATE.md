@@ -483,4 +483,4 @@ Chỉ khi người dùng phê duyệt cụ thể từng ID. Khi đó:
 | Companion | `minGapMs=10` cho global/pet/fuwa/ride/thần thú; cap vẫn 120/s, 16 cast/poll | CONFIRMED live |
 | Giữ lại | `rideNoCooldown`, `rideAnimationBypass`, `thanThuAnimationBypass`, pose `factor=1`, server cooldown/target/range | CONFIRMED live |
 | Live | `healthy=true`, `nativeStackGuard=false`, guard inject lại; acc `946` cùng boss HP giảm 282,22B/10s (~28,2B/s) | CONFIRMED CDP |
-| Commit | (xem `git log` trong turn này); rebuild FULL/ESM/MANIFEST/Edge/Android; không push | PENDING |
+| Commit | `b9ceed4`; rebuild FULL/ESM/MANIFEST/Edge/Android; không push | CONFIRMED |
