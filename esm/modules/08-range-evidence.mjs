@@ -2512,6 +2512,13 @@ __esmLocal214=atPosition;
   function castReady(){
     const r=role();
     if(!canFight()){ST.castBlock='cannot_fight';return false;}
+    // Opt-in ring orbit: the actor is never exactly on the goal and the orbit
+    // tick keeps `positioning` true on every inward dip. Native combat() only
+    // needs the client cast band, so let the sweep fire while the orbit drives.
+    if(W.KVPV_MOVE_ATTACK?.orbitActive?.()===true){
+      const od=radius(r.a,r.c?.target);
+      if(Number.isFinite(od)&&od>=296&&od<=CFG.max){ST.castBlock=null;return true;}
+    }
     if(ST.positioning){ST.castBlock='positioning';return false;}
     if(!atPosition(r)){
       const d=radius(r.a,r.c?.target),goal=targetDistance();
