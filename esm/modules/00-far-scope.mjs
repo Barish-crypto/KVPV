@@ -354,22 +354,36 @@ __esmLocal11=expeditionFinalBoss;
   // One goal for every far-ring controller: 310 on all three maps. Older
   // callers still pass a scope argument, but it no longer changes the answer;
   // the melee opt-in is the only override.
+  // Optional outer-ring override (250..320). Unset keeps the proven 305/310.
+  function ringGoalOverride(){
+    const n=Number(W.__KVPV_FAR_RING_GOAL);
+    return Number.isFinite(n)&&n>=250&&n<=320?n:null;
+  }
   function goalFor(kind){
     if(W.__KVPV_FAR_STANDOFF_OFF===true)return FAR_MELEE_GOAL;
+    const o=ringGoalOverride();if(o!==null)return o;
     const k=String(kind??W.KVPV_FAR_SCOPE?.status?.()?.kind??'');
     return (k==='LINH'+'_LUNG'||k==='PHU'+'_VAN')?FAR_STANDOFF_GOAL-5:FAR_STANDOFF_GOAL;
   }
   W.KVPV_FAR_STANDOFF=Object.freeze({
     get enabled(){return W.__KVPV_FAR_STANDOFF_OFF!==true;},
     get off(){return W.__KVPV_FAR_STANDOFF_OFF===true;},
-    get goal(){return W.__KVPV_FAR_STANDOFF_OFF===true?FAR_MELEE_GOAL:FAR_STANDOFF_GOAL;},
-    get min(){return W.__KVPV_FAR_STANDOFF_OFF===true?FAR_MELEE_MIN:FAR_STANDOFF_MIN;},
-    get max(){return W.__KVPV_FAR_STANDOFF_OFF===true?FAR_MELEE_MAX:FAR_STANDOFF_MAX;},
+    get goal(){const o=ringGoalOverride();return o!==null?o:(W.__KVPV_FAR_STANDOFF_OFF===true?FAR_MELEE_GOAL:FAR_STANDOFF_GOAL);},
+    get min(){const o=ringGoalOverride();return o!==null?Math.max(250,o-5):(W.__KVPV_FAR_STANDOFF_OFF===true?FAR_MELEE_MIN:FAR_STANDOFF_MIN);},
+    get max(){const o=ringGoalOverride();return o!==null?o:(W.__KVPV_FAR_STANDOFF_OFF===true?FAR_MELEE_MAX:FAR_STANDOFF_MAX);},
     goalFor,
     configure(config={}){
       if(config.enabled!==undefined){
         if(typeof config.enabled!=='boolean')throw Error('Far standoff enabled must be boolean');
         W.__KVPV_FAR_STANDOFF_OFF=config.enabled!==true;
+      }
+      if(config.goal!==undefined){
+        if(config.goal===null){W.__KVPV_FAR_RING_GOAL=null;}
+        else{
+          const g=Number(config.goal);
+          if(!Number.isFinite(g)||g<250||g>320)throw Error('Far ring goal must be 250..320');
+          W.__KVPV_FAR_RING_GOAL=g;
+        }
       }
       return this.status();
     },
