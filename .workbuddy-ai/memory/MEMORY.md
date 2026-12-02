@@ -9,7 +9,8 @@ User order 2026-12-03: mọi thay đổi code/build phải ghi vào **cả** dai
 - Source `esm/modules/*.mjs`; `npm run build`→FULL/ESM/MANIFEST + Edge core, `node build-android.cjs`→Android userscript/ZIP; `src/` snapshot; ext loads FULL.
 - Host rebuilds ~150ms: declare before use, `receive()` try/catch, `__safeInit`, errors in `KVPV_INIT_ERRORS`; never `delete window.KVPV_*`; `stop()` clears timers. Force `04-engine`→`05-event-manager`.
 - No 3.7MB paste; ext/F5. `maintenance.lock` holds build; no verify. Native: queued writes; reload ext for `edge-addon/*`.
-- CDP self-click: `edge-addon/input-click.js` đặt `window.__KVPV_SELF_CLICK={stamp,x,y,at}` trong game frame trước `Input.dispatchMouseEvent`; `01-parallel-actions.userInput` chỉ bỏ qua `pointerdown` trusted khớp marker (<1000ms, <4px), mọi input thật vẫn set `__KVPV_USER_UI_UNTIL` 5s. Sau reload ext, service worker có thể mất `tabs` map → gọi lại `attach(tabId)`.
+- CDP self-click: `edge-addon/input-click.js` đặt `window.__KVPV_SELF_CLICK={stamp,x,y,at}` trong game frame trước `Input.dispatchMouseEvent`; `01-parallel-actions.userInput` chỉ bỏ qua `pointerdown` trusted khớp marker (<1000ms, <4px), mọi input thật vẫn set `__KVPV_USER_UI_UNTIL` 5s.
+- Edge attach/restore phải lấy URL từ `chrome.debugger.getTargets()` (`tab.url` rỗng khi chỉ có `activeTab`); `pump()` fallback `entry.adapter.url`, không tự detach vì URL rỗng. `desiredTabs` lưu `storage.local` (session bị xoá khi worker idle); chỉ xoá tab khi `chrome.tabs.get` báo tab đóng.
 - Stale actor: 60s reload keyed `sessionId|actor|reason`; only `contextActors.ready` actionable. 72 ignores legacy keys `skillCooldowns|eventDays|outsideVisualSpeed`; rejection voids TQ 306/50ms.
 - Scheduler status APIs (`KVPV_DAILY`, `KVPV_V9`, `KVPV_EVENTS13`, `KVPV_EVENTS25`) print only with `status(true)`; default quiet during combat.
 
