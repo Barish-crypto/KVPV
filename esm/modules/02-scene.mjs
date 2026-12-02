@@ -4,11 +4,13 @@
  * Module không sở hữu lane thì không được chọn skill, gửi đòn hoặc đổi tốc độ di chuyển.
  * Stage ownership tách riêng: resume ải và thí luyện không được giành stage.auto của nhau.
  * API này không tự khởi tạo đổi cảnh và không tự tạo timer riêng. rqEtScene
- * đi thẳng tới client: không giữ map, không chặn đổi map, không tự thoát map.
+ * đi thẳng tới client: không giữ map, không chặn đổi map. Chỉ exit() mới xin
+ * thoát phó bản, và chỉ khi caller đã xác định ải đóng băng (xem 09-modes).
  */
 /* ===== READ THIS FIRST (contributor notes) =====
  * Owns: trọng tài lease cảnh, 3 lane combat (player/companion/movement) và
- *   stage ownership. Không bọc rqEtScene và không thoát map khi đơ cast.
+ *   stage ownership. Không bọc rqEtScene. exit() chỉ là một lần xin thoát
+ *   phó bản có kiểm tra native, dùng cho ải far-ring đóng băng.
  * Never: không RPC riêng, không timer riêng. Module không có lane thì không
  *   selectSkill, không combat, không đổi tốc độ di chuyển.
  * Watch: state.lease có ttl; combatDispatcher.lanes và stageOwnership.holders
@@ -256,7 +258,11 @@ export function initialize(){
   const stageOwnership=createStageOwnership({now,ttlMs:15000});
   W.KVPV_STAGE_OWNERSHIP=stageOwnership;
 
-  // Scene entry guard is gone. Native rqEtScene is not wrapped, nothing is held, and nothing exits the map from here.
+  // Scene entry guard is gone. Native rqEtScene is not wrapped and nothing is
+  // held. exit() is the only scene write here: one bounded request to leave the
+  // current dungeon instance, always through the native checkEnterScene(0)
+  // authority. It never enters a scene, never changes a map id and never runs
+  // on its own timer.
   function sceneEntryStatus(){
     return {installed:false,locked:false,reason:'',until:null,denied:0,lastReason:'',lastTarget:null,holds:[]};
   }
@@ -266,7 +272,28 @@ export function initialize(){
   function syncHold(){return sceneEntryStatus();}
   function registerSource(){return sceneEntryStatus();}
   function installSceneEntryGuard(){return sceneEntryStatus();}
-  function requestSceneExit(){return {ok:false,reason:'guard_removed'};}
+  function requestSceneExit(reason){
+    try{
+      const user=W._Ba?._rJ?._O$?.ins;
+      if(W.__KVPV_UNIVERSAL_HALTED===true)return {ok:false,reason:'halted'};
+      if(user?.isDead===true)return {ok:false,reason:'dead'};
+      if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return {ok:false,reason:'user_ui'};
+      if(W.KVPV_ENTRY_POLICY?.manual===true)return {ok:false,reason:'manual_entry_policy'};
+      if(W.KVPV_EVENT_PRIORITY?.hold?.()===true)return {ok:false,reason:'event_hold'};
+      const scene=W._Ba?._$a?._yo?.ins;
+      if(scene?.isInMission!==true)return {ok:false,reason:'not_in_mission'};
+      const controller=W._Ba?._sst?._Cht?.inst;
+      if(!controller||typeof controller.rqEtScene!=='function')return {ok:false,reason:'no_scene_controller'};
+      const map=Number(W._C?._Mn?._Cn?.currentID??scene?.intoSce?.[0]);
+      if(!(map>0))return {ok:false,reason:'no_map'};
+      // Native authority: 0 = leave the instance back to the common scene.
+      // When the client refuses, the caller must not force anything.
+      if(typeof controller.checkEnterScene==='function'&&controller.checkEnterScene(0,false)!==true)
+        return {ok:false,reason:'native_denied'};
+      controller.rqEtScene(0,1);
+      return {ok:true,reason:String(reason||'requested'),map};
+    }catch(error){return {ok:false,reason:'error:'+String(error?.message??error)};}
+  }
   W.KVPV_SCENE_ENTRY_GUARD=Object.freeze({status:sceneEntryStatus,decision:entryDecision,
     lock:lockScene,unlock:unlockScene,sync:syncHold,registerSource,
     exit:requestSceneExit,install:installSceneEntryGuard,sources:[]});

@@ -133,6 +133,12 @@ export function initialize(){
     return Number.isFinite(n)&&n>=FAR_NO_CAST_WATCHDOG_MS?n:FAR_FROZEN_EXIT_MS;};
   let lastFarCastCount=0,lastFarCastAt=-Infinity,lastFarWatchdogAt=-Infinity,farWatchdogRecoveries=0,lastFarWatchdogReason='';
   let farEntryRecoveries=0,farExitSentKey='',farExitSentAt=-Infinity,farExitCount=0,lastFarExitReason='';
+  // A Thiên Quan instance can sit at the last wave with an empty scene. The
+  // native client still reports isInMission, so challenge() is refused by its
+  // own checkEnterScene gate and every tự vượt press dies client-side. Leave
+  // that instance once, then let the normal entry path re-enter it.
+  const FAR_STAGE_EXIT_COOLDOWN_MS=60000;
+  let lastFarStageExitAt=-Infinity;
   // The main actor can cast through TH300, transform mode or another sender.
   // TH300.castAttempts is counted on the owned actor's combat component only;
   // companion/pet/thần thú/ngự thú casts use their own components and cannot
@@ -630,6 +636,39 @@ __esmLocal10=watchMap;
     }catch(error){S.lastError=String(error?.message||error);if(Array.isArray(actions))actions.push('skill_profile_error');return false;}
   }
 
+  // Thiên Quan only: the instance is still flagged isInMission, the wave
+  // counter already reached the last wave, the scene holds no monster at all
+  // and nothing has cast for the frozen window. In that state native
+  // challenge(2011) is refused by the client itself, so tự vượt can never
+  // advance and there is no boss to walk to. Leave the instance once per
+  // map/level/wave; the normal entry path re-enters it right after.
+  function frozenStageExit(scope,now){
+    if(scope?.inside!==true||String(scope?.kind??'')!=='THIEN'+'_QUAN')return false;
+    if(!valid()||W._Ba?._rJ?._O$?.ins?.isDead===true||now<Number(W.__KVPV_USER_UI_UNTIL||0))return false;
+    if(W.document?.hidden===true||W.KVPV_ENTRY_POLICY?.manual===true||W.KVPV_EVENT_PRIORITY?.hold?.()===true)return false;
+    const model=W._Ba?._Co?._Mo?.ins,stage=W._Ba?._$a?._yo?.ins;
+    if(model?.auto===true||stage?.isInMission!==true)return false;
+    const needed=Number(W._ft?._h$?.ins?.getCfgByLv?.(model?.curLv)?.[2]);
+    const ware=Number(model?.curWare);
+    if(!(needed>0)||!Number.isFinite(ware)||ware<needed)return false;
+    const monsters=stage?.monsters;
+    const alive=monsters?(Array.isArray(monsters)?monsters.length:Object.keys(monsters).length):0;
+    if(alive>0)return false;
+    if(now-lastFarCastAt<farFrozenExitMs())return false;
+    if(now-lastFarStageExitAt<FAR_STAGE_EXIT_COOLDOWN_MS)return false;
+    const key=[String(scope.current??''),String(model?.curLv??''),String(ware)].join('/');
+    if(key===farExitSentKey&&now-farExitSentAt<farFrozenExitMs())return false;
+    lastFarStageExitAt=now;farExitSentKey=key;farExitSentAt=now;
+    let result=null;
+    try{result=W.KVPV_SCENE_ENTRY_GUARD?.exit?.('far_stage_frozen');}
+    catch(error){S.lastError=String(error?.message||error);}
+    lastFarExitReason=String(result?.reason??'no_exit_api');
+    if(result?.ok!==true)return false;
+    farExitCount++;log('FAR-STAGE-EXIT',key+':'+lastFarExitReason);
+    resetFarWatchdog('far_stage_exit');
+    return true;
+  }
+
   // Last-resort recovery for the shared "stands at 310 but casts nothing"
   // state. It only runs after a real no-cast window, never on entry, and it
   // keeps every user/UI/death/event/manual gate. The earlier version only
@@ -656,6 +695,7 @@ __esmLocal10=watchMap;
     if(lastFarCastAt<0){lastFarCastCount=casts;lastFarCastAt=now;return;}
     if(casts!==lastFarCastCount){lastFarCastCount=casts;lastFarCastAt=now;return;}
     if(now-lastFarCastAt<FAR_NO_CAST_WATCHDOG_MS)return;
+    if(frozenStageExit(scope,now))return;
     if(now-lastFarWatchdogAt<FAR_WATCHDOG_COOLDOWN_MS)return;
     if(!valid()||W._Ba?._rJ?._O$?.ins?.isDead===true||now<Number(W.__KVPV_USER_UI_UNTIL||0)||
        W.document?.hidden===true||W.KVPV_ENTRY_POLICY?.manual===true||W.KVPV_EVENT_PRIORITY?.hold?.())return;
