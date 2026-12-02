@@ -54,13 +54,13 @@ window.KVPV_ASK_GAP_MS=10;
 // to ~8/s while matched damage stayed ~30B/s. Native cooldown/animation/server
 // still decide the real hit rate; the shared 10ms gap remains on other maps.
 window.KVPV_FAR_ASK_GAP_MS=80;
-// While the desktop TQ profile waits outside a far-ring map, keep one small
+// While the desktop TQ profile waits outside a far-ring map, keep one bounded
 // native-range band instead of blocking every path. 190 is inside native cast
-// range for the common world boss; 120 keeps melee away and 230 stops any
-// longer chase. Both the TH300 movement guard and the mode entry guard read
-// these shared values.
+// range; 120 keeps melee away; 320 is the client far-ring cap, so a target
+// parked just outside that cap is never chased. Both the TH300 movement guard
+// and the mode entry guard read these shared values.
 window.KVPV_TQ_OUTSIDE_RANGE_GOAL=190;
-window.KVPV_TQ_OUTSIDE_RANGE_MAX=230;
+window.KVPV_TQ_OUTSIDE_RANGE_MAX=320;
 window.KVPV_TQ_OUTSIDE_MELEE_MIN=120;
 const FAR_RING_SCOPES=Object.freeze(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
 // All three far-ring scopes stand still and keep casting; the 310 back-off
