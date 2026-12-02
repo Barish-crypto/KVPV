@@ -140,7 +140,7 @@ export function initialize(){
   // The window is deliberately long: a normal server spawn can take tens of
   // seconds, and only a real freeze must pay for an instance exit.
   const FAR_STAGE_EXIT_COOLDOWN_MS=180000,FAR_STAGE_EXIT_MAX_PER_LEVEL=2,FAR_STAGE_EXIT_FAST_MS=12000;
-  let lastFarStageExitAt=-Infinity,farStageExitLv='',farStageExitLvExits=0,stageLevelUpAt=0,lastFrozenCheckAt=0;
+  let lastFarStageExitAt=-Infinity,farStageExitLv='',farStageExitLvExits=0,stageLevelUpAt=0,stageLevelUpMap='',lastFrozenCheckAt=0;
   // The main actor can cast through TH300, transform mode or another sender.
   // TH300.castAttempts is counted on the owned actor's combat component only;
   // companion/pet/thần thú/ngự thú casts use their own components and cannot
@@ -667,9 +667,12 @@ __esmLocal10=watchMap;
     if(lv!==farStageExitLv){
       // Only a real level change arms the fast trigger; the first observation
       // of a level must not look like one.
-      if(farStageExitLv!=='')stageLevelUpAt=now;
+      if(farStageExitLv!==''){stageLevelUpAt=now;stageLevelUpMap=String(scope.current??'');}
       farStageExitLv=lv;farStageExitLvExits=0;
     }
+    // A level-up that also moved the actor to a new instance is the normal
+    // flow; only a level-up stuck on the old map is the freeze signature.
+    if(stageLevelUpAt>0&&String(scope.current??'')!==stageLevelUpMap)stageLevelUpAt=0;
     if(farStageExitLvExits>=FAR_STAGE_EXIT_MAX_PER_LEVEL){lastFarExitReason='level_cap';return false;}
     const monsters=stage?.monsters;
     const alive=monsters?(Array.isArray(monsters)?monsters.length:Object.keys(monsters).length):0;
