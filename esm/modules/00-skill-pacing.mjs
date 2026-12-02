@@ -54,14 +54,29 @@ window.KVPV_ASK_GAP_MS=10;
 // to ~8/s while matched damage stayed ~30B/s. Native cooldown/animation/server
 // still decide the real hit rate; the shared 10ms gap remains on other maps.
 window.KVPV_FAR_ASK_GAP_MS=80;
-// While the desktop TQ profile waits outside a far-ring map, keep one bounded
-// native-range band instead of blocking every path. 190 is inside native cast
-// range; 120 keeps melee away; 320 is the client far-ring cap, so a target
-// parked just outside that cap is never chased. Both the TH300 movement guard
-// and the mode entry guard read these shared values.
+// While the desktop TQ profile waits outside a far-ring map, use the target's
+// own native cast radius instead of one guessed distance. Ordinary mobs differ
+// wildly (occ 110012 is 100, bosses are 200+), so a fixed 190 parked some
+// targets outside isValidRange() forever. The constants remain only as the
+// upper ceiling / fallback; KVPV_TQ_OUTSIDE_BAND(target) is the single source
+// consumed by the 08/09 movement guards and 12-basic-outside.
 window.KVPV_TQ_OUTSIDE_RANGE_GOAL=190;
 window.KVPV_TQ_OUTSIDE_RANGE_MAX=320;
 window.KVPV_TQ_OUTSIDE_MELEE_MIN=120;
+window.KVPV_TQ_OUTSIDE_BAND=(target)=>{
+  const fallbackGoal=Number(window.KVPV_TQ_OUTSIDE_RANGE_GOAL??190);
+  const fallbackMin=Number(window.KVPV_TQ_OUTSIDE_MELEE_MIN??120);
+  const max=Number(window.KVPV_TQ_OUTSIDE_RANGE_MAX??320);
+  const occ=Number(target?.property?.get?.('occ'));
+  let radius=NaN;
+  try{const cfg=window._UH?.ins?.getCfgById?.(occ);radius=Number(cfg?.[3]);}catch(_){}
+  // Native testDistance uses this exact radius. Stay just inside it, never
+  // beyond the old 190 ceiling, and keep a real floor for tiny-radius mobs.
+  const goal=Number.isFinite(radius)&&radius>0
+    ?Math.min(fallbackGoal,Math.max(50,radius-12)):fallbackGoal;
+  const min=Math.min(fallbackMin,Math.max(40,goal-25));
+  return {goal,min,max};
+};
 const FAR_RING_SCOPES=Object.freeze(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
 // All three far-ring scopes stand still and keep casting; the 310 back-off
 // still applies if a controller drags the actor inside the ring.

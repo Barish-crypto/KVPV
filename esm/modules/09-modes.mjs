@@ -176,15 +176,17 @@ __esmLocal4=releaseEntryMove;
     const a=me?.property?.get?.('position'),b=target?.property?.get?.('position');
     if(!a||!b||![a.x,a.y,b.x,b.y].every(value=>Number.isFinite(Number(value))))return false;
     const d=Math.hypot(a.x-b.x,a.y-b.y);
-    const goal=outsideRangeGoal(),tooClose=d<outsideMeleeMin();
-    // Never chase a distant mob; only restore the small native-range band.
-    const outOfRange=d<=outsideRangeMax()&&combat?.isValidRange?.()!==true;
+    const band=W.KVPV_TQ_OUTSIDE_BAND?.(target)||{goal:outsideRangeGoal(),min:outsideMeleeMin(),max:outsideRangeMax()};
+    const goal=Number(band.goal),min=Number(band.min),max=Number(band.max);
+    const tooClose=d<min;
+    // Never chase a distant mob; only restore this target's native-range band.
+    const outOfRange=d<=max&&combat?.isValidRange?.()!==true;
     if(!Number.isFinite(d)||(!tooClose&&!outOfRange))return false;
     // A valid angled path can take several seconds. Stopping it every second
     // and reissuing the blocked radial 0 waypoint was the last stuck case.
     if(m.running?.()===true&&!tooClose)return false;
     const now=Date.now();if(now-lastOutsideRetreatAt<1000)return false;
-    if(!Number.isFinite(goal)||goal<=outsideMeleeMin())return false;
+    if(!Number.isFinite(goal)||goal<=min||!Number.isFinite(max))return false;
     const ux=d>0.001?(a.x-b.x)/d:1,uy=d>0.001?(a.y-b.y)/d:0;
     const stalled=!tooClose&&Number.isFinite(lastOutsideStepD)&&Math.abs(d-lastOutsideStepD)<5;
     const retry=tooClose?0:stalled?(outsideStepRetry+1)%OUTSIDE_STEP_ANGLES.length:0;
@@ -262,10 +264,12 @@ __esmLocal4=releaseEntryMove;
          Number.isFinite(x)&&Number.isFinite(y)&&
          W.KVPV_MOVE_ATTACK?.owning?.()!==true){
         const dNow=a&&b?Math.hypot(a.x-b.x,a.y-b.y):NaN;
-        const needStep=Number.isFinite(dNow)&&dNow<=outsideRangeMax()&&
-          (dNow<outsideMeleeMin()||combat?.isValidRange?.()!==true);
+        const band=W.KVPV_TQ_OUTSIDE_BAND?.(target)||{min:outsideMeleeMin(),max:outsideRangeMax()};
+        const tooClose=Number.isFinite(dNow)&&dNow<Number(band.min);
+        const needStep=Number.isFinite(dNow)&&dNow<=Number(band.max)&&
+          (tooClose||combat?.isValidRange?.()!==true);
         if(needStep){
-          retreatOutsideMob(scope,dNow<outsideMeleeMin()
+          retreatOutsideMob(scope,tooClose
             ?'retreated from outside native mob':'stepped into outside native range');
           return;
         }

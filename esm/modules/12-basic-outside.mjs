@@ -323,7 +323,8 @@ __esmLocal30=approachRoad;
     const tqTransit=scope?.kind==='OUTSIDE'&&scope?.inside!==true&&
       W.KVPV_TQ_AUTO_CONTROL?.status?.()?.requested===true&&
       !W.KVPV?.core?.scene?.status?.()?.owner;
-    const requested=Number(tqTransit?W.KVPV_TQ_OUTSIDE_RANGE_GOAL:310);
+    const band=tqTransit?W.KVPV_TQ_OUTSIDE_BAND?.(combat?.target):null;
+    const requested=Number(tqTransit?(band?.goal??W.KVPV_TQ_OUTSIDE_RANGE_GOAL):310);
     const ring=Number.isFinite(requested)&&requested>1?requested:310;
     if(Math.abs(d-ring)<=5){
       // Standing on the ring: lease movement to the orbit so the character keeps

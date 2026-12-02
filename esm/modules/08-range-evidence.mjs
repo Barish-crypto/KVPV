@@ -2571,9 +2571,11 @@ __esmLocal215=castReady;
       const outsideHold=scope?.kind==='OUTSIDE'&&scope?.inside!==true&&
         W.KVPV_TQ_AUTO_CONTROL?.status?.()?.requested===true&&
         !W.KVPV?.core?.scene?.status?.()?.owner;
-      const outsideGoal=Number(W.KVPV_TQ_OUTSIDE_RANGE_GOAL??190);
-      const outsideMax=Number(W.KVPV_TQ_OUTSIDE_RANGE_MAX??230);
-      const outsideMin=Number(W.KVPV_TQ_OUTSIDE_MELEE_MIN??120);
+      const band=W.KVPV_TQ_OUTSIDE_BAND?.(r.c?.target)||{
+        goal:Number(W.KVPV_TQ_OUTSIDE_RANGE_GOAL??190),
+        min:Number(W.KVPV_TQ_OUTSIDE_MELEE_MIN??120),
+        max:Number(W.KVPV_TQ_OUTSIDE_RANGE_MAX??320)};
+      const outsideGoal=Number(band.goal),outsideMax=Number(band.max),outsideMin=Number(band.min);
       const targetPos=prop(r.c?.target,'position');
       const tx=Number(targetPos?.x),ty=Number(targetPos?.y);
       const dNow=radius(r.a,r.c?.target);
