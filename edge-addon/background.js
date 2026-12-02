@@ -14,9 +14,11 @@ const tabs=new Map(),desiredTabs=new Set(),core=self.KVPV_EDGE_CORE;
 
 let desktopControls=[],port=null,payload=null,transfer=null,profilesReady=false,nativeState='Chưa kết nối bộ theo dõi',queue=Promise.resolve(),busy=false,pumpAgain=false,reconnectTimer=null,reconnectDelay=1000,stableConnectionTimer=null,lastNativeAt=0,pumpTimer=null;
 let restoreTimer=null,restorePromise=null;
-const desiredTabsReady=chrome.storage.session.get('kvpvDesiredTabs').then(({kvpvDesiredTabs})=>{
-  if(Array.isArray(kvpvDesiredTabs))for(const tabId of kvpvDesiredTabs)if(Number.isInteger(tabId)&&tabId>=0)desiredTabs.add(tabId);
-});
+const desiredTabsReady=(async()=>{
+  const [local,session]=await Promise.all([chrome.storage.local.get('kvpvDesiredTabs'),chrome.storage.session.get('kvpvDesiredTabs')]);
+  const ids=Array.isArray(local.kvpvDesiredTabs)?local.kvpvDesiredTabs:session.kvpvDesiredTabs;
+  if(Array.isArray(ids))for(const tabId of ids)if(Number.isInteger(tabId)&&tabId>=0)desiredTabs.add(tabId);
+})();
 
 class Adapter{
 
@@ -47,7 +49,7 @@ function report(tab){return {nativeState,build:payload?.build||null,attached:!!t
 async function persistDesiredTabs(){
 
   await desiredTabsReady;
-  await chrome.storage.session.set({kvpvDesiredTabs:[...desiredTabs]});
+  await chrome.storage.local.set({kvpvDesiredTabs:[...desiredTabs]});
 
 }
 
@@ -64,9 +66,10 @@ async function restoreDesiredTabs(){
   restorePromise=(async()=>{
     await desiredTabsReady;
     const results=await Promise.allSettled([...desiredTabs].map(async tabId=>{
-      let tab;
-      try{tab=await chrome.tabs.get(tabId);}catch(_){desiredTabs.delete(tabId);return;}
-      if(!core.gameURL(tab.url)){desiredTabs.delete(tabId);return;}
+      try{await chrome.tabs.get(tabId);}catch(_){desiredTabs.delete(tabId);return;}
+      let info=null;
+      try{info=(await chrome.debugger.getTargets()).find(t=>t.tabId===tabId&&t.type==='page');}catch(_){return;}
+      if(!info||!core.gameURL(info.url))return;
       if(!tabs.has(tabId))await attach(tabId);
       else connect();
     }));
@@ -81,7 +84,10 @@ async function restoreDesiredTabs(){
 async function attach(tabId){
 
   await desiredTabsReady;
-  const tab=await chrome.tabs.get(tabId);if(!core.gameURL(tab.url))throw Error('Chọn tab Kiếm Vũ Phong Vân trên play.choingay.vn/1046 trước.');
+  const tab=await chrome.tabs.get(tabId);
+  let targetInfo=null;
+  try{targetInfo=(await chrome.debugger.getTargets()).find(t=>t.tabId===tabId&&t.type==='page');}catch(_){}
+  if(!core.gameURL(targetInfo?.url||tab.url))throw Error('Chọn tab Kiếm Vũ Phong Vân trên play.choingay.vn/1046 trước.');
 
   desiredTabs.add(tabId);await persistDesiredTabs();
   if(tabs.has(tabId)){connect();return report(tabs.get(tabId));}
@@ -90,11 +96,10 @@ async function attach(tabId){
 
   try{
 
-    const targetInfo=(await chrome.debugger.getTargets()).find(t=>t.tabId===tabId);
-
+    if(!targetInfo)targetInfo=(await chrome.debugger.getTargets()).find(t=>t.tabId===tabId&&t.type==='page');
     if(!targetInfo)throw Error('Không tìm thấy debugger target của tab');
 
-    const adapter=new Adapter(tabId,targetInfo.id,tab.url),entry={adapter,reason:'Đang đợi nhân vật tải xong',history:[]};
+    const adapter=new Adapter(tabId,targetInfo.id,targetInfo.url||tab.url),entry={adapter,reason:'Đang đợi nhân vật tải xong',history:[]};
 
     entry.bridge=new core.GameBridge(adapter,text=>{entry.reason=text;entry.history.push(text);if(entry.history.length>20)entry.history.shift();});
 
@@ -229,8 +234,10 @@ async function pump(){
 
     await Promise.allSettled(Array.from(tabs,([tabId,entry])=>bounded((async()=>{try{
 
-      const tab=await chrome.tabs.get(tabId);if(!core.gameURL(tab.url)){await detach(tabId);return;}
-      entry.adapter.url=tab.url;await entry.bridge.sync(snapshot,desktopControls);
+      let tab=null;try{tab=await chrome.tabs.get(tabId);}catch(_){await detach(tabId);return;}
+      const url=core.gameURL(tab.url)?tab.url:entry.adapter.url;
+      if(!core.gameURL(url)){await detach(tabId);return;}
+      entry.adapter.url=url;await entry.bridge.sync(snapshot,desktopControls);
 
     }catch(e){entry.reason=String(e.message||e).slice(0,300);}})(),PUMP_TAB_TIMEOUT_MS)));
 
