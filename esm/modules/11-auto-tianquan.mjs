@@ -42,7 +42,17 @@ export function initialize(){
     if(timer==null)return;
     try{clearSchedule?.(timer);}finally{timer=null;}
   }
-  const autoVuot={pressed:0,entries:0,lastAt:0,lastReason:'idle',ware:null,ready:false,nativeAuto:false};
+  // Native stage auto fires challenge() the moment it is written while
+  // curWare === cfg[2]. Pressing it on the same tick the 3-wave gate opens can
+  // skip the boss spawn and leave the actor with no target. Hold the in-stage
+  // press for a short settle window; entry from the common map stays immediate.
+  const AUTO_VUOT_SETTLE_MS=5000;
+  const settleMs=()=>{
+    const n=Number(W.__KVPV_TQ_AUTO_VUOT_SETTLE_MS);
+    return Number.isFinite(n)&&n>=0?n:AUTO_VUOT_SETTLE_MS;
+  };
+  const autoVuot={pressed:0,entries:0,lastAt:0,lastReason:'idle',ware:null,ready:false,nativeAuto:false,
+    readyAt:0,readyWave:null,readyLevel:null,entryArmed:false};
   function stageWave(){
     const m=W._Ba?._Co?._Mo?.ins;
     if(!m)return {m:null,wave:NaN,needed:NaN};
@@ -50,7 +60,7 @@ export function initialize(){
     try{cfg=W._ft?._h$?.ins?.getCfgByLv?.(m.curLv);}catch(_){}
     return {m,wave:Number(m.curWare),needed:Number(cfg?.[2])};
   }
-  function stageGate(leaseOwner){
+  function stageGate(leaseOwner,settle=false){
     const {m,wave,needed}=stageWave();
     if(!m){autoVuot.lastReason='no_stage_model';return null;}
     autoVuot.ware=Number.isFinite(wave)?wave:null;
@@ -64,7 +74,21 @@ export function initialize(){
       return deny('waiting_user_or_revive');
     }
     autoVuot.ready=tuVuotWaveReady(wave,needed);
-    if(!autoVuot.ready)return deny('waiting_3_waves');
+    if(!autoVuot.ready){
+      autoVuot.readyAt=0;autoVuot.readyWave=null;
+      return deny('waiting_3_waves');
+    }
+    if(settle){
+      const level=Number(m.curLv);
+      if(autoVuot.readyWave!==wave||autoVuot.readyLevel!==level){
+        autoVuot.readyWave=wave;autoVuot.readyLevel=level;autoVuot.readyAt=Date.now();
+      }
+      if(!autoVuot.readyAt)autoVuot.readyAt=Date.now();
+      if(W.KVPV_TQ_SCOPE?.bossPresent?.()===true){
+        autoVuot.readyAt=Date.now();return deny('boss_alive_wait_clear');
+      }
+      if(Date.now()-autoVuot.readyAt<settleMs())return deny('waiting_boss_spawn');
+    }
     const scene=W.KVPV?.core?.scene;
     if(scene?.can?.('stage')===false)return deny('scene_busy');
     if(scene?.acquire?.('stage',leaseOwner)===false)return deny('scene_lease_denied');
@@ -74,6 +98,7 @@ export function initialize(){
     try{m.auto=true;}
     catch(error){scene?.release?.('stage');autoVuot.lastReason='native_write_error';return false;}
     autoVuot[counter]++;autoVuot.lastAt=Date.now();autoVuot.nativeAuto=true;
+    if(counter==='entries')autoVuot.entryArmed=true;
     autoVuot.lastReason=reason;return true;
   }
   // Common-scene entry and in-map tự vượt use the same native stage-auto flag.
@@ -88,6 +113,7 @@ export function initialize(){
     autoVuot.lastReason='idle';autoVuot.ready=false;
     if(!requested||W.__KVPV_UNIVERSAL_HALTED===true){autoVuot.lastReason='tq_not_requested';return;}
     if(scope?.inside!==true){
+      autoVuot.readyAt=0;autoVuot.readyWave=null;autoVuot.readyLevel=null;
       if(enterFromCommon(scope))return;
       // A stale stage-auto flag outside the stage makes the native client
       // chase the nearest mob. It was observed pulling the actor from 68 to 0
@@ -98,12 +124,25 @@ export function initialize(){
          Date.now()-autoVuot.lastAt>30000){
         try{m.auto=false;}
         catch(error){autoVuot.lastReason='stale_auto_clear_error';return;}
-        autoVuot.nativeAuto=false;autoVuot.lastReason='stale_native_auto_cleared_outside';return;
+        autoVuot.nativeAuto=false;autoVuot.entryArmed=false;
+        autoVuot.lastReason='stale_native_auto_cleared_outside';return;
       }
       if(autoVuot.lastReason==='idle')autoVuot.lastReason='not_tian_quan';return;
     }
     if(scope?.kind!==STAGE_KIND){autoVuot.lastReason='not_tian_quan';return;}
-    const gate=stageGate('tq-auto-vuot');
+    // The entry press only arms the native challenge to get into the stage.
+    // Disarm it once inside, otherwise it would fire again on the last wave
+    // and skip the boss that just spawned.
+    if(autoVuot.entryArmed){
+      autoVuot.entryArmed=false;
+      const entered=stageWave().m;
+      if(entered?.auto===true){
+        try{entered.auto=false;}
+        catch(error){autoVuot.lastReason='entry_auto_clear_error';return;}
+        autoVuot.nativeAuto=false;autoVuot.lastReason='entry_auto_disarmed';
+      }
+    }
+    const gate=stageGate('tq-auto-vuot',true);
     if(gate)pressStageAuto(gate.m,gate.scene,'pressed','pressed');
   }
   const control=Object.freeze({
@@ -118,7 +157,9 @@ export function initialize(){
       }catch(e){__getKVPV9()?.diagnostics?.record?.(e);console?.warn?.('[KVPV V1] Auto Thiên Quan:',String(e));throw e;}
     },
     stop(){
-      requested=false;autoVuot.ready=false;autoVuot.lastReason='tq_not_requested';stopTimer();
+      requested=false;autoVuot.ready=false;autoVuot.readyAt=0;autoVuot.readyWave=null;
+      autoVuot.readyLevel=null;autoVuot.entryArmed=false;
+      autoVuot.lastReason='tq_not_requested';stopTimer();
       W.KVPV_TQ_POSITION_ONLY=Object.freeze({enabled:false,distance:farStandoffGoal(),heal:false});
       const mode=__getKVPV2();
       if(typeof mode?.stop!=='function')throw Error('KVPV_MODE.stop is unavailable');
@@ -127,6 +168,7 @@ export function initialize(){
     status(){
       return {requested,goal:farStandoffGoal(),waveGate:TU_VUOT_WAVE_GATE,
         ware:autoVuot.ware,ready:autoVuot.ready,nativeAuto:autoVuot.nativeAuto,
+        settleMs:settleMs(),settleInMs:autoVuot.readyAt?Math.max(0,settleMs()-(Date.now()-autoVuot.readyAt)):0,
         presses:autoVuot.pressed,entries:autoVuot.entries,lastPressAt:autoVuot.lastAt,
         reason:autoVuot.lastReason};
     }

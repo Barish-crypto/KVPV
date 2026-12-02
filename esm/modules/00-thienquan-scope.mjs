@@ -114,7 +114,23 @@ export function initialize(){
 __esmLocal1=status;
 
 
-  W.KVPV_TQ_SCOPE=Object.freeze({inside:__captureESMFunction((__esmLocal2=(()=>status().inside)),"inside"),status});
+  // Target-independent boss evidence: the native target can still be a wave
+  // mob while the stage boss is already alive. Used by the auto-pass settle
+  // gate so it never writes stage.auto on top of a live boss.
+  function bossPresent(){try{
+    const actor=String(W._Ba?._rJ?._O$?.ins?.actorId??'');
+    if(!actor||actor!==String(W.__KVPV_OWN_ACTOR_ID??''))return false;
+    const roles=Object.values(W._C?._Ba?.instance?.getRoles?.()??{});
+    for(const role of roles){
+      if(!role?.property||role.isValid===false)continue;
+      if(Number(role.property.get('type'))!==1)continue;
+      const hp=role.property.get('hp');
+      if(Array.isArray(hp)&&Number(hp[0])<=0)continue;
+      return true;
+    }
+    return false;
+  }catch(e){return false;}}
+  W.KVPV_TQ_SCOPE=Object.freeze({inside:__captureESMFunction((__esmLocal2=(()=>status().inside)),"inside"),status,bossPresent});
 
 })),""))();
 
