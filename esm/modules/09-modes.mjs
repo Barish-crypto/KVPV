@@ -150,8 +150,10 @@ export function initialize(){
   const tqDistance=__captureESMFunction((__esmLocal3=(()=>Number(__getKVPV9()?.distance??310))),"tqDistance");
 
   let entryMoveHook=null,farRingRecoveryPasses=0,lastOutsideRetreatAt=0,outsideRetreats=0,outsideRangeSteps=0;
+  let lastOutsideStepD=NaN,outsideStepRetry=0,lastOutsideStepAngle=0;
+  const OUTSIDE_STEP_ANGLES=Object.freeze([0,20,-20,10,-10]);
   const outsideRangeGoal=()=>Number(W.KVPV_TQ_OUTSIDE_RANGE_GOAL??190);
-  const outsideRangeMax=()=>Number(W.KVPV_TQ_OUTSIDE_RANGE_MAX??230);
+  const outsideRangeMax=()=>Number(W.KVPV_TQ_OUTSIDE_RANGE_MAX??320);
   const outsideMeleeMin=()=>Number(W.KVPV_TQ_OUTSIDE_MELEE_MIN??120);
 
   function releaseEntryMove(){const h=entryMoveHook;if(h&&h.m.moveTo===h.fn){if(h.own)Object.defineProperty(h.m,'moveTo',h.own);else delete h.m.moveTo;}entryMoveHook=null;}
@@ -178,18 +180,26 @@ __esmLocal4=releaseEntryMove;
     // Never chase a distant mob; only restore the small native-range band.
     const outOfRange=d<=outsideRangeMax()&&combat?.isValidRange?.()!==true;
     if(!Number.isFinite(d)||(!tooClose&&!outOfRange))return false;
+    // A valid angled path can take several seconds. Stopping it every second
+    // and reissuing the blocked radial 0 waypoint was the last stuck case.
+    if(m.running?.()===true&&!tooClose)return false;
     const now=Date.now();if(now-lastOutsideRetreatAt<1000)return false;
     if(!Number.isFinite(goal)||goal<=outsideMeleeMin())return false;
     const ux=d>0.001?(a.x-b.x)/d:1,uy=d>0.001?(a.y-b.y)/d:0;
+    const stalled=!tooClose&&Number.isFinite(lastOutsideStepD)&&Math.abs(d-lastOutsideStepD)<5;
+    const retry=tooClose?0:stalled?(outsideStepRetry+1)%OUTSIDE_STEP_ANGLES.length:0;
+    const angle=OUTSIDE_STEP_ANGLES[retry]*Math.PI/180;
+    const rx=ux*Math.cos(angle)-uy*Math.sin(angle),ry=ux*Math.sin(angle)+uy*Math.cos(angle);
     try{
       m.stop?.();
       const hook=entryMoveHook?.m===m?entryMoveHook:null;
       const move=hook?.native??m.moveTo;
       if(typeof move!=='function')return false;
-      move.call(m,b.x+ux*goal,b.y+uy*goal);
-      lastOutsideRetreatAt=now;
+      move.call(m,b.x+rx*goal,b.y+ry*goal);
+      lastOutsideRetreatAt=now;lastOutsideStepD=d;outsideStepRetry=retry;
+      lastOutsideStepAngle=OUTSIDE_STEP_ANGLES[retry];
       if(tooClose)outsideRetreats++;else outsideRangeSteps++;
-      log('TQ-STAND',reason+':d='+Math.round(d));
+      log('TQ-STAND',reason+':d='+Math.round(d)+':a='+lastOutsideStepAngle);
       return true;
     }catch(error){S.lastError=String(error?.message||error);}
     return false;
@@ -946,7 +956,7 @@ __esmLocal17=cleanState;
       longRangeProof:z.long?.confirmedSkills||z.long?.confirmedOver300||[],longScan:z.long?.operation==='SCAN',
 
       range281Enabled:z.range?.enabled===true && z.range?.hookAttached===true,
-      farTargetSearches,farForcedKey:lastFarForcedKey,farRingRecoveryPasses,outsideRetreats,outsideRangeSteps,
+      farTargetSearches,farForcedKey:lastFarForcedKey,farRingRecoveryPasses,outsideRetreats,outsideRangeSteps,outsideStepAngle:lastOutsideStepAngle,
       farWatchdog:{recoveries:farWatchdogRecoveries,noCastMs:FAR_NO_CAST_WATCHDOG_MS,
         cooldownMs:FAR_WATCHDOG_COOLDOWN_MS,castCount:lastFarCastCount,
         lastCastAt:lastFarCastAt<0?null:lastFarCastAt,

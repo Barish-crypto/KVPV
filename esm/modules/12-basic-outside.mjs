@@ -316,19 +316,28 @@ __esmLocal30=approachRoad;
     if(!a||!b||![a.x,a.y,b.x,b.y].every(Number.isFinite)||typeof m?.moveTo!=='function')return false;
     const d=Math.hypot(a.x-b.x,a.y-b.y);
     if(d<1)return false;
-    if(Math.abs(d-310)<=5){
+    // While the desktop TQ profile waits outside, use the same native-range
+    // goal as the mode guard. Leaving this controller on the far-ring 310 made
+    // it pull the actor back out every time the guard stepped it into range.
+    const scope=W.KVPV_FAR_SCOPE?.status?.();
+    const tqTransit=scope?.kind==='OUTSIDE'&&scope?.inside!==true&&
+      W.KVPV_TQ_AUTO_CONTROL?.status?.()?.requested===true&&
+      !W.KVPV?.core?.scene?.status?.()?.owner;
+    const requested=Number(tqTransit?W.KVPV_TQ_OUTSIDE_RANGE_GOAL:310);
+    const ring=Number.isFinite(requested)&&requested>1?requested:310;
+    if(Math.abs(d-ring)<=5){
       // Standing on the ring: lease movement to the orbit so the character keeps
       // circling while the cast branch below keeps firing. Casting never checks
       // the mover, only the native range band.
-      if(W.KVPV_MOVE_ATTACK?.status?.()?.owner!==true)W.KVPV_MOVE_ATTACK?.owner?.(true,310);
+      if(!tqTransit&&W.KVPV_MOVE_ATTACK?.status?.()?.owner!==true)W.KVPV_MOVE_ATTACK?.owner?.(true,ring);
       return false;
     }
     // Out of band: the active orbit owns the walk back in; never double-move.
     if(W.KVPV_MOVE_ATTACK?.orbitActive?.()===true)return false;
-    if(d+2<310&&W.KVPV_MOVE_ATTACK?.orbitActive?.()!==true&&m.running?.()===true){try{m.stop?.();}catch(_){}}
+    if(d+2<ring&&W.KVPV_MOVE_ATTACK?.orbitActive?.()!==true&&m.running?.()===true){try{m.stop?.();}catch(_){}}
     if(m.running?.()!==true&&Date.now()-S.lastNormalApproach>=800){
       S.lastNormalApproach=Date.now();
-      m.moveTo(b.x+(a.x-b.x)*310/d,b.y+(a.y-b.y)*310/d);S.normalMapMoves++;
+      m.moveTo(b.x+(a.x-b.x)*ring/d,b.y+(a.y-b.y)*ring/d);S.normalMapMoves++;
     }
     S.reason='normal_map_approaching';return true;
   }

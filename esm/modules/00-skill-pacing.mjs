@@ -148,7 +148,7 @@ const orbit={timer:null,moves:0,totalMoves:0,skipped:0,lastAt:0,lastPoint:null,r
   ticks:0,lastTickAt:0,errors:0,lastError:'',startedAt:0,castTimes:[],
   dwellSector:-1,dwellAt:0,spotHolds:0,farScope:'',
   stillPoint:null,stillSamples:0,selfLeases:0,pvpGuard:'',announced:false,stillScope:'',
-  skips:{disabled:0,halted:0,hidden:0,user_ui:0,manual:0,event_priority:0,no_lease:0,no_context:0,invalid_point:0,move_error:0,still_scope:0}};
+  skips:{disabled:0,halted:0,hidden:0,user_ui:0,manual:0,event_priority:0,tq_transit_hold:0,no_lease:0,no_context:0,invalid_point:0,move_error:0,still_scope:0}};
 // Cast-rate window: answers "how fast is it actually going" without the user
 // having to diff two snapshots by hand.
 const MA_RATE_WINDOW_MS=10000;
@@ -289,6 +289,18 @@ function maGate(){
   if(Number(window.__KVPV_USER_UI_UNTIL??0)>Date.now())return 'user_ui';
   if(window.KVPV_ENTRY_POLICY?.manual===true)return 'manual';
   if(window.KVPV_EVENT_PRIORITY?.hold?.())return 'event_priority';
+  // While the desktop TQ profile waits in a common map, the 09-modes guard owns
+  // one bounded step into native range. The smart-spot mover used to self-lease
+  // here and walk back to goal 310, ping-ponging the actor between 190 and 309
+  // with isValidRange() still false. Release the lease and stay passive.
+  const scope=window.KVPV_FAR_SCOPE?.status?.();
+  if(scope?.kind==='OUTSIDE'&&scope?.inside!==true&&
+     window.KVPV_TQ_AUTO_CONTROL?.status?.()?.requested===true&&
+     !window.KVPV?.core?.scene?.status?.()?.owner){
+    if(maOwned())maOwner(false);
+    spots.holding=false;
+    return 'tq_transit_hold';
+  }
   return null;
 }
 function maContext(){
@@ -762,6 +774,7 @@ const MA_DIAGNOSIS_TEXT=Object.freeze({
   user_ui:'bạn đang mở UI nên tạm nhường',
   manual:'chế độ vào map thủ công đang bật',
   event_priority:'sự kiện ưu tiên cao hơn đang giữ lượt',
+  tq_transit_hold:'đang chờ vào Thiên Quan, nhường di chuyển cho guard',
   no_context:'chưa thấy boss hoặc nhân vật chưa sẵn sàng',
   holding_best_spot:'đang đứng đúng ô damage cao nhất, không di chuyển',
   spot_sampling:'đang đo damage từng hướng',
