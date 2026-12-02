@@ -286,6 +286,13 @@ export function initialize(){
       if(!controller||typeof controller.rqEtScene!=='function')return {ok:false,reason:'no_scene_controller'};
       const map=Number(W._C?._Mn?._Cn?.currentID??scene?.intoSce?.[0]);
       if(!(map>0))return {ok:false,reason:'no_map'};
+      // Native challenge schedules a 2 s retry (_sgt) that re-sends cfg[0].
+      // Left armed it drags the actor back into the same broken instance before
+      // the exit lands, so the exit looks ignored. Cancel that retry and drop
+      // the native auto flag first; both are client-side, no RPC.
+      const model=W._Ba?._Co?._Mo?.ins,manager=W._Ba?._Co?._Dit?.ins;
+      try{if(model?.auto===true)model.auto=false;}catch(_){}
+      try{if(manager&&typeof manager._sgt==='function')W.Laya?.timer?.clear?.(manager,manager._sgt);}catch(_){}
       // Native authority: 0 = leave the instance back to the common scene.
       // When the client refuses, the caller must not force anything.
       if(typeof controller.checkEnterScene==='function'&&controller.checkEnterScene(0,false)!==true)

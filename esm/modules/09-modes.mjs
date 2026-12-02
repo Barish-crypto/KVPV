@@ -127,7 +127,7 @@ export function initialize(){
   // If the map was just entered and nothing casts for this long, leave it
   // instead of parking at 310 forever. The bound starts from the first
   // observation and only fires after the normal recovery path had two turns.
-  const FAR_FROZEN_EXIT_MS=90000;
+  const FAR_FROZEN_EXIT_MS=60000;
   W.KVPV_FAR_FROZEN_EXIT_MS ??= FAR_FROZEN_EXIT_MS;
   const farFrozenExitMs=()=>{const n=Number(W.KVPV_FAR_FROZEN_EXIT_MS);
     return Number.isFinite(n)&&n>=FAR_NO_CAST_WATCHDOG_MS?n:FAR_FROZEN_EXIT_MS;};
