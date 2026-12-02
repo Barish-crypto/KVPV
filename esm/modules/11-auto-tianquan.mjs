@@ -44,8 +44,9 @@ export function initialize(){
   }
   // Native stage auto fires challenge() the moment it is written while
   // curWare === cfg[2]. Pressing it on the same tick the 3-wave gate opens can
-  // skip the boss spawn and leave the actor with no target. Hold the in-stage
-  // press for a short settle window; entry from the common map stays immediate.
+  // skip the next spawn and leave the actor with no target. Hold the in-stage
+  // press for a short settle window for every boss and every wave mob; no
+  // per-occ classification. Entry from the common map stays immediate.
   const AUTO_VUOT_SETTLE_MS=5000;
   const settleMs=()=>{
     const n=Number(W.__KVPV_TQ_AUTO_VUOT_SETTLE_MS);
@@ -84,10 +85,7 @@ export function initialize(){
         autoVuot.readyWave=wave;autoVuot.readyLevel=level;autoVuot.readyAt=Date.now();
       }
       if(!autoVuot.readyAt)autoVuot.readyAt=Date.now();
-      if(W.KVPV_TQ_SCOPE?.bossPresent?.()===true){
-        autoVuot.readyAt=Date.now();return deny('boss_alive_wait_clear');
-      }
-      if(Date.now()-autoVuot.readyAt<settleMs())return deny('waiting_boss_spawn');
+      if(Date.now()-autoVuot.readyAt<settleMs())return deny('waiting_target_spawn');
     }
     const scene=W.KVPV?.core?.scene;
     if(scene?.can?.('stage')===false)return deny('scene_busy');
