@@ -56,7 +56,7 @@ export function initialize(){
     try{cfg=W._ft?._h$?.ins?.getCfgByLv?.(m.curLv);}catch(_){}
     return {m,wave:Number(m.curWare),needed:Number(cfg?.[2])};
   }
-  function stageGate(leaseOwner,settle=false){
+  function stageGate(leaseOwner,settle=false,entry=false){
     const {m,wave,needed}=stageWave();
     if(!m){autoVuot.lastReason='no_stage_model';return null;}
     autoVuot.ware=Number.isFinite(wave)?wave:null;
@@ -70,7 +70,11 @@ export function initialize(){
       return deny('waiting_user_or_revive');
     }
     autoVuot.ready=tuVuotWaveReady(wave,needed);
-    if(!autoVuot.ready)return deny('waiting_3_waves');
+    // The 3-wave gate only protects the in-stage "vượt" press. Entering from
+    // the common scene must never depend on the saved wave counter: after a
+    // death or a level reset the counter is 1 and a gated entry would leave the
+    // account parked outside forever.
+    if(!autoVuot.ready&&!entry)return deny('waiting_3_waves');
     // Inside the instance the native client refuses challenge() while
     // isInMission is still true, so a press with no monster on the field only
     // spams "Trong phó bản không thể đổi sang phó bản khác". Wait for the wave
@@ -97,7 +101,7 @@ export function initialize(){
   // paths; only the lease owner and status counter differ.
   function enterFromCommon(scope){
     if(String(scope?.kind??'')!=='OUTSIDE'||scope?.inside===true)return false;
-    const gate=stageGate('tq-auto-entry',true);
+    const gate=stageGate('tq-auto-entry',true,true);
     return gate?pressStageAuto(gate.m,gate.scene,'entries','entry_pressed'):false;
   }
   function autoVuotTick(scope=W.KVPV_FAR_SCOPE?.status?.()){
