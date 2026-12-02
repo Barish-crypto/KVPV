@@ -139,8 +139,8 @@ export function initialize(){
   // that instance once, then let the normal entry path re-enter it.
   // The window is deliberately long: a normal server spawn can take tens of
   // seconds, and only a real freeze must pay for an instance exit.
-  const FAR_STAGE_EXIT_COOLDOWN_MS=180000,FAR_STAGE_EXIT_MAX_PER_LEVEL=2,FAR_STAGE_EXIT_FAST_MS=12000,FAR_STAGE_EXIT_VERIFY_MS=3000;
-  let lastFarStageExitAt=-Infinity,farStageExitLv='',farStageExitLvExits=0,stageLevelUpAt=0,stageLevelUpMap='',lastFrozenCheckAt=0,lastStagePopulatedAt=0,stageExitCheckAt=0;
+  const FAR_STAGE_EXIT_COOLDOWN_MS=180000,FAR_STAGE_EXIT_MAX_PER_LEVEL=2,FAR_STAGE_EXIT_MAX_UNVERIFIED_PER_LEVEL=2,FAR_STAGE_EXIT_FAST_MS=12000,FAR_STAGE_EXIT_VERIFY_MS=3000;
+  let lastFarStageExitAt=-Infinity,farStageExitLv='',farStageExitLvExits=0,farStageUnverifiedExits=0,stageLevelUpAt=0,stageLevelUpMap='',lastFrozenCheckAt=0,lastStagePopulatedAt=0,stageExitCheckAt=0;
   // The main actor can cast through TH300, transform mode or another sender.
   // TH300.castAttempts is counted on the owned actor's combat component only;
   // companion/pet/thần thú/ngự thú casts use their own components and cannot
@@ -681,25 +681,26 @@ __esmLocal10=watchMap;
       // Only a real level change arms the fast trigger; the first observation
       // of a level must not look like one.
       if(farStageExitLv!==''){stageLevelUpAt=now;stageLevelUpMap=String(scope.current??'');}
-      farStageExitLv=lv;farStageExitLvExits=0;
+      farStageExitLv=lv;farStageExitLvExits=0;farStageUnverifiedExits=0;
     }
     // A level-up that also moved the actor to a new instance is the normal
     // flow; only a level-up stuck on the old map is the freeze signature.
     if(stageLevelUpAt>0&&String(scope.current??'')!==stageLevelUpMap)stageLevelUpAt=0;
-    if(farStageExitLvExits>=FAR_STAGE_EXIT_MAX_PER_LEVEL){lastFarExitReason='level_cap';return false;}
-    // A sent exit is only an intent: the native request can be dropped while
-    // the scene controller is still busy. Verify it after a short grace; when
-    // the client is still inside the instance the request did not land, so drop
-    // the cooldown and let this same pass retry once (the per-level cap still
-    // bounds the total).
+    // Verify before the cap: a capped request that never landed must not
+    // leave the watcher reporting `verifying` forever. A failed attempt gives
+    // its slot back, but unverified retries are bounded separately.
     if(stageExitCheckAt>0){
       if(now-stageExitCheckAt<FAR_STAGE_EXIT_VERIFY_MS)return false;
       stageExitCheckAt=0;
-      if(stage?.isInMission===true){
-        lastFarStageExitAt=-Infinity;lastFarExitReason='exit_unverified';
-        log('FAR-STAGE-EXIT','unverified retry');
-      }else return false;
+      if(stage?.isInMission!==true){farStageUnverifiedExits=0;return false;}
+      lastFarStageExitAt=-Infinity;lastFarExitReason='exit_unverified';
+      farStageExitLvExits=Math.max(0,farStageExitLvExits-1);
+      farStageUnverifiedExits++;
+      farExitSentKey='';farExitSentAt=-Infinity;
+      log('FAR-STAGE-EXIT','unverified retry '+farStageUnverifiedExits);
     }
+    if(farStageExitLvExits>=FAR_STAGE_EXIT_MAX_PER_LEVEL){lastFarExitReason='level_cap';return false;}
+    if(farStageUnverifiedExits>=FAR_STAGE_EXIT_MAX_UNVERIFIED_PER_LEVEL){lastFarExitReason='unverified_cap';return false;}
     const levelUpFrozen=stageLevelUpAt>0&&now-stageLevelUpAt>=FAR_STAGE_EXIT_FAST_MS;
     if(!levelUpFrozen){
       // Empty-scene clock, not the cast clock: a stale caster with no target
@@ -981,6 +982,7 @@ __esmLocal17=cleanState;
         exits:farExitCount,exitSentAt:farExitSentAt<0?null:farExitSentAt,
         lastExitReason:lastFarExitReason||null,
         stageExit:{level:farStageExitLv||null,exits:farStageExitLvExits,cap:FAR_STAGE_EXIT_MAX_PER_LEVEL,
+          unverified:farStageUnverifiedExits,unverifiedCap:FAR_STAGE_EXIT_MAX_UNVERIFIED_PER_LEVEL,
           emptyMs:lastStagePopulatedAt>0?Date.now()-lastStagePopulatedAt:null,
           levelUpAgeMs:stageLevelUpAt>0?Date.now()-stageLevelUpAt:null,
           verifying:stageExitCheckAt>0},
