@@ -139,8 +139,8 @@ export function initialize(){
   // that instance once, then let the normal entry path re-enter it.
   // The window is deliberately long: a normal server spawn can take tens of
   // seconds, and only a real freeze must pay for an instance exit.
-  const FAR_STAGE_EXIT_COOLDOWN_MS=180000,FAR_STAGE_EXIT_MAX_PER_LEVEL=2,FAR_STAGE_EXIT_FAST_MS=12000;
-  let lastFarStageExitAt=-Infinity,farStageExitLv='',farStageExitLvExits=0,stageLevelUpAt=0,stageLevelUpMap='',lastFrozenCheckAt=0,lastStagePopulatedAt=0;
+  const FAR_STAGE_EXIT_COOLDOWN_MS=180000,FAR_STAGE_EXIT_MAX_PER_LEVEL=2,FAR_STAGE_EXIT_FAST_MS=12000,FAR_STAGE_EXIT_VERIFY_MS=3000;
+  let lastFarStageExitAt=-Infinity,farStageExitLv='',farStageExitLvExits=0,stageLevelUpAt=0,stageLevelUpMap='',lastFrozenCheckAt=0,lastStagePopulatedAt=0,stageExitCheckAt=0;
   // The main actor can cast through TH300, transform mode or another sender.
   // TH300.castAttempts is counted on the owned actor's combat component only;
   // companion/pet/thần thú/ngự thú casts use their own components and cannot
@@ -599,7 +599,7 @@ __esmLocal10=watchMap;
     lastFarCastCount=0;lastFarCastAt=-Infinity;lastFarWatchdogAt=-Infinity;lastFarForcedKey='';
     lastFarWatchdogReason='';lastFarRecoveryKey='';lastFarRecoveryAt=0;lastFarRecoveryBlocked=false;
     farEntryRecoveries=0;farExitSentKey='';farExitSentAt=-Infinity;
-    lastStagePopulatedAt=0;stageLevelUpAt=0;
+    lastStagePopulatedAt=0;stageLevelUpAt=0;stageExitCheckAt=0;
     if(reason)log('FAR-WATCHDOG-RESET',String(reason));
   }
 
@@ -665,6 +665,8 @@ __esmLocal10=watchMap;
     const alive=monsters?(Array.isArray(monsters)?monsters.length:Object.keys(monsters).length):0;
     if(alive>0){lastStagePopulatedAt=now;stageLevelUpAt=0;return false;}
     if(!(lastStagePopulatedAt>0))lastStagePopulatedAt=now;
+    // The exit landed: stop waiting for a verification that can no longer fail.
+    if(stageExitCheckAt>0&&stage?.isInMission!==true)stageExitCheckAt=0;
     if(W.KVPV_TQ_AUTO_CONTROL?.status?.()?.requested!==true)return false;
     if(!valid()||W._Ba?._rJ?._O$?.ins?.isDead===true||now<Number(W.__KVPV_USER_UI_UNTIL||0))return false;
     if(W.document?.hidden===true||W.KVPV_ENTRY_POLICY?.manual===true||W.KVPV_EVENT_PRIORITY?.hold?.()===true)return false;
@@ -685,6 +687,19 @@ __esmLocal10=watchMap;
     // flow; only a level-up stuck on the old map is the freeze signature.
     if(stageLevelUpAt>0&&String(scope.current??'')!==stageLevelUpMap)stageLevelUpAt=0;
     if(farStageExitLvExits>=FAR_STAGE_EXIT_MAX_PER_LEVEL){lastFarExitReason='level_cap';return false;}
+    // A sent exit is only an intent: the native request can be dropped while
+    // the scene controller is still busy. Verify it after a short grace; when
+    // the client is still inside the instance the request did not land, so drop
+    // the cooldown and let this same pass retry once (the per-level cap still
+    // bounds the total).
+    if(stageExitCheckAt>0){
+      if(now-stageExitCheckAt<FAR_STAGE_EXIT_VERIFY_MS)return false;
+      stageExitCheckAt=0;
+      if(stage?.isInMission===true){
+        lastFarStageExitAt=-Infinity;lastFarExitReason='exit_unverified';
+        log('FAR-STAGE-EXIT','unverified retry');
+      }else return false;
+    }
     const levelUpFrozen=stageLevelUpAt>0&&now-stageLevelUpAt>=FAR_STAGE_EXIT_FAST_MS;
     if(!levelUpFrozen){
       // Empty-scene clock, not the cast clock: a stale caster with no target
@@ -702,6 +717,7 @@ __esmLocal10=watchMap;
     if(result?.ok!==true)return false;
     farStageExitLvExits++;farExitCount++;stageLevelUpAt=0;log('FAR-STAGE-EXIT',key+':'+lastFarExitReason+(levelUpFrozen?':level_up':''));
     resetFarWatchdog('far_stage_exit');
+    stageExitCheckAt=now;
     return true;
   }
 
@@ -966,7 +982,8 @@ __esmLocal17=cleanState;
         lastExitReason:lastFarExitReason||null,
         stageExit:{level:farStageExitLv||null,exits:farStageExitLvExits,cap:FAR_STAGE_EXIT_MAX_PER_LEVEL,
           emptyMs:lastStagePopulatedAt>0?Date.now()-lastStagePopulatedAt:null,
-          levelUpAgeMs:stageLevelUpAt>0?Date.now()-stageLevelUpAt:null},
+          levelUpAgeMs:stageLevelUpAt>0?Date.now()-stageLevelUpAt:null,
+          verifying:stageExitCheckAt>0},
         thCasts:farThCastCount,castAttempts:farCastAttempts,
         rotationCasts:farCastAttempts,rotationAttached:lastFarCastAt>=0},
 
