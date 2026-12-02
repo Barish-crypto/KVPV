@@ -164,7 +164,7 @@ __esmLocal4=releaseEntryMove;
   // block, so the existing 250 ms map watcher also runs this bounded step.
   function retreatOutsideMob(scope,reason='outside native mob proximity'){
     if(scope?.kind!=='OUTSIDE'||scope?.inside===true)return false;
-    if(W.KVPV_TQ_AUTO_CONTROL?.status?.()?.requested!==true)return false;
+    if(W.KVPV_TQ_AUTO_CONTROL?.status?.()?.requested!==true&&W.KVPV_TH300_RUNNING!==true)return false;
     if(W.KVPV?.core?.scene?.status?.()?.owner)return false;
     if(!valid()||W._Ba?._rJ?._O$?.ins?.isDead===true||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return false;
     const me=W._C?._Ba?.instance?.getRole?.(Number(initialActor));
@@ -179,8 +179,10 @@ __esmLocal4=releaseEntryMove;
     const band=W.KVPV_TQ_OUTSIDE_BAND?.(target)||{goal:outsideRangeGoal(),min:outsideMeleeMin(),max:outsideRangeMax()};
     const goal=Number(band.goal),min=Number(band.min),max=Number(band.max);
     const tooClose=d<min;
-    // Never chase a distant mob; only restore this target's native-range band.
-    const outOfRange=d<=max&&combat?.isValidRange?.()!==true;
+    // Distance itself is unbounded: a valid target can spawn far outside the
+    // band. The waypoint below is still clamped to the target's own band, so
+    // this is a bounded approach, not a native melee chase.
+    const outOfRange=combat?.isValidRange?.()!==true;
     if(!Number.isFinite(d)||(!tooClose&&!outOfRange))return false;
     // A valid angled path can take several seconds. Stopping it every second
     // and reissuing the blocked radial 0 waypoint was the last stuck case.
@@ -238,7 +240,7 @@ __esmLocal4=releaseEntryMove;
       const stageHold=scope?.kind==='THIEN'+'_QUAN'&&scope?.inside===true&&
         W.KVPV_MOVE_ATTACK?.standStill?.()===true;
       const outsideHold=scope?.kind==='OUTSIDE'&&scope?.inside!==true&&
-        W.KVPV_TQ_AUTO_CONTROL?.status?.()?.requested===true&&
+        (W.KVPV_TQ_AUTO_CONTROL?.status?.()?.requested===true||W.KVPV_TH300_RUNNING===true)&&
         !W.KVPV?.core?.scene?.status?.()?.owner;
       // A bounded centre probe (post-boss or undetected-boss) is a deliberate
       // waypoint, not a native chase. It must pass even when the native client
@@ -266,7 +268,7 @@ __esmLocal4=releaseEntryMove;
         const dNow=a&&b?Math.hypot(a.x-b.x,a.y-b.y):NaN;
         const band=W.KVPV_TQ_OUTSIDE_BAND?.(target)||{min:outsideMeleeMin(),max:outsideRangeMax()};
         const tooClose=Number.isFinite(dNow)&&dNow<Number(band.min);
-        const needStep=Number.isFinite(dNow)&&dNow<=Number(band.max)&&
+        const needStep=Number.isFinite(dNow)&&
           (tooClose||combat?.isValidRange?.()!==true);
         if(needStep){
           retreatOutsideMob(scope,tooClose

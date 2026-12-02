@@ -2564,12 +2564,12 @@ __esmLocal215=castReady;
       // either, so the standoff holds for the whole active stage scope.
       const scope=__getKVPV4()?.status?.();
       const stageHold=scope?.kind===STAGE_KIND&&scope?.inside===true;
-      // While the desktop TQ profile is armed, an outside/common map is only
-      // a transit state. Native auto must not steer into a random mob there,
-      // but one bounded step into native range must pass or the actor parks
-      // at 215 and never casts. Entry itself uses rqEtScene, not moveTo.
+      // Outside/common maps are transit states for every active combat scope,
+      // not only the TQ desktop profile. Native auto must not steer into a
+      // random mob, but a bounded step into native range must pass or the
+      // actor parks outside the band and never casts. Entry uses rqEtScene.
       const outsideHold=scope?.kind==='OUTSIDE'&&scope?.inside!==true&&
-        W.KVPV_TQ_AUTO_CONTROL?.status?.()?.requested===true&&
+        (W.KVPV_TQ_AUTO_CONTROL?.status?.()?.requested===true||ST.running===true)&&
         !W.KVPV?.core?.scene?.status?.()?.owner;
       const band=W.KVPV_TQ_OUTSIDE_BAND?.(r.c?.target)||{
         goal:Number(W.KVPV_TQ_OUTSIDE_RANGE_GOAL??190),
@@ -2582,7 +2582,10 @@ __esmLocal215=castReady;
       const dWay=Number.isFinite(Number(args[0]))&&Number.isFinite(Number(args[1]))&&
         Number.isFinite(tx)&&Number.isFinite(ty)
         ?Math.hypot(Number(args[0])-tx,Number(args[1])-ty):NaN;
-      const outsideStep=outsideHold&&Number.isFinite(dNow)&&dNow<=outsideMax&&
+      // Do not cap the CURRENT distance: a valid target can spawn far outside
+      // the band. The waypoint itself is still clamped to [min,max], so this
+      // only allows a bounded approach instead of an unbounded native chase.
+      const outsideStep=outsideHold&&Number.isFinite(dNow)&&
         Number.isFinite(outsideGoal)&&outsideGoal>outsideMin&&
         (dNow<outsideMin||r.c?.isValidRange?.()!==true)&&
         Number.isFinite(dWay)&&dWay>=outsideMin-1&&dWay<=outsideMax+1;
