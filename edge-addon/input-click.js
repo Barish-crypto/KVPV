@@ -37,7 +37,7 @@
     const validation=await entry.bridge.evaluate(context,probe);
     if(!validation||JSON.stringify(validation)!==JSON.stringify(value)){state.skipped++;state.reason='layout_changed';return;}
     const stamp=String(Date.now())+'-'+token;
-    const installedOK=await entry.bridge.evaluate(context,`(() => {const actor=String(window._Ba?._rJ?._O$?.ins?.actorId??'');if(actor!==${JSON.stringify(value.actor)})return false;const old=window.__KVPV_INPUT_CHECK;if(old?.fn)document.removeEventListener('click',old.fn,true);const s={stamp:${JSON.stringify(stamp)},trusted:null};s.fn=e=>{if(Math.abs(e.clientX-${value.x})<2&&Math.abs(e.clientY-${value.y})<2&&e.target?.tagName==='CANVAS')s.trusted=e.isTrusted;};document.addEventListener('click',s.fn,true);window.__KVPV_INPUT_CHECK=s;window.KVPV_FRAME_CLICK?.stop?.();return true;})()`);
+    const installedOK=await entry.bridge.evaluate(context,`(() => {const actor=String(window._Ba?._rJ?._O$?.ins?.actorId??'');if(actor!==${JSON.stringify(value.actor)})return false;const old=window.__KVPV_INPUT_CHECK;if(old?.fn)document.removeEventListener('click',old.fn,true);const s={stamp:${JSON.stringify(stamp)},trusted:null};s.fn=e=>{if(Math.abs(e.clientX-${value.x})<2&&Math.abs(e.clientY-${value.y})<2&&e.target?.tagName==='CANVAS')s.trusted=e.isTrusted;};document.addEventListener('click',s.fn,true);window.__KVPV_INPUT_CHECK=s;window.__KVPV_SELF_CLICK={stamp:${JSON.stringify(stamp)},x:${JSON.stringify(value.x)},y:${JSON.stringify(value.y)},at:Date.now()};window.KVPV_FRAME_CLICK?.stop?.();return true;})()`);
     if(!installedOK)return;installed={context,stamp};
     const latest=await chrome.tabs.get(entry.adapter.tabId);if(!alive()||!gameURL(latest.url))return;
     await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:point.x,y:point.y,button:'none',buttons:0});
@@ -49,7 +49,7 @@
    }catch(e){state.lastError=String(e.message||e).slice(0,240);state.reason='input_error';}
    finally{
     if(pressed&&point)await send('Input.dispatchMouseEvent',{type:'mouseReleased',x:point.x,y:point.y,button:'left',buttons:0,clickCount:1}).catch(()=>{});
-    if(installed)try{state.trustedObserved=await entry.bridge.evaluate(installed.context,`(() => {const s=window.__KVPV_INPUT_CHECK;if(s?.stamp!==${JSON.stringify(installed.stamp)})return null;document.removeEventListener('click',s.fn,true);delete window.__KVPV_INPUT_CHECK;return s.trusted;})()`);}catch(_){}
+    if(installed)try{state.trustedObserved=await entry.bridge.evaluate(installed.context,`(() => {const s=window.__KVPV_INPUT_CHECK;const m=window.__KVPV_SELF_CLICK;if(m?.stamp===${JSON.stringify(installed.stamp)})delete window.__KVPV_SELF_CLICK;if(s?.stamp!==${JSON.stringify(installed.stamp)})return null;document.removeEventListener('click',s.fn,true);delete window.__KVPV_INPUT_CHECK;return s.trusted;})()`);}catch(_){}
     state.busy=false;
    }
   }

@@ -150,7 +150,19 @@ __esmLocal3=rewardPolicy;
   
   // Trusted user input temporarily owns UI; pending ACK observation continues.
   
-  const userInput = __captureESMFunction((__esmLocal4=(e => { if (e?.isTrusted) W.__KVPV_USER_UI_UNTIL = Date.now() + 5000; })),"userInput");
+  const userInput = __captureESMFunction((__esmLocal4=(e => {
+    if (!e?.isTrusted) return;
+    if (e.type === 'pointerdown') {
+      const marker = W.__KVPV_SELF_CLICK;
+      if (marker && Date.now() - Number(marker.at || 0) < 1000 &&
+          Math.abs(Number(e.clientX) - Number(marker.x)) < 4 &&
+          Math.abs(Number(e.clientY) - Number(marker.y)) < 4) {
+        delete W.__KVPV_SELF_CLICK;
+        return;
+      }
+    }
+    W.__KVPV_USER_UI_UNTIL = Date.now() + 5000;
+  })),"userInput");
   
   for (const type of ['pointerdown', 'keydown']) {
     
