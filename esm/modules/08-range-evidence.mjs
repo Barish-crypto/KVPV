@@ -2564,8 +2564,14 @@ __esmLocal215=castReady;
       // either, so the standoff holds for the whole active stage scope.
       const scope=__getKVPV4()?.status?.();
       const stageHold=scope?.kind===STAGE_KIND&&scope?.inside===true;
+      // While the desktop TQ profile is armed, an outside/common map is only
+      // a transit state. Native auto must not steer into a random mob there;
+      // entry itself uses rqEtScene, not moveTo, so blocking paths is safe.
+      const outsideHold=scope?.kind==='OUTSIDE'&&scope?.inside!==true&&
+        W.KVPV_TQ_AUTO_CONTROL?.status?.()?.requested===true&&
+        !W.KVPV?.core?.scene?.status?.()?.owner;
       if(ST.running&&scope?.kind!=='TRU_TIEN'&&(canFight()||entryGuard())&&
-         (eligible(r.c?.target)||stageHold)&&!towerFinish()&&!ST.ownMove&&W.KVPV_MOVE_ATTACK?.owning?.()!==true){ST.blockedSteering++;return undefined;}
+         (eligible(r.c?.target)||stageHold||outsideHold)&&!towerFinish()&&!ST.ownMove&&W.KVPV_MOVE_ATTACK?.owning?.()!==true){ST.blockedSteering++;return undefined;}
 
       return native.apply(this,args);
 
@@ -3981,11 +3987,13 @@ __esmLocal398=recoverFarRing;
   }
 
   function centreTapAllowed(scope){
-    // Linh Lung and Phù Văn cast from the 310 ring through the skill package.
-    // A core tap walks into melee and returns before that sweep, so those two
-    // maps never arm the post-boss tap or the next-boss probe.
+    // All three far-ring maps now cast from the 310 ring through the skill
+    // package. A core tap walks into melee and returns before that sweep, so
+    // none of them may arm the post-boss tap or the next-boss probe. Thiên
+    // Quan is included: a fresh entry could inherit an old core waypoint and
+    // arrive at distance 0 before the radial exit ran.
     const kind=String(scope?.kind??'');
-    if(kind==='LINH'+'_LUNG'||kind==='PHU'+'_VAN')return false;
+    if(kind===STAGE_KIND||kind==='LINH'+'_LUNG'||kind==='PHU'+'_VAN')return false;
     // Ma Than transform skills are cast from the 310 ring. Touching the boss
     // core while transformed made the actor walk into melee and stall the
     // skill sweep, so neither the post-boss tap nor the next-boss probe may
@@ -4025,6 +4033,16 @@ __esmLocal398=recoverFarRing;
 
   function centreTapTick(r,scope,target,key,options={}){
     const ct=ST.centerTap,probe=options.probe===true;
+    // A scope change or a newly gated map must retire an inherited core
+    // waypoint immediately; otherwise the radial exit starts from melee.
+    if(!centreTapAllowed(scope)){
+      if(ct.active){
+        ST.ownMove=true;try{r.m.stop?.();}finally{ST.ownMove=false;}
+        W.KVPV_MOVE_ATTACK?.endCenterTap?.();resetRingRecovery();
+        Object.assign(ct,{active:false,phase:'idle',key:null,pos:null,goal:null,probe:false});
+      }
+      ST.lastReason='centre_tap_gated';return false;
+    }
     // If the form activates while a tap is already inbound, retire the core
     // waypoint on this tick instead of walking the transformed actor closer.
     const forceExit=options.forceExit===true||(transforming()&&ct.active&&ct.phase==='in');
