@@ -139,8 +139,8 @@ export function initialize(){
   // that instance once, then let the normal entry path re-enter it.
   // The window is deliberately long: a normal server spawn can take tens of
   // seconds, and only a real freeze must pay for an instance exit.
-  const FAR_STAGE_EXIT_COOLDOWN_MS=180000;
-  let lastFarStageExitAt=-Infinity;
+  const FAR_STAGE_EXIT_COOLDOWN_MS=180000,FAR_STAGE_EXIT_MAX_PER_LEVEL=2;
+  let lastFarStageExitAt=-Infinity,farStageExitLv='',farStageExitLvExits=0;
   // The main actor can cast through TH300, transform mode or another sender.
   // TH300.castAttempts is counted on the owned actor's combat component only;
   // companion/pet/thần thú/ngự thú casts use their own components and cannot
@@ -659,6 +659,11 @@ __esmLocal10=watchMap;
     if(alive>0)return false;
     if(now-lastFarCastAt<farFrozenExitMs())return false;
     if(now-lastFarStageExitAt<FAR_STAGE_EXIT_COOLDOWN_MS)return false;
+    // One level must not be exited over and over: after the cap the instance
+    // stays, the target search keeps running and the caller sees the reason.
+    const lv=String(model?.curLv??'');
+    if(lv!==farStageExitLv){farStageExitLv=lv;farStageExitLvExits=0;}
+    if(farStageExitLvExits>=FAR_STAGE_EXIT_MAX_PER_LEVEL){lastFarExitReason='level_cap';return false;}
     const key=[String(scope.current??''),String(model?.curLv??''),String(ware)].join('/');
     if(key===farExitSentKey&&now-farExitSentAt<farFrozenExitMs())return false;
     lastFarStageExitAt=now;farExitSentKey=key;farExitSentAt=now;
@@ -667,7 +672,7 @@ __esmLocal10=watchMap;
     catch(error){S.lastError=String(error?.message||error);}
     lastFarExitReason=String(result?.reason??'no_exit_api');
     if(result?.ok!==true)return false;
-    farExitCount++;log('FAR-STAGE-EXIT',key+':'+lastFarExitReason);
+    farStageExitLvExits++;farExitCount++;log('FAR-STAGE-EXIT',key+':'+lastFarExitReason);
     resetFarWatchdog('far_stage_exit');
     return true;
   }
@@ -928,6 +933,7 @@ __esmLocal17=cleanState;
         exitAfterMs:farFrozenExitMs(),entryRecoveries:farEntryRecoveries,
         exits:farExitCount,exitSentAt:farExitSentAt<0?null:farExitSentAt,
         lastExitReason:lastFarExitReason||null,
+        stageExit:{level:farStageExitLv||null,exits:farStageExitLvExits,cap:FAR_STAGE_EXIT_MAX_PER_LEVEL},
         thCasts:farThCastCount,castAttempts:farCastAttempts,
         rotationCasts:farCastAttempts,rotationAttached:lastFarCastAt>=0},
 

@@ -71,6 +71,14 @@ export function initialize(){
     }
     autoVuot.ready=tuVuotWaveReady(wave,needed);
     if(!autoVuot.ready)return deny('waiting_3_waves');
+    // Inside the instance the native client refuses challenge() while
+    // isInMission is still true, so a press with no monster on the field only
+    // spams "Trong phó bản không thể đổi sang phó bản khác". Wait for the wave
+    // to spawn, or let 09-modes leave a frozen instance, instead of writing the
+    // native auto flag every 5 s.
+    const stage=W._Ba?._$a?._yo?.ins,monsters=stage?.monsters;
+    const alive=monsters?(Array.isArray(monsters)?monsters.length:Object.keys(monsters).length):0;
+    if(stage?.isInMission===true&&alive===0)return deny('waiting_stage_spawn');
     if(settle&&!tuVuotSettleElapsed(m.curLv,wave))return deny('waiting_target_spawn');
     const scene=W.KVPV?.core?.scene;
     if(scene?.can?.('stage')===false)return deny('scene_busy');
