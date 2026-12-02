@@ -29,6 +29,13 @@ export function initialize(){
   let confirmedMap=null;
   let lastStageProof=null;
   const PROOF_GRACE_MS=5000;
+  // The native mission flag flips between waves while the actor stays on the
+  // same type-35 instance map. Dropping `inside` for those frames stops the
+  // far-ring controller, the 310 keeper and the frozen-stage exit. Latch the
+  // last proven instance map for a short bounded window instead of trusting a
+  // single sample; a real map change invalidates it immediately.
+  let insideMap=0,insideAt=0;
+  const INSIDE_GRACE_MS=8000;
 
   
 
@@ -104,11 +111,16 @@ export function initialize(){
 
     const nativeStage=missionStageBoss||(type===35&&stageBossMatches)||(mission&&confirmedMap===current)||briefNativeGap;
 
-    const inside=Number.isFinite(current)&&current>0&&(nativeStage||(mission&&(type===1||observedStageMap))||
+    const proven=Number.isFinite(current)&&current>0&&(nativeStage||(mission&&(type===1||observedStageMap))||
 
       (expected>0&&current===expected&&W._Ba?._$a?.SceneUtil?.isCommonScene!==true));
 
-    return {inside,current,entry,expected,type,mission,observedStageMap,stageBossMatches,targetOcc,expectedOcc,briefNativeGap,proofAgeMs:lastStageProof?Date.now()-lastStageProof.at:null};
+    const stamp=Date.now();
+    if(proven&&owned){insideMap=current;insideAt=stamp;}
+    const stickyInside=!proven&&owned&&type===35&&current>0&&current===insideMap&&stamp-insideAt<=INSIDE_GRACE_MS;
+    const inside=proven||stickyInside;
+
+    return {inside,current,entry,expected,type,mission,observedStageMap,stageBossMatches,targetOcc,expectedOcc,briefNativeGap,stickyInside,insideAgeMs:insideMap?stamp-insideAt:null,proofAgeMs:lastStageProof?Date.now()-lastStageProof.at:null};
 
   }catch(e){return {inside:false,error:String(e)};}}
 __esmLocal1=status;
