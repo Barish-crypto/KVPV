@@ -657,10 +657,17 @@ __esmLocal10=watchMap;
     if(now-lastFrozenCheckAt<1000)return false;
     lastFrozenCheckAt=now;
     if(scope?.inside!==true||String(scope?.kind??'')!=='THIEN'+'_QUAN')return false;
+    const model=W._Ba?._Co?._Mo?.ins,stage=W._Ba?._$a?._yo?.ins;
+    // Track the empty-scene clock before the policy gates: a tab that was
+    // hidden or a tự vượt toggle that was off must not leave a stale stamp
+    // that makes the next pass look frozen for hours.
+    const monsters=stage?.monsters;
+    const alive=monsters?(Array.isArray(monsters)?monsters.length:Object.keys(monsters).length):0;
+    if(alive>0){lastStagePopulatedAt=now;stageLevelUpAt=0;return false;}
+    if(!(lastStagePopulatedAt>0))lastStagePopulatedAt=now;
     if(W.KVPV_TQ_AUTO_CONTROL?.status?.()?.requested!==true)return false;
     if(!valid()||W._Ba?._rJ?._O$?.ins?.isDead===true||now<Number(W.__KVPV_USER_UI_UNTIL||0))return false;
     if(W.document?.hidden===true||W.KVPV_ENTRY_POLICY?.manual===true||W.KVPV_EVENT_PRIORITY?.hold?.()===true)return false;
-    const model=W._Ba?._Co?._Mo?.ins,stage=W._Ba?._$a?._yo?.ins;
     if(model?.auto===true||stage?.isInMission!==true)return false;
     const needed=Number(W._ft?._h$?.ins?.getCfgByLv?.(model?.curLv)?.[2]);
     const ware=Number(model?.curWare);
@@ -678,10 +685,6 @@ __esmLocal10=watchMap;
     // flow; only a level-up stuck on the old map is the freeze signature.
     if(stageLevelUpAt>0&&String(scope.current??'')!==stageLevelUpMap)stageLevelUpAt=0;
     if(farStageExitLvExits>=FAR_STAGE_EXIT_MAX_PER_LEVEL){lastFarExitReason='level_cap';return false;}
-    const monsters=stage?.monsters;
-    const alive=monsters?(Array.isArray(monsters)?monsters.length:Object.keys(monsters).length):0;
-    if(alive>0){lastStagePopulatedAt=now;stageLevelUpAt=0;return false;}
-    if(!(lastStagePopulatedAt>0))lastStagePopulatedAt=now;
     const levelUpFrozen=stageLevelUpAt>0&&now-stageLevelUpAt>=FAR_STAGE_EXIT_FAST_MS;
     if(!levelUpFrozen){
       // Empty-scene clock, not the cast clock: a stale caster with no target
