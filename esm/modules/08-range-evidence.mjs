@@ -3332,7 +3332,13 @@ __esmLocal266=bind;
 
       if(!bind(r)){ST.lastReason='hook_failed';return;}
 
-      if(!eligible(r.c.target,scope)){
+      const targetEligible=eligible(r.c.target,scope);
+      // During a Tian Quan wave the native target is a mob, not the promoted
+      // boss. Keep it out of the boss standoff path but let the normal skill
+      // sweep fire at it from where the actor already stands.
+      const stageWave=scope?.kind===STAGE_KIND&&scope?.inside===true&&!!r.c?.target&&
+        Number(prop(r.c.target,'type'))===1&&!targetEligible;
+      if(!targetEligible&&!stageWave){
         unlisten();
         if(FAR_RING_SCOPES.includes(String(scope?.kind??''))){
           const ct=ST.centerTap;
@@ -3444,6 +3450,15 @@ __esmLocal266=bind;
       if(!hr?.running||hr.phase!=='FIGHT'){ST.basicImpactSerial=null;ST.positioning=false;ST.lastReason='hitrun_'+(hr?.phase||'off');return;}
 
       if(!canFight()){ST.positioning=false;ST.lastReason='low_hp_or_disabled';return;}
+
+      if(stageWave){
+        // No radial recovery against a wave mob: that would walk the actor
+        // back toward the very mobs we just stopped chasing. Cast in place;
+        // native isValidRange() remains the final range authority.
+        if(ST.positioning&&ST.moveGoal){ST.ownMove=true;try{r.m.stop?.();}finally{ST.ownMove=false;}}
+        resetRingRecovery();ST.positioning=false;ST.moveGoal=null;
+        ST.lastReason='stage_wave_target';fastCast(r);return;
+      }
 
       
 
