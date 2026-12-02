@@ -1,5 +1,6 @@
 # KVPV Memory
 Daily log `.workbuddy-ai/memory/YYYY-MM-DD.md` (append-only). Durable invariants only.
+User order 2026-12-03: mọi thay đổi code/build phải ghi vào **cả** daily log và `MEMORY.md` này, không chỉ daily log.
 
 ## User shortcuts
 - "mở 2 acc" = mở/gắn lại cả 2 tab game KVPV, không cần hỏi lại profile/URL. Edge chạy qua junction `C:\Users\admin\.kvpv-edge-link` với `--remote-debugging-port=9222`; `Default` = actor `10228867268946`, gg_id `3495fd15a0a1f981`; `Profile 3` = actor `10228867268941`, gg_id `3495fdcf53b37981`. Lệnh chi tiết ở `AI_CONTEXT/HANDOFF.md` mục 20. Tab mới thường không tự attach: gọi `attach(tabId)` trong KVPV extension service worker tương ứng (hàm global của `background.js`), rồi verify `__KVPV_OWN_ACTOR_ID` + `__KVPV_LIVE_BUILD` trên cả 2 tab. Nếu chưa có CDP 9222 thì restart Edge với flag trước.
@@ -16,7 +17,7 @@ Daily log `.workbuddy-ai/memory/YYYY-MM-DD.md` (append-only). Durable invariants
 
 ## Policy/arbitration
 - No KNB/fee/GM/forced holy proc; `allowKNB=false`. Keep `MAP_SKILL_SWEEP(_COMMIT)`, `GAP_SKILL_RETREAT`, `PLAYER_ASK_AT`, `ENTRY_POLICY.manual`, `EVENT_PRIORITY`. Host 98 ON; saved `false` wins.
-- `KVPV_SCENE_ENTRY_GUARD` wraps `rqEtScene`, NO blanket rejection: named holds via `lock()`/`sync()` or `source:` holds from `KVPV_MODULE_SCENARIOS`; settled far ring adds a hold. Unlock/expiry/resume frees; common scene bypasses; exit `0` + same-map allowed. Beast 48 holds 3h cooldown.
+- `KVPV_SCENE_ENTRY_GUARD` **không còn bọc `rqEtScene`** (bỏ ở `a280627`): `status()` là stub `installed:false`, không hold/không chặn đổi map. `exit(reason)` là API thoát phó bản duy nhất: cần `isInMission`, qua native `checkEnterScene(0,false)===true` rồi `rqEtScene(0,1)`; chặn dead/user_ui/manual/event_hold. Beast 48 holds 3h cooldown.
 - Scenarios: config → generated module → `KVPV_MODULE_SCENARIOS`; dashboard edits regen only; explicit build+rollback; `npm run scenarios:check`.
 - Combat lanes `player|companion|movement`; win movement lane before mover/speed; `forceClaim()` emergency-only. Watchdog repairs `waiting_ready_skill_thuong_or_tuyet_hoc`/`combat_dispatch_wait`. TH300 start always `HITRUN_AUTO.rearm()`.
 
@@ -26,6 +27,7 @@ Daily log `.workbuddy-ai/memory/YYYY-MM-DD.md` (append-only). Durable invariants
 - `84-basic310`/`71` claim movement before move/boost. `KVPV_TH300.recoverFarRing()`: one 306/307 radial `moveTo` off-band or `fastCast()` on band; rearm retries 600ms. Watchdog uses physical scope.
 - Band 300..310, TQ 306, LL/PV 307, stand still; radial recovery 1500ms/eps .001. `09-range-keeper310` never withdraws in `ringRecovery()`; stall <0.5/1200ms → radial retry. Profiles 306/307 @50ms main.
 - `reacquireFarTarget()` `selectTar(1,-1)` ≤1/s, no steal; key has `occ/id`; release HitRun before reselect; target-id change = clean handoff. TQ eligibility also keys on `(id,occ)` pair: same id + new occ is a new generation. Watchdog 4s/5s repairs target/TH300/HitRun/package.
+- TQ tự vượt chỉ ghi `m.auto`; trong ải native `challenge(cfg[0])` bị chính `checkEnterScene` từ chối khi `isInMission` còn true (noti "Trong phó bản không thể đổi sang phó bản khác"). Gate `waiting_stage_spawn` chặn press khi `isInMission && 0 quái`. `09-modes.frozenStageExit`: TQ + `TQ_AUTO_CONTROL.requested` + `curWare>=cfg[2]` + 0 quái + no-cast 90s (`KVPV_FAR_FROZEN_EXIT_MS`) → `SCENE_ENTRY_GUARD.exit('far_stage_frozen')` 1 lần/key `map/curLv/ware`, cooldown 180s, cap 2/level (`farWatchdog.stageExit`).
 
 ## Features/dashboard
 - TQ focus OFF default; ON blocks LL/PV auto-entry. Beast `23`: scene 48 (3 bosses/3h + hold), 49 quests, Long Phách 60s; Phượng Huyết red-dot.
