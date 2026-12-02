@@ -78,6 +78,10 @@ export function initialize(){
 
  const actor=String(W.__KVPV_OWN_ACTOR_ID||''),same=carry?.actor===actor;
 
+ // A clone yields its whole combat profile while a private-boss invite is
+ // pending. If the leader abandons that invite, the pending row can stay
+ // forever (joinSent=true, no ack) and keep KVPV_MODE off for hours. Bound it.
+ const PENDING_TTL_MS=120000;
  const S={enabled:true,timer:null,locks:new Set(same?carry.locks:[]),pending:same?carry.pending:null,leader:same?carry.leader:null,roster:same?carry.roster:[],saved:same?carry.saved:null,inviteAt:same&&carry.inviteAt?carry.inviteAt:{},createKey:'',createAttempts:0,createAt:0,reason:'waiting_boss',error:'',refreshAt:0};
 
  const user=__captureESMFunction((__esmLocal1=(()=>W._Ba?._rJ?._O$?.ins)),"user"),model=__captureESMFunction((__esmLocal2=(()=>W._Ba?._MT?.the_secret_of_the_stars?._Gvt?.instance)),"model"),rpc=__captureESMFunction((__esmLocal3=(()=>W._Ba?._MT?.the_secret_of_the_stars?._jvt?.ins)),"rpc");
@@ -150,7 +154,18 @@ __esmLocal13=restore;
 
  function tick(){if(__getKVPV2()?.manual===true)return;try{
 
-  if(!S.enabled||!owned())return;if(__getKVPV4()?.active?.()){S.reason='guild_boss_priority';return;}restore();const peers=__getKVPV7()?.status?.()?.accounts??[];
+  if(!S.enabled||!owned())return;if(__getKVPV4()?.active?.()){S.reason='guild_boss_priority';return;}
+
+  if(S.pending){const p=S.pending,started=Math.max(Number(p.at||0),Number(p.joinAt||0),Number(p.inviteAt||0));
+   if(started>0&&Date.now()-started>PENDING_TTL_MS){
+    S.locks.delete('accept/'+p.map+'/'+p.level+'/'+p.line+'/'+p.team);
+    S.pending=null;if(W.KVPV?.core?.scene?.status?.()?.tag==='boss-private-invite')W.KVPV.core.scene.release?.('combat');
+    S.reason='private_boss_invitation_expired';restore();
+    if(W.KVPV_TQ_AUTO_CONTROL?.status?.()?.requested===true&&!__getKVPV3()?.hold?.()){
+     const st=W._Ba?._Co?._Mo?.ins;if(st)st.auto=true;__getKVPV6()?.armTianQuan?.();}
+    return;}}
+
+  restore();const peers=__getKVPV7()?.status?.()?.accounts??[];
 
   const peerIds=peers.map(__captureESMFunction((__esmLocal15=(p=>String(p.actor))),""));
   let rawInvite=null;
@@ -257,7 +272,7 @@ __esmLocal13=restore;
 
    const key='accept/'+map+'/'+level+'/'+line+'/'+team;
 
-   if(S.locks.has(key))continue;S.locks.add(key);S.pending={leader:S.leader,map,level,line,team,exitSent:false,joinSent:false};
+   if(S.locks.has(key))continue;S.locks.add(key);S.pending={leader:S.leader,map,level,line,team,at:Date.now(),exitSent:false,joinSent:false};
 
    hold();S.reason='private_boss_invitation_priority';return;
 
