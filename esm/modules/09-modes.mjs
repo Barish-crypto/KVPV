@@ -179,6 +179,11 @@ __esmLocal4=releaseEntryMove;
         (tqNoHeal()||!hr?.running||hr.phase==='FIGHT');
       const farStandStill=['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(scope?.kind)&&
         W.KVPV_MOVE_ATTACK?.standStill?.()===true;
+      // A Tian Quan wave mob is not the promoted boss, so eligible() rejects
+      // it and native auto used to chase it into melee. Hold the standoff for
+      // the whole active stage while stand-still is requested.
+      const stageHold=scope?.kind==='THIEN'+'_QUAN'&&scope?.inside===true&&
+        W.KVPV_MOVE_ATTACK?.standStill?.()===true;
       // A bounded centre probe (post-boss or undetected-boss) is a deliberate
       // waypoint, not a native chase. It must pass even when the native client
       // has not selected a boss yet, so no target position is required here.
@@ -191,7 +196,7 @@ __esmLocal4=releaseEntryMove;
       }
       if(farStandStill&&W.KVPV_MOVE_ATTACK?.ringRecovery?.()!==true&&scopedMode&&valid()&&scope?.inside&&
          Array.isArray(hp)&&Number(hp[1])>0&&Number(hp[0])>0&&
-         __getKVPV2()?.eligible?.(target)){
+         (stageHold||__getKVPV2()?.eligible?.(target))){
         log('TQ-STAND','blocked native movement');return;
       }
       // Ring recovery can stay armed while the boss keeps closing, so the
@@ -201,7 +206,7 @@ __esmLocal4=releaseEntryMove;
       // goal may move inward; a too-close actor may only correct outward.
       if(farStandStill&&scopedMode&&valid()&&scope?.inside&&a&&b&&
          Array.isArray(hp)&&Number(hp[1])>0&&Number(hp[0])>0&&
-         __getKVPV2()?.eligible?.(target)&&Number.isFinite(x)&&Number.isFinite(y)){
+         (stageHold||__getKVPV2()?.eligible?.(target))&&Number.isFinite(x)&&Number.isFinite(y)){
         const goal=Number(W.KVPV_FAR_STANDOFF?.goalFor?.(scope?.kind)??310);
         const dNow=Math.hypot(a.x-b.x,a.y-b.y),dWay=Math.hypot(x-b.x,y-b.y);
         const onBand=Math.abs(dNow-goal)<=5;
@@ -224,7 +229,7 @@ __esmLocal4=releaseEntryMove;
 
         Array.isArray(hp)&&Number(hp[1])>0&&Number(hp[0])>0&&
 
-        (expeditionBoss||__getKVPV2()?.eligible?.(target))&&Number.isFinite(entryGoal)&&entryGoal>0&&a&&b&&Number.isFinite(x)&&Number.isFinite(y)&&Math.hypot(x-b.x,y-b.y)<closeLimit){
+        (expeditionBoss||stageHold||__getKVPV2()?.eligible?.(target))&&Number.isFinite(entryGoal)&&entryGoal>0&&a&&b&&Number.isFinite(x)&&Number.isFinite(y)&&Math.hypot(x-b.x,y-b.y)<closeLimit){
 
         const d=Math.hypot(a.x-b.x,a.y-b.y);
 

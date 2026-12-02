@@ -2522,7 +2522,12 @@ __esmLocal214=atPosition;
     const r=role();
     if(!canFight()){ST.castBlock='cannot_fight';return false;}
     if(ST.positioning){ST.castBlock='positioning';return false;}
-    if(!atPosition(r)){
+    // During a Tian Quan wave the selected target can be a mob rather than the
+    // promoted boss. Keep the actor on the ring, but let native isValidRange()
+    // decide those close mob casts instead of requiring 310 from every mob.
+    const scope=__getKVPV4()?.status?.();
+    const stageWaveTarget=scope?.kind===STAGE_KIND&&scope?.inside===true&&!eligible(r.c?.target);
+    if(!atPosition(r)&&!stageWaveTarget){
       const d=radius(r.a,r.c?.target),goal=targetDistance();
       ST.castBlock=goal===null?'no_ring_goal':'distance_'+(Number.isFinite(d)?Math.round(d*100)/100:'?')+'_goal_'+goal;
       return false;
@@ -2554,8 +2559,13 @@ __esmLocal215=castReady;
       // Keep ownership while holding the firing position too: native AI otherwise
 
       // immediately chases back into its original attack radius after arrival.
-
-      if(ST.running&&__getKVPV4()?.status?.()?.kind!=='TRU_TIEN'&&(canFight()||entryGuard())&&eligible(r.c?.target)&&!towerFinish()&&!ST.ownMove&&W.KVPV_MOVE_ATTACK?.owning?.()!==true){ST.blockedSteering++;return undefined;}
+      // During a Tian Quan ascension wave the native target can be a mob that
+      // is not the promoted boss. It must not pull the actor off the 310 ring
+      // either, so the standoff holds for the whole active stage scope.
+      const scope=__getKVPV4()?.status?.();
+      const stageHold=scope?.kind===STAGE_KIND&&scope?.inside===true;
+      if(ST.running&&scope?.kind!=='TRU_TIEN'&&(canFight()||entryGuard())&&
+         (eligible(r.c?.target)||stageHold)&&!towerFinish()&&!ST.ownMove&&W.KVPV_MOVE_ATTACK?.owning?.()!==true){ST.blockedSteering++;return undefined;}
 
       return native.apply(this,args);
 
@@ -3559,8 +3569,11 @@ __esmLocal266=bind;
           :(recoverRetries>0?(recoverRetries%2?1:-1)*Math.min(15,5*recoverRetries)*Math.PI/180:0);
         const x=b.x+(ux*Math.cos(recoverAngle)-uy*Math.sin(recoverAngle))*goal,
           y=b.y+(ux*Math.sin(recoverAngle)+uy*Math.cos(recoverAngle))*goal;
-        if(typeof r.m.running==='function'&&r.m.running()&&ST.moveGoal&&
-           Math.hypot(ST.moveGoal.x-x,ST.moveGoal.y-y)<15){
+        // A blocked native path can report running=false between retries, so
+        // do not require it here. Track the real distance against the last
+        // issued waypoint; otherwise ringRecoveryAt is cleared every tick and
+        // the small-arc retry never fires.
+        if(ST.moveGoal&&Math.hypot(ST.moveGoal.x-x,ST.moveGoal.y-y)<15){
           // The mover can stay "running" forever on a blocked radial path.
           // Track real distance progress, not path activity: a stalled path is
           // stopped and re-issued so the actor cannot idle outside 300..310.

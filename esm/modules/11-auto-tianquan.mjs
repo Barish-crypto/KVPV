@@ -89,6 +89,17 @@ export function initialize(){
     if(!requested||W.__KVPV_UNIVERSAL_HALTED===true){autoVuot.lastReason='tq_not_requested';return;}
     if(scope?.inside!==true){
       if(enterFromCommon(scope))return;
+      // A stale stage-auto flag outside the stage makes the native client
+      // chase the nearest mob. It was observed pulling the actor from 68 to 0
+      // distance and killing it after leaving a far-ring map. Keep auto only
+      // for a fresh entry request; clear it when Daily has no stage to enter.
+      const {m}=stageWave();
+      if(m?.auto===true&&W.KVPV_DAILY?.tuVuotStatus?.()?.inStage!==true&&
+         Date.now()-autoVuot.lastAt>30000){
+        try{m.auto=false;}
+        catch(error){autoVuot.lastReason='stale_auto_clear_error';return;}
+        autoVuot.nativeAuto=false;autoVuot.lastReason='stale_native_auto_cleared_outside';return;
+      }
       if(autoVuot.lastReason==='idle')autoVuot.lastReason='not_tian_quan';return;
     }
     if(scope?.kind!==STAGE_KIND){autoVuot.lastReason='not_tian_quan';return;}
