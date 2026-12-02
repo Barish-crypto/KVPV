@@ -118,12 +118,19 @@ __esmLocal1=status;
   // mob while the stage boss is already alive. Used by the auto-pass settle
   // gate so it never writes stage.auto on top of a live boss.
   function bossPresent(){try{
+    const st=status();
+    if(st?.inside!==true)return false;
+    // Wave mobs are native type 1 too; only the stage cfg occ identifies the
+    // promoted boss. Fall back to the target proof when cfg has no occ.
+    const expected=Number(st.expectedOcc);
+    if(!Number.isFinite(expected)||expected<=0)return st.stageBossMatches===true;
     const actor=String(W._Ba?._rJ?._O$?.ins?.actorId??'');
     if(!actor||actor!==String(W.__KVPV_OWN_ACTOR_ID??''))return false;
     const roles=Object.values(W._C?._Ba?.instance?.getRoles?.()??{});
     for(const role of roles){
       if(!role?.property||role.isValid===false)continue;
       if(Number(role.property.get('type'))!==1)continue;
+      if(Number(role.property.get('occ'))!==expected)continue;
       const hp=role.property.get('hp');
       if(Array.isArray(hp)&&Number(hp[0])<=0)continue;
       return true;
