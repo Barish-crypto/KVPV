@@ -149,14 +149,17 @@ export function initialize(){
   const inFarMap=__captureESMFunction((__esmLocal1=(()=>(__getKVPV2()??__getKVPV10())?.inside?.()!==false)),"inFarMap");
   const tqDistance=__captureESMFunction((__esmLocal3=(()=>Number(__getKVPV9()?.distance??310))),"tqDistance");
 
-  let entryMoveHook=null,farRingRecoveryPasses=0,lastOutsideRetreatAt=0,outsideRetreats=0;
+  let entryMoveHook=null,farRingRecoveryPasses=0,lastOutsideRetreatAt=0,outsideRetreats=0,outsideRangeSteps=0;
+  const outsideRangeGoal=()=>Number(W.KVPV_TQ_OUTSIDE_RANGE_GOAL??190);
+  const outsideRangeMax=()=>Number(W.KVPV_TQ_OUTSIDE_RANGE_MAX??230);
+  const outsideMeleeMin=()=>Number(W.KVPV_TQ_OUTSIDE_MELEE_MIN??120);
 
   function releaseEntryMove(){const h=entryMoveHook;if(h&&h.m.moveTo===h.fn){if(h.own)Object.defineProperty(h.m,'moveTo',h.own);else delete h.m.moveTo;}entryMoveHook=null;}
 __esmLocal4=releaseEntryMove;
 
   // The outside guard only sees native moveTo calls. A map exit or a mob that
   // walks onto the actor can leave it already in melee with no new path to
-  // block, so the existing 250 ms map watcher also runs this bounded retreat.
+  // block, so the existing 250 ms map watcher also runs this bounded step.
   function retreatOutsideMob(scope,reason='outside native mob proximity'){
     if(scope?.kind!=='OUTSIDE'||scope?.inside===true)return false;
     if(W.KVPV_TQ_AUTO_CONTROL?.status?.()?.requested!==true)return false;
@@ -164,16 +167,19 @@ __esmLocal4=releaseEntryMove;
     if(!valid()||W._Ba?._rJ?._O$?.ins?.isDead===true||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return false;
     const me=W._C?._Ba?.instance?.getRole?.(Number(initialActor));
     const m=me?.getComponent?.(W._d?._Yct?._zet);
-    const target=me?.getComponent?.(W._d?._Yct?._Het)?.target;
+    const combat=me?.getComponent?.(W._d?._Yct?._Het);
+    const target=combat?.target;
     if(!m||!target||Number(target.property?.get?.('type'))!==1)return false;
     if(W.KVPV_MOVE_ATTACK?.owning?.()===true)return false;
     const a=me?.property?.get?.('position'),b=target?.property?.get?.('position');
     if(!a||!b||![a.x,a.y,b.x,b.y].every(value=>Number.isFinite(Number(value))))return false;
     const d=Math.hypot(a.x-b.x,a.y-b.y);
-    if(!Number.isFinite(d)||d>=120)return false;
+    const goal=outsideRangeGoal(),tooClose=d<outsideMeleeMin();
+    // Never chase a distant mob; only restore the small native-range band.
+    const outOfRange=d<=outsideRangeMax()&&combat?.isValidRange?.()!==true;
+    if(!Number.isFinite(d)||(!tooClose&&!outOfRange))return false;
     const now=Date.now();if(now-lastOutsideRetreatAt<1000)return false;
-    const goal=Number(W.KVPV_FAR_STANDOFF?.goalFor?.(scope?.kind)??310);
-    if(!Number.isFinite(goal)||goal<=120)return false;
+    if(!Number.isFinite(goal)||goal<=outsideMeleeMin())return false;
     const ux=d>0.001?(a.x-b.x)/d:1,uy=d>0.001?(a.y-b.y)/d:0;
     try{
       m.stop?.();
@@ -181,7 +187,8 @@ __esmLocal4=releaseEntryMove;
       const move=hook?.native??m.moveTo;
       if(typeof move!=='function')return false;
       move.call(m,b.x+ux*goal,b.y+uy*goal);
-      lastOutsideRetreatAt=now;outsideRetreats++;
+      lastOutsideRetreatAt=now;
+      if(tooClose)outsideRetreats++;else outsideRangeSteps++;
       log('TQ-STAND',reason+':d='+Math.round(d));
       return true;
     }catch(error){S.lastError=String(error?.message||error);}
@@ -202,7 +209,8 @@ __esmLocal4=releaseEntryMove;
 
       const scope=__getKVPV2()?.status?.(),hr=__getKVPV3()?.status?.(false);
 
-      const target=me?.getComponent?.(W._d?._Yct?._Het)?.target,hp=me?.property?.get?.('hp');
+      const combat=me?.getComponent?.(W._d?._Yct?._Het);
+      const target=combat?.target,hp=me?.property?.get?.('hp');
 
       const expeditionBoss=scope?.kind==='EXPEDITION'&&__getKVPV2()?.expeditionFinalBoss?.(target)===true;
       const castDistance=expeditionBoss?Number(__getKVPV2()?.expeditionCastDistance?.(target)):NaN;
@@ -232,22 +240,24 @@ __esmLocal4=releaseEntryMove;
       }
       // Outside a far-ring map the TQ profile is waiting for its next entry.
       // Native auto still picks nearby mobs and used to drag the actor to melee
-      // (169 -> 30 -> 13 distance). Stage entry uses rqEtScene, not moveTo, so
-      // dropping these native chase paths does not delay the next entry.
+      // (169 -> 30 -> 13 distance). Stage entry uses rqEtScene, not moveTo.
       // This must not depend on scopedMode: the 250 ms map watcher clears it
       // on map/floor changes and internal stops, which is exactly when the
       // actor can be in OUTSIDE with stale native auto and a mob target.
+      // One bounded radial step into the native-range band still has to pass,
+      // otherwise the actor parks at 215 and every cast says waiting_native_range.
       if(outsideHold&&valid()&&scope?.inside!==true&&target&&
          Number(target.property?.get?.('type'))===1&&
          Array.isArray(hp)&&Number(hp[1])>0&&Number(hp[0])>0&&
          Number.isFinite(x)&&Number.isFinite(y)&&
          W.KVPV_MOVE_ATTACK?.owning?.()!==true){
-        // A map exit can drop the actor next to a mob before any waypoint is
-        // issued. Stop legacy motion, then take one bounded radial step back
-        // to the standoff ring; entry itself uses rqEtScene, so this cannot
-        // delay the next Thiên Quan attempt.
-        if(a&&b&&Math.hypot(a.x-b.x,a.y-b.y)<120){
-          retreatOutsideMob(scope,'retreated from outside native mob');return;
+        const dNow=a&&b?Math.hypot(a.x-b.x,a.y-b.y):NaN;
+        const needStep=Number.isFinite(dNow)&&dNow<=outsideRangeMax()&&
+          (dNow<outsideMeleeMin()||combat?.isValidRange?.()!==true);
+        if(needStep){
+          retreatOutsideMob(scope,dNow<outsideMeleeMin()
+            ?'retreated from outside native mob':'stepped into outside native range');
+          return;
         }
         log('TQ-STAND','blocked outside native mob chase');return;
       }
@@ -936,7 +946,7 @@ __esmLocal17=cleanState;
       longRangeProof:z.long?.confirmedSkills||z.long?.confirmedOver300||[],longScan:z.long?.operation==='SCAN',
 
       range281Enabled:z.range?.enabled===true && z.range?.hookAttached===true,
-      farTargetSearches,farForcedKey:lastFarForcedKey,farRingRecoveryPasses,outsideRetreats,
+      farTargetSearches,farForcedKey:lastFarForcedKey,farRingRecoveryPasses,outsideRetreats,outsideRangeSteps,
       farWatchdog:{recoveries:farWatchdogRecoveries,noCastMs:FAR_NO_CAST_WATCHDOG_MS,
         cooldownMs:FAR_WATCHDOG_COOLDOWN_MS,castCount:lastFarCastCount,
         lastCastAt:lastFarCastAt<0?null:lastFarCastAt,

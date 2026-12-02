@@ -2565,13 +2565,29 @@ __esmLocal215=castReady;
       const scope=__getKVPV4()?.status?.();
       const stageHold=scope?.kind===STAGE_KIND&&scope?.inside===true;
       // While the desktop TQ profile is armed, an outside/common map is only
-      // a transit state. Native auto must not steer into a random mob there;
-      // entry itself uses rqEtScene, not moveTo, so blocking paths is safe.
+      // a transit state. Native auto must not steer into a random mob there,
+      // but one bounded step into native range must pass or the actor parks
+      // at 215 and never casts. Entry itself uses rqEtScene, not moveTo.
       const outsideHold=scope?.kind==='OUTSIDE'&&scope?.inside!==true&&
         W.KVPV_TQ_AUTO_CONTROL?.status?.()?.requested===true&&
         !W.KVPV?.core?.scene?.status?.()?.owner;
+      const outsideGoal=Number(W.KVPV_TQ_OUTSIDE_RANGE_GOAL??190);
+      const outsideMax=Number(W.KVPV_TQ_OUTSIDE_RANGE_MAX??230);
+      const outsideMin=Number(W.KVPV_TQ_OUTSIDE_MELEE_MIN??120);
+      const targetPos=prop(r.c?.target,'position');
+      const tx=Number(targetPos?.x),ty=Number(targetPos?.y);
+      const dNow=radius(r.a,r.c?.target);
+      const dWay=Number.isFinite(Number(args[0]))&&Number.isFinite(Number(args[1]))&&
+        Number.isFinite(tx)&&Number.isFinite(ty)
+        ?Math.hypot(Number(args[0])-tx,Number(args[1])-ty):NaN;
+      const outsideStep=outsideHold&&Number.isFinite(dNow)&&dNow<=outsideMax&&
+        Number.isFinite(outsideGoal)&&outsideGoal>outsideMin&&
+        (dNow<outsideMin||r.c?.isValidRange?.()!==true)&&
+        Number.isFinite(dWay)&&dWay>=outsideMin-1&&dWay<=outsideMax+1;
       if(ST.running&&scope?.kind!=='TRU_TIEN'&&(canFight()||entryGuard())&&
-         (eligible(r.c?.target)||stageHold||outsideHold)&&!towerFinish()&&!ST.ownMove&&W.KVPV_MOVE_ATTACK?.owning?.()!==true){ST.blockedSteering++;return undefined;}
+         (eligible(r.c?.target)||stageHold||outsideHold)&&!towerFinish()&&!ST.ownMove&&W.KVPV_MOVE_ATTACK?.owning?.()!==true){
+        if(!outsideStep){ST.blockedSteering++;return undefined;}
+      }
 
       return native.apply(this,args);
 
