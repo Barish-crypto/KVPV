@@ -3550,7 +3550,13 @@ __esmLocal266=bind;
         ST.positionPause=null;ST.positionRetries=0;ST.positionOffset=0;
         if(!a||!b){ST.lastReason='unknown_position';recoverCast();return;}
         const ux=(a.x-b.x)/Math.max(d,1),uy=(a.y-b.y)/Math.max(d,1);
-        const recoverAngle=towerRecover?(ST.ringRecoveryRetries%2?1:-1)*Math.min(45,15+ST.ringRecoveryRetries*15)*Math.PI/180:0;
+        // A radial waypoint can land on an unwalkable THIEN_QUAN boundary and
+        // leave the actor frozen at 320 with a live timer. Retry with a small
+        // alternating arc on the same ring; towers keep their wider sequence.
+        const recoverRetries=ST.ringRecoveryRetries;
+        const recoverAngle=towerRecover
+          ?(recoverRetries%2?1:-1)*Math.min(45,15+recoverRetries*15)*Math.PI/180
+          :(recoverRetries>0?(recoverRetries%2?1:-1)*Math.min(15,5*recoverRetries)*Math.PI/180:0);
         const x=b.x+(ux*Math.cos(recoverAngle)-uy*Math.sin(recoverAngle))*goal,
           y=b.y+(ux*Math.sin(recoverAngle)+uy*Math.cos(recoverAngle))*goal;
         if(typeof r.m.running==='function'&&r.m.running()&&ST.moveGoal&&
@@ -3570,7 +3576,10 @@ __esmLocal266=bind;
             // Resetting to idle here used to leave the actor off-band with no
             // waypoint and no cast until the next watchdog pass. Retry once
             // more from a clean sample instead of ending the recovery.
-            resetRingRecovery();ST.moveGoal=null;ST.lastMove=-Infinity;
+            // THIEN_QUAN keeps cycling small offsets: resetting to radial 0
+            // would put it back on the blocked boundary waypoint.
+            if(towerRecover)resetRingRecovery();else ST.ringRecoveryRetries=1;
+            ST.moveGoal=null;ST.lastMove=-Infinity;
             ST.lastReason='ring_recovery_reissue';
           }
         }else if(ST.ringRecoveryAt!==null){
