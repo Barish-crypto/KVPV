@@ -52,13 +52,15 @@ export function initialize(){
 const affiliateIds=()=>{const cfg=__getKVPV1()?.config??{};return [String(cfg.tinhThanMainId||actor||''),String(cfg.tinhThanCloneId||'')].filter(Boolean);};
 const selectedAccount=()=>affiliateIds().includes(actor);
 
-const S={timer:null,pending:same?c.pending:null,lastAction:same?c.lastAction:-Infinity,queried:false,entries:same?c.entries:0,refreshes:same?c.refreshes:0,confirmed:same?c.confirmed:0,lease:same?c.lease:false,stageAuto:same?c.stageAuto:null,reason:'waiting_idle',error:''};
+const S={timer:null,pending:same?c.pending:null,retryAfter:same?Number(c.retryAfter)||0:0,lastAction:same?c.lastAction:-Infinity,queried:false,entries:same?c.entries:0,refreshes:same?c.refreshes:0,confirmed:same?c.confirmed:0,lease:same?c.lease:false,stageAuto:same?c.stageAuto:null,reason:'waiting_idle',error:''};
 
 const model=__captureESMFunction((__esmLocal1=(()=>W._Ba?._Yo?.marryFight?._Z9t?.ins)),"model"),rpc=__captureESMFunction((__esmLocal2=(()=>W._Ba?._Yo?.marryFight?._qGt?.ins)),"rpc");
 
 const own=__captureESMFunction((__esmLocal3=(()=>actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"own");
 
 const map=__captureESMFunction((__esmLocal4=(()=>Number(W._C?._Mn?._Cn?.currentID))),"map");
+
+const PENDING_ACK_TIMEOUT_MS=30000,PENDING_ACK_RETRY_MS=30000;
 
 function release(){if(S.lease)W.KVPV?.core?.scene?.release?.('daily');S.lease=false;const stage=W._Ba?._Co?._Mo?.ins;if(S.stageAuto===true&&stage?.auto===false&&!__getKVPV2()?.hold?.())stage.auto=true;S.stageAuto=null;}
 __esmLocal5=release;
@@ -71,8 +73,12 @@ __esmLocal6=safe;
 function tick(){try{
 
 if(!own())return;const m=model(),r=rpc();if(!m||!r){S.reason='waiting_native_model';return;}
+if(Date.now()<S.retryAfter){S.reason='waiting_ack_cooldown';return;}
 
 if(S.pending){const p=S.pending;
+ // A native entry/refresh ACK can be swallowed by an unrelated scene change.
+ // Never renew the daily lease forever: release it and back off once.
+ if(Date.now()-Number(p.at||0)>PENDING_ACK_TIMEOUT_MS){release();S.pending=null;S.retryAfter=Date.now()+PENDING_ACK_RETRY_MS;S.lastAction=Date.now();S.reason='ack_timeout_released';return;}
 
  if(p.kind==='refresh'){if(m.getFightInfo?.()!==p.list&&m.getCanRef?.()===false){S.pending=null;S.confirmed++;S.reason='free_refresh_confirmed';}else{S.reason='waiting_refresh_ack_no_retry';return;}}
 
@@ -119,7 +125,7 @@ function stop(reason){if(S.timer!==null)(__getKVPV5()?.timers?.clearInterval??W.
 __esmLocal12=stop;
 
 
-W.KVPV_MARRY_ARENA=Object.freeze({sync:tick,stop,status:__captureESMFunction((__esmLocal13=(()=>({enabled:true,reason:S.reason,lastError:S.error,entries:S.entries,freeRefreshes:S.refreshes,confirmed:S.confirmed,teamPower:model()?.getTotalFightVal?.()??null,remaining:model()?.getRemainCount?.()??null,freeRefresh:model()?.getCanRef?.()===true,pending:S.pending?{kind:S.pending.kind,tier:S.pending.tier,at:S.pending.at}:null,allowKNB:false,selectedAccount:selectedAccount()}))),"status"),_handoff:__captureESMFunction((__esmLocal14=(()=>({actor,pending:S.pending,lastAction:S.lastAction,entries:S.entries,refreshes:S.refreshes,confirmed:S.confirmed,lease:S.lease,stageAuto:S.stageAuto}))),"_handoff")});
+W.KVPV_MARRY_ARENA=Object.freeze({sync:tick,stop,status:__captureESMFunction((__esmLocal13=(()=>({enabled:true,reason:S.reason,lastError:S.error,entries:S.entries,freeRefreshes:S.refreshes,confirmed:S.confirmed,teamPower:model()?.getTotalFightVal?.()??null,remaining:model()?.getRemainCount?.()??null,freeRefresh:model()?.getCanRef?.()===true,pending:S.pending?{kind:S.pending.kind,tier:S.pending.tier,at:S.pending.at}:null,retryInMs:Math.max(0,S.retryAfter-Date.now()),allowKNB:false,selectedAccount:selectedAccount()}))),"status"),_handoff:__captureESMFunction((__esmLocal14=(()=>({actor,pending:S.pending,retryAfter:S.retryAfter,lastAction:S.lastAction,entries:S.entries,refreshes:S.refreshes,confirmed:S.confirmed,lease:S.lease,stageAuto:S.stageAuto}))),"_handoff")});
 
 S.timer=(__getKVPV5()?.timers?.setInterval??W.setInterval)(tick,1000);tick();
 
