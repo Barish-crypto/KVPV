@@ -98,7 +98,9 @@ class GameBridge{
 
   removeSession(sid){this.wakeAt.delete(sid);for(const [id,s]of this.targets)if(s===sid)this.targets.delete(id);for(const [key,c]of this.contexts)if(c.sessionId===sid){this.contexts.delete(key);this.contextActors.delete(key);this.attempts.delete(c.uniqueId||key);this.errors.delete(c.uniqueId||key);this.inFlight.delete(key);this.contextInjections.delete(key);}}
 
-  async attach(info){if(this.targets.has(info.targetId))return this.targets.get(info.targetId);
+  async attach(info){const cached=this.targets.get(info.targetId);
+
+    if(cached){try{await this.cdp.send('Runtime.evaluate',{expression:'1',returnByValue:true},cached);return cached;}catch(_){this.removeSession(cached);}}
 
     const {sessionId}=await this.cdp.send('Target.attachToTarget',{targetId:info.targetId,flatten:true});this.targets.set(info.targetId,sessionId);
 
