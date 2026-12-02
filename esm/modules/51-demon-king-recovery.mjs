@@ -32,11 +32,14 @@ export function initialize(){
 
  const actor=String(W.__KVPV_OWN_ACTOR_ID||''),same=carry?.actor===actor;
 
- const S={timer:null,enabled:true,key:same?carry.key:null,since:same?carry.since:0,pending:same?carry.pending:null,selected:same?carry.selected:null,retargets:same?carry.retargets:0,exits:same?carry.exits:0,confirmed:same?carry.confirmed:0,reason:'observing',error:''};
+ const S={timer:null,enabled:true,key:same?carry.key:null,since:same?carry.since:0,pending:same?carry.pending:null,retryAfter:same?Number(carry.retryAfter)||0:0,lastTimeoutAt:same?Number(carry.lastTimeoutAt)||0:0,selected:same?carry.selected:null,retargets:same?carry.retargets:0,exits:same?carry.exits:0,confirmed:same?carry.confirmed:0,reason:'observing',error:''};
+
+ const EXIT_ACK_TIMEOUT_MS=30000,EXIT_ACK_RETRY_MS=30000;
 
  function tick(){if(__getKVPV3()?.manual===true)return;try{
 
   if(!S.enabled||!actor||String(W._Ba?._rJ?._O$?.ins?.actorId??'')!==actor||W.__KVPV_UNIVERSAL_HALTED)return;
+  if(Date.now()<S.retryAfter){S.reason='waiting_exit_ack_no_retry';return;}
 
   const scene=W._Ba?._$a,entry=scene?._yo?.ins?.intoSce,map=Number(W._C?._Mn?._Cn?.currentID??entry?.[0]);
 
@@ -46,7 +49,10 @@ export function initialize(){
 
   if(type!==10||Number(scene?.SceneUtil?.curScene)!==10||Number(entry?.[0])!==map){S.key=null;S.reason='other_scene_preserved';return;}
 
-  if(S.pending){S.reason='waiting_exit_ack_no_retry';return;}
+  if(S.pending){
+   if(Date.now()-Number(S.pending.at||0)>EXIT_ACK_TIMEOUT_MS){S.pending=null;S.retryAfter=Date.now()+EXIT_ACK_RETRY_MS;S.lastTimeoutAt=Date.now();S.key=null;S.selected=null;}
+   S.reason='waiting_exit_ack_no_retry';return;
+  }
 
   const daily=__getKVPV1()?.quickState?.(),lease=W.KVPV?.core?.scene?.status?.();
 
@@ -94,7 +100,7 @@ __esmLocal1=tick;
 __esmLocal2=stop;
 
 
- W.KVPV_DEMON_KING_RECOVERY=Object.freeze({sync:tick,stop,status:__captureESMFunction((__esmLocal3=(()=>({enabled:S.enabled,reason:S.reason,lastError:S.error,pending:S.pending,retargets:S.retargets,exits:S.exits,confirmed:S.confirmed}))),"status"),_handoff:__captureESMFunction((__esmLocal4=(()=>({actor,key:S.key,since:S.since,pending:S.pending,selected:S.selected,retargets:S.retargets,exits:S.exits,confirmed:S.confirmed}))),"_handoff")});
+ W.KVPV_DEMON_KING_RECOVERY=Object.freeze({sync:tick,stop,status:__captureESMFunction((__esmLocal3=(()=>({enabled:S.enabled,reason:S.reason,lastError:S.error,pending:S.pending,retryInMs:Math.max(0,S.retryAfter-Date.now()),lastTimeoutAt:S.lastTimeoutAt,retargets:S.retargets,exits:S.exits,confirmed:S.confirmed}))),"status"),_handoff:__captureESMFunction((__esmLocal4=(()=>({actor,key:S.key,since:S.since,pending:S.pending,retryAfter:S.retryAfter,lastTimeoutAt:S.lastTimeoutAt,selected:S.selected,retargets:S.retargets,exits:S.exits,confirmed:S.confirmed}))),"_handoff")});
 
  S.timer=(__getKVPV4()?.timers?.setInterval??W.setInterval)(tick,500);tick();
 

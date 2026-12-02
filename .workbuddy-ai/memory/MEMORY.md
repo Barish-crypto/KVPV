@@ -36,6 +36,6 @@ User order 2026-12-03: mọi thay đổi code/build phải ghi vào **cả** dai
 ## Features/dashboard
 - TQ focus OFF default; ON blocks LL/PV auto-entry. Beast `23`: scene 48 (3 bosses/3h + hold), 49 quests, Long Phách 60s; Phượng Huyết red-dot.
 - Linh Lung 922 guard 5s on real mismatch; `fighting` = `scope_ok`. `already_entered` skips until map change/force.
-- Marry arena (`65`) pending ACK tối đa 30s rồi `release()` lease `daily` + backoff 30s (`retryAfter`); nếu không, ACK bị nuốt sau đổi map sẽ renew lease vĩnh viễn và chặn `canStage` của TQ.
+- Marry arena (`65`) pending ACK tối đa 30s rồi `release()` lease `daily` + backoff 30s (`retryAfter`); nếu không, ACK bị nuốt sau đổi map sẽ renew lease vĩnh viễn và chặn `canStage` của TQ. Yêu Vương (`51`) cũng có pending exit timeout 30s + backoff, giữ nguyên reason `waiting_exit_ack_no_retry` để khỏi đụng scenario.
 - Standalone `dashboard/server.cjs` (127.0.0.1:8765). `Chỉ TQ`=12 modules+`scopeLock:'THIEN_QUAN'`; `Bật hết`=98/98+ALL; `Tất acc`=`actor:'*'`; `72` accepts `scopeLock`; `09-modes` refuses non-TQ.
 - `91-free-tq-rewards.js` holds `_Ba._j6._yeh` "Nhận(10)" countdown only inside TQ, restores native `_meh` on leave/stop, never calls `pickTpRwd()`; dashboard category `far`.
