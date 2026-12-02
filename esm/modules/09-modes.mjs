@@ -127,7 +127,7 @@ export function initialize(){
   // If the map was just entered and nothing casts for this long, leave it
   // instead of parking at 310 forever. The bound starts from the first
   // observation and only fires after the normal recovery path had two turns.
-  const FAR_FROZEN_EXIT_MS=20000;
+  const FAR_FROZEN_EXIT_MS=90000;
   W.KVPV_FAR_FROZEN_EXIT_MS ??= FAR_FROZEN_EXIT_MS;
   const farFrozenExitMs=()=>{const n=Number(W.KVPV_FAR_FROZEN_EXIT_MS);
     return Number.isFinite(n)&&n>=FAR_NO_CAST_WATCHDOG_MS?n:FAR_FROZEN_EXIT_MS;};
@@ -137,7 +137,9 @@ export function initialize(){
   // native client still reports isInMission, so challenge() is refused by its
   // own checkEnterScene gate and every tự vượt press dies client-side. Leave
   // that instance once, then let the normal entry path re-enter it.
-  const FAR_STAGE_EXIT_COOLDOWN_MS=60000;
+  // The window is deliberately long: a normal server spawn can take tens of
+  // seconds, and only a real freeze must pay for an instance exit.
+  const FAR_STAGE_EXIT_COOLDOWN_MS=180000;
   let lastFarStageExitAt=-Infinity;
   // The main actor can cast through TH300, transform mode or another sender.
   // TH300.castAttempts is counted on the owned actor's combat component only;
@@ -644,6 +646,7 @@ __esmLocal10=watchMap;
   // map/level/wave; the normal entry path re-enters it right after.
   function frozenStageExit(scope,now){
     if(scope?.inside!==true||String(scope?.kind??'')!=='THIEN'+'_QUAN')return false;
+    if(W.KVPV_TQ_AUTO_CONTROL?.status?.()?.requested!==true)return false;
     if(!valid()||W._Ba?._rJ?._O$?.ins?.isDead===true||now<Number(W.__KVPV_USER_UI_UNTIL||0))return false;
     if(W.document?.hidden===true||W.KVPV_ENTRY_POLICY?.manual===true||W.KVPV_EVENT_PRIORITY?.hold?.()===true)return false;
     const model=W._Ba?._Co?._Mo?.ins,stage=W._Ba?._$a?._yo?.ins;
