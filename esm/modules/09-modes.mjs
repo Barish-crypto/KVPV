@@ -149,65 +149,10 @@ export function initialize(){
   const inFarMap=__captureESMFunction((__esmLocal1=(()=>(__getKVPV2()??__getKVPV10())?.inside?.()!==false)),"inFarMap");
   const tqDistance=__captureESMFunction((__esmLocal3=(()=>Number(__getKVPV9()?.distance??310))),"tqDistance");
 
-  let entryMoveHook=null,farRingRecoveryPasses=0,lastOutsideRetreatAt=0,outsideRetreats=0,outsideRangeSteps=0;
-  let lastOutsideStepD=NaN,outsideStepRetry=0,lastOutsideStepAngle=0;
-  const OUTSIDE_STEP_ANGLES=Object.freeze([0,20,-20,10,-10]);
-  const outsideRangeGoal=()=>Number(W.KVPV_TQ_OUTSIDE_RANGE_GOAL??190);
-  const outsideRangeMax=()=>Number(W.KVPV_TQ_OUTSIDE_RANGE_MAX??320);
-  const outsideMeleeMin=()=>Number(W.KVPV_TQ_OUTSIDE_MELEE_MIN??120);
+  let entryMoveHook=null,farRingRecoveryPasses=0;
 
   function releaseEntryMove(){const h=entryMoveHook;if(h&&h.m.moveTo===h.fn){if(h.own)Object.defineProperty(h.m,'moveTo',h.own);else delete h.m.moveTo;}entryMoveHook=null;}
 __esmLocal4=releaseEntryMove;
-
-  // The outside guard only sees native moveTo calls. A map exit or a mob that
-  // walks onto the actor can leave it already in melee with no new path to
-  // block, so the existing 250 ms map watcher also runs this bounded step.
-  function retreatOutsideMob(scope,reason='outside native mob proximity'){
-    if(scope?.kind!=='OUTSIDE'||scope?.inside===true)return false;
-    if(W.KVPV_TQ_AUTO_CONTROL?.status?.()?.requested!==true&&W.KVPV_TH300_RUNNING!==true)return false;
-    if(W.KVPV?.core?.scene?.status?.()?.owner)return false;
-    if(!valid()||W._Ba?._rJ?._O$?.ins?.isDead===true||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return false;
-    const me=W._C?._Ba?.instance?.getRole?.(Number(initialActor));
-    const m=me?.getComponent?.(W._d?._Yct?._zet);
-    const combat=me?.getComponent?.(W._d?._Yct?._Het);
-    const target=combat?.target;
-    if(!m||!target||Number(target.property?.get?.('type'))!==1)return false;
-    if(W.KVPV_MOVE_ATTACK?.owning?.()===true)return false;
-    const a=me?.property?.get?.('position'),b=target?.property?.get?.('position');
-    if(!a||!b||![a.x,a.y,b.x,b.y].every(value=>Number.isFinite(Number(value))))return false;
-    const d=Math.hypot(a.x-b.x,a.y-b.y);
-    const band=W.KVPV_TQ_OUTSIDE_BAND?.(target)||{goal:outsideRangeGoal(),min:outsideMeleeMin(),max:outsideRangeMax()};
-    const goal=Number(band.goal),min=Number(band.min),max=Number(band.max);
-    const tooClose=d<min;
-    // Distance itself is unbounded: a valid target can spawn far outside the
-    // band. The waypoint below is still clamped to the target's own band, so
-    // this is a bounded approach, not a native melee chase.
-    const outOfRange=combat?.isValidRange?.()!==true;
-    if(!Number.isFinite(d)||(!tooClose&&!outOfRange))return false;
-    // A valid angled path can take several seconds. Stopping it every second
-    // and reissuing the blocked radial 0 waypoint was the last stuck case.
-    if(m.running?.()===true&&!tooClose)return false;
-    const now=Date.now();if(now-lastOutsideRetreatAt<1000)return false;
-    if(!Number.isFinite(goal)||goal<=min||!Number.isFinite(max))return false;
-    const ux=d>0.001?(a.x-b.x)/d:1,uy=d>0.001?(a.y-b.y)/d:0;
-    const stalled=!tooClose&&Number.isFinite(lastOutsideStepD)&&Math.abs(d-lastOutsideStepD)<5;
-    const retry=tooClose?0:stalled?(outsideStepRetry+1)%OUTSIDE_STEP_ANGLES.length:0;
-    const angle=OUTSIDE_STEP_ANGLES[retry]*Math.PI/180;
-    const rx=ux*Math.cos(angle)-uy*Math.sin(angle),ry=ux*Math.sin(angle)+uy*Math.cos(angle);
-    try{
-      m.stop?.();
-      const hook=entryMoveHook?.m===m?entryMoveHook:null;
-      const move=hook?.native??m.moveTo;
-      if(typeof move!=='function')return false;
-      move.call(m,b.x+rx*goal,b.y+ry*goal);
-      lastOutsideRetreatAt=now;lastOutsideStepD=d;outsideStepRetry=retry;
-      lastOutsideStepAngle=OUTSIDE_STEP_ANGLES[retry];
-      if(tooClose)outsideRetreats++;else outsideRangeSteps++;
-      log('TQ-STAND',reason+':d='+Math.round(d)+':a='+lastOutsideStepAngle);
-      return true;
-    }catch(error){S.lastError=String(error?.message||error);}
-    return false;
-  }
 
   function guardEntryMove(){
 
@@ -234,14 +179,8 @@ __esmLocal4=releaseEntryMove;
         (tqNoHeal()||!hr?.running||hr.phase==='FIGHT');
       const farStandStill=['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(scope?.kind)&&
         W.KVPV_MOVE_ATTACK?.standStill?.()===true;
-      // A Tian Quan wave mob is not the promoted boss, so eligible() rejects
-      // it and native auto used to chase it into melee. Hold the standoff for
-      // the whole active stage while stand-still is requested.
-      const stageHold=scope?.kind==='THIEN'+'_QUAN'&&scope?.inside===true&&
-        W.KVPV_MOVE_ATTACK?.standStill?.()===true;
-      const outsideHold=scope?.kind==='OUTSIDE'&&scope?.inside!==true&&
-        (W.KVPV_TQ_AUTO_CONTROL?.status?.()?.requested===true||W.KVPV_TH300_RUNNING===true)&&
-        !W.KVPV?.core?.scene?.status?.()?.owner;
+      // Chỉ 3 map far-ring giữ khoảng cách; wave mob cũng không được kéo ra khỏi vòng.
+      const stageHold=farStandStill&&scope?.inside===true;
       // A bounded centre probe (post-boss or undetected-boss) is a deliberate
       // waypoint, not a native chase. It must pass even when the native client
       // has not selected a boss yet, so no target position is required here.
@@ -251,31 +190,6 @@ __esmLocal4=releaseEntryMove;
          Number.isFinite(x)&&Number.isFinite(y)&&
          Math.hypot(x-centreTap.x,y-centreTap.y)<=0.001){
         log('TQ-STAND','centre tap waypoint');return native.apply(this,[x,y,...args]);
-      }
-      // Outside a far-ring map the TQ profile is waiting for its next entry.
-      // Native auto still picks nearby mobs and used to drag the actor to melee
-      // (169 -> 30 -> 13 distance). Stage entry uses rqEtScene, not moveTo.
-      // This must not depend on scopedMode: the 250 ms map watcher clears it
-      // on map/floor changes and internal stops, which is exactly when the
-      // actor can be in OUTSIDE with stale native auto and a mob target.
-      // One bounded radial step into the native-range band still has to pass,
-      // otherwise the actor parks at 215 and every cast says waiting_native_range.
-      if(outsideHold&&valid()&&scope?.inside!==true&&target&&
-         Number(target.property?.get?.('type'))===1&&
-         Array.isArray(hp)&&Number(hp[1])>0&&Number(hp[0])>0&&
-         Number.isFinite(x)&&Number.isFinite(y)&&
-         W.KVPV_MOVE_ATTACK?.owning?.()!==true){
-        const dNow=a&&b?Math.hypot(a.x-b.x,a.y-b.y):NaN;
-        const band=W.KVPV_TQ_OUTSIDE_BAND?.(target)||{min:outsideMeleeMin(),max:outsideRangeMax()};
-        const tooClose=Number.isFinite(dNow)&&dNow<Number(band.min);
-        const needStep=Number.isFinite(dNow)&&
-          (tooClose||combat?.isValidRange?.()!==true);
-        if(needStep){
-          retreatOutsideMob(scope,tooClose
-            ?'retreated from outside native mob':'stepped into outside native range');
-          return;
-        }
-        log('TQ-STAND','blocked outside native mob chase');return;
       }
       if(farStandStill&&W.KVPV_MOVE_ATTACK?.ringRecovery?.()!==true&&scopedMode&&valid()&&scope?.inside&&
          Array.isArray(hp)&&Number(hp[1])>0&&Number(hp[0])>0&&
@@ -510,7 +424,6 @@ __esmLocal8=syncTianQuanBoss;
     guardEntryMove();
 
     const scope=__getKVPV2()?.status?.();
-    retreatOutsideMob(scope);
     if(String(W.KVPV_DESKTOP_CONTROL?.status?.()?.scopeLock??'ALL')==='THIEN_QUAN'&&
        scope?.inside===true&&scope?.kind!=='THIEN_QUAN'){
       const z=inspect();
@@ -962,7 +875,7 @@ __esmLocal17=cleanState;
       longRangeProof:z.long?.confirmedSkills||z.long?.confirmedOver300||[],longScan:z.long?.operation==='SCAN',
 
       range281Enabled:z.range?.enabled===true && z.range?.hookAttached===true,
-      farTargetSearches,farForcedKey:lastFarForcedKey,farRingRecoveryPasses,outsideRetreats,outsideRangeSteps,outsideStepAngle:lastOutsideStepAngle,
+      farTargetSearches,farForcedKey:lastFarForcedKey,farRingRecoveryPasses,outsideRetreats:0,outsideRangeSteps:0,outsideStepAngle:0,
       farWatchdog:{recoveries:farWatchdogRecoveries,noCastMs:FAR_NO_CAST_WATCHDOG_MS,
         cooldownMs:FAR_WATCHDOG_COOLDOWN_MS,castCount:lastFarCastCount,
         lastCastAt:lastFarCastAt<0?null:lastFarCastAt,

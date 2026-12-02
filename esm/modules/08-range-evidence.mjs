@@ -2556,42 +2556,13 @@ __esmLocal215=castReady;
 
     const move=hook(r.m,method,__captureESMFunction((__esmLocal218=(native=>__captureESMFunction((__esmLocal219=(function(...args){
 
-      // Keep ownership while holding the firing position too: native AI otherwise
-
-      // immediately chases back into its original attack radius after arrival.
-      // During a Tian Quan ascension wave the native target can be a mob that
-      // is not the promoted boss. It must not pull the actor off the 310 ring
-      // either, so the standoff holds for the whole active stage scope.
+      // Chỉ giữ vị trí bắn ở 3 map far-ring. Các map khác cho native áp sát
+      // mục tiêu, không chặn steering (chặn là nguyên nhân kẹt nhân vật).
       const scope=__getKVPV4()?.status?.();
-      const stageHold=scope?.kind===STAGE_KIND&&scope?.inside===true;
-      // Outside/common maps are transit states for every active combat scope,
-      // not only the TQ desktop profile. Native auto must not steer into a
-      // random mob, but a bounded step into native range must pass or the
-      // actor parks outside the band and never casts. Entry uses rqEtScene.
-      const outsideHold=scope?.kind==='OUTSIDE'&&scope?.inside!==true&&
-        (W.KVPV_TQ_AUTO_CONTROL?.status?.()?.requested===true||ST.running===true)&&
-        !W.KVPV?.core?.scene?.status?.()?.owner;
-      const band=W.KVPV_TQ_OUTSIDE_BAND?.(r.c?.target)||{
-        goal:Number(W.KVPV_TQ_OUTSIDE_RANGE_GOAL??190),
-        min:Number(W.KVPV_TQ_OUTSIDE_MELEE_MIN??120),
-        max:Number(W.KVPV_TQ_OUTSIDE_RANGE_MAX??320)};
-      const outsideGoal=Number(band.goal),outsideMax=Number(band.max),outsideMin=Number(band.min);
-      const targetPos=prop(r.c?.target,'position');
-      const tx=Number(targetPos?.x),ty=Number(targetPos?.y);
-      const dNow=radius(r.a,r.c?.target);
-      const dWay=Number.isFinite(Number(args[0]))&&Number.isFinite(Number(args[1]))&&
-        Number.isFinite(tx)&&Number.isFinite(ty)
-        ?Math.hypot(Number(args[0])-tx,Number(args[1])-ty):NaN;
-      // Do not cap the CURRENT distance: a valid target can spawn far outside
-      // the band. The waypoint itself is still clamped to [min,max], so this
-      // only allows a bounded approach instead of an unbounded native chase.
-      const outsideStep=outsideHold&&Number.isFinite(dNow)&&
-        Number.isFinite(outsideGoal)&&outsideGoal>outsideMin&&
-        (dNow<outsideMin||r.c?.isValidRange?.()!==true)&&
-        Number.isFinite(dWay)&&dWay>=outsideMin-1&&dWay<=outsideMax+1;
+      const stageHold=FAR_RING_SCOPES.includes(String(scope?.kind??''))&&scope?.inside===true;
       if(ST.running&&scope?.kind!=='TRU_TIEN'&&(canFight()||entryGuard())&&
-         (eligible(r.c?.target)||stageHold||outsideHold)&&!towerFinish()&&!ST.ownMove&&W.KVPV_MOVE_ATTACK?.owning?.()!==true){
-        if(!outsideStep){ST.blockedSteering++;return undefined;}
+         (eligible(r.c?.target)||stageHold)&&!towerFinish()&&!ST.ownMove&&W.KVPV_MOVE_ATTACK?.owning?.()!==true){
+        ST.blockedSteering++;return undefined;
       }
 
       return native.apply(this,args);

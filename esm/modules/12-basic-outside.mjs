@@ -316,21 +316,18 @@ __esmLocal30=approachRoad;
     if(!a||!b||![a.x,a.y,b.x,b.y].every(Number.isFinite)||typeof m?.moveTo!=='function')return false;
     const d=Math.hypot(a.x-b.x,a.y-b.y);
     if(d<1)return false;
-    // While the desktop TQ profile waits outside, use the same native-range
-    // goal as the mode guard. Leaving this controller on the far-ring 310 made
-    // it pull the actor back out every time the guard stepped it into range.
+    // Chỉ 3 map far-ring dùng vòng 310. Map khác áp sát theo tầm native
+    // của chính target, không đợi profile TQ hay scene owner.
     const scope=W.KVPV_FAR_SCOPE?.status?.();
-    const tqTransit=scope?.kind==='OUTSIDE'&&scope?.inside!==true&&
-      W.KVPV_TQ_AUTO_CONTROL?.status?.()?.requested===true&&
-      !W.KVPV?.core?.scene?.status?.()?.owner;
-    const band=tqTransit?W.KVPV_TQ_OUTSIDE_BAND?.(combat?.target):null;
-    const requested=Number(tqTransit?(band?.goal??W.KVPV_TQ_OUTSIDE_RANGE_GOAL):310);
+    const farRing=['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(String(scope?.kind??''))&&scope?.inside===true;
+    const band=farRing?null:W.KVPV_TQ_OUTSIDE_BAND?.(combat?.target);
+    const requested=Number(farRing?310:(band?.goal??W.KVPV_TQ_OUTSIDE_RANGE_GOAL??190));
     const ring=Number.isFinite(requested)&&requested>1?requested:310;
     if(Math.abs(d-ring)<=5){
       // Standing on the ring: lease movement to the orbit so the character keeps
       // circling while the cast branch below keeps firing. Casting never checks
       // the mover, only the native range band.
-      if(!tqTransit&&W.KVPV_MOVE_ATTACK?.status?.()?.owner!==true)W.KVPV_MOVE_ATTACK?.owner?.(true,ring);
+      if(farRing&&W.KVPV_MOVE_ATTACK?.status?.()?.owner!==true)W.KVPV_MOVE_ATTACK?.owner?.(true,ring);
       return false;
     }
     // Out of band: the active orbit owns the walk back in; never double-move.
