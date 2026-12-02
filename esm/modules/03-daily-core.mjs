@@ -58,6 +58,24 @@ export function tuVuotWaveReady(curWare,needed){
   const required=Number.isFinite(raw)&&raw>=0?Math.min(TU_VUOT_WAVE_GATE,raw):TU_VUOT_WAVE_GATE;
   return wave>=required;
 }
+// Shared by every writer of the native stage-auto flag, on every map.
+// Native auto challenges in the same tick it is written; hold it briefly so
+// the next boss/mob can spawn. No per-occ or per-target classification.
+export const TU_VUOT_SETTLE_MS=5000;
+export function tuVuotSettleElapsed(level,wave){
+  const raw=Number(globalThis.__KVPV_TQ_AUTO_VUOT_SETTLE_MS);
+  const settle=Number.isFinite(raw)&&raw>=0?raw:TU_VUOT_SETTLE_MS;
+  const key=String(level)+'|'+String(wave);
+  if(globalThis.__KVPV_AUTO_VUOT_READY_KEY!==key){
+    globalThis.__KVPV_AUTO_VUOT_READY_KEY=key;
+    globalThis.__KVPV_AUTO_VUOT_READY_AT=Date.now();
+  }
+  return Date.now()-(Number(globalThis.__KVPV_AUTO_VUOT_READY_AT)||0)>=settle;
+}
+export function tuVuotSettleClear(){
+  globalThis.__KVPV_AUTO_VUOT_READY_KEY='';
+  globalThis.__KVPV_AUTO_VUOT_READY_AT=0;
+}
 function __captureESMMethod(receiver,key,kind){
   let owner=receiver;
   while(owner!==null&&(typeof owner==="object"||typeof owner==="function")&&!Object.prototype.hasOwnProperty.call(owner,key))owner=Object.getPrototypeOf(owner);
@@ -1069,11 +1087,15 @@ __esmLocal27=tuVuotObserve;
     if(d.m.auto)return false;
     // Chỉ cần 3 quái/wave đã tích thì bật auto; không chờ đủ d.needed.
     if(!tuVuotWaveReady(d.m.curWare,d.needed))return false;
+    // Same settle as the in-stage path: native auto challenges on the same
+    // tick it is written, so give every boss/mob on every map time to spawn.
+    if(!tuVuotSettleElapsed(d.level,d.m.curWare))return false;
     tuVuot.run={level:d.level,map:d.targetMap,requestedAt:now(),
       entered:false,enteredAt:0,leftAt:0};
     if(window.KVPV?.core?.scene?.acquire?.('stage','tu-vuot')===false)return false;
     try {d.m.auto=true;}
     catch(e){window.KVPV?.core?.scene?.release?.('stage');throw e;}
+    tuVuotSettleClear();
     log('✅ Tự Vượt bật (thua '+tuVuot.failures+' / không giới hạn)');
     return true;
   }

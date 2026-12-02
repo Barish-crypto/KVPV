@@ -22,6 +22,7 @@ import {getKVPV_ALWAYS923 as __getKVPV0,getKVPV_ASYNC928 as __getKVPV1,getKVPV_A
 import {call_KVPV_BOSS_RECOVERY_geometry as __callKVPV0} from "./00-boss-recovery.mjs";
 import {pvpCoordinateDistance as __pvpCoordinateDistance} from "./00-far-scope.mjs";
 import {call_KVPV_HITRUN1_stop as __callKVPV2} from "./07-th300-hitrun-compat.mjs";
+import {tuVuotSettleElapsed,tuVuotSettleClear} from "./03-daily-core.mjs";
 
 // so it can be regression-tested without booting the whole game closure.
 export function linhLungScopeGuardDecision({phase,pendingFloor,scopeKind,mismatchMs,graceMs,expectedScopeKind='LINH'+'_LUNG'}={}){
@@ -7232,6 +7233,9 @@ __esmLocal88=tuVuotObserve;
     // Đủ 3 quái/wave thì bật auto, không chờ giết đủ d.needed.
     if(!engineTuVuotWaveReady(d.m.curWare,d.needed))return false;
 
+    // Same settle as every other auto writer, on every map.
+    if(!tuVuotSettleElapsed(d.level,d.m.curWare))return false;
+
     tuVuot.run={level:d.level,map:d.targetMap,requestedAt:now(),
 
       entered:false,enteredAt:0,leftAt:0};
@@ -7241,6 +7245,8 @@ __esmLocal88=tuVuotObserve;
     try {d.m.auto=true;}
 
     catch(e){window.KVPV?.core?.scene?.release?.('stage');throw e;}
+
+    tuVuotSettleClear();
 
     log('✅ Tự Vượt bật (thua '+tuVuot.failures+' / không giới hạn)');
 

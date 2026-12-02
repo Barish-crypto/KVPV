@@ -5,7 +5,7 @@
  * Bộ theo dõi map quyết định lúc thật sự start. Không tự bịa đường vào ải.
  */
 import {getKVPV_MODE as __getKVPV2,getKVPV_V1 as __getKVPV9} from '../api.mjs';
-import {TU_VUOT_WAVE_GATE,tuVuotWaveReady} from './03-daily-core.mjs';
+import {TU_VUOT_WAVE_GATE,TU_VUOT_SETTLE_MS,tuVuotWaveReady,tuVuotSettleElapsed,tuVuotSettleClear} from './03-daily-core.mjs';
 export function call_KVPV_TQ_AUTO_CONTROL_start(...args){const target=globalThis["KVPV_TQ_AUTO_CONTROL"];const fn=globalThis["KVPV_TQ_AUTO_CONTROL"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_TQ_AUTO_CONTROL.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_TQ_AUTO_CONTROL_stop(...args){const target=globalThis["KVPV_TQ_AUTO_CONTROL"];const fn=globalThis["KVPV_TQ_AUTO_CONTROL"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_TQ_AUTO_CONTROL.stop is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_TQ_AUTO_CONTROL_status(...args){const target=globalThis["KVPV_TQ_AUTO_CONTROL"];const fn=globalThis["KVPV_TQ_AUTO_CONTROL"]?.["status"];if(typeof fn!=='function')throw Error("KVPV_TQ_AUTO_CONTROL.status is not available");return Reflect.apply(fn,target,args);}
@@ -21,6 +21,7 @@ export function initialize(){
 (__captureESMFunction((__esmLocal0=(() => {
   const W=window;
   const STAGE_KIND='THIEN'+'_QUAN';
+  const FAR_SCOPES=Object.freeze([STAGE_KIND,'LINH'+'_LUNG','PHU'+'_VAN']);
   // One goal source (00-far-scope) with a raw-flag fallback for standalone
   // runs. No scope argument: all three far rings stand at the same distance.
   function farStandoffGoal(){
@@ -43,17 +44,11 @@ export function initialize(){
     try{clearSchedule?.(timer);}finally{timer=null;}
   }
   // Native stage auto fires challenge() the moment it is written while
-  // curWare === cfg[2]. Pressing it on the same tick the 3-wave gate opens can
-  // skip the next spawn and leave the actor with no target. Hold the in-stage
-  // press for a short settle window for every boss and every wave mob; no
-  // per-occ classification. Entry from the common map stays immediate.
-  const AUTO_VUOT_SETTLE_MS=5000;
-  const settleMs=()=>{
-    const n=Number(W.__KVPV_TQ_AUTO_VUOT_SETTLE_MS);
-    return Number.isFinite(n)&&n>=0?n:AUTO_VUOT_SETTLE_MS;
-  };
+  // curWare === cfg[2]. No per-occ classification: the shared settle gate in
+  // 03-daily-core holds every auto press on every map so each boss/mob can
+  // spawn first.
   const autoVuot={pressed:0,entries:0,lastAt:0,lastReason:'idle',ware:null,ready:false,nativeAuto:false,
-    readyAt:0,readyWave:null,readyLevel:null,entryArmed:false};
+    entryArmed:false};
   function stageWave(){
     const m=W._Ba?._Co?._Mo?.ins;
     if(!m)return {m:null,wave:NaN,needed:NaN};
@@ -75,18 +70,8 @@ export function initialize(){
       return deny('waiting_user_or_revive');
     }
     autoVuot.ready=tuVuotWaveReady(wave,needed);
-    if(!autoVuot.ready){
-      autoVuot.readyAt=0;autoVuot.readyWave=null;
-      return deny('waiting_3_waves');
-    }
-    if(settle){
-      const level=Number(m.curLv);
-      if(autoVuot.readyWave!==wave||autoVuot.readyLevel!==level){
-        autoVuot.readyWave=wave;autoVuot.readyLevel=level;autoVuot.readyAt=Date.now();
-      }
-      if(!autoVuot.readyAt)autoVuot.readyAt=Date.now();
-      if(Date.now()-autoVuot.readyAt<settleMs())return deny('waiting_target_spawn');
-    }
+    if(!autoVuot.ready)return deny('waiting_3_waves');
+    if(settle&&!tuVuotSettleElapsed(m.curLv,wave))return deny('waiting_target_spawn');
     const scene=W.KVPV?.core?.scene;
     if(scene?.can?.('stage')===false)return deny('scene_busy');
     if(scene?.acquire?.('stage',leaseOwner)===false)return deny('scene_lease_denied');
@@ -97,21 +82,20 @@ export function initialize(){
     catch(error){scene?.release?.('stage');autoVuot.lastReason='native_write_error';return false;}
     autoVuot[counter]++;autoVuot.lastAt=Date.now();autoVuot.nativeAuto=true;
     if(counter==='entries')autoVuot.entryArmed=true;
-    autoVuot.lastReason=reason;return true;
+    tuVuotSettleClear();autoVuot.lastReason=reason;return true;
   }
   // Common-scene entry and in-map tự vượt use the same native stage-auto flag.
   // Sharing the gate keeps daily/event/manual/lease policy identical on both
   // paths; only the lease owner and status counter differ.
   function enterFromCommon(scope){
     if(String(scope?.kind??'')!=='OUTSIDE'||scope?.inside===true)return false;
-    const gate=stageGate('tq-auto-entry');
+    const gate=stageGate('tq-auto-entry',true);
     return gate?pressStageAuto(gate.m,gate.scene,'entries','entry_pressed'):false;
   }
   function autoVuotTick(scope=W.KVPV_FAR_SCOPE?.status?.()){
     autoVuot.lastReason='idle';autoVuot.ready=false;
     if(!requested||W.__KVPV_UNIVERSAL_HALTED===true){autoVuot.lastReason='tq_not_requested';return;}
     if(scope?.inside!==true){
-      autoVuot.readyAt=0;autoVuot.readyWave=null;autoVuot.readyLevel=null;
       if(enterFromCommon(scope))return;
       // A stale stage-auto flag outside the stage makes the native client
       // chase the nearest mob. It was observed pulling the actor from 68 to 0
@@ -127,7 +111,7 @@ export function initialize(){
       }
       if(autoVuot.lastReason==='idle')autoVuot.lastReason='not_tian_quan';return;
     }
-    if(scope?.kind!==STAGE_KIND){autoVuot.lastReason='not_tian_quan';return;}
+    if(!FAR_SCOPES.includes(String(scope?.kind??''))){autoVuot.lastReason='not_far_ring';return;}
     // The entry press only arms the native challenge to get into the stage.
     // Disarm it once inside, otherwise it would fire again on the last wave
     // and skip the boss that just spawned.
@@ -155,18 +139,20 @@ export function initialize(){
       }catch(e){__getKVPV9()?.diagnostics?.record?.(e);console?.warn?.('[KVPV V1] Auto Thiên Quan:',String(e));throw e;}
     },
     stop(){
-      requested=false;autoVuot.ready=false;autoVuot.readyAt=0;autoVuot.readyWave=null;
-      autoVuot.readyLevel=null;autoVuot.entryArmed=false;
-      autoVuot.lastReason='tq_not_requested';stopTimer();
+      requested=false;autoVuot.ready=false;autoVuot.entryArmed=false;
+      tuVuotSettleClear();autoVuot.lastReason='tq_not_requested';stopTimer();
       W.KVPV_TQ_POSITION_ONLY=Object.freeze({enabled:false,distance:farStandoffGoal(),heal:false});
       const mode=__getKVPV2();
       if(typeof mode?.stop!=='function')throw Error('KVPV_MODE.stop is unavailable');
       return mode.stop('desktop_control_disabled');
     },
     status(){
+      const raw=Number(W.__KVPV_TQ_AUTO_VUOT_SETTLE_MS);
+      const settle=Number.isFinite(raw)&&raw>=0?raw:TU_VUOT_SETTLE_MS;
+      const at=Number(W.__KVPV_AUTO_VUOT_READY_AT)||0;
       return {requested,goal:farStandoffGoal(),waveGate:TU_VUOT_WAVE_GATE,
         ware:autoVuot.ware,ready:autoVuot.ready,nativeAuto:autoVuot.nativeAuto,
-        settleMs:settleMs(),settleInMs:autoVuot.readyAt?Math.max(0,settleMs()-(Date.now()-autoVuot.readyAt)):0,
+        settleMs:settle,settleInMs:at?Math.max(0,settle-(Date.now()-at)):0,
         presses:autoVuot.pressed,entries:autoVuot.entries,lastPressAt:autoVuot.lastAt,
         reason:autoVuot.lastReason};
     }
@@ -176,7 +162,7 @@ export function initialize(){
   // scheduled-event yields. The desktop profile still marks this module as ON,
   // so nothing else calls start() again and all three far rings stay idle.
   // Re-arm those internal stops; an explicit user/control stop must stay off.
-  const REARM_SCOPES=Object.freeze([STAGE_KIND,'LINH'+'_LUNG','PHU'+'_VAN']);
+  const REARM_SCOPES=FAR_SCOPES;
   const REARM_STOP=[
     /^yield_to_scheduled_event_/,
     /^Actor\/session changed$/,
