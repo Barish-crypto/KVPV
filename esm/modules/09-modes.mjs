@@ -140,7 +140,7 @@ export function initialize(){
   // The window is deliberately long: a normal server spawn can take tens of
   // seconds, and only a real freeze must pay for an instance exit.
   const FAR_STAGE_EXIT_COOLDOWN_MS=180000,FAR_STAGE_EXIT_MAX_PER_LEVEL=2,FAR_STAGE_EXIT_FAST_MS=12000;
-  let lastFarStageExitAt=-Infinity,farStageExitLv='',farStageExitLvExits=0,stageLevelUpAt=0,stageLevelUpMap='',lastFrozenCheckAt=0;
+  let lastFarStageExitAt=-Infinity,farStageExitLv='',farStageExitLvExits=0,stageLevelUpAt=0,stageLevelUpMap='',lastFrozenCheckAt=0,lastStagePopulatedAt=0;
   // The main actor can cast through TH300, transform mode or another sender.
   // TH300.castAttempts is counted on the owned actor's combat component only;
   // companion/pet/thần thú/ngự thú casts use their own components and cannot
@@ -599,6 +599,7 @@ __esmLocal10=watchMap;
     lastFarCastCount=0;lastFarCastAt=-Infinity;lastFarWatchdogAt=-Infinity;lastFarForcedKey='';
     lastFarWatchdogReason='';lastFarRecoveryKey='';lastFarRecoveryAt=0;lastFarRecoveryBlocked=false;
     farEntryRecoveries=0;farExitSentKey='';farExitSentAt=-Infinity;
+    lastStagePopulatedAt=0;stageLevelUpAt=0;
     if(reason)log('FAR-WATCHDOG-RESET',String(reason));
   }
 
@@ -646,7 +647,10 @@ __esmLocal10=watchMap;
   //  - fast: curLv just changed (the previous stage is done) and the new
   //    instance stayed empty for FAR_STAGE_EXIT_FAST_MS. That state has no
   //    legitimate fight in it, so waiting the full idle window only wastes time.
-  //  - slow: unchanged level, nothing cast for farFrozenExitMs() (frozen case).
+  //  - slow: unchanged level and the scene has held no monster for
+  //    farFrozenExitMs(). The clock is the last time a monster existed, not the
+  //    last cast: a stale caster keeps bumping castAttempts with no target and
+  //    used to reset the no-cast window forever.
   function frozenStageExit(scope,now){
     // Runs from the 250 ms map watcher; one evaluation per second is enough
     // and keeps the stage config lookup out of the tight path.
@@ -676,13 +680,13 @@ __esmLocal10=watchMap;
     if(farStageExitLvExits>=FAR_STAGE_EXIT_MAX_PER_LEVEL){lastFarExitReason='level_cap';return false;}
     const monsters=stage?.monsters;
     const alive=monsters?(Array.isArray(monsters)?monsters.length:Object.keys(monsters).length):0;
-    if(alive>0){stageLevelUpAt=0;return false;}
+    if(alive>0){lastStagePopulatedAt=now;stageLevelUpAt=0;return false;}
+    if(!(lastStagePopulatedAt>0))lastStagePopulatedAt=now;
     const levelUpFrozen=stageLevelUpAt>0&&now-stageLevelUpAt>=FAR_STAGE_EXIT_FAST_MS;
     if(!levelUpFrozen){
-      // The idle path needs a real cast sample; -Infinity must not count as
-      // "nothing cast for an hour" on the first tick after a reload.
-      if(!(lastFarCastAt>0))return false;
-      if(now-lastFarCastAt<farFrozenExitMs())return false;
+      // Empty-scene clock, not the cast clock: a stale caster with no target
+      // keeps bumping castAttempts and would reset a no-cast window forever.
+      if(now-lastStagePopulatedAt<farFrozenExitMs())return false;
       if(now-lastFarStageExitAt<FAR_STAGE_EXIT_COOLDOWN_MS)return false;
     }
     const key=[String(scope.current??''),String(model?.curLv??''),String(ware)].join('/');
@@ -957,7 +961,9 @@ __esmLocal17=cleanState;
         exitAfterMs:farFrozenExitMs(),entryRecoveries:farEntryRecoveries,
         exits:farExitCount,exitSentAt:farExitSentAt<0?null:farExitSentAt,
         lastExitReason:lastFarExitReason||null,
-        stageExit:{level:farStageExitLv||null,exits:farStageExitLvExits,cap:FAR_STAGE_EXIT_MAX_PER_LEVEL},
+        stageExit:{level:farStageExitLv||null,exits:farStageExitLvExits,cap:FAR_STAGE_EXIT_MAX_PER_LEVEL,
+          emptyMs:lastStagePopulatedAt>0?Date.now()-lastStagePopulatedAt:null,
+          levelUpAgeMs:stageLevelUpAt>0?Date.now()-stageLevelUpAt:null},
         thCasts:farThCastCount,castAttempts:farCastAttempts,
         rotationCasts:farCastAttempts,rotationAttached:lastFarCastAt>=0},
 
