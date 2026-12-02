@@ -139,8 +139,8 @@ export function initialize(){
   // that instance once, then let the normal entry path re-enter it.
   // The window is deliberately long: a normal server spawn can take tens of
   // seconds, and only a real freeze must pay for an instance exit.
-  const FAR_STAGE_EXIT_COOLDOWN_MS=180000,FAR_STAGE_EXIT_MAX_PER_LEVEL=2;
-  let lastFarStageExitAt=-Infinity,farStageExitLv='',farStageExitLvExits=0;
+  const FAR_STAGE_EXIT_COOLDOWN_MS=180000,FAR_STAGE_EXIT_MAX_PER_LEVEL=2,FAR_STAGE_EXIT_FAST_MS=12000;
+  let lastFarStageExitAt=-Infinity,farStageExitLv='',farStageExitLvExits=0,stageLevelUpAt=0,lastFrozenCheckAt=0;
   // The main actor can cast through TH300, transform mode or another sender.
   // TH300.castAttempts is counted on the owned actor's combat component only;
   // companion/pet/thần thú/ngự thú casts use their own components and cannot
@@ -639,12 +639,19 @@ __esmLocal10=watchMap;
   }
 
   // Thiên Quan only: the instance is still flagged isInMission, the wave
-  // counter already reached the last wave, the scene holds no monster at all
-  // and nothing has cast for the frozen window. In that state native
-  // challenge(2011) is refused by the client itself, so tự vượt can never
-  // advance and there is no boss to walk to. Leave the instance once per
-  // map/level/wave; the normal entry path re-enters it right after.
+  // counter already reached the last wave, the scene holds no monster at all.
+  // Native challenge(2011) is refused by the client itself, so tự vượt can
+  // never advance and there is no boss to walk to.
+  // Two triggers:
+  //  - fast: curLv just changed (the previous stage is done) and the new
+  //    instance stayed empty for FAR_STAGE_EXIT_FAST_MS. That state has no
+  //    legitimate fight in it, so waiting the full idle window only wastes time.
+  //  - slow: unchanged level, nothing cast for farFrozenExitMs() (frozen case).
   function frozenStageExit(scope,now){
+    // Runs from the 250 ms map watcher; one evaluation per second is enough
+    // and keeps the stage config lookup out of the tight path.
+    if(now-lastFrozenCheckAt<1000)return false;
+    lastFrozenCheckAt=now;
     if(scope?.inside!==true||String(scope?.kind??'')!=='THIEN'+'_QUAN')return false;
     if(W.KVPV_TQ_AUTO_CONTROL?.status?.()?.requested!==true)return false;
     if(!valid()||W._Ba?._rJ?._O$?.ins?.isDead===true||now<Number(W.__KVPV_USER_UI_UNTIL||0))return false;
@@ -654,16 +661,27 @@ __esmLocal10=watchMap;
     const needed=Number(W._ft?._h$?.ins?.getCfgByLv?.(model?.curLv)?.[2]);
     const ware=Number(model?.curWare);
     if(!(needed>0)||!Number.isFinite(ware)||ware<needed)return false;
-    const monsters=stage?.monsters;
-    const alive=monsters?(Array.isArray(monsters)?monsters.length:Object.keys(monsters).length):0;
-    if(alive>0)return false;
-    if(now-lastFarCastAt<farFrozenExitMs())return false;
-    if(now-lastFarStageExitAt<FAR_STAGE_EXIT_COOLDOWN_MS)return false;
     // One level must not be exited over and over: after the cap the instance
     // stays, the target search keeps running and the caller sees the reason.
     const lv=String(model?.curLv??'');
-    if(lv!==farStageExitLv){farStageExitLv=lv;farStageExitLvExits=0;}
+    if(lv!==farStageExitLv){
+      // Only a real level change arms the fast trigger; the first observation
+      // of a level must not look like one.
+      if(farStageExitLv!=='')stageLevelUpAt=now;
+      farStageExitLv=lv;farStageExitLvExits=0;
+    }
     if(farStageExitLvExits>=FAR_STAGE_EXIT_MAX_PER_LEVEL){lastFarExitReason='level_cap';return false;}
+    const monsters=stage?.monsters;
+    const alive=monsters?(Array.isArray(monsters)?monsters.length:Object.keys(monsters).length):0;
+    if(alive>0){stageLevelUpAt=0;return false;}
+    const levelUpFrozen=stageLevelUpAt>0&&now-stageLevelUpAt>=FAR_STAGE_EXIT_FAST_MS;
+    if(!levelUpFrozen){
+      // The idle path needs a real cast sample; -Infinity must not count as
+      // "nothing cast for an hour" on the first tick after a reload.
+      if(!(lastFarCastAt>0))return false;
+      if(now-lastFarCastAt<farFrozenExitMs())return false;
+      if(now-lastFarStageExitAt<FAR_STAGE_EXIT_COOLDOWN_MS)return false;
+    }
     const key=[String(scope.current??''),String(model?.curLv??''),String(ware)].join('/');
     if(key===farExitSentKey&&now-farExitSentAt<farFrozenExitMs())return false;
     lastFarStageExitAt=now;farExitSentKey=key;farExitSentAt=now;
@@ -672,7 +690,7 @@ __esmLocal10=watchMap;
     catch(error){S.lastError=String(error?.message||error);}
     lastFarExitReason=String(result?.reason??'no_exit_api');
     if(result?.ok!==true)return false;
-    farStageExitLvExits++;farExitCount++;log('FAR-STAGE-EXIT',key+':'+lastFarExitReason);
+    farStageExitLvExits++;farExitCount++;stageLevelUpAt=0;log('FAR-STAGE-EXIT',key+':'+lastFarExitReason+(levelUpFrozen?':level_up':''));
     resetFarWatchdog('far_stage_exit');
     return true;
   }
@@ -699,11 +717,14 @@ __esmLocal10=watchMap;
     // a pet still hitting the boss cannot hide a frozen main character.
     const casts=Math.max(farThCastCount,farCastAttempts);
     const now=Date.now();
+    // The frozen-instance exit must not wait for a no-cast window: a stale
+    // caster can keep bumping castAttempts with no target, and the level-up
+    // trigger is already time-boxed inside the helper.
+    if(frozenStageExit(scope,now))return;
     // First observation arms the window even when the caster has never cast.
     if(lastFarCastAt<0){lastFarCastCount=casts;lastFarCastAt=now;return;}
     if(casts!==lastFarCastCount){lastFarCastCount=casts;lastFarCastAt=now;return;}
     if(now-lastFarCastAt<FAR_NO_CAST_WATCHDOG_MS)return;
-    if(frozenStageExit(scope,now))return;
     if(now-lastFarWatchdogAt<FAR_WATCHDOG_COOLDOWN_MS)return;
     if(!valid()||W._Ba?._rJ?._O$?.ins?.isDead===true||now<Number(W.__KVPV_USER_UI_UNTIL||0)||
        W.document?.hidden===true||W.KVPV_ENTRY_POLICY?.manual===true||W.KVPV_EVENT_PRIORITY?.hold?.())return;
