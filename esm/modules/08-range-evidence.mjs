@@ -813,12 +813,15 @@ export function initialize(){
   const effectiveScanMs=(kind)=>Math.max(Number(CFG.scanMs)||1,askGap(kind));
   function restartScanTimer(kind){const ms=effectiveScanMs(kind);if(ST.timer!==null){(__getKVPV20()?.timers?.clearInterval??W.clearInterval)(ST.timer);}ST.scheduledScanMs=ms;const schedule=__getKVPV20()?.timers?.setInterval??W.setInterval;ST.timer=typeof schedule==='function'?schedule(tick,ms):null;return ms;}
   const STAGE_KIND='THIEN'+'_QUAN',TOWER_KIND='LINH'+'_LUNG',RUNE_KIND='PHU'+'_VAN';
-  // Measured matched damage on acc 946: 8005 = 34.5B/hit, then 8003 = 18.7B,
-  // 8002 = 13.3B, 8001 = 8.8B, 8004 = 5.9B. The tower package casts only 8005
-  // as its basic, together with Tuyet Hoc; no jump and no other basics.
-  const TOWER_SINGLE_BASIC=8005;
-  const TOWER_SINGLE_SCOPES=Object.freeze(['LINH'+'_LUNG','PHU'+'_VAN']);
-  const towerSingleBasicScope=__captureESMFunction((()=>TOWER_SINGLE_SCOPES.includes(__getKVPV4()?.status?.()?.kind)),"towerSingleBasicScope");
+  // Linh Lung / Phu Van used to pin the basic roster to 8005 (highest measured
+  // multiplier) while keeping Tuyet Hoc. That starved the rest of the native
+  // basic kit. They now use the same player basic order as every other scope;
+  // #73 rotates the ready rows instead of retrying 8005 forever. 8006 stays
+  // gated by towerJump/gapRetreat below.
+  const TOWER_BASIC_IDS=Object.freeze(SKILL_CATALOG_DEFAULT_BASIC_ORDER.slice());
+  const TOWER_BASIC_SET=new Set(TOWER_BASIC_IDS);
+  const TOWER_BASIC_SCOPES=Object.freeze(['LINH'+'_LUNG','PHU'+'_VAN']);
+  const towerBasicScope=__captureESMFunction((()=>TOWER_BASIC_SCOPES.includes(__getKVPV4()?.status?.()?.kind)),"towerBasicScope");
   // All three far-ring scopes now use the fixed-waypoint/cast-band split that
   // Thiên Quan introduced, so standing still also applies to Linh Lung / Phù Văn.
   const tqStandStill=__captureESMFunction(((__k)=>FAR_RING_SCOPES.includes(__k??__getKVPV4()?.status?.()?.kind)&&W.KVPV_MOVE_ATTACK?.standStill?.()===true),"tqStandStill");
@@ -1170,8 +1173,9 @@ __esmLocal93=learnedBasics;
 
 
   function ensureTianQuanRotation(){
-    const towerScope=towerSingleBasicScope();
-    const ids=towerScope?[TOWER_SINGLE_BASIC]:SKILL_CATALOG_DEFAULT_BASIC_ORDER.slice(),p=tqFive.report();
+    // Both tower scopes used to pass [8005] here. Use the shared player order
+    // so Tuyet Hoc stays enabled while every ready basic can take a turn.
+    const ids=SKILL_CATALOG_DEFAULT_BASIC_ORDER.slice(),p=tqFive.report();
     const wantTh=true;
     // A configured Tuyet Hoc burst owns its selection policy. Do not replace
     // its chosen basic roster or re-enable mixed basic-first rotation per tick.
@@ -2178,10 +2182,11 @@ __esmLocal175=tqActiveExtraIds;
     if(now-Number(W.KVPV_PLAYER_ASK_AT??-Infinity)<askGap())return -1;
     const variety=tqSkillVariety;
     const varietyAllowed=id=>variety(id)!==2&&variety(id)!==3;
-    // Tower package: 8005 is the only basic; Tuyet Hoc still runs, no jump.
-    const singleBasicTower=towerSingleBasicScope();
+    // Tower package: player basic order rotates here too; Tuyet Hoc stays on
+    // and the jump remains gated by towerJump below.
+    const towerBasic=towerBasicScope();
     const tuyet=id=>catalogActiveId(id)&&varietyAllowed(id);
-    const thuongId=id=>catalogBasicId(id)&&varietyAllowed(id)&&(!singleBasicTower||Number(id)===TOWER_SINGLE_BASIC);
+    const thuongId=id=>catalogBasicId(id)&&varietyAllowed(id)&&(!towerBasic||TOWER_BASIC_SET.has(Number(id)));
     const active=Array.isArray(selector._rtt)?selector._rtt:[];
     const common=Array.isArray(selector._wet)?selector._wet:[];
     const learned=W._vX?.ins?.skills??W._Ba?._rJ?._O$?.ins?.skills??[];

@@ -1228,3 +1228,20 @@ User hỏi tại sao không thêm `8006..8009` cùng đợt. Đối chiếu cata
 - `8006` nằm trong catalog/default order nhưng bị hai gate cố ý: `jumpInBasic` mặc định `false` (chỉ bật theo tower jump scope) và `farRingJump` mặc định `false` (`08:1738-1744`, `2261-2274`). Lý do: cú nhảy arms `GAP_SKILL_RETREAT` 2,5 s, phá vòng đứng 310 và hệ số chỉ 0,1 với cd 10 s — bật mặc định làm stall chuỗi ask. Opt-in qua `KVPV_COMBO_POLICY.configure({jumpInBasic:true, farRingJump:true})` nếu user muốn đánh tay/tháp.
 
 **Cách quyết định bằng đo**: đọc `KVPV_COMBO_POLICY.status().nativeBase.basic` (id client thật trả) và so với `basicOrder` (fallback). Có row mà không cast mới là lỗi xoay; không có row thì giữ nguyên, không forge selector. Không đổi code/build trong mục này.
+
+#### #74 — Hai cổng ép 8005 trong LINH_LUNG / PHU_VAN (build `c63942ef747b`)
+
+User báo gói skill trong Linh Lung Tháp và Phù Văn Tháp vẫn bị ép `8005`. #73 đã sửa vòng xoay của `mapSkillSweep()`, nhưng audit lại thấy tháp có **hai cổng riêng** đứng trước vòng đó.
+
+| Cổng | Vị trí | Hệ quả |
+|---|---|---|
+| `ensureTianQuanRotation()` | `08:1172-1188`, chạy mỗi `tick()` (`08:3490`) | `ids = towerScope ? [8005] : SKILL_CATALOG_DEFAULT_BASIC_ORDER` → `tqFive.configure(true,0,[8005])`, `mixed.rotation=[8005]`, `basicRotation()`/`primaryBasicId()` cũng chỉ còn 8005 |
+| `mapSkillSweep()` | `08:2182-2184` | `thuongId` trong scope tháp chỉ nhận `id===TOWER_SINGLE_BASIC`, nên `readyBasic`/`orderedBasic` có đúng 1 row — cursor #73 xoay trên một phần tử |
+
+**Đã loại trừ**: `50-companion-combat.applyToScope()` (được `16-phu-van-th.applyProfile()` và `17-linh-lung-th.applyProfile()` gọi) chỉ `setTianQuanFiveBasics(true,0)`; hàm này gọi `tqFive.configure(enabled,wait)` **không truyền** `skillIds`, nên mặc định là `SKILL_CATALOG_BASIC_ORDER`. `00-tq-basic-profile` cũng khởi tạo từ catalog đầy đủ. Không có cổng ép 8005 trong `16`/`17`/`50` — sửa ở đó là sửa nhầm chỗ và có thể phá idempotent handoff.
+
+**Sửa** (`08-range-evidence.mjs`, +12/−9): thay `TOWER_SINGLE_BASIC`/`towerSingleBasicScope()` bằng `TOWER_BASIC_IDS = SKILL_CATALOG_DEFAULT_BASIC_ORDER` + `TOWER_BASIC_SET` + `towerBasicScope()`. `ensureTianQuanRotation()` dùng chung danh sách player order cho cả ba far-ring; `wantTh=true` giữ nguyên. `thuongId` lọc theo `TOWER_BASIC_SET.has(id)` thay vì so sánh với 8005 — vì `_rtt/_wet` có thể chứa cả basic thú cưng/phúc oa (`3601`, `5102`, …), không nên tự động kéo chúng vào vòng đánh thường của nhân vật. `8006` vẫn bị `towerJump.enabled=false` và gate `farRingJump` chặn; chỉ opt-in bằng `configureTowerJump({enabled:true})`. Không đụng standoff 307, target/range/cooldown/RPC hay `KVPV_SKILL_PACKAGE`.
+
+Kết quả là #73 có hiệu lực ở cả hai tháp: `tqFive.ids`, `mixed.rotation`, `nativeBasicIds` và `pace.basicCursor` cùng thấy 9 basic player thay vì một id.
+
+**Verify**: `node --check` OK; `npm run build` → V1 `c63942ef747b` (127 module), ESM `0a9dcb1980c1`; `npm run scenarios:check` `failures:[]`; marker `TOWER_BASIC_SET.has` trong `KVPV_V1_FULL.js`. Không chạy test suite. Live: `KVPV_TH300.report().tianQuanFiveBasics.ids` và `KVPV_COMBO_POLICY.status().basicOrder` trong LL/PV phải là 9 id; nếu vẫn chỉ 8005 thì mới quay lại kiểm tra row native bằng `nativeBase.basic`.
