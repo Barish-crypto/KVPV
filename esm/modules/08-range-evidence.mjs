@@ -1508,7 +1508,10 @@ __esmLocal175=tqActiveExtraIds;
   // cannot change inside one tick, so memoise it and clear at the start of each
   // sweep. Behaviour is unchanged; only the number of native calls drops.
   let varietyMemo=new Map();
-  function resetVarietyMemo(){varietyMemo=new Map();return varietyMemo.size;}
+  // The sweep resets this cache on every ask, and the ask path runs at the scan
+  // cadence. Allocating a fresh Map each time was pure garbage in the game
+  // frame; clearing the same instance is semantically identical and free.
+  function resetVarietyMemo(){if(varietyMemo.size)varietyMemo.clear();return 0;}
   function tqSkillVariety(id){
     const n=Number(id);
     const hit=varietyMemo.get(n);
@@ -1883,7 +1886,7 @@ __esmLocal175=tqActiveExtraIds;
       source:'catalog direct damage multiplier, ready variety-safe active rows only',
       note:'Burst reorders only native-validated ready Tuyet Hoc rows during the first 30s of an encounter. It preserves cooldown, range, target and proc safety; it cannot force a server hit or kill. thGapMs is the wall-clock floor between two burst actives: the house rule (8 basics + 3s) is replaced by this gap, not removed. Lower it only if the client keeps up.'};
   }
-  function comboStatus(){return {source:comboPolicy.source,cadence:comboPolicy.cadence,askGapMs:askGap(),selection:'round_robin',
+  function comboStatus(){return {source:comboPolicy.source,cadence:comboPolicy.cadence,askGapMs:askGap(),selection:'damage_first',
     askChain:{tries:ST.askTries,firstHit:ST.askFirstHit,fallbacks:ST.askFallbacks,misses:ST.askMisses,
       hitRatePct:ST.askTries>0?Math.round(ST.askFirstHit*1000/ST.askTries)/10:null,
       note:'Fallback chain tries up to 5 ready candidates per ask so a native rejection no longer wastes the slot.'},
@@ -2217,11 +2220,16 @@ __esmLocal175=tqActiveExtraIds;
         pace.basicStreak=0;
         pace.weave=!orderedBasic.length;
       }else if(orderedBasic.length){
-        const list=orderedBasic,start=Number(pace.basicCursor||0)%list.length;
+        // orderedBasic is already filtered to ready rows and sorted by measured
+        // damage (comboBasicOrder). Starting the chain at a rotating cursor
+        // therefore threw that ordering away: the best basic was only tried
+        // first 1/N of the time and a weaker ready skill was cast instead. Walk
+        // from the head; the fallback chain still covers a native rejection.
+        const list=orderedBasic;
         for(let i=0;i<list.length&&tries<ASK_TRIES;i++){
-          const chosen=list[(start+i)%list.length];tries++;
+          const chosen=list[i];tries++;
           const got=Number(sweepPick(pick,selector,[[chosen,readyBasic.get(chosen),0]],[],1));
-          if(got===chosen){id=chosen;pace.basicCursor=(start+i+1)%list.length;break;}
+          if(got===chosen){id=chosen;pace.basicCursor=(i+1)%list.length;break;}
         }
         if(id<0){ST.askMisses++;return -1;}
         const next=basicStreak+1;

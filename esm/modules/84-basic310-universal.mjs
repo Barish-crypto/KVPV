@@ -118,8 +118,9 @@ function tick(){try{
  const d=Math.hypot(a.x-b.x,a.y-b.y);S.distance=Math.round(d*100)/100;
  if(d<1){S.reason='overlap';return;}
  if(Math.abs(d-310)>5){
+  const standStill=W.KVPV_MOVE_ATTACK?.standStill?.()===true;
   // Thiên Quan stand-still policy: never issue a recovery moveTo here.
-  if(W.KVPV_MOVE_ATTACK?.standStill?.()===true&&W.KVPV_MOVE_ATTACK?.ringRecovery?.()!==true){S.reason='stand_still_scope';return;}
+  if(standStill&&W.KVPV_MOVE_ATTACK?.ringRecovery?.()!==true){S.reason='stand_still_scope';return;}
   // Movement is a separate arbitration lane. Never mutate mover state while
   // another sender owns movement (ring recovery, keeper, orbit, visual boots).
   if(W.KVPV?.core?.scene?.combat?.claim?.('84-basic310-universal',50,'movement')!==true){S.reason='movement_dispatch_wait';return;}
@@ -129,7 +130,12 @@ function tick(){try{
    const x=b.x+(a.x-b.x)*310/d,y=b.y+(a.y-b.y)*310/d;
    if(Number.isFinite(x)&&Number.isFinite(y)){mover.moveTo(x,y);S.moves++;S.lastMoveAt=Date.now();}
   }
-  S.reason=W.KVPV_MOVE_ATTACK?.orbitActive?.()===true?'move_attack_orbit_owner':'moving_to_310';return;
+  // Walking back out to the ring used to cost every cast in this window, so the
+  // character visibly alternated walk / attack / walk. Keep casting while it is
+  // still farther than the ring (the native range gate below is the only
+  // authority on whether the skill lands) and give the slot up only when we are
+  // already closer than the ring or the stand-still policy owns the position.
+  if(standStill||d<=310+5){S.reason=W.KVPV_MOVE_ATTACK?.orbitActive?.()===true?'move_attack_orbit_owner':'moving_to_310';return;}
  }
  if(combat.isValidTarget?.()!==true||combat.isValidRange?.()!==true){S.reason='native_range_or_target';return;}
  if(typeof selector?._f7t!=='function'||typeof combat?.combat!=='function'){S.reason='waiting_ready_skill_thuong_or_tuyet_hoc';return;}
