@@ -216,7 +216,7 @@ export function initialize(){
   const S={enabled:true,timer:null,lease:false,phase:'WAITING',reason:'starting',lastError:'',
 
     lastRefresh:-Infinity,lastEntry:-Infinity,lastAction:-Infinity,lastTableHook:-Infinity,tableHook:false,idleSince:null,action:'',bossCombatOcc:null,infiniteFight:false,eventExitAt:0,stageAuto:null,hooks:[],bossTrialAt:0,bossQuotaSeen:null,bossFailures:0,bossCandidates:[],manualInside:false,
-    bossRespawnPending:false,lastBossTargetLevel:0,
+    bossRespawnPending:false,lastBossTargetLevel:0,exitTries:0,exitGaveUp:false,
     infinite:{witnessed:{},defeated:{},diedAt:{},unseenAt:{},selected:null,lastSelectAt:0,donePending:false,exitAttempts:0,exitAt:0,blockedAt:0,gaveUp:false,entryMarked:false}};
 
   if(carry?.actor===actor&&Number.isFinite(carry.lastEntry))S.lastEntry=carry.lastEntry;
@@ -628,7 +628,7 @@ __esmLocal45=reserve;
 __esmLocal46=refresh;
 
 
-  function exit(reason){S.reason=reason;S.phase='EXITING';S.lastEntry=Date.now();rpc()?.rqEtScene?.(0);}
+  function exit(reason){if(S.phase!=='EXITING'){S.exitTries=0;S.exitGaveUp=false;}S.reason=reason;S.phase='EXITING';S.lastEntry=Date.now();rpc()?.rqEtScene?.(0);}
 __esmLocal47=exit;
 
 
@@ -684,6 +684,18 @@ __esmLocal47=exit;
 
     if(!d.inside&&S.phase==='EXITING'){
       release();S.phase='WAITING';
+    }
+    if(d.inside&&S.phase==='EXITING'){
+      // The daily (non-infinite) path had the same one-shot exit as the infinite
+      // run did: nothing re-sent rqEtScene(0) and no branch reset the phase, so a
+      // refused exit parked the actor on the island for the rest of the day and
+      // every other job skipped with '!common()'. Bound it the same way.
+      if(S.exitGaveUp)S.reason='exit_ack_timeout';
+      else if(now-(S.lastEntry||0)>=INFINITE_EXIT_RETRY_MS){
+        if((S.exitTries=(Number(S.exitTries)||0)+1)>=INFINITE_EXIT_MAX_TRIES){S.exitGaveUp=true;release();S.reason='exit_ack_timeout';}
+        else exit('daily_exit_retry_'+S.exitTries);
+      }else S.reason='waiting_exit_confirmation';
+      return;
     }
     if(!d.inside&&S.lease){
 
