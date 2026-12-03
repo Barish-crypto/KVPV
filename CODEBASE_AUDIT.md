@@ -138,6 +138,7 @@ Build cuối: **`cc950e9afd46`**. Không chạy test theo chỉ thị hiện hà
 | 44 | `5fc1126` | `03-timeline.mjs`, `62-event-priority.mjs` | **Cột `priority` của `EVENT_SCHEDULE` gần như vô dụng**: cả `activeAuto()` và `reservation()` xếp theo "kết thúc sớm nhất" trước, `priority` chỉ còn là tie-break → event priority 1 có thể thua event priority 8 chỉ vì chạy dài hơn. Đảo lại: event **đang mở** vẫn thắng event chưa mở, nhưng giữa hai event cùng mở thì `priority` (số nhỏ = quan trọng hơn) quyết định, `end` xuống tie-break; hai event chưa mở vẫn xếp theo giờ bắt đầu gần nhất (trễ cửa là mất lượt). Áp cùng luật cho `manualReservation()` (tien_ma / chien_doi / tranh_ba_tu_phuong / tien_duyen / diet_tho_hao). `reservation()` + `hold()` mang thêm `priority`, `status().active` sắp cùng thứ tự và in `priority` | `ff7e3d6c9989` |
 | 45 | `857ce59` | `00-far-scope.mjs` | **`tower()` quét tới 500 floor mỗi lần gọi**: nhánh fallback (khi actor không ở tháp — TQ, ngoài map) chạy `for(n=1..upper)` gọi `getCfgByLv(n)` để tìm scene hiện tại, và `tower()` bị gọi từ mọi đường `status()`/`basicRotation`/`maSkip`. CPU profile: `tower` **15,3%** self-time của cả tab. Thay bằng index `scene→floor` dựng **một lần** cho mỗi `ins` config (`Map`, "first wins" theo thứ tự tăng dần = đúng hành vi first-match cũ), key theo `ins`+`upper` nên đổi config/maxLv là rebuild. Kết quả: **1,8%** | `e92315583fd5` |
 | 46 | `ae1ad97` | `01-red-dot-module.mjs` | **`hierarchyFor()` gọi trong comparator của `sort`**: `compareRedDotPriority` gọi `hierarchyFor(a)`+`hierarchyFor(b)` mỗi lần so sánh, mà `hierarchyFor` quét toàn bộ panel red-dot (`getRpsByPanelId` + `.some`) → O(n log n) lần quét panel mỗi lượt dispatch. Thêm memo `priorityOrderMemo` chỉ sống trong **một** lượt sort (`withPriorityOrderMemo`), `var` để không vướng TDZ vì `blockingRedIds()` định nghĩa sớm hơn. Kết quả: **2,96% → 0,23%** | `94f80ef9ff0f` |
+| 47 | `d1df6ed` | `03-daily-core.mjs`, `46-team-coordinator.mjs` | **Chiến Tuyến chiếm tới :30 nên không kịp lập tổ đội trước Lãnh Địa.** Cửa sổ `lanhdia` mở **12:30**, nhưng `frontline` giữ tới `m<750` → hai acc còn trong map boss đúng lúc cần ở cảnh thường. Hạ `frontline` xuống `m<745` (và `m<1315` cho khung 21:30, áp **cả hai** khung), `EVENT_SCHEDULE.tientuyen` → `12:00-12:25`/`21:30-21:55`, thêm cờ `ldTeam` 745..750 và export `KVPV_DAILY.vnTime` để `46` đọc được giờ. `46` thêm `lanhdiaTick`/`lanhdiaTeamStep`: trong cửa sổ `ldTeam` dựng team **type 1 / map 2164** (main `creSerAreRoom` → `inviUserSARoom` → clone `agrInviUSARoom`), **không** vào map (job `lanhdia` 12:30 vẫn `rqEtScene` từng acc); có team khác → `other_team_preserved`, không phá. Cặp main/clone lưu `localStorage['kvpv.lanhdia.pair']` qua `setLanhDiaPair()` vì `KVPV_DAILY.config` là default in-memory (mất sau reload) và peer discovery không cross-profile | `9e505967f339` |
 
 Nguyên tắc đã giữ ở cả 4 đợt: không memoize `status()` xuyên tick (rủi ro stale ở biên inside/outside), không đổi ownership/cooldown/gate/RPC, giữ nguyên thứ tự short-circuit của mọi guard.
 
@@ -233,7 +234,7 @@ Cùng họ với §7.5 nhưng đối tượng là **row `pending` chờ ACK**, k
 
 **Dead code phát hiện, đã xử lý**: `01-red-dot-module:5031` `if(T.pending){T.reason='waiting_other_compose_ack';return;}` **không thể chạm tới** — khối `if(T.pending)` đầu `runCompose()` đã return ở mọi nhánh (ack / timeout 18s / waiting). Đã xóa ở #38 (`8702491`), chỉ giữ 1 comment giữ dấu vết.
 
-**Verify**: `npm run scenarios:check` → `failures: []` sau toàn bộ #24–#44.
+**Verify**: `npm run scenarios:check` → `failures: []` sau toàn bộ #24–#47.
 
 ### 7.8 Các hợp đồng liên module đã kiểm (đừng kiểm lại)
 
@@ -330,3 +331,48 @@ Sau #45+#46 (`94f80ef9ff0f`):
 - Hàm `status()`/`skip()`/`rotation` chạy theo nhịp tick **không** được chứa vòng quét cấu hình (hàng trăm phần tử) — dựng index một lần, key theo instance config để tự invalidate.
 - **Không** gọi hàm quét UI (`hierarchyFor`, `findPanel`, `blockingRedIds`) từ trong comparator của `sort`: chi phí nhân lên O(n log n). Tính khoá một lần trước khi sort.
 - Đo bằng profiler trước và sau; `status()` một mình rẻ (1,4ms) **không** chứng minh cả engine rẻ — `tower()` rẻ 0,02ms vẫn ăn 15% CPU vì bị gọi hàng chục nghìn lần/giây.
+
+### 7.13 Chiến Tuyến thoát `:25` + dựng tổ đội trước Lãnh Địa (#47)
+
+Yêu cầu: đánh boss Chiến Tuyến tới **12:25** thì thoát, để actor chính lập tổ đội trước Lãnh Địa BOSS rồi mời actor phụ, actor phụ phải nhận lời. Chốt: mốc `:25` áp cho **cả hai** khung (12:00 và 21:30); tổ đội kiểu "phòng boss như Ma Thần" = team **type 1** thường, map **2164**.
+
+**Vì sao `:25` là bắt buộc.** Cửa sổ `lanhdia` mở **12:30**. Nếu Chiến Tuyến giữ tới 12:30 thì hai acc vẫn ở trong map boss đúng lúc cần đứng ở cảnh thường để lập team — cửa sổ Lãnh Địa mở ra mà không có team. Năm phút 12:25–12:30 là khoảng đệm.
+
+**`03-daily-core.mjs`**
+
+| Chỗ sửa | Trước | Sau |
+|---|---|---|
+| `vnTime().frontline` | `m>=720&&m<750` / `m>=1290&&m<1320` | `m>=720&&m<745` / `m>=1290&&m<1315` |
+| `vnTime()` | — | thêm `ldTeam: m>=745&&m<750` |
+| `EVENT_SCHEDULE.tientuyen` | `12:00-12:30`,`21:30-22:00` | `12:00-12:25`,`21:30-21:55` |
+| `window.KVPV_DAILY` | — | export `vnTime` |
+
+`vnTime` được export vì `46` không có nguồn giờ nào khác — trước đây nó chỉ nhận cửa sổ qua event của `03`.
+
+**`46-team-coordinator.mjs`**
+
+Thứ tự nguồn cặp main/clone: `localStorage['kvpv.lanhdia.pair']` → `config.tinhThanMainId/CloneId` → peer. Hai nguồn đầu là **bắt buộc** vì:
+
+- `KVPV_DAILY.config` được dựng lại từ default trong `03-daily-core.mjs:758` → set qua CDP là mất sau reload.
+- Peer discovery **không** cross-profile: `BroadcastChannel` không qua được profile khác, relay native có thể tắt → `live.length` đứng ở 1 và cặp không bao giờ resolve (`waiting_both_accounts`).
+
+Vì vậy có `setLanhDiaPair(main,clone)` (validate `/^[1-9]\d{4,24}$/`, chặn `main===clone`) + `readLanhDiaPair()`; `setLanhDiaPair` lộ ra API công khai và **phải chạy một lần cho mỗi profile**.
+
+Luồng `lanhdiaTeamStep()`:
+
+| Trạng thái | Hành động | Reason |
+|---|---|---|
+| có team khác type 1 | không làm gì | `other_team_preserved` |
+| chưa có team, là main | `creSerAreRoom(1,'LANH DIA MAIN CLONE',2164,…)` retry 1500ms×6 | `waiting_team_create_ack` / `waiting_team_create_retry` |
+| chưa có team, là clone | đọc `getAskLs(TeamTypeToFuncId[1])`, row `[1]===1 && [5]===main && [4]===1` → `agrInviUSARoom(1,row[2],row[4])` retry 800ms×8 | `waiting_main_invitation` / `waiting_clone_join_ack` |
+| có team, thiếu clone | main `inviUserSARoom(1,1,[clone])` retry 1000ms×10 | `waiting_clone_invitation_ack` |
+| đủ 2 người | dừng | `team_ready` |
+
+**Không vào map 2164.** Job `lanhdia` 12:30 vẫn `rqEtScene` từng acc; team type-1 sống qua bước vào map. `lanhdiaTick` trả `false` ngoài cửa sổ `ldTeam` nên chuỗi `tick()` đi tiếp y như trước — ngoài 12:25–12:30 và 21:55–22:00 nó hoàn toàn không tồn tại.
+
+**Không dùng `47-boss-team`**: `CreateStarsSecretTeam`/`InviteOutMapUserJoinTeam` gắn cứng map 2711/2371, không dùng được cho 2164. Đường type-1 dùng lại đúng RPC mà nhánh EXP và Đua Thuyền Rồng đã dùng.
+
+**Verify**: build `9e505967f339` (127 module, syntax OK), `scenarios:check` → `failures: []`; live 2 tab `vnTime()` = `{hour:"14",minute:"25",frontline:null,territory:false,ldTeam:false}`; mô phỏng cửa sổ (stub `vnTime`+`rpc.creSerAreRoom`, không gửi gì lên server) cho ra `…946` → `creSerAreRoom`, `…941` → `waiting_main_invitation`.
+
+**Bẫy ghi lại**: bản sửa `46` lần đầu bị ghi bằng **CRLF** (Python text mode trên Windows) → diff 662/572 dòng và hash build `7976cc5adab5`; chuẩn hoá về LF thì diff thật chỉ **92/2** dòng, bundle vẫn đúng 3.800.267 byte, hash `9e505967f339`. Sửa `.mjs` bằng Node `fs` + `.replace(/\r\n/g,'\n')`, **không** dùng Python text mode.
+
