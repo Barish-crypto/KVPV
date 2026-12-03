@@ -124,6 +124,8 @@ Build cuối: **`cc950e9afd46`**. Không chạy test theo chỉ thị hiện hà
 | 30 | `66c1afa` | `60-quiz-auto.mjs` | `S.joinKey===joinKey` chặn gửi lại `rqEtScene(6901)` cả ngày. Thêm `JOIN_RETRY_MS` 20s | `d024fb1ad964` |
 | 31 | `f3235d7` | `71-kiem-khieu.mjs` | `once(key+'/enter')` lưu `localStorage` nên entry bị từ chối là mất cả cửa sổ event. Retry 20s **chỉ cho entry**; các bước khác vẫn once-per-window vì gửi lại sẽ double-spend | `431811c9b0b5` |
 | 32 | `70d14c2` | `01-red-dot-module.mjs` | `exit_timeout_waiting` giữ `F.pending` + `F.exitSent` nên không bao giờ gửi lại; actor nằm lại map chiến tuyến. Gửi lại theo nhịp 30s, `F.pending.tries` hiện trong status | `9f30fe51c5a7` |
+| 33 | `69acc9d` | `25-rune-boss.mjs` | Cùng lớp F1: `try{exitDungeon()}catch(_){}` ở nhánh `yield_event` khi kẹt map 2201. Dấu 15s đã đóng trước khi gọi và reason sau đó đọc như "nhường event bình thường". Ghi `S.eventExitError` (native vắng mặt **hoặc** throw), expose trong status | `eec56d10ffe5` |
+| 34 | `4b5b5b2` | `01-red-dot-module.mjs` | Tự soát #32: giữ `F.blocking=true` trên nhánh retry để không đổi ngữ nghĩa `blockingRedIds` (đường <30s vẫn set, đường retry thì không) | `e45d91e59243` |
 
 Nguyên tắc đã giữ ở cả 4 đợt: không memoize `status()` xuyên tick (rủi ro stale ở biên inside/outside), không đổi ownership/cooldown/gate/RPC, giữ nguyên thứ tự short-circuit của mọi guard.
 
@@ -193,3 +195,13 @@ Ngoài lease, lớp "kẹt actor trong cảnh lạ" (mọi job khác skip vì `!
 | `01-red-dot-module.mjs` (chiến tuyến 110) | `exit_timeout_waiting` không gửi lại | ✅ #32 |
 
 Mẫu chung của cả 9 ca: **một cờ `*Sent`/`*Key` được đặt trước khi biết native có nhận hay không, và không có mốc thời gian nào phía sau**. Cách sửa luôn giống nhau: giữ cờ để khỏi gửi trùng, nhưng thêm `(now - lastSendAt >= gap)` để mở lại đường gửi, và một `gaveUp`/`timeout` reason để trạng thái kẹt không còn trông giống trạng thái chờ bình thường.
+
+### 7.6 Ba lớp đã rà và **không** tìm thấy lỗi (để khỏi rà lại)
+
+| Lớp | Cách rà | Kết luận |
+|---|---|---|
+| Rò rỉ timer | đếm `setInterval`/`setTimeout` vs `clearInterval`/`clearTimeout` trên 127 module, soi 6 module có `ci < si` | **Sạch.** Chênh lệch đều do `typeof W.setInterval`/`owner.setInterval` bị đếm trùng, không phải timer thật. 100% module có global API + timer đều gọi `stop` bản cũ trong `initialize()` (`old?.stop?.('reload')`, `__getKVPVn()?.stop?.()`, hoặc `prev.stop?.()`); `43-context-brain` dùng `stopAutoPve()` — cũng đúng |
+| `catch` rỗng bọc hành động | 129 `catch(_){}`/`catch{}` toàn repo, lọc theo keyword hành động (`exitDungeon`, `rqEtScene`, `claim`, `Buy`, `setTarget`, `challenge`) | **Chỉ 1 ca thật** = #33. Còn lại là probe optional, `localStorage`/`sessionStorage`, `JSON.parse`, hoặc `notify.off` cleanup — im lặng là đúng |
+| Trộn đơn vị thời gian | tìm dòng có cả `svrTime` và `Date.now()` | **Không có lỗi.** `_Sa.svrTime` là **epoch milliseconds** (xác nhận bằng `serverMs()` ở `03-daily-core:2081`, có kiểm tra `>1e12` và lệch ≤12h). 4 chỗ `svrTime ?? Date.now()` là fallback cùng đơn vị. `01-red-dot:3482` `new Date(svrTime).getDay()` đúng, chỉ thiếu sanity check như `serverMs()` |
+
+Bài học từ #34: sau khi sửa một nhánh có `return`, phải đọc lại **toàn bộ** các cờ mà nhánh cũ set trước khi `return` — ở đây là `F.blocking`, thứ mà `blockingRedIds()` dùng để báo trạng thái ra dashboard.

@@ -51,3 +51,5 @@ User order 2026-12-03: mọi thay đổi code/build phải ghi vào **cả** dai
 - `24-summon-boss`, `38-reborn-executors`, `47-boss-team` **đã** có timeout sẵn (30s / 120s / `PENDING_TTL_MS` 120s) — đừng "sửa" lại. `23-beast-island` infinite `state.gaveUp` retry `exit()` mỗi 15s không giới hạn là **cố ý**.
 - Khi give-up ở `14`/`16`: KHÔNG `release()` + `phase='WAITING'` (tick sau reserve lại → vòng complete→exit→fail). Đúng: giữ `EXITING`, chỉ ngừng `renew` để lease tự hết hạn.
 - `63-peak-completion`: `exitGaveUp` phải reset trong nhánh `S.completed!==today`, nếu không hôm sau không gửi exit nữa.
+- Ba lớp đã rà SẠCH, đừng rà lại: (1) rò rỉ timer — 100% module có global API + timer đều stop bản cũ trong `initialize()`; (2) `catch` rỗng — 129 cái, chỉ 1 cái bọc hành động thật (đã sửa ở `25-rune-boss` #33); (3) đơn vị thời gian — `_Sa.svrTime` là **epoch milliseconds** (xem `serverMs()` ở `03-daily-core:2081`).
+- Sau khi thay một nhánh có `return`, phải đọc lại **tất cả** cờ mà nhánh cũ set trước khi return. Bài học từ #34: bỏ sót `F.blocking` sẽ làm sai `blockingRedIds()` trên dashboard.
