@@ -128,6 +128,6 @@ Kết luận F: `04-engine.mjs` có kỷ luật vòng đời tài nguyên tốt 
 
 ### 7.3 Đề xuất chưa thực hiện
 
-- **F1** — sửa tối thiểu 3 dòng, không đổi luồng retry: bắt `e` và ghi `tuVuot.lastYieldError`. Chưa làm, chờ duyệt vì đụng `04-engine.mjs`.
+- **F1** — ✅ **ĐÃ SỬA** (commit `80e8f15`, build `68d70d0247d1`): `catch(_){}` → `catch(e){tuVuot.yieldExitError=String(e?.message??e);}`, xóa lỗi khi thành công, và thêm `yieldExitError` vào block status của `tuVuot`. Không đổi luồng retry 15s. Lưu ý còn lại: `exitDungeon` là `_Ba?._$a?._Gr?.ins?.exitDungeon?.()` — nếu native **không tồn tại** thì trả `undefined` mà không throw, nên ca đó vẫn không được ghi nhận (muốn bắt phải sửa chính `exitDungeon`, đụng 2 call site khác ở `:7637`/`:8079`).
 - **P3** — 11 `local_*` export chết: chưa xóa, chờ duyệt (đổi public surface `export *`).
 - **`askGap()`** vẫn probe `status()` ở 5 call site ngoài `tick()` (dispatch/combo/status). Chưa tối ưu vì các chỗ đó không có snapshot sẵn trong cùng luồng.
