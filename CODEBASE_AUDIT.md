@@ -128,6 +128,6 @@ Kết luận F: `04-engine.mjs` có kỷ luật vòng đời tài nguyên tốt 
 
 ### 7.3 Đề xuất chưa thực hiện
 
-- **F1** — ✅ **ĐÃ SỬA** (commit `80e8f15`, build `68d70d0247d1`): `catch(_){}` → `catch(e){tuVuot.yieldExitError=String(e?.message??e);}`, xóa lỗi khi thành công, và thêm `yieldExitError` vào block status của `tuVuot`. Không đổi luồng retry 15s. Lưu ý còn lại: `exitDungeon` là `_Ba?._$a?._Gr?.ins?.exitDungeon?.()` — nếu native **không tồn tại** thì trả `undefined` mà không throw, nên ca đó vẫn không được ghi nhận (muốn bắt phải sửa chính `exitDungeon`, đụng 2 call site khác ở `:7637`/`:8079`).
+- **F1** — ✅ **ĐÃ SỬA** (commit `80e8f15`, build `68d70d0247d1`): `catch(_){}` → `catch(e){tuVuot.yieldExitError=String(e?.message??e);}`, xóa lỗi khi thành công, và thêm `yieldExitError` vào block status của `tuVuot`. Không đổi luồng retry 15s. — ✅ **Bịt nốt lỗ hổng** (commit `cb86542`, build `dcebf1a00b20`): `exitDungeon` giờ trả `false` khi native vắng mặt (`typeof fn!=='function'`) và `true` khi đã gọi, thay vì trả `undefined` im lặng; nhánh yield ghi `'exitDungeon_unavailable'`. 12 call site còn lại đều bỏ qua giá trị trả về nên tương thích ngược; `03-daily-core.mjs` có bản `exitDungeon` riêng, không bị ảnh hưởng.
 - **P3** — 11 `local_*` export chết: chưa xóa, chờ duyệt (đổi public surface `export *`).
 - **`askGap()`** vẫn probe `status()` ở 5 call site ngoài `tick()` (dispatch/combo/status). Chưa tối ưu vì các chỗ đó không có snapshot sẵn trong cùng luồng.
