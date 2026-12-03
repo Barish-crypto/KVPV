@@ -130,7 +130,10 @@ function run(options = {}) {
 
   // vnTime() of 04-engine is not exported, so the delegation cannot be observed
   // through the harness — but the failure mode is a stale private copy, and that
-  // is a text property. Refuse the old :30 boundaries anywhere in the sources.
+  // is a text property. Refuse the old :30 boundaries anywhere in the sources,
+  // and refuse a private window table that forgot ldTeam: a copy without it
+  // silently disables the 12:25-12:30 team gap for every consumer of that copy,
+  // which is how #47 lost its effect in the first place.
   const staleBounds = [
     /frontline:\s*m >= 720 && m < 750/,
     /frontline:\s*m >= 1290 && m < 1320/,
@@ -141,6 +144,20 @@ function run(options = {}) {
     const text = fs.readFileSync(path.join(rootDir, 'esm', 'modules', file), 'utf8');
     for (const pattern of staleBounds)
       if (pattern.test(text)) failures.push(`${file}: front-line window still ends at :30 (${pattern})`);
+    // Only a real window table (frontline + territory together) owes ldTeam;
+    // 01 also has `frontline:` as its handler state object and owes nothing.
+    if (/frontline:/.test(text) && /territory:/.test(text) && !/ldTeam:/.test(text))
+      failures.push(`${file}: carries a private front-line window but no ldTeam`);
+    // 03 is the owner; every other window table must read it instead of standing
+    // alone, otherwise the next rule change lands in one copy again. A generic
+    // ".vnTime" test cannot tell delegation from a private copy — 04 is 46k lines
+    // and mentions vnTime all over — so require the actual delegate call.
+    const delegate = {
+      '01-red-dot-module.mjs': /__getKVPV3\(\)\?\.vnTime/,
+      '04-engine.mjs': /window\.KVPV_DAILY\?\.vnTime/
+    }[file];
+    if (delegate && /frontline:/.test(text) && /territory:/.test(text) && !delegate.test(text))
+      failures.push(`${file}: private front-line window without delegating to 03.vnTime`);
   }
 
   return {
