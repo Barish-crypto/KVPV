@@ -428,4 +428,8 @@ Cả ba bất biến đều được chứng minh **fail trên đúng lỗi nó 
 
 **Quy tắc rút ra**: bảng cửa sổ thời gian là **dữ liệu**, không phải hằng số rải rác. Chủ sở hữu duy nhất là `03-daily-core`; mọi bản sao phải uỷ quyền và mọi fallback phải khớp giá trị với chủ. Bất biến phải kiểm bằng **so khớp giá trị**, không phải bằng danh sách đen — vì danh sách đen chỉ bắt được đúng cái sai đã biết.
 
-**Còn mở**: khung tối `frontline` hết 21:55 nhưng `ldTeam` chỉ có 12:25–12:30 và `EVENT_SCHEDULE.lanhdia` chỉ `12:30-12:45` → 5 phút boss bị cắt mà không đổi lại được gì (chờ người quyết định). `04.dispatch` thiếu `ownsProgression` — hai scheduler vẫn có thể cùng `enter('tientuyen')`; chưa sửa vì là thay đổi hành vi cần phân tích riêng.
+**Còn mở**: khung tối `frontline` hết 21:55 nhưng `ldTeam` chỉ có 12:25–12:30 và `EVENT_SCHEDULE.lanhdia` chỉ `12:30-12:45` → 5 phút boss bị cắt mà không đổi lại được gì (chờ người quyết định).
+
+**Ràng buộc nguyên tử — đừng gỡ một nửa.** Cổng `idle()` trong `lanhdiaTeamStep` và việc `04.vnTime()` uỷ quyền cho `03` phải đi **cùng nhau**. `idleReason()` đọc `quickState().job`, mà `quickState` bị `04:14169` ghi đè bằng bản của `04`; `04` chỉ đóng job `tientuyen` khi `!c.frontline`. Nếu ai đó hoàn nguyên riêng phần uỷ quyền (đưa `04` về mốc `750`) mà giữ cổng `idle`, thì suốt 12:25–12:30 `job` vẫn là `tientuyen` → `idle()` false → **không dựng tổ đội**, và lỗi sẽ hiện ra dưới dạng "team không bao giờ được tạo" chứ không phải "sai cửa sổ". Ngược lại, gỡ cổng `idle` mà giữ uỷ quyền thì `sendRetry` đốt 6 lượt trong lúc actor đang thoát map → mất team cả ngày. `tools/module-scenarios.cjs` chỉ ghim phần cửa sổ, **không** ghim cặp ràng buộc này.
+
+`04.dispatch` thiếu `ownsProgression` — hai scheduler vẫn có thể cùng `enter('tientuyen')`; chưa sửa vì là thay đổi hành vi cần phân tích riêng.
