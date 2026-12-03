@@ -579,3 +579,33 @@ Sửa: `if(__getKVPV58()?.ownsProgression?.())return false;` ở đầu `dispatc
 **Verify**: `npm run build` → `Built V1 b84f6ad4e606: 127 ESM source modules; syntax OK.` / bundle `4607738b0c43` (3.807.237 bytes, +686 so với `496484080651`). `npm run scenarios:check` → `"failures": []`. Cả hai tab đọc `KVPV_TH300.report().controllerBuild.id` = **`b84f6ad4e606`** (extension tự hot-reload bundle sau build), nên code mới đã sống ở cả 2 acc.
 
 **Chưa đo được**: cả hai tab đang `KVPV_FAR_SCOPE.status().kind==='OUTSIDE'` (`inside:false`), một acc còn `isDead:true`, nên `dispatchNativeCompanions` không chạy → `perCompanion` toàn 0. Số đo `castRejected`/`selectionRetargets` phải chờ một acc vào ải hỗ trợ. Theo luật repo (verify bằng build + đọc source, không test) thì đây là điểm dừng hợp lệ, không phải thiếu sót.
+
+### #57 — Diệt Thổ Hào không tự vào: chờ `state` mà không bao giờ xin `state` (build `ac7ab9268b0e`)
+
+**Triệu chứng**: trong cửa sổ 20:00–20:30 (thứ Năm/Sáu/Bảy), `KVPV_DIET_THO_HAO_AUTO.status()` trả `reason:'waiting_native_open_state'`, `attempts:0`, `inside:false` — bot không gửi lệnh vào nào. Ở tab đang trong cảnh, `reason:'inside_event'`, `attempts:0` luôn. Tức **không có lệnh vào nào do bot gửi**; cả hai acc đều vào bằng tay.
+
+**Chuỗi bằng chứng** (đo trực tiếp trên tab `...941`, lúc 20:01–20:07):
+
+| mốc | `map` | `state` | `attempts` |
+|---|---|---|---|
+| 20:01 | 2998 | 0 | 0 |
+| gọi tay `rqEtScene(2412,1)` | 2998 | 0 | — (native trả `false`) |
+| 20:07 (sau khi vào tay) | 2412 | 1 | 0 |
+
+**Gốc rễ**: `state` là getter `return this._Fft`. Đọc prototype của `_Ba._$d._oet.ins` và của module rpc `_Ba._$d._X_t.ins`:
+
+- `_Fft` **chỉ** được ghi trong `setInfo(_t)` → `_n._Fft = _t[1]`.
+- `setInfo` là handler `_VWt` đăng ký cho gói `TbMU`, và `TbMU` là phản hồi của `TuCv` do `_X_t.ins.GetWorldOverlordInfo()` gửi.
+- `updateSceneInfo` (`_zWt`, gói `TXbT`) chỉ set `_Lkt/_nH/_kkt/_bosspos/curReward` — **không** set `_Fft`.
+
+Vậy một tab chưa từng mở panel Thổ Hào giữ `_Fft = 0` vĩnh viễn. Module chỉ **đọc** `state` rồi `return`, không bao giờ gửi `TuCv` ⇒ deadlock đúng bằng cả cửa sổ 30 phút. `62-event-priority.entryPlan()` có cùng cổng `state!==1` nên cũng không lên kế hoạch vào.
+
+**Sửa** (`80-diet-tho-hao-auto`, chỉ thêm nhánh chờ): khi `state!==1`, gọi `W._Ba._$d._X_t.ins.GetWorldOverlordInfo()` tối đa 1 lần/10 s (`INFO_REFRESH_MS`), rồi vẫn `waiting_native_open_state`. Đây là **request thông tin**, không phải lệnh vào: `GetWorldOverlordInfo()` chỉ `_v.ins.send("TuCv", null)`, không mở UI, không mua lượt; handler native đã tự chặn 4 request phụ bằng cờ `_OWt`. `status()` thêm `infoRequests` để thấy nhánh này có chạy.
+
+**Không sửa `62`**: `62` chỉ là tầng trọng tài; `80` đã defer khi `62` giữ `hold`/`eventEntry` key `diet_tho_hao`, nên để `62` nguyên là cách tránh double-send. Sửa cả hai sẽ có hai người gửi.
+
+**Sửa kèm (comment)**: đầu file ghi cửa sổ là "thứ Ba, năm, bảy" nhưng code và `03`/`04` đều `days:[4,5,6]` = thứ Năm/Sáu/Bảy. Chỉ comment sai, đã sửa cho khớp.
+
+**Verify**: build `ac7ab9268b0e` (127 module, syntax OK), bundle `14bd1ab805fe` (3.807.562 bytes), `scenarios:check` `failures:[]`. Tab `...941` nhận code mới (`status()` có `infoRequests`); tab `...946` **vẫn chạy module cũ** (`statusSrcLen` 266 vs 296) dù `controllerBuild.id` của cả hai đều là `ac7ab9268b0e` ⇒ **`controllerBuild` không chứng minh code đang chạy**, phải kiểm bằng field mới trong `status()` của chính module đó; tab chưa nạp cần F5. Đã sửa lại ghi chú này trong `MEMORY.md`.
+
+**Bài học**: một cổng đọc **cache do server đẩy** thì phải có nhánh *chủ động xin* cache đó, nếu không thì "chờ dữ liệu" trở thành deadlock im lặng — và `attempts:0` là dấu hiệu phân biệt "chưa từng thử" với "thử rồi thất bại".
