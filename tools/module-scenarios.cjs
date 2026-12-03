@@ -87,6 +87,62 @@ function run(options = {}) {
     checks.push({ name: 'lifecycle:' + module.global, held, cleared });
   }
 
+  // The event window table lives in 03-daily-core and is the single source every
+  // scheduler reads. It used to be copied into 04-engine and 01-red-dot as well,
+  // and #47 only reached one of the three copies: the front-line job kept running
+  // to 12:30 and the red-dot exit never fired in the 12:25-12:30 gap that exists
+  // so the Lanh Dia team can be built. Pin every boundary here. The harness stubs
+  // Date, so vnTime() is deterministic for a given startMs (VN = UTC+7).
+  const vnAt = (hour, minute) => Date.UTC(2026, 11, 3, hour - 7, minute, 0);
+  const open = { frontline: '12:00', ldTeam: false, territory: false };
+  const evening = { frontline: '21:30', ldTeam: false, territory: false };
+  const closed = { frontline: null, ldTeam: false, territory: false };
+  const teamGap = { frontline: null, ldTeam: true, territory: false };
+  const lanhDia = { frontline: null, ldTeam: false, territory: true };
+  const clockCases = [
+    ['clock:11:59', vnAt(11, 59), closed],
+    ['clock:12:00', vnAt(12, 0), open],
+    ['clock:12:24', vnAt(12, 24), open],
+    ['clock:12:25', vnAt(12, 25), teamGap],
+    ['clock:12:29', vnAt(12, 29), teamGap],
+    ['clock:12:30', vnAt(12, 30), lanhDia],
+    ['clock:12:44', vnAt(12, 44), lanhDia],
+    ['clock:12:45', vnAt(12, 45), closed],
+    ['clock:21:29', vnAt(21, 29), closed],
+    ['clock:21:30', vnAt(21, 30), evening],
+    ['clock:21:54', vnAt(21, 54), evening],
+    ['clock:21:55', vnAt(21, 55), closed]
+  ];
+  for (const [name, at, expect] of clockCases) {
+    const harness = makeHarness({ startMs: at });
+    harness.boot();
+    const clock = harness.sandbox.KVPV_DAILY?.vnTime?.() || {};
+    const got = {
+      frontline: clock.frontline ?? null,
+      ldTeam: clock.ldTeam === true,
+      territory: clock.territory === true
+    };
+    const wrong = Object.keys(expect).filter(key => got[key] !== expect[key]);
+    if (wrong.length)
+      failures.push(`${name}: ` + wrong.map(key => `${key}=${JSON.stringify(got[key])} expected ${JSON.stringify(expect[key])}`).join(', '));
+    checks.push({ name, ...got });
+  }
+
+  // vnTime() of 04-engine is not exported, so the delegation cannot be observed
+  // through the harness — but the failure mode is a stale private copy, and that
+  // is a text property. Refuse the old :30 boundaries anywhere in the sources.
+  const staleBounds = [
+    /frontline:\s*m >= 720 && m < 750/,
+    /frontline:\s*m >= 1290 && m < 1320/,
+    /minute >= 720 && minute < 750/,
+    /minute >= 1290 && minute < 1320/
+  ];
+  for (const file of ['01-red-dot-module.mjs', '03-daily-core.mjs', '04-engine.mjs']) {
+    const text = fs.readFileSync(path.join(rootDir, 'esm', 'modules', file), 'utf8');
+    for (const pattern of staleBounds)
+      if (pattern.test(text)) failures.push(`${file}: front-line window still ends at :30 (${pattern})`);
+  }
+
   return {
     ok: failures.length === 0,
     configVersion: config.version,
