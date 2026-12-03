@@ -1302,3 +1302,19 @@ Tài liệu `COMBO_SKILL_PVE.md` được đổi từ "đã bỏ — chỉ còn 
 **Verify**: `node --check` OK; `npm run build` → V1 `44b0bd62476a` (127 ESM modules), ESM `213019ad6e92`, extension core rebuilt; `npm run scenarios:check` `failures:[]`; `petMinGapMs: 200` xuất hiện 4 lần trong bundle. Live: `KVPV_COMPANION_COMBAT.status().castRate.petMinGapMs===200`; pet 207→256 trong 10s (~5/s), `castRejected` không tăng, reason chuyển sang `safe_rate_wait`/`companion_cooldown_half`. Tab 946 bị đóng ngoài trong lúc verify nên chỉ có tab 941 đo được.
 
 **Rủi ro/chấp nhận**: interruption pose 8012 giống ride/than_thu; cast/sec tăng không đảm bảo hit/sec tăng vì server vẫn là nguồn `Trts`. Nếu client giật, nâng gap bằng `configure({rate:{petMinGapMs:300}})` — không quay lại animation gate vì đó là lý do pet kẹt 1/s.
+
+## #78 — UCB allocation cho Tuyệt Học (build `144ff718c532`)
+
+**Audit trước khi sửa**: `burst30s` không nằm trong đường chọn skill. `pace.burstKey` bị gán `null` mọi lần sweep, `burstOrderCache` chỉ được khởi tạo/reset, không có caller nào dùng `KVPV_COMBO_POLICY.burstOrder()`. Vì thế các thay đổi cờ burst trước đó chỉ có tác dụng telemetry; không tự reorder TH. Đường hiệu lực thật là `preferredTh` và `thRanked` trong `mapSkillSweep()` — dùng `damage/attempts` tĩnh, rất nhiễu khi tỉ lệ trúng ~1/24.
+
+**Sửa**: thêm `TH_UCB` + `thUcbRank(ids)` trong `08-range-evidence.mjs`.
+- `unit` = mean của `damage/hits` trên các row đã có hit; `landing` = hits/attempts của nhóm đó; `prior = unit × catalogDamage(id) × max(landing, 0.02)`.
+- `mean = (damage + 6×prior)/(attempts+6)`; `ucb = mean + 0.7 × max(mean,prior) × √(ln(N+2)/(n+7))`.
+- `hits===0 && unconfirmed >= thAttemptBudget()` → `score=-1` (tail). Budget cũ trở thành trần khám phá; không phát thêm cast nào.
+- Dùng chung cho `preferredTh` và `thRanked`; nhánh SCAN chưa có hit giữ nguyên; `tuyetHocCalibration.ucb` phơi `score/mean/prior/attempts/exhausted`.
+
+**Không đổi**: SCAN/STRICT, auto-lock theo evidence, native readiness/cooldown/variety/target/range/farSupport, packet path, và cấu trúc burst config (không mở rộng cơ chế cũ gây 7–8 TH/s).
+
+**Verify**: `node --check` OK; `npm run build` → V1 `144ff718c532` (127 module), ESM `7af9a5685fc3`; `npm run scenarios:check` `failures:[]`; 4 lần xuất hiện `thUcbRank` trong bundle (helper, telemetry, preferredTh, thRanked). Live: addon tự reload, `ucb` xuất hiện. Snapshot đầu cho thấy bug `exhausted=!m||...`: mọi row chưa có calibration row bị gán `score=-1`, UCB mất khả năng khám phá. Đã sửa thành `exhausted=!!m&&(hits===0&&unconfirmed>=budget)` rồi build lại; row chưa đo giờ nhận prior > 0 và chỉ row **đã tiêu budget mà vẫn 0 hit** mới bị đẩy cuối. Không ép reload giữa stage đang chạy.
+
+**Giới hạn**: UCB chỉ xếp lại row native sẵn sàng; không tăng số lượt gửi, không sửa xác suất trúng server. Nếu exploration chiếm ưu thế quá lâu (`ucb[0].exhausted===true` trong khi row khác đã hit), hạ `explore` 0.7 → 0.4.

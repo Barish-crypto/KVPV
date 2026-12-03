@@ -907,6 +907,31 @@ __esmLocal43=setScanInterval;
   // session and only reset when the module reloads.
   function thAttemptBudget(){const landed=ST.thLanded,seen=ST.thSeen;
     return landed>0?Math.min(40,Math.max(thCalibration.maxUnconfirmedPerSkill,Math.ceil((seen+landed)/landed))):thCalibration.maxUnconfirmedPerSkill;}
+  // UCB-style ranking for Tuyet Hoc slots. damage/attempts is a very noisy
+  // estimator at a ~1/24 landing rate, so blend each row with a prior built
+  // from the catalog multiplier and the roster's measured damage per hit, then
+  // add a sqrt(log N / n) exploration bonus. A row that burned thAttemptBudget()
+  // without any hit goes to the tail: exploration stays bounded and no extra
+  // cast is sent. Native readiness/cooldown/variety/target remain the authority.
+  const TH_UCB={explore:0.7,pseudoAttempts:6};
+  function thUcbRank(ids){
+    const roster=(Array.isArray(ids)?ids:[]).map(Number).filter(isTuyetHocSkill);
+    const rows=roster.map(id=>({id,m:calibRow(id)}));
+    const landed=rows.filter(r=>r.m&&Number(r.m.hits)>0&&Number(r.m.attempts)>0);
+    const unit=landed.length?landed.reduce((s,r)=>s+Number(r.m.damage)/Number(r.m.hits),0)/landed.length:0;
+    const hits=landed.reduce((s,r)=>s+Number(r.m.hits),0),attempts=landed.reduce((s,r)=>s+Number(r.m.attempts),0);
+    const landing=attempts>0?Math.min(1,hits/attempts):0;
+    const total=rows.reduce((s,r)=>s+(Number(r.m?.attempts)||0),0),budget=thAttemptBudget();
+    const n0=TH_UCB.pseudoAttempts;
+    return rows.map(r=>{
+      const m=r.m,n=Number(m?.attempts)||0;
+      const prior=unit*(Number(catalogDamage(r.id))||1)*Math.max(landing,0.02);
+      const mean=unit>0?(Number(m?.damage||0)+n0*prior)/(n+n0):prior;
+      const ucb=mean+TH_UCB.explore*Math.max(mean,prior)*Math.sqrt(Math.log(total+2)/(n+n0+1));
+      const exhausted=!!m&&(Number(m.hits)===0&&Number(m.unconfirmed)>=budget);
+      return {id:r.id,ucb,mean,prior,attempts:n,exhausted,score:exhausted?-1:ucb};
+    }).sort((a,b)=>b.score-a.score||a.id-b.id);
+  }
 
   const mixed={enabled:true,primary:false,primaryStreak:0,hitQuota:null,confirmedSinceTH:0,thCycles:0,rotation:[],rotationCursor:0,wantBasic:false,suspended:false,unconfirmed:0,basicPaceMs:null,ready:new Map(),attempts:0,hits:0,damage:0,examples:[]};
   let mixedTargetKey=null;
@@ -1438,6 +1463,7 @@ __esmLocal157=candidate;
       .sort(__captureESMFunction((__esmLocal167=((a,b)=>b.damagePerAttempt-a.damagePerAttempt||b.averageDamage-a.averageDamage||a.id-b.id)),""));
     return {complete,locked:thCalibration.autoLocked,selectedSkillId:thCalibration.skillId,
       minHitsPerSkill:thCalibration.minHitsPerSkill,rows,best:eligible[0]??null,
+      ucb:thUcbRank(roster).map(r=>({id:r.id,score:r.score,mean:r.mean,prior:r.prior,attempts:r.attempts,exhausted:r.exhausted})),
       reason:thCalibration.reason};
   }
 __esmLocal162=tuyetHocCalibration;
@@ -2227,8 +2253,8 @@ __esmLocal175=tqActiveExtraIds;
             if(!m||(m.hits<thCalibration.minHitsPerSkill&&m.unconfirmed<thAttemptBudget())){preferredTh=id;break;}
           }
         }
-        if(!preferredTh){const occ=Number(ST.targetOcc);if(occ>0){let bestScore=0;
-          for(const id of thIds){const m=calibRow(id),score=m&&m.hits>0&&m.attempts>0?m.damage/m.attempts:0;if(score>bestScore){bestScore=score;preferredTh=id;}}
+        if(!preferredTh){const occ=Number(ST.targetOcc);if(occ>0){
+          const best=thUcbRank(thIds)[0];if(best&&best.score>0)preferredTh=best.id;
         }}
       }
     }
@@ -2237,10 +2263,11 @@ __esmLocal175=tqActiveExtraIds;
     // id no matter what had actually landed. Measured on one STRICT Tian Quan wave:
     // 1001 47 attempts, 1002 38, 1003 28, 1004 26, 1005 22, 1008 19, and the
     // locked 1006 only 17 - i.e. the exact reverse of what the evidence said.
-    // Rank the fallback by damage per attempt and keep the unmeasured ids at the
-    // tail, so a fresh wave still explores them but a proven one takes the slots.
-    const thRank=id=>{const m=calibRow(id);return m&&m.hits>0&&m.attempts>0?m.damage/m.attempts:0;};
-    const thRanked=thIds.slice().sort((a,b)=>thRank(b)-thRank(a)||a-b);
+    // Rank the fallback by UCB (damage per attempt + bounded exploration), so a
+    // strong but under-sampled skill still gets a few slots and a row that spent
+    // its attempt budget without a hit drops to the tail.
+    const ucbRank=thUcbRank(thIds);
+    const thRanked=ucbRank.map(r=>r.id);
     const sweepIds=preferredTh>0&&thRanked.includes(preferredTh)?[preferredTh,...thRanked.filter(id=>id!==preferredTh)]:thRanked;
     pace.burstKey=null;
     // The native jump/sprint selector rows mark 8006 too; keep it eligible as
