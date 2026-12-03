@@ -135,6 +135,7 @@ Build cuối: **`cc950e9afd46`**. Không chạy test theo chỉ thị hiện hà
 | 41 | `75d017a` | `17-linh-lung-th.mjs` | Latch #39 chỉ bật sau một lần `stop()`, nên profile mới (không có key) vẫn để `autoArm` bật tháp. Đảo mặc định: **thiếu key = đang tắt**, chỉ `start({force:true})` ghi `'0'`; status thêm `disabled`/`offKey` | `2a8381ee1354` |
 | 42 | `5dc36d6` | `23-beast-island.mjs` | **Hạ boss xong không thoát map.** Mốc "vừa hạ boss" bị khoá cứng `S.lastBossTargetLevel===900`, nên acc đánh level khác (clone chuyển sang 800) không bao giờ arm `markBossRespawnWait` và không xin thoát: đứng nguyên scene 49 với `waiting_respawn` cho một boss đã chết. Đổi sang `bossLayer()===2` (phủ 700/750/800/850/900, vẫn bỏ qua layer-1 lv500). Cửa thoát thêm `!bossRespawnWindow(now).ready` để vào lại tay sau 2h không bị đá ra ở tick đầu. Đổi tên reason `boss_900_*` → `boss_wait_respawn_exit`/`boss_waiting_respawn` (không consumer nào khác) và in đúng level; `bossOrder` phản ánh override per-account | `655b102b8ade` |
 | 43 | `606dbd9` | `08-range-evidence.mjs`, `84-basic310-universal.mjs`, `23-beast-island.mjs` | **Combo chưa mượt, 3 nguyên nhân riêng.** (a) `orderedBasic` đã lọc row ready + sắp theo damage đo được, nhưng chuỗi ask lại bắt đầu từ `basicCursor` xoay vòng → skill tốt nhất chỉ được thử đầu tiên 1/N lần, thực tế cast skill yếu hơn. Bỏ xoay vòng, đi từ head; chuỗi fallback 5 ứng viên vẫn giữ. `comboStatus().selection` → `damage_first`. (b) `84`/`23` return **trước** khối cast mỗi khi `|d-310|>5`, nên suốt lúc đi bộ về vòng 310 không cast được gì → nhân vật xen kẽ đi/đánh. Giờ vẫn cast khi còn xa hơn vòng (`d>315`), chỉ nhường slot khi đã gần hơn vòng hoặc `standStill` (TQ/LL/PV) giữ vị trí; cổng range native vẫn là trọng tài. (c) `resetVarietyMemo` cấp phát `new Map()` mỗi lần ask → đổi sang `clear()` cùng instance, không rác trong game frame | `9e3adc75212c` |
+| 44 | `5fc1126` | `03-timeline.mjs`, `62-event-priority.mjs` | **Cột `priority` của `EVENT_SCHEDULE` gần như vô dụng**: cả `activeAuto()` và `reservation()` xếp theo "kết thúc sớm nhất" trước, `priority` chỉ còn là tie-break → event priority 1 có thể thua event priority 8 chỉ vì chạy dài hơn. Đảo lại: event **đang mở** vẫn thắng event chưa mở, nhưng giữa hai event cùng mở thì `priority` (số nhỏ = quan trọng hơn) quyết định, `end` xuống tie-break; hai event chưa mở vẫn xếp theo giờ bắt đầu gần nhất (trễ cửa là mất lượt). Áp cùng luật cho `manualReservation()` (tien_ma / chien_doi / tranh_ba_tu_phuong / tien_duyen / diet_tho_hao). `reservation()` + `hold()` mang thêm `priority`, `status().active` sắp cùng thứ tự và in `priority` | `ff7e3d6c9989` |
 
 Nguyên tắc đã giữ ở cả 4 đợt: không memoize `status()` xuyên tick (rủi ro stale ở biên inside/outside), không đổi ownership/cooldown/gate/RPC, giữ nguyên thứ tự short-circuit của mọi guard.
 
@@ -230,7 +231,7 @@ Cùng họ với §7.5 nhưng đối tượng là **row `pending` chờ ACK**, k
 
 **Dead code phát hiện, đã xử lý**: `01-red-dot-module:5031` `if(T.pending){T.reason='waiting_other_compose_ack';return;}` **không thể chạm tới** — khối `if(T.pending)` đầu `runCompose()` đã return ở mọi nhánh (ack / timeout 18s / waiting). Đã xóa ở #38 (`8702491`), chỉ giữ 1 comment giữ dấu vết.
 
-**Verify**: `npm run scenarios:check` → `failures: []` sau toàn bộ #24–#41.
+**Verify**: `npm run scenarios:check` → `failures: []` sau toàn bộ #24–#44.
 
 ### 7.8 Các hợp đồng liên module đã kiểm (đừng kiểm lại)
 
@@ -277,3 +278,21 @@ Khi bật, mỗi lần `start()` chỉ cho **1 lượt vào** (`C.maxFloorsPerRu
 `setBossLevel` ghi `localStorage` (bền qua reload) **và** `manualBossLevel` đi theo `_handoff`. `status()` phải cho `bossSelection:'manual_override'`, `bossLevel:800`, `bossOrder:[800,800,800]`. Đổi lại: gọi `setBossLevel(900)`.
 
 Native quota `getMACurPsNum()` là **3 lượt dùng chung**, mỗi level chỉ có 1 row sống, nên mỗi lần hạ phải thoát map và chờ `BOSS_RESPAWN_MS` 2 tiếng mới vào lại. Đó là lý do cửa thoát sau khi hạ boss là bắt buộc, không phải tuỳ chọn — và là lỗi ở #42.
+
+### 7.11 Event ngày — cột `priority` là quyết định (#44)
+
+`EVENT_SCHEDULE` (`03-daily-core:2010-2046`) có cột `priority` (1 = honghoang … 20 = notice-only) nhưng **không** được đọc ở chỗ xếp hạng: cả `03-timeline.activeAuto()` lẫn `reservation()` đều so `a.end-b.end` trước, nên `priority` chỉ còn là tie-break. Một event priority 1 chạy dài thua event priority 8 kết thúc sớm hơn, dù cả hai đang cùng mở. `62-event-priority.manualReservation()` lặp lại y hệt cho nhóm thủ công.
+
+Luật sau khi sửa (`ff7e3d6c9989`):
+
+| Tình huống | Ai thắng |
+|---|---|
+| Một event đang mở, một event chưa mở | Event **đang mở** — luôn |
+| Hai event cùng mở | `priority` nhỏ hơn → rồi `end` → rồi `start`/`key` |
+| Hai event chưa mở | `start` gần nhất (trễ cửa là mất lượt) |
+
+`reservation()`/`hold()` mang thêm `priority`; `status().active` sắp cùng thứ tự và in `priority`.
+
+**Cố ý không đụng**: `deferInBossScope()` vẫn cho LINH_LUNG / PHU_VAN / TRU_TIEN / EXPEDITION thắng event (THIEN_QUAN không có trong danh sách nên TQ vẫn yield), và `23-beast-island.priority_over_event` vẫn cho Thần Thú thắng event. Đổi hai chỗ này là đổi lịch đánh boss, ngoài phạm vi yêu cầu.
+
+Hiện **không** có hai event `auto` nào chồng giờ, nên hành vi hằng ngày không đổi — thay đổi là làm luật rõ ràng cho lúc có chồng lấn.
