@@ -664,4 +664,48 @@ Tức: 1008 bị loại sau 6 lần (đúng), **1007 trúng** và được bắn
 
 **Ý nghĩa DPS**: 1007 có multiplier 2,5 và đo được 33,7 tỷ/đòn, so với đòn thường 8005 (multiplier 1,7, ~29 tỷ/đòn trung bình). Trước #58/#59 toàn bộ cửa sổ Tuyệt Học bị đốt vào 1008 = **0 damage**; nay nó dồn vào 1007.
 
-**Bài học**: đo thụ động + reset theo wave thì phải tách rõ **pha khám phá** và **pha khai thác**. Khám phá vô điều kiện biến mỗi wave thành một vòng đo lại từ đầu; điều kiện chuyển pha đúng là "đã có ít nhất một bằng chứng dương".
+**Bài học**: đo thụ động + reset theo wave thì phải tách rõ **pha khám phá** và **pha khai thác**. Khám phá vô điều kiện biến mỗi wave thành lần đo lại từ đầu; điều kiện chuyển pha đúng là "đã có ít nhất một bằng chứng dương".
+
+### #60 — Tuyệt Học bắn xuyên hồi chiêu: hàng selector của skill chủ động là `[id, lastCastAt, durationMs]` (build `e8ab29dfe48b`)
+
+**Triệu chứng**: sau #58/#59, 1007 vẫn "trúng ít": đo được `1007: 154 attempts / 5 hits / 145 unconfirmed`. Tỉ lệ 5/154 ≈ **1/31** — đúng bằng 1/30, và 1007 có `row[2]=30000`.
+
+**Sai mô hình trước đó**: tôi giả định `row[1]` là **hạn hồi chiêu** (như hàng skill thường, nơi `comboReadyRows` dùng `row[1] < now`). Đo trực tiếp qua `role()` của chính module (không phải `_Ba._rJ._O$.ins` — object đó trả `isCooldown:'n/a'`, `target:false` dù đang cast) trong 100 mẫu liên tiếp:
+
+| skill | `row[1] - now` | `row[2]` |
+|---|---|---|
+| 1008 | −536.503 (rồi −556.718) | 20000 |
+| 1007 | −525.195 (rồi −545.410) | 30000 |
+| 1006..1001 | −now (tức `row[1] = 0`) | 24000/17000/15000/13000/10000/7000 |
+
+Hai kết luận đo được:
+1. `row[2]` là **độ dài hồi chiêu** (7–30 s, không phải animation 1–3 s), và xếp tăng dần theo id.
+2. `row[1]` **không dùng được làm cổng**: nó đứng yên. Trong 20 s mà 1007 được dispatch ~20 lần, `row[1]` chỉ trôi tuyến tính theo thời gian (mỗi mẫu −215 ms) chứ **không nhảy**. Nghĩa là client không ghi hồi chiêu cho Tuyệt Học, vì sweep đi vòng qua đúng đường dispatch native sẽ ghi nó (`KVPV_SKILL_SWEEP_CAST`, và hàng giả `[id,0,0]`). Với 1006..1001 thì `row[1]` = 0 vì client chưa từng cast native.
+
+Nên `row[1] < now` luôn đúng ⇒ mọi cổng dựa trên nó (kể cả `burstCast.readyIds`) đều là cổng mở.
+
+**Sửa** (chỉ trong `08-range-evidence.mjs`):
+- `thCooldownLeft(id,rows,now)`: lấy **độ dài** từ `row[2]`, cộng thêm mốc `row[1]` nếu nó là tương lai (`due - dur`), và **tự giữ mốc cast** trong `ST.thCastAt[id]`.
+- `mapSkillSweepCommit()` đóng dấu `ST.thCastAt[id]=Date.now()` — commit nghĩa là cast đã thật sự được gửi.
+- `mapSkillSweep()`: `sweepPool = sweepIds.filter(id => thCooldownLeft(id)<=0)`. Nếu **rỗng** thì sweep đứng xuống nhường slot cho skill thường (`sweep=false`), `pace.weave` vẫn bật nên skill vừa hết hồi chiêu lấy slot kế tiếp; `ST.thCooldownSkips` đếm số slot đã nhường.
+- Nhánh `tqFive` (đường hỏi thứ hai, cũng dùng hàng giả `[chosen,0,0]`) lọc `thIds` bằng cùng hàm.
+- `comboStatus().askChain` lộ `thCooldownSkips` + `thCastAt` để kiểm bằng `status()`, không phải bằng build id.
+
+**Verify live** (build `e8ab29dfe48b`, `scenarios:check failures:[]`). Đo khoảng cách giữa hai lần cast liên tiếp của từng skill trong 90 s, so với `row[2]`:
+
+| skill | `row[2]` | khoảng cách đo được (ms) |
+|---|---|---|
+| 1001 | 7000 | 8134, 13713, 7161, 7445, 10416, 7528, 9094, 7634, 7919, 7695 |
+| 1002 | 10000 | 10498, 11964, 14147, 16620, 10092, 10696, 10989, 12581 |
+| 1003 | 13000 | 13718, 22720, 13891, 13642, 14831 |
+| 1004 | 15000 | 15580, 19584, 17604, 15595, 15138 |
+| 1005 | 17000 | 18064, 17639, 18204, 17142, 17599 |
+| 1006 | 24000 | 57164, 53648 |
+
+**Mọi** khoảng cách đều ≥ `row[2]`; trước bản sửa chúng là ~1 s bất kể hồi chiêu. Đây là bằng chứng cho cả mô hình (row[2] = hồi chiêu) lẫn bản sửa.
+
+**Chưa đo được**: mức cải thiện `hits/(hits+unconfirmed)` trong Thiên Quan. Cả hai acc đều rời TQ trước khi bản sửa lên (map 2181), `calibRow` reset theo wave nên `att/hit` về 0. Cần một trận boss TQ liên tục rồi so tỉ lệ trên cùng wave.
+
+**Còn mở**: `burstCast()` vẫn lọc `readyIds` bằng `row[1] < now` — cùng lỗi mô hình, nhưng đường này không chạy trong TQ (đo được `lastReason` toàn `casting_native_skill`) nên chưa sửa để giữ diff đo được.
+
+**Bài học**: `row[1]` **không** có cùng nghĩa ở mọi loại skill. Skill thường là hạn hồi chiêu; skill chủ động là **mốc cast gần nhất** + `row[2]` là độ dài. Và khi mình đi vòng qua đường dispatch native thì chính mình phải giữ trạng thái mà đường đó lẽ ra ghi.
