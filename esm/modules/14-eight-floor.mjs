@@ -68,7 +68,7 @@ export function initialize(){
 
   const actor=String(W.__KVPV_OWN_ACTOR_ID||'');
 
-  const C={enabled:true,pollMs:1000,entryRetryMs:30000,maxEntriesPerDay:15,entryTimeoutMs:25000,targetRefreshMs:10000};
+  const C={enabled:true,pollMs:1000,entryRetryMs:30000,maxEntriesPerDay:15,entryTimeoutMs:25000,targetRefreshMs:10000,exitRetryMs:15000,exitMaxTries:6};
 
   const same=carry?.actor===actor,storage='kvpv.eightfloor.completed.'+actor;let completedDay=same?carry.completedDay:'';try{completedDay=W.localStorage?.getItem(storage)||completedDay;}catch(_){}
 
@@ -76,7 +76,7 @@ export function initialize(){
 
     lastTarget:-Infinity,session:false,lease:false,stageAuto:null,claimKeys:new Set(same?carry.claimKeys:[]),claimPending:same?carry.claimPending:null,rewardConfirmed:same?carry.rewardConfirmed:0,
 
-    lastError:'',history:[],exitAt:0};
+    lastError:'',history:[],exitAt:0,exitSentAt:0,exitTries:0,exitGaveUp:false};
 
   const formatter=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Ho_Chi_Minh',hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
 
@@ -123,7 +123,7 @@ __esmLocal8=note;
 
   function release(){if(S.lease)W.KVPV?.core?.scene?.release?.('combat');S.lease=false;const m=W._Ba?._Co?._Mo?.ins;
 
-    if(owned()&&S.stageAuto===true&&m?.auto===false&&!__getKVPV4()?.hold?.())m.auto=true;S.stageAuto=null;S.session=false;S.exitAt=0;}
+    if(owned()&&S.stageAuto===true&&m?.auto===false&&!__getKVPV4()?.hold?.())m.auto=true;S.stageAuto=null;S.session=false;S.exitAt=0;S.exitSentAt=0;S.exitTries=0;S.exitGaveUp=false;}
 __esmLocal9=release;
 
 
@@ -193,13 +193,35 @@ __esmLocal12=refreshTarget;
 
       if(!S.session){if(!reserve()){S.reason='scene_reserved_by_other_job';return;}S.session=true;S.entries++;S.enteredAt=time;S.lastTarget=-Infinity;rpc()?.getRankInfo?.();note('ENTRY-CONFIRMED');}
 
-      W.KVPV?.core?.scene?.renew?.('combat');claim(d);
+      if(!S.exitGaveUp)W.KVPV?.core?.scene?.renew?.('combat');claim(d);
       // A stale local completion marker must not eject an unfinished run.
       if(!top&&completedDay===d.day&&Number(d.rank?.[2])!==2){completedDay='';try{W.localStorage?.removeItem(storage);}catch(_){}note('STALE-COMPLETION-CLEARED');}
 
-      if(S.phase==='EXITING'){S.reason='waiting_exit_confirmation';return;}
+      if(S.phase==='EXITING'){
 
-      if(completedDay===d.day&&!S.claimPending&&(!top||chestDone)){S.reason='completed_and_rewarded_exit';if(typeof sceneRpc()?.rqEtScene==='function'){S.phase='EXITING';sceneRpc().rqEtScene(0);note('COMPLETED-EXIT-REQUEST');}return;}
+        // A refused rqEtScene(0) used to park the actor here forever: this branch
+        // returned before anything re-sent it, while renew('combat') above kept
+        // the lease alive, so every other module queued behind a reason that read
+        // as a normal wait. Retry on a timer, then stop renewing and say so.
+        if(!S.exitGaveUp){
+
+          if(!S.exitSentAt)S.exitSentAt=time;
+
+          else if(time-S.exitSentAt>=C.exitRetryMs){
+
+            if((S.exitTries=(Number(S.exitTries)||0)+1)>C.exitMaxTries){S.exitGaveUp=true;note('EXIT-TIMEOUT');}
+
+            else{S.exitSentAt=time;if(typeof sceneRpc()?.rqEtScene==='function')sceneRpc().rqEtScene(0);note('EXIT-RETRY');}
+
+          }
+
+        }
+
+        S.reason=S.exitGaveUp?'exit_ack_timeout':'waiting_exit_confirmation';return;
+
+      }
+
+      if(completedDay===d.day&&!S.claimPending&&(!top||chestDone)){S.reason='completed_and_rewarded_exit';if(typeof sceneRpc()?.rqEtScene==='function'){S.phase='EXITING';S.exitSentAt=time;S.exitTries=1;sceneRpc().rqEtScene(0);note('COMPLETED-EXIT-REQUEST');}return;}
 
       if(top&&!chestDone){S.phase='CLAIMING_CHEST';S.reason='floor9_waiting_native_chest_ack';return;}
 
@@ -209,7 +231,7 @@ __esmLocal12=refreshTarget;
 
       if(d.ended&&!d.open){if(!S.exitAt)S.exitAt=time;if(time-S.exitAt>=35000&&typeof sceneRpc()?.rqEtScene==='function'){
 
-        S.phase='EXITING';sceneRpc().rqEtScene(0);note('EXIT-REQUEST');}}
+        S.phase='EXITING';S.exitSentAt=time;S.exitTries=1;sceneRpc().rqEtScene(0);note('EXIT-REQUEST');}}
 
       return;
 
@@ -265,7 +287,7 @@ __esmLocal13=tick;
 
   
 
-  function status(){return {...data(),enabled:C.enabled,phase:S.phase,reason:S.reason,entryAttempts:S.attempts,
+  function status(){return {...data(),enabled:C.enabled,phase:S.phase,reason:S.reason,entryAttempts:S.attempts,exitTries:S.exitTries,exitGaveUp:S.exitGaveUp,
       actorMatches:!!owned(),timerActive:S.timer!==null,
       dailyJob:__getKVPV0()?.quickState?.()?.job??null,
       commonScene:W._Ba?._$a?.SceneUtil?.isCommonScene===true,
