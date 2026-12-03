@@ -1134,3 +1134,11 @@ function thAttemptBudget(){const landed=ST.thLanded,seen=ST.thSeen;
 **Bài học về công cụ**: `gapsMs` ra `1 ms` và `0 ms` đã tự tố cáo một lỗi trong chính công cụ — `thHitAt` đếm **số sát thương**, không đếm **lần cast**. Đã tách: `thHitAt` giữ nguyên (khoảng cách số sát thương vẫn hữu ích), còn `thLanded` chỉ đếm cast khớp duy nhất. Nếu không đọc `gapsMs` thì `thLanded` sẽ thổi phồng tỉ lệ land và ngân sách lại bị kéo về 3.
 
 **Verify**: `node --check` OK; build `8fe3237cdde9`; `scenarios:check failures:[]`; `dispatch.silent`=0 trên cả 2 tab; `report().thHitGap` có `attemptBudget`/`seen`/`landed`.
+
+#### #67e — Ngân sách phải sống theo phiên, không theo ải (build `32fc02c42aca`)
+
+#67d reset `ST.thSeen`/`ST.thLanded` trong `start()`. Đo live sau khi sửa: `seen:2, landed:0, budget:3` dù `calibRow.unconfirmed` của TH đã cộng tới 14 — vì `start()` chạy lại **mỗi lần vào ải** (`entries:6` trong 4 phút), nên tỉ lệ land không bao giờ có mẫu và ngân sách **không bao giờ** rời sàn 3. Tức bản #67d vô hiệu trên thực tế.
+
+Tỉ lệ land là thuộc tính của **tài khoản và mục tiêu**, không phải của một ải. Bỏ reset khỏi `start()`; hai bộ đếm sống theo phiên module (reset khi module reload, do `ST` được tạo lại). `calibRow` vẫn reset theo wave như cũ — hai thứ đo hai thứ khác nhau, và đó là chủ ý.
+
+**Verify**: `node --check` OK; build `32fc02c42aca`; `scenarios:check failures:[]`.

@@ -897,6 +897,11 @@ __esmLocal43=setScanInterval;
   // 1004 (2.05) locked the calibration on 2 lucky hits. Scale the give-up budget
   // by the landing rate actually observed, so a healthy target still settles in
   // 3 and a gated one keeps trying instead of starving the roster.
+  // The landing rate is a property of the account and target, not of one stage.
+  // Resetting these in start() kept the rate at "no sample" forever because the
+  // bot re-enters a stage every few minutes (measured: entries 6 in four
+  // minutes), so the budget never left its floor. They now live for the module
+  // session and only reset when the module reloads.
   function thAttemptBudget(){const landed=ST.thLanded,seen=ST.thSeen;
     return landed>0?Math.min(40,Math.max(thCalibration.maxUnconfirmedPerSkill,Math.ceil((seen+landed)/landed))):thCalibration.maxUnconfirmedPerSkill;}
 
@@ -4028,7 +4033,7 @@ __esmLocal300=statusImpl;
 
     __getKVPV7()?.setTrialRange?.(CFG.max);
 
-    resetRingRecovery();ST.positionSample=null;ST.positionRetries=0;ST.positionOffset=0;ST.positionCommands=0;ST.positionPause=null;ST.positionRecovery=0;if(mode==='SCAN'){thCalibration.autoLocked=false;thCalibration.skillId=null;thCalibration.completedAt=null;thCalibration.reason='measuring_confirmed_damage';}ST.mode=mode;ST.running=true;ST.positioning=true;ST.moveGoal=null;ST.lastMove=-Infinity;ST.lastOwnerPhase=null;ST.lastReason='starting';ST.lastError='';ST.thSeen=0;ST.thLanded=0;
+    resetRingRecovery();ST.positionSample=null;ST.positionRetries=0;ST.positionOffset=0;ST.positionCommands=0;ST.positionPause=null;ST.positionRecovery=0;if(mode==='SCAN'){thCalibration.autoLocked=false;thCalibration.skillId=null;thCalibration.completedAt=null;thCalibration.reason='measuring_confirmed_damage';}ST.mode=mode;ST.running=true;ST.positioning=true;ST.moveGoal=null;ST.lastMove=-Infinity;ST.lastOwnerPhase=null;ST.lastReason='starting';ST.lastError='';
 
     if(ST.timer==null)restartScanTimer();ensureScanMates();tick();return status(false);
 
