@@ -190,7 +190,7 @@ export function initialize(){
 
  const actor=String(W.__KVPV_OWN_ACTOR_ID||''),same=carry?.actor===actor;
 
- const S={enabled:true,timer:null,channel:null,peers:new Map(),session:same?carry.session:null,boatSession:same?carry.boatSession:null,boatReason:'waiting_event',locks:new Set(same?carry.locks:[]),actionAt:{},actionAttempts:{},relayAt:0,reason:'discovering_accounts',error:'',born:Date.now(),seenBattle:same?carry.seenBattle:false,joinedRoom:same?carry.joinedRoom:null,hook:null,expFailUntil:same?Number(carry.expFailUntil)||0:0,expRequestAt:0,applyListAt:0};
+ const S={enabled:true,timer:null,channel:null,peers:new Map(),session:same?carry.session:null,boatSession:same?carry.boatSession:null,lanhdiaSession:same?carry.lanhdiaSession:null,lanhdiaReason:'outside_window',boatReason:'waiting_event',locks:new Set(same?carry.locks:[]),actionAt:{},actionAttempts:{},relayAt:0,reason:'discovering_accounts',error:'',born:Date.now(),seenBattle:same?carry.seenBattle:false,joinedRoom:same?carry.joinedRoom:null,hook:null,expFailUntil:same?Number(carry.expFailUntil)||0:0,expRequestAt:0,applyListAt:0};
 
  const user=__captureESMFunction((__esmLocal1=(()=>W._Ba?._rJ?._O$?.ins)),"user"),party=__captureESMFunction((__esmLocal2=(()=>W._Ba?._cm?._q3t?.ins)),"party"),rpc=__captureESMFunction((__esmLocal3=(()=>W._Ba?._cm?._u3t?.ins)),"rpc");
 
@@ -317,6 +317,95 @@ __esmLocal31=announce;
 __esmLocal33=dragonBoatTick;
 
 
+ // Lãnh Địa BOSS (map 2164) ranks damage per team, so both accounts must share
+ // one team before its 12:30 window. The stars-secret boss team used by
+ // 47-boss-team is a different native system tied to maps 2711/2371, so this
+ // uses the ordinary team (type 1) through the same room RPCs as the EXP/boat
+ // paths. It deliberately does NOT enter the map: the daily lanhdia job still
+ // enters 2164 with rqEtScene for each account, and the team survives that.
+ // The two accounts live in separate browser profiles, so BroadcastChannel does
+ // not cross them and the native relay may be down; and KVPV_DAILY.config is an
+ // in-memory default that is lost on reload. The main/clone pair therefore has
+ // its own persisted record, written once through setLanhDiaPair().
+ const LANHDIA_PAIR_KEY='kvpv.lanhdia.pair';
+ function readLanhDiaPair(){
+  try{
+   const raw=W.localStorage?.getItem?.(LANHDIA_PAIR_KEY);if(!raw)return null;
+   const o=JSON.parse(raw),main=String(o?.main||'').trim(),clone=String(o?.clone||'').trim();
+   if(!/^[1-9]\d{4,24}$/.test(main)||!/^[1-9]\d{4,24}$/.test(clone)||main===clone)return null;
+   return {main,clone};
+  }catch(_){return null;}
+ }
+ function setLanhDiaPair(main,clone){
+  const m=String(main??'').trim(),c=String(clone??'').trim();
+  if(!/^[1-9]\d{4,24}$/.test(m)||!/^[1-9]\d{4,24}$/.test(c)||m===c)return {ok:false,reason:'invalid_pair'};
+  try{W.localStorage?.setItem?.(LANHDIA_PAIR_KEY,JSON.stringify({main:m,clone:c,at:Date.now()}));}
+  catch(e){return {ok:false,reason:'storage_unavailable',error:String(e)};}
+  return {ok:true,main:m,clone:c};
+ }
+
+ function lanhdiaTick(live){
+  const clock=__getKVPV1()?.vnTime?.()||null;
+  if(clock?.ldTeam!==true){S.lanhdiaSession=null;S.lanhdiaReason='outside_window';return false;}
+  const saved=readLanhDiaPair();
+  if(saved){
+   S.lanhdiaSession={leader:saved.main,ids:[saved.main,saved.clone],type:1,map:2164,key:day()+'/lanh-dia/'+saved.main+'/'+saved.clone,source:'persisted'};
+   return lanhdiaTeamStep(S.lanhdiaSession);
+  }
+  const ids=live.map(p=>String(p.actor));
+  const confMain=String(__getKVPV1()?.config?.tinhThanMainId||'').trim();
+  const confClone=String(__getKVPV1()?.config?.tinhThanCloneId||'').trim();
+  // Config first: the two accounts run in separate browser profiles, and the
+  // peer relay can be unavailable (native host down), in which case live.length
+  // stays 1 forever and the pair would never resolve. An explicit main/clone in
+  // config removes that dependency entirely.
+  if(/^[1-9]\d{4,24}$/.test(confMain)&&/^[1-9]\d{4,24}$/.test(confClone)&&confMain!==confClone){
+   S.lanhdiaSession={leader:confMain,ids:[confMain,confClone],type:1,map:2164,key:day()+'/lanh-dia/'+confMain+'/'+confClone,source:'config'};
+   return lanhdiaTeamStep(S.lanhdiaSession);
+  }
+  if(ids.length!==2||new Set(ids).size!==2){S.lanhdiaReason='waiting_both_accounts';return true;}
+  const main=ids.includes(confMain)?confMain:(live.find(p=>p.role==='main')?.actor||live[0].actor);
+  const clone=ids.find(id=>id!==main);
+  if(!main||!clone){S.lanhdiaReason='waiting_main_clone_pair';return true;}
+  S.lanhdiaSession={leader:main,ids:[main,clone],type:1,map:2164,key:day()+'/lanh-dia/'+main+'/'+clone,source:'peers'};
+  return lanhdiaTeamStep(S.lanhdiaSession);
+ }
+
+ // Create -> invite -> accept, then stop. Deliberately no map entry: the daily
+ // lanhdia job still enters 2164 with rqEtScene per account and keeps the team.
+ function lanhdiaTeamStep(session){
+  const {leader:main,ids:pair}=session,clone=pair.find(id=>id!==main),p=party(),inTeam=p?.getHasTeamByType?.(1)===true;
+  // Never tear down a team the user built for something else.
+  if(p?.getHasTeams?.()===true&&!inTeam){S.lanhdiaReason='other_team_preserved';return true;}
+  if(!inTeam){
+   if(actor===main){
+    const key=session.key+'/create';
+    if(sendRetry(key,'creSerAreRoom',[1,'LANH DIA MAIN CLONE',2164,1,0,0,0,1,false,false],1500,6))S.lanhdiaReason='waiting_team_create_ack';
+    else S.lanhdiaReason=(S.actionAttempts[key]||0)>=6?'team_create_ack_timeout_no_retry':'waiting_team_create_retry';
+   }else{
+    const inbox=p?.getAskLs?.(W._Ba?._cm?.TeamTypeToFuncId?.[1]);
+    const invite=Array.isArray(inbox)?inbox.find(r=>Number(r?.[1])===1&&String(r?.[5])===main&&Number(r?.[4])===1):null;
+    if(invite){
+     const key=session.key+'/join/'+invite[2];
+     if(sendRetry(key,'agrInviUSARoom',[1,invite[2],invite[4]],800,8))S.lanhdiaReason='waiting_clone_join_ack';
+     else S.lanhdiaReason='clone_accepting_invitation';
+    }else S.lanhdiaReason='waiting_main_invitation';
+   }
+   return true;
+  }
+  const rows=members();
+  if(rows.some(id=>!pair.includes(id))){S.lanhdiaReason='unexpected_party_member';return true;}
+  if(actor===main&&!rows.includes(clone)){
+   const key=session.key+'/invite/'+clone;
+   if(sendRetry(key,'inviUserSARoom',[1,1,[Number(clone)]],1000,10))S.lanhdiaReason='waiting_clone_invitation_ack';
+   else S.lanhdiaReason='waiting_clone_join';
+   return true;
+  }
+  S.lanhdiaReason=rows.includes(clone)&&rows.includes(main)?'team_ready':'waiting_party_leader';
+  return true;
+ }
+
+
  function exact(){const s=S.session,p=party(),rows=members();return !!s&&p?.getHasTeamByType?.(s.type)===true&&roomMapMatches(p,s)&&Number(p?.mapLve??p?.roomMapLv)===s.tier&&s.ids.length>=2&&(s.matching===true?rows.length>=s.ids.length&&rows.length<=4&&s.ids.every(__captureESMFunction((__esmLocal45=(id=>rows.includes(id))),"")):rows.length===s.ids.length&&s.ids.every(__captureESMFunction((__esmLocal46=(id=>rows.includes(id))),"")))&&p?.isLeader===true;}
 __esmLocal44=exact;
 
@@ -369,6 +458,7 @@ __esmLocal49=attach;
   if(!transport&&!cloneInviteSession&&!mainExpSession){S.reason='account_channel_unavailable';return;}
 
   if(dragonBoatTick(live)){S.reason='dragon_boat_'+S.boatReason;return;}
+  if(lanhdiaTick(live)){S.reason='lanh_dia_'+S.lanhdiaReason;return;}
 
   if(__getKVPV0()?.priority?.()){S.reason='private_boss_invitation_priority';return;}
 
@@ -556,7 +646,7 @@ __esmLocal73=observe;
 __esmLocal78=receive;
 
 
- W.KVPV_TEAM_COORDINATOR=Object.freeze({sync:tick,stop,receive,startExpGroup:requestExpGroup,status:__captureESMFunction((__esmLocal79=(()=>({enabled:S.enabled,reason:S.reason,lastError:S.error,session:S.session,dragonBoat:{reason:S.boatReason,session:S.boatSession},self:S.peers.get(actor)??null,accounts:peers().map(__captureESMFunction((__esmLocal80=(p=>({actor:p.actor,power:p.power,role:p.role??'',idle:p.idle,idleReason:p.idleReason}))),"")),startHandlerVerified:!!S.hook,expFailUntil:S.expFailUntil,expCooldownMs:Math.max(0,S.expFailUntil-Date.now()),allowKNB:false,scope:Date.now()-S.relayAt<15000?'local_machine_profiles':'same_origin_browser_profile'}))),"status"),_handoff:__captureESMFunction((__esmLocal81=(()=>({actor,session:S.session,boatSession:S.boatSession,locks:[...S.locks],seenBattle:S.seenBattle,joinedRoom:S.joinedRoom,expFailUntil:S.expFailUntil}))),"_handoff")});
+ W.KVPV_TEAM_COORDINATOR=Object.freeze({sync:tick,stop,receive,startExpGroup:requestExpGroup,setLanhDiaPair,status:__captureESMFunction((__esmLocal79=(()=>({enabled:S.enabled,reason:S.reason,lastError:S.error,session:S.session,dragonBoat:{reason:S.boatReason,session:S.boatSession},lanhDia:{reason:S.lanhdiaReason,session:S.lanhdiaSession},self:S.peers.get(actor)??null,accounts:peers().map(__captureESMFunction((__esmLocal80=(p=>({actor:p.actor,power:p.power,role:p.role??'',idle:p.idle,idleReason:p.idleReason}))),"")),startHandlerVerified:!!S.hook,expFailUntil:S.expFailUntil,expCooldownMs:Math.max(0,S.expFailUntil-Date.now()),allowKNB:false,scope:Date.now()-S.relayAt<15000?'local_machine_profiles':'same_origin_browser_profile'}))),"status"),_handoff:__captureESMFunction((__esmLocal81=(()=>({actor,session:S.session,boatSession:S.boatSession,locks:[...S.locks],seenBattle:S.seenBattle,joinedRoom:S.joinedRoom,expFailUntil:S.expFailUntil}))),"_handoff")});
 
  S.timer=(__getKVPV7()?.timers?.setInterval??W.setInterval)(tick,1000);tick();
 

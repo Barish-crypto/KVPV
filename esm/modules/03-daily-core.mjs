@@ -926,8 +926,12 @@ return true;}
     const m = Number(p.hour) * 60 + Number(p.minute);
     return {
       hour:p.hour, minute:p.minute, key:`${p.year}-${p.month}-${p.day}`,
-      frontline: m >= 720 && m < 750 ? '12:00' : m >= 1290 && m < 1320 ? '21:30' : null,
-      territory: m >= 750 && m < 765
+      // Front-line ends at :25, not :30, so the last five minutes stay free to
+      // form the Lãnh Địa team (its window opens at :30). Both accounts must be
+      // out of the boss map before the team can be built in the common scene.
+      frontline: m >= 720 && m < 745 ? '12:00' : m >= 1290 && m < 1315 ? '21:30' : null,
+      territory: m >= 750 && m < 765,
+      ldTeam: m >= 745 && m < 750
     };
   }
 __esmLocal20=vnTime;
@@ -2025,7 +2029,7 @@ __esmLocal84=followDaoTri;
     {key:'tam_tien', name:'Tầm Tiên Vấn Đạo', slots:['19:00-19:30'], days:[2,6], unlock:'Liên server đủ 30 ngày', entry:'tam_tien', priority:9},
     {key:'thien_the', name:'Thiên Thể 8 Tầng', slots:['21:00-21:30'], days:[0,1,3,5], unlock:'Liên server đủ 30 ngày', entry:'thien_the', priority:3},
     {key:'honghoang', name:'Hồng Hoang Bí Bảo', slots:['11:30-12:00','20:45-21:00'], action:'auto', priority:1},
-    {key:'tientuyen', name:'BOSS Chiến Tuyến Lv.1300', slots:['12:00-12:30','21:30-22:00'], action:'auto', priority:2},
+    {key:'tientuyen', name:'BOSS Chiến Tuyến Lv.1300', slots:['12:00-12:25','21:30-21:55'], action:'auto', priority:2},
     {key:'lanhdia', name:'Lãnh Địa BOSS', slots:['12:30-12:45'], action:'auto', priority:2},
     {key:'dua_thuyen', name:'Đua Thuyền Rồng', slots:['15:00-15:30'], priority:20},
     {key:'ho_tong', name:'Hộ Tống x2', slots:['15:15-17:00','21:45-22:45'], priority:20},
@@ -4863,7 +4867,8 @@ __esmLocal279=lichDay;
     status:tuLaStatus,diagnostics:tuLaDiagnostics,
     // Read-only: uncertain reward locks can only clear on server state change/new day.
     rewards:__captureESMFunction((__esmLocal283=(()=>Array.from(tuLaClaims.entries()).map(__captureESMFunction((__esmLocal284=(([id,row])=>({id,...row}))),"")))),"rewards")});
-  window.KVPV_DAILY={quickState:__captureESMFunction((__esmLocal285=(()=>({running:!!timer,job:job?.type||'rảnh',step:job?.step||'-',scene:scene(),common:common(),jobStartedAt:job?.started??null,jobUpdatedAt:job?.at??null}))),"quickState"),
+  window.KVPV_DAILY={vnTime:__captureESMFunction((()=>vnTime()),"vnTime"),
+    quickState:__captureESMFunction((__esmLocal285=(()=>({running:!!timer,job:job?.type||'rảnh',step:job?.step||'-',scene:scene(),common:common(),jobStartedAt:job?.started??null,jobUpdatedAt:job?.at??null}))),"quickState"),
     delegateThanThu:__captureESMFunction((__esmLocal286=(()=>{if(job?.type!=='thanthu')return false;finish(true,'Thần Thú chuyển cho bộ điều khiển Vô Hạn → tầng 2');return true;})),"delegateThanThu"),
     configureTimeline,
     redDotDispatch,redDotTick,
