@@ -112,6 +112,9 @@ Build cuối: **`cc950e9afd46`**. Không chạy test theo chỉ thị hiện hà
 | 18 | `477840c` | `01-red-dot-module.mjs`, `50-companion-combat.mjs`, `09-combat-engine.mjs` | `safeContext()` thay 20 chỗ guard lặp; `playerSkill` bỏ spread mảng; `SCAN_CONTEXT_KEYS` hoist; `knownBefore`/`known` dựng Set trực tiếp; `enabledIds` short-circuit khi không có transform | `fe6175a11c2b` |
 | 19 | `c70f536` | `08-range-evidence.mjs` | `tqStandStill(kind)` nhận kind; `atPosition` truyền vào → mỗi lần `atPosition` còn **1** probe thay vì 2; `stopHook` và nhánh dispatch truyền snapshot có sẵn | `29e57ae16036` |
 | 20 | `581200b` | `08-range-evidence.mjs` | `tick()` dùng chung 1 snapshot `scope` cho `effectiveScanMs`/`restartScanTimer`/`askGap` → **2 probe/tick còn 1** | `cc950e9afd46` |
+| 21 | `80e8f15` | `04-engine.mjs` | F1: ghi `tuVuot.yieldExitError` thay vì `catch(_){}`, expose trong status | `68d70d0247d1` |
+| 22 | `cb86542` | `04-engine.mjs` | `exitDungeon` trả `false` khi native vắng mặt thay vì `undefined` im lặng | `dcebf1a00b20` |
+| 23 | `4a0b1d9` | `50-companion-combat.mjs` | Xóa nhánh non-blocking **không thể chạm tới** trong `approach()`: far-ring đã return sớm ở trên nên `blocked()` luôn `true`; bỏ closure → hết 6 probe `status()` mỗi lần kiểm approach | `c0547d07464c` |
 
 Nguyên tắc đã giữ ở cả 4 đợt: không memoize `status()` xuyên tick (rủi ro stale ở biên inside/outside), không đổi ownership/cooldown/gate/RPC, giữ nguyên thứ tự short-circuit của mọi guard.
 
