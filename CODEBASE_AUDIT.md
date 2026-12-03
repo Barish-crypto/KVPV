@@ -748,3 +748,36 @@ Tức **31 và 28 bản** `KVPV_LIVE_FULL.js` trong cùng một tab, mỗi bản
 **Chưa sửa (cần quyết định)**: addon (`live/core.cjs` → `edge-addon/core.js`) chỉ inject thêm khi tem đổi, không có bước dọn. Vì không thể "un-inject" một script, cách đúng là **reload document khi build đổi** (đã có sẵn `Page.reload` trong `reloadForActor`) thay vì chồng thêm bản. Trước mắt: **F5 hai tab game** để dọn sạch, sau đó mới đo lại được bản sửa đồng hồ.
 
 **Bài học**: `controllerBuild.id` chỉ là metadata — đã ghi trong MEMORY nhưng lần này nó che mất việc code mới **không hề chạy**. Kiểm bằng `getScriptSource` + marker, và đếm `scriptParsed` để phát hiện bản sao tồn đọng.
+
+### #62 — Chọn Tuyệt Học theo damage/lần **thử**, không phải /hit (build `92af9cb0f0b0`)
+
+**Triệu chứng**: TQ `...941` ở `STRICT`, đã khoá `1006`, nhưng số lần thử lại **nghịch với id**: 1001 = 47, 1002 = 38, 1003 = 28, 1004 = 26, 1005 = 22, 1008 = 19, 1007 = 13, còn đúng skill được khoá `1006` chỉ **17**. Tức là sau khi `preferredTh` dùng hết lượt đầu, pool rơi về **thứ tự hàng native** (1001→1008).
+
+**Nguyên nhân 1 — thước đo sai**: `tuyetHocCalibration().eligible` sắp theo `averageDamage` = `damage/hits` (trung bình mỗi **đòn trúng**). Chỉ số đó thưởng cho skill **hiếm khi trúng**. Đo cùng wave:
+
+| id | hits/att | tỷ/đòn | tỷ/lần thử |
+|----|----------|--------|------------|
+| 1008 | 0/19 | 0 | 0 |
+| 1007 | 2/13 | 5,09 | 0,78 |
+| 1006 | 2/17 | **9,25** | 1,09 |
+| 1005 | 8/22 | 6,69 | **2,43** |
+| 1004 | 2/26 | 6,78 | 0,52 |
+| 1003 | 1/28 | 4,11 | 0,15 |
+| 1002 | 6/38 | 4,77 | 0,75 |
+| 1001 | 6/47 | 4,81 | 0,61 |
+
+`1006` thắng theo "mỗi đòn" nhưng thua `1005` **2,2 lần** theo "mỗi lần thử" — mà lượt weave mua chính là **lần thử**, không phải đòn trúng.
+
+**Nguyên nhân 2 — pool dự phòng không có thứ hạng**: `sweepIds=[preferredTh,...thIds.filter(...)]`. Khi `preferredTh` đang hồi chiêu, `thGate` loại nó khỏi `sweepPool` và phần còn lại vẫn theo hàng native.
+
+**Sửa** (`08-range-evidence.mjs`, +22/−5):
+- mỗi row thêm `damagePerAttempt` (`c.attempts?c.damage/c.attempts:0`);
+- `eligible.sort` theo `damagePerAttempt` → `averageDamage` → `id`; `reason` đổi thành `locked_highest_confirmed_damage_per_attempt`, `note('TUYET_HOC_LOCKED')` thêm `damagePerAttempt`;
+- nhánh SCAN chọn `preferredTh` theo `damage/attempts`;
+- `sweepIds` xếp lại toàn bộ theo `damage/attempts`, id chưa đo (`hits=0` hoặc `attempts=0`) xuống cuối ⇒ wave mới vẫn khám phá được, nhưng wave đã có bằng chứng thì dồn vào skill tốt.
+
+**Hiệu quả (mô phỏng trên chính dữ liệu đo)**: thứ tự cũ `1006 > 1001 > 1002 > 1003 > 1004 > 1005 > 1007 > 1008`; mới `1006 > 1005 > 1007 > 1002 > 1001 > 1004 > 1003 > 1008`. Tổng `damage/attempt` của **4 slot đầu**: **2,60e9 → 5,06e9** (×1,95). Khoá cũng đổi từ `1006` (1,09e9) sang `1005` (2,43e9).
+
+**Chưa kiểm live**: cần F5 tab game thì bundle mới lên (xem #61). `thCooldownSkips`/`thCastAt` nằm ở `comboStatus().askChain`, không ở `KVPV_TH300.status()`.
+
+**Bài học**: khi có 2 mẫu số (lần thử vs đòn trúng) thì phải chọn đúng mẫu số mà tài nguyên bị tiêu — ở đây là **slot cast**. Và "ưu tiên số 1" không phải "xếp hạng": hoist một id lên đầu không sắp xếp phần còn lại.
