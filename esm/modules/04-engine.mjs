@@ -6889,7 +6889,14 @@ __esmLocal13=status;
 
   const bossFlag = __captureESMFunction((__esmLocal78=(id => boss()?.getBsInfoById?.(id)?.[2]?.[0])),"bossFlag");
 
-  const exitDungeon = __captureESMFunction((__esmLocal79=(() => _Ba?._$a?._Gr?.ins?.exitDungeon?.())),"exitDungeon");
+  // Returns false when the native exitDungeon is absent, so callers can tell
+  // "refused" apart from "asked". Every existing caller ignored the return value,
+  // so returning false instead of undefined is backward compatible.
+  const exitDungeon = __captureESMFunction((__esmLocal79=(() => {
+    const owner=_Ba?._$a?._Gr?.ins,fn=owner?.exitDungeon;
+    if(typeof fn!=='function')return false;
+    fn.call(owner);return true;
+  })),"exitDungeon");
 
   const log = __captureESMFunction((__esmLocal80=(msg => { if (msg !== lastMsg) console.log('[KVPV V7.5.16]', msg); lastMsg = msg; })),"log");
 
@@ -7083,7 +7090,7 @@ __esmLocal87=tvFail;
         tuVuot.yieldExitAt=now();
         // A refused exit used to vanish here: the 15s stamp was already set, so a
         // stuck actor produced no reason anywhere in status(). Record it instead.
-        try{exitDungeon();tuVuot.yieldExitError='';}catch(e){tuVuot.yieldExitError=String(e?.message??e);}
+        try{tuVuot.yieldExitError=exitDungeon()===false?'exitDungeon_unavailable':'';}catch(e){tuVuot.yieldExitError=String(e?.message??e);}
       }
       return;
     }
