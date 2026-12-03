@@ -142,6 +142,7 @@ Build cuối: **`cc950e9afd46`**. Không chạy test theo chỉ thị hiện hà
 | 48 | `c23e096`, `90d9f09`, `529efb4`, `4945baf7`, `c5590dc`, `a887dde` | `04-engine.mjs`, `01-red-dot-module.mjs`, `46-team-coordinator.mjs`, `tools/module-scenarios.cjs` | **#47 chưa có tác dụng vì `vnTime()` có 3 bản.** Bản sửa `:25` chỉ vào `03`; `04:6921` và `01:4510` vẫn `750`/`1320`. `04.tick` là scheduler thật và `04.dispatch` **không** có cổng `ownsProgression` như `03` → vẫn `enter('tientuyen')` + `rqEtScene(2151/2152)` trong 12:25–12:30. `01` thì không bao giờ chạy nhánh `!clock.slot → exitDungeon` trong khoảng đệm → actor nằm lại map 21/68. Sửa bằng **uỷ quyền** (`04` → `window.KVPV_DAILY?.vnTime`, `01` → `__getKVPV3()?.vnTime`), giữ fallback nhưng sửa hằng số + bổ sung `ldTeam`. Kèm 4 lỗi `46`: thiếu cổng `idleReason()` trước khi đốt `actionAttempts` (chỉ `requestExpGroup()` reset → mất team cả ngày), `lanhdiaTick` đặt sau cổng `transport`, `attach()` bỏ hook mà không hoàn nguyên descriptor (A→B→A kẹt vĩnh viễn), `receive()` không try/catch. Thêm 12 case `clock:*` + 3 bất biến tĩnh so khớp **giá trị** với `03` (không dùng blacklist) | `7fc4ccf8d539` |
 | 49 | `1a4b2c4` | `03-daily-core.mjs`, `01-red-dot-module.mjs`, `04-engine.mjs`, `tools/module-scenarios.cjs` | **Khung tối bị cắt oan 5 phút.** `:25` ở khung trưa chỉ tồn tại vì Lãnh Địa mở `12:30` cần 5 phút đệm dựng tổ đội; khung tối không có event nào tiếp sau nên `21:30-21:55` chỉ mất 5 phút boss. Trả khung tối về `21:30-22:00` (`frontline` `m<1320` + `EVENT_SCHEDULE.tientuyen`), giữ nguyên `:25` ở khung trưa — bất đối xứng **có chủ ý**, ghi trong comment `03.vnTime()`. Bảng lịch fallback của `04` còn ghi `12:00-12:30` (đúng giá trị đã gây lỗi #48) → đồng bộ + thêm bất biến so **slot string** giữa `04` và `03`. 13 case `clock:*` (`21:59` mở, `22:00` đóng) | `642586479458` |
 | 50 | `1a4b2c4` | `04-engine.mjs` | **Hai scheduler cùng gửi `rqEtScene` cho một cửa sổ.** `03.redDotTick` (do `01.tick` gọi mỗi tick) chạy `dispatchFixedWindowV102` với 7 case, và `04.dispatchFixedWindowV102` có **đúng 7 case đó** — hai bộ đếm thử độc lập (`03.timedEntryState` vs `04.attempts`) đều bắt đầu từ 0 nên cả hai đều gửi. Gating cả `04.dispatch()` là quá rộng (mất dungeon không hẹn giờ), gating chỉ hàm switch là chưa đủ (còn khối `c.territory`/`c.frontline` thứ hai ở cuối `04.dispatch`, đối ứng `03:4306`) → thêm `if(__getKVPV58()?.ownsProgression?.())return false;` ở đầu hàm + cờ `redDotOwnsEvents` cho hai nhánh cuối. `follow()` không đụng | `642586479458` |
+| 51 | `45bf777`, `4801720` | `09-modes.mjs` | **Kẹt Thiên Quan vĩnh viễn vì ngân sách thoát theo level không bao giờ hồi.** Live 2 acc: `lastExitReason=level_cap`, `stageExit{exits:2,cap:2,unverified:0,emptyMs 149s/174s}`, `curWare=3/3`, 0 quái, không cast 148s/176s. Ngân sách `FAR_STAGE_EXIT_MAX_PER_LEVEL=2` là **vĩnh viễn**, mà level chỉ đổi khi ải tiến — ải lại không tiến được vì chính nó đang đóng băng → deadlock. Thêm `FAR_STAGE_EXIT_SLOW_MS` (= `FAR_STAGE_EXIT_COOLDOWN_MS` 180 s): hết ngân sách thì nhả một slot sau cửa sổ đó, `unverified_cap` cũng vậy; `farStageCapAt`/`farStageUnverifiedCapAt` đo từ lần thoát làm đầy ngân sách; `status().stageExit` thêm `slowMs`/`capReleaseInMs`. Override `KVPV_FAR_STAGE_EXIT_SLOW_MS` **chỉ đọc**, không `??=` lên `window` (bản đầu ghi đè làm default 300000 bị kẹt ở 600000 sau rebuild) | `396fa85ba8f5` |
 
 Nguyên tắc đã giữ ở cả 4 đợt: không memoize `status()` xuyên tick (rủi ro stale ở biên inside/outside), không đổi ownership/cooldown/gate/RPC, giữ nguyên thứ tự short-circuit của mọi guard.
 
@@ -447,3 +448,32 @@ Sửa: `if(__getKVPV58()?.ownsProgression?.())return false;` ở đầu `dispatc
 **Kiểm chứng.** `scenarios:check` không chạm được nhánh này (hàm không export qua harness), nên đây là sửa bằng đọc source + build. Bất biến **dữ liệu** thì đã ghim: bảng lịch fallback của `04` từng ghi `tientuyen: ['12:00-12:30', ...]` — đúng giá trị đã gây ra lỗi nuốt khoảng đệm. Thêm check so **slot string** giữa `04` và `03`; tiêm lại `12:00-12:30` thì báo `04-engine.mjs: tientuyen slots 12:00-12:30,21:30-22:00 differs from 03`.
 
 **Bài học**: "thiếu cổng `ownsProgression`" là mô tả **triệu chứng**, không phải vị trí sửa. Cùng một file có hai đường vào cùng một cửa sổ (switch + khối cuối), nên sửa một đường thì đường kia vẫn gửi.
+
+### #51 — Kẹt Thiên Quan "hoài": deadlock của ngân sách thoát ải
+
+**Triệu chứng người dùng**: "kẹt thiên quan hoài". Không có log, không có mốc giờ — nên bước đầu là **đọc trạng thái live** chứ không đoán.
+
+**Cách đọc**: Edge đang mở cổng `9222`, nhưng `_Ba`/`KVPV_*` **không** nằm ở context của tab `play.choingay.vn` — game chạy trong iframe `kvpv-tjqy-center.choingay.vn`. `Runtime.evaluate` ở context tab chỉ trả `{}`. Phải `Runtime.enable`, bắt `Runtime.executionContextCreated`, rồi chọn context có `origin` chứa `choingay`. Đây là lý do một lần probe "không thấy engine" rất dễ bị hiểu sai thành "extension không nạp".
+
+**Bằng chứng (cả 2 acc, cùng lúc)**:
+
+| Trường | acc `...941` | acc `...946` |
+|---|---|---|
+| `curLv` / `curWare` / cần | 5004 / 3 / 3 | 9024 / 3 / 3 |
+| quái còn sống | 0 | 0 |
+| `TQ_AUTO_CONTROL.reason` | `waiting_stage_spawn` | `waiting_stage_spawn` |
+| `farWatchdog.lastExitReason` | **`level_cap`** | **`level_cap`** |
+| `stageExit` | `exits:2, cap:2, unverified:0, emptyMs 149 s` | `exits:2, cap:2, unverified:0, emptyMs 174 s` |
+| `sinceCastMs` | 148 s | 176 s |
+
+Đọc ra ngay: ải đã sạch quái ở sóng 3/3, không có boss, không cast được, và module **từ chối thoát** vì đã dùng hết 2 lượt thoát của level này.
+
+**Vì sao thành deadlock vĩnh viễn**: `farStageExitLvExits` chỉ reset khi `curLv` đổi; `curLv` chỉ đổi khi ải tiến; ải không tiến được vì `challenge()` bị native từ chối khi `isInMission===true` (đúng lý do `waiting_stage_spawn` chặn press). Vậy đường tiến duy nhất là `exit()` — mà `exit()` đã bị ngân sách khoá. Ba cổng khoá lẫn nhau, không cổng nào tự mở.
+
+**Sửa**: ngân sách thành **throttle có hồi**, không phải án chung thân. `FAR_STAGE_EXIT_SLOW_MS` = `FAR_STAGE_EXIT_COOLDOWN_MS` (180 s): hết ngân sách thì đợi hết cửa sổ rồi nhả lại một slot. `unverified_cap` áp cùng luật (nó cũng là ngân sách theo level, cũng kẹt vĩnh viễn nếu ải không đổi). Tốc độ thoát thật vẫn do `FAR_STAGE_EXIT_COOLDOWN_MS` quyết định, nên không thêm thrash.
+
+**Một bẫy tự gây ra, ghi lại**: bản đầu viết `W.KVPV_FAR_STAGE_EXIT_SLOW_MS ??= 600000` theo đúng pattern của `KVPV_FAR_FROZEN_EXIT_MS`. Nhưng extension **reinject vào cùng document** (không reload), nên `window` giữ giá trị cũ; đổi default trong source sang 300000 mà live vẫn đọc 600000 (`status().stageExit.slowMs` tố cáo). Sửa: chỉ **đọc** override, không ghi default lên `window`.
+
+**Live verify**: cả 2 tab nạp `396fa85ba8f5`, `slowMs:180000`. acc `941`: 5004 → **5005** (`ware` 1 → 2 → …). acc `946`: `lastExitReason` chuyển từ `level_cap` sang `far_stage_frozen`, `exits:2`, rồi về cảnh thường (map 7401, `mission:false`) và vào lại ải 2990 với `emptyMs` 640 ms — tức đã có quái. Cả hai hết `level_cap`.
+
+**Bài học**: một "cap" theo khoá mà khoá đó chỉ đổi khi hệ tiến = deadlock nếu chính việc tiến cần cap đó mở. Mọi ngân sách chống thrash phải có **đường hồi theo thời gian**, không chỉ theo sự kiện.
