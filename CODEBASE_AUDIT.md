@@ -136,6 +136,8 @@ Build cuối: **`cc950e9afd46`**. Không chạy test theo chỉ thị hiện hà
 | 42 | `5dc36d6` | `23-beast-island.mjs` | **Hạ boss xong không thoát map.** Mốc "vừa hạ boss" bị khoá cứng `S.lastBossTargetLevel===900`, nên acc đánh level khác (clone chuyển sang 800) không bao giờ arm `markBossRespawnWait` và không xin thoát: đứng nguyên scene 49 với `waiting_respawn` cho một boss đã chết. Đổi sang `bossLayer()===2` (phủ 700/750/800/850/900, vẫn bỏ qua layer-1 lv500). Cửa thoát thêm `!bossRespawnWindow(now).ready` để vào lại tay sau 2h không bị đá ra ở tick đầu. Đổi tên reason `boss_900_*` → `boss_wait_respawn_exit`/`boss_waiting_respawn` (không consumer nào khác) và in đúng level; `bossOrder` phản ánh override per-account | `655b102b8ade` |
 | 43 | `606dbd9` | `08-range-evidence.mjs`, `84-basic310-universal.mjs`, `23-beast-island.mjs` | **Combo chưa mượt, 3 nguyên nhân riêng.** (a) `orderedBasic` đã lọc row ready + sắp theo damage đo được, nhưng chuỗi ask lại bắt đầu từ `basicCursor` xoay vòng → skill tốt nhất chỉ được thử đầu tiên 1/N lần, thực tế cast skill yếu hơn. Bỏ xoay vòng, đi từ head; chuỗi fallback 5 ứng viên vẫn giữ. `comboStatus().selection` → `damage_first`. (b) `84`/`23` return **trước** khối cast mỗi khi `|d-310|>5`, nên suốt lúc đi bộ về vòng 310 không cast được gì → nhân vật xen kẽ đi/đánh. Giờ vẫn cast khi còn xa hơn vòng (`d>315`), chỉ nhường slot khi đã gần hơn vòng hoặc `standStill` (TQ/LL/PV) giữ vị trí; cổng range native vẫn là trọng tài. (c) `resetVarietyMemo` cấp phát `new Map()` mỗi lần ask → đổi sang `clear()` cùng instance, không rác trong game frame | `9e3adc75212c` |
 | 44 | `5fc1126` | `03-timeline.mjs`, `62-event-priority.mjs` | **Cột `priority` của `EVENT_SCHEDULE` gần như vô dụng**: cả `activeAuto()` và `reservation()` xếp theo "kết thúc sớm nhất" trước, `priority` chỉ còn là tie-break → event priority 1 có thể thua event priority 8 chỉ vì chạy dài hơn. Đảo lại: event **đang mở** vẫn thắng event chưa mở, nhưng giữa hai event cùng mở thì `priority` (số nhỏ = quan trọng hơn) quyết định, `end` xuống tie-break; hai event chưa mở vẫn xếp theo giờ bắt đầu gần nhất (trễ cửa là mất lượt). Áp cùng luật cho `manualReservation()` (tien_ma / chien_doi / tranh_ba_tu_phuong / tien_duyen / diet_tho_hao). `reservation()` + `hold()` mang thêm `priority`, `status().active` sắp cùng thứ tự và in `priority` | `ff7e3d6c9989` |
+| 45 | `857ce59` | `00-far-scope.mjs` | **`tower()` quét tới 500 floor mỗi lần gọi**: nhánh fallback (khi actor không ở tháp — TQ, ngoài map) chạy `for(n=1..upper)` gọi `getCfgByLv(n)` để tìm scene hiện tại, và `tower()` bị gọi từ mọi đường `status()`/`basicRotation`/`maSkip`. CPU profile: `tower` **15,3%** self-time của cả tab. Thay bằng index `scene→floor` dựng **một lần** cho mỗi `ins` config (`Map`, "first wins" theo thứ tự tăng dần = đúng hành vi first-match cũ), key theo `ins`+`upper` nên đổi config/maxLv là rebuild. Kết quả: **1,8%** | `e92315583fd5` |
+| 46 | `ae1ad97` | `01-red-dot-module.mjs` | **`hierarchyFor()` gọi trong comparator của `sort`**: `compareRedDotPriority` gọi `hierarchyFor(a)`+`hierarchyFor(b)` mỗi lần so sánh, mà `hierarchyFor` quét toàn bộ panel red-dot (`getRpsByPanelId` + `.some`) → O(n log n) lần quét panel mỗi lượt dispatch. Thêm memo `priorityOrderMemo` chỉ sống trong **một** lượt sort (`withPriorityOrderMemo`), `var` để không vướng TDZ vì `blockingRedIds()` định nghĩa sớm hơn. Kết quả: **2,96% → 0,23%** | `94f80ef9ff0f` |
 
 Nguyên tắc đã giữ ở cả 4 đợt: không memoize `status()` xuyên tick (rủi ro stale ở biên inside/outside), không đổi ownership/cooldown/gate/RPC, giữ nguyên thứ tự short-circuit của mọi guard.
 
@@ -296,3 +298,35 @@ Luật sau khi sửa (`ff7e3d6c9989`):
 **Cố ý không đụng**: `deferInBossScope()` vẫn cho LINH_LUNG / PHU_VAN / TRU_TIEN / EXPEDITION thắng event (THIEN_QUAN không có trong danh sách nên TQ vẫn yield), và `23-beast-island.priority_over_event` vẫn cho Thần Thú thắng event. Đổi hai chỗ này là đổi lịch đánh boss, ngoài phạm vi yêu cầu.
 
 Hiện **không** có hai event `auto` nào chồng giờ, nên hành vi hằng ngày không đổi — thay đổi là làm luật rõ ràng cho lúc có chồng lấn.
+
+### 7.12 Tối ưu CPU `04-engine` — đo bằng CPU profile, không đoán (#45–#46)
+
+Cách đo (tái lập được, script tạm ở `%TEMP%`): CDP `127.0.0.1:9222` → `Profiler.enable` + `setSamplingInterval:200` → `Profiler.start` → 6–8s → `Profiler.stop`, rồi cộng `hitCount` theo `callFrame.url` và theo `functionName`. Caller lấy từ `parentOf` (dựng từ `nodes[].children`). Song song: `Performance.getMetrics` lấy `ScriptDuration`/`TaskDuration` trên 10s để ra `%CPU`.
+
+Trước khi sửa (đang ở Thiên Quan, scheduler `rảnh`):
+
+| Chỉ số | Acc `…941` | Acc `…946` |
+|---|---|---|
+| Script CPU / 10s | **83,6%** | **97,3%** |
+| Tỉ trọng `KVPV_LIVE_FULL.js` trong samples | **47,3%** | — |
+| `tower` self | **15,3%** | |
+| `status4` self | 4,97% | |
+| `hierarchyFor` self | 2,64% | |
+| GC | 6,5% | |
+
+Sau #45+#46 (`94f80ef9ff0f`):
+
+| Chỉ số | Trước | Sau |
+|---|---|---|
+| `tower` self | 15,3% | **2,15%** |
+| `hierarchyFor` self | 2,64% | **0,23%** |
+| `status4` self | 4,97% | **1,64%** |
+| Tỉ trọng bundle KVPV | 47,3% | **26,4%** |
+| `(idle)` trong samples | 3,2% | **43%** |
+
+**Lưu ý khi đọc số**: hai lần profile rơi vào hai trạng thái game khác nhau (trước: trong TQ; sau: ngoài map, `job=rảnh`), nên `%CPU` thô **không** phải A/B sạch — nó trộn cả thay đổi tải. Bằng chứng đáng tin là **self-time theo hàm** (cùng cách lấy mẫu, cùng cỡ samples ~13k): `tower` và `hierarchyFor` vẫn bị gọi từ đúng những caller cũ (`statusImpl`, `packageScopeCheck`, `basicRotation`, `compareRegisteredDispatchPriority`) nhưng giá mỗi lần gọi đã giảm một bậc.
+
+**Quy tắc rút ra**:
+- Hàm `status()`/`skip()`/`rotation` chạy theo nhịp tick **không** được chứa vòng quét cấu hình (hàng trăm phần tử) — dựng index một lần, key theo instance config để tự invalidate.
+- **Không** gọi hàm quét UI (`hierarchyFor`, `findPanel`, `blockingRedIds`) từ trong comparator của `sort`: chi phí nhân lên O(n log n). Tính khoá một lần trước khi sort.
+- Đo bằng profiler trước và sau; `status()` một mình rẻ (1,4ms) **không** chứng minh cả engine rẻ — `tower()` rẻ 0,02ms vẫn ăn 15% CPU vì bị gọi hàng chục nghìn lần/giây.

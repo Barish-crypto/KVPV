@@ -8,7 +8,7 @@ Daily log `.workbuddy-ai/memory/YYYY-MM-DD.md` (append-only). File này: bất b
 - Source `esm/modules/*.mjs`; `npm run build`→FULL/ESM/MANIFEST+Edge core; `node build-android.cjs`→Android; ext loads FULL.
 - Host rebuild ~150ms: declare before use, `receive()` try/catch, `__safeInit`, lỗi→`KVPV_INIT_ERRORS`; **không** `delete window.KVPV_*`; `stop()` clear timer. Force `04-engine`→`05-event-manager`.
 - Không paste 3.7MB; ext/F5. `maintenance.lock` giữ build. `edge-addon/core.js` sinh từ `live/core.cjs` → sửa core phải sửa `live/core.cjs` rồi build. Module có timer/global API phải `old?.stop?.('reload')` trong `initialize()`.
-- Edge attach lấy URL từ `chrome.debugger.getTargets()` (`tab.url` rỗng với `activeTab`); `desiredTabs` trong `storage.local`; `GameBridge.attach()` probe `Runtime.evaluate` rồi `Runtime.enable`. Status API chỉ in khi `status(true)`.
+- Edge attach lấy URL từ `chrome.debugger.getTargets()` (`tab.url` rỗng với `activeTab`); `desiredTabs` trong `storage.local`; `GameBridge.attach()` probe `Runtime.evaluate` rồi `Runtime.enable`.
 
 ## Strict minimal code
 - Extend source có sẵn trước khi tạo mới; không wrapper/manager/factory/adapter/registry/utility trùng, không module riêng cho 1 hàm, không rewrite chỉ đổi style. Xóa phải chứng minh qua import/manifest/registration/bundle sinh ra. Giữ public API/thứ tự/gate. **Không test** — verify bằng build + đọc source. Chỉ 2 file báo cáo mới: `CODEBASE_AUDIT.md`, `OPTIMIZATION_REPORT.md`.
@@ -36,8 +36,9 @@ Daily log `.workbuddy-ai/memory/YYYY-MM-DD.md` (append-only). File này: bất b
 - **Thần Thú boss level per-account**: `tinhThanMainId` = actor của chính tab, `tinhThanCloneId` rỗng → `mainActor===true` trên **cả 2** tab. `...946`=900 (mặc định); `...941`=800 qua `KVPV_BEAST_ISLAND.setBossLevel(800)` (ghi `KVPV_BEAST_BOSS_OVERRIDE_<actor>`). Status đúng: `bossSelection:'manual_override'`, `bossOrder:[800,800,800]`. Quota 3 lượt dùng chung, 1 row/level → hạ xong **phải** thoát chờ `BOSS_RESPAWN_MS` 2h.
 - Mốc "vừa hạ boss" theo **layer** (`bossLayer()===2`), không theo level cứng (#42). Cửa thoát kèm `!bossRespawnWindow(now).ready`.
 - **Linh Lung đang TẮT mặc định** — mục riêng dưới.
+- **Perf đo bằng CPU profile CDP**: cấm vòng quét cấu hình trong `status()`/`skip`, cấm `hierarchyFor`/`findPanel` trong comparator `sort`; index/memo một lần (`tower`, `priorityOrderMemo`).
 - `65` pending ACK 30s → `release()` lease `daily` + backoff 30s; `51` pending exit 30s + backoff (`waiting_exit_ack_no_retry`). `24` (30s), `38` (120s), `47` (`PENDING_TTL_MS` 120s) **đã** có timeout — đừng sửa.
-- `dashboard/server.cjs` (127.0.0.1:8765): `Chỉ TQ`=12 modules+`scopeLock:'THIEN_QUAN'`, `Bật hết`=98/98+ALL, `Tất acc`=`actor:'*'`; `09-modes` từ chối non-TQ.
+- `dashboard/server.cjs` (127.0.0.1:8765): `Chỉ TQ`=12 modules+`scopeLock:'THIEN_QUAN'`, `Bật hết`=98/98+ALL, `Tất acc`=`actor:'*'`.
 
 ## Linh Lung — công tắc TẮT mặc định
 - Latch `kvpv.linhlung.off.<actorId>` trong `localStorage`: **thiếu key hoặc `'1'` = TẮT**, chỉ `'0'` = BẬT. Bật lại **chỉ khi user yêu cầu**: `KVPV_LINHLUNG_TH.start({force:true})`; tắt: `KVPV_LINHLUNG_TH.stop()`.
@@ -56,4 +57,4 @@ Daily log `.workbuddy-ai/memory/YYYY-MM-DD.md` (append-only). File này: bất b
 - `_Sa.svrTime` là epoch **ms** nhưng có thể `0`/rác; `?? Date.now()` **không** cứu `0`. Dùng `serverMs()` (`03-daily-core:2081`: `>1e12`, lệch ≤12h) trước khi suy ra ngày/thứ (#37).
 
 ## Đã rà SẠCH — đừng rà lại
-- Timer leak, `catch` rỗng (129, chỉ `25-rune-boss` thật), one-shot exit/entry (`20`,`48`,`14`,`16`,`63`,`23`,`60`,`71`,`01-red-dot`; `23` retry 15s vô hạn **cố ý**), pending ACK `61`/`64`/`70`/`69`, `_handoff`. `01-red-dot:5031` `waiting_other_compose_ack` đã xóa (#38). Tìm tiếp phải đổi lớp: contract native, logic chọn target.
+- Timer leak, `catch` rỗng (129), one-shot exit/entry (`20`,`48`,`14`,`16`,`63`,`23`,`60`,`71`,`01-red-dot`; `23` retry 15s **cố ý**), pending ACK `61`/`64`/`70`/`69`, `_handoff`, `01-red-dot:5031` đã xóa (#38). Tìm tiếp: contract native, logic chọn target.
