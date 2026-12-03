@@ -190,7 +190,7 @@ export function initialize(){
 
  const actor=String(W.__KVPV_OWN_ACTOR_ID||''),same=carry?.actor===actor;
 
- const S={enabled:true,timer:null,channel:null,peers:new Map(),session:same?carry.session:null,boatSession:same?carry.boatSession:null,lanhdiaSession:same?carry.lanhdiaSession:null,lanhdiaReason:'outside_window',boatReason:'waiting_event',locks:new Set(same?carry.locks:[]),actionAt:{},actionAttempts:{},relayAt:0,reason:'discovering_accounts',error:'',born:Date.now(),seenBattle:same?carry.seenBattle:false,joinedRoom:same?carry.joinedRoom:null,hook:null,expFailUntil:same?Number(carry.expFailUntil)||0:0,expRequestAt:0,applyListAt:0};
+ const S={enabled:true,timer:null,channel:null,peers:new Map(),session:same?carry.session:null,boatSession:same?carry.boatSession:null,lanhdiaSession:null,lanhdiaReason:'outside_window',boatReason:'waiting_event',locks:new Set(same?carry.locks:[]),actionAt:{},actionAttempts:{},relayAt:0,reason:'discovering_accounts',error:'',born:Date.now(),seenBattle:same?carry.seenBattle:false,joinedRoom:same?carry.joinedRoom:null,hook:null,expFailUntil:same?Number(carry.expFailUntil)||0:0,expRequestAt:0,applyListAt:0};
 
  const user=__captureESMFunction((__esmLocal1=(()=>W._Ba?._rJ?._O$?.ins)),"user"),party=__captureESMFunction((__esmLocal2=(()=>W._Ba?._cm?._q3t?.ins)),"party"),rpc=__captureESMFunction((__esmLocal3=(()=>W._Ba?._cm?._u3t?.ins)),"rpc");
 
@@ -396,7 +396,7 @@ __esmLocal33=dragonBoatTick;
     if(invite){
      const key=session.key+'/join/'+invite[2];
      if(sendRetry(key,'agrInviUSARoom',[1,invite[2],invite[4]],800,8))S.lanhdiaReason='waiting_clone_join_ack';
-     else S.lanhdiaReason='clone_accepting_invitation';
+     else S.lanhdiaReason=(S.actionAttempts[key]||0)>=8?'clone_join_ack_timeout_no_retry':'clone_accepting_invitation';
     }else S.lanhdiaReason='waiting_main_invitation';
    }
    return true;
@@ -406,7 +406,7 @@ __esmLocal33=dragonBoatTick;
   if(actor===main&&!rows.includes(clone)){
    const key=session.key+'/invite/'+clone;
    if(sendRetry(key,'inviUserSARoom',[1,1,[Number(clone)]],1000,10))S.lanhdiaReason='waiting_clone_invitation_ack';
-   else S.lanhdiaReason='waiting_clone_join';
+   else S.lanhdiaReason=(S.actionAttempts[key]||0)>=10?'clone_invitation_ack_timeout_no_retry':'waiting_clone_join';
    return true;
   }
   S.lanhdiaReason=rows.includes(clone)&&rows.includes(main)?'team_ready':'waiting_party_leader';
