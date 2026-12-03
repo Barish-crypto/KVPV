@@ -130,33 +130,44 @@ function run(options = {}) {
 
   // vnTime() of 04-engine is not exported, so the delegation cannot be observed
   // through the harness — but the failure mode is a stale private copy, and that
-  // is a text property. Refuse the old :30 boundaries anywhere in the sources,
-  // and refuse a private window table that forgot ldTeam: a copy without it
-  // silently disables the 12:25-12:30 team gap for every consumer of that copy,
-  // which is how #47 lost its effect in the first place.
-  const staleBounds = [
-    /frontline:\s*m >= 720 && m < 750/,
-    /frontline:\s*m >= 1290 && m < 1320/,
-    /minute >= 720 && minute < 750/,
-    /minute >= 1290 && minute < 1320/
-  ];
-  for (const file of ['01-red-dot-module.mjs', '03-daily-core.mjs', '04-engine.mjs']) {
-    const text = fs.readFileSync(path.join(rootDir, 'esm', 'modules', file), 'utf8');
-    for (const pattern of staleBounds)
-      if (pattern.test(text)) failures.push(`${file}: front-line window still ends at :30 (${pattern})`);
-    // Only a real window table (frontline + territory together) owes ldTeam;
-    // 01 also has `frontline:` as its handler state object and owes nothing.
+  // is a text property. Do not blacklist the old ":30" values: a copy could drift
+  // to any other wrong number (m < 740 passes a blacklist but is just as broken),
+  // and the fallbacks must stay — with per-module toggles a profile can run
+  // 04-engine without 03-daily-core, and then 04's own body is the only clock.
+  // Instead take the windows from 03 and require every other copy to match.
+  const readModule = name => fs.readFileSync(path.join(rootDir, 'esm', 'modules', name), 'utf8');
+  const windowPairs = (text, marker) => {
+    const line = text.split('\n').find(item => item.includes(marker));
+    if (!line) return null;
+    const found = [];
+    const re = /(?:m|minute) >= (\d+) && (?:m|minute) < (\d+)/g;
+    let hit;
+    while ((hit = re.exec(line))) found.push(`${hit[1]}-${hit[2]}`);
+    return found;
+  };
+  const ownerText = readModule('03-daily-core.mjs');
+  const ownerFrontline = windowPairs(ownerText, 'frontline:');
+  if (!ownerFrontline || ownerFrontline.length !== 2)
+    failures.push('03-daily-core.mjs: front-line window table not recognised');
+  const sameWindow = (file, marker, expected, label) => {
+    const found = windowPairs(readModule(file), marker);
+    if (expected && found && found.join(',') !== expected.join(','))
+      failures.push(`${file}: ${label} ${found.join(',')} differs from 03 (${expected.join(',')})`);
+  };
+  // 01 keeps its own handler clock and names the variable `minute`, so it is found
+  // by its slot literal rather than by a `frontline:` key it never has.
+  sameWindow('01-red-dot-module.mjs', "'1200'", ownerFrontline, 'front-line window');
+  sameWindow('04-engine.mjs', 'frontline:', ownerFrontline, 'front-line window');
+  sameWindow('04-engine.mjs', 'territory:', windowPairs(ownerText, 'territory:'), 'territory window');
+  sameWindow('04-engine.mjs', 'ldTeam:', windowPairs(ownerText, 'ldTeam:'), 'ldTeam window');
+  for (const [file, delegate] of [
+    ['04-engine.mjs', /window\.KVPV_DAILY\?\.vnTime/],
+    ['01-red-dot-module.mjs', /__getKVPV3\(\)\?\.vnTime/]
+  ]) {
+    const text = readModule(file);
     if (/frontline:/.test(text) && /territory:/.test(text) && !/ldTeam:/.test(text))
       failures.push(`${file}: carries a private front-line window but no ldTeam`);
-    // 03 is the owner; every other window table must read it instead of standing
-    // alone, otherwise the next rule change lands in one copy again. A generic
-    // ".vnTime" test cannot tell delegation from a private copy — 04 is 46k lines
-    // and mentions vnTime all over — so require the actual delegate call.
-    const delegate = {
-      '01-red-dot-module.mjs': /__getKVPV3\(\)\?\.vnTime/,
-      '04-engine.mjs': /window\.KVPV_DAILY\?\.vnTime/
-    }[file];
-    if (delegate && /frontline:/.test(text) && /territory:/.test(text) && !delegate.test(text))
+    if (/frontline:/.test(text) && /territory:/.test(text) && !delegate.test(text))
       failures.push(`${file}: private front-line window without delegating to 03.vnTime`);
   }
 
