@@ -1,15 +1,15 @@
 # KVPV Memory
-Daily log `.workbuddy-ai/memory/YYYY-MM-DD.md` (append-only). Chi tiết: `CODEBASE_AUDIT.md` §7.1. **User order**: mọi thay đổi code/build ghi vào **cả** daily log và file này.
+Daily log `.workbuddy-ai/memory/YYYY-MM-DD.md` (append-only). Chi tiết: `CODEBASE_AUDIT.md`. **User order**: mọi thay đổi code/build ghi vào **cả** daily log và file này.
 
 ## Shortcut
-- "mở 2 acc" = mở/gắn lại 2 tab game. Junction `C:\Users\admin\.kvpv-edge-link` + `9222`; `Default`=`...946`, `Profile 3`=`...941`. 
+- "mở 2 acc" = mở/gắn lại 2 tab game. Junction `C:\Users\admin\.kvpv-edge-link` + `9222`; `Default`=`...946`, `Profile 3`=`...941`.
 
 ## Build/runtime
 - Source `esm/modules/*.mjs`; `npm run build`→FULL/ESM/MANIFEST+Edge core; `node build-android.cjs`→Android; ext loads FULL.
 - Host rebuild: declare before use, `receive()` try/catch, `__safeInit`, lỗi→`KVPV_INIT_ERRORS`; không `delete window.KVPV_*`; `stop()` clear timer. Force `04-engine`→`05-event-manager`.
 - Không paste 3.7MB. Hot-reload bundle **per tab, không bảo đảm**; tab chưa nạp thì cần F5. `maintenance.lock` giữ build. `edge-addon/core.js` sinh từ `live/core.cjs` → sửa core phải sửa `live/core.cjs` rồi build. Module có timer/global API phải `old?.stop?.('reload')` trong `initialize()`.
 - Edge attach lấy URL từ `chrome.debugger.getTargets()` (`tab.url` rỗng với `activeTab`); `desiredTabs` trong `storage.local`; `GameBridge.attach()` probe `Runtime.evaluate` rồi `Runtime.enable`.
-- **Inject lại = THÊM bản sao**, không dọn (đo 31/28 bản/tab) → RAM+GC+timer cũ = lag map thường; `hook` depth 0 không chứng minh chỉ 1 bản. F5 để dọn, sửa đúng = `Page.reload` khi build đổi. Kiểm code thật: `Debugger.scriptParsed` (đếm bản) + `getScriptSource` tìm marker; build id vô nghĩa.
+- **Inject lại = THÊM bản sao** (đo 31/28 bản/tab) → RAM+GC+timer cũ = lag map thường; `hook` depth 0 không chứng minh 1 bản. F5 để dọn; đúng = `Page.reload` khi build đổi. Kiểm code thật: `scriptParsed` đếm bản + `getScriptSource` tìm marker — **build id vô nghĩa**.
 
 ## Strict minimal code
 - Extend source có sẵn trước khi tạo mới; không wrapper/manager/factory/utility trùng, không module riêng cho 1 hàm, không rewrite chỉ đổi style. Xóa phải chứng minh qua import/manifest/bundle. Giữ public API/thứ tự/gate. **Không test** — verify bằng build + đọc source. Chỉ 2 báo cáo: `CODEBASE_AUDIT.md`, `OPTIMIZATION_REPORT.md`.
@@ -24,8 +24,9 @@ Daily log `.workbuddy-ai/memory/YYYY-MM-DD.md` (append-only). Chi tiết: `CODEB
 
 ## Combat/movement
 - Package `applyToScope()` từ `50-companion-combat`; `ASK_GAP=50`, TH 12 basics AND 5000ms. `applySkillPackage` **chỉ** gọi `cc.configure` khi drift thuộc companion (9 key): configure reset `rate.windowStart`+`laneCounts` → mất van nhịp.
-- **Sweep damage-first** (#54/#58/#59): `comboBasicOrder`/`sweepIds` đi **từ head** (xoay cursor: skill tốt nhất chỉ thử 1/N; `ASK_TRIES=5`). Calibration TH **thụ động** + `complete` đòi **mọi** row ⇒ head `thIds` chỉ cast `1008` (TH 0 damage); SCAN **khám phá** khi chưa row nào `hits>0` (reset mỗi wave), có hit thì xếp hạng `damage/hits` và bắn **tập trung**. `allowed()` chỉ chặn **active** khi `tianQuanThMode()`, **không** chặn basic.
+- **Sweep damage-first** (#54/#58/#59/#62): `comboBasicOrder`/`sweepIds` đi **từ head** (`ASK_TRIES=5`). TH: SCAN **khám phá** khi chưa row nào `hits>0` (reset mỗi wave); có hit thì xếp hạng **`damage/attempts`** và dồn lửa. `allowed()` chỉ chặn **active** khi `tianQuanThMode()`, **không** chặn basic.
 - **TH hồi chiêu native** (#60): hàng skill **chủ động** = `[id,lastCastAt,durMs]`, `row[2]`=độ dài (1001..1008: 7/10/13/15/17/24/30/20 s), `row[1]` **đứng yên** ⇒ `row[1]<now` luôn đúng. `thCooldownLeft()`+`ST.thCastAt` (đóng dấu ở commit); đang hồi thì nhường basic. Đo `1007`: 154 att/5 hit ≈ 1/30.
+- **TH xếp theo `damage/lần thử`** (#62), không `/hits`: `1006` 2/17=1,09e9 vs `1005` 8/22=2,43e9 ⇒ khoá `1006` **sai**. `preferredTh` chỉ thắng slot đầu ⇒ sắp **cả** pool (4 slot 2,60→5,06e9).
 - Companion (#56): `selected!==preview.id` **không** phải lý do vứt lượt — `targetKind` **per-skill**: đọc lại `getCfgById(10000*id+1)[15]` rồi `setTarget`. `rateAllow` **không** jitter (van thật `rate.backoffMs`). Đo: `castAccepted`/`castRejected`/`selectionRetargets`.
 - `84-basic310` + `23.basicBossTick`: `|d-310|>5` **không** return trước khối cast khi `d>315`; chỉ nhường slot khi `d<=315` hoặc `standStill()`. `isValidRange()` native là trọng tài.
 - Band 300..310, TQ 306, LL/PV 307, đứng yên; radial recovery 1500ms/eps .001. `recoverFarRing()`: `moveTo` 306/307 off-band, `fastCast()` on-band, rearm 600ms. `84-basic310`/`71` claim movement trước move/boost. TQ mất target → `setTarget()` type-1 `occ===expectedOcc`.
@@ -36,15 +37,15 @@ Daily log `.workbuddy-ai/memory/YYYY-MM-DD.md` (append-only). Chi tiết: `CODEB
 - `09-modes.frozenStageExit` (1/s): TQ + `requested` + `curWare>=cfg[2]` + 0 quái; fast 12s khi `curLv` đổi, slow +60s; verify 3s phải **đổi map** *và* hết `isInMission`.
 
 ## Features/dashboard
-- TQ focus OFF default; ON chặn LL/PV auto-entry. Beast `23`: scene 48 (3 boss/3h+hold), 49 quests, Long Phách 60s.
+- TQ focus OFF; ON chặn LL/PV auto-entry. Beast `23`: scene 48 (3 boss/3h+hold), 49 quests, Long Phách 60s.
 - **Chiến Tuyến** (#47/#49): `vnTime().frontline` = 720..745 (trưa) **nhưng** 1290..1320 (tối), `ldTeam` 745..750; `tientuyen` slots `12:00-12:25`,`21:30-22:00` (**cố ý** lệch: `:25` trưa để dựng team trước LĐ `12:30`). `ldTeam` → `46.lanhdiaTick` dựng team **type 1/map 2164**, **không** vào map.
 - **`vnTime()` một nguồn** (#48/#49): `03` sở hữu bảng cửa sổ; `04`/`01` uỷ quyền, literal chỉ là fallback **phải khớp `03`** — kể cả **slot string** của `04`. `scenarios:check` ghim `clock:*`.
 - **Một cửa sổ = một người gửi** (#50): khi `01.ownsProgression()`, `03.redDotTick` chạy `dispatchFixedWindowV102` → `04.dispatchFixedWindowV102` **và** khối `territory`/`frontline` cuối `04.dispatch` phải `return`.
 - **Thần Thú boss level per-account**: `tinhThanMainId`=actor tab đó → `mainActor===true` cả 2 tab; `...946`=900, `...941`=800 (`KVPV_BEAST_BOSS_OVERRIDE_<actor>`); quota 3 lượt chung, respawn 2h.
 - Mốc "vừa hạ boss" theo **layer** (`bossLayer()===2`), không theo level cứng (#42). Cửa thoát kèm `!bossRespawnWindow(now).ready`.
-- **Kẹt TQ `level_cap`** (#51/#52): ngân sách thoát ải theo level phải **có hồi** — `FAR_STAGE_EXIT_SLOW_MS` (180s) nhả 1 slot; `unverified_cap` cùng luật. Exit **gửi, server trả lời, map không đổi** = bị nuốt → đếm `map/level/wave`, đủ 3 → `stalled`+`recover()` (relogin; **không** reload frame = rơi auth).
+- **Kẹt TQ `level_cap`** (#51/#52): ngân sách thoát ải phải **có hồi** — `FAR_STAGE_EXIT_SLOW_MS` (180s) nhả 1 slot; `unverified_cap` cùng luật. Exit **gửi, server trả lời, map không đổi** = bị nuốt → đếm `map/level/wave`, đủ 3 → `stalled`+`recover()` (relogin; **không** reload frame = rơi auth).
 - **Live CDP**: `_Ba`/`KVPV_*` nằm ở **iframe** `kvpv-tjqy-center`; context tab `play.choingay` trả `{}`. Bắt `executionContextCreated` rồi chọn `origin` chứa `choingay`.
-- **Perf (CDP)**: cấm quét cấu hình trong `status()`/`skip`, cấm `hierarchyFor`/`findPanel` trong `sort`; memo một lần. `vnClock` memo theo giây (Intl 1 lần; trước 7% CPU).
+- **Perf (CDP)**: cấm quét cấu hình trong `status()`/`skip`, cấm `hierarchyFor`/`findPanel` trong `sort`; memo một lần. `vnClock` memo theo giây (trước 7% CPU).
 - `65`/`51` pending 30s → `release()`; `24`/`38`/`47` timeout.
 - `dashboard/server.cjs` (:8765): `Chỉ TQ`=12 modules, `Bật hết`=98/98+ALL.
 
