@@ -128,10 +128,19 @@ export function initialize(){
   // instead of parking at 310 forever. The bound starts from the first
   // observation and only fires after the normal recovery path had two turns.
   const FAR_FROZEN_EXIT_MS=60000;
+  // A Thiên Quan instance can also enter with no selectable Boss at all. The
+  // old frozen exit only handled "last wave + empty scene", so an early wave
+  // with zero eligible target parked forever while the watchdog kept calling
+  // selectTar(). Give that blind state its own bounded clock. Read-only
+  // override: ??= would pin a stale value across rebuilds.
+  const TQ_NO_BOSS_EXIT_MS=30000;
+  const tqNoBossExitMs=()=>{const n=Number(W.KVPV_TQ_NO_BOSS_EXIT_MS);
+    return Number.isFinite(n)&&n>=FAR_STAGE_EXIT_FAST_MS?n:TQ_NO_BOSS_EXIT_MS;};
   W.KVPV_FAR_FROZEN_EXIT_MS ??= FAR_FROZEN_EXIT_MS;
   const farFrozenExitMs=()=>{const n=Number(W.KVPV_FAR_FROZEN_EXIT_MS);
     return Number.isFinite(n)&&n>=FAR_NO_CAST_WATCHDOG_MS?n:FAR_FROZEN_EXIT_MS;};
   let lastFarCastCount=0,lastFarCastAt=-Infinity,lastFarWatchdogAt=-Infinity,farWatchdogRecoveries=0,lastFarWatchdogReason='';
+  let lastTqBlindAt=0,tqBlindKey='';
   let farEntryRecoveries=0,farExitSentKey='',farExitSentAt=-Infinity,farExitCount=0,lastFarExitReason='';
   // A Thiên Quan instance can sit at the last wave with an empty scene. The
   // native client still reports isInMission, so challenge() is refused by its
@@ -626,7 +635,7 @@ __esmLocal10=watchMap;
   function resetFarWatchdog(reason=''){
     lastFarCastCount=0;lastFarCastAt=-Infinity;lastFarWatchdogAt=-Infinity;lastFarForcedKey='';
     lastFarWatchdogReason='';lastFarRecoveryKey='';lastFarRecoveryAt=0;lastFarRecoveryBlocked=false;
-    farEntryRecoveries=0;farExitSentKey='';farExitSentAt=-Infinity;
+    farEntryRecoveries=0;farExitSentKey='';farExitSentAt=-Infinity;lastTqBlindAt=0;tqBlindKey='';
     lastStagePopulatedAt=0;stageLevelUpAt=0;stageExitCheckAt=0;stageExitMap='';
     if(reason)log('FAR-WATCHDOG-RESET',String(reason));
   }
@@ -679,20 +688,32 @@ __esmLocal10=watchMap;
   //    farFrozenExitMs(). The clock is the last time a monster existed, not the
   //    last cast: a stale caster keeps bumping castAttempts with no target and
   //    used to reset the no-cast window forever.
-  function frozenStageExit(scope,now){
+  function frozenStageExit(scope,now,obs={}){
     // Runs from the 250 ms map watcher; one evaluation per second is enough
     // and keeps the stage config lookup out of the tight path.
     if(now-lastFrozenCheckAt<1000)return false;
     lastFrozenCheckAt=now;
     if(scope?.inside!==true||String(scope?.kind??'')!=='THIEN'+'_QUAN')return false;
     const model=W._Ba?._Co?._Mo?.ins,stage=W._Ba?._$a?._yo?.ins;
-    // Track the empty-scene clock before the policy gates: a tab that was
-    // hidden or a tự vượt toggle that was off must not leave a stale stamp
-    // that makes the next pass look frozen for hours.
     const monsters=stage?.monsters;
     const alive=monsters?(Array.isArray(monsters)?monsters.length:Object.keys(monsters).length):0;
+    const needed=Number(W._ft?._h$?.ins?.getCfgByLv?.(model?.curLv)?.[2]);
+    const ware=Number(model?.curWare);
+    const stageComplete=alive===0&&Number.isFinite(needed)&&needed>0&&Number.isFinite(ware)&&ware>=needed;
+    // Three distinct stuck states can leave a TQ instance parked. The old
+    // helper only covered stageComplete. A boss that never becomes selectable
+    // is "blind"; a live boss with no owned-actor cast after repeated watchdog
+    // passes is "noCastStuck". Both use the same exit/verify/recovery ladder.
+    const blind=obs.targetOk!==true;
+    const castChanged=Number.isFinite(Number(obs.casts))&&Number(obs.casts)!==lastFarCastCount;
+    const noCastStuck=!castChanged&&lastFarCastAt>0&&farEntryRecoveries>=2&&now-lastFarCastAt>=farFrozenExitMs();
+    const stuck=stageComplete||blind||noCastStuck;
+    // Track clocks before the policy gates: a tab that was hidden or a tự
+    // vượt toggle that was off must not leave a stale stamp that makes the
+    // next pass look frozen for hours.
     if(alive>0){
-      lastStagePopulatedAt=now;stageLevelUpAt=0;
+      if(!stuck)lastStagePopulatedAt=now;
+      stageLevelUpAt=0;
       // The verify stamp belongs to the empty scene that triggered the exit.
       // A new wave ends that scene: carrying the stamp into a later, different
       // freeze would charge an old successful exit as unverified and steal a
@@ -708,9 +729,8 @@ __esmLocal10=watchMap;
         }
         stageExitCheckAt=0;stageExitMap='';
       }
-      return false;
-    }
-    if(!(lastStagePopulatedAt>0))lastStagePopulatedAt=now;
+      if(!stuck)return false;
+    }else if(!(lastStagePopulatedAt>0))lastStagePopulatedAt=now;
     // The exit landed only when the actor actually left the instance map.
     // isInMission alone flips with every wave and can read false while the
     // actor is still parked in the same broken scene (curSceneId 2011).
@@ -718,10 +738,11 @@ __esmLocal10=watchMap;
     if(W.KVPV_TQ_AUTO_CONTROL?.status?.()?.requested!==true)return false;
     if(!valid()||W._Ba?._rJ?._O$?.ins?.isDead===true||now<Number(W.__KVPV_USER_UI_UNTIL||0))return false;
     if(W.document?.hidden===true||W.KVPV_ENTRY_POLICY?.manual===true||W.KVPV_EVENT_PRIORITY?.hold?.()===true)return false;
-    if(model?.auto===true||stage?.isInMission!==true)return false;
-    const needed=Number(W._ft?._h$?.ins?.getCfgByLv?.(model?.curLv)?.[2]);
-    const ware=Number(model?.curWare);
-    if(!(needed>0)||!Number.isFinite(ware)||ware<needed)return false;
+    if(!stuck||model?.auto===true||stage?.isInMission!==true)return false;
+    if(blind){
+      const blindKey=String(scope.current??'')+'/'+String(model?.curLv??'')+'/'+String(model?.curWare??'');
+      if(blindKey!==tqBlindKey){tqBlindKey=blindKey;lastTqBlindAt=now;}
+    }else{tqBlindKey='';lastTqBlindAt=0;}
     // One level must not be exited over and over: after the cap the instance
     // stays, the target search keeps running and the caller sees the reason.
     const lv=String(model?.curLv??'');
@@ -784,11 +805,19 @@ __esmLocal10=watchMap;
       farStageUnverifiedExits=FAR_STAGE_EXIT_MAX_UNVERIFIED_PER_LEVEL-1;farStageUnverifiedCapAt=0;
       log('FAR-STAGE-EXIT','unverified_cap released');
     }
-    const levelUpFrozen=stageLevelUpAt>0&&now-stageLevelUpAt>=FAR_STAGE_EXIT_FAST_MS;
+    // A level-up fast exit still belongs only to the original finished-empty
+    // state; a blind early wave must not be treated as a completed stage.
+    const levelUpFrozen=stageComplete&&stageLevelUpAt>0&&now-stageLevelUpAt>=FAR_STAGE_EXIT_FAST_MS;
     if(!levelUpFrozen){
-      // Empty-scene clock, not the cast clock: a stale caster with no target
-      // keeps bumping castAttempts and would reset a no-cast window forever.
-      if(now-lastStagePopulatedAt<farFrozenExitMs())return false;
+      if(blind&&!stageComplete&&!noCastStuck){
+        // No selectable Boss, including a live monster that fails the TQ occ
+        // gate. The empty-scene clock is irrelevant while a monster exists.
+        if(now-lastTqBlindAt<tqNoBossExitMs())return false;
+      }else if(stageComplete){
+        // Empty-scene clock, not the cast clock: a stale caster with no target
+        // keeps bumping castAttempts and would reset a no-cast window forever.
+        if(now-lastStagePopulatedAt<farFrozenExitMs())return false;
+      }else if(now-lastFarCastAt<farFrozenExitMs())return false;
       // Cooldown protects a new stage after a real exit. If we are still in
       // the very map we asked to leave, the exit was ineffective: retrying is
       // bounded by the per-level cap, not by a 3-minute cooldown.
@@ -797,15 +826,16 @@ __esmLocal10=watchMap;
     const key=[String(scope.current??''),String(model?.curLv??''),String(ware)].join('/');
     if(key===farExitSentKey&&now-farExitSentAt<farFrozenExitMs())return false;
     lastFarStageExitAt=now;farExitSentKey=key;farExitSentAt=now;
+    const exitReason=stageComplete?'far_stage_frozen':blind?'tq_no_boss':'tq_no_cast_stuck';
     let result=null;
-    try{result=W.KVPV_SCENE_ENTRY_GUARD?.exit?.('far_stage_frozen');}
+    try{result=W.KVPV_SCENE_ENTRY_GUARD?.exit?.(exitReason);}
     catch(error){S.lastError=String(error?.message||error);}
     lastFarExitReason=String(result?.reason??'no_exit_api');
     if(result?.ok!==true)return false;
     farStageExitLvExits++;farExitCount++;stageLevelUpAt=0;
     if(farStageExitLvExits>=FAR_STAGE_EXIT_MAX_PER_LEVEL)farStageCapAt=now;
-    log('FAR-STAGE-EXIT',key+':'+lastFarExitReason+(levelUpFrozen?':level_up':''));
-    resetFarWatchdog('far_stage_exit');
+    log('FAR-STAGE-EXIT',key+':'+exitReason+':'+lastFarExitReason+(levelUpFrozen?':level_up':''));
+    resetFarWatchdog(exitReason);
     stageExitCheckAt=now;stageExitMap=String(scope.current??'');
     return true;
   }
@@ -832,10 +862,14 @@ __esmLocal10=watchMap;
     // a pet still hitting the boss cannot hide a frozen main character.
     const casts=Math.max(farThCastCount,farCastAttempts);
     const now=Date.now();
-    // The frozen-instance exit must not wait for a no-cast window: a stale
-    // caster can keep bumping castAttempts with no target, and the level-up
-    // trigger is already time-boxed inside the helper.
-    if(frozenStageExit(scope,now))return;
+    // The frozen/blind/no-cast exit must not wait for the 4 s watchdog: a
+    // stale caster can keep bumping castAttempts with no target. Read the
+    // native target once and share it with the exit helper and the recovery.
+    const me=W._C?._Ba?.instance?.getRole?.(Number(initialActor));
+    const combat=me?.getComponent?.(W._d?._Yct?._Het);
+    let target=combat?.target, targetOk=false;
+    try{targetOk=__callKVPV1(target)===true;}catch(_){targetOk=false;}
+    if(frozenStageExit(scope,now,{casts,targetOk}))return;
     // First observation arms the window even when the caster has never cast.
     if(lastFarCastAt<0){lastFarCastCount=casts;lastFarCastAt=now;return;}
     if(casts!==lastFarCastCount){lastFarCastCount=casts;lastFarCastAt=now;return;}
@@ -843,10 +877,6 @@ __esmLocal10=watchMap;
     if(now-lastFarWatchdogAt<FAR_WATCHDOG_COOLDOWN_MS)return;
     if(!valid()||W._Ba?._rJ?._O$?.ins?.isDead===true||now<Number(W.__KVPV_USER_UI_UNTIL||0)||
        W.document?.hidden===true||W.KVPV_ENTRY_POLICY?.manual===true||W.KVPV_EVENT_PRIORITY?.hold?.())return;
-    const me=W._C?._Ba?.instance?.getRole?.(Number(initialActor));
-    const combat=me?.getComponent?.(W._d?._Yct?._Het);
-    let target=combat?.target, targetOk=false;
-    try{targetOk=__callKVPV1(target)===true;}catch(_){targetOk=false;}
     lastFarWatchdogAt=now;farWatchdogRecoveries++;farEntryRecoveries++;
     const castReason=String(st?.lastReason??''),castBlock=String(st?.castBlock??'');
     // A live native target can still fail the native isValidTarget gate. Treat
@@ -1069,6 +1099,9 @@ __esmLocal17=cleanState;
         exitAfterMs:farFrozenExitMs(),entryRecoveries:farEntryRecoveries,
         exits:farExitCount,exitSentAt:farExitSentAt<0?null:farExitSentAt,
         lastExitReason:lastFarExitReason||null,
+        blindExitMs:tqNoBossExitMs(),blindKey:tqBlindKey||null,
+        blindMs:lastTqBlindAt>0?Date.now()-lastTqBlindAt:null,
+        stuckReason:lastTqBlindAt>0?'tq_no_boss':(lastFarCastAt>0&&Date.now()-lastFarCastAt>=farFrozenExitMs()?'tq_no_cast_stuck':null),
         stageExit:{level:farStageExitLv||null,exits:farStageExitLvExits,cap:FAR_STAGE_EXIT_MAX_PER_LEVEL,
           unverified:farStageUnverifiedExits,unverifiedCap:FAR_STAGE_EXIT_MAX_UNVERIFIED_PER_LEVEL,
           slowMs:farStageExitSlowMs(),
