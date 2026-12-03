@@ -426,6 +426,7 @@ let __esmLocal394;
 let __esmLocal395;
 let __esmLocal398;
 let __esmLocal399;
+let __esmLocal402;
 export {__esmLocal33 as local_anonymous_55_1_33};
 export {__esmLocal34 as local_scopedCombat_34};
 export {__esmLocal35 as local_tqDistanceOnly_35};
@@ -881,7 +882,7 @@ __esmLocal43=setScanInterval;
 
     moves:0,castAttempts:0,confirmedPairs:0,basicImpactSerial:null,basicTailReleases:0,lastDistance:null,lastHitDistance:null,
 
-    arrivalSample:null,arrivalSnap:false,positionSample:null,positionRetries:0,positionOffset:0,positionCommands:0,positionPause:null,positionRecovery:0,movement:[],positioning:true,ownMove:false,moveGoal:null,lastInvocation:-Infinity,lastTHAt:-Infinity,fastCasts:0,blockedSteering:0,tqWeaveTuyet:false,tqTuyetCursor:0,askTries:0,askFallbacks:0,askMisses:0,askFirstHit:0,thCooldownSkips:0,thCastAt:{},jumpInBasicSkips:0,farRingJumpSkips:0,burstThSkips:0,
+    arrivalSample:null,arrivalSnap:false,positionSample:null,positionRetries:0,positionOffset:0,positionCommands:0,positionPause:null,positionRecovery:0,movement:[],positioning:true,ownMove:false,moveGoal:null,lastInvocation:-Infinity,lastTHAt:-Infinity,fastCasts:0,blockedSteering:0,tqWeaveTuyet:false,tqTuyetCursor:0,askTries:0,askFallbacks:0,askMisses:0,askFirstHit:0,thCooldownSkips:0,thCastAt:{},extraHits:0,jumpInBasicSkips:0,farRingJumpSkips:0,burstThSkips:0,
 
     finishTarget:null,finishCursor:0,finishLastMove:-Infinity,finishMoveAttempts:0,lastBackgroundTick:-Infinity,skillCursor:0,lastOwnerPhase:null,resumes:0,lastReason:'off',lastError:'',tqSelectedBasic:null,scaledTowerSkillAnimations:0,scaledTowerBasicAnimations:0,
     ringRecoveryAt:null,ringRecoveryDistance:null,ringRecoveryRetries:0,
@@ -1927,8 +1928,8 @@ __esmLocal175=tqActiveExtraIds;
   function comboStatus(){return {source:comboPolicy.source,cadence:comboPolicy.cadence,askGapMs:askGap(),selection:'damage_first',
     askChain:{tries:ST.askTries,firstHit:ST.askFirstHit,fallbacks:ST.askFallbacks,misses:ST.askMisses,
       hitRatePct:ST.askTries>0?Math.round(ST.askFirstHit*1000/ST.askTries)/10:null,
-      thCooldownSkips:ST.thCooldownSkips,thCastAt:{...ST.thCastAt},
-      note:'Fallback chain tries up to 5 ready candidates per ask so a native rejection no longer wastes the slot. thCooldownSkips counts weave slots that stood down because every Tuyet Hoc was still inside its native cooldown; thCastAt is the per-skill stamp the sweep keeps for them.'},
+      thCooldownSkips:ST.thCooldownSkips,thCastAt:{...ST.thCastAt},extraHits:ST.extraHits,
+      note:'Fallback chain tries up to 5 ready candidates per ask so a native rejection no longer wastes the slot. thCooldownSkips counts weave slots that stood down because every Tuyet Hoc was still inside its native cooldown; thCastAt is the per-skill stamp the sweep keeps for them. extraHits counts second damage numbers (shens component, 2-hit Tuyet Hoc) credited to the cast that already matched.'},
     basicOrder:comboPolicy.basicOrder.slice(),jumpSkillIds:JUMP_SKILL_IDS.slice(),thOrder:comboPolicy.thOrder.slice(),burst30s:bossBurstStatus(),burstLab:burstLabStatus(),
     jump:{inBasic:comboPolicy.jumpInBasic===true,jumpSkips:ST.jumpInBasicSkips,
       note:towerJumpScope()?'8006 is enabled for Linh Lung / Phu Van; radial retreat starts immediately':'8006 is off in the automatic basic pool, including both tower maps, so a leap cannot break the fixed 310 standoff. configureTowerJump({enabled:true}) opts back in.'},
@@ -2929,7 +2930,13 @@ __esmLocal238=dungeonFinishBasic;
 
     if(!candidate(id)&&!isBasic(id)){reject('unsupported_skill');return;}
 
-    if(fl&(4|16|32|64|128|256)){reject('auxiliary_flags');return;}
+    // 64 (`huixin`) and 256 (`shens`) are damage-TYPE components of a real hit,
+    // not auxiliary sources. Measured on one 8005 hit, same millisecond: 46.31e9
+    // with flag 257 and 126.14e9 with flag 65 - two numbers, one hit. Rejecting
+    // them dropped that damage from every average (24% of 8005 damage on the
+    // main actor in a 20s window). 4/16/32/128 stay out: pet, mount, heal and
+    // monster-crit-on-player are not our skill's damage.
+    if(fl&(4|16|32|128)){reject('auxiliary_flags');return;}
 
     const d=radius(role().a,ST.target);ST.lastHitDistance=d==null?null:+d.toFixed(2);
 
@@ -2943,7 +2950,30 @@ __esmLocal238=dungeonFinishBasic;
     }
     const cast=matches[0];
 
-    if(!cast){reject('no_matching_pending_cast');return;}hitDiagnostics.accepted++;
+    if(!cast){
+      // One server hit can arrive as more than one damage number: the `shens`
+      // and `huixin` type components land with the normal one, and a 2-hit
+      // Tuyet Hoc cast - skill_effect[14] begins with 2 for 1001/1004/1008, so
+      // the second number comes 200..400 ms later - has no cast of its own.
+      // Both used to die as `auxiliary_flags` or `no_matching_pending_cast`, so
+      // the cast was ranked on part of the damage it actually dealt. Credit the
+      // most recent used cast of the same skill and target; a pending cast is
+      // always matched first, so this can never steal another cast's hit.
+      const extraMs=isBasic(id)?150:600;
+      const extra=ST.casts.find(__captureESMFunction((__esmLocal402=(c=>c.used&&c.id===id&&c.targetId===identity(ST.target)&&t-c.time<=extraMs)),""));
+      if(extra){
+        const amount=Number(damage);
+        const metric=stats(extra.occ,id);metric.hits++;metric.damage+=amount;
+        const cr=calibRow(id,true);if(cr){cr.hits++;cr.damage+=amount;}
+        if(tqFive?.active()&&id>=1001&&id<=1008){const row=cosmic.thMeasured.get(id)||{hits:0,damage:0};row.hits++;row.damage+=amount;keepRecentHit(row,amount);cosmic.thMeasured.set(id,row);}
+        if(extra.basicCast){mixed.hits++;mixed.damage+=amount;
+          if(tqFive?.active()&&isBasic(id)){const sample=thGap.measured.get(id)||{hits:0,damage:0};sample.hits++;sample.damage+=amount;keepRecentHit(sample,amount);thGap.measured.set(id,sample);}}
+        ST.extraHits++;hitDiagnostics.accepted++;
+        note('EXTRA-HIT-CREDIT',{id,damage:amount,sinceCastMs:t-extra.time,flags:fl});return;
+      }
+      reject('no_matching_pending_cast');return;
+    }
+    hitDiagnostics.accepted++;
 
     // Several same-id basics still pending cannot be attributed to one hit.
     // Count DPS but withhold damage ranking instead of crediting the newest cast.
