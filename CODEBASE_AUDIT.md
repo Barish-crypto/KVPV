@@ -1340,3 +1340,26 @@ Tài liệu `COMBO_SKILL_PVE.md` được đổi từ "đã bỏ — chỉ còn 
 **Verify**: `node --check` 2 file OK; `npm run build` → V1 `46530de6feb6` (127 module), ESM `74445781658d`; `npm run scenarios:check` `failures:[]`; bundle có `companionLanes`, `adaptiveRateTick`, `ADAPTIVE_GAP_KEYS`, `matchesRate`. Live lần đầu `reason='observer_unavailable'`: `companionLanes` chỉ nằm trong `verifyStatus()` (nhúng dưới `castVerification`), trong khi `50` đọc top-level `KVPV_SKILL_ASYNC_OBSERVER.status()`. Đã phơi thêm top-level rồi build lại. Sau reload: damage/s pet `≈2.91e10`, events/s `≈12`, `ticks=10`, `reason='adjusted'`, gaps `pet=120, fuwa=200, ride=320, than_thu=200` — lane có damage thật được ưu tiên, lane không có sample bị đẩy biên trên.
 
 **Giới hạn**: tổng cast/s hiện ~12 so với trần 120/s, nên budget không phải nút thắt; thay đổi gap có thể chỉ tái phân bổ, chắc chắn tăng DPS thì cần A/B matched damage vài trận. Không đổi native readiness/cooldown/variety/target/RPC, không forge packet.
+
+## #81 — UCB skill companion (build `919fe8f730b0`)
+
+User chọn "UCB skill companion (Recommended)" sau khi đã có UCB Tuyệt Học và adaptive lane. Mục tiêu: không chỉ chia ngân sách giữa 4 lane mà còn chọn đúng skill **bên trong** mỗi lane theo damage server thật.
+
+**Vấn đề**: `rotateRideSkill()`/`rotatePhucOaSkill()`/`rotateGenericSkill()` vẫn xoay cursor tĩnh theo catalog; `rotatePetBasicSkill()` khoá `8012`. Lane telemetry #80 chỉ có tổng damage/lane, không có damage theo skill, nên không thể biết skill nào trong 21 mount id hay 4 Tien Ky id thực sự trúng.
+
+**Đo** (`00-skill-async-observer.mjs`): `companionLanes.skills` cộng dồn `damage/events/lastAt` theo `skillId = floor(marker/10000)` trong từng lane, reset cùng cửa sổ 5s, phơi qua `companionLaneStatus().skills`. `recent` cũng ghi `skill`. Player-hit verify không đổi; `companionLaneOf` giữ nguyên thứ tự context id → flag → skill id.
+
+**Học/chọn** (`50-companion-combat.mjs`):
+- `S.skillCastsByCompanion` đếm **cast được client chấp nhận** (`castResult!==false`) theo lane/skill, tách biệt `S.attempts` vẫn đếm mọi attempt.
+- `updateSkillUcb()` chạy trong `adaptiveRateTick()` mỗi 2s, dùng **delta damage** (`lastDamage`) và **delta cast** (`lastCounts`) để tránh tính trùng khi cửa sổ 5s của observer chưa reset; EWMA `score = 0.6×prev + 0.4×damage/cast`.
+- Prior = `0.7×thứ tự catalog + 0.3×cooldown proxy`, không dùng catalog damage vì companion id không có multiplier đáng tin trong config đã kiểm. `mean` lấy score đã học, bonus `0.35×max(mean,prior)×√(ln(N+2)/(n+5))`.
+- `skillUcbReady()` chỉ cho UCB điều khiển khi có ít nhất 2 cast đã đo cho một skill trong pool; trước đó giữ nguyên cursor xoay cũ → không regression lúc mới vào trận.
+- `companionSkillPick()` lọc skill đang bị `cooldownWaitMs()` chặn khi còn phương án khác; nếu tất cả đang hồi thì fallback pool đầy để không tạo nhánh return mới.
+- Áp dụng: `rotateRideSkill()` cho ride (5402..5422) và than_thú (7701/7702/7703/7708); `rotatePhucOaSkill()` cho fuwa; `rotateGenericSkill(selector,key)` cho lane còn lại. `phucOaFocus` nếu user cấu hình vẫn thắng như cũ; `petBasicFocus=8012` không đổi.
+- `configure({skillUcb:false})` tắt, trả về cursor xoay thuần. Status phơi `skillUcb.{enabled,explore,pseudoCasts,minCasts,lastReason,scores,casts,rank}`.
+
+**Giữ nguyên**: native `selectSkill()`/`_f7t`, `preview.id` phải khớp `selected` trước `combat()`, `targetKind` per-skill + `setTarget`, `isValidTarget`/`isValidRange` + `farSupport`, animation bypass pet/ride/than_thú, `ADAPTIVE_GAP_KEYS` và package drift, global 120/s budget, RPC/packet path. Không forge `Trts`/`Tmvx`/`1012`; không đổi xác suất trúng server hay ép hit/kill.
+
+**Verify**: `node --check` 2 file OK; `npm run build` → V1 `919fe8f730b0` (127 module), ESM `a9f1c5b6dd63`; `npm run scenarios:check` `failures:[]`; bundle V1/ESM đều có 27 lần khớp `skillUcb|companionSkillPick|companionSkillStatus|SKILL_UCB`. Live trên tab 941: `skillUcb.enabled=true`, scores/casts/rank có mặt. Ride rank hiện dẫn `5411 (0.68) > 5412 (0.668) > 5405 (0.664)`; fuwa rank dẫn `5611 (0.153) > 5612 (0.150)`; than_thú rank dẫn `7701 (0.103)`. Có 2 skill ride chưa đo (`5412/5413/5414`, n=0) vẫn được prior + exploration bonus — đúng thiết kế, không bị đẩy tail như bug UCB #78 cũ. `lastReason='waiting_damage'` tại thời điểm chụp chỉ có nghĩa tick 2s đó không có cast delta mới; score tích lũy vẫn còn.
+
+**Giới hạn/chấp nhận**: damage/cast là tín hiệu nhiễu vì một cast có thể sinh nhiều damage number và cửa sổ observer 5s không khớp tick học 2s; EWMA + delta damage được dùng để giảm tính trùng, nhưng so sánh lợi ích thật vẫn cần A/B matched DPS vài trận. `score` pet rất lớn do attribute event pet theo context (không dùng để đổi pet skill), nên không nên dùng giá trị pet để kết luận DPS pet tăng. Nếu UCB khóa quá cứng vào một skill, hạ `explore` trong source (`SKILL_UCB.explore`) rồi rebuild, hoặc tắt bằng configure.

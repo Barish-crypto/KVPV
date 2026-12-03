@@ -63,7 +63,11 @@ const SERVER_DAMAGE_FLAGS=4|16|32|64|128|256;
 // only authoritative signal for allocating companion cast budget. Attribute by
 // source context id first, client flags second, then ride vs Thần Thú by skill.
 const companionLanes={enabled:true,windowMs:5000,lanes:['pet','fuwa','ride','than_thu'],
-  damage:Object.create(null),events:Object.create(null),lastAt:0,lastLane:'',recent:[]};
+  damage:Object.create(null),events:Object.create(null),skills:Object.create(null),lastAt:0,lastLane:'',recent:[]};
+function companionSkillRow(lane,id){
+  const key=String(id),byId=companionLanes.skills[lane]||(companionLanes.skills[lane]=Object.create(null));
+  return byId[key]||(byId[key]={damage:0,events:0,lastAt:0});
+}
 function companionLaneOf(source,marker,flags){
   const r=role?.(),id=Number(source),f=Number(flags)||0;
   const ctxId=key=>Number(r?.property?.get?.(key)?.id)||0;
@@ -84,14 +88,37 @@ function recordCompanionDamage(source,marker,damage,flags){
   const amount=Number(damage),now=Date.now();
   if(!Number.isFinite(amount)||amount<=0)return;
   if(!companionLanes.lastAt||now-companionLanes.lastAt>=companionLanes.windowMs){
-    for(const key of companionLanes.lanes){companionLanes.damage[key]=0;companionLanes.events[key]=0;}
+    for(const key of companionLanes.lanes){
+      companionLanes.damage[key]=0;companionLanes.events[key]=0;
+      const byId=companionLanes.skills[key];
+      if(byId)for(const row of Object.values(byId)){row.damage=0;row.events=0;}
+    }
     companionLanes.lastAt=now;
   }
   companionLanes.damage[lane]=(companionLanes.damage[lane]||0)+amount;
   companionLanes.events[lane]=(companionLanes.events[lane]||0)+1;
+  const skill=Math.floor(Number(marker)/10000);
+  if(Number.isSafeInteger(skill)&&skill>0){
+    const row=companionSkillRow(lane,skill);
+    row.damage+=amount;row.events++;row.lastAt=now;
+  }
   companionLanes.lastLane=lane;
-  companionLanes.recent.push({at:now,lane,damage:amount});
+  companionLanes.recent.push({at:now,lane,skill,damage:amount});
   if(companionLanes.recent.length>32)companionLanes.recent.shift();
+}
+function companionSkillStatus(elapsed){
+  const out={};
+  for(const lane of companionLanes.lanes){
+    const rows={},byId=companionLanes.skills[lane]||Object.create(null);
+    for(const [id,row] of Object.entries(byId)){
+      if(row.damage<=0&&row.events<=0)continue;
+      rows[id]={damage:row.damage,events:row.events,
+        damagePerSec:Math.round(row.damage*1000/elapsed),
+        eventsPerSec:Math.round(row.events*100000/elapsed)/100,lastAt:row.lastAt};
+    }
+    out[lane]=rows;
+  }
+  return out;
 }
 function companionLaneStatus(){
   const elapsed=Math.max(1000,Math.min(companionLanes.windowMs,Date.now()-(companionLanes.lastAt||Date.now()-companionLanes.windowMs)));
@@ -102,6 +129,7 @@ function companionLaneStatus(){
   }
   return {enabled:companionLanes.enabled,windowMs:companionLanes.windowMs,elapsedMs:elapsed,
     damagePerSec,eventsPerSec,damage:{...companionLanes.damage},events:{...companionLanes.events},
+    skills:companionSkillStatus(elapsed),
     lastLane:companionLanes.lastLane,recent:companionLanes.recent.slice()};
 }
 // Optional strict chain: one cast is armed at commit time and the next sweep is

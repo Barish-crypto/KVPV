@@ -120,6 +120,13 @@ export function initialize(){
     bounds:{pet:[120,320],fuwa:[20,200],ride:[120,320],than_thu:[20,200]},
     gapKey:{pet:'petMinGapMs',fuwa:'fuwaMinGapMs',ride:'rideMinGapMs',than_thu:'thanThuMinGapMs'},
     ticks:0,lastReason:'waiting_damage',history:[]};
+  // Per-skill UCB shares the lane telemetry: 1012 tells us the damage, and
+  // our own accepted cast counters tell us the attempt count. Curated order
+  // and native cooldown are the prior; measured damage/cast is the mean.
+  const SKILL_UCB={explore:0.35,pseudoCasts:4,minCasts:2};
+  const COMPANION_UCB_LANES=['pet','fuwa','ride','than_thu','other'];
+  const skillUcb={enabled:true,score:Object.create(null),casts:Object.create(null),
+    lastCounts:Object.create(null),lastDamage:Object.create(null),rank:Object.create(null),lastReason:'waiting_damage'};
   // Instead of forcing every companion row ready forever, gate each skill by
   // a fraction of its catalog cooldown. Native animation/target/server gates remain.
   const HOLY_RELIC_SKILLS=Object.freeze({
@@ -238,7 +245,7 @@ export function initialize(){
   const S={enabled:true,timer:null,timerMs:tempo.scanMs,role:null,ride:null,mansion:null,mansionAttempts:0,dispatching:false,reason:'starting',lastError:'',
     farSupport:true,farSupportSkips:0,lastFarSupport:false,continuous:true,companionCursor:0,approachAt:{pet:-Infinity,fuwa:-Infinity},approachSince:{pet:0,fuwa:0},approachMoves:{pet:0,fuwa:0},approachReason:{pet:'not_checked',fuwa:'not_checked'},lastApproach:null,
 
-    attempts:carry?.actor===actor?Number(carry.attempts)||0:0,nativeCastSignals:carry?.actor===actor?Number(carry.nativeCastSignals)||0:0,castRejected:carry?.actor===actor?Number(carry.castRejected)||0:0,selectionRetargets:carry?.actor===actor?Number(carry.selectionRetargets)||0:0,lastSkill:null,lastSkillByCompanion:{pet:null,fuwa:null,ride:null,than_thu:null,mansion:null},lastTarget:null,nativeAutoAttempts:0,perCompanion:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0},lastCompanion:null,companionTurn:0,phucOaCursor:0,thanThuCursor:0,rideCursor:0,
+    attempts:carry?.actor===actor?Number(carry.attempts)||0:0,nativeCastSignals:carry?.actor===actor?Number(carry.nativeCastSignals)||0:0,castRejected:carry?.actor===actor?Number(carry.castRejected)||0:0,selectionRetargets:carry?.actor===actor?Number(carry.selectionRetargets)||0:0,lastSkill:null,lastSkillByCompanion:{pet:null,fuwa:null,ride:null,than_thu:null,mansion:null},skillCastsByCompanion:{pet:Object.create(null),fuwa:Object.create(null),ride:Object.create(null),than_thu:Object.create(null),mansion:Object.create(null),other:Object.create(null)},lastTarget:null,nativeAutoAttempts:0,perCompanion:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0},lastCompanion:null,companionTurn:0,phucOaCursor:0,thanThuCursor:0,rideCursor:0,
     sources:{pet:true,fuwa:true,ride:true,than_thu:true,cloak:true,mansion:true},stackBlocked:W.__KVPV_COMPANION_STACK_BLOCKED===true,stackRecoveries:0,stackRecoveredAt:0};
 
   const prop=__captureESMFunction((__esmLocal1=((r,k)=>r?.property?.get?.(k))),"prop"),types=__captureESMFunction((__esmLocal2=(()=>W._d?._Yct)),"types");
@@ -379,15 +386,13 @@ export function initialize(){
         return {id:phucOaFocus.skillId,row:focusRow,focus:true};
       }
     }
-    const start=((Number(S.phucOaCursor)||0)%PHUCOA_SKILL_ORDER.length+PHUCOA_SKILL_ORDER.length)%PHUCOA_SKILL_ORDER.length;
-    for(let offset=0;offset<PHUCOA_SKILL_ORDER.length;offset++){
-      const id=PHUCOA_SKILL_ORDER[(start+offset)%PHUCOA_SKILL_ORDER.length];
-      const row=rows.find(candidate=>Number(candidate?.[0])===id);
-      if(row){
-        S.phucOaCursor=(PHUCOA_SKILL_ORDER.indexOf(id)+1)%PHUCOA_SKILL_ORDER.length;
-        if(PHUCOA_FORCE_COOLDOWN)row[1]=0;
-        return {id,row};
-      }
+    const ids=rows.map(row=>Number(row[0])),start=((Number(S.phucOaCursor)||0)%ids.length+ids.length)%ids.length;
+    const picked=companionSkillPick('fuwa',ids,start);
+    const row=picked?rows.find(candidate=>Number(candidate?.[0])===picked.id):null;
+    if(row){
+      S.phucOaCursor=picked.cursor;
+      if(PHUCOA_FORCE_COOLDOWN)row[1]=0;
+      return {id:picked.id,row};
     }
     return null;
   }
@@ -433,9 +438,12 @@ export function initialize(){
     const ids=thanThu?THAN_THU_SKILL_IDS:MOUNT_SKILL_IDS;
     const cursorKey=thanThu?'thanThuCursor':'rideCursor';
     const existing=Array.isArray(selector?._rtt)?selector._rtt.filter(row=>ids.has(Number(row?.[0]))):[];
-    const cursor=((Number(S[cursorKey])||0)%order.length+order.length)%order.length;
-    const id=order[cursor];
-    S[cursorKey]=(cursor+1)%order.length;
+    const candidates=existing.length?existing.map(row=>Number(row[0])):order.slice();
+    const cursor=((Number(S[cursorKey])||0)%candidates.length+candidates.length)%candidates.length;
+    const picked=companionSkillPick(thanThu?'than_thu':'ride',candidates,cursor);
+    if(!picked)return null;
+    const id=picked.id;
+    S[cursorKey]=picked.cursor;
     const source=existing.find(candidate=>Number(candidate?.[0])===id);
     const row=Array.isArray(source)?[...source]:[id,0,0];
     if(RIDE_FORCE_COOLDOWN)row[1]=0;
@@ -443,14 +451,17 @@ export function initialize(){
   }
   // Any companion row can be cloned to ready for the selector without mutating
   // the native cooldown table. The global rate limiter below is the real gate.
-  function rotateGenericSkill(selector){
+  function rotateGenericSkill(selector,key='other'){
     const rows=[...(Array.isArray(selector?._rtt)?selector._rtt:[]),...(Array.isArray(selector?._wet)?selector._wet:[])]
       .filter(row=>Number(row?.[0])>0&&!HOLY_RELIC_NON_CAST.has(Number(row[0])));
     if(!rows.length)return null;
-    const cursor=((Number(S.companionCursor)||0)%rows.length+rows.length)%rows.length;
-    const source=rows[cursor];
-    S.companionCursor=(cursor+1)%rows.length;
-    const id=Number(source[0]),len=Number(source[2]),due=Number(source[1]),now=Date.now();
+    const ids=rows.map(row=>Number(row[0])),start=((Number(S.companionCursor)||0)%ids.length+ids.length)%ids.length;
+    const lane=['pet','fuwa','ride','than_thu'].includes(key)?key:'other';
+    const picked=companionSkillPick(lane,ids,start);
+    const source=picked?rows.find(row=>Number(row[0])===picked.id):null;
+    if(!source)return null;
+    S.companionCursor=picked.cursor;
+    const id=picked.id,len=Number(source[2]),due=Number(source[1]),now=Date.now();
     // The sweep forces row[1]=0, so the native selector never advances this
     // timestamp. Keep the row's own duration and infer the last cast from a
     // future native due time (same contract as TH row[2] in 08): otherwise an
@@ -470,6 +481,46 @@ export function initialize(){
     if(Object.prototype.hasOwnProperty.call(COMPANION_CD_MS,n))return COMPANION_CD_MS[n];
     if(n>=5402&&n<=5431)return 1300;
     return 0;
+  }
+  function companionSkillOrder(lane,ids){
+    if(lane==='ride')return MOUNT_SKILL_ORDER;
+    if(lane==='than_thu')return THAN_THU_SKILL_ORDER;
+    if(lane==='fuwa')return PHUCOA_SKILL_ORDER;
+    return Array.isArray(ids)?ids:[];
+  }
+  function companionSkillPrior(lane,id,order){
+    const index=order.indexOf(id),total=order.length||1;
+    const orderPrior=index>=0?(total-index)/total:0.5;
+    const cd=skillCooldownMs(id),cdPrior=cd>0?Math.min(1,1500/cd):1;
+    return Math.max(0.05,0.7*orderPrior+0.3*cdPrior);
+  }
+  function skillUcbReady(lane,ids){
+    const casts=skillUcb.casts[lane]||Object.create(null),score=skillUcb.score[lane]||Object.create(null);
+    return ids.some(id=>(Number(casts[id])||0)>=SKILL_UCB.minCasts&&(Number(score[id])||0)>0);
+  }
+  function companionSkillRank(lane,ids){
+    const order=companionSkillOrder(lane,ids),scores=skillUcb.score[lane]||Object.create(null);
+    const casts=skillUcb.casts[lane]||Object.create(null);
+    let total=0;for(const id of ids)total+=Number(casts[id])||0;
+    return ids.map((id,index)=>{
+      const prior=companionSkillPrior(lane,id,order.length?order:ids);
+      const n=Number(casts[id])||0,mean=Number(scores[id])||0;
+      const base=mean>0?mean:prior;
+      const bonus=SKILL_UCB.explore*Math.max(mean,prior)*Math.sqrt(Math.log(total+2)/(n+SKILL_UCB.pseudoCasts+1));
+      return {id,score:base+bonus,mean,prior,n,index};
+    }).sort((a,b)=>b.score-a.score||a.index-b.index);
+  }
+  function companionSkillPick(lane,ids,cursor){
+    const list=ids.map(Number).filter(id=>Number.isSafeInteger(id)&&id>0);
+    if(!list.length)return null;
+    const start=((Number(cursor)||0)%list.length+list.length)%list.length;
+    const ready=list.filter(id=>cooldownWaitMs(id)<=0),pool=ready.length?ready:list;
+    const picked=skillUcb.enabled&&skillUcbReady(lane,pool)?companionSkillRank(lane,pool)[0]?.id:null;
+    const id=picked??pool[start%pool.length];
+    skillUcb.rank[lane]=companionSkillRank(lane,list).map(r=>({id:r.id,
+      score:Math.round(r.score*1000)/1000,mean:Math.round(r.mean*1000)/1000,
+      prior:Math.round(r.prior*1000)/1000,n:r.n}));
+    return {id,cursor:((list.indexOf(id)+1)%list.length+list.length)%list.length};
   }
   function cooldownWaitMs(id){
     if(thanThuNoCooldown.enabled&&THAN_THU_SKILL_IDS.has(Number(id)))return 0;
@@ -525,6 +576,37 @@ export function initialize(){
     if(result===false)rate.backoffMs=Math.min(300,rate.backoffMs+30);
     else if(rate.backoffMs>0)rate.backoffMs=Math.max(0,rate.backoffMs-5);
   }
+  function updateSkillUcb(obs){
+    if(!skillUcb.enabled)return;
+    const skillRows=obs?.skills||Object.create(null);
+    let samples=0;
+    for(const lane of COMPANION_UCB_LANES){
+      const casts=S.skillCastsByCompanion[lane]||Object.create(null),bySkill=skillRows[lane]||Object.create(null);
+      const score=skillUcb.score[lane]||(skillUcb.score[lane]=Object.create(null));
+      const totals=skillUcb.casts[lane]||(skillUcb.casts[lane]=Object.create(null));
+      const counted=skillUcb.lastCounts[lane]||(skillUcb.lastCounts[lane]=Object.create(null));
+      const lastDamage=skillUcb.lastDamage[lane]||(skillUcb.lastDamage[lane]=Object.create(null));
+      const ids=new Set([...Object.keys(casts),...Object.keys(bySkill)]);
+      const order=Array.from(ids,Number).filter(id=>Number.isSafeInteger(id)&&id>0);
+      const priorOrder=companionSkillOrder(lane,order);
+      for(const raw of ids){
+        const id=Number(raw);
+        if(!Number.isSafeInteger(id)||id<=0)continue;
+        const total=Number(casts[raw])||0,delta=Math.max(0,total-(Number(counted[raw])||0));
+        counted[raw]=total;
+        if(delta<=0)continue;
+        const damage=Number(bySkill[raw]?.damage)||0,seen=Number(lastDamage[raw])||0;
+        const gained=damage>=seen?damage-seen:damage;
+        lastDamage[raw]=damage;
+        const perCast=gained/delta;
+        const prev=Number(score[id])>0?Number(score[id]):companionSkillPrior(lane,id,priorOrder);
+        score[id]=prev>0?prev*0.6+perCast*0.4:perCast;
+        totals[id]=(Number(totals[id])||0)+delta;
+        samples++;
+      }
+    }
+    skillUcb.lastReason=samples?'learning':'waiting_damage';
+  }
   function adaptiveRateTick(){
     if(!adaptiveLanes.enabled)return;
     const now=Date.now();
@@ -533,6 +615,7 @@ export function initialize(){
     adaptiveLanes.lastAt=now;
     const obs=W.KVPV_SKILL_ASYNC_OBSERVER?.status?.()?.companionLanes;
     if(!obs||obs.enabled!==true){adaptiveLanes.lastReason='observer_unavailable';return;}
+    updateSkillUcb(obs);
     const lanes=['pet','fuwa','ride','than_thu'],scores=Object.create(null);
     for(const lane of lanes){
       const casts=Math.max(0,(S.perCompanion[lane]||0)-(Number(adaptiveLanes.lastCounts[lane])||0));
@@ -827,7 +910,7 @@ __esmLocal17=dispatchRoad;
     }
     // Continuous mode: any other companion row is cloned to ready as well.
     if(S.continuous&&!forcedPreview&&selector){
-      const own=rotateGenericSkill(selector);
+      const own=rotateGenericSkill(selector,key);
       if(own){
         try{
           if(rttRestore===null)rttRestore=selector._rtt;
@@ -897,7 +980,11 @@ __esmLocal17=dispatchRoad;
     // made the 5% gate block the same skill for cd*0.05 ms — up to 1.5 s on a
     // 30 s skill — for a cast that never happened. rateObserve already backs
     // off +30 ms per rejection (cap 300 ms), which is the correct throttle.
-    if(castResult!==false)cooldownObserve(selected);
+    if(castResult!==false){
+      cooldownObserve(selected);
+      const bucket=S.skillCastsByCompanion[key]||(S.skillCastsByCompanion[key]=Object.create(null));
+      bucket[selected]=(Number(bucket[selected])||0)+1;
+    }
     if(key==='fuwa'&&phucOaFocus.skillId>0&&selected===phucOaFocus.skillId&&castResult!==false){
       phucOaFocus.readyAt=Date.now()+(Number.isFinite(Number(phucOaFocus.cooldownMs))?Number(phucOaFocus.cooldownMs):14000);
       phucOaFocus.casts++;
@@ -1079,6 +1166,8 @@ __esmLocal20=sync;
       if(!adaptiveLanes.enabled)for(const [lane,key] of Object.entries(adaptiveLanes.gapKey)){
         rate[key]=Number(SKILL_PACKAGE.rate[key])||rate[key];adaptiveLanes.gaps[lane]=rate[key];
       }}
+    if(config.skillUcb!==undefined){if(typeof config.skillUcb!=='boolean')throw Error('Combat companion skillUcb must be boolean');
+      skillUcb.enabled=config.skillUcb;skillUcb.lastReason=config.skillUcb?'waiting_damage':'disabled';}
     if(config.tempo!==undefined){const t=config.tempo;if(!t||typeof t!=='object'||Array.isArray(t))throw Error('Combat companion tempo must be an object');
       for(const key of ['scanMs','readyWindowMs'])if(t[key]!==undefined&&(!Number.isSafeInteger(t[key])||t[key]<1||t[key]>200))throw Error('Combat companion tempo.'+key+' must be 1..200');
       if(t.castsPerPoll!==undefined&&(!Number.isSafeInteger(t.castsPerPoll)||t.castsPerPoll<1||t.castsPerPoll>16))throw Error('Combat companion tempo.castsPerPoll must be 1..16');
@@ -1088,7 +1177,7 @@ __esmLocal20=sync;
   function status(){const combat=component(S.ride,'_Het'),selector=component(S.ride,'_Eet');return {
 
     appliedScopeKey,
-    sources:{...S.sources},coverage:'global_verified_monster_target',farSupport:S.farSupport!==false,farSupportAllMaps:S.farSupport!==false,farSupportScopes:[...FAR_SUPPORT_SCOPES],farRingMapsMandatory:true,currentFarRing:farRingScope(),farSupportSkips:S.farSupportSkips,lastFarSupport:S.lastFarSupport,approach:{...approach,farRingHold:false},farRingHoldTargets:['player','ride'],approachMoves:{...S.approachMoves},approachReason:{...S.approachReason},lastApproach:S.lastApproach,nativeStackGuard:S.stackBlocked,stackRecoveries:S.stackRecoveries,stackRecoveredAt:S.stackRecoveredAt,stackRecovery:{enabled:stackRecovery.enabled,delayMs:stackRecovery.delayMs,reducedMs:stackRecovery.reducedMs,recoveries:stackRecovery.recoveries,reduced:Date.now()<Number(stackRecovery.reducedUntil||0)},stackDiag:{enabled:stackDiag.enabled,frames:stackDiag.frames,lastDepth:stackDiag.lastDepth,maxDepth:stackDiag.maxDepth,samples:stackDiag.samples,reentries:stackDiag.reentries,last:stackDiag.last?{...stackDiag.last,frames:stackDiag.last.frames.slice()}:null,events:stackDiag.events.map(e=>({...e,frames:e.frames.slice()}))},mansionAttempts:S.mansionAttempts,rideFollow:settings().rideFollow!==false,rideForced:S.sources.ride!==false,thanThuForced:S.sources.than_thu!==false,thanThuPresent:!!S.ride,mansionFollow:settings().mansionFollow===true,mansionForced:S.sources.mansion!==false,mansionPresent:!!S.mansion,mansionVisual:{...mansionVisual},mansionNativeRangeGate:S.farSupport!==true,enabled:S.enabled,mode:'pet_fuwa_ride_than_thu_mansion_native_basic_and_skills',reason:S.reason,lastError:S.lastError,tempo:{...tempo},scanMs:tempo.scanMs,pollIntervalMs:S.timerMs,clientSkillCooldownMs:null,nativeAutoAttempts:S.nativeAutoAttempts,perCompanion:{...S.perCompanion},lastCompanion:S.lastCompanion,continuous:S.continuous,companionTurn:S.companionTurn,companionCursor:S.companionCursor,castRate:{...rate,lanes:{...rate.lanes},laneCounts:{...rate.laneCounts}},adaptiveLanes:{enabled:adaptiveLanes.enabled,intervalMs:adaptiveLanes.intervalMs,lastAt:adaptiveLanes.lastAt,ticks:adaptiveLanes.ticks,lastReason:adaptiveLanes.lastReason,gaps:{...adaptiveLanes.gaps},bounds:{...adaptiveLanes.bounds},scores:{...adaptiveLanes.score},history:adaptiveLanes.history.map(h=>({...h,scores:{...h.scores},gaps:{...h.gaps}}))},parallelLanes:true,nativeCooldownGate:S.continuous!==true,phucOaCursor:S.phucOaCursor,phucOaForceCooldown:PHUCOA_FORCE_COOLDOWN,companionCooldown:{enabled:companionCooldown.enabled,scale:companionCooldown.scale,thanThuScale:companionCooldown.thanThuScale,lastAt:{...companionCooldown.lastAt},nativeDuration:{...companionCooldown.nativeDuration}},thanThuNoCooldown:thanThuNoCooldown.enabled,holyRelicSkills:{passive:[...HOLY_RELIC_SKILLS.passive],proc:[...HOLY_RELIC_SKILLS.proc]},phucOaFocus:{skillId:phucOaFocus.skillId,cooldownMs:phucOaFocus.cooldownMs,readyAt:phucOaFocus.readyAt,casts:phucOaFocus.casts},phucOaBasicFocus:{...phucOaBasicFocus,farRingUsesTienKy:true},petBasicFocus:{skillId:petBasicFocus.skillId,cooldownMs:petBasicFocus.cooldownMs,readyAt:petBasicFocus.readyAt,casts:petBasicFocus.casts},thanThuCursor:S.thanThuCursor,rideCursor:S.rideCursor,rideSkillCursor:S.rideCursor,thanThuSkillOrder:[...THAN_THU_SKILL_ORDER],rideSkillOrder:[...MOUNT_SKILL_ORDER],mountBasicSkillIds:[...MOUNT_BASIC_SKILL_ORDER],mountIllusionSkillIds:[...MOUNT_ILLUSION_SKILL_ORDER],rideForceCooldown:RIDE_FORCE_COOLDOWN,
+    sources:{...S.sources},coverage:'global_verified_monster_target',farSupport:S.farSupport!==false,farSupportAllMaps:S.farSupport!==false,farSupportScopes:[...FAR_SUPPORT_SCOPES],farRingMapsMandatory:true,currentFarRing:farRingScope(),farSupportSkips:S.farSupportSkips,lastFarSupport:S.lastFarSupport,approach:{...approach,farRingHold:false},farRingHoldTargets:['player','ride'],approachMoves:{...S.approachMoves},approachReason:{...S.approachReason},lastApproach:S.lastApproach,nativeStackGuard:S.stackBlocked,stackRecoveries:S.stackRecoveries,stackRecoveredAt:S.stackRecoveredAt,stackRecovery:{enabled:stackRecovery.enabled,delayMs:stackRecovery.delayMs,reducedMs:stackRecovery.reducedMs,recoveries:stackRecovery.recoveries,reduced:Date.now()<Number(stackRecovery.reducedUntil||0)},stackDiag:{enabled:stackDiag.enabled,frames:stackDiag.frames,lastDepth:stackDiag.lastDepth,maxDepth:stackDiag.maxDepth,samples:stackDiag.samples,reentries:stackDiag.reentries,last:stackDiag.last?{...stackDiag.last,frames:stackDiag.last.frames.slice()}:null,events:stackDiag.events.map(e=>({...e,frames:e.frames.slice()}))},mansionAttempts:S.mansionAttempts,rideFollow:settings().rideFollow!==false,rideForced:S.sources.ride!==false,thanThuForced:S.sources.than_thu!==false,thanThuPresent:!!S.ride,mansionFollow:settings().mansionFollow===true,mansionForced:S.sources.mansion!==false,mansionPresent:!!S.mansion,mansionVisual:{...mansionVisual},mansionNativeRangeGate:S.farSupport!==true,enabled:S.enabled,mode:'pet_fuwa_ride_than_thu_mansion_native_basic_and_skills',reason:S.reason,lastError:S.lastError,tempo:{...tempo},scanMs:tempo.scanMs,pollIntervalMs:S.timerMs,clientSkillCooldownMs:null,nativeAutoAttempts:S.nativeAutoAttempts,perCompanion:{...S.perCompanion},lastCompanion:S.lastCompanion,continuous:S.continuous,companionTurn:S.companionTurn,companionCursor:S.companionCursor,castRate:{...rate,lanes:{...rate.lanes},laneCounts:{...rate.laneCounts}},adaptiveLanes:{enabled:adaptiveLanes.enabled,intervalMs:adaptiveLanes.intervalMs,lastAt:adaptiveLanes.lastAt,ticks:adaptiveLanes.ticks,lastReason:adaptiveLanes.lastReason,gaps:{...adaptiveLanes.gaps},bounds:{...adaptiveLanes.bounds},scores:{...adaptiveLanes.score},history:adaptiveLanes.history.map(h=>({...h,scores:{...h.scores},gaps:{...h.gaps}}))},skillUcb:{enabled:skillUcb.enabled,explore:SKILL_UCB.explore,pseudoCasts:SKILL_UCB.pseudoCasts,minCasts:SKILL_UCB.minCasts,lastReason:skillUcb.lastReason,scores:Object.fromEntries(Object.entries(skillUcb.score).map(([lane,row])=>[lane,{...row}])),casts:Object.fromEntries(Object.entries(skillUcb.casts).map(([lane,row])=>[lane,{...row}])),rank:Object.fromEntries(Object.entries(skillUcb.rank).map(([lane,row])=>[lane,row.map(r=>({...r}))]))},parallelLanes:true,nativeCooldownGate:S.continuous!==true,phucOaCursor:S.phucOaCursor,phucOaForceCooldown:PHUCOA_FORCE_COOLDOWN,companionCooldown:{enabled:companionCooldown.enabled,scale:companionCooldown.scale,thanThuScale:companionCooldown.thanThuScale,lastAt:{...companionCooldown.lastAt},nativeDuration:{...companionCooldown.nativeDuration}},thanThuNoCooldown:thanThuNoCooldown.enabled,holyRelicSkills:{passive:[...HOLY_RELIC_SKILLS.passive],proc:[...HOLY_RELIC_SKILLS.proc]},phucOaFocus:{skillId:phucOaFocus.skillId,cooldownMs:phucOaFocus.cooldownMs,readyAt:phucOaFocus.readyAt,casts:phucOaFocus.casts},phucOaBasicFocus:{...phucOaBasicFocus,farRingUsesTienKy:true},petBasicFocus:{skillId:petBasicFocus.skillId,cooldownMs:petBasicFocus.cooldownMs,readyAt:petBasicFocus.readyAt,casts:petBasicFocus.casts},thanThuCursor:S.thanThuCursor,rideCursor:S.rideCursor,rideSkillCursor:S.rideCursor,thanThuSkillOrder:[...THAN_THU_SKILL_ORDER],rideSkillOrder:[...MOUNT_SKILL_ORDER],mountBasicSkillIds:[...MOUNT_BASIC_SKILL_ORDER],mountIllusionSkillIds:[...MOUNT_ILLUSION_SKILL_ORDER],rideForceCooldown:RIDE_FORCE_COOLDOWN,
 
     attempts:S.attempts,nativeCastSignals:S.nativeCastSignals,castRejected:S.castRejected,castAccepted:S.attempts-S.castRejected,selectionRetargets:S.selectionRetargets,lastSkill:S.lastSkill,lastSkillByCompanion:{...S.lastSkillByCompanion},lastTarget:S.lastTarget,
 
