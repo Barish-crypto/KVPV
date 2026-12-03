@@ -297,8 +297,10 @@ __esmLocal7=recordReason;
    if(firstRing.needed&&!firstRing.ok){S.reason=scope?.kind==='EXPEDITION'?'waiting_expedition_cast_distance':'waiting_distance_310';return;}
    // Inspect native selection before interpreting the shared range gate.
    // isValidRange() has no skill-id parameter; false may concern selected melee skill 1001.
-   const rowsBefore=[...(skill._rtt??[]),...(skill._wet??[])];
-   const knownBefore=new Set(rowsBefore.filter(Array.isArray).map(__captureESMFunction((__esmLocal9=(x=>Number(x[0]))),"")));
+   const knownBefore=new Set();
+   const skillIdOf=__captureESMFunction((__esmLocal9=(x=>Number(x[0]))),"");
+   for(const row of (skill._rtt??[]))if(Array.isArray(row))knownBefore.add(skillIdOf(row));
+   for(const row of (skill._wet??[]))if(Array.isArray(row))knownBefore.add(skillIdOf(row));
    S.knownSkillIds=ids.filter(__captureESMFunction((__esmLocal10=(id=>knownBefore.has(id))),""));
    S.confirmedRangedAvailable=S.knownSkillIds.filter(__captureESMFunction((__esmLocal11=(id=>confirmedRanged.has(id))),""));
    const rangeResult=typeof combat.isValidRange==='function'?combat.isValidRange():null;
@@ -346,9 +348,13 @@ __esmLocal7=recordReason;
    if(cooldownFinal!==false){S.reason=cooldownFinal===true?'native_cooldown':'native_cooldown_unknown';return;}
    if(Date.now()-Number(W.KVPV_PLAYER_ASK_AT??-Infinity)<askGap()){S.reason='ask_gap';return;}
    const selection=previewNativeSelection(skill);
-   const known=new Set(selection.rows.filter(Array.isArray).map(__captureESMFunction((__esmLocal13=(x=>Number(x[0]))),"")));
+   const known=new Set();
+   const rowIdOf=__captureESMFunction((__esmLocal13=(x=>Number(x[0]))),"");
+   for(const row of selection.rows)if(Array.isArray(row))known.add(rowIdOf(row));
    const transformIds=activeTransformSkillIds(selection.rows);
-   const enabledIds=[...new Set([...ids,...transformIds])];
+   // Without a transform skill the union is just the fixed module list; skip the
+   // per-dispatch Set + spread on that common path.
+   const enabledIds=transformIds.length?[...new Set([...ids,...transformIds])]:ids;
    S.knownSkillIds=enabledIds.filter(__captureESMFunction((__esmLocal14=(id=>known.has(id))),""));
    S.lastNativeSelectionPreview=Number.isSafeInteger(selection.id)?selection.id:null;
    const kind=__getKVPV5()?.status?.()?.kind;

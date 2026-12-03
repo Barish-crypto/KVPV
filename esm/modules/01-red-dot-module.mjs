@@ -1744,6 +1744,16 @@ export function initialize() {
     }
     __esmLocal20 = svipContext;
 
+    // One authority for the safe-context gate used by the red-dot handlers that
+    // need the SVIP scene check. Same short-circuit order as the inline guard it
+    // replaces: owned -> svipContext -> user UI window -> beforeTask. Handlers
+    // that also require the module toggle keep `!S.enabled ||` in front of it.
+    function safeContext() {
+      return owned() && svipContext() &&
+        !(Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0)) &&
+        __getKVPV2()?.beforeTask?.() !== true;
+    }
+
     // Xianfu model/RPC helpers and task snapshots.
     const xianfuModel = __captureESMFunction((__esmLocal21 = (() => W._Ba?._Q9?._ttt?.ins)), "xianfuModel");
     const xianfuRpc = __captureESMFunction((__esmLocal22 = (() => W._Ba?._Q9?._$dt?.ins)), "xianfuRpc");
@@ -1932,7 +1942,7 @@ export function initialize() {
       const T = S.xianwei, m = W._Ba?._G_n?._U_n?.ins, r = W._Ba?._G_n?.__Yn?.ins; T.blocking = false;
       if (T.pending) { const p = T.pending, after = xianweiSnapshot(); if (after.signature && after.signature !== p.before) { T.claimed++; T.pending = null; T.blocked = null; T.reason = 'task_reward_acknowledged'; S.confirmed++; return; } if (Date.now() - p.at > 25000) { T.blocked = { before: p.before, at: p.at, id: p.id }; T.pending = null; T.reason = 'task_ack_timeout_no_retry'; return; } T.blocking = true; T.reason = 'waiting_task_server_ack'; return; }
       const state = xianweiSnapshot(); if (T.blocked) { if (state.signature === T.blocked.before) { T.reason = 'task_ack_timeout_no_retry'; return; } T.blocked = null; }
-      if (!S.enabled || !owned() || !svipContext() || Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0) || __getKVPV2()?.beforeTask?.() === true) { T.reason = 'waiting_safe_context'; return; }
+      if (!S.enabled || !safeContext()) { T.reason = 'waiting_safe_context'; return; }
       if (!state.ready) { T.reason = state.reason; return; } if (Date.now() - T.lastSend < 800) { T.reason = 'request_cooldown'; return; }
       const choice = state.eligible[0]; T.pending = { id: choice.id, before: state.signature, at: Date.now() }; T.lastSend = T.pending.at; T.blocking = true; T.reason = 'waiting_task_server_ack'; S.sent++;
       try { const result = r.getTaskAward(choice.id); if (result === false) throw Error('native_xianwei_task_award_returned_false'); }
@@ -2342,7 +2352,7 @@ export function initialize() {
 
     function runXianfuAppearance(redId) {
       const T = S.xianfuAppearance, m = xianfuAppearanceModel(), r = xianfuAppearanceRpc(); T.blocking = false;
-      if (!S.enabled || !owned() || !svipContext() || Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0) || __getKVPV2()?.beforeTask?.() === true) { T.reason = 'waiting_safe_context'; return; }
+      if (!S.enabled || !safeContext()) { T.reason = 'waiting_safe_context'; return; }
       const p = T.pending;
       if (p) {
         const after = xianfuAppearanceState(p.redId);
@@ -2391,7 +2401,7 @@ export function initialize() {
 
     function runWeaponIllusion(redId) {
       const T = S.weaponIllusion, m = W._Ba?._M4?._HJ?.inst, rpc = W._Ba?._M4?._j6t?.inst; T.blocking = false;
-      if (!S.enabled || !owned() || !svipContext() || Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0) || __getKVPV2()?.beforeTask?.() === true) { T.reason = 'waiting_safe_context'; return; }
+      if (!S.enabled || !safeContext()) { T.reason = 'waiting_safe_context'; return; }
       if (T.pending) {
         const after = weaponIllusionState(T.pending.redId);
         if (after.signature && after.signature !== T.pending.before) { const ackId = T.pending.redId; T.pending = null; T.blocked = null; T.reason = 'server_acknowledged_' + ackId; S.confirmed++; return; }
@@ -2434,7 +2444,7 @@ export function initialize() {
 
     function runAppearanceIllusion(kind, redId) {
       const T = S.appearanceIllusion, d = appearanceIllusionDefs[kind], rpc = d?.rpc?.(); T.blocking = false;
-      if (!S.enabled || !owned() || !svipContext() || Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0) || __getKVPV2()?.beforeTask?.() === true) { T.reason = 'waiting_safe_context'; return; }
+      if (!S.enabled || !safeContext()) { T.reason = 'waiting_safe_context'; return; }
       if (T.pending) { const p = T.pending, after = appearanceIllusionState(p.kind, p.redId); if (after.signature && after.signature !== p.before) { T.pending = null; T.blocked = null; T.reason = 'server_acknowledged_' + p.kind + '_' + p.redId; S.confirmed++; return; } if (Date.now() - p.at > 25000) { T.blocked = { ...p }; T.pending = null; T.reason = 'ack_timeout_no_retry'; return; } T.blocking = true; T.reason = 'waiting_server_ack_' + p.kind; return; }
       if (T.blocked) { const after = appearanceIllusionState(T.blocked.kind, T.blocked.redId); if (!after.signature || (after.signature === T.blocked.before && after.resourceSignature === T.blocked.resourceBefore)) { T.reason = 'ack_timeout_no_retry'; return; } T.blocked = null; }
       const state = appearanceIllusionState(kind, redId); if (!state.ready) { T.reason = state.reason; return; } if (Date.now() - T.lastSend < 800) return;
@@ -2446,7 +2456,7 @@ export function initialize() {
 
     function runXianfuTasks() {
       const T = S.xianfu, r = xianfuRpc(); T.blocking = false;
-      if (!S.enabled || !owned() || !svipContext() || Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0) || __getKVPV2()?.beforeTask?.() === true) { T.reason = 'waiting_safe_context'; return; }
+      if (!S.enabled || !safeContext()) { T.reason = 'waiting_safe_context'; return; }
       const state = xianfuTaskSnapshot();
       if (state.reason === 'waiting_xianfu_task_data' && Date.now() - T.lastTaskQuery >= 30000) {
         T.lastTaskQuery = Date.now(); try { r?.getXianfuTaskList?.(); T.reason = 'refreshing_task_data'; } catch (e) { T.reason = 'task_query_error'; S.lastError = String(e); } return;
@@ -3863,7 +3873,7 @@ export function initialize() {
     function runTienThe() {
       const T = S.tienThe; T.blocking = false;
       if (!S.enabled || !api.isActive(20)) { T.reason = 'red_dot_clear'; T.pending = null; T.blocked = null; return; }
-      if (!owned() || !svipContext() || Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0) || __getKVPV2()?.beforeTask?.() === true) { T.reason = 'waiting_safe_context'; return; }
+      if (!safeContext()) { T.reason = 'waiting_safe_context'; return; }
       if (T.pending) {
         const p = tienTheState();
         if (p.signature && p.signature !== T.pending.before) { T.pending = null; T.blocked = null; S.confirmed++; T.reason = 'server_acknowledged'; return; }
@@ -3917,7 +3927,7 @@ export function initialize() {
     function runTienDan() {
       const T = S.tienDan; T.blocking = false;
       if (!S.enabled || !api.isActive(167)) { T.reason = 'red_dot_clear'; T.pending = null; T.blocked = null; return; }
-      if (!owned() || !svipContext() || Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0) || __getKVPV2()?.beforeTask?.() === true) { T.reason = 'waiting_safe_context'; return; }
+      if (!safeContext()) { T.reason = 'waiting_safe_context'; return; }
       if (T.pending) {
         const p = tienDanState();
         if (p.signature && p.signature !== T.pending.before) { T.pending = null; T.blocked = null; S.confirmed++; T.reason = 'server_acknowledged'; return; }
@@ -3965,7 +3975,7 @@ export function initialize() {
     function runWeaponSoul() {
       const T = S.weaponSoul; T.blocking = false;
       if (!S.enabled || !api.isActive(27)) { T.reason = 'red_dot_clear'; T.pending = null; T.blocked = null; return; }
-      if (!owned() || !svipContext() || Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0) || __getKVPV2()?.beforeTask?.() === true) { T.reason = 'waiting_safe_context'; return; }
+      if (!safeContext()) { T.reason = 'waiting_safe_context'; return; }
       if (T.pending) {
         const p = weaponSoulState();
         if (p.signature && p.signature !== T.pending.before) { T.pending = null; T.blocked = null; S.confirmed++; T.reason = 'server_acknowledged'; return; }
@@ -4012,7 +4022,7 @@ export function initialize() {
     function runCloakSoul() {
       const T = S.cloakSoul; T.blocking = false;
       if (!S.enabled || !api.isActive(646)) { T.reason = 'red_dot_clear'; T.pending = null; T.blocked = null; return; }
-      if (!owned() || !svipContext() || Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0) || __getKVPV2()?.beforeTask?.() === true) { T.reason = 'waiting_safe_context'; return; }
+      if (!safeContext()) { T.reason = 'waiting_safe_context'; return; }
       if (T.pending) {
         const p = cloakSoulState();
         if (p.signature && p.signature !== T.pending.before) { T.pending = null; T.blocked = null; S.confirmed++; T.reason = 'server_acknowledged'; return; }
@@ -4059,7 +4069,7 @@ export function initialize() {
     function runWingSoul() {
       const T = S.wingSoul; T.blocking = false;
       if (!S.enabled || !api.isActive(33)) { T.reason = 'red_dot_clear'; T.pending = null; T.blocked = null; return; }
-      if (!owned() || !svipContext() || Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0) || __getKVPV2()?.beforeTask?.() === true) { T.reason = 'waiting_safe_context'; return; }
+      if (!safeContext()) { T.reason = 'waiting_safe_context'; return; }
       if (T.pending) {
         const p = wingSoulState();
         if (p.signature && p.signature !== T.pending.before) { T.pending = null; T.blocked = null; S.confirmed++; T.reason = 'server_acknowledged'; return; }
@@ -4118,7 +4128,7 @@ export function initialize() {
     function runAppearanceSoul(kind, allowFallback = true) {
       const d = appearanceSoulSpec(kind), T = d.state; T.blocking = false;
       if (!S.enabled || !api.isActive(d.redId)) { T.reason = 'red_dot_clear'; T.pending = null; T.blocked = null; return; }
-      if (!owned() || !svipContext() || Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0) || __getKVPV2()?.beforeTask?.() === true) { T.reason = 'waiting_safe_context'; return; }
+      if (!safeContext()) { T.reason = 'waiting_safe_context'; return; }
       if (T.pending) {
         const p = appearanceSoulState(kind);
         if (p.signature && p.signature !== T.pending.before) { T.pending = null; T.blocked = null; S.confirmed++; T.reason = 'server_acknowledged'; return; }
@@ -4169,7 +4179,7 @@ export function initialize() {
     function runRuneResolve() {
       const T = S.runeResolve; T.blocking = false;
       if (!S.enabled || !api.isActive(63)) { T.reason = 'red_dot_clear'; T.pending = null; T.blocked = null; return; }
-      if (!owned() || !svipContext() || Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0) || __getKVPV2()?.beforeTask?.() === true) { T.reason = 'waiting_safe_context'; return; }
+      if (!safeContext()) { T.reason = 'waiting_safe_context'; return; }
       if (T.pending) {
         const p = runeResolveState();
         if (p.signature && p.signature !== T.pending.before) { T.pending = null; T.blocked = null; S.confirmed++; T.reason = 'server_acknowledged'; return; }
@@ -4259,8 +4269,7 @@ export function initialize() {
 
     function runTransform() {
       const T = S.transform; T.blocking = false;
-      if (!S.enabled || !owned() || !svipContext() || Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0) ||
-        __getKVPV2()?.beforeTask?.() === true) { T.reason = 'waiting_safe_context'; return; }
+      if (!S.enabled || !safeContext()) { T.reason = 'waiting_safe_context'; return; }
       const read = __captureESMFunction((__esmLocal274 = (p => transformState(p.kind, p.redId))), "read");
       if (T.pending) {
         const after = read(T.pending);
@@ -4929,7 +4938,7 @@ export function initialize() {
         else { T.blocking = true; T.reason = 'waiting_server_ack'; return; }
       }
       if (!S.enabled || !api.isActive(spec.redId)) { T.reason = 'red_dot_clear'; return; }
-      if (!owned() || !svipContext() || Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0) || __getKVPV2()?.beforeTask?.() === true) { T.reason = 'waiting_safe_context'; return; }
+      if (!safeContext()) { T.reason = 'waiting_safe_context'; return; }
       if (Object.entries(S.smelt).some(__captureESMFunction((__esmLocal342 = (([other, task]) => other !== key && task.pending)), ""))) { T.reason = 'waiting_other_smelt_ack'; return; }
       installSmeltAckEvents();
       const state = smeltState(key);
@@ -5006,7 +5015,7 @@ export function initialize() {
         else { T.blocking = true; T.reason = 'waiting_compose_ack'; return; }
       }
       if (!S.enabled || !api.isActive(redId)) { T.reason = 'red_dot_clear'; return; }
-      if (!owned() || !svipContext() || Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0) || __getKVPV2()?.beforeTask?.() === true) { T.reason = 'waiting_safe_context'; return; }
+      if (!safeContext()) { T.reason = 'waiting_safe_context'; return; }
       if (Date.now() < T.blockedUntil) { T.reason = 'ack_timeout_backoff'; return; }
       if (T.pending) { T.reason = 'waiting_other_compose_ack'; return; }
       if (Date.now() - T.lastSend < 1800) { T.blocking = true; T.reason = 'request_cooldown'; return; }
@@ -5049,7 +5058,7 @@ export function initialize() {
         else { T.blocking = true; T.reason = 'waiting_server_ack'; return; }
       }
       if (!S.enabled || !api.isActive(559)) { T.reason = 'red_dot_clear'; return; }
-      if (!owned() || !svipContext() || Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0) || __getKVPV2()?.beforeTask?.() === true) { T.reason = 'waiting_safe_context'; return; }
+      if (!safeContext()) { T.reason = 'waiting_safe_context'; return; }
       const state = thanThuStrengthState();
       if (T.blocked) { if (!state.signature || state.signature === T.blocked.before) { T.reason = 'ack_timeout_no_retry'; return; } T.blocked = null; }
       if (!state.ready) { T.reason = state.reason; return; }
@@ -5096,7 +5105,7 @@ export function initialize() {
     function runMoshen(redId) {
       const T = redId === 657 ? S.bloodline : S.soulEating; T.blocking = false;
       if (!S.enabled || !api.isActive(redId)) { T.reason = 'red_dot_clear'; T.pending = null; T.blocked = null; return; }
-      if (!owned() || !svipContext() || Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0) || __getKVPV2()?.beforeTask?.() === true) { T.reason = 'waiting_safe_context'; return; }
+      if (!safeContext()) { T.reason = 'waiting_safe_context'; return; }
       if (T.pending) {
         const p = moshenState(redId);
         if (p.signature && p.signature !== T.pending.before) { T.pending = null; T.blocked = null; T.reason = 'server_acknowledged'; S.confirmed++; return; }
@@ -5213,7 +5222,7 @@ export function initialize() {
     function runMagicQuick() {
       const T = S.magicQuick; T.blocking = false;
       if (!S.enabled || !api.isActive(19)) { T.reason = 'red_dot_clear'; T.pending = null; T.blocked = null; return; }
-      if (!owned() || !svipContext() || Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0) || __getKVPV2()?.beforeTask?.() === true) { T.reason = 'waiting_safe_context'; return; }
+      if (!safeContext()) { T.reason = 'waiting_safe_context'; return; }
       if (T.pending) {
         const p = magicQuickState();
         if (p.signature && p.signature !== T.pending.before) { T.pending = null; T.blocked = null; T.reason = 'server_acknowledged'; S.confirmed++; return; }
@@ -5261,7 +5270,7 @@ export function initialize() {
     function runFaBaoQuick() {
       const T = S.faBaoQuick; T.blocking = false;
       if (!S.enabled || !api.isActive(14)) { T.reason = 'red_dot_clear'; T.pending = null; T.blocked = null; return; }
-      if (!owned() || !svipContext() || Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0) || __getKVPV2()?.beforeTask?.() === true) { T.reason = 'waiting_safe_context'; return; }
+      if (!safeContext()) { T.reason = 'waiting_safe_context'; return; }
       if (T.pending) {
         const p = faBaoQuickState();
         if (p.signature && p.signature !== T.pending.before) { T.pending = null; T.blocked = null; T.reason = 'server_acknowledged'; S.confirmed++; return; }
@@ -5311,7 +5320,7 @@ export function initialize() {
     function runExpGroup() {
       const T = S.expGroup; T.blocking = false;
       if (!S.enabled || !api.isActive(53)) { T.reason = 'red_dot_clear'; return; }
-      if (!owned() || !svipContext() || Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0) || __getKVPV2()?.beforeTask?.() === true) { T.reason = 'waiting_safe_context'; return; }
+      if (!safeContext()) { T.reason = 'waiting_safe_context'; return; }
       const coordinator = __getKVPV12(), state = coordinator?.status?.();
       if (state?.session?.type === 2) { const main = String(__getKVPV3()?.config?.tinhThanMainId || window.__KVPV_OWN_ACTOR_ID || ''), pair = [main, String(__getKVPV3()?.config?.tinhThanCloneId || '')].sort(); if (state.session.leader === main && state.session.ids?.length === 2 && pair.every(__captureESMFunction((__esmLocal378 = (id => state.session.ids.includes(id))), ""))) { T.blocking = true; T.reason = String(state.reason || 'waiting_group_dungeon_team'); return; } T.reason = 'other_exp_team_preserved'; return; }
       const result = coordinator?.startExpGroup?.();

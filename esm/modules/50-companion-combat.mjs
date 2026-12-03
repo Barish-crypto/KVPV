@@ -517,7 +517,7 @@ export function initialize(){
     return true;
   }
 
-  function playerSkill(role,id){const s=component(role,'_Eet');return Number.isSafeInteger(id)&&id>0&&[...(s?._rtt??[]),...(s?._wet??[])].some(__captureESMFunction((__esmLocal11=(r=>Number(r?.[0])===id)),""));}
+  function playerSkill(role,id){const s=component(role,'_Eet');if(!Number.isSafeInteger(id)||id<=0)return false;const hit=__captureESMFunction((__esmLocal11=(r=>Number(r?.[0])===id)),"");return (s?._rtt??[]).some(hit)||(s?._wet??[]).some(hit);}
 __esmLocal10=playerSkill;
 
   function previewNativeSkill(selector){
@@ -561,11 +561,14 @@ __esmLocal10=playerSkill;
     return {id,boundary,waitMs:boundary?readyAt-now:null,forced:false};
   }
 
+  // Context slot names are fixed, so keep them module-scope instead of building
+  // "key + 'Context'" for every selector on every scan tick.
+  const SCAN_CONTEXT_KEYS=['petContext','fuwaContext','rideContext','mansionContext'];
   function nextScanInterval(){
     const now=Date.now();
     let nearestReadyMs=Infinity;
-    for(const key of ['pet','fuwa','ride','mansion']){
-      const selector=component(prop(S.role,key+'Context'),'_Eet');
+    for(const key of SCAN_CONTEXT_KEYS){
+      const selector=component(prop(S.role,key),'_Eet');
       if(!selector)continue;
       const preview=previewNativeSkill(selector);
       if(preview?.boundary&&Number.isFinite(preview.waitMs)&&preview.waitMs>=0)
