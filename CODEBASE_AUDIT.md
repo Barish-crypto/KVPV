@@ -1217,3 +1217,14 @@ Modulo kép xử lý cursor stale khi số row ready thay đổi; `ASK_TRIES=5` 
 **Giới hạn**: danh sách là `orderedBasic` đã lọc theo target/range/cooldown, nên "tất cả basic" ở đây là **mọi basic hợp lệ theo policy hiện hành**, không phải ép gọi skill ngoài tầm hoặc đang hồi. Không đổi `SKILL_PACKAGE`, companion, target/range/RPC hay bộ đếm server.
 
 **Verify**: `node --check esm/modules/08-range-evidence.mjs` OK; `npm run build` → V1 `6c078e763b06` (127 module), ESM `a22f18d034c4`; `npm run scenarios:check` `failures:[]`; marker `const list = orderedBasic, start4 = ((Number(pace.basicCursor) || 0) % list.length + list.length) % list.length` có trong `KVPV_V1_FULL.js`. Không chạy test suite. Live cần thấy `8001..8005` luân phiên trong lịch sử cast; nếu muốn nghiêng lại về damage cao, chỉnh trọng số/`fairEvery` của bảng xếp hạng thay vì khôi phục cursor write-only.
+
+##### #73b — Add cứng `8006..8009` không phải là sửa đúng (read-only audit)
+
+User hỏi tại sao không thêm `8006..8009` cùng đợt. Đối chiếu catalog và source:
+
+- `8007/8008/8009` **đã nằm trong** `SKILL_CATALOG_DEFAULT_BASIC_ORDER` (`[8005,8007,8008,8009,8004,8002,8003,8001,8006]`), `SKILL_CATALOG_PLAYER_ZERO_MS_BASIC_IDS` và `PLAYER_BASIC_IDS` (`08:43`). Mpack ghi basic/cd 0/variety 0/hệ số 1,0/`manualComboCandidate:true`. Chúng không bị filter bởi `comboBasicOrder()` hay `varietyAllowed()`; điều kiện duy nhất là phải có row native.
+- `comboReadyRows()` (`08:2140-2148`) dựng pool từ `[...selector._rtt,...selector._wet]`; `nativeIdsFromRows()` (`08:2102-2109`) chỉ đọc id có row. `sweepPick()` sau đó hỏi chính `selectSkill()` native (`08:2157`, `2321/2338`). Đây là lý do #67b bác bỏ việc gọi thẳng `combat(id)` cho skill ngoài bảng chọn: lệnh đi ra nhưng server không trả damage. Thêm id vào mảng cứng không tạo ra row native, nên không tăng damage mà chỉ tạo lượt vô hiệu — đi ngược #68/#71.
+- Client bundle đăng ký actor `_wet` với `[80050001,80010001,80020001,80030001,80040001]` (`client...js:46545`), còn `80060001` nằm ở `_Let/_ket`. Không có khởi tạo trực tiếp cho `8007..8009` trong bundle thường; nếu trạng thái/form cung cấp qua `_rtt` hoặc `getTransformingSkills()`, vòng cursor #73 đã tự đưa chúng vào `orderedBasic` mà không cần add cứng.
+- `8006` nằm trong catalog/default order nhưng bị hai gate cố ý: `jumpInBasic` mặc định `false` (chỉ bật theo tower jump scope) và `farRingJump` mặc định `false` (`08:1738-1744`, `2261-2274`). Lý do: cú nhảy arms `GAP_SKILL_RETREAT` 2,5 s, phá vòng đứng 310 và hệ số chỉ 0,1 với cd 10 s — bật mặc định làm stall chuỗi ask. Opt-in qua `KVPV_COMBO_POLICY.configure({jumpInBasic:true, farRingJump:true})` nếu user muốn đánh tay/tháp.
+
+**Cách quyết định bằng đo**: đọc `KVPV_COMBO_POLICY.status().nativeBase.basic` (id client thật trả) và so với `basicOrder` (fallback). Có row mà không cast mới là lỗi xoay; không có row thì giữ nguyên, không forge selector. Không đổi code/build trong mục này.
