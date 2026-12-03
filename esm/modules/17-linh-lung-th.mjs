@@ -34,7 +34,7 @@ export {__esmLocal3 as local_stop_3};
 export {__esmLocal4 as local_status_4};
 export {__esmLocal5 as local_anonymous_32_1_5};
 export function initialize(){
-  const old=globalThis.KVPV_LINHLUNG_TH;try{old?.stop?.();}catch(e){try{globalThis.KVPV_INIT_ERRORS['17-linh-lung-th.js:oldStop']=String(e?.message??e);}catch(_){}}
+  const old=globalThis.KVPV_LINHLUNG_TH;try{old?.stop?.(true);}catch(e){try{globalThis.KVPV_INIT_ERRORS['17-linh-lung-th.js:oldStop']=String(e?.message??e);}catch(_){}}
 
 
 
@@ -42,7 +42,13 @@ export function initialize(){
 
 (__captureESMFunction((__esmLocal0=(() => {
 
-  const W=window;let enabled=__getKVPV2()?.enabled!==false,manualStopped=false,lastAutoAt=0,lastAutoScope='',focusPaused=false,lastAutoBlocked='',timer=null,focusHook=null;
+  const W=window,OFF_KEY='kvpv.linhlung.off.';
+  // Persisted "the user asked for this off" latch. In-memory only, the 1s autoArm
+  // timer re-armed the tower after every reload and the map was re-entered forever.
+  function offStore(){return OFF_KEY+String(W.__KVPV_OWN_ACTOR_ID||'');}
+  function readOff(){try{return W.localStorage?.getItem?.(offStore())==='1';}catch(_){return false;}}
+  function writeOff(on){try{if(on)W.localStorage?.setItem?.(offStore(),'1');else W.localStorage?.removeItem?.(offStore());}catch(_){}}
+  let enabled=__getKVPV2()?.enabled===true,manualStopped=readOff(),lastAutoAt=0,lastAutoScope='',focusPaused=false,lastAutoBlocked='',timer=null,focusHook=null;
   const schedule=__getKVPV5()?.timers?.setInterval??W.setInterval;
   const clearSchedule=__getKVPV5()?.timers?.clearInterval??W.clearInterval;
   function armTimer(){if(timer!=null||typeof schedule!=='function')return;timer=schedule(autoArm,1000);}
@@ -93,16 +99,23 @@ if(focusOff()){
         enabled=false;
         return W.KVPV_LINHLUNG_TH?.status?.();
       }
+      // Off until the user asks for it again: every auto path (autoArm, quest
+      // goals, progress planner, map radar) goes through here and is refused,
+      // so nothing can re-enter Linh Lung on its own.
+      if(manualStopped&&options?.force!==true){lastAutoBlocked='disabled_until_requested';return W.KVPV_LINHLUNG_TH?.status?.();}
 const tower=__getKVPV1();
 
       if(!tower?.start)throw Error('Thiếu bộ vượt Linh Lung Tháp');
 
-      enabled=true;manualStopped=false;focusPaused=false;
+      enabled=true;manualStopped=false;focusPaused=false;writeOff(false);
       __getKVPV3().armTianQuan();return tower.start(options);},
 
-    stop(){
+    stop(teardown){
 __esmLocal3=__captureESMMethod(this,"stop","init");
       stopTimer();stopFocusHook();enabled=false;manualStopped=true;
+      // A real stop latches off across reloads; the re-init teardown must not,
+      // otherwise every extension reload would silently disable the tower.
+      if(teardown!==true)writeOff(true);
       const result=__getKVPV1()?.stop?.('Dừng vượt Linh Lung Tuyệt Học');__getKVPV3()?.syncMap?.();return result;},
 
     status(){

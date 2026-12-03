@@ -29965,7 +29965,10 @@ return v91?.resume?.();}});
 
   const C={tickMs:1000,autoClaim:true,exclusiveDaily:true,
 
-    maxFloorsPerRun:Number.MAX_SAFE_INTEGER,maxConsecutiveFailures:10,
+    // One entry per run. The tower replays the cleared floor for its chest, so an
+    // unlimited cap re-entered the map forever with no way to notice. A new run
+    // (start again) is the only way to continue.
+    maxFloorsPerRun:1,maxConsecutiveFailures:10,
 
     retryAfterTenFailuresMs:10*60*1000,
 
@@ -29997,7 +30000,8 @@ return v91?.resume?.();}});
     targetFloor:null,processedFloor:null,exitRequestedAt:0,revisit:null,lastRevisitAt:0,
 
     startFloor:null,enteredInstance:false,pausedUntil:0,cooldownRounds:0,pauseReason:'',
-    scopeKind:null,scopeMismatchSince:0,scopeMismatchMs:0,scopeGuardReason:'idle'};
+    scopeKind:null,scopeMismatchSince:0,scopeMismatchMs:0,scopeGuardReason:'idle',
+    maxEntries:Infinity,entries:0};
 
   const now=__captureESMFunction((__esmLocal1727=(()=>Date.now())),"now"),n=__captureESMFunction((__esmLocal1728=(x=>{const v=Number(x);return Number.isSafeInteger(v)?v:null;})),"n");
 
@@ -30299,6 +30303,14 @@ __esmLocal1749=checkClaim;
 
     if(S.targetFloor!==null&&p.current>=S.targetFloor){S.phase='target-reached';S.reason='Target reached; monitoring';S.nextAt=now()+30000;return;}
 
+    if(S.entries>=S.maxEntries){
+
+      S.phase='entry-cap';S.reason=`Entry cap ${S.entries}/${S.maxEntries} reached; start again to continue`;
+
+      S.nextAt=now()+C.retryAfterTenFailuresMs;log('ENTRY-CAP',S.entries+'/'+S.maxEntries);return;
+
+    }
+
     if(!safeToEnter())return;
 
     const rpc=native();if(typeof rpc?.rqEtScene!=='function')return error('Native rqEtScene unavailable');
@@ -30317,6 +30329,8 @@ __esmLocal1749=checkClaim;
       enterAt:0,returnAt:0,successAt:0,success:false,
 
       exitSent:false,entered:false};
+
+    S.entries++;
 
     S.phase='entering';
 
@@ -30542,6 +30556,9 @@ __esmLocal1754=tick;
     S.invalidSince=0;S.targetFloor=target;S.exitRequestedAt=0;
     S.scopeKind=null;S.scopeMismatchSince=0;S.scopeMismatchMs=0;S.scopeGuardReason='idle';
 
+    const capRaw=options.maxEntries,cap=capRaw==null?C.maxFloorsPerRun:n(capRaw);
+    S.maxEntries=(cap===null||cap<0)?C.maxFloorsPerRun:cap;S.entries=0;
+
     S.startFloor=floor().current??null;S.pausedUntil=0;S.cooldownRounds=0;S.pauseReason='';
 
     if(C.exclusiveDaily){
@@ -30591,6 +30608,8 @@ __esmLocal1755=start;
       nextFloor:p.next??null,replayFloor:p.replay??null,sceneId:p.replaySceneId??p.sceneId??null,
 
       targetFloor:S.targetFloor,completedThisRun:S.completed,
+
+      entriesThisRun:S.entries,maxEntries:S.maxEntries,
 
       failuresThisRun:S.failed,consecutiveFailures:S.consecutiveFailures,
 
