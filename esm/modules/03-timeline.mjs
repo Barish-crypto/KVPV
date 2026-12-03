@@ -2,6 +2,7 @@
  * Lịch mốc thời gian trong ngày.
  * Đọc EVENT_SCHEDULE từ Daily đang sống rồi lập thời khóa biểu. Không tạo timer, không RPC, không chuyển cảnh, không xin thưởng.
  * 62-event-priority.js dùng lịch này để biết sự kiện nào tới giờ.
+ * Thứ tự chọn: event **đang mở** thắng event chưa mở; giữa hai event cùng đang mở thì cột `priority` của EVENT_SCHEDULE quyết định (số nhỏ = quan trọng hơn), `end` chỉ còn là tie-break; giữa hai event chưa mở thì giờ bắt đầu gần nhất thắng vì trễ cửa là mất lượt.
  */
 import {getKVPV_DAILY as __getKVPV0} from '../api.mjs';
 function __captureESMFunction(fn,name){
@@ -277,7 +278,12 @@ __esmLocal9=occurrences;
 
     return all.filter(__captureESMFunction((__esmLocal13=(x=>n>=x.start&&n<x.end&&usable(x))),"")).sort(__captureESMFunction((__esmLocal14=((a,b)=>
 
-      a.end-b.end||a.priority-b.priority||a.start-b.start||a.key.localeCompare(b.key))),""));
+      // Both rows are open right now, so the configured importance decides.
+      // "Ends soonest" used to outrank it and made the EVENT_SCHEDULE priority
+      // column decorative: a priority-1 event could lose to a priority-8 one
+      // only because it ran longer. Lower number = more important.
+
+      a.priority-b.priority||a.end-b.end||a.start-b.start||a.key.localeCompare(b.key))),""));
 
   }
 __esmLocal11=activeAuto;
@@ -297,9 +303,13 @@ __esmLocal11=activeAuto;
 
       const activeA=n>=a.start&&n<a.end,activeB=n>=b.start&&n<b.end;
 
-      return Number(activeB)-Number(activeA)||(activeA?a.end-b.end:a.start-b.start)||
+      // An event that is already open always beats one that has not opened yet.
+      // Between two open events the EVENT_SCHEDULE priority decides; between two
+      // upcoming ones the deadline (nearest start) still wins, because missing a
+      // window is worse than doing a less important one first.
+      return Number(activeB)-Number(activeA)||(activeA?a.priority-b.priority:a.start-b.start)||
 
-        a.priority-b.priority||a.key.localeCompare(b.key);
+        (activeA?a.end-b.end:0)||a.key.localeCompare(b.key);
 
     })),""))){
 
@@ -321,7 +331,7 @@ __esmLocal11=activeAuto;
 
         phase:soon?'upcoming':'opening',minutesUntil:Math.max(0,e.start-n),
 
-        day:e.day,reason:'Reserve scene for scheduled event'};
+        priority:e.priority,day:e.day,reason:'Reserve scene for scheduled event'};
 
     }
 
@@ -343,7 +353,9 @@ __esmLocal15=reservation;
 
       reservation:reservation({atMs,flags:cfg}),
 
-      active:all.filter(__captureESMFunction((__esmLocal18=(e=>n>=e.start&&n<e.end)),"")).map(__captureESMFunction((__esmLocal19=(e=>({key:e.key,name:e.name,slot:e.display}))),"")),
+      // Same order the reservation uses, so the panel shows which event would
+      // actually win instead of the raw schedule order.
+      active:all.filter(__captureESMFunction((__esmLocal18=(e=>n>=e.start&&n<e.end)),"")).sort((a,b)=>a.priority-b.priority||a.end-b.end||a.key.localeCompare(b.key)).map(__captureESMFunction((__esmLocal19=(e=>({key:e.key,name:e.name,slot:e.display,priority:e.priority}))),"")),
 
       upcoming:all.filter(__captureESMFunction((__esmLocal20=(e=>e.start>n)),"")).slice(0,config.maxPreview).map(__captureESMFunction((__esmLocal21=(e=>({
 

@@ -1,5 +1,6 @@
 /* ===== KVPV SRC =====
  * Ưu tiên sự kiện lớn. KVPV_EVENT_PRIORITY.
+ * Thứ tự khi nhiều event cùng mở: cột `priority` của EVENT_SCHEDULE (số nhỏ = quan trọng hơn), `end` chỉ tie-break; event chưa mở thì xếp theo giờ bắt đầu gần nhất. `hold().priority` cho biết event đang giữ cảnh nặng bao nhiêu.
  * hold() khi lịch gốc đang trong cửa đặt chỗ, gồm 5 phút trước giờ mở, và các khóa tay: tiên ma, tiên duyên tác chiến, chiến đội, tranh bá tứ phương, diệt thổ hào.
  * Thoát gốc thất bại thì chỉ trả cờ stage-auto khi còn cùng cảnh, cùng actor, đúng preference daily cũ, và người chơi không đụng tay ở giữa.
  * Không bịa RPC hoàn thành. Tranh Bá và Chiến Đội chưa có nút vào gốc đã kiểm thì hold chỉ là nhắc, không tự vào.
@@ -237,7 +238,11 @@ function manualReservation(daily){
  })),"eligible");
  const active=calendar.active.map(__captureESMFunction((__esmLocal15=(e=>eligible(e,'opening'))),"")).filter(Boolean);
  const next=calendar.upcoming.map(__captureESMFunction((__esmLocal16=(e=>eligible(e,'upcoming'))),"")).filter(Boolean);
- active.sort(__captureESMFunction((__esmLocal17=((a,b)=>a.end-b.end||a.priority-b.priority||a.key.localeCompare(b.key))),""));
+ // Among events that are already open, the EVENT_SCHEDULE priority decides
+ // (lower = more important). "Ends soonest" only breaks ties now. Upcoming
+ // manual events still sort by deadline: missing a window is worse than doing
+ // a less important one first.
+ active.sort(__captureESMFunction((__esmLocal17=((a,b)=>a.priority-b.priority||a.end-b.end||a.key.localeCompare(b.key))),""));
  next.sort(__captureESMFunction((__esmLocal18=((a,b)=>a.minutesUntil-b.minutesUntil||a.priority-b.priority||a.key.localeCompare(b.key))),""));
  return active[0]||next[0]||null;
 }
@@ -294,6 +299,7 @@ function hold(){
   S.hold=reservation&&reservation.key?{key:reservation.key,name:reservation.name,
     phase:reservation.phase,time:reservation.time,end:Number.isFinite(Number(reservation.end))?Number(reservation.end):null,
     minutesUntil:reservation.minutesUntil??null,
+    priority:Number.isFinite(Number(reservation.priority))?Number(reservation.priority):null,
     mode:reservation.requiresManualEntry===true?'manual':'auto',
     requiresManualEntry:reservation.requiresManualEntry===true}:null;
   const key=S.hold?.key+'/'+S.hold?.phase+'/'+S.hold?.mode;
