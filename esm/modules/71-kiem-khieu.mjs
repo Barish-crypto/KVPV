@@ -69,6 +69,11 @@ export function initialize(){
  function once(key,fn){if(attempts[key])return false;attempts[key]=Date.now();const rows=Object.entries(attempts).slice(-150);attempts=Object.fromEntries(rows);try{W.localStorage?.setItem(storage,JSON.stringify(attempts));}catch(_){}S.pending=key;fn();return true;}
 __esmLocal3=once;
 
+ // `once` persists in localStorage, so a refused arena entry used to be final for
+ // the whole event window. Retry the entry on a cooldown; every other step stays
+ // strictly once-per-window because repeating them would double-spend.
+ const ENTER_RETRY_MS=20000;
+
 
  function idle(){const q=__getKVPV0()?.quickState?.(),s=W.KVPV?.core?.scene?.status?.();return q?.running===true&&['rảnh','ranh'].includes(q.job)&&!s?.owner&&__getKVPV2()?.status?.(false)?.running!==true&&
 
@@ -146,7 +151,11 @@ __esmLocal4=idle;
 
   if(Number(state[2])===2&&S.registered&&Number(m.matchCd)>0&&typeof W._Ba?._sst?._Cht?.inst?.rqEtScene==='function'){
 
-   once(key+'/enter',__captureESMFunction((__esmLocal12=(()=>W._Ba._sst._Cht.inst.rqEtScene(8501,1))),""));S.reason='entry_requested_wait_server';
+   const enterAt=Number(attempts[key+'/enter']||0);
+
+   if(!enterAt||Date.now()-enterAt>=ENTER_RETRY_MS){delete attempts[key+'/enter'];once(key+'/enter',__captureESMFunction((__esmLocal12=(()=>W._Ba._sst._Cht.inst.rqEtScene(8501,1))),""));}
+
+   S.reason='entry_requested_wait_server';
 
   }else S.reason='waiting_native_match';
 
