@@ -425,6 +425,7 @@ let __esmLocal393;
 let __esmLocal394;
 let __esmLocal395;
 let __esmLocal398;
+let __esmLocal399;
 export {__esmLocal33 as local_anonymous_55_1_33};
 export {__esmLocal34 as local_scopedCombat_34};
 export {__esmLocal35 as local_tqDistanceOnly_35};
@@ -2152,9 +2153,12 @@ __esmLocal175=tqActiveExtraIds;
         // rows 2..8 never received a single attempt, so the scan could never
         // finish and the bot kept re-casting the one skill that never confirmed
         // (measured: 1008 attempts 195 / hits 0, 1007..1001 all 0/0). Lead with
-        // the first row that still lacks evidence; once the roster is done this
-        // falls through to the damage ranking below.
-        if(ST.mode==='SCAN'){
+        // the first row that still lacks evidence — but only while NOTHING has
+        // landed yet. Calibration rows reset with every boss wave, so exploring
+        // unconditionally would re-explore forever and never concentrate fire on
+        // the skill that actually hits. As soon as one row has a confirmed hit,
+        // fall through to the damage ranking below and exploit it.
+        if(ST.mode==='SCAN'&&!thIds.some(__captureESMFunction((__esmLocal399=(id=>Number(calibRow(id)?.hits)>0)),""))){
           for(const id of thIds){
             const m=calibRow(id);
             if(!m||(m.hits<thCalibration.minHitsPerSkill&&m.unconfirmed<thCalibration.maxUnconfirmedPerSkill)){preferredTh=id;break;}
