@@ -140,7 +140,7 @@ export function initialize(){
   // The window is deliberately long: a normal server spawn can take tens of
   // seconds, and only a real freeze must pay for an instance exit.
   const FAR_STAGE_EXIT_COOLDOWN_MS=180000,FAR_STAGE_EXIT_MAX_PER_LEVEL=2,FAR_STAGE_EXIT_MAX_UNVERIFIED_PER_LEVEL=2,FAR_STAGE_EXIT_FAST_MS=12000,FAR_STAGE_EXIT_VERIFY_MS=3000;
-  let lastFarStageExitAt=-Infinity,farStageExitLv='',farStageExitLvExits=0,farStageUnverifiedExits=0,stageLevelUpAt=0,stageLevelUpMap='',lastFrozenCheckAt=0,lastStagePopulatedAt=0,stageExitCheckAt=0;
+  let lastFarStageExitAt=-Infinity,farStageExitLv='',farStageExitLvExits=0,farStageUnverifiedExits=0,stageLevelUpAt=0,stageLevelUpMap='',lastFrozenCheckAt=0,lastStagePopulatedAt=0,stageExitCheckAt=0,stageExitMap='';
   // The main actor can cast through TH300, transform mode or another sender.
   // TH300.castAttempts is counted on the owned actor's combat component only;
   // companion/pet/thần thú/ngự thú casts use their own components and cannot
@@ -599,7 +599,7 @@ __esmLocal10=watchMap;
     lastFarCastCount=0;lastFarCastAt=-Infinity;lastFarWatchdogAt=-Infinity;lastFarForcedKey='';
     lastFarWatchdogReason='';lastFarRecoveryKey='';lastFarRecoveryAt=0;lastFarRecoveryBlocked=false;
     farEntryRecoveries=0;farExitSentKey='';farExitSentAt=-Infinity;
-    lastStagePopulatedAt=0;stageLevelUpAt=0;stageExitCheckAt=0;
+    lastStagePopulatedAt=0;stageLevelUpAt=0;stageExitCheckAt=0;stageExitMap='';
     if(reason)log('FAR-WATCHDOG-RESET',String(reason));
   }
 
@@ -671,20 +671,22 @@ __esmLocal10=watchMap;
       // retry slot. Still in the instance here means the exit was swallowed;
       // drop its cooldown so the next genuine freeze can retry immediately.
       if(stageExitCheckAt>0){
-        if(stage?.isInMission===true){
+        if(stage?.isInMission===true&&String(scope.current??'')===stageExitMap){
           // Match the unverified path: the cooldown AND the key dedupe must
           // both go, otherwise the next genuine freeze is still held back by
           // farExitSentKey for farFrozenExitMs().
           lastFarStageExitAt=-Infinity;
           farExitSentKey='';farExitSentAt=-Infinity;
         }
-        stageExitCheckAt=0;
+        stageExitCheckAt=0;stageExitMap='';
       }
       return false;
     }
     if(!(lastStagePopulatedAt>0))lastStagePopulatedAt=now;
-    // The exit landed: stop waiting for a verification that can no longer fail.
-    if(stageExitCheckAt>0&&stage?.isInMission!==true)stageExitCheckAt=0;
+    // The exit landed only when the actor actually left the instance map.
+    // isInMission alone flips with every wave and can read false while the
+    // actor is still parked in the same broken scene (curSceneId 2011).
+    if(stageExitCheckAt>0&&stage?.isInMission!==true&&String(scope.current??'')!==stageExitMap){stageExitCheckAt=0;stageExitMap='';}
     if(W.KVPV_TQ_AUTO_CONTROL?.status?.()?.requested!==true)return false;
     if(!valid()||W._Ba?._rJ?._O$?.ins?.isDead===true||now<Number(W.__KVPV_USER_UI_UNTIL||0))return false;
     if(W.document?.hidden===true||W.KVPV_ENTRY_POLICY?.manual===true||W.KVPV_EVENT_PRIORITY?.hold?.()===true)return false;
@@ -710,7 +712,7 @@ __esmLocal10=watchMap;
     if(stageExitCheckAt>0){
       if(now-stageExitCheckAt<FAR_STAGE_EXIT_VERIFY_MS)return false;
       stageExitCheckAt=0;
-      if(stage?.isInMission!==true){farStageUnverifiedExits=0;return false;}
+      if(stage?.isInMission!==true&&String(scope.current??'')!==stageExitMap){farStageUnverifiedExits=0;stageExitMap='';return false;}
       lastFarStageExitAt=-Infinity;lastFarExitReason='exit_unverified';
       farStageExitLvExits=Math.max(0,farStageExitLvExits-1);
       farStageUnverifiedExits++;
@@ -724,7 +726,10 @@ __esmLocal10=watchMap;
       // Empty-scene clock, not the cast clock: a stale caster with no target
       // keeps bumping castAttempts and would reset a no-cast window forever.
       if(now-lastStagePopulatedAt<farFrozenExitMs())return false;
-      if(now-lastFarStageExitAt<FAR_STAGE_EXIT_COOLDOWN_MS)return false;
+      // Cooldown protects a new stage after a real exit. If we are still in
+      // the very map we asked to leave, the exit was ineffective: retrying is
+      // bounded by the per-level cap, not by a 3-minute cooldown.
+      if(String(scope.current??'')!==stageExitMap&&now-lastFarStageExitAt<FAR_STAGE_EXIT_COOLDOWN_MS)return false;
     }
     const key=[String(scope.current??''),String(model?.curLv??''),String(ware)].join('/');
     if(key===farExitSentKey&&now-farExitSentAt<farFrozenExitMs())return false;
@@ -736,7 +741,7 @@ __esmLocal10=watchMap;
     if(result?.ok!==true)return false;
     farStageExitLvExits++;farExitCount++;stageLevelUpAt=0;log('FAR-STAGE-EXIT',key+':'+lastFarExitReason+(levelUpFrozen?':level_up':''));
     resetFarWatchdog('far_stage_exit');
-    stageExitCheckAt=now;
+    stageExitCheckAt=now;stageExitMap=String(scope.current??'');
     return true;
   }
 
