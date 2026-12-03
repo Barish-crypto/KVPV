@@ -129,6 +129,7 @@ Build cuối: **`cc950e9afd46`**. Không chạy test theo chỉ thị hiện hà
 | 35 | `cf4e703` | `61-peak-chest.mjs`, `70-four-worship.mjs` | `pending` không có timeout: ACK 5038 bị mất → rương tầng 9 khoá cả ngày; `70` còn **persist `pending` qua `_handoff`** nên sống qua cả reload. Thêm timeout 20s/30s, clear row, reason `ack_timeout_will_retry` / `count_ack_timeout_no_retry`. An toàn double-spend vì `claimed` chỉ set trong `ack()`, `sent` đã giữ key | `51e5d27ecad7` |
 | 36 | `e96a204` | `64-eight-chest.mjs`, `69-marry-rewards.mjs` | Cùng lỗi #35: `64` y hệt `61`; `69` thì một ACK mất làm **chặn toàn bộ** các row thưởng còn lại vì check `pending` return trước vòng lặp row. `sent.add` đã chạy lúc gửi nên clear row không gửi lại | `e235d04fa09d` |
 | 37 | `0f8f6db` | `01-red-dot-module.mjs` | `new Date(Number(W._Sa?.svrTime ?? Date.now())).getDay()` không có kiểm tra hợp lệ: `svrTime=0` (không nullish nên `??` không cứu) → `new Date(0)` = **Thứ Năm**, chọn sai row thưởng tuần 956. Áp cùng cửa sổ kiểm tra như `serverMs()`: `>1e12` và lệch ≤12h | `671e8ba12e71` |
+| 38 | `8702491` | `01-red-dot-module.mjs` | Xóa nhánh `if(T.pending){T.reason='waiting_other_compose_ack';return;}` trong `runCompose` — **không thể chạm tới** vì khối `if(T.pending)` đầu hàm return ở mọi nhánh, và `T.pending` chỉ được gán ở cuối hàm. Chỉ còn 1 comment giữ dấu vết | `fa5b0b7b97a3` |
 
 Nguyên tắc đã giữ ở cả 4 đợt: không memoize `status()` xuyên tick (rủi ro stale ở biên inside/outside), không đổi ownership/cooldown/gate/RPC, giữ nguyên thứ tự short-circuit của mọi guard.
 
@@ -225,3 +226,19 @@ Cùng họ với §7.5 nhưng đối tượng là **row `pending` chờ ACK**, k
 **Dead code phát hiện, không sửa**: `01-red-dot-module:5031` `if(T.pending){T.reason='waiting_other_compose_ack';return;}` **không thể chạm tới** — khối `if(T.pending)` đầu `runCompose()` đã return ở mọi nhánh (ack / timeout 18s / waiting). Để nguyên vì vô hại, xóa chỉ là cosmetic.
 
 **Verify**: `npm run scenarios:check` → `failures: []` sau toàn bộ #24–#36.
+
+### 7.8 Các hợp đồng liên module đã kiểm (đừng kiểm lại)
+
+| Hợp đồng | Cách kiểm | Kết quả |
+|---|---|---|
+| `62`/`63` đọc `_handoff().work` của `01-quest-priority` | so field với producer | `{actor,work:S.work}` — có thật, và là **tham chiếu sống** nên `work.dailyEnabled=true` có tác dụng. Không phải bug |
+| `63` đọc `_handoff().claimed` của `61-peak-chest` | so kiểu | `claimed:[...S.claimed]` → array, `.includes()` an toàn |
+| Khôi phục `Set` từ `_handoff` | grep `sent:same?c.sent` / `claimed:same?c.claimed` (thiếu `new Set`) | **0 hit** — mọi module đều `new Set(carry.x)`; không có nguy cơ `.has()` trên array |
+| `65-marry-arena` | đọc nhánh pending | `PENDING_ACK_TIMEOUT_MS` kiểm **trước** mọi `renew` → lease luôn được nhả. Đúng |
+| `24-summon-boss` | đọc nhánh pending | 30s + `release()`. Đúng |
+| `38-reborn-executors` | đọc nhánh pending | `Date.now()-p.at>120000`. Đúng |
+| `72-desktop-control` áp profile | đọc vòng lặp `schemaFiles` | Đã hardened: module không publish global thì `continue` + `pendingModules`, không còn `return` làm chết các module sau (bug cũ đã fix, có comment) |
+| `frozenStageExit` (09-modes) | đọc toàn hàm | Logic verify-trước-cap, `stageExitMap`, `farExitSentKey` khớp nhau. Tem verify được xóa trong cửa sổ latch 8s của `KVPV_TQ_SCOPE.inside` → không có ca "thoát thành công bị tính unverified" |
+| Day-key fallback | so `+2h` vs `+7h` | `63`/`20` fallback `+2h` (UTC+2) lệch với `70` (`+7h`). **Chỉ là fallback** khi `__getKVPVn()?.key?.()` vắng mặt, thực tế `KVPV_DAILY_CLOCK` luôn có → không sửa |
+
+Ba lớp đã đóng hoàn toàn: **one-shot exit/entry** (§7.5), **pending ACK không timeout** (§7.7), và **`catch` rỗng bọc hành động** (§7.6). Từ đây muốn tìm thêm lỗi cùng họ phải đổi sang lớp khác (ví dụ: contract dữ liệu native, hay logic chọn target trong combat).

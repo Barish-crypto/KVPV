@@ -57,3 +57,5 @@ User order 2026-12-03: mọi thay đổi code/build phải ghi vào **cả** dai
 - `npm run scenarios:check` là bước verify rẻ nhất sau khi đổi reason/state — chạy lại sau mỗi đợt (`failures: []`).
 - `01-red-dot-module:5031` `waiting_other_compose_ack` là **dead code** (khối `if(T.pending)` đầu `runCompose` đã return mọi nhánh) — đừng điều tra lại.
 - `_Sa.svrTime` là epoch **ms** nhưng có thể là `0`/rác; `?? Date.now()` **không** cứu được `0`. Luôn dùng cửa sổ kiểm tra của `serverMs()` (`03-daily-core:2081`: `>1e12` + lệch ≤12h) trước khi suy ra ngày/thứ. Ca thật: red dot 956 (#37, build `671e8ba12e71`).
+- Hợp đồng liên module đã kiểm SẠCH (đừng kiểm lại): `_handoff().work` (quest-priority, tham chiếu sống), `claimed` array từ `61`, mọi khôi phục Set đều `new Set(carry.x)`, `72-desktop-control` đã hardened bằng `continue`+`pendingModules`, `09-modes.frozenStageExit` verify-trước-cap khớp với latch 8s của `KVPV_TQ_SCOPE`.
+- Ba họ lỗi đã đóng hoàn toàn: one-shot exit/entry, pending ACK không timeout, `catch` rỗng bọc hành động. Muốn tìm tiếp phải đổi lớp (contract native, logic chọn target combat).
