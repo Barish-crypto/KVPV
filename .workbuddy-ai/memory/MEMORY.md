@@ -7,9 +7,9 @@ Daily log `.workbuddy-ai/memory/YYYY-MM-DD.md` (append-only). Chi tiết: `CODEB
 ## Build/runtime
 - Source `esm/modules/*.mjs`; `npm run build`→FULL/ESM/MANIFEST+Edge core; `node build-android.cjs`→Android; ext loads FULL.
 - Host rebuild: declare before use, `receive()` try/catch, `__safeInit`, lỗi→`KVPV_INIT_ERRORS`; không `delete window.KVPV_*`; `stop()` clear timer. Force `04-engine`→`05-event-manager`.
-- Không paste 3.7MB. Hot-reload bundle **per tab, không bảo đảm**; tab chưa nạp thì cần F5. `maintenance.lock` giữ build. `edge-addon/core.js` sinh từ `live/core.cjs` → sửa core phải sửa `live/core.cjs` rồi build. Module có timer/global API phải `old?.stop?.('reload')` trong `initialize()`.
+- Không paste 3.7MB. Hot-reload **per tab**; `maintenance.lock` giữ build. `edge-addon/core.js` sinh từ `live/core.cjs` → sửa core phải sửa `live/core.cjs` rồi build. Module có timer/global API phải `old?.stop?.('reload')` trong `initialize()`.
 - Edge attach lấy URL từ `chrome.debugger.getTargets()` (`tab.url` rỗng với `activeTab`); `desiredTabs` trong `storage.local`; `GameBridge.attach()` probe `Runtime.evaluate` rồi `Runtime.enable`.
-- **Inject lại = THÊM bản sao** (đo 31/28 bản/tab) → RAM+GC+timer cũ = lag map thường; `hook` depth 0 không chứng minh 1 bản. F5 để dọn; đúng = `Page.reload` khi build đổi. Kiểm code thật: `scriptParsed` đếm bản + `getScriptSource` tìm marker — **build id vô nghĩa**.
+- **Inject lại = THÊM bản sao** (đo 31/28 bản/tab) → RAM+GC+timer cũ = lag map thường; `hook` depth 0 không chứng minh 1 bản. F5 để dọn; đúng = `Page.reload` khi build đổi. Kiểm: `scriptParsed` đếm bản + `getScriptSource` tìm marker — **build id vô nghĩa**.
 
 ## Strict minimal code
 - Extend source có sẵn trước khi tạo mới; không wrapper/manager/factory/utility trùng, không module riêng cho 1 hàm, không rewrite chỉ đổi style. Xóa phải chứng minh qua import/manifest/bundle. Giữ public API/thứ tự/gate. **Không test** — verify bằng build + đọc source. Chỉ 2 báo cáo: `CODEBASE_AUDIT.md`, `OPTIMIZATION_REPORT.md`.
@@ -18,14 +18,14 @@ Daily log `.workbuddy-ai/memory/YYYY-MM-DD.md` (append-only). Chi tiết: `CODEB
 - Không KNB/fee/GM/forced holy proc; `allowKNB=false`. Giữ `MAP_SKILL_SWEEP(_COMMIT)`,`GAP_SKILL_RETREAT`,`PLAYER_ASK_AT`,`ENTRY_POLICY.manual`,`EVENT_PRIORITY`. Host 98 ON; saved `false` wins.
 - **`EVENT_SCHEDULE.priority`** (#44): số **nhỏ** = quan trọng hơn. `activeAuto()`/`reservation()`/`62.manualReservation()`: **đang mở** thắng chưa mở → cùng mở thì `priority`→`end`→`key`; chưa mở theo `start`. **Không** đụng `deferInBossScope()`/`23.priority_over_event`.
 - `01.safeContext()` là cổng safe-context **duy nhất** (owned→svipContext→user UI→beforeTask); 6 handler cần toggle gọi `!S.enabled||!safeContext()`. Guard mới phải dùng nó.
-- `KVPV_SCENE_ENTRY_GUARD` **không** bọc `rqEtScene`, `status()` stub `installed:false`. `exit(reason)` = API thoát phó bản duy nhất: cần `isInMission`, native `checkEnterScene(0,false)===true` rồi `rqEtScene(0,1)`. `ok:true` = **đã gửi**, không phải đã thoát.
+- `KVPV_SCENE_ENTRY_GUARD` **không** bọc `rqEtScene`, `status()` stub `installed:false`. `exit(reason)` = API thoát phó bản duy nhất: cần `isInMission`, native `checkEnterScene(0,false)===true` rồi `rqEtScene(0,1)`. `ok:true` = **đã gửi**, chưa thoát.
 - Verify: `npm run build` + `npm run scenarios:check` (`failures:[]`); scenarios config→module sinh ra→`KVPV_MODULE_SCENARIOS`.
 - Combat lanes `player|companion|movement`; win movement trước mover/speed; `forceClaim()` chỉ cấp cứu.
 
 ## Combat/movement
 - Package `applyToScope()` từ `50-companion-combat`; `ASK_GAP=50`, TH 12 basics AND 5000ms. `applySkillPackage` **chỉ** gọi `cc.configure` khi drift thuộc companion (9 key): configure reset `rate.windowStart`+`laneCounts` → mất van nhịp.
-- **Sweep damage-first** (#54/#58/#59/#62): `comboBasicOrder`/`sweepIds` đi **từ head** (`ASK_TRIES=5`). TH: SCAN **khám phá** khi chưa row nào `hits>0` (reset mỗi wave); có hit thì xếp hạng **`damage/attempts`** và dồn lửa. `allowed()` chỉ chặn **active** khi `tianQuanThMode()`, **không** chặn basic.
-- **TH hồi chiêu** (#60/#63): hàng skill **chủ động** = `[id,lastCastAt,durMs]`, `row[2]`=độ dài (7/10/13/15/17/24/30/20 s = `skill[6]`), `row[1]` đứng yên ⇒ `row[1]<now` luôn đúng. `thCooldownLeft()`+`ST.thCastAt`; đang hồi thì nhường basic. Client **không** tính damage (hp nguyên từ socket) ⇒ cap hit là server-side.
+- **Sweep damage-first** (#54..62): `comboBasicOrder`/`sweepIds` đi **từ head** (`ASK_TRIES=5`). TH: SCAN **khám phá** khi chưa row nào `hits>0` (reset mỗi wave); có hit thì xếp hạng **`damage/attempts`** và dồn lửa. `allowed()` chỉ chặn **active** khi `tianQuanThMode()`, **không** chặn basic.
+- **TH hồi chiêu** (#60/#63): hàng skill **chủ động** = `[id,lastCastAt,durMs]`, `row[2]`=độ dài (7/10/13/15/17/24/30/20 s = `skill[6]`), `row[1]` đứng yên ⇒ `row[1]<now` luôn đúng. `thCooldownLeft()`+`ST.thCastAt`; đang hồi thì nhường basic. Client **không** tính damage (hp socket) ⇒ cap hit là server-side. Flag 64 `huixin`+256 `shens` = **thành phần cùng 1 hit**; mask cũ vứt ⇒ hụt 28%.
 - **TH xếp theo `damage/lần thử`** (#62), không `/hits`: `1006` 2/17=1,09e9 vs `1005` 8/22=2,43e9 ⇒ khoá `1006` **sai**. `preferredTh` chỉ thắng slot đầu ⇒ sắp **cả** pool (4 slot 2,60→5,06e9).
 - Companion (#56): `selected!==preview.id` **không** phải lý do vứt lượt — `targetKind` **per-skill**: đọc lại `getCfgById(10000*id+1)[15]` rồi `setTarget`. `rateAllow` **không** jitter (van thật `rate.backoffMs`). Đo: `castAccepted`/`castRejected`/`selectionRetargets`.
 - `84-basic310` + `23.basicBossTick`: `|d-310|>5` **không** return trước khối cast khi `d>315`; chỉ nhường slot khi `d<=315` hoặc `standStill()`. `isValidRange()` native là trọng tài.
