@@ -709,3 +709,42 @@ Nên `row[1] < now` luôn đúng ⇒ mọi cổng dựa trên nó (kể cả `bu
 **Còn mở**: `burstCast()` vẫn lọc `readyIds` bằng `row[1] < now` — cùng lỗi mô hình, nhưng đường này không chạy trong TQ (đo được `lastReason` toàn `casting_native_skill`) nên chưa sửa để giữ diff đo được.
 
 **Bài học**: `row[1]` **không** có cùng nghĩa ở mọi loại skill. Skill thường là hạn hồi chiêu; skill chủ động là **mốc cast gần nhất** + `row[2]` là độ dài. Và khi mình đi vòng qua đường dispatch native thì chính mình phải giữ trạng thái mà đường đó lẽ ra ghi.
+
+### #61 — Lag ở map mặc định: hàng chục bản bundle chồng nhau, và `vnClock` dựng `Intl` mỗi lần gọi (build `bc2d1961aa42`)
+
+**Triệu chứng**: actor chính lag rõ ở map mặc định, trong khi trong Thiên Quan thì không.
+
+**Đo 1 — main thread không bị khoá**: sampler `setInterval(50)` trong 12 s cho `p50 50 ms, p95 64 ms, max 88 ms`, không mẫu nào > 100 ms. Cast 8,3 lần/giây. Vậy không phải JS chặn main thread; phải tìm chi phí CPU.
+
+**Đo 2 — CPU profile (CDP `Profiler`, 10 s/tab)**. Code của **chúng ta** chiếm nhiều hơn renderer của game (~6–8%):
+
+| hàm | nguồn | % CPU |
+|---|---|---|
+| `vnClock` | `03` (dòng 18164) | **7,2 / 6,9** |
+| `tower`, `status4` ×2 | `00-far-scope` | ~3,4 |
+| `tuLaStatus` | `03` | 1,9 / 1,8 |
+| `eventOccurrences`, `eventScheduleStatus`, `occurrences` | `03`/`01` | ~2,4 |
+| `bagFragment`, `floor` | | ~1,5 |
+
+`vnClock` dựng **một `Intl.DateTimeFormat` mới mỗi lần gọi** (`formatToParts` + `Object.fromEntries` + `map`). Đó là phần đắt nhất và đồng hồ chỉ nhảy mỗi giây. Cả `03-daily-core.mjs:2093` và `04-engine.mjs:9006` đều như vậy.
+
+**Sửa** (chỉ 2 file, không đổi hành vi): hoist formatter ra const module, memo kết quả theo **giây** (`03` khoá theo `serverMs()`, `04` theo `Date.now()` — đúng như bản gốc đọc), trả **bản copy** để caller lỡ sửa object không làm hỏng cache.
+
+**Đo 3 — vì sao map mặc định nặng hơn**: `00-far-scope.status()` chạy 5–6 probe con (`tower` → `KVPV_LINHLUNG922.status`, `rune`, `truTien`, `KVPV_TQ_SCOPE.status`, `expedition`, `genericBoss`). Trong Thiên Quan nó **return sớm**; ở map mặc định nó đi hết chuỗi rồi mới trả `OUTSIDE`. Cộng thêm các module "ngoài phó bản" (`03`/`01` events, quest planner) chỉ chạy ở map thường. Đúng khớp với quan sát của user.
+
+**Đo 4 — nguyên nhân lớn nhất: bundle bị inject chồng**. `Debugger.scriptParsed` trên hai tab:
+
+```
+tab E0ED6AD432F9 | withURL=31 | sizes=42156,42159,...,42181
+tab 05C4E0A50D6E | withURL=28 | sizes=42156,42159,...,42181
+```
+
+Tức **31 và 28 bản** `KVPV_LIVE_FULL.js` trong cùng một tab, mỗi bản ~42.177 dòng, kích thước tăng dần ⇒ **mỗi lần inject lại là thêm một bản, không bao giờ dọn bản cũ**. Hậu quả: RAM + áp lực GC (profile có `(garbage collector)` 1,8%) và các timer của bản cũ vẫn chạy (`tuLaStatus`, `eventOccurrences`, `bagScanner`… — toàn hàm **status/timer**, không phải combat).
+
+Đối chiếu: script đang chạy dài **3.809.006** byte và **không** có `VN_CLOCK_FMT`, trong khi `KVPV_V1_FULL.js` trên đĩa là **3.810.207** byte và có `VN_CLOCK_FMT` 4 lần. Nên bản đang chạy **không phải** bản vừa build, dù `controllerBuild.id` báo `bc2d1961aa42`.
+
+**Điểm mấu chốt**: `controllerBuild.id` là metadata do payload mang theo, **không** chứng minh code đang chạy. Muốn biết thật thì phải đọc source của script đang sống: `Debugger.scriptParsed` → `Debugger.getScriptSource` → tìm marker (ví dụ `thCooldownSkips`, `VN_CLOCK_FMT`).
+
+**Chưa sửa (cần quyết định)**: addon (`live/core.cjs` → `edge-addon/core.js`) chỉ inject thêm khi tem đổi, không có bước dọn. Vì không thể "un-inject" một script, cách đúng là **reload document khi build đổi** (đã có sẵn `Page.reload` trong `reloadForActor`) thay vì chồng thêm bản. Trước mắt: **F5 hai tab game** để dọn sạch, sau đó mới đo lại được bản sửa đồng hồ.
+
+**Bài học**: `controllerBuild.id` chỉ là metadata — đã ghi trong MEMORY nhưng lần này nó che mất việc code mới **không hề chạy**. Kiểm bằng `getScriptSource` + marker, và đếm `scriptParsed` để phát hiện bản sao tồn đọng.
