@@ -2378,7 +2378,18 @@ __esmLocal194=basicPendingBlocks;
 
   
   const basicQuotaSatisfied=__captureESMFunction((__esmLocal196=(id=>mixed.suspended||mixed.hitQuota===null||catalogActiveId(id)||mixed.confirmedSinceTH>=mixed.hitQuota)),"basicQuotaSatisfied");
-  function allowed(id,occ,d){const transformSkill=isTransformSkill(id);if(tqLiveSelection(id)&&tqTowerSkillScope())return true;if(!transformSkill&&tianQuanThMode()&&(!isTuyetHocSkill(Number(id))||ST.mode==='STRICT'&&thCalibration.autoLocked&&Number(id)!==thCalibration.skillId))return false;if(!transformSkill&&tqFive?.active()&&(catalogBasicId(id)?!tqFive.ids().includes(Number(id)):!tqFive.allowsTuyetHoc()||!tqSelectableNative(id)))return false;if(catalogBasicId(id))return selectedBasic(id)&&(tqFive?.active()||mixed.enabled&&!mixed.suspended)&&[role().s?._rtt,role().s?._wet].some(__captureESMFunction((__esmLocal198=(rows=>Array.isArray(rows)&&rows.some(__captureESMFunction((__esmLocal199=(row=>Number(row?.[0])===Number(id))),"")))),""))&&
+  function allowed(id,occ,d){const transformSkill=isTransformSkill(id);if(tqLiveSelection(id)&&tqTowerSkillScope())return true;
+    // Tian Quan TH-only used to refuse every basic too. That starved the whole
+    // cast cycle: mapSkillSweep kept asking for basics the hook then dropped
+    // (measured blockedBy policy_or_range 56 in 50 s on the main actor), and
+    // because pace.weave only advances after eight landed basics, the active
+    // cast it was waiting for never came either. Casts fell to ~1.1/s on the
+    // account inside the instance while the one outside ran at 3.5/s.
+    // Basics are 0 ms filler and cannot pollute the active measurements: the
+    // damage marker carries the skill id and onHit only matches casts with the
+    // same id, so a basic hit can never be credited to a Tuyet Hoc cast. Keep
+    // the active-side restriction (TH only, and the locked skill in STRICT).
+    if(!transformSkill&&tianQuanThMode()&&!catalogBasicId(Number(id))&&(!isTuyetHocSkill(Number(id))||ST.mode==='STRICT'&&thCalibration.autoLocked&&Number(id)!==thCalibration.skillId))return false;if(!transformSkill&&tqFive?.active()&&(catalogBasicId(id)?!tqFive.ids().includes(Number(id)):!tqFive.allowsTuyetHoc()||!tqSelectableNative(id)))return false;if(catalogBasicId(id))return selectedBasic(id)&&(tqFive?.active()||mixed.enabled&&!mixed.suspended)&&[role().s?._rtt,role().s?._wet].some(__captureESMFunction((__esmLocal198=(rows=>Array.isArray(rows)&&rows.some(__captureESMFunction((__esmLocal199=(row=>Number(row?.[0])===Number(id))),"")))),""))&&
 
     !ST.casts.some(__captureESMFunction((__esmLocal200=(c=>!c.used&&c.basicCast&&basicPendingBlocks(c)&&c.id===Number(id)&&c.targetId===identity(role().c?.target)&&c.scene===scene()&&Date.now()-c.time<=CFG.castTtlMs)),""));
 
