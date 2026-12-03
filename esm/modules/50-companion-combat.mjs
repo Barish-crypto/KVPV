@@ -108,7 +108,7 @@ export function initialize(){
   // exceeding this budget is what produced the disconnect. The per-second window
   // is shared, but minGapMs is per companion: one pet cast must not delay fuwa/ride.
   const rate={windowStart:0,windowCount:0,lastAt:0,maxPerSec:120,minGapMs:10,backoffMs:0,
-    petMaxPerSec:120,petMinGapMs:10,fuwaMaxPerSec:120,fuwaMinGapMs:10,
+    petMaxPerSec:120,petMinGapMs:200,fuwaMaxPerSec:120,fuwaMinGapMs:10,
     rideMaxPerSec:120,rideMinGapMs:200,thanThuMaxPerSec:120,thanThuMinGapMs:10,lanes:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0,other:0},laneCounts:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0,other:0}};
   // Instead of forcing every companion row ready forever, gate each skill by
   // a fraction of its catalog cooldown. Native animation/target/server gates remain.
@@ -149,7 +149,7 @@ export function initialize(){
     version:'2026-11-26.31',
     companions:Object.freeze({pet:true,fuwa:true,ride:true,than_thu:true,mansion:true}),
     tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:16}),
-    rate:Object.freeze({maxPerSec:120,minGapMs:10,petMaxPerSec:120,petMinGapMs:10,fuwaMaxPerSec:120,fuwaMinGapMs:10,rideMaxPerSec:120,rideMinGapMs:200,thanThuMaxPerSec:120,thanThuMinGapMs:10}),
+    rate:Object.freeze({maxPerSec:120,minGapMs:10,petMaxPerSec:120,petMinGapMs:200,fuwaMaxPerSec:120,fuwaMinGapMs:10,rideMaxPerSec:120,rideMinGapMs:200,thanThuMaxPerSec:120,thanThuMinGapMs:10}),
     approach:Object.freeze({enabled:true,distance:240,castDistance:90,stopDistance:30,minGapMs:700,maxWaitMs:3000,nonBlockingFarRing:true}),
     focus:Object.freeze({petBasic:8012,petBasicCooldownMs:0,phucOaBasicCooldownMs:0,phucOaSkill5614:false}),
     cooldown:Object.freeze({enabled:true,scale:0.05,thanThuScale:0.05}),
@@ -174,7 +174,7 @@ export function initialize(){
   // watch for server disconnect.
   const CLONE_SAFE=Object.freeze({
     tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:16}),
-    rate:Object.freeze({maxPerSec:120,minGapMs:10,petMaxPerSec:120,petMinGapMs:10,fuwaMaxPerSec:120,fuwaMinGapMs:10,rideMaxPerSec:120,rideMinGapMs:200,thanThuMaxPerSec:120,thanThuMinGapMs:10})
+    rate:Object.freeze({maxPerSec:120,minGapMs:10,petMaxPerSec:120,petMinGapMs:200,fuwaMaxPerSec:120,fuwaMinGapMs:10,rideMaxPerSec:120,rideMinGapMs:200,thanThuMaxPerSec:120,thanThuMinGapMs:10})
   });
   // On far-ring maps the companion may never close to the 90-unit band while
   // the player walks the 310 ring. Cast from the first scan there instead of
@@ -184,7 +184,7 @@ export function initialize(){
   // The named far-ring preset is kept so rollback can restore it separately.
   const FAR_FAST=Object.freeze({
     tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:16}),
-    rate:Object.freeze({maxPerSec:120,minGapMs:10,petMaxPerSec:120,petMinGapMs:10,fuwaMaxPerSec:120,fuwaMinGapMs:10,rideMaxPerSec:120,rideMinGapMs:200,thanThuMaxPerSec:120,thanThuMinGapMs:10})
+    rate:Object.freeze({maxPerSec:120,minGapMs:10,petMaxPerSec:120,petMinGapMs:200,fuwaMaxPerSec:120,fuwaMinGapMs:10,rideMaxPerSec:120,rideMinGapMs:200,thanThuMaxPerSec:120,thanThuMinGapMs:10})
   });
   const packageRuntime={cloneSafe:true,actorRole:'main',maThan:true,transform:true};
   // Trừ Tiên is a basic-only PvP map: forcing Tuyệt Học there makes the server
@@ -503,7 +503,9 @@ export function initialize(){
     // there is no lockstep to break. The old (S.attempts*7)%9 term was derived
     // from a global counter, i.e. not jitter but a 0..8ms tax on every gated
     // cast. backoffMs is the real, rejection-driven throttle.
-    const gap=(burst&&key!=='ride'?0:baseGap)+rate.backoffMs;
+    // Pet now has the same animation bypass as ride, so its per-lane gap must
+    // apply to every burst slot too; otherwise 4 casts fire inside one poll.
+    const gap=(burst&&key!=='ride'&&key!=='pet'?0:baseGap)+rate.backoffMs;
     if(now-(Number(rate.lanes[lane])||0)<gap)return false;
     rate.lanes[lane]=now;rate.lastAt=now;rate.windowCount++;rate.laneCounts[lane]=(Number(rate.laneCounts[lane])||0)+1;
     return true;
@@ -693,10 +695,12 @@ __esmLocal17=dispatchRoad;
 
     if(typeof combat?.combat!=='function'||typeof combat?.setTarget!=='function'||typeof selector?.selectSkill!=='function'){S.reason='waiting_native_components';return;}
 
-    // Thần Thú and Ngự Thú may start their next native-ready skill at this
-    // floor even while the previous pose is still playing; other companions
-    // keep the animation gate. Server cooldown/target/range stay authoritative.
-    if((key!=='than_thu'&&key!=='ride'&&combat._jh?.isPlaying===true)||(!S.continuous&&(typeof combat.isCooldown!=='function'||combat.isCooldown()!==false))){S.reason='native_companion_cooldown';return;}
+    // Pet, Thần Thú and Ngự Thú may start their next native-ready skill at this
+    // floor even while the previous pose is still playing; Phúc Oa/mansion keep
+    // the animation gate. Pet used to sit at ~1 cast/s behind its 8012 pose;
+    // petMinGapMs=200 (the native row duration) is the replacement throttle.
+    // Selector/cooldown/target/range and the shared send budget stay authoritative.
+    if((key!=='pet'&&key!=='than_thu'&&key!=='ride'&&combat._jh?.isPlaying===true)||(!S.continuous&&(typeof combat.isCooldown!=='function'||combat.isCooldown()!==false))){S.reason='native_companion_cooldown';return;}
 
     if(W.KVPV?.core?.scene?.combat?.claim?.('50-companion-combat',10,'companion')!==true){S.reason='combat_dispatch_wait';return;}
 

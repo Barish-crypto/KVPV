@@ -1287,3 +1287,18 @@ burstActiveOrder:defaultThOrder.slice(), burstThGapMs:1000
 Tài liệu `COMBO_SKILL_PVE.md` được đổi từ "đã bỏ — chỉ còn bật tay" sang "BẬT MẶC ĐỊNH — mọi map"; lệnh mẫu thành chỉnh/tắt, `thGapMs` mặc định `1000`, khuyến cáo nâng `1500/2500` nếu client giật. Không đổi target/range/cooldown/animation/variety/selector/RPC; không ép hit server.
 
 **Verify**: `node --check` OK; `npm run build` → V1 `d479741b1d4a` (127 module), ESM `b599475f3244`; `npm run scenarios:check` `failures:[]`; marker `burstEnabled: true, burstManual: true` và `burstThGapMs: 1e3` trong `KVPV_V1_FULL.js`. Không chạy test suite. Live: `KVPV_COMBO_POLICY.status().burst30s` phải có `enabled:true, manual:true, thGapMs:1000, windowMs:30000` ngay sau reload, và `active:true` trong trận.
+
+## #77 — Pet cadence: bỏ animation wait, van 200ms (build `44b0bd62476a`)
+
+**Vấn đề**: pet cast ~1/s dù `petMaxPerSec=120`, `petMinGapMs=10`, `rate.backoffMs=0`. Telemetry live `reason=native_companion_cooldown` chủ yếu; `perCompanion.pet` 304→311 trong 8s. Điểm chặn là `50.follow()`: `combat._jh?.isPlaying===true` giữ pet suốt pose 8012, trong khi ride/than_thu đã nằm trong danh sách bypass từ trước.
+
+**Sửa**:
+- `if((key!=='pet'&&key!=='than_thu'&&key!=='ride'&&combat._jh?.isPlaying===true)||...)` — pet join animation bypass; Phúc Oa/mansion giữ gate.
+- `petMinGapMs:200` trong `rate`, `SKILL_PACKAGE.rate`, `CLONE_SAFE.rate`, `FAR_FAST.rate` — bằng `COMPANION_CD_MS[8012]=200`, nên không có preset nào kéo van về 10ms.
+- `rateAllow()`: `(burst&&key!=='ride'&&key!=='pet'?0:baseGap)` — nếu không, 3 slot burst tiếp theo của pet dùng gap 0 và bắn 4 cast trong cùng 1 poll.
+
+**Giữ nguyên**: native `selectSkill()`/`_f7t`, `petBasicFocus=8012/0ms`, `cooldownWaitMs` (scale 0.05), `targetKind` per-skill, `isValidTarget`/`isValidRange`+`farSupport`, combat claim, budget chung 120/s, và mọi packet path. Không sửa client, không forge damage.
+
+**Verify**: `node --check` OK; `npm run build` → V1 `44b0bd62476a` (127 ESM modules), ESM `213019ad6e92`, extension core rebuilt; `npm run scenarios:check` `failures:[]`; `petMinGapMs: 200` xuất hiện 4 lần trong bundle. Live: `KVPV_COMPANION_COMBAT.status().castRate.petMinGapMs===200`; pet 207→256 trong 10s (~5/s), `castRejected` không tăng, reason chuyển sang `safe_rate_wait`/`companion_cooldown_half`. Tab 946 bị đóng ngoài trong lúc verify nên chỉ có tab 941 đo được.
+
+**Rủi ro/chấp nhận**: interruption pose 8012 giống ride/than_thu; cast/sec tăng không đảm bảo hit/sec tăng vì server vẫn là nguồn `Trts`. Nếu client giật, nâng gap bằng `configure({rate:{petMinGapMs:300}})` — không quay lại animation gate vì đó là lý do pet kẹt 1/s.
