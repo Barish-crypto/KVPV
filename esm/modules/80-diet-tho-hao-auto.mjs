@@ -1,6 +1,6 @@
 /* ===== KVPV SRC =====
  * Diệt Thổ Hào. KVPV_DIET_THO_HAO_AUTO.
- * Cửa giờ Việt Nam: thứ Ba, năm, bảy, từ phút 1200 đến trước 1230, tức 20:00 đến 20:30.
+ * Cửa giờ Việt Nam: thứ Năm, sáu, bảy (days [4,5,6] như `03`/`04`), từ phút 1200 đến trước 1230, tức 20:00 đến 20:30.
  * Vào rqEtScene(2411 hoặc 2412, 1) theo dữ liệu lịch daily đã kiểm. Đã đứng 2411 hoặc 2412 thì không vào lại.
  * Thiếu rpc thì reason native_entry_missing. Không mua lượt.
  */
@@ -40,8 +40,9 @@ export function initialize(){
  
 (__captureESMFunction((__esmLocal0=(()=>{'use strict';
 const W=window, actor=String(W.__KVPV_OWN_ACTOR_ID||''),old=__getKVPV1(),carry=old?._handoff?.();
-old?.stop?.();const S={enabled:carry?.actor===actor?carry.enabled!==false:true,timer:null,key:carry?.actor===actor?carry.key:'',attempts:carry?.actor===actor?carry.attempts:0,nextRetry:0,reason:'waiting',error:''};
+old?.stop?.();const S={enabled:carry?.actor===actor?carry.enabled!==false:true,timer:null,key:carry?.actor===actor?carry.key:'',attempts:carry?.actor===actor?carry.attempts:0,nextRetry:0,reason:'waiting',error:'',infoAt:0,infoRequests:0};
 const MAX_ATTEMPTS=3;
+const INFO_REFRESH_MS=10000;
 const owned=__captureESMFunction((__esmLocal1=(()=>!!actor&&String(W._Ba?._rJ?._O$?.ins?.actorId??'')===actor&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
 const map=__captureESMFunction((__esmLocal2=(()=>Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]))),"map");
 const calendar=__captureESMFunction((__esmLocal3=(()=>__getKVPV0()?.lichData?.())),"calendar");
@@ -65,7 +66,21 @@ function tick(){if(!S.enabled||!owned())return;
     S.reason='event_priority_entry_owner';return;
   }
   const state=Number(W._Ba?._$d?._oet?.ins?.state);
-  if(state!==1){S.reason='waiting_native_open_state';return;}
+  if(state!==1){
+    // `state` is the getter for `_Fft`, and the only writer is setInfo(), which
+    // is the reply to "TuCv" from GetWorldOverlordInfo(). A tab that has never
+    // opened the tyrant panel keeps _Fft=0 forever, so waiting on it without
+    // asking deadlocks: the module reported waiting_native_open_state for the
+    // whole window while attempts stayed 0. Ask at most once per 10s — it is an
+    // info request, not an entry, and the native handler already guards its
+    // follow-up calls behind _OWt.
+    if(Date.now()-S.infoAt>=INFO_REFRESH_MS){
+      S.infoAt=Date.now();S.infoRequests++;
+      try{W._Ba?._$d?._X_t?.ins?.GetWorldOverlordInfo?.();}
+      catch(e){S.error=String(e?.message||e);}
+    }
+    S.reason='waiting_native_open_state';return;
+  }
   if(__getKVPV2()?.manual===true||W._Ba?._rJ?._O$?.ins?.isDead===true||W.document?.hidden===true||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){S.reason='paused';return;}
   if(W._Ba?._$a?.SceneUtil?.isCommonScene!==true){S.reason='waiting_stage_yield';return;}
   const raw=W._Ba?._sst?._ist?.inst?.getCpSceneStateByType?.(64);
@@ -86,7 +101,7 @@ __esmLocal7=stop;
 function start(){S.enabled=true;if(S.timer===null)S.timer=(__getKVPV3()?.timers?.setInterval??W.setInterval)?.(tick,1000);tick();return status();}
 __esmLocal8=start;
 
-function status(){return {enabled:S.enabled,reason:S.reason,attempts:S.attempts,maxAttempts:MAX_ATTEMPTS,nextRetryInMs:Math.max(0,S.nextRetry-Date.now()),pendingEventDay:S.key,inside:[2411,2412].includes(map()),error:S.error};}
+function status(){return {enabled:S.enabled,reason:S.reason,attempts:S.attempts,maxAttempts:MAX_ATTEMPTS,nextRetryInMs:Math.max(0,S.nextRetry-Date.now()),pendingEventDay:S.key,inside:[2411,2412].includes(map()),infoRequests:S.infoRequests,error:S.error};}
 __esmLocal9=status;
 
 W.KVPV_DIET_THO_HAO_AUTO=Object.freeze({start,stop,sync:tick,status,_handoff:__captureESMFunction((__esmLocal10=(()=>({actor,enabled:S.enabled,key:S.key,attempts:S.attempts,nextRetry:S.nextRetry}))),"_handoff")});
