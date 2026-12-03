@@ -309,9 +309,14 @@ __esmLocal15=acquireFragment;
 
     if(!__getKVPV5()?.start){note('waiting_tower_executor');return;}
 
-    S.startedKey=route.key;S.towerOwned=true;note('starting_tower_goal');
+    // Claim the goal only after the tower really started. start() refuses while
+    // the user has Linh Lung switched off, and latching first turned that into a
+    // silent 'tower_goal_already_started_no_replay' dead end.
+    const started=__callKVPV0({targetFloor:route.target,exclusiveDaily:true});
 
-    __callKVPV0({targetFloor:route.target,exclusiveDaily:true});
+    if(started?.enabled!==true){note('tower_disabled_until_requested');return;}
+
+    S.startedKey=route.key;S.towerOwned=true;note('starting_tower_goal');
 
   }catch(e){S.lastError=String(e);note('error');__getKVPV10()?.diagnostics?.record?.(e);}}
 __esmLocal18=tick;

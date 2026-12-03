@@ -257,9 +257,11 @@ __esmLocal18=stopOwnedTower;
 
       W.KVPV?.core?.scene?.status?.()?.owner||__getKVPV10()?.busy?.()||__getKVPV5()?.status?.(false)?.running){S.reason='waiting_idle_for_material_tower';return;}
 
-    S.lastTowerKey=key;S.towerOwned=true;
+    const started=__callKVPV0({targetFloor:source.targetFloor,exclusiveDaily:true,autoClaim:true});
 
-    __callKVPV0({targetFloor:source.targetFloor,exclusiveDaily:true,autoClaim:true});S.reason='tower_for_fabao_materials';
+    if(started?.enabled!==true){S.reason='tower_disabled_until_requested';return;}
+
+    S.lastTowerKey=key;S.towerOwned=true;S.reason='tower_for_fabao_materials';
 
   }
 __esmLocal19=farmTower;
