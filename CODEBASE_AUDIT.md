@@ -1019,3 +1019,33 @@ Ba ràng buộc **cố ý** giữ nguyên:
 - *Giả thuyết "TH thiếu id"*: sai. `_Ba._rJ._O$.ins.skills` có đủ `1001..1008` trên cả 2 tab.
 
 **Còn lại**: `2016` chỉ nổ 2–3 lần trong cửa sổ dù cd 8 s ⇒ đang bị dùng thiếu. Nó **không** nằm trong `_rtt`/`_wet` nên không thể đưa vào vòng xoay bằng đường selector hiện có; muốn khai thác phải gọi thẳng `combat(2016)` — thay đổi hành vi, cần user đồng ý.
+
+#### #67b — Thử đưa `2016` vào vòng xoay: **không được**, và vì sao (build `869e50adabbb`)
+
+User chọn "bật luôn cho 2016". Đã thử hai đường, cả hai đều đo được là bịt.
+
+**Đường 1 — gọi thẳng `r.c.combat(2016)`** (đúng mẫu `dungeonFinishBasic` đang dùng cho basic):
+
+```js
+offRow.at[id]=now;offRow.attempts++;
+r.c.combat(id);
+```
+
+Kết quả live: `attempts:4, casts:4, refused:0, lastReason:"cast_2016"` — gọi **không lỗi** — nhưng `foreignDamage.byId[2016]` = **0 hit**. Cast đi vào hư không. Ngoài ra `attempts` đứng yên ở 4 suốt 90 s dù cooldown 8 s: cổng `nativeReady(r.c)` bị sweep (120 cast/s) chiếm gần hết, nên gần như không có cửa sổ rảnh.
+
+**Đường 2 — handshake selector trước khi cast** (đúng như `dungeonFinishBasic`: `selectSkill()` rồi mới `combat(id)`):
+
+```js
+const selected=Number(r.s?.selectSkill?.());
+if(selected!==Number(id)){offRow.lastReason='native_selector_cannot_offer_'+id;...}
+```
+
+Kết quả live, 3 mẫu liên tiếp: `attempts:0, casts:0, lastReason:"native_selector_cannot_offer_2016"`.
+
+**Kết luận**: `combat()` chỉ dispatch **đúng thứ `selectSkill()` đã chọn**, và `selectSkill()` không bao giờ trả id ngoài `_rtt`/`_wet`. Nên skill ngoài bảng chọn **không thể** lên lịch bằng đường native — không phải vấn đề cooldown hay range.
+
+**Đồng thời sửa lại một kết luận sai của #67**: `2016` **không** bị dùng thiếu. Trong các cửa sổ 25 s đo lại: 2–4 hit, 37e9–373e9. Nó tự nổ theo nhịp riêng của client (phù chú auto), không cần ta can thiệp. Con số "2–3 lần/cửa sổ" trước đó là cửa sổ quá ngắn.
+
+**Đã gỡ** toàn bộ đường off-row (`grep -c offRow` = 0) — giữ lại một nhánh cast chắc chắn không có sát thương thì chỉ tốn một `selectSkill()` mỗi 8 s và có thể nhiễu nhịp chọn skill của sweep. Giữ lại `foreignDamage` của #67, và ghi thẳng kết luận vào `note` của nó để lần sau không ai thử lại.
+
+**Verify**: `node --check` OK; build `869e50adabbb`; `scenarios:check failures:[]`; diff so với #67 chỉ còn **1 dòng** (`note`), bundle sạch.

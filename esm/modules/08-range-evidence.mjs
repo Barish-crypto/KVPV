@@ -4324,7 +4324,7 @@ __esmLocal318=stop;
     return {
       hitDiagnostics:JSON.parse(JSON.stringify(hitDiagnostics)),
       foreignDamage:{hits:ST.foreignHits,damage:ST.foreignDamage,byId:JSON.parse(JSON.stringify(ST.foreignById)),
-        note:'Our own damage from sources the selector cannot offer (learned off-row skills, marker-0 procs, mount line). Counted for reporting only: never calibRow, thMeasured or mixed.'},
+        note:'Our own damage from sources the selector cannot offer (learned off-row skills, marker-0 procs, mount line). Counted for reporting only: never calibRow, thMeasured or mixed. Off-row skills cannot be scheduled: the native combat component only dispatches what selectSkill() chose, and it never offers an id outside _rtt/_wet (measured: native_selector_cannot_offer_2016).'},
       nativeCombat:{
         dispatch:{observed:!!dispatch.actor,calls:dispatch.calls,signals:dispatch.signals,silent:dispatch.silent,recent:dispatch.recent.slice()},
         targetId:identity(combat?.target),trackedTargetId:identity(ST.target),internalTargetId:identity(combat?._wft),
