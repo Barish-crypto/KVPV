@@ -25,7 +25,7 @@ Daily log `.workbuddy-ai/memory/YYYY-MM-DD.md` (append-only). Chi tiết: `CODEB
 ## Combat/movement
 - Package `applyToScope()` từ `50-companion-combat`; `ASK_GAP=50`, TH 12 basics AND 5000ms. `applySkillPackage` **chỉ** gọi `cc.configure` khi drift thuộc companion (9 key): configure reset `rate.windowStart`+`laneCounts` → mất van nhịp.
 - **Sweep damage-first** (#54/#58/#59/#62): `comboBasicOrder`/`sweepIds` đi **từ head** (`ASK_TRIES=5`). TH: SCAN **khám phá** khi chưa row nào `hits>0` (reset mỗi wave); có hit thì xếp hạng **`damage/attempts`** và dồn lửa. `allowed()` chỉ chặn **active** khi `tianQuanThMode()`, **không** chặn basic.
-- **TH hồi chiêu native** (#60): hàng skill **chủ động** = `[id,lastCastAt,durMs]`, `row[2]`=độ dài (1001..1008: 7/10/13/15/17/24/30/20 s), `row[1]` **đứng yên** ⇒ `row[1]<now` luôn đúng. `thCooldownLeft()`+`ST.thCastAt` (đóng dấu ở commit); đang hồi thì nhường basic. Đo `1007`: 154 att/5 hit ≈ 1/30.
+- **TH hồi chiêu** (#60/#63): hàng skill **chủ động** = `[id,lastCastAt,durMs]`, `row[2]`=độ dài (7/10/13/15/17/24/30/20 s = `skill[6]`), `row[1]` đứng yên ⇒ `row[1]<now` luôn đúng. `thCooldownLeft()`+`ST.thCastAt`; đang hồi thì nhường basic. Client **không** tính damage (hp nguyên từ socket) ⇒ cap hit là server-side.
 - **TH xếp theo `damage/lần thử`** (#62), không `/hits`: `1006` 2/17=1,09e9 vs `1005` 8/22=2,43e9 ⇒ khoá `1006` **sai**. `preferredTh` chỉ thắng slot đầu ⇒ sắp **cả** pool (4 slot 2,60→5,06e9).
 - Companion (#56): `selected!==preview.id` **không** phải lý do vứt lượt — `targetKind` **per-skill**: đọc lại `getCfgById(10000*id+1)[15]` rồi `setTarget`. `rateAllow` **không** jitter (van thật `rate.backoffMs`). Đo: `castAccepted`/`castRejected`/`selectionRetargets`.
 - `84-basic310` + `23.basicBossTick`: `|d-310|>5` **không** return trước khối cast khi `d>315`; chỉ nhường slot khi `d<=315` hoặc `standStill()`. `isValidRange()` native là trọng tài.
@@ -38,7 +38,7 @@ Daily log `.workbuddy-ai/memory/YYYY-MM-DD.md` (append-only). Chi tiết: `CODEB
 
 ## Features/dashboard
 - TQ focus OFF; ON chặn LL/PV auto-entry. Beast `23`: scene 48 (3 boss/3h+hold), 49 quests, Long Phách 60s.
-- **Chiến Tuyến** (#47/#49): `vnTime().frontline` = 720..745 (trưa) **nhưng** 1290..1320 (tối), `ldTeam` 745..750; `tientuyen` slots `12:00-12:25`,`21:30-22:00` (**cố ý** lệch: `:25` trưa để dựng team trước LĐ `12:30`). `ldTeam` → `46.lanhdiaTick` dựng team **type 1/map 2164**, **không** vào map.
+- **Chiến Tuyến** (#47/#49): `vnTime().frontline` = 720..745 (trưa) / 1290..1320 (tối), `ldTeam` 745..750; `tientuyen` slots `12:00-12:25`,`21:30-22:00` (**cố ý** lệch: `:25` để dựng team trước LĐ `12:30`). `ldTeam` → `46.lanhdiaTick` dựng team **type 1/map 2164**, **không** vào map.
 - **`vnTime()` một nguồn** (#48/#49): `03` sở hữu bảng cửa sổ; `04`/`01` uỷ quyền, literal chỉ là fallback **phải khớp `03`** — kể cả **slot string** của `04`. `scenarios:check` ghim `clock:*`.
 - **Một cửa sổ = một người gửi** (#50): khi `01.ownsProgression()`, `03.redDotTick` chạy `dispatchFixedWindowV102` → `04.dispatchFixedWindowV102` **và** khối `territory`/`frontline` cuối `04.dispatch` phải `return`.
 - **Thần Thú boss level per-account**: `tinhThanMainId`=actor tab đó → `mainActor===true` cả 2 tab; `...946`=900, `...941`=800 (`KVPV_BEAST_BOSS_OVERRIDE_<actor>`); quota 3 lượt chung, respawn 2h.

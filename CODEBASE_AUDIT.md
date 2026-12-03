@@ -781,3 +781,36 @@ Tức **31 và 28 bản** `KVPV_LIVE_FULL.js` trong cùng một tab, mỗi bản
 **Chưa kiểm live**: cần F5 tab game thì bundle mới lên (xem #61). `thCooldownSkips`/`thCastAt` nằm ở `comboStatus().askChain`, không ở `KVPV_TH300.status()`.
 
 **Bài học**: khi có 2 mẫu số (lần thử vs đòn trúng) thì phải chọn đúng mẫu số mà tài nguyên bị tiêu — ở đây là **slot cast**. Và "ưu tiên số 1" không phải "xếp hạng": hoist một id lên đầu không sắp xếp phần còn lại.
+
+### #63 — Boss Thiên Quan có giới hạn số lượt hit không? (đọc client, không sửa code)
+
+**Trả lời: không.** Không có giới hạn hit nào ở phía client, và client cũng **không tự tính damage**.
+
+**Cách đọc được config**: `client-files-game/configs_yuenan.mpacks` là **ZIP** chứa 1 file `res`; `res` là **msgpack map 737 entry**, khoá = **md5 của tên bảng config** (`md5("monster_res")`…), value = msgpack lồng. Giải bằng msgpack decoder tự viết (`/tmp/cfg.js`): `md5(tên)` → rows. Bảng `skill` 4.172 dòng, `scene` 168, `monster_res` 55.052, `map_path` 137.
+
+**Không có bảng nào tên kiểu `hit_limit`/`damage_cap`.** Quét toàn bộ tên config (`_Sa.getCfg("…")`): chỉ có `effect_play_limit`, `item_imm_make_limit`, `limit_pack`, `merge_serving_time_limit`, `scene_limittime` — đều là UI/giới hạn mua bán, không liên quan combat.
+
+**`skill` — bảng Tuyệt Học** (`[id, skillId, tên, [3], [4], [5], [6]=hồi chiêu, [7]=hệ số, …]`):
+
+| id | tên | [6] hồi chiêu | [7] hệ số | số mục tiêu (mô tả `[9]`) |
+|----|-----|---------------|-----------|--------------------------|
+| 1001 | Phệ Linh Phong Bạo | 7000 | 1,6 | 4 |
+| 1002 | Khai Thiên Kiếm Khí | 10000 | 1,75 | 5 |
+| 1003 | Thiên Nhẫn Kiếm Ảnh | 13000 | 1,9 | 8 |
+| 1004 | Lôi Đình Vạn Quân | 15000 | 2,05 | 4 |
+| 1005 | Hoàng Tuyền Minh Hỏa | 17000 | 2,2 | 6 |
+| 1006 | Nguyên Từ Thần Quang | 24000 | 2,35 | 5 |
+| 1007 | Hàng Ma Chân Quyết | 30000 | 2,5 | 8 |
+| 1008 | Hồng Hoang Cuồng Bạo | 20000 | 3,0 | 5 |
+
+`[6]` **khớp tuyệt đối** `row[2]` đo được ở #60 ⇒ mô hình hồi chiêu đã đúng, và giờ có nguồn gốc. Mô tả là "Gây cho **N mục tiêu** X% sát thương" ⇒ mỗi cast = **một** instance damage/mục tiêu, N là **số mục tiêu** chứ **không phải số hit**. `[13]` là **loại skill** (1=Thiên Phú, 2=proc chủ động, 3=Ngọc Quyết, 4=Tuyệt Học, 5=Ma Thần) — không phải số hit.
+
+**`monster_res` — bảng quái/boss**: `[id, [1]=cờ boss, [2]=id tên, [3], [4]=res, [5], [6]=level, [7], [8], [9]=drop, [10], [11]]` (12 cột, ví dụ `[220001,1,696,270,6047,"310026",5,1,5,[[90140001,100],…],1000,0]`). Không có cột đếm hit. `isBoss(occ)` = `row[1]!=0` (đúng như `_ft._tY.ins.isBoss` dùng).
+
+**Damage là server-authoritative**: `_f._f4n` (socket `Ttfv`) chỉ làm `property.set("hp",[t[0],t[1]])` — client nhận **hp tuyệt đối**, không tự trừ máu. Vì vậy nếu có cap hit thì nó nằm ở **server**, không thể thấy trong file client.
+
+**Đối chiếu chéo (xác nhận mô hình đang chạy)**: `8005` hệ số **1,7** > `8001..8004` **0,45** và `8007..8009` **1,0** ⇒ đúng `thGapBasics.strongestVerifiedBasic:8005` đang báo. `8006` = skill nhảy, `[6]=10000` ⇒ đúng lý do `84-basic310`/`tqStandStill` loại 8006 khỏi pool basic.
+
+**Hệ quả cho bản cast**: tỉ lệ confirm thấp **không** phải do boss chặn hit. Hai nguyên nhân thật: (a) bắn vào hồi chiêu — đã sửa #60; (b) `unconfirmed` đếm cast **không** khớp damage event (lệch mục tiêu / bị hấp thụ), không phải "bị boss giới hạn". `1008` hệ số cao nhất (3,0) mà đo được 0 hit/19 lần ⇒ nghi vấn riêng, chưa kết luận.
+
+**Ghi chú**: `MEMORY.md` đã ở **9449/9450 ký tự** nên chỉ nhét được 1 dòng tóm tắt (#60/#63), chi tiết để ở đây.
