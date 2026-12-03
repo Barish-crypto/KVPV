@@ -375,6 +375,14 @@ __esmLocal33=dragonBoatTick;
  // lanhdia job still enters 2164 with rqEtScene per account and keeps the team.
  function lanhdiaTeamStep(session){
   const {leader:main,ids:pair}=session,clone=pair.find(id=>id!==main),p=party(),inTeam=p?.getHasTeamByType?.(1)===true;
+  // The ldTeam gap opens at the same minute the front-line exit is requested, so
+  // the first ticks of the window still find the actor inside map 21/68 or with
+  // the daily job unfinished. Attempts spent there are permanent: sendRetry counts
+  // into S.actionAttempts, which only requestExpGroup() resets, so burning the six
+  // create attempts on a non-idle actor loses the team for the rest of the day.
+  // Wait for idle instead of counting attempts.
+  const busy=idleReason();
+  if(busy!=='idle'){S.lanhdiaReason='waiting_idle_'+busy;return true;}
   // Never tear down a team the user built for something else.
   if(p?.getHasTeams?.()===true&&!inTeam){S.lanhdiaReason='other_team_preserved';return true;}
   if(!inTeam){
@@ -412,7 +420,13 @@ __esmLocal44=exact;
 
  function attach(){const r=rpc();if(S.hook?.r===r&&r?.startTeamBossCopy===S.hook.fn)return true;
 
-  if(S.hook)return false;const proto=r&&Object.getPrototypeOf(r),native=proto?.startTeamBossCopy;
+  // The native rpc instance gets replaced on reconnect/scene change. The old hook
+  // then belongs to a dead object, and returning false here left
+  // waiting_verified_start_handler forever — the EXP path stayed broken until F5.
+  // Drop the stale hook and attach to the current instance instead.
+  if(S.hook){if(!r||S.hook.r===r)return false;S.hook=null;}
+
+  const proto=r&&Object.getPrototypeOf(r),native=proto?.startTeamBossCopy;
 
   if(typeof native!=='function'||r.startTeamBossCopy!==native){S.reason='waiting_verified_start_handler';return false;}
 
@@ -455,10 +469,15 @@ __esmLocal49=attach;
   const cloneInviteSession=!!cloneInvite||adoptedCloneInvite;
 
   const mainExpSession=actor===expMain()&&S.session?.type===2&&S.session?.leader===actor;
-  if(!transport&&!cloneInviteSession&&!mainExpSession){S.reason='account_channel_unavailable';return;}
 
   if(dragonBoatTick(live)){S.reason='dragon_boat_'+S.boatReason;return;}
+
+  // Ahead of the transport guard on purpose: the Lanh Dia pair comes from
+  // localStorage, so this path must still run when BroadcastChannel/relay is
+  // unavailable — the normal case for two accounts in two browser profiles.
   if(lanhdiaTick(live)){S.reason='lanh_dia_'+S.lanhdiaReason;return;}
+
+  if(!transport&&!cloneInviteSession&&!mainExpSession){S.reason='account_channel_unavailable';return;}
 
   if(__getKVPV0()?.priority?.()){S.reason='private_boss_invitation_priority';return;}
 
@@ -642,11 +661,11 @@ __esmLocal73=observe;
 
  if(typeof W.BroadcastChannel==='function'){S.channel=new W.BroadcastChannel('kvpv-active-party-v1');S.channel.onmessage=__captureESMFunction((__esmLocal77=(e=>observe(e?.data))),"onmessage");}
 
- function receive(rows){if(!S.enabled||!owned()||!Array.isArray(rows)||rows.length>32)return;S.relayAt=Date.now();for(const p of rows){if(!Number.isFinite(p?.at)||Date.now()-p.at>15000||p.at>Date.now()+2000)continue;observe(p);}}
+ function receive(rows){if(!S.enabled||!owned()||!Array.isArray(rows)||rows.length>32)return;S.relayAt=Date.now();try{for(const p of rows){if(!Number.isFinite(p?.at)||Date.now()-p.at>15000||p.at>Date.now()+2000)continue;observe(p);}}catch(e){S.error=String(e);}}
 __esmLocal78=receive;
 
 
- W.KVPV_TEAM_COORDINATOR=Object.freeze({sync:tick,stop,receive,startExpGroup:requestExpGroup,setLanhDiaPair,status:__captureESMFunction((__esmLocal79=(()=>({enabled:S.enabled,reason:S.reason,lastError:S.error,session:S.session,dragonBoat:{reason:S.boatReason,session:S.boatSession},lanhDia:{reason:S.lanhdiaReason,session:S.lanhdiaSession},self:S.peers.get(actor)??null,accounts:peers().map(__captureESMFunction((__esmLocal80=(p=>({actor:p.actor,power:p.power,role:p.role??'',idle:p.idle,idleReason:p.idleReason}))),"")),startHandlerVerified:!!S.hook,expFailUntil:S.expFailUntil,expCooldownMs:Math.max(0,S.expFailUntil-Date.now()),allowKNB:false,scope:Date.now()-S.relayAt<15000?'local_machine_profiles':'same_origin_browser_profile'}))),"status"),_handoff:__captureESMFunction((__esmLocal81=(()=>({actor,session:S.session,boatSession:S.boatSession,locks:[...S.locks],seenBattle:S.seenBattle,joinedRoom:S.joinedRoom,expFailUntil:S.expFailUntil}))),"_handoff")});
+ W.KVPV_TEAM_COORDINATOR=Object.freeze({sync:tick,stop,receive,startExpGroup:requestExpGroup,setLanhDiaPair,status:__captureESMFunction((__esmLocal79=(()=>({enabled:S.enabled,reason:S.reason,lastError:S.error,session:S.session,dragonBoat:{reason:S.boatReason,session:S.boatSession},lanhDia:{reason:S.lanhdiaReason,session:S.lanhdiaSession},self:S.peers.get(actor)??null,accounts:peers().map(__captureESMFunction((__esmLocal80=(p=>({actor:p.actor,power:p.power,role:p.role??'',idle:p.idle,idleReason:p.idleReason}))),"")),startHandlerVerified:!!S.hook,bossTeamReady:!!__getKVPV0(),expFailUntil:S.expFailUntil,expCooldownMs:Math.max(0,S.expFailUntil-Date.now()),allowKNB:false,scope:Date.now()-S.relayAt<15000?'local_machine_profiles':'same_origin_browser_profile'}))),"status"),_handoff:__captureESMFunction((__esmLocal81=(()=>({actor,session:S.session,boatSession:S.boatSession,locks:[...S.locks],seenBattle:S.seenBattle,joinedRoom:S.joinedRoom,expFailUntil:S.expFailUntil}))),"_handoff")});
 
  S.timer=(__getKVPV7()?.timers?.setInterval??W.setInterval)(tick,1000);tick();
 

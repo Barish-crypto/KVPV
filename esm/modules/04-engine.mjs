@@ -6904,6 +6904,23 @@ __esmLocal13=status;
 
   function vnTime() {
 
+    // 03-daily-core owns the VN clock and the event window table, and its copy
+    // is what survives on window.KVPV_DAILY (the Object.assign below merges
+    // quickState on top without touching vnTime). This local body used to be a
+    // full second copy, so a window change only landed in one place: #47 moved
+    // the front-line end from :30 to :25 but only 03 changed, and the scheduler
+    // here kept stillOpen===true until 12:30 — swallowing the 12:25-12:30 gap
+    // that #47 created for the Lanh Dia team. Prefer the owner, keep the body
+    // below as the fallback for the first tick before 03 publishes KVPV_DAILY
+    // (and its literals must stay in sync with 03).
+    try {
+
+      const shared = window.KVPV_DAILY?.vnTime?.();
+
+      if (shared && typeof shared.hour === 'string') return shared;
+
+    } catch (_) {}
+
     const p = Object.fromEntries(Intl.DateTimeFormat('en-GB', {
 
       timeZone:'Asia/Ho_Chi_Minh', year:'numeric', month:'2-digit', day:'2-digit',
@@ -6918,7 +6935,7 @@ __esmLocal13=status;
 
       hour:p.hour, minute:p.minute, key:`${p.year}-${p.month}-${p.day}`,
 
-      frontline: m >= 720 && m < 750 ? '12:00' : m >= 1290 && m < 1320 ? '21:30' : null,
+      frontline: m >= 720 && m < 745 ? '12:00' : m >= 1290 && m < 1315 ? '21:30' : null,
 
       territory: m >= 750 && m < 765
 

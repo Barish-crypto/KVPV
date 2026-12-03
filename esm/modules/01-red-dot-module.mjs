@@ -4507,7 +4507,19 @@ export function initialize() {
     function frontlineClock() {
       const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()).map(__captureESMFunction((__esmLocal292 = (x => [x.type, x.value])), "")));
       const minute = Number(p.hour) * 60 + Number(p.minute);
-      const slot = minute >= 720 && minute < 750 ? '1200' : minute >= 1290 && minute < 1320 ? '2130' : '';
+      // 03-daily-core owns the event window table. This used to be a second copy
+      // of the same literals, so #47 moved the front-line end from :30 to :25 in
+      // 03 only: this handler kept reporting a live slot until 12:30 and the
+      // !clock.slot exit branch below therefore never fired in 12:25-12:30,
+      // leaving the actor inside map 21/68 exactly when the Lanh Dia team has to
+      // be built in the common scene. Prefer the owner; the literals are the
+      // fallback for the first tick before 03 publishes KVPV_DAILY and must stay
+      // in sync with it.
+      let slot = minute >= 720 && minute < 745 ? '1200' : minute >= 1290 && minute < 1315 ? '2130' : '';
+      const ownerClock = __getKVPV3()?.vnTime;
+      if (typeof ownerClock === 'function') {
+        try { const f = ownerClock().frontline; slot = f === '12:00' ? '1200' : f === '21:30' ? '2130' : ''; } catch (_) {}
+      }
       return { minute, slot, key: `${p.year}-${p.month}-${p.day}/${slot}` };
     }
     __esmLocal291 = frontlineClock;
