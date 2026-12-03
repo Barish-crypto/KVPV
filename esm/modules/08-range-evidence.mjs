@@ -1355,7 +1355,7 @@ __esmLocal132=role;
 __esmLocal133=stageOcc;
 
 
-  function eligible(t,scope=__getKVPV4()?.status?.()){
+  function eligible(t){
     if(!t||t.isValid===false)return false;
     // One authority for every far-ring owner. The old local stageOcc() read the
     // current target's own occ for Linh Lung / Phù Văn, so a leftover monster
@@ -1530,7 +1530,7 @@ __esmLocal175=tqActiveExtraIds;
     const id=Number(row?.[0]);
     if(!catalogActiveId(id))return false;
     const variety=tqSkillVariety(id);if(variety===2||variety===3)return false;
-    return Array.isArray(role().s?._rtt)&&role().s._rtt.some(item=>item===row||Number(item?.[0])===id);
+    const _rs=role().s;return Array.isArray(_rs?._rtt)&&_rs._rtt.some(item=>item===row||Number(item?.[0])===id);
   }
   function tqLearnedTuyetHocIds(){
     const fromRows=[...(role().s?._rtt??[])].filter(tqTuyetHocOwned).map(row=>Number(row[0]));
@@ -1543,7 +1543,7 @@ __esmLocal175=tqActiveExtraIds;
     if(!Number.isSafeInteger(id)||tqSkillThuong(id)||isBasic(id))return false;
     const variety=tqSkillVariety(id);if(variety===2||variety===3)return false;
     if(!Number.isFinite(Number(row?.[1]))||Number(row[1])>=now||!candidate(id))return false;
-    return Array.isArray(role().s?._rtt)&&role().s._rtt.some(item=>item===row||Number(item?.[0])===id);
+    const _rs=role().s;return Array.isArray(_rs?._rtt)&&_rs._rtt.some(item=>item===row||Number(item?.[0])===id);
   }
   function tqLiveSelection(id){
     const token=ST.tqSelectedNative,now=Date.now();
@@ -2324,7 +2324,7 @@ __esmLocal186=stats;
 
   
 
-  function settle(c,hit){pacer?.observe(hit,c.tuningEligible===true&&canFight()&&atPosition(role())&&c.targetId===identity(role().c?.target)&&c.scene===scene());}
+  function settle(c,hit){let _r;pacer?.observe(hit,c.tuningEligible===true&&canFight()&&atPosition(_r=role())&&c.targetId===identity(_r.c?.target)&&c.scene===scene());}
 __esmLocal187=settle;
 
 
@@ -2354,7 +2354,7 @@ __esmLocal192=verified;
 
   // Keep unresolved hit records; after a completed native cycle they need not stall the next basic.
 
-  function basicPendingBlocks(c){const combat=role().c;if(tqFive?.active())return animationPlaying(combat);if(CFG.basicOnly)return animationPlaying(combat)||combat?.isCooldown?.()!==false;if(mixed.hitQuota===null)return true;const rows=[...(role().s?._rtt||[]),...(role().s?._wet||[])];const row=rows.find(__captureESMFunction((__esmLocal195=(r=>Number(r[0])===c.id)),""));const wait=Math.max(500,Number(row?.[2])||0);return Date.now()-c.time<wait||animationPlaying(combat)||combat?.isCooldown?.()!==false;}
+  function basicPendingBlocks(c){const _r=role(),combat=_r.c;if(tqFive?.active())return animationPlaying(combat);if(CFG.basicOnly)return animationPlaying(combat)||combat?.isCooldown?.()!==false;if(mixed.hitQuota===null)return true;const rows=[...(_r.s?._rtt||[]),...(_r.s?._wet||[])];const row=rows.find(__captureESMFunction((__esmLocal195=(r=>Number(r[0])===c.id)),""));const wait=Math.max(500,Number(row?.[2])||0);return Date.now()-c.time<wait||animationPlaying(combat)||combat?.isCooldown?.()!==false;}
 __esmLocal194=basicPendingBlocks;
 
 
@@ -2501,7 +2501,7 @@ __esmLocal213=unbind;
 
   
 
-  function atPosition(r){const kind=__getKVPV4()?.status?.()?.kind;
+  function atPosition(r,kind=__getKVPV4()?.status?.()?.kind){
     // Main player casts from the established 310 band. The native
     // isValidRange() check uses the player's own class band and can reject the
     // ring even though combat() still publishes the cast for the server to
@@ -2527,7 +2527,7 @@ __esmLocal214=atPosition;
     // decide those close mob casts instead of requiring 310 from every mob.
     const scope=__getKVPV4()?.status?.();
     const stageWaveTarget=scope?.kind===STAGE_KIND&&scope?.inside===true&&!eligible(r.c?.target);
-    if(!atPosition(r)&&!stageWaveTarget){
+    if(!atPosition(r,scope?.kind)&&!stageWaveTarget){
       const d=radius(r.a,r.c?.target),goal=targetDistance();
       ST.castBlock=goal===null?'no_ring_goal':'distance_'+(Number.isFinite(d)?Math.round(d*100)/100:'?')+'_goal_'+goal;
       return false;
