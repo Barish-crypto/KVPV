@@ -2,7 +2,7 @@
 Daily log `.workbuddy-ai/memory/YYYY-MM-DD.md` (append-only). File này: bất biến bền vững; chi tiết ở `CODEBASE_AUDIT.md` §7.1. **User order**: mọi thay đổi code/build ghi vào **cả** daily log và file này.
 
 ## Shortcut
-- "mở 2 acc" = mở/gắn lại 2 tab game, không hỏi lại. Edge junction `C:\Users\admin\.kvpv-edge-link` + `--remote-debugging-port=9222`; `Default`=`10228867268946`, `Profile 3`=`10228867268941`. CDP: `AI_CONTEXT/HANDOFF.md` §20. Tab mới không tự attach → `attach(tabId)` trong service worker, verify `__KVPV_OWN_ACTOR_ID`+`__KVPV_LIVE_BUILD`.
+- "mở 2 acc" = mở/gắn lại 2 tab game, không hỏi lại. Junction `C:\Users\admin\.kvpv-edge-link` + `9222`; `Default`=`...946`, `Profile 3`=`...941`. Chi tiết: `AI_CONTEXT/HANDOFF.md` §20; tab mới phải `attach(tabId)`.
 
 ## Build/runtime
 - Source `esm/modules/*.mjs`; `npm run build`→FULL/ESM/MANIFEST+Edge core; `node build-android.cjs`→Android; ext loads FULL.
@@ -16,29 +16,31 @@ Daily log `.workbuddy-ai/memory/YYYY-MM-DD.md` (append-only). File này: bất b
 ## Policy/arbitration
 - Không KNB/fee/GM/forced holy proc; `allowKNB=false`. Giữ `MAP_SKILL_SWEEP(_COMMIT)`,`GAP_SKILL_RETREAT`,`PLAYER_ASK_AT`,`ENTRY_POLICY.manual`,`EVENT_PRIORITY`. Host 98 ON; saved `false` wins.
 - **`EVENT_SCHEDULE.priority` là quyết định** (#44): số **nhỏ** = quan trọng hơn. `activeAuto()`/`reservation()`/`62.manualReservation()`: **đang mở** thắng chưa mở → cùng mở thì `priority`→`end`→`key`; chưa mở theo `start` gần nhất. **Không** đụng `deferInBossScope()` (boss thắng event) và `23.priority_over_event`.
-- `01-red-dot-module.safeContext()` là cổng safe-context **duy nhất** (owned→svipContext→user UI window→beforeTask); 6 handler cần toggle gọi `!S.enabled||!safeContext()`, 14 không cần. Guard mới phải dùng `safeContext()`.
+- `01.safeContext()` là cổng safe-context **duy nhất** (owned→svipContext→user UI→beforeTask); 6 handler cần toggle gọi `!S.enabled||!safeContext()`. Guard mới phải dùng nó.
 - `KVPV_SCENE_ENTRY_GUARD` **không** bọc `rqEtScene` (`a280627`), `status()` stub `installed:false`. `exit(reason)` là API thoát phó bản duy nhất: cần `isInMission`, native `checkEnterScene(0,false)===true` rồi `rqEtScene(0,1)`.
 - Verify: `npm run build` + `npm run scenarios:check` (`failures:[]`); scenarios config→module sinh ra→`KVPV_MODULE_SCENARIOS`.
 - Combat lanes `player|companion|movement`; win movement lane trước mover/speed; `forceClaim()` chỉ cấp cứu. Watchdog sửa 2 reason kẹt: `waiting_ready_skill_*`/`combat_dispatch_wait`.
 
 ## Combat/movement
 - Package `W.KVPV_SKILL_PACKAGE.applyToScope()` từ `50-companion-combat`; `ASK_GAP=50`, TH 12 basics AND 5000ms.
-- **Combo damage-first** (`9e3adc75212c`): `comboBasicOrder` lọc row ready + sắp theo damage → ask **phải đi từ head**; xoay `basicCursor` làm skill tốt nhất chỉ thử 1/N lần. `ASK_TRIES=5`.
+- **Combo damage-first**: `comboBasicOrder` lọc row ready + sắp theo damage → ask **phải đi từ head**; xoay `basicCursor` làm skill tốt nhất chỉ thử 1/N lần. `ASK_TRIES=5`.
 - `84-basic310-universal` + `23.basicBossTick`: `|d-310|>5` **không** return trước khối cast khi `d>315` — vẫn cast lúc đi bộ về vòng; chỉ nhường slot khi `d<=315` hoặc `standStill()` (TQ/LL/PV). `isValidRange()` native là trọng tài.
 - Band 300..310, TQ 306, LL/PV 307, đứng yên; radial recovery 1500ms/eps .001. `recoverFarRing()`: `moveTo` 306/307 off-band, `fastCast()` on-band, rearm 600ms. `84-basic310`/`71` claim movement trước move/boost. `09-range-keeper310` không lùi trong `ringRecovery()`; stall <0.5/1200ms → radial retry; TQ mất target → `setTarget()` boss type-1 `occ===expectedOcc`.
 - `reacquireFarTarget()` `selectTar(1,-1)` ≤1/s, không cướp target; key `occ/id`; release HitRun trước reselect. TQ eligibility key `(id,occ)`. Watchdog 4s/5s.
 - `KVPV_TQ_SCOPE.inside` latch map type-35 (`stickyInside`, 8s) vì `isInMission` lật theo wave; đổi map mất latch; thiếu latch thì far-ring/keeper/frozen-exit mất `inside`.
-- TQ tự vượt chỉ ghi `m.auto`; trong ải `challenge(cfg[0])` bị `checkEnterScene` từ chối khi `isInMission`. `tuVuotWaveReady` **chỉ** press trong ải; `enterFromCommon` bỏ gate (`curWare=1` sau chết khoá acc ngoài map); `waiting_stage_spawn` chặn khi `isInMission && 0 quái`.- `09-modes.frozenStageExit` (1/s): TQ + `requested` + `curWare>=cfg[2]` + 0 quái; fast `curLv` đổi cùng map +12s, slow `lastStagePopulatedAt`+60s; cooldown 180s chỉ slow, cap 2/level; có quái → xoá `stageExitCheckAt`; verify 3s phải **đổi map** *và* hết `isInMission`; kẹt `curSceneId=2011` chỉ F5.
+- TQ tự vượt chỉ ghi `m.auto`; trong ải `challenge(cfg[0])` bị `checkEnterScene` từ chối khi `isInMission`. `tuVuotWaveReady` **chỉ** press trong ải; `enterFromCommon` bỏ gate; `waiting_stage_spawn` chặn khi `isInMission && 0 quái`.- `09-modes.frozenStageExit` (1/s): TQ + `requested` + `curWare>=cfg[2]` + 0 quái; fast 12s khi `curLv` đổi cùng map, slow `lastStagePopulatedAt`+60s; verify 3s phải **đổi map** *và* hết `isInMission`.
 
 ## Features/dashboard
 - TQ focus OFF default; ON chặn LL/PV auto-entry. Beast `23`: scene 48 (3 boss/3h+hold), 49 quests, Long Phách 60s; Phượng Huyết red-dot.
 - **Chiến Tuyến** (#47/#49): `vnTime().frontline` = 720..745 (trưa) **nhưng** 1290..1320 (tối), `ldTeam` 745..750; `tientuyen` slots `12:00-12:25`,`21:30-22:00`. Bất đối xứng **cố ý**: `:25` trưa chỉ để có 5 phút dựng tổ đội trước Lãnh Địa `12:30`; tối không có event nào sau. `ldTeam` → `46.lanhdiaTick` dựng team **type 1/map 2164** (create→invite→accept), **không** vào map; cặp ở `kvpv.lanhdia.pair` qua `setLanhDiaPair()`.
 - **`vnTime()` một nguồn** (#48/#49): `03` sở hữu bảng cửa sổ; `04`/`01` uỷ quyền (`window.KVPV_DAILY?.vnTime` / `__getKVPV3()?.vnTime`), literal chỉ là fallback **và phải khớp `03`** — kể cả **slot string** trong bảng lịch fallback của `04`. `scenarios:check` ghim 13 case `clock:*` + 4 bất biến.
 - **Một cửa sổ = một người gửi** (#50): khi `01.ownsProgression()`, `03.redDotTick` chạy `dispatchFixedWindowV102` (7 case) → `04.dispatchFixedWindowV102` **và** khối `territory`/`frontline` cuối `04.dispatch` phải `return` (2 bộ đếm thử độc lập, đều từ 0). `follow()` vẫn của `04`. `46.lanhdiaTeamStep` có cổng `idleReason()`: `attempts` chỉ `requestExpGroup()` reset.
-- **Thần Thú boss level per-account**: `tinhThanMainId` = actor tab đó, `tinhThanCloneId` rỗng → `mainActor===true` trên **cả 2** tab. `...946`=900 (mặc định), `...941`=800 qua `setBossLevel(800)` (`KVPV_BEAST_BOSS_OVERRIDE_<actor>`). Quota 3 lượt chung, 1 row/level → hạ xong **phải** thoát chờ `BOSS_RESPAWN_MS` 2h.
+- **Thần Thú boss level per-account**: `tinhThanMainId` = actor tab đó, `tinhThanCloneId` rỗng → `mainActor===true` trên **cả 2** tab. `...946`=900 (mặc định), `...941`=800 qua `setBossLevel(800)` (`KVPV_BEAST_BOSS_OVERRIDE_<actor>`). Quota 3 lượt chung, 1 row/level → hạ xong **phải** chờ `BOSS_RESPAWN_MS` 2h.
 - Mốc "vừa hạ boss" theo **layer** (`bossLayer()===2`), không theo level cứng (#42). Cửa thoát kèm `!bossRespawnWindow(now).ready`.
-- **Perf đo bằng CPU profile CDP**: cấm vòng quét cấu hình trong `status()`/`skip`, cấm `hierarchyFor`/`findPanel` trong comparator `sort`; index/memo một lần (`tower`, `priorityOrderMemo`).
-- `65` pending ACK 30s → `release()` lease `daily` + backoff 30s; `51` pending exit 30s + backoff. `24`/`38`/`47` đã có timeout — đừng sửa.
+- **Kẹt TQ `level_cap`** (#51): ngân sách thoát ải theo level phải **có hồi** — `FAR_STAGE_EXIT_SLOW_MS` (= `FAR_STAGE_EXIT_COOLDOWN_MS` 180s) nhả 1 slot; `unverified_cap` cùng luật. Override `KVPV_FAR_STAGE_EXIT_SLOW_MS` **chỉ đọc**, không `??=` lên `window` (extension reinject cùng document → default cũ dính lại).
+- **Live CDP**: `_Ba`/`KVPV_*` nằm ở **iframe** `kvpv-tjqy-center`; context tab `play.choingay` trả `{}`. Bắt `executionContextCreated` rồi chọn `origin` chứa `choingay`, đừng kết luận "extension không nạp".
+- **Perf (CPU profile CDP)**: cấm quét cấu hình trong `status()`/`skip`, cấm `hierarchyFor`/`findPanel` trong comparator `sort`; index/memo một lần (`tower`, `priorityOrderMemo`).
+- `65` pending ACK 30s → `release()` lease `daily` + backoff 30s; `51` pending exit 30s + backoff. `24`/`38`/`47` đã có timeout.
 - `dashboard/server.cjs` (:8765): `Chỉ TQ`=12 modules+`THIEN_QUAN`, `Bật hết`=98/98+ALL, `Tất acc`=`actor:'*'`.
 
 ## Linh Lung — TẮT mặc định
@@ -55,6 +57,3 @@ Daily log `.workbuddy-ai/memory/YYYY-MM-DD.md` (append-only). File này: bất b
 - Sau khi thay nhánh có `return`, đọc lại **tất cả** cờ nhánh cũ set (#34: sót `F.blocking` → sai `blockingRedIds()`).
 - Pending không timeout (#35/#36): `61`,`64`,`70`,`69` — clear row phải chứng minh không gửi lại: `claimed` set trong `ack()` (61/64), `sent.add` lúc gửi (70/69); `sent.add` trong ack thì **không** clear.
 - `_Sa.svrTime` là epoch **ms** nhưng có thể `0`/rác; `?? Date.now()` **không** cứu `0`. Dùng `serverMs()` (`03:2081`, `>1e12`, lệch ≤12h) trước khi suy ra ngày/thứ (#37).
-
-## Đã rà SẠCH
-- Đã sạch: timer leak, `catch` rỗng (129), one-shot exit/entry, pending ACK `61`/`64`/`70`/`69`, `_handoff` (#38). Tìm tiếp: contract native, chọn target.
