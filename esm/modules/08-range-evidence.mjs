@@ -3,7 +3,7 @@
  * Skill thường 8001-8005, thêm skill nhảy 8006 và tuyệt học 1001-1008. 12 đòn thường và 5000 ms rồi mới đến tuyệt học.
  * Hỏi lại theo KVPV_ASK_GAP_MS (mặc định 50 ms) qua KVPV_PLAYER_ASK_AT. Có thể đặt lại 2000 ms trong console nếu vẫn quá tải, hoặc 8 ms để về bản nhanh cũ.
  * _f7t phải gọi với selector làm this, qua pick.call hoặc guardedNative. guardedNative đóng dấu đồng hồ trước khi gọi gốc, kể cả pick bị từ chối, để không hỏi lại mỗi 16 ms.
- * Truyền bản sao hàng [id,0,0] để timestamp hồi chiêu thật không bị viết lại. Tuyệt học không chờ combat.isCooldown().
+ * Truyền bản sao hàng [id,0,0] để timestamp hồi chiêu thật không bị viết lại. Tuyệt học KHÔNG dùng combat.isCooldown(), nhưng CÓ giữ hồi chiêu native: hàng selector của skill chủ động là [id, lastCastAt, durationMs], lấy row[2] làm độ dài và tự đóng dấu lúc commit. Đang hồi chiêu thì bỏ qua, nhường slot cho skill thường.
  * Bỏ qua skill loại 2 và 3 vì combat() gốc mở panel. Skill nhảy 8006 được đưa vào combo; sau cast phải lùi về vòng 310.
  * Sau một lần nhảy hoặc lao thật sự làm lệch vị trí, lùi về vòng 310 trước câu hỏi kế, giữ tối đa khoảng 2.5 giây. gapHolding trả -1 trong lúc đang lùi.
  * Đang biến thân thì đoạn này không gửi thường hoặc tuyệt học. Skill dạng hiện tại đi mode 2, vẫn chung đồng hồ KVPV_ASK_GAP_MS.
@@ -881,7 +881,7 @@ __esmLocal43=setScanInterval;
 
     moves:0,castAttempts:0,confirmedPairs:0,basicImpactSerial:null,basicTailReleases:0,lastDistance:null,lastHitDistance:null,
 
-    arrivalSample:null,arrivalSnap:false,positionSample:null,positionRetries:0,positionOffset:0,positionCommands:0,positionPause:null,positionRecovery:0,movement:[],positioning:true,ownMove:false,moveGoal:null,lastInvocation:-Infinity,lastTHAt:-Infinity,fastCasts:0,blockedSteering:0,tqWeaveTuyet:false,tqTuyetCursor:0,askTries:0,askFallbacks:0,askMisses:0,askFirstHit:0,jumpInBasicSkips:0,farRingJumpSkips:0,burstThSkips:0,
+    arrivalSample:null,arrivalSnap:false,positionSample:null,positionRetries:0,positionOffset:0,positionCommands:0,positionPause:null,positionRecovery:0,movement:[],positioning:true,ownMove:false,moveGoal:null,lastInvocation:-Infinity,lastTHAt:-Infinity,fastCasts:0,blockedSteering:0,tqWeaveTuyet:false,tqTuyetCursor:0,askTries:0,askFallbacks:0,askMisses:0,askFirstHit:0,thCooldownSkips:0,thCastAt:{},jumpInBasicSkips:0,farRingJumpSkips:0,burstThSkips:0,
 
     finishTarget:null,finishCursor:0,finishLastMove:-Infinity,finishMoveAttempts:0,lastBackgroundTick:-Infinity,skillCursor:0,lastOwnerPhase:null,resumes:0,lastReason:'off',lastError:'',tqSelectedBasic:null,scaledTowerSkillAnimations:0,scaledTowerBasicAnimations:0,
     ringRecoveryAt:null,ringRecoveryDistance:null,ringRecoveryRetries:0,
@@ -1530,6 +1530,35 @@ __esmLocal175=tqActiveExtraIds;
     const id=Number(row?.[0]);
     return tqSkillThuong(id)&&Number.isFinite(Number(row?.[1]))&&Number(row[1])<now;
   }
+  // Tuyet Hoc cooldown. The selector row for an active skill is
+  // [id, lastCastAt, durationMs] - measured live: 1001..1008 carry 7000, 10000,
+  // 13000, 15000, 17000, 24000, 30000, 20000. Those are cooldowns, not
+  // animations. `lastCastAt` is NOT usable as a gate here: it is frozen (1007
+  // stayed at now-525195 across a 20s window in which 20 casts of 1007 were
+  // dispatched) because the sweep bypasses the native dispatch that would
+  // advance it, and it reads 0 for skills the client never cast natively. So the
+  // row supplies the LENGTH and we keep the timestamp ourselves at commit time.
+  // Without this the sweep offered 1007 on every weave slot and the server threw
+  // almost all of them away: 154 attempts, 5 hits - one per 30 casts, which is
+  // exactly its 30s cooldown against a ~1s weave cycle.
+  function thCooldownLeft(id,rows,now){
+    let dur=0,last=0;
+    for(const row of Array.isArray(rows)?rows:[]){
+      if(Number(row?.[0])!==Number(id))continue;
+      const due=Number(row?.[1]),len=Number(row?.[2]);
+      if(Number.isFinite(len)&&len>0)dur=len;
+      // A future stamp means the client does track this one as a due time.
+      if(Number.isFinite(due)&&due>now)last=Math.max(last,dur>0?due-dur:now);
+      else if(Number.isFinite(due)&&due>0)last=Math.max(last,due);
+      break;
+    }
+    const castAt=Math.max(last,Number(ST.thCastAt?.[Number(id)])||0);
+    if(!dur||!castAt)return 0;
+    return Math.max(0,castAt+dur-now);
+  }
+  function thReadyGate(rows,now){
+    return {castable:id=>thCooldownLeft(id,rows,now)<=0};
+  }
   function tqTuyetHocOwned(row){
     const id=Number(row?.[0]);
     if(!catalogActiveId(id))return false;
@@ -1890,7 +1919,8 @@ __esmLocal175=tqActiveExtraIds;
   function comboStatus(){return {source:comboPolicy.source,cadence:comboPolicy.cadence,askGapMs:askGap(),selection:'damage_first',
     askChain:{tries:ST.askTries,firstHit:ST.askFirstHit,fallbacks:ST.askFallbacks,misses:ST.askMisses,
       hitRatePct:ST.askTries>0?Math.round(ST.askFirstHit*1000/ST.askTries)/10:null,
-      note:'Fallback chain tries up to 5 ready candidates per ask so a native rejection no longer wastes the slot.'},
+      thCooldownSkips:ST.thCooldownSkips,thCastAt:{...ST.thCastAt},
+      note:'Fallback chain tries up to 5 ready candidates per ask so a native rejection no longer wastes the slot. thCooldownSkips counts weave slots that stood down because every Tuyet Hoc was still inside its native cooldown; thCastAt is the per-skill stamp the sweep keeps for them.'},
     basicOrder:comboPolicy.basicOrder.slice(),jumpSkillIds:JUMP_SKILL_IDS.slice(),thOrder:comboPolicy.thOrder.slice(),burst30s:bossBurstStatus(),burstLab:burstLabStatus(),
     jump:{inBasic:comboPolicy.jumpInBasic===true,jumpSkips:ST.jumpInBasicSkips,
       note:towerJumpScope()?'8006 is enabled for Linh Lung / Phu Van; radial retreat starts immediately':'8006 is off in the automatic basic pool, including both tower maps, so a leap cannot break the fixed 310 standoff. configureTowerJump({enabled:true}) opts back in.'},
@@ -2218,7 +2248,20 @@ __esmLocal175=tqActiveExtraIds;
     if(!thAllowed&&sweepIds.length&&pace.weave===true){
       pace.weave=false;thPolicy?.skip?.();
     }
-    const sweep=sweepIds.length>0&&thAllowed&&(pace.weave===true||!orderedBasic.length);
+    // Tuyet Hoc has to honour the native cooldown. The sweep asks with a forged
+    // [id,0,0] row, so the native selector accepted any id and the cast went
+    // straight into a cooldown the client never records (see thCooldownLeft:
+    // the row carries the length, we keep the stamp). Measured on one Tian Quan
+    // wave before this gate: 1007 landed 5 hits out of 154 attempts, i.e. one
+    // per 30 casts - exactly its 30s cooldown against a ~1s weave cycle. Offer
+    // only skills that are off cooldown; when every TH is cooling the sweep
+    // stands down for this slot and the basic branch below casts instead.
+    // pace.weave stays armed, so the first TH to come back takes the next weave
+    // slot without starving the basics in between.
+    const thGate=thReadyGate([...active,...common],now);
+    const sweepPool=sweepIds.filter(id=>thGate.castable(id));
+    if(!sweepPool.length&&sweepIds.length)ST.thCooldownSkips++;
+    const sweep=sweepPool.length>0&&thAllowed&&(pace.weave===true||!orderedBasic.length);
     // One ask used to try exactly one candidate: if the native selector rejected
     // it, the whole 10ms slot was wasted. Walk a short fallback chain instead so
     // a rejected top pick still lands a real cast in the same slot.
@@ -2239,7 +2282,7 @@ __esmLocal175=tqActiveExtraIds;
         // the top one sat ready. Start at the head whenever Tian Quan owns the
         // ordering; the scan path keeps rotating so measurement still covers
         // every skill.
-        const list=sweepIds,start=preferredTh>0||tqThMode?0:Number(pace.cursor||0)%list.length;
+        const list=sweepPool,start=preferredTh>0||tqThMode?0:Number(pace.cursor||0)%list.length;
         for(let i=0;i<list.length&&tries<ASK_TRIES;i++){
           const chosen=list[(start+i)%list.length];tries++;
           const got=Number(sweepPick(pick,selector,[[chosen,0,0]],[],1));
@@ -2275,6 +2318,9 @@ __esmLocal175=tqActiveExtraIds;
     const pending=pace?.pending;
     if(!pending||Number(pending.id)!==Number(id)||Date.now()-pending.at>40)return false;
     W.KVPV_TH_POLICY?.record?.(Number(id));
+    // Start the Tuyet Hoc cooldown here: commit means the cast was actually
+    // dispatched, and the client will not stamp the row for us.
+    if(isTuyetHocSkill(Number(id)))ST.thCastAt[Number(id)]=Date.now();
     // The shared PvE sweep never arms strict chain. Waiting for unique server
     // damage before the next ask costs 500ms (or a 1500ms backoff after two
     // misses) and reads as a stall after a Tuyet Hoc burst. Direct PvP callers
@@ -3065,7 +3111,7 @@ __esmLocal257=selectBasic;
         if(mode!==1||!eligible(r.c?.target)||!castReady()||!outside(d))return -1;
         const now=Date.now();
         const ready=(Array.isArray(active)?active:[]).filter(row=>tqActiveRowReady(row,now));
-        const thIds=(tqFive.allowsTuyetHoc()||pilot4100THOnly())?tqLearnedTuyetHocIds():[];
+        const thIds=((tqFive.allowsTuyetHoc()||pilot4100THOnly())?tqLearnedTuyetHocIds():[]).filter(thReadyGate(all,now).castable);
         const rest=pilot4100THOnly()?[]:ready.filter(row=>tqSkillThuong(row?.[0]));
         const thuongSeen=new Set();
         const gapIds=new Set([Number(this._Let?.[0]),Number(this._ket?.[0])].filter(id=>id>0));
