@@ -5033,7 +5033,8 @@ export function initialize() {
       if (!S.enabled || !api.isActive(redId)) { T.reason = 'red_dot_clear'; return; }
       if (!safeContext()) { T.reason = 'waiting_safe_context'; return; }
       if (Date.now() < T.blockedUntil) { T.reason = 'ack_timeout_backoff'; return; }
-      if (T.pending) { T.reason = 'waiting_other_compose_ack'; return; }
+      // No T.pending check here: the block at the top of runCompose() returns on
+      // every pending path (ack / 18s timeout / waiting), so it is always null here.
       if (Date.now() - T.lastSend < 1800) { T.blocking = true; T.reason = 'request_cooldown'; return; }
       if (!installComposeAck()) { T.reason = 'waiting_compose_ack_api'; return; }
       const state = composeCandidates(kind); T.probe = { kind, reason: state.reason, available: state.candidates?.length ?? 0, recipes: state.candidates?.slice(0, 20).map(__captureESMFunction((__esmLocal350 = (row => row.id)), "")) ?? [] };
