@@ -56,3 +56,4 @@ User order 2026-12-03: mọi thay đổi code/build phải ghi vào **cả** dai
 - Lớp "pending không timeout" (#35/#36, build `e235d04fa09d`): `61-peak-chest`, `64-eight-chest`, `70-four-worship`, `69-marry-rewards`. Trước khi clear row pending phải chứng minh **không gửi lại request**: `claimed` chỉ set trong `ack()` (61/64) hoặc `sent.add` chạy lúc gửi (70/69). Module nào `sent.add` nằm trong ack thì KHÔNG được clear.
 - `npm run scenarios:check` là bước verify rẻ nhất sau khi đổi reason/state — chạy lại sau mỗi đợt (`failures: []`).
 - `01-red-dot-module:5031` `waiting_other_compose_ack` là **dead code** (khối `if(T.pending)` đầu `runCompose` đã return mọi nhánh) — đừng điều tra lại.
+- `_Sa.svrTime` là epoch **ms** nhưng có thể là `0`/rác; `?? Date.now()` **không** cứu được `0`. Luôn dùng cửa sổ kiểm tra của `serverMs()` (`03-daily-core:2081`: `>1e12` + lệch ≤12h) trước khi suy ra ngày/thứ. Ca thật: red dot 956 (#37, build `671e8ba12e71`).

@@ -128,6 +128,7 @@ Build cuối: **`cc950e9afd46`**. Không chạy test theo chỉ thị hiện hà
 | 34 | `4b5b5b2` | `01-red-dot-module.mjs` | Tự soát #32: giữ `F.blocking=true` trên nhánh retry để không đổi ngữ nghĩa `blockingRedIds` (đường <30s vẫn set, đường retry thì không) | `e45d91e59243` |
 | 35 | `cf4e703` | `61-peak-chest.mjs`, `70-four-worship.mjs` | `pending` không có timeout: ACK 5038 bị mất → rương tầng 9 khoá cả ngày; `70` còn **persist `pending` qua `_handoff`** nên sống qua cả reload. Thêm timeout 20s/30s, clear row, reason `ack_timeout_will_retry` / `count_ack_timeout_no_retry`. An toàn double-spend vì `claimed` chỉ set trong `ack()`, `sent` đã giữ key | `51e5d27ecad7` |
 | 36 | `e96a204` | `64-eight-chest.mjs`, `69-marry-rewards.mjs` | Cùng lỗi #35: `64` y hệt `61`; `69` thì một ACK mất làm **chặn toàn bộ** các row thưởng còn lại vì check `pending` return trước vòng lặp row. `sent.add` đã chạy lúc gửi nên clear row không gửi lại | `e235d04fa09d` |
+| 37 | `0f8f6db` | `01-red-dot-module.mjs` | `new Date(Number(W._Sa?.svrTime ?? Date.now())).getDay()` không có kiểm tra hợp lệ: `svrTime=0` (không nullish nên `??` không cứu) → `new Date(0)` = **Thứ Năm**, chọn sai row thưởng tuần 956. Áp cùng cửa sổ kiểm tra như `serverMs()`: `>1e12` và lệch ≤12h | `671e8ba12e71` |
 
 Nguyên tắc đã giữ ở cả 4 đợt: không memoize `status()` xuyên tick (rủi ro stale ở biên inside/outside), không đổi ownership/cooldown/gate/RPC, giữ nguyên thứ tự short-circuit của mọi guard.
 
