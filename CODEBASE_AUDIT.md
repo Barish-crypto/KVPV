@@ -126,6 +126,8 @@ Build cuối: **`cc950e9afd46`**. Không chạy test theo chỉ thị hiện hà
 | 32 | `70d14c2` | `01-red-dot-module.mjs` | `exit_timeout_waiting` giữ `F.pending` + `F.exitSent` nên không bao giờ gửi lại; actor nằm lại map chiến tuyến. Gửi lại theo nhịp 30s, `F.pending.tries` hiện trong status | `9f30fe51c5a7` |
 | 33 | `69acc9d` | `25-rune-boss.mjs` | Cùng lớp F1: `try{exitDungeon()}catch(_){}` ở nhánh `yield_event` khi kẹt map 2201. Dấu 15s đã đóng trước khi gọi và reason sau đó đọc như "nhường event bình thường". Ghi `S.eventExitError` (native vắng mặt **hoặc** throw), expose trong status | `eec56d10ffe5` |
 | 34 | `4b5b5b2` | `01-red-dot-module.mjs` | Tự soát #32: giữ `F.blocking=true` trên nhánh retry để không đổi ngữ nghĩa `blockingRedIds` (đường <30s vẫn set, đường retry thì không) | `e45d91e59243` |
+| 35 | `cf4e703` | `61-peak-chest.mjs`, `70-four-worship.mjs` | `pending` không có timeout: ACK 5038 bị mất → rương tầng 9 khoá cả ngày; `70` còn **persist `pending` qua `_handoff`** nên sống qua cả reload. Thêm timeout 20s/30s, clear row, reason `ack_timeout_will_retry` / `count_ack_timeout_no_retry`. An toàn double-spend vì `claimed` chỉ set trong `ack()`, `sent` đã giữ key | `51e5d27ecad7` |
+| 36 | `e96a204` | `64-eight-chest.mjs`, `69-marry-rewards.mjs` | Cùng lỗi #35: `64` y hệt `61`; `69` thì một ACK mất làm **chặn toàn bộ** các row thưởng còn lại vì check `pending` return trước vòng lặp row. `sent.add` đã chạy lúc gửi nên clear row không gửi lại | `e235d04fa09d` |
 
 Nguyên tắc đã giữ ở cả 4 đợt: không memoize `status()` xuyên tick (rủi ro stale ở biên inside/outside), không đổi ownership/cooldown/gate/RPC, giữ nguyên thứ tự short-circuit của mọi guard.
 
@@ -205,3 +207,20 @@ Mẫu chung của cả 9 ca: **một cờ `*Sent`/`*Key` được đặt trướ
 | Trộn đơn vị thời gian | tìm dòng có cả `svrTime` và `Date.now()` | **Không có lỗi.** `_Sa.svrTime` là **epoch milliseconds** (xác nhận bằng `serverMs()` ở `03-daily-core:2081`, có kiểm tra `>1e12` và lệch ≤12h). 4 chỗ `svrTime ?? Date.now()` là fallback cùng đơn vị. `01-red-dot:3482` `new Date(svrTime).getDay()` đúng, chỉ thiếu sanity check như `serverMs()` |
 
 Bài học từ #34: sau khi sửa một nhánh có `return`, phải đọc lại **toàn bộ** các cờ mà nhánh cũ set trước khi `return` — ở đây là `F.blocking`, thứ mà `blockingRedIds()` dùng để báo trạng thái ra dashboard.
+
+### 7.7 Lớp "pending không timeout" (#35–#36)
+
+Cùng họ với §7.5 nhưng đối tượng là **row `pending` chờ ACK**, không phải cảnh. Cách tìm: grep `if(<x>.pending)` rồi lọc những nhánh `return` mà **không có** so sánh thời gian.
+
+| Module | Trước | Hậu quả | Sau |
+|---|---|---|---|
+| `61-peak-chest` | `pending` → `waiting_server_ack_no_retry`, không timeout | mất 1 ACK 5038 = mất rương tầng 9 cả ngày | ✅ 20s |
+| `64-eight-chest` | y hệt | y hệt | ✅ 20s |
+| `70-four-worship` | `pending` **persist qua `_handoff`**, không timeout | kẹt `waiting_count_ack_no_retry` qua cả reload | ✅ 30s |
+| `69-marry-rewards` | `pending` chặn trước vòng lặp row | 1 ACK mất = chặn **mọi** row thưởng còn lại | ✅ 30s |
+
+Điều kiện để sửa an toàn (đã kiểm từng module): phải chứng minh **clear row không gửi lại request**. `61`/`64` — `claimed` chỉ được `add` trong `ack()`, nên clear xong tick sau panel guard tự quyết lại; `70`/`69` — `sent.add(key)` đã chạy **lúc gửi**, nên clear row chỉ mở đường cho row khác, không double-spend.
+
+**Dead code phát hiện, không sửa**: `01-red-dot-module:5031` `if(T.pending){T.reason='waiting_other_compose_ack';return;}` **không thể chạm tới** — khối `if(T.pending)` đầu `runCompose()` đã return ở mọi nhánh (ack / timeout 18s / waiting). Để nguyên vì vô hại, xóa chỉ là cosmetic.
+
+**Verify**: `npm run scenarios:check` → `failures: []` sau toàn bộ #24–#36.

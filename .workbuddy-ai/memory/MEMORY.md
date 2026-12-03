@@ -53,3 +53,6 @@ User order 2026-12-03: mọi thay đổi code/build phải ghi vào **cả** dai
 - `63-peak-completion`: `exitGaveUp` phải reset trong nhánh `S.completed!==today`, nếu không hôm sau không gửi exit nữa.
 - Ba lớp đã rà SẠCH, đừng rà lại: (1) rò rỉ timer — 100% module có global API + timer đều stop bản cũ trong `initialize()`; (2) `catch` rỗng — 129 cái, chỉ 1 cái bọc hành động thật (đã sửa ở `25-rune-boss` #33); (3) đơn vị thời gian — `_Sa.svrTime` là **epoch milliseconds** (xem `serverMs()` ở `03-daily-core:2081`).
 - Sau khi thay một nhánh có `return`, phải đọc lại **tất cả** cờ mà nhánh cũ set trước khi return. Bài học từ #34: bỏ sót `F.blocking` sẽ làm sai `blockingRedIds()` trên dashboard.
+- Lớp "pending không timeout" (#35/#36, build `e235d04fa09d`): `61-peak-chest`, `64-eight-chest`, `70-four-worship`, `69-marry-rewards`. Trước khi clear row pending phải chứng minh **không gửi lại request**: `claimed` chỉ set trong `ack()` (61/64) hoặc `sent.add` chạy lúc gửi (70/69). Module nào `sent.add` nằm trong ack thì KHÔNG được clear.
+- `npm run scenarios:check` là bước verify rẻ nhất sau khi đổi reason/state — chạy lại sau mỗi đợt (`failures: []`).
+- `01-red-dot-module:5031` `waiting_other_compose_ack` là **dead code** (khối `if(T.pending)` đầu `runCompose` đã return mọi nhánh) — đừng điều tra lại.
