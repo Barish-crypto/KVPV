@@ -4534,7 +4534,7 @@ export function initialize() {
           // clock and expose tries so a real dead-end is visible in status().
           const exit = W._Ba?._$a?._Gr?.ins?.exitDungeon;
           F.pending.at = Date.now(); F.pending.tries = (Number(F.pending.tries) || 0) + 1;
-          F.reason = 'waiting_frontline_exit';
+          F.blocking = true; F.reason = 'waiting_frontline_exit';
           if (typeof exit === 'function') { try { exit.call(W._Ba._$a._Gr.ins); } catch (e) { S.lastError = String(e); } }
           else F.reason = 'waiting_native_exit';
           return;
