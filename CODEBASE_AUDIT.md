@@ -1142,3 +1142,13 @@ function thAttemptBudget(){const landed=ST.thLanded,seen=ST.thSeen;
 Tỉ lệ land là thuộc tính của **tài khoản và mục tiêu**, không phải của một ải. Bỏ reset khỏi `start()`; hai bộ đếm sống theo phiên module (reset khi module reload, do `ST` được tạo lại). `calibRow` vẫn reset theo wave như cũ — hai thứ đo hai thứ khác nhau, và đó là chủ ý.
 
 **Verify**: `node --check` OK; build `32fc02c42aca`; `scenarios:check failures:[]`.
+
+#### #68 — Row Thánh Trang không được tiêu cast token (build `0203e2454e5b`)
+
+`rotateGenericSkill()` trong `50-companion-combat` lấy mọi row `_rtt/_wet` có id > 0 để clone thành skill "sẵn sàng". Cùng module đã khai báo `HOLY_RELIC_SKILLS = {passive:[3021,3031,3041,3051,3061], proc:[3022,3032]}` nhưng nhóm này chỉ để drift/status; không có bộ lọc runtime nào chặn chúng vào vòng xoay chung. Theo catalog mpack (#23/11): `3021/3031/3061` là passive, `3022/3032` là proc variety 2 (`-Chủ Động`) — config semantics là proc theo đòn đánh, không phải skill rotation; ép gọi có thể mở panel 724 và không sinh damage. Ba id `3022/3032/3061` còn có `COMPANION_CD_MS = 0`, nên van 5% cũng không chặn: chúng tiêu slot `rate`, slot `session.companionTurn` và `attempts` mà không tăng `matchedDamage`.
+
+Đây không phải lỗi nhịp gửi (`dispatch.silent = 0` #67d) cũng không phải lỗi tầm (`farSupport` là policy chốt #25/11). Độ chính xác ở đây là damage trên mỗi lượt: bỏ các row không có animation riêng khỏi pool được chọn.
+
+**Sửa** (`50-companion-combat.mjs`, +5/−1): thêm `HOLY_RELIC_NON_CAST` (Set tạo một lần từ `HOLY_RELIC_SKILLS`) và dùng nó trong `filter()` của `rotateGenericSkill()`. Không thêm module/API, không đụng rotation riêng của pet/fuwa/ride/thần thú, không ép variety 2/3. Quan sát proc vẫn đi qua `08` + opt-in `holyProcTag` như cũ.
+
+**Verify**: `node --check` OK; `npm run build` → V1 `0203e2454e5b`, ESM `72f46a97a294`; `HOLY_RELIC_NON_CAST.has` có trong `KVPV_V1_FULL.js`. Không chạy test suite theo lệnh dự án. Khi vào ải, `KVPV_COMPANION_COMBAT.status().lastSkill` không còn rơi vào các id trên qua generic rotation.

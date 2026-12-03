@@ -116,6 +116,10 @@ export function initialize(){
     passive:[3021,3031,3041,3051,3061],
     proc:[3022,3032]
   });
+  // Thánh Trang passive/proc rows only feed native procs. They have no cast
+  // animation of their own (3022/3032/3061 even have CD 0), so leaving them in
+  // the generic rotation spends cast tokens on rows that cannot land damage.
+  const HOLY_RELIC_NON_CAST=new Set([...HOLY_RELIC_SKILLS.passive,...HOLY_RELIC_SKILLS.proc]);
   const COMPANION_CD_MS=Object.freeze({
     8012:200,4001:5000,
     5611:4000,5612:10000,5613:18000,5614:14000,
@@ -431,7 +435,7 @@ export function initialize(){
   // the native cooldown table. The global rate limiter below is the real gate.
   function rotateGenericSkill(selector){
     const rows=[...(Array.isArray(selector?._rtt)?selector._rtt:[]),...(Array.isArray(selector?._wet)?selector._wet:[])]
-      .filter(row=>Number(row?.[0])>0);
+      .filter(row=>Number(row?.[0])>0&&!HOLY_RELIC_NON_CAST.has(Number(row[0])));
     if(!rows.length)return null;
     const cursor=((Number(S.companionCursor)||0)%rows.length+rows.length)%rows.length;
     const source=rows[cursor];
