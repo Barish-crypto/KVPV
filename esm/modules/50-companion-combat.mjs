@@ -1262,7 +1262,11 @@ __esmLocal24=stop;
     th.setScanInterval?.(1);
     th.setInterleaved?.(true,standoff);
     th.setBurst?.(false);
-    try{W.KVPV_COMBO_POLICY?.configure?.({burst:{enabled:false}});}catch(_){}
+    // A manual console opt-in must survive floor/map handoffs. Automatic
+    // installers still disarm burst explicitly; package apply never arms it.
+    if(W.KVPV_COMBO_POLICY?.status?.()?.burst30s?.manual!==true){
+      try{W.KVPV_COMBO_POLICY?.configure?.({burst:{enabled:false}});}catch(_){}
+    }
     applySkillPackage();
     return {applied:true,scope,goal:standoff,allowTuyetHoc};
   }

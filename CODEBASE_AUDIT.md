@@ -1245,3 +1245,28 @@ User báo gói skill trong Linh Lung Tháp và Phù Văn Tháp vẫn bị ép `8
 Kết quả là #73 có hiệu lực ở cả hai tháp: `tqFive.ids`, `mixed.rotation`, `nativeBasicIds` và `pace.basicCursor` cùng thấy 9 basic player thay vì một id.
 
 **Verify**: `node --check` OK; `npm run build` → V1 `c63942ef747b` (127 module), ESM `0a9dcb1980c1`; `npm run scenarios:check` `failures:[]`; marker `TOWER_BASIC_SET.has` trong `KVPV_V1_FULL.js`. Không chạy test suite. Live: `KVPV_TH300.report().tianQuanFiveBasics.ids` và `KVPV_COMBO_POLICY.status().basicOrder` trong LL/PV phải là 9 id; nếu vẫn chỉ 8005 thì mới quay lại kiểm tra row native bằng `nativeBase.basic`.
+
+#### #75 — Burst 30s bị hardcode tắt ngay cả khi bật tay (build `2cede96e2a25`)
+
+User hỏi có thể vượt ải trong 30s không vì tầng cao boss trâu, rồi chọn hướng **tăng DPS 30s**. Lịch sử dự án đã thử burst tự động trong Linh Lung và phải bỏ vì bắn ~7–8 TH/giây gây lag (`2026-11-23`, build `3f5f8d01bb7d`). Quyết định hiện tại vẫn là **không tự bật lại**; chỉ giữ đường bật tay. Nhưng khi rà `configureCombo()` thì thấy cổng bật tay cũng chết:
+
+```js
+if(config.burst.enabled!==undefined){
+  // One package only: the alternate burst package can no longer be armed.
+  comboPolicy.burstEnabled=false;   // bỏ qua config.burst.enabled hoàn toàn
+}
+```
+
+Hệ quả:
+- Lệnh trong `COMBO_SKILL_PVE.md` (`configure({burst:{enabled:true,...}})`) không bao giờ bật được.
+- `measureStart('x',{mode:'burst'})` gọi `configureCombo({burst:{enabled:true}})` nên cũng bị tắt — mọi phép đo A/B trước đó thực chất là native vs native.
+- Đây là lỗi cổng cấu hình, không phải burst "không có tác dụng" như kết luận cũ (#640) từng suy luận từ `askChain.tries=0` trong một cửa sổ bị event chiếm.
+
+**Sửa**:
+- `08`: `comboPolicy.burstEnabled=config.burst.enabled===true`; thêm `burstManual` theo giá trị đó và phơi `burst30s.manual`. Automatic installers (`17`, `11`, `50`) vẫn chỉ truyền `false` hoặc không đụng burst, nên không có đường tự bật lại.
+- `50.applyToScope()`: chỉ gọi `configure({burst:{enabled:false}})` khi `burst30s.manual!==true`. Opt-in của user sống qua map/floor handoff; gõ `configure({burst:{enabled:false}})` mới tắt hẳn.
+- `COMBO_SKILL_PVE.md`: sửa đoạn mô tả sai (`17.start()` không còn gọi configure burst), thêm `thOrder` vào lệnh mẫu và `manual` vào danh sách telemetry.
+
+**Giới hạn cố ý**: burst chỉ xếp lại **row TH native đã sẵn sàng** trong 30s đầu theo hệ số damage; giữ cooldown, range, target, variety 2/3, selector và RPC. `thGapMs` mặc định 1500 chống chồng animation; không hạ dưới 800. Không ép server hit, không giả `Trts`, không tự `finishLevel` — tầng cao vẫn cần damage thật và ACK server (#70/#74).
+
+**Verify**: `node --check` 2 file OK; `npm run build` → V1 `2cede96e2a25` (127 module), ESM `25b81402eac5`; `npm run scenarios:check` `failures:[]`; marker `burstManual`, `burst30s?.manual` có trong bundle. Không chạy test suite. Console cần thấy `burst30s.enabled===true && manual===true` sau khi configure và sau ít nhất một lần đổi tầng.

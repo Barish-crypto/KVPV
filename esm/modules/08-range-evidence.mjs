@@ -1737,7 +1737,7 @@ __esmLocal175=tqActiveExtraIds;
     // ~120 ms (12 zero-cooldown basics at a 10 ms ask floor). That is roughly
     // 8 active animations per second and it stalls the client. Burst keeps the
     // damage-ordered sweep but replaces "no gap" with a wall-clock gap.
-    burstEnabled:false,burstWindowMs:30000,burstActiveOrder:defaultThOrder.slice(),burstThGapMs:1500,
+    burstEnabled:false,burstManual:false,burstWindowMs:30000,burstActiveOrder:defaultThOrder.slice(),burstThGapMs:1500,
     strictChain:false,chainTimeoutMs:500,chainMaxMisses:2,chainBackoffMs:1500,
     // Jump 8006 leaps toward the target by design and arms the 2.5s ring-return
     // hold, which reads as a freeze after one full basic cycle. Off in the
@@ -1871,8 +1871,10 @@ __esmLocal175=tqActiveExtraIds;
       if(!config.burst||typeof config.burst!=='object'||Array.isArray(config.burst))throw Error('Combo burst must be an object');
       if(config.burst.enabled!==undefined){
         if(typeof config.burst.enabled!=='boolean')throw Error('Combo burst.enabled must be a boolean');
-        // One package only: the alternate burst package can no longer be armed.
-        comboPolicy.burstEnabled=false;
+        // Installers always pass false; only an explicit console call arms the
+        // read-only 30s reorder window. Keep that opt-in through map handoffs.
+        comboPolicy.burstEnabled=config.burst.enabled===true;
+        comboPolicy.burstManual=comboPolicy.burstEnabled;
       }
       if(config.burst.windowMs!==undefined){
         const value=Number(config.burst.windowMs);
@@ -1933,7 +1935,7 @@ __esmLocal175=tqActiveExtraIds;
   }
   function bossBurstStatus(){
     const now=Date.now(),metric=combatBurstWindow(metrics?.report?.()?.current,comboPolicy.burstWindowMs);
-    return {enabled:comboPolicy.burstEnabled,windowMs:comboPolicy.burstWindowMs,
+    return {enabled:comboPolicy.burstEnabled,manual:comboPolicy.burstManual,windowMs:comboPolicy.burstWindowMs,
       active:comboPolicy.burstEnabled===true&&!!burstState.key&&now<burstState.endsAt,startedAt:burstState.startedAt||null,endsAt:burstState.endsAt||null,
       casts:burstState.casts,thCasts:burstState.thCasts,thGapMs:comboPolicy.burstThGapMs,
       thGapLeftMs:burstState.lastThAt?Math.max(0,comboPolicy.burstThGapMs-(now-burstState.lastThAt)):0,
@@ -1942,7 +1944,7 @@ __esmLocal175=tqActiveExtraIds;
       complete:metric?.complete??false,bySkill:metric?.bySkill??[],
       activeOrderTop:comboPolicy.burstActiveOrder.slice(0,16),
       source:'catalog direct damage multiplier, ready variety-safe active rows only',
-      note:'Burst reorders only native-validated ready Tuyet Hoc rows during the first 30s of an encounter. It preserves cooldown, range, target and proc safety; it cannot force a server hit or kill. thGapMs is the wall-clock floor between two burst actives: the house rule (8 basics + 3s) is replaced by this gap, not removed. Lower it only if the client keeps up.'};
+      note:'Burst reorders only native-validated ready Tuyet Hoc rows during the first 30s of an encounter. It preserves cooldown, range, target and proc safety; it cannot force a server hit or kill. Automatic installers keep it off; explicit configure({burst:{enabled:true}}) is the only arming path and survives map handoffs until configure({burst:{enabled:false}}). thGapMs is the wall-clock floor between two burst actives: the house rule (8 basics + 3s) is replaced by this gap, not removed. Lower it only if the client keeps up.'};
   }
   function comboStatus(){return {source:comboPolicy.source,cadence:comboPolicy.cadence,askGapMs:askGap(),selection:'damage_first',
     askChain:{tries:ST.askTries,firstHit:ST.askFirstHit,fallbacks:ST.askFallbacks,misses:ST.askMisses,

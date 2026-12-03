@@ -35,12 +35,13 @@ Catalog đầy đủ từ client nằm ở [`MPACK_SKILL_CATALOG.md`](MPACK_SKIL
 
 ## Burst 30s cho Boss (đã bỏ — chỉ còn đường bật tay)
 
-> **Trạng thái hiện tại: TẮT Ở MỌI ĐƯỜNG TỰ ĐỘNG.** `burstEnabled` mặc định `false`, `KVPV_LINHLUNG_TH.start()` **không còn bật** burst mà còn gọi `configure({burst:{enabled:false}})` để bảo đảm nó tắt, và `11-auto-tianquan` gọi `setBurst(false)` cho đường burst theo lô. Không còn module nào tự bật. Muốn thử lại thì phải gõ tay trong console — xem mục dưới.
+> **Trạng thái hiện tại: TẮT Ở MỌI ĐƯỜNG TỰ ĐỘNG.** `burstEnabled` mặc định `false`; `KVPV_LINHLUNG_TH.start()` và `11-auto-tianquan` không còn bật burst, và `KVPV_SKILL_PACKAGE.applyToScope()` vẫn ép tắt **trừ khi người dùng đã bật tay**. Không còn module nào tự bật. Muốn thử thì gõ tay trong console — xem mục dưới. Lần bật tay được ghi ở `burst30s.manual` và sống qua các lần đổi map/tầng; gõ `configure({burst:{enabled:false}})` để tắt hẳn.
 
 `KVPV_COMBO_POLICY` có cửa sổ burst **tắt theo mặc định**. Trước đây `KVPV_LINHLUNG_TH.start()` tự gọi `configure({burst:{enabled:true,windowMs:30000}})`, nên vào tháp là burst bật suốt; đó là lý do tháp (nơi cày lâu nhất) lại lag nhất. Đã bỏ. Hiện tại chỉ bật tay được:
 
 ```js
 KVPV_COMBO_POLICY.configure({
+  thOrder: [1008, 1007, 1006, 1005, 1004, 1003, 1002, 1001],
   burst: {
     enabled: true,
     windowMs: 30000,   // 5000..300000
@@ -56,7 +57,7 @@ KVPV_COMBO_POLICY.configure({
 
 Đây là tối ưu thứ tự, không phải ép hit: vẫn giữ cooldown, tầm đánh, target, animation và mọi kiểm tra native; không đưa proc `variety 2/3` vào combo; không đổi RPC hay progress server. Burst không thể bảo đảm trúng hay bảo đảm giết Boss trong 30s — nó chỉ ưu tiên đòn có hệ số damage cao hơn trong các row mà game cho phép bắn lúc đó.
 
-Telemetry: `KVPV_COMBO_POLICY.status().burst30s`, `KVPV_LINHLUNG_TH.status().burst30s` và `KVPV_COMBAT_METRICS` đều có block `burst30s` gồm `enabled`, `active`, `windowMs`, `startedAt/endsAt`, `casts`, `thCasts`, `thGapMs`, `thGapLeftMs`, `thSkips`, `matchedDamage`, `matchedDps`, `complete`, `bySkill`, `activeOrderTop`. Dashboard có dòng **Burst 30s** ngay panel Chiến đấu & combo (hiện cả `cast (TH n)` và `giãn TH`). `matchedDamage` chỉ tính direct hit server ghép được trong cửa sổ `[startedAt, startedAt + windowMs)`; event đúng tại điểm kết thúc không được tính. `thSkips` đếm **một lần cho mỗi lần phải chờ sàn**, không phải mỗi tick, nên không bị thổi phồng bởi vòng hỏi 10 ms. Control profile vẫn là version 10 — burst là cấu hình runtime/status, không thêm field profile mới.
+Telemetry: `KVPV_COMBO_POLICY.status().burst30s`, `KVPV_LINHLUNG_TH.status().burst30s` và `KVPV_COMBAT_METRICS` đều có block `burst30s` gồm `enabled`, `manual`, `active`, `windowMs`, `startedAt/endsAt`, `casts`, `thCasts`, `thGapMs`, `thGapLeftMs`, `thSkips`, `matchedDamage`, `matchedDps`, `complete`, `bySkill`, `activeOrderTop`. Dashboard có dòng **Burst 30s** ngay panel Chiến đấu & combo (hiện cả `cast (TH n)` và `giãn TH`). `matchedDamage` chỉ tính direct hit server ghép được trong cửa sổ `[startedAt, startedAt + windowMs)`; event đúng tại điểm kết thúc không được tính. `thSkips` đếm **một lần cho mỗi lần phải chờ sàn**, không phải mỗi tick, nên không bị thổi phồng bởi vòng hỏi 10 ms. Control profile vẫn là version 10 — burst là cấu hình runtime/status, không thêm field profile mới.
 
 ### Đo A/B burst thật trong console
 
