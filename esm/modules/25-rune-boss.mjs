@@ -60,7 +60,7 @@ export function initialize(){
 
   const S={enabled:same?carry.enabled:true,timer:null,focusPaused:false,
 
-    reason:'waiting',lastError:'',requests:same?carry.requests:0};
+    reason:'waiting',lastError:'',requests:same?carry.requests:0,eventExitError:''};
   function focusOff(){return W.KVPV_TQ_FOCUS?.blocks?.('PHU'+'_VAN')===true;}
   function pauseForFocus(){
     if(focusOff()){
@@ -88,7 +88,11 @@ export function initialize(){
     if(eventHold){
       if(eventHold.phase==='opening'&&current()===2201&&!common()&&Date.now()-(S.eventExitAt||0)>=15000){
         S.eventExitAt=Date.now();
-        try{W._Ba?._$a?._Gr?.ins?.exitDungeon?.();}catch(_){}
+        // A refused exit used to vanish here: the 15s stamp was already set and the
+        // reason below reads as a normal event yield, so a stuck actor looked fine.
+        const exit=W._Ba?._$a?._Gr?.ins?.exitDungeon;
+        if(typeof exit!=='function')S.eventExitError='exitDungeon_unavailable';
+        else try{exit.call(W._Ba._$a._Gr.ins);S.eventExitError='';}catch(e){S.eventExitError=String(e?.message??e);}
       }
       S.reason='yield_event_'+(eventHold.key||'');return;
     }
@@ -124,7 +128,7 @@ return S.enabled;},start,stop,sync:tick,
 
     status:__captureESMFunction((__esmLocal12=(()=>({enabled:S.enabled,focusPaused:S.focusPaused,focusOff:focusOff(),actor,reason:S.reason,pending:null,
 
-      floor:Number(model()?.currLv),finished:Number(model()?.finishLv),requests:S.requests,lastError:S.lastError,
+      floor:Number(model()?.currLv),finished:Number(model()?.finishLv),requests:S.requests,lastError:S.lastError,eventExitError:S.eventExitError,
 
       goalDistance:302,recoveryEnabled:true,finishBossHpPct:2,allowKNB:false}))),"status"),
 
