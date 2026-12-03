@@ -1078,3 +1078,59 @@ if(!(Number(damage)>0)){
 **Lưu ý chi phí (đã đo)**: mỗi lượt TH bị từ chối chỉ chiếm **một slot ask ~10 ms**, không đẩy basic ra khỏi làn (tỉ lệ dispatch basic:TH ≈ 15:1 theo `cadence`). Nên kể cả khi xác nhận cổng chung, mức tăng sát thương từ việc siết nhịp TH là **nhỏ** — đừng kỳ vọng lớn.
 
 **Verify**: `node --check` OK; build `74c335173ee7`; `scenarios:check failures:[]`; live `KVPV_INIT_ERRORS`=0, `report().zeroDamage` có mặt trên cả 2 tab.
+
+#### #67d — Đo lại: bác bỏ "cổng TH chung", tìm ra chỗ bỏ đói calibration (build `8fe3237cdde9`)
+
+#67c đặt câu hỏi đúng nhưng **đọc sai** vì hai bộ đếm `zeroById` và `calibRow.unconfirmed` reset ở hai mốc khác nhau (target change vs cả wave). Bản #67d ghép chúng vào **cùng một mốc**: `unconfirmedById` tăng ngay trong `expire()`, cạnh `zeroById`, cùng reset.
+
+**Kết quả đo trên tab chính (boss `10229146465579`, scene `1009`, khoảng cách `305,68`)**
+
+`zeroDamage`:
+
+| id | byId (trượt thật) | unconfirmedById |
+|---|---|---|
+| 1001 | 0 | 6→13 |
+| 1002 | 0 | 4→9 |
+| 1003 | 0 | 3→7 |
+| 1004 | 0 | 4 |
+| 1005 | 0 | 2→5 |
+| 1006 | 0 | 1→4 |
+| 1007 | 0 | 1→3 |
+| 1008 | 0 | 1→3 |
+
+⇒ **20–70 lượt TH, không một event nào — kể cả event trượt.** Id TH vắng hoàn toàn trong `byId`. Theo quy tắc đọc của #67c thì đây là "server không xử lý cast", không phải trượt.
+
+**Nhưng hai giả thuyết của tôi sau đó đều bị dữ liệu bác bỏ:**
+
+1. *"Client từ chối cast"* — sai. `report().nativeCombat.dispatch` = `calls 542 / signals 542 / silent 0`. Mọi lượt gọi `combat()` đều phát ra event 1039 khớp đúng `(targetId, id)`. Cổng ask **không hề** đóng, nên **mọi chỉnh nhịp gửi đều vô nghĩa** — đây là lý do tôi không sửa gì ở phía nhịp.
+2. *"Một cổng TH chung ~25–30 s phía server"* — **sai**. Thêm `thHitAt` (mốc thời gian hit TH) và đọc được `gapsMs: [26675, 4162]`: hai hit TH cách nhau **4,2 s**. Cổng cứng 25–30 s không thể cho phép điều đó. Cooldown riêng từng skill (7/10/13/15/17/20/24/30 s, cộng lại ≈ 1,75 s một lượt) giải thích đủ. **Bỏ giả thuyết cổng chung.**
+
+**Lỗi thật lộ ra qua `TUYET_HOC_LOCKED`:**
+
+```
+1008 hits 0 unconfirmed 3   (coef 3,0)
+1007 hits 0 unconfirmed 3   (2,5)
+1006 hits 0 unconfirmed 4   (2,35)
+1005 hits 0 unconfirmed 5   (2,2)
+1004 hits 2 unconfirmed 4   (2,05)  ← khoá calibration
+1003 hits 0 unconfirmed 7
+1002 hits 0 unconfirmed 9
+1001 hits 1 unconfirmed 13  (1,6)
+```
+
+`thCalibration.maxUnconfirmedPerSkill = 3` là **hằng số cứng**. Với tỉ lệ land thật ~1/24, ba lượt là **12%** cơ hội có hit. Nên ba skill mạnh nhất (`1008`, `1007`, `1006` — hệ số 3,0 / 2,5 / 2,35) bị bỏ **trước khi** bất kỳ hit nào xuất hiện, và calibration khoá vào `1004` (2,05) nhờ **hai hit may mắn**. Đây là **bỏ đói calibration**, không phải lỗi tầm bắn hay nhịp.
+
+**Sửa** (`08-range-evidence.mjs`): ngân sách bỏ cuộc suy từ tỉ lệ land **quan sát được**, không dùng hằng số.
+
+```js
+function thAttemptBudget(){const landed=ST.thLanded,seen=ST.thSeen;
+  return landed>0?Math.min(40,Math.max(thCalibration.maxUnconfirmedPerSkill,Math.ceil((seen+landed)/landed))):thCalibration.maxUnconfirmedPerSkill;}
+```
+
+`ST.thSeen` tăng trong `expire()` cho id 1001..1008; `ST.thLanded` chỉ tăng ở nhánh **khớp duy nhất** (không tính `EXTRA-HIT-CREDIT`, vì một cast sinh nhiều số sát thương). Hai chỗ dùng: `complete` (dòng 1411) và `preferredTh` (dòng 2203). Reset trong `start()`.
+
+Ải khoẻ vẫn chốt trong 3 lượt (tỉ lệ land cao ⇒ ngân sách về 3); ải bị chặn thì giữ lượt cho skill mạnh thay vì bỏ đói. Trần 40 để không quét vô hạn.
+
+**Bài học về công cụ**: `gapsMs` ra `1 ms` và `0 ms` đã tự tố cáo một lỗi trong chính công cụ — `thHitAt` đếm **số sát thương**, không đếm **lần cast**. Đã tách: `thHitAt` giữ nguyên (khoảng cách số sát thương vẫn hữu ích), còn `thLanded` chỉ đếm cast khớp duy nhất. Nếu không đọc `gapsMs` thì `thLanded` sẽ thổi phồng tỉ lệ land và ngân sách lại bị kéo về 3.
+
+**Verify**: `node --check` OK; build `8fe3237cdde9`; `scenarios:check failures:[]`; `dispatch.silent`=0 trên cả 2 tab; `report().thHitGap` có `attemptBudget`/`seen`/`landed`.

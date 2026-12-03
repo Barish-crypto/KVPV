@@ -882,13 +882,23 @@ __esmLocal43=setScanInterval;
 
     moves:0,castAttempts:0,confirmedPairs:0,basicImpactSerial:null,basicTailReleases:0,lastDistance:null,lastHitDistance:null,
 
-    arrivalSample:null,arrivalSnap:false,positionSample:null,positionRetries:0,positionOffset:0,positionCommands:0,positionPause:null,positionRecovery:0,movement:[],positioning:true,ownMove:false,moveGoal:null,lastInvocation:-Infinity,lastTHAt:-Infinity,fastCasts:0,blockedSteering:0,tqWeaveTuyet:false,tqTuyetCursor:0,askTries:0,askFallbacks:0,askMisses:0,askFirstHit:0,thCooldownSkips:0,thCastAt:{},extraHits:0,jumpInBasicSkips:0,farRingJumpSkips:0,burstThSkips:0,foreignHits:0,foreignDamage:0,foreignById:{},zeroById:{},
+    arrivalSample:null,arrivalSnap:false,positionSample:null,positionRetries:0,positionOffset:0,positionCommands:0,positionPause:null,positionRecovery:0,movement:[],positioning:true,ownMove:false,moveGoal:null,lastInvocation:-Infinity,lastTHAt:-Infinity,fastCasts:0,blockedSteering:0,tqWeaveTuyet:false,tqTuyetCursor:0,askTries:0,askFallbacks:0,askMisses:0,askFirstHit:0,thCooldownSkips:0,thCastAt:{},extraHits:0,jumpInBasicSkips:0,farRingJumpSkips:0,burstThSkips:0,foreignHits:0,foreignDamage:0,foreignById:{},zeroById:{},unconfirmedById:{},thHitAt:[],thSeen:0,thLanded:0,
 
     finishTarget:null,finishCursor:0,finishLastMove:-Infinity,finishMoveAttempts:0,lastBackgroundTick:-Infinity,skillCursor:0,lastOwnerPhase:null,resumes:0,lastReason:'off',lastError:'',tqSelectedBasic:null,scaledTowerSkillAnimations:0,scaledTowerBasicAnimations:0,
     ringRecoveryAt:null,ringRecoveryDistance:null,ringRecoveryRetries:0,
     lastBossKey:null,lastBossPos:null,centerTap:{active:false,phase:'idle',key:null,pos:null,goal:null,at:0,doneKey:null,taps:0,probe:false,probeKey:'',probeAttempts:0,probeAt:0,runAt:0,runX:null,runY:null},
     castBlock:null,blockedBy:{},history:[]};
   const thCalibration={autoLocked:false,skillId:null,completedAt:null,reason:'not_started',minHitsPerSkill:2,maxUnconfirmedPerSkill:3};
+  // A Tuyet Hoc cast is cooldown-legal long before the server answers it: on a
+  // gated target only ~1 in 24 produces any event at all (measured 3 hits /
+  // 70 casts, and the 4.2s and 26.7s gaps between hits rule out a shared 30s
+  // gate). Giving up after a fixed 3 unconfirmed therefore abandons the strong
+  // skills unmeasured - 1008 (coefficient 3.0) was dropped at 3 attempts while
+  // 1004 (2.05) locked the calibration on 2 lucky hits. Scale the give-up budget
+  // by the landing rate actually observed, so a healthy target still settles in
+  // 3 and a gated one keeps trying instead of starving the roster.
+  function thAttemptBudget(){const landed=ST.thLanded,seen=ST.thSeen;
+    return landed>0?Math.min(40,Math.max(thCalibration.maxUnconfirmedPerSkill,Math.ceil((seen+landed)/landed))):thCalibration.maxUnconfirmedPerSkill;}
 
   const mixed={enabled:true,primary:false,primaryStreak:0,hitQuota:null,confirmedSinceTH:0,thCycles:0,rotation:[],rotationCursor:0,wantBasic:false,suspended:false,unconfirmed:0,basicPaceMs:null,ready:new Map(),attempts:0,hits:0,damage:0,examples:[]};
   let mixedTargetKey=null;
@@ -1408,7 +1418,7 @@ __esmLocal157=candidate;
     const rows=roster.map(__captureESMFunction((__esmLocal164=(id=>{const c=calibRow(id)||{hits:0,attempts:0,unconfirmed:0,damage:0,proofs:0,distance:0};return {id,hits:c.hits,attempts:c.attempts,unconfirmed:c.unconfirmed,
       averageDamage:c.hits?c.damage/c.hits:0,damagePerAttempt:c.attempts?c.damage/c.attempts:0,
       verified:c.proofs>=CFG.minCastConfirmations,verifiedDistance:c.distance};})),""));
-    const complete=rows.length>0&&rows.every(__captureESMFunction((__esmLocal165=(x=>x.hits>=thCalibration.minHitsPerSkill||x.unconfirmed>=thCalibration.maxUnconfirmedPerSkill)),""));
+    const complete=rows.length>0&&rows.every(__captureESMFunction((__esmLocal165=(x=>x.hits>=thCalibration.minHitsPerSkill||x.unconfirmed>=thAttemptBudget())),""));
     // Rank by damage per ATTEMPT, not per hit. The lock used to take the highest
     // mean damage among the hits, which rewards a skill that lands rarely: live on
     // one Tian Quan wave 1006 averaged 9.25e9 per hit but only landed 2 of 17
@@ -2200,7 +2210,7 @@ __esmLocal175=tqActiveExtraIds;
         if(ST.mode==='SCAN'&&!thIds.some(__captureESMFunction((__esmLocal399=(id=>Number(calibRow(id)?.hits)>0)),""))){
           for(const id of thIds){
             const m=calibRow(id);
-            if(!m||(m.hits<thCalibration.minHitsPerSkill&&m.unconfirmed<thCalibration.maxUnconfirmedPerSkill)){preferredTh=id;break;}
+            if(!m||(m.hits<thCalibration.minHitsPerSkill&&m.unconfirmed<thAttemptBudget())){preferredTh=id;break;}
           }
         }
         if(!preferredTh){const occ=Number(ST.targetOcc);if(occ>0){let bestScore=0;
@@ -2431,7 +2441,7 @@ __esmLocal187=settle;
 
   
 
-  function expire(){const t=Date.now();for(const c of ST.casts)if(!c.used&&t-c.time>CFG.castTtlMs){c.used=true;stats(c.occ,c.id).unconfirmed++;const cr=calibRow(c.id,true);if(cr)cr.unconfirmed++;metrics?.result(c.serial,false,0,c.metricsInterrupted===true);
+  function expire(){const t=Date.now();for(const c of ST.casts)if(!c.used&&t-c.time>CFG.castTtlMs){c.used=true;stats(c.occ,c.id).unconfirmed++;ST.unconfirmedById[c.id]=(ST.unconfirmedById[c.id]||0)+1;if(c.id>=1001&&c.id<=1008)ST.thSeen++;const cr=calibRow(c.id,true);if(cr)cr.unconfirmed++;metrics?.result(c.serial,false,0,c.metricsInterrupted===true);
 
       if(c.mixedBasic&&!c.metricsInterrupted&&c.targetId===identity(ST.target)&&!tqFive?.active()){mixed.unconfirmed++;if(mixed.hits===0&&mixed.unconfirmed>=3&&!mixed.suspended){mixed.suspended=true;mixed.wantBasic=false;note('BASIC-SUSPENDED',{reason:'three_unconfirmed_basic_results',bossId:c.targetId});}}
 
@@ -2989,7 +2999,7 @@ __esmLocal238=dungeonFinishBasic;
         const amount=Number(damage);
         const metric=stats(extra.occ,id);metric.hits++;metric.damage+=amount;
         const cr=calibRow(id,true);if(cr){cr.hits++;cr.damage+=amount;}
-        if(tqFive?.active()&&id>=1001&&id<=1008){const row=cosmic.thMeasured.get(id)||{hits:0,damage:0};row.hits++;row.damage+=amount;keepRecentHit(row,amount);cosmic.thMeasured.set(id,row);}
+        if(tqFive?.active()&&id>=1001&&id<=1008){const row=cosmic.thMeasured.get(id)||{hits:0,damage:0};row.hits++;row.damage+=amount;keepRecentHit(row,amount);cosmic.thMeasured.set(id,row);if(ST.thHitAt.length>31)ST.thHitAt.shift();ST.thHitAt.push(t);}
         if(extra.basicCast){mixed.hits++;mixed.damage+=amount;
           if(tqFive?.active()&&isBasic(id)){const sample=thGap.measured.get(id)||{hits:0,damage:0};sample.hits++;sample.damage+=amount;keepRecentHit(sample,amount);thGap.measured.set(id,sample);}}
         ST.extraHits++;hitDiagnostics.accepted++;
@@ -3051,7 +3061,8 @@ __esmLocal238=dungeonFinishBasic;
     const cr=calibRow(id,true);if(cr){cr.hits++;cr.damage+=Number(damage);cr.proofs++;
       const v=Math.min(Number(cast.distance)||0,Number(d)||0);if(v>cr.distance)cr.distance=v;}
     if(tqFive?.active()&&id>=1001&&id<=1008){const row=cosmic.thMeasured.get(id)||{hits:0,damage:0};
-      row.hits++;row.damage+=Number(damage);keepRecentHit(row,damage);cosmic.thMeasured.set(id,row);}
+      row.hits++;row.damage+=Number(damage);keepRecentHit(row,damage);cosmic.thMeasured.set(id,row);
+      ST.thLanded++;if(ST.thHitAt.length>31)ST.thHitAt.shift();ST.thHitAt.push(t);}
 
     note('CONFIRMED',{id,castDistance:cast.distance,hitDistance:+d.toFixed(2),pairs:set.size});
 
@@ -3089,7 +3100,7 @@ __esmLocal246=unlisten;
       mixed.wantBasic=mixed.primary&&(mixed.hitQuota===null||mixed.confirmedSinceTH<mixed.hitQuota);
       mixed.suspended=false;mixed.unconfirmed=0;mixed.ready.clear();hitDiagnostics.received=0;
       hitDiagnostics.accepted=0;hitDiagnostics.rejected={};hitDiagnostics.recent=[];
-      ST.foreignHits=0;ST.foreignDamage=0;ST.foreignById={};ST.zeroById={};
+      ST.foreignHits=0;ST.foreignDamage=0;ST.foreignById={};ST.zeroById={};ST.unconfirmedById={};ST.thHitAt=[];
       mixed.attempts=0;mixed.hits=0;mixed.damage=0;mixed.examples=[];
     }
     ST.targetOcc=Number(prop(t,'occ'));
@@ -4017,7 +4028,7 @@ __esmLocal300=statusImpl;
 
     __getKVPV7()?.setTrialRange?.(CFG.max);
 
-    resetRingRecovery();ST.positionSample=null;ST.positionRetries=0;ST.positionOffset=0;ST.positionCommands=0;ST.positionPause=null;ST.positionRecovery=0;if(mode==='SCAN'){thCalibration.autoLocked=false;thCalibration.skillId=null;thCalibration.completedAt=null;thCalibration.reason='measuring_confirmed_damage';}ST.mode=mode;ST.running=true;ST.positioning=true;ST.moveGoal=null;ST.lastMove=-Infinity;ST.lastOwnerPhase=null;ST.lastReason='starting';ST.lastError='';
+    resetRingRecovery();ST.positionSample=null;ST.positionRetries=0;ST.positionOffset=0;ST.positionCommands=0;ST.positionPause=null;ST.positionRecovery=0;if(mode==='SCAN'){thCalibration.autoLocked=false;thCalibration.skillId=null;thCalibration.completedAt=null;thCalibration.reason='measuring_confirmed_damage';}ST.mode=mode;ST.running=true;ST.positioning=true;ST.moveGoal=null;ST.lastMove=-Infinity;ST.lastOwnerPhase=null;ST.lastReason='starting';ST.lastError='';ST.thSeen=0;ST.thLanded=0;
 
     if(ST.timer==null)restartScanTimer();ensureScanMates();tick();return status(false);
 
@@ -4336,8 +4347,10 @@ __esmLocal318=stop;
       hitDiagnostics:JSON.parse(JSON.stringify(hitDiagnostics)),
       foreignDamage:{hits:ST.foreignHits,damage:ST.foreignDamage,byId:JSON.parse(JSON.stringify(ST.foreignById)),
         note:'Our own damage from sources the selector cannot offer (learned off-row skills, marker-0 procs, mount line). Counted for reporting only: never calibRow, thMeasured or mixed. Off-row skills cannot be scheduled: the native combat component only dispatches what selectSkill() chose, and it never offers an id outside _rtt/_wet (measured: native_selector_cannot_offer_2016).'},
-      zeroDamage:{byId:JSON.parse(JSON.stringify(ST.zeroById)),
-        note:'Events we received with damage<=0 (client flag 8) counted by skill id. A Tuyet Hoc id here means the cast reached the server and missed; a Tuyet Hoc id that is absent while unconfirmed climbs means the cast was never processed at all.'},
+      zeroDamage:{byId:JSON.parse(JSON.stringify(ST.zeroById)),unconfirmedById:JSON.parse(JSON.stringify(ST.unconfirmedById)),
+        note:'Both counters share one reset boundary (target change), so they are read as a pair. byId[id]>0 means the cast reached the server and missed; unconfirmedById[id]>byId[id] means that many casts were never processed at all.'},
+      thHitGap:{gapsMs:ST.thHitAt.slice(1).map((t,i)=>t-ST.thHitAt[i]),count:ST.thHitAt.length,attemptBudget:thAttemptBudget(),seen:ST.thSeen,landed:ST.thLanded,
+        note:'gapsMs is between damage numbers, not casts: one Tuyet Hoc cast can land the normal number plus the huixin/shens components 0..400 ms apart, so a 0-1 ms gap is one cast. seen/landed count casts only (expired vs uniquely matched) and drive attemptBudget.'},
       nativeCombat:{
         dispatch:{observed:!!dispatch.actor,calls:dispatch.calls,signals:dispatch.signals,silent:dispatch.silent,recent:dispatch.recent.slice()},
         targetId:identity(combat?.target),trackedTargetId:identity(ST.target),internalTargetId:identity(combat?._wft),
