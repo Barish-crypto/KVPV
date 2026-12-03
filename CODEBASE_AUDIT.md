@@ -13,12 +13,12 @@ Audit read-only, thực hiện trước khi sửa code. Phạm vi: toàn bộ re
 | Module ESM trong manifest | 127 |
 | Module nằm trong `initializedModules` | 125 |
 | LOC nguồn ESM (`api.mjs` + `index.mjs` + `modules/*.mjs`) | 113.869 |
-| LOC riêng `modules/*.mjs` | 98.280 |
-| Module lớn nhất | `04-engine.mjs` — 46.498 LOC |
-| Bundle `KVPV_V1_FULL.js` | 3.754.435 bytes |
-| Bundle `KVPV_V1_ESM.js` | 3.754.450 bytes |
-| Android userscript | 3.760.714 bytes |
-| Build ID hiện tại | `54416ae14aaa` |
+| LOC riêng `modules/*.mjs` | 98.280 → **99.065** (2026-12-03) |
+| Module lớn nhất | `04-engine.mjs` — 46.498 → **46.526** LOC |
+| Bundle `KVPV_V1_FULL.js` | 3.754.435 → **3.785.621** bytes |
+| Bundle `KVPV_V1_ESM.js` | 3.754.450 → **3.785.282** bytes |
+| Android userscript | 3.760.714 bytes (chưa build lại trong đợt 2026-12-03) |
+| Build ID hiện tại | `54416ae14aaa` → **`cc950e9afd46`** |
 | Dependency ngoài | `esbuild@^0.28.2` (dev) |
 | `tsconfig.json` / `jsconfig.json` | không có |
 
@@ -47,22 +47,22 @@ Không có dependency cycles, không có module orphan sau đợt dọn `01-iden
 | Vấn đề | File | Bằng chứng | Phương án | Rủi ro |
 |---|---|---|---|---|
 | Entry ESM dư ở runtime | `esm/index.mjs` | 15.325 dòng, ~7.334 import hàm, ~7.330 re-export, 4 export map; `build.cjs:177` dùng runtime sinh riêng | Giữ làm catalog/public ESM surface; **không xóa vội** | Phá `export *`, public API và validation của build |
-| Probe scope lặp trong hot path | `esm/modules/09-combat-engine.mjs:123,252,273,285,291,299,332,356` | `KVPV_FAR_SCOPE.status()` ~8 lần/tick; `ring()` tự probe lại | Chụp 1 snapshot `scope/kind` sau `:244`, tái dùng cho pre-claim reads | Phải giữ nguyên validation ngay trước cast (`:316-332`) |
-| Validator dashboard nhân đôi | `esm/modules/72-desktop-control.mjs:120-127` vs `:136-158` | `valid()` và `invalidReason()` cùng 18 field, cùng range | Một field validator trả reason; `valid() = !invalidReason(p)` | Giữ nguyên token/order reason cho error `:201` |
-| Guard red-dot lặp ~50 chỗ | `esm/modules/01-red-dot-module.mjs` (vd `:1931,2341,2390,2433,2445,2478,3637,3677,3706,3862,3916,3964,4011,4058,4117,4168,4928,5005,5048,5095,5212,5260,5310`) | Cùng tổ hợp `!owned() || !svipContext() || userUI || beforeTask()` | Dùng 1 predicate chung cho các ca byte-identical | Giữ reason `waiting_safe_context` và side-effect như `restoreBulkBless` |
+| Probe scope lặp trong hot path | `esm/modules/09-combat-engine.mjs` (số dòng cũ đã lệch) | **Đo lại 2026-12-03: `09-combat-engine.mjs` chỉ còn 1 ref `KVPV_FAR_SCOPE` (dòng import) — mục này đã sạch.** Vấn đề cùng loại còn nằm ở `08-range-evidence.mjs` (26 chỗ) | ✅ Đã xử lý ở `08-range-evidence` bằng cách truyền `kind`/`scope?.kind` vào `atPosition`/`tqStandStill`/`askGap` — xem §7 | — |
+| Validator dashboard nhân đôi | `esm/modules/72-desktop-control.mjs:120-127` vs `:136-158` | `valid()` và `invalidReason()` cùng 18 field, cùng range | ✅ Đã gộp: `function valid(p){return invalidReason(p)==='unknown';}` | — |
+| Guard red-dot lặp **20 chỗ** (đếm lại 2026-12-03; con số "~50" cũ là **sai**) | `esm/modules/01-red-dot-module.mjs` | Cùng tổ hợp `!owned() || !svipContext() || userUI || beforeTask()`: 6 chỗ có thêm `!S.enabled`, 14 chỗ không. Ngoài ra 1 chỗ `svipContext(redId===78)` và 2 chỗ **thiếu** `!svipContext()` (guard yếu hơn) — không gộp | ✅ Đã gộp thành `safeContext()` — xem §7 | Giữ nguyên reason `waiting_safe_context` và thứ tự short-circuit |
 | Logic unreachable nhưng export vẫn live | `esm/modules/01-parallel-actions.mjs:127,198,215,365,426` | `S.enabled=false`, `start()` no-op → ~300 dòng dispatch/observe không chạy; watchGlobal `:430` vẫn live | **Không xóa**: index fan-out import mọi export | Xóa đổi public API |
-| Churn array/Set ở 1ms tick | `09-combat-engine.mjs:302-305,351-359`, `50-companion-combat.mjs:547-560`, `08-range-evidence.mjs:1344` | Cấp phát mới mỗi tick cho `ids`/`confirmedRanged`, preview 4 selector, `role()` 2-3 lần | Tái dùng buffer/module-scope; chỉ preview companion thuộc quyền | Nhạy boundary cooldown; giữ revalidate khi đổi target/scope |
+| Churn array/Set ở 1ms tick | `09-combat-engine.mjs`, `50-companion-combat.mjs`, `08-range-evidence.mjs` (số dòng cũ đã lệch) | Cấp phát mới mỗi tick: `[..._rtt,..._wet]`, `.filter().map()` dựng Set, preview 4 selector, `role()` gọi 2-3 lần | ✅ Đã xử lý phần lớn — xem §7 (`#18`, `#19`) | Nhạy boundary cooldown; giữ revalidate khi đổi target/scope |
 
 ### P3 — Code chết/độ phức tạp thấp hơn
 
-- `esm/modules/72-desktop-control.mjs:72,269`: `stageStopRevision` / `stageStopApi` chỉ ghi, không đọc — xóa an toàn.
+- ✅ `esm/modules/72-desktop-control.mjs`: `stageStopRevision` / `stageStopApi` đã xóa (kiểm lại 2026-12-03: không còn trong file).
 - `esm/api.mjs`: 9 getter không được import (`:31 BUFF_INSPECT`, `:81 FREE_TQ_REWARDS`, `:108 MAP_TASK_ROUTER`, `:148 COMBAT_VISUAL`, `:150 ASK_GAP_MS`, `:152 MOVE_ATTACK`, `:158 SELF_INVINCIBILITY`, `:183 TOWER_SKILLS`, `:192 TQ_FOCUS`). `:148/:150` là API console có tài liệu; cân nhắc giữ toàn bộ vì `export *` là public surface.
 - 11 `local_*` export chết: `00-far-scope.mjs:65`, `00-skill-pacing.mjs:45`, `04-engine.mjs:3622,6028`, `08-range-evidence.mjs:742,743`, `09-combat-engine.mjs:56`, `09-tq-ma-than.mjs:31`, `75-pvp-luofeng.mjs:71`, `78-tula-pvp.mjs:67,68`. Không nằm trong `manifest.localFunctions`, không có import chéo.
 - `live/runtime-bundles.cjs:162-171`: `profileRuntime`, `createProfileResolver`, `modulesForProfile`, `normalizeModuleSet`, `replaceRuntime` không có consumer trong repo; `moduleCatalog()` đọc manifest/schema tới 4 lần mỗi lần compile profile.
-- `build.cjs:173`: `consolidatedSources=[]` luôn rỗng nhưng được ghi vào metadata và `MANIFEST.json`.
-- `esm/modules/12-basic-outside.mjs:206,212`: `pveBasic` và `basic` cùng giá trị — có thể alias.
-- `esm/modules/08-range-evidence.mjs:1353`: `eligible(t, scope = status?.())` không dùng `scope` — bỏ default.
-- `README.md:54` mô tả sai `build.cjs` đóng gói `index.mjs` vào FULL.
+- ✅ `build.cjs`: `consolidatedSources=[]` đã bỏ khỏi build/metadata/MANIFEST (kiểm lại 2026-12-03).
+- ❌ `esm/modules/12-basic-outside.mjs:206,212`: `pveBasic` và `basic` cùng giá trị nhưng **không alias được** — mỗi hàm gán một `__esmLocal` riêng (`__esmLocal1` / `__esmLocal2`), alias sẽ làm `export {__esmLocal2 as local_basic_2}` thành `undefined`. Giữ nguyên.
+- ✅ `esm/modules/08-range-evidence.mjs`: `eligible(t, scope = status?.())` đã bỏ param `scope` chết (2026-12-03).
+- ✅ `README.md:54` đã sửa: hiện ghi đúng `esm/index.mjs` là catalog/validate/public ESM surface, **không** được nhúng trực tiếp vào FULL.
 
 ### P4 — Chuẩn hóa, rủi ro thấp nhưng lợi ích nhỏ
 
@@ -71,18 +71,18 @@ Không có dependency cycles, không có module orphan sau đợt dọn `01-iden
 
 ## 4. Kế hoạch tối ưu (chọn nhóm nhỏ, an toàn trước)
 
-Nhóm 1 — rủi ro rất thấp, thực hiện ngay:
-1. Xóa `stageStopRevision`/`stageStopApi` khỏi `72-desktop-control.mjs`.
-2. Gộp `valid()` vào `invalidReason()` trong `72-desktop-control.mjs`, giữ nguyên reason tokens.
-3. Xóa `consolidatedSources` khỏi `build.cjs` / metadata / MANIFEST.
-4. Alias `pveBasic`/`basic` trong `12-basic-outside.mjs`; bỏ `scope` default trong `08-range-evidence.mjs:1353`.
-5. Xóa 11 `local_*` export chết đã chứng minh ở P3.
-6. Sửa `README.md:54` cho đúng luồng build.
+Nhóm 1 — rủi ro rất thấp — **ĐÃ XONG** (kiểm lại 2026-12-03):
+1. ✅ Xóa `stageStopRevision`/`stageStopApi` khỏi `72-desktop-control.mjs`.
+2. ✅ Gộp `valid()` vào `invalidReason()` trong `72-desktop-control.mjs`, giữ nguyên reason tokens.
+3. ✅ Xóa `consolidatedSources` khỏi `build.cjs` / metadata / MANIFEST.
+4. ⚠️ Alias `pveBasic`/`basic`: **không làm** (phá `__esmLocal2` export). Bỏ `scope` default trong `08-range-evidence.mjs`: ✅ đã làm.
+5. ⬜ Xóa 11 `local_*` export chết ở P3 — **chưa làm**, chờ duyệt (đổi public surface `export *`).
+6. ✅ Sửa `README.md:54`.
 
-Nhóm 2 — rủi ro trung bình, cần review kỹ:
-- Chụp snapshot `FAR_SCOPE` một lần trong `09-combat-engine.mjs` nhưng giữ re-validation trước cast.
-- Tái dùng buffer ids/confirmedRanged; tối ưu `role()` trong `08-range-evidence.mjs`.
-- Rút guard red-dot lặp thành predicate dùng chung cho ca byte-identical.
+Nhóm 2 — rủi ro trung bình — **ĐÃ XONG** ở đợt 2026-12-03 (xem §7):
+- ✅ `09-combat-engine.mjs`: mục "snapshot FAR_SCOPE" không còn áp dụng — file chỉ còn 1 ref (import). Phần cấp phát `.filter().map()` đã bỏ.
+- ✅ Tái dùng buffer ở `50-companion-combat.mjs`; `role()` dedupe trong `08-range-evidence.mjs`.
+- ✅ Rút guard red-dot thành `safeContext()` (20 chỗ).
 
 Nhóm 3 — không tự ý làm:
 - Xóa 9 getter `api.mjs`, gộp module stub, đụng `esm/index.mjs`, đụng `01-parallel-actions.mjs`, gom helper sinh source. Cần phê duyệt riêng vì đổi public API/schema.
@@ -96,3 +96,38 @@ Nhóm 3 — không tự ý làm:
 ## 6. Kết luận ngắn
 
 Codebase ổn định về cấu trúc, không có cycle, không còn module orphan sau đợt dọn trước. Độ phức tạp lớn nhất nằm ở `04-engine.mjs` (46k LOC) và lớp catalog `esm/index.mjs` (15k LOC) — cả hai đều là public/runtime-critical, không nên đụng trong đợt tối ưu nhỏ này. Các thay đổi an toàn nhất nằm ở state chết, validator nhân đôi, alias local và metadata build.
+
+---
+
+## 7. Re-audit 2026-12-03 — kết quả thực thi
+
+Đợt này đóng Nhóm 1 và Nhóm 2 của §4, đồng thời rà riêng `04-engine.mjs` (chỉ đọc).
+Build cuối: **`cc950e9afd46`**. Không chạy test theo chỉ thị hiện hành.
+
+### 7.1 Bốn thay đổi đã áp dụng
+
+| # | Commit | File | Nội dung | Build |
+|---|---|---|---|---|
+| 17 | `a4ef359` | `08-range-evidence.mjs` | `atPosition(r,kind)` nhận kind từ ngoài; `castReady` truyền `scope?.kind`; dedupe `role()` ở `settle`/`basicPendingBlocks`/`tqTuyetHocOwned`/`tqActiveRowReady`; bỏ param `scope` chết của `eligible(t)` | `9998fa628f6b` |
+| 18 | `477840c` | `01-red-dot-module.mjs`, `50-companion-combat.mjs`, `09-combat-engine.mjs` | `safeContext()` thay 20 chỗ guard lặp; `playerSkill` bỏ spread mảng; `SCAN_CONTEXT_KEYS` hoist; `knownBefore`/`known` dựng Set trực tiếp; `enabledIds` short-circuit khi không có transform | `fe6175a11c2b` |
+| 19 | `c70f536` | `08-range-evidence.mjs` | `tqStandStill(kind)` nhận kind; `atPosition` truyền vào → mỗi lần `atPosition` còn **1** probe thay vì 2; `stopHook` và nhánh dispatch truyền snapshot có sẵn | `29e57ae16036` |
+| 20 | `581200b` | `08-range-evidence.mjs` | `tick()` dùng chung 1 snapshot `scope` cho `effectiveScanMs`/`restartScanTimer`/`askGap` → **2 probe/tick còn 1** | `cc950e9afd46` |
+
+Nguyên tắc đã giữ ở cả 4 đợt: không memoize `status()` xuyên tick (rủi ro stale ở biên inside/outside), không đổi ownership/cooldown/gate/RPC, giữ nguyên thứ tự short-circuit của mọi guard.
+
+### 7.2 Rà `04-engine.mjs` (46.526 LOC) — chỉ đọc, không sửa
+
+| Mã | Mức | Phát hiện |
+|---|---|---|
+| F1 | 🟡 | **`exitDungeon()` bị nuốt lỗi im lặng** — dòng 7084: `try{exitDungeon();}catch(_){}` trong nhánh nhường map khi `EVENT_PRIORITY.hold()` phase `opening`. Nếu exit thất bại, không ghi `lastError`/reason/unverified, mà `tuVuot.yieldExitAt` đã đóng dấu **trước** nên lần retry kế bị hoãn 15s. Đây là đường exit duy nhất trong repo không có verify — các đường khác đều verify sau 3s và có trạng thái `exit_unverified`. |
+| F2 | 🟢 | **Timer discipline sạch.** 18/20 điểm tạo timer dùng registry chung `__getKVPV94()?.timers`. 2 chỗ dùng `setInterval` trần (`:30562` Linh Lung 9.2.3, `:30781`) nhưng **đều có `clearInterval` tương ứng trong `stop()` của chính controller** (đã đối chiếu từng cặp). Không có rò rỉ. |
+| F3 | 🟢 | **Không có lỗi gọi nhầm `stop`/`tick`.** 4 `function stop()` và 3 `function tick()` cùng tên ở cấp module trông như shadowing, nhưng chúng nằm trong các IIFE riêng; bundle có `stop2/stop3/stop4/stop5`, `tick2` là do esbuild flatten IIFE khi đóng gói, **không phải lỗi source**. Đã bác bỏ giả thuyết. |
+| F4 | 🟢 | **Không có rò rỉ timer kiểu #90/#91.** Toàn bộ 32 điểm gán `S.timer=` đều có đường clear trong `stop()` cùng controller. 463 `catch`, chỉ 2 cái rỗng (`:7084` = F1, `:30158` = fallback `kind=null` vô hại). |
+
+Kết luận F: `04-engine.mjs` có kỷ luật vòng đời tài nguyên tốt hơn phần còn lại của codebase. Vấn đề không phải rò rỉ mà là **khả năng quan sát** — một số nhánh thất bại im lặng (F1 là ca rõ nhất).
+
+### 7.3 Đề xuất chưa thực hiện
+
+- **F1** — sửa tối thiểu 3 dòng, không đổi luồng retry: bắt `e` và ghi `tuVuot.lastYieldError`. Chưa làm, chờ duyệt vì đụng `04-engine.mjs`.
+- **P3** — 11 `local_*` export chết: chưa xóa, chờ duyệt (đổi public surface `export *`).
+- **`askGap()`** vẫn probe `status()` ở 5 call site ngoài `tick()` (dispatch/combo/status). Chưa tối ưu vì các chỗ đó không có snapshot sẵn trong cùng luồng.
