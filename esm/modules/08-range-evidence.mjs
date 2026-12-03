@@ -882,7 +882,7 @@ __esmLocal43=setScanInterval;
 
     moves:0,castAttempts:0,confirmedPairs:0,basicImpactSerial:null,basicTailReleases:0,lastDistance:null,lastHitDistance:null,
 
-    arrivalSample:null,arrivalSnap:false,positionSample:null,positionRetries:0,positionOffset:0,positionCommands:0,positionPause:null,positionRecovery:0,movement:[],positioning:true,ownMove:false,moveGoal:null,lastInvocation:-Infinity,lastTHAt:-Infinity,fastCasts:0,blockedSteering:0,tqWeaveTuyet:false,tqTuyetCursor:0,askTries:0,askFallbacks:0,askMisses:0,askFirstHit:0,thCooldownSkips:0,thCastAt:{},extraHits:0,jumpInBasicSkips:0,farRingJumpSkips:0,burstThSkips:0,foreignHits:0,foreignDamage:0,foreignById:{},
+    arrivalSample:null,arrivalSnap:false,positionSample:null,positionRetries:0,positionOffset:0,positionCommands:0,positionPause:null,positionRecovery:0,movement:[],positioning:true,ownMove:false,moveGoal:null,lastInvocation:-Infinity,lastTHAt:-Infinity,fastCasts:0,blockedSteering:0,tqWeaveTuyet:false,tqTuyetCursor:0,askTries:0,askFallbacks:0,askMisses:0,askFirstHit:0,thCooldownSkips:0,thCastAt:{},extraHits:0,jumpInBasicSkips:0,farRingJumpSkips:0,burstThSkips:0,foreignHits:0,foreignDamage:0,foreignById:{},zeroById:{},
 
     finishTarget:null,finishCursor:0,finishLastMove:-Infinity,finishMoveAttempts:0,lastBackgroundTick:-Infinity,skillCursor:0,lastOwnerPhase:null,resumes:0,lastReason:'off',lastError:'',tqSelectedBasic:null,scaledTowerSkillAnimations:0,scaledTowerBasicAnimations:0,
     ringRecoveryAt:null,ringRecoveryDistance:null,ringRecoveryRetries:0,
@@ -2920,7 +2920,18 @@ __esmLocal238=dungeonFinishBasic;
 
     if(String(receiver)!==identity(ST.target)){reject('wrong_receiver');return;}
 
-    if(!(Number(damage)>0)){reject('nonpositive_damage');return;}
+    // A miss still produces an event: the client flags it 8 (dodge) with damage
+    // 0, and the marker still carries the skill id. Counting those by id is what
+    // separates "the server never processed the cast" from "the cast landed and
+    // missed" - the two need opposite fixes. Tuyet Hoc lands about 2 of every 34
+    // dispatches while its cooldown gate is provably correct (attempts match each
+    // skill's own cooldown), so the split decides which side is at fault. Without
+    // this the id was thrown away and the question was unanswerable.
+    if(!(Number(damage)>0)){
+      const zeroId=Number(marker)/10000;
+      if(Number.isSafeInteger(zeroId)&&zeroId>0)ST.zeroById[zeroId]=(ST.zeroById[zeroId]||0)+1;
+      reject('nonpositive_damage');return;
+    }
 
     const raw=Number(marker),id=raw/10000,fl=Number(flags)||0;
 
@@ -3078,7 +3089,7 @@ __esmLocal246=unlisten;
       mixed.wantBasic=mixed.primary&&(mixed.hitQuota===null||mixed.confirmedSinceTH<mixed.hitQuota);
       mixed.suspended=false;mixed.unconfirmed=0;mixed.ready.clear();hitDiagnostics.received=0;
       hitDiagnostics.accepted=0;hitDiagnostics.rejected={};hitDiagnostics.recent=[];
-      ST.foreignHits=0;ST.foreignDamage=0;ST.foreignById={};
+      ST.foreignHits=0;ST.foreignDamage=0;ST.foreignById={};ST.zeroById={};
       mixed.attempts=0;mixed.hits=0;mixed.damage=0;mixed.examples=[];
     }
     ST.targetOcc=Number(prop(t,'occ'));
@@ -4325,6 +4336,8 @@ __esmLocal318=stop;
       hitDiagnostics:JSON.parse(JSON.stringify(hitDiagnostics)),
       foreignDamage:{hits:ST.foreignHits,damage:ST.foreignDamage,byId:JSON.parse(JSON.stringify(ST.foreignById)),
         note:'Our own damage from sources the selector cannot offer (learned off-row skills, marker-0 procs, mount line). Counted for reporting only: never calibRow, thMeasured or mixed. Off-row skills cannot be scheduled: the native combat component only dispatches what selectSkill() chose, and it never offers an id outside _rtt/_wet (measured: native_selector_cannot_offer_2016).'},
+      zeroDamage:{byId:JSON.parse(JSON.stringify(ST.zeroById)),
+        note:'Events we received with damage<=0 (client flag 8) counted by skill id. A Tuyet Hoc id here means the cast reached the server and missed; a Tuyet Hoc id that is absent while unconfirmed climbs means the cast was never processed at all.'},
       nativeCombat:{
         dispatch:{observed:!!dispatch.actor,calls:dispatch.calls,signals:dispatch.signals,silent:dispatch.silent,recent:dispatch.recent.slice()},
         targetId:identity(combat?.target),trackedTargetId:identity(ST.target),internalTargetId:identity(combat?._wft),

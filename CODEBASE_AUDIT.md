@@ -1049,3 +1049,32 @@ Kết quả live, 3 mẫu liên tiếp: `attempts:0, casts:0, lastReason:"native
 **Đã gỡ** toàn bộ đường off-row (`grep -c offRow` = 0) — giữ lại một nhánh cast chắc chắn không có sát thương thì chỉ tốn một `selectSkill()` mỗi 8 s và có thể nhiễu nhịp chọn skill của sweep. Giữ lại `foreignDamage` của #67, và ghi thẳng kết luận vào `note` của nó để lần sau không ai thử lại.
 
 **Verify**: `node --check` OK; build `869e50adabbb`; `scenarios:check failures:[]`; diff so với #67 chỉ còn **1 dòng** (`note`), bundle sạch.
+
+#### #67c — Dụng cụ tách "trượt" khỏi "không hề được xử lý" (build `74c335173ee7`)
+
+Câu hỏi còn treo từ #67: TH chỉ land **2/34 lượt** trong khi cổng cooldown đã chứng minh đúng. Hai nguyên nhân khả dĩ cần **hai cách sửa ngược nhau**:
+
+- cast **đến được server rồi trượt** (ngoài tầm / bị né) ⇒ sửa tầm bắn hoặc vị trí;
+- cast **không được server xử lý** (cooldown server dài hơn `skill[6]`, thiếu điều kiện) ⇒ sửa nhịp gọi.
+
+Trước đây không phân biệt được vì nhánh `nonpositive_damage` vứt luôn `marker`, tức vứt luôn skill id. Một cú trượt **vẫn** sinh event: client gắn flag 8 (né) với `damage 0`, và marker vẫn mang id.
+
+**Sửa** (+7, `08-range-evidence.mjs`):
+
+```js
+if(!(Number(damage)>0)){
+  const zeroId=Number(marker)/10000;
+  if(Number.isSafeInteger(zeroId)&&zeroId>0)ST.zeroById[zeroId]=(ST.zeroById[zeroId]||0)+1;
+  reject('nonpositive_damage');return;
+}
+```
+
+`report().zeroDamage.byId` phơi ra, reset cùng `hitDiagnostics`/`foreignDamage` khi đổi target.
+
+**Cách đọc**: id TH **có** trong `zeroDamage` ⇒ trượt thật. Id TH **vắng** trong khi `stats(occ,id).unconfirmed` vẫn tăng ⇒ server không xử lý cast.
+
+**Dữ liệu đã có, chưa đủ kết luận**: 13 hit / 64 lượt, và hai lần đo nhịp hit bằng `history()` cho thấy hai hit liên tiếp **cách 55,5 s** trên **hai skill khác nhau** (`1001` rồi `1003`). Nếu là cooldown riêng từng skill thì chúng có thể chen nhau; cách nhau 55 s trên skill khác nhau nghiêng về **một cổng TH chung phía server** (~25–30 s), chứ không phải `skill[6]` (7–30 s). Chưa đủ mẫu để khẳng định — `zeroDamage` sẽ trả lời dứt điểm khi có ải chạy.
+
+**Lưu ý chi phí (đã đo)**: mỗi lượt TH bị từ chối chỉ chiếm **một slot ask ~10 ms**, không đẩy basic ra khỏi làn (tỉ lệ dispatch basic:TH ≈ 15:1 theo `cadence`). Nên kể cả khi xác nhận cổng chung, mức tăng sát thương từ việc siết nhịp TH là **nhỏ** — đừng kỳ vọng lớn.
+
+**Verify**: `node --check` OK; build `74c335173ee7`; `scenarios:check failures:[]`; live `KVPV_INIT_ERRORS`=0, `report().zeroDamage` có mặt trên cả 2 tab.
