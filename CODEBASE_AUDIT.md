@@ -609,3 +609,34 @@ Vậy một tab chưa từng mở panel Thổ Hào giữ `_Fft = 0` vĩnh viễn
 **Verify**: build `ac7ab9268b0e` (127 module, syntax OK), bundle `14bd1ab805fe` (3.807.562 bytes), `scenarios:check` `failures:[]`. Tab `...941` nhận code mới (`status()` có `infoRequests`); tab `...946` **vẫn chạy module cũ** (`statusSrcLen` 266 vs 296) dù `controllerBuild.id` của cả hai đều là `ac7ab9268b0e` ⇒ **`controllerBuild` không chứng minh code đang chạy**, phải kiểm bằng field mới trong `status()` của chính module đó; tab chưa nạp cần F5. Đã sửa lại ghi chú này trong `MEMORY.md`.
 
 **Bài học**: một cổng đọc **cache do server đẩy** thì phải có nhánh *chủ động xin* cache đó, nếu không thì "chờ dữ liệu" trở thành deadlock im lặng — và `attempts:0` là dấu hiệu phân biệt "chưa từng thử" với "thử rồi thất bại".
+
+### #58 — Tuyệt Học không bao giờ trúng: calibration kẹt ở skill đầu nên chỉ một skill được thử (build `0f7173f9b413`)
+
+**Triệu chứng** (acc chính `...946`, đánh boss Thiên Quan `Quỷ Đao Tu La`):
+
+| nhóm | hits | matchedDamage | attempts |
+|---|---|---|---|
+| basic 8005 | 110 | 3,18 T | 1098 |
+| tuyetHoc | **0** | **0** | 138 |
+
+Toàn bộ damage đến từ đòn thường; Tuyệt Học đóng góp **0**. Và `tuyetHocCalibration.rows` cho thấy chỉ **một** skill từng được thử: `1008` = 195 attempts / 0 hits / 186 unconfirmed, còn `1007..1001` đều `0/0/0`.
+
+**Gốc rễ — deadlock của calibration**: `tuyetHocCalibration()` coi một row là "xong" khi `hits>=minHitsPerSkill(2)` **hoặc** `unconfirmed>=maxUnconfirmedPerSkill(3)`, và `complete` đòi **mọi** row xong. Nhưng calibration là **thụ động**: nó chỉ đo skill nào được cast, không chủ động xoay vòng. Mà `mapSkillSweep` trong `tianQuanThMode()` đặt `start=0` cho mọi lượt, nên `sweepIds[0]` = `thIds[0]` = **1008** được hỏi trước và native chấp nhận ngay (đo được `askChain.firstHit 1121/1121`, `fallbacks 0`) ⇒ row 2..8 **không bao giờ** nhận một lần cast nào ⇒ `complete` không bao giờ true ⇒ `preferredTh` luôn 0 ⇒ lặp lại 1008. 1008 lại là skill không xác nhận được hit, nên cả cửa sổ Tuyệt Học bị đốt vào một skill 0 damage.
+
+**Sửa** (chỉ trong `ST.mode==='SCAN'`, không đụng STRICT/locked và không đụng ngoài TQ): thay vì luôn lấy head `thIds`, chọn **row đầu tiên còn thiếu bằng chứng** (`hits<2 && unconfirmed<3`) làm `preferredTh`; khi mọi row đã xong thì rơi về xếp hạng theo `damage/hits` như cũ. `sweepIds` đã đặt `preferredTh` lên đầu nên chỉ cần đổi cách chọn; fallback chain 5 ứng viên và toàn bộ cổng `allowed()`/native giữ nguyên.
+
+**Verify live** (build `0f7173f9b413`, bundle `61b61331fa81`, `scenarios:check failures:[]`; acc chính nhận code mới — chứng minh bằng hành vi, không phải `controllerBuild`):
+
+| skill | trước | sau |
+|---|---|---|
+| 1008 | 195 att / 0 hit | 6 / 0 → bị bỏ qua |
+| 1007 | 0 / 0 | 6 / 0 → bị bỏ qua |
+| 1006 | 0 / 0 | 6 / 0 → bị bỏ qua |
+| **1005** | 0 / 0 | **1 hit xác nhận** (`perf` cũng ghi `[1005,1,0]`) |
+| 1004..1001 | 0 / 0 | chưa tới lượt |
+
+Tức bot lần đầu tiên **tìm ra một Tuyệt Học thật sự trúng** (`1005` Hoàng Tuyền Minh Hỏa) thay vì đốt cả cửa sổ vào `1008`. Đây là điều kiện cần để "đánh trúng boss nhiều hơn": trước đó bot không có cách nào biết skill nào trúng.
+
+**Quan sát phụ, cố ý KHÔNG sửa**: `hitDiagnostics` cho thấy chỉ **15/71** damage event được chấp nhận (`unsupported_skill` 26, `auxiliary_flags` 21, `nonpositive_damage` 9). Vài event bị loại mang damage rất lớn (`marker 92080000` = 22,1 tỷ; `marker 80050000` flags 257 = 20,6 tỷ). Đã kiểm tra: `transformed:false`, `9208` **không** phải skill đã học (chỉ `9601` là 9xxx) nên marker đó không thuộc skill người chơi — loại là đúng. `flags` bit 256/4 bị coi là auxiliary (proc/DoT) cũng là chủ ý của bộ lọc bằng chứng. Đây là **undercount kế toán**, không phải mất DPS thật, nên không nới lỏng: nới ra sẽ làm bẩn chính bảng `damage/hits` dùng để chọn skill.
+
+**Bài học**: một cơ chế "đo thụ động" mà thứ tự cast lại cố định ở một phần tử thì phép đo chỉ bao giờ chạm phần tử đó — điều kiện dừng kiểu "mọi row đã xong" biến thành deadlock im lặng. Điều kiện dừng phải đi kèm cơ chế **chủ động đi hết** tập cần đo.
