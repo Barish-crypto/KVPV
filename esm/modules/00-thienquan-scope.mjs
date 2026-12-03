@@ -57,13 +57,16 @@ export function initialize(){
 
     const mission=W._Ba?._$a?._yo?.ins?.isInMission===true;
 
-    // Observed Tian Quan sessions use these type-35 combat maps even though
-
-    // SceneUtil classifies type 35 as common and the stage cfg points to 2011.
-
-    // Require the native mission flag; never treat every common type-35 map as a stage.
-
-    const observedStageMap=[2992,2995,2996].includes(current)&&type===35;
+    // Observed Tian Quan sessions use type-35 combat maps whose scene is 35,
+    // even though the stage cfg points to 2011 and the native mission flag
+    // flips with every wave. This used to be a three-id whitelist
+    // ([2992,2995,2996]); live instances are 2990/2999/1006/1007, so an
+    // unlisted map reported OUTSIDE while the actor stood inside it: the far
+    // ring never fought (empty scene, no cast) and the frozen-stage exit was
+    // skipped (it requires inside). Recognise the instance structurally: a
+    // type-35 map that the actor entered directly and that runs scene 35.
+    const sceneNow=Number(W._Ba?._$a?.SceneUtil?.curScene);
+    const observedStageMap=type===35&&current>0&&entry===current&&sceneNow===35;
 
     const actor=String(W.__KVPV_OWN_ACTOR_ID||W._Ba?._rJ?._O$?.ins?.actorId||'');
 
@@ -111,7 +114,11 @@ export function initialize(){
 
     const nativeStage=missionStageBoss||(type===35&&stageBossMatches)||(mission&&confirmedMap===current)||briefNativeGap;
 
-    const proven=Number.isFinite(current)&&current>0&&(nativeStage||(mission&&(type===1||observedStageMap))||
+    // The structural instance test must not depend on the mission flag: that
+    // flag is false for whole stretches between waves and after the last wave,
+    // and gating on it is what left the actor classified as OUTSIDE while it
+    // was still standing in the instance.
+    const proven=Number.isFinite(current)&&current>0&&(nativeStage||observedStageMap||(mission&&type===1)||
 
       (expected>0&&current===expected&&W._Ba?._$a?.SceneUtil?.isCommonScene!==true));
 
