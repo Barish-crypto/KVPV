@@ -140,7 +140,20 @@ export function initialize(){
   // The window is deliberately long: a normal server spawn can take tens of
   // seconds, and only a real freeze must pay for an instance exit.
   const FAR_STAGE_EXIT_COOLDOWN_MS=180000,FAR_STAGE_EXIT_MAX_PER_LEVEL=2,FAR_STAGE_EXIT_MAX_UNVERIFIED_PER_LEVEL=2,FAR_STAGE_EXIT_FAST_MS=12000,FAR_STAGE_EXIT_VERIFY_MS=3000;
+  // The per-level budget above used to be permanent, and that deadlocked the
+  // account: the level only changes when the stage advances, so "2 exits at
+  // this level" became "never leave again" while the instance stayed empty.
+  // Live proof on both accounts: lastExitReason `level_cap`, stageExit
+  // {exits:2, cap:2, unverified:0, emptyMs 149 s / 174 s}, curWare 3 of 3,
+  // zero monsters, no cast for 148 s / 176 s. Keep the anti-thrash budget but
+  // release one slot after this window, so a real freeze still has an escape.
+  W.KVPV_FAR_STAGE_EXIT_SLOW_MS ??= 300000;
+  const farStageExitSlowMs=()=>{const n=Number(W.KVPV_FAR_STAGE_EXIT_SLOW_MS);
+    return Number.isFinite(n)&&n>=FAR_STAGE_EXIT_FAST_MS?n:300000;};
   let lastFarStageExitAt=-Infinity,farStageExitLv='',farStageExitLvExits=0,farStageUnverifiedExits=0,stageLevelUpAt=0,stageLevelUpMap='',lastFrozenCheckAt=0,lastStagePopulatedAt=0,stageExitCheckAt=0,stageExitMap='';
+  // When the budget ran out, not when it was first used: the release window is
+  // measured from the last exit that filled the budget.
+  let farStageCapAt=0,farStageUnverifiedCapAt=0;
   // The main actor can cast through TH300, transform mode or another sender.
   // TH300.castAttempts is counted on the owned actor's combat component only;
   // companion/pet/thần thú/ngự thú casts use their own components and cannot
@@ -701,7 +714,7 @@ __esmLocal10=watchMap;
       // Only a real level change arms the fast trigger; the first observation
       // of a level must not look like one.
       if(farStageExitLv!==''){stageLevelUpAt=now;stageLevelUpMap=String(scope.current??'');}
-      farStageExitLv=lv;farStageExitLvExits=0;farStageUnverifiedExits=0;
+      farStageExitLv=lv;farStageExitLvExits=0;farStageUnverifiedExits=0;farStageCapAt=0;farStageUnverifiedCapAt=0;
     }
     // A level-up that also moved the actor to a new instance is the normal
     // flow; only a level-up stuck on the old map is the freeze signature.
@@ -716,11 +729,23 @@ __esmLocal10=watchMap;
       lastFarStageExitAt=-Infinity;lastFarExitReason='exit_unverified';
       farStageExitLvExits=Math.max(0,farStageExitLvExits-1);
       farStageUnverifiedExits++;
+      if(farStageUnverifiedExits>=FAR_STAGE_EXIT_MAX_UNVERIFIED_PER_LEVEL)farStageUnverifiedCapAt=now;
       farExitSentKey='';farExitSentAt=-Infinity;
       log('FAR-STAGE-EXIT','unverified retry '+farStageUnverifiedExits);
     }
-    if(farStageExitLvExits>=FAR_STAGE_EXIT_MAX_PER_LEVEL){lastFarExitReason='level_cap';return false;}
-    if(farStageUnverifiedExits>=FAR_STAGE_EXIT_MAX_UNVERIFIED_PER_LEVEL){lastFarExitReason='unverified_cap';return false;}
+    // A spent budget is a throttle, not a life sentence: give one slot back
+    // after the slow window so a frozen instance can still be left. Without
+    // this the account stood in an empty stage forever with no way out.
+    if(farStageExitLvExits>=FAR_STAGE_EXIT_MAX_PER_LEVEL){
+      if(farStageCapAt>0&&now-farStageCapAt<farStageExitSlowMs()){lastFarExitReason='level_cap';return false;}
+      farStageExitLvExits=FAR_STAGE_EXIT_MAX_PER_LEVEL-1;farStageCapAt=0;
+      log('FAR-STAGE-EXIT','level_cap released');
+    }
+    if(farStageUnverifiedExits>=FAR_STAGE_EXIT_MAX_UNVERIFIED_PER_LEVEL){
+      if(farStageUnverifiedCapAt>0&&now-farStageUnverifiedCapAt<farStageExitSlowMs()){lastFarExitReason='unverified_cap';return false;}
+      farStageUnverifiedExits=FAR_STAGE_EXIT_MAX_UNVERIFIED_PER_LEVEL-1;farStageUnverifiedCapAt=0;
+      log('FAR-STAGE-EXIT','unverified_cap released');
+    }
     const levelUpFrozen=stageLevelUpAt>0&&now-stageLevelUpAt>=FAR_STAGE_EXIT_FAST_MS;
     if(!levelUpFrozen){
       // Empty-scene clock, not the cast clock: a stale caster with no target
@@ -739,7 +764,9 @@ __esmLocal10=watchMap;
     catch(error){S.lastError=String(error?.message||error);}
     lastFarExitReason=String(result?.reason??'no_exit_api');
     if(result?.ok!==true)return false;
-    farStageExitLvExits++;farExitCount++;stageLevelUpAt=0;log('FAR-STAGE-EXIT',key+':'+lastFarExitReason+(levelUpFrozen?':level_up':''));
+    farStageExitLvExits++;farExitCount++;stageLevelUpAt=0;
+    if(farStageExitLvExits>=FAR_STAGE_EXIT_MAX_PER_LEVEL)farStageCapAt=now;
+    log('FAR-STAGE-EXIT',key+':'+lastFarExitReason+(levelUpFrozen?':level_up':''));
     resetFarWatchdog('far_stage_exit');
     stageExitCheckAt=now;stageExitMap=String(scope.current??'');
     return true;
@@ -1006,6 +1033,8 @@ __esmLocal17=cleanState;
         lastExitReason:lastFarExitReason||null,
         stageExit:{level:farStageExitLv||null,exits:farStageExitLvExits,cap:FAR_STAGE_EXIT_MAX_PER_LEVEL,
           unverified:farStageUnverifiedExits,unverifiedCap:FAR_STAGE_EXIT_MAX_UNVERIFIED_PER_LEVEL,
+          slowMs:farStageExitSlowMs(),
+          capReleaseInMs:farStageCapAt>0?Math.max(0,farStageExitSlowMs()-(Date.now()-farStageCapAt)):0,
           emptyMs:lastStagePopulatedAt>0?Date.now()-lastStagePopulatedAt:null,
           levelUpAgeMs:stageLevelUpAt>0?Date.now()-stageLevelUpAt:null,
           verifying:stageExitCheckAt>0},
