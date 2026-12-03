@@ -111,7 +111,8 @@ function run(options = {}) {
     ['clock:21:29', vnAt(21, 29), closed],
     ['clock:21:30', vnAt(21, 30), evening],
     ['clock:21:54', vnAt(21, 54), evening],
-    ['clock:21:55', vnAt(21, 55), closed]
+    ['clock:21:59', vnAt(21, 59), evening],
+    ['clock:22:00', vnAt(22, 0), closed]
   ];
   for (const [name, at, expect] of clockCases) {
     const harness = makeHarness({ startMs: at });
@@ -192,6 +193,32 @@ function run(options = {}) {
   sameWindow('04-engine.mjs', 'frontline:', ownerFrontline, 'front-line window', true);
   sameWindow('04-engine.mjs', 'territory:', ownerTerritory, 'territory window', true);
   sameWindow('04-engine.mjs', 'ldTeam:', ownerLdTeam, 'ldTeam window', true);
+  // The same window is spelled out a second time as a slot string in the event
+  // catalog, and 04 keeps a literal copy of that catalog for profiles that run
+  // the engine without 03. It had already drifted to the old '12:00-12:30',
+  // which is the value that swallowed the team gap in the first place, so the
+  // fallback would have recreated the bug on its own. Compare the slot list.
+  const slotList = (text, key) => {
+    for (const line of text.split('\n')) {
+      if (!line.includes(`key:'${key}'`)) continue;
+      const hit = /slots:\[([^\]]*)\]/.exec(line);
+      if (hit) return hit[1].replace(/['\s]/g, '');
+    }
+    return null;
+  };
+  for (const key of ['tientuyen', 'lanhdia']) {
+    const want = slotList(ownerText, key);
+    if (!want) {
+      failures.push(`03-daily-core.mjs: ${key} slot list not recognised`);
+      continue;
+    }
+    const got = slotList(readModule('04-engine.mjs'), key);
+    if (!got) {
+      failures.push(`04-engine.mjs: ${key} slot list not recognised, comparison would be vacuous`);
+      continue;
+    }
+    if (got !== want) failures.push(`04-engine.mjs: ${key} slots ${got} differs from 03 (${want})`);
+  }
   for (const [file, delegate] of [
     ['04-engine.mjs', /window\.KVPV_DAILY\?\.vnTime/],
     ['01-red-dot-module.mjs', /__getKVPV3\(\)\?\.vnTime/]

@@ -6935,7 +6935,7 @@ __esmLocal13=status;
 
       hour:p.hour, minute:p.minute, key:`${p.year}-${p.month}-${p.day}`,
 
-      frontline: m >= 720 && m < 745 ? '12:00' : m >= 1290 && m < 1315 ? '21:30' : null,
+      frontline: m >= 720 && m < 745 ? '12:00' : m >= 1290 && m < 1320 ? '21:30' : null,
 
       territory: m >= 750 && m < 765,
 
@@ -8981,7 +8981,7 @@ __esmLocal145=followDaoTri;
 
     {key:'honghoang', name:'Hồng Hoang Bí Bảo', slots:['11:30-12:00','20:45-21:00'], action:'auto', priority:1},
 
-    {key:'tientuyen', name:'BOSS Chiến Tuyến Lv.1300', slots:['12:00-12:30','21:30-22:00'], action:'auto'},
+    {key:'tientuyen', name:'BOSS Chiến Tuyến Lv.1300', slots:['12:00-12:25','21:30-22:00'], action:'auto'},
 
     {key:'lanhdia', name:'Lãnh Địa BOSS', slots:['12:30-12:45'], action:'auto'},
 
@@ -12691,6 +12691,15 @@ __esmLocal291=enter;
 
     if(!planner?.config?.enabled)return false;
 
+    // 03-daily-core owns this exact switch under the red-dot owner: 01 calls
+    // KVPV_DAILY.redDotTick on every tick and that runs dispatchFixedWindowV102
+    // with 03's own attempt counters. Running the same switch here as well meant
+    // two independent senders for one window — 04's attempts.tientuyen and 03's
+    // timedEntryState both start at zero, so both sent rqEtScene for the same
+    // front-line / Lanh Dia window. Yield the lane the same way 03.tick does;
+    // follow() above still owns whatever job 04 itself started.
+    if(__getKVPV58()?.ownsProgression?.())return false;
+
     const active=planner.activeAuto({atMs:t,flags:C});
 
     for(const e of active){
@@ -13045,7 +13054,12 @@ __esmLocal293=dispatchFixedWindowV102;
 
 
 
-    if (c.territory && attempts.lanhdia !== c.key && !blocked('lanhdia')) {
+    // Same lane rule as dispatchFixedWindowV102 above: when 01 owns progression
+    // it drives 03's identical territory/front-line block, so entering here would
+    // be the second rqEtScene for one window.
+    const redDotOwnsEvents = __getKVPV58()?.ownsProgression?.() === true;
+
+    if (!redDotOwnsEvents && c.territory && attempts.lanhdia !== c.key && !blocked('lanhdia')) {
 
       const s = timedData('lanhdia');
 
@@ -13063,7 +13077,7 @@ __esmLocal293=dispatchFixedWindowV102;
 
     }
 
-    if (c.frontline && attempts.tientuyen !== `${c.key}/${c.frontline}` && !blocked('tientuyen')) {
+    if (!redDotOwnsEvents && c.frontline && attempts.tientuyen !== `${c.key}/${c.frontline}` && !blocked('tientuyen')) {
 
       const s = timedData('tientuyen'), reward = _Ba?._XLt?._YLt?.inst;
 

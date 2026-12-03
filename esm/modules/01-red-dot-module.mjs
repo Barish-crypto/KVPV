@@ -4515,7 +4515,7 @@ export function initialize() {
       // be built in the common scene. Prefer the owner; the literals are the
       // fallback for the first tick before 03 publishes KVPV_DAILY and must stay
       // in sync with it.
-      let slot = minute >= 720 && minute < 745 ? '1200' : minute >= 1290 && minute < 1315 ? '2130' : '';
+      let slot = minute >= 720 && minute < 745 ? '1200' : minute >= 1290 && minute < 1320 ? '2130' : '';
       const ownerClock = __getKVPV3()?.vnTime;
       if (typeof ownerClock === 'function') {
         try { const f = ownerClock().frontline; slot = f === '12:00' ? '1200' : f === '21:30' ? '2130' : ''; } catch (_) {}
