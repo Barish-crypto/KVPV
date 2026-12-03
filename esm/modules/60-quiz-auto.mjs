@@ -179,7 +179,10 @@ const same=carry?.actor===actor;
 const S={enabled:true,timer:null,reason:'waiting_event',error:'',selected:same?carry.selected:null,
   answered:same?carry.answered:0,learned:same?carry.learned:0,chatRequested:same?carry.chatRequested:null,
   question:null,joinKey:same?carry.joinKey:null,ready:false,pendingWrites:0,savedWrites:0,
-  fileWrites:0,fileState:'not_connected',fileError:'',panel:null,lastResult:null};
+  fileWrites:0,fileState:'not_connected',fileError:'',panel:null,lastResult:null,joinAt:0};
+// One entry request per day used to be final: if rqEtScene(6901) was refused the
+// quiz never opened again until the next day, with reason 'entry_requested_wait_server'.
+const JOIN_RETRY_MS=20000;
 const model=__captureESMFunction((__esmLocal2=(()=>W._Ba?._vlt?._llt?.ins)),"model");
 const own=__captureESMFunction((__esmLocal3=(()=>actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"own");
 const inside=__captureESMFunction((__esmLocal4=(()=>Number(W._ft?._po?.ins?.getCfgById?.(Number(W._C?._Mn?._Cn?.currentID))?.[7])===69)),"inside");
@@ -406,9 +409,9 @@ function autoJoin(){
   if(Number(cfg?.[7])!==69||W._Ba?._$a?.SceneUtil?.isCommonScene!==true||q?.job&&!['rảnh','ranh','idle'].includes(String(q.job))){S.reason='waiting_common_idle';return;}
   if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)||typeof api?.rqEtScene!=='function'||api.checkEnterScene?.(6901,false)!==true){S.reason='waiting_native_entry';return;}
   const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Ho_Chi_Minh'}).format(new Date()),joinKey=day+'/6901';
-  if(S.joinKey===joinKey){S.reason='entry_requested_wait_server';return;}
+  if(S.joinKey===joinKey&&Date.now()-Number(S.joinAt||0)<JOIN_RETRY_MS){S.reason='entry_requested_wait_server';return;}
   const gate=W.KVPV?.core?.scene;if(gate?.acquire&&gate.acquire('daily','quiz-auto-entry')!==true){S.reason='scene_lease_denied';return;}
-  S.joinKey=joinKey;try{api.rqEtScene(6901);S.reason='entry_requested';}finally{gate?.release?.('daily');}
+  S.joinKey=joinKey;S.joinAt=Date.now();try{api.rqEtScene(6901);S.reason='entry_requested';}finally{gate?.release?.('daily');}
 }
 __esmLocal58=autoJoin;
 
