@@ -1162,3 +1162,18 @@ Sửa: tách `ST.thLanded++` và `thHitAt` ra khỏi `tqFive`, chỉ giữ `cosm
 **Bài học**: khi hai bộ đếm tạo thành một tỉ lệ, phải kiểm tra **cả hai mốc tăng** và **cả hai cổng điều kiện**, không chỉ nơi reset. #67c từng sửa mốc reset của `zeroById`/`unconfirmedById`; #69 là trường hợp tương tự ở cổng tăng.
 
 **Verify**: `node --check` OK; `npm run build` → V1 `6fd4bd78d39f`, ESM `9f4e8372ed9c`; note `landed is independent of tqFive` có trong bundle. Không chạy test suite. Live đọc `KVPV_TH300.report().thHitGap` — `seen/landed/attemptBudget` phải cùng tiến khi `tianQuanFiveBasics` đổi trạng thái.
+
+#### #70 — Client game không có cổng để ép hit (read-only audit)
+
+Đọc `client-files-game/a4ddb0f4-29b4-400f-af34-22c955bda0de.js` để trả lời câu hỏi "cast 8005 1000 lần mà chỉ 200 hit, có thể làm trúng hết không". Không sửa file client, không can thiệp mạng.
+
+- `31290` `_f.combat = function(_t,_n,_i,_s)`: `_s` mặc định `true`; kiểm tra config skill, `isValidTarget(_i)` (hoặc `_a[18]===1` / force), chơi animation rồi `publish(1039, targetId, skillId)` ở `31322`. Không có phép tính damage hay accuracy trong hàm này, không gọi `isValidRange()`.
+- `46891` `_o._Vyt = function(_t,_n){ _v.ins.send("Tmvx",[_t,_n]); }` — event `1039` được chuyển thành gói `Tmvx` gửi server. Đây là định nghĩa "cast" mà bot đang đếm.
+- `62119` handler `Trts` nhận packet server, lấy `_a[3]` damage, `_a[4]/_a[7]/_a[9]` flags rồi phát `1012`. Client chỉ **hiển thị/đếm** damage đã được server quyết. Không có thuộc tính accuracy có thể gán từ page JS.
+- `8005` trong `docs-tieng-viet/mpack-skill-catalog.json`: basic, variety 0, `cooldownMs=0`, hệ số 1,7, không skillEffect, raw[18]=0. Client không có cổng cooldown để chặn gửi; server vẫn tự xử lý.
+
+Hệ quả: `Tmvx` là *yêu cầu*, `Trts`/`1012` là *kết quả*. Emission accuracy (`1039` khớp lệnh) có thể 100% trong khi server damage rate 20% — hai chỉ số không mâu thuẫn. Phần 80% cần tách bằng `hitDiagnostics.rejected` (`nonpositive_damage` = có event damage 0; `no_matching_pending_cast`; `auxiliary_flags`) và `zeroDamage`/`unconfirmedById`, không gọi chung là "cast hư".
+
+Không thực hiện và không nên thực hiện: forge `Tmvx`, sửa handler `Trts`, giả `1012`, hoặc tự nhận `ok:true` mà không có damage packet. Đó là can thiệp máy chủ/cheat. Phạm vi an toàn vẫn là giảm lượt gửi không có khả năng ra damage (#68), giữ target/range ổn định và đứng ở sector có damage confirmed (#23/11).
+
+**Verify**: read-only, không build/test trong mục này. Định nghĩa nằm ở client bundle đã check-in; phát hiện được ghi vào log ngày và `MEMORY.md` để không audit lại.
