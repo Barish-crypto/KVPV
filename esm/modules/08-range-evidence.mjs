@@ -1405,10 +1405,17 @@ __esmLocal157=candidate;
   function tuyetHocCalibration(occ=ST.targetOcc){
     const roster=skillNames().map(__captureESMFunction((__esmLocal163=(x=>Number(x.id))),"")).filter(isTuyetHocSkill);
     const rows=roster.map(__captureESMFunction((__esmLocal164=(id=>{const c=calibRow(id)||{hits:0,attempts:0,unconfirmed:0,damage:0,proofs:0,distance:0};return {id,hits:c.hits,attempts:c.attempts,unconfirmed:c.unconfirmed,
-      averageDamage:c.hits?c.damage/c.hits:0,verified:c.proofs>=CFG.minCastConfirmations,verifiedDistance:c.distance};})),""));
+      averageDamage:c.hits?c.damage/c.hits:0,damagePerAttempt:c.attempts?c.damage/c.attempts:0,
+      verified:c.proofs>=CFG.minCastConfirmations,verifiedDistance:c.distance};})),""));
     const complete=rows.length>0&&rows.every(__captureESMFunction((__esmLocal165=(x=>x.hits>=thCalibration.minHitsPerSkill||x.unconfirmed>=thCalibration.maxUnconfirmedPerSkill)),""));
+    // Rank by damage per ATTEMPT, not per hit. The lock used to take the highest
+    // mean damage among the hits, which rewards a skill that lands rarely: live on
+    // one Tian Quan wave 1006 averaged 9.25e9 per hit but only landed 2 of 17
+    // attempts (1.09e9 per attempt) while 1005 averaged 6.69e9 per hit and landed
+    // 8 of 22 (2.43e9 per attempt). Locking 1006 therefore concentrated fire on
+    // the second-best skill. Per-attempt is what the slot actually buys.
     const eligible=rows.filter(__captureESMFunction((__esmLocal166=(x=>x.hits>=thCalibration.minHitsPerSkill&&x.verified&&x.verifiedDistance>=300)),""))
-      .sort(__captureESMFunction((__esmLocal167=((a,b)=>b.averageDamage-a.averageDamage||a.id-b.id)),""));
+      .sort(__captureESMFunction((__esmLocal167=((a,b)=>b.damagePerAttempt-a.damagePerAttempt||b.averageDamage-a.averageDamage||a.id-b.id)),""));
     return {complete,locked:thCalibration.autoLocked,selectedSkillId:thCalibration.skillId,
       minHitsPerSkill:thCalibration.minHitsPerSkill,rows,best:eligible[0]??null,
       reason:thCalibration.reason};
@@ -1420,9 +1427,10 @@ __esmLocal162=tuyetHocCalibration;
     const result=tuyetHocCalibration();if(!result.complete)return;
     thCalibration.autoLocked=true;thCalibration.skillId=result.best?.id??null;
     thCalibration.completedAt=Date.now();thCalibration.reason=result.best?
-      'locked_highest_confirmed_average_damage':'no_skill_confirmed_at_scan_range';
+      'locked_highest_confirmed_damage_per_attempt':'no_skill_confirmed_at_scan_range';
     ST.mode='STRICT';ST.skillCursor=0;
     note('TUYET_HOC_LOCKED',{skillId:thCalibration.skillId,averageDamage:result.best?.averageDamage??null,
+      damagePerAttempt:result.best?.damagePerAttempt??null,
       measured:result.rows.map(__captureESMFunction((__esmLocal169=(x=>({id:x.id,hits:x.hits,unconfirmed:x.unconfirmed,averageDamage:x.averageDamage,verifiedDistance:x.verifiedDistance}))),""))});
   }
 __esmLocal168=updateTuyetHocCalibration;
@@ -2195,11 +2203,20 @@ __esmLocal175=tqActiveExtraIds;
           }
         }
         if(!preferredTh){const occ=Number(ST.targetOcc);if(occ>0){let bestScore=0;
-          for(const id of thIds){const m=calibRow(id),score=m&&m.hits>0?m.damage/m.hits:0;if(score>bestScore){bestScore=score;preferredTh=id;}}
+          for(const id of thIds){const m=calibRow(id),score=m&&m.hits>0&&m.attempts>0?m.damage/m.attempts:0;if(score>bestScore){bestScore=score;preferredTh=id;}}
         }}
       }
     }
-    const sweepIds=preferredTh>0&&thIds.includes(preferredTh)?[preferredTh,...thIds.filter(id=>id!==preferredTh)]:thIds;
+    // preferredTh only wins the FIRST slot. Once it is on cooldown the pool fell
+    // back to native row order, so the rest of the weave slots went to the lowest
+    // id no matter what had actually landed. Measured on one STRICT Tian Quan wave:
+    // 1001 47 attempts, 1002 38, 1003 28, 1004 26, 1005 22, 1008 19, and the
+    // locked 1006 only 17 - i.e. the exact reverse of what the evidence said.
+    // Rank the fallback by damage per attempt and keep the unmeasured ids at the
+    // tail, so a fresh wave still explores them but a proven one takes the slots.
+    const thRank=id=>{const m=calibRow(id);return m&&m.hits>0&&m.attempts>0?m.damage/m.attempts:0;};
+    const thRanked=thIds.slice().sort((a,b)=>thRank(b)-thRank(a)||a-b);
+    const sweepIds=preferredTh>0&&thRanked.includes(preferredTh)?[preferredTh,...thRanked.filter(id=>id!==preferredTh)]:thRanked;
     pace.burstKey=null;
     // The native jump/sprint selector rows mark 8006 too; keep it eligible as
     // the configured combo jump while still excluding any other native gap skill.
