@@ -561,3 +561,21 @@ Sửa: `if(__getKVPV58()?.ownsProgression?.())return false;` ở đầu `dispatc
 `healthy: true`, `driftTrue: []` sau khi test; nhịp cast acc chính vẫn 8,3 chiêu/giây.
 
 **Bài học**: một hàm `configure` có tác dụng phụ **reset bộ đếm** thì không được gọi "cho chắc" khi chỉ có drift ở field khác. `Object.values(drift).every(v=>!v)` là điều kiện đúng cho "không cần làm gì", nhưng điều kiện cho "cần gọi configure" phải hẹp hơn: chỉ những field mà configure thực sự sở hữu.
+
+### #56 — Độ chính xác + DPS của companion: bỏ thuế nhịp giả, và không vứt bỏ lượt cast khi native đổi lựa chọn (build `b84f6ad4e606`)
+
+**Bối cảnh**: sau #55, gói skill đã không còn reset van nhịp. Lượt này xử lý hai chỗ làm **mất** cast hoặc **mất** thông tin trong `50-companion-combat`, đúng yêu cầu "PDS và độ chính xác hơn".
+
+**Hai chỗ sửa**:
+
+1. **`rateAllow()` — `jitter` không phải jitter.** Dòng cũ: `const jitter=!burst&&baseGap>0?(S.attempts*7)%9:0;` rồi `gap=(...)+rate.backoffMs+jitter`. `S.attempts` là bộ đếm **toàn cục**, nên giá trị `(n*7)%9` chỉ là một chuỗi tất định 0..8 ms cộng vào **mọi** cast có `baseGap>0` — không phải ngẫu nhiên, nên không chống được lockstep nào. Mà lockstep cũng không tồn tại: mỗi lane đã có mốc riêng `rate.lanes[lane]`. Kết quả: một khoản thuế 0..8 ms (trung bình 4 ms) trên mỗi cast ở lane pet/ride/than_thu. Đã bỏ; `rate.backoffMs` (tăng 30 ms mỗi lần native trả `false`, cap 300) mới là van thật.
+
+2. **`follow()` — native trả về skill khác preview thì vứt cả lượt.** Cũ: `if(selected!==preview.id){S.reason='native_selection_changed';return;}` ở **cả ba** nhánh. Nhưng `previewNativeSkill()` và `selectSkill()` chạy ở hai thời điểm khác nhau trên một danh sách ready **đang sống**, nên lệch là chuyện bình thường, không phải "yêu cầu không hợp lệ" — mà lúc đó `setTarget`/`isValidTarget`/range đã kiểm xong rồi. Giờ: đọc lại `getCfgById(10000*selected+1)` cho `selected`, lấy `cfg[15]` làm `castKind`, `setTarget` lại + `isValidTarget` + `isValidRange`, rồi cast. `targetKind` là **per-skill**, đó là lý do duy nhất phải re-target. Guard `onlyCommonRestore` (chỉ nhận PHUCOA/RIDE) giữ nguyên. Ràng buộc: selector là trọng tài duy nhất về việc context này được cast gì, nên nhánh này **không thể** cast một skill ngoài phạm vi selector vừa trả.
+
+**Đo được**: thêm `selectionRetargets` vào `S` (carry qua reinjection như `attempts`/`castRejected`) và vào `status()`. `castRejected`/`castAccepted` đã có từ lượt trước. Nhờ vậy "độ chính xác" không còn là cảm nhận: `castAccepted/(castAccepted+castRejected)` + `selectionRetargets` là số lượt được cứu thay vì bị vứt.
+
+**Cố ý KHÔNG sửa `readyWindowMs:24`**: đã cân nhắc "siết cửa sổ để thắng cast", nhưng đọc lại đường đi thì cửa sổ này **không** làm mất cast nào. Khi không có row nào ready, `boundary:true` → `sync()` trả về, rồi `nextScanInterval()` lên lịch quét lại; mà `tempo.scanMs` đã là **1 ms**, nên `Math.max(1,Math.min(1,ceil(wait*0.35)))` luôn = 1. Siết cửa sổ chỉ đổi `S.reason` từ `native_selection_boundary` sang `no_ready_native_skill`, nhịp quét y nguyên. Đó là thay đổi bằng 0 — không đáng chạm vào theo luật "strict minimal code".
+
+**Verify**: `npm run build` → `Built V1 b84f6ad4e606: 127 ESM source modules; syntax OK.` / bundle `4607738b0c43` (3.807.237 bytes, +686 so với `496484080651`). `npm run scenarios:check` → `"failures": []`. Cả hai tab đọc `KVPV_TH300.report().controllerBuild.id` = **`b84f6ad4e606`** (extension tự hot-reload bundle sau build), nên code mới đã sống ở cả 2 acc.
+
+**Chưa đo được**: cả hai tab đang `KVPV_FAR_SCOPE.status().kind==='OUTSIDE'` (`inside:false`), một acc còn `isDead:true`, nên `dispatchNativeCompanions` không chạy → `perCompanion` toàn 0. Số đo `castRejected`/`selectionRetargets` phải chờ một acc vào ải hỗ trợ. Theo luật repo (verify bằng build + đọc source, không test) thì đây là điểm dừng hợp lệ, không phải thiếu sót.
