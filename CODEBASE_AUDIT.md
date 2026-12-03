@@ -1152,3 +1152,13 @@ Tỉ lệ land là thuộc tính của **tài khoản và mục tiêu**, không 
 **Sửa** (`50-companion-combat.mjs`, +5/−1): thêm `HOLY_RELIC_NON_CAST` (Set tạo một lần từ `HOLY_RELIC_SKILLS`) và dùng nó trong `filter()` của `rotateGenericSkill()`. Không thêm module/API, không đụng rotation riêng của pet/fuwa/ride/thần thú, không ép variety 2/3. Quan sát proc vẫn đi qua `08` + opt-in `holyProcTag` như cũ.
 
 **Verify**: `node --check` OK; `npm run build` → V1 `0203e2454e5b`, ESM `72f46a97a294`; `HOLY_RELIC_NON_CAST.has` có trong `KVPV_V1_FULL.js`. Không chạy test suite theo lệnh dự án. Khi vào ải, `KVPV_COMPANION_COMBAT.status().lastSkill` không còn rơi vào các id trên qua generic rotation.
+
+#### #69 — Hai bộ đếm tỉ lệ land phải cùng cổng (build `6fd4bd78d39f`)
+
+#67d định nghĩa `thAttemptBudget() = clamp(ceil((seen+landed)/landed), 3, 40)` để không bỏ đói `1008/1007/1006` khi tỉ lệ land thật ~1/24. #67e chuyển hai bộ đếm ra khỏi `start()` để chúng sống theo phiên module. Nhưng khi đối chiếu source, `ST.thSeen` tăng trong `expire()` cho **mọi** cast hết hạn, còn `ST.thLanded` lại nằm bên trong `if(tqFive?.active()&&id>=1001&&id<=1008)` tại `onHit()`. `tqFive` là flag cửa sổ Thiên Quan 5 basic, có thể tắt khi đổi ải/reload profile; một hit Tuyệt Học về đúng lúc flag tắt thì `seen` tăng, `landed` không tăng. Tỉ lệ bị đọc là 0, budget về 3 — tái diễn đúng triệu chứng đã sửa ở #67d.
+
+Sửa: tách `ST.thLanded++` và `thHitAt` ra khỏi `tqFive`, chỉ giữ `cosmic.thMeasured` (bảng learning riêng) bên trong flag. Đây là sửa cổng đo, không phải sửa nhịp gửi, target hay cooldown. `EXTRA-HIT-CREDIT` ở dòng 3007 vẫn không đếm landed cast: một cast vẫn là một lần thử, tránh thổi phồng tỉ lệ như `gapsMs 1 ms` đã tố cáo ở #67d.
+
+**Bài học**: khi hai bộ đếm tạo thành một tỉ lệ, phải kiểm tra **cả hai mốc tăng** và **cả hai cổng điều kiện**, không chỉ nơi reset. #67c từng sửa mốc reset của `zeroById`/`unconfirmedById`; #69 là trường hợp tương tự ở cổng tăng.
+
+**Verify**: `node --check` OK; `npm run build` → V1 `6fd4bd78d39f`, ESM `9f4e8372ed9c`; note `landed is independent of tqFive` có trong bundle. Không chạy test suite. Live đọc `KVPV_TH300.report().thHitGap` — `seen/landed/attemptBudget` phải cùng tiến khi `tianQuanFiveBasics` đổi trạng thái.

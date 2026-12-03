@@ -3065,9 +3065,14 @@ __esmLocal238=dungeonFinishBasic;
     const metric=stats(cast.occ,id);metric.hits++;metric.damage+=Number(damage);
     const cr=calibRow(id,true);if(cr){cr.hits++;cr.damage+=Number(damage);cr.proofs++;
       const v=Math.min(Number(cast.distance)||0,Number(d)||0);if(v>cr.distance)cr.distance=v;}
-    if(tqFive?.active()&&id>=1001&&id<=1008){const row=cosmic.thMeasured.get(id)||{hits:0,damage:0};
-      row.hits++;row.damage+=Number(damage);keepRecentHit(row,damage);cosmic.thMeasured.set(id,row);
-      ST.thLanded++;if(ST.thHitAt.length>31)ST.thHitAt.shift();ST.thHitAt.push(t);}
+    // thSeen counts every expired TH cast, so thLanded must count every matched
+    // TH cast too. tqFive only gates the separate cosmic learning table; tying
+    // the landing-rate sample to it makes attemptBudget collapse to 3 whenever
+    // the flag is off at hit time (stage change, profile reload), starving the
+    // strong skills again. EXTRA-HIT-CREDIT above still never lands a cast.
+    if(id>=1001&&id<=1008){ST.thLanded++;if(ST.thHitAt.length>31)ST.thHitAt.shift();ST.thHitAt.push(t);
+      if(tqFive?.active()){const row=cosmic.thMeasured.get(id)||{hits:0,damage:0};
+        row.hits++;row.damage+=Number(damage);keepRecentHit(row,damage);cosmic.thMeasured.set(id,row);}}
 
     note('CONFIRMED',{id,castDistance:cast.distance,hitDistance:+d.toFixed(2),pairs:set.size});
 
@@ -4355,7 +4360,7 @@ __esmLocal318=stop;
       zeroDamage:{byId:JSON.parse(JSON.stringify(ST.zeroById)),unconfirmedById:JSON.parse(JSON.stringify(ST.unconfirmedById)),
         note:'Both counters share one reset boundary (target change), so they are read as a pair. byId[id]>0 means the cast reached the server and missed; unconfirmedById[id]>byId[id] means that many casts were never processed at all.'},
       thHitGap:{gapsMs:ST.thHitAt.slice(1).map((t,i)=>t-ST.thHitAt[i]),count:ST.thHitAt.length,attemptBudget:thAttemptBudget(),seen:ST.thSeen,landed:ST.thLanded,
-        note:'gapsMs is between damage numbers, not casts: one Tuyet Hoc cast can land the normal number plus the huixin/shens components 0..400 ms apart, so a 0-1 ms gap is one cast. seen/landed count casts only (expired vs uniquely matched) and drive attemptBudget.'},
+        note:'gapsMs is between damage numbers, not casts: one Tuyet Hoc cast can land the normal number plus the huixin/shens components 0..400 ms apart, so a 0-1 ms gap is one cast. seen/landed count casts only (expired vs uniquely matched); landed is independent of tqFive, so attemptBudget survives flag flips and stage changes.'},
       nativeCombat:{
         dispatch:{observed:!!dispatch.actor,calls:dispatch.calls,signals:dispatch.signals,silent:dispatch.silent,recent:dispatch.recent.slice()},
         targetId:identity(combat?.target),trackedTargetId:identity(ST.target),internalTargetId:identity(combat?._wft),
