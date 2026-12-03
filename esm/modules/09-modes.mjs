@@ -147,9 +147,14 @@ export function initialize(){
   // {exits:2, cap:2, unverified:0, emptyMs 149 s / 174 s}, curWare 3 of 3,
   // zero monsters, no cast for 148 s / 176 s. Keep the anti-thrash budget but
   // release one slot after this window, so a real freeze still has an escape.
-  W.KVPV_FAR_STAGE_EXIT_SLOW_MS ??= 300000;
+  // Read-only override, never written back to window: pinning the default with
+  // ??= made the knob survive a rebuild, so a changed default silently kept the
+  // old value (live: slowMs stayed 600000 after the source said 300000).
+  // Same value as the post-exit cooldown, which stays the real rate limit: the
+  // budget only decides whether an exit is allowed at all, not how often.
+  const FAR_STAGE_EXIT_SLOW_MS=FAR_STAGE_EXIT_COOLDOWN_MS;
   const farStageExitSlowMs=()=>{const n=Number(W.KVPV_FAR_STAGE_EXIT_SLOW_MS);
-    return Number.isFinite(n)&&n>=FAR_STAGE_EXIT_FAST_MS?n:300000;};
+    return Number.isFinite(n)&&n>=FAR_STAGE_EXIT_FAST_MS?n:FAR_STAGE_EXIT_SLOW_MS;};
   let lastFarStageExitAt=-Infinity,farStageExitLv='',farStageExitLvExits=0,farStageUnverifiedExits=0,stageLevelUpAt=0,stageLevelUpMap='',lastFrozenCheckAt=0,lastStagePopulatedAt=0,stageExitCheckAt=0,stageExitMap='';
   // When the budget ran out, not when it was first used: the release window is
   // measured from the last exit that filled the budget.
