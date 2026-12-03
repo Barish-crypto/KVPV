@@ -885,7 +885,7 @@ __esmLocal43=setScanInterval;
     finishTarget:null,finishCursor:0,finishLastMove:-Infinity,finishMoveAttempts:0,lastBackgroundTick:-Infinity,skillCursor:0,lastOwnerPhase:null,resumes:0,lastReason:'off',lastError:'',tqSelectedBasic:null,scaledTowerSkillAnimations:0,scaledTowerBasicAnimations:0,
     ringRecoveryAt:null,ringRecoveryDistance:null,ringRecoveryRetries:0,
     lastBossKey:null,lastBossPos:null,centerTap:{active:false,phase:'idle',key:null,pos:null,goal:null,at:0,doneKey:null,taps:0,probe:false,probeKey:'',probeAttempts:0,probeAt:0,runAt:0,runX:null,runY:null},
-    castBlock:null,history:[]};
+    castBlock:null,blockedBy:{},history:[]};
   const thCalibration={autoLocked:false,skillId:null,completedAt:null,reason:'not_started',minHitsPerSkill:2,maxUnconfirmedPerSkill:3};
 
   const mixed={enabled:true,primary:false,primaryStreak:0,hitQuota:null,confirmedSinceTH:0,thCycles:0,rotation:[],rotationCursor:0,wantBasic:false,suspended:false,unconfirmed:0,basicPaceMs:null,ready:new Map(),attempts:0,hits:0,damage:0,examples:[]};
@@ -2143,7 +2143,8 @@ __esmLocal175=tqActiveExtraIds;
     // other native-ready ids as fallback so cooldown never wastes the slot.
     // Cooldown/range/target/RPC selection stays native.
     let preferredTh=0;
-    if(tianQuanThMode()){
+    const tqThMode=tianQuanThMode();
+    if(tqThMode){
       if(ST.mode==='STRICT'&&thCalibration.autoLocked&&Number(thCalibration.skillId)>0)preferredTh=Number(thCalibration.skillId);
       else{const occ=Number(ST.targetOcc);if(occ>0){let bestScore=0;
         for(const id of thIds){const m=calibRow(id),score=m&&m.hits>0?m.damage/m.hits:0;if(score>bestScore){bestScore=score;preferredTh=id;}}
@@ -2210,11 +2211,20 @@ __esmLocal175=tqActiveExtraIds;
     W.KVPV_PLAYER_ASK_OPEN=true;W.KVPV_PLAYER_ASK_AT=now;
     try{
       if(sweep){
-        const list=sweepIds,start=preferredTh>0?0:Number(pace.cursor||0)%list.length;
+        // The basic branch below walks from the head so the damage ordering is
+        // actually used; this branch did not. A rotating cursor over thIds threw
+        // the native order away the same way, and the fallback chain never
+        // rescued it because the native selector accepts the first candidate
+        // (measured askChain: firstHit 100%, fallbacks 0). In Tian Quan that
+        // meant casting the native-order 2nd/3rd active most of the time while
+        // the top one sat ready. Start at the head whenever Tian Quan owns the
+        // ordering; the scan path keeps rotating so measurement still covers
+        // every skill.
+        const list=sweepIds,start=preferredTh>0||tqThMode?0:Number(pace.cursor||0)%list.length;
         for(let i=0;i<list.length&&tries<ASK_TRIES;i++){
           const chosen=list[(start+i)%list.length];tries++;
           const got=Number(sweepPick(pick,selector,[[chosen,0,0]],[],1));
-          if(got===chosen){id=chosen;pace.cursor=preferredTh>0?0:(start+i+1)%list.length;break;}
+          if(got===chosen){id=chosen;pace.cursor=preferredTh>0||tqThMode?0:(start+i+1)%list.length;break;}
         }
         if(id<0){ST.askMisses++;return -1;}
         pace.basicStreak=0;
@@ -3191,7 +3201,19 @@ __esmLocal257=selectBasic;
 
         const basicCooldownReady=tqBasicDispatchReady(id,this);
         const liveTowerCast=tqLiveSelection(id);
-        if(!eligible(this.target)||!castReady()||(!burst.dispatch&&!gapBasic&&!basicCooldownReady&&!liveTowerCast&&!nativeReady(this))||!allowed(id,occ,d)||!outside(d)||((pacer||scopedCombat()||tqFive?.active())&&!burst.dispatch&&Date.now()-ST.lastInvocation<currentPace())){ST.blocked++;return undefined;}
+        // One opaque counter used to hide which gate refused the cast, so every
+        // "why is it not casting" question needed a rebuild to answer. Name the
+        // first failing clause instead; order and short-circuiting are the same.
+        // castReady() keeps its own more specific reason (positioning / distance).
+        const blockedBy=
+          !eligible(this.target)?'target_not_eligible':
+          !castReady()?(ST.castBlock||'not_cast_ready'):
+          (!burst.dispatch&&!gapBasic&&!basicCooldownReady&&!liveTowerCast&&!nativeReady(this))?'no_ready_skill':
+          !allowed(id,occ,d)?'policy_or_range':
+          !outside(d)?'inside_threshold':
+          ((pacer||scopedCombat()||tqFive?.active())&&!burst.dispatch&&Date.now()-ST.lastInvocation<currentPace())?'client_pace':
+          '';
+        if(blockedBy){ST.blocked++;ST.blockedBy[blockedBy]=(ST.blockedBy[blockedBy]||0)+1;if(blockedBy!=='not_cast_ready')ST.castBlock=blockedBy;return undefined;}
 
         if(animationPlaying(this)&&basicTailReady())ST.basicTailReleases++;
 
@@ -3814,7 +3836,7 @@ __esmLocal299=status;
 
       positionTolerance:CFG.tolerance,positionRetries:ST.positionRetries,positionWaypointExtra:ST.positionOffset,nativeArrivalSnap:ST.arrivalSnap,nativeArrivalExtraTolerance:ST.arrivalSnap?1:0,movementCommands:ST.moves,recoveryResumes:ST.resumes,hitrunPhase:ST.lastOwnerPhase,
 
-      positioning:ST.positioning,castBlock:ST.castBlock,ringRecovery:{at:ST.ringRecoveryAt,distance:ST.ringRecoveryDistance,retries:ST.ringRecoveryRetries},centreTap:{...ST.centerTap},lastBossKey:ST.lastBossKey,lastBossPos:ST.lastBossPos?{...ST.lastBossPos}:null,farRecoveries:ST.farRecoveries||0,farRecoveryLast:ST.farRecoveryLast??null,paceMs:currentPace(),scanMs:CFG.scanMs,scheduledScanMs:ST.scheduledScanMs,effectiveScanMs:effectiveScanMs(),farAskGapMs:Number(W.KVPV_FAR_ASK_GAP_MS??30),adaptivePacing:pacer?.status()??null,fastCasts:ST.fastCasts,blockedNativeSteering:ST.blockedSteering,
+      positioning:ST.positioning,castBlock:ST.castBlock,blockedBy:ST.blockedBy,ringRecovery:{at:ST.ringRecoveryAt,distance:ST.ringRecoveryDistance,retries:ST.ringRecoveryRetries},centreTap:{...ST.centerTap},lastBossKey:ST.lastBossKey,lastBossPos:ST.lastBossPos?{...ST.lastBossPos}:null,farRecoveries:ST.farRecoveries||0,farRecoveryLast:ST.farRecoveryLast??null,paceMs:currentPace(),scanMs:CFG.scanMs,scheduledScanMs:ST.scheduledScanMs,effectiveScanMs:effectiveScanMs(),farAskGapMs:Number(W.KVPV_FAR_ASK_GAP_MS??30),adaptivePacing:pacer?.status()??null,fastCasts:ST.fastCasts,blockedNativeSteering:ST.blockedSteering,
 
       castAttempts:ST.castAttempts,confirmedCastHitPairs:ST.confirmedPairs,blockedOtherSkills:ST.blocked,
 
