@@ -540,3 +540,24 @@ Sửa: `if(__getKVPV58()?.ownsProgression?.())return false;` ở đầu `dispatc
 **Chứng minh không vacuous**: đổi `reason:'not_in_mission'` → `'not_in_mission_PROBE'` trong `02-scene`, build lại → `failures` xuất hiện đúng **2** dòng, chỉ ở hai case common-scene (`beast_cooldown_allows_yeu_vuong_from_common`, `yeu_vuong_recovery_common_scene_never_holds`); revert → `failures: []`, buildId trở lại `d1e7c7f825df`.
 
 **Còn mở (đã defer có lý do)**: scenario `ack-give-up` (spec 3 vế: mỗi tick +1 lần gửi / đạt `max` thì dừng / tick sau không tăng) vẫn chưa làm — cần stub `rpc()`/`party()` mới trong `runtime-console.cjs`, mà harness đó dùng chung cho **mọi** check nên phải làm thành một lượt riêng. Ghi ở `deliverables/engineering-assurance/code-review-schedule-window-2026-12-03.md` mục 11.
+
+### #55 — Gói skill: `cc.configure()` bị gọi vì drift không thuộc companion, reset bộ giới hạn nhịp
+
+**Bối cảnh**: `KVPV_SKILL_PACKAGE` (`50-companion-combat`) là gói skill duy nhất; `packageAutoCheck` quét drift mỗi 2 s và gọi `applySkillPackage()` khi có drift.
+
+**Ba chỗ sửa** (không đổi preset, không đổi public API):
+
+1. **`cc.configure()` reset bộ giới hạn nhịp cast.** `configure({rate:...})` chạy `Object.assign(rate,r); rate.windowStart=Date.now(); rate.windowCount=0;` và **zero toàn bộ `laneCounts`** (dòng 985-986). Trước đây hàm gọi nó cho **mọi** drift, kể cả `tuyetHoc`/`maThan`/`transform` — những field đã được các setter phía trên sửa xong. Hệ quả: một drift Tuyệt Học lặp lại sẽ tặng companion một **ngân sách burst mới mỗi 2 giây**, vô hiệu hoá chính cái van giữ acc clone khỏi bị disconnect. Giờ chỉ gọi `cc.configure` khi một trong 9 field thuộc companion drift: `companions, tempo, rate, approach, focus, cooldown, thanThuNoCooldown, rideNoCooldown, farSupport`.
+2. **Khối TRU_TIEN chạy hai lần.** Đoạn `if(P.tuyetHoc.truTienBasicOnly&&isTruTien()){...}` xuất hiện ở dòng ~1114 và lặp lại y nguyên trong `if/else` ở ~1129; bản thứ hai chạy **sau** nên bản đầu là code chết. Đã xoá bản đầu.
+3. **`packageDrift()` tính lại `effectivePackage()`.** `applySkillPackage` gọi `const P=effectivePackage(),drift=packageDrift()` → `packageDrift` lại gọi `effectivePackage()` lần nữa (đọc `KVPV_DESKTOP_CONTROL.status()`). Truyền `P` vào như `skillPackageStatus` đã làm.
+
+**Verify** (build `245bdca42d1e`, cả 2 tab, gọi **đồng bộ** để cửa sổ trượt 1 s ở dòng 465 không chen vào):
+
+| case | thao tác | kết quả |
+|---|---|---|
+| A — chỉ TH drift | `setTuyetHocPriority(false)` → `apply()` | `drift.tuyetHoc` true → **false**; `rate.windowStart` **không đổi** (`a0===a1===a2`) ⇒ `cc.configure` bị bỏ qua đúng |
+| B — companion drift | `configure({tempo:{scanMs:5}})` → `apply()` | `drift.tempo` true → **false**, `tempo.scanMs` 5 → **1** ⇒ configure vẫn sửa khi cần |
+
+`healthy: true`, `driftTrue: []` sau khi test; nhịp cast acc chính vẫn 8,3 chiêu/giây.
+
+**Bài học**: một hàm `configure` có tác dụng phụ **reset bộ đếm** thì không được gọi "cho chắc" khi chỉ có drift ở field khác. `Object.values(drift).every(v=>!v)` là điều kiện đúng cho "không cần làm gì", nhưng điều kiện cho "cần gọi configure" phải hẹp hơn: chỉ những field mà configure thực sự sở hữu.

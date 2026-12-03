@@ -1101,7 +1101,7 @@ __esmLocal24=stop;
   function applySkillPackage(){
     const cc=W.KVPV_COMPANION_COMBAT;
     if(!cc)return false;
-    const P=effectivePackage(),drift=packageDrift();
+    const P=effectivePackage(),drift=packageDrift(P);
     // Jump 8006 is part of this package on the two 30s tower maps.
     W.KVPV_COMBO_POLICY?.configureTowerJump?.({enabled:P.jump.towers,instantRetreatMs:P.jump.instantRetreatMs});
     window.KVPV_TH_POLICY?.configure?.({minGapMs:P.thPolicy.base.minGapMs,basicStreak:P.thPolicy.base.basicStreak,tower:{...P.thPolicy.towers}});
@@ -1109,12 +1109,6 @@ __esmLocal24=stop;
     W.KVPV_NATIVE_COOLDOWN?.configure?.({scale:P.nativeCooldown.scale});
     W.KVPV_COMBAT_VISUAL?.configure?.({enabled:true,factor:P.animation.factor,governor:P.animation.governor});
     W.KVPV_DAMAGE_FIRST?.configure?.({...P.damageFirst});
-    // Force the basic-only rule even when drift looks clean: TH mode can be
-    // left behind by another map while skillPriority already reads interleaved.
-    if(P.tuyetHoc.truTienBasicOnly&&isTruTien()){
-      W.KVPV_TH300?.setTuyetHocPriority?.(false);
-      W.KVPV_TH300?.setTianQuanTuyetHoc?.(false);
-    }
     // Re-arm the two auto-owners even when every other field is clean. They
     // keep their own gating: start() only re-arms a stopped module, never casts
     // Transforming() and never bypasses the native rage/target/cooldown rules.
@@ -1137,7 +1131,14 @@ __esmLocal24=stop;
       th?.setTianQuanBasicVisualSpeed?.(P.tuyetHoc.basicVisualSpeed);
       th?.setBasicAnimationSpeed?.(P.tuyetHoc.basicVisualSpeed);
     }
-    if(Object.values(drift).every(value=>!value)){skillPackageAppliedAt=Date.now();return true;}
+    // Only a companion-owned field needs the full companion configure. That call
+    // resets rate.windowStart/windowCount and zeroes every laneCount, so running
+    // it because of a Tuyet Hoc or Ma Than drift handed the companion a fresh
+    // burst budget every two seconds and defeated the cast-rate limiter — the
+    // exact guard that keeps the clone from disconnecting. The setters above
+    // already repaired those fields, so they must not drag the companion along.
+    const companionKeys=['companions','tempo','rate','approach','focus','cooldown','thanThuNoCooldown','rideNoCooldown','farSupport'];
+    if(!companionKeys.some(key=>drift[key]===true)){skillPackageAppliedAt=Date.now();return true;}
     cc.configure({
       ...P.companions,
       tempo:{...P.tempo},
