@@ -129,7 +129,7 @@ export function initialize(){
     // active variety-2 proc rows and must not be spammed as normal skills.
     3021:30000,3022:0,3031:35000,3032:0,3041:40000,3051:120000,3061:0
   });
-  const companionCooldown={enabled:true,scale:0.05,thanThuScale:0.05,lastAt:Object.create(null)};
+  const companionCooldown={enabled:true,scale:0.05,thanThuScale:0.05,lastAt:Object.create(null),nativeDuration:Object.create(null)};
   // Experiment: drop only the Thần Thú client cooldown gate. Animation gate,
   // the 4/s Thần Thú lane and the global budget still limit actual sends.
   const thanThuNoCooldown={enabled:false};
@@ -440,8 +440,20 @@ export function initialize(){
     const cursor=((Number(S.companionCursor)||0)%rows.length+rows.length)%rows.length;
     const source=rows[cursor];
     S.companionCursor=(cursor+1)%rows.length;
-    const id=Number(source[0]);
-    return {id,row:[id,0,Number(source[2])||0]};
+    const id=Number(source[0]),len=Number(source[2]),due=Number(source[1]),now=Date.now();
+    // The sweep forces row[1]=0, so the native selector never advances this
+    // timestamp. Keep the row's own duration and infer the last cast from a
+    // future native due time (same contract as TH row[2] in 08): otherwise an
+    // unknown id has cd=0 and every cooldown-locked ask still goes to server.
+    if(Number.isFinite(len)&&len>0){
+      companionCooldown.nativeDuration[id]=len;
+      if(Number.isFinite(due)&&due>now){
+        const castAt=due-len;
+        if(!Object.prototype.hasOwnProperty.call(companionCooldown.lastAt,id)||castAt>Number(companionCooldown.lastAt[id]))
+          companionCooldown.lastAt[id]=castAt;
+      }
+    }
+    return {id,row:[id,0,len>0?len:0]};
   }
   function skillCooldownMs(id){
     const n=Number(id);
@@ -453,6 +465,13 @@ export function initialize(){
     if(thanThuNoCooldown.enabled&&THAN_THU_SKILL_IDS.has(Number(id)))return 0;
     if(rideNoCooldown.enabled&&MOUNT_SKILL_IDS.has(Number(id)))return 0;
     if(companionCooldown.enabled!==true)return 0;
+    // Generic rows carry their real native duration; the 5% tuned gate below
+    // only applies to the curated table. For an unlisted id the old code had
+    // cd=0 and spammed a cast the server could not process until its full cd.
+    if(Object.prototype.hasOwnProperty.call(companionCooldown.nativeDuration,id)){
+      const cd=Number(companionCooldown.nativeDuration[id]);
+      if(cd>0)return Math.max(0,cd-(Date.now()-(Number(companionCooldown.lastAt[id])||0)));
+    }
     const cd=skillCooldownMs(id);
     if(cd<=0)return 0;
     // Thần Thú has its own scale so it can be tuned without disabling the
@@ -1016,7 +1035,7 @@ __esmLocal20=sync;
   function status(){const combat=component(S.ride,'_Het'),selector=component(S.ride,'_Eet');return {
 
     appliedScopeKey,
-    sources:{...S.sources},coverage:'global_verified_monster_target',farSupport:S.farSupport!==false,farSupportAllMaps:S.farSupport!==false,farSupportScopes:[...FAR_SUPPORT_SCOPES],farRingMapsMandatory:true,currentFarRing:farRingScope(),farSupportSkips:S.farSupportSkips,lastFarSupport:S.lastFarSupport,approach:{...approach,farRingHold:false},farRingHoldTargets:['player','ride'],approachMoves:{...S.approachMoves},approachReason:{...S.approachReason},lastApproach:S.lastApproach,nativeStackGuard:S.stackBlocked,stackRecoveries:S.stackRecoveries,stackRecoveredAt:S.stackRecoveredAt,stackRecovery:{enabled:stackRecovery.enabled,delayMs:stackRecovery.delayMs,reducedMs:stackRecovery.reducedMs,recoveries:stackRecovery.recoveries,reduced:Date.now()<Number(stackRecovery.reducedUntil||0)},stackDiag:{enabled:stackDiag.enabled,frames:stackDiag.frames,lastDepth:stackDiag.lastDepth,maxDepth:stackDiag.maxDepth,samples:stackDiag.samples,reentries:stackDiag.reentries,last:stackDiag.last?{...stackDiag.last,frames:stackDiag.last.frames.slice()}:null,events:stackDiag.events.map(e=>({...e,frames:e.frames.slice()}))},mansionAttempts:S.mansionAttempts,rideFollow:settings().rideFollow!==false,rideForced:S.sources.ride!==false,thanThuForced:S.sources.than_thu!==false,thanThuPresent:!!S.ride,mansionFollow:settings().mansionFollow===true,mansionForced:S.sources.mansion!==false,mansionPresent:!!S.mansion,mansionVisual:{...mansionVisual},mansionNativeRangeGate:S.farSupport!==true,enabled:S.enabled,mode:'pet_fuwa_ride_than_thu_mansion_native_basic_and_skills',reason:S.reason,lastError:S.lastError,tempo:{...tempo},scanMs:tempo.scanMs,pollIntervalMs:S.timerMs,clientSkillCooldownMs:null,nativeAutoAttempts:S.nativeAutoAttempts,perCompanion:{...S.perCompanion},lastCompanion:S.lastCompanion,continuous:S.continuous,companionTurn:S.companionTurn,companionCursor:S.companionCursor,castRate:{...rate,lanes:{...rate.lanes},laneCounts:{...rate.laneCounts}},parallelLanes:true,nativeCooldownGate:S.continuous!==true,phucOaCursor:S.phucOaCursor,phucOaForceCooldown:PHUCOA_FORCE_COOLDOWN,companionCooldown:{enabled:companionCooldown.enabled,scale:companionCooldown.scale,thanThuScale:companionCooldown.thanThuScale,lastAt:{...companionCooldown.lastAt}},thanThuNoCooldown:thanThuNoCooldown.enabled,holyRelicSkills:{passive:[...HOLY_RELIC_SKILLS.passive],proc:[...HOLY_RELIC_SKILLS.proc]},phucOaFocus:{skillId:phucOaFocus.skillId,cooldownMs:phucOaFocus.cooldownMs,readyAt:phucOaFocus.readyAt,casts:phucOaFocus.casts},phucOaBasicFocus:{...phucOaBasicFocus,farRingUsesTienKy:true},petBasicFocus:{skillId:petBasicFocus.skillId,cooldownMs:petBasicFocus.cooldownMs,readyAt:petBasicFocus.readyAt,casts:petBasicFocus.casts},thanThuCursor:S.thanThuCursor,rideCursor:S.rideCursor,rideSkillCursor:S.rideCursor,thanThuSkillOrder:[...THAN_THU_SKILL_ORDER],rideSkillOrder:[...MOUNT_SKILL_ORDER],mountBasicSkillIds:[...MOUNT_BASIC_SKILL_ORDER],mountIllusionSkillIds:[...MOUNT_ILLUSION_SKILL_ORDER],rideForceCooldown:RIDE_FORCE_COOLDOWN,
+    sources:{...S.sources},coverage:'global_verified_monster_target',farSupport:S.farSupport!==false,farSupportAllMaps:S.farSupport!==false,farSupportScopes:[...FAR_SUPPORT_SCOPES],farRingMapsMandatory:true,currentFarRing:farRingScope(),farSupportSkips:S.farSupportSkips,lastFarSupport:S.lastFarSupport,approach:{...approach,farRingHold:false},farRingHoldTargets:['player','ride'],approachMoves:{...S.approachMoves},approachReason:{...S.approachReason},lastApproach:S.lastApproach,nativeStackGuard:S.stackBlocked,stackRecoveries:S.stackRecoveries,stackRecoveredAt:S.stackRecoveredAt,stackRecovery:{enabled:stackRecovery.enabled,delayMs:stackRecovery.delayMs,reducedMs:stackRecovery.reducedMs,recoveries:stackRecovery.recoveries,reduced:Date.now()<Number(stackRecovery.reducedUntil||0)},stackDiag:{enabled:stackDiag.enabled,frames:stackDiag.frames,lastDepth:stackDiag.lastDepth,maxDepth:stackDiag.maxDepth,samples:stackDiag.samples,reentries:stackDiag.reentries,last:stackDiag.last?{...stackDiag.last,frames:stackDiag.last.frames.slice()}:null,events:stackDiag.events.map(e=>({...e,frames:e.frames.slice()}))},mansionAttempts:S.mansionAttempts,rideFollow:settings().rideFollow!==false,rideForced:S.sources.ride!==false,thanThuForced:S.sources.than_thu!==false,thanThuPresent:!!S.ride,mansionFollow:settings().mansionFollow===true,mansionForced:S.sources.mansion!==false,mansionPresent:!!S.mansion,mansionVisual:{...mansionVisual},mansionNativeRangeGate:S.farSupport!==true,enabled:S.enabled,mode:'pet_fuwa_ride_than_thu_mansion_native_basic_and_skills',reason:S.reason,lastError:S.lastError,tempo:{...tempo},scanMs:tempo.scanMs,pollIntervalMs:S.timerMs,clientSkillCooldownMs:null,nativeAutoAttempts:S.nativeAutoAttempts,perCompanion:{...S.perCompanion},lastCompanion:S.lastCompanion,continuous:S.continuous,companionTurn:S.companionTurn,companionCursor:S.companionCursor,castRate:{...rate,lanes:{...rate.lanes},laneCounts:{...rate.laneCounts}},parallelLanes:true,nativeCooldownGate:S.continuous!==true,phucOaCursor:S.phucOaCursor,phucOaForceCooldown:PHUCOA_FORCE_COOLDOWN,companionCooldown:{enabled:companionCooldown.enabled,scale:companionCooldown.scale,thanThuScale:companionCooldown.thanThuScale,lastAt:{...companionCooldown.lastAt},nativeDuration:{...companionCooldown.nativeDuration}},thanThuNoCooldown:thanThuNoCooldown.enabled,holyRelicSkills:{passive:[...HOLY_RELIC_SKILLS.passive],proc:[...HOLY_RELIC_SKILLS.proc]},phucOaFocus:{skillId:phucOaFocus.skillId,cooldownMs:phucOaFocus.cooldownMs,readyAt:phucOaFocus.readyAt,casts:phucOaFocus.casts},phucOaBasicFocus:{...phucOaBasicFocus,farRingUsesTienKy:true},petBasicFocus:{skillId:petBasicFocus.skillId,cooldownMs:petBasicFocus.cooldownMs,readyAt:petBasicFocus.readyAt,casts:petBasicFocus.casts},thanThuCursor:S.thanThuCursor,rideCursor:S.rideCursor,rideSkillCursor:S.rideCursor,thanThuSkillOrder:[...THAN_THU_SKILL_ORDER],rideSkillOrder:[...MOUNT_SKILL_ORDER],mountBasicSkillIds:[...MOUNT_BASIC_SKILL_ORDER],mountIllusionSkillIds:[...MOUNT_ILLUSION_SKILL_ORDER],rideForceCooldown:RIDE_FORCE_COOLDOWN,
 
     attempts:S.attempts,nativeCastSignals:S.nativeCastSignals,castRejected:S.castRejected,castAccepted:S.attempts-S.castRejected,selectionRetargets:S.selectionRetargets,lastSkill:S.lastSkill,lastSkillByCompanion:{...S.lastSkillByCompanion},lastTarget:S.lastTarget,
 

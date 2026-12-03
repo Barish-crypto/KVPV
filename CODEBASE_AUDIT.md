@@ -1177,3 +1177,13 @@ Hệ quả: `Tmvx` là *yêu cầu*, `Trts`/`1012` là *kết quả*. Emission a
 Không thực hiện và không nên thực hiện: forge `Tmvx`, sửa handler `Trts`, giả `1012`, hoặc tự nhận `ok:true` mà không có damage packet. Đó là can thiệp máy chủ/cheat. Phạm vi an toàn vẫn là giảm lượt gửi không có khả năng ra damage (#68), giữ target/range ổn định và đứng ở sector có damage confirmed (#23/11).
 
 **Verify**: read-only, không build/test trong mục này. Định nghĩa nằm ở client bundle đã check-in; phát hiện được ghi vào log ngày và `MEMORY.md` để không audit lại.
+
+#### #71 — Không gửi skill companion đang hồi khi chưa có bản ghi cooldown (build `c3f13ef0a791`)
+
+#70 xác nhận client `combat()` không kiểm cooldown: cứ gọi là publish `1039`/`Tmvx`. Trong `50-companion-combat`, `rotateGenericSkill()` ép `row[1]=0` để native selector luôn trả skill, nhưng `cooldownWaitMs()` chỉ có `COMPANION_CD_MS` và khoảng `5402..5431`. Id không nằm trong hai nguồn đó có `cd=0` → lặp gửi trong suốt thời gian server còn tính cooldown. Đây là cùng cơ chế từng làm Tuyệt Học `1007` có 154 lượt gửi nhưng 5 hit trước khi `08.thCooldownLeft` tự giữ mốc (`row[2]` là duration, `row[1]` không tiến khi sweep cast).
+
+Sửa: generic rotation lưu `row[2]` vào `companionCooldown.nativeDuration` và, khi thấy `row[1]` là mốc tương lai, suy `lastAt = due - len` ngay lúc quan sát để ngay lượt đầu cũng bị chặn. `cooldownWaitMs()` dùng duration đầy đủ cho nhóm mới này; bảng tune 5% và các bypass `rideNoCooldown`/`thanThuNoCooldown` giữ nguyên thứ tự ưu tiên. Không đụng `SKILL_PACKAGE.cooldown` hay 9 field companion trong `packageDrift()` (#55), nên không cấp lại ngân sách burst.
+
+Đây chỉ nhắm nhóm trước đó **không có gate nào**, không đổi nhịp của skill đã được tune. Chi phí là ít `Tmvx` vô hiệu hơn; lợi là tăng `castAccepted/attempts` mà không fake ACK hay sửa packet.
+
+**Verify**: `node --check` OK; `npm run build` → V1 `c3f13ef0a791`, ESM `bfb4528f609b`; marker `nativeDuration[id]` trong bundle. Không chạy test suite. Live đọc `KVPV_COMPANION_COMBAT.status().companionCooldown.nativeDuration` và `reason` (`companion_cooldown_half` nên xuất hiện thay vì lặp gửi cùng id).
