@@ -2090,18 +2090,31 @@ __esmLocal87=configureTimeline;
     return Date.now();
   }
 
+  // Constructing an Intl.DateTimeFormat per call was 7% of the main thread in a
+  // CDP profile - by far the most expensive thing in this module, and it showed
+  // up as "lag" long before any combat code did. The formatter is the costly
+  // part and the clock only moves once per second, so keep one formatter and one
+  // result per second. Hand back a copy: a caller that mutates its clock must not
+  // be able to poison the cache for everyone else.
+  const VN_CLOCK_FMT=Intl.DateTimeFormat('en-GB',{
+    timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit',
+    hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'
+  });
+  let vnClockAt=-1,vnClockValue=null;
   function vnClock() {
-    const parts=Object.fromEntries(Intl.DateTimeFormat('en-GB',{
-      timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit',
-      hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'
-    }).formatToParts(new Date(serverMs())).map(__captureESMFunction((__esmLocal89=(x=>[x.type,x.value])),"")));
-    const y=+parts.year, m=+parts.month, d=+parts.day;
-    return {
-      y,m,d,h:+parts.hour,min:+parts.minute,sec:+parts.second,
-      day:new Date(Date.UTC(y,m-1,d)).getUTCDay(),
-      localMinute:Date.UTC(y,m-1,d,+parts.hour,+parts.minute)/60000,
-      dateKey:`${parts.year}-${parts.month}-${parts.day}`
-    };
+    const now=serverMs(),at=Math.floor(now/1000);
+    if(vnClockAt!==at){
+      const parts=Object.fromEntries(VN_CLOCK_FMT.formatToParts(new Date(now)).map(__captureESMFunction((__esmLocal89=(x=>[x.type,x.value])),"")));
+      const y=+parts.year, m=+parts.month, d=+parts.day;
+      vnClockValue={
+        y,m,d,h:+parts.hour,min:+parts.minute,sec:+parts.second,
+        day:new Date(Date.UTC(y,m-1,d)).getUTCDay(),
+        localMinute:Date.UTC(y,m-1,d,+parts.hour,+parts.minute)/60000,
+        dateKey:`${parts.year}-${parts.month}-${parts.day}`
+      };
+      vnClockAt=at;
+    }
+    return {...vnClockValue};
   }
 __esmLocal88=vnClock;
 

@@ -9003,19 +9003,25 @@ __esmLocal145=followDaoTri;
 
 
 
+  // Same hot path as 03: one formatter, one result per second (see the note
+  // there). This copy reads the local clock, not serverMs(), so it keeps its own
+  // cache keyed on Date.now().
+  const VN_CLOCK_FMT=Intl.DateTimeFormat('en-GB',{
+    timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit',
+    hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'
+  });
+  let vnClockAt=-1,vnClockValue=null;
   function vnClock() {
 
-    const parts=Object.fromEntries(Intl.DateTimeFormat('en-GB',{
+    const now=Date.now(),at=Math.floor(now/1000);
 
-      timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit',
+    if(vnClockAt===at)return {...vnClockValue};
 
-      hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'
-
-    }).formatToParts(new Date()).map(__captureESMFunction((__esmLocal148=(x=>[x.type,x.value])),"")));
+    const parts=Object.fromEntries(VN_CLOCK_FMT.formatToParts(new Date(now)).map(__captureESMFunction((__esmLocal148=(x=>[x.type,x.value])),"")));
 
     const y=+parts.year, m=+parts.month, d=+parts.day;
 
-    return {
+    vnClockValue={
 
       y,m,d,h:+parts.hour,min:+parts.minute,sec:+parts.second,
 
@@ -9026,6 +9032,10 @@ __esmLocal145=followDaoTri;
       dateKey:`${parts.year}-${parts.month}-${parts.day}`
 
     };
+
+    vnClockAt=at;
+
+    return {...vnClockValue};
 
   }
 __esmLocal147=vnClock;
