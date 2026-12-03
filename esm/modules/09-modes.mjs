@@ -663,7 +663,19 @@ __esmLocal10=watchMap;
     // that makes the next pass look frozen for hours.
     const monsters=stage?.monsters;
     const alive=monsters?(Array.isArray(monsters)?monsters.length:Object.keys(monsters).length):0;
-    if(alive>0){lastStagePopulatedAt=now;stageLevelUpAt=0;return false;}
+    if(alive>0){
+      lastStagePopulatedAt=now;stageLevelUpAt=0;
+      // The verify stamp belongs to the empty scene that triggered the exit.
+      // A new wave ends that scene: carrying the stamp into a later, different
+      // freeze would charge an old successful exit as unverified and steal a
+      // retry slot. Still in the instance here means the exit was swallowed;
+      // drop its cooldown so the next genuine freeze can retry immediately.
+      if(stageExitCheckAt>0){
+        if(stage?.isInMission===true)lastFarStageExitAt=-Infinity;
+        stageExitCheckAt=0;
+      }
+      return false;
+    }
     if(!(lastStagePopulatedAt>0))lastStagePopulatedAt=now;
     // The exit landed: stop waiting for a verification that can no longer fail.
     if(stageExitCheckAt>0&&stage?.isInMission!==true)stageExitCheckAt=0;
