@@ -819,7 +819,7 @@ export function initialize(){
   const towerSingleBasicScope=__captureESMFunction((()=>TOWER_SINGLE_SCOPES.includes(__getKVPV4()?.status?.()?.kind)),"towerSingleBasicScope");
   // All three far-ring scopes now use the fixed-waypoint/cast-band split that
   // Thiên Quan introduced, so standing still also applies to Linh Lung / Phù Văn.
-  const tqStandStill=__captureESMFunction((()=>FAR_RING_SCOPES.includes(__getKVPV4()?.status?.()?.kind)&&W.KVPV_MOVE_ATTACK?.standStill?.()===true),"tqStandStill");
+  const tqStandStill=__captureESMFunction(((__k)=>FAR_RING_SCOPES.includes(__k??__getKVPV4()?.status?.()?.kind)&&W.KVPV_MOVE_ATTACK?.standStill?.()===true),"tqStandStill");
   const tqDistanceOnly=__captureESMFunction((__esmLocal35=(()=>__getKVPV16()?.enabled===true&&__getKVPV4()?.status?.()?.kind===STAGE_KIND)),"tqDistanceOnly");
   const tqConfiguredGoal=__captureESMFunction((__esmLocal36=(()=>{const p=__getKVPV16(),d=Number(p?.distance);return p?.enabled===false&&__getKVPV4()?.status?.()?.kind===STAGE_KIND&&Number.isFinite(d)&&d>280&&d<=600?d:null;})),"tqConfiguredGoal");
   const stageOcc=__captureESMFunction((__esmLocal37=((kind=String(__getKVPV4()?.status?.()?.kind??''))=>{if(kind===TOWER_KIND||kind===RUNE_KIND||kind==='TRU_TIEN'){const t=role().c?.target;return __callKVPV1(t)?Number(prop(t,'occ')):null;}try{const lv=Number(W._Ba?._Co?._Mo?.ins?.curLv),c=W._ft?._h$?.ins?.getCfgByLv?.(lv);const n=c?Number(W._ft._h$.ins.occ(c,lv)):NaN;return Number.isSafeInteger(n)&&n>0?n:null;}catch(_){return null;}})),"stageOcc");
@@ -2507,7 +2507,7 @@ __esmLocal213=unbind;
     // ring even though combat() still publishes the cast for the server to
     // confirm. Keep the ring distance as the authority; being dragged close
     // still triggers radial recovery instead of a cast.
-    if(tqStandStill()){
+    if(tqStandStill(kind)){
       const d=radius(r.a,r.c?.target),goal=targetDistance();
       return goal!==null&&tqCastBand(d,goal);
     }
@@ -2579,7 +2579,8 @@ __esmLocal215=castReady;
 
       const stopHook=hook(r.m,'stop',__captureESMFunction((__esmLocal220=(native=>__captureESMFunction((__esmLocal221=(function(...args){
 
-        if(ST.running&&__getKVPV4()?.status?.()?.kind!=='TRU_TIEN'&&ST.positioning&&canFight()&&!towerFinish()&&!ST.ownMove&&W.KVPV_MOVE_ATTACK?.owning?.()!==true&&!atPosition(r)){ST.blockedSteering++;return undefined;}
+        let kind;
+        if(ST.running&&(kind=__getKVPV4()?.status?.()?.kind)!=='TRU_TIEN'&&ST.positioning&&canFight()&&!towerFinish()&&!ST.ownMove&&W.KVPV_MOVE_ATTACK?.owning?.()!==true&&!atPosition(r,kind)){ST.blockedSteering++;return undefined;}
 
         return native.apply(this,args);
 
@@ -3294,7 +3295,7 @@ __esmLocal266=bind;
 
     try{
 
-      if(!canFight()||!atPosition(role()))for(const c of ST.casts)if(!c.used){c.tuningEligible=false;c.metricsInterrupted=true;}
+      if(!canFight()||!atPosition(role(),scope?.kind))for(const c of ST.casts)if(!c.used){c.tuningEligible=false;c.metricsInterrupted=true;}
 
         expire();updateTuyetHocCalibration();
 
