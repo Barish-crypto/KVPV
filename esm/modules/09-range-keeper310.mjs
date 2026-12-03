@@ -163,6 +163,18 @@ function tick(){
   const boss=__getKVPV3()?.expeditionFinalTarget?.();
   if(boss&&boss!==target){combat.setTarget(boss);target=combat.target||boss;}
  }
+ // A revived/shifted Thiên Quan actor can be parked far from the live Boss
+ // with no native target: selectTar(1,-1) only finds monsters inside the
+ // mover radius, so reacquire keeps firing while range keeper waits here.
+ // Select the configured Boss explicitly from the native role list, the same
+ // native setTarget path already used for EXPEDITION. No RPC, no lane steal.
+ if(scope?.kind==='THIEN'+'_QUAN'&&scope?.inside===true&&scope?.mission===true&&
+    !targetEligible(scope,target)&&typeof combat?.setTarget==='function'){
+  const occ=Number(scope?.expectedOcc);
+  const roles=occ>0?Object.values(W._C?._Ba?.instance?.getRoles?.()||{}):[];
+  const boss=roles.find(function(r){return r?.property&&r.property.get('type')===1&&r.property.get('occ')===occ&&r.isDead!==true;});
+  if(boss&&boss!==target){combat.setTarget(boss);target=combat.target||boss;S.retargets=(S.retargets||0)+1;}
+ }
  if(!mover||typeof mover.moveTo!=='function'||!targetEligible(scope,target)){S.reason='waiting_native_target_or_mover';releaseHook();stopOwnPath();return;}
  const a=pos(role),b=pos(target);
  if(!a||!b){S.reason='waiting_positions';releaseHook();stopOwnPath();return;}
