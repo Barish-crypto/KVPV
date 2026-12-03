@@ -125,6 +125,18 @@ class GameBridge{
       if(!state?.ready)return;
       const runtime=payload?.byActor?.get(String(state.actor))||payload;
 
+      // A page already running another build is reloaded, never injected again.
+      // Injection only appends: the old bundle stays live with its timers,
+      // listeners and retained heap (measured 31 and 28 copies per tab), which
+      // is what made the default map heavy. One Page.reload costs the current
+      // wave once and leaves exactly one runtime; `reloadForActor` keeps a 60s
+      // per-session cooldown so a page that keeps reporting the old build
+      // cannot loop.
+      if(runtime.build&&state.loaded&&String(state.loaded)!==String(runtime.build)){
+        this.attempts.delete(context.uniqueId||key);
+        await this.reloadForActor(context,key,{...state,reason:'build_changed'});return;
+      }
+
       // Include the loaded build: a fresh bundle reinstalls the control API,
       // so the profile must be pushed again even if the profile itself is
       // unchanged. A new execution context has no stamp and always receives it.
