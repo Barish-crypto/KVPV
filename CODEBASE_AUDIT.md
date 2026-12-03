@@ -903,3 +903,61 @@ Ba chi tiết bắt buộc:
 **Hệ quả vận hành**: từ giờ `npm run build` là đủ; không cần F5 tay để bundle mới lên. Đây cũng là cách verify #62/#64: build kế tiếp sẽ tự reload tab.
 
 **Verify**: `node --check edge-addon/core.js` OK; `grep -c build_changed edge-addon/core.js` = 1; `npm run scenarios:check` `failures:[]`. Bundle ESM không đổi (`54c4a3d5c65c` / `de4a355cd1eb`) vì chỉ sửa addon. **Cần reload extension một lần** để `edge-addon/core.js` mới được nạp.
+
+### #66 — Ải TQ rỗng đã đủ wave: `stage_complete_empty`, không press, xoá `m.auto` (build `a30d98846f99`)
+
+**Triệu chứng**: cả 2 tab đứng im trong ải Thiên Quan, `isInMission:true`, **0 quái**, `curWare 3/3`, không lên được level. Log live:
+
+```
+{"mons":0,"mis":true,"map":2996,"lv":5060,"ware":3,"auto":true,
+ "acReason":"native_auto_on","entries":0}
+{"lv":5060,"wave":3,"need":3,"map":2996,"mis":true,"mons":0,
+ "stageExit":{"exits":0,"cap":2,"unverified":2,"ignored":2,"stalled":false}}
+```
+
+`window._ft._h$.ins.getCfgByLv(5060)` trả `[2011,…,3]` ⇒ `cfg[2]=3`, `curWare=3`: ải **đã đủ wave**. Không wave nào sẽ spawn nữa, nên `waiting_stage_spawn` là chờ một thứ không bao giờ tới.
+
+**Chuỗi deadlock** — hai đường cùng bị chặn bởi **cùng một cờ**:
+
+| đường | điều kiện chặn | ai ghi cờ |
+|---|---|---|
+| `11.stageGate` | `isInMission && 0 quái` → `waiting_stage_spawn` | — |
+| `09.frozenStageExit` | `model?.auto===true` → `return false` | `11.pressStageAuto` ghi `m.auto=true` |
+
+`09` trước đó còn đốt được 2 slot (`far_stage_frozen` → `exit_unverified` → `level_cap` 180 s) vì `auto` còn `false`. Sau khi `11` press, `auto=true` và `09` **dừng hẳn** (`exits:0`, `ignored` đứng ở 2) ⇒ không còn đường nào.
+
+Điểm mấu chốt: guard `model.auto===true` trong `09` là **đúng** (không giật ải đang tự chạy). Lỗi nằm ở `11`: nó press vào một ải mà press không thể có tác dụng, rồi tự khoá đường thoát.
+
+**Sửa** — một file, hai chỗ (`esm/modules/11-auto-tianquan.mjs`):
+
+```js
+// stageGate: tách "thiếu wave" khỏi "đã xong wave"
+const stageComplete=Number.isFinite(needed)&&needed>0&&Number(wave)>=Number(needed);
+if(stage?.isInMission===true&&alive===0)return deny(stageComplete?'stage_complete_empty':'waiting_stage_spawn');
+```
+```js
+// autoVuotTick, nhánh far-ring, trước stageGate: trả ải rỗng-đã-xong về cho 09
+if(sm?.auto===true&&salive===0&&Number.isFinite(sn)&&sn>0&&Number(sw)>=Number(sn)){
+  try{sm.auto=false;}catch(error){autoVuot.lastReason='frozen_auto_clear_error';return;}
+  autoVuot.nativeAuto=false;autoVuot.lastReason='stale_native_auto_cleared_frozen';return;
+}
+```
+
+**Vì sao không cần dwell** (khác với nhánh `stale_native_auto_cleared_outside` phải chờ 30 s): nhánh ngoài sân chạy song song với `enterFromCommon` vẫn có thể press, nên phải chờ cho hết nhiễu. Ở đây `stageGate` **không còn press** trong đúng trạng thái này ⇒ không có gì bật lại `m.auto` trong lúc `09` đang thoát. Ải đang giữa 2 wave thì vẫn còn quái ⇒ không đụng vào.
+
+**Vì sao không "press cho nó qua"**: `challenge(cfg[0])` bị `checkEnterScene` từ chối khi `isInMission`, nên press trong ải không đi đâu cả, chỉ ghi cờ.
+
+**Verify live** (build `a30d98846f99`; addon tự `Page.reload` cả 2 tab theo #65, **không cần F5 tay**):
+
+| tab | trước | sau ~3 phút |
+|---|---|---|
+| `...946` | map 2996, lv 9077, 0 quái, kẹt | lv 9077→9078→**9079**, 12–14 quái, `waiting_target_spawn` |
+| `...941` | map 2996, lv 5060, 0 quái, `auto:true`, `exits:0` | map 2996→**2992**, lv 5060→**5061**, 14 quái |
+
+`...941` đi đúng đường thiết kế của #51/#52: xoá `auto` → `09` gửi exit (`exit_unverified`, `ignored` 2→3) → `stalled` → `recover()` relogin → map 2992. Sau đó `presses` 22→33, `entries` tăng, `settleInMs` quay vòng 0→4783 ⇒ vòng press bình thường trở lại.
+
+**Không hồi quy**: nhánh "có quái" của `stageGate` giữ nguyên điều kiện cũ ⇒ nhịp press khi đang đánh boss không đổi. `stageComplete` chỉ **thêm** một lý do deny, không nới điều kiện nào.
+
+**Ghi chú về một kết luận sai của tôi**: probe đầu tiên viết `W._ft._h$…` với `W=window._Ba` ⇒ thực chất đọc `window._Ba._ft` (không tồn tại) ⇒ tưởng `cfg` hỏng và `09` chết vì `needed=NaN`. Sai: `_ft` là global **anh em** của `_Ba`, tức `window._ft`. Đo lại `window._ft._h$.ins.getCfgByLv(5060)` = `[2011,…,3]` bình thường.
+
+**Verify**: `node --check esm/modules/11-auto-tianquan.mjs` OK; `npm run build` → V1 `a30d98846f99` (127 modules, ESM `a43563fd341d`); `npm run scenarios:check` `failures:[]`.

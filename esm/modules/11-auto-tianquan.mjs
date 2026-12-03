@@ -80,9 +80,24 @@ export function initialize(){
     // spams "Trong phó bản không thể đổi sang phó bản khác". Wait for the wave
     // to spawn, or let 09-modes leave a frozen instance, instead of writing the
     // native auto flag every 5 s.
+    //
+    // `ready` only means ">=3 waves", not "stage finished". An empty scene that
+    // has already reached the stage's OWN wave count will never spawn again, so
+    // the two cases need different owners: a missing wave is ours to wait out,
+    // a finished-but-empty instance is 09-modes' to exit.
+    //
+    // Pressing the second case is not just useless, it is what caused the
+    // freeze. `pressStageAuto` writes the native flag, and
+    // `09-modes.frozenStageExit` refuses to act while `model.auto===true`
+    // (that guard exists so a self-driving stage is never yanked away), so the
+    // press re-armed the one flag that blocked the only path that could move
+    // the level. Measured on the clone account: map 2996, ware 3/3, 0 monsters,
+    // isInMission true, `auto` true, both `stageGate` (`native_auto_on`) and the
+    // exit (`model.auto===true`) refusing for minutes.
     const stage=W._Ba?._$a?._yo?.ins,monsters=stage?.monsters;
     const alive=monsters?(Array.isArray(monsters)?monsters.length:Object.keys(monsters).length):0;
-    if(stage?.isInMission===true&&alive===0)return deny('waiting_stage_spawn');
+    const stageComplete=Number.isFinite(needed)&&needed>0&&Number(wave)>=Number(needed);
+    if(stage?.isInMission===true&&alive===0)return deny(stageComplete?'stage_complete_empty':'waiting_stage_spawn');
     if(settle&&!tuVuotSettleElapsed(m.curLv,wave))return deny('waiting_target_spawn');
     const scene=W.KVPV?.core?.scene;
     if(scene?.can?.('stage')===false)return deny('scene_busy');
@@ -134,6 +149,21 @@ export function initialize(){
         try{entered.auto=false;}
         catch(error){autoVuot.lastReason='entry_auto_clear_error';return;}
         autoVuot.nativeAuto=false;autoVuot.lastReason='entry_auto_disarmed';
+      }
+    }
+    // Hand a finished-but-empty instance to 09-modes: `frozenStageExit` needs
+    // `model.auto===false` and this flag is the only thing we ever set there.
+    // Safe to clear without a dwell because `stageGate` no longer presses in
+    // this state, so nothing re-arms it while the exit runs; a stage that is
+    // merely between waves still has its monsters and is left alone.
+    {
+      const {m:sm,wave:sw,needed:sn}=stageWave();
+      const smon=W._Ba?._$a?._yo?.ins?.monsters;
+      const salive=smon?(Array.isArray(smon)?smon.length:Object.keys(smon).length):0;
+      if(sm?.auto===true&&salive===0&&Number.isFinite(sn)&&sn>0&&Number(sw)>=Number(sn)){
+        try{sm.auto=false;}
+        catch(error){autoVuot.lastReason='frozen_auto_clear_error';return;}
+        autoVuot.nativeAuto=false;autoVuot.lastReason='stale_native_auto_cleared_frozen';return;
       }
     }
     const gate=stageGate('tq-auto-vuot',true);
