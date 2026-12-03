@@ -130,6 +130,9 @@ Build cuối: **`cc950e9afd46`**. Không chạy test theo chỉ thị hiện hà
 | 36 | `e96a204` | `64-eight-chest.mjs`, `69-marry-rewards.mjs` | Cùng lỗi #35: `64` y hệt `61`; `69` thì một ACK mất làm **chặn toàn bộ** các row thưởng còn lại vì check `pending` return trước vòng lặp row. `sent.add` đã chạy lúc gửi nên clear row không gửi lại | `e235d04fa09d` |
 | 37 | `0f8f6db` | `01-red-dot-module.mjs` | `new Date(Number(W._Sa?.svrTime ?? Date.now())).getDay()` không có kiểm tra hợp lệ: `svrTime=0` (không nullish nên `??` không cứu) → `new Date(0)` = **Thứ Năm**, chọn sai row thưởng tuần 956. Áp cùng cửa sổ kiểm tra như `serverMs()`: `>1e12` và lệch ≤12h | `671e8ba12e71` |
 | 38 | `8702491` | `01-red-dot-module.mjs` | Xóa nhánh `if(T.pending){T.reason='waiting_other_compose_ack';return;}` trong `runCompose` — **không thể chạm tới** vì khối `if(T.pending)` đầu hàm return ở mọi nhánh, và `T.pending` chỉ được gán ở cuối hàm. Chỉ còn 1 comment giữ dấu vết | `fa5b0b7b97a3` |
+| 39 | `582d80f` | `04-engine.mjs`, `17-linh-lung-th.mjs` | **Vào Linh Lung liên tục.** `followFloor` nhánh replay xoá `pending`, đặt `nextAt=+2s`, rồi `sendFloor` gửi `rqEtScene` mới — vòng lặp không có bộ đếm; `C.maxFloorsPerRun` khai báo nhưng **chưa từng được đọc**. Siết `maxFloorsPerRun` (mặc định 1) bằng `S.entries`/`S.maxEntries` + phase `entry-cap`; `start()` reset bộ đếm và nhận `options.maxEntries`; status thêm `entriesThisRun`/`maxEntries`. Facade: `enabled` mặc định `false`, `stop()` ghi latch bền theo actor, `start()` từ chối khi latch bật trừ `options.force===true` → `autoArm`, quest goals, progress planner, map radar đều không tự vào lại được | `1b1e486e5c6b` |
+| 40 | `f765af1` | `29-quest-goals.mjs`, `33-progress-planner.mjs` | Hệ quả của #39: cả hai đặt `startedKey`/`towerOwned`/`lastTowerKey` **trước** khi gọi `start()`. Khi start bị từ chối, tick sau rơi vào `tower_goal_already_started_no_replay` vĩnh viễn. Chỉ nhận goal khi status trả về `enabled===true`, reason mới `tower_disabled_until_requested` | `67135d0fa49a` |
+| 41 | `75d017a` | `17-linh-lung-th.mjs` | Latch #39 chỉ bật sau một lần `stop()`, nên profile mới (không có key) vẫn để `autoArm` bật tháp. Đảo mặc định: **thiếu key = đang tắt**, chỉ `start({force:true})` ghi `'0'`; status thêm `disabled`/`offKey` | `2a8381ee1354` |
 
 Nguyên tắc đã giữ ở cả 4 đợt: không memoize `status()` xuyên tick (rủi ro stale ở biên inside/outside), không đổi ownership/cooldown/gate/RPC, giữ nguyên thứ tự short-circuit của mọi guard.
 
@@ -223,9 +226,9 @@ Cùng họ với §7.5 nhưng đối tượng là **row `pending` chờ ACK**, k
 
 Điều kiện để sửa an toàn (đã kiểm từng module): phải chứng minh **clear row không gửi lại request**. `61`/`64` — `claimed` chỉ được `add` trong `ack()`, nên clear xong tick sau panel guard tự quyết lại; `70`/`69` — `sent.add(key)` đã chạy **lúc gửi**, nên clear row chỉ mở đường cho row khác, không double-spend.
 
-**Dead code phát hiện, không sửa**: `01-red-dot-module:5031` `if(T.pending){T.reason='waiting_other_compose_ack';return;}` **không thể chạm tới** — khối `if(T.pending)` đầu `runCompose()` đã return ở mọi nhánh (ack / timeout 18s / waiting). Để nguyên vì vô hại, xóa chỉ là cosmetic.
+**Dead code phát hiện, đã xử lý**: `01-red-dot-module:5031` `if(T.pending){T.reason='waiting_other_compose_ack';return;}` **không thể chạm tới** — khối `if(T.pending)` đầu `runCompose()` đã return ở mọi nhánh (ack / timeout 18s / waiting). Đã xóa ở #38 (`8702491`), chỉ giữ 1 comment giữ dấu vết.
 
-**Verify**: `npm run scenarios:check` → `failures: []` sau toàn bộ #24–#36.
+**Verify**: `npm run scenarios:check` → `failures: []` sau toàn bộ #24–#41.
 
 ### 7.8 Các hợp đồng liên module đã kiểm (đừng kiểm lại)
 
@@ -242,3 +245,20 @@ Cùng họ với §7.5 nhưng đối tượng là **row `pending` chờ ACK**, k
 | Day-key fallback | so `+2h` vs `+7h` | `63`/`20` fallback `+2h` (UTC+2) lệch với `70` (`+7h`). **Chỉ là fallback** khi `__getKVPVn()?.key?.()` vắng mặt, thực tế `KVPV_DAILY_CLOCK` luôn có → không sửa |
 
 Ba lớp đã đóng hoàn toàn: **one-shot exit/entry** (§7.5), **pending ACK không timeout** (§7.7), và **`catch` rỗng bọc hành động** (§7.6). Từ đây muốn tìm thêm lỗi cùng họ phải đổi sang lớp khác (ví dụ: contract dữ liệu native, hay logic chọn target trong combat).
+
+### 7.9 Công tắc Linh Lung (đang TẮT mặc định)
+
+`17-linh-lung-th.mjs` giữ latch `kvpv.linhlung.off.<actorId>` trong `localStorage`:
+**thiếu key hoặc `'1'` = đang tắt**, chỉ `'0'` = đang bật.
+
+| Việc | Lệnh | Ghi chú |
+|---|---|---|
+| Xem trạng thái | `KVPV_LINHLUNG_TH.status()` | `disabled`/`manualStopped`/`offKey`; `tower.phase` phải là `off` khi đã tắt |
+| **Bật lại (khi được yêu cầu)** | `KVPV_LINHLUNG_TH.start({force:true})` | Ghi `'0'`, gọi `armTianQuan()` + `tower.start()`, bền qua reload |
+| Tắt lại | `KVPV_LINHLUNG_TH.stop()` | Ghi `'1'`, dừng timer, `syncMap()` |
+
+Đường vào duy nhất là facade này: `autoArm()` (timer 1s), `29-quest-goals`, `33-progress-planner`, `31-map-task-radar` đều gọi `start()` và đều bị từ chối khi latch bật (`disabled_until_requested` / `manual_stopped`). Không module nào gọi thẳng `KVPV_LINHLUNG922.start()`.
+
+Khi bật, mỗi lần `start()` chỉ cho **1 lượt vào** (`C.maxFloorsPerRun=1`); hết lượt thì phase `entry-cap` và phải `start()` lại. Đây là chốt chặn thứ hai cho vòng replay vô hạn ở #39.
+
+**Lưu ý khi kiểm live**: `04-engine` cài `KVPV_LINHLUNG922` sau guard `if(__getKVPV50()?.installed)return;`, nên bản engine mới **chỉ có hiệu lực sau khi F5 tab game**. Reload extension không đủ — facade thì đổi ngay, còn `entriesThisRun`/`maxEntries` vẫn `undefined` cho tới lần F5 kế tiếp.
