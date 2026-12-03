@@ -40,6 +40,12 @@ export function initialize(){
 
 const S={timer:null,pending:same?c.pending:null,sent:new Set(same?c.sent:[]),queried:false,last:-Infinity,requests:same?c.requests:0,confirmed:same?c.confirmed:0,reason:'waiting',error:''};
 
+// The pending row is persisted through _handoff, so a request the server never
+// answered used to survive reloads and keep the module in
+// 'waiting_count_ack_no_retry' forever. `sent` still holds the day/count key, so
+// dropping the row cannot double-spend the free worship.
+const PENDING_ACK_TIMEOUT_MS=30000;
+
 const m=__captureESMFunction((__esmLocal1=(()=>W._Ba?._Dd?._Kpt?.inst)),"m"),r=__captureESMFunction((__esmLocal2=(()=>W._Ba?._Dd?._C3n?.ins)),"r");
 
 const own=__captureESMFunction((__esmLocal3=(()=>actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"own");
@@ -50,7 +56,7 @@ function tick(){try{
 
 if(!own()||!m()||!r())return;const count=Number(m().getThumbsCount?.());
 
-if(S.pending){if(Number.isInteger(count)&&count<S.pending.count){S.pending=null;S.confirmed++;}else{S.reason='waiting_count_ack_no_retry';return;}}
+if(S.pending){if(Number.isInteger(count)&&count<S.pending.count){S.pending=null;S.confirmed++;}else if(Date.now()-Number(S.pending.at||0)>PENDING_ACK_TIMEOUT_MS){S.pending=null;S.reason='count_ack_timeout_no_retry';return;}else{S.reason='waiting_count_ack_no_retry';return;}}
 
 if(__getKVPV0()?.quickState?.()?.running!==true||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){S.reason='yield_user_or_disabled_daily';return;}if(Date.now()-S.last<2000)return;
 

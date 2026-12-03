@@ -48,6 +48,11 @@ const actor=String(W.__KVPV_OWN_ACTOR_ID||''),same=c?.actor===actor;
 
 const S={enabled:true,timer:null,pending:same?c.pending:null,claimed:new Set(same?c.claimed:[]),lastSelect:-Infinity,clicks:same?c.clicks:0,confirmed:same?c.confirmed:0,reason:'waiting_floor9',error:'',listening:false};
 
+// `claimed` is only set by the 5038 ACK, so a pending row that never gets one used
+// to block the floor-9 chest for the whole day. Drop it and let the panel guards
+// above re-decide; a second click on a still-valid panel is guarded natively.
+const PENDING_ACK_TIMEOUT_MS=20000;
+
 const cfg=__getKVPV0()?.config,prior=cfg?.dinhCaoClaimTop;if(cfg)cfg.dinhCaoClaimTop=false;
 
 const user=__captureESMFunction((__esmLocal1=(()=>W._Ba?._rJ?._O$?.ins)),"user"),model=__captureESMFunction((__esmLocal2=(()=>W._Ba?._K_t?._Z7t?.ins)),"model");
@@ -76,7 +81,7 @@ if(!S.listening&&typeof W._Sa?.notify?.on==='function'){W._Sa.notify.on(5038,obs
 
 if(!inside()){S.reason='waiting_floor9';return;}
 
-const key=day()+'/peak-floor9';if(S.claimed.has(key)){S.reason='already_confirmed';return;}if(S.pending){S.reason='waiting_server_ack_no_retry';return;}
+const key=day()+'/peak-floor9';if(S.claimed.has(key)){S.reason='already_confirmed';return;}if(S.pending){if(Date.now()-Number(S.pending.at||0)>PENDING_ACK_TIMEOUT_MS){S.pending=null;S.reason='ack_timeout_will_retry';return;}S.reason='waiting_server_ack_no_retry';return;}
 
 if(user()?.isDead!==false){S.reason='waiting_revive';return;}
 
