@@ -33,27 +33,31 @@ Nếu muốn proc thực sự có cơ hội sinh ra mà vẫn không ép variety
 
 Catalog đầy đủ từ client nằm ở [`MPACK_SKILL_CATALOG.md`](MPACK_SKILL_CATALOG.md), [`mpack-skill-catalog.json`](mpack-skill-catalog.json) và [`mpack-skill-ids.json`](mpack-skill-ids.json): 4.172 row `skill`, 35.903 cfgId trong `skill_id`, 662 row `skill_effect`, kèm 14 cặp nội tại → skill con `-Chủ Động`. Catalog đã được phát hành runtime qua `esm/data/skill-catalog.generated.mjs` và `esm/data/skill-catalog-api.mjs`: **183 skill thường**, **310 skill chủ động**, **785 id bị loại**. API được cài sớm qua `api.mjs`, nên mọi controller (kể cả import đơn lẻ) đều thấy `KVPV_SKILL_CATALOG`; `08-range-evidence.mjs` đồng bộ API này và expose `KVPV_COMBO_POLICY.catalog`, `isBasicSkill`, `isActiveSkill`, `isComboSkill`. Chỉ id trong hai nhóm manual được đưa vào rotation; passive/proc vẫn bị loại.
 
-## Burst 30s cho Boss (đã bỏ — chỉ còn đường bật tay)
+## Burst 30s cho Boss (BẬT MẶC ĐỊNH — mọi map)
 
-> **Trạng thái hiện tại: TẮT Ở MỌI ĐƯỜNG TỰ ĐỘNG.** `burstEnabled` mặc định `false`; `KVPV_LINHLUNG_TH.start()` và `11-auto-tianquan` không còn bật burst, và `KVPV_SKILL_PACKAGE.applyToScope()` vẫn ép tắt **trừ khi người dùng đã bật tay**. Không còn module nào tự bật. Muốn thử thì gõ tay trong console — xem mục dưới. Lần bật tay được ghi ở `burst30s.manual` và sống qua các lần đổi map/tầng; gõ `configure({burst:{enabled:false}})` để tắt hẳn.
+> **Trạng thái hiện tại: BẬT THEO MẶC ĐỊNH TRÊN MỌI MAP.** `burstEnabled=true`, `burstManual=true`, `burstThGapMs=1000`. Các installer (`17`, `11`, `applyToScope()`) không còn ép tắt, nên cấu hình sống qua đổi map/tầng. Đây là lựa chọn mới của user, đảo lại quyết định "tắt tự động" cũ (bản đó từng bắn ~7–8 TH/giây gây lag). Nếu client giật, nâng `thGapMs` hoặc gõ lệnh tắt ở dưới.
 
-`KVPV_COMBO_POLICY` có cửa sổ burst **tắt theo mặc định**. Trước đây `KVPV_LINHLUNG_TH.start()` tự gọi `configure({burst:{enabled:true,windowMs:30000}})`, nên vào tháp là burst bật suốt; đó là lý do tháp (nơi cày lâu nhất) lại lag nhất. Đã bỏ. Hiện tại chỉ bật tay được:
+`KVPV_COMBO_POLICY` có cửa sổ burst **mở ngay khi vào trận, không cần gõ lệnh**. `windowMs=30000` là độ dài cửa sổ; `thGapMs=1000` là sàn giữa hai Tuyệt Học. Lệnh dưới đây chỉ dùng để **chỉnh lại hoặc tắt**:
 
 ```js
+// Chỉnh lại (không bắt buộc — đây là giá trị mặc định hiện tại):
 KVPV_COMBO_POLICY.configure({
   thOrder: [1008, 1007, 1006, 1005, 1004, 1003, 1002, 1001],
   burst: {
     enabled: true,
     windowMs: 30000,   // 5000..300000
-    thGapMs: 1500,     // 200..30000 — sàn thời gian giữa hai TH trong burst
+    thGapMs: 1000,     // 200..30000 — sàn thời gian giữa hai TH trong burst
     activeOrder: [1008, 1007, 1006, 1005, 1004, 1003, 1002, 1001]
   }
 });
+
+// Tắt hẳn (sống qua cả đổi map cho tới khi bật lại tay):
+KVPV_COMBO_POLICY.configure({ burst: { enabled: false } });
 ```
 
 `activeOrder` là danh sách id chủ động hợp lệ trong catalog, không trùng; có thể bỏ qua để dùng thứ tự mặc định. Trong 30 giây đầu của một trận (khoá theo `scene/occ/target`), burst **chỉ sắp xếp lại các row Tuyệt Học đang sẵn sàng** theo hệ số damage trực tiếp của catalog; khi bằng nhau thì ưu tiên thứ tự cấu hình/native rồi id. Skill thường, cadence, selector gốc và `strictChain` giữ nguyên. Hàm thuần `KVPV_COMBO_POLICY.burstOrder(ids, order, damageOf)` có thể dùng để xem trước thứ tự. Thứ tự này được tính **một lần cho mỗi cửa sổ burst** (`burstOrderCache`), không sắp lại ở mỗi lần hỏi skill.
 
-`thGapMs` là phần sửa lỗi **burst gây lag**. Bản cũ trong burst đặt `thAllowed = burstActive || ...`, tức bỏ hẳn `KVPV_TH_POLICY`. Thường 8001-8009 có hồi chiêu 0 ms và sàn hỏi 10 ms, nên 12 đòn thường chỉ mất ~120 ms → **~7-8 TH/giây**, mỗi TH là một animation nặng chồng lên nhau và client giật. Nay burst thay luật "12 thường + 5 giây" bằng sàn thật `thGapMs` (mặc định 1500 ms ⇒ ~0,7 TH/giây, vẫn gấp ~3 lần luật thường). Trong lúc chờ sàn, `pace.weave` được giữ nguyên: vừa đánh thường vừa chờ, và hễ sàn mở là TH bắn ngay chứ không phải cày lại 12 đòn thường. Máy yếu nâng lên `2500`, máy khoẻ hạ xuống `800` (không nên thấp hơn — dưới ~500 ms là quay lại đúng vấn đề cũ).
+`thGapMs` là phần sửa lỗi **burst gây lag**. Bản cũ trong burst đặt `thAllowed = burstActive || ...`, tức bỏ hẳn `KVPV_TH_POLICY`. Thường 8001-8009 có hồi chiêu 0 ms và sàn hỏi 10 ms, nên 12 đòn thường chỉ mất ~120 ms → **~7-8 TH/giây**, mỗi TH là một animation nặng chồng lên nhau và client giật. Nay burst thay luật "12 thường + 5 giây" bằng sàn thật `thGapMs` (mặc định **1000 ms** ⇒ ~1 TH/giây, gấp ~4 lần luật thường). Trong lúc chờ sàn, `pace.weave` được giữ nguyên: vừa đánh thường vừa chờ, và hễ sàn mở là TH bắn ngay chứ không phải cày lại 12 đòn thường. Nếu client giật, nâng lên `1500` rồi `2500`; không nên hạ dưới `800` (dưới ~500 ms là quay lại đúng vấn đề cũ).
 
 Đây là tối ưu thứ tự, không phải ép hit: vẫn giữ cooldown, tầm đánh, target, animation và mọi kiểm tra native; không đưa proc `variety 2/3` vào combo; không đổi RPC hay progress server. Burst không thể bảo đảm trúng hay bảo đảm giết Boss trong 30s — nó chỉ ưu tiên đòn có hệ số damage cao hơn trong các row mà game cho phép bắn lúc đó.
 

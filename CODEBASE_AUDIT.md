@@ -1270,3 +1270,20 @@ Hệ quả:
 **Giới hạn cố ý**: burst chỉ xếp lại **row TH native đã sẵn sàng** trong 30s đầu theo hệ số damage; giữ cooldown, range, target, variety 2/3, selector và RPC. `thGapMs` mặc định 1500 chống chồng animation; không hạ dưới 800. Không ép server hit, không giả `Trts`, không tự `finishLevel` — tầng cao vẫn cần damage thật và ACK server (#70/#74).
 
 **Verify**: `node --check` 2 file OK; `npm run build` → V1 `2cede96e2a25` (127 module), ESM `25b81402eac5`; `npm run scenarios:check` `failures:[]`; marker `burstManual`, `burst30s?.manual` có trong bundle. Không chạy test suite. Console cần thấy `burst30s.enabled===true && manual===true` sau khi configure và sau ít nhất một lần đổi tầng.
+
+#### #76 — Burst bật mặc định trên mọi map, `thGapMs=1000` (build `d479741b1d4a`)
+
+User yêu cầu: "bật burst mặc định cho gói skill cho tôi, tôi muốn áp dụng mọi map và chỉnh lại thgapms 1s". Đây là **quyết định mới của user**, đảo lại chỉ thị `2026-11-23` bỏ burst tự động sau lần client giật vì 7–8 TH/giây. Khác với bản cũ, lần này vẫn có van `thGapMs` nên không quay lại nhịp đó.
+
+Default trong `comboPolicy`:
+
+```js
+burstEnabled:true, burstManual:true, burstWindowMs:30000,
+burstActiveOrder:defaultThOrder.slice(), burstThGapMs:1000
+```
+
+`burstManual=true` ngay từ lúc nạp module ⇒ nhánh ép tắt trong `50.applyToScope()` bị bỏ qua; burst áp dụng ở mọi map và sống qua handoff. Opt-out vẫn là `KVPV_COMBO_POLICY.configure({burst:{enabled:false}})` — đặt `manual=false`, và không installer nào tự bật lại cho tới khi user gõ lệnh bật. Giữ nguyên `windowMs=30000`; thứ tự TH vẫn ưu tiên damage đã đo (#62), catalog chỉ là tie-breaker.
+
+Tài liệu `COMBO_SKILL_PVE.md` được đổi từ "đã bỏ — chỉ còn bật tay" sang "BẬT MẶC ĐỊNH — mọi map"; lệnh mẫu thành chỉnh/tắt, `thGapMs` mặc định `1000`, khuyến cáo nâng `1500/2500` nếu client giật. Không đổi target/range/cooldown/animation/variety/selector/RPC; không ép hit server.
+
+**Verify**: `node --check` OK; `npm run build` → V1 `d479741b1d4a` (127 module), ESM `b599475f3244`; `npm run scenarios:check` `failures:[]`; marker `burstEnabled: true, burstManual: true` và `burstThGapMs: 1e3` trong `KVPV_V1_FULL.js`. Không chạy test suite. Live: `KVPV_COMBO_POLICY.status().burst30s` phải có `enabled:true, manual:true, thGapMs:1000, windowMs:30000` ngay sau reload, và `active:true` trong trận.
