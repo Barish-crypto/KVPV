@@ -6945,7 +6945,7 @@ __esmLocal81=vnTime;
 
     run:null, lastLevel:null, nextTryAt:0, totalWins:0,
 
-    stoppedAt:0, noticed:false
+    stoppedAt:0, noticed:false, yieldExitError:''
 
   };
 
@@ -7081,7 +7081,9 @@ __esmLocal87=tvFail;
       tvDisable();
       if(hold?.phase==='opening'&&!common()&&mapNow()===d.targetMap&&now()-(tuVuot.yieldExitAt||0)>=15000){
         tuVuot.yieldExitAt=now();
-        try{exitDungeon();}catch(_){}
+        // A refused exit used to vanish here: the 15s stamp was already set, so a
+        // stuck actor produced no reason anywhere in status(). Record it instead.
+        try{exitDungeon();tuVuot.yieldExitError='';}catch(e){tuVuot.yieldExitError=String(e?.message??e);}
       }
       return;
     }
@@ -7351,6 +7353,8 @@ __esmLocal92=tuVuotReset;
       locked:tuVuot.stopped,reason:tuVuot.reason,
 
       inStage:!!tuVuot.run?.entered,
+
+      yieldExitError:tuVuot.yieldExitError??'',
 
       totalWins:tuVuot.totalWins,enabled:C.enableTuVuot,
 
