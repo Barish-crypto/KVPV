@@ -1195,3 +1195,25 @@ Config mpack: `8001..8004` hệ số 0,45/cd 0; `8005` hệ số 1,7/cd 0; `8007
 Vòng thường khởi tạo `commonIndex=1` trừ khi `exterior[5]>0` (`:37125`), nên `8001→8002→8003→8004→8001`; slot index 0 (`8005`) là đòn/form đặc biệt, không phải basic có thể thay cả chuỗi. `8006` được giữ riêng trong `_Let/_ket` cho nhảy/sprint. `8007..8009` là biến thể/form khác theo catalog.
 
 Vì vậy `cooldownMs=0` chỉ nói skill không có cooldown **riêng**; nhịp vẫn do selector xoay + animation + server quyết (#70). Bot xếp `8005` đầu trong `SKILL_CATALOG_BASIC_ORDER` theo hệ số damage, không phải theo thứ tự native combo — spam 8005 không làm tăng tỉ lệ hit server. Không đổi code/build.
+
+#### #73 — `pace.basicCursor` write-only: basic sweep không xoay, 8005 chiếm slot đầu (build `6c078e763b06`)
+
+Sau #72, user yêu cầu gói skill chạy **tất cả** skill thường. Rà `mapSkillSweep()` trong `08-range-evidence.mjs` cho thấy `comboBasicOrder()` lọc row sẵn sàng rồi xếp theo damage đo được, nhưng nhánh basic luôn lấy `list[i]` từ index 0. `pace.basicCursor=(i+1)%list.length` vẫn được ghi sau mỗi cast thành công từ thời #43, nhưng **không có nơi nào đọc**. Vì `8005` có hệ số 1,7 và là cao nhất, nó thắng slot đầu mỗi khi có đủ mẫu damage; `8001..8004` chỉ xuất hiện qua fallback native hoặc không xuất hiện. Đây là lỗi phân phối lượt, không phải lỗi emission (#68/#70): `dispatch.silent=0`, client vẫn gửi đúng lệnh.
+
+Quyết định #43 (bỏ xoay để luôn ưu tiên damage cao nhất) bị **đảo ngược có chủ ý nhưng chỉ cho nhánh basic**, vì yêu cầu mới là dùng đủ bộ basic. Cách sửa giữ được cả hai mục tiêu:
+
+```js
+const list=orderedBasic;
+const start=((Number(pace.basicCursor)||0)%list.length+list.length)%list.length;
+for(let i=0;i<list.length&&tries<ASK_TRIES;i++){
+  const chosen=list[(start+i)%list.length];tries++;
+  const got=Number(sweepPick(pick,selector,[[chosen,readyBasic.get(chosen),0]],[],1));
+  if(got===chosen){id=chosen;pace.basicCursor=(start+i+1)%list.length;break;}
+}
+```
+
+Modulo kép xử lý cursor stale khi số row ready thay đổi; `ASK_TRIES=5` và cờ `W.KVPV_PLAYER_ASK_OPEN` giữ nguyên nên không mở thêm cửa sổ gửi. Fallback vẫn chạy liền trong cùng một slot; cursor tiến theo **id thực tế được chọn**, không phải vị trí giả định, nên một lượt bị native từ chối không làm nhảy oan. Xếp hạng damage vẫn xác định thứ tự tương đối trong `orderedBasic`; chỉ điểm bắt đầu xoay vòng. Nhánh Tuyệt Học không đụng: `preferredTh>0||tqThMode` vẫn start 0, SCAN vẫn xoay `pace.cursor` để khám phá (#43/#54..#62).
+
+**Giới hạn**: danh sách là `orderedBasic` đã lọc theo target/range/cooldown, nên "tất cả basic" ở đây là **mọi basic hợp lệ theo policy hiện hành**, không phải ép gọi skill ngoài tầm hoặc đang hồi. Không đổi `SKILL_PACKAGE`, companion, target/range/RPC hay bộ đếm server.
+
+**Verify**: `node --check esm/modules/08-range-evidence.mjs` OK; `npm run build` → V1 `6c078e763b06` (127 module), ESM `a22f18d034c4`; `npm run scenarios:check` `failures:[]`; marker `const list = orderedBasic, start4 = ((Number(pace.basicCursor) || 0) % list.length + list.length) % list.length` có trong `KVPV_V1_FULL.js`. Không chạy test suite. Live cần thấy `8001..8005` luân phiên trong lịch sử cast; nếu muốn nghiêng lại về damage cao, chỉnh trọng số/`fairEvery` của bảng xếp hạng thay vì khôi phục cursor write-only.

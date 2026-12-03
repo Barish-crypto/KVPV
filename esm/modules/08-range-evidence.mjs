@@ -2325,16 +2325,18 @@ __esmLocal175=tqActiveExtraIds;
         pace.basicStreak=0;
         pace.weave=!orderedBasic.length;
       }else if(orderedBasic.length){
-        // orderedBasic is already filtered to ready rows and sorted by measured
-        // damage (comboBasicOrder). Starting the chain at a rotating cursor
-        // therefore threw that ordering away: the best basic was only tried
-        // first 1/N of the time and a weaker ready skill was cast instead. Walk
-        // from the head; the fallback chain still covers a native rejection.
-        const list=orderedBasic;
+        // orderedBasic is filtered to ready rows and ranked by measured damage,
+        // but it used to be walked from index 0 every ask. pace.basicCursor was
+        // written and never read, so 8005 (highest multiplier) won forever once
+        // it had two hits and the rest of the normal kit starved. Start from the
+        // stored cursor: ranking still resolves the first slot, while every
+        // following cast advances to the next ready basic. The fallback chain
+        // still covers a native rejection.
+        const list=orderedBasic,start=((Number(pace.basicCursor)||0)%list.length+list.length)%list.length;
         for(let i=0;i<list.length&&tries<ASK_TRIES;i++){
-          const chosen=list[i];tries++;
+          const chosen=list[(start+i)%list.length];tries++;
           const got=Number(sweepPick(pick,selector,[[chosen,readyBasic.get(chosen),0]],[],1));
-          if(got===chosen){id=chosen;pace.basicCursor=(i+1)%list.length;break;}
+          if(got===chosen){id=chosen;pace.basicCursor=(start+i+1)%list.length;break;}
         }
         if(id<0){ST.askMisses++;return -1;}
         const next=basicStreak+1;
