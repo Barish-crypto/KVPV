@@ -40,7 +40,9 @@ let completed=same?c.completed:'';try{completed=W.localStorage?.getItem(storage)
 
 const cfg=__getKVPV0()?.config,prior=cfg?.enableDinhCao;
 
-const S={timer:null,completed,exitKey:same?c.exitKey:'',resumeKey:same?c.resumeKey:'',blocked:false,reason:'waiting',error:''};
+const S={timer:null,completed,exitKey:same?c.exitKey:'',resumeKey:same?c.resumeKey:'',blocked:false,reason:'waiting',error:'',exitAt:0,exitTries:0,exitGaveUp:false};
+
+const EXIT_RETRY_MS=15000,EXIT_MAX_TRIES=6;
 
 const own=__captureESMFunction((__esmLocal1=(()=>actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"own");
 
@@ -54,13 +56,36 @@ if(!own())return;const today=day(),claimed=__getKVPV2()?._handoff?.()?.claimed??
 
 if(today==='2026-10-24'||claimed.includes(today+'/peak-floor9')){S.completed=today;try{W.localStorage?.setItem(storage,today);}catch(_){} }
 
-if(S.completed!==today){if(S.blocked&&cfg?.enableDinhCao===false)cfg.enableDinhCao=prior;S.blocked=false;S.reason='eligible_new_activity_day';return;}
+if(S.completed!==today){if(S.blocked&&cfg?.enableDinhCao===false)cfg.enableDinhCao=prior;S.blocked=false;S.exitGaveUp=false;S.exitAt=0;S.exitTries=0;S.reason='eligible_new_activity_day';return;}
 
 if(cfg)cfg.enableDinhCao=false;S.blocked=true;
 
 const type=Number(W._ft?._po?.ins?.getCfgById?.(Number(W._C?._Mn?._Cn?.currentID))?.[7]),rpc=W._Ba?._sst?._Cht?.inst;
 
-if(type===14){if(S.exitKey!==today&&typeof rpc?.rqEtScene==='function'){S.exitKey=today;rpc.rqEtScene(0);}S.reason='completed_waiting_exit';return;}
+if(type===14){
+
+ // One request per day used to be the whole exit policy. When the native
+ // rqEtScene(0) was missing or refused, the actor stayed parked on the Peak map
+ // until midnight with reason 'completed_waiting_exit', so nothing else could
+ // use the account. Retry on a timer and report the give-up instead.
+
+ if(!S.exitGaveUp){
+
+  const now=Date.now();
+
+  if(S.exitKey!==today){S.exitKey=today;S.exitAt=now;S.exitTries=1;if(typeof rpc?.rqEtScene==='function')rpc.rqEtScene(0);}
+
+  else if(now-(S.exitAt||0)>=EXIT_RETRY_MS){
+
+   if((S.exitTries=(Number(S.exitTries)||0)+1)>EXIT_MAX_TRIES)S.exitGaveUp=true;
+
+   else{S.exitAt=now;if(typeof rpc?.rqEtScene==='function')rpc.rqEtScene(0);}
+
+  }
+
+ }
+
+ S.reason=S.exitGaveUp?'peak_exit_ack_timeout':'completed_waiting_exit';return;}
 
 const d=__getKVPV0(),q=d?.quickState?.();
 
@@ -78,7 +103,7 @@ function stop(){if(S.timer!==null)(__getKVPV5()?.timers?.clearInterval??W.clearI
 __esmLocal4=stop;
 
 
-W.KVPV_PEAK_COMPLETION=Object.freeze({sync:tick,stop,status:__captureESMFunction((__esmLocal5=(()=>({completedDay:S.completed,doneToday:S.completed===day(),reason:S.reason,lastError:S.error,exitRequested:S.exitKey===day(),stageResumeRequested:S.resumeKey===day()}))),"status"),_handoff:__captureESMFunction((__esmLocal6=(()=>({actor,completed:S.completed,exitKey:S.exitKey,resumeKey:S.resumeKey}))),"_handoff")});
+W.KVPV_PEAK_COMPLETION=Object.freeze({sync:tick,stop,status:__captureESMFunction((__esmLocal5=(()=>({completedDay:S.completed,doneToday:S.completed===day(),reason:S.reason,lastError:S.error,exitRequested:S.exitKey===day(),exitTries:S.exitTries,exitGaveUp:S.exitGaveUp,stageResumeRequested:S.resumeKey===day()}))),"status"),_handoff:__captureESMFunction((__esmLocal6=(()=>({actor,completed:S.completed,exitKey:S.exitKey,resumeKey:S.resumeKey}))),"_handoff")});
 
 S.timer=(__getKVPV5()?.timers?.setInterval??W.setInterval)(tick,1000);tick();
 
