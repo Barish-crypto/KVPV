@@ -57,7 +57,7 @@ Không có dependency cycles, không có module orphan sau đợt dọn `01-iden
 
 - ✅ `esm/modules/72-desktop-control.mjs`: `stageStopRevision` / `stageStopApi` đã xóa (kiểm lại 2026-12-03: không còn trong file).
 - `esm/api.mjs`: 9 getter không được import (`:31 BUFF_INSPECT`, `:81 FREE_TQ_REWARDS`, `:108 MAP_TASK_ROUTER`, `:148 COMBAT_VISUAL`, `:150 ASK_GAP_MS`, `:152 MOVE_ATTACK`, `:158 SELF_INVINCIBILITY`, `:183 TOWER_SKILLS`, `:192 TQ_FOCUS`). `:148/:150` là API console có tài liệu; cân nhắc giữ toàn bộ vì `export *` là public surface.
-- 11 `local_*` export chết: `00-far-scope.mjs:65`, `00-skill-pacing.mjs:45`, `04-engine.mjs:3622,6028`, `08-range-evidence.mjs:742,743`, `09-combat-engine.mjs:56`, `09-tq-ma-than.mjs:31`, `75-pvp-luofeng.mjs:71`, `78-tula-pvp.mjs:67,68`. Không nằm trong `manifest.localFunctions`, không có import chéo.
+- ⚠️ **`local_*` export chết: đếm lại 2026-12-03 là 102, không phải 11.** Tiêu chí chặt hơn: `let __esmLocalN` được `export {... as local_*}` nhưng **chưa bao giờ được gán** → giá trị export luôn là `undefined`. Phân bố: `04-engine` 37, `08-range-evidence` 10, `12-basic-outside` 10, `37-reborn-goals` 6, `86-tien-duyen-dai-chien` 6, `46-team-coordinator` 5, còn lại rải rác. **101/102 được `esm/index.mjs` import + re-export + đưa vào catalog object**, nên xóa phải sửa cả file catalog 15k dòng. **Quyết định: KHÔNG xóa** — lợi ích runtime bằng 0 (chúng vốn đã `undefined`), rủi ro đổi public surface + diff cơ học lớn. Ghi lại để biết đây là bẫy tiềm ẩn: ai import rồi gọi một trong số này sẽ `TypeError: not a function`.
 - `live/runtime-bundles.cjs:162-171`: `profileRuntime`, `createProfileResolver`, `modulesForProfile`, `normalizeModuleSet`, `replaceRuntime` không có consumer trong repo; `moduleCatalog()` đọc manifest/schema tới 4 lần mỗi lần compile profile.
 - ✅ `build.cjs`: `consolidatedSources=[]` đã bỏ khỏi build/metadata/MANIFEST (kiểm lại 2026-12-03).
 - ❌ `esm/modules/12-basic-outside.mjs:206,212`: `pveBasic` và `basic` cùng giá trị nhưng **không alias được** — mỗi hàm gán một `__esmLocal` riêng (`__esmLocal1` / `__esmLocal2`), alias sẽ làm `export {__esmLocal2 as local_basic_2}` thành `undefined`. Giữ nguyên.
@@ -76,7 +76,7 @@ Nhóm 1 — rủi ro rất thấp — **ĐÃ XONG** (kiểm lại 2026-12-03):
 2. ✅ Gộp `valid()` vào `invalidReason()` trong `72-desktop-control.mjs`, giữ nguyên reason tokens.
 3. ✅ Xóa `consolidatedSources` khỏi `build.cjs` / metadata / MANIFEST.
 4. ⚠️ Alias `pveBasic`/`basic`: **không làm** (phá `__esmLocal2` export). Bỏ `scope` default trong `08-range-evidence.mjs`: ✅ đã làm.
-5. ⬜ Xóa 11 `local_*` export chết ở P3 — **chưa làm**, chờ duyệt (đổi public surface `export *`).
+5. ❌ Xóa 11 `local_*` export chết ở P3 — **đã kiểm lại và quyết định KHÔNG làm**: thực tế có **102** export như vậy (không phải 11), và **101/102 nằm trong `esm/index.mjs`** nên xóa phải sửa cả catalog 15k dòng trong khi lợi ích runtime bằng 0. Xem chi tiết ở §3 P3.
 6. ✅ Sửa `README.md:54`.
 
 Nhóm 2 — rủi ro trung bình — **ĐÃ XONG** ở đợt 2026-12-03 (xem §7):
