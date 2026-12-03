@@ -27,6 +27,9 @@ User order 2026-12-03: mọi thay đổi code/build phải ghi vào **cả** dai
 
 ## Combat/movement
 - Một package `W.KVPV_SKILL_PACKAGE.applyToScope()` từ `50-companion-combat`; không bản thay thế. `ASK_GAP=50`, TH 12 basics AND 5000ms.
+- **Combo phải damage-first** (build `9e3adc75212c`): `comboBasicOrder` đã lọc row ready và sắp theo damage đo được, nên chuỗi ask **phải đi từ head**; xoay `basicCursor` làm skill tốt nhất chỉ được thử đầu tiên 1/N lần. `comboStatus().selection='damage_first'`. Chuỗi fallback `ASK_TRIES=5` giữ nguyên.
+- `84-basic310-universal` và `23-beast-island.basicBossTick`: khi `|d-310|>5` **không** return trước khối cast nếu `d>315` — vẫn cast trong lúc đi bộ về vòng, cổng `isValidRange()` native là trọng tài; chỉ nhường slot khi `d<=315` hoặc `standStill()` (TQ/LL/PV). Return sớm ở đây từng làm nhân vật xen kẽ đi/đánh.
+- `resetVarietyMemo()` dùng `clear()` trên cùng instance, **không** `new Map()` mỗi ask (ask chạy theo nhịp scan → rác trong game frame).
 - Self-invincibility `90` learned skills, `hpPct=35`, skip self-target >35% trong TQ/LL/PV. Budgets 12/5/4@15ms.
 - Band 300..310, TQ 306, LL/PV 307, đứng yên; radial recovery 1500ms/eps .001. `KVPV_TH300.recoverFarRing()`: 1 `moveTo` 306/307 khi off-band hoặc `fastCast()` khi on-band; rearm retry 600ms. Watchdog dùng physical scope.
 - `84-basic310`/`71` claim movement trước move/boost. `09-range-keeper310` không lùi trong `ringRecovery()`; stall <0.5/1200ms → radial retry. TQ inside+mission mà native target mất/ineligible → keeper chọn boss type-1 `occ===scope.expectedOcc` trong `getRoles()` bằng `combat.setTarget()` (build `84760d31b4b9`, status `retargets`).
