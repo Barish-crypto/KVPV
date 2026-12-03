@@ -142,7 +142,8 @@ export function initialize(){
 
     [2301,219],[2331,222],[2321,221],[2311,220],[2341,223]];
 
-  const C={enabled:true,paidSweep:false,pollMs:1000,refreshMs:30000,entryTimeoutMs:25000,sweepTimeoutMs:15000};
+  const C={enabled:true,paidSweep:false,pollMs:1000,refreshMs:30000,entryTimeoutMs:25000,sweepTimeoutMs:15000,
+    exitRetryMs:15000,exitMaxTries:6,returnTimeoutMs:60000};
 
   const S={timer:null,pending:previous?.actorId===actor&&previous?.pending?{...previous.pending}:null,phase:previous?.phase??'WAITING',reason:'starting',day:handoff?.day??'',sent:new Set(handoff?.sent??[]),history:[],
 
@@ -428,13 +429,28 @@ __esmLocal31=cheer;
 
     if(currentMap()===p.id){
 
+      if(p.returnAt)p.returnAt=0;
+
       if(!p.entered){p.entered=true;S.entries++;note('ENTRY-CONFIRMED',p.id);}
 
       S.phase='FIGHT';S.reason=user()?.isDead===true?'waiting_native_revive_or_exit':'native_dungeon_combat';
 
       if(user()?.isDead!==true){cheer(p);chooseTarget();}
 
-      if(p.resultAt!=null&&now-p.resultAt>=2000&&!p.exitSent){p.exitSent=true;rpc()?.rqEtScene?.(0);note('NATIVE-EXIT-REQUEST',p.id);}
+      if(p.resultAt!=null&&now-p.resultAt>=2000&&!p.exitSent){p.exitSent=true;p.exitAt=now;p.exitTries=1;rpc()?.rqEtScene?.(0);note('NATIVE-EXIT-REQUEST',p.id);}
+
+      else if(p.exitSent&&now-(p.exitAt||0)>=C.exitRetryMs){
+
+        // The single request above used to be the last word. When the native
+        // rqEtScene(0) was missing or refused, this branch returned on every
+        // tick with phase FIGHT / reason native_dungeon_combat, renew() kept the
+        // combat lease alive, and the whole daily queue sat behind it until F5.
+        // Same defect already fixed in 23-beast-island; bound it here too.
+        if((p.exitTries=(Number(p.exitTries)||0)+1)<=C.exitMaxTries){p.exitAt=now;rpc()?.rqEtScene?.(0);note('NATIVE-EXIT-RETRY',{id:p.id,try:p.exitTries});}
+
+        else{finish('EXIT-ACK-TIMEOUT');release();return;}
+
+      }
 
       return;
 
@@ -442,7 +458,17 @@ __esmLocal31=cheer;
 
     if(p.entered){
 
-      if(!common()){S.phase='WAIT_RETURN';S.reason='waiting_common_scene';return;}
+      if(!common()){
+
+        S.phase='WAIT_RETURN';S.reason='waiting_common_scene';
+
+        if(!p.returnAt)p.returnAt=now;
+
+        else if(now-p.returnAt>C.returnTimeoutMs){finish('RETURN-ACK-TIMEOUT');release();return;}
+
+        return;
+
+      }
 
       S.returns++;finish('RETURN-CONFIRMED');refresh();return;
 
