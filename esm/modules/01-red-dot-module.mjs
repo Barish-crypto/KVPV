@@ -4527,7 +4527,18 @@ export function initialize() {
       }
       if (F.pending?.kind === 'exit') {
         if (!inside) { F.pending = null; F.enteredAt = 0; F.exitSent = false; F.reason = 'frontline_exited'; S.confirmed++; return; }
-        if (Date.now() - F.pending.at > 30000) { F.reason = 'exit_timeout_waiting'; F.blocking = true; return; }
+        if (Date.now() - F.pending.at > 30000) {
+          // A refused exitDungeon used to end here: the pending row stayed, exitSent
+          // stayed true so nothing re-sent it, and the reason read as a normal wait
+          // while the actor sat in the frontline map. Re-request on the same 30s
+          // clock and expose tries so a real dead-end is visible in status().
+          const exit = W._Ba?._$a?._Gr?.ins?.exitDungeon;
+          F.pending.at = Date.now(); F.pending.tries = (Number(F.pending.tries) || 0) + 1;
+          F.reason = 'waiting_frontline_exit';
+          if (typeof exit === 'function') { try { exit.call(W._Ba._$a._Gr.ins); } catch (e) { S.lastError = String(e); } }
+          else F.reason = 'waiting_native_exit';
+          return;
+        }
         F.blocking = true; F.reason = 'waiting_frontline_exit'; return;
       }
       if (inside) {
