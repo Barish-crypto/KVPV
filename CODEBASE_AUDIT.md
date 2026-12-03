@@ -116,7 +116,14 @@ Build cuối: **`cc950e9afd46`**. Không chạy test theo chỉ thị hiện hà
 | 22 | `cb86542` | `04-engine.mjs` | `exitDungeon` trả `false` khi native vắng mặt thay vì `undefined` im lặng | `dcebf1a00b20` |
 | 23 | `4a0b1d9` | `50-companion-combat.mjs` | Xóa nhánh non-blocking **không thể chạm tới** trong `approach()`: far-ring đã return sớm ở trên nên `blocked()` luôn `true`; bỏ closure → hết 6 probe `status()` mỗi lần kiểm approach | `c0547d07464c` |
 | 24 | `9079276` | `20-daily-trial.mjs` | Exit một lần (`p.exitSent`) + nhánh FIGHT/`WAIT_RETURN` không timeout → native `rqEtScene(0)` bị nuốt là giữ lease `combat` vĩnh viễn. Thêm retry 15s×6 (`EXIT-ACK-TIMEOUT`), `returnTimeoutMs` 60s (`RETURN-ACK-TIMEOUT`), reset `p.returnAt` khi quay lại map | `0e484e0eabd7` |
-| 25 | — | `48-guild-boss.mjs` | Cùng lớp lỗi #24: `p.endExitSent` một lần + `p.entered && !common()` không timeout + `hold()` renew lease mỗi tick. Gom về `exitRetry(p,rpc,now)` dùng chung cho 2 nhánh exit, thêm `RETURN_TIMEOUT_MS`, reason mới `team_boss_exit_ack_timeout` / `team_boss_return_ack_timeout` / `current_activity_exit_ack_timeout` | `4880c7acb625` |
+| 25 | `029ca9f` | `48-guild-boss.mjs` | Cùng lớp lỗi #24: `p.endExitSent` một lần + `p.entered && !common()` không timeout + `hold()` renew lease mỗi tick. Gom về `exitRetry(p,rpc,now)` dùng chung cho 2 nhánh exit, thêm `RETURN_TIMEOUT_MS`, reason mới `team_boss_exit_ack_timeout` / `team_boss_return_ack_timeout` / `current_activity_exit_ack_timeout` | `4880c7acb625` |
+| 26 | `ccfcac5` | `14-eight-floor.mjs` | Nhánh `phase==='EXITING'` return trước khi kịp gửi lại, trong khi `renew('combat')` chạy mỗi tick → lease bị giữ vĩnh viễn. Thêm `exitRetryMs` 15s × 6, `exitGaveUp` chặn renew, reason `exit_ack_timeout` | `a84b1729d573` |
+| 27 | `3b27ef7` | `16-strongest-team.mjs` | Cùng lỗi #26 ở module Thất Thế Chiến. `EXIT_RETRY_MS`/`EXIT_MAX_TRIES`, gate `renew` bằng `exitGaveUp`, reset trong `release()` | `b10597e76f60` |
+| 28 | `7c0ae62` | `63-peak-completion.mjs` | Exit chỉ gửi **một lần mỗi ngày** (`S.exitKey!==today`); native từ chối là kẹt map Peak tới nửa đêm với `completed_waiting_exit`. Thêm retry 15s × 6, reason `peak_exit_ack_timeout`, reset khi sang ngày | `14f4e3e95b6e` |
+| 29 | `b05f5e4` | `23-beast-island.mjs` | Đường daily (không phải infinite) cũng one-shot: `d.inside && phase==='EXITING'` không nhánh nào reset/retry. Dùng lại `INFINITE_EXIT_RETRY_MS`/`MAX_TRIES` có sẵn, `exit()` reset bộ đếm khi vào EXITING mới | `ab0bb3bae044` |
+| 30 | `66c1afa` | `60-quiz-auto.mjs` | `S.joinKey===joinKey` chặn gửi lại `rqEtScene(6901)` cả ngày. Thêm `JOIN_RETRY_MS` 20s | `d024fb1ad964` |
+| 31 | `f3235d7` | `71-kiem-khieu.mjs` | `once(key+'/enter')` lưu `localStorage` nên entry bị từ chối là mất cả cửa sổ event. Retry 20s **chỉ cho entry**; các bước khác vẫn once-per-window vì gửi lại sẽ double-spend | `431811c9b0b5` |
+| 32 | `70d14c2` | `01-red-dot-module.mjs` | `exit_timeout_waiting` giữ `F.pending` + `F.exitSent` nên không bao giờ gửi lại; actor nằm lại map chiến tuyến. Gửi lại theo nhịp 30s, `F.pending.tries` hiện trong status | `9f30fe51c5a7` |
 
 Nguyên tắc đã giữ ở cả 4 đợt: không memoize `status()` xuyên tick (rủi ro stale ở biên inside/outside), không đổi ownership/cooldown/gate/RPC, giữ nguyên thứ tự short-circuit của mọi guard.
 
@@ -159,3 +166,30 @@ Lớp (b) phần lớn nằm trong `enter(type,target,call)` của `03-daily-cor
 Đây chính là lỗi mà `23-beast-island.mjs` đã ghi comment và đã sửa từ trước (`INFINITE_EXIT_RETRY_MS`/`MAX_TRIES`, *"the whole daily queue sat behind it for the rest of the day"*) nhưng chưa được port sang hai module kia.
 
 **Quy tắc rút ra**: mọi nhánh state machine đang giữ lease cảnh phải có mốc thời gian dẫn tới `finish()/release()`. Một cờ `xSent=true` **không bao giờ** được là lần gửi cuối cùng nếu chưa verify ACK.
+
+### 7.5 Quét hệ thống sau khi tìm ra lớp lỗi
+
+Sau #24/#25, rà **toàn bộ** module giữ lease `combat` (9 file) và toàn bộ module có thể làm actor kẹt trong cảnh không-common:
+
+| Module | Giữ lease | Trạng thái |
+|---|---|---|
+| `04-engine.mjs` | có | F1/F2 đã đóng (#21/#22); các nhánh exit còn lại đều qua `follow()` 45s |
+| `14-eight-floor.mjs` | có | ✅ #26 |
+| `16-strongest-team.mjs` | có | ✅ #27 |
+| `20-daily-trial.mjs` | có | ✅ #24 |
+| `23-beast-island.mjs` | có | infinite đã có từ trước; đường daily ✅ #29 |
+| `24-summon-boss.mjs` | có | an toàn — `pending.at` timeout 30s + `release()` |
+| `38-reborn-executors.mjs` | có | an toàn — `Date.now()-p.at>120000` → `waiting_arena_ack_no_retry` |
+| `47-boss-team.mjs` | có | an toàn — `PENDING_TTL_MS` 120s xoá pending + `release()` |
+| `48-guild-boss.mjs` | có | ✅ #25 |
+
+Ngoài lease, lớp "kẹt actor trong cảnh lạ" (mọi job khác skip vì `!common()`):
+
+| Module | Trước | Sau |
+|---|---|---|
+| `63-peak-completion.mjs` | exit 1 lần/ngày | ✅ #28 |
+| `60-quiz-auto.mjs` | entry 1 lần/ngày | ✅ #30 |
+| `71-kiem-khieu.mjs` | entry 1 lần/cửa sổ event (lưu `localStorage`) | ✅ #31 |
+| `01-red-dot-module.mjs` (chiến tuyến 110) | `exit_timeout_waiting` không gửi lại | ✅ #32 |
+
+Mẫu chung của cả 9 ca: **một cờ `*Sent`/`*Key` được đặt trước khi biết native có nhận hay không, và không có mốc thời gian nào phía sau**. Cách sửa luôn giống nhau: giữ cờ để khỏi gửi trùng, nhưng thêm `(now - lastSendAt >= gap)` để mở lại đường gửi, và một `gaveUp`/`timeout` reason để trạng thái kẹt không còn trông giống trạng thái chờ bình thường.
