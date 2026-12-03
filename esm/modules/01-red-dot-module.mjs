@@ -3479,7 +3479,12 @@ export function initialize() {
           }
         }
         if (api.isActive(956)) {
-          const weekday = Number(new Date(Number(W._Sa?.svrTime ?? Date.now())).getDay()) || 7;
+          // `_Sa.svrTime` is epoch milliseconds, but a 0/bogus value would make
+          // new Date(0) a Thursday and claim the wrong weekday row. Same sanity
+          // window as serverMs() in 03-daily-core: >1e12 and within 12h of local.
+          const sv = Number(W._Sa?.svrTime);
+          const svMs = Number.isFinite(sv) && sv > 1e12 && Math.abs(sv - Date.now()) <= 12 * 3600000 ? sv : Date.now();
+          const weekday = Number(new Date(svMs).getDay()) || 7;
           const weekCard = W._Ba?._MJ?._xJ?.ins?.hasWeekCard?.() === true;
           const row = (Array.isArray(m.rewardList) ? m.rewardList : []).find(__captureESMFunction((__esmLocal526 = (x => {
             const state = Number(x?.[1]);
