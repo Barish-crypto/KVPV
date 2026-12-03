@@ -1187,3 +1187,11 @@ Sửa: generic rotation lưu `row[2]` vào `companionCooldown.nativeDuration` v�
 Đây chỉ nhắm nhóm trước đó **không có gate nào**, không đổi nhịp của skill đã được tune. Chi phí là ít `Tmvx` vô hiệu hơn; lợi là tăng `castAccepted/attempts` mà không fake ACK hay sửa packet.
 
 **Verify**: `node --check` OK; `npm run build` → V1 `c3f13ef0a791`, ESM `bfb4528f609b`; marker `nativeDuration[id]` trong bundle. Không chạy test suite. Live đọc `KVPV_COMPANION_COMBAT.status().companionCooldown.nativeDuration` và `reason` (`companion_cooldown_half` nên xuất hiện thay vì lặp gửi cùng id).
+
+#### #72 — Ý nghĩa của bộ basic `8001..8009` và `cooldownMs=0` (read-only audit)
+
+Config mpack: `8001..8004` hệ số 0,45/cd 0; `8005` hệ số 1,7/cd 0; `8007..8009` hệ số 1,0/cd 0; `8006` hệ số 0,1/cd 10 s. Client đăng ký `_wet` cho actor với danh sách `[80050001,80010001,80020001,80030001,80040001]` (`client...js:46545`) và tạo row `[id,0,cfg[6]]` trong `_Bkh` (`:29218-29247`). `selectSkill()` → `_f7t()` (`:37118-37128`) ghi `row[1]=now+row[2]` rồi xoay `commonIndex`.
+
+Vòng thường khởi tạo `commonIndex=1` trừ khi `exterior[5]>0` (`:37125`), nên `8001→8002→8003→8004→8001`; slot index 0 (`8005`) là đòn/form đặc biệt, không phải basic có thể thay cả chuỗi. `8006` được giữ riêng trong `_Let/_ket` cho nhảy/sprint. `8007..8009` là biến thể/form khác theo catalog.
+
+Vì vậy `cooldownMs=0` chỉ nói skill không có cooldown **riêng**; nhịp vẫn do selector xoay + animation + server quyết (#70). Bot xếp `8005` đầu trong `SKILL_CATALOG_BASIC_ORDER` theo hệ số damage, không phải theo thứ tự native combo — spam 8005 không làm tăng tỉ lệ hit server. Không đổi code/build.
