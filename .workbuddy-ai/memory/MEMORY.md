@@ -15,7 +15,7 @@ Daily log `.workbuddy-ai/memory/YYYY-MM-DD.md` (append-only). Chi tiết: `CODEB
 
 ## Policy/arbitration
 - Không KNB/fee/GM/forced holy proc; `allowKNB=false`. Giữ `MAP_SKILL_SWEEP(_COMMIT)`,`GAP_SKILL_RETREAT`,`PLAYER_ASK_AT`,`ENTRY_POLICY.manual`,`EVENT_PRIORITY`. Host 98 ON; saved `false` wins.
-- **`EVENT_SCHEDULE.priority`** (#44): số **nhỏ** = quan trọng hơn. `activeAuto()`/`reservation()`/`62.manualReservation()`: **đang mở** thắng chưa mở → cùng mở thì `priority`→`end`→`key`; chưa mở theo `start` gần nhất. **Không** đụng `deferInBossScope()`/`23.priority_over_event`.
+- **`EVENT_SCHEDULE.priority`** (#44): số **nhỏ** = quan trọng hơn. `activeAuto()`/`reservation()`/`62.manualReservation()`: **đang mở** thắng chưa mở → cùng mở thì `priority`→`end`→`key`; chưa mở theo `start`. **Không** đụng `deferInBossScope()`/`23.priority_over_event`.
 - `01.safeContext()` là cổng safe-context **duy nhất** (owned→svipContext→user UI→beforeTask); 6 handler cần toggle gọi `!S.enabled||!safeContext()`. Guard mới phải dùng nó.
 - `KVPV_SCENE_ENTRY_GUARD` **không** bọc `rqEtScene`, `status()` stub `installed:false`. `exit(reason)` = API thoát phó bản duy nhất: cần `isInMission`, native `checkEnterScene(0,false)===true` rồi `rqEtScene(0,1)`. `ok:true` = **đã gửi**, không phải đã thoát.
 - Verify: `npm run build` + `npm run scenarios:check` (`failures:[]`); scenarios config→module sinh ra→`KVPV_MODULE_SCENARIOS`.
@@ -23,7 +23,7 @@ Daily log `.workbuddy-ai/memory/YYYY-MM-DD.md` (append-only). Chi tiết: `CODEB
 
 ## Combat/movement
 - Package `applyToScope()` từ `50-companion-combat`; `ASK_GAP=50`, TH 12 basics AND 5000ms. `applySkillPackage` **chỉ** gọi `cc.configure` khi drift thuộc companion (9 key): configure reset `rate.windowStart`+`laneCounts` → mất van nhịp.
-- **Sweep damage-first** (#54/#58): `comboBasicOrder`/`sweepIds` đi **từ head** (xoay cursor làm skill tốt nhất chỉ thử 1/N, `ASK_TRIES=5`). Calibration TH **thụ động**: row xong khi `hits>=2` hoặc `unconfirmed>=3`, `complete` đòi **mọi** row → head `thIds` khiến chỉ `1008` được cast, 7 skill `0/0`, TH **0 damage**. SCAN ưu tiên row **thiếu bằng chứng nhất**. `allowed()` chỉ chặn **active** khi `tianQuanThMode()`, **không** chặn basic (→ `weave` không tiến). `blockedBy` nêu cổng chặn.
+- **Sweep damage-first** (#54/#58/#59): `comboBasicOrder`/`sweepIds` đi **từ head** (xoay cursor làm skill tốt nhất chỉ thử 1/N, `ASK_TRIES=5`). Calibration TH **thụ động**: row xong khi `hits>=2` hoặc `unconfirmed>=3`, `complete` đòi **mọi** row → head `thIds` khiến chỉ `1008` được cast, 7 skill `0/0`, TH **0 damage**. SCAN: chỉ **khám phá** khi chưa row nào có `hits>0` (reset mỗi wave); có hit rồi thì xếp hạng `damage/hits` và bắn **tập trung** skill đó. `allowed()` chỉ chặn **active** khi `tianQuanThMode()`, **không** chặn basic (→ `weave` không tiến).
 - Companion (#56): `selected!==preview.id` **không** phải lý do vứt lượt — `targetKind` **per-skill** nên đọc lại `getCfgById(10000*id+1)[15]` rồi `setTarget` lại. `rateAllow` **không** jitter (`(S.attempts*7)%9` = thuế 0..8 ms/cast; van thật `rate.backoffMs`. Đo: `castAccepted`/`castRejected`/`selectionRetargets`.
 - `84-basic310` + `23.basicBossTick`: `|d-310|>5` **không** return trước khối cast khi `d>315`; chỉ nhường slot khi `d<=315` hoặc `standStill()`. `isValidRange()` native là trọng tài.
 - Band 300..310, TQ 306, LL/PV 307, đứng yên; radial recovery 1500ms/eps .001. `recoverFarRing()`: `moveTo` 306/307 off-band, `fastCast()` on-band, rearm 600ms. `84-basic310`/`71` claim movement trước move/boost. TQ mất target → `setTarget()` type-1 `occ===expectedOcc`.
@@ -38,11 +38,11 @@ Daily log `.workbuddy-ai/memory/YYYY-MM-DD.md` (append-only). Chi tiết: `CODEB
 - **Chiến Tuyến** (#47/#49): `vnTime().frontline` = 720..745 (trưa) **nhưng** 1290..1320 (tối), `ldTeam` 745..750; `tientuyen` slots `12:00-12:25`,`21:30-22:00`. `ldTeam` → `46.lanhdiaTick` dựng team **type 1/map 2164**, **không** vào map; cặp ở `kvpv.lanhdia.pair`.
 - **`vnTime()` một nguồn** (#48/#49): `03` sở hữu bảng cửa sổ; `04`/`01` uỷ quyền, literal chỉ là fallback **phải khớp `03`** — kể cả **slot string** của `04`. `scenarios:check` ghim `clock:*`.
 - **Một cửa sổ = một người gửi** (#50): khi `01.ownsProgression()`, `03.redDotTick` chạy `dispatchFixedWindowV102` (7 case) → `04.dispatchFixedWindowV102` **và** khối `territory`/`frontline` cuối `04.dispatch` phải `return`. `46.lanhdiaTeamStep` có cổng `idleReason()`.
-- **Thần Thú boss level per-account**: `tinhThanMainId` = actor tab đó → `mainActor===true` cả 2 tab. `...946`=900, `...941`=800 (`KVPV_BEAST_BOSS_OVERRIDE_<actor>`). Quota 3 lượt chung, 1 row/level, `BOSS_RESPAWN_MS` 2h.
+- **Thần Thú boss level per-account**: `tinhThanMainId` = actor tab đó → `mainActor===true` cả 2 tab. `...946`=900, `...941`=800 (`KVPV_BEAST_BOSS_OVERRIDE_<actor>`). Quota 3 lượt chung, respawn 2h.
 - Mốc "vừa hạ boss" theo **layer** (`bossLayer()===2`), không theo level cứng (#42). Cửa thoát kèm `!bossRespawnWindow(now).ready`.
 - **Kẹt TQ `level_cap`** (#51/#52): ngân sách thoát ải theo level phải **có hồi** — `FAR_STAGE_EXIT_SLOW_MS` (=180s) nhả 1 slot; `unverified_cap` cùng luật. Override `KVPV_FAR_STAGE_EXIT_SLOW_MS` **chỉ đọc**. Exit **gửi rồi, server trả lời, map không đổi** = bị nuốt → đếm `map/level/wave`, đủ 3 → `stalled` + `recover()` (relogin; **không** reload frame = rơi auth).
 - **Live CDP**: `_Ba`/`KVPV_*` nằm ở **iframe** `kvpv-tjqy-center`; context tab `play.choingay` trả `{}`. Bắt `executionContextCreated` rồi chọn `origin` chứa `choingay`.
-- **Perf (CDP CPU profile)**: cấm quét cấu hình trong `status()`/`skip`, cấm `hierarchyFor`/`findPanel` trong `sort`; memo một lần.
+- **Perf (CDP)**: cấm quét cấu hình trong `status()`/`skip`, cấm `hierarchyFor`/`findPanel` trong `sort`; memo một lần.
 - `65`/`51` pending 30s → `release()`; `24`/`38`/`47` timeout.
 - `dashboard/server.cjs` (:8765): `Chỉ TQ`=12 modules, `Bật hết`=98/98+ALL.
 
@@ -58,5 +58,5 @@ Daily log `.workbuddy-ai/memory/YYYY-MM-DD.md` (append-only). Chi tiết: `CODEB
 - `enter(type,target,call)` fire-and-forget: `follow()` bọc `C.enterTimeoutMs` 45s → `finish(false,...,120000)`. `checkEnterScene` chỉ 5 điểm (`60`, `74`, `04-engine`, `02-scene.exit`).
 - Give-up ở `14`/`16`: **không** `release()`+`phase='WAITING'` (tick sau reserve lại → exit→fail). Giữ `EXITING`, chỉ ngừng `renew`. `63` reset `exitGaveUp` khi `S.completed!==today`.
 - Sau khi thay nhánh có `return`, đọc lại **tất cả** cờ nhánh cũ set (#34: sót `F.blocking` → sai `blockingRedIds()`).
-- Pending không timeout (#35/#36): `61`,`64`,`70`,`69` — clear row phải chứng minh không gửi lại: `claimed` trong `ack()` (61/64), `sent.add` lúc gửi (70/69); `sent.add` trong ack **không** clear.
+- Pending không timeout (#35/#36): `61`,`64`,`70`,`69` — clear row phải chứng minh không gửi lại: `claimed` trong `ack()` (61/64), `sent.add` lúc gửi (70/69); trong ack **không** clear.
 - `_Sa.svrTime` là epoch **ms** nhưng có thể `0`/rác; `?? Date.now()` **không** cứu `0`. Dùng `serverMs()` (`03:2081`, `>1e12`, lệch ≤12h) trước khi suy ngày/thứ (#37).

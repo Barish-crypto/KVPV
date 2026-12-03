@@ -640,3 +640,28 @@ Tức bot lần đầu tiên **tìm ra một Tuyệt Học thật sự trúng** 
 **Quan sát phụ, cố ý KHÔNG sửa**: `hitDiagnostics` cho thấy chỉ **15/71** damage event được chấp nhận (`unsupported_skill` 26, `auxiliary_flags` 21, `nonpositive_damage` 9). Vài event bị loại mang damage rất lớn (`marker 92080000` = 22,1 tỷ; `marker 80050000` flags 257 = 20,6 tỷ). Đã kiểm tra: `transformed:false`, `9208` **không** phải skill đã học (chỉ `9601` là 9xxx) nên marker đó không thuộc skill người chơi — loại là đúng. `flags` bit 256/4 bị coi là auxiliary (proc/DoT) cũng là chủ ý của bộ lọc bằng chứng. Đây là **undercount kế toán**, không phải mất DPS thật, nên không nới lỏng: nới ra sẽ làm bẩn chính bảng `damage/hits` dùng để chọn skill.
 
 **Bài học**: một cơ chế "đo thụ động" mà thứ tự cast lại cố định ở một phần tử thì phép đo chỉ bao giờ chạm phần tử đó — điều kiện dừng kiểu "mọi row đã xong" biến thành deadlock im lặng. Điều kiện dừng phải đi kèm cơ chế **chủ động đi hết** tập cần đo.
+
+### #59 — Tinh chỉnh #58: khám phá cho tới khi có hit, rồi tập trung (build `0cdf42508906`)
+
+**Vấn đề của #58**: #58 cho `preferredTh` = row **đầu tiên còn thiếu bằng chứng**, kể cả khi đã có skill trúng. Nhưng `calibRow` reset theo **boss wave** (đo được: ngay sau khi `complete:true`, đổi boss → `rows:[]`). Hệ quả: mỗi wave lại khám phá lại từ đầu, bot không bao giờ **tập trung** vào skill vừa chứng minh là trúng — đo được `1003: 26 attempts` chỉ để lấy 2 hit, `1005: 8 attempts` cho 1 hit.
+
+**Sửa**: chỉ khám phá khi **chưa có row nào** `hits>0`; ngay khi một row đã trúng thì rơi xuống xếp hạng `damage/hits` và bắn tập trung vào skill đó.
+
+```js
+if(ST.mode==='SCAN'&&!thIds.some(id=>Number(calibRow(id)?.hits)>0)){ ...row đầu tiên còn thiếu bằng chứng... }
+if(!preferredTh){ ...xếp hạng damage/hits... }
+```
+
+**Verify live** (build `0cdf42508906`, bundle `1c26bf6d77c2`, `scenarios:check failures:[]`):
+
+| skill | hits | attempts | unconfirmed | avg | verifiedDistance |
+|---|---|---|---|---|---|
+| 1008 | 0 | 6 | 6 | 0 | 0 |
+| **1007** | **1** | **10** | 5 | **33,7 tỷ** | **305,68** |
+| 1006..1001 | 0 | **0** | 0 | 0 | 0 |
+
+Tức: 1008 bị loại sau 6 lần (đúng), **1007 trúng** và được bắn tiếp (10 attempts), còn 1006..1001 **không bị đốt lượt** nữa. `verifiedDistance 305,68` nằm trong band 300..310 nên 1007 sẽ thành `eligible` khi đủ `proofs>=2`.
+
+**Ý nghĩa DPS**: 1007 có multiplier 2,5 và đo được 33,7 tỷ/đòn, so với đòn thường 8005 (multiplier 1,7, ~29 tỷ/đòn trung bình). Trước #58/#59 toàn bộ cửa sổ Tuyệt Học bị đốt vào 1008 = **0 damage**; nay nó dồn vào 1007.
+
+**Bài học**: đo thụ động + reset theo wave thì phải tách rõ **pha khám phá** và **pha khai thác**. Khám phá vô điều kiện biến mỗi wave thành một vòng đo lại từ đầu; điều kiện chuyển pha đúng là "đã có ít nhất một bằng chứng dương".
