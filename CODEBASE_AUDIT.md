@@ -133,6 +133,7 @@ Build cuối: **`cc950e9afd46`**. Không chạy test theo chỉ thị hiện hà
 | 39 | `582d80f` | `04-engine.mjs`, `17-linh-lung-th.mjs` | **Vào Linh Lung liên tục.** `followFloor` nhánh replay xoá `pending`, đặt `nextAt=+2s`, rồi `sendFloor` gửi `rqEtScene` mới — vòng lặp không có bộ đếm; `C.maxFloorsPerRun` khai báo nhưng **chưa từng được đọc**. Siết `maxFloorsPerRun` (mặc định 1) bằng `S.entries`/`S.maxEntries` + phase `entry-cap`; `start()` reset bộ đếm và nhận `options.maxEntries`; status thêm `entriesThisRun`/`maxEntries`. Facade: `enabled` mặc định `false`, `stop()` ghi latch bền theo actor, `start()` từ chối khi latch bật trừ `options.force===true` → `autoArm`, quest goals, progress planner, map radar đều không tự vào lại được | `1b1e486e5c6b` |
 | 40 | `f765af1` | `29-quest-goals.mjs`, `33-progress-planner.mjs` | Hệ quả của #39: cả hai đặt `startedKey`/`towerOwned`/`lastTowerKey` **trước** khi gọi `start()`. Khi start bị từ chối, tick sau rơi vào `tower_goal_already_started_no_replay` vĩnh viễn. Chỉ nhận goal khi status trả về `enabled===true`, reason mới `tower_disabled_until_requested` | `67135d0fa49a` |
 | 41 | `75d017a` | `17-linh-lung-th.mjs` | Latch #39 chỉ bật sau một lần `stop()`, nên profile mới (không có key) vẫn để `autoArm` bật tháp. Đảo mặc định: **thiếu key = đang tắt**, chỉ `start({force:true})` ghi `'0'`; status thêm `disabled`/`offKey` | `2a8381ee1354` |
+| 42 | `5dc36d6` | `23-beast-island.mjs` | **Hạ boss xong không thoát map.** Mốc "vừa hạ boss" bị khoá cứng `S.lastBossTargetLevel===900`, nên acc đánh level khác (clone chuyển sang 800) không bao giờ arm `markBossRespawnWait` và không xin thoát: đứng nguyên scene 49 với `waiting_respawn` cho một boss đã chết. Đổi sang `bossLayer()===2` (phủ 700/750/800/850/900, vẫn bỏ qua layer-1 lv500). Cửa thoát thêm `!bossRespawnWindow(now).ready` để vào lại tay sau 2h không bị đá ra ở tick đầu. Đổi tên reason `boss_900_*` → `boss_wait_respawn_exit`/`boss_waiting_respawn` (không consumer nào khác) và in đúng level; `bossOrder` phản ánh override per-account | `655b102b8ade` |
 
 Nguyên tắc đã giữ ở cả 4 đợt: không memoize `status()` xuyên tick (rủi ro stale ở biên inside/outside), không đổi ownership/cooldown/gate/RPC, giữ nguyên thứ tự short-circuit của mọi guard.
 
@@ -262,3 +263,16 @@ Ba lớp đã đóng hoàn toàn: **one-shot exit/entry** (§7.5), **pending ACK
 Khi bật, mỗi lần `start()` chỉ cho **1 lượt vào** (`C.maxFloorsPerRun=1`); hết lượt thì phase `entry-cap` và phải `start()` lại. Đây là chốt chặn thứ hai cho vòng replay vô hạn ở #39.
 
 **Lưu ý khi kiểm live**: `04-engine` cài `KVPV_LINHLUNG922` sau guard `if(__getKVPV50()?.installed)return;`, nên bản engine mới **chỉ có hiệu lực sau khi F5 tab game**. Reload extension không đủ — facade thì đổi ngay, còn `entriesThisRun`/`maxEntries` vẫn `undefined` cho tới lần F5 kế tiếp.
+
+### 7.10 Thần Thú — boss level theo từng acc
+
+`23-beast-island` **không** phân biệt được acc chính / acc phụ trong code: `tinhThanMainId` mặc định bằng `__KVPV_OWN_ACTOR_ID` của chính tab, còn `tinhThanCloneId` đang rỗng ở cả 2 acc → `mainActor===true` trên **cả hai** tab. Vì vậy level boss là **thiết lập per-account**, không phải nhánh code:
+
+| Acc | Actor | Level | Cách đặt |
+|---|---|---|---|
+| Chính (`Default`) | `10228867268946` | 900 | mặc định `bossOrder=[900,900,900]` |
+| Phụ (`Profile 3`) | `10228867268941` | 800 | `KVPV_BEAST_ISLAND.setBossLevel(800)` → ghi `KVPV_BEAST_BOSS_OVERRIDE_<actor>` |
+
+`setBossLevel` ghi `localStorage` (bền qua reload) **và** `manualBossLevel` đi theo `_handoff`. `status()` phải cho `bossSelection:'manual_override'`, `bossLevel:800`, `bossOrder:[800,800,800]`. Đổi lại: gọi `setBossLevel(900)`.
+
+Native quota `getMACurPsNum()` là **3 lượt dùng chung**, mỗi level chỉ có 1 row sống, nên mỗi lần hạ phải thoát map và chờ `BOSS_RESPAWN_MS` 2 tiếng mới vào lại. Đó là lý do cửa thoát sau khi hạ boss là bắt buộc, không phải tuỳ chọn — và là lỗi ở #42.

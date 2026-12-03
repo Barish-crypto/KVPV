@@ -38,6 +38,8 @@ User order 2026-12-03: mọi thay đổi code/build phải ghi vào **cả** dai
 
 ## Features/dashboard
 - TQ focus OFF default; ON chặn LL/PV auto-entry. Beast `23`: scene 48 (3 boss/3h + hold), 49 quests, Long Phách 60s; Phượng Huyết red-dot.
+- **Thần Thú boss level là per-account, không phải nhánh code**: `tinhThanMainId` mặc định = `__KVPV_OWN_ACTOR_ID` của chính tab và `tinhThanCloneId` rỗng → `mainActor===true` trên **cả 2** tab. Acc chính `10228867268946` = 900 (mặc định); acc phụ `10228867268941` = 800 qua `KVPV_BEAST_ISLAND.setBossLevel(800)` (ghi `KVPV_BEAST_BOSS_OVERRIDE_<actor>` + đi theo `_handoff`). Status đúng phải là `bossSelection:'manual_override'`, `bossOrder:[800,800,800]`. Quota `getMACurPsNum()` 3 lượt dùng chung, mỗi level 1 row → hạ xong **phải** thoát map chờ `BOSS_RESPAWN_MS` 2h.
+- Mốc "vừa hạ boss" phải theo **layer** (`bossLayer()===2`), không theo một level cứng: khoá cứng `lastBossTargetLevel===900` làm acc đánh 800 không arm respawn → đứng nguyên scene 49 với `waiting_respawn` cho boss đã chết (#42). Cửa thoát phải kèm `!bossRespawnWindow(now).ready` để vào lại tay sau 2h không bị đá ra.
 - **Linh Lung đang TẮT mặc định** — xem mục riêng dưới.
 - Marry arena (`65`) pending ACK tối đa 30s rồi `release()` lease `daily` + backoff 30s (`retryAfter`); Yêu Vương (`51`) pending exit 30s + backoff, giữ reason `waiting_exit_ack_no_retry`. `24-summon-boss` (30s), `38-reborn-executors` (120s), `47-boss-team` (`PENDING_TTL_MS` 120s) **đã** có timeout — đừng sửa lại.
 - Standalone `dashboard/server.cjs` (127.0.0.1:8765). `Chỉ TQ`=12 modules+`scopeLock:'THIEN_QUAN'`; `Bật hết`=98/98+ALL; `Tất acc`=`actor:'*'`; `72` nhận `scopeLock`; `09-modes` từ chối non-TQ.
