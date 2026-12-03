@@ -49,6 +49,13 @@ function run(options = {}) {
       failures.push('bundle missing global: ' + module.global);
   }
 
+  // The scene guard has been a deliberate no-op since a280627: it does not wrap
+  // rqEtScene, status() is a stub and no module may hold the map. Asserting only
+  // "allow is true" was vacuous, because entryDecision() is a constant. Pin the
+  // stub contract explicitly, then pin the one real gate that is left, exit():
+  // it must refuse without sending outside a mission and send exactly one
+  // rqEtScene(0,1) inside one. That is the call the TQ stall fix depends on, and
+  // its gate order is what made a stuck actor look like it was exiting.
   for (const scenario of config.scenarios) {
     const harness = makeHarness({ sceneRpc: true, inMission: scenario.scene === 'dungeon' });
     harness.boot();
@@ -57,10 +64,26 @@ function run(options = {}) {
     sandbox[scenario.global] = { status: () => resolveDeadlines(scenario.state) };
     const status = guard.status();
     const decision = guard.decision([2616, 1]);
+    if (status.installed !== false)
+      failures.push(`${scenario.name}: guard must stay an uninstalled stub (installed:${status.installed})`);
     if (decision.allow !== true)
       failures.push(`${scenario.name}: scene changes must stay allowed (${decision.reason})`);
     if (status.locked || status.holds.length)
       failures.push(`${scenario.name}: scene guard must not hold the map`);
+    const calls = sandbox.__KVPV_HARNESS_SCENE_CALLS || [];
+    calls.length = 0;
+    const out = guard.exit(scenario.name);
+    if (scenario.scene === 'dungeon') {
+      if (out.ok !== true || out.reason !== scenario.name)
+        failures.push(`${scenario.name}: exit inside a mission must send (${out.reason})`);
+      if (calls.length !== 1 || calls[0][0] !== 0 || calls[0][1] !== 1)
+        failures.push(`${scenario.name}: exit must send exactly one rqEtScene(0,1), got ${JSON.stringify(calls)}`);
+    } else {
+      if (out.ok !== false || out.reason !== 'not_in_mission')
+        failures.push(`${scenario.name}: exit outside a mission must refuse (${out.reason})`);
+      if (calls.length !== 0)
+        failures.push(`${scenario.name}: exit outside a mission must not send (${calls.length} calls)`);
+    }
     const harnessErrors = harness.report().errors;
     if (harnessErrors.length) failures.push(`${scenario.name}: console errors ${harnessErrors.length}`);
     checks.push({
@@ -68,23 +91,28 @@ function run(options = {}) {
       scene: scenario.scene,
       allow: decision.allow,
       reason: decision.reason,
-      holds: status.holds.map(hold => hold.owner)
+      exit: out,
+      sends: calls.length
     });
   }
 
-  for (const module of config.modules.filter(item => item.autoHold === true)) {
+  // sync() used to be checked once per module with autoHold:true, and no module
+  // declares that flag any more, so the loop ran zero times and proved nothing.
+  // The holds feature is gone, so assert the replacement directly: sync() must
+  // be inert for any owner and any cooldown.
+  {
     const harness = makeHarness({ sceneRpc: true, inMission: true });
     harness.boot();
     const guard = harness.sandbox.KVPV_SCENE_ENTRY_GUARD;
-    const owner = 'check:' + module.global;
+    const owner = 'check:scene_guard_stub';
     const until = Date.now() + 60000;
     guard.sync(owner, { reason: 'done_waiting_cooldown', cooldownUntil: until });
     const held = guard.status().holds.some(hold => hold.owner === owner);
-    if (held) failures.push(`${module.global}: settled state must not create a scene hold`);
+    if (held) failures.push('scene guard: settled state must not create a scene hold');
     guard.sync(owner, { reason: 'idle', cooldownUntil: 0 });
     const cleared = !guard.status().holds.some(hold => hold.owner === owner);
-    if (!cleared) failures.push(`${module.global}: ready state left a scene hold`);
-    checks.push({ name: 'lifecycle:' + module.global, held, cleared });
+    if (!cleared) failures.push('scene guard: ready state left a scene hold');
+    checks.push({ name: 'lifecycle:scene_guard_stub', held, cleared });
   }
 
   // The event window table lives in 03-daily-core and is the single source every

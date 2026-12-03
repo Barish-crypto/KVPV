@@ -520,3 +520,23 @@ Sửa: `if(__getKVPV58()?.ownsProgression?.())return false;` ở đầu `dispatc
 **Live verify**: build `d1e7c7f825df`. `recover('diag_relogin')` → `{ok:true}` trên cả 2 tab, `_Ba` còn sống, map đổi (2021 → 1005 / 1009), **không rơi auth**; gọi lần 2 → `{ok:false, reason:'throttled'}`. Acc chính sau đó: map `1005`, `bossMatch:true`, `sinceCastMs:97`, `exits:0`, `stalled:false` — trở lại đánh boss bình thường.
 
 **Bài học**: `ok:true` của một hàm gửi chỉ có nghĩa "đã gửi". Khi tầng dưới có thể **nuốt lệnh mà vẫn trả lời**, người gọi phải có (a) verify, (b) **đếm số lần verify thất bại trên cùng một danh tính**, và (c) một đường thoát cuối có throttle. Thiếu (b)+(c) thì "retry có hồi" biến deadlock thành livelock. Và: reload frame ≠ reload tab — trong iframe game, nó là đăng xuất.
+
+### #53 — `scenarios:check` xanh mà không thể đỏ: hai vòng lặp rỗng
+
+**Vấn đề**: `npm run scenarios:check` là cổng verify duy nhất ngoài `npm run build`, nhưng hai khối trong `tools/module-scenarios.cjs` **không thể fail**:
+
+1. Vòng `config.scenarios`: chỉ assert `decision.allow === true` và `status.locked/holds` rỗng. Nhưng `02-scene.sceneEntryStatus()` trả **một literal cố định** và `entryDecision()` trả `{allow:true,reason:'not_locked'}` vô điều kiện — từ `a280627` guard là stub cố ý. Cả hai assert là hằng số ⇒ xanh vĩnh viễn. Biến `sandbox[scenario.global]` được gán nhưng **không ai đọc**.
+2. Vòng `config.modules.filter(m => m.autoHold === true)`: config hiện có **0** module khai `autoHold` ⇒ lặp 0 lần, và tính năng "scene hold" đã bị xoá.
+
+Đây đúng cùng một lớp lỗi với #52: một tín hiệu xanh **không mang thông tin**. `failures: []` không chứng minh điều gì nếu mọi assert là hằng.
+
+**Sửa** (chỉ trong `tools/module-scenarios.cjs`):
+
+- Vòng scenario giờ ghim **hợp đồng stub** (`installed === false`) và **cổng thật duy nhất còn lại là `exit()`**:
+  - ngoài ải (`scene:'common'`) → `{ok:false, reason:'not_in_mission'}` và **0** lệnh gửi;
+  - trong ải (`scene:'dungeon'`) → `{ok:true, reason:<name>}` và **đúng một** `rqEtScene(0,1)`.
+- Vòng `autoHold` (0 vòng) thay bằng một khối duy nhất khẳng định `sync()` trơ với mọi owner/cooldown — đúng hành vi thay thế của tính năng đã xoá.
+
+**Chứng minh không vacuous**: đổi `reason:'not_in_mission'` → `'not_in_mission_PROBE'` trong `02-scene`, build lại → `failures` xuất hiện đúng **2** dòng, chỉ ở hai case common-scene (`beast_cooldown_allows_yeu_vuong_from_common`, `yeu_vuong_recovery_common_scene_never_holds`); revert → `failures: []`, buildId trở lại `d1e7c7f825df`.
+
+**Còn mở (đã defer có lý do)**: scenario `ack-give-up` (spec 3 vế: mỗi tick +1 lần gửi / đạt `max` thì dừng / tick sau không tăng) vẫn chưa làm — cần stub `rpc()`/`party()` mới trong `runtime-console.cjs`, mà harness đó dùng chung cho **mọi** check nên phải làm thành một lượt riêng. Ghi ở `deliverables/engineering-assurance/code-review-schedule-window-2026-12-03.md` mục 11.
