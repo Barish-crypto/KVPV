@@ -59,6 +59,51 @@ const verify={seq:0,ttlMs:1500,maxPending:64,pending:[],recent:[],confirmed:0,ex
 // Server damage broadcast Trts -> event 1012 is the only per-cast server signal:
 // publish(1012, source, marker, damage, flags, receiver), marker = skillId*10000.
 const SERVER_DAMAGE_FLAGS=4|16|32|64|128|256;
+// Companion damage is filtered out of player-hit verification, but it is the
+// only authoritative signal for allocating companion cast budget. Attribute by
+// source context id first, client flags second, then ride vs Thần Thú by skill.
+const companionLanes={enabled:true,windowMs:5000,lanes:['pet','fuwa','ride','than_thu'],
+  damage:Object.create(null),events:Object.create(null),lastAt:0,lastLane:'',recent:[]};
+function companionLaneOf(source,marker,flags){
+  const r=role?.(),id=Number(source),f=Number(flags)||0;
+  const ctxId=key=>Number(r?.property?.get?.(key)?.id)||0;
+  if(id>0&&id===ctxId('petContext'))return 'pet';
+  if(id>0&&id===ctxId('fuwaContext'))return 'fuwa';
+  if((f&4)&&!id)return 'pet';
+  const rideId=ctxId('rideContext');
+  if((id>0&&id===rideId)||(f&16)){
+    const skill=Math.floor(Number(marker)/10000);
+    return skill>=7701&&skill<=7708?'than_thu':'ride';
+  }
+  return null;
+}
+function recordCompanionDamage(source,marker,damage,flags){
+  if(!companionLanes.enabled)return;
+  const lane=companionLaneOf(source,marker,flags);
+  if(!lane)return;
+  const amount=Number(damage),now=Date.now();
+  if(!Number.isFinite(amount)||amount<=0)return;
+  if(!companionLanes.lastAt||now-companionLanes.lastAt>=companionLanes.windowMs){
+    for(const key of companionLanes.lanes){companionLanes.damage[key]=0;companionLanes.events[key]=0;}
+    companionLanes.lastAt=now;
+  }
+  companionLanes.damage[lane]=(companionLanes.damage[lane]||0)+amount;
+  companionLanes.events[lane]=(companionLanes.events[lane]||0)+1;
+  companionLanes.lastLane=lane;
+  companionLanes.recent.push({at:now,lane,damage:amount});
+  if(companionLanes.recent.length>32)companionLanes.recent.shift();
+}
+function companionLaneStatus(){
+  const elapsed=Math.max(1000,Math.min(companionLanes.windowMs,Date.now()-(companionLanes.lastAt||Date.now()-companionLanes.windowMs)));
+  const damagePerSec={},eventsPerSec={};
+  for(const lane of companionLanes.lanes){
+    damagePerSec[lane]=Math.round((companionLanes.damage[lane]||0)*1000/elapsed);
+    eventsPerSec[lane]=Math.round((companionLanes.events[lane]||0)*100000/elapsed)/100;
+  }
+  return {enabled:companionLanes.enabled,windowMs:companionLanes.windowMs,elapsedMs:elapsed,
+    damagePerSec,eventsPerSec,damage:{...companionLanes.damage},events:{...companionLanes.events},
+    lastLane:companionLanes.lastLane,recent:companionLanes.recent.slice()};
+}
 // Optional strict chain: one cast is armed at commit time and the next sweep is
 // blocked until a unique matching server damage event confirms it. This cannot
 // make a server hit happen; it only prevents the client from firing the next
@@ -461,6 +506,7 @@ function trackCast(skillId,target,call,meta){
     serverFilteredHits:verify.server.filtered,serverUnexpectedHits:verify.server.unexpected,
     serverDodges:verify.server.dodges,
     serverBySkillId:{...verify.server.byServerId},serverRecent:verify.server.recent.slice(),
+    companionLanes:companionLaneStatus(),
     unverifiedByServer:Math.max(0,verify.confirmed-verify.server.confirmed),
     serverDamageRatePct:verify.confirmed>0?Math.round(verify.server.confirmed/verify.confirmed*10000)/100:null,
     strictChain:chainStatus(),
@@ -475,6 +521,7 @@ function trackCast(skillId,target,call,meta){
 
  function onServerDamage(source,marker,damage,flags,receiver){
    if(!S.enabled||!owned())return;
+   recordCompanionDamage(source,marker,damage,flags);
    const now=Date.now();
   if(String(source)!==actor&&Number(source)!==Number(actor))return;
   // Client damage-label decoder uses bit 8 for "dodge" (client ~35932).
@@ -604,7 +651,7 @@ __esmLocal7=stop;
 __esmLocal8=start;
 
  function status(){return {enabled:S.enabled,actor,observerOnly:true,castsByObserver:0,pollMs,checks:S.checks,updatedAt:S.updatedAt,reason:S.reason,error:S.error,
-   castVerification:verifyStatus(),
+   castVerification:verifyStatus(),companionLanes:companionLaneStatus(),
    skills:S.skills.slice(),nativeSkills:S.nativeSkills.slice(),rotation:{source:'native_actor_event_1039',serverOutcomeProven:false,
      casts:rotation.total,lastAt:rotation.lastAt,lastMap:rotation.lastMap,lastSkill:rotation.lastSkill,
      consecutiveSameSkill:rotation.repeatStreak,eventListenerAttached:!!rotation.role,error:rotation.error,

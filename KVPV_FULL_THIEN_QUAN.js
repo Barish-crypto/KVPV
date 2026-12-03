@@ -1,6 +1,6 @@
 /* KVPV V1 / generated from esm/; edit esm/modules/, not this file. */
 (()=>{
-const __KVPV_V1_BUILD=Object.freeze({"id":"99b457dcfeb1","sourceBuild":"99b457dcfeb1","release":"1.0.0","recovery":"35-100-observed-ring","rustCore":{"abi":1,"sha256":"119baf0de0ed3730cc050db5bcaf9005881713c911adf6c9eea055b62afa42eb"},"modules":[{"file":"00-account-policy.js","apis":["KVPV_ACCOUNT_POLICY"]},{"file":"00-boss-recovery.js","apis":["KVPV_BOSS_RECOVERY"]},{"file":"00-boss-session.js","apis":["KVPV_BOSS_LOG"]},{"file":"00-bot-manager.js","apis":["KVPV_BOT_MANAGER"]},{"file":"00-combat-metrics.js","apis":["KVPV_COMBAT_METRICS"]},{"file":"00-daily-clock.js","apis":["KVPV_DAILY_CLOCK"]},{"file":"00-far-scope.js","apis":["KVPV_FAR_SCOPE"]},{"file":"00-manual-entry-policy.js","apis":["KVPV_ENTRY_POLICY"]},{"file":"00-material-reserve.js","apis":["KVPV_MATERIAL_RESERVE"]},{"file":"00-preflight.js","apis":["KVPV_CHECK"]},{"file":"00-skill-async-observer.js","apis":["KVPV_SKILL_ASYNC_OBSERVER"]},{"file":"00-skill-pacing.js","apis":["KVPV_SKILL_PACING"]},{"file":"00-spending-policy.js","apis":["KVPV_SPENDING_POLICY"]},{"file":"00-territory-loot.js","apis":["KVPV_TERRITORY_LOOT"]},{"file":"00-thienquan-scope.js","apis":["KVPV_TQ_SCOPE"]},{"file":"00-tq-basic-profile.js","apis":["KVPV_TQ_BASIC_PROFILE"]},{"file":"01-parallel-actions.js","apis":["KVPV_PARALLEL_ACTIONS"]},{"file":"01-quest-priority.js","apis":["KVPV_QUEST_PRIORITY"]},{"file":"01-red-dot-module.js","apis":["KVPV_ADVENTURE","KVPV_RED_DOT","KVPV_RED_DOT_MODULE"]},{"file":"02-scene.js","apis":[]},{"file":"03-daily-core.js","apis":["KVPV_DAILY","KVPV_RED_DOT_TASKS","KVPV_TD925","KVPV_TULA27"]},{"file":"03-timeline.js","apis":[]},{"file":"04-engine.js","apis":["KVPV_ALWAYS923","KVPV_ASYNC_V35","KVPV_AUDIT28","KVPV_BG_RESOURCES","KVPV_BIENTHAN33","KVPV_BOSS92","KVPV_BOSS921","KVPV_BOSS_POSITION","KVPV_BUILD_CLEAN","KVPV_CUONG_HOA","KVPV_DAILY","KVPV_DUC_HON","KVPV_EVENTS9","KVPV_FAST926","KVPV_GEAR36","KVPV_HEALTH34","KVPV_HITRUN1","KVPV_HITRUN_AUTO","KVPV_HITRUN_FIX","KVPV_KHAM_DA_HON","KVPV_LINHLUNG922","KVPV_MAIL_AUTO","KVPV_MAIN_SOLO","KVPV_MATHAN32","KVPV_MATHAN_READY","KVPV_QUEST_ATLAS","KVPV_QUEST_GUARD","KVPV_SMELT25","KVPV_SOLO_EXP30","KVPV_TD925","KVPV_TIANKIEP45","KVPV_TIENVI_AUTO","KVPV_TIEN_PHU","KVPV_TOWER_MANUAL925","KVPV_TQ112","KVPV_TQ113","KVPV_TQ114","KVPV_TQ115","KVPV_TQ117","KVPV_TQ118","KVPV_TQ119","KVPV_TULA26","KVPV_TULA27","KVPV_TU_VUOT","KVPV_TU_VUOT_ASYNC","KVPV_UNIFIED29","KVPV_UNIVERSAL35","KVPV_UNIVERSAL36","KVPV_UPGRADES","KVPV_V121_PERF","KVPV_V123_SURVIVAL","KVPV_V124_EFFICIENCY","KVPV_V125_ORBIT","KVPV_V126_SIGNAL","KVPV_V127_BASIC","KVPV_V129_RANGE","KVPV_V12_COMBAT","KVPV_V8","KVPV_V81","KVPV_V82","KVPV_V83","KVPV_V84","KVPV_V85","KVPV_V86","KVPV_V863","KVPV_V864","KVPV_V865","KVPV_V866","KVPV_V868","KVPV_V870","KVPV_V871","KVPV_V873","KVPV_V874","KVPV_V875","KVPV_V876","KVPV_V877","KVPV_V878","KVPV_V878_STRENGTH","KVPV_V879_FAST","KVPV_V879_STONE","KVPV_V880","KVPV_V881","KVPV_V9","KVPV_V92","KVPV_V921","KVPV_V922","KVPV_V923","KVPV_V924_STAR"]},{"file":"05-event-manager.js","apis":["KVPV_EVENTS13","KVPV_EVENTS24","KVPV_EVENTS25"]},{"file":"06-range.js","apis":[]},{"file":"07-th300-hitrun-compat.js","apis":["KVPV_HITRUN1","KVPV_HITRUN_AUTO"]},{"file":"07-tuyet-hoc.js","apis":[]},{"file":"08-range-evidence.js","apis":["KVPV_TH300","KVPV_TQ_BASIC_PROFILE","KVPV_TQ_SINGLE_STRONGEST_TH"]},{"file":"09-boss-unified.js","apis":["KVPV_BOSS_UNIFIED"]},{"file":"09-combat-engine.js","apis":["KVPV_COMBAT_ENGINE"]},{"file":"09-modes.js","apis":["KVPV_MODE"]},{"file":"09-range-keeper310.js","apis":["KVPV_RANGE_KEEP310"]},{"file":"09-tq-ma-than.js","apis":["KVPV_TQ_MA_THAN"]},{"file":"10-experimental-boost.js","apis":["KVPV_EXPERIMENTAL_BOOST"]},{"file":"11-auto-tianquan.js","apis":["KVPV_TQ_AUTO_CONTROL","KVPV_TQ_POSITION_ONLY","KVPV_TQ_SINGLE_STRONGEST_TH"]},{"file":"12-basic-outside.js","apis":["KVPV_BASIC10"]},{"file":"13-transform-skills.js","apis":["KVPV_TRANSFORM10"]},{"file":"14-eight-floor.js","apis":["KVPV_EIGHT_FLOOR"]},{"file":"15-honor-targets.js","apis":["KVPV_HONOR_TARGET"]},{"file":"16-phu-van-th.js","apis":[]},{"file":"16-strongest-team.js","apis":["KVPV_STRONGEST_TEAM"]},{"file":"17-linh-lung-th.js","apis":["KVPV_LINHLUNG_TH"]},{"file":"18-supervisors.js","apis":["KVPV_V111_COMBAT","KVPV_V11_STABLE"]},{"file":"19-account-features.js","apis":["KVPV_ACCOUNT_FEATURES","KVPV_ASYNC928","KVPV_FAST927","KVPV_QUEST929","KVPV_RUNES930","KVPV_RUNE_INLAY931","KVPV_STAR_REWARD932","KVPV_TD925"]},{"file":"20-daily-trial.js","apis":["KVPV_DAILY_TRIAL"]},{"file":"21-quick-use.js","apis":["KVPV_QUICK_USE"]},{"file":"22-confirm-popups.js","apis":["KVPV_CONFIRM_POPUPS"]},{"file":"23-beast-island.js","apis":["KVPV_BEAST_ISLAND"]},{"file":"24-summon-boss.js","apis":["KVPV_SUMMON_BOSS"]},{"file":"25-rune-boss.js","apis":["KVPV_RUNE_BOSS"]},{"file":"26-fabao-fast.js","apis":["KVPV_FABAO_FAST"]},{"file":"27-craft-low.js","apis":["KVPV_CRAFT_LOW"]},{"file":"28-appearance-auto.js","apis":["KVPV_APPEARANCE_AUTO"]},{"file":"29-quest-goals.js","apis":["KVPV_QUEST_GOALS"]},{"file":"30-tienvi-goals.js","apis":["KVPV_TIENVI_GOALS"]},{"file":"31-cuu-tieu-lenh.js","apis":["KVPV_CUU_TIEU_LENH"]},{"file":"31-four-async-scans.js","apis":["KVPV_FOUR_SCANS"]},{"file":"31-map-task-radar.js","apis":["KVPV_MAP_TASK_RADAR"]},{"file":"31-skill-rewards.js","apis":["KVPV_SKILL_REWARDS"]},{"file":"32-combat-stall.js","apis":[]},{"file":"32-xa-menh-lv2-cd0.js","apis":[]},{"file":"33-progress-planner.js","apis":["KVPV_PROGRESS_PLANNER"]},{"file":"34-co-bao-native.js","apis":["KVPV_CO_BAO_NATIVE"]},{"file":"34-fabao-treasure.js","apis":["KVPV_FABAO_TREASURE","KVPV_TREASURE_AUTO"]},{"file":"35-equipment-treasure.js","apis":["KVPV_EQUIPMENT_TREASURE"]},{"file":"37-reborn-goals.js","apis":["KVPV_REBORN_GOALS"]},{"file":"38-reborn-executors.js","apis":["KVPV_REBORN_EXECUTORS"]},{"file":"40-soul-stone-fast.js","apis":["KVPV_SOUL_STONE_FAST"]},{"file":"41-season-rewards.js","apis":["KVPV_SEASON_REWARDS"]},{"file":"42-world-eye.js","apis":["KVPV_WORLD_EYE"]},{"file":"43-context-brain.js","apis":["KVPV_CONTEXT_BRAIN"]},{"file":"44-red-navigator.js","apis":["KVPV_RED_NAVIGATOR"]},{"file":"45-monster-plate.js","apis":["KVPV_MONSTER_PLATE"]},{"file":"46-team-coordinator.js","apis":["KVPV_TEAM_COORDINATOR"]},{"file":"47-boss-team.js","apis":["KVPV_BOSS_TEAM"]},{"file":"48-guild-boss.js","apis":["KVPV_GUILD_BOSS"]},{"file":"49-adventure.js","apis":["KVPV_ADVENTURE"]},{"file":"50-companion-combat.js","apis":["KVPV_COMPANION_COMBAT"]},{"file":"51-demon-king-recovery.js","apis":["KVPV_DEMON_KING_RECOVERY"]},{"file":"52-item-trace.js","apis":["KVPV_ITEM_TRACE"]},{"file":"55-crystal-capture.js","apis":["KVPV_CRYSTAL_CAPTURE"]},{"file":"56-free-treasure.js","apis":["KVPV_FREE_TREASURE"]},{"file":"57-free-daily-bag.js","apis":["KVPV_FREE_DAILY_BAG"]},{"file":"58-idle-daily.js","apis":["KVPV_IDLE_DAILY"]},{"file":"59-road-cadence.js","apis":["KVPV_ROAD_CADENCE"]},{"file":"60-quiz-auto.js","apis":["KVPV_QUIZ_AUTO"]},{"file":"61-peak-chest.js","apis":["KVPV_PEAK_CHEST"]},{"file":"62-event-priority.js","apis":["KVPV_EVENT_PRIORITY"]},{"file":"62-resume-stage.js","apis":[]},{"file":"63-peak-completion.js","apis":["KVPV_PEAK_COMPLETION"]},{"file":"64-eight-chest.js","apis":["KVPV_EIGHT_CHEST"]},{"file":"65-marry-arena.js","apis":["KVPV_MARRY_ARENA"]},{"file":"66-pet-travel.js","apis":["KVPV_PET_TRAVEL"]},{"file":"67-login-streak.js","apis":["KVPV_LOGIN_STREAK"]},{"file":"68-festival-free.js","apis":["KVPV_FESTIVAL_FREE"]},{"file":"69-marry-rewards.js","apis":["KVPV_MARRY_REWARDS"]},{"file":"70-four-worship.js","apis":["KVPV_FOUR_WORSHIP"]},{"file":"71-kiem-khieu-basic.js","apis":["KVPV_KIEM_KHIEU_BASIC"]},{"file":"71-kiem-khieu.js","apis":["KVPV_KIEM_KHIEU"]},{"file":"72-bag-open-session.js","apis":["KVPV_BAG_OPEN_SESSION"]},{"file":"72-desktop-control.js","apis":["KVPV_DESKTOP_CONTROL"]},{"file":"73-frame-click.js","apis":[]},{"file":"74-tien-ton-native-auto.js","apis":["KVPV_TIEN_TON_AUTO"]},{"file":"75-pvp-luofeng.js","apis":[]},{"file":"76-trutien-pvp.js","apis":[]},{"file":"77-strongest-team-pvp.js","apis":[]},{"file":"78-tula-pvp.js","apis":[]},{"file":"79-honghoang-map-ready.js","apis":["KVPV_HONG_MAP_READY"]},{"file":"79-mathan-rage.js","apis":["KVPV_MATHAN_RAGE"]},{"file":"80-diet-tho-hao-auto.js","apis":["KVPV_DIET_THO_HAO_AUTO"]},{"file":"80-tienma-quyetchien-pvp.js","apis":[]},{"file":"81-tranh-ba-tu-phuong-pvp.js","apis":[]},{"file":"82-move-visual99.js","apis":["KVPV_MOVE_VISUAL99"]},{"file":"83-movement-observer.js","apis":["KVPV_MOVEMENT_OBSERVER"]},{"file":"84-basic310-universal.js","apis":["KVPV_BASIC310_UNIVERSAL"]},{"file":"85-le-hoi-khu-thu-boss.js","apis":[]},{"file":"86-dinh-cao-basic-combo.js","apis":[]},{"file":"86-tien-duyen-dai-chien.js","apis":["KVPV_TIEN_DUYEN_DAI_CHIEN"]},{"file":"86-xianfu-tasks.js","apis":["KVPV_XIANFU_TASKS"]},{"file":"87-crossserver-achievements.js","apis":["KVPV_CROSSSERVER_ACHIEVEMENTS"]},{"file":"88-lilian-team-rewards.js","apis":["KVPV_LILIAN_TEAM_REWARDS"]},{"file":"89-free-daily-sign.js","apis":["KVPV_FREE_DAILY_SIGN"]},{"file":"99-manual-entry.js","apis":["KVPV_MANUAL_ENTRY"]},{"file":"99-z-pb-boss-daily.js","apis":["KVPV_PB_BOSS_DAILY"]},{"file":"90-self-invincibility.js","apis":["KVPV_SELF_INVINCIBILITY"]},{"file":"00-module-scenarios.js","apis":["KVPV_MODULE_SCENARIOS"]},{"file":"91-free-tq-rewards.js","apis":["KVPV_FREE_TQ_REWARDS"]}],"embeddedModules":["00-bot-manager.js","00-boss-recovery.js","00-preflight.js","00-daily-clock.js","00-manual-entry-policy.js","00-spending-policy.js","00-account-policy.js","00-far-scope.js","00-thienquan-scope.js","00-combat-metrics.js","00-skill-pacing.js","00-tq-basic-profile.js","00-territory-loot.js","02-scene.js","03-timeline.js","06-range.js","08-range-evidence.js","32-xa-menh-lv2-cd0.js","32-combat-stall.js","43-context-brain.js","99-z-pb-boss-daily.js","07-tuyet-hoc.js","09-modes.js","16-phu-van-th.js","72-desktop-control.js","73-frame-click.js","99-manual-entry.js","90-self-invincibility.js","00-module-scenarios.js"]});
+const __KVPV_V1_BUILD=Object.freeze({"id":"46530de6feb6","sourceBuild":"46530de6feb6","release":"1.0.0","recovery":"35-100-observed-ring","rustCore":{"abi":1,"sha256":"119baf0de0ed3730cc050db5bcaf9005881713c911adf6c9eea055b62afa42eb"},"modules":[{"file":"00-account-policy.js","apis":["KVPV_ACCOUNT_POLICY"]},{"file":"00-boss-recovery.js","apis":["KVPV_BOSS_RECOVERY"]},{"file":"00-boss-session.js","apis":["KVPV_BOSS_LOG"]},{"file":"00-bot-manager.js","apis":["KVPV_BOT_MANAGER"]},{"file":"00-combat-metrics.js","apis":["KVPV_COMBAT_METRICS"]},{"file":"00-daily-clock.js","apis":["KVPV_DAILY_CLOCK"]},{"file":"00-far-scope.js","apis":["KVPV_FAR_SCOPE"]},{"file":"00-manual-entry-policy.js","apis":["KVPV_ENTRY_POLICY"]},{"file":"00-material-reserve.js","apis":["KVPV_MATERIAL_RESERVE"]},{"file":"00-preflight.js","apis":["KVPV_CHECK"]},{"file":"00-skill-async-observer.js","apis":["KVPV_SKILL_ASYNC_OBSERVER"]},{"file":"00-skill-pacing.js","apis":["KVPV_SKILL_PACING"]},{"file":"00-spending-policy.js","apis":["KVPV_SPENDING_POLICY"]},{"file":"00-territory-loot.js","apis":["KVPV_TERRITORY_LOOT"]},{"file":"00-thienquan-scope.js","apis":["KVPV_TQ_SCOPE"]},{"file":"00-tq-basic-profile.js","apis":["KVPV_TQ_BASIC_PROFILE"]},{"file":"01-parallel-actions.js","apis":["KVPV_PARALLEL_ACTIONS"]},{"file":"01-quest-priority.js","apis":["KVPV_QUEST_PRIORITY"]},{"file":"01-red-dot-module.js","apis":["KVPV_ADVENTURE","KVPV_RED_DOT","KVPV_RED_DOT_MODULE"]},{"file":"02-scene.js","apis":[]},{"file":"03-daily-core.js","apis":["KVPV_DAILY","KVPV_RED_DOT_TASKS","KVPV_TD925","KVPV_TULA27"]},{"file":"03-timeline.js","apis":[]},{"file":"04-engine.js","apis":["KVPV_ALWAYS923","KVPV_ASYNC_V35","KVPV_AUDIT28","KVPV_BG_RESOURCES","KVPV_BIENTHAN33","KVPV_BOSS92","KVPV_BOSS921","KVPV_BOSS_POSITION","KVPV_BUILD_CLEAN","KVPV_CUONG_HOA","KVPV_DAILY","KVPV_DUC_HON","KVPV_EVENTS9","KVPV_FAST926","KVPV_GEAR36","KVPV_HEALTH34","KVPV_HITRUN1","KVPV_HITRUN_AUTO","KVPV_HITRUN_FIX","KVPV_KHAM_DA_HON","KVPV_LINHLUNG922","KVPV_MAIL_AUTO","KVPV_MAIN_SOLO","KVPV_MATHAN32","KVPV_MATHAN_READY","KVPV_QUEST_ATLAS","KVPV_QUEST_GUARD","KVPV_SMELT25","KVPV_SOLO_EXP30","KVPV_TD925","KVPV_TIANKIEP45","KVPV_TIENVI_AUTO","KVPV_TIEN_PHU","KVPV_TOWER_MANUAL925","KVPV_TQ112","KVPV_TQ113","KVPV_TQ114","KVPV_TQ115","KVPV_TQ117","KVPV_TQ118","KVPV_TQ119","KVPV_TULA26","KVPV_TULA27","KVPV_TU_VUOT","KVPV_TU_VUOT_ASYNC","KVPV_UNIFIED29","KVPV_UNIVERSAL35","KVPV_UNIVERSAL36","KVPV_UPGRADES","KVPV_V121_PERF","KVPV_V123_SURVIVAL","KVPV_V124_EFFICIENCY","KVPV_V125_ORBIT","KVPV_V126_SIGNAL","KVPV_V127_BASIC","KVPV_V129_RANGE","KVPV_V12_COMBAT","KVPV_V8","KVPV_V81","KVPV_V82","KVPV_V83","KVPV_V84","KVPV_V85","KVPV_V86","KVPV_V863","KVPV_V864","KVPV_V865","KVPV_V866","KVPV_V868","KVPV_V870","KVPV_V871","KVPV_V873","KVPV_V874","KVPV_V875","KVPV_V876","KVPV_V877","KVPV_V878","KVPV_V878_STRENGTH","KVPV_V879_FAST","KVPV_V879_STONE","KVPV_V880","KVPV_V881","KVPV_V9","KVPV_V92","KVPV_V921","KVPV_V922","KVPV_V923","KVPV_V924_STAR"]},{"file":"05-event-manager.js","apis":["KVPV_EVENTS13","KVPV_EVENTS24","KVPV_EVENTS25"]},{"file":"06-range.js","apis":[]},{"file":"07-th300-hitrun-compat.js","apis":["KVPV_HITRUN1","KVPV_HITRUN_AUTO"]},{"file":"07-tuyet-hoc.js","apis":[]},{"file":"08-range-evidence.js","apis":["KVPV_TH300","KVPV_TQ_BASIC_PROFILE","KVPV_TQ_SINGLE_STRONGEST_TH"]},{"file":"09-boss-unified.js","apis":["KVPV_BOSS_UNIFIED"]},{"file":"09-combat-engine.js","apis":["KVPV_COMBAT_ENGINE"]},{"file":"09-modes.js","apis":["KVPV_MODE"]},{"file":"09-range-keeper310.js","apis":["KVPV_RANGE_KEEP310"]},{"file":"09-tq-ma-than.js","apis":["KVPV_TQ_MA_THAN"]},{"file":"10-experimental-boost.js","apis":["KVPV_EXPERIMENTAL_BOOST"]},{"file":"11-auto-tianquan.js","apis":["KVPV_TQ_AUTO_CONTROL","KVPV_TQ_POSITION_ONLY","KVPV_TQ_SINGLE_STRONGEST_TH"]},{"file":"12-basic-outside.js","apis":["KVPV_BASIC10"]},{"file":"13-transform-skills.js","apis":["KVPV_TRANSFORM10"]},{"file":"14-eight-floor.js","apis":["KVPV_EIGHT_FLOOR"]},{"file":"15-honor-targets.js","apis":["KVPV_HONOR_TARGET"]},{"file":"16-phu-van-th.js","apis":[]},{"file":"16-strongest-team.js","apis":["KVPV_STRONGEST_TEAM"]},{"file":"17-linh-lung-th.js","apis":["KVPV_LINHLUNG_TH"]},{"file":"18-supervisors.js","apis":["KVPV_V111_COMBAT","KVPV_V11_STABLE"]},{"file":"19-account-features.js","apis":["KVPV_ACCOUNT_FEATURES","KVPV_ASYNC928","KVPV_FAST927","KVPV_QUEST929","KVPV_RUNES930","KVPV_RUNE_INLAY931","KVPV_STAR_REWARD932","KVPV_TD925"]},{"file":"20-daily-trial.js","apis":["KVPV_DAILY_TRIAL"]},{"file":"21-quick-use.js","apis":["KVPV_QUICK_USE"]},{"file":"22-confirm-popups.js","apis":["KVPV_CONFIRM_POPUPS"]},{"file":"23-beast-island.js","apis":["KVPV_BEAST_ISLAND"]},{"file":"24-summon-boss.js","apis":["KVPV_SUMMON_BOSS"]},{"file":"25-rune-boss.js","apis":["KVPV_RUNE_BOSS"]},{"file":"26-fabao-fast.js","apis":["KVPV_FABAO_FAST"]},{"file":"27-craft-low.js","apis":["KVPV_CRAFT_LOW"]},{"file":"28-appearance-auto.js","apis":["KVPV_APPEARANCE_AUTO"]},{"file":"29-quest-goals.js","apis":["KVPV_QUEST_GOALS"]},{"file":"30-tienvi-goals.js","apis":["KVPV_TIENVI_GOALS"]},{"file":"31-cuu-tieu-lenh.js","apis":["KVPV_CUU_TIEU_LENH"]},{"file":"31-four-async-scans.js","apis":["KVPV_FOUR_SCANS"]},{"file":"31-map-task-radar.js","apis":["KVPV_MAP_TASK_RADAR"]},{"file":"31-skill-rewards.js","apis":["KVPV_SKILL_REWARDS"]},{"file":"32-combat-stall.js","apis":[]},{"file":"32-xa-menh-lv2-cd0.js","apis":[]},{"file":"33-progress-planner.js","apis":["KVPV_PROGRESS_PLANNER"]},{"file":"34-co-bao-native.js","apis":["KVPV_CO_BAO_NATIVE"]},{"file":"34-fabao-treasure.js","apis":["KVPV_FABAO_TREASURE","KVPV_TREASURE_AUTO"]},{"file":"35-equipment-treasure.js","apis":["KVPV_EQUIPMENT_TREASURE"]},{"file":"37-reborn-goals.js","apis":["KVPV_REBORN_GOALS"]},{"file":"38-reborn-executors.js","apis":["KVPV_REBORN_EXECUTORS"]},{"file":"40-soul-stone-fast.js","apis":["KVPV_SOUL_STONE_FAST"]},{"file":"41-season-rewards.js","apis":["KVPV_SEASON_REWARDS"]},{"file":"42-world-eye.js","apis":["KVPV_WORLD_EYE"]},{"file":"43-context-brain.js","apis":["KVPV_CONTEXT_BRAIN"]},{"file":"44-red-navigator.js","apis":["KVPV_RED_NAVIGATOR"]},{"file":"45-monster-plate.js","apis":["KVPV_MONSTER_PLATE"]},{"file":"46-team-coordinator.js","apis":["KVPV_TEAM_COORDINATOR"]},{"file":"47-boss-team.js","apis":["KVPV_BOSS_TEAM"]},{"file":"48-guild-boss.js","apis":["KVPV_GUILD_BOSS"]},{"file":"49-adventure.js","apis":["KVPV_ADVENTURE"]},{"file":"50-companion-combat.js","apis":["KVPV_COMPANION_COMBAT"]},{"file":"51-demon-king-recovery.js","apis":["KVPV_DEMON_KING_RECOVERY"]},{"file":"52-item-trace.js","apis":["KVPV_ITEM_TRACE"]},{"file":"55-crystal-capture.js","apis":["KVPV_CRYSTAL_CAPTURE"]},{"file":"56-free-treasure.js","apis":["KVPV_FREE_TREASURE"]},{"file":"57-free-daily-bag.js","apis":["KVPV_FREE_DAILY_BAG"]},{"file":"58-idle-daily.js","apis":["KVPV_IDLE_DAILY"]},{"file":"59-road-cadence.js","apis":["KVPV_ROAD_CADENCE"]},{"file":"60-quiz-auto.js","apis":["KVPV_QUIZ_AUTO"]},{"file":"61-peak-chest.js","apis":["KVPV_PEAK_CHEST"]},{"file":"62-event-priority.js","apis":["KVPV_EVENT_PRIORITY"]},{"file":"62-resume-stage.js","apis":[]},{"file":"63-peak-completion.js","apis":["KVPV_PEAK_COMPLETION"]},{"file":"64-eight-chest.js","apis":["KVPV_EIGHT_CHEST"]},{"file":"65-marry-arena.js","apis":["KVPV_MARRY_ARENA"]},{"file":"66-pet-travel.js","apis":["KVPV_PET_TRAVEL"]},{"file":"67-login-streak.js","apis":["KVPV_LOGIN_STREAK"]},{"file":"68-festival-free.js","apis":["KVPV_FESTIVAL_FREE"]},{"file":"69-marry-rewards.js","apis":["KVPV_MARRY_REWARDS"]},{"file":"70-four-worship.js","apis":["KVPV_FOUR_WORSHIP"]},{"file":"71-kiem-khieu-basic.js","apis":["KVPV_KIEM_KHIEU_BASIC"]},{"file":"71-kiem-khieu.js","apis":["KVPV_KIEM_KHIEU"]},{"file":"72-bag-open-session.js","apis":["KVPV_BAG_OPEN_SESSION"]},{"file":"72-desktop-control.js","apis":["KVPV_DESKTOP_CONTROL"]},{"file":"73-frame-click.js","apis":[]},{"file":"74-tien-ton-native-auto.js","apis":["KVPV_TIEN_TON_AUTO"]},{"file":"75-pvp-luofeng.js","apis":[]},{"file":"76-trutien-pvp.js","apis":[]},{"file":"77-strongest-team-pvp.js","apis":[]},{"file":"78-tula-pvp.js","apis":[]},{"file":"79-honghoang-map-ready.js","apis":["KVPV_HONG_MAP_READY"]},{"file":"79-mathan-rage.js","apis":["KVPV_MATHAN_RAGE"]},{"file":"80-diet-tho-hao-auto.js","apis":["KVPV_DIET_THO_HAO_AUTO"]},{"file":"80-tienma-quyetchien-pvp.js","apis":[]},{"file":"81-tranh-ba-tu-phuong-pvp.js","apis":[]},{"file":"82-move-visual99.js","apis":["KVPV_MOVE_VISUAL99"]},{"file":"83-movement-observer.js","apis":["KVPV_MOVEMENT_OBSERVER"]},{"file":"84-basic310-universal.js","apis":["KVPV_BASIC310_UNIVERSAL"]},{"file":"85-le-hoi-khu-thu-boss.js","apis":[]},{"file":"86-dinh-cao-basic-combo.js","apis":[]},{"file":"86-tien-duyen-dai-chien.js","apis":["KVPV_TIEN_DUYEN_DAI_CHIEN"]},{"file":"86-xianfu-tasks.js","apis":["KVPV_XIANFU_TASKS"]},{"file":"87-crossserver-achievements.js","apis":["KVPV_CROSSSERVER_ACHIEVEMENTS"]},{"file":"88-lilian-team-rewards.js","apis":["KVPV_LILIAN_TEAM_REWARDS"]},{"file":"89-free-daily-sign.js","apis":["KVPV_FREE_DAILY_SIGN"]},{"file":"99-manual-entry.js","apis":["KVPV_MANUAL_ENTRY"]},{"file":"99-z-pb-boss-daily.js","apis":["KVPV_PB_BOSS_DAILY"]},{"file":"90-self-invincibility.js","apis":["KVPV_SELF_INVINCIBILITY"]},{"file":"00-module-scenarios.js","apis":["KVPV_MODULE_SCENARIOS"]},{"file":"91-free-tq-rewards.js","apis":["KVPV_FREE_TQ_REWARDS"]}],"embeddedModules":["00-bot-manager.js","00-boss-recovery.js","00-preflight.js","00-daily-clock.js","00-manual-entry-policy.js","00-spending-policy.js","00-account-policy.js","00-far-scope.js","00-thienquan-scope.js","00-combat-metrics.js","00-skill-pacing.js","00-tq-basic-profile.js","00-territory-loot.js","02-scene.js","03-timeline.js","06-range.js","08-range-evidence.js","32-xa-menh-lv2-cd0.js","32-combat-stall.js","43-context-brain.js","99-z-pb-boss-daily.js","07-tuyet-hoc.js","09-modes.js","16-phu-van-th.js","72-desktop-control.js","73-frame-click.js","99-manual-entry.js","90-self-invincibility.js","00-module-scenarios.js"]});
 if(window.KVPV_V1){
 if(window.__KVPV_RUST_CORE_BUILD!=="119baf0de0ed3730cc050db5bcaf9005881713c911adf6c9eea055b62afa42eb"){const encoded=atob("AGFzbQEAAAABGgRgAn9/AX9gAnx8AXxgAXwBf2AEfHx8fAF8AwYFAAECAwAEBQFwAQEBBQMBABAHkwEGBm1lbW9yeQIAGWt2cHZfYWNjb3VudF9wb2xsaW5nX21vZGUAABhrdnB2X2Jvc3NfcmVjb3ZlcnlfcmFuZ2UAAR5rdnB2X2Jvc3NfcmVjb3ZlcnlfcmFuZ2Vfa25vd24AAhdrdnB2X2Jvc3NfcmVjb3ZlcnlfcmluZwADFGt2cHZfcHJlZmxpZ2h0X3JlYWR5AAQKlAIFDgBBAUEAQQIgARsgABsLSgEBfiAAIAEgACAAvSICQgBTGyABIAJC////////////AINCgICAgICAgHh8QoCAgICAgIDw/wBUGyACQn98Qv////////8HVBsLQQEBfiAAvSIBQn98Qv////////8HVCABQv///////////wCDQoCAgICAgIB4fEKAgICAgICA8P8AVCABQn9VcXILawEBfiAAIAEgACAAvSIEQgBTGyABIARC////////////AINCgICAgICAgHh8QoCAgICAgIDw/wBUGyAEQn98Qv////////8HVBsgAqAiACADIAMgA2IbIgMgAyAAIAAgAGIbIgAgAyAAZBsLCgAgASAAcSABRgsAowEEbmFtZQAUE2t2cHZfcnVzdF9jb3JlLndhc20BhQEFABlrdnB2X2FjY291bnRfcG9sbGluZ19tb2RlARhrdnB2X2Jvc3NfcmVjb3ZlcnlfcmFuZ2UCHmt2cHZfYm9zc19yZWNvdmVyeV9yYW5nZV9rbm93bgMXa3Zwdl9ib3NzX3JlY292ZXJ5X3JpbmcEFGt2cHZfcHJlZmxpZ2h0X3JlYWR5AE0JcHJvZHVjZXJzAghsYW5ndWFnZQEEUnVzdAAMcHJvY2Vzc2VkLWJ5AQVydXN0Yx0xLjk5LjEgKDU4Y2Y4ZjljMyAyMDI2LTEwLTEzKQCUAQ90YXJnZXRfZmVhdHVyZXMIKwtidWxrLW1lbW9yeSsPYnVsay1tZW1vcnktb3B0KxZjYWxsLWluZGlyZWN0LW92ZXJsb25nKwptdWx0aXZhbHVlKw9tdXRhYmxlLWdsb2JhbHMrE25vbnRyYXBwaW5nLWZwdG9pbnQrD3JlZmVyZW5jZS10eXBlcysIc2lnbi1leHQ=");const bytes=Uint8Array.from(encoded,c=>c.charCodeAt(0));const exports=new WebAssembly.Instance(new WebAssembly.Module(bytes)).exports;if(typeof exports.kvpv_preflight_ready!=='function'||typeof exports.kvpv_account_polling_mode!=='function'||typeof exports.kvpv_boss_recovery_range!=='function'||typeof exports.kvpv_boss_recovery_range_known!=='function'||typeof exports.kvpv_boss_recovery_ring!=='function')throw Error('Rust/WASM export missing');window.__KVPV_RUST_CORE=Object.freeze({preflightReady:exports.kvpv_preflight_ready,accountPollingMode:exports.kvpv_account_polling_mode,bossRecoveryRange:exports.kvpv_boss_recovery_range,bossRecoveryRangeKnown:exports.kvpv_boss_recovery_range_known,bossRecoveryRing:exports.kvpv_boss_recovery_ring});window.__KVPV_RUST_CORE_BUILD="119baf0de0ed3730cc050db5bcaf9005881713c911adf6c9eea055b62afa42eb";}
 const actor=String(window._Ba?._rJ?._O$?.ins?.actorId??'');
@@ -11515,9 +11515,45 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         lastAt: 0, lastError: "",
         server: { confirmed: 0, ambiguous: 0, attributedAmbiguous: 0, filtered: 0, unexpected: 0, dodges: 0, byServerId: /* @__PURE__ */ Object.create(null), recent: [] },
         hitWatch: { target: null, owner: {}, attached: false } };
-      const SERVER_DAMAGE_FLAGS = 4 | 16 | 32 | 64 | 128 | 256; const chain = { enabled: false,
-        timeoutMs: 500, maxMisses: 2, backoffMs: 1500, pending: null, holdUntil: 0,
-        fallbackUntil: 0, armed: 0, confirmed: 0, misses: 0, lastReason: "disabled"
+      const SERVER_DAMAGE_FLAGS = 4 | 16 | 32 | 64 | 128 | 256; const companionLanes = {
+        enabled: true, windowMs: 5e3, lanes: ["pet", "fuwa", "ride", "than_thu"],
+        damage: /* @__PURE__ */ Object.create(null),
+        events: /* @__PURE__ */ Object.create(null),
+        lastAt: 0, lastLane: "", recent: []
+      }; function companionLaneOf(source, marker, flags) {
+        const r = role?.(), id = Number(source), f = Number(flags) || 0;
+        const ctxId = (key) => Number(r?.property?.get?.(key)?.id) || 0;
+        if (id > 0 && id === ctxId("petContext")) return "pet";
+        if (id > 0 && id === ctxId("fuwaContext")) return "fuwa";
+        if (f & 4 && !id) return "pet"; const rideId = ctxId("rideContext");
+        if (id > 0 && id === rideId || f & 16) {
+          const skill = Math.floor(Number(marker) / 1e4);
+          return skill >= 7701 && skill <= 7708 ? "than_thu" : "ride"; } return null; }
+      function recordCompanionDamage(source, marker, damage, flags) {
+        if (!companionLanes.enabled) return;
+        const lane = companionLaneOf(source, marker, flags); if (!lane) return;
+        const amount = Number(damage), now = Date.now();
+        if (!Number.isFinite(amount) || amount <= 0) return;
+        if (!companionLanes.lastAt || now - companionLanes.lastAt >= companionLanes.windowMs) {
+          for (const key of companionLanes.lanes) { companionLanes.damage[key] = 0;
+            companionLanes.events[key] = 0; } companionLanes.lastAt = now; }
+        companionLanes.damage[lane] = (companionLanes.damage[lane] || 0) + amount;
+        companionLanes.events[lane] = (companionLanes.events[lane] || 0) + 1;
+        companionLanes.lastLane = lane;
+        companionLanes.recent.push({ at: now, lane, damage: amount });
+        if (companionLanes.recent.length > 32) companionLanes.recent.shift(); }
+      function companionLaneStatus() {
+        const elapsed = Math.max(1e3, Math.min(companionLanes.windowMs, Date.now() - (companionLanes.lastAt || Date.now() - companionLanes.windowMs)));
+        const damagePerSec = {}, eventsPerSec = {}; for (const lane of companionLanes.lanes) {
+          damagePerSec[lane] = Math.round((companionLanes.damage[lane] || 0) * 1e3 / elapsed);
+          eventsPerSec[lane] = Math.round((companionLanes.events[lane] || 0) * 1e5 / elapsed) / 100;
+        } return { enabled: companionLanes.enabled, windowMs: companionLanes.windowMs,
+          elapsedMs: elapsed, damagePerSec, eventsPerSec, damage: { ...companionLanes.damage },
+          events: { ...companionLanes.events }, lastLane: companionLanes.lastLane,
+          recent: companionLanes.recent.slice()
+        }; } const chain = { enabled: false, timeoutMs: 500, maxMisses: 2, backoffMs: 1500,
+        pending: null, holdUntil: 0, fallbackUntil: 0, armed: 0, confirmed: 0, misses: 0,
+        lastReason: "disabled"
       };
       const CHAIN_KEYS = /* @__PURE__ */ new Set(["strictChain", "chainTimeoutMs", "chainMaxMisses", "chainBackoffMs"]);
       const VISUAL_MAX_FACTOR = 1e9; function normalizeVisualFactor(value) {
@@ -11811,7 +11847,7 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           serverFilteredHits: verify.server.filtered,
           serverUnexpectedHits: verify.server.unexpected, serverDodges: verify.server.dodges,
           serverBySkillId: { ...verify.server.byServerId },
-          serverRecent: verify.server.recent.slice(),
+          serverRecent: verify.server.recent.slice(), companionLanes: companionLaneStatus(),
           unverifiedByServer: Math.max(0, verify.confirmed - verify.server.confirmed),
           serverDamageRatePct: verify.confirmed > 0 ? Math.round(verify.server.confirmed / verify.confirmed * 1e4) / 100 : null,
           strictChain: chainStatus(),
@@ -11821,7 +11857,8 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           if (!token.confirmed && !token.canceled && now - token.at > verify.ttlMs) {
             verify.expired++; return false; } return !token.confirmed && !token.canceled; }); }
       function onServerDamage(source, marker, damage, flags, receiver) {
-        if (!S.enabled || !owned()) return; const now = Date.now();
+        if (!S.enabled || !owned()) return;
+        recordCompanionDamage(source, marker, damage, flags); const now = Date.now();
         if (String(source) !== actor2 && Number(source) !== Number(actor2)) return;
         if ((Number(flags) || 0) & 8) { verify.server.dodges++; try {
             window.KVPV_MOVE_ATTACK?.recordDodge?.(); } catch (_) { } }
@@ -11906,11 +11943,11 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         return status4(); } __esmLocal817 = start3; function status4() { return {
           enabled: S.enabled, actor: actor2, observerOnly: true, castsByObserver: 0, pollMs,
           checks: S.checks, updatedAt: S.updatedAt, reason: S.reason, error: S.error,
-          castVerification: verifyStatus(), skills: S.skills.slice(),
-          nativeSkills: S.nativeSkills.slice(), rotation: { source: "native_actor_event_1039",
-            serverOutcomeProven: false, casts: rotation.total, lastAt: rotation.lastAt,
-            lastMap: rotation.lastMap, lastSkill: rotation.lastSkill,
-            consecutiveSameSkill: rotation.repeatStreak,
+          castVerification: verifyStatus(), companionLanes: companionLaneStatus(),
+          skills: S.skills.slice(), nativeSkills: S.nativeSkills.slice(), rotation: {
+            source: "native_actor_event_1039", serverOutcomeProven: false,
+            casts: rotation.total, lastAt: rotation.lastAt, lastMap: rotation.lastMap,
+            lastSkill: rotation.lastSkill, consecutiveSameSkill: rotation.repeatStreak,
             eventListenerAttached: !!rotation.role, error: rotation.error,
             maps: [...rotation.byMap.entries()].map(([key, row]) => ({ mapId: row.mapId, key,
               casts: row.casts, lastAt: row.lastAt, lastSkill: row.lastSkill,
@@ -36555,7 +36592,15 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         thanThuMinGapMs: 10,
         lanes: { pet: 0, fuwa: 0, ride: 0, than_thu: 0, mansion: 0, other: 0 },
         laneCounts: { pet: 0, fuwa: 0, ride: 0, than_thu: 0, mansion: 0, other: 0 } };
-      const HOLY_RELIC_SKILLS = Object.freeze({ passive: [3021, 3031, 3041, 3051, 3061],
+      const ADAPTIVE_GAP_KEYS = /* @__PURE__ */ new Set(["petMinGapMs", "fuwaMinGapMs", "rideMinGapMs", "thanThuMinGapMs"]);
+      const adaptiveLanes = { enabled: true, intervalMs: 2e3, lastAt: 0,
+        lastCounts: /* @__PURE__ */ Object.create(null),
+        score: /* @__PURE__ */ Object.create(null),
+        gaps: { pet: 200, fuwa: 10, ride: 200, than_thu: 10 },
+        bounds: { pet: [120, 320], fuwa: [20, 200], ride: [120, 320], than_thu: [20, 200] },
+        gapKey: { pet: "petMinGapMs", fuwa: "fuwaMinGapMs", ride: "rideMinGapMs", than_thu: "thanThuMinGapMs" },
+        ticks: 0, lastReason: "waiting_damage", history: []
+      }; const HOLY_RELIC_SKILLS = Object.freeze({ passive: [3021, 3031, 3041, 3051, 3061],
         proc: [3022, 3032]
       });
       const HOLY_RELIC_NON_CAST = /* @__PURE__ */ new Set([...HOLY_RELIC_SKILLS.passive, ...HOLY_RELIC_SKILLS.proc]);
@@ -36837,6 +36882,32 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
       function rateObserve(result) { if (!S.continuous) return;
         if (result === false) rate.backoffMs = Math.min(300, rate.backoffMs + 30);
         else if (rate.backoffMs > 0) rate.backoffMs = Math.max(0, rate.backoffMs - 5); }
+      function adaptiveRateTick() { if (!adaptiveLanes.enabled) return; const now = Date.now();
+        if (now - adaptiveLanes.lastAt < adaptiveLanes.intervalMs) return;
+        const elapsed = adaptiveLanes.lastAt ? now - adaptiveLanes.lastAt : adaptiveLanes.intervalMs;
+        adaptiveLanes.lastAt = now;
+        const obs = W3.KVPV_SKILL_ASYNC_OBSERVER?.status?.()?.companionLanes;
+        if (!obs || obs.enabled !== true) { adaptiveLanes.lastReason = "observer_unavailable";
+          return; }
+        const lanes = ["pet", "fuwa", "ride", "than_thu"], scores = /* @__PURE__ */ Object.create(null);
+        for (const lane of lanes) {
+          const casts = Math.max(0, (S.perCompanion[lane] || 0) - (Number(adaptiveLanes.lastCounts[lane]) || 0));
+          adaptiveLanes.lastCounts[lane] = S.perCompanion[lane] || 0;
+          const cps = casts * 1e3 / elapsed, dps = Number(obs.damagePerSec?.[lane]) || 0;
+          const perCast = cps > 0 ? dps / cps : 0, prev = Number(adaptiveLanes.score[lane]) || 0;
+          scores[lane] = perCast > 0 ? prev > 0 ? prev * 0.6 + perCast * 0.4 : perCast : prev;
+          adaptiveLanes.score[lane] = scores[lane]; }
+        const best = Math.max(...lanes.map((l) => scores[l] || 0)); if (best <= 0) {
+          adaptiveLanes.lastReason = "no_damage_sample"; return; } adaptiveLanes.ticks++;
+        for (const lane of lanes) {
+          const ratio = (scores[lane] || 0) / best, bounds = adaptiveLanes.bounds[lane], key = adaptiveLanes.gapKey[lane];
+          let target = Number(adaptiveLanes.gaps[lane]) || bounds[0];
+          if (ratio >= 0.75) target -= 20; else if (ratio <= 0.35) target += 20;
+          target = Math.max(bounds[0], Math.min(bounds[1], target));
+          if (target !== rate[key]) rate[key] = target; adaptiveLanes.gaps[lane] = target; }
+        adaptiveLanes.lastReason = "adjusted";
+        adaptiveLanes.history.push({ at: now, scores: { ...scores }, gaps: { ...adaptiveLanes.gaps } });
+        if (adaptiveLanes.history.length > 16) adaptiveLanes.history.shift(); }
       function clearStackRecoveryTimer() { if (stackRecovery.timer === null) return;
         (W3.clearTimeout ?? clearTimeout).call(W3, stackRecovery.timer);
         stackRecovery.timer = null; } function scheduleStackRecovery() {
@@ -37072,9 +37143,10 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         S.role?.off?.(1039, S, onPlayerCast); S.role = null; setRide(null); setMansion(null); }
       __esmLocal19109 = unbind; function sync2(withStatus = true) { try { sampleStackDepth();
           if (!S.enabled) return withStatus ? status4() : void 0; packageScopeCheck();
-          packageAutoCheck(); if (S.stackBlocked) { S.reason = "native_stack_guard";
-            return withStatus ? status4() : void 0; } if (!owned()) { unbind();
-            S.reason = "wrong_actor_or_halted"; return withStatus ? status4() : void 0; }
+          packageAutoCheck(); adaptiveRateTick(); if (S.stackBlocked) {
+            S.reason = "native_stack_guard"; return withStatus ? status4() : void 0; }
+          if (!owned()) { unbind(); S.reason = "wrong_actor_or_halted";
+            return withStatus ? status4() : void 0; }
           const role = W3._C?._Ba?.instance?.getRole?.(Number(actor2)); if (role !== S.role) {
             unbind(); S.role = role; role?.on?.(1039, S, onPlayerCast); }
           setRide(prop(role, "rideContext") ?? null);
@@ -37195,8 +37267,15 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           for (const key of ["petMaxPerSec", "fuwaMaxPerSec", "rideMaxPerSec", "thanThuMaxPerSec"]) if (r[key] !== void 0 && (!Number.isSafeInteger(r[key]) || r[key] < 0 || r[key] > 120)) throw Error("Combat companion rate." + key + " must be 0..120");
           for (const key of ["petMinGapMs", "fuwaMinGapMs", "rideMinGapMs", "thanThuMinGapMs"]) if (r[key] !== void 0 && (!Number.isSafeInteger(r[key]) || r[key] < 0 || r[key] > 2e3)) throw Error("Combat companion rate." + key + " must be 0..2000");
           Object.assign(rate, r); rate.windowStart = Date.now(); rate.windowCount = 0;
+          for (const [lane, key] of Object.entries(adaptiveLanes.gapKey)) if (r[key] !== void 0) adaptiveLanes.gaps[lane] = rate[key];
           for (const lane of ["pet", "fuwa", "ride", "than_thu", "mansion", "other"]) rate.laneCounts[lane] = 0;
-        } if (config.tempo !== void 0) { const t = config.tempo;
+        } if (config.adaptiveLanes !== void 0) {
+          if (typeof config.adaptiveLanes !== "boolean") throw Error("Combat companion adaptiveLanes must be boolean");
+          adaptiveLanes.enabled = config.adaptiveLanes;
+          if (!adaptiveLanes.enabled) for (const [lane, key] of Object.entries(adaptiveLanes.gapKey)) {
+            rate[key] = Number(SKILL_PACKAGE.rate[key]) || rate[key];
+            adaptiveLanes.gaps[lane] = rate[key]; } } if (config.tempo !== void 0) {
+          const t = config.tempo;
           if (!t || typeof t !== "object" || Array.isArray(t)) throw Error("Combat companion tempo must be an object");
           for (const key of ["scanMs", "readyWindowMs"]) if (t[key] !== void 0 && (!Number.isSafeInteger(t[key]) || t[key] < 1 || t[key] > 200)) throw Error("Combat companion tempo." + key + " must be 1..200");
           if (t.castsPerPoll !== void 0 && (!Number.isSafeInteger(t.castsPerPoll) || t.castsPerPoll < 1 || t.castsPerPoll > 16)) throw Error("Combat companion tempo.castsPerPoll must be 1..16");
@@ -37228,6 +37307,7 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           lastCompanion: S.lastCompanion, continuous: S.continuous,
           companionTurn: S.companionTurn, companionCursor: S.companionCursor,
           castRate: { ...rate, lanes: { ...rate.lanes }, laneCounts: { ...rate.laneCounts } },
+          adaptiveLanes: { enabled: adaptiveLanes.enabled, intervalMs: adaptiveLanes.intervalMs, lastAt: adaptiveLanes.lastAt, ticks: adaptiveLanes.ticks, lastReason: adaptiveLanes.lastReason, gaps: { ...adaptiveLanes.gaps }, bounds: { ...adaptiveLanes.bounds }, scores: { ...adaptiveLanes.score }, history: adaptiveLanes.history.map((h) => ({ ...h, scores: { ...h.scores }, gaps: { ...h.gaps } })) },
           parallelLanes: true, nativeCooldownGate: S.continuous !== true,
           phucOaCursor: S.phucOaCursor, phucOaForceCooldown: PHUCOA_FORCE_COOLDOWN,
           companionCooldown: { enabled: companionCooldown.enabled, scale: companionCooldown.scale, thanThuScale: companionCooldown.thanThuScale, lastAt: { ...companionCooldown.lastAt }, nativeDuration: { ...companionCooldown.nativeDuration } },
@@ -37297,10 +37377,11 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           return s ? s.enabled !== P.transform.enabled : false; };
         if (!cc) return { companion: true, tuyetHoc: true, maThan: maThanDrift(), transform: transformDrift() };
         const matches = (expected, live2) => Object.entries(expected).every(([key, value]) => live2?.[key] === value);
+        const matchesRate = (expected, live2) => Object.entries(expected).every(([key, value]) => ADAPTIVE_GAP_KEYS.has(key) ? true : live2?.[key] === value);
         const thFive = th?.tianQuanFiveBasics;
         const thFiveOk = !thFive || (isTruTien() ? thFive.tuyetHocEnabled !== true : thFive.tuyetHocEnabled === true && thFive.enabled !== false);
         return { companions: !matches(P.companions, cc.sources),
-          tempo: !matches(P.tempo, cc.tempo), rate: !matches(P.rate, cc.castRate),
+          tempo: !matches(P.tempo, cc.tempo), rate: !matchesRate(P.rate, cc.castRate),
           approach: !matches(P.approach, cc.approach),
           focus: cc.petBasicFocus?.skillId !== P.focus.petBasic || cc.petBasicFocus?.cooldownMs !== P.focus.petBasicCooldownMs || cc.phucOaBasicFocus?.cooldownMs !== P.focus.phucOaBasicCooldownMs || cc.phucOaFocus?.skillId !== (Number(P.focus.phucOaSkill5614) || 0),
           cooldown: cc.companionCooldown?.enabled !== P.cooldown.enabled || cc.companionCooldown?.scale !== P.cooldown.scale || cc.companionCooldown?.thanThuScale !== P.cooldown.thanThuScale,

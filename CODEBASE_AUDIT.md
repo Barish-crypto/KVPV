@@ -1328,3 +1328,15 @@ Tài liệu `COMBO_SKILL_PVE.md` được đổi từ "đã bỏ — chỉ còn 
 **Verify**: `node --check` OK; `npm run build` → V1 `99b457dcfeb1` (127 module), ESM `138c93fcd40b`; `npm run scenarios:check` `failures:[]`; bundle có `ucbBest` (12 lần) và `locked_ucb_best_confirmed_skill` (1 lần). Live: addon tự reload, field `ucbBest` đã hiện trong `tuyetHocCalibration`; wave hiện tại vẫn `complete:false` (`best`/`ucbBest` null) nên chưa có cặp giá trị để khẳng định `ucbBest !== best`. Không reset calibration giữa stage.
 
 **Giới hạn**: UCB lock vẫn chỉ chọn trong số row có bằng chứng; nếu mọi row đều chưa đủ hit thì `skillId=null` như cũ. Không đụng burst telemetry, packet path hay server damage. Cần quan sát wave kế tiếp để xác nhận trường hợp `ucbBest !== best` và so với `TUYET_HOC_LOCKED.previousBest`.
+
+## #80 — Adaptive companion lane budget (build `46530de6feb6`)
+
+**Mục tiêu**: "làm cho hệ thống thông minh hơn" — thay rate cap cố định bằng dữ liệu damage thật từ server.
+
+**Đo** (`00-skill-async-observer.mjs`): `recordCompanionDamage()` chạy trước filter `source !== actor` trong `onServerDamage()`. Lane được xác định bằng context id (`petContext`, `fuwaContext`, `rideContext`), sau đó cờ `4`=pet / `16`=ride, rồi skill id `7701..7708` để tách `than_thu` khỏi `ride`. Cửa sổ 5s, JS counters bounded. `verifyStatus().companionLanes` phơi `damagePerSec`, `eventsPerSec`, `damage`, `events`, `lastLane`, `recent`. Player-hit verification không đổi.
+
+**Tự chỉnh** (`50-companion-combat.mjs`): `adaptiveRateTick()` mỗi 2s, EWMA `damage/cast` = observer `damagePerSec` ÷ `S.perCompanion` delta. `ratio>=0.75` → gap −20ms; `ratio<=0.35` → gap +20ms; bound pet/ride `120..320`, fuwa/than_thú `20..200`. `ADAPTIVE_GAP_KEYS` được `matchesRate()` bỏ qua trong `packageDrift()`, nếu không `applySkillPackage()` reset gap mỗi 2s (đúng cảnh báo memory). `configure({adaptiveLanes:false})` trả preset. Status phơi `adaptiveLanes` với `ticks`, `lastReason`, `gaps`, `bounds`, `scores`, `history`.
+
+**Verify**: `node --check` 2 file OK; `npm run build` → V1 `46530de6feb6` (127 module), ESM `74445781658d`; `npm run scenarios:check` `failures:[]`; bundle có `companionLanes`, `adaptiveRateTick`, `ADAPTIVE_GAP_KEYS`, `matchesRate`. Live lần đầu `reason='observer_unavailable'`: `companionLanes` chỉ nằm trong `verifyStatus()` (nhúng dưới `castVerification`), trong khi `50` đọc top-level `KVPV_SKILL_ASYNC_OBSERVER.status()`. Đã phơi thêm top-level rồi build lại. Sau reload: damage/s pet `≈2.91e10`, events/s `≈12`, `ticks=10`, `reason='adjusted'`, gaps `pet=120, fuwa=200, ride=320, than_thu=200` — lane có damage thật được ưu tiên, lane không có sample bị đẩy biên trên.
+
+**Giới hạn**: tổng cast/s hiện ~12 so với trần 120/s, nên budget không phải nút thắt; thay đổi gap có thể chỉ tái phân bổ, chắc chắn tăng DPS thì cần A/B matched damage vài trận. Không đổi native readiness/cooldown/variety/target/RPC, không forge packet.
