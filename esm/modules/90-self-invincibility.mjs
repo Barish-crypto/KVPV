@@ -128,7 +128,9 @@ export function selfInvincibilityCandidate(W, id, scene) {
 export function initialize() {
   const W = window;
   const actorId = String(W.__KVPV_OWN_ACTOR_ID || W._Ba?._rJ?._O$?.ins?.actorId || '');
-  const previous = W.KVPV_SELF_INVINCIBILITY?._handoff?.();
+  const old = W.KVPV_SELF_INVINCIBILITY;
+  const previous = old?._handoff?.();
+  try { old?.stop?.('reload'); } catch (_) {}
   const carry = previous?.actor === actorId ? previous : null;
   const S = {
     enabled: carry?.enabled === true,
@@ -371,6 +373,7 @@ export function initialize() {
     request,
     sync: tick,
     status,
+    stop,
     _handoff: () => ({
       actor: actorId,
       enabled: S.enabled,
