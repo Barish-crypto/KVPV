@@ -195,6 +195,15 @@ export function call_KVPV_FREE_TQ_REWARDS_status(...args) {
 
 export function initialize() {
   const W = activeWindow();
+  // A rebuild re-runs this module while the previous instance's 1 s timer and
+  // its `_meh` patch are still live. Stop it first: `stop()` clears that timer
+  // and restores the native countdown. Without this the new instance reads the
+  // old hold function as `original`, so `release()` only ever restores the
+  // previous hold and the player's manual "Nhận" button stays broken until a
+  // page reload — the trap documented in the header above.
+  const previous = W?.[API_NAME] ?? globalThis[API_NAME];
+  try { previous?.stop?.('reload'); }
+  catch (error) { lastError = String(error?.message ?? error); }
   globalThis[API_NAME] = Object.freeze({ start, stop, sync, status });
   if (W !== globalThis) W[API_NAME] = globalThis[API_NAME];
   start();
