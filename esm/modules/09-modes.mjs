@@ -671,7 +671,13 @@ __esmLocal10=watchMap;
       // retry slot. Still in the instance here means the exit was swallowed;
       // drop its cooldown so the next genuine freeze can retry immediately.
       if(stageExitCheckAt>0){
-        if(stage?.isInMission===true)lastFarStageExitAt=-Infinity;
+        if(stage?.isInMission===true){
+          // Match the unverified path: the cooldown AND the key dedupe must
+          // both go, otherwise the next genuine freeze is still held back by
+          // farExitSentKey for farFrozenExitMs().
+          lastFarStageExitAt=-Infinity;
+          farExitSentKey='';farExitSentAt=-Infinity;
+        }
         stageExitCheckAt=0;
       }
       return false;
