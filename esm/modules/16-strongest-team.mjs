@@ -76,7 +76,9 @@ export function initialize(){
 
     lastEntry:-Infinity,lastRefresh:-Infinity,lastAction:-Infinity,closedAt:null,session:false,lease:false,stageAuto:null,
 
-    requested:new Set(),pending:new Set(),rewardConfirmed:0,lastError:'',history:[]};
+    requested:new Set(),pending:new Set(),rewardConfirmed:0,lastError:'',history:[],exitSentAt:0,exitTries:0,exitGaveUp:false};
+
+  const EXIT_RETRY_MS=15000,EXIT_MAX_TRIES=6;
 
   const model=__captureESMFunction((__esmLocal1=(()=>W._Ba?._T3?._G_t?.instance)),"model");
 
@@ -116,7 +118,7 @@ __esmLocal6=data;
 __esmLocal7=note;
 
 
-  function release(){if(S.lease)W.KVPV?.core?.scene?.release?.('combat');S.lease=false;S.session=false;S.closedAt=null;
+  function release(){if(S.lease)W.KVPV?.core?.scene?.release?.('combat');S.lease=false;S.session=false;S.closedAt=null;S.exitSentAt=0;S.exitTries=0;S.exitGaveUp=false;
 
     const stage=W._Ba?._Co?._Mo?.ins;if(owned()&&S.stageAuto===true&&stage?.auto===false&&!__getKVPV3()?.hold?.())stage.auto=true;S.stageAuto=null;}
 __esmLocal8=release;
@@ -222,9 +224,31 @@ __esmLocal15=refresh;
 
       if(!S.session){if(!reserve()){S.reason='scene_reserved';return;}S.session=true;S.entries++;S.lastAction=-Infinity;native()?.StrongestTeamScoreRank?.();note('ENTRY-CONFIRMED');}
 
-      W.KVPV?.core?.scene?.renew?.('combat');refresh();rewards();
+      if(!S.exitGaveUp)W.KVPV?.core?.scene?.renew?.('combat');refresh();rewards();
 
-      if(S.phase==='EXITING'){S.reason='waiting_exit_confirmation';return;}
+      if(S.phase==='EXITING'){
+
+        // Same dead-end as 14-eight-floor: the EXITING branch returned before
+        // anything re-sent the exit, while renew('combat') above kept the lease,
+        // so a refused rqEtScene(0) blocked every other module behind
+        // 'waiting_exit_confirmation'. Retry on a timer, then stop renewing.
+        if(!S.exitGaveUp){
+
+          if(!S.exitSentAt)S.exitSentAt=time;
+
+          else if(time-S.exitSentAt>=EXIT_RETRY_MS){
+
+            if((S.exitTries=(Number(S.exitTries)||0)+1)>EXIT_MAX_TRIES)S.exitGaveUp=true;
+
+            else{S.exitSentAt=time;if(typeof W._Ba?._sst?._Cht?.inst?.rqEtScene==='function')W._Ba._sst._Cht.inst.rqEtScene(0);note('EXIT-RETRY');}
+
+          }
+
+        }
+
+        S.reason=S.exitGaveUp?'exit_ack_timeout':'waiting_exit_confirmation';return;
+
+      }
 
       S.phase='ACTIVE';
 
@@ -236,7 +260,7 @@ __esmLocal15=refresh;
 
         if(time-S.closedAt>=grace&&typeof W._Ba?._sst?._Cht?.inst?.rqEtScene==='function'){
 
-          S.phase='EXITING';W._Ba._sst._Cht.inst.rqEtScene(0);note('EXIT-REQUEST');
+          S.phase='EXITING';S.exitSentAt=time;S.exitTries=1;W._Ba._sst._Cht.inst.rqEtScene(0);note('EXIT-REQUEST');
 
         }return;
 
@@ -286,7 +310,7 @@ __esmLocal16=tick;
 
   function status(){return {...data(),enabled:S.enabled,phase:S.phase,reason:S.reason,entryAttempts:S.attempts,
 
-    confirmedEntries:S.entries,rewardPending:S.pending.size,rewardConfirmed:S.rewardConfirmed,lastError:S.lastError,history:S.history.slice()};}
+    confirmedEntries:S.entries,rewardPending:S.pending.size,rewardConfirmed:S.rewardConfirmed,exitTries:S.exitTries,exitGaveUp:S.exitGaveUp,lastError:S.lastError,history:S.history.slice()};}
 __esmLocal17=status;
 
 
