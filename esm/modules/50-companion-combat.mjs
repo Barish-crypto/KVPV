@@ -295,8 +295,11 @@ export function initialize(){
     if(!a||!b){S.approachReason[key]='position_unavailable';return false;}
     const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);
     const castAt=Number(approach.castDistance)||Number(approach.stopDistance)||30;
-    // Far-ring maps keep casting while the companion walks toward the boss.
-    const blocked=()=>farRingScope()&&approach.nonBlockingFarRing===true?false:true;
+    // Far-ring maps keep casting while the companion walks toward the boss, and
+    // that case already returned above. Every path below is non-far-ring, so the
+    // old non-blocking branch could never apply: the answer is always "block".
+    // Dropping the closure also stops it from re-probing farRingScope() on every
+    // return (six status() probes per approach check before this).
     // Only hold the cast when we can see both positions and a native mover
     // exists. Without that information, keep the previous farSupport behavior.
     if(!Number.isFinite(d)||d<=castAt){S.approachReason[key]='cast_distance_reached';S.approachSince[key]=0;return false;}
@@ -313,17 +316,17 @@ export function initialize(){
     if(typeof mover?.moveTo!=='function'){S.approachReason[key]='companion_mover_unavailable';return false;}
     S.approachReason[key]='waiting_companion_approach';S.lastApproach=key;
     const trigger=Number(approach.distance)||240,stop=Number(approach.stopDistance)||30;
-    if(d<=trigger)return blocked();
+    if(d<=trigger)return true;
     const now=Date.now(),gapMs=Number(approach.minGapMs)||0;
-    if(now-(Number(S.approachAt[key])||-Infinity)<gapMs){S.approachReason[key]='approach_throttled';return blocked();}
-    if(mover.running?.()===true){S.approachReason[key]='companion_mover_running';return blocked();}
+    if(now-(Number(S.approachAt[key])||-Infinity)<gapMs){S.approachReason[key]='approach_throttled';return true;}
+    if(mover.running?.()===true){S.approachReason[key]='companion_mover_running';return true;}
     const travel=d-stop;
-    if(!Number.isFinite(travel)||travel<=5){S.approachReason[key]='approach_destination_too_close';return blocked();}
+    if(!Number.isFinite(travel)||travel<=5){S.approachReason[key]='approach_destination_too_close';return true;}
     S.approachAt[key]=now;
     try{mover.moveTo(Math.round(a.x+dx/d*travel),Math.round(a.y+dy/d*travel));}
-    catch(e){S.approachReason[key]='native_move_error';S.lastError=String(e?.message??e);return blocked();}
+    catch(e){S.approachReason[key]='native_move_error';S.lastError=String(e?.message??e);return true;}
     S.approachMoves[key]=(Number(S.approachMoves[key])||0)+1;S.approachReason[key]='moving_to_target';
-    return blocked();
+    return true;
   }
 
   function isStackError(e){return e instanceof RangeError||/Maximum call stack|stack size/i.test(String(e?.message??e));}
