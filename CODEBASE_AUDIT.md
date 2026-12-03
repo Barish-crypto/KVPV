@@ -961,3 +961,61 @@ if(sm?.auto===true&&salive===0&&Number.isFinite(sn)&&sn>0&&Number(sw)>=Number(sn
 **Ghi chú về một kết luận sai của tôi**: probe đầu tiên viết `W._ft._h$…` với `W=window._Ba` ⇒ thực chất đọc `window._Ba._ft` (không tồn tại) ⇒ tưởng `cfg` hỏng và `09` chết vì `needed=NaN`. Sai: `_ft` là global **anh em** của `_Ba`, tức `window._ft`. Đo lại `window._ft._h$.ins.getCfgByLv(5060)` = `[2011,…,3]` bình thường.
 
 **Verify**: `node --check esm/modules/11-auto-tianquan.mjs` OK; `npm run build` → V1 `a30d98846f99` (127 modules, ESM `a43563fd341d`); `npm run scenarios:check` `failures:[]`.
+
+### #67 — Đo lại: 36–40% sát thương của ta bị vứt khỏi mọi báo cáo (build `8c0456083807`)
+
+**Cách tìm**: không đoán. Đọc `hitDiagnostics` live (CDP, iframe `kvpv-tjqy-center`) trong một cửa sổ Thiên Quan:
+
+```
+{"received":249,"accepted":85,
+ "rejected":{"unsupported_skill":90,"auxiliary_flags":38,"nonpositive_damage":36}}
+```
+
+`unsupported_skill` là **36%** số event nhận được. Trước đây nhánh này chỉ `reject()` rồi bỏ, nên mọi con số sát thương trong `report()`/`dps` thấp hơn thực tế đúng bằng phần đó.
+
+**Vì sao bị loại** — `candidate(id)`:
+
+```js
+if(!Number.isSafeInteger(id)||id<=0||(id>=8001&&id<=8013))return false;
+return [r.s?._rtt,r.s?._wet].some(rows=>rows.some(row=>Number(row?.[0])===id));
+```
+
+Chỉ id **có trong hàng selector** mới được coi là kỹ năng của ta. Nhưng log cho thấy các id sau đều là sát thương **của chính actor** (`source===actorId`) và đều **đã học** (`_Ba._rJ._O$.ins.skills`):
+
+| id | tên (bảng `skill`) | cd | coef | đo được |
+|---|---|---|---|---|
+| `2016` | Tỏa Yêu Phù Chú | 8000 | 0 | 2 hit, **156,2e9** (78e9/hit) |
+| `9208` | — | — | — | 6 hit, 107,8e9 (18e9/hit) |
+| `3907` | — | — | — | 2 hit, 90,0e9 (45e9/hit) |
+| `7907` | — | — | — | 3 hit, 58,3e9 |
+| `0` | (proc, marker 0) | — | — | 16 hit, 56,5e9 (3,5e9/hit) |
+| `5611` | Long Chiến Tinh Dã | 4000 | 1.2 | 11 hit (clone) |
+
+Đối chiếu: một hit `8005` trung bình **35e9**. Tức `2016` mạnh **hơn gấp đôi** basic tốt nhất, và nó nằm ngoài mọi bảng xếp hạng của ta.
+
+**Sửa** (`08-range-evidence.mjs`, +~12): nhánh `unsupported_skill` giờ ghi vào bộ đếm riêng trước khi `reject()`.
+
+```js
+if(!candidate(id)&&!isBasic(id)){
+  const amount=Number(damage),row=ST.foreignById[id];
+  ST.foreignHits++;ST.foreignDamage+=amount;
+  if(row){row.hits++;row.damage+=amount;}else ST.foreignById[id]={hits:1,damage:amount};
+  reject('unsupported_skill');return;
+}
+```
+
+Ba ràng buộc **cố ý** giữ nguyên:
+- **không** vào `calibRow`/`thMeasured` — id không chọn được thì không được xếp hạng kỹ năng (đúng như comment ở nhánh `ambiguousTH`);
+- **không** vào `mixed` — bộ điều tiết basic/TH chỉ đếm hai làn của nó;
+- **không** vào `metrics` — `metrics.result()` khoá theo `serial` của cast, mà event ngoài bảng không có cast.
+
+`report().foreignDamage` phơi ra `{hits,damage,byId}` và reset cùng `hitDiagnostics` khi đổi target.
+
+**Verify live** (addon tự reload theo #65): `fh` == `rejected.unsupported_skill` trên cả 2 tab (67==67, 62==62). Tab chính: `foreignDamage.damage` = **535,6e9** trong khi `accepted` chỉ 41 event. `KVPV_INIT_ERRORS` = 0, `skillPackage.healthy` = true, `scenarios:check` `failures:[]`.
+
+**Đã loại trừ (đo, không phải suy đoán)**:
+- *Giả thuyết "TH toàn trượt vì cooldown"*: sai. `attempts` trong 60 s khớp đúng hạn mức cooldown từng skill (1001 8/8, 1002 5/6, 1003 5/4, 1007 2/2) ⇒ cổng `thCooldownLeft` chạy đúng. TH trượt thật (2 hit/34 lượt) nhưng mỗi lượt TH chỉ chiếm **một slot ask ~10 ms**, không đẩy basic ra khỏi làn ⇒ không phải đòn bẩy sát thương.
+- *Giả thuyết "`_rtt[1]` đứng yên"* (comment cũ ở `thCooldownLeft`): chỉ đúng một nửa. Đo live `_rtt` = `[[1008,1796321288904,20000],[1007,1796320826322,30000],[1006,…],[1005,…],[1004,0,15000],…]` ⇒ **có** tiến khi client tự cast, và **bằng 0** cho skill ta cast qua sweep. `thCooldownLeft` đã xử lý cả hai nhánh nên không phải lỗi.
+- *Giả thuyết "TH thiếu id"*: sai. `_Ba._rJ._O$.ins.skills` có đủ `1001..1008` trên cả 2 tab.
+
+**Còn lại**: `2016` chỉ nổ 2–3 lần trong cửa sổ dù cd 8 s ⇒ đang bị dùng thiếu. Nó **không** nằm trong `_rtt`/`_wet` nên không thể đưa vào vòng xoay bằng đường selector hiện có; muốn khai thác phải gọi thẳng `combat(2016)` — thay đổi hành vi, cần user đồng ý.

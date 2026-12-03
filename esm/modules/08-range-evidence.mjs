@@ -882,7 +882,7 @@ __esmLocal43=setScanInterval;
 
     moves:0,castAttempts:0,confirmedPairs:0,basicImpactSerial:null,basicTailReleases:0,lastDistance:null,lastHitDistance:null,
 
-    arrivalSample:null,arrivalSnap:false,positionSample:null,positionRetries:0,positionOffset:0,positionCommands:0,positionPause:null,positionRecovery:0,movement:[],positioning:true,ownMove:false,moveGoal:null,lastInvocation:-Infinity,lastTHAt:-Infinity,fastCasts:0,blockedSteering:0,tqWeaveTuyet:false,tqTuyetCursor:0,askTries:0,askFallbacks:0,askMisses:0,askFirstHit:0,thCooldownSkips:0,thCastAt:{},extraHits:0,jumpInBasicSkips:0,farRingJumpSkips:0,burstThSkips:0,
+    arrivalSample:null,arrivalSnap:false,positionSample:null,positionRetries:0,positionOffset:0,positionCommands:0,positionPause:null,positionRecovery:0,movement:[],positioning:true,ownMove:false,moveGoal:null,lastInvocation:-Infinity,lastTHAt:-Infinity,fastCasts:0,blockedSteering:0,tqWeaveTuyet:false,tqTuyetCursor:0,askTries:0,askFallbacks:0,askMisses:0,askFirstHit:0,thCooldownSkips:0,thCastAt:{},extraHits:0,jumpInBasicSkips:0,farRingJumpSkips:0,burstThSkips:0,foreignHits:0,foreignDamage:0,foreignById:{},
 
     finishTarget:null,finishCursor:0,finishLastMove:-Infinity,finishMoveAttempts:0,lastBackgroundTick:-Infinity,skillCursor:0,lastOwnerPhase:null,resumes:0,lastReason:'off',lastError:'',tqSelectedBasic:null,scaledTowerSkillAnimations:0,scaledTowerBasicAnimations:0,
     ringRecoveryAt:null,ringRecoveryDistance:null,ringRecoveryRetries:0,
@@ -2928,7 +2928,20 @@ __esmLocal238=dungeonFinishBasic;
 
     if(!Number.isSafeInteger(raw)||raw%10000){reject('unsupported_marker');return;}
 
-    if(!candidate(id)&&!isBasic(id)){reject('unsupported_skill');return;}
+    // Damage we dealt that the selector cannot offer: a learned skill outside
+    // _rtt/_wet (2016 Tỏa Yêu Phù Chú cd 8s, the 5611..5614 mount line, 4006), a
+    // marker-0 proc, or the pet's own skill. None of them can rank a castable
+    // skill, so they must never reach calibRow/thMeasured/mixed - but they are
+    // still our damage, and dropping them silently made every damage report
+    // understate the encounter. Measured on one Tian Quan session: 90 of the 249
+    // events we received (36%) died here, including a 113e9 hit from 2016 and a
+    // 38e9 crit-mount hit - more than the whole basic total of that window.
+    if(!candidate(id)&&!isBasic(id)){
+      const amount=Number(damage),row=ST.foreignById[id];
+      ST.foreignHits++;ST.foreignDamage+=amount;
+      if(row){row.hits++;row.damage+=amount;}else ST.foreignById[id]={hits:1,damage:amount};
+      reject('unsupported_skill');return;
+    }
 
     // 64 (`huixin`) and 256 (`shens`) are damage-TYPE components of a real hit,
     // not auxiliary sources. Measured on one 8005 hit, same millisecond: 46.31e9
@@ -3065,6 +3078,7 @@ __esmLocal246=unlisten;
       mixed.wantBasic=mixed.primary&&(mixed.hitQuota===null||mixed.confirmedSinceTH<mixed.hitQuota);
       mixed.suspended=false;mixed.unconfirmed=0;mixed.ready.clear();hitDiagnostics.received=0;
       hitDiagnostics.accepted=0;hitDiagnostics.rejected={};hitDiagnostics.recent=[];
+      ST.foreignHits=0;ST.foreignDamage=0;ST.foreignById={};
       mixed.attempts=0;mixed.hits=0;mixed.damage=0;mixed.examples=[];
     }
     ST.targetOcc=Number(prop(t,'occ'));
@@ -4309,6 +4323,8 @@ __esmLocal318=stop;
       .map(row=>({id:Number(row[0]),readyAt:Number(row[1]),ready:Number.isFinite(Number(row[1]))&&Number(row[1])<Date.now()}));
     return {
       hitDiagnostics:JSON.parse(JSON.stringify(hitDiagnostics)),
+      foreignDamage:{hits:ST.foreignHits,damage:ST.foreignDamage,byId:JSON.parse(JSON.stringify(ST.foreignById)),
+        note:'Our own damage from sources the selector cannot offer (learned off-row skills, marker-0 procs, mount line). Counted for reporting only: never calibRow, thMeasured or mixed.'},
       nativeCombat:{
         dispatch:{observed:!!dispatch.actor,calls:dispatch.calls,signals:dispatch.signals,silent:dispatch.silent,recent:dispatch.recent.slice()},
         targetId:identity(combat?.target),trackedTargetId:identity(ST.target),internalTargetId:identity(combat?._wft),
