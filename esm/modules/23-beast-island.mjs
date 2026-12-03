@@ -194,9 +194,11 @@ export function initialize(){
   const cloneId=()=>String(__getKVPV2()?.config?.tinhThanCloneId||'');
   const mainActor=actor===mainId(),cloneActor=actor===cloneId();
 
-  // The user wants all three floor-2 boss kills at level 900. Native quota is
-  // 3 kills; only one lv900 row exists, so each kill exits and waits 2h before
-  // the next entry. Never fall back to 700/750/800/850 here.
+  // Boss level is per account: the main actor kills the lv900 row, the clone
+  // only the lv800 row (persisted as KVPV_BEAST_BOSS_OVERRIDE_<actor> by
+  // setBossLevel, so it survives reloads). Native quota is 3 kills and only one
+  // row exists per level, so each kill exits the map and waits the 2h respawn
+  // before the next entry. The fallback order never mixes levels.
   const bossOrder=[900,900,900];
 
   const infiniteKey='KVPV_BEAST_INFINITE_AT_'+actor;
@@ -212,6 +214,10 @@ export function initialize(){
   try{const saved=Number(W.localStorage?.getItem('KVPV_BEAST_BOSS_OVERRIDE_'+actor));if([500,700,750,800,850,900].includes(saved))manualBossLevel=saved;}catch(_){}
 
   if(carry?.actor===actor&&Number.isFinite(carry.manualBossLevel))manualBossLevel=carry.manualBossLevel;
+
+  // Keep the reported order honest: an account pinned to lv800 must not claim
+  // bossOrder=[900,900,900] while bossLevel says 800.
+  if(manualBossLevel!==null)bossOrder.fill(manualBossLevel);
 
   const S={enabled:true,timer:null,lease:false,phase:'WAITING',reason:'starting',lastError:'',
 
@@ -663,7 +669,11 @@ __esmLocal47=exit;
       if(count>S.bossQuotaSeen){
         S.bossQuotaSeen=count;S.bossFailures=0;S.bossTrialAt=0;
         S.lastRefresh=-Infinity;refresh();
-        if(d.inside&&S.lastBossTargetLevel===900){
+        // Any layer-2 kill spends that level's only row, not just the lv900 one.
+        // The clone fights lv800, and this check used to recognise only a 900
+        // kill: no respawn window was armed, no exit was requested, and the
+        // actor stayed in scene 49 waiting for a boss that was already dead.
+        if(d.inside&&bossLayer()===2){
           markBossRespawnWait(now);S.bossRespawnPending=true;
         }
       }else if(count<S.bossQuotaSeen){
@@ -715,13 +725,14 @@ __esmLocal47=exit;
 
     const collections=[d.phoenix,d.dragon].filter(__captureESMFunction((__esmLocal50=(q=>q.remaining>0)),""));
     if(d.dragon.remaining===0)clearLongPhachWait();
-    // A level-900 kill spends the single available lv900 boss. Leave the map
-    // as soon as the other quotas in this entry are done, then wait for the
-    // 2-hour respawn instead of standing in scene 49 with nothing to hit.
-    if(S.bossRespawnPending&&d.inside&&collections.length===0){
+    // A layer-2 kill spends the only row of that level (900 on the main, 800 on
+    // the clone). Leave the map as soon as the other quotas in this entry are
+    // done, then wait for the 2-hour respawn instead of standing in scene 49
+    // with nothing to hit.
+    if(S.bossRespawnPending&&d.inside&&collections.length===0&&!bossRespawnWindow(now).ready){
       S.manualInside=false;
-      if(S.phase!=='EXITING')exit('boss_900_wait_respawn');
-      else S.reason='waiting_boss_900_respawn_exit';
+      if(S.phase!=='EXITING')exit('boss_wait_respawn_exit');
+      else S.reason='waiting_boss_respawn_exit';
       return;
     }
     // Main account: only a server-confirmed 3/3 boss quota completes this objective.
@@ -751,7 +762,7 @@ __esmLocal47=exit;
 
       const lp=longPhachWindow(now),br=bossRespawnWindow(now);
       if(!lp.ready){S.reason='long_phach_waiting_cooldown';return;}
-      if(!br.ready){S.reason='boss_900_waiting_respawn';return;}
+      if(!br.ready){S.reason='boss_waiting_respawn';return;}
 
       if(now-S.lastEntry<60000){S.reason='entry_backoff';return;}
 
@@ -871,7 +882,7 @@ __esmLocal48=tick;
 
     if(![500,700,750,800,850,900].includes(level))throw Error('Boss level: 500, 700, 750, 800, 850, or 900');
 
-    bossLevel=level;manualBossLevel=level;
+    bossLevel=level;manualBossLevel=level;bossOrder.fill(level);
 
     S.action='';
 
@@ -949,8 +960,8 @@ __esmLocal63=basicBossTick;
     const cycle=infiniteCycle(),lp=longPhachWindow();
     if(r==='infinite_cycle_cooldown')return 'đã vào map vô hạn trong chu kỳ 3 giờ, còn '+Math.ceil(cycle.remainingMs/60000)+' phút thì vào lại';
     if(r==='long_phach_waiting_cooldown')return 'Long Phách đang hồi 2 tiếng, còn '+Math.ceil(lp.remainingMs/60000)+' phút rồi vào lại tầng 2';
-    if(r==='boss_900_waiting_respawn')return 'boss 900 vừa hạ, đang chờ hồi 2 tiếng rồi vào lại tầng 2';
-    if(r==='boss_900_wait_respawn'||r==='waiting_boss_900_respawn_exit')return 'đã hạ boss 900, đang xin thoát map để chờ hồi 2 tiếng';
+    if(r==='boss_waiting_respawn')return 'boss '+bossLevel+' vừa hạ, đang chờ hồi 2 tiếng rồi vào lại tầng 2';
+    if(r==='boss_wait_respawn_exit'||r==='waiting_boss_respawn_exit')return 'đã hạ boss '+bossLevel+', đang xin thoát map để chờ hồi 2 tiếng';
     if(r.startsWith('infinite_exit_retry_'))return 'đã hạ đủ 3 boss, đang xin thoát map vô hạn (lần '+state.exitAttempts+'/'+INFINITE_EXIT_MAX_TRIES+')';
     if(r==='infinite_waiting_exit_retry')return 'đã hạ đủ 3 boss, chờ nhịp thử thoát tiếp theo (15 giây mỗi lần)';
     if(r==='three_infinite_bosses_dead_waiting_exit')return 'đã hạ đủ 3 boss, đang chờ server xác nhận thoát map';
