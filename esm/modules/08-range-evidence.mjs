@@ -2146,9 +2146,24 @@ __esmLocal175=tqActiveExtraIds;
     const tqThMode=tianQuanThMode();
     if(tqThMode){
       if(ST.mode==='STRICT'&&thCalibration.autoLocked&&Number(thCalibration.skillId)>0)preferredTh=Number(thCalibration.skillId);
-      else{const occ=Number(ST.targetOcc);if(occ>0){let bestScore=0;
-        for(const id of thIds){const m=calibRow(id),score=m&&m.hits>0?m.damage/m.hits:0;if(score>bestScore){bestScore=score;preferredTh=id;}}
-      }}
+      else{
+        // SCAN exists to measure the roster, and `complete` needs every row to
+        // reach minHits or maxUnconfirmed. Starting every slot at thIds[0] meant
+        // rows 2..8 never received a single attempt, so the scan could never
+        // finish and the bot kept re-casting the one skill that never confirmed
+        // (measured: 1008 attempts 195 / hits 0, 1007..1001 all 0/0). Lead with
+        // the first row that still lacks evidence; once the roster is done this
+        // falls through to the damage ranking below.
+        if(ST.mode==='SCAN'){
+          for(const id of thIds){
+            const m=calibRow(id);
+            if(!m||(m.hits<thCalibration.minHitsPerSkill&&m.unconfirmed<thCalibration.maxUnconfirmedPerSkill)){preferredTh=id;break;}
+          }
+        }
+        if(!preferredTh){const occ=Number(ST.targetOcc);if(occ>0){let bestScore=0;
+          for(const id of thIds){const m=calibRow(id),score=m&&m.hits>0?m.damage/m.hits:0;if(score>bestScore){bestScore=score;preferredTh=id;}}
+        }}
+      }
     }
     const sweepIds=preferredTh>0&&thIds.includes(preferredTh)?[preferredTh,...thIds.filter(id=>id!==preferredTh)]:thIds;
     pace.burstKey=null;
