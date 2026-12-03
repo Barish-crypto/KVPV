@@ -795,12 +795,12 @@ export function initialize(){
   function farRingMin(){return Number(W.KVPV_FAR_STANDOFF?.min??(farStandoffOff()?FAR_MELEE_MIN:FAR_RING_MIN));}
   function farRingMax(){return Number(W.KVPV_FAR_STANDOFF?.max??(farStandoffOff()?FAR_MELEE_MAX:FAR_RING_MAX));}
   const FAR_RING_SCOPES=Object.freeze(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
-  const askGap=()=>{const n=Number(W.KVPV_ASK_GAP_MS??50);
+  const askGap=(kind)=>{const n=Number(W.KVPV_ASK_GAP_MS??50);
     // Far-ring ask gap is authoritative so it can also be raised above the
     // shared value; the shared value still applies on every other map and in
     // KVPV_SKILL_PACING.status(), so existing profiles/dashboards keep meaning.
     const far=Number(W.KVPV_FAR_ASK_GAP_MS??30);
-    if(FAR_RING_SCOPES.includes(String(__getKVPV4()?.status?.()?.kind??''))&&
+    if(FAR_RING_SCOPES.includes(String(kind??__getKVPV4()?.status?.()?.kind??''))&&
        Number.isFinite(far)&&far>=1&&far<=5000)return far;
     return Number.isFinite(n)&&n>=1&&n<=5000?n:50;};
   // Scanning faster than the shared ask gate only burns wakeups: the sweep
@@ -808,8 +808,8 @@ export function initialize(){
   // floor for compatibility but never schedule below the current ask gap, so
   // the visual governor's throttling also reduces timer pressure.
   // tick() reschedules when this value changes on far-ring entry/exit.
-  const effectiveScanMs=()=>Math.max(Number(CFG.scanMs)||1,askGap());
-  function restartScanTimer(){const ms=effectiveScanMs();if(ST.timer!==null){(__getKVPV20()?.timers?.clearInterval??W.clearInterval)(ST.timer);}ST.scheduledScanMs=ms;const schedule=__getKVPV20()?.timers?.setInterval??W.setInterval;ST.timer=typeof schedule==='function'?schedule(tick,ms):null;return ms;}
+  const effectiveScanMs=(kind)=>Math.max(Number(CFG.scanMs)||1,askGap(kind));
+  function restartScanTimer(kind){const ms=effectiveScanMs(kind);if(ST.timer!==null){(__getKVPV20()?.timers?.clearInterval??W.clearInterval)(ST.timer);}ST.scheduledScanMs=ms;const schedule=__getKVPV20()?.timers?.setInterval??W.setInterval;ST.timer=typeof schedule==='function'?schedule(tick,ms):null;return ms;}
   const STAGE_KIND='THIEN'+'_QUAN',TOWER_KIND='LINH'+'_LUNG',RUNE_KIND='PHU'+'_VAN';
   // Measured matched damage on acc 946: 8005 = 34.5B/hit, then 8003 = 18.7B,
   // 8002 = 13.3B, 8001 = 8.8B, 8004 = 5.9B. The tower package casts only 8005
@@ -3283,12 +3283,14 @@ __esmLocal266=bind;
   }
   function tick(){if(!ST.running)return;ensureScanMates();localLogCleanupSync();
     ensureTianQuanRotation();
-    if(ST.timer!=null&&ST.scheduledScanMs!==effectiveScanMs())restartScanTimer();
 
     ST.lastTickAt=Date.now();
     // Scope probes every map source. Reuse one snapshot for this synchronous
     // tick instead of re-resolving the same physical map at every gate.
     const scope=__getKVPV4()?.status?.();
+    // Same snapshot drives the far-ring ask gap, so the timer check below no
+    // longer runs its own six-probe status() on every tick.
+    if(ST.timer!=null&&ST.scheduledScanMs!==effectiveScanMs(scope?.kind))restartScanTimer(scope?.kind);
 
     // User-requested: no extension-side polling gap. Native cooldown gates remain intact.
     ST.lastBackgroundTick=Date.now();
