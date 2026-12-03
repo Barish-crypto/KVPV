@@ -423,8 +423,15 @@ __esmLocal44=exact;
   // The native rpc instance gets replaced on reconnect/scene change. The old hook
   // then belongs to a dead object, and returning false here left
   // waiting_verified_start_handler forever — the EXP path stayed broken until F5.
-  // Drop the stale hook and attach to the current instance instead.
-  if(S.hook){if(!r||S.hook.r===r)return false;S.hook=null;}
+  // Restore the instance being left before forgetting it: without that it keeps
+  // our wrapper, and if rpc() ever hands it back (A -> B -> A) the check below
+  // sees startTeamBossCopy!==native and stalls with no descriptor left to undo.
+  if(S.hook){
+   if(!r||S.hook.r===r)return false;
+   const stale=S.hook;
+   if(stale.r.startTeamBossCopy===stale.fn){if(stale.descriptor)Object.defineProperty(stale.r,'startTeamBossCopy',stale.descriptor);else delete stale.r.startTeamBossCopy;}
+   S.hook=null;
+  }
 
   const proto=r&&Object.getPrototypeOf(r),native=proto?.startTeamBossCopy;
 

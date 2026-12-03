@@ -6937,7 +6937,9 @@ __esmLocal13=status;
 
       frontline: m >= 720 && m < 745 ? '12:00' : m >= 1290 && m < 1315 ? '21:30' : null,
 
-      territory: m >= 750 && m < 765
+      territory: m >= 750 && m < 765,
+
+      ldTeam: m >= 745 && m < 750
 
     };
 
