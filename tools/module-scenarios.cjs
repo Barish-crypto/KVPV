@@ -145,13 +145,20 @@ function run(options = {}) {
     for (const line of text.split('\n')) {
       if (!line.includes(marker)) continue;
       const found = [];
-      const re = /(?:m|minute) >= (\d+) && (?:m|minute) < (\d+)/g;
+      // Keep the slot literal next to its range. Comparing bare numbers lets a
+      // label swap through: `720-745` -> '2130' keeps every number identical
+      // while the handler would exit at the wrong hour.
+      const re = /(?:m|minute) >= (\d+) && (?:m|minute) < (\d+)(?:\s*\?\s*'([^']*)')?/g;
       let hit;
-      while ((hit = re.exec(line))) found.push(`${hit[1]}-${hit[2]}`);
+      while ((hit = re.exec(line))) found.push({ span: `${hit[1]}-${hit[2]}`, label: hit[3] || '' });
       if (found.length) return found;
     }
     return null;
   };
+  const spansOf = pairs => pairs.map(item => item.span).join(',');
+  // 03/04 spell the slot as a time ('12:00'), 01 as an id ('1200'). Normalise the
+  // colon so the label can be compared across all three instead of only by range.
+  const labelled = pairs => pairs.map(item => `${item.span}:${item.label.replace(/:/g, '')}`).join(',');
   const ownerText = readModule('03-daily-core.mjs');
   const ownerFrontline = windowPairs(ownerText, 'frontline:');
   const ownerTerritory = windowPairs(ownerText, 'territory:');
@@ -165,7 +172,7 @@ function run(options = {}) {
     failures.push('03-daily-core.mjs: territory window not recognised');
   if (!ownerLdTeam || ownerLdTeam.length !== 1)
     failures.push('03-daily-core.mjs: ldTeam window not recognised');
-  const sameWindow = (file, marker, expected, label) => {
+  const sameWindow = (file, marker, expected, label, strict) => {
     const found = windowPairs(readModule(file), marker);
     // An empty result is not "no difference": it means the marker moved and this
     // assertion no longer compares anything.
@@ -173,15 +180,18 @@ function run(options = {}) {
       failures.push(`${file}: ${label} marker not found, comparison would be vacuous`);
       return;
     }
-    if (expected && found.join(',') !== expected.join(','))
-      failures.push(`${file}: ${label} ${found.join(',')} differs from 03 (${expected.join(',')})`);
+    if (!expected || !expected.length) return;
+    const got = strict ? labelled(found) : spansOf(found);
+    const want = strict ? labelled(expected) : spansOf(expected);
+    if (got !== want) failures.push(`${file}: ${label} ${got} differs from 03 (${want})`);
   };
-  // 01 keeps its own handler clock and names the variable `minute`, so it is found
-  // by its slot literal rather than by a `frontline:` key it never has.
-  sameWindow('01-red-dot-module.mjs', "'1200'", ownerFrontline, 'front-line window');
-  sameWindow('04-engine.mjs', 'frontline:', ownerFrontline, 'front-line window');
-  sameWindow('04-engine.mjs', 'territory:', ownerTerritory, 'territory window');
-  sameWindow('04-engine.mjs', 'ldTeam:', ownerLdTeam, 'ldTeam window');
+  // 01 keeps its own handler clock and names the variable `minute`; its slot ids
+  // are normalised by labelled(), so the comparison is still label-aware.
+  sameWindow('01-red-dot-module.mjs', "'1200'", ownerFrontline, 'front-line window', true);
+  // 04 mirrors 03 field for field, so compare the labels too.
+  sameWindow('04-engine.mjs', 'frontline:', ownerFrontline, 'front-line window', true);
+  sameWindow('04-engine.mjs', 'territory:', ownerTerritory, 'territory window', true);
+  sameWindow('04-engine.mjs', 'ldTeam:', ownerLdTeam, 'ldTeam window', true);
   for (const [file, delegate] of [
     ['04-engine.mjs', /window\.KVPV_DAILY\?\.vnTime/],
     ['01-red-dot-module.mjs', /__getKVPV3\(\)\?\.vnTime/]
