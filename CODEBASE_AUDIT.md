@@ -814,3 +814,58 @@ Tức **31 và 28 bản** `KVPV_LIVE_FULL.js` trong cùng một tab, mỗi bản
 **Hệ quả cho bản cast**: tỉ lệ confirm thấp **không** phải do boss chặn hit. Hai nguyên nhân thật: (a) bắn vào hồi chiêu — đã sửa #60; (b) `unconfirmed` đếm cast **không** khớp damage event (lệch mục tiêu / bị hấp thụ), không phải "bị boss giới hạn". `1008` hệ số cao nhất (3,0) mà đo được 0 hit/19 lần ⇒ nghi vấn riêng, chưa kết luận.
 
 **Ghi chú**: `MEMORY.md` đã ở **9449/9450 ký tự** nên chỉ nhét được 1 dòng tóm tắt (#60/#63), chi tiết để ở đây.
+
+### #64 — "Skill thường 0ms hồi chiêu nhưng hit cũng có giới hạn": client nói gì (build `54c4a3d5c65c`)
+
+**Câu hỏi**: skill thường không tính vì hồi chiêu 0ms, nhưng kể cả skill thường thì số hit trúng cũng có giới hạn?
+
+**Trả lời ngắn**: **không có giới hạn số hit** ở client. Có **4 cơ chế** khác nhau dễ bị nhầm là "giới hạn", và một trong số đó là **lỗi của chúng ta**, không phải của game.
+
+**1. Hồi chiêu basic đúng là 0** — `skill[6] = 0` cho 8001..8005, 8007..8009 (chỉ 8006 = 10000, 8010 = 4000, 8011 = 1100). Hàng selector `_wet` = `[id, lastCastAt, 0]`, `row[2] = 0`. `canFire()` chỉ là `return !this._Tn0` (đang choáng) — **không** có van nhịp.
+
+**2. Thứ thật sự pace basic là độ dài hiệu ứng `skill_effect[13]`** — đây chính là "giới hạn" mà người chơi cảm nhận:
+
+| id | `skill_effect[13]` | `[14]` multi-hit |
+|----|--------------------|------------------|
+| 8001 | 280 ms | `[]` |
+| 8002..8004 | 300 ms | `[]` |
+| **8005** | **1100 ms** | `[]` |
+| 8006 | 300 ms | `[]` |
+| 8007..8009 | 0 | `[]` |
+| 1001 | 1000 ms | `[2,0,300,200,700]` |
+| 1004 | 1100 ms | `[2,0,200,200,600]` |
+| 1008 | 2000 ms | `[2,0,400,900,200]` |
+
+8005 (hệ số 1,7 — mạnh nhất) có hiệu ứng **1100 ms**, gấp ~4 lần 8001..8004. Đó là lý do "đánh thường cũng có nhịp". Đo thật: 8005 trên `...946` có gap **median 534 ms**, tức bot đang bắn **nhanh gấp đôi** độ dài hiệu ứng của chính nó; trên `...941` median 453 ms.
+
+**3. `hurtCount` / `count` chỉ là số MỤC TIÊU, không phải số hit** — `monster_strike_*` (`hurtCount = row[25]`, `count = row[10]`); `_Pi0` dùng `hurtCount` để `randomExclude` bớt target. Với boss đơn mục tiêu thì vô nghĩa.
+
+**4. Không có trần damage**: 8005 trên cùng một boss cho 6,1e9 … 77,8e9 (**4,14×**). Và các hit liên tiếp có gap **1 ms / 134 ms** vẫn damage > 0 ⇒ server nhận nhiều hit sát nhau, không có van thời gian.
+
+**Flag 1012 — giải mã từ `_Xyt` (hàm vẽ số damage)**:
+
+| flag | nghĩa | ghi chú |
+|------|-------|---------|
+| 1 | normal | |
+| 2 | crit | `player_hurt_crit_num` |
+| 4 | pet | `pet_hurt_num` |
+| 8 | **dodge** | client **tự gắn** khi `damage <= 0` (`_cpt(_t<=0 ? 8|_s : _s, …)`) ⇒ **0 damage ≠ trượt** |
+| 16 | mount | |
+| 32 | heal | `blood_add_num` |
+| 64 | **huixin** | `player_hurt_huixin` |
+| 128 | monster crit lên player | `ms_hurt_huixin` |
+| 256 | **shens** (chân thương) | `player_shens`, `_f &= 127` |
+| 512 | gedang (đỡ) | |
+
+**Lỗi thật**: mask cũ `fl&(4|16|32|64|128|256)` coi **64 (huixin)** và **256 (shens)** là nguồn phụ. Đo được **một hit 8005 cho 2 số cùng một mili-giây**: `46,31e9` flag **257** và `126,14e9` flag **65**. Đó là **hai thành phần damage của cùng một hit**, không phải hai nguồn. Vứt đi ⇒ `stats()`, `calibRow()`, `cosmic.thMeasured` đều hụt.
+
+**Sửa** (`08-range-evidence.mjs`, +33/−5):
+- mask còn `(4|16|32|128)` ⇒ nhận 64 + 256;
+- số damage thứ hai **không có cast riêng** (2-hit TH, hoặc thành phần thứ hai) được credit vào cast **vừa khớp** cùng `id`+`target`: cửa sổ **150 ms** cho basic, **600 ms** cho TH (`skill_effect[14]` = 200..400 ms). Cast đang pending luôn được match trước ⇒ không cướp hit của cast khác;
+- thêm `ST.extraHits`, expose ở `comboStatus().askChain.extraHits`.
+
+**Hiệu quả đo trên chính cửa sổ 20 s đã thu**: 8005 `328,4e9 → 419,9e9` (**+28%**), cả tab `622,4e9 → 713,8e9` (**+14,7%**). Tab clone không đổi (cửa sổ đó không có huixin/shens).
+
+**Vì sao 0-damage trông như "giới hạn"**: flag 8 bị client gắn cho **mọi** event `damage <= 0`, nên không phân biệt được trượt / ngoài tầm / bị hấp thụ. Đo: 8005 có **4/22** (946) và **4/23** (941) event 0 damage ≈ **18%**, rải rác chứ không tụm sau burst ⇒ là độ chính xác/tầm, không phải trần hit.
+
+**Chưa verify live**: cần F5 (bundle chồng, xem #61). Kiểm sau F5: `askChain.extraHits > 0`, và `hitDiagnostics.rejected.auxiliary_flags` giảm ~24% trên tab chính.
