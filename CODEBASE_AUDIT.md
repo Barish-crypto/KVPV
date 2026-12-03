@@ -869,3 +869,37 @@ Tức **31 và 28 bản** `KVPV_LIVE_FULL.js` trong cùng một tab, mỗi bản
 **Vì sao 0-damage trông như "giới hạn"**: flag 8 bị client gắn cho **mọi** event `damage <= 0`, nên không phân biệt được trượt / ngoài tầm / bị hấp thụ. Đo: 8005 có **4/22** (946) và **4/23** (941) event 0 damage ≈ **18%**, rải rác chứ không tụm sau burst ⇒ là độ chính xác/tầm, không phải trần hit.
 
 **Chưa verify live**: cần F5 (bundle chồng, xem #61). Kiểm sau F5: `askChain.extraHits > 0`, và `hitDiagnostics.rejected.auxiliary_flags` giảm ~24% trên tab chính.
+
+### #65 — Addon: build đổi thì `Page.reload`, không inject chồng (build `54c4a3d5c65c`, addon-only)
+
+**Triệu chứng** (#61): mỗi tab giữ **31** và **28** bản bundle, mỗi bản ~42k dòng; tab phải parse/giữ 42.156 → 42.181 dòng, và các bản cũ vẫn chạy timer (`tuLaStatus`, `eventOccurrences`, `bagFragment`) ⇒ RAM + GC + CPU trên map thường.
+
+**Nguyên nhân** — `live/core.cjs` `scanContext()`:
+
+```js
+if(state.loaded===runtime.build){...return;}
+this.attempts.set(attemptKey,runtime.build);
+const result=await this.evaluate(context,injection(runtime.full,runtime.build)); // ← thêm 1 bản
+```
+
+`injection()` chạy **toàn bộ bundle** trong context đang sống. Không có bước dọn: bản cũ vẫn còn `setInterval`, listener và object. Đây không phải hot-reload, đây là **append**.
+
+**Sửa** (`live/core.cjs`, +13): trước các guard module-set, nếu trang đã có build khác thì `reloadForActor()` (`Page.reload`) rồi `return`.
+
+```js
+if(runtime.build&&state.loaded&&String(state.loaded)!==String(runtime.build)){
+  this.attempts.delete(context.uniqueId||key);
+  await this.reloadForActor(context,key,{...state,reason:'build_changed'});return;
+}
+```
+
+Ba chi tiết bắt buộc:
+- đặt **trước** `if(state.hasRuntime&&!Array.isArray(state.runtimeModules))return;` — bản cũ không có `__KVPV_RUNTIME_MODULE_SET` sẽ bị chặn ở guard đó và **không bao giờ** tới được nhánh reload;
+- `reloadForActor` đã có cooldown **60 s** theo `sessionId|actor|reason` ⇒ trang báo mãi build cũ cũng không lặp reload;
+- guard `runtime.build` để payload thiếu build id không kích reload mỗi phút.
+
+**Giá phải trả**: mỗi lần build đổi, tab reload **một lần** (mất wave đang chạy) — đúng bằng một lần F5 tay, nhưng đổi lại còn **đúng một** runtime thay vì N.
+
+**Hệ quả vận hành**: từ giờ `npm run build` là đủ; không cần F5 tay để bundle mới lên. Đây cũng là cách verify #62/#64: build kế tiếp sẽ tự reload tab.
+
+**Verify**: `node --check edge-addon/core.js` OK; `grep -c build_changed edge-addon/core.js` = 1; `npm run scenarios:check` `failures:[]`. Bundle ESM không đổi (`54c4a3d5c65c` / `de4a355cd1eb`) vì chỉ sửa addon. **Cần reload extension một lần** để `edge-addon/core.js` mới được nạp.
