@@ -2890,10 +2890,14 @@ __esmLocal238=dungeonFinishBasic;
     cast.used=true;
     if(cast.ambiguousTH){
       // Correlate damage for DPS only, not to any single unique TH cast.
+      // It used to add the same damage to the calibration row, so a skill whose
+      // hits were never uniquely attributable still climbed the damage average
+      // that picks preferredTh — the bot could then prefer a skill on numbers
+      // it could not prove. Keep stats()/metrics (DPS) and leave calibRow to
+      // uniquely attributed pairs.
       tqIdleFill.ambiguousHits++;
       metrics?.result(cast.serial,true,damage);
       const metric=stats(cast.occ,id);metric.hits++;metric.damage+=Number(damage);
-      const cr=calibRow(id,true);if(cr){cr.hits++;cr.damage+=Number(damage);}
       note('TH-OVERLAP-HIT-AMBIGUOUS',{id,damage:Number(damage)});
       return;
     }

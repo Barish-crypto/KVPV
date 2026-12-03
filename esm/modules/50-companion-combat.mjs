@@ -224,7 +224,7 @@ export function initialize(){
   const S={enabled:true,timer:null,timerMs:tempo.scanMs,role:null,ride:null,mansion:null,mansionAttempts:0,dispatching:false,reason:'starting',lastError:'',
     farSupport:true,farSupportSkips:0,lastFarSupport:false,continuous:true,companionCursor:0,approachAt:{pet:-Infinity,fuwa:-Infinity},approachSince:{pet:0,fuwa:0},approachMoves:{pet:0,fuwa:0},approachReason:{pet:'not_checked',fuwa:'not_checked'},lastApproach:null,
 
-    attempts:carry?.actor===actor?Number(carry.attempts)||0:0,nativeCastSignals:carry?.actor===actor?Number(carry.nativeCastSignals)||0:0,lastSkill:null,lastSkillByCompanion:{pet:null,fuwa:null,ride:null,than_thu:null,mansion:null},lastTarget:null,nativeAutoAttempts:0,perCompanion:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0},lastCompanion:null,companionTurn:0,phucOaCursor:0,thanThuCursor:0,rideCursor:0,
+    attempts:carry?.actor===actor?Number(carry.attempts)||0:0,nativeCastSignals:carry?.actor===actor?Number(carry.nativeCastSignals)||0:0,castRejected:carry?.actor===actor?Number(carry.castRejected)||0:0,selectionRetargets:carry?.actor===actor?Number(carry.selectionRetargets)||0:0,lastSkill:null,lastSkillByCompanion:{pet:null,fuwa:null,ride:null,than_thu:null,mansion:null},lastTarget:null,nativeAutoAttempts:0,perCompanion:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0},lastCompanion:null,companionTurn:0,phucOaCursor:0,thanThuCursor:0,rideCursor:0,
     sources:{pet:true,fuwa:true,ride:true,than_thu:true,cloak:true,mansion:true},stackBlocked:W.__KVPV_COMPANION_STACK_BLOCKED===true,stackRecoveries:0,stackRecoveredAt:0};
 
   const prop=__captureESMFunction((__esmLocal1=((r,k)=>r?.property?.get?.(k))),"prop"),types=__captureESMFunction((__esmLocal2=(()=>W._d?._Yct)),"types");
@@ -476,10 +476,11 @@ export function initialize(){
     if(laneCap>0&&(Number(rate.laneCounts[lane])||0)>=laneCap)return false;
     const configuredGap=laneGaps[lane];
     const baseGap=configuredGap===undefined?rate.minGapMs:Number(configuredGap)||0;
-    const jitter=!burst&&baseGap>0?(S.attempts*7)%9:0;
-    // Ngự thú keeps its configured 200ms lane gap even inside a burst; other
-    // lanes may still use the short burst path.
-    const gap=(burst&&key!=='ride'?0:baseGap)+rate.backoffMs+jitter;
+    // Lanes are already independent (rate.lanes[lane] holds its own stamp), so
+    // there is no lockstep to break. The old (S.attempts*7)%9 term was derived
+    // from a global counter, i.e. not jitter but a 0..8ms tax on every gated
+    // cast. backoffMs is the real, rejection-driven throttle.
+    const gap=(burst&&key!=='ride'?0:baseGap)+rate.backoffMs;
     if(now-(Number(rate.lanes[lane])||0)<gap)return false;
     rate.lanes[lane]=now;rate.lastAt=now;rate.windowCount++;rate.laneCounts[lane]=(Number(rate.laneCounts[lane])||0)+1;
     return true;
@@ -797,19 +798,37 @@ __esmLocal17=dispatchRoad;
       S.reason='combat_context_changed';return;
     }
     const selected=Number(selector.selectSkill());
-    if(preview?.forced===true){
-      if(selected!==preview.id){S.reason='native_selection_changed';return;}
-    }else if(onlyCommonRestore===true){
-      if(!PHUCOA_SKILL_IDS.has(selected)&&!RIDE_SKILL_IDS.has(selected)){S.reason='native_selection_changed';return;}
-    }else if(selected!==preview.id){S.reason='native_selection_changed';return;}
+    // The native selector is the authority on what this context may cast. A
+    // mismatch only means the preview went stale between previewNativeSkill()
+    // and selectSkill() — the ready list is live. Dropping the ask there threw
+    // away a cast whose target had already been validated, so instead re-resolve
+    // the config for the skill the selector actually returned and keep going.
+    // targetKind is per-skill (cfg[15]), which is the only reason the retarget
+    // has to redo setTarget.
+    let castKind=targetKind;
+    if(selected!==preview?.id){
+      if(onlyCommonRestore===true&&!PHUCOA_SKILL_IDS.has(selected)&&!RIDE_SKILL_IDS.has(selected)){S.reason='native_selection_changed';return;}
+      const retryCfg=Number.isSafeInteger(selected)&&selected>0?W._Ba?._Jtt?._ant?.ins?.getCfgById?.(10000*selected+1):null;
+      const retryKind=Number(retryCfg?.[15]);
+      if(!retryCfg||!Number.isFinite(retryKind)){S.reason='native_selection_changed';return;}
+      castKind=retryKind;
+      combat.setTarget(retryKind===1?role:target,retryKind);
+      if(combat.target!==(retryKind===1?role:target)||combat.isValidTarget?.(retryKind)!==true){S.reason='native_target_rejected';return;}
+      if(typeof combat.isValidRange==='function'&&combat.isValidRange()!==true&&!farSupport){S.reason='native_companion_range';return;}
+      S.selectionRetargets++;
+    }
     const cooldownWait=cooldownWaitMs(selected);
     if(cooldownWait>0){S.reason='companion_cooldown_half';S.lastError='wait '+cooldownWait+'ms';return;}
     if(S.continuous&&!rateAllow(key,burst)){S.reason='safe_rate_wait';return;}
     let castResult;
-    try{if(typeof combat?.combat==='function')castResult=combat.combat(selected,0,targetKind);}
+    try{if(typeof combat?.combat==='function')castResult=combat.combat(selected,0,castKind);}
     catch(e){if(blockOnStackError(e,'native_combat_'+key+'_'+selected))return;throw e;}
     rateObserve(castResult);
-    cooldownObserve(selected);
+    // A rejected cast never started a server cooldown, so recording it here
+    // made the 5% gate block the same skill for cd*0.05 ms — up to 1.5 s on a
+    // 30 s skill — for a cast that never happened. rateObserve already backs
+    // off +30 ms per rejection (cap 300 ms), which is the correct throttle.
+    if(castResult!==false)cooldownObserve(selected);
     if(key==='fuwa'&&phucOaFocus.skillId>0&&selected===phucOaFocus.skillId&&castResult!==false){
       phucOaFocus.readyAt=Date.now()+(Number.isFinite(Number(phucOaFocus.cooldownMs))?Number(phucOaFocus.cooldownMs):14000);
       phucOaFocus.casts++;
@@ -823,7 +842,7 @@ __esmLocal17=dispatchRoad;
       petBasicFocus.casts++;
     }
 
-      if(key==='mansion')S.mansionAttempts++;S.attempts++;S.lastSkill=selected;S.lastSkillByCompanion[key]=selected;S.lastTarget=identity(destination);
+      if(key==='mansion')S.mansionAttempts++;if(castResult===false)S.castRejected++;S.attempts++;S.lastSkill=selected;S.lastSkillByCompanion[key]=selected;S.lastTarget=identity(destination);
 
       if(key in S.perCompanion){S.perCompanion[key]++;S.lastCompanion=key;}
       S.reason=key+'_native_cast';
@@ -995,7 +1014,7 @@ __esmLocal20=sync;
     appliedScopeKey,
     sources:{...S.sources},coverage:'global_verified_monster_target',farSupport:S.farSupport!==false,farSupportAllMaps:S.farSupport!==false,farSupportScopes:[...FAR_SUPPORT_SCOPES],farRingMapsMandatory:true,currentFarRing:farRingScope(),farSupportSkips:S.farSupportSkips,lastFarSupport:S.lastFarSupport,approach:{...approach,farRingHold:false},farRingHoldTargets:['player','ride'],approachMoves:{...S.approachMoves},approachReason:{...S.approachReason},lastApproach:S.lastApproach,nativeStackGuard:S.stackBlocked,stackRecoveries:S.stackRecoveries,stackRecoveredAt:S.stackRecoveredAt,stackRecovery:{enabled:stackRecovery.enabled,delayMs:stackRecovery.delayMs,reducedMs:stackRecovery.reducedMs,recoveries:stackRecovery.recoveries,reduced:Date.now()<Number(stackRecovery.reducedUntil||0)},stackDiag:{enabled:stackDiag.enabled,frames:stackDiag.frames,lastDepth:stackDiag.lastDepth,maxDepth:stackDiag.maxDepth,samples:stackDiag.samples,reentries:stackDiag.reentries,last:stackDiag.last?{...stackDiag.last,frames:stackDiag.last.frames.slice()}:null,events:stackDiag.events.map(e=>({...e,frames:e.frames.slice()}))},mansionAttempts:S.mansionAttempts,rideFollow:settings().rideFollow!==false,rideForced:S.sources.ride!==false,thanThuForced:S.sources.than_thu!==false,thanThuPresent:!!S.ride,mansionFollow:settings().mansionFollow===true,mansionForced:S.sources.mansion!==false,mansionPresent:!!S.mansion,mansionVisual:{...mansionVisual},mansionNativeRangeGate:S.farSupport!==true,enabled:S.enabled,mode:'pet_fuwa_ride_than_thu_mansion_native_basic_and_skills',reason:S.reason,lastError:S.lastError,tempo:{...tempo},scanMs:tempo.scanMs,pollIntervalMs:S.timerMs,clientSkillCooldownMs:null,nativeAutoAttempts:S.nativeAutoAttempts,perCompanion:{...S.perCompanion},lastCompanion:S.lastCompanion,continuous:S.continuous,companionTurn:S.companionTurn,companionCursor:S.companionCursor,castRate:{...rate,lanes:{...rate.lanes},laneCounts:{...rate.laneCounts}},parallelLanes:true,nativeCooldownGate:S.continuous!==true,phucOaCursor:S.phucOaCursor,phucOaForceCooldown:PHUCOA_FORCE_COOLDOWN,companionCooldown:{enabled:companionCooldown.enabled,scale:companionCooldown.scale,thanThuScale:companionCooldown.thanThuScale,lastAt:{...companionCooldown.lastAt}},thanThuNoCooldown:thanThuNoCooldown.enabled,holyRelicSkills:{passive:[...HOLY_RELIC_SKILLS.passive],proc:[...HOLY_RELIC_SKILLS.proc]},phucOaFocus:{skillId:phucOaFocus.skillId,cooldownMs:phucOaFocus.cooldownMs,readyAt:phucOaFocus.readyAt,casts:phucOaFocus.casts},phucOaBasicFocus:{...phucOaBasicFocus,farRingUsesTienKy:true},petBasicFocus:{skillId:petBasicFocus.skillId,cooldownMs:petBasicFocus.cooldownMs,readyAt:petBasicFocus.readyAt,casts:petBasicFocus.casts},thanThuCursor:S.thanThuCursor,rideCursor:S.rideCursor,rideSkillCursor:S.rideCursor,thanThuSkillOrder:[...THAN_THU_SKILL_ORDER],rideSkillOrder:[...MOUNT_SKILL_ORDER],mountBasicSkillIds:[...MOUNT_BASIC_SKILL_ORDER],mountIllusionSkillIds:[...MOUNT_ILLUSION_SKILL_ORDER],rideForceCooldown:RIDE_FORCE_COOLDOWN,
 
-    attempts:S.attempts,nativeCastSignals:S.nativeCastSignals,lastSkill:S.lastSkill,lastSkillByCompanion:{...S.lastSkillByCompanion},lastTarget:S.lastTarget,
+    attempts:S.attempts,nativeCastSignals:S.nativeCastSignals,castRejected:S.castRejected,castAccepted:S.attempts-S.castRejected,selectionRetargets:S.selectionRetargets,lastSkill:S.lastSkill,lastSkillByCompanion:{...S.lastSkillByCompanion},lastTarget:S.lastTarget,
 
     nativeRangeGate:true,rangePolicy:'same_verified_master_target',nativeAnimationGate:true,thanThuAnimationBypass:true,rideAnimationBypass:true,rideNoCooldown:rideNoCooldown.enabled,clientSkillWaitMs:null,
 
