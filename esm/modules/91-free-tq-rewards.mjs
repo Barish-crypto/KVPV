@@ -20,6 +20,10 @@
 const API_NAME = 'KVPV_FREE_TQ_REWARDS';
 const HOLD_LABEL = 'Nhận(10)';
 const POLL_MS = 1000;
+// Marker sống trên prototype vì API global có thể bị thay bởi một instance
+// module khác cùng chạy. initialize() phải tìm thấy bản hold cũ qua marker
+// này, nếu không `proto._meh` bị đọc nhầm thành original của bản mới.
+const HANDOFF_KEY = '__kvpvFreeTqRewardHold';
 
 let running = false;
 let timer = null;
@@ -56,18 +60,64 @@ function popupPrototype(W) {
   return proto && typeof proto === 'object' ? proto : null;
 }
 
+function clearHandoff(proto, held) {
+  if (!proto || typeof proto !== 'object') return;
+  try {
+    const marker = proto[HANDOFF_KEY];
+    if (marker && (!held || marker.held === held)) {
+      Object.defineProperty(proto, HANDOFF_KEY, {
+        value: null, writable: true, enumerable: false, configurable: true
+      });
+    }
+  } catch (error) {
+    lastError = String(error?.message ?? error);
+  }
+}
+
+function releaseStrayHold(proto) {
+  if (!proto || typeof proto !== 'object') return false;
+  try {
+    const stray = proto[HANDOFF_KEY];
+    const key = stray?.key === '_meh' ? '_meh' : null;
+    const current = key ? proto[key] : null;
+    // Nhiều rebuild có thể để lại các hàm hold khác nhau nhưng cùng chung
+    // marker. Chỉ cần marker còn trỏ descriptor native là trả lại descriptor
+    // đó, kể cả hàm hold hiện tại không còn đúng `stray.held` nữa.
+    if (stray && typeof stray === 'object' && key && stray.descriptor &&
+        (current === stray.held ||
+         (typeof current === 'function' && current.name === 'holdTQRewardCountdown'))) {
+      Object.defineProperty(proto, key, stray.descriptor);
+      clearHandoff(proto, stray.held);
+      return true;
+    }
+    // `_meh` đã về native nhưng marker còn sót là rác của rebuild trước.
+    if (stray && key && !(typeof current === 'function' &&
+        current.name === 'holdTQRewardCountdown')) {
+      clearHandoff(proto, stray.held);
+    }
+  } catch (error) {
+    lastError = String(error?.message ?? error);
+  }
+  return false;
+}
+
 function release(nextReason = 'released') {
   if (!patch) {
+    // Instance mới chưa từng install vẫn phải dọn bản hold mà rebuild trước
+    // để lại trên prototype; nếu không `_meh` không bao giờ về native.
+    releaseStrayHold(popupPrototype(activeWindow()));
     reasonCode = nextReason;
     return false;
   }
   try {
     if (patch.proto[patch.key] === patch.held) {
       Object.defineProperty(patch.proto, patch.key, patch.descriptor);
+      clearHandoff(patch.proto, patch.held);
     }
   } catch (error) {
     lastError = String(error?.message ?? error);
   }
+  releaseStrayHold(patch?.proto);
   patch = null;
   reasonCode = nextReason;
   return true;
@@ -80,14 +130,19 @@ function install(W) {
     return false;
   }
   const key = '_meh';
+  // Bản hold của chính instance này phải được giữ nguyên; chỉ dọn bản hold
+  // mà một rebuild trước đó để lại khi không còn patch đang active.
+  const active = patch && patch.proto === proto && patch.key === key &&
+    proto[key] === patch.held;
+  if (active) {
+    reasonCode = 'holding_tq_reward_popup';
+    return true;
+  }
+  releaseStrayHold(proto);
   const original = proto[key];
   if (typeof original !== 'function') {
     release('waiting_tq_reward_countdown');
     return false;
-  }
-  if (patch && patch.proto === proto && patch.original === original) {
-    reasonCode = 'holding_tq_reward_popup';
-    return true;
   }
   release('popup_model_changed');
 
@@ -107,6 +162,9 @@ function install(W) {
   };
   try {
     Object.defineProperty(proto, key, { ...descriptor, value: held });
+    Object.defineProperty(proto, HANDOFF_KEY, {
+      value: { key, descriptor, held }, writable: true, enumerable: false, configurable: true
+    });
   } catch (error) {
     lastError = String(error?.message ?? error);
     reasonCode = 'popup_patch_failed';
@@ -195,6 +253,7 @@ export function call_KVPV_FREE_TQ_REWARDS_status(...args) {
 
 export function initialize() {
   const W = activeWindow();
+  releaseStrayHold(popupPrototype(W));
   // A rebuild re-runs this module while the previous instance's 1 s timer and
   // its `_meh` patch are still live. Stop it first: `stop()` clears that timer
   // and restores the native countdown. Without this the new instance reads the
