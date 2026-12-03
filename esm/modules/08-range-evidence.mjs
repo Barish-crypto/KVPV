@@ -1461,9 +1461,17 @@ __esmLocal157=candidate;
     // the second-best skill. Per-attempt is what the slot actually buys.
     const eligible=rows.filter(__captureESMFunction((__esmLocal166=(x=>x.hits>=thCalibration.minHitsPerSkill&&x.verified&&x.verifiedDistance>=300)),""))
       .sort(__captureESMFunction((__esmLocal167=((a,b)=>b.damagePerAttempt-a.damagePerAttempt||b.averageDamage-a.averageDamage||a.id-b.id)),""));
+    // Keep the old per-attempt winner for A/B, but lock on the UCB winner
+    // among the SAME verified rows. Two lucky hits used to beat a better-sampled
+    // skill; the UCB prior/bonus prevents that without relaxing the evidence gate.
+    const ucbRows=thUcbRank(roster),ucbById=new Map(ucbRows.map(r=>[r.id,r]));
+    const ucbBest=eligible.map(x=>({...x,ucb:ucbById.get(x.id)}))
+      .filter(x=>x.ucb&&x.ucb.score>0)
+      .sort((a,b)=>b.ucb.score-a.ucb.score||b.damagePerAttempt-a.damagePerAttempt||a.id-b.id)[0]??null;
     return {complete,locked:thCalibration.autoLocked,selectedSkillId:thCalibration.skillId,
       minHitsPerSkill:thCalibration.minHitsPerSkill,rows,best:eligible[0]??null,
-      ucb:thUcbRank(roster).map(r=>({id:r.id,score:r.score,mean:r.mean,prior:r.prior,attempts:r.attempts,exhausted:r.exhausted})),
+      ucbBest:ucbBest?{id:ucbBest.id,score:ucbBest.ucb.score,mean:ucbBest.ucb.mean,attempts:ucbBest.attempts}:null,
+      ucb:ucbRows.map(r=>({id:r.id,score:r.score,mean:r.mean,prior:r.prior,attempts:r.attempts,exhausted:r.exhausted})),
       reason:thCalibration.reason};
   }
 __esmLocal162=tuyetHocCalibration;
@@ -1471,12 +1479,14 @@ __esmLocal162=tuyetHocCalibration;
   function updateTuyetHocCalibration(){
     if(!tianQuanThMode()||ST.mode!=='SCAN'||thCalibration.autoLocked)return;
     const result=tuyetHocCalibration();if(!result.complete)return;
-    thCalibration.autoLocked=true;thCalibration.skillId=result.best?.id??null;
-    thCalibration.completedAt=Date.now();thCalibration.reason=result.best?
-      'locked_highest_confirmed_damage_per_attempt':'no_skill_confirmed_at_scan_range';
+    const winner=result.ucbBest??result.best;
+    thCalibration.autoLocked=true;thCalibration.skillId=winner?.id??null;
+    thCalibration.completedAt=Date.now();thCalibration.reason=result.ucbBest?
+      'locked_ucb_best_confirmed_skill':(result.best?'locked_highest_confirmed_damage_per_attempt':'no_skill_confirmed_at_scan_range');
     ST.mode='STRICT';ST.skillCursor=0;
-    note('TUYET_HOC_LOCKED',{skillId:thCalibration.skillId,averageDamage:result.best?.averageDamage??null,
-      damagePerAttempt:result.best?.damagePerAttempt??null,
+    note('TUYET_HOC_LOCKED',{skillId:thCalibration.skillId,ucbBest:result.ucbBest?.id??null,
+      ucbScore:result.ucbBest?.score??null,previousBest:result.best?.id??null,
+      averageDamage:winner?.averageDamage??null,damagePerAttempt:winner?.damagePerAttempt??null,
       measured:result.rows.map(__captureESMFunction((__esmLocal169=(x=>({id:x.id,hits:x.hits,unconfirmed:x.unconfirmed,averageDamage:x.averageDamage,verifiedDistance:x.verifiedDistance}))),""))});
   }
 __esmLocal168=updateTuyetHocCalibration;

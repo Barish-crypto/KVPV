@@ -1318,3 +1318,13 @@ Tài liệu `COMBO_SKILL_PVE.md` được đổi từ "đã bỏ — chỉ còn 
 **Verify**: `node --check` OK; `npm run build` → V1 `144ff718c532` (127 module), ESM `7af9a5685fc3`; `npm run scenarios:check` `failures:[]`; 4 lần xuất hiện `thUcbRank` trong bundle (helper, telemetry, preferredTh, thRanked). Live: addon tự reload, `ucb` xuất hiện. Snapshot đầu cho thấy bug `exhausted=!m||...`: mọi row chưa có calibration row bị gán `score=-1`, UCB mất khả năng khám phá. Đã sửa thành `exhausted=!!m&&(hits===0&&unconfirmed>=budget)` rồi build lại; row chưa đo giờ nhận prior > 0 và chỉ row **đã tiêu budget mà vẫn 0 hit** mới bị đẩy cuối. Không ép reload giữa stage đang chạy.
 
 **Giới hạn**: UCB chỉ xếp lại row native sẵn sàng; không tăng số lượt gửi, không sửa xác suất trúng server. Nếu exploration chiếm ưu thế quá lâu (`ucb[0].exhausted===true` trong khi row khác đã hit), hạ `explore` 0.7 → 0.4.
+
+## #79 — Auto-lock SCAN→STRICT theo UCB (build `99b457dcfeb1`)
+
+**Vấn đề**: `updateTuyetHocCalibration()` vẫn lấy `result.best` = row `damagePerAttempt` cao nhất trong tập `hits>=minHitsPerSkill && verified && distance>=300`. Khi SCAN kết thúc, row có 2 hit may mắn khoá `STRICT` cho cả wave dù `thRanked` đã chạy UCB — luật cũ lấn át luật mới.
+
+**Sửa**: `tuyetHocCalibration()` tính `ucbBest` từ **cùng tập eligible**, xếp theo `ucb.score` rồi `damagePerAttempt` rồi id; giữ `best` cũ để A/B. `updateTuyetHocCalibration()` khoá `ucbBest ?? best`, reason `locked_ucb_best_confirmed_skill`; event `TUYET_HOC_LOCKED` ghi `ucbBest`, `ucbScore`, `previousBest`, `averageDamage`, `damagePerAttempt`. Không nới evidence gate, không đổi mode/selector/cooldown/target/RPC, không gửi thêm cast.
+
+**Verify**: `node --check` OK; `npm run build` → V1 `99b457dcfeb1` (127 module), ESM `138c93fcd40b`; `npm run scenarios:check` `failures:[]`; bundle có `ucbBest` (12 lần) và `locked_ucb_best_confirmed_skill` (1 lần). Live: addon tự reload, field `ucbBest` đã hiện trong `tuyetHocCalibration`; wave hiện tại vẫn `complete:false` (`best`/`ucbBest` null) nên chưa có cặp giá trị để khẳng định `ucbBest !== best`. Không reset calibration giữa stage.
+
+**Giới hạn**: UCB lock vẫn chỉ chọn trong số row có bằng chứng; nếu mọi row đều chưa đủ hit thì `skillId=null` như cũ. Không đụng burst telemetry, packet path hay server damage. Cần quan sát wave kế tiếp để xác nhận trường hợp `ucbBest !== best` và so với `TUYET_HOC_LOCKED.previousBest`.
