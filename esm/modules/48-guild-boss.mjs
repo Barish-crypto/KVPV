@@ -87,6 +87,22 @@ __esmLocal8=data;
  function release(){if(scene()?.status?.()?.tag==='guild-boss-priority')scene()?.release?.('combat');}
 __esmLocal9=release;
 
+ // Every exit below is a native request the server may refuse. A one-shot send
+ // used to be final: a refused rqEtScene(0) left the actor on the map while
+ // hold() renewed the combat lease every tick, so the whole daily queue sat
+ // behind a reason that still read as a healthy wait. Bounded like 20-daily-trial.
+ const EXIT_RETRY_MS=15000,EXIT_MAX_TRIES=6,RETURN_TIMEOUT_MS=60000;
+
+ function exitRetry(p,rpc,now){
+  // true => out of tries; caller drops the pending and releases.
+  if(!p.exitAt){p.exitAt=now;p.exitTries=1;}
+  else if(now-p.exitAt<EXIT_RETRY_MS)return false;
+  else{p.exitAt=now;p.exitTries=(Number(p.exitTries)||0)+1;}
+  if(p.exitTries>EXIT_MAX_TRIES)return true;
+  if(typeof rpc?.rqEtScene==='function')rpc.rqEtScene(0);
+  return false;
+ }
+
 
  function hold(){
   // Acquire the scene lease FIRST. Stopping automation without owning the lease
@@ -136,11 +152,23 @@ __esmLocal11=restore;
 
   if(map()===3301){p.entered=true;scene()?.renew?.('combat');S.reason='fighting_team_boss';
 
-   if((d.finished||p.battleEnded)&&!p.endExitSent&&typeof rpc?.rqEtScene==='function'){p.endExitSent=true;rpc.rqEtScene(0);S.reason='waiting_team_boss_return_ack';}return;
+   if(p.returnAt)p.returnAt=0;
+
+   if(d.finished||p.battleEnded){
+
+    if(exitRetry(p,rpc,Date.now())){S.pending=null;S.reason='team_boss_exit_ack_timeout';release();return;}
+
+    p.endExitSent=true;S.reason='waiting_team_boss_return_ack';
+
+   }return;
 
   }
 
-  if(p.entered){if(common()){S.pending=null;restore();release();S.reason='team_boss_completed_resume';}else S.reason='waiting_team_boss_return_ack';return;}
+  if(p.entered){if(common()){S.pending=null;restore();release();S.reason='team_boss_completed_resume';}
+   else{S.reason='waiting_team_boss_return_ack';
+    if(!p.returnAt)p.returnAt=Date.now();
+    else if(Date.now()-p.returnAt>RETURN_TIMEOUT_MS){S.pending=null;S.reason='team_boss_return_ack_timeout';release();}}
+   return;}
 
   if(p.nativeAuto){S.reason='waiting_native_auto_entry_ack';return;}
 
@@ -150,7 +178,9 @@ __esmLocal11=restore;
 
   if(!common()){
 
-   if(!p.exitSent&&typeof rpc?.rqEtScene==='function'){p.exitSent=true;rpc.rqEtScene(0);}S.reason='waiting_current_activity_exit_ack';return;
+   if(exitRetry(p,rpc,Date.now())){S.pending=null;S.reason='current_activity_exit_ack_timeout';release();return;}
+
+   p.exitSent=true;S.reason='waiting_current_activity_exit_ack';return;
 
   }
 

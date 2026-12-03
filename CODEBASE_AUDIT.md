@@ -115,6 +115,8 @@ Build cuối: **`cc950e9afd46`**. Không chạy test theo chỉ thị hiện hà
 | 21 | `80e8f15` | `04-engine.mjs` | F1: ghi `tuVuot.yieldExitError` thay vì `catch(_){}`, expose trong status | `68d70d0247d1` |
 | 22 | `cb86542` | `04-engine.mjs` | `exitDungeon` trả `false` khi native vắng mặt thay vì `undefined` im lặng | `dcebf1a00b20` |
 | 23 | `4a0b1d9` | `50-companion-combat.mjs` | Xóa nhánh non-blocking **không thể chạm tới** trong `approach()`: far-ring đã return sớm ở trên nên `blocked()` luôn `true`; bỏ closure → hết 6 probe `status()` mỗi lần kiểm approach | `c0547d07464c` |
+| 24 | `9079276` | `20-daily-trial.mjs` | Exit một lần (`p.exitSent`) + nhánh FIGHT/`WAIT_RETURN` không timeout → native `rqEtScene(0)` bị nuốt là giữ lease `combat` vĩnh viễn. Thêm retry 15s×6 (`EXIT-ACK-TIMEOUT`), `returnTimeoutMs` 60s (`RETURN-ACK-TIMEOUT`), reset `p.returnAt` khi quay lại map | `0e484e0eabd7` |
+| 25 | — | `48-guild-boss.mjs` | Cùng lớp lỗi #24: `p.endExitSent` một lần + `p.entered && !common()` không timeout + `hold()` renew lease mỗi tick. Gom về `exitRetry(p,rpc,now)` dùng chung cho 2 nhánh exit, thêm `RETURN_TIMEOUT_MS`, reason mới `team_boss_exit_ack_timeout` / `team_boss_return_ack_timeout` / `current_activity_exit_ack_timeout` | `4880c7acb625` |
 
 Nguyên tắc đã giữ ở cả 4 đợt: không memoize `status()` xuyên tick (rủi ro stale ở biên inside/outside), không đổi ownership/cooldown/gate/RPC, giữ nguyên thứ tự short-circuit của mọi guard.
 
@@ -134,3 +136,26 @@ Kết luận F: `04-engine.mjs` có kỷ luật vòng đời tài nguyên tốt 
 - **F1** — ✅ **ĐÃ SỬA** (commit `80e8f15`, build `68d70d0247d1`): `catch(_){}` → `catch(e){tuVuot.yieldExitError=String(e?.message??e);}`, xóa lỗi khi thành công, và thêm `yieldExitError` vào block status của `tuVuot`. Không đổi luồng retry 15s. — ✅ **Bịt nốt lỗ hổng** (commit `cb86542`, build `dcebf1a00b20`): `exitDungeon` giờ trả `false` khi native vắng mặt (`typeof fn!=='function'`) và `true` khi đã gọi, thay vì trả `undefined` im lặng; nhánh yield ghi `'exitDungeon_unavailable'`. 12 call site còn lại đều bỏ qua giá trị trả về nên tương thích ngược; `03-daily-core.mjs` có bản `exitDungeon` riêng, không bị ảnh hưởng.
 - **P3** — 11 `local_*` export chết: chưa xóa, chờ duyệt (đổi public surface `export *`).
 - **`askGap()`** vẫn probe `status()` ở 5 call site ngoài `tick()` (dispatch/combo/status). Chưa tối ưu vì các chỗ đó không có snapshot sẵn trong cùng luồng.
+
+### 7.4 Rà lớp "thất bại im lặng" ở đường vào/ra phó bản
+
+Quét **143 điểm** gọi `rqEtScene`/`checkEnterScene` ngoài `02-scene.mjs`:
+
+| Lớp | Số điểm | Kết luận |
+|---|---|---|
+| (a) có `typeof !== 'function'` + reason | ~23 | an toàn |
+| (b) fire-and-forget `api()?.rqEtScene?.(…)` | ~120 | **an toàn có giới hạn** |
+| (c) state machine verify cảnh sau đó | ~40 | an toàn |
+
+Lớp (b) phần lớn nằm trong `enter(type,target,call)` của `03-daily-core`/`04-engine`; `follow()` bọc `C.enterTimeoutMs` 45s → `finish(false,…,120000)` nên chỉ mất 1 chu kỳ. `checkEnterScene` (gate client-side thật) chỉ được dùng ở **5** điểm: `60-quiz-auto:407`, `74-tien-ton-native-auto:135`, `04-engine:43460`, `02-scene.exit`.
+
+**Hai chỗ duy nhất không có timeout nào** — đều giữ lease trong lúc chờ ACK:
+
+| File | Trạng thái trước | Sau |
+|---|---|---|
+| `20-daily-trial.mjs` | `tick()` short-circuit `if(S.pending){processPending();return;}` nên nhánh `!common()→release()` **không bao giờ chạy**; `renew()` mỗi tick → lease sống mãi, `status()` vẫn báo `phase:'FIGHT'`, `reason:'native_dungeon_combat'` | ✅ #24 |
+| `48-guild-boss.mjs` | `hold()` renew `combat` mỗi tick; `p.endExitSent` một lần; `p.entered && !common()` → `waiting_team_boss_return_ack` vô hạn | ✅ #25 |
+
+Đây chính là lỗi mà `23-beast-island.mjs` đã ghi comment và đã sửa từ trước (`INFINITE_EXIT_RETRY_MS`/`MAX_TRIES`, *"the whole daily queue sat behind it for the rest of the day"*) nhưng chưa được port sang hai module kia.
+
+**Quy tắc rút ra**: mọi nhánh state machine đang giữ lease cảnh phải có mốc thời gian dẫn tới `finish()/release()`. Một cờ `xSent=true` **không bao giờ** được là lần gửi cuối cùng nếu chưa verify ACK.
