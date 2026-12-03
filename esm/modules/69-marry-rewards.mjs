@@ -40,6 +40,11 @@ const selectedAccount=()=>affiliateIds().includes(actor);
 
 const S={timer:null,pending:same?c.pending:null,sent:new Set(same?c.sent:[]),requests:same?c.requests:0,confirmed:same?c.confirmed:0,last:-Infinity,reason:'waiting',error:''};
 
+// One lost reward ACK used to block every remaining arena reward row, because the
+// pending check returns before the row loop. `sent` already holds the key at send
+// time, so dropping the row cannot re-request the same reward.
+const PENDING_ACK_TIMEOUT_MS=30000;
+
 const m=__captureESMFunction((__esmLocal1=(()=>W._Ba?._Yo?.marryFight?._Z9t?.ins)),"m"),r=__captureESMFunction((__esmLocal2=(()=>W._Ba?._Yo?.marryFight?._qGt?.ins)),"r");
 
 const day=__captureESMFunction((__esmLocal3=(()=>new Date(Date.now()+7*3600000).toISOString().slice(0,10))),"day");
@@ -50,7 +55,7 @@ if(!selectedAccount()||actor!==String(W._Ba?._rJ?._O$?.ins?.actorId??'')||W.__KV
 
 const model=m(),rpc=r();if(!model||!rpc)return;
 
-if(S.pending){const p=S.pending,d=model.getDailyState?.(),ok=p.kind==='rank'?model.getSegAwdState?.(p.id)===2:d?.seg===p.id&&d?.state===2;if(ok){S.pending=null;S.confirmed++;}else{S.reason='waiting_reward_ack_no_retry';return;}}
+if(S.pending){const p=S.pending,d=model.getDailyState?.(),ok=p.kind==='rank'?model.getSegAwdState?.(p.id)===2:d?.seg===p.id&&d?.state===2;if(ok){S.pending=null;S.confirmed++;}else if(Date.now()-Number(p.at||0)>PENDING_ACK_TIMEOUT_MS){S.pending=null;S.reason='reward_ack_timeout_no_retry';return;}else{S.reason='waiting_reward_ack_no_retry';return;}}
 
 if(__getKVPV0()?.quickState?.()?.running!==true||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){S.reason='yield_user_or_disabled_daily';return;}if(Date.now()-S.last<2000)return;
 
