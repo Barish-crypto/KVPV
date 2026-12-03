@@ -9,7 +9,7 @@ Daily log `.workbuddy-ai/memory/YYYY-MM-DD.md` (append-only). Chi tiết: `CODEB
 - Host rebuild: declare before use, `receive()` try/catch, `__safeInit`, lỗi→`KVPV_INIT_ERRORS`; không `delete window.KVPV_*`; `stop()` clear timer. Force `04-engine`→`05-event-manager`.
 - Không paste 3.7MB. Hot-reload **per tab**; `maintenance.lock` giữ build. `edge-addon/core.js` sinh từ `live/core.cjs` → sửa core phải sửa `live/core.cjs` rồi build. Module có timer/global API phải `old?.stop?.('reload')` trong `initialize()`.
 - Edge attach lấy URL từ `chrome.debugger.getTargets()` (`tab.url` rỗng với `activeTab`); `desiredTabs` trong `storage.local`; `GameBridge.attach()` probe `Runtime.evaluate` rồi `Runtime.enable`.
-- **Inject lại = THÊM bản sao** (đo 31/28 bản/tab) → RAM+GC+timer cũ = lag map thường; `hook` depth 0 không chứng minh 1 bản. F5 để dọn; đúng = `Page.reload` khi build đổi. Kiểm: `scriptParsed` đếm bản + `getScriptSource` tìm marker — **build id vô nghĩa**.
+- **Inject lại = THÊM bản sao** (đo 31/28 bản/tab) → RAM+GC+timer cũ = lag map thường; `hook` depth 0 không chứng minh 1 bản. addon `Page.reload` khi build đổi (#65). Kiểm: `scriptParsed` đếm bản + `getScriptSource` tìm marker — **build id vô nghĩa**.
 
 ## Strict minimal code
 - Extend source có sẵn trước khi tạo mới; không wrapper/manager/factory/utility trùng, không module riêng cho 1 hàm, không rewrite chỉ đổi style. Xóa phải chứng minh qua import/manifest/bundle. Giữ public API/thứ tự/gate. **Không test** — verify bằng build + đọc source. Chỉ 2 báo cáo: `CODEBASE_AUDIT.md`, `OPTIMIZATION_REPORT.md`.
