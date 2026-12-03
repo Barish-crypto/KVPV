@@ -139,6 +139,7 @@ Build cuối: **`cc950e9afd46`**. Không chạy test theo chỉ thị hiện hà
 | 45 | `857ce59` | `00-far-scope.mjs` | **`tower()` quét tới 500 floor mỗi lần gọi**: nhánh fallback (khi actor không ở tháp — TQ, ngoài map) chạy `for(n=1..upper)` gọi `getCfgByLv(n)` để tìm scene hiện tại, và `tower()` bị gọi từ mọi đường `status()`/`basicRotation`/`maSkip`. CPU profile: `tower` **15,3%** self-time của cả tab. Thay bằng index `scene→floor` dựng **một lần** cho mỗi `ins` config (`Map`, "first wins" theo thứ tự tăng dần = đúng hành vi first-match cũ), key theo `ins`+`upper` nên đổi config/maxLv là rebuild. Kết quả: **1,8%** | `e92315583fd5` |
 | 46 | `ae1ad97` | `01-red-dot-module.mjs` | **`hierarchyFor()` gọi trong comparator của `sort`**: `compareRedDotPriority` gọi `hierarchyFor(a)`+`hierarchyFor(b)` mỗi lần so sánh, mà `hierarchyFor` quét toàn bộ panel red-dot (`getRpsByPanelId` + `.some`) → O(n log n) lần quét panel mỗi lượt dispatch. Thêm memo `priorityOrderMemo` chỉ sống trong **một** lượt sort (`withPriorityOrderMemo`), `var` để không vướng TDZ vì `blockingRedIds()` định nghĩa sớm hơn. Kết quả: **2,96% → 0,23%** | `94f80ef9ff0f` |
 | 47 | `d1df6ed` | `03-daily-core.mjs`, `46-team-coordinator.mjs` | **Chiến Tuyến chiếm tới :30 nên không kịp lập tổ đội trước Lãnh Địa.** Cửa sổ `lanhdia` mở **12:30**, nhưng `frontline` giữ tới `m<750` → hai acc còn trong map boss đúng lúc cần ở cảnh thường. Hạ `frontline` xuống `m<745` (và `m<1315` cho khung 21:30, áp **cả hai** khung), `EVENT_SCHEDULE.tientuyen` → `12:00-12:25`/`21:30-21:55`, thêm cờ `ldTeam` 745..750 và export `KVPV_DAILY.vnTime` để `46` đọc được giờ. `46` thêm `lanhdiaTick`/`lanhdiaTeamStep`: trong cửa sổ `ldTeam` dựng team **type 1 / map 2164** (main `creSerAreRoom` → `inviUserSARoom` → clone `agrInviUSARoom`), **không** vào map (job `lanhdia` 12:30 vẫn `rqEtScene` từng acc); có team khác → `other_team_preserved`, không phá. Cặp main/clone lưu `localStorage['kvpv.lanhdia.pair']` qua `setLanhDiaPair()` vì `KVPV_DAILY.config` là default in-memory (mất sau reload) và peer discovery không cross-profile | `9e505967f339` |
+| 48 | `c23e096`, `90d9f09`, `529efb4`, `4945baf7`, `c5590dc`, `a887dde` | `04-engine.mjs`, `01-red-dot-module.mjs`, `46-team-coordinator.mjs`, `tools/module-scenarios.cjs` | **#47 chưa có tác dụng vì `vnTime()` có 3 bản.** Bản sửa `:25` chỉ vào `03`; `04:6921` và `01:4510` vẫn `750`/`1320`. `04.tick` là scheduler thật và `04.dispatch` **không** có cổng `ownsProgression` như `03` → vẫn `enter('tientuyen')` + `rqEtScene(2151/2152)` trong 12:25–12:30. `01` thì không bao giờ chạy nhánh `!clock.slot → exitDungeon` trong khoảng đệm → actor nằm lại map 21/68. Sửa bằng **uỷ quyền** (`04` → `window.KVPV_DAILY?.vnTime`, `01` → `__getKVPV3()?.vnTime`), giữ fallback nhưng sửa hằng số + bổ sung `ldTeam`. Kèm 4 lỗi `46`: thiếu cổng `idleReason()` trước khi đốt `actionAttempts` (chỉ `requestExpGroup()` reset → mất team cả ngày), `lanhdiaTick` đặt sau cổng `transport`, `attach()` bỏ hook mà không hoàn nguyên descriptor (A→B→A kẹt vĩnh viễn), `receive()` không try/catch. Thêm 12 case `clock:*` + 3 bất biến tĩnh so khớp **giá trị** với `03` (không dùng blacklist) | `7fc4ccf8d539` |
 
 Nguyên tắc đã giữ ở cả 4 đợt: không memoize `status()` xuyên tick (rủi ro stale ở biên inside/outside), không đổi ownership/cooldown/gate/RPC, giữ nguyên thứ tự short-circuit của mọi guard.
 
@@ -376,3 +377,55 @@ Luồng `lanhdiaTeamStep()`:
 
 **Bẫy ghi lại**: bản sửa `46` lần đầu bị ghi bằng **CRLF** (Python text mode trên Windows) → diff 662/572 dòng và hash build `7976cc5adab5`; chuẩn hoá về LF thì diff thật chỉ **92/2** dòng, bundle vẫn đúng 3.800.267 byte, hash `9e505967f339`. Sửa `.mjs` bằng Node `fs` + `.replace(/\r\n/g,'\n')`, **không** dùng Python text mode.
 
+
+### 7.14 Một nguồn sự thật cho cửa sổ thời gian (#48)
+
+Vòng rà soát này bắt đầu từ một câu hỏi hẹp — "#47 đã thật sự có tác dụng chưa?" — và câu trả lời là **chưa**.
+
+**Ba bản sao, một bản được sửa.** `vnTime()` tồn tại ba lần:
+
+| Bản | Vị trí | Sau #47 |
+|---|---|---|
+| Chủ sở hữu | `03-daily-core.mjs:932` | `720..745` / `1290..1315` + `ldTeam` ✅ |
+| Scheduler | `04-engine.mjs:6921` | `720..750` / `1290..1320` ❌ |
+| Red-dot | `01-red-dot-module.mjs:4510` | `720..750` / `1290..1320` ❌ |
+
+**Hai scheduler cùng sống.** `03.dispatchFixedWindowV102` không chết — nó được gọi từ `01:5658` (`03.redDotTick`). Nhưng `04.tick` cũng chạy, và `04.dispatch` **không** có cổng `ownsProgression` như `03.dispatch`. Hệ quả: `04` vẫn `enter('tientuyen')` → `rqEtScene(2151/2152)` trong đúng 12:25–12:30.
+
+**Hệ quả thứ hai, nặng hơn.** `01.runFrontline` có nhánh `if (!clock.slot && !F.exitSent) → exitDungeon`. Với `slot` còn hạn tới `750`, nhánh đó **không bao giờ chạy** trong khoảng đệm, nên actor nằm lại map 21/68 đúng lúc cần ở cảnh thường để lập tổ đội Lãnh Địa. Nói cách khác #47 mới đúng ở tầng "bảng cửa sổ", chưa tới tầng "hành động".
+
+**Cách sửa.** Không xoá bản sao (fallback là thứ duy nhất cứu profile nạp `04` mà không nạp `03`), mà **uỷ quyền**:
+
+- `04.vnTime()` gọi `window.KVPV_DAILY?.vnTime?.()` trước, thân cũ chỉ là fallback — và fallback được sửa cả hằng số **lẫn** `ldTeam` (thiếu `ldTeam` thì `46` nhận `undefined` → `clock?.ldTeam!==true` → không dựng team).
+- `01.frontlineClock()` lấy `slot` từ `__getKVPV3()?.vnTime?.().frontline`, literal tại chỗ chỉ còn là fallback.
+- `04` không ghi đè `vnTime` lên `window.KVPV_DAILY` (`14169` dùng `Object.assign` chỉ thêm `quickState`) nên uỷ quyền không đệ quy.
+
+**Bốn lỗi khác cùng module, sửa trong cùng vòng:**
+
+| Lỗi | Vì sao nguy hiểm |
+|---|---|
+| `46.lanhdiaTeamStep` thiếu cổng idle | `sendRetry` cộng vào `S.actionAttempts`, mà biến này **chỉ** `requestExpGroup()` reset → 6 lượt thử bị đốt lúc actor còn đang thoát map là mất tổ đội **cả ngày** |
+| `46.tick()` đặt `lanhdiaTick` sau cổng `transport` | Cặp main/clone ở `localStorage`, không cần kênh; 2 profile khác nhau thì `BroadcastChannel` không qua được |
+| `46.attach()` bỏ hook cũ mà không hoàn nguyên descriptor | A→B→A thì `startTeamBossCopy !== native` → kẹt `waiting_verified_start_handler` vĩnh viễn, `stop()` không còn descriptor để undo |
+| `46.receive()` không `try/catch` | Là `receive()` duy nhất trong repo không bọc (so `72-desktop-control.mjs:181`), trái quy ước |
+
+**Kiểm chứng.** 12 case `clock:*` trong `tools/module-scenarios.cjs`, dùng harness với `startMs` (harness stub `Date`, VN = UTC+7): 11:59 / 12:00 / 12:24 / 12:25 / 12:29 / 12:30 / 12:44 / 12:45 / 21:29 / 21:30 / 21:54 / 21:55. Cộng ba bất biến tĩnh trên `esm/modules/*.mjs`.
+
+**Ba bẫy phương pháp, ghi lại vì cả ba đều từng cho kết quả sai:**
+
+1. **`execSync` trên Windows chạy qua `cmd.exe`, và `^` là ký tự escape của cmd.** `git show c23e096^:...` bị ăn thành `c23e096:...` — tức là đọc **sau** khi sửa, nên phép kiểm âm đầu tiên báo "không bắt được" trong khi check hoàn toàn đúng. Luôn dùng **hash tuyệt đối** (`c080642`) khi làm phép kiểm âm.
+2. **Blacklist giá trị cũ là check giả.** Bản đầu từ chối `m < 750` / `m < 1320`; một bản sao lệch thành `m < 740` sẽ **pass** dù sai y hệt. Thay bằng **so khớp giá trị với `03`**: đọc cặp `(start,end)` của `frontline`/`territory`/`ldTeam` từ `03` rồi buộc mọi bản sao khớp. Với `01` phải tìm dòng bằng literal `'1200'` vì file không có khoá `frontline:` (nó dùng `frontline:` cho object trạng thái handler).
+3. **Test lỏng `/\.vnTime/` không phân biệt được uỷ quyền với "có nhắc tới".** `04` dài 46k dòng và nhắc `vnTime` khắp nơi, nên check đó pass trên cả bản **chưa** uỷ quyền. Phải khớp chính xác `window.KVPV_DAILY?.vnTime` / `__getKVPV3()?.vnTime`.
+
+Cả ba bất biến đều được chứng minh **fail trên đúng lỗi nó sinh ra để bắt**, bằng cách tiêm lỗi vào source rồi `git checkout` khôi phục:
+
+| Tiêm lỗi | Kết quả |
+|---|---|
+| `04` fallback `745` → `740` | `04-engine.mjs: front-line window 720-740,1290-1315 differs from 03` |
+| `01` `745` → `740` | `01-red-dot-module.mjs: front-line window 720-740,1290-1315 differs from 03` |
+| `04` `territory` `765` → `770` | `04-engine.mjs: territory window 750-770 differs from 03` |
+| Khôi phục | `failures: []` |
+
+**Quy tắc rút ra**: bảng cửa sổ thời gian là **dữ liệu**, không phải hằng số rải rác. Chủ sở hữu duy nhất là `03-daily-core`; mọi bản sao phải uỷ quyền và mọi fallback phải khớp giá trị với chủ. Bất biến phải kiểm bằng **so khớp giá trị**, không phải bằng danh sách đen — vì danh sách đen chỉ bắt được đúng cái sai đã biết.
+
+**Còn mở**: khung tối `frontline` hết 21:55 nhưng `ldTeam` chỉ có 12:25–12:30 và `EVENT_SCHEDULE.lanhdia` chỉ `12:30-12:45` → 5 phút boss bị cắt mà không đổi lại được gì (chờ người quyết định). `04.dispatch` thiếu `ownsProgression` — hai scheduler vẫn có thể cùng `enter('tientuyen')`; chưa sửa vì là thay đổi hành vi cần phân tích riêng.
