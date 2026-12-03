@@ -137,29 +137,51 @@ function run(options = {}) {
   // Instead take the windows from 03 and require every other copy to match.
   const readModule = name => fs.readFileSync(path.join(rootDir, 'esm', 'modules', name), 'utf8');
   const windowPairs = (text, marker) => {
-    const line = text.split('\n').find(item => item.includes(marker));
-    if (!line) return null;
-    const found = [];
-    const re = /(?:m|minute) >= (\d+) && (?:m|minute) < (\d+)/g;
-    let hit;
-    while ((hit = re.exec(line))) found.push(`${hit[1]}-${hit[2]}`);
-    return found;
+    // Take the first line that actually carries a (start, end) pair, not merely
+    // the first line containing the marker. Decoy lines already exist in the
+    // sources — `c.territory:!!c.frontline` in 03/04, the delegate branch in 01 —
+    // so a plain `.find(includes)` only hit the right line because of line order.
+    // Move a block down the file and the check would start reading the decoy.
+    for (const line of text.split('\n')) {
+      if (!line.includes(marker)) continue;
+      const found = [];
+      const re = /(?:m|minute) >= (\d+) && (?:m|minute) < (\d+)/g;
+      let hit;
+      while ((hit = re.exec(line))) found.push(`${hit[1]}-${hit[2]}`);
+      if (found.length) return found;
+    }
+    return null;
   };
   const ownerText = readModule('03-daily-core.mjs');
   const ownerFrontline = windowPairs(ownerText, 'frontline:');
+  const ownerTerritory = windowPairs(ownerText, 'territory:');
+  const ownerLdTeam = windowPairs(ownerText, 'ldTeam:');
+  // Every owner window needs its own guard. Without it a renamed key makes
+  // windowPairs return null, sameWindow skips the comparison and the check goes
+  // green while testing nothing — the exact failure this round was about.
   if (!ownerFrontline || ownerFrontline.length !== 2)
     failures.push('03-daily-core.mjs: front-line window table not recognised');
+  if (!ownerTerritory || ownerTerritory.length !== 1)
+    failures.push('03-daily-core.mjs: territory window not recognised');
+  if (!ownerLdTeam || ownerLdTeam.length !== 1)
+    failures.push('03-daily-core.mjs: ldTeam window not recognised');
   const sameWindow = (file, marker, expected, label) => {
     const found = windowPairs(readModule(file), marker);
-    if (expected && found && found.join(',') !== expected.join(','))
+    // An empty result is not "no difference": it means the marker moved and this
+    // assertion no longer compares anything.
+    if (!found || !found.length) {
+      failures.push(`${file}: ${label} marker not found, comparison would be vacuous`);
+      return;
+    }
+    if (expected && found.join(',') !== expected.join(','))
       failures.push(`${file}: ${label} ${found.join(',')} differs from 03 (${expected.join(',')})`);
   };
   // 01 keeps its own handler clock and names the variable `minute`, so it is found
   // by its slot literal rather than by a `frontline:` key it never has.
   sameWindow('01-red-dot-module.mjs', "'1200'", ownerFrontline, 'front-line window');
   sameWindow('04-engine.mjs', 'frontline:', ownerFrontline, 'front-line window');
-  sameWindow('04-engine.mjs', 'territory:', windowPairs(ownerText, 'territory:'), 'territory window');
-  sameWindow('04-engine.mjs', 'ldTeam:', windowPairs(ownerText, 'ldTeam:'), 'ldTeam window');
+  sameWindow('04-engine.mjs', 'territory:', ownerTerritory, 'territory window');
+  sameWindow('04-engine.mjs', 'ldTeam:', ownerLdTeam, 'ldTeam window');
   for (const [file, delegate] of [
     ['04-engine.mjs', /window\.KVPV_DAILY\?\.vnTime/],
     ['01-red-dot-module.mjs', /__getKVPV3\(\)\?\.vnTime/]
