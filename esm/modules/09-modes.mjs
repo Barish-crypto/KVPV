@@ -140,6 +140,13 @@ export function initialize(){
   // The window is deliberately long: a normal server spawn can take tens of
   // seconds, and only a real freeze must pay for an instance exit.
   const FAR_STAGE_EXIT_COOLDOWN_MS=180000,FAR_STAGE_EXIT_MAX_PER_LEVEL=2,FAR_STAGE_EXIT_MAX_UNVERIFIED_PER_LEVEL=2,FAR_STAGE_EXIT_FAST_MS=12000,FAR_STAGE_EXIT_VERIFY_MS=3000;
+  // An exit the client sent, the server answered and the map never changed is
+  // not a retry candidate: nothing in the client can leave that instance.
+  // Live proof on the main actor: 7 exits, 2 unverified, emptyMs 137 s, curWare
+  // 3/3, zero monsters, and rqEtScene(0,1), ToCh, TdKN and model.auto all
+  // refused. Count the ignores per stage key, stop sending, and hand the tab to
+  // the bounded scene recovery instead of churning every slow window forever.
+  const FAR_STAGE_EXIT_MAX_IGNORED=3;
   // The per-level budget above used to be permanent, and that deadlocked the
   // account: the level only changes when the stage advances, so "2 exits at
   // this level" became "never leave again" while the instance stayed empty.
@@ -159,6 +166,9 @@ export function initialize(){
   // When the budget ran out, not when it was first used: the release window is
   // measured from the last exit that filled the budget.
   let farStageCapAt=0,farStageUnverifiedCapAt=0;
+  // Consecutive verified-ignored exits at one stage key, and the key that was
+  // declared unrecoverable. Both reset the moment the stage key moves.
+  let farStageIgnoredKey='',farStageIgnored=0,farStageStalledKey='',farStageStalledAt=0;
   // The main actor can cast through TH300, transform mode or another sender.
   // TH300.castAttempts is counted on the owned actor's combat component only;
   // companion/pet/thần thú/ngự thú casts use their own components and cannot
@@ -715,6 +725,11 @@ __esmLocal10=watchMap;
     // One level must not be exited over and over: after the cap the instance
     // stays, the target search keeps running and the caller sees the reason.
     const lv=String(model?.curLv??'');
+    // One identity for "this exact frozen stage". The map alone is not enough:
+    // a level-up can land on the same arena map, and that is a new instance
+    // which deserves its own retries.
+    const stageKey=[String(scope.current??''),lv,String(ware)].join('/');
+    if(farStageStalledKey!==''&&farStageStalledKey!==stageKey){farStageStalledKey='';farStageStalledAt=0;farStageIgnored=0;farStageIgnoredKey='';}
     if(lv!==farStageExitLv){
       // Only a real level change arms the fast trigger; the first observation
       // of a level must not look like one.
@@ -737,7 +752,25 @@ __esmLocal10=watchMap;
       if(farStageUnverifiedExits>=FAR_STAGE_EXIT_MAX_UNVERIFIED_PER_LEVEL)farStageUnverifiedCapAt=now;
       farExitSentKey='';farExitSentAt=-Infinity;
       log('FAR-STAGE-EXIT','unverified retry '+farStageUnverifiedExits);
+      // The map did not move after a real send: count it against this stage.
+      // This is the one signal that separates "the server is slow" from "the
+      // client cannot leave", and it is what ends the endless retry.
+      if(stageKey===farStageIgnoredKey)farStageIgnored++;
+      else{farStageIgnoredKey=stageKey;farStageIgnored=1;}
+      if(farStageIgnored>=FAR_STAGE_EXIT_MAX_IGNORED&&farStageStalledKey!==stageKey){
+        farStageStalledKey=stageKey;farStageStalledAt=now;farStageIgnored=0;
+        lastFarExitReason='exit_ignored';
+        log('FAR-STAGE-EXIT','stalled '+stageKey);
+        let recovery=null;
+        try{recovery=W.KVPV_SCENE_ENTRY_GUARD?.recover?.('far_stage_stalled');}
+        catch(error){S.lastError=String(error?.message||error);}
+        log('FAR-STAGE-EXIT','recover '+String(recovery?.reason??'no_recover_api'));
+      }
     }
+    // Declared unrecoverable at this stage key: stop spending exits on it. The
+    // key changes as soon as the actor really moves or the stage advances, and
+    // the recovery above already got one bounded shot at the tab.
+    if(farStageStalledKey===stageKey)return false;
     // A spent budget is a throttle, not a life sentence: give one slot back
     // after the slow window so a frozen instance can still be left. Without
     // this the account stood in an empty stage forever with no way out.
@@ -1042,7 +1075,10 @@ __esmLocal17=cleanState;
           capReleaseInMs:farStageCapAt>0?Math.max(0,farStageExitSlowMs()-(Date.now()-farStageCapAt)):0,
           emptyMs:lastStagePopulatedAt>0?Date.now()-lastStagePopulatedAt:null,
           levelUpAgeMs:stageLevelUpAt>0?Date.now()-stageLevelUpAt:null,
-          verifying:stageExitCheckAt>0},
+          verifying:stageExitCheckAt>0,
+          ignored:farStageIgnored,ignoredCap:FAR_STAGE_EXIT_MAX_IGNORED,
+          stalled:farStageStalledKey!=='',stalledKey:farStageStalledKey||null,
+          stalledMs:farStageStalledAt>0?Date.now()-farStageStalledAt:null},
         thCasts:farThCastCount,castAttempts:farCastAttempts,
         rotationCasts:farCastAttempts,rotationAttached:lastFarCastAt>=0},
 

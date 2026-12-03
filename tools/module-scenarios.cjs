@@ -230,6 +230,26 @@ function run(options = {}) {
       failures.push(`${file}: private front-line window without delegating to 03.vnTime`);
   }
 
+  // The frozen-stage escape needs both halves of the contract: the watcher that
+  // proves an exit was ignored, and the recovery it hands the tab to. Pin them
+  // together, and pin the trap that made the first attempt wrong: reloading the
+  // game frame (this code runs inside kvpv-tjqy-center) drops both accounts to
+  // auth.choingay.vn, so the recovery must go through the native relogin.
+  {
+    const modes = readModule('09-modes.mjs');
+    const scene = readModule('02-scene.mjs');
+    if (!/FAR_STAGE_EXIT_MAX_IGNORED/.test(modes))
+      failures.push('09-modes.mjs: verified-ignored exits are not bounded');
+    if (!/KVPV_SCENE_ENTRY_GUARD\?\.recover\?\./.test(modes))
+      failures.push('09-modes.mjs: stalled stage does not ask for a scene recovery');
+    if (!/recover:recoverStalledScene/.test(scene))
+      failures.push('02-scene.mjs: scene guard does not expose the stall recovery');
+    if (!/reloginHandler/.test(scene))
+      failures.push('02-scene.mjs: stall recovery must use the native relogin');
+    if (/location\.reload/.test(scene))
+      failures.push('02-scene.mjs: stall recovery must not reload the game frame (drops to auth)');
+  }
+
   return {
     ok: failures.length === 0,
     configVersion: config.version,

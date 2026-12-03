@@ -477,3 +477,46 @@ Sửa: `if(__getKVPV58()?.ownsProgression?.())return false;` ở đầu `dispatc
 **Live verify**: cả 2 tab nạp `396fa85ba8f5`, `slowMs:180000`. acc `941`: 5004 → **5005** (`ware` 1 → 2 → …). acc `946`: `lastExitReason` chuyển từ `level_cap` sang `far_stage_frozen`, `exits:2`, rồi về cảnh thường (map 7401, `mission:false`) và vào lại ải 2990 với `emptyMs` 640 ms — tức đã có quái. Cả hai hết `level_cap`.
 
 **Bài học**: một "cap" theo khoá mà khoá đó chỉ đổi khi hệ tiến = deadlock nếu chính việc tiến cần cap đó mở. Mọi ngân sách chống thrash phải có **đường hồi theo thời gian**, không chỉ theo sự kiện.
+
+### #52 — Kẹt Thiên Quan "hoài" (tiếp #51): `exit()` báo `ok:true` cho một lệnh server nuốt, và vòng retry vô hạn
+
+**Triệu chứng (user)**: "actor chính bị thôi, actor phụ vẫn bình thường" — chọn cả hai: *đứng im, 0 quái, không đánh* và *đứng ngoài, không vào ải*.
+
+**Bất đối xứng đo được** (cùng build `6ada34646f2e`, cùng code):
+
+| | acc chính `...946` | acc phụ `...941` |
+|---|---|---|
+| map / type / scene | `2999` Thủy Nguyệt Động Thiên / 35 / 35 | `1001` Lạc Phượng Sơn / 0 / 0 |
+| `curLv` / `curWare` / `needed` | 9027 / **3** / 3 | 5012 / 3 / 3 |
+| `monsters.length` | **0** | **1** |
+| `stageBossMatches` | **false** | **true** |
+| `sinceCastMs` | **178 450** | 107 |
+| `farWatchdog.exits` | 7 | 0 |
+| `lastExitReason` | `unverified_cap` | `null` |
+
+`TQ_SCOPE` báo `inside:true` cho **cả hai**, nên đây không phải lỗi scope (#51 đã xong). Acc chính đứng đúng trong ải, ở sóng cuối, nhưng **không có boss và không có quái**.
+
+**Bốn lối thoát native, đo trực tiếp trên acc chính — cả bốn đều bị từ chối:**
+
+| lệnh | kết quả |
+|---|---|
+| `controller.rqEtScene(0,1)` (đường `exit()` đang dùng) | trả `true`, gửi `TzzV [0,1]`, server trả `TyPB`, **map vẫn 2999** sau 6 s |
+| `controller.rqEnterNextLvl()` → `ToCh` | gửi, **server không trả gì**, map không đổi |
+| `controller.getSceneState()` → `TdKN` | gửi, map không đổi |
+| `model.auto = true` (native tự vượt) | **bị reset về `false` ngay lập tức**, không có request nào |
+| `challenge(2011)` | `checkEnterScene` từ chối vì `isInMission===true` |
+
+Đọc `rqEtScene` đã de-minify xác nhận: `_Wot` là khoá gửi 20 s, và **giá trị trả về là `true` khi lệnh ĐÃ gửi** (`!0`/`!1` của nhánh cuối), không phải "scene đã đổi". Vì vậy `requestSceneExit()` trả `ok:true` một cách trung thực — nhưng **người gọi đọc `ok:true` như "đang thoát"**, và đó là chỗ sai.
+
+**Vì sao thành vòng vô hạn**: `frozenStageExit` verify sau 3 s; map không đổi → `exit_unverified` → `farStageUnverifiedExits++`. #51 đã cho ngân sách này **hồi sau 180 s** (đúng, để không deadlock), nhưng hệ quả là: exit → bị nuốt → verify fail → cap → chờ 180 s → nhả → exit → … **mãi mãi**. Trước #51 là deadlock im lặng; sau #51 là livelock ồn ào. Cả hai đều không phải "biết mình kẹt".
+
+**Sửa** — hai nửa của một contract:
+
+1. `09-modes.frozenStageExit()`: một exit **đã gửi, server đã trả lời, map không đổi** không còn là ứng viên retry. Đếm `farStageIgnored` theo `stageKey = map/level/wave`; đủ `FAR_STAGE_EXIT_MAX_IGNORED` (3) thì đặt `farStageStalledKey`, **ngừng gửi** cho tới khi key đổi, và gọi `KVPV_SCENE_ENTRY_GUARD.recover()`. `status().farWatchdog.stageExit` có thêm `ignored/ignoredCap/stalled/stalledKey/stalledMs`.
+2. `02-scene`: `KVPV_SCENE_ENTRY_GUARD.recover(reason)` — cổng user-UI / manual / event-hold / hidden / dead, throttle 10 phút qua `sessionStorage` (per tab), rồi gọi **`Main.instance.reloginHandler()`**.
+
+**Bẫy đã vấp và ghi lại**: bản đầu của `recover()` gọi `W.location.reload()`. `02-scene` chạy **trong iframe game** (`kvpv-tjqy-center`), nên reload đó nạp lại đúng frame game → **cả hai acc rơi về `auth.choingay.vn`** và phải reload cả tab mới vào lại. `top.location` là khác origin nên không gọi được từ trong frame. `reloginHandler()` là đường game **tự dùng** khi `ReqEnterSceneReply` thất bại (`_U4t` → `_N_t` → `_S_t`): nó reconnect socket và resync scene mà không phá document.
+
+**Live verify**: build `d1e7c7f825df`. `recover('diag_relogin')` → `{ok:true}` trên cả 2 tab, `_Ba` còn sống, map đổi (2021 → 1005 / 1009), **không rơi auth**; gọi lần 2 → `{ok:false, reason:'throttled'}`. Acc chính sau đó: map `1005`, `bossMatch:true`, `sinceCastMs:97`, `exits:0`, `stalled:false` — trở lại đánh boss bình thường.
+
+**Bài học**: `ok:true` của một hàm gửi chỉ có nghĩa "đã gửi". Khi tầng dưới có thể **nuốt lệnh mà vẫn trả lời**, người gọi phải có (a) verify, (b) **đếm số lần verify thất bại trên cùng một danh tính**, và (c) một đường thoát cuối có throttle. Thiếu (b)+(c) thì "retry có hồi" biến deadlock thành livelock. Và: reload frame ≠ reload tab — trong iframe game, nó là đăng xuất.

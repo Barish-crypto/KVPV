@@ -301,9 +301,43 @@ export function initialize(){
       return {ok:true,reason:String(reason||'requested'),map};
     }catch(error){return {ok:false,reason:'error:'+String(error?.message??error)};}
   }
+  // Last resort for a scene the client cannot leave. `exit()` above can return
+  // ok:true on a request the server ACKs and then ignores, so the caller has to
+  // verify the map; once it is verified-ignored the instance is unrecoverable
+  // from the client. Live proof on the main actor: rqEtScene(0,1) sent and
+  // answered, map stayed 2999 for 137 s at curWare 3/3 with zero monsters, and
+  // ToCh, TdKN and model.auto were all refused too.
+  // A page reload is NOT the fix here. This code runs in the game frame, so
+  // W.location is kvpv-tjqy-center: reloading it dropped both accounts to
+  // auth.choingay.vn and the top page had to re-drive the login. The game's own
+  // recovery for a scene it cannot change is a relogin - its ReqEnterSceneReply
+  // failure path calls exactly this - which reconnects the socket and re-syncs
+  // the scene without destroying the document. Live: map 2021 -> 1009 / 2996
+  // on the two accounts, _Ba still alive, no auth detour.
+  // Bound it per tab session so a broken server cannot become a relogin loop.
+  const STALL_RELOAD_KEY='kvpv.scene.stall.recover',STALL_RELOAD_MS=600000;
+  function recoverStalledScene(reason){
+    try{
+      if(W.__KVPV_UNIVERSAL_HALTED===true)return {ok:false,reason:'halted'};
+      if(W._Ba?._rJ?._O$?.ins?.isDead===true)return {ok:false,reason:'dead'};
+      if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return {ok:false,reason:'user_ui'};
+      if(W.KVPV_ENTRY_POLICY?.manual===true)return {ok:false,reason:'manual_entry_policy'};
+      if(W.KVPV_EVENT_PRIORITY?.hold?.()===true)return {ok:false,reason:'event_hold'};
+      if(W.document?.hidden===true)return {ok:false,reason:'hidden'};
+      const main=W.Main?.instance;
+      if(!main||typeof main.reloginHandler!=='function')return {ok:false,reason:'no_relogin_api'};
+      const store=W.sessionStorage;
+      const last=Number(store?.getItem?.(STALL_RELOAD_KEY)||0);
+      if(Number.isFinite(last)&&last>0&&Date.now()-last<STALL_RELOAD_MS)return {ok:false,reason:'throttled'};
+      try{store?.setItem?.(STALL_RELOAD_KEY,String(Date.now()));}catch(_){}
+      log('scene-stall','scene',String(reason||'stalled'));
+      main.reloginHandler();
+      return {ok:true,reason:String(reason||'stalled')};
+    }catch(error){return {ok:false,reason:'error:'+String(error?.message??error)};}
+  }
   W.KVPV_SCENE_ENTRY_GUARD=Object.freeze({status:sceneEntryStatus,decision:entryDecision,
     lock:lockScene,unlock:unlockScene,sync:syncHold,registerSource,
-    exit:requestSceneExit,install:installSceneEntryGuard,sources:[]});
+    exit:requestSceneExit,recover:recoverStalledScene,install:installSceneEntryGuard,sources:[]});
 
   
 
