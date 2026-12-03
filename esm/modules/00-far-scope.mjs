@@ -74,6 +74,13 @@ export function initialize(){
 __esmLocal1=genericBoss;
 
 
+  // Floor -> scene index for the tower config table, built once per config
+  // instance. tower() is called from every status()/skip/rotation path, and for
+  // a non-tower actor (Thien Quan, outside) the fallback below used to scan up
+  // to 500 floor configs on every single call — the largest self-time in the
+  // bundle. The table is static per instance, so one Map lookup replaces it.
+  let towerIndexIns=null,towerIndexUpper=-1,towerIndexMap=null;
+
   function tower(){try{
 
     const entry=W._Ba?._$a?._yo?.ins,live=Number(W._C?._Mn?._Cn?.currentID);
@@ -94,12 +101,21 @@ __esmLocal1=genericBoss;
     // still physically inside the tower scene. Fall back to the authoritative
     // floor config so scope/kind and the 310 ring never collapse to OUTSIDE.
     if(floor===null&&current>0&&(entry?.isInMission===true||W._Ba?._$a?.SceneUtil?.isCommonScene===false)){
-      const max=Number(W._ft?._u$?.ins?.maxLv);
+      const ins=W._ft?._u$?.ins;
+      const max=Number(ins?.maxLv);
       const upper=Number.isSafeInteger(max)&&max>0?Math.min(max,500):Math.max(80,...floors);
-      for(let n=1;n<=upper;n++){
-        const cfg=W._ft?._u$?.ins?.getCfgByLv?.(n);
-        if(Number(cfg?.[0])===current){floor=n;break;}
+      // Rebuild only when the config instance or the scanned range changes, so a
+      // reload/new maxLv cannot serve a stale scene->floor answer. Ascending
+      // order with "first wins" reproduces the original first-match scan.
+      if(towerIndexIns!==ins||towerIndexUpper!==upper){
+        const map=new Map();
+        for(let n=1;n<=upper;n++){
+          const sce=Number(ins?.getCfgByLv?.(n)?.[0]);
+          if(Number.isSafeInteger(sce)&&sce>0&&!map.has(sce))map.set(sce,n);
+        }
+        towerIndexIns=ins;towerIndexUpper=upper;towerIndexMap=map;
       }
+      floor=towerIndexMap.get(current)??null;
     }
 
     const inside=floor!==null&&current>0&&(entry?.isInMission===true||W._Ba?._$a?.SceneUtil?.isCommonScene===false);
