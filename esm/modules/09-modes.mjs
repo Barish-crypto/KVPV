@@ -704,9 +704,19 @@ __esmLocal10=watchMap;
     // helper only covered stageComplete. A boss that never becomes selectable
     // is "blind"; a live boss with no owned-actor cast after repeated watchdog
     // passes is "noCastStuck". Both use the same exit/verify/recovery ladder.
-    const blind=obs.targetOk!==true;
+    const isTq=String(scope?.kind??'')==='THIEN'+'_QUAN';
+    // Tiền ích cũ: far ring chờ 60s. Với TQ, stageComplete (đã đủ wave và
+    // không còn quái) hay target chết lặp 2 lượt watchdog là chắc kẹt; chờ
+    // 60s chỉ làm user đứng yên thêm nửa phút. Dùng chung cửa sổ 30s của
+    // no-boss, vẫn có verify/cap/recover như cũ.
+    const exitWaitMs=isTq?tqNoBossExitMs():farFrozenExitMs();
+    // FAR_SCOPE.eligible() chấp nhận một generation mới trong TQ để xử lý
+    // boss thăng cấp occ khác cfg. Khi stage không còn quái mà target vẫn
+    // "eligible", đó là entity lỗi — không được làm blind Clock bị reset.
+    const bossProof=isTq?__getKVPV10()?.status?.()?.stageBossMatches===true:false;
+    const blind=obs.targetOk!==true||(isTq&&!bossProof&&alive===0);
     const castChanged=Number.isFinite(Number(obs.casts))&&Number(obs.casts)!==lastFarCastCount;
-    const noCastStuck=!castChanged&&lastFarCastAt>0&&farEntryRecoveries>=2&&now-lastFarCastAt>=farFrozenExitMs();
+    const noCastStuck=!castChanged&&lastFarCastAt>0&&farEntryRecoveries>=2&&now-lastFarCastAt>=exitWaitMs;
     const stuck=stageComplete||blind||noCastStuck;
     // Track clocks before the policy gates: a tab that was hidden or a tự
     // vượt toggle that was off must not leave a stale stamp that makes the
@@ -816,8 +826,8 @@ __esmLocal10=watchMap;
       }else if(stageComplete){
         // Empty-scene clock, not the cast clock: a stale caster with no target
         // keeps bumping castAttempts and would reset a no-cast window forever.
-        if(now-lastStagePopulatedAt<farFrozenExitMs())return false;
-      }else if(now-lastFarCastAt<farFrozenExitMs())return false;
+        if(now-lastStagePopulatedAt<exitWaitMs)return false;
+      }else if(now-lastFarCastAt<exitWaitMs)return false;
       // Cooldown protects a new stage after a real exit. If we are still in
       // the very map we asked to leave, the exit was ineffective: retrying is
       // bounded by the per-level cap, not by a 3-minute cooldown.
@@ -1096,7 +1106,7 @@ __esmLocal17=cleanState;
         sinceCastMs:lastFarCastAt<0?null:Date.now()-lastFarCastAt,
         lastRecoveryAt:lastFarWatchdogAt<0?null:lastFarWatchdogAt,
         lastReason:lastFarWatchdogReason||null,lastRecovery:S.lastFarRecovery??null,
-        exitAfterMs:farFrozenExitMs(),entryRecoveries:farEntryRecoveries,
+        exitAfterMs:String(z.farScope?.kind??'')==='THIEN'+'_QUAN'?tqNoBossExitMs():farFrozenExitMs(),entryRecoveries:farEntryRecoveries,
         exits:farExitCount,exitSentAt:farExitSentAt<0?null:farExitSentAt,
         lastExitReason:lastFarExitReason||null,
         blindExitMs:tqNoBossExitMs(),blindKey:tqBlindKey||null,

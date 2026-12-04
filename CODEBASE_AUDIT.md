@@ -1385,3 +1385,20 @@ User chọn "UCB skill companion (Recommended)" sau khi đã có UCB Tuyệt H�
 **Verify**: `node --check esm/modules/09-modes.mjs` OK; `npm run build` → V1 `1d743b340e3a` (127 module), ESM `ae59cc1e6536`; `npm run scenarios:check` `failures:[]`; bundle có 7 marker (`tq_no_boss`, `tq_no_cast_stuck`, `blindExitMs`, `blindMs`, `TQ_NO_BOSS_EXIT_MS`). Live sau rebuild: `KVPV_MODE.status(false).farWatchdog` báo `blindExitMs:30000`, `blindKey:null`, `blindMs:null`, `stuckReason:null` — field đã nạp. Tab hiện đang ngoài TQ (`scope.inside:false`, `reason:'scene_busy'`), nên chưa có ca blind/no-cast thật để quan sát exit; không ép vào TQ hoặc reset trận chỉ để thử nghiệm.
 
 **Giới hạn/chấp nhận**: 30s no-boss là chậm hơn `FAR_STAGE_EXIT_FAST_MS=12s` cố ý, vì spawn giữa các wave có thể mất vài chục giây; chỉnh read-only `window.KVPV_TQ_NO_BOSS_EXIT_MS` (clamp >=12s) nếu muốn phản ứng nhanh hơn. Nếu exit bị client nuốt 3 lần, hệ thống đã dừng spam và gọi `recover()` có throttle 10 phút — không-auto chắc chắn rời map trong mọi trường hợp. Không đổi xác suất trúng hay server damage.
+
+## #83 — Rút ngắn kẹt Thiên Quan và chặn target lạ (build `17f3208ab4d8`)
+
+**User yêu cầu**: "fix lỗi kẹt thiên quan" sau khi bản #82 đã tự exit thành công nhưng vẫn để actor đứng yên ~60s.
+
+**Audit live**: trên tab đang kẹt, `KVPV_MODE.status(false).farWatchdog` báo `blindMs≈51s`, `stuckReason:'tq_no_boss'`, `stageExit.emptyMs≈53s`, `exits:0`; `KVPV_TQ_AUTO_CONTROL.reason='stage_complete_empty'`. Ở thì điểm tiếp theo `exits:1`, `lastExitReason:'far_stage_frozen'`, cast và target đúng trở lại. Nghĩa là detection đúng nhưng đường `stageComplete` vẫn chờ `farFrozenExitMs()=60000`, trong khi cửa sổ no-boss đã là 30000. Ngoài ra `FAR_SCOPE.eligible()` cố ý chấp nhận một generation occ mới trong TQ; khi stage rỗng mà entity lạ vẫn type-1/hp>0, targetOk có thể làm blind clock reset.
+
+**Sửa** (`09-modes.mjs`, vẫn là `frozenStageExit()`):
+- Tính `exitWaitMs = kind==='THIEN_QUAN' ? tqNoBossExitMs() : farFrozenExitMs()`. Áp cho cả `stageComplete` (đồng hồ rỗng) và `noCastStuck` (≥2 lần sửa + không cast). Blind giữ nguyên `blindExitMs` 30s. Không đổi `farFrozenExitMs()` cho LL/PV.
+- Thêm `bossProof = KVPV_TQ_SCOPE.status().stageBossMatches===true`. Với TQ, `blind = !targetOk || (!bossProof && alive===0)` — vẫn cho phép boss thăng cấp occ khác cfg khi còn quái (`alive>0`), nhưng không cho entity lạ reset blind clock khi stage rỗng.
+- Status `farWatchdog.exitAfterMs` theo scope: 30000 ở TQ, 60000 ở LL/PV. `blindExitMs` vẫn phơi riêng.
+
+**Giữ nguyên**: mọi gate exit (`requested`, actor, sống, UI/hidden/manual/event hold, `model.auto===false`, `isInMission===true`), verify 3s, cap 2/cấp + unverified cap 2, 3 lần map không đổi → `recover()` throttle, cooldown 180s, `01.safeContext()`, priority/event, một người gửi, farSupport, target/range/cooldown/RPC, packet path. Không `finishLevel`, không bỏ qua boss còn sống, không forge damage.
+
+**Verify**: `node --check` OK; `npm run build` → V1 `17f3208ab4d8` (127 module), ESM `7aaf6fc45d39`; `npm run scenarios:check` `failures:[]`; bundle V1 có marker `exitWaitMs`/`bossProof`. Live sau rebuild: một tab ngoài TQ và một tab LL/PV nên `exitAfterMs:60000` là đúng theo scope; không ép đổi map chỉ để thử ca TQ.
+
+**Giới hạn**: 30s vẫn cố ý chậm hơn 12s để đợi spawn giữa wave; chỉnh `window.KVPV_TQ_NO_BOSS_EXIT_MS` (>=12000) nếu muốn nhanh hơn. Exit client có thể nuốt; khi đó vẫn dừng spam và dùng `recover()` có throttle như #82.
