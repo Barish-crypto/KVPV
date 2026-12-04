@@ -328,7 +328,7 @@ KVPV_QUICK_USE.start()
 ```
 
 
-`KVPV_CONFIRM_POPUPS` tự Đồng ý bất đồng bộ cho thông báo không có callback hành động và kết quả trận nhận diện được; hỗ trợ nhãn đếm ngược. Popup có callback khác giữ nguyên khi chưa bật phạm vi `confirmAll`. Hook giữ nguyên hàm mở native; mỗi lần mở chỉ xử lý một lần, không chờ Daily. Xem/dừng: `KVPV_CONFIRM_POPUPS.status()` / `.stop()`.
+`KVPV_CONFIRM_POPUPS` quét mỗi 200 ms và tự Đồng ý bất đồng bộ cho thông báo không có callback hành động, kết quả trận nhận diện được và lời mời tổ đội/liên minh miễn phí (nội dung có `mời bạn / xin vào / tổ đội / trung thần / tinh thần / gia nhập / tham gia` trên panel gốc); hỗ trợ nhãn đếm ngược. Bộ lọc chữ `knb/nguyen bao/yuanbao/ingot/nap tien/thanh toan/mua/tieu hao/chi phi` chặn trước, `allowKNB:false` và callback/chu chi phí chưa xác minh vẫn để người chơi tự bấm. Hook giữ nguyên hàm mở native; mỗi lần mở chỉ xử lý một lần, không chờ Daily. Xem/dừng: `KVPV_CONFIRM_POPUPS.status()` / `.stop()`.
 
 
 ## Thu nghiem Xa Menh Nhat Kich Lv2 (client only)

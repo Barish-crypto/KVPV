@@ -22,7 +22,7 @@ THẦN THÚ ĐẢO
 - Cấu hình clone 600 cũ tự chuyển sang 500. Lựa chọn lưu riêng từng account.
 
 ƯU TIÊN VÀ POPUP
-- Popup Đồng ý miễn phí đã nhận diện được xử lý trước tác vụ mới.
+- Popup Đồng ý miễn phí (thông báo, kết quả trận, lời mời tổ đội/liên minh nhận diện được) xử lý trước tác vụ mới, quét 200ms; chữ KNB/mua/phí hoặc callback lạ vẫn để tự bấm.
 - Túi đầy: xác nhận đúng hàm dung luyện native.
 - Tự đóng Quà Nạp Lần Đầu và Mua Nhanh TKP.
 - Thí Luyện Ngày được ưu tiên nhận việc trước các hoạt động mới khác.

@@ -1402,3 +1402,20 @@ User chọn "UCB skill companion (Recommended)" sau khi đã có UCB Tuyệt H�
 **Verify**: `node --check` OK; `npm run build` → V1 `17f3208ab4d8` (127 module), ESM `7aaf6fc45d39`; `npm run scenarios:check` `failures:[]`; bundle V1 có marker `exitWaitMs`/`bossProof`. Live sau rebuild: một tab ngoài TQ và một tab LL/PV nên `exitAfterMs:60000` là đúng theo scope; không ép đổi map chỉ để thử ca TQ.
 
 **Giới hạn**: 30s vẫn cố ý chậm hơn 12s để đợi spawn giữa wave; chỉnh `window.KVPV_TQ_NO_BOSS_EXIT_MS` (>=12000) nếu muốn nhanh hơn. Exit client có thể nuốt; khi đó vẫn dừng spam và dùng `recover()` có throttle như #82.
+
+## #84 — Đồng ý popup nhanh hơn, vẫn cấm KNB (build `1777974b8852`)
+
+**User yêu cầu**: popup `Đồng ý(6)` xuất hiện liên tục, cần bấm lẹ nhưng tuyệt đối không dùng KNB. Ảnh cho thấy nút xác nhận có đếm ngược của hộp thoại chung (client `_aBn` → `_oBn.run()`, label `Đồng ý(N)`), nội dung là tên người mời.
+
+**Audit**: `22-confirm-popups.mjs` đã có bộ lọc `paidText` (`knb|nguyen bao|yuanbao|ingot|nap tien|thanh toan|mua|tieu hao|chi phi`) chặn trước khi bấm, nhưng timer nền vẫn `1000ms` dù header ghi 100ms; panel 12 có `_aBn` và `_oBn.run` (lời mời tổ đội) bị đưa vào `unverified_action_cost` vì chỉ `information` khi `_oBn.run` không phải hàm.
+
+**Sửa**:
+- Poll nền `200ms`, status `pollMs:200`; `beforeTask()` vẫn quét 50ms.
+- Thêm `freeInvite = id===12 && nativeGeneric && /moi ban|xin vao|vao to doi|to doi|trung thanh|tinh than|gia nhap|tham gia/` trên nội dung đã normalize. `freeInvite` nằm **sau** `paidText`, nên popup có KNB/mua/phí vẫn bị skip; callback lạ vẫn `unverified_action_cost`.
+- `nativeGeneric` chuyển lên trước `information` để tái dùng; history ghi `kind:'free_invite'` để theo dõi A/B.
+
+**Giữ nguyên**: `allowKNB:false`, `unknownCosts:'manual'`, verify panel gốc/visible/generation/seen, disconnect auto, first-recharge close, quick-buy close, activation showcase, bag quick-fusion, battle result, hook `open` native, one action mỗi lần mở, scene/event/safe context.
+
+**Verify**: `node --check` OK; `npm run build` → V1 `1777974b8852` (127 module), ESM `6dd61405a441`; `npm run scenarios:check` `failures:[]`; bundle có marker `freeInvite`, `free_invite`, `pollMs:200`. Live cả 2 tab: `KVPV_CONFIRM_POPUPS.status()` báo `pollMs:200`, `allowKNB:false`, `unknownCosts:'manual'`, `skipped:[]`; không có popup nào trong lúc đo nên chưa có `kind:'free_invite'` thực tế. Đã tháo các wrapper đo lường tạm thời trên tab.
+
+**Giới hạn**: nếu popup lạ không khớp từ khóa miễn phí hoặc có callback không xác minh được, hệ thống cố ý không bấm — user tự xử lý để tránh tiêu KNB/nguyên bảo/phí ẩn.

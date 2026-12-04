@@ -2,7 +2,7 @@
  * Bấm hộp xác nhận an toàn. KVPV_CONFIRM_POPUPS, chạy trước quick-use và trước task cảnh.
  * Chỉ bấm nút label khớp "dong y" và nút đang bật. Đọc nội dung hộp.
  * Chữ knb, nguyen bao, yuanbao, ingot, nap tien, thanh toan, mua, tieu hao, chi phi thì để người chơi tự bấm. allowKNB=false, phí không rõ để manual.
- * Có đường đồng ý dung luyện túi và hộp kết quả trận khi đúng panel gốc. Poll 100 ms.
+ * Có đường đồng ý dung luyện túi, hộp kết quả trận và lời mời tổ đội miễn phí khi đúng panel gốc. Poll 200 ms.
  */
 import {getKVPV_CONFIRM_POPUPS as __getKVPV0,getKVPV_V1 as __getKVPV1} from '../api.mjs';
 export function call_KVPV_CONFIRM_POPUPS_start(...args){const target=globalThis["KVPV_CONFIRM_POPUPS"];const fn=globalThis["KVPV_CONFIRM_POPUPS"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_CONFIRM_POPUPS.start is not available");return Reflect.apply(fn,target,args);}
@@ -236,7 +236,12 @@ __esmLocal8=attach;
 
       if(paidText&&!nativeResult){S.skipped.push({id,reason:'potential_currency_cost'});continue;}
 
+      const nativeGeneric=id===12&&typeof panel._aBn==='function';
       const information=id===12&&typeof panel._oBn?.run!=='function';
+      // Lời mời tổ đội / liên minh là hành động miễn phí. Vẫn nằm sau bộ lọc
+      // paidText ở trên, nên mọi hộp có chữ KNB/mua/phí vẫn để người chơi tự bấm.
+      const freeInvite=id===12&&nativeGeneric&&
+        /\b(?:moi ban|xin vao|vao to doi|to doi|trung thanh|tinh than|gia nhap|tham gia)\b/.test(content);
       const disconnect=disconnectNotice(id,panel.title??panel.titleTxt?.text??'',panel.contentTxt?.innerHTML??panel.contentTxt?.text??panel.content??panel.contentTxt?.text);
 
       
@@ -251,15 +256,14 @@ __esmLocal8=attach;
 
         typeof bag?.quickOneKeyFusion==='function'&&handler?.method===bag.quickOneKeyFusion&&handler?.caller===bag&&typeof handler?.run==='function';
 
-      if(!information&&!result&&!fusion&&!disconnect){S.skipped.push({id,reason:'unverified_action_cost'});continue;}
-
-      const nativeGeneric=id===12&&typeof panel._aBn==='function';
+      if(!information&&!result&&!fusion&&!disconnect&&!freeInvite){S.skipped.push({id,reason:'unverified_action_cost'});continue;}
 
       if(!nativeGeneric&&typeof button.event!=='function'&&!(result&&typeof panel.close==='function'))continue;
 
       if(disconnect){if(confirmDisconnect(panel))return true;continue;}
       S.seen.set(id,{panel,generation});if(S.seen.size>200)S.seen.delete(S.seen.keys().next().value);
-      S.requests++;S.reason='native_agree_requested';S.history.push({at:Date.now(),id,kind:fusion?'bag_quick_fusion':information?'information':result?'battle_result':'confirmation'});if(S.history.length>60)S.history.shift();
+      const kind=fusion?'bag_quick_fusion':freeInvite?'free_invite':information?'information':result?'battle_result':'confirmation';
+      S.requests++;S.reason='native_agree_requested';S.history.push({at:Date.now(),id,kind});if(S.history.length>60)S.history.shift();
 
       if(nativeGeneric)panel._aBn();else if(result&&typeof panel.close==='function')panel.close();else button.event('click');
 
@@ -285,7 +289,7 @@ __esmLocal10=tick;
 __esmLocal13=beforeTask;
 
 
-  function status(){return {enabled:S.enabled,priority:'before_scene_tasks_and_quick_use',confirmAll:S.confirmAll,disconnectAuto:S.disconnectAuto,allowKNB:false,unknownCosts:'manual',asynchronous:true,pollMs:1000,requests:S.requests,
+  function status(){return {enabled:S.enabled,priority:'before_scene_tasks_and_quick_use',confirmAll:S.confirmAll,disconnectAuto:S.disconnectAuto,allowKNB:false,unknownCosts:'manual',asynchronous:true,pollMs:200,requests:S.requests,
 
     reason:S.reason,lastError:S.lastError,skipped:S.skipped.map(__captureESMFunction((__esmLocal15=(x=>({...x}))),"")),history:S.history.map(__captureESMFunction((__esmLocal16=(x=>({...x}))),""))};}
 __esmLocal14=status;
@@ -297,7 +301,7 @@ __esmLocal14=status;
 __esmLocal17=stop;
 
 
-  function start(){S.enabled=true;if(S.timer===null)S.timer=(__getKVPV1()?.timers?.setInterval??W.setInterval)(tick,1000);schedule();return status();}
+  function start(){S.enabled=true;if(S.timer===null)S.timer=(__getKVPV1()?.timers?.setInterval??W.setInterval)(tick,200);schedule();return status();}
 __esmLocal18=start;
 
 
