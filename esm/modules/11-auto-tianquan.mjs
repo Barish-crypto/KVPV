@@ -63,7 +63,13 @@ export function initialize(){
   // Towers keep their existing loose gate.
   function tqBossProof(scope){
     if(String(scope?.kind??'')!==STAGE_KIND||scope?.inside!==true)return true;
-    return W.KVPV_TQ_SCOPE?.status?.()?.stageBossMatches===true;
+    // Cache boss proof to avoid flaky reads (sync with 09-modes logic)
+    const cached=S._tqBossProofCache;
+    const fresh=W.KVPV_TQ_SCOPE?.status?.()?.stageBossMatches===true;
+    if(fresh){S._tqBossProofCache={proof:true,at:Date.now()};return true;}
+    if(cached?.proof===true&&Date.now()-(cached.at??0)<2000)return true;
+    S._tqBossProofCache={proof:false,at:Date.now()};
+    return false;
   }
   function stageGate(leaseOwner,settle=false,entry=false,scope=W.KVPV_FAR_SCOPE?.status?.()){
     const {m,wave,needed}=stageWave();
@@ -253,6 +259,25 @@ export function initialize(){
       const history=Array.isArray(mode.history)?mode.history:[];
       const lastStop=[...history].reverse().find(entry=>entry?.event==='STOP');
       if(!internalStop(lastStop?.detail))return;
+      if(W.KVPV_EVENT_PRIORITY?.hold?.())return;
+
+      // Additional re-arm trigger: stuck in empty TQ stage (stageComplete, no monsters)
+      // This handles the case where frozenStageExit couldn't run because model.auto was true
+      const tqMode=__getKVPV2()?.status?.(false);
+      const scopeStatus=W.KVPV_FAR_SCOPE?.status?.();
+      const stage=W._Ba?._$a?._yo?.ins;
+      const monsters=stage?.monsters;
+      const alive=monsters?(Array.isArray(monsters)?monsters.length:Object.keys(monsters).length):0;
+      const stageComplete=tqMode&&Number.isFinite(tqMode.needed)&&tqMode.needed>0&&Number(tqMode.ware)>=Number(tqMode.needed);
+      const stuckEmptyTQ=alive===0&&stageComplete&&tqMode&&tqMode.auto===true&&scope?.inside===true;
+
+      if(stuckEmptyTQ){
+        // Force stop the auto mode to allow frozenStageExit to run
+        if(typeof __getKVPV2()?.stop==='function'){
+          __getKVPV2().stop('tq_stuck_empty_stage_rearm');
+        }
+      }
+
       if(W.KVPV_EVENT_PRIORITY?.hold?.())return;
       W.__KVPV_FAR_MODE_REARM_AT=Date.now();
       control.start();

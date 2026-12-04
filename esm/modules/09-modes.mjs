@@ -762,7 +762,14 @@ __esmLocal10=watchMap;
     // FAR_SCOPE.eligible() chấp nhận một generation mới trong TQ để xử lý
     // boss thăng cấp occ khác cfg. Khi stage không còn quái mà target vẫn
     // "eligible", đó là entity lỗi — không được làm blind Clock bị reset.
-    const bossProof=isTq?__getKVPV10()?.status?.()?.stageBossMatches===true:false;
+    // Cache bossProof to avoid flaky reads from TH300 status
+    const bossProof=isTq?(S._cachedBossProof??(__getKVPV10()?.status?.()?.stageBossMatches===true)):false;
+    // Update cache only when true (boss confirmed); when false, keep previous true for 2s grace
+    if(isTq){
+      const freshProof=__getKVPV10()?.status?.()?.stageBossMatches===true;
+      if(freshProof){S._cachedBossProof=true;S._bossProofAt=now;}
+      else if(now-(S._bossProofAt??0)>2000){S._cachedBossProof=false;}
+    }
     const blind=obs.targetOk!==true||(isTq&&!bossProof&&alive===0);
     const castChanged=Number.isFinite(Number(obs.casts))&&Number(obs.casts)!==lastFarCastCount;
     const noCastStuck=!castChanged&&lastFarCastAt>0&&farEntryRecoveries>=2&&now-lastFarCastAt>=exitWaitMs;
@@ -802,7 +809,10 @@ __esmLocal10=watchMap;
     if(W.KVPV_TQ_AUTO_CONTROL?.status?.()?.requested!==true)return false;
     if(!valid()||W._Ba?._rJ?._O$?.ins?.isDead===true||now<Number(W.__KVPV_USER_UI_UNTIL||0))return false;
     if(W.document?.hidden===true||W.KVPV_ENTRY_POLICY?.manual===true||W.KVPV_EVENT_PRIORITY?.hold?.()===true)return false;
-    if(!stuck||model?.auto===true||stage?.isInMission!==true)return false;
+    // Allow exit when stuck AND stageComplete (empty scene, finished waves) even if model.auto===true
+    // This breaks the deadlock: 11-auto-tianquan sets m.auto=true, which blocked frozenStageExit
+    const stageCompleteAllowExit=stuck&&stageComplete&&alive===0;
+    if(!stuck||(model?.auto===true&&!stageCompleteAllowExit)||stage?.isInMission!==true)return false;
     if(blind){
       const blindKey=tqStageKey(scope,model,ware);
       if(blindKey!==tqBlindKey){tqBlindKey=blindKey;lastTqBlindAt=now;}
