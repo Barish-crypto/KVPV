@@ -56,7 +56,16 @@ export function initialize(){
     try{cfg=W._ft?._h$?.ins?.getCfgByLv?.(m.curLv);}catch(_){}
     return {m,wave:Number(m.curWare),needed:Number(cfg?.[2])};
   }
-  function stageGate(leaseOwner,settle=false,entry=false){
+  // TQ only: a wave mob that fails the native TQ occ gate is not a boss.
+  // Pressing native auto in that state writes the one flag that blocks
+  // 09-modes.frozenStageExit() (`model.auto===true`) without advancing the
+  // level — the recurring "đứng im trong ải" deadlock on both accounts.
+  // Towers keep their existing loose gate.
+  function tqBossProof(scope){
+    if(String(scope?.kind??'')!==STAGE_KIND||scope?.inside!==true)return true;
+    return W.KVPV_TQ_SCOPE?.status?.()?.stageBossMatches===true;
+  }
+  function stageGate(leaseOwner,settle=false,entry=false,scope=W.KVPV_FAR_SCOPE?.status?.()){
     const {m,wave,needed}=stageWave();
     if(!m){autoVuot.lastReason='no_stage_model';return null;}
     autoVuot.ware=Number.isFinite(wave)?wave:null;
@@ -98,6 +107,10 @@ export function initialize(){
     const alive=monsters?(Array.isArray(monsters)?monsters.length:Object.keys(monsters).length):0;
     const stageComplete=Number.isFinite(needed)&&needed>0&&Number(wave)>=Number(needed);
     if(stage?.isInMission===true&&alive===0)return deny(stageComplete?'stage_complete_empty':'waiting_stage_spawn');
+    // Live wave with no proven TQ boss: waiting for a spawn is the only safe
+    // action. An auto press here cannot complete the stage and only locks the
+    // exit path; 09-modes owns the stall if it persists.
+    if(!entry&&!tqBossProof(scope))return deny('waiting_tianquan_boss_proof');
     if(settle&&!tuVuotSettleElapsed(m.curLv,wave))return deny('waiting_target_spawn');
     const scene=W.KVPV?.core?.scene;
     if(scene?.can?.('stage')===false)return deny('scene_busy');
@@ -116,7 +129,7 @@ export function initialize(){
   // paths; only the lease owner and status counter differ.
   function enterFromCommon(scope){
     if(String(scope?.kind??'')!=='OUTSIDE'||scope?.inside===true)return false;
-    const gate=stageGate('tq-auto-entry',true,true);
+    const gate=stageGate('tq-auto-entry',true,true,scope);
     return gate?pressStageAuto(gate.m,gate.scene,'entries','entry_pressed'):false;
   }
   function autoVuotTick(scope=W.KVPV_FAR_SCOPE?.status?.()){
@@ -160,13 +173,16 @@ export function initialize(){
       const {m:sm,wave:sw,needed:sn}=stageWave();
       const smon=W._Ba?._$a?._yo?.ins?.monsters;
       const salive=smon?(Array.isArray(smon)?smon.length:Object.keys(smon).length):0;
-      if(sm?.auto===true&&salive===0&&Number.isFinite(sn)&&sn>0&&Number(sw)>=Number(sn)){
+      const complete=Number.isFinite(sn)&&sn>0&&Number(sw)>=Number(sn);
+      const noProof=!tqBossProof(scope)&&!autoVuot.entryArmed;
+      if(sm?.auto===true&&((salive===0&&complete)||(salive>0&&noProof))){
         try{sm.auto=false;}
         catch(error){autoVuot.lastReason='frozen_auto_clear_error';return;}
-        autoVuot.nativeAuto=false;autoVuot.lastReason='stale_native_auto_cleared_frozen';return;
+        autoVuot.nativeAuto=false;
+        autoVuot.lastReason=noProof?'stale_native_auto_cleared_no_boss':'stale_native_auto_cleared_frozen';return;
       }
     }
-    const gate=stageGate('tq-auto-vuot',true);
+    const gate=stageGate('tq-auto-vuot',true,false,scope);
     if(gate)pressStageAuto(gate.m,gate.scene,'pressed','pressed');
   }
   const control=Object.freeze({
@@ -194,6 +210,7 @@ export function initialize(){
       const at=Number(W.__KVPV_AUTO_VUOT_READY_AT)||0;
       return {requested,goal:farStandoffGoal(),waveGate:TU_VUOT_WAVE_GATE,
         ware:autoVuot.ware,ready:autoVuot.ready,nativeAuto:autoVuot.nativeAuto,
+        bossProof:tqBossProof(W.KVPV_FAR_SCOPE?.status?.()),
         settleMs:settle,settleInMs:at?Math.max(0,settle-(Date.now()-at)):0,
         presses:autoVuot.pressed,entries:autoVuot.entries,lastPressAt:autoVuot.lastAt,
         reason:autoVuot.lastReason};

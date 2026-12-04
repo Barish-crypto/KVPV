@@ -4257,7 +4257,10 @@ __esmLocal398=recoverFarRing;
     // derived scope.floor (which can flip between pendingFloor / progress+1 /
     // progress inside one Linh Lung wave and re-arm the probe mid-fight).
     const kind=String(scope?.kind??'');
-    if(kind==='THIEN'+'_QUAN')return String(W._Ba?._Co?._Mo?.ins?.curLv??'');
+    // Include the wave counter: the same TQ level can hold several waves, and
+    // a stale core waypoint inherited across them used to walk the actor into
+    // melee before the radial exit could run.
+    if(kind==='THIEN'+'_QUAN')return String(W._Ba?._Co?._Mo?.ins?.curLv??'')+'/'+String(W._Ba?._Co?._Mo?.ins?.curWare??'');
     if(kind==='LINH'+'_LUNG')return String(W._Ba?._tQ?._$Y?.ins?.finishLevel??'');
     if(kind==='PHU'+'_VAN')return String(W._Ba?._IH?._ZY?.inst?.currLv??'');
     return String(scope?.floor??scope?.current??'');

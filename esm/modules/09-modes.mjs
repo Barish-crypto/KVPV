@@ -120,6 +120,11 @@ export function initialize(){
   // search lived in the Tru Tien branch. Keep one bounded re-acquire path.
   const FAR_RING_KINDS=Object.freeze(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
   let lastFarTargetSearchAt=-Infinity,farTargetSearches=0,lastFarForcedKey='';
+  // A target that never becomes eligible used to get a fresh re-select key on
+  // every watchdog pass (`/farWatchdogRecoveries`) and spun forever. Bound the
+  // attempts per target generation so a genuine stall reaches the exit ladder.
+  const FAR_SELECT_MAX_PER_STAGE=3;
+  let farSelectKey='',farSelectCount=0;
   // A controller can also stop while the old target still passes the loose
   // scope gate. Watch the shared caster counter and run one bounded recovery
   // instead of leaving the actor parked at 310 with no skill sender.
@@ -178,6 +183,28 @@ export function initialize(){
   // Consecutive verified-ignored exits at one stage key, and the key that was
   // declared unrecoverable. Both reset the moment the stage key moves.
   let farStageIgnoredKey='',farStageIgnored=0,farStageStalledKey='',farStageStalledAt=0;
+  // One identity for a frozen instance, shared by blind clock, exit sends,
+  // ignored counts and recovery. All earlier versions used different keys
+  // (map/lv/wave, lv only, scope floor), so evidence from one gate could not
+  // unblock another and every hot reload restarted the ladder at zero.
+  const tqStageKey=(scope,model,ware)=>[String(scope?.kind??''),String(scope?.current??''),
+    String(model?.curLv??''),String(ware)].join('/');
+  // Persist the "exit swallowed / stage recovered" evidence per actor. Bundle
+  // injection resets every module-local `let`; a reload resets window state.
+  // sessionStorage survives both inside the same browser tab/profile.
+  const TQ_EXIT_EVIDENCE_KEY='kvpv.tq.exit.evidence';
+  const tqEvidenceStoreKey=()=>TQ_EXIT_EVIDENCE_KEY+':'+(String(W.__KVPV_OWN_ACTOR_ID||initialActor)||'actor');
+  function saveTqEvidence(){try{
+    W.sessionStorage?.setItem?.(tqEvidenceStoreKey(),JSON.stringify({ignoredKey:farStageIgnoredKey,
+      ignored:farStageIgnored,stalledKey:farStageStalledKey,stalledAt:farStageStalledAt}));
+  }catch(_){ }}
+  function loadTqEvidence(){try{
+    const e=JSON.parse(W.sessionStorage?.getItem?.(tqEvidenceStoreKey())||'{}');
+    if(!e||typeof e!=='object')return;
+    farStageIgnoredKey=String(e.ignoredKey??'');farStageIgnored=Number(e.ignored)||0;
+    farStageStalledKey=String(e.stalledKey??'');farStageStalledAt=Number(e.stalledAt)||0;
+  }catch(_){ }}
+  loadTqEvidence();
   // The main actor can cast through TH300, transform mode or another sender.
   // TH300.castAttempts is counted on the owned actor's combat component only;
   // companion/pet/thần thú/ngự thú casts use their own components and cannot
@@ -636,6 +663,7 @@ __esmLocal10=watchMap;
     lastFarCastCount=0;lastFarCastAt=-Infinity;lastFarWatchdogAt=-Infinity;lastFarForcedKey='';
     lastFarWatchdogReason='';lastFarRecoveryKey='';lastFarRecoveryAt=0;lastFarRecoveryBlocked=false;
     farEntryRecoveries=0;farExitSentKey='';farExitSentAt=-Infinity;lastTqBlindAt=0;tqBlindKey='';
+    farSelectKey='';farSelectCount=0;
     lastStagePopulatedAt=0;stageLevelUpAt=0;stageExitCheckAt=0;stageExitMap='';
     if(reason)log('FAR-WATCHDOG-RESET',String(reason));
   }
@@ -683,7 +711,7 @@ __esmLocal10=watchMap;
   // is already throttled for 10 minutes inside KVPV_SCENE_ENTRY_GUARD.
   function recoverFrozenStage(stageKey,reason,now){
     if(farStageStalledKey===stageKey)return false;
-    farStageStalledKey=stageKey;farStageStalledAt=now;farStageIgnored=0;
+    farStageStalledKey=stageKey;farStageStalledAt=now;farStageIgnored=0;saveTqEvidence();
     let recovery=null;
     try{recovery=W.KVPV_SCENE_ENTRY_GUARD?.recover?.(reason);}
     catch(error){S.lastError=String(error?.message||error);}
@@ -691,6 +719,7 @@ __esmLocal10=watchMap;
     // A recent relogin must not turn this stage into a permanent give-up:
     // release the one-shot key so the bounded exit ladder can keep working.
     if(recovery?.ok!==true&&detail==='throttled'){farStageStalledKey='';farStageStalledAt=0;}
+    saveTqEvidence();
     lastFarExitReason='recover:'+reason+':'+detail;
     log('FAR-STAGE-EXIT','recover '+stageKey+':'+reason+':'+detail);
     return recovery?.ok===true;
@@ -746,7 +775,7 @@ __esmLocal10=watchMap;
         lastStagePopulatedAt=now;
         // A fresh wave ends the frozen identity: a later freeze on this same
         // level/map deserves its own bounded exit/recovery attempt.
-        farStageStalledKey='';farStageStalledAt=0;farStageIgnored=0;farStageIgnoredKey='';
+        farStageStalledKey='';farStageStalledAt=0;farStageIgnored=0;farStageIgnoredKey='';saveTqEvidence();
       }
       stageLevelUpAt=0;
       // The verify stamp belongs to the empty scene that triggered the exit.
@@ -775,17 +804,17 @@ __esmLocal10=watchMap;
     if(W.document?.hidden===true||W.KVPV_ENTRY_POLICY?.manual===true||W.KVPV_EVENT_PRIORITY?.hold?.()===true)return false;
     if(!stuck||model?.auto===true||stage?.isInMission!==true)return false;
     if(blind){
-      const blindKey=String(scope.current??'')+'/'+String(model?.curLv??'')+'/'+String(model?.curWare??'');
+      const blindKey=tqStageKey(scope,model,ware);
       if(blindKey!==tqBlindKey){tqBlindKey=blindKey;lastTqBlindAt=now;}
     }else{tqBlindKey='';lastTqBlindAt=0;}
     // One level must not be exited over and over: after the cap the instance
     // stays, the target search keeps running and the caller sees the reason.
     const lv=String(model?.curLv??'');
-    // One identity for "this exact frozen stage". The map alone is not enough:
-    // a level-up can land on the same arena map, and that is a new instance
-    // which deserves its own retries.
-    const stageKey=[String(scope.current??''),lv,String(ware)].join('/');
-    if(farStageStalledKey!==''&&farStageStalledKey!==stageKey){farStageStalledKey='';farStageStalledAt=0;farStageIgnored=0;farStageIgnoredKey='';}
+    // One identity for "this exact frozen stage", now shared with the blind
+    // clock, the swallowed-exit counter and the persisted recovery evidence.
+    const stageKey=tqStageKey(scope,model,ware);
+    if(farStageStalledKey!==''&&farStageStalledKey!==stageKey){farStageStalledKey='';farStageStalledAt=0;farStageIgnored=0;farStageIgnoredKey='';saveTqEvidence();}
+    else if(farStageIgnoredKey!==''&&farStageIgnoredKey!==stageKey){farStageIgnored=0;farStageIgnoredKey='';saveTqEvidence();}
     if(lv!==farStageExitLv){
       // Only a real level change arms the fast trigger; the first observation
       // of a level must not look like one.
@@ -813,6 +842,7 @@ __esmLocal10=watchMap;
       // client cannot leave", and it is what ends the endless retry.
       if(stageKey===farStageIgnoredKey)farStageIgnored++;
       else{farStageIgnoredKey=stageKey;farStageIgnored=1;}
+      saveTqEvidence();
       if(farStageIgnored>=FAR_STAGE_EXIT_MAX_IGNORED){
         lastFarExitReason='exit_ignored';
         log('FAR-STAGE-EXIT','stalled '+stageKey);
@@ -920,12 +950,15 @@ __esmLocal10=watchMap;
     if(now-lastFarWatchdogAt<FAR_WATCHDOG_COOLDOWN_MS)return;
     if(!valid()||W._Ba?._rJ?._O$?.ins?.isDead===true||now<Number(W.__KVPV_USER_UI_UNTIL||0)||
        W.document?.hidden===true||W.KVPV_ENTRY_POLICY?.manual===true||W.KVPV_EVENT_PRIORITY?.hold?.())return;
-    lastFarWatchdogAt=now;farWatchdogRecoveries++;farEntryRecoveries++;
+    lastFarWatchdogAt=now;farWatchdogRecoveries++;
     const castReason=String(st?.lastReason??''),castBlock=String(st?.castBlock??'');
     // A live native target can still fail the native isValidTarget gate. Treat
     // that as a target stall so the same pass reselects instead of waiting 5s.
     if(!targetOk||castReason==='native_target_invalid'||castReason==='not_tianquan_boss')targetOk=false;
     const reason=targetOk?'no_cast_rearm':'no_cast_target',actions=[];
+    // A pure target miss must not manufacture the `farEntryRecoveries>=2`
+    // precondition of the no-cast exit: reselecting is not a cast recovery.
+    if(targetOk)farEntryRecoveries++;
 
     // "Stands still and casts nothing" reasons that are not fixed by restarting
     // the controller: a stalled ask gate or a stale lower-priority lane owner.
@@ -954,12 +987,20 @@ __esmLocal10=watchMap;
       }
     }
     if(!targetOk){
-      // Use the boss identity and the recovery counter: one failed native
-      // re-select must not lock the watchdog to a key it can never retry.
-      const key=String(scope.kind)+'/'+String(scope.current??'')+'/'+String(scope.floor??'')+
-        '/'+String(target?.property?.get?.('occ')??'')+'/'+String(target?.property?.get?.('id')??target?.id??'')+
-        '/'+farWatchdogRecoveries;
-      if(reacquireFarTarget(scope,target,'watchdog_'+reason,{force:true,forceKey:key}))actions.push('target_select');
+      // Bound re-selection by target generation, not by the ever-growing
+      // recovery counter. Cap=3 then the normal exit/recovery ladder decides;
+      // an unselectable boss can no longer spin selectTar() forever.
+      const selKey=[String(scope.kind),String(scope.current??''),String(scope.floor??''),
+        String(target?.property?.get?.('occ')??''),String(target?.property?.get?.('id')??target?.id??'')].join('/');
+      if(selKey!==farSelectKey){farSelectKey=selKey;farSelectCount=0;}
+      if(farSelectCount<FAR_SELECT_MAX_PER_STAGE){
+        farSelectCount++;
+        const key=selKey+'/'+farSelectCount;
+        if(reacquireFarTarget(scope,target,'watchdog_'+reason,{force:true,forceKey:key}))actions.push('target_select');
+      }else{
+        lastFarExitReason='target_select_cap';
+        actions.push('target_select_cap');
+      }
       // selectTar() is native and synchronous; re-read once so the same
       // recovery pass can cast/move instead of waiting another 5s cycle.
       target=combat?.target;
@@ -1142,6 +1183,7 @@ __esmLocal17=cleanState;
         exitAfterMs:String(z.farScope?.kind??'')==='THIEN'+'_QUAN'?tqNoBossExitMs():farFrozenExitMs(),entryRecoveries:farEntryRecoveries,
         exits:farExitCount,exitSentAt:farExitSentAt<0?null:farExitSentAt,
         lastExitReason:lastFarExitReason||null,
+        targetSelect:{key:farSelectKey||null,count:farSelectCount,cap:FAR_SELECT_MAX_PER_STAGE},
         blindExitMs:tqNoBossExitMs(),blindKey:tqBlindKey||null,
         blindMs:lastTqBlindAt>0?Date.now()-lastTqBlindAt:null,
         stuckReason:lastTqBlindAt>0?'tq_no_boss':(lastFarCastAt>0&&Date.now()-lastFarCastAt>=farFrozenExitMs()?'tq_no_cast_stuck':null),
