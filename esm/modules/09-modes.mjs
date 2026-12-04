@@ -676,6 +676,26 @@ __esmLocal10=watchMap;
     }catch(error){S.lastError=String(error?.message||error);if(Array.isArray(actions))actions.push('skill_profile_error');return false;}
   }
 
+  // One bounded scene recovery per frozen stage identity. The exit ladder can
+  // be spent (2 exits/level) or swallowed (rqEtScene answered, map unchanged)
+  // while the level cap and the 3-ignore threshold still hold; the clone then
+  // sits in a completed empty stage with no boss and no cast. The relogin path
+  // is already throttled for 10 minutes inside KVPV_SCENE_ENTRY_GUARD.
+  function recoverFrozenStage(stageKey,reason,now){
+    if(farStageStalledKey===stageKey)return false;
+    farStageStalledKey=stageKey;farStageStalledAt=now;farStageIgnored=0;
+    let recovery=null;
+    try{recovery=W.KVPV_SCENE_ENTRY_GUARD?.recover?.(reason);}
+    catch(error){S.lastError=String(error?.message||error);}
+    const detail=String(recovery?.reason??'no_recover_api');
+    // A recent relogin must not turn this stage into a permanent give-up:
+    // release the one-shot key so the bounded exit ladder can keep working.
+    if(recovery?.ok!==true&&detail==='throttled'){farStageStalledKey='';farStageStalledAt=0;}
+    lastFarExitReason='recover:'+reason+':'+detail;
+    log('FAR-STAGE-EXIT','recover '+stageKey+':'+reason+':'+detail);
+    return recovery?.ok===true;
+  }
+
   // Thiên Quan only: the instance is still flagged isInMission, the wave
   // counter already reached the last wave, the scene holds no monster at all.
   // Native challenge(2011) is refused by the client itself, so tự vượt can
@@ -722,7 +742,12 @@ __esmLocal10=watchMap;
     // vượt toggle that was off must not leave a stale stamp that makes the
     // next pass look frozen for hours.
     if(alive>0){
-      if(!stuck)lastStagePopulatedAt=now;
+      if(!stuck){
+        lastStagePopulatedAt=now;
+        // A fresh wave ends the frozen identity: a later freeze on this same
+        // level/map deserves its own bounded exit/recovery attempt.
+        farStageStalledKey='';farStageStalledAt=0;farStageIgnored=0;farStageIgnoredKey='';
+      }
       stageLevelUpAt=0;
       // The verify stamp belongs to the empty scene that triggered the exit.
       // A new wave ends that scene: carrying the stamp into a later, different
@@ -788,15 +813,23 @@ __esmLocal10=watchMap;
       // client cannot leave", and it is what ends the endless retry.
       if(stageKey===farStageIgnoredKey)farStageIgnored++;
       else{farStageIgnoredKey=stageKey;farStageIgnored=1;}
-      if(farStageIgnored>=FAR_STAGE_EXIT_MAX_IGNORED&&farStageStalledKey!==stageKey){
-        farStageStalledKey=stageKey;farStageStalledAt=now;farStageIgnored=0;
+      if(farStageIgnored>=FAR_STAGE_EXIT_MAX_IGNORED){
         lastFarExitReason='exit_ignored';
         log('FAR-STAGE-EXIT','stalled '+stageKey);
-        let recovery=null;
-        try{recovery=W.KVPV_SCENE_ENTRY_GUARD?.recover?.('far_stage_stalled');}
-        catch(error){S.lastError=String(error?.message||error);}
-        log('FAR-STAGE-EXIT','recover '+String(recovery?.reason??'no_recover_api'));
+        recoverFrozenStage(stageKey,'far_stage_stalled',now);
       }
+    }
+    // TQ finished all waves but the scene stayed empty after an exit that the
+    // server swallowed. Waiting for 2 exits/level + 3 ignored exits kept the
+    // clone parked for minutes (live: blindMs 124s, exits 17, level_cap).
+    // After one swallowed exit, give the same 30s dwell then use the bounded
+    // scene recovery once for this frozen stage identity. A throttled relogin
+    // releases the key instead of ending all exits for this level.
+    const exitSwallowed=farStageIgnored>0||farStageExitLvExits>=FAR_STAGE_EXIT_MAX_PER_LEVEL||
+      lastFarExitReason==='exit_unverified';
+    if(isTq&&stageComplete&&exitSwallowed&&now-lastStagePopulatedAt>=exitWaitMs){
+      recoverFrozenStage(stageKey,'tq_stage_exit_no_progress',now);
+      return false;
     }
     // Declared unrecoverable at this stage key: stop spending exits on it. The
     // key changes as soon as the actor really moves or the stage advances, and
