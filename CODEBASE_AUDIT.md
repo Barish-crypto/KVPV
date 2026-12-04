@@ -1419,3 +1419,21 @@ User chọn "UCB skill companion (Recommended)" sau khi đã có UCB Tuyệt H�
 **Verify**: `node --check` OK; `npm run build` → V1 `1777974b8852` (127 module), ESM `6dd61405a441`; `npm run scenarios:check` `failures:[]`; bundle có marker `freeInvite`, `free_invite`, `pollMs:200`. Live cả 2 tab: `KVPV_CONFIRM_POPUPS.status()` báo `pollMs:200`, `allowKNB:false`, `unknownCosts:'manual'`, `skipped:[]`; không có popup nào trong lúc đo nên chưa có `kind:'free_invite'` thực tế. Đã tháo các wrapper đo lường tạm thời trên tab.
 
 **Giới hạn**: nếu popup lạ không khớp từ khóa miễn phí hoặc có callback không xác minh được, hệ thống cố ý không bấm — user tự xử lý để tránh tiêu KNB/nguyên bảo/phí ẩn.
+
+## #85 — TQ/LL/PV chạm tâm boss rồi bật ra vòng xa (build `401b353d63b0`)
+
+**User yêu cầu**: "sửa lỗi thiên quan linh lung phù văn, cho nhân vật chạy vào tâm boss rồi mới chạy ra xa, nhớ là thời gian chạy chỉ vài ms."
+
+**Audit**: `08-range-evidence.centreTapAllowed()` có một cổng cấm cứng `STAGE_KIND || LINH_LUNG || PHU_VAN`, nên cả ba map far-ring không bao giờ chạy state machine `centreTapTick()` dù nó đã có sẵn chuỗi `moveTo(tâm)` → `moveTo(vòng 310)`. Khi được phép trước đây, pha vào `1800ms` / pha ra `2200ms` giữ nhân vật ở melee quá lâu; stall guard `1200ms` cũng không phù hợp với recoil vài ms. `00-skill-pacing.maBeginCenterTap()` còn ép kẹt tối thiểu `200ms`, kéo dài whitelist waypoint tâm dù pha đã ngắn.
+
+**Sửa**:
+- Bỏ cổng cấm cứng; giữ nguyên các gate an toàn: `!transforming()`, `scope.inside`, `FAR_RING_SCOPES`, actor/session, còn sống, không hidden/manual/event/halt. Trong Ma Thần vẫn cấm chạm tâm.
+- `CENTRE_TAP_IN_MS=8`, `CENTRE_TAP_OUT_MS=12`, `CENTRE_TAP_STALL_MS=60`; bỏ `Math.max(200,...)` trong `maBeginCenterTap()` thành `Math.max(4,...)`, default `8ms`. Tick vẫn chạy theo far-ring ask gap (~30ms), nên đây là ngưỡng nhả pha chứ không thêm timer/sender mới.
+- Probe vẫn 1 lần/wave (`CENTRE_PROBE_MAX=1`), cooldown 6000ms, wave key theo `curLv/finishLevel/currLv` từng map; post-boss tap vẫn giữ 1 probe dự phòng.
+- Thêm `centreTapMs` cạnh `centreTap` trong `KVPV_TH300.status(false)` để đọc cấu hình thực tế.
+
+**Giữ nguyên**: hai cặp `forceClaim('08-centre-tap'/'08-centre-tap-exit',90,'movement')` + `withdraw`, `ST.ownMove`, `beginCenterTap()`/`beginRingRecovery()`/`endCenterTap()`, whitelist waypoint tâm trong `09-modes.guardEntryMove()` và `09-range-keeper310.guardApproach()`, radial goal 300..310, target/range/cooldown/RPC, một người gửi, broad `farSupport`, `01.safeContext()`, exit/TQ scope contract. Không forge `Trts`/`Tmvx`/`1012`, không `finishLevel`.
+
+**Verify**: `node --check` 2 file OK; `npm run build` → V1 `401b353d63b0` (127 module), ESM `e5db1c15dafa`; `npm run scenarios:check` `failures:[]`; bundle có marker `centreTapMs`/`CENTRE_TAP_STALL_MS`. Live: tab ngoài TQ báo `centreTapMs={inMs:8,outMs:12,stallMs:60,radius:12,scopes:[THIEN_QUAN,LINH_LUNG,PHU_VAN]}`; tab Linh Lung tầng 1587 có `centreTap.taps=1`, `probeAttempts=1`, `doneKey='probe/LINH_LUNG/2021/1587#1'`, `active:false` — recoil đã chạy xong, không kẹt ở tâm.
+
+**Giới hạn**: thời gian giữa hai lệnh `moveTo` vẫn chịu chu kỳ scan far-ring (~30ms) và tốc độ path native; các hằng 8/12ms là ngưỡng nhả pha, không ép client teleport. Không đổi xác suất trúng hay damage server.

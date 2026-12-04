@@ -145,16 +145,16 @@ const ma={enabled:true,goal:310,tolerance:24,intervalMs:200,arcDeg:12,holds:0,ca
 let ringRecoveryUntil=0;
 let centerTapUntil=0,centerTapPoint=null;
 // Leaving the core ends the tap window immediately. Otherwise the movement
-// guards keep whitelisting the old core waypoint for the rest of the 1.8s
-// window and a late native chase can pull the actor back in after the radial
-// exit has already been issued.
+// guards keep whitelisting the old core waypoint and a late native chase can
+// pull the actor back in after the radial exit has already been issued.
 function maEndCenterTap(){centerTapUntil=0;centerTapPoint=null;return null;}
 function maBeginRingRecovery(){maEndCenterTap();ringRecoveryUntil=Date.now()+1500;}
 function maRingRecovery(){return Date.now()<ringRecoveryUntil;}
-function maBeginCenterTap(point,ms=1800){
+function maBeginCenterTap(point,ms=8){
   const x=Number(point?.x),y=Number(point?.y);
   centerTapPoint=Number.isFinite(x)&&Number.isFinite(y)?{x,y}:null;
-  centerTapUntil=centerTapPoint?Date.now()+Math.max(200,Number(ms)||1800):0;
+  // A few-ms recoil must not be silently stretched back to 200ms here.
+  centerTapUntil=centerTapPoint?Date.now()+Math.max(4,Number(ms)||8):0;
   return centerTapPoint;
 }
 function maCenterTap(){return Date.now()<centerTapUntil?centerTapPoint:null;}

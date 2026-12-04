@@ -4057,7 +4057,7 @@ __esmLocal299=status;
 
       positionTolerance:CFG.tolerance,positionRetries:ST.positionRetries,positionWaypointExtra:ST.positionOffset,nativeArrivalSnap:ST.arrivalSnap,nativeArrivalExtraTolerance:ST.arrivalSnap?1:0,movementCommands:ST.moves,recoveryResumes:ST.resumes,hitrunPhase:ST.lastOwnerPhase,
 
-      positioning:ST.positioning,castBlock:ST.castBlock,blockedBy:ST.blockedBy,ringRecovery:{at:ST.ringRecoveryAt,distance:ST.ringRecoveryDistance,retries:ST.ringRecoveryRetries},centreTap:{...ST.centerTap},lastBossKey:ST.lastBossKey,lastBossPos:ST.lastBossPos?{...ST.lastBossPos}:null,farRecoveries:ST.farRecoveries||0,farRecoveryLast:ST.farRecoveryLast??null,paceMs:currentPace(),scanMs:CFG.scanMs,scheduledScanMs:ST.scheduledScanMs,effectiveScanMs:effectiveScanMs(),farAskGapMs:Number(W.KVPV_FAR_ASK_GAP_MS??30),adaptivePacing:pacer?.status()??null,fastCasts:ST.fastCasts,blockedNativeSteering:ST.blockedSteering,
+      positioning:ST.positioning,castBlock:ST.castBlock,blockedBy:ST.blockedBy,ringRecovery:{at:ST.ringRecoveryAt,distance:ST.ringRecoveryDistance,retries:ST.ringRecoveryRetries},centreTap:{...ST.centerTap},centreTapMs:{inMs:CENTRE_TAP_IN_MS,outMs:CENTRE_TAP_OUT_MS,stallMs:CENTRE_TAP_STALL_MS,radius:CENTRE_TAP_RADIUS,scopes:FAR_RING_SCOPES.slice()},lastBossKey:ST.lastBossKey,lastBossPos:ST.lastBossPos?{...ST.lastBossPos}:null,farRecoveries:ST.farRecoveries||0,farRecoveryLast:ST.farRecoveryLast??null,paceMs:currentPace(),scanMs:CFG.scanMs,scheduledScanMs:ST.scheduledScanMs,effectiveScanMs:effectiveScanMs(),farAskGapMs:Number(W.KVPV_FAR_ASK_GAP_MS??30),adaptivePacing:pacer?.status()??null,fastCasts:ST.fastCasts,blockedNativeSteering:ST.blockedSteering,
 
       castAttempts:ST.castAttempts,confirmedCastHitPairs:ST.confirmedPairs,blockedOtherSkills:ST.blocked,
 
@@ -4202,7 +4202,10 @@ __esmLocal398=recoverFarRing;
   //     spawn, then return to the 310 band.
   // Every probe is a native moveTo under the movement lane; it never claims a
   // target, casts, sends RPC, or changes cooldowns.
-  const CENTRE_TAP_RADIUS=12,CENTRE_TAP_IN_MS=1800,CENTRE_TAP_OUT_MS=2200;
+  // User order (2026-12-04): TQ/LL/PV center→ring recoil must be a few ms,
+  // not a 1.8s/2.2s melee hold. The tick still advances on the far-ring scan
+  // (~30ms), so these are phase release floors rather than new timers.
+  const CENTRE_TAP_RADIUS=12,CENTRE_TAP_IN_MS=8,CENTRE_TAP_OUT_MS=12,CENTRE_TAP_STALL_MS=60;
   // A boss that the native client has not detected cannot be selected at the
   // 310 ring. Touch the last known boss core once, then return.
   // Phù Văn previously shuttled in/out forever because a loose eligible gate
@@ -4233,13 +4236,10 @@ __esmLocal398=recoverFarRing;
   }
 
   function centreTapAllowed(scope){
-    // All three far-ring maps now cast from the 310 ring through the skill
-    // package. A core tap walks into melee and returns before that sweep, so
-    // none of them may arm the post-boss tap or the next-boss probe. Thiên
-    // Quan is included: a fresh entry could inherit an old core waypoint and
-    // arrive at distance 0 before the radial exit ran.
+    // TQ/LL/PV are now allowed: the recoil is bounded to 8ms in + 12ms out,
+    // and the wave-scoped probe budget stays at one. The old blanket block
+    // kept these maps stuck outside the client's detectable core range.
     const kind=String(scope?.kind??'');
-    if(kind===STAGE_KIND||kind==='LINH'+'_LUNG'||kind==='PHU'+'_VAN')return false;
     // Ma Than transform skills are cast from the 310 ring. Touching the boss
     // core while transformed made the actor walk into melee and stall the
     // skill sweep, so neither the post-boss tap nor the next-boss probe may
@@ -4297,13 +4297,13 @@ __esmLocal398=recoverFarRing;
     if(!pos||!a||goal===null){ST.lastReason='centre_tap_no_position';return true;}
     const d=Math.hypot(a.x-pos.x,a.y-pos.y);
     if(r.m?.running?.()===true&&!forceExit){
-      // A native path can stay "running" on a blocked waypoint forever, which
-      // used to hold the whole caster at centre_tap_native_move_in_flight.
-      // Stop it only after 1.2s with no real position progress.
+      // A native path can stay "running" on a blocked waypoint forever. With
+      // the few-ms recoil, one far-ring tick of no progress is already enough
+      // to stop it so the radial exit can be issued on the next tick.
       const now=Date.now();
       if(!ct.runAt){ct.runAt=now;ct.runX=a.x;ct.runY=a.y;}
       const moved=Number.isFinite(ct.runX)&&Number.isFinite(ct.runY)?Math.hypot(a.x-ct.runX,a.y-ct.runY):0;
-      if(now-ct.runAt>=1200&&moved<0.5){
+      if(now-ct.runAt>=CENTRE_TAP_STALL_MS&&moved<0.5){
         ST.ownMove=true;try{r.m.stop?.();}finally{ST.ownMove=false;}
         ct.runAt=0;ct.runX=null;ct.runY=null;
         ST.lastReason='centre_tap_stalled_native_move_stopped';return true;
