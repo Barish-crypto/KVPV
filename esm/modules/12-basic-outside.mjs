@@ -1,6 +1,6 @@
 /* ===== KVPV SRC =====
- * Đánh map treo và đường lộ.
- * Map treo là map thường AFK, chấm đỏ 57 chỉ nhận thưởng treo máy, không phải một phó bản riêng. normalMapClear khi scene thường, không nhiệm vụ, không hold sự kiện, không ưu tiên đội boss, daily rảnh.
+ * Đánh mọi map trong game ngoài 3 far-ring; far-ring do TH300 giữ.
+ * Gói skill dùng chung cho mọi map trong game. TH300 giữ 3 map far-ring; controller này nhận mọi map còn lại (thị trấn, nhiệm vụ, sự kiện, phó bản) khi có quái native hợp lệ. Scene vẫn chặn sự kiện/đội boss/UI/dead/hidden như cũ.
  * approachNormalMap đi tới điểm trên vòng 310, không chạy tới chân quái. |d-310|<=5 hoặc d<1 thì trả false để nhánh cast chạy.
  * Đã ở trong vòng mà mover còn chạy thì stop, rồi khi đã đứng và đủ 800 ms thì bước ra 310.
  * Cast gọi combat.combat(id) rồi KVPV_GAP_SKILL_RETREAT. Hook _f7t chỉ gọi sweep khi isValidRange. selectSkill của tick bị thay bằng KVPV_MAP_SKILL_SWEEP khi ở ngoài và trong tầm.
@@ -218,12 +218,21 @@ export function initialize(){
   const outside=__captureESMFunction((__esmLocal5=(()=>(__getKVPV7()??__getKVPV12())?.inside?.()===false)),"outside");
 
   const sceneType=__captureESMFunction((__esmLocal6=(()=>Number(W._ft?._po?.ins?.getCfgById?.(Number(W._C?._Mn?._Cn?.currentID))?.[7]))),"sceneType");
+  // One package on every in-game map. TH300 owns the far-ring scopes; this
+  // controller owns every other live scene, including missions/events/dungeons.
+  // The old common-AFK/mission-idle whitelist left those maps with no target
+  // search and no ring approach. Only the real safety gates remain: owned actor,
+  // live map identity, event hold, boss-team priority (UI/dead/hidden and the
+  // far-ring handoff are checked by tick() before any call reaches here).
   const normalMapClear=__captureESMFunction((__esmLocal7=(()=>{
-    const map=Number(W._C?._Mn?._Cn?.currentID),daily=__getKVPV4()?.quickState?.();
-    return W._Ba?._$a?.SceneUtil?.isCommonScene===true&&Number.isSafeInteger(map)&&map>0&&
-      Number(W._Ba?._$a?._yo?.ins?.intoSce?.[0])===map&&W._Ba?._$a?._yo?.ins?.isInMission!==true&&
-      !__getKVPV6()?.hold?.()&&__getKVPV3()?.priority?.()!==true&&
-      (daily?.running!==true||['rảnh','ranh'].includes(String(daily?.job??'').toLowerCase()));
+    const scene=W._Ba?._$a?._yo?.ins;
+    const live=Number(W._C?._Mn?._Cn?.currentID),entry=Number(scene?.intoSce?.[0]);
+    const map=Number.isSafeInteger(live)&&live>0?live:entry;
+    const inScene=Number.isSafeInteger(map)&&map>0&&
+      (!Number.isSafeInteger(entry)||entry<=0||entry===map||scene?.isInMission===true);
+    const owned=actor!==''&&String(W._Ba?._rJ?._O$?.ins?.actorId??'')===actor&&
+      W.__KVPV_UNIVERSAL_HALTED!==true;
+    return owned&&inScene&&!__getKVPV6()?.hold?.()&&__getKVPV3()?.priority?.()!==true;
   })),"normalMapClear");
   const beastScene=__captureESMFunction((__esmLocal8=(()=>sceneType()===49)),"beastScene");
   const beastReady=__captureESMFunction((__esmLocal9=(c=>!beastScene()||__getKVPV2()?.basicCombatReady?.(c?.target)===true)),"beastReady");
@@ -881,7 +890,7 @@ __esmLocal63=tick;
   function status(){return {enabled:S.enabled,active:S.hooks.length>0&&outside(),intervalMs:S.timerMs,activePollMs:skillPriority==='basic_force_default'?1:4,idlePollMs:16,roadPollMs:100,rapidPoll:S.rapidPoll,skillClientWaitMs:null,combo:road()?'native_combat':skillPriority,skillPriority,nextPreferred:skillPriority==='basic_force_default'?'basic':skillPriority==='interleaved'?S.prefer:'tuyet_hoc',
     defaultBasicForce:{enabled:skillPriority==='basic_force_default',active:S.forceActive,skillIds:(W.KVPV_SKILL_CATALOG?.basicIds??[8001,8002,8003,8004,8005,8007,8008,8009,8006,8010,8011,8012,8013]).slice(),cooldownFalseReturns:S.forceCooldownReads,animationFalseReads:S.forceAnimationReads,animationPatched:S.forceAnimationPatched,animationForced:!!forcedTween,serverCooldownModified:false},basicClientWaitMs:road()?null:castGap(),basicAttempts:S.basicAttempts,tuyetHocAttempts:S.tuyetHocAttempts,
 
-    roadMelee:{active:road(),targetSearches:S.targetSearches,basicOnly:roadForce(),basicSkill:roadForce()?[8001,8002,8003,8004,8005,8007,8008,8009,8006,8010,8011,8012,8013]:null,nativeCooldownBypass:roadForce()&&S.forceActive,aoePriority:false,radius:__getKVPV9()?.approachDistance??80,distance:S.role?roadDistance(S.role,S.role.getComponent?.(W._d?._Yct?._Het)):null,fullBasicRotation:true,nativeCombat:road()},normalMapClear:{eligible:normalMapClear(),targetSearches:S.normalMapSearches,targetType:1,nativeSelection:true,moves:S.normalMapMoves},adaptiveCombo:adaptiveStatus(),attempts:S.attempts,blockedSkills:S.blocked,reason:S.reason,lastError:S.lastError,
+    roadMelee:{active:road(),targetSearches:S.targetSearches,basicOnly:roadForce(),basicSkill:roadForce()?[8001,8002,8003,8004,8005,8007,8008,8009,8006,8010,8011,8012,8013]:null,nativeCooldownBypass:roadForce()&&S.forceActive,aoePriority:false,radius:__getKVPV9()?.approachDistance??80,distance:S.role?roadDistance(S.role,S.role.getComponent?.(W._d?._Yct?._Het)):null,fullBasicRotation:true,nativeCombat:road()},normalMapClear:{eligible:normalMapClear()&&outside(),allMaps:true,map:liveScene(),sceneType:sceneType(),targetSearches:S.normalMapSearches,targetType:1,nativeSelection:true,moves:S.normalMapMoves},adaptiveCombo:adaptiveStatus(),attempts:S.attempts,blockedSkills:S.blocked,reason:S.reason,lastError:S.lastError,
 
     note:roadForce()?'Road Trial BASIC FORCE runs only against native in-range monsters; approach and target selection stay native.':'Road native combat stays available when BASIC FORCE is disabled.'};}
 __esmLocal64=status;

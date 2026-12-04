@@ -4,24 +4,24 @@ Log ngày `.workbuddy-ai/memory/YYYY-MM-DD.md`; chi tiết `CODEBASE_AUDIT.md`. 
 ## Shortcut/build
 - "mở 2 acc" = junction `C:\Users\admin\.kvpv-edge-link` + `9222`; Default=...946, Profile3=...941.
 - Source `esm/modules/*.mjs` → build FULL/ESM/MANIFEST+Edge (core `live/core.cjs`); verify `npm run build` + `scenarios:check`.
-- Hot-reload per tab; inject=thêm bản sao→reload. Edge attach lấy URL từ `getTargets()`; host init try/catch + `KVPV_INIT_ERRORS`.
+- Hot-reload per tab; inject=thêm bản sao→reload. Edge attach từ `getTargets()`; host init try/catch + `KVPV_INIT_ERRORS`.
 
 ## Policy
 - Extend code có sẵn; không wrapper/style/test mới; giữ API/thứ tự/gate. Chỉ 2 báo cáo: `CODEBASE_AUDIT.md`, `OPTIMIZATION_REPORT.md`.
-- Không KNB/fee/GM/holy; `allowKNB=false`. Giữ `MAP_SKILL_SWEEP(_COMMIT)`,`GAP_SKILL_RETREAT`,`PLAYER_ASK_AT`,`ENTRY_POLICY.manual`,`EVENT_PRIORITY`,`farSupport`; Host 98 ON. Popup 200ms; `freeInvite` ok, `paidText`/callback lạ→manual.
+- Không KNB/fee/GM/holy; `allowKNB=false`. Giữ `MAP_SKILL_SWEEP(_COMMIT)`,`GAP_SKILL_RETREAT`,`PLAYER_ASK_AT`,`ENTRY_POLICY.manual`,`EVENT_PRIORITY`,`farSupport`; Host 98 ON. Popup 200ms; `freeInvite` ok, lạ→manual.
 - `EVENT_SCHEDULE.priority`: số nhỏ hơn quan trọng hơn; đang mở thắng chưa mở, cùng mở `priority→end→key`. Không đụng `deferInBossScope()`/`23.priority_over_event`.
 - `01.safeContext()` cổng duy nhất. `KVPV_SCENE_ENTRY_GUARD` không bọc `rqEtScene`; `exit(reason)`=API thoát duy nhất (`isInMission`+`checkEnterScene(0,false)===true`→`rqEtScene(0,1)`; `ok:true` chỉ mới gửi).
 - Lanes `player|companion|movement`: movement thắng trước; `forceClaim()` cấp cứu; một cửa sổ = một sender (`01`→`03`→`04`).
 
 ## Combat
-- `1039`→`Tmvx` là lệnh; damage chỉ từ `Trts`→`1012` (không phải ACK). Không forge/ép hit. `candidate()` chỉ nhận `_rtt/_wet`; `foreignDamage` chỉ báo cáo.
-- Basic cd0≠spam; `8006` nhảy cd10s opt-in, `8007..8009` cần row native. Sweep bắt đầu `pace.basicCursor`; LL/PV dùng player order.
+- `1039`→`Tmvx` là lệnh; damage chỉ từ `Trts`→`1012`, không ACK. Không forge/ép hit. `candidate()` chỉ nhận `_rtt/_wet`; `foreignDamage` chỉ báo cáo.
+- Basic cd0≠spam; `8006` nhảy cd10s opt-in, `8007..8009` cần row native. Sweep bắt đầu `pace.basicCursor`; LL/PV dùng player order. Gói sweep mọi map: TH300 giữ far-ring, BASIC10 nhận map còn lại (bỏ whitelist common/AFK; giữ event/boss/UI handoff).
 - TH: budget `(seen+landed)/landed` cap 40; `thLanded` đếm `1001..1008`. `thUcbRank()`→`preferredTh/thRanked`+auto-lock; 0 hit+unconfirmed≥budget→-1; Burst 30s/1s mặc định.
-- Companion: bỏ holy proc/passive; gate `row[2]`; drift 9 key. Pet bypass `_jh` gap 200. `ADAPTIVE_GAP_KEYS` ngoài drift; `adaptiveLanes:false`=preset. Skill UCB: damage/skillId→EWMA+prior+bonus .35 sau ≥2 cast; pet `8012`; `skillUcb:false` tắt.
-- Band 300..310 (LL/PV 305), radial 1500ms; TQ scope type-35+entry/curScene, latch 8s; reselect ≤1/s `(id,occ)`. Centre tap TQ/LL/PV 8/12ms, stall 60ms; status `TH300.centreTapMs`.
+- Companion: bỏ holy proc/passive; gate `row[2]`; drift 9 key. Pet bypass `_jh` gap 200. `ADAPTIVE_GAP_KEYS` ngoài drift; `adaptiveLanes:false`=preset. Skill UCB: EWMA+prior+bonus .35 sau ≥2 cast; pet `8012`; `skillUcb:false` tắt.
+- Band 300..310 (LL/PV 305); TQ scope type-35+entry/curScene, latch 8s; reselect ≤1/s `(id,occ)`. Centre tap TQ/LL/PV 8/12ms, stall 60ms; status `TH300.centreTapMs`.
 
 ## Scene/features
-- Lease `finish()/release()`; pending 30s→release; map không đổi=nuốt, 3→relogin; `serverMs()` lọc `_Sa.svrTime`. TQ focus OFF chặn LL/PV.
-- `stageGate`: đủ wave+0 quái→xoá `m.auto`; exit cần `auto===false`. Kẹt TQ 30s no-boss/rỗng/no-cast; `bossProof` chặn target lạ, LL/PV 60s; status `farWatchdog.*`. Acc phụ: 1 exit nuốt+30s stageComplete→`recoverFrozenStage()` 1 lần/stageKey (10m); wave mới xoá key.
-- TQ: `11` chỉ press auto khi `stageBossMatches`; clear auto khi no-boss; stageKey/evidence persist `sessionStorage`/actor; `selectTar` cap 3; probe key gồm wave.
+- Lease `finish()/release()`; pending 30s→release; map giữ=nuốt, 3→relogin; `serverMs()` lọc `_Sa.svrTime`. TQ focus OFF chặn LL/PV.
+- `stageGate`: đủ wave+0 quái→xoá `m.auto`; exit cần `auto===false`. Kẹt TQ 30s no-boss/rỗng/no-cast; `bossProof` chặn target lạ, LL/PV 60s. Acc phụ: 1 exit nuốt+30s→`recoverFrozenStage()` 1 lần/stageKey (10m); wave mới xoá key.
+- TQ: `11` chỉ press auto khi `stageBossMatches`; clear auto khi no-boss; evidence persist sessionStorage/actor; `selectTar` cap 3; probe key gồm wave.
 - Linh Lung TẮT mặc định (latch thiếu/`'1'`=off); bật khi user yêu cầu; `maxFloorsPerRun=1`; reload tab sau cài tower.
