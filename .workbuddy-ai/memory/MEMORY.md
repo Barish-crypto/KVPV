@@ -1,15 +1,15 @@
 # KVPV Memory
-Log ngày `.workbuddy-ai/memory/YYYY-MM-DD.md`; chi tiết `CODEBASE_AUDIT.md`. **User order**: đổi code/build ghi cả hai.
+Log ngày `.workbuddy-ai/memory/`; chi tiết `CODEBASE_AUDIT.md`. **User order**: đổi code/build ghi cả hai.
 
 ## Shortcut/build
 - "mở 2 acc" = junction `C:\Users\admin\.kvpv-edge-link` + `9222`; Default=...946, Profile3=...941.
-- Source `esm/modules/*.mjs` → build FULL/ESM/MANIFEST+Edge (core `live/core.cjs`); verify `npm run build` + `scenarios:check`.
-- Hot-reload per tab; inject=thêm bản sao→reload. Edge attach từ `getTargets()`; host init try/catch + `KVPV_INIT_ERRORS`.
+- Source `esm/modules/*.mjs` → build FULL/ESM/MANIFEST+Edge (core `live/core.cjs`); verify `npm run build` + `scenarios:check`. `install.ps1` stop host giữ EXE trước csc (CS0016).
+- Hot-reload/tab; inject=thêm bản sao→reload. Edge attach từ `getTargets()`; init try/catch + `KVPV_INIT_ERRORS`.
 
 ## Policy
-- Extend code có sẵn; không wrapper/style/test mới; giữ API/thứ tự/gate. Chỉ 2 báo cáo: `CODEBASE_AUDIT.md`, `OPTIMIZATION_REPORT.md`.
+- Extend code có sẵn; không wrapper/style/test mới; giữ API/gate. Chỉ 2 báo cáo: `CODEBASE_AUDIT.md`, `OPTIMIZATION_REPORT.md`.
 - Không KNB/fee/GM/holy; `allowKNB=false`. Giữ `MAP_SKILL_SWEEP(_COMMIT)`,`GAP_SKILL_RETREAT`,`PLAYER_ASK_AT`,`ENTRY_POLICY.manual`,`EVENT_PRIORITY`,`farSupport`; Host 98 ON. Popup 200ms; `freeInvite` ok, lạ→manual.
-- `EVENT_SCHEDULE.priority`: số nhỏ hơn quan trọng hơn; đang mở thắng chưa mở, cùng mở `priority→end→key`. Không đụng `deferInBossScope()`/`23.priority_over_event`.
+- `EVENT_SCHEDULE.priority`: số nhỏ hơn quan trọng hơn; cùng mở `priority→end→key`. Không đụng `deferInBossScope()`/`23.priority_over_event`.
 - `01.safeContext()` cổng duy nhất. `KVPV_SCENE_ENTRY_GUARD` không bọc `rqEtScene`; `exit(reason)`=API thoát duy nhất (`isInMission`+`checkEnterScene(0,false)===true`→`rqEtScene(0,1)`; `ok:true` chỉ mới gửi).
 - Lanes `player|companion|movement`: movement thắng trước; `forceClaim()` cấp cứu; một cửa sổ = một sender (`01`→`03`→`04`).
 

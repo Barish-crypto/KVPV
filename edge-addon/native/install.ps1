@@ -17,6 +17,24 @@ $launcherPath=Join-Path $PSScriptRoot 'Launcher.cs'
 # Dung chung host; khong ghi de EXE dang phuc vu Edge khi them Chrome.
 if($BuildOnly -or -not(Test-Path -LiteralPath $exePath) -or
    (Get-Item -LiteralPath $launcherPath).LastWriteTimeUtc -gt (Get-Item -LiteralPath $exePath).LastWriteTimeUtc){
+  # Edge keeps this EXE mapped while an add-on tab is attached, so csc cannot
+  # overwrite it (CS0016). Stop only hosts launched from this exact path;
+  # Edge respawns them on the next native message.
+  $nativeHosts=@(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
+    Where-Object { $_.ExecutablePath -eq $exePath })
+  foreach($nativeProc in $nativeHosts){
+    Stop-Process -Id $nativeProc.ProcessId -Force -Confirm:$false -ErrorAction SilentlyContinue
+  }
+  if($nativeHosts.Count -gt 0){
+    $released=$false
+    for($i=0;$i -lt 20 -and -not $released;$i++){
+      try{
+        $probe=[IO.File]::Open($exePath,[IO.FileMode]::Open,[IO.FileAccess]::Write,[IO.FileShare]::None)
+        $probe.Dispose();$released=$true
+      }catch{Start-Sleep -Milliseconds 150}
+    }
+    if(-not $released){throw 'Cannot release KVPV native host executable; close the game tabs using the add-on and retry'}
+  }
   & $compiler /nologo /target:exe (('/out:'+$exePath)) $launcherPath
   if($LASTEXITCODE -ne 0){throw 'Cannot compile native host'}
 }
