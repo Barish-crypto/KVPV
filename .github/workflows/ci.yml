@@ -1,0 +1,156 @@
+name: KVPV V1 CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  NODE_VERSION: '20'
+
+jobs:
+  build-and-verify:
+    name: Build & Verify Artifacts
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Setup Rust toolchain
+        uses: actions-rs/toolchain@v1
+        with:
+          toolchain: stable
+          target: wasm32-unknown-unknown
+          override: true
+
+      - name: Build project
+        run: npm run build
+        env:
+          KVPV_VERIFY_MAINTENANCE: '1'
+
+      - name: Verify MANIFEST.json exists
+        run: |
+          if [ ! -f MANIFEST.json ]; then
+            echo "::error::MANIFEST.json not found after build"
+            exit 1
+          fi
+
+      - name: Verify build artifacts
+        run: |
+          node -e "
+          const fs = require('fs');
+          const crypto = require('crypto');
+          const manifest = JSON.parse(fs.readFileSync('MANIFEST.json', 'utf8'));
+
+          // Verify FULL bundle hash
+          const fullContent = fs.readFileSync(manifest.file);
+          const fullHash = crypto.createHash('sha256').update(fullContent).digest('hex');
+          if (fullHash !== manifest.sha256) {
+            console.error('FULL hash mismatch:', fullHash, '!=', manifest.sha256);
+            process.exit(1);
+          }
+          console.log('FULL hash OK:', fullHash.slice(0, 16));
+
+          // Verify ESM bundle hash
+          const extContent = fs.readFileSync(manifest.extension.file);
+          const extHash = crypto.createHash('sha256').update(extContent).digest('hex');
+          if (extHash !== manifest.extension.sha256) {
+            console.error('ESM hash mismatch:', extHash, '!=', manifest.extension.sha256);
+            process.exit(1);
+          }
+          console.log('ESM hash OK:', extHash.slice(0, 16));
+
+          // Verify rust WASM hash
+          const wasmContent = fs.readFileSync('rust-core/target/wasm32-unknown-unknown/release/kvpv_rust_core.wasm');
+          const wasmHash = crypto.createHash('sha256').update(wasmContent).digest('hex');
+          if (wasmHash !== manifest.rustCore.sha256) {
+            console.error('WASM hash mismatch:', wasmHash, '!=', manifest.rustCore.sha256);
+            process.exit(1);
+          }
+          console.log('WASM hash OK:', wasmHash.slice(0, 16));
+
+          // Verify module count matches
+          if (manifest.modules.length !== manifest.liveModules.length + manifest.embeddedModules.length) {
+            console.warn('Module count: total=' + manifest.modules.length + ', live=' + manifest.liveModules.length + ', embedded=' + manifest.embeddedModules.length);
+          }
+          console.log('Modules:', manifest.modules.length, '| Live:', manifest.liveModules.length, '| Embedded:', manifest.embeddedModules.length);
+          "
+
+      - name: Verify syntax of generated bundles
+        run: |
+          node --check KVPV_V1_FULL.js
+          node --check KVPV_V1_ESM.js
+          node --check KVPV_SCAN_LIVE_PATCH.js
+          echo "All bundles syntax OK"
+
+      - name: Build Android userscript
+        run: node build-android.cjs
+
+      - name: Verify Android artifacts
+        run: |
+          if [ ! -f android/KVPV_ANDROID.user.js ] || [ ! -f android/KVPV_ANDROID.zip ]; then
+            echo "::error::Android artifacts not found"
+            exit 1
+          fi
+          node --check android/KVPV_ANDROID.user.js
+          echo "Android userscript syntax OK"
+
+      - name: Upload all artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: kvpv-v1-build-${{ github.sha }}
+          path: |
+            KVPV_V1_FULL.js
+            KVPV_V1_ESM.js
+            KVPV_SCAN_LIVE_PATCH.js
+            MANIFEST.json
+            edge-addon/core.js
+            android/KVPV_ANDROID.user.js
+            android/KVPV_ANDROID.zip
+          retention-days: 7
+
+      - name: Create build summary
+        run: |
+          MANIFEST=$(cat MANIFEST.json)
+          BUILD_ID=$(echo "$MANIFEST" | node -e "console.log(JSON.parse(require('fs').readFileSync(0,'utf8')).buildId)")
+          EXT_ID=$(echo "$MANIFEST" | node -e "console.log(JSON.parse(require('fs').readFileSync(0,'utf8')).extension.buildId)")
+          RUST_HASH=$(echo "$MANIFEST" | node -e "console.log(JSON.parse(require('fs').readFileSync(0,'utf8')).rustCore.sha256.slice(0,12))")
+
+          echo "## Build Summary" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Artifact | Value |" >> $GITHUB_STEP_SUMMARY
+          echo "|----------|-------|" >> $GITHUB_STEP_SUMMARY
+          echo "| Build ID | $BUILD_ID |" >> $GITHUB_STEP_SUMMARY
+          echo "| Extension Build ID | $EXT_ID |" >> $GITHUB_STEP_SUMMARY
+          echo "| Rust WASM | $RUST_HASH |" >> $GITHUB_STEP_SUMMARY
+          echo "| Modules | $(echo "$MANIFEST" | node -e "console.log(JSON.parse(require('fs').readFileSync(0,'utf8')).modules.length)") |" >> $GITHUB_STEP_SUMMARY
+          echo "| Live Modules | $(echo "$MANIFEST" | node -e "console.log(JSON.parse(require('fs').readFileSync(0,'utf8')).liveModules.length)") |" >> $GITHUB_STEP_SUMMARY
+          echo "| Embedded Modules | $(echo "$MANIFEST" | node -e "console.log(JSON.parse(require('fs').readFileSync(0,'utf8')).embeddedModules.length)") |" >> $GITHUB_STEP_SUMMARY
+
+  # Optional: Test build on Windows runner (if self-hosted)
+  # build-windows:
+  #   name: Build on Windows
+  #   runs-on: windows-latest
+  #   steps:
+  #     - uses: actions/checkout@v4
+  #     - uses: actions/setup-node@v4
+  #       with: { node-version: '20', cache: 'npm' }
+  #     - run: npm ci
+  #     - uses: actions-rs/toolchain@v1
+  #       with: { toolchain: stable, target: wasm32-unknown-unknown }
+  #     - run: npm run build
+  #       env: { KVPV_VERIFY_MAINTENANCE: '1' }

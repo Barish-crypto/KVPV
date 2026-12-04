@@ -12,7 +12,14 @@ const bundleCache = new Map();
 function moduleCatalog(root) {
   const esmDir = path.join(root, 'esm');
   const manifest = JSON.parse(fs.readFileSync(path.join(esmDir, 'manifest.json'), 'utf8'));
-  const schema = require(path.join(root, 'live', 'desktop-controls.cjs')).moduleSchema;
+  // The native host is a long-running process and require() pins this module
+  // forever. Its schema comes from dashboard JSON files that can change while
+  // the host stays alive, so a cached copy made the payload advertise 98 old
+  // modules while the freshly built FULL contained 119. The bridge then saw a
+  // module-set mismatch and never injected the repaired bundle. Re-read it.
+  const controlsPath = path.join(root, 'live', 'desktop-controls.cjs');
+  delete require.cache[require.resolve(controlsPath)];
+  const schema = require(controlsPath).moduleSchema;
   const moduleNames = new Set(manifest.modules.map(module => module.name));
   const selectable = Object.keys(schema);
   if (selectable.some(name => !moduleNames.has(name))) throw new Error('Control schema contains a module outside the ESM catalog.');
@@ -20,9 +27,13 @@ function moduleCatalog(root) {
   const initialized = manifest.initializedModules;
   const initializedSet = new Set(initialized);
   const baseline = initialized.filter(name => !Object.hasOwn(schema, name));
-  // The dashboard needs this catalog before the user can enable its dispatcher.
+  // Control plane plus the two foundation APIs the built-in profile needs
+  // before tick() reaches 04-engine / 09-boss-unified. Keep them selectable.
+  const bootstrapExtras = new Set([
+    '01-red-dot-module.js', '72-desktop-control.js', '09-modes.js'
+  ]);
   const bootstrap = initialized.filter(name =>
-    !Object.hasOwn(schema, name) || name === '01-red-dot-module.js');
+    !Object.hasOwn(schema, name) || bootstrapExtras.has(name));
   const selectableOrder = [
     ...initialized.filter(name => Object.hasOwn(schema, name)),
     ...manifest.modules.map(module => module.name).filter(name => Object.hasOwn(schema, name) && !initializedSet.has(name))

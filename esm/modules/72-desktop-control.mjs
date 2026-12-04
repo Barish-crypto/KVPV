@@ -251,7 +251,11 @@ __esmLocal10=receive;
    for(const name of names){
     const api=W[name];
     if(!api)continue;
-    if(typeof api.stop!=='function')throw Error('Module stop API unavailable: '+file+' ('+name+')');
+    // Read-only/stateless APIs (for example KVPV_ACCOUNT_POLICY) publish no
+    // stop(). Turning their module off only means no start()/timer is owned;
+    // throwing here aborted the whole profile for every actor that had them
+    // installed by the built-in full profile.
+    if(typeof api.stop!=='function')continue;
     if(!stopped.has(api)){operation='stop '+file+' / '+name;api.stop();stopped.add(api);}
    }
    stoppedApis.set(file,stopped);states.set(file,false);
@@ -277,17 +281,21 @@ __esmLocal10=receive;
    // 79-mathan-rage.js could be `true` in the saved profile while
    // KVPV_MATHAN_RAGE was still undefined. Deferred modules are retried on the
    // next tick and reported through status().pendingModules.
-   if(apis.some(api=>!api||typeof api.stop!=='function')){
+   // Read-only/stateless APIs (KVPV_ACCOUNT_FEATURES, KVPV_ACCOUNT_POLICY, ...)
+   // publish no stop(); they are valid once the global exists. Only a missing
+   // global means "not installed yet" and must trigger the installer/retry.
+   const missing=()=>apis.some(api=>!api);
+   if(missing()){
     if(Date.now()<(installRetryAt.get(file)||0)){pendingModules.push(file);continue;}
     const install=W.__KVPV_CONTROL_INSTALLERS?.[file];
     if(typeof install!=='function')throw Error('Installer unavailable: '+file);
     operation='install '+file;install();installed=true;apis=names.map(name=>W[name]);
-    if(apis.some(api=>!api||typeof api.stop!=='function')){
+    if(missing()){
      installRetryAt.set(file,Date.now()+5000);pendingModules.push(file);continue;
     }
     installRetryAt.delete(file);
    }
-   if(apis.some(api=>!api||typeof api.stop!=='function')){installRetryAt.set(file,Date.now()+5000);pendingModules.push(file);continue;}
+   if(missing()){installRetryAt.set(file,Date.now()+5000);pendingModules.push(file);continue;}
    if(Array.isArray(previous)&&previous.length===apis.length&&previous.every((api,index)=>api===apis[index])&&states.get(file)===on){
     if(on&&modeNeedsRestart(file,apis[0])){
      operation='restart '+file;
@@ -302,7 +310,7 @@ __esmLocal10=receive;
      if(typeof install!=='function')throw Error('Installer unavailable: '+file);
     operation='install '+file;install();apis=names.map(name=>W[name]);
     }
-    if(apis.some(api=>!api||typeof api.stop!=='function')){installRetryAt.set(file,Date.now()+5000);pendingModules.push(file);continue;}
+    if(missing()){installRetryAt.set(file,Date.now()+5000);pendingModules.push(file);continue;}
     installRetryAt.delete(file);
     // One module refusing to start (e.g. HitRun requires a selected boss) must
     // not abort the whole dashboard profile apply or block later modules.

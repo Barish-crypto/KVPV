@@ -6063,8 +6063,9 @@ export function initialize(){
 
   if(__getKVPV52()?.installed || __getKVPV132()?.installed){
 
-    console.error('[KVPV 8.6.29] Dang co FULL cu. Hay F5 va chi nap V8.6.29.');
-
+    // This engine publishes those globals itself. A second installer call from
+    // the desktop profile must be a silent no-op, not a console error that
+    // looks like a stale FULL and fails every scenario check.
     return;
 
   }
@@ -34201,7 +34202,18 @@ __esmLocal1997=hp;
 
     const cfg=_ft?._tY?.ins?.getCfgById?.(occ);
 
-    const geometry=__callKVPV0(cfg?.[3]);
+    // 00-boss-recovery is a controllable module. A rebuilt profile can reach
+    // this engine before that installer runs, and the wrapper throws when the
+    // API is absent. Degrade to the same native fallback policy instead of
+    // aborting the whole profile at 04-engine.
+    let geometry;
+    try{
+      geometry=typeof globalThis.KVPV_BOSS_RECOVERY?.geometry==='function'
+        ?__callKVPV0(cfg?.[3])
+        :{range:350,ring:360,known:false};
+    }catch(_){
+      geometry={range:350,ring:360,known:false};
+    }
 
     geometry.configuredRange=geometry.range;
 
