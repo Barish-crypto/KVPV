@@ -8,7 +8,7 @@ This repository contains the source code for the KVPV V1 automation tool, design
 
 ```
 KVPV_TU_DONG_GITHUB_EXTENSION/
-├── src/                  # Legacy source snapshot; not used by builds
+├── src/                  # ⚠️ LEGACY SNAPSHOT — do not use for builds or changes; see src/README.md
 ├── esm/                  # Canonical ESM modules and runtime entry
 ├── edge-addon/           # Edge browser extension
 ├── git-sync/             # GitHub auto-sync tools
@@ -32,7 +32,7 @@ KVPV_TU_DONG_GITHUB_EXTENSION/
 2. Optimize the edited module and its directly affected hot paths for runtime cost (see "Code Optimization" below); do not change behavior, ownership, gates, or policy.
 3. `npm run build` bundles the ESM source into `KVPV_V1_FULL.js`. The extension does not run the ESM artifact.
 4. The Edge addon loads KVPV Live FULL (`KVPV_V1_FULL.js`) for every character. Do not inject `KVPV_V1_ESM.js` or rebuild a per-character ESM runtime.
-5. Keep `src/` as a legacy snapshot only; never use it as the source for new changes or builds.
+5. Keep `src/` as a legacy reference only (see `src/README.md`); never use it as the source for new changes or builds. Module catalog labels in `01-red-dot-module.mjs` now reference `esm/` paths.
 6. After every code change, create a git commit immediately without asking. Include the build hash in the commit message when relevant. Do not push unless the user explicitly asks.
 
 ## Code Optimization (all modules)
