@@ -1,1 +1,1 @@
-C:\Users\admin\.workbuddy-ai\binaries\node\versions\22.22.2-6\node.exe
+C:\Program Files\nodejs\node.exe

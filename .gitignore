@@ -26,3 +26,12 @@ PROJECT_RESEARCH_REPORT.md
 
 # Codex local config
 .codex/
+
+# WorkBuddy local diagnostics - not source, never commit
+.workbuddy-ai/output/
+.workbuddy-ai/accuracy_*.png
+.workbuddy-ai/stats_crop.png
+.workbuddy-ai/ascii_digits.py
+.workbuddy-ai/glyph_montage.py
+.workbuddy-ai/accuracy_crop.py
+health_check_output.txt

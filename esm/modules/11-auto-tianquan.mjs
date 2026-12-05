@@ -64,11 +64,11 @@ export function initialize(){
   function tqBossProof(scope){
     if(String(scope?.kind??'')!==STAGE_KIND||scope?.inside!==true)return true;
     // Cache boss proof to avoid flaky reads (sync with 09-modes logic)
-    const cached=S._tqBossProofCache;
+    const cached=autoVuot._tqBossProofCache;
     const fresh=W.KVPV_TQ_SCOPE?.status?.()?.stageBossMatches===true;
-    if(fresh){S._tqBossProofCache={proof:true,at:Date.now()};return true;}
+    if(fresh){autoVuot._tqBossProofCache={proof:true,at:Date.now()};return true;}
     if(cached?.proof===true&&Date.now()-(cached.at??0)<2000)return true;
-    S._tqBossProofCache={proof:false,at:Date.now()};
+    autoVuot._tqBossProofCache={proof:false,at:Date.now()};
     return false;
   }
   function stageGate(leaseOwner,settle=false,entry=false,scope=W.KVPV_FAR_SCOPE?.status?.()){

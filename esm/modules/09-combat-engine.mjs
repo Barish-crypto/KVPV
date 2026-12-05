@@ -98,7 +98,7 @@ export function initialize(){
  }
 __esmLocal2=ring;
 
- const S={enabled:false,armed:false,busy:false,timer:null,timerMs:10,lastTimerTickAt:null,schedulerLagMs:0,casts:0,checks:0,lastSkill:null,reason:'off',error:'',cursor:0,sweep:{cursor:0,basicCursor:0,basicStreak:0,weave:false,lastAt:-Infinity,pending:null},lastTargetSearchAt:0,targetSearches:0,reasonCounts:Object.create(null),lastCastAt:0,lastCooldown:null,lastCooldownAt:0,lastTargetType:null,knownSkillIds:[],filteredCloseSkillIds:[],lastNativeSelectedSkill:null,lastNativeSelectionPreview:null,nativeSelectionWaitMs:null,confirmedRangedAvailable:[],ringDistance:null,ringReady:false,ringGoal:null,lastRange:null,moveBase:null,moveApplied:null};
+ const S={enabled:false,armed:false,busy:false,timer:null,timerMs:10,lastTimerTickAt:null,schedulerLagMs:0,casts:0,checks:0,lastSkill:null,reason:'off',error:'',cursor:0,sweep:{cursor:0,basicCursor:0,basicStreak:0,weave:false,lastAt:-Infinity,pending:null},lastTargetSearchAt:0,targetSearches:0,reasonCounts:Object.create(null),lastCastAt:0,lastCooldown:null,lastCooldownAt:0,lastTargetType:null,knownSkillIds:[],filteredCloseSkillIds:[],lastNativeSelectedSkill:null,lastNativeSelectionPreview:null,nativeSelectionWaitMs:null,confirmedRangedAvailable:[],ringDistance:null,ringReady:false,ringGoal:null,lastRange:null,moveBase:null,moveApplied:null,_knownBeforeCache:null,_skillRowsVersion:0,_selectionKnownCache:null,_selectionVersion:0};
  const fastPollReasons=new Set(['native_cast_requested','native_selection_boundary','native_selection_changed','no_native_ready_skill','native_skill_not_enabled','filtered_close_range_skill']);
  // native_cast_requested is intentionally polled at 16ms by the explicit branch
  // below (post-cast ask gate), so it is not an "immediate" reason here.
@@ -297,12 +297,20 @@ __esmLocal7=recordReason;
    if(firstRing.needed&&!firstRing.ok){S.reason=scope?.kind==='EXPEDITION'?'waiting_expedition_cast_distance':'waiting_distance_310';return;}
    // Inspect native selection before interpreting the shared range gate.
    // isValidRange() has no skill-id parameter; false may concern selected melee skill 1001.
-   const knownBefore=new Set();
-   const skillIdOf=__captureESMFunction((__esmLocal9=(x=>Number(x[0]))),"");
-   for(const row of (skill._rtt??[]))if(Array.isArray(row))knownBefore.add(skillIdOf(row));
-   for(const row of (skill._wet??[]))if(Array.isArray(row))knownBefore.add(skillIdOf(row));
-   S.knownSkillIds=ids.filter(__captureESMFunction((__esmLocal10=(id=>knownBefore.has(id))),""));
-   S.confirmedRangedAvailable=S.knownSkillIds.filter(__captureESMFunction((__esmLocal11=(id=>confirmedRanged.has(id))),""));
+   const knownBefore=S._knownBeforeCache;
+   // Simple content fingerprint: length of rtt+wet + first readyAt
+   const rttLen=(skill._rtt??[]).length,wetLen=(skill._wet??[]).length;
+   const firstReady=(skill._rtt??[])[0]?.[1]??(skill._wet??[])[0]?.[1]??0;
+   const fingerprint=rttLen+','+wetLen+','+firstReady;
+   if(!knownBefore||knownBefore.fingerprint!==fingerprint){
+     const set=new Set(),skillIdOf=x=>Number(x[0]);
+     for(const row of (skill._rtt??[]))if(Array.isArray(row))set.add(skillIdOf(row));
+     for(const row of (skill._wet??[]))if(Array.isArray(row))set.add(skillIdOf(row));
+     S._knownBeforeCache={fingerprint,set};
+   }
+   const knownSet=S._knownBeforeCache.set;
+   S.knownSkillIds=ids.filter(id=>knownSet.has(id));
+   S.confirmedRangedAvailable=S.knownSkillIds.filter(id=>confirmedRanged.has(id));
    const rangeResult=typeof combat.isValidRange==='function'?combat.isValidRange():null;
    S.lastRange=rangeResult;
    if(rangeResult===false){S.reason='native_out_of_range';return;}
@@ -348,23 +356,30 @@ __esmLocal7=recordReason;
    if(cooldownFinal!==false){S.reason=cooldownFinal===true?'native_cooldown':'native_cooldown_unknown';return;}
    if(Date.now()-Number(W.KVPV_PLAYER_ASK_AT??-Infinity)<askGap()){S.reason='ask_gap';return;}
    const selection=previewNativeSelection(skill);
-   const known=new Set();
-   const rowIdOf=__captureESMFunction((__esmLocal13=(x=>Number(x[0]))),"");
-   for(const row of selection.rows)if(Array.isArray(row))known.add(rowIdOf(row));
+   // Cache known skills from selection rows to avoid per-tick Set creation
+   const known=S._selectionKnownCache;
+   // Fingerprint over every row id so a rotation cannot reuse a stale set.
+   const selFingerprint=selection.rows.map(r=>Number(r?.[0]??0)).join(',');
+   if(!known||known.fingerprint!==selFingerprint){
+     const set=new Set(),rowIdOf=x=>Number(x[0]);
+     for(const row of selection.rows)if(Array.isArray(row))set.add(rowIdOf(row));
+     S._selectionKnownCache={fingerprint:selFingerprint,set};
+   }
+   const selectionKnownSet=S._selectionKnownCache.set;
    const transformIds=activeTransformSkillIds(selection.rows);
    // Without a transform skill the union is just the fixed module list; skip the
    // per-dispatch Set + spread on that common path.
    const enabledIds=transformIds.length?[...new Set([...ids,...transformIds])]:ids;
-   S.knownSkillIds=enabledIds.filter(__captureESMFunction((__esmLocal14=(id=>known.has(id))),""));
+   S.knownSkillIds=enabledIds.filter(id=>selectionKnownSet.has(id));
    S.lastNativeSelectionPreview=Number.isSafeInteger(selection.id)?selection.id:null;
    const kind=__getKVPV5()?.status?.()?.kind;
    const strictlyRanged=rangedKinds.has(kind);
-   const ordered=enabledIds.filter(__captureESMFunction((__esmLocal15=(id=>known.has(id))),""));
-   S.filteredCloseSkillIds=strictlyRanged?ordered.filter(__captureESMFunction((__esmLocal16=(id=>!confirmedRanged.has(id)&&!transformIds.includes(id))),"")):[];
+   const ordered=enabledIds.filter(id=>selectionKnownSet.has(id));
+   S.filteredCloseSkillIds=strictlyRanged?ordered.filter(id=>!confirmedRanged.has(id)&&!transformIds.includes(id)):[];
    if(selection.boundary){S.nativeSelectionWaitMs=selection.waitMs;S.reason='native_selection_boundary';return;}
    if(!Number.isSafeInteger(selection.id)||selection.id<=0){S.reason='no_native_ready_skill';return;}
    if(!enabledIds.includes(selection.id)){S.reason='native_skill_not_enabled';return;}
-   if(!selection.forced&&!known.has(selection.id)){S.reason='no_native_ready_skill';return;}
+   if(!selection.forced&&!selectionKnownSet.has(selection.id)){S.reason='no_native_ready_skill';return;}
    if(strictlyRanged&&!confirmedRanged.has(selection.id)&&!transformIds.includes(selection.id)){S.reason='filtered_close_range_skill';return;}
    if(Date.now()-Number(W.KVPV_PLAYER_ASK_AT??-Infinity)<askGap()){S.reason='ask_gap';return;}
    W.KVPV_PLAYER_ASK_AT=Date.now();W.KVPV_PLAYER_ASK_OPEN=true;

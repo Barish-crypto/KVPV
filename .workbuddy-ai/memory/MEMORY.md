@@ -3,8 +3,12 @@ Log ngày `.workbuddy-ai/memory/`; chi tiết `CODEBASE_AUDIT.md`. **User order*
 
 ## Shortcut/build
 - "mở 2 acc" = junction `C:\Users\admin\.kvpv-edge-link` + `9222`; Default=...946, Profile3=...941.
-- Source `esm/modules/*.mjs` → build FULL/ESM/MANIFEST+Edge (core `live/core.cjs`); verify `npm run build` + `scenarios:check`. `install.ps1` stop host giữ EXE trước csc (CS0016).
+- Source `esm/modules/*.mjs` → build FULL/ESM/MANIFEST+Edge (core `live/core.cjs`); verify **`npm run build` only** (AGENTS.md hiện cấm test/scenarios). `install.ps1` stop host giữ EXE trước csc (CS0016). `node build-android.cjs` sau build để khớp userscript/ZIP.
+- `.gitignore` ignore `.workbuddy-ai/output/*`, ảnh/script OCR, `health_check_output.txt`; riêng `.workbuddy-ai/memory/` vẫn track.
 - Hot-reload/tab; inject=thêm bản sao→reload. Edge attach từ `getTargets()`; init try/catch + `KVPV_INIT_ERRORS`.
+- `moduleCatalog` bootstrap extras: `01-red-dot-module.js`, `72-desktop-control.js`, `09-modes.js` (FULL gọi `receive()` ngay sau bootstrap; thiếu 72 ⇒ FRAME ERROR). Vẫn xoá `require.cache[desktop-controls.cjs]` mỗi lần đọc schema: native host chạy dài nếu không sẽ giữ payload 98 module cũ, bridge từ chối inject bundle 119 module. Không bootstrap mọi `initializedModules` (05-event-manager cần prerequisite riêng).
+- `04-engine.recoveryGeometry()` fallback 350/360 khi `KVPV_BOSS_RECOVERY` chưa cài; guard `MAIN_SOLO/V881 installed` no-op im lặng vì tick gọi installer lần hai.
+- `72-desktop-control.tick()` bỏ qua API không có `stop()` ở **cả** nhánh tắt và bật; `19-account-features.js` có `KVPV_ACCOUNT_FEATURES` stateless. Chỉ global thiếu mới vào `pendingModules`/installer.
 
 ## Policy
 - Extend code có sẵn; không wrapper/style/test mới; giữ API/gate. Chỉ 2 báo cáo: `CODEBASE_AUDIT.md`, `OPTIMIZATION_REPORT.md`.
@@ -12,6 +16,7 @@ Log ngày `.workbuddy-ai/memory/`; chi tiết `CODEBASE_AUDIT.md`. **User order*
 - `EVENT_SCHEDULE.priority`: số nhỏ hơn quan trọng hơn; cùng mở `priority→end→key`. Không đụng `deferInBossScope()`/`23.priority_over_event`.
 - `01.safeContext()` cổng duy nhất. `KVPV_SCENE_ENTRY_GUARD` không bọc `rqEtScene`; `exit(reason)`=API thoát duy nhất (`isInMission`+`checkEnterScene(0,false)===true`→`rqEtScene(0,1)`; `ok:true` chỉ mới gửi).
 - Lanes `player|companion|movement`: movement thắng trước; `forceClaim()` cấp cứu; một cửa sổ = một sender (`01`→`03`→`04`).
+- `09` cache native selection phải dùng `selectionKnownSet` (từ `selection.rows`), `knownSet` chỉ là `_rtt/_wet`; fingerprint gồm **mọi id**. `11.tqBossProof` cache là `autoVuot._tqBossProofCache` — module không có biến `S`.
 
 ## Combat
 - `1039`→`Tmvx` là lệnh; damage chỉ từ `Trts`→`1012`, không ACK. Không forge/ép hit. `candidate()` chỉ nhận `_rtt/_wet`; `foreignDamage` chỉ báo cáo.
