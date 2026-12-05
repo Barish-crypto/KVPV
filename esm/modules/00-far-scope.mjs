@@ -188,7 +188,19 @@ __esmLocal5=truTien;
 
   const TOWER_KIND='LINH'+'_LUNG',RUNE_KIND='PHU'+'_VAN',STAGE_KIND='THIEN'+'_QUAN';
 
-  function status(){    const ll=tower();
+  // status() is read by every combat/scope gate in the same tick. Keep a
+  // sub-tick snapshot so the 5-6 native probes run once instead of repeatedly;
+  // a copy is returned so callers cannot mutate the cached scope.
+  let statusCacheAt=0,statusCache=null;
+  function status(){
+    const now=Date.now();
+    if(statusCache&&now-statusCacheAt<4)return {...statusCache};
+    const value=resolveStatus();
+    statusCache=value;statusCacheAt=now;
+    return {...value};
+  }
+
+  function resolveStatus(){    const ll=tower();
 
     // Physical map wins over module state. The TQ focus pause switches
     // KVPV_LINHLUNG_TH.enabled off, but the actor can still walk into Linh

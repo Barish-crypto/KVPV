@@ -18,6 +18,7 @@ Log ngày `.workbuddy-ai/memory/`; chi tiết `CODEBASE_AUDIT.md`. **User order*
 - Lanes `player|companion|movement`: movement thắng trước; `forceClaim()` cấp cứu; một cửa sổ = một sender (`01`→`03`→`04`).
 - `09` cache native selection phải dùng `selectionKnownSet` (từ `selection.rows`), `knownSet` chỉ là `_rtt/_wet`; fingerprint gồm **mọi id**. `11.tqBossProof` cache là `autoVuot._tqBossProofCache` — module không có biến `S`.
 - Red-dot 141 Thám hiểm: nút "xong nhanh" hiện khi `_Ba.__W._$J.inst.getPrigeState(1)===2` (chỉ actor chính `...946`); gọi `_Ba._Ab._VIt.inst.onKeyFinshAdventure(id)` → `TWDF` cho `getAllIds()` (≤4, theo `yL`). Phụ `...941` `prige=0` ⇒ giữ luồng claim/mini/accept/explore cũ. Gate bằng native privilege, không hardcode actor id.
+- `00-far-scope.status()` cache snapshot **4 ms** rồi trả bản copy; caller không được mutate cache. `tower`/`status4` từng chiếm 2–3% CPU profile trong TQ, sau cache xuống ~0,4%. Giữ nguyên thứ tự probe physical-map-first.
 
 ## Combat
 - `1039`→`Tmvx` là lệnh; damage chỉ từ `Trts`→`1012`, không ACK. Không forge/ép hit. `candidate()` chỉ nhận `_rtt/_wet`; `foreignDamage` chỉ báo cáo.
