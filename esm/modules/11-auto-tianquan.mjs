@@ -48,7 +48,7 @@ export function initialize(){
   // 03-daily-core holds every auto press on every map so each boss/mob can
   // spawn first.
   const autoVuot={pressed:0,entries:0,mapEntries:0,lastAt:0,lastReason:'idle',ware:null,ready:false,nativeAuto:false,
-    entryArmed:false};
+    entryArmed:false,commonExit:{since:0,lastAt:0,count:0}};
   function stageWave(){
     const m=W._Ba?._Co?._Mo?.ins;
     if(!m)return {m:null,wave:NaN,needed:NaN};
@@ -167,6 +167,27 @@ export function initialize(){
     if(String(scope?.kind??'')===STAGE_KIND&&scope?.inside===true&&
        W._Ba?._$a?._yo?.ins?.isInMission!==true){
       const mapModel=stageWave().m;
+      // A type-35 TQ instance can lose its native mission flag while the
+      // client calls it a common scene. Writing `auto` then does nothing:
+      // no wave advances and no boss proof can appear. Standoff long enough
+      // to prove it is not a wave gap, then use the existing exit API with
+      // the narrow commonStage allowance and let the normal OUTSIDE entry
+      // path bring us back. Bounded by 60s cooldown and 02-scene's own gates.
+      if(W._Ba?._$a?.SceneUtil?.isCommonScene===true&&!tqBossProof(scope)){
+        const now=Date.now();
+        if(!autoVuot.commonExit.since)autoVuot.commonExit.since=now;
+        if(now-autoVuot.commonExit.since>=30000&&
+           now-Number(autoVuot.commonExit.lastAt||0)>=60000){
+          autoVuot.commonExit.lastAt=now;autoVuot.commonExit.count++;
+          const result=W.KVPV_SCENE_ENTRY_GUARD?.exit?.('tq_common_scene_stall',{commonStage:true});
+          autoVuot.lastReason=result?.ok===true?'tq_common_scene_exit_sent':
+            'tq_common_scene_exit_denied:'+String(result?.reason||'unknown');
+          __getKVPV9()?.diagnostics?.record?.({type:'tq_common_scene_exit',ok:result?.ok===true,
+            reason:String(result?.reason||''),lv:Number(mapModel?.curLv??0),at:now});
+          if(result?.ok===true)autoVuot.commonExit.since=0;
+          return;
+        }
+      }else autoVuot.commonExit.since=0;
       if(mapModel?.auto===true&&Date.now()-autoVuot.lastAt>TU_VUOT_SETTLE_MS){
         try{mapModel.auto=false;}
         catch(error){autoVuot.lastReason='stale_map_auto_clear_error';return;}
@@ -264,7 +285,7 @@ export function initialize(){
         ware:autoVuot.ware,ready:autoVuot.ready,nativeAuto:autoVuot.nativeAuto,
         bossProof:tqBossProof(W.KVPV_FAR_SCOPE?.status?.()),
         settleMs:settle,settleInMs:at?Math.max(0,settle-(Date.now()-at)):0,
-        presses:autoVuot.pressed,entries:autoVuot.entries,mapEntries:autoVuot.mapEntries,lastPressAt:autoVuot.lastAt,
+        presses:autoVuot.pressed,entries:autoVuot.entries,mapEntries:autoVuot.mapEntries,commonExits:autoVuot.commonExit.count,lastPressAt:autoVuot.lastAt,
         reason:autoVuot.lastReason};
     }
   });

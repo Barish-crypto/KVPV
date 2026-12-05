@@ -1472,3 +1472,19 @@ User chọn "UCB skill companion (Recommended)" sau khi đã có UCB Tuyệt H�
 **Verify**: `node --check` 2 file OK; `git -c core.whitespace=cr-at-eol diff --check` sạch; `npm run build` → V1 `17ff31ad407d` (127 module), ESM `9559a9e1ecee`; `node build-android.cjs` đồng bộ. Sau reload tab `...a0a1`: `KVPV_BASIC10.status().outsideStall` và `KVPV_COMBAT_STALL.status().outsideStall` đều có `waitMs:60000`, `cooldownMs:15000`, `rearms:0`, `errors:{}`, `scope:'OUTSIDE'`, reason hiện tại `combat_dispatch_wait` — đúng trạng thái sẽ được watchdog xử lý nếu giữ nguyên 60 s. Không chạy test suite theo chỉ thị dự án.
 
 **Giới hạn**: watchdog chỉ sửa controller của chính nó; không sửa server không spawn quái, popup lạ, event/manual hold hay lease bị module khác giữ (các trường hợp đó cố ý dừng). `selectTar` vẫn là lệnh native monsters-only, giới hạn 3 lần/generation nên không spam. Cần quan sát một ca stall thật để xác nhận `rearms` tăng và cast trở lại sau đó.
+
+## #91 — TQ map mà game đánh dấu common scene: thoát có gate riêng (build `45b6d423852c`)
+
+**Triệu chứng (02:47, actor `...946`)**: sau khi bật profile đêm, vẫn đơ dù bản #89 đã chạy `mapEntries=42`. Live: map `2996`, `scope.kind=THIEN_QUAN`, `inside:true`, nhưng `stage.isInMission=false` **và** `SceneUtil.isCommonScene=true`, `curScene=35`, `curWare=0/3`, `monsters=6` có `occ=110003` trong khi `expectedOcc=229369`, `bossProof=false`. `09.farWatchdog`: `blindMs≈146s`, `stuckReason='tq_no_boss'`, `castCount` đứng ở 2628, `recoveries=102`, `exits=3`; `TH300` kẹt `ring_recovery` ở distance `262` thay vì 310.
+
+**Nguyên nhân mới**: bản #89 chỉ bấm `m.auto` để mở ải. Ở trạng thái này native không `challenge()` được (client nghĩ đang ở common scene), nên cờ bị xoá/bấm lại theo chu kỳ ~10 s (`mapEntries` tăng nhưng `entries=0`, `curWare` vẫn 0). `09.frozenStageExit` và `KVPV_SCENE_ENTRY_GUARD.recover()` đều bị chặn vì `isInMission!==true` / `document.hidden=true` — trong khi game vẫn mô phỏng ở tab ẩn. Đọc native: `checkEnterScene(0,false)===true`, `rqEtScene` có sẵn, tức client vẫn cho rời map.
+
+**Sửa**:
+- `esm/modules/02-scene.mjs`: `requestSceneExit(reason,opts)` chấp nhận `opts.commonStage===true` chỉ khi `KVPV_TQ_SCOPE.status()` báo `inside`, `type===35` và `SceneUtil.isCommonScene===true`. Khi đó mới bỏ qua gate `isInMission!==true`; mọi gate khác (halt/dead/UI/manual/event) và `checkEnterScene(0,false)` vẫn giữ nguyên. Không có quyền này thì `exit()` vẫn trả `not_in_mission` như cũ.
+- `esm/modules/11-auto-tianquan.mjs`: trong nhánh map-TQ-không-có-ải của #89, nếu `isCommonScene===true && !tqBossProof(scope)` thì khởi động đồng hồ riêng; sau **30 s** gọi `exit('tq_common_scene_stall',{commonStage:true})`, cooldown **60 s** giữa hai lần, đếm `status().commonExits`, ghi diagnostic `{type:'tq_common_scene_exit',ok,reason,lv,at}`. Sau khi exit gửi thành công, reset đồng hồ để đường `enterFromCommon()` ở OUTSIDE lo phần vào lại ải.
+
+**Giữ nguyên**: contract `exit()` cho mọi caller khác, `checkEnterScene(0,false)` là authority cuối, `01.safeContext()`, manual/event/UI/dead/halt, một người gửi, không `finishLevel`, không forge packet/damage. Không dùng `recover()`/relogin trong ca tab ẩn.
+
+**Verify**: `node --check` 2 file OK, `git -c core.whitespace=cr-at-eol diff --check` sạch; `npm run build` → V1 `45b6d423852c` (127 module), ESM `c4abee6e7055`, Android đồng bộ. Sau build renderer của tab game trở nên không phản hồi CDP (`Runtime.evaluate`/`Page.getFrameTree` timeout, 0 execution context) nên chưa đọc được `commonExits` tăng — cần kiểm tra lại khi tab phản hồi. Không chạy test suite theo chỉ thị dự án.
+
+**Giới hạn**: nếu native `checkEnterScene(0,false)` từ chối thì `exit()` trả `native_denied` và hệ thống chỉ thử lại sau 60 s (không ép server). Ca này khác #89: #89 sửa "không có ải", #91 sửa "có map TQ nhưng client nghĩ là common scene".

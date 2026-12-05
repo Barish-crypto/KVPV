@@ -272,7 +272,7 @@ export function initialize(){
   function syncHold(){return sceneEntryStatus();}
   function registerSource(){return sceneEntryStatus();}
   function installSceneEntryGuard(){return sceneEntryStatus();}
-  function requestSceneExit(reason){
+  function requestSceneExit(reason,opts){
     try{
       const user=W._Ba?._rJ?._O$?.ins;
       if(W.__KVPV_UNIVERSAL_HALTED===true)return {ok:false,reason:'halted'};
@@ -281,7 +281,15 @@ export function initialize(){
       if(W.KVPV_ENTRY_POLICY?.manual===true)return {ok:false,reason:'manual_entry_policy'};
       if(W.KVPV_EVENT_PRIORITY?.hold?.()===true)return {ok:false,reason:'event_hold'};
       const scene=W._Ba?._$a?._yo?.ins;
-      if(scene?.isInMission!==true)return {ok:false,reason:'not_in_mission'};
+      // Narrow exception: a type-35 Thiên Quan instance can lose its native
+      // mission flag while the client still reports the common scene. The
+      // normal `isInMission` gate must stay for every other caller; only the
+      // TQ owner may ask to leave this verified broken state, and native
+      // checkEnterScene(0) below still has the final authority.
+      const tq=W.KVPV_TQ_SCOPE?.status?.();
+      const commonStage=opts?.commonStage===true&&tq?.inside===true&&
+        Number(tq?.type)===35&&W._Ba?._$a?.SceneUtil?.isCommonScene===true;
+      if(scene?.isInMission!==true&&!commonStage)return {ok:false,reason:'not_in_mission'};
       const controller=W._Ba?._sst?._Cht?.inst;
       if(!controller||typeof controller.rqEtScene!=='function')return {ok:false,reason:'no_scene_controller'};
       const map=Number(W._C?._Mn?._Cn?.currentID??scene?.intoSce?.[0]);
