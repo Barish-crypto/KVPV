@@ -207,7 +207,7 @@ export function initialize(){
 
   const actor=String(W.__KVPV_OWN_ACTOR_ID||'');
 
-  const S={enabled:true,timer:null,timerMs:16,rapidPoll:false,hooks:[],role:null,lastCast:-Infinity,attempts:0,blocked:0,reason:'starting',lastError:'',prefer:'basic',cursor:0,basicCursor:0,basicReady:new Map(),sweep:{cursor:0,basicCursor:0,weave:false,lastAt:-Infinity,pending:null},targetSearches:0,normalMapSearches:0,lastNormalMapSearch:-Infinity,lastNormalApproach:-Infinity,normalMapMoves:0,basicAttempts:0,tuyetHocAttempts:0,forceActive:false,forceCombat:null,forceTarget:null,forceScene:null,forceCooldownReads:0,forceAnimationReads:0,forceAnimationPatched:0,hongHoangStage:null};
+  const S={enabled:true,timer:null,timerMs:16,rapidPoll:false,hooks:[],role:null,lastCast:-Infinity,attempts:0,blocked:0,reason:'starting',lastError:'',prefer:'basic',cursor:0,basicCursor:0,basicReady:new Map(),sweep:{cursor:0,basicCursor:0,weave:false,lastAt:-Infinity,pending:null},targetSearches:0,normalMapSearches:0,lastNormalMapSearch:-Infinity,lastNormalApproach:-Infinity,normalMapMoves:0,basicAttempts:0,tuyetHocAttempts:0,forceActive:false,forceCombat:null,forceTarget:null,forceScene:null,forceCooldownReads:0,forceAnimationReads:0,forceAnimationPatched:0,hongHoangStage:null,stall:{key:'',signature:'',since:0,lastSeen:0,lastAt:0,lastSelectAt:0,selects:0,rearms:0,lastReason:''}};
 
   const basic=__captureESMFunction((__esmLocal2=(id=>W.KVPV_SKILL_CATALOG?.isBasic?.(id)===true)),"basic");
 
@@ -240,6 +240,11 @@ export function initialize(){
 
   const roadForce=__captureESMFunction((__esmLocal11=(()=>road()&&skillPriority==='basic_force_default'&&__getKVPV9()?.enabled===true&&__getKVPV9()?.combatMode!=='basic8001')),"roadForce");
   const castGap=__captureESMFunction((__esmLocal12=(()=>{const n=Number(W.KVPV_ASK_GAP_MS??50);return Number.isFinite(n)&&n>=1&&n<=5000?n:50;})),"castGap");
+  // Bounded self-rearm for a normal map with no observable progress at all.
+  // Every counter below is owned by this controller; a genuine "no monsters"
+  // map keeps bumping normalMapSearches, so it never looks like a freeze.
+  const OUTSIDE_STALL_MS=60000,OUTSIDE_STALL_COOLDOWN_MS=15000;
+  const outsideStallMs=()=>{const n=Number(W.KVPV_OUTSIDE_STALL_MS);return Number.isFinite(n)&&n>=10000?n:OUTSIDE_STALL_MS;};
   // Poll faster only for an actionable target, never multiply native cast calls.
   // Never poll faster than the shared ask gate: rapidPoll used to run 1-4ms
   // while castGap() blocked every send, burning wakeups for nothing.
@@ -730,8 +735,41 @@ __esmLocal46=hook;
   }
 __esmLocal47=bind;
 
-
-  
+  // Normal maps had no recovery: 32-combat-stall only reported the symptom.
+  // Watch this controller's own progress counters; after a full minute with no
+  // cast, no target search and no approach move while every safety gate is
+  // clear, detach/rebind our hooks, reopen the cast gap and make at most three
+  // native target selections for this target generation. No new timer, no new
+  // sender, and no override of manual/event/UI/dead/hidden policy.
+  function observeOutsideStall(now,role,selector,combat){
+    const target=combat?.target;
+    const targetKey=[String(target?.property?.get?.('occ')??''),
+      String(target?.property?.get?.('id')??target?.id??'')].join('/');
+    const key=[String(liveScene()),String(sceneType()),targetKey].join('/');
+    const signature=[S.attempts,S.targetSearches,S.normalMapSearches,S.normalMapMoves].join('/');
+    const seenGap=now-Number(S.stall.lastSeen||0);
+    S.stall.lastSeen=now;
+    if(seenGap>outsideStallMs()){S.stall.since=now;return;}
+    if(S.stall.key!==key){S.stall.key=key;S.stall.signature=signature;S.stall.since=now;S.stall.selects=0;}
+    if(S.stall.signature!==signature){S.stall.signature=signature;S.stall.since=now;return;}
+    if(now-S.stall.since<outsideStallMs())return;
+    if(now-Number(S.stall.lastAt||0)<OUTSIDE_STALL_COOLDOWN_MS)return;
+    S.stall.lastAt=now;S.stall.rearms++;S.stall.lastReason=String(S.reason||'');
+    const previousReason=S.reason;
+    try{release();}catch(e){S.lastError=String(e?.message??e);}
+    S.lastCast=-Infinity;S.rapidPoll=false;
+    if(S.sweep){S.sweep.pending=null;S.sweep.lastAt=-Infinity;}
+    if(previousReason==='combat_dispatch_wait'){
+      try{W.KVPV?.core?.scene?.combat?.forceClaim?.('12-outside-stall',40,'player');}catch(e){S.lastError=String(e?.message??e);}
+    }
+    const user=W._Ba?._rJ?._O$?.ins;
+    if(typeof user?.selectTar==='function'&&S.stall.selects<3&&
+       now-Number(S.stall.lastSelectAt||0)>=800){
+      S.stall.selects++;S.stall.lastSelectAt=now;S.targetSearches++;
+      try{user.selectTar(1,-1);}catch(e){S.lastError=String(e?.message??e);}
+    }
+    S.reason='outside_stall_rearm';
+  }
 
   function tick(){try{
 
@@ -769,6 +807,12 @@ __esmLocal47=bind;
     if(Number(combat?.target?.property?.get?.('type'))===4){release();S.reason='player_target_yield_pvp';return;}
     syncAdaptiveTarget(combat.target);
     if(!beastReady(combat)){release();S.reason='beast_collect_or_unverified_boss';return;}
+
+    if(!road()&&normalMapClear()&&W._Ba?._rJ?._O$?.ins?.isDead!==true&&
+       Date.now()>=Number(W.__KVPV_USER_UI_UNTIL||0)&&
+       !(W.document?.hidden===true&&__getKVPV0()?.config?.pauseWhenHidden===true)){
+      observeOutsideStall(now,role,selector,combat);
+    }
 
     // Road BASIC FORCE: preserve the Road module's approach/target acquisition;
     // only take native combat ownership in verified melee range of a monster.
@@ -890,7 +934,7 @@ __esmLocal63=tick;
   function status(){return {enabled:S.enabled,active:S.hooks.length>0&&outside(),intervalMs:S.timerMs,activePollMs:skillPriority==='basic_force_default'?1:4,idlePollMs:16,roadPollMs:100,rapidPoll:S.rapidPoll,skillClientWaitMs:null,combo:road()?'native_combat':skillPriority,skillPriority,nextPreferred:skillPriority==='basic_force_default'?'basic':skillPriority==='interleaved'?S.prefer:'tuyet_hoc',
     defaultBasicForce:{enabled:skillPriority==='basic_force_default',active:S.forceActive,skillIds:(W.KVPV_SKILL_CATALOG?.basicIds??[8001,8002,8003,8004,8005,8007,8008,8009,8006,8010,8011,8012,8013]).slice(),cooldownFalseReturns:S.forceCooldownReads,animationFalseReads:S.forceAnimationReads,animationPatched:S.forceAnimationPatched,animationForced:!!forcedTween,serverCooldownModified:false},basicClientWaitMs:road()?null:castGap(),basicAttempts:S.basicAttempts,tuyetHocAttempts:S.tuyetHocAttempts,
 
-    roadMelee:{active:road(),targetSearches:S.targetSearches,basicOnly:roadForce(),basicSkill:roadForce()?[8001,8002,8003,8004,8005,8007,8008,8009,8006,8010,8011,8012,8013]:null,nativeCooldownBypass:roadForce()&&S.forceActive,aoePriority:false,radius:__getKVPV9()?.approachDistance??80,distance:S.role?roadDistance(S.role,S.role.getComponent?.(W._d?._Yct?._Het)):null,fullBasicRotation:true,nativeCombat:road()},normalMapClear:{eligible:normalMapClear()&&outside(),allMaps:true,map:liveScene(),sceneType:sceneType(),targetSearches:S.normalMapSearches,targetType:1,nativeSelection:true,moves:S.normalMapMoves},adaptiveCombo:adaptiveStatus(),attempts:S.attempts,blockedSkills:S.blocked,reason:S.reason,lastError:S.lastError,
+    roadMelee:{active:road(),targetSearches:S.targetSearches,basicOnly:roadForce(),basicSkill:roadForce()?[8001,8002,8003,8004,8005,8007,8008,8009,8006,8010,8011,8012,8013]:null,nativeCooldownBypass:roadForce()&&S.forceActive,aoePriority:false,radius:__getKVPV9()?.approachDistance??80,distance:S.role?roadDistance(S.role,S.role.getComponent?.(W._d?._Yct?._Het)):null,fullBasicRotation:true,nativeCombat:road()},normalMapClear:{eligible:normalMapClear()&&outside(),allMaps:true,map:liveScene(),sceneType:sceneType(),targetSearches:S.normalMapSearches,targetType:1,nativeSelection:true,moves:S.normalMapMoves},outsideStall:{...S.stall,waitMs:outsideStallMs(),cooldownMs:OUTSIDE_STALL_COOLDOWN_MS,sinceMs:S.stall.since?Date.now()-S.stall.since:null},adaptiveCombo:adaptiveStatus(),attempts:S.attempts,blockedSkills:S.blocked,reason:S.reason,lastError:S.lastError,
 
     note:roadForce()?'Road Trial BASIC FORCE runs only against native in-range monsters; approach and target selection stay native.':'Road native combat stays available when BASIC FORCE is disabled.'};}
 __esmLocal64=status;

@@ -136,6 +136,7 @@ export function initialize(){
        running:mode?.combatRunning??null},
      outside:{enabled:basics?.enabled??null,reason:basics?.reason??null,
        attempts:basics?.attempts??null,lastError:basics?.lastError??null},
+     outsideStall:basics?.outsideStall??null,
      engine:{enabled:engine?.enabled??null,reason:engine?.reason??null,
        lastResult:engine?.lastResult??null,lastReason:engine?.lastReason??null},
      basic310:{enabled:basic310?.enabled??null,reason:basic310?.reason??null,received:basic310?.received??null},

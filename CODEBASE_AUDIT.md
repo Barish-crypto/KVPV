@@ -1454,3 +1454,21 @@ User chọn "UCB skill companion (Recommended)" sau khi đã có UCB Tuyệt H�
 **Verify**: `node --check` + `git diff --check` sạch; `npm run build` → V1 `f644106a35bc` (127 module), ESM `600caa61653a`; `node build-android.cjs` đồng bộ userscript/ZIP. Sau build addon tự nạp lại: tab có `mapEntries:0` (field mới), `KVPV_INIT_ERRORS={}`, watchdog `blindMs:null`, `targetSelect.count:0`, `bossProof:true`; actor đã rời map TQ sang Linh Lung theo luồng automation thường. Không chạy test suite theo chỉ thị dự án.
 
 **Giới hạn**: nhánh mới chỉ bấm lại khi `KVPV_TQ_AUTO_CONTROL.requested=true`; nếu user tắt tự vượt/đang event/manual/UI thì cố ý không vào ải. `scope.floor` của TQ là `null` nên `targetSelect.key` vẫn thiếu lv/wave nhưng cap 3 đã chặn spam; không đổi key ở `09` trong đợt này.
+
+## #90 — Tự sửa đơ trên map thường (build `17ff31ad407d`)
+
+**User yêu cầu**: chọn phương án (1) sau khi được liệt kê các dạng đơ còn lại — "map thường `OUTSIDE` chỉ có `32-combat-stall` đọc, không tự recover".
+
+**Audit**: `12-basic-outside.mjs` là sender duy nhất của map thường, có timer 16 ms riêng nhưng không có watchdog tự sửa. Các lý do `waiting_native_target` / `waiting_native_range` / `combat_dispatch_wait` / `waiting_ready_skill_thuong_or_tuyet_hoc` có thể đứng vĩnh viễn nếu hook `_f7t`/`combat` bị hot-reload làm rơi, `S.lastCast` bị kẹt, sweep pending không commit, hoặc lane player bị owner cũ giữ. `32-combat-stall.snapshot()` chỉ trả `diagnosis:'possible_combat_stall'`; `recover()` của nó gọi `KVPV_XA_MENH_LV2.recover?.()` — không phải phục hồi controller map thường. Đồng thời phát hiện `__getKVPV_BASIC10()?.stop()` chỉ có `12` (stop bản cũ khi cài lại) và `30`/`99` (start lại), nên `S.enabled` không phải nguyên nhân chính.
+
+**Sửa** (`esm/modules/12-basic-outside.mjs`, 4 chỗ trong module có sẵn; `32-combat-stall.mjs` 1 chỗ đọc):
+- `S.stall` lưu `key` theo `map/sceneType/(occ,id)`, `signature` theo bốn counter do chính controller sở hữu (`attempts`, `targetSearches`, `normalMapSearches`, `normalMapMoves`), mốc `since/lastSeen/lastAt/lastSelectAt`, `selects`, `rearms`, `lastReason`.
+- `observeOutsideStall(now,role,selector,combat())` gọi từ đầu `tick()` nhưng chỉ khi `!road()`, `normalMapClear()`, actor/session hợp lệ, không dead/hidden/manual/UI/event. Signature đổi hoặc `lastSeen` gián đoạn quá ngưỡng thì reset đồng hồ — map không có quái vẫn gọi `selectTar` mỗi 800 ms nên `normalMapSearches` đổi và **không** bị coi là đơ.
+- Sau `KVPV_OUTSIDE_STALL_MS` mặc định `60 s` không có bất kỳ tiến triển nào: `release()` để tick sau `bind()` lại hook, `S.lastCast=-Infinity`, xoá `S.sweep.pending`, nếu reason cũ là `combat_dispatch_wait` thì `forceClaim('12-outside-stall',40,'player')`, và tối đa 3 lần `selectTar(1,-1)` cho một generation target (cách nhau 800 ms). Cooldown giữa hai lần tự sửa `15 s`. Không timer mới, không sender mới, không RPC/gói tin/giả cooldown.
+- `status().outsideStall` phơi toàn bộ trạng thái trên; `32-combat-stall.snapshot()` phơi thêm `outsideStall` để quan sát cùng snapshot diagnosis.
+
+**Giữ nguyên**: `01.safeContext()`, mọi gate dead/hidden/UI/event/boss-team/manual, role/selector/combat native, `isValidTarget`/`isValidRange`, `forceClaim` chỉ đúng cửa sổ stall, Road cadence, far-ring handoff, target/cooldown/RPC/packet, không KNB/fee/GM/holy, không forge damage. User vẫn có thể chỉnh ngưỡng read-only `window.KVPV_OUTSIDE_STALL_MS` (>=10 s).
+
+**Verify**: `node --check` 2 file OK; `git -c core.whitespace=cr-at-eol diff --check` sạch; `npm run build` → V1 `17ff31ad407d` (127 module), ESM `9559a9e1ecee`; `node build-android.cjs` đồng bộ. Sau reload tab `...a0a1`: `KVPV_BASIC10.status().outsideStall` và `KVPV_COMBAT_STALL.status().outsideStall` đều có `waitMs:60000`, `cooldownMs:15000`, `rearms:0`, `errors:{}`, `scope:'OUTSIDE'`, reason hiện tại `combat_dispatch_wait` — đúng trạng thái sẽ được watchdog xử lý nếu giữ nguyên 60 s. Không chạy test suite theo chỉ thị dự án.
+
+**Giới hạn**: watchdog chỉ sửa controller của chính nó; không sửa server không spawn quái, popup lạ, event/manual hold hay lease bị module khác giữ (các trường hợp đó cố ý dừng). `selectTar` vẫn là lệnh native monsters-only, giới hạn 3 lần/generation nên không spam. Cần quan sát một ca stall thật để xác nhận `rearms` tăng và cast trở lại sau đó.
