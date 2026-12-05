@@ -48,7 +48,7 @@ export function initialize(){
   // 03-daily-core holds every auto press on every map so each boss/mob can
   // spawn first.
   const autoVuot={pressed:0,entries:0,mapEntries:0,directChallenges:0,lastAt:0,lastReason:'idle',ware:null,ready:false,nativeAuto:false,
-    entryArmed:false,commonExit:{since:0,lastAt:0,count:0}};
+    entryArmed:false,commonExit:{since:0,lastAt:0,count:0,verifyAt:0,exitMap:'',recoverKey:'',recovers:0}};
   function stageWave(){
     const m=W._Ba?._Co?._Mo?.ins;
     if(!m)return {m:null,wave:NaN,needed:NaN};
@@ -190,6 +190,29 @@ export function initialize(){
       // path bring us back. Bounded by 60s cooldown and 02-scene's own gates.
       if(W._Ba?._$a?.SceneUtil?.isCommonScene===true&&!tqBossProof(scope)){
         const now=Date.now();
+        // Verify the commonStage exit the same way 09 verifies stage exits.
+        // A request the client ACKs but ignores must escalate to the existing
+        // throttled scene recovery instead of retrying exit every 60s.
+        if(autoVuot.commonExit.verifyAt>0){
+          if(now-autoVuot.commonExit.verifyAt<3000)return;
+          const moved=String(scope?.current??'')!==String(autoVuot.commonExit.exitMap||'');
+          const stillCommon=W._Ba?._$a?.SceneUtil?.isCommonScene===true;
+          autoVuot.commonExit.verifyAt=0;
+          if(moved||!stillCommon){autoVuot.commonExit.recoverKey='';autoVuot.commonExit.since=0;return;}
+          const stageKey=[String(scope?.current??''),String(mapModel?.curLv??''),
+            String(mapModel?.curWare??'')].join('/');
+          if(autoVuot.commonExit.recoverKey!==stageKey){
+            autoVuot.commonExit.recoverKey=stageKey;autoVuot.commonExit.recovers++;
+            const recovery=W.KVPV_SCENE_ENTRY_GUARD?.recover?.('tq_common_scene_stall_ignored');
+            autoVuot.lastReason=recovery?.ok===true?'tq_common_scene_recover_sent':
+              'tq_common_scene_recover_denied:'+String(recovery?.reason||'unknown');
+            __getKVPV9()?.diagnostics?.record?.({type:'tq_common_scene_recover',
+              ok:recovery?.ok===true,reason:String(recovery?.reason||''),at:now});
+            // A refused recovery must not lock this stage forever.
+            if(recovery?.ok!==true)autoVuot.commonExit.recoverKey='';
+          }
+          return;
+        }
         if(!autoVuot.commonExit.since)autoVuot.commonExit.since=now;
         if(now-autoVuot.commonExit.since>=30000&&
            now-Number(autoVuot.commonExit.lastAt||0)>=60000){
@@ -199,10 +222,13 @@ export function initialize(){
             'tq_common_scene_exit_denied:'+String(result?.reason||'unknown');
           __getKVPV9()?.diagnostics?.record?.({type:'tq_common_scene_exit',ok:result?.ok===true,
             reason:String(result?.reason||''),lv:Number(mapModel?.curLv??0),at:now});
-          if(result?.ok===true)autoVuot.commonExit.since=0;
+          if(result?.ok===true){
+            autoVuot.commonExit.since=0;autoVuot.commonExit.verifyAt=now;
+            autoVuot.commonExit.exitMap=String(scope?.current??'');autoVuot.commonExit.recoverKey='';
+          }
           return;
         }
-      }else autoVuot.commonExit.since=0;
+      }else{autoVuot.commonExit.since=0;autoVuot.commonExit.verifyAt=0;autoVuot.commonExit.recoverKey='';}
       if(mapModel?.auto===true&&Date.now()-autoVuot.lastAt>TU_VUOT_SETTLE_MS){
         try{mapModel.auto=false;}
         catch(error){autoVuot.lastReason='stale_map_auto_clear_error';return;}
@@ -300,7 +326,7 @@ export function initialize(){
         ware:autoVuot.ware,ready:autoVuot.ready,nativeAuto:autoVuot.nativeAuto,
         bossProof:tqBossProof(W.KVPV_FAR_SCOPE?.status?.()),
         settleMs:settle,settleInMs:at?Math.max(0,settle-(Date.now()-at)):0,
-        presses:autoVuot.pressed,entries:autoVuot.entries,mapEntries:autoVuot.mapEntries,directChallenges:autoVuot.directChallenges,commonExits:autoVuot.commonExit.count,lastPressAt:autoVuot.lastAt,
+        presses:autoVuot.pressed,entries:autoVuot.entries,mapEntries:autoVuot.mapEntries,directChallenges:autoVuot.directChallenges,commonExits:autoVuot.commonExit.count,commonRecovers:autoVuot.commonExit.recovers,lastPressAt:autoVuot.lastAt,
         reason:autoVuot.lastReason};
     }
   });

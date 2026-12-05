@@ -1538,3 +1538,17 @@ Native chỉ gọi `challenge(mapId)` khi `curWare === cfg[2]`. Sau reset/thoát
 **Verify**: `node --check` + `git -c core.whitespace=cr-at-eol diff --check` sạch; `npm run build` → V1 `33b2ce87ebed` (127 module), ESM `9d615dc091ef`, Android đồng bộ. Sau build actor đang ở Linh Lung (`scene_busy`), `directChallenges:0`, `errors:{}` — chưa có ca OUTSIDE wave 2/3 để đo trực tiếp; self-heal đã nạp trong bundle. Không chạy test suite theo chỉ thị dự án.
 
 **Giới hạn**: chỉ gọi challenge khi có `mapId>0` và native API tồn tại; nếu native từ chối thì vẫn quay lại chu kỳ settle/auto cũ, không ép server. Cùng một cửa sổ vẫn một sender (`11` giữ stage lease).
+
+## #95 — commonStage exit bị nuốt thì escalate sang recover (build `3ad674fe18d6`)
+
+**Triệu chứng (03:28, actor `...941`)**: map TQ `2991`, `isCommonScene=true`, `isInMission=false`, wave `2/3`, `monsters=8`, `m.auto=true`, `directChallenges=8`, `commonExits=1`, không cast 56 s. Gọi `exit('tq_common_scene_stall',{commonStage:true})` thủ công trả `ok:true` nhưng sau 10 s map vẫn `2991`, common vẫn `true`, watchdog lại đếm `commonExits=2`, `directChallenges=10` — exit bị client ACK rồi nuốt.
+
+**Nguyên nhân**: #91 chỉ lặp exit mỗi 60 s, không verify map sau khi gửi; khác với `09-modes` đã có verify 3 s + unverified/ignored → `recoverFrozenStage()`.
+
+**Sửa** (`esm/modules/11-auto-tianquan.mjs`): `commonExit` thêm `verifyAt/exitMap/recoverKey/recovers`. Sau `exit()` thành công, đợi 3 s rồi so scope: nếu map vẫn cũ **và** vẫn common scene → gọi `KVPV_SCENE_ENTRY_GUARD.recover('tq_common_scene_stall_ignored')` đúng **một lần/stage key**, nhả key ngay nếu recovery bị từ chối (`throttled`/`hidden`/UI/dead) như #92. Nếu map đổi hoặc hết common scene thì reset agree và quay lại entry bình thường. Phơi `status().commonRecovers` + diagnostic `tq_common_scene_recover`.
+
+**Giữ nguyên**: mọi gate của `exit()`/`recover()`, throttle relogin 10 phút, 30 s dwell + 60 s cooldown của common-exit, `stageGate`, native challenge trực tiếp của #94, one sender, far-ring/target/RPC/packet. Không thêm timer/sender.
+
+**Verify**: `node --check` + `git -c core.whitespace=cr-at-eol diff --check` sạch; `npm run build` → V1 `3ad674fe18d6` (127 module), ESM `f108c833abc3`, Android đồng bộ. Sau build acc phụ ở Linh Lung (`2021`), `TH300.fastCasts=48`, `KVPV_INIT_ERRORS={}`, không còn kẹt common-scene TQ; `commonRecovers=0` nên nhánh recover mới chưa được tập huấn live. Không chạy test suite theo chỉ thị dự án.
+
+**Giới hạn**: vẫn tôn trọng `document.hidden` và throttle 10 phút của `recover()`; nếu bị từ chối thì nhả key và quay lại vòng exit 60 s, không ép relogin. Cần một ca common-exit nuốt thật để thấy `commonRecovers` tăng.
