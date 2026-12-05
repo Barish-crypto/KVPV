@@ -70,7 +70,7 @@ export function initialize(){
  // cooldown still decide whether any of these skills may actually be offered.
  const confirmedRanged=new Set(activeIds);
  const rangedKinds=new Set(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN','EXPEDITION']);
- const ringGoal=310,ringTolerance=2,moveFactor=99;
+ const ringGoal=310,ringTolerance=2,moveFactor=5;
  function ringGoalFor(kind){
   const explicit=Number(W.KVPV_FAR_STANDOFF?.goalFor?.(kind));
   if(Number.isFinite(explicit)&&explicit>0)return explicit;
