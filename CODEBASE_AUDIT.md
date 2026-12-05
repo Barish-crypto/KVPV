@@ -1437,3 +1437,20 @@ User chọn "UCB skill companion (Recommended)" sau khi đã có UCB Tuyệt H�
 **Verify**: `node --check` 2 file OK; `npm run build` → V1 `401b353d63b0` (127 module), ESM `e5db1c15dafa`; `npm run scenarios:check` `failures:[]`; bundle có marker `centreTapMs`/`CENTRE_TAP_STALL_MS`. Live: tab ngoài TQ báo `centreTapMs={inMs:8,outMs:12,stallMs:60,radius:12,scopes:[THIEN_QUAN,LINH_LUNG,PHU_VAN]}`; tab Linh Lung tầng 1587 có `centreTap.taps=1`, `probeAttempts=1`, `doneKey='probe/LINH_LUNG/2021/1587#1'`, `active:false` — recoil đã chạy xong, không kẹt ở tâm.
 
 **Giới hạn**: thời gian giữa hai lệnh `moveTo` vẫn chịu chu kỳ scan far-ring (~30ms) và tốc độ path native; các hằng 8/12ms là ngưỡng nhả pha, không ép client teleport. Không đổi xác suất trúng hay damage server.
+
+## #89 — Đơ trên bản đồ Thiên Quan nhưng không có ải: tự vào lại ải (build `f644106a35bc`)
+
+**Triệu chứng (đo live tab `...a0a1`, actor `...946`)**: `scope.kind=THIEN_QUAN`, `inside:true`, map `2998`, nhưng `stage.isInMission=false`, `curLv=9366`, `curWare=0/3`, không có target, `monsters=1` (mob lạ `occ=110003`, Boss mong đợi `occ=229366`). `TQ_AUTO.reason='waiting_3_waves'`, `presses=354` nhưng `lastPressAt` cách đây ~530 s; `KVPV_COMBAT_ENGINE` `casts=0`, `yield_tower_owner`; watchdog `blindMs≈530 s`, `stuckReason='tq_no_boss'`, `targetSelect={key:'THIEN_QUAN/2998///',count:3,cap:3}`, `exits=7`, `lastExitReason='target_select_cap'`. Nhân vật đứng yên 9–10 phút dù `desktop_applied`, `stageAllowed:true`, `stageGuard.locked:false`.
+
+**Nguyên nhân**: ba đường đều bỏ qua trạng thái này. `09.frozenStageExit()` từ chối exit vì `isInMission!==true`; watchdog chỉ `selectTar(1,-1)` đến cap 3 rồi dừng; `11.autoVuotTick()` chỉ bấm auto khi `scope.inside!==true` (vào từ map thường) hoặc khi đã ở trong ải có wave `>=3` + boss proof. Ở giữa hai trạng thái (đứng trên map TQ sau exit/challenge hỏng) `curWare=0` mãi, không thể có boss proof, nên không ai ghi cờ `m.auto` để mở ải mới.
+
+**Sửa** (`esm/modules/11-auto-tianquan.mjs`, 3 chỗ trong module có sẵn):
+- Nhánh mới trong `autoVuotTick()` ngay sau khi xác nhận `scope.inside===true`: nếu `kind===THIEN_QUAN` mà `stage.isInMission!==true`, dùng chính `stageGate('tq-auto-map-entry',true,true,scope)` + `pressStageAuto(...,'pressed','entry_pressed_from_stage_map')` của đường vào thường. Giữ nguyên mọi gate của `stageGate`: `requested`, `native_auto_on`, `tuVuotCanRun`, `event_hold`, `ENTRY_POLICY.manual`, dead/UI, settle 5 s, stage trống, `scene.can/acquire('stage')`.
+- Cờ `m.auto` bị bỏ quên trên map TQ quá `TU_VUOT_SETTLE_MS` (5 s) thì xoá rồi để nhịp sau bấm lại — tránh lặp lại lần kẹt với `auto===true` mà không có ải.
+- Không set `entryArmed` ở nhánh này (dùng counter `pressed`): nếu set, đoạn disarm chạy tick kế tiếp sẽ xoá `m.auto` trước khi native kịp `challenge()`. Telemetry `status().mapEntries` đếm số lần vào lại từ map.
+
+**Giữ nguyên**: `01.safeContext()`, contract `exit()`, `m.auto` ownership của `11`, `EVENT_PRIORITY`/manual, một cửa sổ—một người gửi, far-ring 310, target/cooldown/range/RPC/gói tin, không fake `finishLevel`, không forge damage. Không thêm module/wrapper/test.
+
+**Verify**: `node --check` + `git diff --check` sạch; `npm run build` → V1 `f644106a35bc` (127 module), ESM `600caa61653a`; `node build-android.cjs` đồng bộ userscript/ZIP. Sau build addon tự nạp lại: tab có `mapEntries:0` (field mới), `KVPV_INIT_ERRORS={}`, watchdog `blindMs:null`, `targetSelect.count:0`, `bossProof:true`; actor đã rời map TQ sang Linh Lung theo luồng automation thường. Không chạy test suite theo chỉ thị dự án.
+
+**Giới hạn**: nhánh mới chỉ bấm lại khi `KVPV_TQ_AUTO_CONTROL.requested=true`; nếu user tắt tự vượt/đang event/manual/UI thì cố ý không vào ải. `scope.floor` của TQ là `null` nên `targetSelect.key` vẫn thiếu lv/wave nhưng cap 3 đã chặn spam; không đổi key ở `09` trong đợt này.

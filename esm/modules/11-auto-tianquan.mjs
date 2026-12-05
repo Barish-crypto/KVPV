@@ -47,7 +47,7 @@ export function initialize(){
   // curWare === cfg[2]. No per-occ classification: the shared settle gate in
   // 03-daily-core holds every auto press on every map so each boss/mob can
   // spawn first.
-  const autoVuot={pressed:0,entries:0,lastAt:0,lastReason:'idle',ware:null,ready:false,nativeAuto:false,
+  const autoVuot={pressed:0,entries:0,mapEntries:0,lastAt:0,lastReason:'idle',ware:null,ready:false,nativeAuto:false,
     entryArmed:false};
   function stageWave(){
     const m=W._Ba?._Co?._Mo?.ins;
@@ -157,6 +157,28 @@ export function initialize(){
       }
       if(autoVuot.lastReason==='idle')autoVuot.lastReason='not_tian_quan';return;
     }
+    // The actor can sit on the Thiên Quan map with no live stage instance
+    // (after an exit, a reload or a failed challenge). In that gap `curWare`
+    // stays 0, no boss proof can ever appear and the in-stage wave gate denies
+    // every press, so nothing re-enters: the actor just stands there. Reuse
+    // the common-scene entry path with all of its settle/dead/UI/event/manual
+    // gates. Do not arm entryArmed here: clearing auto on the next tick would
+    // cancel the native challenge before it starts the stage.
+    if(String(scope?.kind??'')===STAGE_KIND&&scope?.inside===true&&
+       W._Ba?._$a?._yo?.ins?.isInMission!==true){
+      const mapModel=stageWave().m;
+      if(mapModel?.auto===true&&Date.now()-autoVuot.lastAt>TU_VUOT_SETTLE_MS){
+        try{mapModel.auto=false;}
+        catch(error){autoVuot.lastReason='stale_map_auto_clear_error';return;}
+        autoVuot.nativeAuto=false;autoVuot.lastReason='stale_map_auto_cleared';return;
+      }
+      const gate=stageGate('tq-auto-map-entry',true,true,scope);
+      if(gate){
+        pressStageAuto(gate.m,gate.scene,'pressed','entry_pressed_from_stage_map');
+        autoVuot.mapEntries++;
+      }
+      return;
+    }
     if(!FAR_SCOPES.includes(String(scope?.kind??''))){autoVuot.lastReason='not_far_ring';return;}
     // The entry press only arms the native challenge to get into the stage.
     // Disarm it once inside, otherwise it would fire again on the last wave
@@ -242,7 +264,7 @@ export function initialize(){
         ware:autoVuot.ware,ready:autoVuot.ready,nativeAuto:autoVuot.nativeAuto,
         bossProof:tqBossProof(W.KVPV_FAR_SCOPE?.status?.()),
         settleMs:settle,settleInMs:at?Math.max(0,settle-(Date.now()-at)):0,
-        presses:autoVuot.pressed,entries:autoVuot.entries,lastPressAt:autoVuot.lastAt,
+        presses:autoVuot.pressed,entries:autoVuot.entries,mapEntries:autoVuot.mapEntries,lastPressAt:autoVuot.lastAt,
         reason:autoVuot.lastReason};
     }
   });
