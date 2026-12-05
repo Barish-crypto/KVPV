@@ -8151,7 +8151,7 @@ __esmLocal119=followDinhCao;
 
     const d=dcData();const o={
 
-      gioVN:new Date().toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}),
+      gioVN:kvpvViClockText(),
 
       trongGio:dcWindow(),dangGiuCho:dcPrepare(),
 
@@ -8565,11 +8565,16 @@ __esmLocal133=startTuLa;
 __esmLocal134=followTuLa;
 
 
+  // Status readers build the same vi-VN clock many times per second.
+  // Cache the formatted text for one second; Intl construction is the costly part.
+  let kvpvViClockTextSec=-1,kvpvViClockTextValue='';
+  function kvpvViClockText(){const sec=Math.floor(Date.now()/1000);if(sec!==kvpvViClockTextSec){kvpvViClockTextSec=sec;kvpvViClockTextValue=new Date().toLocaleString("vi-VN",{timeZone:'Asia/Ho_Chi_Minh'});}return kvpvViClockTextValue;}
+
   function tuLaStatus(print=true){
 
     const d=tuLaData();
 
-    const o={gioVN:new Date().toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}),
+    const o={gioVN:kvpvViClockText(),
 
       thuHopLe:tuLaDay(),trongGio:tuLaWindow(),dangGiuCho:tuLaPrepare(),
 
@@ -9128,7 +9133,7 @@ __esmLocal151=eventOccurrences;
 
       tz:'Asia/Ho_Chi_Minh',
 
-      localTime:new Date().toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}),
+      localTime:kvpvViClockText(),
 
       active,upcoming
 
@@ -14219,7 +14224,7 @@ __esmLocal333=lichDay;
 
     smelt25Start:__captureESMFunction((__esmLocal343=(()=>{C.smeltEnabled.equip=true;due.smelt=0;return C.smeltEnabled.equip;})),"smelt25Start"),
 
-    start,stop,reset,check,status,config:C,teamStatus:__captureESMFunction((__esmLocal344=(()=>({...team,cloneId:C.tinhThanCloneId,enabled:C.enableTinhThan,members:Number(starRefs()?.model?.teamLength)||0}))),"teamStatus"),lich,lichDay,lichData:__captureESMFunction((__esmLocal345=(()=>eventScheduleStatus())),"lichData"),lichEvents:__captureESMFunction((__esmLocal346=(()=>EVENT_SCHEDULE.map(__captureESMFunction((__esmLocal347=(x=>({...x}))),"")))),"lichEvents"),tienTonTrace,tuVuotStatus,tuVuotReset,tuVuotStart,tuVuotStop,composeStatus,composePreview,tuyetHocStatus,tuLaStatus,dinhCaoStatus,vinhDu:__captureESMFunction((__esmLocal348=(()=>{const d=vinhData();const x={gioVN:new Date().toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}),trongGio:vinhWindow(),coChienDoi:d.hasTeam,serverMo:d.open,hetCho:d.ready,dangTrongTran:d.inside,soLanThu:vinhEnterAttempts,soLanDaVao:vinhConfirmed};console.table([x]);return x;})),"vinhDu")});
+    start,stop,reset,check,status,config:C,teamStatus:__captureESMFunction((__esmLocal344=(()=>({...team,cloneId:C.tinhThanCloneId,enabled:C.enableTinhThan,members:Number(starRefs()?.model?.teamLength)||0}))),"teamStatus"),lich,lichDay,lichData:__captureESMFunction((__esmLocal345=(()=>eventScheduleStatus())),"lichData"),lichEvents:__captureESMFunction((__esmLocal346=(()=>EVENT_SCHEDULE.map(__captureESMFunction((__esmLocal347=(x=>({...x}))),"")))),"lichEvents"),tienTonTrace,tuVuotStatus,tuVuotReset,tuVuotStart,tuVuotStop,composeStatus,composePreview,tuyetHocStatus,tuLaStatus,dinhCaoStatus,vinhDu:__captureESMFunction((__esmLocal348=(()=>{const d=vinhData();const x={gioVN:kvpvViClockText(),trongGio:vinhWindow(),coChienDoi:d.hasTeam,serverMo:d.open,hetCho:d.ready,dangTrongTran:d.inside,soLanThu:vinhEnterAttempts,soLanDaVao:vinhConfirmed};console.table([x]);return x;})),"vinhDu")});
 
   window.KVPV_TD925=Object.freeze({installed:true,version:'9.2.5',config:td925Cfg,
 

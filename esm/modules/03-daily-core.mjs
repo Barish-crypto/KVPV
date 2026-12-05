@@ -1561,7 +1561,7 @@ __esmLocal58=followDinhCao;
 
   function dinhCaoStatus(){
     const d=dcData();const o={
-      gioVN:new Date().toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}),
+      gioVN:kvpvViClockText(),
       trongGio:dcWindow(),dangGiuCho:dcPrepare(),
       cfgId:120,cfgScene:d.cfg?.[7],cfgMap:d.cfg?.[9],
       cfgTime:d.cfg?.[2],cfgMatch:d.configMatch,gioKhopp:d.eventTimeMatch,
@@ -1779,9 +1779,14 @@ __esmLocal72=startTuLa;
   }
 __esmLocal73=followTuLa;
 
+  // Status readers build the same vi-VN clock many times per second.
+  // Cache the formatted text for one second; Intl construction is the costly part.
+  let kvpvViClockTextSec=-1,kvpvViClockTextValue='';
+  function kvpvViClockText(){const sec=Math.floor(Date.now()/1000);if(sec!==kvpvViClockTextSec){kvpvViClockTextSec=sec;kvpvViClockTextValue=new Date().toLocaleString("vi-VN",{timeZone:'Asia/Ho_Chi_Minh'});}return kvpvViClockTextValue;}
+
   function tuLaStatus(print=true){
     const d=tuLaData();
-    const o={gioVN:new Date().toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}),
+    const o={gioVN:kvpvViClockText(),
       thuHopLe:tuLaDay(),trongGio:tuLaWindow(),dangGiuCho:tuLaPrepare(),
       serverMo:d.opened,banDoServer:d.map,canh:scene(),dangTrongTran:d.inside,
       giaiDoan:d.stage,diem:d.score,soLanThuVao:tuLaTries,soLanDaVao:tuLaJoined,
@@ -2163,7 +2168,7 @@ __esmLocal92=eventOccurrences;
     const upcoming=entries.filter(__captureESMFunction((__esmLocal96=(x=>x.start>nowMinute)),"")).slice(0,10);
     return {
       tz:'Asia/Ho_Chi_Minh',
-      localTime:new Date().toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}),
+      localTime:kvpvViClockText(),
       active,upcoming
     };
   }
@@ -4893,7 +4898,7 @@ __esmLocal279=lichDay;
     tuVuotCanRun:__captureESMFunction((__esmLocal291=(()=>C.enableTuVuot&&!tuVuot.stopped)),"tuVuotCanRun"),
     tuVuotIdle,
     tuVuotProgressTick:tuVuotObserve,
-    stop,reset,check,status,config:C,teamStatus:__captureESMFunction((__esmLocal292=(()=>({...team,cloneId:C.tinhThanCloneId,enabled:C.enableTinhThan,members:Number(starRefs()?.model?.teamLength)||0}))),"teamStatus"),lich,lichDay,lichData:__captureESMFunction((__esmLocal293=(()=>eventScheduleStatus())),"lichData"),lichEvents:__captureESMFunction((__esmLocal294=(()=>EVENT_SCHEDULE.map(__captureESMFunction((__esmLocal295=(x=>({...x}))),"")))),"lichEvents"),tienTonTrace,tuVuotStatus,tuVuotReset,tuVuotStart,tuVuotStop,composeStatus,composePreview,tuyetHocStatus,tuLaStatus,dinhCaoStatus,vinhDu:__captureESMFunction((__esmLocal296=(()=>{const d=vinhData();const x={gioVN:new Date().toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}),trongGio:vinhWindow(),coChienDoi:d.hasTeam,serverMo:d.open,hetCho:d.ready,dangTrongTran:d.inside,soLanThu:vinhEnterAttempts,soLanDaVao:vinhConfirmed};console.table([x]);return x;})),"vinhDu")};
+    stop,reset,check,status,config:C,teamStatus:__captureESMFunction((__esmLocal292=(()=>({...team,cloneId:C.tinhThanCloneId,enabled:C.enableTinhThan,members:Number(starRefs()?.model?.teamLength)||0}))),"teamStatus"),lich,lichDay,lichData:__captureESMFunction((__esmLocal293=(()=>eventScheduleStatus())),"lichData"),lichEvents:__captureESMFunction((__esmLocal294=(()=>EVENT_SCHEDULE.map(__captureESMFunction((__esmLocal295=(x=>({...x}))),"")))),"lichEvents"),tienTonTrace,tuVuotStatus,tuVuotReset,tuVuotStart,tuVuotStop,composeStatus,composePreview,tuyetHocStatus,tuLaStatus,dinhCaoStatus,vinhDu:__captureESMFunction((__esmLocal296=(()=>{const d=vinhData();const x={gioVN:kvpvViClockText(),trongGio:vinhWindow(),coChienDoi:d.hasTeam,serverMo:d.open,hetCho:d.ready,dangTrongTran:d.inside,soLanThu:vinhEnterAttempts,soLanDaVao:vinhConfirmed};console.table([x]);return x;})),"vinhDu")};
   window.KVPV_RED_DOT_TASKS=Object.freeze({dispatch:redDotDispatch,tick:redDotTick});
   for(const id of [36,37,44])__getKVPV7()?.register?.(id,{name:({36:'Boss Nhóm',37:'Yêu Vương',44:'Boss Mãn Hoang'})[id],module:'src/03-daily-core.js',route:'red-dot targeted dispatcher using verified existing handler',automatic:true,handler:__captureESMFunction((__esmLocal297=(()=>redDotDispatch(id))),"handler")});
   // 5118 bảng boss vừa đồng bộ, 5122 boss chết/hồi sinh, 5120 số lần còn lại. Chạy sau notify để không đụng giữa updBsInfos.
