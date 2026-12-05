@@ -1,0 +1,2 @@
+@echo off
+start "" "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --user-data-dir="C:\Users\admin\.kvpv-edge-link" --remote-debugging-port=9222 --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-features=IntensiveWakeUpThrottling,CalculateNativeWinOcclusion --profile-directory=Default "https://play.choingay.vn/1046?platform=pc&gg_id=3495fd15a0a1f981&mode=google"
