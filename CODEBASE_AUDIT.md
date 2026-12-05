@@ -1488,3 +1488,19 @@ User chọn "UCB skill companion (Recommended)" sau khi đã có UCB Tuyệt H�
 **Verify**: `node --check` 2 file OK, `git -c core.whitespace=cr-at-eol diff --check` sạch; `npm run build` → V1 `45b6d423852c` (127 module), ESM `c4abee6e7055`, Android đồng bộ. Sau build renderer của tab game trở nên không phản hồi CDP (`Runtime.evaluate`/`Page.getFrameTree` timeout, 0 execution context) nên chưa đọc được `commonExits` tăng — cần kiểm tra lại khi tab phản hồi. Không chạy test suite theo chỉ thị dự án.
 
 **Giới hạn**: nếu native `checkEnterScene(0,false)` từ chối thì `exit()` trả `native_denied` và hệ thống chỉ thử lại sau 60 s (không ép server). Ca này khác #89: #89 sửa "không có ải", #91 sửa "có map TQ nhưng client nghĩ là common scene".
+
+## #92 — Không đợi hết 180s cap khi TQ blind/exits đã cạn (build `dc7a8a7e53bc`)
+
+**Triệu chứng (03:13, actor `...946`)**: map `2996`, `curLv=9369`, `curWare=3/3`, `isInMission=true` nhưng `SceneUtil.isCommonScene=true`, `monsters=1` (mob lạ, `bossProof=false`). `TQ_AUTO.reason='stage_complete_empty'`, `farWatchdog.exits=2/2`, `stageExit.capReleaseInMs≈165000`, `lastExitReason='target_select_cap'`, `sinceCastMs≈170s`. Actor đứng im chờ hết cửa sổ cap 180 s dù `checkEnterScene(0,false)===true`, tab không ẩn, manual/event đều sạch.
+
+**Nguyên nhân**: `frozenStageExit()` chỉ gọi `recoverFrozenStage()` khi `stageComplete` (cần `alive===0`). Ở đây còn 1 mob lạ nên `stageComplete=false`, rơi vào nhánh `blind` chờ 30 s rồi bị gate `farStageExitLvExits>=cap` chặn đến hết 180 s. Thêm vào đó, `recoverFrozenStage()` chỉ nhả `farStageStalledKey` khi `reason==='throttled'` — nếu `recover()` bị từ chối vì `hidden`/UI/dead thì key dính và mọi exit/recover sau đó bị chặn bởi `if(farStageStalledKey===stageKey)return false`.
+
+**Sửa** (`esm/modules/09-modes.mjs`, 2 chỗ):
+- `recoverFrozenStage()`: **mọi** kết quả `ok!==true` đều release one-shot key (không chỉ `throttled`), để tab ẩn một nhịp không biến stage thành "give up" vĩnh viễn.
+- Trigger recover mở rộng: `exitSwallowed` (đã có: ignored/unverified/cap) + (`stageComplete && emptyMs>=exitWaitMs` **hoặc** `blind && !stageComplete && blindMs>=tqNoBossExitMs()`). Dùng reason `tq_no_boss_cap` cho nhánh blind. Vẫn đi chung một `recoverFrozenStage()` → một lần/stageKey, throttle relogin 10 phút của `KVPV_SCENE_ENTRY_GUARD`, không thêm timer/sender/exit budget.
+
+**Giữ nguyên**: mọi gate exit (`exit()`/`recover()`), verify 3 s, cap 2/cấp, unverified cap 2, 3 ignored → relogin, `model.auto` ownership của `11`, `01.safeContext()`, priority/event/manual/UI/dead/hidden, far-ring 310, target/range/cooldown/RPC/packet. Không forge damage, không `finishLevel`.
+
+**Verify**: `node --check` + `git -c core.whitespace=cr-at-eol diff --check` sạch; `npm run build` → V1 `dc7a8a7e53bc` (127 module), ESM `7e52a30b1072`, Android đồng bộ. Sau build actor tự sang TQ map `2991`, `mission:true`, `waiting_target_spawn`, `exits:0`, `errors:{}` — chu kỳ mới sạch, chưa tái hiện ca blind-cap để đo `tq_no_boss_cap`; self-heal được vũ trang trong bundle. Không chạy test suite theo chỉ thị dự án.
+
+**Giới hạn**: vẫn tôn trọng throttle 10 phút của relogin và mọi gate ẩn/UI/manual/event — nếu `recover()` bị từ chối thì key được nhả và hệ thống quay lại exit ladder cũ (có cap 180 s), không ép server.

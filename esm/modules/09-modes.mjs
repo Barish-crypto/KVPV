@@ -716,9 +716,11 @@ __esmLocal10=watchMap;
     try{recovery=W.KVPV_SCENE_ENTRY_GUARD?.recover?.(reason);}
     catch(error){S.lastError=String(error?.message||error);}
     const detail=String(recovery?.reason??'no_recover_api');
-    // A recent relogin must not turn this stage into a permanent give-up:
-    // release the one-shot key so the bounded exit ladder can keep working.
-    if(recovery?.ok!==true&&detail==='throttled'){farStageStalledKey='';farStageStalledAt=0;}
+    // A recent relogin must not turn this stage into a permanent give-up.
+    // Any refused attempt (throttled, hidden, UI, dead, no API) must release
+    // the one-shot key too: otherwise the tab is backgrounded for one tick and
+    // line 877 below blocks every later exit/recovery for this stage key.
+    if(recovery?.ok!==true){farStageStalledKey='';farStageStalledAt=0;}
     saveTqEvidence();
     lastFarExitReason='recover:'+reason+':'+detail;
     log('FAR-STAGE-EXIT','recover '+stageKey+':'+reason+':'+detail);
@@ -867,8 +869,15 @@ __esmLocal10=watchMap;
     // releases the key instead of ending all exits for this level.
     const exitSwallowed=farStageIgnored>0||farStageExitLvExits>=FAR_STAGE_EXIT_MAX_PER_LEVEL||
       lastFarExitReason==='exit_unverified';
-    if(isTq&&stageComplete&&exitSwallowed&&now-lastStagePopulatedAt>=exitWaitMs){
-      recoverFrozenStage(stageKey,'tq_stage_exit_no_progress',now);
+    // A swallowed exit budget must not park the actor for the full 180s cap
+    // window. The empty-stage case was already handled; the other live shape
+    // is a blind TQ wave with a foreign monster and no boss proof. After the
+    // same bounded 30s clock, spend the single throttled scene recovery once
+    // for this stage identity instead of waiting out the cap idle.
+    const blindCapStuck=isTq&&blind&&!stageComplete&&
+      now-lastTqBlindAt>=tqNoBossExitMs();
+    if(isTq&&exitSwallowed&&((stageComplete&&now-lastStagePopulatedAt>=exitWaitMs)||blindCapStuck)){
+      recoverFrozenStage(stageKey,stageComplete?'tq_stage_exit_no_progress':'tq_no_boss_cap',now);
       return false;
     }
     // Declared unrecoverable at this stage key: stop spending exits on it. The
