@@ -12,6 +12,7 @@ Log ngày `.workbuddy-ai/memory/`; chi tiết `CODEBASE_AUDIT.md`. **User order*
 
 ## Policy
 - Extend code có sẵn; không wrapper/style/test mới; giữ API/gate. Chỉ 2 báo cáo: `CODEBASE_AUDIT.md`, `OPTIMIZATION_REPORT.md`.
+- **User bắt buộc: mỗi lỗi đơ phải TỰ SỬA, không chỉ đoán/báo cáo.** Watchdog phải hành động trong module đang sở hữu controller, có counter phơi ra (`mapEntries`, `outsideStall.rearms`, `farWatchdog.exits`...), bounded/cooldown, và vẫn giữ gate manual/event/UI/dead. Khi sửa xong phải nói rõ "tự sửa trong bao lâu" và điều kiện không tự sửa.
 - Không KNB/fee/GM/holy; `allowKNB=false`. Giữ `MAP_SKILL_SWEEP(_COMMIT)`,`GAP_SKILL_RETREAT`,`PLAYER_ASK_AT`,`ENTRY_POLICY.manual`,`EVENT_PRIORITY`,`farSupport`; Host 98 ON. Popup 200ms; `freeInvite` ok, lạ→manual.
 - `EVENT_SCHEDULE.priority`: số nhỏ hơn quan trọng hơn; cùng mở `priority→end→key`. Không đụng `deferInBossScope()`/`23.priority_over_event`.
 - `01.safeContext()` cổng duy nhất. `KVPV_SCENE_ENTRY_GUARD` không bọc `rqEtScene`; `exit(reason)`=API thoát duy nhất (`isInMission`+`checkEnterScene(0,false)===true`→`rqEtScene(0,1)`; `ok:true` chỉ mới gửi).
