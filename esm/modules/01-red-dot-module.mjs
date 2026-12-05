@@ -1222,7 +1222,7 @@ export function initialize() {
       coBao: { pending: null, blocked: null, lastSend: 0, lastInfoRefresh: 0, chainPlacement: false, chainStarted: 0, blocking: false, reason: 'waiting', claimed: 0, placed: 0 },
       onlineReward: { pending: null, blocked: null, lastSend: 0, blocking: false, reason: 'waiting' },
       dailyMonster: { pending: null, blocked: null, lastSend: 0, blocking: false, reason: 'waiting', claimed: 0 },
-      adventure: { enabled: true, blocking: false, reason: 'waiting_red_dot', nextAt: 0, dispatched: 0, pending: new Map(sameAdventure ? adventureCarry.pending : []), navigated: new Set(sameAdventure ? adventureCarry.navigated : []), mini: new Map(sameAdventure ? adventureCarry.mini : []), requests: sameAdventure ? adventureCarry.requests : 0, confirmed: sameAdventure ? adventureCarry.confirmed : 0, lastRefresh: sameAdventure ? (adventureCarry.lastRefresh ?? -Infinity) : -Infinity, refreshed: new Set(sameAdventure ? adventureCarry.refreshed : []), error: '', notifyReady: false, legacyStopped: false },
+      adventure: { enabled: true, blocking: false, reason: 'waiting_red_dot', nextAt: 0, dispatched: 0, pending: new Map(sameAdventure ? adventureCarry.pending : []), navigated: new Set(sameAdventure ? adventureCarry.navigated : []), mini: new Map(sameAdventure ? adventureCarry.mini : []), requests: sameAdventure ? adventureCarry.requests : 0, confirmed: sameAdventure ? adventureCarry.confirmed : 0, quickSent: 0, lastRefresh: sameAdventure ? (adventureCarry.lastRefresh ?? -Infinity) : -Infinity, refreshed: new Set(sameAdventure ? adventureCarry.refreshed : []), error: '', notifyReady: false, legacyStopped: false },
       payTurntableReward: { pending: null, blocked: null, lastSend: 0, lastRefresh: 0, blocking: false, reason: 'waiting' },
       happyFrenzy: { pending: null, blocked: null, lastSend: 0, blocking: false, reason: 'waiting' },
       mail: { pending: null, blocked: null, bagBlocked: null, lastSend: 0, lastRefresh: 0, blocking: false, reason: 'waiting', claimed: 0, deleted: 0 },
@@ -5954,6 +5954,22 @@ export function initialize() {
       if (Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0)) { T.blocking = T.pending.size > 0; T.reason = 'user_using_ui'; return; }
       if (__getKVPV1()?.priority?.()) { T.blocking = T.pending.size > 0; T.reason = 'team_invitation_priority'; return; }
       if (!r) { T.blocking = T.pending.size > 0; T.reason = 'waiting_model'; return; }
+      // The in-game "xong nhanh" button is visible only when the native
+      // privilege state is 2; phu account (state 0) keeps the manual workflow.
+      const idleNow = () => W._Ba?._$a?.SceneUtil?.isCommonScene === true && W._Ba?._$a?._yo?.ins?.isInMission !== true && W._Ba?._$a?._yo?.ins?.isInArena !== true && W._Ba?._cm?._q3t?.ins?.getHasTeams?.() !== true && W._Ba?._cm?._vJ?.ins?.isHaveRoom !== true && W._Ba?._of?._x_t?.ins?.haveTeam !== true && !W.KVPV?.core?.scene?.status?.()?.owner && __getKVPV3()?.quickState?.()?.job === 'rảnh';
+      if (Number(W._Ba?.__W?._$J?.inst?.getPrigeState?.(1)) === 2 && typeof m?.getAllIds === 'function' && typeof r?.onKeyFinshAdventure === 'function' && idleNow()) {
+        const ids = m.getAllIds() ?? [];
+        let sent = 0;
+        for (const id of ids) {
+          const key = String(id);
+          if (T.pending.has(key)) continue;
+          const row = list.find(item => String(item[0]) === key);
+          if (!row) continue;
+          send(row, 'quick', () => r.onKeyFinshAdventure(id));
+          T.quickSent++; sent++;
+        }
+        if (sent) { T.blocking = true; T.reason = 'waiting_quick_ack'; return; }
+      }
       const ready = list.find(__captureESMFunction((__esmLocal439 = (row => !T.pending.has(String(row[0])) && (Number(row[1]) === 1 && Number(row[4]) === 1 || Number(row[1]) === 5 && Number(row[3]) > 0 && Number(row[3]) < Number(W._Sa?.svrTime)))), ""));
       if (ready && typeof r.getAdreAward === 'function') { send(ready, 'claim', __captureESMFunction((__esmLocal440 = (() => r.getAdreAward(ready[0]))), "")); T.blocking = true; return; }
       const mini = panel();
@@ -5967,7 +5983,7 @@ export function initialize() {
         if (Number(m.yL) > 0 && !T.pending.has(id) && mini.sp_0?.mouseEnabled === true && typeof mini._GAn === 'function' && (T.mini.get(id) || 0) < 3) { T.mini.set(id, (T.mini.get(id) || 0) + 1); send(row, 'mini', __captureESMFunction((__esmLocal444 = (() => mini._GAn(mini.sp_0))), "")); T.blocking = true; return; }
         T.blocking = true; T.reason = 'waiting_minigame_result'; return;
       }
-      const idle = __captureESMFunction((__esmLocal445 = (() => W._Ba?._$a?.SceneUtil?.isCommonScene === true && W._Ba?._$a?._yo?.ins?.isInMission !== true && W._Ba?._$a?._yo?.ins?.isInArena !== true && W._Ba?._cm?._q3t?.ins?.getHasTeams?.() !== true && W._Ba?._cm?._vJ?.ins?.isHaveRoom !== true && W._Ba?._of?._x_t?.ins?.haveTeam !== true && !W.KVPV?.core?.scene?.status?.()?.owner && __getKVPV3()?.quickState?.()?.job === 'rảnh')), "idle");
+      const idle = __captureESMFunction((__esmLocal445 = idleNow), "idle");
       if (!idle()) { T.blocking = false; T.reason = T.pending.size ? 'waiting_idle_scene_with_unconfirmed_events' : 'waiting_idle_scene'; return; }
       const accept = list.find(__captureESMFunction((__esmLocal446 = (row => !T.pending.has(String(row[0])) && Number(row[1]) === 1 && Number(row[4]) !== 1 && Number(row[7]) === 0)), ""));
       if (accept && typeof r.chg === 'function') { send(accept, 'accept', __captureESMFunction((__esmLocal447 = (() => r.chg(accept))), "")); T.blocking = true; return; }
@@ -5988,7 +6004,7 @@ export function initialize() {
     function stopAdventure() { const T = S.adventure; T.enabled = false; T.blocking = false; if (T.notifyReady) { try { W._Sa?.notify?.off?.(5475, T, T._onEvent); } catch { } T.notifyReady = false; } }
     __esmLocal452 = stopAdventure;
 
-    function adventureStatus() { const T = S.adventure, m = W._Ba?._Ab?._mat?.inst, rows = Array.isArray(m?.evtLst) ? m.evtLst.slice(0, 4).filter(__captureESMFunction((__esmLocal454 = (row => Array.isArray(row) && Number(row[0]) > 0)), "")) : []; return { enabled: T.enabled, reason: T.reason, lastError: T.error, requests: T.requests, confirmed: T.confirmed, freePoints: Number(m?.yL) || 0, pending: [...T.pending].map(__captureESMFunction((__esmLocal455 = (([id, p]) => ({ id, kind: p.kind, at: p.at, ageMs: Date.now() - p.at, unconfirmed: Date.now() - p.at >= 10000 }))), "")), refreshQueries: T.refreshed.size, events: rows.map(__captureESMFunction((__esmLocal456 = (row => ({ id: row[0], type: row[1], progress: row[3], rewardReady: row[4], objective: row[7] }))), "")), allowKNB: false }; }
+    function adventureStatus() { const T = S.adventure, m = W._Ba?._Ab?._mat?.inst, rows = Array.isArray(m?.evtLst) ? m.evtLst.slice(0, 4).filter(__captureESMFunction((__esmLocal454 = (row => Array.isArray(row) && Number(row[0]) > 0)), "")) : []; return { enabled: T.enabled, reason: T.reason, lastError: T.error, requests: T.requests, confirmed: T.confirmed, quickSent: T.quickSent, quickReady: Number(W._Ba?.__W?._$J?.inst?.getPrigeState?.(1)) === 2, freePoints: Number(m?.yL) || 0, pending: [...T.pending].map(__captureESMFunction((__esmLocal455 = (([id, p]) => ({ id, kind: p.kind, at: p.at, ageMs: Date.now() - p.at, unconfirmed: Date.now() - p.at >= 10000 }))), "")), refreshQueries: T.refreshed.size, events: rows.map(__captureESMFunction((__esmLocal456 = (row => ({ id: row[0], type: row[1], progress: row[3], rewardReady: row[4], objective: row[7] }))), "")), allowKNB: false }; }
     __esmLocal453 = adventureStatus;
 
     W.KVPV_ADVENTURE = Object.freeze({ sync: runAdventure, stop: stopAdventure, status: adventureStatus, _handoff: __captureESMFunction((__esmLocal457 = (() => { const T = S.adventure; return { actor: adventureActor, lastRefresh: T.lastRefresh, refreshed: [...T.refreshed], pending: [...T.pending], navigated: [...T.navigated], mini: [...T.mini], requests: T.requests, confirmed: T.confirmed }; })), "_handoff") });
