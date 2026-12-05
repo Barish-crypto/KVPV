@@ -153,7 +153,7 @@ export function initialize(){
   // that instance once, then let the normal entry path re-enter it.
   // The window is deliberately long: a normal server spawn can take tens of
   // seconds, and only a real freeze must pay for an instance exit.
-  const FAR_STAGE_EXIT_COOLDOWN_MS=180000,FAR_STAGE_EXIT_MAX_PER_LEVEL=2,FAR_STAGE_EXIT_MAX_UNVERIFIED_PER_LEVEL=2,FAR_STAGE_EXIT_FAST_MS=12000,FAR_STAGE_EXIT_VERIFY_MS=3000;
+  const FAR_STAGE_EXIT_COOLDOWN_MS=10000,FAR_STAGE_EXIT_MAX_PER_LEVEL=2,FAR_STAGE_EXIT_MAX_UNVERIFIED_PER_LEVEL=2,FAR_STAGE_EXIT_FAST_MS=12000,FAR_STAGE_EXIT_VERIFY_MS=3000;
   // An exit the client sent, the server answered and the map never changed is
   // not a retry candidate: nothing in the client can leave that instance.
   // Live proof on the main actor: 7 exits, 2 unverified, emptyMs 137 s, curWare
@@ -174,6 +174,10 @@ export function initialize(){
   // Same value as the post-exit cooldown, which stays the real rate limit: the
   // budget only decides whether an exit is allowed at all, not how often.
   const FAR_STAGE_EXIT_SLOW_MS=FAR_STAGE_EXIT_COOLDOWN_MS;
+  // Same short window for the post-exit cooldown and the cap-release budget.
+  // Read-only override so tuning never needs a bundle rebuild.
+  const farStageExitCooldownMs=()=>{const n=Number(W.KVPV_FAR_STAGE_EXIT_COOLDOWN_MS);
+    return Number.isFinite(n)&&n>=1000?n:FAR_STAGE_EXIT_COOLDOWN_MS;};
   const farStageExitSlowMs=()=>{const n=Number(W.KVPV_FAR_STAGE_EXIT_SLOW_MS);
     return Number.isFinite(n)&&n>=FAR_STAGE_EXIT_FAST_MS?n:FAR_STAGE_EXIT_SLOW_MS;};
   let lastFarStageExitAt=-Infinity,farStageExitLv='',farStageExitLvExits=0,farStageUnverifiedExits=0,stageLevelUpAt=0,stageLevelUpMap='',lastFrozenCheckAt=0,lastStagePopulatedAt=0,stageExitCheckAt=0,stageExitMap='';
@@ -913,7 +917,7 @@ __esmLocal10=watchMap;
       // Cooldown protects a new stage after a real exit. If we are still in
       // the very map we asked to leave, the exit was ineffective: retrying is
       // bounded by the per-level cap, not by a 3-minute cooldown.
-      if(String(scope.current??'')!==stageExitMap&&now-lastFarStageExitAt<FAR_STAGE_EXIT_COOLDOWN_MS)return false;
+      if(String(scope.current??'')!==stageExitMap&&now-lastFarStageExitAt<farStageExitCooldownMs())return false;
     }
     const key=[String(scope.current??''),String(model?.curLv??''),String(ware)].join('/');
     if(key===farExitSentKey&&now-farExitSentAt<farFrozenExitMs())return false;
@@ -1208,7 +1212,7 @@ __esmLocal17=cleanState;
         stuckReason:lastTqBlindAt>0?'tq_no_boss':(lastFarCastAt>0&&Date.now()-lastFarCastAt>=farFrozenExitMs()?'tq_no_cast_stuck':null),
         stageExit:{level:farStageExitLv||null,exits:farStageExitLvExits,cap:FAR_STAGE_EXIT_MAX_PER_LEVEL,
           unverified:farStageUnverifiedExits,unverifiedCap:FAR_STAGE_EXIT_MAX_UNVERIFIED_PER_LEVEL,
-          slowMs:farStageExitSlowMs(),
+          slowMs:farStageExitSlowMs(),cooldownMs:farStageExitCooldownMs(),
           capReleaseInMs:farStageCapAt>0?Math.max(0,farStageExitSlowMs()-(Date.now()-farStageCapAt)):0,
           emptyMs:lastStagePopulatedAt>0?Date.now()-lastStagePopulatedAt:null,
           levelUpAgeMs:stageLevelUpAt>0?Date.now()-stageLevelUpAt:null,

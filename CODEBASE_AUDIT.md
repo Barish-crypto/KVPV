@@ -1503,4 +1503,16 @@ User chọn "UCB skill companion (Recommended)" sau khi đã có UCB Tuyệt H�
 
 **Verify**: `node --check` + `git -c core.whitespace=cr-at-eol diff --check` sạch; `npm run build` → V1 `dc7a8a7e53bc` (127 module), ESM `7e52a30b1072`, Android đồng bộ. Sau build actor tự sang TQ map `2991`, `mission:true`, `waiting_target_spawn`, `exits:0`, `errors:{}` — chu kỳ mới sạch, chưa tái hiện ca blind-cap để đo `tq_no_boss_cap`; self-heal được vũ trang trong bundle. Không chạy test suite theo chỉ thị dự án.
 
-**Giới hạn**: vẫn tôn trọng throttle 10 phút của relogin và mọi gate ẩn/UI/manual/event — nếu `recover()` bị từ chối thì key được nhả và hệ thống quay lại exit ladder cũ (có cap 180 s), không ép server.
+**Giới hạn**: vẫn tôn trọng throttle 10 phút của relogin và mọi gate ẩn/UI/manual/event — nếu `recover()` bị từ chối thì key được nhả và hệ thống quay lại exit ladder cũ (nay cap 10 s), không ép server.
+
+## #93 — Rút cooldown/cap-release exit từ 180s xuống 10s (build `f25ac4287f78`)
+
+**User yêu cầu**: "cooldown 180s dài quá giảm xuống 10s" sau khi quan sát actor đứng chờ hết cap window ở #92.
+
+**Sửa** (`esm/modules/09-modes.mjs`): `FAR_STAGE_EXIT_COOLDOWN_MS=10000`; `FAR_STAGE_EXIT_SLOW_MS` là alias nên cap-release/unverified-release cũng còn 10 s. Thêm `farStageExitCooldownMs()` đọc override `window.KVPV_FAR_STAGE_EXIT_COOLDOWN_MS` (>=1000 ms) và dùng ở gate cooldown giữa hai map thay vì hằng số; phơi `stageExit.cooldownMs` cạnh `slowMs`. `FAR_STAGE_EXIT_FAST_MS=12000` và `FAR_STAGE_EXIT_VERIFY_MS=3000` giữ nguyên.
+
+**Giữ nguyên**: cap 2 exit/cấp, unverified cap 2, verify 3 s, 1 exit/key trong `farFrozenExitMs()=60s`, throttle relogin 10 phút, mọi gate exit/manual/event/UI/dead/hidden, `exit()`/`recover()` contract, `01.safeContext()`, far-ring 310, target/range/RPC/packet. Không thêm sender/timer.
+
+**Verify**: `node --check` + `git -c core.whitespace=cr-at-eol diff --check` sạch; `npm run build` → V1 `f25ac4287f78` (127 module), ESM `aace1fa83f95`; Android đồng bộ. Live sau reload: `KVPV_MODE.status(false).farWatchdog.stageExit.cooldownMs=10000`, `slowMs=10000`, `exits:0`, `KVPV_INIT_ERRORS={}`. Không chạy test suite theo chỉ thị dự án.
+
+**Giới hạn**: 10 s là cooldown giữa hai lần exit **đổi map**; cùng một stage key vẫn bị chặn 60 s bởi `farExitSentKey/farExitSentAt`, và relogin vẫn throttle 10 phút — nên không tạo vòng spam exit. Có thể chỉnh thêm qua override read-only mà không rebuild.
