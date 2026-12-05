@@ -204,6 +204,11 @@ export function initialize(){
           __getKVPV2().stop('tq_stuck_empty_stage_rearm');
         }
         autoVuot.lastReason='tq_stuck_empty_guard_fired';
+        __getKVPV9()?.diagnostics?.record?.({
+          type:'tq_stuck_empty_guard',
+          lv:Number(sm2?.curLv??0), wave:Number(sw2), needed:Number(sn2),
+          at:Date.now()
+        });
         return;
       }
     }
