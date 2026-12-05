@@ -47,7 +47,7 @@ export function initialize(){
   // curWare === cfg[2]. No per-occ classification: the shared settle gate in
   // 03-daily-core holds every auto press on every map so each boss/mob can
   // spawn first.
-  const autoVuot={pressed:0,entries:0,mapEntries:0,lastAt:0,lastReason:'idle',ware:null,ready:false,nativeAuto:false,
+  const autoVuot={pressed:0,entries:0,mapEntries:0,directChallenges:0,lastAt:0,lastReason:'idle',ware:null,ready:false,nativeAuto:false,
     entryArmed:false,commonExit:{since:0,lastAt:0,count:0}};
   function stageWave(){
     const m=W._Ba?._Co?._Mo?.ins;
@@ -126,6 +126,21 @@ export function initialize(){
   function pressStageAuto(m,scene,counter,reason){
     try{m.auto=true;}
     catch(error){scene?.release?.('stage');autoVuot.lastReason='native_write_error';return false;}
+    // Native `_Eit()` only calls challenge(mapId) when curWare === cfg[2].
+    // Entering from a common map after a reset can leave curWare below that
+    // (live: 2/3), so the auto flag alone spins forever. Call the same native
+    // challenge directly, under the stageGate leases/gates already acquired.
+    const {wave:w0,needed:n0}=stageWave();
+    if(!(Number.isFinite(n0)&&n0>0&&Number.isFinite(w0)&&w0>=n0)){
+      let mapId=NaN;
+      try{mapId=Number(W._ft?._h$?.ins?.getCfgByLv?.(m.curLv)?.[0]);}catch(_){}
+      if(!Number.isFinite(mapId)||mapId<=0)mapId=Number(m._Vit?.[0]);
+      const manager=W._Ba?._Co?._Dit?.ins;
+      if(mapId>0&&typeof manager?.challenge==='function'){
+        try{manager.challenge(mapId);autoVuot.directChallenges++;}
+        catch(error){scene?.release?.('stage');autoVuot.lastReason='native_challenge_error';return false;}
+      }
+    }
     autoVuot[counter]++;autoVuot.lastAt=Date.now();autoVuot.nativeAuto=true;
     if(counter==='entries')autoVuot.entryArmed=true;
     tuVuotSettleClear();autoVuot.lastReason=reason;return true;
@@ -285,7 +300,7 @@ export function initialize(){
         ware:autoVuot.ware,ready:autoVuot.ready,nativeAuto:autoVuot.nativeAuto,
         bossProof:tqBossProof(W.KVPV_FAR_SCOPE?.status?.()),
         settleMs:settle,settleInMs:at?Math.max(0,settle-(Date.now()-at)):0,
-        presses:autoVuot.pressed,entries:autoVuot.entries,mapEntries:autoVuot.mapEntries,commonExits:autoVuot.commonExit.count,lastPressAt:autoVuot.lastAt,
+        presses:autoVuot.pressed,entries:autoVuot.entries,mapEntries:autoVuot.mapEntries,directChallenges:autoVuot.directChallenges,commonExits:autoVuot.commonExit.count,lastPressAt:autoVuot.lastAt,
         reason:autoVuot.lastReason};
     }
   });

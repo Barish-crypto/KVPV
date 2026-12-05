@@ -1516,3 +1516,25 @@ User chọn "UCB skill companion (Recommended)" sau khi đã có UCB Tuyệt H�
 **Verify**: `node --check` + `git -c core.whitespace=cr-at-eol diff --check` sạch; `npm run build` → V1 `f25ac4287f78` (127 module), ESM `aace1fa83f95`; Android đồng bộ. Live sau reload: `KVPV_MODE.status(false).farWatchdog.stageExit.cooldownMs=10000`, `slowMs=10000`, `exits:0`, `KVPV_INIT_ERRORS={}`. Không chạy test suite theo chỉ thị dự án.
 
 **Giới hạn**: 10 s là cooldown giữa hai lần exit **đổi map**; cùng một stage key vẫn bị chặn 60 s bởi `farExitSentKey/farExitSentAt`, và relogin vẫn throttle 10 phút — nên không tạo vòng spam exit. Có thể chỉnh thêm qua override read-only mà không rebuild.
+
+## #94 — Vào TQ từ map thường khi `curWare < cfg[2]` (build `33b2ce87ebed`)
+
+**Triệu chứng (03:23, actor `...946`)**: map thường `1007`, `scope.kind=OUTSIDE`, `curWare=2/3`, `TQ_AUTO.reason='waiting_target_spawn'`, `entries` tăng 18→25 nhưng map không đổi. `basic.reason='normal_map_approaching'`, target quái lạ `occ=110003`, máu giảm và actor vẫn di chuyển — **không phải đơ combat**, mà là đơ đường vào ải.
+
+**Nguyên nhân**: đọc native setter `model.auto` → `_Eit()`:
+```js
+this._Vit && (_t=this._Vit[2], _pwh.ins.auto) && _pwh.ins.curWare === _t &&
+  _Ij._Dit.ins.challenge(this._Vit[0]);
+```
+Native chỉ gọi `challenge(mapId)` khi `curWare === cfg[2]`. Sau reset/thoát ải `curWare=2`, nên mọi lần `stageGate(entry=true)` ghi `m.auto=true` đều bị `_Eit()` bỏ qua. `stageGate` cố ý bỏ wave gate cho đường vào, nhưng bản thân native không theo.
+
+**Sửa** (`esm/modules/11-auto-tianquan.mjs`):
+- `pressStageAuto()` sau khi ghi `m.auto=true`: nếu `wave<needed` thì lấy `mapId=getCfgByLv(curLv)[0]` (fallback `m._Vit[0]`) và gọi **chính API native** `_Ba._Co._Dit.ins.challenge(mapId)`. Đây là hàm mà `_Eit()` sẽ gọi nếu wave khớp; vẫn đi qua wrapper authorize/đếm sự kiện của `04-engine`, scene lease do `stageGate` đã acquire. Nếu challenge throw → release lease, reason `native_challenge_error`.
+- Khi `wave>=needed` không gọi thêm — tránh double challenge, cờ auto tự làm việc như cũ.
+- Counter `status().directChallenges` để quan sát.
+
+**Giữ nguyên**: mọi gate `stageGate` (requested, native_auto_on, daily, event, manual, dead/UI, settle 5s, stage trống, boss proof trong ải, `scene.can/acquire`), `tuVuotSettleClear`, `entryArmed`, exit/recovery ladder, one sender, RPC/packet/cooldown/range/target. Không forge challenge packet, không sửa wave counter.
+
+**Verify**: `node --check` + `git -c core.whitespace=cr-at-eol diff --check` sạch; `npm run build` → V1 `33b2ce87ebed` (127 module), ESM `9d615dc091ef`, Android đồng bộ. Sau build actor đang ở Linh Lung (`scene_busy`), `directChallenges:0`, `errors:{}` — chưa có ca OUTSIDE wave 2/3 để đo trực tiếp; self-heal đã nạp trong bundle. Không chạy test suite theo chỉ thị dự án.
+
+**Giới hạn**: chỉ gọi challenge khi có `mapId>0` và native API tồn tại; nếu native từ chối thì vẫn quay lại chu kỳ settle/auto cũ, không ép server. Cùng một cửa sổ vẫn một sender (`11` giữ stage lease).
