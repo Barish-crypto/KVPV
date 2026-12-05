@@ -188,6 +188,25 @@ export function initialize(){
         autoVuot.lastReason=noProof?'stale_native_auto_cleared_no_boss':'stale_native_auto_cleared_frozen';return;
       }
     }
+    // Independent TQ stuck-empty guard: runs every tick inside FAR_SCOPES,
+    // not gated by rearmAfterInternalStop. When the stage is empty and
+    // complete but model.auto is still true, force-stop the mode so
+    // 09-modes.frozenStageExit can proceed.
+    if(String(scope?.kind??'')===STAGE_KIND){
+      const {m:sm2,wave:sw2,needed:sn2}=stageWave();
+      const smon2=W._Ba?._$a?._yo?.ins?.monsters;
+      const salive2=smon2?(Array.isArray(smon2)?smon2.length:Object.keys(smon2).length):0;
+      const complete2=Number.isFinite(sn2)&&sn2>0&&Number(sw2)>=Number(sn2);
+      if(salive2===0&&complete2&&sm2?.auto===true){
+        try{sm2.auto=false;}catch(_){}
+        autoVuot.nativeAuto=false;
+        if(typeof __getKVPV2()?.stop==='function'){
+          __getKVPV2().stop('tq_stuck_empty_stage_rearm');
+        }
+        autoVuot.lastReason='tq_stuck_empty_guard_fired';
+        return;
+      }
+    }
     const gate=stageGate('tq-auto-vuot',true,false,scope);
     if(gate)pressStageAuto(gate.m,gate.scene,'pressed','pressed');
   }
@@ -263,13 +282,14 @@ export function initialize(){
 
       // Additional re-arm trigger: stuck in empty TQ stage (stageComplete, no monsters)
       // This handles the case where frozenStageExit couldn't run because model.auto was true
-      const tqMode=__getKVPV2()?.status?.(false);
-      const scopeStatus=W.KVPV_FAR_SCOPE?.status?.();
+      const model=W._Ba?._Co?._Mo?.ins;
       const stage=W._Ba?._$a?._yo?.ins;
       const monsters=stage?.monsters;
       const alive=monsters?(Array.isArray(monsters)?monsters.length:Object.keys(monsters).length):0;
-      const stageComplete=tqMode&&Number.isFinite(tqMode.needed)&&tqMode.needed>0&&Number(tqMode.ware)>=Number(tqMode.needed);
-      const stuckEmptyTQ=alive===0&&stageComplete&&tqMode&&tqMode.auto===true&&scope?.inside===true;
+      const needed=Number(W._ft?._h$?.ins?.getCfgByLv?.(model?.curLv)?.[2]);
+      const ware=Number(model?.curWare);
+      const stageComplete=alive===0&&Number.isFinite(needed)&&needed>0&&Number.isFinite(ware)&&ware>=needed;
+      const stuckEmptyTQ=alive===0&&stageComplete&&scope?.inside===true;
 
       if(stuckEmptyTQ){
         // Force stop the auto mode to allow frozenStageExit to run
