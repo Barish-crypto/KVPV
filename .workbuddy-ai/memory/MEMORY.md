@@ -34,3 +34,4 @@ Log ngày `.workbuddy-ai/memory/`; chi tiết `CODEBASE_AUDIT.md`. **User order*
 - `stageGate`: đủ wave+0 quái→xoá `m.auto`; exit cần `auto===false`. Kẹt TQ 30s no-boss/rỗng/no-cast; `bossProof` chặn target lạ, LL/PV 60s. Acc phụ: 1 exit nuốt+30s→`recoverFrozenStage()` 1 lần/stageKey (10m); wave mới xoá key.
 - TQ: `11` chỉ press auto khi `stageBossMatches`; clear auto khi no-boss; evidence persist sessionStorage/actor; `selectTar` cap 3; probe key gồm wave.
 - Linh Lung TẮT mặc định (latch thiếu/`'1'`=off); bật khi user yêu cầu; `maxFloorsPerRun=1`; reload tab sau cài tower.
+- Profile đêm: 22:00 `node scripts/night-tq-profile.cjs --night` lưu profile gốc vào `.workbuddy-ai/output/` rồi tắt event/PvP/daily/red-dot, giữ nền+TQ tự vượt; 05:00 `--restore`. 2 automation đã đăng ký. Giữ `01-red-dot-module.js`, `99-manual-entry.js`, `03-daily-core.js`, `09/11/12/72` để TQ không gãy.
