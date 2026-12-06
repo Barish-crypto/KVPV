@@ -136,7 +136,7 @@ export function createCombatDispatcher({now=Date.now,context=()=>'',settleMs=250
   }
 
   function withdraw(sender,channel='player'){
-    if(typeof sender!=='string'||!['player','companion','movement'].includes(channel))
+    if(typeof sender!=='string'||!['player','companion','movement','manual'].includes(channel))
       throw new TypeError('Invalid combat sender withdrawal');
     refreshContext();
     const lane=lanes.get(channel);
