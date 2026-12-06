@@ -60,7 +60,7 @@ export function initialize(){
 
  try{const saved=JSON.parse(W.localStorage?.getItem(storage)||'{}');if(saved&&typeof saved==='object'&&!Array.isArray(saved))attempts={...saved,...attempts};}catch(_){}
 
- const S={enabled:true,timer:null,reason:'waiting_server_window',error:'',pending:null,window:null,registered:false,inside:false,claimed:0};
+ const S={enabled:true,timer:null,reason:'waiting_server_window',error:'',pending:null,window:null,registered:false,inside:false,claimed:0,infoRetries:0,lastInfoAt:0};
 
  const own=__captureESMFunction((__esmLocal1=(()=>actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"own");
 
@@ -73,6 +73,10 @@ __esmLocal3=once;
  // the whole event window. Retry the entry on a cooldown; every other step stays
  // strictly once-per-window because repeating them would double-spend.
  const ENTER_RETRY_MS=20000;
+ // The server can accept the query but still hold enterInfo for a while. One
+ // query per window used to dead-end the whole event; retry on a cooldown with
+ // a hard cap, keeping every other step once-per-window.
+ const INFO_RETRY_MS=10000, INFO_RETRY_MAX=12;
 
 
  function idle(){const q=__getKVPV0()?.quickState?.(),s=W.KVPV?.core?.scene?.status?.();return q?.running===true&&['rảnh','ranh'].includes(q.job)&&!s?.owner&&__getKVPV2()?.status?.(false)?.running!==true&&
@@ -97,7 +101,24 @@ __esmLocal4=idle;
 
   S.window=key;const info=m.enterInfo;S.registered=Array.isArray(info)&&Number(info[1])>0;
 
-  if(!Array.isArray(info)){if(state[7]&&typeof m.reqInfo==='function')once(key+'/query',__captureESMFunction((__esmLocal6=(()=>m.reqInfo(0,0))),""));S.reason='waiting_enter_info';return;}
+  if(!Array.isArray(info)){
+   const retryKey=key+'/query/retry',last=Number(attempts[key+'/query']||0),count=Number(attempts[retryKey]||0);
+   S.infoRetries=count;
+   if(state[7]&&typeof m.reqInfo==='function'){
+    if(!last||Date.now()-last>=INFO_RETRY_MS){
+     if(count<INFO_RETRY_MAX){
+      attempts[retryKey]=count+1;attempts[key+'/query']=Date.now();
+      const rows=Object.entries(attempts).slice(-150);attempts=Object.fromEntries(rows);
+      try{W.localStorage?.setItem(storage,JSON.stringify(attempts));}catch(_){}
+      S.infoRetries=count+1;S.lastInfoAt=Date.now();S.pending=retryKey;
+      if(count===0&&!once(key+'/query',__captureESMFunction((__esmLocal6=(()=>m.reqInfo(0,0))),"")))m.reqInfo(0,0);
+      else if(count>0)m.reqInfo(0,0);
+      S.reason='enter_info_retry_requested';
+     }else S.reason='enter_info_retry_exhausted';
+    }else S.reason='enter_info_wait_ack';
+   }else S.reason='waiting_enter_info';
+   return;
+  }
 
   if(W._Ba?._rJ?._O$?.ins?.isDead!==false||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){S.reason='yield_user_or_dead';return;}
 
@@ -167,7 +188,7 @@ __esmLocal5=tick;
 __esmLocal13=stop;
 
 
- W.KVPV_KIEM_KHIEU=Object.freeze({sync:tick,stop,status:__captureESMFunction((__esmLocal14=(()=>({enabled:S.enabled,reason:S.reason,lastError:S.error,window:S.window,registered:S.registered,inside:S.inside,claimed:S.claimed,pending:S.pending,nativeCombat:true}))),"status"),_handoff:__captureESMFunction((__esmLocal15=(()=>({actor,attempts:{...attempts}}))),"_handoff")});
+ W.KVPV_KIEM_KHIEU=Object.freeze({sync:tick,stop,status:__captureESMFunction((__esmLocal14=(()=>({enabled:S.enabled,reason:S.reason,lastError:S.error,window:S.window,registered:S.registered,inside:S.inside,claimed:S.claimed,pending:S.pending,infoRetries:S.infoRetries,lastInfoAt:S.lastInfoAt,infoRetryMs:INFO_RETRY_MS,infoRetryMax:INFO_RETRY_MAX,nativeCombat:true}))),"status"),_handoff:__captureESMFunction((__esmLocal15=(()=>({actor,attempts:{...attempts}}))),"_handoff")});
 
  {const schedule=__getKVPV4()?.timers?.setInterval??W.setInterval;if(typeof schedule==='function')S.timer=schedule(tick,1000);}tick();
 
