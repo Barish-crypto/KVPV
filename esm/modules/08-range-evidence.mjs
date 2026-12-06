@@ -2411,6 +2411,64 @@ __esmLocal175=tqActiveExtraIds;
   }
   W.KVPV_MAP_SKILL_SWEEP=mapSkillSweep;
   W.KVPV_MAP_SKILL_SWEEP_COMMIT=mapSkillSweepCommit;
+
+  // Manual skill hotkeys live in the module that already owns the sweep.
+  // 1..5 are the basic kit, Q is the first native-ready Tuyet Hoc; while a
+  // transform form is active the same keys pick that form's own skills.
+  // Every press still uses the native selector, cooldown/range and the shared
+  // cast verifier — no forged packet and no KNB.
+  const HOTKEY_MAP=Object.freeze({Digit1:8001,Digit2:8002,Digit3:8003,Digit4:8004,Digit5:8005,KeyQ:0});
+  const hotkeyState={enabled:true,presses:0,sent:0,blocked:0,lastSkill:0,lastAt:0,reason:'idle'};
+  const hotkeySweep={pending:null,lastAt:0};
+  function hotkeyResolve(code){
+    const formSkills=W.KVPV_TRANSFORM10?.transformed?.()===true?(W.KVPV_TRANSFORM10.skills?.()||[]):[];
+    if(formSkills.length){
+      const index=code==='KeyQ'?formSkills.length-1:Number(String(code).slice(-1))-1;
+      const id=Number(formSkills[index]?.id);
+      return Number.isSafeInteger(id)&&id>0?{id,form:true}:null;
+    }
+    const s=role().s,rows=[...(Array.isArray(s?._rtt)?s._rtt:[]),...(Array.isArray(s?._wet)?s._wet:[])];
+    if(code==='KeyQ'){
+      const ready=nativeIdsFromRows(rows,id=>catalogActiveId(id)&&isTuyetHocSkill(id));
+      return ready.length?{id:ready[0],form:false}:null;
+    }
+    const id=Number(HOTKEY_MAP[code]);
+    if(!Number.isSafeInteger(id)||id<=0)return null;
+    return rows.some(row=>Number(row?.[0])===id)?{id,form:false}:null;
+  }
+  function hotkeyHandler(ev){
+    if(!hotkeyState.enabled||ev.repeat||ev.ctrlKey||ev.altKey||ev.metaKey)return;
+    const code=String(ev.code||'');
+    if(!Object.prototype.hasOwnProperty.call(HOTKEY_MAP,code))return;
+    hotkeyState.presses++;
+    const fail=reason=>{hotkeyState.blocked++;hotkeyState.reason=reason;};
+    if(ev.target?.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(String(ev.target?.tagName||'')))return fail('typing');
+    const now=Date.now();
+    if(String(W._Ba?._rJ?._O$?.ins?.actorId??'')!==actorId||W.__KVPV_UNIVERSAL_HALTED===true)return fail('wrong_actor');
+    if(W._Ba?._rJ?._O$?.ins?.isDead===true||now<Number(W.__KVPV_USER_UI_UNTIL||0))return fail('safe_context');
+    if(W.KVPV_ENTRY_POLICY?.manual===true||W.KVPV_EVENT_PRIORITY?.hold?.()===true)return fail('manual_or_event');
+    if(now-hotkeyState.lastAt<80||now<Number(W.__KVPV_PLAYER_ASK_AT||0)+Number(W.KVPV_ASK_GAP_MS||50))return fail('ask_gap');
+    const picked=hotkeyResolve(code);
+    if(!picked)return fail('skill_not_native_ready');
+    const r=role(),target=r.c?.target;
+    if(!target||r.c?.isValidTarget?.()===false||r.c?.isValidRange?.()===false||r.c?.isCooldown?.()===true)return fail('native_gate');
+    hotkeySweep.pending={id:picked.id,at:now};
+    if(mapSkillSweepCommit(hotkeySweep,picked.id)!==true)return fail('sweep_commit');
+    W.__KVPV_PLAYER_ASK_AT=now;
+    hotkeyState.lastAt=now;hotkeyState.lastSkill=picked.id;hotkeyState.sent++;hotkeyState.reason='cast_'+picked.id;
+    try{
+      if(W.KVPV_SKILL_CAST_VERIFY?.cast)W.KVPV_SKILL_CAST_VERIFY.cast(picked.id,target,r.c,'08-skill-hotkey');
+      else r.c.combat(picked.id);
+      W.KVPV_COMBO_POLICY?.holyProcTagCast?.();
+    }catch(e){hotkeyState.reason='cast_error:'+String(e);}
+  }
+  if(W.__KVPV_SKILL_HOTKEY_LISTENER)W.removeEventListener('keydown',W.__KVPV_SKILL_HOTKEY_LISTENER,true);
+  W.__KVPV_SKILL_HOTKEY_LISTENER=hotkeyHandler;
+  W.addEventListener('keydown',hotkeyHandler,true);
+  W.KVPV_SKILL_HOTKEY=Object.freeze({
+    configure(next={}){if(typeof next?.enabled==='boolean')hotkeyState.enabled=next.enabled;return {enabled:hotkeyState.enabled};},
+    status(){return {...hotkeyState,map:{...HOTKEY_MAP},transformed:W.KVPV_TRANSFORM10?.transformed?.()===true,note:'1-5 basic; Q Tuyet Hoc; transform uses current form skills'};}
+  });
   function setTianQuanMpackExtras(enabled=true){
     tqMpack.enabled=enabled===true;
     return {enabled:tqMpack.enabled,extraIds:tqActiveExtraIds(),nativeOnly:true};
