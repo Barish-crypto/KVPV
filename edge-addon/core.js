@@ -31,13 +31,20 @@ const KEY_BRIDGE=`(() => {
  if(window.__KVPV_KEY_BRIDGE)return;
  window.__KVPV_KEY_BRIDGE=true;
  const codes=['KeyW','KeyA','KeyS','KeyD','Digit1','Digit2','Digit3','Digit4','Digit5','KeyQ'];
+ const held=new Set();
  const send=(type,code)=>{for(const f of document.querySelectorAll('iframe')){
   let origin='*';try{origin=new URL(f.src).origin;}catch(_){}
   try{f.contentWindow?.postMessage({__kvpvKey:1,type,code},origin);}catch(_){}
  }};
- window.addEventListener('keydown',e=>{if(codes.includes(e.code)){send('keydown',e.code);e.preventDefault();}},true);
- window.addEventListener('keyup',e=>{if(codes.includes(e.code)){send('keyup',e.code);e.preventDefault();}},true);
- window.addEventListener('blur',()=>{for(const code of codes)send('keyup',code);},true);
+ window.addEventListener('keydown',e=>{
+  if(!codes.includes(e.code)||e.repeat||held.has(e.code))return;
+  held.add(e.code);send('keydown',e.code);e.preventDefault();
+ },true);
+ window.addEventListener('keyup',e=>{
+  if(!codes.includes(e.code))return;
+  held.delete(e.code);send('keyup',e.code);e.preventDefault();
+ },true);
+ window.addEventListener('blur',()=>{for(const code of held)send('keyup',code);held.clear();},true);
 })()`;
 
 function injection(full,build){return `(() => { const before=${probe};if(!before.ready)return before;\n${full}\nif(!window.KVPV_V1)throw Error('FULL did not install');window.__KVPV_LIVE_BUILD=${JSON.stringify(build)};return {ready:true,loaded:window.__KVPV_LIVE_BUILD};})()\n//# sourceURL=KVPV_LIVE_FULL.js`;}

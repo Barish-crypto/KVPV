@@ -2419,6 +2419,7 @@ __esmLocal175=tqActiveExtraIds;
   // cast verifier — no forged packet and no KNB.
   const HOTKEY_MAP=Object.freeze({Digit1:8001,Digit2:8002,Digit3:8003,Digit4:8004,Digit5:8005,KeyQ:0});
   const hotkeyState={enabled:true,gapMs:80,presses:0,sent:0,blocked:0,lastSkill:0,lastAt:0,reason:'idle',keyEvents:0,lastKey:''};
+  const skillDown=new Set();
   const hotkeySweep={pending:null,lastAt:0};
   function hotkeyResolve(code){
     const formSkills=W.KVPV_TRANSFORM10?.transformed?.()===true?(W.KVPV_TRANSFORM10.skills?.()||[]):[];
@@ -2441,6 +2442,8 @@ __esmLocal175=tqActiveExtraIds;
     const code=String(ev.code||'');
     hotkeyState.keyEvents++;hotkeyState.lastKey=code;
     if(!Object.prototype.hasOwnProperty.call(HOTKEY_MAP,code))return;
+    if(skillDown.has(code))return;
+    skillDown.add(code);
     hotkeyState.presses++;
     const fail=reason=>{hotkeyState.blocked++;hotkeyState.reason=reason;};
     if(ev.target?.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(String(ev.target?.tagName||'')))return fail('typing');
@@ -2509,7 +2512,8 @@ __esmLocal175=tqActiveExtraIds;
     moveState.presses++;moveState.active=code;manualMoveStep();
     if(moveTimer===null)moveTimer=setInterval(manualMoveStep,moveState.repeatMs);
   }
-  function moveBlurHandler(){releaseManualMove('window_blur');}
+  function moveBlurHandler(){releaseManualMove('window_blur');skillDown.clear();}
+  function skillKeyUpHandler(ev){skillDown.delete(String(ev?.code||''));}
   function keyMessageHandler(ev){
     const data=ev?.data;
     if(!data||data.__kvpvKey!==1||ev.source!==W.parent)return;
@@ -2518,20 +2522,24 @@ __esmLocal175=tqActiveExtraIds;
     const synthetic={code,type,repeat:false,ctrlKey:false,altKey:false,metaKey:false,target:null,preventDefault(){}};
     if(Object.prototype.hasOwnProperty.call(MOVE_KEYS,code))moveKeyHandler(synthetic);
     else if(type==='keydown')hotkeyHandler(synthetic);
+    else if(type==='keyup')skillDown.delete(code);
   }
   if(W.__KVPV_SKILL_HOTKEY_LISTENER)W.removeEventListener('keydown',W.__KVPV_SKILL_HOTKEY_LISTENER,true);
   if(W.__KVPV_SKILL_HOTKEY_KEY)W.removeEventListener('keydown',W.__KVPV_SKILL_HOTKEY_KEY,true);
   if(W.__KVPV_SKILL_HOTKEY_KEYUP)W.removeEventListener('keyup',W.__KVPV_SKILL_HOTKEY_KEYUP,true);
   if(W.__KVPV_SKILL_HOTKEY_BLUR)W.removeEventListener('blur',W.__KVPV_SKILL_HOTKEY_BLUR,true);
   if(W.__KVPV_SKILL_HOTKEY_MESSAGE)W.removeEventListener('message',W.__KVPV_SKILL_HOTKEY_MESSAGE,true);
+  if(W.__KVPV_SKILL_HOTKEY_SKILL_KEYUP)W.removeEventListener('keyup',W.__KVPV_SKILL_HOTKEY_SKILL_KEYUP,true);
   W.__KVPV_SKILL_HOTKEY_LISTENER=hotkeyHandler;
   W.__KVPV_SKILL_HOTKEY_KEY=moveKeyHandler;
   W.__KVPV_SKILL_HOTKEY_KEYUP=moveKeyHandler;
   W.__KVPV_SKILL_HOTKEY_BLUR=moveBlurHandler;
   W.__KVPV_SKILL_HOTKEY_MESSAGE=keyMessageHandler;
+  W.__KVPV_SKILL_HOTKEY_SKILL_KEYUP=skillKeyUpHandler;
   W.addEventListener('keydown',hotkeyHandler,true);
   W.addEventListener('keydown',moveKeyHandler,true);
   W.addEventListener('keyup',moveKeyHandler,true);
+  W.addEventListener('keyup',skillKeyUpHandler,true);
   W.addEventListener('blur',moveBlurHandler,true);
   W.addEventListener('message',keyMessageHandler,true);
   W.KVPV_SKILL_HOTKEY=Object.freeze({
@@ -2562,7 +2570,7 @@ __esmLocal175=tqActiveExtraIds;
       }
       return {enabled:hotkeyState.enabled,gapMs:hotkeyState.gapMs,moveStep:moveState.step,moveRepeatMs:moveState.repeatMs,moveXSign:moveState.xSign,moveYSign:moveState.ySign};
     },
-    status(){return {...hotkeyState,map:{...HOTKEY_MAP},move:{...moveState,map:{...MOVE_KEYS}},manualLane:W.KVPV?.core?.scene?.combat?.status?.()?.lanes?.manual??null,transformed:W.KVPV_TRANSFORM10?.transformed?.()===true,note:'1-5 basic; Q first native-ready Tuyet Hoc; manual cast lane, WASD native moveTo while held'};}
+    status(){return {...hotkeyState,heldSkills:[...skillDown],map:{...HOTKEY_MAP},move:{...moveState,map:{...MOVE_KEYS}},manualLane:W.KVPV?.core?.scene?.combat?.status?.()?.lanes?.manual??null,transformed:W.KVPV_TRANSFORM10?.transformed?.()===true,note:'1-5 basic; Q first native-ready Tuyet Hoc; manual cast lane, WASD native moveTo while held'};}
   });
   function setTianQuanMpackExtras(enabled=true){
     tqMpack.enabled=enabled===true;
