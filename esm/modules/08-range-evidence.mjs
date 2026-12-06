@@ -2418,7 +2418,7 @@ __esmLocal175=tqActiveExtraIds;
   // Every press still uses the native selector, cooldown/range and the shared
   // cast verifier — no forged packet and no KNB.
   const HOTKEY_MAP=Object.freeze({Digit1:8001,Digit2:8002,Digit3:8003,Digit4:8004,Digit5:8005,KeyQ:0});
-  const hotkeyState={enabled:true,presses:0,sent:0,blocked:0,lastSkill:0,lastAt:0,reason:'idle'};
+  const hotkeyState={enabled:true,gapMs:80,presses:0,sent:0,blocked:0,lastSkill:0,lastAt:0,reason:'idle'};
   const hotkeySweep={pending:null,lastAt:0};
   function hotkeyResolve(code){
     const formSkills=W.KVPV_TRANSFORM10?.transformed?.()===true?(W.KVPV_TRANSFORM10.skills?.()||[]):[];
@@ -2430,11 +2430,11 @@ __esmLocal175=tqActiveExtraIds;
     const s=role().s,rows=[...(Array.isArray(s?._rtt)?s._rtt:[]),...(Array.isArray(s?._wet)?s._wet:[])];
     if(code==='KeyQ'){
       const ready=nativeIdsFromRows(rows,id=>catalogActiveId(id)&&isTuyetHocSkill(id));
-      return ready.length?{id:ready[0],form:false}:null;
+      return ready.length?{id:ready[0],form:false,rows}:null;
     }
     const id=Number(HOTKEY_MAP[code]);
     if(!Number.isSafeInteger(id)||id<=0)return null;
-    return rows.some(row=>Number(row?.[0])===id)?{id,form:false}:null;
+    return rows.some(row=>Number(row?.[0])===id)?{id,form:false,rows}:null;
   }
   function hotkeyHandler(ev){
     if(!hotkeyState.enabled||ev.repeat||ev.ctrlKey||ev.altKey||ev.metaKey)return;
@@ -2447,9 +2447,11 @@ __esmLocal175=tqActiveExtraIds;
     if(String(W._Ba?._rJ?._O$?.ins?.actorId??'')!==actorId||W.__KVPV_UNIVERSAL_HALTED===true)return fail('wrong_actor');
     if(W._Ba?._rJ?._O$?.ins?.isDead===true||now<Number(W.__KVPV_USER_UI_UNTIL||0))return fail('safe_context');
     if(W.KVPV_ENTRY_POLICY?.manual===true||W.KVPV_EVENT_PRIORITY?.hold?.()===true)return fail('manual_or_event');
-    if(now-hotkeyState.lastAt<80||now<Number(W.__KVPV_PLAYER_ASK_AT||0)+Number(W.KVPV_ASK_GAP_MS||50))return fail('ask_gap');
+    if(now-hotkeyState.lastAt<hotkeyState.gapMs)return fail('hotkey_gap');
+    if(now<Number(W.__KVPV_PLAYER_ASK_AT||0)+Number(W.KVPV_ASK_GAP_MS||50))return fail('ask_gap');
     const picked=hotkeyResolve(code);
     if(!picked)return fail('skill_not_native_ready');
+    if(!picked.form&&isTuyetHocSkill(picked.id)&&thCooldownLeft(picked.id,picked.rows,now)>0)return fail('tuyet_hoc_cooldown');
     const r=role(),target=r.c?.target;
     if(!target||r.c?.isValidTarget?.()===false||r.c?.isValidRange?.()===false||r.c?.isCooldown?.()===true)return fail('native_gate');
     hotkeySweep.pending={id:picked.id,at:now};
@@ -2466,8 +2468,16 @@ __esmLocal175=tqActiveExtraIds;
   W.__KVPV_SKILL_HOTKEY_LISTENER=hotkeyHandler;
   W.addEventListener('keydown',hotkeyHandler,true);
   W.KVPV_SKILL_HOTKEY=Object.freeze({
-    configure(next={}){if(typeof next?.enabled==='boolean')hotkeyState.enabled=next.enabled;return {enabled:hotkeyState.enabled};},
-    status(){return {...hotkeyState,map:{...HOTKEY_MAP},transformed:W.KVPV_TRANSFORM10?.transformed?.()===true,note:'1-5 basic; Q Tuyet Hoc; transform uses current form skills'};}
+    configure(next={}){
+      if(typeof next?.enabled==='boolean')hotkeyState.enabled=next.enabled;
+      if(next?.gapMs!==undefined){
+        const value=Number(next.gapMs);
+        if(!Number.isSafeInteger(value)||value<20||value>1000)throw Error('Hotkey gapMs must be an integer 20..1000');
+        hotkeyState.gapMs=value;
+      }
+      return {enabled:hotkeyState.enabled,gapMs:hotkeyState.gapMs};
+    },
+    status(){return {...hotkeyState,map:{...HOTKEY_MAP},transformed:W.KVPV_TRANSFORM10?.transformed?.()===true,note:'1-5 basic; Q first native-ready Tuyet Hoc; gapMs is local debounce only, native cooldown stays'};}
   });
   function setTianQuanMpackExtras(enabled=true){
     tqMpack.enabled=enabled===true;
