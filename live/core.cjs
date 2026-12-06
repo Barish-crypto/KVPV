@@ -60,6 +60,23 @@ const probe=`(() => {
    controlReason:String(ctl.reason||''),rejectedProfile:String(ctl.rejectedProfile||'')};
 })()`;
 
+// The game lives in a cross-origin iframe. A physical key can land on the
+// top document (or be captured by the desktop host) and never reach the game
+// frame's window listener. Forward only the mapped codes from the top page to
+// child frames; the game frame already owns all gates and native moveTo/cast.
+const KEY_BRIDGE=`(() => {
+ if(window.__KVPV_KEY_BRIDGE)return;
+ window.__KVPV_KEY_BRIDGE=true;
+ const codes=['KeyW','KeyA','KeyS','KeyD','Digit1','Digit2','Digit3','Digit4','Digit5','KeyQ'];
+ const send=(type,code)=>{for(const f of document.querySelectorAll('iframe')){
+  let origin='*';try{origin=new URL(f.src).origin;}catch(_){}
+  try{f.contentWindow?.postMessage({__kvpvKey:1,type,code},origin);}catch(_){}
+ }};
+ window.addEventListener('keydown',e=>{if(codes.includes(e.code)){send('keydown',e.code);e.preventDefault();}},true);
+ window.addEventListener('keyup',e=>{if(codes.includes(e.code)){send('keyup',e.code);e.preventDefault();}},true);
+ window.addEventListener('blur',()=>{for(const code of codes)send('keyup',code);},true);
+})()`;
+
 function injection(full,build){return `(() => { const before=${probe};if(!before.ready)return before;\n${full}\nif(!window.KVPV_V1)throw Error('FULL did not install');window.__KVPV_LIVE_BUILD=${JSON.stringify(build)};return {ready:true,loaded:window.__KVPV_LIVE_BUILD};})()\n//# sourceURL=KVPV_LIVE_FULL.js`;}
 function sameModuleSet(left,right){if(!Array.isArray(left)||!Array.isArray(right)||left.length!==right.length)return false;const a=[...left].sort(),b=[...right].sort();return a.every((name,index)=>name===b[index]);}
 
@@ -153,6 +170,15 @@ class GameBridge{
       // still switching actors or waiting for revive.
       if(state?.actor)this.contextActors.set(key,{actor:String(state.actor),ready:state.ready===true,at:Date.now()});
       else this.contextActors.delete(key);
+      // Top/other frames have no game actor; install the one-way key bridge
+      // there so physical WASD/skill keys reach the game iframe even when the
+      // top document owns focus. The game frame itself is never re-injected.
+      if(!state?.actor){
+        if(!this.keyBridgeInjected||this.keyBridgeInjected.size>64)this.keyBridgeInjected=new Set();
+        if(!this.keyBridgeInjected.has(key)){
+          try{await this.evaluate(context,KEY_BRIDGE);this.keyBridgeInjected.add(key);}catch(_){}
+        }
+      }
       // A stale actor lock or an old runtime that still rejects scopeLock can
       // never be repaired by re-sending the profile. One bounded reload lets
       // the page re-lock its identity and take the updated bundle.

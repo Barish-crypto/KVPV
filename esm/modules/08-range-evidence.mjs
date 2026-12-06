@@ -2418,7 +2418,7 @@ __esmLocal175=tqActiveExtraIds;
   // Every press still uses the native selector, cooldown/range and the shared
   // cast verifier — no forged packet and no KNB.
   const HOTKEY_MAP=Object.freeze({Digit1:8001,Digit2:8002,Digit3:8003,Digit4:8004,Digit5:8005,KeyQ:0});
-  const hotkeyState={enabled:true,gapMs:80,presses:0,sent:0,blocked:0,lastSkill:0,lastAt:0,reason:'idle'};
+  const hotkeyState={enabled:true,gapMs:80,presses:0,sent:0,blocked:0,lastSkill:0,lastAt:0,reason:'idle',keyEvents:0,lastKey:''};
   const hotkeySweep={pending:null,lastAt:0};
   function hotkeyResolve(code){
     const formSkills=W.KVPV_TRANSFORM10?.transformed?.()===true?(W.KVPV_TRANSFORM10.skills?.()||[]):[];
@@ -2439,6 +2439,7 @@ __esmLocal175=tqActiveExtraIds;
   function hotkeyHandler(ev){
     if(!hotkeyState.enabled||ev.repeat||ev.ctrlKey||ev.altKey||ev.metaKey)return;
     const code=String(ev.code||'');
+    hotkeyState.keyEvents++;hotkeyState.lastKey=code;
     if(!Object.prototype.hasOwnProperty.call(HOTKEY_MAP,code))return;
     hotkeyState.presses++;
     const fail=reason=>{hotkeyState.blocked++;hotkeyState.reason=reason;};
@@ -2495,6 +2496,7 @@ __esmLocal175=tqActiveExtraIds;
   function moveKeyHandler(ev){
     if(!hotkeyState.enabled||ev.ctrlKey||ev.altKey||ev.metaKey)return;
     const code=String(ev.code||'');
+    if(ev.type!=='keyup'){hotkeyState.keyEvents++;hotkeyState.lastKey=code;}
     if(!Object.prototype.hasOwnProperty.call(MOVE_KEYS,code))return;
     ev.preventDefault?.();
     if(ev.type==='keyup'){if(moveState.active===code)releaseManualMove('released');return;}
@@ -2503,18 +2505,30 @@ __esmLocal175=tqActiveExtraIds;
     if(moveTimer===null)moveTimer=setInterval(manualMoveStep,moveState.repeatMs);
   }
   function moveBlurHandler(){releaseManualMove('window_blur');}
+  function keyMessageHandler(ev){
+    const data=ev?.data;
+    if(!data||data.__kvpvKey!==1||ev.source!==W.parent)return;
+    const code=String(data.code||''),type=String(data.type||'');
+    if(!Object.prototype.hasOwnProperty.call(MOVE_KEYS,code)&&!Object.prototype.hasOwnProperty.call(HOTKEY_MAP,code))return;
+    const synthetic={code,type,repeat:false,ctrlKey:false,altKey:false,metaKey:false,target:null,preventDefault(){}};
+    if(Object.prototype.hasOwnProperty.call(MOVE_KEYS,code))moveKeyHandler(synthetic);
+    else if(type==='keydown')hotkeyHandler(synthetic);
+  }
   if(W.__KVPV_SKILL_HOTKEY_LISTENER)W.removeEventListener('keydown',W.__KVPV_SKILL_HOTKEY_LISTENER,true);
   if(W.__KVPV_SKILL_HOTKEY_KEY)W.removeEventListener('keydown',W.__KVPV_SKILL_HOTKEY_KEY,true);
   if(W.__KVPV_SKILL_HOTKEY_KEYUP)W.removeEventListener('keyup',W.__KVPV_SKILL_HOTKEY_KEYUP,true);
   if(W.__KVPV_SKILL_HOTKEY_BLUR)W.removeEventListener('blur',W.__KVPV_SKILL_HOTKEY_BLUR,true);
+  if(W.__KVPV_SKILL_HOTKEY_MESSAGE)W.removeEventListener('message',W.__KVPV_SKILL_HOTKEY_MESSAGE,true);
   W.__KVPV_SKILL_HOTKEY_LISTENER=hotkeyHandler;
   W.__KVPV_SKILL_HOTKEY_KEY=moveKeyHandler;
   W.__KVPV_SKILL_HOTKEY_KEYUP=moveKeyHandler;
   W.__KVPV_SKILL_HOTKEY_BLUR=moveBlurHandler;
+  W.__KVPV_SKILL_HOTKEY_MESSAGE=keyMessageHandler;
   W.addEventListener('keydown',hotkeyHandler,true);
   W.addEventListener('keydown',moveKeyHandler,true);
   W.addEventListener('keyup',moveKeyHandler,true);
   W.addEventListener('blur',moveBlurHandler,true);
+  W.addEventListener('message',keyMessageHandler,true);
   W.KVPV_SKILL_HOTKEY=Object.freeze({
     configure(next={}){
       if(typeof next?.enabled==='boolean')hotkeyState.enabled=next.enabled;
