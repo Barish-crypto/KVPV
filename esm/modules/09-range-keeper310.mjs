@@ -105,6 +105,9 @@ function guardApproach(mover,role,target){
  const own=Object.getOwnPropertyDescriptor(mover,'moveTo'),native=mover.moveTo;
  if(typeof native!=='function'||own?.configurable===false||(Object.isExtensible(mover)===false&&!own))return;
  const fn=__captureESMFunction((__esmLocal5=(function(x,y,...rest){
+  // A held WASD key claims the movement lane and sets this flag for the
+  // synchronous native moveTo call; it is cleared immediately afterwards.
+  if(W.__KVPV_MANUAL_MOVE_ACTIVE===true)return native.apply(this,[x,y,...rest]);
   const scope=__getKVPV3()?.status?.(),a=pos(role),b=pos(target);
   const boss=role?.getComponent?.(W._d?._Yct?._Het)?.target;
   const rec=__getKVPV4()?.status?.(false);
