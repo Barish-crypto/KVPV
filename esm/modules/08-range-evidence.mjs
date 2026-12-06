@@ -2467,7 +2467,7 @@ __esmLocal175=tqActiveExtraIds;
   // Manual WASD: native moveTo waypoints only, while the key is held. The
   // movement lane is claimed for the duration and released on keyup/blur.
   const MOVE_KEYS=Object.freeze({KeyW:[0,1],KeyS:[0,-1],KeyA:[-1,0],KeyD:[1,0]});
-  const moveState={active:'',presses:0,moves:0,lastAt:0,reason:'idle',step:60,repeatMs:100,ySign:1};
+  const moveState={active:'',presses:0,moves:0,lastAt:0,reason:'idle',step:60,repeatMs:100,xSign:1,ySign:1};
   let moveTimer=null;
   function releaseManualMove(reason='released'){
     const was=moveState.active;
@@ -2479,13 +2479,13 @@ __esmLocal175=tqActiveExtraIds;
   function manualMoveStep(){
     if(!hotkeyState.enabled||!moveState.active)return;
     const now=Date.now();
-    if(String(W._Ba?._rJ?._O$?.ins?.actorId??'')!==actorId||W.__KVPV_UNIVERSAL_HALTED===true||
-       W._Ba?._rJ?._O$?.ins?.isDead===true||now<Number(W.__KVPV_USER_UI_UNTIL||0)||
-       W.KVPV_ENTRY_POLICY?.manual===true||W.KVPV_EVENT_PRIORITY?.hold?.()===true){releaseManualMove('blocked_gate');return;}
+    if(String(W._Ba?._rJ?._O$?.ins?.actorId??'')!==actorId||W.__KVPV_UNIVERSAL_HALTED===true){releaseManualMove('wrong_actor');return;}
+    if(W._Ba?._rJ?._O$?.ins?.isDead===true||now<Number(W.__KVPV_USER_UI_UNTIL||0)){releaseManualMove('safe_context');return;}
+    if(W.KVPV_ENTRY_POLICY?.manual===true||W.KVPV_EVENT_PRIORITY?.hold?.()===true){releaseManualMove('manual_or_event');return;}
     const r=role(),p=r?.a?.property?.get?.('position'),mover=r?.m;
     if(!p||![p.x,p.y].every(Number.isFinite)||typeof mover?.moveTo!=='function'){moveState.reason='no_native_mover';return;}
     const dir=MOVE_KEYS[moveState.active];if(!dir)return;
-    const x=Number(p.x)+dir[0]*moveState.step,y=Number(p.y)+dir[1]*moveState.step*moveState.ySign;
+    const x=Number(p.x)+dir[0]*moveState.step*moveState.xSign,y=Number(p.y)+dir[1]*moveState.step*moveState.ySign;
     if(W.KVPV?.core?.scene?.combat?.forceClaim?.('08-manual-wasd',95,'movement')!==true){moveState.reason='movement_lane_busy';return;}
     W.__KVPV_MANUAL_MOVE_ACTIVE=true;W.__KVPV_MANUAL_MOVE_AT=now;
     try{mover.stop?.();mover.moveTo(x,y);moveState.moves++;moveState.lastAt=now;moveState.reason='moving_'+moveState.active;}
@@ -2533,11 +2533,15 @@ __esmLocal175=tqActiveExtraIds;
         if(!Number.isSafeInteger(value)||value<50||value>500)throw Error('Hotkey moveRepeatMs must be an integer 50..500');
         moveState.repeatMs=value;
       }
+      if(next?.moveXSign!==undefined){
+        if(next.moveXSign!==1&&next.moveXSign!==-1)throw Error('Hotkey moveXSign must be 1 or -1');
+        moveState.xSign=next.moveXSign;
+      }
       if(next?.moveYSign!==undefined){
         if(next.moveYSign!==1&&next.moveYSign!==-1)throw Error('Hotkey moveYSign must be 1 or -1');
         moveState.ySign=next.moveYSign;
       }
-      return {enabled:hotkeyState.enabled,gapMs:hotkeyState.gapMs,moveStep:moveState.step,moveRepeatMs:moveState.repeatMs,moveYSign:moveState.ySign};
+      return {enabled:hotkeyState.enabled,gapMs:hotkeyState.gapMs,moveStep:moveState.step,moveRepeatMs:moveState.repeatMs,moveXSign:moveState.xSign,moveYSign:moveState.ySign};
     },
     status(){return {...hotkeyState,map:{...HOTKEY_MAP},move:{...moveState,map:{...MOVE_KEYS}},transformed:W.KVPV_TRANSFORM10?.transformed?.()===true,note:'1-5 basic; Q first native-ready Tuyet Hoc; WASD native moveTo while held'};}
   });
