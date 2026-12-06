@@ -4771,6 +4771,19 @@ export function initialize() {
         return { ready: false, reason: 'waiting_soul_stone_model' };
       const parts = model.getHavePos?.() || [];
       const signature = JSON.stringify({ slots: parts.map(__captureESMFunction((__esmLocal313 = (raw => { const part = Number(raw); return [part, Array.from({ length: 5 }, __captureESMFunction((__esmLocal314 = ((_, i) => slots.get(part * 10 + i) ?? null)), ""))]; })), "")), master: model.otherValue });
+      // Same candidate rule as the native one-key button: SVIP slot 0 may take
+      // any stone from the bag, other slots only stones of their own type.
+      let vipStones;
+      const hasHigherStone = __captureESMFunction((__esmLocal543 = ((row, slot) => {
+        const type = Number(row?.[3]), current = Number(row?.[5]);
+        if (!Number.isFinite(type) || !Number.isFinite(current)) return false;
+        let candidates;
+        if (slot === 0 && model.vipIsOpen === true) {
+          if (vipStones === undefined) vipStones = bag?.getItemsByBagType?.(2) ?? null;
+          candidates = vipStones;
+        } else candidates = model.getStByType(type);
+        return Array.isArray(candidates) && candidates.some(__captureESMFunction((__esmLocal544 = (candidate => Number(cfg.getCfgById?.(Number(candidate?.[0]))?.[5]) > current)), ""));
+      })), "hasHigherStone");
       for (const raw of parts) {
         const part = Number(raw); if (!Number.isInteger(part) || part < 1 || part > 10) continue;
         for (let slot = 0; slot < 5; slot++) {
@@ -4785,7 +4798,11 @@ export function initialize() {
         for (let slot = 0; slot < 5; slot++) {
           const id = slots.get(part * 10 + slot), row = id == null ? null : cfg.getCfgById?.(id);
           const level = Number(row?.[5]), maxLevel = Number(cfg.stoneMaxLv), need = Number(row?.[6]), have = Number(bag?.getItemCountById?.(id));
-          if (!row || !Number.isFinite(level) || !Number.isFinite(maxLevel) || level >= maxLevel || !Number.isSafeInteger(need) || need <= 1 || !Number.isFinite(have) || have + 1 < need) continue;
+          if (!row || !Number.isFinite(level) || !Number.isFinite(maxLevel) || level >= maxLevel) continue;
+          // Native quick-button priority: replace with a higher stone before
+          // spending duplicates on a level-up of the current stone.
+          if (hasHigherStone(row, slot)) return { ready: true, reason: 'socket_stone_replace_available', signature, choice: { kind: 'replace', part, slot, itemId: Number(id), level } };
+          if (!Number.isSafeInteger(need) || need <= 1 || !Number.isFinite(have) || have + 1 < need) continue;
           return { ready: true, reason: 'socket_stone_upgrade_materials_available', signature, choice: { kind: 'upgrade', part, slot, itemId: Number(id), level, need, owned: have } };
         }
       }
@@ -4811,7 +4828,7 @@ export function initialize() {
       if (!state.ready) { T.reason = state.reason; return; }
       if (Date.now() - T.lastSend < 1000) { T.blocking = true; T.reason = 'request_cooldown'; return; }
       T.pending = { before: state.signature, choice: state.choice, at: Date.now() }; T.lastSend = T.pending.at; T.blocking = true; T.reason = 'waiting_server_ack'; S.sent++;
-      try { if (state.choice.kind === 'socket') W._Ba._ZE._Jgt.ins.oneKeyHandler([state.choice.part, 0]); else if (state.choice.kind === 'upgrade') W._Ba._ZE._Jgt.ins.oneKeyHandler([state.choice.part, 2]); else W._v.ins.send('TBhu', null); }
+      try { if (state.choice.kind === 'socket') W._Ba._ZE._Jgt.ins.oneKeyHandler([state.choice.part, 0]); else if (state.choice.kind === 'replace') W._Ba._ZE._Jgt.ins.oneKeyHandler([state.choice.part, 1]); else if (state.choice.kind === 'upgrade') W._Ba._ZE._Jgt.ins.oneKeyHandler([state.choice.part, 2]); else W._v.ins.send('TBhu', null); }
       catch (e) { T.blocked = { before: state.signature, at: T.pending.at }; T.pending = null; T.blocking = false; T.reason = 'send_error_no_retry'; S.lastError = String(e); }
     }
     __esmLocal316 = runSoulStone;
