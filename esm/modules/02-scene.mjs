@@ -106,7 +106,7 @@ export function createCombatDispatcher({now=Date.now,context=()=>'',settleMs=250
   function claim(sender,priority,channel='player'){
     if(typeof sender!=='string'||!/^[a-z0-9._-]{1,64}$/i.test(sender)||
        !Number.isSafeInteger(priority)||priority<0||priority>100||
-       !['player','companion','movement'].includes(channel))
+       !['player','companion','movement','manual'].includes(channel))
       throw new TypeError('Invalid combat sender claim');
     refreshContext();
     const at=now(),lane=laneFor(channel);select(lane,at);const previous=lane.candidates.get(sender);
@@ -123,7 +123,7 @@ export function createCombatDispatcher({now=Date.now,context=()=>'',settleMs=250
   function forceClaim(sender,priority,channel='player'){
     if(typeof sender!=='string'||!/^[a-z0-9._-]{1,64}$/i.test(sender)||
        !Number.isSafeInteger(priority)||priority<0||priority>100||
-       !['player','companion','movement'].includes(channel))
+       !['player','companion','movement','manual'].includes(channel))
       throw new TypeError('Invalid combat sender claim');
     refreshContext();
     const at=now(),lane=laneFor(channel);select(lane,at);const previous=lane.candidates.get(sender);

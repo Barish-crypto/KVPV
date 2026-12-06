@@ -2449,21 +2449,26 @@ __esmLocal175=tqActiveExtraIds;
     if(W._Ba?._rJ?._O$?.ins?.isDead===true||now<Number(W.__KVPV_USER_UI_UNTIL||0))return fail('safe_context');
     if(W.KVPV_ENTRY_POLICY?.manual===true||W.KVPV_EVENT_PRIORITY?.hold?.()===true)return fail('manual_or_event');
     if(now-hotkeyState.lastAt<hotkeyState.gapMs)return fail('hotkey_gap');
-    if(now<Number(W.__KVPV_PLAYER_ASK_AT||0)+Number(W.KVPV_ASK_GAP_MS||50))return fail('ask_gap');
     const picked=hotkeyResolve(code);
     if(!picked)return fail('skill_not_native_ready');
     if(!picked.form&&isTuyetHocSkill(picked.id)&&thCooldownLeft(picked.id,picked.rows,now)>0)return fail('tuyet_hoc_cooldown');
     const r=role(),target=r.c?.target;
     if(!target||r.c?.isValidTarget?.()===false||r.c?.isValidRange?.()===false||r.c?.isCooldown?.()===true)return fail('native_gate');
+    const dispatcher=W.KVPV?.core?.scene?.combat;
+    if(dispatcher?.forceClaim?.('08-manual-hotkey',100,'manual')!==true)return fail('manual_lane_busy');
     hotkeySweep.pending={id:picked.id,at:now};
-    if(mapSkillSweepCommit(hotkeySweep,picked.id)!==true)return fail('sweep_commit');
-    W.__KVPV_PLAYER_ASK_AT=now;
+    if(mapSkillSweepCommit(hotkeySweep,picked.id)!==true){dispatcher.withdraw?.('08-manual-hotkey','manual');return fail('sweep_commit');}
+    // Manual lane owns its own cast; auto package still runs on 'player' and
+    // yields one ask window via this stamp instead of blocking this key.
+    W.__KVPV_MANUAL_ASK_AT=now;W.__KVPV_PLAYER_ASK_AT=now;
     hotkeyState.lastAt=now;hotkeyState.lastSkill=picked.id;hotkeyState.sent++;hotkeyState.reason='cast_'+picked.id;
     try{
-      if(W.KVPV_SKILL_CAST_VERIFY?.cast)W.KVPV_SKILL_CAST_VERIFY.cast(picked.id,target,r.c,'08-skill-hotkey');
+      if(picked.form&&W.KVPV_TRANSFORM10?.cast)W.KVPV_TRANSFORM10.cast(r.c,picked.id);
+      else if(W.KVPV_SKILL_CAST_VERIFY?.cast)W.KVPV_SKILL_CAST_VERIFY.cast(picked.id,target,r.c,'08-skill-hotkey');
       else r.c.combat(picked.id);
       W.KVPV_COMBO_POLICY?.holyProcTagCast?.();
     }catch(e){hotkeyState.reason='cast_error:'+String(e);}
+    finally{dispatcher.withdraw?.('08-manual-hotkey','manual');}
   }
   // Manual WASD: native moveTo waypoints only, while the key is held. The
   // movement lane is claimed for the duration and released on keyup/blur.
@@ -2557,7 +2562,7 @@ __esmLocal175=tqActiveExtraIds;
       }
       return {enabled:hotkeyState.enabled,gapMs:hotkeyState.gapMs,moveStep:moveState.step,moveRepeatMs:moveState.repeatMs,moveXSign:moveState.xSign,moveYSign:moveState.ySign};
     },
-    status(){return {...hotkeyState,map:{...HOTKEY_MAP},move:{...moveState,map:{...MOVE_KEYS}},transformed:W.KVPV_TRANSFORM10?.transformed?.()===true,note:'1-5 basic; Q first native-ready Tuyet Hoc; WASD native moveTo while held'};}
+    status(){return {...hotkeyState,map:{...HOTKEY_MAP},move:{...moveState,map:{...MOVE_KEYS}},manualLane:W.KVPV?.core?.scene?.combat?.status?.()?.lanes?.manual??null,transformed:W.KVPV_TRANSFORM10?.transformed?.()===true,note:'1-5 basic; Q first native-ready Tuyet Hoc; manual cast lane, WASD native moveTo while held'};}
   });
   function setTianQuanMpackExtras(enabled=true){
     tqMpack.enabled=enabled===true;
