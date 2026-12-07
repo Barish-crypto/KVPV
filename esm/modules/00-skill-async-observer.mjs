@@ -153,7 +153,7 @@ function normalizeVisualFactor(value){
   if(!Number.isFinite(n)||n<1||n>VISUAL_MAX_FACTOR)throw Error('Visual factor must be 1..1e9, Infinity or unlimited/max');
   return {factor:n,requested:n,unlimited:n===VISUAL_MAX_FACTOR};
 }
-const visual={enabled:true,factor:VISUAL_MAX_FACTOR,requested:Infinity,unlimited:true,
+const visual={enabled:true,factor:VISUAL_MAX_FACTOR,requested:Infinity,unlimited:true,actorFactor:3,actorApplied:0,
   timer:null,hook:null,mateHooks:new Map(),applied:0,unavailable:0,
   lastAction:null,lastSkill:null,currentSkill:null,observed:[],reason:'waiting_avatar',error:'',
   governor:{enabled:false,active:false,baselineMs:10,lastWrittenMs:10,lastAt:0,lastApplied:0,
@@ -170,18 +170,28 @@ function visualRole(){
   return W._C?._Ba?.instance?.getRole?.(Number(actor))??null;
 }
 function visualEnabled(){
-  return visual.enabled===true&&Number(visual.factor)>1;
+  return visual.enabled===true&&(Number(visual.factor)>1||Number(visual.actorFactor)>1);
 }
 function visualGetActionTween(original,allowActorCombat=false){
   return function kvpvCombatVisualTween(...args){
     if(visualEnabled()&&visualOwned()){
       const name=String(args[0]??'');
-      if(name&&!NON_COMBAT_ANIM.test(name)&&(allowActorCombat||!ACTOR_COMBAT_ANIM.test(name))){
-        const before=Number(args[2]??1);
-        if(Number.isFinite(before)&&before>0){
-          args[2]=Math.min(visual.factor,before*visual.factor);
-          visual.applied++;visual.lastAction=name;visual.lastSkill=Number(visual.currentSkill)||null;
-          if(visual.observed.length<24&&!visual.observed.includes(name))visual.observed.push(name);
+      if(name&&!NON_COMBAT_ANIM.test(name)){
+        // The player's own attack/skill pose gets its own bounded factor. The
+        // 1e9 cap is only safe for effect tweens: at that scale the pose
+        // finishes inside one frame and reads as a 150-200ms freeze between
+        // casts. Companions keep the full factor because their pose IS their
+        // attack, and finishing it early is what releases their next cast.
+        const actorCombat=!allowActorCombat&&ACTOR_COMBAT_ANIM.test(name),
+          factor=actorCombat?Number(visual.actorFactor):Number(visual.factor);
+        if(Number.isFinite(factor)&&factor>1){
+          const before=Number(args[2]??1);
+          if(Number.isFinite(before)&&before>0){
+            args[2]=Math.min(factor,before*factor);
+            visual.applied++;visual.lastAction=name;visual.lastSkill=Number(visual.currentSkill)||null;
+            if(actorCombat)visual.actorApplied++;
+            if(visual.observed.length<24&&!visual.observed.includes(name))visual.observed.push(name);
+          }
         }
       }
     }
@@ -306,6 +316,11 @@ function configureVisual(config={}){
     const requested=config.unlimited===true?Infinity:(config.factor!==undefined?config.factor:(config.unlimited===false?99:config.factor));
     normalized=normalizeVisualFactor(requested);
   }
+  if(config.actorFactor!==undefined){
+    const n=Number(config.actorFactor);
+    if(!Number.isFinite(n)||n<1||n>1000)throw Error('actorFactor must be 1..1000');
+    visual.actorFactor=n;
+  }
   if(config.enabled!==undefined)visual.enabled=config.enabled;
   if(normalized){visual.factor=normalized.factor;visual.requested=normalized.requested;visual.unlimited=normalized.unlimited;}
   if(config.governor!==undefined){
@@ -320,6 +335,7 @@ function configureVisual(config={}){
 }
 function visualStatus(){
   return {enabled:visual.enabled,factor:visual.factor,requestedFactor:visual.requested,unlimited:visual.unlimited,
+    actorFactor:visual.actorFactor,actorApplied:visual.actorApplied,
     cap:VISUAL_MAX_FACTOR,active:visualEnabled(),hookActive:!!visual.hook,
     companionHooks:visual.mateHooks.size,companionKinds:[...visual.mateHooks.values()].map(hook=>hook.key),
     applied:visual.applied,unavailable:visual.unavailable,lastAction:visual.lastAction,
@@ -329,7 +345,7 @@ function visualStatus(){
       maxThrottleMs:visual.governor.maxThrottleMs,highRate:visual.governor.highRate,lowRate:visual.governor.lowRate},
     lastSkill:visual.lastSkill,observedActions:visual.observed.slice(),reason:visual.reason,
     error:visual.error,visualOnly:true,serverCooldownUnchanged:true,serverDamageUnchanged:true,
-    note:'Scales only the client getActionTween timeScale argument. The player own attack/skill actions stay native to avoid snapping, while pet/fuwa/ride companion attack/skill poses use the same finite 1e9 cap. Unlimited mode uses a finite 1e9 cap because Laya tweens require a finite timeScale. Movement/idle/death animations are excluded; no RPC, cooldown, damage or coordinate is modified. The cast-gap governor is off by default so tween bursts never slow cadence; opt in with configure({governor:true}).'};
+    note:'Scales only the client getActionTween timeScale argument. Effect tweens and pet/fuwa/ride companion poses use the finite 1e9 cap; the player own attack/skill pose uses the separate bounded actorFactor because the 1e9 cap finishes that pose inside one frame and reads as a freeze between casts. Unlimited mode uses a finite 1e9 cap because Laya tweens require a finite timeScale. Movement/idle/death animations are excluded; no RPC, cooldown, damage or coordinate is modified. The cast-gap governor is off by default so tween bursts never slow cadence; opt in with configure({governor:true}).'};
 }
 function stopVisual(reason='stopped'){
   visual.enabled=false;releaseVisualHook();

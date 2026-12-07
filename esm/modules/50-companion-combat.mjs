@@ -178,7 +178,7 @@ export function initialize(){
     thPolicy:Object.freeze({base:Object.freeze({minGapMs:10,basicStreak:1}),towers:Object.freeze({minGapMs:10,basicStreak:1})}),
     cloakIllusion:Object.freeze({enabled:true}),
     nativeCooldown:Object.freeze({scale:1}),
-    animation:Object.freeze({factor:10,governor:false}),
+    animation:Object.freeze({factor:10,actorFactor:3,governor:false}),
     damageFirst:Object.freeze({enabled:true,fairEvery:8}),
     // Auto Ma Thần + Biến Thân are packaged here for drift/apply/status. The
     // two owning modules stay authoritative: no direct Transforming() call.
@@ -1276,7 +1276,7 @@ __esmLocal24=stop;
       thPolicy:(()=>{const s=window.KVPV_TH_POLICY?.status?.();return s?s.tower?.minGapMs!==P.thPolicy.towers.minGapMs||s.tower?.basicStreak!==P.thPolicy.towers.basicStreak||s.baseMinGapMs!==P.thPolicy.base.minGapMs||s.baseBasicStreak!==P.thPolicy.base.basicStreak:false;})(),
       cloakIllusion:(()=>{const s=W.KVPV_CLOAK_ILLUSION_SKILLS?.status?.();return s?s.enabled!==P.cloakIllusion.enabled:false;})(),
       nativeCooldown:(()=>{const s=W.KVPV_NATIVE_COOLDOWN?.status?.();return s?s.scale!==P.nativeCooldown.scale:false;})(),
-      animation:(()=>{const s=W.KVPV_COMBAT_VISUAL?.status?.();return s?(s.factor!==P.animation.factor||s.unlimited!==false||s.governor.enabled!==P.animation.governor):false;})(),
+      animation:(()=>{const s=W.KVPV_COMBAT_VISUAL?.status?.();return s?(s.factor!==P.animation.factor||s.actorFactor!==P.animation.actorFactor||s.unlimited!==false||s.governor.enabled!==P.animation.governor):false;})(),
       damageFirst:(()=>{const s=W.KVPV_DAMAGE_FIRST?.status?.();return s?s.enabled!==P.damageFirst.enabled||s.fairEvery!==P.damageFirst.fairEvery:false;})(),
       maThan:maThanDrift(),
       transform:transformDrift(),
@@ -1294,7 +1294,7 @@ __esmLocal24=stop;
     window.KVPV_TH_POLICY?.configure?.({minGapMs:P.thPolicy.base.minGapMs,basicStreak:P.thPolicy.base.basicStreak,tower:{...P.thPolicy.towers}});
     W.KVPV_CLOAK_ILLUSION_SKILLS?.configure?.({enabled:P.cloakIllusion.enabled});
     W.KVPV_NATIVE_COOLDOWN?.configure?.({scale:P.nativeCooldown.scale});
-    W.KVPV_COMBAT_VISUAL?.configure?.({enabled:true,factor:P.animation.factor,governor:P.animation.governor});
+    W.KVPV_COMBAT_VISUAL?.configure?.({enabled:true,factor:P.animation.factor,actorFactor:P.animation.actorFactor,governor:P.animation.governor});
     W.KVPV_DAMAGE_FIRST?.configure?.({...P.damageFirst});
     // Re-arm the two auto-owners even when every other field is clean. They
     // keep their own gating: start() only re-arms a stopped module, never casts
