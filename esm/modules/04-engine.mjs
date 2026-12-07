@@ -16996,6 +16996,8 @@ for(const id of ids)try{V.toggle(id,true);}catch(_){__getKVPV94()?.diagnostics?.
 
     const signature=[];
 
+    const cfgApi=cfg();
+
     for(const row of rows){
 
       const id=safeId(row?.[0]),status=Number(row?.[1]);
@@ -17006,7 +17008,7 @@ for(const id of ids)try{V.toggle(id,true);}catch(_){__getKVPV94()?.diagnostics?.
 
       
 
-      const c=cfg()?.getCfgById?.(id);
+      const c=cfgApi?.getCfgById?.(id);
 
       if(status===1&&Number(c?.[1])===0)eligible.push(id);
 
@@ -17514,9 +17516,11 @@ __esmLocal702=mainQuest;
 
     if(!C.enabled||!C.autoOpenSafeChest)return [];
 
-    const b=bag(),data=b?.getItemsByBagType?.(0);
+    // Resolve the two native accessors once per scan: the loop below used to re-walk
+    // goodsCfg()/itemTool() for every bag row (3 itemTool() chains per row).
+    const b=bag(),data=b?.getItemsByBagType?.(0),cfgApi=goodsCfg(),toolApi=itemTool();
 
-    if(!b?.isBagInited||!Array.isArray(data)||!goodsCfg()?.getItemCfgById)return [];
+    if(!b?.isBagInited||!Array.isArray(data)||!cfgApi?.getItemCfgById)return [];
 
     let allow,exclude,protect;
 
@@ -17540,7 +17544,7 @@ __esmLocal702=mainQuest;
 
       let item=null;
 
-      try{item=goodsCfg().getItemCfgById(id);}catch(_){continue;}
+      try{item=cfgApi.getItemCfgById(id);}catch(_){continue;}
 
       if(!Array.isArray(item)||!item[5])continue;
 
@@ -17552,15 +17556,15 @@ __esmLocal702=mainQuest;
 
       if(Number(item[11])>0)continue;
 
-      if(itemTool()?.isManualGift?.(id)===true)continue;
+      if(toolApi?.isManualGift?.(id)===true)continue;
 
-      if(itemTool()?.isManualGift2?.(id)===true)continue;
+      if(toolApi?.isManualGift2?.(id)===true)continue;
 
       if(!Array.isArray(row[5])||row[5][2]!==1&&row[5][2]!==true)continue;
 
       
 
-      if(itemTool()?.checkItemCanUseOrNotice?.(row,false)!==true)continue;
+      if(toolApi?.checkItemCanUseOrNotice?.(row,false)!==true)continue;
 
       out.push({id,uid,name,qty,signature:`${uid}|${id}|${qty}`});
 
@@ -18507,6 +18511,14 @@ __esmLocal797=reward;
 
     if(rewardData?.list)for(const a of rewardData.list){if(goodInt(a?.[0]))targets.add(Number(a[0]));}
 
+    // Hoisted out of the row loop: the normalizer arrow, the artifact name and every
+    // regex literal below were rebuilt for each bag row (a regex literal allocates a
+    // new RegExp on each evaluation).
+    const norm=__captureESMFunction((__esmLocal801=(s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase())),"norm");
+    const artifactName=norm(f.config?.[1]),artifactLower=String(f.config?.[1]??'').toLocaleLowerCase();
+    const RX_FRAGMENT=/manh/,RX_FRAGMENT_ALT=/co bao|huyen thien thanh lien/,RX_MANH_I=/mảnh/i,RX_ARTIFACT_I=/cổ bảo|huyền thiên thanh liên/i;
+    const toolApi=itemTool();
+
     for(const row of all){
 
       if(!Array.isArray(row))continue;
@@ -18519,23 +18531,22 @@ __esmLocal797=reward;
 
       
 
-      const norm=__captureESMFunction((__esmLocal801=(s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase())),"norm");
-      const itemName=norm(name),artifactName=norm(f.config?.[1]);
+      const itemName=norm(name);
       const exactArtifact=targets.has(id)&&!!artifactName&&itemName.includes(artifactName);
-      const namedFragment=/manh/.test(itemName)&&((artifactName&&itemName.includes(artifactName))||/co bao|huyen thien thanh lien/.test(itemName));
-      const isTarget=(targets.has(id)&&(/manh/.test(itemName)||exactArtifact))||namedFragment||(/mảnh/i.test(name)&&
+      const namedFragment=RX_FRAGMENT.test(itemName)&&((artifactName&&itemName.includes(artifactName))||RX_FRAGMENT_ALT.test(itemName));
+      const isTarget=(targets.has(id)&&(RX_FRAGMENT.test(itemName)||exactArtifact))||namedFragment||(RX_MANH_I.test(name)&&
 
-        ((f.config?.[1]&&name.toLocaleLowerCase().includes(String(f.config[1]).toLocaleLowerCase())) ||
+        ((f.config?.[1]&&name.toLocaleLowerCase().includes(artifactLower)) ||
 
-        /cổ bảo|huyền thiên thanh liên/i.test(name)));
+        RX_ARTIFACT_I.test(name)));
 
-      if(!isTarget||(!/manh/.test(itemName)&&!exactArtifact))continue;
+      if(!isTarget||(!RX_FRAGMENT.test(itemName)&&!exactArtifact))continue;
 
       if(typeof _et==='undefined'||![2,3].includes(Number(_et.getTypeById?.(id))))continue;
 
-      if(itemTool()?.isManualGift?.(id)===true||itemTool()?.isManualGift2?.(id)===true)continue;
+      if(toolApi?.isManualGift?.(id)===true||toolApi?.isManualGift2?.(id)===true)continue;
 
-      if(itemTool()?.checkItemCanUseOrNotice?.(row,false)!==true)continue;
+      if(toolApi?.checkItemCanUseOrNotice?.(row,false)!==true)continue;
 
       return {id,uid,num,name,sig:`${uid}:${id}:${num}`};
 
@@ -20352,17 +20363,21 @@ __esmLocal939=rebornProbe;
 __esmLocal940=registerPlugins;
 
 
+  // Shared classifier regexes: literals inside classify() were re-allocated on every
+  // row it was called for. No /g flag, so .test() stays stateless.
+  const RX_ARENA=/ke thang lam vua|dau truong/,RX_COBAO=/co bao|than khi/,
+    RX_EXP=/pho ban exp|kinh nghiem|\bdat cap\b|\blen cap\b/,RX_STAGE=/vuot ai|tu vuot/;
   function classify(row){
 
     const s=normalize(row?.name),a=row?.actionId;
 
-    if(/ke thang lam vua|dau truong/.test(s)||a===165)return 'arena';
+    if(RX_ARENA.test(s)||a===165)return 'arena';
 
-    if(/co bao|than khi/.test(s)||a===189)return 'cobao';
+    if(RX_COBAO.test(s)||a===189)return 'cobao';
 
-    if(/pho ban exp|kinh nghiem|\bdat cap\b|\blen cap\b/.test(s))return 'exp';
+    if(RX_EXP.test(s))return 'exp';
 
-    if(/vuot ai|tu vuot/.test(s)||a===46)return 'stage';
+    if(RX_STAGE.test(s)||a===46)return 'stage';
 
     if(a===-1)return 'special-or-shop';
 
