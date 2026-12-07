@@ -920,8 +920,13 @@ __esmLocal1=activity;
     try{decision=choose();}
     catch(error){
       shadowStats.lastError=String(error?.message??error).slice(0,160);
+      guardStats.errors++;guardStats.errorStreak++;
+      if(guardStats.errorStreak>=Math.max(2,Number(safetyEngine.errorLimit)||6))
+        guardBackoff('error_streak:'+guardStats.errorStreak);
       return null;
     }
+    guardStats.errorStreak=0;
+    guardObserve(decision);
     const top=decision.ranked[0]||null,second=decision.ranked[1]||null;
     const chosenId=decision.chosen?.id??null;
     // M6: lấy checklist tiên quyết của lựa chọn tốt nhất để biết nó có thật sự
@@ -988,6 +993,75 @@ __esmLocal1=activity;
     shadowStats.lastAt=0;
     for(const key of Object.keys(shadowByChoice))delete shadowByChoice[key];
     return shadowStatus();
+  }
+
+  /* ---- M10 Safety / Recovery (self-throttle, never self-destruct) --------
+   * Theo dõi chính engine M1->M7. Mất dữ liệu hoặc lỗi kéo dài => giảm tần suất
+   * lấy mẫu (backoff) thay vì tắt, để không đốt CPU mà vẫn giữ chẩn đoán. KHÔNG
+   * tự tắt stateEngine, KHÔNG gọi RPC/sender, không timer mới.
+   */
+  const SHADOW_DEFAULT_SAMPLE_MS=5000;
+  const safetyEngine={enabled:true,unavailableLimit:12,errorLimit:6,
+    backoffMs:30000,restoreSampleMs:SHADOW_DEFAULT_SAMPLE_MS,degraded:false,
+    lastReason:'',backoffs:0,maxUnavailableStreak:0,recoveredAt:0};
+  const guardStats={samples:0,unavailableStreak:0,errorStreak:0,errors:0};
+
+  function guardBackoff(reason){
+    if(safetyEngine.degraded===true)return;
+    safetyEngine.degraded=true;safetyEngine.lastReason=reason;safetyEngine.backoffs++;
+    safetyEngine.restoreSampleMs=Math.max(1000,Number(shadowEngine.sampleMs)||
+      SHADOW_DEFAULT_SAMPLE_MS);
+    shadowEngine.sampleMs=Math.max(1000,Number(safetyEngine.backoffMs)||30000);
+  }
+
+  function guardObserve(decision){
+    if(safetyEngine.enabled!==true)return;
+    guardStats.samples++;
+    if(decision.quality!=='unavailable'){
+      guardStats.unavailableStreak=0;
+      if(safetyEngine.degraded===true){
+        safetyEngine.degraded=false;safetyEngine.lastReason='';
+        safetyEngine.recoveredAt=Date.now();
+        shadowEngine.sampleMs=safetyEngine.restoreSampleMs||SHADOW_DEFAULT_SAMPLE_MS;
+      }
+      return;
+    }
+    guardStats.unavailableStreak++;
+    if(guardStats.unavailableStreak>safetyEngine.maxUnavailableStreak)
+      safetyEngine.maxUnavailableStreak=guardStats.unavailableStreak;
+    if(guardStats.unavailableStreak>=Math.max(2,Number(safetyEngine.unavailableLimit)||12))
+      guardBackoff('unavailable_streak:'+guardStats.unavailableStreak);
+  }
+
+  function guardStatus(){
+    return {enabled:safetyEngine.enabled!==false,degraded:safetyEngine.degraded===true,
+      reason:safetyEngine.lastReason||null,backoffs:safetyEngine.backoffs,
+      samples:guardStats.samples,unavailableStreak:guardStats.unavailableStreak,
+      maxUnavailableStreak:safetyEngine.maxUnavailableStreak,
+      errors:guardStats.errors,errorStreak:guardStats.errorStreak,
+      sampleMs:Math.max(1000,Number(shadowEngine.sampleMs)||SHADOW_DEFAULT_SAMPLE_MS),
+      limits:{unavailable:Math.max(2,Number(safetyEngine.unavailableLimit)||12),
+        errors:Math.max(2,Number(safetyEngine.errorLimit)||6),
+        backoffMs:Math.max(1000,Number(safetyEngine.backoffMs)||30000)},
+      recoveredAt:safetyEngine.recoveredAt||null};
+  }
+
+  function guardReset(){
+    guardStats.unavailableStreak=0;guardStats.errorStreak=0;
+    safetyEngine.degraded=false;safetyEngine.lastReason='';
+    shadowEngine.sampleMs=safetyEngine.restoreSampleMs||SHADOW_DEFAULT_SAMPLE_MS;
+    return guardStatus();
+  }
+
+  // Một lời gọi duy nhất để biết cả bảy tầng có đang sống không.
+  function health(){
+    const read=fn=>{try{return fn();}catch(error){
+      return 'error:'+String(error?.message??error).slice(0,60);}};
+    return {version:1,actor,at:Date.now(),engineEnabled:stateEngine.enabled===true,
+      constraints:read(()=>constraints().quality),
+      decision:read(()=>choose().quality),
+      execution:{enabled:EXECUTION_ENABLED,wired:false},
+      shadow:shadowStatus(),guard:guardStatus()};
   }
 
 
@@ -1072,6 +1146,9 @@ __esmLocal2=plan;
     // M4 Observation harness: lấy mẫu choose() để kiểm chứng, không hành động.
     shadow:Object.freeze({config:shadowEngine,status:shadowStatus,log:shadowLog,
       reset:shadowReset,observe:actual=>shadowSample(actual)}),
+    // M10 Safety/Recovery: tự giảm tần suất khi mất dữ liệu, không tự tắt.
+    guard:Object.freeze({config:safetyEngine,status:guardStatus,reset:guardReset}),
+    health,
     stateEngine:Object.freeze({
       config:stateEngine,
       // Trọng số/ngưỡng M3 chỉnh được lúc chạy, không cần rebuild bundle.
