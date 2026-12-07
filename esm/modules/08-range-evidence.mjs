@@ -2460,7 +2460,21 @@ __esmLocal175=tqActiveExtraIds;
         // stored cursor: ranking still resolves the first slot, while every
         // following cast advances to the next ready basic. The fallback chain
         // still covers a native rejection.
-        const list=orderedBasic,start=((Number(pace.basicCursor)||0)%list.length+list.length)%list.length;
+        const list=orderedBasic;
+        // Damage dominance. The round-robin gave every ready basic an identical
+        // share, but measured damage per hit is not identical: on Phu Van the
+        // same encounter logged 8005 at 28.1B/hit against 8001 10.4B, 8004
+        // 12.8B, 8003 10.0B and 8002 9.0B, so 8005 delivered 48% of all basic
+        // damage on 25% of the hits while every skill still got ~62 attempts.
+        // orderedBasic is already filtered to READY rows, so starting the walk at
+        // the winner cannot starve the others: they only lose the slot the winner
+        // could not take anyway. Round-robin resumes as soon as the gap closes.
+        const meanFor=id=>{const row=thGap?.measured?.get?.(Number(id));return Number(row?.hits)>=2?Number(apexRobustDamage(row))||0:0;},
+          topMean=meanFor(list[0]),
+          secondMean=list.length>1?meanFor(list[1]):0,
+          dominant=topMean>0&&secondMean>0&&topMean>=secondMean*1.8;
+        if(dominant)ST.dominantBasicPicks++;
+        const start=dominant?0:((Number(pace.basicCursor)||0)%list.length+list.length)%list.length;
         for(let i=0;i<list.length&&tries<ASK_TRIES;i++){
           const chosen=list[(start+i)%list.length];tries++;
           const got=Number(sweepPick(pick,selector,[[chosen,readyBasic.get(chosen),0]],[],1));
@@ -4321,7 +4335,7 @@ __esmLocal299=status;
 
       skills:ready.map(__captureESMFunction((__esmLocal306=(x=>({...x,...stats(occ,x.id),verifiedDistance:supportedDistance(occ,x.id),verified:verified(occ,x.id)}))),"")),
 
-      afterTHWaitMs:CFG.afterTHWaitMs,tqThPaceMs:CFG.tqThPaceMs,skillPriority,hitRotate:{enabled:hitRotate.enabled,phase:hitRotate.phase,basicAt:hitRotate.basicAt,blockSize:basicRotation().length,lastTh:hitRotate.lastTh,hits:hitRotate.hits,switches:hitRotate.switches,thCasts:hitRotate.thCasts,basicCasts:hitRotate.basicCasts,fallbacks:hitRotate.fallbacks},cooldownForce:{enabled:cooldownForce.enabled,nativeCooldown:true},basicHitQuota:mixed.hitQuota,basicAskMs:CFG.basicAskMs,targetGraceMs:CFG.targetGraceMs,targetGraceHits:ST.targetGraceHits,targetLostMs:ST.targetLostAt?Date.now()-ST.targetLostAt:null,scopeLoss:{...(ST.scopeLoss??{})},basicRetry:{holdMs:CFG.basicRetryMs,fails:basicRetry.fails,skips:basicRetry.skips,held:[...basicRetry.hold.keys()],last:basicRetry.last},confirmedSinceTH:mixed.confirmedSinceTH,thCycles:mixed.thCycles,primaryBasicEnabled:tqFive?.active()||mixed.primary,primaryBasicSkillId:primaryBasicId(),primaryBasicClientWaitMs:tqFive?.active()?tqFive.wait():mixed.basicPaceMs,primaryBasicNativeCooldown:!tqFive?.active()&&mixed.basicPaceMs===null,primaryBasicBurstBeforeSkill:basicQuota(),basicRotation:basicRotation(),
+      afterTHWaitMs:CFG.afterTHWaitMs,tqThPaceMs:CFG.tqThPaceMs,skillPriority,hitRotate:{enabled:hitRotate.enabled,phase:hitRotate.phase,basicAt:hitRotate.basicAt,blockSize:basicRotation().length,lastTh:hitRotate.lastTh,hits:hitRotate.hits,switches:hitRotate.switches,thCasts:hitRotate.thCasts,basicCasts:hitRotate.basicCasts,fallbacks:hitRotate.fallbacks},cooldownForce:{enabled:cooldownForce.enabled,nativeCooldown:true},basicHitQuota:mixed.hitQuota,basicAskMs:CFG.basicAskMs,targetGraceMs:CFG.targetGraceMs,targetGraceHits:ST.targetGraceHits,targetLostMs:ST.targetLostAt?Date.now()-ST.targetLostAt:null,dominantBasicPicks:ST.dominantBasicPicks??0,scopeLoss:{...(ST.scopeLoss??{})},basicRetry:{holdMs:CFG.basicRetryMs,fails:basicRetry.fails,skips:basicRetry.skips,held:[...basicRetry.hold.keys()],last:basicRetry.last},confirmedSinceTH:mixed.confirmedSinceTH,thCycles:mixed.thCycles,primaryBasicEnabled:tqFive?.active()||mixed.primary,primaryBasicSkillId:primaryBasicId(),primaryBasicClientWaitMs:tqFive?.active()?tqFive.wait():mixed.basicPaceMs,primaryBasicNativeCooldown:!tqFive?.active()&&mixed.basicPaceMs===null,primaryBasicBurstBeforeSkill:basicQuota(),basicRotation:basicRotation(),
 
       excludedBasicSkillIds:tqFive?.active()?[]:[...excludedBasics],tianQuanFiveBasics:tqFive?.report()??null,
 
