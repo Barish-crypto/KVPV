@@ -883,7 +883,7 @@ __esmLocal43=setScanInterval;
 
     timer:null,lastTickAt:null,timerRepairs:0,casts:[],proofs:new Map(),evidence:new Map(),stats:new Map(),seen:new Set(),blocked:0,skillWaits:0,
 
-    moves:0,castAttempts:0,confirmedPairs:0,positioningSince:0,positionCastBypass:0,lastDispatchAt:0,stallRecoveries:0,stallLast:null,stallNextAt:0,basicImpactSerial:null,basicImpactAt:null,basicTailReleases:0,lastDistance:null,lastHitDistance:null,
+    moves:0,castAttempts:0,confirmedPairs:0,positioningSince:0,positionCastBypass:0,lastDispatchAt:0,stallRecoveries:0,stallLast:null,stallNextAt:0,strictStallSince:0,strictFallbacks:0,ownerRestarts:0,ownerLast:null,ownerNextAt:0,basicImpactSerial:null,basicImpactAt:null,basicTailReleases:0,lastDistance:null,lastHitDistance:null,
 
     arrivalSample:null,arrivalSnap:false,positionSample:null,positionRetries:0,positionOffset:0,positionCommands:0,positionPause:null,positionRecovery:0,movement:[],positioning:true,ownMove:false,moveGoal:null,lastInvocation:-Infinity,lastTHAt:-Infinity,fastCasts:0,blockedSteering:0,tqWeaveTuyet:false,tqTuyetCursor:0,askTries:0,askFallbacks:0,askMisses:0,askFirstHit:0,thCooldownSkips:0,thCastAt:{},extraHits:0,jumpInBasicSkips:0,farRingJumpSkips:0,burstThSkips:0,foreignHits:0,foreignDamage:0,foreignById:{},zeroById:{},unconfirmedById:{},thHitAt:[],thSeen:0,thLanded:0,
 
@@ -3918,12 +3918,7 @@ __esmLocal266=bind;
   // non-FIGHT phase, native target validity.
   function stallWatchdog(r,scope){
     const now=Date.now();
-    if(now<Number(ST.stallNextAt||0))return false;
-    const since=Number(ST.lastDispatchAt)||0;
-    if(!since){ST.lastDispatchAt=now;return false;}
     const ms=Math.max(300,Number(CFG.stallMs)||1500);
-    if(now-since<ms)return false;
-    if(!canFight())return false;
     if(W.document?.hidden===true)return false;
     if(W.KVPV_ENTRY_POLICY?.manual===true)return false;
     if(W.KVPV_EVENT_PRIORITY?.hold?.()===true)return false;
@@ -3932,6 +3927,47 @@ __esmLocal266=bind;
     const target=r?.c?.target;
     if(!target||Number(prop(target,'type'))===4)return false;
     if(typeof r.c.isValidTarget==='function'&&r.c.isValidTarget()!==true)return false;
+    // A) STRICT cannot act at all when nothing is verified at any distance:
+    // targetDistance() returns null and tick() returns before every cast, so the
+    // actor stands still forever. start() defaults to STRICT and 09-modes starts
+    // BOSS_TH300 in STRICT, so this is the normal first run on any new map.
+    // Fall back to SCAN after a bounded wait; STRICT is untouched otherwise.
+    if(ST.mode==='STRICT'&&ST.lastReason==='waiting_verified_skill'){
+      if(!ST.strictStallSince)ST.strictStallSince=now;
+      if(now-ST.strictStallSince>=ms*2){
+        ST.mode='SCAN';ST.strictStallSince=0;
+        ST.strictFallbacks=(Number(ST.strictFallbacks)||0)+1;
+        ST.stallLast={at:now,reason:'strict_fallback_scan',castBlock:String(ST.castBlock||'')};
+        ST.lastReason='strict_fallback_scan';
+        note('STRICT-FALLBACK',{reason:'no verified skill at any distance'});
+      }
+      return false;
+    }
+    ST.strictStallSince=0;
+    // B) The combat owner is off. TH300 needs HitRun for canFight(), but nothing
+    // in this module ever restarted it, so one owner stop froze every cast while
+    // the watchdog stayed blocked by the same gate it was meant to recover from.
+    // 09-modes already restarts it in its own watchdog; do the same here, bounded.
+    if(!canFight()){
+      // Only when the owner is the reason: a low-HP or off-phase stop is a real
+      // policy stop and must not be restarted from here.
+      const off=String(ST.lastReason||'').startsWith('hitrun_');
+      const owner=__getKVPV5();
+      if(off&&owner&&owner.status?.(false)?.running!==true&&typeof owner.start==='function'&&now>=Number(ST.ownerNextAt||0)){
+        try{
+          owner.start();
+          ST.ownerRestarts=(Number(ST.ownerRestarts)||0)+1;
+          ST.ownerLast={at:now,reason:String(ST.lastReason||'')};
+          ST.ownerNextAt=now+Math.max(1000,ms*2);
+          note('OWNER-RESTART',ST.ownerLast);
+        }catch(e){ST.lastError=String(e?.message||e);}
+      }
+      return false;
+    }
+    if(now<Number(ST.stallNextAt||0))return false;
+    const since=Number(ST.lastDispatchAt)||0;
+    if(!since){ST.lastDispatchAt=now;return false;}
+    if(now-since<ms)return false;
     // Only fire when something is actually castable: an all-cooldown window is
     // not a stall and must not be 'recovered' every stallMs.
     const rows=[...(Array.isArray(r.s?._rtt)?r.s._rtt:[]),...(Array.isArray(r.s?._wet)?r.s._wet:[])];
@@ -4537,7 +4573,7 @@ __esmLocal299=status;
       combatRunning:ST.running&&combatOwner()?.running===true,combatPhase:ST.running?combatOwner()?.phase:'OFF',
 
 
-      positionTolerance:CFG.tolerance,positionRetries:ST.positionRetries,positionCastBypass:ST.positionCastBypass??0,positionCastBypassMs:CFG.positionCastBypassMs,stallWatchdog:{ms:CFG.stallMs,retryMs:CFG.stallRetryMs,recoveries:ST.stallRecoveries??0,last:ST.stallLast??null,nextInMs:Math.max(0,(Number(ST.stallNextAt)||0)-Date.now()),dispatchAgeMs:ST.lastDispatchAt?Date.now()-Number(ST.lastDispatchAt):null},positionWaypointExtra:ST.positionOffset,nativeArrivalSnap:ST.arrivalSnap,nativeArrivalExtraTolerance:ST.arrivalSnap?1:0,movementCommands:ST.moves,recoveryResumes:ST.resumes,hitrunPhase:ST.lastOwnerPhase,
+      positionTolerance:CFG.tolerance,positionRetries:ST.positionRetries,positionCastBypass:ST.positionCastBypass??0,positionCastBypassMs:CFG.positionCastBypassMs,stallWatchdog:{ms:CFG.stallMs,retryMs:CFG.stallRetryMs,recoveries:ST.stallRecoveries??0,strictFallbacks:ST.strictFallbacks??0,ownerRestarts:ST.ownerRestarts??0,ownerLast:ST.ownerLast??null,last:ST.stallLast??null,nextInMs:Math.max(0,(Number(ST.stallNextAt)||0)-Date.now()),dispatchAgeMs:ST.lastDispatchAt?Date.now()-Number(ST.lastDispatchAt):null},positionWaypointExtra:ST.positionOffset,nativeArrivalSnap:ST.arrivalSnap,nativeArrivalExtraTolerance:ST.arrivalSnap?1:0,movementCommands:ST.moves,recoveryResumes:ST.resumes,hitrunPhase:ST.lastOwnerPhase,
 
       positioning:ST.positioning,castBlock:ST.castBlock,blockedBy:ST.blockedBy,ringRecovery:{at:ST.ringRecoveryAt,distance:ST.ringRecoveryDistance,retries:ST.ringRecoveryRetries},centreTap:{...ST.centerTap},centreTapMs:{inMs:CENTRE_TAP_IN_MS,outMs:CENTRE_TAP_OUT_MS,stallMs:CENTRE_TAP_STALL_MS,radius:CENTRE_TAP_RADIUS,scopes:FAR_RING_SCOPES.slice()},lastBossKey:ST.lastBossKey,lastBossPos:ST.lastBossPos?{...ST.lastBossPos}:null,farRecoveries:ST.farRecoveries||0,farRecoveryLast:ST.farRecoveryLast??null,paceMs:currentPace(),scanMs:CFG.scanMs,scheduledScanMs:ST.scheduledScanMs,effectiveScanMs:effectiveScanMs(),farAskGapMs:Number(W.KVPV_FAR_ASK_GAP_MS??30),adaptivePacing:pacer?.status()??null,fastCasts:ST.fastCasts,blockedNativeSteering:ST.blockedSteering,
 
