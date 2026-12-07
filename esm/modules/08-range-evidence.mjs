@@ -2499,12 +2499,22 @@ __esmLocal175=tqActiveExtraIds;
       // this can never make the rotation worse than plain native order.
       ? (()=>{const rank=new Map();for(const id of baseBasic){const n=Number(id);if(!rank.has(n))rank.set(n,rank.size);}
           const native=readyIds.slice().sort((a,b)=>{const ia=rank.has(a)?rank.get(a):999,ib=rank.has(b)?rank.get(b):999;return ia-ib||a-b;});
-          const head=comboBasicOrder(readyIds,readyBasic,baseBasic)[0];
+          const ranked=comboBasicOrder(readyIds,readyBasic,baseBasic);
           // Only a skill with real hits may displace the native head. The bandit's
           // optimism toward unmeasured skills is for ordering the full-damage
           // path, not for reordering the native walk on a prior alone.
-          const headHits=head==null?0:Number(thGap?.measured?.get?.(Number(head))?.hits)||0;
-          return finishBasicOrder(head!=null&&headHits>=2&&Number(head)!==Number(native[0])&&native.includes(head)
+          // Taking only ranked[0] deadlocked the whole damage bias: the prior is
+          // highest for the biggest multiplier, so an unmeasured 8005 outranked
+          // every measured skill, the hits>=2 guard rejected it, list[0] stayed
+          // unmeasured, topMean read 0 and `dominant` below stayed false - plain
+          // round-robin forever, and the skill never got a slot that would have
+          // produced the missing evidence (measured: account 53b37981, 11481
+          // casts, dominantBasicPicks 0 while the same build biased 13:1 on the
+          // other account). Take the first ranked skill that actually has hits,
+          // so an unmeasured head cannot block a measured one. With no measured
+          // skill at all the result is null and the walk is byte-identical.
+          const head=ranked.find(id=>Number(thGap?.measured?.get?.(Number(id))?.hits)>=2)??null;
+          return finishBasicOrder(head!=null&&Number(head)!==Number(native[0])&&native.includes(head)
             ?[head,...native.filter(id=>id!==head)]:native);})()
       : typeof options?.rankBasic==='function'
       ? (()=>{const custom=options.rankBasic(readyIds.slice(),readyBasic,(a,b)=>{
