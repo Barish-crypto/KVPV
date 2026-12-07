@@ -638,6 +638,138 @@ __esmLocal1=activity;
     return cloneConstraints(value);
   }
 
+  /* ---- M3 Decision Layer (advisory, explainable) -------------------------
+   * Xếp hạng ứng viên bằng tổng có trọng số trên 4 mục tiêu. constraints() là
+   * cổng cứng: deny => excluded, unknown => blocked, chỉ allow mới executable.
+   * Không gọi executor/sender/RPC/moveTo/timer, không đổi thứ tự ưu tiên của
+   * bất kỳ module nào. Không có cache riêng: mọi object trả về đều dựng mới.
+   */
+  const DECISION_WEIGHTS=Object.freeze({progress:0.35,event:0.30,resource:0.20,risk:0.15});
+  const decisionEngine={threshold:0.5,weights:{...DECISION_WEIGHTS}};
+
+  const clamp01=value=>{const n=Number(value);return Number.isFinite(n)?
+    Math.max(0,Math.min(1,n)):0;};
+  const round4=value=>Math.round(clamp01(value)*10000)/10000;
+
+  function decisionWeights(input){
+    const source=input&&typeof input==='object'?input:null;
+    const out={progress:Number(decisionEngine.weights?.progress),
+      event:Number(decisionEngine.weights?.event),
+      resource:Number(decisionEngine.weights?.resource),
+      risk:Number(decisionEngine.weights?.risk)};
+    for(const key of ['progress','event','resource','risk'])
+      if(!Number.isFinite(out[key])||out[key]<0||out[key]>1)out[key]=DECISION_WEIGHTS[key];
+    if(source)for(const key of ['progress','event','resource','risk']){
+      const n=Number(source[key]);
+      if(Number.isFinite(n)&&n>=0&&n<=1)out[key]=n;
+    }
+    const total=out.progress+out.event+out.resource+out.risk;
+    if(!(total>0))return {...DECISION_WEIGHTS};
+    return {progress:out.progress/total,event:out.event/total,
+      resource:out.resource/total,risk:out.risk/total};
+  }
+
+  // Ứng viên sinh từ dữ liệu đã có trong snapshot + facts của constraints.
+  // Không đọc thêm nguồn mới, không gọi blockingRedIds()/pollingGap().
+  function buildCandidates(state,gate){
+    const list=[];
+    const add=(id,label,capability,progress,event,resource,risk,reason)=>{
+      list.push({id,label,capability,reason,
+        objectives:{progress:clamp01(progress),event:clamp01(event),
+          resource:clamp01(resource),risk:clamp01(risk)}});
+    };
+    const scope=state.scope||{},activity=state.activity||{},map=state.map||{};
+    const resources=state.resources||{},goals=state.goals||{};
+    const eventFacts=gate.facts?.event||{known:false,reservation:null};
+    const reservation=eventFacts.known?eventFacts.reservation:null;
+    const reserveActive=resources.materialReserve?.active===true;
+    const riskBase=(activity.kind==='TRANSITION'?0.3:0)+(map.id==null?0.2:0);
+    const neutralEvent=reservation?0.1:0.5;
+    const minutes=reservation&&reservation.minutesUntil!=null?
+      Number(reservation.minutesUntil):null;
+    const eventProgress=minutes===null?0.45:minutes<=0?0.95:minutes<=5?0.9:
+      minutes<=15?0.7:0.45;
+    add('event','Chạy event đang giữ','stage',eventProgress,
+      reservation?1:0.1,reserveActive?0.4:0.6,
+      (reservation&&reservation.requiresManualEntry?0.8:0.3)+riskBase,
+      reservation?'event_reservation:'+reservation.key:'no_event_reservation');
+    const trial=resources.dailyTrial;
+    add('daily_trial','Daily trial','daily',
+      trial&&trial.enabled?(trial.inFlight?0.85:0.75):0,neutralEvent,0.7,
+      (trial&&trial.inFlight?0.4:0.2)+riskBase,
+      trial?(trial.enabled?(trial.inFlight?'trial_in_flight':'trial_ready'):
+        'trial_disabled'):'trial_unavailable');
+    const inside=scope.inside===true;
+    add('stage_progress','Vượt ải hiện tại','stage',
+      inside?0.9:(map.id!=null?0.5:0.2),neutralEvent,0.8,
+      (inside?(scope.stageBossMatches===false?0.5:0.3):0.6)+riskBase,
+      inside?'far_scope_inside:'+textOf(scope.kind,24):'outside_far_scope');
+    const quest=goals.quest;
+    add('quest_levelup','Quest lên cấp','side_work',
+      quest&&quest.priority?0.8:0.2,neutralEvent,reserveActive?0.5:0.7,
+      0.2+riskBase,
+      quest?(quest.priority?'level_up_quest_priority':textOf(quest.reason,60)||'quest_idle'):
+        'quest_unavailable');
+    const redDot=goals.redDot;
+    add('red_dot','Dọn red-dot','side_work',
+      redDot&&redDot.ownsProgression===true?0.5:0.25,neutralEvent,0.9,
+      0.15+riskBase,
+      redDot&&redDot.ownsProgression===true?'owns_progression':'not_owner');
+    return list;
+  }
+
+  function choose(options){
+    const at=Date.now();
+    const weights=decisionWeights(options?.weights);
+    const threshold=clamp01(Number(decisionEngine.threshold)||DECISION_THRESHOLD)||
+      DECISION_THRESHOLD;
+    const gate=constraints({force:options?.force===true});
+    const base={version:1,actor:gate.actor,at,ageMs:gate.ageMs||0,quality:gate.quality,
+      weights:{...weights},threshold,constraintsSummary:gate.summary,
+      chosen:null,ranked:[],excluded:[],blocked:[],confidence:'none'};
+    if(stateEngine.enabled!==true||gate.quality==='unavailable'){
+      const reason=stateEngine.enabled!==true?'state_engine_disabled':
+        (gate.summary||'constraints_unavailable');
+      return {...base,quality:'unavailable',reason};
+    }
+    const state=snapshot({skipEventHold:true,force:options?.force===true});
+    const allowed=new Set(gate.allowed),deniedBy=new Map(),unknownBy=new Map();
+    for(const item of gate.denied)deniedBy.set(item.id,item);
+    for(const item of gate.unknown)unknownBy.set(item.id,item);
+    const ranked=[],excluded=[],blocked=[];
+    for(const candidate of buildCandidates(state,gate)){
+      const capability=candidate.capability;
+      if(!allowed.has(capability)){
+        const deny=deniedBy.get(capability),unknown=unknownBy.get(capability);
+        const record={capability,id:candidate.id,label:candidate.label,
+          rule:deny?.rule||unknown?.rule||'capability_not_allowed',
+          reason:deny?.reason||unknown?.reason||'not_in_allowed'};
+        if(deny)excluded.push(record);else blocked.push(record);
+        continue;
+      }
+      const o=candidate.objectives;
+      const score=round4(weights.progress*o.progress+weights.event*o.event+
+        weights.resource*o.resource-weights.risk*o.risk);
+      const executable=score>=threshold;
+      ranked.push({capability,id:candidate.id,label:candidate.label,score,
+        executable,verdict:executable?'executable':'below_threshold',
+        reason:candidate.reason,
+        contributions:{progress:round4(weights.progress*o.progress),
+          event:round4(weights.event*o.event),
+          resource:round4(weights.resource*o.resource),
+          risk:-round4(weights.risk*o.risk)}});
+    }
+    ranked.sort((a,b)=>b.score-a.score||
+      CONSTRAINT_CAPABILITIES.indexOf(a.capability)-
+        CONSTRAINT_CAPABILITIES.indexOf(b.capability)||
+      (a.id<b.id?-1:a.id>b.id?1:0));
+    // Ứng viên tốt nhất chưa đạt ngưỡng => không chọn gì. Không "chọn đại"
+    // ứng viên thứ hai chỉ để có kết quả.
+    const chosen=ranked.length&&ranked[0].executable===true?ranked[0]:null;
+    return {...base,quality:gate.quality,chosen,ranked,excluded,blocked,
+      confidence:ranked.length?(chosen?'nominal':'reduced'):'none'};
+  }
+
 
   function buildPlan(record){
     const context=activity(),eye=__getKVPV6()?.status?.(),actions=[],profile=loadProfile();
@@ -708,8 +840,12 @@ __esmLocal2=plan;
     snapshot,analyse,
     // M2 Unified Rule Engine: chỉ trả constraints, không thực thi.
     constraints,
+    // M3 Decision Layer: chỉ xếp hạng + giải thích, không gọi executor.
+    choose,
     stateEngine:Object.freeze({
       config:stateEngine,
+      // Trọng số/ngưỡng M3 chỉnh được lúc chạy, không cần rebuild bundle.
+      decision:decisionEngine,
       setEnabled(value){stateEngine.enabled=value!==false;
         if(stateEngine.enabled!==true){snapCache.value=null;snapCache.at=0;
           analyseCache.value=null;analyseCache.at=0;quotaCache.value=null;quotaCache.at=0;
@@ -718,6 +854,8 @@ __esmLocal2=plan;
       status(){return {enabled:stateEngine.enabled,cacheMs:cacheTtl(),
         maxBlockers:stateEngine.maxBlockers,maxMissing:stateEngine.maxMissing,
         capabilities:CONSTRAINT_CAPABILITIES.slice(),
+        decisionThreshold:clamp01(Number(decisionEngine.threshold)||DECISION_THRESHOLD),
+        decisionWeights:decisionWeights(null),
         cachedActor:snapCache.actor||null,cachedAgeMs:snapCache.at?Math.max(0,Date.now()-snapCache.at):null,
         analysisAgeMs:analyseCache.at?Math.max(0,Date.now()-analyseCache.at):null,
         constraintsKey:constraintCache.key||null};}})});
