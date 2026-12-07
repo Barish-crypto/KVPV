@@ -31,6 +31,7 @@ Log ngày `.workbuddy-ai/memory/`; chi tiết `CODEBASE_AUDIT.md`. **User order*
 - Companion: bỏ holy proc/passive; gate `row[2]`; drift 9 key. Pet bypass `_jh` gap 200. `ADAPTIVE_GAP_KEYS` ngoài drift; `adaptiveLanes:false`=preset. Skill UCB: EWMA+prior+bonus .35 sau ≥2 cast; pet `8012`; `skillUcb:false` tắt.
 - Band 300..310 (LL/PV 305); TQ scope type-35+entry/curScene, latch 8s; reselect ≤1/s `(id,occ)`. Centre tap TQ/LL/PV 8/12ms, stall 60ms; status `TH300.centreTapMs`.
 - **Xếp hạng basic = damage/cast, KHÔNG phải damage/ms.** Mỗi cast chiếm 1 ask slot; cooldown chỉ quyết định có trong ready pool. Rate chỉ là tie-break. `thGap.measured` trước đây gate `tqFive?.active()` ⇒ map thường rỗng ⇒ `dominant` luôn false ⇒ round-robin tĩnh (không xếp hạng). Đã bỏ gate (build `1f02fc8acec8`). `dominant` bỏ ngưỡng 1.8× (dưới 1.8× cũ rơi về round-robin đều).
+- **`CFG.basicNativeOrder` mặc định `true` ⇒ BYPASS `comboBasicOrder`.** Nhánh native giờ chỉ promote skill damage cao nhất lên **slot đầu** (slot `dominant` chiếm 5/6); không evidence ⇒ y nguyên native. Muốn xếp hạng toàn phần phải `basicNativeOrder:false` (lệnh user 2026-12-07 đang `true`). Build `159f61fb7e2d`.
 
 ## Scene/features
 - Lease `finish()/release()`; pending 30s→release; map giữ=nuốt, 3→relogin; `serverMs()` lọc `_Sa.svrTime`. TQ focus OFF chặn LL/PV.
