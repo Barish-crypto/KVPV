@@ -179,6 +179,10 @@ export function initialize(){
     cloakIllusion:Object.freeze({enabled:true}),
     nativeCooldown:Object.freeze({scale:1}),
     animation:Object.freeze({factor:10,actorFactor:3,governor:false}),
+    // Stop a basic's pose as soon as its own damage has landed, so the animation
+    // tail never gates the next cast. Owned by TH300; listed here so apply/drift
+    // keep it consistent with the rest of the package.
+    confirmedTailCut:true,
     damageFirst:Object.freeze({enabled:true,fairEvery:8}),
     // Auto Ma Thần + Biến Thân are packaged here for drift/apply/status. The
     // two owning modules stay authoritative: no direct Transforming() call.
@@ -1278,6 +1282,7 @@ __esmLocal24=stop;
       nativeCooldown:(()=>{const s=W.KVPV_NATIVE_COOLDOWN?.status?.();return s?s.scale!==P.nativeCooldown.scale:false;})(),
       animation:(()=>{const s=W.KVPV_COMBAT_VISUAL?.status?.();return s?(s.factor!==P.animation.factor||s.actorFactor!==P.animation.actorFactor||s.unlimited!==false||s.governor.enabled!==P.animation.governor):false;})(),
       damageFirst:(()=>{const s=W.KVPV_DAMAGE_FIRST?.status?.();return s?s.enabled!==P.damageFirst.enabled||s.fairEvery!==P.damageFirst.fairEvery:false;})(),
+      confirmedTailCut:(()=>{const s=W.KVPV_TH300?.status?.(false);return s?!!s.confirmedBasicTailCut!==P.confirmedTailCut:false;})(),
       maThan:maThanDrift(),
       transform:transformDrift(),
       holyRelic:JSON.stringify(cc.holyRelicSkills)!==JSON.stringify(P.holyRelicSkills),
@@ -1296,6 +1301,7 @@ __esmLocal24=stop;
     W.KVPV_NATIVE_COOLDOWN?.configure?.({scale:P.nativeCooldown.scale});
     W.KVPV_COMBAT_VISUAL?.configure?.({enabled:true,factor:P.animation.factor,actorFactor:P.animation.actorFactor,governor:P.animation.governor});
     W.KVPV_DAMAGE_FIRST?.configure?.({...P.damageFirst});
+    W.KVPV_TH300?.setConfirmedTailCut?.(P.confirmedTailCut);
     // Re-arm the two auto-owners even when every other field is clean. They
     // keep their own gating: start() only re-arms a stopped module, never casts
     // Transforming() and never bypasses the native rage/target/cooldown rules.

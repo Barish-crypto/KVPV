@@ -1299,7 +1299,14 @@ __esmLocal103=primaryBasicId;
 
   const hitDiagnostics={received:0,accepted:0,rejected:{},recent:[]};
 
-  let confirmedTailCut=false,confirmedTailCuts=0;
+  // Tail cut: once the current basic's damage has actually landed, stop the
+  // still-playing pose so the next cast is not gated by the animation tail. This
+  // is the only lever that removes waiting_native_animation instead of merely
+  // re-labelling it, and it is safe by construction: basicTailReady() requires
+  // ST.basicImpactSerial === ST.castAttempts, i.e. the hit for the CURRENT cast
+  // is already in. Off used to mean the tail always played out. Any tween error
+  // switches it back off on its own.
+  let confirmedTailCut=true,confirmedTailCuts=0;
 
   function setConfirmedTailCut(enabled=true){confirmedTailCut=!!enabled;return {enabled:confirmedTailCut,onlyAfterMatchedHit:true};}
 __esmLocal111=setConfirmedTailCut;
