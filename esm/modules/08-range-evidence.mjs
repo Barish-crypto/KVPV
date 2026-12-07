@@ -1286,6 +1286,11 @@ __esmLocal74=cosmicRank;
   // Note ready === cast + reject by construction, so a "wasted slot" ratio built
   // from those three would always read zero. Read-only; nothing depends on it.
   const basicSlotSat={ready:0,cast:0,reject:0,empty:0,poolSum:0,choice:0};
+  // Latency probe. Damage is throughput times damage per cast, so time spent with
+  // a ready skill and no cast is pure loss. These counters attribute the wait
+  // between asks to the guard that caused it, and record the gap between
+  // consecutive dispatched casts. Read-only; nothing depends on them.
+  const basicLatency={lastAskAt:0,lastCastAt:0,gapHoldMs:0,chainHoldMs:0,castGapMs:0,castGapN:0,castGapMin:0};
   const thGap={enabled:false,windowMs:1200,lastAt:-Infinity,lastTarget:'',lastSerial:0,picking:false,attempts:0,accepted:0,blockedCooldown:0,lastBasic:null,ambiguousHits:0,measured:new Map()};
   function resetThGap(){thGap.lastAt=-Infinity;thGap.lastTarget='';thGap.lastSerial=0;thGap.picking=false;thGap.lastBasic=null;thGap.ambiguousHits=0;thGap.measured.clear();}
 __esmLocal76=resetThGap;
@@ -2364,16 +2369,23 @@ __esmLocal175=tqActiveExtraIds;
     return new Map(unique);
   }
   function mapSkillSweep(selector,pace,nativePick,options){
-    if(gapHolding())return -1;
+    const now=Date.now();
+    // Latency probe: attribute the time since the previous ask to whichever guard
+    // blocked this one, so a 2.5s retreat hold or a strict-chain wait shows up as
+    // lost time instead of being invisible. Capped at 200ms per sample so one
+    // long pause (page load, tab switch) cannot dominate the totals. Read-only:
+    // no branch below behaves differently because of it.
+    const dt=basicLatency.lastAskAt>0?Math.min(now-basicLatency.lastAskAt,200):0;
+    basicLatency.lastAskAt=now;
+    if(gapHolding()){basicLatency.gapHoldMs+=dt;return -1;}
     // strictChain is for heavy Tuyet Hoc confirmations. A pending basic token
     // (or the profile's strictChain:true) must not stall the zero-ms basic
     // cycle; basic casts reset the chain instead of arming it below.
     const chainPendingId=Number(W.KVPV_SKILL_CAST_VERIFY?.chainStatus?.().pending?.id||0);
-    if(!catalogBasicId(chainPendingId)&&W.KVPV_SKILL_CAST_VERIFY?.chainGate?.()===true)return -1;
+    if(!catalogBasicId(chainPendingId)&&W.KVPV_SKILL_CAST_VERIFY?.chainGate?.()===true){basicLatency.chainHoldMs+=dt;return -1;}
     if(!selector||!pace)return -1;
     const pick=typeof nativePick==='function'?nativePick:(typeof selector._f7t==='function'?selector._f7t.bind(selector):null);
     if(!pick)return -1;
-    const now=Date.now();
     resetVarietyMemo();
     // Capture raw native rows before every early return. Ma Than transform mode
     // uses a different selector model, but Holy Relic procs can still be observed
@@ -2694,6 +2706,17 @@ __esmLocal175=tqActiveExtraIds;
     }finally{W.KVPV_PLAYER_ASK_OPEN=askOpenBefore;}
     ST.askTries+=tries;
     if(tries>1)ST.askFallbacks++;else ST.askFirstHit++;
+    // Inter-cast gap: the floor is the cast animation, so a mean well above the
+    // minimum is time the actor could have cast and did not. Bounded to 5s so a
+    // pause between fights cannot skew the mean.
+    if(basicLatency.lastCastAt>0){
+      const g=now-basicLatency.lastCastAt;
+      if(g>0&&g<=5000){
+        basicLatency.castGapMs+=g;basicLatency.castGapN++;
+        if(!basicLatency.castGapMin||g<basicLatency.castGapMin)basicLatency.castGapMin=g;
+      }
+    }
+    basicLatency.lastCastAt=now;
     pace.pending={id,at:now};
     return id;
   }
@@ -4743,7 +4766,9 @@ __esmLocal299=status;
         return {ready:r,cast:basicSlotSat.cast,reject:basicSlotSat.reject,empty:e,
           avgPoolSize:Math.round(avg*100)/100,choicePct:Math.round(choicePct*10)/10,
           idlePct:Math.round(idle*10)/10,
-          nativeRejectPct:r>0?Math.round(basicSlotSat.reject/r*1000)/10:0,regime};})(),dominantBasicPicks:ST.dominantBasicPicks??0,basicBiasEvery:CFG.basicBiasEvery,basicFairEvery:CFG.basicFairEvery,fairBasicPicks:ST.fairBasicPicks??0,askDedupeMs:CFG.askDedupeMs,basicNativeOrder:CFG.basicNativeOrder!==false,basicPool:ST.basicPool??[],scopeLoss:{...(ST.scopeLoss??{})},basicRetry:{holdMs:CFG.basicRetryMs,fails:basicRetry.fails,skips:basicRetry.skips,held:[...basicRetry.hold.keys()],last:basicRetry.last},confirmedSinceTH:mixed.confirmedSinceTH,thCycles:mixed.thCycles,primaryBasicEnabled:tqFive?.active()||mixed.primary,primaryBasicSkillId:primaryBasicId(),primaryBasicClientWaitMs:tqFive?.active()?tqFive.wait():mixed.basicPaceMs,primaryBasicNativeCooldown:!tqFive?.active()&&mixed.basicPaceMs===null,primaryBasicBurstBeforeSkill:basicQuota(),basicRotation:basicRotation(),
+          nativeRejectPct:r>0?Math.round(basicSlotSat.reject/r*1000)/10:0,regime};})(),basicLatency:{gapHoldMs:Math.round(basicLatency.gapHoldMs),chainHoldMs:Math.round(basicLatency.chainHoldMs),
+        meanCastGapMs:basicLatency.castGapN>0?Math.round(basicLatency.castGapMs/basicLatency.castGapN):null,
+        minCastGapMs:basicLatency.castGapMin||null,castGaps:basicLatency.castGapN},dominantBasicPicks:ST.dominantBasicPicks??0,basicBiasEvery:CFG.basicBiasEvery,basicFairEvery:CFG.basicFairEvery,fairBasicPicks:ST.fairBasicPicks??0,askDedupeMs:CFG.askDedupeMs,basicNativeOrder:CFG.basicNativeOrder!==false,basicPool:ST.basicPool??[],scopeLoss:{...(ST.scopeLoss??{})},basicRetry:{holdMs:CFG.basicRetryMs,fails:basicRetry.fails,skips:basicRetry.skips,held:[...basicRetry.hold.keys()],last:basicRetry.last},confirmedSinceTH:mixed.confirmedSinceTH,thCycles:mixed.thCycles,primaryBasicEnabled:tqFive?.active()||mixed.primary,primaryBasicSkillId:primaryBasicId(),primaryBasicClientWaitMs:tqFive?.active()?tqFive.wait():mixed.basicPaceMs,primaryBasicNativeCooldown:!tqFive?.active()&&mixed.basicPaceMs===null,primaryBasicBurstBeforeSkill:basicQuota(),basicRotation:basicRotation(),
 
       excludedBasicSkillIds:tqFive?.active()?[]:[...excludedBasics],tianQuanFiveBasics:tqFive?.report()??null,
 
