@@ -2061,7 +2061,7 @@ __esmLocal175=tqActiveExtraIds;
     askChain:{tries:ST.askTries,firstHit:ST.askFirstHit,fallbacks:ST.askFallbacks,misses:ST.askMisses,
       hitRatePct:ST.askTries>0?Math.round(ST.askFirstHit*1000/ST.askTries)/10:null,
       thCooldownSkips:ST.thCooldownSkips,thCastAt:{...ST.thCastAt},extraHits:ST.extraHits,
-      note:'Fallback chain tries up to 5 ready candidates per ask so a native rejection no longer wastes the slot. thCooldownSkips counts weave slots that stood down because every Tuyet Hoc was still inside its native cooldown; thCastAt is the per-skill stamp the sweep keeps for them. extraHits counts second damage numbers (shens component, 2-hit Tuyet Hoc) credited to the cast that already matched.'},
+      note:'Fallback chain tries up to 5 ready candidates per ask so a native rejection no longer wastes the slot. thCooldownSkips counts episodes where the armed weave found every Tuyet Hoc inside its native cooldown (one per episode, not per ask, because the weave is now held armed while the pool is empty); thCastAt is the per-skill stamp the sweep keeps for them. extraHits counts second damage numbers (shens component, 2-hit Tuyet Hoc) credited to the cast that already matched.'},
     basicOrder:comboPolicy.basicOrder.slice(),jumpSkillIds:JUMP_SKILL_IDS.slice(),thOrder:comboPolicy.thOrder.slice(),burst30s:bossBurstStatus(),burstLab:burstLabStatus(),
     jump:{inBasic:comboPolicy.jumpInBasic===true,jumpSkips:ST.jumpInBasicSkips,
       note:towerJumpScope()?'8006 is enabled for Linh Lung / Phu Van; radial retreat starts immediately':'8006 is off in the automatic basic pool, including both tower maps, so a leap cannot break the fixed 310 standoff. configureTowerJump({enabled:true}) opts back in.'},
@@ -2407,7 +2407,7 @@ __esmLocal175=tqActiveExtraIds;
     const thAllowed=!thPolicy||thPolicy.allow?.(now)===true;
     if(thAllowed)pace.burstHold=false;
     if(!thAllowed&&sweepIds.length&&pace.weave===true){
-      pace.weave=false;thPolicy?.skip?.();
+      pace.weave=false;pace.cdBlocked=false;thPolicy?.skip?.();
     }
     // Tuyet Hoc has to honour the native cooldown. The sweep asks with a forged
     // [id,0,0] row, so the native selector accepted any id and the cast went
@@ -2417,11 +2417,16 @@ __esmLocal175=tqActiveExtraIds;
     // per 30 casts - exactly its 30s cooldown against a ~1s weave cycle. Offer
     // only skills that are off cooldown; when every TH is cooling the sweep
     // stands down for this slot and the basic branch below casts instead.
-    // pace.weave stays armed, so the first TH to come back takes the next weave
-    // slot without starving the basics in between.
+    // pace.weave is held armed by that branch (it used to be cleared), so the
+    // first TH to come back is taken within a tick instead of after another
+    // full cadence of basics.
     const thGate=thReadyGate([...active,...common],now);
     const sweepPool=sweepIds.filter(id=>thGate.castable(id));
-    if(!sweepPool.length&&sweepIds.length)ST.thCooldownSkips++;
+    // Count one blocked episode, not one tick. The weave is now held armed while
+    // the pool is empty (see the basic branch), so the gate is re-checked on
+    // every ask and a per-tick counter would inflate by three orders of
+    // magnitude and stop meaning anything.
+    if(!sweepPool.length&&sweepIds.length&&pace.weave===true&&!pace.cdBlocked){ST.thCooldownSkips++;pace.cdBlocked=true;}
     const sweep=sweepPool.length>0&&thAllowed&&(pace.weave===true||!orderedBasic.length);
     // One ask used to try exactly one candidate: if the native selector rejected
     // it, the whole 10ms slot was wasted. Walk a short fallback chain instead so
@@ -2452,6 +2457,7 @@ __esmLocal175=tqActiveExtraIds;
         if(id<0){ST.askMisses++;return -1;}
         pace.basicStreak=0;
         pace.weave=!orderedBasic.length;
+        pace.cdBlocked=false;
       }else if(orderedBasic.length){
         // orderedBasic is filtered to ready rows and ranked by measured damage,
         // but it used to be walked from index 0 every ask. pace.basicCursor was
@@ -2487,8 +2493,21 @@ __esmLocal175=tqActiveExtraIds;
         }
         if(id<0){ST.askMisses++;return -1;}
         const next=basicStreak+1;
-        pace.basicStreak=next>=cadence?0:next;
-        pace.weave=sweepIds.length>0&&next>=cadence;
+        if(pace.weave===true&&sweepIds.length&&!sweepPool.length){
+          // The weave is armed but every Tuyet Hoc is inside its native cooldown.
+          // Resetting the streak here cleared the armed flag and pushed the retry
+          // a full cadence away, so a skill coming back mid-block sat ready for
+          // up to 8 basics (~0.9s measured on Phu Van). Hold the flag instead:
+          // the next ask re-checks the cooldown gate, the first one back takes it
+          // within a tick, and this branch still casts a basic in the same slot,
+          // so nothing is lost while waiting. This replaces lowering cadence.
+          pace.basicStreak=basicStreak;
+          pace.weave=true;
+        }else{
+          pace.basicStreak=next>=cadence?0:next;
+          pace.weave=sweepIds.length>0&&next>=cadence;
+          pace.cdBlocked=false;
+        }
       }else return -1;
     }finally{W.KVPV_PLAYER_ASK_OPEN=askOpenBefore;}
     ST.askTries+=tries;
@@ -3174,7 +3193,7 @@ __esmLocal236=thGapCast;
     if(typeof r.c.isValidTarget!=='function'||r.c.isValidTarget()!==true){ST.lastReason='native_target_invalid';return;}
 
     if(W.KVPV?.core?.scene?.combat?.claim?.('08-range-evidence',80)!==true){ST.lastReason='combat_dispatch_wait';return;}
-    if(!ST.playerSweep)ST.playerSweep={cursor:0,basicCursor:0,weave:false,basicStreak:0,lastAt:-Infinity,pending:null};
+    if(!ST.playerSweep)ST.playerSweep={cursor:0,basicCursor:0,weave:false,basicStreak:0,cdBlocked:false,lastAt:-Infinity,pending:null};
     const skill=Number(W.KVPV_MAP_SKILL_SWEEP?.(r.s,ST.playerSweep)??-1);
     if(skill<=0||W.KVPV_MAP_SKILL_SWEEP_COMMIT?.(ST.playerSweep,skill)!==true){
       if(options.recovering!==true)ST.lastReason='waiting_ready_skill_thuong_or_tuyet_hoc';
@@ -3499,7 +3518,7 @@ __esmLocal257=selectBasic;
     const s=hook(r.s,'_f7t',__captureESMFunction((__esmLocal267=(native=>__captureESMFunction((__esmLocal268=(function(active,common,mode){
       if(W.KVPV_SKILL_SWEEP_CALL===true)return native.apply(this,arguments);
       if(ST.running&&this===r.s&&(__getKVPV4()??__getKVPV17())?.inside?.()!==false&&!basicSolo4100Active()&&!thGap.picking&&!(towerFinish()&&canFight())){
-        if(!ST.playerSweep)ST.playerSweep={cursor:0,basicCursor:0,weave:false,basicStreak:0,lastAt:-Infinity,pending:null};
+        if(!ST.playerSweep)ST.playerSweep={cursor:0,basicCursor:0,weave:false,basicStreak:0,cdBlocked:false,lastAt:-Infinity,pending:null};
         return Number(W.KVPV_MAP_SKILL_SWEEP?.(this,ST.playerSweep,native)??-1);
       }
       if(tqFive?.active()&&ST.running&&this===r.s&&!transforming()){
