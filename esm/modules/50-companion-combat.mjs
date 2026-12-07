@@ -183,6 +183,10 @@ export function initialize(){
     // tail never gates the next cast. Owned by TH300; listed here so apply/drift
     // keep it consistent with the rest of the package.
     confirmedTailCut:true,
+    // Upper bound on the damage bias of the basic rotation: the strongest
+    // measured basic may take one slot in N. 0 = plain round-robin. It is a cap,
+    // never a filter, so all five basics stay in the rotation.
+    basicBiasEvery:3,
     damageFirst:Object.freeze({enabled:true,fairEvery:8}),
     // Auto Ma Thần + Biến Thân are packaged here for drift/apply/status. The
     // two owning modules stay authoritative: no direct Transforming() call.
@@ -1283,6 +1287,7 @@ __esmLocal24=stop;
       animation:(()=>{const s=W.KVPV_COMBAT_VISUAL?.status?.();return s?(s.factor!==P.animation.factor||s.actorFactor!==P.animation.actorFactor||s.unlimited!==false||s.governor.enabled!==P.animation.governor):false;})(),
       damageFirst:(()=>{const s=W.KVPV_DAMAGE_FIRST?.status?.();return s?s.enabled!==P.damageFirst.enabled||s.fairEvery!==P.damageFirst.fairEvery:false;})(),
       confirmedTailCut:(()=>{const s=W.KVPV_TH300?.status?.(false);return s?!!s.confirmedBasicTailCut!==P.confirmedTailCut:false;})(),
+      basicBiasEvery:(()=>{const s=W.KVPV_TH300?.status?.(false);return s?Number(s.basicBiasEvery)!==P.basicBiasEvery:false;})(),
       maThan:maThanDrift(),
       transform:transformDrift(),
       holyRelic:JSON.stringify(cc.holyRelicSkills)!==JSON.stringify(P.holyRelicSkills),
@@ -1302,6 +1307,7 @@ __esmLocal24=stop;
     W.KVPV_COMBAT_VISUAL?.configure?.({enabled:true,factor:P.animation.factor,actorFactor:P.animation.actorFactor,governor:P.animation.governor});
     W.KVPV_DAMAGE_FIRST?.configure?.({...P.damageFirst});
     W.KVPV_TH300?.setConfirmedTailCut?.(P.confirmedTailCut);
+    W.KVPV_TH300?.setBasicBias?.(P.basicBiasEvery);
     // Re-arm the two auto-owners even when every other field is clean. They
     // keep their own gating: start() only re-arms a stopped module, never casts
     // Transforming() and never bypasses the native rage/target/cooldown rules.
