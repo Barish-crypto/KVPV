@@ -34,6 +34,7 @@ Log ngày `.workbuddy-ai/memory/`; chi tiết `CODEBASE_AUDIT.md`. **User order*
 - **`CFG.basicNativeOrder` mặc định `true` ⇒ BYPASS `comboBasicOrder`.** Nhánh native giờ chỉ promote skill damage cao nhất lên **slot đầu** (slot `dominant` chiếm 5/6); không evidence ⇒ y nguyên native. Muốn xếp hạng toàn phần phải `basicNativeOrder:false` (lệnh user 2026-12-07 đang `true`). Build `159f61fb7e2d`.
 - **Basic dùng bandit `BASIC_UCB{explore:.35,pseudoHits:4}`** = `mean` shrink về prior `unit*catalogDamage(id)` + bonus UCB giảm dần; mirror `thUcbRank`. Không evidence ⇒ về thứ tự tĩnh. `luoFeng.enabled` nay `true` và `apexDamage/apexRobustDamage` gate bằng **`luoFeng.enabled`** (KHÔNG phải `luoFengActive()` — hàm đó cần `cosmicActive()`→`tqFive.active()`, tức chỉ Tháp). `luoFengActive()` giữ nguyên cho observer Tháp. `basicFairEvery` 6→12. Build `ee702f0aa66a`.
 - **Bẫy lặp lại: `tqFive?.active()`** đã làm chết 2 tính năng (`thGap.measured`, `luoFeng` robust stats) ngoài Tháp. Gặp gate này phải kiểm tra ngay có phải chỉ dành cho Tháp không.
+- **`status().basicSlotSat.regime`** quyết định hướng tối ưu damage tiếp theo: `cooldowns` (avgPoolSize<1,25) ⇒ xếp hạng vô nghĩa, phải chỉnh nhịp cast; `slots` (choicePct≥50) ⇒ xếp hạng là đòn đúng. Đừng xây công tắc metric trước khi đọc số này. `ready ≡ cast+reject` nên tỉ lệ waste kiểu đó luôn = 0 — tín hiệu là `orderedBasic.length`. Build `a0366e54f9c4`.
 
 ## Scene/features
 - Lease `finish()/release()`; pending 30s→release; map giữ=nuốt, 3→relogin; `serverMs()` lọc `_Sa.svrTime`. TQ focus OFF chặn LL/PV.
