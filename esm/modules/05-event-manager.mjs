@@ -433,13 +433,24 @@ const isBusy=__captureESMFunction((__esmLocal11=(()=>_Ba?._$a?._yo?.ins?.isInMis
 
 const isIdle=__captureESMFunction((__esmLocal12=(()=>D.quickState()?.running===true&&D.quickState()?.job==='rảnh'&&isCommon()&&!isBusy())),"isIdle");
 
+let kvpvClockSec=-1,kvpvClockParts=null;
 function clock(){
 
- const parts=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Ho_Chi_Minh',
+ const sec=Math.floor(Date.now()/1000);
+
+ if(sec!==kvpvClockSec){
+
+  kvpvClockSec=sec;
+
+  kvpvClockParts=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Ho_Chi_Minh',
 
   year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'})
 
  .formatToParts(new Date()).map(__captureESMFunction((__esmLocal14=(x=>[x.type,x.value])),"")));
+
+ }
+
+ const parts=kvpvClockParts;
 
  const y=+parts.year,m=+parts.month,d=+parts.day;
 

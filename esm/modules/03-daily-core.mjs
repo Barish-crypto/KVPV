@@ -1783,6 +1783,11 @@ __esmLocal73=followTuLa;
   // Cache the formatted text for one second; Intl construction is the costly part.
   let kvpvViClockTextSec=-1,kvpvViClockTextValue='';
   function kvpvViClockText(){const sec=Math.floor(Date.now()/1000);if(sec!==kvpvViClockTextSec){kvpvViClockTextSec=sec;kvpvViClockTextValue=new Date().toLocaleString("vi-VN",{timeZone:'Asia/Ho_Chi_Minh'});}return kvpvViClockTextValue;}
+  // Reuse one vi-VN formatter for the status() check timestamps instead of building
+  // a new Intl.DateTimeFormat on every poll. No timeZone option: identical to
+  // Date#toLocaleString('vi-VN') in the browser's own timezone.
+  let kvpvViDateFmt=null;
+  function kvpvViDateTime(ms){kvpvViDateFmt=kvpvViDateFmt||new Intl.DateTimeFormat('vi-VN');return kvpvViDateFmt.format(new Date(ms));}
 
   function tuLaStatus(print=true){
     const d=tuLaData();
@@ -4820,8 +4825,8 @@ __esmLocal271=reset;
       tienDuyen:job?.type==='tienduyen' ? {step:job.step,before:job.target?.before} : null,
       thuHoThuyTinhJob:job?.type==='crystal'?{step:job.step,doKho:job.target?.difficulty,soNguoi:crystalData()?.members,lanDanh:crystalData()?.m?.curWare,ketQua:job.target?.result}:null,
       thanThuProgress:job?.type==='thanthu' ? Object.keys(job.target?.defeated||{}).length+'/3' : '-',
-      thanThuCheck:new Date(Math.max(now(),due.thanthu)).toLocaleString('vi-VN'),
-      bossNhomCheck:new Date(Math.max(now(),due.bossnhom)).toLocaleString('vi-VN'),
+      thanThuCheck:kvpvViDateTime(Math.max(now(),due.thanthu)),
+      bossNhomCheck:kvpvViDateTime(Math.max(now(),due.bossnhom)),
       tuVuot:{fails:tuVuot.failures,max:C.tuVuotMaxConsecutiveFailures,
         loiVao:tuVuot.rejected,daKhoa:tuVuot.stopped,lyDo:tuVuot.reason},
       lichDangMo:C.enableEventSchedule?eventScheduleStatus().active.map(__captureESMFunction((__esmLocal274=(x=>x.name)),"")):[],

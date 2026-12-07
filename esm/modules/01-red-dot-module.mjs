@@ -4504,8 +4504,14 @@ export function initialize() {
     }
     __esmLocal290 = runLinhThu;
 
+    let frontlineClockSec = -1, frontlineClockParts = null;
     function frontlineClock() {
-      const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()).map(__captureESMFunction((__esmLocal292 = (x => [x.type, x.value])), "")));
+      const sec = Math.floor(Date.now() / 1000);
+      if (sec !== frontlineClockSec) {
+        frontlineClockSec = sec;
+        frontlineClockParts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()).map(__captureESMFunction((__esmLocal292 = (x => [x.type, x.value])), "")));
+      }
+      const p = frontlineClockParts;
       const minute = Number(p.hour) * 60 + Number(p.minute);
       // 03-daily-core owns the event window table. This used to be a second copy
       // of the same literals, so #47 moved the front-line end from :30 to :25 in
@@ -4597,9 +4603,15 @@ export function initialize() {
     }
     __esmLocal297 = tombBossSceneType;
 
+    let tombBossDayStamp = -1, tombBossDayText = '';
     function tombBossDayKey() {
-      const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
-      const d = Object.fromEntries(parts.map(__captureESMFunction((__esmLocal299 = (x => [x.type, x.value])), ""))); return `${d.year}-${d.month}-${d.day}`;
+      const stamp = Math.floor((Date.now() + 25200000) / 86400000);
+      if (stamp !== tombBossDayStamp) {
+        tombBossDayStamp = stamp;
+        const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
+        const d = Object.fromEntries(parts.map(__captureESMFunction((__esmLocal299 = (x => [x.type, x.value])), ""))); tombBossDayText = `${d.year}-${d.month}-${d.day}`;
+      }
+      return tombBossDayText;
     }
     __esmLocal298 = tombBossDayKey;
 

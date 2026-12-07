@@ -400,6 +400,13 @@ __esmLocal49=button;
 }
 __esmLocal48=panel;
 
+let kvpvVnDayStamp=-1,kvpvVnDayKey='';
+function vnDayKey(){
+  const stamp=Math.floor((Date.now()+25200000)/86400000);
+  if(stamp!==kvpvVnDayStamp){kvpvVnDayStamp=stamp;kvpvVnDayKey=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Ho_Chi_Minh'}).format(new Date());}
+  return kvpvVnDayKey;
+}
+
 function autoJoin(){
   const daily=__getKVPV0(),q=daily?.quickState?.();
   if(daily?.config?.enableQuizAuto===false||W.KVPV?.events?.config?.enabled===false){S.reason='auto_join_disabled';return;}
@@ -408,7 +415,7 @@ function autoJoin(){
   const cfg=W._ft?._po?.ins?.getCfgById?.(6901),api=W._Ba?._sst?._Cht?.inst;
   if(Number(cfg?.[7])!==69||W._Ba?._$a?.SceneUtil?.isCommonScene!==true||q?.job&&!['rảnh','ranh','idle'].includes(String(q.job))){S.reason='waiting_common_idle';return;}
   if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)||typeof api?.rqEtScene!=='function'||api.checkEnterScene?.(6901,false)!==true){S.reason='waiting_native_entry';return;}
-  const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Ho_Chi_Minh'}).format(new Date()),joinKey=day+'/6901';
+  const day=vnDayKey(),joinKey=day+'/6901';
   if(S.joinKey===joinKey&&Date.now()-Number(S.joinAt||0)<JOIN_RETRY_MS){S.reason='entry_requested_wait_server';return;}
   const gate=W.KVPV?.core?.scene;if(gate?.acquire&&gate.acquire('daily','quiz-auto-entry')!==true){S.reason='scene_lease_denied';return;}
   S.joinKey=joinKey;S.joinAt=Date.now();try{api.rqEtScene(6901);S.reason='entry_requested';}finally{gate?.release?.('daily');}

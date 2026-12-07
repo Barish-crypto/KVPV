@@ -56,7 +56,8 @@ export function initialize(){
   'use strict';
   const W=window,old=__getKVPV3(),carry=old?._handoff?.();old?.stop?.('reload');
   const actor=String(W.__KVPV_OWN_ACTOR_ID||'');
-  const dateKey=__captureESMFunction((__esmLocal1=(()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Ho_Chi_Minh'}).format(new Date()))),"dateKey");
+  let kvpvVnDayStamp=-1,kvpvVnDayText='';
+  const dateKey=__captureESMFunction((__esmLocal1=(()=>{const stamp=Math.floor((Date.now()+25200000)/86400000);if(stamp!==kvpvVnDayStamp){kvpvVnDayStamp=stamp;kvpvVnDayText=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Ho_Chi_Minh'}).format(new Date());}return kvpvVnDayText;})),"dateKey");
   let day=dateKey();
   const storageKey='KVPV_XIANFU_TASKS_V1_'+actor;
   const S={enabled:true,timer:null,lastQuery:0,lastClaim:0,claims:new Map(),retryCounts:new Map(),sentAt:[],acked:0,

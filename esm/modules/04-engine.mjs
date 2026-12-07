@@ -8569,6 +8569,11 @@ __esmLocal134=followTuLa;
   // Cache the formatted text for one second; Intl construction is the costly part.
   let kvpvViClockTextSec=-1,kvpvViClockTextValue='';
   function kvpvViClockText(){const sec=Math.floor(Date.now()/1000);if(sec!==kvpvViClockTextSec){kvpvViClockTextSec=sec;kvpvViClockTextValue=new Date().toLocaleString("vi-VN",{timeZone:'Asia/Ho_Chi_Minh'});}return kvpvViClockTextValue;}
+  // Reuse one vi-VN formatter for the status() check timestamps instead of building
+  // a new Intl.DateTimeFormat on every poll. No timeZone option: identical to
+  // Date#toLocaleString('vi-VN') in the browser's own timezone.
+  let kvpvViDateFmt=null;
+  function kvpvViDateTime(ms){kvpvViDateFmt=kvpvViDateFmt||new Intl.DateTimeFormat('vi-VN');return kvpvViDateFmt.format(new Date(ms));}
 
   function tuLaStatus(print=true){
 
@@ -14085,9 +14090,9 @@ __esmLocal325=reset;
 
       thanThuProgress:job?.type==='thanthu' ? Object.keys(job.target?.defeated||{}).length+'/3' : '-',
 
-      thanThuCheck:new Date(Math.max(now(),due.thanthu)).toLocaleString('vi-VN'),
+      thanThuCheck:kvpvViDateTime(Math.max(now(),due.thanthu)),
 
-      bossNhomCheck:new Date(Math.max(now(),due.bossnhom)).toLocaleString('vi-VN'),
+      bossNhomCheck:kvpvViDateTime(Math.max(now(),due.bossnhom)),
 
       tuVuot:{fails:tuVuot.failures,max:C.tuVuotMaxConsecutiveFailures,
 
@@ -14462,11 +14467,35 @@ __esmLocal359=status;
 
   const same=__captureESMFunction((__esmLocal370=((a,b)=>a!==null && b!==null && a!==b)),"same");
 
+  // VN clock cache. Constructing Intl.DateTimeFormat + formatToParts was repeated on
+  // every guard call (limit/pluginReady/vnMinute/arena probe). VN has no DST, so the
+  // hour/minute/second bucket stamps below flip exactly on the real boundary.
+  let kvpvVnHourStamp=-1,kvpvVnHourText='',kvpvVnMinuteStamp=-1,kvpvVnMinuteValue=-1,
+    kvpvVnSecStamp=-1,kvpvVnDayText='',kvpvVnSecMinute=-1,kvpvVnSecValue=-1;
+  function kvpvVnHourKey(){
+    const stamp=Math.floor(Date.now()/3600000);
+    if(stamp!==kvpvVnHourStamp){kvpvVnHourStamp=stamp;
+      kvpvVnHourText=new Date().toLocaleString('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'}).slice(0,13);}
+    return kvpvVnHourText;
+  }
+  function kvpvVnMinuteOfDay(){
+    const stamp=Math.floor(Date.now()/60000);
+    if(stamp!==kvpvVnMinuteStamp){kvpvVnMinuteStamp=stamp;
+      const p=Object.fromEntries(Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Ho_Chi_Minh',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).map(__captureESMFunction((__esmLocal372=(x=>[x.type,x.value])),"")));
+      kvpvVnMinuteValue=Number(p.hour)*60+Number(p.minute);}
+    return kvpvVnMinuteValue;
+  }
+  function kvpvVnSecondParts(){
+    const stamp=Math.floor(Date.now()/1000);
+    if(stamp!==kvpvVnSecStamp){kvpvVnSecStamp=stamp;
+      const p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).map(__captureESMFunction((__esmLocal2578=(x=>[x.type,x.value])),"")));
+      kvpvVnDayText=`${p.year}-${p.month}-${p.day}`;kvpvVnSecMinute=Number(p.hour)*60+Number(p.minute);kvpvVnSecValue=Number(p.second);}
+    return {key:kvpvVnDayText,minute:kvpvVnSecMinute,sec:kvpvVnSecValue};
+  }
+
   function vnMinute(){
 
-    const p=Object.fromEntries(Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Ho_Chi_Minh',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).map(__captureESMFunction((__esmLocal372=(x=>[x.type,x.value])),"")));
-
-    return Number(p.hour)*60+Number(p.minute);
+    return kvpvVnMinuteOfDay();
 
   }
 __esmLocal371=vnMinute;
@@ -14516,7 +14545,7 @@ __esmLocal374=canWork;
 
   function limit(k){
 
-    const hour=new Date().toLocaleString('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'}).slice(0,13);
+    const hour=kvpvVnHourKey();
 
     if(S.hour!==hour){S.hour=hour;Object.keys(S.used).forEach(__captureESMFunction((__esmLocal376=(k=>S.used[k]=0)),""));}
 
@@ -15935,7 +15964,7 @@ __esmLocal534=inSensitiveWindow;
 
     const t=now();if(t<p.blockUntil||t-p.lastAt<p.cooldownMs)return null;
 
-    const hour=new Date().toLocaleString('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'}).slice(0,13);
+    const hour=kvpvVnHourKey();
 
     if(p.hour!==hour){p.hour=hour;p.hourCount=0;}
 
@@ -43441,17 +43470,9 @@ __esmLocal2565=resetAttempt;
 
   const localVN=__captureESMFunction((__esmLocal2577=(()=>{
 
-    const p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{
+    const p=kvpvVnSecondParts();
 
-      timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit',
-
-      hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'
-
-    }).formatToParts(new Date()).map(__captureESMFunction((__esmLocal2578=(x=>[x.type,x.value])),"")));
-
-    return {key:`${p.year}-${p.month}-${p.day}`,
-
-      minute:Number(p.hour)*60+Number(p.minute),sec:Number(p.second)};
+    return {key:p.key,minute:p.minute,sec:p.sec};
 
   })),"localVN");
 

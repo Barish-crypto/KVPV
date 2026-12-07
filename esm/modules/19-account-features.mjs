@@ -3091,7 +3091,8 @@ const s=status();console.table([{
 
   const now=__captureESMFunction((__esmLocal199=(()=>Date.now())),"now");
 
-  const utcDayVN=__captureESMFunction((__esmLocal200=(()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()))),"utcDayVN");
+  let kvpvUtcDayVnStamp=-1,kvpvUtcDayVnText='';
+  const utcDayVN=__captureESMFunction((__esmLocal200=(()=>{const stamp=Math.floor((Date.now()+25200000)/86400000);if(stamp!==kvpvUtcDayVnStamp){kvpvUtcDayVnStamp=stamp;kvpvUtcDayVnText=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}return kvpvUtcDayVnText;})),"utcDayVN");
 
   const cacheKey=__captureESMFunction((__esmLocal201=(()=>`KVPV_ESCORT934_LOCK_${MAIN}_${utcDayVN()}`)),"cacheKey");
 
