@@ -255,6 +255,218 @@ export function initialize(){
   }
 __esmLocal1=activity;
 
+  /* ---- M1 State Analysis Engine (read-only) -------------------------------
+   * snapshot()/analyse() chỉ đọc: không combat, không RPC, không moveTo, không
+   * timer, không ghi model, không gọi recover(). Nguồn nào không đọc được thì
+   * ghi vào missing[] kèm lý do thay vì đoán.
+   * Cache 250 ms khoá theo actor: đổi actor thì bỏ cache, không phục vụ dữ liệu
+   * của phiên trước. Tắt bằng stateEngine.setEnabled(false).
+   */
+  const stateEngine={enabled:true,cacheMs:250,maxBlockers:16,maxHints:8,maxMissing:16};
+  const snapCache={at:0,actor:'',value:null};
+  const analyseCache={at:0,actor:'',value:null};
+  const quotaCache={at:0,actor:'',value:null};
+
+  const finiteOrNull=value=>{const n=Number(value);return Number.isFinite(n)?n:null;};
+  const textOf=(value,max=120)=>value==null?'':String(value).slice(0,max);
+  const sessionActor=()=>String(W._Ba?._rJ?._O$?.ins?.actorId??'');
+  const ownedNow=()=>!!actor&&actor===sessionActor()&&W.__KVPV_UNIVERSAL_HALTED!==true;
+  const cacheTtl=()=>{const n=Number(stateEngine.cacheMs);return Number.isFinite(n)?Math.max(100,Math.min(5000,n)):250;};
+
+  function cloneSnapshot(value){
+    if(!value||typeof value!=='object')return null;
+    const resources=value.resources||{},goals=value.goals||{};
+    return {...value,
+      map:value.map?{...value.map}:null,scope:value.scope?{...value.scope}:null,
+      activity:value.activity?{...value.activity}:null,
+      resources:{...resources,
+        materialReserve:resources.materialReserve?{...resources.materialReserve}:null,
+        dailyTrial:resources.dailyTrial?{...resources.dailyTrial}:null},
+      goals:{...goals,
+        event:goals.event?{...goals.event}:null,planner:goals.planner?{...goals.planner}:null,
+        quest:goals.quest?{...goals.quest}:null,redDot:goals.redDot?{...goals.redDot}:null},
+      blockers:(value.blockers||[]).map(item=>({...item})),
+      missing:(value.missing||[]).map(item=>({...item}))};
+  }
+
+  function readMap(){
+    const live=finiteOrNull(W._C?._Mn?._Cn?.currentID);
+    const into=finiteOrNull(W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
+    const liveOk=live!==null&&live>0,intoOk=into!==null&&into>0;
+    return {id:liveOk?live:intoOk?into:null,
+      scene:finiteOrNull(W._Ba?._$a?.SceneUtil?.curScene),
+      common:W._Ba?._$a?.SceneUtil?.isCommonScene===true,
+      mission:W._Ba?._$a?._yo?.ins?.isInMission===true,
+      source:liveOk?'currentID':intoOk?'intoSce':null};
+  }
+
+  function readScope(){
+    let raw=null;
+    try{raw=W.KVPV_FAR_SCOPE?.status?.();}catch(_){raw=null;}
+    if(!raw||typeof raw!=='object')return {inside:null,kind:null,current:null,floor:null,
+      anyMap:null,stageBossMatches:null,source:'unavailable'};
+    return {inside:raw.inside===true,kind:raw.kind==null?null:textOf(raw.kind,32),
+      current:finiteOrNull(raw.current),floor:finiteOrNull(raw.floor),
+      anyMap:raw.anyMap===true?true:null,
+      stageBossMatches:typeof raw.stageBossMatches==='boolean'?raw.stageBossMatches:null,
+      source:'KVPV_FAR_SCOPE'};
+  }
+
+  function readResources(missing){
+    const out={knbAllowed:false,materialReserve:null,dailyTrial:null};
+    try{out.knbAllowed=W.KVPV_SPENDING_POLICY?.allowKNB===true;}
+    catch(_){missing.push({field:'resources.knbAllowed',reason:'spending_policy_error'});}
+    try{
+      const reserve=W.KVPV_MATERIAL_RESERVE?.status?.();
+      if(reserve&&typeof reserve==='object')out.materialReserve={active:reserve.active===true,
+        applications:finiteOrNull(reserve.applications)};
+      else missing.push({field:'resources.materialReserve',reason:'material_reserve_unavailable'});
+    }catch(_){missing.push({field:'resources.materialReserve',reason:'material_reserve_error'});}
+    // daily-trial status dựng danh sách ứng viên nên cache riêng 2000 ms để
+    // snapshot vẫn rẻ khi được gọi 4 lần/giây.
+    const now=Date.now();
+    if(quotaCache.actor===actor&&now-quotaCache.at<2000&&quotaCache.value){
+      out.dailyTrial={...quotaCache.value};
+    }else{
+      try{
+        const trial=W.KVPV_DAILY_TRIAL?.status?.();
+        if(trial&&typeof trial==='object'){
+          out.dailyTrial={enabled:trial.enabled===true,inFlight:trial.inFlight===true,
+            phase:textOf(trial.phase,40),knbInspireAllowed:trial.knbInspireAllowed===true};
+          quotaCache.at=now;quotaCache.actor=actor;quotaCache.value={...out.dailyTrial};
+        }else missing.push({field:'resources.dailyTrial',reason:'daily_trial_unavailable'});
+      }catch(_){missing.push({field:'resources.dailyTrial',reason:'daily_trial_error'});}
+    }
+    return out;
+  }
+
+  function readGoals(missing){
+    const out={dailyJob:null,dailyStep:null,event:null,planner:null,quest:null,redDot:null};
+    try{
+      const quick=__getKVPV1()?.quickState?.();
+      if(quick){out.dailyJob=textOf(quick.job,40)||null;out.dailyStep=textOf(quick.step,40)||null;}
+      else missing.push({field:'goals.dailyJob',reason:'daily_quick_state_unavailable'});
+    }catch(_){missing.push({field:'goals.dailyJob',reason:'daily_quick_state_error'});}
+    try{
+      const hold=__getKVPV3()?.hold?.();
+      if(hold&&hold.key)out.event={key:textOf(hold.key,60),phase:textOf(hold.phase,20),
+        mode:textOf(hold.mode,16),minutesUntil:finiteOrNull(hold.minutesUntil),
+        priority:finiteOrNull(hold.priority),requiresManualEntry:hold.requiresManualEntry===true};
+    }catch(_){missing.push({field:'goals.event',reason:'event_priority_error'});}
+    try{
+      const planner=W.KVPV_PROGRESS_PLANNER?.status?.();
+      if(planner&&typeof planner==='object')out.planner={reason:textOf(planner.reason,60),
+        selected:planner.plan?.selected??null,goalSource:planner.plan?.goal?.source??null};
+    }catch(_){missing.push({field:'goals.planner',reason:'progress_planner_error'});}
+    try{
+      const quest=W.KVPV_QUEST_PRIORITY?.status?.();
+      if(quest&&typeof quest==='object')out.quest={priority:quest.priority===true,
+        reason:textOf(quest.reason,60)};
+    }catch(_){missing.push({field:'goals.quest',reason:'quest_priority_error'});}
+    try{
+      out.redDot={ownsProgression:__getKVPV4()?.ownsProgression?.()===true,blockingIds:null,
+        blockingIdsNote:'not_read_in_snapshot'};
+    }catch(_){missing.push({field:'goals.redDot',reason:'red_dot_error'});}
+    return out;
+  }
+
+  function readBlockers(act,scope,map){
+    const out=[];
+    const push=(id,reason,source)=>{if(out.length<stateEngine.maxBlockers)
+      out.push({id,reason:textOf(reason,120),source});};
+    if(W.__KVPV_UNIVERSAL_HALTED===true)push('halted','universal_halted','window');
+    if(!actor)push('actor','owner_actor_missing','window');
+    else if(actor!==sessionActor())push('actor','actor_or_session_mismatch','window');
+    if(W._Ba?._rJ?._O$?.ins?.isDead===true)push('dead','actor_dead','window');
+    if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))push('user_ui','user_ui_active','window');
+    try{if(__getKVPV2()?.manual===true)push('manual_entry','manual_entry_policy','KVPV_ENTRY_POLICY');}catch(_){}
+    try{
+      const scene=W.KVPV?.core?.scene?.status?.();
+      if(scene?.owner)push('scene_owner',textOf(scene.owner,32)+'/'+textOf(scene.tag,32),'KVPV.core.scene');
+      if(scene?.stage?.auto===true)push('native_stage_auto','native_auto_on','KVPV.core.scene');
+    }catch(_){}
+    if(act.kind==='TRANSITION')push('transition',act.reason,'activity');
+    if(act.kind==='DEAD'&&!out.some(item=>item.id==='dead'))push('dead',act.reason,'activity');
+    if(map.id===null)push('map_unknown','map_id_unreadable','snapshot.map');
+    if(scope.inside===true&&!scope.kind)push('scope_kind_missing','far_scope_kind_missing','snapshot.scope');
+    return out;
+  }
+
+  function snapshot(options){
+    const at=Date.now();
+    if(stateEngine.enabled!==true)return {version:1,actor,at,ageMs:0,quality:'unavailable',
+      reason:'state_engine_disabled',map:null,scope:null,activity:null,resources:null,
+      goals:null,blockers:[],missing:[]};
+    const current=sessionActor();
+    if(snapCache.value&&snapCache.actor===current&&current===actor&&
+       at-snapCache.at<cacheTtl()&&options?.force!==true){
+      const cached=cloneSnapshot(snapCache.value);
+      if(cached){cached.ageMs=Math.max(0,at-snapCache.at);return cached;}
+    }
+    const missing=[],map=readMap();
+    if(map.id===null)missing.push({field:'map.id',reason:'map_id_unreadable'});
+    const scope=readScope();
+    if(scope.source==='unavailable')missing.push({field:'scope',reason:'far_scope_unavailable'});
+    let act;
+    try{act=activity();}
+    catch(error){act={kind:'UNAVAILABLE',direct:false,reason:'activity_error'};
+      missing.push({field:'activity',reason:textOf(error?.message??error,80)});}
+    const resources=readResources(missing),goals=readGoals(missing);
+    const blockers=readBlockers(act,scope,map);
+    const quality=!ownedNow()?'unavailable':missing.length?'partial':'ok';
+    const value={version:1,actor:current,at,ageMs:0,quality,
+      reason:quality==='unavailable'?'actor_or_session':missing.length?'partial_sources':'ok',
+      map,scope,
+      activity:{kind:textOf(act.kind,24),direct:act.direct===true,reason:textOf(act.reason,80)},
+      resources,goals,blockers,missing:missing.slice(0,stateEngine.maxMissing)};
+    if(quality!=='unavailable'){snapCache.at=at;snapCache.actor=current;snapCache.value=value;}
+    return cloneSnapshot(value);
+  }
+
+  function analyse(options){
+    const at=Date.now();
+    const state=snapshot(options);
+    if(stateEngine.enabled!==true||state.quality==='unavailable')
+      return {version:1,actor:state.actor,at,ageMs:0,quality:'unavailable',reason:state.reason,
+        state,progress:null,combat:null,anomalies:[],confidence:'none'};
+    const current=state.actor;
+    if(analyseCache.value&&analyseCache.actor===current&&
+       at-analyseCache.at<cacheTtl()&&options?.force!==true){
+      return {...analyseCache.value,ageMs:Math.max(0,at-analyseCache.value.at),
+        state:cloneSnapshot(analyseCache.value.state),
+        anomalies:analyseCache.value.anomalies.map(item=>({...item,evidence:item.evidence.slice()}))};
+    }
+    let progress=null;
+    try{progress=progressSnapshot(at);}catch(_){progress=null;}
+    let combat=null;
+    try{
+      const stall=W.KVPV_COMBAT_STALL?.status?.();
+      if(stall&&typeof stall==='object')combat={state:textOf(stall.progress?.state,32)||null,
+        diagnosis:textOf(stall.diagnosis?.code,48)||null,
+        confidence:textOf(stall.diagnosis?.confidence,16)||null,
+        actorMatches:stall.actorMatches===true,
+        hints:Array.isArray(stall.hints)?stall.hints.slice(0,stateEngine.maxHints)
+          .map(hint=>textOf(hint,48)):[]};
+    }catch(_){combat=null;}
+    const anomalies=[];
+    if(progress?.possibleStall)anomalies.push({id:'stage_progress_stall',confidence:'low',
+      evidence:['samples:'+String(progress.samples),'unchangedMs:'+String(progress.unchangedMs)]});
+    if(combat?.state==='possible_stall')anomalies.push({id:'combat_possible_stall',
+      confidence:textOf(combat.confidence,16)||'low',evidence:combat.hints.slice(0,4)});
+    if(state.map.id===null)anomalies.push({id:'map_unknown',confidence:'high',
+      evidence:['map_id_unreadable']});
+    if(state.scope.inside===true&&!state.scope.kind)anomalies.push({id:'scope_kind_missing',
+      confidence:'medium',evidence:['far_scope_inside_without_kind']});
+    if(state.activity.kind==='TRANSITION')anomalies.push({id:'transition_in_progress',
+      confidence:'high',evidence:[state.activity.reason]});
+    const value={version:1,actor:current,at,ageMs:0,quality:state.quality,
+      reason:anomalies.length?'anomalies_present':'nominal',
+      state,progress,combat,anomalies,confidence:anomalies.length?'reduced':'nominal'};
+    analyseCache.at=at;analyseCache.actor=current;analyseCache.value=value;
+    return {...value,state:cloneSnapshot(state),
+      anomalies:value.anomalies.map(item=>({...item,evidence:item.evidence.slice()}))};
+  }
+
 
   function buildPlan(record){
     const context=activity(),eye=__getKVPV6()?.status?.(),actions=[],profile=loadProfile();
@@ -320,7 +532,19 @@ __esmLocal2=plan;
 
   W.KVPV_CONTEXT_BRAIN=Object.freeze({activity,plan,status,profile:profileSnapshot,clearProfile,
     startAutoPve:()=>startAutoPve({resumeController:true}),
-    stopAutoPve,autoPveStatus});
+    stopAutoPve,autoPveStatus,
+    // M1 State Analysis Engine: read-only, advisory, kill switch riêng.
+    snapshot,analyse,
+    stateEngine:Object.freeze({
+      config:stateEngine,
+      setEnabled(value){stateEngine.enabled=value!==false;
+        if(stateEngine.enabled!==true){snapCache.value=null;snapCache.at=0;
+          analyseCache.value=null;analyseCache.at=0;quotaCache.value=null;quotaCache.at=0;}
+        return {enabled:stateEngine.enabled};},
+      status(){return {enabled:stateEngine.enabled,cacheMs:cacheTtl(),
+        maxBlockers:stateEngine.maxBlockers,maxMissing:stateEngine.maxMissing,
+        cachedActor:snapCache.actor||null,cachedAgeMs:snapCache.at?Math.max(0,Date.now()-snapCache.at):null,
+        analysisAgeMs:analyseCache.at?Math.max(0,Date.now()-analyseCache.at):null};}})});
   initializeAutoPve();
 
 })),""))();
