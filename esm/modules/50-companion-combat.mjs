@@ -186,7 +186,8 @@ export function initialize(){
     // Upper bound on the damage bias of the basic rotation: the strongest
     // measured basic may take one slot in N. 0 = plain round-robin. It is a cap,
     // never a filter, so all five basics stay in the rotation.
-    basicBiasEvery:2,
+    basicBiasEvery:1,
+    basicFairEvery:6,
     damageFirst:Object.freeze({enabled:true,fairEvery:8}),
     // Auto Ma Thần + Biến Thân are packaged here for drift/apply/status. The
     // two owning modules stay authoritative: no direct Transforming() call.
@@ -1288,6 +1289,7 @@ __esmLocal24=stop;
       damageFirst:(()=>{const s=W.KVPV_DAMAGE_FIRST?.status?.();return s?s.enabled!==P.damageFirst.enabled||s.fairEvery!==P.damageFirst.fairEvery:false;})(),
       confirmedTailCut:(()=>{const s=W.KVPV_TH300?.status?.(false);return s?!!s.confirmedBasicTailCut!==P.confirmedTailCut:false;})(),
       basicBiasEvery:(()=>{const s=W.KVPV_TH300?.status?.(false);return s?Number(s.basicBiasEvery)!==P.basicBiasEvery:false;})(),
+      basicFairEvery:(()=>{const s=W.KVPV_TH300?.status?.(false);return s?Number(s.basicFairEvery)!==P.basicFairEvery:false;})(),
       maThan:maThanDrift(),
       transform:transformDrift(),
       holyRelic:JSON.stringify(cc.holyRelicSkills)!==JSON.stringify(P.holyRelicSkills),
@@ -1308,6 +1310,7 @@ __esmLocal24=stop;
     W.KVPV_DAMAGE_FIRST?.configure?.({...P.damageFirst});
     W.KVPV_TH300?.setConfirmedTailCut?.(P.confirmedTailCut);
     W.KVPV_TH300?.setBasicBias?.(P.basicBiasEvery);
+    W.KVPV_TH300?.setBasicFair?.(P.basicFairEvery);
     // Re-arm the two auto-owners even when every other field is clean. They
     // keep their own gating: start() only re-arms a stopped module, never casts
     // Transforming() and never bypasses the native rage/target/cooldown rules.
