@@ -3647,13 +3647,24 @@ __esmLocal238=dungeonFinishBasic;
     // The band only exists on the far rings. Rejecting every hit outside it meant
     // a normal map recorded no damage at all once the package ran there, so
     // nothing was ever verified and the rotation had no evidence to rank on.
-    if(ringScope()&&!outside(d)&&!closeBasic){reject('hit_outside_trial_band');return;}
+    // The ring band is goal+-TQ_CAST_BAND (302..318), not outside()'s
+    // 300..310.001. outside() stops one thousandth above the goal, but the mover
+    // parks at ~310.6 and castReady now allows up to goal+8, so BOTH the hit and
+    // the cast it belongs to were refused by a window narrower than the one the
+    // controller actually works in: every cast made in that stretch could never
+    // match its own damage and expired as unconfirmed. Measured in the three far
+    // towers: 7181 Tuyet Hoc casts against ~117 unconfirmed and ~10 confirmed
+    // hits - the damage was dealt, the accounting threw it away.
+    const ringGoal=ringScope()?targetDistance():null;
+    const inCastBand=dist=>Number.isFinite(dist)&&
+      (ringGoal!==null?Math.abs(dist-ringGoal)<=TQ_CAST_BAND:outside(dist));
+    if(ringScope()&&!inCastBand(d)&&!closeBasic){reject('hit_outside_trial_band');return;}
 
     const t=Date.now(),matches=[];
     for(let i=ST.casts.length-1;i>=0;i--){
       const c=ST.casts[i];
       if(!c.used&&c.targetId===identity(ST.target)&&c.scene===scene()&&c.occ===ST.targetOcc&&
-        c.id===id&&t-c.time>=0&&t-c.time<=CFG.castTtlMs&&(!ringScope()||outside(c.distance)||closeBasic&&c.finishBasic))matches.push(c);
+        c.id===id&&t-c.time>=0&&t-c.time<=CFG.castTtlMs&&(!ringScope()||inCastBand(c.distance)||closeBasic&&c.finishBasic))matches.push(c);
     }
     const cast=matches[0];
 
