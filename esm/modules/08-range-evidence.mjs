@@ -2763,7 +2763,12 @@ __esmLocal181=bossRange;
   // no ring: native range is the only authority. Enabling anyMap without this
   // walked the actor to 302 on normal maps, native range refused every cast, and
   // the package looked frozen while it was actually out of its own range.
-  function ringScope(kind){return FAR_RING_SCOPES.includes(String(kind??__getKVPV4()?.status?.()?.kind??''));}
+  function ringScope(kind){
+    const k=String(kind??__getKVPV4()?.status?.()?.kind??'');
+    // An unresolved kind must never be treated as a normal map: that would walk the
+    // actor off the 300..310 ring during a scope flicker.
+    return k===''||FAR_RING_SCOPES.includes(k);
+  }
 __esmLocal182=outside;
 
 
@@ -2796,7 +2801,21 @@ __esmLocal183=combatOwner;
 __esmLocal184=towerFinish;
 
 
-  function canFight(){if(W._Ba?._rJ?._O$?.ins?.isDead===true||(__getKVPV4()??__getKVPV17())?.inside?.()===false)return false;const hr=combatOwner(),r=role();
+  function canFight(){
+    if(W._Ba?._rJ?._O$?.ins?.isDead===true)return false;
+    const r=role();
+    // anyMap: the three far rings are not the only place a fight happens. This
+    // used to return false whenever inside() was false, which is ALWAYS true on a
+    // normal map, so the package could never cast there even with anyMap on and
+    // every gate below (native target/range/cooldown) still refusing properly.
+    if((__getKVPV4()??__getKVPV17())?.inside?.()===false){
+      if(__getKVPV4()?.status?.()?.anyMap!==true)return false;
+      const t=r?.c?.target;
+      if(!t||Number(prop(t,'type'))!==1)return false;
+      const hp=prop(t,'hp');
+      if(Array.isArray(hp)&&Number(hp[0])<=0)return false;
+    }
+    const hr=combatOwner();
 
     return hr?.running===true&&hr.phase==='FIGHT'&&r.m?._fut!==3&&r.m?._fut!==4;}
 __esmLocal185=canFight;
@@ -3966,7 +3985,8 @@ __esmLocal266=bind;
     if(!canFight()){
       // Only when the owner is the reason: a low-HP or off-phase stop is a real
       // policy stop and must not be restarted from here.
-      const off=String(ST.lastReason||'').startsWith('hitrun_');
+      const lr=String(ST.lastReason||'');
+      const off=lr.startsWith('hitrun_')||lr==='trutien_hitrun_wait';
       const owner=__getKVPV5();
       if(off&&owner&&owner.status?.(false)?.running!==true&&typeof owner.start==='function'&&now>=Number(ST.ownerNextAt||0)){
         try{
@@ -4041,7 +4061,17 @@ __esmLocal266=bind;
 
       if(String(W._Ba?._rJ?._O$?.ins?.actorId??'')!==actorId||W.__KVPV_UNIVERSAL_HALTED){stop('actor changed');return;}
 
-      if((__getKVPV4()??__getKVPV17())?.inside?.()===false){releaseOutsideScope();ST.lastReason='outside_tianquan_native_combat';return;}
+      if((__getKVPV4()??__getKVPV17())?.inside?.()===false){
+        // Leaving the map must still release the hooks, but outside the three far
+        // rings a live type-1 target means the package is supposed to run (anyMap).
+        // Releasing here ran on EVERY normal-map tick: it stopped HitRun, unbound the
+        // hooks and closed the metrics session before the cast path was reached, so
+        // anyMap looked like a permanent freeze instead of an enabled feature.
+        const t0=role()?.c?.target,hp0=prop(t0,'hp');
+        const live=__getKVPV4()?.status?.()?.anyMap===true&&!!t0&&Number(prop(t0,'type'))===1&&
+          t0.isValid!==false&&!(Array.isArray(hp0)&&Number(hp0[0])<=0);
+        if(!live){releaseOutsideScope();ST.lastReason='outside_tianquan_native_combat';return;}
+      }
 
       const r=role();if(!r.a||!r.s||!r.c||!r.m){ST.lastReason='missing_components';return;}
 
