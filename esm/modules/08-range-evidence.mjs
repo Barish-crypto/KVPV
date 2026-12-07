@@ -769,7 +769,7 @@ export function initialize(){
   // 1ms scan and interleaved basics/TH. The tower modules call the same setters
   // again (idempotent); tqFive.active() still gates the five-basics profile to
   // the three tower scopes, so other maps keep their native range/owner gates.
-  const CFG={min:300,max:310,goal:302,tolerance:5,scanMs:1,basicOnly:false,basicAnimationSpeed:99,tqBasicVisualSpeed:1,tqTuyetHocVisualSpeed:99,clientPaceMs:null,afterTHWaitMs:0,moveWaitMs:150,castTtlMs:3500,minCastConfirmations:2,paceMs:1,tqThPaceMs:1,basicAskMs:1,basicRetryMs:0,targetGraceMs:1500,basicBiasEvery:1,basicFairEvery:6,askDedupeMs:0,basicNativeOrder:true,thAnimGuardMs:400,tailCutWindowMs:250,positionCastBypassMs:2500,commitWindowMs:120,stallMs:1500,stallRetryMs:1000};
+  const CFG={min:300,max:310,goal:302,tolerance:5,scanMs:1,basicOnly:false,basicAnimationSpeed:99,tqBasicVisualSpeed:1,tqTuyetHocVisualSpeed:99,clientPaceMs:null,afterTHWaitMs:0,moveWaitMs:150,castTtlMs:3500,minCastConfirmations:2,paceMs:1,tqThPaceMs:1,basicAskMs:1,basicRetryMs:0,targetGraceMs:1500,basicBiasEvery:1,basicFairEvery:12,askDedupeMs:0,basicNativeOrder:true,thAnimGuardMs:400,tailCutWindowMs:250,positionCastBypassMs:2500,commitWindowMs:120,stallMs:1500,stallRetryMs:1000};
   // All three far-ring scopes live in the 300..310 cast band and stand at its
   // outer 310 edge with no extra tolerance.
   const FAR_RING_GOAL=310,FAR_RING_MIN=300,FAR_RING_MAX=310;
@@ -1027,7 +1027,12 @@ __esmLocal43=setScanInterval;
   const cosmic={enabled:true,thCasts:0,basicCasts:0,lastNativeAt:null,lastNativeSkill:null,
     thMeasured:new Map(),thRanked:0,basicRanked:0,exploration:0};
   // Luo Feng Apex: bounded recent-hit memory; never modifies native skill state.
-  const luoFeng={enabled:false,sampleWindow:12,idleThresholdMs:650,
+  // enabled:true (2026-12-08, max-damage request). The estimators below gate on
+  // luoFeng.enabled rather than luoFengActive(), because luoFengActive() also
+  // requires cosmicActive() -> tqFive.active(), i.e. the tower scope. That meant
+  // robust/recency statistics were dead on every normal map and the basic
+  // rotation ranked on a lifetime mean that a single critical hit could hijack.
+  const luoFeng={enabled:true,sampleWindow:12,idleThresholdMs:650,
     robustMinHits:5,trimPerTail:1,lastExploreTH:-1,lastExploreBasic:-1};
   const luoFengActive=__captureESMFunction((__esmLocal44=(()=>luoFeng.enabled&&cosmicActive())),"luoFengActive");
   function keepRecentHit(row,damage){
@@ -1061,14 +1066,23 @@ __esmLocal43=setScanInterval;
   }
 __esmLocal45=keepRecentHit;
 
-  const apexDamage=__captureESMFunction((__esmLocal46=((sample)=>luoFengActive()&&Array.isArray(sample?.recent)&&sample.recent.length>=2
+  // Basic-skill bandit, mirrors TH_UCB: shrink the observed mean toward a catalog
+  // prior, then add an exploration bonus that decays as samples accumulate. The
+  // basic path used a lifetime mean plus a fixed 1-in-6 forced exploration slot,
+  // so it wasted roughly 9% of casts on the runner-up forever and could not
+  // recover from a single fluke crit taking the head.
+  const BASIC_UCB={explore:0.35,pseudoHits:4};
+
+  // Gated on luoFeng.enabled, not luoFengActive(): the recent-sample mean must
+  // work on every map, not only inside the tower scope (see luoFeng comment).
+  const apexDamage=__captureESMFunction((__esmLocal46=((sample)=>luoFeng.enabled&&Array.isArray(sample?.recent)&&sample.recent.length>=2
     ?sample.recent.reduce(__captureESMFunction((__esmLocal47=((n,v)=>n+v)),""),0)/sample.recent.length
     :sample?.hits>=2&&sample.damage>0?sample.damage/sample.hits:null)),"apexDamage");
   // Apex V2: a single extreme critical hit must not dominate skill choice.
   // The displayed rolling mean remains untrimmed for transparent diagnostics.
   function apexRobustDamage(sample){
     const recent=sample?.recent;
-    if(!luoFengActive()||!Array.isArray(recent)||recent.length<luoFeng.robustMinHits)
+    if(!luoFeng.enabled||!Array.isArray(recent)||recent.length<luoFeng.robustMinHits)
       return apexDamage(sample);
     const valid=recent.filter(__captureESMFunction((__esmLocal49=(v=>Number.isFinite(v)&&v>0)),"")).sort(__captureESMFunction((__esmLocal50=((a,b)=>a-b)),""));
     const trim=luoFeng.trimPerTail;
@@ -2287,23 +2301,40 @@ __esmLocal175=tqActiveExtraIds;
       const sumGap=sumOf(gaps),sumDmg=sumOf(recent);
       return sumGap>0&&sumDmg>0?sumDmg/sumGap:null;
     };
+    // Pool-level scale: mean per-hit damage of the basics that actually landed.
+    // It is the base of the catalog prior for skills with few or no samples, so a
+    // cold skill is assumed average-for-this-pool instead of free or worthless.
+    let unitSum=0,unitN=0,totalHits=0;
+    for(const id of ids){
+      const row=evidence?.get?.(Number(id));
+      const h=Number(row?.hits)||0;
+      totalHits+=h;
+      if(h>0&&Number(row?.damage)>0){unitSum+=Number(row.damage)/h;unitN++;}
+    }
+    const unit=unitN>0?unitSum/unitN:0;
+    const n0=BASIC_UCB.pseudoHits;
     const score=id=>{
       const row=evidence?.get?.(Number(id));
-      const hits=Number(row?.hits)||0;
-      // Objective is damage per cast. Every cast occupies one ask slot, so the
-      // skill that deals the most per cast is the one to offer first; a skill's
-      // cooldown already removes it from the ready pool while it is cooling.
-      // Damage per active ms is kept only as a tie-break between two skills that
-      // deal the same per cast, where the faster one is the better slot fill.
-      const robust=hits>=2?apexRobustDamage(row):null;
-      if(Number.isFinite(robust)&&robust>0)return {rank:1,value:robust,tie:rateOf(row)??0,fallback:0};
-      const fallback=order.indexOf(Number(id));
-      return {rank:0,value:0,tie:0,fallback:fallback<0?999:fallback};
+      const n=Number(row?.hits)||0;
+      // No pool evidence at all: behave exactly like the previous code, i.e. the
+      // static/native catalog order. Nothing changes before the first hit lands.
+      if(!(unit>0)){
+        const fallback=order.indexOf(Number(id));
+        return {rank:0,score:0,tie:0,fallback:fallback<0?999:fallback};
+      }
+      // Objective is damage per cast (one cast occupies one ask slot), shrunk
+      // toward the catalog prior by n0 pseudo-hits, plus a decaying exploration
+      // bonus. Unmeasured skills stay reachable so there is no cold-start
+      // deadlock, but they lose to any skill proven to hit harder.
+      const prior=unit*(Number(catalogDamage(Number(id)))||1);
+      const mean=(Number(row?.damage||0)+n0*prior)/(n+n0);
+      const bonus=BASIC_UCB.explore*Math.max(mean,prior)*Math.sqrt(Math.log(totalHits+2)/(n+n0+1));
+      return {rank:1,score:mean+bonus,tie:rateOf(row)??0,fallback:0};
     };
     return finishBasicOrder(ids.slice().sort((a,b)=>{
       const sa=score(a),sb=score(b);
       if(sa.rank!==sb.rank)return sb.rank-sa.rank;
-      if(sa.rank>0&&sa.value!==sb.value)return sb.value-sa.value;
+      if(sa.rank>0&&sa.score!==sb.score)return sb.score-sa.score;
       if(sa.rank>0&&sa.tie!==sb.tie)return sb.tie-sa.tie;
       return sa.fallback-sb.fallback||Number(a)-Number(b);
     }));
@@ -2437,7 +2468,11 @@ __esmLocal175=tqActiveExtraIds;
       ? (()=>{const rank=new Map();for(const id of baseBasic){const n=Number(id);if(!rank.has(n))rank.set(n,rank.size);}
           const native=readyIds.slice().sort((a,b)=>{const ia=rank.has(a)?rank.get(a):999,ib=rank.has(b)?rank.get(b):999;return ia-ib||a-b;});
           const head=comboBasicOrder(readyIds,readyBasic,baseBasic)[0];
-          return finishBasicOrder(head!=null&&Number(head)!==Number(native[0])&&native.includes(head)
+          // Only a skill with real hits may displace the native head. The bandit's
+          // optimism toward unmeasured skills is for ordering the full-damage
+          // path, not for reordering the native walk on a prior alone.
+          const headHits=head==null?0:Number(thGap?.measured?.get?.(Number(head))?.hits)||0;
+          return finishBasicOrder(head!=null&&headHits>=2&&Number(head)!==Number(native[0])&&native.includes(head)
             ?[head,...native.filter(id=>id!==head)]:native);})()
       : typeof options?.rankBasic==='function'
       ? (()=>{const custom=options.rankBasic(readyIds.slice(),readyBasic,(a,b)=>{
