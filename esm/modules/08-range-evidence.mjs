@@ -769,7 +769,7 @@ export function initialize(){
   // 1ms scan and interleaved basics/TH. The tower modules call the same setters
   // again (idempotent); tqFive.active() still gates the five-basics profile to
   // the three tower scopes, so other maps keep their native range/owner gates.
-  const CFG={min:300,max:310,goal:302,tolerance:5,scanMs:1,basicOnly:false,basicAnimationSpeed:99,tqBasicVisualSpeed:1,tqTuyetHocVisualSpeed:99,clientPaceMs:null,afterTHWaitMs:0,moveWaitMs:150,castTtlMs:3500,minCastConfirmations:2,paceMs:75,tqThPaceMs:1};
+  const CFG={min:300,max:310,goal:302,tolerance:5,scanMs:1,basicOnly:false,basicAnimationSpeed:99,tqBasicVisualSpeed:1,tqTuyetHocVisualSpeed:99,clientPaceMs:null,afterTHWaitMs:0,moveWaitMs:150,castTtlMs:3500,minCastConfirmations:2,paceMs:75,tqThPaceMs:1,basicAskMs:1,basicRetryMs:1000};
   // All three far-ring scopes live in the 300..310 cast band and stand at its
   // outer 310 edge with no extra tolerance.
   const FAR_RING_GOAL=310,FAR_RING_MIN=300,FAR_RING_MAX=310;
@@ -975,6 +975,30 @@ __esmLocal43=setScanInterval;
   // real cooldown and left most of them unconfirmed. Off means the selector
   // only ever sees the client's own due timestamp.
   const cooldownForce={enabled:false};
+  // Basic cast cadence and failure backoff (user order 2026-12-07).
+  // The sweep used to gate every ask on askGap() (30 ms on the far ring, 10 ms
+  // elsewhere), so a basic could never be offered faster than that even when the
+  // client was already ready. basicAskGap() only removes OUR delay: the native
+  // cooldown, the animation gate and the server ACK still decide whether a cast
+  // actually lands, so this is not an ask flood.
+  // A basic the native selector refuses is held for basicRetryMs instead of
+  // being retried on the next 1 ms tick; the hold is per skill and is dropped as
+  // soon as it expires or the whole pool would be held, so it can never idle the
+  // actor. Tuyet Hoc keeps its native cooldown only.
+  const basicRetry={hold:new Map(),fails:0,skips:0,last:null};
+  function basicAskGap(){const n=Number(CFG.basicAskMs);return Number.isFinite(n)&&n>=1&&n<=5000?n:1;}
+  function holdBasic(id,reason){
+    const n=Number(id);if(!(n>0))return;
+    const now=Date.now(),holdMs=Math.max(0,Number(CFG.basicRetryMs)||0);
+    if(holdMs>0)basicRetry.hold.set(n,now+holdMs);
+    basicRetry.fails++;basicRetry.last={id:n,reason,at:now,holdMs};
+  }
+  function basicHeld(id){
+    const n=Number(id),until=basicRetry.hold.get(n);
+    if(until===undefined)return false;
+    if(Date.now()>=until){basicRetry.hold.delete(n);return false;}
+    return true;
+  }
   let mixedTargetKey=null;
   let skillPriority='interleaved';
   // The 3.5s hit-correlation TTL is not a server cooldown. In verified
@@ -2260,7 +2284,7 @@ __esmLocal175=tqActiveExtraIds;
       return id;
     }
     if(pace.pending&&now-pace.pending.at<=40)return pace.pending.id;
-    if(now-Number(W.KVPV_PLAYER_ASK_AT??-Infinity)<askGap())return -1;
+    if(now-Number(W.KVPV_PLAYER_ASK_AT??-Infinity)<basicAskGap())return -1;
     const variety=tqSkillVariety;
     const varietyAllowed=id=>variety(id)!==2&&variety(id)!==3;
     // Tower package: player basic order rotates here too; Tuyet Hoc stays on
@@ -2360,6 +2384,15 @@ __esmLocal175=tqActiveExtraIds;
       orderedBasic=orderedBasic.filter(id=>Number(id)!==8006);
       ST.farRingJumpSkips++;
     }
+    // A basic the native selector refused sits out its 1 s backoff so the 1 ms
+    // ask cadence cannot re-offer the same rejected skill a thousand times a
+    // second. If every candidate is held the holds are dropped instead: a
+    // backoff must never be the reason the actor stops casting.
+    if(basicRetry.hold.size&&orderedBasic.length){
+      const kept=orderedBasic.filter(id=>!basicHeld(id));
+      if(kept.length){basicRetry.skips+=orderedBasic.length-kept.length;orderedBasic=kept;}
+      else{basicRetry.hold.clear();}
+    }
     const basicStreak=Number(pace.basicStreak)||0;
     const cadence=Math.max(1,Number(pace.cadence)||comboPolicy.cadence||12);
     const thPolicy=W.KVPV_TH_POLICY;
@@ -2424,6 +2457,9 @@ __esmLocal175=tqActiveExtraIds;
           const chosen=list[(start+i)%list.length];tries++;
           const got=Number(sweepPick(pick,selector,[[chosen,readyBasic.get(chosen),0]],[],1));
           if(got===chosen){id=chosen;pace.basicCursor=(start+i+1)%list.length;break;}
+          // The selector refused this basic: hold it for the retry window
+          // instead of offering it again on the next 1 ms tick.
+          holdBasic(chosen,'native_rejected');
         }
         if(id<0){ST.askMisses++;return -1;}
         const next=basicStreak+1;
@@ -4245,7 +4281,7 @@ __esmLocal299=status;
 
       skills:ready.map(__captureESMFunction((__esmLocal306=(x=>({...x,...stats(occ,x.id),verifiedDistance:supportedDistance(occ,x.id),verified:verified(occ,x.id)}))),"")),
 
-      afterTHWaitMs:CFG.afterTHWaitMs,tqThPaceMs:CFG.tqThPaceMs,skillPriority,hitRotate:{enabled:hitRotate.enabled,phase:hitRotate.phase,basicAt:hitRotate.basicAt,blockSize:basicRotation().length,lastTh:hitRotate.lastTh,hits:hitRotate.hits,switches:hitRotate.switches,thCasts:hitRotate.thCasts,basicCasts:hitRotate.basicCasts,fallbacks:hitRotate.fallbacks},cooldownForce:{enabled:cooldownForce.enabled,nativeCooldown:true},basicHitQuota:mixed.hitQuota,confirmedSinceTH:mixed.confirmedSinceTH,thCycles:mixed.thCycles,primaryBasicEnabled:tqFive?.active()||mixed.primary,primaryBasicSkillId:primaryBasicId(),primaryBasicClientWaitMs:tqFive?.active()?tqFive.wait():mixed.basicPaceMs,primaryBasicNativeCooldown:!tqFive?.active()&&mixed.basicPaceMs===null,primaryBasicBurstBeforeSkill:basicQuota(),basicRotation:basicRotation(),
+      afterTHWaitMs:CFG.afterTHWaitMs,tqThPaceMs:CFG.tqThPaceMs,skillPriority,hitRotate:{enabled:hitRotate.enabled,phase:hitRotate.phase,basicAt:hitRotate.basicAt,blockSize:basicRotation().length,lastTh:hitRotate.lastTh,hits:hitRotate.hits,switches:hitRotate.switches,thCasts:hitRotate.thCasts,basicCasts:hitRotate.basicCasts,fallbacks:hitRotate.fallbacks},cooldownForce:{enabled:cooldownForce.enabled,nativeCooldown:true},basicHitQuota:mixed.hitQuota,basicAskMs:CFG.basicAskMs,basicRetry:{holdMs:CFG.basicRetryMs,fails:basicRetry.fails,skips:basicRetry.skips,held:[...basicRetry.hold.keys()],last:basicRetry.last},confirmedSinceTH:mixed.confirmedSinceTH,thCycles:mixed.thCycles,primaryBasicEnabled:tqFive?.active()||mixed.primary,primaryBasicSkillId:primaryBasicId(),primaryBasicClientWaitMs:tqFive?.active()?tqFive.wait():mixed.basicPaceMs,primaryBasicNativeCooldown:!tqFive?.active()&&mixed.basicPaceMs===null,primaryBasicBurstBeforeSkill:basicQuota(),basicRotation:basicRotation(),
 
       excludedBasicSkillIds:tqFive?.active()?[]:[...excludedBasics],tianQuanFiveBasics:tqFive?.report()??null,
 
@@ -4733,6 +4769,25 @@ __esmLocal354=setInterleaved;
     mixed.basicPaceMs=n;mixed.ready.clear();return {enabled:true,clientWaitMs:n,nativeAnimationGate:true};}
 __esmLocal355=setBasicPace;
 
+  // Basic ask cadence and the failed-cast backoff. askMs only removes our own
+  // delay before the next ask; native cooldown/animation/server still gate the
+  // cast. holdMs is how long a refused basic sits out before it is offered
+  // again. Pass holdMs:0 to disable the backoff entirely.
+  function setBasicRetry(config={}){
+    if(!config||typeof config!=='object'||Array.isArray(config))throw Error('Basic retry config must be an object');
+    if(config.askMs!==undefined){
+      const n=Number(config.askMs);
+      if(!Number.isFinite(n)||n<1||n>5000)throw Error('Basic ask gap must be 1..5000 ms');
+      CFG.basicAskMs=n;
+    }
+    if(config.holdMs!==undefined){
+      const n=Number(config.holdMs);
+      if(!Number.isFinite(n)||n<0||n>60000)throw Error('Basic retry hold must be 0..60000 ms');
+      CFG.basicRetryMs=n;if(n===0)basicRetry.hold.clear();
+    }
+    return {askMs:CFG.basicAskMs,holdMs:CFG.basicRetryMs,fails:basicRetry.fails,skips:basicRetry.skips,held:[...basicRetry.hold.keys()],nativeCooldownPreserved:true};
+  }
+
 
 
   function setAfterTHWait(value=1){if(!Number.isFinite(value)||value<0||value>1000)throw Error('TH wait must be 0..1000 ms');CFG.afterTHWaitMs=value;return value;}
@@ -4893,7 +4948,7 @@ __esmLocal383=setTianQuanFiveBasics;
   function setTianQuanTuyetHoc(enabled=true){if(!tqFive)return {enabled:false,available:false,reason:'five_basics_profile_not_loaded'};return tqFive.setTuyetHoc(enabled);}
 __esmLocal386=setTianQuanTuyetHoc;
 
-  const api={configureCombo,comboStatus,configureTowerJump,towerJumpStatus,configureCloakIllusion,cloakIllusionStatus,configureNativeCooldown,nativeCooldownStatus,configureDamageFirst,damageFirstStatus,setLocalLogAutoClear,tianQuan4100Diagnosis,setTianQuanTuyetHocVisualSpeed,setTianQuanBasicVisualSpeed,setTianQuanVisualSpeed,setTianQuanTuyetHoc,setTianQuanTHPace,setFarAskGap,setTuyetHocPriority,setHitRotate,setCooldownForce,setTianQuanMpackExtras,setTianQuanFiveBasics,setBasicAnimationSpeed,atTqGoal:tqAtGoal,atTqCast:tqCastBand,isBasicOnly:__captureESMFunction((__esmLocal393=(()=>tqFive?.active()?(basicSolo4100Active()||!tqFive.allowsTuyetHoc()):CFG.basicOnly)),"isBasicOnly"),releaseOutsideScope,setClientPace,setScanInterval,setConfirmedTailCut,setAfterTHWait,setBasicPace,setInterleaved,setBurst,performance,dps,bossInfo,skill1008Info,version:'1.0.0',start,stop,status,report,setDistance,repairPolling,recoverFarRing,sync:tick,export:__captureESMFunction((__esmLocal394=(()=>JSON.stringify(report(),null,2))),"export"),history:__captureESMFunction((__esmLocal395=(()=>ST.history.slice())),"history")};
+  const api={configureCombo,comboStatus,configureTowerJump,towerJumpStatus,configureCloakIllusion,cloakIllusionStatus,configureNativeCooldown,nativeCooldownStatus,configureDamageFirst,damageFirstStatus,setLocalLogAutoClear,tianQuan4100Diagnosis,setTianQuanTuyetHocVisualSpeed,setTianQuanBasicVisualSpeed,setTianQuanVisualSpeed,setTianQuanTuyetHoc,setTianQuanTHPace,setFarAskGap,setTuyetHocPriority,setHitRotate,setCooldownForce,setBasicRetry,setTianQuanMpackExtras,setTianQuanFiveBasics,setBasicAnimationSpeed,atTqGoal:tqAtGoal,atTqCast:tqCastBand,isBasicOnly:__captureESMFunction((__esmLocal393=(()=>tqFive?.active()?(basicSolo4100Active()||!tqFive.allowsTuyetHoc()):CFG.basicOnly)),"isBasicOnly"),releaseOutsideScope,setClientPace,setScanInterval,setConfirmedTailCut,setAfterTHWait,setBasicPace,setInterleaved,setBurst,performance,dps,bossInfo,skill1008Info,version:'1.0.0',start,stop,status,report,setDistance,repairPolling,recoverFarRing,sync:tick,export:__captureESMFunction((__esmLocal394=(()=>JSON.stringify(report(),null,2))),"export"),history:__captureESMFunction((__esmLocal395=(()=>ST.history.slice())),"history")};
 
   ensureScanMates();
   W.KVPV_TH300=api;
