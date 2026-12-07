@@ -1036,6 +1036,29 @@ __esmLocal43=setScanInterval;
     row.recent.push(v);
     if(row.recent.length>luoFeng.sampleWindow)row.recent.splice(0,row.recent.length-luoFeng.sampleWindow);
   }
+  // Damage per active millisecond. Long gaps are idle (waiting for cooldown or a
+  // target), not slower casting, so they are excluded: the metric answers "how
+  // fast does this skill land damage while it is landing". Mean-per-hit ignores
+  // frequency, so a slow heavy skill always won even when a fast one out-damages
+  // it over the same window. Evidence is collected for every basic cast on every
+  // map (not only while the tower five-basics profile is active), so the shared
+  // basic rotation learns from normal combat too; resetThGap() still scopes it
+  // to one target encounter.
+  const RATE_MAX_GAP_MS=2500;
+  function keepRateHit(row,at){
+    const now=Number(at);const stamp=Number.isFinite(now)&&now>0?now:Date.now();
+    const prev=Number(row.lastHitAt);
+    row.lastHitAt=stamp;
+    if(!Number.isFinite(prev)||prev<=0)return;
+    const gap=stamp-prev;
+    if(!(gap>0)||gap>RATE_MAX_GAP_MS)return;
+    // Same sliding window as `recent`: the ratio decays toward current behaviour
+    // instead of being decided by a burst that happened an hour ago.
+    if(!Array.isArray(row.recentGap))row.recentGap=[];
+    row.recentGap.push(gap);
+    if(row.recentGap.length>luoFeng.sampleWindow)
+      row.recentGap.splice(0,row.recentGap.length-luoFeng.sampleWindow);
+  }
 __esmLocal45=keepRecentHit;
 
   const apexDamage=__captureESMFunction((__esmLocal46=((sample)=>luoFengActive()&&Array.isArray(sample?.recent)&&sample.recent.length>=2
@@ -2256,20 +2279,32 @@ __esmLocal175=tqActiveExtraIds;
     const evidence=thGap?.measured instanceof Map?thGap.measured:null;
     const nativeFallback=Array.isArray(nativeBase)&&nativeBase.length?nativeBase:null;
     const order=nativeFallback&&comboPolicy.source==='native'?nativeFallback:(Array.isArray(comboPolicy.basicOrder)?comboPolicy.basicOrder:basicSolo4100Prior);
+    const sumOf=list=>{let sum=0;for(const v of list)sum+=Number(v)||0;return sum;};
+    const rateOf=row=>{
+      const gaps=Array.isArray(row?.recentGap)?row.recentGap:null;
+      const recent=Array.isArray(row?.recent)?row.recent:null;
+      if(!gaps||!recent||gaps.length<3||recent.length<3)return null;
+      const sumGap=sumOf(gaps),sumDmg=sumOf(recent);
+      return sumGap>0&&sumDmg>0?sumDmg/sumGap:null;
+    };
     const score=id=>{
       const row=evidence?.get?.(Number(id));
       const hits=Number(row?.hits)||0;
+      // Objective is damage per cast. Every cast occupies one ask slot, so the
+      // skill that deals the most per cast is the one to offer first; a skill's
+      // cooldown already removes it from the ready pool while it is cooling.
+      // Damage per active ms is kept only as a tie-break between two skills that
+      // deal the same per cast, where the faster one is the better slot fill.
       const robust=hits>=2?apexRobustDamage(row):null;
-      // Measured damage always wins; the static catalog multiplier is only a
-      // tie-breaker before any direct evidence exists for that skill.
-      if(Number.isFinite(robust)&&robust>0)return {rank:2,mean:robust,fallback:0};
+      if(Number.isFinite(robust)&&robust>0)return {rank:1,value:robust,tie:rateOf(row)??0,fallback:0};
       const fallback=order.indexOf(Number(id));
-      return {rank:0,mean:0,fallback:fallback<0?999:fallback};
+      return {rank:0,value:0,tie:0,fallback:fallback<0?999:fallback};
     };
     return finishBasicOrder(ids.slice().sort((a,b)=>{
       const sa=score(a),sb=score(b);
       if(sa.rank!==sb.rank)return sb.rank-sa.rank;
-      if(sa.rank>0&&sa.mean!==sb.mean)return sb.mean-sa.mean;
+      if(sa.rank>0&&sa.value!==sb.value)return sb.value-sa.value;
+      if(sa.rank>0&&sa.tie!==sb.tie)return sb.tie-sa.tie;
       return sa.fallback-sb.fallback||Number(a)-Number(b);
     }));
   }
@@ -2515,10 +2550,16 @@ __esmLocal175=tqActiveExtraIds;
         // spends most of its slots on skills worth a third as much. It now takes
         // the head on every ask, with a periodic fair slot so the rotation never
         // collapses onto one skill.
+        // The old gate required the head to be 1.8x the runner-up before biasing
+        // at all; below that it silently fell back to equal round-robin and gave
+        // a 12.8B skill exactly as many slots as a 28.1B one. Any measured
+        // advantage now takes the head, which is what "head on every ask" above
+        // always meant. Equal or unmeasured stays round-robin, so noise cannot
+        // lock the rotation onto a skill that only looks better for two hits.
         const meanFor=id=>{const row=thGap?.measured?.get?.(Number(id));return Number(row?.hits)>=2?Number(apexRobustDamage(row))||0:0;},
           topMean=meanFor(list[0]),
           secondMean=list.length>1?meanFor(list[1]):0,
-          dominant=topMean>0&&secondMean>0&&topMean>=secondMean*1.8;
+          dominant=topMean>0&&topMean>secondMean;
         // basicBiasEvery is the switch: 0 means plain round-robin and must stay
         // 0. `Number(x)||1` turned a configured 0 into 1, so the bias silently
         // re-armed itself as soon as one basic was measured 1.8x the next and the
@@ -3453,7 +3494,7 @@ __esmLocal238=dungeonFinishBasic;
         const cr=calibRow(id,true);if(cr){cr.hits++;cr.damage+=amount;}
         if(tqFive?.active()&&id>=1001&&id<=1008){const row=cosmic.thMeasured.get(id)||{hits:0,damage:0};row.hits++;row.damage+=amount;keepRecentHit(row,amount);cosmic.thMeasured.set(id,row);if(ST.thHitAt.length>31)ST.thHitAt.shift();ST.thHitAt.push(t);}
         if(extra.basicCast){mixed.hits++;mixed.damage+=amount;
-          if(tqFive?.active()&&isBasic(id)){const sample=thGap.measured.get(id)||{hits:0,damage:0};sample.hits++;sample.damage+=amount;keepRecentHit(sample,amount);thGap.measured.set(id,sample);}}
+          if(isBasic(id)){const sample=thGap.measured.get(id)||{hits:0,damage:0};sample.hits++;sample.damage+=amount;keepRecentHit(sample,amount);keepRateHit(sample,Date.now());thGap.measured.set(id,sample);}}
         ST.extraHits++;hitDiagnostics.accepted++;noteHitRotate(id);
         note('EXTRA-HIT-CREDIT',{id,damage:amount,sinceCastMs:t-extra.time,flags:fl});return;
       }
@@ -3474,7 +3515,7 @@ __esmLocal238=dungeonFinishBasic;
     }
 
     if(cast.basicCast){
-      if(tqFive?.active()&&isBasic(id)){const sample=thGap.measured.get(id)||{hits:0,damage:0};sample.hits++;sample.damage+=Number(damage);keepRecentHit(sample,damage);thGap.measured.set(id,sample);}
+      if(isBasic(id)){const sample=thGap.measured.get(id)||{hits:0,damage:0};sample.hits++;sample.damage+=Number(damage);keepRecentHit(sample,damage);keepRateHit(sample,Date.now());thGap.measured.set(id,sample);}
       if(cast.mixedBasic&&id===8001&&mixed.hitQuota!==null){mixed.confirmedSinceTH++;mixed.wantBasic=mixed.confirmedSinceTH<mixed.hitQuota;}
       cast.used=true;
       if(cast.mixedBasic&&cast.serial<=ST.castAttempts){ST.basicImpactSerial=cast.serial;ST.basicImpactAt=Date.now();}
@@ -4628,7 +4669,15 @@ __esmLocal299=status;
         note:'Apex V3: robust damage ranking and HP-loss rhythm observation only; not confirmed Boss attacks. No auto-dodge, native cooldown or movement changes.'},
       thGapBasics:{enabled:thGap.enabled,windowMs:thGap.windowMs,active:thGapActive(),strongestVerifiedBasic:strongestThGapBasic(),
         attempts:thGap.attempts,nativeAccepted:thGap.accepted,blockedCooldown:thGap.blockedCooldown,ambiguousHits:thGap.ambiguousHits,lastBasic:thGap.lastBasic,
-        measured:[...thGap.measured].map(__captureESMFunction((__esmLocal312=(([id,x])=>({id,hits:x.hits,meanDamage:x.hits?x.damage/x.hits:null}))),""))},
+        measured:[...thGap.measured].map(__captureESMFunction((__esmLocal312=(([id,x])=>{
+          const gaps=Array.isArray(x.recentGap)?x.recentGap:[];
+          const recent=Array.isArray(x.recent)?x.recent:[];
+          let sumGap=0,sumDmg=0;
+          for(const v of gaps)sumGap+=Number(v)||0;
+          for(const v of recent)sumDmg+=Number(v)||0;
+          return {id,hits:x.hits,meanDamage:x.hits?x.damage/x.hits:null,
+            meanGapMs:gaps.length?sumGap/gaps.length:null,
+            damagePerMs:gaps.length>=3&&sumGap>0?sumDmg/sumGap:null};})),""))},
       confirmedBasicTailCut:confirmedTailCut,confirmedBasicTailCuts:confirmedTailCuts,confirmedTailSkillIds:tqFive?.active()?tqFive.ids():[8001,8005],
 
 
