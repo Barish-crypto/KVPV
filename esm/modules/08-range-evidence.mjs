@@ -2414,6 +2414,9 @@ __esmLocal175=tqActiveExtraIds;
       orderedBasic=orderedBasic.filter(id=>Number(id)!==8006);
       ST.farRingJumpSkips++;
     }
+    // Diagnostics for "it only casts 8005": if the ready pool collapses to one
+    // row the rotation has nothing to rotate. Exposed as status().basicPool.
+    ST.basicPool=orderedBasic.slice();
     // A basic the native selector refused sits out its 1 s backoff so the 1 ms
     // ask cadence cannot re-offer the same rejected skill a thousand times a
     // second. If every candidate is held the holds are dropped instead: a
@@ -2498,14 +2501,14 @@ __esmLocal175=tqActiveExtraIds;
           topMean=meanFor(list[0]),
           secondMean=list.length>1?meanFor(list[1]):0,
           dominant=topMean>0&&secondMean>0&&topMean>=secondMean*1.8;
-        // Damage-max mode (user order 2026-12-07: "damage to nhat"). When the
-        // evidence says one basic is worth 1.8x the next, it takes the head on
-        // every ask instead of one slot in N. basicFairEvery keeps a floor: every
-        // Nth ask walks from index 1, so the second-best still casts and the
-        // rotation can never collapse onto a single skill (the earlier order).
-        const biasEvery=dominant?Math.max(1,Math.floor(Number(CFG.basicBiasEvery)||1)):0;
+        // basicBiasEvery is the switch: 0 means plain round-robin and must stay
+        // 0. `Number(x)||1` turned a configured 0 into 1, so the bias silently
+        // re-armed itself as soon as one basic was measured 1.8x the next and the
+        // rotation collapsed onto 8005 a few seconds into the fight.
+        const biasCfg=Math.max(0,Math.floor(Number(CFG.basicBiasEvery)||0));
+        const biasEvery=dominant&&biasCfg>0?biasCfg:0;
         ST.basicBiasSlot=(Number(ST.basicBiasSlot)||0)+1;
-        const fairEvery=dominant?Math.max(0,Math.floor(Number(CFG.basicFairEvery)||0)):0;
+        const fairEvery=biasEvery>0?Math.max(0,Math.floor(Number(CFG.basicFairEvery)||0)):0;
         const fairTurn=fairEvery>0&&ST.basicBiasSlot%fairEvery===0;
         const biased=biasEvery>0&&!fairTurn;
         if(biased)ST.dominantBasicPicks++;
@@ -4384,7 +4387,7 @@ __esmLocal299=status;
 
       skills:ready.map(__captureESMFunction((__esmLocal306=(x=>({...x,...stats(occ,x.id),verifiedDistance:supportedDistance(occ,x.id),verified:verified(occ,x.id)}))),"")),
 
-      afterTHWaitMs:CFG.afterTHWaitMs,tqThPaceMs:CFG.tqThPaceMs,skillPriority,hitRotate:{enabled:hitRotate.enabled,phase:hitRotate.phase,basicAt:hitRotate.basicAt,blockSize:basicRotation().length,lastTh:hitRotate.lastTh,hits:hitRotate.hits,switches:hitRotate.switches,thCasts:hitRotate.thCasts,basicCasts:hitRotate.basicCasts,fallbacks:hitRotate.fallbacks},cooldownForce:{enabled:cooldownForce.enabled,nativeCooldown:true},basicHitQuota:mixed.hitQuota,basicAskMs:CFG.basicAskMs,targetGraceMs:CFG.targetGraceMs,targetGraceHits:ST.targetGraceHits,targetLostMs:ST.targetLostAt?Date.now()-ST.targetLostAt:null,dominantBasicPicks:ST.dominantBasicPicks??0,basicBiasEvery:CFG.basicBiasEvery,basicFairEvery:CFG.basicFairEvery,fairBasicPicks:ST.fairBasicPicks??0,askDedupeMs:CFG.askDedupeMs,basicNativeOrder:CFG.basicNativeOrder!==false,scopeLoss:{...(ST.scopeLoss??{})},basicRetry:{holdMs:CFG.basicRetryMs,fails:basicRetry.fails,skips:basicRetry.skips,held:[...basicRetry.hold.keys()],last:basicRetry.last},confirmedSinceTH:mixed.confirmedSinceTH,thCycles:mixed.thCycles,primaryBasicEnabled:tqFive?.active()||mixed.primary,primaryBasicSkillId:primaryBasicId(),primaryBasicClientWaitMs:tqFive?.active()?tqFive.wait():mixed.basicPaceMs,primaryBasicNativeCooldown:!tqFive?.active()&&mixed.basicPaceMs===null,primaryBasicBurstBeforeSkill:basicQuota(),basicRotation:basicRotation(),
+      afterTHWaitMs:CFG.afterTHWaitMs,tqThPaceMs:CFG.tqThPaceMs,skillPriority,hitRotate:{enabled:hitRotate.enabled,phase:hitRotate.phase,basicAt:hitRotate.basicAt,blockSize:basicRotation().length,lastTh:hitRotate.lastTh,hits:hitRotate.hits,switches:hitRotate.switches,thCasts:hitRotate.thCasts,basicCasts:hitRotate.basicCasts,fallbacks:hitRotate.fallbacks},cooldownForce:{enabled:cooldownForce.enabled,nativeCooldown:true},basicHitQuota:mixed.hitQuota,basicAskMs:CFG.basicAskMs,targetGraceMs:CFG.targetGraceMs,targetGraceHits:ST.targetGraceHits,targetLostMs:ST.targetLostAt?Date.now()-ST.targetLostAt:null,dominantBasicPicks:ST.dominantBasicPicks??0,basicBiasEvery:CFG.basicBiasEvery,basicFairEvery:CFG.basicFairEvery,fairBasicPicks:ST.fairBasicPicks??0,askDedupeMs:CFG.askDedupeMs,basicNativeOrder:CFG.basicNativeOrder!==false,basicPool:ST.basicPool??[],scopeLoss:{...(ST.scopeLoss??{})},basicRetry:{holdMs:CFG.basicRetryMs,fails:basicRetry.fails,skips:basicRetry.skips,held:[...basicRetry.hold.keys()],last:basicRetry.last},confirmedSinceTH:mixed.confirmedSinceTH,thCycles:mixed.thCycles,primaryBasicEnabled:tqFive?.active()||mixed.primary,primaryBasicSkillId:primaryBasicId(),primaryBasicClientWaitMs:tqFive?.active()?tqFive.wait():mixed.basicPaceMs,primaryBasicNativeCooldown:!tqFive?.active()&&mixed.basicPaceMs===null,primaryBasicBurstBeforeSkill:basicQuota(),basicRotation:basicRotation(),
 
       excludedBasicSkillIds:tqFive?.active()?[]:[...excludedBasics],tianQuanFiveBasics:tqFive?.report()??null,
 
