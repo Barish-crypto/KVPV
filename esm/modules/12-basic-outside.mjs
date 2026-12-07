@@ -217,7 +217,7 @@ export function initialize(){
 
   const outside=__captureESMFunction((__esmLocal5=(()=>(__getKVPV7()??__getKVPV12())?.inside?.()===false)),"outside");
 
-  // True only on the Tiên Duyên Boss scene for the clone actor. The desktop
+  // True only on the Tien Duyen Boss scene for the clone actor. The desktop
   // profile role is authoritative; the marryBattle role and the configured pair
   // are fallbacks for a tab without a pushed profile.
   function tienDuyenClone(){
@@ -848,7 +848,7 @@ __esmLocal47=bind;
 
     if(!S.enabled||!owner()||!outside()){release();S.reason=outside()?'disabled_or_actor_changed':'tianquan_yield';return;}
 
-    // Tiên Duyên Đại Chiến (2812) is split by role: the main keeps the shared
+    // Tien Duyen Dai Chien (2812) is split by role: the main keeps the shared
     // package, the clone gathers chests through the marryBattle module. A cast
     // or a 310 ring approach from here retargeted the clone and cancelled the
     // native gather, so the clone never picked anything up.
