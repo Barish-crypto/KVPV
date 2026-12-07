@@ -934,6 +934,17 @@ __esmLocal43=setScanInterval;
   }
 
   const mixed={enabled:true,primary:false,primaryStreak:0,hitQuota:null,confirmedSinceTH:0,thCycles:0,rotation:[],rotationCursor:0,wantBasic:false,suspended:false,unconfirmed:0,basicPaceMs:null,ready:new Map(),attempts:0,hits:0,damage:0,examples:[]};
+  // Hit-rotate: one skill per confirmed hit, alternating basic and Tuyet Hoc.
+  // Armed only by a real matched hit and consumed by the next issued cast, so a
+  // blocked or cooling skill can never freeze the rotation or stall the fight.
+  const hitRotate={enabled:true,advance:false,lastBasic:null,hits:0,switches:0,fallbacks:0};
+  function noteHitRotate(id){
+    if(!hitRotate.enabled)return;
+    const basic=isBasic(id),num=Number(id);
+    if(basic){const rot=basicRotation();const at=rot.indexOf(num);if(rot.length)mixed.rotationCursor=(at>=0?at+1:0)%rot.length;}
+    else if(num>=1001&&num<=1008)ST.skillCursor++;
+    hitRotate.lastBasic=basic;hitRotate.advance=true;hitRotate.hits++;
+  }
   let mixedTargetKey=null;
   let skillPriority='interleaved';
   // The 3.5s hit-correlation TTL is not a server cooldown. In verified
@@ -3216,12 +3227,12 @@ __esmLocal238=dungeonFinishBasic;
         if(tqFive?.active()&&id>=1001&&id<=1008){const row=cosmic.thMeasured.get(id)||{hits:0,damage:0};row.hits++;row.damage+=amount;keepRecentHit(row,amount);cosmic.thMeasured.set(id,row);if(ST.thHitAt.length>31)ST.thHitAt.shift();ST.thHitAt.push(t);}
         if(extra.basicCast){mixed.hits++;mixed.damage+=amount;
           if(tqFive?.active()&&isBasic(id)){const sample=thGap.measured.get(id)||{hits:0,damage:0};sample.hits++;sample.damage+=amount;keepRecentHit(sample,amount);thGap.measured.set(id,sample);}}
-        ST.extraHits++;hitDiagnostics.accepted++;
+        ST.extraHits++;hitDiagnostics.accepted++;noteHitRotate(id);
         note('EXTRA-HIT-CREDIT',{id,damage:amount,sinceCastMs:t-extra.time,flags:fl});return;
       }
       reject('no_matching_pending_cast');return;
     }
-    hitDiagnostics.accepted++;
+    hitDiagnostics.accepted++;noteHitRotate(id);
 
     // Several same-id basics still pending cannot be attributed to one hit.
     // Count DPS but withhold damage ranking instead of crediting the newest cast.
@@ -3365,6 +3376,7 @@ __esmLocal247=listen;
 
     const nativeBasicReady=new Set(all.filter(__captureESMFunction((__esmLocal263=(row=>catalogBasicId(row?.[0])&&Number.isFinite(Number(row?.[1]))&&Number(row[1])<now)),"")).map(__captureESMFunction((__esmLocal264=(row=>Number(row[0]))),"")));
     const id=Number(guardedNative(native,selector,[rows,[],mode]));
+    if(hitRotate.enabled&&hitRotate.advance&&catalogBasicId(id)){hitRotate.advance=false;hitRotate.switches++;}
     ST.tqSelectedBasic=catalogBasicId(id)&&nativeBasicReady.has(id)?{id,at:Date.now(),targetId:identity(role().c?.target),scene:scene()}:null;
 
     if(trial&&catalogBasicId(id)){const picked=rows.find(__captureESMFunction((__esmLocal265=(row=>Number(row[0])===id)),""));if(picked)mixed.ready.set(id,Math.max(now+basicWait,Number(picked[1])||0));}
@@ -3471,15 +3483,19 @@ __esmLocal257=selectBasic;
 
       if(!eligible(r.c?.target)||!Array.isArray(active))return -1;
 
+      // Hit-rotate: the kind of the next cast is the opposite of the kind that
+      // last landed, so basics and Tuyet Hoc interleave one hit at a time.
+      if(hitRotate.enabled&&hitRotate.advance&&!transforming())mixed.wantBasic=hitRotate.lastBasic!==true;
+
       if(mixed.enabled&&!mixed.suspended&&mixed.wantBasic){
 
-        if(!castReady()||!nativeReady(r.c))return -1;
+        if(!castReady()||!nativeReady(r.c)){if(hitRotate.enabled&&hitRotate.advance&&mixed.wantBasic){hitRotate.advance=false;hitRotate.fallbacks++;mixed.wantBasic=false;}return -1;}
 
         const occ=Number(prop(r.c.target,'occ')),d=radius(r.a,r.c.target);
 
         const picked=selectBasic(native,this,[...active,...(Array.isArray(common)?common:[])],mode,occ,d);
 
-        if(isBasic(picked))return picked;
+        if(isBasic(picked)){if(hitRotate.enabled&&hitRotate.advance){hitRotate.advance=false;hitRotate.switches++;}return picked;}
 
         
 
@@ -3487,7 +3503,10 @@ __esmLocal257=selectBasic;
 
       const dist=radius(r.a,r.c.target),occ=Number(prop(r.c.target,'occ'));
 
-      if(!castReady()||(!burst.dispatch&&!nativeReady(r.c))||!outside(dist)||((pacer||scopedCombat()||tqFive?.active())&&!burst.dispatch&&Date.now()-ST.lastInvocation<currentPace())){ST.skillWaits++;return -1;}
+      if(!castReady()||(!burst.dispatch&&!nativeReady(r.c))||!outside(dist)||((pacer||scopedCombat()||tqFive?.active())&&!burst.dispatch&&Date.now()-ST.lastInvocation<currentPace())){
+        if(hitRotate.enabled&&hitRotate.advance&&!mixed.wantBasic){hitRotate.advance=false;hitRotate.fallbacks++;mixed.wantBasic=true;}
+        ST.skillWaits++;return -1;
+      }
 
     const filter=__captureESMFunction((__esmLocal281=(rows=>Array.isArray(rows)?rows.filter(__captureESMFunction((__esmLocal282=(x=>!isBasic(x?.[0])&&(!tianQuanThMode()||isTuyetHocSkill(Number(x?.[0]))&&!(ST.mode==='STRICT'&&thCalibration.autoLocked&&(thCalibration.skillId===null||Number(x?.[0])!==thCalibration.skillId)))&&allowed(Number(x?.[0]),occ,dist)&&(!burst.dispatch||(Number(x[0])===burst.desired&&Number.isFinite(Number(x[1]))&&Number(x[1])<Date.now())))),"")):[])),"filter");
 
@@ -3505,7 +3524,7 @@ __esmLocal257=selectBasic;
       const ranked=__captureESMFunction((__esmLocal286=(rows=>filter(rows).sort(__captureESMFunction((__esmLocal287=((a,b)=>{
 
       const tower=['LINH'+'_LUNG','PHU'+'_VAN','TRU_TIEN'].includes(__getKVPV4()?.status?.().kind),fairTurn=ST.castAttempts%damageFirst.fairEvery===0;
-        if((damageFirst.enabled||skillPriority==='tuyet_hoc_first'||tower&&!mixed.enabled)&&!fairTurn){const delta=score(b[0])-score(a[0]);if(delta)return delta;}
+        if((damageFirst.enabled||skillPriority==='tuyet_hoc_first'||tower&&!mixed.enabled)&&!fairTurn&&!hitRotate.enabled){const delta=score(b[0])-score(a[0]);if(delta)return delta;}
 
         return order.indexOf(Number(a[0]))-order.indexOf(Number(b[0]));
 
@@ -3513,13 +3532,17 @@ __esmLocal257=selectBasic;
 
       const picked=Number(guardedNative(native,this,[ranked(active),ranked(common),mode]));
 
-      if(allowed(picked,occ,dist)){ST.seen.add(picked);return picked;}
+      if(allowed(picked,occ,dist)){if(hitRotate.enabled&&hitRotate.advance){hitRotate.advance=false;hitRotate.switches++;}ST.seen.add(picked);return picked;}
 
       if(mixed.enabled&&!mixed.suspended&&nativeReady(r.c)){
 
         const basic=selectBasic(native,this,[...active,...(Array.isArray(common)?common:[])],mode,occ,dist);if(isBasic(basic))return basic;
 
       }
+
+      // A forced kind with nothing ready must not idle the actor: drop the
+      // preference so the other kind can cast on the next tick.
+      if(hitRotate.enabled&&hitRotate.advance){hitRotate.advance=false;hitRotate.fallbacks++;mixed.wantBasic=!mixed.wantBasic;}
 
       ST.skillWaits++;return -1;
 
@@ -4181,7 +4204,7 @@ __esmLocal299=status;
 
       skills:ready.map(__captureESMFunction((__esmLocal306=(x=>({...x,...stats(occ,x.id),verifiedDistance:supportedDistance(occ,x.id),verified:verified(occ,x.id)}))),"")),
 
-      afterTHWaitMs:CFG.afterTHWaitMs,tqThPaceMs:CFG.tqThPaceMs,skillPriority,basicHitQuota:mixed.hitQuota,confirmedSinceTH:mixed.confirmedSinceTH,thCycles:mixed.thCycles,primaryBasicEnabled:tqFive?.active()||mixed.primary,primaryBasicSkillId:primaryBasicId(),primaryBasicClientWaitMs:tqFive?.active()?tqFive.wait():mixed.basicPaceMs,primaryBasicNativeCooldown:!tqFive?.active()&&mixed.basicPaceMs===null,primaryBasicBurstBeforeSkill:basicQuota(),basicRotation:basicRotation(),
+      afterTHWaitMs:CFG.afterTHWaitMs,tqThPaceMs:CFG.tqThPaceMs,skillPriority,hitRotate:{enabled:hitRotate.enabled,advance:hitRotate.advance,lastBasic:hitRotate.lastBasic,hits:hitRotate.hits,switches:hitRotate.switches,fallbacks:hitRotate.fallbacks},basicHitQuota:mixed.hitQuota,confirmedSinceTH:mixed.confirmedSinceTH,thCycles:mixed.thCycles,primaryBasicEnabled:tqFive?.active()||mixed.primary,primaryBasicSkillId:primaryBasicId(),primaryBasicClientWaitMs:tqFive?.active()?tqFive.wait():mixed.basicPaceMs,primaryBasicNativeCooldown:!tqFive?.active()&&mixed.basicPaceMs===null,primaryBasicBurstBeforeSkill:basicQuota(),basicRotation:basicRotation(),
 
       excludedBasicSkillIds:tqFive?.active()?[]:[...excludedBasics],tianQuanFiveBasics:tqFive?.report()??null,
 
@@ -4695,6 +4718,17 @@ __esmLocal357=setAfterTHWait;
     return {enabled:on,paceMs:CFG.tqThPaceMs,skillPriority,afterTHWaitMs:CFG.afterTHWaitMs,nativeCooldownPreserved:true};
   }
 
+  // One skill per confirmed hit, alternating basic and Tuyet Hoc. Scheduling
+  // preference only: native cooldown, range, animation gate and server ACK
+  // still decide whether a cast lands, and a kind with nothing ready falls
+  // through to the other so the rotation can never idle the actor.
+  function setHitRotate(enabled=true){
+    hitRotate.enabled=enabled===true;
+    if(!hitRotate.enabled){hitRotate.advance=false;hitRotate.lastBasic=null;}
+    else hitRotate.advance=false;
+    return {enabled:hitRotate.enabled,hits:hitRotate.hits,switches:hitRotate.switches,fallbacks:hitRotate.fallbacks};
+  }
+
 
 
 
@@ -4811,7 +4845,7 @@ __esmLocal383=setTianQuanFiveBasics;
   function setTianQuanTuyetHoc(enabled=true){if(!tqFive)return {enabled:false,available:false,reason:'five_basics_profile_not_loaded'};return tqFive.setTuyetHoc(enabled);}
 __esmLocal386=setTianQuanTuyetHoc;
 
-  const api={configureCombo,comboStatus,configureTowerJump,towerJumpStatus,configureCloakIllusion,cloakIllusionStatus,configureNativeCooldown,nativeCooldownStatus,configureDamageFirst,damageFirstStatus,setLocalLogAutoClear,tianQuan4100Diagnosis,setTianQuanTuyetHocVisualSpeed,setTianQuanBasicVisualSpeed,setTianQuanVisualSpeed,setTianQuanTuyetHoc,setTianQuanTHPace,setFarAskGap,setTuyetHocPriority,setTianQuanMpackExtras,setTianQuanFiveBasics,setBasicAnimationSpeed,atTqGoal:tqAtGoal,atTqCast:tqCastBand,isBasicOnly:__captureESMFunction((__esmLocal393=(()=>tqFive?.active()?(basicSolo4100Active()||!tqFive.allowsTuyetHoc()):CFG.basicOnly)),"isBasicOnly"),releaseOutsideScope,setClientPace,setScanInterval,setConfirmedTailCut,setAfterTHWait,setBasicPace,setInterleaved,setBurst,performance,dps,bossInfo,skill1008Info,version:'1.0.0',start,stop,status,report,setDistance,repairPolling,recoverFarRing,sync:tick,export:__captureESMFunction((__esmLocal394=(()=>JSON.stringify(report(),null,2))),"export"),history:__captureESMFunction((__esmLocal395=(()=>ST.history.slice())),"history")};
+  const api={configureCombo,comboStatus,configureTowerJump,towerJumpStatus,configureCloakIllusion,cloakIllusionStatus,configureNativeCooldown,nativeCooldownStatus,configureDamageFirst,damageFirstStatus,setLocalLogAutoClear,tianQuan4100Diagnosis,setTianQuanTuyetHocVisualSpeed,setTianQuanBasicVisualSpeed,setTianQuanVisualSpeed,setTianQuanTuyetHoc,setTianQuanTHPace,setFarAskGap,setTuyetHocPriority,setHitRotate,setTianQuanMpackExtras,setTianQuanFiveBasics,setBasicAnimationSpeed,atTqGoal:tqAtGoal,atTqCast:tqCastBand,isBasicOnly:__captureESMFunction((__esmLocal393=(()=>tqFive?.active()?(basicSolo4100Active()||!tqFive.allowsTuyetHoc()):CFG.basicOnly)),"isBasicOnly"),releaseOutsideScope,setClientPace,setScanInterval,setConfirmedTailCut,setAfterTHWait,setBasicPace,setInterleaved,setBurst,performance,dps,bossInfo,skill1008Info,version:'1.0.0',start,stop,status,report,setDistance,repairPolling,recoverFarRing,sync:tick,export:__captureESMFunction((__esmLocal394=(()=>JSON.stringify(report(),null,2))),"export"),history:__captureESMFunction((__esmLocal395=(()=>ST.history.slice())),"history")};
 
   ensureScanMates();
   W.KVPV_TH300=api;
