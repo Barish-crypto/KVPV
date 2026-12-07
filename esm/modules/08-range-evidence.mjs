@@ -789,7 +789,7 @@ export function initialize(){
     return outside(d)&&Number.isFinite(goal)&&Math.abs(d-goal)<=TQ_CAST_BAND;
   }
   function resetRingRecovery(){
-    ST.ringRecoveryAt=null;ST.ringRecoveryDistance=null;ST.ringRecoveryRetries=0;
+    ST.ringRecoveryAt=null;ST.ringRecoveryDistance=null;ST.ringRecoveryRetries=0;ST.ringRecoveryFrom=null;
   }
   // Temporary melee/dodge trial. Every far-ring gate reads the shared toggle
   // (or the raw flag in standalone mode) so no controller is left behind.
@@ -888,7 +888,7 @@ __esmLocal43=setScanInterval;
     arrivalSample:null,arrivalSnap:false,positionSample:null,positionRetries:0,positionOffset:0,positionCommands:0,positionPause:null,positionRecovery:0,movement:[],positioning:true,ownMove:false,moveGoal:null,lastInvocation:-Infinity,lastTHAt:-Infinity,fastCasts:0,blockedSteering:0,tqWeaveTuyet:false,tqTuyetCursor:0,askTries:0,askFallbacks:0,askMisses:0,askFirstHit:0,thCooldownSkips:0,thCastAt:{},extraHits:0,jumpInBasicSkips:0,farRingJumpSkips:0,burstThSkips:0,foreignHits:0,foreignDamage:0,foreignById:{},zeroById:{},zeroOwner:null,unconfirmedById:{},thHitAt:[],thSeen:0,thLanded:0,
 
     finishTarget:null,finishCursor:0,finishLastMove:-Infinity,finishMoveAttempts:0,lastBackgroundTick:-Infinity,skillCursor:0,lastOwnerPhase:null,resumes:0,lastReason:'off',lastError:'',tqSelectedBasic:null,scaledTowerSkillAnimations:0,scaledTowerBasicAnimations:0,
-    ringRecoveryAt:null,ringRecoveryDistance:null,ringRecoveryRetries:0,
+    ringRecoveryAt:null,ringRecoveryDistance:null,ringRecoveryRetries:0,ringRecoveryFrom:null,
     lastBossKey:null,lastBossPos:null,centerTap:{active:false,phase:'idle',key:null,pos:null,goal:null,at:0,doneKey:null,taps:0,probe:false,probeKey:'',probeAttempts:0,probeAt:0,runAt:0,runX:null,runY:null},
     castBlock:null,blockedBy:{},history:[]};
   const thCalibration={autoLocked:false,skillId:null,completedAt:null,reason:'not_started',minHitsPerSkill:2,maxUnconfirmedPerSkill:3};
@@ -4625,8 +4625,8 @@ __esmLocal266=bind;
         // No orbit, no back arc, no angular recovery, no second sender.
         // Linh Lung / Phù Văn keep asking the skill package on the way back.
         // Waiting for the exact band is what left those two maps silent.
-        const towerRecover=['LINH'+'_LUNG','PHU'+'_VAN'].includes(String(scope?.kind??''));
-        const recoverCast=()=>{if(towerRecover)fastCast(r,{recovering:true});};
+        const farRecover=FAR_RING_SCOPES.includes(String(scope?.kind??''));
+        const recoverCast=()=>{if(farRecover)fastCast(r,{recovering:true});};
         W.KVPV_MOVE_ATTACK?.beginRingRecovery?.();
         ST.positionPause=null;ST.positionRetries=0;ST.positionOffset=0;
         if(!a||!b){ST.lastReason='unknown_position';recoverCast();return;}
@@ -4635,7 +4635,7 @@ __esmLocal266=bind;
         // leave the actor frozen at 320 with a live timer. Retry with a small
         // alternating arc on the same ring; towers keep their wider sequence.
         const recoverRetries=ST.ringRecoveryRetries;
-        const recoverAngle=towerRecover
+        const recoverAngle=farRecover
           ?(recoverRetries%2?1:-1)*Math.min(45,15+recoverRetries*15)*Math.PI/180
           :(recoverRetries>0?(recoverRetries%2?1:-1)*Math.min(15,5*recoverRetries)*Math.PI/180:0);
         const x=b.x+(ux*Math.cos(recoverAngle)-uy*Math.sin(recoverAngle))*goal,
@@ -4644,31 +4644,40 @@ __esmLocal266=bind;
         // do not require it here. Track the real distance against the last
         // issued waypoint; otherwise ringRecoveryAt is cleared every tick and
         // the small-arc retry never fires.
-        if(ST.moveGoal&&Math.hypot(ST.moveGoal.x-x,ST.moveGoal.y-y)<15){
-          // The mover can stay "running" forever on a blocked radial path.
-          // Track real distance progress, not path activity: a stalled path is
-          // stopped and re-issued so the actor cannot idle outside 300..310.
+        {
+          // Progress is the ACTOR moving, not the waypoint matching. The radial
+          // waypoint is recomputed from the Boss position on every tick, so its
+          // coordinates almost never equal the previous one; the old code then
+          // dropped the sample ("external mover change"), which kept `stalled`
+          // permanently false. The arc retry therefore never left retries 0, the
+          // same blocked radial line was re-issued forever, and Thiên Quan sat
+          // at distance 320 with positionCastBypass 0 and no dispatch for 62 s
+          // (blockedBy.positioning 1403, 80 of 80 samples ring_recovery_*).
+          // Sampling the actor's own position is immune to Boss movement and to
+          // waypoint churn, which is what a stall detector has to be.
           const recoveryNow=Date.now();
-          if(ST.ringRecoveryAt==null){ST.ringRecoveryAt=recoveryNow;ST.ringRecoveryDistance=d;ST.ringRecoveryRetries=0;}
-          const stalled=recoveryNow-ST.ringRecoveryAt>=1200&&Math.abs(d-ST.ringRecoveryDistance)<0.5;
+          const from=ST.ringRecoveryFrom;
+          const moved=!from||Math.hypot(a.x-from.ax,a.y-from.ay)>=0.5;
+          if(ST.ringRecoveryAt==null||moved){
+            if(ST.ringRecoveryAt==null)ST.ringRecoveryRetries=0;
+            ST.ringRecoveryAt=recoveryNow;ST.ringRecoveryFrom={ax:a.x,ay:a.y};ST.ringRecoveryDistance=d;
+          }
+          const stalled=recoveryNow-ST.ringRecoveryAt>=1200;
           if(!stalled){ST.lastReason='ring_recovery_in_progress';recoverCast();return;}
           ST.ringRecoveryRetries++;
-          ST.ringRecoveryAt=recoveryNow;ST.ringRecoveryDistance=d;ST.moveGoal=null;ST.lastMove=-Infinity;
+          ST.ringRecoveryAt=recoveryNow;ST.ringRecoveryFrom={ax:a.x,ay:a.y};ST.ringRecoveryDistance=d;ST.moveGoal=null;ST.lastMove=-Infinity;
           ST.ownMove=true;try{r.m.stop?.();}finally{ST.ownMove=false;}
           note('RING-RECOVERY-RETRY',{distance:d,goal,retry:ST.ringRecoveryRetries});
           if(ST.ringRecoveryRetries>3){
             // Resetting to idle here used to leave the actor off-band with no
             // waypoint and no cast until the next watchdog pass. Retry once
             // more from a clean sample instead of ending the recovery.
-            // THIEN_QUAN keeps cycling small offsets: resetting to radial 0
+            // A far ring keeps cycling small offsets: resetting to radial 0
             // would put it back on the blocked boundary waypoint.
-            if(towerRecover)resetRingRecovery();else ST.ringRecoveryRetries=1;
+            if(farRecover)resetRingRecovery();else ST.ringRecoveryRetries=1;
             ST.moveGoal=null;ST.lastMove=-Infinity;
             ST.lastReason='ring_recovery_reissue';
           }
-        }else if(ST.ringRecoveryAt!==null){
-          // A fresh target or external mover change invalidates the old sample.
-          ST.ringRecoveryAt=null;ST.ringRecoveryDistance=null;ST.ringRecoveryRetries=0;
         }
         if(Date.now()-ST.lastMove<CFG.moveWaitMs){ST.lastReason='move_wait';recoverCast();return;}
         if(typeof r.m.moveTo!=='function'){ST.lastReason='no_mover';recoverCast();return;}
