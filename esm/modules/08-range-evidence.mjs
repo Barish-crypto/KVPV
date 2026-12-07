@@ -1698,7 +1698,11 @@ __esmLocal175=tqActiveExtraIds;
     for(const row of Array.isArray(rows)?rows:[]){
       if(Number(row?.[0])!==Number(id))continue;
       const due=Number(row?.[1]),len=Number(row?.[2]);
-      if(Number.isFinite(len)&&len>0)dur=len;
+      // row[2] is a duration in ms (measured 7000..30000). A timestamp or any
+      // other shape would make castAt+dur unreachable and park that Tuyet Hoc
+      // for the rest of the session, so anything outside a sane cooldown window
+      // is ignored instead of trusted.
+      if(Number.isFinite(len)&&len>0&&len<=120000)dur=len;
       // A future stamp means the client does track this one as a due time.
       if(Number.isFinite(due)&&due>now)last=Math.max(last,dur>0?due-dur:now);
       else if(Number.isFinite(due)&&due>0)last=Math.max(last,due);
@@ -2755,6 +2759,11 @@ __esmLocal181=bossRange;
   // float tolerance as the exact-goal helper; otherwise a reported 310.0005
   // leaves castReady() false and looks like a frozen actor.
   function outside(d){return Number.isFinite(d)&&d>CFG.min&&d<=CFG.max+0.001;}
+  // The 300..310 standoff only exists on the three far rings. Every other map has
+  // no ring: native range is the only authority. Enabling anyMap without this
+  // walked the actor to 302 on normal maps, native range refused every cast, and
+  // the package looked frozen while it was actually out of its own range.
+  function ringScope(kind){return FAR_RING_SCOPES.includes(String(kind??__getKVPV4()?.status?.()?.kind??''));}
 __esmLocal182=outside;
 
 
@@ -3012,7 +3021,9 @@ __esmLocal213=unbind;
       const d=radius(r.a,r.c?.target),goal=targetDistance();
       return goal!==null&&tqCastBand(d,goal);
     }
-    if(kind==='TRU_TIEN')return r.c?.target?.isValidRange?.()===true;
+    // Non ring maps have no standoff: cast where the client accepts, exactly
+    // like playing without the tool. Tru Tien already worked this way.
+    if(kind==='TRU_TIEN'||!ringScope(kind))return r.c?.target?.isValidRange?.()===true;
     const d=radius(r.a,r.c?.target),goal=targetDistance();return goal!==null&&outside(d)&&Math.abs(d-goal)<=CFG.tolerance+(ST.mode==='SCAN'&&ST.arrivalSnap?1:0)&&(ST.mode!=='STRICT'||d<=goal+0.2);}
 __esmLocal214=atPosition;
 
@@ -3377,13 +3388,17 @@ __esmLocal238=dungeonFinishBasic;
 
     const d=radius(role().a,ST.target);ST.lastHitDistance=d==null?null:+d.toFixed(2);
 
-    const closeBasic=id===8001&&mixed.hitQuota!==null&&towerFinish()&&canFight();if(!outside(d)&&!closeBasic){reject('hit_outside_trial_band');return;}
+    const closeBasic=id===8001&&mixed.hitQuota!==null&&towerFinish()&&canFight();
+    // The band only exists on the far rings. Rejecting every hit outside it meant
+    // a normal map recorded no damage at all once the package ran there, so
+    // nothing was ever verified and the rotation had no evidence to rank on.
+    if(ringScope()&&!outside(d)&&!closeBasic){reject('hit_outside_trial_band');return;}
 
     const t=Date.now(),matches=[];
     for(let i=ST.casts.length-1;i>=0;i--){
       const c=ST.casts[i];
       if(!c.used&&c.targetId===identity(ST.target)&&c.scene===scene()&&c.occ===ST.targetOcc&&
-        c.id===id&&t-c.time>=0&&t-c.time<=CFG.castTtlMs&&(outside(c.distance)||closeBasic&&c.finishBasic))matches.push(c);
+        c.id===id&&t-c.time>=0&&t-c.time<=CFG.castTtlMs&&(!ringScope()||outside(c.distance)||closeBasic&&c.finishBasic))matches.push(c);
     }
     const cast=matches[0];
 
@@ -4168,7 +4183,10 @@ __esmLocal266=bind;
       ST.finishTarget=null;ST.finishCursor=0;ST.finishMoveAttempts=0;ST.finishLastMove=-Infinity;
 
       // Tru Tien uses native chase/range, not the Tian Quan 310-position controller.
-      if(scope?.kind==='TRU_TIEN'){
+      // Any map outside the three far rings uses the same native chase: release
+      // the orbit, cast when isValidRange() accepts, otherwise issue one bounded
+      // waypoint. Reusing the Tru Tien branch keeps a single movement owner.
+      if(scope?.kind==='TRU_TIEN'||!ringScope(scope?.kind)){
         W.KVPV_MOVE_ATTACK?.owner?.(false);
         ST.positioning=false;ST.moveGoal=null;ST.lastDistance=radius(r.a,r.c.target);
         if(!canFight()){ST.lastReason='trutien_hitrun_wait';return;}
@@ -4533,7 +4551,7 @@ __esmLocal299=status;
 
       nativeTuyetHoc:ready,tuyetHocCalibration:tuyetHocCalibration(occ),tianQuanMpackExtras:{enabled:tqMpack.enabled,ids:tqActiveExtraIds(),source:'native _vX.ins.skills (fallback player model) + native selector + MPACK active category; no passive/proc/scene bypass',learnedSource:Array.isArray((typeof _vX!=='undefined'?_vX?.ins?.skills:null)??W._vX?.ins?.skills)?'native_vX':'player_model_fallback'},confirmedSkills:proved,confirmedOver300:proved.filter(__captureESMFunction((__esmLocal305=(x=>supportedDistance(occ,x.id)>300)),"")),
 
-      bossClientRange:bossRange(),minimumDistance:CFG.min,
+      bossClientRange:bossRange(),ringScope:ringScope(),minimumDistance:CFG.min,
 
       skills:ready.map(__captureESMFunction((__esmLocal306=(x=>({...x,...stats(occ,x.id),verifiedDistance:supportedDistance(occ,x.id),verified:verified(occ,x.id)}))),"")),
 
