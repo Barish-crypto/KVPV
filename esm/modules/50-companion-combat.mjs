@@ -188,6 +188,8 @@ export function initialize(){
     // never a filter, so all five basics stay in the rotation.
     basicBiasEvery:1,
     basicFairEvery:6,
+    // Same skill package on every map, not only the three far rings.
+    anyMap:true,
     damageFirst:Object.freeze({enabled:true,fairEvery:8}),
     // Auto Ma Thần + Biến Thân are packaged here for drift/apply/status. The
     // two owning modules stay authoritative: no direct Transforming() call.
@@ -1290,6 +1292,7 @@ __esmLocal24=stop;
       confirmedTailCut:(()=>{const s=W.KVPV_TH300?.status?.(false);return s?!!s.confirmedBasicTailCut!==P.confirmedTailCut:false;})(),
       basicBiasEvery:(()=>{const s=W.KVPV_TH300?.status?.(false);return s?Number(s.basicBiasEvery)!==P.basicBiasEvery:false;})(),
       basicFairEvery:(()=>{const s=W.KVPV_TH300?.status?.(false);return s?Number(s.basicFairEvery)!==P.basicFairEvery:false;})(),
+      anyMap:(()=>{const s=W.KVPV_FAR_SCOPE?.status?.();return s?!!s.anyMap!==P.anyMap:false;})(),
       maThan:maThanDrift(),
       transform:transformDrift(),
       holyRelic:JSON.stringify(cc.holyRelicSkills)!==JSON.stringify(P.holyRelicSkills),
@@ -1311,6 +1314,10 @@ __esmLocal24=stop;
     W.KVPV_TH300?.setConfirmedTailCut?.(P.confirmedTailCut);
     W.KVPV_TH300?.setBasicBias?.(P.basicBiasEvery);
     W.KVPV_TH300?.setBasicFair?.(P.basicFairEvery);
+    // The scope gate is the other half of "package on every map": without it the
+    // controller never engages outside the three far rings and every setter above
+    // writes settings nothing reads.
+    W.KVPV_FAR_SCOPE?.setAnyMap?.(P.anyMap);
     // Re-arm the two auto-owners even when every other field is clean. They
     // keep their own gating: start() only re-arms a stopped module, never casts
     // Transforming() and never bypasses the native rage/target/cooldown rules.

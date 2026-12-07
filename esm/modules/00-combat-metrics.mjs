@@ -144,8 +144,15 @@ __esmLocal23=__captureESMMethod(this,"state","init");
 if(!active)return;charge(at());
         active.state=phase==='RETREAT'?'recovery':phase==='DODGE'?'dodge':phase==='KITE'?'kite':
           /position|move_wait|unknown_position/.test(reason)?'positioning':reason==='waiting_native_cooldown'?'native_cooldown':
-          reason==='waiting_ready_tuyet_hoc'?'skill_readiness':reason==='hidden_tab'?'hidden':
-          reason==='casting_native_skill'||reason==='holding_far'?'fighting':reason;
+          reason==='waiting_ready_tuyet_hoc'||reason==='waiting_ready_skill_thuong_or_tuyet_hoc'||reason==='th_gap_no_ready_basic'?'skill_readiness':
+          reason==='hidden_tab'?'hidden':
+          // Every reason that means a cast was actually issued has to land in
+          // combatStates, or the tick is charged as dead time and the attack
+          // window under-reports the work the sweep really did. Measured on Phu
+          // Van: th_gap_basic_native_attempt and burst_dispatched fire far more
+          // often than casting_native_skill, and both used to fall through to
+          // the raw reason, i.e. outside the window.
+          reason==='casting_native_skill'||reason==='holding_far'||reason==='th_gap_basic_native_attempt'||reason==='burst_dispatched'?'fighting':reason;
         const animationId=phase==='FIGHT'&&active.state==='waiting_native_animation'?active.lastCastId:null;
         if(active.animation&&active.animation.id!==animationId)finishAnimation(at(),phase!=='FIGHT');
         if(animationId!==null&&!active.animation)active.animation={id:animationId,startedAt:at()};

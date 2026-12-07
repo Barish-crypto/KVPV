@@ -205,6 +205,7 @@ __esmLocal5=truTien;
     const now=Date.now();
     if(statusCache&&now-statusCacheAt<4)return {...statusCache};
     const value=resolveStatus();
+    value.anyMap=anyMapEligible===true;
     statusCache=value;statusCacheAt=now;
     return {...value};
   }
@@ -232,6 +233,13 @@ __esmLocal6=status;
   // advertise the first boss occ for the whole wave, so a promoted second boss
   // with a different occ must still be accepted after the stage map is proven.
   let tqAcceptedTarget={id:'',occ:0,at:0};
+  // Any-map mode (user order 2026-12-07: apply the skill package to every map).
+  // Outside the three far rings the old gate returned false, so the controller
+  // stood down and the whole package was dead weight on normal maps. A live
+  // type-1 monster is now a valid combat target everywhere; the native target,
+  // range and cooldown checks stay the authority, this only decides whether the
+  // controller is allowed to work the target at all.
+  let anyMapEligible=true;
   function eligible(target){if(!target||target.isValid===false)return false;
     const targetType=Number(target.property?.get?.('type'));
     const scope=status();
@@ -242,7 +250,7 @@ __esmLocal6=status;
 
     // The scope was resolved above; a synchronous property read cannot change
     // the physical map, so reuse it instead of re-running every scope probe.
-    const s=scope;if(!s.inside)return false;
+    const s=scope;if(!s.inside)return anyMapEligible===true;
     if(s.kind==='ALL_BOSS'){const candidate=genericBoss(target);return candidate!==null&&candidate.bossId===s.bossId&&candidate.occ===s.occ;}
 
     if(s.kind==='EXPEDITION'){
@@ -417,7 +425,10 @@ __esmLocal11=expeditionFinalBoss;
   // Shared owner check for every force-enabled module. A PvP/event sender must
   // not stop or overwrite a combat mode that belongs to one of the three rings.
   function isFarRing(kind=status().kind){return [STAGE_KIND,TOWER_KIND,RUNE_KIND].includes(String(kind??''));}
-  W.KVPV_FAR_SCOPE=Object.freeze({status,tower,rune,truTien,expedition,expeditionFinalBoss,expeditionFinalTarget,expeditionCastDistance,inside:__captureESMFunction((__esmLocal8=(()=>status().inside)),"inside"),isFarRing,eligible,genericBoss,setAllBosses(){
+  W.KVPV_FAR_SCOPE=Object.freeze({status,tower,rune,truTien,expedition,expeditionFinalBoss,expeditionFinalTarget,expeditionCastDistance,inside:__captureESMFunction((__esmLocal8=(()=>status().inside)),"inside"),isFarRing,eligible,genericBoss,
+    get anyMap(){return anyMapEligible===true;},
+    setAnyMap(enabled){anyMapEligible=enabled!==false;return {anyMap:anyMapEligible};},
+    setAllBosses(){
 __esmLocal9=__captureESMMethod(this,"setAllBosses","init");
 return status();}});
 
