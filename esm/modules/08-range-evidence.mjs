@@ -885,7 +885,7 @@ __esmLocal43=setScanInterval;
 
     moves:0,castAttempts:0,confirmedPairs:0,positioningSince:0,positionCastBypass:0,positionStaleClears:0,lastDispatchAt:0,stallRecoveries:0,stallLast:null,stallNextAt:0,strictStallSince:0,strictFallbacks:0,ownerRestarts:0,ownerLast:null,ownerNextAt:0,basicImpactSerial:null,basicImpactAt:null,basicTailReleases:0,lastDistance:null,lastHitDistance:null,
 
-    arrivalSample:null,arrivalSnap:false,positionSample:null,positionRetries:0,positionOffset:0,positionCommands:0,positionPause:null,positionRecovery:0,movement:[],positioning:true,ownMove:false,moveGoal:null,lastInvocation:-Infinity,lastTHAt:-Infinity,fastCasts:0,blockedSteering:0,tqWeaveTuyet:false,tqTuyetCursor:0,askTries:0,askFallbacks:0,askMisses:0,askFirstHit:0,thCooldownSkips:0,thCastAt:{},extraHits:0,jumpInBasicSkips:0,farRingJumpSkips:0,burstThSkips:0,foreignHits:0,foreignDamage:0,foreignById:{},zeroById:{},unconfirmedById:{},thHitAt:[],thSeen:0,thLanded:0,
+    arrivalSample:null,arrivalSnap:false,positionSample:null,positionRetries:0,positionOffset:0,positionCommands:0,positionPause:null,positionRecovery:0,movement:[],positioning:true,ownMove:false,moveGoal:null,lastInvocation:-Infinity,lastTHAt:-Infinity,fastCasts:0,blockedSteering:0,tqWeaveTuyet:false,tqTuyetCursor:0,askTries:0,askFallbacks:0,askMisses:0,askFirstHit:0,thCooldownSkips:0,thCastAt:{},extraHits:0,jumpInBasicSkips:0,farRingJumpSkips:0,burstThSkips:0,foreignHits:0,foreignDamage:0,foreignById:{},zeroById:{},zeroOwner:null,unconfirmedById:{},thHitAt:[],thSeen:0,thLanded:0,
 
     finishTarget:null,finishCursor:0,finishLastMove:-Infinity,finishMoveAttempts:0,lastBackgroundTick:-Infinity,skillCursor:0,lastOwnerPhase:null,resumes:0,lastReason:'off',lastError:'',tqSelectedBasic:null,scaledTowerSkillAnimations:0,scaledTowerBasicAnimations:0,
     ringRecoveryAt:null,ringRecoveryDistance:null,ringRecoveryRetries:0,
@@ -3731,7 +3731,7 @@ __esmLocal246=unlisten;
       mixed.wantBasic=mixed.primary&&(mixed.hitQuota===null||mixed.confirmedSinceTH<mixed.hitQuota);
       mixed.suspended=false;mixed.unconfirmed=0;mixed.ready.clear();hitDiagnostics.received=0;
       hitDiagnostics.accepted=0;hitDiagnostics.rejected={};hitDiagnostics.recent=[];
-      ST.foreignHits=0;ST.foreignDamage=0;ST.foreignById={};ST.zeroById={};ST.unconfirmedById={};ST.thHitAt=[];
+      ST.foreignHits=0;ST.foreignDamage=0;ST.foreignById={};ST.thHitAt=[];
       mixed.attempts=0;mixed.hits=0;mixed.damage=0;mixed.examples=[];
     }
     ST.targetOcc=Number(prop(t,'occ'));
@@ -4869,6 +4869,15 @@ __esmLocal300=statusImpl;
     // handled by the bounded `recent` window, so stale lifetime totals cannot
     // dominate the estimate.
     if(thGap.measuredOwner!==actorId){thGap.measured.clear();thGap.measuredOwner=actorId;}
+    // Same argument for the whiff split. zeroById counts the damage-0 events the
+    // client sends for a dodge (the marker still carries the skill id) and
+    // unconfirmedById counts casts that expired with no event at all, so the two
+    // together answer "did the server process this cast" - the question the
+    // comment in onHit says they exist for. Resetting them with the target made
+    // that unanswerable: targets die in seconds, so both maps were wiped long
+    // before any skill reached a usable sample, and a per-skill fact was being
+    // scoped like a per-fight one.
+    if(ST.zeroOwner!==actorId){ST.zeroById={};ST.unconfirmedById={};ST.zeroOwner=actorId;}
 
     resetRingRecovery();ST.positionSample=null;ST.positionRetries=0;ST.positionOffset=0;ST.positionCommands=0;ST.positionPause=null;ST.positionRecovery=0;if(mode==='SCAN'){thCalibration.autoLocked=false;thCalibration.skillId=null;thCalibration.completedAt=null;thCalibration.reason='measuring_confirmed_damage';}ST.mode=mode;ST.running=true;ST.positioning=true;ST.moveGoal=null;ST.lastMove=-Infinity;ST.lastOwnerPhase=null;ST.lastReason='starting';ST.lastError='';
 
