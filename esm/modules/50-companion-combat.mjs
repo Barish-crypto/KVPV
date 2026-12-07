@@ -178,7 +178,7 @@ export function initialize(){
     thPolicy:Object.freeze({base:Object.freeze({minGapMs:10,basicStreak:1}),towers:Object.freeze({minGapMs:10,basicStreak:1})}),
     cloakIllusion:Object.freeze({enabled:true}),
     nativeCooldown:Object.freeze({scale:1}),
-    animation:Object.freeze({factor:10,actorFactor:6,governor:false}),
+    animation:Object.freeze({factor:99,actorFactor:99,governor:false}),
     // Stop a basic's pose as soon as its own damage has landed, so the animation
     // tail never gates the next cast. Owned by TH300; listed here so apply/drift
     // keep it consistent with the rest of the package.
@@ -191,7 +191,8 @@ export function initialize(){
     // thing this package changes is speed.
     basicBiasEvery:0,
     basicFairEvery:0,
-    askDedupeMs:10,
+    basicNativeOrder:true,
+    askDedupeMs:0,
     // Same skill package on every map, not only the three far rings.
     anyMap:true,
     damageFirst:Object.freeze({enabled:true,fairEvery:8}),
@@ -1298,6 +1299,7 @@ __esmLocal24=stop;
       basicFairEvery:(()=>{const s=W.KVPV_TH300?.status?.(false);return s?Number(s.basicFairEvery)!==P.basicFairEvery:false;})(),
       anyMap:(()=>{const s=W.KVPV_FAR_SCOPE?.status?.();return s?!!s.anyMap!==P.anyMap:false;})(),
       askDedupeMs:(()=>{const s=W.KVPV_TH300?.status?.(false);return s?Number(s.askDedupeMs)!==P.askDedupeMs:false;})(),
+      basicNativeOrder:(()=>{const s=W.KVPV_TH300?.status?.(false);return s?(s.basicNativeOrder===true)!==P.basicNativeOrder:false;})(),
       maThan:maThanDrift(),
       transform:transformDrift(),
       holyRelic:JSON.stringify(cc.holyRelicSkills)!==JSON.stringify(P.holyRelicSkills),
@@ -1324,6 +1326,7 @@ __esmLocal24=stop;
     // writes settings nothing reads.
     W.KVPV_FAR_SCOPE?.setAnyMap?.(P.anyMap);
     W.KVPV_TH300?.setAskDedupe?.(P.askDedupeMs);
+    W.KVPV_TH300?.setBasicNativeOrder?.(P.basicNativeOrder);
     // Re-arm the two auto-owners even when every other field is clean. They
     // keep their own gating: start() only re-arms a stopped module, never casts
     // Transforming() and never bypasses the native rage/target/cooldown rules.
