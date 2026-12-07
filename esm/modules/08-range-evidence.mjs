@@ -2131,6 +2131,7 @@ __esmLocal175=tqActiveExtraIds;
     askChain:{tries:ST.askTries,firstHit:ST.askFirstHit,fallbacks:ST.askFallbacks,misses:ST.askMisses,
       hitRatePct:ST.askTries>0?Math.round(ST.askFirstHit*1000/ST.askTries)/10:null,
       thCooldownSkips:ST.thCooldownSkips,thAnimationSkips:ST.thAnimationSkips??0,thCastAt:{...ST.thCastAt},extraHits:ST.extraHits,
+      sweepFellBack:ST.sweepFellBack??0,thValuePromotions:ST.thValuePromotions??0,
       note:'Fallback chain tries up to 5 ready candidates per ask so a native rejection no longer wastes the slot. thCooldownSkips counts episodes where the armed weave found every Tuyet Hoc inside its native cooldown (one per episode, not per ask, because the weave is now held armed while the pool is empty); thCastAt is the per-skill stamp the sweep keeps for them. extraHits counts second damage numbers (shens component, 2-hit Tuyet Hoc) credited to the cast that already matched.'},
     basicOrder:comboPolicy.basicOrder.slice(),jumpSkillIds:JUMP_SKILL_IDS.slice(),thOrder:comboPolicy.thOrder.slice(),burst30s:bossBurstStatus(),burstLab:burstLabStatus(),
     jump:{inBasic:comboPolicy.jumpInBasic===true,jumpSkips:ST.jumpInBasicSkips,
@@ -2563,7 +2564,26 @@ __esmLocal175=tqActiveExtraIds;
     const actorBusy=animationPlaying(role().c);
     const thHold=actorBusy&&Number(ST.lastThCastAt)>0&&now-Number(ST.lastThCastAt)<Math.max(0,Number(CFG.thAnimGuardMs)||400);
     if(thHold&&pace.weave===true&&sweepPool.length)ST.thAnimationSkips=(Number(ST.thAnimationSkips)||0)+1;
-    const sweep=sweepPool.length>0&&thAllowed&&!thHold&&(pace.weave===true||!orderedBasic.length);
+    // Slot arbitration by measured damage per cast. The weave hands Tuyet Hoc one
+    // slot every `cadence` basics (8) regardless of what either side is worth, so
+    // a ready 1008 (catalog 3.0) can sit while a 0.45 basic takes the slot. Both
+    // sides report absolute damage from the same 1012 events, so the numbers are
+    // directly comparable. When the best ready TH has measured at least 1.5x the
+    // head basic per cast, take the TH slot now; otherwise the cadence still
+    // governs. With no evidence on either side this is exactly the old behaviour.
+    const thSlotValue=(()=>{
+      if(!sweepPool.length)return 0;
+      const m=calibRow(Number(sweepPool[0]));
+      return Number(m?.hits)>0?Number(m.damage)/Number(m.hits):0;
+    })();
+    const basicSlotValue=(()=>{
+      const id=orderedBasic.length?Number(orderedBasic[0]):0;
+      const row=id>0?thGap?.measured?.get?.(id):null;
+      return Number(row?.hits)>=2?Number(apexRobustDamage(row))||0:0;
+    })();
+    const thWorthSlot=thSlotValue>0&&basicSlotValue>0&&thSlotValue>=basicSlotValue*1.5;
+    if(thWorthSlot&&pace.weave!==true)ST.thValuePromotions=(Number(ST.thValuePromotions)||0)+1;
+    const sweep=sweepPool.length>0&&thAllowed&&!thHold&&(pace.weave===true||!orderedBasic.length||thWorthSlot);
     // One ask used to try exactly one candidate: if the native selector rejected
     // it, the whole 10ms slot was wasted. Walk a short fallback chain instead so
     // a rejected top pick still lands a real cast in the same slot.
@@ -2589,6 +2609,16 @@ __esmLocal175=tqActiveExtraIds;
           const chosen=list[(start+i)%list.length];tries++;
           const got=Number(sweepPick(pick,selector,[[chosen,0,0]],[],1));
           if(got===chosen){id=chosen;pace.cursor=preferredTh>0||tqThMode?0:(start+i+1)%list.length;break;}
+        }
+        if(id<0){
+          // A ready TH the native selector refuses used to cost the whole slot.
+          // Retry the head basic inline instead: a rejected TH must never be the
+          // reason the actor stops casting. The basic branch cannot run from here
+          // because the two are if/else, so the fallback is done locally.
+          const fb=orderedBasic.length?Number(orderedBasic[0]):0;
+          if(fb>0&&Number(sweepPick(pick,selector,[[fb,readyBasic.get(fb),0]],[],1))===fb){
+            id=fb;tries++;ST.sweepFellBack=(Number(ST.sweepFellBack)||0)+1;
+          }
         }
         if(id<0){ST.askMisses++;pace.pending=null;return -1;}
         pace.basicStreak=0;
