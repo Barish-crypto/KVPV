@@ -934,16 +934,40 @@ __esmLocal43=setScanInterval;
   }
 
   const mixed={enabled:true,primary:false,primaryStreak:0,hitQuota:null,confirmedSinceTH:0,thCycles:0,rotation:[],rotationCursor:0,wantBasic:false,suspended:false,unconfirmed:0,basicPaceMs:null,ready:new Map(),attempts:0,hits:0,damage:0,examples:[]};
-  // Hit-rotate: one skill per confirmed hit, alternating basic and Tuyet Hoc.
-  // Armed only by a real matched hit and consumed by the next issued cast, so a
-  // blocked or cooling skill can never freeze the rotation or stall the fight.
-  const hitRotate={enabled:true,advance:false,lastBasic:null,hits:0,switches:0,fallbacks:0};
-  function noteHitRotate(id){
+  // Hit-rotate: one Tuyet Hoc, then the whole basic block, then the next Tuyet
+  // Hoc, then the block again. The cycle advances on the cast that is actually
+  // issued, not on the hit, so the basic block is released as fast as the client
+  // cooldown allows. A phase with nothing ready falls through to the other kind
+  // without consuming the cycle, so the order can never idle the actor.
+  const hitRotate={enabled:true,phase:'th',basicAt:0,lastTh:null,lastAdvance:null,hits:0,switches:0,thCasts:0,basicCasts:0,fallbacks:0};
+  function noteHitRotate(id){if(hitRotate.enabled)hitRotate.hits++;}
+  function advanceRotation(id){
     if(!hitRotate.enabled)return;
-    const basic=isBasic(id),num=Number(id);
-    if(basic){const rot=basicRotation();const at=rot.indexOf(num);if(rot.length)mixed.rotationCursor=(at>=0?at+1:0)%rot.length;}
-    else if(num>=1001&&num<=1008)ST.skillCursor++;
-    hitRotate.lastBasic=basic;hitRotate.advance=true;hitRotate.hits++;
+    // The client can re-enter the selector a few times before it commits to a
+    // cast. Only the first decision for a given skill inside a short window is
+    // counted, otherwise the block would skip steps. A legitimate repeat of the
+    // same basic cannot happen sooner than a full block, so this never starves.
+    const at0=Date.now(),prev=hitRotate.lastAdvance;
+    if(prev&&prev.id===Number(id)&&at0-prev.at<100)return;
+    hitRotate.lastAdvance={id:Number(id),at:at0};
+    const basic=isBasic(id),len=Math.max(1,basicRotation().length);
+    if(hitRotate.phase==='th'){
+      if(basic)return;
+      hitRotate.phase='basic';hitRotate.basicAt=0;hitRotate.thCasts++;hitRotate.switches++;
+      // Park the cursor right after the Tuyet Hoc that was just cast so the next
+      // cycle opens on a different one. A plain cursor++ is not enough: with the
+      // basics sitting between the Tuyet Hoc rows in the roster it would keep
+      // resolving to the same skill every cycle.
+      hitRotate.lastTh=id;
+      const roster=skillNames();let at=-1;
+      for(let i=0;i<roster.length;i++)if(roster[i]&&Number(roster[i].id)===Number(id)){at=i;break;}
+      if(at>=0)ST.skillCursor=at+1;
+      return;
+    }
+    if(!basic)return;
+    hitRotate.basicCasts++;hitRotate.switches++;
+    hitRotate.basicAt=(hitRotate.basicAt+1)%len;
+    if(hitRotate.basicAt===0)hitRotate.phase='th';
   }
   // Native skill cooldown is authoritative (user order 2026-12-07). The basic
   // trial used to rewrite row[1] to a local 10ms timer, so basics were offered
@@ -3382,7 +3406,8 @@ __esmLocal247=listen;
 
     const nativeBasicReady=new Set(all.filter(__captureESMFunction((__esmLocal263=(row=>catalogBasicId(row?.[0])&&Number.isFinite(Number(row?.[1]))&&Number(row[1])<now)),"")).map(__captureESMFunction((__esmLocal264=(row=>Number(row[0]))),"")));
     const id=Number(guardedNative(native,selector,[rows,[],mode]));
-    if(hitRotate.enabled&&hitRotate.advance&&catalogBasicId(id)){hitRotate.advance=false;hitRotate.switches++;}
+    // The rotation advances in the selector hook, on the cast that is actually
+    // issued. Advancing here too would double-count every basic of the block.
     ST.tqSelectedBasic=catalogBasicId(id)&&nativeBasicReady.has(id)?{id,at:Date.now(),targetId:identity(role().c?.target),scene:scene()}:null;
 
     if(trial&&catalogBasicId(id)){const picked=rows.find(__captureESMFunction((__esmLocal265=(row=>Number(row[0])===id)),""));if(picked)mixed.ready.set(id,Math.max(now+basicWait,Number(picked[1])||0));}
@@ -3489,28 +3514,38 @@ __esmLocal257=selectBasic;
 
       if(!eligible(r.c?.target)||!Array.isArray(active))return -1;
 
-      // Hit-rotate: the kind of the next cast is the opposite of the kind that
-      // last landed, so basics and Tuyet Hoc interleave one hit at a time.
-      if(hitRotate.enabled&&hitRotate.advance&&!transforming())mixed.wantBasic=hitRotate.lastBasic!==true;
+      // Hit-rotate: one Tuyet Hoc, then the whole five-basic block, then the
+      // next Tuyet Hoc. The block start is pinned so the five basics go out in
+      // rotation order instead of being re-sorted by damage.
+      if(hitRotate.enabled&&!transforming()){
+        const wantTh=hitRotate.phase==='th';
+        mixed.wantBasic=!wantTh;
+        if(!wantTh){const rot=basicRotation();if(rot.length)mixed.rotationCursor=hitRotate.basicAt%rot.length;}
+      }
 
       if(mixed.enabled&&!mixed.suspended&&mixed.wantBasic){
 
-        if(!castReady()||!nativeReady(r.c)){if(hitRotate.enabled&&hitRotate.advance&&mixed.wantBasic){hitRotate.advance=false;hitRotate.fallbacks++;mixed.wantBasic=false;}return -1;}
+        if(castReady()&&nativeReady(r.c)){
 
-        const occ=Number(prop(r.c.target,'occ')),d=radius(r.a,r.c.target);
+          const occ=Number(prop(r.c.target,'occ')),d=radius(r.a,r.c.target);
 
-        const picked=selectBasic(native,this,[...active,...(Array.isArray(common)?common:[])],mode,occ,d);
+          const picked=selectBasic(native,this,[...active,...(Array.isArray(common)?common:[])],mode,occ,d);
 
-        if(isBasic(picked)){if(hitRotate.enabled&&hitRotate.advance){hitRotate.advance=false;hitRotate.switches++;}return picked;}
+          if(isBasic(picked)){advanceRotation(picked);return picked;}
 
-        
+        }
+
+        // Nothing in the block is castable right now. Drop the preference and
+        // fall through to the Tuyet Hoc path in this same tick instead of
+        // returning -1, so a cooling block never idles the actor.
+        if(hitRotate.enabled){hitRotate.fallbacks++;mixed.wantBasic=false;}
 
       }
 
       const dist=radius(r.a,r.c.target),occ=Number(prop(r.c.target,'occ'));
 
       if(!castReady()||(!burst.dispatch&&!nativeReady(r.c))||!outside(dist)||((pacer||scopedCombat()||tqFive?.active())&&!burst.dispatch&&Date.now()-ST.lastInvocation<currentPace())){
-        if(hitRotate.enabled&&hitRotate.advance&&!mixed.wantBasic){hitRotate.advance=false;hitRotate.fallbacks++;mixed.wantBasic=true;}
+        if(hitRotate.enabled&&!mixed.wantBasic){hitRotate.fallbacks++;mixed.wantBasic=true;}
         ST.skillWaits++;return -1;
       }
 
@@ -3538,17 +3573,17 @@ __esmLocal257=selectBasic;
 
       const picked=Number(guardedNative(native,this,[ranked(active),ranked(common),mode]));
 
-      if(allowed(picked,occ,dist)){if(hitRotate.enabled&&hitRotate.advance){hitRotate.advance=false;hitRotate.switches++;}ST.seen.add(picked);return picked;}
+      if(allowed(picked,occ,dist)){advanceRotation(picked);ST.seen.add(picked);return picked;}
 
       if(mixed.enabled&&!mixed.suspended&&nativeReady(r.c)){
 
-        const basic=selectBasic(native,this,[...active,...(Array.isArray(common)?common:[])],mode,occ,dist);if(isBasic(basic))return basic;
+        const basic=selectBasic(native,this,[...active,...(Array.isArray(common)?common:[])],mode,occ,dist);if(isBasic(basic)){advanceRotation(basic);return basic;}
 
       }
 
       // A forced kind with nothing ready must not idle the actor: drop the
       // preference so the other kind can cast on the next tick.
-      if(hitRotate.enabled&&hitRotate.advance){hitRotate.advance=false;hitRotate.fallbacks++;mixed.wantBasic=!mixed.wantBasic;}
+      if(hitRotate.enabled){hitRotate.fallbacks++;mixed.wantBasic=!mixed.wantBasic;}
 
       ST.skillWaits++;return -1;
 
@@ -4210,7 +4245,7 @@ __esmLocal299=status;
 
       skills:ready.map(__captureESMFunction((__esmLocal306=(x=>({...x,...stats(occ,x.id),verifiedDistance:supportedDistance(occ,x.id),verified:verified(occ,x.id)}))),"")),
 
-      afterTHWaitMs:CFG.afterTHWaitMs,tqThPaceMs:CFG.tqThPaceMs,skillPriority,hitRotate:{enabled:hitRotate.enabled,advance:hitRotate.advance,lastBasic:hitRotate.lastBasic,hits:hitRotate.hits,switches:hitRotate.switches,fallbacks:hitRotate.fallbacks},cooldownForce:{enabled:cooldownForce.enabled,nativeCooldown:true},basicHitQuota:mixed.hitQuota,confirmedSinceTH:mixed.confirmedSinceTH,thCycles:mixed.thCycles,primaryBasicEnabled:tqFive?.active()||mixed.primary,primaryBasicSkillId:primaryBasicId(),primaryBasicClientWaitMs:tqFive?.active()?tqFive.wait():mixed.basicPaceMs,primaryBasicNativeCooldown:!tqFive?.active()&&mixed.basicPaceMs===null,primaryBasicBurstBeforeSkill:basicQuota(),basicRotation:basicRotation(),
+      afterTHWaitMs:CFG.afterTHWaitMs,tqThPaceMs:CFG.tqThPaceMs,skillPriority,hitRotate:{enabled:hitRotate.enabled,phase:hitRotate.phase,basicAt:hitRotate.basicAt,blockSize:basicRotation().length,lastTh:hitRotate.lastTh,hits:hitRotate.hits,switches:hitRotate.switches,thCasts:hitRotate.thCasts,basicCasts:hitRotate.basicCasts,fallbacks:hitRotate.fallbacks},cooldownForce:{enabled:cooldownForce.enabled,nativeCooldown:true},basicHitQuota:mixed.hitQuota,confirmedSinceTH:mixed.confirmedSinceTH,thCycles:mixed.thCycles,primaryBasicEnabled:tqFive?.active()||mixed.primary,primaryBasicSkillId:primaryBasicId(),primaryBasicClientWaitMs:tqFive?.active()?tqFive.wait():mixed.basicPaceMs,primaryBasicNativeCooldown:!tqFive?.active()&&mixed.basicPaceMs===null,primaryBasicBurstBeforeSkill:basicQuota(),basicRotation:basicRotation(),
 
       excludedBasicSkillIds:tqFive?.active()?[]:[...excludedBasics],tianQuanFiveBasics:tqFive?.report()??null,
 
@@ -4724,15 +4759,14 @@ __esmLocal357=setAfterTHWait;
     return {enabled:on,paceMs:CFG.tqThPaceMs,skillPriority,afterTHWaitMs:CFG.afterTHWaitMs,nativeCooldownPreserved:true};
   }
 
-  // One skill per confirmed hit, alternating basic and Tuyet Hoc. Scheduling
-  // preference only: native cooldown, range, animation gate and server ACK
-  // still decide whether a cast lands, and a kind with nothing ready falls
-  // through to the other so the rotation can never idle the actor.
+  // One Tuyet Hoc, then the whole basic block, then the next Tuyet Hoc, and so
+  // on. Scheduling preference only: native cooldown, range, animation gate and
+  // server ACK still decide whether a cast lands, and a phase with nothing
+  // ready falls through to the other kind so the rotation never idles the actor.
   function setHitRotate(enabled=true){
     hitRotate.enabled=enabled===true;
-    if(!hitRotate.enabled){hitRotate.advance=false;hitRotate.lastBasic=null;}
-    else hitRotate.advance=false;
-    return {enabled:hitRotate.enabled,hits:hitRotate.hits,switches:hitRotate.switches,fallbacks:hitRotate.fallbacks};
+    hitRotate.phase='th';hitRotate.basicAt=0;hitRotate.lastAdvance=null;
+    return {enabled:hitRotate.enabled,phase:hitRotate.phase,basicAt:hitRotate.basicAt,blockSize:basicRotation().length,hits:hitRotate.hits,switches:hitRotate.switches,thCasts:hitRotate.thCasts,basicCasts:hitRotate.basicCasts,fallbacks:hitRotate.fallbacks};
   }
 
   // Re-enable only for a deliberate cooldown-compression experiment. Off keeps
