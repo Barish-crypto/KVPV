@@ -674,7 +674,7 @@ __esmLocal1=activity;
 
   // Ứng viên sinh từ dữ liệu đã có trong snapshot + facts của constraints.
   // Không đọc thêm nguồn mới, không gọi blockingRedIds()/pollingGap().
-  function buildCandidates(state,gate){
+  function buildCandidates(state,gate,funds){
     const list=[];
     const add=(id,label,capability,progress,event,resource,risk,reason)=>{
       list.push({id,label,capability,reason,
@@ -685,20 +685,21 @@ __esmLocal1=activity;
     const resources=state.resources||{},goals=state.goals||{};
     const eventFacts=gate.facts?.event||{known:false,reservation:null};
     const reservation=eventFacts.known?eventFacts.reservation:null;
-    const reserveActive=resources.materialReserve?.active===true;
     const riskBase=(activity.kind==='TRANSITION'?0.3:0)+(map.id==null?0.2:0);
     const neutralEvent=reservation?0.1:0.5;
+    // M5: mọi ứng viên có thể tiêu tài nguyên dùng chung một hệ số từ budget().
+    const spend=funds?.materialFactor!=null?clamp01(funds.materialFactor):0.7;
     const minutes=reservation&&reservation.minutesUntil!=null?
       Number(reservation.minutesUntil):null;
     const eventProgress=minutes===null?0.45:minutes<=0?0.95:minutes<=5?0.9:
       minutes<=15?0.7:0.45;
     add('event','Chạy event đang giữ','stage',eventProgress,
-      reservation?1:0.1,reserveActive?0.4:0.6,
+      reservation?1:0.1,spend,
       (reservation&&reservation.requiresManualEntry?0.8:0.3)+riskBase,
       reservation?'event_reservation:'+reservation.key:'no_event_reservation');
     const trial=resources.dailyTrial;
     add('daily_trial','Daily trial','daily',
-      trial&&trial.enabled?(trial.inFlight?0.85:0.75):0,neutralEvent,0.7,
+      trial&&trial.enabled?(trial.inFlight?0.85:0.75):0,neutralEvent,spend,
       (trial&&trial.inFlight?0.4:0.2)+riskBase,
       trial?(trial.enabled?(trial.inFlight?'trial_in_flight':'trial_ready'):
         'trial_disabled'):'trial_unavailable');
@@ -709,7 +710,7 @@ __esmLocal1=activity;
       inside?'far_scope_inside:'+textOf(scope.kind,24):'outside_far_scope');
     const quest=goals.quest;
     add('quest_levelup','Quest lên cấp','side_work',
-      quest&&quest.priority?0.8:0.2,neutralEvent,reserveActive?0.5:0.7,
+      quest&&quest.priority?0.8:0.2,neutralEvent,spend,
       0.2+riskBase,
       quest?(quest.priority?'level_up_quest_priority':textOf(quest.reason,60)||'quest_idle'):
         'quest_unavailable');
@@ -719,6 +720,31 @@ __esmLocal1=activity;
       0.15+riskBase,
       redDot&&redDot.ownsProgression===true?'owns_progression':'not_owner');
     return list;
+  }
+
+  /* ---- M5 Resource Budget Layer (read-only, fail-closed) ------------------
+   * Một nguồn duy nhất trả lời "được tiêu tài nguyên hay không". KNB luôn bị
+   * chặn. Số lượng tiêu được theo từng item KHÔNG đọc được mà không gây side
+   * effect: KVPV_UPGRADES.phongThuyCanNang() gọi console.table, nên không được
+   * gọi trong hot path. Vì vậy perItemSpendable báo 'unavailable' thật thà thay
+   * vì đoán, và knapsack bị hoãn cho tới khi có nguồn value thật.
+   */
+  function budget(state){
+    const resources=state?.resources||{};
+    const reserve=resources.materialReserve||null;
+    const active=reserve?.active===true;
+    const knbAllowed=resources.knbAllowed===true;
+    return {version:1,actor:state?.actor||actor,
+      knbAllowed,knbBlocked:true,knbViolation:knbAllowed,
+      materialReserveActive:active,
+      reserveApplications:reserve?finiteOrNull(reserve.applications):null,
+      materialFactor:active?0.4:0.7,
+      perItemSpendable:'unavailable',
+      perItemSpendableReason:'upgrade_candidates_read_triggers_console_table',
+      knapsack:'deferred_no_value_source',
+      quality:reserve?'ok':'partial',
+      missing:reserve?[]:[{field:'budget.materialReserve',
+        reason:'material_reserve_unavailable'}]};
   }
 
   function choose(options){
@@ -736,11 +762,12 @@ __esmLocal1=activity;
       return {...base,quality:'unavailable',reason};
     }
     const state=snapshot({skipEventHold:true,force:options?.force===true});
+    const funds=budget(state);
     const allowed=new Set(gate.allowed),deniedBy=new Map(),unknownBy=new Map();
     for(const item of gate.denied)deniedBy.set(item.id,item);
     for(const item of gate.unknown)unknownBy.set(item.id,item);
     const ranked=[],excluded=[],blocked=[];
-    for(const candidate of buildCandidates(state,gate)){
+    for(const candidate of buildCandidates(state,gate,funds)){
       const capability=candidate.capability;
       if(!allowed.has(capability)){
         const deny=deniedBy.get(capability),unknown=unknownBy.get(capability);
@@ -769,7 +796,7 @@ __esmLocal1=activity;
     // Ứng viên tốt nhất chưa đạt ngưỡng => không chọn gì. Không "chọn đại"
     // ứng viên thứ hai chỉ để có kết quả.
     const chosen=ranked.length&&ranked[0].executable===true?ranked[0]:null;
-    return {...base,quality:gate.quality,chosen,ranked,excluded,blocked,
+    return {...base,quality:gate.quality,chosen,ranked,excluded,blocked,funds,
       confidence:ranked.length?(chosen?'nominal':'reduced'):'none'};
   }
 
@@ -935,6 +962,8 @@ __esmLocal2=plan;
     constraints,
     // M3 Decision Layer: chỉ xếp hạng + giải thích, không gọi executor.
     choose,
+    // M5 Resource Budget: một nguồn duy nhất cho "được tiêu hay không".
+    budget:()=>budget(snapshot({skipEventHold:true})),
     // M4 Observation harness: lấy mẫu choose() để kiểm chứng, không hành động.
     shadow:Object.freeze({config:shadowEngine,status:shadowStatus,log:shadowLog,
       reset:shadowReset,observe:actual=>shadowSample(actual)}),
