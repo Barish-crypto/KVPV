@@ -769,7 +769,7 @@ export function initialize(){
   // 1ms scan and interleaved basics/TH. The tower modules call the same setters
   // again (idempotent); tqFive.active() still gates the five-basics profile to
   // the three tower scopes, so other maps keep their native range/owner gates.
-  const CFG={min:300,max:310,goal:302,tolerance:5,scanMs:1,basicOnly:false,basicAnimationSpeed:99,tqBasicVisualSpeed:1,tqTuyetHocVisualSpeed:99,clientPaceMs:null,afterTHWaitMs:0,moveWaitMs:150,castTtlMs:3500,minCastConfirmations:2,paceMs:75,tqThPaceMs:1,basicAskMs:1,basicRetryMs:1000};
+  const CFG={min:300,max:310,goal:302,tolerance:5,scanMs:1,basicOnly:false,basicAnimationSpeed:99,tqBasicVisualSpeed:1,tqTuyetHocVisualSpeed:99,clientPaceMs:null,afterTHWaitMs:0,moveWaitMs:150,castTtlMs:3500,minCastConfirmations:2,paceMs:75,tqThPaceMs:1,basicAskMs:1,basicRetryMs:0};
   // All three far-ring scopes live in the 300..310 cast band and stand at its
   // outer 310 edge with no extra tolerance.
   const FAR_RING_GOAL=310,FAR_RING_MIN=300,FAR_RING_MAX=310;
@@ -981,10 +981,11 @@ __esmLocal43=setScanInterval;
   // client was already ready. basicAskGap() only removes OUR delay: the native
   // cooldown, the animation gate and the server ACK still decide whether a cast
   // actually lands, so this is not an ask flood.
-  // A basic the native selector refuses is held for basicRetryMs instead of
-  // being retried on the next 1 ms tick; the hold is per skill and is dropped as
-  // soon as it expires or the whole pool would be held, so it can never idle the
-  // actor. Tuyet Hoc keeps its native cooldown only.
+  // The refused-basic backoff is OFF by default (second user order, same day):
+  // holding a rejected basic for a second cost real damage, and the native
+  // cooldown already keeps a cooling skill out of the pool. basicRetryMs stays
+  // configurable through setBasicRetry({holdMs}) for anyone who wants it back;
+  // rejection counters are still collected either way.
   const basicRetry={hold:new Map(),fails:0,skips:0,last:null};
   function basicAskGap(){const n=Number(CFG.basicAskMs);return Number.isFinite(n)&&n>=1&&n<=5000?n:1;}
   function holdBasic(id,reason){
@@ -4769,10 +4770,10 @@ __esmLocal354=setInterleaved;
     mixed.basicPaceMs=n;mixed.ready.clear();return {enabled:true,clientWaitMs:n,nativeAnimationGate:true};}
 __esmLocal355=setBasicPace;
 
-  // Basic ask cadence and the failed-cast backoff. askMs only removes our own
+  // Basic ask cadence and the refused-cast backoff. askMs only removes our own
   // delay before the next ask; native cooldown/animation/server still gate the
   // cast. holdMs is how long a refused basic sits out before it is offered
-  // again. Pass holdMs:0 to disable the backoff entirely.
+  // again, and it is 0 (off) by default; setBasicRetry({holdMs:1000}) opts in.
   function setBasicRetry(config={}){
     if(!config||typeof config!=='object'||Array.isArray(config))throw Error('Basic retry config must be an object');
     if(config.askMs!==undefined){
