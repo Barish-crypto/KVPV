@@ -263,7 +263,7 @@ __esmLocal1=activity;
    * của phiên trước. Tắt bằng stateEngine.setEnabled(false).
    */
   const stateEngine={enabled:true,cacheMs:250,maxBlockers:16,maxHints:8,maxMissing:16};
-  const snapCache={at:0,actor:'',value:null};
+  const snapCache={at:0,actor:'',skip:false,value:null};
   const analyseCache={at:0,actor:'',value:null};
   const quotaCache={at:0,actor:'',value:null};
 
@@ -340,15 +340,20 @@ __esmLocal1=activity;
     return out;
   }
 
-  function readGoals(missing){
-    const out={dailyJob:null,dailyStep:null,event:null,planner:null,quest:null,redDot:null};
+  function readGoals(missing,options){
+    const out={dailyJob:null,dailyStep:null,event:null,eventSource:'not_read',
+      planner:null,quest:null,redDot:null};
     try{
       const quick=__getKVPV1()?.quickState?.();
       if(quick){out.dailyJob=textOf(quick.job,40)||null;out.dailyStep=textOf(quick.step,40)||null;}
       else missing.push({field:'goals.dailyJob',reason:'daily_quick_state_unavailable'});
     }catch(_){missing.push({field:'goals.dailyJob',reason:'daily_quick_state_error'});}
-    try{
+    // hold() có thể ghi history (60 phần tử) khi hold key đổi. Caller chỉ đọc
+    // thuần (constraints) bỏ qua nó bằng skipEventHold thay vì tự gọi lại.
+    if(options?.skipEventHold===true)out.eventSource='skipped_by_caller';
+    else try{
       const hold=__getKVPV3()?.hold?.();
+      out.eventSource='KVPV_EVENT_PRIORITY';
       if(hold&&hold.key)out.event={key:textOf(hold.key,60),phase:textOf(hold.phase,20),
         mode:textOf(hold.mode,16),minutesUntil:finiteOrNull(hold.minutesUntil),
         priority:finiteOrNull(hold.priority),requiresManualEntry:hold.requiresManualEntry===true};
@@ -397,9 +402,9 @@ __esmLocal1=activity;
     if(stateEngine.enabled!==true)return {version:1,actor,at,ageMs:0,quality:'unavailable',
       reason:'state_engine_disabled',map:null,scope:null,activity:null,resources:null,
       goals:null,blockers:[],missing:[]};
-    const current=sessionActor();
+    const current=sessionActor(),skipHold=options?.skipEventHold===true;
     if(snapCache.value&&snapCache.actor===current&&current===actor&&
-       at-snapCache.at<cacheTtl()&&options?.force!==true){
+       snapCache.skip===skipHold&&at-snapCache.at<cacheTtl()&&options?.force!==true){
       const cached=cloneSnapshot(snapCache.value);
       if(cached){cached.ageMs=Math.max(0,at-snapCache.at);return cached;}
     }
@@ -411,7 +416,7 @@ __esmLocal1=activity;
     try{act=activity();}
     catch(error){act={kind:'UNAVAILABLE',direct:false,reason:'activity_error'};
       missing.push({field:'activity',reason:textOf(error?.message??error,80)});}
-    const resources=readResources(missing),goals=readGoals(missing);
+    const resources=readResources(missing),goals=readGoals(missing,options);
     const blockers=readBlockers(act,scope,map);
     const quality=!ownedNow()?'unavailable':missing.length?'partial':'ok';
     const value={version:1,actor:current,at,ageMs:0,quality,
@@ -419,7 +424,8 @@ __esmLocal1=activity;
       map,scope,
       activity:{kind:textOf(act.kind,24),direct:act.direct===true,reason:textOf(act.reason,80)},
       resources,goals,blockers,missing:missing.slice(0,stateEngine.maxMissing)};
-    if(quality!=='unavailable'){snapCache.at=at;snapCache.actor=current;snapCache.value=value;}
+    if(quality!=='unavailable'){snapCache.at=at;snapCache.actor=current;
+      snapCache.skip=skipHold;snapCache.value=value;}
     return cloneSnapshot(value);
   }
 
@@ -465,6 +471,171 @@ __esmLocal1=activity;
     analyseCache.at=at;analyseCache.actor=current;analyseCache.value=value;
     return {...value,state:cloneSnapshot(state),
       anomalies:value.anomalies.map(item=>({...item,evidence:item.evidence.slice()}))};
+  }
+
+  /* ---- M2 Unified Rule Engine (read-only, explainable) --------------------
+   * Tổng hợp các cổng quyền đang có thành một câu trả lời cho từng capability.
+   * Không quyết định hành động, không gọi sender/RPC/combat/moveTo/recovery,
+   * không gọi EVENT_PRIORITY.hold() (dùng timeline.reservation, hàm thuần),
+   * không gọi blockingRedIds(), không đọc pollingGap().
+   * Fail-closed: thiếu dữ liệu => unknown, không bao giờ thành allow.
+   */
+  const CONSTRAINT_CAPABILITIES=Object.freeze(['combat','stage','daily','side_work',
+    'scene_entry','spend_knb','upgrade']);
+  const constraintCache={key:'',value:null};
+
+  function cloneConstraints(value){
+    if(!value||typeof value!=='object')return null;
+    const facts=value.facts||{};
+    return {...value,allowed:value.allowed.slice(),
+      denied:value.denied.map(item=>({...item})),
+      unknown:value.unknown.map(item=>({...item})),
+      rules:value.rules.map(item=>({...item})),
+      facts:{...facts,
+        account:facts.account?{...facts.account}:null,
+        event:facts.event?{...facts.event,reservation:facts.event.reservation?{...facts.event.reservation}:null}:null,
+        reserve:facts.reserve?{...facts.reserve}:null,
+        scope:facts.scope?{...facts.scope}:null,
+        spending:facts.spending?{...facts.spending}:null,
+        entryPolicy:facts.entryPolicy?{...facts.entryPolicy}:null,
+        redDot:facts.redDot?{...facts.redDot}:null}};
+  }
+
+  function readPolicyFlag(holder,key){
+    try{
+      const policy=W[holder];
+      if(policy&&typeof policy==='object'&&typeof policy[key]==='boolean')
+        return {known:true,value:policy[key]===true};
+    }catch(_){}
+    return {known:false,value:false};
+  }
+
+  function readEventReservation(at){
+    try{
+      const timeline=W.KVPV?.timeline;
+      if(!timeline||typeof timeline.reservation!=='function')return {known:false,value:null};
+      const flags=__getKVPV1()?.config??null;
+      const row=timeline.reservation({atMs:at,flags,forTask:'stage'});
+      return {known:true,value:row?{key:textOf(row.key,60),phase:textOf(row.phase,20),
+        priority:finiteOrNull(row.priority),minutesUntil:finiteOrNull(row.minutesUntil),
+        requiresManualEntry:row.requiresManualEntry===true}:null};
+    }catch(_){return {known:false,value:null};}
+  }
+
+  function constraints(options){
+    const at=Date.now();
+    const state=snapshot({skipEventHold:true,force:options?.force===true});
+    if(stateEngine.enabled!==true||state.quality==='unavailable'){
+      const reason=stateEngine.enabled!==true?'state_engine_disabled':
+        (state.reason||'snapshot_unavailable');
+      return {version:1,actor:state.actor,at,ageMs:0,quality:'unavailable',allowed:[],denied:[],
+        unknown:CONSTRAINT_CAPABILITIES.map(id=>({id,rule:'snapshot',reason,source:'snapshot'})),
+        evaluatedCount:CONSTRAINT_CAPABILITIES.length,summary:'unavailable:'+reason,rules:[],facts:{}};
+    }
+    const key=state.actor+'/'+state.at;
+    if(constraintCache.key===key&&constraintCache.value&&options?.force!==true){
+      const cached=cloneConstraints(constraintCache.value);
+      if(cached){cached.ageMs=Math.max(0,at-cached.at);return cached;}
+    }
+    const rules=[],allowed=[],denied=[],unknown=[],facts={};
+    const decide=(capability,rule,decision,reason,source,severity)=>{
+      const text=textOf(reason,120);
+      rules.push({capability,rule,decision,reason:text,source:String(source||'')});
+      if(decision==='allow')allowed.push(capability);
+      else if(decision==='deny')denied.push({id:capability,rule,reason:text,
+        source:String(source||''),severity:severity==='block'?'block':'soft'});
+      else unknown.push({id:capability,rule,reason:text,source:String(source||'')});
+    };
+    const sessionActorNow=String(W._Ba?._rJ?._O$?.ins?.actorId??'');
+    const actorOk=!!state.actor&&state.actor===sessionActorNow;
+    const halted=W.__KVPV_UNIVERSAL_HALTED===true;
+    const dead=W._Ba?._rJ?._O$?.ins?.isDead===true;
+    const userUi=at<Number(W.__KVPV_USER_UI_UNTIL||0);
+    const accountBlock=!actorOk?'actor_or_session_mismatch':halted?'universal_halted':
+      dead?'actor_dead':userUi?'user_ui_active':null;
+    facts.account={actorOk,halted,dead,userUi};
+    const scene=W.KVPV?.core?.scene,sceneKnown=typeof scene?.reason==='function';
+    const gateOf=who=>{
+      try{const reason=scene.reason(who);
+        return {ok:true,reason:reason==null?null:textOf(reason,120)};}
+      catch(error){return {ok:false,reason:'scene_arbiter_error:'+textOf(error?.message??error,60)};}
+    };
+    const event=readEventReservation(at);
+    facts.event={known:event.known,reservation:event.value};
+    facts.scope={inside:state.scope?.inside??null,kind:state.scope?.kind??null};
+    facts.activity=state.activity?.kind??null;
+    facts.redDot=state.goals?.redDot?{...state.goals.redDot}:null;
+    // combat / stage / daily: một nguồn trọng tài duy nhất (02-scene conflict()).
+    const arbiter=(capability,who)=>{
+      if(accountBlock){decide(capability,'account','deny',accountBlock,'window','soft');return;}
+      if(!sceneKnown){decide(capability,'scene_arbiter','unknown','scene_arbiter_unavailable',
+        'KVPV.core.scene');return;}
+      if(who==='daily'&&!event.known){decide(capability,'event_calendar','unknown',
+        'event_calendar_unavailable','KVPV.timeline');return;}
+      const gate=gateOf(who);
+      if(!gate.ok){decide(capability,'scene_arbiter','unknown',gate.reason,'KVPV.core.scene');return;}
+      if(gate.reason){decide(capability,'scene_arbiter','deny',gate.reason,'KVPV.core.scene','soft');return;}
+      if(who==='daily'&&event.known&&event.value){
+        // Bất biến Events > Daily: reservation còn hiệu lực thì Daily không được
+        // coi là hợp lệ, kể cả khi trọng tài chưa kịp báo.
+        decide(capability,'event_over_daily','unknown',
+          'event_reservation_without_daily_block:'+event.value.key,'cross_check');return;}
+      decide(capability,'scene_arbiter','allow','scene_arbiter_clear','KVPV.core.scene');
+    };
+    arbiter('combat','combat');
+    arbiter('stage','stage');
+    arbiter('daily','daily');
+    // side_work: việc phụ (quest/planner/red-dot) phải nhường event và quest lên cấp.
+    if(accountBlock)decide('side_work','account','deny',accountBlock,'window','soft');
+    else if(!event.known)decide('side_work','event_calendar','unknown',
+      'event_calendar_unavailable','KVPV.timeline');
+    else if(event.value)decide('side_work','event_over_daily','deny',
+      'event_reservation:'+event.value.key,'KVPV.timeline','soft');
+    else if(!state.goals||state.goals.quest===null)decide('side_work','quest_priority','unknown',
+      'quest_priority_unavailable','KVPV_QUEST_PRIORITY');
+    else if(state.goals.quest.priority===true)decide('side_work','level_up_quest_priority','deny',
+      state.goals.quest.reason||'level_up_quest','KVPV_QUEST_PRIORITY','soft');
+    else decide('side_work','event_over_daily','allow',
+      'no_event_and_no_level_up_quest','KVPV.timeline');
+    // scene_entry: manual policy, activity và transition.
+    const manual=readPolicyFlag('KVPV_ENTRY_POLICY','manual');
+    facts.entryPolicy={known:manual.known,manual:manual.known?manual.value:null};
+    if(accountBlock)decide('scene_entry','account','deny',accountBlock,'window','soft');
+    else if(!manual.known)decide('scene_entry','entry_policy','unknown',
+      'entry_policy_unavailable','KVPV_ENTRY_POLICY');
+    else if(manual.value)decide('scene_entry','manual_entry_policy','deny',
+      'manual_entry_policy','KVPV_ENTRY_POLICY','block');
+    else if(!state.activity||state.activity.kind==='UNAVAILABLE')decide('scene_entry','activity',
+      'unknown','activity_unavailable','snapshot');
+    else if(state.activity.kind==='TRANSITION')decide('scene_entry','activity_transition','deny',
+      'activity_transition:'+state.activity.reason,'snapshot','soft');
+    else decide('scene_entry','entry_policy','allow','manual_policy_off_and_activity_known',
+      'KVPV_ENTRY_POLICY');
+    // spend_knb: không bao giờ allow. Policy bật KNB cũng là vi phạm.
+    const spending=readPolicyFlag('KVPV_SPENDING_POLICY','allowKNB');
+    facts.spending={known:spending.known,allowKNB:spending.known?spending.value:null};
+    if(!spending.known)decide('spend_knb','spending_policy','unknown',
+      'spending_policy_unavailable','KVPV_SPENDING_POLICY');
+    else if(spending.value)decide('spend_knb','knb_policy','deny',
+      'knb_policy_enabled_unexpected','KVPV_SPENDING_POLICY','block');
+    else decide('spend_knb','knb_policy','deny','allowKNB_false','KVPV_SPENDING_POLICY','block');
+    // upgrade: chỉ xét được khi policy chi tiêu và material reserve đọc được.
+    const reserve=state.resources?.materialReserve??null;
+    facts.reserve=reserve?{active:reserve.active===true,applications:reserve.applications}:null;
+    if(accountBlock)decide('upgrade','account','deny',accountBlock,'window','soft');
+    else if(!spending.known)decide('upgrade','spending_policy','unknown',
+      'spending_policy_unavailable','KVPV_SPENDING_POLICY');
+    else if(!reserve)decide('upgrade','material_reserve','unknown',
+      'material_reserve_unavailable','KVPV_MATERIAL_RESERVE');
+    else decide('upgrade','resource_gates','allow',
+      reserve.active===true?'reserve_active_native_queue_owns_allowlist':'reserve_inactive',
+      'KVPV_MATERIAL_RESERVE');
+    const value={version:1,actor:state.actor,at,ageMs:0,quality:state.quality,
+      allowed,denied,unknown,evaluatedCount:rules.length,
+      summary:allowed.length+'/'+CONSTRAINT_CAPABILITIES.length+' allowed, '+
+        denied.length+' denied, '+unknown.length+' unknown',rules,facts};
+    constraintCache.key=key;constraintCache.value=value;
+    return cloneConstraints(value);
   }
 
 
@@ -535,16 +706,21 @@ __esmLocal2=plan;
     stopAutoPve,autoPveStatus,
     // M1 State Analysis Engine: read-only, advisory, kill switch riêng.
     snapshot,analyse,
+    // M2 Unified Rule Engine: chỉ trả constraints, không thực thi.
+    constraints,
     stateEngine:Object.freeze({
       config:stateEngine,
       setEnabled(value){stateEngine.enabled=value!==false;
         if(stateEngine.enabled!==true){snapCache.value=null;snapCache.at=0;
-          analyseCache.value=null;analyseCache.at=0;quotaCache.value=null;quotaCache.at=0;}
+          analyseCache.value=null;analyseCache.at=0;quotaCache.value=null;quotaCache.at=0;
+          constraintCache.key='';constraintCache.value=null;}
         return {enabled:stateEngine.enabled};},
       status(){return {enabled:stateEngine.enabled,cacheMs:cacheTtl(),
         maxBlockers:stateEngine.maxBlockers,maxMissing:stateEngine.maxMissing,
+        capabilities:CONSTRAINT_CAPABILITIES.slice(),
         cachedActor:snapCache.actor||null,cachedAgeMs:snapCache.at?Math.max(0,Date.now()-snapCache.at):null,
-        analysisAgeMs:analyseCache.at?Math.max(0,Date.now()-analyseCache.at):null};}})});
+        analysisAgeMs:analyseCache.at?Math.max(0,Date.now()-analyseCache.at):null,
+        constraintsKey:constraintCache.key||null};}})});
   initializeAutoPve();
 
 })),""))();
