@@ -3256,8 +3256,21 @@ __esmLocal214=atPosition;
         // may cast; the movement controller keeps its own pause untouched.
         if(!ST.positioningSince)ST.positioningSince=Date.now();
         const bypass=Math.max(0,Number(CFG.positionCastBypassMs)||0);
-        if(bypass>0&&Date.now()-ST.positioningSince>=bypass&&r.c&&
-          (typeof r.c.isValidRange!=='function'||r.c.isValidRange()===true)){
+        // User order 2026-12-08 (option 2): a target already inside the far-ring
+        // CAST band is castable even while the mover is still correcting. The
+        // band is goal+-TQ_CAST_BAND (302..318) because the client accepts casts
+        // out to clientRangeLimit 320 and the Boss only reaches 280, so 311..318
+        // is safe and refusing it just idles the actor.
+        // Measured before this: blockedBy.positioning 979 against 383 cast
+        // attempts, 29 stall recoveries, and lastDistance 310.66 - parked 0.66
+        // outside a band that `outside()` capped at 310.001. atPosition() keeps
+        // the tight 302..310 band, so movement and radial recovery are untouched;
+        // only the cast gate is widened, and it never cancels the mover.
+        const bandGoal=targetDistance(),bandDist=radius(r.a,r.c?.target);
+        const inCastBand=bandGoal!==null&&Number.isFinite(bandDist)&&
+          Math.abs(bandDist-bandGoal)<=TQ_CAST_BAND;
+        if(inCastBand||(bypass>0&&Date.now()-ST.positioningSince>=bypass&&r.c&&
+          (typeof r.c.isValidRange!=='function'||r.c.isValidRange()===true))){
           ST.positionCastBypass=(Number(ST.positionCastBypass)||0)+1;
           ST.castBlock='positioning_bypassed';return true;
         }
@@ -4832,7 +4845,7 @@ __esmLocal299=status;
 
       positionTolerance:CFG.tolerance,positionRetries:ST.positionRetries,positionCastBypass:ST.positionCastBypass??0,positionStaleClears:ST.positionStaleClears??0,positionCastBypassMs:CFG.positionCastBypassMs,stallWatchdog:{ms:CFG.stallMs,retryMs:CFG.stallRetryMs,recoveries:ST.stallRecoveries??0,strictFallbacks:ST.strictFallbacks??0,ownerRestarts:ST.ownerRestarts??0,ownerLast:ST.ownerLast??null,last:ST.stallLast??null,nextInMs:Math.max(0,(Number(ST.stallNextAt)||0)-Date.now()),dispatchAgeMs:ST.lastDispatchAt?Date.now()-Number(ST.lastDispatchAt):null},positionWaypointExtra:ST.positionOffset,nativeArrivalSnap:ST.arrivalSnap,nativeArrivalExtraTolerance:ST.arrivalSnap?1:0,movementCommands:ST.moves,recoveryResumes:ST.resumes,hitrunPhase:ST.lastOwnerPhase,
 
-      positioning:ST.positioning,castBlock:ST.castBlock,blockedBy:ST.blockedBy,ringRecovery:{at:ST.ringRecoveryAt,distance:ST.ringRecoveryDistance,retries:ST.ringRecoveryRetries},centreTap:{...ST.centerTap},centreTapMs:{inMs:CENTRE_TAP_IN_MS,outMs:CENTRE_TAP_OUT_MS,stallMs:CENTRE_TAP_STALL_MS,radius:CENTRE_TAP_RADIUS,scopes:FAR_RING_SCOPES.slice()},lastBossKey:ST.lastBossKey,lastBossPos:ST.lastBossPos?{...ST.lastBossPos}:null,farRecoveries:ST.farRecoveries||0,farRecoveryLast:ST.farRecoveryLast??null,paceMs:currentPace(),scanMs:CFG.scanMs,scheduledScanMs:ST.scheduledScanMs,effectiveScanMs:effectiveScanMs(),farAskGapMs:Number(W.KVPV_FAR_ASK_GAP_MS??30),adaptivePacing:pacer?.status()??null,fastCasts:ST.fastCasts,blockedNativeSteering:ST.blockedSteering,
+      positioning:ST.positioning,castBlock:ST.castBlock,blockedBy:ST.blockedBy,ringRecovery:{at:ST.ringRecoveryAt,distance:ST.ringRecoveryDistance,retries:ST.ringRecoveryRetries},centreTap:{...ST.centerTap},centreTapMs:{inMs:CENTRE_TAP_IN_MS,outMs:CENTRE_TAP_OUT_MS,stallMs:CENTRE_TAP_STALL_MS,radius:CENTRE_TAP_RADIUS,scopes:FAR_RING_SCOPES.slice()},lastBossKey:ST.lastBossKey,lastBossPos:ST.lastBossPos?{...ST.lastBossPos}:null,farRecoveries:ST.farRecoveries||0,radialFallbacks:Number(ST.radialFallbacks)||0,farRecoveryLast:ST.farRecoveryLast??null,paceMs:currentPace(),scanMs:CFG.scanMs,scheduledScanMs:ST.scheduledScanMs,effectiveScanMs:effectiveScanMs(),farAskGapMs:Number(W.KVPV_FAR_ASK_GAP_MS??30),adaptivePacing:pacer?.status()??null,fastCasts:ST.fastCasts,blockedNativeSteering:ST.blockedSteering,
 
       castAttempts:ST.castAttempts,confirmedCastHitPairs:ST.confirmedPairs,blockedOtherSkills:ST.blocked,
 
@@ -4964,7 +4977,21 @@ __esmLocal317=repairPolling;
           ST.lastReason='no_mover';return {active:false,reason:'no_mover',actions};
         }
         W.KVPV_MOVE_ATTACK?.beginRingRecovery?.();
-        const ux=(a.x-b.x)/Math.max(d,1),uy=(a.y-b.y)/Math.max(d,1);
+        let ux=(a.x-b.x)/Math.max(d,1),uy=(a.y-b.y)/Math.max(d,1);
+        // d === 0 means the Boss is standing on the actor, so (a-b) is the zero
+        // vector: ux/uy came out 0 and the waypoint collapsed to x=b.x, y=b.y -
+        // the exact spot the actor already occupies. moveTo(same position) can
+        // never change d, so recovery re-armed every tick and the actor froze on
+        // the Boss while the ring wanted 310. Measured on one Tian Quan map:
+        // blockedBy.distance_0_goal_310 116, stallWatchdog.recoveries 24,
+        // castBlock 'positioning' 698. With no direction to work from, step one
+        // unit along a cycling axis; the next tick has real geometry and the
+        // normal formula takes over.
+        if(!(Math.abs(ux)+Math.abs(uy)>1e-6)){
+          const fallback=[[1,0],[0,1],[-1,0],[0,-1]][(Number(ST.moves)||0)%4];
+          ux=fallback[0];uy=fallback[1];
+          ST.radialFallbacks=(Number(ST.radialFallbacks)||0)+1;
+        }
         const x=b.x+ux*goal,y=b.y+uy*goal;
         ST.ownMove=true;
         try{r.m.stop?.();r.m.moveTo(x,y);}finally{ST.ownMove=false;}
