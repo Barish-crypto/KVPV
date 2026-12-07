@@ -6922,13 +6922,9 @@ __esmLocal13=status;
 
     } catch (_) {}
 
-    const p = Object.fromEntries(Intl.DateTimeFormat('en-GB', {
-
-      timeZone:'Asia/Ho_Chi_Minh', year:'numeric', month:'2-digit', day:'2-digit',
-
-      hour:'2-digit', minute:'2-digit', hourCycle:'h23'
-
-    }).formatToParts(new Date()).map(__captureESMFunction((__esmLocal82=(x => [x.type, x.value])),"")));
+    // Reuse the shared VN_CLOCK_FMT (same locale/options superset) instead of building
+    // a second formatter on every fallback call.
+    const p = Object.fromEntries(VN_CLOCK_FMT.formatToParts(new Date()).map(__captureESMFunction((__esmLocal82=(x => [x.type, x.value])),"")));
 
     const m = Number(p.hour) * 60 + Number(p.minute);
 
@@ -12002,6 +11998,41 @@ __esmLocal259=composeBag;
 __esmLocal260=composeRecipes;
 
 
+  // Config-derived lookups. The protected/excluded id sets and the safe-chest regexes
+  // only change when the config arrays/patterns change, but both selectors rebuilt them
+  // on every tick. Cache them per source array (WeakMap key = array identity) and per
+  // pattern pair; callers only ever read these sets.
+  const kvpvNumSetCache=new WeakMap(),kvpvEmptyIdList=[];
+  function kvpvNumSet(arr){
+
+    const src=Array.isArray(arr)?arr:kvpvEmptyIdList;
+
+    const hit=kvpvNumSetCache.get(src);
+
+    if(hit&&hit.length===src.length)return hit.set;
+
+    const entry={length:src.length,set:new Set(src.map(Number))};
+
+    kvpvNumSetCache.set(src,entry);
+
+    return entry.set;
+
+  }
+  let kvpvChestRegexKey='',kvpvChestRegex=null;
+  function kvpvChestRegexes(){
+
+    const key=String(C.namePattern)+'\u0000'+String(C.excludePattern);
+
+    if(kvpvChestRegex&&key===kvpvChestRegexKey)return kvpvChestRegex;
+
+    const allow=new RegExp(C.namePattern,'iu'),exclude=new RegExp(C.excludePattern,'iu');
+
+    kvpvChestRegexKey=key;
+
+    return kvpvChestRegex={allow,exclude};
+
+  }
+
   function composeCandidates() {
 
     const b=composeBag();
@@ -12010,9 +12041,9 @@ __esmLocal260=composeRecipes;
 
     const t=now(),out=[];
 
-    const protectedIds=new Set(C.composeProtectedItems.map(Number));
+    const protectedIds=kvpvNumSet(C.composeProtectedItems);
 
-    const excluded=new Set(C.composeExcludedRecipes.map(Number));
+    const excluded=kvpvNumSet(C.composeExcludedRecipes);
 
     const seen=new Set();
 
@@ -15942,9 +15973,9 @@ __esmLocal533=toggle;
 
   function inSensitiveWindow(){
 
-    const t=Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Ho_Chi_Minh',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date());
-
-    const [h,m]=t.split(':').map(Number),v=h*60+m;
+    // vnClock() already caches one formatter result per second; parsing its numeric
+    // hour/minute is identical to formatting "HH:MM" and splitting it.
+    const c=vnClock(),v=c.h*60+c.min;
 
     const gap=CFG.quietBeforeImportantEventsMin;
 
@@ -17489,13 +17520,13 @@ __esmLocal702=mainQuest;
 
     let allow,exclude,protect;
 
-    try{allow=new RegExp(C.namePattern,'iu');exclude=new RegExp(C.excludePattern,'iu');}
+    try{const rx=kvpvChestRegexes();allow=rx.allow;exclude=rx.exclude;}
 
     catch(e){console.warn('[V8.6] Regex khong hop le',e);return [];}
 
-    protect=new Set(C.excludedItemIds.map(Number));
+    protect=kvpvNumSet(C.excludedItemIds);
 
-    const forced=new Set(C.allowItemIds.map(Number));
+    const forced=kvpvNumSet(C.allowItemIds);
 
     const out=[];
 

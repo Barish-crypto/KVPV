@@ -12,6 +12,8 @@ Log ngày `.workbuddy-ai/memory/`; chi tiết `CODEBASE_AUDIT.md`. **User order*
 
 ## Policy
 - Extend code có sẵn; không wrapper/style/test mới; giữ API/gate. Chỉ 2 báo cáo: `CODEBASE_AUDIT.md`, `OPTIMIZATION_REPORT.md`.
+- **Expert team tối ưu module**: `~/.workbuddy-ai/plugins/marketplaces/my-experts/plugins/module-optimizer` (lead `module-optimizer-team-lead`, members `hotpath-tuner`/`guard-auditor`/`build-verifier`, skill `module-optimization-sop`). Dùng khi user gọi "tối ưu module".
+- **Mẫu tối ưu đã chuẩn hoá**: cache kết quả `Intl`/`toLocaleString` theo bucket UTC (giờ/phút/giây/ngày VN, VN không DST nên chính xác tuyệt đối); formatter `vi-VN` dùng chung **không** set `timeZone` để giữ hành vi `toLocaleString` theo TZ máy. Đợt 1: 04-engine, 03-daily-core, 01-red-dot, 05-event-manager, 19-account-features, 60-quiz-auto, 80-diet-tho-hao-auto, 86-xianfu-tasks.
 - **User bắt buộc: mỗi lỗi đơ phải TỰ SỬA, không chỉ đoán/báo cáo.** Watchdog phải hành động trong module đang sở hữu controller, có counter phơi ra (`mapEntries`, `outsideStall.rearms`, `farWatchdog.exits`...), bounded/cooldown, và vẫn giữ gate manual/event/UI/dead. Khi sửa xong phải nói rõ "tự sửa trong bao lâu" và điều kiện không tự sửa.
 - Không KNB/fee/GM/holy; `allowKNB=false`. Giữ `MAP_SKILL_SWEEP(_COMMIT)`,`GAP_SKILL_RETREAT`,`PLAYER_ASK_AT`,`ENTRY_POLICY.manual`,`EVENT_PRIORITY`,`farSupport`; Host 98 ON. Popup 200ms; `freeInvite` ok, lạ→manual.
 - `EVENT_SCHEDULE.priority`: số nhỏ hơn quan trọng hơn; cùng mở `priority→end→key`. Không đụng `deferInBossScope()`/`23.priority_over_event`.
