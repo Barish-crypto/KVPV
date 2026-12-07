@@ -79,6 +79,9 @@ export function initialize(){
       }
       if(W._Ba?._rJ?._O$?.ins?.isDead===true){autoPve.reason='actor_dead';return autoPveStatus();}
       observeStageProgress();
+      // M4 shadow sample: lỗi ở đây bị nuốt riêng, không được rơi vào catch
+      // của auto-PvE (nếu rơi sẽ đổi reason thành executor_error).
+      try{shadowSample();}catch(_){}
       if(__getKVPV2()?.manual===true){autoPve.reason='manual_entry_policy';return autoPveStatus();}
       if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){autoPve.reason='user_ui_active';return autoPveStatus();}
       if(W.KVPV?.stageGuard?.isLocked?.()===true){autoPve.reason='stage_manually_paused';return autoPveStatus();}
@@ -770,6 +773,96 @@ __esmLocal1=activity;
       confidence:ranked.length?(chosen?'nominal':'reduced'):'none'};
   }
 
+  /* ---- M4 Observation harness (shadow, read-only) ------------------------
+   * Lấy mẫu choose() trên timer auto-PvE sẵn có (1 s), tiết chế 5 s/lần, ghi
+   * vào ring buffer có giới hạn. KHÔNG hành động theo mẫu và KHÔNG đổi kết quả
+   * PvE. Đây là bước kiểm chứng M1->M3 bằng dữ liệu thật trước khi cấp quyền
+   * thực thi (M7).
+   */
+  const shadowEngine={enabled:true,sampleMs:5000,maxSamples:60,maxLog:40};
+  const shadowRing=[];
+  const shadowStats={samples:0,ok:0,partial:0,unavailable:0,chosen:0,noChoice:0,
+    flips:0,attributed:0,agree:0,lastAt:0,lastQuality:'',lastChosen:'',lastError:''};
+  const shadowByChoice=Object.create(null);
+
+  function shadowOwner(){
+    try{
+      const state=snapshot({skipEventHold:true});
+      const row=(state.blockers||[]).find(item=>item.id==='scene_owner');
+      return row?textOf(row.reason,40):null;
+    }catch(_){return null;}
+  }
+
+  function shadowSample(actual){
+    if(shadowEngine.enabled!==true)return null;
+    const at=Date.now();
+    if(at-shadowStats.lastAt<Math.max(1000,Number(shadowEngine.sampleMs)||5000))return null;
+    shadowStats.lastAt=at;
+    let decision;
+    try{decision=choose();}
+    catch(error){
+      shadowStats.lastError=String(error?.message??error).slice(0,160);
+      return null;
+    }
+    const top=decision.ranked[0]||null,second=decision.ranked[1]||null;
+    const chosenId=decision.chosen?.id??null;
+    const row={at,quality:decision.quality,chosen:chosenId,
+      top:top?top.score:null,second:second?second.score:null,
+      gap:top&&second?round4(top.score-second.score):null,
+      owner:shadowOwner(),activity:decision.facts?.activity??null,
+      allowed:decision.allowed.length,denied:decision.excluded.length,
+      unknown:decision.blocked.length,
+      flip:!!(chosenId&&shadowStats.lastChosen&&chosenId!==shadowStats.lastChosen)};
+    if(actual!==undefined&&actual!==null){
+      row.actual=textOf(actual,40);
+      row.agree=chosenId!==null&&row.actual===chosenId;
+      shadowStats.attributed++;
+      if(row.agree)shadowStats.agree++;
+    }
+    if(row.flip)shadowStats.flips++;
+    if(decision.quality==='unavailable')shadowStats.unavailable++;
+    else if(decision.quality==='partial')shadowStats.partial++;
+    else shadowStats.ok++;
+    if(chosenId){
+      shadowStats.chosen++;
+      shadowByChoice[chosenId]=(shadowByChoice[chosenId]||0)+1;
+    }else shadowStats.noChoice++;
+    shadowStats.samples++;
+    shadowStats.lastQuality=decision.quality;
+    shadowStats.lastChosen=chosenId||'';
+    shadowRing.push(row);
+    if(shadowRing.length>shadowEngine.maxSamples)
+      shadowRing.splice(0,shadowRing.length-shadowEngine.maxSamples);
+    return {...row};
+  }
+
+  function shadowStatus(){
+    return {enabled:shadowEngine.enabled!==false,
+      sampleMs:Math.max(1000,Number(shadowEngine.sampleMs)||5000),
+      maxSamples:shadowEngine.maxSamples,samples:shadowStats.samples,
+      quality:{ok:shadowStats.ok,partial:shadowStats.partial,
+        unavailable:shadowStats.unavailable},
+      chosen:shadowStats.chosen,noChoice:shadowStats.noChoice,flips:shadowStats.flips,
+      attribution:{samples:shadowStats.attributed,agree:shadowStats.agree},
+      byChoice:{...shadowByChoice},
+      last:shadowRing.length?{...shadowRing[shadowRing.length-1]}:null,
+      lastError:shadowStats.lastError};
+  }
+
+  function shadowLog(limit){
+    const count=Math.max(1,Math.min(shadowEngine.maxLog,Number(limit)||20));
+    return shadowRing.slice(-count).map(row=>({...row}));
+  }
+
+  function shadowReset(){
+    shadowRing.length=0;
+    for(const key of Object.keys(shadowStats))
+      shadowStats[key]=typeof shadowStats[key]==='number'?0:'';
+    shadowStats.lastAt=0;
+    for(const key of Object.keys(shadowByChoice))delete shadowByChoice[key];
+    return shadowStatus();
+  }
+
 
   function buildPlan(record){
     const context=activity(),eye=__getKVPV6()?.status?.(),actions=[],profile=loadProfile();
@@ -842,6 +935,9 @@ __esmLocal2=plan;
     constraints,
     // M3 Decision Layer: chỉ xếp hạng + giải thích, không gọi executor.
     choose,
+    // M4 Observation harness: lấy mẫu choose() để kiểm chứng, không hành động.
+    shadow:Object.freeze({config:shadowEngine,status:shadowStatus,log:shadowLog,
+      reset:shadowReset,observe:actual=>shadowSample(actual)}),
     stateEngine:Object.freeze({
       config:stateEngine,
       // Trọng số/ngưỡng M3 chỉnh được lúc chạy, không cần rebuild bundle.
