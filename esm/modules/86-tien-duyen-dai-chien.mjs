@@ -78,13 +78,19 @@ export function initialize(){
  const W=window,K=W.KVPV||(W.KVPV={}),old=__getKVPV1();
  try{old?.stop?.('reload');}catch(_){}
  const BOSS=2812,STAGES=[2811,2813];
- const actor=String(W.__KVPV_OWN_ACTOR_ID||''),S={enabled:false,timer:null,reason:'waiting_event',filtered:0,skillCalls:0,packageCasts:0,packageFallback:0,sweep:{},error:'',entryPending:false,entryAt:0,entryMap:0,entrySent:0,entryConfirmed:0,entryAttempts:0,entryNextRetry:0};
+ const actor=String(W.__KVPV_OWN_ACTOR_ID||''),S={enabled:false,timer:null,reason:'waiting_event',filtered:0,skillCalls:0,packageCasts:0,packageFallback:0,packageHeld:0,sweep:{},error:'',entryPending:false,entryAt:0,entryMap:0,entrySent:0,entryConfirmed:0,entryAttempts:0,entryNextRetry:0};
  const G={selector:null,combat:null};
- // marryBattle already defaults mainId to the actor owning this tab. Fall back
- // to the configured Tiến Thần pair, then to this tab's own actor, so every
- // connected actor can run the event without a hardcoded ID whitelist.
- const mainId=()=>String(K.marryBattle?.config?.mainId||__getKVPV0()?.config?.tinhThanMainId||actor||'');
- const cloneId=()=>String(K.marryBattle?.config?.cloneId||__getKVPV0()?.config?.tinhThanCloneId||'');
+ // marryBattle keeps a per-tab default (mainId = the actor owning this tab), so
+ // reading marryBattle.config first made the clone tab resolve mainId to itself
+ // and run the MAIN branch: it attacked the Boss and never gathered a chest.
+ // Resolve the explicit desktop role first, then the configured pair, and only
+ // then the local defaults, so every connected actor still runs the event
+ // without a hardcoded ID whitelist.
+ const controlRole=()=>{try{const r=String(W.KVPV_DESKTOP_CONTROL?.status?.()?.companionRole??'').toLowerCase();return r==='main'||r==='clone'?r:'';}catch(_){return '';}};
+ const validId=x=>/^[1-9]\d{4,24}$/.test(String(x||'').trim());
+ const confPair=()=>{const m=String(__getKVPV0()?.config?.tinhThanMainId||'').trim(),c=String(__getKVPV0()?.config?.tinhThanCloneId||'').trim();return validId(m)&&validId(c)&&m!==c?{main:m,clone:c}:null;};
+ const mainId=()=>{const p=confPair();if(p)return p.main;if(controlRole()==='clone')return '';return String(__getKVPV0()?.config?.tinhThanMainId||actor||'');};
+ const cloneId=()=>{const p=confPair();if(p)return p.clone;if(controlRole()==='clone')return actor;return String(__getKVPV0()?.config?.tinhThanCloneId||'');};
  const owned=__captureESMFunction((__esmLocal1=(()=>!!actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
  const role=__captureESMFunction((__esmLocal2=(()=>actor===mainId()?'main':actor===cloneId()?'clone':'none')),"role");
  const map=__captureESMFunction((__esmLocal3=(()=>Number(W._Ba?._$a?._yo?.ins?.intoSce?.[0]??W._C?._Mn?._Cn?.currentID))),"map");
@@ -141,6 +147,20 @@ __esmLocal15=hook;
  function mainBoss(){return S.enabled&&owned()&&role()!=='none'&&map()===BOSS;}
 __esmLocal16=mainBoss;
 
+ // The clone's job in this event is the chest, not the Boss. Casting the shared
+ // package retargets the native selection and cancels a gather, so the clone
+ // yields while a gather runs, a selection is pending, or a free chest waits.
+ // That was the "acc phụ không nhặt đồ" symptom: the main was fine because it
+ // only attacks.
+ function cloneChestWork(){
+  if(role()!=='clone')return false;
+  const battle=K.marryBattle?.status?.();
+  if(battle?.gameGathering===true||battle?.pendingId!=null)return true;
+  const chests=Array.isArray(battle?.chests)?battle.chests:[];
+  for(const chest of chests){if(Number(chest?.owner)===0||String(chest?.owner)===actor)return true;}
+  return false;
+ }
+
  // Tiên Duyên boss used to force only 8001 and blocked the shared PvE skill
  // package. Keep native chest/auto-attack ownership, but let each connected
  // actor choose from the one shared skill package. If the sweep has no ready
@@ -152,6 +172,7 @@ __esmLocal16=mainBoss;
  // additional package cast through the shared verified-cast helper.
  function castPackage(){
   if(!mainBoss())return;
+  if(cloneChestWork()){S.packageHeld++;S.reason='clone_collecting_chest';return;}
   const combat=component('_Het'),selector=component('_Eet');
   if(!combat||!selector||combat.isValidTarget?.()===false||combat.isCooldown?.()===true)return;
   const now=Date.now();
@@ -199,7 +220,7 @@ __esmLocal26=start;
  function stop(reason='manual'){S.enabled=false;if(S.timer!==null){(__getKVPV2()?.timers?.clearInterval??W.clearInterval)(S.timer);S.timer=null;}releaseHooks();if(K.marryBattle?.status?.().enabled===true)K.marryBattle.stop();S.reason=reason;return status();}
 __esmLocal27=stop;
 
- function status(){return {enabled:S.enabled,actor,role:role(),map:map(),eventOpen:eventOpen(),reason:S.reason,entry:{pending:S.entryPending,target:S.entryMap,sent:S.entrySent,confirmed:S.entryConfirmed,attempts:S.entryAttempts,nextRetryInMs:Math.max(0,S.entryNextRetry-Date.now())},mainSkill:null,filtered:S.filtered,skillCalls:S.skillCalls,packageCasts:S.packageCasts,packageFallback:S.packageFallback,battle:K.marryBattle?.status?.()??null,error:S.error};}
+ function status(){return {enabled:S.enabled,actor,role:role(),roleSource:controlRole()||'actor_id_pair',mainId:mainId(),cloneId:cloneId(),map:map(),eventOpen:eventOpen(),reason:S.reason,entry:{pending:S.entryPending,target:S.entryMap,sent:S.entrySent,confirmed:S.entryConfirmed,attempts:S.entryAttempts,nextRetryInMs:Math.max(0,S.entryNextRetry-Date.now())},mainSkill:null,filtered:S.filtered,skillCalls:S.skillCalls,packageCasts:S.packageCasts,packageFallback:S.packageFallback,packageHeld:S.packageHeld,battle:K.marryBattle?.status?.()??null,error:S.error};}
 __esmLocal28=status;
 
  W.KVPV_TIEN_DUYEN_DAI_CHIEN=Object.freeze({start,stop,tick,status});

@@ -524,10 +524,17 @@ export function initialize(){
   for(const key of ['marryBattle','macLan']){try{const m=W.KVPV?.[key];if(m?.config?.cloneId){m.stop?.();m.config.enabled=false;m.config.cloneId='';m.config.mainId=actor;}}catch(e){__getKVPV12()?.diagnostics?.record?.(e);}}
 
   // Preserve only a valid, distinct configured clone actor ID; reject stale placeholders.
+  // A clone profile legitimately stores its OWN actor as tinhThanCloneId, so that
+  // row must not be wiped there: wiping it stripped the clone of its identity and
+  // every main/clone feature ran the main branch on the clone tab (Tiên Duyên
+  // stopped collecting chests on the clone).
   const dailyConfig=__getKVPV2()?.config;
   if(dailyConfig){
     const clone=String(dailyConfig.tinhThanCloneId??'');
-    if(clone && (!/^[1-9]\d{4,24}$/.test(clone)||clone===actor))
+    const confMain=String(dailyConfig.tinhThanMainId??'').trim();
+    const desktopRole=(()=>{try{return String(W.KVPV_DESKTOP_CONTROL?.status?.()?.companionRole??'').toLowerCase();}catch(_){return '';}})();
+    const cloneProfile=desktopRole==='clone'||(/^[1-9]\d{4,24}$/.test(confMain)&&confMain!==actor);
+    if(clone && (!/^[1-9]\d{4,24}$/.test(clone)||(clone===actor&&!cloneProfile)))
       dailyConfig.tinhThanCloneId='';
   }
 

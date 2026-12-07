@@ -217,6 +217,19 @@ export function initialize(){
 
   const outside=__captureESMFunction((__esmLocal5=(()=>(__getKVPV7()??__getKVPV12())?.inside?.()===false)),"outside");
 
+  // True only on the Tiên Duyên Boss scene for the clone actor. The desktop
+  // profile role is authoritative; the marryBattle role and the configured pair
+  // are fallbacks for a tab without a pushed profile.
+  function tienDuyenClone(){
+    if(Number(W._Ba?._$a?._yo?.ins?.intoSce?.[0])!==2812)return false;
+    let role='';try{role=String(W.KVPV_DESKTOP_CONTROL?.status?.()?.companionRole??'').toLowerCase();}catch(_){role='';}
+    if(role==='clone')return true;
+    if(role==='main')return false;
+    const battle=W.KVPV?.marryBattle?.status?.();
+    if(battle)return battle.role==='clone';
+    return String(__getKVPV4()?.config?.tinhThanCloneId??'')===actor;
+  }
+
   const sceneType=__captureESMFunction((__esmLocal6=(()=>Number(W._ft?._po?.ins?.getCfgById?.(Number(W._C?._Mn?._Cn?.currentID))?.[7]))),"sceneType");
   // One package on every in-game map. TH300 owns the far-ring scopes; this
   // controller owns every other live scene, including missions/events/dungeons.
@@ -834,6 +847,12 @@ __esmLocal47=bind;
     if(Number(W._ft?._po?.ins?.getCfgById?.(Number(W._C?._Mn?._Cn?.currentID))?.[7])===69){release();S.reason='quiz_scene_no_combat';return;}
 
     if(!S.enabled||!owner()||!outside()){release();S.reason=outside()?'disabled_or_actor_changed':'tianquan_yield';return;}
+
+    // Tiên Duyên Đại Chiến (2812) is split by role: the main keeps the shared
+    // package, the clone gathers chests through the marryBattle module. A cast
+    // or a 310 ring approach from here retargeted the clone and cancelled the
+    // native gather, so the clone never picked anything up.
+    if(tienDuyenClone()){release();S.reason='tien_duyen_clone_chest_owner';return;}
 
     __getKVPV11()?.releaseOutsideScope?.();
 

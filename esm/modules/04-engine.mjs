@@ -43727,11 +43727,18 @@ __esmLocal2587=history;
 
   };
 
+  // A native selectTar that never turns into a gather used to freeze the clone
+  // on that chest forever (the event showed "không nhặt đồ" on the clone). Retry
+  // a bounded number of times, then skip the chest for a while so the next one
+  // can be taken instead of waiting on a chest the client never started.
+  const PENDING_RETRY_MS=8000,PENDING_RETRY_LIMIT=3,CHEST_SKIP_MS=20000;
+
   const S={timer:null,phase:'waiting',reason:'starting',lastActionAt:0,
 
     previousMap:null,pendingId:null,pendingSince:0,ackSeen:false,
 
-    hits:0,chestTargets:0,observedLoot:0,errors:0,lastError:'',history:[]};
+    hits:0,chestTargets:0,observedLoot:0,errors:0,lastError:'',history:[],
+    pendingTries:Object.create(null),chestSkip:Object.create(null),pickRetries:0};
 
   const now=__captureESMFunction((__esmLocal2589=(()=>Date.now())),"now");
 
@@ -43741,7 +43748,17 @@ __esmLocal2587=history;
 
     String(W.__KVPV_OWN_ACTOR_ID)===actor() && !W.__KVPV_UNIVERSAL_HALTED)),"owned");
 
-  const role=__captureESMFunction((__esmLocal2592=(()=>actor()===C.mainId?'main':actor()===C.cloneId?'clone':'none')),"role");
+  // C.mainId defaults to this tab's own actor and C.cloneId starts empty, so the
+  // ID comparison alone reported 'main' on EVERY tab. The clone then took the
+  // main branch, attacked the Boss and never gathered a chest. The explicit
+  // per-actor role from the desktop profile wins; IDs stay as the fallback.
+  const role=__captureESMFunction((__esmLocal2592=(()=>{
+    let explicit='';
+    try{const r=String(W.KVPV_DESKTOP_CONTROL?.status?.()?.companionRole??'').toLowerCase();explicit=r==='main'||r==='clone'?r:'';}
+    catch(_){explicit='';}
+    if(explicit)return explicit;
+    return actor()===C.mainId?'main':actor()===C.cloneId?'clone':'none';
+  })),"role");
 
   const map=__captureESMFunction((__esmLocal2593=(()=>Number(_Ba?._$a?._yo?.ins?.intoSce?.[0]))),"map");
 
@@ -43955,7 +43972,44 @@ __esmLocal2606=attack;
 
       }
 
-      const choices=available();
+      // A selection that never turned into a gather kept the clone waiting on
+      // the same chest for the whole fight. Retry it a bounded number of times,
+      // then skip that chest so another one can be collected.
+      if(S.pendingId!=null && now()-Number(S.pendingSince||0)>=PENDING_RETRY_MS){
+
+        const stuckId=S.pendingId,tries=Number(S.pendingTries[stuckId]||0);
+
+        if(tries<PENDING_RETRY_LIMIT){
+
+          S.pendingTries[stuckId]=tries+1;S.pickRetries++;
+
+          note('loot','Chọn lại rương '+stuckId+' (lần '+(tries+1)+'): native chưa bắt đầu thu thập');
+
+        }else{
+
+          S.chestSkip[stuckId]=now()+CHEST_SKIP_MS;
+
+          note('loot','Bỏ qua rương '+stuckId+' sau '+tries+' lần thử');
+
+        }
+
+        S.pendingId=null;S.ackSeen=false;
+
+      }
+
+      const choices=[];
+
+      for(const box of available()){
+
+        const until=Number(S.chestSkip[box.id]||0);
+
+        if(until>now())continue;
+
+        if(until)delete S.chestSkip[box.id];
+
+        choices.push(box);
+
+      }
 
       if(choices.length){
 
@@ -43967,7 +44021,7 @@ __esmLocal2606=attack;
 
           S.phase='waiting-chest';
 
-          S.reason=now()-S.pendingSince>12000?'Đang chờ kết quả rương, KHÔNG gửi lại':'Đã chọn rương, đang chờ client/server';
+          S.reason='Đã chọn rương, đang chờ client/server';
 
           return status();
 
@@ -44003,9 +44057,11 @@ __esmLocal2607=tick;
 
   function status(){return {version:'11.8.0',enabled:C.enabled,role:role(),actor:actor(),map:map(),
 
+    roleSource:(()=>{try{const r=String(W.KVPV_DESKTOP_CONTROL?.status?.()?.companionRole??'').toLowerCase();return r==='main'||r==='clone'?'desktop_profile':'actor_id_pair';}catch(_){return 'actor_id_pair';}})(),
+
     phase:S.phase,reason:S.reason,chests:inside()?liveBoxes().map(__captureESMFunction((__esmLocal2610=(x=>({slot:x.index,id:x.id,owner:x.owner,expiry:x.expiry}))),"")):[],
 
-    pendingId:S.pendingId,chestTargets:S.chestTargets,observedLoot:S.observedLoot,
+    pendingId:S.pendingId,pendingTries:{...S.pendingTries},chestSkip:{...S.chestSkip},pickRetries:S.pickRetries,chestTargets:S.chestTargets,observedLoot:S.observedLoot,
 
     attackStarts:S.hits,errors:S.errors,lastError:S.lastError,
 
