@@ -1272,6 +1272,20 @@ __esmLocal72=cosmicReset;
 __esmLocal74=cosmicRank;
 
   // One native-ready basic may fill the TH visual tail without touching server cooldown.
+  // Slot-saturation probe. Decides which constraint actually gates damage:
+  //   ready  - the basic pool was non-empty, i.e. a basic cast was possible
+  //   cast   - that opportunity turned into a dispatched cast
+  //   reject - the pool was non-empty but the native selector refused every
+  //            candidate, so the slot was lost to rejection, not to a cooldown
+  //   empty  - nothing was ready at all, i.e. cooldowns were the limit
+  //   poolSum/choice - how many basics were ready at once. This is the signal
+  //            that actually separates the two regimes: a pool of one means
+  //            cooldowns gate the rotation and ordering is irrelevant (whatever
+  //            is ready gets cast anyway); a pool of two or more means cast slots
+  //            are the scarce resource and damage-per-cast ranking matters.
+  // Note ready === cast + reject by construction, so a "wasted slot" ratio built
+  // from those three would always read zero. Read-only; nothing depends on it.
+  const basicSlotSat={ready:0,cast:0,reject:0,empty:0,poolSum:0,choice:0};
   const thGap={enabled:false,windowMs:1200,lastAt:-Infinity,lastTarget:'',lastSerial:0,picking:false,attempts:0,accepted:0,blockedCooldown:0,lastBasic:null,ambiguousHits:0,measured:new Map()};
   function resetThGap(){thGap.lastAt=-Infinity;thGap.lastTarget='';thGap.lastSerial=0;thGap.picking=false;thGap.lastBasic=null;thGap.ambiguousHits=0;thGap.measured.clear();}
 __esmLocal76=resetThGap;
@@ -2581,6 +2595,9 @@ __esmLocal175=tqActiveExtraIds;
         pace.weave=!orderedBasic.length;
         pace.cdBlocked=false;
       }else if(orderedBasic.length){
+        basicSlotSat.ready++;
+        basicSlotSat.poolSum+=orderedBasic.length;
+        if(orderedBasic.length>1)basicSlotSat.choice++;
         // orderedBasic is filtered to ready rows and ranked by measured damage,
         // but it used to be walked from index 0 every ask. pace.basicCursor was
         // written and never read, so 8005 (highest multiplier) won forever once
@@ -2625,7 +2642,8 @@ __esmLocal175=tqActiveExtraIds;
           // instead of offering it again on the next 1 ms tick.
           holdBasic(chosen,'native_rejected');
         }
-        if(id<0){ST.askMisses++;pace.pending=null;return -1;}
+        if(id<0){basicSlotSat.reject++;ST.askMisses++;pace.pending=null;return -1;}
+        basicSlotSat.cast++;
         const next=basicStreak+1;
         if(pace.weave===true&&sweepIds.length&&!sweepPool.length){
           // The weave is armed but every Tuyet Hoc is inside its native cooldown.
@@ -2642,7 +2660,7 @@ __esmLocal175=tqActiveExtraIds;
           pace.weave=sweepIds.length>0&&next>=cadence;
           pace.cdBlocked=false;
         }
-      }else{pace.pending=null;return -1;}
+      }else{basicSlotSat.empty++;pace.pending=null;return -1;}
     }finally{W.KVPV_PLAYER_ASK_OPEN=askOpenBefore;}
     ST.askTries+=tries;
     if(tries>1)ST.askFallbacks++;else ST.askFirstHit++;
@@ -4688,7 +4706,14 @@ __esmLocal299=status;
 
       skills:ready.map(__captureESMFunction((__esmLocal306=(x=>({...x,...stats(occ,x.id),verifiedDistance:supportedDistance(occ,x.id),verified:verified(occ,x.id)}))),"")),
 
-      afterTHWaitMs:CFG.afterTHWaitMs,tqThPaceMs:CFG.tqThPaceMs,skillPriority,hitRotate:{enabled:hitRotate.enabled,phase:hitRotate.phase,basicAt:hitRotate.basicAt,blockSize:basicRotation().length,lastTh:hitRotate.lastTh,hits:hitRotate.hits,switches:hitRotate.switches,thCasts:hitRotate.thCasts,basicCasts:hitRotate.basicCasts,fallbacks:hitRotate.fallbacks},cooldownForce:{enabled:cooldownForce.enabled,nativeCooldown:true},basicHitQuota:mixed.hitQuota,basicAskMs:CFG.basicAskMs,targetGraceMs:CFG.targetGraceMs,targetGraceHits:ST.targetGraceHits,targetLostMs:ST.targetLostAt?Date.now()-ST.targetLostAt:null,dominantBasicPicks:ST.dominantBasicPicks??0,basicBiasEvery:CFG.basicBiasEvery,basicFairEvery:CFG.basicFairEvery,fairBasicPicks:ST.fairBasicPicks??0,askDedupeMs:CFG.askDedupeMs,basicNativeOrder:CFG.basicNativeOrder!==false,basicPool:ST.basicPool??[],scopeLoss:{...(ST.scopeLoss??{})},basicRetry:{holdMs:CFG.basicRetryMs,fails:basicRetry.fails,skips:basicRetry.skips,held:[...basicRetry.hold.keys()],last:basicRetry.last},confirmedSinceTH:mixed.confirmedSinceTH,thCycles:mixed.thCycles,primaryBasicEnabled:tqFive?.active()||mixed.primary,primaryBasicSkillId:primaryBasicId(),primaryBasicClientWaitMs:tqFive?.active()?tqFive.wait():mixed.basicPaceMs,primaryBasicNativeCooldown:!tqFive?.active()&&mixed.basicPaceMs===null,primaryBasicBurstBeforeSkill:basicQuota(),basicRotation:basicRotation(),
+      afterTHWaitMs:CFG.afterTHWaitMs,tqThPaceMs:CFG.tqThPaceMs,skillPriority,hitRotate:{enabled:hitRotate.enabled,phase:hitRotate.phase,basicAt:hitRotate.basicAt,blockSize:basicRotation().length,lastTh:hitRotate.lastTh,hits:hitRotate.hits,switches:hitRotate.switches,thCasts:hitRotate.thCasts,basicCasts:hitRotate.basicCasts,fallbacks:hitRotate.fallbacks},cooldownForce:{enabled:cooldownForce.enabled,nativeCooldown:true},basicHitQuota:mixed.hitQuota,basicAskMs:CFG.basicAskMs,targetGraceMs:CFG.targetGraceMs,targetGraceHits:ST.targetGraceHits,targetLostMs:ST.targetLostAt?Date.now()-ST.targetLostAt:null,basicSlotSat:(()=>{const r=basicSlotSat.ready,e=basicSlotSat.empty,
+        avg=r>0?basicSlotSat.poolSum/r:0,choicePct=r>0?basicSlotSat.choice/r*100:0,
+        idle=(r+e)>0?e/(r+e)*100:0,
+        regime=r<20?'unknown':avg<1.25?'cooldowns':choicePct>=50?'slots':'mixed';
+        return {ready:r,cast:basicSlotSat.cast,reject:basicSlotSat.reject,empty:e,
+          avgPoolSize:Math.round(avg*100)/100,choicePct:Math.round(choicePct*10)/10,
+          idlePct:Math.round(idle*10)/10,
+          nativeRejectPct:r>0?Math.round(basicSlotSat.reject/r*1000)/10:0,regime};})(),dominantBasicPicks:ST.dominantBasicPicks??0,basicBiasEvery:CFG.basicBiasEvery,basicFairEvery:CFG.basicFairEvery,fairBasicPicks:ST.fairBasicPicks??0,askDedupeMs:CFG.askDedupeMs,basicNativeOrder:CFG.basicNativeOrder!==false,basicPool:ST.basicPool??[],scopeLoss:{...(ST.scopeLoss??{})},basicRetry:{holdMs:CFG.basicRetryMs,fails:basicRetry.fails,skips:basicRetry.skips,held:[...basicRetry.hold.keys()],last:basicRetry.last},confirmedSinceTH:mixed.confirmedSinceTH,thCycles:mixed.thCycles,primaryBasicEnabled:tqFive?.active()||mixed.primary,primaryBasicSkillId:primaryBasicId(),primaryBasicClientWaitMs:tqFive?.active()?tqFive.wait():mixed.basicPaceMs,primaryBasicNativeCooldown:!tqFive?.active()&&mixed.basicPaceMs===null,primaryBasicBurstBeforeSkill:basicQuota(),basicRotation:basicRotation(),
 
       excludedBasicSkillIds:tqFive?.active()?[]:[...excludedBasics],tianQuanFiveBasics:tqFive?.report()??null,
 
