@@ -676,11 +676,14 @@ __esmLocal1=activity;
   // Không đọc thêm nguồn mới, không gọi blockingRedIds()/pollingGap().
   function buildCandidates(state,gate,funds){
     const list=[];
-    const add=(id,label,capability,progress,event,resource,risk,reason)=>{
+    const add=(id,label,capability,progress,event,resource,risk,reason,preconditions)=>{
       list.push({id,label,capability,reason,
+        preconditions:Array.isArray(preconditions)?preconditions:[],
         objectives:{progress:clamp01(progress),event:clamp01(event),
           resource:clamp01(resource),risk:clamp01(risk)}});
     };
+    const step=(id,ok,reason,source)=>({id,ok:ok===true,reason:textOf(reason,80),
+      source:String(source||'')});
     const scope=state.scope||{},activity=state.activity||{},map=state.map||{};
     const resources=state.resources||{},goals=state.goals||{};
     const eventFacts=gate.facts?.event||{known:false,reservation:null};
@@ -696,29 +699,47 @@ __esmLocal1=activity;
     add('event','Chạy event đang giữ','stage',eventProgress,
       reservation?1:0.1,spend,
       (reservation&&reservation.requiresManualEntry?0.8:0.3)+riskBase,
-      reservation?'event_reservation:'+reservation.key:'no_event_reservation');
+      reservation?'event_reservation:'+reservation.key:'no_event_reservation',
+      [step('event_reservation',!!reservation,
+          reservation?'reservation:'+reservation.key:'no_event_reservation','KVPV.timeline'),
+       step('event_manual_entry',!(reservation&&reservation.requiresManualEntry===true),
+          reservation&&reservation.requiresManualEntry?'requires_manual_entry':'auto_entry_ok',
+          'KVPV.timeline')]);
     const trial=resources.dailyTrial;
     add('daily_trial','Daily trial','daily',
       trial&&trial.enabled?(trial.inFlight?0.85:0.75):0,neutralEvent,spend,
       (trial&&trial.inFlight?0.4:0.2)+riskBase,
       trial?(trial.enabled?(trial.inFlight?'trial_in_flight':'trial_ready'):
-        'trial_disabled'):'trial_unavailable');
+        'trial_disabled'):'trial_unavailable',
+      [step('trial_enabled',trial&&trial.enabled===true,
+          trial?'trial_enabled':'trial_unavailable','KVPV_DAILY_TRIAL'),
+       step('trial_idle',!(trial&&trial.inFlight===true),
+          trial&&trial.inFlight?'trial_in_flight':'trial_idle','KVPV_DAILY_TRIAL')]);
     const inside=scope.inside===true;
     add('stage_progress','Vượt ải hiện tại','stage',
       inside?0.9:(map.id!=null?0.5:0.2),neutralEvent,0.8,
       (inside?(scope.stageBossMatches===false?0.5:0.3):0.6)+riskBase,
-      inside?'far_scope_inside:'+textOf(scope.kind,24):'outside_far_scope');
+      inside?'far_scope_inside:'+textOf(scope.kind,24):'outside_far_scope',
+      [step('far_scope_inside',inside,inside?'inside':'outside_far_scope','KVPV_FAR_SCOPE'),
+       step('map_readable',map.id!=null,map.id!=null?'map:'+map.id:'map_id_unreadable','snapshot.map'),
+       step('boss_state_known',scope.stageBossMatches!==null,
+          scope.stageBossMatches===null?'boss_state_unknown':'boss_state_known','KVPV_FAR_SCOPE')]);
     const quest=goals.quest;
     add('quest_levelup','Quest lên cấp','side_work',
       quest&&quest.priority?0.8:0.2,neutralEvent,spend,
       0.2+riskBase,
       quest?(quest.priority?'level_up_quest_priority':textOf(quest.reason,60)||'quest_idle'):
-        'quest_unavailable');
+        'quest_unavailable',
+      [step('quest_priority',quest&&quest.priority===true,
+          quest?(quest.priority?'level_up_quest_priority':textOf(quest.reason,60)||'quest_idle'):
+            'quest_unavailable','KVPV_QUEST_PRIORITY')]);
     const redDot=goals.redDot;
     add('red_dot','Dọn red-dot','side_work',
       redDot&&redDot.ownsProgression===true?0.5:0.25,neutralEvent,0.9,
       0.15+riskBase,
-      redDot&&redDot.ownsProgression===true?'owns_progression':'not_owner');
+      redDot&&redDot.ownsProgression===true?'owns_progression':'not_owner',
+      [step('owns_progression',redDot&&redDot.ownsProgression===true,
+          redDot&&redDot.ownsProgression===true?'owns_progression':'not_owner','red_dot')]);
     return list;
   }
 
@@ -784,6 +805,7 @@ __esmLocal1=activity;
       ranked.push({capability,id:candidate.id,label:candidate.label,score,
         executable,verdict:executable?'executable':'below_threshold',
         reason:candidate.reason,
+        preconditions:candidate.preconditions.map(item=>({...item})),
         contributions:{progress:round4(weights.progress*o.progress),
           event:round4(weights.event*o.event),
           resource:round4(weights.resource*o.resource),
@@ -800,6 +822,35 @@ __esmLocal1=activity;
       confidence:ranked.length?(chosen?'nominal':'reduced'):'none'};
   }
 
+  /* ---- M6 Action Planner (advisory, preconditions only) ------------------
+   * Phân rã ứng viên đã chọn thành checklist điều kiện tiên quyết có thứ tự.
+   * KHÔNG nêu tên API native nào để thực thi: mỗi bước chỉ là một phép kiểm
+   * tra đọc được từ snapshot/constraints. Việc ánh xạ bước -> lời gọi native
+   * thuộc M7 và phải xác minh chữ ký RPC trước khi viết.
+   */
+  function actionPlan(options){
+    const at=Date.now();
+    const decision=options?.decision&&typeof options.decision==='object'?
+      options.decision:choose(options);
+    const base={version:1,actor:decision.actor,at,ageMs:decision.ageMs,
+      quality:decision.quality,threshold:decision.threshold,candidate:null,
+      score:null,gate:null,steps:[],ready:false,blockedBy:[],
+      confidence:decision.confidence};
+    if(stateEngine.enabled!==true||decision.quality==='unavailable')
+      return {...base,quality:'unavailable',
+        blockedBy:[{step:'choose',reason:'decision_unavailable',source:'choose'}]};
+    const entry=decision.chosen;
+    if(!entry)return {...base,
+      blockedBy:[{step:'choose',reason:'no_candidate_above_threshold',source:'choose'}]};
+    const steps=(entry.preconditions||[]).map((item,index)=>({index,id:item.id,
+      ok:item.ok===true,reason:item.reason,source:item.source}));
+    const blockedBy=steps.filter(item=>!item.ok)
+      .map(item=>({step:item.id,reason:item.reason,source:item.source}));
+    return {...base,candidate:entry.id,score:entry.score,
+      gate:{capability:entry.capability,allowed:true},
+      steps,ready:blockedBy.length===0,blockedBy};
+  }
+
   /* ---- M4 Observation harness (shadow, read-only) ------------------------
    * Lấy mẫu choose() trên timer auto-PvE sẵn có (1 s), tiết chế 5 s/lần, ghi
    * vào ring buffer có giới hạn. KHÔNG hành động theo mẫu và KHÔNG đổi kết quả
@@ -809,7 +860,8 @@ __esmLocal1=activity;
   const shadowEngine={enabled:true,sampleMs:5000,maxSamples:60,maxLog:40};
   const shadowRing=[];
   const shadowStats={samples:0,ok:0,partial:0,unavailable:0,chosen:0,noChoice:0,
-    flips:0,attributed:0,agree:0,lastAt:0,lastQuality:'',lastChosen:'',lastError:''};
+    flips:0,ready:0,notReady:0,attributed:0,agree:0,lastAt:0,lastQuality:'',
+    lastChosen:'',lastError:''};
   const shadowByChoice=Object.create(null);
 
   function shadowOwner(){
@@ -833,9 +885,15 @@ __esmLocal1=activity;
     }
     const top=decision.ranked[0]||null,second=decision.ranked[1]||null;
     const chosenId=decision.chosen?.id??null;
+    // M6: lấy checklist tiên quyết của lựa chọn tốt nhất để biết nó có thật sự
+    // chạy được ngay hay không. Dùng lại decision vừa tính, không gọi choose lần 2.
+    let plan=null;
+    try{plan=actionPlan({decision});}catch(_){plan=null;}
     const row={at,quality:decision.quality,chosen:chosenId,
       top:top?top.score:null,second:second?second.score:null,
       gap:top&&second?round4(top.score-second.score):null,
+      ready:plan?plan.ready===true:null,
+      block:plan&&plan.blockedBy.length?plan.blockedBy[0].step:null,
       owner:shadowOwner(),activity:decision.facts?.activity??null,
       allowed:decision.allowed.length,denied:decision.excluded.length,
       unknown:decision.blocked.length,
@@ -847,6 +905,8 @@ __esmLocal1=activity;
       if(row.agree)shadowStats.agree++;
     }
     if(row.flip)shadowStats.flips++;
+    if(row.ready===true)shadowStats.ready++;
+    else if(row.ready===false)shadowStats.notReady++;
     if(decision.quality==='unavailable')shadowStats.unavailable++;
     else if(decision.quality==='partial')shadowStats.partial++;
     else shadowStats.ok++;
@@ -870,6 +930,7 @@ __esmLocal1=activity;
       quality:{ok:shadowStats.ok,partial:shadowStats.partial,
         unavailable:shadowStats.unavailable},
       chosen:shadowStats.chosen,noChoice:shadowStats.noChoice,flips:shadowStats.flips,
+      ready:{yes:shadowStats.ready,no:shadowStats.notReady},
       attribution:{samples:shadowStats.attributed,agree:shadowStats.agree},
       byChoice:{...shadowByChoice},
       last:shadowRing.length?{...shadowRing[shadowRing.length-1]}:null,
@@ -964,6 +1025,8 @@ __esmLocal2=plan;
     choose,
     // M5 Resource Budget: một nguồn duy nhất cho "được tiêu hay không".
     budget:()=>budget(snapshot({skipEventHold:true})),
+    // M6 Action Planner: checklist tiên quyết, không nêu API native.
+    actionPlan,
     // M4 Observation harness: lấy mẫu choose() để kiểm chứng, không hành động.
     shadow:Object.freeze({config:shadowEngine,status:shadowStatus,log:shadowLog,
       reset:shadowReset,observe:actual=>shadowSample(actual)}),
