@@ -769,7 +769,7 @@ export function initialize(){
   // 1ms scan and interleaved basics/TH. The tower modules call the same setters
   // again (idempotent); tqFive.active() still gates the five-basics profile to
   // the three tower scopes, so other maps keep their native range/owner gates.
-  const CFG={min:300,max:310,goal:302,tolerance:5,scanMs:1,basicOnly:false,basicAnimationSpeed:99,tqBasicVisualSpeed:1,tqTuyetHocVisualSpeed:99,clientPaceMs:null,afterTHWaitMs:0,moveWaitMs:150,castTtlMs:3500,minCastConfirmations:2,paceMs:1,tqThPaceMs:1,basicAskMs:1,basicRetryMs:0,targetGraceMs:1500,basicBiasEvery:1,basicFairEvery:6,askDedupeMs:0,basicNativeOrder:true,thAnimGuardMs:400,tailCutWindowMs:250};
+  const CFG={min:300,max:310,goal:302,tolerance:5,scanMs:1,basicOnly:false,basicAnimationSpeed:99,tqBasicVisualSpeed:1,tqTuyetHocVisualSpeed:99,clientPaceMs:null,afterTHWaitMs:0,moveWaitMs:150,castTtlMs:3500,minCastConfirmations:2,paceMs:1,tqThPaceMs:1,basicAskMs:1,basicRetryMs:0,targetGraceMs:1500,basicBiasEvery:1,basicFairEvery:6,askDedupeMs:0,basicNativeOrder:true,thAnimGuardMs:400,tailCutWindowMs:250,positionCastBypassMs:2500,commitWindowMs:120};
   // All three far-ring scopes live in the 300..310 cast band and stand at its
   // outer 310 edge with no extra tolerance.
   const FAR_RING_GOAL=310,FAR_RING_MIN=300,FAR_RING_MAX=310;
@@ -883,7 +883,7 @@ __esmLocal43=setScanInterval;
 
     timer:null,lastTickAt:null,timerRepairs:0,casts:[],proofs:new Map(),evidence:new Map(),stats:new Map(),seen:new Set(),blocked:0,skillWaits:0,
 
-    moves:0,castAttempts:0,confirmedPairs:0,basicImpactSerial:null,basicImpactAt:null,basicTailReleases:0,lastDistance:null,lastHitDistance:null,
+    moves:0,castAttempts:0,confirmedPairs:0,positioningSince:0,positionCastBypass:0,basicImpactSerial:null,basicImpactAt:null,basicTailReleases:0,lastDistance:null,lastHitDistance:null,
 
     arrivalSample:null,arrivalSnap:false,positionSample:null,positionRetries:0,positionOffset:0,positionCommands:0,positionPause:null,positionRecovery:0,movement:[],positioning:true,ownMove:false,moveGoal:null,lastInvocation:-Infinity,lastTHAt:-Infinity,fastCasts:0,blockedSteering:0,tqWeaveTuyet:false,tqTuyetCursor:0,askTries:0,askFallbacks:0,askMisses:0,askFirstHit:0,thCooldownSkips:0,thCastAt:{},extraHits:0,jumpInBasicSkips:0,farRingJumpSkips:0,burstThSkips:0,foreignHits:0,foreignDamage:0,foreignById:{},zeroById:{},unconfirmedById:{},thHitAt:[],thSeen:0,thLanded:0,
 
@@ -2306,6 +2306,11 @@ __esmLocal175=tqActiveExtraIds;
       pace.pending={id,at:now};
       return id;
     }
+    // A pending id the caller never committed used to be replayed forever:/r/n    // askDedupeMs 0 keeps returning it, mapSkillSweepCommit() rejects it once
+    // its 40ms window has passed, and no new pick is ever made - the sweep
+    // looks alive (askTries rising) while nothing is dispatched. Drop it past
+    // the cast TTL so the next ask picks again.
+    if(pace.pending&&now-Number(pace.pending.at||0)>Math.min(500,Math.max(40,Number(CFG.castTtlMs)||3500)))pace.pending=null;
     if(pace.pending&&now-pace.pending.at<=askDedupe())return pace.pending.id;
     if(now-Number(W.KVPV_PLAYER_ASK_AT??-Infinity)<basicAskGap())return -1;
     const variety=tqSkillVariety;
@@ -2488,8 +2493,7 @@ __esmLocal175=tqActiveExtraIds;
           const got=Number(sweepPick(pick,selector,[[chosen,0,0]],[],1));
           if(got===chosen){id=chosen;pace.cursor=preferredTh>0||tqThMode?0:(start+i+1)%list.length;break;}
         }
-        if(id<0){ST.askMisses++;return -1;}
-        ST.lastThCastAt=now;
+        if(id<0){ST.askMisses++;pace.pending=null;return -1;}
         pace.basicStreak=0;
         pace.weave=!orderedBasic.length;
         pace.cdBlocked=false;
@@ -2532,7 +2536,7 @@ __esmLocal175=tqActiveExtraIds;
           // instead of offering it again on the next 1 ms tick.
           holdBasic(chosen,'native_rejected');
         }
-        if(id<0){ST.askMisses++;return -1;}
+        if(id<0){ST.askMisses++;pace.pending=null;return -1;}
         const next=basicStreak+1;
         if(pace.weave===true&&sweepIds.length&&!sweepPool.length){
           // The weave is armed but every Tuyet Hoc is inside its native cooldown.
@@ -2549,7 +2553,7 @@ __esmLocal175=tqActiveExtraIds;
           pace.weave=sweepIds.length>0&&next>=cadence;
           pace.cdBlocked=false;
         }
-      }else return -1;
+      }else{pace.pending=null;return -1;}
     }finally{W.KVPV_PLAYER_ASK_OPEN=askOpenBefore;}
     ST.askTries+=tries;
     if(tries>1)ST.askFallbacks++;else ST.askFirstHit++;
@@ -2558,11 +2562,11 @@ __esmLocal175=tqActiveExtraIds;
   }
   function mapSkillSweepCommit(pace,id){
     const pending=pace?.pending;
-    if(!pending||Number(pending.id)!==Number(id)||Date.now()-pending.at>40)return false;
+    if(!pending||Number(pending.id)!==Number(id)||Date.now()-pending.at>Math.max(40,Number(CFG.commitWindowMs)||120))return false;
     W.KVPV_TH_POLICY?.record?.(Number(id));
     // Start the Tuyet Hoc cooldown here: commit means the cast was actually
     // dispatched, and the client will not stamp the row for us.
-    if(isTuyetHocSkill(Number(id)))ST.thCastAt[Number(id)]=Date.now();
+    if(isTuyetHocSkill(Number(id))){ST.thCastAt[Number(id)]=Date.now();ST.lastThCastAt=Date.now();}
     // The shared PvE sweep never arms strict chain. Waiting for unique server
     // damage before the next ask costs 500ms (or a 1500ms backoff after two
     // misses) and reads as a stall after a Tuyet Hoc burst. Direct PvP callers
@@ -3018,7 +3022,24 @@ __esmLocal214=atPosition;
   function castReady(){
     const r=role();
     if(!canFight()){ST.castBlock='cannot_fight';return false;}
-    if(ST.positioning){ST.castBlock='positioning';return false;}
+    if(ST.positioning){
+      // Positioning must not become a cast freeze. When the mover gives up
+      // (position_stalled_bounded / position_oscillation_bounded) it parks the
+      // actor for up to 8s while ST.positioning stays true, and castReady()
+      // then rejects every ask: measured blockedBy.positioning 42 in one fight
+      // with no cast at all during the pauses. After positionCastBypassMs of
+      // continuous positioning a natively in-range target may cast; the
+      // movement controller keeps its own pause untouched.
+      if(!ST.positioningSince)ST.positioningSince=Date.now();
+      const bypass=Math.max(0,Number(CFG.positionCastBypassMs)||0);
+      if(bypass>0&&Date.now()-ST.positioningSince>=bypass&&r.c&&
+        (typeof r.c.isValidRange!=='function'||r.c.isValidRange()===true)){
+        ST.positionCastBypass=(Number(ST.positionCastBypass)||0)+1;
+        ST.castBlock='positioning_bypassed';return true;
+      }
+      ST.castBlock='positioning';return false;
+    }
+    ST.positioningSince=0;
     // During a Tian Quan wave the selected target can be a mob rather than the
     // promoted boss. Keep the actor on the ring, but let native isValidRange()
     // decide those close mob casts instead of requiring 310 from every mob.
@@ -4272,7 +4293,18 @@ __esmLocal266=bind;
 
       if(ST.positionPause){
 
-        if(Math.hypot(b.x-ST.positionPause.x,b.y-ST.positionPause.y)<20&&Date.now()-ST.positionPause.at<8000){ST.lastReason=ST.positionPause.reason;return;}
+        if(Math.hypot(b.x-ST.positionPause.x,b.y-ST.positionPause.y)<20&&Date.now()-ST.positionPause.at<8000){
+          // The pause exists so the mover stops fighting the waypoint; it must
+          // not stop the cast. Leaving ST.positioning true here froze every ask
+          // for the whole 8s window (blockedBy.positioning 42 on a live fight).
+          // Clear the cast gate, keep the movement pause, and cast from the
+          // paused spot when the target is natively in range and in target.
+          ST.positioning=false;ST.moveGoal=null;
+          ST.lastReason=ST.positionPause.reason+'_casting';
+          if(canFight()&&typeof r.c?.isValidTarget==='function'&&r.c.isValidTarget()===true&&
+            (typeof r.c?.isValidRange!=='function'||r.c.isValidRange()===true))fastCast(r,{recovering:true});
+          return;
+        }
 
         ST.positionPause=null;ST.positionCommands=0;ST.positionRetries=0;ST.positionOffset=0;
 
@@ -4440,7 +4472,7 @@ __esmLocal299=status;
       combatRunning:ST.running&&combatOwner()?.running===true,combatPhase:ST.running?combatOwner()?.phase:'OFF',
 
 
-      positionTolerance:CFG.tolerance,positionRetries:ST.positionRetries,positionWaypointExtra:ST.positionOffset,nativeArrivalSnap:ST.arrivalSnap,nativeArrivalExtraTolerance:ST.arrivalSnap?1:0,movementCommands:ST.moves,recoveryResumes:ST.resumes,hitrunPhase:ST.lastOwnerPhase,
+      positionTolerance:CFG.tolerance,positionRetries:ST.positionRetries,positionCastBypass:ST.positionCastBypass??0,positionCastBypassMs:CFG.positionCastBypassMs,positionWaypointExtra:ST.positionOffset,nativeArrivalSnap:ST.arrivalSnap,nativeArrivalExtraTolerance:ST.arrivalSnap?1:0,movementCommands:ST.moves,recoveryResumes:ST.resumes,hitrunPhase:ST.lastOwnerPhase,
 
       positioning:ST.positioning,castBlock:ST.castBlock,blockedBy:ST.blockedBy,ringRecovery:{at:ST.ringRecoveryAt,distance:ST.ringRecoveryDistance,retries:ST.ringRecoveryRetries},centreTap:{...ST.centerTap},centreTapMs:{inMs:CENTRE_TAP_IN_MS,outMs:CENTRE_TAP_OUT_MS,stallMs:CENTRE_TAP_STALL_MS,radius:CENTRE_TAP_RADIUS,scopes:FAR_RING_SCOPES.slice()},lastBossKey:ST.lastBossKey,lastBossPos:ST.lastBossPos?{...ST.lastBossPos}:null,farRecoveries:ST.farRecoveries||0,farRecoveryLast:ST.farRecoveryLast??null,paceMs:currentPace(),scanMs:CFG.scanMs,scheduledScanMs:ST.scheduledScanMs,effectiveScanMs:effectiveScanMs(),farAskGapMs:Number(W.KVPV_FAR_ASK_GAP_MS??30),adaptivePacing:pacer?.status()??null,fastCasts:ST.fastCasts,blockedNativeSteering:ST.blockedSteering,
 
