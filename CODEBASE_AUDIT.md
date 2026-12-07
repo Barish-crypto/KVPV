@@ -1552,3 +1552,31 @@ Native chỉ gọi `challenge(mapId)` khi `curWare === cfg[2]`. Sau reset/thoát
 **Verify**: `node --check` + `git -c core.whitespace=cr-at-eol diff --check` sạch; `npm run build` → V1 `3ad674fe18d6` (127 module), ESM `f108c833abc3`, Android đồng bộ. Sau build acc phụ ở Linh Lung (`2021`), `TH300.fastCasts=48`, `KVPV_INIT_ERRORS={}`, không còn kẹt common-scene TQ; `commonRecovers=0` nên nhánh recover mới chưa được tập huấn live. Không chạy test suite theo chỉ thị dự án.
 
 **Giới hạn**: vẫn tôn trọng `document.hidden` và throttle 10 phút của `recover()`; nếu bị từ chối thì nhả key và quay lại vòng exit 60 s, không ép relogin. Cần một ca common-exit nuốt thật để thấy `commonRecovers` tăng.
+
+## #96 — Hybrid AI Decision Engine M1–M10 trong `43-context-brain.mjs` (build `fecb0d229704`)
+
+**Bối cảnh**: KVPV có **ba cơ chế veto** độc lập (scene lease 4 s, combat lane `player|companion|movement|manual`, stage ownership 15 s) nhưng **không có vòng lặp chấm điểm** nào trả lời "trong các việc đang mở, việc nào đáng làm ngay". Bảy tầng dưới đây bổ sung đúng khoảng trống đó, **tất cả chỉ đọc / advisory**, nằm gọn trong một module sẵn có thay vì tạo engine riêng.
+
+| M | Tầng | API | Dòng | Build |
+|---|---|---|---|---|
+| M1 | State Analysis | `snapshot()`, `analyse()` | +186 | `346c7aa46e79` |
+| M2 | Unified Rule Engine | `constraints()` | +186 | `f8ed66149e6a` |
+| M3 | Decision | `choose()` | +138 | `002c3ce83d77` |
+| M4 | Observation (shadow) | `shadow.{status,log,reset,observe}` | +96 | `2033f5fe6678` |
+| M5 | Resource Budget | `budget()` | +36/−7 | `d728bf1b64a2` |
+| M6 | Action Planner | `actionPlan()` | +70/−7 | `044d9c80b39e` |
+| M7 | Execution Gate | `execute()`, `execution` | +44/−2 | `436b5c18a6ea` |
+| M10 | Safety/Recovery | `guard.{status,reset}`, `health()` | +77 | `bc565f0264a6` |
+
+**Bất biến đã giữ**: `allowKNB:false` (M2 luôn `deny` `spend_knb` với `severity:'block'`; M5 phơi `knbViolation` nếu policy bật), material reserve (M5 hạ `materialFactor` 0.7→0.4 khi reserve bật), Events > Daily (M2 cross-check: reservation còn hiệu lực mà trọng tài báo clear ⇒ `unknown`; M3 cho `event` điểm urgency 1.0), một sender (không tầng nào gọi RPC/combat/moveTo/recovery), actor isolation (cache khoá theo actor, lệch ⇒ `unavailable`), không timer mới (M4 neo vào `autoPveTick` 1 s sẵn có), `EVENT_PRIORITY.hold()` không bị gọi từ tầng thuần (dùng `timeline.reservation()`, cache key có cờ `skip`).
+
+**Phát hiện trong quá trình làm**:
+1. `01-parallel-actions.start()` luôn trả `false` với `reason:'red_dot_only'` và `tick()` thoát ngay dòng đầu ⇒ module **đang tắt hoàn toàn**, không còn là consumer của `activity()`. Vì vậy M4 không đặt shadow ở đó.
+2. **Lỗi M3↔M6**: `daily_trial` cho `progress` cao hơn khi `inFlight` (0.85 > 0.75) ⇒ engine chọn trial đang chạy, rồi `actionPlan` chặn bằng `trial_idle`. Đã sửa `0.85 → 0.3`, bỏ risk thừa. Kiểm lại: trial ready `0.5225` (executable), trial in-flight `0.3650` (không), event 3 phút vẫn `0.71` và thắng.
+3. **Knapsack (M5 theo lộ trình cũ) không làm được**: `phongThuyCandidates()` (`src/04-engine.js:8599`) trả `{current,itemId,need,have,remain}` tức có cost thật, nhưng `KVPV_UPGRADES.phongThuyCanNang()` gọi `console.table` (side effect, không được gọi trong hot path) và **không có nguồn value** để so sánh upgrade ⇒ mọi knapsack sụp về cheapest-first, đúng cái `phongThuyTask()` đã làm. Đã hoãn, ghi lý do trong output (`knapsack:'deferred_no_value_source'`).
+
+**M7 chưa nối dây**: `EXECUTION_ENABLED` là hằng `false`; `execute()` luôn trả `executed:false` (literal, không phải biến) nên không có nhánh nào gọi native kể cả khi bị sửa. `EXECUTION_CONTRACT` chỉ ghi entry point đã đọc thấy: `stage_progress → KVPV_DAILY.tuVuotIdle` (verified), 4/5 còn lại `module:null, verified:false`. Bật thật cần: xác minh chữ ký RPC 4 executor còn lại + sửa hằng + chỉ đạo trực tiếp.
+
+**Cách kiểm chứng khi chạy thật** (chưa thực hiện): gọi `KVPV_CONTEXT_BRAIN.health()` — một lời gọi trả cả bảy tầng. Đọc `shadow.status()`: `quality.unavailable` cao ⇒ M1 không đọc được dữ liệu; `noChoice` ~100% ⇒ ngưỡng/trọng số sai; `flips` lớn ⇒ lựa chọn dao động; `ready.no` cao ⇒ tiên quyết M6 chặn. Chỉnh lúc chạy được: `stateEngine.decision.threshold/.weights`, `stateEngine.budget.materialFactor*`, `shadow.config.sampleMs`, `guard.config.*`.
+
+**Giới hạn**: **không tầng nào đã chạy trong game** — toàn bộ xác minh là build + đọc source + kiểm số học bằng `node -e`. M8 (Feedback) và M9 (Learning) **chưa làm** vì M7 đóng cứng, không có kết quả thực thi để phản hồi hay học. Rollback: `stateEngine.setEnabled(false)` (mọi tầng trả `unavailable`), hoặc `git revert` từng commit.

@@ -752,6 +752,11 @@ __esmLocal1=activity;
    * gọi trong hot path. Vì vậy perItemSpendable báo 'unavailable' thật thà thay
    * vì đoán, và knapsack bị hoãn cho tới khi có nguồn value thật.
    */
+  // Knob runtime cho M5: chỉnh mức phạt chi tiêu mà không cần rebuild bundle.
+  const budgetEngine={materialFactorActive:0.4,materialFactorIdle:0.7};
+  const budgetFactor=active=>clamp01(active?budgetEngine.materialFactorActive:
+    budgetEngine.materialFactorIdle);
+
   function budget(state){
     const resources=state?.resources||{};
     const reserve=resources.materialReserve||null;
@@ -761,7 +766,7 @@ __esmLocal1=activity;
       knbAllowed,knbBlocked:true,knbViolation:knbAllowed,
       materialReserveActive:active,
       reserveApplications:reserve?finiteOrNull(reserve.applications):null,
-      materialFactor:active?0.4:0.7,
+      materialFactor:budgetFactor(active),
       perItemSpendable:'unavailable',
       perItemSpendableReason:'upgrade_candidates_read_triggers_console_table',
       knapsack:'deferred_no_value_source',
@@ -1153,6 +1158,8 @@ __esmLocal2=plan;
       config:stateEngine,
       // Trọng số/ngưỡng M3 chỉnh được lúc chạy, không cần rebuild bundle.
       decision:decisionEngine,
+      // Hệ số phạt chi tiêu của M5, chỉnh được lúc chạy.
+      budget:budgetEngine,
       setEnabled(value){stateEngine.enabled=value!==false;
         if(stateEngine.enabled!==true){snapCache.value=null;snapCache.at=0;
           analyseCache.value=null;analyseCache.at=0;quotaCache.value=null;quotaCache.at=0;
