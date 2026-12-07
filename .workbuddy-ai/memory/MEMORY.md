@@ -2,6 +2,8 @@
 Log ngày `.workbuddy-ai/memory/`; chi tiết `CODEBASE_AUDIT.md`. **User order**: đổi code/build ghi cả hai.
 
 ## Shortcut/build
+- **Đọc số live:** CDP `9222`, KVPV nằm trong **iframe** `kvpv-tjqy-center.choingay.vn`. Dùng `.workbuddy-ai/output/cdp-frame-eval.cjs`; entry **`KVPV_TH300.status()`** (module 08), build hash `KVPV_V1.build.id`. Extension **tự hot-reload** sau `npm run build` (context id đổi, trễ 5–10s, lúc đó `KVPV` undefined là bình thường).
+- **`50-companion-combat.mjs` ghi đè config của 08:** `SKILL_PACKAGE.basicBiasEvery/basicFairEvery` → `applySkillPackage()` set vào `KVPV_TH300` mỗi drift. Đặt 0 ⇒ bias tắt ⇒ round-robin thuần, mọi ranking của 08 vô hiệu. Đã đổi sang `1/12` (đảo lệnh 2026-12-07, build `724aa03ddfee`). Sửa config 08 mà quên chỗ này là công cốc.
 - "mở 2 acc" = junction `C:\Users\admin\.kvpv-edge-link` + `9222`; Default=...946, Profile3=...941.
 - Source `esm/modules/*.mjs` → build FULL/ESM/MANIFEST+Edge (core `live/core.cjs`); verify **`npm run build` only** (AGENTS.md hiện cấm test/scenarios). `install.ps1` stop host giữ EXE trước csc (CS0016). `node build-android.cjs` sau build để khớp userscript/ZIP.
 - `.gitignore` ignore `.workbuddy-ai/output/*`, ảnh/script OCR, `health_check_output.txt`; riêng `.workbuddy-ai/memory/` vẫn track.
