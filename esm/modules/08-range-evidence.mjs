@@ -2906,7 +2906,7 @@ __esmLocal194=basicPendingBlocks;
       return !allowedRetry;
     })),""))())&&
 
-    (ST.mode==='SCAN'||(verified(occ,id)&&Number.isFinite(d)&&d<=supportedDistance(occ,id)+0.01));}
+    (ST.mode==='SCAN'||!ringScope()||(verified(occ,id)&&Number.isFinite(d)&&d<=supportedDistance(occ,id)+0.01));}
 __esmLocal197=allowed;
 
 
