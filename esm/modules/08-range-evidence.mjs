@@ -883,7 +883,7 @@ __esmLocal43=setScanInterval;
 
     timer:null,lastTickAt:null,timerRepairs:0,casts:[],proofs:new Map(),evidence:new Map(),stats:new Map(),seen:new Set(),blocked:0,skillWaits:0,
 
-    moves:0,castAttempts:0,confirmedPairs:0,positioningSince:0,positionCastBypass:0,lastDispatchAt:0,stallRecoveries:0,stallLast:null,stallNextAt:0,strictStallSince:0,strictFallbacks:0,ownerRestarts:0,ownerLast:null,ownerNextAt:0,basicImpactSerial:null,basicImpactAt:null,basicTailReleases:0,lastDistance:null,lastHitDistance:null,
+    moves:0,castAttempts:0,confirmedPairs:0,positioningSince:0,positionCastBypass:0,positionStaleClears:0,lastDispatchAt:0,stallRecoveries:0,stallLast:null,stallNextAt:0,strictStallSince:0,strictFallbacks:0,ownerRestarts:0,ownerLast:null,ownerNextAt:0,basicImpactSerial:null,basicImpactAt:null,basicTailReleases:0,lastDistance:null,lastHitDistance:null,
 
     arrivalSample:null,arrivalSnap:false,positionSample:null,positionRetries:0,positionOffset:0,positionCommands:0,positionPause:null,positionRecovery:0,movement:[],positioning:true,ownMove:false,moveGoal:null,lastInvocation:-Infinity,lastTHAt:-Infinity,fastCasts:0,blockedSteering:0,tqWeaveTuyet:false,tqTuyetCursor:0,askTries:0,askFallbacks:0,askMisses:0,askFirstHit:0,thCooldownSkips:0,thCastAt:{},extraHits:0,jumpInBasicSkips:0,farRingJumpSkips:0,burstThSkips:0,foreignHits:0,foreignDamage:0,foreignById:{},zeroById:{},unconfirmedById:{},thHitAt:[],thSeen:0,thLanded:0,
 
@@ -2764,9 +2764,13 @@ __esmLocal181=bossRange;
   // walked the actor to 302 on normal maps, native range refused every cast, and
   // the package looked frozen while it was actually out of its own range.
   function ringScope(kind){
-    const k=String(kind??__getKVPV4()?.status?.()?.kind??'');
-    // An unresolved kind must never be treated as a normal map: that would walk the
-    // actor off the 300..310 ring during a scope flicker.
+    const s=__getKVPV4()?.status?.();
+    // The physical map wins over the resolved kind. resolveStatus() drops kind to
+    // OUTSIDE whenever a far-ring sub-condition fails for one tick, and treating
+    // that flicker as a normal map walked the actor off the ring.
+    if(s?.physical)return true;
+    const k=String(kind??s?.kind??'');
+    // An unresolved kind must never be treated as a normal map either.
     return k===''||FAR_RING_SCOPES.includes(k);
   }
 __esmLocal182=outside;
@@ -2809,7 +2813,9 @@ __esmLocal184=towerFinish;
     // normal map, so the package could never cast there even with anyMap on and
     // every gate below (native target/range/cooldown) still refusing properly.
     if((__getKVPV4()??__getKVPV17())?.inside?.()===false){
-      if(__getKVPV4()?.status?.()?.anyMap!==true)return false;
+      const sc=__getKVPV4()?.status?.();
+      // A far-ring map whose sub-conditions failed is a flicker, not a map change.
+      if(sc?.anyMap!==true&&!sc?.physical)return false;
       const t=r?.c?.target;
       if(!t||Number(prop(t,'type'))!==1)return false;
       const hp=prop(t,'hp');
@@ -3052,30 +3058,39 @@ __esmLocal214=atPosition;
   function castReady(){
     const r=role();
     if(!canFight()){ST.castBlock='cannot_fight';return false;}
-    if(ST.positioning){
-      // Positioning must not become a cast freeze. When the mover gives up
-      // (position_stalled_bounded / position_oscillation_bounded) it parks the
-      // actor for up to 8s while ST.positioning stays true, and castReady()
-      // then rejects every ask: measured blockedBy.positioning 42 in one fight
-      // with no cast at all during the pauses. After positionCastBypassMs of
-      // continuous positioning a natively in-range target may cast; the
-      // movement controller keeps its own pause untouched.
-      if(!ST.positioningSince)ST.positioningSince=Date.now();
-      const bypass=Math.max(0,Number(CFG.positionCastBypassMs)||0);
-      if(bypass>0&&Date.now()-ST.positioningSince>=bypass&&r.c&&
-        (typeof r.c.isValidRange!=='function'||r.c.isValidRange()===true)){
-        ST.positionCastBypass=(Number(ST.positionCastBypass)||0)+1;
-        ST.castBlock='positioning_bypassed';return true;
-      }
-      ST.castBlock='positioning';return false;
-    }
-    ST.positioningSince=0;
+    const scope=__getKVPV4()?.status?.();
     // During a Tian Quan wave the selected target can be a mob rather than the
     // promoted boss. Keep the actor on the ring, but let native isValidRange()
     // decide those close mob casts instead of requiring 310 from every mob.
-    const scope=__getKVPV4()?.status?.();
     const stageWaveTarget=scope?.kind===STAGE_KIND&&scope?.inside===true&&!eligible(r.c?.target);
-    if(!atPosition(r,scope?.kind)&&!stageWaveTarget){
+    const atPos=stageWaveTarget||atPosition(r,scope?.kind);
+    if(ST.positioning){
+      if(atPos){
+        // The flag is a cached intent; the geometry is the truth. A stale true
+        // here refused 4563 casts in one fight (blockedBy.positioning) because the
+        // mover never reached the band, and nothing cleared it: tick() only clears
+        // it on its own atPosition() branch, which those calls never reach. When the
+        // actor is already on the ring, stop the path and let the cast go.
+        if(ST.moveGoal&&typeof r.m?.stop==='function'){ST.ownMove=true;try{r.m.stop();}finally{ST.ownMove=false;}}
+        ST.positioning=false;ST.moveGoal=null;ST.positioningSince=0;
+        ST.positionStaleClears=(Number(ST.positionStaleClears)||0)+1;
+      }else{
+        // Positioning must not become a cast freeze either. When the mover gives
+        // up (position_stalled_bounded / position_oscillation_bounded) it parks the
+        // actor for up to 8s while ST.positioning stays true. After
+        // positionCastBypassMs of continuous positioning a natively in-range target
+        // may cast; the movement controller keeps its own pause untouched.
+        if(!ST.positioningSince)ST.positioningSince=Date.now();
+        const bypass=Math.max(0,Number(CFG.positionCastBypassMs)||0);
+        if(bypass>0&&Date.now()-ST.positioningSince>=bypass&&r.c&&
+          (typeof r.c.isValidRange!=='function'||r.c.isValidRange()===true)){
+          ST.positionCastBypass=(Number(ST.positionCastBypass)||0)+1;
+          ST.castBlock='positioning_bypassed';return true;
+        }
+        ST.castBlock='positioning';return false;
+      }
+    }else ST.positioningSince=0;
+    if(!atPos){
       const d=radius(r.a,r.c?.target),goal=targetDistance();
       ST.castBlock=goal===null?'no_ring_goal':'distance_'+(Number.isFinite(d)?Math.round(d*100)/100:'?')+'_goal_'+goal;
       return false;
@@ -4067,10 +4082,13 @@ __esmLocal266=bind;
         // Releasing here ran on EVERY normal-map tick: it stopped HitRun, unbound the
         // hooks and closed the metrics session before the cast path was reached, so
         // anyMap looked like a permanent freeze instead of an enabled feature.
-        const t0=role()?.c?.target,hp0=prop(t0,'hp');
-        const live=__getKVPV4()?.status?.()?.anyMap===true&&!!t0&&Number(prop(t0,'type'))===1&&
-          t0.isValid!==false&&!(Array.isArray(hp0)&&Number(hp0[0])<=0);
-        if(!live){releaseOutsideScope();ST.lastReason='outside_tianquan_native_combat';return;}
+        const sc=__getKVPV4()?.status?.();
+        if(!sc?.physical){
+          const t0=role()?.c?.target,hp0=prop(t0,'hp');
+          const live=sc?.anyMap===true&&!!t0&&Number(prop(t0,'type'))===1&&
+            t0.isValid!==false&&!(Array.isArray(hp0)&&Number(hp0[0])<=0);
+          if(!live){releaseOutsideScope();ST.lastReason='outside_tianquan_native_combat';return;}
+        }
       }
 
       const r=role();if(!r.a||!r.s||!r.c||!r.m){ST.lastReason='missing_components';return;}
@@ -4621,7 +4639,7 @@ __esmLocal299=status;
       combatRunning:ST.running&&combatOwner()?.running===true,combatPhase:ST.running?combatOwner()?.phase:'OFF',
 
 
-      positionTolerance:CFG.tolerance,positionRetries:ST.positionRetries,positionCastBypass:ST.positionCastBypass??0,positionCastBypassMs:CFG.positionCastBypassMs,stallWatchdog:{ms:CFG.stallMs,retryMs:CFG.stallRetryMs,recoveries:ST.stallRecoveries??0,strictFallbacks:ST.strictFallbacks??0,ownerRestarts:ST.ownerRestarts??0,ownerLast:ST.ownerLast??null,last:ST.stallLast??null,nextInMs:Math.max(0,(Number(ST.stallNextAt)||0)-Date.now()),dispatchAgeMs:ST.lastDispatchAt?Date.now()-Number(ST.lastDispatchAt):null},positionWaypointExtra:ST.positionOffset,nativeArrivalSnap:ST.arrivalSnap,nativeArrivalExtraTolerance:ST.arrivalSnap?1:0,movementCommands:ST.moves,recoveryResumes:ST.resumes,hitrunPhase:ST.lastOwnerPhase,
+      positionTolerance:CFG.tolerance,positionRetries:ST.positionRetries,positionCastBypass:ST.positionCastBypass??0,positionStaleClears:ST.positionStaleClears??0,positionCastBypassMs:CFG.positionCastBypassMs,stallWatchdog:{ms:CFG.stallMs,retryMs:CFG.stallRetryMs,recoveries:ST.stallRecoveries??0,strictFallbacks:ST.strictFallbacks??0,ownerRestarts:ST.ownerRestarts??0,ownerLast:ST.ownerLast??null,last:ST.stallLast??null,nextInMs:Math.max(0,(Number(ST.stallNextAt)||0)-Date.now()),dispatchAgeMs:ST.lastDispatchAt?Date.now()-Number(ST.lastDispatchAt):null},positionWaypointExtra:ST.positionOffset,nativeArrivalSnap:ST.arrivalSnap,nativeArrivalExtraTolerance:ST.arrivalSnap?1:0,movementCommands:ST.moves,recoveryResumes:ST.resumes,hitrunPhase:ST.lastOwnerPhase,
 
       positioning:ST.positioning,castBlock:ST.castBlock,blockedBy:ST.blockedBy,ringRecovery:{at:ST.ringRecoveryAt,distance:ST.ringRecoveryDistance,retries:ST.ringRecoveryRetries},centreTap:{...ST.centerTap},centreTapMs:{inMs:CENTRE_TAP_IN_MS,outMs:CENTRE_TAP_OUT_MS,stallMs:CENTRE_TAP_STALL_MS,radius:CENTRE_TAP_RADIUS,scopes:FAR_RING_SCOPES.slice()},lastBossKey:ST.lastBossKey,lastBossPos:ST.lastBossPos?{...ST.lastBossPos}:null,farRecoveries:ST.farRecoveries||0,farRecoveryLast:ST.farRecoveryLast??null,paceMs:currentPace(),scanMs:CFG.scanMs,scheduledScanMs:ST.scheduledScanMs,effectiveScanMs:effectiveScanMs(),farAskGapMs:Number(W.KVPV_FAR_ASK_GAP_MS??30),adaptivePacing:pacer?.status()??null,fastCasts:ST.fastCasts,blockedNativeSteering:ST.blockedSteering,
 

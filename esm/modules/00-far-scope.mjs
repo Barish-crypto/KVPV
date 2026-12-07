@@ -223,7 +223,13 @@ __esmLocal5=truTien;
 
     const st=__getKVPV4()?.status?.();if(st?.inside)return {...st,inside:true,kind:STAGE_KIND};
     const ex=expedition();if(ex.inside)return {...ex,kind:'EXPEDITION'};
-    return genericBoss()??{...st,inside:false,kind:'OUTSIDE'};
+    // Nothing resolved. Report which far-ring map is physically live so callers
+    // can tell a normal map from a far-ring map whose sub-conditions failed for
+    // one tick. Without it anyMap treated a Phu Van scope flicker as a normal
+    // map: the actor was dragged out of the 300..310 ring, could not get back,
+    // and every cast was refused with blockedBy.positioning.
+    const physical=ll.current>0&&ll.floor!==null?TOWER_KIND:rv.mapLive===true?RUNE_KIND:null;
+    return {...(genericBoss()??{...st,inside:false,kind:'OUTSIDE'}),physical};
 
   }
 __esmLocal6=status;
