@@ -2428,8 +2428,17 @@ __esmLocal175=tqActiveExtraIds;
       // Native order (user order 2026-12-07): rotate exactly like the client does
       // when the tool is off. baseBasic is the native row order, so the walk goes
       // 8005 -> 8007 -> 8008 -> ... instead of being re-sorted by measured damage.
+      // One exception, added 2026-12-08 for the max-damage request: a skill that
+      // measured harder than the native head takes the first slot, and only that
+      // slot. The rest of the walk stays native, so the rotation still reads like
+      // the client's own order. With no evidence (every skill below hits>=2) the
+      // promoted head is native[0] and the list is byte-identical to before, so
+      // this can never make the rotation worse than plain native order.
       ? (()=>{const rank=new Map();for(const id of baseBasic){const n=Number(id);if(!rank.has(n))rank.set(n,rank.size);}
-          return finishBasicOrder(readyIds.slice().sort((a,b)=>{const ia=rank.has(a)?rank.get(a):999,ib=rank.has(b)?rank.get(b):999;return ia-ib||a-b;}));})()
+          const native=readyIds.slice().sort((a,b)=>{const ia=rank.has(a)?rank.get(a):999,ib=rank.has(b)?rank.get(b):999;return ia-ib||a-b;});
+          const head=comboBasicOrder(readyIds,readyBasic,baseBasic)[0];
+          return finishBasicOrder(head!=null&&Number(head)!==Number(native[0])&&native.includes(head)
+            ?[head,...native.filter(id=>id!==head)]:native);})()
       : typeof options?.rankBasic==='function'
       ? (()=>{const custom=options.rankBasic(readyIds.slice(),readyBasic,(a,b)=>{
           const pair=comboBasicOrder([Number(a),Number(b)],readyBasic,baseBasic);
