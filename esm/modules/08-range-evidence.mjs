@@ -2329,10 +2329,18 @@ __esmLocal175=tqActiveExtraIds;
     // Pool-level scale: mean per-hit damage of the basics that actually landed.
     // It is the base of the catalog prior for skills with few or no samples, so a
     // cold skill is assumed average-for-this-pool instead of free or worthless.
+    // The denominator is ATTEMPTS (hits + dodges), not landed hits. `hits` only
+    // counts positive damage events, so damage/hits scored a skill the Boss
+    // dodges often exactly like one that always lands - the ranking never paid
+    // for evasion. Measured on 8005: 98 hits against 43 damage-0 dodge events,
+    // i.e. 30% of its casts dealt nothing while the average said otherwise.
+    // The comment on the objective below has always said "damage per cast"; this
+    // makes the arithmetic match it.
+    const attemptsOf=row=>(Number(row?.hits)||0)+(Number(row?.dodges)||0);
     let unitSum=0,unitN=0,totalHits=0;
     for(const id of ids){
       const row=evidence?.get?.(Number(id));
-      const h=Number(row?.hits)||0;
+      const h=attemptsOf(row);
       totalHits+=h;
       if(h>0&&Number(row?.damage)>0){unitSum+=Number(row.damage)/h;unitN++;}
     }
@@ -2340,7 +2348,7 @@ __esmLocal175=tqActiveExtraIds;
     const n0=BASIC_UCB.pseudoHits;
     const score=id=>{
       const row=evidence?.get?.(Number(id));
-      const n=Number(row?.hits)||0;
+      const n=attemptsOf(row);
       // No pool evidence at all: behave exactly like the previous code, i.e. the
       // static/native catalog order. Nothing changes before the first hit lands.
       if(!(unit>0)){
@@ -2674,7 +2682,14 @@ __esmLocal175=tqActiveExtraIds;
         // advantage now takes the head, which is what "head on every ask" above
         // always meant. Equal or unmeasured stays round-robin, so noise cannot
         // lock the rotation onto a skill that only looks better for two hits.
-        const meanFor=id=>{const row=thGap?.measured?.get?.(Number(id));return Number(row?.hits)>=2?Number(apexRobustDamage(row))||0:0;},
+        // Evasion-aware: apexRobustDamage is the magnitude of a LANDED hit, so
+        // it has to be scaled by the landing rate before skills are compared.
+        // Without this the bias could lock onto a skill whose hits are big but
+        // which the Boss dodges a third of the time, while a slightly smaller
+        // skill that always connects dealt more per cast.
+        const meanFor=id=>{const row=thGap?.measured?.get?.(Number(id));if(!(Number(row?.hits)>=2))return 0;
+          const att=(Number(row.hits)||0)+(Number(row.dodges)||0);
+          return (Number(apexRobustDamage(row))||0)*(att>0?Number(row.hits)/att:1);},
           topMean=meanFor(list[0]),
           secondMean=list.length>1?meanFor(list[1]):0,
           dominant=topMean>0&&topMean>secondMean;
@@ -3574,7 +3589,26 @@ __esmLocal238=dungeonFinishBasic;
     // this the id was thrown away and the question was unanswerable.
     if(!(Number(damage)>0)){
       const zeroId=Number(marker)/10000;
-      if(Number.isSafeInteger(zeroId)&&zeroId>0)ST.zeroById[zeroId]=(ST.zeroById[zeroId]||0)+1;
+      if(Number.isSafeInteger(zeroId)&&zeroId>0){
+        ST.zeroById[zeroId]=(ST.zeroById[zeroId]||0)+1;
+        // Evasion accounting. A damage-0 event is the client reporting that the
+        // cast produced nothing (a dodge carries flag 8 with damage 0, and the
+        // marker still names the skill). It still consumed a cast, so it has to
+        // sit in the denominator of damage-per-attempt; otherwise a skill the
+        // Boss dodges often keeps its inflated per-hit average and wins slots it
+        // does not deserve.
+        // Only real rotation members are recorded. isBasic() alone also matches
+        // the pet's own skill, and its dodges (39 in one window) would otherwise
+        // occupy evidence rows that no cast can ever fill.
+        if(isBasic(zeroId)&&(thGap.measured.has(zeroId)||
+          (Array.isArray(ST.basicPool)&&ST.basicPool.includes(zeroId)))){
+          const row=thGap.measured.get(zeroId)||{hits:0,damage:0};
+          row.dodges=(Number(row.dodges)||0)+1;thGap.measured.set(zeroId,row);
+        }else if(zeroId>=1001&&zeroId<=1008&&tqFive?.active()){
+          const row=cosmic.thMeasured.get(zeroId)||{hits:0,damage:0};
+          row.dodges=(Number(row.dodges)||0)+1;cosmic.thMeasured.set(zeroId,row);
+        }
+      }
       reject('nonpositive_damage');return;
     }
 
@@ -4830,7 +4864,10 @@ __esmLocal299=status;
           let sumGap=0,sumDmg=0;
           for(const v of gaps)sumGap+=Number(v)||0;
           for(const v of recent)sumDmg+=Number(v)||0;
-          return {id,hits:x.hits,meanDamage:x.hits?x.damage/x.hits:null,
+          const att=(Number(x.hits)||0)+(Number(x.dodges)||0);
+          return {id,hits:x.hits,dodges:Number(x.dodges)||0,attempts:att,
+            meanDamage:x.hits?x.damage/x.hits:null,
+            damagePerAttempt:att?x.damage/att:null,
             meanGapMs:gaps.length?sumGap/gaps.length:null,
             damagePerMs:gaps.length>=3&&sumGap>0?sumDmg/sumGap:null};})),""))},
       confirmedBasicTailCut:confirmedTailCut,confirmedBasicTailCuts:confirmedTailCuts,confirmedTailSkillIds:tqFive?.active()?tqFive.ids():[8001,8005],
