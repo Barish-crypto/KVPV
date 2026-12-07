@@ -1291,8 +1291,13 @@ __esmLocal74=cosmicRank;
   // between asks to the guard that caused it, and record the gap between
   // consecutive dispatched casts. Read-only; nothing depends on them.
   const basicLatency={lastAskAt:0,lastCastAt:0,gapHoldMs:0,chainHoldMs:0,castGapMs:0,castGapN:0,castGapMin:0};
-  const thGap={enabled:false,windowMs:1200,lastAt:-Infinity,lastTarget:'',lastSerial:0,picking:false,attempts:0,accepted:0,blockedCooldown:0,lastBasic:null,ambiguousHits:0,measured:new Map()};
-  function resetThGap(){thGap.lastAt=-Infinity;thGap.lastTarget='';thGap.lastSerial=0;thGap.picking=false;thGap.lastBasic=null;thGap.ambiguousHits=0;thGap.measured.clear();}
+  const thGap={enabled:false,windowMs:1200,lastAt:-Infinity,lastTarget:'',lastSerial:0,picking:false,attempts:0,accepted:0,blockedCooldown:0,lastBasic:null,ambiguousHits:0,measuredOwner:null,measured:new Map()};
+  // Gap state is per-target and must reset on every target change. The damage
+  // evidence is not: damage per cast belongs to the skill and the actor, not to
+  // the target, and targets here die in seconds, so clearing it on every switch
+  // pinned the sample at 1-8 hits forever and left the ranking permanently
+  // noisy. Evidence now lives for the whole run and start() clears it.
+  function resetThGap(){thGap.lastAt=-Infinity;thGap.lastTarget='';thGap.lastSerial=0;thGap.picking=false;thGap.lastBasic=null;thGap.ambiguousHits=0;}
 __esmLocal76=resetThGap;
 
   function thGapActive(c=role().c){return thGap.enabled&&tqDistanceOnly()&&ST.running&&tqFive?.active()&&tqFive.allowsTuyetHoc()&&!transforming()&&
@@ -4845,6 +4850,15 @@ __esmLocal300=statusImpl;
     W.KVPV_TH300_RUNNING=true;
 
     __getKVPV7()?.setTrialRange?.(CFG.max);
+
+    // Damage evidence survives across runs of the same actor: damage per cast is
+    // a property of the skill and the character, and the controller calls start()
+    // per stage/target, so clearing here kept the sample at a couple of hits
+    // forever. It is discarded only when a different actor takes over, because
+    // then the numbers no longer describe this character. Recency is already
+    // handled by the bounded `recent` window, so stale lifetime totals cannot
+    // dominate the estimate.
+    if(thGap.measuredOwner!==actorId){thGap.measured.clear();thGap.measuredOwner=actorId;}
 
     resetRingRecovery();ST.positionSample=null;ST.positionRetries=0;ST.positionOffset=0;ST.positionCommands=0;ST.positionPause=null;ST.positionRecovery=0;if(mode==='SCAN'){thCalibration.autoLocked=false;thCalibration.skillId=null;thCalibration.completedAt=null;thCalibration.reason='measuring_confirmed_damage';}ST.mode=mode;ST.running=true;ST.positioning=true;ST.moveGoal=null;ST.lastMove=-Infinity;ST.lastOwnerPhase=null;ST.lastReason='starting';ST.lastError='';
 
