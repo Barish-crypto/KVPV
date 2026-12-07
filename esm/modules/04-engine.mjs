@@ -8575,6 +8575,16 @@ __esmLocal134=followTuLa;
 
     const d=tuLaData();
 
+    // Single pass over the claim map and the native list: the previous form built two
+    // Array.from copies plus three filtered arrays on every status() call.
+    const isChoNhan=__captureESMFunction((__esmLocal136=(x=>Number(x?.[2])===1)),"");
+    const isWaiting=__captureESMFunction((__esmLocal137=(x=>x.status==='waiting')),"");
+    const isUnconfirmed=__captureESMFunction((__esmLocal138=(x=>x.status==='unconfirmed')),"");
+    let choNhanThuong=0;
+    if(Array.isArray(d.m?._Sui))for(const x of d.m._Sui){if(isChoNhan(x))choNhanThuong++;}
+    let pendingRewards=0,unconfirmedRewards=0;
+    for(const c of tuLaClaims.values()){if(isWaiting(c))pendingRewards++;if(isUnconfirmed(c))unconfirmedRewards++;}
+
     const o={gioVN:kvpvViClockText(),
 
       thuHopLe:tuLaDay(),trongGio:tuLaWindow(),dangGiuCho:tuLaPrepare(),
@@ -8583,15 +8593,15 @@ __esmLocal134=followTuLa;
 
       giaiDoan:d.stage,diem:d.score,soLanThuVao:tuLaTries,soLanDaVao:tuLaJoined,
 
-      choNhanThuong:Array.isArray(d.m?._Sui)?d.m._Sui.filter(__captureESMFunction((__esmLocal136=(x=>Number(x?.[2])===1)),"")).length:0,
+      choNhanThuong,
 
       scriptRetarget:C.tuLaAutoTarget===true,
 
       tuVuotNativeAuto:_Ba?._Co?._Mo?.ins?.auto===true,
 
-      pendingRewards:Array.from(tuLaClaims.values()).filter(__captureESMFunction((__esmLocal137=(x=>x.status==='waiting')),"")).length,
+      pendingRewards,
 
-      unconfirmedRewards:Array.from(tuLaClaims.values()).filter(__captureESMFunction((__esmLocal138=(x=>x.status==='unconfirmed')),"")).length,
+      unconfirmedRewards,
 
       ackedRewards:tuLaAcked,
 
@@ -9646,6 +9656,29 @@ __esmLocal179=holyHasGold;
 __esmLocal180=smeltEligible;
 
 
+  // Truthiness-only variant of smeltEligible(): the caller only needs "is there at
+  // least one", so this stops at the first match instead of filtering a whole tab.
+  function smeltHasEligible(s,key) {
+
+    const list=s?.[key];
+
+    if (!Array.isArray(list)) return false;
+
+    for (const x of list) {
+
+      if (!Array.isArray(x) || x[2]==null) continue;
+
+      if (key==='holy' && holyHasGold(x)) continue;
+
+      return true;
+
+    }
+
+    return false;
+
+  }
+
+
   function smeltCandidate(s,j) {
 
     if (!s) return null;
@@ -9660,7 +9693,7 @@ __esmLocal180=smeltEligible;
 
       (x.key!=='equip' || smeltDrainEquip) &&
 
-      smeltEligible(s,x.key).length>0)),""));
+      smeltHasEligible(s,x.key))),""));
 
   }
 __esmLocal182=smeltCandidate;
@@ -13530,7 +13563,7 @@ __esmLocal296=dispatch;
 
           due.smelt=t+C.smeltMs;
 
-          if (!smeltEligible(s,'equip').length) smeltDrainEquip=false;
+          if (!smeltHasEligible(s,'equip')) smeltDrainEquip=false;
 
           return finish(true,'Đã xử lý các tab có đồ hợp lệ');
 
@@ -18503,9 +18536,9 @@ __esmLocal797=reward;
 
   function bagFragment(f,rewardData){
 
-    const all=bag()?.getItemsByBagType?.(0);
+    const b=bag(),all=b?.getItemsByBagType?.(0);
 
-    if(!bag()?.isBagInited||!Array.isArray(all))return null;
+    if(!b?.isBagInited||!Array.isArray(all))return null;
 
     const targets=new Set(f.rows.filter(__captureESMFunction((__esmLocal799=(x=>!x.owned&&!x.placed)),"")).map(__captureESMFunction((__esmLocal800=(x=>x.id)),"")));
 
