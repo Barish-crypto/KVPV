@@ -32,6 +32,8 @@ Log ngày `.workbuddy-ai/memory/`; chi tiết `CODEBASE_AUDIT.md`. **User order*
 - Band 300..310 (LL/PV 305); TQ scope type-35+entry/curScene, latch 8s; reselect ≤1/s `(id,occ)`. Centre tap TQ/LL/PV 8/12ms, stall 60ms; status `TH300.centreTapMs`.
 - **Xếp hạng basic = damage/cast, KHÔNG phải damage/ms.** Mỗi cast chiếm 1 ask slot; cooldown chỉ quyết định có trong ready pool. Rate chỉ là tie-break. `thGap.measured` trước đây gate `tqFive?.active()` ⇒ map thường rỗng ⇒ `dominant` luôn false ⇒ round-robin tĩnh (không xếp hạng). Đã bỏ gate (build `1f02fc8acec8`). `dominant` bỏ ngưỡng 1.8× (dưới 1.8× cũ rơi về round-robin đều).
 - **`CFG.basicNativeOrder` mặc định `true` ⇒ BYPASS `comboBasicOrder`.** Nhánh native giờ chỉ promote skill damage cao nhất lên **slot đầu** (slot `dominant` chiếm 5/6); không evidence ⇒ y nguyên native. Muốn xếp hạng toàn phần phải `basicNativeOrder:false` (lệnh user 2026-12-07 đang `true`). Build `159f61fb7e2d`.
+- **Basic dùng bandit `BASIC_UCB{explore:.35,pseudoHits:4}`** = `mean` shrink về prior `unit*catalogDamage(id)` + bonus UCB giảm dần; mirror `thUcbRank`. Không evidence ⇒ về thứ tự tĩnh. `luoFeng.enabled` nay `true` và `apexDamage/apexRobustDamage` gate bằng **`luoFeng.enabled`** (KHÔNG phải `luoFengActive()` — hàm đó cần `cosmicActive()`→`tqFive.active()`, tức chỉ Tháp). `luoFengActive()` giữ nguyên cho observer Tháp. `basicFairEvery` 6→12. Build `ee702f0aa66a`.
+- **Bẫy lặp lại: `tqFive?.active()`** đã làm chết 2 tính năng (`thGap.measured`, `luoFeng` robust stats) ngoài Tháp. Gặp gate này phải kiểm tra ngay có phải chỉ dành cho Tháp không.
 
 ## Scene/features
 - Lease `finish()/release()`; pending 30s→release; map giữ=nuốt, 3→relogin; `serverMs()` lọc `_Sa.svrTime`. TQ focus OFF chặn LL/PV.
