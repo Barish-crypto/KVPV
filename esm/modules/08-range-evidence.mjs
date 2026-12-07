@@ -2075,7 +2075,7 @@ __esmLocal175=tqActiveExtraIds;
   function comboStatus(){return {source:comboPolicy.source,cadence:comboPolicy.cadence,askGapMs:askGap(),selection:'damage_first',
     askChain:{tries:ST.askTries,firstHit:ST.askFirstHit,fallbacks:ST.askFallbacks,misses:ST.askMisses,
       hitRatePct:ST.askTries>0?Math.round(ST.askFirstHit*1000/ST.askTries)/10:null,
-      thCooldownSkips:ST.thCooldownSkips,thCastAt:{...ST.thCastAt},extraHits:ST.extraHits,
+      thCooldownSkips:ST.thCooldownSkips,thAnimationSkips:ST.thAnimationSkips??0,thCastAt:{...ST.thCastAt},extraHits:ST.extraHits,
       note:'Fallback chain tries up to 5 ready candidates per ask so a native rejection no longer wastes the slot. thCooldownSkips counts episodes where the armed weave found every Tuyet Hoc inside its native cooldown (one per episode, not per ask, because the weave is now held armed while the pool is empty); thCastAt is the per-skill stamp the sweep keeps for them. extraHits counts second damage numbers (shens component, 2-hit Tuyet Hoc) credited to the cast that already matched.'},
     basicOrder:comboPolicy.basicOrder.slice(),jumpSkillIds:JUMP_SKILL_IDS.slice(),thOrder:comboPolicy.thOrder.slice(),burst30s:bossBurstStatus(),burstLab:burstLabStatus(),
     jump:{inBasic:comboPolicy.jumpInBasic===true,jumpSkips:ST.jumpInBasicSkips,
@@ -2452,7 +2452,15 @@ __esmLocal175=tqActiveExtraIds;
     // every ask and a per-tick counter would inflate by three orders of
     // magnitude and stop meaning anything.
     if(!sweepPool.length&&sweepIds.length&&pace.weave===true&&!pace.cdBlocked){ST.thCooldownSkips++;pace.cdBlocked=true;}
-    const sweep=sweepPool.length>0&&thAllowed&&(pace.weave===true||!orderedBasic.length);
+    // Tuyet Hoc must not be asked while the actor's own pose is still playing
+    // (user order 2026-12-07). The sweep used to skip that wait: it offered a TH
+    // the moment the cooldown row looked ready, the client refused because the
+    // animation component was busy, and the cast was counted as unconfirmed.
+    // Waiting here costs one tick, not one cadence: pace.weave stays armed and
+    // the basic branch below still casts, so nothing idles.
+    const actorBusy=animationPlaying(role().c);
+    if(actorBusy&&pace.weave===true&&sweepPool.length)ST.thAnimationSkips=(Number(ST.thAnimationSkips)||0)+1;
+    const sweep=sweepPool.length>0&&thAllowed&&!actorBusy&&(pace.weave===true||!orderedBasic.length);
     // One ask used to try exactly one candidate: if the native selector rejected
     // it, the whole 10ms slot was wasted. Walk a short fallback chain instead so
     // a rejected top pick still lands a real cast in the same slot.
