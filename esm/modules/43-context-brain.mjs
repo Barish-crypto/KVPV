@@ -706,9 +706,11 @@ __esmLocal1=activity;
           reservation&&reservation.requiresManualEntry?'requires_manual_entry':'auto_entry_ok',
           'KVPV.timeline')]);
     const trial=resources.dailyTrial;
+    // inFlight: trial đã chạy rồi nên KHÔNG có việc để bắt đầu — phải khớp
+    // với tiên quyết trial_idle, nếu không choose() sẽ chọn đúng thứ M6 chặn.
     add('daily_trial','Daily trial','daily',
-      trial&&trial.enabled?(trial.inFlight?0.85:0.75):0,neutralEvent,spend,
-      (trial&&trial.inFlight?0.4:0.2)+riskBase,
+      trial&&trial.enabled?(trial.inFlight?0.3:0.75):0,neutralEvent,spend,
+      0.2+riskBase,
       trial?(trial.enabled?(trial.inFlight?'trial_in_flight':'trial_ready'):
         'trial_disabled'):'trial_unavailable',
       [step('trial_enabled',trial&&trial.enabled===true,
@@ -849,6 +851,43 @@ __esmLocal1=activity;
     return {...base,candidate:entry.id,score:entry.score,
       gate:{capability:entry.capability,allowed:true},
       steps,ready:blockedBy.length===0,blockedBy};
+  }
+
+  /* ---- M7 Execution Gate (hard-disabled) ---------------------------------
+   * Hợp đồng thực thi: ánh xạ ứng viên -> module sở hữu executor. Chỉ ghi entry
+   * point đã đọc thấy trong source và đang được dùng thật; chỗ chưa xác minh để
+   * null kèm lý do. EXECUTION_ENABLED là hằng false — bật phải sửa code và có
+   * chỉ đạo trực tiếp, không thể bật lúc chạy.
+   */
+  const EXECUTION_ENABLED=false;
+  const EXECUTION_CONTRACT=Object.freeze({
+    stage_progress:Object.freeze({module:'KVPV_DAILY',entry:'tuVuotIdle',
+      scope:'native_stage_progression_only',verified:true}),
+    event:Object.freeze({module:null,entry:null,verified:false,
+      reason:'executor_not_verified_in_source'}),
+    daily_trial:Object.freeze({module:null,entry:null,verified:false,
+      reason:'executor_not_verified_in_source'}),
+    quest_levelup:Object.freeze({module:null,entry:null,verified:false,
+      reason:'executor_not_verified_in_source'}),
+    red_dot:Object.freeze({module:null,entry:null,verified:false,
+      reason:'executor_not_verified_in_source'})
+  });
+
+  // executed LUÔN false: đây là cổng, không phải executor. Không có nhánh nào
+  // gọi RPC/sender, kể cả khi EXECUTION_ENABLED bị sửa thành true.
+  function execute(plan,options){
+    const at=Date.now();
+    const source=plan&&typeof plan==='object'?plan:actionPlan(options);
+    const candidate=source.candidate||null;
+    const contract=candidate?EXECUTION_CONTRACT[candidate]||null:null;
+    const ready=source.ready===true;
+    const reason=EXECUTION_ENABLED!==true?'execution_disabled':
+      !candidate?'no_candidate':!ready?'preconditions_blocked':
+      !contract||contract.verified!==true?'executor_not_verified':'ready_to_wire';
+    return {version:1,at,executed:false,candidate,ready,
+      wouldCall:contract&&contract.module?{module:contract.module,
+        entry:contract.entry}:null,
+      reason,blockedBy:source.blockedBy||[]};
   }
 
   /* ---- M4 Observation harness (shadow, read-only) ------------------------
@@ -1027,6 +1066,9 @@ __esmLocal2=plan;
     budget:()=>budget(snapshot({skipEventHold:true})),
     // M6 Action Planner: checklist tiên quyết, không nêu API native.
     actionPlan,
+    // M7 Execution Gate: hợp đồng thực thi, luôn executed:false.
+    execute,
+    execution:Object.freeze({enabled:EXECUTION_ENABLED,contract:EXECUTION_CONTRACT}),
     // M4 Observation harness: lấy mẫu choose() để kiểm chứng, không hành động.
     shadow:Object.freeze({config:shadowEngine,status:shadowStatus,log:shadowLog,
       reset:shadowReset,observe:actual=>shadowSample(actual)}),
