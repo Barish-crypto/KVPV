@@ -769,7 +769,7 @@ export function initialize(){
   // 1ms scan and interleaved basics/TH. The tower modules call the same setters
   // again (idempotent); tqFive.active() still gates the five-basics profile to
   // the three tower scopes, so other maps keep their native range/owner gates.
-  const CFG={min:300,max:310,goal:302,tolerance:5,scanMs:1,basicOnly:false,basicAnimationSpeed:99,tqBasicVisualSpeed:1,tqTuyetHocVisualSpeed:99,clientPaceMs:null,afterTHWaitMs:0,moveWaitMs:150,castTtlMs:3500,minCastConfirmations:2,paceMs:1,tqThPaceMs:1,basicAskMs:1,basicRetryMs:0,targetGraceMs:1500,basicBiasEvery:1,basicFairEvery:6,askDedupeMs:0,basicNativeOrder:true};
+  const CFG={min:300,max:310,goal:302,tolerance:5,scanMs:1,basicOnly:false,basicAnimationSpeed:99,tqBasicVisualSpeed:1,tqTuyetHocVisualSpeed:99,clientPaceMs:null,afterTHWaitMs:0,moveWaitMs:150,castTtlMs:3500,minCastConfirmations:2,paceMs:1,tqThPaceMs:1,basicAskMs:1,basicRetryMs:0,targetGraceMs:1500,basicBiasEvery:1,basicFairEvery:6,askDedupeMs:0,basicNativeOrder:true,thAnimGuardMs:400};
   // All three far-ring scopes live in the 300..310 cast band and stand at its
   // outer 310 edge with no extra tolerance.
   const FAR_RING_GOAL=310,FAR_RING_MIN=300,FAR_RING_MAX=310;
@@ -2452,15 +2452,16 @@ __esmLocal175=tqActiveExtraIds;
     // every ask and a per-tick counter would inflate by three orders of
     // magnitude and stop meaning anything.
     if(!sweepPool.length&&sweepIds.length&&pace.weave===true&&!pace.cdBlocked){ST.thCooldownSkips++;pace.cdBlocked=true;}
-    // Tuyet Hoc must not be asked while the actor's own pose is still playing
-    // (user order 2026-12-07). The sweep used to skip that wait: it offered a TH
-    // the moment the cooldown row looked ready, the client refused because the
-    // animation component was busy, and the cast was counted as unconfirmed.
-    // Waiting here costs one tick, not one cadence: pace.weave stays armed and
-    // the basic branch below still casts, so nothing idles.
+    // Tuyet Hoc must not be asked again while its own pose is still playing
+    // (user order 2026-12-07). Gating every TH ask on animationPlaying() starved
+    // the whole branch instead: a basic cast also reports isPlaying, and basics
+    // are continuous, so the actor looked busy almost every tick. Measured with
+    // that gate: 191 basic casts and exactly 1 Tuyet Hoc cast. Only the TH we
+    // just cast may hold the next TH ask back, and only for a bounded window.
     const actorBusy=animationPlaying(role().c);
-    if(actorBusy&&pace.weave===true&&sweepPool.length)ST.thAnimationSkips=(Number(ST.thAnimationSkips)||0)+1;
-    const sweep=sweepPool.length>0&&thAllowed&&!actorBusy&&(pace.weave===true||!orderedBasic.length);
+    const thHold=actorBusy&&Number(ST.lastThCastAt)>0&&now-Number(ST.lastThCastAt)<Math.max(0,Number(CFG.thAnimGuardMs)||400);
+    if(thHold&&pace.weave===true&&sweepPool.length)ST.thAnimationSkips=(Number(ST.thAnimationSkips)||0)+1;
+    const sweep=sweepPool.length>0&&thAllowed&&!thHold&&(pace.weave===true||!orderedBasic.length);
     // One ask used to try exactly one candidate: if the native selector rejected
     // it, the whole 10ms slot was wasted. Walk a short fallback chain instead so
     // a rejected top pick still lands a real cast in the same slot.
@@ -2488,6 +2489,7 @@ __esmLocal175=tqActiveExtraIds;
           if(got===chosen){id=chosen;pace.cursor=preferredTh>0||tqThMode?0:(start+i+1)%list.length;break;}
         }
         if(id<0){ST.askMisses++;return -1;}
+        ST.lastThCastAt=now;
         pace.basicStreak=0;
         pace.weave=!orderedBasic.length;
         pace.cdBlocked=false;
