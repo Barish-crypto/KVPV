@@ -36,6 +36,7 @@ Log ngày `.workbuddy-ai/memory/`; chi tiết `CODEBASE_AUDIT.md`. **User order*
 - **Bẫy lặp lại: `tqFive?.active()`** đã làm chết 2 tính năng (`thGap.measured`, `luoFeng` robust stats) ngoài Tháp. Gặp gate này phải kiểm tra ngay có phải chỉ dành cho Tháp không.
 - **`status().basicSlotSat.regime`** quyết định hướng tối ưu damage tiếp theo: `cooldowns` (avgPoolSize<1,25) ⇒ xếp hạng vô nghĩa, phải chỉnh nhịp cast; `slots` (choicePct≥50) ⇒ xếp hạng là đòn đúng. Đừng xây công tắc metric trước khi đọc số này. `ready ≡ cast+reject` nên tỉ lệ waste kiểu đó luôn = 0 — tín hiệu là `orderedBasic.length`. Build `a0366e54f9c4`.
 - **Giao slot TH↔basic theo giá trị:** `sweep` bật thêm khi TH sẵn sàng đo được `>= 1,5×` basic đầu bảng (`thSlotValue` vs `basicSlotValue`, cùng đơn vị vì cùng event `1012`). Trước đó weave chỉ cho TH 1 slot mỗi `cadence`=8 basic. Fallback: TH bị native từ chối thì thử lại basic đầu bảng, không `return -1` mất slot. Đếm `askChain.thValuePromotions`/`sweepFellBack`. Build `1df6bb9ceef6`.
+- **Damage = throughput × damage/cast.** Đã tối ưu vế 2; vế 1 đo bằng `status().basicLatency`: `meanCastGapMs − minCastGapMs` = overhead thật (`minCastGapMs` là sàn animation); `gapHoldMs` = hold rút lui 2,5s của 8006 (user yêu cầu GIỮ `GAP_SKILL_RETREAT` ⇒ chỉ giảm tần suất, không tắt); `chainHoldMs` = strict chain gate chặn nhầm. Build `0ee49207a035`.
 
 ## Scene/features
 - Lease `finish()/release()`; pending 30s→release; map giữ=nuốt, 3→relogin; `serverMs()` lọc `_Sa.svrTime`. TQ focus OFF chặn LL/PV.
