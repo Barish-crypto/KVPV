@@ -142,13 +142,22 @@ __esmLocal2=tower;
 
     
 
-    const inside=current===2201&&Number(entry?.intoSce?.[0])===2201&&
+    // Five independent conditions have to agree, and any one of them flickering
+    // drops inside to false, which reads downstream as "target lost" even when
+    // the actor never left 2201. Keep every sub-condition readable so a live
+    // fight can say which one actually failed instead of guessing.
+    const mapLive=current===2201,mapEntry=Number(entry?.intoSce?.[0])===2201,
 
-      Number.isSafeInteger(floor)&&floor>0&&Number(cfg?.[0])===floor&&
+      floorOk=Number.isSafeInteger(floor)&&floor>0,cfgOk=Number(cfg?.[0])===floor,
 
-      (entry?.isInMission===true||W._Ba?._$a?.SceneUtil?.isCommonScene===false);
+      missionOk=entry?.isInMission===true||W._Ba?._$a?.SceneUtil?.isCommonScene===false;
 
-    return {inside,current,floor,highestFloor:Number(model?.finishLv)};
+    const inside=mapLive&&mapEntry&&floorOk&&cfgOk&&missionOk;
+
+    const reason=inside?'inside':!mapLive?'map_live_mismatch':!mapEntry?'map_entry_mismatch':
+      !floorOk?'floor_invalid':!cfgOk?'floor_cfg_mismatch':'mission_or_common_scene';
+
+    return {inside,current,floor,highestFloor:Number(model?.finishLv),mapLive,mapEntry,floorOk,cfgOk,missionOk,reason};
 
   }catch(e){return {inside:false,error:String(e)};}}
 __esmLocal4=rune;
