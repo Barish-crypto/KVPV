@@ -769,7 +769,7 @@ export function initialize(){
   // 1ms scan and interleaved basics/TH. The tower modules call the same setters
   // again (idempotent); tqFive.active() still gates the five-basics profile to
   // the three tower scopes, so other maps keep their native range/owner gates.
-  const CFG={min:300,max:310,goal:302,tolerance:5,scanMs:1,basicOnly:false,basicAnimationSpeed:99,tqBasicVisualSpeed:1,tqTuyetHocVisualSpeed:99,clientPaceMs:null,afterTHWaitMs:0,moveWaitMs:150,castTtlMs:3500,minCastConfirmations:2,paceMs:75,tqThPaceMs:1,basicAskMs:1,basicRetryMs:0,targetGraceMs:1500,basicBiasEvery:3};
+  const CFG={min:300,max:310,goal:302,tolerance:5,scanMs:1,basicOnly:false,basicAnimationSpeed:99,tqBasicVisualSpeed:1,tqTuyetHocVisualSpeed:99,clientPaceMs:null,afterTHWaitMs:0,moveWaitMs:150,castTtlMs:3500,minCastConfirmations:2,paceMs:75,tqThPaceMs:1,basicAskMs:1,basicRetryMs:0,targetGraceMs:1500,basicBiasEvery:2};
   // All three far-ring scopes live in the 300..310 cast band and stand at its
   // outer 310 edge with no extra tolerance.
   const FAR_RING_GOAL=310,FAR_RING_MIN=300,FAR_RING_MAX=310;
@@ -914,6 +914,14 @@ __esmLocal43=setScanInterval;
   // without any hit goes to the tail: exploration stays bounded and no extra
   // cast is sent. Native readiness/cooldown/variety/target remain the authority.
   const TH_UCB={explore:0.7,pseudoAttempts:6};
+  // A skill that has been asked TH_COLD.attempts times on this target without a
+  // single confirmed hit is dead weight for this fight, whatever the give-up
+  // budget says. Measured on Phu Van: 1001 (4 attempts), 1004 (2), 1007 (1) and
+  // 1008 (1) never landed, i.e. 7 of 17 Tuyet Hoc asks produced nothing. They
+  // go to the tail instead of being removed: a tail row is still cast when every
+  // ranked skill is cooling, so a late landing is still possible and the roster
+  // can never starve.
+  const TH_COLD={attempts:3};
   function thUcbRank(ids){
     const roster=(Array.isArray(ids)?ids:[]).map(Number).filter(isTuyetHocSkill);
     const rows=roster.map(id=>({id,m:calibRow(id)}));
@@ -929,7 +937,8 @@ __esmLocal43=setScanInterval;
       const mean=unit>0?(Number(m?.damage||0)+n0*prior)/(n+n0):prior;
       const ucb=mean+TH_UCB.explore*Math.max(mean,prior)*Math.sqrt(Math.log(total+2)/(n+n0+1));
       const exhausted=!!m&&(Number(m.hits)===0&&Number(m.unconfirmed)>=budget);
-      return {id:r.id,ucb,mean,prior,attempts:n,exhausted,score:exhausted?-1:ucb};
+      const dead=!!m&&Number(m.hits)===0&&n>=TH_COLD.attempts;
+      return {id:r.id,ucb,mean,prior,attempts:n,exhausted,dead,score:exhausted||dead?-1:ucb};
     }).sort((a,b)=>b.score-a.score||a.id-b.id);
   }
 
@@ -2350,6 +2359,7 @@ __esmLocal175=tqActiveExtraIds;
     // strong but under-sampled skill still gets a few slots and a row that spent
     // its attempt budget without a hit drops to the tail.
     const ucbRank=thUcbRank(thIds);
+    ST.thColdTail=ucbRank.filter(r=>r.dead).length;
     const thRanked=ucbRank.map(r=>r.id);
     const sweepIds=preferredTh>0&&thRanked.includes(preferredTh)?[preferredTh,...thRanked.filter(id=>id!==preferredTh)]:thRanked;
     pace.burstKey=null;
@@ -4365,6 +4375,7 @@ __esmLocal299=status;
         sinceNativeCastMs:cosmic.lastNativeAt===null?null:Math.max(0,Date.now()-cosmic.lastNativeAt),
         waitingReason:ST.lastReason,animationPlaying:animationPlaying(role().c),
         rankedTH:cosmic.thRanked,rankedBasic:cosmic.basicRanked,explorationChecks:cosmic.exploration,
+        thColdTail:ST.thColdTail??0,thColdAttempts:TH_COLD.attempts,
         strongestTH:[...cosmic.thMeasured].filter(__captureESMFunction((__esmLocal307=(([,x])=>x.hits>=2)),"")).sort(__captureESMFunction((__esmLocal308=((a,b)=>b[1].damage/b[1].hits-a[1].damage/a[1].hits)),""))[0]?.[0]??null,
         skillObservations:[...cosmic.thMeasured].map(__captureESMFunction((__esmLocal309=(([id,x])=>({id,hits:x.hits,meanDamage:x.hits?x.damage/x.hits:null}))),"")),
         note:'Confirmed direct hits on current Boss; explores less-observed native-ready skills periodically. No cooldown modification.'},

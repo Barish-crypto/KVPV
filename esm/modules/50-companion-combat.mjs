@@ -186,7 +186,7 @@ export function initialize(){
     // Upper bound on the damage bias of the basic rotation: the strongest
     // measured basic may take one slot in N. 0 = plain round-robin. It is a cap,
     // never a filter, so all five basics stay in the rotation.
-    basicBiasEvery:3,
+    basicBiasEvery:2,
     damageFirst:Object.freeze({enabled:true,fairEvery:8}),
     // Auto Ma Thần + Biến Thân are packaged here for drift/apply/status. The
     // two owning modules stay authoritative: no direct Transforming() call.
