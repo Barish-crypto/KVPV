@@ -2673,7 +2673,10 @@ __esmLocal175=tqActiveExtraIds;
         const fairEvery=biasEvery>0?Math.max(0,Math.floor(Number(CFG.basicFairEvery)||0)):0;
         const fairTurn=fairEvery>0&&ST.basicBiasSlot%fairEvery===0;
         const biased=biasEvery>0&&!fairTurn;
-        if(biased)ST.dominantBasicPicks++;
+        // ST.dominantBasicPicks is not in the ST literal, so `++` on it produced
+        // NaN on the first biased pick and every counter afterwards read null.
+        // The rotation was correct; only the diagnostic lied.
+        if(biased)ST.dominantBasicPicks=(Number(ST.dominantBasicPicks)||0)+1;
         else if(fairTurn)ST.fairBasicPicks=(Number(ST.fairBasicPicks)||0)+1;
         const start=biased?0:fairTurn?Math.min(1,list.length-1):((Number(pace.basicCursor)||0)%list.length+list.length)%list.length;
         for(let i=0;i<list.length&&tries<ASK_TRIES;i++){
@@ -4768,7 +4771,7 @@ __esmLocal299=status;
           idlePct:Math.round(idle*10)/10,
           nativeRejectPct:r>0?Math.round(basicSlotSat.reject/r*1000)/10:0,regime};})(),basicLatency:{gapHoldMs:Math.round(basicLatency.gapHoldMs),chainHoldMs:Math.round(basicLatency.chainHoldMs),
         meanCastGapMs:basicLatency.castGapN>0?Math.round(basicLatency.castGapMs/basicLatency.castGapN):null,
-        minCastGapMs:basicLatency.castGapMin||null,castGaps:basicLatency.castGapN},dominantBasicPicks:ST.dominantBasicPicks??0,basicBiasEvery:CFG.basicBiasEvery,basicFairEvery:CFG.basicFairEvery,fairBasicPicks:ST.fairBasicPicks??0,askDedupeMs:CFG.askDedupeMs,basicNativeOrder:CFG.basicNativeOrder!==false,basicPool:ST.basicPool??[],scopeLoss:{...(ST.scopeLoss??{})},basicRetry:{holdMs:CFG.basicRetryMs,fails:basicRetry.fails,skips:basicRetry.skips,held:[...basicRetry.hold.keys()],last:basicRetry.last},confirmedSinceTH:mixed.confirmedSinceTH,thCycles:mixed.thCycles,primaryBasicEnabled:tqFive?.active()||mixed.primary,primaryBasicSkillId:primaryBasicId(),primaryBasicClientWaitMs:tqFive?.active()?tqFive.wait():mixed.basicPaceMs,primaryBasicNativeCooldown:!tqFive?.active()&&mixed.basicPaceMs===null,primaryBasicBurstBeforeSkill:basicQuota(),basicRotation:basicRotation(),
+        minCastGapMs:basicLatency.castGapMin||null,castGaps:basicLatency.castGapN},dominantBasicPicks:Number(ST.dominantBasicPicks)||0,basicBiasEvery:CFG.basicBiasEvery,basicFairEvery:CFG.basicFairEvery,fairBasicPicks:ST.fairBasicPicks??0,askDedupeMs:CFG.askDedupeMs,basicNativeOrder:CFG.basicNativeOrder!==false,basicPool:ST.basicPool??[],scopeLoss:{...(ST.scopeLoss??{})},basicRetry:{holdMs:CFG.basicRetryMs,fails:basicRetry.fails,skips:basicRetry.skips,held:[...basicRetry.hold.keys()],last:basicRetry.last},confirmedSinceTH:mixed.confirmedSinceTH,thCycles:mixed.thCycles,primaryBasicEnabled:tqFive?.active()||mixed.primary,primaryBasicSkillId:primaryBasicId(),primaryBasicClientWaitMs:tqFive?.active()?tqFive.wait():mixed.basicPaceMs,primaryBasicNativeCooldown:!tqFive?.active()&&mixed.basicPaceMs===null,primaryBasicBurstBeforeSkill:basicQuota(),basicRotation:basicRotation(),
 
       excludedBasicSkillIds:tqFive?.active()?[]:[...excludedBasics],tianQuanFiveBasics:tqFive?.report()??null,
 
@@ -5301,7 +5304,7 @@ __esmLocal355=setBasicPace;
     const n=Number(every);
     if(!Number.isFinite(n)||n<0||n>20||!Number.isInteger(n))throw Error('Basic bias must be an integer 0..20');
     CFG.basicBiasEvery=n;ST.basicBiasSlot=0;
-    return {biasEvery:CFG.basicBiasEvery,fairEvery:CFG.basicFairEvery,biasedPicks:ST.dominantBasicPicks??0,roundRobin:n===0};
+    return {biasEvery:CFG.basicBiasEvery,fairEvery:CFG.basicFairEvery,biasedPicks:Number(ST.dominantBasicPicks)||0,roundRobin:n===0};
   }
   function setBasicFair(every=6){
     const n=Number(every);

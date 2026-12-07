@@ -186,11 +186,16 @@ export function initialize(){
     // Upper bound on the damage bias of the basic rotation: the strongest
     // measured basic may take one slot in N. 0 = plain round-robin. It is a cap,
     // never a filter, so all five basics stay in the rotation.
-    // Normal rotation, no damage dominance (user order 2026-12-07: "y nhu binh
-    // thuong"). 0/0 keeps the plain round-robin over the ready basics; the only
-    // thing this package changes is speed.
-    basicBiasEvery:0,
-    basicFairEvery:0,
+    // 2026-12-08 max-damage order: damage dominance ON. The 2026-12-07 "y nhu
+    // binh thuong" order kept 0/0 (plain round-robin), and live telemetry shows
+    // what that cost: 8005 measured 42.36B per cast against 17.31B for 8004,
+    // 13.04B 8002, 12.92B 8003 and 5.67B 8001, yet round-robin still handed it
+    // one slot in five. At those numbers round-robin averages 18.26B per cast
+    // and 5-of-6 on the head averages 38.19B, so the old setting left roughly
+    // half the basic damage on the table. fairEvery 12 keeps one slot in twelve
+    // for the runner-up so the ranking can still be re-measured.
+    basicBiasEvery:1,
+    basicFairEvery:12,
     basicNativeOrder:true,
     askDedupeMs:0,
     // Same skill package on every map, not only the three far rings.
