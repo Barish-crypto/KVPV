@@ -769,7 +769,7 @@ export function initialize(){
   // 1ms scan and interleaved basics/TH. The tower modules call the same setters
   // again (idempotent); tqFive.active() still gates the five-basics profile to
   // the three tower scopes, so other maps keep their native range/owner gates.
-  const CFG={min:300,max:310,goal:302,tolerance:5,scanMs:1,basicOnly:false,basicAnimationSpeed:99,tqBasicVisualSpeed:1,tqTuyetHocVisualSpeed:99,clientPaceMs:null,afterTHWaitMs:0,moveWaitMs:150,castTtlMs:3500,minCastConfirmations:2,paceMs:1,tqThPaceMs:1,basicAskMs:1,basicRetryMs:0,targetGraceMs:1500,basicBiasEvery:1,basicFairEvery:12,askDedupeMs:0,basicNativeOrder:true,thAnimGuardMs:400,tailCutWindowMs:250,positionCastBypassMs:2500,commitWindowMs:120,stallMs:1500,stallRetryMs:1000,towerBasicFirst:false};
+  const CFG={min:300,max:310,goal:302,tolerance:5,scanMs:1,basicOnly:false,basicAnimationSpeed:99,tqBasicVisualSpeed:1,tqTuyetHocVisualSpeed:99,clientPaceMs:null,afterTHWaitMs:0,moveWaitMs:150,castTtlMs:3500,minCastConfirmations:2,paceMs:1,tqThPaceMs:1,basicAskMs:500,basicRetryMs:0,targetGraceMs:1500,basicBiasEvery:1,basicFairEvery:12,askDedupeMs:0,basicNativeOrder:true,thAnimGuardMs:400,tailCutWindowMs:250,positionCastBypassMs:2500,commitWindowMs:120,stallMs:1500,stallRetryMs:1000,towerBasicFirst:false};
   // All three far-ring scopes live in the 300..310 cast band and stand at its
   // outer 310 edge with no extra tolerance.
   const FAR_RING_GOAL=310,FAR_RING_MIN=300,FAR_RING_MAX=310;
@@ -2513,7 +2513,15 @@ __esmLocal175=tqActiveExtraIds;
     // the cast TTL so the next ask picks again.
     if(pace.pending&&now-Number(pace.pending.at||0)>Math.min(500,Math.max(40,Number(CFG.castTtlMs)||3500)))pace.pending=null;
     if(pace.pending&&now-pace.pending.at<=askDedupe())return pace.pending.id;
-    if(now-Number(W.KVPV_PLAYER_ASK_AT??-Infinity)<basicAskGap())return -1;
+    // Basic ask gap is now a gap between BASIC casts (user order 2026-12-09:
+    // "basic 500ms, Tuyet Hoc uu tien xa truoc"). It used to gate the whole
+    // sweep, which would have throttled the ult to the same 500ms. A ready
+    // Tuyet Hoc therefore always passes: the gate only holds back the next
+    // basic. ST.thReadyCount is the castable-TH count from the previous ask, so
+    // a TH coming off cooldown is never delayed by the basic gap; a stale
+    // non-zero costs at most one extra ask and clears itself on the same tick.
+    const sinceBasic=now-Number(ST.lastBasicCastAt||0);
+    if(sinceBasic<basicAskGap()&&Number(ST.thReadyCount||0)<=0&&now<Number(ST.thNextReadyAt||0))return -1;
     const variety=tqSkillVariety;
     const varietyAllowed=id=>variety(id)!==2&&variety(id)!==3;
     // Tower package: player basic order rotates here too; Tuyet Hoc stays on
@@ -2677,8 +2685,19 @@ __esmLocal175=tqActiveExtraIds;
     // pace.weave is held armed by that branch (it used to be cleared), so the
     // first TH to come back is taken within a tick instead of after another
     // full cadence of basics.
-    const thGate=thReadyGate([...active,...common],now);
+    const thRows=[...active,...common];
+    const thGate=thReadyGate(thRows,now);
     const sweepPool=sweepIds.filter(id=>thGate.castable(id));
+    // Read by the ask gate above so a ready ult is never held by the basic gap.
+    ST.thReadyCount=sweepPool.length;
+    // When every ult is cooling, remember exactly when the first one comes back.
+    // The 500ms basic gap then ends at that instant instead of running its full
+    // window, so "uu tien xa truoc" still holds while basics are being paced.
+    if(!sweepPool.length&&sweepIds.length){
+      let soon=Infinity;
+      for(const id of sweepIds){const left=thCooldownLeft(id,thRows,now);if(left>0&&left<soon)soon=left;}
+      ST.thNextReadyAt=Number.isFinite(soon)?now+soon:0;
+    }else ST.thNextReadyAt=0;
     // Count one blocked episode, not one tick. The weave is now held armed while
     // the pool is empty (see the basic branch), so the gate is re-checked on
     // every ask and a per-tick counter would inflate by three orders of
@@ -2724,7 +2743,13 @@ __esmLocal175=tqActiveExtraIds;
     })();
     const thWorthSlot=thSlotValue>0&&basicSlotValue>0&&thSlotValue>=basicSlotValue*1.5;
     if(thWorthSlot&&pace.weave!==true)ST.thValuePromotions=(Number(ST.thValuePromotions)||0)+1;
-    const sweep=sweepPool.length>0&&thAllowed&&!thHold&&(pace.weave===true||!orderedBasic.length||thWorthSlot);
+    // User order 2026-12-09: "Tuyet Hoc phai uu tien xa truoc". With
+    // skillPriority==='tuyet_hoc_first' (set by KVPV_SKILL_PACKAGE) any
+    // castable TH takes the slot immediately, ahead of the weave cadence and
+    // ahead of a ready basic. Basics only fill the slots where every TH is
+    // inside its native cooldown, which is what the 500ms basic gap then paces.
+    const thFirst=skillPriority==='tuyet_hoc_first';
+    const sweep=sweepPool.length>0&&thAllowed&&!thHold&&(thFirst||pace.weave===true||!orderedBasic.length||thWorthSlot);
     // One ask used to try exactly one candidate: if the native selector rejected
     // it, the whole 10ms slot was wasted. Walk a short fallback chain instead so
     // a rejected top pick still lands a real cast in the same slot.
@@ -2897,6 +2922,11 @@ __esmLocal175=tqActiveExtraIds;
     // Start the Tuyet Hoc cooldown here: commit means the cast was actually
     // dispatched, and the client will not stamp the row for us.
     if(isTuyetHocSkill(Number(id))){ST.thCastAt[Number(id)]=Date.now();ST.lastThCastAt=Date.now();}
+    // The 500ms basic gap is measured from the last BASIC commit, never from an
+    // ask: a refused ask must not restart the window, and a TH commit must not
+    // be charged to the basic gap. thReadyCount is left alone here so the next
+    // ask still passes the gate and can take the next ready ult immediately.
+    else ST.lastBasicCastAt=Date.now();
     // The shared PvE sweep never arms strict chain. Waiting for unique server
     // damage before the next ask costs 500ms (or a 1500ms backoff after two
     // misses) and reads as a stall after a Tuyet Hoc burst. Direct PvP callers
@@ -4075,6 +4105,9 @@ __esmLocal257=selectBasic;
         const now=Date.now();
         const ready=(Array.isArray(active)?active:[]).filter(row=>tqActiveRowReady(row,now));
         const thIds=((tqFive.allowsTuyetHoc()||pilot4100THOnly())?tqLearnedTuyetHocIds():[]).filter(thReadyGate(all,now).castable);
+        // Shared with the basic-slot path: the ask gate reads this so a ready
+        // ult is never delayed by the 500ms basic gap.
+        ST.thReadyCount=thIds.length;
         const rest=pilot4100THOnly()?[]:ready.filter(row=>tqSkillThuong(row?.[0]));
         const thuongSeen=new Set();
         const gapIds=new Set([Number(this._Let?.[0]),Number(this._ket?.[0])].filter(id=>id>0));
@@ -4099,7 +4132,7 @@ __esmLocal257=selectBasic;
         // `thWeave` basics. When every TH is cooling the branch below keeps the
         // weave armed and casts a basic in the same slot, so the cost of the
         // extra slots is only the asks, not lost casts.
-        const sweep=thIds.length>0&&(pilot4100THOnly()||CFG.towerBasicFirst===false&&ST.tqWeaveTuyet===true||(!thuong.length&&!rest.length));
+        const sweep=thIds.length>0&&(skillPriority==='tuyet_hoc_first'||pilot4100THOnly()||CFG.towerBasicFirst===false&&ST.tqWeaveTuyet===true||(!thuong.length&&!rest.length));
         if(!sweep&&thIds.length)ST.thBasicFirstSkips=(Number(ST.thBasicFirstSkips)||0)+1;
         const chosen=sweep?thIds[ST.tqTuyetCursor%thIds.length]:null;
         const pool=sweep?[[chosen,0,0]]:(thuong.length?thuong:rest);
@@ -5149,7 +5182,7 @@ __esmLocal299=status;
       // armed weave found every Tuyet Hoc inside its native cooldown, so it is
       // the number that says "TH is cooldown-bound" instead of "the weave is
       // wrong". It was only reachable through KVPV_COMBO_POLICY.status() before.
-      thGate:{cooldownSkips:ST.thCooldownSkips??0,animationSkips:ST.thAnimationSkips??0,basicFirstSkips:ST.thBasicFirstSkips??0,valuePromotions:ST.thValuePromotions??0,minDurMs:TH_MIN_DUR_MS},
+      thGate:{cooldownSkips:ST.thCooldownSkips??0,animationSkips:ST.thAnimationSkips??0,basicFirstSkips:ST.thBasicFirstSkips??0,valuePromotions:ST.thValuePromotions??0,minDurMs:TH_MIN_DUR_MS,readyCount:ST.thReadyCount??0,nextReadyInMs:ST.thNextReadyAt?Math.max(0,ST.thNextReadyAt-Date.now()):0,thFirst:skillPriority==='tuyet_hoc_first',lastBasicCastAt:ST.lastBasicCastAt??0},
       hitRotate:{enabled:hitRotate.enabled,phase:hitRotate.phase,basicAt:hitRotate.basicAt,blockSize:basicRotation().length,lastTh:hitRotate.lastTh,hits:hitRotate.hits,switches:hitRotate.switches,thCasts:hitRotate.thCasts,basicCasts:hitRotate.basicCasts,fallbacks:hitRotate.fallbacks},cooldownForce:{enabled:cooldownForce.enabled,nativeCooldown:true},basicHitQuota:mixed.hitQuota,basicAskMs:CFG.basicAskMs,targetGraceMs:CFG.targetGraceMs,targetGraceHits:ST.targetGraceHits,targetLostMs:ST.targetLostAt?Date.now()-ST.targetLostAt:null,basicSlotSat:(()=>{const r=basicSlotSat.ready,e=basicSlotSat.empty,
         avg=r>0?basicSlotSat.poolSum/r:0,choicePct=r>0?basicSlotSat.choice/r*100:0,
         idle=(r+e)>0?e/(r+e)*100:0,

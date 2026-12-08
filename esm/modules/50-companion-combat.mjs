@@ -205,6 +205,11 @@ export function initialize(){
     basicFairEvery:12,
     basicNativeOrder:true,
     askDedupeMs:0,
+    // User order 2026-12-09: "basic 500ms, Tuyet Hoc uu tien xa truoc". This is
+    // the gap between BASIC casts only - a castable Tuyet Hoc always passes and
+    // takes the slot first (skillPriority 'tuyet_hoc_first'). Owned by TH300 via
+    // setBasicRetry({askMs}); listed here so apply/drift keep it consistent.
+    basicAskMs:500,
     // Same skill package on every map, not only the three far rings.
     anyMap:true,
     damageFirst:Object.freeze({enabled:true,fairEvery:8}),
@@ -1361,6 +1366,7 @@ __esmLocal24=stop;
       basicFairEvery:(()=>{const s=W.KVPV_TH300?.status?.(false);return s?Number(s.basicFairEvery)!==P.basicFairEvery:false;})(),
       anyMap:(()=>{const s=W.KVPV_FAR_SCOPE?.status?.();return s?!!s.anyMap!==P.anyMap:false;})(),
       askDedupeMs:(()=>{const s=W.KVPV_TH300?.status?.(false);return s?Number(s.askDedupeMs)!==P.askDedupeMs:false;})(),
+      basicAskMs:(()=>{const s=W.KVPV_TH300?.status?.(false);return s?Number(s.basicAskMs)!==P.basicAskMs:false;})(),
       basicNativeOrder:(()=>{const s=W.KVPV_TH300?.status?.(false);return s?(s.basicNativeOrder===true)!==P.basicNativeOrder:false;})(),
       maThan:maThanDrift(),
       transform:transformDrift(),
@@ -1389,6 +1395,10 @@ __esmLocal24=stop;
     // writes settings nothing reads.
     W.KVPV_FAR_SCOPE?.setAnyMap?.(P.anyMap);
     W.KVPV_TH300?.setAskDedupe?.(P.askDedupeMs);
+    // Basic gap is basic-only: TH300 applies it to basic casts, and a castable
+    // Tuyet Hoc bypasses it entirely (thFirst), so "uu tien xa truoc" survives
+    // the 500ms pacing.
+    W.KVPV_TH300?.setBasicRetry?.({askMs:P.basicAskMs});
     W.KVPV_TH300?.setBasicNativeOrder?.(P.basicNativeOrder);
     // PvP dodge policy only: setDodgeBasic flips "also step away from a basic"
     // on the single dodge owner. It never starts the observer — the arena
