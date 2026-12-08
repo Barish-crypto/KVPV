@@ -23,3 +23,4 @@
 - Build `5753f3cdd378` (ESM `dfe6430eb86f`, Android same). Commit `5f2316b8`, hook pushed, remote main = HEAD.
 - Note: the per-row `basicRotation()` class is now exhausted (only 4016 existed). Next productive classes: (a) `06-range.mjs:124/138` constant array literals inside the native `isValidRange` hook; (b) `09-combat-engine.mjs:338` `ring(target)` re-resolves `KVPV_FAR_SCOPE.status()` because `scope` is not passed; (c) `08-range-evidence:3905` `primaryBasicId()` per-row when `rotation.length===0`.
 - User follow-up in the same session: "sửa lại tuyệt học trước" — ambiguous (policy revert vs bug); asked for clarification, no code change made for it.
+- Follow-up resolved in the same session: user chose "đảo lại: TH cast trước" ⇒ `08-range-evidence.mjs:772` `towerBasicFirst:false` (weave), comment updated, build `771a842a0022`, commit `93e5c701`, pushed. This is a policy flip, not a perf change — do not revert it without a new explicit user order.
