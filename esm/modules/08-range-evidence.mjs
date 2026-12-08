@@ -2776,7 +2776,19 @@ __esmLocal175=tqActiveExtraIds;
         const biasEvery=dominant&&biasCfg>0?biasCfg:0;
         ST.basicBiasSlot=(Number(ST.basicBiasSlot)||0)+1;
         const fairEvery=biasEvery>0?Math.max(0,Math.floor(Number(CFG.basicFairEvery)||0)):0;
-        const fairTurn=fairEvery>0&&ST.basicBiasSlot%fairEvery===0;
+        // Discovery costs a cast, and under the cast-rate cap a cast is the scarce
+        // resource: damage/s = casts/s x damage per cast, so a slot spent on the
+        // runner-up is 20e9 of measured damage thrown away. Measured 2026-12-09
+        // (regime "slots", choicePct 100, reject 0): 38 fair casts bought nothing -
+        // 8003 still had zero hits. Pay for discovery only while some ready skill
+        // still has no evidence (hits<2), then drop to a slow 1-in-60 re-check so a
+        // changed target can still re-rank without paying 1-in-12 forever.
+        const fairSlot=fairEvery>0&&ST.basicBiasSlot%fairEvery===0;
+        let unmeasuredRows=0;
+        if(fairSlot)for(let i=0;i<list.length;i++){
+          if(!(Number(thGap?.measured?.get?.(Number(list[i]))?.hits)>=2))unmeasuredRows++;
+        }
+        const fairTurn=fairSlot&&(unmeasuredRows>0||ST.basicBiasSlot%60===0);
         const biased=biasEvery>0&&!fairTurn;
         // ST.dominantBasicPicks is not in the ST literal, so `++` on it produced
         // NaN on the first biased pick and every counter afterwards read null.
