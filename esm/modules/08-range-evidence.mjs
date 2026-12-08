@@ -1291,10 +1291,16 @@ __esmLocal72=cosmicReset;
         cosmic.exploration++;if(luoFengActive())luoFeng[key]=casts;
       }
     }else if(kind==='th')cosmic.thRanked++;else cosmic.basicRanked++;
+    // cosmicScore() -> apexRobustDamage() filters, sorts, slices and reduces the
+    // recent samples, so one comparator call allocated three arrays and ran a
+    // nested sort. That cost was paid twice per comparison. `samples` cannot
+    // change inside one synchronous sort, so resolve each row's score once.
+    const scores=explore?null:new Map();
+    if(scores)for(const r of rows){const id=Number(r[0]);if(!scores.has(id))scores.set(id,cosmicScore(samples,id));}
     return rows.sort(__captureESMFunction((__esmLocal75=((a,b)=>{
       const aid=Number(a[0]),bid=Number(b[0]),ah=samples.get(aid)?.hits||0,bh=samples.get(bid)?.hits||0;
       if(explore&&ah!==bh)return ah-bh;
-      if(!explore){const as=cosmicScore(samples,aid),bs=cosmicScore(samples,bid);
+      if(!explore){const as=scores.get(aid),bs=scores.get(bid);
         if(as!==null||bs!==null){if(as===null)return 1;if(bs===null)return -1;if(as!==bs)return bs-as;}}
       return fallback(a,b);
     })),""));
@@ -1337,7 +1343,8 @@ __esmLocal77=thGapActive;
 
   const thGapNativeReady=__captureESMFunction((__esmLocal78=(c=>typeof c?.isCooldown==='function'&&c.isCooldown()===false)),"thGapNativeReady");
   function strongestThGapBasic(){const rows=basicRotation().map(__captureESMFunction((__esmLocal80=(id=>({id,...(thGap.measured.get(id)||{hits:0,damage:0})}))),"")).filter(__captureESMFunction((__esmLocal81=(r=>r.hits>=2)),""));
-    rows.sort(__captureESMFunction((__esmLocal82=((a,b)=>(apexRobustDamage(b)??0)-(apexRobustDamage(a)??0)||a.id-b.id)),""));return rows[0]?.id??null;}
+    const scores=new Map();for(const r of rows)scores.set(r.id,apexRobustDamage(r)??0);
+    rows.sort(__captureESMFunction((__esmLocal82=((a,b)=>scores.get(b.id)-scores.get(a.id)||a.id-b.id)),""));return rows[0]?.id??null;}
 __esmLocal79=strongestThGapBasic;
 
   const tqFive=__getKVPV15()?.create?.({scope:__captureESMFunction((__esmLocal83=(()=>__getKVPV4()?.status?.()?.kind??(__getKVPV17()?.inside?.()===true?STAGE_KIND:'OUTSIDE'))),"scope"),context:__captureESMFunction((__esmLocal84=(()=>scene()+'/'+identity(role().c?.target))),"context"),phase:__captureESMFunction((__esmLocal85=(()=>combatOwner()?.phase)),"phase"),hp:__captureESMFunction((__esmLocal86=(()=>{const h=prop(role().a,'hp');return Array.isArray(h)&&Number(h[1])>0?Number(h[0])/Number(h[1])*100:null;})),"hp"),learned:__captureESMFunction((__esmLocal87=(()=>[...(role().s?._rtt??[]),...(role().s?._wet??[])].map(__captureESMFunction((__esmLocal88=(r=>Number(r?.[0]))),"")))),"learned")})??null;
