@@ -149,7 +149,7 @@ function armDodge(){
  const observer=__getKVPV7();
  if(!observer?.start||!observer?.status)return false;
  if(observer.status().enabled){S.reason='other_dodge_owner';return false;}
- try{observer.start({autoDodge:true});S.armedDodge=true;return true;}
+ try{observer.start({autoDodge:true,nearby:true});S.armedDodge=true;return true;}
  catch(e){S.lastError=String(e?.message??e);return false;}
 }
 function releaseDodge(){

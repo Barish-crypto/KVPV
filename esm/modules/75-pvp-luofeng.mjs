@@ -166,8 +166,15 @@ function unlinkNearby(){
 __esmLocal17=unlinkNearby;
 
 function verifiedNearby(role,actor){
- if(!inStrongest()||!role||role===actor||role.isValid===false||
+ if(!role||role===actor||role.isValid===false||
     Number(prop(role,'type'))!==4||!id(role)||id(role)===actorId)return false;
+ // Camp war: any type-4 player on the other native camp inside the threat band
+ // is a real source of incoming skills, not only the currently selected one.
+ if(campWar()){
+  const mine=Number(prop(actor,'campType')),theirs=Number(prop(role,'campType'));
+  return Number.isInteger(mine)&&Number.isInteger(theirs)&&mine!==theirs;
+ }
+ if(!inStrongest())return false;
  const m=W._Ba?._T3?._G_t?.instance;
  const list=m?.getNearPlayerRank?.();
  return Array.isArray(list)&&list.some(__captureESMFunction((__esmLocal19=(row=>row&&String(row.objId)===id(role)&&m.isMyTeam?.(row.color)===false)),""));
@@ -175,7 +182,7 @@ function verifiedNearby(role,actor){
 __esmLocal18=verifiedNearby;
 
 function refreshNearby(cur){
- if(!S.nearbyMode||!cur||!inStrongest()){unlinkNearby();return;}
+ if(!S.nearbyMode||!cur||(!inStrongest()&&!campWar())){unlinkNearby();return;}
  const m=W._Ba?._T3?._G_t?.instance,world=W._C?._Ba?.instance;
  const rank=m?.getNearPlayerRank?.(),wanted=new Map(),a=pos(cur.actor);
  if(Array.isArray(rank)&&a){
@@ -187,6 +194,22 @@ function refreshNearby(cur){
       !verifiedNearby(role,cur.actor)||typeof role.on!=='function'||typeof role.off!=='function')continue;
    const distance=Math.hypot(a.x-b.x,a.y-b.y);
    if(distance>=1&&distance<=cfg.maxDistance)wanted.set(key,role);
+  }
+ }
+ // Camp war has no team roster model; the world role table is the only source.
+ // Bounded by maxNearbyEnemies, and every candidate is re-checked against the
+ // native camp field by verifiedNearby().
+ if(campWar()&&a){
+  const roles=world?.getRoles?.(),band=threatBand();
+  if(roles&&typeof roles==='object'){
+   for(const role of Object.values(roles)){
+    if(wanted.size>=cfg.maxNearbyEnemies)break;
+    const b=pos(role),key=id(role);
+    if(!role||role===cur.enemy||!b||!key||wanted.has(key)||
+       !verifiedNearby(role,cur.actor)||typeof role.on!=='function'||typeof role.off!=='function')continue;
+    const distance=Math.hypot(a.x-b.x,a.y-b.y);
+    if(distance>=1&&distance<=band)wanted.set(key,role);
+   }
   }
  }
  for(const [key,v] of S.nearby){
@@ -256,7 +279,7 @@ function enemyCast(targetId,skillId,source=S.target){
  S.lastSkillKind=kind;
  const cur=selected();if(!cur||cur.enemy!==S.target||S.scene!==scene())return;
  const secondary=source!==S.target;
- if(secondary&&(!S.nearbyMode||!inStrongest()||
+ if(secondary&&(!S.nearbyMode||(!inStrongest()&&!campWar())||
    S.nearby.get(id(source))?.role!==source||!verifiedNearby(source,cur.actor)))return;
  if(th)S.threats++;else S.basicThreats++;
  if(secondary)S.nearbyThreats++;
