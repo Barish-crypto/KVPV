@@ -43550,11 +43550,36 @@ __esmLocal2565=resetAttempt;
 
   const inArena=__captureESMFunction((__esmLocal2576=(()=>scene()?.isInArena===true || map()===2171)),"inArena");
 
+  // This installer lives in its own IIFE: the cached kvpvVnSecondParts() above
+  // is not in scope here. Keep the same one-formatter/one-second cache locally
+  // instead of reaching across the closure (which threw on every profile apply).
+  let kvpvTienTonVnFmt=null,kvpvTienTonVnSec=-1,kvpvTienTonVnValue=null;
+
   const localVN=__captureESMFunction((__esmLocal2577=(()=>{
 
-    const p=kvpvVnSecondParts();
+    const sec=Math.floor(Date.now()/1000);
 
-    return {key:p.key,minute:p.minute,sec:p.sec};
+    if(sec!==kvpvTienTonVnSec){
+
+      kvpvTienTonVnSec=sec;
+
+      if(!kvpvTienTonVnFmt)kvpvTienTonVnFmt=new Intl.DateTimeFormat('en-GB',{
+
+        timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit',
+
+        hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'
+
+      });
+
+      const p=Object.fromEntries(kvpvTienTonVnFmt.formatToParts(new Date()).map(x=>[x.type,x.value]));
+
+      kvpvTienTonVnValue={key:`${p.year}-${p.month}-${p.day}`,
+
+        minute:Number(p.hour)*60+Number(p.minute),sec:Number(p.second)};
+
+    }
+
+    return kvpvTienTonVnValue;
 
   })),"localVN");
 
