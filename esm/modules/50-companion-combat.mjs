@@ -107,8 +107,12 @@ export function initialize(){
   // it with a conservative global send budget. Server cooldown stays authoritative;
   // exceeding this budget is what produced the disconnect. The per-second window
   // is shared, but minGapMs is per companion: one pet cast must not delay fuwa/ride.
+  // Pet is the exception the user called out: a pet cast is not part of the
+  // character cast budget, so its plain attack (8012) gets its own fast lane gap
+  // (petBasicGapMs) instead of the pet skill gap (petMinGapMs). Pet *skills*
+  // stay on their own native cooldown - see cooldownWaitMs().
   const rate={windowStart:0,windowCount:0,lastAt:0,maxPerSec:120,minGapMs:10,backoffMs:0,
-    petMaxPerSec:120,petMinGapMs:200,fuwaMaxPerSec:120,fuwaMinGapMs:10,
+    petMaxPerSec:120,petMinGapMs:200,petBasicGapMs:100,fuwaMaxPerSec:120,fuwaMinGapMs:10,
     rideMaxPerSec:120,rideMinGapMs:200,thanThuMaxPerSec:120,thanThuMinGapMs:10,lanes:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0,other:0},laneCounts:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0,other:0}};
   // Adaptive companion budget. The observer's 1012 source flags are the only
   // authoritative damage signal for pet/fuwa/ride/Thần Thú. Move each lane's
@@ -166,7 +170,7 @@ export function initialize(){
     version:'2026-12-08.32',
     companions:Object.freeze({pet:true,fuwa:true,ride:true,than_thu:true,mansion:true}),
     tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:16}),
-    rate:Object.freeze({maxPerSec:120,minGapMs:10,petMaxPerSec:120,petMinGapMs:200,fuwaMaxPerSec:120,fuwaMinGapMs:10,rideMaxPerSec:120,rideMinGapMs:200,thanThuMaxPerSec:120,thanThuMinGapMs:10}),
+    rate:Object.freeze({maxPerSec:120,minGapMs:10,petMaxPerSec:120,petMinGapMs:200,petBasicGapMs:100,fuwaMaxPerSec:120,fuwaMinGapMs:10,rideMaxPerSec:120,rideMinGapMs:200,thanThuMaxPerSec:120,thanThuMinGapMs:10}),
     approach:Object.freeze({enabled:true,distance:240,castDistance:90,stopDistance:30,minGapMs:700,maxWaitMs:3000,nonBlockingFarRing:true}),
     focus:Object.freeze({petBasic:8012,petBasicCooldownMs:0,phucOaBasicCooldownMs:0,phucOaSkill5614:false}),
     cooldown:Object.freeze({enabled:true,scale:0.05,thanThuScale:0.05}),
@@ -212,7 +216,7 @@ export function initialize(){
   // watch for server disconnect.
   const CLONE_SAFE=Object.freeze({
     tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:16}),
-    rate:Object.freeze({maxPerSec:120,minGapMs:10,petMaxPerSec:120,petMinGapMs:200,fuwaMaxPerSec:120,fuwaMinGapMs:10,rideMaxPerSec:120,rideMinGapMs:200,thanThuMaxPerSec:120,thanThuMinGapMs:10})
+    rate:Object.freeze({maxPerSec:120,minGapMs:10,petMaxPerSec:120,petMinGapMs:200,petBasicGapMs:100,fuwaMaxPerSec:120,fuwaMinGapMs:10,rideMaxPerSec:120,rideMinGapMs:200,thanThuMaxPerSec:120,thanThuMinGapMs:10})
   });
   // On far-ring maps the companion may never close to the 90-unit band while
   // the player walks the 310 ring. Cast from the first scan there instead of
@@ -222,7 +226,7 @@ export function initialize(){
   // The named far-ring preset is kept so rollback can restore it separately.
   const FAR_FAST=Object.freeze({
     tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:16}),
-    rate:Object.freeze({maxPerSec:120,minGapMs:10,petMaxPerSec:120,petMinGapMs:200,fuwaMaxPerSec:120,fuwaMinGapMs:10,rideMaxPerSec:120,rideMinGapMs:200,thanThuMaxPerSec:120,thanThuMinGapMs:10})
+    rate:Object.freeze({maxPerSec:120,minGapMs:10,petMaxPerSec:120,petMinGapMs:200,petBasicGapMs:100,fuwaMaxPerSec:120,fuwaMinGapMs:10,rideMaxPerSec:120,rideMinGapMs:200,thanThuMaxPerSec:120,thanThuMinGapMs:10})
   });
   const packageRuntime={cloneSafe:true,actorRole:'main',maThan:true,transform:true,dodgeBasic:true};
   // Trừ Tiên is a basic-only PvP map: forcing Tuyệt Học there makes the server
@@ -395,7 +399,9 @@ export function initialize(){
   // are active. Use the native common/basic row (_wet) as the basic attack,
   // with _rtt[0] only as fallback. Self-gate is 1ms; global rate still applies.
   const phucOaBasicFocus={enabled:true,skillId:0,cooldownMs:0,readyAt:0,casts:0};
-  // Pet basic 8012 (Thú Cưng Đánh Thường) now uses the same 1ms self-gate.
+  // Pet basic 8012 (Thú Cưng Đánh Thường) has no self-gate: the pet lane gap
+  // (rate.petBasicGapMs) is the throttle, and a pet cast does not consume the
+  // character cast budget. Pet skills keep the native cooldown instead.
   const petBasicFocus={skillId:8012,cooldownMs:0,readyAt:0,casts:0};
   function rotatePhucOaSkill(selector){
     const rows=Array.isArray(selector?._rtt)?selector._rtt.filter(row=>
@@ -431,12 +437,29 @@ export function initialize(){
   }
   function rotatePetBasicSkill(selector){
     if(petBasicFocus.skillId<=0)return null;
-    const rows=[...(Array.isArray(selector?._rtt)?selector._rtt:[]),...(Array.isArray(selector?._wet)?selector._wet:[])]
-      .filter(row=>Number(row?.[0])===petBasicFocus.skillId);
-    if(!rows.length)return null;
+    const target=petBasicFocus.skillId;
+    const readyRows=Array.isArray(selector?._rtt)?selector._rtt:null;
+    const commonRows=Array.isArray(selector?._wet)?selector._wet:null;
+    let source=null;
+    // One pass over both row lists: find the basic row and remember every pet
+    // row's own duration. A pet skill missing from COMPANION_CD_MS had cd=0,
+    // i.e. it was asked on every scan; the row length is the only cooldown the
+    // client publishes, so cooldownWaitMs() needs it to gate pet skills
+    // natively. No spread/filter allocation per call.
+    for(let pass=0;pass<2;pass++){
+      const rows=pass===0?readyRows:commonRows;
+      if(!rows)continue;
+      for(const row of rows){
+        const id=Number(row?.[0]);
+        if(!(id>0))continue;
+        const len=Number(row?.[2]);
+        if(len>0&&!Object.prototype.hasOwnProperty.call(companionCooldown.nativeDuration,id))companionCooldown.nativeDuration[id]=len;
+        if(source===null&&id===target)source=row;
+      }
+    }
+    if(!source)return null;
     if(Date.now()<Number(petBasicFocus.readyAt||0))return {blocked:true};
-    const source=rows[0];
-    return {id:petBasicFocus.skillId,row:[source[0],0,source[2]]};
+    return {id:target,row:[source[0],0,source[2]]};
   }
   // User-approved upgrade: the four Thần Thú IDs with an active client action
   // (7701/7702/7703/7708), the 5402..5419 Thú Cưỡi / Điển Tàng basic block
@@ -537,7 +560,7 @@ export function initialize(){
     const list=ids.map(Number).filter(id=>Number.isSafeInteger(id)&&id>0);
     if(!list.length)return null;
     const start=((Number(cursor)||0)%list.length+list.length)%list.length;
-    const ready=list.filter(id=>cooldownWaitMs(id)<=0),pool=ready.length?ready:list;
+    const ready=list.filter(id=>cooldownWaitMs(id,lane)<=0),pool=ready.length?ready:list;
     const picked=skillUcb.enabled&&skillUcbReady(lane,pool)?companionSkillRank(lane,pool)[0]?.id:null;
     const id=picked??pool[start%pool.length];
     skillUcb.rank[lane]=companionSkillRank(lane,list).map(r=>({id:r.id,
@@ -545,9 +568,14 @@ export function initialize(){
       prior:Math.round(r.prior*1000)/1000,n:r.n}));
     return {id,cursor:((list.indexOf(id)+1)%list.length+list.length)%list.length};
   }
-  function cooldownWaitMs(id){
+  function cooldownWaitMs(id,lane){
     if(thanThuNoCooldown.enabled&&THAN_THU_SKILL_IDS.has(Number(id)))return 0;
     if(rideNoCooldown.enabled&&MOUNT_SKILL_IDS.has(Number(id)))return 0;
+    // Pet plain attack (8012): its lane gap is the only throttle. It carries a
+    // 200ms row that the selector is already forced past, so a cooldown gate
+    // here would only stack a second throttle on the cast the user asked to
+    // speed up. Pet *skills* keep the native duration below.
+    if(lane==='pet'&&petBasicFocus.skillId>0&&Number(id)===petBasicFocus.skillId)return 0;
     if(companionCooldown.enabled!==true)return 0;
     // Generic rows carry their real native duration; the 5% tuned gate below
     // only applies to the curated table. For an unlisted id the old code had
@@ -560,14 +588,16 @@ export function initialize(){
     if(cd<=0)return 0;
     // Thần Thú has its own scale so it can be tuned without disabling the
     // server-respecting gate globally or using the rejected full bypass.
-    const scale=THAN_THU_SKILL_IDS.has(Number(id))?companionCooldown.thanThuScale:companionCooldown.scale;
+    // A pet skill is never scaled: the policy is "pet basic fast, pet skill on
+    // its native cooldown", so the full catalog duration applies.
+    const scale=lane==='pet'?1:(THAN_THU_SKILL_IDS.has(Number(id))?companionCooldown.thanThuScale:companionCooldown.scale);
     const gate=Math.max(1,Math.round(cd*scale));
     return Math.max(0,gate-(Date.now()-(Number(companionCooldown.lastAt[id])||0)));
   }
   function cooldownReady(id){return cooldownWaitMs(id)<=0;}
   function cooldownObserve(id){companionCooldown.lastAt[id]=Date.now();}
 
-  function rateAllow(key,burst=false){
+  function rateAllow(key,burst=false,id=0){
     const now=Date.now();
     if(now-rate.windowStart>=1000){
       rate.windowStart=now;rate.windowCount=0;
@@ -583,13 +613,21 @@ export function initialize(){
     if(laneCap>0&&(Number(rate.laneCounts[lane])||0)>=laneCap)return false;
     const configuredGap=laneGaps[lane];
     const baseGap=configuredGap===undefined?rate.minGapMs:Number(configuredGap)||0;
+    // A pet cast is not part of the character cast budget, so the pet plain
+    // attack (8012) runs on its own lane gap instead of the pet skill gap.
+    // rate.backoffMs is still added below and grows +30ms per rejected cast
+    // (cap 300ms), so if the server refuses a faster basic the floor corrects
+    // itself upward without another policy change.
+    const petBasicGap=Number(rate.petBasicGapMs);
+    const laneGap=key==='pet'&&petBasicFocus.skillId>0&&Number(id)===petBasicFocus.skillId&&Number.isFinite(petBasicGap)&&petBasicGap>=0
+      ?petBasicGap:baseGap;
     // Lanes are already independent (rate.lanes[lane] holds its own stamp), so
     // there is no lockstep to break. The old (S.attempts*7)%9 term was derived
     // from a global counter, i.e. not jitter but a 0..8ms tax on every gated
     // cast. backoffMs is the real, rejection-driven throttle.
     // Pet now has the same animation bypass as ride, so its per-lane gap must
     // apply to every burst slot too; otherwise 4 casts fire inside one poll.
-    const gap=(burst&&key!=='ride'&&key!=='pet'?0:baseGap)+rate.backoffMs;
+    const gap=(burst&&key!=='ride'&&key!=='pet'?0:laneGap)+rate.backoffMs;
     if(now-(Number(rate.lanes[lane])||0)<gap)return false;
     rate.lanes[lane]=now;rate.lastAt=now;rate.windowCount++;rate.laneCounts[lane]=(Number(rate.laneCounts[lane])||0)+1;
     return true;
@@ -845,9 +883,10 @@ __esmLocal17=dispatchRoad;
 
     // Pet, Thần Thú and Ngự Thú may start their next native-ready skill at this
     // floor even while the previous pose is still playing; Phúc Oa/mansion keep
-    // the animation gate. Pet used to sit at ~1 cast/s behind its 8012 pose;
-    // petMinGapMs=200 (the native row duration) is the replacement throttle.
-    // Selector/cooldown/target/range and the shared send budget stay authoritative.
+    // the animation gate. The pet basic (8012) is throttled by
+    // rate.petBasicGapMs instead of the pet skill gap, and pet skills by their
+    // own native cooldown (cooldownWaitMs). Selector/cooldown/target/range and
+    // the shared send budget stay authoritative.
     if((key!=='pet'&&key!=='than_thu'&&key!=='ride'&&combat._jh?.isPlaying===true)||(!S.continuous&&(typeof combat.isCooldown!=='function'||combat.isCooldown()!==false))){S.reason='native_companion_cooldown';return;}
 
     if(W.KVPV?.core?.scene?.combat?.claim?.('50-companion-combat',10,'companion')!==true){S.reason='combat_dispatch_wait';return;}
@@ -898,8 +937,8 @@ __esmLocal17=dispatchRoad;
       }else if(phucOaFocus.skillId>0){focusCooldown=true;S.reason='phucOa_focus_cooldown';}
     }
     if(focusCooldown)return;
-    // Linh Thú basic focus: when the row exists, keep casting 8012 on its
-    // 200ms gate instead of rotating through mixed basic/active rows.
+    // Linh Thú basic focus: when the row exists, keep casting 8012 on the fast
+    // pet basic lane gap instead of rotating through mixed basic/active rows.
     if(key==='pet'&&selector){
       const basic=rotatePetBasicSkill(selector);
       if(basic?.blocked){S.reason='pet_basic_focus_cooldown';return;}
@@ -992,9 +1031,9 @@ __esmLocal17=dispatchRoad;
       if(typeof combat.isValidRange==='function'&&combat.isValidRange()!==true&&!farSupport){S.reason='native_companion_range';return;}
       S.selectionRetargets++;
     }
-    const cooldownWait=cooldownWaitMs(selected);
+    const cooldownWait=cooldownWaitMs(selected,key);
     if(cooldownWait>0){S.reason='companion_cooldown_half';S.lastError='wait '+cooldownWait+'ms';return;}
-    if(S.continuous&&!rateAllow(key,burst)){S.reason='safe_rate_wait';return;}
+    if(S.continuous&&!rateAllow(key,burst,selected)){S.reason='safe_rate_wait';return;}
     let castResult;
     try{if(typeof combat?.combat==='function')castResult=combat.combat(selected,0,castKind);}
     catch(e){if(blockOnStackError(e,'native_combat_'+key+'_'+selected))return;throw e;}
@@ -1180,7 +1219,7 @@ __esmLocal20=sync;
       if(r.maxPerSec!==undefined&&(!Number.isSafeInteger(r.maxPerSec)||r.maxPerSec<1||r.maxPerSec>120))throw Error('Combat companion rate.maxPerSec must be 1..120');
       if(r.minGapMs!==undefined&&(!Number.isSafeInteger(r.minGapMs)||r.minGapMs<0||r.minGapMs>2000))throw Error('Combat companion rate.minGapMs must be 0..2000');
       for(const key of ['petMaxPerSec','fuwaMaxPerSec','rideMaxPerSec','thanThuMaxPerSec'])if(r[key]!==undefined&&(!Number.isSafeInteger(r[key])||r[key]<0||r[key]>120))throw Error('Combat companion rate.'+key+' must be 0..120');
-      for(const key of ['petMinGapMs','fuwaMinGapMs','rideMinGapMs','thanThuMinGapMs'])if(r[key]!==undefined&&(!Number.isSafeInteger(r[key])||r[key]<0||r[key]>2000))throw Error('Combat companion rate.'+key+' must be 0..2000');
+      for(const key of ['petMinGapMs','petBasicGapMs','fuwaMinGapMs','rideMinGapMs','thanThuMinGapMs'])if(r[key]!==undefined&&(!Number.isSafeInteger(r[key])||r[key]<0||r[key]>2000))throw Error('Combat companion rate.'+key+' must be 0..2000');
       Object.assign(rate,r);rate.windowStart=Date.now();rate.windowCount=0;
       for(const [lane,key] of Object.entries(adaptiveLanes.gapKey))if(r[key]!==undefined)adaptiveLanes.gaps[lane]=rate[key];
       for(const lane of ['pet','fuwa','ride','than_thu','mansion','other'])rate.laneCounts[lane]=0;}
@@ -1203,6 +1242,9 @@ __esmLocal20=sync;
     sources:{...S.sources},coverage:'global_verified_monster_target',farSupport:S.farSupport!==false,farSupportAllMaps:S.farSupport!==false,farSupportScopes:[...FAR_SUPPORT_SCOPES],farRingMapsMandatory:true,currentFarRing:farRingScope(),farSupportSkips:S.farSupportSkips,lastFarSupport:S.lastFarSupport,approach:{...approach,farRingHold:false},farRingHoldTargets:['player','ride'],approachMoves:{...S.approachMoves},approachReason:{...S.approachReason},lastApproach:S.lastApproach,nativeStackGuard:S.stackBlocked,stackRecoveries:S.stackRecoveries,stackRecoveredAt:S.stackRecoveredAt,stackRecovery:{enabled:stackRecovery.enabled,delayMs:stackRecovery.delayMs,reducedMs:stackRecovery.reducedMs,recoveries:stackRecovery.recoveries,reduced:Date.now()<Number(stackRecovery.reducedUntil||0)},stackDiag:{enabled:stackDiag.enabled,frames:stackDiag.frames,lastDepth:stackDiag.lastDepth,maxDepth:stackDiag.maxDepth,samples:stackDiag.samples,reentries:stackDiag.reentries,last:stackDiag.last?{...stackDiag.last,frames:stackDiag.last.frames.slice()}:null,events:stackDiag.events.map(e=>({...e,frames:e.frames.slice()}))},mansionAttempts:S.mansionAttempts,rideFollow:settings().rideFollow!==false,rideForced:S.sources.ride!==false,thanThuForced:S.sources.than_thu!==false,thanThuPresent:!!S.ride,mansionFollow:settings().mansionFollow===true,mansionForced:S.sources.mansion!==false,mansionPresent:!!S.mansion,mansionVisual:{...mansionVisual},mansionNativeRangeGate:S.farSupport!==true,enabled:S.enabled,mode:'pet_fuwa_ride_than_thu_mansion_native_basic_and_skills',reason:S.reason,lastError:S.lastError,tempo:{...tempo},scanMs:tempo.scanMs,pollIntervalMs:S.timerMs,clientSkillCooldownMs:null,nativeAutoAttempts:S.nativeAutoAttempts,perCompanion:{...S.perCompanion},lastCompanion:S.lastCompanion,continuous:S.continuous,companionTurn:S.companionTurn,companionCursor:S.companionCursor,castRate:{...rate,lanes:{...rate.lanes},laneCounts:{...rate.laneCounts}},adaptiveLanes:{enabled:adaptiveLanes.enabled,intervalMs:adaptiveLanes.intervalMs,lastAt:adaptiveLanes.lastAt,ticks:adaptiveLanes.ticks,lastReason:adaptiveLanes.lastReason,gaps:{...adaptiveLanes.gaps},bounds:{...adaptiveLanes.bounds},scores:{...adaptiveLanes.score},history:adaptiveLanes.history.map(h=>({...h,scores:{...h.scores},gaps:{...h.gaps}}))},skillUcb:{enabled:skillUcb.enabled,explore:SKILL_UCB.explore,pseudoCasts:SKILL_UCB.pseudoCasts,minCasts:SKILL_UCB.minCasts,lastReason:skillUcb.lastReason,scores:Object.fromEntries(Object.entries(skillUcb.score).map(([lane,row])=>[lane,{...row}])),casts:Object.fromEntries(Object.entries(skillUcb.casts).map(([lane,row])=>[lane,{...row}])),rank:Object.fromEntries(Object.entries(skillUcb.rank).map(([lane,row])=>[lane,row.map(r=>({...r}))]))},parallelLanes:true,nativeCooldownGate:S.continuous!==true,phucOaCursor:S.phucOaCursor,phucOaForceCooldown:PHUCOA_FORCE_COOLDOWN,companionCooldown:{enabled:companionCooldown.enabled,scale:companionCooldown.scale,thanThuScale:companionCooldown.thanThuScale,lastAt:{...companionCooldown.lastAt},nativeDuration:{...companionCooldown.nativeDuration}},thanThuNoCooldown:thanThuNoCooldown.enabled,holyRelicSkills:{passive:[...HOLY_RELIC_SKILLS.passive],proc:[...HOLY_RELIC_SKILLS.proc]},phucOaFocus:{skillId:phucOaFocus.skillId,cooldownMs:phucOaFocus.cooldownMs,readyAt:phucOaFocus.readyAt,casts:phucOaFocus.casts},phucOaBasicFocus:{...phucOaBasicFocus,farRingUsesTienKy:true},petBasicFocus:{skillId:petBasicFocus.skillId,cooldownMs:petBasicFocus.cooldownMs,readyAt:petBasicFocus.readyAt,casts:petBasicFocus.casts},thanThuCursor:S.thanThuCursor,rideCursor:S.rideCursor,rideSkillCursor:S.rideCursor,thanThuSkillOrder:[...THAN_THU_SKILL_ORDER],rideSkillOrder:[...MOUNT_SKILL_ORDER],mountBasicSkillIds:[...MOUNT_BASIC_SKILL_ORDER],mountIllusionSkillIds:[...MOUNT_ILLUSION_SKILL_ORDER],rideForceCooldown:RIDE_FORCE_COOLDOWN,
 
     attempts:S.attempts,nativeCastSignals:S.nativeCastSignals,castRejected:S.castRejected,castAccepted:S.attempts-S.castRejected,selectionRetargets:S.selectionRetargets,lastSkill:S.lastSkill,lastSkillByCompanion:{...S.lastSkillByCompanion},lastTarget:S.lastTarget,
+    // Pet split telemetry: basicGapMs is the throttle for 8012, petSkills
+    // counts accepted non-basic pet casts (those stay on native cooldown).
+    petBasic:{skillId:petBasicFocus.skillId,gapMs:Number(rate.petBasicGapMs)||0,cooldownMs:Number(petBasicFocus.cooldownMs)||0,casts:petBasicFocus.casts,backoffMs:rate.backoffMs,lastId:Number(S.lastSkillByCompanion.pet)||0},
 
     nativeRangeGate:true,rangePolicy:'same_verified_master_target',nativeAnimationGate:true,thanThuAnimationBypass:true,rideAnimationBypass:true,rideNoCooldown:rideNoCooldown.enabled,clientSkillWaitMs:null,
 
