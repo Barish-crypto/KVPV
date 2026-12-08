@@ -16,5 +16,5 @@ Chi tiết: `ARCHITECTURE-NOTES.md` (build/shortcut/policy/tối ưu) · `COMBAT
 ## Live
 CDP `9222`, KVPV trong **iframe** `kvpv-tjqy-center.choingay.vn`, `.workbuddy-ai/output/cdp-frame-eval.cjs`; `KVPV_TH300.status()`, `KVPV_V1.build.id`; hot-reload 5–45 s (`KVPV` undefined lúc đó là bình thường). "2 acc" = junction `C:\Users\admin\.kvpv-edge-link`; Default `...946`, Profile3 `...941`.
 
-## Skill user-level (5, cross-link, cùng luật "không test/không bịa")
-`kvpv-software-architecture` (cấu trúc, roadmap) · `kvpv-code-review` (phát hiện + verdict) · `kvpv-root-cause` (triệu chứng → fix tối thiểu) · `kvpv-js-node` (ngôn ngữ/runtime) · `kvpv-algorithms` (chọn thuật toán + benchmark offline). Mỗi skill có `scripts/*-scan.cjs` read-only; số liệu trong `references/` đo tại 2026-12-08 — **số dòng trôi sau mỗi build, phải mở file xác nhận lại**.
+## Skill user-level (6, cross-link, cùng luật "không test/không bịa")
+`kvpv-software-architecture` (cấu trúc, roadmap) · `kvpv-code-review` (phát hiện + verdict) · `kvpv-root-cause` (triệu chứng → fix tối thiểu) · `kvpv-js-node` (ngôn ngữ/runtime) · `kvpv-algorithms` (**chọn** thuật toán + replay quyết định) · `kvpv-perf` (**làm rẻ** thuật toán đã chọn: alloc/GC/tick/cache). Mỗi skill có `scripts/*-scan.cjs` read-only; số liệu trong `references/` đo tại 2026-12-08 — **số dòng trôi sau mỗi build, phải mở file xác nhận lại**.
