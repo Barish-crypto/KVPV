@@ -1,7 +1,8 @@
 /* ===== KVPV SRC =====
  * Lạc Phong PvP. KVPV_PVP_LUOFENG. Mặc định tắt, auto dodge tắt.
- * Quan sát tín hiệu 1039 của người chơi khác, skill 1001-1008, trong bán kính 450. Tín hiệu remote không được coi là luôn replicate.
- * Né ngang chỉ khi start được gọi với auto né: bước 115, nhịp 120 ms, cách lần né trước ít nhất 1250 ms, tối đa 4 địch gần.
+ * Quan sát tín hiệu 1039 của người chơi khác, tuyệt học 1001-1008 và đánh thường 8001-8009, trong bán kính 450. Tín hiệu remote không được coi là luôn replicate.
+ * Né ngang chỉ khi start được gọi với auto né: bước 115, nhịp 120 ms, tối đa 4 địch gần.
+ * Gap riêng theo loại đòn: tuyệt học 1250 ms, đánh thường 1600 ms, nên một đòn thường không bao giờ chiếm mất lượt né tuyệt học.
  * Không đổi hồi chiêu gốc, không hook combat để gửi đòn, không dùng bộ skill PvE map thường, không tự bật.
  */
 import {getKVPV_BASIC10 as __getKVPV0,getKVPV_BOSS_TEAM as __getKVPV1,getKVPV_DAILY as __getKVPV2,getKVPV_ENTRY_POLICY as __getKVPV3,getKVPV_FAR_SCOPE as __getKVPV4,getKVPV_HITRUN1 as __getKVPV5,getKVPV_MODE as __getKVPV6,getKVPV_STRONGEST_TEAM as __getKVPV7,getKVPV_TH300 as __getKVPV8,getKVPV_V1 as __getKVPV9} from '../api.mjs';
@@ -38,6 +39,7 @@ let __esmLocal25;
 let __esmLocal26;
 let __esmLocal27;
 let __esmLocal28;
+let __esmLocal29;
 export {__esmLocal0 as local_anonymous_5_1_0};
 export {__esmLocal1 as local_prop_1};
 export {__esmLocal2 as local_id_2};
@@ -67,6 +69,7 @@ export {__esmLocal25 as local_status_25};
 export {__esmLocal26 as local_sync_26};
 export {__esmLocal27 as local_start_27};
 export {__esmLocal28 as local_stop_28};
+export {__esmLocal29 as local_setDodgeBasic_29};
 export function initialize(){
 /* La Phong PVP: remote TH(1001..1008) observer + optional native sideways evade.
  * Event 1039 on remote players is unverified: not guaranteed to replicate.
@@ -76,9 +79,10 @@ export function initialize(){
 'use strict';
 const W=window,KEY='KVPV_PVP_LUOFENG',actorId=String(W.__KVPV_OWN_ACTOR_ID||W._Ba?._rJ?._O$?.ins?.actorId||'');
 try{W[KEY]?.stop?.();}catch(e){__getKVPV9()?.diagnostics?.record?.(e);}
-const cfg=Object.freeze({event:1039,maxDistance:450,step:115,interval:120,minGap:1250,maxHistory:30,maxNearbyEnemies:4});
-const S={on:false,auto:false,timer:null,target:null,targetId:'',scene:'',signals:0,threats:0,
- dodgeAttempts:0,blocked:0,lastDodge:-Infinity,side:1,lastSkill:null,lastSignal:null,
+const cfg=Object.freeze({event:1039,maxDistance:450,step:115,interval:120,minGap:1250,basicMinGap:1600,maxHistory:30,maxNearbyEnemies:4,
+ thMin:1001,thMax:1008,basicMin:8001,basicMax:8009});
+const S={on:false,auto:false,timer:null,target:null,targetId:'',scene:'',signals:0,threats:0,basicThreats:0,
+ dodgeAttempts:0,blocked:0,lastDodge:-Infinity,lastThDodge:-Infinity,lastBasicDodge:-Infinity,side:1,lastSkill:null,lastSignal:null,dodgeBasic:true,lastSkillKind:null,
  reason:'off',error:'',history:[],nearby:new Map(),nearbyMode:false,nearbyThreats:0};
 const prop=__captureESMFunction((__esmLocal1=((r,k)=>r?.property?.get?.(k))),"prop");
 const id=__captureESMFunction((__esmLocal2=(r=>String(r?.id??prop(r,'id')??''))),"id");
@@ -179,7 +183,7 @@ function unlink(){unlinkNearby();const old=S.target;S.target=null;S.targetId='';
  try{old?.off?.(cfg.event,S,enemyCast);}catch(e){S.error=String(e);}}
 __esmLocal22=unlink;
 
-function blocked(actor,enemy){
+function blocked(actor,enemy,kind='th'){
  if(hongHoang())return 'honghoang_combat_paused';
  if(!S.auto)return 'observe_only';
  if(!owned())return 'actor_changed';
@@ -199,7 +203,9 @@ function blocked(actor,enemy){
  const a=pos(actor),b=pos(enemy);if(!a||!b)return 'position_unknown';
  const distance=Math.hypot(a.x-b.x,a.y-b.y);
  if(distance<1||distance>cfg.maxDistance)return 'outside_threat_band';
- if(Date.now()-S.lastDodge<cfg.minGap)return 'dodge_cooldown';
+ // Per-class gap: a basic dodge must never consume the cooldown that a real
+ // ultimate dodge needs, so each threat class keeps its own last-dodge stamp.
+ if(Date.now()-(kind==='basic'?S.lastBasicDodge:S.lastThDodge)<(kind==='basic'?cfg.basicMinGap:cfg.minGap))return 'dodge_cooldown';
  return null;
 }
 __esmLocal23=blocked;
@@ -208,14 +214,23 @@ function enemyCast(targetId,skillId,source=S.target){
  if(!S.on||!S.target||!owned())return;
  const skill=Number(skillId);if(!Number.isSafeInteger(skill))return;
  S.signals++;S.lastSignal=Date.now();S.lastSkill=skill;
- if(skill<1001||skill>1008||String(targetId)!==actorId)return;
+ // Two threat classes for a player caster: Tuyet Hoc 1001..1008 and the basic
+ // attack roster 8001..8009 (SKILL_CATALOG_DEFAULT_BASIC_ORDER). Anything else
+ // (monster/other skill ids) is not a player attack and never moves the actor.
+ const th=skill>=cfg.thMin&&skill<=cfg.thMax;
+ const basic=!th&&skill>=cfg.basicMin&&skill<=cfg.basicMax;
+ if((!th&&!basic)||String(targetId)!==actorId)return;
+ if(basic&&!S.dodgeBasic)return;
+ const kind=th?'th':'basic';
+ S.lastSkillKind=kind;
  const cur=selected();if(!cur||cur.enemy!==S.target||S.scene!==scene())return;
  const secondary=source!==S.target;
  if(secondary&&(!S.nearbyMode||!inStrongest()||
    S.nearby.get(id(source))?.role!==source||!verifiedNearby(source,cur.actor)))return;
- S.threats++;if(secondary)S.nearbyThreats++;
- const threat=secondary?source:cur.enemy,why=blocked(cur.actor,threat);
- if(why){S.blocked++;S.reason=why;log('TH_OBSERVED',{skill,reason:why});return;}
+ if(th)S.threats++;else S.basicThreats++;
+ if(secondary)S.nearbyThreats++;
+ const threat=secondary?source:cur.enemy,why=blocked(cur.actor,threat,kind);
+ if(why){S.blocked++;S.reason=why;log(kind==='th'?'TH_OBSERVED':'BASIC_OBSERVED',{skill,reason:why});return;}
  const a=pos(cur.actor),b=pos(threat);if(!a||!b)return;
  const dx=a.x-b.x,dy=a.y-b.y,d=Math.hypot(dx,dy);
  if(!(d>=1&&d<=cfg.maxDistance)){S.blocked++;S.reason='outside_threat_band';return;}
@@ -223,8 +238,9 @@ function enemyCast(targetId,skillId,source=S.target){
  const x=a.x+cfg.step*vx/n,y=a.y+cfg.step*vy/n;
  try{const issued=component(cur.actor,'_zet').moveTo(x,y);
    if(issued===false){S.blocked++;S.reason='native_move_rejected';log('MOVE_REJECTED',{skill});return;}
-   S.lastDodge=Date.now();S.side=-side;S.dodgeAttempts++;S.reason='native_move_issued';
-   log('DODGE_ATTEMPT',{skill,source:id(threat),x,y});
+   S.lastDodge=Date.now();if(kind==='th')S.lastThDodge=S.lastDodge;else S.lastBasicDodge=S.lastDodge;
+   S.side=-side;S.dodgeAttempts++;S.reason='native_move_issued';
+   log('DODGE_ATTEMPT',{skill,kind,source:id(threat),x,y});
  }catch(e){S.error=String(e);S.blocked++;S.reason='movement_failed';log('MOVE_ERROR',{skill});}
 }
 __esmLocal24=enemyCast;
@@ -232,8 +248,9 @@ __esmLocal24=enemyCast;
 function status(){const candidate=component(me(),'_Het')?.target;return {enabled:S.on,autoDodge:S.auto,attached:!!S.target,enemyId:S.targetId,
  selectedTargetId:id(candidate),selectedTargetType:prop(candidate,'type')??null,
  scene:S.scene,pausedByHongHoang:hongHoang(),scope:inTruTien()?'TRU_TIEN':inStrongest()?'STRONGEST_TEAM':inTuLa()?'TU_LA':'OTHER',
- observedSignals:S.signals,observedTH:S.threats,nearbyTH:S.nearbyThreats,
+ observedSignals:S.signals,observedTH:S.threats,observedBasic:S.basicThreats,nearbyTH:S.nearbyThreats,
  nearbyMode:S.nearbyMode,monitoredNearby:[...S.nearby.keys()],lastDodgeAt:Number.isFinite(S.lastDodge)?S.lastDodge:null,
+ dodgeBasic:S.dodgeBasic,lastSkillKind:S.lastSkillKind,
  nativeDodgeAttempts:S.dodgeAttempts,
  blocked:S.blocked,lastSkill:S.lastSkill,lastSignalAt:S.lastSignal,lastReason:S.reason,error:S.error,
  config:{...cfg},recent:S.history.slice(),
@@ -257,11 +274,17 @@ __esmLocal26=sync;
 function start(opts={}){
  if(!opts||typeof opts!=='object')throw Error('Use start({autoDodge:true|false})');
  if(!owned()){S.reason='wrong_actor';return status();}
- S.on=true;S.auto=opts.autoDodge===true;S.nearbyMode=opts.nearby===true;
+ S.on=true;S.auto=opts.autoDodge===true;S.nearbyMode=opts.nearby===true;S.dodgeBasic=opts.dodgeBasic!==false;
  if(S.timer==null)S.timer=(__getKVPV9()?.timers?.setInterval??W.setInterval)(sync,cfg.interval);
  return sync();
 }
 __esmLocal27=start;
+
+// The PvP owners (76 Tru Tien, 77 Strongest Team) call start() themselves, so the
+// basic-attack class needs its own switch: dodging every basic moves the actor
+// almost permanently, which is not what a burst window wants.
+function setDodgeBasic(enabled=true){S.dodgeBasic=enabled!==false;return {dodgeBasic:S.dodgeBasic};}
+__esmLocal29=setDodgeBasic;
 
 function stop(reason='manual_stop'){
  S.on=false;S.auto=false;S.nearbyMode=false;
@@ -270,7 +293,7 @@ function stop(reason='manual_stop'){
 }
 __esmLocal28=stop;
 
-W[KEY]=Object.freeze({start,stop,sync,status});
+W[KEY]=Object.freeze({start,stop,sync,status,setDodgeBasic});
 })),""))();
 }
 export const api=Object.freeze({
