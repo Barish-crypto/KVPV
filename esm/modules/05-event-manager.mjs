@@ -842,7 +842,7 @@ function exportReport(){
 __esmLocal48=exportReport;
 
 
-W.KVPV_EVENTS13={config,keys:[...keys],start,stop,status,summary,inspect,
+W.KVPV_EVENTS13={config,keys:[...keys],start,stop,status,summary,inspect,probe:probeEvent,
 
   diagnostics:__captureESMFunction((__esmLocal50=(()=>({status:status(false),logs:S.records.slice(-40),plugins:[...S.plugins.keys()]}))),"diagnostics"),
 
@@ -1000,7 +1000,7 @@ __esmLocal59=log;
       // event rows via keys.map(probeEvent) plus quickState() just to read one
       // window flag. describe(k) always sets key:k, so the row for this key is
       // the same value; probe only that one. Same live read, same freshness.
-      const available=probeEvent('diet_tho_hao')?.active===true;
+      const available=E.probe('diet_tho_hao')?.active===true;
 
       const signature=`info|${vnDay()}|ack:${S.acks.info}|world:${N(m.worldOverlordNum)}`;
 
@@ -1128,7 +1128,7 @@ if(S.sent.lucky>0){S.acks.lucky++;S.sent.lucky--;S.lastAckDay.lucky=vnDay();log(
 
         if(k==='lucky'&&!getState('lucky').ready)throw Error('Lucky reward not claimable');
 
-        if(k==='info'&&probeEvent('diet_tho_hao')?.active!==true)throw Error('Event already closed');
+        if(k==='info'&&E.probe('diet_tho_hao')?.active!==true)throw Error('Event already closed');
 
         // Lock BEFORE sending: a timed-out action is not blindly repeated.
 
@@ -1492,7 +1492,7 @@ __esmLocal105=checkExpired;
 
     // Same as getState('info'): status(false) rebuilt every row to find one.
     // 'sa_thanh' is a static member of keys, so find() always hit.
-    const p=probeEvent('sa_thanh');
+    const p=E.probe('sa_thanh');
 
     return p||{ready:false,signature:'none'};
 
@@ -1594,7 +1594,7 @@ if(S.pending.info)confirm('info','native notify 6310: rank data updated');}};
 
     }else if(k==='info'){
 
-      const b=boat();const r=probeEvent('dua_thuyen');
+      const b=boat();const r=E.probe('dua_thuyen');
 
       if(!cfg.boatInfoRefresh||typeof boatApi()?.GetDragonBoatRandData!=='function'||
 
