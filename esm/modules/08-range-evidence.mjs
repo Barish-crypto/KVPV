@@ -811,6 +811,36 @@ export function initialize(){
   // the visual governor's throttling also reduces timer pressure.
   // tick() reschedules when this value changes on far-ring entry/exit.
   const effectiveScanMs=(kind)=>Math.max(Number(CFG.scanMs)||1,askGap(kind));
+  // Hard native-cast rate cap. The server drops the session when the client is
+  // held in a cooldown state: the game itself throws
+  // "冷却状态中已持续10秒 : mapid=1009, isCooldown=true" and the socket then dies.
+  // An 80 ms tick that dispatches a whole batch, on top of a 1 ms ask loop,
+  // reached 30..51 real casts/s here (measured). That is far past anything the
+  // native cooldown can produce, and entering a team dungeon (Tinh Than) is when
+  // the client is least able to absorb it. The native cooldown stays the primary
+  // gate; this bucket only stops the package from outrunning it. Read-only
+  // override: window.KVPV_MAX_CASTS_PER_SEC (1..120) applies to every scope.
+  const CAST_RATE_TOWER=10,CAST_RATE_OTHER=5;
+  const castRateCap=()=>{
+    const n=Number(W.KVPV_MAX_CASTS_PER_SEC);
+    if(Number.isFinite(n)&&n>=1&&n<=120)return n;
+    return FAR_RING_SCOPES.includes(String(__getKVPV4()?.status?.()?.kind??''))?CAST_RATE_TOWER:CAST_RATE_OTHER;
+  };
+  const castBudget={tokens:0,at:0,secAt:0,secCount:0,skips:0};
+  function castBudgetOk(){
+    const now=Date.now(),cap=castRateCap();
+    if(!castBudget.at){castBudget.at=now;castBudget.tokens=cap;castBudget.secAt=now;castBudget.secCount=0;}
+    const dt=Math.max(0,now-castBudget.at);
+    castBudget.at=now;
+    castBudget.tokens=Math.min(cap,castBudget.tokens+dt*cap/1000);
+    // Sliding one-second guard: a token refill must never allow more than `cap`
+    // dispatches in a wall-clock second, because that is the number the server
+    // actually sees. The bucket alone would let a long idle refill burst.
+    if(now-castBudget.secAt>=1000){castBudget.secAt=now;castBudget.secCount=0;}
+    if(castBudget.secCount>=cap||castBudget.tokens<1){castBudget.skips++;return false;}
+    castBudget.tokens-=1;castBudget.secCount++;
+    return true;
+  }
   function restartScanTimer(kind){const ms=effectiveScanMs(kind);if(ST.timer!==null){(__getKVPV20()?.timers?.clearInterval??W.clearInterval)(ST.timer);}ST.scheduledScanMs=ms;const schedule=__getKVPV20()?.timers?.setInterval??W.setInterval;ST.timer=typeof schedule==='function'?schedule(tick,ms):null;return ms;}
   const STAGE_KIND='THIEN'+'_QUAN',TOWER_KIND='LINH'+'_LUNG',RUNE_KIND='PHU'+'_VAN';
   // Linh Lung / Phu Van used to pin the basic roster to 8005 (highest measured
@@ -883,7 +913,7 @@ __esmLocal43=setScanInterval;
 
     timer:null,lastTickAt:null,timerRepairs:0,casts:[],proofs:new Map(),evidence:new Map(),stats:new Map(),seen:new Set(),blocked:0,skillWaits:0,
 
-    moves:0,castAttempts:0,confirmedPairs:0,positioningSince:0,positionCastBypass:0,positionStaleClears:0,lastDispatchAt:0,stallRecoveries:0,stallLast:null,stallNextAt:0,strictStallSince:0,strictFallbacks:0,ownerRestarts:0,ownerLast:null,ownerNextAt:0,basicImpactSerial:null,basicImpactAt:null,basicTailReleases:0,lastDistance:null,lastHitDistance:null,
+    moves:0,castAttempts:0,confirmedPairs:0,positioningSince:0,positionCastBypass:0,positionStaleClears:0,lastDispatchAt:0,stallRecoveries:0,stallLast:null,stallNextAt:0,strictStallSince:0,strictFallbacks:0,ownerRestarts:0,ownerFailStreak:0,ownerLast:null,ownerNextAt:0,basicImpactSerial:null,basicImpactAt:null,basicTailReleases:0,lastDistance:null,lastHitDistance:null,
 
     arrivalSample:null,arrivalSnap:false,positionSample:null,positionRetries:0,positionOffset:0,positionCommands:0,positionPause:null,positionRecovery:0,movement:[],positioning:true,ownMove:false,moveGoal:null,lastInvocation:-Infinity,lastTHAt:-Infinity,fastCasts:0,blockedSteering:0,tqWeaveTuyet:false,tqTuyetCursor:0,askTries:0,askFallbacks:0,askMisses:0,askFirstHit:0,thCooldownSkips:0,thBasicFirstSkips:0,thCastAt:{},extraHits:0,jumpInBasicSkips:0,farRingJumpSkips:0,burstThSkips:0,foreignHits:0,foreignDamage:0,foreignById:{},zeroById:{},zeroOwner:null,unconfirmedById:{},thHitAt:[],thSeen:0,thLanded:0,
 
@@ -3459,6 +3489,8 @@ __esmLocal227=tqBasicDispatchReady;
 
         if(!castReady()||!eligible(r.c.target)||identity(r.c.target)!==group.bossId||scene()!==group.scene)break;
 
+        if(!castBudgetOk()){ST.lastReason='cast_rate_cap';break;}
+
         if(W.KVPV?.core?.scene?.combat?.claim?.('08-range-evidence',80)!==true){ST.lastReason='combat_dispatch_wait';break;}
         burst.desired=id;const selected=Number(r.s.selectSkill?.());
 
@@ -3487,6 +3519,7 @@ __esmLocal228=burstCast;
     if(basicSolo4100Active()||pilot4100THOnly()||!thGapActive(r.c))return false;
     if(!thGapNativeReady(r.c)){thGap.blockedCooldown++;ST.lastReason='th_gap_native_cooldown';return true;}
     if(r.c.isValidTarget?.()!==true){ST.lastReason='native_target_invalid';return true;}
+    if(!castBudgetOk()){ST.lastReason='cast_rate_cap';return true;}
     if(W.KVPV?.core?.scene?.combat?.claim?.('08-range-evidence',80)!==true){ST.lastReason='combat_dispatch_wait';return true;}
     thGap.picking=true;
     try{
@@ -3501,6 +3534,10 @@ __esmLocal228=burstCast;
 __esmLocal236=thGapCast;
 
   function fastCast(r,options={}){
+
+    // Rate cap first: never reach the native selector while the budget is spent,
+    // so a capped tick cannot commit a sweep cursor without a real cast.
+    if(!castBudgetOk()){ST.lastReason='cast_rate_cap';return;}
 
     // Ring recovery used to return before this call, so Linh Lung / Phù Văn
     // stood outside the 5-unit band with the skill package never asked.
@@ -3564,6 +3601,7 @@ __esmLocal237=fastCast;
     const id=Number(learned[ST.finishCursor%learned.length][0]);
     if(Date.now()-Number(W.KVPV_PLAYER_ASK_AT??-Infinity)<askGap()){ST.lastReason='dungeon_finish_waiting_pace';return false;}
     // Claim first: losing the lane must not burn the shared ask window.
+    if(!castBudgetOk()){ST.lastReason='cast_rate_cap';return false;}
     if(W.KVPV?.core?.scene?.combat?.claim?.('08-range-evidence',80)!==true){ST.lastReason='combat_dispatch_wait';return true;}
     const selected=Number(r.s?.selectSkill?.());
     if(selected!==id){ST.lastReason='dungeon_finish_native_selector_mismatch';return true;}
@@ -4062,7 +4100,7 @@ __esmLocal257=selectBasic;
 
     const c=hook(r.c,'combat',__captureESMFunction((__esmLocal288=(native=>__captureESMFunction((__esmLocal289=(function(skillId){
       if(W.KVPV_SKILL_SWEEP_CAST===true&&this===r.c){
-        ST.lastInvocation=Date.now();ST.lastDispatchAt=ST.lastInvocation;
+        ST.lastInvocation=Date.now();ST.lastDispatchAt=ST.lastInvocation;ST.ownerFailStreak=0;
         // Sweep casts skip the normal gate block, but without a pending record
         // onHit() cannot match the damage: TH300 stayed in SCAN forever with
         // zero confirmed hits despite thousands of casts. Record the same
@@ -4132,7 +4170,7 @@ __esmLocal257=selectBasic;
 
         if(animationPlaying(this)&&basicTailReady())ST.basicTailReleases++;
 
-        ST.lastInvocation=Date.now();ST.lastDispatchAt=ST.lastInvocation;
+        ST.lastInvocation=Date.now();ST.lastDispatchAt=ST.lastInvocation;ST.ownerFailStreak=0;
 
         const roster=skillNames().map(__captureESMFunction((__esmLocal291=(x=>x.id)),""));if(!isBasic(id)&&!(tqTowerSkillScope()&&tqLiveSelection(id)))ST.skillCursor=Math.max(0,roster.indexOf(id)+1);
 
@@ -4280,7 +4318,13 @@ __esmLocal266=bind;
           owner.start();
           ST.ownerRestarts=(Number(ST.ownerRestarts)||0)+1;
           ST.ownerLast={at:now,reason:String(ST.lastReason||'')};
-          ST.ownerNextAt=now+Math.max(1000,ms*2);
+          // A fixed max(1000,ms*2)=3 s backoff meant three seconds of zero casts
+          // every time the owner stopped, which is most of a wave on a weak target.
+          // Start at 300 ms and escalate only while restarts keep failing to produce
+          // a dispatch; the streak resets on the next successful cast.
+          ST.ownerFailStreak=(Number(ST.ownerFailStreak)||0)+1;
+          const backoff=Math.min(3000,300*Math.pow(2,Math.min(6,ST.ownerFailStreak-1)));
+          ST.ownerNextAt=now+backoff;
           note('OWNER-RESTART',ST.ownerLast);
         }catch(e){ST.lastError=String(e?.message||e);}
       }
@@ -4357,8 +4401,27 @@ __esmLocal266=bind;
         const sc=__getKVPV4()?.status?.();
         if(!sc?.physical){
           const t0=role()?.c?.target,hp0=prop(t0,'hp');
-          const live=sc?.anyMap===true&&!!t0&&Number(prop(t0,'type'))===1&&
-            t0.isValid!==false&&!(Array.isArray(hp0)&&Number(hp0[0])<=0);
+          const targetLive=!!t0&&Number(prop(t0,'type'))===1&&t0.isValid!==false&&
+            !(Array.isArray(hp0)&&Number(hp0[0])<=0);
+          // A target that dies mid-wave is not a scope exit. The client drops the
+          // selected target for a tick while the rest of the wave is still standing,
+          // and releasing here stopped HitRun; the watchdog's restart backoff then
+          // held every cast for 3 s with five monsters alive (measured: castAttempts
+          // +0 for three consecutive seconds inside a live wave). Only leave when
+          // there is nothing left to fight.
+          let standing=0;
+          if(!targetLive&&sc?.anyMap===true){
+            try{
+              const raw=W._C?._Ba?.instance?.getRoles?.();
+              const vals=raw?((raw instanceof Map)?Array.from(raw.values()):(Array.isArray(raw)?raw:Object.values(raw))):[];
+              for(const m of vals){
+                if(!m||typeof m!=='object'||Number(prop(m,'type'))!==1)continue;
+                const mh=prop(m,'hp');
+                if(!Array.isArray(mh)||Number(mh[0])>0)standing++;
+              }
+            }catch(_){}
+          }
+          const live=sc?.anyMap===true&&(targetLive||standing>0);
           if(!live){releaseOutsideScope();ST.lastReason='outside_tianquan_native_combat';return;}
         }
       }
@@ -4968,9 +5031,9 @@ __esmLocal299=status;
       combatRunning:ST.running&&combatOwner()?.running===true,combatPhase:ST.running?combatOwner()?.phase:'OFF',
 
 
-      positionTolerance:CFG.tolerance,positionRetries:ST.positionRetries,positionCastBypass:ST.positionCastBypass??0,positionStaleClears:ST.positionStaleClears??0,positionCastBypassMs:CFG.positionCastBypassMs,stallWatchdog:{ms:CFG.stallMs,retryMs:CFG.stallRetryMs,recoveries:ST.stallRecoveries??0,strictFallbacks:ST.strictFallbacks??0,ownerRestarts:ST.ownerRestarts??0,ownerLast:ST.ownerLast??null,last:ST.stallLast??null,nextInMs:Math.max(0,(Number(ST.stallNextAt)||0)-Date.now()),dispatchAgeMs:ST.lastDispatchAt?Date.now()-Number(ST.lastDispatchAt):null},positionWaypointExtra:ST.positionOffset,nativeArrivalSnap:ST.arrivalSnap,nativeArrivalExtraTolerance:ST.arrivalSnap?1:0,movementCommands:ST.moves,recoveryResumes:ST.resumes,hitrunPhase:ST.lastOwnerPhase,
+      positionTolerance:CFG.tolerance,positionRetries:ST.positionRetries,positionCastBypass:ST.positionCastBypass??0,positionStaleClears:ST.positionStaleClears??0,positionCastBypassMs:CFG.positionCastBypassMs,stallWatchdog:{ms:CFG.stallMs,retryMs:CFG.stallRetryMs,recoveries:ST.stallRecoveries??0,strictFallbacks:ST.strictFallbacks??0,ownerRestarts:ST.ownerRestarts??0,ownerFailStreak:ST.ownerFailStreak??0,ownerLast:ST.ownerLast??null,last:ST.stallLast??null,nextInMs:Math.max(0,(Number(ST.stallNextAt)||0)-Date.now()),ownerNextInMs:Math.max(0,(Number(ST.ownerNextAt)||0)-Date.now()),dispatchAgeMs:ST.lastDispatchAt?Date.now()-Number(ST.lastDispatchAt):null},positionWaypointExtra:ST.positionOffset,nativeArrivalSnap:ST.arrivalSnap,nativeArrivalExtraTolerance:ST.arrivalSnap?1:0,movementCommands:ST.moves,recoveryResumes:ST.resumes,hitrunPhase:ST.lastOwnerPhase,
 
-      positioning:ST.positioning,castBlock:ST.castBlock,blockedBy:ST.blockedBy,ringRecovery:{at:ST.ringRecoveryAt,distance:ST.ringRecoveryDistance,retries:ST.ringRecoveryRetries},centreTap:{...ST.centerTap},centreTapMs:{inMs:CENTRE_TAP_IN_MS,outMs:CENTRE_TAP_OUT_MS,stallMs:CENTRE_TAP_STALL_MS,radius:CENTRE_TAP_RADIUS,scopes:FAR_RING_SCOPES.slice()},lastBossKey:ST.lastBossKey,lastBossPos:ST.lastBossPos?{...ST.lastBossPos}:null,farRecoveries:ST.farRecoveries||0,radialFallbacks:Number(ST.radialFallbacks)||0,approachFallbacks:Number(ST.approachFallbacks)||0,nonRingTarget:ST.nonRingTarget??null,farRecoveryLast:ST.farRecoveryLast??null,paceMs:currentPace(),scanMs:CFG.scanMs,scheduledScanMs:ST.scheduledScanMs,effectiveScanMs:effectiveScanMs(),farAskGapMs:Number(W.KVPV_FAR_ASK_GAP_MS??30),adaptivePacing:pacer?.status()??null,fastCasts:ST.fastCasts,blockedNativeSteering:ST.blockedSteering,
+      positioning:ST.positioning,castBlock:ST.castBlock,blockedBy:ST.blockedBy,ringRecovery:{at:ST.ringRecoveryAt,distance:ST.ringRecoveryDistance,retries:ST.ringRecoveryRetries},centreTap:{...ST.centerTap},centreTapMs:{inMs:CENTRE_TAP_IN_MS,outMs:CENTRE_TAP_OUT_MS,stallMs:CENTRE_TAP_STALL_MS,radius:CENTRE_TAP_RADIUS,scopes:FAR_RING_SCOPES.slice()},lastBossKey:ST.lastBossKey,lastBossPos:ST.lastBossPos?{...ST.lastBossPos}:null,farRecoveries:ST.farRecoveries||0,radialFallbacks:Number(ST.radialFallbacks)||0,approachFallbacks:Number(ST.approachFallbacks)||0,nonRingTarget:ST.nonRingTarget??null,farRecoveryLast:ST.farRecoveryLast??null,paceMs:currentPace(),scanMs:CFG.scanMs,scheduledScanMs:ST.scheduledScanMs,effectiveScanMs:effectiveScanMs(),castRateCap:{cap:castRateCap(),tower:CAST_RATE_TOWER,other:CAST_RATE_OTHER,skips:castBudget.skips,inWindow:castBudget.secCount,override:Number.isFinite(Number(W.KVPV_MAX_CASTS_PER_SEC))?Number(W.KVPV_MAX_CASTS_PER_SEC):null},farAskGapMs:Number(W.KVPV_FAR_ASK_GAP_MS??30),adaptivePacing:pacer?.status()??null,fastCasts:ST.fastCasts,blockedNativeSteering:ST.blockedSteering,
 
       castAttempts:ST.castAttempts,confirmedCastHitPairs:ST.confirmedPairs,blockedOtherSkills:ST.blocked,
 

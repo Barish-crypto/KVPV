@@ -42,6 +42,7 @@ Log ngày: `.workbuddy-ai/memory/`; audit chi tiết `CODEBASE_AUDIT.md`. **User
 - **TH trong tháp không confirm vì ult bị cắt ngang:** 86 cast hết hạn / 5 event, cả 5 xử lý **đúng** ⇒ kế toán 08 đúng, server không resolve. Nhánh `tqFive.active()` của `_f7t` chạy **trước** map sweep nên `thAnimGuardMs` không áp cho tháp. Guard 400ms → 5,8%→17,9% nhưng **lỗ ròng** (TH ≈ 0,84e9/lượt vs basic `8005` ≈ 5,12e9) ⇒ đã revert. Đọc `hitDiagnostics.thRecent` (ring riêng 1001..1008, có `verdict`). **Đừng so bằng `tuyetHocCalibration.rows[].damagePerAttempt`** — phồng với ult 2 số damage.
 - **Stall của ring recovery phải đo theo vị trí NHÂN VẬT**, không theo waypoint (waypoint radial tính lại mỗi tick ⇒ `stalled` vĩnh viễn false ⇒ góc hồi phục 0°). Nay `ringRecoveryFrom={ax,ay}`; `recoverCast()` dùng `FAR_RING_SCOPES`.
 - `_C._Ba.instance.getRoles()` trả **object thường** ⇒ `Object.values()`; `getRole(id)` **không** tìm được actor ⇒ lọc `type===4` trong values.
+- **CHẶN DISCONNECT (user báo "cast quá nhiều"):** client game tự ném `冷却状态中已持续10秒 / isCooldown=true` rồi socket chết. Ask gap chỉ giới hạn **tick**; **batch mới là số cast** (đo 51/s). Nay có token bucket `castBudgetOk()` (08) ở 4 điểm dispatch tự động: `CAST_RATE_TOWER=10`, `CAST_RATE_OTHER=5`, override `window.KVPV_MAX_CASTS_PER_SEC`, **sliding-1s guard**; hotkey tay KHÔNG chặn. Đọc `status().castRateCap`. Đừng "tối ưu" bằng cách tăng batch.
 - **`lastExitReason:'target_select_cap'` là bẫy đọc số**: `observeFarCastWatchdog` (09:1024) ghi đè cùng biến với đường exit thật.
 
 ## Scene/features
@@ -52,6 +53,8 @@ Log ngày: `.workbuddy-ai/memory/`; audit chi tiết `CODEBASE_AUDIT.md`. **User
 - TQ: `11` chỉ press auto khi `stageBossMatches`; `selectTar` cap 3; probe key gồm wave.
 - **Ngân sách chọn target của `09` phải reset khi KHÔNG có target**: key cũ `[kind,current,floor,occ,id]` ⇒ khi `target` null thành `THIEN_QUAN/<map>///` (hằng số cả stage) ⇒ 3 lần trượt ⇒ `target_select_cap` ⇒ không chọn lại được, `castAttempts` kẹt (đo: `count 3/3`, `alive 8`, kẹt 4531 trọn 180s). Nay reset khi `!target` + key có `curWare`.
 - Linh Lung TẮT mặc định; `maxFloorsPerRun=1`; reload tab sau cài tower.
+- **Target chết giữa wave ≠ rời map (08):** `live` phải đếm cả role `type===1` còn sống qua `getRoles()`, không chỉ target đang chọn. Nếu không: `releaseOutsideScope()` stop HitRun ⇒ `trutien_hitrun_wait` ⇒ **3 s không cast giữa wave** (đo `castAttempts +0` 3 giây liền, 5 quái sống). Backoff owner nay **300 ms leo thang ×2** tới 3000, reset khi cast được (`ownerFailStreak`).
+- **Stage xong + rỗng: thoát sau 5 s** (`TQ_STAGE_COMPLETE_EXIT_MS`) + đồng hồ riêng `tqEmptyCompleteSince` (phải complete **và** empty cùng lúc). Cửa sổ 30 s cũ là để chờ server spawn — vô nghĩa khi `ware>=needed` vì không spawn nữa. Đừng dùng `lastStagePopulatedAt` cho cửa sổ ngắn: nó cũ cả một wave ⇒ thoát sớm trong khe spawn wave cuối.
 - Profile đêm: 22:00 `node scripts/night-tq-profile.cjs --night` (lưu profile gốc vào `.workbuddy-ai/output/`), 05:00 `--restore`. Giữ `01-red-dot-module.js`, `99-manual-entry.js`, `03-daily-core.js`, `09/11/12/72` để TQ không gãy.
 
 ## Dụng cụ đo (untracked, trong `.workbuddy-ai/output/`)

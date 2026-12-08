@@ -141,6 +141,17 @@ export function initialize(){
   const TQ_NO_BOSS_EXIT_MS=30000;
   const tqNoBossExitMs=()=>{const n=Number(W.KVPV_TQ_NO_BOSS_EXIT_MS);
     return Number.isFinite(n)&&n>=FAR_STAGE_EXIT_FAST_MS?n:TQ_NO_BOSS_EXIT_MS;};
+  // The 30s no-boss window exists to absorb a slow SERVER SPAWN: a wave that is
+  // still coming must not be mistaken for a frozen instance. That reasoning does
+  // not apply once every wave of the stage is already done (curWare >= needed),
+  // because no further wave will ever spawn. Charging the spawn window there was
+  // the last big idle block on a completed stage: measured 59 of 90 one-second
+  // samples with `alive=0`, curWare 3/3 and castAttempts flat, i.e. a minute of
+  // pure standing per stage. Keep a short dwell so a transient zero-monster read
+  // or a death animation still cannot trigger an exit.
+  const TQ_STAGE_COMPLETE_EXIT_MS=5000;
+  const tqStageCompleteExitMs=()=>{const n=Number(W.KVPV_TQ_STAGE_COMPLETE_EXIT_MS);
+    return Number.isFinite(n)&&n>=1500?n:TQ_STAGE_COMPLETE_EXIT_MS;};
   W.KVPV_FAR_FROZEN_EXIT_MS ??= FAR_FROZEN_EXIT_MS;
   const farFrozenExitMs=()=>{const n=Number(W.KVPV_FAR_FROZEN_EXIT_MS);
     return Number.isFinite(n)&&n>=FAR_NO_CAST_WATCHDOG_MS?n:FAR_FROZEN_EXIT_MS;};
@@ -180,6 +191,11 @@ export function initialize(){
   const farStageExitSlowMs=()=>{const n=Number(W.KVPV_FAR_STAGE_EXIT_SLOW_MS);
     return Number.isFinite(n)&&n>=FAR_STAGE_EXIT_FAST_MS?n:FAR_STAGE_EXIT_SLOW_MS;};
   let lastFarStageExitAt=-Infinity,farStageExitLv='',farStageExitLvExits=0,farStageUnverifiedExits=0,stageLevelUpAt=0,stageLevelUpMap='',lastFrozenCheckAt=0,lastStagePopulatedAt=0,stageExitCheckAt=0,stageExitMap='';
+  // Clock for "this stage has been observed complete AND empty". lastStagePopulatedAt
+  // answers a different question (when a monster was last seen) and can be stale by
+  // a whole wave, so using it to gate a short exit dwell could fire during the spawn
+  // gap of the final wave. This stamp starts the moment both facts hold together.
+  let tqEmptyCompleteSince=0;
   // When the budget ran out, not when it was first used: the release window is
   // measured from the last exit that filled the budget.
   let farStageCapAt=0,farStageUnverifiedCapAt=0;
@@ -667,7 +683,7 @@ __esmLocal10=watchMap;
     lastFarWatchdogReason='';lastFarRecoveryKey='';lastFarRecoveryAt=0;lastFarRecoveryBlocked=false;
     farEntryRecoveries=0;farExitSentKey='';farExitSentAt=-Infinity;lastTqBlindAt=0;tqBlindKey='';tqBlindAccumMs=0;tqBlindMarkAt=0;
     farSelectKey='';farSelectCount=0;
-    lastStagePopulatedAt=0;stageLevelUpAt=0;stageExitCheckAt=0;stageExitMap='';
+    lastStagePopulatedAt=0;stageLevelUpAt=0;stageExitCheckAt=0;stageExitMap='';tqEmptyCompleteSince=0;
     if(reason)log('FAR-WATCHDOG-RESET',String(reason));
   }
 
@@ -754,6 +770,12 @@ __esmLocal10=watchMap;
     const needed=Number(W._ft?._h$?.ins?.getCfgByLv?.(model?.curLv)?.[2]);
     const ware=Number(model?.curWare);
     const stageComplete=alive===0&&Number.isFinite(needed)&&needed>0&&Number.isFinite(ware)&&ware>=needed;
+    // Start the complete-and-empty clock only when both hold at the same read,
+    // and drop it as soon as either does not. A finished stage can never spawn
+    // again, so the short dwell is enough; a wave that has not spawned yet is
+    // not complete and never reaches this branch.
+    if(stageComplete){if(!tqEmptyCompleteSince)tqEmptyCompleteSince=now;}
+    else tqEmptyCompleteSince=0;
     // Three distinct stuck states can leave a TQ instance parked. The old
     // helper only covered stageComplete. A boss that never becomes selectable
     // is "blind"; a live boss with no owned-actor cast after repeated watchdog
@@ -890,7 +912,7 @@ __esmLocal10=watchMap;
     // for this stage identity instead of waiting out the cap idle.
     const blindCapStuck=isTq&&blind&&!stageComplete&&
       now-lastTqBlindAt>=tqNoBossExitMs();
-    if(isTq&&exitSwallowed&&((stageComplete&&now-lastStagePopulatedAt>=exitWaitMs)||blindCapStuck)){
+    if(isTq&&exitSwallowed&&((stageComplete&&tqEmptyCompleteSince>0&&now-tqEmptyCompleteSince>=tqStageCompleteExitMs())||blindCapStuck)){
       recoverFrozenStage(stageKey,stageComplete?'tq_stage_exit_no_progress':'tq_no_boss_cap',now);
       return false;
     }
@@ -922,7 +944,9 @@ __esmLocal10=watchMap;
       }else if(stageComplete){
         // Empty-scene clock, not the cast clock: a stale caster with no target
         // keeps bumping castAttempts and would reset a no-cast window forever.
-        if(now-lastStagePopulatedAt<exitWaitMs)return false;
+        // A finished stage can never spawn another wave, so it does not owe the
+        // spawn window; only the short complete-and-empty dwell.
+        if(!(tqEmptyCompleteSince>0)||now-tqEmptyCompleteSince<(isTq?tqStageCompleteExitMs():exitWaitMs))return false;
       }else if(now-lastFarCastAt<exitWaitMs)return false;
       // Cooldown protects a new stage after a real exit. If we are still in
       // the very map we asked to leave, the exit was ineffective: retrying is
@@ -1230,6 +1254,8 @@ __esmLocal17=cleanState;
         lastExitReason:lastFarExitReason||null,
         targetSelect:{key:farSelectKey||null,count:farSelectCount,cap:FAR_SELECT_MAX_PER_STAGE},
         blindExitMs:tqNoBossExitMs(),blindKey:tqBlindKey||null,
+        stageCompleteExitMs:tqStageCompleteExitMs(),
+        emptyCompleteMs:tqEmptyCompleteSince>0?Date.now()-tqEmptyCompleteSince:null,
         blindMs:lastTqBlindAt>0?Date.now()-lastTqBlindAt:null,
         stuckReason:lastTqBlindAt>0?'tq_no_boss':(lastFarCastAt>0&&Date.now()-lastFarCastAt>=farFrozenExitMs()?'tq_no_cast_stuck':null),
         stageExit:{level:farStageExitLv||null,exits:farStageExitLvExits,cap:FAR_STAGE_EXIT_MAX_PER_LEVEL,
