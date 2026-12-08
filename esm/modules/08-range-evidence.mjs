@@ -1239,7 +1239,7 @@ __esmLocal68=setLocalLogAutoClear;
   function localLogCleanupSync(){
     if(!localLogCleanup.enabled||Date.now()<localLogCleanup.nextAt)return;
     localLogCleanup.nextAt=Date.now()+localLogCleanup.intervalMs;
-    ST.history.length=0;dispatch.recent.length=0;hitDiagnostics.recent.length=0;
+    ST.history.length=0;dispatch.recent.length=0;hitDiagnostics.recent.length=0;hitDiagnostics.thRecent.length=0;
     localLogCleanup.clears++;
   }
 __esmLocal70=localLogCleanupSync;
@@ -1373,7 +1373,7 @@ __esmLocal103=primaryBasicId;
 
   const burst={enabled:false,dispatch:false,desired:null,nextAt:0,serial:0,active:null,lastPass:null,history:[]};
 
-  const hitDiagnostics={received:0,accepted:0,rejected:{},recent:[]};
+  const hitDiagnostics={received:0,accepted:0,rejected:{},recent:[],thRecent:[],thReceived:0,thAccepted:0};
 
   // Tail cut: once the current basic's damage has actually landed, stop the
   // still-playing pose so the next cast is not gated by the animation tail. This
@@ -3572,7 +3572,26 @@ __esmLocal238=dungeonFinishBasic;
 
     if(!ST.running)return;hitDiagnostics.received++;
 
+    // Tuyet Hoc dispatches at exactly its native cooldown rate but almost never
+    // confirms, so the open question is where its damage goes - not whether it
+    // is cast. `recent` cannot answer that: it holds 16 entries and the pet's
+    // 8012 events (about three per second, flagged auxiliary) fill it within
+    // seconds, so Tuyet Hoc never survives long enough to be read. This second
+    // ring keeps only Tuyet Hoc markers and stamps each one with the verdict
+    // onHit reached, so a read either shows TH events being rejected for a
+    // named reason or shows that no TH event arrives at all.
+    const thMarkerId=Number(marker)/10000;
+    const thEntry=Number.isSafeInteger(thMarkerId)&&thMarkerId>=1001&&thMarkerId<=1008
+      ?{at:Date.now(),marker:Number(marker),damage:Number(damage),flags:Number(flags),
+        source:String(source)===actorId?'self':'other',verdict:'pending'}:null;
+    if(thEntry){
+      hitDiagnostics.thReceived++;
+      hitDiagnostics.thRecent.push(thEntry);
+      if(hitDiagnostics.thRecent.length>24)hitDiagnostics.thRecent.shift();
+    }
+
     const reject=__captureESMFunction((__esmLocal241=(reason=>{hitDiagnostics.rejected[reason]=(hitDiagnostics.rejected[reason]||0)+1;
+      if(thEntry&&thEntry.verdict==='pending')thEntry.verdict=reason;
 
       if(String(source)===actorId){hitDiagnostics.recent.push({at:Date.now(),reason,source:String(source),receiver:String(receiver),marker:Number(marker),damage:Number(damage),flags:Number(flags)});if(hitDiagnostics.recent.length>16)hitDiagnostics.recent.shift();}})),"reject");
 
@@ -3686,12 +3705,12 @@ __esmLocal238=dungeonFinishBasic;
         if(tqFive?.active()&&id>=1001&&id<=1008){const row=cosmic.thMeasured.get(id)||{hits:0,damage:0};row.hits++;row.damage+=amount;keepRecentHit(row,amount);cosmic.thMeasured.set(id,row);if(ST.thHitAt.length>31)ST.thHitAt.shift();ST.thHitAt.push(t);}
         if(extra.basicCast){mixed.hits++;mixed.damage+=amount;
           if(isBasic(id)){const sample=thGap.measured.get(id)||{hits:0,damage:0};sample.hits++;sample.damage+=amount;keepRecentHit(sample,amount);keepRateHit(sample,Date.now());thGap.measured.set(id,sample);}}
-        ST.extraHits++;hitDiagnostics.accepted++;noteHitRotate(id);
+        ST.extraHits++;hitDiagnostics.accepted++;if(thEntry)thEntry.verdict='accepted';noteHitRotate(id);
         note('EXTRA-HIT-CREDIT',{id,damage:amount,sinceCastMs:t-extra.time,flags:fl});return;
       }
       reject('no_matching_pending_cast');return;
     }
-    hitDiagnostics.accepted++;noteHitRotate(id);
+    hitDiagnostics.accepted++;if(thEntry){thEntry.verdict='accepted';hitDiagnostics.thAccepted++;}noteHitRotate(id);
 
     // Several same-id basics still pending cannot be attributed to one hit.
     // Count DPS but withhold damage ranking instead of crediting the newest cast.
@@ -3789,6 +3808,7 @@ __esmLocal246=unlisten;
       mixed.wantBasic=mixed.primary&&(mixed.hitQuota===null||mixed.confirmedSinceTH<mixed.hitQuota);
       mixed.suspended=false;mixed.unconfirmed=0;mixed.ready.clear();hitDiagnostics.received=0;
       hitDiagnostics.accepted=0;hitDiagnostics.rejected={};hitDiagnostics.recent=[];
+      hitDiagnostics.thRecent=[];hitDiagnostics.thReceived=0;hitDiagnostics.thAccepted=0;
       ST.foreignHits=0;ST.foreignDamage=0;ST.foreignById={};ST.thHitAt=[];
       mixed.attempts=0;mixed.hits=0;mixed.damage=0;mixed.examples=[];
     }
