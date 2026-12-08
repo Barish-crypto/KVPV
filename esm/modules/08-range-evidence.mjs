@@ -4968,9 +4968,15 @@ __esmLocal293=tick;
 
   
 
-  function skillNames(){if(__getKVPV19()?.transformed?.())return __callKVPV4();const r=role();const rows=[r.s?._rtt,r.s?._wet].flatMap(__captureESMFunction((__esmLocal295=(x=>Array.isArray(x)?x:[])),"")),ids=[...new Set(rows.map(__captureESMFunction((__esmLocal296=(x=>Number(x?.[0]))),"")).filter(candidate))];
+  // `withName` is false by default on purpose: six of the seven callers are
+  // dispatch-side and immediately throw the name away with `.map(x=>x.id)`, yet
+  // building it costs a linear scan of the learned roster plus a
+  // getCfgBySkillIdAndLv lookup and a string alloc per id, on every ask. Only
+  // status() publishes the names (nativeTuyetHoc / confirmedSkills), so only it
+  // asks for them.
+  function skillNames(withName=false){if(__getKVPV19()?.transformed?.())return __callKVPV4();const r=role();const rows=[r.s?._rtt,r.s?._wet].flatMap(__captureESMFunction((__esmLocal295=(x=>Array.isArray(x)?x:[])),"")),ids=[...new Set(rows.map(__captureESMFunction((__esmLocal296=(x=>Number(x?.[0]))),"")).filter(candidate))];
 
-    return ids.map(__captureESMFunction((__esmLocal297=(id=>{let name='';try{const arr=W._Ba?._rJ?._O$?.ins?.skills||[];const level=Number(arr.find(__captureESMFunction((__esmLocal298=(x=>Number(x?.[0])===id)),""))?.[1])||1;name=String(W._ft?._nY?.ins?.getCfgBySkillIdAndLv?.(id,level)?.[2]||'');}catch(_){__getKVPV20()?.diagnostics?.record(_);}return {id,name};})),""));}
+    return ids.map(__captureESMFunction((__esmLocal297=(id=>{let name='';if(!withName)return {id,name};try{const arr=W._Ba?._rJ?._O$?.ins?.skills||[];const level=Number(arr.find(__captureESMFunction((__esmLocal298=(x=>Number(x?.[0])===id)),""))?.[1])||1;name=String(W._ft?._nY?.ins?.getCfgBySkillIdAndLv?.(id,level)?.[2]||'');}catch(_){__getKVPV20()?.diagnostics?.record(_);}return {id,name};})),""));}
 __esmLocal294=skillNames;
 
 
@@ -4982,7 +4988,7 @@ __esmLocal294=skillNames;
   }
 __esmLocal299=status;
 
-  function statusImpl(show=false){const occ=stageOcc(),ready=skillNames(),proved=ready.filter(__captureESMFunction((__esmLocal301=(x=>verified(occ,x.id))),"")).map(__captureESMFunction((__esmLocal302=(x=>({...x,confirmations:ST.proofs.get(key(occ,x.id))?.size||0}))),""));
+  function statusImpl(show=false){const occ=stageOcc(),ready=skillNames(true),proved=ready.filter(__captureESMFunction((__esmLocal301=(x=>verified(occ,x.id))),"")).map(__captureESMFunction((__esmLocal302=(x=>({...x,confirmations:ST.proofs.get(key(occ,x.id))?.size||0}))),""));
 
     const tqIds=tqFive?.active()?[...basicRotation(),...(!basicSolo4100Active()&&tqFive.allowsTuyetHoc()?ready.filter(__captureESMFunction((__esmLocal303=(x=>tqSelectableNative(x.id))),"")).map(__captureESMFunction((__esmLocal304=(x=>x.id)),"")):[])]:null;
     const ret={basicAnimationSpeed:CFG.basicAnimationSpeed,
