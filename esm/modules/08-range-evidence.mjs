@@ -3108,7 +3108,10 @@ __esmLocal194=basicPendingBlocks;
 
   
   const basicQuotaSatisfied=__captureESMFunction((__esmLocal196=(id=>mixed.suspended||mixed.hitQuota===null||catalogActiveId(id)||mixed.confirmedSinceTH>=mixed.hitQuota)),"basicQuotaSatisfied");
-  function allowed(id,occ,d){const transformSkill=isTransformSkill(id);if(tqLiveSelection(id)&&tqTowerSkillScope())return true;
+  // `thMode` lets a caller that already snapshotted tianQuanThMode() (the
+  // per-row selector filters) pass it in instead of rebuilding two status()
+  // objects for every candidate row. Omitted callers keep the live read.
+  function allowed(id,occ,d,thMode){const transformSkill=isTransformSkill(id);if(tqLiveSelection(id)&&tqTowerSkillScope())return true;
     // Tian Quan TH-only used to refuse every basic too. That starved the whole
     // cast cycle: mapSkillSweep kept asking for basics the hook then dropped
     // (measured blockedBy policy_or_range 56 in 50 s on the main actor), and
@@ -3119,7 +3122,7 @@ __esmLocal194=basicPendingBlocks;
     // damage marker carries the skill id and onHit only matches casts with the
     // same id, so a basic hit can never be credited to a Tuyet Hoc cast. Keep
     // the active-side restriction (TH only, and the locked skill in STRICT).
-    if(!transformSkill&&tianQuanThMode()&&!catalogBasicId(Number(id))&&(!isTuyetHocSkill(Number(id))||ST.mode==='STRICT'&&thCalibration.autoLocked&&Number(id)!==thCalibration.skillId))return false;if(!transformSkill&&tqFive?.active()&&(catalogBasicId(id)?!tqFive.ids().includes(Number(id)):!tqFive.allowsTuyetHoc()||!tqSelectableNative(id)))return false;if(catalogBasicId(id))return selectedBasic(id)&&(tqFive?.active()||mixed.enabled&&!mixed.suspended)&&[role().s?._rtt,role().s?._wet].some(__captureESMFunction((__esmLocal198=(rows=>Array.isArray(rows)&&rows.some(__captureESMFunction((__esmLocal199=(row=>Number(row?.[0])===Number(id))),"")))),""))&&
+    if(!transformSkill&&(thMode??tianQuanThMode())&&!catalogBasicId(Number(id))&&(!isTuyetHocSkill(Number(id))||ST.mode==='STRICT'&&thCalibration.autoLocked&&Number(id)!==thCalibration.skillId))return false;if(!transformSkill&&tqFive?.active()&&(catalogBasicId(id)?!tqFive.ids().includes(Number(id)):!tqFive.allowsTuyetHoc()||!tqSelectableNative(id)))return false;if(catalogBasicId(id))return selectedBasic(id)&&(tqFive?.active()||mixed.enabled&&!mixed.suspended)&&[role().s?._rtt,role().s?._wet].some(__captureESMFunction((__esmLocal198=(rows=>Array.isArray(rows)&&rows.some(__captureESMFunction((__esmLocal199=(row=>Number(row?.[0])===Number(id))),"")))),""))&&
 
     !ST.casts.some(__captureESMFunction((__esmLocal200=(c=>!c.used&&c.basicCast&&basicPendingBlocks(c)&&c.id===Number(id)&&c.targetId===identity(role().c?.target)&&c.scene===scene()&&Date.now()-c.time<=CFG.castTtlMs)),""));
 
@@ -4061,13 +4064,18 @@ __esmLocal257=selectBasic;
         ST.skillWaits++;return -1;
       }
 
-    const filter=__captureESMFunction((__esmLocal281=(rows=>Array.isArray(rows)?rows.filter(__captureESMFunction((__esmLocal282=(x=>!isBasic(x?.[0])&&(!tianQuanThMode()||isTuyetHocSkill(Number(x?.[0]))&&!(ST.mode==='STRICT'&&thCalibration.autoLocked&&(thCalibration.skillId===null||Number(x?.[0])!==thCalibration.skillId)))&&allowed(Number(x?.[0]),occ,dist)&&(!burst.dispatch||(Number(x[0])===burst.desired&&Number.isFinite(Number(x[1]))&&Number(x[1])<Date.now())))),"")):[])),"filter");
+    // tianQuanThMode() builds two full status() objects (06 boss mode + far
+    // scope). It sat inside the per-row and per-id filters below, so one ask
+    // built 2*(rows+roster) of them. ST.mode and both statuses are fixed for the
+    // whole synchronous dispatch, so snapshot it once and reuse.
+    const thModeNow=tianQuanThMode();
+    const filter=__captureESMFunction((__esmLocal281=(rows=>Array.isArray(rows)?rows.filter(__captureESMFunction((__esmLocal282=(x=>!isBasic(x?.[0])&&(!thModeNow||isTuyetHocSkill(Number(x?.[0]))&&!(ST.mode==='STRICT'&&thCalibration.autoLocked&&(thCalibration.skillId===null||Number(x?.[0])!==thCalibration.skillId)))&&allowed(Number(x?.[0]),occ,dist,thModeNow)&&(!burst.dispatch||(Number(x[0])===burst.desired&&Number.isFinite(Number(x[1]))&&Number(x[1])<Date.now())))),"")):[])),"filter");
 
       // Rotate the original native rows so SCAN exercises the whole ready kit.
 
       // Rows and their cooldown timestamps are never copied or rewritten.
 
-      const roster=skillNames().map(__captureESMFunction((__esmLocal283=(x=>x.id)),"")).filter(__captureESMFunction((__esmLocal284=(id=>!tianQuanThMode()||isTuyetHocSkill(Number(id)))),"")),offset=roster.length?ST.skillCursor%roster.length:0;
+      const roster=skillNames().map(__captureESMFunction((__esmLocal283=(x=>x.id)),"")).filter(__captureESMFunction((__esmLocal284=(id=>!thModeNow||isTuyetHocSkill(Number(id)))),"")),offset=roster.length?ST.skillCursor%roster.length:0;
 
       const order=roster.slice(offset).concat(roster.slice(0,offset));
 
