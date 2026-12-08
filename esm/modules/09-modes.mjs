@@ -682,6 +682,7 @@ __esmLocal10=watchMap;
     lastFarCastCount=0;lastFarCastAt=-Infinity;lastFarWatchdogAt=-Infinity;lastFarForcedKey='';
     lastFarWatchdogReason='';lastFarRecoveryKey='';lastFarRecoveryAt=0;lastFarRecoveryBlocked=false;
     farEntryRecoveries=0;farExitSentKey='';farExitSentAt=-Infinity;lastTqBlindAt=0;tqBlindKey='';tqBlindAccumMs=0;tqBlindMarkAt=0;
+    S._cachedBossProof=false;S._cachedBossProofKey='';S._bossProofAt=0;
     farSelectKey='';farSelectCount=0;
     lastStagePopulatedAt=0;stageLevelUpAt=0;stageExitCheckAt=0;stageExitMap='';tqEmptyCompleteSince=0;
     if(reason)log('FAR-WATCHDOG-RESET',String(reason));
@@ -789,7 +790,14 @@ __esmLocal10=watchMap;
     // FAR_SCOPE.eligible() chấp nhận một generation mới trong TQ để xử lý
     // boss thăng cấp occ khác cfg. Khi stage không còn quái mà target vẫn
     // "eligible", đó là entity lỗi — không được làm blind Clock bị reset.
-    // Cache bossProof to avoid flaky reads from TH300 status
+    // Cache bossProof to avoid flaky reads from TH300 status. Key it by
+    // map+level+wave: a true proof from the previous wave must not suppress
+    // the blind clock in a new wave that has no boss. The 2s grace is only for
+    // flaky reads of the SAME wave.
+    const proofKey=[String(scope?.current??''),String(model?.curLv??''),String(model?.curWare??'')].join('/');
+    if(isTq&&S._cachedBossProofKey!==proofKey){
+      S._cachedBossProofKey=proofKey;S._cachedBossProof=false;S._bossProofAt=0;
+    }
     const bossProof=isTq?(S._cachedBossProof??(__getKVPV10()?.status?.()?.stageBossMatches===true)):false;
     // Update cache only when true (boss confirmed); when false, keep previous true for 2s grace
     if(isTq){
