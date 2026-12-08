@@ -231,7 +231,13 @@ export function initialize(){
     tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:16}),
     rate:Object.freeze({maxPerSec:120,minGapMs:10,petMaxPerSec:120,petMinGapMs:200,petBasicGapMs:10,fuwaMaxPerSec:120,fuwaMinGapMs:10,rideMaxPerSec:120,rideMinGapMs:200,thanThuMaxPerSec:120,thanThuMinGapMs:10})
   });
-  const packageRuntime={cloneSafe:true,actorRole:'main',maThan:true,transform:true,dodgeBasic:true};
+  // 2026-12-09 user order: the secondary account runs the SAME policy as main.
+  // CLONE_SAFE is kept (and still reachable with configure({cloneSafe:true}))
+  // but is no longer the default. Its rate/tempo already matched SKILL_PACKAGE
+  // field for field, so this changes no number today - it removes the separate
+  // clone profile so a later edit of CLONE_SAFE cannot silently downgrade the
+  // clone again.
+  const packageRuntime={cloneSafe:false,actorRole:'main',maThan:true,transform:true,dodgeBasic:true};
   // Trừ Tiên is a basic-only PvP map: forcing Tuyệt Học there makes the server
   // reject the cast with "tham số vô hiệu". The rest of the package still applies.
   function isTruTien(){return String(W.KVPV_FAR_SCOPE?.status?.()?.kind??'')==='TRU_TIEN';}

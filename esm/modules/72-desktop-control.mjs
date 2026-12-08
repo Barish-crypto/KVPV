@@ -186,11 +186,24 @@ __esmLocal7=valid;
   let fellBack=false;
   // A clone without its own saved profile follows the configured main actor.
   if(!p&&mainInfo){p={...mainInfo.row,actor};profileSource=mainInfo.configured?'main_fallback':'single_main_fallback';fellBack=true;}
-  // Module selection is always synchronized from main. Other fields stay
-  // actor-specific when an explicit profile exists.
+  // Module selection is always synchronized from main. Until 2026-12-09 the
+  // other fields stayed actor-specific when an explicit profile existed, so the
+  // secondary account could run a different distance / animation speed / combat
+  // profile / combo policy than main. User order: the clone runs the SAME policy
+  // and profile. When main is explicitly configured (tinhThanMainId +
+  // tinhThanCloneId) the whole row is copied; actor and the clone role are the
+  // only fields kept from this tab, because two tabs claiming companionRole
+  // 'main' would break the 46/47 main-clone coordination and 01's
+  // "clone waits for main invite" gate. This branch only runs when
+  // mainInfo.configured is true, i.e. this actor IS the configured clone.
   if(!fellBack&&p&&mainInfo&&mainInfo.row!==p&&String(mainInfo.row?.actor)!==actor){
-   p={...p,modules:{...(mainInfo.row.modules??{})},revision:syncRevision(mainInfo.row.revision,p.revision)};
-   profileSource=mainInfo.configured?'own_modules_from_main':'own_modules_from_single_main';
+   if(mainInfo.configured){
+    p={...mainInfo.row,actor,companionRole:'clone'};
+    profileSource='own_profile_from_main';
+   }else{
+    p={...p,modules:{...(mainInfo.row.modules??{})},revision:syncRevision(mainInfo.row.revision,p.revision)};
+    profileSource='own_modules_from_single_main';
+   }
   }
   if(!p)return false;const reject=invalidReason(p);if(reject!=='unknown'){reason='invalid_desktop_profile';rejectedProfile=reject;error='Hồ sơ điều khiển bị từ chối ở trường: '+reject;return false;}
 
