@@ -29915,7 +29915,10 @@ __esmLocal1689=comparisons;
 
     const div=__captureESMFunction((__esmLocal1705=((amount)=>secs?Math.round(amount/secs):null)),"div");
 
-    const overview={...status(),engagement:span,sessionSeconds:status().elapsedSeconds,
+    // status() was built twice on this line: once for the spread and again just
+    // to read .elapsedSeconds, which the spread already carries. Build it once.
+    const baseStatus=status();
+    const overview={...baseStatus,engagement:span,sessionSeconds:baseStatus.elapsedSeconds,
 
       hitsBossToPlayer:incoming.length,damageBossToPlayer:sum(incoming),
 
