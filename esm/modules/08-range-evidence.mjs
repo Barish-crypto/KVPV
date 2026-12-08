@@ -3237,7 +3237,17 @@ __esmLocal213=unbind;
     }
     // Non ring maps have no standoff: cast where the client accepts, exactly
     // like playing without the tool. Tru Tien already worked this way.
-    if(kind==='TRU_TIEN'||!ringScope(kind))return r.c?.target?.isValidRange?.()===true;
+    // The range authority is the ACTOR's combat component. Asking the target
+    // role returns undefined on this client (it exposes no isValidRange), so
+    // the old call evaluated to false and the actor parked forever with a live
+    // target already in range: measured on scene 1005, d 50-66 against goal 70,
+    // target valid and alive, r.c.isValidRange() true, castAttempts frozen at
+    // 119 for minutes, lastReason trutien_native_approach. Prefer the component
+    // and keep the target call as the fallback for builds that expose it there.
+    if(kind==='TRU_TIEN'||!ringScope(kind)){
+      if(typeof r.c?.isValidRange==='function')return r.c.isValidRange()===true;
+      return r.c?.target?.isValidRange?.()===true;
+    }
     const d=radius(r.a,r.c?.target),goal=targetDistance();return goal!==null&&outside(d)&&Math.abs(d-goal)<=CFG.tolerance+(ST.mode==='SCAN'&&ST.arrivalSnap?1:0)&&(ST.mode!=='STRICT'||d<=goal+0.2);}
 __esmLocal214=atPosition;
 
@@ -4508,6 +4518,16 @@ __esmLocal266=bind;
           const nativeRange=Number(W._ft?._tY?.ins?.getCfgById?.(Number(prop(r.c.target,'occ')))?.[3]);
           const goal=Number.isFinite(nativeRange)&&nativeRange>0?Math.min(80,nativeRange*.7):40;
           const now=Date.now();
+          // Why a non-ring target stays out of range cannot be read from the
+          // outside: the actor role exposes no combat component, so isValidRange
+          // and the target's hp have to be sampled here. Measured freeze: parked
+          // at d=80 (= goal) for 127 s with a live monster on the field.
+          const thp=prop(r.c.target,'hp');
+          ST.nonRingTarget={d:Number.isFinite(d)?+d.toFixed(2):null,goal,
+            hp:Array.isArray(thp)?Number(thp[0]):null,
+            valid:r.c.target?.isValid!==false,
+            range:typeof r.c.isValidRange==='function'?r.c.isValidRange()===true:null,
+            occ:Number(prop(r.c.target,'occ'))||null,at:now};
           const canMove=a&&b&&Number.isFinite(d)&&
             now-ST.lastMove>=1000&&
             r.m.running?.()!==true&&
@@ -4950,7 +4970,7 @@ __esmLocal299=status;
 
       positionTolerance:CFG.tolerance,positionRetries:ST.positionRetries,positionCastBypass:ST.positionCastBypass??0,positionStaleClears:ST.positionStaleClears??0,positionCastBypassMs:CFG.positionCastBypassMs,stallWatchdog:{ms:CFG.stallMs,retryMs:CFG.stallRetryMs,recoveries:ST.stallRecoveries??0,strictFallbacks:ST.strictFallbacks??0,ownerRestarts:ST.ownerRestarts??0,ownerLast:ST.ownerLast??null,last:ST.stallLast??null,nextInMs:Math.max(0,(Number(ST.stallNextAt)||0)-Date.now()),dispatchAgeMs:ST.lastDispatchAt?Date.now()-Number(ST.lastDispatchAt):null},positionWaypointExtra:ST.positionOffset,nativeArrivalSnap:ST.arrivalSnap,nativeArrivalExtraTolerance:ST.arrivalSnap?1:0,movementCommands:ST.moves,recoveryResumes:ST.resumes,hitrunPhase:ST.lastOwnerPhase,
 
-      positioning:ST.positioning,castBlock:ST.castBlock,blockedBy:ST.blockedBy,ringRecovery:{at:ST.ringRecoveryAt,distance:ST.ringRecoveryDistance,retries:ST.ringRecoveryRetries},centreTap:{...ST.centerTap},centreTapMs:{inMs:CENTRE_TAP_IN_MS,outMs:CENTRE_TAP_OUT_MS,stallMs:CENTRE_TAP_STALL_MS,radius:CENTRE_TAP_RADIUS,scopes:FAR_RING_SCOPES.slice()},lastBossKey:ST.lastBossKey,lastBossPos:ST.lastBossPos?{...ST.lastBossPos}:null,farRecoveries:ST.farRecoveries||0,radialFallbacks:Number(ST.radialFallbacks)||0,approachFallbacks:Number(ST.approachFallbacks)||0,farRecoveryLast:ST.farRecoveryLast??null,paceMs:currentPace(),scanMs:CFG.scanMs,scheduledScanMs:ST.scheduledScanMs,effectiveScanMs:effectiveScanMs(),farAskGapMs:Number(W.KVPV_FAR_ASK_GAP_MS??30),adaptivePacing:pacer?.status()??null,fastCasts:ST.fastCasts,blockedNativeSteering:ST.blockedSteering,
+      positioning:ST.positioning,castBlock:ST.castBlock,blockedBy:ST.blockedBy,ringRecovery:{at:ST.ringRecoveryAt,distance:ST.ringRecoveryDistance,retries:ST.ringRecoveryRetries},centreTap:{...ST.centerTap},centreTapMs:{inMs:CENTRE_TAP_IN_MS,outMs:CENTRE_TAP_OUT_MS,stallMs:CENTRE_TAP_STALL_MS,radius:CENTRE_TAP_RADIUS,scopes:FAR_RING_SCOPES.slice()},lastBossKey:ST.lastBossKey,lastBossPos:ST.lastBossPos?{...ST.lastBossPos}:null,farRecoveries:ST.farRecoveries||0,radialFallbacks:Number(ST.radialFallbacks)||0,approachFallbacks:Number(ST.approachFallbacks)||0,nonRingTarget:ST.nonRingTarget??null,farRecoveryLast:ST.farRecoveryLast??null,paceMs:currentPace(),scanMs:CFG.scanMs,scheduledScanMs:ST.scheduledScanMs,effectiveScanMs:effectiveScanMs(),farAskGapMs:Number(W.KVPV_FAR_ASK_GAP_MS??30),adaptivePacing:pacer?.status()??null,fastCasts:ST.fastCasts,blockedNativeSteering:ST.blockedSteering,
 
       castAttempts:ST.castAttempts,confirmedCastHitPairs:ST.confirmedPairs,blockedOtherSkills:ST.blocked,
 

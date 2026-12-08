@@ -1023,9 +1023,21 @@ __esmLocal10=watchMap;
       // Bound re-selection by target generation, not by the ever-growing
       // recovery counter. Cap=3 then the normal exit/recovery ladder decides;
       // an unselectable boss can no longer spin selectTar() forever.
+      //
+      // The cap only means something when there IS an entity to bound. With no
+      // target at all the old key degenerated to `THIEN_QUAN/<map>///` and never
+      // changed for the rest of the stage, so three early misses locked target
+      // acquisition until the stage ended: measured in Thiên Quan on 2998,
+      // targetSelect 3/3, 8 monsters alive on the field, castAttempts frozen at
+      // 4531 for the full 180 s window and lastExitReason 'target_select_cap'.
+      // Reset the budget when there is nothing to bound, and give every wave its
+      // own budget so a new spawn is never starved by the previous wave's misses.
+      const selTarget=target
+        ?String(target?.property?.get?.('occ')??'')+'/'+String(target?.property?.get?.('id')??target?.id??'')
+        :'';
       const selKey=[String(scope.kind),String(scope.current??''),String(scope.floor??''),
-        String(target?.property?.get?.('occ')??''),String(target?.property?.get?.('id')??target?.id??'')].join('/');
-      if(selKey!==farSelectKey){farSelectKey=selKey;farSelectCount=0;}
+        String(W._Ba?._Co?._Mo?.ins?.curWare??''),selTarget].join('/');
+      if(!target||selKey!==farSelectKey){farSelectKey=selKey;farSelectCount=0;}
       if(farSelectCount<FAR_SELECT_MAX_PER_STAGE){
         farSelectCount++;
         const key=selKey+'/'+farSelectCount;
