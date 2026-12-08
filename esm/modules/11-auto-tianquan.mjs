@@ -63,12 +63,18 @@ export function initialize(){
   // Towers keep their existing loose gate.
   function tqBossProof(scope){
     if(String(scope?.kind??'')!==STAGE_KIND||scope?.inside!==true)return true;
-    // Cache boss proof to avoid flaky reads (sync with 09-modes logic)
+    // Cache boss proof to avoid flaky reads (sync with 09-modes logic).
+    // Key it by map + wave: a true proof from the previous wave must not let
+    // stageGate press auto in a new wave that has no boss yet. The 2s grace is
+    // only for flaky reads of the SAME wave.
+    // stageGate sets autoVuot.ware later in the tick, so read the wave here:
+    // the cache must change the moment the native wave counter changes.
+    const proofKey=[String(scope?.current??''),String(stageWave().wave??'')].join('/');
     const cached=autoVuot._tqBossProofCache;
     const fresh=W.KVPV_TQ_SCOPE?.status?.()?.stageBossMatches===true;
-    if(fresh){autoVuot._tqBossProofCache={proof:true,at:Date.now()};return true;}
-    if(cached?.proof===true&&Date.now()-(cached.at??0)<2000)return true;
-    autoVuot._tqBossProofCache={proof:false,at:Date.now()};
+    if(fresh){autoVuot._tqBossProofCache={proof:true,at:Date.now(),key:proofKey};return true;}
+    if(cached?.proof===true&&cached.key===proofKey&&Date.now()-(cached.at??0)<2000)return true;
+    autoVuot._tqBossProofCache={proof:false,at:Date.now(),key:proofKey};
     return false;
   }
   function stageGate(leaseOwner,settle=false,entry=false,scope=W.KVPV_FAR_SCOPE?.status?.()){
