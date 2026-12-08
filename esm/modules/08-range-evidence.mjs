@@ -4069,7 +4069,13 @@ __esmLocal257=selectBasic;
       const order=roster.slice(offset).concat(roster.slice(0,offset));
 
 
-      const score=__captureESMFunction((__esmLocal285=(id=>{const m=stats(occ,Number(id));return m.hits>=2?m.damage/m.hits:0;})),"score");
+      // Damage per ATTEMPT, not per landed hit. A skill that is dodged or
+      // never confirms still consumed a cast; ranking by damage/hit overrates
+      // it and lowers real DPS. Same basis as the basic ranking (#62), with
+      // two attempts of evidence before it can outrank a proven row.
+      const score=__captureESMFunction((__esmLocal285=(id=>{const m=stats(occ,Number(id));
+        const attempts=Number(m.attempts)||0;
+        return attempts>=2?Number(m.damage)/attempts:0;})),"score");
 
       const ranked=__captureESMFunction((__esmLocal286=(rows=>filter(rows).sort(__captureESMFunction((__esmLocal287=((a,b)=>{
 
