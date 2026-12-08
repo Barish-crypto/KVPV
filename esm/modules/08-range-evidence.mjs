@@ -4013,7 +4013,14 @@ __esmLocal257=selectBasic;
         if(__getKVPV4()?.status?.()?.kind==='TRU_TIEN'&&!eligible(r.c?.target))return guardedNative(native,this,[active,common,mode]); // Let native acquire a target; no forced casting.
         if(!eligible(r.c?.target)||!(towerFinish()?canFight():castReady())||!nativeReady(r.c))return -1;
 
-        const rows=[...(Array.isArray(active)?active:[]),...(Array.isArray(common)?common:[])].filter(__captureESMFunction((__esmLocal276=(row=>Number(row?.[0])===(basicRotation()[0]??mixed.rotation[0]??8001))),""));
+        // basicRotation() -> learnedBasics() rebuilds a Set, two array spreads,
+        // a map, a filter and a sort on every call. It sat inside the filter
+        // callback, so one basic pick ran that whole chain once per native row.
+        // basicRotation() only reads tqFive/mixed.rotation and the learned rows,
+        // and the callback below only reads row[0], so the primary basic cannot
+        // change inside one synchronous filter: resolve it once and compare ids.
+        const primaryBasic=basicRotation()[0]??mixed.rotation[0]??8001;
+        const rows=[...(Array.isArray(active)?active:[]),...(Array.isArray(common)?common:[])].filter(__captureESMFunction((__esmLocal276=(row=>Number(row?.[0])===primaryBasic)),""));
 
         return selectBasic(native,this,rows,mode,Number(prop(r.c.target,'occ')),radius(r.a,r.c.target));
 
