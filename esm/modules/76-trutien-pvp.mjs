@@ -398,7 +398,7 @@ function start(opts={}){
  }
  if(occupied())throw Error('Combat owner or Daily is still active; not taking over');
  if(S.enabled)stop('restart');
- S.enabled=true;S.scene=scene();S.autoDodge=opts.autoDodge===true;S.lastOwnerRecoveryAt=-Infinity;
+ S.enabled=true;S.scene=scene();S.autoDodge=opts.autoDodge!==false;S.lastOwnerRecoveryAt=-Infinity;
  S.focusLock=opts.focusLock!==false;S.companions=opts.companions!==false;S.lastCompanionPoll=-Infinity;S.companionRetryAfter={pet:0,fuwa:0,ride:0};
  if(enemy(t,r))resetFocus(t);else{S.focusTarget=null;S.focusId='';S.lastGroup=null;}
  try{

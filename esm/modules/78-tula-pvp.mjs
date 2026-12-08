@@ -237,6 +237,21 @@ function disarmDodge(reason){
 }
 __esmLocal19=disarmDodge;
 
+// Same contract as 77: arm the shared dodge observer once, never take it over
+// from another PvP owner, and release it only if this module armed it. Tu La
+// used to call disarmDodge() on every tick, so the arena had no dodge at all.
+function armDodge(){
+ if(S.armed){
+  if(__getKVPV5()?.status?.()?.enabled!==true){S.armed=false;S.reason='dodge_stopped_elsewhere';}
+  return S.armed;
+ }
+ const observer=__getKVPV5();
+ if(!observer?.start||!observer?.status)return false;
+ if(observer.status().enabled){S.reason='other_dodge_owner';return false;}
+ try{observer.start({autoDodge:true});S.armed=true;S.armedCount++;return true;}
+ catch(e){S.lastError=String(e);return false;}
+}
+
 function release(reason){restoreMove();disarmDodge(reason);
  PICK.pendingId='';PICK.lockedId='';PICK.mode='native_boss';PICK.chosenFight=null;}
 __esmLocal20=release;
@@ -256,7 +271,7 @@ function tick(){
  const r=role();
  if(!r){release('waiting_role');S.reason='waiting_role';return;}
  const movementActive=applyMove(r);
- disarmDodge('boss_only_mode');
+ armDodge();
  const model=W._Ba?._hE?._olt?.inst;
  // Prefer weakest PvP opponent. Wait for native ACK (combat.target change)
  // before any cast; fall back to the native boss after a short timeout.

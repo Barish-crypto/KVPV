@@ -2,7 +2,7 @@
  * Tiên Ma quyết chiến.
  * Chỉ trong map sự kiện Tiên Ma đã vào bằng đường đã kiểm. Không tiêu KNB.
  */
-import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_ENTRY_POLICY as __getKVPV1,getKVPV_HITRUN1 as __getKVPV2,getKVPV_MODE as __getKVPV3,getKVPV_TH300 as __getKVPV4,getKVPV_TRANSFORM10 as __getKVPV5,getKVPV_V1 as __getKVPV6} from '../api.mjs';
+import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_ENTRY_POLICY as __getKVPV1,getKVPV_HITRUN1 as __getKVPV2,getKVPV_MODE as __getKVPV3,getKVPV_TH300 as __getKVPV4,getKVPV_TRANSFORM10 as __getKVPV5,getKVPV_V1 as __getKVPV6,getKVPV_PVP_LUOFENG as __getKVPV7} from '../api.mjs';
 import {call_KVPV_TRANSFORM10_cast as __callKVPV0} from "./13-transform-skills.mjs";
 function __captureESMFunction(fn,name){
   if(fn.name!==name)Object.defineProperty(fn,"name",{value:name,configurable:true});
@@ -91,7 +91,7 @@ const C=Object.freeze({skills:(W.KVPV_SKILL_CATALOG?.basicIds??[8001,8002,8003,8
  pollMs:150,idleMs:800,moveGapMs:450,maxScan:300,moveFactor:5});
 const S={enabled:false,timer:null,timerMs:null,retreat:false,casts:0,moves:0,blocked:0,
  lastCast:null,lastMove:-Infinity,lastDestination:null,enemyId:'',nearDistance:null,
- thCasts:0,basicCasts:0,moveBase:null,moveApplied:null,reason:'off',lastError:''};
+ thCasts:0,basicCasts:0,moveBase:null,moveApplied:null,reason:'off',lastError:'',armedDodge:false};
 const MOVE={obj:null,base:null,applied:null};
 const transformSkill=__captureESMFunction((__esmLocal1=(id=>__getKVPV5()?.transformed?.()===true&&__getKVPV5()?.has?.(Number(id))===true)),"transformSkill");
 function castSkill(combat,id){if(transformSkill(id))return __callKVPV0(combat,id);if(W.KVPV_SKILL_CAST_VERIFY?.cast)return W.KVPV_SKILL_CAST_VERIFY.cast(id,combat?.target,combat,'80-tienma');return combat.combat(id);}
@@ -136,6 +136,27 @@ __esmLocal14=enemy;
 
 function restoreMove(){if(MOVE.obj&&MOVE.obj.speed===MOVE.applied)MOVE.obj.speed=MOVE.base;MOVE.obj=null;MOVE.base=null;MOVE.applied=null;S.moveBase=null;S.moveApplied=null;}
 __esmLocal15=restoreMove;
+
+// Camp-war dodge is the shared observer (75). Arm it once, never steal it from
+// another PvP owner, and release only what this module armed. The observer
+// issues a single 115-unit lateral step per threat and yields whenever a native
+// move is already running, so the 600-range kite below keeps its authority.
+function armDodge(){
+ if(S.armedDodge){
+  if(__getKVPV7()?.status?.()?.enabled!==true){S.armedDodge=false;S.reason='dodge_stopped_elsewhere';}
+  return S.armedDodge;
+ }
+ const observer=__getKVPV7();
+ if(!observer?.start||!observer?.status)return false;
+ if(observer.status().enabled){S.reason='other_dodge_owner';return false;}
+ try{observer.start({autoDodge:true});S.armedDodge=true;return true;}
+ catch(e){S.lastError=String(e?.message??e);return false;}
+}
+function releaseDodge(){
+ if(!S.armedDodge)return;
+ S.armedDodge=false;
+ try{__getKVPV7()?.stop?.('tienma_release');}catch(e){S.lastError=String(e?.message??e);}
+}
 
 function applyMove(self){const mover=comp(self,'_zet');if(!mover||!Number.isFinite(Number(mover.speed))||Number(mover.speed)<=0){restoreMove();return false;}
  const shared=W.KVPV_EXPERIMENTAL_BOOST?.status?.();
@@ -224,7 +245,7 @@ __esmLocal21=attack;
 
 function tick(){
  if(!S.enabled)return;
- if(!owned()||!inside()){restoreMove();S.reason='outside_verified_tien_ma';S.retreat=false;return;}
+ if(!owned()||!inside()){restoreMove();releaseDodge();S.reason='outside_verified_tien_ma';S.retreat=false;return;}
  if(!canRun()){restoreMove();S.reason='manual_or_foreign_owner';return;}
  // Tiên Ma never owns the three standing rings: if the physical scope is a
  // far ring, yield instead of stopping the shared TH300/HitRun owner.
@@ -239,6 +260,7 @@ function tick(){
  const self=me();
  if(!alive(self)||W._Ba?._rJ?._O$?.ins?.isDead===true){restoreMove();S.reason='player_dead';return;}
  applyMove(self);
+ armDodge();
  const hp=prop(self,'hp'),h=Number(hp?.[0]),max=Number(hp?.[1]);
  if(!Array.isArray(hp)||!Number.isFinite(h)||!Number.isFinite(max)||max<=0){
   S.reason='hp_unavailable';return;
@@ -281,7 +303,7 @@ __esmLocal30=status;
 
 function stop(reason='manual_stop'){
  S.enabled=false;if(S.timer!==null)(__getKVPV6()?.timers?.clearInterval??W.clearInterval)?.(S.timer);
- S.timer=null;S.timerMs=null;S.retreat=false;restoreMove();S.reason=reason;return status();
+ S.timer=null;S.timerMs=null;S.retreat=false;releaseDodge();restoreMove();S.reason=reason;return status();
 }
 __esmLocal32=stop;
 

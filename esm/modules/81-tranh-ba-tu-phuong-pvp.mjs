@@ -3,7 +3,7 @@
  * Combo tuyệt học gốc trước vào địch đang chọn. Không dùng bộ skill PvE.
  * Chưa có nút gốc đã kiểm để tự vào phòng. Đoạn này chỉ đánh khi đã đứng trong map sự kiện. Không tự rqEtScene.
  */
-import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_ENTRY_POLICY as __getKVPV2,getKVPV_HITRUN1 as __getKVPV3,getKVPV_TH300 as __getKVPV4,getKVPV_TRANSFORM10 as __getKVPV5,getKVPV_V1 as __getKVPV6} from '../api.mjs';
+import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_ENTRY_POLICY as __getKVPV2,getKVPV_HITRUN1 as __getKVPV3,getKVPV_TH300 as __getKVPV4,getKVPV_TRANSFORM10 as __getKVPV5,getKVPV_V1 as __getKVPV6,getKVPV_PVP_LUOFENG as __getKVPV7} from '../api.mjs';
 import {call_KVPV_TRANSFORM10_cast as __callKVPV0} from "./13-transform-skills.mjs";
 import {pvpCoordinateDistance as __pvpCoordinateDistance} from "./00-far-scope.mjs";
 function __captureESMFunction(fn,name){
@@ -80,7 +80,7 @@ export function initialize(){
   const actor=String(W.__KVPV_OWN_ACTOR_ID||'');
   // 16ms is past the native cooldown/100ms ask gate; 1ms only burns CPU.
   const C={pollMs:16,mapId:null,enabled:true,moveGapMs:80,stopDistance:180,maxChaseDistance:2000,visualSpeed:99999};
-   const S={timer:null,casts:0,th:0,basic:0,transform:0,blocked:0,reason:'map_not_calibrated',error:'',lastSkill:null,readyTH:0,readyBasic:0,moves:0,lastMoveAt:0,visualScaled:0,visualUnavailable:0};
+   const S={timer:null,casts:0,th:0,basic:0,transform:0,blocked:0,reason:'map_not_calibrated',error:'',lastSkill:null,readyTH:0,readyBasic:0,moves:0,lastMoveAt:0,visualScaled:0,visualUnavailable:0,armedDodge:false};
   const MOVE={obj:null,base:null,applied:null,factor:99};
   const prop=__captureESMFunction((__esmLocal1=((r,k)=>r?.property?.get?.(k))),"prop");
   const id=__captureESMFunction((__esmLocal2=(r=>String(r?.id??prop(r,'id')??''))),"id");
@@ -142,12 +142,33 @@ __esmLocal13=applyMoveBoost;
   }
 __esmLocal17=approach;
 
+  // Shared dodge observer (75) for the camp-war arena: arm once, never steal it
+  // from another PvP owner, release only what this module armed. The observer
+  // steps 115 units sideways on a remote cast and yields while a native move is
+  // running, so approach() keeps its authority over the walk to melee range.
+  function armDodge(){
+    if(S.armedDodge){
+      if(__getKVPV7()?.status?.()?.enabled!==true){S.armedDodge=false;S.reason='dodge_stopped_elsewhere';}
+      return S.armedDodge;
+    }
+    const observer=__getKVPV7();
+    if(!observer?.start||!observer?.status)return false;
+    if(observer.status().enabled){S.reason='other_dodge_owner';return false;}
+    try{observer.start({autoDodge:true});S.armedDodge=true;return true;}
+    catch(e){S.error=String(e);return false;}
+  }
+  function releaseDodge(){
+    if(!S.armedDodge)return;
+    S.armedDodge=false;
+    try{__getKVPV7()?.stop?.('tranh_ba_release');}catch(e){S.error=String(e);}
+  }
+
   // A claim refreshes the lane TTL on every tick. When this sender yields without
   // casting, release the lease so a lower-priority legitimate sender is not starved.
   function releaseDispatch(){try{W.KVPV?.core?.scene?.combat?.withdraw?.('81-tranh-ba-tu-phuong-pvp');}catch(_){}}
   function tick(){
     if(!C.enabled){S.reason='disabled';return;}
-    if(!inside()){releaseMoveBoost();S.reason=C.mapId===null?'map_not_calibrated':'outside_verified_event';return;}
+    if(!inside()){releaseMoveBoost();releaseDodge();S.reason=C.mapId===null?'map_not_calibrated':'outside_verified_event';return;}
     if(__getKVPV2()?.manual===true||W.document?.hidden===true||
        W.document?.hasFocus?.()===false||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){
       releaseMoveBoost();S.reason='manual_or_unfocused';return;
@@ -166,6 +187,7 @@ __esmLocal17=approach;
     const self=me(),combat=comp(self,'_Het'),selector=comp(self,'_Eet'),target=combat?.target;
     if(W._Ba?._rJ?._O$?.ins?.isDead===true){releaseMoveBoost();releaseDispatch();S.reason='dead';return;}
     applyMoveBoost(self);
+    armDodge();
     if(!enemy(target,self)){releaseDispatch();S.reason='waiting_verified_selected_enemy';return;}
     if(typeof combat?.combat!=='function'||typeof combat?.isCooldown!=='function'||
        typeof combat?.isValidTarget!=='function'||typeof combat?.isValidRange!=='function'||
@@ -225,7 +247,7 @@ __esmLocal25=start;
 
   function stop(reason='manual'){C.enabled=false;
     if(S.timer!==null)(__getKVPV6()?.timers?.clearInterval??W.clearInterval)?.(S.timer);
-    S.timer=null;releaseMoveBoost();S.reason=reason;return status();}
+    S.timer=null;releaseMoveBoost();releaseDodge();S.reason=reason;return status();}
 __esmLocal26=stop;
 
   function calibrateHere(){

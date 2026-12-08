@@ -115,6 +115,18 @@ const inStrongest=__captureESMFunction((__esmLocal11=(()=>{
  const st=__getKVPV7()?.status?.();
  return st?.enabled===true&&st?.inside===true&&st?.open===true&&st?.phase==='ACTIVE';
 })),"inStrongest");
+// Camp-war arenas. Both owners already publish a verified `inside` (native map +
+// war state / calibrated map + live calendar event), so the dodge observer asks
+// them instead of re-deriving a second, weaker membership test here.
+const ownerInside=__captureESMFunction((key=>{try{return W[key]?.status?.()?.inside===true;}catch(_){return false;}}),"ownerInside");
+const inTienMa=__captureESMFunction((()=>ownerInside('KVPV_TIENMA_PVP')),"inTienMa");
+const inTranhBa=__captureESMFunction((()=>ownerInside('KVPV_TRANH_BA_TU_PHUONG')),"inTranhBa");
+// isEnemy()/blocked() run on every remote cast signal and on the 120 ms sync, and
+// each owner's status() builds a full object (Tranh Ba also reads the calendar).
+// Arena membership cannot flip inside 250 ms, so answer from one shared probe.
+let campWarAt=0,campWarValue=false;
+const campWar=__captureESMFunction((()=>{const now=Date.now();if(now-campWarAt<250)return campWarValue;
+ campWarAt=now;campWarValue=inTienMa()||inTranhBa();return campWarValue;}),"campWar");
 // A Strongest Team opponent must be a real player, be selected by the native
 // event selector, and be explicitly marked as not on our team.
 const opposingStrongest=__captureESMFunction((__esmLocal12=(enemy=>{
@@ -125,7 +137,14 @@ const opposingStrongest=__captureESMFunction((__esmLocal12=(enemy=>{
 })),"opposingStrongest");
 const isEnemy=__captureESMFunction((__esmLocal14=((enemy,actor)=>{if(!enemy||enemy===actor||enemy.isValid===false||!id(enemy)||id(enemy)===actorId)return false;
  const type=Number(prop(enemy,'type'));
- const pvpScene=inTruTien()||inTuLa()||inStrongest();
+ const war=campWar();
+ const pvpScene=inTruTien()||inTuLa()||inStrongest()||war;
+ // Camp war (Tien Ma, Tranh Ba): the native camp field decides an opponent,
+ // never the map number alone. Both arenas use type-4 player roles.
+ if(war){
+  const mine=Number(prop(actor,'campType')),theirs=Number(prop(enemy,'campType'));
+  if(!Number.isInteger(mine)||!Number.isInteger(theirs)||mine===theirs)return false;
+ }
  // Real player roles use type 4. Strongest Team additionally checks native enemy-team membership.
  return (inStrongest()?opposingStrongest(enemy):pvpScene?type===4:[0,2].includes(type))&&
    typeof enemy.on==='function'&&typeof enemy.off==='function';})),"isEnemy");
@@ -196,7 +215,10 @@ function blocked(actor,enemy,kind='th'){
  const mode=__getKVPV6()?.status?.(false)?.mode;if(mode&&mode!=='OFF'&&!inStrongest()&&!inTuLa())return 'combat_mode_owner';
  if(__getKVPV1()?.priority?.()===true||__getKVPV0()?.status?.()?.roadMelee?.active===true)return 'higher_priority';
  const job=__getKVPV2()?.quickState?.()?.job;
- if(job&&!['rảnh','ranh','idle'].includes(String(job).toLowerCase())&&!inStrongest()&&!(inTuLa()&&String(job).toLowerCase()==='tula'))return 'daily_job';
+ // Same exception Tu La already had: inside a camp-war arena the daily
+ // scheduler owns no executor for that event, so its job label must not stop
+ // the dodge. Outside those arenas the daily gate stays exactly as it was.
+ if(job&&!['rảnh','ranh','idle'].includes(String(job).toLowerCase())&&!inStrongest()&&!campWar()&&!(inTuLa()&&String(job).toLowerCase()==='tula'))return 'daily_job';
  const hp=prop(actor,'hp');if(Array.isArray(hp)&&Number(hp[0])<=0)return 'dead';
  const move=component(actor,'_zet');if(!move||typeof move?.moveTo!=='function')return 'move_unavailable';
  if(move.running?.()===true||[3,4].includes(Number(move._fut)))return 'movement_busy';
@@ -247,7 +269,7 @@ __esmLocal24=enemyCast;
 
 function status(){const candidate=component(me(),'_Het')?.target;return {enabled:S.on,autoDodge:S.auto,attached:!!S.target,enemyId:S.targetId,
  selectedTargetId:id(candidate),selectedTargetType:prop(candidate,'type')??null,
- scene:S.scene,pausedByHongHoang:hongHoang(),scope:inTruTien()?'TRU_TIEN':inStrongest()?'STRONGEST_TEAM':inTuLa()?'TU_LA':'OTHER',
+ scene:S.scene,pausedByHongHoang:hongHoang(),scope:inTruTien()?'TRU_TIEN':inStrongest()?'STRONGEST_TEAM':inTuLa()?'TU_LA':inTienMa()?'TIEN_MA':inTranhBa()?'TRANH_BA':'OTHER',
  observedSignals:S.signals,observedTH:S.threats,observedBasic:S.basicThreats,nearbyTH:S.nearbyThreats,
  nearbyMode:S.nearbyMode,monitoredNearby:[...S.nearby.keys()],lastDodgeAt:Number.isFinite(S.lastDodge)?S.lastDodge:null,
  dodgeBasic:S.dodgeBasic,lastSkillKind:S.lastSkillKind,
