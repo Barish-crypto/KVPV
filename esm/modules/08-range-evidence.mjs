@@ -978,7 +978,13 @@ __esmLocal43=setScanInterval;
   // issued, not on the hit, so the basic block is released as fast as the client
   // cooldown allows. A phase with nothing ready falls through to the other kind
   // without consuming the cycle, so the order can never idle the actor.
-  const hitRotate={enabled:true,phase:'th',basicAt:0,lastTh:null,lastAdvance:null,hits:0,switches:0,thCasts:0,basicCasts:0,fallbacks:0};
+  // 2026-12-09 (max-damage order): default OFF. While it was on, the selector
+  // hook pinned the basic block to rotation order "instead of being re-sorted by
+  // damage" and ranked() skipped the damage-per-attempt comparator entirely, so
+  // damageFirst:true and basicBiasEvery:1 were both neutralised and the actor
+  // cast the 2nd/3rd best basic while the top one was ready. setHitRotate(true)
+  // still restores the old coverage behaviour.
+  const hitRotate={enabled:false,phase:'th',basicAt:0,lastTh:null,lastAdvance:null,hits:0,switches:0,thCasts:0,basicCasts:0,fallbacks:0};
   function noteHitRotate(id){if(hitRotate.enabled)hitRotate.hits++;}
   function advanceRotation(id){
     if(!hitRotate.enabled)return;
@@ -1065,11 +1071,20 @@ __esmLocal43=setScanInterval;
   const luoFeng={enabled:true,sampleWindow:12,idleThresholdMs:650,
     robustMinHits:5,trimPerTail:1,lastExploreTH:-1,lastExploreBasic:-1};
   const luoFengActive=__captureESMFunction((__esmLocal44=(()=>luoFeng.enabled&&cosmicActive())),"luoFengActive");
-  function keepRecentHit(row,damage){
+  function keepRecentHit(row,damage,crit){
     if(!Array.isArray(row.recent))row.recent=[];
     const v=Number(damage);if(!Number.isFinite(v)||v<=0)return;
     row.recent.push(v);
     if(row.recent.length>luoFeng.sampleWindow)row.recent.splice(0,row.recent.length-luoFeng.sampleWindow);
+    // Crit is bit 2 of the native damage flags - the same bit 04-engine reads as
+    // critical:!!(f&2). It was arriving on every hit and was never counted, so
+    // the rotation could not tell a crit build from a flat one. The window is
+    // the denominator on purpose: a crit rate from an hour ago must not decide
+    // the current rotation.
+    if(!Array.isArray(row.recentCrit))row.recentCrit=[];
+    row.recentCrit.push(crit===true?1:0);
+    if(row.recentCrit.length>luoFeng.sampleWindow)row.recentCrit.splice(0,row.recentCrit.length-luoFeng.sampleWindow);
+    if(row.recentCrit.length){let c=0;for(const f of row.recentCrit)if(f)c++;row.critRate=Math.round(c*1000/row.recentCrit.length)/1000;}
   }
   // Damage per active millisecond. Long gaps are idle (waiting for cooldown or a
   // target), not slower casting, so they are excluded: the metric answers "how
@@ -1110,6 +1125,12 @@ __esmLocal45=keepRecentHit;
     :sample?.hits>=2&&sample.damage>0?sample.damage/sample.hits:null)),"apexDamage");
   // Apex V2: a single extreme critical hit must not dominate skill choice.
   // The displayed rolling mean remains untrimmed for transparent diagnostics.
+  // 2026-12-09 (crit order): deleting the top sample deleted the crit, which is
+  // the largest hit a skill actually deals, so every crit-heavy skill was ranked
+  // as if it never crit and the flat skill won. Keep the bottom trim (partial
+  // and auxiliary numbers) and winsorise one fluke instead of removing it: a
+  // crit counts at full value up to 2x the median, so real crit damage raises
+  // the ranking while a single absurd number still cannot hijack it.
   function apexRobustDamage(sample){
     const recent=sample?.recent;
     if(!luoFeng.enabled||!Array.isArray(recent)||recent.length<luoFeng.robustMinHits)
@@ -1117,8 +1138,11 @@ __esmLocal45=keepRecentHit;
     const valid=recent.filter(__captureESMFunction((__esmLocal49=(v=>Number.isFinite(v)&&v>0)),"")).sort(__captureESMFunction((__esmLocal50=((a,b)=>a-b)),""));
     const trim=luoFeng.trimPerTail;
     if(valid.length<luoFeng.robustMinHits||valid.length<=trim*2)return apexDamage(sample);
-    const kept=valid.slice(trim,valid.length-trim);
-    return kept.reduce(__captureESMFunction((__esmLocal51=((sum,v)=>sum+v)),""),0)/kept.length;
+    const cap=valid[valid.length>>1]*2;
+    const clamp=__captureESMFunction((__esmLocal51=((v=>v>cap?cap:v))),"");
+    let sum=0,count=0;
+    for(let i=trim;i<valid.length;i++){sum+=clamp(valid[i]);count++;}
+    return count?sum/count:apexDamage(sample);
   }
 __esmLocal48=apexRobustDamage;
 
@@ -3768,9 +3792,9 @@ __esmLocal238=dungeonFinishBasic;
         const amount=Number(damage);
         const metric=stats(extra.occ,id);metric.hits++;metric.damage+=amount;
         const cr=calibRow(id,true);if(cr){cr.hits++;cr.damage+=amount;}
-        if(tqFive?.active()&&id>=1001&&id<=1008){const row=cosmic.thMeasured.get(id)||{hits:0,damage:0};row.hits++;row.damage+=amount;keepRecentHit(row,amount);cosmic.thMeasured.set(id,row);if(ST.thHitAt.length>31)ST.thHitAt.shift();ST.thHitAt.push(t);}
+        if(tqFive?.active()&&id>=1001&&id<=1008){const row=cosmic.thMeasured.get(id)||{hits:0,damage:0};row.hits++;row.damage+=amount;keepRecentHit(row,amount,!!(fl&2));cosmic.thMeasured.set(id,row);if(ST.thHitAt.length>31)ST.thHitAt.shift();ST.thHitAt.push(t);}
         if(extra.basicCast){mixed.hits++;mixed.damage+=amount;
-          if(isBasic(id)){const sample=thGap.measured.get(id)||{hits:0,damage:0};sample.hits++;sample.damage+=amount;keepRecentHit(sample,amount);keepRateHit(sample,Date.now());thGap.measured.set(id,sample);}}
+          if(isBasic(id)){const sample=thGap.measured.get(id)||{hits:0,damage:0};sample.hits++;sample.damage+=amount;keepRecentHit(sample,amount,!!(fl&2));keepRateHit(sample,Date.now());thGap.measured.set(id,sample);}}
         ST.extraHits++;hitDiagnostics.accepted++;if(thEntry)thEntry.verdict='accepted';noteHitRotate(id);
         note('EXTRA-HIT-CREDIT',{id,damage:amount,sinceCastMs:t-extra.time,flags:fl});return;
       }
@@ -3791,7 +3815,7 @@ __esmLocal238=dungeonFinishBasic;
     }
 
     if(cast.basicCast){
-      if(isBasic(id)){const sample=thGap.measured.get(id)||{hits:0,damage:0};sample.hits++;sample.damage+=Number(damage);keepRecentHit(sample,damage);keepRateHit(sample,Date.now());thGap.measured.set(id,sample);}
+      if(isBasic(id)){const sample=thGap.measured.get(id)||{hits:0,damage:0};sample.hits++;sample.damage+=Number(damage);keepRecentHit(sample,damage,!!(fl&2));keepRateHit(sample,Date.now());thGap.measured.set(id,sample);}
       if(cast.mixedBasic&&id===8001&&mixed.hitQuota!==null){mixed.confirmedSinceTH++;mixed.wantBasic=mixed.confirmedSinceTH<mixed.hitQuota;}
       cast.used=true;
       if(cast.mixedBasic&&cast.serial<=ST.castAttempts){ST.basicImpactSerial=cast.serial;ST.basicImpactAt=Date.now();}
@@ -3836,7 +3860,7 @@ __esmLocal238=dungeonFinishBasic;
     // strong skills again. EXTRA-HIT-CREDIT above still never lands a cast.
     if(id>=1001&&id<=1008){ST.thLanded++;if(ST.thHitAt.length>31)ST.thHitAt.shift();ST.thHitAt.push(t);
       if(tqFive?.active()){const row=cosmic.thMeasured.get(id)||{hits:0,damage:0};
-        row.hits++;row.damage+=Number(damage);keepRecentHit(row,damage);cosmic.thMeasured.set(id,row);}}
+        row.hits++;row.damage+=Number(damage);keepRecentHit(row,damage,!!(fl&2));cosmic.thMeasured.set(id,row);}}
 
     note('CONFIRMED',{id,castDistance:cast.distance,hitDistance:+d.toFixed(2),pairs:set.size});
 
@@ -5067,8 +5091,8 @@ __esmLocal299=status;
         idleMs:cosmic.lastNativeAt==null?null:Math.max(0,Date.now()-cosmic.lastNativeAt),
         possibleIdle:luoFengActive()&&cosmic.lastNativeAt!==null&&Date.now()-cosmic.lastNativeAt>=luoFeng.idleThresholdMs,
         lastReason:ST.lastReason,rhythm:apexRhythmReport(),dpsPilot4100:pilot4100Status(),basicSolo4100:basicSolo4100Status(),
-        recentTH:[...cosmic.thMeasured].map(__captureESMFunction((__esmLocal310=(([id,x])=>({id,hits:x.hits,recentHits:x.recent?.length??0,recentMeanDamage:apexDamage(x),robustScore:apexRobustDamage(x)}))),"")),
-        recentBasics:[...thGap.measured].map(__captureESMFunction((__esmLocal311=(([id,x])=>({id,hits:x.hits,recentHits:x.recent?.length??0,recentMeanDamage:apexDamage(x),robustScore:apexRobustDamage(x)}))),"")),
+        recentTH:[...cosmic.thMeasured].map(__captureESMFunction((__esmLocal310=(([id,x])=>({id,hits:x.hits,recentHits:x.recent?.length??0,recentMeanDamage:apexDamage(x),robustScore:apexRobustDamage(x),critRate:x.critRate??null}))),"")),
+        recentBasics:[...thGap.measured].map(__captureESMFunction((__esmLocal311=(([id,x])=>({id,hits:x.hits,recentHits:x.recent?.length??0,recentMeanDamage:apexDamage(x),robustScore:apexRobustDamage(x),critRate:x.critRate??null}))),"")),
         note:'Apex V3: robust damage ranking and HP-loss rhythm observation only; not confirmed Boss attacks. No auto-dodge, native cooldown or movement changes.'},
       thGapBasics:{enabled:thGap.enabled,windowMs:thGap.windowMs,active:thGapActive(),strongestVerifiedBasic:strongestThGapBasic(),
         attempts:thGap.attempts,nativeAccepted:thGap.accepted,blockedCooldown:thGap.blockedCooldown,ambiguousHits:thGap.ambiguousHits,lastBasic:thGap.lastBasic,
