@@ -769,7 +769,7 @@ export function initialize(){
   // 1ms scan and interleaved basics/TH. The tower modules call the same setters
   // again (idempotent); tqFive.active() still gates the five-basics profile to
   // the three tower scopes, so other maps keep their native range/owner gates.
-  const CFG={min:300,max:310,goal:302,tolerance:5,scanMs:1,basicOnly:false,basicAnimationSpeed:99,tqBasicVisualSpeed:1,tqTuyetHocVisualSpeed:99,clientPaceMs:null,afterTHWaitMs:0,moveWaitMs:150,castTtlMs:3500,minCastConfirmations:2,paceMs:1,tqThPaceMs:1,basicAskMs:1,basicRetryMs:0,targetGraceMs:1500,basicBiasEvery:1,basicFairEvery:12,askDedupeMs:0,basicNativeOrder:true,thAnimGuardMs:400,tailCutWindowMs:250,positionCastBypassMs:2500,commitWindowMs:120,stallMs:1500,stallRetryMs:1000,towerBasicFirst:true};
+  const CFG={min:300,max:310,goal:302,tolerance:5,scanMs:1,basicOnly:false,basicAnimationSpeed:99,tqBasicVisualSpeed:1,tqTuyetHocVisualSpeed:99,clientPaceMs:null,afterTHWaitMs:0,moveWaitMs:150,castTtlMs:3500,minCastConfirmations:2,paceMs:1,tqThPaceMs:1,basicAskMs:1,basicRetryMs:0,targetGraceMs:1500,basicBiasEvery:1,basicFairEvery:12,askDedupeMs:0,basicNativeOrder:true,thAnimGuardMs:400,tailCutWindowMs:250,positionCastBypassMs:2500,commitWindowMs:120,stallMs:1500,stallRetryMs:1000,towerBasicFirst:false};
   // All three far-ring scopes live in the 300..310 cast band and stand at its
   // outer 310 edge with no extra tolerance.
   const FAR_RING_GOAL=310,FAR_RING_MIN=300,FAR_RING_MAX=310;
@@ -5647,10 +5647,13 @@ __esmLocal357=setAfterTHWait;
 
   // Which lane owns a far-tower slot. Deliberately independent of
   // setTuyetHocPriority(): the startup path calls that one with true, so
-  // coupling the two silently turned basic-first back off (measured
-  // towerBasicFirst false while skillPriority was tuyet_hoc_first). Default is
-  // basic-first because one Tuyet Hoc attempt measured ~0.84e9 against ~5.12e9
-  // for a basic 8005 attempt; setTowerBasicFirst(false) restores the old weave.
+  // coupling the two silently turned the weave off (measured towerBasicFirst
+  // false while skillPriority was tuyet_hoc_first). Default is the Tuyet Hoc
+  // weave (user order 2026-12-08): three basics, then one Tuyet Hoc, so the
+  // ults keep taking slots instead of waiting for an all-cooldown window.
+  // setTowerBasicFirst(true) switches back to basic-first; that profile
+  // measured one Tuyet Hoc attempt at ~0.84e9 against ~5.12e9 for a basic 8005
+  // attempt, so it is the cheaper-DPS fallback, not the default.
   function setTowerBasicFirst(enabled=true){
     CFG.towerBasicFirst=enabled!==false;
     ST.tqWeaveTuyet=false;

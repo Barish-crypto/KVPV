@@ -15,3 +15,11 @@
 - Build `d6164e8b3edb` (V1 + ESM + Android). Commit `5c7205f6`, pushed by hook.
 - Lesson for next runs: the `status()/learnedBasics()`-in-loop pattern is exhausted; the productive class now is "pure helper with array allocation called inside a sort comparator" (look for `apex*`, `score`, `rank`, `cost` helpers in comparators) and repeated `basicRotation()`/`learnedBasics()` rebuilds inside `status()` objects (e.g. `08-range-evidence:5059` still calls `strongestThGapBasic()` on every `status()`).
 - Still open: `02-scene.conflict()` double `KVPV_FAR_SCOPE.status()`; `09-combat-engine:314/341` double `isValidRange()` (range gate → approval); `09-combat-engine:373/377` double `.filter()` (transform path only); `06-range:138` 3-element array literal per native hook call; `08-range-evidence:5059` `strongestThGapBasic()` inside `status()`.
+
+## 2026-12-08 (run 3)
+- Baseline: HEAD `018bb17c`, tree clean, `origin/main...HEAD` = 0/0.
+- Pattern scan this run: `.sort(` comparators outside 04-engine (0 new), `basicRotation()/learnedBasics()/skillNames()` per-row in `.filter/.map/.some/.find` across all modules → exactly 1 hit: `08-range-evidence.mjs:4016`.
+- Chosen: `08-range-evidence:4016` (basicOnly selector branch) called `basicRotation()[0]` inside the filter callback ⇒ one full `learnedBasics()` chain per native row. Hoisted to `primaryBasic` before the filter.
+- Build `5753f3cdd378` (ESM `dfe6430eb86f`, Android same). Commit `5f2316b8`, hook pushed, remote main = HEAD.
+- Note: the per-row `basicRotation()` class is now exhausted (only 4016 existed). Next productive classes: (a) `06-range.mjs:124/138` constant array literals inside the native `isValidRange` hook; (b) `09-combat-engine.mjs:338` `ring(target)` re-resolves `KVPV_FAR_SCOPE.status()` because `scope` is not passed; (c) `08-range-evidence:3905` `primaryBasicId()` per-row when `rotation.length===0`.
+- User follow-up in the same session: "sửa lại tuyệt học trước" — ambiguous (policy revert vs bug); asked for clarification, no code change made for it.
