@@ -79,7 +79,7 @@ export function initialize(){
 'use strict';
 const W=window,KEY='KVPV_PVP_LUOFENG',actorId=String(W.__KVPV_OWN_ACTOR_ID||W._Ba?._rJ?._O$?.ins?.actorId||'');
 try{W[KEY]?.stop?.();}catch(e){__getKVPV9()?.diagnostics?.record?.(e);}
-const cfg=Object.freeze({event:1039,maxDistance:450,step:115,interval:120,minGap:1250,basicMinGap:1600,maxHistory:30,maxNearbyEnemies:4,
+const cfg=Object.freeze({event:1039,maxDistance:450,campWarDistance:650,step:115,interval:120,minGap:1250,basicMinGap:1600,maxHistory:30,maxNearbyEnemies:4,
  thMin:1001,thMax:1008,basicMin:8001,basicMax:8009});
 const S={on:false,auto:false,timer:null,target:null,targetId:'',scene:'',signals:0,threats:0,basicThreats:0,
  dodgeAttempts:0,blocked:0,lastDodge:-Infinity,lastThDodge:-Infinity,lastBasicDodge:-Infinity,side:1,lastSkill:null,lastSignal:null,dodgeBasic:true,lastSkillKind:null,
@@ -127,6 +127,11 @@ const inTranhBa=__captureESMFunction((()=>ownerInside('KVPV_TRANH_BA_TU_PHUONG')
 let campWarAt=0,campWarValue=false;
 const campWar=__captureESMFunction((()=>{const now=Date.now();if(now-campWarAt<250)return campWarValue;
  campWarAt=now;campWarValue=inTienMa()||inTranhBa();return campWarValue;}),"campWar");
+// The 450 band was measured for the 280..310 standing rings. Tien Ma fights at
+// 600 and kites above 580, so with one shared band every camp-war threat fell
+// outside the band and the dodge never fired there. Camp wars get their own,
+// wider band; the ring arenas keep exactly 450.
+const threatBand=__captureESMFunction((()=>campWar()?cfg.campWarDistance:cfg.maxDistance),"threatBand");
 // A Strongest Team opponent must be a real player, be selected by the native
 // event selector, and be explicitly marked as not on our team.
 const opposingStrongest=__captureESMFunction((__esmLocal12=(enemy=>{
@@ -221,10 +226,14 @@ function blocked(actor,enemy,kind='th'){
  if(job&&!['rảnh','ranh','idle'].includes(String(job).toLowerCase())&&!inStrongest()&&!campWar()&&!(inTuLa()&&String(job).toLowerCase()==='tula'))return 'daily_job';
  const hp=prop(actor,'hp');if(Array.isArray(hp)&&Number(hp[0])<=0)return 'dead';
  const move=component(actor,'_zet');if(!move||typeof move?.moveTo!=='function')return 'move_unavailable';
- if(move.running?.()===true||[3,4].includes(Number(move._fut)))return 'movement_busy';
+ // A Tuyet Hoc may interrupt a plain walk. Tien Ma keeps a kite running and
+ // Tranh Ba keeps an approach running, so "movement_busy" used to swallow every
+ // ultimate dodge in both arenas. A forced native state (3/4) is never cut.
+ const forcedMove=[3,4].includes(Number(move._fut));
+ if(forcedMove||(kind!=='th'&&move.running?.()===true))return 'movement_busy';
  const a=pos(actor),b=pos(enemy);if(!a||!b)return 'position_unknown';
  const distance=Math.hypot(a.x-b.x,a.y-b.y);
- if(distance<1||distance>cfg.maxDistance)return 'outside_threat_band';
+ if(distance<1||distance>threatBand())return 'outside_threat_band';
  // Per-class gap: a basic dodge must never consume the cooldown that a real
  // ultimate dodge needs, so each threat class keeps its own last-dodge stamp.
  if(Date.now()-(kind==='basic'?S.lastBasicDodge:S.lastThDodge)<(kind==='basic'?cfg.basicMinGap:cfg.minGap))return 'dodge_cooldown';
@@ -255,7 +264,7 @@ function enemyCast(targetId,skillId,source=S.target){
  if(why){S.blocked++;S.reason=why;log(kind==='th'?'TH_OBSERVED':'BASIC_OBSERVED',{skill,reason:why});return;}
  const a=pos(cur.actor),b=pos(threat);if(!a||!b)return;
  const dx=a.x-b.x,dy=a.y-b.y,d=Math.hypot(dx,dy);
- if(!(d>=1&&d<=cfg.maxDistance)){S.blocked++;S.reason='outside_threat_band';return;}
+ if(!(d>=1&&d<=threatBand())){S.blocked++;S.reason='outside_threat_band';return;}
  const side=S.side,vx=dx/d*.3-dy/d*side,vy=dy/d*.3+dx/d*side,n=Math.hypot(vx,vy);
  const x=a.x+cfg.step*vx/n,y=a.y+cfg.step*vy/n;
  try{const issued=component(cur.actor,'_zet').moveTo(x,y);
