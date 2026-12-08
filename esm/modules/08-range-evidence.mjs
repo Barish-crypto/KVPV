@@ -1991,7 +1991,15 @@ __esmLocal175=tqActiveExtraIds;
   // favour descending multiplier, not ascending skill id. For multi-target AoE
   // the total (multiplier x targets) differs; configure({thOrder}) can switch.
   const defaultThOrder=SKILL_CATALOG_ACTIVE_ORDER;
-  const comboPolicy={source:'native',cadence:8,basicOrder:SKILL_CATALOG_DEFAULT_BASIC_ORDER.slice(),thOrder:defaultThOrder.slice(),
+  // cadence = basics per Tuyet Hoc slot. This is the single weave frequency: the
+  // tower sweep (tqFive path, :4082) reads this number instead of its own
+  // literal, so one knob moves both paths.
+  // 2026-12-09 user order "ưu tiên tuyệt học hơn": 8 -> 2, i.e. one TH slot per
+  // two basics instead of one per eight. When every TH is inside its native
+  // cooldown the slot falls back to a basic and the weave stays armed
+  // (:2839-2848), so the first TH off cooldown is taken within a tick instead of
+  // after another full cadence - the extra slots cost nothing while TH cools.
+  const comboPolicy={source:'native',cadence:2,basicOrder:SKILL_CATALOG_DEFAULT_BASIC_ORDER.slice(),thOrder:defaultThOrder.slice(),
     // burstThGapMs is the whole reason burst no longer stutters. Burst used to
     // bypass KVPV_TH_POLICY outright, so a fight cast one heavy Tuyet Hoc every
     // ~120 ms (12 zero-cooldown basics at a 10 ms ask floor). That is roughly
@@ -2674,7 +2682,8 @@ __esmLocal175=tqActiveExtraIds;
     const thHold=actorBusy&&Number(ST.lastThCastAt)>0&&now-Number(ST.lastThCastAt)<Math.max(0,Number(CFG.thAnimGuardMs)||400);
     if(thHold&&pace.weave===true&&sweepPool.length)ST.thAnimationSkips=(Number(ST.thAnimationSkips)||0)+1;
     // Slot arbitration by measured damage per cast. The weave hands Tuyet Hoc one
-    // slot every `cadence` basics (8) regardless of what either side is worth, so
+    // slot every `cadence` basics (comboPolicy.cadence, 2 since 2026-12-09)
+    // regardless of what either side is worth, so
     // a ready 1008 (catalog 3.0) can sit while a 0.45 basic takes the slot. Both
     // sides report absolute damage from the same 1012 events, so the numbers are
     // directly comparable. When the best ready TH has measured at least 1.5x the
@@ -4060,6 +4069,11 @@ __esmLocal257=selectBasic;
         const thuong=pilot4100THOnly()?[]:[...(Array.isArray(active)?active:[]),...(Array.isArray(common)?common:[])].filter(row=>{const id=Number(row?.[0]);if(!tqThuongRowReady(row,now)||gapIds.has(id)||thuongSeen.has(id))return false;thuongSeen.add(id);return true;});
         if(!thIds.length&&!rest.length&&!thuong.length)return -1;
         const basicStreak=Number(ST.tqBasicStreak)||0;
+        // Weave frequency comes from comboPolicy.cadence, the same number the
+        // basic-slot path uses (:2642). It used to be a literal 3 here, so
+        // "more Tuyet Hoc" had to be tuned twice and could silently disagree.
+        // 2026-12-09 user order "ưu tiên tuyệt học hơn" lowered it to 2.
+        const thWeave=Math.max(1,Number(comboPolicy.cadence)||2);
         // User order 2026-12-08: the three far towers are basic-first. Measured
         // in Thien Quan on build a6ef828d804f, one Tuyet Hoc attempt was worth
         // ~0.84e9 against ~5.12e9 for a basic 8005 attempt on the same window
@@ -4069,6 +4083,10 @@ __esmLocal257=selectBasic;
         // ready, which keeps the ults available for the all-cooldown windows
         // without letting them compete with basics. pilot4100THOnly() is a
         // separate user mode and still wins.
+        // 2026-12-09 the user overrode that trade-off: TH now takes one slot in
+        // `thWeave` basics. When every TH is cooling the branch below keeps the
+        // weave armed and casts a basic in the same slot, so the cost of the
+        // extra slots is only the asks, not lost casts.
         const sweep=thIds.length>0&&(pilot4100THOnly()||CFG.towerBasicFirst===false&&ST.tqWeaveTuyet===true||(!thuong.length&&!rest.length));
         if(!sweep&&thIds.length)ST.thBasicFirstSkips=(Number(ST.thBasicFirstSkips)||0)+1;
         const chosen=sweep?thIds[ST.tqTuyetCursor%thIds.length]:null;
@@ -4079,7 +4097,7 @@ __esmLocal257=selectBasic;
         const id=pickTH();
         if(!ordered.some(__captureESMFunction((__esmLocal275=(row=>Number(row?.[0])===id)),"")))return -1;
         if(sweep){ST.tqTuyetCursor=(ST.tqTuyetCursor%thIds.length)+1;ST.tqBasicStreak=0;ST.tqWeaveTuyet=!thuong.length;}
-        else{const next=basicStreak+1;ST.tqBasicStreak=next>=3?0:next;ST.tqWeaveTuyet=CFG.towerBasicFirst===false&&thIds.length>0&&next>=3;ST.skillCursor=(offset+1)%pool.length;}
+        else{const next=basicStreak+1;ST.tqBasicStreak=next>=thWeave?0:next;ST.tqWeaveTuyet=CFG.towerBasicFirst===false&&thIds.length>0&&next>=thWeave;ST.skillCursor=(offset+1)%pool.length;}
         ST.tqSelectedNative={id,at:Date.now(),targetId:identity(r.c?.target),scene:scene()};
         return id;
       }
