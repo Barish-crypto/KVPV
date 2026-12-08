@@ -2670,15 +2670,26 @@ __esmLocal175=tqActiveExtraIds;
     // directly comparable. When the best ready TH has measured at least 1.5x the
     // head basic per cast, take the TH slot now; otherwise the cadence still
     // governs. With no evidence on either side this is exactly the old behaviour.
+    // 2026-12-09: both sides are now "damage per landed hit x landing rate".
+    // calibRow counts only landed hits, so a Tuyet Hoc the Boss dodges half the
+    // time used to look exactly as good as one that always lands; the basic side
+    // already scaled by hits/(hits+dodges) inside meanFor but not here, so the
+    // comparison was biased in favour of the long-cooldown skill. The 1.5x
+    // threshold itself is untouched: with no dodges recorded both values are
+    // identical to before.
     const thSlotValue=(()=>{
       if(!sweepPool.length)return 0;
-      const m=calibRow(Number(sweepPool[0]));
-      return Number(m?.hits)>0?Number(m.damage)/Number(m.hits):0;
+      const id=Number(sweepPool[0]),m=calibRow(id);
+      if(!(Number(m?.hits)>0))return 0;
+      const att=Number(m.hits)+(Number(cosmic.thMeasured.get(id)?.dodges)||0);
+      return (Number(m.damage)/Number(m.hits))*(att>0?Number(m.hits)/att:1);
     })();
     const basicSlotValue=(()=>{
       const id=orderedBasic.length?Number(orderedBasic[0]):0;
       const row=id>0?thGap?.measured?.get?.(id):null;
-      return Number(row?.hits)>=2?Number(apexRobustDamage(row))||0:0;
+      if(!(Number(row?.hits)>=2))return 0;
+      const att=Number(row.hits)+(Number(row.dodges)||0);
+      return (Number(apexRobustDamage(row))||0)*(att>0?Number(row.hits)/att:1);
     })();
     const thWorthSlot=thSlotValue>0&&basicSlotValue>0&&thSlotValue>=basicSlotValue*1.5;
     if(thWorthSlot&&pace.weave!==true)ST.thValuePromotions=(Number(ST.thValuePromotions)||0)+1;
@@ -2772,7 +2783,17 @@ __esmLocal175=tqActiveExtraIds;
         // The rotation was correct; only the diagnostic lied.
         if(biased)ST.dominantBasicPicks=(Number(ST.dominantBasicPicks)||0)+1;
         else if(fairTurn)ST.fairBasicPicks=(Number(ST.fairBasicPicks)||0)+1;
-        const start=biased?0:fairTurn?Math.min(1,list.length-1):((Number(pace.basicCursor)||0)%list.length+list.length)%list.length;
+        // The fair slot is the only slot spent on discovery, and it used to always
+        // take index 1 - the known runner-up - so the rest of the kit could never
+        // be re-ranked. Measured 2026-12-09 with 8005 dominant at 73 hits: 8003 and
+        // 8004 sat frozen at one hit each and stayed at score null forever. Walk the
+        // unmeasured rows first (hits<2) and fall back to index 1 once every row has
+        // evidence, so the cost of the slot is unchanged and the coverage is real.
+        let fairIndex=-1;
+        if(fairTurn)for(let i=0;i<list.length;i++){
+          if(!(Number(thGap?.measured?.get?.(Number(list[i]))?.hits)>=2)){fairIndex=i;break;}
+        }
+        const start=biased?0:fairTurn?(fairIndex>=0?fairIndex:Math.min(1,list.length-1)):((Number(pace.basicCursor)||0)%list.length+list.length)%list.length;
         for(let i=0;i<list.length&&tries<ASK_TRIES;i++){
           const chosen=list[(start+i)%list.length];tries++;
           const got=Number(sweepPick(pick,selector,[[chosen,readyBasic.get(chosen),0]],[],1));
