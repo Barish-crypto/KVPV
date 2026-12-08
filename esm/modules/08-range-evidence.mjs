@@ -821,10 +821,20 @@ export function initialize(){
   // gate; this bucket only stops the package from outrunning it. Read-only
   // override: window.KVPV_MAX_CASTS_PER_SEC (1..120) applies to every scope.
   const CAST_RATE_TOWER=10,CAST_RATE_OTHER=5;
+  // castBudgetOk() runs on every ask of a 1 ms scan, and with the cap binding it
+  // is refused on almost every tick (measured: 4656 skips against 544 casts, ~44
+  // asks/s). Each of those asks used to build a fresh FAR_SCOPE.status() object
+  // just to read the scope kind, which cannot change inside a quarter second.
+  // Memoise the kind lookup; the explicit override is still read on every call.
+  let capAt=0,capValue=CAST_RATE_OTHER;
   const castRateCap=()=>{
     const n=Number(W.KVPV_MAX_CASTS_PER_SEC);
     if(Number.isFinite(n)&&n>=1&&n<=120)return n;
-    return FAR_RING_SCOPES.includes(String(__getKVPV4()?.status?.()?.kind??''))?CAST_RATE_TOWER:CAST_RATE_OTHER;
+    const now=Date.now();
+    if(now-capAt<250)return capValue;
+    capAt=now;
+    capValue=FAR_RING_SCOPES.includes(String(__getKVPV4()?.status?.()?.kind??''))?CAST_RATE_TOWER:CAST_RATE_OTHER;
+    return capValue;
   };
   const castBudget={tokens:0,at:0,secAt:0,secCount:0,skips:0};
   function castBudgetOk(){
