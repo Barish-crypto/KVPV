@@ -852,9 +852,11 @@ __esmLocal10=watchMap;
     if(blindKeyNow!==tqBlindKey){tqBlindKey=blindKeyNow;tqBlindAccumMs=0;tqBlindMarkAt=now;}
     if(blind)tqBlindAccumMs+=Math.min(2000,Math.max(0,now-tqBlindMarkAt));
     tqBlindMarkAt=now;
-    // Keep every existing reader of lastTqBlindAt working unchanged: they all
-    // compute now-lastTqBlindAt, which now yields the accumulated blind time.
-    lastTqBlindAt=tqBlindAccumMs>0?now-tqBlindAccumMs:0;
+    // Keep every existing reader of lastTqBlindAt working unchanged while the
+    // actor is blind: now-lastTqBlindAt yields the accumulated blind time.
+    // Clear it when blind ends, otherwise now-lastTqBlindAt keeps growing with
+    // wall clock and status() reports a permanent tq_no_boss after one stall.
+    lastTqBlindAt=blind&&tqBlindAccumMs>0?now-tqBlindAccumMs:0;
     // One level must not be exited over and over: after the cap the instance
     // stays, the target search keeps running and the caller sees the reason.
     const lv=String(model?.curLv??'');
@@ -1257,6 +1259,7 @@ __esmLocal17=cleanState;
         stageCompleteExitMs:tqStageCompleteExitMs(),
         emptyCompleteMs:tqEmptyCompleteSince>0?Date.now()-tqEmptyCompleteSince:null,
         blindMs:lastTqBlindAt>0?Date.now()-lastTqBlindAt:null,
+        blindAccumMs:tqBlindAccumMs>0?tqBlindAccumMs:null,
         stuckReason:lastTqBlindAt>0?'tq_no_boss':(lastFarCastAt>0&&Date.now()-lastFarCastAt>=farFrozenExitMs()?'tq_no_cast_stuck':null),
         stageExit:{level:farStageExitLv||null,exits:farStageExitLvExits,cap:FAR_STAGE_EXIT_MAX_PER_LEVEL,
           unverified:farStageUnverifiedExits,unverifiedCap:FAR_STAGE_EXIT_MAX_UNVERIFIED_PER_LEVEL,

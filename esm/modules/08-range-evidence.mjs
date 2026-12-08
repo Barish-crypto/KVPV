@@ -3032,9 +3032,11 @@ __esmLocal184=towerFinish;
     // normal map, so the package could never cast there even with anyMap on and
     // every gate below (native target/range/cooldown) still refusing properly.
     if((__getKVPV4()??__getKVPV17())?.inside?.()===false){
-      const sc=__getKVPV4()?.status?.();
+      const sc=__getKVPV4()?.status?.()??__getKVPV17()?.status?.();
       // A far-ring map whose sub-conditions failed is a flicker, not a map change.
-      if(sc?.anyMap!==true&&!sc?.physical)return false;
+      // The structural TQ instance flag outlives the mission flag, so a live
+      // wave keeps the cast path alive even when anyMap is disabled.
+      if(sc?.anyMap!==true&&!sc?.physical&&sc?.observedStageMap!==true)return false;
       const t=r?.c?.target;
       if(!t||Number(prop(t,'type'))!==1)return false;
       const hp=prop(t,'hp');
@@ -4398,7 +4400,13 @@ __esmLocal266=bind;
         // Releasing here ran on EVERY normal-map tick: it stopped HitRun, unbound the
         // hooks and closed the metrics session before the cast path was reached, so
         // anyMap looked like a permanent freeze instead of an enabled feature.
-        const sc=__getKVPV4()?.status?.();
+        const sc=__getKVPV4()?.status?.()??__getKVPV17()?.status?.();
+        // A Tian Quan instance keeps the structural flag even when the mission
+        // flag (and therefore inside()) drops for a tick. That is a live wave,
+        // not a map change, and it must stay protected even when anyMap is off:
+        // anyMap governs normal maps, not a far-ring stage the actor is in.
+        const stageInstance=sc?.observedStageMap===true;
+        const mayRun=sc?.anyMap===true||stageInstance;
         if(!sc?.physical){
           const t0=role()?.c?.target,hp0=prop(t0,'hp');
           const targetLive=!!t0&&Number(prop(t0,'type'))===1&&t0.isValid!==false&&
@@ -4410,7 +4418,7 @@ __esmLocal266=bind;
           // +0 for three consecutive seconds inside a live wave). Only leave when
           // there is nothing left to fight.
           let standing=0;
-          if(!targetLive&&sc?.anyMap===true){
+          if(!targetLive&&mayRun){
             try{
               const raw=W._C?._Ba?.instance?.getRoles?.();
               const vals=raw?((raw instanceof Map)?Array.from(raw.values()):(Array.isArray(raw)?raw:Object.values(raw))):[];
@@ -4421,8 +4429,11 @@ __esmLocal266=bind;
               }
             }catch(_){}
           }
-          const live=sc?.anyMap===true&&(targetLive||standing>0);
-          if(!live){releaseOutsideScope();ST.lastReason='outside_tianquan_native_combat';return;}
+          const live=mayRun&&(targetLive||standing>0);
+          // releaseOutsideScope() re-reads inside(): if the scope recovered
+          // between the two probes it declines, and this tick must continue
+          // instead of reporting an exit that did not happen.
+          if(!live&&releaseOutsideScope()){ST.lastReason='outside_tianquan_native_combat';return;}
         }
       }
 
