@@ -2477,6 +2477,10 @@ __esmLocal175=tqActiveExtraIds;
     // Cooldown/range/target/RPC selection stays native.
     let preferredTh=0;
     const tqThMode=tianQuanThMode();
+    // Ranked once per selector invocation. The preferred-slot pick below and the
+    // fallback weave both need the same ranking, and nothing between them mutates
+    // calibration, so a second rank+sort was pure duplicated work on every ask.
+    const ucbRank=thUcbRank(thIds);
     if(tqThMode){
       if(ST.mode==='STRICT'&&thCalibration.autoLocked&&Number(thCalibration.skillId)>0)preferredTh=Number(thCalibration.skillId);
       else{
@@ -2497,7 +2501,7 @@ __esmLocal175=tqActiveExtraIds;
           }
         }
         if(!preferredTh){const occ=Number(ST.targetOcc);if(occ>0){
-          const best=thUcbRank(thIds)[0];if(best&&best.score>0)preferredTh=best.id;
+          const best=ucbRank[0];if(best&&best.score>0)preferredTh=best.id;
         }}
       }
     }
@@ -2509,7 +2513,6 @@ __esmLocal175=tqActiveExtraIds;
     // Rank the fallback by UCB (damage per attempt + bounded exploration), so a
     // strong but under-sampled skill still gets a few slots and a row that spent
     // its attempt budget without a hit drops to the tail.
-    const ucbRank=thUcbRank(thIds);
     ST.thColdTail=ucbRank.filter(r=>r.dead).length;
     const thRanked=ucbRank.map(r=>r.id);
     const sweepIds=preferredTh>0&&thRanked.includes(preferredTh)?[preferredTh,...thRanked.filter(id=>id!==preferredTh)]:thRanked;
@@ -4073,9 +4076,15 @@ __esmLocal257=selectBasic;
       // never confirms still consumed a cast; ranking by damage/hit overrates
       // it and lowers real DPS. Same basis as the basic ranking (#62), with
       // two attempts of evidence before it can outrank a proven row.
-      const score=__captureESMFunction((__esmLocal285=(id=>{const m=stats(occ,Number(id));
-        const attempts=Number(m.attempts)||0;
-        return attempts>=2?Number(m.damage)/attempts:0;})),"score");
+      // stats() builds an "occ/id" key on every call, so the comparator used to
+      // rebuild it twice per comparison. occ and the counters are fixed for the
+      // whole dispatch, so memoise per dispatch instead.
+      const scoreCache=new Map();
+      const score=__captureESMFunction((__esmLocal285=(id=>{const n=Number(id);
+        let v=scoreCache.get(n);
+        if(v===undefined){const m=stats(occ,n),attempts=Number(m.attempts)||0;
+          v=attempts>=2?Number(m.damage)/attempts:0;scoreCache.set(n,v);}
+        return v;})),"score");
 
       const ranked=__captureESMFunction((__esmLocal286=(rows=>filter(rows).sort(__captureESMFunction((__esmLocal287=((a,b)=>{
 
