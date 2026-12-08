@@ -996,7 +996,11 @@ __esmLocal59=log;
 
     if(k==='info'){
 
-      const available=E.status(false)?.rows?.some(__captureESMFunction((__esmLocal61=(x=>x.key==='diet_tho_hao'&&x.active===true)),""))===true;
+      // E is this module (getKVPV_EVENTS13), so E.status(false) rebuilt all ~30
+      // event rows via keys.map(probeEvent) plus quickState() just to read one
+      // window flag. describe(k) always sets key:k, so the row for this key is
+      // the same value; probe only that one. Same live read, same freshness.
+      const available=probeEvent('diet_tho_hao')?.active===true;
 
       const signature=`info|${vnDay()}|ack:${S.acks.info}|world:${N(m.worldOverlordNum)}`;
 
@@ -1124,7 +1128,7 @@ if(S.sent.lucky>0){S.acks.lucky++;S.sent.lucky--;S.lastAckDay.lucky=vnDay();log(
 
         if(k==='lucky'&&!getState('lucky').ready)throw Error('Lucky reward not claimable');
 
-        if(k==='info'&&!E.status(false)?.rows?.some(__captureESMFunction((__esmLocal71=(x=>x.key==='diet_tho_hao'&&x.active===true)),"")))throw Error('Event already closed');
+        if(k==='info'&&probeEvent('diet_tho_hao')?.active!==true)throw Error('Event already closed');
 
         // Lock BEFORE sending: a timed-out action is not blindly repeated.
 
@@ -1486,7 +1490,9 @@ __esmLocal105=checkExpired;
 
     // The legacy observer must use the silent probe, never open/enter a scene.
 
-    const p=E.status(false).rows.find(__captureESMFunction((__esmLocal109=(x=>x.key==='sa_thanh')),""));
+    // Same as getState('info'): status(false) rebuilt every row to find one.
+    // 'sa_thanh' is a static member of keys, so find() always hit.
+    const p=probeEvent('sa_thanh');
 
     return p||{ready:false,signature:'none'};
 
@@ -1588,7 +1594,7 @@ if(S.pending.info)confirm('info','native notify 6310: rank data updated');}};
 
     }else if(k==='info'){
 
-      const b=boat();const r=E.status(false).rows.find(__captureESMFunction((__esmLocal116=(x=>x.key==='dua_thuyen')),""));
+      const b=boat();const r=probeEvent('dua_thuyen');
 
       if(!cfg.boatInfoRefresh||typeof boatApi()?.GetDragonBoatRandData!=='function'||
 
