@@ -2787,13 +2787,22 @@ __esmLocal175=tqActiveExtraIds;
         // take index 1 - the known runner-up - so the rest of the kit could never
         // be re-ranked. Measured 2026-12-09 with 8005 dominant at 73 hits: 8003 and
         // 8004 sat frozen at one hit each and stayed at score null forever. Walk the
-        // unmeasured rows first (hits<2) and fall back to index 1 once every row has
-        // evidence, so the cost of the slot is unchanged and the coverage is real.
+        // unmeasured rows first (hits<2), but move the cursor past whatever this turn
+        // picked: pinning the first unmeasured row re-tried the same rejected skill on
+        // every fair turn (measured: 8003 stayed at 0 hits while the turn fell through
+        // to 8001). Once every row has evidence the cursor keeps rotating, so all
+        // rows stay freshly sampled instead of only the runner-up.
         let fairIndex=-1;
-        if(fairTurn)for(let i=0;i<list.length;i++){
-          if(!(Number(thGap?.measured?.get?.(Number(list[i]))?.hits)>=2)){fairIndex=i;break;}
+        if(fairTurn){
+          const from=(Number(ST.basicFairCursor)||0)%list.length;
+          for(let i=0;i<list.length;i++){
+            const idx=(from+i)%list.length;
+            if(!(Number(thGap?.measured?.get?.(Number(list[idx]))?.hits)>=2)){fairIndex=idx;break;}
+          }
+          if(fairIndex<0)fairIndex=from;
+          ST.basicFairCursor=(fairIndex+1)%list.length;
         }
-        const start=biased?0:fairTurn?(fairIndex>=0?fairIndex:Math.min(1,list.length-1)):((Number(pace.basicCursor)||0)%list.length+list.length)%list.length;
+        const start=biased?0:fairTurn?fairIndex:((Number(pace.basicCursor)||0)%list.length+list.length)%list.length;
         for(let i=0;i<list.length&&tries<ASK_TRIES;i++){
           const chosen=list[(start+i)%list.length];tries++;
           const got=Number(sweepPick(pick,selector,[[chosen,readyBasic.get(chosen),0]],[],1));
@@ -5092,7 +5101,7 @@ __esmLocal299=status;
           idlePct:Math.round(idle*10)/10,
           nativeRejectPct:r>0?Math.round(basicSlotSat.reject/r*1000)/10:0,regime};})(),basicLatency:{gapHoldMs:Math.round(basicLatency.gapHoldMs),chainHoldMs:Math.round(basicLatency.chainHoldMs),
         meanCastGapMs:basicLatency.castGapN>0?Math.round(basicLatency.castGapMs/basicLatency.castGapN):null,
-        minCastGapMs:basicLatency.castGapMin||null,castGaps:basicLatency.castGapN},dominantBasicPicks:Number(ST.dominantBasicPicks)||0,basicBiasEvery:CFG.basicBiasEvery,basicFairEvery:CFG.basicFairEvery,fairBasicPicks:ST.fairBasicPicks??0,askDedupeMs:CFG.askDedupeMs,basicNativeOrder:CFG.basicNativeOrder!==false,basicPool:ST.basicPool??[],scopeLoss:{...(ST.scopeLoss??{})},basicRetry:{holdMs:CFG.basicRetryMs,fails:basicRetry.fails,skips:basicRetry.skips,held:[...basicRetry.hold.keys()],last:basicRetry.last},confirmedSinceTH:mixed.confirmedSinceTH,thCycles:mixed.thCycles,primaryBasicEnabled:tqFive?.active()||mixed.primary,primaryBasicSkillId:primaryBasicId(),primaryBasicClientWaitMs:tqFive?.active()?tqFive.wait():mixed.basicPaceMs,primaryBasicNativeCooldown:!tqFive?.active()&&mixed.basicPaceMs===null,primaryBasicBurstBeforeSkill:basicQuota(),basicRotation:basicRotation(),
+        minCastGapMs:basicLatency.castGapMin||null,castGaps:basicLatency.castGapN},dominantBasicPicks:Number(ST.dominantBasicPicks)||0,basicBiasEvery:CFG.basicBiasEvery,basicFairEvery:CFG.basicFairEvery,fairBasicPicks:ST.fairBasicPicks??0,basicFairCursor:Number(ST.basicFairCursor)||0,askDedupeMs:CFG.askDedupeMs,basicNativeOrder:CFG.basicNativeOrder!==false,basicPool:ST.basicPool??[],scopeLoss:{...(ST.scopeLoss??{})},basicRetry:{holdMs:CFG.basicRetryMs,fails:basicRetry.fails,skips:basicRetry.skips,held:[...basicRetry.hold.keys()],last:basicRetry.last},confirmedSinceTH:mixed.confirmedSinceTH,thCycles:mixed.thCycles,primaryBasicEnabled:tqFive?.active()||mixed.primary,primaryBasicSkillId:primaryBasicId(),primaryBasicClientWaitMs:tqFive?.active()?tqFive.wait():mixed.basicPaceMs,primaryBasicNativeCooldown:!tqFive?.active()&&mixed.basicPaceMs===null,primaryBasicBurstBeforeSkill:basicQuota(),basicRotation:basicRotation(),
 
       excludedBasicSkillIds:tqFive?.active()?[]:[...excludedBasics],tianQuanFiveBasics:tqFive?.report()??null,
 
