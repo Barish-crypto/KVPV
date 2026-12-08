@@ -17,3 +17,9 @@
 - `...941`: ok=true, reason=`waiting_user_or_revive`, 19 modules disabled, stageAuto=true (applied hash still original → handoff queued).
 - `...946`: ok=true, reason=`desktop_applied`, 19 modules disabled, stageAuto=true (applied == requested).
 - Backups in `.workbuddy-ai/output/` still contain the original desktop profile (98 modules enabled) for both actors. No browser opened, no reload, no source profile edited.
+
+## 2026-12-08 14:14 (GMT+7)
+- Ran `--night`; both tabs found (`...941`, `...946`), exit 0. 19 modules flagged off, stageAuto=true in the requested profile.
+- JSON showed `ok=true` but `reason=desktop_apply_error`, `applied=""` for both actors: the night profile was NOT applied.
+- Read-only CDP status identified the cause for both: `install 74-tien-ton-native-auto.js: ReferenceError: kvpvVnSecondParts is not defined` (localVN/probe/status4/stop chain).
+- Backups re-saved to `.workbuddy-ai/output/` with 98 enabled modules (desktop original). No browser opened, no reload, no source profile edited.
