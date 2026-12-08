@@ -163,7 +163,7 @@ export function initialize(){
   // by default: call apply()/reset() only when explicitly requested.
   const SKILL_PACKAGE=Object.freeze({
     name:'KVPV_FINAL_SKILL_PACKAGE',
-    version:'2026-11-26.31',
+    version:'2026-12-08.32',
     companions:Object.freeze({pet:true,fuwa:true,ride:true,than_thu:true,mansion:true}),
     tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:16}),
     rate:Object.freeze({maxPerSec:120,minGapMs:10,petMaxPerSec:120,petMinGapMs:200,fuwaMaxPerSec:120,fuwaMinGapMs:10,rideMaxPerSec:120,rideMinGapMs:200,thanThuMaxPerSec:120,thanThuMinGapMs:10}),
@@ -224,7 +224,7 @@ export function initialize(){
     tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:16}),
     rate:Object.freeze({maxPerSec:120,minGapMs:10,petMaxPerSec:120,petMinGapMs:200,fuwaMaxPerSec:120,fuwaMinGapMs:10,rideMaxPerSec:120,rideMinGapMs:200,thanThuMaxPerSec:120,thanThuMinGapMs:10})
   });
-  const packageRuntime={cloneSafe:true,actorRole:'main',maThan:true,transform:true};
+  const packageRuntime={cloneSafe:true,actorRole:'main',maThan:true,transform:true,dodgeBasic:true};
   // Trừ Tiên is a basic-only PvP map: forcing Tuyệt Học there makes the server
   // reject the cast with "tham số vô hiệu". The rest of the package still applies.
   function isTruTien(){return String(W.KVPV_FAR_SCOPE?.status?.()?.kind??'')==='TRU_TIEN';}
@@ -244,8 +244,10 @@ export function initialize(){
     const explicitRole=role==='clone'||role==='main'?role:'';
     packageRuntime.actorRole=explicitRole||((inherited||explicitClone)?'clone':'main');
     // Auto Ma Thần / Biến Thân follow the same runtime override on the main and
-    // clone budgets and on every map, including the far ring.
-    const autoSkills={maThan:{enabled:packageRuntime.maThan},transform:{enabled:packageRuntime.transform}};
+    // clone budgets and on every map, including the far ring. PvP dodge rides
+    // the same object: it is a runtime switch of the one dodge owner (75), not
+    // a second dodge implementation, so the package can carry and repair it.
+    const autoSkills={maThan:{enabled:packageRuntime.maThan},transform:{enabled:packageRuntime.transform},dodgeBasic:packageRuntime.dodgeBasic};
     const base=(packageRuntime.actorRole==='clone'&&packageRuntime.cloneSafe)
       ?{...SKILL_PACKAGE,...autoSkills,tempo:CLONE_SAFE.tempo,rate:CLONE_SAFE.rate}
       :{...SKILL_PACKAGE,...autoSkills};
@@ -1255,7 +1257,7 @@ __esmLocal24=stop;
       if(typeof config.cloneSafe!=='boolean')throw Error('Skill package cloneSafe must be boolean');
       packageRuntime.cloneSafe=config.cloneSafe;
     }
-    for(const key of ['maThan','transform']){
+    for(const key of ['maThan','transform','dodgeBasic']){
       if(config[key]===undefined)continue;
       const value=config[key];
       const enabled=typeof value==='boolean'?value:(value&&typeof value==='object'&&!Array.isArray(value)?value.enabled:undefined);
@@ -1263,13 +1265,17 @@ __esmLocal24=stop;
       packageRuntime[key]=enabled;
     }
     return {autoApply:packageAuto.enabled,intervalMs:packageAuto.intervalMs,cloneSafe:packageRuntime.cloneSafe,actorRole:packageRuntime.actorRole,
-      maThan:{enabled:packageRuntime.maThan},transform:{enabled:packageRuntime.transform}};
+      maThan:{enabled:packageRuntime.maThan},transform:{enabled:packageRuntime.transform},dodgeBasic:packageRuntime.dodgeBasic};
   }
   function packageDrift(P=effectivePackage()){
     const cc=W.KVPV_COMPANION_COMBAT?.status?.()??null,th=W.KVPV_TH300?.status?.(false)??null;
     const maThanDrift=()=>{const s=W.KVPV_TQ_MA_THAN?.status?.();return s?s.enabled!==P.maThan.enabled:false;};
     const transformDrift=()=>{const s=W.KVPV_TRANSFORM10?.status?.();return s?s.enabled!==P.transform.enabled:false;};
-    if(!cc)return {companion:true,tuyetHoc:true,maThan:maThanDrift(),transform:transformDrift()};
+    // 75 owns the only dodge observer. If it is not loaded there is nothing to
+    // drift: reporting true would make packageAuto re-apply forever on a tab
+    // that never loaded the PvP module.
+    const dodgeDrift=()=>{const s=W.KVPV_PVP_LUOFENG?.status?.();return s?!!s.dodgeBasic!==P.dodgeBasic:false;};
+    if(!cc)return {companion:true,tuyetHoc:true,maThan:maThanDrift(),transform:transformDrift(),dodgeBasic:dodgeDrift()};
     const matches=(expected,live)=>Object.entries(expected).every(([key,value])=>live?.[key]===value);
     // Adaptive lane gaps are owned by adaptiveRateTick(), not by the static
     // package, so a drift re-apply must not reset them every two seconds.
@@ -1307,6 +1313,7 @@ __esmLocal24=stop;
       basicNativeOrder:(()=>{const s=W.KVPV_TH300?.status?.(false);return s?(s.basicNativeOrder===true)!==P.basicNativeOrder:false;})(),
       maThan:maThanDrift(),
       transform:transformDrift(),
+      dodgeBasic:dodgeDrift(),
       holyRelic:JSON.stringify(cc.holyRelicSkills)!==JSON.stringify(P.holyRelicSkills),
       tuyetHoc:th?((isTruTien()?th.skillPriority==='tuyet_hoc_first':th.tqThPaceMs!==P.tuyetHoc.paceMs||th.skillPriority!=='tuyet_hoc_first'||
         th.tqTuyetHocVisualSpeed!==P.tuyetHoc.visualSpeed||th.tqBasicVisualSpeed!==P.tuyetHoc.basicVisualSpeed)||!thFiveOk):false
@@ -1332,6 +1339,11 @@ __esmLocal24=stop;
     W.KVPV_FAR_SCOPE?.setAnyMap?.(P.anyMap);
     W.KVPV_TH300?.setAskDedupe?.(P.askDedupeMs);
     W.KVPV_TH300?.setBasicNativeOrder?.(P.basicNativeOrder);
+    // PvP dodge policy only: setDodgeBasic flips "also step away from a basic"
+    // on the single dodge owner. It never starts the observer — the arena
+    // modules (76/78/80/81) arm it, and 75 still gates every step behind
+    // arena membership, threat band, movement and per-class gap.
+    W.KVPV_PVP_LUOFENG?.setDodgeBasic?.(P.dodgeBasic);
     // Re-arm the two auto-owners even when every other field is clean. They
     // keep their own gating: start() only re-arms a stopped module, never casts
     // Transforming() and never bypasses the native rage/target/cooldown rules.
@@ -1414,7 +1426,8 @@ __esmLocal24=stop;
       animation:W.KVPV_COMBAT_VISUAL?.status?.()??null,
       damageFirst:W.KVPV_DAMAGE_FIRST?.status?.()??null,
       maThan:W.KVPV_TQ_MA_THAN?.status?.(false)??null,
-      transform:W.KVPV_TRANSFORM10?.status?.(false)??null
+      transform:W.KVPV_TRANSFORM10?.status?.(false)??null,
+      pvpDodge:W.KVPV_PVP_LUOFENG?.status?.()??null
     }};
   }
   // One package for every map. The per-map installers (11/16/17) and the

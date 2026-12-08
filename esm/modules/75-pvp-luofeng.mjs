@@ -328,7 +328,11 @@ __esmLocal26=sync;
 function start(opts={}){
  if(!opts||typeof opts!=='object')throw Error('Use start({autoDodge:true|false})');
  if(!owned()){S.reason='wrong_actor';return status();}
- S.on=true;S.auto=opts.autoDodge===true;S.nearbyMode=opts.nearby===true;S.dodgeBasic=opts.dodgeBasic!==false;
+ // The skill package (50) owns dodgeBasic through setDodgeBasic(); an arena
+ // arming the observer must not reset that policy, so only an explicit
+ // opts.dodgeBasic overrides it here.
+ S.on=true;S.auto=opts.autoDodge===true;S.nearbyMode=opts.nearby===true;
+ if(opts.dodgeBasic!==undefined)S.dodgeBasic=opts.dodgeBasic!==false;
  if(S.timer==null)S.timer=(__getKVPV9()?.timers?.setInterval??W.setInterval)(sync,cfg.interval);
  return sync();
 }
