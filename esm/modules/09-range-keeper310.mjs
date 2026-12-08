@@ -10,11 +10,18 @@
  *   nhường đường cho ring recovery, orbit và event.
  * Never: không gọi claim(), không giả tầm skill, không override input tay hay
  *   moveTo của ring recovery.
- * Watch: C={distance:310,tolerance:2,pollMs:250,minMoveMs:800}; S.ownMovePending;
- *   ringRecoveryPasses/ringRecoveryHolds/blockedApproaches.
+ * Watch: C={distance:310,tolerance:2,pollMs:250,minMoveMs:800,stallMs:1200,
+ *   stallEpsilon:0.5,stallDetourRad:PI/6}; S.ownMovePending;
+ *   ringRecoveryPasses/ringRecoveryHolds/blockedApproaches;
+ *   S.stallStops/stallRetries/stallAngle/stallLast.
  * Debug: KVPV_RANGE_KEEP310.status() -> reason, goal, distance, ownMovePending,
- *   ringRecoveryPasses, moveGuard.
+ *   ringRecoveryPasses, moveGuard, stallStops, stallLast.
  * Trap: waypoint radial trong ringRecovery chỉ được pass khi |dWay-goal|<=0.001.
+ * Self-heal: một path native có thể kẹt "running" trên waypoint bị chặn, và mọi
+ *   module đều gate bằng running()!==true nên nhân vật đứng im vĩnh viễn. Khi
+ *   vị trí không đổi >= stallMs mà running() vẫn true: stop() path cũ rồi phát
+ *   lại waypoint ngay trong tick đó; kẹt 2 lần liên tiếp thì né 30° để vòng qua
+ *   vật cản, tự trả về đường radial khi khoảng cách giảm >=5.
  */
 import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_ENTRY_POLICY as __getKVPV1,getKVPV_EVENT_PRIORITY as __getKVPV2,getKVPV_FAR_SCOPE as __getKVPV3,getKVPV_HITRUN1 as __getKVPV4,getKVPV_RANGE_KEEP310 as __getKVPV5,getKVPV_V1 as __getKVPV6} from '../api.mjs';
 export function call_KVPV_RANGE_KEEP310_tick(...args){const target=globalThis["KVPV_RANGE_KEEP310"];const fn=globalThis["KVPV_RANGE_KEEP310"]?.["tick"];if(typeof fn!=='function')throw Error("KVPV_RANGE_KEEP310.tick is not available");return Reflect.apply(fn,target,args);}
@@ -51,8 +58,8 @@ export function initialize(){
 'use strict';
 const W=window,actor=String(W.__KVPV_OWN_ACTOR_ID||''),prev=__getKVPV5();
 prev?.stop?.();
-const C={distance:310,tolerance:2,pollMs:250,minMoveMs:800};
-const S={enabled:false,timer:null,lastMoveAt:0,moves:0,distance:null,scope:'OUTSIDE',reason:'off',error:'',lastScopeAt:0,hpPct:null,retreats:0,ownMovePending:false,arrivalStops:0};
+const C={distance:310,tolerance:2,pollMs:250,minMoveMs:800,stallMs:1200,stallEpsilon:0.5,stallDetourRad:Math.PI/6};
+const S={enabled:false,timer:null,lastMoveAt:0,moves:0,distance:null,scope:'OUTSIDE',reason:'off',error:'',lastScopeAt:0,hpPct:null,retreats:0,ownMovePending:false,arrivalStops:0,stallStops:0,stallRetries:0,stallAngle:0,stallLast:null};
 const owned=__captureESMFunction((__esmLocal1=(()=>actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
 const pos=__captureESMFunction((__esmLocal2=(o=>{const p=o?.property?.get?.('position');return Number.isFinite(Number(p?.x))&&Number.isFinite(Number(p?.y))?{x:Number(p.x),y:Number(p.y)}:null;})),"pos");
 function crystalMap(){const id=Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);return id===2992&&Number(W._ft?._po?.ins?.getCfgById?.(id)?.[7])===35&&Number(W._Ba?._$a?._yo?.ins?.intoSce?.[0])===id;}
@@ -94,6 +101,13 @@ function stopOwnPath(){if(!ownPath)return;try{if(ownPath.mover.running?.()===tru
 // Intercept only native auto-approach toward the selected PvE target at the 310 ring.
 // Preserve manual input and recovery movement; never fake movement or skill reach.
 let hook=null,blockedApproaches=0,ownPath=null,ringRecoveryPasses=0,ringRecoveryHolds=0;
+// Movement stall detector. Every module in the bundle gates a new waypoint on
+// mover.running()!==true, so one native path left "running" on a blocked
+// waypoint freezes the actor for good (same failure 08 documents for its
+// centre tap). Geometry is the only trustworthy signal: sample the position
+// while a path runs, and if it does not move for C.stallMs, drop the path so
+// the same tick can issue a fresh waypoint.
+const stall={at:0,x:null,y:null,retries:0,bestDistance:null,target:null};
 function releaseHook(){if(!hook)return;const h=hook;hook=null;if(h.m.moveTo!==h.fn)return;
  try{if(h.own)Object.defineProperty(h.m,'moveTo',h.own);else delete h.m.moveTo;}catch(_){}
 }
@@ -202,6 +216,8 @@ function tick(){
   stopOwnPath();S.reason='stand_still_scope';return;
  }
  if(ownPath&&(ownPath.mover!==mover||ownPath.target!==target))stopOwnPath();
+ // A new target invalidates both the stall sample and the wall detour.
+ if(stall.target!==target){stall.target=target;stall.bestDistance=null;stall.at=0;S.stallRetries=0;S.stallAngle=0;}
  const hp=role?.property?.get?.('hp');
  if(Array.isArray(hp)&&Number(hp[1])>0)S.hpPct=Number(hp[0])*100/Number(hp[1]);
  if(Math.abs(d-hold)<=C.tolerance){
@@ -210,21 +226,53 @@ function tick(){
    if(typeof mover.stop==='function'){mover.stop();S.arrivalStops++;}
    ownPath=null;S.ownMovePending=false;
   }
+  // Arrival is progress: a wall detour kept for the previous approach must not
+  // bend the next one.
+  S.stallRetries=0;S.stallAngle=0;stall.bestDistance=null;stall.at=0;
   S.reason='holding_far';return;
  }
  if(d+C.tolerance<hold&&mover.running?.()===true){try{mover.stop?.();}catch(e){S.error=String(e?.message??e);}}
  if(Date.now()-S.lastMoveAt<C.minMoveMs&&!(d+C.tolerance<hold)){S.reason='moving_or_throttled';return;}
- if(mover.running?.()===true){S.reason='moving_or_throttled';return;}
+ // Detect a frozen native path before trusting it. Without this the keeper
+ // returns 'moving_or_throttled' forever while the actor stands still, and so
+ // does every other module that checks running().
+ let stalled=false;
+ if(mover.running?.()===true){
+  const now=Date.now();
+  if(!stall.at){stall.at=now;stall.x=a.x;stall.y=a.y;}
+  else if(now-stall.at>=C.stallMs){
+   if(Math.hypot(a.x-stall.x,a.y-stall.y)<C.stallEpsilon){
+    try{mover.stop?.();}catch(e){S.error=String(e?.message??e);}
+    S.stallStops=(Number(S.stallStops)||0)+1;
+    S.stallRetries=(Number(S.stallRetries)||0)+1;
+    // A path that dies twice at the same spot is usually blocked by geometry,
+    // not by a stale state: alternate a 30-degree detour around the obstacle
+    // until the distance actually improves.
+    if(S.stallRetries>=2)S.stallAngle=(S.stallRetries%2?1:-1)*C.stallDetourRad;
+    S.stallLast={at:now,moved:0,distance:S.distance,hold,retries:S.stallRetries,angleDeg:Math.round((S.stallAngle||0)*180/Math.PI)};
+    ownPath=null;S.ownMovePending=false;stall.at=0;stall.x=null;stall.y=null;
+    stalled=true;S.reason='stalled_native_move_stopped';
+   }else{stall.at=now;stall.x=a.x;stall.y=a.y;}
+  }
+ }else{stall.at=0;stall.x=null;stall.y=null;}
+ if(!stalled&&mover.running?.()===true){S.reason='moving_or_throttled';return;}
  if(d<1){S.reason='overlapping_positions';return;}
- const goal=hold;
- const x=b.x+(a.x-b.x)/d*goal,y=b.y+(a.y-b.y)/d*goal;
+ // A detour is only useful while it is still helping: once the distance
+ // improves by 5 units, drop back to the plain radial waypoint.
+ if(stall.bestDistance==null||d<stall.bestDistance-5){
+  stall.bestDistance=d;
+  if(S.stallRetries>0){S.stallRetries=0;S.stallAngle=0;}
+ }
+ const goal=hold,angle=Number(S.stallAngle)||0,ux=(a.x-b.x)/d,uy=(a.y-b.y)/d;
+ const ca=Math.cos(angle),sa=Math.sin(angle);
+ const x=b.x+(ux*ca-uy*sa)*goal,y=b.y+(ux*sa+uy*ca)*goal;
  if(!Number.isFinite(x)||!Number.isFinite(y)){S.reason='invalid_waypoint';return;}
  mover.moveTo(x,y);ownPath={mover,target};S.ownMovePending=true;S.lastMoveAt=Date.now();S.moves++;S.reason=scope?.kind==='EXPEDITION'?'moving_to_expedition_cast_distance':'moving_to_310';
  }catch(e){S.error=String(e?.message??e);S.reason='error';releaseHook();stopOwnPath();}
 }
 __esmLocal6=tick;
 
-function status(){const scope=__getKVPV3()?.status?.();return {...S,actor,goal:Number.isFinite(S.holdDistance)?S.holdDistance:C.distance,tolerance:C.tolerance,timer:S.timer!==null,liveScope:scope?.kind??'UNKNOWN',liveInside:scope?.inside===true,liveMap:scope?.current??null,scopeSampleAgeMs:S.lastScopeAt?Date.now()-S.lastScopeAt:null,blockedApproaches,ringRecoveryPasses,ringRecoveryHolds,moveGuard:!!hook};}
+function status(){const scope=__getKVPV3()?.status?.();return {...S,actor,goal:Number.isFinite(S.holdDistance)?S.holdDistance:C.distance,tolerance:C.tolerance,timer:S.timer!==null,liveScope:scope?.kind??'UNKNOWN',liveInside:scope?.inside===true,liveMap:scope?.current??null,scopeSampleAgeMs:S.lastScopeAt?Date.now()-S.lastScopeAt:null,blockedApproaches,ringRecoveryPasses,ringRecoveryHolds,moveGuard:!!hook,stallMs:C.stallMs,stallAngleDeg:Math.round((Number(S.stallAngle)||0)*180/Math.PI)};}
 __esmLocal7=status;
 
 function stop(){releaseHook();stopOwnPath();S.enabled=false;if(S.timer!==null){(__getKVPV6()?.timers??W).clearInterval?.(S.timer);S.timer=null;}S.reason='stopped';return status();}
