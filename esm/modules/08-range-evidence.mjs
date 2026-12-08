@@ -1825,6 +1825,9 @@ __esmLocal175=tqActiveExtraIds;
   // Without this the sweep offered 1007 on every weave slot and the server threw
   // almost all of them away: 154 attempts, 5 hits - one per 30 casts, which is
   // exactly its 30s cooldown against a ~1s weave cycle.
+  // Shortest Tuyet Hoc row length this client publishes (observed range is
+  // 7000..30000). Used as the cooldown floor when the row stops reporting one.
+  const TH_MIN_DUR_MS=7000;
   function thCooldownLeft(id,rows,now){
     let dur=0,last=0;
     for(const row of Array.isArray(rows)?rows:[]){
@@ -1841,8 +1844,17 @@ __esmLocal175=tqActiveExtraIds;
       break;
     }
     const castAt=Math.max(last,Number(ST.thCastAt?.[Number(id)])||0);
-    if(!dur||!castAt)return 0;
-    return Math.max(0,castAt+dur-now);
+    // Fail CLOSED once we know we cast it. A row whose duration the selector no
+    // longer publishes (a learned Tuyet Hoc that is not in the current _rtt, or a
+    // row carrying len=0) used to return 0 = "always castable", so the same skill
+    // was offered again on the very next weave slot and the server dropped it.
+    // Live 2026-12-09 (Thien Quan, 304 units): 56 TH asks produced 22 hits, i.e.
+    // 34 unconfirmed = 61% refused, with 1008 at 0/3. TH_MIN_DUR_MS can only
+    // under-wait a real 7..30s cooldown, never over-wait it, and a skill we have
+    // never cast still fails open, so a first cast is never blocked.
+    const durEff=dur>0?dur:(castAt>0?TH_MIN_DUR_MS:0);
+    if(!durEff||!castAt)return 0;
+    return Math.max(0,castAt+durEff-now);
   }
   function thReadyGate(rows,now){
     return {castable:id=>thCooldownLeft(id,rows,now)<=0};
@@ -5132,7 +5144,13 @@ __esmLocal299=status;
 
       skills:ready.map(__captureESMFunction((__esmLocal306=(x=>({...x,...stats(occ,x.id),verifiedDistance:supportedDistance(occ,x.id),verified:verified(occ,x.id)}))),"")),
 
-      afterTHWaitMs:CFG.afterTHWaitMs,tqThPaceMs:CFG.tqThPaceMs,skillPriority,towerBasicFirst:CFG.towerBasicFirst!==false,thBasicFirstSkips:ST.thBasicFirstSkips??0,hitRotate:{enabled:hitRotate.enabled,phase:hitRotate.phase,basicAt:hitRotate.basicAt,blockSize:basicRotation().length,lastTh:hitRotate.lastTh,hits:hitRotate.hits,switches:hitRotate.switches,thCasts:hitRotate.thCasts,basicCasts:hitRotate.basicCasts,fallbacks:hitRotate.fallbacks},cooldownForce:{enabled:cooldownForce.enabled,nativeCooldown:true},basicHitQuota:mixed.hitQuota,basicAskMs:CFG.basicAskMs,targetGraceMs:CFG.targetGraceMs,targetGraceHits:ST.targetGraceHits,targetLostMs:ST.targetLostAt?Date.now()-ST.targetLostAt:null,basicSlotSat:(()=>{const r=basicSlotSat.ready,e=basicSlotSat.empty,
+      afterTHWaitMs:CFG.afterTHWaitMs,tqThPaceMs:CFG.tqThPaceMs,skillPriority,towerBasicFirst:CFG.towerBasicFirst!==false,thBasicFirstSkips:ST.thBasicFirstSkips??0,
+      // Why TH slots were withheld. thCooldownSkips counts episodes where the
+      // armed weave found every Tuyet Hoc inside its native cooldown, so it is
+      // the number that says "TH is cooldown-bound" instead of "the weave is
+      // wrong". It was only reachable through KVPV_COMBO_POLICY.status() before.
+      thGate:{cooldownSkips:ST.thCooldownSkips??0,animationSkips:ST.thAnimationSkips??0,basicFirstSkips:ST.thBasicFirstSkips??0,valuePromotions:ST.thValuePromotions??0,minDurMs:TH_MIN_DUR_MS},
+      hitRotate:{enabled:hitRotate.enabled,phase:hitRotate.phase,basicAt:hitRotate.basicAt,blockSize:basicRotation().length,lastTh:hitRotate.lastTh,hits:hitRotate.hits,switches:hitRotate.switches,thCasts:hitRotate.thCasts,basicCasts:hitRotate.basicCasts,fallbacks:hitRotate.fallbacks},cooldownForce:{enabled:cooldownForce.enabled,nativeCooldown:true},basicHitQuota:mixed.hitQuota,basicAskMs:CFG.basicAskMs,targetGraceMs:CFG.targetGraceMs,targetGraceHits:ST.targetGraceHits,targetLostMs:ST.targetLostAt?Date.now()-ST.targetLostAt:null,basicSlotSat:(()=>{const r=basicSlotSat.ready,e=basicSlotSat.empty,
         avg=r>0?basicSlotSat.poolSum/r:0,choicePct=r>0?basicSlotSat.choice/r*100:0,
         idle=(r+e)>0?e/(r+e)*100:0,
         regime=r<20?'unknown':avg<1.25?'cooldowns':choicePct>=50?'slots':'mixed';
