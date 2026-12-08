@@ -145,9 +145,8 @@ export function initialize(){
   const farFrozenExitMs=()=>{const n=Number(W.KVPV_FAR_FROZEN_EXIT_MS);
     return Number.isFinite(n)&&n>=FAR_NO_CAST_WATCHDOG_MS?n:FAR_FROZEN_EXIT_MS;};
   let lastFarCastCount=0,lastFarCastAt=-Infinity,lastFarWatchdogAt=-Infinity,farWatchdogRecoveries=0,lastFarWatchdogReason='';
-  let lastTqBlindAt=0,tqBlindKey='';
-  let farEntryRecoveries=0,farExitSentKey='',farExitSentAt=-Infinity,farExitCount=0,lastFarExitReason='';
-  // A Thiên Quan instance can sit at the last wave with an empty scene. The
+  let lastTqBlindAt=0,tqBlindKey='',tqBlindAccumMs=0,tqBlindMarkAt=0;
+  let farEntryRecoveries=0,farExitSentKey='',farExitSentAt=-Infinity,farExitCount=0,lastFarExitReason='';  // A Thiên Quan instance can sit at the last wave with an empty scene. The
   // native client still reports isInMission, so challenge() is refused by its
   // own checkEnterScene gate and every tự vượt press dies client-side. Leave
   // that instance once, then let the normal entry path re-enter it.
@@ -666,7 +665,7 @@ __esmLocal10=watchMap;
   function resetFarWatchdog(reason=''){
     lastFarCastCount=0;lastFarCastAt=-Infinity;lastFarWatchdogAt=-Infinity;lastFarForcedKey='';
     lastFarWatchdogReason='';lastFarRecoveryKey='';lastFarRecoveryAt=0;lastFarRecoveryBlocked=false;
-    farEntryRecoveries=0;farExitSentKey='';farExitSentAt=-Infinity;lastTqBlindAt=0;tqBlindKey='';
+    farEntryRecoveries=0;farExitSentKey='';farExitSentAt=-Infinity;lastTqBlindAt=0;tqBlindKey='';tqBlindAccumMs=0;tqBlindMarkAt=0;
     farSelectKey='';farSelectCount=0;
     lastStagePopulatedAt=0;stageLevelUpAt=0;stageExitCheckAt=0;stageExitMap='';
     if(reason)log('FAR-WATCHDOG-RESET',String(reason));
@@ -819,10 +818,21 @@ __esmLocal10=watchMap;
     // This breaks the deadlock: 11-auto-tianquan sets m.auto=true, which blocked frozenStageExit
     const stageCompleteAllowExit=stuck&&stageComplete&&alive===0;
     if(!stuck||(model?.auto===true&&!stageCompleteAllowExit)||stage?.isInMission!==true)return false;
-    if(blind){
-      const blindKey=tqStageKey(scope,model,ware);
-      if(blindKey!==tqBlindKey){tqBlindKey=blindKey;lastTqBlindAt=now;}
-    }else{tqBlindKey='';lastTqBlindAt=0;}
+    // Blind time is ACCUMULATED per stage instead of restarted on every
+    // re-blind. One monster appearing makes `blind` false for a moment, and the
+    // old code then cleared the key and the timestamp, so the no-boss threshold
+    // was never reached on a stage that oscillated populate/empty: measured
+    // blindMs 21276 against blindExitMs 30000, twice, minutes apart, with
+    // castAttempts frozen and stageExit.exits stuck at 1 of 2. Only a stage
+    // change resets the accumulator, and tqStageKey carries the wave, so a wave
+    // that stays blind for the whole window is still the thing being measured.
+    const blindKeyNow=tqStageKey(scope,model,ware);
+    if(blindKeyNow!==tqBlindKey){tqBlindKey=blindKeyNow;tqBlindAccumMs=0;tqBlindMarkAt=now;}
+    if(blind)tqBlindAccumMs+=Math.min(2000,Math.max(0,now-tqBlindMarkAt));
+    tqBlindMarkAt=now;
+    // Keep every existing reader of lastTqBlindAt working unchanged: they all
+    // compute now-lastTqBlindAt, which now yields the accumulated blind time.
+    lastTqBlindAt=tqBlindAccumMs>0?now-tqBlindAccumMs:0;
     // One level must not be exited over and over: after the cap the instance
     // stays, the target search keeps running and the caller sees the reason.
     const lv=String(model?.curLv??'');
