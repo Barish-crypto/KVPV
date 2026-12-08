@@ -4508,12 +4508,30 @@ __esmLocal266=bind;
           const nativeRange=Number(W._ft?._tY?.ins?.getCfgById?.(Number(prop(r.c.target,'occ')))?.[3]);
           const goal=Number.isFinite(nativeRange)&&nativeRange>0?Math.min(80,nativeRange*.7):40;
           const now=Date.now();
-          if(a&&b&&Number.isFinite(d)&&d>goal+5&&
-             now-ST.lastMove>=1000&&
-             r.m.running?.()!==true&&
-             now>=Number(W.__KVPV_USER_UI_UNTIL||0)&&
-             !W._Ba?._K_t?._Z7t?.ins?.gathering&&
-             typeof r.m.moveTo==='function'){
+          const canMove=a&&b&&Number.isFinite(d)&&
+            now-ST.lastMove>=1000&&
+            r.m.running?.()!==true&&
+            now>=Number(W.__KVPV_USER_UI_UNTIL||0)&&
+            !W._Ba?._K_t?._Z7t?.ins?.gathering&&
+            typeof r.m.moveTo==='function';
+          // A boss that walks onto the actor puts both at the same coordinate:
+          // d is 0, native isValidRange() is false, so the cast gate refuses -
+          // and the chase branch below never moves because d is not > goal+5.
+          // Measured on scene 3001: actor and mob both at [1416,-792],
+          // castAttempts frozen at 21426 for minutes while only the native auto
+          // attack dealt damage. Back off to the same standoff the chase aims
+          // for instead of standing inside the boss.
+          if(canMove&&d<goal*0.5){
+            let ux=(a.x-b.x)/Math.max(d,1),uy=(a.y-b.y)/Math.max(d,1);
+            if(!(Math.abs(ux)+Math.abs(uy)>1e-6)){
+              const fb=[[1,0],[0,1],[-1,0],[0,-1]][(Number(ST.moves)||0)%4];
+              ux=fb[0];uy=fb[1];ST.approachFallbacks=(Number(ST.approachFallbacks)||0)+1;
+            }
+            ST.ownMove=true;
+            try{r.m.moveTo(b.x+ux*goal,b.y+uy*goal);
+                ST.lastMove=now;ST.moves++;ST.lastReason='trutien_backoff_too_close';}
+            finally{ST.ownMove=false;}
+          }else if(canMove&&d>goal+5){
             ST.ownMove=true;
             try{r.m.moveTo(b.x+(a.x-b.x)/Math.max(d,1)*goal,
                            b.y+(a.y-b.y)/Math.max(d,1)*goal);
@@ -4932,7 +4950,7 @@ __esmLocal299=status;
 
       positionTolerance:CFG.tolerance,positionRetries:ST.positionRetries,positionCastBypass:ST.positionCastBypass??0,positionStaleClears:ST.positionStaleClears??0,positionCastBypassMs:CFG.positionCastBypassMs,stallWatchdog:{ms:CFG.stallMs,retryMs:CFG.stallRetryMs,recoveries:ST.stallRecoveries??0,strictFallbacks:ST.strictFallbacks??0,ownerRestarts:ST.ownerRestarts??0,ownerLast:ST.ownerLast??null,last:ST.stallLast??null,nextInMs:Math.max(0,(Number(ST.stallNextAt)||0)-Date.now()),dispatchAgeMs:ST.lastDispatchAt?Date.now()-Number(ST.lastDispatchAt):null},positionWaypointExtra:ST.positionOffset,nativeArrivalSnap:ST.arrivalSnap,nativeArrivalExtraTolerance:ST.arrivalSnap?1:0,movementCommands:ST.moves,recoveryResumes:ST.resumes,hitrunPhase:ST.lastOwnerPhase,
 
-      positioning:ST.positioning,castBlock:ST.castBlock,blockedBy:ST.blockedBy,ringRecovery:{at:ST.ringRecoveryAt,distance:ST.ringRecoveryDistance,retries:ST.ringRecoveryRetries},centreTap:{...ST.centerTap},centreTapMs:{inMs:CENTRE_TAP_IN_MS,outMs:CENTRE_TAP_OUT_MS,stallMs:CENTRE_TAP_STALL_MS,radius:CENTRE_TAP_RADIUS,scopes:FAR_RING_SCOPES.slice()},lastBossKey:ST.lastBossKey,lastBossPos:ST.lastBossPos?{...ST.lastBossPos}:null,farRecoveries:ST.farRecoveries||0,radialFallbacks:Number(ST.radialFallbacks)||0,farRecoveryLast:ST.farRecoveryLast??null,paceMs:currentPace(),scanMs:CFG.scanMs,scheduledScanMs:ST.scheduledScanMs,effectiveScanMs:effectiveScanMs(),farAskGapMs:Number(W.KVPV_FAR_ASK_GAP_MS??30),adaptivePacing:pacer?.status()??null,fastCasts:ST.fastCasts,blockedNativeSteering:ST.blockedSteering,
+      positioning:ST.positioning,castBlock:ST.castBlock,blockedBy:ST.blockedBy,ringRecovery:{at:ST.ringRecoveryAt,distance:ST.ringRecoveryDistance,retries:ST.ringRecoveryRetries},centreTap:{...ST.centerTap},centreTapMs:{inMs:CENTRE_TAP_IN_MS,outMs:CENTRE_TAP_OUT_MS,stallMs:CENTRE_TAP_STALL_MS,radius:CENTRE_TAP_RADIUS,scopes:FAR_RING_SCOPES.slice()},lastBossKey:ST.lastBossKey,lastBossPos:ST.lastBossPos?{...ST.lastBossPos}:null,farRecoveries:ST.farRecoveries||0,radialFallbacks:Number(ST.radialFallbacks)||0,approachFallbacks:Number(ST.approachFallbacks)||0,farRecoveryLast:ST.farRecoveryLast??null,paceMs:currentPace(),scanMs:CFG.scanMs,scheduledScanMs:ST.scheduledScanMs,effectiveScanMs:effectiveScanMs(),farAskGapMs:Number(W.KVPV_FAR_ASK_GAP_MS??30),adaptivePacing:pacer?.status()??null,fastCasts:ST.fastCasts,blockedNativeSteering:ST.blockedSteering,
 
       castAttempts:ST.castAttempts,confirmedCastHitPairs:ST.confirmedPairs,blockedOtherSkills:ST.blocked,
 

@@ -182,6 +182,23 @@ export function initialize(){
     if(String(scope?.kind??'')===STAGE_KIND&&scope?.inside===true&&
        W._Ba?._$a?._yo?.ins?.isInMission!==true){
       const mapModel=stageWave().m;
+      // A LIVE wave also runs with isInMission false on this client. Measured in
+      // Thiên Quan (map 2997): 14 monsters on the field, curWare 1/3, the caster
+      // running at 12 casts/s - and this branch still treated it as "no live
+      // stage instance". It re-entered the stage (mapEntries +1 and a direct
+      // native challenge +1 every 10 s) and asked the common-scene exit to fire,
+      // commonExits 10 -> 11 while 8 monsters were still alive. One successful
+      // exit there throws away a stage that was being cleared. Only an EMPTY
+      // instance is a missing stage; a populated one is left to 08 and the
+      // native auto flag already set on it.
+      const liveMonsters=()=>{
+        const mo=W._Ba?._$a?._yo?.ins?.monsters;
+        return mo?(Array.isArray(mo)?mo.length:Object.keys(mo).length):0;
+      };
+      if(liveMonsters()>0){
+        autoVuot.lastReason='live_wave_no_mission_flag';
+        return;
+      }
       // A type-35 TQ instance can lose its native mission flag while the
       // client calls it a common scene. Writing `auto` then does nothing:
       // no wave advances and no boss proof can appear. Standoff long enough
