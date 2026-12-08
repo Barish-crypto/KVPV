@@ -3122,7 +3122,10 @@ __esmLocal194=basicPendingBlocks;
     // damage marker carries the skill id and onHit only matches casts with the
     // same id, so a basic hit can never be credited to a Tuyet Hoc cast. Keep
     // the active-side restriction (TH only, and the locked skill in STRICT).
-    if(!transformSkill&&(thMode??tianQuanThMode())&&!catalogBasicId(Number(id))&&(!isTuyetHocSkill(Number(id))||ST.mode==='STRICT'&&thCalibration.autoLocked&&Number(id)!==thCalibration.skillId))return false;if(!transformSkill&&tqFive?.active()&&(catalogBasicId(id)?!tqFive.ids().includes(Number(id)):!tqFive.allowsTuyetHoc()||!tqSelectableNative(id)))return false;if(catalogBasicId(id))return selectedBasic(id)&&(tqFive?.active()||mixed.enabled&&!mixed.suspended)&&[role().s?._rtt,role().s?._wet].some(__captureESMFunction((__esmLocal198=(rows=>Array.isArray(rows)&&rows.some(__captureESMFunction((__esmLocal199=(row=>Number(row?.[0])===Number(id))),"")))),""))&&
+    // catalogBasicId is a pure range check and is also the cheapest operand, so
+    // it goes first: a basic row then short-circuits before the status read. The
+    // boolean result is identical to the old order, only the cost changes.
+    if(!transformSkill&&!catalogBasicId(Number(id))&&(thMode??tianQuanThMode())&&(!isTuyetHocSkill(Number(id))||ST.mode==='STRICT'&&thCalibration.autoLocked&&Number(id)!==thCalibration.skillId))return false;if(!transformSkill&&tqFive?.active()&&(catalogBasicId(id)?!tqFive.ids().includes(Number(id)):!tqFive.allowsTuyetHoc()||!tqSelectableNative(id)))return false;if(catalogBasicId(id))return selectedBasic(id)&&(tqFive?.active()||mixed.enabled&&!mixed.suspended)&&[role().s?._rtt,role().s?._wet].some(__captureESMFunction((__esmLocal198=(rows=>Array.isArray(rows)&&rows.some(__captureESMFunction((__esmLocal199=(row=>Number(row?.[0])===Number(id))),"")))),""))&&
 
     !ST.casts.some(__captureESMFunction((__esmLocal200=(c=>!c.used&&c.basicCast&&basicPendingBlocks(c)&&c.id===Number(id)&&c.targetId===identity(role().c?.target)&&c.scene===scene()&&Date.now()-c.time<=CFG.castTtlMs)),""));
 
@@ -3893,6 +3896,12 @@ __esmLocal247=listen;
     })),"basicFallback");
 
     const basicRowEligible=__captureESMFunction((__esmLocal259=(row=>catalogBasicId(row?.[0])&&(!mixed.primary||(rotation.length?rotation.includes(Number(row[0])):Number(row[0])===primaryBasicId()))&&allowed(Number(row[0]),occ,d)&&Number.isFinite(Number(row[1]))&&(!basicSolo4100Active()||Number(row[1])<now))),"");
+    // strongestThGapBasic() rebuilds basicRotation() -> learnedBasics() (two
+    // array spreads, a map, a filter, a Set and a sort) and then maps, filters
+    // and sorts a fresh copy of the gap samples. It sat inside the comparator, so
+    // one basic pick ran that whole chain once per comparison. thGap.measured
+    // cannot change inside one synchronous sort, so resolve the winner once.
+    const thGapBest=thGap.picking?strongestThGapBasic():null;
     const rows=all.filter(basicRowEligible)
 
       .map(__captureESMFunction((__esmLocal260=(row=>{if(!trial)return row;const id=Number(row[0]),copy=row.slice();
@@ -3904,7 +3913,7 @@ __esmLocal247=listen;
       .filter(__captureESMFunction((__esmLocal261=(row=>Number(row[1])<now)),""))
 
       .sort(__captureESMFunction((__esmLocal262=((a,b)=>{
-        if(thGap.picking){const best=strongestThGapBasic();if(best!==null){const ap=Number(a[0])===best,bp=Number(b[0])===best;if(ap!==bp)return ap?-1:1;}}
+        if(thGapBest!==null){const ap=Number(a[0])===thGapBest,bp=Number(b[0])===thGapBest;if(ap!==bp)return ap?-1:1;}
         return basicSolo4100Active()?basicFallback(a,b):rotation.length?order.indexOf(Number(a[0]))-order.indexOf(Number(b[0])):Number(stats(occ,Number(b[0])).hits>0)-Number(stats(occ,Number(a[0])).hits>0);
       })),""));
     if(cosmicActive()&&!thGap.picking)cosmicRank(rows,'basic',basicFallback);
