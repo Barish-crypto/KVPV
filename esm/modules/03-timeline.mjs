@@ -228,23 +228,35 @@ __esmLocal8=isReady;
 
     const clock=dayAt(atMs),all=[];
 
+    // The -1/0/+1 day offsets depend only on the clock, not on the slot, so
+    // resolve them once. The old inner loop rebuilt the Date twice and the ISO
+    // day string once per slot: 32 registered slots x 3 offsets = 192 Date
+    // constructions and 96 ISO strings per call to produce 3 distinct values.
+    const days=[];
+
+    for(const offset of [-1,0,1]){
+
+      const base=clock.date+offset*86400000;
+
+      const date=new Date(base);
+
+      days.push({base,weekday:date.getUTCDay(),day:date.toISOString().slice(0,10)});
+
+    }
+
     for(const s of registered){
 
       if(!enabledFor(s,cfg))continue;
 
-      for(const offset of [-1,0,1]){
+      for(const d of days){
 
-        const base=clock.date+offset*86400000;
+        if(s.days&&!s.days.includes(d.weekday))continue;
 
-        const weekday=new Date(base).getUTCDay();
+        const a=d.base/60000+s.from;
 
-        if(s.days&&!s.days.includes(weekday))continue;
+        const b=d.base/60000+s.to+(s.to<s.from?1440:0);
 
-        const a=base/60000+s.from;
-
-        const b=base/60000+s.to+(s.to<s.from?1440:0);
-
-        all.push({...s,start:a,end:b,day:new Date(base).toISOString().slice(0,10)});
+        all.push({...s,start:a,end:b,day:d.day});
 
       }
 
