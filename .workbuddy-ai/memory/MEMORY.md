@@ -16,7 +16,9 @@ Chi tiết: `ARCHITECTURE-NOTES.md` (build/shortcut/policy/tối ưu) · `COMBAT
 ## Live
 CDP `9222`, KVPV trong **iframe** `kvpv-tjqy-center.choingay.vn`, `.workbuddy-ai/output/cdp-frame-eval.cjs`; `KVPV_TH300.status()`, `KVPV_V1.build.id`; hot-reload 5–45 s (`KVPV` undefined lúc đó là bình thường). "2 acc" = junction `C:\Users\admin\.kvpv-edge-link`; Default `...946`, Profile3 `...941`.
 
-## Skill user-level (7, cross-link, cùng luật "không test/không bịa")
-`kvpv-software-architecture` (cấu trúc, roadmap) · `kvpv-code-review` (phát hiện + verdict) · `kvpv-root-cause` (triệu chứng → fix tối thiểu) · `kvpv-js-node` (ngôn ngữ/runtime) · `kvpv-algorithms` (**chọn** thuật toán + replay quyết định) · `kvpv-perf` (**làm rẻ** thuật toán đã chọn: alloc/GC/tick/cache) · `kvpv-state` (field nào là state, transition, bất biến, recovery). Mỗi skill có `scripts/*-scan.cjs` read-only; số liệu trong `references/` đo tại 2026-12-08 — **số dòng trôi sau mỗi build, phải mở file xác nhận lại**.
+## Skill user-level (8, cross-link, cùng luật "không test/không bịa")
+`kvpv-software-architecture` (cấu trúc, roadmap) · `kvpv-code-review` (phát hiện + verdict) · `kvpv-root-cause` (triệu chứng → fix tối thiểu) · `kvpv-js-node` (ngôn ngữ/runtime) · `kvpv-algorithms` (**chọn** thuật toán + replay quyết định) · `kvpv-perf` (**làm rẻ** thuật toán đã chọn: alloc/GC/tick/cache) · `kvpv-state` (field nào là state, transition, bất biến, recovery) · `kvpv-ext` (`edge-addon/`: MV3, CDP, injection, native channel). Mỗi skill có `scripts/*-scan.cjs` read-only; số liệu trong `references/` đo tại 2026-12-08 — **số dòng trôi sau mỗi build, phải mở file xác nhận lại**.
 
 **State: `reason` là LOG không phải state** (`T.reason` 154 giá trị / 0 check), `blocking` là derived flag (reset đầu mỗi tick). Máy thật là object-or-null: `T.pending` / `T.blocked`. Không có state FSM nào được persist.
+
+**Extension: KHÔNG có content script** (0 `content_scripts`, 0 `host_permissions`) — điều khiển trang bằng `chrome.debugger` (CDP), dữ liệu qua native messaging. 3 `setInterval` top-level chết cùng service worker; hồi sinh bằng `chrome.alarms` 0.5 phút. `activeTab` khai báo nhưng 0 chỗ dùng.
