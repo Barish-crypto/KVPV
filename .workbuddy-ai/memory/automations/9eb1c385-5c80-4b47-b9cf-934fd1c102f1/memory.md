@@ -7,3 +7,11 @@
 - Build `9babe9fadb0f` (ESM `51328fd4b42d`, android same). Commit `e322b5e0`.
 - Push state: origin/main still at `6e5bf813` (2026-12-05); HEAD 177 commits ahead → auto-push is NOT landing. Report honestly each run.
 - Still open / not approved: `02-scene.conflict()` calls `KVPV_FAR_SCOPE.status()` twice (`:489`, `:498`); `09-combat-engine` calls `isValidRange()` at `:314` and `:341` inside one synchronous tick (second is provably redundant but it is a range gate → needs user approval); `09-combat-engine:373/377` computes the identical `.filter()` twice on the transform path; `06-range:138` allocates a 3-element array literal per `isValidRange()` hook call.
+
+## 2026-12-08 (run 2)
+- Baseline: HEAD `a6fcf032`, tree clean. Auto-push now lands: remote main was exactly HEAD after the commit (`git ls-remote`).
+- Pattern scan (same-line duplicate `__getKVPVn().status()/inside()/hold()` inside one line, all modules): 0 hits. Then audited `.sort()` comparators outside `04-engine` → found the real class: expensive helper called inside a comparator.
+- Chosen: `esm/modules/08-range-evidence.mjs:1340` (`strongestThGapBasic`) and `:1297` (`cosmicRank`) recomputed `apexRobustDamage`/`cosmicScore` twice per comparison; each call allocates 3 arrays (`filter`/`slice`/`reduce`) + a nested `sort` (`:1113-1122`). Fixed by precomputing `Map<id,score>` once per row before `sort`. Same root cause, one improvement.
+- Build `d6164e8b3edb` (V1 + ESM + Android). Commit `5c7205f6`, pushed by hook.
+- Lesson for next runs: the `status()/learnedBasics()`-in-loop pattern is exhausted; the productive class now is "pure helper with array allocation called inside a sort comparator" (look for `apex*`, `score`, `rank`, `cost` helpers in comparators) and repeated `basicRotation()`/`learnedBasics()` rebuilds inside `status()` objects (e.g. `08-range-evidence:5059` still calls `strongestThGapBasic()` on every `status()`).
+- Still open: `02-scene.conflict()` double `KVPV_FAR_SCOPE.status()`; `09-combat-engine:314/341` double `isValidRange()` (range gate → approval); `09-combat-engine:373/377` double `.filter()` (transform path only); `06-range:138` 3-element array literal per native hook call; `08-range-evidence:5059` `strongestThGapBasic()` inside `status()`.
