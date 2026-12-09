@@ -6191,6 +6191,22 @@ __esmLocal5=rearm;
 
       const sessionActor=(typeof _Ba==='undefined')?'':String(_Ba?._rJ?._O$?.ins?.actorId??'');
 
+      // An unreadable actor id is not an account change. The client drops _Ba,
+      // the role object or the user instance for a frame while a map loads or a
+      // game-frame reload is in flight, and the id comes back identical. Treating
+      // that empty read as a different actor armed __KVPV_UNIVERSAL_HALTED, which
+      // has no clearing site anywhere in the tree, and this branch returns before
+      // rearm(), so the scheduler died with it: movement and every cast stayed
+      // dead until a manual F5. Only a well-formed id may declare a change, the
+      // same rule the injection guard in build.cjs already applies.
+      if(!/^[1-9]\d{4,24}$/.test(sessionActor)){
+        // Not ready, not a change. Keep the scheduler alive without running any
+        // callback, and never reschedule faster than a quarter second while the
+        // frame is unreadable, so a slow map load cannot turn into a hot loop.
+        if(slots.size)alarm=realSetTimeout(pump,250);
+        return;
+      }
+
       if(sessionActor!==window.__KVPV_OWN_ACTOR_ID){
 
         slots.clear();

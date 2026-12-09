@@ -241,6 +241,11 @@ export function initialize(){
   const tqDistance=__captureESMFunction((__esmLocal3=(()=>Number(__getKVPV9()?.distance??310))),"tqDistance");
 
   let entryMoveHook=null,farRingRecoveryPasses=0;
+  // Bounded confirmation window for healing a spurious universal halt. Two
+  // consecutive polls must both see the frozen owner id before the latch is
+  // released, so a real account change can never be un-halted.
+  let haltSpuriousSince=0;
+  const HALT_HEAL_MS=1500;
 
   function releaseEntryMove(){const h=entryMoveHook;if(h&&h.m.moveTo===h.fn){if(h.own)Object.defineProperty(h.m,'moveTo',h.own);else delete h.m.moveTo;}entryMoveHook=null;}
 __esmLocal4=releaseEntryMove;
@@ -1141,16 +1146,41 @@ __esmLocal10=watchMap;
     log('FAR-WATCHDOG',String(scope.kind)+'/'+lastFarWatchdogReason);
   }
 
+  function healSpuriousHalt(reason=''){
+    if(W.__KVPV_UNIVERSAL_HALTED!==true)return false;
+    const actor=actorNow(),owner=String(W.__KVPV_OWN_ACTOR_ID??'');
+    if(owner===''||actor!==owner){haltSpuriousSince=0;return false;}
+    const now=Date.now();
+    if(!haltSpuriousSince)haltSpuriousSince=now;
+    if(now-haltSpuriousSince<HALT_HEAL_MS)return false;
+    W.__KVPV_UNIVERSAL_HALTED=false;haltSpuriousSince=0;
+    log('HALT-HEALED','actor matched frozen owner: '+actor+'/'+String(reason||''));
+    return true;
+  }
+
   // A relogin changes actorId mid-session. The old frozen initialActor made
   // valid() false forever, so 11/72 treated the actor as invalid and refused
   // to re-arm. Adopt the new actor only from a settled OFF state and only when
   // it is non-empty, owned by this tab and the session is not halted. This
   // writes a dedicated event: it never adds a STOP entry nor changes S.reason.
+  //
+  // The halt check is also the only recovery path for a halt that was armed
+  // wrongly. __KVPV_UNIVERSAL_HALTED is written once (04-engine scheduler) and
+  // cleared nowhere in the tree; when the scheduler armed it on an unreadable
+  // frame it also stopped rescheduling, so nothing could undo it and every
+  // controller stayed frozen. The latch is only provably spurious when the live
+  // actor equals the frozen owner: no account change can have happened, because
+  // the owner id is non-writable for the life of the tab. That case is healed
+  // after a bounded confirmation window; a genuinely different actor never
+  // matches the owner and stays halted.
   function refreshActor(reason=''){
     const actor=actorNow();
-    if(!actor||actor===initialActor)return false;
-    if(String(W.__KVPV_OWN_ACTOR_ID??'')!==actor)return false;
+    if(!actor)return false;
+    healSpuriousHalt(reason);
+    const owner=String(W.__KVPV_OWN_ACTOR_ID??'');
     if(W.__KVPV_UNIVERSAL_HALTED===true)return false;
+    if(actor===initialActor)return false;
+    if(owner!==actor)return false;
     initialActor=actor;
     log('ACTOR_REFRESH',String(reason||actor));
     return true;
@@ -1373,6 +1403,11 @@ __esmLocal20=stop;
     }
 
     if(W._Ba?._rJ?._O$?.ins?.isDead===true)return failStart('Nhân vật đã chết; hồi sinh rồi START lại');
+
+    // START is the only entry point when no watcher is installed yet, so the
+    // bounded halt heal has to run here as well: a halt armed before any mode
+    // was ever armed left no syncMap loop alive to clear it.
+    refreshActor('start');
 
     if(!valid())return failStart('Sai game-frame hoặc nhân vật chưa sẵn sàng');
 

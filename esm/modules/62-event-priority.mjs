@@ -104,7 +104,7 @@ const C={enabled:true,pollMs:1000,cacheMs:150,exitRetryMs:3000,exitStageForEvent
  }};
 const S={timer:null,cachedAt:0,hold:null,lastHoldKey:'',paused:same?(carry.paused||0):0,
   resumed:same?(carry.resumed||0):0,exitRequests:same?(carry.exitRequests||0):0,
-  pending:same?(carry.pending||null):null,watching:false,deferredKey:'',
+  pending:same?(carry.pending||null):null,pausedAuto:same?(carry.pausedAuto||null):null,watching:false,deferredKey:'',
   lastExitAt:same?(carry.lastExitAt||0):0,lastExitKey:same?(carry.lastExitKey||''):'',
   entry:same&&carry?.entry?{...carry.entry}:null,
   reason:'waiting',lastError:'',history:same?(carry.history||[]).slice(-60):[]};
@@ -330,6 +330,13 @@ function yieldStage(event=hold()){
  if(wasAuto){
   // No cross-scene restoration: only a native stage-auto that we actually paused.
   if(inside){S.pending={actor,map,eventKey:event.key,at:Date.now()};if(!watch())cancel('cannot_monitor_manual_input');}
+  // Remember the pause itself, not only the reservation. cancel() drops
+  // S.pending without restoring m.auto, and resumeIfSafe() is gated by
+  // S.pending, so every cancelled reservation used to leave native stage-auto
+  // off with no path back: the actor stopped moving and stopped auto-attacking
+  // for the rest of the session. Outside a stage no reservation is created at
+  // all, so the same latch is the only record of the flip there.
+  if(!S.pausedAuto)S.pausedAuto={actor,map:currentMap(),at:Date.now()};
   m.auto=false;NS.core?.scene?.release?.('stage');S.paused++;note('stage_auto_paused',event.key);
  }
   if((inside||tqInside)&&C.exitStageForEvent){
@@ -358,11 +365,31 @@ function resumeIfSafe(){
  if(__getKVPV5()?.status?.(false)?.running===true){cancel('other_combat_controller');return false;}
  const m=model();if(!m||m.auto!==false)return false;
  // Native state flag only; never invoke stage entry or emit game-network requests.
- m.auto=true;S.pending=null;unwatch();S.resumed++;
+ m.auto=true;S.pending=null;S.pausedAuto=null;unwatch();S.resumed++;
  S.reason='stage_auto_restored_in_same_scene';note('stage_auto_restored','same_stage_no_event');
  return true;
 }
 __esmLocal25=resumeIfSafe;
+
+// The pause latch outlives a cancelled reservation on purpose: cancel() is a
+// one-writer label path that must stay cheap, and several of its reasons mean
+// another controller already owns combat. Restoration therefore happens here,
+// once per poll, only when no reservation and no event hold remain and no other
+// owner is live - the same three owner gates resumeIfSafe uses, so native auto is
+// never re-armed on top of a second sender.
+function restorePausedAuto(){
+ const p=S.pausedAuto;if(!p)return false;
+ if(!owned()||String(p.actor)!==actor){S.pausedAuto=null;return false;}
+ const m=model();if(!m)return false;
+ if(m.auto===true){S.pausedAuto=null;return false;}
+ if(NS.core?.scene?.status?.()?.owner)return false;
+ if(__getKVPV0()?.priority?.()===true)return false;
+ if(__getKVPV5()?.status?.(false)?.running===true)return false;
+ m.auto=true;S.pausedAuto=null;S.resumed++;
+ S.reason='stage_auto_restored_after_cancel';
+ note('stage_auto_restored','reservation_cancelled_no_event');
+ return true;
+}
 
 // Only events with an entry path already verified elsewhere in this codebase.
 // 'notice' entries here are auto-entered because a concrete RPC/module exists.
@@ -451,7 +478,7 @@ function tick(){
  if(S.pending)guardPending();
  if(event){yieldStage(event);enterOpening(event);}
  else if(S.pending)resumeIfSafe();
- else S.reason='stage_can_resume_when_idle';
+ else if(!restorePausedAuto())S.reason='stage_can_resume_when_idle';
 }
 __esmLocal26=tick;
 
@@ -460,13 +487,14 @@ __esmLocal27=start;
 
 function stop(reason='manual'){
  C.enabled=false;if(S.timer!=null)(__getKVPV7()?.timers?.clearInterval??W.clearInterval)(S.timer);
- S.timer=null;unwatch();if(reason!=='reload')cancel('manual_stop');
+ S.timer=null;unwatch();if(reason!=='reload'){cancel('manual_stop');restorePausedAuto();}
  return status();
 }
 __esmLocal28=stop;
 
 function status(){return {enabled:C.enabled,actor,hold:hold(),observedActivities:observedActivities(),reason:S.reason,paused:S.paused,
  resumed:S.resumed,pendingResume:S.pending?{map:S.pending.map,eventKey:S.pending.eventKey,at:S.pending.at}:null,
+ pausedAuto:S.pausedAuto?{map:S.pausedAuto.map,at:S.pausedAuto.at}:null,
  exitRequests:S.exitRequests,stageEnabled:__getKVPV1()?.config?.enableTuVuot??null,
  clockSkewMs:serverMs()-Date.now(),
  eventEntry:S.entry?{key:S.entry.key,attempts:S.entry.attempts,maxAttempts:ENTRY.maxAttempts,
@@ -492,7 +520,7 @@ function canStageNow(owner='stage'){
 
 W.KVPV_EVENT_PRIORITY=Object.freeze({config:C,hold,canStageNow,yieldStage,tick,start,stop,status,
  _handoff:__captureESMFunction((__esmLocal31=(()=>({actor,paused:S.paused,resumed:S.resumed,exitRequests:S.exitRequests,
-  pending:S.pending?{...S.pending}:null,entry:S.entry?{...S.entry}:null,confirmedEvents:S.confirmedEvents||0,
+  pending:S.pending?{...S.pending}:null,pausedAuto:S.pausedAuto?{...S.pausedAuto}:null,entry:S.entry?{...S.entry}:null,confirmedEvents:S.confirmedEvents||0,
   lastExitAt:S.lastExitAt,lastExitKey:S.lastExitKey,history:S.history.slice(-60),
   manualLeadMinutes:C.manualLeadMinutes,manualPriorityKeys:{...C.manualPriorityKeys}}))),"_handoff")});
 if(owned()){if(S.pending&&!watch())cancel('cannot_monitor_manual_input');start();}
