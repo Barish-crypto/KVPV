@@ -214,6 +214,11 @@ export function initialize(){
     // takes the slot first (skillPriority 'tuyet_hoc_first'). Owned by TH300 via
     // setBasicRetry({askMs}); listed here so apply/drift keep it consistent.
     basicAskMs:500,
+    // Cap on the ult pose wait (user order 2026-12-09 "phai doi xong animation
+    // moi sang skill 2"). The ask path holds every cast - ult and basic - until
+    // the Tuyet Hoc animation ends; this is the self-heal bound if isPlaying ever
+    // sticks true. 0 disables the wait (the 400ms thHold still applies).
+    thAnimMaxMs:2500,
     // Same skill package on every map, not only the three far rings.
     anyMap:true,
     damageFirst:Object.freeze({enabled:true,fairEvery:8}),
@@ -1402,7 +1407,7 @@ __esmLocal24=stop;
     // Basic gap is basic-only: TH300 applies it to basic casts, and a castable
     // Tuyet Hoc bypasses it entirely (thFirst), so "uu tien xa truoc" survives
     // the 500ms pacing.
-    W.KVPV_TH300?.setBasicRetry?.({askMs:P.basicAskMs});
+    W.KVPV_TH300?.setBasicRetry?.({askMs:P.basicAskMs,animMaxMs:P.thAnimMaxMs});
     W.KVPV_TH300?.setBasicNativeOrder?.(P.basicNativeOrder);
     // PvP dodge policy only: setDodgeBasic flips "also step away from a basic"
     // on the single dodge owner. It never starts the observer — the arena

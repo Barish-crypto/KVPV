@@ -2522,6 +2522,7 @@ __esmLocal175=tqActiveExtraIds;
         return -1;
       }
       ST.thAnimAt=0;
+      ST.thIdleMs=(Number(ST.thIdleMs)||0)+Math.max(0,waited);
       if(waited>=Math.max(0,Number(CFG.thAnimMaxMs)||2500))ST.thAnimTimeouts=(Number(ST.thAnimTimeouts)||0)+1;
     }
     // A pending id the caller never committed used to be replayed forever:/r/n    // askDedupeMs 0 keeps returning it, mapSkillSweepCommit() rejects it once
@@ -4127,6 +4128,7 @@ __esmLocal257=selectBasic;
           const waited=Date.now()-Number(ST.thAnimAt);
           if(waited<Math.max(0,Number(CFG.thAnimMaxMs)||2500)&&animationPlaying(r.c)){ST.thAnimWaits=(Number(ST.thAnimWaits)||0)+1;return -1;}
           ST.thAnimAt=0;
+          ST.thIdleMs=(Number(ST.thIdleMs)||0)+Math.max(0,waited);
         }
         if(Date.now()-ST.lastInvocation<currentPace())return -1;
         const all=[...(Array.isArray(active)?active:[]),...(Array.isArray(common)?common:[])],occ=Number(prop(r.c.target,'occ')),d=radius(r.a,r.c.target);
@@ -4509,6 +4511,11 @@ __esmLocal266=bind;
     if(W.KVPV_ENTRY_POLICY?.manual===true)return false;
     if(W.KVPV_EVENT_PRIORITY?.hold?.()===true)return false;
     if(W.__KVPV_UNIVERSAL_HALTED===true)return false;
+    // An ult animation wait is an intentional pause, not a stall: the ask path
+    // returns -1 on purpose until the pose ends, so lastDispatchAt stops
+    // advancing for longer than stallMs and the recovery below would fire in the
+    // middle of every Tuyet Hoc. Bounded by the same cap as the wait itself.
+    if(ST.thAnimAt>0&&now-Number(ST.thAnimAt)<Math.max(0,Number(CFG.thAnimMaxMs)||2500))return false;
     if(W._Ba?._rJ?._O$?.ins?.isDead===true)return false;
     const target=r?.c?.target;
     if(!target||Number(prop(target,'type'))===4)return false;
@@ -5222,7 +5229,7 @@ __esmLocal299=status;
       // armed weave found every Tuyet Hoc inside its native cooldown, so it is
       // the number that says "TH is cooldown-bound" instead of "the weave is
       // wrong". It was only reachable through KVPV_COMBO_POLICY.status() before.
-      thGate:{cooldownSkips:ST.thCooldownSkips??0,animationSkips:ST.thAnimationSkips??0,basicFirstSkips:ST.thBasicFirstSkips??0,valuePromotions:ST.thValuePromotions??0,minDurMs:TH_MIN_DUR_MS,readyCount:ST.thReadyCount??0,nextReadyInMs:ST.thNextReadyAt?Math.max(0,ST.thNextReadyAt-Date.now()):0,thFirst:skillPriority==='tuyet_hoc_first',policyAllowed:ST.thPolicyAllowed!==false,animWait:ST.thAnimAt>0,animWaits:ST.thAnimWaits??0,animTimeouts:ST.thAnimTimeouts??0,animCapMs:Math.max(0,Number(CFG.thAnimMaxMs)||2500),lastBasicCastAt:ST.lastBasicCastAt??0},
+      thGate:{cooldownSkips:ST.thCooldownSkips??0,animationSkips:ST.thAnimationSkips??0,basicFirstSkips:ST.thBasicFirstSkips??0,valuePromotions:ST.thValuePromotions??0,minDurMs:TH_MIN_DUR_MS,readyCount:ST.thReadyCount??0,nextReadyInMs:ST.thNextReadyAt?Math.max(0,ST.thNextReadyAt-Date.now()):0,thFirst:skillPriority==='tuyet_hoc_first',policyAllowed:ST.thPolicyAllowed!==false,animWait:ST.thAnimAt>0,animWaits:ST.thAnimWaits??0,animTimeouts:ST.thAnimTimeouts??0,animCapMs:Math.max(0,Number(CFG.thAnimMaxMs)||2500),animIdleMs:ST.thIdleMs??0,lastBasicCastAt:ST.lastBasicCastAt??0},
       hitRotate:{enabled:hitRotate.enabled,phase:hitRotate.phase,basicAt:hitRotate.basicAt,blockSize:basicRotation().length,lastTh:hitRotate.lastTh,hits:hitRotate.hits,switches:hitRotate.switches,thCasts:hitRotate.thCasts,basicCasts:hitRotate.basicCasts,fallbacks:hitRotate.fallbacks},cooldownForce:{enabled:cooldownForce.enabled,nativeCooldown:true},basicHitQuota:mixed.hitQuota,basicAskMs:CFG.basicAskMs,targetGraceMs:CFG.targetGraceMs,targetGraceHits:ST.targetGraceHits,targetLostMs:ST.targetLostAt?Date.now()-ST.targetLostAt:null,basicSlotSat:(()=>{const r=basicSlotSat.ready,e=basicSlotSat.empty,
         avg=r>0?basicSlotSat.poolSum/r:0,choicePct=r>0?basicSlotSat.choice/r*100:0,
         idle=(r+e)>0?e/(r+e)*100:0,
@@ -5780,7 +5787,14 @@ __esmLocal355=setBasicPace;
       if(!Number.isFinite(n)||n<0||n>60000)throw Error('Basic retry hold must be 0..60000 ms');
       CFG.basicRetryMs=n;if(n===0)basicRetry.hold.clear();
     }
-    return {askMs:CFG.basicAskMs,holdMs:CFG.basicRetryMs,fails:basicRetry.fails,skips:basicRetry.skips,held:[...basicRetry.hold.keys()],nativeCooldownPreserved:true};
+    // Cap on the Tuyet Hoc pose wait. 0 disables the wait entirely (the old
+    // 400ms thHold still applies); the native cooldown gate is never touched.
+    if(config.animMaxMs!==undefined){
+      const n=Number(config.animMaxMs);
+      if(!Number.isFinite(n)||n<0||n>10000)throw Error('TH animation wait cap must be 0..10000 ms');
+      CFG.thAnimMaxMs=n;if(n===0)ST.thAnimAt=0;
+    }
+    return {askMs:CFG.basicAskMs,holdMs:CFG.basicRetryMs,animMaxMs:CFG.thAnimMaxMs,fails:basicRetry.fails,skips:basicRetry.skips,held:[...basicRetry.hold.keys()],nativeCooldownPreserved:true};
   }
 
   // How long a momentarily missing target may hold the session open before the
