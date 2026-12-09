@@ -1685,6 +1685,14 @@ __esmLocal157=candidate;
   // these rows on every tick. window.KVPV_TH_COOLDOWN_ZERO=false disables it
   // without a rebuild. Only the client's due/base timestamps are changed; the
   // server keeps its own cooldown and still rejects casts it does not allow.
+  // User-approved option B: a type-35 TQ instance whose configured boss no
+  // longer matches has no valid ring target. Treat a live monster there like
+  // an ordinary map - native isValidRange instead of the 310 band, and let
+  // the sweep fire even though the scope gate rejects the mob as "the boss".
+  const bosslessTq=()=>{
+    const s=W.KVPV_TQ_SCOPE?.status?.();
+    return s?.inside===true&&Number(s?.type)===35&&s?.stageBossMatches===false;
+  };
   function forceThCooldownZero(selector){
     if(W.KVPV_TH_COOLDOWN_ZERO===false)return;
     const rows=selector&&selector._rtt;if(!Array.isArray(rows))return;
@@ -3467,6 +3475,9 @@ __esmLocal213=unbind;
   
 
   function atPosition(r,kind=__getKVPV4()?.status?.()?.kind){
+    // Verified bossless type-35 instance: no ring to hold, cast from wherever
+    // the native client accepts the selected monster.
+    if(bosslessTq())return typeof r.c?.isValidRange==='function'?r.c.isValidRange()===true:false;
     // Main player casts from the established 310 band. The native
     // isValidRange() check uses the player's own class band and can reject the
     // ring even though combat() still publishes the cast for the server to
@@ -4741,8 +4752,9 @@ __esmLocal266=bind;
       // During a Tian Quan wave the native target is a mob, not the promoted
       // boss. Keep it out of the boss standoff path but let the normal skill
       // sweep fire at it from where the actor already stands.
-      const stageWave=scope?.kind===STAGE_KIND&&scope?.inside===true&&!!r.c?.target&&
-        Number(prop(r.c.target,'type'))===1&&!targetEligible;
+      const stageWave=(scope?.kind===STAGE_KIND&&scope?.inside===true&&!!r.c?.target&&
+        Number(prop(r.c.target,'type'))===1&&!targetEligible)||
+        (bosslessTq()&&!!r.c?.target&&Number(prop(r.c.target,'type'))===1);
       if(!targetEligible&&!stageWave){
         // Why the target stopped being eligible matters: a scope sub-condition
         // flickering and a genuinely different target need opposite fixes. Keep

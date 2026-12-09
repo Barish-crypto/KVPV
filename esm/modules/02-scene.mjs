@@ -324,7 +324,12 @@ export function initialize(){
   // on the two accounts, _Ba still alive, no auth detour.
   // Bound it per tab session so a broken server cannot become a relogin loop.
   const STALL_RELOAD_KEY='kvpv.scene.stall.recover',STALL_RELOAD_MS=600000;
-  function recoverStalledScene(reason){
+  // User-approved option A: a verified type-35 TQ instance with no matching
+  // boss gets its own shorter throttle. It never loosens the 10-minute gate
+  // for ordinary stalls, and only a caller that proved stageBossMatches=false
+  // may ask for it.
+  const BOSSLESS_KEY='kvpv.scene.stall.recover.bossless',BOSSLESS_MS=120000;
+  function recoverStalledScene(reason,opts={}){
     try{
       if(W.__KVPV_UNIVERSAL_HALTED===true)return {ok:false,reason:'halted'};
       if(W._Ba?._rJ?._O$?.ins?.isDead===true)return {ok:false,reason:'dead'};
@@ -342,6 +347,10 @@ export function initialize(){
       const tq=W.KVPV_TQ_SCOPE?.status?.();
       const verifiedCommonStage=common&&tq?.inside===true&&Number(tq?.type)===35;
       if(common&&!verifiedCommonStage)return {ok:false,reason:'common_scene_not_stalled'};
+      const bossless=opts?.bossless===true&&tq?.inside===true&&Number(tq?.type)===35&&
+        tq?.stageBossMatches===false;
+      const throttleKey=bossless?BOSSLESS_KEY:STALL_RELOAD_KEY;
+      const throttleMs=bossless?BOSSLESS_MS:STALL_RELOAD_MS;
       // Never relogin while a fight is live: the exit watchdog can report a
       // swallowed request one tick before the owner reaches FIGHT.
       const hr=W.KVPV_HITRUN1?.status?.(false);
@@ -349,10 +358,10 @@ export function initialize(){
       const main=W.Main?.instance;
       if(!main||typeof main.reloginHandler!=='function')return {ok:false,reason:'no_relogin_api'};
       const store=W.sessionStorage;
-      const last=Number(store?.getItem?.(STALL_RELOAD_KEY)||0);
-      if(Number.isFinite(last)&&last>0&&Date.now()-last<STALL_RELOAD_MS)return {ok:false,reason:'throttled'};
-      try{store?.setItem?.(STALL_RELOAD_KEY,String(Date.now()));}catch(_){}
-      log('scene-stall','scene',String(reason||'stalled'));
+      const last=Number(store?.getItem?.(throttleKey)||0);
+      if(Number.isFinite(last)&&last>0&&Date.now()-last<throttleMs)return {ok:false,reason:'throttled'};
+      try{store?.setItem?.(throttleKey,String(Date.now()));}catch(_){}
+      log('scene-stall','scene',String(reason||'stalled')+(bossless?'/bossless':''));
       main.reloginHandler();
       return {ok:true,reason:String(reason||'stalled')};
     }catch(error){return {ok:false,reason:'error:'+String(error?.message??error)};}

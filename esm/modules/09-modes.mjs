@@ -738,7 +738,14 @@ __esmLocal10=watchMap;
     if(farStageStalledKey===stageKey)return false;
     farStageStalledKey=stageKey;farStageStalledAt=now;farStageIgnored=0;saveTqEvidence();
     let recovery=null;
-    try{recovery=W.KVPV_SCENE_ENTRY_GUARD?.recover?.(reason);}
+    // User-approved option A: when the TQ instance is verified type-35 but
+    // its boss no longer matches, ordinary recovery is throttled for 10 min
+    // and the actor can sit in an empty stage. Ask 02-scene for its separate
+    // 2-minute bossless budget instead; C (plain throttle) remains untouched.
+    const tqNow=W.KVPV_TQ_SCOPE?.status?.();
+    const bossless=tqNow?.inside===true&&Number(tqNow?.type)===35&&
+      tqNow?.stageBossMatches===false;
+    try{recovery=W.KVPV_SCENE_ENTRY_GUARD?.recover?.(reason,bossless?{bossless:true}:undefined);}
     catch(error){S.lastError=String(error?.message||error);}
     const detail=String(recovery?.reason??'no_recover_api');
     // A recent relogin must not turn this stage into a permanent give-up.
