@@ -769,7 +769,7 @@ export function initialize(){
   // 1ms scan and interleaved basics/TH. The tower modules call the same setters
   // again (idempotent); tqFive.active() still gates the five-basics profile to
   // the three tower scopes, so other maps keep their native range/owner gates.
-  const CFG={min:300,max:310,goal:302,tolerance:5,scanMs:1,basicOnly:false,basicAnimationSpeed:99,tqBasicVisualSpeed:1,tqTuyetHocVisualSpeed:99,clientPaceMs:null,afterTHWaitMs:0,moveWaitMs:150,castTtlMs:3500,minCastConfirmations:2,paceMs:1,tqThPaceMs:1,basicAskMs:500,basicRetryMs:0,targetGraceMs:1500,basicBiasEvery:1,basicFairEvery:12,askDedupeMs:0,basicNativeOrder:true,thAnimGuardMs:400,tailCutWindowMs:250,positionCastBypassMs:2500,commitWindowMs:120,stallMs:1500,stallRetryMs:1000,towerBasicFirst:false};
+  const CFG={min:300,max:310,goal:302,tolerance:5,scanMs:1,basicOnly:false,basicAnimationSpeed:99,tqBasicVisualSpeed:1,tqTuyetHocVisualSpeed:99,clientPaceMs:null,afterTHWaitMs:0,moveWaitMs:150,castTtlMs:3500,minCastConfirmations:2,paceMs:1,tqThPaceMs:1,basicAskMs:500,basicRetryMs:0,targetGraceMs:1500,basicBiasEvery:1,basicFairEvery:12,askDedupeMs:0,basicNativeOrder:true,thAnimGuardMs:400,thAnimMaxMs:2500,tailCutWindowMs:250,positionCastBypassMs:2500,commitWindowMs:120,stallMs:1500,stallRetryMs:1000,towerBasicFirst:false};
   // All three far-ring scopes live in the 300..310 cast band and stand at its
   // outer 310 edge with no extra tolerance.
   const FAR_RING_GOAL=310,FAR_RING_MIN=300,FAR_RING_MAX=310;
@@ -2507,6 +2507,23 @@ __esmLocal175=tqActiveExtraIds;
       pace.pending={id,at:now};
       return id;
     }
+    // Tuyet Hoc animation wait (user order 2026-12-09): once an ult of ours was
+    // committed, the next ask - ult OR basic - is held until the pose really
+    // ends (`c._jh.isPlaying` false), not for a fixed window. Holding only the
+    // ult was not enough: a basic cast in between also reports isPlaying, so the
+    // pose never finished and the ult sat behind a stream of basics. Nothing is
+    // cast during the wait, so isPlaying can only reflect our ult.
+    // Bounded by thAnimMaxMs so a stuck flag can never freeze combat: past the
+    // cap the ask is released and the native cooldown gate still governs the ult.
+    if(ST.thAnimAt>0){
+      const waited=now-Number(ST.thAnimAt);
+      if(waited<Math.max(0,Number(CFG.thAnimMaxMs)||2500)&&animationPlaying(role().c)){
+        ST.thAnimWaits=(Number(ST.thAnimWaits)||0)+1;
+        return -1;
+      }
+      ST.thAnimAt=0;
+      if(waited>=Math.max(0,Number(CFG.thAnimMaxMs)||2500))ST.thAnimTimeouts=(Number(ST.thAnimTimeouts)||0)+1;
+    }
     // A pending id the caller never committed used to be replayed forever:/r/n    // askDedupeMs 0 keeps returning it, mapSkillSweepCommit() rejects it once
     // its 40ms window has passed, and no new pick is ever made - the sweep
     // looks alive (askTries rising) while nothing is dispatched. Drop it past
@@ -2933,7 +2950,7 @@ __esmLocal175=tqActiveExtraIds;
     W.KVPV_TH_POLICY?.record?.(Number(id));
     // Start the Tuyet Hoc cooldown here: commit means the cast was actually
     // dispatched, and the client will not stamp the row for us.
-    if(isTuyetHocSkill(Number(id))){ST.thCastAt[Number(id)]=Date.now();ST.lastThCastAt=Date.now();}
+    if(isTuyetHocSkill(Number(id))){ST.thCastAt[Number(id)]=Date.now();ST.lastThCastAt=Date.now();ST.thAnimAt=Date.now();}
     // The 500ms basic gap is measured from the last BASIC commit, never from an
     // ask: a refused ask must not restart the window, and a TH commit must not
     // be charged to the basic gap. thReadyCount is left alone here so the next
@@ -4104,6 +4121,13 @@ __esmLocal257=selectBasic;
       }
       if(tqFive?.active()&&ST.running&&this===r.s&&!transforming()){
         if(gapHolding())return -1;
+        // Same ult animation wait as the basic-slot path: no second ult (and no
+        // basic) until the previous pose finished, bounded by thAnimMaxMs.
+        if(ST.thAnimAt>0){
+          const waited=Date.now()-Number(ST.thAnimAt);
+          if(waited<Math.max(0,Number(CFG.thAnimMaxMs)||2500)&&animationPlaying(r.c)){ST.thAnimWaits=(Number(ST.thAnimWaits)||0)+1;return -1;}
+          ST.thAnimAt=0;
+        }
         if(Date.now()-ST.lastInvocation<currentPace())return -1;
         const all=[...(Array.isArray(active)?active:[]),...(Array.isArray(common)?common:[])],occ=Number(prop(r.c.target,'occ')),d=radius(r.a,r.c.target);
         const pickBasic=__captureESMFunction((__esmLocal269=(()=>selectBasic(native,this,all,mode,occ,d))),"pickBasic");
@@ -5198,7 +5222,7 @@ __esmLocal299=status;
       // armed weave found every Tuyet Hoc inside its native cooldown, so it is
       // the number that says "TH is cooldown-bound" instead of "the weave is
       // wrong". It was only reachable through KVPV_COMBO_POLICY.status() before.
-      thGate:{cooldownSkips:ST.thCooldownSkips??0,animationSkips:ST.thAnimationSkips??0,basicFirstSkips:ST.thBasicFirstSkips??0,valuePromotions:ST.thValuePromotions??0,minDurMs:TH_MIN_DUR_MS,readyCount:ST.thReadyCount??0,nextReadyInMs:ST.thNextReadyAt?Math.max(0,ST.thNextReadyAt-Date.now()):0,thFirst:skillPriority==='tuyet_hoc_first',policyAllowed:ST.thPolicyAllowed!==false,lastBasicCastAt:ST.lastBasicCastAt??0},
+      thGate:{cooldownSkips:ST.thCooldownSkips??0,animationSkips:ST.thAnimationSkips??0,basicFirstSkips:ST.thBasicFirstSkips??0,valuePromotions:ST.thValuePromotions??0,minDurMs:TH_MIN_DUR_MS,readyCount:ST.thReadyCount??0,nextReadyInMs:ST.thNextReadyAt?Math.max(0,ST.thNextReadyAt-Date.now()):0,thFirst:skillPriority==='tuyet_hoc_first',policyAllowed:ST.thPolicyAllowed!==false,animWait:ST.thAnimAt>0,animWaits:ST.thAnimWaits??0,animTimeouts:ST.thAnimTimeouts??0,animCapMs:Math.max(0,Number(CFG.thAnimMaxMs)||2500),lastBasicCastAt:ST.lastBasicCastAt??0},
       hitRotate:{enabled:hitRotate.enabled,phase:hitRotate.phase,basicAt:hitRotate.basicAt,blockSize:basicRotation().length,lastTh:hitRotate.lastTh,hits:hitRotate.hits,switches:hitRotate.switches,thCasts:hitRotate.thCasts,basicCasts:hitRotate.basicCasts,fallbacks:hitRotate.fallbacks},cooldownForce:{enabled:cooldownForce.enabled,nativeCooldown:true},basicHitQuota:mixed.hitQuota,basicAskMs:CFG.basicAskMs,targetGraceMs:CFG.targetGraceMs,targetGraceHits:ST.targetGraceHits,targetLostMs:ST.targetLostAt?Date.now()-ST.targetLostAt:null,basicSlotSat:(()=>{const r=basicSlotSat.ready,e=basicSlotSat.empty,
         avg=r>0?basicSlotSat.poolSum/r:0,choicePct=r>0?basicSlotSat.choice/r*100:0,
         idle=(r+e)>0?e/(r+e)*100:0,
