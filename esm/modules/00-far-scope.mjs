@@ -367,7 +367,15 @@ __esmLocal11=expeditionFinalBoss;
   // dodge trials:
   //   KVPV_FAR_STANDOFF.configure({enabled:false})
   // and can be turned back off with configure({enabled:true}).
-  const FAR_STANDOFF_GOAL=310,FAR_STANDOFF_MIN=300,FAR_STANDOFF_MAX=310;
+  // User approval 2026-12-09: the ring moves one step in, 310/300/310 ->
+  // 296/288/304, so the ults that only landed ~23% at 304 get a shorter flight.
+  // 288 keeps an 8px margin over the measured boss client range (280); this is
+  // NOT the melee opt-in (220..260), which stays a separate switch.
+  // Revert without a build: KVPV_FAR_STANDOFF.configure({goal:310,min:300,max:310}).
+  // `let` on purpose: the band is now tunable at runtime through
+  // KVPV_FAR_STANDOFF.configure({goal,min,max}) so the step-in can be reverted
+  // in one console line if the boss starts hitting harder at the new range.
+  let FAR_STANDOFF_GOAL=296,FAR_STANDOFF_MIN=288,FAR_STANDOFF_MAX=304;
   const FAR_MELEE_GOAL=240,FAR_MELEE_MIN=220,FAR_MELEE_MAX=260;
   W.__KVPV_FAR_STANDOFF_OFF=false;
   // Single-map focus is opt-in for short tests only. The normal profile runs
@@ -421,6 +429,15 @@ __esmLocal11=expeditionFinalBoss;
       if(config.enabled!==undefined){
         if(typeof config.enabled!=='boolean')throw Error('Far standoff enabled must be boolean');
         W.__KVPV_FAR_STANDOFF_OFF=config.enabled!==true;
+      }
+      // Runtime band override: every far-ring controller resolves its goal from
+      // goalFor()/goal, so this moves all of them together. Floor 280 keeps the
+      // actor outside the measured boss client range; the melee switch is separate.
+      if(config.goal!==undefined||config.min!==undefined||config.max!==undefined){
+        const g=Number(config.goal??FAR_STANDOFF_GOAL),mn=Number(config.min??FAR_STANDOFF_MIN),mx=Number(config.max??FAR_STANDOFF_MAX);
+        if(!Number.isFinite(g)||!Number.isFinite(mn)||!Number.isFinite(mx)||mn<280||mx>320||mn>g||g>mx)
+          throw Error('Far standoff band must satisfy 280 <= min <= goal <= max <= 320');
+        FAR_STANDOFF_GOAL=g;FAR_STANDOFF_MIN=mn;FAR_STANDOFF_MAX=mx;
       }
       return this.status();
     },

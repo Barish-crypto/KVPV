@@ -495,7 +495,7 @@ __esmLocal9=eightEntryReady;
       // Linh Lung / Phù Văn already own the actor. A resumed Auto Daily job,
       // a leftover Tu Vượt flag, or a daily lease must not keep HitRun from
       // reaching FIGHT; that is the ring with zero casts.
-      const farScope=__getKVPV4()?.status?.(),farKind=String(farScope?.kind??'');
+      const farScope=farScopeNow,farKind=farKindNow;
       const farTower=farScope?.inside===true&&(farKind==='LINH'+'_LUNG'||farKind==='PHU'+'_VAN');
 
       if(j&&!farTower)return 'daily job '+j;

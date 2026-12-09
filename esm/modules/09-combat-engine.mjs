@@ -70,7 +70,11 @@ export function initialize(){
  // cooldown still decide whether any of these skills may actually be offered.
  const confirmedRanged=new Set(activeIds);
  const rangedKinds=new Set(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN','EXPEDITION']);
- const ringGoal=310,ringTolerance=2,moveFactor=5;
+ // Tolerance was 2 against a 310 goal, but the distance keeper positions with a
+ // 5px tolerance, so the cast gate could sit outside its own band and report
+ // waiting_distance_310 while the keeper considered itself arrived. 6 covers the
+ // keeper band around the new 296 goal instead of fighting it.
+ const ringGoal=296,ringTolerance=6,moveFactor=5;
  function ringGoalFor(kind){
   const explicit=Number(W.KVPV_FAR_STANDOFF?.goalFor?.(kind));
   if(Number.isFinite(explicit)&&explicit>0)return explicit;
@@ -338,7 +342,9 @@ __esmLocal7=recordReason;
    const finalRing=ring(target);
    S.ringDistance=finalRing.distance;S.ringReady=finalRing.ok;if(Number.isFinite(finalRing.goal))S.ringGoal=finalRing.goal;
    if(finalRing.needed&&!finalRing.ok){S.reason=__getKVPV5()?.status?.()?.kind==='EXPEDITION'?'waiting_expedition_cast_distance':'waiting_distance_310';return;}
-   if(typeof combat.isValidRange==='function'&&combat.isValidRange()===false){S.reason='native_out_of_range';return;}
+   // isValidRange() was asked a second time here. Nothing between the two calls
+   // can change it: the first result already returned on false, ring() only reads
+   // positions and no selector/cast runs in between. One native call per tick.
    const cooldownFinal=typeof combat.isCooldown==='function'?combat.isCooldown():null;
    S.lastCooldown=cooldownFinal;S.lastCooldownAt=Date.now();
    const form=W._Ba?._s3?._ZJ?.ins;

@@ -772,7 +772,13 @@ export function initialize(){
   const CFG={min:300,max:310,goal:302,tolerance:5,scanMs:1,basicOnly:false,basicAnimationSpeed:99,tqBasicVisualSpeed:1,tqTuyetHocVisualSpeed:99,clientPaceMs:null,afterTHWaitMs:0,moveWaitMs:150,castTtlMs:3500,minCastConfirmations:2,paceMs:1,tqThPaceMs:1,basicAskMs:500,basicRetryMs:0,targetGraceMs:1500,basicBiasEvery:1,basicFairEvery:12,askDedupeMs:0,basicNativeOrder:true,thAnimGuardMs:400,thAnimMaxMs:2500,tailCutWindowMs:250,positionCastBypassMs:2500,commitWindowMs:120,stallMs:1500,stallRetryMs:1000,towerBasicFirst:false};
   // All three far-ring scopes live in the 300..310 cast band and stand at its
   // outer 310 edge with no extra tolerance.
-  const FAR_RING_GOAL=310,FAR_RING_MIN=300,FAR_RING_MAX=310;
+  // User order 2026-12-09 ("duyet"): stand one step closer than 310/300/310 so
+  // the four ults that only landed ~23% at 304 (1008/1007/1004/1003 in the
+  // measured dump) get a chance at a shorter flight. 288 keeps a 8px margin over
+  // the measured boss client range (280) - this is NOT the melee standoff (220).
+  // Fully reversible at runtime without a build:
+  //   KVPV_FAR_STANDOFF.configure({goal:310,min:300,max:310})
+  const FAR_RING_GOAL=296,FAR_RING_MIN=288,FAR_RING_MAX=304;
   const FAR_MELEE_GOAL=240,FAR_MELEE_MIN=220,FAR_MELEE_MAX=260;
   // The waypoint epsilon absorbs Math.hypot float noise; it is not a 300..310
   // tolerance and never accepts the neighbouring integer.
@@ -820,7 +826,13 @@ export function initialize(){
   // the client is least able to absorb it. The native cooldown stays the primary
   // gate; this bucket only stops the package from outrunning it. Read-only
   // override: window.KVPV_MAX_CASTS_PER_SEC (1..120) applies to every scope.
-  const CAST_RATE_TOWER=10,CAST_RATE_OTHER=5;
+  // User approval 2026-12-09: 10/5 -> 14/7. Honest note: with the 500ms basic
+  // gap and the ult pose wait this cap is no longer the binding constraint
+  // (measured skips 495 while basics ran at 10/s; basics now run at ~2/s), so
+  // this is headroom for the ult slots rather than an immediate gain. The
+  // disconnect mechanism below is unchanged - only the number moved.
+  // Read-only override stays: window.KVPV_MAX_CASTS_PER_SEC (1..120).
+  const CAST_RATE_TOWER=14,CAST_RATE_OTHER=7;
   // castBudgetOk() runs on every ask of a 1 ms scan, and with the cap binding it
   // is refused on almost every tick (measured: 4656 skips against 544 casts, ~44
   // asks/s). Each of those asks used to build a fresh FAR_SCOPE.status() object
@@ -895,7 +907,7 @@ export function initialize(){
 
   for(const key of ['goal','min','max','basicOnly']){let base=CFG[key];Object.defineProperty(CFG,key,{enumerable:true,configurable:true,get(){
 __esmLocal37=__captureESMMethod(this,"get","init");
-if(farRingBoss()&&key!=='basicOnly'){if(farStandoffOff()){if(key==='goal')return FAR_MELEE_GOAL;if(key==='min')return FAR_MELEE_MIN;if(key==='max')return FAR_MELEE_MAX;}if(key==='goal')return farGoalForCurrent();if(key==='min')return FAR_RING_MIN;if(key==='max')return FAR_RING_MAX;}const fixed=tqConfiguredGoal();if(fixed!==null&&key!=='basicOnly'){if(key==='goal')return fixed;if(key==='max')return fixed+10;return fixed===300?295:fixed>300?300:280;}if(tqDistanceOnly()){if(key==='goal')return farGoalForCurrent();if(key==='min')return FAR_RING_MIN;if(key==='max')return FAR_RING_MAX;}const p=scopedCombat();if(!p)return base;if(key==='basicOnly')return p.mode==='basic8001';if(key==='goal')return p.distance;if(key==='max')return p.distance+10;return p.distance===300?295:p.distance>300?300:280;},set(value){
+if(farRingBoss()&&key!=='basicOnly'){if(farStandoffOff()){if(key==='goal')return FAR_MELEE_GOAL;if(key==='min')return FAR_MELEE_MIN;if(key==='max')return FAR_MELEE_MAX;}if(key==='goal')return farGoalForCurrent();if(key==='min')return farRingMin();if(key==='max')return farRingMax();}const fixed=tqConfiguredGoal();if(fixed!==null&&key!=='basicOnly'){if(key==='goal')return fixed;if(key==='max')return fixed+10;return fixed===300?295:fixed>300?300:280;}if(tqDistanceOnly()){if(key==='goal')return farGoalForCurrent();if(key==='min')return farRingMin();if(key==='max')return farRingMax();}const p=scopedCombat();if(!p)return base;if(key==='basicOnly')return p.mode==='basic8001';if(key==='goal')return p.distance;if(key==='max')return p.distance+10;return p.distance===300?295:p.distance>300?300:280;},set(value){
 __esmLocal38=__captureESMMethod(this,"set","init");
 base=value;}});}
 
@@ -1388,7 +1400,11 @@ __esmLocal79=strongestThGapBasic;
 
     for(const key of ['goal','min','max','scanMs']){const descriptor=Object.getOwnPropertyDescriptor(CFG,key);let base=CFG[key];Object.defineProperty(CFG,key,{enumerable:true,configurable:true,get(){
 __esmLocal89=__captureESMMethod(this,"get","init");
-if(tqDistanceOnly()&&key!=='scanMs'){if(farRingBoss()&&farStandoffOff())return key==='goal'?FAR_MELEE_GOAL:key==='min'?FAR_MELEE_MIN:FAR_MELEE_MAX;return key==='goal'?310:key==='min'?300:320;}
+if(tqDistanceOnly()&&key!=='scanMs'){if(farRingBoss()&&farStandoffOff())return key==='goal'?FAR_MELEE_GOAL:key==='min'?FAR_MELEE_MIN:FAR_MELEE_MAX;
+  // These three were literals (310/300/320), so this wrapper silently ignored
+  // both FAR_RING_* and the W.KVPV_FAR_STANDOFF override in tower distance-only
+  // mode - the band could not be changed at all there. One source of truth now.
+  return key==='goal'?farGoalForCurrent():key==='min'?farRingMin():farRingMax();}
 if(key==='scanMs'&&tqFive?.active()){
   // The five-basics profile used to pin the scan timer to 100ms even though
   // the package asks for 1ms. effectiveScanMs() already floors the timer to
@@ -5206,6 +5222,13 @@ __esmLocal294=skillNames;
 __esmLocal299=status;
 
   function statusImpl(show=false){const occ=stageOcc(),ready=skillNames(true),proved=ready.filter(__captureESMFunction((__esmLocal301=(x=>verified(occ,x.id))),"")).map(__captureESMFunction((__esmLocal302=(x=>({...x,confirmations:ST.proofs.get(key(occ,x.id))?.size||0}))),""));
+    // strongestThGapBasic() rebuilds basicRotation() -> learnedBasics() (spreads,
+    // a Set, a filter) plus a sort on EVERY status() call, i.e. on every
+    // dashboard poll, while the answer can only change when new damage lands.
+    // 500ms memo here only; the hot picking path keeps calling the raw function
+    // so a live ordering decision is never made on a stale value.
+    const statusNow=Date.now();
+    if(!(statusNow-Number(ST.thGapBestAt||0)<500)){ST.thGapBestId=strongestThGapBasic();ST.thGapBestAt=statusNow;}
 
     const tqIds=tqFive?.active()?[...basicRotation(),...(!basicSolo4100Active()&&tqFive.allowsTuyetHoc()?ready.filter(__captureESMFunction((__esmLocal303=(x=>tqSelectableNative(x.id))),"")).map(__captureESMFunction((__esmLocal304=(x=>x.id)),"")):[])]:null;
     const ret={basicAnimationSpeed:CFG.basicAnimationSpeed,
@@ -5262,7 +5285,7 @@ __esmLocal299=status;
         recentTH:[...cosmic.thMeasured].map(__captureESMFunction((__esmLocal310=(([id,x])=>({id,hits:x.hits,recentHits:x.recent?.length??0,recentMeanDamage:apexDamage(x),robustScore:apexRobustDamage(x),critRate:x.critRate??null}))),"")),
         recentBasics:[...thGap.measured].map(__captureESMFunction((__esmLocal311=(([id,x])=>({id,hits:x.hits,recentHits:x.recent?.length??0,recentMeanDamage:apexDamage(x),robustScore:apexRobustDamage(x),critRate:x.critRate??null}))),"")),
         note:'Apex V3: robust damage ranking and HP-loss rhythm observation only; not confirmed Boss attacks. No auto-dodge, native cooldown or movement changes.'},
-      thGapBasics:{enabled:thGap.enabled,windowMs:thGap.windowMs,active:thGapActive(),strongestVerifiedBasic:strongestThGapBasic(),
+      thGapBasics:{enabled:thGap.enabled,windowMs:thGap.windowMs,active:thGapActive(),strongestVerifiedBasic:ST.thGapBestId??null,
         attempts:thGap.attempts,nativeAccepted:thGap.accepted,blockedCooldown:thGap.blockedCooldown,ambiguousHits:thGap.ambiguousHits,lastBasic:thGap.lastBasic,
         measured:[...thGap.measured].map(__captureESMFunction((__esmLocal312=(([id,x])=>{
           const gaps=Array.isArray(x.recentGap)?x.recentGap:[];
