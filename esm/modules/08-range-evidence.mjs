@@ -1688,10 +1688,15 @@ __esmLocal157=candidate;
   function forceThCooldownZero(selector){
     if(W.KVPV_TH_COOLDOWN_ZERO===false)return;
     const rows=selector&&selector._rtt;if(!Array.isArray(rows))return;
-    const at=Date.now();
+    // Do NOT write Date.now() into row[1]. thCooldownLeft() treats a past due
+    // stamp as "we cast this at <stamp>" and applies TH_MIN_DUR_MS (7 s) when
+    // row[2] carries no duration, so a per-tick now stamp made every Tuyet Hoc
+    // look permanently cooling: thReadyCount 0 and skillPriority
+    // 'tuyet_hoc_first' had nothing to select. Zero the stamp, the duration and
+    // our own committed cast stamp together -> thCooldownLeft() returns 0.
     for(const row of rows){
       const id=Number(row&&row[0]);
-      if(Number.isInteger(id)&&id>=1001&&id<=1008){row[1]=at;row[2]=0;}
+      if(Number.isInteger(id)&&id>=1001&&id<=1008){row[1]=0;row[2]=0;if(ST.thCastAt)ST.thCastAt[id]=0;}
     }
   }
   const tianQuanThMode=__captureESMFunction((__esmLocal161=(()=>['SCAN','STRICT'].includes(ST.mode)&&
