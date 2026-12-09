@@ -1679,6 +1679,21 @@ __esmLocal137=skill1008Info;
 __esmLocal157=candidate;
 
   const isTuyetHocSkill=__captureESMFunction((__esmLocal160=(id=>Number.isSafeInteger(Number(id))&&Number(id)>=1001&&Number(id)<=1008)),"isTuyetHocSkill");
+  // User order 2026-12-10: Tuyet Hoc client cooldown stays at 0 ms on every
+  // account. The CDP-side 100 ms patch used for the live experiment died on
+  // each reload, so the same write now lives in the module that already reads
+  // these rows on every tick. window.KVPV_TH_COOLDOWN_ZERO=false disables it
+  // without a rebuild. Only the client's due/base timestamps are changed; the
+  // server keeps its own cooldown and still rejects casts it does not allow.
+  function forceThCooldownZero(selector){
+    if(W.KVPV_TH_COOLDOWN_ZERO===false)return;
+    const rows=selector&&selector._rtt;if(!Array.isArray(rows))return;
+    const at=Date.now();
+    for(const row of rows){
+      const id=Number(row&&row[0]);
+      if(Number.isInteger(id)&&id>=1001&&id<=1008){row[1]=at;row[2]=0;}
+    }
+  }
   const tianQuanThMode=__captureESMFunction((__esmLocal161=(()=>['SCAN','STRICT'].includes(ST.mode)&&
     __getKVPV18()===true&&
     ['BOSS_TH300_SCAN','BOSS_TH300'].includes(__getKVPV6()?.status?.(false)?.mode)&&
@@ -4687,6 +4702,7 @@ __esmLocal266=bind;
       }
 
       const r=role();if(!r.a||!r.s||!r.c||!r.m){ST.lastReason='missing_components';return;}
+      forceThCooldownZero(r.s);
 
       if(stallWatchdog(r,scope))return;
 
