@@ -502,7 +502,14 @@ __esmLocal9=eightEntryReady;
 
       const controlledStage=(__getKVPV4()??__getKVPV7())?.inside?.()===true&&!!__getKVPV6()?.status?.(false)?.pendingTianQuanMode;
 
-      if((s.auto||s.inside)&&!controlledStage&&!farTower)return 'native Tu Vuot';
+      // stageState().inside already excludes common scenes, so in a common map
+      // only a leftover native auto flag can satisfy this check. TQ auto-entry
+      // sets that flag while waiting for a wave; treating the wait as busy
+      // starved HitRun (canCombat:false) and left the actor parked with frozen
+      // castAttempts. There is no native Tu Vuot scene to protect outside a
+      // stage, so the flag must only deny combat inside one.
+      const commonScene=W._Ba?._$a?.SceneUtil?.isCommonScene===true;
+      if(!commonScene&&(s.auto||s.inside)&&!controlledStage&&!farTower)return 'native Tu Vuot';
 
       if(l&&l.who!==who&&!farTower)return 'reserved by '+l.who;
 
