@@ -4817,7 +4817,28 @@ __esmLocal266=bind;
             if(centreTapTick(r,scope,null,probeKey,{pos:ST.lastBossPos,probe:true}))return;
           }
         }
-        ST.lastReason=scope?.kind==='TRU_TIEN'?'trutien_waiting_native_monster_target':'not_tianquan_boss';return;
+        // Grace only covers a target that briefly disappeared. With no target
+        // at all the actor sat idle until the player clicked the screen, which
+        // is exactly what native selectTar(1,-1) does. Reuse the same 10 s
+        // cooldown/counter as the grace reacquire so the two paths can never
+        // double-send; far rings keep 09-modes.reacquireFarTarget as owner.
+        if(!FAR_RING_SCOPES.includes(String(scope?.kind??''))&&!r.c.target&&
+           Date.now()>=Number(ST.graceReacquireAt||0)&&
+           W._Ba?._rJ?._O$?.ins?.isDead!==true&&Date.now()>=Number(W.__KVPV_USER_UI_UNTIL||0)&&
+           !W.__KVPV_UNIVERSAL_HALTED){
+          ST.graceReacquireAt=Date.now()+10000;
+          const user=W._Ba?._rJ?._O$?.ins;
+          try{
+            if(typeof user?.selectTar==='function'){
+              user.selectTar(1,-1);
+              ST.graceReacquires=(Number(ST.graceReacquires)||0)+1;
+              ST.lastReason='no_target_reselect';
+            }
+          }catch(error){ST.lastError=String(error?.message||error);}
+        }
+        if(ST.lastReason!=='no_target_reselect')
+          ST.lastReason=scope?.kind==='TRU_TIEN'?'trutien_waiting_native_monster_target':'not_tianquan_boss';
+        return;
       }
       ST.targetLostAt=0;
 
