@@ -85,6 +85,9 @@ let stillScopes=[...FAR_RING_SCOPES];
 // Cross-map "basic first, Tuyet Hoc rarely" policy. Both a minimum basic
 // streak and a wall-clock gap must pass before an active skill is offered.
 // It never edits cooldown or forces a cast; it only withholds TH from pools.
+// basicStreak 0 means "no basic required between two ults": the package sets it
+// when the user wants the ult to fill every slot it can and the basic to be
+// pure filler (2026-12-09). 1 keeps the old behaviour and stays the default.
 const th={enabled:true,minGapMs:10,basicStreak:1,lastThAt:0,basicSinceTh:0,thCasts:0,skippedTh:0};
 // Experimental 10ms/1-basic gate on every map. Native cooldown/animation/server
 // still decide whether the skill can actually be cast.
@@ -107,14 +110,14 @@ function thConfigure(config={}){
   if(config.enabled!==undefined&&typeof config.enabled!=='boolean')throw Error('TH enabled must be boolean');
   if(config.minGapMs!==undefined&&(!Number.isSafeInteger(config.minGapMs)||config.minGapMs<0||config.minGapMs>600000))
     throw Error('TH minGapMs must be 0..600000');
-  if(config.basicStreak!==undefined&&(!Number.isSafeInteger(config.basicStreak)||config.basicStreak<1||config.basicStreak>200))
-    throw Error('TH basicStreak must be 1..200');
+  if(config.basicStreak!==undefined&&(!Number.isSafeInteger(config.basicStreak)||config.basicStreak<0||config.basicStreak>200))
+    throw Error('TH basicStreak must be 0..200');
   if(config.enabled!==undefined)th.enabled=config.enabled;
   if(config.minGapMs!==undefined)th.minGapMs=config.minGapMs;
   if(config.basicStreak!==undefined)th.basicStreak=config.basicStreak;
   if(config.tower!==undefined){
     if(!config.tower||typeof config.tower!=='object'||Array.isArray(config.tower))throw Error('TH tower config must be an object');
-    for(const [key,min,max] of [['minGapMs',0,600000],['basicStreak',1,200]]){
+    for(const [key,min,max] of [['minGapMs',0,600000],['basicStreak',0,200]]){
       if(config.tower[key]===undefined)continue;
       const value=Number(config.tower[key]);
       if(!Number.isSafeInteger(value)||value<min||value>max)throw Error('TH tower.'+key+' must be an integer '+min+'..'+max);

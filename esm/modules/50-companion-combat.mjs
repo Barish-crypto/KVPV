@@ -182,7 +182,11 @@ export function initialize(){
     farSupport:true,
     tuyetHoc:Object.freeze({priority:true,paceMs:1,visualSpeed:1,basicVisualSpeed:1,truTienBasicOnly:true}),
     jump:Object.freeze({towers:false,instantRetreatMs:1200}),
-    thPolicy:Object.freeze({base:Object.freeze({minGapMs:10,basicStreak:1}),towers:Object.freeze({minGapMs:10,basicStreak:1})}),
+    // basicStreak 0 = the ult never needs a basic in between, i.e. every slot a
+    // ready Tuyet Hoc can take is its slot and the basic is pure filler (user
+    // order 2026-12-09 "tuyet hoc phai dam bao day du trong slot"). minGapMs 10
+    // still separates two ults, and the native cooldown stays authoritative.
+    thPolicy:Object.freeze({base:Object.freeze({minGapMs:10,basicStreak:0}),towers:Object.freeze({minGapMs:10,basicStreak:0})}),
     cloakIllusion:Object.freeze({enabled:true}),
     nativeCooldown:Object.freeze({scale:1}),
     animation:Object.freeze({factor:99,actorFactor:99,governor:false}),

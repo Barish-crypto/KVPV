@@ -2512,16 +2512,20 @@ __esmLocal175=tqActiveExtraIds;
     // looks alive (askTries rising) while nothing is dispatched. Drop it past
     // the cast TTL so the next ask picks again.
     if(pace.pending&&now-Number(pace.pending.at||0)>Math.min(500,Math.max(40,Number(CFG.castTtlMs)||3500)))pace.pending=null;
-    if(pace.pending&&now-pace.pending.at<=askDedupe())return pace.pending.id;
-    // Basic ask gap is now a gap between BASIC casts (user order 2026-12-09:
-    // "basic 500ms, Tuyet Hoc uu tien xa truoc"). It used to gate the whole
-    // sweep, which would have throttled the ult to the same 500ms. A ready
-    // Tuyet Hoc therefore always passes: the gate only holds back the next
-    // basic. ST.thReadyCount is the castable-TH count from the previous ask, so
-    // a TH coming off cooldown is never delayed by the basic gap; a stale
-    // non-zero costs at most one extra ask and clears itself on the same tick.
-    const sinceBasic=now-Number(ST.lastBasicCastAt||0);
-    if(sinceBasic<basicAskGap()&&Number(ST.thReadyCount||0)<=0&&now<Number(ST.thNextReadyAt||0))return -1;
+    if(pace.pending&&now-pace.pending.at<=askDedupe()){
+      // A queued id must never hold a ready ult back (user order 2026-12-09:
+      // "tuyet hoc phai dam bao day du trong slot, basic chi phu them"). A
+      // queued Tuyet Hoc is always replayed; a queued basic is replayed only
+      // while its own gap has not elapsed, otherwise it is dropped so this ask
+      // can pick again.
+      if(isTuyetHocSkill(Number(pace.pending.id))||now-Number(ST.lastBasicCastAt||0)>=basicAskGap())return pace.pending.id;
+      pace.pending=null;
+    }
+    // The basic gap is NOT enforced here any more. It sat at the ask entry and
+    // read ST.thReadyCount from the previous ask, so a Tuyet Hoc coming off
+    // cooldown could be held back by up to the full gap and the ult competed
+    // with the filler it is supposed to replace. It is now applied inside the
+    // basic branch below, after this tick's Tuyet Hoc pool is resolved.
     const variety=tqSkillVariety;
     const varietyAllowed=id=>variety(id)!==2&&variety(id)!==3;
     // Tower package: player basic order rotates here too; Tuyet Hoc stays on
@@ -2670,6 +2674,9 @@ __esmLocal175=tqActiveExtraIds;
     const cadence=Math.max(1,Number(pace.cadence)||comboPolicy.cadence||12);
     const thPolicy=W.KVPV_TH_POLICY;
     const thAllowed=!thPolicy||thPolicy.allow?.(now)===true;
+    // Exposed in status(): with the package policy at basicStreak 0 this must
+    // stay true, i.e. the policy itself never withholds a Tuyet Hoc.
+    ST.thPolicyAllowed=thAllowed;
     if(thAllowed)pace.burstHold=false;
     if(!thAllowed&&sweepIds.length&&pace.weave===true){
       pace.weave=false;pace.cdBlocked=false;thPolicy?.skip?.();
@@ -2791,6 +2798,11 @@ __esmLocal175=tqActiveExtraIds;
         pace.weave=!orderedBasic.length;
         pace.cdBlocked=false;
       }else if(orderedBasic.length){
+        // Filler pace, applied only when this tick really is a basic tick: the
+        // ult branch above already had its chance, so a ready Tuyet Hoc is
+        // never charged this gap. A refused basic does not restart it either -
+        // lastBasicCastAt is stamped on commit only (mapSkillSweepCommit).
+        if(now-Number(ST.lastBasicCastAt||0)<basicAskGap()){pace.pending=null;return -1;}
         basicSlotSat.ready++;
         basicSlotSat.poolSum+=orderedBasic.length;
         if(orderedBasic.length>1)basicSlotSat.choice++;
@@ -4134,6 +4146,10 @@ __esmLocal257=selectBasic;
         // extra slots is only the asks, not lost casts.
         const sweep=thIds.length>0&&(skillPriority==='tuyet_hoc_first'||pilot4100THOnly()||CFG.towerBasicFirst===false&&ST.tqWeaveTuyet===true||(!thuong.length&&!rest.length));
         if(!sweep&&thIds.length)ST.thBasicFirstSkips=(Number(ST.thBasicFirstSkips)||0)+1;
+        // Same filler pace as the basic-slot path, and only after the TH pool
+        // above has been resolved for this tick: a ready ult is never held by
+        // the 500ms gap. Tower scenes only (this whole block is tqFive-gated).
+        if(!sweep&&now-Number(ST.lastBasicCastAt||0)<basicAskGap())return -1;
         const chosen=sweep?thIds[ST.tqTuyetCursor%thIds.length]:null;
         const pool=sweep?[[chosen,0,0]]:(thuong.length?thuong:rest);
         const offset=sweep?0:(pool.length?ST.skillCursor%pool.length:0);
@@ -5182,7 +5198,7 @@ __esmLocal299=status;
       // armed weave found every Tuyet Hoc inside its native cooldown, so it is
       // the number that says "TH is cooldown-bound" instead of "the weave is
       // wrong". It was only reachable through KVPV_COMBO_POLICY.status() before.
-      thGate:{cooldownSkips:ST.thCooldownSkips??0,animationSkips:ST.thAnimationSkips??0,basicFirstSkips:ST.thBasicFirstSkips??0,valuePromotions:ST.thValuePromotions??0,minDurMs:TH_MIN_DUR_MS,readyCount:ST.thReadyCount??0,nextReadyInMs:ST.thNextReadyAt?Math.max(0,ST.thNextReadyAt-Date.now()):0,thFirst:skillPriority==='tuyet_hoc_first',lastBasicCastAt:ST.lastBasicCastAt??0},
+      thGate:{cooldownSkips:ST.thCooldownSkips??0,animationSkips:ST.thAnimationSkips??0,basicFirstSkips:ST.thBasicFirstSkips??0,valuePromotions:ST.thValuePromotions??0,minDurMs:TH_MIN_DUR_MS,readyCount:ST.thReadyCount??0,nextReadyInMs:ST.thNextReadyAt?Math.max(0,ST.thNextReadyAt-Date.now()):0,thFirst:skillPriority==='tuyet_hoc_first',policyAllowed:ST.thPolicyAllowed!==false,lastBasicCastAt:ST.lastBasicCastAt??0},
       hitRotate:{enabled:hitRotate.enabled,phase:hitRotate.phase,basicAt:hitRotate.basicAt,blockSize:basicRotation().length,lastTh:hitRotate.lastTh,hits:hitRotate.hits,switches:hitRotate.switches,thCasts:hitRotate.thCasts,basicCasts:hitRotate.basicCasts,fallbacks:hitRotate.fallbacks},cooldownForce:{enabled:cooldownForce.enabled,nativeCooldown:true},basicHitQuota:mixed.hitQuota,basicAskMs:CFG.basicAskMs,targetGraceMs:CFG.targetGraceMs,targetGraceHits:ST.targetGraceHits,targetLostMs:ST.targetLostAt?Date.now()-ST.targetLostAt:null,basicSlotSat:(()=>{const r=basicSlotSat.ready,e=basicSlotSat.empty,
         avg=r>0?basicSlotSat.poolSum/r:0,choicePct=r>0?basicSlotSat.choice/r*100:0,
         idle=(r+e)>0?e/(r+e)*100:0,
