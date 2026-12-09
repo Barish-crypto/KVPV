@@ -931,7 +931,7 @@ __esmLocal43=setScanInterval;
   // KVPV_MODE.stop() -> TH300.stop() -> KVPV_MODE.stop() is a legitimate
   // hook-release chain; latch it so it cannot recurse.
   let thStopping=false;
-  const ST={running:false,mode:'OFF',s:null,c:null,target:null,targetOcc:null,targetLostAt:0,targetGraceHits:0,owner:{},lastMove:0,
+  const ST={running:false,mode:'OFF',s:null,c:null,target:null,targetOcc:null,targetLostAt:0,targetGraceHits:0,graceStreak:0,graceReacquireAt:0,graceReacquires:0,owner:{},lastMove:0,
 
     timer:null,lastTickAt:null,timerRepairs:0,casts:[],proofs:new Map(),evidence:new Map(),stats:new Map(),seen:new Set(),blocked:0,skillWaits:0,
 
@@ -4053,7 +4053,7 @@ __esmLocal246=unlisten;
       thCalibration.autoLocked=false;thCalibration.skillId=null;thCalibration.completedAt=null;
       thCalibration.reason='new_boss_recalibration';ST.mode='SCAN';
     }
-    ST.target=t;ST.targetKey=targetKey;ST.lastGoodTarget=t;ST.lastGoodTargetKey=targetKey;ST.graceUntil=0;
+    ST.target=t;ST.targetKey=targetKey;ST.lastGoodTarget=t;ST.lastGoodTargetKey=targetKey;ST.graceUntil=0;ST.graceStreak=0;
     ST.positionSample=null;ST.positionRetries=0;ST.positionOffset=0;
     ST.positionCommands=0;ST.positionPause=null;ST.positionRecovery=0;ST.arrivalSample=null;ST.arrivalSnap=false;
     ST.basicImpactSerial=null;ST.lastInvocation=-Infinity;ST.lastDispatchAt=Date.now();ST.skillCursor=0;ST.moveGoal=null;ST.lastMove=-Infinity;
@@ -4776,7 +4776,29 @@ __esmLocal266=bind;
                 centreTapTick(r,scope,null,centreProbeKey(scope)+'#'+(ct.probeAttempts+1),{pos:ST.lastBossPos,probe:true});
               }
             }
-            ST.targetGraceHits++;ST.lastReason='target_lost_grace';return;
+            ST.targetGraceHits++;ST.lastReason='target_lost_grace';
+            // A grace that re-arms forever is not recovery: on the main account
+            // it looped 4848 times with r.c.target=null while HitRun sat in FIGHT,
+            // and casting only resumed after a manual click reselected a monster.
+            // Far rings already have 09-modes.reacquireFarTarget; on ordinary maps
+            // ask the client once for a monster target, bounded and gated by the
+            // same user/UI/dead/session rules as every other recovery here.
+            if(!FAR_RING_SCOPES.includes(String(scope?.kind??''))){
+              ST.graceStreak=(Number(ST.graceStreak)||0)+1;
+              if(ST.graceStreak>=6&&nowMs>=Number(ST.graceReacquireAt||0)&&
+                 W._Ba?._rJ?._O$?.ins?.isDead!==true&&nowMs>=Number(W.__KVPV_USER_UI_UNTIL||0)&&
+                 !W.__KVPV_UNIVERSAL_HALTED){
+                ST.graceReacquireAt=nowMs+10000;ST.graceStreak=0;
+                const user=W._Ba?._rJ?._O$?.ins;
+                try{
+                  if(typeof user?.selectTar==='function'){
+                    user.selectTar(1,-1);ST.graceReacquires=(Number(ST.graceReacquires)||0)+1;
+                    ST.lastReason='grace_target_reacquire';
+                  }
+                }catch(error){ST.lastError=String(error?.message||error);}
+              }
+            }
+            return;
           }
         }
         unlisten();ST.targetLostAt=0;
@@ -5279,7 +5301,7 @@ __esmLocal299=status;
       // the number that says "TH is cooldown-bound" instead of "the weave is
       // wrong". It was only reachable through KVPV_COMBO_POLICY.status() before.
       thGate:{cooldownSkips:ST.thCooldownSkips??0,animationSkips:ST.thAnimationSkips??0,basicFirstSkips:ST.thBasicFirstSkips??0,valuePromotions:ST.thValuePromotions??0,minDurMs:TH_MIN_DUR_MS,readyCount:ST.thReadyCount??0,nextReadyInMs:ST.thNextReadyAt?Math.max(0,ST.thNextReadyAt-Date.now()):0,thFirst:skillPriority==='tuyet_hoc_first',policyAllowed:ST.thPolicyAllowed!==false,animWait:ST.thAnimAt>0,animWaits:ST.thAnimWaits??0,animTimeouts:ST.thAnimTimeouts??0,animCapMs:Math.max(0,Number(CFG.thAnimMaxMs)||2500),animIdleMs:ST.thIdleMs??0,lastBasicCastAt:ST.lastBasicCastAt??0},
-      hitRotate:{enabled:hitRotate.enabled,phase:hitRotate.phase,basicAt:hitRotate.basicAt,blockSize:basicRotation().length,lastTh:hitRotate.lastTh,hits:hitRotate.hits,switches:hitRotate.switches,thCasts:hitRotate.thCasts,basicCasts:hitRotate.basicCasts,fallbacks:hitRotate.fallbacks},cooldownForce:{enabled:cooldownForce.enabled,nativeCooldown:true},basicHitQuota:mixed.hitQuota,basicAskMs:CFG.basicAskMs,targetGraceMs:CFG.targetGraceMs,targetGraceHits:ST.targetGraceHits,targetLostMs:ST.targetLostAt?Date.now()-ST.targetLostAt:null,basicSlotSat:(()=>{const r=basicSlotSat.ready,e=basicSlotSat.empty,
+      hitRotate:{enabled:hitRotate.enabled,phase:hitRotate.phase,basicAt:hitRotate.basicAt,blockSize:basicRotation().length,lastTh:hitRotate.lastTh,hits:hitRotate.hits,switches:hitRotate.switches,thCasts:hitRotate.thCasts,basicCasts:hitRotate.basicCasts,fallbacks:hitRotate.fallbacks},cooldownForce:{enabled:cooldownForce.enabled,nativeCooldown:true},basicHitQuota:mixed.hitQuota,basicAskMs:CFG.basicAskMs,targetGraceMs:CFG.targetGraceMs,targetGraceHits:ST.targetGraceHits,graceStreak:ST.graceStreak,graceReacquires:ST.graceReacquires,targetLostMs:ST.targetLostAt?Date.now()-ST.targetLostAt:null,basicSlotSat:(()=>{const r=basicSlotSat.ready,e=basicSlotSat.empty,
         avg=r>0?basicSlotSat.poolSum/r:0,choicePct=r>0?basicSlotSat.choice/r*100:0,
         idle=(r+e)>0?e/(r+e)*100:0,
         regime=r<20?'unknown':avg<1.25?'cooldowns':choicePct>=50?'slots':'mixed';
