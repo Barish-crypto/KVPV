@@ -12,6 +12,9 @@ Chi tiết: `ARCHITECTURE-NOTES.md` (build/shortcut/policy/tối ưu) · `COMBAT
 - Commit ngay trong cùng lượt (kèm build hash), không push.
 - **Counter 0 / `castAttempts` đứng yên ⇒ đọc `lastReason`/`modeStatus` TRƯỚC** rồi mới đoán tiếp.
 - Bẫy lặp: gate `tqFive?.active()` đã giết 2 tính năng ngoài Tháp — gặp là kiểm tra ngay.
+- **Cờ chỉ có 1 writer + 0 clearer = latch chết.** Trước khi tin một cờ là "recoverable", grep `FLAG\s*=\s*(true|false)` và đếm **cả hai chiều**. `__KVPV_UNIVERSAL_HALTED` đã đúng kiểu này: 1 chỗ bật (`04-engine` scheduler), **0** chỗ tắt, và bật trên `''` (map load) ⇒ đứng im + không cast tới khi F5. Owner id là `defineProperty(writable:false, configurable:false)` nên `actorNow()===OWN_ACTOR_ID` là **chứng minh** latch sai, gỡ được mà không nới bảo vệ acc.
+- **Mọi nhánh `return` của `pump()`/scheduler phải `rearm()`** — `return` trước rearm = tự sát scheduler, không chỉ bỏ 1 nhịp. Và `start()` chặn ở `!valid()` **trước** `watchMap` ⇒ heal đặt trong `syncMap` là vô hình khi halt bật lúc chưa arm mode; phải gọi cả ở `start()`.
+- Pause `m.auto` phải có latch riêng (`62.S.pausedAuto`), không dựa vào `S.pending`: `cancel()` xoá pending mà không trả auto, và ngoài stage thì pending không được tạo.
 
 ## Live
 CDP `9222`, KVPV trong **iframe** `kvpv-tjqy-center.choingay.vn`, `.workbuddy-ai/output/cdp-frame-eval.cjs`; `KVPV_TH300.status()`, `KVPV_V1.build.id`; hot-reload 5–45 s (`KVPV` undefined lúc đó là bình thường). "2 acc" = junction `C:\Users\admin\.kvpv-edge-link`; Default `...946`, Profile3 `...941`.
