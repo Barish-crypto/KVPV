@@ -5992,8 +5992,14 @@ __esmLocal357=setAfterTHWait;
   // server ACK still decide whether a cast lands, and a phase with nothing
   // ready falls through to the other kind so the rotation never idles the actor.
   function setHitRotate(enabled=true){
+    // Idempotent on purpose: KVPV_SKILL_PACKAGE.applyToScope() re-applies the
+    // package on every recovery tick, and resetting the phase there would pin
+    // the actor in the Tuyet Hoc half of the rotation forever.
+    const was=hitRotate.enabled;
     hitRotate.enabled=enabled===true;
-    hitRotate.phase='th';hitRotate.basicAt=0;hitRotate.lastAdvance=null;
+    if(hitRotate.enabled!==was||!hitRotate.enabled){
+      hitRotate.phase='th';hitRotate.basicAt=0;hitRotate.lastAdvance=null;
+    }
     return {enabled:hitRotate.enabled,phase:hitRotate.phase,basicAt:hitRotate.basicAt,blockSize:basicRotation().length,hits:hitRotate.hits,switches:hitRotate.switches,thCasts:hitRotate.thCasts,basicCasts:hitRotate.basicCasts,fallbacks:hitRotate.fallbacks};
   }
 

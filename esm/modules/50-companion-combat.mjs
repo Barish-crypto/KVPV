@@ -1382,7 +1382,7 @@ __esmLocal24=stop;
       dodgeBasic:dodgeDrift(),
       holyRelic:JSON.stringify(cc.holyRelicSkills)!==JSON.stringify(P.holyRelicSkills),
       tuyetHoc:th?((isTruTien()?th.skillPriority==='tuyet_hoc_first':th.tqThPaceMs!==P.tuyetHoc.paceMs||th.skillPriority!=='tuyet_hoc_first'||
-        th.tqTuyetHocVisualSpeed!==P.tuyetHoc.visualSpeed||th.tqBasicVisualSpeed!==P.tuyetHoc.basicVisualSpeed)||!thFiveOk):false
+        th.tqTuyetHocVisualSpeed!==P.tuyetHoc.visualSpeed||th.tqBasicVisualSpeed!==P.tuyetHoc.basicVisualSpeed||!isTruTien()&&th.hitRotate?.enabled!==true)||!thFiveOk):false
     };
   }
   function applySkillPackage(){
@@ -1427,9 +1427,14 @@ __esmLocal24=stop;
     const th=W.KVPV_TH300;
     if(P.tuyetHoc.truTienBasicOnly&&isTruTien()){
       th?.setTuyetHocPriority?.(false);
+      th?.setHitRotate?.(false);
       th?.setTianQuanTuyetHoc?.(false);
     }else{
       if(P.tuyetHoc.priority)th?.setTuyetHocPriority?.(true,P.tuyetHoc.paceMs);
+      // User order 2026-12-10: Tuyet Hoc first is not Tuyet Hoc only. Keep the
+      // priority but weave the whole basic block between two ults; setHitRotate
+      // is idempotent so repeated applyToScope() calls cannot pin the phase.
+      th?.setHitRotate?.(P.tuyetHoc.priority===true);
       if(P.tuyetHoc.priority&&th?.tianQuanFiveBasics?.enabled===false)th?.setTianQuanFiveBasics?.(true,0);
       th?.setTianQuanTuyetHoc?.(true);
       th?.setTianQuanTuyetHocVisualSpeed?.(P.tuyetHoc.visualSpeed);
