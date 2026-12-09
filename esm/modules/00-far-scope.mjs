@@ -367,15 +367,12 @@ __esmLocal11=expeditionFinalBoss;
   // dodge trials:
   //   KVPV_FAR_STANDOFF.configure({enabled:false})
   // and can be turned back off with configure({enabled:true}).
-  // User approval 2026-12-09: the ring moves one step in, 310/300/310 ->
-  // 296/288/304, so the ults that only landed ~23% at 304 get a shorter flight.
-  // 288 keeps an 8px margin over the measured boss client range (280); this is
-  // NOT the melee opt-in (220..260), which stays a separate switch.
-  // Revert without a build: KVPV_FAR_STANDOFF.configure({goal:310,min:300,max:310}).
-  // `let` on purpose: the band is now tunable at runtime through
-  // KVPV_FAR_STANDOFF.configure({goal,min,max}) so the step-in can be reverted
-  // in one console line if the boss starts hitting harder at the new range.
-  let FAR_STANDOFF_GOAL=296,FAR_STANDOFF_MIN=288,FAR_STANDOFF_MAX=304;
+  // User order 2026-12-09: stand at 305..310, hard floor 305. The 296/288/304
+  // experiment was rejected from live play - "296 chet ngay" - so the band is
+  // back at the old goal with a TIGHTER floor: never closer than 305, which is
+  // the number that survived, instead of the old 300.
+  // Revert/tune without a build: KVPV_FAR_STANDOFF.configure({goal,min,max}).
+  let FAR_STANDOFF_GOAL=310,FAR_STANDOFF_MIN=305,FAR_STANDOFF_MAX=310;
   const FAR_MELEE_GOAL=240,FAR_MELEE_MIN=220,FAR_MELEE_MAX=260;
   W.__KVPV_FAR_STANDOFF_OFF=false;
   // Single-map focus is opt-in for short tests only. The normal profile runs

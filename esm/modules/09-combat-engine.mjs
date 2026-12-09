@@ -70,11 +70,11 @@ export function initialize(){
  // cooldown still decide whether any of these skills may actually be offered.
  const confirmedRanged=new Set(activeIds);
  const rangedKinds=new Set(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN','EXPEDITION']);
- // Tolerance was 2 against a 310 goal, but the distance keeper positions with a
- // 5px tolerance, so the cast gate could sit outside its own band and report
- // waiting_distance_310 while the keeper considered itself arrived. 6 covers the
- // keeper band around the new 296 goal instead of fighting it.
- const ringGoal=296,ringTolerance=6,moveFactor=5;
+ // Tolerance 2 against a 310 goal was narrower than the distance keeper's own
+ // band, so the cast gate could report waiting_distance_310 while the keeper
+ // considered itself arrived. 5 matches the keeper/positioning band exactly
+ // (305..315 around the 310 goal) without letting a cast fire from further out.
+ const ringGoal=310,ringTolerance=5,moveFactor=5;
  function ringGoalFor(kind){
   const explicit=Number(W.KVPV_FAR_STANDOFF?.goalFor?.(kind));
   if(Number.isFinite(explicit)&&explicit>0)return explicit;

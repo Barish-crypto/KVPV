@@ -772,13 +772,11 @@ export function initialize(){
   const CFG={min:300,max:310,goal:302,tolerance:5,scanMs:1,basicOnly:false,basicAnimationSpeed:99,tqBasicVisualSpeed:1,tqTuyetHocVisualSpeed:99,clientPaceMs:null,afterTHWaitMs:0,moveWaitMs:150,castTtlMs:3500,minCastConfirmations:2,paceMs:1,tqThPaceMs:1,basicAskMs:500,basicRetryMs:0,targetGraceMs:1500,basicBiasEvery:1,basicFairEvery:12,askDedupeMs:0,basicNativeOrder:true,thAnimGuardMs:400,thAnimMaxMs:2500,tailCutWindowMs:250,positionCastBypassMs:2500,commitWindowMs:120,stallMs:1500,stallRetryMs:1000,towerBasicFirst:false};
   // All three far-ring scopes live in the 300..310 cast band and stand at its
   // outer 310 edge with no extra tolerance.
-  // User order 2026-12-09 ("duyet"): stand one step closer than 310/300/310 so
-  // the four ults that only landed ~23% at 304 (1008/1007/1004/1003 in the
-  // measured dump) get a chance at a shorter flight. 288 keeps a 8px margin over
-  // the measured boss client range (280) - this is NOT the melee standoff (220).
-  // Fully reversible at runtime without a build:
-  //   KVPV_FAR_STANDOFF.configure({goal:310,min:300,max:310})
-  const FAR_RING_GOAL=296,FAR_RING_MIN=288,FAR_RING_MAX=304;
+  // User order 2026-12-09: 305..310, floor 305. The 296 step-in was rejected
+  // from live play ("296 chet ngay"). Kept in sync with FAR_STANDOFF_* in
+  // 00-far-scope; this pair is only the standalone fallback.
+  // Runtime: KVPV_FAR_STANDOFF.configure({goal:310,min:305,max:310})
+  const FAR_RING_GOAL=310,FAR_RING_MIN=305,FAR_RING_MAX=310;
   const FAR_MELEE_GOAL=240,FAR_MELEE_MIN=220,FAR_MELEE_MAX=260;
   // The waypoint epsilon absorbs Math.hypot float noise; it is not a 300..310
   // tolerance and never accepts the neighbouring integer.
