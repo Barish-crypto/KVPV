@@ -824,13 +824,13 @@ export function initialize(){
   // the client is least able to absorb it. The native cooldown stays the primary
   // gate; this bucket only stops the package from outrunning it. Read-only
   // override: window.KVPV_MAX_CASTS_PER_SEC (1..120) applies to every scope.
-  // User approval 2026-12-09: 10/5 -> 14/7. Honest note: with the 500ms basic
-  // gap and the ult pose wait this cap is no longer the binding constraint
-  // (measured skips 495 while basics ran at 10/s; basics now run at ~2/s), so
-  // this is headroom for the ult slots rather than an immediate gain. The
-  // disconnect mechanism below is unchanged - only the number moved.
-  // Read-only override stays: window.KVPV_MAX_CASTS_PER_SEC (1..120).
-  const CAST_RATE_TOWER=14,CAST_RATE_OTHER=7;
+  // User order 2026-12-09: raise to 100/s ("nang len cast 100 di, bth"). This is
+  // effectively no self-throttle - the native cooldown becomes the only gate.
+  // The disconnect mechanism documented above is NOT removed, it is now an
+  // accepted risk; the bucket and the 1s sliding guard still work, they just
+  // never bind. Revert instantly without a build:
+  //   window.KVPV_MAX_CASTS_PER_SEC = 14
+  const CAST_RATE_TOWER=100,CAST_RATE_OTHER=100;
   // castBudgetOk() runs on every ask of a 1 ms scan, and with the cap binding it
   // is refused on almost every tick (measured: 4656 skips against 544 casts, ~44
   // asks/s). Each of those asks used to build a fresh FAR_SCOPE.status() object
