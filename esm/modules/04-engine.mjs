@@ -35091,12 +35091,10 @@ function enterRetreat(c,h,t){
 
 
 
-  try{__getKVPV96()?._enter?.({at:t,bossId:S.bossId,
-
-    bossTypeId:prop(c.boss,'occ'),bossName:prop(c.boss,'name'),hpPct:h.pct});}
-
-  catch(e){v122Log('advisor-error',{message:String(e)});V122S.errors++;}
-
+  // The V12.2 advisor global was removed from esm/api.mjs together with its
+  // module. __getKVPV96 was never re-imported, so this call threw a
+  // ReferenceError on every retreat and flooded diagnostics. Retreat telemetry
+  // is owned by v122Log/V122S; there is no external advisor to notify.
   newWaypoint(b,p,t);
 
   sendMove(t);
@@ -35113,10 +35111,7 @@ __esmLocal2024=enterRetreat;
 
     if(S.phase!=='RETREAT')return;
 
-    try{__getKVPV96()?._exit?.({at:clock(),hpPct:S.lastHpPct,reason});}
-
-    catch(e){v122Log('advisor-error',{message:String(e)});V122S.errors++;}
-
+    // See enterRetreat: the V12.2 advisor provider no longer exists.
     S.phase='FIGHT';
 
     restoreGuard();
@@ -39119,9 +39114,9 @@ __esmLocal2259=start;
 
   function stop(reason='Manual stop'){
 
-    // V12.2: close an incomplete retreat without counting it as a successful return.
-
-    try{__getKVPV96()?._abort?.(reason);}catch(_){__getKVPV94()?.diagnostics?.record(_);}
+    // The V12.2 advisor that used to close an incomplete retreat is gone;
+    // its dangling getter threw here on every stop. Retreat state is owned by
+    // this controller and is reset by its own stop path.
 
     // End only telemetry session; no game state or RPC is changed.
 

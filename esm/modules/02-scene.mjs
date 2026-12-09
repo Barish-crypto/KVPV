@@ -330,8 +330,22 @@ export function initialize(){
       if(W._Ba?._rJ?._O$?.ins?.isDead===true)return {ok:false,reason:'dead'};
       if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return {ok:false,reason:'user_ui'};
       if(W.KVPV_ENTRY_POLICY?.manual===true)return {ok:false,reason:'manual_entry_policy'};
-      if(W.KVPV_EVENT_PRIORITY?.hold?.()===true)return {ok:false,reason:'event_hold'};
+      if(W.KVPV_EVENT_PRIORITY?.hold?.())return {ok:false,reason:'event_hold'};
       if(W.document?.hidden===true)return {ok:false,reason:'hidden'};
+      // A relogin tears down the socket, so it is the one recovery that can
+      // look to the player like a spontaneous server disconnect. Only two
+      // callers own a verified unrecoverable scene: a far-ring stage, and a
+      // type-35 TQ instance the client mislabels common. A plain common map is
+      // never a stalled scene - 11-auto-tianquan's common-stage exit can still
+      // escalate from there, and doing so dropped a live actor out of the game.
+      const common=W._Ba?._$a?.SceneUtil?.isCommonScene===true;
+      const tq=W.KVPV_TQ_SCOPE?.status?.();
+      const verifiedCommonStage=common&&tq?.inside===true&&Number(tq?.type)===35;
+      if(common&&!verifiedCommonStage)return {ok:false,reason:'common_scene_not_stalled'};
+      // Never relogin while a fight is live: the exit watchdog can report a
+      // swallowed request one tick before the owner reaches FIGHT.
+      const hr=W.KVPV_HITRUN1?.status?.(false);
+      if(hr?.running===true&&hr.phase==='FIGHT')return {ok:false,reason:'combat_active'};
       const main=W.Main?.instance;
       if(!main||typeof main.reloginHandler!=='function')return {ok:false,reason:'no_relogin_api'};
       const store=W.sessionStorage;
