@@ -11,11 +11,13 @@
  * Never: không gọi claim(), không giả tầm skill, không override input tay hay
  *   moveTo của ring recovery.
  * Watch: C={distance:310,tolerance:2,pollMs:250,minMoveMs:800,stallMs:1200,
- *   stallEpsilon:0.5,stallDetourRad:PI/6}; S.ownMovePending;
+ *   stallEpsilon:0.5,stallDetourRad:PI/6,resyncMs:15000}; S.ownMovePending;
  *   ringRecoveryPasses/ringRecoveryHolds/blockedApproaches;
- *   S.stallStops/stallRetries/stallAngle/stallLast.
+ *   S.stallStops/stallRetries/stallAngle/stallLast;
+ *   S.retargets/reacquireMisses (native selection), S.resyncs/resyncMisses
+ *   (walk back to 08's lastBossPos when the client dropped the boss).
  * Debug: KVPV_RANGE_KEEP310.status() -> reason, goal, distance, ownMovePending,
- *   ringRecoveryPasses, moveGuard, stallStops, stallLast.
+ *   ringRecoveryPasses, moveGuard, stallStops, stallLast, resyncs, resyncMisses.
  * Trap: waypoint radial trong ringRecovery chỉ được pass khi |dWay-goal|<=0.001.
  * Self-heal: một path native có thể kẹt "running" trên waypoint bị chặn, và mọi
  *   module đều gate bằng running()!==true nên nhân vật đứng im vĩnh viễn. Khi
@@ -58,8 +60,8 @@ export function initialize(){
 'use strict';
 const W=window,actor=String(W.__KVPV_OWN_ACTOR_ID||''),prev=__getKVPV5();
 prev?.stop?.();
-const C={distance:310,tolerance:2,pollMs:250,minMoveMs:800,stallMs:1200,stallEpsilon:0.5,stallDetourRad:Math.PI/6};
-const S={enabled:false,timer:null,lastMoveAt:0,moves:0,distance:null,scope:'OUTSIDE',reason:'off',error:'',lastScopeAt:0,hpPct:null,retreats:0,ownMovePending:false,arrivalStops:0,stallStops:0,stallRetries:0,stallAngle:0,stallLast:null};
+const C={distance:310,tolerance:2,pollMs:250,minMoveMs:800,stallMs:1200,stallEpsilon:0.5,stallDetourRad:Math.PI/6,resyncMs:15000,resyncCooldownMs:30000,resyncStopRadius:20};
+const S={enabled:false,timer:null,lastMoveAt:0,moves:0,distance:null,scope:'OUTSIDE',reason:'off',error:'',lastScopeAt:0,hpPct:null,retreats:0,ownMovePending:false,arrivalStops:0,stallStops:0,stallRetries:0,stallAngle:0,stallLast:null,resyncs:0,resyncMisses:0,resyncStartAt:0,resyncAnchorKey:'',resyncCooldownUntil:0,anchorAt:0,anchorCache:null};
 const FAR_KINDS=new Set(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
 const owned=__captureESMFunction((__esmLocal1=(()=>actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
 const pos=__captureESMFunction((__esmLocal2=(o=>{const p=o?.property?.get?.('position');return Number.isFinite(Number(p?.x))&&Number.isFinite(Number(p?.y))?{x:Number(p.x),y:Number(p.y)}:null;})),"pos");
@@ -165,6 +167,98 @@ function guardApproach(mover,role,target){
 }
 __esmLocal4=guardApproach;
 
+// Native target reacquire. Two facts measured live over CDP (2026-12-09):
+//  - combat.testTarget() has NO distance condition, so setTarget(entity) sticks
+//    at any range; the only filters are valid/hidden/self/friendly.
+//  - the client keeps its own role table (manager._Qkt) and drops the boss from
+//    it once the actor stops tracking it. In that state getRoles() holds only
+//    the local actor and selectTar(1,-1) - which is a selection MODE re-arm
+//    (`selectTarType=_t`, not an assignment) - clears the target again a moment
+//    later. Nothing can select a boss the client no longer knows about, so the
+//    actor has to walk back into the client's sync radius. That is the freeze.
+function nativeBoss(role,occ){
+ const manager=W._C?._Ba?.instance,a=pos(role);
+ if(!manager||!a||typeof manager.findNearMonster!=='function')return null;
+ // findNearMonster(x,y,radius,occ,excludeId,actorStateMask): radius is squared
+ // internally, occ 0 means any, excludeId 0 means none, 64 is the native
+ // default state mask.
+ const hits=[];
+ for(const want of [Number(occ)>0?Number(occ):0,0]){
+  if(hits.length)break;
+  let hit=null;
+  try{hit=manager.findNearMonster(a.x,a.y,2000,want,0,64);}catch(_){hit=null;}
+  if(hit)hits.push(hit);
+ }
+ for(const r of hits){
+  if(!r||r.isValid===false)continue;
+  if(Number(r.property?.get?.('type'))!==1)continue;
+  const hp=r.property?.get?.('hp');
+  if(Array.isArray(hp)&&!(Number(hp[0])>0))continue;
+  return r;
+ }
+ return null;
+}
+// 08 records every eligible boss position. When the client loses the boss that
+// anchor is the only known place to walk back to; 08's centre probe walks to
+// the same point, so never start a second path while its probe is in flight.
+function resyncAnchor(now){
+ // Ring recovery already owns a radial waypoint; never issue a second one.
+ if(W.KVPV_MOVE_ATTACK?.ringRecovery?.()===true)return null;
+ if(now-Number(S.anchorAt||0)<1000)return S.anchorCache||null;
+ S.anchorAt=now;
+ let out=null;
+ try{
+  const st=W.KVPV_TH300?.status?.();
+  if(st&&st.centreTap?.active!==true){
+   const p=st.lastBossPos,x=Number(p?.x),y=Number(p?.y);
+   if(Number.isFinite(x)&&Number.isFinite(y))out={x,y};
+  }
+ }catch(_){out=null;}
+ S.anchorCache=out;
+ return out;
+}
+function resyncWalk(mover,role,now){
+ const a=pos(role),anchor=resyncAnchor(now);
+ if(!a||!anchor){S.reason='resync_no_anchor';return false;}
+ const key=Math.round(anchor.x)+','+Math.round(anchor.y);
+ if(S.resyncAnchorKey!==key){S.resyncAnchorKey=key;S.resyncStartAt=now;}
+ if(now<Number(S.resyncCooldownUntil||0)){S.reason='resync_cooldown';return true;}
+ if(now-Number(S.resyncStartAt||0)>C.resyncMs){
+  // One bounded attempt, then a cooldown: the boss may simply be gone (wave
+  // over, run lost), and an endless walk would drag the actor off the ring.
+  stopOwnPath();S.resyncMisses=(Number(S.resyncMisses)||0)+1;
+  S.resyncStartAt=0;S.resyncAnchorKey='';S.resyncCooldownUntil=now+C.resyncCooldownMs;
+  S.reason='resync_anchor_exhausted';return true;
+ }
+ const d=Math.hypot(a.x-anchor.x,a.y-anchor.y);
+ // Walk to the anchor itself, not to the ring around it: standing 310 away from
+ // an empty spot never brings the boss back into the client's table, which is
+ // the only way the target can be re-selected. The walk ends on its own as soon
+ // as the client re-syncs the boss (the next tick sees an eligible target and
+ // the normal ring logic walks back out).
+ if(d<=C.resyncStopRadius){stopOwnPath();S.reason='resync_anchor_reached_no_boss';return true;}
+ // A native path left running on a blocked waypoint freezes every module, and
+ // this walk runs precisely when nothing else is driving the actor.
+ if(mover.running?.()===true){
+  if(!stall.at){stall.at=now;stall.x=a.x;stall.y=a.y;}
+  else if(now-stall.at>=C.stallMs){
+   if(Math.hypot(a.x-stall.x,a.y-stall.y)<C.stallEpsilon){
+    try{mover.stop?.();}catch(e){S.error=String(e?.message??e);}
+    S.stallStops=(Number(S.stallStops)||0)+1;
+   }
+   stall.at=now;stall.x=a.x;stall.y=a.y;
+  }
+  S.reason='resync_native_move_in_flight';return true;
+ }
+ stall.at=0;stall.x=null;stall.y=null;
+ if(now-Number(S.lastMoveAt||0)<C.minMoveMs){S.reason='resync_throttled';return true;}
+ const x=anchor.x,y=anchor.y;
+ if(!Number.isFinite(x)||!Number.isFinite(y)){S.reason='resync_invalid_waypoint';return true;}
+ mover.moveTo(x,y);ownPath={mover,target:null};S.ownMovePending=true;S.lastMoveAt=now;S.moves++;
+ S.resyncs=(Number(S.resyncs)||0)+1;S.reason='resync_walk_to_last_boss';
+ return true;
+}
+
 function tick(){
  if(!S.enabled||!owned()){releaseHook();stopOwnPath();return;}
  try{
@@ -181,48 +275,65 @@ function tick(){
   const boss=__getKVPV3()?.expeditionFinalTarget?.();
   if(boss&&boss!==target){combat.setTarget(boss);target=combat.target||boss;}
  }
- // A revived/shifted Thiên Quan actor can be parked far from the live Boss
- // with no native target: selectTar(1,-1) only finds monsters inside the
- // mover radius, so reacquire keeps firing while range keeper waits here.
- // Select the configured Boss explicitly from the native role list, the same
- // native setTarget path already used for EXPEDITION. No RPC, no lane steal.
- // Target reacquire. Every far-ring controller gates on targetEligible(), and
- // nothing re-selected the Boss once the native target was lost: 09 yields to
- // TH300, TH300's stall watchdog bails out when there is no live target, and
- // selectTar(1,-1) only sees monsters inside the mover radius. The actor then
- // stands still with "waiting_native_target_or_mover" forever - the freeze the
- // user reported as "chua target duoc boss nen bi do".
- // The old block was Thien Quan only, required mission===true, and returned an
- // empty candidate list whenever expectedOcc was 0, so it could not recover at
- // all in those states (and never on Linh Lung / Phu Van). Bounded to one
- // attempt per second; native target/cooldown/range stay authoritative.
+ // Target reacquire ladder. Every far-ring controller gates on targetEligible(),
+ // and nothing re-selected the Boss once the native target was lost: 09 yields
+ // to TH300, TH300's stall watchdog bails out when there is no live target, and
+ // selectTar(1,-1) only re-arms the client's own nearest-monster scan. The
+ // actor then stands still with "waiting_native_target_or_mover" forever - the
+ // freeze the user reported as "chua target duoc boss nen bi do".
+ // Step 1: select the Boss straight from the client's role table. Bounded to one
+ // attempt per second; native testTarget/target validity stay authoritative.
  if(scope?.inside===true&&FAR_KINDS.has(String(scope?.kind))&&!targetEligible(scope,target)&&
     typeof combat?.setTarget==='function'){
   const now=Date.now();
   if(now-Number(S.lastRetargetAt||0)>=1000){
    S.lastRetargetAt=now;
    const occ=Number(scope?.expectedOcc);
-   const roles=Object.values(W._C?._Ba?.instance?.getRoles?.()||{});
-   const alive=roles.filter(function(r){return r&&r.property&&Number(r.property.get('type'))===1&&r.isDead!==true;});
-   const a=pos(role);
-   const pick=function(list){
-    let best=null,bd=Infinity;
-    for(const r of list){const p=pos(r);if(!a||!p)continue;const dd=Math.hypot(a.x-p.x,a.y-p.y);if(dd<bd){bd=dd;best=r;}}
-    return best||list[0]||null;
-   };
-   // Prefer the occ the stage config advertises; fall back to the nearest live
-   // type-1 entity, because a Thiên Quan wave can hand off to a boss whose occ
-   // the config never advertised.
-   const byOcc=occ>0?alive.filter(function(r){return Number(r.property.get('occ'))===occ;}):[];
-   const boss=pick(byOcc)||pick(alive);
-   if(boss&&boss!==target){combat.setTarget(boss);target=combat.target||boss;S.retargets=(Number(S.retargets)||0)+1;}
-   else if(!boss&&typeof W._Ba?._rJ?._O$?.ins?.selectTar==='function'){
-    W._Ba._rJ._O$.ins.selectTar(1,-1);target=combat.target||target;
-    S.reacquireMisses=(Number(S.reacquireMisses)||0)+1;
-   }else if(!boss)S.reacquireMisses=(Number(S.reacquireMisses)||0)+1;
+   let boss=nativeBoss(role,occ);
+   if(!boss){
+    const roles=Object.values(W._C?._Ba?.instance?.getRoles?.()||{});
+    const alive=roles.filter(function(r){return r&&r.property&&Number(r.property.get('type'))===1&&r.isDead!==true;});
+    const a=pos(role);
+    const pick=function(list){
+     let best=null,bd=Infinity;
+     for(const r of list){const p=pos(r);if(!a||!p)continue;const dd=Math.hypot(a.x-p.x,a.y-p.y);if(dd<bd){bd=dd;best=r;}}
+     return best||list[0]||null;
+    };
+    // Prefer the occ the stage config advertises; fall back to the nearest live
+    // type-1 entity, because a Thiên Quan wave can hand off to a boss whose occ
+    // the config never advertised.
+    const byOcc=occ>0?alive.filter(function(r){return Number(r.property.get('occ'))===occ;}):[];
+    boss=pick(byOcc)||pick(alive);
+   }
+   if(boss){
+    if(boss!==target)combat.setTarget(boss);
+    const got=combat.target;
+    // setTarget() silently keeps the old target when testTarget() rejects, so
+    // only a read-back counts as a real selection.
+    if(got&&got!==target&&targetEligible(scope,got)){target=got;S.retargets=(Number(S.retargets)||0)+1;}
+    else S.reacquireMisses=(Number(S.reacquireMisses)||0)+1;
+   }else if(typeof W._Ba?._rJ?._O$?.ins?.selectTar==='function'){
+    // Last resort: re-arm the client's own scan. It cannot invent a boss the
+    // client dropped, so this only helps when the table lookup missed a spawn.
+    W._Ba._rJ._O$.ins.selectTar(1,-1);
+    const got=combat.target;
+    if(got&&targetEligible(scope,got)){target=got;S.retargets=(Number(S.retargets)||0)+1;}
+    else S.reacquireMisses=(Number(S.reacquireMisses)||0)+1;
+   }else S.reacquireMisses=(Number(S.reacquireMisses)||0)+1;
   }
  }
- if(!mover||typeof mover.moveTo!=='function'||!targetEligible(scope,target)){S.reason='waiting_native_target_or_mover';releaseHook();stopOwnPath();return;}
+ const targetOk=targetEligible(scope,target);
+ if(targetOk){S.resyncStartAt=0;S.resyncAnchorKey='';S.resyncCooldownUntil=0;}
+ else{
+  // Only a genuinely absent boss justifies leaving the ring. A live but
+  // ineligible target is a Tian Quan wave mob: the actor must keep sweeping it
+  // from where it stands, so never walk back to the boss core for that.
+  const hpNow=target?.property?.get?.('hp'),
+   absent=!target||target.isValid===false||(Array.isArray(hpNow)&&!(Number(hpNow[0])>0));
+  if(absent&&mover&&typeof mover.moveTo==='function'&&scope?.inside===true&&
+     FAR_KINDS.has(String(scope?.kind))&&resyncWalk(mover,role,Date.now()))return;
+ }
+ if(!mover||typeof mover.moveTo!=='function'||!targetOk){S.reason='waiting_native_target_or_mover';releaseHook();stopOwnPath();return;}
  const a=pos(role),b=pos(target);
  if(!a||!b){S.reason='waiting_positions';releaseHook();stopOwnPath();return;}
  const d=Math.hypot(a.x-b.x,a.y-b.y);S.distance=Math.round(d*100)/100;

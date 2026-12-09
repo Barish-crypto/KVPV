@@ -4036,7 +4036,8 @@ __esmLocal246=unlisten;
       thCalibration.autoLocked=false;thCalibration.skillId=null;thCalibration.completedAt=null;
       thCalibration.reason='new_boss_recalibration';ST.mode='SCAN';
     }
-    ST.target=t;ST.targetKey=targetKey;ST.positionSample=null;ST.positionRetries=0;ST.positionOffset=0;
+    ST.target=t;ST.targetKey=targetKey;ST.lastGoodTarget=t;ST.lastGoodTargetKey=targetKey;ST.graceUntil=0;
+    ST.positionSample=null;ST.positionRetries=0;ST.positionOffset=0;
     ST.positionCommands=0;ST.positionPause=null;ST.positionRecovery=0;ST.arrivalSample=null;ST.arrivalSnap=false;
     ST.basicImpactSerial=null;ST.lastInvocation=-Infinity;ST.lastDispatchAt=Date.now();ST.skillCursor=0;ST.moveGoal=null;ST.lastMove=-Infinity;
     ST.positioning=true;ST.lastOwnerPhase=null;burst.nextAt=0;
@@ -4735,12 +4736,21 @@ __esmLocal266=bind;
         // session for targetGraceMs while the same boss is still alive in the
         // same scene. Casting is unaffected: every hook reads the live target,
         // so nothing is ever cast at a stale object during the grace.
-        const graceMs=Math.max(0,Number(CFG.targetGraceMs)||0),
-          sameBoss=!!ST.target&&!!ST.targetKey&&ST.target.isValid!==false&&String(ST.targetKey).endsWith('/'+String(scene()));
+        // The anchor must survive unlisten(): that call nulls ST.target, so the
+        // first tick after a drop always failed this check, unlisten() ran on
+        // every later tick too, and the grace window never covered a real loss.
+        const anchorTarget=ST.target||ST.lastGoodTarget,
+          anchorKey=ST.targetKey||ST.lastGoodTargetKey,
+          graceMs=Math.max(0,Number(CFG.targetGraceMs)||0),
+          sameBoss=!!anchorTarget&&!!anchorKey&&anchorTarget.isValid!==false&&String(anchorKey).endsWith('/'+String(scene()));
         if(graceMs>0&&sameBoss){
           const nowMs=Date.now();
-          if(!ST.targetLostAt)ST.targetLostAt=nowMs;
-          if(nowMs-ST.targetLostAt<=graceMs){
+          // A one-shot deadline, not a per-tick countdown: unlisten() below
+          // clears ST.targetLostAt, so the old test restarted the window every
+          // tick once the anchor survived the teardown.
+          if(!ST.graceUntil)ST.graceUntil=nowMs+graceMs;
+          if(nowMs<=ST.graceUntil){
+            ST.targetLostAt=ST.graceUntil-graceMs;
             if(FAR_RING_SCOPES.includes(String(scope?.kind??''))){
               const ct=ST.centerTap;
               if(ct.active&&ct.probe)centreTapTick(r,scope,null,ct.key,{pos:ct.pos||ST.lastBossPos,probe:true});
@@ -5309,7 +5319,7 @@ __esmLocal299=status;
 
       positionTolerance:CFG.tolerance,positionRetries:ST.positionRetries,positionCastBypass:ST.positionCastBypass??0,positionStaleClears:ST.positionStaleClears??0,positionCastBypassMs:CFG.positionCastBypassMs,stallWatchdog:{ms:CFG.stallMs,retryMs:CFG.stallRetryMs,recoveries:ST.stallRecoveries??0,strictFallbacks:ST.strictFallbacks??0,ownerRestarts:ST.ownerRestarts??0,ownerFailStreak:ST.ownerFailStreak??0,ownerLast:ST.ownerLast??null,last:ST.stallLast??null,nextInMs:Math.max(0,(Number(ST.stallNextAt)||0)-Date.now()),ownerNextInMs:Math.max(0,(Number(ST.ownerNextAt)||0)-Date.now()),dispatchAgeMs:ST.lastDispatchAt?Date.now()-Number(ST.lastDispatchAt):null},positionWaypointExtra:ST.positionOffset,nativeArrivalSnap:ST.arrivalSnap,nativeArrivalExtraTolerance:ST.arrivalSnap?1:0,movementCommands:ST.moves,recoveryResumes:ST.resumes,hitrunPhase:ST.lastOwnerPhase,
 
-      positioning:ST.positioning,castBlock:ST.castBlock,blockedBy:ST.blockedBy,ringRecovery:{at:ST.ringRecoveryAt,distance:ST.ringRecoveryDistance,retries:ST.ringRecoveryRetries},centreTap:{...ST.centerTap},centreTapMs:{inMs:CENTRE_TAP_IN_MS,outMs:CENTRE_TAP_OUT_MS,stallMs:CENTRE_TAP_STALL_MS,radius:CENTRE_TAP_RADIUS,scopes:FAR_RING_SCOPES.slice()},lastBossKey:ST.lastBossKey,lastBossPos:ST.lastBossPos?{...ST.lastBossPos}:null,farRecoveries:ST.farRecoveries||0,radialFallbacks:Number(ST.radialFallbacks)||0,approachFallbacks:Number(ST.approachFallbacks)||0,nonRingTarget:ST.nonRingTarget??null,farRecoveryLast:ST.farRecoveryLast??null,paceMs:currentPace(),scanMs:CFG.scanMs,scheduledScanMs:ST.scheduledScanMs,effectiveScanMs:effectiveScanMs(),castRateCap:{cap:castRateCap(),tower:CAST_RATE_TOWER,other:CAST_RATE_OTHER,skips:castBudget.skips,inWindow:castBudget.secCount,override:Number.isFinite(Number(W.KVPV_MAX_CASTS_PER_SEC))?Number(W.KVPV_MAX_CASTS_PER_SEC):null},farAskGapMs:Number(W.KVPV_FAR_ASK_GAP_MS??30),adaptivePacing:pacer?.status()??null,fastCasts:ST.fastCasts,blockedNativeSteering:ST.blockedSteering,
+      positioning:ST.positioning,castBlock:ST.castBlock,blockedBy:ST.blockedBy,ringRecovery:{at:ST.ringRecoveryAt,distance:ST.ringRecoveryDistance,retries:ST.ringRecoveryRetries},centreTap:{...ST.centerTap},centreTapMs:{inMs:CENTRE_TAP_IN_MS,outMs:CENTRE_TAP_OUT_MS,stallMs:CENTRE_TAP_STALL_MS,radius:CENTRE_TAP_RADIUS,scopes:FAR_RING_SCOPES.slice()},lastBossKey:ST.lastBossKey,lastBossPos:ST.lastBossPos?{...ST.lastBossPos}:null,lastGoodTargetKey:ST.lastGoodTargetKey??null,graceLeftMs:ST.graceUntil?Math.max(0,ST.graceUntil-Date.now()):0,farRecoveries:ST.farRecoveries||0,radialFallbacks:Number(ST.radialFallbacks)||0,approachFallbacks:Number(ST.approachFallbacks)||0,nonRingTarget:ST.nonRingTarget??null,farRecoveryLast:ST.farRecoveryLast??null,paceMs:currentPace(),scanMs:CFG.scanMs,scheduledScanMs:ST.scheduledScanMs,effectiveScanMs:effectiveScanMs(),castRateCap:{cap:castRateCap(),tower:CAST_RATE_TOWER,other:CAST_RATE_OTHER,skips:castBudget.skips,inWindow:castBudget.secCount,override:Number.isFinite(Number(W.KVPV_MAX_CASTS_PER_SEC))?Number(W.KVPV_MAX_CASTS_PER_SEC):null},farAskGapMs:Number(W.KVPV_FAR_ASK_GAP_MS??30),adaptivePacing:pacer?.status()??null,fastCasts:ST.fastCasts,blockedNativeSteering:ST.blockedSteering,
 
       castAttempts:ST.castAttempts,confirmedCastHitPairs:ST.confirmedPairs,blockedOtherSkills:ST.blocked,
 
@@ -5823,7 +5833,7 @@ __esmLocal355=setBasicPace;
   function setTargetGrace(ms=1500){
     const n=Number(ms);
     if(!Number.isFinite(n)||n<0||n>10000)throw Error('Target grace must be 0..10000 ms');
-    CFG.targetGraceMs=n;if(n===0)ST.targetLostAt=0;
+    CFG.targetGraceMs=n;if(n===0){ST.targetLostAt=0;ST.graceUntil=0;}
     return {graceMs:CFG.targetGraceMs,hits:ST.targetGraceHits};
   }
 
