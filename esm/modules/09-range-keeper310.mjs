@@ -60,6 +60,7 @@ const W=window,actor=String(W.__KVPV_OWN_ACTOR_ID||''),prev=__getKVPV5();
 prev?.stop?.();
 const C={distance:310,tolerance:2,pollMs:250,minMoveMs:800,stallMs:1200,stallEpsilon:0.5,stallDetourRad:Math.PI/6};
 const S={enabled:false,timer:null,lastMoveAt:0,moves:0,distance:null,scope:'OUTSIDE',reason:'off',error:'',lastScopeAt:0,hpPct:null,retreats:0,ownMovePending:false,arrivalStops:0,stallStops:0,stallRetries:0,stallAngle:0,stallLast:null};
+const FAR_KINDS=new Set(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
 const owned=__captureESMFunction((__esmLocal1=(()=>actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
 const pos=__captureESMFunction((__esmLocal2=(o=>{const p=o?.property?.get?.('position');return Number.isFinite(Number(p?.x))&&Number.isFinite(Number(p?.y))?{x:Number(p.x),y:Number(p.y)}:null;})),"pos");
 function crystalMap(){const id=Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);return id===2992&&Number(W._ft?._po?.ins?.getCfgById?.(id)?.[7])===35&&Number(W._Ba?._$a?._yo?.ins?.intoSce?.[0])===id;}
@@ -185,12 +186,41 @@ function tick(){
  // mover radius, so reacquire keeps firing while range keeper waits here.
  // Select the configured Boss explicitly from the native role list, the same
  // native setTarget path already used for EXPEDITION. No RPC, no lane steal.
- if(scope?.kind==='THIEN'+'_QUAN'&&scope?.inside===true&&scope?.mission===true&&
-    !targetEligible(scope,target)&&typeof combat?.setTarget==='function'){
-  const occ=Number(scope?.expectedOcc);
-  const roles=occ>0?Object.values(W._C?._Ba?.instance?.getRoles?.()||{}):[];
-  const boss=roles.find(function(r){return r?.property&&r.property.get('type')===1&&r.property.get('occ')===occ&&r.isDead!==true;});
-  if(boss&&boss!==target){combat.setTarget(boss);target=combat.target||boss;S.retargets=(S.retargets||0)+1;}
+ // Target reacquire. Every far-ring controller gates on targetEligible(), and
+ // nothing re-selected the Boss once the native target was lost: 09 yields to
+ // TH300, TH300's stall watchdog bails out when there is no live target, and
+ // selectTar(1,-1) only sees monsters inside the mover radius. The actor then
+ // stands still with "waiting_native_target_or_mover" forever - the freeze the
+ // user reported as "chua target duoc boss nen bi do".
+ // The old block was Thien Quan only, required mission===true, and returned an
+ // empty candidate list whenever expectedOcc was 0, so it could not recover at
+ // all in those states (and never on Linh Lung / Phu Van). Bounded to one
+ // attempt per second; native target/cooldown/range stay authoritative.
+ if(scope?.inside===true&&FAR_KINDS.has(String(scope?.kind))&&!targetEligible(scope,target)&&
+    typeof combat?.setTarget==='function'){
+  const now=Date.now();
+  if(now-Number(S.lastRetargetAt||0)>=1000){
+   S.lastRetargetAt=now;
+   const occ=Number(scope?.expectedOcc);
+   const roles=Object.values(W._C?._Ba?.instance?.getRoles?.()||{});
+   const alive=roles.filter(function(r){return r&&r.property&&Number(r.property.get('type'))===1&&r.isDead!==true;});
+   const a=pos(role);
+   const pick=function(list){
+    let best=null,bd=Infinity;
+    for(const r of list){const p=pos(r);if(!a||!p)continue;const dd=Math.hypot(a.x-p.x,a.y-p.y);if(dd<bd){bd=dd;best=r;}}
+    return best||list[0]||null;
+   };
+   // Prefer the occ the stage config advertises; fall back to the nearest live
+   // type-1 entity, because a Thiên Quan wave can hand off to a boss whose occ
+   // the config never advertised.
+   const byOcc=occ>0?alive.filter(function(r){return Number(r.property.get('occ'))===occ;}):[];
+   const boss=pick(byOcc)||pick(alive);
+   if(boss&&boss!==target){combat.setTarget(boss);target=combat.target||boss;S.retargets=(Number(S.retargets)||0)+1;}
+   else if(!boss&&typeof W._Ba?._rJ?._O$?.ins?.selectTar==='function'){
+    W._Ba._rJ._O$.ins.selectTar(1,-1);target=combat.target||target;
+    S.reacquireMisses=(Number(S.reacquireMisses)||0)+1;
+   }else if(!boss)S.reacquireMisses=(Number(S.reacquireMisses)||0)+1;
+  }
  }
  if(!mover||typeof mover.moveTo!=='function'||!targetEligible(scope,target)){S.reason='waiting_native_target_or_mover';releaseHook();stopOwnPath();return;}
  const a=pos(role),b=pos(target);
