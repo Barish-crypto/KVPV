@@ -4586,8 +4586,21 @@ __esmLocal266=bind;
     // An ult animation wait is an intentional pause, not a stall: the ask path
     // returns -1 on purpose until the pose ends, so lastDispatchAt stops
     // advancing for longer than stallMs and the recovery below would fire in the
-    // middle of every Tuyet Hoc. Bounded by the same cap as the wait itself.
-    if(ST.thAnimAt>0&&now-Number(ST.thAnimAt)<Math.max(0,Number(CFG.thAnimMaxMs)||2500))return false;
+    // middle of every Tuyet Hoc.
+    // 2026-12-10: this used to suppress the watchdog for the full thAnimMaxMs
+    // (2500 ms) after every ult commit, regardless of whether the pose was still
+    // playing. ST.thAnimAt is stamped on every TH commit, and with the package
+    // weaving one ult every ~2.4 s the flag was always inside that window:
+    // measured animWait true in 80/80 samples over 20 s while 17 casts landed,
+    // i.e. the last-resort recovery for "the actor stands still and casts
+    // nothing" was permanently off. Suppress only while the pose is really
+    // playing (or the cap has not expired), and release the flag here when it is
+    // not, so the watchdog comes back as soon as the animation ends.
+    if(ST.thAnimAt>0){
+      const waited=now-Number(ST.thAnimAt);
+      if(waited<Math.max(0,Number(CFG.thAnimMaxMs)||2500)&&animationPlaying(r?.c))return false;
+      ST.thAnimAt=0;
+    }
     if(W._Ba?._rJ?._O$?.ins?.isDead===true)return false;
     const target=r?.c?.target;
     if(!target||Number(prop(target,'type'))===4)return false;
