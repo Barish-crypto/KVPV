@@ -27,6 +27,8 @@ Chi tiết: `ARCHITECTURE-NOTES.md` (build · policy · codebase facts: state/ev
 - Probe CDP qua bash: escape `$` trong `_O$` → `_O\$`, nếu không `$?` expand ⇒ lỗi "reading 'ins'" **giả**. Và `cdp-frame-eval.cjs` nhận **biểu thức inline** ở `argv[2]`, không phải đường dẫn file (truyền path ⇒ `SyntaxError: Unexpected token '.'`).
 - **`cat >> file.md` bằng bash làm hỏng UTF-8 tiếng Việt** (mojibake `váº«n`). Ghi `.md` bằng Edit/Write.
 - **Một policy có thể có nhiều cổng.** `tuyet_hoc_first` short-circuit weave ở **2** chỗ (`08:2821` `mapSkillSweep` = map thường, `08:4237` nhánh Tháp). Sửa một chỗ thì nửa còn lại vẫn 100% TH. Trước khi tin "đã sửa xong", `grep -n <tên policy>` và đếm cổng.
+- **Watchdog chạy theo chu kỳ phải có điều kiện "đang khoẻ thì đừng đụng".** `recoverFarRing()` bị `09-modes` gọi mỗi ~4 s và xoá `ST.positioning`/`ST.moveGoal`/`resetRingRecovery()`/`ST.castBlock` + `forceClaim` lane movement **kể cả khi đang cast 0,9/s**. Đo bằng `farRecoveries` tăng 3 trong 12 s lúc `castAttempts` tăng 11.
+- **Cổng "im lặng bỏ qua" phải có counter** (`status().farRecoveryHealthy`), nếu không thì không chứng minh được nó chạy — và không ai biết nó có phải dead code.
 - **Hàm chạy định kỳ trên vòng scan 1 ms**: không gọi `status()` nhiều lần trong cùng một hàm, và **không dùng `status()` khi module đã có accessor boolean** (`isEnabled()`…). `packageDrift` từng dựng `TH300.status()` 7 lần + `TRANSFORM10.status()` (1,1 ms) ⇒ 4,0 ms mỗi 2 s. Đo bằng `performance.now()` bọc N lần gọi, đừng ước lượng.
 
 ## Live

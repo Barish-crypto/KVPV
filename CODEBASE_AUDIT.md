@@ -1618,3 +1618,21 @@ Native chỉ gọi `challenge(mapId)` khi `curWare === cfg[2]`. Sau reset/thoát
 - clone: `skill: ring_recovery_in_progress; đang chờ pose TH (cap 2500ms); xoay: 1 TH mỗi 2 skill thường`
 
 ⇒ Hai acc **không** cast vì đang `ring_recovery_in_progress` (đi vòng ring), không phải vì gói skill. Đây là câu trả lời trực tiếp cho chuỗi câu hỏi "sao acc không cast" trước đó.
+
+## #100 — Bằng chứng nhịp xoay + watchdog phá state khi đang khoẻ (build `5f2936c67b26`)
+
+**Bằng chứng nhịp xoay (lần đầu đo được)**: `KVPV_TH300.dps(false).current.skills` trên acc chính trong Thiên Quan:
+
+| Nhóm | Id | Hits | Damage |
+|---|---|---|---|
+| basic | 8005 | 31 | 639,97 B |
+| basic | 8003 | 1 | 4,11 B |
+| tuyetHoc | 1003/1004/1005/1006/1007 | 5/2/4/3/3 | 158,3/27,9/198,0/75,1/72,7 B |
+
+TH **17 hit** / basic **32 hit** = **1 TH mỗi 1,9 basic**, khớp `cadence: 2`. Đồng thời basic dồn vào 8005 (31/32) ⇒ damage bias đang chạy. Kết luận: weave hoạt động, và **TH đáng 31,3 B/hit so với 20,6 B/hit của basic** (1,5×) — đúng ngưỡng `thWorthSlot` dùng để nâng TH khi đo được lợi thế.
+
+**Lỗi watchdog**: `recoverFarRing()` không chỉ chạy sau một cửa sổ không cast — `09-modes` gọi nó **mỗi chu kỳ watchdog** (cả nhánh `targetOk` lẫn nhánh không). Đo trên `4f429626bf3b`: `farRecoveries` **47 → 50 trong 12 s** (~1 lần/4 s) trong khi `castAttempts` tăng **11** ⇒ actor đang cast 0,9/s mà recovery vẫn chạy. Mỗi lần như vậy nó xoá `ST.positioning`, `ST.moveGoal`, `resetRingRecovery()`, `ST.castBlock` và `forceClaim('08-far-ring-recovery',90,'movement')`. Tự nó là nguồn jitter.
+
+**Sửa**: chỉ bỏ qua khi **chứng minh được là không có gì để cứu** — đang ở band (`tqCastBand`), `ST.castBlock==null`, và có cast trong 3 s (`ST.lastInvocation`). Actor kẹt sẽ trượt ít nhất một điều kiện; lệnh gọi không kèm `reason` (API export) **luôn chạy**. Đếm `status().farRecoveryHealthy` để việc bỏ qua **quan sát được** thay vì im lặng.
+
+**Chưa quan sát được**: lúc kiểm acc ở `ring_recovery_in_progress` (ngoài band, `castAttempts 0`) nên `farRecoveryHealthy` vẫn `0`; nhánh mới chỉ chạy khi actor vào band và đang cast. Cần một ca đứng bắn boss để thấy counter tăng.
