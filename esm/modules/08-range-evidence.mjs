@@ -788,10 +788,11 @@ export function initialize(){
   // exact floating-point distance, so casting must use its own fixed band;
   // otherwise castReady() stays false while radial recovery keeps walking and
   // the actor looks frozen. No SCAN +1 / STRICT +0.2 extras here.
-  // User order 2026-12-11: the three far-ring towers stand at 305..310. The cast
-  // band is goal-5..goal (upper side capped at 310.001, the goal itself).
+  // User order 2026-12-11: the three far-ring towers stand at 305..310 (lower
+  // bound goal-5=305). Keep +TQ_CAST_BAND on the upper side so normal client
+  // moveTo overshoot (310.1..313) never creates a dead zone with 00-skill-pacing.
   const TQ_CAST_BAND=5;
-  function inRingCastBand(d,goal){return Number.isFinite(d)&&Number.isFinite(goal)&&d>=goal-TQ_CAST_BAND&&d<=goal+0.001;}
+  function inRingCastBand(d,goal){return Number.isFinite(d)&&Number.isFinite(goal)&&d>=goal-TQ_CAST_BAND&&d<=goal+TQ_CAST_BAND;}
   function tqCastBand(d,goal=310){
     return outside(d)&&inRingCastBand(d,goal);
   }
