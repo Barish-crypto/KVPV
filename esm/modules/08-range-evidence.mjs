@@ -5882,7 +5882,15 @@ __esmLocal349=dps;
 __esmLocal352=setBurst;
 
 
-  function setInterleaved(enabled=true,distance=302){mixed.enabled=!!enabled;mixed.wantBasic=false;mixed.suspended=false;mixed.unconfirmed=0;
+  function setInterleaved(enabled=true,distance=302){const was=mixed.enabled,on=!!enabled;
+    mixed.enabled=on;
+    // KVPV_SKILL_PACKAGE.applyToScope() re-asserts this on every map handoff and
+    // on every far-ring recovery. Resetting the pending basic preference
+    // unconditionally threw away the basic that was about to fire, so the first
+    // cast after each recovery could never be a basic - the same non-idempotent
+    // setter bug that pinned hitRotate. Only a real state change may reset the
+    // cycle.
+    if(on!==was){mixed.wantBasic=false;mixed.suspended=false;mixed.unconfirmed=0;}
 
     if(mixed.enabled){burst.enabled=false;setDistance(distance);}
 

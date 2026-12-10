@@ -1338,9 +1338,16 @@ __esmLocal24=stop;
       maThan:{enabled:packageRuntime.maThan},transform:{enabled:packageRuntime.transform},dodgeBasic:packageRuntime.dodgeBasic};
   }
   function packageDrift(P=effectivePackage()){
-    const cc=W.KVPV_COMPANION_COMBAT?.status?.()??null,th=W.KVPV_TH300?.status?.(false)??null;
+    const cc=W.KVPV_COMPANION_COMBAT?.status?.()??null,th=W.KVPV_TH300?.status?.(false)??null,far=W.KVPV_FAR_SCOPE?.status?.()??null;
     const maThanDrift=()=>{const s=W.KVPV_TQ_MA_THAN?.status?.();return s?s.enabled!==P.maThan.enabled:false;};
-    const transformDrift=()=>{const s=W.KVPV_TRANSFORM10?.status?.();return s?s.enabled!==P.transform.enabled:false;};
+    // TRANSFORM10.status() builds matchedSkills(), skillCoordinators() and a
+    // native transformed() probe: measured 1.125 ms per call, the single most
+    // expensive item inside drift. The package only needs the boolean, and the
+    // module already publishes a cheap isEnabled() accessor - use it and fall
+    // back to status() only if that accessor is absent.
+    const transformDrift=()=>{const api=W.KVPV_TRANSFORM10;if(!api)return false;
+      const live=typeof api.isEnabled==='function'?api.isEnabled():api.status?.()?.enabled;
+      return typeof live==='boolean'?live!==P.transform.enabled:false;};
     // 75 owns the only dodge observer. If it is not loaded there is nothing to
     // drift: reporting true would make packageAuto re-apply forever on a tab
     // that never loaded the PvP module.
@@ -1375,13 +1382,19 @@ __esmLocal24=stop;
       nativeCooldown:(()=>{const s=W.KVPV_NATIVE_COOLDOWN?.status?.();return s?s.scale!==P.nativeCooldown.scale:false;})(),
       animation:(()=>{const s=W.KVPV_COMBAT_VISUAL?.status?.();return s?(s.factor!==P.animation.factor||s.actorFactor!==P.animation.actorFactor||s.unlimited!==false||s.governor.enabled!==P.animation.governor):false;})(),
       damageFirst:(()=>{const s=W.KVPV_DAMAGE_FIRST?.status?.();return s?s.enabled!==P.damageFirst.enabled||s.fairEvery!==P.damageFirst.fairEvery:false;})(),
-      confirmedTailCut:(()=>{const s=W.KVPV_TH300?.status?.(false);return s?!!s.confirmedBasicTailCut!==P.confirmedTailCut:false;})(),
-      basicBiasEvery:(()=>{const s=W.KVPV_TH300?.status?.(false);return s?Number(s.basicBiasEvery)!==P.basicBiasEvery:false;})(),
-      basicFairEvery:(()=>{const s=W.KVPV_TH300?.status?.(false);return s?Number(s.basicFairEvery)!==P.basicFairEvery:false;})(),
-      anyMap:(()=>{const s=W.KVPV_FAR_SCOPE?.status?.();return s?!!s.anyMap!==P.anyMap:false;})(),
-      askDedupeMs:(()=>{const s=W.KVPV_TH300?.status?.(false);return s?Number(s.askDedupeMs)!==P.askDedupeMs:false;})(),
-      basicAskMs:(()=>{const s=W.KVPV_TH300?.status?.(false);return s?Number(s.basicAskMs)!==P.basicAskMs:false;})(),
-      basicNativeOrder:(()=>{const s=W.KVPV_TH300?.status?.(false);return s?(s.basicNativeOrder===true)!==P.basicNativeOrder:false;})(),
+      // Everything below reads the snapshot taken at the top of this function.
+      // Each field used to call W.KVPV_TH300.status(false) again, so one drift
+      // built that whole object seven times: measured 4.03 ms per call on
+      // build 27449b3e738d against 0.29 ms for a single status(). packageAutoCheck
+      // runs drift every 2 s on a 1 ms scan loop, i.e. a 4 ms stall every two
+      // seconds - a quarter of a 60 fps frame, which is the rhythmic hitch.
+      confirmedTailCut:th?!!th.confirmedBasicTailCut!==P.confirmedTailCut:false,
+      basicBiasEvery:th?Number(th.basicBiasEvery)!==P.basicBiasEvery:false,
+      basicFairEvery:th?Number(th.basicFairEvery)!==P.basicFairEvery:false,
+      anyMap:far?!!far.anyMap!==P.anyMap:false,
+      askDedupeMs:th?Number(th.askDedupeMs)!==P.askDedupeMs:false,
+      basicAskMs:th?Number(th.basicAskMs)!==P.basicAskMs:false,
+      basicNativeOrder:th?(th.basicNativeOrder===true)!==P.basicNativeOrder:false,
       maThan:maThanDrift(),
       transform:transformDrift(),
       dodgeBasic:dodgeDrift(),
