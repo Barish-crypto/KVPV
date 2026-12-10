@@ -1381,6 +1381,14 @@ export function initialize() {
     };
     const handlerHealth = new Map();
     const handlerFailureLimit = 3, handlerQuarantineMs = 30000, handlerMaxQuarantines = 3, watchdogTimeoutMs = 15000;
+    // A handler disabled after repeated errors used to stay disabled for the rest
+    // of the session: `state.disabled` had one writer and no clearer, so a single
+    // transient throw (null during a scene switch, a hot-reload race) killed that
+    // red-dot feature until F5. Re-arm it after a bounded cooldown instead. The
+    // crash-loop guard is preserved: re-arming resets `recoveries`, so a handler
+    // that is genuinely broken must burn the full failure -> 30s quarantine ->
+    // 3 quarantines budget again before it is disabled once more.
+    const handlerDisableRetryMs = 300000;
     const redDotWaitTimeoutMs = 30000, redDotWaitQueue = new Map();
     const redDotFailureCooldownMs = 30000, redDotFailureQueue = new Map();
     let redDotDeferralSequence = 0, lastRedDotWaitRefreshAt = -Infinity;
@@ -5474,8 +5482,16 @@ export function initialize() {
     }
 
     function dispatchRegisteredHandler(id, handler) {
-      const now = Date.now(), state = handlerHealth.get(handler) || { failures: 0, quarantinedUntil: 0, recoveries: 0, disabled: false, lastError: '' };
+      const now = Date.now(), state = handlerHealth.get(handler) || { failures: 0, quarantinedUntil: 0, recoveries: 0, disabled: false, disabledAt: 0, lastError: '' };
       handlerHealth.set(handler, state); runtimeHealth.lastHandlerId = id;
+      // Self-heal: a disabled handler gets one probe after the cooldown. It is
+      // not a free pass - the failure budget below is reset, not skipped.
+      if (state.disabled && now - Number(state.disabledAt || 0) >= handlerDisableRetryMs) {
+        state.disabled = false; state.disabledAt = 0; state.recoveries = 0;
+        state.failures = 0; state.quarantinedUntil = 0;
+        state.lastAction = 'handler_rearmed_after_disable';
+        recordHealthEvent('handler_rearmed', { redId: id, handler: handler.name || 'anonymous', afterMs: handlerDisableRetryMs });
+      }
       if (state.disabled || state.quarantinedUntil > now || redDotFailureQueue.get(id)?.retryAt > now) return;
       if (state.quarantinedUntil) {
         state.quarantinedUntil = 0;
@@ -5498,7 +5514,7 @@ export function initialize() {
         if (state.failures >= handlerFailureLimit) {
           state.failures = 0; state.recoveries++;
           if (state.recoveries >= handlerMaxQuarantines) {
-            state.disabled = true; state.quarantinedUntil = 0; state.lastAction = 'handler_disabled_after_repeated_errors';
+            state.disabled = true; state.disabledAt = failedAt; state.quarantinedUntil = 0; state.lastAction = 'handler_disabled_after_repeated_errors';
             recordHealthEvent('handler_disabled', { redId: id, handler: handler.name || 'anonymous', quarantines: state.recoveries });
           } else {
             state.quarantinedUntil = failedAt + handlerQuarantineMs; state.lastAction = 'handler_quarantined_30s';
@@ -6099,6 +6115,7 @@ export function initialize() {
           .map(([handler, state]) => ({
             handler: handler.name || 'anonymous', redId: state.lastRedId ?? null, failures: state.failures,
             quarantinedUntil: state.quarantinedUntil, recoveries: state.recoveries, disabled: state.disabled === true,
+            disabledAt: state.disabledAt ?? 0, rearmInMs: state.disabled ? Math.max(0, handlerDisableRetryMs - (Date.now() - Number(state.disabledAt || 0))) : 0,
             lastFailureAt: state.lastFailureAt ?? 0, lastAction: state.lastAction ?? '', error: state.lastError
           }));
         const blockers = blockingRedIds().slice(0, 32).map(redId => {

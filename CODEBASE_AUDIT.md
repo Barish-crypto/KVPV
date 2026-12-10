@@ -1998,3 +1998,29 @@ if(W.KVPV_EVENT_PRIORITY?.hold?.()===true)return ...   // luôn false  -> cổng
 **Rủi ro đã cân nhắc**: 11 cổng bật cùng lúc là thay đổi hành vi thật. Chúng chỉ bật khi `hold()` khác `null`, mà `hold()` đã tự trả `null` khi `phase==='upcoming'` và đang trong boss vòng xa (dòng 287-292) hoặc trong `BOSS_DEFER_KINDS` (dòng 293-297) ⇒ lúc farm bình thường không đổi gì. Với sự kiện **thủ công** (`tranh_ba_tu_phuong`, `chien_doi`) không có đường vào đã kiểm, việc các module đứng xuống **chính là** điều kiện để người chơi tự vào — đúng thiết kế "hold chỉ là nhắc". Tắt khẩn cấp: `KVPV_EVENT_PRIORITY.stop()` làm `hold()` trả `null` ⇒ cả 11 cổng trở lại như cũ ngay, không cần revert code.
 
 **Vẫn chưa sửa (cần user duyệt, là policy)**: khi `hold()` đang giữ stage mà actor ở trong map không phải map ải và không phải Thiên Quan (Linh Lung / Phù Văn), `yieldStage()` không xin thoát ( `inside===false`, `tqInside===false`) nên `enterOpening()` đứng ở `waiting_stage_exit_before_entry` tới hết cửa. Comment `62:152-155` nói rõ đây là quyết định cố ý ("boss maps with no verified event exit must keep farming"). Đổi nó là đổi policy — chưa làm.
+
+### #119 — handler red-dot bị tắt vĩnh viễn: cờ 1 writer + 0 clearer (build `04c8034828ae`)
+
+`01-red-dot-module` có chính sách lỗi tốt: 3 lần throw → quarantine 30 s → sau 3 lần quarantine → `state.disabled = true`. Nhưng `disabled` là **vĩnh viễn trong phiên**: quét toàn repo, `state.disabled` chỉ có **một chỗ ghi `true`** (`01:5501`) và **không có chỗ nào ghi `false`**, không `delete`, không reset. `markSuccess()` chỉ zero `failures`, không đụng `recoveries`/`disabled`.
+
+**Hệ quả**: một throw thoáng qua (đọc `null` đúng lúc chuyển cảnh, race khi hot-reload) đủ để giết **vĩnh viễn** một tính năng red-dot — thưởng ngày, điểm danh, một mục leo tháp — và người dùng phải F5. Đúng lớp bẫy đã trả giá: *"Cờ 1 writer + 0 clearer = latch chết"* (tiền lệ `__KVPV_UNIVERSAL_HALTED`).
+
+**Sửa**: thêm `handlerDisableRetryMs = 300000` và một nhánh re-arm có biên trong `dispatchRegisteredHandler`:
+
+```js
+if (state.disabled && now - Number(state.disabledAt || 0) >= handlerDisableRetryMs) {
+  state.disabled = false; state.disabledAt = 0; state.recoveries = 0;
+  state.failures = 0; state.quarantinedUntil = 0;
+  state.lastAction = 'handler_rearmed_after_disable';
+  recordHealthEvent('handler_rearmed', {...});
+}
+```
+
+Không phải "tha bổng": re-arm **reset** ngân sách lỗi chứ không bỏ qua nó, nên handler hỏng thật vẫn phải burn lại đủ 3 failure → 30 s → 3 quarantine rồi mới bị tắt lần nữa ⇒ tối đa một lần thử mỗi 5 phút, không spin. `disabledAt` được set khi tắt và phơi ra `health()` (`disabledAt`, `rearmInMs`) để chứng minh watchdog chạy — theo đúng luật "cổng im lặng phải có counter".
+
+**Quét cùng lớp, không sửa vì là gate tài nguyên cố ý**:
+- `04:31783` `sm.halted` (luyện khí) — chỉ mở bằng `resetAfterReview()`, comment ghi *"inspect server/bag state before resuming"*; `04:31949` còn **throw** nếu bật lại khi đang halted. Mất ACK = có thể đã tiêu vật liệu, gửi lại có thể tiêu lần hai.
+- `04:32098` `ma.halted` (triệu hồi) — "Yêu cầu chưa xác minh; tự động tạm dừng để tránh gửi trùng", mở bằng `resetAfterReview()` (`04:32130`).
+- `05-event-manager:1277` `S.disabled` — **có** clearer ở `start()` (`05:1267`), không phải lỗi.
+
+Hai cái đầu là human-in-the-loop **có lý do tài nguyên**; tự động hoá chúng cần user quyết, không tự sửa.
