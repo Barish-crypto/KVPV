@@ -518,7 +518,11 @@ __esmLocal9=eightEntryReady;
     // never entered while Thien Quan was being farmed. Keep the 5-minute lead
     // safe, hand the stage over the moment the window opens.
     const holdUpcoming=hold?.phase!=='opening';
-    if(hold&&!(eight&&hold.key==='tranh_ba_dinh_cao')&&!(who==='combat'&&farBossNow&&holdUpcoming))return 'upcoming event '+hold.key+' ('+hold.time+')';
+    // Label the reason with the real phase: the old string said "upcoming" even
+    // when the window was open, so status()/history could never show which
+    // branch was taken. "opening event ..." is now observable proof that the
+    // exemption stopped applying.
+    if(hold&&!(eight&&hold.key==='tranh_ba_dinh_cao')&&!(who==='combat'&&farBossNow&&holdUpcoming))return (holdUpcoming?'upcoming':'opening')+' event '+hold.key+' ('+hold.time+')';
 
     if(who==='combat'){
 

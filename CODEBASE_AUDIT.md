@@ -1930,7 +1930,7 @@ const out={version:VERSION,actor:actor(),running:!!q.running,job:q.job||'rảnh'
 
 **Quét thêm trong lượt này, đều sạch**: `Number(x) === '123'` (0 hit), `switch` fallthrough (0), key trùng trong object literal của bundle (0), thuộc tính `KVPV_*` được đọc mà không đăng ký (0).
 
-### #117 — ưu tiên sự kiện bị vô hiệu hoá bởi chính ngoại lệ "đang đánh boss vòng xa" (build `30be7e4c63d9`)
+### #117 — ưu tiên sự kiện bị vô hiệu hoá bởi chính ngoại lệ "đang đánh boss vòng xa" (build `b472f66906f8`)
 
 `02-scene.conflict(who,tag)` là cổng duy nhất mà `62-event-priority.yieldStage()` dựa vào để giành stage. Trong đó có một ngoại lệ dành cho combat đang đánh boss vòng xa:
 
@@ -1953,6 +1953,10 @@ if (hold && !(eight && hold.key==='tranh_ba_dinh_cao') && !(who==='combat' && fa
 Giữ nguyên hai thứ: (1) `tranh_ba_dinh_cao` vẫn được miễn trừ vô điều kiện — đó là sự kiện PvP không cần nhường stage; (2) boss vẫn được giữ stage trong 5 phút dẫn trước để kịp đóng đòn, không bị cắt giữa combo.
 
 **Bằng chứng trên artifact**: `grep -c holdUpcoming KVPV_V1_FULL.js` → 2 (khai báo + sử dụng), dòng 2141–2142 của bundle.
+
+**Nhãn reason nay theo đúng pha**: chuỗi cũ luôn là `'upcoming event ...'` kể cả khi cửa đã mở, nên `status()`/`history` không bao giờ cho biết nhánh nào đã chạy — đúng lớp "status nói dối". Nay `(holdUpcoming?'upcoming':'opening')+' event '+key`. Không đổi hành vi (không ai parse chuỗi này), nhưng biến việc kiểm chứng thành khả thi **không cần mở game**: khi cửa mở mà reason còn `upcoming event` thì ngoại lệ vẫn đang ăn; thấy `opening event` là nhánh mới đã chạy.
+
+**Kiểm tra cổng thứ hai (bài học "một policy có nhiều cổng")**: `62.yieldStage()` có cổng riêng `deferInBossScope()` với `BOSS_DEFER_KINDS = [LINH_LUNG, PHU_VAN, TRU_TIEN, EXPEDITION]` — **không** có `THIEN_QUAN` (cố ý, ghi trong comment), nên Thiên Quan vẫn đi qua `yieldStage` bình thường. `hold()` cũng tự trả `null` khi `phase==='upcoming' && farBossInside()` (dòng 287–292), nên tầng `tick()` không yield trong 5 phút dẫn trước — hai tầng nay khớp nhau thay vì chồng lệch. `04-engine:7121` và `25-rune-boss:89` đều chỉ thoát ải khi `phase==='opening'` — đúng.
 
 **Đã cân nhắc và revert**: định thêm `&& h.phase!=='opening'` vào `62.canStageNow(owner)` cho đồng bộ, nhưng `grep` cho thấy cả 6 call site đều truyền `'stage:*'` (`stage:frontline`, `stage:honghoang_return`, `stage:cobao_farming`, `stage:auto_pve`, `stage:peak_completion`, `stage:desktop`), không có `'far:*'` ⇒ nhánh đó là dead branch. Revert để diff không phình.
 
