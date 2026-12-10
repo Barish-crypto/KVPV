@@ -1885,3 +1885,20 @@ acc ...946 chứng minh bản vá #113 chạy đúng ở **cả hai nhánh** (ch
 **Sửa**: `ownMovement = ST.moveGoal != null || (ST.positioning===true && Date.now()-ST.lastMove < 2500)`. Tức chỉ nhận sở hữu lane khi **có waypoint đang sống** hoặc **vừa thực sự ra lệnh di chuyển**. `ST.positioning` một mình là cờ chế độ — đúng lớp lỗi đã gặp với `animWait`: một cờ "đang làm gì đó" không được dùng làm bằng chứng "đã làm được".
 
 **Chưa verify live**: kỳ vọng `steeringReleased` bắt đầu tăng trên acc ...941 và `castAttempts` thoát 0.
+
+### #115 — `delete` lên biểu thức gọi hàm: 2 global không bao giờ được gỡ (build `f40c35c9c5bc`)
+
+Rà soát read-only toàn bộ 127 module + artifact đã ship, tìm lỗi có thể **chứng minh** (không cần game). Kết quả sạch ở các lớp sau: alias `__getKVPV<N>` (0 dangling, 261 getter đều có export), 139 site `setInterval` (không module nào thiếu `clearInterval`; mọi module arm timer lúc load đều có `stop` + prologue `old?.stop?.()` hoặc đi qua `install()`), 8 site `.sort()` (đều sort string), 0 key trùng trong object literal của bundle, 0 ghi thuộc tính vào object đã `Object.freeze`, các global bị nhiều module ghi (`KVPV_ADVENTURE`, `KVPV_HITRUN1`, `KVPV_TD925`, `KVPV_MATHAN_SUMMON`) đều là shim có guard.
+
+Lỗi thật nằm ở `esm/modules/04-engine.mjs`, hai chỗ, cùng một nguyên nhân:
+
+| Dòng (trước sửa) | Ý định | Thực tế runtime |
+|---|---|---|
+| `stopAll()` — `if(__getKVPV2()===api)delete __getKVPV2();` | gỡ `window.KVPV_ASYNC_V35` | `delete` lên **giá trị trả về của lời gọi** ⇒ no-op; global ở lại |
+| `BOSS_POSITION.stop()` — `if (__getKVPV14()===api) delete __getKVPV14();` | gỡ `window.KVPV_BOSS_POSITION` | no-op; `stop()` vẫn log "game range logic restored" trong khi global còn sống và `06-range` còn handle |
+
+Bằng chứng trên artifact cũ (`b4e7b3b7fad6`): đúng 2 lời gọi `delete <call>` trong `KVPV_V1_FULL.js` (offset 2521424 và 2561629). Sau khi sửa thành `delete W.KVPV_ASYNC_V35` / `delete W.KVPV_BOSS_POSITION` và build lại: **0**. Đây là dạng lỗi do transform ESM→bundle: `delete W.KVPV_X` bị viết lại thành `delete __getKVPVN()`, và cú pháp đó hợp lệ nên build vẫn xanh.
+
+**Hệ quả**: sau `stop()`, global vẫn trả `status()`, nên mọi consumer gate bằng `typeof window.KVPV_X?.status === 'function'` coi module đã dừng là "đã cài" — đúng lớp lỗi đã gặp với các shim `if(typeof ... !== 'function')`.
+
+**Không sửa (cần user duyệt, là policy gate):** `05-event-manager` đặt `noAckLockMs = 90 phút` **trước** khi gửi, dài hơn cửa `diet_tho_hao` 30 phút ⇒ mất ACK là mất cả cửa. Đây là gate an toàn phần thưởng (chống gửi lại mù), không đổi khi chưa có đồng ý. Ghi nhận thêm: `02-scene.yieldStageForCombat()` là dead code (2 local không dùng, luôn `return false`, call site bỏ qua kết quả) — không phải lỗi hành vi.

@@ -32417,7 +32417,12 @@ return {version:'3.5 async',...daily.tuVuotStatus?.(),
 
     }
 
-    if(__getKVPV2()===api)delete __getKVPV2();
+    // delete of a CALL EXPRESSION is a no-op: `delete __getKVPV2()` evaluated the
+    // getter and threw the value away, so a stopped engine stayed registered on
+    // window forever and every consumer that gates on
+    // `typeof window.KVPV_ASYNC_V35?.status === 'function'` kept treating a dead
+    // engine as installed. Delete the global itself, exactly like the loop above.
+    if(W.KVPV_ASYNC_V35===api)delete W.KVPV_ASYNC_V35;
 
     console.log(TAG,'Stopped; engine combat and original Auto Daily remain running');
 
@@ -33960,7 +33965,11 @@ __esmLocal1959=setLimits;
 
     detach();
 
-    if (__getKVPV14()===api) delete __getKVPV14();
+    // Same defect as stopAll(): `delete __getKVPV14()` removed the getter's
+    // RETURN VALUE, not the global, so stop() reported "game range logic
+    // restored" while window.KVPV_BOSS_POSITION still answered status() and
+    // 06-range kept a live handle to a stopped hook owner.
+    if (W.KVPV_BOSS_POSITION===api) delete W.KVPV_BOSS_POSITION;
 
     console.log('[BOSSPOS38] Stopped; game range logic restored.');
 
