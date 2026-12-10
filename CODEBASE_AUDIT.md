@@ -2073,3 +2073,17 @@ const CAST_RATE_LIMIT=14,CAST_RATE_CEIL=1e29,CAST_RATE_TOWER=CAST_RATE_LIMIT,CAS
 **Bằng chứng trên artifact**: `grep -o "maxPerSec: 14" KVPV_V1_FULL.js` → **4**; `"maxPerSec: 120"` → **0**. Quan sát không cần F5: `status().castRate = {...rate, lanes, laneCounts}` đã có sẵn.
 
 **Đã điều tra và KHÔNG sửa** (báo cáo trước xếp nhầm vào "rủi ro cần vá"): `21-quick-use:117` / `22-confirm-popups:138` tự `stop()` khi `!owned()` là **hành vi đúng**, không phải lỗi. `__KVPV_OWN_ACTOR_ID` **không có writer nào trong `esm/modules`** — nó do extension đặt và giữ. Khi actor lệch, extension trả `account_changed_open_new_tab` (`edge-addon/core.js:17`) rồi **reload trang có biên** qua `reloadForActor()` (cooldown 60 s theo session+actor+reason, `core.js:124-126`, `core.js:155`). Reload chạy lại `initialize()` nên 21/22 được cài lại với actor mới. Tự "adopt" actor lạ trong phiên sẽ phá luật **một cửa sổ = một sender** và phá chính hợp đồng `account_changed_open_new_tab`. Không có gì để vá ở đây.
+
+### #123 — đổi nhịp xoay sang 5 đòn thường + 1 tuyệt học, và off-by-one của cổng weave (build `86888a9d8b7a`)
+
+**Yêu cầu:** `gói skill chuyển sang 5 đòn thường + 1 skill tuyệt học` — đọc là tỉ lệ xoay (`tuyetHoc.weave` → `comboPolicy.cadence`), đúng từ vựng của chính dòng `status()` "xoay: 1 TH mỗi N skill thường".
+
+**Phát hiện khi đo trước khi sửa:** cả hai cổng weave viết `basicStreak+1>=cadence` (`08:2924` sweep người chơi, `08:4381` đường tháp) và cả hai reset streak bằng `next>=cadence` (`08:3078`, `08:4461`). Cặp này tự nhất quán nhưng cho ra **cadence-1** đòn thường rồi mới tới ult, không phải cadence. Ba comment độc lập trong repo lại khẳng định cadence = số đòn thường mỗi ult (`50:192` "weave = normal casts per Tuyet Hoc slot", `08:4352` "TH now takes one slot in thWeave basics", message commit `57986fae` "one ult per thWeave normal casts"), và literal 3 cũ cũng chỉ cho 2 basic — tức lệch một đơn vị đã có từ lúc cổng này ra đời.
+
+**Sửa:** `tuyetHoc.weave` 1 → **6** để ra đúng 5+1. Không đổi cổng: `cadence` là knob runtime công khai (`configure({cadence:1..60})`, `08:2263`) và đổi nghĩa của nó sẽ âm thầm re-tune mọi script đang dùng; đổi số thì chỉ đổi giá trị mặc định.
+
+**Sửa kèm (báo cáo sai số):** dòng `status()` in `Math.max(0,weave-1)` thay vì `weave`. Bản cũ in "1 TH mỗi 1 skill thường" ở weave 1 trong khi thực tế ult lấy mọi slot — tức dòng chẩn đoán đã nói sai một đơn vị kể từ khi có weave.
+
+**Bằng chứng trên artifact:** `truTienBasicOnly: true, weave: 6` (`KVPV_V1_FULL.js:38631`); dòng chẩn đoán `Math.max(0, (Number(P.tuyetHoc.weave) || 1) - 1)` (`:39606`); cổng `basicStreak + 1 >= cadence` vẫn nguyên (`:2924`).
+
+**Sai lệch còn lại, không sửa:** `thWorthSlot` (`08:2909`) vẫn cho ult chen trước cadence khi nó đo được >=1,5× đòn thường đầu bảng mỗi cast. Đó là trọng tài damage có sẵn, đếm ở `status().thValuePromotions`; tắt nó là bỏ một cơ chế tối ưu damage nên chưa tự làm. Với head 8005 (42,36B/cast) ult gần như không vượt 1,5× nên mẫu 5+1 sẽ giữ; với head 8001 (7,51B) ult vượt thường xuyên nên sẽ thấy nhiều ult hơn 1/6.

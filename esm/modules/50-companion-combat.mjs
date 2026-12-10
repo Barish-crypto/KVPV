@@ -189,18 +189,27 @@ export function initialize(){
     thanThuNoCooldown:false,
     rideNoCooldown:true,
     farSupport:true,
-    // weave = normal casts per Tuyet Hoc slot in the tower (comboPolicy.cadence).
-    // It is the single interleave frequency: priority makes the ult open the
-    // cycle, the weave decides how many normal skills run between two ults.
-    // 2026-12-10 user decision: 2 -> 1, i.e. one ult per normal cast. The
-    // evidence for it is per-attempt damage in ONE live window (1bef0165b197,
-    // 357 s): ults 11.8..32.4B/attempt against basic 8001 at 7.51B, so an ult
-    // slot is worth more than the basic it displaces. The open question is
-    // whether that slot actually displaces a basic at all - thGate.thSlotMix
-    // answers it (overBasic / overRest / overIdle). If it comes back majority
-    // overBasic, the ~49% refused ults are being paid for in lost basics and
-    // this must go back to 2. Do not raise it to 1 again without that number.
-    tuyetHoc:Object.freeze({priority:true,paceMs:1,visualSpeed:1,basicVisualSpeed:1,truTienBasicOnly:true,weave:1}),
+    // weave = the ult interleave frequency, pushed to comboPolicy.cadence and
+    // read by both weave paths (08:2924 player sweep, 08:4381 tower).
+    // 2026-12-10 user order: "5 đòn thường + 1 skill tuyệt học" - five normal
+    // casts, then one Tuyet Hoc.
+    // READ THE GATE BEFORE CHANGING THIS NUMBER. Both gates are written as
+    // `basicStreak+1>=cadence` and both reset the streak with `next>=cadence`,
+    // so the observed pattern is (cadence-1) normal casts followed by one ult,
+    // not cadence. 6 is therefore the value that produces 5+1; writing 5 here
+    // would give 4+1. That off-by-one is old (the literal 3 this replaced also
+    // produced 2 basics, not 3) and is left alone on purpose: `cadence` is a
+    // documented runtime knob (configure({cadence:1..60}), 08:2263) and changing
+    // its meaning would silently re-tune every existing script. The status line
+    // in skillPackageDiagnosis() reports the real ratio, not this number.
+    // Damage context from the same recorded window (1bef0165b197, 357 s): ults
+    // 11.8..32.4B per attempt against basic 8001 at 7.51B, but 8005 measured
+    // 42.36B per cast - i.e. the basic head is worth more per slot than most
+    // ults, which is what makes a 5:1 basic-heavy weave the damage-positive
+    // side of the trade. thWorthSlot (08:2909) still promotes an ult ahead of
+    // the cadence when it measures >=1.5x the head basic per cast, so the
+    // pattern is 5+1 unless the evidence says the ult is worth more.
+    tuyetHoc:Object.freeze({priority:true,paceMs:1,visualSpeed:1,basicVisualSpeed:1,truTienBasicOnly:true,weave:6}),
     jump:Object.freeze({towers:false,instantRetreatMs:1200}),
     // basicStreak 0 = the ult never needs a basic in between, i.e. every slot a
     // ready Tuyet Hoc can take is its slot and the basic is pure filler (user
@@ -1546,7 +1555,11 @@ __esmLocal24=stop;
       const d=th?.thGate?.thRealDur||{},vals=Object.values(d).filter(v=>Number(v)>0);
       lines.push('ult: '+th.thGate.readyCount+' báo ready nhưng đang giữ hết'+(vals.length?' (cooldown thật '+Math.min(...vals)+'-'+Math.max(...vals)+'ms)':''));
     }
-    if(th&&th.skillPriority==='tuyet_hoc_first')lines.push('xoay: 1 TH mỗi '+Math.max(1,Number(P.tuyetHoc.weave)||1)+' skill thường');
+    // Report the ratio the gates actually produce, not the raw cadence value:
+    // both weave gates are `basicStreak+1>=cadence`, so the observed pattern is
+    // (cadence-1) normal casts per ult. Printing `weave` here claimed one extra
+    // normal cast per ult on every package since the weave existed.
+    if(th&&th.skillPriority==='tuyet_hoc_first')lines.push('xoay: 1 TH mỗi '+Math.max(0,(Number(P.tuyetHoc.weave)||1)-1)+' skill thường');
     const drifted=Object.keys(drift).filter(key=>drift[key]===true);
     if(drifted.length)lines.push('drift: '+drifted.join(','));
     lines.push('reason='+String(cc.reason||''));
