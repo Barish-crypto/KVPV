@@ -40,7 +40,7 @@ export function initialize(){
   function gated(){
     if(w.KVPV_ENTRY_POLICY?.manual===true)return 'manual_policy';
     if(Number(w.__KVPV_USER_UI_UNTIL??0)>Date.now())return 'user_ui';
-    if(w.KVPV_EVENT_PRIORITY?.hold?.()===true)return 'event_priority';
+    if(w.KVPV_EVENT_PRIORITY?.hold?.())return 'event_priority';
     return null;
   }
   function hiddenGate(){

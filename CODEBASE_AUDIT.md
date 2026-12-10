@@ -1961,3 +1961,40 @@ Giữ nguyên hai thứ: (1) `tranh_ba_dinh_cao` vẫn được miễn trừ vô
 **Đã cân nhắc và revert**: định thêm `&& h.phase!=='opening'` vào `62.canStageNow(owner)` cho đồng bộ, nhưng `grep` cho thấy cả 6 call site đều truyền `'stage:*'` (`stage:frontline`, `stage:honghoang_return`, `stage:cobao_farming`, `stage:auto_pve`, `stage:peak_completion`, `stage:desktop`), không có `'far:*'` ⇒ nhánh đó là dead branch. Revert để diff không phình.
 
 **Giới hạn của bằng chứng**: đây là source review + build gate, **không** phải đo live (không mở game theo yêu cầu). Muốn xác nhận hành vi cần đọc `62.status().lastYield` / `S.pausedAuto` đúng lúc cửa sổ mở.
+
+### #118 — 11 cổng "nhường sự kiện" chưa bao giờ chạy vì so `hold()` với `true` (build `5afa58bb85a1`)
+
+`62-event-priority.hold()` chỉ trả **`null` hoặc một object** `{key,name,phase,time,end,priority,mode,requiresManualEntry}` (dựng tại `62:299-304`; mọi nhánh `return` khác đều `null`). Nó **không bao giờ** trả `true`.
+
+Nhưng 11 nơi trong 8 module viết:
+
+```js
+if(W.KVPV_EVENT_PRIORITY?.hold?.()===true)return ...   // luôn false  -> cổng chết
+... && W.KVPV_EVENT_PRIORITY?.hold?.()!==true && ...    // luôn true   -> cổng chết
+```
+
+**Bằng chứng đây là sơ suất, không phải cố ý:** chính repo này đã sửa đúng lỗi này một lần — commit `ced1c4ab` ("fix: keep boss maps fighting during auto event holds") đổi `00-skill-pacing.mjs` từ `hold?.()===true` thành `hold?.()`. Một chỗ được sửa, mười một chỗ còn lại bị bỏ sót.
+
+**11 cổng đã sửa** (`=== true` → truthiness, `!== true` → `!hold()`):
+
+| file:line | hàm / ngữ cảnh | hậu quả trước khi sửa |
+|---|---|---|
+| `02-scene:282` | `requestSceneExit()` | vẫn cho thoát cảnh giữa lúc sự kiện đang giữ stage |
+| `08-range-evidence:3161` | hotkey cast (1-5/Q) | vẫn cast trong lúc sự kiện mở |
+| `08-range-evidence:3201` | `manualMoveStep()` | vẫn WASD trong lúc sự kiện mở |
+| `08-range-evidence:4787` | `stallWatchdog()` | vẫn ép 1 cast khi sự kiện đang giữ stage |
+| `08-range-evidence:5938` | far-ring probe | vẫn probe boss core trong lúc sự kiện mở |
+| `09-modes:858` | frozen-stage exit | vẫn thoát ải trong lúc sự kiện đang cần stage |
+| `09-tq-ma-than:57` | Ma Thần tick | vẫn chạy trong lúc sự kiện mở |
+| `38-reborn-executors:304` | `arenaYield()` | arena không nhường sự kiện |
+| `73-frame-click:43` | `gated()` | vẫn click frame trong lúc sự kiện mở (có thể click xuyên UI sự kiện) |
+| `79-mathan-rage:96` | summon Ma Thần | vẫn summon trong lúc sự kiện mở |
+| `01-red-dot:2579` | `blessingContext()` | vẫn nhận điểm danh/thưởng ngày trong lúc sự kiện mở |
+
+Đây chính là lý do "sự kiện không được ưu tiên" ở tầng thấp: sửa cổng `conflict()` (#117) chỉ mở đường cho `yieldStage()` chạy, nhưng 11 module khác vẫn tiếp tục giành stage/tài nguyên vì cổng của chúng chết.
+
+**Kiểm cả lớp lỗi**: quét mọi `xxx?.() === true` trong `esm/modules` và đọc định nghĩa của từng callee — `chainGate`, `tuVuotIdle`, `hasReadyClaims`, `orbitActive`, `standStill`, `busy`, `priority`, `transformed`, `inside`… đều trả boolean thật. Chỉ họ `hold()` trả object. Sau khi sửa: `grep -c "hold?.() === true\|hold?.() !== true" KVPV_V1_FULL.js` → **0**.
+
+**Rủi ro đã cân nhắc**: 11 cổng bật cùng lúc là thay đổi hành vi thật. Chúng chỉ bật khi `hold()` khác `null`, mà `hold()` đã tự trả `null` khi `phase==='upcoming'` và đang trong boss vòng xa (dòng 287-292) hoặc trong `BOSS_DEFER_KINDS` (dòng 293-297) ⇒ lúc farm bình thường không đổi gì. Với sự kiện **thủ công** (`tranh_ba_tu_phuong`, `chien_doi`) không có đường vào đã kiểm, việc các module đứng xuống **chính là** điều kiện để người chơi tự vào — đúng thiết kế "hold chỉ là nhắc". Tắt khẩn cấp: `KVPV_EVENT_PRIORITY.stop()` làm `hold()` trả `null` ⇒ cả 11 cổng trở lại như cũ ngay, không cần revert code.
+
+**Vẫn chưa sửa (cần user duyệt, là policy)**: khi `hold()` đang giữ stage mà actor ở trong map không phải map ải và không phải Thiên Quan (Linh Lung / Phù Văn), `yieldStage()` không xin thoát ( `inside===false`, `tqInside===false`) nên `enterOpening()` đứng ở `waiting_stage_exit_before_entry` tới hết cửa. Comment `62:152-155` nói rõ đây là quyết định cố ý ("boss maps with no verified event exit must keep farming"). Đổi nó là đổi policy — chưa làm.

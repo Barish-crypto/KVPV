@@ -279,7 +279,7 @@ export function initialize(){
       if(user?.isDead===true)return {ok:false,reason:'dead'};
       if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return {ok:false,reason:'user_ui'};
       if(W.KVPV_ENTRY_POLICY?.manual===true)return {ok:false,reason:'manual_entry_policy'};
-      if(W.KVPV_EVENT_PRIORITY?.hold?.()===true)return {ok:false,reason:'event_hold'};
+      if(W.KVPV_EVENT_PRIORITY?.hold?.())return {ok:false,reason:'event_hold'};
       const scene=W._Ba?._$a?._yo?.ins;
       // Narrow exception: a type-35 Thiên Quan instance can lose its native
       // mission flag while the client still reports the common scene. The

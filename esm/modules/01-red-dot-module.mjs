@@ -2576,7 +2576,7 @@ export function initialize() {
     function blessingContext() {
       return !!W._Ba?._$a?.SceneUtil && W._Ba?._$a?._yo?.ins?.isInMission !== true &&
         W._Ba?._rJ?._O$?.ins?.isDead !== true && !W.KVPV?.core?.scene?.status?.()?.owner &&
-        W.KVPV?.stageGuard?.isLocked?.() !== true && __getKVPV6()?.hold?.() !== true;
+        W.KVPV?.stageGuard?.isLocked?.() !== true && !__getKVPV6()?.hold?.();
     }
     __esmLocal114 = blessingContext;
 

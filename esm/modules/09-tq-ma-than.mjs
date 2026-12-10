@@ -54,7 +54,7 @@ __esmLocal1=scope;
         try {
             if (!scope()) { say('actor_mismatch'); return; }
             if (__getKVPV1()?.manual === true) { say('manual_combat'); return; }
-            if (__getKVPV0()?.hold?.() === true) { say('event_priority'); return; }
+            if (__getKVPV0()?.hold?.()) { say('event_priority'); return; }
             const now = Date.now();
             if (now < Number(W.__KVPV_USER_UI_UNTIL || 0)) { say('user_ui'); return; }
             const m = W._Ba?._s3?._ZJ?.ins, need = Number(W._ft?._gY?.ins?.getCfgById?.(92001)?.[2]?.[0]), energy = Number(m?.curStrength);

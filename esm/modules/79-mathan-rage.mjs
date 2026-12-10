@@ -93,7 +93,7 @@ async function tick(){
  // is dead, or a native panel is open. No purchase path exists in this module.
  if(W.__KVPV_UNIVERSAL_HALTED===true){S.reason='universal_halt';return;}
  if(__getKVPV0()?.manual===true){S.reason='manual_combat';return;}
- if(__getKVPV3()?.hold?.()===true){S.reason='event_priority';return;}
+ if(__getKVPV3()?.hold?.()){S.reason='event_priority';return;}
  if(W._Ba?._rJ?._O$?.ins?.isDead===true){S.reason='dead';return;}
  if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){S.reason='user_ui';return;}
  if(Date.now()<Number(S.nextRetryAt||0))return;

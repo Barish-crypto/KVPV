@@ -271,6 +271,11 @@ function chooseReservation(auto,manual){
 }
 __esmLocal22=chooseReservation;
 
+// INVARIANT: hold() returns `null` or an object {key,name,phase,time,end,...}.
+// It NEVER returns `true`. Any caller writing `hold()===true` or `hold()!==true`
+// is dead: the first is always false, the second always true. Ten such gates
+// existed across 02/08/09/38/73/79 and none of them ever fired, which is why
+// timed events kept losing the stage. Compare by truthiness or `!=null`.
 function hold(){
  if(!C.enabled||!owned()||__getKVPV2()?.manual===true)return null;
  const now=Date.now();if(now-S.cachedAt<C.cacheMs)return S.hold;

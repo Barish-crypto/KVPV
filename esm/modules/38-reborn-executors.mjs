@@ -301,7 +301,7 @@ __esmLocal26=fastCo;
 __esmLocal29=arenaPlan;
 
 
-  function arenaYield(){return __getKVPV10()?.blocksProgression?.()===true||__getKVPV4()?.hold?.()===true||
+  function arenaYield(){return __getKVPV10()?.blocksProgression?.()===true||!!__getKVPV4()?.hold?.()||
     __getKVPV0()?.priority?.()===true||__getKVPV3()?.manual===true;}
 __esmLocal33=arenaYield;
 

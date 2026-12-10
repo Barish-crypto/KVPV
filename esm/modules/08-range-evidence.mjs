@@ -3158,7 +3158,7 @@ __esmLocal175=tqActiveExtraIds;
     const now=Date.now();
     if(String(W._Ba?._rJ?._O$?.ins?.actorId??'')!==actorId||W.__KVPV_UNIVERSAL_HALTED===true)return fail('wrong_actor');
     if(W._Ba?._rJ?._O$?.ins?.isDead===true||now<Number(W.__KVPV_USER_UI_UNTIL||0))return fail('safe_context');
-    if(W.KVPV_ENTRY_POLICY?.manual===true||W.KVPV_EVENT_PRIORITY?.hold?.()===true)return fail('manual_or_event');
+    if(W.KVPV_ENTRY_POLICY?.manual===true||W.KVPV_EVENT_PRIORITY?.hold?.())return fail('manual_or_event');
     if(now-hotkeyState.lastAt<hotkeyState.gapMs)return fail('hotkey_gap');
     const picked=hotkeyResolve(code);
     if(!picked)return fail('skill_not_native_ready');
@@ -3198,7 +3198,7 @@ __esmLocal175=tqActiveExtraIds;
     const now=Date.now();
     if(String(W._Ba?._rJ?._O$?.ins?.actorId??'')!==actorId||W.__KVPV_UNIVERSAL_HALTED===true){releaseManualMove('wrong_actor');return;}
     if(W._Ba?._rJ?._O$?.ins?.isDead===true||now<Number(W.__KVPV_USER_UI_UNTIL||0)){releaseManualMove('safe_context');return;}
-    if(W.KVPV_ENTRY_POLICY?.manual===true||W.KVPV_EVENT_PRIORITY?.hold?.()===true){releaseManualMove('manual_or_event');return;}
+    if(W.KVPV_ENTRY_POLICY?.manual===true||W.KVPV_EVENT_PRIORITY?.hold?.()){releaseManualMove('manual_or_event');return;}
     const r=role(),p=r?.a?.property?.get?.('position'),mover=r?.m;
     if(!p||![p.x,p.y].every(Number.isFinite)||typeof mover?.moveTo!=='function'){moveState.reason='no_native_mover';return;}
     const dir=MOVE_KEYS[moveState.active];if(!dir)return;
@@ -4784,7 +4784,7 @@ __esmLocal266=bind;
     const ms=Math.max(300,Number(CFG.stallMs)||1500);
     if(W.document?.hidden===true)return false;
     if(W.KVPV_ENTRY_POLICY?.manual===true)return false;
-    if(W.KVPV_EVENT_PRIORITY?.hold?.()===true)return false;
+    if(W.KVPV_EVENT_PRIORITY?.hold?.())return false;
     if(W.__KVPV_UNIVERSAL_HALTED===true)return false;
     // An ult animation wait is an intentional pause, not a stall: the ask path
     // returns -1 on purpose until the pose ends, so lastDispatchAt stops
@@ -5935,7 +5935,7 @@ __esmLocal398=recoverFarRing;
     return !transforming()&&scope?.inside===true&&FAR_RING_SCOPES.includes(kind)&&
       String(W._Ba?._rJ?._O$?.ins?.actorId??'')===actorId&&
       W._Ba?._rJ?._O$?.ins?.isDead!==true&&W.document?.hidden!==true&&
-      W.KVPV_ENTRY_POLICY?.manual!==true&&W.KVPV_EVENT_PRIORITY?.hold?.()!==true&&
+      W.KVPV_ENTRY_POLICY?.manual!==true&&!W.KVPV_EVENT_PRIORITY?.hold?.()&&
       W.__KVPV_UNIVERSAL_HALTED!==true;
   }
 
