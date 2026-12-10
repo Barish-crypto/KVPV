@@ -1903,6 +1903,34 @@ __esmLocal175=tqActiveExtraIds;
   function thReadyGate(rows,now){
     return {castable:id=>thCooldownLeft(id,rows,now)<=0};
   }
+  // A Tuyet Hoc the client refuses still burns a whole slot (~1 s of actor time)
+  // and deals nothing. Measured on 7272304be5cb in Thien Quan:
+  //   1007  27 attempts /  3 hits (23 unconfirmed)
+  //   1005  30 attempts /  6 hits (23 unconfirmed)
+  //   8005  36 attempts / 24 hits ( 7 unconfirmed)
+  // Per attempt that is 5.01B for 1007 and 5.77B for 1005 against 16.94B for
+  // 8005: the ults were losing two thirds of their slots to casts that could not
+  // land. Range is not the cause - 1003..1007 are all verified at 306 against a
+  // 310 goal. The forced zero-cooldown patch (KVPV_TH_COOLDOWN_ZERO) makes our
+  // own gate report the ult as ready while the client still holds its real
+  // cooldown, so the weave kept spending slots on it.
+  // Hold only the id that just failed, for a bounded window, so the slot goes to
+  // something that can actually hit. The forced cooldown itself is untouched -
+  // this only stops re-offering a skill that just proved it cannot cast.
+  // 0 disables it (KVPV_TH_REJECT_BACKOFF_MS).
+  function thRejectBackoffMs(){const n=Number(W.KVPV_TH_REJECT_BACKOFF_MS??6000);return Number.isFinite(n)?Math.max(0,Math.min(60000,n)):6000;}
+  function thReject(id,t=Date.now()){
+    if(!thRejectBackoffMs())return;
+    if(!ST.thRejectAt)ST.thRejectAt={};
+    ST.thRejectAt[Number(id)]=t;
+    ST.thRejectHeld=(Number(ST.thRejectHeld)||0)+1;
+  }
+  function thRejected(id,now=Date.now()){
+    const ms=thRejectBackoffMs();
+    if(!ms||!ST.thRejectAt)return false;
+    const at=Number(ST.thRejectAt[Number(id)]||0);
+    return at>0&&now-at<ms;
+  }
   function tqTuyetHocOwned(row){
     const id=Number(row?.[0]);
     if(!catalogActiveId(id))return false;
@@ -2756,7 +2784,7 @@ __esmLocal175=tqActiveExtraIds;
     // full cadence of basics.
     const thRows=[...active,...common];
     const thGate=thReadyGate(thRows,now);
-    const sweepPool=sweepIds.filter(id=>thGate.castable(id));
+    const sweepPool=sweepIds.filter(id=>thGate.castable(id)&&!thRejected(id,now));
     // Read by the ask gate above so a ready ult is never held by the basic gap.
     ST.thReadyCount=sweepPool.length;
     // When every ult is cooling, remember exactly when the first one comes back.
@@ -3293,7 +3321,7 @@ __esmLocal187=settle;
 
   
 
-  function expire(){const t=Date.now();for(const c of ST.casts)if(!c.used&&t-c.time>CFG.castTtlMs){c.used=true;stats(c.occ,c.id).unconfirmed++;ST.unconfirmedById[c.id]=(ST.unconfirmedById[c.id]||0)+1;if(c.id>=1001&&c.id<=1008)ST.thSeen++;const cr=calibRow(c.id,true);if(cr)cr.unconfirmed++;metrics?.result(c.serial,false,0,c.metricsInterrupted===true);
+  function expire(){const t=Date.now();for(const c of ST.casts)if(!c.used&&t-c.time>CFG.castTtlMs){c.used=true;stats(c.occ,c.id).unconfirmed++;ST.unconfirmedById[c.id]=(ST.unconfirmedById[c.id]||0)+1;if(c.id>=1001&&c.id<=1008){ST.thSeen++;thReject(c.id,t);}const cr=calibRow(c.id,true);if(cr)cr.unconfirmed++;metrics?.result(c.serial,false,0,c.metricsInterrupted===true);
 
       if(c.mixedBasic&&!c.metricsInterrupted&&c.targetId===identity(ST.target)&&!tqFive?.active()){mixed.unconfirmed++;if(mixed.hits===0&&mixed.unconfirmed>=3&&!mixed.suspended){mixed.suspended=true;mixed.wantBasic=false;note('BASIC-SUSPENDED',{reason:'three_unconfirmed_basic_results',bossId:c.targetId});}}
 
@@ -4197,7 +4225,7 @@ __esmLocal257=selectBasic;
         if(mode!==1||!eligible(r.c?.target)||!castReady()||!outside(d))return -1;
         const now=Date.now();
         const ready=(Array.isArray(active)?active:[]).filter(row=>tqActiveRowReady(row,now));
-        const thIds=((tqFive.allowsTuyetHoc()||pilot4100THOnly())?tqLearnedTuyetHocIds():[]).filter(thReadyGate(all,now).castable);
+        const thIds=((tqFive.allowsTuyetHoc()||pilot4100THOnly())?tqLearnedTuyetHocIds():[]).filter(thReadyGate(all,now).castable).filter(id=>!thRejected(id,now));
         // Shared with the basic-slot path: the ask gate reads this so a ready
         // ult is never delayed by the 500ms basic gap.
         ST.thReadyCount=thIds.length;
@@ -5375,7 +5403,8 @@ __esmLocal299=status;
       // armed weave found every Tuyet Hoc inside its native cooldown, so it is
       // the number that says "TH is cooldown-bound" instead of "the weave is
       // wrong". It was only reachable through KVPV_COMBO_POLICY.status() before.
-      thGate:{cooldownSkips:ST.thCooldownSkips??0,animationSkips:ST.thAnimationSkips??0,basicFirstSkips:ST.thBasicFirstSkips??0,valuePromotions:ST.thValuePromotions??0,minDurMs:TH_MIN_DUR_MS,readyCount:ST.thReadyCount??0,nextReadyInMs:ST.thNextReadyAt?Math.max(0,ST.thNextReadyAt-Date.now()):0,thFirst:skillPriority==='tuyet_hoc_first',policyAllowed:ST.thPolicyAllowed!==false,animWait:ST.thAnimAt>0,
+      thGate:{cooldownSkips:ST.thCooldownSkips??0,animationSkips:ST.thAnimationSkips??0,basicFirstSkips:ST.thBasicFirstSkips??0,valuePromotions:ST.thValuePromotions??0,minDurMs:TH_MIN_DUR_MS,readyCount:ST.thReadyCount??0,thRejectMs:thRejectBackoffMs(),thRejectHeld:Number(ST.thRejectHeld)||0,
+      thRejectedIds:Object.keys(ST.thRejectAt||{}).map(Number).filter(id=>thRejected(id)),nextReadyInMs:ST.thNextReadyAt?Math.max(0,ST.thNextReadyAt-Date.now()):0,thFirst:skillPriority==='tuyet_hoc_first',policyAllowed:ST.thPolicyAllowed!==false,animWait:ST.thAnimAt>0,
       // animWait alone is NOT "blocked by the pose": ST.thAnimAt is stamped on
       // every ult commit, so during sustained casting it is non-zero almost
       // always - measured true in 150/150 samples over 15 s while 13 casts
