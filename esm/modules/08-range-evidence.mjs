@@ -822,17 +822,16 @@ export function initialize(){
   // reached 30..51 real casts/s here (measured). That is far past anything the
   // native cooldown can produce, and entering a team dungeon (Tinh Than) is when
   // the client is least able to absorb it. The native cooldown stays the primary
-  // gate; this bucket only stops the package from outrunning it. Read-only
-  // override: window.KVPV_MAX_CASTS_PER_SEC (1..1e29) applies to every scope.
-  // User order 2026-12-09 raised this to 100/s; user order 2026-12-10 raised it
-  // again to 99999999999999999999999999999 (29 nines = 1e29) explicitly and
-  // repeatedly ("bat chap"), after being shown the disconnect threshold above.
-  // The self-throttle is therefore effectively gone: the native cooldown, the
-  // ask gap and the server are the only remaining gates. The disconnect
-  // mechanism documented above is NOT removed, it is now an accepted risk.
-  // Revert instantly without a build:
-  //   window.KVPV_MAX_CASTS_PER_SEC = 14
-  const CAST_RATE_LIMIT=1e29,CAST_RATE_TOWER=CAST_RATE_LIMIT,CAST_RATE_OTHER=CAST_RATE_LIMIT;
+  // gate; this bucket only stops the package from outrunning it.
+  // Order history: 2026-12-09 raised to 100/s; 2026-12-10 raised again to 1e29
+  // ("bat chap") after being shown the threshold above, which removed the
+  // self-throttle and made the disconnect an accepted risk. Later the same day
+  // the user reported the disconnects and ordered them fixed, so the cap is back
+  // to the documented safe value of 14/s.
+  // Runtime override: window.KVPV_MAX_CASTS_PER_SEC (1..1e29). The ceiling stays
+  // 1e29 on purpose - lowering the default must not also take away the escape
+  // hatch for a player who wants the old speed back without a rebuild.
+  const CAST_RATE_LIMIT=14,CAST_RATE_CEIL=1e29,CAST_RATE_TOWER=CAST_RATE_LIMIT,CAST_RATE_OTHER=CAST_RATE_LIMIT;
   // castBudgetOk() runs on every ask of a 1 ms scan, and with the cap binding it
   // is refused on almost every tick (measured: 4656 skips against 544 casts, ~44
   // asks/s). Each of those asks used to build a fresh FAR_SCOPE.status() object
@@ -841,7 +840,7 @@ export function initialize(){
   let capAt=0,capValue=CAST_RATE_OTHER;
   const castRateCap=()=>{
     const n=Number(W.KVPV_MAX_CASTS_PER_SEC);
-    if(Number.isFinite(n)&&n>=1&&n<=CAST_RATE_LIMIT)return n;
+    if(Number.isFinite(n)&&n>=1&&n<=CAST_RATE_CEIL)return n;
     const now=Date.now();
     if(now-capAt<250)return capValue;
     capAt=now;

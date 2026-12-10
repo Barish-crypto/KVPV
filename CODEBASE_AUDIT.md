@@ -2040,3 +2040,24 @@ S.locks[k]={signature:fresh.signature,at:now(),day:vnDay(),blockUntil:now()+C.no
 **Chi tiết trung thực về hiệu quả**: nhịp thử lại thực tế **không** phải 5 phút mà là **20 phút**, vì `info` chỉ `ready` khi `now()-S.lastRefreshAt>=C.refreshIntervalMs` (`05:1016`, mặc định 20 phút). Trước khi sửa: ready ở phút 20 nhưng khoá tới phút 90 ⇒ không bao giờ gửi lại trong cửa. Sau khi sửa: ready ở phút 20 và khoá đã hết ⇒ gửi lại được, còn 10 phút trong cửa 30 phút. Muốn thử lại nhanh hơn nữa thì phải giảm `refreshIntervalMs` — đó là tần suất hỏi server, một đánh đổi khác, chưa làm.
 
 **Rủi ro user đã chấp nhận**: nếu server ACK chậm hơn 5 phút thì có thể có lần gửi thứ hai. Chốt chặn còn lại trước khi gửi vẫn giữ: `throw Error('Changed server state or not idle')` (`05:1119`) — lệnh chỉ được gửi khi state server còn đúng như lúc quyết định.
+
+### #121 — disconnect: tự throttle cast đã bị gỡ, cap về lại 14/s (build `6a36f3f1127a`)
+
+Cơ chế đã được ghi sẵn trong source từ trước (`08:818-824`): server **cắt socket** khi client bị giữ ở trạng thái cooldown — chính game throw `冷却状态中已持续10秒 : mapid=1009, isCooldown=true`. Đo trên máy: một tick 80 ms dispatch cả batch + vòng ask 1 ms đạt **30..51 cast thật/s**, xa hơn mọi thứ native cooldown có thể sinh ra, và lúc vào ải tổ đội (Tinh Thần) là lúc client chịu kém nhất.
+
+Lịch sử quyết định, giữ nguyên trong comment để không ai sửa lại mà không biết:
+- 2026-12-09: nâng lên 100/s.
+- 2026-12-10: nâng tiếp lên `1e29` ("bắt chấp") **sau khi đã được cho xem ngưỡng disconnect** ⇒ tự throttle mất hiệu lực, disconnect thành rủi ro được chấp nhận.
+- 2026-12-10 (sau đó): user báo disconnect và yêu cầu sửa ⇒ **cap về 14/s**, đúng giá trị revert đã ghi trong comment cũ.
+
+**Sửa**:
+```js
+const CAST_RATE_LIMIT=14,CAST_RATE_CEIL=1e29,CAST_RATE_TOWER=CAST_RATE_LIMIT,CAST_RATE_OTHER=CAST_RATE_LIMIT;
+```
+`CAST_RATE_CEIL` là hằng **mới** và có lý do: `castRateCap()` clamp override bằng `n<=CAST_RATE_CEIL`, nên `window.KVPV_MAX_CASTS_PER_SEC` vẫn nhận `1..1e29` như hợp đồng cũ. Nếu clamp bằng `CAST_RATE_LIMIT` thì override 100 sẽ **bị từ chối im lặng** — đúng lớp lỗi "reject mà vẫn báo như đã nhận". Hạ mặc định không được lấy đi đường thoát runtime.
+
+**Bằng chứng trên artifact**: `CAST_RATE_LIMIT = 14`, `CAST_RATE_CEIL = 1e29` trong `KVPV_V1_FULL.js`. Quan sát được không cần F5: `status().castRateCap = {cap, tower, other, skips, inWindow, override}` — `cap` là giá trị thật đang áp, `override` là giá trị người dùng yêu cầu.
+
+**Rủi ro còn lại, chưa sửa (khác ngưỡng, cần user quyết)**:
+1. Lane companion (`50:115`) vẫn để `maxPerSec:120, petMaxPerSec:120, fuwaMaxPerSec:120` — gấp ~8,5× cap nhân vật. Comment tại `50:106-108` nói rõ chính việc vượt budget này từng gây disconnect; 120 là giá trị "conservative" đặt **sau** sự cố đó nên chưa đụng. Nếu disconnect còn xảy ra ở cảnh pet/fuwa thì đây là núm tiếp theo.
+2. `21-quick-use:117` và `22-confirm-popups:138` tự `stop()` khi `!owned()` (actor đổi sau relogin) và **không có gì restart trong cùng phiên** — chỉ hồi sinh nhờ lần hot-reload sau. Nếu gặp "disconnect mà không tự vào lại", đây là chỗ cần vá, không phải ngưỡng cast.
