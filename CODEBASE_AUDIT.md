@@ -1846,3 +1846,24 @@ Lệnh user 2026-12-10: chọn hướng "sửa code trước, verify sau".
 **Sửa 2** — chỉ xoá state di chuyển khi **thật sự** phải di chuyển: khối `ST.positioning=false; ST.moveGoal=null; …; resetRingRecovery()` được bọc trong `if(!inBand)`. Trên band recovery không tái định vị, nên xoá `moveGoal` chỉ có thể phá waypoint mà chủ khác vừa đặt. `ST.castBlock=null` vẫn xoá vô điều kiện vì đó chính là thứ nhánh này tồn tại để gỡ.
 
 **Chưa verify live**: cần đọc lại `farRecoveries`/`farRecoveryIdle` sau reload để xác nhận vòng lặp đã dừng (kỳ vọng `farRecoveries` đứng yên, `farRecoveryIdle` tăng).
+
+### #113 — Guard chặn steering rộng hơn chính comment của nó: đứng im trên MỌI map (build `8433121f1a57`)
+
+User: "không cần thiết thiên quan, fix bug mọi map". Đo trên map thường (build `8c8d9130fa20`, acc ...946):
+
+| Field | Giá trị | Nghĩa |
+|---|---|---|
+| `currentDistance` / `lastDistance` | **22,6** | actor dính sát target |
+| `nonRingTarget.goal` | 70 | map thường muốn ~70 |
+| `goalDistance` | 310 | goal của far-ring |
+| `blockedNativeSteering` | **104** | ta chặn steering của game 104 lần |
+| `castBlock` / `blockedBy` | `null` / `{}` | **không** cờ nào giải thích việc đứng im |
+| `castAttempts` | +1 trong 10 s | gần như không đánh |
+
+**Nguyên nhân**: `08:3699` chặn `moveTo` của native khi `canFight() && eligible(target)`, nhưng **không** giới hạn ở `FAR_RING_SCOPES` — nó chỉ loại `TRU_TIEN`. Comment ngay trên đó viết "Chỉ giữ vị trí bắn ở 3 map far-ring. Các map khác cho native áp sát mục tiêu, không chặn steering". Code rộng hơn tài liệu của chính nó, và trên map thường `ST.positioning === false`, `ST.moveGoal === null` ⇒ **không ai sở hữu lane movement** trong khi steering của game bị chặn ⇒ actor đứng yên.
+
+**Sửa**: thêm `ownMovement = ST.positioning===true || ST.moveGoal!=null`. Chỉ chặn steering khi **chính ta** đang di chuyển; nếu không, thả cho native di chuyển thay vì đóng băng. Đếm riêng bằng `status().steeringReleased` — cổng im lặng không có counter thì trông y hệt một guard chết.
+
+**Vì sao không bỏ chặn hoàn toàn**: trên far-ring, native kéo actor vào sát boss, đúng thứ `goal 310` tồn tại để tránh; và `stop` hook (`08:3719`) đã dùng `ST.positioning` làm điều kiện, nên giữ nguyên tinh thần đó.
+
+**Chưa verify live**: kỳ vọng `blockedNativeSteering` ngừng tăng, `steeringReleased` tăng, `currentDistance` tiến về goal và `castAttempts` tăng. Phải đo sau reload.
