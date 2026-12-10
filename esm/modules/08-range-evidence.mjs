@@ -4294,6 +4294,18 @@ __esmLocal257=selectBasic;
         const now=Date.now();
         const ready=(Array.isArray(active)?active:[]).filter(row=>tqActiveRowReady(row,now));
         const thIds=((tqFive.allowsTuyetHoc()||pilot4100THOnly())?tqLearnedTuyetHocIds():[]).filter(thReadyGate(all,now).castable).filter(id=>!thRejected(id,now));
+        // Honour the cold-skill rule that already exists for the ranking path
+        // (TH_COLD at :976, dead = 0 hits after 3 attempts -> tail). The tower
+        // ignored it: it walked thIds with a plain cursor, so a skill that has
+        // never landed still took 1/N of the ult slots. Measured live on
+        // 1bef0165b197, 357 s window: 1008 was asked 17 times, hit 0 times, for
+        // 0 damage while the other ults were doing 11.8..32.4B per attempt.
+        // Tail, never removal: if every ult is cold the full list is kept, so
+        // the roster cannot starve and a late landing is still possible.
+        const thLive=thIds.filter(id=>{const m=calibRow(id);
+          return !(m&&Number(m.hits)===0&&Number(m.attempts)>=TH_COLD.attempts);});
+        if(thLive.length&&thLive.length<thIds.length)ST.thColdSkips=(Number(ST.thColdSkips)||0)+1;
+        const thPool=thLive.length?thLive:thIds;
         // Shared with the basic-slot path: the ask gate reads this so a ready
         // ult is never delayed by the 500ms basic gap.
         ST.thReadyCount=thIds.length;
@@ -4350,7 +4362,7 @@ __esmLocal257=selectBasic;
             if(gapMs===basicAskGap())ST.basicGapSkips=(Number(ST.basicGapSkips)||0)+1;
             return -1;
           }}
-        const chosen=sweep?thIds[ST.tqTuyetCursor%thIds.length]:null;
+        const chosen=sweep?thPool[ST.tqTuyetCursor%thPool.length]:null;
         const pool=sweep?[[chosen,0,0]]:(thuong.length?thuong:rest);
         const offset=sweep?0:(pool.length?ST.skillCursor%pool.length:0);
         const ordered=pool.slice(offset).concat(pool.slice(0,offset));
@@ -4371,7 +4383,7 @@ __esmLocal257=selectBasic;
         const pickTH=__captureESMFunction((__esmLocal272=(()=>Number(guardedNative(native,this,[ordered,[],mode])))),"pickTH");
         const id=pickTH();
         if(!ordered.some(__captureESMFunction((__esmLocal275=(row=>Number(row?.[0])===id)),"")))return -1;
-        if(sweep){ST.tqTuyetCursor=(ST.tqTuyetCursor%thIds.length)+1;ST.tqBasicStreak=0;ST.tqWeaveTuyet=!thuong.length;}
+        if(sweep){ST.tqTuyetCursor=(ST.tqTuyetCursor%thPool.length)+1;ST.tqBasicStreak=0;ST.tqWeaveTuyet=!thuong.length;}
         else{const next=basicStreak+1;ST.tqBasicStreak=next>=thWeave?0:next;ST.tqWeaveTuyet=CFG.towerBasicFirst===false&&thIds.length>0&&next>=thWeave;ST.skillCursor=(offset+1)%pool.length;}
         ST.tqSelectedNative={id,at:Date.now(),targetId:identity(r.c?.target),scene:scene()};
         return id;
@@ -5498,6 +5510,7 @@ __esmLocal299=status;
       // zeroed it -- that last one is the proof for "is the backoff capped
       // correctly", and the only field that can contradict our readyCount.
       thRejectBaseMs:thRejectBaseMs(),thRejectHeld:Number(ST.thRejectHeld)||0,thSelfHeld:Number(ST.thSelfHeld)||0,
+      thColdSkips:Number(ST.thColdSkips)||0,
       // readyCount reads the client rows, and forceThCooldownZero zeroes them
       // every tick, so it says 8/8 while every ult is in fact cooling (measured
       // live on 609cbc6faab5: readyCount 8 with thRealDur 7s..30s). The weave is
