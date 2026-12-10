@@ -1902,3 +1902,30 @@ Bằng chứng trên artifact cũ (`b4e7b3b7fad6`): đúng 2 lời gọi `delete
 **Hệ quả**: sau `stop()`, global vẫn trả `status()`, nên mọi consumer gate bằng `typeof window.KVPV_X?.status === 'function'` coi module đã dừng là "đã cài" — đúng lớp lỗi đã gặp với các shim `if(typeof ... !== 'function')`.
 
 **Không sửa (cần user duyệt, là policy gate):** `05-event-manager` đặt `noAckLockMs = 90 phút` **trước** khi gửi, dài hơn cửa `diet_tho_hao` 30 phút ⇒ mất ACK là mất cả cửa. Đây là gate an toàn phần thưởng (chống gửi lại mù), không đổi khi chưa có đồng ý. Ghi nhận thêm: `02-scene.yieldStageForCombat()` là dead code (2 local không dùng, luôn `return false`, call site bỏ qua kết quả) — không phải lỗi hành vi.
+
+### #116 — hot-reload giữ instance cũ vĩnh viễn vì `running` mượn từ job khác (build `4ab4cd502b17`)
+
+`19-account-features.mjs` cài 8 module qua một helper:
+
+```js
+function install(name,fn){const old=W[name];
+  if(old){const s=old.status?.(false); if(s?.running||s?.pending||s?.blocked){results.push({name,state:'preserved'});return;} ...}
+  fn();}
+```
+
+Ý định: reload thì dọn instance cũ rồi cài bản mới, trừ khi instance cũ **đang có việc dở**. Nhưng `KVPV_FAST927.status()` công bố:
+
+```js
+const out={version:VERSION,actor:actor(),running:!!q.running,job:q.job||'rảnh', ...}
+//                                     ^^^^^^^^^^^^^ q = dailyCore.quickState()
+```
+
+`running` ở đây là **cờ của job Auto Daily**, không phải việc của module. Auto Daily chạy gần như toàn bộ thời gian chơi ⇒ lần hot-reload nào cũng rơi vào `'preserved'` ⇒ `fn()` không chạy ⇒ closure mới (code mới, `start()` mới, timer mới) không bao giờ được cài, `window.KVPV_FAST927` vẫn trỏ vào closure cũ. Triệu chứng người dùng thấy: **sửa code xong reload mà hành vi không đổi cho tới khi F5**.
+
+Đối chiếu: chỉ `19:672` mượn cờ này làm `running` cấp cao nhất. `04:29032` gọi đúng tên `mainAutoRunning`, `19:1029/1448` lồng dưới `daily:`. Bảy module còn lại (`ASYNC928`, `QUEST929`, `RUNES930`, `RUNE_INLAY931`, `STAR_REWARD932`, `BEAUTY933`, `ESCORT934`) công bố `running` từ `STATE.running`/`S.running` của chính chúng — giữ nguyên hành vi.
+
+**Sửa**: `NO_PRESERVE_ON_RUNNING = Object.freeze({KVPV_FAST927:true})`; module này chỉ được preserve khi có `pending`/`blocked` thật. An toàn vì `monitor()` của nó **không gọi RPC nào** (comment trong code nói rõ) nên không có việc dở để mất; `stopMonitor()` chỉ clear timer nên dọn dẹp không rò rỉ.
+
+**Lớp lỗi**: "đang chạy" chỉ là bằng chứng in-flight khi cờ đó thuộc về chính module — cùng họ với `animWait` và `ST.positioning`.
+
+**Quét thêm trong lượt này, đều sạch**: `Number(x) === '123'` (0 hit), `switch` fallthrough (0), key trùng trong object literal của bundle (0), thuộc tính `KVPV_*` được đọc mà không đăng ký (0).

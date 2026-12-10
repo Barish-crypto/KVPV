@@ -538,9 +538,19 @@ export function initialize(){
       dailyConfig.tinhThanCloneId='';
   }
 
+  // `running` is only a usable "work in flight" signal when it belongs to the
+  // module that publishes it. KVPV_FAST927 publishes `running: !!quickState().job`
+  // - the AUTO DAILY job - so while the Daily was running (i.e. during normal
+  // play) every hot reload answered 'preserved' and the NEW module code never
+  // installed: the old closure, with its old logic and its own timer, kept
+  // serving until F5. That module runs no RPC from its timer, so it has no
+  // in-flight work worth protecting; only a real reservation may preserve it.
+  const NO_PRESERVE_ON_RUNNING=Object.freeze({KVPV_FAST927:true});
   function install(name,fn){const old=W[name];
 
-    if(old){try{const s=old.status?.(false);if(s?.running||s?.pending||s?.blocked){results.push({name,state:'preserved'});return;}}
+    if(old){try{const s=old.status?.(false);
+      const fields=NO_PRESERVE_ON_RUNNING[name]?['pending','blocked']:['running','pending','blocked'];
+      if(fields.some((k)=>!!s?.[k])){results.push({name,state:'preserved'});return;}}
 
       catch(e){results.push({name,state:'preserved_unknown',error:String(e)});return;}
 
