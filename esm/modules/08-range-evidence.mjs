@@ -2813,12 +2813,19 @@ __esmLocal175=tqActiveExtraIds;
     const thWorthSlot=thSlotValue>0&&basicSlotValue>0&&thSlotValue>=basicSlotValue*1.5;
     if(thWorthSlot&&pace.weave!==true)ST.thValuePromotions=(Number(ST.thValuePromotions)||0)+1;
     // User order 2026-12-09: "Tuyet Hoc phai uu tien xa truoc". With
-    // skillPriority==='tuyet_hoc_first' (set by KVPV_SKILL_PACKAGE) any
-    // castable TH takes the slot immediately, ahead of the weave cadence and
-    // ahead of a ready basic. Basics only fill the slots where every TH is
-    // inside its native cooldown, which is what the 500ms basic gap then paces.
+    // skillPriority==='tuyet_hoc_first' (set by KVPV_SKILL_PACKAGE) a castable TH
+    // used to take the slot on every single ask, ahead of the weave cadence.
+    // 2026-12-10 user order "phai xen lan skill thuong": that short-circuit is the
+    // same defect the tower path had - with TH cooldown forced to zero sweepPool
+    // is never empty, so this controller cast nothing but ults and the basic
+    // branch only ran on a native rejection. Priority now means "the ult opens
+    // the cycle and is never charged the basic gap" (the gap lives in the basic
+    // branch below, which this branch precedes), while the cadence decides how
+    // many basics run between two ults. `!orderedBasic.length` keeps the ult as
+    // the filler when no basic is castable, so this cannot idle the actor.
     const thFirst=skillPriority==='tuyet_hoc_first';
-    const sweep=sweepPool.length>0&&thAllowed&&!thHold&&(thFirst||pace.weave===true||!orderedBasic.length||thWorthSlot);
+    const sweep=sweepPool.length>0&&thAllowed&&!thHold&&
+      ((thFirst?basicStreak+1>=cadence:pace.weave===true)||!orderedBasic.length||thWorthSlot);
     // One ask used to try exactly one candidate: if the native selector rejected
     // it, the whole 10ms slot was wasted. Walk a short fallback chain instead so
     // a rejected top pick still lands a real cast in the same slot.
