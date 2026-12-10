@@ -1509,6 +1509,16 @@ __esmLocal24=stop;
     const five=th?.tianQuanFiveBasics,truTien=isTruTien();
     if(!truTien&&five?.tuyetHocEnabled===false)lines.push('tuyệt học đang tắt trong profile 5 skill');
     else if(!truTien&&five?.enabled===false)lines.push('profile 5 skill đang tắt');
+    // The skill caster has its own reason and it is the one that answers "the
+    // package is on but nothing casts": cc.reason only covers the companion
+    // half. not_tianquan_boss, ring_recovery_in_progress and
+    // waiting_ready_skill_thuong_or_tuyet_hoc all live there, and every past
+    // "sao acc không cast" round started by reading this field.
+    if(th?.lastReason)lines.push('skill: '+String(th.lastReason));
+    // The ult pose is the only gate that blocks both kinds for seconds at a
+    // time; without this the line looks identical to a dead actor.
+    if(th&&th.thGate?.animWait===true)lines.push('đang chờ pose TH (cap '+Math.round(Number(th.thGate.animCapMs)||2500)+'ms)');
+    if(th&&th.skillPriority==='tuyet_hoc_first')lines.push('xoay: 1 TH mỗi '+Math.max(1,Number(P.tuyetHoc.weave)||1)+' skill thường');
     const drifted=Object.keys(drift).filter(key=>drift[key]===true);
     if(drifted.length)lines.push('drift: '+drifted.join(','));
     lines.push('reason='+String(cc.reason||''));
