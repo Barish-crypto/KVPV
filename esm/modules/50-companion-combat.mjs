@@ -180,7 +180,12 @@ export function initialize(){
     thanThuNoCooldown:false,
     rideNoCooldown:true,
     farSupport:true,
-    tuyetHoc:Object.freeze({priority:true,paceMs:1,visualSpeed:1,basicVisualSpeed:1,truTienBasicOnly:true}),
+    // weave = normal casts per Tuyet Hoc slot in the tower (comboPolicy.cadence).
+    // It is the single interleave frequency: priority makes the ult open the
+    // cycle, the weave decides how many normal skills run between two ults.
+    // 1 would mean "ult on every slot", which is what the old
+    // skillPriority==='tuyet_hoc_first' short-circuit did by accident.
+    tuyetHoc:Object.freeze({priority:true,paceMs:1,visualSpeed:1,basicVisualSpeed:1,truTienBasicOnly:true,weave:2}),
     jump:Object.freeze({towers:false,instantRetreatMs:1200}),
     // basicStreak 0 = the ult never needs a basic in between, i.e. every slot a
     // ready Tuyet Hoc can take is its slot and the basic is pure filler (user
@@ -1382,7 +1387,11 @@ __esmLocal24=stop;
       dodgeBasic:dodgeDrift(),
       holyRelic:JSON.stringify(cc.holyRelicSkills)!==JSON.stringify(P.holyRelicSkills),
       tuyetHoc:th?((isTruTien()?th.skillPriority==='tuyet_hoc_first':th.tqThPaceMs!==P.tuyetHoc.paceMs||th.skillPriority!=='tuyet_hoc_first'||
-        th.tqTuyetHocVisualSpeed!==P.tuyetHoc.visualSpeed||th.tqBasicVisualSpeed!==P.tuyetHoc.basicVisualSpeed||!isTruTien()&&th.hitRotate?.enabled!==true)||!thFiveOk):false
+        th.tqTuyetHocVisualSpeed!==P.tuyetHoc.visualSpeed||th.tqBasicVisualSpeed!==P.tuyetHoc.basicVisualSpeed||
+        // hitRotate must be OFF (see applySkillPackage): it is inert in the tower
+        // and it switches off the damage-per-attempt ranking elsewhere.
+        th.hitRotate?.enabled===true||
+        (()=>{const c=W.KVPV_COMBO_POLICY?.status?.();return c?Number(c.cadence)!==P.tuyetHoc.weave:false;})())||!thFiveOk):false
     };
   }
   function applySkillPackage(){
@@ -1431,10 +1440,15 @@ __esmLocal24=stop;
       th?.setTianQuanTuyetHoc?.(false);
     }else{
       if(P.tuyetHoc.priority)th?.setTuyetHocPriority?.(true,P.tuyetHoc.paceMs);
-      // User order 2026-12-10: Tuyet Hoc first is not Tuyet Hoc only. Keep the
-      // priority but weave the whole basic block between two ults; setHitRotate
-      // is idempotent so repeated applyToScope() calls cannot pin the phase.
-      th?.setHitRotate?.(P.tuyetHoc.priority===true);
+      // 2026-12-10: the interleave lives in the tower weave (comboPolicy.cadence),
+      // NOT in hitRotate. hitRotate is the non-tower rotation controller and it is
+      // inert while tqFive is active - measured on build d3281a3eccc8 it reported
+      // hits 38 / switches 0 / thCasts 0 for a whole tower session. Leaving it on
+      // also disabled the damage-per-attempt comparator in ranked() (:4352), which
+      // neutralised damageFirst:true and basicBiasEvery:1 on every normal map. It
+      // stays off; the weave owns the order and the max-damage ranking stays live.
+      th?.setHitRotate?.(false);
+      W.KVPV_COMBO_POLICY?.configure?.({cadence:P.tuyetHoc.weave});
       if(P.tuyetHoc.priority&&th?.tianQuanFiveBasics?.enabled===false)th?.setTianQuanFiveBasics?.(true,0);
       th?.setTianQuanTuyetHoc?.(true);
       th?.setTianQuanTuyetHocVisualSpeed?.(P.tuyetHoc.visualSpeed);
@@ -1525,9 +1539,15 @@ __esmLocal24=stop;
     th.setTianQuanMpackExtras?.(true);
     th.setTianQuanTuyetHoc?.(allowTuyetHoc);
     th.setTuyetHocPriority?.(allowTuyetHoc,1);
-    th.setTianQuanTuyetHocVisualSpeed?.(1);
-    th.setTianQuanBasicVisualSpeed?.(1);
-    th.setBasicAnimationSpeed?.(1);
+    // Read the speed from the package instead of a literal 1. The literal was a
+    // second writer for the same three fields and silently overrode the package
+    // on every handoff: CFG defaults them to 99 (instant pose), so a package
+    // tuned to 99 would have been reset to full-length animation here, and every
+    // cast would then sit behind the thAnimMaxMs pose wait.
+    const speeds=effectivePackage().tuyetHoc;
+    th.setTianQuanTuyetHocVisualSpeed?.(speeds.visualSpeed);
+    th.setTianQuanBasicVisualSpeed?.(speeds.basicVisualSpeed);
+    th.setBasicAnimationSpeed?.(speeds.basicVisualSpeed);
     th.setScanInterval?.(1);
     th.setInterleaved?.(true,standoff);
     th.setBurst?.(false);

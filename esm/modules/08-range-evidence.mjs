@@ -4218,12 +4218,29 @@ __esmLocal257=selectBasic;
         // `thWeave` basics. When every TH is cooling the branch below keeps the
         // weave armed and casts a basic in the same slot, so the cost of the
         // extra slots is only the asks, not lost casts.
-        const sweep=thIds.length>0&&(skillPriority==='tuyet_hoc_first'||pilot4100THOnly()||CFG.towerBasicFirst===false&&ST.tqWeaveTuyet===true||(!thuong.length&&!rest.length));
+        // 2026-12-10 user order "phai xen lan skill thuong vao nua": 'tuyet_hoc_first'
+        // used to short-circuit this weave, so any tick with one ready ult swept
+        // and the ult took 100% of the slots. Measured on build d3281a3eccc8 in
+        // Thien Quan: thGate.readyCount 8 for the whole window and the normal
+        // skill pool never fired once. Priority now means "the ult opens the
+        // cycle and is never delayed by the basic gap", not "the ult owns every
+        // slot": one ult per thWeave normal casts. The same-tick fallback below
+        // still fires the ult when nothing else is ready, so this cannot idle.
+        const sweep=thIds.length>0&&(pilot4100THOnly()||
+          (skillPriority==='tuyet_hoc_first'?basicStreak+1>=thWeave:CFG.towerBasicFirst===false&&ST.tqWeaveTuyet===true)||
+          (!thuong.length&&!rest.length));
         if(!sweep&&thIds.length)ST.thBasicFirstSkips=(Number(ST.thBasicFirstSkips)||0)+1;
         // Same filler pace as the basic-slot path, and only after the TH pool
         // above has been resolved for this tick: a ready ult is never held by
         // the 500ms gap. Tower scenes only (this whole block is tqFive-gated).
-        if(!sweep&&now-Number(ST.lastBasicCastAt||0)<basicAskGap())return -1;
+        // The 500ms cadence is a BASIC rule (user order 2026-12-09). This pool is
+        // the normal actives, not the basic block, so charging them the basic gap
+        // put a hard 500ms stutter between two different skills - the exact
+        // "khong muot" symptom. Basics keep 500ms; anything else uses the
+        // ordinary ask gap. A TH commit never stamps lastBasicCastAt, so an ult
+        // slot is never gated here either.
+        if(!sweep){const gapMs=isBasic(Number(ST.tqSelectedNative?.id))?basicAskGap():askGap();
+          if(now-Number(ST.lastBasicCastAt||0)<gapMs)return -1;}
         const chosen=sweep?thIds[ST.tqTuyetCursor%thIds.length]:null;
         const pool=sweep?[[chosen,0,0]]:(thuong.length?thuong:rest);
         const offset=sweep?0:(pool.length?ST.skillCursor%pool.length:0);
