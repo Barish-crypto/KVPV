@@ -1672,3 +1672,19 @@ Mỗi lần ult bị từ chối vẫn ăn **nguyên một slot** (~1 s thời g
 **Sửa (không đụng lệnh ép của user)**: `expire()` ghi id vừa hết TTL không damage; cả hai caster loại id đó khỏi pool trong `KVPV_TH_REJECT_BACKOFF_MS` (mặc định 6000, `0` = tắt). Cooldown ép vẫn nguyên — chỉ **không mời lại** skill vừa chứng minh là không cast được. Với cooldown thật ~30 s, backoff 6 s biến ~30 attempt lãng phí mỗi chu kỳ thành ~5; slot được nhả xuống nhánh basic.
 
 **Kỳ vọng (tính từ số đo, CHƯA quan sát)**: ~55–60 slot lãng phí mỗi cửa sổ được chuyển sang 8005 với 16,94 B/attempt và tỉ lệ confirm 67% ⇒ khoảng **+600 B** mỗi cửa sổ, tức gần gấp đôi damage hiện tại của 8005 (610 B). **Chưa** xác minh được vì lúc kiểm 2 acc không có target (`thRejectHeld: 0`).
+
+## #103 — Backoff luỹ thừa theo id + self-hold khi ult đã trúng (build `dd583a4c7950`)
+
+#102 dùng **một mức phẳng 6 s**. Nhưng cooldown thật của 8 ult trải 7–30 s: với ult 30 s, backoff 6 s vẫn mời lại **5 lần mỗi chu kỳ**, tức vẫn lãng phí ~5 slot. Mức phẳng không thể đúng cho cả 1001 (7 s) lẫn 1007 (30 s).
+
+**Sửa 1 — chụp cooldown thật trước khi xoá nó.** `forceThCooldownZero()` zero `row[1]`/`row[2]` mỗi tick, nên độ dài thật **chỉ tồn tại đúng một khoảnh khắc** trước khi bị xoá. Nay nó ghi `row[2]` vào `ST.thRealDur[id]` (lọc `0 < dur ≤ 120000`, cùng dải `thCooldownLeft` đã kiểm chứng `row[2]` là **duration ms**, không phải mốc thời gian) rồi mới zero.
+
+**Sửa 2 — backoff luỹ thừa, trần = cooldown thật.** `thReject()` nhân đôi cửa sổ mỗi lần bị từ chối: 4 → 8 → 16 → 30, `Math.min(thRejectCapMs(id), prev*2)`. Trần là `thRealDur[id]` nếu biết, ngược lại **30 s**. Quan trọng: trần **không** được fallback về `base` — `Math.min(cap, prev*2)` với `cap === base` dừng ngay bước đầu, tức là tái tạo đúng mức phẳng vừa bỏ *và tệ hơn* vì sàn tụt 6 s → 4 s. Thời lượng chưa biết phải **nới** trần, không phải siết.
+
+**Sửa 3 — self-hold: không trả giá để học lại điều đã biết.** Khi một ult **đã xác nhận trúng** (`onHit`, `08:4139`), client đã khởi động lại cooldown thật ngay lúc cast ⇒ độ dài đã biết chính xác. `thSelfHold(id,t)` giữ id đó đúng `thRealDur[id]` và **reset ramp về mức thật** (một cú trúng là bằng chứng skill cast được, không nên thừa hưởng cửa sổ đã nhân đôi từ chu kỳ từ chối trước). Không có bước này, weave mời lại ult ngay lập tức và đốt 1–3 slot để khám phá lại ranh giới — đúng những slot làm 1007 trông tệ 3× theo attempt.
+
+**An toàn**: `thSelfHold` là **no-op tuyệt đối** khi `row[2]` chưa từng được công bố (`thRealDur` rỗng) — không đoán độ dài, vì đoán sai sẽ giam một ult lâu hơn cooldown thật của nó. Cả hai đường đều bị chặn trần `thRejectCapMs` nên **không thể** giữ quá cooldown thật; kể cả khi `expire()` của một cast cũ cùng id gọi `thReject` đè lên self-hold, `Math.min(cap, prev*2)` vẫn kẹp ở `cap`. Kill switch `KVPV_TH_REJECT_BACKOFF_MS=0` nay tắt **thật** (trước đó bị `Math.max(1000,…)` vô hiệu hoá, comment nói tắt được nhưng không tắt).
+
+**Trạng thái**: `thGate` không còn một scalar `thRejectMs` (nó sẽ nói dối khi backoff theo id) — thay bằng `thRejectBaseMs`, `thRejectMsById`, `thRealDur`, `thRejectHeld`, `thSelfHeld`.
+
+**Chưa xác minh live**: lúc build xong, **cả hai tab game đều không có bundle** (`typeof KVPV_V1 === 'undefined'`, chỉ có `__KVPV_KEY_BRIDGE` — boolean của chính game), tức client đang ở màn load/login. Không lấy được `thRejectHeld`/`thSelfHeld`/`dps().current.skills`. Khi vào game, kiểm: `KVPV_TH300.status(false).thGate` phải cho `thSelfHeld > 0` sau cú ult trúng đầu tiên, `thRealDur` phải có khoá 1001–1008 với giá trị 7000–30000, và `dps().current.skills` phải cho TH `hits/attempts` tiến gần basic thay vì 3/27.
