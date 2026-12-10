@@ -4345,6 +4345,24 @@ __esmLocal257=selectBasic;
           (skillPriority==='tuyet_hoc_first'?basicStreak+1>=thWeave:CFG.towerBasicFirst===false&&ST.tqWeaveTuyet===true)||
           (!thuong.length&&!rest.length));
         if(!sweep&&thIds.length)ST.thBasicFirstSkips=(Number(ST.thBasicFirstSkips)||0)+1;
+        // Split the TH slots by WHAT they displaced. Measured live on
+        // 812c091d6b42: thRejectHeld 170 vs thSelfHeld 178, i.e. only ~51% of
+        // ult asks ever land. Whether that half is expensive depends entirely on
+        // this split, and nothing measured it:
+        //   overBasic - a ready basic existed, so the ult took its slot. A
+        //               refused ult here costs ~7.5B (basic 8001 measured).
+        //   overRest  - only normal actives were ready; a smaller loss.
+        //   overIdle  - nothing else was ready, so the ask was close to free and
+        //               a refusal costs almost nothing.
+        // cadence has to be set from this ratio: if most TH slots are overIdle,
+        // raising the ult share is free damage (ult 11.8..32.4B per attempt vs
+        // basic 7.51B); if most are overBasic, the 49% refusal rate is being paid
+        // in lost basics and the weave must stay conservative.
+        if(sweep){
+          if(thuong.length)ST.tqThOverBasic=(Number(ST.tqThOverBasic)||0)+1;
+          else if(rest.length)ST.tqThOverRest=(Number(ST.tqThOverRest)||0)+1;
+          else ST.tqThOverIdle=(Number(ST.tqThOverIdle)||0)+1;
+        }
         // Same filler pace as the basic-slot path, and only after the TH pool
         // above has been resolved for this tick: a ready ult is never held by
         // the 500ms gap. Tower scenes only (this whole block is tqFive-gated).
@@ -5511,6 +5529,7 @@ __esmLocal299=status;
       // correctly", and the only field that can contradict our readyCount.
       thRejectBaseMs:thRejectBaseMs(),thRejectHeld:Number(ST.thRejectHeld)||0,thSelfHeld:Number(ST.thSelfHeld)||0,
       thColdSkips:Number(ST.thColdSkips)||0,
+      thSlotMix:{overBasic:Number(ST.tqThOverBasic)||0,overRest:Number(ST.tqThOverRest)||0,overIdle:Number(ST.tqThOverIdle)||0},
       // readyCount reads the client rows, and forceThCooldownZero zeroes them
       // every tick, so it says 8/8 while every ult is in fact cooling (measured
       // live on 609cbc6faab5: readyCount 8 with thRealDur 7s..30s). The weave is
