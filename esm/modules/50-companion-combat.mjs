@@ -183,9 +183,15 @@ export function initialize(){
     // weave = normal casts per Tuyet Hoc slot in the tower (comboPolicy.cadence).
     // It is the single interleave frequency: priority makes the ult open the
     // cycle, the weave decides how many normal skills run between two ults.
-    // 1 would mean "ult on every slot", which is what the old
-    // skillPriority==='tuyet_hoc_first' short-circuit did by accident.
-    tuyetHoc:Object.freeze({priority:true,paceMs:1,visualSpeed:1,basicVisualSpeed:1,truTienBasicOnly:true,weave:2}),
+    // 2026-12-10 user decision: 2 -> 1, i.e. one ult per normal cast. The
+    // evidence for it is per-attempt damage in ONE live window (1bef0165b197,
+    // 357 s): ults 11.8..32.4B/attempt against basic 8001 at 7.51B, so an ult
+    // slot is worth more than the basic it displaces. The open question is
+    // whether that slot actually displaces a basic at all - thGate.thSlotMix
+    // answers it (overBasic / overRest / overIdle). If it comes back majority
+    // overBasic, the ~49% refused ults are being paid for in lost basics and
+    // this must go back to 2. Do not raise it to 1 again without that number.
+    tuyetHoc:Object.freeze({priority:true,paceMs:1,visualSpeed:1,basicVisualSpeed:1,truTienBasicOnly:true,weave:1}),
     jump:Object.freeze({towers:false,instantRetreatMs:1200}),
     // basicStreak 0 = the ult never needs a basic in between, i.e. every slot a
     // ready Tuyet Hoc can take is its slot and the basic is pure filler (user

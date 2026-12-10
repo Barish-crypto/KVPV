@@ -2870,7 +2870,7 @@ __esmLocal175=tqActiveExtraIds;
     const thHold=actorBusy&&Number(ST.lastThCastAt)>0&&now-Number(ST.lastThCastAt)<Math.max(0,Number(CFG.thAnimGuardMs)||400);
     if(thHold&&pace.weave===true&&sweepPool.length)ST.thAnimationSkips=(Number(ST.thAnimationSkips)||0)+1;
     // Slot arbitration by measured damage per cast. The weave hands Tuyet Hoc one
-    // slot every `cadence` basics (comboPolicy.cadence, 2 since 2026-12-09)
+    // slot every `cadence` basics (comboPolicy.cadence, 1 since 2026-12-10)
     // regardless of what either side is worth, so
     // a ready 1008 (catalog 3.0) can sit while a 0.45 basic takes the slot. Both
     // sides report absolute damage from the same 1012 events, so the numbers are
@@ -4316,9 +4316,14 @@ __esmLocal257=selectBasic;
         if(!thIds.length&&!rest.length&&!thuong.length)return -1;
         const basicStreak=Number(ST.tqBasicStreak)||0;
         // Weave frequency comes from comboPolicy.cadence, the same number the
-        // basic-slot path uses (:2642). It used to be a literal 3 here, so
+        // basic-slot path uses (:2824). It used to be a literal 3 here, so
         // "more Tuyet Hoc" had to be tuned twice and could silently disagree.
-        // 2026-12-09 user order "ưu tiên tuyệt học hơn" lowered it to 2.
+        // 2026-12-09 user order "ưu tiên tuyệt học hơn" lowered it to 2, and
+        // 2026-12-10 it went to 1 (one ult per normal cast). The `||2` is only
+        // the pre-configure fallback, i.e. before applySkillPackage has pushed
+        // the package value in: it stays conservative on purpose, because a
+        // fallback equal to the aggressive value would turn any failure to
+        // configure the policy into "ult on every slot" silently.
         const thWeave=Math.max(1,Number(comboPolicy.cadence)||2);
         // User order 2026-12-08: the three far towers are basic-first. Measured
         // in Thien Quan on build a6ef828d804f, one Tuyet Hoc attempt was worth

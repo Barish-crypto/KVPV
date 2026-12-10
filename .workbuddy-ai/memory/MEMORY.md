@@ -39,6 +39,11 @@ Chi tiết: `ARCHITECTURE-NOTES.md` (build · policy · codebase facts: state/ev
 ## Live
 CDP `9222`, KVPV trong **iframe** `kvpv-tjqy-center.choingay.vn`, `.workbuddy-ai/output/cdp-frame-eval.cjs`; `KVPV_TH300.status()`, `KVPV_V1.build.id`; hot-reload 5–45 s (`KVPV` undefined lúc đó là bình thường). "2 acc" = junction `C:\Users\admin\.kvpv-edge-link`; Default `...946`, Profile3 `...941`.
 
+## 2026-12-11 — continue from summary, probe thSlotMix on build c16309f7fa2c
+- Build `c16309f7fa2c` (commit `8c5e4d8b`) live trên cả 2 acc. `thSlotMix` **chưa verify live** trước lượt này.
+- Probe live qua CDP (`node .workbuddy-ai/output/cdp-frame-eval.cjs "<expr>"`): cả 2 acc đều `arm:true` nhưng `reason` là `outside_tianquan_native_combat` (acc ...946) và `ring_recovery_in_progress` (acc ...941). Do đó `slotMix` toàn 0, `cold:0`, `rej`/`self` chỉ có trên acc ...941 (119/29). `basicCasts`: 68 vs 63, `gapMs`: 7.1 vs 2.8.
+- Kết luận: `thSlotMix` chỉ đầy khi acc có target (đang đánh boss Thiên Quan). Không đổi `cadence` mà chưa có số — theo lời khuyên cuối của phiên trước, chọn "(1) Chờ số" và chỉ khi có số mới đặt `weave: 2 → 1` hoặc giữ.
+
 ## Đang bật (do user ép, có kill switch)
 - `CAST_RATE_LIMIT = 1e29` (`08-range-evidence`), tắt bằng `KVPV_MAX_CASTS_PER_SEC=14`.
 - `forceThCooldownZero()` zero cooldown TH 1001–1008 mỗi tick, tắt bằng `KVPV_TH_COOLDOWN_ZERO=false`. Trước khi sửa: 1007 chỉ 3 hit/27 attempt ⇒ **đừng tin con số đó nữa**. **Sau backoff + `thSelfHold` (đo live `1bef0165b197`, 357 s)**: confirm TH 29–61%, TH = **11,8–32,4 B/attempt** vs basic 8001 = 7,51 ⇒ **TH tốt hơn basic 1,4–4,3×**. Kết luận cũ "ult kém basic 3×" **đã bị phủ định** — đừng dùng nó để hạ `cadence`.
@@ -48,7 +53,8 @@ CDP `9222`, KVPV trong **iframe** `kvpv-tjqy-center.choingay.vn`, `.workbuddy-ai
 - **`stats().attempts` = cast đã dispatch, không phải ask** (`08:4527/4596`) ⇒ damage/attempt là mẫu số đúng.
 - **Chẩn đoán đọc hàng client mà chính ta zero mỗi tick thì luôn nói dối** (`readyCount=8` khi cả 8 ult đang hâm). Đối chiếu bằng `effectiveReady`.
 - **Tối ưu damage phải dùng damage/ATTEMPT, không phải damage/hit** (hit bỏ qua tỉ lệ cast bị từ chối).
-- Xoay skill: **`hitRotate` TẮT** (nó là controller ngoài Tháp, `tqFive` vô hiệu nó; bật lên còn tắt damage-first ranking). Trong Tháp xoay bằng `comboPolicy.cadence` = `P.tuyetHoc.weave` = 2 ⇒ TH → thường → TH. Khe 500 ms chỉ áp cho **basic**, skill thường dùng `askGap()` 30 ms.
+- Xoay skill: **`hitRotate` TẮT** (nó là controller ngoài Tháp, `tqFive` vô hiệu nó; bật lên còn tắt damage-first ranking). Trong Tháp xoay bằng `comboPolicy.cadence` = `P.tuyetHoc.weave` = **1** (từ 2026-12-10, build `57989936bf3a`; trước đó 2) ⇒ TH → thường → TH → thường. **Điều kiện hoàn về 2**: `thGate.thSlotMix.overBasic` chiếm đa số (ult đang cướp basic sẵn sàng). Khe 500 ms chỉ áp cho **basic**, skill thường dùng `askGap()` 30 ms.
+- **`comboPolicy.cadence` có HAI cổng đọc**: `08:2824` (`mapSkillSweep`) và `08:4322` (nhánh Tháp) — cùng nguồn, đổi `P.tuyetHoc.weave` là đổi cả hai. `configureCombo` (`08:2255`) nhận nguyên 1..60. Fallback `||2` tại `08:4322` **cố ý** khác giá trị gói: nếu fallback = 1 thì lỗi cấu hình âm thầm thành "ult mọi slot".
 
 ## Skill user-level
 `kvpv-principal-engineering-orchestrator` (manager: classify → audit → route 15 skill → decompose → resolve conflict → build/commit → 1 report; không script riêng, không bịa skill/test) + 15 chuyên gia: `software-architecture`, `code-review`, `root-cause`, `js-node`, `algorithms` (chọn), `perf` (làm rẻ), `state`, `ext`, `event`, `concurrency`, `performance` (đo, không sửa), `security`, `test` (4 lớp, không thêm test), `refactor` (thi hành, 1 bước 1 commit), `release` (7 category, không push/tag/deploy). Mỗi skill có `scripts/*-scan.cjs` read-only; số liệu `references/` đo 2026-12-08 — **mở file xác nhận lại**.

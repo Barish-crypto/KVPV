@@ -1796,3 +1796,19 @@ Mỗi lần weave chiếm một slot cho ult, ghi nhận nó **chiếm của ai*
 Đây là phép đo **quyết định duy nhất còn lại** cho `cadence`: nếu đa số là `overIdle` thì tăng tỉ trọng ult là damage miễn phí (ult 11,8–32,4 B/attempt so với basic 7,51 B) và `weave: 2` nên hạ xuống 1; nếu đa số là `overBasic` thì 49% trượt đang được trả bằng basic bị mất và weave **phải giữ nguyên**. Không có số này thì mọi thay đổi `cadence` chỉ là đoán.
 
 Thuần quan sát: không đổi hành vi, không đổi damage. `thSlotMix` chỉ tăng khi có target (weave chạy), nên **cần một trận đánh** mới có số.
+
+### #109 — `weave: 2 → 1` (build `57989936bf3a`) — đặt cược có điều kiện hoàn
+
+Lệnh user 2026-12-10: chọn hướng "sửa code trước, verify sau".
+
+**Đổi**: `SKILL_PACKAGE.tuyetHoc.weave` 2 → 1 (`50-companion-combat.mjs:188`). Một ult mỗi lượt skill thường thay vì một ult mỗi hai lượt.
+
+**Cơ sở duy nhất**: cửa sổ live `1bef0165b197` (357 s) — ult 11,8–32,4 B/attempt so với basic 8001 7,51 B. Nếu slot ult thực sự đổi lấy một basic thì đây là lãi.
+
+**Điều chưa biết, và đây là lý do đây là đặt cược**: 49% ask ult bị từ chối (`thRejectHeld 170` / `thSelfHeld 178`). Nếu các slot đó đang cướp basic sẵn sàng (`overBasic`), damage **giảm**. `thGate.thSlotMix` là phép đo trả lời đúng câu này và nó **vẫn bằng 0** ở mọi lần probe vì cả 2 acc đều ngoài transaction boss (`outside_tianquan_native_combat`, `target_lost_grace`, `waiting_ready_skill_thuong_or_tuyet_hoc`).
+
+**Điều kiện hoàn**: nếu `thSlotMix.overBasic` chiếm đa số ⇒ trả `weave` về 2. Đã ghi thẳng vào comment tại chỗ sửa để không ai nâng lại mà không có số.
+
+**Hai cổng, không phải một** (bẫy đã trả giá): `comboPolicy.cadence` được đọc ở `08:2824` (`mapSkillSweep`) và `08:4322` (nhánh Tháp). Cả hai cùng đọc một nguồn nên đổi một chỗ là đổi cả hai. `configureCombo` chấp nhận `cadence` nguyên 1..60 ⇒ `1` hợp lệ, không bị kẹp về 2.
+
+**Fallback `||2` giữ nguyên có chủ ý**: chỉ chạm tới trước khi `applySkillPackage` đẩy giá trị gói vào. Nếu để fallback = 1 thì bất kỳ lỗi cấu hình nào cũng âm thầm thành "ult mọi slot" — đúng kiểu nói dối mà bài học kill-switch đã cảnh báo.
