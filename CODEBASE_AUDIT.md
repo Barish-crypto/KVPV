@@ -1774,3 +1774,25 @@ Cửa sổ live 357 s trên `1bef0165b197`, acc `a0a1f981` (`dps(false).current.
 `basicGapMsPerCast` = **3,4 ms** (acc `a0a1f981`) và **3,9 ms** (acc `53b37981`), với 316 và 269 basic commit. Tức khe 500 ms chỉ lấy ~3,5 ms mỗi cú — **hạ `basicAskMs` không mua được gì**. Câu hỏi mở từ #104 đã đóng bằng số đo, và quyết định **không hạ mù** ở lượt trước là đúng.
 
 `effectiveReady` cũng đã **verify live**: acc 1 cho `readyCount 3` / `effectiveReady 0` — 3 ult báo ready nhưng đang bị giữ hết, đúng như thiết kế.
+
+## #108 — ĐÍNH CHÍNH mức lợi của #107 + dụng cụ tách slot ult (build `c16309f7fa2c`)
+
+### Mức lợi của #107 bị tôi phóng đại
+
+#107 ghi lợi ích của cold-skip là **+2% đến +9%**, tính bằng `17 slot × 7,51 B`. Nhưng phép tính đó **giả định** 17 slot của 1008 đang cướp slot của một basic sẵn sàng. Đo live `812c091d6b42`: `thRejectHeld 170` / `thSelfHeld 178` ⇒ chỉ **~51%** ask ult là trúng, và **không có số đo nào** cho biết 49% trượt kia có cướp slot basic hay rơi vào lúc basic đang hâm.
+
+Nếu phần lớn rơi vào **idle**, 17 slot của 1008 vốn cũng sẽ bỏ trống ⇒ lợi ích thật **gần 0**, không phải +2…+9%. Con số cũ phải coi là **chưa chứng minh**. Sửa cold-skip vẫn đúng về nguyên tắc (không bao giờ nên tiêu slot cho skill 0 hit), nhưng **chưa được phép nhận là đã tăng damage**.
+
+### Dụng cụ tách slot: `thGate.thSlotMix`
+
+Mỗi lần weave chiếm một slot cho ult, ghi nhận nó **chiếm của ai**:
+
+| Bộ đếm | Nghĩa | Chi phí khi trượt |
+|---|---|---|
+| `overBasic` | có basic sẵn sàng ⇒ ult lấy slot của basic | ~7,51 B (8001 đo được) |
+| `overRest` | chỉ có skill thường | nhỏ hơn |
+| `overIdle` | không còn gì khác | gần như **miễn phí** |
+
+Đây là phép đo **quyết định duy nhất còn lại** cho `cadence`: nếu đa số là `overIdle` thì tăng tỉ trọng ult là damage miễn phí (ult 11,8–32,4 B/attempt so với basic 7,51 B) và `weave: 2` nên hạ xuống 1; nếu đa số là `overBasic` thì 49% trượt đang được trả bằng basic bị mất và weave **phải giữ nguyên**. Không có số này thì mọi thay đổi `cadence` chỉ là đoán.
+
+Thuần quan sát: không đổi hành vi, không đổi damage. `thSlotMix` chỉ tăng khi có target (weave chạy), nên **cần một trận đánh** mới có số.
