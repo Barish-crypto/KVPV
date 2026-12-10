@@ -107,6 +107,15 @@ export function initialize(){
   // it with a conservative global send budget. Server cooldown stays authoritative;
   // exceeding this budget is what produced the disconnect. The per-second window
   // is shared, but minGapMs is per companion: one pet cast must not delay fuwa/ride.
+  // 2026-12-10: the shared window was 120/s, i.e. ~8.5x the character cap, and the
+  // companion lane is a SEPARATE budget from the character one, so the server could
+  // see 14 + 120 sends/s from the same actor. backoffMs cannot protect against this
+  // class of failure: it only reacts to an explicit rejection, while the disconnect
+  // is a silent socket death from a sustained cooldown state. The ceiling is the
+  // only real guard, so it now mirrors the character cap (14/s). Per-lane caps stay
+  // at 120 on purpose: they are clamped by the shared window, and leaving them high
+  // means no single companion is throttled below the global budget.
+  // Runtime override: KVPV.combatCompanion.configure({rate:{maxPerSec:1..120}}).
   // Pet is the exception the user called out: a pet cast is not part of the
   // character cast budget, so its plain attack (8012) gets its own fast lane gap
   // (petBasicGapMs, 10ms = the same floor as fuwa/minGapMs) instead of the pet
@@ -114,7 +123,7 @@ export function initialize(){
   // see cooldownWaitMs(). At this floor rate.backoffMs is the whole safety net:
   // every server rejection adds +30ms (cap 300) and every accepted cast removes
   // 5ms, so the effective gap converges on whatever the server really accepts.
-  const rate={windowStart:0,windowCount:0,lastAt:0,maxPerSec:120,minGapMs:10,backoffMs:0,
+  const rate={windowStart:0,windowCount:0,lastAt:0,maxPerSec:14,minGapMs:10,backoffMs:0,
     petMaxPerSec:120,petMinGapMs:200,petBasicGapMs:10,fuwaMaxPerSec:120,fuwaMinGapMs:10,
     rideMaxPerSec:120,rideMinGapMs:200,thanThuMaxPerSec:120,thanThuMinGapMs:10,lanes:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0,other:0},laneCounts:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0,other:0}};
   // Adaptive companion budget. The observer's 1012 source flags are the only
@@ -173,7 +182,7 @@ export function initialize(){
     version:'2026-12-08.32',
     companions:Object.freeze({pet:true,fuwa:true,ride:true,than_thu:true,mansion:true}),
     tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:16}),
-    rate:Object.freeze({maxPerSec:120,minGapMs:10,petMaxPerSec:120,petMinGapMs:200,petBasicGapMs:10,fuwaMaxPerSec:120,fuwaMinGapMs:10,rideMaxPerSec:120,rideMinGapMs:200,thanThuMaxPerSec:120,thanThuMinGapMs:10}),
+    rate:Object.freeze({maxPerSec:14,minGapMs:10,petMaxPerSec:120,petMinGapMs:200,petBasicGapMs:10,fuwaMaxPerSec:120,fuwaMinGapMs:10,rideMaxPerSec:120,rideMinGapMs:200,thanThuMaxPerSec:120,thanThuMinGapMs:10}),
     approach:Object.freeze({enabled:true,distance:240,castDistance:90,stopDistance:30,minGapMs:700,maxWaitMs:3000,nonBlockingFarRing:true}),
     focus:Object.freeze({petBasic:8012,petBasicCooldownMs:0,phucOaBasicCooldownMs:0,phucOaSkill5614:false}),
     cooldown:Object.freeze({enabled:true,scale:0.05,thanThuScale:0.05}),
@@ -244,7 +253,7 @@ export function initialize(){
   // watch for server disconnect.
   const CLONE_SAFE=Object.freeze({
     tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:16}),
-    rate:Object.freeze({maxPerSec:120,minGapMs:10,petMaxPerSec:120,petMinGapMs:200,petBasicGapMs:10,fuwaMaxPerSec:120,fuwaMinGapMs:10,rideMaxPerSec:120,rideMinGapMs:200,thanThuMaxPerSec:120,thanThuMinGapMs:10})
+    rate:Object.freeze({maxPerSec:14,minGapMs:10,petMaxPerSec:120,petMinGapMs:200,petBasicGapMs:10,fuwaMaxPerSec:120,fuwaMinGapMs:10,rideMaxPerSec:120,rideMinGapMs:200,thanThuMaxPerSec:120,thanThuMinGapMs:10})
   });
   // On far-ring maps the companion may never close to the 90-unit band while
   // the player walks the 310 ring. Cast from the first scan there instead of
@@ -254,7 +263,7 @@ export function initialize(){
   // The named far-ring preset is kept so rollback can restore it separately.
   const FAR_FAST=Object.freeze({
     tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:16}),
-    rate:Object.freeze({maxPerSec:120,minGapMs:10,petMaxPerSec:120,petMinGapMs:200,petBasicGapMs:10,fuwaMaxPerSec:120,fuwaMinGapMs:10,rideMaxPerSec:120,rideMinGapMs:200,thanThuMaxPerSec:120,thanThuMinGapMs:10})
+    rate:Object.freeze({maxPerSec:14,minGapMs:10,petMaxPerSec:120,petMinGapMs:200,petBasicGapMs:10,fuwaMaxPerSec:120,fuwaMinGapMs:10,rideMaxPerSec:120,rideMinGapMs:200,thanThuMaxPerSec:120,thanThuMinGapMs:10})
   });
   // 2026-12-09 user order: the secondary account runs the SAME policy as main.
   // CLONE_SAFE is kept (and still reachable with configure({cloneSafe:true}))

@@ -2061,3 +2061,15 @@ const CAST_RATE_LIMIT=14,CAST_RATE_CEIL=1e29,CAST_RATE_TOWER=CAST_RATE_LIMIT,CAS
 **Rủi ro còn lại, chưa sửa (khác ngưỡng, cần user quyết)**:
 1. Lane companion (`50:115`) vẫn để `maxPerSec:120, petMaxPerSec:120, fuwaMaxPerSec:120` — gấp ~8,5× cap nhân vật. Comment tại `50:106-108` nói rõ chính việc vượt budget này từng gây disconnect; 120 là giá trị "conservative" đặt **sau** sự cố đó nên chưa đụng. Nếu disconnect còn xảy ra ở cảnh pet/fuwa thì đây là núm tiếp theo.
 2. `21-quick-use:117` và `22-confirm-popups:138` tự `stop()` khi `!owned()` (actor đổi sau relogin) và **không có gì restart trong cùng phiên** — chỉ hồi sinh nhờ lần hot-reload sau. Nếu gặp "disconnect mà không tự vào lại", đây là chỗ cần vá, không phải ngưỡng cast.
+
+### #122 — lane companion 120/s: ngân sách thứ hai cùng đẩy một actor (build `141fb9b82716`)
+
+`50-companion-combat` giữ một cửa sổ gửi **riêng**, tách khỏi ngân sách cast nhân vật: `maxPerSec:120` (mặc định `rate` tại `50:126` và **cả ba preset** `SKILL_PACKAGE`/`CLONE_SAFE`/`FAR_FAST`). Cộng với cap nhân vật 14/s vừa đặt lại (#121), server có thể thấy **14 + 120 = 134 lệnh/s từ cùng một actor** — gấp ~4,5× ngưỡng đã đo là gây chết socket (`08:822`: 30..51 cast/s).
+
+Điểm quan trọng: `rate.backoffMs` **không cứu được lớp lỗi này**. Nó chỉ tăng khi có `result===false` (`50:681`), tức server **từ chối tường minh**. Cơ chế disconnect là socket **chết im lặng** vì `isCooldown=true` kéo dài — không có phản hồi nào để backoff bám vào. Vì vậy **trần** mới là thứ bảo vệ thật.
+
+**Sửa**: `maxPerSec` 120 → **14** ở cả 4 chỗ (mặc định `rate` + 3 preset), để preset `apply()` không âm thầm hoàn nguyên bản vá — đây đúng bẫy "một policy nhiều cổng". Giữ nguyên `petMaxPerSec/fuwaMaxPerSec/rideMaxPerSec/thanThuMaxPerSec = 120`: chúng bị `Math.min(rate.maxPerSec, laneCaps[lane])` (`50:655`) kẹp xuống, nên không lane nào bị chặn riêng dưới ngân sách chung. Giữ nguyên validate `configure({rate:{maxPerSec:1..120}})` (`50:1262`) làm đường thoát runtime.
+
+**Bằng chứng trên artifact**: `grep -o "maxPerSec: 14" KVPV_V1_FULL.js` → **4**; `"maxPerSec: 120"` → **0**. Quan sát không cần F5: `status().castRate = {...rate, lanes, laneCounts}` đã có sẵn.
+
+**Đã điều tra và KHÔNG sửa** (báo cáo trước xếp nhầm vào "rủi ro cần vá"): `21-quick-use:117` / `22-confirm-popups:138` tự `stop()` khi `!owned()` là **hành vi đúng**, không phải lỗi. `__KVPV_OWN_ACTOR_ID` **không có writer nào trong `esm/modules`** — nó do extension đặt và giữ. Khi actor lệch, extension trả `account_changed_open_new_tab` (`edge-addon/core.js:17`) rồi **reload trang có biên** qua `reloadForActor()` (cooldown 60 s theo session+actor+reason, `core.js:124-126`, `core.js:155`). Reload chạy lại `initialize()` nên 21/22 được cài lại với actor mới. Tự "adopt" actor lạ trong phiên sẽ phá luật **một cửa sổ = một sender** và phá chính hợp đồng `account_changed_open_new_tab`. Không có gì để vá ở đây.
