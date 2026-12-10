@@ -5184,12 +5184,14 @@ __esmLocal266=bind;
             valid:r.c.target?.isValid!==false,
             range:typeof r.c.isValidRange==='function'?r.c.isValidRange()===true:null,
             occ:Number(prop(r.c.target,'occ'))||null,at:now};
-          const canMove=a&&b&&Number.isFinite(d)&&
-            now-ST.lastMove>=1000&&
-            r.m.running?.()!==true&&
-            now>=Number(W.__KVPV_USER_UI_UNTIL||0)&&
-            !W._Ba?._K_t?._Z7t?.ins?.gathering&&
-            typeof r.m.moveTo==='function';
+          // Gate terms are kept in status (nonRingTarget.gate) so a stall can be
+          // attributed to one condition from the live runtime. Logic is unchanged.
+          const lastMoveAge=now-ST.lastMove,moverBusy=r.m.running?.()===true;
+          const uiBlock=now<Number(W.__KVPV_USER_UI_UNTIL||0),gathering=!!W._Ba?._K_t?._Z7t?.ins?.gathering;
+          const moveFn=typeof r.m.moveTo==='function';
+          const canMove=!!(a&&b&&Number.isFinite(d)&&lastMoveAge>=1000&&!moverBusy&&!uiBlock&&!gathering&&moveFn);
+          ST.nonRingTarget.gate={a:!!a,b:!!b,dOk:Number.isFinite(d),lastMoveAgeMs:Number.isFinite(lastMoveAge)?Math.round(lastMoveAge):null,
+            moverBusy,uiBlock,gathering,moveFn,canMove};
           // A boss that walks onto the actor puts both at the same coordinate:
           // d is 0, native isValidRange() is false, so the cast gate refuses -
           // and the chase branch below never moves because d is not > goal+5.
