@@ -1738,3 +1738,39 @@ Bundle `609cbc6faab5` **đã chạy thật trên cả hai acc** (client trong ga
 **Cơ chế đã cân nhắc và TỰ BÁC BỎ** (ghi lại vì nó rất dễ bị làm lại): dựng cổng cooldown riêng bằng `ST.thRealAt` ghi lúc **commit**. Nếu client **từ chối** cast thì cooldown **không** khởi động, nên ghi lúc commit sẽ giam ult tới 30 s — tệ hơn hẳn backoff hiện tại. Ghi lúc **xác nhận trúng** thì nó trùng đúng `thSelfHold` đã có. Vậy không có cơ chế mới nào đáng thêm; thiết kế hiện tại (self-hold khi trúng + backoff luỹ thừa có trần chính xác khi bị từ chối) là đúng.
 
 **Hệ quả cho `cadence`**: tổng cung TH thật = Σ(1/dur) = 0.5703 ult/s. Với `cadence = 2`, nhu cầu TH = (tốc độ basic)/2, nên **hoà vốn ở 1,14 basic/s**. Đo throughput cũ (~0,9 cast/s tổng) nằm dưới ngưỡng đó ⇒ cadence 2 hơi đòi nhiều hơn cung, nhưng khi `thIds` rỗng (mọi ult bị giữ) weave tự rơi về basic, nên phần dư chỉ mất đúng **lần từ chối đầu tiên** mỗi chu kỳ — không thể loại bỏ vì không có cách nào biết cooldown client bắt đầu mà không có một lần trúng.
+
+## #107 — ĐÍNH CHÍNH #102/#103 bằng số đo mới, và ult "lạnh" vẫn chiếm slot (build `812c091d6b42`)
+
+### Kết luận cũ đã bị số đo mới phủ định
+
+Cửa sổ live 357 s trên `1bef0165b197`, acc `a0a1f981` (`dps(false).current.skills`, damage đã khớp):
+
+| id | nhóm | hits | attempts | unconfirmed | dmg (B) | **dmg/attempt** |
+|---|---|---|---|---|---|---|
+| 1006 | TH | 10 | 21 | 11 | 680 | **32,36** |
+| 1003 | TH | 19 | 31 | 12 | 557 | **17,96** |
+| 1002 | TH | 20 | 35 | 15 | 623 | **17,80** |
+| 1001 | TH | 26 | 49 | 23 | 814 | **16,62** |
+| 1005 | TH | 12 | 27 | 15 | 388 | **14,38** |
+| 1007 | TH | 7 | 18 | 11 | 213 | **11,84** |
+| 1004 | TH | 10 | 35 | 23 | 374 | **10,69** |
+| 8001 | basic | 139 | 172 | 3 | 1292 | **7,51** |
+| 1008 | TH | 0 | 17 | 17 | 0 | **0** |
+
+**#102/#103 kết luận "ult kém basic 3× theo attempt" — SAI khi áp lên build hiện tại.** Con số cũ (TH 5,01–5,77 B so với basic 16,94 B) đo trên build **trước** backoff + self-hold, khi 127 cast bị từ chối nằm trong mẫu số. Sau khi sửa, tỉ lệ confirm TH tăng từ 11–20% lên **29–61%**, và TH giờ **1,4–4,3× basic** theo attempt. Đổi lại, basic trong cửa sổ này là 8001 (7,51 B) chứ không phải 8005 (16,94 B) — nên so sánh chéo hai cửa sổ là không hợp lệ; chỉ kết luận được **trong cùng cửa sổ**.
+
+⇒ **Không được hạ `cadence`.** Đề xuất "TH đắt hơn basic nên bớt ult" ở lượt trước là dựa trên số liệu đã hỏng; đã rút lại.
+
+### Lỗi thật: cơ chế `TH_COLD` có nhưng nhánh Tháp không dùng
+
+`TH_COLD` (`08:976`) quy định `hits === 0 && attempts >= 3` ⇒ `score = -1`, đẩy xuống **cuối** danh sách (không xoá — `08:973-975`). Nhưng nhánh Tháp chọn ult bằng `thIds[ST.tqTuyetCursor % thIds.length]` — **cursor chia đều**, không hề gọi `thUcbRank`. Nên 1008, đã 0 hit sau 17 attempt, vẫn nhận 1/N slot ult.
+
+**Sửa**: `thPool = thIds` trừ các id lạnh, **chỉ khi còn ult khác không lạnh**; nếu tất cả đều lạnh thì giữ nguyên `thIds` (đúng nguyên tắc "đẩy xuống cuối, không xoá", roster không bao giờ chết đói). Cursor chạy trên `thPool`. Thêm `thGate.thColdSkips` để chứng minh nó chạy.
+
+**Rủi ro đã cân nhắc**: `calibRow` khoá theo **scene** và reset sau 600 s (`08:3369-3373`), **không** theo boss ⇒ một id có thể bị bỏ oan ở boss khác trong cùng Tháp. Giảm thiểu bằng fallback "giữ đủ danh sách khi tất cả lạnh" và chỉ bỏ qua khi còn lựa chọn khác.
+
+### Đo được: khe basic 500 ms KHÔNG phải nút cổ chai
+
+`basicGapMsPerCast` = **3,4 ms** (acc `a0a1f981`) và **3,9 ms** (acc `53b37981`), với 316 và 269 basic commit. Tức khe 500 ms chỉ lấy ~3,5 ms mỗi cú — **hạ `basicAskMs` không mua được gì**. Câu hỏi mở từ #104 đã đóng bằng số đo, và quyết định **không hạ mù** ở lượt trước là đúng.
+
+`effectiveReady` cũng đã **verify live**: acc 1 cho `readyCount 3` / `effectiveReady 0` — 3 ult báo ready nhưng đang bị giữ hết, đúng như thiết kế.

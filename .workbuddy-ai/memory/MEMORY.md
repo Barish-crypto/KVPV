@@ -41,7 +41,9 @@ CDP `9222`, KVPV trong **iframe** `kvpv-tjqy-center.choingay.vn`, `.workbuddy-ai
 
 ## Đang bật (do user ép, có kill switch)
 - `CAST_RATE_LIMIT = 1e29` (`08-range-evidence`), tắt bằng `KVPV_MAX_CASTS_PER_SEC=14`.
-- `forceThCooldownZero()` zero cooldown TH 1001–1008 mỗi tick, tắt bằng `KVPV_TH_COOLDOWN_ZERO=false`. **Hệ quả đã đo**: client vẫn giữ cooldown thật ⇒ 1007 chỉ 3 hit/27 attempt, 1005 6/30 ⇒ ult kém basic 3× tính theo damage/attempt. Đã bù bằng backoff luỹ thừa theo id (4→8→16…, trần = cooldown thật) + `thSelfHold` khi ult trúng.
+- `forceThCooldownZero()` zero cooldown TH 1001–1008 mỗi tick, tắt bằng `KVPV_TH_COOLDOWN_ZERO=false`. Trước khi sửa: 1007 chỉ 3 hit/27 attempt ⇒ **đừng tin con số đó nữa**. **Sau backoff + `thSelfHold` (đo live `1bef0165b197`, 357 s)**: confirm TH 29–61%, TH = **11,8–32,4 B/attempt** vs basic 8001 = 7,51 ⇒ **TH tốt hơn basic 1,4–4,3×**. Kết luận cũ "ult kém basic 3×" **đã bị phủ định** — đừng dùng nó để hạ `cadence`.
+- **Không so sánh chéo hai cửa sổ dps**: basic đổi id giữa các cửa sổ (8005 = 16,94 B, 8001 = 7,51 B) ⇒ chỉ kết luận trong cùng cửa sổ.
+- **`TH_COLD` (`08:976`) chỉ được `thUcbRank` dùng; nhánh Tháp chọn bằng cursor** nên ult 0 hit vẫn chiếm 1/N slot. Đã sửa bằng `thPool` + `thColdSkips`.
 - **Cooldown TH thật (đo live `609cbc6faab5`)**: 1001=7000, 1002=10000, 1003=13000, 1004=15000, 1005=17000, 1006=24000, 1007=30000, 1008=20000 ⇒ cung TH = **0,5703 ult/s**. `cadence=2` hoà vốn ở 1,14 basic/s. Chụp từ `row[2]` trong `forceThCooldownZero` **trước** khi zero (`ST.thRealDur`).
 - **`stats().attempts` = cast đã dispatch, không phải ask** (`08:4527/4596`) ⇒ damage/attempt là mẫu số đúng.
 - **Chẩn đoán đọc hàng client mà chính ta zero mỗi tick thì luôn nói dối** (`readyCount=8` khi cả 8 ult đang hâm). Đối chiếu bằng `effectiveReady`.
