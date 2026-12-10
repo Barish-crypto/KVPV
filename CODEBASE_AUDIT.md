@@ -1822,3 +1822,15 @@ Lệnh user 2026-12-10: chọn hướng "sửa code trước, verify sau".
 **Đo được sau build** (`9959477c2430`, cả 2 acc): `KVPV_COMBO_POLICY.status().cadence = 1`, `source = custom`; `KVPV_SKILL_PACKAGE.status().tuyetHoc.weave = 1` và `drift.tuyetHoc = false`. Bundle + Android đều chứa `weave: 1`.
 
 **Vẫn chưa chứng minh**: `thSlotMix` còn 0 vì cả 2 acc ngoài transaction boss (`outside_tianquan_native_combat`, `target_lost_grace`). Điều kiện hoàn về `weave: 2` vẫn treo.
+
+### #111 — Gỡ gốc: ngừng ép cooldown TH về 0 + cửa sổ ứng viên cho nhánh Tháp (build `a3d7f44ccb2a`)
+
+**Đo trước khi sửa** (delta 5 s, build `9959477c2430`): acc ...946 `castAttempts` 158→165 (1,4/s), `thSelfHeld` 56→58, `thRejectHeld` 27 đứng yên — khoẻ. Acc ...941 `castAttempts` 108→112, `thRejectHeld` 35→39, `thSelfHeld` 28→28 ⇒ **4 ask ult bị từ chối trong 5 s, không ult nào trúng**. Không halt, không `lastError`, `slotMix` 0 trên cả hai (far-ring dùng `mapSkillSweep`, không phải weave Tháp).
+
+**Sửa 1 — gỡ nguyên nhân gốc.** `forceThCooldownZero` (`08:1696`) giờ chỉ zero khi `W.KVPV_TH_COOLDOWN_ZERO === true` (mặc định **TẮT**). Đây chính là thứ làm `thReadyGate` báo ready trong khi client vẫn giữ cooldown thật ⇒ weave mời ult mà client không cast. Phần **chụp `row[2]` → `ST.thRealDur` được tách ra chạy vô điều kiện**, vì đó là phép đo (trần đúng cho backoff theo id) chứ không phải side effect; nếu để nó phụ thuộc cờ zero thì tắt zero là mất luôn bảng cooldown thật.
+
+**Sửa 2 — nhánh Tháp yếu hơn nhánh map.** `mapSkillSweep` (`08:2937-2953`) thử tối đa 5 ult rồi cast basic ngay trong cùng nhịp. Nhánh Tháp (`08:4397`) chỉ mời **một** id; native từ chối là `return -1`. Ở `cadence=2` điều đó mất 1 slot; ở `cadence=1` mất **mỗi nhịp**. Nay nhánh Tháp dựng cửa sổ tối đa 5 ứng viên trong **một** lần gọi native — native tự chọn, nên không cần mở ask-gate lần hai và không thêm call. Nhánh thất bại vẫn `thReject` id đầu để cursor không kẹt.
+
+**Kiểm sau build**: bundle + Android chứa `KVPV_TH_COOLDOWN_ZERO!==true`; `npm run build` xanh, 127 module.
+
+**Đánh đổi đã biết**: tắt ép cooldown làm **cung ult giảm về đúng thực tế** (Σ 1/dur = 0,5703 ult/s). Với `cadence=1`, khi không có ult sẵn sàng thì weave rơi về basic — đúng hành vi, nhưng số ult/giây sẽ thấp hơn các cửa sổ trước (khi đó con số bị thổi lên bằng các cast bị từ chối). So sánh damage phải làm trong cùng điều kiện, không so với cửa sổ `forceThCooldownZero` đang bật.

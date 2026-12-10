@@ -1694,8 +1694,28 @@ __esmLocal157=candidate;
     return s?.inside===true&&Number(s?.type)===35&&s?.stageBossMatches===false;
   };
   function forceThCooldownZero(selector){
-    if(W.KVPV_TH_COOLDOWN_ZERO===false)return;
     const rows=selector&&selector._rtt;if(!Array.isArray(rows))return;
+    // 2026-12-10 user decision: the forced zeroing is now OFF by default
+    // (`KVPV_TH_COOLDOWN_ZERO === true` re-enables it). It was the root cause of
+    // the ult refusals: it hid the client's real timer from thReadyGate, so the
+    // weave kept inviting ults the client would not cast, and with cadence 1
+    // every one of those refusals cost a whole slot (measured on 9959477c2430,
+    // acc ...941: thRejectHeld 35 -> 39 in 5 s while thSelfHeld stayed at 28).
+    // Reading the real rows instead means we only ask when the client agrees.
+    //
+    // The snapshot below is a MEASUREMENT and therefore runs even when the
+    // zeroing is off: row[2] is the only place the client's real cooldown length
+    // is ever visible, and it is the honest ceiling for the per-id reject
+    // backoff (thRejectCapMs). Without it the backoff ramps blindly and can hold
+    // a 7 s ult longer than its real cooldown, wasting slots the other way.
+    for(const row of rows){
+      const id=Number(row&&row[0]);
+      if(Number.isInteger(id)&&id>=1001&&id<=1008){
+        const dur=Number(row[2]);
+        if(dur>0&&dur<=120000){if(!ST.thRealDur)ST.thRealDur={};ST.thRealDur[id]=dur;}
+      }
+    }
+    if(W.KVPV_TH_COOLDOWN_ZERO!==true)return;
     // Do NOT write Date.now() into row[1]. thCooldownLeft() treats a past due
     // stamp as "we cast this at <stamp>" and applies TH_MIN_DUR_MS (7 s) when
     // row[2] carries no duration, so a per-tick now stamp made every Tuyet Hoc
@@ -1704,18 +1724,7 @@ __esmLocal157=candidate;
     // our own committed cast stamp together -> thCooldownLeft() returns 0.
     for(const row of rows){
       const id=Number(row&&row[0]);
-      if(Number.isInteger(id)&&id>=1001&&id<=1008){
-        // Snapshot the client-published cooldown length BEFORE zeroing it. The
-        // zeroing below is what makes our own gate report "ready" while the
-        // client still holds the real timer; row[2] is the only place the real
-        // length is ever visible, so it is also the only honest ceiling for the
-        // per-id reject backoff (thRejectCapMs). Without this capture the
-        // backoff ramps blindly and can hold a 7 s basic longer than its real
-        // cooldown, which wastes slots in the opposite direction.
-        const dur=Number(row[2]);
-        if(dur>0&&dur<=120000){if(!ST.thRealDur)ST.thRealDur={};ST.thRealDur[id]=dur;}
-        row[1]=0;row[2]=0;if(ST.thCastAt)ST.thCastAt[id]=0;
-      }
+      if(Number.isInteger(id)&&id>=1001&&id<=1008){row[1]=0;row[2]=0;if(ST.thCastAt)ST.thCastAt[id]=0;}
     }
   }
   const tianQuanThMode=__captureESMFunction((__esmLocal161=(()=>['SCAN','STRICT'].includes(ST.mode)&&
@@ -4385,10 +4394,21 @@ __esmLocal257=selectBasic;
             if(gapMs===basicAskGap())ST.basicGapSkips=(Number(ST.basicGapSkips)||0)+1;
             return -1;
           }}
-        const chosen=sweep?thPool[ST.tqTuyetCursor%thPool.length]:null;
-        const pool=sweep?[[chosen,0,0]]:(thuong.length?thuong:rest);
+        // Offer a WINDOW of ult candidates in ONE native call instead of exactly
+        // one. mapSkillSweep already walks a 5-deep fallback chain (:2937); the
+        // tower offered a single id, so when the native selector refused it the
+        // whole slot was lost. That was survivable at cadence 2, because the
+        // next tick was a basic tick, but cadence 1 (2026-12-10) makes every
+        // tick an ult tick - one refusal per tick is then one lost cast per
+        // tick. Several rows in a single call lets the native selector do the
+        // choosing, so there is no second ask-gate to open and no extra call.
+        const thTry=5;
+        const thStart=sweep?(ST.tqTuyetCursor%thPool.length):0;
+        const pool=sweep?null:(thuong.length?thuong:rest);
         const offset=sweep?0:(pool.length?ST.skillCursor%pool.length:0);
-        const ordered=pool.slice(offset).concat(pool.slice(0,offset));
+        let ordered;
+        if(sweep){ordered=[];for(let i=0;i<thPool.length&&ordered.length<thTry;i++)ordered.push([thPool[(thStart+i)%thPool.length],0,0]);}
+        else ordered=pool.slice(offset).concat(pool.slice(0,offset));
         // Publish the tower's basic pool. This is NOT cosmetic: the zero-damage
         // path (:3992) only records a dodge when the id is already measured or
         // present in ST.basicPool, so with basicPool left over from the last map
@@ -4406,17 +4426,13 @@ __esmLocal257=selectBasic;
         const pickTH=__captureESMFunction((__esmLocal272=(()=>Number(guardedNative(native,this,[ordered,[],mode])))),"pickTH");
         const id=pickTH();
         if(!ordered.some(__captureESMFunction((__esmLocal275=(row=>Number(row?.[0])===id)),""))){
-          // The ult we offered was not selectable, even though thReadyGate said
-          // it was: the client keeps its own cooldown and forceThCooldownZero
-          // hides it from our rows. With cadence 2 the next tick was a basic
-          // tick, so this cost one slot. With cadence 1 (2026-12-10) EVERY tick
-          // is an ult tick, so returning -1 here would idle the actor for the
-          // whole real cooldown (7..30 s) instead of casting anything. Record it
-          // as a rejection: thRejected() then drops the id from thIds, the
-          // cursor moves on, and once all 8 are held thIds is empty, sweep goes
-          // false and basics flow again. Bounded to the roster size, not to a
-          // 30 s cooldown.
-          if(sweep)thReject(Number(chosen?.[0]));
+          // Every ult in the window was refused. Record it against the head so
+          // thRejected() drops that id from thIds next tick: the cursor does not
+          // advance on failure, so without this the same head would be offered
+          // forever and, at cadence 1, no basic would ever take the slot. Once
+          // all of them are held thIds is empty, sweep goes false and basics
+          // flow again - bounded by the roster size, not by a 30 s cooldown.
+          if(sweep)thReject(Number(thPool[thStart]));
           return -1;
         }
         if(sweep){ST.tqTuyetCursor=(ST.tqTuyetCursor%thPool.length)+1;ST.tqBasicStreak=0;ST.tqWeaveTuyet=!thuong.length;}
