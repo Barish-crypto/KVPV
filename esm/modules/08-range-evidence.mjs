@@ -5651,7 +5651,7 @@ __esmLocal299=status;
 
       positionTolerance:CFG.tolerance,positionRetries:ST.positionRetries,positionCastBypass:ST.positionCastBypass??0,positionStaleClears:ST.positionStaleClears??0,positionCastBypassMs:CFG.positionCastBypassMs,stallWatchdog:{ms:CFG.stallMs,retryMs:CFG.stallRetryMs,recoveries:ST.stallRecoveries??0,strictFallbacks:ST.strictFallbacks??0,ownerRestarts:ST.ownerRestarts??0,ownerFailStreak:ST.ownerFailStreak??0,ownerLast:ST.ownerLast??null,last:ST.stallLast??null,nextInMs:Math.max(0,(Number(ST.stallNextAt)||0)-Date.now()),ownerNextInMs:Math.max(0,(Number(ST.ownerNextAt)||0)-Date.now()),dispatchAgeMs:ST.lastDispatchAt?Date.now()-Number(ST.lastDispatchAt):null},positionWaypointExtra:ST.positionOffset,nativeArrivalSnap:ST.arrivalSnap,nativeArrivalExtraTolerance:ST.arrivalSnap?1:0,movementCommands:ST.moves,recoveryResumes:ST.resumes,hitrunPhase:ST.lastOwnerPhase,
 
-      positioning:ST.positioning,castBlock:ST.castBlock,blockedBy:ST.blockedBy,ringRecovery:{at:ST.ringRecoveryAt,distance:ST.ringRecoveryDistance,retries:ST.ringRecoveryRetries},centreTap:{...ST.centerTap},centreTapMs:{inMs:CENTRE_TAP_IN_MS,outMs:CENTRE_TAP_OUT_MS,stallMs:CENTRE_TAP_STALL_MS,radius:CENTRE_TAP_RADIUS,scopes:FAR_RING_SCOPES.slice()},lastBossKey:ST.lastBossKey,lastBossPos:ST.lastBossPos?{...ST.lastBossPos}:null,lastGoodTargetKey:ST.lastGoodTargetKey??null,graceLeftMs:ST.graceUntil?Math.max(0,ST.graceUntil-Date.now()):0,farRecoveries:ST.farRecoveries||0,farRecoveryHealthy:Number(ST.farRecoveryHealthy)||0,radialFallbacks:Number(ST.radialFallbacks)||0,approachFallbacks:Number(ST.approachFallbacks)||0,nonRingTarget:ST.nonRingTarget??null,farRecoveryLast:ST.farRecoveryLast??null,paceMs:currentPace(),scanMs:CFG.scanMs,scheduledScanMs:ST.scheduledScanMs,effectiveScanMs:effectiveScanMs(),castRateCap:{cap:castRateCap(),tower:CAST_RATE_TOWER,other:CAST_RATE_OTHER,skips:castBudget.skips,inWindow:castBudget.secCount,override:Number.isFinite(Number(W.KVPV_MAX_CASTS_PER_SEC))?Number(W.KVPV_MAX_CASTS_PER_SEC):null},farAskGapMs:Number(W.KVPV_FAR_ASK_GAP_MS??30),adaptivePacing:pacer?.status()??null,fastCasts:ST.fastCasts,blockedNativeSteering:ST.blockedSteering,
+      positioning:ST.positioning,castBlock:ST.castBlock,blockedBy:ST.blockedBy,ringRecovery:{at:ST.ringRecoveryAt,distance:ST.ringRecoveryDistance,retries:ST.ringRecoveryRetries},centreTap:{...ST.centerTap},centreTapMs:{inMs:CENTRE_TAP_IN_MS,outMs:CENTRE_TAP_OUT_MS,stallMs:CENTRE_TAP_STALL_MS,radius:CENTRE_TAP_RADIUS,scopes:FAR_RING_SCOPES.slice()},lastBossKey:ST.lastBossKey,lastBossPos:ST.lastBossPos?{...ST.lastBossPos}:null,lastGoodTargetKey:ST.lastGoodTargetKey??null,graceLeftMs:ST.graceUntil?Math.max(0,ST.graceUntil-Date.now()):0,farRecoveries:ST.farRecoveries||0,farRecoveryHealthy:Number(ST.farRecoveryHealthy)||0,farRecoveryIdle:Number(ST.farRecoveryIdle)||0,radialFallbacks:Number(ST.radialFallbacks)||0,approachFallbacks:Number(ST.approachFallbacks)||0,nonRingTarget:ST.nonRingTarget??null,farRecoveryLast:ST.farRecoveryLast??null,paceMs:currentPace(),scanMs:CFG.scanMs,scheduledScanMs:ST.scheduledScanMs,effectiveScanMs:effectiveScanMs(),castRateCap:{cap:castRateCap(),tower:CAST_RATE_TOWER,other:CAST_RATE_OTHER,skips:castBudget.skips,inWindow:castBudget.secCount,override:Number.isFinite(Number(W.KVPV_MAX_CASTS_PER_SEC))?Number(W.KVPV_MAX_CASTS_PER_SEC):null},farAskGapMs:Number(W.KVPV_FAR_ASK_GAP_MS??30),adaptivePacing:pacer?.status()??null,fastCasts:ST.fastCasts,blockedNativeSteering:ST.blockedSteering,
 
       castAttempts:ST.castAttempts,confirmedCastHitPairs:ST.confirmedPairs,blockedOtherSkills:ST.blocked,
 
@@ -5777,20 +5777,40 @@ __esmLocal317=repairPolling;
     // reason (the exported API) always runs, so a manual recovery still works.
     const inBand=tqCastBand(d,goal);
     const watchdogCall=String(reason||'')!=='';
-    if(watchdogCall&&inBand&&ST.castBlock==null&&Date.now()-Number(ST.lastInvocation||0)<3000){
+    // A recent cast is not the only proof that nothing is wrong. When the target
+    // exists but is NOT castable (reason outside_tianquan_native_combat), the
+    // fastCast() below cannot do anything either - so every cycle wiped
+    // positioning/moveGoal, reset ring recovery and forceClaimed the movement
+    // lane to attempt a cast that was never possible. Measured on a3d7f44ccb2a,
+    // acc ...941: farRecoveries 36 -> 39 in 9 s with farRecoveryHealthy 0,
+    // dist 310 = goal, 0 casts, reason flipping between
+    // outside_tianquan_native_combat and ring_recovery_to_goal. That is the
+    // watchdog fighting the target-acquisition path instead of helping it.
+    const castable=eligible(target,scope);
+    if(watchdogCall&&inBand&&ST.castBlock==null&&(!castable||Date.now()-Number(ST.lastInvocation||0)<3000)){
       // Counted so the skip is observable: without a counter an early return
       // leaves no trace at all and "did the gate ever fire" would be a guess.
       ST.farRecoveryHealthy=(Number(ST.farRecoveryHealthy)||0)+1;
-      return {active:false,reason:'healthy',distance:+d.toFixed(2),goal,actions};
+      if(!castable)ST.farRecoveryIdle=(Number(ST.farRecoveryIdle)||0)+1;
+      return {active:false,reason:castable?'healthy':'healthy_not_castable',distance:+d.toFixed(2),goal,actions};
     }
     // Every map and every recovery path uses the one canonical package.
     const applied=W.KVPV_SKILL_PACKAGE?.applyToScope?.(String(scope.kind),goal);
     if(applied?.applied===false)
       return {active:false,reason:'skill_package_'+applied.reason,actions};
     actions.push('skill_package');
-    ST.positioning=false;ST.moveGoal=null;ST.positionSample=null;ST.positionRetries=0;
-    ST.positionOffset=0;ST.positionCommands=0;ST.positionPause=null;ST.positionRecovery=0;
-    ST.arrivalSample=null;ST.arrivalSnap=false;resetRingRecovery();ST.castBlock=null;
+    // Only clear the movement state when this call is actually going to move.
+    // On the band the recovery does not reposition, so wiping ST.moveGoal and
+    // ST.positioning could only destroy a waypoint another owner had just set -
+    // the exact "watchdog destroys state while healthy" failure this gate was
+    // added for, one layer down. castBlock is still cleared unconditionally: a
+    // block is what this path exists to break.
+    if(!inBand){
+      ST.positioning=false;ST.moveGoal=null;ST.positionSample=null;ST.positionRetries=0;
+      ST.positionOffset=0;ST.positionCommands=0;ST.positionPause=null;ST.positionRecovery=0;
+      ST.arrivalSample=null;ST.arrivalSnap=false;resetRingRecovery();
+    }
+    ST.castBlock=null;
 
     const movementOwned=W.KVPV?.core?.scene?.combat?.forceClaim?.('08-far-ring-recovery',90,'movement')===true;
     try{

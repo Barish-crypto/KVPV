@@ -1834,3 +1834,15 @@ Lệnh user 2026-12-10: chọn hướng "sửa code trước, verify sau".
 **Kiểm sau build**: bundle + Android chứa `KVPV_TH_COOLDOWN_ZERO!==true`; `npm run build` xanh, 127 module.
 
 **Đánh đổi đã biết**: tắt ép cooldown làm **cung ult giảm về đúng thực tế** (Σ 1/dur = 0,5703 ult/s). Với `cadence=1`, khi không có ult sẵn sàng thì weave rơi về basic — đúng hành vi, nhưng số ult/giây sẽ thấp hơn các cửa sổ trước (khi đó con số bị thổi lên bằng các cast bị từ chối). So sánh damage phải làm trong cùng điều kiện, không so với cửa sổ `forceThCooldownZero` đang bật.
+
+### #112 — Watchdog ring recovery đập state khi target không castable (build `8c8d9130fa20`)
+
+**Đo được** (build `a3d7f44ccb2a`, acc ...941, cửa sổ 9 s): `farRecoveries` **36 → 39**, `farRecoveryHealthy` **0**, `dist 310 = goal`, `target` có nhưng `blockedBy` gồm `target_not_eligible`, `lastReason` nhảy giữa `outside_tianquan_native_combat` và `ring_recovery_to_goal`, **0 cast**. Acc ...946 trong cùng lúc thì khoẻ: 12 attempt/8 s, 8 basic, 2 ult trúng, **0 ult bị từ chối**.
+
+**Cơ chế lỗi**: cổng "đang khoẻ thì đừng đụng" (`08:5780`) coi bằng chứng khoẻ là **vừa cast trong 3 s**. Khi target tồn tại nhưng **không castable** (`outside_tianquan_native_combat`), `fastCast()` bên dưới là no-op ⇒ không bao giờ có cast ⇒ `lastInvocation` cũ ⇒ cổng không bao giờ mở. Kết quả: mỗi ~3 s nó xoá `ST.positioning`/`ST.moveGoal`, `resetRingRecovery()`, `forceClaim('movement')` và `ST.castBlock=null` để thực hiện một cast **không thể xảy ra**. Watchdog chống lại chính đường lấy target thay vì giúp nó.
+
+**Sửa 1** — cổng khoẻ không phụ thuộc "vừa cast" khi target không castable: `castable=eligible(target,scope)`; skip khi `inBand && castBlock==null && (!castable || vừa cast)`. Đếm riêng bằng `farRecoveryIdle` (và `farRecoveryHealthy` như cũ) để chứng minh cổng chạy — cổng im lặng không counter là cổng không kiểm chứng được.
+
+**Sửa 2** — chỉ xoá state di chuyển khi **thật sự** phải di chuyển: khối `ST.positioning=false; ST.moveGoal=null; …; resetRingRecovery()` được bọc trong `if(!inBand)`. Trên band recovery không tái định vị, nên xoá `moveGoal` chỉ có thể phá waypoint mà chủ khác vừa đặt. `ST.castBlock=null` vẫn xoá vô điều kiện vì đó chính là thứ nhánh này tồn tại để gỡ.
+
+**Chưa verify live**: cần đọc lại `farRecoveries`/`farRecoveryIdle` sau reload để xác nhận vòng lặp đã dừng (kỳ vọng `farRecoveries` đứng yên, `farRecoveryIdle` tăng).
