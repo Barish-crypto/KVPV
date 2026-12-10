@@ -2959,7 +2959,12 @@ __esmLocal175=tqActiveExtraIds;
         // ult branch above already had its chance, so a ready Tuyet Hoc is
         // never charged this gap. A refused basic does not restart it either -
         // lastBasicCastAt is stamped on commit only (mapSkillSweepCommit).
-        if(now-Number(ST.lastBasicCastAt||0)<basicAskGap()){pace.pending=null;return -1;}
+        // Count the suppression. This is the one gate that can silently cap the
+        // best damage source in the bundle (8005 measured 16.94B per attempt,
+        // 67% confirm) and until now nothing said whether the 500 ms floor was
+        // ever the binding constraint or just a number nobody dared lower. A
+        // silent skip is unprovable - same mistake as the far-ring health gate.
+        if(now-Number(ST.lastBasicCastAt||0)<basicAskGap()){ST.basicGapSkips=(Number(ST.basicGapSkips)||0)+1;pace.pending=null;return -1;}
         basicSlotSat.ready++;
         basicSlotSat.poolSum+=orderedBasic.length;
         if(orderedBasic.length>1)basicSlotSat.choice++;
@@ -3095,7 +3100,7 @@ __esmLocal175=tqActiveExtraIds;
     // ask: a refused ask must not restart the window, and a TH commit must not
     // be charged to the basic gap. thReadyCount is left alone here so the next
     // ask still passes the gate and can take the next ready ult immediately.
-    else ST.lastBasicCastAt=Date.now();
+    else {ST.lastBasicCastAt=Date.now();ST.basicCommits=(Number(ST.basicCommits)||0)+1;}
     // The shared PvE sweep never arms strict chain. Waiting for unique server
     // damage before the next ask costs 500ms (or a 1500ms backoff after two
     // misses) and reads as a stall after a Tuyet Hoc burst. Direct PvP callers
@@ -4338,7 +4343,13 @@ __esmLocal257=selectBasic;
         // ordinary ask gap. A TH commit never stamps lastBasicCastAt, so an ult
         // slot is never gated here either.
         if(!sweep){const gapMs=isBasic(Number(ST.tqSelectedNative?.id))?basicAskGap():askGap();
-          if(now-Number(ST.lastBasicCastAt||0)<gapMs)return -1;}
+          if(now-Number(ST.lastBasicCastAt||0)<gapMs){
+            // Only the basic branch counts: the 30 ms ask gap on normal actives is
+            // not a damage ceiling, and mixing them would make the counter look
+            // like the 500 ms floor is binding when it is not.
+            if(gapMs===basicAskGap())ST.basicGapSkips=(Number(ST.basicGapSkips)||0)+1;
+            return -1;
+          }}
         const chosen=sweep?thIds[ST.tqTuyetCursor%thIds.length]:null;
         const pool=sweep?[[chosen,0,0]]:(thuong.length?thuong:rest);
         const offset=sweep?0:(pool.length?ST.skillCursor%pool.length:0);
@@ -5484,7 +5495,17 @@ __esmLocal299=status;
       // old is the gate.
       posePlaying:animationPlaying(role().c)===true,animGateAgeMs:ST.thAnimAt>0?Date.now()-Number(ST.thAnimAt):0,
       animWaits:ST.thAnimWaits??0,animTimeouts:ST.thAnimTimeouts??0,animCapMs:Math.max(0,Number(CFG.thAnimMaxMs)||2500),animIdleMs:ST.thIdleMs??0,lastBasicCastAt:ST.lastBasicCastAt??0},
-      hitRotate:{enabled:hitRotate.enabled,phase:hitRotate.phase,basicAt:hitRotate.basicAt,blockSize:basicRotation().length,lastTh:hitRotate.lastTh,hits:hitRotate.hits,switches:hitRotate.switches,thCasts:hitRotate.thCasts,basicCasts:hitRotate.basicCasts,fallbacks:hitRotate.fallbacks},cooldownForce:{enabled:cooldownForce.enabled,nativeCooldown:true},basicHitQuota:mixed.hitQuota,basicAskMs:CFG.basicAskMs,targetGraceMs:CFG.targetGraceMs,targetGraceHits:ST.targetGraceHits,graceStreak:ST.graceStreak,graceReacquires:ST.graceReacquires,targetLostMs:ST.targetLostAt?Date.now()-ST.targetLostAt:null,basicSlotSat:(()=>{const r=basicSlotSat.ready,e=basicSlotSat.empty,
+      hitRotate:{enabled:hitRotate.enabled,phase:hitRotate.phase,basicAt:hitRotate.basicAt,blockSize:basicRotation().length,lastTh:hitRotate.lastTh,hits:hitRotate.hits,switches:hitRotate.switches,thCasts:hitRotate.thCasts,basicCasts:hitRotate.basicCasts,fallbacks:hitRotate.fallbacks},cooldownForce:{enabled:cooldownForce.enabled,nativeCooldown:true},basicHitQuota:mixed.hitQuota,basicAskMs:CFG.basicAskMs,basicGapSkips:Number(ST.basicGapSkips)||0,basicCommits:Number(ST.basicCommits)||0,
+      // basicGapMsPerCast answers "is the 500 ms floor actually costing damage?"
+      // in one number, without an A/B run. basicGapSkips counts scan ticks that
+      // were suppressed, so ticks * scanMs is the suppressed wall time; dividing
+      // by basic commits turns it into "ms lost per basic cast". Near 0 = the
+      // native cooldown/animation is the real limiter and lowering basicAskMs
+      // buys nothing. Close to basicAskMs = the floor IS the ceiling on the best
+      // damage source in the bundle and must come down.
+      basicGapMsPerCast:(()=>{const c=Number(ST.basicCommits)||0;if(!c)return 0;
+        const ms=(Number(ST.basicGapSkips)||0)*Math.max(1,Number(CFG.scanMs)||1);
+        return +(ms/c).toFixed(1);})(),targetGraceMs:CFG.targetGraceMs,targetGraceHits:ST.targetGraceHits,graceStreak:ST.graceStreak,graceReacquires:ST.graceReacquires,targetLostMs:ST.targetLostAt?Date.now()-ST.targetLostAt:null,basicSlotSat:(()=>{const r=basicSlotSat.ready,e=basicSlotSat.empty,
         avg=r>0?basicSlotSat.poolSum/r:0,choicePct=r>0?basicSlotSat.choice/r*100:0,
         idle=(r+e)>0?e/(r+e)*100:0,
         regime=r<20?'unknown':avg<1.25?'cooldowns':choicePct>=50?'slots':'mixed';

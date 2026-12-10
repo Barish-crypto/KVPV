@@ -1688,3 +1688,22 @@ Mỗi lần ult bị từ chối vẫn ăn **nguyên một slot** (~1 s thời g
 **Trạng thái**: `thGate` không còn một scalar `thRejectMs` (nó sẽ nói dối khi backoff theo id) — thay bằng `thRejectBaseMs`, `thRejectMsById`, `thRealDur`, `thRejectHeld`, `thSelfHeld`.
 
 **Chưa xác minh live**: lúc build xong, **cả hai tab game đều không có bundle** (`typeof KVPV_V1 === 'undefined'`, chỉ có `__KVPV_KEY_BRIDGE` — boolean của chính game), tức client đang ở màn load/login. Không lấy được `thRejectHeld`/`thSelfHeld`/`dps().current.skills`. Khi vào game, kiểm: `KVPV_TH300.status(false).thGate` phải cho `thSelfHeld > 0` sau cú ult trúng đầu tiên, `thRealDur` phải có khoá 1001–1008 với giá trị 7000–30000, và `dps().current.skills` phải cho TH `hits/attempts` tiến gần basic thay vì 3/27.
+
+## #104 — Khe basic 500 ms: đo trước khi hạ (build `aae87e1dddff`)
+
+Nguồn damage tốt nhất trong bundle là **basic** (8005: 16,94 B/attempt, confirm 67%). Nó đang bị chặn bởi `CFG.basicAskMs = 500` — tối đa **2 cú/giây**, trong khi `CAST_RATE_LIMIT` đã là `1e29` (không giới hạn). Nếu khe này là nút cổ chai thật thì hạ nó là đòn tăng damage lớn nhất còn lại.
+
+**Nhưng số đo cũ phản đối**: trong cửa sổ đo far-ring, `castAttempts` chỉ tăng 11 trong 12 s ≈ **0,9 cast/s** (≈1100 ms/cú) — *trên* 500 ms. Nghĩa là native cooldown + animation **có thể** đã là limiter thật, và khe 500 ms chỉ là con số không ai dám hạ. Hai khả năng này cho hành động **ngược nhau**, và hiện **không có cách phân biệt** vì nhánh chặn là `return -1` im lặng.
+
+**Sửa**: không hạ mù. Đếm đúng chỗ chặn (cả hai cổng: `mapSkillSweep` và nhánh Tháp), rồi quy ra một số duy nhất đọc được ngay:
+
+`basicGapMsPerCast = basicGapSkips × scanMs ÷ basicCommits`
+
+- ≈ **0** ⇒ native cooldown/animation mới là limiter; hạ `basicAskMs` **không mua được gì**.
+- ≈ **500** ⇒ khe chính là trần của nguồn damage tốt nhất và **phải hạ**.
+
+Chỉ nhánh basic được đếm (`gapMs === basicAskGap()`); khe 30 ms của skill thường không phải trần damage nên trộn vào sẽ làm số liệu trông như khe 500 ms đang chặn trong khi không phải.
+
+Hiện thêm vào `skillPackageDiagnosis()` (dùng lại đúng object `th` đã có, **không** gọi `status()` lần nữa — bài học `packageDrift` 4,03 ms): chỉ in khi `>= 100 ms/cú`, để actor khoẻ vẫn im lặng.
+
+**Vì sao chưa hạ**: cùng lý do đã ghi ở #101 — đổi nhịp cast rồi đọc kết quả lúc acc rảnh là **đo sai**. Khe này phải được A/B trong **cùng điều kiện tải**, và hiện không có acc nào trong game.

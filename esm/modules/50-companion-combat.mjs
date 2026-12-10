@@ -1518,6 +1518,12 @@ __esmLocal24=stop;
     // The ult pose is the only gate that blocks both kinds for seconds at a
     // time; without this the line looks identical to a dead actor.
     if(th&&th.thGate?.animWait===true)lines.push('đang chờ pose TH (cap '+Math.round(Number(th.thGate.animCapMs)||2500)+'ms)');
+    // The basic floor is the only knob that can throttle the best damage source
+    // in the bundle, and it used to be invisible: nobody could tell whether the
+    // 500 ms gap ever bit. Only report it when it actually costs time, so the
+    // line stays quiet on a healthy actor instead of adding noise every read.
+    const gapMs=Number(th?.basicGapMsPerCast)||0;
+    if(gapMs>=100)lines.push('khe basic '+Math.round(Number(th?.basicAskMs)||0)+'ms đang chặn ~'+Math.round(gapMs)+'ms/cú');
     if(th&&th.skillPriority==='tuyet_hoc_first')lines.push('xoay: 1 TH mỗi '+Math.max(1,Number(P.tuyetHoc.weave)||1)+' skill thường');
     const drifted=Object.keys(drift).filter(key=>drift[key]===true);
     if(drifted.length)lines.push('drift: '+drifted.join(','));
