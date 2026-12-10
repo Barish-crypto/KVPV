@@ -2024,3 +2024,19 @@ Không phải "tha bổng": re-arm **reset** ngân sách lỗi chứ không bỏ
 - `05-event-manager:1277` `S.disabled` — **có** clearer ở `start()` (`05:1267`), không phải lỗi.
 
 Hai cái đầu là human-in-the-loop **có lý do tài nguyên**; tự động hoá chúng cần user quyết, không tự sửa.
+
+### #120 — ACK lock 90 phút dài hơn chính cửa sự kiện (build `34df491b9962`)
+
+`05-event-manager` đặt khoá **trước** khi gửi:
+
+```js
+S.locks[k]={signature:fresh.signature,at:now(),day:vnDay(),blockUntil:now()+C.noAckLockMs};  // 05:1142
+```
+
+`noAckLockMs` cũ = `90*60*1000`. Nhưng khoá này **chỉ** chi phối `k==='info'` (diệt thổ hào): với `rank|kill|lucky`, `claimProbe()` chặn theo **cả ngày** bằng `lock.day` (`05:1033`) và không đọc `blockUntil`. Cửa `diet_tho_hao` chỉ 30 phút ⇒ **một ACK thất lạc là mất trọn cửa**, vì `t<lock.blockUntil` giữ `ready:false` suốt 90 phút.
+
+**Sửa theo quyết định của user (2026-12-10): 5 phút.**
+
+**Chi tiết trung thực về hiệu quả**: nhịp thử lại thực tế **không** phải 5 phút mà là **20 phút**, vì `info` chỉ `ready` khi `now()-S.lastRefreshAt>=C.refreshIntervalMs` (`05:1016`, mặc định 20 phút). Trước khi sửa: ready ở phút 20 nhưng khoá tới phút 90 ⇒ không bao giờ gửi lại trong cửa. Sau khi sửa: ready ở phút 20 và khoá đã hết ⇒ gửi lại được, còn 10 phút trong cửa 30 phút. Muốn thử lại nhanh hơn nữa thì phải giảm `refreshIntervalMs` — đó là tần suất hỏi server, một đánh đổi khác, chưa làm.
+
+**Rủi ro user đã chấp nhận**: nếu server ACK chậm hơn 5 phút thì có thể có lần gửi thứ hai. Chốt chặn còn lại trước khi gửi vẫn giữ: `throw Error('Changed server state or not idle')` (`05:1119`) — lệnh chỉ được gửi khi state server còn đúng như lúc quyết định.

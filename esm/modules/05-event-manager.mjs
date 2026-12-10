@@ -898,7 +898,14 @@ console.log('[V8.6.23] 13 su kien da dang ky. 3 co native actions an toan (Ho To
 
     autoWorldInfoRefresh:true,refreshIntervalMs:20*60*1000,
 
-    noAckLockMs:90*60*1000,allowPremium:false,recordLimit:150,
+    // Only the 'info' key is gated by blockUntil (rank/kill/lucky block for the
+    // whole VN day via `lock.day`), so this value is the diệt thổ hào window.
+    // It used to be 90 min, which is longer than that event's own 30-minute
+    // window: one lost ACK burned the entire window and the claim could never
+    // be retried. User chose 5 min on 2026-12-10, accepting that a server that
+    // ACKs slower than that could see a second send; the pre-send state check
+    // above ('Changed server state or not idle') still guards the obvious case.
+    noAckLockMs:5*60*1000,allowPremium:false,recordLimit:150,
 
     alertStaleMinutes:30,verbose:false};
 
