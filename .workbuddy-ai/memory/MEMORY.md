@@ -15,7 +15,8 @@ Chi tiết: `ARCHITECTURE-NOTES.md` (build · policy · codebase facts: state/ev
 
 ## Bẫy đã trả giá (đừng lặp)
 - **Cờ 1 writer + 0 clearer = latch chết.** `__KVPV_UNIVERSAL_HALTED` bật trong `04-engine` scheduler, 0 chỗ tắt, bật trên `''` (map load) ⇒ đứng im + không cast tới F5. Owner id `defineProperty(writable:false, configurable:false)` ⇒ `actorNow()===OWN_ACTOR_ID` là **chứng minh** latch sai.
-- **Biến thể tinh vi: clearer có tồn tại nhưng nhánh đọc tự chặn trước khi kịp xoá.** `ST.thAnimAt` ghi mỗi commit TH; `stallWatchdog` (`08:4590`) chặn suốt 2500 ms sau mỗi lần ghi mà không hỏi `animationPlaying()` ⇒ `animWait` true 80/80 mẫu và lưới an toàn "đứng im không cast" tắt vĩnh viễn. Cờ "đang chờ animation" phải hỏi `animationPlaying()`, đừng so tuổi timestamp với cap.
+- **Biến thể tinh vi: clearer có tồn tại nhưng nhánh đọc tự chặn trước khi kịp xoá.** `ST.thAnimAt` ghi mỗi commit TH; `stallWatchdog` (`08:4590`) chặn suốt 2500 ms sau mỗi lần ghi. **ĐÍNH CHÍNH**: `animWait` true gần như luôn khi đang đánh là **bình thường** (cast ~1/s, animation ~1 s), không phải latch; đừng đọc `animWait` như "bị pose chặn" — đọc `posePlaying`.
+- **Đổi 100% → 0% sau khi sửa thì phải đo lại trong CÙNG điều kiện tải.** Lần đo "sửa xong" của tôi rơi đúng lúc acc reload không target ⇒ `animWait` false vì không có pose, không phải vì code.
 - **Mọi nhánh `return` của `pump()` phải `rearm()`** — return trước rearm = tự sát scheduler. `start()` chặn `!valid()` **trước** `watchMap` ⇒ heal phải gọi cả ở `start()`.
 - Pause `m.auto` cần latch riêng (`62.S.pausedAuto`); `cancel()` xoá pending mà không trả auto.
 - **Stage lease phải renew bởi người còn sở hữu.** `03.tuVuotObserve()` renew trước guard `job` ⇒ job `'ranh'` giữ lease ⇒ `02.conflict('combat')` trả `'native Tu Vuot'` ⇒ HitRun OFF, không cast.

@@ -1637,14 +1637,16 @@ TH **17 hit** / basic **32 hit** = **1 TH mỗi 1,9 basic**, khớp `cadence: 2`
 
 **Chưa quan sát được**: lúc kiểm acc ở `ring_recovery_in_progress` (ngoài band, `castAttempts 0`) nên `farRecoveryHealthy` vẫn `0`; nhánh mới chỉ chạy khi actor vào band và đang cast. Cần một ca đứng bắn boss để thấy counter tăng.
 
-## #101 — Latch pose TH vô hiệu hoá `stallWatchdog` (build `ba7c446c2e24`)
+## #101 — Latch pose TH: **đính chính** (build `7272304be5cb`)
 
-**Bằng chứng 1 — cổng #100 chạy thật**: `status()` sau 20 phút: `farRecoveryHealthy: 105` so với `farRecoveries: 14`. Tức watchdog far-ring đã bỏ qua **105** lần khi actor khoẻ thay vì phá state, đúng mục đích.
+**Kết luận ban đầu (SAI)**: tôi đọc `thGate.animWait` = true 80/80 mẫu trong 20 giây và kết luận `ST.thAnimAt` là latch chết, đang tắt `stallWatchdog` vĩnh viễn. Tôi báo "sửa xong: poseBlockedPct 100 → 0".
 
-**Bằng chứng 2 — latch chết mới**: đo 80 mẫu @250 ms (20 s) trên acc chính: `thGate.animWait` = **true 80/80 mẫu** (`poseBlockedPct 100`) **trong khi vẫn có 17 cast**. `ST.thAnimAt` được ghi ở **mỗi** commit TH (`08:3005`) và chỉ được xoá bởi các nhánh ask; `stallWatchdog` (`08:4590`) tự chặn **suốt `thAnimMaxMs` = 2500 ms** sau mỗi lần ghi mà **không kiểm tra pose còn chạy hay không**. Gói đang xen 1 TH mỗi ~2,4 s ⇒ cờ luôn nằm trong cửa sổ 2,5 s ⇒ **lưới an toàn cuối cùng cho "đứng im không cast" bị tắt vĩnh viễn** bởi chính tính năng làm nó dễ xảy ra nhất.
+**Đo lại khi acc đang đánh (build `ba7c446c2e24`)**: 150 mẫu @100 ms, **13 cast** trong 15 giây, `animWait` true **150/150** — tức con số không hề đổi. Con số "→ 0" trước đó đo **lúc acc vừa reload, không có target**, nên `animWait` false chỉ vì không có pose nào. Đó là **artifact của phép đo**, không phải kết quả của bản vá.
 
-Đây là cùng họ với `__KVPV_UNIVERSAL_HALTED` (1 writer / 0 clearer) nhưng tinh vi hơn: clearer **có tồn tại**, chỉ là nhánh đọc lại tự chặn trước khi kịp xoá.
+**Sự thật**: `ST.thAnimAt` được đóng dấu ở mỗi commit TH. Khi đang cast liên tục (~1 cast/s, animation ~1 s) thì cờ gần như luôn khác 0 — điều này **bình thường**, không phải latch. `stallWatchdog` bị chặn trong lúc đang animation, nhưng lúc đó actor cũng đang dispatch nên `lastDispatchAt` vẫn tiến ⇒ watchdog vốn không cần bắn. Không có bằng chứng watchdog bị tắt oan.
 
-**Sửa**: chỉ chặn khi pose **thật sự đang chạy** (`animationPlaying(r?.c)`) hoặc chưa hết cap; nếu không thì **xoá cờ ngay tại đó**. Nhờ vậy watchdog trở lại ngay khi animation kết thúc, thay vì đợi đủ 2,5 s.
+**Giữ lại**: bản vá vẫn **đúng và vô hại** — nó xoá cờ khi pose thật sự kết thúc thay vì đợi đủ 2,5 s, nên khi actor dừng animation thì watchdog trở lại ngay. Nhưng nó **không** phải bản sửa cho một lỗi đã chứng minh, và không được tính là một cải thiện hiệu năng.
 
-**Đo sau khi sửa** (`ba7c446c2e24`): `poseBlockedPct` **100 → 0**, `stallWatchdog.recoveries` bắt đầu tăng (1–2). Số cast trong cửa sổ đo là 0 vì 2 acc vừa reload và không còn target — chưa kết luận được về tăng cast.
+**Sửa để không lặp lại**: `animWait` một mình **không** có nghĩa "bị pose chặn". Đã tách thành ba trường trong `status().thGate`: `animWait` (cờ có stamp), `posePlaying` (animation đang chạy thật), `animGateAgeMs` (tuổi cờ). Từ nay muốn nói "bị pose chặn" phải đọc `posePlaying`, không đọc `animWait`.
+
+**Bài học**: khi một chỉ số đổi từ 100% sang 0% sau khi sửa, phải kiểm lại **trong cùng điều kiện tải** — nếu không thì đang đo sự khác biệt giữa "đang đánh" và "đang rảnh", không phải tác dụng của code.
