@@ -1593,3 +1593,15 @@ Native chỉ gọi `challenge(mapId)` khi `curWare === cfg[2]`. Sau reset/thoát
 **Đo được**: `package.status().healthy true`, `drift []`, `cadence 2`, `hitRotate.enabled false`, `skillPriority tuyet_hoc_first`, `tqThPaceMs 1`. Trước khi vá: `animWaits 4556`, `animIdleMs 297 s`, `castAttempts` +1/s.
 
 **Giới hạn**: chưa đo được nhịp TH→thường xen kế vì cả hai acc đều rời Tháp trong lúc kiểm (`inside:false`, type 10/0), `castAttempts 0`. Cần một ca có boss trong Thiên Quan để đọc `tqBasicStreak` chuyển 0→1→0 và hai id khác hệ (1001–1008 vs 8001+) xuất hiện trong `history()`.
+
+## #98 — Gói skill: cắt chi phí `packageDrift()` 4,0 ms → 0,8 ms (build `90ec6b1bd4d3`)
+
+**Đo trước khi sửa** (`performance.now()` bọc 200 lần gọi, CDP, cả 2 acc): `packageDrift()` = **4,03 ms** (acc chính) / **4,10 ms** (clone) mỗi lần; một `KVPV_TH300.status(false)` = **0,29 ms**. `packageAutoCheck()` gọi drift mỗi **2 s** trên vòng scan **1 ms** ⇒ một khối nghẽn 4 ms định kỳ = 24% khung hình 60 fps. Đây là "giật nhịp" thấy được, không phải lý thuyết.
+
+**Nguyên nhân 1 — gọi trùng**: mỗi field trong object trả về tự gọi lại `W.KVPV_TH300.status(false)` trong closure riêng (`confirmedTailCut`, `basicBiasEvery`, `basicFairEvery`, `askDedupeMs`, `basicAskMs`, `basicNativeOrder`) ⇒ **7 lần dựng cả object** cho một lần drift; `KVPV_FAR_SCOPE.status()` bị gọi 2 lần. Nay tất cả đọc snapshot `th` / `far` lấy một lần ở đầu hàm. Đo lại: **1,99 / 2,11 ms**.
+
+**Nguyên nhân 2 — `TRANSFORM10.status()` = 1,125 ms**: nó dựng `matchedSkills()`, `skillCoordinators()` và probe native `transformed()`. Gói chỉ cần **một boolean**, và module đã có accessor rẻ `isEnabled()`. Nay dùng `isEnabled()` (fallback `status()` nếu vắng). Đo lại: **0,75 / 0,85 ms** ⇒ giảm **81% / 79%**. `healthy:true`, `drift:[]`, `applied.transform.enabled:true` xác nhận accessor trả đúng.
+
+**Sửa kèm — `setInterleaved()` không idempotent**: nó reset `mixed.wantBasic=false`, `mixed.suspended=false`, `mixed.unconfirmed=0` **mỗi lần gọi**, mà `applyToScope()` gọi nó ở mọi handoff và mọi lần `recoverFarRing()`. Hệ quả: cast đầu tiên sau mỗi lần recovery **không bao giờ là basic** — cùng lớp lỗi với `setHitRotate` pin phase. Nay chỉ reset khi `enabled` thật sự đổi.
+
+**Chưa chứng minh**: vẫn chưa đo được nhịp TH→thường (cả 2 acc `inside:false`, type 2, `castAttempts 0`, `ready:0` trong lúc kiểm).
