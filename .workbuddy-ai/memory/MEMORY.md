@@ -38,7 +38,8 @@ CDP `9222`, KVPV trong **iframe** `kvpv-tjqy-center.choingay.vn`, `.workbuddy-ai
 
 ## Đang bật (do user ép, có kill switch)
 - `CAST_RATE_LIMIT = 1e29` (`08-range-evidence`), tắt bằng `KVPV_MAX_CASTS_PER_SEC=14`.
-- `forceThCooldownZero()` zero cooldown TH 1001–1008 mỗi tick, tắt bằng `KVPV_TH_COOLDOWN_ZERO=false`.
+- `forceThCooldownZero()` zero cooldown TH 1001–1008 mỗi tick, tắt bằng `KVPV_TH_COOLDOWN_ZERO=false`. **Hệ quả đã đo**: client vẫn giữ cooldown thật ⇒ 1007 chỉ 3 hit/27 attempt, 1005 6/30 ⇒ ult kém basic 3× tính theo damage/attempt. Đã bù bằng `KVPV_TH_REJECT_BACKOFF_MS` (6000): id vừa hết TTL không damage bị loại khỏi pool.
+- **Tối ưu damage phải dùng damage/ATTEMPT, không phải damage/hit** (hit bỏ qua tỉ lệ cast bị từ chối).
 - Xoay skill: **`hitRotate` TẮT** (nó là controller ngoài Tháp, `tqFive` vô hiệu nó; bật lên còn tắt damage-first ranking). Trong Tháp xoay bằng `comboPolicy.cadence` = `P.tuyetHoc.weave` = 2 ⇒ TH → thường → TH. Khe 500 ms chỉ áp cho **basic**, skill thường dùng `askGap()` 30 ms.
 
 ## Skill user-level

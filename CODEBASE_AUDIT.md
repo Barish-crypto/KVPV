@@ -1650,3 +1650,25 @@ TH **17 hit** / basic **32 hit** = **1 TH mỗi 1,9 basic**, khớp `cadence: 2`
 **Sửa để không lặp lại**: `animWait` một mình **không** có nghĩa "bị pose chặn". Đã tách thành ba trường trong `status().thGate`: `animWait` (cờ có stamp), `posePlaying` (animation đang chạy thật), `animGateAgeMs` (tuổi cờ). Từ nay muốn nói "bị pose chặn" phải đọc `posePlaying`, không đọc `animWait`.
 
 **Bài học**: khi một chỉ số đổi từ 100% sang 0% sau khi sửa, phải kiểm lại **trong cùng điều kiện tải** — nếu không thì đang đo sự khác biệt giữa "đang đánh" và "đang rảnh", không phải tác dụng của code.
+
+## #102 — Tối ưu damage: ult bị client từ chối vẫn ăn nguyên slot (build `c277db689483`)
+
+**Số đo** (`KVPV_TH300.dps(false).current.skills`, acc chính, Thiên Quan, build `7272304be5cb`):
+
+| id | hits / attempts | unconfirmed | damage | **damage/attempt** |
+|---|---|---|---|---|
+| 1007 | 3 / 27 | 23 | 135,4 B | **5,01 B** |
+| 1005 | 6 / 30 | 23 | 173,1 B | **5,77 B** |
+| 1006 | 0 / 3 | 3 | 0 | **0** |
+| 1008 | 0 / 4 | 3 | 0 | **0** |
+| 8005 | 24 / 36 | 7 | 610,0 B | **16,94 B** |
+
+Mỗi lần ult bị từ chối vẫn ăn **nguyên một slot** (~1 s thời gian actor) và trả về 0 damage. Ult đang **kém basic 3 lần tính theo attempt** (5,0–5,8 B so với 16,94 B) — nghịch với kết luận "TH đáng 1,5× basic" nếu chỉ nhìn damage/hit.
+
+**Loại trừ nguyên nhân range**: `status().confirmedOver300` cho thấy 1001–1007 **đều đã chứng minh bắn được ở 306** với goal 310. Vậy không phải vì đứng xa.
+
+**Nguyên nhân thật**: bản ép cooldown TH về 0 (`KVPV_TH_COOLDOWN_ZERO`) làm **cổng của mình** báo ult sẵn sàng trong khi **client vẫn giữ cooldown thật**. `thReadyGate` thấy 0 ⇒ weave dồn slot vào ult ⇒ client từ chối ⇒ `expire()` ghi `unconfirmed`. Đúng như comment cũ ở `08:2746` đã cảnh báo ("1007 landed 5 hits out of 154 attempts — exactly its 30s cooldown").
+
+**Sửa (không đụng lệnh ép của user)**: `expire()` ghi id vừa hết TTL không damage; cả hai caster loại id đó khỏi pool trong `KVPV_TH_REJECT_BACKOFF_MS` (mặc định 6000, `0` = tắt). Cooldown ép vẫn nguyên — chỉ **không mời lại** skill vừa chứng minh là không cast được. Với cooldown thật ~30 s, backoff 6 s biến ~30 attempt lãng phí mỗi chu kỳ thành ~5; slot được nhả xuống nhánh basic.
+
+**Kỳ vọng (tính từ số đo, CHƯA quan sát)**: ~55–60 slot lãng phí mỗi cửa sổ được chuyển sang 8005 với 16,94 B/attempt và tỉ lệ confirm 67% ⇒ khoảng **+600 B** mỗi cửa sổ, tức gần gấp đôi damage hiện tại của 8005 (610 B). **Chưa** xác minh được vì lúc kiểm 2 acc không có target (`thRejectHeld: 0`).
