@@ -1636,3 +1636,15 @@ TH **17 hit** / basic **32 hit** = **1 TH mỗi 1,9 basic**, khớp `cadence: 2`
 **Sửa**: chỉ bỏ qua khi **chứng minh được là không có gì để cứu** — đang ở band (`tqCastBand`), `ST.castBlock==null`, và có cast trong 3 s (`ST.lastInvocation`). Actor kẹt sẽ trượt ít nhất một điều kiện; lệnh gọi không kèm `reason` (API export) **luôn chạy**. Đếm `status().farRecoveryHealthy` để việc bỏ qua **quan sát được** thay vì im lặng.
 
 **Chưa quan sát được**: lúc kiểm acc ở `ring_recovery_in_progress` (ngoài band, `castAttempts 0`) nên `farRecoveryHealthy` vẫn `0`; nhánh mới chỉ chạy khi actor vào band và đang cast. Cần một ca đứng bắn boss để thấy counter tăng.
+
+## #101 — Latch pose TH vô hiệu hoá `stallWatchdog` (build `ba7c446c2e24`)
+
+**Bằng chứng 1 — cổng #100 chạy thật**: `status()` sau 20 phút: `farRecoveryHealthy: 105` so với `farRecoveries: 14`. Tức watchdog far-ring đã bỏ qua **105** lần khi actor khoẻ thay vì phá state, đúng mục đích.
+
+**Bằng chứng 2 — latch chết mới**: đo 80 mẫu @250 ms (20 s) trên acc chính: `thGate.animWait` = **true 80/80 mẫu** (`poseBlockedPct 100`) **trong khi vẫn có 17 cast**. `ST.thAnimAt` được ghi ở **mỗi** commit TH (`08:3005`) và chỉ được xoá bởi các nhánh ask; `stallWatchdog` (`08:4590`) tự chặn **suốt `thAnimMaxMs` = 2500 ms** sau mỗi lần ghi mà **không kiểm tra pose còn chạy hay không**. Gói đang xen 1 TH mỗi ~2,4 s ⇒ cờ luôn nằm trong cửa sổ 2,5 s ⇒ **lưới an toàn cuối cùng cho "đứng im không cast" bị tắt vĩnh viễn** bởi chính tính năng làm nó dễ xảy ra nhất.
+
+Đây là cùng họ với `__KVPV_UNIVERSAL_HALTED` (1 writer / 0 clearer) nhưng tinh vi hơn: clearer **có tồn tại**, chỉ là nhánh đọc lại tự chặn trước khi kịp xoá.
+
+**Sửa**: chỉ chặn khi pose **thật sự đang chạy** (`animationPlaying(r?.c)`) hoặc chưa hết cap; nếu không thì **xoá cờ ngay tại đó**. Nhờ vậy watchdog trở lại ngay khi animation kết thúc, thay vì đợi đủ 2,5 s.
+
+**Đo sau khi sửa** (`ba7c446c2e24`): `poseBlockedPct` **100 → 0**, `stallWatchdog.recoveries` bắt đầu tăng (1–2). Số cast trong cửa sổ đo là 0 vì 2 acc vừa reload và không còn target — chưa kết luận được về tăng cast.
