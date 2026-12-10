@@ -41,7 +41,10 @@ CDP `9222`, KVPV trong **iframe** `kvpv-tjqy-center.choingay.vn`, `.workbuddy-ai
 
 ## Đang bật (do user ép, có kill switch)
 - `CAST_RATE_LIMIT = 1e29` (`08-range-evidence`), tắt bằng `KVPV_MAX_CASTS_PER_SEC=14`.
-- `forceThCooldownZero()` zero cooldown TH 1001–1008 mỗi tick, tắt bằng `KVPV_TH_COOLDOWN_ZERO=false`. **Hệ quả đã đo**: client vẫn giữ cooldown thật ⇒ 1007 chỉ 3 hit/27 attempt, 1005 6/30 ⇒ ult kém basic 3× tính theo damage/attempt. Đã bù bằng `KVPV_TH_REJECT_BACKOFF_MS` (6000): id vừa hết TTL không damage bị loại khỏi pool.
+- `forceThCooldownZero()` zero cooldown TH 1001–1008 mỗi tick, tắt bằng `KVPV_TH_COOLDOWN_ZERO=false`. **Hệ quả đã đo**: client vẫn giữ cooldown thật ⇒ 1007 chỉ 3 hit/27 attempt, 1005 6/30 ⇒ ult kém basic 3× tính theo damage/attempt. Đã bù bằng backoff luỹ thừa theo id (4→8→16…, trần = cooldown thật) + `thSelfHold` khi ult trúng.
+- **Cooldown TH thật (đo live `609cbc6faab5`)**: 1001=7000, 1002=10000, 1003=13000, 1004=15000, 1005=17000, 1006=24000, 1007=30000, 1008=20000 ⇒ cung TH = **0,5703 ult/s**. `cadence=2` hoà vốn ở 1,14 basic/s. Chụp từ `row[2]` trong `forceThCooldownZero` **trước** khi zero (`ST.thRealDur`).
+- **`stats().attempts` = cast đã dispatch, không phải ask** (`08:4527/4596`) ⇒ damage/attempt là mẫu số đúng.
+- **Chẩn đoán đọc hàng client mà chính ta zero mỗi tick thì luôn nói dối** (`readyCount=8` khi cả 8 ult đang hâm). Đối chiếu bằng `effectiveReady`.
 - **Tối ưu damage phải dùng damage/ATTEMPT, không phải damage/hit** (hit bỏ qua tỉ lệ cast bị từ chối).
 - Xoay skill: **`hitRotate` TẮT** (nó là controller ngoài Tháp, `tqFive` vô hiệu nó; bật lên còn tắt damage-first ranking). Trong Tháp xoay bằng `comboPolicy.cadence` = `P.tuyetHoc.weave` = 2 ⇒ TH → thường → TH. Khe 500 ms chỉ áp cho **basic**, skill thường dùng `askGap()` 30 ms.
 

@@ -1717,3 +1717,24 @@ Hệ quả đúng bằng điều comment tại chỗ nói phải chặn: *"other
 **Sửa**: nhánh Tháp công bố pool basic thật của nó (`ids` lọc bằng chính `isBasic`, đúng vị từ mà nhánh zero-damage dùng), chỉ gán khi tập id **thay đổi** để hook selector 1 ms không cấp phát mỗi tick.
 
 **Loại trừ giả thuyết sai (ghi lại để không lặp)**: tôi đã tưởng `cast.used=true` thiếu ở nhánh TH nên `expire()` sẽ vừa tính trúng vừa `thReject` ⇒ ult trúng bị giữ thêm 3,5 s. **Sai**: `cast.used=true` ở `08:4109` nằm **ngoài** nhánh `if(cast.basicCast)`, nên áp dụng cho cả TH. Ult trúng không bao giờ hết hạn, `thSeen` chỉ đếm cast bị từ chối, `thAttemptBudget()` tính `(seen+landed)/landed` — nhất quán. Hai sửa đổi dựa trên giả thuyết đó đã được **hoàn nguyên sạch** (cây làm việc về đúng `4a009edc`) trước khi làm việc khác. Bài học: đọc **ranh giới khối bao ngoài** trước khi kết luận một phép gán bị thiếu.
+
+## #106 — Số đo live đầu tiên: `thRealDur` đúng, `readyCount` nói dối (build `1bef0165b197`)
+
+Bundle `609cbc6faab5` **đã chạy thật trên cả hai acc** (client trong game, chưa có target). Đọc được:
+
+| Trường | Giá trị đo |
+|---|---|
+| `thGate.thRealDur` | 1001=7000, 1002=10000, 1003=13000, 1004=15000, 1005=17000, 1006=24000, 1007=30000, 1008=20000 |
+| `basicPool` | `[8005,8001,8002,8003,8004]` |
+| `skillPriority` | `tuyet_hoc_first` |
+| `thGate.readyCount` | **8** |
+| `basicCommits` / `basicGapSkips` | 1 / 0 |
+| `lastReason` | `ring_recovery_in_progress` |
+
+**Xác nhận #103**: bước chụp `row[2]` trước khi `forceThCooldownZero` zero **hoạt động thật** — `thRealDur` đầy đủ 8 id, đúng dải 7000–30000 như `thCooldownLeft` đã kiểm chứng. Trần backoff giờ là số đo, không phải phỏng đoán.
+
+**Lỗi chẩn đoán**: `readyCount` = 8 trong khi **cả 8 ult đang hâm** (7–30 s). Vì `forceThCooldownZero` zero `row[1]`/`row[2]` mỗi tick, cổng đọc hàng của client luôn thấy "sẵn sàng". Hành vi vẫn đúng (weave bị chặn bởi `thRejected`), nhưng đây là **con số đầu tiên** người ta đọc khi hỏi "sao không có ult", và nó nói dối. Sửa: `thGate.effectiveReady` = `readyCount` − số id đang bị giữ; `skillPackageDiagnosis()` in thẳng `ult: 8 báo ready nhưng đang giữ hết (cooldown thật 7000-30000ms)`.
+
+**Cơ chế đã cân nhắc và TỰ BÁC BỎ** (ghi lại vì nó rất dễ bị làm lại): dựng cổng cooldown riêng bằng `ST.thRealAt` ghi lúc **commit**. Nếu client **từ chối** cast thì cooldown **không** khởi động, nên ghi lúc commit sẽ giam ult tới 30 s — tệ hơn hẳn backoff hiện tại. Ghi lúc **xác nhận trúng** thì nó trùng đúng `thSelfHold` đã có. Vậy không có cơ chế mới nào đáng thêm; thiết kế hiện tại (self-hold khi trúng + backoff luỹ thừa có trần chính xác khi bị từ chối) là đúng.
+
+**Hệ quả cho `cadence`**: tổng cung TH thật = Σ(1/dur) = 0.5703 ult/s. Với `cadence = 2`, nhu cầu TH = (tốc độ basic)/2, nên **hoà vốn ở 1,14 basic/s**. Đo throughput cũ (~0,9 cast/s tổng) nằm dưới ngưỡng đó ⇒ cadence 2 hơi đòi nhiều hơn cung, nhưng khi `thIds` rỗng (mọi ult bị giữ) weave tự rơi về basic, nên phần dư chỉ mất đúng **lần từ chối đầu tiên** mỗi chu kỳ — không thể loại bỏ vì không có cách nào biết cooldown client bắt đầu mà không có một lần trúng.
