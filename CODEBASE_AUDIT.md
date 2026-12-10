@@ -1929,3 +1929,31 @@ const out={version:VERSION,actor:actor(),running:!!q.running,job:q.job||'rảnh'
 **Lớp lỗi**: "đang chạy" chỉ là bằng chứng in-flight khi cờ đó thuộc về chính module — cùng họ với `animWait` và `ST.positioning`.
 
 **Quét thêm trong lượt này, đều sạch**: `Number(x) === '123'` (0 hit), `switch` fallthrough (0), key trùng trong object literal của bundle (0), thuộc tính `KVPV_*` được đọc mà không đăng ký (0).
+
+### #117 — ưu tiên sự kiện bị vô hiệu hoá bởi chính ngoại lệ "đang đánh boss vòng xa" (build `30be7e4c63d9`)
+
+`02-scene.conflict(who,tag)` là cổng duy nhất mà `62-event-priority.yieldStage()` dựa vào để giành stage. Trong đó có một ngoại lệ dành cho combat đang đánh boss vòng xa:
+
+```js
+const farBossNow = farScopeNow?.inside===true && (kind==='THIEN_QUAN'||kind==='LINH_LUNG'||kind==='PHU_VAN');
+if(hold && !(eight && hold.key==='tranh_ba_dinh_cao') && !(who==='combat' && farBossNow)) return 'upcoming event '+hold.key;
+```
+
+Comment ngay trên nó nói rõ ý định: *"Event priority still yields at opening time"* — tức là chỉ **nhường trong 5 phút dẫn trước**, còn khi cửa sổ đã mở thì sự kiện phải lấy stage. Nhưng điều kiện viết ra lại **không hề đọc `hold.phase`**, nên ngoại lệ đúng cho **mọi** pha, kể cả `'opening'`.
+
+**Hệ quả (đúng triệu chứng người dùng báo "cần ưu tiên các sự kiện")**: đang farm Thiên Quan / Linh Lung / Phù Vân thì `conflict('combat')` luôn trả `null` ⇒ `62.tick()` thấy stage trống ⇒ `yieldStage()` không bao giờ chạy ⇒ `enterOpening()` không bao giờ chạy ⇒ sự kiện hẹn giờ **không bao giờ được vào**, dù reservation vẫn còn nguyên và `hold()` vẫn trả đúng `event`.
+
+**Sửa**: tách pha ra một biến và chỉ miễn trừ khi còn đang dẫn trước.
+
+```js
+const holdUpcoming = hold?.phase !== 'opening';
+if (hold && !(eight && hold.key==='tranh_ba_dinh_cao') && !(who==='combat' && farBossNow && holdUpcoming)) return 'upcoming event '+hold.key+' ('+hold.time+')';
+```
+
+Giữ nguyên hai thứ: (1) `tranh_ba_dinh_cao` vẫn được miễn trừ vô điều kiện — đó là sự kiện PvP không cần nhường stage; (2) boss vẫn được giữ stage trong 5 phút dẫn trước để kịp đóng đòn, không bị cắt giữa combo.
+
+**Bằng chứng trên artifact**: `grep -c holdUpcoming KVPV_V1_FULL.js` → 2 (khai báo + sử dụng), dòng 2141–2142 của bundle.
+
+**Đã cân nhắc và revert**: định thêm `&& h.phase!=='opening'` vào `62.canStageNow(owner)` cho đồng bộ, nhưng `grep` cho thấy cả 6 call site đều truyền `'stage:*'` (`stage:frontline`, `stage:honghoang_return`, `stage:cobao_farming`, `stage:auto_pve`, `stage:peak_completion`, `stage:desktop`), không có `'far:*'` ⇒ nhánh đó là dead branch. Revert để diff không phình.
+
+**Giới hạn của bằng chứng**: đây là source review + build gate, **không** phải đo live (không mở game theo yêu cầu). Muốn xác nhận hành vi cần đọc `62.status().lastYield` / `S.pausedAuto` đúng lúc cửa sổ mở.

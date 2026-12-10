@@ -511,7 +511,14 @@ __esmLocal9=eightEntryReady;
     // the whole 5-minute lead. Event priority still yields at opening time.
     const farScopeNow=__getKVPV4()?.status?.(),farKindNow=String(farScopeNow?.kind??'');
     const farBossNow=farScopeNow?.inside===true&&(farKindNow==='THIEN'+'_QUAN'||farKindNow==='LINH'+'_LUNG'||farKindNow==='PHU'+'_VAN');
-    if(hold&&!(eight&&hold.key==='tranh_ba_dinh_cao')&&!(who==='combat'&&farBossNow))return 'upcoming event '+hold.key+' ('+hold.time+')';
+    // The exemption below is for the LEAD-UP only. As written it exempted every
+    // phase, so a live far-ring fight ignored the reservation even once the
+    // window had opened - the exact opposite of the sentence above it ("event
+    // priority still yields at opening time"), and the reason a timed event was
+    // never entered while Thien Quan was being farmed. Keep the 5-minute lead
+    // safe, hand the stage over the moment the window opens.
+    const holdUpcoming=hold?.phase!=='opening';
+    if(hold&&!(eight&&hold.key==='tranh_ba_dinh_cao')&&!(who==='combat'&&farBossNow&&holdUpcoming))return 'upcoming event '+hold.key+' ('+hold.time+')';
 
     if(who==='combat'){
 
