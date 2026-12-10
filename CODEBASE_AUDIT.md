@@ -1812,3 +1812,13 @@ Lệnh user 2026-12-10: chọn hướng "sửa code trước, verify sau".
 **Hai cổng, không phải một** (bẫy đã trả giá): `comboPolicy.cadence` được đọc ở `08:2824` (`mapSkillSweep`) và `08:4322` (nhánh Tháp). Cả hai cùng đọc một nguồn nên đổi một chỗ là đổi cả hai. `configureCombo` chấp nhận `cadence` nguyên 1..60 ⇒ `1` hợp lệ, không bị kẹp về 2.
 
 **Fallback `||2` giữ nguyên có chủ ý**: chỉ chạm tới trước khi `applySkillPackage` đẩy giá trị gói vào. Nếu để fallback = 1 thì bất kỳ lỗi cấu hình nào cũng âm thầm thành "ult mọi slot" — đúng kiểu nói dối mà bài học kill-switch đã cảnh báo.
+
+### #110 — Lỗi do chính #109 sinh ra: `cadence=1` biến một slot trượt thành đứng im (build `9959477c2430`)
+
+`08:4408` trả `-1` khi native không chọn đúng id vừa mời, và nó trả **trước** khi cập nhật `tqBasicStreak` (`:4409`). Với `cadence=2` điều đó chỉ mất **một** slot vì nhịp sau là nhịp basic. Với `cadence=1` **mọi** nhịp đều là nhịp ult (`basicStreak+1>=1` luôn đúng) ⇒ nếu client từ chối (cooldown thật vẫn còn, bị `forceThCooldownZero` che khỏi hàng của ta) thì actor **không cast gì** cho tới hết cooldown thật 7–30 s. Đây đúng loại lỗi "đứng im" mà user đã phàn nàn nhiều lần, và nó do thay đổi của tôi gây ra.
+
+**Sửa**: nhánh `sweep` gọi `thReject(Number(chosen?.[0]))` trước khi `return -1`. `thRejected()` loại id đó khỏi `thIds`, cursor đi tiếp; khi cả 8 bị giữ thì `thIds` rỗng ⇒ `sweep` false ⇒ basic chảy lại. Thời gian xấu nhất bị chặn bởi **số ult trong roster (8)**, không phải bởi cooldown 30 s. Không thêm cơ chế mới, dùng đúng backoff sẵn có; `expire()` không double-count vì cast chưa được dispatch nên nó không bắn cho id này.
+
+**Đo được sau build** (`9959477c2430`, cả 2 acc): `KVPV_COMBO_POLICY.status().cadence = 1`, `source = custom`; `KVPV_SKILL_PACKAGE.status().tuyetHoc.weave = 1` và `drift.tuyetHoc = false`. Bundle + Android đều chứa `weave: 1`.
+
+**Vẫn chưa chứng minh**: `thSlotMix` còn 0 vì cả 2 acc ngoài transaction boss (`outside_tianquan_native_combat`, `target_lost_grace`). Điều kiện hoàn về `weave: 2` vẫn treo.

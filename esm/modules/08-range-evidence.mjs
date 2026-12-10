@@ -4405,7 +4405,20 @@ __esmLocal257=selectBasic;
         }
         const pickTH=__captureESMFunction((__esmLocal272=(()=>Number(guardedNative(native,this,[ordered,[],mode])))),"pickTH");
         const id=pickTH();
-        if(!ordered.some(__captureESMFunction((__esmLocal275=(row=>Number(row?.[0])===id)),"")))return -1;
+        if(!ordered.some(__captureESMFunction((__esmLocal275=(row=>Number(row?.[0])===id)),""))){
+          // The ult we offered was not selectable, even though thReadyGate said
+          // it was: the client keeps its own cooldown and forceThCooldownZero
+          // hides it from our rows. With cadence 2 the next tick was a basic
+          // tick, so this cost one slot. With cadence 1 (2026-12-10) EVERY tick
+          // is an ult tick, so returning -1 here would idle the actor for the
+          // whole real cooldown (7..30 s) instead of casting anything. Record it
+          // as a rejection: thRejected() then drops the id from thIds, the
+          // cursor moves on, and once all 8 are held thIds is empty, sweep goes
+          // false and basics flow again. Bounded to the roster size, not to a
+          // 30 s cooldown.
+          if(sweep)thReject(Number(chosen?.[0]));
+          return -1;
+        }
         if(sweep){ST.tqTuyetCursor=(ST.tqTuyetCursor%thPool.length)+1;ST.tqBasicStreak=0;ST.tqWeaveTuyet=!thuong.length;}
         else{const next=basicStreak+1;ST.tqBasicStreak=next>=thWeave?0:next;ST.tqWeaveTuyet=CFG.towerBasicFirst===false&&thIds.length>0&&next>=thWeave;ST.skillCursor=(offset+1)%pool.length;}
         ST.tqSelectedNative={id,at:Date.now(),targetId:identity(r.c?.target),scene:scene()};
