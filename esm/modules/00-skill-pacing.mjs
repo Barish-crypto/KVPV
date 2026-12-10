@@ -194,7 +194,7 @@ const MA_PVP_KEYS=Object.freeze(['KVPV_PVP_LUOFENG','KVPV_TULA_PVP','KVPV_TIENMA
 // stand at the outer 310 edge. Map-ordinary 310 movement is untouched; only
 // these scopes use this band.
 const FAR_RING_GOAL=310;
-const FAR_RING_MIN=300;
+const FAR_RING_MIN=305;
 const FAR_RING_MAX=310;
 const FAR_RING_SLACK=3;
 // Temporary melee/dodge trial on the same three scopes. Kept next to the ring

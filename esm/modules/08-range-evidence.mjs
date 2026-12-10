@@ -769,7 +769,7 @@ export function initialize(){
   // 1ms scan and interleaved basics/TH. The tower modules call the same setters
   // again (idempotent); tqFive.active() still gates the five-basics profile to
   // the three tower scopes, so other maps keep their native range/owner gates.
-  const CFG={min:300,max:310,goal:302,tolerance:5,scanMs:1,basicOnly:false,basicAnimationSpeed:99,tqBasicVisualSpeed:1,tqTuyetHocVisualSpeed:99,clientPaceMs:null,afterTHWaitMs:0,moveWaitMs:150,castTtlMs:3500,minCastConfirmations:2,paceMs:1,tqThPaceMs:1,basicAskMs:500,basicRetryMs:0,targetGraceMs:1500,basicBiasEvery:1,basicFairEvery:12,askDedupeMs:0,basicNativeOrder:true,thAnimGuardMs:400,thAnimMaxMs:2500,tailCutWindowMs:250,positionCastBypassMs:2500,commitWindowMs:120,stallMs:1500,stallRetryMs:1000,towerBasicFirst:false};
+  const CFG={min:305,max:310,goal:302,tolerance:5,scanMs:1,basicOnly:false,basicAnimationSpeed:99,tqBasicVisualSpeed:1,tqTuyetHocVisualSpeed:99,clientPaceMs:null,afterTHWaitMs:0,moveWaitMs:150,castTtlMs:3500,minCastConfirmations:2,paceMs:1,tqThPaceMs:1,basicAskMs:500,basicRetryMs:0,targetGraceMs:1500,basicBiasEvery:1,basicFairEvery:12,askDedupeMs:0,basicNativeOrder:true,thAnimGuardMs:400,thAnimMaxMs:2500,tailCutWindowMs:250,positionCastBypassMs:2500,commitWindowMs:120,stallMs:1500,stallRetryMs:1000,towerBasicFirst:false};
   // All three far-ring scopes live in the 300..310 cast band and stand at its
   // outer 310 edge with no extra tolerance.
   // User order 2026-12-09: 305..310, floor 305. The 296 step-in was rejected
@@ -788,9 +788,12 @@ export function initialize(){
   // exact floating-point distance, so casting must use its own fixed band;
   // otherwise castReady() stays false while radial recovery keeps walking and
   // the actor looks frozen. No SCAN +1 / STRICT +0.2 extras here.
-  const TQ_CAST_BAND=8;
+  // User order 2026-12-11: the three far-ring towers stand at 305..310. The cast
+  // band is goal-5..goal (upper side capped at 310.001, the goal itself).
+  const TQ_CAST_BAND=5;
+  function inRingCastBand(d,goal){return Number.isFinite(d)&&Number.isFinite(goal)&&d>=goal-TQ_CAST_BAND&&d<=goal+0.001;}
   function tqCastBand(d,goal=310){
-    return outside(d)&&Number.isFinite(goal)&&Math.abs(d-goal)<=TQ_CAST_BAND;
+    return outside(d)&&inRingCastBand(d,goal);
   }
   function resetRingRecovery(){
     ST.ringRecoveryAt=null;ST.ringRecoveryDistance=null;ST.ringRecoveryRetries=0;ST.ringRecoveryFrom=null;
@@ -3653,8 +3656,7 @@ __esmLocal214=atPosition;
         // the tight 302..310 band, so movement and radial recovery are untouched;
         // only the cast gate is widened, and it never cancels the mover.
         const bandGoal=targetDistance(),bandDist=radius(r.a,r.c?.target);
-        const inCastBand=bandGoal!==null&&Number.isFinite(bandDist)&&
-          Math.abs(bandDist-bandGoal)<=TQ_CAST_BAND;
+        const inCastBand=inRingCastBand(bandDist,bandGoal);
         if(inCastBand||(bypass>0&&Date.now()-ST.positioningSince>=bypass&&r.c&&
           (typeof r.c.isValidRange!=='function'||r.c.isValidRange()===true))){
           ST.positionCastBypass=(Number(ST.positionCastBypass)||0)+1;
@@ -4078,7 +4080,7 @@ __esmLocal238=dungeonFinishBasic;
     // hits - the damage was dealt, the accounting threw it away.
     const ringGoal=ringScope()?targetDistance():null;
     const inCastBand=dist=>Number.isFinite(dist)&&
-      (ringGoal!==null?Math.abs(dist-ringGoal)<=TQ_CAST_BAND:outside(dist));
+      (ringGoal!==null?inRingCastBand(dist,ringGoal):outside(dist));
     if(ringScope()&&!inCastBand(d)&&!closeBasic){reject('hit_outside_trial_band');return;}
 
     const t=Date.now(),matches=[];
