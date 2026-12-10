@@ -1524,6 +1524,13 @@ __esmLocal24=stop;
     // line stays quiet on a healthy actor instead of adding noise every read.
     const gapMs=Number(th?.basicGapMsPerCast)||0;
     if(gapMs>=100)lines.push('khe basic '+Math.round(Number(th?.basicAskMs)||0)+'ms đang chặn ~'+Math.round(gapMs)+'ms/cú');
+    // readyCount comes from the client rows, which the forced cooldown patch
+    // zeroes every tick, so it can read 8/8 while every ult is cooling. Without
+    // this line that looks exactly like "the weave is broken".
+    if(Number(th?.thGate?.readyCount)>0&&Number(th?.thGate?.effectiveReady)===0){
+      const d=th?.thGate?.thRealDur||{},vals=Object.values(d).filter(v=>Number(v)>0);
+      lines.push('ult: '+th.thGate.readyCount+' báo ready nhưng đang giữ hết'+(vals.length?' (cooldown thật '+Math.min(...vals)+'-'+Math.max(...vals)+'ms)':''));
+    }
     if(th&&th.skillPriority==='tuyet_hoc_first')lines.push('xoay: 1 TH mỗi '+Math.max(1,Number(P.tuyetHoc.weave)||1)+' skill thường');
     const drifted=Object.keys(drift).filter(key=>drift[key]===true);
     if(drifted.length)lines.push('drift: '+drifted.join(','));

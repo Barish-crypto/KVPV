@@ -5498,6 +5498,14 @@ __esmLocal299=status;
       // zeroed it -- that last one is the proof for "is the backoff capped
       // correctly", and the only field that can contradict our readyCount.
       thRejectBaseMs:thRejectBaseMs(),thRejectHeld:Number(ST.thRejectHeld)||0,thSelfHeld:Number(ST.thSelfHeld)||0,
+      // readyCount reads the client rows, and forceThCooldownZero zeroes them
+      // every tick, so it says 8/8 while every ult is in fact cooling (measured
+      // live on 609cbc6faab5: readyCount 8 with thRealDur 7s..30s). The weave is
+      // still gated correctly by thRejected, so this was a dashboard lie, not a
+      // behaviour bug - but it is the first number anyone reads when asking "why
+      // no ult". effectiveReady is the same count minus the ids our own gate is
+      // holding right now.
+      effectiveReady:(()=>{const h=Object.keys(ST.thRejectAt||{}).map(Number).filter(id=>thRejected(id)).length;return Math.max(0,(ST.thReadyCount??0)-h);})(),
       thRejectMsById:Object.keys(ST.thRejectAt||{}).reduce((o,id)=>{const n=Number(id);const ms=Number(ST.thRejectMs?.[n]||thRejectBaseMs());if(thRejected(n))o[n]=ms;return o;},{}),
       thRealDur:{...(ST.thRealDur||{})},
       thRejectedIds:Object.keys(ST.thRejectAt||{}).map(Number).filter(id=>thRejected(id)),nextReadyInMs:ST.thNextReadyAt?Math.max(0,ST.thNextReadyAt-Date.now()):0,thFirst:skillPriority==='tuyet_hoc_first',policyAllowed:ST.thPolicyAllowed!==false,animWait:ST.thAnimAt>0,
