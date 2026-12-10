@@ -1580,3 +1580,16 @@ Native chỉ gọi `challenge(mapId)` khi `curWare === cfg[2]`. Sau reset/thoát
 **Cách kiểm chứng khi chạy thật** (chưa thực hiện): gọi `KVPV_CONTEXT_BRAIN.health()` — một lời gọi trả cả bảy tầng. Đọc `shadow.status()`: `quality.unavailable` cao ⇒ M1 không đọc được dữ liệu; `noChoice` ~100% ⇒ ngưỡng/trọng số sai; `flips` lớn ⇒ lựa chọn dao động; `ready.no` cao ⇒ tiên quyết M6 chặn. Chỉnh lúc chạy được: `stateEngine.decision.threshold/.weights`, `stateEngine.budget.materialFactor*`, `shadow.config.sampleMs`, `guard.config.*`.
 
 **Giới hạn**: **không tầng nào đã chạy trong game** — toàn bộ xác minh là build + đọc source + kiểm số học bằng `node -e`. M8 (Feedback) và M9 (Learning) **chưa làm** vì M7 đóng cứng, không có kết quả thực thi để phản hồi hay học. Rollback: `stateEngine.setEnabled(false)` (mọi tầng trả `unavailable`), hoặc `git revert` từng commit.
+
+## #97 — Gói skill: đồng bộ vòng xoay ở Tháp (build `27449b3e738d`)
+
+**Bệnh**: `skillPriority='tuyet_hoc_first'` được dùng như cổng chặn đầu tiên trong `sweep` (`08-range-evidence:4221`), nên **mọi tick có ít nhất 1 TH sẵn sàng là 100% TH**; pool skill thường không bao giờ chạy. Đo trên `d3281a3eccc8` ở Thiên Quan: `thGate.readyCount 8` suốt cửa sổ, `hitRotate.hits 38` nhưng `switches 0 / thCasts 0 / basicCasts 0`.
+
+**Ba thay đổi** (một chủ cho mỗi quyết định):
+1. `08`: `tuyet_hoc_first` không còn short-circuit weave. Ý nghĩa mới = "TH mở chu kỳ và không bị `basicAskGap` chặn", số lượng = 1 TH mỗi `thWeave` (`comboPolicy.cadence`, đang 2) lần cast thường. Fallback cùng tick `(!thuong.length&&!rest.length)` giữ nguyên nên không thể đứng.
+2. `08`: khe 500 ms chỉ còn là **luật của basic**. Pool ở nhánh Tháp là skill thường (không phải basic) nên bị áp 500 ms = stutter cứng giữa hai skill khác nhau. Nay: basic 500 ms, còn lại `askGap()` (30 ms ở vòng xa).
+3. `50`: **tắt lại `hitRotate`**. Nó là controller xoay của nhánh **ngoài Tháp**, bị `tqFive` vô hiệu hoàn toàn; bật nó còn tắt comparator damage-per-attempt ở `ranked()` (`:4352`) ⇒ `damageFirst:true` và `basicBiasEvery:1` bị vô hiệu trên **mọi map thường**. Gói nay sở hữu weave qua `cadence` và đọc `visualSpeed` từ chính nó thay vì literal `1` trong `applyToScope()` (writer thứ hai đè gói mỗi lần handoff).
+
+**Đo được**: `package.status().healthy true`, `drift []`, `cadence 2`, `hitRotate.enabled false`, `skillPriority tuyet_hoc_first`, `tqThPaceMs 1`. Trước khi vá: `animWaits 4556`, `animIdleMs 297 s`, `castAttempts` +1/s.
+
+**Giới hạn**: chưa đo được nhịp TH→thường xen kế vì cả hai acc đều rời Tháp trong lúc kiểm (`inside:false`, type 10/0), `castAttempts 0`. Cần một ca có boss trong Thiên Quan để đọc `tqBasicStreak` chuyển 0→1→0 và hai id khác hệ (1001–1008 vs 8001+) xuất hiện trong `history()`.

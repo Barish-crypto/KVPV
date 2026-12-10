@@ -24,7 +24,8 @@ Chi tiết: `ARCHITECTURE-NOTES.md` (build · policy · codebase facts: state/ev
 - **`castRateCap.override`** chỉ nhận `1..CAST_RATE_LIMIT`; reject mà vẫn báo `status().override` = nói dối. Đã nâng bound = `CAST_RATE_LIMIT`.
 - **Ép cooldown TH**: ghi `row[1]=Date.now()` làm `thCooldownLeft()` hiểu là cast stamp ⇒ áp `TH_MIN_DUR_MS=7000` ⇒ `thReadyCount` về 0. Phải zero cả `row[1]`, `row[2]`, `ST.thCastAt[id]`.
 - **`applyToScope()` chạy lại mỗi tick recovery** ⇒ mọi setter trong skill package phải **idempotent** (không reset phase về `'th'` vô hạn). `setHitRotate` đã sửa.
-- Probe CDP qua bash: escape `$` trong `_O$` → `_O\$`, nếu không `$?` expand ⇒ lỗi "reading 'ins'" **giả**.
+- Probe CDP qua bash: escape `$` trong `_O$` → `_O\$`, nếu không `$?` expand ⇒ lỗi "reading 'ins'" **giả**. Và `cdp-frame-eval.cjs` nhận **biểu thức inline** ở `argv[2]`, không phải đường dẫn file (truyền path ⇒ `SyntaxError: Unexpected token '.'`).
+- **`cat >> file.md` bằng bash làm hỏng UTF-8 tiếng Việt** (mojibake `váº«n`). Ghi `.md` bằng Edit/Write.
 
 ## Live
 CDP `9222`, KVPV trong **iframe** `kvpv-tjqy-center.choingay.vn`, `.workbuddy-ai/output/cdp-frame-eval.cjs`; `KVPV_TH300.status()`, `KVPV_V1.build.id`; hot-reload 5–45 s (`KVPV` undefined lúc đó là bình thường). "2 acc" = junction `C:\Users\admin\.kvpv-edge-link`; Default `...946`, Profile3 `...941`.
@@ -32,7 +33,7 @@ CDP `9222`, KVPV trong **iframe** `kvpv-tjqy-center.choingay.vn`, `.workbuddy-ai
 ## Đang bật (do user ép, có kill switch)
 - `CAST_RATE_LIMIT = 1e29` (`08-range-evidence`), tắt bằng `KVPV_MAX_CASTS_PER_SEC=14`.
 - `forceThCooldownZero()` zero cooldown TH 1001–1008 mỗi tick, tắt bằng `KVPV_TH_COOLDOWN_ZERO=false`.
-- Skill package `tuyet_hoc_first` + `hitRotate` xen kẽ (TH → block basic → TH), owner `50-companion-combat.applySkillPackage()`.
+- Xoay skill: **`hitRotate` TẮT** (nó là controller ngoài Tháp, `tqFive` vô hiệu nó; bật lên còn tắt damage-first ranking). Trong Tháp xoay bằng `comboPolicy.cadence` = `P.tuyetHoc.weave` = 2 ⇒ TH → thường → TH. Khe 500 ms chỉ áp cho **basic**, skill thường dùng `askGap()` 30 ms.
 
 ## Skill user-level
 `kvpv-principal-engineering-orchestrator` (manager: classify → audit → route 15 skill → decompose → resolve conflict → build/commit → 1 report; không script riêng, không bịa skill/test) + 15 chuyên gia: `software-architecture`, `code-review`, `root-cause`, `js-node`, `algorithms` (chọn), `perf` (làm rẻ), `state`, `ext`, `event`, `concurrency`, `performance` (đo, không sửa), `security`, `test` (4 lớp, không thêm test), `refactor` (thi hành, 1 bước 1 commit), `release` (7 category, không push/tag/deploy). Mỗi skill có `scripts/*-scan.cjs` read-only; số liệu `references/` đo 2026-12-08 — **mở file xác nhận lại**.
