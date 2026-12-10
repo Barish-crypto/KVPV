@@ -5158,7 +5158,11 @@ __esmLocal266=bind;
       // Any map outside the three far rings uses the same native chase: release
       // the orbit, cast when isValidRange() accepts, otherwise issue one bounded
       // waypoint. Reusing the Tru Tien branch keeps a single movement owner.
-      if(scope?.kind==='TRU_TIEN'||!ringScope(scope?.kind)){
+      // A bossless Tian Quan wave mob (stageWave) that native isValidRange()
+      // rejects is routed here too: the in-place stageWave cast below can never
+      // pass castReady() for it, and nothing else moved the actor (measured:
+      // 15 min frozen at d 307.35 with lastBasicCastAt stale).
+      if(scope?.kind==='TRU_TIEN'||!ringScope(scope?.kind)||(stageWave&&r.c?.isValidRange?.()!==true)){
         W.KVPV_MOVE_ATTACK?.owner?.(false);
         ST.positioning=false;ST.moveGoal=null;ST.lastDistance=radius(r.a,r.c.target);
         if(!canFight()){ST.lastReason='trutien_hitrun_wait';return;}
