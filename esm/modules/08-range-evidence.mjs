@@ -3705,7 +3705,16 @@ __esmLocal215=castReady;
       // 22.6 while the non-ring goal is 70 and the ring goal 310, 1 cast in 10 s,
       // and no block flag set (castBlock null, blockedBy {}). Suppressing native
       // movement is only correct while WE are moving; otherwise it is a freeze.
-      const ownMovement=ST.positioning===true||ST.moveGoal!=null;
+      // "We own the movement lane" must be proof of MOVEMENT, not a mode flag.
+      // ST.positioning is armed for as long as the positioning module is in
+      // charge, and it stays true while that module fails to close the last few
+      // units - so using it alone re-created the freeze one layer down: measured
+      // on 8433121f1a57, acc ...941, blockedNativeSteering +428 in 15 s with
+      // steeringReleased 0, currentDistance 314 against goal 309, farRecoveries
+      // +8 and 0 casts. Native was blocked, our waypoint never arrived, and the
+      // actor sat 5 units off target forever. Own it only while a waypoint is
+      // live, or while positioning actually issued a move in the last 2.5 s.
+      const ownMovement=ST.moveGoal!=null||(ST.positioning===true&&Date.now()-Number(ST.lastMove||0)<2500);
       const suppress=ST.running&&scope?.kind!=='TRU_TIEN'&&(canFight()||entryGuard())&&
         (eligible(r.c?.target)||stageHold)&&!towerFinish()&&!ST.ownMove&&W.KVPV_MOVE_ATTACK?.owning?.()!==true;
       if(suppress){

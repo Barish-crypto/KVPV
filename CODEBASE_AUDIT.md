@@ -1867,3 +1867,21 @@ User: "không cần thiết thiên quan, fix bug mọi map". Đo trên map thư�
 **Vì sao không bỏ chặn hoàn toàn**: trên far-ring, native kéo actor vào sát boss, đúng thứ `goal 310` tồn tại để tránh; và `stop` hook (`08:3719`) đã dùng `ST.positioning` làm điều kiện, nên giữ nguyên tinh thần đó.
 
 **Chưa verify live**: kỳ vọng `blockedNativeSteering` ngừng tăng, `steeringReleased` tăng, `currentDistance` tiến về goal và `castAttempts` tăng. Phải đo sau reload.
+
+### #114 — `ownMovement` phải là bằng chứng di chuyển, không phải cờ chế độ (build `b4e7b3b7fad6`)
+
+Đo ngay sau #113 (`8433121f1a57`, cửa sổ 15 s):
+
+| | acc ...946 | acc ...941 |
+|---|---|---|
+| `blockedNativeSteering` | +72 | **+428** |
+| `steeringReleased` | **+49** | 0 |
+| `currentDistance` | 305,7 / goal 309 | 314,35 / goal 309 |
+| `farRecoveries` | +6 | +8 |
+| `castAttempts` | +4 | **0** |
+
+acc ...946 chứng minh bản vá #113 chạy đúng ở **cả hai nhánh** (chặn khi ta sở hữu, thả khi không). acc ...941 lộ deadlock còn lại: `ST.positioning === true` suốt nên `ownMovement` luôn đúng ⇒ native bị chặn 428 lần, nhưng waypoint của ta **không** đóng được 5 đơn vị cuối (314 vs 309) ⇒ `castBlock='positioning'` được set lại ngay sau mỗi lần watchdog xoá ⇒ 0 cast, `farRecoveries` tăng đều.
+
+**Sửa**: `ownMovement = ST.moveGoal != null || (ST.positioning===true && Date.now()-ST.lastMove < 2500)`. Tức chỉ nhận sở hữu lane khi **có waypoint đang sống** hoặc **vừa thực sự ra lệnh di chuyển**. `ST.positioning` một mình là cờ chế độ — đúng lớp lỗi đã gặp với `animWait`: một cờ "đang làm gì đó" không được dùng làm bằng chứng "đã làm được".
+
+**Chưa verify live**: kỳ vọng `steeringReleased` bắt đầu tăng trên acc ...941 và `castAttempts` thoát 0.
