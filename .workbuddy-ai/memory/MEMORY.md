@@ -26,6 +26,7 @@ Chi tiết: `ARCHITECTURE-NOTES.md` (build · policy · codebase facts: state/ev
 - **`applyToScope()` chạy lại mỗi tick recovery** ⇒ mọi setter trong skill package phải **idempotent** (không reset phase về `'th'` vô hạn). `setHitRotate` đã sửa.
 - Probe CDP qua bash: escape `$` trong `_O$` → `_O\$`, nếu không `$?` expand ⇒ lỗi "reading 'ins'" **giả**. Và `cdp-frame-eval.cjs` nhận **biểu thức inline** ở `argv[2]`, không phải đường dẫn file (truyền path ⇒ `SyntaxError: Unexpected token '.'`).
 - **`cat >> file.md` bằng bash làm hỏng UTF-8 tiếng Việt** (mojibake `váº«n`). Ghi `.md` bằng Edit/Write.
+- **Một policy có thể có nhiều cổng.** `tuyet_hoc_first` short-circuit weave ở **2** chỗ (`08:2821` `mapSkillSweep` = map thường, `08:4237` nhánh Tháp). Sửa một chỗ thì nửa còn lại vẫn 100% TH. Trước khi tin "đã sửa xong", `grep -n <tên policy>` và đếm cổng.
 - **Hàm chạy định kỳ trên vòng scan 1 ms**: không gọi `status()` nhiều lần trong cùng một hàm, và **không dùng `status()` khi module đã có accessor boolean** (`isEnabled()`…). `packageDrift` từng dựng `TH300.status()` 7 lần + `TRANSFORM10.status()` (1,1 ms) ⇒ 4,0 ms mỗi 2 s. Đo bằng `performance.now()` bọc N lần gọi, đừng ước lượng.
 
 ## Live

@@ -1605,3 +1605,16 @@ Native chỉ gọi `challenge(mapId)` khi `curWare === cfg[2]`. Sau reset/thoát
 **Sửa kèm — `setInterleaved()` không idempotent**: nó reset `mixed.wantBasic=false`, `mixed.suspended=false`, `mixed.unconfirmed=0` **mỗi lần gọi**, mà `applyToScope()` gọi nó ở mọi handoff và mọi lần `recoverFarRing()`. Hệ quả: cast đầu tiên sau mỗi lần recovery **không bao giờ là basic** — cùng lớp lỗi với `setHitRotate` pin phase. Nay chỉ reset khi `enabled` thật sự đổi.
 
 **Chưa chứng minh**: vẫn chưa đo được nhịp TH→thường (cả 2 acc `inside:false`, type 2, `castAttempts 0`, `ready:0` trong lúc kiểm).
+
+## #99 — Gói skill: controller thứ hai cũng short-circuit weave + chẩn đoán thật (build `4f429626bf3b`)
+
+**Lỗi còn lại**: bản vá #97 chỉ sửa `08:4237` (nhánh Tháp). `skillPriority==='tuyet_hoc_first'` **còn một cổng nữa** ở `08:2821` trong `mapSkillSweep` — controller chạy trên **mọi map ngoài Tháp có boss** (điều kiện `!(towerFinish()&&canFight())` ở `08:4167`). Vì cooldown TH bị ép 0 nên `sweepPool` không bao giờ rỗng ⇒ `sweep` luôn true ⇒ **100% TH**, nhánh basic chỉ chạy khi native từ chối một TH. Đây là cùng một lỗi ở hai nơi; sửa một nơi thì gói vẫn "chỉ TH" ở nửa còn lại của bản đồ.
+
+**Sửa**: `thFirst` không còn là cổng thay thế weave mà là **điều kiện dùng `basicStreak+1>=cadence`** thay cho cờ `pace.weave`. Ý nghĩa "ưu tiên" giữ nguyên bằng cấu trúc: nhánh TH đứng **trước** nhánh basic, và khe 500 ms chỉ nằm trong nhánh basic ⇒ TH không bao giờ bị khe basic chặn. `!orderedBasic.length` và `thWorthSlot` (TH đo được ≥1,5× basic) vẫn nâng TH lên khi không còn basic hoặc khi TH thật sự đáng slot ⇒ không thể đứng im và không mất damage đã đo.
+
+**Chẩn đoán**: `skillPackageDiagnosis()` chỉ in `cc.reason` (nửa companion) nên ca "gói bật mà không cast" hiện `reason=native_companion_cooldown` trong khi chặn thật nằm ở `TH300.lastReason`. Nay in thêm lý do của skill caster, trạng thái chờ pose TH, và weave đang áp. Đo live build `4f429626bf3b`:
+
+- acc chính: `skill: ring_recovery_in_progress; xoay: 1 TH mỗi 2 skill thường`
+- clone: `skill: ring_recovery_in_progress; đang chờ pose TH (cap 2500ms); xoay: 1 TH mỗi 2 skill thường`
+
+⇒ Hai acc **không** cast vì đang `ring_recovery_in_progress` (đi vòng ring), không phải vì gói skill. Đây là câu trả lời trực tiếp cho chuỗi câu hỏi "sao acc không cast" trước đó.
