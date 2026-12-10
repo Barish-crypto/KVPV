@@ -1707,3 +1707,13 @@ Chỉ nhánh basic được đếm (`gapMs === basicAskGap()`); khe 30 ms của 
 Hiện thêm vào `skillPackageDiagnosis()` (dùng lại đúng object `th` đã có, **không** gọi `status()` lần nữa — bài học `packageDrift` 4,03 ms): chỉ in khi `>= 100 ms/cú`, để actor khoẻ vẫn im lặng.
 
 **Vì sao chưa hạ**: cùng lý do đã ghi ở #101 — đổi nhịp cast rồi đọc kết quả lúc acc rảnh là **đo sai**. Khe này phải được A/B trong **cùng điều kiện tải**, và hiện không có acc nào trong game.
+
+## #105 — Né (dodge) của basic trong Tháp bị bỏ im lặng (build `609cbc6faab5`)
+
+`onHit` ghi `dodges` cho một đòn damage-0 **chỉ khi** `thGap.measured.has(id)` **hoặc** `ST.basicPool.includes(id)` (`08:3992`). Nhưng `ST.basicPool` **chỉ được ghi ở nhánh map** (`08:2813`); nhánh Tháp không ghi gì. Vậy trong Tháp, `basicPool` là dữ liệu cũ của lần sweep map trước, và với basic chưa có dòng đo (`measured.has === false`) thì **mọi lần boss né đều bị bỏ**.
+
+Hệ quả đúng bằng điều comment tại chỗ nói phải chặn: *"otherwise a skill the Boss dodges often keeps its inflated per-hit average and wins slots it does not deserve"*. Mẫu số `hits+dodges` mất phần `dodges` ⇒ damage/attempt bị **thổi phồng** cho đúng skill mà boss hay né ⇒ skill đó tiếp tục thắng slot. Và nó đau nhất **trong Tháp**, nơi boss thực sự được đánh.
+
+**Sửa**: nhánh Tháp công bố pool basic thật của nó (`ids` lọc bằng chính `isBasic`, đúng vị từ mà nhánh zero-damage dùng), chỉ gán khi tập id **thay đổi** để hook selector 1 ms không cấp phát mỗi tick.
+
+**Loại trừ giả thuyết sai (ghi lại để không lặp)**: tôi đã tưởng `cast.used=true` thiếu ở nhánh TH nên `expire()` sẽ vừa tính trúng vừa `thReject` ⇒ ult trúng bị giữ thêm 3,5 s. **Sai**: `cast.used=true` ở `08:4109` nằm **ngoài** nhánh `if(cast.basicCast)`, nên áp dụng cho cả TH. Ult trúng không bao giờ hết hạn, `thSeen` chỉ đếm cast bị từ chối, `thAttemptBudget()` tính `(seen+landed)/landed` — nhất quán. Hai sửa đổi dựa trên giả thuyết đó đã được **hoàn nguyên sạch** (cây làm việc về đúng `4a009edc`) trước khi làm việc khác. Bài học: đọc **ranh giới khối bao ngoài** trước khi kết luận một phép gán bị thiếu.

@@ -4354,6 +4354,20 @@ __esmLocal257=selectBasic;
         const pool=sweep?[[chosen,0,0]]:(thuong.length?thuong:rest);
         const offset=sweep?0:(pool.length?ST.skillCursor%pool.length:0);
         const ordered=pool.slice(offset).concat(pool.slice(0,offset));
+        // Publish the tower's basic pool. This is NOT cosmetic: the zero-damage
+        // path (:3992) only records a dodge when the id is already measured or
+        // present in ST.basicPool, so with basicPool left over from the last map
+        // sweep every dodge of a tower basic was dropped. The boss-evaded skill
+        // then kept an inflated per-hit average and went on winning slots - the
+        // exact failure the dodge accounting was added to prevent, and it bites
+        // hardest in the towers because that is where the bosses are. Assign only
+        // on change so the 1 ms selector hook does not allocate every tick.
+        if(!sweep){
+          const ids=[];
+          for(const row of pool){const n=Number(row?.[0]);if(isBasic(n)&&!ids.includes(n))ids.push(n);}
+          const prev=Array.isArray(ST.basicPool)?ST.basicPool:[];
+          if(ids.length!==prev.length||ids.some((v,i)=>v!==prev[i]))ST.basicPool=ids;
+        }
         const pickTH=__captureESMFunction((__esmLocal272=(()=>Number(guardedNative(native,this,[ordered,[],mode])))),"pickTH");
         const id=pickTH();
         if(!ordered.some(__captureESMFunction((__esmLocal275=(row=>Number(row?.[0])===id)),"")))return -1;
