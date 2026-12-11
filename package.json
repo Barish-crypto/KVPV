@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "build": "node build.cjs",
+    "monitor": "node monitor-local.cjs",
     "dashboard": "node dashboard/server.cjs",
     "source-manager": "node tools/source-manager/server.cjs",
     "scenarios:generate": "node tools/generate-module-scenarios.cjs",
