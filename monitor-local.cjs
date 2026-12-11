@@ -362,6 +362,13 @@ button.pill:disabled{opacity:.5;cursor:wait}
 .alerts{display:none;margin-bottom:10px;padding:8px 12px;border-radius:9px;background:var(--warn-bg);border:1px solid #92400e;color:var(--warn-fg);font-size:12px;gap:6px;flex-wrap:wrap;align-items:center}
 .alerts.show{display:flex}
 .alerts.crit{background:var(--off-bg);border-color:#991b1b;color:#fecaca}
+.logbox{margin-top:12px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.logbox summary{cursor:pointer;font-size:12px;font-weight:650;color:#cbd5e1;display:flex;justify-content:space-between;align-items:center;list-style:none}
+.logbox summary::-webkit-details-marker{display:none}
+.loglist{margin-top:6px;max-height:160px;overflow-y:auto;font:11.5px/1.45 ui-monospace,Consolas,monospace;color:var(--mut)}
+.loglist div{padding:2px 0;border-top:1px solid #1b2740}
+.loglist div:first-child{border-top:0}
+.loglist b{color:#e2e8f0;font-weight:600}
 .toast{position:fixed;right:16px;bottom:16px;background:var(--panel2);border:1px solid #475569;color:#f8fafc;padding:8px 14px;border-radius:8px;font-size:12.5px;display:none;box-shadow:0 8px 24px rgba(0,0,0,.4)}
 </style></head><body>
 <div class="top">
@@ -393,6 +400,7 @@ button.pill:disabled{opacity:.5;cursor:wait}
 </div>
 <div id="alerts" class="alerts"></div>
 <div id="root" class="grid"></div>
+<details id="logBox" class="logbox"><summary><span id="logTitle">Nhật ký thay đổi gần đây (0)</span><button class="btn" type="button" onclick="event.preventDefault();clearLogs()">Xóa log</button></summary><div id="logList" class="loglist">Chưa có sự kiện nào.</div></details>
 <div id="toast" class="toast"></div>
 <script>
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -404,6 +412,34 @@ let lastData=null,filterMode=['all','toggle','on','off'].includes(prefs.filterMo
 const openOthers=new Set(Array.isArray(prefs.openOthers)?prefs.openOthers:[]);
 const scrollByActor=new Map();
 const castWatch=new Map();
+const prevActorState=new Map();
+const eventLogs=[];
+function pushLog(who,msg){
+  const t=new Date().toLocaleTimeString('vi-VN');
+  eventLogs.unshift({t,who:String(who||'Hệ thống'),msg:String(msg||'')});
+  if(eventLogs.length>20)eventLogs.length=20;
+  renderLogs();
+}
+function clearLogs(){eventLogs.length=0;renderLogs();}
+function renderLogs(){
+  const title=document.getElementById('logTitle'),list=document.getElementById('logList');
+  if(title)title.textContent='Nhật ký thay đổi gần đây ('+eventLogs.length+')';
+  if(!list)return;
+  if(!eventLogs.length){list.textContent='Chưa có sự kiện nào.';return;}
+  list.innerHTML=eventLogs.map(e=>'<div><span>['+esc(e.t)+']</span> <b>'+esc(e.who)+'</b>: '+esc(e.msg)+'</div>').join('');
+}
+function trackChanges(rows){
+  for(const c of (rows||[])){
+    const who=c.name||('ID '+c.actor);
+    const prev=prevActorState.get(c.actor);
+    if(prev){
+      if(prev.map!==c.map)pushLog(who,'Đổi map: '+prev.map+' → '+c.map);
+      if(prev.isDead!==c.isDead)pushLog(who,c.isDead?'ĐÃ CHẾT':'Đã hồi sinh');
+      if(prev.eventHold!==c.eventHold)pushLog(who,c.eventHold?('Ưu tiên sự kiện: '+c.eventHold):('Kết thúc ưu tiên: '+prev.eventHold));
+    }
+    prevActorState.set(c.actor,{map:c.map,isDead:c.isDead,eventHold:c.eventHold});
+  }
+}
 function initPrefsUI(){
   document.querySelectorAll('.btn[data-f]').forEach(b=>b.classList.toggle('active',b.dataset.f===filterMode));
   const sel=document.getElementById('intervalSel');if(sel)sel.value=String(intervalMs);
@@ -459,7 +495,7 @@ async function toggleMod(btn,actor,id,nextOn){
   try{
     const r=await fetch('/api/toggle',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({actor,id,enable:nextOn})}).then(x=>x.json());
     if(!r.ok)showToast('Lỗi: '+(r.error||'không rõ'));
-    else showToast((nextOn?'Đã BẬT ':'Đã TẮT ')+id+' (ID '+actor+')');
+    else{showToast((nextOn?'Đã BẬT ':'Đã TẮT ')+id+' (ID '+actor+')');pushLog('ID '+actor,(nextOn?'BẬT ':'TẮT ')+id);}
     await refresh(false);
   }catch(e){showToast('Lỗi: '+e.message);}
   finally{btn.disabled=false;}
@@ -469,7 +505,7 @@ async function runPreset(btn,actor,preset,label){
   try{
     const r=await fetch('/api/preset',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({actor,preset})}).then(x=>x.json());
     if(!r.ok)showToast('Lỗi '+label+': '+(r.error||'không rõ'));
-    else showToast(label+' · đã cập nhật '+(r.changed||0)+' module'+(actor==='*'?' ('+(r.actors||0)+' acc)':' (ID '+actor+')'));
+    else{showToast(label+' · đã cập nhật '+(r.changed||0)+' module'+(actor==='*'?' ('+(r.actors||0)+' acc)':' (ID '+actor+')'));pushLog(actor==='*'?'Tất cả acc':'ID '+actor,label+' ('+(r.changed||0)+' module)');}
     await refresh(false);
   }catch(e){showToast('Lỗi: '+e.message);}
   finally{btn.disabled=false;}
@@ -593,6 +629,7 @@ async function refresh(manual){
   if(manual&&btn)btn.disabled=true;
   try{
     lastData=await fetch('/api/status').then(x=>x.json());
+    if(lastData?.ok)trackChanges(lastData.rows);
     if(autoRefresh)nextRefreshAt=Date.now()+intervalMs;
     updateMeta();
     render();
