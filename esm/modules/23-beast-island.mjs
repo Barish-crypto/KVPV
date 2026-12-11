@@ -761,14 +761,20 @@ __esmLocal47=exit;
       if(!todo.length){S.phase='DONE';S.reason='server_daily_quotas_completed';return;}
 
       const lp=longPhachWindow(now),br=bossRespawnWindow(now);
-      if(!lp.ready){S.reason='long_phach_waiting_cooldown';return;}
-      if(!br.ready){S.reason='boss_waiting_respawn';return;}
+      // Gate each target by its own cooldown instead of blocking all of floor 2
+      // when another quota (Phoenix, Dragon, or Boss) is ready and live.
+      const readyTodo=todo.filter(q=>(q!==d.dragon||lp.ready)&&(q!==d.boss||br.ready));
+      if(!readyTodo.length){
+        if(todo.includes(d.dragon)&&!lp.ready){S.reason='long_phach_waiting_cooldown';return;}
+        if(todo.includes(d.boss)&&!br.ready){S.reason='boss_waiting_respawn';return;}
+        S.reason='waiting_respawn';return;
+      }
 
       if(now-S.lastEntry<60000){S.reason='entry_backoff';return;}
 
       if(W._Ba?._$a?.SceneUtil?.isCommonScene!==true){S.reason='other_activity';return;}
 
-      const next=todo.find(__captureESMFunction((__esmLocal52=(q=>model()?.getMABossIsLive?.(q.row[4],q===d.boss?1:2,q.row[1])===true)),""));
+      const next=readyTodo.find(__captureESMFunction((__esmLocal52=(q=>model()?.getMABossIsLive?.(q.row[4],q===d.boss?1:2,q.row[1])===true)),""));
 
       if(!next){S.reason='waiting_respawn';return;}
 
@@ -779,8 +785,8 @@ __esmLocal47=exit;
       if(typeof rpc()?.rqEtScene!=='function'||!reserve()){S.reason='scene_reserved';return;}
 
       S.phase='ENTERING';S.lastEntry=now;
-      // The wait is over, so this entry may spend a fresh lv900 boss.
-      clearBossRespawnWait();S.bossRespawnPending=false;S.lastBossTargetLevel=0;
+      if(next===d.boss||br.ready){clearBossRespawnWait();S.bossRespawnPending=false;S.lastBossTargetLevel=0;}
+      if(next===d.dragon&&lp.ready)clearLongPhachWait();
 
       model().setTempTargetOcc(next.row[4],next===d.boss?1:3);rpc().rqEtScene(next.row[0],next.row[1]);return;
 
