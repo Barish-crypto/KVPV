@@ -5998,6 +5998,10 @@ export function initialize() {
       const unresolved = [...T.pending].filter(__captureESMFunction((__esmLocal437 = (([, pending]) => Date.now() - pending.at >= 10000)), "")).map(__captureESMFunction((__esmLocal438 = (([id, pending]) => id + '/' + pending.kind + '/' + pending.at)), "")).sort().join('|');
       if (unresolved && !T.refreshed.has(unresolved) && Date.now() - T.lastRefresh >= 30000 && typeof r?._IIt === 'function') { T.lastRefresh = Date.now(); T.refreshed.add(unresolved); r._IIt(); }
       if (api.isActive(141) !== true) { T.blocking = T.pending.size > 0; T.reason = T.pending.size ? 'waiting_event_ack_after_red_dot_clear' : 'red_dot_clear'; return; }
+      // User order 2026-12-12: stop Adventure/Thám Hiểm immediately once daily
+      // free points (điểm vận chuyển m.yL) reach 0/20 — do not run quick-finish
+      // or accept new events when no free points remain.
+      if (!(Number(m.yL) > 0)) { T.blocking = false; T.reason = 'no_free_event_points'; return; }
       if (Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0)) { T.blocking = T.pending.size > 0; T.reason = 'user_using_ui'; return; }
       if (__getKVPV1()?.priority?.()) { T.blocking = T.pending.size > 0; T.reason = 'team_invitation_priority'; return; }
       if (!r) { T.blocking = T.pending.size > 0; T.reason = 'waiting_model'; return; }
