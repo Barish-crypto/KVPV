@@ -2,18 +2,15 @@ import {initialize as __initialize0,api as __api0} from "./modules/00-account-po
 import {initialize as __initialize1,api as __api1} from "./modules/00-boss-recovery.mjs";
 import {initialize as __initialize2,api as __api2} from "./modules/00-boss-session.mjs";
 import {initialize as __initialize136,api as __api136} from "./modules/00-bot-manager.mjs";
-import {initialize as __initialize3,api as __api3} from "./modules/00-combat-metrics.mjs";
 import {initialize as __initialize4,api as __api4} from "./modules/00-daily-clock.mjs";
 import {initialize as __initialize5,api as __api5} from "./modules/00-far-scope.mjs";
 import {initialize as __initialize6,api as __api6} from "./modules/00-manual-entry-policy.mjs";
 import {initialize as __initialize7,api as __api7} from "./modules/00-material-reserve.mjs";
 import {initialize as __initialize8,api as __api8} from "./modules/00-preflight.mjs";
-import {initialize as __initialize9,api as __api9} from "./modules/00-skill-async-observer.mjs";
 import {initialize as __initialize10,api as __api10} from "./modules/00-skill-pacing.mjs";
 import {initialize as __initialize12,api as __api12} from "./modules/00-spending-policy.mjs";
 import {initialize as __initialize13,api as __api13} from "./modules/00-territory-loot.mjs";
 import {initialize as __initialize14,api as __api14} from "./modules/00-thienquan-scope.mjs";
-import {initialize as __initialize15,api as __api15} from "./modules/00-tq-basic-profile.mjs";
 import {initialize as __initialize17,api as __api17} from "./modules/01-parallel-actions.mjs";
 import {initialize as __initialize18,api as __api18} from "./modules/01-quest-priority.mjs";
 import {initialize as __initialize19,api as __api19} from "./modules/01-red-dot-module.mjs";
@@ -23,18 +20,9 @@ import {initialize as __initialize22,api as __api22} from "./modules/03-timeline
 import {initialize as __initialize23,api as __api23} from "./modules/04-engine.mjs";
 import {initialize as __initialize24,api as __api24} from "./modules/05-event-manager.mjs";
 import {initialize as __initialize25,api as __api25} from "./modules/06-range.mjs";
-import {initialize as __initialize26,api as __api26} from "./modules/07-th300-hitrun-compat.mjs";
-import {initialize as __initialize27,api as __api27} from "./modules/07-tuyet-hoc.mjs";
-import {initialize as __initialize28,api as __api28} from "./modules/08-range-evidence.mjs";
-import {initialize as __initialize29,api as __api29} from "./modules/09-boss-unified.mjs";
-import {initialize as __initialize30,api as __api30} from "./modules/09-combat-engine.mjs";
 import {initialize as __initialize31,api as __api31} from "./modules/09-modes.mjs";
 import {initialize as __initialize32,api as __api32} from "./modules/09-range-keeper310.mjs";
-import {initialize as __initialize35,api as __api35} from "./modules/09-tq-ma-than.mjs";
-import {initialize as __initialize36,api as __api36} from "./modules/10-experimental-boost.mjs";
 import {initialize as __initialize39,api as __api39} from "./modules/11-auto-tianquan.mjs";
-import {initialize as __initialize40,api as __api40} from "./modules/12-basic-outside.mjs";
-import {initialize as __initialize41,api as __api41} from "./modules/13-transform-skills.mjs";
 import {initialize as __initialize42,api as __api42} from "./modules/14-eight-floor.mjs";
 import {initialize as __initialize43,api as __api43} from "./modules/15-honor-targets.mjs";
 import {initialize as __initialize44,api as __api44} from "./modules/16-phu-van-th.mjs";
@@ -57,8 +45,6 @@ import {initialize as __initialize60,api as __api60} from "./modules/31-cuu-tieu
 import {initialize as __initialize61,api as __api61} from "./modules/31-four-async-scans.mjs";
 import {initialize as __initialize62,api as __api62} from "./modules/31-map-task-radar.mjs";
 import {initialize as __initialize63,api as __api63} from "./modules/31-skill-rewards.mjs";
-import {initialize as __initialize64,api as __api64} from "./modules/32-combat-stall.mjs";
-import {initialize as __initialize67,api as __api67} from "./modules/32-xa-menh-lv2-cd0.mjs";
 import {initialize as __initialize68,api as __api68} from "./modules/33-progress-planner.mjs";
 import {initialize as __initialize69,api as __api69} from "./modules/34-co-bao-native.mjs";
 import {initialize as __initialize70,api as __api70} from "./modules/34-fabao-treasure.mjs";
@@ -75,14 +61,12 @@ import {initialize as __initialize82,api as __api82} from "./modules/46-team-coo
 import {initialize as __initialize83,api as __api83} from "./modules/47-boss-team.mjs";
 import {initialize as __initialize84,api as __api84} from "./modules/48-guild-boss.mjs";
 import {initialize as __initialize85,api as __api85} from "./modules/49-adventure.mjs";
-import {initialize as __initialize86,api as __api86} from "./modules/50-companion-combat.mjs";
 import {initialize as __initialize87,api as __api87} from "./modules/51-demon-king-recovery.mjs";
 import {initialize as __initialize88,api as __api88} from "./modules/52-item-trace.mjs";
 import {initialize as __initialize89,api as __api89} from "./modules/55-crystal-capture.mjs";
 import {initialize as __initialize90,api as __api90} from "./modules/56-free-treasure.mjs";
 import {initialize as __initialize91,api as __api91} from "./modules/57-free-daily-bag.mjs";
 import {initialize as __initialize92,api as __api92} from "./modules/58-idle-daily.mjs";
-import {initialize as __initialize93,api as __api93} from "./modules/59-road-cadence.mjs";
 import {initialize as __initialize94,api as __api94} from "./modules/60-quiz-auto.mjs";
 import {initialize as __initialize95,api as __api95} from "./modules/61-peak-chest.mjs";
 import {initialize as __initialize96,api as __api96} from "./modules/62-event-priority.mjs";
@@ -95,26 +79,16 @@ import {initialize as __initialize102,api as __api102} from "./modules/67-login-
 import {initialize as __initialize103,api as __api103} from "./modules/68-festival-free.mjs";
 import {initialize as __initialize104,api as __api104} from "./modules/69-marry-rewards.mjs";
 import {initialize as __initialize105,api as __api105} from "./modules/70-four-worship.mjs";
-import {initialize as __initialize106,api as __api106} from "./modules/71-kiem-khieu-basic.mjs";
 import {initialize as __initialize107,api as __api107} from "./modules/71-kiem-khieu.mjs";
 import {initialize as __initialize108,api as __api108} from "./modules/72-bag-open-session.mjs";
 import {initialize as __initialize109,api as __api109} from "./modules/72-desktop-control.mjs";
 import {initialize as __initialize110,api as __api110} from "./modules/73-frame-click.mjs";
 import {initialize as __initialize111,api as __api111} from "./modules/74-tien-ton-native-auto.mjs";
-import {initialize as __initialize112,api as __api112} from "./modules/75-pvp-luofeng.mjs";
-import {initialize as __initialize113,api as __api113} from "./modules/76-trutien-pvp.mjs";
-import {initialize as __initialize114,api as __api114} from "./modules/77-strongest-team-pvp.mjs";
-import {initialize as __initialize115,api as __api115} from "./modules/78-tula-pvp.mjs";
 import {initialize as __initialize116,api as __api116} from "./modules/79-honghoang-map-ready.mjs";
-import {initialize as __initialize117,api as __api117} from "./modules/79-mathan-rage.mjs";
 import {initialize as __initialize118,api as __api118} from "./modules/80-diet-tho-hao-auto.mjs";
-import {initialize as __initialize119,api as __api119} from "./modules/80-tienma-quyetchien-pvp.mjs";
-import {initialize as __initialize120,api as __api120} from "./modules/81-tranh-ba-tu-phuong-pvp.mjs";
 import {initialize as __initialize121,api as __api121} from "./modules/82-move-visual99.mjs";
 import {initialize as __initialize122,api as __api122} from "./modules/83-movement-observer.mjs";
-import {initialize as __initialize123,api as __api123} from "./modules/84-basic310-universal.mjs";
 import {initialize as __initialize124,api as __api124} from "./modules/85-le-hoi-khu-thu-boss.mjs";
-import {initialize as __initialize125,api as __api125} from "./modules/86-dinh-cao-basic-combo.mjs";
 import {initialize as __initialize126,api as __api126} from "./modules/86-tien-duyen-dai-chien.mjs";
 import {initialize as __initialize127,api as __api127} from "./modules/86-xianfu-tasks.mjs";
 import {initialize as __initialize128,api as __api128} from "./modules/87-crossserver-achievements.mjs";
@@ -155,35 +129,6 @@ import {local_anonymous_92_42_10 as __function2_16} from "./modules/00-boss-sess
 import {local_start_11 as __function2_17} from "./modules/00-boss-session.mjs";
 import {local_stop_12 as __function2_18} from "./modules/00-boss-session.mjs";
 import {local_export_13 as __function2_19} from "./modules/00-boss-session.mjs";
-import {call_KVPV_COMBAT_METRICS_create as __function3_0} from "./modules/00-combat-metrics.mjs";
-import {local_anonymous_4_1_0 as __function3_1} from "./modules/00-combat-metrics.mjs";
-import {local_create_1 as __function3_2} from "./modules/00-combat-metrics.mjs";
-import {local_at_2 as __function3_3} from "./modules/00-combat-metrics.mjs";
-import {local_group_3 as __function3_4} from "./modules/00-combat-metrics.mjs";
-import {local_rate_4 as __function3_5} from "./modules/00-combat-metrics.mjs";
-import {local_finishAnimation_5 as __function3_6} from "./modules/00-combat-metrics.mjs";
-import {local_charge_6 as __function3_7} from "./modules/00-combat-metrics.mjs";
-import {local_row_7 as __function3_8} from "./modules/00-combat-metrics.mjs";
-import {local_snapshot_8 as __function3_9} from "./modules/00-combat-metrics.mjs";
-import {local_anonymous_16_41_9 as __function3_10} from "./modules/00-combat-metrics.mjs";
-import {local_anonymous_17_46_10 as __function3_11} from "./modules/00-combat-metrics.mjs";
-import {local_anonymous_18_71_11 as __function3_12} from "./modules/00-combat-metrics.mjs";
-import {local_anonymous_18_106_12 as __function3_13} from "./modules/00-combat-metrics.mjs";
-import {local_anonymous_18_147_13 as __function3_14} from "./modules/00-combat-metrics.mjs";
-import {local_anonymous_18_203_14 as __function3_15} from "./modules/00-combat-metrics.mjs";
-import {local_anonymous_18_232_15 as __function3_16} from "./modules/00-combat-metrics.mjs";
-import {local_anonymous_18_308_16 as __function3_17} from "./modules/00-combat-metrics.mjs";
-import {local_anonymous_18_352_17 as __function3_18} from "./modules/00-combat-metrics.mjs";
-import {local_anonymous_19_40_18 as __function3_19} from "./modules/00-combat-metrics.mjs";
-import {local_anonymous_22_175_19 as __function3_20} from "./modules/00-combat-metrics.mjs";
-import {local_anonymous_23_362_20 as __function3_21} from "./modules/00-combat-metrics.mjs";
-import {local_close_21 as __function3_22} from "./modules/00-combat-metrics.mjs";
-import {local_open_22 as __function3_23} from "./modules/00-combat-metrics.mjs";
-import {local_state_23 as __function3_24} from "./modules/00-combat-metrics.mjs";
-import {local_cast_24 as __function3_25} from "./modules/00-combat-metrics.mjs";
-import {local_result_25 as __function3_26} from "./modules/00-combat-metrics.mjs";
-import {local_resume_26 as __function3_27} from "./modules/00-combat-metrics.mjs";
-import {local_report_27 as __function3_28} from "./modules/00-combat-metrics.mjs";
 import {call_KVPV_DAILY_CLOCK_status as __function4_0} from "./modules/00-daily-clock.mjs";
 import {local_anonymous_6_1_0 as __function4_1} from "./modules/00-daily-clock.mjs";
 import {local_key_1 as __function4_2} from "./modules/00-daily-clock.mjs";
@@ -230,21 +175,6 @@ import {local_anonymous_23_37_5 as __function8_6} from "./modules/00-preflight.m
 import {local_anonymous_24_31_6 as __function8_7} from "./modules/00-preflight.mjs";
 import {local_anonymous_25_23_7 as __function8_8} from "./modules/00-preflight.mjs";
 import {local_anonymous_29_34_8 as __function8_9} from "./modules/00-preflight.mjs";
-import {call_KVPV_SKILL_ASYNC_OBSERVER_scan as __function9_0} from "./modules/00-skill-async-observer.mjs";
-import {call_KVPV_SKILL_ASYNC_OBSERVER_start as __function9_1} from "./modules/00-skill-async-observer.mjs";
-import {call_KVPV_SKILL_ASYNC_OBSERVER_stop as __function9_2} from "./modules/00-skill-async-observer.mjs";
-import {call_KVPV_SKILL_ASYNC_OBSERVER_status as __function9_3} from "./modules/00-skill-async-observer.mjs";
-import {local_anonymous_3_1_0 as __function9_4} from "./modules/00-skill-async-observer.mjs";
-import {local_owned_1 as __function9_5} from "./modules/00-skill-async-observer.mjs";
-import {local_role_2 as __function9_6} from "./modules/00-skill-async-observer.mjs";
-import {local_scan_3 as __function9_7} from "./modules/00-skill-async-observer.mjs";
-import {local_anonymous_19_34_4 as __function9_8} from "./modules/00-skill-async-observer.mjs";
-import {local_anonymous_22_56_5 as __function9_9} from "./modules/00-skill-async-observer.mjs";
-import {local_anonymous_26_22_6 as __function9_10} from "./modules/00-skill-async-observer.mjs";
-import {local_stop_7 as __function9_11} from "./modules/00-skill-async-observer.mjs";
-import {local_start_8 as __function9_12} from "./modules/00-skill-async-observer.mjs";
-import {local_anonymous_36_228_9 as __function9_13} from "./modules/00-skill-async-observer.mjs";
-import {local_status_10 as __function9_14} from "./modules/00-skill-async-observer.mjs";
 import {call_KVPV_SKILL_PACING_create as __function10_0} from "./modules/00-skill-pacing.mjs";
 import {local_anonymous_8_1_0 as __function10_1} from "./modules/00-skill-pacing.mjs";
 import {local_create_1 as __function10_2} from "./modules/00-skill-pacing.mjs";
@@ -284,19 +214,6 @@ import {call_KVPV_TQ_SCOPE_status as __function14_1} from "./modules/00-thienqua
 import {local_anonymous_8_1_0 as __function14_2} from "./modules/00-thienquan-scope.mjs";
 import {local_status_1 as __function14_3} from "./modules/00-thienquan-scope.mjs";
 import {local_inside_2 as __function14_4} from "./modules/00-thienquan-scope.mjs";
-import {call_KVPV_TQ_BASIC_PROFILE_create as __function15_0} from "./modules/00-tq-basic-profile.mjs";
-import {local_anonymous_1_1_0 as __function15_1} from "./modules/00-tq-basic-profile.mjs";
-import {local_create_1 as __function15_2} from "./modules/00-tq-basic-profile.mjs";
-import {local_active_3 as __function15_4} from "./modules/00-tq-basic-profile.mjs";
-import {local_learned_4 as __function15_5} from "./modules/00-tq-basic-profile.mjs";
-import {local_anonymous_7_33_5 as __function15_6} from "./modules/00-tq-basic-profile.mjs";
-import {local_report_23 as __function15_24} from "./modules/00-tq-basic-profile.mjs";
-import {local_allowsTuyetHoc_27 as __function15_28} from "./modules/00-tq-basic-profile.mjs";
-import {local_setTuyetHoc_28 as __function15_29} from "./modules/00-tq-basic-profile.mjs";
-import {local_wait_29 as __function15_30} from "./modules/00-tq-basic-profile.mjs";
-import {local_ids_30 as __function15_31} from "./modules/00-tq-basic-profile.mjs";
-import {local_configure_31 as __function15_32} from "./modules/00-tq-basic-profile.mjs";
-import {local_anonymous_37_208_32 as __function15_33} from "./modules/00-tq-basic-profile.mjs";
 import {call_KVPV_PARALLEL_ACTIONS_start as __function17_0} from "./modules/01-parallel-actions.mjs";
 import {call_KVPV_PARALLEL_ACTIONS_stop as __function17_1} from "./modules/01-parallel-actions.mjs";
 import {call_KVPV_PARALLEL_ACTIONS_sync as __function17_2} from "./modules/01-parallel-actions.mjs";
@@ -4506,396 +4423,6 @@ import {local_status_7 as __function25_7} from "./modules/06-range.mjs";
 import {local_stop_8 as __function25_8} from "./modules/06-range.mjs";
 import {local_setTrialRange_9 as __function25_9} from "./modules/06-range.mjs";
 import {local_enable_10 as __function25_10} from "./modules/06-range.mjs";
-import {call_KVPV_HITRUN1_start as __function26_0} from "./modules/07-th300-hitrun-compat.mjs";
-import {call_KVPV_HITRUN1_stop as __function26_1} from "./modules/07-th300-hitrun-compat.mjs";
-import {call_KVPV_HITRUN1_status as __function26_2} from "./modules/07-th300-hitrun-compat.mjs";
-import {call_KVPV_HITRUN_AUTO_rearm as __function26_3} from "./modules/07-th300-hitrun-compat.mjs";
-import {call_KVPV_HITRUN_AUTO_status as __function26_4} from "./modules/07-th300-hitrun-compat.mjs";
-import {call_KVPV_HITRUN_AUTO_stop as __function26_5} from "./modules/07-th300-hitrun-compat.mjs";
-import {call_KVPV_HITRUN_AUTO_repairPolling as __function26_6} from "./modules/07-th300-hitrun-compat.mjs";
-import {local_anonymous_5_1_0 as __function26_7} from "./modules/07-th300-hitrun-compat.mjs";
-import {local_own_1 as __function26_8} from "./modules/07-th300-hitrun-compat.mjs";
-import {local_status_3 as __function26_10} from "./modules/07-th300-hitrun-compat.mjs";
-import {local_start_4 as __function26_11} from "./modules/07-th300-hitrun-compat.mjs";
-import {local_stop_5 as __function26_12} from "./modules/07-th300-hitrun-compat.mjs";
-import {local_rearm_6 as __function26_13} from "./modules/07-th300-hitrun-compat.mjs";
-import {local_autoStatus_7 as __function26_14} from "./modules/07-th300-hitrun-compat.mjs";
-import {local_anonymous_14_1_0 as __function27_0} from "./modules/07-tuyet-hoc.mjs";
-import {local_prop_1 as __function27_1} from "./modules/07-tuyet-hoc.mjs";
-import {local_rid_2 as __function27_2} from "./modules/07-tuyet-hoc.mjs";
-import {local_point_3 as __function27_3} from "./modules/07-tuyet-hoc.mjs";
-import {local_current_4 as __function27_4} from "./modules/07-tuyet-hoc.mjs";
-import {local_stageOcc_5 as __function27_5} from "./modules/07-tuyet-hoc.mjs";
-import {local_sceneOk_6 as __function27_6} from "./modules/07-tuyet-hoc.mjs";
-import {local_log_7 as __function27_7} from "./modules/07-tuyet-hoc.mjs";
-import {local_restore_8 as __function27_8} from "./modules/07-tuyet-hoc.mjs";
-import {local_hook_9 as __function27_9} from "./modules/07-tuyet-hoc.mjs";
-import {local_unbind_10 as __function27_10} from "./modules/07-tuyet-hoc.mjs";
-import {local_bind_11 as __function27_11} from "./modules/07-tuyet-hoc.mjs";
-import {local_anonymous_128_36_12 as __function27_12} from "./modules/07-tuyet-hoc.mjs";
-import {local_anonymous_128_44_13 as __function27_13} from "./modules/07-tuyet-hoc.mjs";
-import {local_anonymous_140_28_14 as __function27_14} from "./modules/07-tuyet-hoc.mjs";
-import {local_anonymous_142_50_15 as __function27_15} from "./modules/07-tuyet-hoc.mjs";
-import {local_anonymous_156_36_16 as __function27_16} from "./modules/07-tuyet-hoc.mjs";
-import {local_anonymous_156_44_17 as __function27_17} from "./modules/07-tuyet-hoc.mjs";
-import {local_detachTarget_18 as __function27_18} from "./modules/07-tuyet-hoc.mjs";
-import {local_onHit_19 as __function27_19} from "./modules/07-tuyet-hoc.mjs";
-import {local_attachTarget_20 as __function27_20} from "./modules/07-tuyet-hoc.mjs";
-import {local_tick_21 as __function27_21} from "./modules/07-tuyet-hoc.mjs";
-import {local_status_22 as __function27_22} from "./modules/07-tuyet-hoc.mjs";
-import {local_anonymous_318_47_23 as __function27_23} from "./modules/07-tuyet-hoc.mjs";
-import {local_anonymous_320_43_24 as __function27_24} from "./modules/07-tuyet-hoc.mjs";
-import {local_start_25 as __function27_25} from "./modules/07-tuyet-hoc.mjs";
-import {local_stop_26 as __function27_26} from "./modules/07-tuyet-hoc.mjs";
-import {local_history_27 as __function27_27} from "./modules/07-tuyet-hoc.mjs";
-import {call_KVPV_TQ_BASIC_PROFILE_create as __function28_0} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_55_1_33 as __function28_34} from "./modules/08-range-evidence.mjs";
-import {local_scopedCombat_34 as __function28_35} from "./modules/08-range-evidence.mjs";
-import {local_tqDistanceOnly_35 as __function28_36} from "./modules/08-range-evidence.mjs";
-import {local_tqConfiguredGoal_36 as __function28_37} from "./modules/08-range-evidence.mjs";
-import {local_get_37 as __function28_38} from "./modules/08-range-evidence.mjs";
-import {local_set_38 as __function28_39} from "./modules/08-range-evidence.mjs";
-import {local_transforming_39 as __function28_40} from "./modules/08-range-evidence.mjs";
-import {local_isTransformSkill_40 as __function28_41} from "./modules/08-range-evidence.mjs";
-import {local_currentPace_41 as __function28_42} from "./modules/08-range-evidence.mjs";
-import {local_setClientPace_42 as __function28_43} from "./modules/08-range-evidence.mjs";
-import {local_setScanInterval_43 as __function28_44} from "./modules/08-range-evidence.mjs";
-import {local_luoFengActive_44 as __function28_45} from "./modules/08-range-evidence.mjs";
-import {local_keepRecentHit_45 as __function28_46} from "./modules/08-range-evidence.mjs";
-import {local_apexDamage_46 as __function28_47} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_130_26_47 as __function28_48} from "./modules/08-range-evidence.mjs";
-import {local_apexRobustDamage_48 as __function28_49} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_138_30_49 as __function28_50} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_138_63_50 as __function28_51} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_142_23_51 as __function28_52} from "./modules/08-range-evidence.mjs";
-import {local_resetApexRhythm_52 as __function28_53} from "./modules/08-range-evidence.mjs";
-import {local_observeApexRhythm_53 as __function28_54} from "./modules/08-range-evidence.mjs";
-import {local_apexRhythmReport_54 as __function28_55} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_172_46_55 as __function28_56} from "./modules/08-range-evidence.mjs";
-import {local_median_56 as __function28_57} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_175_69_57 as __function28_58} from "./modules/08-range-evidence.mjs";
-import {local_pilot4100Active_58 as __function28_59} from "./modules/08-range-evidence.mjs";
-import {local_resetPilot4100_59 as __function28_60} from "./modules/08-range-evidence.mjs";
-import {local_pilot4100THOnly_60 as __function28_61} from "./modules/08-range-evidence.mjs";
-import {local_observePilot4100_61 as __function28_62} from "./modules/08-range-evidence.mjs";
-import {local_pilot4100Status_62 as __function28_63} from "./modules/08-range-evidence.mjs";
-import {local_basicSolo4100Active_63 as __function28_64} from "./modules/08-range-evidence.mjs";
-import {local_setTianQuan4100BasicSolo_64 as __function28_65} from "./modules/08-range-evidence.mjs";
-import {local_basicSolo4100Status_65 as __function28_66} from "./modules/08-range-evidence.mjs";
-import {local_localLogCleanupStatus_67 as __function28_68} from "./modules/08-range-evidence.mjs";
-import {local_setLocalLogAutoClear_68 as __function28_69} from "./modules/08-range-evidence.mjs";
-import {local_localLogCleanupSync_70 as __function28_71} from "./modules/08-range-evidence.mjs";
-import {local_cosmicActive_71 as __function28_72} from "./modules/08-range-evidence.mjs";
-import {local_cosmicReset_72 as __function28_73} from "./modules/08-range-evidence.mjs";
-import {local_cosmicScore_73 as __function28_74} from "./modules/08-range-evidence.mjs";
-import {local_cosmicRank_74 as __function28_75} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_307_21_75 as __function28_76} from "./modules/08-range-evidence.mjs";
-import {local_resetThGap_76 as __function28_77} from "./modules/08-range-evidence.mjs";
-import {local_thGapActive_77 as __function28_78} from "./modules/08-range-evidence.mjs";
-import {local_thGapNativeReady_78 as __function28_79} from "./modules/08-range-evidence.mjs";
-import {local_strongestThGapBasic_79 as __function28_80} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_322_64_80 as __function28_81} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_322_130_81 as __function28_82} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_323_14_82 as __function28_83} from "./modules/08-range-evidence.mjs";
-import {local_scope_83 as __function28_84} from "./modules/08-range-evidence.mjs";
-import {local_context_84 as __function28_85} from "./modules/08-range-evidence.mjs";
-import {local_phase_85 as __function28_86} from "./modules/08-range-evidence.mjs";
-import {local_hp_86 as __function28_87} from "./modules/08-range-evidence.mjs";
-import {local_learned_87 as __function28_88} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_325_417_88 as __function28_89} from "./modules/08-range-evidence.mjs";
-import {local_get_89 as __function28_90} from "./modules/08-range-evidence.mjs";
-import {local_set_90 as __function28_91} from "./modules/08-range-evidence.mjs";
-import {local_isBasic_91 as __function28_92} from "./modules/08-range-evidence.mjs";
-import {local_selectedBasic_92 as __function28_93} from "./modules/08-range-evidence.mjs";
-import {local_learnedBasics_93 as __function28_94} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_338_103_94 as __function28_95} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_338_129_95 as __function28_96} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_338_198_96 as __function28_97} from "./modules/08-range-evidence.mjs";
-import {local_ensureTianQuanRotation_97 as __function28_98} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_348_67_98 as __function28_99} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_350_17_99 as __function28_100} from "./modules/08-range-evidence.mjs";
-import {local_basicRotation_100 as __function28_101} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_356_118_101 as __function28_102} from "./modules/08-range-evidence.mjs";
-import {local_basicQuota_102 as __function28_103} from "./modules/08-range-evidence.mjs";
-import {local_primaryBasicId_103 as __function28_104} from "./modules/08-range-evidence.mjs";
-import {local_setConfirmedTailCut_111 as __function28_112} from "./modules/08-range-evidence.mjs";
-import {local_restoreSpeedClips_117 as __function28_118} from "./modules/08-range-evidence.mjs";
-import {local_animationTrialCall_122 as __function28_123} from "./modules/08-range-evidence.mjs";
-import {local_wrapped_123 as __function28_124} from "./modules/08-range-evidence.mjs";
-import {local_onNativeCast_124 as __function28_125} from "./modules/08-range-evidence.mjs";
-import {local_detachDispatch_125 as __function28_126} from "./modules/08-range-evidence.mjs";
-import {local_attachDispatch_126 as __function28_127} from "./modules/08-range-evidence.mjs";
-import {local_invokeNative_127 as __function28_128} from "./modules/08-range-evidence.mjs";
-import {local_prop_128 as __function28_129} from "./modules/08-range-evidence.mjs";
-import {local_identity_129 as __function28_130} from "./modules/08-range-evidence.mjs";
-import {local_loc_130 as __function28_131} from "./modules/08-range-evidence.mjs";
-import {local_radius_131 as __function28_132} from "./modules/08-range-evidence.mjs";
-import {local_role_132 as __function28_133} from "./modules/08-range-evidence.mjs";
-import {local_stageOcc_133 as __function28_134} from "./modules/08-range-evidence.mjs";
-import {local_eligible_134 as __function28_135} from "./modules/08-range-evidence.mjs";
-import {local_key_135 as __function28_136} from "./modules/08-range-evidence.mjs";
-import {local_scene_136 as __function28_137} from "./modules/08-range-evidence.mjs";
-import {local_skill1008Info_137 as __function28_138} from "./modules/08-range-evidence.mjs";
-import {local_read_138 as __function28_139} from "./modules/08-range-evidence.mjs";
-import {local_pack_139 as __function28_140} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_646_169_140 as __function28_141} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_647_17_141 as __function28_142} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_647_42_142 as __function28_143} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_647_116_143 as __function28_144} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_648_22_144 as __function28_145} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_648_89_145 as __function28_146} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_649_261_146 as __function28_147} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_649_294_147 as __function28_148} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_649_324_148 as __function28_149} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_649_386_149 as __function28_150} from "./modules/08-range-evidence.mjs";
-import {local_candidate_157 as __function28_158} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_666_53_158 as __function28_159} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_666_90_159 as __function28_160} from "./modules/08-range-evidence.mjs";
-import {local_isTuyetHocSkill_160 as __function28_161} from "./modules/08-range-evidence.mjs";
-import {local_tianQuanThMode_161 as __function28_162} from "./modules/08-range-evidence.mjs";
-import {local_tuyetHocCalibration_162 as __function28_163} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_675_34_163 as __function28_164} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_676_26_164 as __function28_165} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_678_45_165 as __function28_166} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_679_31_166 as __function28_167} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_680_12_167 as __function28_168} from "./modules/08-range-evidence.mjs";
-import {local_updateTuyetHocCalibration_168 as __function28_169} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_693_31_169 as __function28_170} from "./modules/08-range-evidence.mjs";
-import {local_hangMaSkillName_170 as __function28_171} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_703_79_171 as __function28_172} from "./modules/08-range-evidence.mjs";
-import {local_tqMpackExtraAllowed_172 as __function28_173} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_721_52_173 as __function28_174} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_730_18_174 as __function28_175} from "./modules/08-range-evidence.mjs";
-import {local_tqActiveExtraIds_175 as __function28_176} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_737_56_176 as __function28_177} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_738_36_177 as __function28_178} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_739_48_178 as __function28_179} from "./modules/08-range-evidence.mjs";
-import {local_tqSelectableNative_179 as __function28_180} from "./modules/08-range-evidence.mjs";
-import {local_setTianQuanMpackExtras_180 as __function28_181} from "./modules/08-range-evidence.mjs";
-import {local_bossRange_181 as __function28_182} from "./modules/08-range-evidence.mjs";
-import {local_outside_182 as __function28_183} from "./modules/08-range-evidence.mjs";
-import {local_combatOwner_183 as __function28_184} from "./modules/08-range-evidence.mjs";
-import {local_towerFinish_184 as __function28_185} from "./modules/08-range-evidence.mjs";
-import {local_canFight_185 as __function28_186} from "./modules/08-range-evidence.mjs";
-import {local_stats_186 as __function28_187} from "./modules/08-range-evidence.mjs";
-import {local_settle_187 as __function28_188} from "./modules/08-range-evidence.mjs";
-import {local_expire_188 as __function28_189} from "./modules/08-range-evidence.mjs";
-import {local_supportedDistance_189 as __function28_190} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_807_84_190 as __function28_191} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_807_132_191 as __function28_192} from "./modules/08-range-evidence.mjs";
-import {local_verified_192 as __function28_193} from "./modules/08-range-evidence.mjs";
-import {local_basicPendingBlocks_194 as __function28_195} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_819_306_195 as __function28_196} from "./modules/08-range-evidence.mjs";
-import {local_basicQuotaSatisfied_196 as __function28_197} from "./modules/08-range-evidence.mjs";
-import {local_allowed_197 as __function28_198} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_823_760_198 as __function28_199} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_823_797_199 as __function28_200} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_825_19_200 as __function28_201} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_829_48_201 as __function28_202} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_830_36_202 as __function28_203} from "./modules/08-range-evidence.mjs";
-import {local_tqNativeReadyRepeat_203 as __function28_204} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_852_59_204 as __function28_205} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_863_39_205 as __function28_206} from "./modules/08-range-evidence.mjs";
-import {local_targetDistance_206 as __function28_207} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_873_55_207 as __function28_208} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_873_82_208 as __function28_209} from "./modules/08-range-evidence.mjs";
-import {local_note_209 as __function28_210} from "./modules/08-range-evidence.mjs";
-import {local_restore_210 as __function28_211} from "./modules/08-range-evidence.mjs";
-import {local_hook_211 as __function28_212} from "./modules/08-range-evidence.mjs";
-import {local_legacy_212 as __function28_213} from "./modules/08-range-evidence.mjs";
-import {local_unbind_213 as __function28_214} from "./modules/08-range-evidence.mjs";
-import {local_atPosition_214 as __function28_215} from "./modules/08-range-evidence.mjs";
-import {local_castReady_215 as __function28_216} from "./modules/08-range-evidence.mjs";
-import {local_guardMovement_216 as __function28_217} from "./modules/08-range-evidence.mjs";
-import {local_entryGuard_217 as __function28_218} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_971_31_218 as __function28_219} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_971_39_219 as __function28_220} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_991_37_220 as __function28_221} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_991_45_221 as __function28_222} from "./modules/08-range-evidence.mjs";
-import {local_animationPlaying_222 as __function28_223} from "./modules/08-range-evidence.mjs";
-import {local_basicTailReady_223 as __function28_224} from "./modules/08-range-evidence.mjs";
-import {local_confirmedTailSkill_224 as __function28_225} from "./modules/08-range-evidence.mjs";
-import {local_nativeReady_225 as __function28_226} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1027_37_226 as __function28_227} from "./modules/08-range-evidence.mjs";
-import {local_tqBasicDispatchReady_227 as __function28_228} from "./modules/08-range-evidence.mjs";
-import {local_burstCast_228 as __function28_229} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1065_53_229 as __function28_230} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1066_47_230 as __function28_231} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1068_13_231 as __function28_232} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1069_30_232 as __function28_233} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1069_46_233 as __function28_234} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1101_74_234 as __function28_235} from "./modules/08-range-evidence.mjs";
-import {local_thGapCast_236 as __function28_237} from "./modules/08-range-evidence.mjs";
-import {local_fastCast_237 as __function28_238} from "./modules/08-range-evidence.mjs";
-import {local_dungeonFinishBasic_238 as __function28_239} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1182_65_239 as __function28_240} from "./modules/08-range-evidence.mjs";
-import {local_onHit_240 as __function28_241} from "./modules/08-range-evidence.mjs";
-import {local_reject_241 as __function28_242} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1227_54_242 as __function28_243} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1237_41_243 as __function28_244} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1239_40_244 as __function28_245} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1258_58_245 as __function28_246} from "./modules/08-range-evidence.mjs";
-import {local_unlisten_246 as __function28_247} from "./modules/08-range-evidence.mjs";
-import {local_listen_247 as __function28_248} from "./modules/08-range-evidence.mjs";
-import {local_selectBasic_257 as __function28_258} from "./modules/08-range-evidence.mjs";
-import {local_basicFallback_258 as __function28_259} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1309_26_259 as __function28_260} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1311_11_260 as __function28_261} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1317_14_261 as __function28_262} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1319_12_262 as __function28_263} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1325_46_263 as __function28_264} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1325_129_264 as __function28_265} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1329_50_265 as __function28_266} from "./modules/08-range-evidence.mjs";
-import {local_bind_266 as __function28_267} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1353_28_267 as __function28_268} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1353_36_268 as __function28_269} from "./modules/08-range-evidence.mjs";
-import {local_pickBasic_269 as __function28_270} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1358_34_270 as __function28_271} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1364_38_271 as __function28_272} from "./modules/08-range-evidence.mjs";
-import {local_pickTH_272 as __function28_273} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1367_43_273 as __function28_274} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1367_182_274 as __function28_275} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1369_23_275 as __function28_276} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1382_102_276 as __function28_277} from "./modules/08-range-evidence.mjs";
-import {local_filter_277 as __function28_278} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1392_59_278 as __function28_279} from "./modules/08-range-evidence.mjs";
-import {local_filter_279 as __function28_280} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1404_64_280 as __function28_281} from "./modules/08-range-evidence.mjs";
-import {local_filter_281 as __function28_282} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1434_55_282 as __function28_283} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1440_36_283 as __function28_284} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1440_52_284 as __function28_285} from "./modules/08-range-evidence.mjs";
-import {local_score_285 as __function28_286} from "./modules/08-range-evidence.mjs";
-import {local_ranked_286 as __function28_287} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1448_43_287 as __function28_288} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1472_30_288 as __function28_289} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1472_38_289 as __function28_290} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1490_50_290 as __function28_291} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1512_38_291 as __function28_292} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1523_26_292 as __function28_293} from "./modules/08-range-evidence.mjs";
-import {local_tick_293 as __function28_294} from "./modules/08-range-evidence.mjs";
-import {local_skillNames_294 as __function28_295} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1859_154_295 as __function28_296} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1859_205_296 as __function28_297} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1861_19_297 as __function28_298} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1861_111_298 as __function28_299} from "./modules/08-range-evidence.mjs";
-import {local_status_299 as __function28_300} from "./modules/08-range-evidence.mjs";
-import {local_statusImpl_300 as __function28_301} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1869_93_301 as __function28_302} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1869_120_302 as __function28_303} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1871_118_303 as __function28_304} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1871_151_304 as __function28_305} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1882_456_305 as __function28_306} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1886_23_306 as __function28_307} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1899_50_307 as __function28_308} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1899_74_308 as __function28_309} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1900_53_309 as __function28_310} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1909_44_310 as __function28_311} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1910_45_311 as __function28_312} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1915_41_312 as __function28_313} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1922_73_313 as __function28_314} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1922_93_314 as __function28_315} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1942_37_315 as __function28_316} from "./modules/08-range-evidence.mjs";
-import {local_start_316 as __function28_317} from "./modules/08-range-evidence.mjs";
-import {local_repairPolling_317 as __function28_318} from "./modules/08-range-evidence.mjs";
-import {local_stop_318 as __function28_319} from "./modules/08-range-evidence.mjs";
-import {local_report_319 as __function28_320} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1996_212_320 as __function28_321} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1996_254_321 as __function28_322} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_1996_310_322 as __function28_323} from "./modules/08-range-evidence.mjs";
-import {local_setDistance_325 as __function28_326} from "./modules/08-range-evidence.mjs";
-import {local_performance_326 as __function28_327} from "./modules/08-range-evidence.mjs";
-import {local_bossInfo_327 as __function28_328} from "./modules/08-range-evidence.mjs";
-import {local_read_328 as __function28_329} from "./modules/08-range-evidence.mjs";
-import {local_snapshot_329 as __function28_330} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_2015_31_330 as __function28_331} from "./modules/08-range-evidence.mjs";
-import {local_raw_331 as __function28_332} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_2016_58_332 as __function28_333} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_2017_17_333 as __function28_334} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_2018_26_334 as __function28_335} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_2023_19_335 as __function28_336} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_2024_18_336 as __function28_337} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_2024_65_337 as __function28_338} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_2025_20_338 as __function28_339} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_2025_67_339 as __function28_340} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_2030_39_340 as __function28_341} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_2030_77_341 as __function28_342} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_2030_147_342 as __function28_343} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_2031_25_343 as __function28_344} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_2032_22_344 as __function28_345} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_2032_71_345 as __function28_346} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_2033_201_346 as __function28_347} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_2033_310_347 as __function28_348} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_2036_379_348 as __function28_349} from "./modules/08-range-evidence.mjs";
-import {local_dps_349 as __function28_350} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_2039_331_350 as __function28_351} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_2039_406_351 as __function28_352} from "./modules/08-range-evidence.mjs";
-import {local_setBurst_352 as __function28_353} from "./modules/08-range-evidence.mjs";
-import {local_setInterleaved_354 as __function28_355} from "./modules/08-range-evidence.mjs";
-import {local_setBasicPace_355 as __function28_356} from "./modules/08-range-evidence.mjs";
-import {local_setAfterTHWait_357 as __function28_358} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_2065_193_360 as __function28_361} from "./modules/08-range-evidence.mjs";
-import {local_releaseOutsideScope_361 as __function28_362} from "./modules/08-range-evidence.mjs";
-import {local_tianQuan4100Diagnosis_363 as __function28_364} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_2090_42_364 as __function28_365} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_2091_66_365 as __function28_366} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_2092_61_366 as __function28_367} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_2093_25_367 as __function28_368} from "./modules/08-range-evidence.mjs";
-import {local_groupInfo_368 as __function28_369} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_2094_46_369 as __function28_370} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_2095_29_370 as __function28_371} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_2095_72_371 as __function28_372} from "./modules/08-range-evidence.mjs";
-import {local_anonymous_2096_31_372 as __function28_373} from "./modules/08-range-evidence.mjs";
-import {local_spent_373 as __function28_374} from "./modules/08-range-evidence.mjs";
-import {local_setTianQuan4100Pilot_374 as __function28_375} from "./modules/08-range-evidence.mjs";
-import {local_setTianQuanLuoFeng_375 as __function28_376} from "./modules/08-range-evidence.mjs";
-import {local_setTianQuanCosmic_376 as __function28_377} from "./modules/08-range-evidence.mjs";
-import {local_setTianQuanIdleFill_377 as __function28_378} from "./modules/08-range-evidence.mjs";
-import {local_setTianQuanTHGapBasics_378 as __function28_379} from "./modules/08-range-evidence.mjs";
-import {local_setTianQuanTuyetHocVisualSpeed_379 as __function28_380} from "./modules/08-range-evidence.mjs";
-import {local_setTianQuanBasicVisualSpeed_380 as __function28_381} from "./modules/08-range-evidence.mjs";
-import {local_setTianQuanVisualSpeed_381 as __function28_382} from "./modules/08-range-evidence.mjs";
-import {local_setBasicAnimationSpeed_382 as __function28_383} from "./modules/08-range-evidence.mjs";
-import {local_setTianQuanFiveBasics_383 as __function28_384} from "./modules/08-range-evidence.mjs";
-import {local_setTianQuanTuyetHoc_386 as __function28_387} from "./modules/08-range-evidence.mjs";
-import {local_isBasicOnly_393 as __function28_394} from "./modules/08-range-evidence.mjs";
-import {local_export_394 as __function28_395} from "./modules/08-range-evidence.mjs";
-import {local_history_395 as __function28_396} from "./modules/08-range-evidence.mjs";
-import {call_KVPV_BOSS_UNIFIED_start as __function29_0} from "./modules/09-boss-unified.mjs";
-import {call_KVPV_BOSS_UNIFIED_stop as __function29_1} from "./modules/09-boss-unified.mjs";
-import {call_KVPV_BOSS_UNIFIED_tick as __function29_2} from "./modules/09-boss-unified.mjs";
-import {call_KVPV_BOSS_UNIFIED_status as __function29_3} from "./modules/09-boss-unified.mjs";
-import {local_anonymous_4_1_0 as __function29_4} from "./modules/09-boss-unified.mjs";
-import {local_valid_1 as __function29_5} from "./modules/09-boss-unified.mjs";
-import {local_status_2 as __function29_6} from "./modules/09-boss-unified.mjs";
-import {local_stop_3 as __function29_7} from "./modules/09-boss-unified.mjs";
-import {local_tick_4 as __function29_8} from "./modules/09-boss-unified.mjs";
-import {local_start_5 as __function29_9} from "./modules/09-boss-unified.mjs";
-import {local_anonymous_34_108_6 as __function29_10} from "./modules/09-boss-unified.mjs";
-import {call_KVPV_COMBAT_ENGINE_start as __function30_0} from "./modules/09-combat-engine.mjs";
-import {call_KVPV_COMBAT_ENGINE_stop as __function30_1} from "./modules/09-combat-engine.mjs";
-import {call_KVPV_COMBAT_ENGINE_tick as __function30_2} from "./modules/09-combat-engine.mjs";
-import {call_KVPV_COMBAT_ENGINE_status as __function30_3} from "./modules/09-combat-engine.mjs";
-import {local_anonymous_5_1_0 as __function30_4} from "./modules/09-combat-engine.mjs";
-import {local_position_1 as __function30_5} from "./modules/09-combat-engine.mjs";
-import {local_ring_2 as __function30_6} from "./modules/09-combat-engine.mjs";
-import {local_valid_3 as __function30_7} from "./modules/09-combat-engine.mjs";
-import {local_far_4 as __function30_8} from "./modules/09-combat-engine.mjs";
-import {local_components_5 as __function30_9} from "./modules/09-combat-engine.mjs";
-import {local_state_6 as __function30_10} from "./modules/09-combat-engine.mjs";
-import {local_recordReason_7 as __function30_11} from "./modules/09-combat-engine.mjs";
-import {local_tick_8 as __function30_12} from "./modules/09-combat-engine.mjs";
-import {local_anonymous_71_66_9 as __function30_13} from "./modules/09-combat-engine.mjs";
-import {local_anonymous_72_30_10 as __function30_14} from "./modules/09-combat-engine.mjs";
-import {local_anonymous_73_53_11 as __function30_15} from "./modules/09-combat-engine.mjs";
-import {local_anonymous_77_51_12 as __function30_16} from "./modules/09-combat-engine.mjs";
-import {local_anonymous_91_54_13 as __function30_17} from "./modules/09-combat-engine.mjs";
-import {local_anonymous_92_30_14 as __function30_18} from "./modules/09-combat-engine.mjs";
-import {local_anonymous_95_28_15 as __function30_19} from "./modules/09-combat-engine.mjs";
-import {local_anonymous_99_57_16 as __function30_20} from "./modules/09-combat-engine.mjs";
-import {local_stop_17 as __function30_21} from "./modules/09-combat-engine.mjs";
-import {local_start_18 as __function30_22} from "./modules/09-combat-engine.mjs";
-import {local_anonymous_137_29_19 as __function30_23} from "./modules/09-combat-engine.mjs";
 import {local_anonymous_14_1_0 as __function31_0} from "./modules/09-modes.mjs";
 import {local_inFarMap_1 as __function31_1} from "./modules/09-modes.mjs";
 import {local_tqNoHeal_2 as __function31_2} from "./modules/09-modes.mjs";
@@ -4934,147 +4461,8 @@ import {local_tick_6 as __function32_10} from "./modules/09-range-keeper310.mjs"
 import {local_status_7 as __function32_11} from "./modules/09-range-keeper310.mjs";
 import {local_stop_8 as __function32_12} from "./modules/09-range-keeper310.mjs";
 import {local_start_9 as __function32_13} from "./modules/09-range-keeper310.mjs";
-import {call_KVPV_TQ_MA_THAN_status as __function35_0} from "./modules/09-tq-ma-than.mjs";
-import {call_KVPV_TQ_MA_THAN_tick as __function35_1} from "./modules/09-tq-ma-than.mjs";
-import {call_KVPV_TQ_MA_THAN_stop as __function35_2} from "./modules/09-tq-ma-than.mjs";
-import {call_KVPV_TQ_MA_THAN__handoff as __function35_3} from "./modules/09-tq-ma-than.mjs";
-import {local_anonymous_2_1_0 as __function35_4} from "./modules/09-tq-ma-than.mjs";
-import {local_scope_1 as __function35_5} from "./modules/09-tq-ma-than.mjs";
-import {local_tick_2 as __function35_6} from "./modules/09-tq-ma-than.mjs";
-import {local_stop_3 as __function35_7} from "./modules/09-tq-ma-than.mjs";
-import {local_status_4 as __function35_8} from "./modules/09-tq-ma-than.mjs";
-import {local__handoff_5 as __function35_9} from "./modules/09-tq-ma-than.mjs";
-import {call_KVPV_EXPERIMENTAL_BOOST_start as __function36_0} from "./modules/10-experimental-boost.mjs";
-import {call_KVPV_EXPERIMENTAL_BOOST_stop as __function36_1} from "./modules/10-experimental-boost.mjs";
-import {call_KVPV_EXPERIMENTAL_BOOST_status as __function36_2} from "./modules/10-experimental-boost.mjs";
-import {call_KVPV_EXPERIMENTAL_BOOST_sync as __function36_3} from "./modules/10-experimental-boost.mjs";
-import {local_anonymous_4_1_0 as __function36_4} from "./modules/10-experimental-boost.mjs";
-import {local_ownActor_1 as __function36_5} from "./modules/10-experimental-boost.mjs";
-import {local_active_2 as __function36_6} from "./modules/10-experimental-boost.mjs";
-import {local_restoreMove_3 as __function36_7} from "./modules/10-experimental-boost.mjs";
-import {local_detach_4 as __function36_8} from "./modules/10-experimental-boost.mjs";
-import {local_attach_5 as __function36_9} from "./modules/10-experimental-boost.mjs";
-import {local_fn_6 as __function36_10} from "./modules/10-experimental-boost.mjs";
-import {local_clone_7 as __function36_11} from "./modules/10-experimental-boost.mjs";
-import {local_anonymous_56_59_8 as __function36_12} from "./modules/10-experimental-boost.mjs";
-import {local_anonymous_72_77_9 as __function36_13} from "./modules/10-experimental-boost.mjs";
-import {local_tick_10 as __function36_14} from "./modules/10-experimental-boost.mjs";
-import {local_status_11 as __function36_15} from "./modules/10-experimental-boost.mjs";
-import {local_anonymous_134_85_12 as __function36_16} from "./modules/10-experimental-boost.mjs";
-import {local_stop_13 as __function36_17} from "./modules/10-experimental-boost.mjs";
-import {local_start_14 as __function36_18} from "./modules/10-experimental-boost.mjs";
-import {local_sync_15 as __function36_19} from "./modules/10-experimental-boost.mjs";
 import {call_KVPV_TQ_AUTO_CONTROL_start as __function39_0a,call_KVPV_TQ_AUTO_CONTROL_stop as __function39_0b} from "./modules/11-auto-tianquan.mjs";
 import {local_anonymous_5_1_0 as __function39_0} from "./modules/11-auto-tianquan.mjs";
-import {call_KVPV_BASIC10_start as __function40_0} from "./modules/12-basic-outside.mjs";
-import {call_KVPV_BASIC10_stop as __function40_1} from "./modules/12-basic-outside.mjs";
-import {call_KVPV_BASIC10_status as __function40_2} from "./modules/12-basic-outside.mjs";
-import {call_KVPV_BASIC10_release as __function40_3} from "./modules/12-basic-outside.mjs";
-import {call_KVPV_BASIC10_sync as __function40_4} from "./modules/12-basic-outside.mjs";
-import {call_KVPV_BASIC10_setSkillPriority as __function40_5} from "./modules/12-basic-outside.mjs";
-import {call_KVPV_BASIC10_isForceActive as __function40_6} from "./modules/12-basic-outside.mjs";
-import {local_setSkillPriority_68 as __function40_75} from "./modules/12-basic-outside.mjs";
-import {local_anonymous_4_1_0 as __function40_7} from "./modules/12-basic-outside.mjs";
-import {local_pveBasic_1 as __function40_8} from "./modules/12-basic-outside.mjs";
-import {local_basic_2 as __function40_9} from "./modules/12-basic-outside.mjs";
-import {local_tuyetHoc_3 as __function40_10} from "./modules/12-basic-outside.mjs";
-import {local_allowed_4 as __function40_11} from "./modules/12-basic-outside.mjs";
-import {local_outside_5 as __function40_12} from "./modules/12-basic-outside.mjs";
-import {local_sceneType_6 as __function40_13} from "./modules/12-basic-outside.mjs";
-import {local_normalMapClear_7 as __function40_14} from "./modules/12-basic-outside.mjs";
-import {local_beastScene_8 as __function40_15} from "./modules/12-basic-outside.mjs";
-import {local_beastReady_9 as __function40_16} from "./modules/12-basic-outside.mjs";
-import {local_road_10 as __function40_17} from "./modules/12-basic-outside.mjs";
-import {local_roadForce_11 as __function40_18} from "./modules/12-basic-outside.mjs";
-import {local_castGap_12 as __function40_19} from "./modules/12-basic-outside.mjs";
-import {local_pollInterval_13 as __function40_20} from "./modules/12-basic-outside.mjs";
-import {local_roadWait_14 as __function40_21} from "./modules/12-basic-outside.mjs";
-import {local_roadAnimationSpeed_15 as __function40_22} from "./modules/12-basic-outside.mjs";
-import {local_restoreRoadSpeed_16 as __function40_23} from "./modules/12-basic-outside.mjs";
-import {local_roadAnimationCall_17 as __function40_24} from "./modules/12-basic-outside.mjs";
-import {local_wrapped_18 as __function40_25} from "./modules/12-basic-outside.mjs";
-import {local_releaseRoadCast_19 as __function40_26} from "./modules/12-basic-outside.mjs";
-import {local_syncRoadCast_20 as __function40_27} from "./modules/12-basic-outside.mjs";
-import {local_fn_21 as __function40_28} from "./modules/12-basic-outside.mjs";
-import {local_releaseRoadSelector_22 as __function40_29} from "./modules/12-basic-outside.mjs";
-import {local_syncRoadSelector_23 as __function40_30} from "./modules/12-basic-outside.mjs";
-import {local_fn_24 as __function40_31} from "./modules/12-basic-outside.mjs";
-import {local_anonymous_73_71_25 as __function40_32} from "./modules/12-basic-outside.mjs";
-import {local_anonymous_73_117_26 as __function40_33} from "./modules/12-basic-outside.mjs";
-import {local_position_27 as __function40_34} from "./modules/12-basic-outside.mjs";
-import {local_roadDistance_28 as __function40_35} from "./modules/12-basic-outside.mjs";
-import {local_roadClose_29 as __function40_36} from "./modules/12-basic-outside.mjs";
-import {local_approachRoad_30 as __function40_37} from "./modules/12-basic-outside.mjs";
-import {local_approachNormalMap_31 as __function40_38} from "./modules/12-basic-outside.mjs";
-import {local_owner_32 as __function40_39} from "./modules/12-basic-outside.mjs";
-import {local_liveScene_33 as __function40_40} from "./modules/12-basic-outside.mjs";
-import {local_forceReady_34 as __function40_41} from "./modules/12-basic-outside.mjs";
-import {local_restoreForcedTween_35 as __function40_42} from "./modules/12-basic-outside.mjs";
-import {local_parentDescriptor_36 as __function40_43} from "./modules/12-basic-outside.mjs";
-import {local_syncForcedTween_37 as __function40_44} from "./modules/12-basic-outside.mjs";
-import {local_readNative_38 as __function40_45} from "./modules/12-basic-outside.mjs";
-import {local_writeNative_39 as __function40_46} from "./modules/12-basic-outside.mjs";
-import {local_get_40 as __function40_47} from "./modules/12-basic-outside.mjs";
-import {local_set_41 as __function40_48} from "./modules/12-basic-outside.mjs";
-import {local_get_value_42 as __function40_49} from "./modules/12-basic-outside.mjs";
-import {local_get_wrote_43 as __function40_50} from "./modules/12-basic-outside.mjs";
-import {local_syncForceContext_44 as __function40_51} from "./modules/12-basic-outside.mjs";
-import {local_release_45 as __function40_52} from "./modules/12-basic-outside.mjs";
-import {local_hook_46 as __function40_53} from "./modules/12-basic-outside.mjs";
-import {local_bind_47 as __function40_54} from "./modules/12-basic-outside.mjs";
-import {local_anonymous_218_39_48 as __function40_55} from "./modules/12-basic-outside.mjs";
-import {local_anonymous_226_31_49 as __function40_56} from "./modules/12-basic-outside.mjs";
-import {local_anonymous_226_39_50 as __function40_57} from "./modules/12-basic-outside.mjs";
-import {local_anonymous_235_27_51 as __function40_58} from "./modules/12-basic-outside.mjs";
-import {local_anonymous_235_35_52 as __function40_59} from "./modules/12-basic-outside.mjs";
-import {local_pickBasic_53 as __function40_60} from "./modules/12-basic-outside.mjs";
-import {local_anonymous_258_32_54 as __function40_61} from "./modules/12-basic-outside.mjs";
-import {local_anonymous_258_156_55 as __function40_62} from "./modules/12-basic-outside.mjs";
-import {local_anonymous_264_20_56 as __function40_63} from "./modules/12-basic-outside.mjs";
-import {local_anonymous_266_18_57 as __function40_64} from "./modules/12-basic-outside.mjs";
-import {local_pickTH_58 as __function40_65} from "./modules/12-basic-outside.mjs";
-import {local_anonymous_276_32_59 as __function40_66} from "./modules/12-basic-outside.mjs";
-import {local_anonymous_278_18_60 as __function40_67} from "./modules/12-basic-outside.mjs";
-import {local_anonymous_291_27_61 as __function40_68} from "./modules/12-basic-outside.mjs";
-import {local_anonymous_291_35_62 as __function40_69} from "./modules/12-basic-outside.mjs";
-import {local_tick_63 as __function40_70} from "./modules/12-basic-outside.mjs";
-import {local_status_64 as __function40_71} from "./modules/12-basic-outside.mjs";
-import {local_stop_65 as __function40_72} from "./modules/12-basic-outside.mjs";
-import {local_schedule_66 as __function40_73} from "./modules/12-basic-outside.mjs";
-import {local_start_67 as __function40_74} from "./modules/12-basic-outside.mjs";
-import {local_isForceActive_69 as __function40_76} from "./modules/12-basic-outside.mjs";
-import {call_KVPV_TRANSFORM10_has as __function41_0} from "./modules/13-transform-skills.mjs";
-import {call_KVPV_TRANSFORM10_skills as __function41_1} from "./modules/13-transform-skills.mjs";
-import {call_KVPV_TRANSFORM10_select as __function41_2} from "./modules/13-transform-skills.mjs";
-import {call_KVPV_TRANSFORM10_cast as __function41_3} from "./modules/13-transform-skills.mjs";
-import {call_KVPV_TRANSFORM10_transformed as __function41_4} from "./modules/13-transform-skills.mjs";
-import {call_KVPV_TRANSFORM10__handoff as __function41_5} from "./modules/13-transform-skills.mjs";
-import {call_KVPV_TRANSFORM10_start as __function41_6} from "./modules/13-transform-skills.mjs";
-import {call_KVPV_TRANSFORM10_stop as __function41_7} from "./modules/13-transform-skills.mjs";
-import {call_KVPV_TRANSFORM10_status as __function41_8} from "./modules/13-transform-skills.mjs";
-import {local_anonymous_4_1_0 as __function41_9} from "./modules/13-transform-skills.mjs";
-import {local_normalize_1 as __function41_10} from "./modules/13-transform-skills.mjs";
-import {local_transformed_2 as __function41_11} from "./modules/13-transform-skills.mjs";
-import {local_basicOnlyCombat_3 as __function41_12} from "./modules/13-transform-skills.mjs";
-import {local_skillCoordinators_4 as __function41_13} from "./modules/13-transform-skills.mjs";
-import {local_coordinatedPvp_5 as __function41_14} from "./modules/13-transform-skills.mjs";
-import {local_skills_6 as __function41_15} from "./modules/13-transform-skills.mjs";
-import {local_anonymous_57_66_7 as __function41_16} from "./modules/13-transform-skills.mjs";
-import {local_anonymous_63_14_8 as __function41_17} from "./modules/13-transform-skills.mjs";
-import {local_has_9 as __function41_18} from "./modules/13-transform-skills.mjs";
-import {local_anonymous_67_30_10 as __function41_19} from "./modules/13-transform-skills.mjs";
-import {local_select_11 as __function41_20} from "./modules/13-transform-skills.mjs";
-import {local_cast_12 as __function41_21} from "./modules/13-transform-skills.mjs";
-import {local_activate_13 as __function41_22} from "./modules/13-transform-skills.mjs";
-import {local_schedule_14 as __function41_23} from "./modules/13-transform-skills.mjs";
-import {local_anonymous_138_58_15 as __function41_24} from "./modules/13-transform-skills.mjs";
-import {local_skills_16 as __function41_25} from "./modules/13-transform-skills.mjs";
-import {local_anonymous_148_64_17 as __function41_26} from "./modules/13-transform-skills.mjs";
-import {local__handoff_18 as __function41_27} from "./modules/13-transform-skills.mjs";
-import {local_start_19 as __function41_28} from "./modules/13-transform-skills.mjs";
-import {local_stop_20 as __function41_29} from "./modules/13-transform-skills.mjs";
-import {local_status_21 as __function41_30} from "./modules/13-transform-skills.mjs";
-import {local_anonymous_152_285_22 as __function41_31} from "./modules/13-transform-skills.mjs";
 import {call_KVPV_EIGHT_FLOOR_start as __function42_0} from "./modules/14-eight-floor.mjs";
 import {call_KVPV_EIGHT_FLOOR_stop as __function42_1} from "./modules/14-eight-floor.mjs";
 import {call_KVPV_EIGHT_FLOOR_status as __function42_2} from "./modules/14-eight-floor.mjs";
@@ -6004,24 +5392,6 @@ import {local_probe_14 as __function63_21} from "./modules/31-skill-rewards.mjs"
 import {local_run_15 as __function63_22} from "./modules/31-skill-rewards.mjs";
 import {local_status_16 as __function63_23} from "./modules/31-skill-rewards.mjs";
 import {local__handoff_17 as __function63_24} from "./modules/31-skill-rewards.mjs";
-import {local_anonymous_5_1_0 as __function64_0} from "./modules/32-combat-stall.mjs";
-import {local_safe_1 as __function64_1} from "./modules/32-combat-stall.mjs";
-import {local_state_2 as __function64_2} from "./modules/32-combat-stall.mjs";
-import {local_anonymous_10_33_3 as __function64_3} from "./modules/32-combat-stall.mjs";
-import {local_snapshot_4 as __function64_4} from "./modules/32-combat-stall.mjs";
-import {local_anonymous_20_17_5 as __function64_5} from "./modules/32-combat-stall.mjs";
-import {local_anonymous_24_19_6 as __function64_6} from "./modules/32-combat-stall.mjs";
-import {local_anonymous_25_23_7 as __function64_7} from "./modules/32-combat-stall.mjs";
-import {local_anonymous_27_25_8 as __function64_8} from "./modules/32-combat-stall.mjs";
-import {local_anonymous_28_23_9 as __function64_9} from "./modules/32-combat-stall.mjs";
-import {local_recover_10 as __function64_10} from "./modules/32-combat-stall.mjs";
-import {local_anonymous_61_8_11 as __function64_11} from "./modules/32-combat-stall.mjs";
-import {local_anonymous_62_8_12 as __function64_12} from "./modules/32-combat-stall.mjs";
-import {local_anonymous_6_1_0 as __function67_0} from "./modules/32-xa-menh-lv2-cd0.mjs";
-import {local_row_1 as __function67_1} from "./modules/32-xa-menh-lv2-cd0.mjs";
-import {local_recover_2 as __function67_2} from "./modules/32-xa-menh-lv2-cd0.mjs";
-import {local_status_3 as __function67_3} from "./modules/32-xa-menh-lv2-cd0.mjs";
-import {local_disabled_4 as __function67_4} from "./modules/32-xa-menh-lv2-cd0.mjs";
 import {call_KVPV_PROGRESS_PLANNER_sync as __function68_0} from "./modules/33-progress-planner.mjs";
 import {call_KVPV_PROGRESS_PLANNER_stop as __function68_1} from "./modules/33-progress-planner.mjs";
 import {call_KVPV_PROGRESS_PLANNER_inspect as __function68_2} from "./modules/33-progress-planner.mjs";
@@ -6478,37 +5848,6 @@ import {local_anonymous_1_1_0 as __function85_3} from "./modules/49-adventure.mj
 import {local_sync_1 as __function85_4} from "./modules/49-adventure.mjs";
 import {local_stop_2 as __function85_5} from "./modules/49-adventure.mjs";
 import {local_status_3 as __function85_6} from "./modules/49-adventure.mjs";
-import {call_KVPV_COMPANION_COMBAT_sync as __function86_0} from "./modules/50-companion-combat.mjs";
-import {call_KVPV_COMPANION_COMBAT_status as __function86_1} from "./modules/50-companion-combat.mjs";
-import {call_KVPV_COMPANION_COMBAT_stop as __function86_2} from "./modules/50-companion-combat.mjs";
-import {call_KVPV_COMPANION_COMBAT__handoff as __function86_3} from "./modules/50-companion-combat.mjs";
-import {local_anonymous_8_1_0 as __function86_4} from "./modules/50-companion-combat.mjs";
-import {local_prop_1 as __function86_5} from "./modules/50-companion-combat.mjs";
-import {local_types_2 as __function86_6} from "./modules/50-companion-combat.mjs";
-import {local_component_3 as __function86_7} from "./modules/50-companion-combat.mjs";
-import {local_identity_4 as __function86_8} from "./modules/50-companion-combat.mjs";
-import {local_owned_5 as __function86_9} from "./modules/50-companion-combat.mjs";
-import {local_inRoad_6 as __function86_10} from "./modules/50-companion-combat.mjs";
-import {local_scope_7 as __function86_11} from "./modules/50-companion-combat.mjs";
-import {local_settings_8 as __function86_12} from "./modules/50-companion-combat.mjs";
-import {local_live_9 as __function86_13} from "./modules/50-companion-combat.mjs";
-import {local_playerSkill_10 as __function86_14} from "./modules/50-companion-combat.mjs";
-import {local_anonymous_37_143_11 as __function86_15} from "./modules/50-companion-combat.mjs";
-import {local_rideSignal_12 as __function86_16} from "./modules/50-companion-combat.mjs";
-import {local_setRide_13 as __function86_17} from "./modules/50-companion-combat.mjs";
-import {local_setMansion_14 as __function86_18} from "./modules/50-companion-combat.mjs";
-import {local_onPlayerCast_15 as __function86_19} from "./modules/50-companion-combat.mjs";
-import {local_dispatchNativeCompanions_16 as __function86_20} from "./modules/50-companion-combat.mjs";
-import {local_dispatchRoad_17 as __function86_21} from "./modules/50-companion-combat.mjs";
-import {local_follow_18 as __function86_22} from "./modules/50-companion-combat.mjs";
-import {local_unbind_19 as __function86_23} from "./modules/50-companion-combat.mjs";
-import {local_sync_20 as __function86_24} from "./modules/50-companion-combat.mjs";
-import {local_status_21 as __function86_25} from "./modules/50-companion-combat.mjs";
-import {local_anonymous_158_39_22 as __function86_26} from "./modules/50-companion-combat.mjs";
-import {local_anonymous_158_259_23 as __function86_27} from "./modules/50-companion-combat.mjs";
-import {local_stop_24 as __function86_28} from "./modules/50-companion-combat.mjs";
-import {local__handoff_25 as __function86_29} from "./modules/50-companion-combat.mjs";
-import {local_anonymous_164_76_26 as __function86_30} from "./modules/50-companion-combat.mjs";
 import {call_KVPV_DEMON_KING_RECOVERY_sync as __function87_0} from "./modules/51-demon-king-recovery.mjs";
 import {call_KVPV_DEMON_KING_RECOVERY_stop as __function87_1} from "./modules/51-demon-king-recovery.mjs";
 import {call_KVPV_DEMON_KING_RECOVERY_status as __function87_2} from "./modules/51-demon-king-recovery.mjs";
@@ -6587,59 +5926,6 @@ import {local_anonymous_3_1_0 as __function92_3} from "./modules/58-idle-daily.m
 import {local_stopWatcher_1 as __function92_4} from "./modules/58-idle-daily.mjs";
 import {local_sync_2 as __function92_5} from "./modules/58-idle-daily.mjs";
 import {local_status_3 as __function92_6} from "./modules/58-idle-daily.mjs";
-import {call_KVPV_ROAD_CADENCE_selectSkill1ms as __function93_0} from "./modules/59-road-cadence.mjs";
-import {call_KVPV_ROAD_CADENCE_planNativeSelection as __function93_1} from "./modules/59-road-cadence.mjs";
-import {call_KVPV_ROAD_CADENCE_setBasicPriority as __function93_2} from "./modules/59-road-cadence.mjs";
-import {call_KVPV_ROAD_CADENCE_setMinCastInterval as __function93_3} from "./modules/59-road-cadence.mjs";
-import {call_KVPV_ROAD_CADENCE_setCombatMode as __function93_4} from "./modules/59-road-cadence.mjs";
-import {call_KVPV_ROAD_CADENCE_start as __function93_5} from "./modules/59-road-cadence.mjs";
-import {call_KVPV_ROAD_CADENCE_observe as __function93_6} from "./modules/59-road-cadence.mjs";
-import {call_KVPV_ROAD_CADENCE_release as __function93_7} from "./modules/59-road-cadence.mjs";
-import {call_KVPV_ROAD_CADENCE_stop as __function93_8} from "./modules/59-road-cadence.mjs";
-import {call_KVPV_ROAD_CADENCE_status as __function93_9} from "./modules/59-road-cadence.mjs";
-import {call_KVPV_ROAD_CADENCE_preferredBasic as __function93_10} from "./modules/59-road-cadence.mjs";
-import {call_KVPV_ROAD_CADENCE__handoff as __function93_11} from "./modules/59-road-cadence.mjs";
-import {local_anonymous_4_1_0 as __function93_12} from "./modules/59-road-cadence.mjs";
-import {local_effectiveWait_1 as __function93_13} from "./modules/59-road-cadence.mjs";
-import {local_scopedCombat_2 as __function93_14} from "./modules/59-road-cadence.mjs";
-import {local_prop_3 as __function93_15} from "./modules/59-road-cadence.mjs";
-import {local_id_4 as __function93_16} from "./modules/59-road-cadence.mjs";
-import {local_own_5 as __function93_17} from "./modules/59-road-cadence.mjs";
-import {local_scope_6 as __function93_18} from "./modules/59-road-cadence.mjs";
-import {local_target_7 as __function93_19} from "./modules/59-road-cadence.mjs";
-import {local_cast_8 as __function93_20} from "./modules/59-road-cadence.mjs";
-import {local_hit_9 as __function93_21} from "./modules/59-road-cadence.mjs";
-import {local_anonymous_61_25_10 as __function93_22} from "./modules/59-road-cadence.mjs";
-import {local_release_11 as __function93_23} from "./modules/59-road-cadence.mjs";
-import {local_observe_12 as __function93_24} from "./modules/59-road-cadence.mjs";
-import {local_report_13 as __function93_25} from "./modules/59-road-cadence.mjs";
-import {local_anonymous_89_38_14 as __function93_26} from "./modules/59-road-cadence.mjs";
-import {local_anonymous_89_146_15 as __function93_27} from "./modules/59-road-cadence.mjs";
-import {local_anonymous_91_89_16 as __function93_28} from "./modules/59-road-cadence.mjs";
-import {local_anonymous_93_77_17 as __function93_29} from "./modules/59-road-cadence.mjs";
-import {local_anonymous_95_72_18 as __function93_30} from "./modules/59-road-cadence.mjs";
-import {local_anonymous_97_18_19 as __function93_31} from "./modules/59-road-cadence.mjs";
-import {local_anonymous_100_322_20 as __function93_32} from "./modules/59-road-cadence.mjs";
-import {local_planNativeSelection_21 as __function93_33} from "./modules/59-road-cadence.mjs";
-import {local_anonymous_119_38_22 as __function93_34} from "./modules/59-road-cadence.mjs";
-import {local_anonymous_122_37_23 as __function93_35} from "./modules/59-road-cadence.mjs";
-import {local_anonymous_123_97_24 as __function93_36} from "./modules/59-road-cadence.mjs";
-import {local_anonymous_125_28_25 as __function93_37} from "./modules/59-road-cadence.mjs";
-import {local_anonymous_125_67_26 as __function93_38} from "./modules/59-road-cadence.mjs";
-import {local_anonymous_127_24_27 as __function93_39} from "./modules/59-road-cadence.mjs";
-import {local_setBasicPriority_28 as __function93_40} from "./modules/59-road-cadence.mjs";
-import {local_selectSkill1ms_29 as __function93_41} from "./modules/59-road-cadence.mjs";
-import {local_start_30 as __function93_42} from "./modules/59-road-cadence.mjs";
-import {local_stop_31 as __function93_43} from "./modules/59-road-cadence.mjs";
-import {local_setCombatMode_32 as __function93_44} from "./modules/59-road-cadence.mjs";
-import {local_setMinCastInterval_33 as __function93_45} from "./modules/59-road-cadence.mjs";
-import {local_get_basicPriority_34 as __function93_46} from "./modules/59-road-cadence.mjs";
-import {local_get_enabled_35 as __function93_47} from "./modules/59-road-cadence.mjs";
-import {local_get_combatMode_36 as __function93_48} from "./modules/59-road-cadence.mjs";
-import {local_get_minCastIntervalMs_37 as __function93_49} from "./modules/59-road-cadence.mjs";
-import {local_get_approachDistance_38 as __function93_50} from "./modules/59-road-cadence.mjs";
-import {local_preferredBasic_39 as __function93_51} from "./modules/59-road-cadence.mjs";
-import {local__handoff_40 as __function93_52} from "./modules/59-road-cadence.mjs";
 import {call_KVPV_QUIZ_AUTO_sync as __function94_0} from "./modules/60-quiz-auto.mjs";
 import {call_KVPV_QUIZ_AUTO_stop as __function94_1} from "./modules/60-quiz-auto.mjs";
 import {call_KVPV_QUIZ_AUTO_status as __function94_2} from "./modules/60-quiz-auto.mjs";
@@ -6907,32 +6193,6 @@ import {local_tick_5 as __function105_9} from "./modules/70-four-worship.mjs";
 import {local_stop_6 as __function105_10} from "./modules/70-four-worship.mjs";
 import {local_status_7 as __function105_11} from "./modules/70-four-worship.mjs";
 import {local__handoff_8 as __function105_12} from "./modules/70-four-worship.mjs";
-import {call_KVPV_KIEM_KHIEU_BASIC_tick as __function106_0} from "./modules/71-kiem-khieu-basic.mjs";
-import {call_KVPV_KIEM_KHIEU_BASIC_status as __function106_1} from "./modules/71-kiem-khieu-basic.mjs";
-import {call_KVPV_KIEM_KHIEU_BASIC_stop as __function106_2} from "./modules/71-kiem-khieu-basic.mjs";
-import {local_anonymous_3_1_0 as __function106_3} from "./modules/71-kiem-khieu-basic.mjs";
-import {local_type_1 as __function106_4} from "./modules/71-kiem-khieu-basic.mjs";
-import {local_own_2 as __function106_5} from "./modules/71-kiem-khieu-basic.mjs";
-import {local_comp_3 as __function106_6} from "./modules/71-kiem-khieu-basic.mjs";
-import {local_transformSkill_4 as __function106_7} from "./modules/71-kiem-khieu-basic.mjs";
-import {local_allowed_5 as __function106_8} from "./modules/71-kiem-khieu-basic.mjs";
-import {local_castSkill_6 as __function106_9} from "./modules/71-kiem-khieu-basic.mjs";
-import {local_wrapped_7 as __function106_10} from "./modules/71-kiem-khieu-basic.mjs";
-import {local_restoreMove_8 as __function106_11} from "./modules/71-kiem-khieu-basic.mjs";
-import {local_applyMove_9 as __function106_12} from "./modules/71-kiem-khieu-basic.mjs";
-import {local_releaseGuard_10 as __function106_13} from "./modules/71-kiem-khieu-basic.mjs";
-import {local_ensureGuard_11 as __function106_14} from "./modules/71-kiem-khieu-basic.mjs";
-import {local_wrap_12 as __function106_15} from "./modules/71-kiem-khieu-basic.mjs";
-import {local_tick_13 as __function106_16} from "./modules/71-kiem-khieu-basic.mjs";
-import {local_anonymous_89_26_14 as __function106_17} from "./modules/71-kiem-khieu-basic.mjs";
-import {local_anonymous_90_33_15 as __function106_18} from "./modules/71-kiem-khieu-basic.mjs";
-import {local_anonymous_90_74_16 as __function106_19} from "./modules/71-kiem-khieu-basic.mjs";
-import {local_anonymous_90_132_17 as __function106_20} from "./modules/71-kiem-khieu-basic.mjs";
-import {local_anonymous_93_30_18 as __function106_21} from "./modules/71-kiem-khieu-basic.mjs";
-import {local_stop_19 as __function106_22} from "./modules/71-kiem-khieu-basic.mjs";
-import {local_status_20 as __function106_23} from "./modules/71-kiem-khieu-basic.mjs";
-import {local_anonymous_102_136_21 as __function106_24} from "./modules/71-kiem-khieu-basic.mjs";
-import {local_anonymous_102_541_22 as __function106_25} from "./modules/71-kiem-khieu-basic.mjs";
 import {call_KVPV_KIEM_KHIEU_sync as __function107_0} from "./modules/71-kiem-khieu.mjs";
 import {call_KVPV_KIEM_KHIEU_stop as __function107_1} from "./modules/71-kiem-khieu.mjs";
 import {call_KVPV_KIEM_KHIEU_status as __function107_2} from "./modules/71-kiem-khieu.mjs";
@@ -7009,126 +6269,6 @@ import {local_start_13 as __function111_13} from "./modules/74-tien-ton-native-a
 import {local_history_14 as __function111_14} from "./modules/74-tien-ton-native-auto.mjs";
 import {local_anonymous_54_100_15 as __function111_15} from "./modules/74-tien-ton-native-auto.mjs";
 import {local__handoff_16 as __function111_16} from "./modules/74-tien-ton-native-auto.mjs";
-import {local_anonymous_5_1_0 as __function112_0} from "./modules/75-pvp-luofeng.mjs";
-import {local_prop_1 as __function112_1} from "./modules/75-pvp-luofeng.mjs";
-import {local_id_2 as __function112_2} from "./modules/75-pvp-luofeng.mjs";
-import {local_types_3 as __function112_3} from "./modules/75-pvp-luofeng.mjs";
-import {local_me_4 as __function112_4} from "./modules/75-pvp-luofeng.mjs";
-import {local_component_5 as __function112_5} from "./modules/75-pvp-luofeng.mjs";
-import {local_scene_6 as __function112_6} from "./modules/75-pvp-luofeng.mjs";
-import {local_owned_7 as __function112_7} from "./modules/75-pvp-luofeng.mjs";
-import {local_pos_8 as __function112_8} from "./modules/75-pvp-luofeng.mjs";
-import {local_inTruTien_9 as __function112_9} from "./modules/75-pvp-luofeng.mjs";
-import {local_inTuLa_10 as __function112_10} from "./modules/75-pvp-luofeng.mjs";
-import {local_inStrongest_11 as __function112_11} from "./modules/75-pvp-luofeng.mjs";
-import {local_opposingStrongest_12 as __function112_12} from "./modules/75-pvp-luofeng.mjs";
-import {local_anonymous_45_13_13 as __function112_13} from "./modules/75-pvp-luofeng.mjs";
-import {local_isEnemy_14 as __function112_14} from "./modules/75-pvp-luofeng.mjs";
-import {local_selected_15 as __function112_15} from "./modules/75-pvp-luofeng.mjs";
-import {local_log_16 as __function112_16} from "./modules/75-pvp-luofeng.mjs";
-import {local_unlinkNearby_17 as __function112_17} from "./modules/75-pvp-luofeng.mjs";
-import {local_verifiedNearby_18 as __function112_18} from "./modules/75-pvp-luofeng.mjs";
-import {local_anonymous_65_39_19 as __function112_19} from "./modules/75-pvp-luofeng.mjs";
-import {local_refreshNearby_20 as __function112_20} from "./modules/75-pvp-luofeng.mjs";
-import {local_fn_21 as __function112_21} from "./modules/75-pvp-luofeng.mjs";
-import {local_unlink_22 as __function112_22} from "./modules/75-pvp-luofeng.mjs";
-import {local_blocked_23 as __function112_23} from "./modules/75-pvp-luofeng.mjs";
-import {local_enemyCast_24 as __function112_24} from "./modules/75-pvp-luofeng.mjs";
-import {local_status_25 as __function112_25} from "./modules/75-pvp-luofeng.mjs";
-import {local_sync_26 as __function112_26} from "./modules/75-pvp-luofeng.mjs";
-import {local_start_27 as __function112_27} from "./modules/75-pvp-luofeng.mjs";
-import {local_stop_28 as __function112_28} from "./modules/75-pvp-luofeng.mjs";
-import {local_anonymous_5_1_0 as __function113_0} from "./modules/76-trutien-pvp.mjs";
-import {local_prop_1 as __function113_1} from "./modules/76-trutien-pvp.mjs";
-import {local_id_2 as __function113_2} from "./modules/76-trutien-pvp.mjs";
-import {local_components_3 as __function113_3} from "./modules/76-trutien-pvp.mjs";
-import {local_me_4 as __function113_4} from "./modules/76-trutien-pvp.mjs";
-import {local_component_5 as __function113_5} from "./modules/76-trutien-pvp.mjs";
-import {local_scene_6 as __function113_6} from "./modules/76-trutien-pvp.mjs";
-import {local_scope_7 as __function113_7} from "./modules/76-trutien-pvp.mjs";
-import {local_own_8 as __function113_8} from "./modules/76-trutien-pvp.mjs";
-import {local_live_9 as __function113_9} from "./modules/76-trutien-pvp.mjs";
-import {local_enemy_10 as __function113_10} from "./modules/76-trutien-pvp.mjs";
-import {local_isBasic_11 as __function113_11} from "./modules/76-trutien-pvp.mjs";
-import {local_learned_12 as __function113_12} from "./modules/76-trutien-pvp.mjs";
-import {local_anonymous_30_86_13 as __function113_13} from "./modules/76-trutien-pvp.mjs";
-import {local_companionTick_14 as __function113_14} from "./modules/76-trutien-pvp.mjs";
-import {local_resetFocus_15 as __function113_15} from "./modules/76-trutien-pvp.mjs";
-import {local_setFocusToSelected_16 as __function113_16} from "./modules/76-trutien-pvp.mjs";
-import {local_ranked_17 as __function113_17} from "./modules/76-trutien-pvp.mjs";
-import {local_score_18 as __function113_18} from "./modules/76-trutien-pvp.mjs";
-import {local_anonymous_73_26_19 as __function113_19} from "./modules/76-trutien-pvp.mjs";
-import {local_occupied_20 as __function113_20} from "./modules/76-trutien-pvp.mjs";
-import {local_castSignal_21 as __function113_21} from "./modules/76-trutien-pvp.mjs";
-import {local_hitSignal_22 as __function113_22} from "./modules/76-trutien-pvp.mjs";
-import {local_setVisualSpeed_23 as __function113_23} from "./modules/76-trutien-pvp.mjs";
-import {local_castBasicWithVisual_24 as __function113_24} from "./modules/76-trutien-pvp.mjs";
-import {local_wrapped_25 as __function113_25} from "./modules/76-trutien-pvp.mjs";
-import {local_unlink_26 as __function113_26} from "./modules/76-trutien-pvp.mjs";
-import {local_link_27 as __function113_27} from "./modules/76-trutien-pvp.mjs";
-import {local_stop_28 as __function113_28} from "./modules/76-trutien-pvp.mjs";
-import {local_status_29 as __function113_29} from "./modules/76-trutien-pvp.mjs";
-import {local_anonymous_171_94_30 as __function113_30} from "./modules/76-trutien-pvp.mjs";
-import {local_anonymous_172_28_31 as __function113_31} from "./modules/76-trutien-pvp.mjs";
-import {local_anonymous_176_46_32 as __function113_32} from "./modules/76-trutien-pvp.mjs";
-import {local_tick_33 as __function113_33} from "./modules/76-trutien-pvp.mjs";
-import {local_anonymous_219_26_34 as __function113_34} from "./modules/76-trutien-pvp.mjs";
-import {local_anonymous_220_34_35 as __function113_35} from "./modules/76-trutien-pvp.mjs";
-import {local_anonymous_225_34_36 as __function113_36} from "./modules/76-trutien-pvp.mjs";
-import {local_anonymous_226_32_37 as __function113_37} from "./modules/76-trutien-pvp.mjs";
-import {local_anonymous_229_34_38 as __function113_38} from "./modules/76-trutien-pvp.mjs";
-import {local_start_39 as __function113_39} from "./modules/76-trutien-pvp.mjs";
-import {local_anonymous_5_1_0 as __function114_0} from "./modules/77-strongest-team-pvp.mjs";
-import {local_prop_1 as __function114_1} from "./modules/77-strongest-team-pvp.mjs";
-import {local_identity_2 as __function114_2} from "./modules/77-strongest-team-pvp.mjs";
-import {local_types_3 as __function114_3} from "./modules/77-strongest-team-pvp.mjs";
-import {local_component_4 as __function114_4} from "./modules/77-strongest-team-pvp.mjs";
-import {local_me_5 as __function114_5} from "./modules/77-strongest-team-pvp.mjs";
-import {local_owned_6 as __function114_6} from "./modules/77-strongest-team-pvp.mjs";
-import {local_transformSkill_7 as __function114_7} from "./modules/77-strongest-team-pvp.mjs";
-import {local_castSkill_8 as __function114_8} from "./modules/77-strongest-team-pvp.mjs";
-import {local_inEvent_9 as __function114_9} from "./modules/77-strongest-team-pvp.mjs";
-import {local_enemyValid_10 as __function114_10} from "./modules/77-strongest-team-pvp.mjs";
-import {local_anonymous_30_49_11 as __function114_11} from "./modules/77-strongest-team-pvp.mjs";
-import {local_releaseDodge_12 as __function114_12} from "./modules/77-strongest-team-pvp.mjs";
-import {local_dodge_13 as __function114_13} from "./modules/77-strongest-team-pvp.mjs";
-import {local_readySkills_14 as __function114_14} from "./modules/77-strongest-team-pvp.mjs";
-import {local_anonymous_50_20_15 as __function114_15} from "./modules/77-strongest-team-pvp.mjs";
-import {local_tick_16 as __function114_16} from "./modules/77-strongest-team-pvp.mjs";
-import {local_anonymous_85_32_17 as __function114_17} from "./modules/77-strongest-team-pvp.mjs";
-import {local_anonymous_86_23_18 as __function114_18} from "./modules/77-strongest-team-pvp.mjs";
-import {local_anonymous_87_26_19 as __function114_19} from "./modules/77-strongest-team-pvp.mjs";
-import {local_anonymous_91_45_20 as __function114_20} from "./modules/77-strongest-team-pvp.mjs";
-import {local_safeTick_21 as __function114_21} from "./modules/77-strongest-team-pvp.mjs";
-import {local_start_22 as __function114_22} from "./modules/77-strongest-team-pvp.mjs";
-import {local_stop_23 as __function114_23} from "./modules/77-strongest-team-pvp.mjs";
-import {local_status_24 as __function114_24} from "./modules/77-strongest-team-pvp.mjs";
-import {local_anonymous_4_1_0 as __function115_0} from "./modules/78-tula-pvp.mjs";
-import {local_transformSkill_1 as __function115_1} from "./modules/78-tula-pvp.mjs";
-import {local_castSkill_2 as __function115_2} from "./modules/78-tula-pvp.mjs";
-import {local_prop_3 as __function115_3} from "./modules/78-tula-pvp.mjs";
-import {local_identity_4 as __function115_4} from "./modules/78-tula-pvp.mjs";
-import {local_own_5 as __function115_5} from "./modules/78-tula-pvp.mjs";
-import {local_role_6 as __function115_6} from "./modules/78-tula-pvp.mjs";
-import {local_nativeTarget_7 as __function115_7} from "./modules/78-tula-pvp.mjs";
-import {local_restoreMove_8 as __function115_8} from "./modules/78-tula-pvp.mjs";
-import {local_applyMove_9 as __function115_9} from "./modules/78-tula-pvp.mjs";
-import {local_active_10 as __function115_10} from "./modules/78-tula-pvp.mjs";
-import {local_validTarget_11 as __function115_11} from "./modules/78-tula-pvp.mjs";
-import {local_approachBoss_12 as __function115_12} from "./modules/78-tula-pvp.mjs";
-import {local_comboAttack_13 as __function115_13} from "./modules/78-tula-pvp.mjs";
-import {local_anonymous_71_10_14 as __function115_14} from "./modules/78-tula-pvp.mjs";
-import {local_anonymous_72_31_15 as __function115_15} from "./modules/78-tula-pvp.mjs";
-import {local_anonymous_72_75_16 as __function115_16} from "./modules/78-tula-pvp.mjs";
-import {local_anonymous_72_135_17 as __function115_17} from "./modules/78-tula-pvp.mjs";
-import {local_anonymous_75_15_18 as __function115_18} from "./modules/78-tula-pvp.mjs";
-import {local_disarmDodge_19 as __function115_19} from "./modules/78-tula-pvp.mjs";
-import {local_release_20 as __function115_20} from "./modules/78-tula-pvp.mjs";
-import {local_tick_21 as __function115_21} from "./modules/78-tula-pvp.mjs";
-import {local_safeTick_22 as __function115_22} from "./modules/78-tula-pvp.mjs";
-import {local_status_23 as __function115_23} from "./modules/78-tula-pvp.mjs";
-import {local_start_24 as __function115_24} from "./modules/78-tula-pvp.mjs";
-import {local_stop_25 as __function115_25} from "./modules/78-tula-pvp.mjs";
 import {call_KVPV_HONG_MAP_READY_start as __function116_0} from "./modules/79-honghoang-map-ready.mjs";
 import {call_KVPV_HONG_MAP_READY_stop as __function116_1} from "./modules/79-honghoang-map-ready.mjs";
 import {call_KVPV_HONG_MAP_READY_sync as __function116_2} from "./modules/79-honghoang-map-ready.mjs";
@@ -7143,19 +6283,6 @@ import {local_status_5 as __function116_10} from "./modules/79-honghoang-map-rea
 import {local_stop_6 as __function116_11} from "./modules/79-honghoang-map-ready.mjs";
 import {local_start_7 as __function116_12} from "./modules/79-honghoang-map-ready.mjs";
 import {local__handoff_8 as __function116_13} from "./modules/79-honghoang-map-ready.mjs";
-import {call_KVPV_MATHAN_RAGE_start as __function117_0} from "./modules/79-mathan-rage.mjs";
-import {call_KVPV_MATHAN_RAGE_stop as __function117_1} from "./modules/79-mathan-rage.mjs";
-import {call_KVPV_MATHAN_RAGE_sync as __function117_2} from "./modules/79-mathan-rage.mjs";
-import {call_KVPV_MATHAN_RAGE_status as __function117_3} from "./modules/79-mathan-rage.mjs";
-import {call_KVPV_MATHAN_RAGE__handoff as __function117_4} from "./modules/79-mathan-rage.mjs";
-import {local_anonymous_2_1_0 as __function117_5} from "./modules/79-mathan-rage.mjs";
-import {local_ok_1 as __function117_6} from "./modules/79-mathan-rage.mjs";
-import {local_snapshot_2 as __function117_7} from "./modules/79-mathan-rage.mjs";
-import {local_tick_3 as __function117_8} from "./modules/79-mathan-rage.mjs";
-import {local_status_4 as __function117_9} from "./modules/79-mathan-rage.mjs";
-import {local_stop_5 as __function117_10} from "./modules/79-mathan-rage.mjs";
-import {local_start_6 as __function117_11} from "./modules/79-mathan-rage.mjs";
-import {local__handoff_7 as __function117_12} from "./modules/79-mathan-rage.mjs";
 import {call_KVPV_DIET_THO_HAO_AUTO_start as __function118_0} from "./modules/80-diet-tho-hao-auto.mjs";
 import {call_KVPV_DIET_THO_HAO_AUTO_stop as __function118_1} from "./modules/80-diet-tho-hao-auto.mjs";
 import {call_KVPV_DIET_THO_HAO_AUTO_sync as __function118_2} from "./modules/80-diet-tho-hao-auto.mjs";
@@ -7172,69 +6299,6 @@ import {local_stop_7 as __function118_12} from "./modules/80-diet-tho-hao-auto.m
 import {local_start_8 as __function118_13} from "./modules/80-diet-tho-hao-auto.mjs";
 import {local_status_9 as __function118_14} from "./modules/80-diet-tho-hao-auto.mjs";
 import {local__handoff_10 as __function118_15} from "./modules/80-diet-tho-hao-auto.mjs";
-import {local_anonymous_5_1_0 as __function119_0} from "./modules/80-tienma-quyetchien-pvp.mjs";
-import {local_transformSkill_1 as __function119_1} from "./modules/80-tienma-quyetchien-pvp.mjs";
-import {local_castSkill_2 as __function119_2} from "./modules/80-tienma-quyetchien-pvp.mjs";
-import {local_prop_3 as __function119_3} from "./modules/80-tienma-quyetchien-pvp.mjs";
-import {local_id_4 as __function119_4} from "./modules/80-tienma-quyetchien-pvp.mjs";
-import {local_comp_5 as __function119_5} from "./modules/80-tienma-quyetchien-pvp.mjs";
-import {local_me_6 as __function119_6} from "./modules/80-tienma-quyetchien-pvp.mjs";
-import {local_owned_7 as __function119_7} from "./modules/80-tienma-quyetchien-pvp.mjs";
-import {local_map_8 as __function119_8} from "./modules/80-tienma-quyetchien-pvp.mjs";
-import {local_war_9 as __function119_9} from "./modules/80-tienma-quyetchien-pvp.mjs";
-import {local_camp_10 as __function119_10} from "./modules/80-tienma-quyetchien-pvp.mjs";
-import {local_inside_11 as __function119_11} from "./modules/80-tienma-quyetchien-pvp.mjs";
-import {local_alive_12 as __function119_12} from "./modules/80-tienma-quyetchien-pvp.mjs";
-import {local_pos_13 as __function119_13} from "./modules/80-tienma-quyetchien-pvp.mjs";
-import {local_enemy_14 as __function119_14} from "./modules/80-tienma-quyetchien-pvp.mjs";
-import {local_restoreMove_15 as __function119_15} from "./modules/80-tienma-quyetchien-pvp.mjs";
-import {local_applyMove_16 as __function119_16} from "./modules/80-tienma-quyetchien-pvp.mjs";
-import {local_nearest_17 as __function119_17} from "./modules/80-tienma-quyetchien-pvp.mjs";
-import {local_inspect_18 as __function119_18} from "./modules/80-tienma-quyetchien-pvp.mjs";
-import {local_canRun_19 as __function119_19} from "./modules/80-tienma-quyetchien-pvp.mjs";
-import {local_flee_20 as __function119_20} from "./modules/80-tienma-quyetchien-pvp.mjs";
-import {local_attack_21 as __function119_21} from "./modules/80-tienma-quyetchien-pvp.mjs";
-import {local_anonymous_111_11_22 as __function119_22} from "./modules/80-tienma-quyetchien-pvp.mjs";
-import {local_anonymous_112_32_23 as __function119_23} from "./modules/80-tienma-quyetchien-pvp.mjs";
-import {local_anonymous_112_72_24 as __function119_24} from "./modules/80-tienma-quyetchien-pvp.mjs";
-import {local_anonymous_112_128_25 as __function119_25} from "./modules/80-tienma-quyetchien-pvp.mjs";
-import {local_anonymous_115_15_26 as __function119_26} from "./modules/80-tienma-quyetchien-pvp.mjs";
-import {local_tick_27 as __function119_27} from "./modules/80-tienma-quyetchien-pvp.mjs";
-import {local_safeTick_28 as __function119_28} from "./modules/80-tienma-quyetchien-pvp.mjs";
-import {local_schedule_29 as __function119_29} from "./modules/80-tienma-quyetchien-pvp.mjs";
-import {local_status_30 as __function119_30} from "./modules/80-tienma-quyetchien-pvp.mjs";
-import {local_anonymous_160_132_31 as __function119_31} from "./modules/80-tienma-quyetchien-pvp.mjs";
-import {local_stop_32 as __function119_32} from "./modules/80-tienma-quyetchien-pvp.mjs";
-import {local_start_33 as __function119_33} from "./modules/80-tienma-quyetchien-pvp.mjs";
-import {local_anonymous_5_1_0 as __function120_0} from "./modules/81-tranh-ba-tu-phuong-pvp.mjs";
-import {local_prop_1 as __function120_1} from "./modules/81-tranh-ba-tu-phuong-pvp.mjs";
-import {local_id_2 as __function120_2} from "./modules/81-tranh-ba-tu-phuong-pvp.mjs";
-import {local_own_3 as __function120_3} from "./modules/81-tranh-ba-tu-phuong-pvp.mjs";
-import {local_map_4 as __function120_4} from "./modules/81-tranh-ba-tu-phuong-pvp.mjs";
-import {local_entryMap_5 as __function120_5} from "./modules/81-tranh-ba-tu-phuong-pvp.mjs";
-import {local_liveEvent_6 as __function120_6} from "./modules/81-tranh-ba-tu-phuong-pvp.mjs";
-import {local_anonymous_20_65_7 as __function120_7} from "./modules/81-tranh-ba-tu-phuong-pvp.mjs";
-import {local_inside_8 as __function120_8} from "./modules/81-tranh-ba-tu-phuong-pvp.mjs";
-import {local_comp_9 as __function120_9} from "./modules/81-tranh-ba-tu-phuong-pvp.mjs";
-import {local_transformSkill_10 as __function120_10} from "./modules/81-tranh-ba-tu-phuong-pvp.mjs";
-import {local_me_11 as __function120_11} from "./modules/81-tranh-ba-tu-phuong-pvp.mjs";
-import {local_releaseMoveBoost_12 as __function120_12} from "./modules/81-tranh-ba-tu-phuong-pvp.mjs";
-import {local_applyMoveBoost_13 as __function120_13} from "./modules/81-tranh-ba-tu-phuong-pvp.mjs";
-import {local_enemy_14 as __function120_14} from "./modules/81-tranh-ba-tu-phuong-pvp.mjs";
-import {local_ready_15 as __function120_15} from "./modules/81-tranh-ba-tu-phuong-pvp.mjs";
-import {local_anonymous_44_64_16 as __function120_16} from "./modules/81-tranh-ba-tu-phuong-pvp.mjs";
-import {local_approach_17 as __function120_17} from "./modules/81-tranh-ba-tu-phuong-pvp.mjs";
-import {local_tick_18 as __function120_18} from "./modules/81-tranh-ba-tu-phuong-pvp.mjs";
-import {local_anonymous_87_67_19 as __function120_19} from "./modules/81-tranh-ba-tu-phuong-pvp.mjs";
-import {local_anonymous_88_22_20 as __function120_20} from "./modules/81-tranh-ba-tu-phuong-pvp.mjs";
-import {local_anonymous_89_25_21 as __function120_21} from "./modules/81-tranh-ba-tu-phuong-pvp.mjs";
-import {local_anonymous_93_18_22 as __function120_22} from "./modules/81-tranh-ba-tu-phuong-pvp.mjs";
-import {local_wrapped_23 as __function120_23} from "./modules/81-tranh-ba-tu-phuong-pvp.mjs";
-import {local_safeTick_24 as __function120_24} from "./modules/81-tranh-ba-tu-phuong-pvp.mjs";
-import {local_start_25 as __function120_25} from "./modules/81-tranh-ba-tu-phuong-pvp.mjs";
-import {local_stop_26 as __function120_26} from "./modules/81-tranh-ba-tu-phuong-pvp.mjs";
-import {local_calibrateHere_27 as __function120_27} from "./modules/81-tranh-ba-tu-phuong-pvp.mjs";
-import {local_status_28 as __function120_28} from "./modules/81-tranh-ba-tu-phuong-pvp.mjs";
 import {call_KVPV_MOVE_VISUAL99_tick as __function121_0} from "./modules/82-move-visual99.mjs";
 import {call_KVPV_MOVE_VISUAL99_stop as __function121_1} from "./modules/82-move-visual99.mjs";
 import {call_KVPV_MOVE_VISUAL99_status as __function121_2} from "./modules/82-move-visual99.mjs";
@@ -7262,24 +6326,6 @@ import {local_anonymous_34_99_7 as __function122_11} from "./modules/83-movement
 import {local_report_8 as __function122_12} from "./modules/83-movement-observer.mjs";
 import {local_anonymous_35_70_9 as __function122_13} from "./modules/83-movement-observer.mjs";
 import {local_stop_10 as __function122_14} from "./modules/83-movement-observer.mjs";
-import {call_KVPV_BASIC310_UNIVERSAL_status as __function123_0} from "./modules/84-basic310-universal.mjs";
-import {call_KVPV_BASIC310_UNIVERSAL_tick as __function123_1} from "./modules/84-basic310-universal.mjs";
-import {call_KVPV_BASIC310_UNIVERSAL_stop as __function123_2} from "./modules/84-basic310-universal.mjs";
-import {local_anonymous_3_1_0 as __function123_3} from "./modules/84-basic310-universal.mjs";
-import {local_own_1 as __function123_4} from "./modules/84-basic310-universal.mjs";
-import {local_pos_2 as __function123_5} from "./modules/84-basic310-universal.mjs";
-import {local_get_3 as __function123_6} from "./modules/84-basic310-universal.mjs";
-import {local_excluded_4 as __function123_7} from "./modules/84-basic310-universal.mjs";
-import {local_crystalScope_5 as __function123_8} from "./modules/84-basic310-universal.mjs";
-import {local_releaseCrystalGuard_6 as __function123_9} from "./modules/84-basic310-universal.mjs";
-import {local_installCrystalGuard_7 as __function123_10} from "./modules/84-basic310-universal.mjs";
-import {local_wrapper_8 as __function123_11} from "./modules/84-basic310-universal.mjs";
-import {local_priority_9 as __function123_12} from "./modules/84-basic310-universal.mjs";
-import {local_tick_10 as __function123_13} from "./modules/84-basic310-universal.mjs";
-import {local_anonymous_48_26_11 as __function123_14} from "./modules/84-basic310-universal.mjs";
-import {local_anonymous_67_25_12 as __function123_15} from "./modules/84-basic310-universal.mjs";
-import {local_stop_13 as __function123_16} from "./modules/84-basic310-universal.mjs";
-import {local_status_14 as __function123_17} from "./modules/84-basic310-universal.mjs";
 import {local_anonymous_3_1_0 as __function124_0} from "./modules/85-le-hoi-khu-thu-boss.mjs";
 import {local_own_1 as __function124_1} from "./modules/85-le-hoi-khu-thu-boss.mjs";
 import {local_map_2 as __function124_2} from "./modules/85-le-hoi-khu-thu-boss.mjs";
@@ -7296,35 +6342,6 @@ import {local_anonymous_43_140_12 as __function124_12} from "./modules/85-le-hoi
 import {local_calibrateHere_13 as __function124_13} from "./modules/85-le-hoi-khu-thu-boss.mjs";
 import {local_stop_14 as __function124_14} from "./modules/85-le-hoi-khu-thu-boss.mjs";
 import {local_status_15 as __function124_15} from "./modules/85-le-hoi-khu-thu-boss.mjs";
-import {local_anonymous_1_1_0 as __function125_0} from "./modules/86-dinh-cao-basic-combo.mjs";
-import {local_isBasic_1 as __function125_1} from "./modules/86-dinh-cao-basic-combo.mjs";
-import {local_own_2 as __function125_2} from "./modules/86-dinh-cao-basic-combo.mjs";
-import {local_map_3 as __function125_3} from "./modules/86-dinh-cao-basic-combo.mjs";
-import {local_entryMap_4 as __function125_4} from "./modules/86-dinh-cao-basic-combo.mjs";
-import {local_peakInside_5 as __function125_5} from "./modules/86-dinh-cao-basic-combo.mjs";
-import {local_honorInside_6 as __function125_6} from "./modules/86-dinh-cao-basic-combo.mjs";
-import {local_territoryInside_7 as __function125_7} from "./modules/86-dinh-cao-basic-combo.mjs";
-import {local_eightInside_8 as __function125_8} from "./modules/86-dinh-cao-basic-combo.mjs";
-import {local_siegeInside_9 as __function125_9} from "./modules/86-dinh-cao-basic-combo.mjs";
-import {local_anonymous_19_118_10 as __function125_10} from "./modules/86-dinh-cao-basic-combo.mjs";
-import {local_inside_11 as __function125_11} from "./modules/86-dinh-cao-basic-combo.mjs";
-import {local_role_12 as __function125_12} from "./modules/86-dinh-cao-basic-combo.mjs";
-import {local_component_13 as __function125_13} from "./modules/86-dinh-cao-basic-combo.mjs";
-import {local_restoreHook_14 as __function125_14} from "./modules/86-dinh-cao-basic-combo.mjs";
-import {local_restoreMove_15 as __function125_15} from "./modules/86-dinh-cao-basic-combo.mjs";
-import {local_movement_16 as __function125_16} from "./modules/86-dinh-cao-basic-combo.mjs";
-import {local_attachSelector_17 as __function125_17} from "./modules/86-dinh-cao-basic-combo.mjs";
-import {local_fn_18 as __function125_18} from "./modules/86-dinh-cao-basic-combo.mjs";
-import {local_anonymous_36_55_19 as __function125_19} from "./modules/86-dinh-cao-basic-combo.mjs";
-import {local_anonymous_36_136_20 as __function125_20} from "./modules/86-dinh-cao-basic-combo.mjs";
-import {local_attachCombat_21 as __function125_21} from "./modules/86-dinh-cao-basic-combo.mjs";
-import {local_fn_22 as __function125_22} from "./modules/86-dinh-cao-basic-combo.mjs";
-import {local_approach_23 as __function125_23} from "./modules/86-dinh-cao-basic-combo.mjs";
-import {local_tick_24 as __function125_24} from "./modules/86-dinh-cao-basic-combo.mjs";
-import {local_anonymous_76_152_25 as __function125_25} from "./modules/86-dinh-cao-basic-combo.mjs";
-import {local_start_26 as __function125_26} from "./modules/86-dinh-cao-basic-combo.mjs";
-import {local_stop_27 as __function125_27} from "./modules/86-dinh-cao-basic-combo.mjs";
-import {local_status_28 as __function125_28} from "./modules/86-dinh-cao-basic-combo.mjs";
 import {call_KVPV_TIEN_DUYEN_DAI_CHIEN_start as __function126_0} from "./modules/86-tien-duyen-dai-chien.mjs";
 import {call_KVPV_TIEN_DUYEN_DAI_CHIEN_stop as __function126_1} from "./modules/86-tien-duyen-dai-chien.mjs";
 import {call_KVPV_TIEN_DUYEN_DAI_CHIEN_tick as __function126_2} from "./modules/86-tien-duyen-dai-chien.mjs";
@@ -14926,18 +13943,15 @@ export const moduleInitializers=Object.freeze({
   "00-boss-recovery.js":__initialize1,
   "00-boss-session.js":__initialize2,
   "00-bot-manager.js":__initialize136,
-  "00-combat-metrics.js":__initialize3,
   "00-daily-clock.js":__initialize4,
   "00-far-scope.js":__initialize5,
   "00-manual-entry-policy.js":__initialize6,
   "00-material-reserve.js":__initialize7,
   "00-preflight.js":__initialize8,
-  "00-skill-async-observer.js":__initialize9,
   "00-skill-pacing.js":__initialize10,
   "00-spending-policy.js":__initialize12,
   "00-territory-loot.js":__initialize13,
   "00-thienquan-scope.js":__initialize14,
-  "00-tq-basic-profile.js":__initialize15,
   "01-parallel-actions.js":__initialize17,
   "01-quest-priority.js":__initialize18,
   "01-red-dot-module.js":__initialize19,
@@ -14947,18 +13961,9 @@ export const moduleInitializers=Object.freeze({
   "04-engine.js":__initialize23,
   "05-event-manager.js":__initialize24,
   "06-range.js":__initialize25,
-  "07-th300-hitrun-compat.js":__initialize26,
-  "07-tuyet-hoc.js":__initialize27,
-  "08-range-evidence.js":__initialize28,
-  "09-boss-unified.js":__initialize29,
-  "09-combat-engine.js":__initialize30,
   "09-modes.js":__initialize31,
   "09-range-keeper310.js":__initialize32,
-  "09-tq-ma-than.js":__initialize35,
-  "10-experimental-boost.js":__initialize36,
   "11-auto-tianquan.js":__initialize39,
-  "12-basic-outside.js":__initialize40,
-  "13-transform-skills.js":__initialize41,
   "14-eight-floor.js":__initialize42,
   "15-honor-targets.js":__initialize43,
   "16-phu-van-th.js":__initialize44,
@@ -14981,8 +13986,6 @@ export const moduleInitializers=Object.freeze({
   "31-four-async-scans.js":__initialize61,
   "31-map-task-radar.js":__initialize62,
   "31-skill-rewards.js":__initialize63,
-  "32-combat-stall.js":__initialize64,
-  "32-xa-menh-lv2-cd0.js":__initialize67,
   "33-progress-planner.js":__initialize68,
   "34-co-bao-native.js":__initialize69,
   "34-fabao-treasure.js":__initialize70,
@@ -14999,14 +14002,12 @@ export const moduleInitializers=Object.freeze({
   "47-boss-team.js":__initialize83,
   "48-guild-boss.js":__initialize84,
   "49-adventure.js":__initialize85,
-  "50-companion-combat.js":__initialize86,
   "51-demon-king-recovery.js":__initialize87,
   "52-item-trace.js":__initialize88,
   "55-crystal-capture.js":__initialize89,
   "56-free-treasure.js":__initialize90,
   "57-free-daily-bag.js":__initialize91,
   "58-idle-daily.js":__initialize92,
-  "59-road-cadence.js":__initialize93,
   "60-quiz-auto.js":__initialize94,
   "61-peak-chest.js":__initialize95,
   "62-event-priority.js":__initialize96,
@@ -15019,26 +14020,16 @@ export const moduleInitializers=Object.freeze({
   "68-festival-free.js":__initialize103,
   "69-marry-rewards.js":__initialize104,
   "70-four-worship.js":__initialize105,
-  "71-kiem-khieu-basic.js":__initialize106,
   "71-kiem-khieu.js":__initialize107,
   "72-bag-open-session.js":__initialize108,
   "72-desktop-control.js":__initialize109,
   "73-frame-click.js":__initialize110,
   "74-tien-ton-native-auto.js":__initialize111,
-  "75-pvp-luofeng.js":__initialize112,
-  "76-trutien-pvp.js":__initialize113,
-  "77-strongest-team-pvp.js":__initialize114,
-  "78-tula-pvp.js":__initialize115,
   "79-honghoang-map-ready.js":__initialize116,
-  "79-mathan-rage.js":__initialize117,
   "80-diet-tho-hao-auto.js":__initialize118,
-  "80-tienma-quyetchien-pvp.js":__initialize119,
-  "81-tranh-ba-tu-phuong-pvp.js":__initialize120,
   "82-move-visual99.js":__initialize121,
   "83-movement-observer.js":__initialize122,
-  "84-basic310-universal.js":__initialize123,
   "85-le-hoi-khu-thu-boss.js":__initialize124,
-  "86-dinh-cao-basic-combo.js":__initialize125,
   "86-tien-duyen-dai-chien.js":__initialize126,
   "86-xianfu-tasks.js":__initialize127,
   "87-crossserver-achievements.js":__initialize128,
@@ -15055,18 +14046,15 @@ export const moduleApis=Object.freeze({
   "00-boss-recovery.js":__api1,
   "00-boss-session.js":__api2,
   "00-bot-manager.js":__api136,
-  "00-combat-metrics.js":__api3,
   "00-daily-clock.js":__api4,
   "00-far-scope.js":__api5,
   "00-manual-entry-policy.js":__api6,
   "00-material-reserve.js":__api7,
   "00-preflight.js":__api8,
-  "00-skill-async-observer.js":__api9,
   "00-skill-pacing.js":__api10,
   "00-spending-policy.js":__api12,
   "00-territory-loot.js":__api13,
   "00-thienquan-scope.js":__api14,
-  "00-tq-basic-profile.js":__api15,
   "01-parallel-actions.js":__api17,
   "01-quest-priority.js":__api18,
   "01-red-dot-module.js":__api19,
@@ -15076,18 +14064,9 @@ export const moduleApis=Object.freeze({
   "04-engine.js":__api23,
   "05-event-manager.js":__api24,
   "06-range.js":__api25,
-  "07-th300-hitrun-compat.js":__api26,
-  "07-tuyet-hoc.js":__api27,
-  "08-range-evidence.js":__api28,
-  "09-boss-unified.js":__api29,
-  "09-combat-engine.js":__api30,
   "09-modes.js":__api31,
   "09-range-keeper310.js":__api32,
-  "09-tq-ma-than.js":__api35,
-  "10-experimental-boost.js":__api36,
   "11-auto-tianquan.js":__api39,
-  "12-basic-outside.js":__api40,
-  "13-transform-skills.js":__api41,
   "14-eight-floor.js":__api42,
   "15-honor-targets.js":__api43,
   "16-phu-van-th.js":__api44,
@@ -15110,8 +14089,6 @@ export const moduleApis=Object.freeze({
   "31-four-async-scans.js":__api61,
   "31-map-task-radar.js":__api62,
   "31-skill-rewards.js":__api63,
-  "32-combat-stall.js":__api64,
-  "32-xa-menh-lv2-cd0.js":__api67,
   "33-progress-planner.js":__api68,
   "34-co-bao-native.js":__api69,
   "34-fabao-treasure.js":__api70,
@@ -15128,14 +14105,12 @@ export const moduleApis=Object.freeze({
   "47-boss-team.js":__api83,
   "48-guild-boss.js":__api84,
   "49-adventure.js":__api85,
-  "50-companion-combat.js":__api86,
   "51-demon-king-recovery.js":__api87,
   "52-item-trace.js":__api88,
   "55-crystal-capture.js":__api89,
   "56-free-treasure.js":__api90,
   "57-free-daily-bag.js":__api91,
   "58-idle-daily.js":__api92,
-  "59-road-cadence.js":__api93,
   "60-quiz-auto.js":__api94,
   "61-peak-chest.js":__api95,
   "62-event-priority.js":__api96,
@@ -15148,26 +14123,16 @@ export const moduleApis=Object.freeze({
   "68-festival-free.js":__api103,
   "69-marry-rewards.js":__api104,
   "70-four-worship.js":__api105,
-  "71-kiem-khieu-basic.js":__api106,
   "71-kiem-khieu.js":__api107,
   "72-bag-open-session.js":__api108,
   "72-desktop-control.js":__api109,
   "73-frame-click.js":__api110,
   "74-tien-ton-native-auto.js":__api111,
-  "75-pvp-luofeng.js":__api112,
-  "76-trutien-pvp.js":__api113,
-  "77-strongest-team-pvp.js":__api114,
-  "78-tula-pvp.js":__api115,
   "79-honghoang-map-ready.js":__api116,
-  "79-mathan-rage.js":__api117,
   "80-diet-tho-hao-auto.js":__api118,
-  "80-tienma-quyetchien-pvp.js":__api119,
-  "81-tranh-ba-tu-phuong-pvp.js":__api120,
   "82-move-visual99.js":__api121,
   "83-movement-observer.js":__api122,
-  "84-basic310-universal.js":__api123,
   "85-le-hoi-khu-thu-boss.js":__api124,
-  "86-dinh-cao-basic-combo.js":__api125,
   "86-tien-duyen-dai-chien.js":__api126,
   "86-xianfu-tasks.js":__api127,
   "87-crossserver-achievements.js":__api128,
@@ -15204,10 +14169,7 @@ export function initializeAll(){
   __safeInit('0',()=>{__initialize0();});
   __safeInit('5',()=>{__initialize5();});
   __safeInit('14',()=>{__initialize14();});
-  __safeInit('3',()=>{__initialize3();});
   __safeInit('10',()=>{__initialize10();});
-  __safeInit('15',()=>{__initialize15();});
-  __safeInit('9',()=>{__initialize9();});
   __safeInit('13',()=>{__initialize13();});
   __safeInit('96',()=>{__initialize96();});
   __safeInit('20',()=>{__initialize20();});
@@ -15215,9 +14177,6 @@ export function initializeAll(){
   __safeInit('22',()=>{__initialize22();});
   __safeInit('24',()=>{__initialize24();});
   __safeInit('25',()=>{__initialize25();});
-  __safeInit('28',()=>{__initialize28();});
-  __safeInit('67',()=>{__initialize67();});
-  __safeInit('64',()=>{__initialize64();});
   __safeInit('78',()=>{__initialize78();});
   __safeInit('79',()=>{__initialize79();});
   __safeInit('81',()=>{__initialize81();});
@@ -15225,7 +14184,6 @@ export function initializeAll(){
   __safeInit('83',()=>{__initialize83();});
   __safeInit('116',()=>{__initialize116();});
   __safeInit('122',()=>{__initialize122();});
-  __safeInit('123',()=>{__initialize123();});
   __safeInit('19',()=>{__initialize19();});
   __safeInit('17',()=>{__initialize17();});
   __safeInit('18',()=>{__initialize18();});
@@ -15249,16 +14207,9 @@ export function initializeAll(){
   __safeInit('85',()=>{__initialize85();});
   __safeInit('97',()=>{__initialize97();});
   __safeInit('132',()=>{__initialize132();});
-  __safeInit('27',()=>{__initialize27();});
-  __safeInit('26',()=>{__initialize26();});
   __safeInit('31',()=>{__initialize31();});
-  __safeInit('30',()=>{__initialize30();});
   __safeInit('32',()=>{__initialize32();});
-  __safeInit('35',()=>{__initialize35();});
-  __safeInit('36',()=>{__initialize36();});
   __safeInit('39',()=>{__initialize39();});
-  __safeInit('40',()=>{__initialize40();});
-  __safeInit('41',()=>{__initialize41();});
   __safeInit('42',()=>{__initialize42();});
   __safeInit('43',()=>{__initialize43();});
   __safeInit('44',()=>{__initialize44();});
@@ -15269,15 +14220,11 @@ export function initializeAll(){
   __safeInit('54',()=>{__initialize54();});
   __safeInit('126',()=>{__initialize126();});
   __safeInit('84',()=>{__initialize84();});
-  __safeInit('86',()=>{__initialize86();});
   __safeInit('87',()=>{__initialize87();});
-  __safeInit('106',()=>{__initialize106();});
   __safeInit('107',()=>{__initialize107();});
   __safeInit('111',()=>{__initialize111();});
-  __safeInit('117',()=>{__initialize117();});
   __safeInit('118',()=>{__initialize118();});
   __safeInit('124',()=>{__initialize124();});
-  __safeInit('125',()=>{__initialize125();});
   __safeInit('49',()=>{__initialize49();});
   __safeInit('50',()=>{__initialize50();});
   __safeInit('51',()=>{__initialize51();});
@@ -15292,7 +14239,6 @@ export function initializeAll(){
   __safeInit('90',()=>{__initialize90();});
   __safeInit('91',()=>{__initialize91();});
   __safeInit('92',()=>{__initialize92();});
-  __safeInit('93',()=>{__initialize93();});
   __safeInit('94',()=>{__initialize94();});
   __safeInit('95',()=>{__initialize95();});
   __safeInit('98',()=>{__initialize98();});
@@ -15309,12 +14255,6 @@ export function initializeAll(){
   __safeInit('121',()=>{__initialize121();});
   __safeInit('131',()=>{__initialize131();});
   __safeInit('100',()=>{__initialize100();});
-  __safeInit('112',()=>{__initialize112();});
-  __safeInit('113',()=>{__initialize113();});
-  __safeInit('114',()=>{__initialize114();});
-  __safeInit('115',()=>{__initialize115();});
-  __safeInit('119',()=>{__initialize119();});
-  __safeInit('120',()=>{__initialize120();});
   __safeInit('133',()=>{__initialize133();});
   __safeInit('134',()=>{__initialize134();});
   __safeInit('135',()=>{__initialize135();});

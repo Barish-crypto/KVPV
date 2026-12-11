@@ -24,8 +24,10 @@ const lifecycleSchema=Object.fromEntries(esmManifest.modules.flatMap(module=>{
   !['KVPV_DESKTOP_CONTROL','KVPV_CHECK','KVPV_V1'].includes(api));
  return apis.length?[ [module.name,apis] ]:[];
 }));
+const manifestNames=new Set(esmManifest.modules.map(m=>m.name));
 const schema={...lifecycleSchema};
 for(const [file,value]of Object.entries(baseSchema)){
+ if(!manifestNames.has(file))continue;
  const names=[...(Array.isArray(schema[file])?schema[file]:schema[file]?[schema[file]]:[]),
   ...(Array.isArray(value)?value:[value])];
  const unique=[...new Set(names)];
