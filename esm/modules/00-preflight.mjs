@@ -2,7 +2,8 @@
  * Kiểm tra game và nhân vật đã sẵn sàng trước khi module khác chạy.
  * window.KVPV_CHECK() chỉ đọc trạng thái bundle. Không start combat, không mở map, không gửi RPC.
  */
-import {getKVPV_BOSS_LOG as __getKVPV0,getKVPV_RANGE_KEEP310 as __getKVPV2,getKVPV_RED_DOT_MODULE as __getKVPV3,getKVPV_V1 as __getKVPV4} from '../api.mjs';
+import {getKVPV_BOSS_LOG as __getKVPV0,getKVPV_COMBAT_ENGINE as __getKVPV2,getKVPV_RED_DOT_MODULE as __getKVPV3,getKVPV_V1 as __getKVPV4} from '../api.mjs';
+import {call_KVPV_COMBAT_ENGINE_status as __callKVPV0} from "./09-combat-engine.mjs";
 export function call_KVPV_CHECK(...args){const target=globalThis;const fn=globalThis;if(typeof fn!=='function')throw Error("KVPV_CHECK is not available");return Reflect.apply(fn,target,args);}
 function __captureESMFunction(fn,name){
   if(fn.name!==name)Object.defineProperty(fn,"name",{value:name,configurable:true});
@@ -52,7 +53,7 @@ __esmLocal2=check;
 
     check('actor identity',__captureESMFunction((__esmLocal4=(()=>String(W.__KVPV_OWN_ACTOR_ID||'')!==''&&String(W.__KVPV_OWN_ACTOR_ID)===String(W._Ba?._rJ?._O$?.ins?.actorId??''))),""));
     check('Red-dot progression core',__captureESMFunction((__esmLocal5=(()=>typeof __getKVPV3()?.start==='function'&&typeof __getKVPV3()?.register==='function')),""));
-    check('standoff 310 keeper',__captureESMFunction((__esmLocal6=(()=>typeof __getKVPV2()?.status==='function')),""));
+    check('single Boss combat',__captureESMFunction((__esmLocal6=(()=>typeof __getKVPV2()?.status==='function'&&__callKVPV0()?.singleSender===true)),""));
     check('combat log',__captureESMFunction((__esmLocal7=(()=>typeof __getKVPV0()?.start==='function')),""));
     const rustCore=W.__KVPV_RUST_CORE;
     if(typeof rustCore?.preflightReady!=='function')throw Error('Rust/WASM preflight core unavailable');

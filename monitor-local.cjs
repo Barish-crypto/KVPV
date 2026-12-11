@@ -19,6 +19,7 @@ const PRESET_DEFS = Object.freeze({
     ],
     start: [
       'KVPV_TQ_AUTO_CONTROL',
+      'KVPV_TH300',
       'KVPV_RANGE_KEEP310'
     ]
   }),
@@ -26,6 +27,7 @@ const PRESET_DEFS = Object.freeze({
     stop: [],
     start: [
       'KVPV_TQ_AUTO_CONTROL',
+      'KVPV_TH300',
       'KVPV_RANGE_KEEP310',
       'KVPV_DAILY',
       'KVPV_BEAST_ISLAND',
@@ -72,8 +74,9 @@ const EVAL_EXPR = `(()=>{
     reason:String(rk.reason||'')
   }:null;
   const labels={
-    KVPV_RANGE_KEEP310:'Giữ vòng 310',
     KVPV_TQ_AUTO_CONTROL:'Thiên Quan',
+    KVPV_TH300:'Combat TH300',
+    KVPV_RANGE_KEEP310:'Giữ vòng 310',
     KVPV_DAILY:'Daily (05-17h)',
     KVPV_TQ_FOCUS:'Đêm chỉ TQ (22-05h)',
     KVPV_BEAST_ISLAND:'Thần Thú Đảo',
@@ -84,6 +87,8 @@ const EVAL_EXPR = `(()=>{
     KVPV_RED_DOT_MODULE:'Chấm Đỏ',
     KVPV_QUEST_GOALS:'Mục tiêu NV',
     KVPV_PROGRESS_PLANNER:'Farm nguyên liệu',
+    KVPV_COMBAT_ENGINE:'Combat Engine',
+    KVPV_CAST_STALL_BOT:'Cast Stall Bot',
     KVPV_EVENT_PRIORITY:'Ưu tiên sự kiện',
     KVPV_QUEST_PRIORITY:'Ưu tiên nhiệm vụ'
   };
@@ -109,7 +114,8 @@ const EVAL_EXPR = `(()=>{
     const st=k==='KVPV_RANGE_KEEP310'&&rk?rk:(typeof api.status==='function'?s(()=>api.status(false)):(typeof api.quickState==='function'?s(()=>api.quickState()):null));
     if(!hasStart&&!hasStop&&!st)continue;
     let on=false;
-    if(k==='KVPV_TQ_AUTO_CONTROL')on=st?.requested===true||st?.running===true||st?.enabled===true;
+    if(k==='KVPV_TH300')on=W.KVPV_TH300_RUNNING===true||st?.running===true;
+    else if(k==='KVPV_TQ_AUTO_CONTROL')on=st?.requested===true||st?.running===true||st?.enabled===true;
     else if(k==='KVPV_DAILY')on=st?.running===true;
     else if(st&&typeof st==='object')on=st.running===true||st.enabled===true||st.active===true||st.on===true;
     const reason=st&&typeof st==='object'?String(st.reason||st.lastReason||st.blockedBy||st.phase||st.job||st.mode||''):'';
