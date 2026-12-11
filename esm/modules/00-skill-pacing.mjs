@@ -227,14 +227,19 @@ function farGoal(far){
 }
 function farMin(){return Number(window.KVPV_FAR_STANDOFF?.min??(farStandoffOff()?FAR_MELEE_MIN:FAR_RING_MIN));}
 function farMax(){return Number(window.KVPV_FAR_STANDOFF?.max??(farStandoffOff()?FAR_MELEE_MAX:FAR_RING_MAX));}
+function bosslessStageWave(scope){
+  return scope?.inside===true&&String(scope?.kind??'')==='THIEN'+'_QUAN'&&
+    Number(scope?.type)===35&&scope?.stageBossMatches===false;
+}
 function maFarScope(scope=window.KVPV_FAR_SCOPE?.status?.()){
+  if(bosslessStageWave(scope))return '';
   const kind=String(scope?.kind??'');
   return FAR_RING_SCOPES.includes(kind)?kind:'';
 }
 function maStillScope(scope=window.KVPV_FAR_SCOPE?.status?.()){
   // The standing ring is suspended during the melee trial; the scope itself
   // stays recognized so the orbit can guide the player to the closer band.
-  if(farStandoffOff())return '';
+  if(farStandoffOff()||bosslessStageWave(scope))return '';
   const kind=String(scope?.kind??'');
   return stillScopes.includes(kind)?kind:'';
 }
