@@ -43,11 +43,10 @@ export function initialize(){
 (__captureESMFunction((__esmLocal0=(() => {
 
   const W=window,OFF_KEY='kvpv.linhlung.off.';
-  // Persisted "the user asked for this off" latch, on by default: only an explicit
-  // start({force:true}) writes '0'. In-memory only, the 1s autoArm timer re-armed
-  // the tower after every reload and the map was re-entered forever.
+  // Persisted manual-stop latch: off only when explicitly stopped ('1').
+  // Default is enabled so autoArm / quest-goals / progress-planner can run.
   function offStore(){return OFF_KEY+String(W.__KVPV_OWN_ACTOR_ID||'');}
-  function readOff(){try{return W.localStorage?.getItem?.(offStore())!=='0';}catch(_){return true;}}
+  function readOff(){try{return W.localStorage?.getItem?.(offStore())==='1';}catch(_){return false;}}
   function writeOff(on){try{W.localStorage?.setItem?.(offStore(),on?'1':'0');}catch(_){}}
   let enabled=__getKVPV2()?.enabled===true,manualStopped=readOff(),lastAutoAt=0,lastAutoScope='',focusPaused=false,lastAutoBlocked='',timer=null,focusHook=null;
   const schedule=__getKVPV5()?.timers?.setInterval??W.setInterval;
