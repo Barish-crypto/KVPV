@@ -300,6 +300,7 @@ h1{margin:0;font-size:18px;letter-spacing:-.01em}
 .bar{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
 .bar input{background:var(--bg);border:1px solid var(--line);color:#f8fafc;padding:6px 10px;border-radius:7px;min-width:210px;flex:1;font:inherit}
 .bar input:focus{outline:none;border-color:var(--acc)}
+.bar select{background:var(--panel2);border:1px solid var(--line);color:#cbd5e1;padding:5px 8px;border-radius:7px;font:12px/1.3 inherit;cursor:pointer}
 .btn{background:var(--panel2);border:1px solid var(--line);color:#cbd5e1;padding:5px 10px;border-radius:7px;cursor:pointer;font:12px/1.3 inherit;white-space:nowrap}
 .btn:hover:not(:disabled){border-color:var(--acc);color:#fff}
 .btn:disabled{opacity:.5;cursor:wait}
@@ -367,29 +368,50 @@ button.pill:disabled{opacity:.5;cursor:wait}
     <span class="sep"></span>
   </div>
   <button id="refreshBtn" class="btn" title="Phím tắt: r" onclick="refresh(true)">Làm mới ngay</button>
+  <select id="intervalSel" title="Chu kỳ tự động cập nhật" onchange="setIntervalMs(Number(this.value))">
+    <option value="300000" selected>Mỗi 5 phút</option>
+    <option value="60000">Mỗi 1 phút</option>
+    <option value="30000">Mỗi 30 giây</option>
+    <option value="10000">Mỗi 10 giây</option>
+    <option value="2000">Mỗi 2 giây</option>
+  </select>
   <button id="autoBtn" class="btn" onclick="toggleAuto()">Tạm dừng tự động</button>
 </div>
 <div id="root" class="grid"></div>
 <div id="toast" class="toast"></div>
 <script>
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let lastData=null,filterMode='all',toastTimer=null,autoRefresh=true,refreshTimer=null,inFlight=false;
+let lastData=null,filterMode='all',toastTimer=null,autoRefresh=true,intervalMs=300000,nextRefreshAt=0,inFlight=false;
 const openOthers=new Set();
 const scrollByActor=new Map();
 function showToast(msg){const el=document.getElementById('toast');el.textContent=msg;el.style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>{el.style.display='none';},2600);}
 function setFilter(f,btn){filterMode=f;document.querySelectorAll('.btn[data-f]').forEach(b=>b.classList.remove('active'));btn.classList.add('active');render();}
+function fmtDur(ms){const s=Math.max(0,Math.ceil(ms/1000));const m=Math.floor(s/60),r=s%60;return m>0?(m+':'+String(r).padStart(2,'0')):(r+'s');}
+function fmtCycle(ms){return ms>=60000?(Math.round(ms/60000)+'p'):(Math.round(ms/1000)+'s');}
+function updateMeta(){
+  if(!lastData)return;
+  const t=new Date(lastData.at||Date.now()).toLocaleTimeString('vi-VN');
+  const tail=autoRefresh?(' · Tự động '+fmtCycle(intervalMs)+(nextRefreshAt?' (còn '+fmtDur(nextRefreshAt-Date.now())+')':'')):' · Đang tạm dừng';
+  document.getElementById('meta').textContent='Cập nhật: '+t+' · CDP cổng '+lastData.cdpPort+' · Nhân vật: '+(lastData.rows?.length||0)+tail;
+}
+function setIntervalMs(ms){
+  intervalMs=Number.isFinite(ms)&&ms>=2000?ms:300000;
+  if(autoRefresh)nextRefreshAt=Date.now()+intervalMs;
+  updateMeta();
+}
 function toggleAuto(){
   autoRefresh=!autoRefresh;
   const btn=document.getElementById('autoBtn');
   btn.textContent=autoRefresh?'Tạm dừng tự động':'Tiếp tục tự động';
   btn.classList.toggle('paused',!autoRefresh);
-  if(autoRefresh){scheduleRefresh();refresh(false);}
-  else{clearInterval(refreshTimer);refreshTimer=null;}
+  if(autoRefresh){nextRefreshAt=Date.now()+intervalMs;refresh(false);}
+  else{nextRefreshAt=0;updateMeta();}
 }
-function scheduleRefresh(){
-  clearInterval(refreshTimer);
-  if(autoRefresh)refreshTimer=setInterval(()=>refresh(false),2000);
-}
+setInterval(()=>{
+  if(!autoRefresh||inFlight||!nextRefreshAt)return;
+  if(Date.now()>=nextRefreshAt)refresh(false);
+  else updateMeta();
+},1000);
 function onOtherToggle(actor,isOpen){if((document.getElementById('q').value||'').trim())return;if(isOpen)openOthers.add(actor);else openOthers.delete(actor);}
 async function toggleMod(btn,actor,id,nextOn){
   btn.disabled=true;
@@ -490,10 +512,10 @@ async function refresh(manual){
   if(manual&&btn)btn.disabled=true;
   try{
     lastData=await fetch('/api/status').then(x=>x.json());
-    const t=new Date(lastData.at||Date.now()).toLocaleTimeString('vi-VN');
-    document.getElementById('meta').textContent='Cập nhật: '+t+' · CDP cổng '+lastData.cdpPort+' · Nhân vật: '+(lastData.rows?.length||0)+(autoRefresh?' · Tự động 2s':' · Đang tạm dừng');
+    if(autoRefresh)nextRefreshAt=Date.now()+intervalMs;
+    updateMeta();
     render();
-  }catch(e){document.getElementById('meta').textContent='Lỗi: '+e.message;}
+  }catch(e){document.getElementById('meta').textContent='Lỗi: '+e.message;if(autoRefresh)nextRefreshAt=Date.now()+intervalMs;}
   finally{inFlight=false;if(manual&&btn)btn.disabled=false;}
 }
 document.addEventListener('keydown',e=>{
@@ -502,7 +524,7 @@ document.addEventListener('keydown',e=>{
   else if(e.key==='Escape'&&document.activeElement===inp){inp.value='';inp.blur();render();}
   else if((e.key==='r'||e.key==='R')&&document.activeElement!==inp&&!e.ctrlKey&&!e.metaKey&&!e.altKey){refresh(true);}
 });
-refresh(false);scheduleRefresh();
+refresh(false);
 </script></body></html>`;
 
 const server = http.createServer(async (req, res) => {
