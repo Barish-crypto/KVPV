@@ -55,6 +55,12 @@ const EVAL_EXPR = `(()=>{
   const scope=s(()=>W.KVPV_FAR_SCOPE?.status?.())||{};
   const tqFocus=s(()=>W.KVPV_TQ_FOCUS?.status?.())||{};
   const rk=s(()=>W.KVPV_RANGE_KEEP310?.status?.())||null;
+  const th=s(()=>W.KVPV_TH300?.status?.(false))||null;
+  const th300=th?{
+    on:W.KVPV_TH300_RUNNING===true||th.running===true,
+    casts:Number.isFinite(Number(th.fastCasts))?Number(th.fastCasts):(Number.isFinite(Number(th.castAttempts))?Number(th.castAttempts):null),
+    reason:String(th.blockedBy||th.lastReason||th.reason||'')
+  }:null;
   const role=s(()=>W._C?._Ba?.instance?.getRole?.(Number(actor)));
   const pHp=s(()=>role?.property?.get?.('hp'));
   let hpPct=null;
@@ -136,6 +142,7 @@ const EVAL_EXPR = `(()=>{
     map:String(scope.kind||'OUTSIDE')+(scope.current?' #'+scope.current:''),
     nightTqOnly:tqFocus.nightWindow===true,
     range310,
+    th300,
     modules
   };
 })()`;
@@ -392,6 +399,7 @@ const prefs=loadPrefs();
 let lastData=null,filterMode=['all','toggle','on','off'].includes(prefs.filterMode)?prefs.filterMode:'all',toastTimer=null,autoRefresh=true,intervalMs=Number.isFinite(Number(prefs.intervalMs))&&Number(prefs.intervalMs)>=2000?Number(prefs.intervalMs):2000,compact=prefs.compact===true,nextRefreshAt=0,inFlight=false;
 const openOthers=new Set(Array.isArray(prefs.openOthers)?prefs.openOthers:[]);
 const scrollByActor=new Map();
+const castWatch=new Map();
 function initPrefsUI(){
   document.querySelectorAll('.btn[data-f]').forEach(b=>b.classList.toggle('active',b.dataset.f===filterMode));
   const sel=document.getElementById('intervalSel');if(sel)sel.value=String(intervalMs);
@@ -480,13 +488,23 @@ function render(){
   if(!r.ok){root.innerHTML='<div class="err">'+esc(r.error)+'</div>';return;}
   if(!r.rows.length){root.innerHTML='<div class="sub">Chưa tìm thấy tab nhân vật KVPV nào trên Edge CDP.</div>';return;}
   const q=(document.getElementById('q').value||'').trim().toLowerCase();
-  root.innerHTML=r.rows.map(c=>{
+  const rowsSorted=[...r.rows].sort((a,b)=>String(a.actor).localeCompare(String(b.actor)));
+  const now=Date.now();
+  root.innerHTML=rowsSorted.map(c=>{
     const activeCount=Number.isFinite(c.activeCount)?c.activeCount:(c.modules||[]).filter(m=>m.on).length;
     const total=Number.isFinite(c.total)?c.total:(c.modules||[]).length;
     const rk=c.range310;
     const rkText=rk?('310: '+(rk.on?'BẬT':'TẮT')+' · '+(rk.distance!==null?rk.distance:'--')+'/'+rk.goal):'310: --';
     const rkCls=rk?(rk.on?'ok':'off'):'';
     const rkTitle=rk&&rk.reason?(' title="'+esc(rk.reason)+'"'):'';
+    const th=c.th300;
+    const thBadge=th?'<span class="badge '+(th.on?'ok':'off')+'"'+(th.reason?' title="'+esc(th.reason)+'"':'')+'>TH300: '+(th.on?'BẬT':'TẮT')+(th.casts!==null?' · '+th.casts:'')+'</span>':'';
+    let stallBadge='';
+    if(th&&th.casts!==null&&Number.isFinite(c.targetHpPct)&&!c.isDead&&!c.eventHold){
+      const prev=castWatch.get(c.actor);
+      if(!prev||th.casts!==prev.casts){castWatch.set(c.actor,{casts:th.casts,at:now});}
+      else if(now-prev.at>=30000){stallBadge='<span class="badge warn" title="Số cast TH300 không tăng trong '+Math.round((now-prev.at)/1000)+'s dù đang có Boss">Chậm cast '+Math.round((now-prev.at)/1000)+'s</span>';}
+    }else{castWatch.delete(c.actor);}
     const hpBadge=c.isDead
       ?'<span class="badge off">ĐÃ CHẾT</span>'
       :(Number.isFinite(c.hpPct)?'<span class="badge '+(c.hpPct<=30?'off':(c.hpPct<=65?'warn':'ok'))+'">HP '+c.hpPct+'%</span>':'');
@@ -497,6 +515,8 @@ function render(){
     const badges=[
       '<span class="badge map">'+esc(c.map||'OUTSIDE')+'</span>',
       '<span class="badge '+rkCls+'"'+rkTitle+'>'+esc(rkText)+'</span>',
+      thBadge,
+      stallBadge,
       hpBadge,
       bossBadge,
       '<span class="badge">'+activeCount+'/'+total+' đang BẬT</span>',
