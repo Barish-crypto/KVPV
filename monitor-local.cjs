@@ -49,9 +49,22 @@ const EVAL_EXPR = `(()=>{
   if(!actor||actor==='undefined')return null;
   const name=String(actorObj?.name??actorObj?.roleName??'');
   const loaded=!!W.KVPV_V1;
+  const isDead=actorObj?.isDead===true;
   const scope=s(()=>W.KVPV_FAR_SCOPE?.status?.())||{};
   const tqFocus=s(()=>W.KVPV_TQ_FOCUS?.status?.())||{};
   const rk=s(()=>W.KVPV_RANGE_KEEP310?.status?.())||null;
+  const role=s(()=>W._C?._Ba?.instance?.getRole?.(Number(actor)));
+  const pHp=s(()=>role?.property?.get?.('hp'));
+  let hpPct=null;
+  if(Array.isArray(pHp)&&Number(pHp[1])>0)hpPct=Math.max(0,Math.min(100,Math.round(Number(pHp[0])*100/Number(pHp[1]))));
+  else if(rk&&Number.isFinite(Number(rk.hpPct)))hpPct=Math.max(0,Math.min(100,Math.round(Number(rk.hpPct))));
+  const target=s(()=>role?.getComponent?.(W._d?._Yct?._Het)?.target);
+  const tHp=target&&target.isValid!==false?s(()=>target.property?.get?.('hp')):null;
+  const targetHpPct=Array.isArray(tHp)&&Number(tHp[1])>0&&Number(tHp[0])>0?Math.max(0,Math.min(100,Math.round(Number(tHp[0])*100/Number(tHp[1])))):null;
+  const evHoldObj=s(()=>W.KVPV_EVENT_PRIORITY?.hold?.());
+  const eventHold=evHoldObj&&typeof evHoldObj==='object'?String(evHoldObj.name||evHoldObj.label||evHoldObj.id||evHoldObj.reason||'active'):(evHoldObj?String(evHoldObj):'');
+  const initErrObj=W.KVPV_INIT_ERRORS&&typeof W.KVPV_INIT_ERRORS==='object'?W.KVPV_INIT_ERRORS:null;
+  const initErrors=initErrObj?Object.entries(initErrObj).slice(0,10).map(([k,v])=>k+': '+String(v).slice(0,80)):[];
   const range310=rk?{
     on:rk.enabled===true,
     distance:Number.isFinite(Number(rk.distance))?Math.round(Number(rk.distance)):null,
@@ -107,6 +120,11 @@ const EVAL_EXPR = `(()=>{
     actor,
     name,
     loaded,
+    isDead,
+    hpPct,
+    targetHpPct,
+    eventHold,
+    initErrors,
     total:modules.length,
     activeCount,
     map:String(scope.kind||'OUTSIDE')+(scope.current?' #'+scope.current:''),
@@ -127,7 +145,15 @@ function buildPresetExpr(actor, presetDef) {
   const a = JSON.stringify(String(actor));
   const stopList = JSON.stringify(presetDef.stop);
   const startList = JSON.stringify(presetDef.start);
-  return `(()=>{const W=window;const cur=String(W._Ba?._rJ?._O$?.ins?.actorId??'');if(cur!==${a})return null;if(!W.KVPV_V1)return {ok:false,error:'Chưa nạp KVPV_V1 trong tab này'};let changed=0;const errors=[];for(const id of ${stopList}){const api=W[id];if(typeof api?.stop==='function'){try{api.stop();changed++;}catch(e){errors.push(id+': '+String(e?.message||e));}}}for(const id of ${startList}){const api=W[id];if(typeof api?.start==='function'){try{api.start();changed++;}catch(e){errors.push(id+': '+String(e?.message||e));}}}return {ok:errors.length===0,changed,error:errors.join('; ')};})()`;
+  return `(()=>{const W=window;const cur=String(W._Ba?._rJ?._O$?.ins?.actorId??'');if(!cur||cur==='undefined')return null;if(${a}!=='*'&&cur!==${a})return null;if(!W.KVPV_V1)return {ok:false,actor:cur,error:'Chưa nạp KVPV_V1 trong tab này'};let changed=0;const errors=[];for(const id of ${stopList}){const api=W[id];if(typeof api?.stop==='function'){try{api.stop();changed++;}catch(e){errors.push(id+': '+String(e?.message||e));}}}for(const id of ${startList}){const api=W[id];if(typeof api?.start==='function'){try{api.start();changed++;}catch(e){errors.push(id+': '+String(e?.message||e));}}}return {ok:errors.length===0,actor:cur,changed,error:errors.join('; ')};})()`;
+}
+
+function isCandidatePage(t) {
+  if (!t || t.type !== 'page' || !t.webSocketDebuggerUrl) return false;
+  const u = String(t.url || '');
+  if (!/^https?:\/\//i.test(u)) return false;
+  if (u.startsWith(`http://127.0.0.1:${PORT}`) || u.startsWith(`http://localhost:${PORT}`)) return false;
+  return true;
 }
 
 function fetchJson(url) {
@@ -171,7 +197,7 @@ function evalExprInTab(wsUrl, expression) {
     ws.addEventListener('open', async () => {
       try {
         await send('Runtime.enable');
-        await new Promise(r => setTimeout(r, 150));
+        await new Promise(r => setTimeout(r, 120));
         for (const ctx of contexts) {
           try {
             const out = await send('Runtime.evaluate', {
@@ -196,7 +222,7 @@ function evalExprInTab(wsUrl, expression) {
 async function pollCharacters() {
   try {
     const targets = await fetchJson(`http://127.0.0.1:${CDP_PORT}/json/list`);
-    const pages = (Array.isArray(targets) ? targets : []).filter(t => t.type === 'page' && t.webSocketDebuggerUrl);
+    const pages = (Array.isArray(targets) ? targets : []).filter(isCandidatePage);
     const results = await Promise.all(pages.map(async p => {
       const info = await evalExprInTab(p.webSocketDebuggerUrl, EVAL_EXPR);
       return info ? { title: p.title || '', url: p.url || '', ...info } : null;
@@ -210,7 +236,7 @@ async function pollCharacters() {
 async function runInActorTab(actor, expr) {
   try {
     const targets = await fetchJson(`http://127.0.0.1:${CDP_PORT}/json/list`);
-    const pages = (Array.isArray(targets) ? targets : []).filter(t => t.type === 'page' && t.webSocketDebuggerUrl);
+    const pages = (Array.isArray(targets) ? targets : []).filter(isCandidatePage);
     for (const p of pages) {
       const res = await evalExprInTab(p.webSocketDebuggerUrl, expr);
       if (res) return res;
@@ -231,6 +257,20 @@ async function toggleModule(actor, modId, enable) {
 async function applyPreset(actor, preset) {
   const def = PRESET_DEFS[String(preset)];
   if (!def) return { ok: false, error: 'Preset không hợp lệ' };
+  if (String(actor) === '*') {
+    try {
+      const targets = await fetchJson(`http://127.0.0.1:${CDP_PORT}/json/list`);
+      const pages = (Array.isArray(targets) ? targets : []).filter(isCandidatePage);
+      const expr = buildPresetExpr('*', def);
+      const resList = (await Promise.all(pages.map(p => evalExprInTab(p.webSocketDebuggerUrl, expr)))).filter(Boolean);
+      if (!resList.length) return { ok: false, error: 'Không tìm thấy tab nhân vật nào' };
+      const changed = resList.reduce((n, r) => n + (Number(r.changed) || 0), 0);
+      const errors = resList.filter(r => !r.ok && r.error).map(r => (r.actor ? 'ID ' + r.actor + ': ' : '') + r.error);
+      return { ok: errors.length === 0, actors: resList.length, changed, error: errors.join('; ') };
+    } catch (e) {
+      return { ok: false, error: e.message };
+    }
+  }
   return runInActorTab(actor, buildPresetExpr(actor, def));
 }
 
@@ -259,7 +299,11 @@ h1{margin:0;font-size:18px;letter-spacing:-.01em}
 .btn:disabled{opacity:.5;cursor:wait}
 .btn.active{background:#2563eb;border-color:#3b82f6;color:#fff}
 .btn.paused{background:var(--warn-bg);border-color:#92400e;color:var(--warn-fg)}
+.btn.tq{border-color:#1d4ed8;color:#93c5fd}
+.btn.act{border-color:#15803d;color:#86efac}
 .sep{width:1px;height:20px;background:var(--line);margin:0 2px}
+.all-act{display:none;gap:6px;align-items:center}
+.all-act.show{display:flex}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(470px,1fr));gap:12px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:11px 12px;display:flex;flex-direction:column;gap:8px}
 .card-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}
@@ -279,6 +323,7 @@ h1{margin:0;font-size:18px;letter-spacing:-.01em}
 .badge.off{background:var(--off-bg);color:var(--off-fg);border-color:#7f1d1d}
 .badge.night{background:#2e1065;color:#d8b4fe;border-color:#581c87}
 .badge.warn{background:var(--warn-bg);color:var(--warn-fg);border-color:#854d0e}
+.badge.boss{background:#1e1b4b;color:#a5b4fc;border-color:#3730a3}
 .scroll{max-height:66vh;overflow-y:auto;padding-right:2px}
 .sec-title{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);margin:4px 0 4px 2px;font-weight:700}
 details.other{margin-top:8px;border-top:1px solid var(--line);padding-top:6px}
@@ -304,13 +349,18 @@ button.pill:disabled{opacity:.5;cursor:wait}
   <div id="meta" class="sub">Đang kết nối…</div>
 </div>
 <div class="bar">
-  <input id="q" type="search" placeholder="Tìm module (vd: 310, TQ, BOSS, DAILY, RED_DOT)..." oninput="render()">
+  <input id="q" type="search" placeholder="Tìm module (phím / · vd: 310, TQ, BOSS, DAILY, RED_DOT)..." oninput="render()">
   <button class="btn active" data-f="all" onclick="setFilter('all',this)">Tất cả</button>
   <button class="btn" data-f="toggle" onclick="setFilter('toggle',this)">Có nút bật/tắt</button>
   <button class="btn" data-f="on" onclick="setFilter('on',this)">Đang BẬT</button>
   <button class="btn" data-f="off" onclick="setFilter('off',this)">Đang TẮT</button>
   <span class="sep"></span>
-  <button id="refreshBtn" class="btn" onclick="refresh(true)">Làm mới ngay</button>
+  <div id="allAct" class="all-act">
+    <button class="btn tq" onclick="runPreset(this,'*','tq_only','Tất cả: Chỉ TQ')">Tất cả: Chỉ TQ</button>
+    <button class="btn act" onclick="runPreset(this,'*','activities_on','Tất cả: Bật hoạt động')">Tất cả: Bật hoạt động</button>
+    <span class="sep"></span>
+  </div>
+  <button id="refreshBtn" class="btn" title="Phím tắt: r" onclick="refresh(true)">Làm mới ngay</button>
   <button id="autoBtn" class="btn" onclick="toggleAuto()">Tạm dừng tự động</button>
 </div>
 <div id="root" class="grid"></div>
@@ -319,6 +369,7 @@ button.pill:disabled{opacity:.5;cursor:wait}
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let lastData=null,filterMode='all',toastTimer=null,autoRefresh=true,refreshTimer=null,inFlight=false;
 const openOthers=new Set();
+const scrollByActor=new Map();
 function showToast(msg){const el=document.getElementById('toast');el.textContent=msg;el.style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>{el.style.display='none';},2600);}
 function setFilter(f,btn){filterMode=f;document.querySelectorAll('.btn[data-f]').forEach(b=>b.classList.remove('active'));btn.classList.add('active');render();}
 function toggleAuto(){
@@ -349,7 +400,7 @@ async function runPreset(btn,actor,preset,label){
   try{
     const r=await fetch('/api/preset',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({actor,preset})}).then(x=>x.json());
     if(!r.ok)showToast('Lỗi '+label+': '+(r.error||'không rõ'));
-    else showToast(label+' · đã cập nhật '+(r.changed||0)+' module (ID '+actor+')');
+    else showToast(label+' · đã cập nhật '+(r.changed||0)+' module'+(actor==='*'?' ('+(r.actors||0)+' acc)':' (ID '+actor+')'));
     await refresh(false);
   }catch(e){showToast('Lỗi: '+e.message);}
   finally{btn.disabled=false;}
@@ -365,6 +416,10 @@ function renderRows(actor,list){
 function render(){
   const r=lastData;if(!r)return;
   const root=document.getElementById('root');
+  root.querySelectorAll('.scroll[data-actor]').forEach(el=>{scrollByActor.set(el.dataset.actor,el.scrollTop);});
+  const allAct=document.getElementById('allAct');
+  const loadedCount=(r.rows||[]).filter(c=>c.loaded!==false).length;
+  if(allAct)allAct.classList.toggle('show',r.ok&&loadedCount>=2);
   if(!r.ok){root.innerHTML='<div class="err">'+esc(r.error)+'</div>';return;}
   if(!r.rows.length){root.innerHTML='<div class="sub">Chưa tìm thấy tab nhân vật KVPV nào trên Edge CDP.</div>';return;}
   const q=(document.getElementById('q').value||'').trim().toLowerCase();
@@ -375,11 +430,22 @@ function render(){
     const rkText=rk?('310: '+(rk.on?'BẬT':'TẮT')+' · '+(rk.distance!==null?rk.distance:'--')+'/'+rk.goal):'310: --';
     const rkCls=rk?(rk.on?'ok':'off'):'';
     const rkTitle=rk&&rk.reason?(' title="'+esc(rk.reason)+'"'):'';
+    const hpBadge=c.isDead
+      ?'<span class="badge off">ĐÃ CHẾT</span>'
+      :(Number.isFinite(c.hpPct)?'<span class="badge '+(c.hpPct<=30?'off':(c.hpPct<=65?'warn':'ok'))+'">HP '+c.hpPct+'%</span>':'');
+    const bossBadge=Number.isFinite(c.targetHpPct)?'<span class="badge boss">Boss '+c.targetHpPct+'%</span>':'';
+    const evBadge=c.eventHold?'<span class="badge warn" title="KVPV_EVENT_PRIORITY đang giữ ưu tiên">Event: '+esc(c.eventHold)+'</span>':'';
+    const errCount=Array.isArray(c.initErrors)?c.initErrors.length:0;
+    const errBadge=errCount?'<span class="badge off" title="'+esc(c.initErrors.join('\\n'))+'">'+errCount+' lỗi init</span>':'';
     const badges=[
       '<span class="badge map">'+esc(c.map||'OUTSIDE')+'</span>',
       '<span class="badge '+rkCls+'"'+rkTitle+'>'+esc(rkText)+'</span>',
+      hpBadge,
+      bossBadge,
       '<span class="badge">'+activeCount+'/'+total+' đang BẬT</span>',
+      evBadge,
       c.nightTqOnly?'<span class="badge night">Đêm chỉ TQ</span>':'',
+      errBadge,
       c.loaded===false?'<span class="badge warn">CHƯA NẠP KVPV</span>':''
     ].filter(Boolean).join('');
     const list=(c.modules||[]).filter(m=>{
@@ -403,9 +469,13 @@ function render(){
     return '<div class="card">'
       +'<div class="card-head"><div class="who"><strong>'+esc(c.name||'Nhân vật')+'</strong><span class="aid">ID '+esc(c.actor)+'</span></div>'+actions+'</div>'
       +'<div class="badges">'+badges+'</div>'
-      +'<div class="scroll">'+mainHtml+otherHtml+'</div>'
+      +'<div class="scroll" data-actor="'+esc(c.actor)+'">'+mainHtml+otherHtml+'</div>'
       +'</div>';
   }).join('');
+  root.querySelectorAll('.scroll[data-actor]').forEach(el=>{
+    const prev=scrollByActor.get(el.dataset.actor);
+    if(prev)el.scrollTop=prev;
+  });
 }
 async function refresh(manual){
   if(inFlight)return;
@@ -420,6 +490,12 @@ async function refresh(manual){
   }catch(e){document.getElementById('meta').textContent='Lỗi: '+e.message;}
   finally{inFlight=false;if(manual&&btn)btn.disabled=false;}
 }
+document.addEventListener('keydown',e=>{
+  const inp=document.getElementById('q');
+  if(e.key==='/'&&document.activeElement!==inp){e.preventDefault();inp.focus();inp.select();}
+  else if(e.key==='Escape'&&document.activeElement===inp){inp.value='';inp.blur();render();}
+  else if((e.key==='r'||e.key==='R')&&document.activeElement!==inp&&!e.ctrlKey&&!e.metaKey&&!e.altKey){refresh(true);}
+});
 refresh(false);scheduleRefresh();
 </script></body></html>`;
 
