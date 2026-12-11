@@ -769,7 +769,7 @@ export function initialize(){
   // 1ms scan and interleaved basics/TH. The tower modules call the same setters
   // again (idempotent); tqFive.active() still gates the five-basics profile to
   // the three tower scopes, so other maps keep their native range/owner gates.
-  const CFG={min:305,max:310,goal:302,tolerance:5,scanMs:1,basicOnly:false,basicAnimationSpeed:99,tqBasicVisualSpeed:1,tqTuyetHocVisualSpeed:99,clientPaceMs:null,afterTHWaitMs:0,moveWaitMs:150,castTtlMs:3500,minCastConfirmations:2,paceMs:1,tqThPaceMs:1,basicAskMs:500,basicRetryMs:0,targetGraceMs:1500,basicBiasEvery:1,basicFairEvery:12,askDedupeMs:0,basicNativeOrder:true,thAnimGuardMs:400,thAnimMaxMs:2500,tailCutWindowMs:250,positionCastBypassMs:2500,commitWindowMs:120,stallMs:1500,stallRetryMs:1000,towerBasicFirst:false};
+  const CFG={min:305,max:310,goal:302,tolerance:5,scanMs:1,basicOnly:false,basicAnimationSpeed:99,tqBasicVisualSpeed:1,tqTuyetHocVisualSpeed:99,clientPaceMs:null,afterTHWaitMs:0,moveWaitMs:150,castTtlMs:3500,minCastConfirmations:2,paceMs:1,tqThPaceMs:1,basicAskMs:50,basicRetryMs:0,targetGraceMs:1500,basicBiasEvery:1,basicFairEvery:12,askDedupeMs:0,basicNativeOrder:true,thAnimGuardMs:400,thAnimMaxMs:2500,tailCutWindowMs:250,positionCastBypassMs:2500,commitWindowMs:120,stallMs:1500,stallRetryMs:1000,towerBasicFirst:false};
   // All three far-ring scopes live in the 300..310 cast band and stand at its
   // outer 310 edge with no extra tolerance.
   // User order 2026-12-09: 305..310, floor 305. The 296 step-in was rejected
@@ -805,7 +805,7 @@ export function initialize(){
   function farRingMin(){return Number(W.KVPV_FAR_STANDOFF?.min??(farStandoffOff()?FAR_MELEE_MIN:FAR_RING_MIN));}
   function farRingMax(){return Number(W.KVPV_FAR_STANDOFF?.max??(farStandoffOff()?FAR_MELEE_MAX:FAR_RING_MAX));}
   const FAR_RING_SCOPES=Object.freeze(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
-  const askGap=(kind)=>{const n=Number(W.KVPV_ASK_GAP_MS??50);
+  const askGap=(kind)=>{const n=Number(W.KVPV_ASK_GAP_MS??25);
     // Far-ring ask gap is authoritative so it can also be raised above the
     // shared value; the shared value still applies on every other map and in
     // KVPV_SKILL_PACING.status(), so existing profiles/dashboards keep meaning.
@@ -835,7 +835,7 @@ export function initialize(){
   // Runtime override: window.KVPV_MAX_CASTS_PER_SEC (1..1e29). The ceiling stays
   // 1e29 on purpose - lowering the default must not also take away the escape
   // hatch for a player who wants the old speed back without a rebuild.
-  const CAST_RATE_LIMIT=14,CAST_RATE_CEIL=1e29,CAST_RATE_TOWER=CAST_RATE_LIMIT,CAST_RATE_OTHER=CAST_RATE_LIMIT;
+  const CAST_RATE_LIMIT=25,CAST_RATE_CEIL=1e29,CAST_RATE_TOWER=CAST_RATE_LIMIT,CAST_RATE_OTHER=CAST_RATE_LIMIT;
   // castBudgetOk() runs on every ask of a 1 ms scan, and with the cap binding it
   // is refused on almost every tick (measured: 4656 skips against 544 casts, ~44
   // asks/s). Each of those asks used to build a fresh FAR_SCOPE.status() object
