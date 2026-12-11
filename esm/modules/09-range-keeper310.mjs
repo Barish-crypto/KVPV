@@ -60,8 +60,9 @@ export function initialize(){
 'use strict';
 const W=window,actor=String(W.__KVPV_OWN_ACTOR_ID||''),prev=__getKVPV5();
 prev?.stop?.();
-const C={distance:310,tolerance:2,pollMs:250,minMoveMs:800,stallMs:1200,stallEpsilon:0.5,stallDetourRad:Math.PI/6,resyncMs:15000,resyncCooldownMs:30000,resyncStopRadius:20};
-const S={enabled:false,timer:null,lastMoveAt:0,moves:0,distance:null,scope:'OUTSIDE',reason:'off',error:'',lastScopeAt:0,hpPct:null,retreats:0,ownMovePending:false,arrivalStops:0,stallStops:0,stallRetries:0,stallAngle:0,stallLast:null,resyncs:0,resyncMisses:0,resyncStartAt:0,resyncAnchorKey:'',resyncCooldownUntil:0,anchorAt:0,anchorCache:null};
+const C={distance:310,tolerance:2,pollMs:250,castPollMs:100,minMoveMs:800,stallMs:1200,stallEpsilon:0.5,stallDetourRad:Math.PI/6,resyncMs:15000,resyncCooldownMs:30000,resyncStopRadius:20};
+const S={enabled:false,timer:null,castEnabled:true,castTimer:null,casts:0,lastCastSkill:null,lastCastAt:0,castReason:'idle',lastMoveAt:0,moves:0,distance:null,scope:'OUTSIDE',reason:'off',error:'',lastScopeAt:0,hpPct:null,retreats:0,ownMovePending:false,arrivalStops:0,stallStops:0,stallRetries:0,stallAngle:0,stallLast:null,resyncs:0,resyncMisses:0,resyncStartAt:0,resyncAnchorKey:'',resyncCooldownUntil:0,anchorAt:0,anchorCache:null};
+let castBasicIdx=0,castThIdx=0,castSinceTh=0;
 const FAR_KINDS=new Set(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
 const owned=__captureESMFunction((__esmLocal1=(()=>actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
 const pos=__captureESMFunction((__esmLocal2=(o=>{const p=o?.property?.get?.('position');return Number.isFinite(Number(p?.x))&&Number.isFinite(Number(p?.y))?{x:Number(p.x),y:Number(p.y)}:null;})),"pos");
@@ -415,16 +416,64 @@ function tick(){
 }
 __esmLocal6=tick;
 
-function status(){const scope=__getKVPV3()?.status?.();return {...S,actor,goal:Number.isFinite(S.holdDistance)?S.holdDistance:C.distance,tolerance:C.tolerance,timer:S.timer!==null,liveScope:scope?.kind??'UNKNOWN',liveInside:scope?.inside===true,liveMap:scope?.current??null,scopeSampleAgeMs:S.lastScopeAt?Date.now()-S.lastScopeAt:null,blockedApproaches,ringRecoveryPasses,ringRecoveryHolds,moveGuard:!!hook,stallMs:C.stallMs,stallAngleDeg:Math.round((Number(S.stallAngle)||0)*180/Math.PI)};}
+function castTick(){
+ if(!S.enabled||!S.castEnabled||!owned())return;
+ const now=Date.now();
+ const gap=Math.max(10,Math.min(5000,Number(W.KVPV_ASK_GAP_MS)||C.castPollMs));
+ if(now-S.lastCastAt<gap)return;
+ try{
+  const scope=__getKVPV3()?.status?.();
+  if(!keeperScope(scope)){S.castReason='outside_scope';return;}
+  if(W._Ba?._rJ?._O$?.ins?.isDead===true||__getKVPV1()?.manual===true||__getKVPV2()?.hold?.()||__getKVPV0()?.priority?.()===true||now<Number(W.__KVPV_USER_UI_UNTIL||0)){S.castReason='yield_priority';return;}
+  const recovery=__getKVPV4()?.status?.(false);
+  if(recovery?.running===true&&recovery.phase!=='FIGHT'){S.castReason='yield_recovery';return;}
+  const role=W._C?._Ba?.instance?.getRole?.(Number(actor)),types=W._d?._Yct;
+  const combat=role?.getComponent?.(types?._Het),selector=role?.getComponent?.(types?._Eet);
+  const target=combat?.target;
+  if(!combat||typeof combat.combat!=='function'||!selector||!targetEligible(scope,target)){S.castReason='waiting_target';return;}
+  const a=pos(role),b=pos(target);
+  if(!a||!b){S.castReason='waiting_pos';return;}
+  const d=Math.hypot(a.x-b.x,a.y-b.y),hold=holdDistance(scope,target,d);
+  if(hold==null||Math.abs(d-hold)>C.tolerance+14){S.castReason='off_ring';return;}
+  const rows=[...(Array.isArray(selector._rtt)?selector._rtt:[]),...(Array.isArray(selector._wet)?selector._wet:[])];
+  const basics=[],ths=[];
+  for(const row of rows){
+   const id=Number(row?.[0]);
+   if(id>=8001&&id<=8005){
+    const nextAt=Number(row?.[1])||0;
+    if(nextAt<=now&&combat.isCooldown?.(id)!==true)basics.push(id);
+   }else if(id>=1001&&id<=1008){
+    if(!ths.includes(id))ths.push(id);
+   }
+  }
+  let skill=0;
+  if(ths.length&&(castSinceTh>=3||!basics.length)){
+   skill=ths[castThIdx%ths.length];
+   castThIdx=(castThIdx+1)%ths.length;
+   castSinceTh=0;
+  }else if(basics.length){
+   skill=basics[castBasicIdx%basics.length];
+   castBasicIdx=(castBasicIdx+1)%basics.length;
+   castSinceTh++;
+  }
+  if(!skill){S.castReason='no_ready_skill';return;}
+  combat.combat(skill);
+  S.casts++;S.lastCastSkill=skill;S.lastCastAt=now;S.castReason='cast_'+skill;
+ }catch(e){S.error=String(e?.message??e);S.castReason='cast_error';}
+}
+
+function status(){const scope=__getKVPV3()?.status?.();return {...S,actor,goal:Number.isFinite(S.holdDistance)?S.holdDistance:C.distance,tolerance:C.tolerance,timer:S.timer!==null,castTimer:S.castTimer!==null,liveScope:scope?.kind??'UNKNOWN',liveInside:scope?.inside===true,liveMap:scope?.current??null,scopeSampleAgeMs:S.lastScopeAt?Date.now()-S.lastScopeAt:null,blockedApproaches,ringRecoveryPasses,ringRecoveryHolds,moveGuard:!!hook,stallMs:C.stallMs,stallAngleDeg:Math.round((Number(S.stallAngle)||0)*180/Math.PI)};}
 __esmLocal7=status;
 
-function stop(){releaseHook();stopOwnPath();S.enabled=false;if(S.timer!==null){(__getKVPV6()?.timers??W).clearInterval?.(S.timer);S.timer=null;}S.reason='stopped';return status();}
+function stop(){releaseHook();stopOwnPath();S.enabled=false;if(S.timer!==null){(__getKVPV6()?.timers??W).clearInterval?.(S.timer);S.timer=null;}if(S.castTimer!==null){(__getKVPV6()?.timers??W).clearInterval?.(S.castTimer);S.castTimer=null;}S.reason='stopped';S.castReason='stopped';return status();}
 __esmLocal8=stop;
 
-function start(){if(!owned()){S.reason='waiting_actor';return status();}S.enabled=true;if(S.timer===null&&typeof W.setInterval==='function'){S.timer=(__getKVPV6()?.timers??W).setInterval(tick,C.pollMs);}return status();}
+function start(){if(!owned()){S.reason='waiting_actor';return status();}S.enabled=true;if(S.timer===null&&typeof W.setInterval==='function'){S.timer=(__getKVPV6()?.timers??W).setInterval(tick,C.pollMs);}if(S.castTimer===null&&typeof W.setInterval==='function'){S.castTimer=(__getKVPV6()?.timers??W).setInterval(castTick,C.castPollMs);}return status();}
 __esmLocal9=start;
 
-W.KVPV_RANGE_KEEP310=Object.freeze({tick,start,stop,status});
+function setCastEnabled(on){S.castEnabled=on!==false;return status();}
+
+W.KVPV_RANGE_KEEP310=Object.freeze({tick,start,stop,status,setCastEnabled});
 start();
 })),""))();
 
