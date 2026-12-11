@@ -5192,7 +5192,9 @@ __esmLocal266=bind;
           const lastMoveAge=now-ST.lastMove,moverBusy=r.m.running?.()===true;
           const uiBlock=now<Number(W.__KVPV_USER_UI_UNTIL||0),gathering=!!W._Ba?._K_t?._Z7t?.ins?.gathering;
           const moveFn=typeof r.m.moveTo==='function';
-          const canMove=!!(a&&b&&Number.isFinite(d)&&lastMoveAge>=1000&&!moverBusy&&!uiBlock&&!gathering&&moveFn);
+          // Allow breaking out of a stuck native mover (moverBusy===true with no
+          // recent move from us for >=2.5s) instead of freezing forever.
+          const canMove=!!(a&&b&&Number.isFinite(d)&&lastMoveAge>=1000&&(!moverBusy||lastMoveAge>=2500)&&!uiBlock&&!gathering&&moveFn);
           ST.nonRingTarget.gate={a:!!a,b:!!b,dOk:Number.isFinite(d),lastMoveAgeMs:Number.isFinite(lastMoveAge)?Math.round(lastMoveAge):null,
             moverBusy,uiBlock,gathering,moveFn,canMove};
           // A boss that walks onto the actor puts both at the same coordinate:
@@ -5209,12 +5211,12 @@ __esmLocal266=bind;
               ux=fb[0];uy=fb[1];ST.approachFallbacks=(Number(ST.approachFallbacks)||0)+1;
             }
             ST.ownMove=true;
-            try{r.m.moveTo(b.x+ux*goal,b.y+uy*goal);
+            try{if(moverBusy)r.m.stop?.();r.m.moveTo(b.x+ux*goal,b.y+uy*goal);
                 ST.lastMove=now;ST.moves++;ST.lastReason='trutien_backoff_too_close';}
             finally{ST.ownMove=false;}
           }else if(canMove&&d>goal+5){
             ST.ownMove=true;
-            try{r.m.moveTo(b.x+(a.x-b.x)/Math.max(d,1)*goal,
+            try{if(moverBusy)r.m.stop?.();r.m.moveTo(b.x+(a.x-b.x)/Math.max(d,1)*goal,
                            b.y+(a.y-b.y)/Math.max(d,1)*goal);
                 ST.lastMove=now;ST.moves++;ST.lastReason='trutien_chase_commanded';}
             finally{ST.ownMove=false;}
