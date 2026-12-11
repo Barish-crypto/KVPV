@@ -266,6 +266,7 @@ __esmLocal19=farmTower;
 
 
   function sync(){try{if(!S.enabled)return;if(!owned()){stop();return;}
+    if(W.KVPV_TQ_FOCUS?.nightWindow?.()===true){S.reason='night_tq_only';return;}
 
     S.plan=inspect();S.reason=S.plan.reason;
 

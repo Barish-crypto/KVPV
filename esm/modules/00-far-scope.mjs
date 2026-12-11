@@ -379,9 +379,15 @@ __esmLocal11=expeditionFinalBoss;
   // all three far rings, so leaving this on by default stopped the Linh Lung
   // auto-arm and the Phù Văn module on every fresh tab.
   // configure({enabled:true}) still pauses both towers without a reload.
-  const TQ_FOCUS={enabled:false,linhLung:false,phuVan:false};
+  // User order 2026-12-12: 22:00-05:00 VN is idle time -> Thiên Quan only.
+  const TQ_FOCUS={enabled:false,linhLung:false,phuVan:false,nightAuto:true};
+  function nightTqOnly(){
+    if(TQ_FOCUS.nightAuto!==true)return false;
+    const vnHour=(new Date().getUTCHours()+7)%24;
+    return vnHour>=22||vnHour<5;
+  }
   function focusBlocks(kind){
-    if(TQ_FOCUS.enabled!==true)return false;
+    if(TQ_FOCUS.enabled!==true&&!nightTqOnly())return false;
     const k=String(kind??'');
     if(k==='LINH'+'_LUNG')return TQ_FOCUS.linhLung!==true;
     if(k==='PHU'+'_VAN')return TQ_FOCUS.phuVan!==true;
@@ -391,9 +397,11 @@ __esmLocal11=expeditionFinalBoss;
     get enabled(){return TQ_FOCUS.enabled===true;},
     get linhLung(){return TQ_FOCUS.linhLung===true;},
     get phuVan(){return TQ_FOCUS.phuVan===true;},
+    get nightAuto(){return TQ_FOCUS.nightAuto===true;},
+    nightWindow:nightTqOnly,
     blocks:focusBlocks,
     configure(config={}){
-      for(const key of ['enabled','linhLung','phuVan']){
+      for(const key of ['enabled','linhLung','phuVan','nightAuto']){
         if(config[key]!==undefined){
           if(typeof config[key]!=='boolean')throw Error('TQ focus '+key+' must be boolean');
           TQ_FOCUS[key]=config[key];
@@ -404,7 +412,7 @@ __esmLocal11=expeditionFinalBoss;
       for(const hook of hooks){try{hook();}catch(_){}}
       return out;
     },
-    status(){return {enabled:TQ_FOCUS.enabled===true,linhLung:TQ_FOCUS.linhLung===true,
+    status(){return {enabled:TQ_FOCUS.enabled===true,nightAuto:TQ_FOCUS.nightAuto===true,nightWindow:nightTqOnly(),linhLung:TQ_FOCUS.linhLung===true,
       phuVan:TQ_FOCUS.phuVan===true,blocked:{linhLung:focusBlocks('LINH'+'_LUNG'),phuVan:focusBlocks('PHU'+'_VAN')}};}
   });
   // One goal for every far-ring controller: 310 on all three maps. Older

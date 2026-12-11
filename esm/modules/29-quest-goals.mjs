@@ -263,6 +263,8 @@ __esmLocal15=acquireFragment;
 
     if(!S.enabled)return;if(!owned()){stop();return;}
 
+    if(W.KVPV_TQ_FOCUS?.nightWindow?.()===true){note('night_tq_only');return;}
+
     if(__getKVPV0()?.beforeTask?.()===true){note('priority_popup');return;}
 
     const q=task(),route=recognize(q);S.route=route?{...route,task:q}:null;

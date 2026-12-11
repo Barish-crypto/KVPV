@@ -173,6 +173,8 @@ __esmLocal13=panel;
 
     if(!owned()){stop();return;}
 
+    if(W.KVPV_TQ_FOCUS?.nightWindow?.()===true&&!S.pending&&!inside()){if(S.lease){arb()?.release?.('combat');S.lease=false;}S.reason='night_tq_only';return;}
+
     if(__getKVPV1()?.beforeTask?.()===true){S.reason='priority_popup';return;}
 
     const t=tickets(),m=model();

@@ -5686,6 +5686,7 @@ export function initialize() {
 
     function tick() {
       if (!S.enabled) return;
+      if (W.KVPV_TQ_FOCUS?.nightWindow?.() === true) { S.reason = 'night_tq_only'; return; }
       const tickAt = Date.now();
       if (tickAt - lastTickAt < 1) return;
       lastTickAt = tickAt;

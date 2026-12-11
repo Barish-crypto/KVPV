@@ -645,6 +645,9 @@ __esmLocal47=exit;
     if(!S.enabled||!owned()){stop();return;}
 
     const d=snapshot(),now=Date.now();refresh();
+    if(W.KVPV_TQ_FOCUS?.nightWindow?.()===true){
+      if(!d.inside&&!infiniteData().inside){if(S.lease)release();S.reason='night_tq_only';return;}
+    }
     const eventHold=__getKVPV5()?.hold?.();
     if(eventHold){
       const infInside=infiniteData().inside,inside=d.inside||infInside;
