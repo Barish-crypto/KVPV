@@ -312,10 +312,8 @@ __esmLocal15=acquireFragment;
     // Claim the goal only after the tower really started. start() refuses while
     // the user has Linh Lung switched off, and latching first turned that into a
     // silent 'tower_goal_already_started_no_replay' dead end.
-    const started=__callKVPV0({targetFloor:route.target,exclusiveDaily:true});
-
-    if(started?.enabled!==true){note('tower_disabled_until_requested');return;}
-
+    // User order 2026-12-12: quest goals never auto-enter Linh Lung Tháp.
+    note('tower_auto_entry_disabled');return;
     S.startedKey=route.key;S.towerOwned=true;note('starting_tower_goal');
 
   }catch(e){S.lastError=String(e);note('error');__getKVPV10()?.diagnostics?.record?.(e);}}

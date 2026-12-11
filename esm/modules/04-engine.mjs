@@ -22182,6 +22182,9 @@ __esmLocal1111=towerPlan;
 
  registerFamily({type:'linhlung',match:__captureESMFunction((__esmLocal1114=(q=>{
 
+   // User order 2026-12-12: no automatic Linh Lung entry from quest state
+   // (no open navigation, no rqEtScene). Auto-arm inside the tower stays in 17.
+   return false;
    if(q.actionId!==21)return false;
 
    const target=floorFromName(q.name);

@@ -257,10 +257,8 @@ __esmLocal18=stopOwnedTower;
 
       W.KVPV?.core?.scene?.status?.()?.owner||__getKVPV10()?.busy?.()||__getKVPV5()?.status?.(false)?.running){S.reason='waiting_idle_for_material_tower';return;}
 
-    const started=__callKVPV0({targetFloor:source.targetFloor,exclusiveDaily:true,autoClaim:true});
-
-    if(started?.enabled!==true){S.reason='tower_disabled_until_requested';return;}
-
+    // User order 2026-12-12: progress planner never auto-enters Linh Lung Tháp.
+    S.reason='tower_auto_entry_disabled';return;
     S.lastTowerKey=key;S.towerOwned=true;S.reason='tower_for_fabao_materials';
 
   }
