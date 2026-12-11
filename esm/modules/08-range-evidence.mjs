@@ -4894,10 +4894,44 @@ __esmLocal266=bind;
     ST.stallLast={at:now,reason,castBlock:blocked,idleMs:now-since,pause:hadPause,ring:hadRing};
     ST.stallNextAt=now+Math.max(200,Number(CFG.stallRetryMs)||1000);
     ST.lastReason='stall_recovery';
+    W.KVPV_BOT_MANAGER?.delegate?.('cast-stall',{kind:'recover',reason,castBlock:blocked,idleMs:now-since,scope:scope?.kind??null});
     note('STALL-RECOVERY',ST.stallLast);
     fastCast(r,{recovering:true});
     return true;
   }
+
+  // Specialist bot registered with KVPV_BOT_MANAGER: automatically triggered
+  // when stallWatchdog detects a cast freeze, and callable on demand via
+  // KVPV_CAST_STALL_BOT.trigger() or KVPV_BOT_MANAGER.delegate('cast-stall', ...).
+  const castStallBot={triggers:0,recoveries:0,lastAt:0,last:null,history:[]};
+  function handleCastStallBot(task){
+    const now=Date.now();
+    if(task?.kind==='status')return {ok:true,status:castStallBotStatus()};
+    castStallBot.triggers++;castStallBot.lastAt=now;
+    if(W.KVPV_ENTRY_POLICY?.manual===true||W.__KVPV_UNIVERSAL_HALTED===true||W._Ba?._rJ?._O$?.ins?.isDead===true){
+      return {ok:false,reason:'safety_gate'};
+    }
+    const actions=[];
+    if(ST.thAnimAt){ST.thAnimAt=0;actions.push('clear_th_anim');}
+    if(basicRetry?.hold?.size){basicRetry.hold.clear();actions.push('clear_basic_hold');}
+    if(ST.playerSweep?.pending){ST.playerSweep.pending=null;actions.push('clear_pending');}
+    const rNow=role();
+    if(rNow?.m?.running?.()===true&&now-ST.lastMove>=2000){
+      ST.ownMove=true;try{rNow.m.stop?.();actions.push('stop_wedged_mover');}finally{ST.ownMove=false;}
+    }
+    W.KVPV_SKILL_CAST_VERIFY?.resetChain?.();actions.push('reset_chain');
+    castStallBot.recoveries++;
+    const entry={at:now,reason:String(task?.reason??ST.lastReason??''),castBlock:String(task?.castBlock??ST.castBlock??''),idleMs:Number(task?.idleMs)||0,scope:task?.scope??__getKVPV4()?.status?.()?.kind??null,actions};
+    castStallBot.last=entry;
+    castStallBot.history.push(entry);
+    if(castStallBot.history.length>10)castStallBot.history.shift();
+    return {ok:true,recovered:true,entry};
+  }
+  function castStallBotStatus(){
+    return {id:'cast-stall-bot',role:'cast-stall',triggers:castStallBot.triggers,recoveries:castStallBot.recoveries,lastAt:castStallBot.lastAt,last:castStallBot.last,history:castStallBot.history.slice()};
+  }
+  W.KVPV_CAST_STALL_BOT={status:castStallBotStatus,trigger:(reason='manual')=>W.KVPV_BOT_MANAGER?.delegate?.('cast-stall',{kind:'recover',reason})??handleCastStallBot({kind:'recover',reason})};
+  try{W.KVPV_BOT_MANAGER?.register?.({id:'cast-stall-bot',role:'cast-stall',owns:['cast-stall.detect','cast-stall.recover','cast-stall.status'],capacity:1,minIntervalMs:1500,handle:handleCastStallBot});}catch(_){}
 
   function tick(){if(!ST.running)return;ensureScanMates();localLogCleanupSync();
     ensureTianQuanRotation();
