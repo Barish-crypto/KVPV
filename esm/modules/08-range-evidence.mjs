@@ -4789,7 +4789,8 @@ __esmLocal266=bind;
   function stallWatchdog(r,scope){
     const now=Date.now();
     const ms=Math.max(300,Number(CFG.stallMs)||1500);
-    if(W.document?.hidden===true)return false;
+    // Run on both foreground and background tabs so a second account tab
+    // never stays frozen without automatic cast-stall-bot recovery.
     if(W.KVPV_ENTRY_POLICY?.manual===true)return false;
     if(W.KVPV_EVENT_PRIORITY?.hold?.())return false;
     if(W.__KVPV_UNIVERSAL_HALTED===true)return false;
