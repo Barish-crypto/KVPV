@@ -323,31 +323,6 @@
       ]
     },
     {
-      "file": "79-mathan-rage.mjs",
-      "global": "KVPV_MATHAN_RAGE",
-      "kind": "boss",
-      "autoHold": false,
-      "states": [
-        "idle",
-        "summoning",
-        "summoned",
-        "done",
-        "ready"
-      ]
-    },
-    {
-      "file": "09-tq-ma-than.mjs",
-      "global": "KVPV_MATHAN_SUMMON",
-      "kind": "boss",
-      "autoHold": false,
-      "states": [
-        "idle",
-        "active",
-        "done",
-        "ready"
-      ]
-    },
-    {
       "file": "61-peak-chest.js",
       "global": "KVPV_PEAK_CHEST",
       "kind": "reward",

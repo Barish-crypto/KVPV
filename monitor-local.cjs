@@ -4,6 +4,44 @@ const http = require('http');
 const PORT = Number(process.env.PORT || 3939);
 const CDP_PORT = Number(process.env.CDP_PORT || 9222);
 
+const PRESET_DEFS = Object.freeze({
+  tq_only: Object.freeze({
+    stop: [
+      'KVPV_DAILY',
+      'KVPV_BEAST_ISLAND',
+      'KVPV_SUMMON_BOSS',
+      'KVPV_RUNE_BOSS',
+      'KVPV_LINHLUNG_TH',
+      'KVPV_PHUVAN_TH',
+      'KVPV_RED_DOT_MODULE',
+      'KVPV_QUEST_GOALS',
+      'KVPV_PROGRESS_PLANNER'
+    ],
+    start: [
+      'KVPV_TQ_AUTO_CONTROL',
+      'KVPV_RANGE_KEEP310'
+    ]
+  }),
+  activities_on: Object.freeze({
+    stop: [],
+    start: [
+      'KVPV_TQ_AUTO_CONTROL',
+      'KVPV_RANGE_KEEP310',
+      'KVPV_DAILY',
+      'KVPV_BEAST_ISLAND',
+      'KVPV_SUMMON_BOSS',
+      'KVPV_RUNE_BOSS',
+      'KVPV_LINHLUNG_TH',
+      'KVPV_PHUVAN_TH',
+      'KVPV_RED_DOT_MODULE',
+      'KVPV_QUEST_GOALS',
+      'KVPV_PROGRESS_PLANNER',
+      'KVPV_EVENT_PRIORITY',
+      'KVPV_QUEST_PRIORITY'
+    ]
+  })
+});
+
 const EVAL_EXPR = `(()=>{
   const W=window,s=fn=>{try{return fn();}catch(_){return null;}};
   const actorObj=s(()=>W._Ba?._rJ?._O$?.ins);
@@ -13,10 +51,18 @@ const EVAL_EXPR = `(()=>{
   const loaded=!!W.KVPV_V1;
   const scope=s(()=>W.KVPV_FAR_SCOPE?.status?.())||{};
   const tqFocus=s(()=>W.KVPV_TQ_FOCUS?.status?.())||{};
+  const rk=s(()=>W.KVPV_RANGE_KEEP310?.status?.())||null;
+  const range310=rk?{
+    on:rk.enabled===true,
+    distance:Number.isFinite(Number(rk.distance))?Math.round(Number(rk.distance)):null,
+    goal:Number.isFinite(Number(rk.goal))?Math.round(Number(rk.goal)):310,
+    reason:String(rk.reason||'')
+  }:null;
   const labels={
+    KVPV_RANGE_KEEP310:'Giữ vòng 310',
     KVPV_TQ_AUTO_CONTROL:'Thiên Quan',
-    KVPV_TH300:'Combat TH300',
     KVPV_DAILY:'Daily (05-17h)',
+    KVPV_TQ_FOCUS:'Đêm chỉ TQ (22-05h)',
     KVPV_BEAST_ISLAND:'Thần Thú Đảo',
     KVPV_SUMMON_BOSS:'Boss Triệu Hồi',
     KVPV_RUNE_BOSS:'Boss Phù Văn',
@@ -25,9 +71,6 @@ const EVAL_EXPR = `(()=>{
     KVPV_RED_DOT_MODULE:'Chấm Đỏ',
     KVPV_QUEST_GOALS:'Mục tiêu NV',
     KVPV_PROGRESS_PLANNER:'Farm nguyên liệu',
-    KVPV_CAST_STALL_BOT:'Cast Stall Bot',
-    KVPV_COMBAT_ENGINE:'Combat Engine',
-    KVPV_RANGE_KEEP310:'Giữ vòng 310',
     KVPV_EVENT_PRIORITY:'Ưu tiên sự kiện',
     KVPV_QUEST_PRIORITY:'Ưu tiên nhiệm vụ'
   };
@@ -35,23 +78,42 @@ const EVAL_EXPR = `(()=>{
   const allKeys=loaded?Object.keys(W).filter(k=>/^KVPV_[A-Z0-9_]+$/.test(k)&&W[k]&&typeof W[k]==='object'):[];
   const ordered=[...pinned.filter(k=>allKeys.includes(k)),...allKeys.filter(k=>!pinned.includes(k)).sort()];
   const modules=[];
-  if(loaded&&W.KVPV_TQ_FOCUS){
-    modules.push({id:'nightauto',k:'Đêm chỉ TQ (22-05h)',g:'KVPV_TQ_FOCUS',on:tqFocus.nightAuto===true,r:tqFocus.nightWindow===true?'đang trong giờ đêm':'ngoài giờ đêm',canToggle:true,pinned:true});
-  }
   for(const k of ordered){
+    if(k==='KVPV_TQ_FOCUS'){
+      modules.push({
+        id:'nightauto',
+        k:labels[k],
+        g:k,
+        on:tqFocus.nightAuto===true,
+        r:tqFocus.nightWindow===true?'đang trong giờ đêm':'ngoài giờ đêm',
+        canToggle:typeof W.KVPV_TQ_FOCUS?.configure==='function',
+        pinned:true
+      });
+      continue;
+    }
     const api=W[k];
     const hasStart=typeof api.start==='function',hasStop=typeof api.stop==='function';
-    const st=typeof api.status==='function'?s(()=>api.status(false)):(typeof api.quickState==='function'?s(()=>api.quickState()):null);
+    const st=k==='KVPV_RANGE_KEEP310'&&rk?rk:(typeof api.status==='function'?s(()=>api.status(false)):(typeof api.quickState==='function'?s(()=>api.quickState()):null));
     if(!hasStart&&!hasStop&&!st)continue;
     let on=false;
-    if(k==='KVPV_TH300')on=W.KVPV_TH300_RUNNING===true||st?.running===true;
-    else if(k==='KVPV_TQ_AUTO_CONTROL')on=st?.requested===true||st?.running===true||st?.enabled===true;
+    if(k==='KVPV_TQ_AUTO_CONTROL')on=st?.requested===true||st?.running===true||st?.enabled===true;
     else if(k==='KVPV_DAILY')on=st?.running===true;
     else if(st&&typeof st==='object')on=st.running===true||st.enabled===true||st.active===true||st.on===true;
     const reason=st&&typeof st==='object'?String(st.reason||st.lastReason||st.blockedBy||st.phase||st.job||st.mode||''):'';
     modules.push({id:k,k:labels[k]||k.replace(/^KVPV_/,''),g:k,on,r:reason,canToggle:hasStart&&hasStop,pinned:Boolean(labels[k])});
   }
-  return {actor,name,loaded,total:modules.length,map:String(scope.kind||'OUTSIDE')+(scope.current?' #'+scope.current:''),nightTqOnly:tqFocus.nightWindow===true,modules};
+  const activeCount=modules.reduce((n,m)=>n+(m.on?1:0),0);
+  return {
+    actor,
+    name,
+    loaded,
+    total:modules.length,
+    activeCount,
+    map:String(scope.kind||'OUTSIDE')+(scope.current?' #'+scope.current:''),
+    nightTqOnly:tqFocus.nightWindow===true,
+    range310,
+    modules
+  };
 })()`;
 
 function buildToggleExpr(actor, modId, enable) {
@@ -59,6 +121,13 @@ function buildToggleExpr(actor, modId, enable) {
   const id = JSON.stringify(String(modId));
   const on = enable ? 'true' : 'false';
   return `(()=>{const W=window;const cur=String(W._Ba?._rJ?._O$?.ins?.actorId??'');if(cur!==${a})return null;if(!W.KVPV_V1)return {ok:false,error:'Chưa nạp KVPV_V1 trong tab này'};const id=${id},on=${on};if(id==='nightauto'){if(!W.KVPV_TQ_FOCUS?.configure)return {ok:false,error:'Thiếu KVPV_TQ_FOCUS'};W.KVPV_TQ_FOCUS.configure({nightAuto:on});return {ok:true};}if(!/^KVPV_[A-Z0-9_]+$/.test(id))return {ok:false,error:'Module không hợp lệ'};const api=W[id];if(!api)return {ok:false,error:'Không thấy '+id};const fn=on?api.start:api.stop;if(typeof fn!=='function')return {ok:false,error:'Thiếu hàm '+(on?'start':'stop')+' cho '+id};try{fn.call(api);return {ok:true};}catch(e){return {ok:false,error:String(e?.message||e)};}})()`;
+}
+
+function buildPresetExpr(actor, presetDef) {
+  const a = JSON.stringify(String(actor));
+  const stopList = JSON.stringify(presetDef.stop);
+  const startList = JSON.stringify(presetDef.start);
+  return `(()=>{const W=window;const cur=String(W._Ba?._rJ?._O$?.ins?.actorId??'');if(cur!==${a})return null;if(!W.KVPV_V1)return {ok:false,error:'Chưa nạp KVPV_V1 trong tab này'};let changed=0;const errors=[];for(const id of ${stopList}){const api=W[id];if(typeof api?.stop==='function'){try{api.stop();changed++;}catch(e){errors.push(id+': '+String(e?.message||e));}}}for(const id of ${startList}){const api=W[id];if(typeof api?.start==='function'){try{api.start();changed++;}catch(e){errors.push(id+': '+String(e?.message||e));}}}return {ok:errors.length===0,changed,error:errors.join('; ')};})()`;
 }
 
 function fetchJson(url) {
@@ -138,14 +207,10 @@ async function pollCharacters() {
   }
 }
 
-async function toggleModule(actor, modId, enable) {
-  if (modId !== 'nightauto' && !/^KVPV_[A-Z0-9_]+$/.test(String(modId))) {
-    return { ok: false, error: 'Module không hợp lệ' };
-  }
+async function runInActorTab(actor, expr) {
   try {
     const targets = await fetchJson(`http://127.0.0.1:${CDP_PORT}/json/list`);
     const pages = (Array.isArray(targets) ? targets : []).filter(t => t.type === 'page' && t.webSocketDebuggerUrl);
-    const expr = buildToggleExpr(actor, modId, enable);
     for (const p of pages) {
       const res = await evalExprInTab(p.webSocketDebuggerUrl, expr);
       if (res) return res;
@@ -154,6 +219,19 @@ async function toggleModule(actor, modId, enable) {
   } catch (e) {
     return { ok: false, error: e.message };
   }
+}
+
+async function toggleModule(actor, modId, enable) {
+  if (modId !== 'nightauto' && !/^KVPV_[A-Z0-9_]+$/.test(String(modId))) {
+    return { ok: false, error: 'Module không hợp lệ' };
+  }
+  return runInActorTab(actor, buildToggleExpr(actor, modId, enable));
+}
+
+async function applyPreset(actor, preset) {
+  const def = PRESET_DEFS[String(preset)];
+  if (!def) return { ok: false, error: 'Preset không hợp lệ' };
+  return runInActorTab(actor, buildPresetExpr(actor, def));
 }
 
 function readBody(req) {
@@ -165,57 +243,124 @@ function readBody(req) {
   });
 }
 
-const HTML = `<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>KVPV Module Dashboard (Local)</title>
+const HTML = `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KVPV Module Monitor (Local)</title>
 <style>
-body{margin:0;padding:18px;font:14px/1.45 system-ui,sans-serif;background:#0f172a;color:#e2e8f0}
-h1{margin:0 0 6px;font-size:20px}
-.sub{color:#94a3b8;font-size:13px;margin-bottom:12px}
-.bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;align-items:center}
-.bar input{background:#1e293b;border:1px solid #334155;color:#f8fafc;padding:6px 10px;border-radius:7px;min-width:220px;font-size:13px}
-.fbtn{background:#1e293b;border:1px solid #334155;color:#cbd5e1;padding:6px 10px;border-radius:7px;cursor:pointer;font-size:12px}
-.fbtn.active{background:#2563eb;border-color:#3b82f6;color:#fff}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(460px,1fr));gap:14px}
-.card{background:#1e293b;border:1px solid #334155;border-radius:10px;padding:12px 14px}
-.head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-weight:650;gap:8px}
-.map{font-size:12px;color:#7dd3fc;font-weight:500}
-.scroll{max-height:72vh;overflow-y:auto}
-table{width:100%;border-collapse:collapse;font-size:12.5px}
-td{padding:4px 6px;border-top:1px solid #334155}
-.pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:11px;font-weight:700;border:0}
-.on{background:#14532d;color:#86efac}
-.off{background:#4c1d24;color:#fda4af}
+:root{--bg:#0b1120;--panel:#111a2e;--panel2:#17223a;--line:#24324d;--fg:#e2e8f0;--mut:#94a3b8;--acc:#3b82f6;--on-bg:#0d3b26;--on-fg:#6ee7b7;--off-bg:#3b1620;--off-fg:#fda4af;--warn-bg:#3b2b0c;--warn-fg:#fcd34d}
+*{box-sizing:border-box}
+body{margin:0;padding:14px 16px 28px;font:13px/1.4 system-ui,"Segoe UI",sans-serif;background:var(--bg);color:var(--fg)}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:10px}
+h1{margin:0;font-size:18px;letter-spacing:-.01em}
+.sub{color:var(--mut);font-size:12px}
+.bar{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.bar input{background:var(--bg);border:1px solid var(--line);color:#f8fafc;padding:6px 10px;border-radius:7px;min-width:210px;flex:1;font:inherit}
+.bar input:focus{outline:none;border-color:var(--acc)}
+.btn{background:var(--panel2);border:1px solid var(--line);color:#cbd5e1;padding:5px 10px;border-radius:7px;cursor:pointer;font:12px/1.3 inherit;white-space:nowrap}
+.btn:hover:not(:disabled){border-color:var(--acc);color:#fff}
+.btn:disabled{opacity:.5;cursor:wait}
+.btn.active{background:#2563eb;border-color:#3b82f6;color:#fff}
+.btn.paused{background:var(--warn-bg);border-color:#92400e;color:var(--warn-fg)}
+.sep{width:1px;height:20px;background:var(--line);margin:0 2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(470px,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:11px 12px;display:flex;flex-direction:column;gap:8px}
+.card-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}
+.who{display:flex;align-items:baseline;gap:6px;min-width:0}
+.who strong{font-size:14px;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.who .aid{font-size:11.5px;color:var(--mut);font-family:ui-monospace,Consolas,monospace}
+.qact{display:flex;gap:5px;flex-wrap:wrap}
+.qbtn{background:var(--panel2);border:1px solid var(--line);color:#e2e8f0;padding:4px 8px;border-radius:6px;cursor:pointer;font-size:11.5px;font-weight:600}
+.qbtn:hover:not(:disabled){border-color:var(--acc);background:#1e3a5f}
+.qbtn.tq{border-color:#1d4ed8;color:#93c5fd}
+.qbtn.act{border-color:#15803d;color:#86efac}
+.qbtn:disabled{opacity:.5;cursor:wait}
+.badges{display:flex;flex-wrap:wrap;gap:5px}
+.badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:600;background:var(--panel2);border:1px solid var(--line);color:#cbd5e1}
+.badge.map{color:#7dd3fc;border-color:#1e3a5f}
+.badge.ok{background:var(--on-bg);color:var(--on-fg);border-color:#14532d}
+.badge.off{background:var(--off-bg);color:var(--off-fg);border-color:#7f1d1d}
+.badge.night{background:#2e1065;color:#d8b4fe;border-color:#581c87}
+.badge.warn{background:var(--warn-bg);color:var(--warn-fg);border-color:#854d0e}
+.scroll{max-height:66vh;overflow-y:auto;padding-right:2px}
+.sec-title{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);margin:4px 0 4px 2px;font-weight:700}
+details.other{margin-top:8px;border-top:1px solid var(--line);padding-top:6px}
+details.other summary{cursor:pointer;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);font-weight:700;user-select:none;padding:2px}
+details.other summary:hover{color:#e2e8f0}
+table{width:100%;border-collapse:collapse;font-size:12px}
+td{padding:4px 6px;border-top:1px solid #1b2740;vertical-align:middle}
+tr:first-child td{border-top:0}
+td.name{font-weight:500;color:#f1f5f9}
+td.ctrl{width:62px;text-align:center}
+.pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:10.5px;font-weight:700;border:0;min-width:44px;text-align:center}
+.on{background:var(--on-bg);color:var(--on-fg)}
+.off{background:var(--off-bg);color:var(--off-fg)}
 button.pill{cursor:pointer}
-button.pill:hover{filter:brightness(1.2)}
+button.pill:hover:not(:disabled){filter:brightness(1.2)}
 button.pill:disabled{opacity:.5;cursor:wait}
-.reason{color:#94a3b8;font-size:11.5px;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.err{background:#3b1d24;border:1px solid #7f1d1d;color:#fecaca;padding:12px;border-radius:8px}
-.toast{position:fixed;right:18px;bottom:18px;background:#1e293b;border:1px solid #475569;color:#f8fafc;padding:8px 14px;border-radius:8px;font-size:13px;display:none}
+.reason{color:var(--mut);font-size:11px;max-width:185px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.err{background:var(--off-bg);border:1px solid #7f1d1d;color:#fecaca;padding:12px;border-radius:8px}
+.toast{position:fixed;right:16px;bottom:16px;background:var(--panel2);border:1px solid #475569;color:#f8fafc;padding:8px 14px;border-radius:8px;font-size:12.5px;display:none;box-shadow:0 8px 24px rgba(0,0,0,.4)}
 </style></head><body>
-<h1>Bảng theo dõi &amp; bật/tắt toàn bộ module theo nhân vật (Local)</h1>
-<div id="meta" class="sub">Đang kết nối…</div>
+<div class="top">
+  <h1>KVPV Monitor (Local)</h1>
+  <div id="meta" class="sub">Đang kết nối…</div>
+</div>
 <div class="bar">
-  <input id="q" placeholder="Tìm tên module (vd: BOSS, DAILY, TQ, PVP)..." oninput="render()">
-  <button class="fbtn active" data-f="all" onclick="setFilter('all',this)">Tất cả</button>
-  <button class="fbtn" data-f="toggle" onclick="setFilter('toggle',this)">Có nút bật/tắt</button>
-  <button class="fbtn" data-f="on" onclick="setFilter('on',this)">Đang BẬT</button>
-  <button class="fbtn" data-f="off" onclick="setFilter('off',this)">Đang TẮT</button>
+  <input id="q" type="search" placeholder="Tìm module (vd: 310, TQ, BOSS, DAILY, RED_DOT)..." oninput="render()">
+  <button class="btn active" data-f="all" onclick="setFilter('all',this)">Tất cả</button>
+  <button class="btn" data-f="toggle" onclick="setFilter('toggle',this)">Có nút bật/tắt</button>
+  <button class="btn" data-f="on" onclick="setFilter('on',this)">Đang BẬT</button>
+  <button class="btn" data-f="off" onclick="setFilter('off',this)">Đang TẮT</button>
+  <span class="sep"></span>
+  <button id="refreshBtn" class="btn" onclick="refresh(true)">Làm mới ngay</button>
+  <button id="autoBtn" class="btn" onclick="toggleAuto()">Tạm dừng tự động</button>
 </div>
 <div id="root" class="grid"></div>
 <div id="toast" class="toast"></div>
 <script>
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let lastData=null,filterMode='all',toastTimer=null;
-function showToast(msg){const el=document.getElementById('toast');el.textContent=msg;el.style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>{el.style.display='none';},2500);}
-function setFilter(f,btn){filterMode=f;document.querySelectorAll('.fbtn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');render();}
+let lastData=null,filterMode='all',toastTimer=null,autoRefresh=true,refreshTimer=null,inFlight=false;
+const openOthers=new Set();
+function showToast(msg){const el=document.getElementById('toast');el.textContent=msg;el.style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>{el.style.display='none';},2600);}
+function setFilter(f,btn){filterMode=f;document.querySelectorAll('.btn[data-f]').forEach(b=>b.classList.remove('active'));btn.classList.add('active');render();}
+function toggleAuto(){
+  autoRefresh=!autoRefresh;
+  const btn=document.getElementById('autoBtn');
+  btn.textContent=autoRefresh?'Tạm dừng tự động':'Tiếp tục tự động';
+  btn.classList.toggle('paused',!autoRefresh);
+  if(autoRefresh){scheduleRefresh();refresh(false);}
+  else{clearInterval(refreshTimer);refreshTimer=null;}
+}
+function scheduleRefresh(){
+  clearInterval(refreshTimer);
+  if(autoRefresh)refreshTimer=setInterval(()=>refresh(false),2000);
+}
+function onOtherToggle(actor,isOpen){if((document.getElementById('q').value||'').trim())return;if(isOpen)openOthers.add(actor);else openOthers.delete(actor);}
 async function toggleMod(btn,actor,id,nextOn){
   btn.disabled=true;
   try{
     const r=await fetch('/api/toggle',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({actor,id,enable:nextOn})}).then(x=>x.json());
     if(!r.ok)showToast('Lỗi: '+(r.error||'không rõ'));
     else showToast((nextOn?'Đã BẬT ':'Đã TẮT ')+id+' (ID '+actor+')');
-    await refresh();
+    await refresh(false);
   }catch(e){showToast('Lỗi: '+e.message);}
   finally{btn.disabled=false;}
+}
+async function runPreset(btn,actor,preset,label){
+  btn.disabled=true;
+  try{
+    const r=await fetch('/api/preset',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({actor,preset})}).then(x=>x.json());
+    if(!r.ok)showToast('Lỗi '+label+': '+(r.error||'không rõ'));
+    else showToast(label+' · đã cập nhật '+(r.changed||0)+' module (ID '+actor+')');
+    await refresh(false);
+  }catch(e){showToast('Lỗi: '+e.message);}
+  finally{btn.disabled=false;}
+}
+function renderRows(actor,list){
+  return list.map(m=>{
+    const ctrl=!m.canToggle
+      ?'<span class="pill '+(m.on?'on':'off')+'">'+(m.on?'BẬT':'TẮT')+'</span>'
+      :'<button class="pill '+(m.on?'on':'off')+'" onclick="toggleMod(this,\\''+esc(actor)+'\\',\\''+esc(m.id)+'\\','+(!m.on)+')">'+(m.on?'BẬT':'TẮT')+'</button>';
+    return '<tr><td class="name" title="'+esc(m.g)+'">'+esc(m.k)+'</td><td class="ctrl">'+ctrl+'</td><td class="reason" title="'+esc(m.r)+'">'+esc(m.r||'—')+'</td></tr>';
+  }).join('');
 }
 function render(){
   const r=lastData;if(!r)return;
@@ -224,8 +369,19 @@ function render(){
   if(!r.rows.length){root.innerHTML='<div class="sub">Chưa tìm thấy tab nhân vật KVPV nào trên Edge CDP.</div>';return;}
   const q=(document.getElementById('q').value||'').trim().toLowerCase();
   root.innerHTML=r.rows.map(c=>{
-    const title=(c.name?c.name+' · ':'')+'ID '+c.actor;
-    const badge=c.loaded===false?' · CHƯA NẠP KVPV':(' · '+(c.total||0)+' module'+(c.nightTqOnly?' · Đêm TQ':''));
+    const activeCount=Number.isFinite(c.activeCount)?c.activeCount:(c.modules||[]).filter(m=>m.on).length;
+    const total=Number.isFinite(c.total)?c.total:(c.modules||[]).length;
+    const rk=c.range310;
+    const rkText=rk?('310: '+(rk.on?'BẬT':'TẮT')+' · '+(rk.distance!==null?rk.distance:'--')+'/'+rk.goal):'310: --';
+    const rkCls=rk?(rk.on?'ok':'off'):'';
+    const rkTitle=rk&&rk.reason?(' title="'+esc(rk.reason)+'"'):'';
+    const badges=[
+      '<span class="badge map">'+esc(c.map||'OUTSIDE')+'</span>',
+      '<span class="badge '+rkCls+'"'+rkTitle+'>'+esc(rkText)+'</span>',
+      '<span class="badge">'+activeCount+'/'+total+' đang BẬT</span>',
+      c.nightTqOnly?'<span class="badge night">Đêm chỉ TQ</span>':'',
+      c.loaded===false?'<span class="badge warn">CHƯA NẠP KVPV</span>':''
+    ].filter(Boolean).join('');
     const list=(c.modules||[]).filter(m=>{
       if(filterMode==='toggle'&&!m.canToggle)return false;
       if(filterMode==='on'&&!m.on)return false;
@@ -233,22 +389,38 @@ function render(){
       if(q&&!(m.k+' '+m.g+' '+m.r).toLowerCase().includes(q))return false;
       return true;
     });
-    const rows=list.map(m=>{
-      const ctrl=!m.canToggle?'<span class="pill '+(m.on?'on':'off')+'">'+(m.on?'BẬT':'TẮT')+'</span>':'<button class="pill '+(m.on?'on':'off')+'" onclick="toggleMod(this,\\''+esc(c.actor)+'\\',\\''+esc(m.id)+'\\','+(!m.on)+')">'+(m.on?'BẬT':'TẮT')+'</button>';
-      return '<tr><td title="'+esc(m.g)+'">'+esc(m.k)+'</td><td>'+ctrl+'</td><td class="reason" title="'+esc(m.r)+'">'+esc(m.r||'—')+'</td></tr>';
-    }).join('');
-    return '<div class="card"><div class="head"><span>'+esc(title)+'</span><span class="map">'+esc(c.map+badge)+'</span></div><div class="scroll"><table>'+(rows||'<tr><td class="reason">Không có module phù hợp bộ lọc.</td></tr>')+'</table></div></div>';
+    const mainList=list.filter(m=>m.pinned);
+    const otherList=list.filter(m=>!m.pinned);
+    const otherOpen=Boolean(q)||openOthers.has(c.actor);
+    const mainHtml='<div class="sec-title">Chính ('+mainList.length+')</div><table>'+(mainList.length?renderRows(c.actor,mainList):'<tr><td class="reason">Không có module chính phù hợp bộ lọc.</td></tr>')+'</table>';
+    const otherHtml=otherList.length
+      ?'<details class="other"'+(otherOpen?' open':'')+' ontoggle="onOtherToggle(\\''+esc(c.actor)+'\\',this.open)"><summary>Khác ('+otherList.length+')</summary><table>'+renderRows(c.actor,otherList)+'</table></details>'
+      :'';
+    const actions=c.loaded===false?'':'<div class="qact">'
+      +'<button class="qbtn tq" onclick="runPreset(this,\\''+esc(c.actor)+'\\',\\'tq_only\\',\\'Chỉ Thiên Quan\\')">Chỉ Thiên Quan</button>'
+      +'<button class="qbtn act" onclick="runPreset(this,\\''+esc(c.actor)+'\\',\\'activities_on\\',\\'Bật lại hoạt động\\')">Bật lại hoạt động</button>'
+      +'</div>';
+    return '<div class="card">'
+      +'<div class="card-head"><div class="who"><strong>'+esc(c.name||'Nhân vật')+'</strong><span class="aid">ID '+esc(c.actor)+'</span></div>'+actions+'</div>'
+      +'<div class="badges">'+badges+'</div>'
+      +'<div class="scroll">'+mainHtml+otherHtml+'</div>'
+      +'</div>';
   }).join('');
 }
-async function refresh(){
+async function refresh(manual){
+  if(inFlight)return;
+  inFlight=true;
+  const btn=document.getElementById('refreshBtn');
+  if(manual&&btn)btn.disabled=true;
   try{
     lastData=await fetch('/api/status').then(x=>x.json());
     const t=new Date(lastData.at||Date.now()).toLocaleTimeString('vi-VN');
-    document.getElementById('meta').textContent='Cập nhật: '+t+' · CDP cổng '+lastData.cdpPort+' · Nhân vật: '+(lastData.rows?.length||0)+' · Bấm vào nút BẬT/TẮT để đổi trạng thái';
+    document.getElementById('meta').textContent='Cập nhật: '+t+' · CDP cổng '+lastData.cdpPort+' · Nhân vật: '+(lastData.rows?.length||0)+(autoRefresh?' · Tự động 2s':' · Đang tạm dừng');
     render();
   }catch(e){document.getElementById('meta').textContent='Lỗi: '+e.message;}
+  finally{inFlight=false;if(manual&&btn)btn.disabled=false;}
 }
-refresh();setInterval(refresh,2000);
+refresh(false);scheduleRefresh();
 </script></body></html>`;
 
 const server = http.createServer(async (req, res) => {
@@ -262,6 +434,18 @@ const server = http.createServer(async (req, res) => {
     try {
       const body = await readBody(req);
       const out = await toggleModule(body.actor, body.id, Boolean(body.enable));
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify(out));
+    } catch (e) {
+      res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ ok: false, error: e.message }));
+    }
+    return;
+  }
+  if (req.url === '/api/preset' && req.method === 'POST') {
+    try {
+      const body = await readBody(req);
+      const out = await applyPreset(body.actor, body.preset);
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify(out));
     } catch (e) {
