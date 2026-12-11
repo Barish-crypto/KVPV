@@ -369,11 +369,11 @@ button.pill:disabled{opacity:.5;cursor:wait}
   </div>
   <button id="refreshBtn" class="btn" title="Phím tắt: r" onclick="refresh(true)">Làm mới ngay</button>
   <select id="intervalSel" title="Chu kỳ tự động cập nhật" onchange="setIntervalMs(Number(this.value))">
-    <option value="300000" selected>Mỗi 5 phút</option>
-    <option value="60000">Mỗi 1 phút</option>
-    <option value="30000">Mỗi 30 giây</option>
+    <option value="2000" selected>Mỗi 2 giây</option>
     <option value="10000">Mỗi 10 giây</option>
-    <option value="2000">Mỗi 2 giây</option>
+    <option value="30000">Mỗi 30 giây</option>
+    <option value="60000">Mỗi 1 phút</option>
+    <option value="300000">Mỗi 5 phút</option>
   </select>
   <button id="autoBtn" class="btn" onclick="toggleAuto()">Tạm dừng tự động</button>
 </div>
@@ -381,7 +381,7 @@ button.pill:disabled{opacity:.5;cursor:wait}
 <div id="toast" class="toast"></div>
 <script>
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let lastData=null,filterMode='all',toastTimer=null,autoRefresh=true,intervalMs=300000,nextRefreshAt=0,inFlight=false;
+let lastData=null,filterMode='all',toastTimer=null,autoRefresh=true,intervalMs=2000,nextRefreshAt=0,inFlight=false;
 const openOthers=new Set();
 const scrollByActor=new Map();
 function showToast(msg){const el=document.getElementById('toast');el.textContent=msg;el.style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>{el.style.display='none';},2600);}
