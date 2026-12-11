@@ -648,17 +648,20 @@ __esmLocal47=exit;
     const eventHold=__getKVPV5()?.hold?.();
     if(eventHold){
       const infInside=infiniteData().inside,inside=d.inside||infInside;
-      const pendingQuotas=[d.phoenix,d.dragon,d.boss].some(q=>q.remaining>0);
-      const beastWork=inside||pendingQuotas||infiniteCycle(now).ready&&__getKVPV8()?.isActive?.(561)===true;
-      if(!beastWork){
+      if(!inside){
         S.infiniteFight=false;S.bossCombatOcc=null;
         if(S.lease)release();
         if(S.phase==='ENTERING'||S.phase==='ACTIVE'||S.phase==='EXITING')S.phase='WAITING';
         S.reason='yield_event_'+(eventHold.key||'');return;
       }
-      // Beast is the top-priority job. An event reservation no longer pulls
-      // the actor out of scene 48/49, nor delays a ready Beast entry.
-      S.reason='priority_over_event_'+(eventHold.key||'');
+      if(eventHold.phase==='opening'){
+        S.infiniteFight=false;S.bossCombatOcc=null;S.manualInside=false;
+        if(S.lease)release();
+        if(now-(S.eventExitAt||0)>=15000&&typeof rpc()?.rqEtScene==='function'){
+          S.eventExitAt=now;rpc().rqEtScene(0);
+        }
+        S.reason='event_exit_'+(eventHold.key||'');return;
+      }
     }
     if(handleInfinite(now))return;
     if(d.inside&&!S.lease&&S.phase!=='ENTERING')S.manualInside=true;
@@ -1041,7 +1044,7 @@ __esmLocal63=basicBossTick;
       bossLevel,
       bossSelection:manualBossLevel!==null?'manual_override':'lv900_only_by_ack',
       bossOrder:bossOrder.slice(),infiniteFirst:true,infiniteDoneToday:infiniteDoneToday(),
-      priority:{highest:true,overEvent:true,overQuest:true,overRedDot:true,redDotWouldBlock:redDotBlocksProgression()},
+      priority:{highest:false,overEvent:false,overQuest:true,overRedDot:true,redDotWouldBlock:redDotBlocksProgression()},
       infiniteCycle:infiniteCycle(),longPhachWait:longPhachWindow(),boss900RespawnWait:bossRespawnWindow(),
       bossRespawnPending:S.bossRespawnPending===true,lastBossTargetLevel:S.lastBossTargetLevel||0,
       infiniteProgress:Object.keys(S.infinite.defeated||{}).length+'/3',
