@@ -359,6 +359,9 @@ button.pill:hover:not(:disabled){filter:brightness(1.2)}
 button.pill:disabled{opacity:.5;cursor:wait}
 .reason{color:var(--mut);font-size:11px;max-width:185px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .err{background:var(--off-bg);border:1px solid #7f1d1d;color:#fecaca;padding:12px;border-radius:8px}
+.alerts{display:none;margin-bottom:10px;padding:8px 12px;border-radius:9px;background:var(--warn-bg);border:1px solid #92400e;color:var(--warn-fg);font-size:12px;gap:6px;flex-wrap:wrap;align-items:center}
+.alerts.show{display:flex}
+.alerts.crit{background:var(--off-bg);border-color:#991b1b;color:#fecaca}
 .toast{position:fixed;right:16px;bottom:16px;background:var(--panel2);border:1px solid #475569;color:#f8fafc;padding:8px 14px;border-radius:8px;font-size:12.5px;display:none;box-shadow:0 8px 24px rgba(0,0,0,.4)}
 </style></head><body>
 <div class="top">
@@ -388,6 +391,7 @@ button.pill:disabled{opacity:.5;cursor:wait}
   <button id="compactBtn" class="btn" title="Chế độ hiển thị gọn" onclick="toggleCompact()">Gọn</button>
   <button id="autoBtn" class="btn" onclick="toggleAuto()">Tạm dừng tự động</button>
 </div>
+<div id="alerts" class="alerts"></div>
 <div id="root" class="grid"></div>
 <div id="toast" class="toast"></div>
 <script>
@@ -485,11 +489,22 @@ function render(){
   const allAct=document.getElementById('allAct');
   const loadedCount=(r.rows||[]).filter(c=>c.loaded!==false).length;
   if(allAct)allAct.classList.toggle('show',r.ok&&loadedCount>=2);
-  if(!r.ok){root.innerHTML='<div class="err">'+esc(r.error)+'</div>';return;}
-  if(!r.rows.length){root.innerHTML='<div class="sub">Chưa tìm thấy tab nhân vật KVPV nào trên Edge CDP.</div>';return;}
+  const alertsEl=document.getElementById('alerts');
+  if(!r.ok){
+    if(alertsEl){alertsEl.className='alerts';alertsEl.innerHTML='';}
+    document.title='✕ KVPV Monitor';
+    root.innerHTML='<div class="err">'+esc(r.error)+'</div>';return;
+  }
+  if(!r.rows.length){
+    if(alertsEl){alertsEl.className='alerts';alertsEl.innerHTML='';}
+    document.title='(0) KVPV Monitor';
+    root.innerHTML='<div class="sub">Chưa tìm thấy tab nhân vật KVPV nào trên Edge CDP.</div>';return;
+  }
   const q=(document.getElementById('q').value||'').trim().toLowerCase();
   const rowsSorted=[...r.rows].sort((a,b)=>String(a.actor).localeCompare(String(b.actor)));
   const now=Date.now();
+  const alertItems=[];
+  let hasCrit=false;
   root.innerHTML=rowsSorted.map(c=>{
     const activeCount=Number.isFinite(c.activeCount)?c.activeCount:(c.modules||[]).filter(m=>m.on).length;
     const total=Number.isFinite(c.total)?c.total:(c.modules||[]).length;
@@ -503,14 +518,20 @@ function render(){
     if(th&&th.casts!==null&&Number.isFinite(c.targetHpPct)&&!c.isDead&&!c.eventHold){
       const prev=castWatch.get(c.actor);
       if(!prev||th.casts!==prev.casts){castWatch.set(c.actor,{casts:th.casts,at:now});}
-      else if(now-prev.at>=30000){stallBadge='<span class="badge warn" title="Số cast TH300 không tăng trong '+Math.round((now-prev.at)/1000)+'s dù đang có Boss">Chậm cast '+Math.round((now-prev.at)/1000)+'s</span>';}
+      else if(now-prev.at>=30000){
+        const sec=Math.round((now-prev.at)/1000);
+        stallBadge='<span class="badge warn" title="Số cast TH300 không tăng trong '+sec+'s dù đang có Boss">Chậm cast '+sec+'s</span>';
+        alertItems.push((c.name||('ID '+c.actor))+': chậm cast '+sec+'s');
+      }
     }else{castWatch.delete(c.actor);}
+    if(c.isDead){hasCrit=true;alertItems.push((c.name||('ID '+c.actor))+': ĐÃ CHẾT');}
+    const errCount=Array.isArray(c.initErrors)?c.initErrors.length:0;
+    if(errCount){hasCrit=true;alertItems.push((c.name||('ID '+c.actor))+': '+errCount+' lỗi init');}
     const hpBadge=c.isDead
       ?'<span class="badge off">ĐÃ CHẾT</span>'
       :(Number.isFinite(c.hpPct)?'<span class="badge '+(c.hpPct<=30?'off':(c.hpPct<=65?'warn':'ok'))+'">HP '+c.hpPct+'%</span>':'');
     const bossBadge=Number.isFinite(c.targetHpPct)?'<span class="badge boss">Boss '+c.targetHpPct+'%</span>':'';
     const evBadge=c.eventHold?'<span class="badge warn" title="KVPV_EVENT_PRIORITY đang giữ ưu tiên">Event: '+esc(c.eventHold)+'</span>':'';
-    const errCount=Array.isArray(c.initErrors)?c.initErrors.length:0;
     const errBadge=errCount?'<span class="badge off" title="'+esc(c.initErrors.join('\\n'))+'">'+errCount+' lỗi init</span>':'';
     const badges=[
       '<span class="badge map">'+esc(c.map||'OUTSIDE')+'</span>',
@@ -554,6 +575,16 @@ function render(){
     const prev=scrollByActor.get(el.dataset.actor);
     if(prev)el.scrollTop=prev;
   });
+  if(alertsEl){
+    if(alertItems.length){
+      alertsEl.className='alerts show'+(hasCrit?' crit':'');
+      alertsEl.innerHTML='<strong>Cảnh báo ('+alertItems.length+'):</strong> '+alertItems.map(t=>'<span>'+esc(t)+'</span>').join(' · ');
+    }else{
+      alertsEl.className='alerts';
+      alertsEl.innerHTML='';
+    }
+  }
+  document.title=(alertItems.length?'⚠ ('+alertItems.length+') ':'('+rowsSorted.length+') ')+'KVPV Monitor';
 }
 async function refresh(manual){
   if(inFlight)return;
