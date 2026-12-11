@@ -79,7 +79,7 @@ export function initialize(){
 
   const actor=String(W.__KVPV_OWN_ACTOR_ID||''),tag='summon-boss';
 
-  const S={enabled:false,timer:null,lease:false,stageAuto:null,reason:'disabled_by_user',lastError:'',
+  const S={enabled:true,timer:null,lease:false,stageAuto:null,reason:'starting',lastError:'',
 
     pending:carry?.actor===actor?carry.pending:null,mode:carry?.actor===actor?carry.mode:'adaptive',
 
@@ -167,8 +167,7 @@ __esmLocal12=reserve;
 __esmLocal13=panel;
 
 
-  function tick(){S.enabled=false;S.reason='disabled_by_user';return;}
-  function _disabledTick(){if(__getKVPV3()?.manual===true)return;try{
+  function tick(){if(__getKVPV3()?.manual===true)return;try{
 
     if(!S.enabled)return;
 
@@ -268,8 +267,7 @@ __esmLocal14=tick;
 __esmLocal15=stop;
 
 
-  function start(){S.enabled=false;S.reason='disabled_by_user';return;}
-  function _disabledStart(){if(S.timer!==null)return;S.enabled=true;
+  function start(){if(S.timer!==null)return;S.enabled=true;
 
     S.timer=(__getKVPV8()?.timers?.setInterval??W.setInterval)(tick,1000);tick();}
 __esmLocal16=start;

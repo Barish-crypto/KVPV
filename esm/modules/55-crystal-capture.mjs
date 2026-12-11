@@ -54,11 +54,10 @@ export function initialize(){
  // The capture session follows the configured main actor, which defaults to the
  // actor owning this tab. Other actors still publish an idle API so profile
  // application never reports "waiting_module_api"; the idle stub sends nothing.
- __getKVPV0()?.stop?.();
-  const idle=Object.freeze({status(){return {actor,active:false,until:0,hooks:[],map:null,records:[],errors:[],note:'disabled_by_user'};},stop(){}});
+ __getKVPV0()?.stop?.();if(actor!==mainId()){
+  const idle=Object.freeze({status(){return {actor,active:false,until:0,hooks:[],map:null,records:[],errors:[],note:'capture session bound to another account; nothing attached'};},stop(){}});
   W.KVPV_CRYSTAL_CAPTURE=idle;
   return;
- if(actor!==mainId()){
  }
 
  const key='__KVPV_CRYSTAL_CAPTURE_20261024_SESSION2',S=W[key]??(W[key]={until:Date.now()+900000,records:[],errors:[]});

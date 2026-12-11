@@ -58,7 +58,7 @@ export function initialize(){
 
   const actor=String(W.__KVPV_OWN_ACTOR_ID||''),same=carry?.actor===actor;
 
-  const S={enabled:false,timer:null,focusPaused:false,
+  const S={enabled:same?carry.enabled:true,timer:null,focusPaused:false,
 
     reason:'waiting',lastError:'',requests:same?carry.requests:0,eventExitError:''};
   function focusOff(){return W.KVPV_TQ_FOCUS?.blocks?.('PHU'+'_VAN')===true;}
@@ -78,8 +78,7 @@ export function initialize(){
 
   const common=__captureESMFunction((__esmLocal5=(()=>W._Ba?._$a?.SceneUtil?.isCommonScene===true&&W._Ba?._$a?._yo?.ins?.isInMission!==true)),"common");
 
-  function tick(){S.enabled=false;S.reason='disabled_by_user';return;}
-  function _disabledTick(){if(__getKVPV2()?.manual===true)return;try{
+  function tick(){if(__getKVPV2()?.manual===true)return;try{
     if(pauseForFocus())return;
     if(!S.enabled)return;
 
@@ -116,8 +115,7 @@ __esmLocal8=tick;
 __esmLocal9=stop;
 
 
-  function start(){S.enabled=false;S.reason='disabled_by_user';return;}
-  function _disabledStart(){if(focusOff()){pauseForFocus();return;}
+  function start(){if(focusOff()){pauseForFocus();return;}
     S.enabled=true;S.focusPaused=false;__getKVPV5()?.armTianQuan?.();
 
     if(S.timer===null)S.timer=(__getKVPV8()?.timers?.setInterval??W.setInterval)(tick,1000);tick();}
