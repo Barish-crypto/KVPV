@@ -80,9 +80,25 @@ export function initialize(){
 
     const targetOcc=Number(target?.property?.get?.('occ'));
 
-    const stageBossMatches=target?.isValid!==false&&Number(target?.property?.get?.('type'))===1&&
-
+    let stageBossMatches=target?.isValid!==false&&Number(target?.property?.get?.('type'))===1&&
       expectedOcc>0&&targetOcc===expectedOcc;
+    // Also detect the stage Boss on the field when combat.target is null or
+    // temporarily pointing at a wave mob, so the 310 ring is never dropped
+    // while the real Boss is alive on the map.
+    if(!stageBossMatches&&expectedOcc>0&&typeof world?.getRoles==='function'){
+      try{
+        const raw=world.getRoles();
+        const vals=raw?((raw instanceof Map)?Array.from(raw.values()):(Array.isArray(raw)?raw:Object.values(raw))):[];
+        for(const r of vals){
+          if(!r||typeof r!=='object'||r.isValid===false)continue;
+          if(Number(r.property?.get?.('type'))!==1)continue;
+          if(Number(r.property?.get?.('occ'))!==expectedOcc)continue;
+          const hp=r.property?.get?.('hp');
+          if(Array.isArray(hp)&&Number(hp[0])<=0)continue;
+          stageBossMatches=true;break;
+        }
+      }catch(_){}
+    }
 
     
 
