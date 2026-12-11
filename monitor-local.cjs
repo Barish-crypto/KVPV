@@ -332,6 +332,9 @@ h1{margin:0;font-size:18px;letter-spacing:-.01em}
 .badge.warn{background:var(--warn-bg);color:var(--warn-fg);border-color:#854d0e}
 .badge.boss{background:#1e1b4b;color:#a5b4fc;border-color:#3730a3}
 .scroll{max-height:66vh;overflow-y:auto;padding-right:2px}
+body.compact .card{padding:8px 9px;gap:5px}
+body.compact td{padding:2px 5px;font-size:11.5px}
+body.compact .badge{padding:1px 6px;font-size:10.5px}
 .sec-title{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);margin:4px 0 4px 2px;font-weight:700}
 details.other{margin-top:8px;border-top:1px solid var(--line);padding-top:6px}
 details.other summary{cursor:pointer;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);font-weight:700;user-select:none;padding:2px}
@@ -375,17 +378,42 @@ button.pill:disabled{opacity:.5;cursor:wait}
     <option value="60000">Mỗi 1 phút</option>
     <option value="300000">Mỗi 5 phút</option>
   </select>
+  <button id="compactBtn" class="btn" title="Chế độ hiển thị gọn" onclick="toggleCompact()">Gọn</button>
   <button id="autoBtn" class="btn" onclick="toggleAuto()">Tạm dừng tự động</button>
 </div>
 <div id="root" class="grid"></div>
 <div id="toast" class="toast"></div>
 <script>
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let lastData=null,filterMode='all',toastTimer=null,autoRefresh=true,intervalMs=2000,nextRefreshAt=0,inFlight=false;
-const openOthers=new Set();
+const PREF_KEY='kvpv_monitor_prefs_v1';
+function loadPrefs(){try{return JSON.parse(localStorage.getItem(PREF_KEY)||'{}')||{};}catch(_){return {};}}
+function savePrefs(){try{localStorage.setItem(PREF_KEY,JSON.stringify({filterMode,intervalMs,compact,openOthers:[...openOthers]}));}catch(_){}}
+const prefs=loadPrefs();
+let lastData=null,filterMode=['all','toggle','on','off'].includes(prefs.filterMode)?prefs.filterMode:'all',toastTimer=null,autoRefresh=true,intervalMs=Number.isFinite(Number(prefs.intervalMs))&&Number(prefs.intervalMs)>=2000?Number(prefs.intervalMs):2000,compact=prefs.compact===true,nextRefreshAt=0,inFlight=false;
+const openOthers=new Set(Array.isArray(prefs.openOthers)?prefs.openOthers:[]);
 const scrollByActor=new Map();
+function initPrefsUI(){
+  document.querySelectorAll('.btn[data-f]').forEach(b=>b.classList.toggle('active',b.dataset.f===filterMode));
+  const sel=document.getElementById('intervalSel');if(sel)sel.value=String(intervalMs);
+  document.body.classList.toggle('compact',compact);
+  const cb=document.getElementById('compactBtn');if(cb)cb.classList.toggle('active',compact);
+}
+function toggleCompact(){
+  compact=!compact;
+  document.body.classList.toggle('compact',compact);
+  const cb=document.getElementById('compactBtn');if(cb)cb.classList.toggle('active',compact);
+  savePrefs();
+}
+function copySnapshot(actor){
+  const row=(lastData?.rows||[]).find(c=>String(c.actor)===String(actor));
+  if(!row){showToast('Không tìm thấy dữ liệu nhân vật');return;}
+  const snap={at:lastData?.at,actor:row.actor,name:row.name,map:row.map,isDead:row.isDead,hpPct:row.hpPct,targetHpPct:row.targetHpPct,range310:row.range310,eventHold:row.eventHold,nightTqOnly:row.nightTqOnly,initErrors:row.initErrors,active:row.activeCount+'/'+row.total,onModules:(row.modules||[]).filter(m=>m.on).map(m=>m.g)};
+  const text=JSON.stringify(snap,null,2);
+  if(navigator.clipboard?.writeText){navigator.clipboard.writeText(text).then(()=>showToast('Đã copy snapshot ID '+actor)).catch(()=>showToast('Không thể copy'));}
+  else showToast('Trình duyệt không hỗ trợ clipboard');
+}
 function showToast(msg){const el=document.getElementById('toast');el.textContent=msg;el.style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>{el.style.display='none';},2600);}
-function setFilter(f,btn){filterMode=f;document.querySelectorAll('.btn[data-f]').forEach(b=>b.classList.remove('active'));btn.classList.add('active');render();}
+function setFilter(f,btn){filterMode=f;document.querySelectorAll('.btn[data-f]').forEach(b=>b.classList.remove('active'));btn.classList.add('active');savePrefs();render();}
 function fmtDur(ms){const s=Math.max(0,Math.ceil(ms/1000));const m=Math.floor(s/60),r=s%60;return m>0?(m+':'+String(r).padStart(2,'0')):(r+'s');}
 function fmtCycle(ms){return ms>=60000?(Math.round(ms/60000)+'p'):(Math.round(ms/1000)+'s');}
 function updateMeta(){
@@ -395,8 +423,9 @@ function updateMeta(){
   document.getElementById('meta').textContent='Cập nhật: '+t+' · CDP cổng '+lastData.cdpPort+' · Nhân vật: '+(lastData.rows?.length||0)+tail;
 }
 function setIntervalMs(ms){
-  intervalMs=Number.isFinite(ms)&&ms>=2000?ms:300000;
+  intervalMs=Number.isFinite(ms)&&ms>=2000?ms:2000;
   if(autoRefresh)nextRefreshAt=Date.now()+intervalMs;
+  savePrefs();
   updateMeta();
 }
 function toggleAuto(){
@@ -412,7 +441,7 @@ setInterval(()=>{
   if(Date.now()>=nextRefreshAt)refresh(false);
   else updateMeta();
 },1000);
-function onOtherToggle(actor,isOpen){if((document.getElementById('q').value||'').trim())return;if(isOpen)openOthers.add(actor);else openOthers.delete(actor);}
+function onOtherToggle(actor,isOpen){if((document.getElementById('q').value||'').trim())return;if(isOpen)openOthers.add(actor);else openOthers.delete(actor);savePrefs();}
 async function toggleMod(btn,actor,id,nextOn){
   btn.disabled=true;
   try{
@@ -493,6 +522,7 @@ function render(){
     const actions=c.loaded===false?'':'<div class="qact">'
       +'<button class="qbtn tq" onclick="runPreset(this,\\''+esc(c.actor)+'\\',\\'tq_only\\',\\'Chỉ Thiên Quan\\')">Chỉ Thiên Quan</button>'
       +'<button class="qbtn act" onclick="runPreset(this,\\''+esc(c.actor)+'\\',\\'activities_on\\',\\'Bật lại hoạt động\\')">Bật lại hoạt động</button>'
+      +'<button class="qbtn" title="Copy JSON trạng thái nhân vật" onclick="copySnapshot(\\''+esc(c.actor)+'\\')">Copy</button>'
       +'</div>';
     return '<div class="card">'
       +'<div class="card-head"><div class="who"><strong>'+esc(c.name||'Nhân vật')+'</strong><span class="aid">ID '+esc(c.actor)+'</span></div>'+actions+'</div>'
@@ -524,7 +554,7 @@ document.addEventListener('keydown',e=>{
   else if(e.key==='Escape'&&document.activeElement===inp){inp.value='';inp.blur();render();}
   else if((e.key==='r'||e.key==='R')&&document.activeElement!==inp&&!e.ctrlKey&&!e.metaKey&&!e.altKey){refresh(true);}
 });
-refresh(false);
+initPrefsUI();refresh(false);
 </script></body></html>`;
 
 const server = http.createServer(async (req, res) => {
