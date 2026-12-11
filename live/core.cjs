@@ -267,6 +267,25 @@ class GameBridge{
 
   }
 
+  async moduleMonitor(){
+    const now=Date.now(),candidates=[];
+    for(const [key,record]of this.contextActors){
+      const context=this.contexts.get(key);
+      if(!context||record?.ready!==true||typeof record?.actor!=='string'||!/^[1-9]\d{4,24}$/.test(record.actor)||
+        !Number.isFinite(record.at)||record.at>now||now-record.at>heartbeatLeaseMs)continue;
+      candidates.push({context,actor:record.actor});
+    }
+    if(!candidates.length)return null;
+    const expression=`(()=>{const W=window,s=fn=>{try{return fn();}catch(_){return null;}};const actorObj=s(()=>W._Ba?._rJ?._O$?.ins);const actor=String(actorObj?.actorId??'');const name=String(actorObj?.name??actorObj?.roleName??'');const scope=s(()=>W.KVPV_FAR_SCOPE?.status?.())||{};const tqFocus=s(()=>W.KVPV_TQ_FOCUS?.status?.())||{};const tq=s(()=>W.KVPV_TQ_AUTO_CONTROL?.status?.())||{};const th=s(()=>W.KVPV_TH300?.status?.(false))||{};const daily=s(()=>W.KVPV_DAILY?.quickState?.())||{};const beast=s(()=>W.KVPV_BEAST_ISLAND?.status?.())||{};const summon=s(()=>W.KVPV_SUMMON_BOSS?.status?.())||{};const rune=s(()=>W.KVPV_RUNE_BOSS?.status?.())||{};const ll=s(()=>W.KVPV_LINHLUNG_TH?.status?.())||{};const rd=s(()=>W.KVPV_RED_DOT_MODULE?.status?.())||{};const qg=s(()=>W.KVPV_QUEST_GOALS?.status?.())||{};const csb=s(()=>W.KVPV_CAST_STALL_BOT?.status?.())||{};return {actor,name,map:String(scope.kind||'OUTSIDE')+(scope.current?' #'+scope.current:''),nightTqOnly:tqFocus.nightWindow===true,modules:[{k:'Thiên Quan',on:tq.requested===true||tq.running===true||tq.enabled===true,r:String(tq.autoVuot?.lastReason||tq.reason||'')},{k:'Combat TH300',on:W.KVPV_TH300_RUNNING===true||th.running===true,r:String(th.blockedBy||th.reason||'')},{k:'Daily (05-17h)',on:daily.running===true,r:String(daily.job||daily.reason||'')},{k:'Thần Thú Đảo',on:beast.enabled===true&&beast.reason!=='night_tq_only',r:String(beast.reason||beast.phase||'')},{k:'Boss Triệu Hồi',on:summon.enabled===true&&summon.reason!=='night_tq_only',r:String(summon.reason||'')},{k:'Boss Phù Văn',on:rune.enabled===true&&!tqFocus.blocked?.phuVan,r:String(rune.reason||'')},{k:'Linh Lung',on:ll.enabled===true&&!tqFocus.blocked?.linhLung,r:String(ll.reason||'')},{k:'Chấm Đỏ',on:rd.enabled===true&&rd.reason!=='night_tq_only',r:String(rd.reason||'')},{k:'Mục tiêu NV',on:qg.enabled===true&&qg.reason!=='night_tq_only',r:String(qg.reason||'')},{k:'Cast Stall Bot',on:csb.enabled!==false,r:'recover:'+(csb.recoveries??0)}]};})()`;
+    for(const candidate of candidates){
+      try{
+        const data=await this.evaluate(candidate.context,expression);
+        if(data&&data.actor)return data;
+      }catch(_){}
+    }
+    return null;
+  }
+
   async sync(payload,desktopControls=[]){
 
     const startedAt=Date.now();

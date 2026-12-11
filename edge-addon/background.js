@@ -296,6 +296,15 @@ chrome.runtime.onMessage.addListener((m,sender,reply)=>{
 
     if(m.type==='attachAll')return await attachAll();
 
+    if(m.type==='moduleMonitor'){
+      const rows=[];
+      for(const [id,entry]of tabs.entries()){
+        if(!entry?.bridge)continue;
+        try{const info=await entry.bridge.moduleMonitor();if(info)rows.push({tabId:id,...info});}catch(_){}
+      }
+      return {rows};
+    }
+
     if(!Number.isInteger(m.tabId))throw Error('Tab không hợp lệ');
 
     if(m.type==='attach')return await attach(m.tabId);
