@@ -2155,7 +2155,7 @@ __esmLocal175=tqActiveExtraIds;
   // cooldown the slot falls back to a basic and the weave stays armed
   // (:2839-2848), so the first TH off cooldown is taken within a tick instead of
   // after another full cadence - the extra slots cost nothing while TH cools.
-  const comboPolicy={source:'native',cadence:2,basicOrder:SKILL_CATALOG_DEFAULT_BASIC_ORDER.slice(),thOrder:defaultThOrder.slice(),
+  const comboPolicy={source:'native',cadence:11,basicOrder:SKILL_CATALOG_DEFAULT_BASIC_ORDER.slice(),thOrder:defaultThOrder.slice(),
     // burstThGapMs is the whole reason burst no longer stutters. Burst used to
     // bypass KVPV_TH_POLICY outright, so a fight cast one heavy Tuyet Hoc every
     // ~120 ms (12 zero-cooldown basics at a 10 ms ask floor). That is roughly
@@ -2911,7 +2911,7 @@ __esmLocal175=tqActiveExtraIds;
       const att=Number(row.hits)+(Number(row.dodges)||0);
       return (Number(apexRobustDamage(row))||0)*(att>0?Number(row.hits)/att:1);
     })();
-    const thWorthSlot=thSlotValue>0&&basicSlotValue>0&&thSlotValue>=basicSlotValue*1.5;
+    const thWorthSlot=thSlotValue>0&&basicSlotValue>0&&thSlotValue>=basicSlotValue*3;
     if(thWorthSlot&&pace.weave!==true)ST.thValuePromotions=(Number(ST.thValuePromotions)||0)+1;
     // User order 2026-12-09: "Tuyet Hoc phai uu tien xa truoc". With
     // skillPriority==='tuyet_hoc_first' (set by KVPV_SKILL_PACKAGE) a castable TH
@@ -5192,9 +5192,7 @@ __esmLocal266=bind;
           const lastMoveAge=now-ST.lastMove,moverBusy=r.m.running?.()===true;
           const uiBlock=now<Number(W.__KVPV_USER_UI_UNTIL||0),gathering=!!W._Ba?._K_t?._Z7t?.ins?.gathering;
           const moveFn=typeof r.m.moveTo==='function';
-          // Allow breaking out of a stuck native mover (moverBusy===true with no
-          // recent move from us for >=2.5s) instead of freezing forever.
-          const canMove=!!(a&&b&&Number.isFinite(d)&&lastMoveAge>=1000&&(!moverBusy||lastMoveAge>=2500)&&!uiBlock&&!gathering&&moveFn);
+          const canMove=!!(a&&b&&Number.isFinite(d)&&lastMoveAge>=1000&&!moverBusy&&!uiBlock&&!gathering&&moveFn);
           ST.nonRingTarget.gate={a:!!a,b:!!b,dOk:Number.isFinite(d),lastMoveAgeMs:Number.isFinite(lastMoveAge)?Math.round(lastMoveAge):null,
             moverBusy,uiBlock,gathering,moveFn,canMove};
           // A boss that walks onto the actor puts both at the same coordinate:
@@ -5211,12 +5209,12 @@ __esmLocal266=bind;
               ux=fb[0];uy=fb[1];ST.approachFallbacks=(Number(ST.approachFallbacks)||0)+1;
             }
             ST.ownMove=true;
-            try{if(moverBusy)r.m.stop?.();r.m.moveTo(b.x+ux*goal,b.y+uy*goal);
+            try{r.m.moveTo(b.x+ux*goal,b.y+uy*goal);
                 ST.lastMove=now;ST.moves++;ST.lastReason='trutien_backoff_too_close';}
             finally{ST.ownMove=false;}
           }else if(canMove&&d>goal+5){
             ST.ownMove=true;
-            try{if(moverBusy)r.m.stop?.();r.m.moveTo(b.x+(a.x-b.x)/Math.max(d,1)*goal,
+            try{r.m.moveTo(b.x+(a.x-b.x)/Math.max(d,1)*goal,
                            b.y+(a.y-b.y)/Math.max(d,1)*goal);
                 ST.lastMove=now;ST.moves++;ST.lastReason='trutien_chase_commanded';}
             finally{ST.ownMove=false;}

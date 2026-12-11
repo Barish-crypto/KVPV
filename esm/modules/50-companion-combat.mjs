@@ -209,7 +209,9 @@ export function initialize(){
     // side of the trade. thWorthSlot (08:2909) still promotes an ult ahead of
     // the cadence when it measures >=1.5x the head basic per cast, so the
     // pattern is 5+1 unless the evidence says the ult is worth more.
-    tuyetHoc:Object.freeze({priority:true,paceMs:1,visualSpeed:1,basicVisualSpeed:1,truTienBasicOnly:true,weave:6}),
+    // User order 2026-12-11: "cho gói cast cast nhiều skill thường hơn. Áp dụng
+    // cho tất cả các map" — raised weave 6 -> 11 (10 basics + 1 Tuyệt Học).
+    tuyetHoc:Object.freeze({priority:true,paceMs:1,visualSpeed:1,basicVisualSpeed:1,truTienBasicOnly:true,weave:11}),
     jump:Object.freeze({towers:false,instantRetreatMs:1200}),
     // basicStreak 0 = the ult never needs a basic in between, i.e. every slot a
     // ready Tuyet Hoc can take is its slot and the basic is pure filler (user
