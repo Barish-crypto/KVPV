@@ -296,15 +296,6 @@ chrome.runtime.onMessage.addListener((m,sender,reply)=>{
 
     if(m.type==='attachAll')return await attachAll();
 
-    if(m.type==='moduleMonitor'){
-      const rows=[];
-      for(const [id,entry]of tabs.entries()){
-        if(!entry?.bridge)continue;
-        try{const info=await entry.bridge.moduleMonitor();if(info)rows.push({tabId:id,...info});}catch(_){}
-      }
-      return {rows};
-    }
-
     if(!Number.isInteger(m.tabId))throw Error('Tab không hợp lệ');
 
     if(m.type==='attach')return await attach(m.tabId);
@@ -312,11 +303,6 @@ chrome.runtime.onMessage.addListener((m,sender,reply)=>{
     if(m.type==='detach'){await detach(m.tabId);return report(null);}
 
     if(m.type==='inputOn'||m.type==='inputOff'){const entry=tabs.get(m.tabId);if(!entry?.input)throw Error('Bật đồng bộ tab này trước.');entry.input.setEnabled(m.type==='inputOn');return report(entry);}
-    if(['truTienStatus','truTienStart','truTienStop'].includes(m.type)){
-      const entry=tabs.get(m.tabId);if(!entry?.bridge)throw Error('Bật đồng bộ tab này trước.');
-      const action=m.type==='truTienStart'?'start':m.type==='truTienStop'?'stop':'status';
-      return {...report(entry),truTien:await entry.bridge.truTienAction(action)};
-    }
     if(m.type==='status')return report(tabs.get(m.tabId));
 
     throw Error('Yêu cầu không hợp lệ');
