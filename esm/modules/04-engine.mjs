@@ -22642,7 +22642,8 @@ __esmLocal1147=alreadyAttached;
 
      // Open only native quest actionId; this is navigation, NOT gameplay completion.
 
-     if(C.autoNavigateUnknownOnce&&d.actionId>0&&!S.navAttempt.has(id)&&!busy){
+     // User order 2026-12-12: action 21 (Linh Lung Thap) must never auto-route; its native panel enters the tower.
+     if(C.autoNavigateUnknownOnce&&d.actionId>0&&d.actionId!==21&&!S.navAttempt.has(id)&&!busy){
 
        S.navAttempt.add(id);
 
