@@ -4870,14 +4870,15 @@ __esmLocal266=bind;
     let ready=false;
     for(const row of rows){
       const id=Number(row?.[0]),due=Number(row?.[1]);
-      if(Number.isFinite(due)&&due<=now&&catalogActiveId(id)){ready=true;break;}
+      if(Number.isFinite(due)&&due<=now&&(catalogActiveId(id)||catalogBasicId(id))){ready=true;break;}
     }
     if(!ready)return false;
-    // A mover still walking the actor into native range is not a stall: clearing
-    // its waypoint every stallMs would keep it from ever arriving. Recover only
-    // once the target is natively castable; the range problem belongs to the
-    // movement controller and its own bounded recovery.
-    if(typeof r.c.isValidRange==='function'&&r.c.isValidRange()!==true)return false;
+    // On the 305..310 far-ring maps native isValidRange() is false even when
+    // the actor is on the ring and castable, so accept atPosition() as in-range.
+    // If stuck out of both for >= 3*ms (4.5s), still fire recovery to unwedge
+    // a stuck mover or ring-recovery state.
+    const inRange=atPosition(r,scope?.kind)||(typeof r.c.isValidRange==='function'&&r.c.isValidRange()===true);
+    if(!inRange&&now-since<ms*3)return false;
     const reason=String(ST.lastReason||''),blocked=String(ST.castBlock||'');
     // Soft local gates only. The 300..310 band, native cooldown, target validity
     // and every policy gate above stay untouched.
