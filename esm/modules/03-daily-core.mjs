@@ -4755,6 +4755,10 @@ __esmLocal267=updateFishTimer;
 
   function tick() {
     if (!timer) return;
+    const vnHour=Number(vnTime()?.hour);
+    if(Number.isFinite(vnHour)&&(vnHour<5||vnHour>=17)){
+      if(!job){window.KVPV?.core?.scene?.release?.('daily');return;}
+    }
     if(__getKVPV7()?.ownsProgression?.()){
       // The red-dot main loop owns progression and calls redDotTick for any handoff job.
       return;

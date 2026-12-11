@@ -13985,6 +13985,13 @@ __esmLocal320=updateFishTimer;
 
     if (!timer) return;
 
+    // User order 2026-12-12: daily quests reset at 05:00 VN; only run the daily
+    // module from 05:00 to 17:00 VN, and pause/release outside that window.
+    const vnHour=Number(vnTime()?.hour);
+    if(Number.isFinite(vnHour)&&(vnHour<5||vnHour>=17)){
+      if(!job){window.KVPV?.core?.scene?.release?.('daily');tvDisable();return;}
+    }
+
     // Resuming Auto Daily while these two maps are live used to follow the
     // leftover job, renew the stage lease, and leave the caster disarmed.
     // Keep the job for after the actor is back outside. Do not touch the boss.
