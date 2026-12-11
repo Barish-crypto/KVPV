@@ -350,6 +350,9 @@ table{width:100%;border-collapse:collapse;font-size:12px}
 td{padding:4px 6px;border-top:1px solid #1b2740;vertical-align:middle}
 tr:first-child td{border-top:0}
 td.name{font-weight:500;color:#f1f5f9}
+.star{background:none;border:0;color:#475569;cursor:pointer;padding:0 4px 0 0;font-size:12px;line-height:1}
+.star:hover{color:#fbbf24}
+.star.on{color:#fbbf24}
 td.ctrl{width:62px;text-align:center}
 .pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:10.5px;font-weight:700;border:0;min-width:44px;text-align:center}
 .on{background:var(--on-bg);color:var(--on-fg)}
@@ -406,10 +409,15 @@ button.pill:disabled{opacity:.5;cursor:wait}
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const PREF_KEY='kvpv_monitor_prefs_v1';
 function loadPrefs(){try{return JSON.parse(localStorage.getItem(PREF_KEY)||'{}')||{};}catch(_){return {};}}
-function savePrefs(){try{localStorage.setItem(PREF_KEY,JSON.stringify({filterMode,intervalMs,compact,openOthers:[...openOthers]}));}catch(_){}}
+function savePrefs(){try{localStorage.setItem(PREF_KEY,JSON.stringify({filterMode,intervalMs,compact,openOthers:[...openOthers],userPins:[...userPins]}));}catch(_){}}
 const prefs=loadPrefs();
 let lastData=null,filterMode=['all','toggle','on','off'].includes(prefs.filterMode)?prefs.filterMode:'all',toastTimer=null,autoRefresh=true,intervalMs=Number.isFinite(Number(prefs.intervalMs))&&Number(prefs.intervalMs)>=2000?Number(prefs.intervalMs):2000,compact=prefs.compact===true,nextRefreshAt=0,inFlight=false;
 const openOthers=new Set(Array.isArray(prefs.openOthers)?prefs.openOthers:[]);
+const userPins=new Set(Array.isArray(prefs.userPins)?prefs.userPins:[]);
+function togglePin(id){
+  if(userPins.has(id))userPins.delete(id);else userPins.add(id);
+  savePrefs();render();
+}
 const scrollByActor=new Map();
 const castWatch=new Map();
 const prevActorState=new Map();
@@ -515,7 +523,9 @@ function renderRows(actor,list){
     const ctrl=!m.canToggle
       ?'<span class="pill '+(m.on?'on':'off')+'">'+(m.on?'BẬT':'TẮT')+'</span>'
       :'<button class="pill '+(m.on?'on':'off')+'" onclick="toggleMod(this,\\''+esc(actor)+'\\',\\''+esc(m.id)+'\\','+(!m.on)+')">'+(m.on?'BẬT':'TẮT')+'</button>';
-    return '<tr><td class="name" title="'+esc(m.g)+'">'+esc(m.k)+'</td><td class="ctrl">'+ctrl+'</td><td class="reason" title="'+esc(m.r)+'">'+esc(m.r||'—')+'</td></tr>';
+    const starred=userPins.has(m.id);
+    const starBtn=m.pinned?'':'<button class="star'+(starred?' on':'')+'" title="'+(starred?'Bỏ ghim khỏi Chính':'Ghim lên Chính')+'" onclick="togglePin(\\''+esc(m.id)+'\\')">'+(starred?'★':'☆')+'</button>';
+    return '<tr><td class="name" title="'+esc(m.g)+'">'+starBtn+esc(m.k)+'</td><td class="ctrl">'+ctrl+'</td><td class="reason" title="'+esc(m.r)+'">'+esc(m.r||'—')+'</td></tr>';
   }).join('');
 }
 function render(){
@@ -589,8 +599,8 @@ function render(){
       if(q&&!(m.k+' '+m.g+' '+m.r).toLowerCase().includes(q))return false;
       return true;
     });
-    const mainList=list.filter(m=>m.pinned);
-    const otherList=list.filter(m=>!m.pinned);
+    const mainList=list.filter(m=>m.pinned||userPins.has(m.id));
+    const otherList=list.filter(m=>!m.pinned&&!userPins.has(m.id));
     const otherOpen=Boolean(q)||openOthers.has(c.actor);
     const mainHtml='<div class="sec-title">Chính ('+mainList.length+')</div><table>'+(mainList.length?renderRows(c.actor,mainList):'<tr><td class="reason">Không có module chính phù hợp bộ lọc.</td></tr>')+'</table>';
     const otherHtml=otherList.length
