@@ -794,7 +794,7 @@ export function initialize(){
   const TQ_CAST_BAND=5;
   function inRingCastBand(d,goal){return Number.isFinite(d)&&Number.isFinite(goal)&&d>=goal-TQ_CAST_BAND&&d<=goal+TQ_CAST_BAND;}
   function tqCastBand(d,goal=310){
-    return outside(d)&&inRingCastBand(d,goal);
+    return Number.isFinite(d)&&d>=CFG.min&&inRingCastBand(d,goal);
   }
   function resetRingRecovery(){
     ST.ringRecoveryAt=null;ST.ringRecoveryDistance=null;ST.ringRecoveryRetries=0;ST.ringRecoveryFrom=null;
@@ -4325,7 +4325,7 @@ __esmLocal257=selectBasic;
           if(mode!==1||!eligible(r.c?.target)||!castReady()||(!cooldownReady&&(!readyBasic||animationPlaying(r.c)))||Date.now()-ST.lastInvocation<currentPace())return -1;
           return pickBasic();
         }
-        if(mode!==1||!eligible(r.c?.target)||!castReady()||!outside(d))return -1;
+        if(mode!==1||!eligible(r.c?.target)||!castReady()||!(tqCastBand(d,targetDistance()??CFG.goal)||outside(d)))return -1;
         const now=Date.now();
         const ready=(Array.isArray(active)?active:[]).filter(row=>tqActiveRowReady(row,now));
         const thIds=((tqFive.allowsTuyetHoc()||pilot4100THOnly())?tqLearnedTuyetHocIds():[]).filter(thReadyGate(all,now).castable).filter(id=>!thRejected(id,now));
@@ -4545,7 +4545,7 @@ __esmLocal257=selectBasic;
 
       const dist=radius(r.a,r.c.target),occ=Number(prop(r.c.target,'occ'));
 
-      if(!castReady()||(!burst.dispatch&&!nativeReady(r.c))||!outside(dist)||((pacer||scopedCombat()||tqFive?.active())&&!burst.dispatch&&Date.now()-ST.lastInvocation<currentPace())){
+      if(!castReady()||(!burst.dispatch&&!nativeReady(r.c))||!(tqCastBand(dist,targetDistance()??CFG.goal)||outside(dist))||((pacer||scopedCombat()||tqFive?.active())&&!burst.dispatch&&Date.now()-ST.lastInvocation<currentPace())){
         if(hitRotate.enabled&&!mixed.wantBasic){hitRotate.fallbacks++;mixed.wantBasic=true;}
         ST.skillWaits++;return -1;
       }
@@ -4674,7 +4674,7 @@ __esmLocal257=selectBasic;
           !castReady()?(ST.castBlock||'not_cast_ready'):
           (!burst.dispatch&&!gapBasic&&!basicCooldownReady&&!liveTowerCast&&!nativeReady(this))?'no_ready_skill':
           !allowed(id,occ,d)?'policy_or_range':
-          !outside(d)?'inside_threshold':
+          !(tqCastBand(d,targetDistance()??CFG.goal)||outside(d))?'inside_threshold':
           ((pacer||scopedCombat()||tqFive?.active())&&!burst.dispatch&&Date.now()-ST.lastInvocation<currentPace())?'client_pace':
           '';
         if(blockedBy){ST.blocked++;ST.blockedBy[blockedBy]=(ST.blockedBy[blockedBy]||0)+1;if(blockedBy!=='not_cast_ready')ST.castBlock=blockedBy;return undefined;}
