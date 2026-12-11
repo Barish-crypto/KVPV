@@ -5188,8 +5188,19 @@ __esmLocal266=bind;
             range:typeof r.c.isValidRange==='function'?r.c.isValidRange()===true:null,
             occ:Number(prop(r.c.target,'occ'))||null,at:now};
           // Gate terms are kept in status (nonRingTarget.gate) so a stall can be
-          // attributed to one condition from the live runtime. Logic is unchanged.
-          const lastMoveAge=now-ST.lastMove,moverBusy=r.m.running?.()===true;
+          // attributed to one condition from the live runtime.
+          const lastMoveAge=now-ST.lastMove;
+          let moverBusy=r.m.running?.()===true;
+          // A native path wedged on an obstacle leaves mover.running()===true
+          // forever while distance never changes. If d has not moved >2px for
+          // >=2000ms while busy, stop the wedged path so chase can re-issue.
+          if(moverBusy&&Number.isFinite(d)){
+            if(ST.nonRingLastD===undefined||Math.abs(d-ST.nonRingLastD)>2){ST.nonRingLastD=d;ST.nonRingStuckSince=now;}
+            else if(now-(ST.nonRingStuckSince||now)>=2000){
+              ST.ownMove=true;try{r.m.stop?.();}finally{ST.ownMove=false;}
+              moverBusy=r.m.running?.()===true;ST.nonRingStuckSince=now;
+            }
+          }else{ST.nonRingLastD=d;ST.nonRingStuckSince=now;}
           const uiBlock=now<Number(W.__KVPV_USER_UI_UNTIL||0),gathering=!!W._Ba?._K_t?._Z7t?.ins?.gathering;
           const moveFn=typeof r.m.moveTo==='function';
           const canMove=!!(a&&b&&Number.isFinite(d)&&lastMoveAge>=1000&&!moverBusy&&!uiBlock&&!gathering&&moveFn);
