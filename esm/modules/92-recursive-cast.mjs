@@ -2,7 +2,8 @@
  * Singularity recursive cast agent. KVPV_RECURSIVE_CAST.
  * Bot: id=singularity-cast, role=singularity-cast.
  * Tự start mode đệ quy ngay khi initialize (gap baseline 1s, box 20, weave, autoTune).
- * Adaptive gap: CPS/fail cao thì thu hẹp tới floor, fail nhiều thì nới về 1s.
+ * Adaptive gap thông minh: EWMA CPS/fail, điểm sức khỏe, hysteresis + cool-down,
+ * poll gần next-ready khi no_ready. Baseline 1s; thu về floor khi ổn.
  * Đứng xa 310 do keeper; agent chỉ cast + tự đo/tự sửa.
  */
 import {getKVPV_RECURSIVE_CAST as __getKVPV0,getKVPV_V1 as __getKVPV1} from '../api.mjs';
@@ -53,6 +54,8 @@ export function initialize(){
     window:[],
     lastTuneAt:0,
     best:{cps:0,gapMs:1000,maxPerTick:20,mode:'weave'},
+    ewma:{fail:0,cps:0,init:false},
+    adapt:{score:0,goodStreak:0,badStreak:0,coolUntil:0,target:1000},
     agent:{starts:0,rearms:0,delegates:0}
   };
 
@@ -186,8 +189,9 @@ export function initialize(){
     return {casts,fail,readyMiss,th,basic,firedSum,cps,samples:rows.length};
   }
 
-  // Baseline gap 1s; adaptive thu/nới theo cửa sổ CPS + fail.
+  // Baseline gap 1s; EWMA + điểm sức khỏe + hysteresis (nới nhanh, thu chậm).
   const TARGET_GAP=1000;
+  const EWMA_A=0.28;
   function clampGap(ms){
     const floor=Math.max(1,Number(S.gapFloor)||16);
     const ceil=Math.max(floor,Number(S.gapCeil)||TARGET_GAP);
@@ -195,35 +199,93 @@ export function initialize(){
     if(!Number.isFinite(n))return ceil;
     return Math.min(ceil,Math.max(floor,n));
   }
+  function updateEwma(st){
+    const total=Math.max(1,st.casts+st.fail);
+    const failRatio=st.fail/total;
+    if(!S.ewma.init){
+      S.ewma.fail=failRatio;S.ewma.cps=st.cps;S.ewma.init=true;
+      return;
+    }
+    S.ewma.fail=S.ewma.fail*(1-EWMA_A)+failRatio*EWMA_A;
+    S.ewma.cps=S.ewma.cps*(1-EWMA_A)+st.cps*EWMA_A;
+  }
+  function healthScore(st){
+    const fail=S.ewma.fail;
+    const cpsN=Math.min(1,S.ewma.cps/8);
+    const readyPen=Math.min(1,st.readyMiss/6);
+    const castBonus=Math.min(1,st.casts/8);
+    let score=0.45*castBonus+0.35*cpsN+0.2*(1-fail)-0.35*readyPen;
+    if(fail>=0.5)score-=0.25;
+    if(st.casts===0&&st.fail>=3)score=Math.min(score,0.15);
+    return Math.max(0,Math.min(1,score));
+  }
+  function targetFromScore(score,floor,ceil){
+    const t=score*score*(3-2*score);
+    return clampGap(ceil+(floor-ceil)*t);
+  }
+  function nextReadyWait(selector){
+    const now=Date.now();
+    let best=Infinity;
+    const rows=[...(Array.isArray(selector?._rtt)?selector._rtt:[]),...(Array.isArray(selector?._wet)?selector._wet:[])];
+    for(const row of rows){
+      const id=Number(row?.[0]);
+      if(!isTh(id)&&!isBasic(id))continue;
+      const readyAt=Number(row?.[1]);
+      if(!Number.isFinite(readyAt))continue;
+      const wait=readyAt-now;
+      if(wait>0&&wait<best)best=wait;
+    }
+    return Number.isFinite(best)?best:null;
+  }
   function adaptGap(st){
     const floor=Math.max(1,Number(S.gapFloor)||16);
     const ceil=Math.max(floor,Number(S.gapCeil)||TARGET_GAP);
-    if(S.adaptiveGap===false)return {gap:ceil,reason:'adapt_off_ceil'};
-    const total=Math.max(1,st.casts+st.fail);
-    const failRatio=st.fail/total;
-    let gap=S.gapMs;
-    let reason='adapt_hold';
-    // Fail / no_ready nhiều → nới về 1s.
-    if(st.readyMiss>=4||failRatio>=0.55||(st.casts===0&&st.fail>=3)){
-      const widen=Math.max(gap*1.6,gap+80);
-      gap=Math.min(ceil,widen);
-      reason=st.readyMiss>=4?'adapt_widen_ready':failRatio>=0.55?'adapt_widen_fail':'adapt_widen_idle';
-    }else if(st.casts>=4&&failRatio<=0.2){
-      // Cast ổn → thu hẹp (nhanh hơn), sàn gapFloor.
-      const shrink=Math.min(gap/1.45,gap-40);
-      gap=Math.max(floor,shrink);
-      reason=st.cps>=(S.best.cps||0)?'adapt_shrink_cps':'adapt_shrink_ok';
-    }else if(st.cps+1.5<S.best.cps&&S.best.cps>0&&S.best.gapMs>0){
-      // CPS tụt so với best → về gap gần best (không vượt ceil).
-      gap=clampGap(S.best.gapMs);
-      reason='adapt_restore_best_gap';
+    if(S.adaptiveGap===false){
+      S.adapt.target=ceil;S.adapt.score=0;
+      return {gap:ceil,reason:'adapt_off_ceil'};
     }
-    return {gap:clampGap(gap),reason};
+    updateEwma(st);
+    const score=healthScore(st);
+    S.adapt.score=Math.round(score*1000)/1000;
+    let ideal=targetFromScore(score,floor,ceil);
+    const now=Date.now();
+    let reason='adapt_hold';
+
+    if(score>=0.62){S.adapt.goodStreak++;S.adapt.badStreak=0;}
+    else if(score<=0.38){S.adapt.badStreak++;S.adapt.goodStreak=0;}
+    else{S.adapt.goodStreak=0;S.adapt.badStreak=0;}
+
+    let gap=S.gapMs;
+    // Nới nhanh khi xấu / no_ready / out_of_range dày.
+    if(S.adapt.badStreak>=1||st.readyMiss>=3||S.ewma.fail>=0.48){
+      gap=Math.min(ceil,Math.max(ideal,S.gapMs*1.4+50));
+      S.adapt.coolUntil=now+900;
+      reason=st.readyMiss>=3?'adapt_widen_ready':S.ewma.fail>=0.48?'adapt_widen_fail':'adapt_widen_score';
+    }else if(now<S.adapt.coolUntil){
+      // Cool-down: không thu; giữ hoặc trôi nhẹ về ideal nếu ideal chậm hơn.
+      gap=Math.max(S.gapMs,Math.min(ceil,ideal));
+      reason='adapt_cool_hold';
+    }else if(S.adapt.goodStreak>=2){
+      // Thu chậm qua blend (tránh rung gap).
+      gap=S.gapMs*0.68+ideal*0.32;
+      reason=S.ewma.cps>=(S.best.cps||0)?'adapt_shrink_cps':'adapt_shrink_smart';
+    }else if(S.best.cps>0&&st.cps+2<S.best.cps&&S.best.gapMs>0){
+      gap=S.gapMs*0.75+clampGap(S.best.gapMs)*0.25;
+      reason='adapt_restore_best_gap';
+    }else{
+      gap=S.gapMs*0.88+ideal*0.12;
+      reason='adapt_drift';
+    }
+
+    gap=clampGap(gap);
+    S.adapt.target=gap;
+    if(Math.abs(gap-S.gapMs)<8)return {gap:S.gapMs,reason:reason==='adapt_cool_hold'?reason:'adapt_hold'};
+    return {gap,reason};
   }
   function tune(depth){
     if(!S.autoTune||depth>4)return;
     const now=Date.now();
-    if(now-S.lastTuneAt<250)return;
+    if(now-S.lastTuneAt<280)return;
     const st=windowStats();
     if(st.samples<6)return;
     S.lastTuneAt=now;
@@ -238,11 +300,11 @@ export function initialize(){
       S.gapMs=adapted.gap;
       S.tuneReason=adapted.reason;
       changed=true;
-    }else if(!changed&&adapted.reason!=='adapt_hold'){
+    }else if(!changed){
       S.tuneReason=adapted.reason;
     }
 
-    if(st.cps>=S.best.cps&&st.casts>=3){
+    if(st.cps>=S.best.cps&&st.casts>=3&&S.ewma.fail<=0.35){
       S.best={cps:st.cps,gapMs:S.gapMs,maxPerTick:S.maxPerTick,mode:S.mode};
     }
 
@@ -312,17 +374,25 @@ export function initialize(){
       if(!canCastRange(combat,d,S.farRing)){
         S.reason='out_of_range';note('fail',{skill:'out_of_range',fired:0});
         if(S.autoTune)tune(0);
-        schedule(gen,depth+1,8);return;
+        schedule(gen,depth+1,Math.min(120,Math.max(16,S.gapMs)));return;
       }
-      burstTick(combat,selector,target,0);
+      const fired=burstTick(combat,selector,target,0);
       // castOnce đã note từng cast — không note lại cả burst (tránh lệch windowCps/autoTune).
       if(S.autoTune)tune(0);
-      // Poll theo gapMs (mặc định 1s); không đội gap khi no_ready.
-      schedule(gen,depth+1,Math.max(1,S.gapMs));
+      // no_ready: poll sát next-ready thay vì chờ đủ gap (dual-phase nhẹ).
+      let poll=Math.max(1,S.gapMs);
+      if(fired===0&&/no_ready/.test(String(S.reason||''))){
+        const wait=nextReadyWait(selector);
+        if(wait!=null)poll=clampGap(Math.min(S.gapMs,Math.max(8,wait+2)));
+      }
+      schedule(gen,depth+1,poll);
     }catch(e){
       S.error=String(e?.message??e);S.reason='error';
       note('fail',{skill:'error',fired:0});
-      if(S.autoTune){S.gapMs=clampGap(S.gapCeil||TARGET_GAP);S.maxPerTick=20;S.tuneReason='error_keep_profile';}
+      if(S.autoTune){
+        S.gapMs=clampGap(S.gapCeil||TARGET_GAP);S.maxPerTick=20;S.tuneReason='error_keep_profile';
+        S.adapt.coolUntil=Date.now()+900;S.adapt.goodStreak=0;S.adapt.badStreak=1;
+      }
       schedule(gen,depth+1,16);
     }
   }
@@ -379,11 +449,13 @@ export function initialize(){
     if(options?.autoTune==null)S.autoTune=true;
     if(options?.singularity==null)S.singularity=true;
     if(options?.adaptiveGap==null)S.adaptiveGap=true;
-    S.enabled=true;S.reason='singularity_recursive';S.error='';S.tuneReason='adaptive_gap_profile';
+    S.enabled=true;S.reason='singularity_recursive';S.error='';S.tuneReason='adaptive_gap_smart';
     S.depth=0;S.maxDepth=0;S.tickDepth=0;S.maxTickDepth=0;
     S.casts=0;S.thCasts=0;S.basicCasts=0;S.ticks=0;S.tunes=0;
     S.lastSkill=0;S.thCursor=0;S.basicCursor=0;S.window.length=0;
     S.startedAt=Date.now();S.lastTuneAt=0;S.best={cps:0,gapMs:S.gapMs,maxPerTick:S.maxPerTick,mode:S.mode};
+    S.ewma={fail:0,cps:0,init:false};
+    S.adapt={score:0,goodStreak:0,badStreak:0,coolUntil:0,target:S.gapMs};
     S.agent.starts++;
     S.gen++;
     ensureArmWatch();
@@ -407,12 +479,15 @@ export function initialize(){
     const st=windowStats();
     const elapsed=S.startedAt?Math.max(1,(S.lastAt||Date.now())-S.startedAt):0;
     const cps=elapsed>0?Math.round((S.casts*1000/elapsed)*100)/100:0;
+    const coolLeft=Math.max(0,(S.adapt.coolUntil||0)-Date.now());
     return {
       enabled:S.enabled,singularity:S.singularity,autoTune:S.autoTune,adaptiveGap:S.adaptiveGap,
-      mode:S.mode,gapMs:S.gapMs,gapFloor:S.gapFloor,gapCeil:S.gapCeil,maxPerTick:S.maxPerTick,
+      mode:S.mode,gapMs:S.gapMs,gapFloor:S.gapFloor,gapCeil:S.gapCeil,gapTarget:S.adapt.target,maxPerTick:S.maxPerTick,
       depth:S.depth,maxDepth:S.maxDepth,tickDepth:S.tickDepth,maxTickDepth:S.maxTickDepth,
       casts:S.casts,thCasts:S.thCasts,basicCasts:S.basicCasts,ticks:S.ticks,tunes:S.tunes,
       castsPerSec:cps,windowCps:Math.round(st.cps*100)/100,windowFail:st.fail,windowCasts:st.casts,
+      ewmaFail:Math.round(S.ewma.fail*1000)/1000,ewmaCps:Math.round(S.ewma.cps*100)/100,
+      adaptScore:S.adapt.score,goodStreak:S.adapt.goodStreak,badStreak:S.adapt.badStreak,coolMs:coolLeft,
       best:S.best,tuneReason:S.tuneReason,agent:{...S.agent},
       lastSkill:S.lastSkill,lastAt:S.lastAt,distance:S.distance,
       farRing:S.farRing,validRange:S.validRange,reason:S.reason,error:S.error
