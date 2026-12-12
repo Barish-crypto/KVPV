@@ -1,7 +1,7 @@
 /* ===== KVPV SRC =====
  * Singularity recursive cast agent. KVPV_RECURSIVE_CAST.
  * Bot: id=singularity-cast, role=singularity-cast.
- * Tự start mode đệ quy ngay khi initialize (gap 1ms, box 20, weave, autoTune).
+ * Tự start mode đệ quy ngay khi initialize (gap 1s, box 20, weave, autoTune).
  * Đứng xa 310 do keeper; agent chỉ cast + tự đo/tự sửa.
  */
 import {getKVPV_RECURSIVE_CAST as __getKVPV0,getKVPV_V1 as __getKVPV1} from '../api.mjs';
@@ -38,7 +38,7 @@ export function initialize(){
     error:'',
     timer:null,
     armTimer:null,
-    gapMs:1,
+    gapMs:1000,
     maxPerTick:20,
     gen:0,
     distance:null,
@@ -48,7 +48,7 @@ export function initialize(){
     basicCursor:0,
     window:[],
     lastTuneAt:0,
-    best:{cps:0,gapMs:1,maxPerTick:20,mode:'weave'},
+    best:{cps:0,gapMs:1000,maxPerTick:20,mode:'weave'},
     agent:{starts:0,rearms:0,delegates:0}
   };
 
@@ -182,8 +182,8 @@ export function initialize(){
     return {casts,fail,readyMiss,th,basic,firedSum,cps,samples:rows.length};
   }
 
-  // Tự sửa thiên tốc độ: kéo về gap=1, ô cast=20, mode weave khi đói skill.
-  const TARGET_GAP=1;
+  // Tự sửa thiên tốc độ: kéo về gap=1000 (1s), ô cast=20, mode weave khi đói skill.
+  const TARGET_GAP=1000;
   function tune(depth){
     if(!S.autoTune||depth>4)return;
     const now=Date.now();
@@ -194,7 +194,7 @@ export function initialize(){
     let changed=false;
 
     if(S.maxPerTick<20){S.maxPerTick=20;S.tuneReason='force_box_20';changed=true;}
-    if(S.gapMs!==TARGET_GAP&&st.fail<=st.casts+3){S.gapMs=TARGET_GAP;S.tuneReason='force_gap_1';changed=true;}
+    if(S.gapMs!==TARGET_GAP&&st.fail<=st.casts+3){S.gapMs=TARGET_GAP;S.tuneReason='force_gap_1s';changed=true;}
     if(st.readyMiss>=4&&S.mode==='tuyetHoc'){S.mode='weave';S.tuneReason='th_starved_to_weave';changed=true;}
     else if(S.mode==='basic'){S.mode='weave';S.tuneReason='prefer_weave';changed=true;}
 
@@ -202,10 +202,10 @@ export function initialize(){
       S.best={cps:st.cps,gapMs:S.gapMs,maxPerTick:S.maxPerTick,mode:S.mode};
     }else if(st.cps+1<S.best.cps&&S.best.cps>0){
       S.gapMs=TARGET_GAP;S.maxPerTick=Math.max(S.best.maxPerTick,20);S.mode=S.best.mode==='basic'?'weave':S.best.mode;
-      S.tuneReason='restore_best_fast';changed=true;
+      S.tuneReason='restore_best_profile';changed=true;
     }
 
-    // Fail nhiều: không tăng gap (giữ profile 1ms); chỉ chuyển weave.
+    // Fail nhiều: không tăng gap (giữ profile 1s); chỉ chuyển weave.
     if(st.fail>st.casts*3&&S.mode!=='weave'){S.mode='weave';S.tuneReason='fail_to_weave';changed=true;}
 
     if(changed){
@@ -277,12 +277,12 @@ export function initialize(){
       burstTick(combat,selector,target,0);
       // castOnce đã note từng cast — không note lại cả burst (tránh lệch windowCps/autoTune).
       if(S.autoTune)tune(0);
-      // Luôn poll 1ms khi đang combat; không đội gap khi no_ready.
+      // Poll theo gapMs (mặc định 1s); không đội gap khi no_ready.
       schedule(gen,depth+1,Math.max(1,S.gapMs));
     }catch(e){
       S.error=String(e?.message??e);S.reason='error';
       note('fail',{skill:'error',fired:0});
-      if(S.autoTune){S.gapMs=TARGET_GAP;S.maxPerTick=20;S.tuneReason='error_keep_fast';}
+      if(S.autoTune){S.gapMs=TARGET_GAP;S.maxPerTick=20;S.tuneReason='error_keep_profile';}
       schedule(gen,depth+1,16);
     }
   }
