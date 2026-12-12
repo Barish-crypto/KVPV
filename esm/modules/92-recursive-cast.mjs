@@ -1,8 +1,9 @@
 /* ===== KVPV SRC =====
  * Thử nghiệm đệ quy tung skill (opt-in). KVPV_RECURSIVE_CAST.
- * mode: 'all' | 'tuyetHoc' | 'basic'
- *   tuyetHoc = chỉ 1001..1008 qua _f7t(pool đã lọc), đệ quy đuôi theo timer.
- * Mặc định TẮT. Far-ring vẫn cast khi isValidRange=false.
+ * mode: 'all' | 'tuyetHoc' | 'basic' | 'weave'
+ *   weave = mỗi nhịp ưu tiên TH 1001..1008, không có thì skill thường 8001..8005
+ * maxPerTick: đệ quy đồng bộ trong 1 nhịp (nhiều skill sẵn thì bắn liên tiếp)
+ * Far-ring vẫn cast khi isValidRange=false. Mặc định TẮT.
  */
 import {getKVPV_RECURSIVE_CAST as __getKVPV0,getKVPV_V1 as __getKVPV1} from '../api.mjs';
 export function call_KVPV_RECURSIVE_CAST_start(...args){const target=globalThis["KVPV_RECURSIVE_CAST"];const fn=globalThis["KVPV_RECURSIVE_CAST"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_RECURSIVE_CAST.start is not available");return Reflect.apply(fn,target,args);}
@@ -13,26 +14,32 @@ export function call_KVPV_RECURSIVE_CAST_configure(...args){const target=globalT
 export function initialize(){
   const W=globalThis;
   const FAR=Object.freeze(['THIEN_QUAN','LINH_LUNG','PHU_VAN']);
-  const MODES=Object.freeze(['all','tuyetHoc','basic']);
+  const MODES=Object.freeze(['all','tuyetHoc','basic','weave']);
   const S={
     enabled:false,
-    mode:'tuyetHoc',
+    mode:'weave',
     depth:0,
     maxDepth:0,
+    tickDepth:0,
+    maxTickDepth:0,
     casts:0,
     thCasts:0,
     basicCasts:0,
+    ticks:0,
     lastSkill:0,
     lastAt:0,
+    startedAt:0,
     reason:'off',
     error:'',
     timer:null,
     gapMs:1,
+    maxPerTick:5,
     gen:0,
     distance:null,
     farRing:false,
     validRange:null,
-    cursor:0
+    thCursor:0,
+    basicCursor:0
   };
 
   function isTh(id){const n=Number(id);return Number.isSafeInteger(n)&&n>=1001&&n<=1008;}
@@ -77,82 +84,105 @@ export function initialize(){
     return false;
   }
 
-  function thRows(list){
-    return (Array.isArray(list)?list:[]).filter(r=>isTh(r?.[0]));
+  function filterRows(list,pred){
+    return (Array.isArray(list)?list:[]).filter(r=>pred(Number(r?.[0])));
   }
-  function basicRows(list){
-    return (Array.isArray(list)?list:[]).filter(r=>isBasic(r?.[0]));
-  }
-  function thRoster(selector){
-    const ids=[];
-    const seen=new Set();
+  function rosterIds(selector,pred,cursorKey){
+    const ids=[];const seen=new Set();
     const push=row=>{
-      const id=Number(row?.[0]);
-      if(!isTh(id)||seen.has(id))return;
+      const id=Number(Array.isArray(row)?row[0]:row);
+      if(!pred(id)||seen.has(id))return;
       seen.add(id);ids.push(id);
     };
-    for(const row of thRows(selector._rtt))push(row);
-    for(const row of thRows(selector._wet))push(row);
+    for(const row of filterRows(selector._rtt,pred))push(row);
+    for(const row of filterRows(selector._wet,pred))push(row);
     const learned=W._vX?.ins?.skills??W._Ba?._rJ?._O$?.ins?.skills??[];
-    for(const row of (Array.isArray(learned)?learned:[]))push(Array.isArray(row)?row:[row]);
-    return ids;
+    for(const row of (Array.isArray(learned)?learned:[]))push(row);
+    if(!ids.length)return ids;
+    const start=S[cursorKey]%ids.length;
+    return ids.slice(start).concat(ids.slice(0,start));
+  }
+  function advanceCursor(cursorKey,id,roster){
+    const i=roster.indexOf(id);
+    if(i>=0)S[cursorKey]=(S[cursorKey]+i+1)%Math.max(roster.length,1);
   }
 
-  // Chọn Tuyệt Học: lọc pool 1001..1008 rồi gọi native _f7t (giống 07-tuyet-hoc).
-  // Đệ quy trong roster: xoay cursor nếu lần chọn trùng skill vừa cast / không sẵn.
-  function pickTuyetHoc(selector){
-    const active=thRows(selector._rtt);
-    const common=thRows(selector._wet);
+  function pickFromPool(selector,pred,cursorKey){
+    const active=filterRows(selector._rtt,pred);
+    const common=filterRows(selector._wet,pred);
     if(!active.length&&!common.length)return -1;
     if(typeof selector._f7t==='function'){
       try{
         const chosen=Number(selector._f7t(active,common,1));
-        if(isTh(chosen))return chosen;
+        if(pred(chosen)){
+          const roster=rosterIds(selector,pred,cursorKey);
+          advanceCursor(cursorKey,chosen,roster);
+          return chosen;
+        }
       }catch(_){}
     }
-    // Fallback: xoay roster đã học, thử cast id trực tiếp qua combat sau này.
-    const roster=thRoster(selector);
+    const roster=rosterIds(selector,pred,cursorKey);
     if(!roster.length)return -1;
-    const start=S.cursor%roster.length;
-    for(let i=0;i<roster.length;i++){
-      const id=roster[(start+i)%roster.length];
-      S.cursor=(start+i+1)%roster.length;
-      if(id!==S.lastSkill||roster.length===1)return id;
-    }
-    return roster[start];
+    const id=roster[0];
+    advanceCursor(cursorKey,id,roster);
+    return id;
   }
 
-  function pickBasic(selector){
-    const active=basicRows(selector._rtt);
-    const common=basicRows(selector._wet);
-    if(typeof selector._f7t==='function'&&(active.length||common.length)){
-      try{
-        const chosen=Number(selector._f7t(active,common,1));
-        if(isBasic(chosen))return chosen;
-      }catch(_){}
-    }
-    const skill=Number(selector.selectSkill?.());
-    return isBasic(skill)?skill:-1;
-  }
-
+  function pickTuyetHoc(selector){return pickFromPool(selector,isTh,'thCursor');}
+  function pickBasic(selector){return pickFromPool(selector,isBasic,'basicCursor');}
   function pickAll(selector){
     if(typeof W.KVPV_MAP_SKILL_SWEEP==='function'){
       const sweep=Number(W.KVPV_MAP_SKILL_SWEEP(selector)??-1);
       if(sweep>0)return sweep;
     }
-    return Number(selector.selectSkill?.());
+    if(typeof selector.selectSkill==='function')return Number(selector.selectSkill());
+    return -1;
   }
-
+  function pickWeave(selector){
+    const th=pickTuyetHoc(selector);
+    if(th>0)return th;
+    return pickBasic(selector);
+  }
   function pickSkill(selector){
     if(S.mode==='tuyetHoc')return pickTuyetHoc(selector);
     if(S.mode==='basic')return pickBasic(selector);
+    if(S.mode==='weave')return pickWeave(selector);
     return pickAll(selector);
+  }
+
+  function castOnce(combat,selector,target){
+    const skill=Number(pickSkill(selector));
+    if(!(skill>0))return {ok:false,reason:S.mode==='tuyetHoc'?'no_ready_tuyet_hoc':S.mode==='basic'?'no_ready_basic':'no_ready_skill'};
+    if(S.mode==='tuyetHoc'&&!isTh(skill))return {ok:false,reason:'skip_non_th_'+skill};
+    if(S.mode==='basic'&&!isBasic(skill))return {ok:false,reason:'skip_non_basic_'+skill};
+    if(combat.target!==target)return {ok:false,reason:'target_changed'};
+    if(W.KVPV_SKILL_CAST_VERIFY?.cast)W.KVPV_SKILL_CAST_VERIFY.cast(skill,target,combat,'92-recursive-cast');
+    else combat.combat(skill);
+    S.casts++;S.lastSkill=skill;S.lastAt=Date.now();
+    if(isTh(skill))S.thCasts++;
+    if(isBasic(skill))S.basicCasts++;
+    S.reason='cast_'+skill+(isTh(skill)?'_th':'')+(isBasic(skill)?'_basic':'')+(S.farRing?'_far':'');
+    return {ok:true,skill};
+  }
+
+  // Đệ quy trong nhịp: cast tối đa maxPerTick skill sẵn sàng, rồi schedule nhịp sau.
+  function burstTick(combat,selector,target,n){
+    S.tickDepth=n;
+    if(n>S.maxTickDepth)S.maxTickDepth=n;
+    if(n>=S.maxPerTick)return n;
+    const result=castOnce(combat,selector,target);
+    if(!result.ok){
+      if(n===0)S.reason=result.reason;
+      return n;
+    }
+    return burstTick(combat,selector,target,n+1);
   }
 
   function step(gen,depth){
     if(gen!==S.gen||!S.enabled){S.reason=S.enabled?'stale_gen':'off';return;}
     S.depth=depth;
     if(depth>S.maxDepth)S.maxDepth=depth;
+    S.ticks++;
     try{
       if(W._Ba?._rJ?._O$?.ins?.isDead===true){S.reason='dead';schedule(gen,depth+1,200);return;}
       if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){S.reason='manual_ui';schedule(gen,depth+1,200);return;}
@@ -174,22 +204,9 @@ export function initialize(){
       if(!canCastRange(combat,d,S.farRing)){
         S.reason='out_of_range';schedule(gen,depth+1,60);return;
       }
-      const skill=Number(pickSkill(selector));
-      if(!(skill>0)){
-        S.reason=S.mode==='tuyetHoc'?'no_ready_tuyet_hoc':'no_ready_skill';
-        schedule(gen,depth+1,S.mode==='tuyetHoc'?Math.max(S.gapMs,80):S.gapMs);
-        return;
-      }
-      if(S.mode==='tuyetHoc'&&!isTh(skill)){S.reason='skip_non_th_'+skill;schedule(gen,depth+1,S.gapMs);return;}
-      if(S.mode==='basic'&&!isBasic(skill)){S.reason='skip_non_basic_'+skill;schedule(gen,depth+1,S.gapMs);return;}
-      if(combat.target!==target){S.reason='target_changed';schedule(gen,depth+1,S.gapMs);return;}
-      if(W.KVPV_SKILL_CAST_VERIFY?.cast)W.KVPV_SKILL_CAST_VERIFY.cast(skill,target,combat,'92-recursive-cast');
-      else combat.combat(skill);
-      S.casts++;S.lastSkill=skill;S.lastAt=Date.now();
-      if(isTh(skill))S.thCasts++;
-      if(isBasic(skill))S.basicCasts++;
-      S.reason='cast_'+skill+(isTh(skill)?'_th':'')+(S.farRing?'_far':'');
-      schedule(gen,depth+1,S.gapMs);
+      const fired=burstTick(combat,selector,target,0);
+      const wait=fired>0?S.gapMs:(S.mode==='tuyetHoc'?Math.max(S.gapMs,20):Math.max(S.gapMs,8));
+      schedule(gen,depth+1,wait);
     }catch(e){
       S.error=String(e?.message??e);S.reason='error';
       schedule(gen,depth+1,200);
@@ -201,18 +218,26 @@ export function initialize(){
     if(options.gapMs!=null){
       const g=Number(options.gapMs);
       if(Number.isFinite(g)&&g>=1&&g<=5000)S.gapMs=g;
+      else throw Error('gapMs must be 1..5000');
+    }
+    if(options.maxPerTick!=null){
+      const n=Number(options.maxPerTick);
+      if(!Number.isFinite(n)||n<1||n>20)throw Error('maxPerTick must be 1..20');
+      S.maxPerTick=Math.floor(n);
     }
     if(options.mode!=null){
       const mode=String(options.mode);
-      if(!MODES.includes(mode))throw Error('mode must be all|tuyetHoc|basic');
+      if(!MODES.includes(mode))throw Error('mode must be all|tuyetHoc|basic|weave');
       S.mode=mode;
     }
   }
 
   function start(options={}){
     applyOptions(options);
-    S.enabled=true;S.reason='running';S.error='';S.depth=0;S.maxDepth=0;
-    S.casts=0;S.thCasts=0;S.basicCasts=0;S.lastSkill=0;S.cursor=0;S.gen++;
+    S.enabled=true;S.reason='running';S.error='';
+    S.depth=0;S.maxDepth=0;S.tickDepth=0;S.maxTickDepth=0;
+    S.casts=0;S.thCasts=0;S.basicCasts=0;S.ticks=0;
+    S.lastSkill=0;S.thCursor=0;S.basicCursor=0;S.startedAt=Date.now();S.gen++;
     clearTimer();
     step(S.gen,0);
     return status();
@@ -225,10 +250,13 @@ export function initialize(){
     return status();
   }
   function status(){
+    const elapsed=S.startedAt?Math.max(1,(S.lastAt||Date.now())-S.startedAt):0;
+    const cps=elapsed>0?Math.round((S.casts*1000/elapsed)*100)/100:0;
     return {
-      enabled:S.enabled,mode:S.mode,depth:S.depth,maxDepth:S.maxDepth,
-      casts:S.casts,thCasts:S.thCasts,basicCasts:S.basicCasts,
-      lastSkill:S.lastSkill,lastAt:S.lastAt,gapMs:S.gapMs,distance:S.distance,
+      enabled:S.enabled,mode:S.mode,gapMs:S.gapMs,maxPerTick:S.maxPerTick,
+      depth:S.depth,maxDepth:S.maxDepth,tickDepth:S.tickDepth,maxTickDepth:S.maxTickDepth,
+      casts:S.casts,thCasts:S.thCasts,basicCasts:S.basicCasts,ticks:S.ticks,castsPerSec:cps,
+      lastSkill:S.lastSkill,lastAt:S.lastAt,distance:S.distance,
       farRing:S.farRing,validRange:S.validRange,reason:S.reason,error:S.error
     };
   }
