@@ -1,10 +1,10 @@
 /* ===== KVPV SRC =====
  * Singularity recursive cast agent. KVPV_RECURSIVE_CAST.
  * Bot: id=singularity-cast, role=singularity-cast.
- * Tự start mode đệ quy ngay khi initialize (gap baseline 300ms, box 20, weave, autoTune).
+ * Tự start mode đệ quy ngay khi initialize (gap baseline 100ms, box 20, weave, autoTune).
  * Adaptive gap thông minh: EWMA CPS/fail, điểm sức khỏe, hysteresis + cool-down,
  * poll gần next-ready khi no_ready. Trần cast/s + minGap cứng chống disconnect.
- * Baseline 300ms; thu về floor khi ổn (không vượt budget an toàn).
+ * Baseline 100ms; thu về floor khi ổn (không vượt budget an toàn).
  * Hit-window baseline: server giới hạn n hit / n giây (n = rateCap, mặc định 12).
  * Đủ n cast trong cửa sổ n giây → clear target rồi setTarget lại, thử reset cửa sổ.
  * Đứng xa 310 do keeper; agent chỉ cast + tự đo/tự sửa.
@@ -43,9 +43,9 @@ export function initialize(){
     error:'',
     timer:null,
     armTimer:null,
-    gapMs:300,
+    gapMs:100,
     gapFloor:50,
-    gapCeil:300,
+    gapCeil:100,
     adaptiveGap:true,
     maxPerTick:20,
     gen:0,
@@ -56,9 +56,9 @@ export function initialize(){
     basicCursor:0,
     window:[],
     lastTuneAt:0,
-    best:{cps:0,gapMs:300,maxPerTick:20,mode:'weave'},
+    best:{cps:0,gapMs:100,maxPerTick:20,mode:'weave'},
     ewma:{fail:0,cps:0,init:false},
-    adapt:{score:0,goodStreak:0,badStreak:0,coolUntil:0,target:300},
+    adapt:{score:0,goodStreak:0,badStreak:0,coolUntil:0,target:100},
     // Safe send budget: server drop khi spam cast (đồng bộ trần ~12–14/s của PvE).
     rate:{maxPerSec:12,minGapMs:50,windowStart:0,windowCount:0,lastAt:0,skips:0,trips:0},
     // Hit-window baseline: n hits / n seconds (n bám rateCap) → drop+retarget same boss.
@@ -196,8 +196,8 @@ export function initialize(){
     return {casts,fail,readyMiss,th,basic,firedSum,cps,samples:rows.length};
   }
 
-  // Baseline gap 300ms; EWMA + điểm sức khỏe + hysteresis; trần cast chống disconnect.
-  const TARGET_GAP=300;
+  // Baseline gap 100ms; EWMA + điểm sức khỏe + hysteresis; trần cast chống disconnect.
+  const TARGET_GAP=100;
   const EWMA_A=0.28;
   const SAFE_MAX_PER_SEC=12;
   function rateCap(){
