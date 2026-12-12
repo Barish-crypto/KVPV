@@ -82,6 +82,10 @@ const EVAL_EXPR = `(()=>{
     reason:String(rk.reason||'')
   }:null;
   const askGapMs=Number.isFinite(Number(W.KVPV_ASK_GAP_MS))?Math.round(Number(W.KVPV_ASK_GAP_MS)):100;
+  const dailyQs=s(()=>W.KVPV_DAILY?.quickState?.())||null;
+  const dailyJob=dailyQs&&dailyQs.running===true&&dailyQs.job?String(dailyQs.job):'';
+  const stgM=s(()=>W._Ba?._Co?._Mo?.ins);
+  const tqStage=scope.kind==='THIEN_QUAN'&&stgM&&Number.isFinite(Number(stgM.curLv))?('Ải '+Number(stgM.curLv)+(Number.isFinite(Number(stgM.curWare))?' · Đợt '+Number(stgM.curWare):'')):'';
   const labels={
     KVPV_TQ_AUTO_CONTROL:'Thiên Quan',
     KVPV_TH300:'Combat TH300',
@@ -146,6 +150,8 @@ const EVAL_EXPR = `(()=>{
     nightTqOnly:tqFocus.nightWindow===true,
     range310,
     askGapMs,
+    dailyJob,
+    tqStage,
     th300,
     modules
   };
@@ -600,6 +606,8 @@ function render(){
     const errBadge=errCount?'<span class="badge off" title="'+esc(c.initErrors.join('\\n'))+'">'+errCount+' lỗi init</span>':'';
     const badges=[
       '<span class="badge map">'+esc(c.map||'OUTSIDE')+'</span>',
+      c.tqStage?'<span class="badge map">'+esc(c.tqStage)+'</span>':'',
+      c.dailyJob?'<span class="badge" title="KVPV_DAILY đang chạy">Daily: '+esc(c.dailyJob)+'</span>':'',
       '<span class="badge '+rkCls+'"'+rkTitle+'>'+esc(rkText)+'</span>',
       (Number.isFinite(c.askGapMs)&&c.askGapMs!==100)?'<span class="badge" title="KVPV_ASK_GAP_MS">Gap '+c.askGapMs+'ms</span>':'',
       thBadge,
