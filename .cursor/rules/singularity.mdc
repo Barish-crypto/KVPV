@@ -9,7 +9,7 @@ alwaysApply: true
 
 Combat position: **đứng xa vòng 310** (`09-range-keeper310.mjs` / `KVPV_RANGE_KEEP310`) cùng far-scope / pacing.
 
-Cast (đường Singularity duy nhất): **`KVPV_RECURSIVE_CAST`** (`92-recursive-cast.mjs`) + bot **`singularity-cast`** — **tự start đệ quy ngay khi nạp**, `autoTune` + **adaptive gap thông minh** (EWMA CPS/fail, điểm sức khỏe, hysteresis, next-ready poll; baseline 1s), box 20 / weave. Không tái đưa TH300 / combat-engine / companion cast / PvP cast / cast-stall.
+Cast (đường Singularity duy nhất): **`KVPV_RECURSIVE_CAST`** (`92-recursive-cast.mjs`) + bot **`singularity-cast`** — **tự start đệ quy ngay khi nạp**, `autoTune` + **adaptive gap chống disconnect** (EWMA, hysteresis, next-ready; trần ~12 cast/s + minGap 50ms; baseline 1s), box 20 / weave. Không tái đưa TH300 / combat-engine / companion cast / PvP cast / cast-stall.
 
 ## Keep
 

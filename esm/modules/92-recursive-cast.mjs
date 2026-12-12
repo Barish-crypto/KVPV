@@ -3,7 +3,8 @@
  * Bot: id=singularity-cast, role=singularity-cast.
  * Tự start mode đệ quy ngay khi initialize (gap baseline 1s, box 20, weave, autoTune).
  * Adaptive gap thông minh: EWMA CPS/fail, điểm sức khỏe, hysteresis + cool-down,
- * poll gần next-ready khi no_ready. Baseline 1s; thu về floor khi ổn.
+ * poll gần next-ready khi no_ready. Trần cast/s + minGap cứng chống disconnect.
+ * Baseline 1s; thu về floor khi ổn (không vượt budget an toàn).
  * Đứng xa 310 do keeper; agent chỉ cast + tự đo/tự sửa.
  */
 import {getKVPV_RECURSIVE_CAST as __getKVPV0,getKVPV_V1 as __getKVPV1} from '../api.mjs';
@@ -41,7 +42,7 @@ export function initialize(){
     timer:null,
     armTimer:null,
     gapMs:1000,
-    gapFloor:16,
+    gapFloor:50,
     gapCeil:1000,
     adaptiveGap:true,
     maxPerTick:20,
@@ -56,6 +57,8 @@ export function initialize(){
     best:{cps:0,gapMs:1000,maxPerTick:20,mode:'weave'},
     ewma:{fail:0,cps:0,init:false},
     adapt:{score:0,goodStreak:0,badStreak:0,coolUntil:0,target:1000},
+    // Safe send budget: server drop khi spam cast (đồng bộ trần ~12–14/s của PvE).
+    rate:{maxPerSec:12,minGapMs:50,windowStart:0,windowCount:0,lastAt:0,skips:0,trips:0},
     agent:{starts:0,rearms:0,delegates:0}
   };
 
@@ -189,15 +192,47 @@ export function initialize(){
     return {casts,fail,readyMiss,th,basic,firedSum,cps,samples:rows.length};
   }
 
-  // Baseline gap 1s; EWMA + điểm sức khỏe + hysteresis (nới nhanh, thu chậm).
+  // Baseline gap 1s; EWMA + điểm sức khỏe + hysteresis; trần cast chống disconnect.
   const TARGET_GAP=1000;
   const EWMA_A=0.28;
+  const SAFE_MAX_PER_SEC=12;
+  function rateCap(){
+    const n=Number(W.KVPV_MAX_CASTS_PER_SEC);
+    if(Number.isFinite(n)&&n>=1&&n<=100)return Math.floor(n);
+    const c=Number(S.rate.maxPerSec);
+    return Math.max(1,Math.min(100,Number.isFinite(c)?Math.floor(c):SAFE_MAX_PER_SEC));
+  }
+  function rateFloorMs(){
+    return Math.ceil(1000/Math.max(1,rateCap()));
+  }
+  function effectiveFloor(){
+    const cfg=Math.max(1,Number(S.gapFloor)||50);
+    return Math.max(cfg,rateFloorMs(),Math.max(1,Number(S.rate.minGapMs)||50));
+  }
   function clampGap(ms){
-    const floor=Math.max(1,Number(S.gapFloor)||16);
+    const floor=effectiveFloor();
     const ceil=Math.max(floor,Number(S.gapCeil)||TARGET_GAP);
     const n=Math.round(Number(ms));
     if(!Number.isFinite(n))return ceil;
     return Math.min(ceil,Math.max(floor,n));
+  }
+  function castBudgetOk(){
+    const now=Date.now();
+    if(!S.rate.windowStart||now-S.rate.windowStart>=1000){
+      S.rate.windowStart=now;S.rate.windowCount=0;S.rate.skips=0;
+    }
+    const minGap=Math.max(1,Number(S.rate.minGapMs)||50);
+    if(S.rate.lastAt>0&&now-S.rate.lastAt<minGap){S.rate.skips++;return false;}
+    if(S.rate.windowCount>=rateCap()){S.rate.skips++;return false;}
+    return true;
+  }
+  function noteCastSend(){
+    const now=Date.now();
+    if(!S.rate.windowStart||now-S.rate.windowStart>=1000){
+      S.rate.windowStart=now;S.rate.windowCount=0;S.rate.skips=0;
+    }
+    S.rate.windowCount++;
+    S.rate.lastAt=now;
   }
   function updateEwma(st){
     const total=Math.max(1,st.casts+st.fail);
@@ -211,10 +246,13 @@ export function initialize(){
   }
   function healthScore(st){
     const fail=S.ewma.fail;
-    const cpsN=Math.min(1,S.ewma.cps/8);
+    const cap=rateCap();
+    // Ưu tiên ổn định socket hơn CPS cao: điểm bão hòa sớm quanh 0.6*cap.
+    const cpsN=Math.min(1,S.ewma.cps/Math.max(4,cap*0.7));
     const readyPen=Math.min(1,st.readyMiss/6);
     const castBonus=Math.min(1,st.casts/8);
-    let score=0.45*castBonus+0.35*cpsN+0.2*(1-fail)-0.35*readyPen;
+    const ratePen=S.rate.windowCount>=cap*0.75?0.3:S.ewma.cps>=cap*0.85?0.25:0;
+    let score=0.4*castBonus+0.25*cpsN+0.25*(1-fail)-0.35*readyPen-ratePen;
     if(fail>=0.5)score-=0.25;
     if(st.casts===0&&st.fail>=3)score=Math.min(score,0.15);
     return Math.max(0,Math.min(1,score));
@@ -238,7 +276,7 @@ export function initialize(){
     return Number.isFinite(best)?best:null;
   }
   function adaptGap(st){
-    const floor=Math.max(1,Number(S.gapFloor)||16);
+    const floor=effectiveFloor();
     const ceil=Math.max(floor,Number(S.gapCeil)||TARGET_GAP);
     if(S.adaptiveGap===false){
       S.adapt.target=ceil;S.adapt.score=0;
@@ -249,6 +287,7 @@ export function initialize(){
     S.adapt.score=Math.round(score*1000)/1000;
     let ideal=targetFromScore(score,floor,ceil);
     const now=Date.now();
+    const cap=rateCap();
     let reason='adapt_hold';
 
     if(score>=0.62){S.adapt.goodStreak++;S.adapt.badStreak=0;}
@@ -256,30 +295,36 @@ export function initialize(){
     else{S.adapt.goodStreak=0;S.adapt.badStreak=0;}
 
     let gap=S.gapMs;
-    // Nới nhanh khi xấu / no_ready / out_of_range dày.
-    if(S.adapt.badStreak>=1||st.readyMiss>=3||S.ewma.fail>=0.48){
+    // Ưu tiên chống disconnect: gần trần cast/s → nới gap + cool dài.
+    if(S.rate.windowCount>=cap||S.rate.skips>0&&S.rate.windowCount>=Math.max(1,cap-1)){
+      gap=Math.max(gap,rateFloorMs()*1.25,ideal,S.gapMs);
+      gap=Math.min(ceil,Math.max(gap,S.gapMs*1.35+40));
+      S.adapt.coolUntil=now+1500;
+      S.adapt.goodStreak=0;S.adapt.badStreak=Math.max(S.adapt.badStreak,1);
+      S.rate.trips++;
+      reason='adapt_widen_rate';
+    }else if(S.adapt.badStreak>=1||st.readyMiss>=3||S.ewma.fail>=0.48){
       gap=Math.min(ceil,Math.max(ideal,S.gapMs*1.4+50));
-      S.adapt.coolUntil=now+900;
+      S.adapt.coolUntil=now+1100;
       reason=st.readyMiss>=3?'adapt_widen_ready':S.ewma.fail>=0.48?'adapt_widen_fail':'adapt_widen_score';
     }else if(now<S.adapt.coolUntil){
-      // Cool-down: không thu; giữ hoặc trôi nhẹ về ideal nếu ideal chậm hơn.
       gap=Math.max(S.gapMs,Math.min(ceil,ideal));
       reason='adapt_cool_hold';
-    }else if(S.adapt.goodStreak>=2){
-      // Thu chậm qua blend (tránh rung gap).
-      gap=S.gapMs*0.68+ideal*0.32;
+    }else if(S.adapt.goodStreak>=3){
+      // Thu chậm hơn (cần 3 streak) để khỏi lao về floor gây drop socket.
+      gap=S.gapMs*0.78+ideal*0.22;
       reason=S.ewma.cps>=(S.best.cps||0)?'adapt_shrink_cps':'adapt_shrink_smart';
     }else if(S.best.cps>0&&st.cps+2<S.best.cps&&S.best.gapMs>0){
       gap=S.gapMs*0.75+clampGap(S.best.gapMs)*0.25;
       reason='adapt_restore_best_gap';
     }else{
-      gap=S.gapMs*0.88+ideal*0.12;
+      gap=S.gapMs*0.9+ideal*0.1;
       reason='adapt_drift';
     }
 
     gap=clampGap(gap);
     S.adapt.target=gap;
-    if(Math.abs(gap-S.gapMs)<8)return {gap:S.gapMs,reason:reason==='adapt_cool_hold'?reason:'adapt_hold'};
+    if(Math.abs(gap-S.gapMs)<8)return {gap:S.gapMs,reason:reason==='adapt_cool_hold'||reason==='adapt_widen_rate'?reason:'adapt_hold'};
     return {gap,reason};
   }
   function tune(depth){
@@ -318,6 +363,7 @@ export function initialize(){
   }
 
   function castOnce(combat,selector,target){
+    if(!castBudgetOk())return {ok:false,reason:'rate_cap'};
     const skill=Number(pickSkill(selector));
     if(!(skill>0)){
       const reason=S.mode==='tuyetHoc'?'no_ready_tuyet_hoc':S.mode==='basic'?'no_ready_basic':'no_ready_skill';
@@ -328,6 +374,7 @@ export function initialize(){
     if(combat.target!==target)return {ok:false,reason:'target_changed'};
     if(W.KVPV_SKILL_CAST_VERIFY?.cast)W.KVPV_SKILL_CAST_VERIFY.cast(skill,target,combat,'92-recursive-cast');
     else combat.combat(skill);
+    noteCastSend();
     S.casts++;S.lastSkill=skill;S.lastAt=Date.now();
     if(isTh(skill))S.thCasts++;
     if(isBasic(skill))S.basicCasts++;
@@ -379,11 +426,16 @@ export function initialize(){
       const fired=burstTick(combat,selector,target,0);
       // castOnce đã note từng cast — không note lại cả burst (tránh lệch windowCps/autoTune).
       if(S.autoTune)tune(0);
-      // no_ready: poll sát next-ready thay vì chờ đủ gap (dual-phase nhẹ).
+      // no_ready: poll sát next-ready; rate_cap: chờ minGap còn lại (không spam).
       let poll=Math.max(1,S.gapMs);
-      if(fired===0&&/no_ready/.test(String(S.reason||''))){
+      if(fired===0&&S.reason==='rate_cap'){
+        const since=Date.now()-(S.rate.lastAt||0);
+        const wait=Math.max(0,(Number(S.rate.minGapMs)||50)-since);
+        poll=clampGap(Math.max(wait||rateFloorMs(),S.gapMs));
+        S.adapt.coolUntil=Math.max(S.adapt.coolUntil,Date.now()+1200);
+      }else if(fired===0&&/no_ready/.test(String(S.reason||''))){
         const wait=nextReadyWait(selector);
-        if(wait!=null)poll=clampGap(Math.min(S.gapMs,Math.max(8,wait+2)));
+        if(wait!=null)poll=clampGap(Math.min(S.gapMs,Math.max(S.rate.minGapMs||50,wait+2)));
       }
       schedule(gen,depth+1,poll);
     }catch(e){
@@ -415,6 +467,16 @@ export function initialize(){
     if(options.adaptiveGap!=null){
       if(typeof options.adaptiveGap!=='boolean')throw Error('adaptiveGap must be boolean');
       S.adaptiveGap=options.adaptiveGap;
+    }
+    if(options.maxPerSec!=null){
+      const n=Number(options.maxPerSec);
+      if(!Number.isFinite(n)||n<1||n>100)throw Error('maxPerSec must be 1..100');
+      S.rate.maxPerSec=Math.floor(n);
+    }
+    if(options.minGapMs!=null){
+      const g=Number(options.minGapMs);
+      if(!Number.isFinite(g)||g<1||g>5000)throw Error('minGapMs must be 1..5000');
+      S.rate.minGapMs=Math.floor(g);
     }
     if(options.gapMs!=null){
       const g=Number(options.gapMs);
@@ -456,6 +518,7 @@ export function initialize(){
     S.startedAt=Date.now();S.lastTuneAt=0;S.best={cps:0,gapMs:S.gapMs,maxPerTick:S.maxPerTick,mode:S.mode};
     S.ewma={fail:0,cps:0,init:false};
     S.adapt={score:0,goodStreak:0,badStreak:0,coolUntil:0,target:S.gapMs};
+    S.rate.windowStart=0;S.rate.windowCount=0;S.rate.lastAt=0;S.rate.skips=0;S.rate.trips=0;
     S.agent.starts++;
     S.gen++;
     ensureArmWatch();
@@ -482,12 +545,14 @@ export function initialize(){
     const coolLeft=Math.max(0,(S.adapt.coolUntil||0)-Date.now());
     return {
       enabled:S.enabled,singularity:S.singularity,autoTune:S.autoTune,adaptiveGap:S.adaptiveGap,
-      mode:S.mode,gapMs:S.gapMs,gapFloor:S.gapFloor,gapCeil:S.gapCeil,gapTarget:S.adapt.target,maxPerTick:S.maxPerTick,
+      mode:S.mode,gapMs:S.gapMs,gapFloor:S.gapFloor,gapCeil:S.gapCeil,gapTarget:S.adapt.target,
+      effectiveFloor:effectiveFloor(),maxPerTick:S.maxPerTick,
       depth:S.depth,maxDepth:S.maxDepth,tickDepth:S.tickDepth,maxTickDepth:S.maxTickDepth,
       casts:S.casts,thCasts:S.thCasts,basicCasts:S.basicCasts,ticks:S.ticks,tunes:S.tunes,
       castsPerSec:cps,windowCps:Math.round(st.cps*100)/100,windowFail:st.fail,windowCasts:st.casts,
       ewmaFail:Math.round(S.ewma.fail*1000)/1000,ewmaCps:Math.round(S.ewma.cps*100)/100,
       adaptScore:S.adapt.score,goodStreak:S.adapt.goodStreak,badStreak:S.adapt.badStreak,coolMs:coolLeft,
+      rateCap:rateCap(),rateCount:S.rate.windowCount,rateSkips:S.rate.skips,rateTrips:S.rate.trips,minGapMs:S.rate.minGapMs,
       best:S.best,tuneReason:S.tuneReason,agent:{...S.agent},
       lastSkill:S.lastSkill,lastAt:S.lastAt,distance:S.distance,
       farRing:S.farRing,validRange:S.validRange,reason:S.reason,error:S.error
