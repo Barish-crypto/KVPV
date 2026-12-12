@@ -77,8 +77,11 @@ const EVAL_EXPR = `(()=>{
     on:rk.enabled===true,
     distance:Number.isFinite(Number(rk.distance))?Math.round(Number(rk.distance)):null,
     goal:Number.isFinite(Number(rk.goal))?Math.round(Number(rk.goal)):310,
+    standoff310:W.KVPV_FAR_STANDOFF?W.KVPV_FAR_STANDOFF.enabled!==false:true,
+    canToggleStandoff:typeof W.KVPV_FAR_STANDOFF?.configure==='function',
     reason:String(rk.reason||'')
   }:null;
+  const askGapMs=Number.isFinite(Number(W.KVPV_ASK_GAP_MS))?Math.round(Number(W.KVPV_ASK_GAP_MS)):100;
   const labels={
     KVPV_TQ_AUTO_CONTROL:'Thiên Quan',
     KVPV_TH300:'Combat TH300',
@@ -142,6 +145,7 @@ const EVAL_EXPR = `(()=>{
     map:String(scope.kind||'OUTSIDE')+(scope.current?' #'+scope.current:''),
     nightTqOnly:tqFocus.nightWindow===true,
     range310,
+    askGapMs,
     th300,
     modules
   };
@@ -151,7 +155,7 @@ function buildToggleExpr(actor, modId, enable) {
   const a = JSON.stringify(String(actor));
   const id = JSON.stringify(String(modId));
   const on = enable ? 'true' : 'false';
-  return `(()=>{const W=window;const cur=String(W._Ba?._rJ?._O$?.ins?.actorId??'');if(cur!==${a})return null;if(!W.KVPV_V1)return {ok:false,error:'Chưa nạp KVPV_V1 trong tab này'};const id=${id},on=${on};if(id==='nightauto'){if(!W.KVPV_TQ_FOCUS?.configure)return {ok:false,error:'Thiếu KVPV_TQ_FOCUS'};W.KVPV_TQ_FOCUS.configure({nightAuto:on});return {ok:true};}if(!/^KVPV_[A-Z0-9_]+$/.test(id))return {ok:false,error:'Module không hợp lệ'};const api=W[id];if(!api)return {ok:false,error:'Không thấy '+id};const fn=on?api.start:api.stop;if(typeof fn!=='function')return {ok:false,error:'Thiếu hàm '+(on?'start':'stop')+' cho '+id};try{fn.call(api);return {ok:true};}catch(e){return {ok:false,error:String(e?.message||e)};}})()`;
+  return `(()=>{const W=window;const cur=String(W._Ba?._rJ?._O$?.ins?.actorId??'');if(cur!==${a})return null;if(!W.KVPV_V1)return {ok:false,error:'Chưa nạp KVPV_V1 trong tab này'};const id=${id},on=${on};if(id==='nightauto'){if(!W.KVPV_TQ_FOCUS?.configure)return {ok:false,error:'Thiếu KVPV_TQ_FOCUS'};W.KVPV_TQ_FOCUS.configure({nightAuto:on});return {ok:true};}if(id==='standoff310'){if(!W.KVPV_FAR_STANDOFF?.configure)return {ok:false,error:'Thiếu KVPV_FAR_STANDOFF'};W.KVPV_FAR_STANDOFF.configure({enabled:on});return {ok:true};}if(!/^KVPV_[A-Z0-9_]+$/.test(id))return {ok:false,error:'Module không hợp lệ'};const api=W[id];if(!api)return {ok:false,error:'Không thấy '+id};const fn=on?api.start:api.stop;if(typeof fn!=='function')return {ok:false,error:'Thiếu hàm '+(on?'start':'stop')+' cho '+id};try{fn.call(api);return {ok:true};}catch(e){return {ok:false,error:String(e?.message||e)};}})()`;
 }
 
 function buildPresetExpr(actor, presetDef) {
@@ -261,7 +265,7 @@ async function runInActorTab(actor, expr) {
 }
 
 async function toggleModule(actor, modId, enable) {
-  if (modId !== 'nightauto' && !/^KVPV_[A-Z0-9_]+$/.test(String(modId))) {
+  if (modId !== 'nightauto' && modId !== 'standoff310' && !/^KVPV_[A-Z0-9_]+$/.test(String(modId))) {
     return { ok: false, error: 'Module không hợp lệ' };
   }
   return runInActorTab(actor, buildToggleExpr(actor, modId, enable));
@@ -597,6 +601,7 @@ function render(){
     const badges=[
       '<span class="badge map">'+esc(c.map||'OUTSIDE')+'</span>',
       '<span class="badge '+rkCls+'"'+rkTitle+'>'+esc(rkText)+'</span>',
+      (Number.isFinite(c.askGapMs)&&c.askGapMs!==100)?'<span class="badge" title="KVPV_ASK_GAP_MS">Gap '+c.askGapMs+'ms</span>':'',
       thBadge,
       stallBadge,
       hpBadge,
@@ -621,9 +626,11 @@ function render(){
     const otherHtml=otherList.length
       ?'<details class="other"'+(otherOpen?' open':'')+' ontoggle="onOtherToggle(\\''+esc(c.actor)+'\\',this.open)"><summary>Khác ('+otherList.length+')</summary><table>'+renderRows(c.actor,otherList)+'</table></details>'
       :'';
+    const standoffBtn=rk&&rk.canToggleStandoff?'<button class="qbtn" title="Đổi tầm giữ vòng xa (310 ↔ 240)" onclick="toggleMod(this,\\''+esc(c.actor)+'\\',\\'standoff310\\','+(!rk.standoff310)+')">'+(rk.standoff310?'310→240':'240→310')+'</button>':'';
     const actions=c.loaded===false?'':'<div class="qact">'
       +'<button class="qbtn tq" onclick="runPreset(this,\\''+esc(c.actor)+'\\',\\'tq_only\\',\\'Chỉ Thiên Quan\\')">Chỉ Thiên Quan</button>'
       +'<button class="qbtn act" onclick="runPreset(this,\\''+esc(c.actor)+'\\',\\'activities_on\\',\\'Bật lại hoạt động\\')">Bật lại hoạt động</button>'
+      +standoffBtn
       +'<button class="qbtn" title="Copy JSON trạng thái nhân vật" onclick="copySnapshot(\\''+esc(c.actor)+'\\')">Copy</button>'
       +'</div>';
     return '<div class="card">'
