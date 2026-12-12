@@ -443,16 +443,21 @@ export function initialize(){
     return {ok:true,skill};
   }
 
-  function burstTick(combat,selector,target,selfRole,n){
-    S.tickDepth=n;
-    if(n>S.maxTickDepth)S.maxTickDepth=n;
-    if(n>=S.maxPerTick)return n;
-    const result=castOnce(combat,selector,target,selfRole);
-    if(!result.ok){
-      if(n===0){S.reason=result.reason;note('fail',{skill:result.reason,fired:0});}
-      return n;
+  // Vòng lặp thay đệ quy — tránh cộng thêm N frame lên call stack native combat.
+  function burstTick(combat,selector,target,selfRole){
+    const limit=Math.max(1,Math.min(20,Number(S.maxPerTick)||1));
+    let n=0;
+    while(n<limit){
+      S.tickDepth=n;
+      if(n>S.maxTickDepth)S.maxTickDepth=n;
+      const result=castOnce(combat,selector,target,selfRole);
+      if(!result.ok){
+        if(n===0){S.reason=result.reason;note('fail',{skill:result.reason,fired:0});}
+        break;
+      }
+      n++;
     }
-    return burstTick(combat,selector,target,selfRole,n+1);
+    return n;
   }
 
   function step(gen,depth){
@@ -486,7 +491,7 @@ export function initialize(){
         if(S.autoTune)tune(0);
         schedule(gen,depth+1,TARGET_GAP);return;
       }
-      const fired=burstTick(combat,selector,target,r,0);
+      const fired=burstTick(combat,selector,target,r);
       // castOnce đã note từng cast — không note lại cả burst (tránh lệch windowCps/autoTune).
       if(S.autoTune)tune(0);
       // Đủ n hit trong n giây (baseline) → bỏ target rồi gắn lại, thử reset cửa sổ.
