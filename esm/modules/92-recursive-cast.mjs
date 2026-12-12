@@ -1,8 +1,8 @@
 /* ===== KVPV SRC =====
- * Singularity recursive cast (opt-in). KVPV_RECURSIVE_CAST.
- * Đứng xa 310 (keeper riêng). Cast qua native selector/combat.
- * Tự đo (cửa sổ trượt) → tự sửa gapMs / maxPerTick / mode bằng đệ quy tune.
- * Mặc định: mode weave, gap 1ms, maxPerTick 20, autoTune bật khi start.
+ * Singularity recursive cast agent. KVPV_RECURSIVE_CAST.
+ * Bot: id=singularity-cast, role=singularity-cast.
+ * Tự start mode đệ quy ngay khi initialize (gap 1ms, box 20, weave, autoTune).
+ * Đứng xa 310 do keeper; agent chỉ cast + tự đo/tự sửa.
  */
 import {getKVPV_RECURSIVE_CAST as __getKVPV0,getKVPV_V1 as __getKVPV1} from '../api.mjs';
 export function call_KVPV_RECURSIVE_CAST_start(...args){const target=globalThis["KVPV_RECURSIVE_CAST"];const fn=globalThis["KVPV_RECURSIVE_CAST"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_RECURSIVE_CAST.start is not available");return Reflect.apply(fn,target,args);}
@@ -17,6 +17,7 @@ export function initialize(){
   const WIN=40;
   const S={
     enabled:false,
+    singularity:true,
     mode:'weave',
     autoTune:true,
     depth:0,
@@ -35,6 +36,7 @@ export function initialize(){
     tuneReason:'',
     error:'',
     timer:null,
+    armTimer:null,
     gapMs:1,
     maxPerTick:20,
     gen:0,
@@ -45,7 +47,8 @@ export function initialize(){
     basicCursor:0,
     window:[],
     lastTuneAt:0,
-    best:{cps:0,gapMs:1,maxPerTick:20,mode:'weave'}
+    best:{cps:0,gapMs:1,maxPerTick:20,mode:'weave'},
+    agent:{starts:0,rearms:0,delegates:0}
   };
 
   function isTh(id){const n=Number(id);return Number.isSafeInteger(n)&&n>=1001&&n<=1008;}
@@ -297,30 +300,38 @@ export function initialize(){
       if(typeof options.autoTune!=='boolean')throw Error('autoTune must be boolean');
       S.autoTune=options.autoTune;
     }
+    if(options.singularity!=null){
+      if(typeof options.singularity!=='boolean')throw Error('singularity must be boolean');
+      S.singularity=options.singularity;
+    }
   }
 
   function start(options={}){
     applyOptions(options);
-    // Ép profile tốc độ cao trừ khi user chỉ định khác trong options.
     if(options?.gapMs==null)S.gapMs=1;
     if(options?.maxPerTick==null)S.maxPerTick=20;
     if(options?.mode==null)S.mode='weave';
     if(options?.autoTune==null)S.autoTune=true;
-    S.enabled=true;S.reason='running';S.error='';S.tuneReason='speed_profile';
+    if(options?.singularity==null)S.singularity=true;
+    S.enabled=true;S.reason='singularity_recursive';S.error='';S.tuneReason='speed_profile';
     S.depth=0;S.maxDepth=0;S.tickDepth=0;S.maxTickDepth=0;
     S.casts=0;S.thCasts=0;S.basicCasts=0;S.ticks=0;S.tunes=0;
     S.lastSkill=0;S.thCursor=0;S.basicCursor=0;S.window.length=0;
     S.startedAt=Date.now();S.lastTuneAt=0;S.best={cps:0,gapMs:S.gapMs,maxPerTick:S.maxPerTick,mode:S.mode};
+    S.agent.starts++;
     S.gen++;
     clearTimer();
     step(S.gen,0);
     return status();
   }
   function stop(reason='stop'){
+    // Manual stop tắt singularity auto-rearm; agent stop vẫn có thể rearm nếu singularity=true và reason=rearm.
+    if(reason!=='rearm'&&reason!=='agent_rearm')S.singularity=false;
     S.enabled=false;S.gen++;clearTimer();S.reason=reason;return status();
   }
   function configure(config={}){
     applyOptions(config);
+    if(S.singularity&&!S.enabled)armSingularity('configure');
     return status();
   }
   function status(){
@@ -328,17 +339,69 @@ export function initialize(){
     const elapsed=S.startedAt?Math.max(1,(S.lastAt||Date.now())-S.startedAt):0;
     const cps=elapsed>0?Math.round((S.casts*1000/elapsed)*100)/100:0;
     return {
-      enabled:S.enabled,autoTune:S.autoTune,mode:S.mode,gapMs:S.gapMs,maxPerTick:S.maxPerTick,
+      enabled:S.enabled,singularity:S.singularity,autoTune:S.autoTune,mode:S.mode,gapMs:S.gapMs,maxPerTick:S.maxPerTick,
       depth:S.depth,maxDepth:S.maxDepth,tickDepth:S.tickDepth,maxTickDepth:S.maxTickDepth,
       casts:S.casts,thCasts:S.thCasts,basicCasts:S.basicCasts,ticks:S.ticks,tunes:S.tunes,
       castsPerSec:cps,windowCps:Math.round(st.cps*100)/100,windowFail:st.fail,windowCasts:st.casts,
-      best:S.best,tuneReason:S.tuneReason,
+      best:S.best,tuneReason:S.tuneReason,agent:{...S.agent},
       lastSkill:S.lastSkill,lastAt:S.lastAt,distance:S.distance,
       farRing:S.farRing,validRange:S.validRange,reason:S.reason,error:S.error
     };
   }
 
-  W.KVPV_RECURSIVE_CAST=Object.freeze({start,stop,status,configure});
+  function armSingularity(why){
+    if(!S.singularity)return status();
+    if(S.enabled)return status();
+    S.agent.rearms++;
+    return start({mode:'weave',gapMs:1,maxPerTick:20,autoTune:true,singularity:true,reason:why||'singularity'});
+  }
+
+  function handleAgent(task){
+    S.agent.delegates++;
+    const kind=String(task?.kind||'');
+    if(kind==='cast.status'||kind==='singularity.status')return {ok:true,status:status()};
+    if(kind==='cast.stop'||kind==='singularity.stop')return {ok:true,status:stop('agent_stop')};
+    if(kind==='cast.start'||kind==='singularity.start'||kind==='cast.singularity'||kind==='singularity.recursive'){
+      S.singularity=true;
+      return {ok:true,status:armSingularity(kind)};
+    }
+    if(kind==='cast.tune'){
+      tune(0);
+      return {ok:true,status:status()};
+    }
+    return {ok:false,reason:'unknown-kind',kind};
+  }
+
+  function clearArmTimer(){
+    if(S.armTimer==null)return;
+    const clear=W.KVPV_V1?.timers?.clearInterval??W.clearInterval;
+    try{clear?.(S.armTimer);}catch(_){}
+    S.armTimer=null;
+  }
+  function ensureArmWatch(){
+    if(S.armTimer!=null)return;
+    const set=W.KVPV_V1?.timers?.setInterval??W.setInterval;
+    if(typeof set!=='function')return;
+    S.armTimer=set(()=>{
+      if(!S.singularity)return;
+      if(S.enabled)return;
+      armSingularity('agent_rearm');
+    },1000);
+  }
+
+  W.KVPV_RECURSIVE_CAST=Object.freeze({start,stop,status,configure,armSingularity});
+  W.KVPV_BOT_MANAGER?.register?.({
+    id:'singularity-cast',
+    role:'singularity-cast',
+    owns:['cast.status','cast.start','cast.stop','cast.tune','cast.singularity','singularity.status','singularity.start','singularity.stop','singularity.recursive'],
+    capacity:1,
+    minIntervalMs:0,
+    handle:handleAgent
+  });
+  // Singularity: gắn agent và chạy đệ quy ngay.
+  armSingularity('boot');
+  ensureArmWatch();
+  W.KVPV_BOT_MANAGER?.delegate?.('singularity-cast',{kind:'cast.singularity'});
   return W.KVPV_RECURSIVE_CAST;
 }
 
