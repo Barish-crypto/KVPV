@@ -27,7 +27,7 @@ export function initialize(){
     reason:'off',
     error:'',
     timer:null,
-    gapMs:50,
+    gapMs:1,
     gen:0,
     distance:null,
     farRing:false,
