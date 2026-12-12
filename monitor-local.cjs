@@ -86,6 +86,9 @@ const EVAL_EXPR = `(()=>{
   const dailyJob=dailyQs&&dailyQs.running===true&&dailyQs.job?String(dailyQs.job):'';
   const stgM=s(()=>W._Ba?._Co?._Mo?.ins);
   const tqStage=scope.kind==='THIEN_QUAN'&&stgM&&Number.isFinite(Number(stgM.curLv))?('Ải '+Number(stgM.curLv)+(Number.isFinite(Number(stgM.curWare))?' · Đợt '+Number(stgM.curWare):'')):'';
+  const buildId=String(W.KVPV_V1?.build||W.KVPV_V1?.buildId||'').slice(0,12);
+  const rdSt=s(()=>W.KVPV_RED_DOT_MODULE?.status?.())||null;
+  const redDotPending=rdSt&&rdSt.pending?String(rdSt.pending.name||rdSt.pending.id||''):'';
   const labels={
     KVPV_TQ_AUTO_CONTROL:'Thiên Quan',
     KVPV_TH300:'Combat TH300',
@@ -152,6 +155,8 @@ const EVAL_EXPR = `(()=>{
     askGapMs,
     dailyJob,
     tqStage,
+    buildId,
+    redDotPending,
     th300,
     modules
   };
@@ -475,7 +480,7 @@ function toggleCompact(){
 function copySnapshot(actor){
   const row=(lastData?.rows||[]).find(c=>String(c.actor)===String(actor));
   if(!row){showToast('Không tìm thấy dữ liệu nhân vật');return;}
-  const snap={at:lastData?.at,actor:row.actor,name:row.name,map:row.map,isDead:row.isDead,hpPct:row.hpPct,targetHpPct:row.targetHpPct,range310:row.range310,eventHold:row.eventHold,nightTqOnly:row.nightTqOnly,initErrors:row.initErrors,active:row.activeCount+'/'+row.total,onModules:(row.modules||[]).filter(m=>m.on).map(m=>m.g)};
+  const snap={at:lastData?.at,actor:row.actor,name:row.name,buildId:row.buildId,map:row.map,tqStage:row.tqStage,dailyJob:row.dailyJob,isDead:row.isDead,hpPct:row.hpPct,targetHpPct:row.targetHpPct,range310:row.range310,th300:row.th300,eventHold:row.eventHold,nightTqOnly:row.nightTqOnly,initErrors:row.initErrors,active:row.activeCount+'/'+row.total,onModules:(row.modules||[]).filter(m=>m.on).map(m=>m.g)};
   const text=JSON.stringify(snap,null,2);
   if(navigator.clipboard?.writeText){navigator.clipboard.writeText(text).then(()=>showToast('Đã copy snapshot ID '+actor)).catch(()=>showToast('Không thể copy'));}
   else showToast('Trình duyệt không hỗ trợ clipboard');
@@ -608,6 +613,8 @@ function render(){
       '<span class="badge map">'+esc(c.map||'OUTSIDE')+'</span>',
       c.tqStage?'<span class="badge map">'+esc(c.tqStage)+'</span>':'',
       c.dailyJob?'<span class="badge" title="KVPV_DAILY đang chạy">Daily: '+esc(c.dailyJob)+'</span>':'',
+      c.redDotPending?'<span class="badge" title="KVPV_RED_DOT_MODULE đang xử lý">Chấm đỏ: '+esc(c.redDotPending)+'</span>':'',
+      c.buildId?'<span class="badge" title="Build KVPV_V1 đang nạp trong tab">#'+esc(c.buildId)+'</span>':'',
       '<span class="badge '+rkCls+'"'+rkTitle+'>'+esc(rkText)+'</span>',
       (Number.isFinite(c.askGapMs)&&c.askGapMs!==100)?'<span class="badge" title="KVPV_ASK_GAP_MS">Gap '+c.askGapMs+'ms</span>':'',
       thBadge,
