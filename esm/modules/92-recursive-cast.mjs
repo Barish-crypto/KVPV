@@ -1,9 +1,9 @@
 /* ===== KVPV SRC =====
  * Singularity recursive cast agent. KVPV_RECURSIVE_CAST.
  * Bot: id=singularity-cast, role=singularity-cast.
- * Tự start mode đệ quy ngay khi initialize (gap baseline 100ms, box 1, weave, autoTune).
- * Chống disconnect: 1 cast/tick (không burst đồng bộ), minGap≥100ms, trần ≤10/s,
- * không setTarget lại nếu đã đúng đích; autoTune không được đẩy box lên 20.
+ * Tự start mode đệ quy ngay khi initialize (hỏi lại 4s, box 1, weave, autoTune).
+ * Chống disconnect: 1 cast/tick, gap/minGap khóa 4000ms, trần thấp,
+ * không setTarget lại nếu đã đúng đích; autoTune không đẩy box lên 20.
  * Hit-window baseline: server giới hạn n hit / n giây (n = rateCap, mặc định 12).
  * Đủ n cast trong cửa sổ n giây → clear target rồi setTarget lại, thử reset cửa sổ.
  * Target nhiều loại: entity type 0/1 (PvE); skill targetKind từ cfg[15] (0 địch, 1 tự).
@@ -43,9 +43,9 @@ export function initialize(){
     error:'',
     timer:null,
     armTimer:null,
-    gapMs:100,
-    gapFloor:100,
-    gapCeil:100,
+    gapMs:4000,
+    gapFloor:4000,
+    gapCeil:4000,
     adaptiveGap:true,
     maxPerTick:1,
     gen:0,
@@ -56,13 +56,13 @@ export function initialize(){
     basicCursor:0,
     window:[],
     lastTuneAt:0,
-    best:{cps:0,gapMs:100,maxPerTick:1,mode:'weave'},
+    best:{cps:0,gapMs:4000,maxPerTick:1,mode:'weave'},
     ewma:{fail:0,cps:0,init:false},
-    adapt:{score:0,goodStreak:0,badStreak:0,coolUntil:0,target:100},
-    // Safe send budget: 1 cast/tick + minGap + trần/s — tránh burst 0ms gây drop socket.
-    rate:{maxPerSec:10,minGapMs:100,windowStart:0,windowCount:0,lastAt:0,skips:0,trips:0},
-    // Hit-window: n hit / n s; retarget thưa để khỏi spam setTarget.
-    hitWin:{enabled:true,n:10,nLocked:false,hits:[],pending:false,retargets:0,ok:0,fail:0,lastAt:0,minGapMs:5000,lastResult:''},
+    adapt:{score:0,goodStreak:0,badStreak:0,coolUntil:0,target:4000},
+    // 1 cast/tick + hỏi lại 4s — tránh burst/disconnect.
+    rate:{maxPerSec:1,minGapMs:4000,windowStart:0,windowCount:0,lastAt:0,skips:0,trips:0},
+    // Hit-window: n hit / n s; retarget thưa.
+    hitWin:{enabled:true,n:1,nLocked:false,hits:[],pending:false,retargets:0,ok:0,fail:0,lastAt:0,minGapMs:8000,lastResult:''},
     targetType:null,
     lastTargetKind:0,
     agent:{starts:0,rearms:0,delegates:0}
@@ -202,10 +202,10 @@ export function initialize(){
     return {casts,fail,readyMiss,th,basic,firedSum,cps,samples:rows.length};
   }
 
-  // Baseline gap 100ms; 1 cast/tick; EWMA + trần cast chống disconnect.
-  const TARGET_GAP=100;
+  // Hỏi lại 4s; 1 cast/tick; EWMA + trần cast chống disconnect.
+  const TARGET_GAP=4000;
   const EWMA_A=0.28;
-  const SAFE_MAX_PER_SEC=10;
+  const SAFE_MAX_PER_SEC=1;
   const SAFE_MAX_PER_TICK=1;
   function rateCap(){
     const n=Number(W.KVPV_MAX_CASTS_PER_SEC);
@@ -217,7 +217,7 @@ export function initialize(){
     return Math.ceil(1000/Math.max(1,rateCap()));
   }
   function minSendGap(){
-    // Khóa nhịp an toàn đúng 100ms (baseline user).
+    // Khóa nhịp hỏi lại đúng 4s (baseline user).
     return TARGET_GAP;
   }
   function effectiveFloor(){
@@ -291,18 +291,18 @@ export function initialize(){
     return Number.isFinite(best)?best:null;
   }
   function adaptGap(st){
-    // Profile disconnect-safe: giữ đúng baseline 100ms, không nới/thu lung tung.
+    // Giữ đúng hỏi lại 4s — không nới/thu.
     updateEwma(st);
     const score=healthScore(st);
     S.adapt.score=Math.round(score*1000)/1000;
     S.adapt.target=TARGET_GAP;
-    if(S.adaptiveGap===false)return {gap:TARGET_GAP,reason:'adapt_off_100'};
+    if(S.adaptiveGap===false)return {gap:TARGET_GAP,reason:'adapt_off_4s'};
     if(score>=0.62){S.adapt.goodStreak++;S.adapt.badStreak=0;}
     else if(score<=0.38){S.adapt.badStreak++;S.adapt.goodStreak=0;}
     else{S.adapt.goodStreak=0;S.adapt.badStreak=0;}
-    if(S.rate.windowCount>=rateCap()){S.rate.trips++;S.adapt.coolUntil=Date.now()+1500;}
-    if(S.gapMs!==TARGET_GAP)return {gap:TARGET_GAP,reason:'adapt_lock_100'};
-    return {gap:TARGET_GAP,reason:'adapt_hold_100'};
+    if(S.rate.windowCount>=rateCap()){S.rate.trips++;S.adapt.coolUntil=Date.now()+TARGET_GAP;}
+    if(S.gapMs!==TARGET_GAP)return {gap:TARGET_GAP,reason:'adapt_lock_4s'};
+    return {gap:TARGET_GAP,reason:'adapt_hold_4s'};
   }
   function tune(depth){
     if(!S.autoTune||depth>4)return;
@@ -498,7 +498,7 @@ export function initialize(){
         schedule(gen,depth+1,TARGET_GAP);
         return;
       }
-      // Luôn poll 100ms khi combat.
+      // Luôn hỏi lại 4s khi combat.
       let poll=TARGET_GAP;
       if(fired===0&&S.reason==='rate_cap'){
         const since=Date.now()-(S.rate.lastAt||0);
@@ -599,7 +599,7 @@ export function initialize(){
     if(options?.singularity==null)S.singularity=true;
     if(options?.adaptiveGap==null)S.adaptiveGap=true;
     if(options?.maxPerSec==null)S.rate.maxPerSec=SAFE_MAX_PER_SEC;
-    S.enabled=true;S.reason='singularity_recursive';S.error='';S.tuneReason='gap_100ms_safe';
+    S.enabled=true;S.reason='singularity_recursive';S.error='';S.tuneReason='gap_4s_safe';
     S.depth=0;S.maxDepth=0;S.tickDepth=0;S.maxTickDepth=0;
     S.casts=0;S.thCasts=0;S.basicCasts=0;S.ticks=0;S.tunes=0;
     S.lastSkill=0;S.thCursor=0;S.basicCursor=0;S.window.length=0;
