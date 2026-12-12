@@ -52,7 +52,9 @@ const PRESET_DEFS = Object.freeze({
       'KVPV_EVENT_PRIORITY',
       'KVPV_QUEST_PRIORITY'
     ]
-  })
+  }),
+  // Special: handled by buildAllOffExpr (stop mọi KVPV_* + singularity off).
+  all_off: Object.freeze({ stop: [], start: [], dynamic: 'all_off' })
 });
 
 const EVAL_EXPR = `(()=>{
@@ -188,6 +190,12 @@ function buildPresetExpr(actor, presetDef) {
   return `(()=>{const W=window;const cur=String(W._Ba?._rJ?._O$?.ins?.actorId??'');if(!cur||cur==='undefined')return null;if(${a}!=='*'&&cur!==${a})return null;if(!W.KVPV_V1)return {ok:false,actor:cur,error:'Chưa nạp KVPV_V1 trong tab này'};let changed=0;const errors=[];for(const id of ${stopList}){const api=W[id];if(typeof api?.stop==='function'){try{api.stop();changed++;}catch(e){errors.push(id+': '+String(e?.message||e));}}}for(const id of ${startList}){const api=W[id];if(typeof api?.start==='function'){try{api.start();changed++;}catch(e){errors.push(id+': '+String(e?.message||e));}}}return {ok:errors.length===0,actor:cur,changed,error:errors.join('; ')};})()`;
 }
 
+/** Tắt mọi auto: stop() mọi KVPV_* có stop, singularity off, nightAuto off, gồm RANGE_KEEP310. */
+function buildAllOffExpr(actor) {
+  const a = JSON.stringify(String(actor));
+  return `(()=>{const W=window;const cur=String(W._Ba?._rJ?._O$?.ins?.actorId??'');if(!cur||cur==='undefined')return null;if(${a}!=='*'&&cur!==${a})return null;if(!W.KVPV_V1)return {ok:false,actor:cur,error:'Chưa nạp KVPV_V1 trong tab này'};let changed=0;const errors=[];try{const rc=W.KVPV_RECURSIVE_CAST;if(rc){if(typeof rc.configure==='function'){try{rc.configure({singularity:false});}catch(_){}}if(typeof rc.stop==='function'){rc.stop('monitor_all_off');changed++;}}}catch(e){errors.push('KVPV_RECURSIVE_CAST: '+String(e?.message||e));}try{if(typeof W.KVPV_TQ_FOCUS?.configure==='function'){W.KVPV_TQ_FOCUS.configure({nightAuto:false});changed++;}}catch(e){errors.push('nightauto: '+String(e?.message||e));}for(const id of Object.keys(W)){if(!/^KVPV_[A-Z0-9_]+$/.test(id)||id==='KVPV_RECURSIVE_CAST')continue;const api=W[id];if(!api||typeof api!=='object'||typeof api.stop!=='function')continue;try{api.stop();changed++;}catch(e){errors.push(id+': '+String(e?.message||e));}}return {ok:errors.length===0,actor:cur,changed,error:errors.join('; ')};})()`;
+}
+
 function isCandidatePage(t) {
   if (!t || t.type !== 'page' || !t.webSocketDebuggerUrl) return false;
   const u = String(t.url || '');
@@ -295,14 +303,16 @@ async function toggleModule(actor, modId, enable) {
 }
 
 async function applyPreset(actor, preset) {
-  const def = PRESET_DEFS[String(preset)];
+  const key = String(preset);
+  const def = PRESET_DEFS[key];
   if (!def) return { ok: false, error: 'Preset không hợp lệ' };
+  const buildExpr = (id) => (key === 'all_off' ? buildAllOffExpr(id) : buildPresetExpr(id, def));
   if (String(actor) === '*') {
     try {
       const targets = await fetchJson(`http://127.0.0.1:${CDP_PORT}/json/list`);
       const pages = (Array.isArray(targets) ? targets : []).filter(isCandidatePage);
-      const expr = buildPresetExpr('*', def);
-      const resList = (await Promise.all(pages.map(p => evalExprInTab(p.webSocketDebuggerUrl, expr)))).filter(Boolean);
+      const starExpr = buildExpr('*');
+      const resList = (await Promise.all(pages.map(p => evalExprInTab(p.webSocketDebuggerUrl, starExpr)))).filter(Boolean);
       if (!resList.length) return { ok: false, error: 'Không tìm thấy tab nhân vật nào' };
       const changed = resList.reduce((n, r) => n + (Number(r.changed) || 0), 0);
       const errors = resList.filter(r => !r.ok && r.error).map(r => (r.actor ? 'ID ' + r.actor + ': ' : '') + r.error);
@@ -311,7 +321,7 @@ async function applyPreset(actor, preset) {
       return { ok: false, error: e.message };
     }
   }
-  return runInActorTab(actor, buildPresetExpr(actor, def));
+  return runInActorTab(actor, buildExpr(actor));
 }
 
 function readBody(req) {
@@ -342,6 +352,7 @@ h1{margin:0;font-size:18px;letter-spacing:-.01em}
 .btn.paused{background:var(--warn-bg);border-color:#92400e;color:var(--warn-fg)}
 .btn.tq{border-color:#1d4ed8;color:#93c5fd}
 .btn.act{border-color:#15803d;color:#86efac}
+.btn.off{border-color:#991b1b;color:#fda4af;background:var(--off-bg)}
 .sep{width:1px;height:20px;background:var(--line);margin:0 2px}
 .all-act{display:none;gap:6px;align-items:center}
 .all-act.show{display:flex}
@@ -356,6 +367,7 @@ h1{margin:0;font-size:18px;letter-spacing:-.01em}
 .qbtn:hover:not(:disabled){border-color:var(--acc);background:#1e3a5f}
 .qbtn.tq{border-color:#1d4ed8;color:#93c5fd}
 .qbtn.act{border-color:#15803d;color:#86efac}
+.qbtn.off{border-color:#991b1b;color:#fda4af;background:var(--off-bg)}
 .qbtn:disabled{opacity:.5;cursor:wait}
 .badges{display:flex;flex-wrap:wrap;gap:5px}
 .badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:600;background:var(--panel2);border:1px solid var(--line);color:#cbd5e1}
@@ -416,6 +428,7 @@ button.pill:disabled{opacity:.5;cursor:wait}
   <div id="allAct" class="all-act">
     <button class="btn tq" onclick="runPreset(this,'*','tq_only','Tất cả: Chỉ TQ')">Tất cả: Chỉ TQ</button>
     <button class="btn act" onclick="runPreset(this,'*','activities_on','Tất cả: Bật hoạt động')">Tất cả: Bật hoạt động</button>
+    <button class="btn off" title="Stop mọi module + tắt singularity cast + giữ vòng 310 trên mọi nhân vật" onclick="runPreset(this,'*','all_off','Tắt tất cả nhân vật')">Tắt tất cả nhân vật</button>
     <span class="sep"></span>
   </div>
   <button id="refreshBtn" class="btn" title="Phím tắt: r" onclick="refresh(true)">Làm mới ngay</button>
@@ -575,6 +588,10 @@ async function toggleMod(btn,actor,id,nextOn){
   finally{btn.disabled=false;}
 }
 async function runPreset(btn,actor,preset,label){
+  if(preset==='all_off'){
+    const who=actor==='*'?'tất cả nhân vật':('ID '+actor);
+    if(!window.confirm('Tắt tất cả auto cho '+who+'?\\n(Gồm cast đệ quy, giữ vòng 310, Daily, Boss, chấm đỏ…)'))return;
+  }
   btn.disabled=true;
   try{
     const r=await fetch('/api/preset',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({actor,preset})}).then(x=>x.json());
@@ -698,6 +715,7 @@ function render(){
     const actions=c.loaded===false?'':'<div class="qact">'
       +'<button class="qbtn tq" onclick="runPreset(this,\\''+esc(c.actor)+'\\',\\'tq_only\\',\\'Chỉ Thiên Quan\\')">Chỉ Thiên Quan</button>'
       +'<button class="qbtn act" onclick="runPreset(this,\\''+esc(c.actor)+'\\',\\'activities_on\\',\\'Bật lại hoạt động\\')">Bật lại hoạt động</button>'
+      +'<button class="qbtn off" title="Stop mọi module + tắt singularity cast + giữ vòng 310" onclick="runPreset(this,\\''+esc(c.actor)+'\\',\\'all_off\\',\\'Tắt tất cả\\')">Tắt tất cả</button>'
       +standoffBtn
       +'<button class="qbtn" title="Copy JSON trạng thái nhân vật" onclick="copySnapshot(\\''+esc(c.actor)+'\\')">Copy</button>'
       +'</div>';

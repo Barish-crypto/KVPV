@@ -44,7 +44,9 @@ const PRESETS = Object.freeze({
     '86-dinh-cao-basic-combo.js',
     '79-mathan-rage.js',
     '62-event-priority.js'
-  ])
+  ]),
+  // Empty allowlist → mọi selectable module = false (cùng nghĩa /api/set-all enabled:false).
+  all_off: Object.freeze([])
 });
 
 const CATEGORY_RULES = Object.freeze([
