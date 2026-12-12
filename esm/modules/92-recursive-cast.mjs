@@ -1,10 +1,9 @@
 /* ===== KVPV SRC =====
  * Singularity recursive cast agent. KVPV_RECURSIVE_CAST.
  * Bot: id=singularity-cast, role=singularity-cast.
- * Anti-disconnect: 1 cast/tick (for/while), hỏi lại 10000s, weave, autoTune.
- * Trong lúc combat.combat đặt KVPV_RECURSIVE_CAST_SENDING để companion không re-enter 1039.
- * Không spam setTarget nếu đã đúng đích. Hit-window n hit / n giây → clear+retarget.
- * Target: entity 0/1 PvE; skill targetKind cfg[15]. Đứng 310 do keeper.
+ * Target đứng im → cast liên tục qua setTimeout (1 cast/tick), KHÔNG đệ quy sync → tránh tràn stack.
+ * KVPV_RECURSIVE_CAST_SENDING chặn companion re-enter 1039 trên cùng stack native.
+ * Rate ~10/s; weave + autoTune. Đứng 310 do keeper.
  */
 import {getKVPV_RECURSIVE_CAST as __getKVPV0,getKVPV_V1 as __getKVPV1} from '../api.mjs';
 export function call_KVPV_RECURSIVE_CAST_start(...args){const target=globalThis["KVPV_RECURSIVE_CAST"];const fn=globalThis["KVPV_RECURSIVE_CAST"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_RECURSIVE_CAST.start is not available");return Reflect.apply(fn,target,args);}
@@ -40,9 +39,9 @@ export function initialize(){
     error:'',
     timer:null,
     armTimer:null,
-    gapMs:10000000,
-    gapFloor:10000000,
-    gapCeil:10000000,
+    gapMs:50,
+    gapFloor:50,
+    gapCeil:50,
     adaptiveGap:true,
     maxPerTick:1,
     gen:0,
@@ -53,12 +52,13 @@ export function initialize(){
     basicCursor:0,
     window:[],
     lastTuneAt:0,
-    best:{cps:0,gapMs:10000000,maxPerTick:1,mode:'weave'},
+    best:{cps:0,gapMs:50,maxPerTick:1,mode:'weave'},
     ewma:{fail:0,cps:0,init:false},
-    adapt:{score:0,goodStreak:0,badStreak:0,coolUntil:0,target:10000000},
-    // Anti-disconnect: 1 cast/tick, hỏi lại 10000s.
-    rate:{maxPerSec:4,minGapMs:0,windowStart:0,windowCount:0,lastAt:0,skips:0,trips:0},
-    hitWin:{enabled:false,n:4,nLocked:false,hits:[],pending:false,retargets:0,ok:0,fail:0,lastAt:0,minGapMs:10000000,lastResult:''},
+    adapt:{score:0,goodStreak:0,badStreak:0,coolUntil:0,target:50},
+    // 1 cast/tick + timer: liên tục khi target đứng im, không chồng stack.
+    rate:{maxPerSec:10,minGapMs:100,windowStart:0,windowCount:0,lastAt:0,skips:0,trips:0},
+    hitWin:{enabled:false,n:4,nLocked:false,hits:[],pending:false,retargets:0,ok:0,fail:0,lastAt:0,minGapMs:2000,lastResult:''},
+    still:{x:null,y:null,at:0,still:false},
     targetType:null,
     lastTargetKind:0,
     agent:{starts:0,rearms:0,delegates:0}
@@ -198,11 +198,12 @@ export function initialize(){
     return {casts,fail,readyMiss,th,basic,firedSum,cps,samples:rows.length};
   }
 
-  // Hỏi lại 10000s; 1 cast/tick (tránh bão packet + companion 1039).
-  const TARGET_GAP=10000000;
-  const GAP_OPT_MAX=10000000;
+  // Cast liên tục (target đứng im): hỏi lại 50ms, 1 cast/tick qua timer — không đệ quy sync.
+  const TARGET_GAP=50;
+  const GAP_OPT_MAX=5000;
+  const STILL_EPS=8;
   const EWMA_A=0.28;
-  const SAFE_MAX_PER_SEC=4;
+  const SAFE_MAX_PER_SEC=10;
   const SAFE_MAX_PER_TICK=1;
   function rateCap(){
     const n=Number(W.KVPV_MAX_CASTS_PER_SEC);
@@ -214,11 +215,39 @@ export function initialize(){
     return Math.ceil(1000/Math.max(1,rateCap()));
   }
   function minSendGap(){
-    // Trong tick: cho burst 12; giữa các lần hỏi lại dùng TARGET_GAP (schedule).
-    return Math.max(0,Number(S.rate.minGapMs)||0);
+    const g=Number(S.rate.minGapMs);
+    if(Number.isFinite(g)&&g>0)return Math.floor(g);
+    return rateFloorMs();
   }
   function effectiveFloor(){
     return TARGET_GAP;
+  }
+  function noteTargetPos(b){
+    if(!b){S.still.still=false;return false;}
+    const prevX=S.still.x,prevY=S.still.y;
+    if(!Number.isFinite(prevX)||!Number.isFinite(prevY)){
+      S.still.x=b.x;S.still.y=b.y;S.still.at=Date.now();S.still.still=true;
+      return true;
+    }
+    const moved=Math.hypot(b.x-prevX,b.y-prevY)>STILL_EPS;
+    if(moved){S.still.x=b.x;S.still.y=b.y;S.still.at=Date.now();S.still.still=false;return false;}
+    S.still.still=true;
+    return true;
+  }
+  function continuousPoll(selector,fired){
+    // Luôn schedule timer — không gọi step() sync (tránh tràn stack khi cast liên tục).
+    let poll=TARGET_GAP;
+    if(fired===0){
+      const ready=nextReadyWait(selector);
+      if(ready!=null)poll=Math.max(TARGET_GAP,Math.min(250,Math.ceil(ready)));
+      if(S.reason==='rate_cap'){
+        const since=Date.now()-(S.rate.lastAt||0);
+        poll=Math.max(poll,Math.max(0,minSendGap()-since));
+      }
+    }else if(!S.still.still){
+      poll=Math.max(TARGET_GAP,Math.min(120,rateFloorMs()));
+    }
+    return Math.max(1,poll);
   }
   function clampGap(ms){
     const floor=effectiveFloor();
@@ -287,18 +316,18 @@ export function initialize(){
     return Number.isFinite(best)?best:null;
   }
   function adaptGap(st){
-    // Giữ đúng hỏi lại 10000s — không nới/thu.
+    // Khóa hỏi lại liên tục 50ms (timer), không nới thành burst sync.
     updateEwma(st);
     const score=healthScore(st);
     S.adapt.score=Math.round(score*1000)/1000;
     S.adapt.target=TARGET_GAP;
-    if(S.adaptiveGap===false)return {gap:TARGET_GAP,reason:'adapt_off_10000s'};
+    if(S.adaptiveGap===false)return {gap:TARGET_GAP,reason:'adapt_off_continuous'};
     if(score>=0.62){S.adapt.goodStreak++;S.adapt.badStreak=0;}
     else if(score<=0.38){S.adapt.badStreak++;S.adapt.goodStreak=0;}
     else{S.adapt.goodStreak=0;S.adapt.badStreak=0;}
-    if(S.rate.windowCount>=rateCap()){S.rate.trips++;S.adapt.coolUntil=Date.now()+TARGET_GAP;}
-    if(S.gapMs!==TARGET_GAP)return {gap:TARGET_GAP,reason:'adapt_lock_10000s'};
-    return {gap:TARGET_GAP,reason:'adapt_hold_10000s'};
+    if(S.rate.windowCount>=rateCap()){S.rate.trips++;S.adapt.coolUntil=Date.now()+Math.max(200,rateFloorMs()*2);}
+    if(S.gapMs!==TARGET_GAP)return {gap:TARGET_GAP,reason:'adapt_lock_continuous'};
+    return {gap:TARGET_GAP,reason:S.still.still?'adapt_hold_still':'adapt_hold_move'};
   }
   function tune(depth){
     if(!S.autoTune||depth>4)return;
@@ -490,28 +519,24 @@ export function initialize(){
       const a=pos(r),b=pos(target);
       const d=a&&b?Math.hypot(a.x-b.x,a.y-b.y):NaN;
       S.distance=Number.isFinite(d)?Math.round(d*100)/100:null;
+      noteTargetPos(b);
       S.farRing=!!scopeKind();
       if(!canCastRange(combat,d,S.farRing)){
         S.reason='out_of_range';note('fail',{skill:'out_of_range',fired:0});
         if(S.autoTune)tune(0);
-        schedule(gen,depth+1,TARGET_GAP);return;
+        schedule(gen,depth+1,16);return;
       }
+      // 1 cast rồi nhả stack qua timer — đứng im vẫn liên tục, không while/burst sync.
       const fired=burstTick(combat,selector,target,r);
-      // castOnce đã note từng cast — không note lại cả burst (tránh lệch windowCps/autoTune).
       if(S.autoTune)tune(0);
-      // Đủ n hit trong n giây (baseline) → bỏ target rồi gắn lại, thử reset cửa sổ.
       if(maybeRetarget(combat,target,r)){
-        schedule(gen,depth+1,TARGET_GAP);
+        schedule(gen,depth+1,continuousPoll(selector,0));
         return;
       }
-      // Luôn hỏi lại 10000s khi combat.
-      let poll=TARGET_GAP;
       if(fired===0&&S.reason==='rate_cap'){
-        const since=Date.now()-(S.rate.lastAt||0);
-        poll=Math.max(TARGET_GAP,minSendGap()-since);
-        S.adapt.coolUntil=Math.max(S.adapt.coolUntil,Date.now()+1500);
+        S.adapt.coolUntil=Math.max(S.adapt.coolUntil,Date.now()+Math.max(200,rateFloorMs()));
       }
-      schedule(gen,depth+1,poll);
+      schedule(gen,depth+1,continuousPoll(selector,fired));
     }catch(e){
       S.error=String(e?.message??e);S.reason='error';
       note('fail',{skill:'error',fired:0});
@@ -597,7 +622,7 @@ export function initialize(){
     S.gapFloor=TARGET_GAP;S.gapCeil=TARGET_GAP;
     if(options?.gapMs==null)S.gapMs=TARGET_GAP;
     else S.gapMs=TARGET_GAP;
-    if(options?.minGapMs==null)S.rate.minGapMs=0;
+    if(options?.minGapMs==null)S.rate.minGapMs=rateFloorMs();
     S.maxPerTick=SAFE_MAX_PER_TICK;
     if(options?.mode==null)S.mode='weave';
     if(options?.autoTune==null)S.autoTune=true;
@@ -605,7 +630,7 @@ export function initialize(){
     if(options?.adaptiveGap==null)S.adaptiveGap=true;
     if(options?.maxPerSec==null)S.rate.maxPerSec=SAFE_MAX_PER_SEC;
     S.enabled=true;W.KVPV_RECURSIVE_CAST_RUNNING=true;
-    S.reason='singularity_recursive';S.error='';S.tuneReason='anti_dc_gap_10000s_box1';
+    S.reason='singularity_recursive';S.error='';S.tuneReason='continuous_timer_box1';
     S.depth=0;S.maxDepth=0;S.tickDepth=0;S.maxTickDepth=0;
     S.casts=0;S.thCasts=0;S.basicCasts=0;S.ticks=0;S.tunes=0;
     S.lastSkill=0;S.thCursor=0;S.basicCursor=0;S.window.length=0;
@@ -613,6 +638,7 @@ export function initialize(){
     S.ewma={fail:0,cps:0,init:false};
     S.adapt={score:0,goodStreak:0,badStreak:0,coolUntil:0,target:S.gapMs};
     S.rate.windowStart=0;S.rate.windowCount=0;S.rate.lastAt=0;S.rate.skips=0;S.rate.trips=0;
+    S.still={x:null,y:null,at:0,still:false};
     S.hitWin.hits.length=0;S.hitWin.pending=false;S.hitWin.retargets=0;S.hitWin.ok=0;S.hitWin.fail=0;S.hitWin.lastAt=0;S.hitWin.lastResult='';
     if(options?.hitRetarget==null)S.hitWin.enabled=false;
     if(options?.hitWindowN==null){S.hitWin.nLocked=false;S.hitWin.n=Math.max(2,rateCap());}
@@ -654,7 +680,7 @@ export function initialize(){
       minGapMs:S.rate.minGapMs,minSendGap:minSendGap(),safeMaxPerTick:SAFE_MAX_PER_TICK,
       hitRetarget:S.hitWin.enabled,hitWindowN:hitWindowN(),hitWindowMs:hitWindowMs(),hitWinLocked:S.hitWin.nLocked,hitWinCount:S.hitWin.hits.length,
       hitRetargets:S.hitWin.retargets,hitRetargetOk:S.hitWin.ok,hitRetargetFail:S.hitWin.fail,hitWinLast:S.hitWin.lastResult,
-      best:S.best,tuneReason:S.tuneReason,agent:{...S.agent},
+      targetStill:S.still.still,best:S.best,tuneReason:S.tuneReason,agent:{...S.agent},
       lastSkill:S.lastSkill,lastAt:S.lastAt,distance:S.distance,
       targetType:S.targetType,lastTargetKind:S.lastTargetKind,
       farRing:S.farRing,validRange:S.validRange,reason:S.reason,error:S.error
