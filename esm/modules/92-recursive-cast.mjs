@@ -33,7 +33,7 @@ export function initialize(){
     error:'',
     timer:null,
     gapMs:1,
-    maxPerTick:5,
+    maxPerTick:20,
     gen:0,
     distance:null,
     farRing:false,
