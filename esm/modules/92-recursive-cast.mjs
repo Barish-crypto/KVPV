@@ -7,6 +7,7 @@
  * Baseline 100ms; thu về floor khi ổn (không vượt budget an toàn).
  * Hit-window baseline: server giới hạn n hit / n giây (n = rateCap, mặc định 12).
  * Đủ n cast trong cửa sổ n giây → clear target rồi setTarget lại, thử reset cửa sổ.
+ * Target nhiều loại: entity type 0/1 (PvE); skill targetKind từ cfg[15] (0 địch, 1 tự).
  * Đứng xa 310 do keeper; agent chỉ cast + tự đo/tự sửa.
  */
 import {getKVPV_RECURSIVE_CAST as __getKVPV0,getKVPV_V1 as __getKVPV1} from '../api.mjs';
@@ -63,8 +64,14 @@ export function initialize(){
     rate:{maxPerSec:12,minGapMs:50,windowStart:0,windowCount:0,lastAt:0,skips:0,trips:0},
     // Hit-window baseline: n hits / n seconds (n bám rateCap) → drop+retarget same boss.
     hitWin:{enabled:true,n:12,nLocked:false,hits:[],pending:false,retargets:0,ok:0,fail:0,lastAt:0,minGapMs:2000,lastResult:''},
+    targetType:null,
+    lastTargetKind:0,
     agent:{starts:0,rearms:0,delegates:0}
   };
+  // Skill targetKind (cfg[15]): 1 = tự thân, khác = địch (thường 0). Entity type 0/1 = quái PvE.
+  const SKILL_SELF=1;
+  const SKILL_ENEMY=0;
+  const PVE_ENTITY=new Set([0,1]);
 
   function isTh(id){const n=Number(id);return Number.isSafeInteger(n)&&n>=1001&&n<=1008;}
   function isBasic(id){const n=Number(id);return Number.isSafeInteger(n)&&n>=8001&&n<=8005;}
@@ -387,19 +394,43 @@ export function initialize(){
       S.hitWin.pending=true;
     }
   }
-  // Bỏ target (gắn tạm self) rồi set lại boss — thử reset hit-window server.
+  function entityType(o){
+    const t=Number(o?.property?.get?.('type'));
+    return Number.isFinite(t)?t:NaN;
+  }
+  function isPveEnemy(o){
+    return PVE_ENTITY.has(entityType(o));
+  }
+  // cfg[15] = skill targetKind (nhiều loại; 1=self, còn lại địch).
+  function skillTargetKind(skillId){
+    try{
+      const cfg=W._Ba?._Jtt?._ant?.ins?.getCfgById?.(10000*Number(skillId)+1);
+      const k=Number(cfg?.[15]);
+      if(Number.isFinite(k))return k;
+    }catch(_){}
+    return SKILL_ENEMY;
+  }
+  function applySkillTarget(combat,selfRole,enemy,skillId){
+    const tk=skillTargetKind(skillId);
+    S.lastTargetKind=tk;
+    const dest=tk===SKILL_SELF?selfRole:enemy;
+    if(!dest||typeof combat.setTarget!=='function')return {ok:false,tk};
+    try{combat.setTarget(dest,tk);}catch(_){return {ok:false,tk};}
+    if(typeof combat.isValidTarget==='function'&&combat.isValidTarget(tk)!==true)return {ok:false,tk};
+    return {ok:true,tk,dest};
+  }
+  // Clear bằng self-kind, gắn lại địch đúng targetKind (không hardcode 1 = self).
   function clearAndRetarget(combat,target,selfRole){
     if(typeof combat?.setTarget!=='function'||!target)return false;
-    try{
-      if(selfRole)combat.setTarget(selfRole,1);
-    }catch(_){}
-    try{
-      combat.setTarget(target,1);
-    }catch(_){
+    try{if(selfRole)combat.setTarget(selfRole,SKILL_SELF);}catch(_){}
+    const tk=Number.isFinite(S.lastTargetKind)&&S.lastTargetKind!==SKILL_SELF?S.lastTargetKind:SKILL_ENEMY;
+    S.lastTargetKind=tk;
+    try{combat.setTarget(target,tk);}catch(_){
       try{combat.setTarget(target);}catch(__){return false;}
     }
     const got=combat.target;
-    return !!got&&got.isValid!==false&&got===target;
+    if(typeof combat.isValidTarget==='function'&&combat.isValidTarget(tk)!==true)return false;
+    return !!got&&got.isValid!==false&&(got===target||entityType(got)===entityType(target));
   }
   function maybeRetarget(combat,target,selfRole){
     if(!S.hitWin.pending||S.hitWin.enabled===false)return false;
@@ -414,7 +445,7 @@ export function initialize(){
     return true;
   }
 
-  function castOnce(combat,selector,target){
+  function castOnce(combat,selector,target,selfRole){
     if(!castBudgetOk())return {ok:false,reason:'rate_cap'};
     const skill=Number(pickSkill(selector));
     if(!(skill>0)){
@@ -423,29 +454,35 @@ export function initialize(){
     }
     if(S.mode==='tuyetHoc'&&!isTh(skill))return {ok:false,reason:'skip_non_th_'+skill};
     if(S.mode==='basic'&&!isBasic(skill))return {ok:false,reason:'skip_non_basic_'+skill};
-    if(combat.target!==target)return {ok:false,reason:'target_changed'};
-    if(W.KVPV_SKILL_CAST_VERIFY?.cast)W.KVPV_SKILL_CAST_VERIFY.cast(skill,target,combat,'92-recursive-cast');
-    else combat.combat(skill);
+    const aim=applySkillTarget(combat,selfRole,target,skill);
+    if(!aim.ok)return {ok:false,reason:'target_kind_'+aim.tk};
+    if(aim.tk!==SKILL_SELF&&combat.target!==target&&combat.target!==aim.dest){
+      return {ok:false,reason:'target_changed'};
+    }
+    if(W.KVPV_SKILL_CAST_VERIFY?.cast)W.KVPV_SKILL_CAST_VERIFY.cast(skill,aim.dest||target,combat,'92-recursive-cast');
+    else{
+      try{combat.combat(skill,0,aim.tk);}catch(_){combat.combat(skill);}
+    }
     noteCastSend();
     noteHitCast();
     S.casts++;S.lastSkill=skill;S.lastAt=Date.now();
     if(isTh(skill))S.thCasts++;
     if(isBasic(skill))S.basicCasts++;
-    S.reason='cast_'+skill+(isTh(skill)?'_th':'')+(isBasic(skill)?'_basic':'')+(S.farRing?'_far':'');
+    S.reason='cast_'+skill+(isTh(skill)?'_th':'')+(isBasic(skill)?'_basic':'')+'_tk'+aim.tk+(S.farRing?'_far':'');
     note('cast',{skill,fired:1});
     return {ok:true,skill};
   }
 
-  function burstTick(combat,selector,target,n){
+  function burstTick(combat,selector,target,selfRole,n){
     S.tickDepth=n;
     if(n>S.maxTickDepth)S.maxTickDepth=n;
     if(n>=S.maxPerTick)return n;
-    const result=castOnce(combat,selector,target);
+    const result=castOnce(combat,selector,target,selfRole);
     if(!result.ok){
       if(n===0){S.reason=result.reason;note('fail',{skill:result.reason,fired:0});}
       return n;
     }
-    return burstTick(combat,selector,target,n+1);
+    return burstTick(combat,selector,target,selfRole,n+1);
   }
 
   function step(gen,depth){
@@ -463,8 +500,11 @@ export function initialize(){
         S.reason='waiting_native';schedule(gen,depth+1,16);return;
       }
       const target=combat.target;
-      const kind=Number(target?.property?.get?.('type'));
-      if(!target||target.isValid===false||kind!==1){S.reason='waiting_monster';S.distance=null;schedule(gen,depth+1,16);return;}
+      const kind=entityType(target);
+      S.targetType=Number.isFinite(kind)?kind:null;
+      if(!target||target.isValid===false||!isPveEnemy(target)){
+        S.reason='waiting_monster';S.distance=null;schedule(gen,depth+1,16);return;
+      }
       const hp=target.property?.get?.('hp');
       if(Array.isArray(hp)&&Number(hp[0])<=0){S.reason='target_dead';schedule(gen,depth+1,16);return;}
       const a=pos(r),b=pos(target);
@@ -476,7 +516,7 @@ export function initialize(){
         if(S.autoTune)tune(0);
         schedule(gen,depth+1,Math.min(120,Math.max(16,S.gapMs)));return;
       }
-      const fired=burstTick(combat,selector,target,0);
+      const fired=burstTick(combat,selector,target,r,0);
       // castOnce đã note từng cast — không note lại cả burst (tránh lệch windowCps/autoTune).
       if(S.autoTune)tune(0);
       // Đủ n hit trong n giây (baseline) → bỏ target rồi gắn lại, thử reset cửa sổ.
@@ -633,6 +673,7 @@ export function initialize(){
       hitRetargets:S.hitWin.retargets,hitRetargetOk:S.hitWin.ok,hitRetargetFail:S.hitWin.fail,hitWinLast:S.hitWin.lastResult,
       best:S.best,tuneReason:S.tuneReason,agent:{...S.agent},
       lastSkill:S.lastSkill,lastAt:S.lastAt,distance:S.distance,
+      targetType:S.targetType,lastTargetKind:S.lastTargetKind,
       farRing:S.farRing,validRange:S.validRange,reason:S.reason,error:S.error
     };
   }
