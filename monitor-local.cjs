@@ -615,8 +615,10 @@ function render(){
       }
     }else{castWatch.delete(c.actor);}
     if(c.isDead){hasCrit=true;alertItems.push((c.name||('ID '+c.actor))+': ĐÃ CHẾT');}
+    else if(Number.isFinite(c.hpPct)&&c.hpPct<=30){hasCrit=true;alertItems.push((c.name||('ID '+c.actor))+': HP thấp '+c.hpPct+'%');}
     const errCount=Array.isArray(c.initErrors)?c.initErrors.length:0;
     if(errCount){hasCrit=true;alertItems.push((c.name||('ID '+c.actor))+': '+errCount+' lỗi init');}
+    if(c.buildId&&r.latestBuildId&&c.buildId!==r.latestBuildId)alertItems.push((c.name||('ID '+c.actor))+': bản cũ #'+c.buildId+' (cần F5 #'+r.latestBuildId+')');
     const hpBadge=c.isDead
       ?'<span class="badge off">ĐÃ CHẾT</span>'
       :(Number.isFinite(c.hpPct)?'<span class="badge '+(c.hpPct<=30?'off':(c.hpPct<=65?'warn':'ok'))+'">HP '+c.hpPct+'%</span>':'');

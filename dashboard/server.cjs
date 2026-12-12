@@ -98,7 +98,8 @@ function applyTheme(dark){document.body.classList.toggle("dark",dark);if(el("the
 if(el("themeBtn"))el("themeBtn").onclick=function(){applyTheme(!document.body.classList.contains("dark"));};
 try{applyTheme(localStorage.getItem("kvpv_dash_theme")==="dark");}catch(_){}
 document.addEventListener("keydown",function(e){var inp=el("q");if(e.key==="/"&&document.activeElement!==inp&&document.activeElement!==el("scnQ")){e.preventDefault();inp.focus();inp.select();}else if(e.key==="Escape"&&document.activeElement===inp){inp.value="";inp.blur();render();}else if((e.key==="r"||e.key==="R")&&document.activeElement!==inp&&document.activeElement!==el("scnQ")&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!busy&&!scnBusy){refresh();}});
-setInterval(function(){if(!busy&&!scnBusy)refresh()},300000);
+document.addEventListener("visibilitychange",function(){if(!document.hidden&&!busy&&!scnBusy)refresh();});
+setInterval(function(){if(!busy&&!scnBusy&&!document.hidden)refresh()},300000);
 refresh()})();
 </script></body></html>`;
 
