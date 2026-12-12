@@ -379,6 +379,7 @@ button.pill:disabled{opacity:.5;cursor:wait}
   <div id="meta" class="sub">Đang kết nối…</div>
 </div>
 <div class="bar">
+  <select id="actorSel" title="Lọc theo nhân vật" onchange="setActorFilter(this.value)" style="display:none"><option value="all">Tất cả nhân vật</option></select>
   <input id="q" type="search" placeholder="Tìm module (phím / · vd: 310, TQ, BOSS, DAILY, RED_DOT)..." oninput="render()">
   <button class="btn active" data-f="all" onclick="setFilter('all',this)">Tất cả</button>
   <button class="btn" data-f="toggle" onclick="setFilter('toggle',this)">Có nút bật/tắt</button>
@@ -411,7 +412,8 @@ const PREF_KEY='kvpv_monitor_prefs_v1';
 function loadPrefs(){try{return JSON.parse(localStorage.getItem(PREF_KEY)||'{}')||{};}catch(_){return {};}}
 function savePrefs(){try{localStorage.setItem(PREF_KEY,JSON.stringify({filterMode,intervalMs,compact,openOthers:[...openOthers],userPins:[...userPins]}));}catch(_){}}
 const prefs=loadPrefs();
-let lastData=null,filterMode=['all','toggle','on','off'].includes(prefs.filterMode)?prefs.filterMode:'all',toastTimer=null,autoRefresh=true,intervalMs=Number.isFinite(Number(prefs.intervalMs))&&Number(prefs.intervalMs)>=2000?Number(prefs.intervalMs):2000,compact=prefs.compact===true,nextRefreshAt=0,inFlight=false;
+let lastData=null,filterMode=['all','toggle','on','off'].includes(prefs.filterMode)?prefs.filterMode:'all',actorFilter='all',toastTimer=null,autoRefresh=true,intervalMs=Number.isFinite(Number(prefs.intervalMs))&&Number(prefs.intervalMs)>=2000?Number(prefs.intervalMs):2000,compact=prefs.compact===true,nextRefreshAt=0,inFlight=false;
+function setActorFilter(v){actorFilter=v||'all';render();}
 const openOthers=new Set(Array.isArray(prefs.openOthers)?prefs.openOthers:[]);
 const userPins=new Set(Array.isArray(prefs.userPins)?prefs.userPins:[]);
 function togglePin(id){
@@ -548,10 +550,23 @@ function render(){
   }
   const q=(document.getElementById('q').value||'').trim().toLowerCase();
   const rowsSorted=[...r.rows].sort((a,b)=>String(a.actor).localeCompare(String(b.actor)));
+  const actorSel=document.getElementById('actorSel');
+  if(actorSel){
+    if(rowsSorted.length>=2){
+      actorSel.style.display='';
+      if(actorFilter!=='all'&&!rowsSorted.some(c=>String(c.actor)===actorFilter))actorFilter='all';
+      actorSel.innerHTML='<option value="all">Tất cả nhân vật ('+rowsSorted.length+')</option>'+rowsSorted.map(c=>'<option value="'+esc(c.actor)+'">'+esc((c.name?c.name+' · ':'')+'ID '+c.actor)+'</option>').join('');
+      actorSel.value=actorFilter;
+    }else{
+      actorSel.style.display='none';
+      actorFilter='all';
+    }
+  }
+  const visibleRows=actorFilter==='all'?rowsSorted:rowsSorted.filter(c=>String(c.actor)===actorFilter);
   const now=Date.now();
   const alertItems=[];
   let hasCrit=false;
-  root.innerHTML=rowsSorted.map(c=>{
+  root.innerHTML=visibleRows.map(c=>{
     const activeCount=Number.isFinite(c.activeCount)?c.activeCount:(c.modules||[]).filter(m=>m.on).length;
     const total=Number.isFinite(c.total)?c.total:(c.modules||[]).length;
     const rk=c.range310;
