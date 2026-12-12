@@ -426,6 +426,7 @@ button.pill:disabled{opacity:.5;cursor:wait}
     <option value="300000">Mỗi 5 phút</option>
   </select>
   <button id="compactBtn" class="btn" title="Chế độ hiển thị gọn" onclick="toggleCompact()">Gọn</button>
+  <button id="soundBtn" class="btn" title="Bíp khi có cảnh báo nghiêm trọng (chết / HP thấp)" onclick="toggleSound()">Âm tắt</button>
   <button id="autoBtn" class="btn" onclick="toggleAuto()">Tạm dừng tự động</button>
 </div>
 <div id="alerts" class="alerts"></div>
@@ -436,9 +437,9 @@ button.pill:disabled{opacity:.5;cursor:wait}
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const PREF_KEY='kvpv_monitor_prefs_v1';
 function loadPrefs(){try{return JSON.parse(localStorage.getItem(PREF_KEY)||'{}')||{};}catch(_){return {};}}
-function savePrefs(){try{localStorage.setItem(PREF_KEY,JSON.stringify({filterMode,intervalMs,compact,openOthers:[...openOthers],userPins:[...userPins]}));}catch(_){}}
+function savePrefs(){try{localStorage.setItem(PREF_KEY,JSON.stringify({filterMode,intervalMs,compact,soundOn,openOthers:[...openOthers],userPins:[...userPins]}));}catch(_){}}
 const prefs=loadPrefs();
-let lastData=null,filterMode=['all','toggle','on','off'].includes(prefs.filterMode)?prefs.filterMode:'all',actorFilter='all',toastTimer=null,autoRefresh=true,intervalMs=Number.isFinite(Number(prefs.intervalMs))&&Number(prefs.intervalMs)>=2000?Number(prefs.intervalMs):2000,compact=prefs.compact===true,nextRefreshAt=0,inFlight=false;
+let lastData=null,filterMode=['all','toggle','on','off'].includes(prefs.filterMode)?prefs.filterMode:'all',actorFilter='all',toastTimer=null,autoRefresh=true,intervalMs=Number.isFinite(Number(prefs.intervalMs))&&Number(prefs.intervalMs)>=2000?Number(prefs.intervalMs):2000,compact=prefs.compact===true,soundOn=prefs.soundOn===true,nextRefreshAt=0,inFlight=false,lastAlertSig='';
 function setActorFilter(v){actorFilter=v||'all';render();}
 const openOthers=new Set(Array.isArray(prefs.openOthers)?prefs.openOthers:[]);
 const userPins=new Set(Array.isArray(prefs.userPins)?prefs.userPins:[]);
@@ -481,12 +482,28 @@ function initPrefsUI(){
   const sel=document.getElementById('intervalSel');if(sel)sel.value=String(intervalMs);
   document.body.classList.toggle('compact',compact);
   const cb=document.getElementById('compactBtn');if(cb)cb.classList.toggle('active',compact);
+  const sb=document.getElementById('soundBtn');if(sb){sb.textContent=soundOn?'Âm bật':'Âm tắt';sb.classList.toggle('active',soundOn);}
 }
 function toggleCompact(){
   compact=!compact;
   document.body.classList.toggle('compact',compact);
   const cb=document.getElementById('compactBtn');if(cb)cb.classList.toggle('active',compact);
   savePrefs();
+}
+function toggleSound(){
+  soundOn=!soundOn;
+  const sb=document.getElementById('soundBtn');
+  if(sb){sb.textContent=soundOn?'Âm bật':'Âm tắt';sb.classList.toggle('active',soundOn);}
+  savePrefs();
+  if(soundOn)beepAlert();
+}
+function beepAlert(){
+  try{
+    const Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)return;
+    const ctx=new Ctx(),o=ctx.createOscillator(),g=ctx.createGain();
+    o.type='square';o.frequency.value=880;g.gain.value=0.04;o.connect(g);g.connect(ctx.destination);
+    o.start();g.gain.exponentialRampToValueAtTime(0.0001,ctx.currentTime+0.18);o.stop(ctx.currentTime+0.2);
+  }catch(_){}
 }
 function copySnapshot(actor){
   const row=(lastData?.rows||[]).find(c=>String(c.actor)===String(actor));
@@ -680,9 +697,13 @@ function render(){
     if(alertItems.length){
       alertsEl.className='alerts show'+(hasCrit?' crit':'');
       alertsEl.innerHTML='<strong>Cảnh báo ('+alertItems.length+'):</strong> '+alertItems.map(t=>'<span>'+esc(t)+'</span>').join(' · ');
+      const sig=alertItems.join('|');
+      if(soundOn&&hasCrit&&sig!==lastAlertSig)beepAlert();
+      lastAlertSig=sig;
     }else{
       alertsEl.className='alerts';
       alertsEl.innerHTML='';
+      lastAlertSig='';
     }
   }
   document.title=(alertItems.length?'⚠ ('+alertItems.length+') ':'('+rowsSorted.length+') ')+'KVPV Monitor';
