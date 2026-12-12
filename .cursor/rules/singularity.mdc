@@ -7,9 +7,9 @@ alwaysApply: true
 
 ## One job
 
-Game client đã tự tung skill. Extension **không** chọn skill, không gọi `selectSkill()` / `combat()`, không xây combo / TH300 / cast-stall / companion cast / PvP cast sender.
+Combat position: **đứng xa vòng 310** (`09-range-keeper310.mjs` / `KVPV_RANGE_KEEP310`) cùng far-scope / pacing.
 
-Việc duy nhất về combat position: **đứng xa vòng 310** (`09-range-keeper310.mjs` / `KVPV_RANGE_KEEP310`) cùng far-scope / skill-pacing hỗ trợ khoảng cách. Không giả tầm skill, không claim combat lane để cast.
+Cast (thí nghiệm Singularity duy nhất được phép): **`KVPV_RECURSIVE_CAST`** (`92-recursive-cast.mjs`) — opt-in, đệ quy đuôi + **tự đo / tự sửa** (`autoTune`). Không tái đưa TH300 / combat-engine / companion cast / PvP cast / cast-stall.
 
 ## Keep
 
@@ -21,8 +21,8 @@ Việc duy nhất về combat position: **đứng xa vòng 310** (`09-range-keep
 
 ## Never reintroduce
 
-- Module tung skill đã gỡ (TH300 / combat-engine / basic-outside / companion-combat / basic310 / tuyet-hoc / hitrun / transform cast / PvP cast controllers / cast-stall / ma-than rage cast paths, v.v.)
-- Preset / API / sender thứ hai cho skill
+- Module tung skill cũ (TH300 / combat-engine / companion / PvP cast / cast-stall / …) — chỉ dùng `KVPV_RECURSIVE_CAST` nếu cần cast phía extension
+- Preset / API / sender thứ hai song song với recursive cast
 - Focus spoof / CDP focus timers
 - Tự tiêu KNB
 - Báo cáo / dashboard inject trong game / diagnostics file mới (trừ artifact user yêu cầu)

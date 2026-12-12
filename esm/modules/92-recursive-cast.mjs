@@ -1,9 +1,8 @@
 /* ===== KVPV SRC =====
- * Thử nghiệm đệ quy tung skill (opt-in). KVPV_RECURSIVE_CAST.
- * mode: 'all' | 'tuyetHoc' | 'basic' | 'weave'
- *   weave = mỗi nhịp ưu tiên TH 1001..1008, không có thì skill thường 8001..8005
- * maxPerTick: đệ quy đồng bộ trong 1 nhịp (nhiều skill sẵn thì bắn liên tiếp)
- * Far-ring vẫn cast khi isValidRange=false. Mặc định TẮT.
+ * Singularity recursive cast (opt-in). KVPV_RECURSIVE_CAST.
+ * Đứng xa 310 (keeper riêng). Cast qua native selector/combat.
+ * Tự đo (cửa sổ trượt) → tự sửa gapMs / maxPerTick / mode bằng đệ quy tune.
+ * Mặc định: mode weave, gap 1ms, maxPerTick 20, autoTune bật khi start.
  */
 import {getKVPV_RECURSIVE_CAST as __getKVPV0,getKVPV_V1 as __getKVPV1} from '../api.mjs';
 export function call_KVPV_RECURSIVE_CAST_start(...args){const target=globalThis["KVPV_RECURSIVE_CAST"];const fn=globalThis["KVPV_RECURSIVE_CAST"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_RECURSIVE_CAST.start is not available");return Reflect.apply(fn,target,args);}
@@ -15,9 +14,11 @@ export function initialize(){
   const W=globalThis;
   const FAR=Object.freeze(['THIEN_QUAN','LINH_LUNG','PHU_VAN']);
   const MODES=Object.freeze(['all','tuyetHoc','basic','weave']);
+  const WIN=40;
   const S={
     enabled:false,
     mode:'weave',
+    autoTune:true,
     depth:0,
     maxDepth:0,
     tickDepth:0,
@@ -26,10 +27,12 @@ export function initialize(){
     thCasts:0,
     basicCasts:0,
     ticks:0,
+    tunes:0,
     lastSkill:0,
     lastAt:0,
     startedAt:0,
     reason:'off',
+    tuneReason:'',
     error:'',
     timer:null,
     gapMs:1,
@@ -39,7 +42,10 @@ export function initialize(){
     farRing:false,
     validRange:null,
     thCursor:0,
-    basicCursor:0
+    basicCursor:0,
+    window:[],
+    lastTuneAt:0,
+    best:{cps:0,gapMs:1,maxPerTick:20,mode:'weave'}
   };
 
   function isTh(id){const n=Number(id);return Number.isSafeInteger(n)&&n>=1001&&n<=1008;}
@@ -106,7 +112,6 @@ export function initialize(){
     const i=roster.indexOf(id);
     if(i>=0)S[cursorKey]=(S[cursorKey]+i+1)%Math.max(roster.length,1);
   }
-
   function pickFromPool(selector,pred,cursorKey){
     const active=filterRows(selector._rtt,pred);
     const common=filterRows(selector._wet,pred);
@@ -127,7 +132,6 @@ export function initialize(){
     advanceCursor(cursorKey,id,roster);
     return id;
   }
-
   function pickTuyetHoc(selector){return pickFromPool(selector,isTh,'thCursor');}
   function pickBasic(selector){return pickFromPool(selector,isBasic,'basicCursor');}
   function pickAll(selector){
@@ -150,9 +154,70 @@ export function initialize(){
     return pickAll(selector);
   }
 
+  function note(kind,extra){
+    S.window.push({t:Date.now(),kind,skill:extra?.skill||0,fired:extra?.fired||0});
+    if(S.window.length>WIN)S.window.shift();
+  }
+  function windowStats(){
+    const now=Date.now();
+    const rows=S.window.filter(x=>now-x.t<=3000);
+    const casts=rows.filter(x=>x.kind==='cast').length;
+    const fail=rows.filter(x=>x.kind==='fail').length;
+    const readyMiss=rows.filter(x=>x.kind==='fail'&&/no_ready/.test(String(x.skill||x.reason||''))).length;
+    const th=rows.filter(x=>x.kind==='cast'&&isTh(x.skill)).length;
+    const basic=rows.filter(x=>x.kind==='cast'&&isBasic(x.skill)).length;
+    const firedSum=rows.reduce((a,x)=>a+(x.fired||0),0);
+    const span=rows.length>1?Math.max(1,rows[rows.length-1].t-rows[0].t):1;
+    const cps=casts*1000/span;
+    return {casts,fail,readyMiss,th,basic,firedSum,cps,samples:rows.length};
+  }
+
+  // Đệ quy tự sửa: đo cửa sổ → chỉnh 1 thông số → nếu xấu thì tune sâu hơn (giới hạn).
+  function tune(depth){
+    if(!S.autoTune||depth>4)return;
+    const now=Date.now();
+    if(now-S.lastTuneAt<400)return;
+    const st=windowStats();
+    if(st.samples<8)return;
+    S.lastTuneAt=now;
+    const before={gapMs:S.gapMs,maxPerTick:S.maxPerTick,mode:S.mode,cps:st.cps};
+    let changed=false;
+
+    if(st.fail>st.casts*2&&S.gapMs<40){
+      S.gapMs=Math.min(40,S.gapMs+Math.max(1,Math.floor(S.gapMs||1)));
+      S.tuneReason='backoff_fail';changed=true;
+    }else if(st.readyMiss>=6&&st.casts<=1){
+      if(S.mode==='tuyetHoc'){S.mode='weave';S.tuneReason='th_starved_to_weave';changed=true;}
+      else if(S.gapMs<25){S.gapMs=Math.min(25,S.gapMs+2);S.tuneReason='backoff_no_ready';changed=true;}
+    }else if(st.cps>=S.best.cps&&st.casts>=4){
+      S.best={cps:st.cps,gapMs:S.gapMs,maxPerTick:S.maxPerTick,mode:S.mode};
+      if(st.firedSum/Math.max(st.samples,1)>=S.maxPerTick*0.7&&S.maxPerTick<20){
+        S.maxPerTick=Math.min(20,S.maxPerTick+2);S.tuneReason='raise_box';changed=true;
+      }else if(S.gapMs>1&&st.fail<=2){
+        S.gapMs=Math.max(1,S.gapMs-1);S.tuneReason='tighten_gap';changed=true;
+      }
+    }else if(st.cps+0.5<S.best.cps&&S.best.cps>0){
+      S.gapMs=S.best.gapMs;S.maxPerTick=S.best.maxPerTick;S.mode=S.best.mode;
+      S.tuneReason='restore_best';changed=true;
+    }else if(S.farRing&&S.mode==='basic'&&st.th===0&&st.casts>0){
+      S.mode='weave';S.tuneReason='far_prefer_weave';changed=true;
+    }
+
+    if(changed){
+      S.tunes++;
+      note('tune',{skill:0,fired:0});
+      // Đệ quy: nếu sau chỉnh mà cửa sổ vẫn xấu, tune thêm một lớp.
+      if(depth<3&&(st.fail>st.casts||st.cps<0.2))tune(depth+1);
+    }
+    void before;
+  }
+
   function castOnce(combat,selector,target){
     const skill=Number(pickSkill(selector));
-    if(!(skill>0))return {ok:false,reason:S.mode==='tuyetHoc'?'no_ready_tuyet_hoc':S.mode==='basic'?'no_ready_basic':'no_ready_skill'};
+    if(!(skill>0)){
+      const reason=S.mode==='tuyetHoc'?'no_ready_tuyet_hoc':S.mode==='basic'?'no_ready_basic':'no_ready_skill';
+      return {ok:false,reason};
+    }
     if(S.mode==='tuyetHoc'&&!isTh(skill))return {ok:false,reason:'skip_non_th_'+skill};
     if(S.mode==='basic'&&!isBasic(skill))return {ok:false,reason:'skip_non_basic_'+skill};
     if(combat.target!==target)return {ok:false,reason:'target_changed'};
@@ -162,17 +227,17 @@ export function initialize(){
     if(isTh(skill))S.thCasts++;
     if(isBasic(skill))S.basicCasts++;
     S.reason='cast_'+skill+(isTh(skill)?'_th':'')+(isBasic(skill)?'_basic':'')+(S.farRing?'_far':'');
+    note('cast',{skill,fired:1});
     return {ok:true,skill};
   }
 
-  // Đệ quy trong nhịp: cast tối đa maxPerTick skill sẵn sàng, rồi schedule nhịp sau.
   function burstTick(combat,selector,target,n){
     S.tickDepth=n;
     if(n>S.maxTickDepth)S.maxTickDepth=n;
     if(n>=S.maxPerTick)return n;
     const result=castOnce(combat,selector,target);
     if(!result.ok){
-      if(n===0)S.reason=result.reason;
+      if(n===0){S.reason=result.reason;note('fail',{skill:result.reason,fired:0});}
       return n;
     }
     return burstTick(combat,selector,target,n+1);
@@ -202,13 +267,19 @@ export function initialize(){
       S.distance=Number.isFinite(d)?Math.round(d*100)/100:null;
       S.farRing=!!scopeKind();
       if(!canCastRange(combat,d,S.farRing)){
-        S.reason='out_of_range';schedule(gen,depth+1,60);return;
+        S.reason='out_of_range';note('fail',{skill:'out_of_range',fired:0});
+        if(S.autoTune)tune(0);
+        schedule(gen,depth+1,60);return;
       }
       const fired=burstTick(combat,selector,target,0);
-      const wait=fired>0?S.gapMs:(S.mode==='tuyetHoc'?Math.max(S.gapMs,20):Math.max(S.gapMs,8));
+      if(fired>0)note('cast',{skill:S.lastSkill,fired});
+      if(S.autoTune)tune(0);
+      const wait=fired>0?S.gapMs:Math.max(S.gapMs,S.mode==='tuyetHoc'?20:8);
       schedule(gen,depth+1,wait);
     }catch(e){
       S.error=String(e?.message??e);S.reason='error';
+      note('fail',{skill:'error',fired:0});
+      if(S.autoTune){S.gapMs=Math.min(40,Math.max(S.gapMs,5));S.tuneReason='error_backoff';}
       schedule(gen,depth+1,200);
     }
   }
@@ -217,8 +288,8 @@ export function initialize(){
     if(!options||typeof options!=='object')return;
     if(options.gapMs!=null){
       const g=Number(options.gapMs);
-      if(Number.isFinite(g)&&g>=1&&g<=5000)S.gapMs=g;
-      else throw Error('gapMs must be 1..5000');
+      if(!Number.isFinite(g)||g<1||g>5000)throw Error('gapMs must be 1..5000');
+      S.gapMs=g;
     }
     if(options.maxPerTick!=null){
       const n=Number(options.maxPerTick);
@@ -230,14 +301,20 @@ export function initialize(){
       if(!MODES.includes(mode))throw Error('mode must be all|tuyetHoc|basic|weave');
       S.mode=mode;
     }
+    if(options.autoTune!=null){
+      if(typeof options.autoTune!=='boolean')throw Error('autoTune must be boolean');
+      S.autoTune=options.autoTune;
+    }
   }
 
   function start(options={}){
     applyOptions(options);
-    S.enabled=true;S.reason='running';S.error='';
+    S.enabled=true;S.reason='running';S.error='';S.tuneReason='';
     S.depth=0;S.maxDepth=0;S.tickDepth=0;S.maxTickDepth=0;
-    S.casts=0;S.thCasts=0;S.basicCasts=0;S.ticks=0;
-    S.lastSkill=0;S.thCursor=0;S.basicCursor=0;S.startedAt=Date.now();S.gen++;
+    S.casts=0;S.thCasts=0;S.basicCasts=0;S.ticks=0;S.tunes=0;
+    S.lastSkill=0;S.thCursor=0;S.basicCursor=0;S.window.length=0;
+    S.startedAt=Date.now();S.lastTuneAt=0;S.best={cps:0,gapMs:S.gapMs,maxPerTick:S.maxPerTick,mode:S.mode};
+    S.gen++;
     clearTimer();
     step(S.gen,0);
     return status();
@@ -250,12 +327,15 @@ export function initialize(){
     return status();
   }
   function status(){
+    const st=windowStats();
     const elapsed=S.startedAt?Math.max(1,(S.lastAt||Date.now())-S.startedAt):0;
     const cps=elapsed>0?Math.round((S.casts*1000/elapsed)*100)/100:0;
     return {
-      enabled:S.enabled,mode:S.mode,gapMs:S.gapMs,maxPerTick:S.maxPerTick,
+      enabled:S.enabled,autoTune:S.autoTune,mode:S.mode,gapMs:S.gapMs,maxPerTick:S.maxPerTick,
       depth:S.depth,maxDepth:S.maxDepth,tickDepth:S.tickDepth,maxTickDepth:S.maxTickDepth,
-      casts:S.casts,thCasts:S.thCasts,basicCasts:S.basicCasts,ticks:S.ticks,castsPerSec:cps,
+      casts:S.casts,thCasts:S.thCasts,basicCasts:S.basicCasts,ticks:S.ticks,tunes:S.tunes,
+      castsPerSec:cps,windowCps:Math.round(st.cps*100)/100,windowFail:st.fail,windowCasts:st.casts,
+      best:S.best,tuneReason:S.tuneReason,
       lastSkill:S.lastSkill,lastAt:S.lastAt,distance:S.distance,
       farRing:S.farRing,validRange:S.validRange,reason:S.reason,error:S.error
     };

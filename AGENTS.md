@@ -8,7 +8,7 @@ This repository contains the source code for the KVPV V1 automation tool, design
 
 Game client casts skills natively. The extension must **not** reintroduce skill selection, `selectSkill()` / `combat()` senders, combo/TH300/cast-stall, companion cast, or PvP cast controllers.
 
-Combat position duty is only **stand off at 310** (`09-range-keeper310.mjs` / `KVPV_RANGE_KEEP310`) with far-scope / pacing distance helpers. Keep activity modules (Daily 05–17 VN, night TQ-only 22–05, Thiên Quan entry, bosses, red-dot, quests, events). Control surface: `npm run monitor` → `http://127.0.0.1:3939`. Persistent agent rule: `.cursor/rules/singularity.mdc`.
+Combat position duty is **stand off at 310** (`09-range-keeper310.mjs` / `KVPV_RANGE_KEEP310`). Optional Singularity cast path: opt-in **`KVPV_RECURSIVE_CAST`** (`92-recursive-cast.mjs`) with recursive self-measure / self-tune (`autoTune`) — do not reintroduce TH300/combat-engine/PvP cast stacks. Keep activity modules (Daily 05–17 VN, night TQ-only 22–05, Thiên Quan, bosses, red-dot, quests, events). Control: `npm run monitor` → `http://127.0.0.1:3939`. Rule: `.cursor/rules/singularity.mdc`.
 
 ## Repository Structure
 
