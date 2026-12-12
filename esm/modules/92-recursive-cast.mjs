@@ -1,7 +1,6 @@
 /* ===== KVPV SRC =====
- * Singularity recursive cast agent. KVPV_RECURSIVE_CAST.
- * Bot: id=singularity-cast, role=singularity-cast.
- * 1 cast/tick, hỏi lại ~2s; đứng im đôi → pace cứng + STILL_PAIR để companion yield (chống xả nhanh → DC).
+ * Singularity cast duy nhất: KVPV_RECURSIVE_CAST (92). Bot singularity-cast.
+ * 1 cast/tick, hỏi lại 100ms; RUNNING → companion yield; STILL_PAIR khóa pace.
  * SENDING chặn re-enter 1039. Weave + autoTune. Đứng 310 do keeper.
  */
 import {getKVPV_RECURSIVE_CAST as __getKVPV0,getKVPV_V1 as __getKVPV1} from '../api.mjs';
@@ -38,9 +37,9 @@ export function initialize(){
     error:'',
     timer:null,
     armTimer:null,
-    gapMs:2000,
-    gapFloor:2000,
-    gapCeil:2000,
+    gapMs:100,
+    gapFloor:100,
+    gapCeil:100,
     adaptiveGap:true,
     maxPerTick:1,
     gen:0,
@@ -51,11 +50,11 @@ export function initialize(){
     basicCursor:0,
     window:[],
     lastTuneAt:0,
-    best:{cps:0,gapMs:2000,maxPerTick:1,mode:'weave'},
+    best:{cps:0,gapMs:100,maxPerTick:1,mode:'weave'},
     ewma:{fail:0,cps:0,init:false},
-    adapt:{score:0,goodStreak:0,badStreak:0,coolUntil:0,target:2000},
-    // Thưa: ~0.5 cast/s, không bắt buộc liên tục.
-    rate:{maxPerSec:1,minGapMs:2000,windowStart:0,windowCount:0,lastAt:0,skips:0,trips:0},
+    adapt:{score:0,goodStreak:0,badStreak:0,coolUntil:0,target:100},
+    // Singularity 92: 1 cast/tick, hỏi lại 100ms (~10/s cap).
+    rate:{maxPerSec:10,minGapMs:100,windowStart:0,windowCount:0,lastAt:0,skips:0,trips:0},
     hitWin:{enabled:false,n:4,nLocked:false,hits:[],pending:false,retargets:0,ok:0,fail:0,lastAt:0,minGapMs:2000,lastResult:''},
     still:{x:null,y:null,at:0,still:false},
     selfStill:{x:null,y:null,at:0,still:false},
@@ -199,12 +198,12 @@ export function initialize(){
     return {casts,fail,readyMiss,th,basic,firedSum,cps,samples:rows.length};
   }
 
-  // Không bắt buộc liên tục: hỏi lại 2s, tối đa 1 cast/s, 1 cast/tick qua timer.
-  const TARGET_GAP=2000;
+  // Singularity 92: hỏi lại 100ms, 1 cast/tick qua timer (không đệ quy sync).
+  const TARGET_GAP=100;
   const GAP_OPT_MAX=5000;
   const STILL_EPS=8;
   const EWMA_A=0.28;
-  const SAFE_MAX_PER_SEC=1;
+  const SAFE_MAX_PER_SEC=10;
   const SAFE_MAX_PER_TICK=1;
   function rateCap(){
     const n=Number(W.KVPV_MAX_CASTS_PER_SEC);
@@ -242,7 +241,7 @@ export function initialize(){
     return S.pairStill;
   }
   function continuousPoll(selector,fired){
-    // Timer thưa cố định khi đứng im đôi — không rút ngắn theo ready (tránh xả nhanh dần).
+    // Đứng im đôi: giữ đúng 100ms — không rút theo ready (tránh xả nhanh dần).
     if(S.pairStill)return TARGET_GAP;
     let poll=TARGET_GAP;
     if(fired===0){
@@ -322,18 +321,18 @@ export function initialize(){
     return Number.isFinite(best)?best:null;
   }
   function adaptGap(st){
-    // Khóa hỏi lại thưa 2s — không ép liên tục, không burst sync.
+    // Khóa hỏi lại singularity 100ms — không burst sync.
     updateEwma(st);
     const score=healthScore(st);
     S.adapt.score=Math.round(score*1000)/1000;
     S.adapt.target=TARGET_GAP;
-    if(S.adaptiveGap===false)return {gap:TARGET_GAP,reason:'adapt_off_sparse'};
+    if(S.adaptiveGap===false)return {gap:TARGET_GAP,reason:'adapt_off_singularity'};
     if(score>=0.62){S.adapt.goodStreak++;S.adapt.badStreak=0;}
     else if(score<=0.38){S.adapt.badStreak++;S.adapt.goodStreak=0;}
     else{S.adapt.goodStreak=0;S.adapt.badStreak=0;}
     if(S.rate.windowCount>=rateCap()){S.rate.trips++;S.adapt.coolUntil=Date.now()+TARGET_GAP;}
-    if(S.gapMs!==TARGET_GAP)return {gap:TARGET_GAP,reason:'adapt_lock_sparse'};
-    return {gap:TARGET_GAP,reason:'adapt_hold_sparse'};
+    if(S.gapMs!==TARGET_GAP)return {gap:TARGET_GAP,reason:'adapt_lock_singularity'};
+    return {gap:TARGET_GAP,reason:S.pairStill?'adapt_hold_still_pair':'adapt_hold_singularity'};
   }
   function tune(depth){
     if(!S.autoTune||depth>4)return;
@@ -643,7 +642,7 @@ export function initialize(){
     if(options?.adaptiveGap==null)S.adaptiveGap=true;
     if(options?.maxPerSec==null)S.rate.maxPerSec=SAFE_MAX_PER_SEC;
     S.enabled=true;W.KVPV_RECURSIVE_CAST_RUNNING=true;
-    S.reason='singularity_recursive';S.error='';S.tuneReason='sparse_timer_2s_box1';
+    S.reason='singularity_recursive';S.error='';S.tuneReason='singularity_92_100ms_box1';
     S.depth=0;S.maxDepth=0;S.tickDepth=0;S.maxTickDepth=0;
     S.casts=0;S.thCasts=0;S.basicCasts=0;S.ticks=0;S.tunes=0;
     S.lastSkill=0;S.thCursor=0;S.basicCursor=0;S.window.length=0;
