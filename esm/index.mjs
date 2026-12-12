@@ -125,6 +125,7 @@ import {initialize as __initialize132,api as __api132} from "./modules/99-z-pb-b
 import {initialize as __initialize133,api as __api133} from "./modules/90-self-invincibility.mjs";
 import {initialize as __initialize134,api as __api134} from "./modules/00-module-scenarios.mjs";
 import {initialize as __initialize135,api as __api135} from "./modules/91-free-tq-rewards.mjs";
+import {initialize as __initialize137,api as __api137} from "./modules/92-recursive-cast.mjs";
 import {call_KVPV_ACCOUNT_POLICY_pollingGap as __function0_0} from "./modules/00-account-policy.mjs";
 import {call_KVPV_ACCOUNT_POLICY_status as __function0_1} from "./modules/00-account-policy.mjs";
 import {local_anonymous_6_1_0 as __function0_2} from "./modules/00-account-policy.mjs";
@@ -7460,6 +7461,10 @@ import {call_KVPV_FREE_TQ_REWARDS_start as __function133_0} from "./modules/91-f
 import {call_KVPV_FREE_TQ_REWARDS_stop as __function133_1} from "./modules/91-free-tq-rewards.mjs";
 import {call_KVPV_FREE_TQ_REWARDS_sync as __function133_2} from "./modules/91-free-tq-rewards.mjs";
 import {call_KVPV_FREE_TQ_REWARDS_status as __function133_3} from "./modules/91-free-tq-rewards.mjs";
+import {call_KVPV_RECURSIVE_CAST_start as __function137_0} from "./modules/92-recursive-cast.mjs";
+import {call_KVPV_RECURSIVE_CAST_stop as __function137_1} from "./modules/92-recursive-cast.mjs";
+import {call_KVPV_RECURSIVE_CAST_status as __function137_2} from "./modules/92-recursive-cast.mjs";
+import {call_KVPV_RECURSIVE_CAST_configure as __function137_3} from "./modules/92-recursive-cast.mjs";
 export * from './api.mjs';
 
 export {__function0_0 as m0_call_KVPV_ACCOUNT_POLICY_pollingGap};
@@ -14920,6 +14925,7 @@ export const moduleFunctions=Object.freeze({
   "99-manual-entry.js":Object.freeze({"call_KVPV_MANUAL_ENTRY_main":__function131_0,"call_KVPV_MANUAL_ENTRY_status":__function131_1,"local_anonymous_2_1_0":__function131_2,"local_main_1":__function131_3,"local_status_2":__function131_4}),
   "99-z-pb-boss-daily.js":Object.freeze({"call_KVPV_PB_BOSS_DAILY_status":__function132_0,"local_anonymous_2_1_0":__function132_1,"local_status_1":__function132_2}),
   "91-free-tq-rewards.js":Object.freeze({"call_KVPV_FREE_TQ_REWARDS_start":__function133_0,"call_KVPV_FREE_TQ_REWARDS_stop":__function133_1,"call_KVPV_FREE_TQ_REWARDS_sync":__function133_2,"call_KVPV_FREE_TQ_REWARDS_status":__function133_3}),
+  "92-recursive-cast.js":Object.freeze({"call_KVPV_RECURSIVE_CAST_start":__function137_0,"call_KVPV_RECURSIVE_CAST_stop":__function137_1,"call_KVPV_RECURSIVE_CAST_status":__function137_2,"call_KVPV_RECURSIVE_CAST_configure":__function137_3}),
 });
 export const moduleInitializers=Object.freeze({
   "00-account-policy.js":__initialize0,
@@ -15049,6 +15055,7 @@ export const moduleInitializers=Object.freeze({
   "90-self-invincibility.js":__initialize133,
   "00-module-scenarios.js":__initialize134,
   "91-free-tq-rewards.js":__initialize135,
+  "92-recursive-cast.js":__initialize137,
 });
 export const moduleApis=Object.freeze({
   "00-account-policy.js":__api0,
@@ -15178,6 +15185,7 @@ export const moduleApis=Object.freeze({
   "90-self-invincibility.js":__api133,
   "00-module-scenarios.js":__api134,
   "91-free-tq-rewards.js":__api135,
+  "92-recursive-cast.js":__api137,
 });
 let initialized=false;
 const __initErrors={};
@@ -15318,6 +15326,7 @@ export function initializeAll(){
   __safeInit('133',()=>{__initialize133();});
   __safeInit('134',()=>{__initialize134();});
   __safeInit('135',()=>{__initialize135();});
+  __safeInit('137',()=>{__initialize137();});
   globalThis.KVPV_DESKTOP_CONTROL?.sync?.();
   initialized=true;
   return moduleApis;

@@ -79,6 +79,7 @@ export function getKVPV_FOUR_WORSHIP(){return globalThis.KVPV_FOUR_WORSHIP;}
 export function getKVPV_FREE_DAILY_BAG(){return globalThis.KVPV_FREE_DAILY_BAG;}
 export function getKVPV_FREE_DAILY_SIGN(){return globalThis.KVPV_FREE_DAILY_SIGN;}
 export function getKVPV_FREE_TQ_REWARDS(){return globalThis.KVPV_FREE_TQ_REWARDS;}
+export function getKVPV_RECURSIVE_CAST(){return globalThis.KVPV_RECURSIVE_CAST;}
 export function getKVPV_FREE_TREASURE(){return globalThis.KVPV_FREE_TREASURE;}
 export function getKVPV_GEAR36(){return globalThis.KVPV_GEAR36;}
 export function getKVPV_GHEP(){return globalThis.KVPV_GHEP;}

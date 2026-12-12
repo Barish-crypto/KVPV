@@ -126,7 +126,8 @@
     "81-tranh-ba-tu-phuong-pvp.js",
     "90-self-invincibility.js",
     "00-module-scenarios.js",
-    "91-free-tq-rewards.js"
+    "91-free-tq-rewards.js",
+    "92-recursive-cast.js"
   ],
   "counts": {
     "apiFunctions": 901,
@@ -54333,6 +54334,21 @@
         "call_KVPV_FREE_TQ_REWARDS_stop",
         "call_KVPV_FREE_TQ_REWARDS_sync",
         "call_KVPV_FREE_TQ_REWARDS_status"
+      ],
+      "localFunctions": [],
+      "unsupportedFunctions": []
+    },
+    {
+      "name": "92-recursive-cast.js",
+      "module": "./modules/92-recursive-cast.mjs",
+      "apis": [
+        "KVPV_RECURSIVE_CAST"
+      ],
+      "functions": [
+        "call_KVPV_RECURSIVE_CAST_start",
+        "call_KVPV_RECURSIVE_CAST_stop",
+        "call_KVPV_RECURSIVE_CAST_status",
+        "call_KVPV_RECURSIVE_CAST_configure"
       ],
       "localFunctions": [],
       "unsupportedFunctions": []

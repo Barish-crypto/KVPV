@@ -1,12 +1,12 @@
 {
   "version": "1.0.0",
-  "buildId": "331be66ab5a2",
+  "buildId": "979373e6a8a0",
   "file": "KVPV_V1_FULL.js",
-  "sha256": "7666ad76a8c41da40cc6c016c0c8369b6767f353eef6de6467e20e6678547802",
+  "sha256": "83f045bc5f3169c4dacd1acb8b1de1f6760297895b480d8d52d409dec8a223b7",
   "extension": {
     "file": "KVPV_V1_ESM.js",
-    "buildId": "59d525f64984",
-    "sha256": "23716c4c9f643340eb28d302619df1618a38a1c4ff4b740d5c7a84465d4caaa7"
+    "buildId": "a0d1c2c91ef2",
+    "sha256": "2590730633794d82ebb3ca989d0065000263251ed418f6cfc6b656e67293080b"
   },
   "rustCore": {
     "abi": 1,
@@ -139,7 +139,8 @@
     "99-z-pb-boss-daily.js",
     "90-self-invincibility.js",
     "00-module-scenarios.js",
-    "91-free-tq-rewards.js"
+    "91-free-tq-rewards.js",
+    "92-recursive-cast.js"
   ],
   "embeddedModules": [
     "00-bot-manager.js",
@@ -297,6 +298,7 @@
     "81-tranh-ba-tu-phuong-pvp.js",
     "90-self-invincibility.js",
     "00-module-scenarios.js",
-    "91-free-tq-rewards.js"
+    "91-free-tq-rewards.js",
+    "92-recursive-cast.js"
   ]
 }

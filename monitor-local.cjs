@@ -117,7 +117,8 @@ const EVAL_EXPR = `(()=>{
     KVPV_COMBAT_ENGINE:'Combat Engine',
     KVPV_CAST_STALL_BOT:'Cast Stall Bot',
     KVPV_EVENT_PRIORITY:'Ưu tiên sự kiện',
-    KVPV_QUEST_PRIORITY:'Ưu tiên nhiệm vụ'
+    KVPV_QUEST_PRIORITY:'Ưu tiên nhiệm vụ',
+    KVPV_RECURSIVE_CAST:'Thử đệ quy cast (opt-in)'
   };
   const pinned=Object.keys(labels);
   const allKeys=loaded?Object.keys(W).filter(k=>/^KVPV_[A-Z0-9_]+$/.test(k)&&W[k]&&typeof W[k]==='object'):[];
