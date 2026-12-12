@@ -41,7 +41,8 @@ export function initialize(){
     try{return r?.getComponent?.(W._d?._Yct?.[key]);}catch(_){return null;}
   }
   function pos(o){
-    const x=Number(o?.x??o?.pos?.x),y=Number(o?.y??o?.pos?.y);
+    const p=o?.property?.get?.('position');
+    const x=Number(p?.x??o?.x??o?.pos?.x),y=Number(p?.y??o?.y??o?.pos?.y);
     return Number.isFinite(x)&&Number.isFinite(y)?{x,y}:null;
   }
   function scopeKind(){
@@ -63,14 +64,15 @@ export function initialize(){
   }
 
   // Far-ring đứng 310: isValidRange() thường false (tầm cận chiến).
-  // Vẫn cho thử cast khi đã trong band 305..315 hoặc native báo in-range.
+  // Cho cast khi native in-range, hoặc đang far-ring (kể cả chưa đọc được pos),
+  // hoặc khoảng cách trong band 300..320.
   function canCastRange(combat,d,far){
     S.validRange=combat.isValidRange?.()===true;
-    if(combat.isValidTarget?.()!==true)return false;
     if(S.validRange)return true;
-    if(far&&Number.isFinite(d)&&d>=305&&d<=315)return true;
-    // Map thường: nới nhẹ khi keeper đang giữ ~310.
-    if(!far&&W.KVPV_RANGE_KEEP310?.status?.()?.enabled===true&&Number.isFinite(d)&&d>=300&&d<=320)return true;
+    // Far-ring: luôn thử cast (đứng 310, native range thường false).
+    if(far)return true;
+    if(Number.isFinite(d)&&d>=300&&d<=320)return true;
+    if(W.KVPV_RANGE_KEEP310?.status?.()?.enabled===true&&Number.isFinite(d)&&d>=280&&d<=330)return true;
     return false;
   }
 
