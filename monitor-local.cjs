@@ -1,8 +1,19 @@
 'use strict';
 const http = require('http');
+const fs = require('fs');
+const path = require('path');
 
 const PORT = Number(process.env.PORT || 3939);
 const CDP_PORT = Number(process.env.CDP_PORT || 9222);
+
+function readLatestBuildId() {
+  try {
+    const m = JSON.parse(fs.readFileSync(path.join(__dirname, 'MANIFEST.json'), 'utf8'));
+    return String(m.buildId || '').slice(0, 12);
+  } catch (_) {
+    return '';
+  }
+}
 
 const PRESET_DEFS = Object.freeze({
   tq_only: Object.freeze({
@@ -255,9 +266,9 @@ async function pollCharacters() {
       const info = await evalExprInTab(p.webSocketDebuggerUrl, EVAL_EXPR);
       return info ? { title: p.title || '', url: p.url || '', ...info } : null;
     }));
-    return { ok: true, cdpPort: CDP_PORT, at: Date.now(), rows: results.filter(Boolean) };
+    return { ok: true, cdpPort: CDP_PORT, latestBuildId: readLatestBuildId(), at: Date.now(), rows: results.filter(Boolean) };
   } catch (e) {
-    return { ok: false, cdpPort: CDP_PORT, at: Date.now(), error: `Không kết nối được Edge CDP cổng ${CDP_PORT} (${e.message})`, rows: [] };
+    return { ok: false, cdpPort: CDP_PORT, latestBuildId: readLatestBuildId(), at: Date.now(), error: `Không kết nối được Edge CDP cổng ${CDP_PORT} (${e.message})`, rows: [] };
   }
 }
 
@@ -614,7 +625,9 @@ function render(){
       c.tqStage?'<span class="badge map">'+esc(c.tqStage)+'</span>':'',
       c.dailyJob?'<span class="badge" title="KVPV_DAILY đang chạy">Daily: '+esc(c.dailyJob)+'</span>':'',
       c.redDotPending?'<span class="badge" title="KVPV_RED_DOT_MODULE đang xử lý">Chấm đỏ: '+esc(c.redDotPending)+'</span>':'',
-      c.buildId?'<span class="badge" title="Build KVPV_V1 đang nạp trong tab">#'+esc(c.buildId)+'</span>':'',
+      c.buildId?(r.latestBuildId&&c.buildId!==r.latestBuildId
+        ?'<span class="badge warn" title="Bản cũ — bấm F5 tab game để nạp #'+esc(r.latestBuildId)+'">#'+esc(c.buildId)+' (cần F5)</span>'
+        :'<span class="badge" title="Đang chạy đúng bản build mới nhất">#'+esc(c.buildId)+'</span>'):'',
       '<span class="badge '+rkCls+'"'+rkTitle+'>'+esc(rkText)+'</span>',
       (Number.isFinite(c.askGapMs)&&c.askGapMs!==100)?'<span class="badge" title="KVPV_ASK_GAP_MS">Gap '+c.askGapMs+'ms</span>':'',
       thBadge,
