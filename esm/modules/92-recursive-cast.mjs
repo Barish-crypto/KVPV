@@ -172,44 +172,36 @@ export function initialize(){
     return {casts,fail,readyMiss,th,basic,firedSum,cps,samples:rows.length};
   }
 
-  // Đệ quy tự sửa: đo cửa sổ → chỉnh 1 thông số → nếu xấu thì tune sâu hơn (giới hạn).
+  // Tự sửa thiên tốc độ: luôn kéo về gap=1, ô cast=20, mode weave khi đói skill.
   function tune(depth){
     if(!S.autoTune||depth>4)return;
     const now=Date.now();
-    if(now-S.lastTuneAt<400)return;
+    if(now-S.lastTuneAt<250)return;
     const st=windowStats();
-    if(st.samples<8)return;
+    if(st.samples<6)return;
     S.lastTuneAt=now;
-    const before={gapMs:S.gapMs,maxPerTick:S.maxPerTick,mode:S.mode,cps:st.cps};
     let changed=false;
 
-    if(st.fail>st.casts*2&&S.gapMs<40){
-      S.gapMs=Math.min(40,S.gapMs+Math.max(1,Math.floor(S.gapMs||1)));
-      S.tuneReason='backoff_fail';changed=true;
-    }else if(st.readyMiss>=6&&st.casts<=1){
-      if(S.mode==='tuyetHoc'){S.mode='weave';S.tuneReason='th_starved_to_weave';changed=true;}
-      else if(S.gapMs<25){S.gapMs=Math.min(25,S.gapMs+2);S.tuneReason='backoff_no_ready';changed=true;}
-    }else if(st.cps>=S.best.cps&&st.casts>=4){
+    if(S.maxPerTick<20){S.maxPerTick=20;S.tuneReason='force_box_20';changed=true;}
+    if(S.gapMs>1&&st.fail<=st.casts+3){S.gapMs=1;S.tuneReason='force_gap_1';changed=true;}
+    if(st.readyMiss>=4&&S.mode==='tuyetHoc'){S.mode='weave';S.tuneReason='th_starved_to_weave';changed=true;}
+    else if(S.mode==='basic'){S.mode='weave';S.tuneReason='prefer_weave';changed=true;}
+
+    if(st.cps>=S.best.cps&&st.casts>=3){
       S.best={cps:st.cps,gapMs:S.gapMs,maxPerTick:S.maxPerTick,mode:S.mode};
-      if(st.firedSum/Math.max(st.samples,1)>=S.maxPerTick*0.7&&S.maxPerTick<20){
-        S.maxPerTick=Math.min(20,S.maxPerTick+2);S.tuneReason='raise_box';changed=true;
-      }else if(S.gapMs>1&&st.fail<=2){
-        S.gapMs=Math.max(1,S.gapMs-1);S.tuneReason='tighten_gap';changed=true;
-      }
-    }else if(st.cps+0.5<S.best.cps&&S.best.cps>0){
-      S.gapMs=S.best.gapMs;S.maxPerTick=S.best.maxPerTick;S.mode=S.best.mode;
-      S.tuneReason='restore_best';changed=true;
-    }else if(S.farRing&&S.mode==='basic'&&st.th===0&&st.casts>0){
-      S.mode='weave';S.tuneReason='far_prefer_weave';changed=true;
+    }else if(st.cps+1<S.best.cps&&S.best.cps>0){
+      S.gapMs=Math.min(S.best.gapMs,1);S.maxPerTick=Math.max(S.best.maxPerTick,20);S.mode=S.best.mode==='basic'?'weave':S.best.mode;
+      S.tuneReason='restore_best_fast';changed=true;
     }
+
+    // Fail nhiều: không tăng gap (giữ tốc); chỉ chuyển weave.
+    if(st.fail>st.casts*3&&S.mode!=='weave'){S.mode='weave';S.tuneReason='fail_to_weave';changed=true;}
 
     if(changed){
       S.tunes++;
       note('tune',{skill:0,fired:0});
-      // Đệ quy: nếu sau chỉnh mà cửa sổ vẫn xấu, tune thêm một lớp.
-      if(depth<3&&(st.fail>st.casts||st.cps<0.2))tune(depth+1);
+      if(depth<3&&(S.gapMs>1||S.maxPerTick<20))tune(depth+1);
     }
-    void before;
   }
 
   function castOnce(combat,selector,target){
@@ -249,19 +241,19 @@ export function initialize(){
     if(depth>S.maxDepth)S.maxDepth=depth;
     S.ticks++;
     try{
-      if(W._Ba?._rJ?._O$?.ins?.isDead===true){S.reason='dead';schedule(gen,depth+1,200);return;}
-      if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){S.reason='manual_ui';schedule(gen,depth+1,200);return;}
+      if(W._Ba?._rJ?._O$?.ins?.isDead===true){S.reason='dead';schedule(gen,depth+1,50);return;}
+      if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){S.reason='manual_ui';schedule(gen,depth+1,50);return;}
       const r=role();
       const combat=component(r,'_Het');
       const selector=component(r,'_Eet');
       if(!r||typeof combat?.combat!=='function'||!selector){
-        S.reason='waiting_native';schedule(gen,depth+1,100);return;
+        S.reason='waiting_native';schedule(gen,depth+1,16);return;
       }
       const target=combat.target;
       const kind=Number(target?.property?.get?.('type'));
-      if(!target||target.isValid===false||kind!==1){S.reason='waiting_monster';S.distance=null;schedule(gen,depth+1,80);return;}
+      if(!target||target.isValid===false||kind!==1){S.reason='waiting_monster';S.distance=null;schedule(gen,depth+1,16);return;}
       const hp=target.property?.get?.('hp');
-      if(Array.isArray(hp)&&Number(hp[0])<=0){S.reason='target_dead';schedule(gen,depth+1,80);return;}
+      if(Array.isArray(hp)&&Number(hp[0])<=0){S.reason='target_dead';schedule(gen,depth+1,16);return;}
       const a=pos(r),b=pos(target);
       const d=a&&b?Math.hypot(a.x-b.x,a.y-b.y):NaN;
       S.distance=Number.isFinite(d)?Math.round(d*100)/100:null;
@@ -269,18 +261,18 @@ export function initialize(){
       if(!canCastRange(combat,d,S.farRing)){
         S.reason='out_of_range';note('fail',{skill:'out_of_range',fired:0});
         if(S.autoTune)tune(0);
-        schedule(gen,depth+1,60);return;
+        schedule(gen,depth+1,8);return;
       }
       const fired=burstTick(combat,selector,target,0);
       if(fired>0)note('cast',{skill:S.lastSkill,fired});
       if(S.autoTune)tune(0);
-      const wait=fired>0?S.gapMs:Math.max(S.gapMs,S.mode==='tuyetHoc'?20:8);
-      schedule(gen,depth+1,wait);
+      // Luôn poll 1ms khi đang combat; không đội gap khi no_ready.
+      schedule(gen,depth+1,Math.max(1,S.gapMs));
     }catch(e){
       S.error=String(e?.message??e);S.reason='error';
       note('fail',{skill:'error',fired:0});
-      if(S.autoTune){S.gapMs=Math.min(40,Math.max(S.gapMs,5));S.tuneReason='error_backoff';}
-      schedule(gen,depth+1,200);
+      if(S.autoTune){S.gapMs=1;S.maxPerTick=20;S.tuneReason='error_keep_fast';}
+      schedule(gen,depth+1,16);
     }
   }
 
@@ -309,7 +301,12 @@ export function initialize(){
 
   function start(options={}){
     applyOptions(options);
-    S.enabled=true;S.reason='running';S.error='';S.tuneReason='';
+    // Ép profile tốc độ cao trừ khi user chỉ định khác trong options.
+    if(options?.gapMs==null)S.gapMs=1;
+    if(options?.maxPerTick==null)S.maxPerTick=20;
+    if(options?.mode==null)S.mode='weave';
+    if(options?.autoTune==null)S.autoTune=true;
+    S.enabled=true;S.reason='running';S.error='';S.tuneReason='speed_profile';
     S.depth=0;S.maxDepth=0;S.tickDepth=0;S.maxTickDepth=0;
     S.casts=0;S.thCasts=0;S.basicCasts=0;S.ticks=0;S.tunes=0;
     S.lastSkill=0;S.thCursor=0;S.basicCursor=0;S.window.length=0;
