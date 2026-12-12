@@ -102,7 +102,7 @@ export function initialize(){
 
   try{old?.stop?.();}catch(e){__getKVPV4()?.diagnostics?.record?.(e);}
   const actor=String(W.__KVPV_OWN_ACTOR_ID??''),allowed=new Set();
-  const tempo={scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:16};
+  const tempo={scanMs:100,readyWindowMs:24,boostFactor:0.35,castsPerPoll:16};
   // Continuous mode removes the client cooldown from the selector, but replaces
   // it with a conservative global send budget. Server cooldown stays authoritative;
   // exceeding this budget is what produced the disconnect. The per-second window
@@ -181,7 +181,7 @@ export function initialize(){
     name:'KVPV_FINAL_SKILL_PACKAGE',
     version:'2026-12-08.32',
     companions:Object.freeze({pet:true,fuwa:true,ride:true,than_thu:true,mansion:true}),
-    tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:16}),
+    tempo:Object.freeze({scanMs:100,readyWindowMs:24,boostFactor:0.35,castsPerPoll:16}),
     rate:Object.freeze({maxPerSec:14,minGapMs:10,petMaxPerSec:120,petMinGapMs:200,petBasicGapMs:10,fuwaMaxPerSec:120,fuwaMinGapMs:10,rideMaxPerSec:120,rideMinGapMs:200,thanThuMaxPerSec:120,thanThuMinGapMs:10}),
     approach:Object.freeze({enabled:true,distance:240,castDistance:90,stopDistance:30,minGapMs:700,maxWaitMs:3000,nonBlockingFarRing:true}),
     focus:Object.freeze({petBasic:8012,petBasicCooldownMs:0,phucOaBasicCooldownMs:0,phucOaSkill5614:false}),
@@ -263,7 +263,7 @@ export function initialize(){
   // gaps/caps on both tabs; the secondary account is still the first one to
   // watch for server disconnect.
   const CLONE_SAFE=Object.freeze({
-    tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:16}),
+    tempo:Object.freeze({scanMs:100,readyWindowMs:24,boostFactor:0.35,castsPerPoll:16}),
     rate:Object.freeze({maxPerSec:14,minGapMs:10,petMaxPerSec:120,petMinGapMs:200,petBasicGapMs:10,fuwaMaxPerSec:120,fuwaMinGapMs:10,rideMaxPerSec:120,rideMinGapMs:200,thanThuMaxPerSec:120,thanThuMinGapMs:10})
   });
   // On far-ring maps the companion may never close to the 90-unit band while
@@ -273,7 +273,7 @@ export function initialize(){
   // The 10ms experiment uses the same budget on every map and both roles.
   // The named far-ring preset is kept so rollback can restore it separately.
   const FAR_FAST=Object.freeze({
-    tempo:Object.freeze({scanMs:1,readyWindowMs:24,boostFactor:0.35,castsPerPoll:16}),
+    tempo:Object.freeze({scanMs:100,readyWindowMs:24,boostFactor:0.35,castsPerPoll:16}),
     rate:Object.freeze({maxPerSec:14,minGapMs:10,petMaxPerSec:120,petMinGapMs:200,petBasicGapMs:10,fuwaMaxPerSec:120,fuwaMinGapMs:10,rideMaxPerSec:120,rideMinGapMs:200,thanThuMaxPerSec:120,thanThuMinGapMs:10})
   });
   // 2026-12-09 user order: the secondary account runs the SAME policy as main.
@@ -843,8 +843,9 @@ __esmLocal10=playerSkill;
       if(preview?.boundary&&Number.isFinite(preview.waitMs)&&preview.waitMs>=0)
         nearestReadyMs=Math.min(nearestReadyMs,preview.waitMs);
     }
+    // Sàn scanMs (100): không boost xuống dưới poll đã khóa.
     return nearestReadyMs<=tempo.readyWindowMs
-      ?Math.max(1,Math.min(tempo.scanMs,Math.ceil(nearestReadyMs*tempo.boostFactor)))
+      ?Math.max(tempo.scanMs,Math.ceil(nearestReadyMs*tempo.boostFactor))
       :tempo.scanMs;
   }
 
