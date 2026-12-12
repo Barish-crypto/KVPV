@@ -1,9 +1,9 @@
 /* ===== KVPV SRC =====
  * Singularity recursive cast agent. KVPV_RECURSIVE_CAST.
  * Bot: id=singularity-cast, role=singularity-cast.
- * Target đứng im → cast liên tục qua setTimeout (1 cast/tick), KHÔNG đệ quy sync → tránh tràn stack.
+ * Target đứng im → cast chậm qua setTimeout (1 cast/tick, ~300ms, ~3/s), KHÔNG đệ quy sync.
  * KVPV_RECURSIVE_CAST_SENDING chặn companion re-enter 1039 trên cùng stack native.
- * Rate ~10/s; weave + autoTune. Đứng 310 do keeper.
+ * Weave + autoTune. Đứng 310 do keeper.
  */
 import {getKVPV_RECURSIVE_CAST as __getKVPV0,getKVPV_V1 as __getKVPV1} from '../api.mjs';
 export function call_KVPV_RECURSIVE_CAST_start(...args){const target=globalThis["KVPV_RECURSIVE_CAST"];const fn=globalThis["KVPV_RECURSIVE_CAST"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_RECURSIVE_CAST.start is not available");return Reflect.apply(fn,target,args);}
@@ -39,9 +39,9 @@ export function initialize(){
     error:'',
     timer:null,
     armTimer:null,
-    gapMs:50,
-    gapFloor:50,
-    gapCeil:50,
+    gapMs:300,
+    gapFloor:300,
+    gapCeil:300,
     adaptiveGap:true,
     maxPerTick:1,
     gen:0,
@@ -52,11 +52,11 @@ export function initialize(){
     basicCursor:0,
     window:[],
     lastTuneAt:0,
-    best:{cps:0,gapMs:50,maxPerTick:1,mode:'weave'},
+    best:{cps:0,gapMs:300,maxPerTick:1,mode:'weave'},
     ewma:{fail:0,cps:0,init:false},
-    adapt:{score:0,goodStreak:0,badStreak:0,coolUntil:0,target:50},
-    // 1 cast/tick + timer: liên tục khi target đứng im, không chồng stack.
-    rate:{maxPerSec:10,minGapMs:100,windowStart:0,windowCount:0,lastAt:0,skips:0,trips:0},
+    adapt:{score:0,goodStreak:0,badStreak:0,coolUntil:0,target:300},
+    // 1 cast/tick + timer chậm (~3/s) khi target đứng im.
+    rate:{maxPerSec:3,minGapMs:300,windowStart:0,windowCount:0,lastAt:0,skips:0,trips:0},
     hitWin:{enabled:false,n:4,nLocked:false,hits:[],pending:false,retargets:0,ok:0,fail:0,lastAt:0,minGapMs:2000,lastResult:''},
     still:{x:null,y:null,at:0,still:false},
     targetType:null,
@@ -198,12 +198,12 @@ export function initialize(){
     return {casts,fail,readyMiss,th,basic,firedSum,cps,samples:rows.length};
   }
 
-  // Cast liên tục (target đứng im): hỏi lại 50ms, 1 cast/tick qua timer — không đệ quy sync.
-  const TARGET_GAP=50;
+  // Cast chậm hơn (target đứng im): hỏi lại 300ms, ~3/s, 1 cast/tick qua timer.
+  const TARGET_GAP=300;
   const GAP_OPT_MAX=5000;
   const STILL_EPS=8;
   const EWMA_A=0.28;
-  const SAFE_MAX_PER_SEC=10;
+  const SAFE_MAX_PER_SEC=3;
   const SAFE_MAX_PER_TICK=1;
   function rateCap(){
     const n=Number(W.KVPV_MAX_CASTS_PER_SEC);
@@ -239,15 +239,15 @@ export function initialize(){
     let poll=TARGET_GAP;
     if(fired===0){
       const ready=nextReadyWait(selector);
-      if(ready!=null)poll=Math.max(TARGET_GAP,Math.min(250,Math.ceil(ready)));
+      if(ready!=null)poll=Math.max(TARGET_GAP,Math.min(800,Math.ceil(ready)));
       if(S.reason==='rate_cap'){
         const since=Date.now()-(S.rate.lastAt||0);
         poll=Math.max(poll,Math.max(0,minSendGap()-since));
       }
     }else if(!S.still.still){
-      poll=Math.max(TARGET_GAP,Math.min(120,rateFloorMs()));
+      poll=Math.max(TARGET_GAP,rateFloorMs());
     }
-    return Math.max(1,poll);
+    return Math.max(TARGET_GAP,poll);
   }
   function clampGap(ms){
     const floor=effectiveFloor();
@@ -316,18 +316,18 @@ export function initialize(){
     return Number.isFinite(best)?best:null;
   }
   function adaptGap(st){
-    // Khóa hỏi lại liên tục 50ms (timer), không nới thành burst sync.
+    // Khóa hỏi lại chậm 300ms (timer), không nới thành burst sync.
     updateEwma(st);
     const score=healthScore(st);
     S.adapt.score=Math.round(score*1000)/1000;
     S.adapt.target=TARGET_GAP;
-    if(S.adaptiveGap===false)return {gap:TARGET_GAP,reason:'adapt_off_continuous'};
+    if(S.adaptiveGap===false)return {gap:TARGET_GAP,reason:'adapt_off_slow'};
     if(score>=0.62){S.adapt.goodStreak++;S.adapt.badStreak=0;}
     else if(score<=0.38){S.adapt.badStreak++;S.adapt.goodStreak=0;}
     else{S.adapt.goodStreak=0;S.adapt.badStreak=0;}
-    if(S.rate.windowCount>=rateCap()){S.rate.trips++;S.adapt.coolUntil=Date.now()+Math.max(200,rateFloorMs()*2);}
-    if(S.gapMs!==TARGET_GAP)return {gap:TARGET_GAP,reason:'adapt_lock_continuous'};
-    return {gap:TARGET_GAP,reason:S.still.still?'adapt_hold_still':'adapt_hold_move'};
+    if(S.rate.windowCount>=rateCap()){S.rate.trips++;S.adapt.coolUntil=Date.now()+Math.max(600,rateFloorMs()*2);}
+    if(S.gapMs!==TARGET_GAP)return {gap:TARGET_GAP,reason:'adapt_lock_slow'};
+    return {gap:TARGET_GAP,reason:S.still.still?'adapt_hold_still_slow':'adapt_hold_move_slow'};
   }
   function tune(depth){
     if(!S.autoTune||depth>4)return;
@@ -630,7 +630,7 @@ export function initialize(){
     if(options?.adaptiveGap==null)S.adaptiveGap=true;
     if(options?.maxPerSec==null)S.rate.maxPerSec=SAFE_MAX_PER_SEC;
     S.enabled=true;W.KVPV_RECURSIVE_CAST_RUNNING=true;
-    S.reason='singularity_recursive';S.error='';S.tuneReason='continuous_timer_box1';
+    S.reason='singularity_recursive';S.error='';S.tuneReason='slow_timer_300ms_box1';
     S.depth=0;S.maxDepth=0;S.tickDepth=0;S.maxTickDepth=0;
     S.casts=0;S.thCasts=0;S.basicCasts=0;S.ticks=0;S.tunes=0;
     S.lastSkill=0;S.thCursor=0;S.basicCursor=0;S.window.length=0;
