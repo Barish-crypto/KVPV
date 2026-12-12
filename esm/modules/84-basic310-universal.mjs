@@ -78,6 +78,7 @@ function priority(){
  if(q?.running===true&&!['idle','rảnh','ranh',''].includes(String(q?.job??'').toLowerCase()))return 'daily_job';
  if(__getKVPV8()?.status?.(false)?.running===true||__getKVPV6()?.status?.(false)?.running===true)return 'boss_owner';
  if(W.KVPV_TH300_RUNNING===true)return 'mode_owner';
+ if(W.KVPV_RECURSIVE_CAST_RUNNING===true)return 'singularity_92';
  const mode=__getKVPV7()?.status?.(false)?.mode;
  if(mode&&mode!=='OFF')return 'mode_owner';
  const lease=W.KVPV?.core?.scene?.status?.();

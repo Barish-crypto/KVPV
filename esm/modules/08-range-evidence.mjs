@@ -4935,7 +4935,9 @@ __esmLocal266=bind;
   W.KVPV_CAST_STALL_BOT={status:castStallBotStatus,trigger:(reason='manual')=>W.KVPV_BOT_MANAGER?.delegate?.('cast-stall',{kind:'recover',reason})??handleCastStallBot({kind:'recover',reason})};
   try{W.KVPV_BOT_MANAGER?.register?.({id:'cast-stall-bot',role:'cast-stall',owns:['cast-stall.detect','cast-stall.recover','cast-stall.status'],capacity:1,minIntervalMs:1500,handle:handleCastStallBot});}catch(_){}
 
-  function tick(){if(!ST.running)return;ensureScanMates();localLogCleanupSync();
+  function tick(){if(!ST.running)return;
+    if(W.KVPV_RECURSIVE_CAST_RUNNING===true){ST.lastReason='singularity_92';return;}
+    ensureScanMates();localLogCleanupSync();
     ensureTianQuanRotation();
 
     ST.lastTickAt=Date.now();

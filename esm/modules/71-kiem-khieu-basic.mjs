@@ -228,8 +228,8 @@ function tick(){if(!S.enabled){detachAdaptiveTarget();return;}
   // far-ring/Tian Quan caster could be stopped while this module only meant to
   // yield. Yield to the owner instead of killing it.
   const mode=__getKVPV2()?.status?.(false)?.mode;
-  if(W.KVPV_TH300_RUNNING===true||mode&&mode!=='OFF'){
-   detachAdaptiveTarget();releaseGuard();restoreMove();S.reason='other_combat_owner';return;
+  if(W.KVPV_TH300_RUNNING===true||W.KVPV_RECURSIVE_CAST_RUNNING===true||mode&&mode!=='OFF'){
+   detachAdaptiveTarget();releaseGuard();restoreMove();S.reason=W.KVPV_RECURSIVE_CAST_RUNNING===true?'singularity_92':'other_combat_owner';return;
   }
   syncAdaptiveTarget(Number(prop(target,'type'))===1?target:null);
   if(combat.isValidTarget?.()!==true||combat.isValidRange?.()!==true){releaseGuard();restoreMove();S.reason='native_target_or_range';return;}

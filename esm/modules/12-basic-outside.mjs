@@ -847,6 +847,7 @@ __esmLocal47=bind;
     if(Number(W._ft?._po?.ins?.getCfgById?.(Number(W._C?._Mn?._Cn?.currentID))?.[7])===69){release();S.reason='quiz_scene_no_combat';return;}
 
     if(!S.enabled||!owner()||!outside()){release();S.reason=outside()?'disabled_or_actor_changed':'tianquan_yield';return;}
+    if(W.KVPV_RECURSIVE_CAST_RUNNING===true){release();S.reason='singularity_92';return;}
 
     // Tien Duyen Dai Chien (2812) is split by role: the main keeps the shared
     // package, the clone gathers chests through the marryBattle module. A cast

@@ -1,7 +1,7 @@
 /* ===== KVPV SRC =====
  * Singularity cast duy nhất: KVPV_RECURSIVE_CAST (92). Bot singularity-cast.
- * 1 cast/tick, hỏi lại 100ms; skill thường CD~0 → BASIC_GAP 500ms (không spam).
- * RUNNING → companion yield; STILL_PAIR khóa pace; SENDING chặn 1039. Weave + autoTune.
+ * 1 cast/tick, hỏi lại 100ms; skill thường CD~0 → BASIC_GAP 1000ms; đứng im đôi chỉ TH.
+ * RUNNING → sender khác + companion yield; SENDING chặn 1039. Weave + autoTune.
  */
 import {getKVPV_RECURSIVE_CAST as __getKVPV0,getKVPV_V1 as __getKVPV1} from '../api.mjs';
 export function call_KVPV_RECURSIVE_CAST_start(...args){const target=globalThis["KVPV_RECURSIVE_CAST"];const fn=globalThis["KVPV_RECURSIVE_CAST"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_RECURSIVE_CAST.start is not available");return Reflect.apply(fn,target,args);}
@@ -200,7 +200,7 @@ export function initialize(){
 
   // Singularity 92: hỏi lại 100ms (Tuyệt Học); skill thường CD mặc định 0ms → BASIC_GAP 500ms.
   const TARGET_GAP=100;
-  const BASIC_GAP_MS=500;
+  const BASIC_GAP_MS=1000;
   const GAP_OPT_MAX=5000;
   const STILL_EPS=8;
   const EWMA_A=0.28;
@@ -459,13 +459,16 @@ export function initialize(){
 
   function castOnce(combat,selector,target,selfRole){
     if(!castBudgetOk())return {ok:false,reason:'rate_cap'};
-    // Ưu tiên Tuyệt Học khi skill thường còn trong BASIC_GAP (CD thường = 0ms).
+    // Skill thường CD~0: ưu tiên TH; đứng im đôi → chỉ TH (không spam basic).
     let skill=0;
     if(S.mode==='weave'||S.mode==='all'){
       const th=Number(pickTuyetHoc(selector));
       if(th>0)skill=th;
+      else if(S.pairStill)return {ok:false,reason:'pair_still_th_only'};
       else if(basicPaceLeft()>0)return {ok:false,reason:'basic_pace'};
       else skill=Number(S.mode==='weave'?pickBasic(selector):pickSkill(selector));
+    }else if(S.mode==='basic'&&S.pairStill){
+      return {ok:false,reason:'pair_still_th_only'};
     }else{
       skill=Number(pickSkill(selector));
     }

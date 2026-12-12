@@ -266,6 +266,7 @@ __esmLocal7=recordReason;
     movementOwner=applyMove(moveRole);
    }else restoreMove();
    if(W.KVPV_TH300?.status?.(false)?.running===true){S.reason='yield_tower_owner';return;}
+   if(W.KVPV_RECURSIVE_CAST_RUNNING===true){S.reason='singularity_92';return;}
    if(__getKVPV7()?.status?.()?.phase==='RETREAT'){S.reason='yield_recovery';return;}
    const recovery=__getKVPV6()?.status?.(false);
    if(recovery?.running===true&&recovery.phase!=='FIGHT'){S.reason='yield_recovery';return;}

@@ -202,6 +202,7 @@ __esmLocal23=approach;
  function tick(){try{
   const territory=territoryInside();
   if(!C.enabled||(!inside()&&!territory)||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){detachAdaptiveTarget();restoreHook('selector');restoreHook('combat');restoreMove();if(C.enabled)S.reason=inside()||territory?'user_interaction':'outside_combo_scope';return;}
+  if(W.KVPV_RECURSIVE_CAST_RUNNING===true){detachAdaptiveTarget();restoreHook('selector');restoreHook('combat');restoreMove();S.reason='singularity_92';return;}
   const self=role();if(!self){restoreMove();S.reason='waiting_player_component';return;}const combat=component(self,'_Het'),selector=component(self,'_Eet'),target=combat?.target;
   if(territory){
    restoreHook('selector');restoreHook('combat');
