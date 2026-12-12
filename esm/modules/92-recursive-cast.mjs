@@ -1,7 +1,7 @@
 /* ===== KVPV SRC =====
  * Singularity cast duy nhất: KVPV_RECURSIVE_CAST (92). Bot singularity-cast.
- * 1 cast/tick, hỏi lại 100ms; RUNNING → companion yield; STILL_PAIR khóa pace.
- * SENDING chặn re-enter 1039. Weave + autoTune. Đứng 310 do keeper.
+ * 1 cast/tick, hỏi lại 100ms; skill thường CD~0 → BASIC_GAP 500ms (không spam).
+ * RUNNING → companion yield; STILL_PAIR khóa pace; SENDING chặn 1039. Weave + autoTune.
  */
 import {getKVPV_RECURSIVE_CAST as __getKVPV0,getKVPV_V1 as __getKVPV1} from '../api.mjs';
 export function call_KVPV_RECURSIVE_CAST_start(...args){const target=globalThis["KVPV_RECURSIVE_CAST"];const fn=globalThis["KVPV_RECURSIVE_CAST"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_RECURSIVE_CAST.start is not available");return Reflect.apply(fn,target,args);}
@@ -53,8 +53,8 @@ export function initialize(){
     best:{cps:0,gapMs:100,maxPerTick:1,mode:'weave'},
     ewma:{fail:0,cps:0,init:false},
     adapt:{score:0,goodStreak:0,badStreak:0,coolUntil:0,target:100},
-    // Singularity 92: 1 cast/tick, hỏi lại 100ms (~10/s cap).
-    rate:{maxPerSec:10,minGapMs:100,windowStart:0,windowCount:0,lastAt:0,skips:0,trips:0},
+    // Singularity 92: 1 cast/tick; basic CD~0 nên lastBasicAt + BASIC_GAP siết riêng.
+    rate:{maxPerSec:8,minGapMs:100,windowStart:0,windowCount:0,lastAt:0,lastBasicAt:0,skips:0,trips:0},
     hitWin:{enabled:false,n:4,nLocked:false,hits:[],pending:false,retargets:0,ok:0,fail:0,lastAt:0,minGapMs:2000,lastResult:''},
     still:{x:null,y:null,at:0,still:false},
     selfStill:{x:null,y:null,at:0,still:false},
@@ -198,12 +198,13 @@ export function initialize(){
     return {casts,fail,readyMiss,th,basic,firedSum,cps,samples:rows.length};
   }
 
-  // Singularity 92: hỏi lại 100ms, 1 cast/tick qua timer (không đệ quy sync).
+  // Singularity 92: hỏi lại 100ms (Tuyệt Học); skill thường CD mặc định 0ms → BASIC_GAP 500ms.
   const TARGET_GAP=100;
+  const BASIC_GAP_MS=500;
   const GAP_OPT_MAX=5000;
   const STILL_EPS=8;
   const EWMA_A=0.28;
-  const SAFE_MAX_PER_SEC=10;
+  const SAFE_MAX_PER_SEC=8;
   const SAFE_MAX_PER_TICK=1;
   function rateCap(){
     const n=Number(W.KVPV_MAX_CASTS_PER_SEC);
@@ -240,17 +241,25 @@ export function initialize(){
     W.KVPV_RECURSIVE_CAST_STILL_PAIR=S.pairStill;
     return S.pairStill;
   }
+  function basicPaceLeft(){
+    if(!S.rate.lastBasicAt)return 0;
+    return Math.max(0,BASIC_GAP_MS-(Date.now()-S.rate.lastBasicAt));
+  }
   function continuousPoll(selector,fired){
-    // Đứng im đôi: giữ đúng 100ms — không rút theo ready (tránh xả nhanh dần).
-    if(S.pairStill)return TARGET_GAP;
+    // Sau skill thường (CD~0): nghỉ đủ BASIC_GAP — tránh xả liên tục → disconnect.
+    if(fired>0&&isBasic(S.lastSkill))return Math.max(TARGET_GAP,BASIC_GAP_MS);
+    if(S.pairStill)return Math.max(TARGET_GAP,basicPaceLeft()||TARGET_GAP);
     let poll=TARGET_GAP;
     if(fired===0){
+      const basicWait=basicPaceLeft();
+      if(basicWait>0&&S.reason==='basic_pace')poll=Math.max(poll,basicWait);
       const ready=nextReadyWait(selector);
       if(ready!=null)poll=Math.max(TARGET_GAP,Math.min(GAP_OPT_MAX,Math.ceil(ready)));
       if(S.reason==='rate_cap'){
         const since=Date.now()-(S.rate.lastAt||0);
         poll=Math.max(poll,Math.max(0,minSendGap()-since));
       }
+      if(basicWait>0)poll=Math.max(poll,basicWait);
     }
     return Math.max(TARGET_GAP,poll);
   }
@@ -450,13 +459,23 @@ export function initialize(){
 
   function castOnce(combat,selector,target,selfRole){
     if(!castBudgetOk())return {ok:false,reason:'rate_cap'};
-    const skill=Number(pickSkill(selector));
+    // Ưu tiên Tuyệt Học khi skill thường còn trong BASIC_GAP (CD thường = 0ms).
+    let skill=0;
+    if(S.mode==='weave'||S.mode==='all'){
+      const th=Number(pickTuyetHoc(selector));
+      if(th>0)skill=th;
+      else if(basicPaceLeft()>0)return {ok:false,reason:'basic_pace'};
+      else skill=Number(S.mode==='weave'?pickBasic(selector):pickSkill(selector));
+    }else{
+      skill=Number(pickSkill(selector));
+    }
     if(!(skill>0)){
       const reason=S.mode==='tuyetHoc'?'no_ready_tuyet_hoc':S.mode==='basic'?'no_ready_basic':'no_ready_skill';
       return {ok:false,reason};
     }
     if(S.mode==='tuyetHoc'&&!isTh(skill))return {ok:false,reason:'skip_non_th_'+skill};
     if(S.mode==='basic'&&!isBasic(skill))return {ok:false,reason:'skip_non_basic_'+skill};
+    if(isBasic(skill)&&basicPaceLeft()>0)return {ok:false,reason:'basic_pace'};
     const aim=applySkillTarget(combat,selfRole,target,skill);
     if(!aim.ok)return {ok:false,reason:'target_kind_'+aim.tk};
     if(aim.tk!==SKILL_SELF&&combat.target!==target&&combat.target!==aim.dest){
@@ -476,7 +495,7 @@ export function initialize(){
     noteHitCast();
     S.casts++;S.lastSkill=skill;S.lastAt=Date.now();
     if(isTh(skill))S.thCasts++;
-    if(isBasic(skill))S.basicCasts++;
+    if(isBasic(skill)){S.basicCasts++;S.rate.lastBasicAt=S.lastAt;}
     S.reason='cast_'+skill+(isTh(skill)?'_th':'')+(isBasic(skill)?'_basic':'')+'_tk'+aim.tk+(S.farRing?'_far':'');
     note('cast',{skill,fired:1});
     return {ok:true,skill};
@@ -649,7 +668,7 @@ export function initialize(){
     S.startedAt=Date.now();S.lastTuneAt=0;S.best={cps:0,gapMs:S.gapMs,maxPerTick:S.maxPerTick,mode:S.mode};
     S.ewma={fail:0,cps:0,init:false};
     S.adapt={score:0,goodStreak:0,badStreak:0,coolUntil:0,target:S.gapMs};
-    S.rate.windowStart=0;S.rate.windowCount=0;S.rate.lastAt=0;S.rate.skips=0;S.rate.trips=0;
+    S.rate.windowStart=0;S.rate.windowCount=0;S.rate.lastAt=0;S.rate.lastBasicAt=0;S.rate.skips=0;S.rate.trips=0;
     S.still={x:null,y:null,at:0,still:false};
     S.selfStill={x:null,y:null,at:0,still:false};
     S.pairStill=false;W.KVPV_RECURSIVE_CAST_STILL_PAIR=false;
@@ -692,7 +711,8 @@ export function initialize(){
       ewmaFail:Math.round(S.ewma.fail*1000)/1000,ewmaCps:Math.round(S.ewma.cps*100)/100,
       adaptScore:S.adapt.score,goodStreak:S.adapt.goodStreak,badStreak:S.adapt.badStreak,coolMs:coolLeft,
       rateCap:rateCap(),rateCount:S.rate.windowCount,rateSkips:S.rate.skips,rateTrips:S.rate.trips,
-      minGapMs:S.rate.minGapMs,minSendGap:minSendGap(),safeMaxPerTick:SAFE_MAX_PER_TICK,
+      minGapMs:S.rate.minGapMs,minSendGap:minSendGap(),basicGapMs:BASIC_GAP_MS,basicPaceLeft:basicPaceLeft(),
+      safeMaxPerTick:SAFE_MAX_PER_TICK,
       hitRetarget:S.hitWin.enabled,hitWindowN:hitWindowN(),hitWindowMs:hitWindowMs(),hitWinLocked:S.hitWin.nLocked,hitWinCount:S.hitWin.hits.length,
       hitRetargets:S.hitWin.retargets,hitRetargetOk:S.hitWin.ok,hitRetargetFail:S.hitWin.fail,hitWinLast:S.hitWin.lastResult,
       targetStill:S.still.still,selfStill:S.selfStill.still,pairStill:S.pairStill,
