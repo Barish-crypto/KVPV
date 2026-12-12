@@ -431,7 +431,7 @@ button.pill:disabled{opacity:.5;cursor:wait}
 </div>
 <div id="alerts" class="alerts"></div>
 <div id="root" class="grid"></div>
-<details id="logBox" class="logbox"><summary><span id="logTitle">Nhật ký thay đổi gần đây (0)</span><button class="btn" type="button" onclick="event.preventDefault();clearLogs()">Xóa log</button></summary><div id="logList" class="loglist">Chưa có sự kiện nào.</div></details>
+<details id="logBox" class="logbox"><summary><span id="logTitle">Nhật ký thay đổi gần đây (0)</span><span style="display:flex;gap:6px"><button class="btn" type="button" onclick="event.preventDefault();exportLogs()">Xuất log</button><button class="btn" type="button" onclick="event.preventDefault();exportAllSnapshots()">Xuất snapshot</button><button class="btn" type="button" onclick="event.preventDefault();clearLogs()">Xóa log</button></span></summary><div id="logList" class="loglist">Chưa có sự kiện nào.</div></details>
 <div id="toast" class="toast"></div>
 <script>
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -458,6 +458,23 @@ function pushLog(who,msg){
   renderLogs();
 }
 function clearLogs(){eventLogs.length=0;renderLogs();}
+function downloadJson(name,value){
+  const blob=new Blob([JSON.stringify(value,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download=name;a.click();URL.revokeObjectURL(url);
+}
+function exportLogs(){
+  if(!eventLogs.length){showToast('Chưa có log để xuất');return;}
+  downloadJson('kvpv-monitor-log-'+Date.now()+'.json',{at:Date.now(),entries:[...eventLogs]});
+  showToast('Đã xuất '+eventLogs.length+' dòng log');
+}
+function exportAllSnapshots(){
+  const rows=lastData?.rows||[];
+  if(!rows.length){showToast('Chưa có snapshot nhân vật');return;}
+  const payload={at:lastData?.at||Date.now(),latestBuildId:lastData?.latestBuildId||'',rows:rows.map(row=>({actor:row.actor,name:row.name,buildId:row.buildId,map:row.map,tqStage:row.tqStage,dailyJob:row.dailyJob,isDead:row.isDead,hpPct:row.hpPct,targetHpPct:row.targetHpPct,range310:row.range310,th300:row.th300,eventHold:row.eventHold,nightTqOnly:row.nightTqOnly,initErrors:row.initErrors,active:row.activeCount+'/'+row.total,onModules:(row.modules||[]).filter(m=>m.on).map(m=>m.g)}))};
+  downloadJson('kvpv-monitor-snapshots-'+Date.now()+'.json',payload);
+  showToast('Đã xuất snapshot '+rows.length+' nhân vật');
+}
 function renderLogs(){
   const title=document.getElementById('logTitle'),list=document.getElementById('logList');
   if(title)title.textContent='Nhật ký thay đổi gần đây ('+eventLogs.length+')';
