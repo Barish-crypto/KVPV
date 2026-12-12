@@ -5,8 +5,8 @@
  * Adaptive gap thông minh: EWMA CPS/fail, điểm sức khỏe, hysteresis + cool-down,
  * poll gần next-ready khi no_ready. Trần cast/s + minGap cứng chống disconnect.
  * Baseline 1s; thu về floor khi ổn (không vượt budget an toàn).
- * Thí nghiệm hit-window: giả thuyết server giới hạn n hit / n giây — khi đủ n cast
- * trong (n-1)s thì clear target rồi setTarget lại, thử reset cửa sổ hit.
+ * Hit-window baseline: server giới hạn n hit / n giây (n = rateCap, mặc định 12).
+ * Đủ n cast trong cửa sổ n giây → clear target rồi setTarget lại, thử reset cửa sổ.
  * Đứng xa 310 do keeper; agent chỉ cast + tự đo/tự sửa.
  */
 import {getKVPV_RECURSIVE_CAST as __getKVPV0,getKVPV_V1 as __getKVPV1} from '../api.mjs';
@@ -61,8 +61,8 @@ export function initialize(){
     adapt:{score:0,goodStreak:0,badStreak:0,coolUntil:0,target:1000},
     // Safe send budget: server drop khi spam cast (đồng bộ trần ~12–14/s của PvE).
     rate:{maxPerSec:12,minGapMs:50,windowStart:0,windowCount:0,lastAt:0,skips:0,trips:0},
-    // Hit-window retarget experiment: n hits in (n-1)s → drop+retarget same boss.
-    hitWin:{enabled:true,n:12,hits:[],pending:false,retargets:0,ok:0,fail:0,lastAt:0,minGapMs:2000,lastResult:''},
+    // Hit-window baseline: n hits / n seconds (n bám rateCap) → drop+retarget same boss.
+    hitWin:{enabled:true,n:12,nLocked:false,hits:[],pending:false,retargets:0,ok:0,fail:0,lastAt:0,minGapMs:2000,lastResult:''},
     agent:{starts:0,rearms:0,delegates:0}
   };
 
@@ -366,14 +366,20 @@ export function initialize(){
     }
   }
 
+  function hitWindowN(){
+    if(S.hitWin.nLocked)return Math.max(2,Math.floor(Number(S.hitWin.n)||12));
+    const n=rateCap();
+    S.hitWin.n=Math.max(2,n);
+    return S.hitWin.n;
+  }
+  // Baseline: n hit trong n giây.
   function hitWindowMs(){
-    const n=Math.max(2,Math.floor(Number(S.hitWin.n)||12));
-    return (n-1)*1000;
+    return hitWindowN()*1000;
   }
   function noteHitCast(){
     if(S.hitWin.enabled===false)return;
     const now=Date.now();
-    const n=Math.max(2,Math.floor(Number(S.hitWin.n)||12));
+    const n=hitWindowN();
     const win=hitWindowMs();
     S.hitWin.hits.push(now);
     while(S.hitWin.hits.length&&now-S.hitWin.hits[0]>win)S.hitWin.hits.shift();
@@ -473,7 +479,7 @@ export function initialize(){
       const fired=burstTick(combat,selector,target,0);
       // castOnce đã note từng cast — không note lại cả burst (tránh lệch windowCps/autoTune).
       if(S.autoTune)tune(0);
-      // Đủ n hit trong (n-1)s → bỏ target rồi gắn lại, thử reset cửa sổ hit server.
+      // Đủ n hit trong n giây (baseline) → bỏ target rồi gắn lại, thử reset cửa sổ.
       if(maybeRetarget(combat,target,r)){
         schedule(gen,depth+1,Math.max(40,Math.min(120,S.gapMs)));
         return;
@@ -561,6 +567,7 @@ export function initialize(){
       const n=Number(options.hitWindowN);
       if(!Number.isFinite(n)||n<2||n>100)throw Error('hitWindowN must be 2..100');
       S.hitWin.n=Math.floor(n);
+      S.hitWin.nLocked=true;
     }
     if(options.hitRetargetGapMs!=null){
       const g=Number(options.hitRetargetGapMs);
@@ -587,6 +594,7 @@ export function initialize(){
     S.rate.windowStart=0;S.rate.windowCount=0;S.rate.lastAt=0;S.rate.skips=0;S.rate.trips=0;
     S.hitWin.hits.length=0;S.hitWin.pending=false;S.hitWin.retargets=0;S.hitWin.ok=0;S.hitWin.fail=0;S.hitWin.lastAt=0;S.hitWin.lastResult='';
     if(options?.hitRetarget==null)S.hitWin.enabled=true;
+    if(options?.hitWindowN==null){S.hitWin.nLocked=false;S.hitWin.n=Math.max(2,rateCap());}
     S.agent.starts++;
     S.gen++;
     ensureArmWatch();
@@ -621,7 +629,7 @@ export function initialize(){
       ewmaFail:Math.round(S.ewma.fail*1000)/1000,ewmaCps:Math.round(S.ewma.cps*100)/100,
       adaptScore:S.adapt.score,goodStreak:S.adapt.goodStreak,badStreak:S.adapt.badStreak,coolMs:coolLeft,
       rateCap:rateCap(),rateCount:S.rate.windowCount,rateSkips:S.rate.skips,rateTrips:S.rate.trips,minGapMs:S.rate.minGapMs,
-      hitRetarget:S.hitWin.enabled,hitWindowN:S.hitWin.n,hitWindowMs:hitWindowMs(),hitWinCount:S.hitWin.hits.length,
+      hitRetarget:S.hitWin.enabled,hitWindowN:hitWindowN(),hitWindowMs:hitWindowMs(),hitWinLocked:S.hitWin.nLocked,hitWinCount:S.hitWin.hits.length,
       hitRetargets:S.hitWin.retargets,hitRetargetOk:S.hitWin.ok,hitRetargetFail:S.hitWin.fail,hitWinLast:S.hitWin.lastResult,
       best:S.best,tuneReason:S.tuneReason,agent:{...S.agent},
       lastSkill:S.lastSkill,lastAt:S.lastAt,distance:S.distance,
