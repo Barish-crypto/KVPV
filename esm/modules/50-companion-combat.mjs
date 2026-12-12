@@ -874,11 +874,16 @@ __esmLocal13=setRide;
 __esmLocal14=setMansion;
 
 
+  function singularityStillHold(){
+    // Đứng im đôi + singularity: companion không xả theo — đó là nguồn "càng đánh càng nhanh" → disconnect.
+    return W.KVPV_RECURSIVE_CAST_RUNNING===true&&W.KVPV_RECURSIVE_CAST_STILL_PAIR===true;
+  }
+
   function onPlayerCast(targetId,skillId){try{
 
     if(S.dispatching)stackDiag.reentries++;
-    // Singularity cast đang gửi: không follow trên cùng stack native (call stack + disconnect).
-    if(W.KVPV_RECURSIVE_CAST_SENDING===true)return;
+    // Singularity cast đang gửi / đứng im đôi: không follow (call stack + xả skill).
+    if(W.KVPV_RECURSIVE_CAST_SENDING===true||singularityStillHold())return;
     if(!S.enabled||S.dispatching||S.stackBlocked||!owned()||!(scope()||globalScope(S.role)))return;
 
     const role=S.role,master=component(role,'_Het'),target=master?.target,id=Number(skillId);
@@ -899,6 +904,7 @@ __esmLocal15=onPlayerCast;
   // and special skills; only native readiness, animation and range admit casts.
   function dispatchNativeCompanions(role,target){
     if(S.dispatching)stackDiag.reentries++;
+    if(singularityStillHold()){S.reason='singularity_still_yield';return;}
     const master=component(role,'_Het');
     if(!S.enabled||S.dispatching||S.stackBlocked||!owned()||!(scope()||globalScope(role))||inRoad()||
       W._Ba?._rJ?._O$?.ins?.isDead===true||!live(role)||Number(prop(role,'type'))!==4||
@@ -1132,7 +1138,7 @@ __esmLocal18=follow;
   // the global send budget still decide each cast, so a blocked follow ends
   // the burst immediately instead of spinning into the server.
   function followBurst(key,type,role,target){
-    if(W.KVPV_RECURSIVE_CAST_SENDING===true)return 0;
+    if(W.KVPV_RECURSIVE_CAST_SENDING===true||singularityStillHold())return 0;
     const configured=Math.max(1,Math.min(4,Math.floor(Number(tempo.castsPerPoll)||1)));
     const recovering=Date.now()<Number(stackRecovery.reducedUntil||0);
     const singularityOn=W.KVPV_RECURSIVE_CAST_RUNNING===true;

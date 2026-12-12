@@ -1,8 +1,8 @@
 /* ===== KVPV SRC =====
  * Singularity recursive cast agent. KVPV_RECURSIVE_CAST.
  * Bot: id=singularity-cast, role=singularity-cast.
- * Không bắt buộc đánh liên tục: 1 cast/tick, hỏi lại ~2s (~0.5/s), timer — không đệ quy sync.
- * KVPV_RECURSIVE_CAST_SENDING chặn companion re-enter 1039. Weave + autoTune. Đứng 310 do keeper.
+ * 1 cast/tick, hỏi lại ~2s; đứng im đôi → pace cứng + STILL_PAIR để companion yield (chống xả nhanh → DC).
+ * SENDING chặn re-enter 1039. Weave + autoTune. Đứng 310 do keeper.
  */
 import {getKVPV_RECURSIVE_CAST as __getKVPV0,getKVPV_V1 as __getKVPV1} from '../api.mjs';
 export function call_KVPV_RECURSIVE_CAST_start(...args){const target=globalThis["KVPV_RECURSIVE_CAST"];const fn=globalThis["KVPV_RECURSIVE_CAST"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_RECURSIVE_CAST.start is not available");return Reflect.apply(fn,target,args);}
@@ -58,6 +58,8 @@ export function initialize(){
     rate:{maxPerSec:1,minGapMs:2000,windowStart:0,windowCount:0,lastAt:0,skips:0,trips:0},
     hitWin:{enabled:false,n:4,nLocked:false,hits:[],pending:false,retargets:0,ok:0,fail:0,lastAt:0,minGapMs:2000,lastResult:''},
     still:{x:null,y:null,at:0,still:false},
+    selfStill:{x:null,y:null,at:0,still:false},
+    pairStill:false,
     targetType:null,
     lastTargetKind:0,
     agent:{starts:0,rearms:0,delegates:0}
@@ -221,20 +223,27 @@ export function initialize(){
   function effectiveFloor(){
     return TARGET_GAP;
   }
-  function noteTargetPos(b){
-    if(!b){S.still.still=false;return false;}
-    const prevX=S.still.x,prevY=S.still.y;
+  function notePosStill(slot,p){
+    if(!p){slot.still=false;return false;}
+    const prevX=slot.x,prevY=slot.y;
     if(!Number.isFinite(prevX)||!Number.isFinite(prevY)){
-      S.still.x=b.x;S.still.y=b.y;S.still.at=Date.now();S.still.still=true;
+      slot.x=p.x;slot.y=p.y;slot.at=Date.now();slot.still=true;
       return true;
     }
-    const moved=Math.hypot(b.x-prevX,b.y-prevY)>STILL_EPS;
-    if(moved){S.still.x=b.x;S.still.y=b.y;S.still.at=Date.now();S.still.still=false;return false;}
-    S.still.still=true;
+    const moved=Math.hypot(p.x-prevX,p.y-prevY)>STILL_EPS;
+    if(moved){slot.x=p.x;slot.y=p.y;slot.at=Date.now();slot.still=false;return false;}
+    slot.still=true;
     return true;
   }
+  function publishPairStill(){
+    S.pairStill=!!(S.still.still&&S.selfStill.still);
+    // Companion đọc cờ này: đứng im đôi → nhường cast, tránh xả skill tăng tốc → disconnect.
+    W.KVPV_RECURSIVE_CAST_STILL_PAIR=S.pairStill;
+    return S.pairStill;
+  }
   function continuousPoll(selector,fired){
-    // Timer thưa — không ép đánh liên tục; không gọi step() sync.
+    // Timer thưa cố định khi đứng im đôi — không rút ngắn theo ready (tránh xả nhanh dần).
+    if(S.pairStill)return TARGET_GAP;
     let poll=TARGET_GAP;
     if(fired===0){
       const ready=nextReadyWait(selector);
@@ -516,14 +525,21 @@ export function initialize(){
       const a=pos(r),b=pos(target);
       const d=a&&b?Math.hypot(a.x-b.x,a.y-b.y):NaN;
       S.distance=Number.isFinite(d)?Math.round(d*100)/100:null;
-      noteTargetPos(b);
+      notePosStill(S.still,b);
+      notePosStill(S.selfStill,a);
+      const pairStill=publishPairStill();
       S.farRing=!!scopeKind();
       if(!canCastRange(combat,d,S.farRing)){
         S.reason='out_of_range';note('fail',{skill:'out_of_range',fired:0});
         if(S.autoTune)tune(0);
-        schedule(gen,depth+1,16);return;
+        schedule(gen,depth+1,pairStill?TARGET_GAP:16);return;
       }
-      // 1 cast rồi nhả stack qua timer — đứng im vẫn liên tục, không while/burst sync.
+      // Đứng im đôi: tối đa 1 cast rồi nghỉ đủ TARGET_GAP — không xả theo CD sẵn.
+      if(pairStill&&S.rate.lastAt>0&&Date.now()-S.rate.lastAt<TARGET_GAP){
+        S.reason='pair_still_pace';
+        schedule(gen,depth+1,TARGET_GAP-(Date.now()-S.rate.lastAt));
+        return;
+      }
       const fired=burstTick(combat,selector,target,r);
       if(S.autoTune)tune(0);
       if(maybeRetarget(combat,target,r)){
@@ -531,7 +547,7 @@ export function initialize(){
         return;
       }
       if(fired===0&&S.reason==='rate_cap'){
-        S.adapt.coolUntil=Math.max(S.adapt.coolUntil,Date.now()+Math.max(200,rateFloorMs()));
+        S.adapt.coolUntil=Math.max(S.adapt.coolUntil,Date.now()+TARGET_GAP);
       }
       schedule(gen,depth+1,continuousPoll(selector,fired));
     }catch(e){
@@ -636,6 +652,8 @@ export function initialize(){
     S.adapt={score:0,goodStreak:0,badStreak:0,coolUntil:0,target:S.gapMs};
     S.rate.windowStart=0;S.rate.windowCount=0;S.rate.lastAt=0;S.rate.skips=0;S.rate.trips=0;
     S.still={x:null,y:null,at:0,still:false};
+    S.selfStill={x:null,y:null,at:0,still:false};
+    S.pairStill=false;W.KVPV_RECURSIVE_CAST_STILL_PAIR=false;
     S.hitWin.hits.length=0;S.hitWin.pending=false;S.hitWin.retargets=0;S.hitWin.ok=0;S.hitWin.fail=0;S.hitWin.lastAt=0;S.hitWin.lastResult='';
     if(options?.hitRetarget==null)S.hitWin.enabled=false;
     if(options?.hitWindowN==null){S.hitWin.nLocked=false;S.hitWin.n=Math.max(2,rateCap());}
@@ -650,6 +668,7 @@ export function initialize(){
     // Manual/agent/reinit tắt singularity auto-rearm; chỉ rearm/agent_rearm giữ cờ để watch đá lại.
     if(reason!=='rearm'&&reason!=='agent_rearm')S.singularity=false;
     S.enabled=false;W.KVPV_RECURSIVE_CAST_RUNNING=false;W.KVPV_RECURSIVE_CAST_SENDING=false;
+    W.KVPV_RECURSIVE_CAST_STILL_PAIR=false;S.pairStill=false;
     S.gen++;clearTimer();
     if(!S.singularity)clearArmTimer();
     S.reason=reason;return status();
@@ -677,7 +696,8 @@ export function initialize(){
       minGapMs:S.rate.minGapMs,minSendGap:minSendGap(),safeMaxPerTick:SAFE_MAX_PER_TICK,
       hitRetarget:S.hitWin.enabled,hitWindowN:hitWindowN(),hitWindowMs:hitWindowMs(),hitWinLocked:S.hitWin.nLocked,hitWinCount:S.hitWin.hits.length,
       hitRetargets:S.hitWin.retargets,hitRetargetOk:S.hitWin.ok,hitRetargetFail:S.hitWin.fail,hitWinLast:S.hitWin.lastResult,
-      targetStill:S.still.still,best:S.best,tuneReason:S.tuneReason,agent:{...S.agent},
+      targetStill:S.still.still,selfStill:S.selfStill.still,pairStill:S.pairStill,
+      best:S.best,tuneReason:S.tuneReason,agent:{...S.agent},
       lastSkill:S.lastSkill,lastAt:S.lastAt,distance:S.distance,
       targetType:S.targetType,lastTargetKind:S.lastTargetKind,
       farRing:S.farRing,validRange:S.validRange,reason:S.reason,error:S.error
