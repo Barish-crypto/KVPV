@@ -44,6 +44,10 @@ function checkGit(){void gitAutoUpdate().then(r=>{if(r.status==='updated')state(
 
 if(process.argv[2]!=='chrome-extension://'+id+'/')process.exit(2);
 
+/* User order: no auto rebuild/reload when sources change. Initial connect and
+   explicit `{type:'sync'}` still load/emit the current FULL artifact. */
+const AUTO_REBUILD_ON_FILE_CHANGE=false;
+
 let active=false,building=false,queued=false,debounce=null,current=null,watchers=[],relayTimer=null,heartbeatTimer=null,profileSignature=null;
 
 /* Native messaging writes are queued so a 3.7 MB bundle cannot flood the pipe
@@ -78,11 +82,15 @@ function build(){if(!active)return;if(building){queued=true;return;}building=tru
 
  });}
 
-function changed(){clearTimeout(debounce);debounce=setTimeout(()=>{debounce=null;build();},150);}
+function changed(){
+ if(!AUTO_REBUILD_ON_FILE_CHANGE)return;
+ clearTimeout(debounce);debounce=setTimeout(()=>{debounce=null;build();},150);
+}
 
 function start(){if(active){if(current&&!building)emitFull();return;}active=true;
 
- watchers=watchSources(root,changed);updateTimer=setInterval(checkGit,300000);setTimeout(checkGit,15000);relayTimer=setInterval(()=>{try{const profiles=readDesktopControls(root),key=profileKey(profiles);/* The 27 KB profile used to be re-sent over native messaging every second even when unchanged; emitFull() already delivers it on every watch/reconnect, and a real edit changes profileKey. */if(key!==profileSignature)emitProfiles(profiles,key);}catch(_){}},1000);
+ watchers=AUTO_REBUILD_ON_FILE_CHANGE?watchSources(root,changed):[];
+ updateTimer=setInterval(checkGit,300000);setTimeout(checkGit,15000);relayTimer=setInterval(()=>{try{const profiles=readDesktopControls(root),key=profileKey(profiles);/* The 27 KB profile used to be re-sent over native messaging every second even when unchanged; emitFull() already delivers it on every watch/reconnect, and a real edit changes profileKey. */if(key!==profileSignature)emitProfiles(profiles,key);}catch(_){}},1000);
  heartbeatTimer=setInterval(()=>send({type:'heartbeat',at:Date.now()}),30000);build();}
 
 const parser=new Parser(message=>{if(message.type==='watch')start();else if(message.type==='sync'&&active){if(current&&!building)emitFull();else if(!building)build();}});
