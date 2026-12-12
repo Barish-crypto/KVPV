@@ -12,6 +12,7 @@ export function call_KVPV_RECURSIVE_CAST_configure(...args){const target=globalT
 
 export function initialize(){
   const W=globalThis;
+  try{W.KVPV_RECURSIVE_CAST?.stop?.('reinit');}catch(_){}
   const FAR=Object.freeze(['THIEN_QUAN','LINH_LUNG','PHU_VAN']);
   const MODES=Object.freeze(['all','tuyetHoc','basic','weave']);
   const WIN=40;
@@ -96,17 +97,22 @@ export function initialize(){
   function filterRows(list,pred){
     return (Array.isArray(list)?list:[]).filter(r=>pred(Number(r?.[0])));
   }
-  function rosterIds(selector,pred,cursorKey){
+  function rowReady(row,now){
+    const readyAt=Number(Array.isArray(row)?row[1]:NaN);
+    return Number.isFinite(readyAt)&&readyAt<=now;
+  }
+  // Chỉ _rtt/_wet: skill học ngoài selector native không cast được.
+  function rosterIds(selector,pred,cursorKey,readyOnly){
     const ids=[];const seen=new Set();
+    const now=Date.now();
     const push=row=>{
       const id=Number(Array.isArray(row)?row[0]:row);
       if(!pred(id)||seen.has(id))return;
+      if(readyOnly&&!rowReady(row,now))return;
       seen.add(id);ids.push(id);
     };
     for(const row of filterRows(selector._rtt,pred))push(row);
     for(const row of filterRows(selector._wet,pred))push(row);
-    const learned=W._vX?.ins?.skills??W._Ba?._rJ?._O$?.ins?.skills??[];
-    for(const row of (Array.isArray(learned)?learned:[]))push(row);
     if(!ids.length)return ids;
     const start=S[cursorKey]%ids.length;
     return ids.slice(start).concat(ids.slice(0,start));
@@ -121,15 +127,16 @@ export function initialize(){
     if(!active.length&&!common.length)return -1;
     if(typeof selector._f7t==='function'){
       try{
-        const chosen=Number(selector._f7t(active,common,1));
+        const chosen=Number(selector._f7t.call(selector,active,common,1));
         if(pred(chosen)){
-          const roster=rosterIds(selector,pred,cursorKey);
+          const roster=rosterIds(selector,pred,cursorKey,false);
           advanceCursor(cursorKey,chosen,roster);
           return chosen;
         }
       }catch(_){}
     }
-    const roster=rosterIds(selector,pred,cursorKey);
+    // Không fallback skill đang CD — tránh spam cast hụt khi _f7t trả -1.
+    const roster=rosterIds(selector,pred,cursorKey,true);
     if(!roster.length)return -1;
     const id=roster[0];
     advanceCursor(cursorKey,id,roster);
@@ -266,8 +273,8 @@ export function initialize(){
         if(S.autoTune)tune(0);
         schedule(gen,depth+1,8);return;
       }
-      const fired=burstTick(combat,selector,target,0);
-      if(fired>0)note('cast',{skill:S.lastSkill,fired});
+      burstTick(combat,selector,target,0);
+      // castOnce đã note từng cast — không note lại cả burst (tránh lệch windowCps/autoTune).
       if(S.autoTune)tune(0);
       // Luôn poll 1ms khi đang combat; không đội gap khi no_ready.
       schedule(gen,depth+1,Math.max(1,S.gapMs));
@@ -320,14 +327,17 @@ export function initialize(){
     S.startedAt=Date.now();S.lastTuneAt=0;S.best={cps:0,gapMs:S.gapMs,maxPerTick:S.maxPerTick,mode:S.mode};
     S.agent.starts++;
     S.gen++;
+    ensureArmWatch();
     clearTimer();
     step(S.gen,0);
     return status();
   }
   function stop(reason='stop'){
-    // Manual stop tắt singularity auto-rearm; agent stop vẫn có thể rearm nếu singularity=true và reason=rearm.
+    // Manual/agent/reinit tắt singularity auto-rearm; chỉ rearm/agent_rearm giữ cờ để watch đá lại.
     if(reason!=='rearm'&&reason!=='agent_rearm')S.singularity=false;
-    S.enabled=false;S.gen++;clearTimer();S.reason=reason;return status();
+    S.enabled=false;S.gen++;clearTimer();
+    if(!S.singularity)clearArmTimer();
+    S.reason=reason;return status();
   }
   function configure(config={}){
     applyOptions(config);
@@ -384,7 +394,15 @@ export function initialize(){
     if(typeof set!=='function')return;
     S.armTimer=set(()=>{
       if(!S.singularity)return;
-      if(S.enabled)return;
+      if(S.enabled){
+        // Timer mất nhưng enabled còn: đá lại step, không reset counter.
+        if(S.timer==null){
+          S.agent.rearms++;
+          S.reason='agent_kick';
+          step(S.gen,S.depth||0);
+        }
+        return;
+      }
       armSingularity('agent_rearm');
     },1000);
   }
