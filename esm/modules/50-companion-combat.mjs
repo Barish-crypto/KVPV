@@ -877,6 +877,8 @@ __esmLocal14=setMansion;
   function onPlayerCast(targetId,skillId){try{
 
     if(S.dispatching)stackDiag.reentries++;
+    // Singularity cast đang gửi: không follow trên cùng stack native (call stack + disconnect).
+    if(W.KVPV_RECURSIVE_CAST_SENDING===true)return;
     if(!S.enabled||S.dispatching||S.stackBlocked||!owned()||!(scope()||globalScope(S.role)))return;
 
     const role=S.role,master=component(role,'_Het'),target=master?.target,id=Number(skillId);
@@ -1130,9 +1132,11 @@ __esmLocal18=follow;
   // the global send budget still decide each cast, so a blocked follow ends
   // the burst immediately instead of spinning into the server.
   function followBurst(key,type,role,target){
+    if(W.KVPV_RECURSIVE_CAST_SENDING===true)return 0;
     const configured=Math.max(1,Math.min(4,Math.floor(Number(tempo.castsPerPoll)||1)));
     const recovering=Date.now()<Number(stackRecovery.reducedUntil||0);
-    const limit=recovering?1:((S.continuous||key==='fuwa'||key==='ride')?configured:1);
+    const singularityOn=W.KVPV_RECURSIVE_CAST_RUNNING===true;
+    const limit=recovering||singularityOn?1:((S.continuous||key==='fuwa'||key==='ride')?configured:1);
     let casts=0;
     for(let index=0;index<limit;index++){
       const before=S.attempts;

@@ -1,12 +1,10 @@
 /* ===== KVPV SRC =====
  * Singularity recursive cast agent. KVPV_RECURSIVE_CAST.
  * Bot: id=singularity-cast, role=singularity-cast.
- * Tự start mode đệ quy ngay khi initialize (hỏi lại 10000s, box 12, weave, autoTune).
- * Mỗi tick tối đa 12 cast, rồi chờ 10000s hỏi lại; không spam setTarget nếu đã đúng đích.
- * Hit-window baseline: server giới hạn n hit / n giây (n = rateCap, mặc định 12).
- * Đủ n cast trong cửa sổ n giây → clear target rồi setTarget lại, thử reset cửa sổ.
- * Target nhiều loại: entity type 0/1 (PvE); skill targetKind từ cfg[15] (0 địch, 1 tự).
- * Đứng xa 310 do keeper; agent chỉ cast + tự đo/tự sửa.
+ * Anti-disconnect: 1 cast/tick (for/while), hỏi lại 10000s, weave, autoTune.
+ * Trong lúc combat.combat đặt KVPV_RECURSIVE_CAST_SENDING để companion không re-enter 1039.
+ * Không spam setTarget nếu đã đúng đích. Hit-window n hit / n giây → clear+retarget.
+ * Target: entity 0/1 PvE; skill targetKind cfg[15]. Đứng 310 do keeper.
  */
 import {getKVPV_RECURSIVE_CAST as __getKVPV0,getKVPV_V1 as __getKVPV1} from '../api.mjs';
 export function call_KVPV_RECURSIVE_CAST_start(...args){const target=globalThis["KVPV_RECURSIVE_CAST"];const fn=globalThis["KVPV_RECURSIVE_CAST"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_RECURSIVE_CAST.start is not available");return Reflect.apply(fn,target,args);}
@@ -46,7 +44,7 @@ export function initialize(){
     gapFloor:10000000,
     gapCeil:10000000,
     adaptiveGap:true,
-    maxPerTick:12,
+    maxPerTick:1,
     gen:0,
     distance:null,
     farRing:false,
@@ -55,12 +53,12 @@ export function initialize(){
     basicCursor:0,
     window:[],
     lastTuneAt:0,
-    best:{cps:0,gapMs:10000000,maxPerTick:12,mode:'weave'},
+    best:{cps:0,gapMs:10000000,maxPerTick:1,mode:'weave'},
     ewma:{fail:0,cps:0,init:false},
     adapt:{score:0,goodStreak:0,badStreak:0,coolUntil:0,target:10000000},
-    // 12 cast/tick rồi hỏi lại 10000s.
-    rate:{maxPerSec:12,minGapMs:0,windowStart:0,windowCount:0,lastAt:0,skips:0,trips:0},
-    hitWin:{enabled:true,n:12,nLocked:false,hits:[],pending:false,retargets:0,ok:0,fail:0,lastAt:0,minGapMs:10000000,lastResult:''},
+    // Anti-disconnect: 1 cast/tick, hỏi lại 10000s.
+    rate:{maxPerSec:4,minGapMs:0,windowStart:0,windowCount:0,lastAt:0,skips:0,trips:0},
+    hitWin:{enabled:false,n:4,nLocked:false,hits:[],pending:false,retargets:0,ok:0,fail:0,lastAt:0,minGapMs:10000000,lastResult:''},
     targetType:null,
     lastTargetKind:0,
     agent:{starts:0,rearms:0,delegates:0}
@@ -200,11 +198,12 @@ export function initialize(){
     return {casts,fail,readyMiss,th,basic,firedSum,cps,samples:rows.length};
   }
 
-  // Hỏi lại 10000s; 12 cast/tick.
+  // Hỏi lại 10000s; 1 cast/tick (tránh bão packet + companion 1039).
   const TARGET_GAP=10000000;
+  const GAP_OPT_MAX=10000000;
   const EWMA_A=0.28;
-  const SAFE_MAX_PER_SEC=12;
-  const SAFE_MAX_PER_TICK=12;
+  const SAFE_MAX_PER_SEC=4;
+  const SAFE_MAX_PER_TICK=1;
   function rateCap(){
     const n=Number(W.KVPV_MAX_CASTS_PER_SEC);
     if(Number.isFinite(n)&&n>=1&&n<=100)return Math.floor(n);
@@ -310,7 +309,7 @@ export function initialize(){
     S.lastTuneAt=now;
     let changed=false;
 
-    if(S.maxPerTick!==SAFE_MAX_PER_TICK){S.maxPerTick=SAFE_MAX_PER_TICK;S.tuneReason='force_box_12';changed=true;}
+    if(S.maxPerTick!==SAFE_MAX_PER_TICK){S.maxPerTick=SAFE_MAX_PER_TICK;S.tuneReason='force_box_1';changed=true;}
     if(st.readyMiss>=4&&S.mode==='tuyetHoc'){S.mode='weave';S.tuneReason='th_starved_to_weave';changed=true;}
     else if(S.mode==='basic'){S.mode='weave';S.tuneReason='prefer_weave';changed=true;}
 
@@ -429,9 +428,15 @@ export function initialize(){
     if(aim.tk!==SKILL_SELF&&combat.target!==target&&combat.target!==aim.dest){
       return {ok:false,reason:'target_changed'};
     }
-    if(W.KVPV_SKILL_CAST_VERIFY?.cast)W.KVPV_SKILL_CAST_VERIFY.cast(skill,aim.dest||target,combat,'92-recursive-cast');
-    else{
-      try{combat.combat(skill,0,aim.tk);}catch(_){combat.combat(skill);}
+    // Chặn companion onPlayerCast re-enter cùng stack native combat (disconnect / call stack).
+    W.KVPV_RECURSIVE_CAST_SENDING=true;
+    try{
+      if(W.KVPV_SKILL_CAST_VERIFY?.cast)W.KVPV_SKILL_CAST_VERIFY.cast(skill,aim.dest||target,combat,'92-recursive-cast');
+      else{
+        try{combat.combat(skill,0,aim.tk);}catch(_){combat.combat(skill);}
+      }
+    }finally{
+      W.KVPV_RECURSIVE_CAST_SENDING=false;
     }
     noteCastSend();
     noteHitCast();
@@ -522,12 +527,12 @@ export function initialize(){
     if(!options||typeof options!=='object')return;
     if(options.gapFloor!=null){
       const f=Number(options.gapFloor);
-      if(!Number.isFinite(f)||f<1||f>5000)throw Error('gapFloor must be 1..5000');
+      if(!Number.isFinite(f)||f<1||f>GAP_OPT_MAX)throw Error('gapFloor must be 1..'+GAP_OPT_MAX);
       S.gapFloor=Math.floor(f);
     }
     if(options.gapCeil!=null){
       const c=Number(options.gapCeil);
-      if(!Number.isFinite(c)||c<1||c>5000)throw Error('gapCeil must be 1..5000');
+      if(!Number.isFinite(c)||c<1||c>GAP_OPT_MAX)throw Error('gapCeil must be 1..'+GAP_OPT_MAX);
       S.gapCeil=Math.floor(c);
     }
     if(S.gapFloor>S.gapCeil){
@@ -549,7 +554,7 @@ export function initialize(){
     }
     if(options.gapMs!=null){
       const g=Number(options.gapMs);
-      if(!Number.isFinite(g)||g<1||g>5000)throw Error('gapMs must be 1..5000');
+      if(!Number.isFinite(g)||g<1||g>GAP_OPT_MAX)throw Error('gapMs must be 1..'+GAP_OPT_MAX);
       S.gapMs=clampGap(g);
     }
     if(options.maxPerTick!=null){
@@ -599,7 +604,8 @@ export function initialize(){
     if(options?.singularity==null)S.singularity=true;
     if(options?.adaptiveGap==null)S.adaptiveGap=true;
     if(options?.maxPerSec==null)S.rate.maxPerSec=SAFE_MAX_PER_SEC;
-    S.enabled=true;S.reason='singularity_recursive';S.error='';S.tuneReason='gap_10000s_box12';
+    S.enabled=true;W.KVPV_RECURSIVE_CAST_RUNNING=true;
+    S.reason='singularity_recursive';S.error='';S.tuneReason='anti_dc_gap_10000s_box1';
     S.depth=0;S.maxDepth=0;S.tickDepth=0;S.maxTickDepth=0;
     S.casts=0;S.thCasts=0;S.basicCasts=0;S.ticks=0;S.tunes=0;
     S.lastSkill=0;S.thCursor=0;S.basicCursor=0;S.window.length=0;
@@ -608,7 +614,7 @@ export function initialize(){
     S.adapt={score:0,goodStreak:0,badStreak:0,coolUntil:0,target:S.gapMs};
     S.rate.windowStart=0;S.rate.windowCount=0;S.rate.lastAt=0;S.rate.skips=0;S.rate.trips=0;
     S.hitWin.hits.length=0;S.hitWin.pending=false;S.hitWin.retargets=0;S.hitWin.ok=0;S.hitWin.fail=0;S.hitWin.lastAt=0;S.hitWin.lastResult='';
-    if(options?.hitRetarget==null)S.hitWin.enabled=true;
+    if(options?.hitRetarget==null)S.hitWin.enabled=false;
     if(options?.hitWindowN==null){S.hitWin.nLocked=false;S.hitWin.n=Math.max(2,rateCap());}
     S.agent.starts++;
     S.gen++;
@@ -620,7 +626,8 @@ export function initialize(){
   function stop(reason='stop'){
     // Manual/agent/reinit tắt singularity auto-rearm; chỉ rearm/agent_rearm giữ cờ để watch đá lại.
     if(reason!=='rearm'&&reason!=='agent_rearm')S.singularity=false;
-    S.enabled=false;S.gen++;clearTimer();
+    S.enabled=false;W.KVPV_RECURSIVE_CAST_RUNNING=false;W.KVPV_RECURSIVE_CAST_SENDING=false;
+    S.gen++;clearTimer();
     if(!S.singularity)clearArmTimer();
     S.reason=reason;return status();
   }
