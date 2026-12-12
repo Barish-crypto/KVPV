@@ -1,0 +1,41 @@
+---
+description: KVPV Singularity — game tự xả skill; extension chỉ đứng xa 310 + điều khiển hoạt động
+alwaysApply: true
+---
+
+# KVPV Singularity
+
+## One job
+
+Game client đã tự tung skill. Extension **không** chọn skill, không gọi `selectSkill()` / `combat()`, không xây combo / TH300 / cast-stall / companion cast / PvP cast sender.
+
+Việc duy nhất về combat position: **đứng xa vòng 310** (`09-range-keeper310.mjs` / `KVPV_RANGE_KEEP310`) cùng far-scope / skill-pacing hỗ trợ khoảng cách. Không giả tầm skill, không claim combat lane để cast.
+
+## Keep
+
+- Standoff 310 + far-scope / TQ scope / pacing khoảng cách
+- Hoạt động: Daily (05–17 VN), Đêm chỉ TQ (22–05), Thiên Quan vào ải, Boss, Thần Thú Đảo, Chấm đỏ, nhiệm vụ, sự kiện
+- Dashboard local: `npm run monitor` → `http://127.0.0.1:3939` (bật/tắt module, preset)
+- Build: chỉ `npm run build`; không test/verify/live browser trừ khi user yêu cầu
+- Commit sau mỗi thay đổi code; không push trừ khi user yêu cầu; không tự F5/reload tab game
+
+## Never reintroduce
+
+- Module tung skill đã gỡ (TH300 / combat-engine / basic-outside / companion-combat / basic310 / tuyet-hoc / hitrun / transform cast / PvP cast controllers / cast-stall / ma-than rage cast paths, v.v.)
+- Preset / API / sender thứ hai cho skill
+- Focus spoof / CDP focus timers
+- Tự tiêu KNB
+- Báo cáo / dashboard inject trong game / diagnostics file mới (trừ artifact user yêu cầu)
+
+## Change discipline
+
+- Sửa canonical trong `esm/modules/*.mjs`; cập nhật `esm/index.mjs` + `esm/manifest.json` khi thêm/bớt/đổi thứ tự
+- Không sửa `windows-app/`
+- `src/` chỉ legacy — không dùng làm nguồn build
+- Tối ưu không đổi behavior, ownership, gate, policy
+- Minimal code: mở rộng module có sẵn; không wrapper/manager thừa
+---
+
+## Agent posture under Singularity
+
+Ưu tiên quyết định trong phạm vi trên; hỏi lại chỉ khi đụng phạm vi bị cấm hoặc yêu cầu mơ hồ giữa “chỉ 310” vs “giữ hoạt động”.
