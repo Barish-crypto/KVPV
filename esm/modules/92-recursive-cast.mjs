@@ -1,10 +1,9 @@
 /* ===== KVPV SRC =====
  * Singularity recursive cast agent. KVPV_RECURSIVE_CAST.
  * Bot: id=singularity-cast, role=singularity-cast.
- * Tự start mode đệ quy ngay khi initialize (gap baseline 100ms, box 20, weave, autoTune).
- * Adaptive gap thông minh: EWMA CPS/fail, điểm sức khỏe, hysteresis + cool-down,
- * poll gần next-ready khi no_ready. Trần cast/s + minGap cứng chống disconnect.
- * Baseline 100ms; thu về floor khi ổn (không vượt budget an toàn).
+ * Tự start mode đệ quy ngay khi initialize (gap baseline 100ms, box 1, weave, autoTune).
+ * Chống disconnect: 1 cast/tick (không burst đồng bộ), minGap≥100ms, trần ≤10/s,
+ * không setTarget lại nếu đã đúng đích; autoTune không được đẩy box lên 20.
  * Hit-window baseline: server giới hạn n hit / n giây (n = rateCap, mặc định 12).
  * Đủ n cast trong cửa sổ n giây → clear target rồi setTarget lại, thử reset cửa sổ.
  * Target nhiều loại: entity type 0/1 (PvE); skill targetKind từ cfg[15] (0 địch, 1 tự).
@@ -48,7 +47,7 @@ export function initialize(){
     gapFloor:50,
     gapCeil:100,
     adaptiveGap:true,
-    maxPerTick:20,
+    maxPerTick:1,
     gen:0,
     distance:null,
     farRing:false,
@@ -57,13 +56,13 @@ export function initialize(){
     basicCursor:0,
     window:[],
     lastTuneAt:0,
-    best:{cps:0,gapMs:100,maxPerTick:20,mode:'weave'},
+    best:{cps:0,gapMs:100,maxPerTick:1,mode:'weave'},
     ewma:{fail:0,cps:0,init:false},
     adapt:{score:0,goodStreak:0,badStreak:0,coolUntil:0,target:100},
-    // Safe send budget: server drop khi spam cast (đồng bộ trần ~12–14/s của PvE).
-    rate:{maxPerSec:12,minGapMs:50,windowStart:0,windowCount:0,lastAt:0,skips:0,trips:0},
-    // Hit-window baseline: n hits / n seconds (n bám rateCap) → drop+retarget same boss.
-    hitWin:{enabled:true,n:12,nLocked:false,hits:[],pending:false,retargets:0,ok:0,fail:0,lastAt:0,minGapMs:2000,lastResult:''},
+    // Safe send budget: 1 cast/tick + minGap + trần/s — tránh burst 0ms gây drop socket.
+    rate:{maxPerSec:10,minGapMs:100,windowStart:0,windowCount:0,lastAt:0,skips:0,trips:0},
+    // Hit-window: n hit / n s; retarget thưa để khỏi spam setTarget.
+    hitWin:{enabled:true,n:10,nLocked:false,hits:[],pending:false,retargets:0,ok:0,fail:0,lastAt:0,minGapMs:5000,lastResult:''},
     targetType:null,
     lastTargetKind:0,
     agent:{starts:0,rearms:0,delegates:0}
@@ -203,10 +202,11 @@ export function initialize(){
     return {casts,fail,readyMiss,th,basic,firedSum,cps,samples:rows.length};
   }
 
-  // Baseline gap 100ms; EWMA + điểm sức khỏe + hysteresis; trần cast chống disconnect.
+  // Baseline gap 100ms; 1 cast/tick; EWMA + trần cast chống disconnect.
   const TARGET_GAP=100;
   const EWMA_A=0.28;
-  const SAFE_MAX_PER_SEC=12;
+  const SAFE_MAX_PER_SEC=10;
+  const SAFE_MAX_PER_TICK=1;
   function rateCap(){
     const n=Number(W.KVPV_MAX_CASTS_PER_SEC);
     if(Number.isFinite(n)&&n>=1&&n<=100)return Math.floor(n);
@@ -216,9 +216,12 @@ export function initialize(){
   function rateFloorMs(){
     return Math.ceil(1000/Math.max(1,rateCap()));
   }
+  function minSendGap(){
+    return Math.max(100,Number(S.rate.minGapMs)||100,rateFloorMs(),TARGET_GAP);
+  }
   function effectiveFloor(){
     const cfg=Math.max(1,Number(S.gapFloor)||50);
-    return Math.max(cfg,rateFloorMs(),Math.max(1,Number(S.rate.minGapMs)||50));
+    return Math.max(cfg,minSendGap());
   }
   function clampGap(ms){
     const floor=effectiveFloor();
@@ -232,18 +235,21 @@ export function initialize(){
     if(!S.rate.windowStart||now-S.rate.windowStart>=1000){
       S.rate.windowStart=now;S.rate.windowCount=0;S.rate.skips=0;
     }
-    const minGap=Math.max(1,Number(S.rate.minGapMs)||50);
+    const minGap=minSendGap();
+    // lastAt có thể được cộng giả lập sau cast đồng bộ — chặn burst cùng ms.
     if(S.rate.lastAt>0&&now-S.rate.lastAt<minGap){S.rate.skips++;return false;}
     if(S.rate.windowCount>=rateCap()){S.rate.skips++;return false;}
     return true;
   }
   function noteCastSend(){
     const now=Date.now();
+    const minGap=minSendGap();
     if(!S.rate.windowStart||now-S.rate.windowStart>=1000){
       S.rate.windowStart=now;S.rate.windowCount=0;S.rate.skips=0;
     }
     S.rate.windowCount++;
-    S.rate.lastAt=now;
+    // Đặt lastAt tối thiểu now, và ≥ previous+minGap để cùng tick không lách budget.
+    S.rate.lastAt=Math.max(now, (S.rate.lastAt||0)+minGap);
   }
   function updateEwma(st){
     const total=Math.max(1,st.casts+st.fail);
@@ -347,7 +353,8 @@ export function initialize(){
     S.lastTuneAt=now;
     let changed=false;
 
-    if(S.maxPerTick<20){S.maxPerTick=20;S.tuneReason='force_box_20';changed=true;}
+    // Không bao giờ đẩy box > 1 — burst đồng bộ là nguyên nhân disconnect.
+    if(S.maxPerTick!==SAFE_MAX_PER_TICK){S.maxPerTick=SAFE_MAX_PER_TICK;S.tuneReason='force_box_safe_1';changed=true;}
     if(st.readyMiss>=4&&S.mode==='tuyetHoc'){S.mode='weave';S.tuneReason='th_starved_to_weave';changed=true;}
     else if(S.mode==='basic'){S.mode='weave';S.tuneReason='prefer_weave';changed=true;}
 
@@ -369,7 +376,7 @@ export function initialize(){
     if(changed){
       S.tunes++;
       note('tune',{skill:0,fired:0});
-      if(depth<3&&S.maxPerTick<20)tune(depth+1);
+      if(depth<3&&S.maxPerTick!==SAFE_MAX_PER_TICK)tune(depth+1);
     }
   }
 
@@ -414,10 +421,17 @@ export function initialize(){
     const tk=skillTargetKind(skillId);
     S.lastTargetKind=tk;
     const dest=tk===SKILL_SELF?selfRole:enemy;
-    if(!dest||typeof combat.setTarget!=='function')return {ok:false,tk};
+    if(!dest)return {ok:false,tk};
+    // Đã đúng đích + kind hợp lệ → không setTarget lại (tránh spam RPC disconnect).
+    if(combat.target===dest){
+      if(typeof combat.isValidTarget!=='function'||combat.isValidTarget(tk)===true){
+        return {ok:true,tk,dest,skipped:true};
+      }
+    }
+    if(typeof combat.setTarget!=='function')return {ok:false,tk};
     try{combat.setTarget(dest,tk);}catch(_){return {ok:false,tk};}
     if(typeof combat.isValidTarget==='function'&&combat.isValidTarget(tk)!==true)return {ok:false,tk};
-    return {ok:true,tk,dest};
+    return {ok:true,tk,dest,skipped:false};
   }
   // Clear bằng self-kind, gắn lại địch đúng targetKind (không hardcode 1 = self).
   function clearAndRetarget(combat,target,selfRole){
@@ -524,23 +538,23 @@ export function initialize(){
         schedule(gen,depth+1,Math.max(40,Math.min(120,S.gapMs)));
         return;
       }
-      // no_ready: poll sát next-ready; rate_cap: chờ minGap còn lại (không spam).
-      let poll=Math.max(1,S.gapMs);
+      // Poll ≥ minSendGap sau mọi cast — không bao giờ hỏi lại sớm hơn budget an toàn.
+      let poll=Math.max(minSendGap(),S.gapMs);
       if(fired===0&&S.reason==='rate_cap'){
         const since=Date.now()-(S.rate.lastAt||0);
-        const wait=Math.max(0,(Number(S.rate.minGapMs)||50)-since);
-        poll=clampGap(Math.max(wait||rateFloorMs(),S.gapMs));
-        S.adapt.coolUntil=Math.max(S.adapt.coolUntil,Date.now()+1200);
+        const wait=Math.max(0,minSendGap()-since);
+        poll=Math.max(minSendGap(),wait||minSendGap(),S.gapMs);
+        S.adapt.coolUntil=Math.max(S.adapt.coolUntil,Date.now()+1500);
       }else if(fired===0&&/no_ready/.test(String(S.reason||''))){
         const wait=nextReadyWait(selector);
-        if(wait!=null)poll=clampGap(Math.min(S.gapMs,Math.max(S.rate.minGapMs||50,wait+2)));
+        if(wait!=null)poll=Math.max(minSendGap(),Math.min(S.gapMs,Math.max(8,wait+2)));
       }
       schedule(gen,depth+1,poll);
     }catch(e){
       S.error=String(e?.message??e);S.reason='error';
       note('fail',{skill:'error',fired:0});
       if(S.autoTune){
-        S.gapMs=clampGap(S.gapCeil||TARGET_GAP);S.maxPerTick=20;S.tuneReason='error_keep_profile';
+        S.gapMs=clampGap(S.gapCeil||TARGET_GAP);S.maxPerTick=SAFE_MAX_PER_TICK;S.tuneReason='error_keep_profile';
         S.adapt.coolUntil=Date.now()+900;S.adapt.goodStreak=0;S.adapt.badStreak=1;
       }
       schedule(gen,depth+1,16);
@@ -583,8 +597,9 @@ export function initialize(){
     }
     if(options.maxPerTick!=null){
       const n=Number(options.maxPerTick);
+      // Trần cứng 1 để chống disconnect; configure >1 bị kẹp về 1.
       if(!Number.isFinite(n)||n<1||n>20)throw Error('maxPerTick must be 1..20');
-      S.maxPerTick=Math.floor(n);
+      S.maxPerTick=SAFE_MAX_PER_TICK;
     }
     if(options.mode!=null){
       const mode=String(options.mode);
@@ -619,12 +634,14 @@ export function initialize(){
   function start(options={}){
     applyOptions(options);
     if(options?.gapMs==null)S.gapMs=clampGap(S.gapCeil||TARGET_GAP);
-    if(options?.maxPerTick==null)S.maxPerTick=20;
+    S.maxPerTick=SAFE_MAX_PER_TICK;
     if(options?.mode==null)S.mode='weave';
     if(options?.autoTune==null)S.autoTune=true;
     if(options?.singularity==null)S.singularity=true;
     if(options?.adaptiveGap==null)S.adaptiveGap=true;
-    S.enabled=true;S.reason='singularity_recursive';S.error='';S.tuneReason='adaptive_gap_smart';
+    if(options?.minGapMs==null)S.rate.minGapMs=Math.max(100,Number(S.rate.minGapMs)||100);
+    if(options?.maxPerSec==null)S.rate.maxPerSec=SAFE_MAX_PER_SEC;
+    S.enabled=true;S.reason='singularity_recursive';S.error='';S.tuneReason='disconnect_safe_profile';
     S.depth=0;S.maxDepth=0;S.tickDepth=0;S.maxTickDepth=0;
     S.casts=0;S.thCasts=0;S.basicCasts=0;S.ticks=0;S.tunes=0;
     S.lastSkill=0;S.thCursor=0;S.basicCursor=0;S.window.length=0;
@@ -668,7 +685,8 @@ export function initialize(){
       castsPerSec:cps,windowCps:Math.round(st.cps*100)/100,windowFail:st.fail,windowCasts:st.casts,
       ewmaFail:Math.round(S.ewma.fail*1000)/1000,ewmaCps:Math.round(S.ewma.cps*100)/100,
       adaptScore:S.adapt.score,goodStreak:S.adapt.goodStreak,badStreak:S.adapt.badStreak,coolMs:coolLeft,
-      rateCap:rateCap(),rateCount:S.rate.windowCount,rateSkips:S.rate.skips,rateTrips:S.rate.trips,minGapMs:S.rate.minGapMs,
+      rateCap:rateCap(),rateCount:S.rate.windowCount,rateSkips:S.rate.skips,rateTrips:S.rate.trips,
+      minGapMs:S.rate.minGapMs,minSendGap:minSendGap(),safeMaxPerTick:SAFE_MAX_PER_TICK,
       hitRetarget:S.hitWin.enabled,hitWindowN:hitWindowN(),hitWindowMs:hitWindowMs(),hitWinLocked:S.hitWin.nLocked,hitWinCount:S.hitWin.hits.length,
       hitRetargets:S.hitWin.retargets,hitRetargetOk:S.hitWin.ok,hitRetargetFail:S.hitWin.fail,hitWinLast:S.hitWin.lastResult,
       best:S.best,tuneReason:S.tuneReason,agent:{...S.agent},
@@ -682,7 +700,7 @@ export function initialize(){
     if(!S.singularity)return status();
     if(S.enabled)return status();
     S.agent.rearms++;
-    return start({mode:'weave',gapMs:S.gapCeil||TARGET_GAP,maxPerTick:20,autoTune:true,adaptiveGap:true,singularity:true,reason:why||'singularity'});
+    return start({mode:'weave',gapMs:S.gapCeil||TARGET_GAP,maxPerTick:SAFE_MAX_PER_TICK,autoTune:true,adaptiveGap:true,singularity:true,reason:why||'singularity'});
   }
 
   function handleAgent(task){
