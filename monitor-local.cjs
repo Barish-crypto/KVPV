@@ -521,10 +521,13 @@ function toggleAuto(){
   else{nextRefreshAt=0;updateMeta();}
 }
 setInterval(()=>{
-  if(!autoRefresh||inFlight||!nextRefreshAt)return;
+  if(!autoRefresh||inFlight||!nextRefreshAt||document.hidden)return;
   if(Date.now()>=nextRefreshAt)refresh(false);
   else updateMeta();
 },1000);
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden&&autoRefresh&&!inFlight)refresh(false);
+});
 function onOtherToggle(actor,isOpen){if((document.getElementById('q').value||'').trim())return;if(isOpen)openOthers.add(actor);else openOthers.delete(actor);savePrefs();}
 async function toggleMod(btn,actor,id,nextOn){
   btn.disabled=true;
