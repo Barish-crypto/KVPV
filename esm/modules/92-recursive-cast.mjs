@@ -13,6 +13,7 @@ export function call_KVPV_RECURSIVE_CAST_configure(...args){const target=globalT
 
 export function initialize(){
   const W=globalThis;
+  const FAR=Object.freeze(['THIEN_QUAN','LINH_LUNG','PHU_VAN']);
   const S={
     enabled:false,
     depth:0,
@@ -24,7 +25,10 @@ export function initialize(){
     error:'',
     timer:null,
     gapMs:50,
-    gen:0
+    gen:0,
+    distance:null,
+    farRing:false,
+    validRange:null
   };
 
   function actorId(){return String(W._Ba?._rJ?._O$?.ins?.actorId??'');}
@@ -35,6 +39,14 @@ export function initialize(){
   }
   function component(r,key){
     try{return r?.getComponent?.(W._d?._Yct?.[key]);}catch(_){return null;}
+  }
+  function pos(o){
+    const x=Number(o?.x??o?.pos?.x),y=Number(o?.y??o?.pos?.y);
+    return Number.isFinite(x)&&Number.isFinite(y)?{x,y}:null;
+  }
+  function scopeKind(){
+    const k=String(W.KVPV_FAR_SCOPE?.status?.()?.kind??'');
+    return FAR.includes(k)?k:'';
   }
   function clearTimer(){
     if(S.timer==null)return;
@@ -50,8 +62,19 @@ export function initialize(){
     S.timer=set(()=>step(gen,depth),wait);
   }
 
+  // Far-ring đứng 310: isValidRange() thường false (tầm cận chiến).
+  // Vẫn cho thử cast khi đã trong band 305..315 hoặc native báo in-range.
+  function canCastRange(combat,d,far){
+    S.validRange=combat.isValidRange?.()===true;
+    if(combat.isValidTarget?.()!==true)return false;
+    if(S.validRange)return true;
+    if(far&&Number.isFinite(d)&&d>=305&&d<=315)return true;
+    // Map thường: nới nhẹ khi keeper đang giữ ~310.
+    if(!far&&W.KVPV_RANGE_KEEP310?.status?.()?.enabled===true&&Number.isFinite(d)&&d>=300&&d<=320)return true;
+    return false;
+  }
+
   // Đệ quy đuôi: step(depth) → cast → schedule(step(depth+1)).
-  // Không gọi step() đồng bộ liên tiếp để tránh RangeError call stack.
   function step(gen,depth){
     if(gen!==S.gen||!S.enabled){S.reason=S.enabled?'stale_gen':'off';return;}
     S.depth=depth;
@@ -67,26 +90,27 @@ export function initialize(){
       }
       const target=combat.target;
       const kind=Number(target?.property?.get?.('type'));
-      if(!target||target.isValid===false||kind!==1){S.reason='waiting_monster';schedule(gen,depth+1,80);return;}
+      if(!target||target.isValid===false||kind!==1){S.reason='waiting_monster';S.distance=null;schedule(gen,depth+1,80);return;}
       const hp=target.property?.get?.('hp');
       if(Array.isArray(hp)&&Number(hp[0])<=0){S.reason='target_dead';schedule(gen,depth+1,80);return;}
-      if(combat.isValidTarget?.()!==true||combat.isValidRange?.()!==true){
+      const a=pos(r),b=pos(target);
+      const d=a&&b?Math.hypot(a.x-b.x,a.y-b.y):NaN;
+      S.distance=Number.isFinite(d)?Math.round(d*100)/100:null;
+      S.farRing=!!scopeKind();
+      if(!canCastRange(combat,d,S.farRing)){
         S.reason='out_of_range';schedule(gen,depth+1,60);return;
       }
+      // Ưu tiên selectSkill native; sweep chỉ dùng khi có và trả id hợp lệ.
       let skill=-1;
       if(typeof W.KVPV_MAP_SKILL_SWEEP==='function'){
-        skill=Number(W.KVPV_MAP_SKILL_SWEEP(selector,null)??-1);
-        if(skill>0&&typeof W.KVPV_MAP_SKILL_SWEEP_COMMIT==='function'&&W.KVPV_MAP_SKILL_SWEEP_COMMIT(null,skill)!==true){
-          S.reason='sweep_commit_fail';schedule(gen,depth+1,S.gapMs);return;
-        }
-      }else{
-        skill=Number(selector.selectSkill());
+        skill=Number(W.KVPV_MAP_SKILL_SWEEP(selector)??-1);
       }
+      if(!(skill>0))skill=Number(selector.selectSkill());
       if(!(skill>0)){S.reason='no_ready_skill';schedule(gen,depth+1,S.gapMs);return;}
       if(combat.target!==target){S.reason='target_changed';schedule(gen,depth+1,S.gapMs);return;}
       if(W.KVPV_SKILL_CAST_VERIFY?.cast)W.KVPV_SKILL_CAST_VERIFY.cast(skill,target,combat,'92-recursive-cast');
       else combat.combat(skill);
-      S.casts++;S.lastSkill=skill;S.lastAt=Date.now();S.reason='cast_'+skill;
+      S.casts++;S.lastSkill=skill;S.lastAt=Date.now();S.reason='cast_'+skill+(S.farRing?'_far':'');
       schedule(gen,depth+1,S.gapMs);
     }catch(e){
       S.error=String(e?.message??e);S.reason='error';
@@ -99,7 +123,7 @@ export function initialize(){
       const g=Number(options.gapMs);
       if(Number.isFinite(g)&&g>=1&&g<=5000)S.gapMs=g;
     }
-    S.enabled=true;S.reason='running';S.error='';S.depth=0;S.gen++;
+    S.enabled=true;S.reason='running';S.error='';S.depth=0;S.maxDepth=0;S.casts=0;S.lastSkill=0;S.gen++;
     clearTimer();
     step(S.gen,0);
     return status();
@@ -118,7 +142,8 @@ export function initialize(){
   function status(){
     return {
       enabled:S.enabled,depth:S.depth,maxDepth:S.maxDepth,casts:S.casts,
-      lastSkill:S.lastSkill,lastAt:S.lastAt,gapMs:S.gapMs,reason:S.reason,error:S.error
+      lastSkill:S.lastSkill,lastAt:S.lastAt,gapMs:S.gapMs,distance:S.distance,
+      farRing:S.farRing,validRange:S.validRange,reason:S.reason,error:S.error
     };
   }
 
