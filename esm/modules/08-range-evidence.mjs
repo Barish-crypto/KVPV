@@ -3245,7 +3245,11 @@ __esmLocal175=tqActiveExtraIds;
   // manual lane, sweep commit and cast verifier are shared, so it cannot bypass
   // a guard or send anything the manual path could not. Off by default and not
   // persisted: a reload stops it. Turned on/off from the dashboard switch.
-  const autoState={on:false,timer:null,intervalMs:200,casts:0,misses:0,reason:'off',cursor:0};
+  // 10 attempts per tick (user order 2026-12-13). A refusal is cheap: the native
+  // gate rejects before any dispatch, so the extra attempts only buy a better
+  // chance of landing on the exact frame the client's cooldown clears.
+  const AUTO_TICK_ATTEMPTS=10,AUTO_DIGITS=['Digit1','Digit2','Digit3','Digit4','Digit5'];
+  const autoState={on:false,timer:null,intervalMs:200,attempts:AUTO_TICK_ATTEMPTS,casts:0,misses:0,reason:'off',cursor:0};
   function autoAttempt(code){
     const now=Date.now(),gate=skillGate(now);
     if(gate){autoState.reason=gate;return false;}
@@ -3258,13 +3262,12 @@ __esmLocal175=tqActiveExtraIds;
   function autoTick(){
     if(autoState.on!==true)return;
     // Q first (Tuyet Hoc is the strongest per attempt), then rotate the basic
-    // kit so one skill on cooldown cannot starve the rest. At most three
-    // attempts per tick, and every refusal is cheap (native gate, no dispatch).
+    // kit so one skill on cooldown cannot starve the rest. AUTO_TICK_ATTEMPTS
+    // counts Q, so the loop runs attempts-1 times.
     if(autoAttempt('KeyQ'))return;
-    const digits=['Digit1','Digit2','Digit3','Digit4','Digit5'];
-    for(let i=0;i<2;i++){
-      const code=digits[autoState.cursor%digits.length];
-      autoState.cursor=(autoState.cursor+1)%digits.length;
+    for(let i=0;i<autoState.attempts-1;i++){
+      const code=AUTO_DIGITS[autoState.cursor];
+      autoState.cursor=(autoState.cursor+1)%AUTO_DIGITS.length;
       if(autoAttempt(code))return;
     }
     autoState.misses++;
@@ -3372,6 +3375,11 @@ __esmLocal175=tqActiveExtraIds;
         autoState.intervalMs=value;
         if(autoState.on===true){setAuto(false);setAuto(true);}
       }
+      if(next?.autoAttempts!==undefined){
+        const value=Number(next.autoAttempts);
+        if(!Number.isSafeInteger(value)||value<1||value>30)throw Error('autoAttempts must be an integer 1..30');
+        autoState.attempts=value;
+      }
       if(next?.gapMs!==undefined){
         const value=Number(next.gapMs);
         // Floor is 1 ms on purpose (user order 2026-12-13): Date.now() has 1 ms
@@ -3399,7 +3407,7 @@ __esmLocal175=tqActiveExtraIds;
         if(next.moveYSign!==1&&next.moveYSign!==-1)throw Error('Hotkey moveYSign must be 1 or -1');
         moveState.ySign=next.moveYSign;
       }
-      return {enabled:hotkeyState.enabled,keys:hotkeyState.keyEnabled,auto:autoState.on,autoIntervalMs:autoState.intervalMs,gapMs:hotkeyState.gapMs,moveStep:moveState.step,moveRepeatMs:moveState.repeatMs,moveXSign:moveState.xSign,moveYSign:moveState.ySign};
+      return {enabled:hotkeyState.enabled,keys:hotkeyState.keyEnabled,auto:autoState.on,autoIntervalMs:autoState.intervalMs,autoAttempts:autoState.attempts,gapMs:hotkeyState.gapMs,moveStep:moveState.step,moveRepeatMs:moveState.repeatMs,moveXSign:moveState.xSign,moveYSign:moveState.ySign};
     },
     status(){return {...hotkeyState,auto:{...autoState,timer:autoState.timer!==null},heldSkills:[...skillDown],map:{...HOTKEY_MAP},move:{...moveState,map:{...MOVE_KEYS}},manualLane:W.KVPV?.core?.scene?.combat?.status?.()?.lanes?.manual??null,transformed:W.KVPV_TRANSFORM10?.transformed?.()===true,note:'API trigger: press("Digit1".."Digit5"|"KeyQ") or cast(id); configure({auto:true}) lets the same chain fire itself every autoIntervalMs; keyboard off by default (configure({keys:true})); WASD native moveTo while held'};}
   });
