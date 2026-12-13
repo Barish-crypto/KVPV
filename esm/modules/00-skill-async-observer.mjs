@@ -454,12 +454,7 @@ function resetChain(){chain.pending=null;chain.holdUntil=0;chain.fallbackUntil=0
    ['kiemKhieuBasic','KVPV_KIEM_KHIEU_BASIC',[]],
    ['tienDuyenBattle','KVPV_TIEN_DUYEN_DAI_CHIEN',[]],
    ['honorTarget','KVPV_HONOR_TARGET',[]],
-   ['pvpLuoFeng','KVPV_PVP_LUOFENG',[]],
-   ['pvpTruTien','KVPV_TRUTIEN_PVP',[]],
-   ['pvpStrongestTeam','KVPV_STRONGEST_TEAM',[]],
-   ['pvpTuLa','KVPV_TULA_PVP',[]],
-   ['pvpTienMa','KVPV_TIENMA_PVP',[]],
-   ['pvpTranhBa','KVPV_TRANH_BA_TU_PHUONG',[]]
+   ['pvpStrongestTeam','KVPV_STRONGEST_TEAM',[]]
  ];
  const owned=__captureESMFunction((__esmLocal1=(()=>!!actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
  const role=__captureESMFunction((__esmLocal2=(()=>{const world=W._C?._Ba?.instance;return world?.getRole?.(Number(actor))??world?.getRole?.(actor);})),"role");

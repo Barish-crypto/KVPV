@@ -3,7 +3,7 @@
  * Chỉ tween hình. Không sửa tọa độ thế giới, tốc độ đi bộ server, RPC, hay hồi chiêu.
  * Tranh Bá đang active mà chưa xác nhận đúng map thì không áp, tránh tăng hình trước khi combo PvP xác nhận cảnh.
  */
-import {getKVPV_MOVE_VISUAL99 as __getKVPV0,getKVPV_TRANH_BA_TU_PHUONG as __getKVPV1,getKVPV_V1 as __getKVPV2} from '../api.mjs';
+import {getKVPV_MOVE_VISUAL99 as __getKVPV0,getKVPV_V1 as __getKVPV2} from '../api.mjs';
 export function call_KVPV_MOVE_VISUAL99_tick(...args){const target=globalThis["KVPV_MOVE_VISUAL99"];const fn=globalThis["KVPV_MOVE_VISUAL99"]?.["tick"];if(typeof fn!=='function')throw Error("KVPV_MOVE_VISUAL99.tick is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_MOVE_VISUAL99_stop(...args){const target=globalThis["KVPV_MOVE_VISUAL99"];const fn=globalThis["KVPV_MOVE_VISUAL99"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_MOVE_VISUAL99.stop is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_MOVE_VISUAL99_status(...args){const target=globalThis["KVPV_MOVE_VISUAL99"];const fn=globalThis["KVPV_MOVE_VISUAL99"]?.["status"];if(typeof fn!=='function')throw Error("KVPV_MOVE_VISUAL99.status is not available");return Reflect.apply(fn,target,args);}
@@ -37,13 +37,8 @@ const actor=String(W.__KVPV_OWN_ACTOR_ID??'');
 let visualFactor=9999;
 const S={enabled:true,timer:null,hook:null,applied:0,reason:'waiting_avatar',error:'',lastAction:null,observed:[],matched:0,excludedState:false};
 const owned=__captureESMFunction((__esmLocal1=(()=>!!actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
-const excluded=__captureESMFunction((__esmLocal2=(()=>{
- const e=__getKVPV1()?.status?.();
- // In the timed PK event, movement animation speed is allowed only after the
- // dedicated combo has confirmed the current map. Fail closed before that.
- if(e?.eventActive===true&&W._Ba?._$a?.SceneUtil?.isCommonScene===false&&e?.inside!==true)return true;
- return false;
-})),"excluded");
+// PvP event modules removed from source; no timed-PK exclusion remains.
+const excluded=__captureESMFunction((__esmLocal2=(()=>false)),"excluded");
 function release(){const h=S.hook;if(!h)return;S.hook=null;
  if(W.__KVPV_VISUAL_TWEEN_OWNER==='KVPV_MOVE_VISUAL99')W.__KVPV_VISUAL_TWEEN_OWNER='';
  try{if(h.avatar.getActionTween===h.wrapper){if(h.descriptor)Object.defineProperty(h.avatar,'getActionTween',h.descriptor);else delete h.avatar.getActionTween;}}

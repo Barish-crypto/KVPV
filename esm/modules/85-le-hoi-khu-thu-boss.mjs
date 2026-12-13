@@ -2,7 +2,7 @@
  * Lễ hội khu thú, đánh boss đã canh đúng map.
  * Dùng bộ skill chung với sàn hỏi KVPV_ASK_GAP_MS. Không áp số tầm của map khác. Không vào map khi sự kiện chưa mở theo lịch đã kiểm.
  */
-import {getKVPV_ENTRY_POLICY as __getKVPV0,getKVPV_EVENT_PRIORITY as __getKVPV1,getKVPV_HITRUN1 as __getKVPV2,getKVPV_TH300 as __getKVPV3,getKVPV_TRANH_BA_TU_PHUONG as __getKVPV4,getKVPV_V1 as __getKVPV5} from '../api.mjs';
+import {getKVPV_ENTRY_POLICY as __getKVPV0,getKVPV_EVENT_PRIORITY as __getKVPV1,getKVPV_HITRUN1 as __getKVPV2,getKVPV_TH300 as __getKVPV3,getKVPV_V1 as __getKVPV5} from '../api.mjs';
 function __captureESMFunction(fn,name){
   if(fn.name!==name)Object.defineProperty(fn,"name",{value:name,configurable:true});
   return fn;
@@ -52,7 +52,7 @@ const map=__captureESMFunction((__esmLocal2=(()=>Number(W._C?._Mn?._Cn?.currentI
 const type=__captureESMFunction((__esmLocal3=(()=>Number(W._ft?._po?.ins?.getCfgById?.(map())?.[7]))),"type");
 const get=__captureESMFunction((__esmLocal4=((r,k)=>{const id=W._d?._Yct?.[k];return id?r?.getComponent?.(id):null;})),"get");
 const pos=__captureESMFunction((__esmLocal5=(r=>{const p=r?.property?.get?.('position');return Number.isFinite(Number(p?.x))&&Number.isFinite(Number(p?.y))?{x:Number(p.x),y:Number(p.y)}:null;})),"pos");
-const excluded=__captureESMFunction((__esmLocal6=(()=>__getKVPV4()?.status?.()?.inside===true)),"excluded");
+const excluded=__captureESMFunction((__esmLocal6=(()=>false)),"excluded");
 function releaseGuard(){const g=G;if(!g.combat)return;try{if(g.combat.combat===g.wrapper){if(g.descriptor)Object.defineProperty(g.combat,'combat',g.descriptor);else delete g.combat.combat;}}catch(e){S.error=String(e?.message??e);}G.combat=G.wrapper=G.descriptor=null;}
 __esmLocal7=releaseGuard;
 

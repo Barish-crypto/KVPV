@@ -5,7 +5,7 @@
  * Không phủ scene 48/49 khi đảo thú đang giữ lease.
  * Stage 4100 basic-solo vẫn là opt-in riêng, không tự bật từ đoạn này.
  */
-import {getKVPV_BASIC310_UNIVERSAL as __getKVPV0,getKVPV_BEAST_ISLAND as __getKVPV1,getKVPV_BOSS_TEAM as __getKVPV2,getKVPV_DAILY as __getKVPV3,getKVPV_ENTRY_POLICY as __getKVPV4,getKVPV_EVENT_PRIORITY as __getKVPV5,getKVPV_HITRUN1 as __getKVPV6,getKVPV_MODE as __getKVPV7,getKVPV_TH300 as __getKVPV8,getKVPV_TRANH_BA_TU_PHUONG as __getKVPV9,getKVPV_V1 as __getKVPV10} from '../api.mjs';
+import {getKVPV_BASIC310_UNIVERSAL as __getKVPV0,getKVPV_BEAST_ISLAND as __getKVPV1,getKVPV_BOSS_TEAM as __getKVPV2,getKVPV_DAILY as __getKVPV3,getKVPV_ENTRY_POLICY as __getKVPV4,getKVPV_EVENT_PRIORITY as __getKVPV5,getKVPV_HITRUN1 as __getKVPV6,getKVPV_MODE as __getKVPV7,getKVPV_TH300 as __getKVPV8,getKVPV_V1 as __getKVPV10} from '../api.mjs';
 export function call_KVPV_BASIC310_UNIVERSAL_status(...args){const target=globalThis["KVPV_BASIC310_UNIVERSAL"];const fn=globalThis["KVPV_BASIC310_UNIVERSAL"]?.["status"];if(typeof fn!=='function')throw Error("KVPV_BASIC310_UNIVERSAL.status is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_BASIC310_UNIVERSAL_tick(...args){const target=globalThis["KVPV_BASIC310_UNIVERSAL"];const fn=globalThis["KVPV_BASIC310_UNIVERSAL"]?.["tick"];if(typeof fn!=='function')throw Error("KVPV_BASIC310_UNIVERSAL.tick is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_BASIC310_UNIVERSAL_stop(...args){const target=globalThis["KVPV_BASIC310_UNIVERSAL"];const fn=globalThis["KVPV_BASIC310_UNIVERSAL"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_BASIC310_UNIVERSAL.stop is not available");return Reflect.apply(fn,target,args);}
@@ -55,7 +55,7 @@ const G={combat:null,wrapper:null,descriptor:null};
 const own=__captureESMFunction((__esmLocal1=(()=>!!actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"own");
 const pos=__captureESMFunction((__esmLocal2=(r=>{const p=r?.property?.get?.('position'),x=Number(p?.x),y=Number(p?.y);return Number.isFinite(x)&&Number.isFinite(y)?{x,y}:null;})),"pos");
 const get=__captureESMFunction((__esmLocal3=((r,k)=>{const t=W._d?._Yct?.[k];return t?r?.getComponent?.(t):null;})),"get");
-function excluded(){const e=__getKVPV9()?.status?.();return e?.inside===true||(e?.eventActive===true&&W._Ba?._$a?.SceneUtil?.isCommonScene===false&&(e?.verifiedMap==null||Number(e.map)===Number(e.verifiedMap)));}
+function excluded(){return false;}
 __esmLocal4=excluded;
 
 function crystalScope(){const id=Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);return Number.isFinite(id)&&id>0&&Number(W._ft?._po?.ins?.getCfgById?.(id)?.[7])===CRYSTAL_SCENE;}

@@ -188,7 +188,7 @@ const MA_SELF_LEASE_GRACE_MS=2500;
 // real cast band of some exotic map were far away, walking to the default goal
 // would fight the client's own range check, so staying passive is safer.
 const MA_SELF_LEASE_BAND=40;
-const MA_PVP_KEYS=Object.freeze(['KVPV_PVP_LUOFENG','KVPV_TULA_PVP','KVPV_TIENMA_PVP','KVPV_TRANH_BA_TU_PHUONG']);
+const MA_PVP_KEYS=Object.freeze([]); // PvP modules removed from source
 // stand nearer than the far ring, no matter which controller holds the lease or
 // what the spatial map would prefer.
 // Far-ring cast band: 300..310 on all three tower scopes. All three now

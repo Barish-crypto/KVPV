@@ -4,7 +4,7 @@
  * Không moveTo, không ghi trạng thái game, không RPC, không đổi tốc độ.
  * Đang trong Tranh Bá thì ngừng lấy mẫu.
  */
-import {getKVPV_MOVEMENT_OBSERVER as __getKVPV0,getKVPV_TRANH_BA_TU_PHUONG as __getKVPV1,getKVPV_V1 as __getKVPV2} from '../api.mjs';
+import {getKVPV_MOVEMENT_OBSERVER as __getKVPV0,getKVPV_V1 as __getKVPV2} from '../api.mjs';
 export function call_KVPV_MOVEMENT_OBSERVER_status(...args){const target=globalThis["KVPV_MOVEMENT_OBSERVER"];const fn=globalThis["KVPV_MOVEMENT_OBSERVER"]?.["status"];if(typeof fn!=='function')throw Error("KVPV_MOVEMENT_OBSERVER.status is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_MOVEMENT_OBSERVER_report(...args){const target=globalThis["KVPV_MOVEMENT_OBSERVER"];const fn=globalThis["KVPV_MOVEMENT_OBSERVER"]?.["report"];if(typeof fn!=='function')throw Error("KVPV_MOVEMENT_OBSERVER.report is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_MOVEMENT_OBSERVER_tick(...args){const target=globalThis["KVPV_MOVEMENT_OBSERVER"];const fn=globalThis["KVPV_MOVEMENT_OBSERVER"]?.["tick"];if(typeof fn!=='function')throw Error("KVPV_MOVEMENT_OBSERVER.tick is not available");return Reflect.apply(fn,target,args);}
@@ -42,7 +42,7 @@ const W=window,previous=__getKVPV0();previous?.stop?.('reload');
 const actor=String(W.__KVPV_OWN_ACTOR_ID??'');
 const S={enabled:true,timer:null,history:[],last:null,samples:0,distance:0,peakSpeed:0,rollbacks:0,reason:'waiting_position',error:''};
 const owned=__captureESMFunction((__esmLocal1=(()=>!!actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
-function excluded(){const e=__getKVPV1()?.status?.();return e?.inside===true||(e?.eventActive===true&&W._Ba?._$a?.SceneUtil?.isCommonScene===false&&(e?.verifiedMap==null||Number(e.map)===Number(e.verifiedMap)));}
+function excluded(){return false;}
 __esmLocal2=excluded;
 
 function position(){const r=W._C?._Ba?.instance?.getRole?.(Number(actor)),p=r?.property?.get?.('position')??r?.coords??r?.position;const x=Number(p?.x),y=Number(p?.y);return Number.isFinite(x)&&Number.isFinite(y)?{x,y}:null;}

@@ -286,7 +286,7 @@ export function initialize(){
   // field for field, so this changes no number today - it removes the separate
   // clone profile so a later edit of CLONE_SAFE cannot silently downgrade the
   // clone again.
-  const packageRuntime={cloneSafe:false,actorRole:'main',maThan:true,transform:true,dodgeBasic:true};
+  const packageRuntime={cloneSafe:false,actorRole:'main',maThan:true,transform:true};
   // Trừ Tiên is a basic-only PvP map: forcing Tuyệt Học there makes the server
   // reject the cast with "tham số vô hiệu". The rest of the package still applies.
   function isTruTien(){return String(W.KVPV_FAR_SCOPE?.status?.()?.kind??'')==='TRU_TIEN';}
@@ -309,7 +309,7 @@ export function initialize(){
     // clone budgets and on every map, including the far ring. PvP dodge rides
     // the same object: it is a runtime switch of the one dodge owner (75), not
     // a second dodge implementation, so the package can carry and repair it.
-    const autoSkills={maThan:{enabled:packageRuntime.maThan},transform:{enabled:packageRuntime.transform},dodgeBasic:packageRuntime.dodgeBasic};
+    const autoSkills={maThan:{enabled:packageRuntime.maThan},transform:{enabled:packageRuntime.transform}};
     const base=(packageRuntime.actorRole==='clone'&&packageRuntime.cloneSafe)
       ?{...SKILL_PACKAGE,...autoSkills,tempo:CLONE_SAFE.tempo,rate:CLONE_SAFE.rate}
       :{...SKILL_PACKAGE,...autoSkills};
@@ -1527,7 +1527,7 @@ __esmLocal24=stop;
       if(typeof config.cloneSafe!=='boolean')throw Error('Skill package cloneSafe must be boolean');
       packageRuntime.cloneSafe=config.cloneSafe;
     }
-    for(const key of ['maThan','transform','dodgeBasic']){
+    for(const key of ['maThan','transform']){
       if(config[key]===undefined)continue;
       const value=config[key];
       const enabled=typeof value==='boolean'?value:(value&&typeof value==='object'&&!Array.isArray(value)?value.enabled:undefined);
@@ -1551,7 +1551,7 @@ __esmLocal24=stop;
       }
     }
     return {autoApply:packageAuto.enabled,intervalMs:packageAuto.intervalMs,cloneSafe:packageRuntime.cloneSafe,actorRole:packageRuntime.actorRole,
-      maThan:{enabled:packageRuntime.maThan},transform:{enabled:packageRuntime.transform},dodgeBasic:packageRuntime.dodgeBasic,
+      maThan:{enabled:packageRuntime.maThan},transform:{enabled:packageRuntime.transform},
       streams:packageStreamStatus()};
   }
   function packageDrift(P=effectivePackage()){
@@ -1568,8 +1568,7 @@ __esmLocal24=stop;
     // 75 owns the only dodge observer. If it is not loaded there is nothing to
     // drift: reporting true would make packageAuto re-apply forever on a tab
     // that never loaded the PvP module.
-    const dodgeDrift=()=>{const s=W.KVPV_PVP_LUOFENG?.status?.();return s?!!s.dodgeBasic!==P.dodgeBasic:false;};
-    if(!cc)return {companion:true,tuyetHoc:true,maThan:maThanDrift(),transform:transformDrift(),dodgeBasic:dodgeDrift()};
+        if(!cc)return {companion:true,tuyetHoc:true,maThan:maThanDrift(),transform:transformDrift()};
     const matches=(expected,live)=>Object.entries(expected).every(([key,value])=>live?.[key]===value);
     // Adaptive lane gaps are owned by adaptiveRateTick(), not by the static
     // package, so a drift re-apply must not reset them every two seconds.
@@ -1614,8 +1613,7 @@ __esmLocal24=stop;
       basicNativeOrder:th?(th.basicNativeOrder===true)!==P.basicNativeOrder:false,
       maThan:maThanDrift(),
       transform:transformDrift(),
-      dodgeBasic:dodgeDrift(),
-      holyRelic:JSON.stringify(cc.holyRelicSkills)!==JSON.stringify(P.holyRelicSkills),
+        holyRelic:JSON.stringify(cc.holyRelicSkills)!==JSON.stringify(P.holyRelicSkills),
       tuyetHoc:th?((isTruTien()?th.skillPriority==='tuyet_hoc_first':th.tqThPaceMs!==P.tuyetHoc.paceMs||th.skillPriority!=='tuyet_hoc_first'||
         th.tqTuyetHocVisualSpeed!==P.tuyetHoc.visualSpeed||th.tqBasicVisualSpeed!==P.tuyetHoc.basicVisualSpeed||
         // hitRotate must be OFF (see applySkillPackage): it is inert in the tower
@@ -1658,7 +1656,6 @@ __esmLocal24=stop;
     // on the single dodge owner. It never starts the observer — the arena
     // modules (76/78/80/81) arm it, and 75 still gates every step behind
     // arena membership, threat band, movement and per-class gap.
-    W.KVPV_PVP_LUOFENG?.setDodgeBasic?.(P.dodgeBasic);
     // Re-arm the two auto-owners even when every other field is clean. They
     // keep their own gating: start() only re-arms a stopped module, never casts
     // Transforming() and never bypasses the native rage/target/cooldown rules.
@@ -1780,7 +1777,6 @@ __esmLocal24=stop;
       damageFirst:W.KVPV_DAMAGE_FIRST?.status?.()??null,
       maThan:W.KVPV_TQ_MA_THAN?.status?.(false)??null,
       transform:W.KVPV_TRANSFORM10?.status?.(false)??null,
-      pvpDodge:W.KVPV_PVP_LUOFENG?.status?.()??null
     },streams:packageStreamStatus()};
   }
   // One package for every map. The per-map installers (11/16/17) and the

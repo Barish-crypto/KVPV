@@ -197,7 +197,6 @@ __esmLocal2=ring;
   if(!mover||!Number.isFinite(Number(mover.speed))||Number(mover.speed)<=0){restoreMove();return false;}
   const shared=W.KVPV_EXPERIMENTAL_BOOST?.status?.();
   if(shared?.active===true&&shared.movementApplied===true){restoreMove();return true;}
-  if(W.KVPV_TULA_PVP?.status?.()?.movementSpeed?.active===true){restoreMove();return true;}
   if(MOVE.obj!==mover){restoreMove();MOVE.obj=mover;MOVE.base=Number(mover.speed);MOVE.applied=MOVE.base*moveFactor;}
   else if(mover.speed!==MOVE.applied){MOVE.base=Number(mover.speed);MOVE.applied=MOVE.base*moveFactor;}
   mover.speed=MOVE.applied;S.moveBase=MOVE.base;S.moveApplied=MOVE.applied;return true;

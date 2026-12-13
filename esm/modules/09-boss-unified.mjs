@@ -36,8 +36,7 @@ export function initialize(){
  const S={enabled:false,mode:'OFF',reason:'awaiting_explicit_activation',timer:null,cycles:0,lastError:''};
  const valid=__captureESMFunction((__esmLocal1=(()=>!!actor&&String(W._Ba?._rJ?._O$?.ins?.actorId??'')===actor&&W.__KVPV_UNIVERSAL_HALTED!==true)),"valid");
  const modes=Object.freeze({BOSS:'BOSS'});
- const pvpOwners=['KVPV_TRUTIEN_PVP','KVPV_TULA_PVP','KVPV_STRONGEST_PVP','KVPV_TIENMA_PVP',
-   'KVPV_TRANH_BA_TU_PHUONG','KVPV_LE_HOI_KHU_THU','KVPV_PVP_LUOFENG','KVPV_STRONGEST_TEAM','KVPV_HONOR_TARGET'];
+ const pvpOwners=['KVPV_LE_HOI_KHU_THU','KVPV_STRONGEST_TEAM','KVPV_HONOR_TARGET'];
  function activePvpOwner(){
    try{
      const owner=W.KVPV?.core?.scene?.combat?.status?.()?.lanes?.player?.owner;
