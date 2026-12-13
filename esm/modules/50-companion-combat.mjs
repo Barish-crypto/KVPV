@@ -1337,7 +1337,7 @@ __esmLocal24=stop;
   // and the server ACK all stay authoritative. No second sender, no bypass.
   const packageStreams={enabled:false,count:100,gapMs:10,timers:[],wd:null,
     asks:0,casts:0,misses:0,errors:0,rearms:0,standdowns:0,
-    apiCalls:0,apiCasts:0,apiRefused:0,apiReason:'off',
+    apiCalls:0,apiCasts:0,apiRefused:0,apiReason:'off',byStream:[],
     lastReason:'off',since:0,lastTickAt:0};
   // Hot reload re-runs this block with fresh closures: N orphan timers from the
   // previous instance would keep driving the old sync forever.
@@ -1356,6 +1356,7 @@ __esmLocal24=stop;
     if(!(slot>=0)||slot>=packageStreams.timers.length)return;
     packageStreams.timers[slot]=null;
     packageStreams.lastTickAt=Date.now();
+    packageStreams.byStream[slot]=(Number(packageStreams.byStream[slot])||0)+1;
     try{
       packageStreams.asks++;
       // User order 2026-12-14: 100 streams must CALL THE APIs, not drive the
@@ -1439,6 +1440,18 @@ __esmLocal24=stop;
     W.__KVPV_SKILL_PACKAGE_STREAM_TIMERS=null;
     W.__KVPV_SKILL_PACKAGE_STREAM_WD=null;
   }
+  // N timers with the SAME delay are one burst, not N streams: measured on the
+  // live tab, 100 slots at gap 10 ms produced ~2.7k API calls/s instead of 10k
+  // and 70% were hotkey_gap because all 100 landed in the same millisecond.
+  // Spread the first fire over one gap; each slot then re-arms gapMs after its
+  // own fire, so the phase offsets stay stable without any central scheduler.
+  function armStreamSlot(slot,first){
+    const delay=first
+      ?Math.round(packageStreams.gapMs*slot/Math.max(1,packageStreams.count))
+      :packageStreams.gapMs;
+    if(delay<=0)packageStreamTick(slot);
+    else packageStreams.timers[slot]=W.setTimeout(()=>packageStreamTick(slot),delay);
+  }
   function startPackageStreams(){
     if(packageStreams.enabled===true)return packageStreamStatus();
     // One sender only: 92 and the hotkey auto trigger stand down here, and the
@@ -1455,6 +1468,7 @@ __esmLocal24=stop;
     packageStreams.errors=0;packageStreams.rearms=0;packageStreams.standdowns=0;
     packageStreams.apiCalls=0;packageStreams.apiCasts=0;packageStreams.apiRefused=0;
     packageStreams.apiReason='starting';
+    packageStreams.byStream=new Array(packageStreams.count).fill(0);
     packageStreams.since=Date.now();packageStreams.lastTickAt=Date.now();
     packageStreams.lastReason='draining';
     packageStreams.timers=new Array(packageStreams.count).fill(null);
@@ -1463,7 +1477,7 @@ __esmLocal24=stop;
       packageStreams.wd=W.setInterval(packageStreamWatchdog,1000);
       W.__KVPV_SKILL_PACKAGE_STREAM_WD=packageStreams.wd;
     }
-    for(let i=0;i<packageStreams.count;i++)packageStreamTick(i);
+    for(let i=0;i<packageStreams.count;i++)armStreamSlot(i,true);
     return packageStreamStatus();
   }
   function resizePackageStreams(n){
@@ -1478,7 +1492,9 @@ __esmLocal24=stop;
       packageStreams.timers[i]=null;
     }
     packageStreams.timers.length=next;
-    for(let i=0;i<next;i++)if(packageStreams.timers[i]===null)packageStreamTick(i);
+    while(packageStreams.byStream.length<next)packageStreams.byStream.push(0);
+    packageStreams.byStream.length=next;
+    for(let i=0;i<next;i++)if(packageStreams.timers[i]===null)armStreamSlot(i,true);
     return next;
   }
   function packageStreamStatus(){
@@ -1487,6 +1503,8 @@ __esmLocal24=stop;
       errors:packageStreams.errors,rearms:packageStreams.rearms,standdowns:packageStreams.standdowns,
       apiCalls:packageStreams.apiCalls,apiCasts:packageStreams.apiCasts,
       apiRefused:packageStreams.apiRefused,apiReason:packageStreams.apiReason,
+      byStream:packageStreams.byStream.slice(),
+      activeSlots:packageStreams.byStream.filter(n=>Number(n)>0).length,
       exclusive:W.__KVPV_SKILL_PACKAGE_EXCLUSIVE===true,lastReason:packageStreams.lastReason,
       since:packageStreams.since||null,heldMs:packageStreams.since>0?Date.now()-packageStreams.since:null,
       idleMs:packageStreams.lastTickAt>0?Date.now()-packageStreams.lastTickAt:null};
