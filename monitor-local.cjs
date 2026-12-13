@@ -99,6 +99,20 @@ const EVAL_EXPR = `(()=>{
     rejectHeld:th.thGate?Number(th.thGate.thRejectHeld)||0:null,
     animWait:th.thGate?th.thGate.animWait===true:null
   }:null;
+  // Gói skill sau khi bỏ thí nghiệm 100 luồng: chỉ còn chu kỳ 1 thường + 1 TH.
+  const pkgState=s(()=>W.KVPV_SKILL_PACKAGE?.status?.())||null;
+  const pkgInfo=pkgState?{
+    weave:Number(pkgState.tuyetHoc?.weave)||0,
+    cadence:(()=>{const c=s(()=>W.KVPV_COMBO_POLICY?.status?.());return c?Number(c.cadence)||0:null;})(),
+    strict:pkgState.rotation?.strict===true,
+    basicIds:Array.isArray(pkgState.rotation?.basicIds)?pkgState.rotation.basicIds:[],
+    thIds:Array.isArray(pkgState.rotation?.thIds)?pkgState.rotation.thIds:[],
+    basicBias:Number(pkgState.basicBiasEvery)||0,
+    damageFirst:pkgState.damageFirst?.enabled===true,
+    cooldownZero:pkgState.tuyetHoc?.cooldownZero===true||pkgState.applied?.tuyetHoc?.cooldownZero===true,
+    rejectBackoff:Number(pkgState.tuyetHoc?.rejectBackoffMs??pkgState.applied?.tuyetHoc?.rejectBackoffMs)||0,
+    healthy:pkgState.healthy===true
+  }:null;
   const role=s(()=>W._C?._Ba?.instance?.getRole?.(Number(actor)));
   const pHp=s(()=>role?.property?.get?.('hp'));
   let hpPct=null;
@@ -217,7 +231,11 @@ const EVAL_EXPR = `(()=>{
     else if(k==='KVPV_TQ_AUTO_CONTROL')on=st?.requested===true||st?.running===true||st?.enabled===true;
     else if(k==='KVPV_DAILY')on=st?.running===true;
     else if(st&&typeof st==='object')on=st.running===true||st.enabled===true||st.active===true||st.on===true;
-    const reason=st&&typeof st==='object'?String(st.reason||st.lastReason||st.blockedBy||st.phase||st.job||st.mode||''):'';
+    const reason=k==='KVPV_SKILL_PACKAGE'&&pkgInfo
+      ?(pkgInfo.basicIds.length&&pkgInfo.thIds.length
+        ?('xoay '+pkgInfo.basicIds.length+' thường + '+pkgInfo.thIds.length+' TH · cadence '+pkgInfo.cadence+'/weave '+pkgInfo.weave+' · '+(pkgInfo.cooldownZero?'cooldown TH TẮT':'cooldown TH BẬT')+(pkgInfo.basicBias?' · bias '+pkgInfo.basicBias:' · round-robin')+(pkgInfo.strict?' · strict':''))
+        :'chưa có rotation — tab đang build cũ, cần F5')
+      :(st&&typeof st==='object'?String(st.reason||st.lastReason||st.blockedBy||st.phase||st.job||st.mode||''):'');
     modules.push({id:k,k:labels[k]||k.replace(/^KVPV_/,''),g:k,on,r:reason,canToggle:hasStart&&hasStop,pinned:Boolean(labels[k])});
   }
   const activeCount=modules.reduce((n,m)=>n+(m.on?1:0),0);
@@ -244,6 +262,7 @@ const EVAL_EXPR = `(()=>{
     freezeHeal,
     skill,
     th300,
+    pkgInfo,
     modules
   };
 })()`;
@@ -954,6 +973,11 @@ function render(){
       '<span class="badge '+rkCls+'"'+rkTitle+'>'+esc(rkText)+'</span>',
       (Number.isFinite(c.askGapMs)&&c.askGapMs!==100)?'<span class="badge" title="KVPV_ASK_GAP_MS">Gap '+c.askGapMs+'ms</span>':'',
       thBadge,
+      (function(){const P=c.pkgInfo;if(!P||!P.basicIds.length||!P.thIds.length)return '';
+        const bad=P.cadence!==2||!P.cooldownZero||P.rejectBackoff!==0||P.basicBias!==0;
+        const tip='Gói skill: '+P.basicIds.length+' thường ['+P.basicIds.join(',')+'] + '+P.thIds.length+' TH ['+P.thIds.join(',')+'] · 1 thường / 1 TH · cadence '+P.cadence+' (weave '+P.weave+') · bias '+P.basicBias+' · damageFirst '+(P.damageFirst?'BẬT':'TẮT')+' · cooldown TH '+(P.cooldownZero?'TẮT':'BẬT')+' · backoff '+P.rejectBackoff+' · strict '+(P.strict?'BẬT':'TẮT')+' · '+(P.healthy?'healthy':'drift');
+        return '<span class="badge'+(bad?' warn':'')+'" title="'+esc(tip)+'">⟳ '+P.basicIds.length+'+'+P.thIds.length+'</span>';
+      })(),
       stallBadge,
       fhBadge,
       hpBadge,
