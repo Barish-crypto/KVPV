@@ -141,7 +141,8 @@ const EVAL_EXPR = `(()=>{
     sent:Number(sk.apiSent)||0,
     blocked:Number(sk.apiBlocked)||0,
     last:Number(sk.lastSkill)||0,
-    reason:String(sk.reason||'')
+    reason:String(sk.reason||''),
+    auto:sk.auto?{on:sk.auto.on===true,casts:Number(sk.auto.casts)||0,misses:Number(sk.auto.misses)||0,reason:String(sk.auto.reason||'')}:null
   }:null;
   const labels={
     KVPV_TQ_AUTO_CONTROL:'Thiên Quan',
@@ -177,6 +178,21 @@ const EVAL_EXPR = `(()=>{
         on:tqFocus.nightAuto===true,
         r:tqFocus.nightWindow===true?'đang trong giờ đêm':'ngoài giờ đêm',
         canToggle:typeof W.KVPV_TQ_FOCUS?.configure==='function',
+        pinned:true
+      });
+      continue;
+    }
+    if(k==='KVPV_SKILL_HOTKEY'){
+      // Pseudo-module: the manual cast API has no start/stop, but it does have a
+      // configure(), so it gets one switch for the self-firing trigger.
+      const au=sk&&sk.auto?sk.auto:null;
+      modules.push({
+        id:'skillauto',
+        k:'Tự tung chiêu',
+        g:k,
+        on:au&&au.on===true,
+        r:au?String(au.reason||'')+' · '+Number(au.casts||0)+' cast':(sk?'chưa có auto (tab chạy build cũ — cần F5)':'chưa nạp API'),
+        canToggle:Boolean(au&&typeof W.KVPV_SKILL_HOTKEY?.configure==='function'),
         pinned:true
       });
       continue;
@@ -224,7 +240,7 @@ function buildToggleExpr(actor, modId, enable) {
   const a = JSON.stringify(String(actor));
   const id = JSON.stringify(String(modId));
   const on = enable ? 'true' : 'false';
-  return `(()=>{const W=window;const cur=String(W._Ba?._rJ?._O$?.ins?.actorId??'');if(cur!==${a})return null;if(!W.KVPV_V1)return {ok:false,error:'Chưa nạp KVPV_V1 trong tab này'};const id=${id},on=${on};if(id==='nightauto'){if(!W.KVPV_TQ_FOCUS?.configure)return {ok:false,error:'Thiếu KVPV_TQ_FOCUS'};W.KVPV_TQ_FOCUS.configure({nightAuto:on});return {ok:true};}if(id==='standoff310'){if(!W.KVPV_FAR_STANDOFF?.configure)return {ok:false,error:'Thiếu KVPV_FAR_STANDOFF'};W.KVPV_FAR_STANDOFF.configure({enabled:on});return {ok:true};}if(!/^KVPV_[A-Z0-9_]+$/.test(id))return {ok:false,error:'Module không hợp lệ'};const api=W[id];if(!api)return {ok:false,error:'Không thấy '+id};const fn=on?api.start:api.stop;if(typeof fn!=='function')return {ok:false,error:'Thiếu hàm '+(on?'start':'stop')+' cho '+id};try{fn.call(api);return {ok:true};}catch(e){return {ok:false,error:String(e?.message||e)};}})()`;
+  return `(()=>{const W=window;const cur=String(W._Ba?._rJ?._O$?.ins?.actorId??'');if(cur!==${a})return null;if(!W.KVPV_V1)return {ok:false,error:'Chưa nạp KVPV_V1 trong tab này'};const id=${id},on=${on};if(id==='nightauto'){if(!W.KVPV_TQ_FOCUS?.configure)return {ok:false,error:'Thiếu KVPV_TQ_FOCUS'};W.KVPV_TQ_FOCUS.configure({nightAuto:on});return {ok:true};}if(id==='standoff310'){if(!W.KVPV_FAR_STANDOFF?.configure)return {ok:false,error:'Thiếu KVPV_FAR_STANDOFF'};W.KVPV_FAR_STANDOFF.configure({enabled:on});return {ok:true};}if(id==='skillauto'){if(!W.KVPV_SKILL_HOTKEY?.configure)return {ok:false,error:'Thiếu KVPV_SKILL_HOTKEY'};try{W.KVPV_SKILL_HOTKEY.configure({auto:on});const st=W.KVPV_SKILL_HOTKEY.status?.()||{};return {ok:true,reason:String(st.auto?.reason||'')};}catch(e){return {ok:false,error:String(e?.message||e)};}}if(!/^KVPV_[A-Z0-9_]+$/.test(id))return {ok:false,error:'Module không hợp lệ'};const api=W[id];if(!api)return {ok:false,error:'Không thấy '+id};const fn=on?api.start:api.stop;if(typeof fn!=='function')return {ok:false,error:'Thiếu hàm '+(on?'start':'stop')+' cho '+id};try{fn.call(api);return {ok:true};}catch(e){return {ok:false,error:String(e?.message||e)};}})()`;
 }
 
 function buildProfilePushExpr(actor, profile) {
@@ -387,7 +403,7 @@ async function runInActorTab(actor, expr) {
 }
 
 async function toggleModule(actor, modId, enable) {
-  if (modId !== 'nightauto' && modId !== 'standoff310' && !/^KVPV_[A-Z0-9_]+$/.test(String(modId))) {
+  if (modId !== 'nightauto' && modId !== 'standoff310' && modId !== 'skillauto' && !/^KVPV_[A-Z0-9_]+$/.test(String(modId))) {
     return { ok: false, error: 'Module không hợp lệ' };
   }
   // Profile-owned modules: persist first (that is the single source of truth for
@@ -565,6 +581,8 @@ h1{margin:0;font-size:18px;letter-spacing:-.01em}
 .skbtn:hover:not(:disabled){border-color:var(--acc);background:#1e3a5f}
 .skbtn:active:not(:disabled){transform:translateY(1px)}
 .skbtn.q{border-color:#7c3aed;color:#c4b5fd}
+.skbtn.auto{border-color:#b45309;color:#fcd34d;margin-left:6px;padding:0 7px;font-size:11px}
+.skbtn.auto.on{background:#3b2b0c;border-color:#f59e0b;color:#fde68a;box-shadow:0 0 0 1px #f59e0b inset}
 .skbtn:disabled{opacity:.5;cursor:wait}
 .sk-state{font-size:10.5px;color:var(--mut);margin-left:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px}
 .badges{display:flex;flex-wrap:wrap;gap:5px}
@@ -943,6 +961,9 @@ function render(){
       ?'<details class="other"'+(otherOpen?' open':'')+' ontoggle="onOtherToggle(\\''+esc(c.actor)+'\\',this.open)"><summary>Khác ('+otherList.length+')</summary><table>'+renderRows(c.actor,otherList)+'</table></details>'
       :'';
     const standoffBtn=rk&&rk.canToggleStandoff?'<button class="qbtn" title="Đổi tầm giữ vòng xa (310 ↔ 240)" onclick="toggleMod(this,\\''+esc(c.actor)+'\\',\\'standoff310\\','+(!rk.standoff310)+')">'+(rk.standoff310?'310→240':'240→310')+'</button>':'';
+    // Only draw the self-firing switch when the tab actually reports auto state,
+    // otherwise an old build would accept configure({auto:true}) and do nothing.
+    const autoBtn=c.skill.auto?'<button class="skbtn auto'+(c.skill.auto.on?' on':'')+'" title="Tự gọi press() liên tục theo cooldown native (không lưu qua F5)" onclick="toggleMod(this,\\''+esc(c.actor)+'\\',\\'skillauto\\','+(!c.skill.auto.on)+')">TỰ</button>':'';
     const skillBar=c.loaded===false||!c.skill||c.skill.api!==true?'':'<div class="skillbar"><span class="sk-lab" title="Gọi KVPV_SKILL_HOTKEY.press() trong tab — không dùng bàn phím">Chiêu</span>'
       +'<button class="skbtn" title="Basic 1 (8001)" onclick="pressSkill(this,\\''+esc(c.actor)+'\\',\\'Digit1\\')">1</button>'
       +'<button class="skbtn" title="Basic 2 (8002)" onclick="pressSkill(this,\\''+esc(c.actor)+'\\',\\'Digit2\\')">2</button>'
@@ -950,7 +971,8 @@ function render(){
       +'<button class="skbtn" title="Basic 4 (8004)" onclick="pressSkill(this,\\''+esc(c.actor)+'\\',\\'Digit4\\')">4</button>'
       +'<button class="skbtn" title="Basic 5 (8005)" onclick="pressSkill(this,\\''+esc(c.actor)+'\\',\\'Digit5\\')">5</button>'
       +'<button class="skbtn q" title="Tuyệt Học đang hồi xong" onclick="pressSkill(this,\\''+esc(c.actor)+'\\',\\'KeyQ\\')">Q</button>'
-      +'<span class="sk-state" title="apiSent / apiBlocked · lý do lần cuối">'+(c.skill.sent||0)+'/'+(c.skill.blocked||0)+(c.skill.reason?' · '+esc(c.skill.reason):'')+'</span>'
+      +autoBtn
+      +'<span class="sk-state" title="apiSent / apiBlocked · lý do lần cuối">'+(c.skill.sent||0)+'/'+(c.skill.blocked||0)+(c.skill.reason?' · '+esc(c.skill.reason):'')+(c.skill.auto&&c.skill.auto.on?' · tự '+(c.skill.auto.casts||0):'')+'</span>'
       +'</div>';
     const actions=c.loaded===false?'':'<div class="qact">'
       +'<button class="qbtn tq" onclick="runPreset(this,\\''+esc(c.actor)+'\\',\\'tq_only\\',\\'Chỉ Thiên Quan\\')">Chỉ Thiên Quan</button>'

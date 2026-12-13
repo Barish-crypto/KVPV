@@ -3240,6 +3240,52 @@ __esmLocal175=tqActiveExtraIds;
     if(!out.ok)return bail(out.reason);
     hotkeyState.apiSent++;return out;
   }
+  // Auto trigger: the SAME chain as press(), driven by a timer instead of a
+  // click (user order 2026-12-13). It is a caller, not a second caster — gates,
+  // manual lane, sweep commit and cast verifier are shared, so it cannot bypass
+  // a guard or send anything the manual path could not. Off by default and not
+  // persisted: a reload stops it. Turned on/off from the dashboard switch.
+  const autoState={on:false,timer:null,intervalMs:200,casts:0,misses:0,reason:'off',cursor:0};
+  function autoAttempt(code){
+    const now=Date.now(),gate=skillGate(now);
+    if(gate){autoState.reason=gate;return false;}
+    const picked=resolveSkillByCode(code);
+    if(!picked){autoState.reason='skill_not_native_ready';return false;}
+    const out=runSkillCast(picked,now,'auto');
+    if(out.ok){autoState.casts++;autoState.reason='cast_'+out.id;return true;}
+    autoState.reason=out.reason;return false;
+  }
+  function autoTick(){
+    if(autoState.on!==true)return;
+    // Q first (Tuyet Hoc is the strongest per attempt), then rotate the basic
+    // kit so one skill on cooldown cannot starve the rest. At most three
+    // attempts per tick, and every refusal is cheap (native gate, no dispatch).
+    if(autoAttempt('KeyQ'))return;
+    const digits=['Digit1','Digit2','Digit3','Digit4','Digit5'];
+    for(let i=0;i<2;i++){
+      const code=digits[autoState.cursor%digits.length];
+      autoState.cursor=(autoState.cursor+1)%digits.length;
+      if(autoAttempt(code))return;
+    }
+    autoState.misses++;
+  }
+  function setAuto(on){
+    const next=on===true;
+    if(next===autoState.on)return autoState;
+    autoState.on=next;
+    if(next){
+      if(autoState.timer===null){
+        autoState.timer=setInterval(autoTick,autoState.intervalMs);
+        W.__KVPV_SKILL_AUTO_TIMER=autoState.timer;
+      }
+      autoState.reason='starting';
+    }else{
+      if(autoState.timer!==null){clearInterval(autoState.timer);autoState.timer=null;}
+      W.__KVPV_SKILL_AUTO_TIMER=null;
+      autoState.reason='off';
+    }
+    return autoState;
+  }
   // Manual WASD: native moveTo waypoints only, while the key is held. The
   // movement lane is claimed for the duration and released on keyup/blur.
   const MOVE_KEYS=Object.freeze({KeyW:[0,1],KeyS:[0,-1],KeyA:[-1,0],KeyD:[1,0]});
@@ -3291,6 +3337,10 @@ __esmLocal175=tqActiveExtraIds;
     else if(type==='keydown')hotkeyHandler(synthetic);
     else if(type==='keyup')skillDown.delete(code);
   }
+  // A hot reload re-runs this block with fresh closures, so an auto timer left
+  // by the previous instance would keep casting from the old state (and the new
+  // one could add a second). Kill it through the global handle, never by name.
+  if(W.__KVPV_SKILL_AUTO_TIMER!=null){try{clearInterval(W.__KVPV_SKILL_AUTO_TIMER);}catch(_){}W.__KVPV_SKILL_AUTO_TIMER=null;}
   if(W.__KVPV_SKILL_HOTKEY_LISTENER)W.removeEventListener('keydown',W.__KVPV_SKILL_HOTKEY_LISTENER,true);
   if(W.__KVPV_SKILL_HOTKEY_KEY)W.removeEventListener('keydown',W.__KVPV_SKILL_HOTKEY_KEY,true);
   if(W.__KVPV_SKILL_HOTKEY_KEYUP)W.removeEventListener('keyup',W.__KVPV_SKILL_HOTKEY_KEYUP,true);
@@ -3315,6 +3365,13 @@ __esmLocal175=tqActiveExtraIds;
     configure(next={}){
       if(typeof next?.enabled==='boolean')hotkeyState.enabled=next.enabled;
       if(typeof next?.keys==='boolean')hotkeyState.keyEnabled=next.keys;
+      if(typeof next?.auto==='boolean')setAuto(next.auto);
+      if(next?.autoIntervalMs!==undefined){
+        const value=Number(next.autoIntervalMs);
+        if(!Number.isSafeInteger(value)||value<50||value>2000)throw Error('autoIntervalMs must be an integer 50..2000');
+        autoState.intervalMs=value;
+        if(autoState.on===true){setAuto(false);setAuto(true);}
+      }
       if(next?.gapMs!==undefined){
         const value=Number(next.gapMs);
         // Floor is 1 ms on purpose (user order 2026-12-13): Date.now() has 1 ms
@@ -3342,9 +3399,9 @@ __esmLocal175=tqActiveExtraIds;
         if(next.moveYSign!==1&&next.moveYSign!==-1)throw Error('Hotkey moveYSign must be 1 or -1');
         moveState.ySign=next.moveYSign;
       }
-      return {enabled:hotkeyState.enabled,keys:hotkeyState.keyEnabled,gapMs:hotkeyState.gapMs,moveStep:moveState.step,moveRepeatMs:moveState.repeatMs,moveXSign:moveState.xSign,moveYSign:moveState.ySign};
+      return {enabled:hotkeyState.enabled,keys:hotkeyState.keyEnabled,auto:autoState.on,autoIntervalMs:autoState.intervalMs,gapMs:hotkeyState.gapMs,moveStep:moveState.step,moveRepeatMs:moveState.repeatMs,moveXSign:moveState.xSign,moveYSign:moveState.ySign};
     },
-    status(){return {...hotkeyState,heldSkills:[...skillDown],map:{...HOTKEY_MAP},move:{...moveState,map:{...MOVE_KEYS}},manualLane:W.KVPV?.core?.scene?.combat?.status?.()?.lanes?.manual??null,transformed:W.KVPV_TRANSFORM10?.transformed?.()===true,note:'API trigger: press("Digit1".."Digit5"|"KeyQ") or cast(id); keyboard off by default, re-arm with configure({keys:true}); WASD native moveTo while held'};}
+    status(){return {...hotkeyState,auto:{...autoState,timer:autoState.timer!==null},heldSkills:[...skillDown],map:{...HOTKEY_MAP},move:{...moveState,map:{...MOVE_KEYS}},manualLane:W.KVPV?.core?.scene?.combat?.status?.()?.lanes?.manual??null,transformed:W.KVPV_TRANSFORM10?.transformed?.()===true,note:'API trigger: press("Digit1".."Digit5"|"KeyQ") or cast(id); configure({auto:true}) lets the same chain fire itself every autoIntervalMs; keyboard off by default (configure({keys:true})); WASD native moveTo while held'};}
   });
   function setTianQuanMpackExtras(enabled=true){
     tqMpack.enabled=enabled===true;
@@ -6266,6 +6323,10 @@ __esmLocal398=recoverFarRing;
     thStopping=true;
     try{
       localLogCleanup.enabled=false;const ownPositioning=ST.positioning&&ST.moveGoal,r=role();W.KVPV_TH300_RUNNING=false;ST.running=false;ST.mode='OFF';if(ST.timer!=null){(__getKVPV20()?.timers?.clearInterval ?? W.clearInterval)(ST.timer);ST.timer=null;}
+      // The auto trigger is part of this package: stopping must not leave a timer
+      // casting from a dead closure.
+      if(autoState.timer!==null){clearInterval(autoState.timer);autoState.timer=null;}
+      autoState.on=false;autoState.reason='off';W.__KVPV_SKILL_AUTO_TIMER=null;
 
       restoreSpeedClips();
       W.KVPV_MOVE_ATTACK?.endCenterTap?.();
