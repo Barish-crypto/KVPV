@@ -1335,9 +1335,14 @@ __esmLocal24=stop;
   // every slot calls the same sync() the package timer already uses, so
   // companion order, claim, native readiness, cooldown, animation, rate caps
   // and the server ACK all stay authoritative. No second sender, no bypass.
-  const packageStreams={enabled:false,count:100,gapMs:10,syncEvery:10,timers:[],wd:null,
+  // gapMs=100 is deliberate: 100 slots x 10/s = 1000 API calls/s, staggered
+  // 1 ms apart, which matches KVPV_SKILL_HOTKEY's 1 ms gap. The old gap 10 ms
+  // produced ~1.5M refused calls in 13 min (96% hotkey_gap) and the account
+  // disconnected. Keep count=100, pay for it with a slower per-slot cadence.
+  const packageStreams={enabled:false,count:100,gapMs:100,syncEvery:10,timers:[],wd:null,
     asks:0,casts:0,misses:0,errors:0,rearms:0,standdowns:0,
     apiCalls:0,apiCasts:0,apiRefused:0,apiReason:'off',byStream:[],
+    windowCalls:0,windowRefused:0,lastTuneAt:0,tunes:0,
     lastReason:'off',since:0,lastTickAt:0};
   // Hot reload re-runs this block with fresh closures: N orphan timers from the
   // previous instance would keep driving the old sync forever.
@@ -1379,8 +1384,9 @@ __esmLocal24=stop;
         let out;
         try{out=hk.press('KeyQ','package-stream'+slot);}
         finally{W.__KVPV_SKILL_PACKAGE_STREAMING=false;}
+        packageStreams.windowCalls++;
         if(out?.ok===true){packageStreams.apiCasts++;packageStreams.apiReason='cast_'+String(out.id||'Q');}
-        else{packageStreams.apiRefused++;packageStreams.apiReason=String(out?.reason||'unknown');}
+        else{packageStreams.apiRefused++;packageStreams.windowRefused++;packageStreams.apiReason=String(out?.reason||'unknown');}
       }
     }catch(e){
       // A throw inside sync must never kill the slot: the re-arm lives in
@@ -1420,6 +1426,22 @@ __esmLocal24=stop;
         packageStreams.standdowns++;packageStreams.lastReason='stood_down_hotkey_auto';
       }
     }catch(_){}
+    // Self-heal the cadence, bounded: refusals over 80% mean the client/server
+    // cannot absorb this rate, so double the gap up to 500 ms; below 25% and
+    // after a 5 s cooldown, step back toward the 100 ms floor. Never go below
+    // the floor - that is what produced 1.5M hotkey_gap refusals and the drop.
+    const calls=packageStreams.windowCalls;
+    if(calls>=200&&now-(packageStreams.lastTuneAt||0)>5000){
+      const refused=packageStreams.windowRefused/Math.max(1,calls);
+      let next=packageStreams.gapMs;
+      if(refused>0.8&&next<500)next=Math.min(500,next*2);
+      else if(refused<0.25&&next>100)next=Math.max(100,Math.floor(next/2));
+      if(next!==packageStreams.gapMs){
+        packageStreams.gapMs=next;packageStreams.tunes++;
+        packageStreams.lastReason='auto_gap_'+next+'_refused_'+Math.round(refused*100)+'pct';
+      }
+      packageStreams.windowCalls=0;packageStreams.windowRefused=0;packageStreams.lastTuneAt=now;
+    }
     if(now-(packageStreams.lastTickAt||0)<1500)return;
     let rearmed=0;
     for(let i=0;i<packageStreams.timers.length;i++){
@@ -1471,6 +1493,8 @@ __esmLocal24=stop;
     packageStreams.errors=0;packageStreams.rearms=0;packageStreams.standdowns=0;
     packageStreams.apiCalls=0;packageStreams.apiCasts=0;packageStreams.apiRefused=0;
     packageStreams.apiReason='starting';
+    packageStreams.windowCalls=0;packageStreams.windowRefused=0;
+    packageStreams.lastTuneAt=Date.now();packageStreams.tunes=0;
     packageStreams.byStream=new Array(packageStreams.count).fill(0);
     packageStreams.since=Date.now();packageStreams.lastTickAt=Date.now();
     packageStreams.lastReason='draining';
@@ -1502,7 +1526,7 @@ __esmLocal24=stop;
   }
   function packageStreamStatus(){
     return {enabled:packageStreams.enabled===true,count:packageStreams.count,gapMs:packageStreams.gapMs,
-      syncEvery:packageStreams.syncEvery,
+      syncEvery:packageStreams.syncEvery,tunes:packageStreams.tunes,
       asks:packageStreams.asks,casts:packageStreams.casts,misses:packageStreams.misses,
       errors:packageStreams.errors,rearms:packageStreams.rearms,standdowns:packageStreams.standdowns,
       apiCalls:packageStreams.apiCalls,apiCasts:packageStreams.apiCasts,
