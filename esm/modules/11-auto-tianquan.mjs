@@ -47,8 +47,20 @@ export function initialize(){
   // curWare === cfg[2]. No per-occ classification: the shared settle gate in
   // 03-daily-core holds every auto press on every map so each boss/mob can
   // spawn first.
+  // How long a live stage may hold the native auto flag with no target at all
+  // before we release it. 20 s is well past a normal spawn/select gap and far
+  // below the 30 s no-boss window 09-modes needs to leave the instance.
+  const TQ_AUTO_LATCH_MS=20000;
+  const autoLatchMs=()=>{const n=Number(W.KVPV_TQ_AUTO_LATCH_MS);
+    return Number.isFinite(n)&&n>=8000?n:TQ_AUTO_LATCH_MS;};
   const autoVuot={pressed:0,entries:0,mapEntries:0,directChallenges:0,lastAt:0,lastReason:'idle',ware:null,ready:false,nativeAuto:false,
-    entryArmed:false,commonExit:{since:0,lastAt:0,count:0,verifyAt:0,exitMap:'',recoverKey:'',recovers:0}};
+    entryArmed:false,commonExit:{since:0,lastAt:0,count:0,verifyAt:0,exitMap:'',recoverKey:'',recovers:0},
+    // Loop bookkeeping: one "stage" per completed-and-empty stage identity, one
+    // "exit" per real departure from a TQ instance, one "enter" per accepted
+    // entry press. Those three numbers are the only proof that Thiên Quan is
+    // actually cycling instead of standing still.
+    loop:{stages:0,exits:0,enters:0,lastAt:0,wasInside:false,key:''},
+    autoLatch:{key:'',since:0,at:0,clears:0}};
   function stageWave(){
     const m=W._Ba?._Co?._Mo?.ins;
     if(!m)return {m:null,wave:NaN,needed:NaN};
@@ -129,15 +141,23 @@ export function initialize(){
     if(scene?.acquire?.('stage',leaseOwner)===false)return deny('scene_lease_denied');
     return {m,scene};
   }
-  function pressStageAuto(m,scene,counter,reason){
+  function pressStageAuto(m,scene,counter,reason,entry=false){
     try{m.auto=true;}
     catch(error){scene?.release?.('stage');autoVuot.lastReason='native_write_error';return false;}
     // Native `_Eit()` only calls challenge(mapId) when curWare === cfg[2].
     // Entering from a common map after a reset can leave curWare below that
     // (live: 2/3), so the auto flag alone spins forever. Call the same native
     // challenge directly, under the stageGate leases/gates already acquired.
+    //
+    // The wave test is only correct for the in-stage "vượt" press. On the entry
+    // path curWare belongs to the PREVIOUS stage, and a finished one (3/3) made
+    // this branch skip the only call that actually enters the instance:
+    // measured on actor ...941, common map 1002, curLv 5501, curWare 3/3,
+    // entries 9, mapEntries 0 — `_Eit` never fired because the actor was not in
+    // a stage scene, so the auto flag alone had nothing to drive. Entry must
+    // always ask the client to enter.
     const {wave:w0,needed:n0}=stageWave();
-    if(!(Number.isFinite(n0)&&n0>0&&Number.isFinite(w0)&&w0>=n0)){
+    if(entry||!(Number.isFinite(n0)&&n0>0&&Number.isFinite(w0)&&w0>=n0)){
       let mapId=NaN;
       try{mapId=Number(W._ft?._h$?.ins?.getCfgByLv?.(m.curLv)?.[0]);}catch(_){}
       if(!Number.isFinite(mapId)||mapId<=0)mapId=Number(m._Vit?.[0]);
@@ -157,11 +177,22 @@ export function initialize(){
   function enterFromCommon(scope){
     if(String(scope?.kind??'')!=='OUTSIDE'||scope?.inside===true)return false;
     const gate=stageGate('tq-auto-entry',true,true,scope);
-    return gate?pressStageAuto(gate.m,gate.scene,'entries','entry_pressed'):false;
+    if(!gate)return false;
+    if(!pressStageAuto(gate.m,gate.scene,'entries','entry_pressed',true))return false;
+    autoVuot.loop.enters++;autoVuot.loop.lastAt=Date.now();
+    return true;
   }
   function autoVuotTick(scope=W.KVPV_FAR_SCOPE?.status?.()){
     autoVuot.lastReason='idle';autoVuot.ready=false;
     if(!requested||W.__KVPV_UNIVERSAL_HALTED===true){autoVuot.lastReason='tq_not_requested';return;}
+    // One exit per real departure from a TQ instance. `wasInside` is the only
+    // thing that can tell "we just left the stage" apart from "we were never in
+    // it", which is what the loop counter has to report.
+    if(String(scope?.kind??'')===STAGE_KIND&&scope?.inside===true){
+      autoVuot.loop.wasInside=true;
+    }else if(autoVuot.loop.wasInside){
+      autoVuot.loop.wasInside=false;autoVuot.loop.exits++;autoVuot.loop.lastAt=Date.now();
+    }
     if(scope?.inside!==true){
       if(enterFromCommon(scope))return;
       // A stale stage-auto flag outside the stage makes the native client
@@ -259,8 +290,9 @@ export function initialize(){
       }
       const gate=stageGate('tq-auto-map-entry',true,true,scope);
       if(gate){
-        pressStageAuto(gate.m,gate.scene,'pressed','entry_pressed_from_stage_map');
+        pressStageAuto(gate.m,gate.scene,'pressed','entry_pressed_from_stage_map',true);
         autoVuot.mapEntries++;
+        autoVuot.loop.enters++;autoVuot.loop.lastAt=Date.now();
       }
       return;
     }
@@ -288,11 +320,47 @@ export function initialize(){
       const salive=smon?(Array.isArray(smon)?smon.length:Object.keys(smon).length):0;
       const complete=Number.isFinite(sn)&&sn>0&&Number(sw)>=Number(sn);
       const noProof=!tqBossProof(scope)&&!autoVuot.entryArmed;
+      const stageId=[String(scope?.current??''),String(sm?.curLv??''),String(sw)].join('/');
+      // A finished, empty stage is the loop's unit of progress: count each
+      // identity once, not once per second.
+      if(salive===0&&complete&&autoVuot.loop.key!==stageId){
+        autoVuot.loop.key=stageId;autoVuot.loop.stages++;autoVuot.loop.lastAt=Date.now();
+      }
       if(sm?.auto===true&&((salive===0&&complete)||(salive>0&&noProof))){
         try{sm.auto=false;}
         catch(error){autoVuot.lastReason='frozen_auto_clear_error';return;}
         autoVuot.nativeAuto=false;
         autoVuot.lastReason=noProof?'stale_native_auto_cleared_no_boss':'stale_native_auto_cleared_frozen';return;
+      }
+      // The native auto flag is also the ONE gate that blocks
+      // 09-modes.frozenStageExit (`model.auto===true`). We set it on every
+      // entry and every press, so a stage that keeps a live monster but never
+      // gets a target stays latched with nothing casting and nothing exiting:
+      // measured on actor ...946, map 2991, curLv 9984, curWare 3/3, one boss
+      // on the field (occ 229984 = expectedOcc), `target: null`,
+      // farWatchdog.castAttempts 0, thCasts 6, recoveries 48, emptyMs 91 s.
+      // `tqBossProof` was true there (it matches the boss CONFIG, not a live
+      // target), so the no-proof clear above never fired and the account sat in
+      // a deadlock that no watchdog could break. Release the latch once per
+      // stage identity after a bounded no-target window; a later entry press
+      // re-arms it, so a wave that really needs auto still gets it.
+      if(String(scope?.kind??'')===STAGE_KIND){
+        const latchTarget=W._Ba?._rJ?._O$?.ins?.target;
+        if(sm?.auto===true&&salive>0&&(latchTarget==null||latchTarget.isValid===false)){
+          const latchNow=Date.now();
+          if(autoVuot.autoLatch.key!==stageId){autoVuot.autoLatch.key=stageId;autoVuot.autoLatch.since=latchNow;}
+          else if(latchNow-autoVuot.autoLatch.since>=autoLatchMs()&&
+                  latchNow-autoVuot.autoLatch.at>=autoLatchMs()){
+            autoVuot.autoLatch.at=latchNow;autoVuot.autoLatch.clears++;
+            try{sm.auto=false;}
+            catch(error){autoVuot.lastReason='auto_latch_clear_error';return;}
+            autoVuot.nativeAuto=false;
+            autoVuot.lastReason='auto_latch_cleared_no_target';
+            __getKVPV9()?.diagnostics?.record?.({type:'tq_auto_latch_cleared',
+              lv:Number(sm?.curLv??0),wave:Number(sw),alive:salive,at:latchNow});
+            return;
+          }
+        }else{autoVuot.autoLatch.key='';autoVuot.autoLatch.since=0;}
       }
     }
     // Independent TQ stuck-empty guard: runs every tick inside FAR_SCOPES,
@@ -350,6 +418,11 @@ export function initialize(){
         bossProof:tqBossProof(W.KVPV_FAR_SCOPE?.status?.()),
         settleMs:settle,settleInMs:at?Math.max(0,settle-(Date.now()-at)):0,
         presses:autoVuot.pressed,entries:autoVuot.entries,mapEntries:autoVuot.mapEntries,directChallenges:autoVuot.directChallenges,commonExits:autoVuot.commonExit.count,commonRecovers:autoVuot.commonExit.recovers,lastPressAt:autoVuot.lastAt,
+        loop:{stages:autoVuot.loop.stages,exits:autoVuot.loop.exits,enters:autoVuot.loop.enters,
+          inside:autoVuot.loop.wasInside,lastAt:autoVuot.loop.lastAt||null,stageKey:autoVuot.loop.key||null},
+        autoLatch:{clears:autoVuot.autoLatch.clears,ms:autoLatchMs(),
+          heldMs:autoVuot.autoLatch.since>0?Date.now()-autoVuot.autoLatch.since:null,
+          key:autoVuot.autoLatch.key||null},
         reason:autoVuot.lastReason};
     }
   });

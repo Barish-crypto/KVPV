@@ -120,6 +120,13 @@ const EVAL_EXPR = `(()=>{
   const dailyJob=dailyQs&&dailyQs.running===true&&dailyQs.job?String(dailyQs.job):'';
   const stgM=s(()=>W._Ba?._Co?._Mo?.ins);
   const tqStage=scope.kind==='THIEN_QUAN'&&stgM&&Number.isFinite(Number(stgM.curLv))?('Ải '+Number(stgM.curLv)+(Number.isFinite(Number(stgM.curWare))?' · Đợt '+Number(stgM.curWare):'')):'';
+  const tqCtl=s(()=>W.KVPV_TQ_AUTO_CONTROL?.status?.())||null;
+  const tqLoop=tqCtl?{
+    stages:Number(tqCtl.loop?.stages)||0,exits:Number(tqCtl.loop?.exits)||0,
+    enters:Number(tqCtl.loop?.enters)||0,inside:tqCtl.loop?.inside===true,
+    latchClears:Number(tqCtl.autoLatch?.clears)||0,
+    reason:String(tqCtl.reason||'')
+  }:null;
   const buildId=String(W.KVPV_V1?.build||W.KVPV_V1?.buildId||'').slice(0,12);
   const rdSt=s(()=>W.KVPV_RED_DOT_MODULE?.status?.())||null;
   const redDotPending=rdSt&&rdSt.pending?String(rdSt.pending.name||rdSt.pending.id||''):'';
@@ -227,6 +234,7 @@ const EVAL_EXPR = `(()=>{
     askGapMs,
     dailyJob,
     tqStage,
+    tqLoop,
     buildId,
     redDotPending,
     freezeHeal,
@@ -593,6 +601,8 @@ h1{margin:0;font-size:18px;letter-spacing:-.01em}
 .badge.night{background:#2e1065;color:#d8b4fe;border-color:#581c87}
 .badge.warn{background:var(--warn-bg);color:var(--warn-fg);border-color:#854d0e}
 .badge.boss{background:#1e1b4b;color:#a5b4fc;border-color:#3730a3}
+.badge.loop{background:#0c2a22;color:#6ee7b7;border-color:#14532d}
+.badge.loop.on{background:#064e3b;color:#a7f3d0;border-color:#047857}
 .scroll{max-height:66vh;overflow-y:auto;padding-right:2px}
 body.compact .card{padding:8px 9px;gap:5px}
 body.compact td{padding:2px 5px;font-size:11.5px}
@@ -705,7 +715,7 @@ function exportLogs(){
 function exportAllSnapshots(){
   const rows=lastData?.rows||[];
   if(!rows.length){showToast('Chưa có snapshot nhân vật');return;}
-  const payload={at:lastData?.at||Date.now(),latestBuildId:lastData?.latestBuildId||'',rows:rows.map(row=>({actor:row.actor,name:row.name,buildId:row.buildId,map:row.map,tqStage:row.tqStage,dailyJob:row.dailyJob,isDead:row.isDead,hpPct:row.hpPct,targetHpPct:row.targetHpPct,range310:row.range310,th300:row.th300,eventHold:row.eventHold,nightTqOnly:row.nightTqOnly,initErrors:row.initErrors,active:row.activeCount+'/'+row.total,onModules:(row.modules||[]).filter(m=>m.on).map(m=>m.g)}))};
+  const payload={at:lastData?.at||Date.now(),latestBuildId:lastData?.latestBuildId||'',rows:rows.map(row=>({actor:row.actor,name:row.name,buildId:row.buildId,map:row.map,tqStage:row.tqStage,tqLoop:row.tqLoop,dailyJob:row.dailyJob,isDead:row.isDead,hpPct:row.hpPct,targetHpPct:row.targetHpPct,range310:row.range310,th300:row.th300,eventHold:row.eventHold,nightTqOnly:row.nightTqOnly,initErrors:row.initErrors,active:row.activeCount+'/'+row.total,onModules:(row.modules||[]).filter(m=>m.on).map(m=>m.g)}))};
   downloadJson('kvpv-monitor-snapshots-'+Date.now()+'.json',payload);
   showToast('Đã xuất snapshot '+rows.length+' nhân vật');
 }
@@ -759,7 +769,7 @@ function beepAlert(){
 function copySnapshot(actor){
   const row=(lastData?.rows||[]).find(c=>String(c.actor)===String(actor));
   if(!row){showToast('Không tìm thấy dữ liệu nhân vật');return;}
-  const snap={at:lastData?.at,actor:row.actor,name:row.name,buildId:row.buildId,map:row.map,tqStage:row.tqStage,dailyJob:row.dailyJob,isDead:row.isDead,hpPct:row.hpPct,targetHpPct:row.targetHpPct,range310:row.range310,th300:row.th300,eventHold:row.eventHold,nightTqOnly:row.nightTqOnly,initErrors:row.initErrors,active:row.activeCount+'/'+row.total,onModules:(row.modules||[]).filter(m=>m.on).map(m=>m.g)};
+  const snap={at:lastData?.at,actor:row.actor,name:row.name,buildId:row.buildId,map:row.map,tqStage:row.tqStage,tqLoop:row.tqLoop,dailyJob:row.dailyJob,isDead:row.isDead,hpPct:row.hpPct,targetHpPct:row.targetHpPct,range310:row.range310,th300:row.th300,eventHold:row.eventHold,nightTqOnly:row.nightTqOnly,initErrors:row.initErrors,active:row.activeCount+'/'+row.total,onModules:(row.modules||[]).filter(m=>m.on).map(m=>m.g)};
   const text=JSON.stringify(snap,null,2);
   if(navigator.clipboard?.writeText){navigator.clipboard.writeText(text).then(()=>showToast('Đã copy snapshot ID '+actor)).catch(()=>showToast('Không thể copy'));}
   else showToast('Trình duyệt không hỗ trợ clipboard');
@@ -928,6 +938,10 @@ function render(){
     const badges=[
       '<span class="badge map">'+esc(c.map||'OUTSIDE')+'</span>',
       c.tqStage?'<span class="badge map">'+esc(c.tqStage)+'</span>':'',
+      (function(){const L=c.tqLoop;if(!L)return '';
+        const rounds=Math.min(L.stages,L.exits);
+        const tip='Vòng TQ: '+rounds+' xong · '+L.stages+' ải xong · '+L.exits+' lần thoát · '+L.enters+' lần vào · latch gỡ '+L.latchClears+' · '+L.reason;
+        return '<span class="badge loop'+(L.inside?' on':'')+'" title="'+esc(tip)+'">↻ '+rounds+'</span>';})(),
       c.dailyJob?'<span class="badge" title="KVPV_DAILY đang chạy">Daily: '+esc(c.dailyJob)+'</span>':'',
       c.redDotPending?'<span class="badge" title="KVPV_RED_DOT_MODULE đang xử lý">Chấm đỏ: '+esc(c.redDotPending)+'</span>':'',
       c.buildId?(r.latestBuildId&&c.buildId!==r.latestBuildId
