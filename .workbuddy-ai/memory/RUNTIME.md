@@ -11,7 +11,9 @@ Watchdog đơ cast/treo map mọi map. 25 s ⇒ `CAST_STALL_BOT.trigger()` + `re
 - `configure({keys:true})` bật lại phím không cần F5. WASD vẫn gate theo `enabled` (không phải `keyEnabled`).
 - Monitor (3939) có thanh chiêu **1-5 + Q** gọi đúng `press()` qua `/api/skill`.
 - Nút **TỰ** / dòng `Tự tung chiêu` (`skillauto`) = `configure({auto:true})`: timer 10 ms, **10 lần/tick** (Q trước, rồi xoay basic; `autoAttempts` 1..30), **không lưu qua F5**.
-- Dòng `Chỉ Tuyệt Học (test)` (`thonly`) = `configure({thOnly:true})`: rỗng hoá `orderedBasic` sau mọi filter ⇒ sweep chỉ còn TH. `pinSkill` (1001..1008) khoá đúng 1 skill; `streamsOn`/`streams` (**1..20, default 20**)/`streamGapMs` mở N timer tự hẹn lại gọi `castSkill(pin)` liên tục, có watchdog `streamWatchdog` (1 s) re-arm nếu cả chuỗi chết. Không bypass cooldown/range/target/ACK.
+- ~~Dòng `Chỉ Tuyệt Học (test)` / `Xả liên tục`~~ **ĐÃ GỠ 2026-12-14** theo lệnh user ("xả chỉ là test thôi, 92 cũng test thôi, bỏ đi"). Không re-add `thTest`/`thOnly`/`pinSkill`/`streams*` khi chưa có lệnh mới rõ ràng. Restore từ `0a938b79` cho cả `08` + `monitor-local.cjs`; build `33d5046de831`. Còn lại: `TỰ` (`skillauto`) và thanh chiêu 1-5 + Q.
+
+- `KVPV_RECURSIVE_CAST` (92): source giữ nguyên (8 module khác tham chiếu), nhưng **đã tắt live trên cả 2 acc 2026-12-14** (`configure({singularity:false})` + `stop('user_off_test')`). `KVPV_TH300` chạy bình thường lại (`lastReason: cast_rate_cap`).
 
 ## Rate / cooldown
 - `CAST_RATE_LIMIT = 1e29`, tắt bằng `KVPV_MAX_CASTS_PER_SEC=14`.
