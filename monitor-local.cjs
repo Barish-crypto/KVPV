@@ -99,21 +99,6 @@ const EVAL_EXPR = `(()=>{
     rejectHeld:th.thGate?Number(th.thGate.thRejectHeld)||0:null,
     animWait:th.thGate?th.thGate.animWait===true:null
   }:null;
-  // Gói skill 100 luồng: counters from the package itself, not an estimate.
-  const pkg=s(()=>W.KVPV_SKILL_PACKAGE?.status?.())||null;
-  const pkgStreams=pkg&&pkg.streams?{
-    enabled:pkg.streams.enabled===true,count:Number(pkg.streams.count)||0,
-    gapMs:Number(pkg.streams.gapMs)||0,syncEvery:Number(pkg.streams.syncEvery)||1,tunes:Number(pkg.streams.tunes)||0,noTarget:Number(pkg.streams.noTarget)||0,asks:Number(pkg.streams.asks)||0,
-    casts:Number(pkg.streams.casts)||0,misses:Number(pkg.streams.misses)||0,
-    errors:Number(pkg.streams.errors)||0,rearms:Number(pkg.streams.rearms)||0,
-    standdowns:Number(pkg.streams.standdowns)||0,exclusive:pkg.streams.exclusive===true,
-    apiCalls:Number(pkg.streams.apiCalls)||0,apiCasts:Number(pkg.streams.apiCasts)||0,
-    apiRefused:Number(pkg.streams.apiRefused)||0,apiReason:String(pkg.streams.apiReason||''),
-    activeSlots:Number(pkg.streams.activeSlots)||0,
-    byStream:Array.isArray(pkg.streams.byStream)?pkg.streams.byStream.map(n=>Number(n)||0):[],
-    lastReason:String(pkg.streams.lastReason||''),
-    idleMs:Number.isFinite(Number(pkg.streams.idleMs))?Number(pkg.streams.idleMs):0
-  }:null;
   const role=s(()=>W._C?._Ba?.instance?.getRole?.(Number(actor)));
   const pHp=s(()=>role?.property?.get?.('hp'));
   let hpPct=null;
@@ -223,20 +208,6 @@ const EVAL_EXPR = `(()=>{
       });
       continue;
     }
-    if(k==='KVPV_SKILL_PACKAGE'){
-      // Gói skill 100 luồng. Same preset, just 100 self-rescheduling callers;
-      // counters are the proof, so an old build cannot show a fake switch.
-      const ps=pkgStreams;
-      modules.push({
-        id:'pkgstream',
-        k:'Gói skill · luồng xả',
-        g:k,
-        on:Boolean(ps&&ps.enabled===true),
-        r:ps?(Number(ps.casts||0)+'/'+Number(ps.asks||0)+' cast · '+Number(ps.count||0)+' luồng · '+Number(ps.gapMs||0)+' ms · sync 1/'+Number(ps.syncEvery||1)+(ps.tunes?' · autoGap '+Number(ps.tunes):'')+' · '+Number(ps.misses||0)+' chặn'+(ps.errors?' · '+Number(ps.errors)+' lỗi':'')+(ps.rearms?' · wd '+Number(ps.rearms):'')+(ps.standdowns?' · nhường '+Number(ps.standdowns):'')+' · API '+Number(ps.apiCasts||0)+'/'+Number(ps.apiCalls||0)+(ps.apiRefused?' · '+Number(ps.apiRefused)+' từ chối':'')+(ps.noTarget?' · không mục tiêu '+Number(ps.noTarget):'')+' · '+Number(ps.activeSlots||0)+'/'+Number(ps.count||0)+' luồng chạy'+(ps.enabled===true&&ps.idleMs>3000?' · ĐỨNG '+Math.round(Number(ps.idleMs)/1000)+'s':'')+' · '+String(ps.lastReason||'')):(pkg?'chưa có (tab chạy build cũ — cần F5)':'chưa nạp gói skill'),
-        canToggle:Boolean(ps&&typeof W.KVPV_SKILL_PACKAGE?.configure==='function'),
-        pinned:true
-      });
-    }
     const api=W[k];
     const hasStart=typeof api.start==='function',hasStop=typeof api.stop==='function';
     const st=k==='KVPV_RANGE_KEEP310'&&rk?rk:(typeof api.status==='function'?s(()=>api.status(false)):(typeof api.quickState==='function'?s(()=>api.quickState()):null));
@@ -273,7 +244,6 @@ const EVAL_EXPR = `(()=>{
     freezeHeal,
     skill,
     th300,
-    pkgStreams,
     modules
   };
 })()`;
@@ -282,7 +252,7 @@ function buildToggleExpr(actor, modId, enable) {
   const a = JSON.stringify(String(actor));
   const id = JSON.stringify(String(modId));
   const on = enable ? 'true' : 'false';
-  return `(()=>{const W=window;const cur=String(W._Ba?._rJ?._O$?.ins?.actorId??'');if(cur!==${a})return null;if(!W.KVPV_V1)return {ok:false,error:'Chưa nạp KVPV_V1 trong tab này'};const id=${id},on=${on};if(id==='nightauto'){if(!W.KVPV_TQ_FOCUS?.configure)return {ok:false,error:'Thiếu KVPV_TQ_FOCUS'};W.KVPV_TQ_FOCUS.configure({nightAuto:on});return {ok:true};}if(id==='standoff310'){if(!W.KVPV_FAR_STANDOFF?.configure)return {ok:false,error:'Thiếu KVPV_FAR_STANDOFF'};W.KVPV_FAR_STANDOFF.configure({enabled:on});return {ok:true};}if(id==='skillauto'){if(!W.KVPV_SKILL_HOTKEY?.configure)return {ok:false,error:'Thiếu KVPV_SKILL_HOTKEY'};try{W.KVPV_SKILL_HOTKEY.configure({auto:on});const st=W.KVPV_SKILL_HOTKEY.status?.()||{};return {ok:true,reason:String(st.auto?.reason||'')};}catch(e){return {ok:false,error:String(e?.message||e)};}}if(id==='pkgstream'){if(!W.KVPV_SKILL_PACKAGE?.configure)return {ok:false,error:'Thiếu KVPV_SKILL_PACKAGE'};try{W.KVPV_SKILL_PACKAGE.configure({streams:{enabled:on}});const st=W.KVPV_SKILL_PACKAGE.status?.()?.streams||{};return {ok:true,reason:String(st.lastReason||'')};}catch(e){return {ok:false,error:String(e?.message||e)};}}if(/^pkgcount(?:100|[1-9]|[1-9][0-9])$/.test(id)){if(!W.KVPV_SKILL_PACKAGE?.configure)return {ok:false,error:'Thiếu KVPV_SKILL_PACKAGE'};try{W.KVPV_SKILL_PACKAGE.configure({streams:{count:Number(id.slice(8))}});return {ok:true,reason:'luồng '+Number(id.slice(8))};}catch(e){return {ok:false,error:String(e?.message||e)};}}if(!/^KVPV_[A-Z0-9_]+$/.test(id))return {ok:false,error:'Module không hợp lệ'};const api=W[id];if(!api)return {ok:false,error:'Không thấy '+id};const fn=on?api.start:api.stop;if(typeof fn!=='function')return {ok:false,error:'Thiếu hàm '+(on?'start':'stop')+' cho '+id};try{fn.call(api);return {ok:true};}catch(e){return {ok:false,error:String(e?.message||e)};}})()`;
+  return `(()=>{const W=window;const cur=String(W._Ba?._rJ?._O$?.ins?.actorId??'');if(cur!==${a})return null;if(!W.KVPV_V1)return {ok:false,error:'Chưa nạp KVPV_V1 trong tab này'};const id=${id},on=${on};if(id==='nightauto'){if(!W.KVPV_TQ_FOCUS?.configure)return {ok:false,error:'Thiếu KVPV_TQ_FOCUS'};W.KVPV_TQ_FOCUS.configure({nightAuto:on});return {ok:true};}if(id==='standoff310'){if(!W.KVPV_FAR_STANDOFF?.configure)return {ok:false,error:'Thiếu KVPV_FAR_STANDOFF'};W.KVPV_FAR_STANDOFF.configure({enabled:on});return {ok:true};}if(id==='skillauto'){if(!W.KVPV_SKILL_HOTKEY?.configure)return {ok:false,error:'Thiếu KVPV_SKILL_HOTKEY'};try{W.KVPV_SKILL_HOTKEY.configure({auto:on});const st=W.KVPV_SKILL_HOTKEY.status?.()||{};return {ok:true,reason:String(st.auto?.reason||'')};}catch(e){return {ok:false,error:String(e?.message||e)};}});return {ok:true,reason:'luồng '+Number(id.slice(8))};}catch(e){return {ok:false,error:String(e?.message||e)};}}if(!/^KVPV_[A-Z0-9_]+$/.test(id))return {ok:false,error:'Module không hợp lệ'};const api=W[id];if(!api)return {ok:false,error:'Không thấy '+id};const fn=on?api.start:api.stop;if(typeof fn!=='function')return {ok:false,error:'Thiếu hàm '+(on?'start':'stop')+' cho '+id};try{fn.call(api);return {ok:true};}catch(e){return {ok:false,error:String(e?.message||e)};}})()`;
 }
 
 function buildProfilePushExpr(actor, profile) {
@@ -316,7 +286,7 @@ function buildPresetExpr(actor, presetDef) {
  */
 function buildAllOffExpr(actor) {
   const a = JSON.stringify(String(actor));
-  return `(()=>{const W=window;const cur=String(W._Ba?._rJ?._O$?.ins?.actorId??'');if(!cur||cur==='undefined')return null;if(${a}!=='*'&&cur!==${a})return null;if(!W.KVPV_V1)return {ok:false,actor:cur,error:'Chưa nạp KVPV_V1 trong tab này'};let changed=0;const errors=[];try{const rc=W.KVPV_RECURSIVE_CAST;if(rc){if(typeof rc.configure==='function'){try{rc.configure({singularity:false});}catch(_){}}if(typeof rc.stop==='function'){rc.stop('monitor_all_off');changed++;}}}catch(e){errors.push('KVPV_RECURSIVE_CAST: '+String(e?.message||e));}try{if(typeof W.KVPV_TQ_FOCUS?.configure==='function'){W.KVPV_TQ_FOCUS.configure({nightAuto:false});changed++;}}catch(e){errors.push('nightauto: '+String(e?.message||e));}try{if(typeof W.KVPV_SKILL_PACKAGE?.stopStreams==='function'){W.KVPV_SKILL_PACKAGE.stopStreams();changed++;}}catch(e){errors.push('pkgstream: '+String(e?.message||e));}for(const id of Object.keys(W)){if(!/^KVPV_[A-Z0-9_]+$/.test(id)||id==='KVPV_RECURSIVE_CAST')continue;if(id==='KVPV_DESKTOP_CONTROL'||id==='KVPV_BOT_MANAGER')continue;const api=W[id];if(!api||typeof api!=='object'||typeof api.stop!=='function')continue;try{api.stop();changed++;}catch(e){errors.push(id+': '+String(e?.message||e));}}return {ok:errors.length===0,actor:cur,changed,error:errors.join('; ')};})()`;
+  return `(()=>{const W=window;const cur=String(W._Ba?._rJ?._O$?.ins?.actorId??'');if(!cur||cur==='undefined')return null;if(${a}!=='*'&&cur!==${a})return null;if(!W.KVPV_V1)return {ok:false,actor:cur,error:'Chưa nạp KVPV_V1 trong tab này'};let changed=0;const errors=[];try{const rc=W.KVPV_RECURSIVE_CAST;if(rc){if(typeof rc.configure==='function'){try{rc.configure({singularity:false});}catch(_){}}if(typeof rc.stop==='function'){rc.stop('monitor_all_off');changed++;}}}catch(e){errors.push('KVPV_RECURSIVE_CAST: '+String(e?.message||e));}try{if(typeof W.KVPV_TQ_FOCUS?.configure==='function'){W.KVPV_TQ_FOCUS.configure({nightAuto:false});changed++;}}catch(e){errors.push('nightauto: '+String(e?.message||e));}for(const id of Object.keys(W)){if(!/^KVPV_[A-Z0-9_]+$/.test(id)||id==='KVPV_RECURSIVE_CAST')continue;if(id==='KVPV_DESKTOP_CONTROL'||id==='KVPV_BOT_MANAGER')continue;const api=W[id];if(!api||typeof api!=='object'||typeof api.stop!=='function')continue;try{api.stop();changed++;}catch(e){errors.push(id+': '+String(e?.message||e));}}return {ok:errors.length===0,actor:cur,changed,error:errors.join('; ')};})()`;
 }
 
 function isCandidatePage(t) {
@@ -445,7 +415,7 @@ async function runInActorTab(actor, expr) {
 }
 
 async function toggleModule(actor, modId, enable) {
-  if (modId !== 'nightauto' && modId !== 'standoff310' && modId !== 'skillauto' && modId !== 'pkgstream' && !/^pkgcount(100|[1-9]|[1-9][0-9])$/.test(String(modId)) && !/^KVPV_[A-Z0-9_]+$/.test(String(modId))) {
+  if (modId !== 'nightauto' && modId !== 'standoff310' && modId !== 'skillauto' && !/^KVPV_[A-Z0-9_]+$/.test(String(modId))) {
     return { ok: false, error: 'Module không hợp lệ' };
   }
   // Profile-owned modules: persist first (that is the single source of truth for
@@ -637,9 +607,6 @@ h1{margin:0;font-size:18px;letter-spacing:-.01em}
 .badge.boss{background:#1e1b4b;color:#a5b4fc;border-color:#3730a3}
 .badge.loop{background:#0c2a22;color:#6ee7b7;border-color:#14532d}
 .badge.loop.on{background:#064e3b;color:#a7f3d0;border-color:#047857}
-.badge.pkg{background:#132a35;color:#a5d8e6;border-color:#1e4a5a}
-.badge.pkg.on{background:#0e7490;color:#ecfeff;border-color:#06b6d4}
-.pkgsel{height:24px;background:#1b2a45;border:1px solid var(--line);color:#e2e8f0;border-radius:6px;font:600 11px/1 system-ui,"Segoe UI",sans-serif;padding:0 2px;margin-left:6px}
 .scroll{max-height:66vh;overflow-y:auto;padding-right:2px}
 body.compact .card{padding:8px 9px;gap:5px}
 body.compact td{padding:2px 5px;font-size:11.5px}
@@ -848,7 +815,7 @@ async function toggleMod(btn,actor,id,nextOn){
   btn.disabled=true;
   try{
     const r=await fetch('/api/toggle',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({actor,id,enable:nextOn})}).then(x=>x.json());
-    const label=(/^pkgcount\d/.test(id)?('Gói skill '+id.slice(8)+' luồng'):(nextOn?'BẬT ':'TẮT ')+id)+(r&&r.file?' → '+r.file:'');
+    const label=(nextOn?'BẬT ':'TẮT ')+id+(r&&r.file?' → '+r.file:'');
     if(!r.ok)showToast('Lỗi: '+(r.error||'không rõ'));
     else if(r.reloadRequired){showToast(label+' · đã lưu hồ sơ, cần F5 tab game');pushLog('ID '+actor,label+' (cần F5)');}
     else{
@@ -987,10 +954,6 @@ function render(){
       '<span class="badge '+rkCls+'"'+rkTitle+'>'+esc(rkText)+'</span>',
       (Number.isFinite(c.askGapMs)&&c.askGapMs!==100)?'<span class="badge" title="KVPV_ASK_GAP_MS">Gap '+c.askGapMs+'ms</span>':'',
       thBadge,
-      (function(){const P=c.pkgStreams;if(!P)return '';
-        const tip='Gói skill: '+Number(P.count||0)+' luồng · gap '+Number(P.gapMs||0)+' ms · sync 1/'+Number(P.syncEvery||1)+' · '+Number(P.casts||0)+'/'+(Number(P.asks)||0)+' cast · '+Number(P.misses||0)+' chặn · '+Number(P.errors||0)+' lỗi · wd '+Number(P.rearms||0)+' · nhường '+Number(P.standdowns||0)+' · API '+Number(P.apiCasts||0)+'/'+Number(P.apiCalls||0)+' ('+String(P.apiReason||'')+') · '+Number(P.activeSlots||0)+'/'+Number(P.count||0)+' luồng chạy · độc quyền '+(P.exclusive?'BẬT':'TẮT')+' · '+String(P.lastReason||'');
-        return '<span class="badge pkg'+(P.enabled?' on':'')+'" title="'+esc(tip)+'">⚡ '+(P.enabled?Number(P.count||0)+' luồng':'gói')+'</span>';
-      })(),
       stallBadge,
       fhBadge,
       hpBadge,
@@ -1019,12 +982,6 @@ function render(){
     // Only draw the self-firing switch when the tab actually reports auto state,
     // otherwise an old build would accept configure({auto:true}) and do nothing.
     const autoBtn=c.skill.auto?'<button class="skbtn auto'+(c.skill.auto.on?' on':'')+'" title="Tự gọi press() liên tục theo cooldown native (không lưu qua F5)" onclick="toggleMod(this,\\''+esc(c.actor)+'\\',\\'skillauto\\','+(!c.skill.auto.on)+')">TỰ</button>':'';
-    // Gói skill 100 luồng: count selector uses the same validated /api/toggle
-    // path as every other switch; no value is accepted outside 1..100.
-    const P=c.pkgStreams;
-    const pkgSel=P?'<select class="pkgsel" title="Số luồng của gói skill (1-100); bật ở dòng Gói skill · luồng xả" onchange="toggleMod(this,\\''+esc(c.actor)+'\\',\\'pkgcount\\'+this.value,true)">'
-      +[1,2,4,8,16,32,50,64,80,100].map(n=>'<option value="'+n+'"'+(Number(P.count)===n?' selected':'')+'>'+n+'</option>').join('')
-      +'</select>':'';
     const skillBar=c.loaded===false||!c.skill||c.skill.api!==true?'':'<div class="skillbar"><span class="sk-lab" title="Gọi KVPV_SKILL_HOTKEY.press() trong tab — không dùng bàn phím">Chiêu</span>'
       +'<button class="skbtn" title="Basic 1 (8001)" onclick="pressSkill(this,\\''+esc(c.actor)+'\\',\\'Digit1\\')">1</button>'
       +'<button class="skbtn" title="Basic 2 (8002)" onclick="pressSkill(this,\\''+esc(c.actor)+'\\',\\'Digit2\\')">2</button>'
@@ -1033,7 +990,6 @@ function render(){
       +'<button class="skbtn" title="Basic 5 (8005)" onclick="pressSkill(this,\\''+esc(c.actor)+'\\',\\'Digit5\\')">5</button>'
       +'<button class="skbtn q" title="Tuyệt Học đang hồi xong" onclick="pressSkill(this,\\''+esc(c.actor)+'\\',\\'KeyQ\\')">Q</button>'
       +autoBtn
-      +pkgSel
       +'<span class="sk-state" title="apiSent / apiBlocked · lý do lần cuối">'+(c.skill.sent||0)+'/'+(c.skill.blocked||0)+(c.skill.reason?' · '+esc(c.skill.reason):'')+(c.skill.auto&&c.skill.auto.on?' · tự '+(c.skill.auto.casts||0):'')+'</span>'
       +'</div>';
     const actions=c.loaded===false?'':'<div class="qact">'

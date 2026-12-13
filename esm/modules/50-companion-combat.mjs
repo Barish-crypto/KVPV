@@ -215,7 +215,13 @@ export function initialize(){
     // 10 basics + 1 ult, the exact opposite of this order.
     // TH cooldown zero is explicit here (not just an implicit default) so the
     // package's drift check restores it after a profile or a stray configure.
-    tuyetHoc:Object.freeze({priority:true,paceMs:1,visualSpeed:1,basicVisualSpeed:1,truTienBasicOnly:true,weave:1,cooldownZero:true,rejectBackoffMs:0}),
+    // 2026-12-14 final user order: drop the stream experiment. The package is
+    // just five basics (8001..8005) and eight ults (1001..1008) alternating.
+    // Both gates are `basicStreak+1>=cadence`, so cadence 2 = exactly one basic
+    // then one ult, not two basics. Damage bias is OFF so the five basics walk
+    // their native order instead of one head taking every slot.
+    tuyetHoc:Object.freeze({priority:true,paceMs:1,visualSpeed:1,basicVisualSpeed:1,truTienBasicOnly:true,weave:2,cooldownZero:true,rejectBackoffMs:0}),
+    rotation:Object.freeze({strict:true,basicIds:Object.freeze([8001,8002,8003,8004,8005]),thIds:Object.freeze([1001,1002,1003,1004,1005,1006,1007,1008])}),
     jump:Object.freeze({towers:false,instantRetreatMs:1200}),
     // basicStreak 0 = the ult never needs a basic in between, i.e. every slot a
     // ready Tuyet Hoc can take is its slot and the basic is pure filler (user
@@ -240,8 +246,9 @@ export function initialize(){
     // and 5-of-6 on the head averages 38.19B, so the old setting left roughly
     // half the basic damage on the table. fairEvery 12 keeps one slot in twelve
     // for the runner-up so the ranking can still be re-measured.
-    basicBiasEvery:1,
-    basicFairEvery:12,
+    // 2026-12-14 final order: plain 5-basic rotation, no damage dominance.
+    basicBiasEvery:0,
+    basicFairEvery:0,
     basicNativeOrder:true,
     askDedupeMs:0,
     // User order 2026-12-09: "basic 500ms, Tuyet Hoc uu tien xa truoc". This is
@@ -256,7 +263,7 @@ export function initialize(){
     thAnimMaxMs:2500,
     // Same skill package on every map, not only the three far rings.
     anyMap:true,
-    damageFirst:Object.freeze({enabled:true,fairEvery:8}),
+    damageFirst:Object.freeze({enabled:false,fairEvery:8}),
     // Auto Ma Thần + Biến Thân are packaged here for drift/apply/status. The
     // two owning modules stay authoritative: no direct Transforming() call.
     maThan:Object.freeze({enabled:true}),
@@ -1320,7 +1327,7 @@ __esmLocal20=sync;
 __esmLocal21=status;
 
 
-  function stop(){S.enabled=false;clearStackRecoveryTimer();if(S.timer!==null){(__getKVPV4()?.timers?.clearInterval??W.clearInterval)(S.timer);S.timer=null;}if(packageStreams.enabled===true||packageStreams.timers.some(t=>t!=null))stopPackageStreams('companion_stopped');unbind();S.reason='stopped';return status();}
+  function stop(){S.enabled=false;clearStackRecoveryTimer();if(S.timer!==null){(__getKVPV4()?.timers?.clearInterval??W.clearInterval)(S.timer);S.timer=null;}unbind();S.reason='stopped';return status();}
 __esmLocal24=stop;
 
 
@@ -1331,224 +1338,6 @@ __esmLocal24=stop;
   // periodically so a map-specific profile or manual configure cannot leave
   // one map running with stale companion/Tuyệt Học settings.
   const packageAuto={enabled:true,intervalMs:2000,lastAt:0,applies:0,applying:false};
-  // 100-stream package drain (user order 2026-12-14). ONLY the cadence is new:
-  // every slot calls the same sync() the package timer already uses, so
-  // companion order, claim, native readiness, cooldown, animation, rate caps
-  // and the server ACK all stay authoritative. No second sender, no bypass.
-  // gapMs=100 is deliberate: 100 slots x 10/s = 1000 API calls/s, staggered
-  // 1 ms apart, which matches KVPV_SKILL_HOTKEY's 1 ms gap. The old gap 10 ms
-  // produced ~1.5M refused calls in 13 min (96% hotkey_gap) and the account
-  // disconnected. Keep count=100, pay for it with a slower per-slot cadence.
-  const packageStreams={enabled:false,count:100,gapMs:100,syncEvery:10,timers:[],wd:null,
-    asks:0,casts:0,misses:0,errors:0,rearms:0,standdowns:0,
-    apiCalls:0,apiCasts:0,apiRefused:0,apiReason:'off',byStream:[],
-    windowCalls:0,windowRefused:0,lastTuneAt:0,tunes:0,noTarget:0,
-    lastReason:'off',since:0,lastTickAt:0};
-  // Hot reload re-runs this block with fresh closures: N orphan timers from the
-  // previous instance would keep driving the old sync forever.
-  if(Array.isArray(W.__KVPV_SKILL_PACKAGE_STREAM_TIMERS)){
-    for(const t of W.__KVPV_SKILL_PACKAGE_STREAM_TIMERS){if(t!=null){try{W.clearTimeout(t);}catch(_){}}}
-  }
-  W.__KVPV_SKILL_PACKAGE_STREAM_TIMERS=null;
-  if(W.__KVPV_SKILL_PACKAGE_STREAM_WD!=null){try{W.clearInterval(W.__KVPV_SKILL_PACKAGE_STREAM_WD);}catch(_){}}
-  W.__KVPV_SKILL_PACKAGE_STREAM_WD=null;
-  // A reload must not inherit another closure's exclusive claim: without this
-  // the new instance would never cast and the old one could not clear it.
-  W.__KVPV_SKILL_PACKAGE_EXCLUSIVE=false;
-  W.__KVPV_SKILL_PACKAGE_STREAMING=false;
-  function packageStreamTick(slot){
-    if(packageStreams.enabled!==true)return;
-    if(!(slot>=0)||slot>=packageStreams.timers.length)return;
-    packageStreams.timers[slot]=null;
-    packageStreams.lastTickAt=Date.now();
-    packageStreams.byStream[slot]=(Number(packageStreams.byStream[slot])||0)+1;
-    let delay=packageStreams.gapMs;
-    try{
-      packageStreams.asks++;
-      // No target = nothing can land. Measured on a live tab: 28k refused API
-      // calls, 1919 expired verification entries and 0 confirmed server damage
-      // while `ins.target` was null. Idle the slot instead of hammering the
-      // selector - this is the single biggest accuracy and disconnect win.
-      const ins=W._Ba?._rJ?._O$?.ins;
-      if(!ins||ins.isDead===true||!ins.target){
-        packageStreams.noTarget++;
-        packageStreams.lastReason='no_target';packageStreams.apiReason='no_target';
-        delay=250;
-      }else{
-      // 2026-12-14 user order: all 100 slots CALL the cast API. Companion sync
-      // is much heavier than press() and the companion already owns a scan
-      // timer, so only one slot in `syncEvery` drives it. Measured on a live
-      // 100-slot tab, doing it on every slot saturated the main thread at
-      // ~3.4k calls/s instead of 10k. Both halves keep their own gates.
-      if(packageStreams.syncEvery<=1||slot%packageStreams.syncEvery===0){
-        const before=Number(S.attempts)||0;
-        const cc=W.KVPV_COMPANION_COMBAT;
-        if(typeof cc?.sync==='function')cc.sync(false);
-        const made=(Number(S.attempts)||0)-before;
-        if(made>0){packageStreams.casts+=made;packageStreams.lastReason='cast_'+made;}
-        else{packageStreams.misses++;packageStreams.lastReason='gate';}
-      }
-      const hk=W.KVPV_SKILL_HOTKEY;
-      if(typeof hk?.press==='function'){
-        packageStreams.apiCalls++;
-        W.__KVPV_SKILL_PACKAGE_STREAMING=true;
-        let out;
-        try{out=hk.press('KeyQ','package-stream'+slot);}
-        finally{W.__KVPV_SKILL_PACKAGE_STREAMING=false;}
-        packageStreams.windowCalls++;
-        if(out?.ok===true){packageStreams.apiCasts++;packageStreams.apiReason='cast_'+String(out.id||'Q');}
-        else{packageStreams.apiRefused++;packageStreams.windowRefused++;packageStreams.apiReason=String(out?.reason||'unknown');}
-      }
-      }
-    }catch(e){
-      // A throw inside sync must never kill the slot: the re-arm lives in
-      // finally, so a bad native hook only costs one attempt.
-      packageStreams.misses++;packageStreams.errors++;
-      packageStreams.lastReason='error:'+String(e?.message??e);
-    }finally{
-      if(packageStreams.enabled===true&&slot<packageStreams.timers.length&&packageStreams.timers[slot]===null){
-        packageStreams.timers[slot]=W.setTimeout(()=>packageStreamTick(slot),delay);
-      }
-    }
-  }
-  // Watchdog: a live chain ticks every gapMs. Prolonged silence means every
-  // slot died (foreign clear, tab throttle, a throw outside the guard), so
-  // re-arm only the missing slots. `enabled` is the sole writer of intent -
-  // the watchdog never starts the drain on its own.
-  function packageStreamWatchdog(){
-    if(packageStreams.enabled!==true)return;
-    const now=Date.now();
-    // Exclusive means exclusive. A profile push, a preset or a stray API call
-    // can re-arm 92 or the hotkey auto while the drain is running; stand them
-    // down again on every watchdog pass, bounded to one action per source.
-    W.__KVPV_SKILL_PACKAGE_EXCLUSIVE=true;
-    try{
-      const rc=W.KVPV_RECURSIVE_CAST,st=rc&&typeof rc.status==='function'?rc.status():null;
-      // 92 publishes `singularity`, not `running` - reading the wrong field
-      // would either never stand it down or stand it down every second forever.
-      if((st&&st.singularity===true)||W.KVPV_RECURSIVE_CAST_RUNNING===true){
-        rc.configure?.({singularity:false});rc.stop?.('skill_package_exclusive');
-        packageStreams.standdowns++;packageStreams.lastReason='stood_down_92';
-      }
-    }catch(_){}
-    try{
-      const hk=W.KVPV_SKILL_HOTKEY,hs=hk&&typeof hk.status==='function'?hk.status():null;
-      if(hs&&hs.auto&&hs.auto.on===true){
-        hk.configure?.({auto:false});
-        packageStreams.standdowns++;packageStreams.lastReason='stood_down_hotkey_auto';
-      }
-    }catch(_){}
-    // Self-heal the cadence, bounded: refusals over 80% mean the client/server
-    // cannot absorb this rate, so double the gap up to 500 ms; below 25% and
-    // after a 5 s cooldown, step back toward the 100 ms floor. Never go below
-    // the floor - that is what produced 1.5M hotkey_gap refusals and the drop.
-    const calls=packageStreams.windowCalls;
-    if(calls>=200&&now-(packageStreams.lastTuneAt||0)>5000){
-      const refused=packageStreams.windowRefused/Math.max(1,calls);
-      let next=packageStreams.gapMs;
-      if(refused>0.8&&next<500)next=Math.min(500,next*2);
-      else if(refused<0.25&&next>100)next=Math.max(100,Math.floor(next/2));
-      if(next!==packageStreams.gapMs){
-        packageStreams.gapMs=next;packageStreams.tunes++;
-        packageStreams.lastReason='auto_gap_'+next+'_refused_'+Math.round(refused*100)+'pct';
-      }
-      packageStreams.windowCalls=0;packageStreams.windowRefused=0;packageStreams.lastTuneAt=now;
-    }
-    if(now-(packageStreams.lastTickAt||0)<1500)return;
-    let rearmed=0;
-    for(let i=0;i<packageStreams.timers.length;i++){
-      if(packageStreams.timers[i]===null){packageStreams.timers[i]=W.setTimeout(()=>packageStreamTick(i),packageStreams.gapMs);rearmed++;}
-    }
-    packageStreams.lastTickAt=now;packageStreams.rearms++;
-    if(rearmed>0)packageStreams.lastReason='wd_rearm_'+rearmed;
-  }
-  function stopPackageStreams(reason='off'){
-    packageStreams.enabled=false;
-    W.__KVPV_SKILL_PACKAGE_EXCLUSIVE=false;
-    W.__KVPV_SKILL_PACKAGE_STREAMING=false;
-    for(let i=0;i<packageStreams.timers.length;i++){
-      const t=packageStreams.timers[i];
-      if(t!=null){try{W.clearTimeout(t);}catch(_){}}
-      packageStreams.timers[i]=null;
-    }
-    if(packageStreams.wd!=null){try{W.clearInterval(packageStreams.wd);}catch(_){}}
-    packageStreams.wd=null;
-    packageStreams.lastReason=reason;
-    W.__KVPV_SKILL_PACKAGE_STREAM_TIMERS=null;
-    W.__KVPV_SKILL_PACKAGE_STREAM_WD=null;
-  }
-  // N timers with the SAME delay are one burst, not N streams: measured on the
-  // live tab, 100 slots at gap 10 ms produced ~2.7k API calls/s instead of 10k
-  // and 70% were hotkey_gap because all 100 landed in the same millisecond.
-  // Spread the first fire over one gap; each slot then re-arms gapMs after its
-  // own fire, so the phase offsets stay stable without any central scheduler.
-  function armStreamSlot(slot,first){
-    const delay=first
-      ?Math.round(packageStreams.gapMs*slot/Math.max(1,packageStreams.count))
-      :packageStreams.gapMs;
-    if(delay<=0)packageStreamTick(slot);
-    else packageStreams.timers[slot]=W.setTimeout(()=>packageStreamTick(slot),delay);
-  }
-  function startPackageStreams(){
-    if(packageStreams.enabled===true)return packageStreamStatus();
-    // One sender only: 92 and the hotkey auto trigger stand down here, and the
-    // watchdog keeps them down. 08.skillGate reads the same flag, so a manual
-    // press()/cast() cannot slip into the package's slot either.
-    try{
-      W.KVPV_RECURSIVE_CAST?.configure?.({singularity:false});
-      W.KVPV_RECURSIVE_CAST?.stop?.('skill_package_streams');
-    }catch(_){}
-    try{W.KVPV_SKILL_HOTKEY?.configure?.({auto:false});}catch(_){}
-    W.__KVPV_SKILL_PACKAGE_EXCLUSIVE=true;
-    packageStreams.enabled=true;
-    packageStreams.asks=0;packageStreams.casts=0;packageStreams.misses=0;
-    packageStreams.errors=0;packageStreams.rearms=0;packageStreams.standdowns=0;
-    packageStreams.apiCalls=0;packageStreams.apiCasts=0;packageStreams.apiRefused=0;
-    packageStreams.apiReason='starting';
-    packageStreams.windowCalls=0;packageStreams.windowRefused=0;
-    packageStreams.lastTuneAt=Date.now();packageStreams.tunes=0;packageStreams.noTarget=0;
-    packageStreams.byStream=new Array(packageStreams.count).fill(0);
-    packageStreams.since=Date.now();packageStreams.lastTickAt=Date.now();
-    packageStreams.lastReason='draining';
-    packageStreams.timers=new Array(packageStreams.count).fill(null);
-    W.__KVPV_SKILL_PACKAGE_STREAM_TIMERS=packageStreams.timers;
-    if(packageStreams.wd==null){
-      packageStreams.wd=W.setInterval(packageStreamWatchdog,1000);
-      W.__KVPV_SKILL_PACKAGE_STREAM_WD=packageStreams.wd;
-    }
-    for(let i=0;i<packageStreams.count;i++)armStreamSlot(i,true);
-    return packageStreamStatus();
-  }
-  function resizePackageStreams(n){
-    const next=Math.max(1,Math.min(100,Number(n)||packageStreams.count));
-    packageStreams.count=next;
-    if(packageStreams.enabled!==true)return next;
-    // Grow/shrink in place: never reset a live slot or the timers double up.
-    while(packageStreams.timers.length<next)packageStreams.timers.push(null);
-    for(let i=next;i<packageStreams.timers.length;i++){
-      const t=packageStreams.timers[i];
-      if(t!=null){try{W.clearTimeout(t);}catch(_){}}
-      packageStreams.timers[i]=null;
-    }
-    packageStreams.timers.length=next;
-    while(packageStreams.byStream.length<next)packageStreams.byStream.push(0);
-    packageStreams.byStream.length=next;
-    for(let i=0;i<next;i++)if(packageStreams.timers[i]===null)armStreamSlot(i,true);
-    return next;
-  }
-  function packageStreamStatus(){
-    return {enabled:packageStreams.enabled===true,count:packageStreams.count,gapMs:packageStreams.gapMs,
-      syncEvery:packageStreams.syncEvery,tunes:packageStreams.tunes,noTarget:packageStreams.noTarget,
-      asks:packageStreams.asks,casts:packageStreams.casts,misses:packageStreams.misses,
-      errors:packageStreams.errors,rearms:packageStreams.rearms,standdowns:packageStreams.standdowns,
-      apiCalls:packageStreams.apiCalls,apiCasts:packageStreams.apiCasts,
-      apiRefused:packageStreams.apiRefused,apiReason:packageStreams.apiReason,
-      byStream:packageStreams.byStream.slice(),
-      activeSlots:packageStreams.byStream.filter(n=>Number(n)>0).length,
-      exclusive:W.__KVPV_SKILL_PACKAGE_EXCLUSIVE===true,lastReason:packageStreams.lastReason,
-      since:packageStreams.since||null,heldMs:packageStreams.since>0?Date.now()-packageStreams.since:null,
-      idleMs:packageStreams.lastTickAt>0?Date.now()-packageStreams.lastTickAt:null};
-  }
   let appliedScopeKey='';
   // applyToScope() used to be called only by the three far-ring installers,
   // so normal maps and event maps kept the companion half of the package but
@@ -1592,29 +1381,10 @@ __esmLocal24=stop;
       if(typeof enabled!=='boolean')throw Error('Skill package '+key+' must be boolean or {enabled:boolean}');
       packageRuntime[key]=enabled;
     }
-    if(config.streams!==undefined){
-      const s=config.streams;
-      if(typeof s!=='object'||s===null||Array.isArray(s))throw Error('Skill package streams must be an object');
-      if(s.gapMs!==undefined){
-        if(!Number.isSafeInteger(s.gapMs)||s.gapMs<0||s.gapMs>1000)throw Error('Skill package streams.gapMs must be 0..1000');
-        packageStreams.gapMs=s.gapMs;
-      }
-      if(s.count!==undefined){
-        if(!Number.isSafeInteger(s.count)||s.count<1||s.count>100)throw Error('Skill package streams.count must be 1..100');
-        resizePackageStreams(s.count);
-      }
-      if(s.syncEvery!==undefined){
-        if(!Number.isSafeInteger(s.syncEvery)||s.syncEvery<1||s.syncEvery>100)throw Error('Skill package streams.syncEvery must be 1..100');
-        packageStreams.syncEvery=s.syncEvery;
-      }
-      if(s.enabled!==undefined){
-        if(typeof s.enabled!=='boolean')throw Error('Skill package streams.enabled must be boolean');
-        if(s.enabled)startPackageStreams();else stopPackageStreams('configure_off');
-      }
-    }
+
     return {autoApply:packageAuto.enabled,intervalMs:packageAuto.intervalMs,cloneSafe:packageRuntime.cloneSafe,actorRole:packageRuntime.actorRole,
       maThan:{enabled:packageRuntime.maThan},transform:{enabled:packageRuntime.transform},
-      streams:packageStreamStatus()};
+      };
   }
   function packageDrift(P=effectivePackage()){
     const cc=W.KVPV_COMPANION_COMBAT?.status?.()??null,th=W.KVPV_TH300?.status?.(false)??null,far=W.KVPV_FAR_SCOPE?.status?.()??null;
@@ -1839,7 +1609,7 @@ __esmLocal24=stop;
       damageFirst:W.KVPV_DAMAGE_FIRST?.status?.()??null,
       maThan:W.KVPV_TQ_MA_THAN?.status?.(false)??null,
       transform:W.KVPV_TRANSFORM10?.status?.(false)??null,
-    },streams:packageStreamStatus()};
+    }};
   }
   // One package for every map. The per-map installers (11/16/17) and the
   // far-ring recovery/watchdog must all call this entry point instead of
@@ -1881,7 +1651,7 @@ __esmLocal24=stop;
     applySkillPackage();
     return {applied:true,scope,goal:standoff,allowTuyetHoc};
   }
-  W.KVPV_SKILL_PACKAGE=Object.freeze({...SKILL_PACKAGE,apply:applySkillPackage,reset:applySkillPackage,applyToScope,drift:packageDrift,status:skillPackageStatus,diagnosis:skillPackageDiagnosis,configure:configureSkillPackage,stopStreams:()=>stopPackageStreams('api_off')});
+  W.KVPV_SKILL_PACKAGE=Object.freeze({...SKILL_PACKAGE,apply:applySkillPackage,reset:applySkillPackage,applyToScope,drift:packageDrift,status:skillPackageStatus,diagnosis:skillPackageDiagnosis,configure:configureSkillPackage});
 
   // Apply the packaged skill policy on every map by default. Later map modules
   // do not need to call apply(); users can still override via configure().

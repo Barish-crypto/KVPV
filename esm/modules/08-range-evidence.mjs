@@ -2936,7 +2936,11 @@ __esmLocal175=tqActiveExtraIds;
       const att=Number(row.hits)+(Number(row.dodges)||0);
       return (Number(apexRobustDamage(row))||0)*(att>0?Number(row.hits)/att:1);
     })();
-    const thWorthSlot=thSlotValue>0&&basicSlotValue>0&&thSlotValue>=basicSlotValue*3;
+    // 2026-12-14 final order: strict 1-basic/1-ult alternation. The measured
+    // worth promotion used to let a strong ult take extra consecutive slots and
+    // break the pattern, so the package can pin it off.
+    const strictAlt=W.KVPV_SKILL_PACKAGE?.rotation?.strict===true;
+    const thWorthSlot=!strictAlt&&thSlotValue>0&&basicSlotValue>0&&thSlotValue>=basicSlotValue*3;
     if(thWorthSlot&&pace.weave!==true)ST.thValuePromotions=(Number(ST.thValuePromotions)||0)+1;
     // User order 2026-12-09: "Tuyet Hoc phai uu tien xa truoc". With
     // skillPriority==='tuyet_hoc_first' (set by KVPV_SKILL_PACKAGE) a castable TH
@@ -3191,10 +3195,6 @@ __esmLocal175=tqActiveExtraIds;
   function skillGate(now){
     // Gói skill đang xả = một sender duy nhất. Không được có một lần press()/cast()
     // nào từ API hotkey chen vào cùng slot (user order 2026-12-14: ưu tiên đầu).
-    // The package's own 100 streams are the exclusive sender: let them through,
-    // block everyone else. The bypass is set only around the synchronous API
-    // call, never left on (single-threaded JS, so no interleaving).
-    if(W.__KVPV_SKILL_PACKAGE_EXCLUSIVE===true&&W.__KVPV_SKILL_PACKAGE_STREAMING!==true)return 'package_exclusive';
     if(hotkeyState.enabled!==true)return 'disabled';
     if(String(W._Ba?._rJ?._O$?.ins?.actorId??'')!==actorId||W.__KVPV_UNIVERSAL_HALTED===true)return 'wrong_actor';
     if(W._Ba?._rJ?._O$?.ins?.isDead===true||now<Number(W.__KVPV_USER_UI_UNTIL||0))return 'safe_context';
