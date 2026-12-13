@@ -132,6 +132,17 @@ const EVAL_EXPR = `(()=>{
     mapHeals:Number(fh.mapHeals)||0,
     lastError:String(fh.lastError||'')
   }:null;
+  const sk=s(()=>W.KVPV_SKILL_HOTKEY?.status?.())||null;
+  const skill=sk?{
+    on:sk.enabled===true,
+    keys:sk.keyEnabled===true,
+    api:typeof W.KVPV_SKILL_HOTKEY?.press==='function',
+    gap:Number(sk.gapMs)||0,
+    sent:Number(sk.apiSent)||0,
+    blocked:Number(sk.apiBlocked)||0,
+    last:Number(sk.lastSkill)||0,
+    reason:String(sk.reason||'')
+  }:null;
   const labels={
     KVPV_TQ_AUTO_CONTROL:'Thiên Quan',
     KVPV_TH300:'Combat TH300',
@@ -203,6 +214,7 @@ const EVAL_EXPR = `(()=>{
     buildId,
     redDotPending,
     freezeHeal,
+    skill,
     th300,
     modules
   };
@@ -223,6 +235,12 @@ function buildProfilePushExpr(actor, profile) {
 function buildHealExpr(actor) {
   const a = JSON.stringify(String(actor));
   return `(()=>{const W=window;const cur=String(W._Ba?._rJ?._O$?.ins?.actorId??'');if(!cur||cur==='undefined')return null;if(${a}!='*'&&cur!==${a})return null;if(!W.KVPV_V1)return {ok:false,error:'Chưa nạp KVPV_V1 trong tab này'};const api=W.KVPV_FREEZE_HEAL;if(!api||typeof api.trigger!=='function')return {ok:false,error:'Chưa nạp KVPV_FREEZE_HEAL trong tab này'};try{const r=api.trigger('dashboard')||{};return {ok:r.ok!==false,summary:String(r.summary||r.reason||'đã chạy'),idleMs:Number(r.idleMs)||0,actions:r.actions||[]};}catch(e){return {ok:false,error:String(e?.message||e)};}})()`;
+}
+
+function buildSkillExpr(actor, code) {
+  const a = JSON.stringify(String(actor));
+  const c = JSON.stringify(String(code));
+  return `(()=>{const W=window;const cur=String(W._Ba?._rJ?._O$?.ins?.actorId??'');if(cur!==${a})return null;if(!W.KVPV_V1)return {ok:false,error:'Chưa nạp KVPV_V1 trong tab này'};const api=W.KVPV_SKILL_HOTKEY;if(!api||typeof api.press!=='function')return {ok:false,error:'Chưa nạp KVPV_SKILL_HOTKEY.press() trong tab này (cần F5)'};try{const r=api.press(${c},'dashboard')||{};return {ok:r.ok!==false,id:Number(r.id)||0,reason:String(r.reason||''),error:r.error?String(r.error):''};}catch(e){return {ok:false,error:String(e?.message||e)};}})()`;
 }
 
 function buildPresetExpr(actor, presetDef) {
@@ -412,6 +430,17 @@ async function healActor(actor) {
   return runInActorTab(actor, buildHealExpr(actor));
 }
 
+// Manual skill cast from the dashboard. Goes through KVPV_SKILL_HOTKEY.press()
+// in the actor's own tab, so every gate (actor/halt, dead/UI, ENTRY_POLICY.manual,
+// EVENT_PRIORITY, gap, Tuyet Hoc cooldown, native target/range, manual lane,
+// sweep commit) runs exactly as it does for a direct API call. No key event is
+// synthesised and nothing is sent to the server from here.
+async function pressActorSkill(actor, code) {
+  if (!/^[1-9]\d{4,24}$/.test(String(actor))) return { ok: false, error: 'Mã nhân vật không hợp lệ' };
+  if (!/^(Digit[1-5]|KeyQ)$/.test(String(code))) return { ok: false, error: 'Mã chiêu không hợp lệ' };
+  return runInActorTab(actor, buildSkillExpr(actor, code));
+}
+
 // A preset must rewrite the saved profile, not just stop the page. Stopping only
 // in the tab left the profile "all on", so the next receive()/tick() (F5, edit,
 // new build) restarted every module and the dashboard read BẬT again — exactly
@@ -530,6 +559,14 @@ h1{margin:0;font-size:18px;letter-spacing:-.01em}
 .qbtn.act{border-color:#15803d;color:#86efac}
 .qbtn.off{border-color:#991b1b;color:#fda4af;background:var(--off-bg)}
 .qbtn:disabled{opacity:.5;cursor:wait}
+.skillbar{display:flex;align-items:center;gap:4px;flex-wrap:wrap;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:4px 6px}
+.sk-lab{font-size:10.5px;color:var(--mut);font-weight:700;letter-spacing:.04em;text-transform:uppercase;margin-right:2px}
+.skbtn{min-width:27px;height:24px;background:#1b2a45;border:1px solid var(--line);color:#e2e8f0;border-radius:6px;cursor:pointer;font:600 12px/1 system-ui,"Segoe UI",sans-serif;padding:0 5px}
+.skbtn:hover:not(:disabled){border-color:var(--acc);background:#1e3a5f}
+.skbtn:active:not(:disabled){transform:translateY(1px)}
+.skbtn.q{border-color:#7c3aed;color:#c4b5fd}
+.skbtn:disabled{opacity:.5;cursor:wait}
+.sk-state{font-size:10.5px;color:var(--mut);margin-left:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px}
 .badges{display:flex;flex-wrap:wrap;gap:5px}
 .badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:600;background:var(--panel2);border:1px solid var(--line);color:#cbd5e1}
 .badge.map{color:#7dd3fc;border-color:#1e3a5f}
@@ -781,6 +818,15 @@ async function healNow(btn,actor){
   }catch(e){showToast('Lỗi: '+e.message);}
   finally{btn.disabled=false;}
 }
+async function pressSkill(btn,actor,code){
+  btn.disabled=true;
+  try{
+    const r=await fetch('/api/skill',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({actor,code})}).then(x=>x.json());
+    if(!r.ok)showToast('Chiêu: '+(r.reason||r.error||'không rõ'));
+    else{showToast('Đã tung chiêu #'+(r.id||'?'));pushLog('ID '+actor,'Tung chiêu #'+(r.id||'?'));}
+  }catch(e){showToast('Lỗi: '+e.message);}
+  finally{btn.disabled=false;}
+}
 function renderRows(actor,list){
   return list.map(m=>{
     const ctrl=!m.canToggle
@@ -897,6 +943,15 @@ function render(){
       ?'<details class="other"'+(otherOpen?' open':'')+' ontoggle="onOtherToggle(\\''+esc(c.actor)+'\\',this.open)"><summary>Khác ('+otherList.length+')</summary><table>'+renderRows(c.actor,otherList)+'</table></details>'
       :'';
     const standoffBtn=rk&&rk.canToggleStandoff?'<button class="qbtn" title="Đổi tầm giữ vòng xa (310 ↔ 240)" onclick="toggleMod(this,\\''+esc(c.actor)+'\\',\\'standoff310\\','+(!rk.standoff310)+')">'+(rk.standoff310?'310→240':'240→310')+'</button>':'';
+    const skillBar=c.loaded===false||!c.skill||c.skill.api!==true?'':'<div class="skillbar"><span class="sk-lab" title="Gọi KVPV_SKILL_HOTKEY.press() trong tab — không dùng bàn phím">Chiêu</span>'
+      +'<button class="skbtn" title="Basic 1 (8001)" onclick="pressSkill(this,\\''+esc(c.actor)+'\\',\\'Digit1\\')">1</button>'
+      +'<button class="skbtn" title="Basic 2 (8002)" onclick="pressSkill(this,\\''+esc(c.actor)+'\\',\\'Digit2\\')">2</button>'
+      +'<button class="skbtn" title="Basic 3 (8003)" onclick="pressSkill(this,\\''+esc(c.actor)+'\\',\\'Digit3\\')">3</button>'
+      +'<button class="skbtn" title="Basic 4 (8004)" onclick="pressSkill(this,\\''+esc(c.actor)+'\\',\\'Digit4\\')">4</button>'
+      +'<button class="skbtn" title="Basic 5 (8005)" onclick="pressSkill(this,\\''+esc(c.actor)+'\\',\\'Digit5\\')">5</button>'
+      +'<button class="skbtn q" title="Tuyệt Học đang hồi xong" onclick="pressSkill(this,\\''+esc(c.actor)+'\\',\\'KeyQ\\')">Q</button>'
+      +'<span class="sk-state" title="apiSent / apiBlocked · lý do lần cuối">'+(c.skill.sent||0)+'/'+(c.skill.blocked||0)+(c.skill.reason?' · '+esc(c.skill.reason):'')+'</span>'
+      +'</div>';
     const actions=c.loaded===false?'':'<div class="qact">'
       +'<button class="qbtn tq" onclick="runPreset(this,\\''+esc(c.actor)+'\\',\\'tq_only\\',\\'Chỉ Thiên Quan\\')">Chỉ Thiên Quan</button>'
       +'<button class="qbtn act" onclick="runPreset(this,\\''+esc(c.actor)+'\\',\\'activities_on\\',\\'Bật lại hoạt động\\')">Bật lại hoạt động</button>'
@@ -909,6 +964,7 @@ function render(){
     return '<div class="card">'
       +'<div class="card-head"><div class="who"><strong>'+esc(c.name||'Nhân vật')+'</strong><span class="aid">ID '+esc(c.actor)+'</span></div>'+actions+'</div>'
       +'<div class="badges">'+badges+'</div>'
+      +skillBar
       +'<div class="scroll" data-actor="'+esc(c.actor)+'">'+mainHtml+otherHtml+'</div>'
       +'</div>';
   }).join('');
@@ -977,6 +1033,18 @@ const server = http.createServer(async (req, res) => {
     try {
       const body = await readBody(req);
       const out = await healActor(body.actor);
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify(out));
+    } catch (e) {
+      res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ ok: false, error: e.message }));
+    }
+    return;
+  }
+  if (req.url === '/api/skill' && req.method === 'POST') {
+    try {
+      const body = await readBody(req);
+      const out = await pressActorSkill(body.actor, body.code);
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify(out));
     } catch (e) {
