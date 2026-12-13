@@ -3201,14 +3201,33 @@ __esmLocal175=tqActiveExtraIds;
   function runSkillCast(picked,now,via){
     if(now-hotkeyState.lastAt<hotkeyState.gapMs)return {ok:false,reason:'hotkey_gap'};
     if(!picked.form&&isTuyetHocSkill(picked.id)&&thCooldownLeft(picked.id,picked.rows,now)>0)return {ok:false,reason:'tuyet_hoc_cooldown'};
-    // Split, not one lumped 'native_gate': the four conditions have completely
-    // different fixes (get a target / pick another / move in / wait), and the
-    // dashboard only shows the reason string. Order is unchanged.
     const r=role(),target=r.c?.target;
     if(!target)return {ok:false,reason:'no_target'};
-    if(r.c?.isValidTarget?.()===false)return {ok:false,reason:'target_invalid'};
-    if(r.c?.isValidRange?.()===false)return {ok:false,reason:'out_of_range'};
-    if(r.c?.isCooldown?.()===true)return {ok:false,reason:'native_cooldown'};
+    // Do NOT pre-gate on the component's isValidTarget()/isValidRange()/
+    // isCooldown(). Those answer for whatever skill the client selected LAST,
+    // not for the id we are about to cast, and they blocked this whole path on
+    // both accounts: measured acc ...946 standing at d=272 with
+    // isValidRange() false in 24/24 samples while the map sweep was casting on
+    // the very same component. Ask the native selector for THIS id instead -
+    // the exact call the sweep makes ([[id,0,0]] forged row, mode 1) - and let
+    // it decide. The four old labels survive as a diagnosis of a refusal, read
+    // only AFTER the native answer, so a label can never block a cast again.
+    if(!picked.form){
+      const selector=r.s,pickFn=selector?._f7t;
+      if(typeof pickFn!=='function')return {ok:false,reason:'no_selector'};
+      const askOpenBefore=W.KVPV_PLAYER_ASK_OPEN;
+      W.KVPV_PLAYER_ASK_OPEN=true;W.KVPV_PLAYER_ASK_AT=now;
+      let accepted=false;
+      try{accepted=Number(sweepPick(pickFn,selector,[[Number(picked.id),0,0]],[],1))===Number(picked.id);}
+      catch(e){return {ok:false,reason:'native_pick_error',error:String(e?.message||e)};}
+      finally{W.KVPV_PLAYER_ASK_OPEN=askOpenBefore;}
+      if(!accepted){
+        if(r.c?.isValidTarget?.()===false)return {ok:false,reason:'target_invalid'};
+        if(r.c?.isValidRange?.()===false)return {ok:false,reason:'out_of_range'};
+        if(r.c?.isCooldown?.()===true)return {ok:false,reason:'native_cooldown'};
+        return {ok:false,reason:'native_reject'};
+      }
+    }
     const dispatcher=W.KVPV?.core?.scene?.combat;
     if(dispatcher?.forceClaim?.('08-manual-hotkey',100,'manual')!==true)return {ok:false,reason:'manual_lane_busy'};
     hotkeySweep.pending={id:picked.id,at:now};
@@ -3276,11 +3295,16 @@ __esmLocal175=tqActiveExtraIds;
   // manual lane, sweep commit and cast verifier are shared, so it cannot bypass
   // a guard or send anything the manual path could not. Off by default and not
   // persisted: a reload stops it. Turned on/off from the dashboard switch.
-  // 10 attempts per tick (user order 2026-12-13). A refusal is cheap: the native
-  // gate rejects before any dispatch, so the extra attempts only buy a better
-  // chance of landing on the exact frame the client's cooldown clears.
-  const AUTO_TICK_ATTEMPTS=10,AUTO_DIGITS=['Digit1','Digit2','Digit3','Digit4','Digit5'];
-  const autoState={on:false,timer:null,intervalMs:200,attempts:AUTO_TICK_ATTEMPTS,casts:0,misses:0,reason:'off',cursor:0};
+  // A refusal is cheap: the native gate rejects before any dispatch, so an
+  // extra attempt only buys a better chance of landing on the exact frame the
+  // client's cooldown clears.
+  // User order 2026-12-13 "cast 10ms": the self-firing trigger now ticks on the
+  // same 10 ms floor the sweep uses instead of 200 ms. One tick cannot try the
+  // old 10 candidates any more - that would be 1000 asks/s - so it asks KeyQ
+  // first and then ONE rotating digit: ~100 asks/s worst case, and the shared
+  // ask gate (KVPV_ASK_GAP_MS) still drops everything past one per 10 ms.
+  const AUTO_TICK_ATTEMPTS=2,AUTO_DIGITS=['Digit1','Digit2','Digit3','Digit4','Digit5'];
+  const autoState={on:false,timer:null,intervalMs:10,attempts:AUTO_TICK_ATTEMPTS,casts:0,misses:0,reason:'off',cursor:0};
   function autoAttempt(code){
     const now=Date.now(),gate=skillGate(now);
     if(gate){autoState.reason=gate;return false;}
@@ -3402,7 +3426,7 @@ __esmLocal175=tqActiveExtraIds;
       if(typeof next?.auto==='boolean')setAuto(next.auto);
       if(next?.autoIntervalMs!==undefined){
         const value=Number(next.autoIntervalMs);
-        if(!Number.isSafeInteger(value)||value<50||value>2000)throw Error('autoIntervalMs must be an integer 50..2000');
+        if(!Number.isSafeInteger(value)||value<10||value>2000)throw Error('autoIntervalMs must be an integer 10..2000');
         autoState.intervalMs=value;
         if(autoState.on===true){setAuto(false);setAuto(true);}
       }
