@@ -18,6 +18,9 @@ Log: `.workbuddy-ai/memory/YYYY-MM-DD.md`. Chi tiết kỹ thuật: `ARCHITECTUR
 - **Đổi 100% → 0% sau khi sửa phải đo lại trong CÙNG điều kiện tải.**
 - **Cờ mượn từ nơi khác không phải bằng chứng in-flight**: `19.install()` giữ instance khi `status().running` true, nhưng `KVPV_FAST927` công bố `running` của job Auto Daily ⇒ hot-reload nào cũng `'preserved'` ⇒ code mới không tới F5. `NO_PRESERVE_ON_RUNNING` chỉ cho preserve theo `pending|blocked`.
 - **`delete` lên biểu thức gọi hàm là no-op** (`delete __getKVPVN()`); phải phân biệt `delete obj[key]` vs `delete fn()`.
+- **Bộ đếm wave của ải KHÔNG dùng được cho quyết định entry**: `curWare` lúc đứng ở common scene là của ải TRƯỚC, nên điều kiện "chỉ gọi `challenge()` khi `curWare < cfg[2]`" làm ải đã xong (3/3) **bỏ qua đúng cái call duy nhất đưa nhân vật vào** (`entries 9`, `mapEntries 0`). Đường entry phải **luôn** gọi `challenge(mapId)`; chỉ press "vượt" trong ải mới xét wave. Và native `_Eit()` không cứu được vì nó chỉ chạy khi đang ở scene ải.
+- **`model.auto` là cổng một chiều**: nó chặn `09.frozenStageExit` (`auto===true && !stageCompleteAllowExit`), mà `stageCompleteAllowExit` lại đòi `alive===0` ⇒ một ải còn 1 quái + `auto` bật là **deadlock hai đầu** (không cast vì `stageGate` trả `native_auto_on`, không thoát vì `auto`). `tqBossProof` **khớp config boss, không phải target sống** nên nhánh "no-proof thì xoá auto" không chạy. Phải có watchdog riêng: `auto && alive>0 && (target==null||!target.isValid)` giữ 20 s ⇒ xoá một lần mỗi stage identity.
+- **Loop phải đếm được bằng 3 số**: `stages` (ải xong+rỗng theo identity), `exits` (rời instance thật, qua `wasInside`), `enters` (press entry được nhận). Thiếu `exits` thì không phân biệt "chưa từng vào" với "vào rồi ra".
 - **Một policy có thể có nhiều cổng**: trước khi tin "đã sửa xong", `grep -n <tên policy>` và **đếm cổng**.
 - **Không gọi `status()` nhiều lần trong hàm chạy trên vòng scan 1 ms**; dùng accessor boolean. Đo bằng `performance.now()`.
 - **Stage lease phải renew bởi người còn sở hữu** (`03.tuVuotObserve()` renew trước guard `job` ⇒ `02.conflict('combat')` trả `'native Tu Vuot'` ⇒ HitRun OFF).
@@ -41,7 +44,7 @@ Log: `.workbuddy-ai/memory/YYYY-MM-DD.md`. Chi tiết kỹ thuật: `ARCHITECTUR
 - Ghi `.md` dài bằng Edit/Write; bash `cat >>` làm mojibake tiếng Việt.
 
 ## Live / công cụ
-CDP `9222`, KVPV trong **iframe** `kvpv-tjqy-center.choingay.vn`, `.workbuddy-ai/output/cdp-frame-eval.cjs`; hot-reload 5–45 s. "2 acc" = junction `C:\Users\admin\.kvpv-edge-link`; Default `...946`, Profile3 `...941`. Đo bằng `tq-timeline.cjs` / `combat-probe.cjs` / `th-why.cjs`.
+CDP `9222`, KVPV trong **iframe** `kvpv-tjqy-center.choingay.vn`, `.workbuddy-ai/output/cdp-frame-eval.cjs`. **Không có hot-reload khi source đổi** (`AUTO_REBUILD_ON_FILE_CHANGE=false`, `edge-addon/native/host.cjs`): build mới chỉ tới tab khi Sync ở popup hoặc F5 ⇒ luôn đọc `KVPV_V1.build` trước khi kết luận "code không chạy". "2 acc" = junction `C:\Users\admin\.kvpv-edge-link`; Default `...946`, Profile3 `...941`. Đo bằng `tq-timeline.cjs` / `combat-probe.cjs` / `th-why.cjs`.
 
 ## Trạng thái đang bật (có kill switch)
 - `KVPV_FREEZE_HEAL` (`93-freeze-heal.js`, dashboard nhóm "Hệ thống & hỗ trợ"): watchdog đơ cast/treo map mọi map. 25 s ⇒ `CAST_STALL_BOT.trigger()` + `resetChain`; 90 s ⇒ map thường `SCENE_ENTRY_GUARD.reenter()` (throttle 180 s), phó bản `exit()`→6 s→`recover()` (02 throttle 10 phút). Vòng xa chỉ soft-heal. Không tự cast/move.
