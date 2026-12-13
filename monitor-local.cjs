@@ -12,7 +12,7 @@ const CDP_PORT = Number(process.env.CDP_PORT || 9222);
 // the profile (they publish sync/stop but no start) had no button at all.
 // Only unambiguous owners are mapped: 04-engine.js owns dozens of legacy aliases,
 // so toggling it from one alias would switch off an unrelated group.
-const { moduleSchema, readDesktopControls } = require('./live/desktop-controls.cjs');
+const { moduleSchema, readDesktopControls, writeModuleControls } = require('./live/desktop-controls.cjs');
 const { applyModuleToggle } = require('./live/module-dashboard.cjs');
 const API_FILE = (() => {
   const owners = new Map();
@@ -72,7 +72,10 @@ const PRESET_DEFS = Object.freeze({
     ]
   }),
   // Special: handled by buildAllOffExpr (stop mọi KVPV_* + singularity off).
-  all_off: Object.freeze({ stop: [], start: [], dynamic: 'all_off' })
+  all_off: Object.freeze({ stop: [], start: [], dynamic: 'all_off' }),
+  // Way back from all_off. TH300 owns no module file, so it is listed here for
+  // the direct path — otherwise "bật tất cả" would leave it stopped forever.
+  all_on: Object.freeze({ stop: [], start: ['KVPV_TH300'], dynamic: 'all_on' })
 });
 
 const EVAL_EXPR = `(()=>{
@@ -229,10 +232,15 @@ function buildPresetExpr(actor, presetDef) {
   return `(()=>{const W=window;const cur=String(W._Ba?._rJ?._O$?.ins?.actorId??'');if(!cur||cur==='undefined')return null;if(${a}!=='*'&&cur!==${a})return null;if(!W.KVPV_V1)return {ok:false,actor:cur,error:'Chưa nạp KVPV_V1 trong tab này'};let changed=0;const errors=[];for(const id of ${stopList}){const api=W[id];if(typeof api?.stop==='function'){try{api.stop();changed++;}catch(e){errors.push(id+': '+String(e?.message||e));}}}for(const id of ${startList}){const api=W[id];if(typeof api?.start==='function'){try{api.start();changed++;}catch(e){errors.push(id+': '+String(e?.message||e));}}}return {ok:errors.length===0,actor:cur,changed,error:errors.join('; ')};})()`;
 }
 
-/** Tắt mọi auto: stop() mọi KVPV_* có stop, singularity off, nightAuto off, gồm RANGE_KEEP310. */
+/**
+ * Tắt mọi auto: stop() mọi KVPV_* có stop, singularity off, nightAuto off, gồm RANGE_KEEP310.
+ * KHÔNG dừng KVPV_DESKTOP_CONTROL / KVPV_BOT_MANAGER: đó là mặt phẳng điều khiển. Dừng
+ * chúng thì hồ sơ không còn được áp nữa, nên "Tắt tất cả" thành không thể bật lại (và F5
+ * sẽ nạp lại hồ sơ all-on ⇒ tưởng là tắt không ăn).
+ */
 function buildAllOffExpr(actor) {
   const a = JSON.stringify(String(actor));
-  return `(()=>{const W=window;const cur=String(W._Ba?._rJ?._O$?.ins?.actorId??'');if(!cur||cur==='undefined')return null;if(${a}!=='*'&&cur!==${a})return null;if(!W.KVPV_V1)return {ok:false,actor:cur,error:'Chưa nạp KVPV_V1 trong tab này'};let changed=0;const errors=[];try{const rc=W.KVPV_RECURSIVE_CAST;if(rc){if(typeof rc.configure==='function'){try{rc.configure({singularity:false});}catch(_){}}if(typeof rc.stop==='function'){rc.stop('monitor_all_off');changed++;}}}catch(e){errors.push('KVPV_RECURSIVE_CAST: '+String(e?.message||e));}try{if(typeof W.KVPV_TQ_FOCUS?.configure==='function'){W.KVPV_TQ_FOCUS.configure({nightAuto:false});changed++;}}catch(e){errors.push('nightauto: '+String(e?.message||e));}for(const id of Object.keys(W)){if(!/^KVPV_[A-Z0-9_]+$/.test(id)||id==='KVPV_RECURSIVE_CAST')continue;const api=W[id];if(!api||typeof api!=='object'||typeof api.stop!=='function')continue;try{api.stop();changed++;}catch(e){errors.push(id+': '+String(e?.message||e));}}return {ok:errors.length===0,actor:cur,changed,error:errors.join('; ')};})()`;
+  return `(()=>{const W=window;const cur=String(W._Ba?._rJ?._O$?.ins?.actorId??'');if(!cur||cur==='undefined')return null;if(${a}!=='*'&&cur!==${a})return null;if(!W.KVPV_V1)return {ok:false,actor:cur,error:'Chưa nạp KVPV_V1 trong tab này'};let changed=0;const errors=[];try{const rc=W.KVPV_RECURSIVE_CAST;if(rc){if(typeof rc.configure==='function'){try{rc.configure({singularity:false});}catch(_){}}if(typeof rc.stop==='function'){rc.stop('monitor_all_off');changed++;}}}catch(e){errors.push('KVPV_RECURSIVE_CAST: '+String(e?.message||e));}try{if(typeof W.KVPV_TQ_FOCUS?.configure==='function'){W.KVPV_TQ_FOCUS.configure({nightAuto:false});changed++;}}catch(e){errors.push('nightauto: '+String(e?.message||e));}for(const id of Object.keys(W)){if(!/^KVPV_[A-Z0-9_]+$/.test(id)||id==='KVPV_RECURSIVE_CAST')continue;if(id==='KVPV_DESKTOP_CONTROL'||id==='KVPV_BOT_MANAGER')continue;const api=W[id];if(!api||typeof api!=='object'||typeof api.stop!=='function')continue;try{api.stop();changed++;}catch(e){errors.push(id+': '+String(e?.message||e));}}return {ok:errors.length===0,actor:cur,changed,error:errors.join('; ')};})()`;
 }
 
 function isCandidatePage(t) {
@@ -404,26 +412,77 @@ async function healActor(actor) {
   return runInActorTab(actor, buildHealExpr(actor));
 }
 
+// A preset must rewrite the saved profile, not just stop the page. Stopping only
+// in the tab left the profile "all on", so the next receive()/tick() (F5, edit,
+// new build) restarted every module and the dashboard read BẬT again — exactly
+// the "bấm Tắt tất cả mà vẫn bật" report.
+function savePresetToProfile(actor, key, def) {
+  const profile = readDesktopControls(__dirname).find(item => item.actor === String(actor));
+  if (!profile) throw Error('Không có hồ sơ cho nhân vật này');
+  const patch = {};
+  if (key === 'all_off' || key === 'all_on') {
+    // Every selectable module, including the ones the file never stored (92/93),
+    // whose effective default is ON.
+    for (const file of Object.keys(moduleSchema)) patch[file] = key === 'all_on';
+  } else {
+    for (const api of def.stop) { const file = API_FILE.get(api); if (file) patch[file] = false; }
+    for (const api of def.start) { const file = API_FILE.get(api); if (file) patch[file] = true; }
+  }
+  let changed = 0;
+  for (const [file, on] of Object.entries(patch)) {
+    if ((profile.modules?.[file] !== false) !== on) changed++;
+  }
+  if (changed) writeModuleControls(__dirname, actor, patch, undefined, undefined, undefined, key === 'all_off' || key === 'all_on' ? 'ALL' : undefined);
+  return { changed, profile: changed ? readDesktopControls(__dirname).find(item => item.actor === String(actor)) : profile };
+}
+
 async function applyPreset(actor, preset) {
   const key = String(preset);
   const def = PRESET_DEFS[key];
   if (!def) return { ok: false, error: 'Preset không hợp lệ' };
-  const buildExpr = (id) => (key === 'all_off' ? buildAllOffExpr(id) : buildPresetExpr(id, def));
-  if (String(actor) === '*') {
-    try {
-      const targets = await fetchJson(`http://127.0.0.1:${CDP_PORT}/json/list`);
-      const pages = (Array.isArray(targets) ? targets : []).filter(isCandidatePage);
-      const starExpr = buildExpr('*');
-      const resList = (await Promise.all(pages.map(p => evalExprInTab(p.webSocketDebuggerUrl, starExpr)))).filter(Boolean);
-      if (!resList.length) return { ok: false, error: 'Không tìm thấy tab nhân vật nào' };
-      const changed = resList.reduce((n, r) => n + (Number(r.changed) || 0), 0);
-      const errors = resList.filter(r => !r.ok && r.error).map(r => (r.actor ? 'ID ' + r.actor + ': ' : '') + r.error);
-      return { ok: errors.length === 0, actors: resList.length, changed, error: errors.join('; ') };
-    } catch (e) {
-      return { ok: false, error: e.message };
+  const ids = String(actor) === '*'
+    ? readDesktopControls(__dirname).map(item => item.actor)
+    : [String(actor)];
+  if (!ids.length) return { ok: false, error: 'Không có hồ sơ nhân vật nào' };
+  // APIs no profile file owns (TH300, Phù Văn TH, Chấm Đỏ…) still need the direct
+  // path; everything else is switched through the profile.
+  const direct = {
+    stop: def.stop.filter(api => !API_FILE.has(api)),
+    start: def.start.filter(api => !API_FILE.has(api))
+  };
+  const errors = [];
+  let changed = 0, actors = 0, reloadRequired = false;
+  // "Tất cả" also writes the profiles of accounts whose tab is not open — the
+  // saved profile is what matters for them, so a missing tab is not an error.
+  const quiet = String(actor) === '*';
+  const note = (id, err) => {
+    const text = String(err || '');
+    if (!text) return;
+    if (quiet && /Không tìm thấy tab/.test(text)) return;
+    errors.push(id + ': ' + text);
+  };
+  for (const id of ids) {
+    let saved = null;
+    try { saved = savePresetToProfile(id, key, def); }
+    catch (e) { errors.push(id + ': ' + e.message); }
+    if (saved) {
+      actors++;
+      changed += saved.changed;
+      if (saved.profile) {
+        const pushed = await runInActorTab(id, buildProfilePushExpr(id, saved.profile));
+        if (pushed && pushed.error) note(id, 'tab chưa nhận — ' + pushed.error);
+        if (pushed && pushed.reloadRequired === true) reloadRequired = true;
+      }
+    }
+    if (key === 'all_off') {
+      const out = await runInActorTab(id, buildAllOffExpr(id));
+      if (out && out.error) note(id, out.error);
+    } else if (direct.stop.length || direct.start.length) {
+      const out = await runInActorTab(id, buildPresetExpr(id, direct));
+      if (out && out.error) note(id, out.error);
     }
   }
-  return runInActorTab(actor, buildExpr(actor));
+  return { ok: errors.length === 0, actors, changed, reloadRequired, error: errors.join('; ') };
 }
 
 function readBody(req) {
@@ -534,6 +593,7 @@ button.pill:disabled{opacity:.5;cursor:wait}
     <button class="btn tq" onclick="runPreset(this,'*','tq_only','Tất cả: Chỉ TQ')">Tất cả: Chỉ TQ</button>
     <button class="btn act" onclick="runPreset(this,'*','activities_on','Tất cả: Bật hoạt động')">Tất cả: Bật hoạt động</button>
     <button class="btn off" title="Stop mọi module + tắt singularity cast + giữ vòng 310 trên mọi nhân vật" onclick="runPreset(this,'*','all_off','Tắt tất cả nhân vật')">Tắt tất cả nhân vật</button>
+    <button class="btn act" title="Bật lại toàn bộ module trong hồ sơ (đường về sau Tắt tất cả)" onclick="runPreset(this,'*','all_on','Bật tất cả nhân vật')">Bật tất cả nhân vật</button>
     <span class="sep"></span>
   </div>
   <button id="refreshBtn" class="btn" title="Phím tắt: r" onclick="refresh(true)">Làm mới ngay</button>
@@ -706,7 +766,7 @@ async function runPreset(btn,actor,preset,label){
   try{
     const r=await fetch('/api/preset',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({actor,preset})}).then(x=>x.json());
     if(!r.ok)showToast('Lỗi '+label+': '+(r.error||'không rõ'));
-    else{showToast(label+' · đã cập nhật '+(r.changed||0)+' module'+(actor==='*'?' ('+(r.actors||0)+' acc)':' (ID '+actor+')'));pushLog(actor==='*'?'Tất cả acc':'ID '+actor,label+' ('+(r.changed||0)+' module)');}
+    else{showToast(label+' · đã cập nhật '+(r.changed||0)+' module'+(actor==='*'?' ('+(r.actors||0)+' acc)':' (ID '+actor+')')+(r.reloadRequired?' · cần F5 tab game':''));pushLog(actor==='*'?'Tất cả acc':'ID '+actor,label+' ('+(r.changed||0)+' module)');}
     await refresh(false);
   }catch(e){showToast('Lỗi: '+e.message);}
   finally{btn.disabled=false;}
@@ -841,6 +901,7 @@ function render(){
       +'<button class="qbtn tq" onclick="runPreset(this,\\''+esc(c.actor)+'\\',\\'tq_only\\',\\'Chỉ Thiên Quan\\')">Chỉ Thiên Quan</button>'
       +'<button class="qbtn act" onclick="runPreset(this,\\''+esc(c.actor)+'\\',\\'activities_on\\',\\'Bật lại hoạt động\\')">Bật lại hoạt động</button>'
       +'<button class="qbtn off" title="Stop mọi module + tắt singularity cast + giữ vòng 310" onclick="runPreset(this,\\''+esc(c.actor)+'\\',\\'all_off\\',\\'Tắt tất cả\\')">Tắt tất cả</button>'
+      +'<button class="qbtn act" title="Bật lại toàn bộ module trong hồ sơ" onclick="runPreset(this,\\''+esc(c.actor)+'\\',\\'all_on\\',\\'Bật tất cả\\')">Bật tất cả</button>'
       +standoffBtn
       +'<button class="qbtn" title="Sửa ngay đơ cast / treo map (dùng API của module sở hữu)" onclick="healNow(this,\\''+esc(c.actor)+'\\')">Sửa đơ</button>'
       +'<button class="qbtn" title="Copy JSON trạng thái nhân vật" onclick="copySnapshot(\\''+esc(c.actor)+'\\')">Copy</button>'
