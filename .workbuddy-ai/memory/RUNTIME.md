@@ -11,7 +11,7 @@ Watchdog đơ cast/treo map mọi map. 25 s ⇒ `CAST_STALL_BOT.trigger()` + `re
 - `configure({keys:true})` bật lại phím không cần F5. WASD vẫn gate theo `enabled` (không phải `keyEnabled`).
 - Monitor (3939) có thanh chiêu **1-5 + Q** gọi đúng `press()` qua `/api/skill`.
 - Nút **TỰ** / dòng `Tự tung chiêu` (`skillauto`) = `configure({auto:true})`: timer 10 ms, **10 lần/tick** (Q trước, rồi xoay basic; `autoAttempts` 1..30), **không lưu qua F5**.
-- Dòng `Chỉ Tuyệt Học (test)` (`thonly`) = `configure({thOnly:true})`: rỗng hoá `orderedBasic` sau mọi filter ⇒ sweep chỉ còn TH. `pinSkill` (1001..1008) khoá đúng 1 skill; `streamsOn`/`streams` (1..12)/`streamGapMs` mở N timer tự hẹn lại gọi `castSkill(pin)` liên tục. Không bypass cooldown/range/target/ACK.
+- Dòng `Chỉ Tuyệt Học (test)` (`thonly`) = `configure({thOnly:true})`: rỗng hoá `orderedBasic` sau mọi filter ⇒ sweep chỉ còn TH. `pinSkill` (1001..1008) khoá đúng 1 skill; `streamsOn`/`streams` (**1..20, default 20**)/`streamGapMs` mở N timer tự hẹn lại gọi `castSkill(pin)` liên tục, có watchdog `streamWatchdog` (1 s) re-arm nếu cả chuỗi chết. Không bypass cooldown/range/target/ACK.
 
 ## Rate / cooldown
 - `CAST_RATE_LIMIT = 1e29`, tắt bằng `KVPV_MAX_CASTS_PER_SEC=14`.
