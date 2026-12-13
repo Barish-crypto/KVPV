@@ -103,7 +103,7 @@ const EVAL_EXPR = `(()=>{
   const pkg=s(()=>W.KVPV_SKILL_PACKAGE?.status?.())||null;
   const pkgStreams=pkg&&pkg.streams?{
     enabled:pkg.streams.enabled===true,count:Number(pkg.streams.count)||0,
-    gapMs:Number(pkg.streams.gapMs)||0,asks:Number(pkg.streams.asks)||0,
+    gapMs:Number(pkg.streams.gapMs)||0,syncEvery:Number(pkg.streams.syncEvery)||1,asks:Number(pkg.streams.asks)||0,
     casts:Number(pkg.streams.casts)||0,misses:Number(pkg.streams.misses)||0,
     errors:Number(pkg.streams.errors)||0,rearms:Number(pkg.streams.rearms)||0,
     standdowns:Number(pkg.streams.standdowns)||0,exclusive:pkg.streams.exclusive===true,
@@ -232,7 +232,7 @@ const EVAL_EXPR = `(()=>{
         k:'Gói skill · luồng xả',
         g:k,
         on:Boolean(ps&&ps.enabled===true),
-        r:ps?(Number(ps.casts||0)+'/'+Number(ps.asks||0)+' cast · '+Number(ps.count||0)+' luồng · '+Number(ps.gapMs||0)+' ms · '+Number(ps.misses||0)+' chặn'+(ps.errors?' · '+Number(ps.errors)+' lỗi':'')+(ps.rearms?' · wd '+Number(ps.rearms):'')+(ps.standdowns?' · nhường '+Number(ps.standdowns):'')+' · API '+Number(ps.apiCasts||0)+'/'+Number(ps.apiCalls||0)+(ps.apiRefused?' · '+Number(ps.apiRefused)+' từ chối':'')+' · '+Number(ps.activeSlots||0)+'/'+Number(ps.count||0)+' luồng chạy'+(ps.enabled===true&&ps.idleMs>3000?' · ĐỨNG '+Math.round(Number(ps.idleMs)/1000)+'s':'')+' · '+String(ps.lastReason||'')):(pkg?'chưa có (tab chạy build cũ — cần F5)':'chưa nạp gói skill'),
+        r:ps?(Number(ps.casts||0)+'/'+Number(ps.asks||0)+' cast · '+Number(ps.count||0)+' luồng · '+Number(ps.gapMs||0)+' ms · sync 1/'+Number(ps.syncEvery||1)+' · '+Number(ps.misses||0)+' chặn'+(ps.errors?' · '+Number(ps.errors)+' lỗi':'')+(ps.rearms?' · wd '+Number(ps.rearms):'')+(ps.standdowns?' · nhường '+Number(ps.standdowns):'')+' · API '+Number(ps.apiCasts||0)+'/'+Number(ps.apiCalls||0)+(ps.apiRefused?' · '+Number(ps.apiRefused)+' từ chối':'')+' · '+Number(ps.activeSlots||0)+'/'+Number(ps.count||0)+' luồng chạy'+(ps.enabled===true&&ps.idleMs>3000?' · ĐỨNG '+Math.round(Number(ps.idleMs)/1000)+'s':'')+' · '+String(ps.lastReason||'')):(pkg?'chưa có (tab chạy build cũ — cần F5)':'chưa nạp gói skill'),
         canToggle:Boolean(ps&&typeof W.KVPV_SKILL_PACKAGE?.configure==='function'),
         pinned:true
       });
@@ -988,7 +988,7 @@ function render(){
       (Number.isFinite(c.askGapMs)&&c.askGapMs!==100)?'<span class="badge" title="KVPV_ASK_GAP_MS">Gap '+c.askGapMs+'ms</span>':'',
       thBadge,
       (function(){const P=c.pkgStreams;if(!P)return '';
-        const tip='Gói skill: '+Number(P.count||0)+' luồng · gap '+Number(P.gapMs||0)+' ms · '+Number(P.casts||0)+'/'+(Number(P.asks)||0)+' cast · '+Number(P.misses||0)+' chặn · '+Number(P.errors||0)+' lỗi · wd '+Number(P.rearms||0)+' · nhường '+Number(P.standdowns||0)+' · API '+Number(P.apiCasts||0)+'/'+Number(P.apiCalls||0)+' ('+String(P.apiReason||'')+') · '+Number(P.activeSlots||0)+'/'+Number(P.count||0)+' luồng chạy · độc quyền '+(P.exclusive?'BẬT':'TẮT')+' · '+String(P.lastReason||'');
+        const tip='Gói skill: '+Number(P.count||0)+' luồng · gap '+Number(P.gapMs||0)+' ms · sync 1/'+Number(P.syncEvery||1)+' · '+Number(P.casts||0)+'/'+(Number(P.asks)||0)+' cast · '+Number(P.misses||0)+' chặn · '+Number(P.errors||0)+' lỗi · wd '+Number(P.rearms||0)+' · nhường '+Number(P.standdowns||0)+' · API '+Number(P.apiCasts||0)+'/'+Number(P.apiCalls||0)+' ('+String(P.apiReason||'')+') · '+Number(P.activeSlots||0)+'/'+Number(P.count||0)+' luồng chạy · độc quyền '+(P.exclusive?'BẬT':'TẮT')+' · '+String(P.lastReason||'');
         return '<span class="badge pkg'+(P.enabled?' on':'')+'" title="'+esc(tip)+'">⚡ '+(P.enabled?Number(P.count||0)+' luồng':'gói')+'</span>';
       })(),
       stallBadge,

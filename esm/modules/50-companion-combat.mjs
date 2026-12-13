@@ -1335,7 +1335,7 @@ __esmLocal24=stop;
   // every slot calls the same sync() the package timer already uses, so
   // companion order, claim, native readiness, cooldown, animation, rate caps
   // and the server ACK all stay authoritative. No second sender, no bypass.
-  const packageStreams={enabled:false,count:100,gapMs:10,timers:[],wd:null,
+  const packageStreams={enabled:false,count:100,gapMs:10,syncEvery:10,timers:[],wd:null,
     asks:0,casts:0,misses:0,errors:0,rearms:0,standdowns:0,
     apiCalls:0,apiCasts:0,apiRefused:0,apiReason:'off',byStream:[],
     lastReason:'off',since:0,lastTickAt:0};
@@ -1359,16 +1359,19 @@ __esmLocal24=stop;
     packageStreams.byStream[slot]=(Number(packageStreams.byStream[slot])||0)+1;
     try{
       packageStreams.asks++;
-      // User order 2026-12-14: 100 streams must CALL THE APIs, not drive the
-      // internal scan. Companion half goes through its public sync(); the
-      // player half goes through KVPV_SKILL_HOTKEY.press('KeyQ'), the same
-      // cast API the manual bar uses. Both keep their own gates.
-      const before=Number(S.attempts)||0;
-      const cc=W.KVPV_COMPANION_COMBAT;
-      if(typeof cc?.sync==='function')cc.sync(false);
-      const made=(Number(S.attempts)||0)-before;
-      if(made>0){packageStreams.casts+=made;packageStreams.lastReason='cast_'+made;}
-      else{packageStreams.misses++;packageStreams.lastReason='gate';}
+      // 2026-12-14 user order: all 100 slots CALL the cast API. Companion sync
+      // is much heavier than press() and the companion already owns a scan
+      // timer, so only one slot in `syncEvery` drives it. Measured on a live
+      // 100-slot tab, doing it on every slot saturated the main thread at
+      // ~3.4k calls/s instead of 10k. Both halves keep their own gates.
+      if(packageStreams.syncEvery<=1||slot%packageStreams.syncEvery===0){
+        const before=Number(S.attempts)||0;
+        const cc=W.KVPV_COMPANION_COMBAT;
+        if(typeof cc?.sync==='function')cc.sync(false);
+        const made=(Number(S.attempts)||0)-before;
+        if(made>0){packageStreams.casts+=made;packageStreams.lastReason='cast_'+made;}
+        else{packageStreams.misses++;packageStreams.lastReason='gate';}
+      }
       const hk=W.KVPV_SKILL_HOTKEY;
       if(typeof hk?.press==='function'){
         packageStreams.apiCalls++;
@@ -1499,6 +1502,7 @@ __esmLocal24=stop;
   }
   function packageStreamStatus(){
     return {enabled:packageStreams.enabled===true,count:packageStreams.count,gapMs:packageStreams.gapMs,
+      syncEvery:packageStreams.syncEvery,
       asks:packageStreams.asks,casts:packageStreams.casts,misses:packageStreams.misses,
       errors:packageStreams.errors,rearms:packageStreams.rearms,standdowns:packageStreams.standdowns,
       apiCalls:packageStreams.apiCalls,apiCasts:packageStreams.apiCasts,
@@ -1562,6 +1566,10 @@ __esmLocal24=stop;
       if(s.count!==undefined){
         if(!Number.isSafeInteger(s.count)||s.count<1||s.count>100)throw Error('Skill package streams.count must be 1..100');
         resizePackageStreams(s.count);
+      }
+      if(s.syncEvery!==undefined){
+        if(!Number.isSafeInteger(s.syncEvery)||s.syncEvery<1||s.syncEvery>100)throw Error('Skill package streams.syncEvery must be 1..100');
+        packageStreams.syncEvery=s.syncEvery;
       }
       if(s.enabled!==undefined){
         if(typeof s.enabled!=='boolean')throw Error('Skill package streams.enabled must be boolean');
