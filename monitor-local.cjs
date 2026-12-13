@@ -153,7 +153,12 @@ const EVAL_EXPR = `(()=>{
     blocked:Number(sk.apiBlocked)||0,
     last:Number(sk.lastSkill)||0,
     reason:String(sk.reason||''),
-    auto:sk.auto?{on:sk.auto.on===true,casts:Number(sk.auto.casts)||0,misses:Number(sk.auto.misses)||0,reason:String(sk.auto.reason||'')}:null
+    auto:sk.auto?{on:sk.auto.on===true,casts:Number(sk.auto.casts)||0,misses:Number(sk.auto.misses)||0,reason:String(sk.auto.reason||'')}:null,
+    thTest:sk.thTest?{on:sk.thTest.on===true,casts:Number(sk.thTest.casts)||0,asks:Number(sk.thTest.asks)||0,
+      misses:Number(sk.thTest.misses)||0,refused:Number(sk.thTest.refused)||0,
+      lastId:Number(sk.thTest.lastId)||0,lastReason:String(sk.thTest.lastReason||''),
+      heldMs:Number.isFinite(Number(sk.thTest.heldMs))?Number(sk.thTest.heldMs):0,
+      basicSuppressed:Number(sk.thTest.basicSuppressed)||0}:null
   }:null;
   const labels={
     KVPV_TQ_AUTO_CONTROL:'Thiên Quan',
@@ -206,6 +211,19 @@ const EVAL_EXPR = `(()=>{
         canToggle:Boolean(au&&typeof W.KVPV_SKILL_HOTKEY?.configure==='function'),
         pinned:true
       });
+      // Test mode: only Tuyet Hoc. The switch lives on the same API because the
+      // sweep and the manual cast chain share one owner; the counters are the
+      // measurement (asks vs casts vs refused), not a promise.
+      const tt=sk&&sk.thTest?sk.thTest:null;
+      modules.push({
+        id:'thonly',
+        k:'Chỉ Tuyệt Học (test)',
+        g:k,
+        on:tt&&tt.on===true,
+        r:tt?(Number(tt.casts||0)+'/'+Number(tt.asks||0)+' cast · '+Number(tt.refused||0)+' bị từ chối · '+(tt.lastId?'id '+Number(tt.lastId):'--')+' · '+String(tt.lastReason||'')):(sk?'chưa có (tab chạy build cũ — cần F5)':'chưa nạp API'),
+        canToggle:Boolean(tt&&typeof W.KVPV_SKILL_HOTKEY?.configure==='function'),
+        pinned:true
+      });
       continue;
     }
     const api=W[k];
@@ -252,7 +270,7 @@ function buildToggleExpr(actor, modId, enable) {
   const a = JSON.stringify(String(actor));
   const id = JSON.stringify(String(modId));
   const on = enable ? 'true' : 'false';
-  return `(()=>{const W=window;const cur=String(W._Ba?._rJ?._O$?.ins?.actorId??'');if(cur!==${a})return null;if(!W.KVPV_V1)return {ok:false,error:'Chưa nạp KVPV_V1 trong tab này'};const id=${id},on=${on};if(id==='nightauto'){if(!W.KVPV_TQ_FOCUS?.configure)return {ok:false,error:'Thiếu KVPV_TQ_FOCUS'};W.KVPV_TQ_FOCUS.configure({nightAuto:on});return {ok:true};}if(id==='standoff310'){if(!W.KVPV_FAR_STANDOFF?.configure)return {ok:false,error:'Thiếu KVPV_FAR_STANDOFF'};W.KVPV_FAR_STANDOFF.configure({enabled:on});return {ok:true};}if(id==='skillauto'){if(!W.KVPV_SKILL_HOTKEY?.configure)return {ok:false,error:'Thiếu KVPV_SKILL_HOTKEY'};try{W.KVPV_SKILL_HOTKEY.configure({auto:on});const st=W.KVPV_SKILL_HOTKEY.status?.()||{};return {ok:true,reason:String(st.auto?.reason||'')};}catch(e){return {ok:false,error:String(e?.message||e)};}}if(!/^KVPV_[A-Z0-9_]+$/.test(id))return {ok:false,error:'Module không hợp lệ'};const api=W[id];if(!api)return {ok:false,error:'Không thấy '+id};const fn=on?api.start:api.stop;if(typeof fn!=='function')return {ok:false,error:'Thiếu hàm '+(on?'start':'stop')+' cho '+id};try{fn.call(api);return {ok:true};}catch(e){return {ok:false,error:String(e?.message||e)};}})()`;
+  return `(()=>{const W=window;const cur=String(W._Ba?._rJ?._O$?.ins?.actorId??'');if(cur!==${a})return null;if(!W.KVPV_V1)return {ok:false,error:'Chưa nạp KVPV_V1 trong tab này'};const id=${id},on=${on};if(id==='nightauto'){if(!W.KVPV_TQ_FOCUS?.configure)return {ok:false,error:'Thiếu KVPV_TQ_FOCUS'};W.KVPV_TQ_FOCUS.configure({nightAuto:on});return {ok:true};}if(id==='standoff310'){if(!W.KVPV_FAR_STANDOFF?.configure)return {ok:false,error:'Thiếu KVPV_FAR_STANDOFF'};W.KVPV_FAR_STANDOFF.configure({enabled:on});return {ok:true};}if(id==='skillauto'){if(!W.KVPV_SKILL_HOTKEY?.configure)return {ok:false,error:'Thiếu KVPV_SKILL_HOTKEY'};try{W.KVPV_SKILL_HOTKEY.configure({auto:on});const st=W.KVPV_SKILL_HOTKEY.status?.()||{};return {ok:true,reason:String(st.auto?.reason||'')};}catch(e){return {ok:false,error:String(e?.message||e)};}}if(id==='thonly'){if(!W.KVPV_SKILL_HOTKEY?.configure)return {ok:false,error:'Thiếu KVPV_SKILL_HOTKEY'};try{W.KVPV_SKILL_HOTKEY.configure({thOnly:on});const st=W.KVPV_SKILL_HOTKEY.status?.()||{};return {ok:true,reason:String(st.thTest?.lastReason||'')};}catch(e){return {ok:false,error:String(e?.message||e)};}}if(!/^KVPV_[A-Z0-9_]+$/.test(id))return {ok:false,error:'Module không hợp lệ'};const api=W[id];if(!api)return {ok:false,error:'Không thấy '+id};const fn=on?api.start:api.stop;if(typeof fn!=='function')return {ok:false,error:'Thiếu hàm '+(on?'start':'stop')+' cho '+id};try{fn.call(api);return {ok:true};}catch(e){return {ok:false,error:String(e?.message||e)};}})()`;
 }
 
 function buildProfilePushExpr(actor, profile) {
@@ -286,7 +304,7 @@ function buildPresetExpr(actor, presetDef) {
  */
 function buildAllOffExpr(actor) {
   const a = JSON.stringify(String(actor));
-  return `(()=>{const W=window;const cur=String(W._Ba?._rJ?._O$?.ins?.actorId??'');if(!cur||cur==='undefined')return null;if(${a}!=='*'&&cur!==${a})return null;if(!W.KVPV_V1)return {ok:false,actor:cur,error:'Chưa nạp KVPV_V1 trong tab này'};let changed=0;const errors=[];try{const rc=W.KVPV_RECURSIVE_CAST;if(rc){if(typeof rc.configure==='function'){try{rc.configure({singularity:false});}catch(_){}}if(typeof rc.stop==='function'){rc.stop('monitor_all_off');changed++;}}}catch(e){errors.push('KVPV_RECURSIVE_CAST: '+String(e?.message||e));}try{if(typeof W.KVPV_TQ_FOCUS?.configure==='function'){W.KVPV_TQ_FOCUS.configure({nightAuto:false});changed++;}}catch(e){errors.push('nightauto: '+String(e?.message||e));}for(const id of Object.keys(W)){if(!/^KVPV_[A-Z0-9_]+$/.test(id)||id==='KVPV_RECURSIVE_CAST')continue;if(id==='KVPV_DESKTOP_CONTROL'||id==='KVPV_BOT_MANAGER')continue;const api=W[id];if(!api||typeof api!=='object'||typeof api.stop!=='function')continue;try{api.stop();changed++;}catch(e){errors.push(id+': '+String(e?.message||e));}}return {ok:errors.length===0,actor:cur,changed,error:errors.join('; ')};})()`;
+  return `(()=>{const W=window;const cur=String(W._Ba?._rJ?._O$?.ins?.actorId??'');if(!cur||cur==='undefined')return null;if(${a}!=='*'&&cur!==${a})return null;if(!W.KVPV_V1)return {ok:false,actor:cur,error:'Chưa nạp KVPV_V1 trong tab này'};let changed=0;const errors=[];try{const rc=W.KVPV_RECURSIVE_CAST;if(rc){if(typeof rc.configure==='function'){try{rc.configure({singularity:false});}catch(_){}}if(typeof rc.stop==='function'){rc.stop('monitor_all_off');changed++;}}}catch(e){errors.push('KVPV_RECURSIVE_CAST: '+String(e?.message||e));}try{if(typeof W.KVPV_TQ_FOCUS?.configure==='function'){W.KVPV_TQ_FOCUS.configure({nightAuto:false});changed++;}}catch(e){errors.push('nightauto: '+String(e?.message||e));}try{if(typeof W.KVPV_SKILL_HOTKEY?.configure==='function'){W.KVPV_SKILL_HOTKEY.configure({thOnly:false});changed++;}}catch(e){errors.push('thonly: '+String(e?.message||e));}for(const id of Object.keys(W)){if(!/^KVPV_[A-Z0-9_]+$/.test(id)||id==='KVPV_RECURSIVE_CAST')continue;if(id==='KVPV_DESKTOP_CONTROL'||id==='KVPV_BOT_MANAGER')continue;const api=W[id];if(!api||typeof api!=='object'||typeof api.stop!=='function')continue;try{api.stop();changed++;}catch(e){errors.push(id+': '+String(e?.message||e));}}return {ok:errors.length===0,actor:cur,changed,error:errors.join('; ')};})()`;
 }
 
 function isCandidatePage(t) {
@@ -415,7 +433,7 @@ async function runInActorTab(actor, expr) {
 }
 
 async function toggleModule(actor, modId, enable) {
-  if (modId !== 'nightauto' && modId !== 'standoff310' && modId !== 'skillauto' && !/^KVPV_[A-Z0-9_]+$/.test(String(modId))) {
+  if (modId !== 'nightauto' && modId !== 'standoff310' && modId !== 'skillauto' && modId !== 'thonly' && !/^KVPV_[A-Z0-9_]+$/.test(String(modId))) {
     return { ok: false, error: 'Module không hợp lệ' };
   }
   // Profile-owned modules: persist first (that is the single source of truth for
