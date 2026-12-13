@@ -3124,16 +3124,18 @@ __esmLocal175=tqActiveExtraIds;
   W.KVPV_MAP_SKILL_SWEEP=mapSkillSweep;
   W.KVPV_MAP_SKILL_SWEEP_COMMIT=mapSkillSweepCommit;
 
-  // Manual skill hotkeys live in the module that already owns the sweep.
-  // 1..5 are the basic kit, Q is the first native-ready Tuyet Hoc; while a
-  // transform form is active the same keys pick that form's own skills.
-  // Every press still uses the native selector, cooldown/range and the shared
-  // cast verifier — no forged packet and no KNB.
+  // Manual skill casting lives in the module that already owns the sweep.
+  // The keyboard is NOT the trigger any more (user order 2026-12-13): the
+  // physical keydown listener stays registered but idle until configure({keys:true}),
+  // and the supported trigger is the API — KVPV_SKILL_HOTKEY.press('Digit1')
+  // or .cast(8003). Both run the exact same chain as the old key: gates ->
+  // manual lane claim -> mapSkillSweepCommit -> native selector/cooldown/range
+  // -> shared cast verifier. No forged packet, no KNB, no second sender.
   const HOTKEY_MAP=Object.freeze({Digit1:8001,Digit2:8002,Digit3:8003,Digit4:8004,Digit5:8005,KeyQ:0});
-  const hotkeyState={enabled:true,gapMs:80,presses:0,sent:0,blocked:0,lastSkill:0,lastAt:0,reason:'idle',keyEvents:0,lastKey:''};
+  const hotkeyState={enabled:true,keyEnabled:false,gapMs:80,presses:0,sent:0,blocked:0,lastSkill:0,lastAt:0,reason:'idle',keyEvents:0,lastKey:'',apiPresses:0,apiSent:0,apiBlocked:0,lastVia:''};
   const skillDown=new Set();
   const hotkeySweep={pending:null,lastAt:0};
-  function hotkeyResolve(code){
+  function resolveSkillByCode(code){
     const formSkills=W.KVPV_TRANSFORM10?.transformed?.()===true?(W.KVPV_TRANSFORM10.skills?.()||[]):[];
     if(formSkills.length){
       const index=code==='KeyQ'?formSkills.length-1:Number(String(code).slice(-1))-1;
@@ -3149,8 +3151,52 @@ __esmLocal175=tqActiveExtraIds;
     if(!Number.isSafeInteger(id)||id<=0)return null;
     return rows.some(row=>Number(row?.[0])===id)?{id,form:false,rows}:null;
   }
+  // Explicit id path for the API. The id must be one the client itself is
+  // currently offering (form skills while transformed, otherwise a live row),
+  // so a stale or invented id cannot be forced through the native selector.
+  function resolveSkillById(skillId){
+    const formSkills=W.KVPV_TRANSFORM10?.transformed?.()===true?(W.KVPV_TRANSFORM10.skills?.()||[]):[];
+    if(formSkills.length)return formSkills.some(x=>Number(x?.id)===skillId)?{id:skillId,form:true}:null;
+    const s=role().s,rows=[...(Array.isArray(s?._rtt)?s._rtt:[]),...(Array.isArray(s?._wet)?s._wet:[])];
+    if(!rows.some(row=>Number(row?.[0])===skillId))return null;
+    return {id:skillId,form:false,rows};
+  }
+  // Shared safety gates, identical for the key listener and the API. Returns ''
+  // when clear, otherwise the reason the cast must not happen.
+  function skillGate(now){
+    if(hotkeyState.enabled!==true)return 'disabled';
+    if(String(W._Ba?._rJ?._O$?.ins?.actorId??'')!==actorId||W.__KVPV_UNIVERSAL_HALTED===true)return 'wrong_actor';
+    if(W._Ba?._rJ?._O$?.ins?.isDead===true||now<Number(W.__KVPV_USER_UI_UNTIL||0))return 'safe_context';
+    if(W.KVPV_ENTRY_POLICY?.manual===true||W.KVPV_EVENT_PRIORITY?.hold?.())return 'manual_or_event';
+    return '';
+  }
+  // One cast, whichever trigger asked for it. The claim/commit/cast order and
+  // the lane name are unchanged from the keyboard version: the manual lane is
+  // held for 100 ms so the auto package cannot double-send into the same slot.
+  function runSkillCast(picked,now,via){
+    if(now-hotkeyState.lastAt<hotkeyState.gapMs)return {ok:false,reason:'hotkey_gap'};
+    if(!picked.form&&isTuyetHocSkill(picked.id)&&thCooldownLeft(picked.id,picked.rows,now)>0)return {ok:false,reason:'tuyet_hoc_cooldown'};
+    const r=role(),target=r.c?.target;
+    if(!target||r.c?.isValidTarget?.()===false||r.c?.isValidRange?.()===false||r.c?.isCooldown?.()===true)return {ok:false,reason:'native_gate'};
+    const dispatcher=W.KVPV?.core?.scene?.combat;
+    if(dispatcher?.forceClaim?.('08-manual-hotkey',100,'manual')!==true)return {ok:false,reason:'manual_lane_busy'};
+    hotkeySweep.pending={id:picked.id,at:now};
+    if(mapSkillSweepCommit(hotkeySweep,picked.id)!==true){dispatcher.withdraw?.('08-manual-hotkey','manual');return {ok:false,reason:'sweep_commit'};}
+    // Manual lane owns its own cast; auto package still runs on 'player' and
+    // yields one ask window via this stamp instead of blocking the cast.
+    W.__KVPV_MANUAL_ASK_AT=now;W.__KVPV_PLAYER_ASK_AT=now;
+    hotkeyState.lastAt=now;hotkeyState.lastSkill=picked.id;hotkeyState.sent++;hotkeyState.reason='cast_'+picked.id;hotkeyState.lastVia=via;
+    try{
+      if(picked.form&&W.KVPV_TRANSFORM10?.cast)W.KVPV_TRANSFORM10.cast(r.c,picked.id);
+      else if(W.KVPV_SKILL_CAST_VERIFY?.cast)W.KVPV_SKILL_CAST_VERIFY.cast(picked.id,target,r.c,'08-skill-hotkey');
+      else r.c.combat(picked.id);
+      W.KVPV_COMBO_POLICY?.holyProcTagCast?.();
+    }catch(e){hotkeyState.reason='cast_error:'+String(e);return {ok:false,reason:'cast_error',error:String(e)};}
+    finally{dispatcher.withdraw?.('08-manual-hotkey','manual');}
+    return {ok:true,id:picked.id,via};
+  }
   function hotkeyHandler(ev){
-    if(!hotkeyState.enabled||ev.repeat||ev.ctrlKey||ev.altKey||ev.metaKey)return;
+    if(hotkeyState.keyEnabled!==true||ev.repeat||ev.ctrlKey||ev.altKey||ev.metaKey)return;
     const code=String(ev.code||'');
     hotkeyState.keyEvents++;hotkeyState.lastKey=code;
     if(!Object.prototype.hasOwnProperty.call(HOTKEY_MAP,code))return;
@@ -3159,31 +3205,40 @@ __esmLocal175=tqActiveExtraIds;
     hotkeyState.presses++;
     const fail=reason=>{hotkeyState.blocked++;hotkeyState.reason=reason;};
     if(ev.target?.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(String(ev.target?.tagName||'')))return fail('typing');
-    const now=Date.now();
-    if(String(W._Ba?._rJ?._O$?.ins?.actorId??'')!==actorId||W.__KVPV_UNIVERSAL_HALTED===true)return fail('wrong_actor');
-    if(W._Ba?._rJ?._O$?.ins?.isDead===true||now<Number(W.__KVPV_USER_UI_UNTIL||0))return fail('safe_context');
-    if(W.KVPV_ENTRY_POLICY?.manual===true||W.KVPV_EVENT_PRIORITY?.hold?.())return fail('manual_or_event');
-    if(now-hotkeyState.lastAt<hotkeyState.gapMs)return fail('hotkey_gap');
-    const picked=hotkeyResolve(code);
+    const now=Date.now(),gate=skillGate(now);
+    if(gate)return fail(gate);
+    const picked=resolveSkillByCode(code);
     if(!picked)return fail('skill_not_native_ready');
-    if(!picked.form&&isTuyetHocSkill(picked.id)&&thCooldownLeft(picked.id,picked.rows,now)>0)return fail('tuyet_hoc_cooldown');
-    const r=role(),target=r.c?.target;
-    if(!target||r.c?.isValidTarget?.()===false||r.c?.isValidRange?.()===false||r.c?.isCooldown?.()===true)return fail('native_gate');
-    const dispatcher=W.KVPV?.core?.scene?.combat;
-    if(dispatcher?.forceClaim?.('08-manual-hotkey',100,'manual')!==true)return fail('manual_lane_busy');
-    hotkeySweep.pending={id:picked.id,at:now};
-    if(mapSkillSweepCommit(hotkeySweep,picked.id)!==true){dispatcher.withdraw?.('08-manual-hotkey','manual');return fail('sweep_commit');}
-    // Manual lane owns its own cast; auto package still runs on 'player' and
-    // yields one ask window via this stamp instead of blocking this key.
-    W.__KVPV_MANUAL_ASK_AT=now;W.__KVPV_PLAYER_ASK_AT=now;
-    hotkeyState.lastAt=now;hotkeyState.lastSkill=picked.id;hotkeyState.sent++;hotkeyState.reason='cast_'+picked.id;
-    try{
-      if(picked.form&&W.KVPV_TRANSFORM10?.cast)W.KVPV_TRANSFORM10.cast(r.c,picked.id);
-      else if(W.KVPV_SKILL_CAST_VERIFY?.cast)W.KVPV_SKILL_CAST_VERIFY.cast(picked.id,target,r.c,'08-skill-hotkey');
-      else r.c.combat(picked.id);
-      W.KVPV_COMBO_POLICY?.holyProcTagCast?.();
-    }catch(e){hotkeyState.reason='cast_error:'+String(e);}
-    finally{dispatcher.withdraw?.('08-manual-hotkey','manual');}
+    const out=runSkillCast(picked,now,'key');
+    if(!out.ok)fail(out.reason);
+  }
+  // API trigger (the replacement for the hotkey). Returns a plain result object
+  // and never throws, so a caller in another tool can log the real reason.
+  function pressSkill(code,via='api'){
+    const key=String(code??'');
+    hotkeyState.apiPresses++;
+    const bail=reason=>{hotkeyState.apiBlocked++;hotkeyState.reason=reason;return {ok:false,reason};};
+    if(!Object.prototype.hasOwnProperty.call(HOTKEY_MAP,key))return bail('unknown_key');
+    const now=Date.now(),gate=skillGate(now);
+    if(gate)return bail(gate);
+    const picked=resolveSkillByCode(key);
+    if(!picked)return bail('skill_not_native_ready');
+    const out=runSkillCast(picked,now,via);
+    if(!out.ok)return bail(out.reason);
+    hotkeyState.apiSent++;return out;
+  }
+  function castSkill(id,via='api'){
+    const skillId=Number(id);
+    hotkeyState.apiPresses++;
+    const bail=reason=>{hotkeyState.apiBlocked++;hotkeyState.reason=reason;return {ok:false,reason};};
+    if(!Number.isSafeInteger(skillId)||skillId<=0)return bail('bad_skill_id');
+    const now=Date.now(),gate=skillGate(now);
+    if(gate)return bail(gate);
+    const picked=resolveSkillById(skillId);
+    if(!picked)return bail('skill_not_native_ready');
+    const out=runSkillCast(picked,now,via);
+    if(!out.ok)return bail(out.reason);
+    hotkeyState.apiSent++;return out;
   }
   // Manual WASD: native moveTo waypoints only, while the key is held. The
   // movement lane is claimed for the duration and released on keyup/blur.
@@ -3255,8 +3310,11 @@ __esmLocal175=tqActiveExtraIds;
   W.addEventListener('blur',moveBlurHandler,true);
   W.addEventListener('message',keyMessageHandler,true);
   W.KVPV_SKILL_HOTKEY=Object.freeze({
+    press:pressSkill,
+    cast:castSkill,
     configure(next={}){
       if(typeof next?.enabled==='boolean')hotkeyState.enabled=next.enabled;
+      if(typeof next?.keys==='boolean')hotkeyState.keyEnabled=next.keys;
       if(next?.gapMs!==undefined){
         const value=Number(next.gapMs);
         if(!Number.isSafeInteger(value)||value<20||value>1000)throw Error('Hotkey gapMs must be an integer 20..1000');
@@ -3280,9 +3338,9 @@ __esmLocal175=tqActiveExtraIds;
         if(next.moveYSign!==1&&next.moveYSign!==-1)throw Error('Hotkey moveYSign must be 1 or -1');
         moveState.ySign=next.moveYSign;
       }
-      return {enabled:hotkeyState.enabled,gapMs:hotkeyState.gapMs,moveStep:moveState.step,moveRepeatMs:moveState.repeatMs,moveXSign:moveState.xSign,moveYSign:moveState.ySign};
+      return {enabled:hotkeyState.enabled,keys:hotkeyState.keyEnabled,gapMs:hotkeyState.gapMs,moveStep:moveState.step,moveRepeatMs:moveState.repeatMs,moveXSign:moveState.xSign,moveYSign:moveState.ySign};
     },
-    status(){return {...hotkeyState,heldSkills:[...skillDown],map:{...HOTKEY_MAP},move:{...moveState,map:{...MOVE_KEYS}},manualLane:W.KVPV?.core?.scene?.combat?.status?.()?.lanes?.manual??null,transformed:W.KVPV_TRANSFORM10?.transformed?.()===true,note:'1-5 basic; Q first native-ready Tuyet Hoc; manual cast lane, WASD native moveTo while held'};}
+    status(){return {...hotkeyState,heldSkills:[...skillDown],map:{...HOTKEY_MAP},move:{...moveState,map:{...MOVE_KEYS}},manualLane:W.KVPV?.core?.scene?.combat?.status?.()?.lanes?.manual??null,transformed:W.KVPV_TRANSFORM10?.transformed?.()===true,note:'API trigger: press("Digit1".."Digit5"|"KeyQ") or cast(id); keyboard off by default, re-arm with configure({keys:true}); WASD native moveTo while held'};}
   });
   function setTianQuanMpackExtras(enabled=true){
     tqMpack.enabled=enabled===true;
