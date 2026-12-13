@@ -102,6 +102,15 @@ const EVAL_EXPR = `(()=>{
   const buildId=String(W.KVPV_V1?.build||W.KVPV_V1?.buildId||'').slice(0,12);
   const rdSt=s(()=>W.KVPV_RED_DOT_MODULE?.status?.())||null;
   const redDotPending=rdSt&&rdSt.pending?String(rdSt.pending.name||rdSt.pending.id||''):'';
+  const fh=s(()=>W.KVPV_FREEZE_HEAL?.status?.())||null;
+  const freezeHeal=fh?{
+    on:fh.enabled===true,
+    state:String(fh.state||''),
+    idleMs:Number.isFinite(Number(fh.idleMs))?Number(fh.idleMs):0,
+    castHeals:Number(fh.castHeals)||0,
+    mapHeals:Number(fh.mapHeals)||0,
+    lastError:String(fh.lastError||'')
+  }:null;
   const labels={
     KVPV_TQ_AUTO_CONTROL:'Thiên Quan',
     KVPV_TH300:'Combat TH300',
@@ -118,6 +127,7 @@ const EVAL_EXPR = `(()=>{
     KVPV_PROGRESS_PLANNER:'Farm nguyên liệu',
     KVPV_COMBAT_ENGINE:'Combat Engine',
     KVPV_CAST_STALL_BOT:'Cast Stall Bot',
+    KVPV_FREEZE_HEAL:'Sửa đơ cast / treo map',
     KVPV_EVENT_PRIORITY:'Ưu tiên sự kiện',
     KVPV_QUEST_PRIORITY:'Ưu tiên nhiệm vụ',
     KVPV_RECURSIVE_CAST:'Đệ quy cast weave/TH/basic (opt-in)'
@@ -171,6 +181,7 @@ const EVAL_EXPR = `(()=>{
     tqStage,
     buildId,
     redDotPending,
+    freezeHeal,
     th300,
     modules
   };
@@ -181,6 +192,11 @@ function buildToggleExpr(actor, modId, enable) {
   const id = JSON.stringify(String(modId));
   const on = enable ? 'true' : 'false';
   return `(()=>{const W=window;const cur=String(W._Ba?._rJ?._O$?.ins?.actorId??'');if(cur!==${a})return null;if(!W.KVPV_V1)return {ok:false,error:'Chưa nạp KVPV_V1 trong tab này'};const id=${id},on=${on};if(id==='nightauto'){if(!W.KVPV_TQ_FOCUS?.configure)return {ok:false,error:'Thiếu KVPV_TQ_FOCUS'};W.KVPV_TQ_FOCUS.configure({nightAuto:on});return {ok:true};}if(id==='standoff310'){if(!W.KVPV_FAR_STANDOFF?.configure)return {ok:false,error:'Thiếu KVPV_FAR_STANDOFF'};W.KVPV_FAR_STANDOFF.configure({enabled:on});return {ok:true};}if(!/^KVPV_[A-Z0-9_]+$/.test(id))return {ok:false,error:'Module không hợp lệ'};const api=W[id];if(!api)return {ok:false,error:'Không thấy '+id};const fn=on?api.start:api.stop;if(typeof fn!=='function')return {ok:false,error:'Thiếu hàm '+(on?'start':'stop')+' cho '+id};try{fn.call(api);return {ok:true};}catch(e){return {ok:false,error:String(e?.message||e)};}})()`;
+}
+
+function buildHealExpr(actor) {
+  const a = JSON.stringify(String(actor));
+  return `(()=>{const W=window;const cur=String(W._Ba?._rJ?._O$?.ins?.actorId??'');if(!cur||cur==='undefined')return null;if(${a}!='*'&&cur!==${a})return null;if(!W.KVPV_V1)return {ok:false,error:'Chưa nạp KVPV_V1 trong tab này'};const api=W.KVPV_FREEZE_HEAL;if(!api||typeof api.trigger!=='function')return {ok:false,error:'Chưa nạp KVPV_FREEZE_HEAL trong tab này'};try{const r=api.trigger('dashboard')||{};return {ok:r.ok!==false,summary:String(r.summary||r.reason||'đã chạy'),idleMs:Number(r.idleMs)||0,actions:r.actions||[]};}catch(e){return {ok:false,error:String(e?.message||e)};}})()`;
 }
 
 function buildPresetExpr(actor, presetDef) {
@@ -300,6 +316,11 @@ async function toggleModule(actor, modId, enable) {
     return { ok: false, error: 'Module không hợp lệ' };
   }
   return runInActorTab(actor, buildToggleExpr(actor, modId, enable));
+}
+
+async function healActor(actor) {
+  if (!/^[1-9]\d{4,24}$/.test(String(actor))) return { ok: false, error: 'Mã nhân vật không hợp lệ' };
+  return runInActorTab(actor, buildHealExpr(actor));
 }
 
 async function applyPreset(actor, preset) {
@@ -601,6 +622,16 @@ async function runPreset(btn,actor,preset,label){
   }catch(e){showToast('Lỗi: '+e.message);}
   finally{btn.disabled=false;}
 }
+async function healNow(btn,actor){
+  btn.disabled=true;
+  try{
+    const r=await fetch('/api/heal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({actor})}).then(x=>x.json());
+    if(!r.ok)showToast('Sửa đơ: '+(r.error||'không rõ'));
+    else{showToast('Sửa đơ: '+(r.summary||'đã chạy'));pushLog('ID '+actor,'Sửa đơ: '+(r.summary||''));}
+    await refresh(false);
+  }catch(e){showToast('Lỗi: '+e.message);}
+  finally{btn.disabled=false;}
+}
 function renderRows(actor,list){
   return list.map(m=>{
     const ctrl=!m.canToggle
@@ -666,6 +697,10 @@ function render(){
         alertItems.push((c.name||('ID '+c.actor))+': chậm cast '+sec+'s');
       }
     }else{castWatch.delete(c.actor);}
+    const fh=c.freezeHeal,fhState=String(fh?.state||'');
+    const fhBadge=fh&&fhState&&!['healthy','idle','starting','stopped'].includes(fhState)
+      ?'<span class="badge '+(fhState==='map_frozen'||fhState==='error'?'off':fhState==='blocked'?'':'warn')+'" title="'+esc('Sửa đơ: '+fhState+(fh.lastError?' · '+fh.lastError:''))+'">Đơ: '+esc(fhState)+(fh.idleMs>0?' '+Math.round(fh.idleMs/1000)+'s':'')+'</span>'
+      :'';
     if(c.isDead){hasCrit=true;alertItems.push((c.name||('ID '+c.actor))+': ĐÃ CHẾT');}
     else if(Number.isFinite(c.hpPct)&&c.hpPct<=30){hasCrit=true;alertItems.push((c.name||('ID '+c.actor))+': HP thấp '+c.hpPct+'%');}
     const errCount=Array.isArray(c.initErrors)?c.initErrors.length:0;
@@ -689,6 +724,7 @@ function render(){
       (Number.isFinite(c.askGapMs)&&c.askGapMs!==100)?'<span class="badge" title="KVPV_ASK_GAP_MS">Gap '+c.askGapMs+'ms</span>':'',
       thBadge,
       stallBadge,
+      fhBadge,
       hpBadge,
       bossBadge,
       '<span class="badge">'+activeCount+'/'+total+' đang BẬT</span>',
@@ -717,6 +753,7 @@ function render(){
       +'<button class="qbtn act" onclick="runPreset(this,\\''+esc(c.actor)+'\\',\\'activities_on\\',\\'Bật lại hoạt động\\')">Bật lại hoạt động</button>'
       +'<button class="qbtn off" title="Stop mọi module + tắt singularity cast + giữ vòng 310" onclick="runPreset(this,\\''+esc(c.actor)+'\\',\\'all_off\\',\\'Tắt tất cả\\')">Tắt tất cả</button>'
       +standoffBtn
+      +'<button class="qbtn" title="Sửa ngay đơ cast / treo map (dùng API của module sở hữu)" onclick="healNow(this,\\''+esc(c.actor)+'\\')">Sửa đơ</button>'
       +'<button class="qbtn" title="Copy JSON trạng thái nhân vật" onclick="copySnapshot(\\''+esc(c.actor)+'\\')">Copy</button>'
       +'</div>';
     return '<div class="card">'
@@ -778,6 +815,18 @@ const server = http.createServer(async (req, res) => {
     try {
       const body = await readBody(req);
       const out = await toggleModule(body.actor, body.id, Boolean(body.enable));
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify(out));
+    } catch (e) {
+      res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ ok: false, error: e.message }));
+    }
+    return;
+  }
+  if (req.url === '/api/heal' && req.method === 'POST') {
+    try {
+      const body = await readBody(req);
+      const out = await healActor(body.actor);
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify(out));
     } catch (e) {

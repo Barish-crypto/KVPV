@@ -1,0 +1,385 @@
+/* ===== KVPV SRC =====
+ * Sửa đơ cast / treo map cho MỌI map (không riêng vòng xa).
+ *
+ * Chỉ đo KẾT QUẢ THẬT: map id, vị trí nhân vật, HP mục tiêu và tổng số cast của
+ * các controller đang bật. Không đọc cờ mode làm bằng chứng. Không tự chọn
+ * skill, không combat(), không selectSkill(), không moveTo(), không giữ lane,
+ * không mở cửa sổ gửi lệnh thứ hai, không tạo controller mới.
+ *
+ * Thang hồi phục chỉ gọi API của chủ sở hữu:
+ *   1) KVPV_CAST_STALL_BOT.trigger()        — xoá soft gate cast của 08.
+ *   2) KVPV_SKILL_CAST_VERIFY.resetChain()  — xoá chuỗi cast treo.
+ *   3) KVPV_SCENE_ENTRY_GUARD.reenter()     — map thường: vào lại chính map đó
+ *      (đúng hành vi native UI._EQi: rqEtScene(model.mapId)), 02-scene throttle.
+ *   4) KVPV_SCENE_ENTRY_GUARD.exit() rồi recover() — phó bản: xin thoát, xác
+ *      minh map không đổi rồi để 02-scene relogin. 02 tự throttle 10 phút và
+ *      tự từ chối map thường, nên không thể thành vòng lặp relogin.
+ *
+ * Cổng cứng giữ nguyên: halt, sai actor, chết, UI người chơi, entry manual,
+ * event hold, tab ẩn. Không có automation nào đang chạy thì không làm gì.
+ * Vòng xa (TQ / Linh Lung / Phù Văn / Trụ Tiên) do 09-modes sở hữu thang cảnh;
+ * ở đó module chỉ được phép soft-heal cast, không đụng cảnh.
+ */
+export function initialize(){
+  const W = window;
+  const KEY = 'KVPV_FREEZE_HEAL';
+  const SCAN_MS = 2000;
+  const VERIFY_MS = 6000;
+
+  try { W[KEY]?.stop?.('reinstall'); } catch (_) {}
+
+  const previousActor = String(W.__KVPV_OWN_ACTOR_ID || '');
+  const S = {
+    enabled: false,
+    running: false,
+    timer: null,
+    actor: previousActor,
+    cfg: { castFreezeMs: 25000, mapFreezeMs: 90000, castRetryMs: 20000, mapRetryMs: 180000 },
+    sig: '',
+    progressAt: 0,
+    idleMs: 0,
+    state: 'idle',
+    reason: 'starting',
+    map: 0,
+    common: true,
+    farRing: false,
+    scope: '',
+    casts: 0,
+    castHeals: 0,
+    mapHeals: 0,
+    exitHeals: 0,
+    recoverHeals: 0,
+    softStreak: 0,
+    lastAt: 0,
+    lastAction: null,
+    nextCastAt: 0,
+    nextMapAt: 0,
+    verify: null,
+    history: [],
+    lastError: ''
+  };
+
+  function actorId(){
+    try { return String(W._Ba?._rJ?._O$?.ins?.actorId ?? ''); } catch (_) { return ''; }
+  }
+
+  function hardBlock(){
+    if (W.__KVPV_UNIVERSAL_HALTED === true) return 'halted';
+    const actor = actorId();
+    if (!actor || actor !== S.actor) return 'actor_changed';
+    try { if (W._Ba?._rJ?._O$?.ins?.isDead === true) return 'dead'; } catch (_) {}
+    if (Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0)) return 'user_ui';
+    if (W.KVPV_ENTRY_POLICY?.manual === true) return 'manual_entry_policy';
+    if (W.KVPV_EVENT_PRIORITY?.hold?.()) return 'event_hold';
+    if (W.document?.hidden === true) return 'hidden';
+    return '';
+  }
+
+  // One synchronous read of everything the decision needs. Reused by scan() and
+  // trigger() so the dashboard button and the watchdog never disagree.
+  function readScene(){
+    const out = { map: 0, common: true, stage: null, target: null, type: 0, hp: null, pos: null, mover: false };
+    try { out.map = Number(W._C?._Mn?._Cn?.currentID ?? W._Ba?._$a?._yo?.ins?.intoSce?.[0]) || 0; } catch (_) {}
+    try { out.common = W._Ba?._$a?.SceneUtil?.isCommonScene !== false; } catch (_) {}
+    try { out.stage = W._Ba?._Co?._Mo?.ins || null; } catch (_) {}
+    try {
+      const role = W._C?._Ba?.instance?.getRole?.(Number(S.actor) || Number(actorId()));
+      const combat = role?.getComponent?.(W._d?._Yct?._Het);
+      const target = combat?.target || null;
+      out.target = target;
+      out.type = Number(target?.property?.get?.('type')) || 0;
+      const hp = target?.property?.get?.('hp');
+      if (Array.isArray(hp) && Number.isFinite(Number(hp[0]))) out.hp = Number(hp[0]);
+      const pos = role?.property?.get?.('position');
+      if (pos && Number.isFinite(Number(pos.x)) && Number.isFinite(Number(pos.y))) {
+        out.pos = { x: Math.round(Number(pos.x)), y: Math.round(Number(pos.y)) };
+      }
+      const mover = role?.getComponent?.(W._d?._Yct?._zet);
+      out.mover = mover?.running?.() === true;
+    } catch (_) {}
+    return out;
+  }
+
+  function readControllers(){
+    const out = { th: null, basic: null, engine: null, recursive: null, companion: null, mode: null };
+    try { if (W.KVPV_TH300_RUNNING === true) out.th = W.KVPV_TH300?.status?.(false) || null; } catch (_) {}
+    try { out.basic = W.KVPV_BASIC310_UNIVERSAL?.status?.() || null; } catch (_) {}
+    try { out.engine = W.KVPV_COMBAT_ENGINE?.status?.() || null; } catch (_) {}
+    try { out.recursive = W.KVPV_RECURSIVE_CAST?.status?.() || null; } catch (_) {}
+    try { out.companion = W.KVPV_COMPANION_COMBAT?.status?.(false) || null; } catch (_) {}
+    try { out.mode = W.KVPV_MODE?.status?.(false) || null; } catch (_) {}
+    return out;
+  }
+
+  // Sum, not max: any single controller casting must count as progress. A max
+  // would hide a basic cast while TH300's larger counter stays ahead.
+  function castSum(c){
+    let total = 0;
+    const add = value => { const n = Number(value); if (Number.isFinite(n) && n >= 0) total += n; };
+    if (c.th) add(c.th.fastCasts);
+    if (c.basic) add(c.basic.casts);
+    if (c.engine) add(c.engine.casts);
+    if (c.recursive) add(c.recursive.casts);
+    return total;
+  }
+
+  function casterOn(c){
+    return (W.KVPV_TH300_RUNNING === true) || c.th?.running === true ||
+      c.basic?.enabled === true || c.engine?.enabled === true ||
+      c.recursive?.enabled === true || c.companion?.enabled === true ||
+      c.mode?.combatRunning === true;
+  }
+
+  function dailyJob(){
+    try {
+      const job = String(W.KVPV_DAILY?.quickState?.()?.job ?? '');
+      return job && job !== 'rảnh' && job !== 'ranh' ? job : '';
+    } catch (_) { return ''; }
+  }
+
+  function farRing(){
+    try {
+      const scope = W.KVPV_FAR_SCOPE?.status?.();
+      return { inside: scope?.inside === true, kind: String(scope?.kind ?? '') };
+    } catch (_) { return { inside: false, kind: '' }; }
+  }
+
+  function record(entry){
+    const item = { at: Date.now(), state: S.state, idleMs: Math.round(S.idleMs), map: S.map, ...entry };
+    S.lastAction = item;
+    S.lastAt = item.at;
+    S.history.push(item);
+    if (S.history.length > 20) S.history.shift();
+    try { console.log('[KVPV FREEZE]', item); } catch (_) {}
+    return item;
+  }
+
+  // Owner APIs only. No cast, no move, no target, no scene write here.
+  function softHeal(reason, idleMs){
+    const actions = [];
+    try {
+      const bot = W.KVPV_CAST_STALL_BOT;
+      if (typeof bot?.trigger === 'function') {
+        const result = bot.trigger('freeze-heal:' + reason);
+        actions.push({ api: 'cast-stall', ok: result?.ok !== false, result: result?.ok === false ? String(result?.reason ?? '') : '' });
+      } else {
+        actions.push({ api: 'cast-stall', ok: false, reason: 'unavailable' });
+      }
+    } catch (error) {
+      actions.push({ api: 'cast-stall', ok: false, reason: String(error?.message ?? error) });
+    }
+    try {
+      if (typeof W.KVPV_SKILL_CAST_VERIFY?.resetChain === 'function') {
+        W.KVPV_SKILL_CAST_VERIFY.resetChain();
+        actions.push({ api: 'cast-chain', ok: true });
+      }
+    } catch (error) {
+      actions.push({ api: 'cast-chain', ok: false, reason: String(error?.message ?? error) });
+    }
+    S.castHeals++;
+    S.softStreak++;
+    return actions;
+  }
+
+  function sceneHeal(reason, scene){
+    const guard = W.KVPV_SCENE_ENTRY_GUARD;
+    if (!guard) return { ok: false, reason: 'no_scene_guard' };
+    if (scene.common) {
+      const result = guard.reenter?.('freeze-heal:' + reason, { map: scene.map }) || { ok: false, reason: 'no_reenter' };
+      if (result.ok === true) S.mapHeals++;
+      return { kind: 'reenter', ...result };
+    }
+    const result = guard.exit?.('freeze-heal:' + reason) || { ok: false, reason: 'no_exit' };
+    if (result.ok === true) {
+      S.exitHeals++;
+      // Exit is a request. Only a map that is STILL the same after the verify
+      // window may escalate to relogin, and 02-scene keeps its own 10 min gate.
+      S.verify = { map: scene.map, at: Date.now() + VERIFY_MS };
+    }
+    return { kind: 'exit', ...result };
+  }
+
+  function scan(){
+    if (!S.enabled) return;
+    try {
+      const blocked = hardBlock();
+      if (blocked) {
+        S.state = 'blocked';
+        S.reason = blocked;
+        return;
+      }
+      const now = Date.now();
+      const scene = readScene();
+      const controllers = readControllers();
+      const casts = castSum(controllers);
+      const scope = farRing();
+
+      S.map = scene.map;
+      S.common = scene.common;
+      S.farRing = scope.inside;
+      S.scope = scope.kind;
+      S.casts = casts;
+
+      const sig = [scene.map, scene.type, scene.hp === null ? '' : scene.hp,
+        scene.pos ? scene.pos.x : 0, scene.pos ? scene.pos.y : 0, casts].join('|');
+      if (!S.progressAt) S.progressAt = now;
+      if (sig !== S.sig) {
+        S.sig = sig;
+        S.progressAt = now;
+        S.softStreak = 0;
+      }
+      S.idleMs = Math.max(0, now - S.progressAt);
+
+      // Exit landed? Clear the pending verify so a later stall starts clean.
+      if (S.verify && (scene.map !== S.verify.map || S.idleMs < S.cfg.castFreezeMs)) S.verify = null;
+
+      const targetLive = !!scene.target && scene.type === 1 && (scene.hp === null || scene.hp > 0);
+      const stageActive = !scene.common && scene.stage?.auto === true;
+      const job = dailyJob();
+      const on = casterOn(controllers);
+      const expectCombat = on && (targetLive || stageActive);
+      const expectMove = !expectCombat && !!job;
+      const expectActivity = expectCombat || expectMove || stageActive;
+
+      if (!expectActivity) {
+        S.state = 'idle';
+        S.reason = on ? 'waiting_activity' : (job ? 'daily_' + job : 'no_automation');
+        return;
+      }
+
+      // A verified-ignored exit: map unchanged after the window, still no
+      // progress. Hand it to 02-scene, which owns the relogin throttle.
+      if (S.verify && now >= S.verify.at) {
+        const pending = S.verify;
+        S.verify = null;
+        if (scene.map === pending.map && S.idleMs >= S.cfg.castFreezeMs) {
+          const guard = W.KVPV_SCENE_ENTRY_GUARD;
+          const result = guard?.recover?.('freeze-heal:exit_ignored') || { ok: false, reason: 'no_scene_guard' };
+          if (result.ok === true) S.recoverHeals++;
+          record({ action: 'recover', result });
+          S.nextMapAt = now + S.cfg.mapRetryMs;
+          return;
+        }
+      }
+
+      if (S.idleMs >= S.cfg.mapFreezeMs) S.state = 'map_frozen';
+      else if (S.idleMs >= S.cfg.castFreezeMs) S.state = 'cast_frozen';
+      else S.state = 'healthy';
+
+      if (S.state === 'cast_frozen' && now >= S.nextCastAt) {
+        const actions = softHeal('cast_frozen', S.idleMs);
+        S.nextCastAt = now + S.cfg.castRetryMs;
+        record({ action: 'soft', actions });
+      }
+
+      if (S.state === 'map_frozen' && now >= S.nextMapAt) {
+        if (scope.inside) {
+          // 09-modes owns the far-ring scene ladder (exit / relogin budget).
+          record({ action: 'skip', reason: 'far_ring_scene_owner' });
+          S.nextMapAt = now + S.cfg.mapRetryMs;
+          return;
+        }
+        const result = sceneHeal('map_frozen', scene);
+        record({ action: 'scene', result });
+        S.nextMapAt = now + S.cfg.mapRetryMs;
+      }
+    } catch (error) {
+      S.lastError = String(error?.message ?? error);
+      S.state = 'error';
+      S.reason = 'scan_error';
+    }
+  }
+
+  function trigger(reason = 'manual'){
+    const blocked = hardBlock();
+    if (blocked) return { ok: false, reason: blocked, summary: 'bị chặn: ' + blocked };
+    const now = Date.now();
+    const scene = readScene();
+    const controllers = readControllers();
+    const on = casterOn(controllers);
+    const job = dailyJob();
+    if (!on && !job && !(scene.stage?.auto === true)) {
+      return { ok: false, reason: 'no_automation', summary: 'không có automation đang chạy' };
+    }
+    const idleMs = Math.max(0, now - (S.progressAt || now));
+    const actions = softHeal(String(reason), idleMs);
+    let sceneResult = null;
+    const scope = farRing();
+    if (!scope.inside && idleMs >= 45000) sceneResult = sceneHeal(String(reason), scene);
+    S.lastAction = { at: now, state: 'manual', reason: String(reason), idleMs: Math.round(idleMs), actions, scene: sceneResult };
+    S.history.push(S.lastAction);
+    if (S.history.length > 20) S.history.shift();
+    try { console.log('[KVPV FREEZE]', S.lastAction); } catch (_) {}
+    const names = actions.map(item => item.api).concat(sceneResult ? ['scene:' + sceneResult.kind] : []);
+    return { ok: true, summary: 'đã chạy ' + names.join(', '), idleMs: Math.round(idleMs), actions, scene: sceneResult };
+  }
+
+  function configure(next){
+    if (!next || typeof next !== 'object') return status();
+    const clamp = (value, min, max) => {
+      const n = Number(value);
+      return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n))) : null;
+    };
+    const fields = [
+      ['castFreezeMs', 8000, 120000], ['mapFreezeMs', 30000, 600000],
+      ['castRetryMs', 5000, 120000], ['mapRetryMs', 30000, 900000]
+    ];
+    for (const [name, min, max] of fields) {
+      const value = clamp(next[name], min, max);
+      if (value !== null) S.cfg[name] = value;
+    }
+    return status();
+  }
+
+  function start(){
+    S.enabled = true;
+    S.running = true;
+    S.actor = String(W.__KVPV_OWN_ACTOR_ID || actorId());
+    S.sig = '';
+    S.progressAt = Date.now();
+    S.idleMs = 0;
+    S.nextCastAt = 0;
+    S.nextMapAt = 0;
+    S.verify = null;
+    S.state = 'starting';
+    S.reason = 'started';
+    if (S.timer == null) {
+      const set = W.KVPV_V1?.timers?.setInterval ?? W.setInterval;
+      if (typeof set === 'function') S.timer = set(scan, SCAN_MS);
+    }
+    scan();
+    return status();
+  }
+
+  function stop(reason = 'stop'){
+    S.enabled = false;
+    S.running = false;
+    S.reason = String(reason);
+    S.state = 'stopped';
+    if (S.timer != null) {
+      const clear = W.KVPV_V1?.timers?.clearInterval ?? W.clearInterval;
+      try { if (typeof clear === 'function') clear(S.timer); } catch (_) {}
+      S.timer = null;
+    }
+    return status();
+  }
+
+  function status(){
+    return {
+      enabled: S.enabled, running: S.running, state: S.state, reason: S.reason,
+      actor: S.actor, map: S.map, common: S.common, farRing: S.farRing, scope: S.scope,
+      idleMs: Math.round(S.idleMs), casts: S.casts,
+      castHeals: S.castHeals, mapHeals: S.mapHeals, exitHeals: S.exitHeals,
+      recoverHeals: S.recoverHeals, softStreak: S.softStreak,
+      lastAt: S.lastAt, lastAction: S.lastAction, history: S.history.slice(-10),
+      thresholds: { ...S.cfg }, lastError: S.lastError, version: '1.0.0',
+      note: 'Outcome watchdog only. Delegates to the owning controller/scene API; never casts or moves.'
+    };
+  }
+
+  W[KEY] = Object.freeze({ start, stop, status, trigger, configure, scan });
+}
+
+export const api = Object.freeze({
+  get KVPV_FREEZE_HEAL(){ return globalThis.KVPV_FREEZE_HEAL; }
+});

@@ -1,12 +1,12 @@
 {
   "version": "1.0.0",
-  "buildId": "2b576410b0f3",
+  "buildId": "63dca7e077e1",
   "file": "KVPV_V1_FULL.js",
-  "sha256": "0ef13e7df8794c9a3784fe74dc810ac940b774a55f55f7d33cd0237f6487601c",
+  "sha256": "21b63ac527d836cd37d318d1519b4ec9fdb5a7690ed3c2bb24e14b58f29d1728",
   "extension": {
     "file": "KVPV_V1_ESM.js",
-    "buildId": "8a44b6f07301",
-    "sha256": "249ba4a98a0730bab390234724ebb31e3e975f5e9c53382e810dbea40c9fc9aa"
+    "buildId": "834275bd88d6",
+    "sha256": "d137715224e660b6a4e43b9b90166765aaf35af9b4480f30c9b4fa814ef4c8f6"
   },
   "rustCore": {
     "abi": 1,
@@ -140,7 +140,8 @@
     "90-self-invincibility.js",
     "00-module-scenarios.js",
     "91-free-tq-rewards.js",
-    "92-recursive-cast.js"
+    "92-recursive-cast.js",
+    "93-freeze-heal.js"
   ],
   "embeddedModules": [
     "00-bot-manager.js",

@@ -130,8 +130,8 @@
     "92-recursive-cast.js"
   ],
   "counts": {
-    "apiFunctions": 901,
-    "sourceFunctions": 6720,
+    "apiFunctions": 902,
+    "sourceFunctions": 6737,
     "unsupportedFunctions": 0
   },
   "modules": [
@@ -54350,6 +54350,16 @@
         "call_KVPV_RECURSIVE_CAST_status",
         "call_KVPV_RECURSIVE_CAST_configure"
       ],
+      "localFunctions": [],
+      "unsupportedFunctions": []
+    },
+    {
+      "name": "93-freeze-heal.js",
+      "module": "./modules/93-freeze-heal.mjs",
+      "apis": [
+        "KVPV_FREEZE_HEAL"
+      ],
+      "functions": [],
       "localFunctions": [],
       "unsupportedFunctions": []
     }

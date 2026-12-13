@@ -4896,7 +4896,7 @@ __esmLocal266=bind;
     ST.stallLast={at:now,reason,castBlock:blocked,idleMs:now-since,pause:hadPause,ring:hadRing};
     ST.stallNextAt=now+Math.max(200,Number(CFG.stallRetryMs)||1000);
     ST.lastReason='stall_recovery';
-    W.KVPV_BOT_MANAGER?.delegate?.('cast-stall',{kind:'recover',reason,castBlock:blocked,idleMs:now-since,scope:scope?.kind??null});
+    W.KVPV_BOT_MANAGER?.delegate?.('cast-stall',{kind:'cast-stall.recover',reason,castBlock:blocked,idleMs:now-since,scope:scope?.kind??null});
     note('STALL-RECOVERY',ST.stallLast);
     fastCast(r,{recovering:true});
     return true;
@@ -4932,7 +4932,11 @@ __esmLocal266=bind;
   function castStallBotStatus(){
     return {id:'cast-stall-bot',role:'cast-stall',triggers:castStallBot.triggers,recoveries:castStallBot.recoveries,lastAt:castStallBot.lastAt,last:castStallBot.last,history:castStallBot.history.slice()};
   }
-  W.KVPV_CAST_STALL_BOT={status:castStallBotStatus,trigger:(reason='manual')=>W.KVPV_BOT_MANAGER?.delegate?.('cast-stall',{kind:'recover',reason})??handleCastStallBot({kind:'recover',reason})};
+  // The manager owns `cast-stall.recover`; a bare `recover` kind is rejected as
+  // out-of-role, and `??` never fires on that rejection object, so the dashboard
+  // trigger was a no-op. Fall back to the local handler unless the manager
+  // actually accepted the task.
+  W.KVPV_CAST_STALL_BOT={status:castStallBotStatus,trigger:(reason='manual')=>{const delegated=W.KVPV_BOT_MANAGER?.delegate?.('cast-stall',{kind:'cast-stall.recover',reason});return delegated?.ok===true?delegated:handleCastStallBot({kind:'recover',reason});}};
   try{W.KVPV_BOT_MANAGER?.register?.({id:'cast-stall-bot',role:'cast-stall',owns:['cast-stall.detect','cast-stall.recover','cast-stall.status'],capacity:1,minIntervalMs:1500,handle:handleCastStallBot});}catch(_){}
 
   function tick(){if(!ST.running)return;

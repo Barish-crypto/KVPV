@@ -309,6 +309,45 @@ export function initialize(){
       return {ok:true,reason:String(reason||'requested'),map};
     }catch(error){return {ok:false,reason:'error:'+String(error?.message??error)};}
   }
+  // Re-enter the SAME common map. This is the client's own recovery when a
+  // common scene is stuck (native UI._EQi: if(model.funIsOpen) rqEtScene(model.mapId)),
+  // and the only scene write that works where exit()/recover() are refused by
+  // design. It never changes map id, never enters a dungeon, never clears
+  // model.auto and never runs on its own timer: the caller must have verified
+  // no progress for a long window. Throttled per map per tab session.
+  const REENTER_KEY='kvpv.scene.reenter',REENTER_MS=180000;
+  function reenterScene(reason,opts={}){
+    try{
+      if(W.__KVPV_UNIVERSAL_HALTED===true)return {ok:false,reason:'halted'};
+      if(W._Ba?._rJ?._O$?.ins?.isDead===true)return {ok:false,reason:'dead'};
+      if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return {ok:false,reason:'user_ui'};
+      if(W.KVPV_ENTRY_POLICY?.manual===true)return {ok:false,reason:'manual_entry_policy'};
+      if(W.KVPV_EVENT_PRIORITY?.hold?.())return {ok:false,reason:'event_hold'};
+      if(W.document?.hidden===true)return {ok:false,reason:'hidden'};
+      // Common maps only. A dungeon/stage re-entry would fight the native stage
+      // model and 09-modes' exit ladder, so those owners keep that decision.
+      if(W._Ba?._$a?.SceneUtil?.isCommonScene!==true)return {ok:false,reason:'not_common_scene'};
+      const controller=W._Ba?._sst?._Cht?.inst;
+      if(!controller||typeof controller.rqEtScene!=='function')return {ok:false,reason:'no_scene_controller'};
+      const map=Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
+      if(!(map>0))return {ok:false,reason:'no_map'};
+      if(opts?.map!==undefined&&Number(opts.map)!==map)return {ok:false,reason:'map_changed'};
+      const store=W.sessionStorage,key=REENTER_KEY+':'+map;
+      const last=Number(store?.getItem?.(key)||0);
+      if(Number.isFinite(last)&&last>0&&Date.now()-last<REENTER_MS)return {ok:false,reason:'throttled'};
+      // Native authority. A hard `false` blocks; an unavailable/undecidable
+      // check must not, because rqEtScene itself validates the target map.
+      if(typeof controller.checkEnterScene==='function'){
+        let allowed;
+        try{allowed=controller.checkEnterScene(map,false);}catch(_){allowed=undefined;}
+        if(allowed===false)return {ok:false,reason:'native_denied'};
+      }
+      try{store?.setItem?.(key,String(Date.now()));}catch(_){}
+      log('scene-reenter','scene',String(reason||'stuck')+' map '+map);
+      controller.rqEtScene(map);
+      return {ok:true,reason:String(reason||'stuck'),map};
+    }catch(error){return {ok:false,reason:'error:'+String(error?.message??error)};}
+  }
   // Last resort for a scene the client cannot leave. `exit()` above can return
   // ok:true on a request the server ACKs and then ignores, so the caller has to
   // verify the map; once it is verified-ignored the instance is unrecoverable
@@ -368,7 +407,7 @@ export function initialize(){
   }
   W.KVPV_SCENE_ENTRY_GUARD=Object.freeze({status:sceneEntryStatus,decision:entryDecision,
     lock:lockScene,unlock:unlockScene,sync:syncHold,registerSource,
-    exit:requestSceneExit,recover:recoverStalledScene,install:installSceneEntryGuard,sources:[]});
+    exit:requestSceneExit,reenter:reenterScene,recover:recoverStalledScene,install:installSceneEntryGuard,sources:[]});
 
   
 

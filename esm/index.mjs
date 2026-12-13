@@ -126,6 +126,7 @@ import {initialize as __initialize133,api as __api133} from "./modules/90-self-i
 import {initialize as __initialize134,api as __api134} from "./modules/00-module-scenarios.mjs";
 import {initialize as __initialize135,api as __api135} from "./modules/91-free-tq-rewards.mjs";
 import {initialize as __initialize137,api as __api137} from "./modules/92-recursive-cast.mjs";
+import {initialize as __initialize138,api as __api138} from "./modules/93-freeze-heal.mjs";
 import {call_KVPV_ACCOUNT_POLICY_pollingGap as __function0_0} from "./modules/00-account-policy.mjs";
 import {call_KVPV_ACCOUNT_POLICY_status as __function0_1} from "./modules/00-account-policy.mjs";
 import {local_anonymous_6_1_0 as __function0_2} from "./modules/00-account-policy.mjs";
@@ -14926,6 +14927,7 @@ export const moduleFunctions=Object.freeze({
   "99-z-pb-boss-daily.js":Object.freeze({"call_KVPV_PB_BOSS_DAILY_status":__function132_0,"local_anonymous_2_1_0":__function132_1,"local_status_1":__function132_2}),
   "91-free-tq-rewards.js":Object.freeze({"call_KVPV_FREE_TQ_REWARDS_start":__function133_0,"call_KVPV_FREE_TQ_REWARDS_stop":__function133_1,"call_KVPV_FREE_TQ_REWARDS_sync":__function133_2,"call_KVPV_FREE_TQ_REWARDS_status":__function133_3}),
   "92-recursive-cast.js":Object.freeze({"call_KVPV_RECURSIVE_CAST_start":__function137_0,"call_KVPV_RECURSIVE_CAST_stop":__function137_1,"call_KVPV_RECURSIVE_CAST_status":__function137_2,"call_KVPV_RECURSIVE_CAST_configure":__function137_3}),
+  "93-freeze-heal.js":Object.freeze({}),
 });
 export const moduleInitializers=Object.freeze({
   "00-account-policy.js":__initialize0,
@@ -15056,6 +15058,7 @@ export const moduleInitializers=Object.freeze({
   "00-module-scenarios.js":__initialize134,
   "91-free-tq-rewards.js":__initialize135,
   "92-recursive-cast.js":__initialize137,
+  "93-freeze-heal.js":__initialize138,
 });
 export const moduleApis=Object.freeze({
   "00-account-policy.js":__api0,
@@ -15186,6 +15189,7 @@ export const moduleApis=Object.freeze({
   "00-module-scenarios.js":__api134,
   "91-free-tq-rewards.js":__api135,
   "92-recursive-cast.js":__api137,
+  "93-freeze-heal.js":__api138,
 });
 let initialized=false;
 const __initErrors={};

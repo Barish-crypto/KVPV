@@ -14,5 +14,6 @@
   "62-resume-stage.js": "KVPV_STAGE_RESUME_CONTROL",
   "85-le-hoi-khu-thu-boss.js": "KVPV_LE_HOI_KHU_THU",
   "86-dinh-cao-basic-combo.js": "KVPV_DINH_CAO_BASIC_COMBO",
-  "91-free-tq-rewards.js": "KVPV_FREE_TQ_REWARDS"
+  "91-free-tq-rewards.js": "KVPV_FREE_TQ_REWARDS",
+  "93-freeze-heal.js": "KVPV_FREEZE_HEAL"
 }
