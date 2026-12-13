@@ -6,6 +6,24 @@ const path = require('path');
 const PORT = Number(process.env.PORT || 3939);
 const CDP_PORT = Number(process.env.CDP_PORT || 9222);
 
+// Module toggles must go through the profile the desktop host owns, exactly like
+// the extension dashboard. Calling start()/stop() straight in the page only
+// lasted until the next receive()/tick(), and modules that are installed from
+// the profile (they publish sync/stop but no start) had no button at all.
+// Only unambiguous owners are mapped: 04-engine.js owns dozens of legacy aliases,
+// so toggling it from one alias would switch off an unrelated group.
+const { moduleSchema, readDesktopControls } = require('./live/desktop-controls.cjs');
+const { applyModuleToggle } = require('./live/module-dashboard.cjs');
+const API_FILE = (() => {
+  const owners = new Map();
+  for (const [file, names] of Object.entries(moduleSchema)) {
+    const list = Array.isArray(names) ? names : [names];
+    if (list.length !== 1) continue;
+    owners.set(list[0], owners.has(list[0]) ? null : file);
+  }
+  return new Map([...owners].filter(([, file]) => file));
+})();
+
 function readLatestBuildId() {
   try {
     const m = JSON.parse(fs.readFileSync(path.join(__dirname, 'MANIFEST.json'), 'utf8'));
@@ -194,6 +212,11 @@ function buildToggleExpr(actor, modId, enable) {
   return `(()=>{const W=window;const cur=String(W._Ba?._rJ?._O$?.ins?.actorId??'');if(cur!==${a})return null;if(!W.KVPV_V1)return {ok:false,error:'Chưa nạp KVPV_V1 trong tab này'};const id=${id},on=${on};if(id==='nightauto'){if(!W.KVPV_TQ_FOCUS?.configure)return {ok:false,error:'Thiếu KVPV_TQ_FOCUS'};W.KVPV_TQ_FOCUS.configure({nightAuto:on});return {ok:true};}if(id==='standoff310'){if(!W.KVPV_FAR_STANDOFF?.configure)return {ok:false,error:'Thiếu KVPV_FAR_STANDOFF'};W.KVPV_FAR_STANDOFF.configure({enabled:on});return {ok:true};}if(!/^KVPV_[A-Z0-9_]+$/.test(id))return {ok:false,error:'Module không hợp lệ'};const api=W[id];if(!api)return {ok:false,error:'Không thấy '+id};const fn=on?api.start:api.stop;if(typeof fn!=='function')return {ok:false,error:'Thiếu hàm '+(on?'start':'stop')+' cho '+id};try{fn.call(api);return {ok:true};}catch(e){return {ok:false,error:String(e?.message||e)};}})()`;
 }
 
+function buildProfilePushExpr(actor, profile) {
+  const a = JSON.stringify(String(actor));
+  return `(()=>{const W=window;const cur=String(W._Ba?._rJ?._O$?.ins?.actorId??'');if(cur!==${a})return null;if(!W.KVPV_V1)return {ok:false,error:'Chưa nạp KVPV_V1 trong tab này'};if(typeof W.KVPV_DESKTOP_CONTROL?.receive!=='function')return {ok:false,error:'Chưa nạp KVPV_DESKTOP_CONTROL trong tab này'};try{W.KVPV_DESKTOP_CONTROL.receive([${JSON.stringify(profile)}]);}catch(e){return {ok:false,error:String(e?.message||e)};}const st=W.KVPV_DESKTOP_CONTROL.status?.()||{};return {ok:true,reason:String(st.reason||''),lastError:String(st.lastError||''),reloadRequired:st.reloadRequired===true,pending:(Array.isArray(st.pendingModules)?st.pendingModules:[]).slice(-4)};})()`;
+}
+
 function buildHealExpr(actor) {
   const a = JSON.stringify(String(actor));
   return `(()=>{const W=window;const cur=String(W._Ba?._rJ?._O$?.ins?.actorId??'');if(!cur||cur==='undefined')return null;if(${a}!='*'&&cur!==${a})return null;if(!W.KVPV_V1)return {ok:false,error:'Chưa nạp KVPV_V1 trong tab này'};const api=W.KVPV_FREEZE_HEAL;if(!api||typeof api.trigger!=='function')return {ok:false,error:'Chưa nạp KVPV_FREEZE_HEAL trong tab này'};try{const r=api.trigger('dashboard')||{};return {ok:r.ok!==false,summary:String(r.summary||r.reason||'đã chạy'),idleMs:Number(r.idleMs)||0,actions:r.actions||[]};}catch(e){return {ok:false,error:String(e?.message||e)};}})()`;
@@ -287,14 +310,40 @@ async function pollCharacters() {
   try {
     const targets = await fetchJson(`http://127.0.0.1:${CDP_PORT}/json/list`);
     const pages = (Array.isArray(targets) ? targets : []).filter(isCandidatePage);
+    let profiles = [];
+    try { profiles = readDesktopControls(__dirname); } catch (_) { profiles = []; }
     const results = await Promise.all(pages.map(async p => {
       const info = await evalExprInTab(p.webSocketDebuggerUrl, EVAL_EXPR);
+      if (info) applyProfileState(info, profiles);
       return info ? { title: p.title || '', url: p.url || '', ...info } : null;
     }));
     return { ok: true, cdpPort: CDP_PORT, latestBuildId: readLatestBuildId(), at: Date.now(), rows: results.filter(Boolean) };
   } catch (e) {
     return { ok: false, cdpPort: CDP_PORT, latestBuildId: readLatestBuildId(), at: Date.now(), error: `Không kết nối được Edge CDP cổng ${CDP_PORT} (${e.message})`, rows: [] };
   }
+}
+
+// A profile-owned module is togglable even when it publishes no start(): the
+// desktop control installs it from the profile. Its switch position must come
+// from the profile too — reading only the runtime flag made the pill sit on TẮT
+// while the profile said BẬT, so clicking "BẬT" rewrote the same value and the
+// button looked dead.
+function applyProfileState(row, profiles) {
+  const profile = profiles.find(item => item.actor === String(row.actor));
+  if (!profile) return;
+  for (const m of row.modules || []) {
+    const file = API_FILE.get(m.g);
+    if (!file) continue;
+    m.canToggle = true;
+    m.file = file;
+    // Same default as the dashboard and the native host: a module with no saved
+    // value is ON. Reading `=== true` here made every module that was never
+    // written (92/93 until now) look OFF while the profile actually ran it.
+    const on = profile.modules?.[file] !== false;
+    if (m.on !== on) m.r = (on ? 'hồ sơ BẬT, chưa chạy' : 'hồ sơ TẮT') + (m.r ? ' · ' + m.r : '');
+    m.on = on;
+  }
+  row.activeCount = (row.modules || []).reduce((n, m) => n + (m.on ? 1 : 0), 0);
 }
 
 async function runInActorTab(actor, expr) {
@@ -314,6 +363,38 @@ async function runInActorTab(actor, expr) {
 async function toggleModule(actor, modId, enable) {
   if (modId !== 'nightauto' && modId !== 'standoff310' && !/^KVPV_[A-Z0-9_]+$/.test(String(modId))) {
     return { ok: false, error: 'Module không hợp lệ' };
+  }
+  // Profile-owned modules: persist first (that is the single source of truth for
+  // the desktop host and the extension dashboard), then hand the new profile to
+  // the live tab so it applies now instead of on the next host poll.
+  const file = API_FILE.get(modId);
+  if (file) {
+    try {
+      applyModuleToggle(__dirname, actor, file, enable);
+      const profile = readDesktopControls(__dirname).find(item => item.actor === String(actor));
+      if (profile) {
+        const pushed = await runInActorTab(actor, buildProfilePushExpr(actor, profile));
+        if (pushed && pushed.ok === true) {
+          return {
+            ok: true, via: 'profile', file, module: modId,
+            reason: pushed.reason, reloadRequired: pushed.reloadRequired === true,
+            pending: pushed.pending || []
+          };
+        }
+        if (pushed && pushed.error) {
+          // Saved to the profile, but the tab could not take it. Report honestly
+          // instead of claiming the module switched.
+          return { ok: false, via: 'profile', file, module: modId, error: 'Đã lưu hồ sơ nhưng tab chưa nhận: ' + pushed.error };
+        }
+        // Tab not reachable right now: the profile is already saved, so the
+        // native host hands it over on its next poll. Never fall back to a
+        // direct start()/stop() here — that would fight the saved profile.
+        return { ok: true, via: 'profile', file, module: modId, reason: 'profile_saved_wait_host' };
+      }
+    } catch (e) {
+      // No profile for this actor (or a rejected write): fall back to the direct
+      // API path below so the button still does something visible.
+    }
   }
   return runInActorTab(actor, buildToggleExpr(actor, modId, enable));
 }
@@ -418,6 +499,9 @@ td.ctrl{width:62px;text-align:center}
 .on{background:var(--on-bg);color:var(--on-fg)}
 .off{background:var(--off-bg);color:var(--off-fg)}
 button.pill{cursor:pointer}
+/* Read-only pills looked identical to the switch buttons, so a module with no
+   on/off of its own read as a broken button. */
+span.pill.ro{opacity:.5;cursor:default;border:1px dashed currentColor;background:transparent}
 button.pill:hover:not(:disabled){filter:brightness(1.2)}
 button.pill:disabled{opacity:.5;cursor:wait}
 .reason{color:var(--mut);font-size:11px;max-width:185px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -602,8 +686,13 @@ async function toggleMod(btn,actor,id,nextOn){
   btn.disabled=true;
   try{
     const r=await fetch('/api/toggle',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({actor,id,enable:nextOn})}).then(x=>x.json());
+    const label=(nextOn?'BẬT ':'TẮT ')+id+(r&&r.file?' → '+r.file:'');
     if(!r.ok)showToast('Lỗi: '+(r.error||'không rõ'));
-    else{showToast((nextOn?'Đã BẬT ':'Đã TẮT ')+id+' (ID '+actor+')');pushLog('ID '+actor,(nextOn?'BẬT ':'TẮT ')+id);}
+    else if(r.reloadRequired){showToast(label+' · đã lưu hồ sơ, cần F5 tab game');pushLog('ID '+actor,label+' (cần F5)');}
+    else{
+      const note=r.reason==='profile_saved_wait_host'?' · đã lưu, host đẩy trong ~1s':(String(r.reason||'').startsWith('waiting')?' · chờ nhân vật/UI rảnh':'');
+      showToast('Đã '+label+note);pushLog('ID '+actor,label);
+    }
     await refresh(false);
   }catch(e){showToast('Lỗi: '+e.message);}
   finally{btn.disabled=false;}
@@ -635,8 +724,8 @@ async function healNow(btn,actor){
 function renderRows(actor,list){
   return list.map(m=>{
     const ctrl=!m.canToggle
-      ?'<span class="pill '+(m.on?'on':'off')+'">'+(m.on?'BẬT':'TẮT')+'</span>'
-      :'<button class="pill '+(m.on?'on':'off')+'" onclick="toggleMod(this,\\''+esc(actor)+'\\',\\''+esc(m.id)+'\\','+(!m.on)+')">'+(m.on?'BẬT':'TẮT')+'</button>';
+      ?'<span class="pill ro '+(m.on?'on':'off')+'" title="Không có bật/tắt: API nội bộ chỉ đọc (không sở hữu start/stop, không có trong hồ sơ module)">'+(m.on?'BẬT':'TẮT')+'</span>'
+      :'<button class="pill '+(m.on?'on':'off')+'" title="'+(m.file?('Ghi hồ sơ '+m.file):'Gọi trực tiếp trong tab')+'" onclick="toggleMod(this,\\''+esc(actor)+'\\',\\''+esc(m.id)+'\\','+(!m.on)+')">'+(m.on?'BẬT':'TẮT')+'</button>';
     const starred=userPins.has(m.id);
     const starBtn=m.pinned?'':'<button class="star'+(starred?' on':'')+'" title="'+(starred?'Bỏ ghim khỏi Chính':'Ghim lên Chính')+'" onclick="togglePin(\\''+esc(m.id)+'\\')">'+(starred?'★':'☆')+'</button>';
     return '<tr><td class="name" title="'+esc(m.g)+'">'+starBtn+esc(m.k)+'</td><td class="ctrl">'+ctrl+'</td><td class="reason" title="'+esc(m.r)+'">'+esc(m.r||'—')+'</td></tr>';
