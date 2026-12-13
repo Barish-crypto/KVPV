@@ -1332,7 +1332,7 @@ __esmLocal24=stop;
   // companion order, claim, native readiness, cooldown, animation, rate caps
   // and the server ACK all stay authoritative. No second sender, no bypass.
   const packageStreams={enabled:false,count:100,gapMs:10,timers:[],wd:null,
-    asks:0,casts:0,misses:0,errors:0,rearms:0,lastReason:'off',since:0,lastTickAt:0};
+    asks:0,casts:0,misses:0,errors:0,rearms:0,standdowns:0,lastReason:'off',since:0,lastTickAt:0};
   // Hot reload re-runs this block with fresh closures: N orphan timers from the
   // previous instance would keep driving the old sync forever.
   if(Array.isArray(W.__KVPV_SKILL_PACKAGE_STREAM_TIMERS)){
@@ -1341,6 +1341,9 @@ __esmLocal24=stop;
   W.__KVPV_SKILL_PACKAGE_STREAM_TIMERS=null;
   if(W.__KVPV_SKILL_PACKAGE_STREAM_WD!=null){try{W.clearInterval(W.__KVPV_SKILL_PACKAGE_STREAM_WD);}catch(_){}}
   W.__KVPV_SKILL_PACKAGE_STREAM_WD=null;
+  // A reload must not inherit another closure's exclusive claim: without this
+  // the new instance would never cast and the old one could not clear it.
+  W.__KVPV_SKILL_PACKAGE_EXCLUSIVE=false;
   function packageStreamTick(slot){
     if(packageStreams.enabled!==true)return;
     if(!(slot>=0)||slot>=packageStreams.timers.length)return;
@@ -1371,6 +1374,26 @@ __esmLocal24=stop;
   function packageStreamWatchdog(){
     if(packageStreams.enabled!==true)return;
     const now=Date.now();
+    // Exclusive means exclusive. A profile push, a preset or a stray API call
+    // can re-arm 92 or the hotkey auto while the drain is running; stand them
+    // down again on every watchdog pass, bounded to one action per source.
+    W.__KVPV_SKILL_PACKAGE_EXCLUSIVE=true;
+    try{
+      const rc=W.KVPV_RECURSIVE_CAST,st=rc&&typeof rc.status==='function'?rc.status():null;
+      // 92 publishes `singularity`, not `running` - reading the wrong field
+      // would either never stand it down or stand it down every second forever.
+      if((st&&st.singularity===true)||W.KVPV_RECURSIVE_CAST_RUNNING===true){
+        rc.configure?.({singularity:false});rc.stop?.('skill_package_exclusive');
+        packageStreams.standdowns++;packageStreams.lastReason='stood_down_92';
+      }
+    }catch(_){}
+    try{
+      const hk=W.KVPV_SKILL_HOTKEY,hs=hk&&typeof hk.status==='function'?hk.status():null;
+      if(hs&&hs.auto&&hs.auto.on===true){
+        hk.configure?.({auto:false});
+        packageStreams.standdowns++;packageStreams.lastReason='stood_down_hotkey_auto';
+      }
+    }catch(_){}
     if(now-(packageStreams.lastTickAt||0)<1500)return;
     let rearmed=0;
     for(let i=0;i<packageStreams.timers.length;i++){
@@ -1381,6 +1404,7 @@ __esmLocal24=stop;
   }
   function stopPackageStreams(reason='off'){
     packageStreams.enabled=false;
+    W.__KVPV_SKILL_PACKAGE_EXCLUSIVE=false;
     for(let i=0;i<packageStreams.timers.length;i++){
       const t=packageStreams.timers[i];
       if(t!=null){try{W.clearTimeout(t);}catch(_){}}
@@ -1394,15 +1418,18 @@ __esmLocal24=stop;
   }
   function startPackageStreams(){
     if(packageStreams.enabled===true)return packageStreamStatus();
-    // 92 and the package drain must never both own cast. Hand off here, then
-    // the package's own gates decide what can actually land.
+    // One sender only: 92 and the hotkey auto trigger stand down here, and the
+    // watchdog keeps them down. 08.skillGate reads the same flag, so a manual
+    // press()/cast() cannot slip into the package's slot either.
     try{
       W.KVPV_RECURSIVE_CAST?.configure?.({singularity:false});
       W.KVPV_RECURSIVE_CAST?.stop?.('skill_package_streams');
     }catch(_){}
+    try{W.KVPV_SKILL_HOTKEY?.configure?.({auto:false});}catch(_){}
+    W.__KVPV_SKILL_PACKAGE_EXCLUSIVE=true;
     packageStreams.enabled=true;
     packageStreams.asks=0;packageStreams.casts=0;packageStreams.misses=0;
-    packageStreams.errors=0;packageStreams.rearms=0;
+    packageStreams.errors=0;packageStreams.rearms=0;packageStreams.standdowns=0;
     packageStreams.since=Date.now();packageStreams.lastTickAt=Date.now();
     packageStreams.lastReason='draining';
     packageStreams.timers=new Array(packageStreams.count).fill(null);
@@ -1432,7 +1459,8 @@ __esmLocal24=stop;
   function packageStreamStatus(){
     return {enabled:packageStreams.enabled===true,count:packageStreams.count,gapMs:packageStreams.gapMs,
       asks:packageStreams.asks,casts:packageStreams.casts,misses:packageStreams.misses,
-      errors:packageStreams.errors,rearms:packageStreams.rearms,lastReason:packageStreams.lastReason,
+      errors:packageStreams.errors,rearms:packageStreams.rearms,standdowns:packageStreams.standdowns,
+      exclusive:W.__KVPV_SKILL_PACKAGE_EXCLUSIVE===true,lastReason:packageStreams.lastReason,
       since:packageStreams.since||null,heldMs:packageStreams.since>0?Date.now()-packageStreams.since:null,
       idleMs:packageStreams.lastTickAt>0?Date.now()-packageStreams.lastTickAt:null};
   }

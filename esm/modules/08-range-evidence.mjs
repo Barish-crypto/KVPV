@@ -3189,6 +3189,9 @@ __esmLocal175=tqActiveExtraIds;
   // Shared safety gates, identical for the key listener and the API. Returns ''
   // when clear, otherwise the reason the cast must not happen.
   function skillGate(now){
+    // Gói skill đang xả = một sender duy nhất. Không được có một lần press()/cast()
+    // nào từ API hotkey chen vào cùng slot (user order 2026-12-14: ưu tiên đầu).
+    if(W.__KVPV_SKILL_PACKAGE_EXCLUSIVE===true)return 'package_exclusive';
     if(hotkeyState.enabled!==true)return 'disabled';
     if(String(W._Ba?._rJ?._O$?.ins?.actorId??'')!==actorId||W.__KVPV_UNIVERSAL_HALTED===true)return 'wrong_actor';
     if(W._Ba?._rJ?._O$?.ins?.isDead===true||now<Number(W.__KVPV_USER_UI_UNTIL||0))return 'safe_context';
