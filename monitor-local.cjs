@@ -167,6 +167,8 @@ const EVAL_EXPR = `(()=>{
       gapMs:Number(sk.streams.gapMs)||0,pin:Number(sk.streams.pin)||0,
       casts:Number(sk.streams.casts)||0,asks:Number(sk.streams.asks)||0,
       misses:Number(sk.streams.misses)||0,lastReason:String(sk.streams.lastReason||''),
+      errors:Number(sk.streams.errors)||0,wdRestarts:Number(sk.streams.wdRestarts)||0,
+      idleMs:Number.isFinite(Number(sk.streams.idleMs))?Number(sk.streams.idleMs):0,
       heldMs:Number.isFinite(Number(sk.streams.heldMs))?Number(sk.streams.heldMs):0,
       byStream:Array.isArray(sk.streams.byStream)?sk.streams.byStream.map(n=>Number(n)||0):[]}:null
   }:null;
@@ -242,7 +244,7 @@ const EVAL_EXPR = `(()=>{
         k:'Xả liên tục (luồng)',
         g:k,
         on:sr&&sr.on===true,
-        r:sr?(Number(sr.casts||0)+'/'+Number(sr.asks||0)+' cast · '+Number(sr.count||0)+' luồng · '+Number(sr.gapMs||0)+' ms · '+Number(sr.misses||0)+' trượt'+(sr.pin?' · ghim '+Number(sr.pin):' · chưa ghim')+' · '+String(sr.lastReason||'')):(sk?'chưa có (tab chạy build cũ — cần F5)':'chưa nạp API'),
+        r:sr?(Number(sr.casts||0)+'/'+Number(sr.asks||0)+' cast · '+Number(sr.count||0)+' luồng · '+Number(sr.gapMs||0)+' ms · '+Number(sr.misses||0)+' trượt'+(sr.pin?' · ghim '+Number(sr.pin):' · chưa ghim')+(sr.errors?' · '+Number(sr.errors)+' lỗi':'')+(sr.wdRestarts?' · wd '+Number(sr.wdRestarts):'')+(sr.on===true&&sr.idleMs>3000?' · ĐỨNG '+Math.round(Number(sr.idleMs)/1000)+'s':'')+' · '+String(sr.lastReason||'')):(sk?'chưa có (tab chạy build cũ — cần F5)':'chưa nạp API'),
         canToggle:Boolean(sr&&typeof W.KVPV_SKILL_HOTKEY?.configure==='function'),
         pinned:true
       });
@@ -292,7 +294,7 @@ function buildToggleExpr(actor, modId, enable) {
   const a = JSON.stringify(String(actor));
   const id = JSON.stringify(String(modId));
   const on = enable ? 'true' : 'false';
-  return `(()=>{const W=window;const cur=String(W._Ba?._rJ?._O$?.ins?.actorId??'');if(cur!==${a})return null;if(!W.KVPV_V1)return {ok:false,error:'Chưa nạp KVPV_V1 trong tab này'};const id=${id},on=${on};if(id==='nightauto'){if(!W.KVPV_TQ_FOCUS?.configure)return {ok:false,error:'Thiếu KVPV_TQ_FOCUS'};W.KVPV_TQ_FOCUS.configure({nightAuto:on});return {ok:true};}if(id==='standoff310'){if(!W.KVPV_FAR_STANDOFF?.configure)return {ok:false,error:'Thiếu KVPV_FAR_STANDOFF'};W.KVPV_FAR_STANDOFF.configure({enabled:on});return {ok:true};}if(id==='skillauto'){if(!W.KVPV_SKILL_HOTKEY?.configure)return {ok:false,error:'Thiếu KVPV_SKILL_HOTKEY'};try{W.KVPV_SKILL_HOTKEY.configure({auto:on});const st=W.KVPV_SKILL_HOTKEY.status?.()||{};return {ok:true,reason:String(st.auto?.reason||'')};}catch(e){return {ok:false,error:String(e?.message||e)};}}if(id==='thonly'){if(!W.KVPV_SKILL_HOTKEY?.configure)return {ok:false,error:'Thiếu KVPV_SKILL_HOTKEY'};try{W.KVPV_SKILL_HOTKEY.configure({thOnly:on});const st=W.KVPV_SKILL_HOTKEY.status?.()||{};return {ok:true,reason:String(st.thTest?.lastReason||'')};}catch(e){return {ok:false,error:String(e?.message||e)};}}if(id==='streamson'){if(!W.KVPV_SKILL_HOTKEY?.configure)return {ok:false,error:'Thiếu KVPV_SKILL_HOTKEY'};try{W.KVPV_SKILL_HOTKEY.configure({streamsOn:on});const st=W.KVPV_SKILL_HOTKEY.status?.()||{};return {ok:true,reason:String(st.streams?.lastReason||'')};}catch(e){return {ok:false,error:String(e?.message||e)};}}if(/^pin(?:0|100[1-8])$/.test(id)){if(!W.KVPV_SKILL_HOTKEY?.configure)return {ok:false,error:'Thiếu KVPV_SKILL_HOTKEY'};try{W.KVPV_SKILL_HOTKEY.configure({pinSkill:Number(id.slice(3))});return {ok:true,reason:'ghim '+Number(id.slice(3))};}catch(e){return {ok:false,error:String(e?.message||e)};}}if(/^streamcount(?:[1-9]|1[0-2])$/.test(id)){if(!W.KVPV_SKILL_HOTKEY?.configure)return {ok:false,error:'Thiếu KVPV_SKILL_HOTKEY'};try{W.KVPV_SKILL_HOTKEY.configure({streams:Number(id.slice(11))});return {ok:true,reason:'luồng '+Number(id.slice(11))};}catch(e){return {ok:false,error:String(e?.message||e)};}}if(!/^KVPV_[A-Z0-9_]+$/.test(id))return {ok:false,error:'Module không hợp lệ'};const api=W[id];if(!api)return {ok:false,error:'Không thấy '+id};const fn=on?api.start:api.stop;if(typeof fn!=='function')return {ok:false,error:'Thiếu hàm '+(on?'start':'stop')+' cho '+id};try{fn.call(api);return {ok:true};}catch(e){return {ok:false,error:String(e?.message||e)};}})()`;
+  return `(()=>{const W=window;const cur=String(W._Ba?._rJ?._O$?.ins?.actorId??'');if(cur!==${a})return null;if(!W.KVPV_V1)return {ok:false,error:'Chưa nạp KVPV_V1 trong tab này'};const id=${id},on=${on};if(id==='nightauto'){if(!W.KVPV_TQ_FOCUS?.configure)return {ok:false,error:'Thiếu KVPV_TQ_FOCUS'};W.KVPV_TQ_FOCUS.configure({nightAuto:on});return {ok:true};}if(id==='standoff310'){if(!W.KVPV_FAR_STANDOFF?.configure)return {ok:false,error:'Thiếu KVPV_FAR_STANDOFF'};W.KVPV_FAR_STANDOFF.configure({enabled:on});return {ok:true};}if(id==='skillauto'){if(!W.KVPV_SKILL_HOTKEY?.configure)return {ok:false,error:'Thiếu KVPV_SKILL_HOTKEY'};try{W.KVPV_SKILL_HOTKEY.configure({auto:on});const st=W.KVPV_SKILL_HOTKEY.status?.()||{};return {ok:true,reason:String(st.auto?.reason||'')};}catch(e){return {ok:false,error:String(e?.message||e)};}}if(id==='thonly'){if(!W.KVPV_SKILL_HOTKEY?.configure)return {ok:false,error:'Thiếu KVPV_SKILL_HOTKEY'};try{W.KVPV_SKILL_HOTKEY.configure({thOnly:on});const st=W.KVPV_SKILL_HOTKEY.status?.()||{};return {ok:true,reason:String(st.thTest?.lastReason||'')};}catch(e){return {ok:false,error:String(e?.message||e)};}}if(id==='streamson'){if(!W.KVPV_SKILL_HOTKEY?.configure)return {ok:false,error:'Thiếu KVPV_SKILL_HOTKEY'};try{W.KVPV_SKILL_HOTKEY.configure({streamsOn:on});const st=W.KVPV_SKILL_HOTKEY.status?.()||{};return {ok:true,reason:String(st.streams?.lastReason||'')};}catch(e){return {ok:false,error:String(e?.message||e)};}}if(/^pin(?:0|100[1-8])$/.test(id)){if(!W.KVPV_SKILL_HOTKEY?.configure)return {ok:false,error:'Thiếu KVPV_SKILL_HOTKEY'};try{W.KVPV_SKILL_HOTKEY.configure({pinSkill:Number(id.slice(3))});return {ok:true,reason:'ghim '+Number(id.slice(3))};}catch(e){return {ok:false,error:String(e?.message||e)};}}if(/^streamcount(?:[1-9]|1[0-9]|20)$/.test(id)){if(!W.KVPV_SKILL_HOTKEY?.configure)return {ok:false,error:'Thiếu KVPV_SKILL_HOTKEY'};try{W.KVPV_SKILL_HOTKEY.configure({streams:Number(id.slice(11))});return {ok:true,reason:'luồng '+Number(id.slice(11))};}catch(e){return {ok:false,error:String(e?.message||e)};}}if(!/^KVPV_[A-Z0-9_]+$/.test(id))return {ok:false,error:'Module không hợp lệ'};const api=W[id];if(!api)return {ok:false,error:'Không thấy '+id};const fn=on?api.start:api.stop;if(typeof fn!=='function')return {ok:false,error:'Thiếu hàm '+(on?'start':'stop')+' cho '+id};try{fn.call(api);return {ok:true};}catch(e){return {ok:false,error:String(e?.message||e)};}})()`;
 }
 
 function buildProfilePushExpr(actor, profile) {
@@ -455,7 +457,7 @@ async function runInActorTab(actor, expr) {
 }
 
 async function toggleModule(actor, modId, enable) {
-  if (modId !== 'nightauto' && modId !== 'standoff310' && modId !== 'skillauto' && modId !== 'thonly' && modId !== 'streamson' && !/^pin(0|100[1-8])$/.test(String(modId)) && !/^streamcount([1-9]|1[0-2])$/.test(String(modId)) && !/^KVPV_[A-Z0-9_]+$/.test(String(modId))) {
+  if (modId !== 'nightauto' && modId !== 'standoff310' && modId !== 'skillauto' && modId !== 'thonly' && modId !== 'streamson' && !/^pin(0|100[1-8])$/.test(String(modId)) && !/^streamcount([1-9]|1[0-9]|20)$/.test(String(modId)) && !/^KVPV_[A-Z0-9_]+$/.test(String(modId))) {
     return { ok: false, error: 'Module không hợp lệ' };
   }
   // Profile-owned modules: persist first (that is the single source of truth for
@@ -1034,7 +1036,7 @@ function render(){
       +'</select>':'';
     const cntNow=c.skill.streams?Number(c.skill.streams.count)||0:0;
     const cntSel=c.skill.streams?'<select class="sksel" title="Số luồng xả song song" onchange="toggleMod(this,\\''+esc(c.actor)+'\\',\\'streamcount\\'+this.value,true)">'
-      +[1,2,3,4,5,6,7,8,9,10,11,12].map(n=>'<option value="'+n+'"'+(cntNow===n?' selected':'')+'>'+n+' luồng</option>').join('')
+      +[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20].map(n=>'<option value="'+n+'"'+(cntNow===n?' selected':'')+'>'+n+' luồng</option>').join('')
       +'</select>':'';
     const drainBtn=c.skill.streams?'<button class="skbtn drain'+(c.skill.streams.on?' on':'')+'" title="Xả liên tục: mỗi luồng tự hẹn lại và chỉ gọi đúng skill đã ghim — bị từ chối cũng không dừng" onclick="toggleMod(this,\\''+esc(c.actor)+'\\',\\'streamson\\','+(!c.skill.streams.on)+')">XẢ</button>':'';
     const skillBar=c.loaded===false||!c.skill||c.skill.api!==true?'':'<div class="skillbar"><span class="sk-lab" title="Gọi KVPV_SKILL_HOTKEY.press() trong tab — không dùng bàn phím">Chiêu</span>'

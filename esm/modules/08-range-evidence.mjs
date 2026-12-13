@@ -1098,8 +1098,8 @@ __esmLocal43=setScanInterval;
   // A refusal never stops a stream: only the ON switch, the module gates or a
   // reload do. `gapMs` is per stream; the global 1 ms cast gap and the native
   // selector still decide what actually lands.
-  const streamState={on:false,timers:[],count:4,gapMs:1,casts:0,asks:0,misses:0,
-    lastReason:'off',byStream:[],since:0};
+  const streamState={on:false,timers:[],count:20,gapMs:1,casts:0,asks:0,misses:0,
+    errors:0,wdRestarts:0,lastTickAt:0,lastReason:'off',byStream:[],since:0};
   // The 3.5s hit-correlation TTL is not a server cooldown. In verified
   // Tian Quan SCAN only, permit one bounded native-ready TH retry while a
   // previous cast still awaits damage. Ambiguous overlaps never create STRICT
@@ -3409,16 +3409,47 @@ __esmLocal175=tqActiveExtraIds;
   // must never end the drain.
   function streamTick(slot){
     if(streamState.on!==true)return;
+    if(!(slot>=0)||slot>=streamState.timers.length)return;
     streamState.timers[slot]=null;
-    const pin=Number(thTest.pin)||0;
-    streamState.asks++;
-    const out=pin>0?castSkill(pin,'stream'+slot):pressSkill('KeyQ','stream'+slot);
-    if(out?.ok===true){streamState.casts++;streamState.byStream[slot]=(Number(streamState.byStream[slot])||0)+1;streamState.lastReason='cast_'+(Number(out.id)||pin);}
-    else{streamState.misses++;streamState.lastReason=String(out?.reason||'unknown');}
-    // Re-arm unconditionally: "xả liên tục không nghỉ" means a refusal must
-    // never stop a stream. Only the ON switch or a reload ends the loop.
-    if(streamState.on===true&&streamState.timers[slot]===null){
-      streamState.timers[slot]=setTimeout(()=>streamTick(slot),streamState.gapMs);
+    streamState.lastTickAt=Date.now();
+    try{
+      const pin=Number(thTest.pin)||0;
+      streamState.asks++;
+      const out=pin>0?castSkill(pin,'stream'+slot):pressSkill('KeyQ','stream'+slot);
+      if(out?.ok===true){streamState.casts++;streamState.byStream[slot]=(Number(streamState.byStream[slot])||0)+1;streamState.lastReason='cast_'+(Number(out.id)||pin);}
+      else{streamState.misses++;streamState.lastReason=String(out?.reason||'unknown');}
+    }catch(e){
+      // A throw anywhere inside the cast chain (native hook, verifier, a stopped
+      // module) used to kill this slot for good because the re-arm sat after the
+      // call. Count it and fall through to the finally: the drain must not stop.
+      streamState.misses++;
+      streamState.errors++;
+      streamState.lastReason='stream_error:'+String(e?.message||e);
+    }finally{
+      // Re-arm unconditionally: "xả liên tục không nghỉ" means a refusal OR an
+      // error must never stop a stream. Only the ON switch or a reload ends it.
+      if(streamState.on===true&&slot<streamState.timers.length&&streamState.timers[slot]===null){
+        streamState.timers[slot]=setTimeout(()=>streamTick(slot),streamState.gapMs);
+      }
+    }
+  }
+  // Watchdog: a live chain ticks every gapMs, so prolonged silence means every
+  // slot died (throw outside the guard, a foreign clearTimeout, a hard tab
+  // throttle). Re-arm what is missing - bounded, and it never starts the drain
+  // on its own: `on` is the only writer of intent.
+  const STREAM_WD_MS=1000,STREAM_STALL_MS=1500;
+  function streamWatchdog(){
+    if(streamState.on!==true)return;
+    const now=Date.now();
+    if(now-(streamState.lastTickAt||0)<STREAM_STALL_MS)return;
+    let rearmed=0;
+    for(let i=0;i<streamState.timers.length;i++){
+      if(streamState.timers[i]===null){streamState.timers[i]=setTimeout(()=>streamTick(i),streamState.gapMs);rearmed++;}
+    }
+    streamState.lastTickAt=now;streamState.wdRestarts++;
+    if(rearmed>0){
+      streamState.lastReason='wd_rearm_'+rearmed;
+      __getKVPV9()?.diagnostics?.record?.({type:'skill_stream_rearmed',slots:rearmed,count:streamState.count,at:now});
     }
   }
   function stopStreams(reason='off'){
@@ -3428,12 +3459,14 @@ __esmLocal175=tqActiveExtraIds;
       if(t!=null){try{clearTimeout(t);}catch(_){}}
       streamState.timers[i]=null;
     }
+    if(W.__KVPV_SKILL_STREAM_WD!=null){try{clearInterval(W.__KVPV_SKILL_STREAM_WD);}catch(_){}}
+    W.__KVPV_SKILL_STREAM_WD=null;
     streamState.lastReason=reason;
     W.__KVPV_SKILL_STREAM_TIMERS=null;
     return streamState;
   }
   function startStreams(count,gapMs,reason='draining'){
-    const n=Math.max(1,Math.min(12,Number(count)||streamState.count||1));
+    const n=Math.max(1,Math.min(20,Number(count)||streamState.count||1));
     streamState.count=n;
     if(gapMs!==undefined)streamState.gapMs=Math.max(0,Math.min(1000,Number(gapMs)||0));
     // Reset the measurement window on every start so the counters describe one
@@ -3441,6 +3474,12 @@ __esmLocal175=tqActiveExtraIds;
     streamState.casts=0;streamState.asks=0;streamState.misses=0;
     streamState.byStream=new Array(n).fill(0);
     streamState.since=Date.now();streamState.lastReason=reason;
+    streamState.lastTickAt=Date.now();
+    // The watchdog is the "không được dừng" guarantee: if every slot dies the
+    // drain comes back on its own. One interval, independent of the slots.
+    if(W.__KVPV_SKILL_STREAM_WD==null){
+      W.__KVPV_SKILL_STREAM_WD=setInterval(streamWatchdog,STREAM_WD_MS);
+    }
     if(streamState.on!==true){
       streamState.on=true;
       streamState.timers=new Array(n).fill(null);
@@ -3462,8 +3501,10 @@ __esmLocal175=tqActiveExtraIds;
   }
   function streamStatus(){return {on:streamState.on===true,count:streamState.count,gapMs:streamState.gapMs,
     pin:Number(thTest.pin)||0,casts:streamState.casts,asks:streamState.asks,misses:streamState.misses,
+    errors:streamState.errors,wdRestarts:streamState.wdRestarts,
     lastReason:streamState.lastReason,since:streamState.since||null,
     heldMs:streamState.since>0?Date.now()-streamState.since:null,
+    idleMs:streamState.lastTickAt>0?Date.now()-streamState.lastTickAt:null,
     byStream:streamState.byStream.slice()};}
   // Manual WASD: native moveTo waypoints only, while the key is held. The
   // movement lane is claimed for the duration and released on keyup/blur.
@@ -3527,6 +3568,7 @@ __esmLocal175=tqActiveExtraIds;
     for(const t of W.__KVPV_SKILL_STREAM_TIMERS){if(t!=null){try{clearTimeout(t);}catch(_){}}}
   }
   W.__KVPV_SKILL_STREAM_TIMERS=null;
+  if(W.__KVPV_SKILL_STREAM_WD!=null){try{clearInterval(W.__KVPV_SKILL_STREAM_WD);}catch(_){}W.__KVPV_SKILL_STREAM_WD=null;}
   if(W.__KVPV_SKILL_HOTKEY_LISTENER)W.removeEventListener('keydown',W.__KVPV_SKILL_HOTKEY_LISTENER,true);
   if(W.__KVPV_SKILL_HOTKEY_KEY)W.removeEventListener('keydown',W.__KVPV_SKILL_HOTKEY_KEY,true);
   if(W.__KVPV_SKILL_HOTKEY_KEYUP)W.removeEventListener('keyup',W.__KVPV_SKILL_HOTKEY_KEYUP,true);
@@ -3582,7 +3624,7 @@ __esmLocal175=tqActiveExtraIds;
       }
       if(next?.streams!==undefined){
         const value=Number(next.streams);
-        if(!Number.isSafeInteger(value)||value<1||value>12)throw Error('streams must be an integer 1..12');
+        if(!Number.isSafeInteger(value)||value<1||value>20)throw Error('streams must be an integer 1..20');
         if(streamState.on===true)startStreams(value,undefined,'resized');
         else streamState.count=value;
       }
@@ -3630,7 +3672,7 @@ __esmLocal175=tqActiveExtraIds;
       }
       return {enabled:hotkeyState.enabled,keys:hotkeyState.keyEnabled,auto:autoState.on,autoIntervalMs:autoState.intervalMs,autoAttempts:autoState.attempts,gapMs:hotkeyState.gapMs,moveStep:moveState.step,moveRepeatMs:moveState.repeatMs,moveXSign:moveState.xSign,moveYSign:moveState.ySign,thOnly:thTest.on===true,pinSkill:Number(thTest.pin)||0,streamsOn:streamState.on===true,streams:streamState.count,streamGapMs:streamState.gapMs};
     },
-    status(){return {...hotkeyState,auto:{...autoState,timer:autoState.timer!==null},thTest:thTestStatus(),streams:streamStatus(),heldSkills:[...skillDown],map:{...HOTKEY_MAP},move:{...moveState,map:{...MOVE_KEYS}},manualLane:W.KVPV?.core?.scene?.combat?.status?.()?.lanes?.manual??null,transformed:W.KVPV_TRANSFORM10?.transformed?.()===true,note:'API trigger: press("Digit1".."Digit5"|"KeyQ") or cast(id); configure({auto:true}) lets the same chain fire itself every autoIntervalMs; configure({thOnly:true}) = test mode where only Tuyet Hoc is offered (basics suppressed in the sweep, Digit1..5 refused by the API); configure({pinSkill:1001..1008}) pins one Tuyet Hoc; configure({streamsOn:true,streams:1..12,streamGapMs:0..1000}) drains that pin from N self-rescheduling timers; keyboard off by default (configure({keys:true})); WASD native moveTo while held'};}
+    status(){return {...hotkeyState,auto:{...autoState,timer:autoState.timer!==null},thTest:thTestStatus(),streams:streamStatus(),heldSkills:[...skillDown],map:{...HOTKEY_MAP},move:{...moveState,map:{...MOVE_KEYS}},manualLane:W.KVPV?.core?.scene?.combat?.status?.()?.lanes?.manual??null,transformed:W.KVPV_TRANSFORM10?.transformed?.()===true,note:'API trigger: press("Digit1".."Digit5"|"KeyQ") or cast(id); configure({auto:true}) lets the same chain fire itself every autoIntervalMs; configure({thOnly:true}) = test mode where only Tuyet Hoc is offered (basics suppressed in the sweep, Digit1..5 refused by the API); configure({pinSkill:1001..1008}) pins one Tuyet Hoc; configure({streamsOn:true,streams:1..20,streamGapMs:0..1000}) drains that pin from N self-rescheduling timers, default 20, watchdog re-arms the drain if every slot dies; keyboard off by default (configure({keys:true})); WASD native moveTo while held'};}
   });
   function setTianQuanMpackExtras(enabled=true){
     tqMpack.enabled=enabled===true;
