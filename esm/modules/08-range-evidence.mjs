@@ -769,7 +769,7 @@ export function initialize(){
   // 1ms scan and interleaved basics/TH. The tower modules call the same setters
   // again (idempotent); tqFive.active() still gates the five-basics profile to
   // the three tower scopes, so other maps keep their native range/owner gates.
-  const CFG={min:305,max:310,goal:302,tolerance:5,scanMs:1,basicOnly:false,basicAnimationSpeed:99,tqBasicVisualSpeed:1,tqTuyetHocVisualSpeed:99,clientPaceMs:null,afterTHWaitMs:0,moveWaitMs:150,castTtlMs:3500,minCastConfirmations:2,paceMs:1,tqThPaceMs:1,basicAskMs:50,basicRetryMs:0,targetGraceMs:1500,basicBiasEvery:1,basicFairEvery:12,askDedupeMs:0,basicNativeOrder:true,thAnimGuardMs:400,thAnimMaxMs:2500,tailCutWindowMs:250,positionCastBypassMs:2500,commitWindowMs:120,stallMs:1500,stallRetryMs:1000,towerBasicFirst:false};
+  const CFG={min:305,max:310,goal:302,tolerance:5,scanMs:1,basicOnly:false,basicAnimationSpeed:99,tqBasicVisualSpeed:1,tqTuyetHocVisualSpeed:99,clientPaceMs:null,afterTHWaitMs:0,moveWaitMs:150,castTtlMs:3500,minCastConfirmations:2,paceMs:1,tqThPaceMs:1,basicAskMs:10,basicRetryMs:0,targetGraceMs:1500,basicBiasEvery:1,basicFairEvery:12,askDedupeMs:0,basicNativeOrder:true,thAnimGuardMs:400,thAnimMaxMs:2500,tailCutWindowMs:250,positionCastBypassMs:2500,commitWindowMs:120,stallMs:1500,stallRetryMs:1000,towerBasicFirst:false};
   // All three far-ring scopes live in the 300..310 cast band and stand at its
   // outer 310 edge with no extra tolerance.
   // User order 2026-12-09: 305..310, floor 305. The 296 step-in was rejected
@@ -1927,6 +1927,15 @@ __esmLocal175=tqActiveExtraIds;
     // never cast still fails open, so a first cast is never blocked.
     const durEff=dur>0?dur:(castAt>0?TH_MIN_DUR_MS:0);
     if(!durEff||!castAt)return 0;
+    // Zero-cooldown mode has to own BOTH halves of this gate, not just the rows
+    // it writes. `forceThCooldownZero` clears row[2], so `dur` is always 0 while
+    // that switch is on and the TH_MIN_DUR_MS floor below becomes the ONLY
+    // length this helper knows - i.e. we zero the client timer and then invent a
+    // 7 s one of our own. Measured on acc ...946 with the switch on:
+    // KVPV_TH300.thGate {readyCount:0, minDurMs:7000, thRealDur:null} while
+    // every row read [id,~1000,0]; thReadyCount 0 means the sweep had no ult to
+    // offer at all. One switch, both halves.
+    if(W.KVPV_TH_COOLDOWN_ZERO!==false)return 0;
     return Math.max(0,castAt+durEff-now);
   }
   function thReadyGate(rows,now){
@@ -1954,6 +1963,11 @@ __esmLocal175=tqActiveExtraIds;
   // the real boundary after three failures and then asks exactly once per
   // cooldown, so the cast lands instead of being refused.
   function thRejectOff(){return Number(W.KVPV_TH_REJECT_BACKOFF_MS)===0;}
+  // User order 2026-12-13: no cooldown anywhere on Tuyet Hoc, including this
+  // self-imposed reject backoff. It was 4000 -> 30 s exponential, so a single
+  // refused cast parked that ult for up to half a minute while the row itself
+  // read 0. Default 0 = off; set a number at runtime to bring it back.
+  W.KVPV_TH_REJECT_BACKOFF_MS=0;
   function thRejectBaseMs(){const n=Number(W.KVPV_TH_REJECT_BACKOFF_MS??4000);return Number.isFinite(n)?Math.max(1000,Math.min(60000,n)):4000;}
   function thRejectCapMs(id){
     const base=thRejectBaseMs(),real=Number(ST.thRealDur?.[Number(id)]||0);
@@ -2169,7 +2183,12 @@ __esmLocal175=tqActiveExtraIds;
     // damage-ordered sweep but replaces "no gap" with a wall-clock gap.
     // User chose burst as the package default on every map. It only reorders
     // native-ready Tuyet Hoc rows; thGapMs keeps the old 7-8 TH/s lag away.
-    burstEnabled:true,burstManual:true,burstWindowMs:30000,burstActiveOrder:defaultThOrder.slice(),burstThGapMs:1000,
+    // User order 2026-12-13: cast every 10 ms, so the burst wall-clock floor
+    // drops from 1000 ms to 10 ms. The 1000 ms value existed because a burst
+    // with no gap at all fired ~8 Tuyet Hoc/s and the client stuttered; that
+    // trade-off is now the user's call, and the knob is still live
+    // (configure({burst:{thGapMs:200}}), floor 10).
+    burstEnabled:true,burstManual:true,burstWindowMs:30000,burstActiveOrder:defaultThOrder.slice(),burstThGapMs:10,
     strictChain:false,chainTimeoutMs:500,chainMaxMisses:2,chainBackoffMs:1500,
     // Jump 8006 leaps toward the target by design and arms the 2.5s ring-return
     // hold, which reads as a freeze after one full basic cycle. Off in the
@@ -2323,7 +2342,7 @@ __esmLocal175=tqActiveExtraIds;
       }
       if(config.burst.thGapMs!==undefined){
         const value=Number(config.burst.thGapMs);
-        if(!Number.isSafeInteger(value)||value<200||value>30000)throw Error('Combo burst.thGapMs must be an integer 200..30000');
+        if(!Number.isSafeInteger(value)||value<10||value>30000)throw Error('Combo burst.thGapMs must be an integer 10..30000');
         comboPolicy.burstThGapMs=value;
       }
       burstState.key='';burstState.startedAt=0;burstState.endsAt=0;burstState.casts=0;

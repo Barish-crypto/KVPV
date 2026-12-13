@@ -93,7 +93,11 @@ const EVAL_EXPR = `(()=>{
   const th300=th?{
     on:W.KVPV_TH300_RUNNING===true||th.running===true,
     casts:Number.isFinite(Number(th.fastCasts))?Number(th.fastCasts):(Number.isFinite(Number(th.castAttempts))?Number(th.castAttempts):null),
-    reason:String(th.blockedBy||th.lastReason||th.reason||'')
+    reason:String(th.blockedBy||th.lastReason||th.reason||''),
+    ready:th.thGate?Number(th.thGate.readyCount)||0:null,
+    minDur:th.thGate?Number(th.thGate.minDurMs)||0:null,
+    rejectHeld:th.thGate?Number(th.thGate.thRejectHeld)||0:null,
+    animWait:th.thGate?th.thGate.animWait===true:null
   }:null;
   const role=s(()=>W._C?._Ba?.instance?.getRole?.(Number(actor)));
   const pHp=s(()=>role?.property?.get?.('hp'));
@@ -909,7 +913,7 @@ function render(){
     const rkCls=rk?(rk.on?'ok':'off'):'';
     const rkTitle=rk&&rk.reason?(' title="'+esc(rk.reason)+'"'):'';
     const th=c.th300;
-    const thBadge=th?'<span class="badge '+(th.on?'ok':'off')+'"'+(th.reason?' title="'+esc(th.reason)+'"':'')+'>TH300: '+(th.on?'BẬT':'TẮT')+(th.casts!==null?' · '+th.casts:'')+'</span>':'';
+    const thBadge=th?'<span class="badge '+(th.on?'ok':'off')+'"'+(th.reason?' title="'+esc(th.reason)+'"':'')+'>TH300: '+(th.on?'BẬT':'TẮT')+(th.casts!==null?' · '+th.casts:'')+(th.ready!==null?' · TH '+th.ready+'/'+(th.minDur?th.minDur+'ms':'--'):'')+'</span>':'';
     let stallBadge='';
     if(th&&th.casts!==null&&Number.isFinite(c.targetHpPct)&&!c.isDead&&!c.eventHold){
       const prev=castWatch.get(c.actor);

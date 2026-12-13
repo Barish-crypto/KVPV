@@ -50,10 +50,11 @@ export function initialize(){
 /* Bounded pacing based on completed direct-hit observations, not send counts. */
 
 window.KVPV_ASK_GAP_MS=10;
-// Far-ring ask floor raised from 10ms to 80ms: live A/B cut casts from ~47/s
-// to ~8/s while matched damage stayed ~30B/s. Native cooldown/animation/server
-// still decide the real hit rate; the shared 10ms gap remains on other maps.
-window.KVPV_FAR_ASK_GAP_MS=80;
+// Far-ring ask floor. The 80 ms A/B (47/s -> 8/s, damage flat at ~30B/s) is
+// kept in the history but the user ordered 10 ms on 2026-12-13, so every map
+// now shares the same 10 ms floor. Native cooldown/animation/server still
+// decide the real hit rate; this only removes the extra gate we added.
+window.KVPV_FAR_ASK_GAP_MS=10;
 // While the desktop TQ profile waits outside a far-ring map, use the target's
 // own native cast radius instead of one guessed distance. Ordinary mobs differ
 // wildly (occ 110012 is 100, bosses are 200+), so a fixed 190 parked some
