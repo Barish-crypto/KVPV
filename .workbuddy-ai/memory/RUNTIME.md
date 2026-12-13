@@ -23,6 +23,7 @@ Watchdog đơ cast/treo map mọi map. 25 s ⇒ `CAST_STALL_BOT.trigger()` + `re
 - Cooldown TH thật: 1001=7000, 1002=10000, 1003=13000, 1004=15000, 1005=17000, 1006=24000, 1007=30000, 1008=20000 ⇒ 0,5703 ult/s; TH = 11,8–32,4 B/attempt vs basic 8001 = 7,51.
 - Xoay skill: `hitRotate` **TẮT**; Tháp xoay bằng `comboPolicy.cadence` = `P.tuyetHoc.weave` = 1 (2 cổng: `08:2824`, `08:4322`; fallback `||2` cố ý). `cadence=1` biến `return -1` thành "đứng im tới hết cooldown" ⇒ đã vá `thReject()` trong nhánh sweep.
 - Ask gap: `KVPV_ASK_GAP_MS = 10`, `KVPV_FAR_ASK_GAP_MS = 10`, `comboPolicy.burstThGapMs = 10`, `CFG.basicAskMs = 10`, `CFG.tqThPaceMs = 1`.
+- Gói skill 2026-12-14: `tuyetHoc.weave = 1` (TH mọi slot, basic là filler — "TH trước thường sau"; cũ 11 = 10 basic + 1 TH). `tuyetHoc.cooldownZero:true, rejectBackoffMs:0` do gói áp/drift mỗi lần — `KVPV_TH_COOLDOWN_ZERO=true` **và** `KVPV_TH_REJECT_BACKOFF_MS=0`.
 
 ## Skill
 `kvpv-principal-engineering-orchestrator` (manager) + 15 chuyên gia. Output `scripts/*-scan.cjs` là **candidate**, phải xác nhận trong source (scan từng báo sai "missing stop() with timers" cho 6 module thực ra đều có clear).
