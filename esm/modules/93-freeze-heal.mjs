@@ -2,9 +2,11 @@
  * Sửa đơ cast / treo map cho MỌI map (không riêng vòng xa).
  *
  * Chỉ đo KẾT QUẢ THẬT: map id, vị trí nhân vật, HP mục tiêu và tổng số cast của
- * các controller đang bật. Không đọc cờ mode làm bằng chứng. Không tự chọn
- * skill, không combat(), không selectSkill(), không moveTo(), không giữ lane,
- * không mở cửa sổ gửi lệnh thứ hai, không tạo controller mới.
+ * các controller đang bật, cộng bộ đếm 1039 của KVPV_SKILL_ASYNC_OBSERVER (để
+ * cast native/Singularity cũng là tiến trình). Không đọc cờ mode làm bằng
+ * chứng. Không tự chọn skill, không combat(), không selectSkill(), không
+ * moveTo(), không giữ lane, không mở cửa sổ gửi lệnh thứ hai, không tạo
+ * controller mới.
  *
  * Thang hồi phục chỉ gọi API của chủ sở hữu:
  *   1) KVPV_CAST_STALL_BOT.trigger()        — xoá soft gate cast của 08.
@@ -120,6 +122,10 @@ export function initialize(){
     if (c.basic) add(c.basic.casts);
     if (c.engine) add(c.engine.casts);
     if (c.recursive) add(c.recursive.casts);
+    // Native 1039 observer: the only signal that proves the client itself is
+    // still casting (Singularity / native auto). Without it a purely native
+    // cast sequence looks frozen and would trigger a needless recovery.
+    try { add(W.KVPV_SKILL_ASYNC_OBSERVER?.status?.()?.rotation?.total); } catch (_) {}
     return total;
   }
 
@@ -238,8 +244,11 @@ export function initialize(){
       const job = dailyJob();
       const on = casterOn(controllers);
       const expectCombat = on && (targetLive || stageActive);
-      const expectMove = !expectCombat && !!job;
-      const expectActivity = expectCombat || expectMove || stageActive;
+      // Daily travel only counts as "expected movement" while the native mover
+      // reports running. A stationary daily task (smelt/craft) has the mover
+      // stopped and must never be mistaken for a wedged map.
+      const expectMove = !!job && scene.mover === true;
+      const expectActivity = expectCombat || expectMove;
 
       if (!expectActivity) {
         S.state = 'idle';
@@ -298,7 +307,8 @@ export function initialize(){
     const controllers = readControllers();
     const on = casterOn(controllers);
     const job = dailyJob();
-    if (!on && !job && !(scene.stage?.auto === true)) {
+    const targetLive = !!scene.target && scene.type === 1 && (scene.hp === null || scene.hp > 0);
+    if (!on && !job && !(scene.stage?.auto === true) && !targetLive) {
       return { ok: false, reason: 'no_automation', summary: 'không có automation đang chạy' };
     }
     const idleMs = Math.max(0, now - (S.progressAt || now));
