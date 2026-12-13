@@ -3132,7 +3132,7 @@ __esmLocal175=tqActiveExtraIds;
   // manual lane claim -> mapSkillSweepCommit -> native selector/cooldown/range
   // -> shared cast verifier. No forged packet, no KNB, no second sender.
   const HOTKEY_MAP=Object.freeze({Digit1:8001,Digit2:8002,Digit3:8003,Digit4:8004,Digit5:8005,KeyQ:0});
-  const hotkeyState={enabled:true,keyEnabled:false,gapMs:80,presses:0,sent:0,blocked:0,lastSkill:0,lastAt:0,reason:'idle',keyEvents:0,lastKey:'',apiPresses:0,apiSent:0,apiBlocked:0,lastVia:''};
+  const hotkeyState={enabled:true,keyEnabled:false,gapMs:1,presses:0,sent:0,blocked:0,lastSkill:0,lastAt:0,reason:'idle',keyEvents:0,lastKey:'',apiPresses:0,apiSent:0,apiBlocked:0,lastVia:''};
   const skillDown=new Set();
   const hotkeySweep={pending:null,lastAt:0};
   function resolveSkillByCode(code){
@@ -3317,7 +3317,11 @@ __esmLocal175=tqActiveExtraIds;
       if(typeof next?.keys==='boolean')hotkeyState.keyEnabled=next.keys;
       if(next?.gapMs!==undefined){
         const value=Number(next.gapMs);
-        if(!Number.isSafeInteger(value)||value<20||value>1000)throw Error('Hotkey gapMs must be an integer 20..1000');
+        // Floor is 1 ms on purpose (user order 2026-12-13): Date.now() has 1 ms
+        // resolution, so 1 means "at most one manual cast per millisecond" — the
+        // real pacing then comes from the native cooldown/range gate below,
+        // not from this timer.
+        if(!Number.isSafeInteger(value)||value<1||value>1000)throw Error('Hotkey gapMs must be an integer 1..1000');
         hotkeyState.gapMs=value;
       }
       if(next?.moveStep!==undefined){
