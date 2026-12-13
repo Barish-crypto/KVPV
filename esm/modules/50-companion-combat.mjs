@@ -1336,7 +1336,9 @@ __esmLocal24=stop;
   // companion order, claim, native readiness, cooldown, animation, rate caps
   // and the server ACK all stay authoritative. No second sender, no bypass.
   const packageStreams={enabled:false,count:100,gapMs:10,timers:[],wd:null,
-    asks:0,casts:0,misses:0,errors:0,rearms:0,standdowns:0,lastReason:'off',since:0,lastTickAt:0};
+    asks:0,casts:0,misses:0,errors:0,rearms:0,standdowns:0,
+    apiCalls:0,apiCasts:0,apiRefused:0,apiReason:'off',
+    lastReason:'off',since:0,lastTickAt:0};
   // Hot reload re-runs this block with fresh closures: N orphan timers from the
   // previous instance would keep driving the old sync forever.
   if(Array.isArray(W.__KVPV_SKILL_PACKAGE_STREAM_TIMERS)){
@@ -1348,6 +1350,7 @@ __esmLocal24=stop;
   // A reload must not inherit another closure's exclusive claim: without this
   // the new instance would never cast and the old one could not clear it.
   W.__KVPV_SKILL_PACKAGE_EXCLUSIVE=false;
+  W.__KVPV_SKILL_PACKAGE_STREAMING=false;
   function packageStreamTick(slot){
     if(packageStreams.enabled!==true)return;
     if(!(slot>=0)||slot>=packageStreams.timers.length)return;
@@ -1355,11 +1358,26 @@ __esmLocal24=stop;
     packageStreams.lastTickAt=Date.now();
     try{
       packageStreams.asks++;
+      // User order 2026-12-14: 100 streams must CALL THE APIs, not drive the
+      // internal scan. Companion half goes through its public sync(); the
+      // player half goes through KVPV_SKILL_HOTKEY.press('KeyQ'), the same
+      // cast API the manual bar uses. Both keep their own gates.
       const before=Number(S.attempts)||0;
-      sync(false);
+      const cc=W.KVPV_COMPANION_COMBAT;
+      if(typeof cc?.sync==='function')cc.sync(false);
       const made=(Number(S.attempts)||0)-before;
       if(made>0){packageStreams.casts+=made;packageStreams.lastReason='cast_'+made;}
       else{packageStreams.misses++;packageStreams.lastReason='gate';}
+      const hk=W.KVPV_SKILL_HOTKEY;
+      if(typeof hk?.press==='function'){
+        packageStreams.apiCalls++;
+        W.__KVPV_SKILL_PACKAGE_STREAMING=true;
+        let out;
+        try{out=hk.press('KeyQ','package-stream'+slot);}
+        finally{W.__KVPV_SKILL_PACKAGE_STREAMING=false;}
+        if(out?.ok===true){packageStreams.apiCasts++;packageStreams.apiReason='cast_'+String(out.id||'Q');}
+        else{packageStreams.apiRefused++;packageStreams.apiReason=String(out?.reason||'unknown');}
+      }
     }catch(e){
       // A throw inside sync must never kill the slot: the re-arm lives in
       // finally, so a bad native hook only costs one attempt.
@@ -1409,6 +1427,7 @@ __esmLocal24=stop;
   function stopPackageStreams(reason='off'){
     packageStreams.enabled=false;
     W.__KVPV_SKILL_PACKAGE_EXCLUSIVE=false;
+    W.__KVPV_SKILL_PACKAGE_STREAMING=false;
     for(let i=0;i<packageStreams.timers.length;i++){
       const t=packageStreams.timers[i];
       if(t!=null){try{W.clearTimeout(t);}catch(_){}}
@@ -1434,6 +1453,8 @@ __esmLocal24=stop;
     packageStreams.enabled=true;
     packageStreams.asks=0;packageStreams.casts=0;packageStreams.misses=0;
     packageStreams.errors=0;packageStreams.rearms=0;packageStreams.standdowns=0;
+    packageStreams.apiCalls=0;packageStreams.apiCasts=0;packageStreams.apiRefused=0;
+    packageStreams.apiReason='starting';
     packageStreams.since=Date.now();packageStreams.lastTickAt=Date.now();
     packageStreams.lastReason='draining';
     packageStreams.timers=new Array(packageStreams.count).fill(null);
@@ -1464,6 +1485,8 @@ __esmLocal24=stop;
     return {enabled:packageStreams.enabled===true,count:packageStreams.count,gapMs:packageStreams.gapMs,
       asks:packageStreams.asks,casts:packageStreams.casts,misses:packageStreams.misses,
       errors:packageStreams.errors,rearms:packageStreams.rearms,standdowns:packageStreams.standdowns,
+      apiCalls:packageStreams.apiCalls,apiCasts:packageStreams.apiCasts,
+      apiRefused:packageStreams.apiRefused,apiReason:packageStreams.apiReason,
       exclusive:W.__KVPV_SKILL_PACKAGE_EXCLUSIVE===true,lastReason:packageStreams.lastReason,
       since:packageStreams.since||null,heldMs:packageStreams.since>0?Date.now()-packageStreams.since:null,
       idleMs:packageStreams.lastTickAt>0?Date.now()-packageStreams.lastTickAt:null};
