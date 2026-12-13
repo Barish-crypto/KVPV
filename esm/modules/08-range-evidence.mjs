@@ -944,7 +944,7 @@ __esmLocal43=setScanInterval;
 
     finishTarget:null,finishCursor:0,finishLastMove:-Infinity,finishMoveAttempts:0,lastBackgroundTick:-Infinity,skillCursor:0,lastOwnerPhase:null,resumes:0,lastReason:'off',lastError:'',tqSelectedBasic:null,scaledTowerSkillAnimations:0,scaledTowerBasicAnimations:0,
     ringRecoveryAt:null,ringRecoveryDistance:null,ringRecoveryRetries:0,ringRecoveryFrom:null,
-    lastBossKey:null,lastBossPos:null,centerTap:{active:false,phase:'idle',key:null,pos:null,goal:null,at:0,doneKey:null,taps:0,probe:false,probeKey:'',probeAttempts:0,probeAt:0,runAt:0,runX:null,runY:null},
+    lastBossKey:null,lastBossPos:null,centerTap:{active:false,phase:'idle',key:null,pos:null,goal:null,at:0,doneKey:null,taps:0,probe:false,probeKey:'',probeAttempts:0,probeAt:0,runAt:0,runX:null,runY:null,moveAt:0},
     castBlock:null,blockedBy:{},history:[]};
   const thCalibration={autoLocked:false,skillId:null,completedAt:null,reason:'not_started',minHitsPerSkill:2,maxUnconfirmedPerSkill:3};
   // A Tuyet Hoc cast is cooldown-legal long before the server answers it: on a
@@ -4794,6 +4794,12 @@ __esmLocal266=bind;
     if(W.KVPV_ENTRY_POLICY?.manual===true)return false;
     if(W.KVPV_EVENT_PRIORITY?.hold?.())return false;
     if(W.__KVPV_UNIVERSAL_HALTED===true)return false;
+    // A centre tap is a deliberate bounded walk in then out. The stall watchdog
+    // would wipe positioning/moveGoal and force a cast halfway through it,
+    // cancelling the only path that re-syncs the boss core (user order
+    // 2026-12-13). The tap is bounded by CENTRE_TAP_IN_MS + CENTRE_TAP_OUT_MS
+    // and has its own geometry stall detector, so nothing can park here.
+    if(ST.centerTap.active===true)return false;
     // An ult animation wait is an intentional pause, not a stall: the ask path
     // returns -1 on purpose until the pose ends, so lastDispatchAt stops
     // advancing for longer than stallMs and the recovery below would fire in the
@@ -5740,7 +5746,7 @@ __esmLocal299=status;
 
       positionTolerance:CFG.tolerance,positionRetries:ST.positionRetries,positionCastBypass:ST.positionCastBypass??0,positionStaleClears:ST.positionStaleClears??0,positionCastBypassMs:CFG.positionCastBypassMs,stallWatchdog:{ms:CFG.stallMs,retryMs:CFG.stallRetryMs,recoveries:ST.stallRecoveries??0,strictFallbacks:ST.strictFallbacks??0,ownerRestarts:ST.ownerRestarts??0,ownerFailStreak:ST.ownerFailStreak??0,ownerLast:ST.ownerLast??null,last:ST.stallLast??null,nextInMs:Math.max(0,(Number(ST.stallNextAt)||0)-Date.now()),ownerNextInMs:Math.max(0,(Number(ST.ownerNextAt)||0)-Date.now()),dispatchAgeMs:ST.lastDispatchAt?Date.now()-Number(ST.lastDispatchAt):null},positionWaypointExtra:ST.positionOffset,nativeArrivalSnap:ST.arrivalSnap,nativeArrivalExtraTolerance:ST.arrivalSnap?1:0,movementCommands:ST.moves,recoveryResumes:ST.resumes,hitrunPhase:ST.lastOwnerPhase,
 
-      positioning:ST.positioning,castBlock:ST.castBlock,blockedBy:ST.blockedBy,ringRecovery:{at:ST.ringRecoveryAt,distance:ST.ringRecoveryDistance,retries:ST.ringRecoveryRetries},centreTap:{...ST.centerTap},centreTapMs:{inMs:CENTRE_TAP_IN_MS,outMs:CENTRE_TAP_OUT_MS,stallMs:CENTRE_TAP_STALL_MS,radius:CENTRE_TAP_RADIUS,scopes:FAR_RING_SCOPES.slice()},lastBossKey:ST.lastBossKey,lastBossPos:ST.lastBossPos?{...ST.lastBossPos}:null,lastGoodTargetKey:ST.lastGoodTargetKey??null,graceLeftMs:ST.graceUntil?Math.max(0,ST.graceUntil-Date.now()):0,farRecoveries:ST.farRecoveries||0,farRecoveryHealthy:Number(ST.farRecoveryHealthy)||0,farRecoveryIdle:Number(ST.farRecoveryIdle)||0,radialFallbacks:Number(ST.radialFallbacks)||0,approachFallbacks:Number(ST.approachFallbacks)||0,nonRingTarget:ST.nonRingTarget??null,farRecoveryLast:ST.farRecoveryLast??null,paceMs:currentPace(),scanMs:CFG.scanMs,scheduledScanMs:ST.scheduledScanMs,effectiveScanMs:effectiveScanMs(),castRateCap:{cap:castRateCap(),tower:CAST_RATE_TOWER,other:CAST_RATE_OTHER,skips:castBudget.skips,inWindow:castBudget.secCount,override:Number.isFinite(Number(W.KVPV_MAX_CASTS_PER_SEC))?Number(W.KVPV_MAX_CASTS_PER_SEC):null},farAskGapMs:Number(W.KVPV_FAR_ASK_GAP_MS??30),adaptivePacing:pacer?.status()??null,fastCasts:ST.fastCasts,blockedNativeSteering:ST.blockedSteering,steeringReleased:Number(ST.steeringReleased)||0,
+      positioning:ST.positioning,castBlock:ST.castBlock,blockedBy:ST.blockedBy,ringRecovery:{at:ST.ringRecoveryAt,distance:ST.ringRecoveryDistance,retries:ST.ringRecoveryRetries},centreTap:{...ST.centerTap},centreTapMs:{inMs:CENTRE_TAP_IN_MS,outMs:CENTRE_TAP_OUT_MS,stallMs:CENTRE_TAP_STALL_MS,radius:CENTRE_TAP_RADIUS,reissueMs:CENTRE_TAP_REISSUE_MS,probeMax:CENTRE_PROBE_MAX,probeCooldownMs:CENTRE_PROBE_COOLDOWN_MS,scopes:FAR_RING_SCOPES.slice()},centreTapReissues:Number(ST.centreTapReissues)||0,lastBossKey:ST.lastBossKey,lastBossPos:ST.lastBossPos?{...ST.lastBossPos}:null,lastGoodTargetKey:ST.lastGoodTargetKey??null,graceLeftMs:ST.graceUntil?Math.max(0,ST.graceUntil-Date.now()):0,farRecoveries:ST.farRecoveries||0,farRecoveryHealthy:Number(ST.farRecoveryHealthy)||0,farRecoveryIdle:Number(ST.farRecoveryIdle)||0,radialFallbacks:Number(ST.radialFallbacks)||0,approachFallbacks:Number(ST.approachFallbacks)||0,nonRingTarget:ST.nonRingTarget??null,farRecoveryLast:ST.farRecoveryLast??null,paceMs:currentPace(),scanMs:CFG.scanMs,scheduledScanMs:ST.scheduledScanMs,effectiveScanMs:effectiveScanMs(),castRateCap:{cap:castRateCap(),tower:CAST_RATE_TOWER,other:CAST_RATE_OTHER,skips:castBudget.skips,inWindow:castBudget.secCount,override:Number.isFinite(Number(W.KVPV_MAX_CASTS_PER_SEC))?Number(W.KVPV_MAX_CASTS_PER_SEC):null},farAskGapMs:Number(W.KVPV_FAR_ASK_GAP_MS??30),adaptivePacing:pacer?.status()??null,fastCasts:ST.fastCasts,blockedNativeSteering:ST.blockedSteering,steeringReleased:Number(ST.steeringReleased)||0,
 
       castAttempts:ST.castAttempts,confirmedCastHitPairs:ST.confirmedPairs,blockedOtherSkills:ST.blocked,
 
@@ -5824,6 +5830,12 @@ __esmLocal317=repairPolling;
     const scope=__getKVPV4()?.status?.();
     if(!scope||scope.inside!==true||!FAR_RING_SCOPES.includes(String(scope.kind??'')))
       return {active:false,reason:'not_far_ring',actions:[]};
+    // A centre tap already owns the movement lane and is walking in then out on
+    // its own bounded budget. Firing a radial waypoint here would reverse it
+    // halfway to the core - exactly the "never reaches the centre" failure the
+    // user reported on Thiên Quan / Linh Lung / Phù Văn (order 2026-12-13).
+    if(ST.centerTap.active===true)
+      return {active:false,reason:'centre_tap_owner',actions:[]};
     if(W._Ba?._rJ?._O$?.ins?.isDead===true||W.document?.hidden===true||
        W.KVPV_ENTRY_POLICY?.manual===true||W.KVPV_EVENT_PRIORITY?.hold?.()||
        W.__KVPV_UNIVERSAL_HALTED===true)
@@ -5955,18 +5967,34 @@ __esmLocal398=recoverFarRing;
   //     spawn, then return to the 310 band.
   // Every probe is a native moveTo under the movement lane; it never claims a
   // target, casts, sends RPC, or changes cooldowns.
-  // User order (2026-12-04): TQ/LL/PV center→ring recoil must be a few ms,
-  // not a 1.8s/2.2s melee hold. The tick still advances on the far-ring scan
-  // (~30ms), so these are phase release floors rather than new timers.
-  const CENTRE_TAP_RADIUS=12,CENTRE_TAP_IN_MS=8,CENTRE_TAP_OUT_MS=12,CENTRE_TAP_STALL_MS=60;
+  // User order (2026-12-04): TQ/LL/PV center→ring recoil must not be a 1.8s/2.2s
+  // melee DWELL. That order is about the hold, not about the walk: the actor
+  // still has to physically reach the core, and the exit must still start the
+  // instant it arrives (no dwell added below).
+  // User order 2026-12-13 ("vào tâm boss rồi mới chạy ra xa"): the recoil is a
+  // REAL walk-in that ends on ARRIVAL, followed by a REAL walk-out that ends on
+  // the 310 band. The old 8 ms / 12 ms release floors ended both phases before
+  // the actor had moved a single unit, so the core was never actually touched
+  // and the next wave/spawn never advanced - the actor shuttled in/out forever
+  // on Linh Lung / Phù Văn and stood at the ring on Thiên Quan with no target.
+  // Both phases stay bounded native moveTo under the same movement lane; no
+  // cast, RPC, cooldown, range or target value is changed here.
+  const CENTRE_TAP_RADIUS=12,CENTRE_TAP_IN_MS=12000,CENTRE_TAP_OUT_MS=12000,CENTRE_TAP_STALL_MS=300;
+  // A stopped walk-in/out path must be re-issued instead of parking the actor
+  // halfway to the core (or halfway back to the ring).
+  const CENTRE_TAP_REISSUE_MS=800;
   // A boss that the native client has not detected cannot be selected at the
   // 310 ring. Touch the last known boss core once, then return.
   // Phù Văn previously shuttled in/out forever because a loose eligible gate
   // kept changing the remembered boss identity and reset the retry budget.
   // The key is the wave, never the boss identity, so identity flicker cannot
-  // re-arm a spent probe. A post-boss tap keeps one probe in reserve (below):
+  // re-arm a spent probe. A post-boss tap keeps the budget in reserve (below):
   // the next boss of the same wave often spawns before the client selects it.
-  const CENTRE_PROBE_COOLDOWN_MS=6000,CENTRE_PROBE_MAX=1;
+  // User order 2026-12-13: a real walk-in costs time, so a single attempt per
+  // wave dead-ended the actor at the ring forever (measured 2026-12-09:
+  // probeAttempts 1/1, reacquireMisses 58->208, actor frozen). Three bounded
+  // attempts per wave with a longer gap still cannot loop: the key is the wave.
+  const CENTRE_PROBE_COOLDOWN_MS=8000,CENTRE_PROBE_MAX=3;
 
   function centreBossKey(target){return String(identity(target)||'')+'/'+String(prop(target,'occ')??'');}
 
@@ -6091,15 +6119,36 @@ __esmLocal398=recoverFarRing;
         }
         try{
           W.KVPV_MOVE_ATTACK?.beginRingRecovery?.();
-          const ux=(a.x-pos.x)/Math.max(d,1),uy=(a.y-pos.y)/Math.max(d,1);
+          // d === 0 means the actor is standing exactly on the core, so the
+          // radial direction is the zero vector and the exit waypoint would
+          // collapse onto the spot the actor already occupies. Step out along a
+          // cycling axis; the next tick has real geometry again. Same bounded
+          // fallback the watchdog radial recovery uses.
+          let ux=(a.x-pos.x)/Math.max(d,1),uy=(a.y-pos.y)/Math.max(d,1);
+          if(!(Math.abs(ux)+Math.abs(uy)>1e-6)){
+            const fallback=[[1,0],[0,1],[-1,0],[0,-1]][(Number(ST.moves)||0)%4];
+            ux=fallback[0];uy=fallback[1];
+            ST.radialFallbacks=(Number(ST.radialFallbacks)||0)+1;
+          }
           const x=pos.x+ux*goal,y=pos.y+uy*goal;
           ST.ownMove=true;try{r.m.stop?.();r.m.moveTo(x,y);}finally{ST.ownMove=false;}
           ST.moveGoal={x,y};ST.moves++;ST.lastMove=Date.now();
-          Object.assign(ct,{phase:'out',at:Date.now()});
+          Object.assign(ct,{phase:'out',at:Date.now(),moveAt:Date.now()});
         }finally{W.KVPV?.core?.scene?.combat?.withdraw?.('08-centre-tap-exit','movement');}
         ST.lastReason=ct.probe?'centre_probe_exit':'centre_tap_exit';
         note(ct.probe?'CENTRE-PROBE-EXIT':'CENTRE-TAP-EXIT',{key,distance:+d.toFixed(2),goal});
-      }else ST.lastReason='centre_tap_in_progress';
+      }else{
+        // Keep walking IN until the core is actually reached. The old 8 ms
+        // release turned this into a one-unit nudge, which is why the boss was
+        // never re-synced and the client never advanced the wave.
+        if(r.m?.running?.()!==true&&Date.now()-Number(ct.moveAt||0)>=CENTRE_TAP_REISSUE_MS){
+          ct.moveAt=Date.now();
+          ST.ownMove=true;try{r.m.stop?.();r.m.moveTo(ct.pos.x,ct.pos.y);}finally{ST.ownMove=false;}
+          ST.moves++;ST.lastMove=Date.now();
+          ST.centreTapReissues=(Number(ST.centreTapReissues)||0)+1;
+        }
+        ST.lastReason='centre_tap_in_progress';
+      }
       return true;
     }
     if(ct.phase==='out'){
@@ -6122,7 +6171,28 @@ __esmLocal398=recoverFarRing;
         }
         ST.positioning=false;ST.moveGoal=null;ST.lastReason=wasProbe?'centre_probe_done':'centre_tap_done';
         note(wasProbe?'CENTRE-PROBE-DONE':'CENTRE-TAP-DONE',{key,distance:+d.toFixed(2)});
-      }else ST.lastReason='centre_tap_out_progress';
+      }else{
+        // The outbound leg is the "chạy ra xa" half: keep the radial waypoint
+        // alive until the actor is back on the band. 09-modes blocks every
+        // native waypoint in the three far rings unless ring recovery is armed,
+        // so re-arm it for each re-issue - the same whitelist 08's watchdog
+        // radial recovery uses.
+        if(r.m?.running?.()!==true&&Date.now()-Number(ct.moveAt||0)>=CENTRE_TAP_REISSUE_MS){
+          ct.moveAt=Date.now();
+          W.KVPV_MOVE_ATTACK?.beginRingRecovery?.();
+          let ux=(a.x-pos.x)/Math.max(d,1),uy=(a.y-pos.y)/Math.max(d,1);
+          if(!(Math.abs(ux)+Math.abs(uy)>1e-6)){
+            const fallback=[[1,0],[0,1],[-1,0],[0,-1]][(Number(ST.moves)||0)%4];
+            ux=fallback[0];uy=fallback[1];
+            ST.radialFallbacks=(Number(ST.radialFallbacks)||0)+1;
+          }
+          const x=pos.x+ux*goal,y=pos.y+uy*goal;
+          ST.ownMove=true;try{r.m.stop?.();r.m.moveTo(x,y);}finally{ST.ownMove=false;}
+          ST.moveGoal={x,y};ST.moves++;ST.lastMove=Date.now();
+          ST.centreTapReissues=(Number(ST.centreTapReissues)||0)+1;
+        }
+        ST.lastReason='centre_tap_out_progress';
+      }
       return true;
     }
     return false;

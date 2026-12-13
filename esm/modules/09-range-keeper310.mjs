@@ -60,8 +60,8 @@ export function initialize(){
 'use strict';
 const W=window,actor=String(W.__KVPV_OWN_ACTOR_ID||''),prev=__getKVPV5();
 prev?.stop?.();
-const C={distance:310,tolerance:2,pollMs:250,minMoveMs:800,stallMs:1200,stallEpsilon:0.5,stallDetourRad:Math.PI/6,resyncMs:15000,resyncCooldownMs:30000,resyncStopRadius:20};
-const S={enabled:false,timer:null,lastMoveAt:0,moves:0,distance:null,scope:'OUTSIDE',reason:'off',error:'',lastScopeAt:0,hpPct:null,retreats:0,ownMovePending:false,arrivalStops:0,stallStops:0,stallRetries:0,stallAngle:0,stallLast:null,resyncs:0,resyncMisses:0,resyncStartAt:0,resyncAnchorKey:'',resyncCooldownUntil:0,anchorAt:0,anchorCache:null};
+const C={distance:310,tolerance:2,pollMs:250,minMoveMs:800,stallMs:1200,stallEpsilon:0.5,stallDetourRad:Math.PI/6,resyncMs:15000,resyncCooldownMs:30000,resyncStopRadius:20,resyncExitMs:20000,resyncExitCooldownMs:15000};
+const S={enabled:false,timer:null,lastMoveAt:0,moves:0,distance:null,scope:'OUTSIDE',reason:'off',error:'',lastScopeAt:0,hpPct:null,retreats:0,ownMovePending:false,arrivalStops:0,stallStops:0,stallRetries:0,stallAngle:0,stallLast:null,resyncs:0,resyncMisses:0,resyncStartAt:0,resyncAnchorKey:'',resyncCooldownUntil:0,anchorAt:0,anchorCache:null,resyncTap:false,resyncTouchedAt:0,resyncAnchorPos:null,resyncExits:0,lastBossPos:null};
 const FAR_KINDS=new Set(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
 const owned=__captureESMFunction((__esmLocal1=(()=>actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
 const pos=__captureESMFunction((__esmLocal2=(o=>{const p=o?.property?.get?.('position');return Number.isFinite(Number(p?.x))&&Number.isFinite(Number(p?.y))?{x:Number(p.x),y:Number(p.y)}:null;})),"pos");
@@ -211,24 +211,51 @@ function resyncAnchor(now){
  let out=null;
  try{
   const st=W.KVPV_TH300?.status?.();
-  if(st&&st.centreTap?.active!==true){
-   const p=st.lastBossPos,x=Number(p?.x),y=Number(p?.y);
+  if(st?.centreTap?.active!==true){
+   // 08 owns lastBossPos, but its tick returns early while the Singularity
+   // cast path (92) runs, so that anchor can be stale or null exactly when the
+   // walk-in is needed. Fall back to the core position this keeper recorded.
+   const p=st?.lastBossPos||S.lastBossPos,x=Number(p?.x),y=Number(p?.y);
    if(Number.isFinite(x)&&Number.isFinite(y))out={x,y};
   }
  }catch(_){out=null;}
  S.anchorCache=out;
  return out;
 }
+// "Vào tâm boss rồi mới chạy ra xa" (user order 2026-12-13). 09-modes'
+// guardEntryMove drops EVERY native waypoint inside the three far rings while
+// the standstill scope is active, and only two points are whitelisted: the
+// registered centre-tap point and the exact ring-recovery goal. So the walk to
+// the boss core must register itself as the centre tap (otherwise it is silently
+// swallowed and the actor never re-syncs), and the walk back out must arm ring
+// recovery (otherwise the actor parks on the core forever, because the keeper's
+// own ring logic is disabled by the standstill scope).
+function endResyncTap(){
+ if(S.resyncTap!==true)return;
+ S.resyncTap=false;
+ try{W.KVPV_MOVE_ATTACK?.endCenterTap?.();}catch(_){}
+}
+function registerResyncTap(x,y){
+ try{
+  const point=W.KVPV_MOVE_ATTACK?.beginCenterTap?.({x,y},C.resyncMs);
+  S.resyncTap=point!=null;
+ }catch(_){S.resyncTap=false;}
+}
 function resyncWalk(mover,role,now){
  const a=pos(role),anchor=resyncAnchor(now);
  if(!a||!anchor){S.reason='resync_no_anchor';return false;}
  const key=Math.round(anchor.x)+','+Math.round(anchor.y);
- if(S.resyncAnchorKey!==key){S.resyncAnchorKey=key;S.resyncStartAt=now;}
+ if(S.resyncAnchorKey!==key){
+  S.resyncAnchorKey=key;S.resyncStartAt=now;
+  // A new anchor is a new boss position, not a retry of the old one: a spent
+  // cooldown must not delay re-syncing the wave that just spawned there.
+  S.resyncCooldownUntil=0;
+ }
  if(now<Number(S.resyncCooldownUntil||0)){S.reason='resync_cooldown';return true;}
  if(now-Number(S.resyncStartAt||0)>C.resyncMs){
   // One bounded attempt, then a cooldown: the boss may simply be gone (wave
   // over, run lost), and an endless walk would drag the actor off the ring.
-  stopOwnPath();S.resyncMisses=(Number(S.resyncMisses)||0)+1;
+  stopOwnPath();endResyncTap();S.resyncMisses=(Number(S.resyncMisses)||0)+1;
   S.resyncStartAt=0;S.resyncAnchorKey='';S.resyncCooldownUntil=now+C.resyncCooldownMs;
   S.reason='resync_anchor_exhausted';return true;
  }
@@ -238,7 +265,11 @@ function resyncWalk(mover,role,now){
  // the only way the target can be re-selected. The walk ends on its own as soon
  // as the client re-syncs the boss (the next tick sees an eligible target and
  // the normal ring logic walks back out).
- if(d<=C.resyncStopRadius){stopOwnPath();S.reason='resync_anchor_reached_no_boss';return true;}
+ if(d<=C.resyncStopRadius){
+  stopOwnPath();endResyncTap();
+  S.resyncAnchorPos={x:anchor.x,y:anchor.y};S.resyncTouchedAt=now;
+  S.reason='resync_anchor_reached_no_boss';return true;
+ }
  // A native path left running on a blocked waypoint freezes every module, and
  // this walk runs precisely when nothing else is driving the actor.
  if(mover.running?.()===true){
@@ -256,8 +287,66 @@ function resyncWalk(mover,role,now){
  if(now-Number(S.lastMoveAt||0)<C.minMoveMs){S.reason='resync_throttled';return true;}
  const x=anchor.x,y=anchor.y;
  if(!Number.isFinite(x)||!Number.isFinite(y)){S.reason='resync_invalid_waypoint';return true;}
+ // Register the core waypoint as the centre tap for this attempt's window;
+ // without it 09-modes' entry guard swallows the inward path.
+ registerResyncTap(x,y);
  mover.moveTo(x,y);ownPath={mover,target:null};S.ownMovePending=true;S.lastMoveAt=now;S.moves++;
  S.resyncs=(Number(S.resyncs)||0)+1;S.reason='resync_walk_to_last_boss';
+ return true;
+}
+// Second half of the order: after the core is touched, run back out to the ring.
+// The standstill scope parks every other keeper waypoint, so this is the only
+// module that can bring the actor back to 310 after a core touch.
+function resyncExit(mover,role,target,now){
+ const touched=Number(S.resyncTouchedAt||0);
+ if(!touched)return false;
+ if(now-touched>C.resyncExitMs){
+  S.resyncTouchedAt=0;endResyncTap();S.reason='resync_exit_expired';return false;
+ }
+ const a=pos(role);
+ // Radial from the LIVE boss when it is back in the client's table, else from
+ // the anchor that was just touched. The range keeper's own ring-recovery pass
+ // only whitelists a waypoint at exactly the goal distance from the current
+ // target, so a stale anchor would make the exit block itself.
+ const centre=pos(target)||S.resyncAnchorPos;
+ if(!centre||!a||!mover||typeof mover.moveTo!=='function'){
+  S.resyncTouchedAt=0;endResyncTap();return false;
+ }
+ const hold=Number(W.KVPV_FAR_STANDOFF?.goalFor?.()??C.distance);
+ if(!Number.isFinite(hold)||hold<=0){S.resyncTouchedAt=0;endResyncTap();return false;}
+ const d=Math.hypot(a.x-centre.x,a.y-centre.y);
+ if(Math.abs(d-hold)<=C.tolerance){
+  // Back on the band: the cycle is complete. Hold a cooldown so the next
+  // missing-boss attempt cannot turn this into a 310<->core shuttle.
+  S.resyncTouchedAt=0;S.resyncCooldownUntil=now+C.resyncExitCooldownMs;
+  endResyncTap();S.reason='resync_exit_on_band';return false;
+ }
+ if(mover.running?.()===true){
+  if(!stall.at){stall.at=now;stall.x=a.x;stall.y=a.y;}
+  else if(now-stall.at>=C.stallMs){
+   if(Math.hypot(a.x-stall.x,a.y-stall.y)<C.stallEpsilon){
+    try{mover.stop?.();}catch(e){S.error=String(e?.message??e);}
+    S.stallStops=(Number(S.stallStops)||0)+1;
+   }
+   stall.at=now;stall.x=a.x;stall.y=a.y;
+  }
+  S.reason='resync_exit_in_flight';return true;
+ }
+ stall.at=0;stall.x=null;stall.y=null;
+ if(now-Number(S.lastMoveAt||0)<C.minMoveMs){S.reason='resync_exit_throttled';return true;}
+ let ux=(a.x-centre.x)/Math.max(d,1),uy=(a.y-centre.y)/Math.max(d,1);
+ if(!(Math.abs(ux)+Math.abs(uy)>1e-6)){
+  const fallback=[[1,0],[0,1],[-1,0],[0,-1]][(Number(S.moves)||0)%4];
+  ux=fallback[0];uy=fallback[1];
+ }
+ const x=centre.x+ux*hold,y=centre.y+uy*hold;
+ if(!Number.isFinite(x)||!Number.isFinite(y)){S.reason='resync_exit_invalid_waypoint';return true;}
+ // Arm ring recovery so the exact goal waypoint passes 09-modes' guard; the
+ // centre-tap window ends with it (both owners are the same movement lane).
+ W.KVPV_MOVE_ATTACK?.beginRingRecovery?.();
+ S.resyncTap=false;
+ mover.moveTo(x,y);ownPath={mover,target:null};S.ownMovePending=true;S.lastMoveAt=now;S.moves++;
+ S.resyncExits=(Number(S.resyncExits)||0)+1;S.reason='resync_exit_to_ring';
  return true;
 }
 
@@ -266,13 +355,17 @@ function tick(){
  try{
  const scope=__getKVPV3()?.status?.(),kind=scope?.kind;
  S.scope=kind||'OUTSIDE';S.lastScopeAt=Date.now();
- if(!keeperScope(scope)){releaseHook();stopOwnPath();S.reason=crystalMap()?'crystal_no_standoff':'outside_scope';return;}
  if(W._Ba?._rJ?._O$?.ins?.isDead===true||__getKVPV1()?.manual===true||__getKVPV2()?.hold?.()||__getKVPV0()?.priority?.()===true||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){S.reason='yield_priority';releaseHook();stopOwnPath();return;}
  const recovery=__getKVPV4()?.status?.(false);
  if(recovery?.running===true&&recovery.phase!=='FIGHT'){S.reason='yield_recovery';releaseHook();stopOwnPath();return;}
  const role=W._C?._Ba?.instance?.getRole?.(Number(actor)),types=W._d?._Yct;
  const mover=role?.getComponent?.(types?._zet),combat=role?.getComponent?.(types?._Het);
  let target=combat?.target;
+ // The core-touch exit has to survive a scope flip: a Tian Quan wave that turns
+ // bossless disables keeperScope while the actor is still standing on the core,
+ // so the "run out to 310" half must be reachable before that gate.
+ if(scope?.inside===true&&FAR_KINDS.has(String(scope?.kind))&&resyncExit(mover,role,targetEligible(scope,target)?target:null,Date.now()))return;
+ if(!keeperScope(scope)){releaseHook();stopOwnPath();S.reason=crystalMap()?'crystal_no_standoff':'outside_scope';return;}
  if(scope?.kind==='EXPEDITION'&&!targetEligible(scope,target)&&typeof combat?.setTarget==='function'){
   const boss=__getKVPV3()?.expeditionFinalTarget?.();
   if(boss&&boss!==target){combat.setTarget(boss);target=combat.target||boss;}
@@ -325,7 +418,13 @@ function tick(){
   }
  }
  const targetOk=targetEligible(scope,target);
- if(targetOk){S.resyncStartAt=0;S.resyncAnchorKey='';S.resyncCooldownUntil=0;}
+ // Remember the live boss core here as well: the walk-in anchor must exist even
+ // when 08's tick is skipped by the Singularity cast path (92).
+ if(targetOk&&scope?.inside===true&&FAR_KINDS.has(String(scope?.kind))){
+  const b=pos(target);
+  if(b)S.lastBossPos={x:b.x,y:b.y};
+ }
+ if(targetOk){S.resyncStartAt=0;S.resyncAnchorKey='';S.resyncCooldownUntil=0;S.resyncTouchedAt=0;endResyncTap();}
  else{
   // Only a genuinely absent boss justifies leaving the ring. A live but
   // ineligible target is a Tian Quan wave mob: the actor must keep sweeping it
@@ -415,10 +514,10 @@ function tick(){
 }
 __esmLocal6=tick;
 
-function status(){const scope=__getKVPV3()?.status?.();return {...S,actor,goal:Number.isFinite(S.holdDistance)?S.holdDistance:C.distance,tolerance:C.tolerance,timer:S.timer!==null,liveScope:scope?.kind??'UNKNOWN',liveInside:scope?.inside===true,liveMap:scope?.current??null,scopeSampleAgeMs:S.lastScopeAt?Date.now()-S.lastScopeAt:null,blockedApproaches,ringRecoveryPasses,ringRecoveryHolds,moveGuard:!!hook,stallMs:C.stallMs,stallAngleDeg:Math.round((Number(S.stallAngle)||0)*180/Math.PI)};}
+function status(){const scope=__getKVPV3()?.status?.();return {...S,actor,goal:Number.isFinite(S.holdDistance)?S.holdDistance:C.distance,tolerance:C.tolerance,timer:S.timer!==null,liveScope:scope?.kind??'UNKNOWN',liveInside:scope?.inside===true,liveMap:scope?.current??null,scopeSampleAgeMs:S.lastScopeAt?Date.now()-S.lastScopeAt:null,blockedApproaches,ringRecoveryPasses,ringRecoveryHolds,moveGuard:!!hook,stallMs:C.stallMs,stallAngleDeg:Math.round((Number(S.stallAngle)||0)*180/Math.PI),resyncTapActive:S.resyncTap===true,resyncTouchedAgeMs:S.resyncTouchedAt?Date.now()-S.resyncTouchedAt:null};}
 __esmLocal7=status;
 
-function stop(){releaseHook();stopOwnPath();S.enabled=false;if(S.timer!==null){(__getKVPV6()?.timers??W).clearInterval?.(S.timer);S.timer=null;}S.reason='stopped';return status();}
+function stop(){releaseHook();stopOwnPath();endResyncTap();S.resyncTouchedAt=0;S.enabled=false;if(S.timer!==null){(__getKVPV6()?.timers??W).clearInterval?.(S.timer);S.timer=null;}S.reason='stopped';return status();}
 __esmLocal8=stop;
 
 function start(){if(!owned()){S.reason='waiting_actor';return status();}S.enabled=true;if(S.timer===null&&typeof W.setInterval==='function'){S.timer=(__getKVPV6()?.timers??W).setInterval(tick,C.pollMs);}return status();}
