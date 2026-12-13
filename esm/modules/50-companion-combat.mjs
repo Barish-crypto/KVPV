@@ -1342,7 +1342,7 @@ __esmLocal24=stop;
   const packageStreams={enabled:false,count:100,gapMs:100,syncEvery:10,timers:[],wd:null,
     asks:0,casts:0,misses:0,errors:0,rearms:0,standdowns:0,
     apiCalls:0,apiCasts:0,apiRefused:0,apiReason:'off',byStream:[],
-    windowCalls:0,windowRefused:0,lastTuneAt:0,tunes:0,
+    windowCalls:0,windowRefused:0,lastTuneAt:0,tunes:0,noTarget:0,
     lastReason:'off',since:0,lastTickAt:0};
   // Hot reload re-runs this block with fresh closures: N orphan timers from the
   // previous instance would keep driving the old sync forever.
@@ -1362,8 +1362,19 @@ __esmLocal24=stop;
     packageStreams.timers[slot]=null;
     packageStreams.lastTickAt=Date.now();
     packageStreams.byStream[slot]=(Number(packageStreams.byStream[slot])||0)+1;
+    let delay=packageStreams.gapMs;
     try{
       packageStreams.asks++;
+      // No target = nothing can land. Measured on a live tab: 28k refused API
+      // calls, 1919 expired verification entries and 0 confirmed server damage
+      // while `ins.target` was null. Idle the slot instead of hammering the
+      // selector - this is the single biggest accuracy and disconnect win.
+      const ins=W._Ba?._rJ?._O$?.ins;
+      if(!ins||ins.isDead===true||!ins.target){
+        packageStreams.noTarget++;
+        packageStreams.lastReason='no_target';packageStreams.apiReason='no_target';
+        delay=250;
+      }else{
       // 2026-12-14 user order: all 100 slots CALL the cast API. Companion sync
       // is much heavier than press() and the companion already owns a scan
       // timer, so only one slot in `syncEvery` drives it. Measured on a live
@@ -1388,6 +1399,7 @@ __esmLocal24=stop;
         if(out?.ok===true){packageStreams.apiCasts++;packageStreams.apiReason='cast_'+String(out.id||'Q');}
         else{packageStreams.apiRefused++;packageStreams.windowRefused++;packageStreams.apiReason=String(out?.reason||'unknown');}
       }
+      }
     }catch(e){
       // A throw inside sync must never kill the slot: the re-arm lives in
       // finally, so a bad native hook only costs one attempt.
@@ -1395,7 +1407,7 @@ __esmLocal24=stop;
       packageStreams.lastReason='error:'+String(e?.message??e);
     }finally{
       if(packageStreams.enabled===true&&slot<packageStreams.timers.length&&packageStreams.timers[slot]===null){
-        packageStreams.timers[slot]=W.setTimeout(()=>packageStreamTick(slot),packageStreams.gapMs);
+        packageStreams.timers[slot]=W.setTimeout(()=>packageStreamTick(slot),delay);
       }
     }
   }
@@ -1494,7 +1506,7 @@ __esmLocal24=stop;
     packageStreams.apiCalls=0;packageStreams.apiCasts=0;packageStreams.apiRefused=0;
     packageStreams.apiReason='starting';
     packageStreams.windowCalls=0;packageStreams.windowRefused=0;
-    packageStreams.lastTuneAt=Date.now();packageStreams.tunes=0;
+    packageStreams.lastTuneAt=Date.now();packageStreams.tunes=0;packageStreams.noTarget=0;
     packageStreams.byStream=new Array(packageStreams.count).fill(0);
     packageStreams.since=Date.now();packageStreams.lastTickAt=Date.now();
     packageStreams.lastReason='draining';
@@ -1526,7 +1538,7 @@ __esmLocal24=stop;
   }
   function packageStreamStatus(){
     return {enabled:packageStreams.enabled===true,count:packageStreams.count,gapMs:packageStreams.gapMs,
-      syncEvery:packageStreams.syncEvery,tunes:packageStreams.tunes,
+      syncEvery:packageStreams.syncEvery,tunes:packageStreams.tunes,noTarget:packageStreams.noTarget,
       asks:packageStreams.asks,casts:packageStreams.casts,misses:packageStreams.misses,
       errors:packageStreams.errors,rearms:packageStreams.rearms,standdowns:packageStreams.standdowns,
       apiCalls:packageStreams.apiCalls,apiCasts:packageStreams.apiCasts,
