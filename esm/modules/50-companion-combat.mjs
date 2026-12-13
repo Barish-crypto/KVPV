@@ -1513,7 +1513,11 @@ __esmLocal24=stop;
       // neutralised damageFirst:true and basicBiasEvery:1 on every normal map. It
       // stays off; the weave owns the order and the max-damage ranking stays live.
       th?.setHitRotate?.(false);
-      W.KVPV_COMBO_POLICY?.configure?.({cadence:P.tuyetHoc.weave});
+      // Publish the exact roster too, so `status()` and the dashboard show the
+      // same five basics / eight ults that 08 filters by. `source` stays native:
+      // these are fallback orders, the native rows remain authoritative.
+      W.KVPV_COMBO_POLICY?.configure?.({cadence:P.tuyetHoc.weave,
+        basicOrder:P.rotation.basicIds.slice(),thOrder:P.rotation.thIds.slice()});
       if(P.tuyetHoc.priority&&th?.tianQuanFiveBasics?.enabled===false)th?.setTianQuanFiveBasics?.(true,0);
       th?.setTianQuanTuyetHoc?.(true);
       th?.setTianQuanTuyetHocVisualSpeed?.(P.tuyetHoc.visualSpeed);

@@ -104,6 +104,7 @@ const EVAL_EXPR = `(()=>{
   const pkgInfo=pkgState?{
     weave:Number(pkgState.tuyetHoc?.weave)||0,
     cadence:(()=>{const c=s(()=>W.KVPV_COMBO_POLICY?.status?.());return c?Number(c.cadence)||0:null;})(),
+    cooldownFills:(()=>{const c=s(()=>W.KVPV_COMBO_POLICY?.status?.());return Number(c?.askChain?.thCooldownBasicFills)||0;})(),
     strict:pkgState.rotation?.strict===true,
     basicIds:Array.isArray(pkgState.rotation?.basicIds)?pkgState.rotation.basicIds:[],
     thIds:Array.isArray(pkgState.rotation?.thIds)?pkgState.rotation.thIds:[],
@@ -975,7 +976,7 @@ function render(){
       thBadge,
       (function(){const P=c.pkgInfo;if(!P||!P.basicIds.length||!P.thIds.length)return '';
         const bad=P.cadence!==2||!P.cooldownZero||P.rejectBackoff!==0||P.basicBias!==0;
-        const tip='Gói skill: '+P.basicIds.length+' thường ['+P.basicIds.join(',')+'] + '+P.thIds.length+' TH ['+P.thIds.join(',')+'] · 1 thường / 1 TH · cadence '+P.cadence+' (weave '+P.weave+') · bias '+P.basicBias+' · damageFirst '+(P.damageFirst?'BẬT':'TẮT')+' · cooldown TH '+(P.cooldownZero?'TẮT':'BẬT')+' · backoff '+P.rejectBackoff+' · strict '+(P.strict?'BẬT':'TẮT')+' · '+(P.healthy?'healthy':'drift');
+        const tip='Gói skill: '+P.basicIds.length+' thường ['+P.basicIds.join(',')+'] + '+P.thIds.length+' TH ['+P.thIds.join(',')+'] · 1 thường / 1 TH · cadence '+P.cadence+' (weave '+P.weave+') · bias '+P.basicBias+' · damageFirst '+(P.damageFirst?'BẬT':'TẮT')+' · cooldown TH '+(P.cooldownZero?'TẮT':'BẬT')+' · basic khi TH hồi '+P.cooldownFills+' · backoff '+P.rejectBackoff+' · strict '+(P.strict?'BẬT':'TẮT')+' · '+(P.healthy?'healthy':'drift');
         return '<span class="badge'+(bad?' warn':'')+'" title="'+esc(tip)+'">⟳ '+P.basicIds.length+'+'+P.thIds.length+'</span>';
       })(),
       stallBadge,

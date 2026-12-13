@@ -940,7 +940,7 @@ __esmLocal43=setScanInterval;
 
     moves:0,castAttempts:0,confirmedPairs:0,positioningSince:0,positionCastBypass:0,positionStaleClears:0,lastDispatchAt:0,stallRecoveries:0,stallLast:null,stallNextAt:0,strictStallSince:0,strictFallbacks:0,ownerRestarts:0,ownerFailStreak:0,ownerLast:null,ownerNextAt:0,basicImpactSerial:null,basicImpactAt:null,basicTailReleases:0,lastDistance:null,lastHitDistance:null,
 
-    arrivalSample:null,arrivalSnap:false,positionSample:null,positionRetries:0,positionOffset:0,positionCommands:0,positionPause:null,positionRecovery:0,movement:[],positioning:true,ownMove:false,moveGoal:null,lastInvocation:-Infinity,lastTHAt:-Infinity,fastCasts:0,blockedSteering:0,tqWeaveTuyet:false,tqTuyetCursor:0,askTries:0,askFallbacks:0,askMisses:0,askFirstHit:0,thCooldownSkips:0,thBasicFirstSkips:0,thCastAt:{},extraHits:0,jumpInBasicSkips:0,farRingJumpSkips:0,burstThSkips:0,foreignHits:0,foreignDamage:0,foreignById:{},zeroById:{},zeroOwner:null,unconfirmedById:{},thHitAt:[],thSeen:0,thLanded:0,
+    arrivalSample:null,arrivalSnap:false,positionSample:null,positionRetries:0,positionOffset:0,positionCommands:0,positionPause:null,positionRecovery:0,movement:[],positioning:true,ownMove:false,moveGoal:null,lastInvocation:-Infinity,lastTHAt:-Infinity,fastCasts:0,blockedSteering:0,tqWeaveTuyet:false,tqTuyetCursor:0,askTries:0,askFallbacks:0,askMisses:0,askFirstHit:0,thCooldownSkips:0,thCooldownBasicFills:0,thBasicFirstSkips:0,thCastAt:{},extraHits:0,jumpInBasicSkips:0,farRingJumpSkips:0,burstThSkips:0,foreignHits:0,foreignDamage:0,foreignById:{},zeroById:{},zeroOwner:null,unconfirmedById:{},thHitAt:[],thSeen:0,thLanded:0,
 
     finishTarget:null,finishCursor:0,finishLastMove:-Infinity,finishMoveAttempts:0,lastBackgroundTick:-Infinity,skillCursor:0,lastOwnerPhase:null,resumes:0,lastReason:'off',lastError:'',tqSelectedBasic:null,scaledTowerSkillAnimations:0,scaledTowerBasicAnimations:0,
     ringRecoveryAt:null,ringRecoveryDistance:null,ringRecoveryRetries:0,ringRecoveryFrom:null,
@@ -2400,7 +2400,7 @@ __esmLocal175=tqActiveExtraIds;
   function comboStatus(){return {source:comboPolicy.source,cadence:comboPolicy.cadence,askGapMs:askGap(),selection:'damage_first',
     askChain:{tries:ST.askTries,firstHit:ST.askFirstHit,fallbacks:ST.askFallbacks,misses:ST.askMisses,
       hitRatePct:ST.askTries>0?Math.round(ST.askFirstHit*1000/ST.askTries)/10:null,
-      thCooldownSkips:ST.thCooldownSkips,thAnimationSkips:ST.thAnimationSkips??0,thBasicFirstSkips:ST.thBasicFirstSkips??0,towerBasicFirst:CFG.towerBasicFirst!==false,thCastAt:{...ST.thCastAt},extraHits:ST.extraHits,
+      thCooldownSkips:ST.thCooldownSkips,thCooldownBasicFills:ST.thCooldownBasicFills??0,thAnimationSkips:ST.thAnimationSkips??0,thBasicFirstSkips:ST.thBasicFirstSkips??0,towerBasicFirst:CFG.towerBasicFirst!==false,thCastAt:{...ST.thCastAt},extraHits:ST.extraHits,
       sweepFellBack:ST.sweepFellBack??0,thValuePromotions:ST.thValuePromotions??0,
       note:'Fallback chain tries up to 5 ready candidates per ask so a native rejection no longer wastes the slot. thCooldownSkips counts episodes where the armed weave found every Tuyet Hoc inside its native cooldown (one per episode, not per ask, because the weave is now held armed while the pool is empty); thCastAt is the per-skill stamp the sweep keeps for them. extraHits counts second damage numbers (shens component, 2-hit Tuyet Hoc) credited to the cast that already matched.'},
     basicOrder:comboPolicy.basicOrder.slice(),jumpSkillIds:JUMP_SKILL_IDS.slice(),thOrder:comboPolicy.thOrder.slice(),burst30s:bossBurstStatus(),burstLab:burstLabStatus(),
@@ -2723,10 +2723,19 @@ __esmLocal175=tqActiveExtraIds;
     const active=Array.isArray(selector._rtt)?selector._rtt:[];
     const common=Array.isArray(selector._wet)?selector._wet:[];
     const learned=W._vX?.ins?.skills??W._Ba?._rJ?._O$?.ins?.skills??[];
+    // 2026-12-14 final order: the package owns the roster. Without this the
+    // native rows still offered nine basics (8007/8008/8009/8006 included) and
+    // the entire catalog as ults, so "5 + 8" was only a comment. Filter BEFORE
+    // ranking; every candidate still goes through the native selector, so this
+    // narrows the offer list and never forces a cast.
+    const rotation=W.KVPV_SKILL_PACKAGE?.rotation;
+    const rotStrict=rotation?.strict===true;
+    const rotBasic=rotStrict&&Array.isArray(rotation.basicIds)?rotation.basicIds.map(Number):null;
+    const rotTh=rotStrict&&Array.isArray(rotation.thIds)?rotation.thIds.map(Number):null;
     const thOrder=Array.isArray(comboPolicy.thOrder)?comboPolicy.thOrder:defaultThOrder;
-    const nativeThIds=nativeIdsFromRows(active,tuyet);
-    const learnedThIds=nativeIdsFromRows(learned,tuyet);
-    const thBase=comboPolicy.source==='native'&&nativeThIds.length?nativeThIds:thOrder;
+    const nativeThIds=nativeIdsFromRows(active,tuyet).filter(id=>!rotTh||rotTh.includes(id));
+    const learnedThIds=nativeIdsFromRows(learned,tuyet).filter(id=>!rotTh||rotTh.includes(id));
+    const thBase=rotTh||(comboPolicy.source==='native'&&nativeThIds.length?nativeThIds:thOrder);
     const thIds=orderByBase([...new Set([...nativeThIds,...learnedThIds])],thBase);
     // STRICT used to gate only selectSkill(). fastCast() asks this sweep
     // directly, so the highest-damage skill still shared turns with every
@@ -2780,9 +2789,10 @@ __esmLocal175=tqActiveExtraIds;
     // The native jump/sprint selector rows mark 8006 too; keep it eligible as
     // the configured combo jump while still excluding any other native gap skill.
     const gapIds=new Set([Number(selector._Let?.[0]),Number(selector._ket?.[0])].filter(id=>id>0&&!JUMP_SKILL_SET.has(id)));
-    const nativeBasicIds=nativeIdsFromRows([...active,...common],id=>thuongId(id)&&!gapIds.has(id));
+    const nativeBasicIds=nativeIdsFromRows([...active,...common],id=>thuongId(id)&&!gapIds.has(id))
+      .filter(id=>!rotBasic||rotBasic.includes(id));
     const thuongIds=nativeBasicIds.slice();
-    const baseBasic=comboPolicy.source==='native'&&nativeBasicIds.length?nativeBasicIds:comboPolicy.basicOrder;
+    const baseBasic=rotBasic||(comboPolicy.source==='native'&&nativeBasicIds.length?nativeBasicIds:comboPolicy.basicOrder);
     const readyBasic=comboReadyRows(thuongIds,active,common,now);
     const readyIds=[...readyBasic.keys()];
     // A controller that owns per-target evidence may supply its own ranking.
@@ -3099,6 +3109,10 @@ __esmLocal175=tqActiveExtraIds;
         basicSlotSat.cast++;
         const next=basicStreak+1;
         if(pace.weave===true&&sweepIds.length&&!sweepPool.length){
+          // No Tuyet Hoc is castable, so this slot is a basic - and the cursor
+          // above already advanced it. Count the fills so "basic keeps rotating
+          // during TH cooldown" is a measured fact, not a comment.
+          ST.thCooldownBasicFills=(Number(ST.thCooldownBasicFills)||0)+1;
           // The weave is armed but every Tuyet Hoc is inside its native cooldown.
           // Resetting the streak here cleared the armed flag and pushed the retry
           // a full cadence away, so a skill coming back mid-block sat ready for
