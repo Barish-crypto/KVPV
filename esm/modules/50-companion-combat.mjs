@@ -1316,7 +1316,7 @@ __esmLocal20=sync;
 __esmLocal21=status;
 
 
-  function stop(){S.enabled=false;clearStackRecoveryTimer();if(S.timer!==null){(__getKVPV4()?.timers?.clearInterval??W.clearInterval)(S.timer);S.timer=null;}unbind();S.reason='stopped';return status();}
+  function stop(){S.enabled=false;clearStackRecoveryTimer();if(S.timer!==null){(__getKVPV4()?.timers?.clearInterval??W.clearInterval)(S.timer);S.timer=null;}if(packageStreams.enabled===true||packageStreams.timers.some(t=>t!=null))stopPackageStreams('companion_stopped');unbind();S.reason='stopped';return status();}
 __esmLocal24=stop;
 
 
@@ -1327,6 +1327,115 @@ __esmLocal24=stop;
   // periodically so a map-specific profile or manual configure cannot leave
   // one map running with stale companion/Tuyệt Học settings.
   const packageAuto={enabled:true,intervalMs:2000,lastAt:0,applies:0,applying:false};
+  // 100-stream package drain (user order 2026-12-14). ONLY the cadence is new:
+  // every slot calls the same sync() the package timer already uses, so
+  // companion order, claim, native readiness, cooldown, animation, rate caps
+  // and the server ACK all stay authoritative. No second sender, no bypass.
+  const packageStreams={enabled:false,count:100,gapMs:10,timers:[],wd:null,
+    asks:0,casts:0,misses:0,errors:0,rearms:0,lastReason:'off',since:0,lastTickAt:0};
+  // Hot reload re-runs this block with fresh closures: N orphan timers from the
+  // previous instance would keep driving the old sync forever.
+  if(Array.isArray(W.__KVPV_SKILL_PACKAGE_STREAM_TIMERS)){
+    for(const t of W.__KVPV_SKILL_PACKAGE_STREAM_TIMERS){if(t!=null){try{W.clearTimeout(t);}catch(_){}}}
+  }
+  W.__KVPV_SKILL_PACKAGE_STREAM_TIMERS=null;
+  if(W.__KVPV_SKILL_PACKAGE_STREAM_WD!=null){try{W.clearInterval(W.__KVPV_SKILL_PACKAGE_STREAM_WD);}catch(_){}}
+  W.__KVPV_SKILL_PACKAGE_STREAM_WD=null;
+  function packageStreamTick(slot){
+    if(packageStreams.enabled!==true)return;
+    if(!(slot>=0)||slot>=packageStreams.timers.length)return;
+    packageStreams.timers[slot]=null;
+    packageStreams.lastTickAt=Date.now();
+    try{
+      packageStreams.asks++;
+      const before=Number(S.attempts)||0;
+      sync(false);
+      const made=(Number(S.attempts)||0)-before;
+      if(made>0){packageStreams.casts+=made;packageStreams.lastReason='cast_'+made;}
+      else{packageStreams.misses++;packageStreams.lastReason='gate';}
+    }catch(e){
+      // A throw inside sync must never kill the slot: the re-arm lives in
+      // finally, so a bad native hook only costs one attempt.
+      packageStreams.misses++;packageStreams.errors++;
+      packageStreams.lastReason='error:'+String(e?.message??e);
+    }finally{
+      if(packageStreams.enabled===true&&slot<packageStreams.timers.length&&packageStreams.timers[slot]===null){
+        packageStreams.timers[slot]=W.setTimeout(()=>packageStreamTick(slot),packageStreams.gapMs);
+      }
+    }
+  }
+  // Watchdog: a live chain ticks every gapMs. Prolonged silence means every
+  // slot died (foreign clear, tab throttle, a throw outside the guard), so
+  // re-arm only the missing slots. `enabled` is the sole writer of intent -
+  // the watchdog never starts the drain on its own.
+  function packageStreamWatchdog(){
+    if(packageStreams.enabled!==true)return;
+    const now=Date.now();
+    if(now-(packageStreams.lastTickAt||0)<1500)return;
+    let rearmed=0;
+    for(let i=0;i<packageStreams.timers.length;i++){
+      if(packageStreams.timers[i]===null){packageStreams.timers[i]=W.setTimeout(()=>packageStreamTick(i),packageStreams.gapMs);rearmed++;}
+    }
+    packageStreams.lastTickAt=now;packageStreams.rearms++;
+    if(rearmed>0)packageStreams.lastReason='wd_rearm_'+rearmed;
+  }
+  function stopPackageStreams(reason='off'){
+    packageStreams.enabled=false;
+    for(let i=0;i<packageStreams.timers.length;i++){
+      const t=packageStreams.timers[i];
+      if(t!=null){try{W.clearTimeout(t);}catch(_){}}
+      packageStreams.timers[i]=null;
+    }
+    if(packageStreams.wd!=null){try{W.clearInterval(packageStreams.wd);}catch(_){}}
+    packageStreams.wd=null;
+    packageStreams.lastReason=reason;
+    W.__KVPV_SKILL_PACKAGE_STREAM_TIMERS=null;
+    W.__KVPV_SKILL_PACKAGE_STREAM_WD=null;
+  }
+  function startPackageStreams(){
+    if(packageStreams.enabled===true)return packageStreamStatus();
+    // 92 and the package drain must never both own cast. Hand off here, then
+    // the package's own gates decide what can actually land.
+    try{
+      W.KVPV_RECURSIVE_CAST?.configure?.({singularity:false});
+      W.KVPV_RECURSIVE_CAST?.stop?.('skill_package_streams');
+    }catch(_){}
+    packageStreams.enabled=true;
+    packageStreams.asks=0;packageStreams.casts=0;packageStreams.misses=0;
+    packageStreams.errors=0;packageStreams.rearms=0;
+    packageStreams.since=Date.now();packageStreams.lastTickAt=Date.now();
+    packageStreams.lastReason='draining';
+    packageStreams.timers=new Array(packageStreams.count).fill(null);
+    W.__KVPV_SKILL_PACKAGE_STREAM_TIMERS=packageStreams.timers;
+    if(packageStreams.wd==null){
+      packageStreams.wd=W.setInterval(packageStreamWatchdog,1000);
+      W.__KVPV_SKILL_PACKAGE_STREAM_WD=packageStreams.wd;
+    }
+    for(let i=0;i<packageStreams.count;i++)packageStreamTick(i);
+    return packageStreamStatus();
+  }
+  function resizePackageStreams(n){
+    const next=Math.max(1,Math.min(100,Number(n)||packageStreams.count));
+    packageStreams.count=next;
+    if(packageStreams.enabled!==true)return next;
+    // Grow/shrink in place: never reset a live slot or the timers double up.
+    while(packageStreams.timers.length<next)packageStreams.timers.push(null);
+    for(let i=next;i<packageStreams.timers.length;i++){
+      const t=packageStreams.timers[i];
+      if(t!=null){try{W.clearTimeout(t);}catch(_){}}
+      packageStreams.timers[i]=null;
+    }
+    packageStreams.timers.length=next;
+    for(let i=0;i<next;i++)if(packageStreams.timers[i]===null)packageStreamTick(i);
+    return next;
+  }
+  function packageStreamStatus(){
+    return {enabled:packageStreams.enabled===true,count:packageStreams.count,gapMs:packageStreams.gapMs,
+      asks:packageStreams.asks,casts:packageStreams.casts,misses:packageStreams.misses,
+      errors:packageStreams.errors,rearms:packageStreams.rearms,lastReason:packageStreams.lastReason,
+      since:packageStreams.since||null,heldMs:packageStreams.since>0?Date.now()-packageStreams.since:null,
+      idleMs:packageStreams.lastTickAt>0?Date.now()-packageStreams.lastTickAt:null};
+  }
   let appliedScopeKey='';
   // applyToScope() used to be called only by the three far-ring installers,
   // so normal maps and event maps kept the companion half of the package but
@@ -1370,8 +1479,25 @@ __esmLocal24=stop;
       if(typeof enabled!=='boolean')throw Error('Skill package '+key+' must be boolean or {enabled:boolean}');
       packageRuntime[key]=enabled;
     }
+    if(config.streams!==undefined){
+      const s=config.streams;
+      if(typeof s!=='object'||s===null||Array.isArray(s))throw Error('Skill package streams must be an object');
+      if(s.gapMs!==undefined){
+        if(!Number.isSafeInteger(s.gapMs)||s.gapMs<0||s.gapMs>1000)throw Error('Skill package streams.gapMs must be 0..1000');
+        packageStreams.gapMs=s.gapMs;
+      }
+      if(s.count!==undefined){
+        if(!Number.isSafeInteger(s.count)||s.count<1||s.count>100)throw Error('Skill package streams.count must be 1..100');
+        resizePackageStreams(s.count);
+      }
+      if(s.enabled!==undefined){
+        if(typeof s.enabled!=='boolean')throw Error('Skill package streams.enabled must be boolean');
+        if(s.enabled)startPackageStreams();else stopPackageStreams('configure_off');
+      }
+    }
     return {autoApply:packageAuto.enabled,intervalMs:packageAuto.intervalMs,cloneSafe:packageRuntime.cloneSafe,actorRole:packageRuntime.actorRole,
-      maThan:{enabled:packageRuntime.maThan},transform:{enabled:packageRuntime.transform},dodgeBasic:packageRuntime.dodgeBasic};
+      maThan:{enabled:packageRuntime.maThan},transform:{enabled:packageRuntime.transform},dodgeBasic:packageRuntime.dodgeBasic,
+      streams:packageStreamStatus()};
   }
   function packageDrift(P=effectivePackage()){
     const cc=W.KVPV_COMPANION_COMBAT?.status?.()??null,th=W.KVPV_TH300?.status?.(false)??null,far=W.KVPV_FAR_SCOPE?.status?.()??null;
@@ -1593,7 +1719,7 @@ __esmLocal24=stop;
       maThan:W.KVPV_TQ_MA_THAN?.status?.(false)??null,
       transform:W.KVPV_TRANSFORM10?.status?.(false)??null,
       pvpDodge:W.KVPV_PVP_LUOFENG?.status?.()??null
-    }};
+    },streams:packageStreamStatus()};
   }
   // One package for every map. The per-map installers (11/16/17) and the
   // far-ring recovery/watchdog must all call this entry point instead of
@@ -1635,7 +1761,7 @@ __esmLocal24=stop;
     applySkillPackage();
     return {applied:true,scope,goal:standoff,allowTuyetHoc};
   }
-  W.KVPV_SKILL_PACKAGE=Object.freeze({...SKILL_PACKAGE,apply:applySkillPackage,reset:applySkillPackage,applyToScope,drift:packageDrift,status:skillPackageStatus,diagnosis:skillPackageDiagnosis,configure:configureSkillPackage});
+  W.KVPV_SKILL_PACKAGE=Object.freeze({...SKILL_PACKAGE,apply:applySkillPackage,reset:applySkillPackage,applyToScope,drift:packageDrift,status:skillPackageStatus,diagnosis:skillPackageDiagnosis,configure:configureSkillPackage,stopStreams:()=>stopPackageStreams('api_off')});
 
   // Apply the packaged skill policy on every map by default. Later map modules
   // do not need to call apply(); users can still override via configure().
