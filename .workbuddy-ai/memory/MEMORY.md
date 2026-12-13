@@ -24,6 +24,9 @@ Log: `.workbuddy-ai/memory/YYYY-MM-DD.md`. Chi tiết kỹ thuật: `ARCHITECTUR
 - **Watchdog chạy theo chu kỳ phải có điều kiện "đang khoẻ thì đừng đụng"**, và cổng "im lặng bỏ qua" phải có counter (`farRecoveryHealthy`) nếu không thì không chứng minh được nó chạy.
 - **Không gọi `status()` nhiều lần trong hàm chạy trên vòng scan 1 ms**; dùng accessor boolean (`isEnabled()`) khi có. Đo bằng `performance.now()`, đừng ước lượng.
 - **Stage lease phải renew bởi người còn sở hữu** (`03.tuVuotObserve()` từng renew trước guard `job` ⇒ `02.conflict('combat')` trả `'native Tu Vuot'` ⇒ HitRun OFF).
+- **Gọi bot qua `KVPV_BOT_MANAGER.delegate(role,{kind})` phải trùng đúng chuỗi trong `owns`** (`cast-stall.recover`, không phải `recover`), và `?? fallback` **không chạy** khi manager trả object `{ok:false,reason:'out-of-role'}` ⇒ trigger thành no-op. `KVPV_CAST_STALL_BOT.trigger()` đã vá: kind đúng + fallback `handleCastStallBot` khi `delegated?.ok!==true`.
+- **Module chẩn đoán đơ phải cộng cả `KVPV_SKILL_ASYNC_OBSERVER.status().rotation.total`** (cast native 1039) vào chữ ký tiến trình, nếu không chuỗi cast native/Singularity bị đọc là đơ.
+- **Daily travel chỉ là "cần tiến trình" khi `mover.running()===true`**; nhiệm vụ đứng yên (dung luyện) có mover stopped, không được coi là treo map.
 - `stageState().inside` đã loại common scene ⇒ trong map thường `s.auto===true` chỉ là cờ leftover, **không** dùng chặn combat (`02-scene:505` cần `!commonScene`).
 - **"Tự ngắt kết nối" chỉ có 1 chỗ**: `02-scene.recoverStalledScene()` → `reloginHandler()`. `hold?.()===true` **sai** vì `hold()` trả object.
 - **Ép cooldown TH**: ghi `row[1]=Date.now()` làm `thCooldownLeft()` hiểu là cast stamp ⇒ áp `TH_MIN_DUR_MS=7000` ⇒ `thReadyCount` 0. Phải zero cả `row[1]`, `row[2]`, `ST.thCastAt[id]`.
@@ -43,6 +46,7 @@ Log: `.workbuddy-ai/memory/YYYY-MM-DD.md`. Chi tiết kỹ thuật: `ARCHITECTUR
 CDP `9222`, KVPV trong **iframe** `kvpv-tjqy-center.choingay.vn`, `.workbuddy-ai/output/cdp-frame-eval.cjs`; đọc `KVPV_TH300.status()`, `KVPV_V1.build.id`; hot-reload 5–45 s. "2 acc" = junction `C:\Users\admin\.kvpv-edge-link`; Default `...946`, Profile3 `...941`. Đo bằng `tq-timeline.cjs` / `combat-probe.cjs` / `th-why.cjs`.
 
 ## Trạng thái đang bật (có kill switch)
+- `KVPV_FREEZE_HEAL` (`93-freeze-heal.js`, bật/tắt trong dashboard nhóm "Hệ thống & hỗ trợ"): watchdog đơ cast/treo map **mọi map**. 25 s không tiến trình ⇒ `CAST_STALL_BOT.trigger()` + `resetChain`; 90 s ⇒ map thường `SCENE_ENTRY_GUARD.reenter()` (vào lại cùng map, throttle 180 s), phó bản `exit()`→verify 6 s→`recover()` (02 tự throttle 10 phút). Vòng xa chỉ soft-heal, nhường `09-modes`. Không tự cast/move.
 - `CAST_RATE_LIMIT = 1e29`, tắt bằng `KVPV_MAX_CASTS_PER_SEC=14`.
 - `forceThCooldownZero()` **mặc định TẮT** (chỉ chạy khi `window.KVPV_TH_COOLDOWN_ZERO===true`); phần chụp `row[2]→ST.thRealDur` chạy **vô điều kiện** (là phép đo + trần backoff).
 - Cooldown TH thật: 1001=7000, 1002=10000, 1003=13000, 1004=15000, 1005=17000, 1006=24000, 1007=30000, 1008=20000 ⇒ cung 0,5703 ult/s. TH = **11,8–32,4 B/attempt** vs basic 8001 = 7,51 ⇒ TH tốt hơn 1,4–4,3×.
