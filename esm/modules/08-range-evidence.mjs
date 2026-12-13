@@ -1685,9 +1685,13 @@ __esmLocal157=candidate;
   // User order 2026-12-10: Tuyet Hoc client cooldown stays at 0 ms on every
   // account. The CDP-side 100 ms patch used for the live experiment died on
   // each reload, so the same write now lives in the module that already reads
-  // these rows on every tick. window.KVPV_TH_COOLDOWN_ZERO=false disables it
-  // without a rebuild. Only the client's due/base timestamps are changed; the
-  // server keeps its own cooldown and still rejects casts it does not allow.
+  // these rows on every tick. Only the client's due/base timestamps are changed;
+  // the server keeps its own cooldown and still rejects casts it does not allow.
+  // User order 2026-12-13 REVERSES the 2026-12-10 default: the zeroing is ON
+  // again (window.KVPV_TH_COOLDOWN_ZERO === false turns it off, no rebuild).
+  // The 12-10 measurement stands, so watch thRejectHeld: if it climbs the way it
+  // did then (35 -> 39 in 5 s, acc ...941), the zeroing is hiding a real timer
+  // from thReadyGate again and should be switched back off.
   // User-approved option B: a type-35 TQ instance whose configured boss no
   // longer matches has no valid ring target. Treat a live monster there like
   // an ordinary map - native isValidRange instead of the 310 band, and let
@@ -1698,13 +1702,13 @@ __esmLocal157=candidate;
   };
   function forceThCooldownZero(selector){
     const rows=selector&&selector._rtt;if(!Array.isArray(rows))return;
-    // 2026-12-10 user decision: the forced zeroing is now OFF by default
-    // (`KVPV_TH_COOLDOWN_ZERO === true` re-enables it). It was the root cause of
-    // the ult refusals: it hid the client's real timer from thReadyGate, so the
-    // weave kept inviting ults the client would not cast, and with cadence 1
-    // every one of those refusals cost a whole slot (measured on 9959477c2430,
-    // acc ...941: thRejectHeld 35 -> 39 in 5 s while thSelfHeld stayed at 28).
-    // Reading the real rows instead means we only ask when the client agrees.
+    // 2026-12-10 the zeroing was switched OFF because it hid the client's real
+    // timer from thReadyGate: the weave kept inviting ults the client would not
+    // cast, and with cadence 1 every refusal cost a whole slot (measured on
+    // 9959477c2430, acc ...941: thRejectHeld 35 -> 39 in 5 s while thSelfHeld
+    // stayed at 28). 2026-12-13 the user ordered it back ON, so that measurement
+    // is the thing to re-check: if thRejectHeld climbs the same way, set
+    // window.KVPV_TH_COOLDOWN_ZERO = false instead of rebuilding.
     //
     // The snapshot below is a MEASUREMENT and therefore runs even when the
     // zeroing is off: row[2] is the only place the client's real cooldown length
@@ -1718,7 +1722,9 @@ __esmLocal157=candidate;
         if(dur>0&&dur<=120000){if(!ST.thRealDur)ST.thRealDur={};ST.thRealDur[id]=dur;}
       }
     }
-    if(W.KVPV_TH_COOLDOWN_ZERO!==true)return;
+    // ON by default since the 2026-12-13 order; only an explicit `false` turns
+    // it off. Default-ON (not `=== true`) is what makes it survive F5.
+    if(W.KVPV_TH_COOLDOWN_ZERO===false)return;
     // Do NOT write Date.now() into row[1]. thCooldownLeft() treats a past due
     // stamp as "we cast this at <stamp>" and applies TH_MIN_DUR_MS (7 s) when
     // row[2] carries no duration, so a per-tick now stamp made every Tuyet Hoc
