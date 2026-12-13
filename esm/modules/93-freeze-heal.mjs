@@ -182,8 +182,12 @@ export function initialize(){
     } catch (error) {
       actions.push({ api: 'cast-chain', ok: false, reason: String(error?.message ?? error) });
     }
-    S.castHeals++;
-    S.softStreak++;
+    // Count only a heal that a real owner actually accepted. Reporting a heal
+    // while every API was missing would make the dashboard lie.
+    if (actions.some(action => action.ok === true)) {
+      S.castHeals++;
+      S.softStreak++;
+    }
     return actions;
   }
 
@@ -320,8 +324,10 @@ export function initialize(){
     S.history.push(S.lastAction);
     if (S.history.length > 20) S.history.shift();
     try { console.log('[KVPV FREEZE]', S.lastAction); } catch (_) {}
-    const names = actions.map(item => item.api).concat(sceneResult ? ['scene:' + sceneResult.kind] : []);
-    return { ok: true, summary: 'đã chạy ' + names.join(', '), idleMs: Math.round(idleMs), actions, scene: sceneResult };
+    const done = actions.filter(item => item.ok === true).map(item => item.api);
+    if (sceneResult) done.push('scene:' + sceneResult.kind + (sceneResult.ok === true ? '' : '/' + String(sceneResult.reason || 'refused')));
+    const ok = actions.some(item => item.ok === true) || sceneResult?.ok === true;
+    return { ok, reason: ok ? '' : 'no_owner_api', summary: ok ? 'đã chạy ' + done.join(', ') : 'không có API chủ sở hữu nào nhận', idleMs: Math.round(idleMs), actions, scene: sceneResult };
   }
 
   function configure(next){
