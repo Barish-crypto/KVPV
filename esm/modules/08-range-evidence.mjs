@@ -1084,13 +1084,22 @@ __esmLocal43=setScanInterval;
   // accepts, how many are refused. It is a scheduling restriction, not a
   // bypass - cooldown, range, target, animation gate and the server ACK are
   // untouched, and the counters below report what the client actually refused.
-  const thTest={on:false,casts:0,asks:0,misses:0,refused:0,lastReason:'off',lastId:0,
+  const thTest={on:false,pin:0,casts:0,asks:0,misses:0,refused:0,lastReason:'off',lastId:0,
     lastAt:0,since:0,basicSuppressed:0};
-  function thTestStatus(){return {on:thTest.on===true,casts:thTest.casts,asks:thTest.asks,
+  function thTestStatus(){return {on:thTest.on===true,pin:thTest.pin||0,casts:thTest.casts,asks:thTest.asks,
     misses:thTest.misses,refused:thTest.refused,lastReason:thTest.lastReason,
     lastId:thTest.lastId,lastAt:thTest.lastAt||null,
     since:thTest.since||null,heldMs:thTest.since>0?Date.now()-thTest.since:null,
     basicSuppressed:thTest.basicSuppressed};}
+  // Multi-stream drain (user order 2026-12-13): N independent timers hammering
+  // ONE pinned Tuyet Hoc through the same cast chain as press(). They are
+  // callers, not senders - gates, manual lane, sweep commit and the cast
+  // verifier are shared, so a stream cannot bypass anything the API could not.
+  // A refusal never stops a stream: only the ON switch, the module gates or a
+  // reload do. `gapMs` is per stream; the global 1 ms cast gap and the native
+  // selector still decide what actually lands.
+  const streamState={on:false,timers:[],count:4,gapMs:1,casts:0,asks:0,misses:0,
+    lastReason:'off',byStream:[],since:0};
   // The 3.5s hit-correlation TTL is not a server cooldown. In verified
   // Tian Quan SCAN only, permit one bounded native-ready TH retry while a
   // previous cast still awaits damage. Ambiguous overlaps never create STRICT
@@ -2902,7 +2911,11 @@ __esmLocal175=tqActiveExtraIds;
     // full cadence of basics.
     const thRows=[...active,...common];
     const thGate=thReadyGate(thRows,now);
-    const sweepPool=sweepIds.filter(id=>thGate.castable(id)&&!thRejected(id,now));
+    // Pinned skill: one id only, from every path. It is the whole point of a
+    // single-skill measurement - the sweep must not spend slots on a different
+    // ult while the API streams are hammering the pinned one.
+    const pinId=Number(thTest.pin)||0;
+    const sweepPool=sweepIds.filter(id=>thGate.castable(id)&&!thRejected(id,now)&&(pinId<=0||id===pinId));
     // Read by the ask gate above so a ready ult is never held by the basic gap.
     ST.thReadyCount=sweepPool.length;
     // When every ult is cooling, remember exactly when the first one comes back.
@@ -3305,6 +3318,9 @@ __esmLocal175=tqActiveExtraIds;
     // TH-only test mode: Digit1..5 are the basic kit, so the API refuses them
     // here instead of casting one and quietly invalidating the test.
     if(thTest.on===true&&key!=='KeyQ')return bail('th_test_only');
+    // A pinned skill refuses everything else, whichever trigger asked.
+    const pinNow=Number(thTest.pin)||0;
+    if(pinNow>0&&Number(HOTKEY_MAP[key]||0)!==pinNow&&key!=='KeyQ')return bail('pinned_skill_only');
     const now=Date.now(),gate=skillGate(now);
     if(gate)return bail(gate);
     const picked=resolveSkillByCode(key);
@@ -3320,6 +3336,8 @@ __esmLocal175=tqActiveExtraIds;
     if(!Number.isSafeInteger(skillId)||skillId<=0)return bail('bad_skill_id');
     // TH-only test mode refuses an explicit non-Tuyet-Hoc id too.
     if(thTest.on===true&&!isTuyetHocSkill(skillId))return bail('th_test_only');
+    const pinNow=Number(thTest.pin)||0;
+    if(pinNow>0&&skillId!==pinNow)return bail('pinned_skill_only');
     const now=Date.now(),gate=skillGate(now);
     if(gate)return bail(gate);
     const picked=resolveSkillById(skillId);
@@ -3382,6 +3400,71 @@ __esmLocal175=tqActiveExtraIds;
     }
     return autoState;
   }
+  // --- multi-stream drain -------------------------------------------------
+  // N self-rescheduling timers, each asking for the SAME pinned Tuyet Hoc. They
+  // are deliberately not a second sender: every attempt goes through
+  // castSkill() -> runSkillCast() -> the manual lane, sweep commit and cast
+  // verifier. What they buy is coverage - with a 1 ms cast gap a single timer
+  // can miss the exact millisecond the client frees the skill, and a refusal
+  // must never end the drain.
+  function streamTick(slot){
+    if(streamState.on!==true)return;
+    streamState.timers[slot]=null;
+    const pin=Number(thTest.pin)||0;
+    streamState.asks++;
+    const out=pin>0?castSkill(pin,'stream'+slot):pressSkill('KeyQ','stream'+slot);
+    if(out?.ok===true){streamState.casts++;streamState.byStream[slot]=(Number(streamState.byStream[slot])||0)+1;streamState.lastReason='cast_'+(Number(out.id)||pin);}
+    else{streamState.misses++;streamState.lastReason=String(out?.reason||'unknown');}
+    // Re-arm unconditionally: "xả liên tục không nghỉ" means a refusal must
+    // never stop a stream. Only the ON switch or a reload ends the loop.
+    if(streamState.on===true&&streamState.timers[slot]===null){
+      streamState.timers[slot]=setTimeout(()=>streamTick(slot),streamState.gapMs);
+    }
+  }
+  function stopStreams(reason='off'){
+    streamState.on=false;
+    for(let i=0;i<streamState.timers.length;i++){
+      const t=streamState.timers[i];
+      if(t!=null){try{clearTimeout(t);}catch(_){}}
+      streamState.timers[i]=null;
+    }
+    streamState.lastReason=reason;
+    W.__KVPV_SKILL_STREAM_TIMERS=null;
+    return streamState;
+  }
+  function startStreams(count,gapMs,reason='draining'){
+    const n=Math.max(1,Math.min(12,Number(count)||streamState.count||1));
+    streamState.count=n;
+    if(gapMs!==undefined)streamState.gapMs=Math.max(0,Math.min(1000,Number(gapMs)||0));
+    // Reset the measurement window on every start so the counters describe one
+    // drain, and so a restart cannot inherit a stale "cast_1005".
+    streamState.casts=0;streamState.asks=0;streamState.misses=0;
+    streamState.byStream=new Array(n).fill(0);
+    streamState.since=Date.now();streamState.lastReason=reason;
+    if(streamState.on!==true){
+      streamState.on=true;
+      streamState.timers=new Array(n).fill(null);
+      W.__KVPV_SKILL_STREAM_TIMERS=streamState.timers;
+      for(let i=0;i<n;i++)streamTick(i);
+    }else{
+      // Already draining: only grow/shrink to the requested count, never reset
+      // a live slot - a restart mid-drain must not double the timers.
+      while(streamState.timers.length<n)streamState.timers.push(null);
+      for(let i=n;i<streamState.timers.length;i++){
+        const t=streamState.timers[i];
+        if(t!=null){try{clearTimeout(t);}catch(_){}}
+        streamState.timers[i]=null;
+      }
+      streamState.timers.length=n;
+      for(let i=0;i<n;i++)if(streamState.timers[i]===null)streamTick(i);
+    }
+    return streamState;
+  }
+  function streamStatus(){return {on:streamState.on===true,count:streamState.count,gapMs:streamState.gapMs,
+    pin:Number(thTest.pin)||0,casts:streamState.casts,asks:streamState.asks,misses:streamState.misses,
+    lastReason:streamState.lastReason,since:streamState.since||null,
+    heldMs:streamState.since>0?Date.now()-streamState.since:null,
+    byStream:streamState.byStream.slice()};}
   // Manual WASD: native moveTo waypoints only, while the key is held. The
   // movement lane is claimed for the duration and released on keyup/blur.
   const MOVE_KEYS=Object.freeze({KeyW:[0,1],KeyS:[0,-1],KeyA:[-1,0],KeyD:[1,0]});
@@ -3437,6 +3520,13 @@ __esmLocal175=tqActiveExtraIds;
   // by the previous instance would keep casting from the old state (and the new
   // one could add a second). Kill it through the global handle, never by name.
   if(W.__KVPV_SKILL_AUTO_TIMER!=null){try{clearInterval(W.__KVPV_SKILL_AUTO_TIMER);}catch(_){}W.__KVPV_SKILL_AUTO_TIMER=null;}
+  // Same hazard, worse blast radius: N stream timers left alive by the previous
+  // instance would keep hammering the pinned skill from a dead closure. Kill
+  // every slot through the global handle before the new closure starts.
+  if(Array.isArray(W.__KVPV_SKILL_STREAM_TIMERS)){
+    for(const t of W.__KVPV_SKILL_STREAM_TIMERS){if(t!=null){try{clearTimeout(t);}catch(_){}}}
+  }
+  W.__KVPV_SKILL_STREAM_TIMERS=null;
   if(W.__KVPV_SKILL_HOTKEY_LISTENER)W.removeEventListener('keydown',W.__KVPV_SKILL_HOTKEY_LISTENER,true);
   if(W.__KVPV_SKILL_HOTKEY_KEY)W.removeEventListener('keydown',W.__KVPV_SKILL_HOTKEY_KEY,true);
   if(W.__KVPV_SKILL_HOTKEY_KEYUP)W.removeEventListener('keyup',W.__KVPV_SKILL_HOTKEY_KEYUP,true);
@@ -3473,6 +3563,32 @@ __esmLocal175=tqActiveExtraIds;
           thTest.since=on?Date.now():0;
           thTest.lastReason=on?'armed':'off';
         }
+      }
+      // Pin one Tuyet Hoc id (0 = no pin). Applies to the sweep, press() and
+      // cast(), so a single-skill drain cannot be diluted by another ult.
+      if(next?.pinSkill!==undefined){
+        const id=Number(next.pinSkill);
+        if(!Number.isSafeInteger(id)||id<0||id>99999)throw Error('pinSkill must be an integer 0..99999');
+        if(id>0&&!isTuyetHocSkill(id))throw Error('pinSkill must be a Tuyet Hoc id');
+        thTest.pin=id;
+      }
+      // Multi-stream drain: streamsOn starts/stops N timers, streams resizes
+      // them, streamGapMs is the per-stream interval (0 = as fast as the
+      // event loop allows, still capped by the 1 ms cast gap).
+      if(next?.streamGapMs!==undefined){
+        const value=Number(next.streamGapMs);
+        if(!Number.isSafeInteger(value)||value<0||value>1000)throw Error('streamGapMs must be an integer 0..1000');
+        streamState.gapMs=value;
+      }
+      if(next?.streams!==undefined){
+        const value=Number(next.streams);
+        if(!Number.isSafeInteger(value)||value<1||value>12)throw Error('streams must be an integer 1..12');
+        if(streamState.on===true)startStreams(value,undefined,'resized');
+        else streamState.count=value;
+      }
+      if(typeof next?.streamsOn==='boolean'){
+        if(next.streamsOn===true)startStreams(streamState.count,undefined,'draining');
+        else stopStreams('off');
       }
       if(next?.autoIntervalMs!==undefined){
         const value=Number(next.autoIntervalMs);
@@ -3512,9 +3628,9 @@ __esmLocal175=tqActiveExtraIds;
         if(next.moveYSign!==1&&next.moveYSign!==-1)throw Error('Hotkey moveYSign must be 1 or -1');
         moveState.ySign=next.moveYSign;
       }
-      return {enabled:hotkeyState.enabled,keys:hotkeyState.keyEnabled,auto:autoState.on,autoIntervalMs:autoState.intervalMs,autoAttempts:autoState.attempts,gapMs:hotkeyState.gapMs,moveStep:moveState.step,moveRepeatMs:moveState.repeatMs,moveXSign:moveState.xSign,moveYSign:moveState.ySign,thOnly:thTest.on===true};
+      return {enabled:hotkeyState.enabled,keys:hotkeyState.keyEnabled,auto:autoState.on,autoIntervalMs:autoState.intervalMs,autoAttempts:autoState.attempts,gapMs:hotkeyState.gapMs,moveStep:moveState.step,moveRepeatMs:moveState.repeatMs,moveXSign:moveState.xSign,moveYSign:moveState.ySign,thOnly:thTest.on===true,pinSkill:Number(thTest.pin)||0,streamsOn:streamState.on===true,streams:streamState.count,streamGapMs:streamState.gapMs};
     },
-    status(){return {...hotkeyState,auto:{...autoState,timer:autoState.timer!==null},thTest:thTestStatus(),heldSkills:[...skillDown],map:{...HOTKEY_MAP},move:{...moveState,map:{...MOVE_KEYS}},manualLane:W.KVPV?.core?.scene?.combat?.status?.()?.lanes?.manual??null,transformed:W.KVPV_TRANSFORM10?.transformed?.()===true,note:'API trigger: press("Digit1".."Digit5"|"KeyQ") or cast(id); configure({auto:true}) lets the same chain fire itself every autoIntervalMs; configure({thOnly:true}) = test mode where only Tuyet Hoc is offered (basics suppressed in the sweep, Digit1..5 refused by the API); keyboard off by default (configure({keys:true})); WASD native moveTo while held'};}
+    status(){return {...hotkeyState,auto:{...autoState,timer:autoState.timer!==null},thTest:thTestStatus(),streams:streamStatus(),heldSkills:[...skillDown],map:{...HOTKEY_MAP},move:{...moveState,map:{...MOVE_KEYS}},manualLane:W.KVPV?.core?.scene?.combat?.status?.()?.lanes?.manual??null,transformed:W.KVPV_TRANSFORM10?.transformed?.()===true,note:'API trigger: press("Digit1".."Digit5"|"KeyQ") or cast(id); configure({auto:true}) lets the same chain fire itself every autoIntervalMs; configure({thOnly:true}) = test mode where only Tuyet Hoc is offered (basics suppressed in the sweep, Digit1..5 refused by the API); configure({pinSkill:1001..1008}) pins one Tuyet Hoc; configure({streamsOn:true,streams:1..12,streamGapMs:0..1000}) drains that pin from N self-rescheduling timers; keyboard off by default (configure({keys:true})); WASD native moveTo while held'};}
   });
   function setTianQuanMpackExtras(enabled=true){
     tqMpack.enabled=enabled===true;
@@ -6440,6 +6556,7 @@ __esmLocal398=recoverFarRing;
       // casting from a dead closure.
       if(autoState.timer!==null){clearInterval(autoState.timer);autoState.timer=null;}
       autoState.on=false;autoState.reason='off';W.__KVPV_SKILL_AUTO_TIMER=null;
+      if(streamState.on===true||streamState.timers.some(t=>t!=null))stopStreams('stopped');
 
       restoreSpeedClips();
       W.KVPV_MOVE_ATTACK?.endCenterTap?.();
