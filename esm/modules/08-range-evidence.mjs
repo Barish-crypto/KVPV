@@ -3176,8 +3176,14 @@ __esmLocal175=tqActiveExtraIds;
   function runSkillCast(picked,now,via){
     if(now-hotkeyState.lastAt<hotkeyState.gapMs)return {ok:false,reason:'hotkey_gap'};
     if(!picked.form&&isTuyetHocSkill(picked.id)&&thCooldownLeft(picked.id,picked.rows,now)>0)return {ok:false,reason:'tuyet_hoc_cooldown'};
+    // Split, not one lumped 'native_gate': the four conditions have completely
+    // different fixes (get a target / pick another / move in / wait), and the
+    // dashboard only shows the reason string. Order is unchanged.
     const r=role(),target=r.c?.target;
-    if(!target||r.c?.isValidTarget?.()===false||r.c?.isValidRange?.()===false||r.c?.isCooldown?.()===true)return {ok:false,reason:'native_gate'};
+    if(!target)return {ok:false,reason:'no_target'};
+    if(r.c?.isValidTarget?.()===false)return {ok:false,reason:'target_invalid'};
+    if(r.c?.isValidRange?.()===false)return {ok:false,reason:'out_of_range'};
+    if(r.c?.isCooldown?.()===true)return {ok:false,reason:'native_cooldown'};
     const dispatcher=W.KVPV?.core?.scene?.combat;
     if(dispatcher?.forceClaim?.('08-manual-hotkey',100,'manual')!==true)return {ok:false,reason:'manual_lane_busy'};
     hotkeySweep.pending={id:picked.id,at:now};
