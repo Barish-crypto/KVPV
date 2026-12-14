@@ -4,7 +4,7 @@ const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {execFile}=require('node:child_process');
 const root=path.resolve(__dirname,'..');
 const {readArtifact}=require('./project.cjs');
-const {isExpectedRemote,checkApproval,recordPending,clearPending,acquireUpdateLock}=require('./update-approval.cjs');
+const {isExpectedRemote,checkApproval,recordPending,clearPending,acquireUpdateLock,checkQuarantine,recordFailedUpdate,clearFailedUpdate,consumeApproval}=require('./update-approval.cjs');
 const gitCandidates=[
  process.env.KVPV_GIT_PATH,
  'git',
@@ -22,7 +22,7 @@ const run=(cmd,args,cwd=root,timeout=180000)=>new Promise((resolve,reject)=>
 let inFlight=false;
 async function update(){
  if(inFlight)return {status:'busy'};
- inFlight=true;let scratch='',added=false,releaseLock=null;
+ inFlight=true;let scratch='',added=false,releaseLock=null,approvedHead='',stage='check';
  try{
   // Shared with git-sync/auto-pull.cjs: the two updaters must never race.
   releaseLock=acquireUpdateLock(root);
@@ -39,18 +39,24 @@ async function update(){
   await run('git',['fetch','--no-tags','origin','main']);
   const local=await run('git',['rev-parse','HEAD']);
   const remoteHead=await run('git',['rev-parse','FETCH_HEAD']);
-  if(local===remoteHead)return {status:'current',head:local.slice(0,12)};
+  if(local===remoteHead){clearPending(root);if(checkQuarantine(root,local).quarantined)clearFailedUpdate(root);return {status:'current',head:local.slice(0,12)};}
   const ancestor=await run('git',['merge-base',local,remoteHead]);
   if(ancestor!==local)return {status:'diverged_keep_local'};
   // Approval gate BEFORE executing any code from the new commit: build.cjs in
   // the scratch worktree runs with the user's rights, so "verify first" is
   // not a sandbox. Without approval (or explicit KVPV_UPDATE_AUTO=1 opt-in)
   // the fetched commit is only recorded as pending, never built or merged.
+  const quarantine=checkQuarantine(root,remoteHead);
+  if(quarantine.quarantined){
+    recordPending(root,{from:local,to:remoteHead});
+    return {status:'quarantined',head:remoteHead.slice(0,12),current:local.slice(0,12),error:quarantine.reason,failures:quarantine.failures};
+  }
   const approval=checkApproval(root,remoteHead);
   if(!approval.approved){
     recordPending(root,{from:local,to:remoteHead});
     return {status:'pending_approval',head:remoteHead.slice(0,12),current:local.slice(0,12)};
   }
+  approvedHead=remoteHead;stage='build';
   scratch=fs.mkdtempSync(path.join(os.tmpdir(),'kvpv-update-'));
   await run('git',['worktree','add','--detach',scratch,remoteHead]);
   added=true;
@@ -59,10 +65,20 @@ async function update(){
   readArtifact(scratch);
   if(await run('git',['status','--porcelain'])!=='')return {status:'changed_during_build'};
   if(await run('git',['rev-parse','HEAD'])!==local)return {status:'head_changed'};
+  stage='merge';
   await run('git',['merge','--ff-only',remoteHead]);
-  clearPending(root);
+  clearPending(root);clearFailedUpdate(root);consumeApproval(root,remoteHead);
   return {status:'updated',head:remoteHead.slice(0,12)};
- }catch(e){const message=String(e.message||e);return /spawn git ENOENT|ENOENT.*git/i.test(message)?{status:'git_not_installed',error:'Git for Windows not found; install Git or set KVPV_GIT_PATH'}:{status:'kept_current',error:message.slice(0,500)};}
+ }catch(e){const message=String(e.message||e);
+  // A build/verify/merge failure of an approved SHA quarantines it and
+  // consumes the approval: no 5-minute retry loop. DUYET_CAP_NHAT.bat
+  // re-approving the same SHA is the only way back.
+  if(approvedHead&&(stage==='build'||stage==='merge')){
+    const failed=recordFailedUpdate(root,{sha:approvedHead,reason:stage+': '+message.slice(0,400)});
+    consumeApproval(root,approvedHead);
+    return {status:'quarantined',head:approvedHead.slice(0,12),error:message.slice(0,500),failures:failed?failed.failures:1};
+  }
+  return /spawn git ENOENT|ENOENT.*git/i.test(message)?{status:'git_not_installed',error:'Git for Windows not found; install Git or set KVPV_GIT_PATH'}:{status:'kept_current',error:message.slice(0,500)};}
  finally{
   if(added)try{await run('git',['worktree','remove','--force',scratch]);}catch(_){}
   if(scratch)try{fs.rmSync(scratch,{recursive:true,force:true});}catch(_){}

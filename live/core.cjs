@@ -37,6 +37,20 @@ class CDP extends EventEmitter{
 
 function gameURL(url){try{const u=new URL(url);return /^https?:$/.test(u.protocol)&&u.hostname==='play.choingay.vn'&&/^\/1046(?:\/|$)/.test(u.pathname);}catch(_){return false;}}
 
+/* attachAll discovery without the `tabs` permission: chrome.debugger
+ * .getTargets() already returns url+tabId for every page, including inactive
+ * alt-account tabs whose tab.url is undefined without host permission. */
+function gameTabCandidates(targets){
+  const seen=new Set(),out=[];
+  for(const t of Array.isArray(targets)?targets:[]){
+    if(t?.type!=='page'||!Number.isInteger(t.tabId)||t.tabId<0||seen.has(t.tabId))continue;
+    if(!gameURL(t.url))continue;
+    seen.add(t.tabId);out.push(t.tabId);
+    if(out.length>=32)break;
+  }
+  return out;
+}
+
 function frameIds(tree,out=new Set()){if(tree?.frame?.id)out.add(tree.frame.id);for(const child of tree?.childFrames||[])frameIds(child,out);return out;}
 const heartbeatLeaseMs=120000;
 /* Target.getTargets + Page.getFrameTree for every page and iframe used to run
@@ -95,7 +109,7 @@ class GameBridge{
     // page-main-thread work. The stamp itself is also cached by array identity:
     // stringifying that profile once per pump was needless host work. Topology
     // is cached for TOPOLOGY_TTL_MS so the pump does not re-enumerate targets.
-    this.contextInjections=new Map();this.topology=null;this.wakeAt=new Map();
+    this.contextInjections=new Map();this.topology=null;this.wakeAt=new Map();this.contextBuilds=new Map();this.buildReloads=new Map();this.attemptFailures=new Map();
     // A tab whose frozen __KVPV_OWN_ACTOR_ID belongs to another actor can never
     // accept a profile or a new bundle. Reload it once instead of leaving the
     // main account permanently idle while the clone tab keeps working. The
@@ -110,9 +124,9 @@ class GameBridge{
 
       if(m.method==='Runtime.executionContextCreated'&&p.context?.auxData?.isDefault===true){const c=p.context;this.contexts.set(sid+'/'+c.id,{...c,sessionId:sid});}
 
-      if(m.method==='Runtime.executionContextDestroyed'){const key=sid+'/'+p.executionContextId;this.contexts.delete(key);this.contextActors.delete(key);this.attempts.delete(key);this.errors.delete(key);this.inFlight.delete(key);this.contextInjections.delete(key);}
+      if(m.method==='Runtime.executionContextDestroyed'){const key=sid+'/'+p.executionContextId;this.contexts.delete(key);this.contextActors.delete(key);this.attempts.delete(key);this.errors.delete(key);this.inFlight.delete(key);this.contextInjections.delete(key);this.contextBuilds.delete(key);}
 
-      if(m.method==='Runtime.executionContextsCleared')for(const [key,c]of this.contexts)if(c.sessionId===sid){this.contexts.delete(key);this.contextActors.delete(key);this.attempts.delete(c.uniqueId||key);this.errors.delete(c.uniqueId||key);this.inFlight.delete(key);this.contextInjections.delete(key);}
+      if(m.method==='Runtime.executionContextsCleared')for(const [key,c]of this.contexts)if(c.sessionId===sid){this.contexts.delete(key);this.contextActors.delete(key);this.attempts.delete(c.uniqueId||key);this.errors.delete(c.uniqueId||key);this.inFlight.delete(key);this.contextInjections.delete(key);this.contextBuilds.delete(key);}
 
       if(m.method==='Target.detachedFromTarget')this.removeSession(p.sessionId);
 
@@ -120,7 +134,7 @@ class GameBridge{
 
   }
 
-  removeSession(sid){this.wakeAt.delete(sid);for(const [id,s]of this.targets)if(s===sid)this.targets.delete(id);for(const [key,c]of this.contexts)if(c.sessionId===sid){this.contexts.delete(key);this.contextActors.delete(key);this.attempts.delete(c.uniqueId||key);this.errors.delete(c.uniqueId||key);this.inFlight.delete(key);this.contextInjections.delete(key);}}
+  removeSession(sid){this.wakeAt.delete(sid);for(const [id,s]of this.targets)if(s===sid)this.targets.delete(id);for(const [key,c]of this.contexts)if(c.sessionId===sid){this.contexts.delete(key);this.contextActors.delete(key);this.attempts.delete(c.uniqueId||key);this.errors.delete(c.uniqueId||key);this.inFlight.delete(key);this.contextInjections.delete(key);this.contextBuilds.delete(key);}}
 
   async attach(info){const cached=this.targets.get(info.targetId);
 
@@ -177,6 +191,8 @@ class GameBridge{
       // still switching actors or waiting for revive.
       if(state?.actor)this.contextActors.set(key,{actor:String(state.actor),ready:state.ready===true,at:Date.now()});
       else this.contextActors.delete(key);
+      if(state?.actor&&state.loaded)this.contextBuilds.set(key,{actor:String(state.actor),build:String(state.loaded),at:Date.now()});
+      else if(!state?.actor)this.contextBuilds.delete(key);
       // Top/other frames have no game actor; install the one-way key bridge
       // there so physical WASD/skill keys reach the game iframe even when the
       // top document owns focus. The game frame itself is never re-injected.
@@ -195,12 +211,21 @@ class GameBridge{
       if(!state?.ready)return;
       const runtime=payload?.byActor?.get(String(state.actor))||payload;
 
-      // User order: never auto Page.reload when the host delivers a newer build.
-      // Keep the live runtime as-is until the user F5s / reloads the tab manually.
-      // Do not inject over a different build (append would duplicate timers/heap).
+      // Approved update delivered a newer build: re-inject it without manual
+      // F5. Injecting over the old runtime would duplicate timers/heap, so
+      // reload the tab once (bounded per session+from->to, 60 s cooldown);
+      // the fresh context then takes the new bundle on the next pump.
       if(runtime.build&&state.loaded&&String(state.loaded)!==String(runtime.build)){
         this.attempts.delete(context.uniqueId||key);
-        this.log('BUILD STALE '+String(state.loaded)+' → '+String(runtime.build)+' (auto reload off; F5 thủ công)');
+        const reloadKey=String(context.sessionId||key)+'|'+String(state.loaded)+'->'+String(runtime.build);
+        const now=Date.now();
+        if(now-Number(this.buildReloads.get(reloadKey)||0)>=60000){
+          if(this.buildReloads.size>64)for(const [stored,at]of this.buildReloads)if(now-at>60000)this.buildReloads.delete(stored);
+          this.buildReloads.set(reloadKey,now);
+          this.log('BUILD UPDATE '+String(state.loaded)+' → '+String(runtime.build)+' (tự tải lại tab để nạp bản mới)');
+          try{await this.cdp.send('Page.reload',{ignoreCache:false},context.sessionId);}
+          catch(error){this.log('BUILD UPDATE RELOAD ERROR: '+String(error?.message||error));}
+        }
         return;
       }
 
@@ -220,17 +245,39 @@ class GameBridge{
       const attemptKey=context.uniqueId||key;
       if(state.loaded===runtime.build){if(this.attempts.get(attemptKey)!==runtime.build){this.attempts.set(attemptKey,runtime.build);this.log('READY '+runtime.build+' actor '+state.actor);}return;}
       if(this.attempts.get(attemptKey)===runtime.build)return;
+      const failedAt=Number(this.attemptFailures.get(attemptKey+'|'+runtime.build)||0);
+      if(Date.now()-failedAt<15000)return;
 
-      this.attempts.set(attemptKey,runtime.build);
       const result=await this.evaluate(context,injection(runtime.full,runtime.build));
-      if(result?.loaded===runtime.build)this.log('LOADED '+runtime.build+' actor '+state.actor);
+      if(result?.loaded===runtime.build){
+        this.attempts.set(attemptKey,runtime.build);
+        this.attemptFailures.delete(attemptKey+'|'+runtime.build);
+        this.contextBuilds.set(key,{actor:String(state.actor),build:String(runtime.build),at:Date.now()});
+        this.log('LOADED '+runtime.build+' actor '+state.actor);
+      }else{
+        this.attemptFailures.set(attemptKey+'|'+runtime.build,Date.now());
+        this.log('LOAD NOT READY '+runtime.build+' actor '+state.actor+' (thử lại sau 15s)');
+      }
 
     }catch(e){const attemptKey=context.uniqueId||key,message=String(e.message||e).slice(0,350);
 
       if(/uniqueContextId not found|Cannot find context|Execution context was destroyed|Target closed/i.test(message)){this.attempts.delete(attemptKey);return;}
+      this.attemptFailures.set(attemptKey+'|'+String(payload?.build||''),Date.now());
 
       if(this.errors.get(attemptKey)!==message){this.errors.set(attemptKey,message);this.log('FRAME ERROR: '+message);}}
 
+  }
+
+  /* Per-tab visibility: which build each actor context is actually running. */
+  statusBuilds(){
+    const now=Date.now(),out=[],seen=new Set();
+    for(const [key,record]of this.contextBuilds){
+      if(now-record.at>heartbeatLeaseMs)continue;
+      const id=record.actor+'|'+record.build;
+      if(seen.has(id))continue;
+      seen.add(id);out.push({actor:record.actor,build:record.build});
+    }
+    return out;
   }
 
   async truTienAction(action){
@@ -359,4 +406,4 @@ class GameBridge{
 
 }
 
-module.exports={CDP,GameBridge,gameURL,frameIds,probe,injection};
+module.exports={CDP,GameBridge,gameURL,gameTabCandidates,frameIds,probe,injection};

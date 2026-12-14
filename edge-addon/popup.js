@@ -15,9 +15,20 @@ async function runMonitor(){try{const r=await chrome.runtime.sendMessage({type:'
   return `<div class="char-card"><div class="char-head"><span>${esc(title)}</span><span class="char-map">${esc(c.map+badge)}</span></div><table class="mod-table">${body}</table></div>`;
  }).join('');}catch(e){monitorOutput.textContent=e.message;}}
 
+function syncLines(r){
+ const lines=[r.nativeState,r.reason];
+ lines.push('Build trên đĩa: '+(r.diskBuild||r.build||'—')+(r.commit?' @ commit '+r.commit:''));
+ const running=(r.allTabs||[]).flatMap(t=>(t.runningBuilds||[]).map(b=>'tab '+t.tabId+' · acc '+b.actor+' · build '+b.build));
+ lines.push(running.length?'Tab đang chạy:\n'+running.join('\n'):'Tab đang chạy: chưa nhận diện được build trong tab');
+ if(r.pending)lines.push('⏳ Chờ phê duyệt: commit '+r.pending.sha+' — chạy DUYET_CAP_NHAT.bat');
+ if(r.failed)lines.push('⛔ Commit '+r.failed.sha+' fail/quarantine ('+r.failed.failures+' lần): '+r.failed.reason+' — chạy DUYET_CAP_NHAT.bat để duyệt lại');
+ if(r.inputClick?.enabled)lines.push('Click cấp trình duyệt: đang bật ('+(r.inputClick.reason||'')+')');
+ if(r.history?.length)lines.push('Gần đây: '+r.history.join(' · '));
+ return lines.join('\n');
+}
 async function run(type){try{const r=await chrome.runtime.sendMessage({type,tabId});if(!r?.ok)throw Error(r?.error||'Không có phản hồi');
 
- output.textContent=r.result.nativeState+'\n'+r.result.reason;}catch(e){output.textContent=e.message;}}
+ output.textContent=syncLines(r.result);}catch(e){output.textContent=e.message;}}
 
 async function runTruTien(type){try{const r=await chrome.runtime.sendMessage({type,tabId});if(!r?.ok)throw Error(r?.error||'Không có phản hồi');
  const state=r.result.truTien;

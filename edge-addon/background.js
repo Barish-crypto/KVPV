@@ -12,7 +12,7 @@ const PUMP_INTERVAL_MS=2000,PUMP_TAB_TIMEOUT_MS=3000,PROFILE_PUMP_DEBOUNCE_MS=25
 
 const tabs=new Map(),desiredTabs=new Set(),core=self.KVPV_EDGE_CORE;
 
-let desktopControls=[],port=null,payload=null,transfer=null,profilesReady=false,nativeState='Chưa kết nối bộ theo dõi',queue=Promise.resolve(),busy=false,pumpAgain=false,reconnectTimer=null,reconnectDelay=1000,stableConnectionTimer=null,lastNativeAt=0,pumpTimer=null;
+let desktopControls=[],port=null,payload=null,transfer=null,profilesReady=false,nativeState='Chưa kết nối bộ theo dõi',syncState=null,queue=Promise.resolve(),busy=false,pumpAgain=false,reconnectTimer=null,reconnectDelay=1000,stableConnectionTimer=null,lastNativeAt=0,pumpTimer=null;
 let restoreTimer=null,restorePromise=null;
 const desiredTabsReady=(async()=>{
   const [local,session]=await Promise.all([chrome.storage.local.get('kvpvDesiredTabs'),chrome.storage.session.get('kvpvDesiredTabs')]);
@@ -44,7 +44,19 @@ class Adapter{
 
 }
 
-function report(tab){return {nativeState,build:payload?.build||null,attached:!!tab,reason:tab?.reason||'Chưa gắn vào tab này',history:tab?.history.slice(-4)||[],inputClick:tab?.input?.status?.()??{enabled:false}};}
+function tabBuilds(entry){try{return entry?.bridge?.statusBuilds?.()||[];}catch(_){return [];}}
+function report(tab){return {nativeState,build:payload?.build||null,commit:payload?.commit||syncState?.commit||'',diskBuild:syncState?.diskBuild||payload?.build||null,
+ pending:syncState?.pending||null,failed:syncState?.failed||null,
+ runningBuilds:tabBuilds(tab),
+ allTabs:Array.from(tabs,([tabId,entry])=>({tabId,reason:entry.reason,runningBuilds:tabBuilds(entry)})),
+ attached:!!tab,reason:tab?.reason||'Chưa gắn vào tab này',history:tab?.history.slice(-4)||[],inputClick:tab?.input?.status?.()??{enabled:false}};}
+function updateBadge(){
+  try{
+    if(syncState?.failed){chrome.action.setBadgeText({text:'!'});chrome.action.setBadgeBackgroundColor({color:'#b3261e'});chrome.action.setTitle({title:'KVPV: commit '+syncState.failed.sha+' fail/quarantine — chạy DUYET_CAP_NHAT.bat để duyệt lại'});}
+    else if(syncState?.pending){chrome.action.setBadgeText({text:'1'});chrome.action.setBadgeBackgroundColor({color:'#e65100'});chrome.action.setTitle({title:'KVPV: commit '+syncState.pending.sha+' chờ phê duyệt — chạy DUYET_CAP_NHAT.bat'});}
+    else{chrome.action.setBadgeText({text:''});chrome.action.setTitle({title:'KVPV đồng bộ'});}
+  }catch(_){}
+}
 
 async function persistDesiredTabs(){
 
@@ -178,9 +190,11 @@ async function receive(m){
 
   if(m.type==='state'){nativeState=m.text;return;}
 
+  if(m.type==='syncState'){syncState={diskBuild:typeof m.diskBuild==='string'?m.diskBuild:'',commit:typeof m.commit==='string'?m.commit:'',pending:m.pending&&typeof m.pending.sha==='string'?m.pending:null,failed:m.failed&&typeof m.failed.sha==='string'?m.failed:null};updateBadge();return;}
+
   if(m.type==='begin'){
 
-    if(!Number.isInteger(m.chunks)||m.chunks<1||m.chunks>128||!Number.isInteger(m.bytes)||m.bytes<1||m.bytes>16000000||!/^[a-f0-9]{64}$/.test(m.sha256)||!/^[a-f0-9]{12}$/.test(m.build)||m.actor!==null&&!(typeof m.actor==='string'&&/^[1-9]\d{4,24}$/.test(m.actor))||!Array.isArray(m.modules)||m.modules.length>128||m.modules.some(file=>typeof file!=='string'))throw Error('Manifest không hợp lệ');
+    if(!Number.isInteger(m.chunks)||m.chunks<1||m.chunks>128||!Number.isInteger(m.bytes)||m.bytes<1||m.bytes>16000000||!/^[a-f0-9]{64}$/.test(m.sha256)||!/^[a-f0-9]{12}$/.test(m.build)||(m.commit!==undefined&&m.commit!==''&&!/^[a-f0-9]{7,40}$/.test(m.commit))||m.actor!==null&&!(typeof m.actor==='string'&&/^[1-9]\d{4,24}$/.test(m.actor))||!Array.isArray(m.modules)||m.modules.length>128||m.modules.some(file=>typeof file!=='string'))throw Error('Manifest không hợp lệ');
 
     transfer={...m,parts:[],received:0};return;
 
@@ -206,11 +220,11 @@ async function receive(m){
 
     if(digest!==t.sha256)throw Error('FULL sai hash');
 
-    const received={build:t.build,full:new TextDecoder('utf-8',{fatal:true}).decode(bytes),modules:t.modules};
+    const received={build:t.build,commit:t.commit||'',full:new TextDecoder('utf-8',{fatal:true}).decode(bytes),modules:t.modules};
     if(t.actor===null)payload={...received,byActor:new Map()};
     else if(payload)payload.byActor.set(t.actor,received);
     else throw Error('Thiếu FULL nền trước bundle nhân vật');
-    nativeState='Đã kiểm thử · FULL '+received.build;if(profilesReady)schedulePump();
+    nativeState='Đã kiểm thử · FULL '+received.build+(received.commit?' @ '+received.commit:'');if(profilesReady)schedulePump();
 
   }
 
@@ -249,7 +263,10 @@ async function detach(tabId){await desiredTabsReady;desiredTabs.delete(tabId);aw
 
 async function attachAll(){
 
-  const candidates=(await chrome.tabs.query({})).filter(tab=>core.gameURL(tab.url)).slice(0,32);
+  /* No `tabs` permission: inactive alt tabs have tab.url===undefined.
+     debugger.getTargets() already carries url+tabId for every page. */
+  const candidateIds=core.gameTabCandidates(await chrome.debugger.getTargets());
+  const candidates=candidateIds.map(id=>({id}));
 
   const results=[];
   // Attaching 32 tabs at once used to saturate CDP and drop the native port.

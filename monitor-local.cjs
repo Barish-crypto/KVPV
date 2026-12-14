@@ -975,7 +975,7 @@ function render(){
     else if(Number.isFinite(c.hpPct)&&c.hpPct<=30){hasCrit=true;alertItems.push((c.name||('ID '+c.actor))+': HP thấp '+c.hpPct+'%');}
     const errCount=Array.isArray(c.initErrors)?c.initErrors.length:0;
     if(errCount){hasCrit=true;alertItems.push((c.name||('ID '+c.actor))+': '+errCount+' lỗi init');}
-    if(c.buildId&&r.latestBuildId&&c.buildId!==r.latestBuildId)alertItems.push((c.name||('ID '+c.actor))+': bản cũ #'+c.buildId+' (cần F5 #'+r.latestBuildId+')');
+    if(c.buildId&&r.latestBuildId&&c.buildId!==r.latestBuildId)alertItems.push((c.name||('ID '+c.actor))+': bản cũ #'+c.buildId+' (đĩa #'+r.latestBuildId+', tab sẽ tự tải lại để nạp)');
     const hpBadge=c.isDead
       ?'<span class="badge off">ĐÃ CHẾT</span>'
       :(Number.isFinite(c.hpPct)?'<span class="badge '+(c.hpPct<=30?'off':(c.hpPct<=65?'warn':'ok'))+'">HP '+c.hpPct+'%</span>':'');
@@ -992,7 +992,7 @@ function render(){
       c.dailyJob?'<span class="badge" title="KVPV_DAILY đang chạy">Daily: '+esc(c.dailyJob)+'</span>':'',
       c.redDotPending?'<span class="badge" title="KVPV_RED_DOT_MODULE đang xử lý">Chấm đỏ: '+esc(c.redDotPending)+'</span>':'',
       c.buildId?(r.latestBuildId&&c.buildId!==r.latestBuildId
-        ?'<span class="badge warn" title="Bản cũ — bấm F5 tab game để nạp #'+esc(r.latestBuildId)+'">#'+esc(c.buildId)+' (cần F5)</span>'
+        ?'<span class="badge warn" title="Bản cũ — tab tự tải lại để nạp #'+esc(r.latestBuildId)+'">#'+esc(c.buildId)+' (cần F5)</span>'
         :'<span class="badge" title="Đang chạy đúng bản build mới nhất">#'+esc(c.buildId)+'</span>'):'',
       '<span class="badge '+rkCls+'"'+rkTitle+'>'+esc(rkText)+'</span>',
       (Number.isFinite(c.askGapMs)&&c.askGapMs!==100)?'<span class="badge" title="KVPV_ASK_GAP_MS">Gap '+c.askGapMs+'ms</span>':'',

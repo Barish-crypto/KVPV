@@ -11,7 +11,7 @@
    if(!state.enabled||state.busy)return;state.busy=true;const token=generation;let installed=null,pressed=false,point=null;
    const alive=()=>state.enabled&&generation===token;
    try{
-    const tab=await chrome.tabs.get(entry.adapter.tabId);if(!gameURL(tab.url)){setEnabled(false);state.reason='left_game_url';return;}
+    const tab=await chrome.tabs.get(entry.adapter.tabId).catch(()=>null);if(!gameURL(tab?.url||entry.adapter.url)){setEnabled(false);state.reason='left_game_url';return;}
     const root=(await send('Page.getFrameTree',{})).frameTree;
     if(!root?.frame?.id){state.skipped++;state.reason='waiting_frame_tree';return;}
     const frames=new Set([root.frame.id,...(root.childFrames||[]).map(f=>f.frame.id)]);
@@ -39,7 +39,7 @@
     const stamp=String(Date.now())+'-'+token;
     const installedOK=await entry.bridge.evaluate(context,`(() => {const actor=String(window._Ba?._rJ?._O$?.ins?.actorId??'');if(actor!==${JSON.stringify(value.actor)})return false;const old=window.__KVPV_INPUT_CHECK;if(old?.fn)document.removeEventListener('click',old.fn,true);const s={stamp:${JSON.stringify(stamp)},trusted:null};s.fn=e=>{if(Math.abs(e.clientX-${value.x})<2&&Math.abs(e.clientY-${value.y})<2&&e.target?.tagName==='CANVAS')s.trusted=e.isTrusted;};document.addEventListener('click',s.fn,true);window.__KVPV_INPUT_CHECK=s;window.__KVPV_SELF_CLICK={stamp:${JSON.stringify(stamp)},x:${JSON.stringify(value.x)},y:${JSON.stringify(value.y)},at:Date.now()};window.KVPV_FRAME_CLICK?.stop?.();return true;})()`);
     if(!installedOK)return;installed={context,stamp};
-    const latest=await chrome.tabs.get(entry.adapter.tabId);if(!alive()||!gameURL(latest.url))return;
+    const latest=await chrome.tabs.get(entry.adapter.tabId).catch(()=>null);if(!alive()||!gameURL(latest?.url||entry.adapter.url))return;
     await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:point.x,y:point.y,button:'none',buttons:0});
     if(!alive())return;
     pressed=true;

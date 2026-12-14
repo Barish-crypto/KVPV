@@ -59,7 +59,7 @@ var TOKEN="__KVPV_LOCAL_TOKEN__";
 function raw(p,data){var o=data===undefined?{method:"GET"}:{method:"POST",headers:{"content-type":"application/json","x-kvpv-token":TOKEN},body:JSON.stringify(data)};return fetch(p,o).then(function(r){return r.json().then(function(j){if(!r.ok||!j||j.ok!==true)throw Error(j&&j.error||"server_error");return j})})}
 function api(p,data){return raw(p,data).then(function(j){return j.state})}
 function err(e){el("err").textContent=e?String(e.message||e):""}
-function renderBuild(){var box=el("build"),b=state&&state.build;if(!box||!b)return;var full=String(b.buildId||""),ext=String(b.extensionBuildId||"");box.textContent="full "+(full?full.slice(0,12):"—")+(ext?" · ext "+ext.slice(0,12):"");box.title="FULL build: "+(full||"—")+"\nESM build: "+(ext||"—")+"\n"+(b.file||"")+"\nReload extension sau khi build để nạp bản mới."}
+function renderBuild(){var box=el("build"),b=state&&state.build;if(!box||!b)return;var full=String(b.buildId||""),ext=String(b.extensionBuildId||"");box.textContent="đĩa full "+(full?full.slice(0,12):"—")+(ext?" · ext "+ext.slice(0,12):"")+(b.pending?" · ⏳ chờ duyệt "+b.pending:"")+(b.failed?" · ⛔ quarantine "+b.failed.sha:"");box.title="Build TRÊN ĐĨA (MANIFEST), chưa chắc là build đang chạy trong tab — xem popup extension.\nFULL build: "+(full||"—")+"\nESM build: "+(ext||"—")+"\n"+(b.file||"")+(b.pending?"\nChờ phê duyệt commit "+b.pending+" — chạy DUYET_CAP_NHAT.bat":"")+(b.failed?"\nCommit "+b.failed.sha+" fail/quarantine: "+b.failed.reason:"")}
 function renderHistory(){var h=state&&state.history,sum=el("histSum"),undo=el("undo"),good=el("restoreGood");if(sum)sum.textContent=h?(h.entries?h.entries+" bước undo · gần nhất: "+(h.lastLabel||"—"):"chưa có undo")+(h.good?" · có bản tốt":""):"…";if(undo)undo.disabled=busy||!h||!h.canUndo;if(good)good.disabled=busy||!h||!h.good}
 function historyAction(url,data,message,confirmText){if(busy)return;if(confirmText&&!window.confirm(confirmText))return;lock(true);err("");api(url,data).then(apply).catch(err).finally(function(){lock(false);var note=el("histNote");if(note)note.textContent=message||""})}
 function renderCompare(){var box=el("cmp"),sum=el("cmpSum"),list=el("cmpList"),a=el("cmpA"),b=el("cmpB"),copy=el("cmpCopy");if(!box||!sum||!list||!a||!b)return;var ids=state.actors.map(function(x){return x.actor});function fill(sel,keep,fallback){sel.replaceChildren.apply(sel,ids.map(function(id){var o=document.createElement("option");o.value=id;o.textContent=id;return o}));sel.value=ids.indexOf(keep)>=0?keep:(fallback||ids[0]||"");return sel.value}var av=fill(a,a.value),bv=fill(b,b.value===av?ids.find(function(id){return id!==av}):b.value);if(copy){copy.disabled=busy||!av||!bv||av===bv;copy.textContent="Copy "+av+" → "+bv;copy.onclick=function(){historyAction("/api/copy-profile",{from:av,to:bv},"Đã copy module + scopeLock từ "+av+" sang "+bv+".","Copy cấu hình từ "+av+" sang "+bv+"? Các thiết lập riêng của "+bv+" giữ nguyên.")}}if(av===bv){sum.textContent="Chọn hai actor khác nhau";list.innerHTML='<div class="empty">Chọn hai nhân vật khác nhau để so sánh.</div>';return}var pa=state.actors.find(function(x){return x.actor===av}),pb=state.actors.find(function(x){return x.actor===bv});if(!pa||!pb)return;var diffs=state.modules.filter(function(x){return (pa.modules[x.file]===true)!==(pb.modules[x.file]===true)});var scopeDiff=pa.scopeLock!==pb.scopeLock;sum.textContent=diffs.length+" module khác"+(scopeDiff?" · scopeLock "+pa.scopeLock+" → "+pb.scopeLock:"");if(!diffs.length&&!scopeDiff){list.innerHTML='<div class="empty">Hai profile giống nhau.</div>';return}var nodes=diffs.map(function(x){var d=document.createElement("div");d.className="cmp-item";var n=document.createElement("div");n.className="n";var s=document.createElement("strong");s.textContent=x.file;var t=document.createElement("span");t.textContent=x.label+" · "+(pa.modules[x.file]?"bật":"tắt")+" → "+(pb.modules[x.file]?"bật":"tắt");n.append(s,t);var tag=document.createElement("span");tag.className="tag "+(pa.modules[x.file]?"on":"warn");tag.textContent=pa.modules[x.file]?"chỉ A":"chỉ B";d.append(n,tag);return d});list.replaceChildren.apply(list,nodes)}
@@ -132,15 +132,22 @@ async function body(req) {
 }
 
 function buildInfo(root) {
+  // Disk build (MANIFEST) is NOT necessarily the build running in the tab;
+  // the popup shows per-tab running builds. Pending/failed come from the
+  // updater state files so a stuck sync is visible here too.
+  let sync = { pending: null, failed: null };
+  try { sync = require('../live/update-approval.cjs').readSyncState(root); } catch (_) {}
   try {
     const manifest = JSON.parse(fs.readFileSync(path.join(root, 'MANIFEST.json'), 'utf8'));
     return {
       buildId: String(manifest.buildId || ''),
       extensionBuildId: String(manifest.extension?.buildId || ''),
-      file: String(manifest.file || '')
+      file: String(manifest.file || ''),
+      pending: sync.pending ? sync.pending.sha.slice(0, 12) : null,
+      failed: sync.failed ? { sha: sync.failed.sha.slice(0, 12), reason: sync.failed.reason, failures: sync.failed.failures } : null
     };
   } catch (_) {
-    return { buildId: '', extensionBuildId: '', file: '' };
+    return { buildId: '', extensionBuildId: '', file: '', pending: null, failed: null };
   }
 }
 

@@ -74,6 +74,90 @@ function clearPending(root) {
   try { fs.unlinkSync(path.join(stateDir(root), 'pending-update.json')); } catch (_) {}
 }
 
+// --- Quarantine for a bad approved SHA -------------------------------------
+// If an approved commit fails build/verify, retrying it every poll (60 s
+// git-sync / 5 min host) loops forever: merge, fail, rollback, repeat. The
+// failure is recorded here and the approval is consumed, so the same SHA is
+// never retried until the user explicitly re-approves it with
+// DUYET_CAP_NHAT.bat (approve() clears the quarantine). A newer commit (a
+// different SHA) is never blocked by an older failure.
+function failedFile(root) { return path.join(stateDir(root), 'failed-update.json'); }
+
+function readFailedUpdate(root) {
+  try {
+    const data = JSON.parse(fs.readFileSync(failedFile(root), 'utf8'));
+    const sha = String(data.sha || '').trim().toLowerCase();
+    if (!/^[0-9a-f]{40}$/.test(sha)) return null;
+    return {
+      sha,
+      reason: String(data.reason || '').slice(0, 500),
+      at: String(data.at || ''),
+      failures: Number.isSafeInteger(data.failures) && data.failures > 0 ? data.failures : 1
+    };
+  } catch (_) { return null; }
+}
+
+function recordFailedUpdate(root, { sha, reason }) {
+  const clean = String(sha || '').trim().toLowerCase();
+  if (!/^[0-9a-f]{40}$/.test(clean)) return null;
+  const previous = readFailedUpdate(root);
+  const record = {
+    sha: clean,
+    reason: String(reason || 'verify_failed').slice(0, 500),
+    at: new Date().toISOString(),
+    failures: previous && previous.sha === clean ? previous.failures + 1 : 1,
+    retry: 'Run DUYET_CAP_NHAT.bat to explicitly re-approve this commit; it will not be retried automatically.'
+  };
+  try {
+    fs.mkdirSync(stateDir(root), { recursive: true });
+    fs.writeFileSync(failedFile(root), JSON.stringify(record, null, 2) + '\n');
+  } catch (_) {}
+  return record;
+}
+
+function clearFailedUpdate(root) {
+  try { fs.unlinkSync(failedFile(root)); } catch (_) {}
+}
+
+// Pure decision, separated from IO so it can be unit-tested.
+function quarantineDecision({ remoteHead, failed }) {
+  if (failed && shaMatches(failed.sha, remoteHead)) {
+    return { quarantined: true, sha: failed.sha, reason: failed.reason, failures: failed.failures };
+  }
+  return { quarantined: false };
+}
+
+function checkQuarantine(root, remoteHead) {
+  return quarantineDecision({ remoteHead, failed: readFailedUpdate(root) });
+}
+
+// Remove the approval for one SHA (after success or failure) so approval is
+// truly per-commit and a failed SHA cannot ride its old approval again.
+// Other lines (none are expected) are preserved.
+function consumeApproval(root, sha) {
+  const file = approvalFile(root);
+  let content = '';
+  try { content = fs.readFileSync(file, 'utf8'); } catch (_) { return; }
+  const kept = content.split(/\r?\n/).filter((line) => line.trim() && !shaMatches(line, sha));
+  try {
+    if (kept.length) fs.writeFileSync(file, kept.join('\n') + '\n');
+    else fs.unlinkSync(file);
+  } catch (_) {}
+}
+
+// One snapshot of sync visibility for host/popup/dashboard: what is pending
+// approval, what failed/quarantined. Disk build vs tab build is layered on
+// by the caller (MANIFEST vs extension report).
+function readSyncState(root) {
+  let pending = null;
+  try {
+    const data = JSON.parse(fs.readFileSync(path.join(stateDir(root), 'pending-update.json'), 'utf8'));
+    const sha = String(data.pending || '').trim().toLowerCase();
+    if (/^[0-9a-f]{40}$/.test(sha)) pending = { sha, from: String(data.from || ''), at: String(data.at || '') };
+  } catch (_) {}
+  return { pending, failed: readFailedUpdate(root) };
+}
+
 // One lock shared by both updaters so the native-host updater and the
 // git-sync poller can never fetch/merge/build at the same time.
 function pidAlive(pid) {
@@ -121,6 +205,13 @@ module.exports = {
   approvalFile,
   recordPending,
   clearPending,
+  readFailedUpdate,
+  recordFailedUpdate,
+  clearFailedUpdate,
+  quarantineDecision,
+  checkQuarantine,
+  consumeApproval,
+  readSyncState,
   acquireUpdateLock,
   rollbackDecision
 };
