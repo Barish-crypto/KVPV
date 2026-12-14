@@ -46,3 +46,9 @@ kvpv-accounts.local.bat
 edge-addon/native/KvpvNativeHost.exe
 edge-addon/native/host-manifest.json
 edge-addon/native/node-path.txt
+
+# Generated bundle aliases/patch - byte-identical to FULL or derived from it.
+# build.cjs still writes them locally; tracking them only bloats every push.
+KVPV_FULL_THIEN_QUAN.js
+KVPV_PB_BOSS_DAILY.js
+KVPV_SCAN_LIVE_PATCH.js

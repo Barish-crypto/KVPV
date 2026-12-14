@@ -1,7 +1,8 @@
 CHỈ JAVASCRIPT — PHÓ BẢN VÀ BOSS HẰNG NGÀY
 
 1. Đăng nhập game, chọn đúng game-frame trong Console/Snippet.
-2. Nạp toàn bộ KVPV_PB_BOSS_DAILY.js một lần.
+2. Nạp toàn bộ KVPV_V1_FULL.js một lần (bản PB_BOSS cũ trùng byte với FULL;
+   nếu muốn đúng tên file đó thì chạy node build.cjs, build sẽ sinh lại tại máy).
 3. Giữ máy và tab game hoạt động. Không cần Manager. F5/đăng nhập lại thì nạp lại.
 
 Xem: KVPV_PB_BOSS_DAILY.status()

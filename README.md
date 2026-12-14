@@ -42,6 +42,8 @@ FULL vẫn chạy các tác vụ map/nhiệm vụ đã cấu hình, nhưng khôn
 - Lần đầu: dùng KVPV_V1_FULL.js. Hai tệp BAT mở/chép đúng tệp này.
 - Phiên đã chạy V1: dán KVPV_SCAN_LIVE_PATCH.js để cập nhật tại chỗ, không F5.
   Bản vá tháo các controller cũ rồi nạp lại và tự bật; dữ liệu đo SCAN được khởi tạo lại.
+  Bản vá và hai alias KVPV_FULL_THIEN_QUAN.js / KVPV_PB_BOSS_DAILY.js là file sinh ra
+  (alias trùng byte với FULL), không còn track trong git; chạy `npm run build` để tạo lại tại máy.
 - Không nạp tệp trong archive/. FULL hiện hỗ trợ chạy lại cùng Snippet: tự chuyển sang cập nhật combat tại chỗ.
   Engine/Daily đang chạy được giữ lại để tránh nhân đôi timer; thay đổi engine lõi chưa được nạp nóng.
 

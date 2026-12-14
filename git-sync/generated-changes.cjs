@@ -5,6 +5,8 @@
 'use strict';
 const GENERATED_TRACKED = new Set([
   'KVPV_V1_FULL.js',
+  'KVPV_V1_ESM.js',
+  'KVPV_FULL_THIEN_QUAN.js',
   'KVPV_PB_BOSS_DAILY.js',
   'KVPV_SCAN_LIVE_PATCH.js',
   'MANIFEST.json',
