@@ -153,6 +153,10 @@ export function initialize(){
   // animation of their own (3022/3032/3061 even have CD 0), so leaving them in
   // the generic rotation spends cast tokens on rows that cannot land damage.
   const HOLY_RELIC_NON_CAST=new Set([...HOLY_RELIC_SKILLS.passive,...HOLY_RELIC_SKILLS.proc]);
+  // Client passive/proc rows (pet 4002-4008, Than Thu 7704-7707/7709-7712,
+  // Tien Phu 9281): no cast animation, generic rotation must never spend a
+  // cast token on them.
+  const COMPANION_PASSIVE_NON_CAST=new Set([4002,4003,4004,4005,4006,4007,4008,7704,7705,7706,7707,7709,7710,7711,7712,9281]);
   const COMPANION_CD_MS=Object.freeze({
     8012:200,4001:5000,
     5611:4000,5612:10000,5613:18000,5614:14000,
@@ -183,7 +187,7 @@ export function initialize(){
     companions:Object.freeze({pet:true,fuwa:true,ride:true,than_thu:true,mansion:true}),
     tempo:Object.freeze({scanMs:16,readyWindowMs:32,boostFactor:0.35,castsPerPoll:16}),
     rate:Object.freeze({maxPerSec:14,minGapMs:10,petMaxPerSec:120,petMinGapMs:10,petBasicGapMs:10,fuwaMaxPerSec:120,fuwaMinGapMs:10,rideMaxPerSec:120,rideMinGapMs:10,thanThuMaxPerSec:120,thanThuMinGapMs:10}),
-    approach:Object.freeze({enabled:true,distance:240,castDistance:90,stopDistance:30,minGapMs:700,maxWaitMs:3000,nonBlockingFarRing:true}),
+    approach:Object.freeze({enabled:true,distance:240,castDistance:240,stopDistance:30,minGapMs:700,maxWaitMs:3000,nonBlockingFarRing:true}),
     focus:Object.freeze({petBasic:8012,petBasicCooldownMs:0,phucOaBasicCooldownMs:0,phucOaSkill5614:false}),
     cooldown:Object.freeze({enabled:true,scale:0.05,thanThuScale:0.05}),
     thanThuNoCooldown:false,
@@ -292,7 +296,7 @@ export function initialize(){
   // On far-ring maps the companion may never close to the 90-unit band while
   // the player walks the 310 ring. Cast from the first scan there instead of
   // waiting for the normal 3s approach timeout.
-  const FAR_CAST_APPROACH=Object.freeze({enabled:true,distance:240,castDistance:90,stopDistance:30,minGapMs:700,maxWaitMs:3000,nonBlockingFarRing:true});
+  const FAR_CAST_APPROACH=Object.freeze({enabled:true,distance:240,castDistance:240,stopDistance:30,minGapMs:700,maxWaitMs:3000,nonBlockingFarRing:true});
   // The 10ms experiment uses the same budget on every map and both roles.
   // The named far-ring preset is kept so rollback can restore it separately.
   const FAR_FAST=Object.freeze({
@@ -339,7 +343,7 @@ export function initialize(){
   }
   // Separate from the cast budget: moving a companion is a native path request,
   // not a skill send. Keep it sparse so it cannot restart pathfinding every scan.
-  const approach={enabled:true,distance:240,castDistance:90,stopDistance:30,minGapMs:700,maxWaitMs:3000,nonBlockingFarRing:true};
+  const approach={enabled:true,distance:240,castDistance:240,stopDistance:30,minGapMs:700,maxWaitMs:3000,nonBlockingFarRing:true};
   // Native Dinh Thự only shows its avatar while a skill is playing. Re-assert
   // visibility every scan when the native context still exists. This is visual
   // only: no fake context, no target/cooldown/RPC/server change.
@@ -507,7 +511,7 @@ export function initialize(){
     if(Date.now()<Number(phucOaBasicFocus.readyAt||0))return {blocked:true};
     const common=Array.isArray(selector?._wet)?selector._wet:[];
     const ready=Array.isArray(selector?._rtt)?selector._rtt:[];
-    const source=common.find(row=>Number(row?.[0])>0)??ready.find(row=>Number(row?.[0])>0);
+    const source=common.find(row=>Number(row?.[0])>0&&!PHUCOA_SKILL_IDS.has(Number(row[0])));
     if(!source)return null;
     const id=Number(source[0]);phucOaBasicFocus.skillId=id;
     return {id,row:[source[0],0,source[2]]};
@@ -517,7 +521,7 @@ export function initialize(){
     const target=petBasicFocus.skillId;
     const readyRows=Array.isArray(selector?._rtt)?selector._rtt:null;
     const commonRows=Array.isArray(selector?._wet)?selector._wet:null;
-    let source=null;
+    let source=null,petSkill=null;
     // One pass over both row lists: find the basic row and remember every pet
     // row's own duration. A pet skill missing from COMPANION_CD_MS had cd=0,
     // i.e. it was asked on every scan; the row length is the only cooldown the
@@ -532,8 +536,14 @@ export function initialize(){
         const len=Number(row?.[2]);
         if(len>0&&!Object.prototype.hasOwnProperty.call(companionCooldown.nativeDuration,id))companionCooldown.nativeDuration[id]=len;
         if(source===null&&id===target)source=row;
+        if(petSkill===null&&id===4001)petSkill=row;
       }
     }
+    // Mang Chang 4001 (client: up to 5.7x dmg, CD 5s) outranks basic 8012
+    // whenever its native row is due and our full-CD gate has elapsed.
+    // Previously basic focus shadowed it forever, so pet never cast it.
+    if(petSkill&&Number(petSkill[1])<=Date.now()&&cooldownWaitMs(4001,'pet')<=0)
+      return {id:4001,row:[petSkill[0],0,petSkill[2]]};
     if(!source)return null;
     if(Date.now()<Number(petBasicFocus.readyAt||0))return {blocked:true};
     return {id:target,row:[source[0],0,source[2]]};
@@ -547,7 +557,7 @@ export function initialize(){
   const THAN_THU_SKILL_ORDER=Object.freeze([7701,7702,7703,7708]);
   const THAN_THU_SKILL_IDS=new Set(THAN_THU_SKILL_ORDER);
   const MOUNT_BASIC_SKILL_ORDER=Object.freeze([
-    5406,5407,5408,5409,5410,5411,5418,5419,5405,5417,5404,5416,5403,5415,5402,5412,5413,5414
+    5423,5424,5425,5426,5427,5428,5429,5430,5431,5406,5407,5408,5409,5410,5411,5418,5419,5405,5417,5404,5416,5403,5415,5402,5412,5413,5414
   ]);
   const MOUNT_ILLUSION_SKILL_ORDER=Object.freeze([5420,5421,5422]);
   const MOUNT_SKILL_ORDER=Object.freeze([...MOUNT_BASIC_SKILL_ORDER,...MOUNT_ILLUSION_SKILL_ORDER]);
@@ -576,7 +586,7 @@ export function initialize(){
   // the native cooldown table. The global rate limiter below is the real gate.
   function rotateGenericSkill(selector,key='other'){
     const rows=[...(Array.isArray(selector?._rtt)?selector._rtt:[]),...(Array.isArray(selector?._wet)?selector._wet:[])]
-      .filter(row=>Number(row?.[0])>0&&!HOLY_RELIC_NON_CAST.has(Number(row[0])));
+      .filter(row=>Number(row?.[0])>0&&!HOLY_RELIC_NON_CAST.has(Number(row[0]))&&!COMPANION_PASSIVE_NON_CAST.has(Number(row[0])));
     if(!rows.length)return null;
     const ids=rows.map(row=>Number(row[0])),start=((Number(S.companionCursor)||0)%ids.length+ids.length)%ids.length;
     const lane=['pet','fuwa','ride','than_thu'].includes(key)?key:'other';
@@ -1051,7 +1061,7 @@ __esmLocal17=dispatchRoad;
     // Phúc Oa basic focus: prefer the native common row with a 1ms self-gate.
     // On far-ring maps the common row is often a self-buff, not the four
     // Tiên Kỹ attacks. Use the full attack rotation there like normal maps.
-    if(key==='fuwa'&&selector&&phucOaBasicFocus.enabled===true&&!farRingScope()){
+    if(key==='fuwa'&&selector&&phucOaBasicFocus.enabled===true&&(!Array.isArray(selector._rtt)||!selector._rtt.some(row=>PHUCOA_SKILL_IDS.has(Number(row?.[0])))||(phucOaFocus.skillId>0&&Date.now()<Number(phucOaFocus.readyAt||0)))){
       const basic=rotatePhucOaBasic(selector);
       if(basic?.blocked){focusCooldown=true;S.reason='phucOa_basic_focus_cooldown';}
       else if(basic){
@@ -1072,7 +1082,7 @@ __esmLocal17=dispatchRoad;
     // onlyCommon mode. Borrow that mode for one native selection, and put the
     // next skill in the rotation first so _f7t() cannot keep returning 5613.
     // Both the selector flag and _rtt order are restored in finally below.
-    if(key==='fuwa'&&selector&&!forcedPreview&&(farRingScope()||phucOaFocus.skillId>0||((!Number.isSafeInteger(preview?.id)||preview.id<=0)&&selector.onlyCommon===true))){
+    if(key==='fuwa'&&selector&&!forcedPreview){
       const own=rotatePhucOaSkill(selector);
       if(own){
         try{
@@ -1144,7 +1154,7 @@ __esmLocal17=dispatchRoad;
     const targetKind=Number(cfg[15]);
     if(!Number.isFinite(targetKind)){S.reason='waiting_native_skill_target_config';return;}
     if(hpGateCompanionHold(key,preview.id,target,targetKind)){S.reason='hp_gate_hold';return;}
-    const destination=targetKind===1?role:target;
+    const destination=(targetKind===1||targetKind===2)?role:target;
 
       combat.setTarget(destination,targetKind);
 
@@ -1178,8 +1188,8 @@ __esmLocal17=dispatchRoad;
       const retryKind=Number(retryCfg?.[15]);
       if(!retryCfg||!Number.isFinite(retryKind)){S.reason='native_selection_changed';return;}
       castKind=retryKind;
-      combat.setTarget(retryKind===1?role:target,retryKind);
-      if(combat.target!==(retryKind===1?role:target)||combat.isValidTarget?.(retryKind)!==true){S.reason='native_target_rejected';return;}
+      combat.setTarget((retryKind===1||retryKind===2)?role:target,retryKind);
+      if(combat.target!==((retryKind===1||retryKind===2)?role:target)||combat.isValidTarget?.(retryKind)!==true){S.reason='native_target_rejected';return;}
       if(typeof combat.isValidRange==='function'&&combat.isValidRange()!==true&&!farSupport){S.reason='native_companion_range';return;}
       S.selectionRetargets++;
     }
