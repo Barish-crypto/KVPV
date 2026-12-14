@@ -50,9 +50,9 @@ const masterCombat = { get target() { return currentTarget; }, isValidTarget: ()
 
 // Companion lane fixture: mansion (type 12) with one strong skill row.
 const companionCasts = [];
-let companionSkill = 7701;
+let companionSkill = 5612; // strong non-finisher (7701/7702/7708 are %HP finishers, exempt)
 const mansionSelector = {
-  _rtt: [[7701, 0, 30000]], _wet: [],
+  _rtt: [[5612, 0, 10000]], _wet: [],
   selectSkill: () => companionSkill,
 };
 const mansionCombat = {
@@ -215,7 +215,7 @@ test('companion lane: strong skill held on low HP, cap and switch release it', a
   companionCasts.length = 0;
 
   companion.sync(false);
-  assert.deepEqual(companionCasts, [], 'strong companion skill (30s CD) held on nearly-dead target');
+  assert.deepEqual(companionCasts, [], 'strong companion skill (10s CD) held on nearly-dead target');
   assert.ok(companion.status().hpGate.holds >= 1);
   assert.equal(companion.status().hpGate.lastReason, 'hp_pct');
 
@@ -225,7 +225,7 @@ test('companion lane: strong skill held on low HP, cap and switch release it', a
 
   advance(1600); // held > 3000ms cap
   companion.sync(false);
-  assert.deepEqual(companionCasts, [7701], 'strong skill casts after the cap');
+  assert.deepEqual(companionCasts, [5612], 'strong skill casts after the cap');
   assert.ok(companion.status().hpGate.capReleases >= 1);
 
   // Healthy new target: a different strong skill casts immediately.
@@ -234,5 +234,5 @@ test('companion lane: strong skill held on low HP, cap and switch release it', a
   currentTarget = makeTarget('boss-comp-full', 900, 1000);
   advance(1000);
   companion.sync(false);
-  assert.deepEqual(companionCasts, [7701, 7702], 'no hold on a healthy target');
+  assert.deepEqual(companionCasts, [5612, 7702], 'no hold on a healthy target');
 });

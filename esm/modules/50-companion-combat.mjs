@@ -645,7 +645,20 @@ export function initialize(){
       prior:Math.round(r.prior*1000)/1000,n:r.n}));
     return {id,cursor:((list.indexOf(id)+1)%list.length+list.length)%list.length};
   }
+  // 7703 (team revive + 5s invincible shield + heal, CD 60s) and 5613
+  // (pure damage-reduction 3s, CD 18s, dmg 0) are defensive: casting them
+  // on rotation at full HP burns the real server cooldown before the
+  // moment they matter. Hold until own HP drops (or unreadable = cast,
+  // fail-open so a missing hp property never disables the skill).
+  const DEFENSIVE_HOLD_PCT=Object.freeze({7703:50,5613:70});
+  function defensiveHold(id){
+    const pct=DEFENSIVE_HOLD_PCT[Number(id)];if(!pct)return false;
+    const hp=prop(W._Ba?._rJ?._O$?.ins,'hp');
+    if(!Array.isArray(hp)||!(Number(hp[1])>0))return false;
+    return Number(hp[0])/Number(hp[1])*100>pct;
+  }
   function cooldownWaitMs(id,lane){
+    if(defensiveHold(id))return 1000;
     if(thanThuNoCooldown.enabled&&THAN_THU_SKILL_IDS.has(Number(id)))return 0;
     if(rideNoCooldown.enabled&&MOUNT_SKILL_IDS.has(Number(id)))return 0;
     // Pet plain attack (8012): its lane gap is the only throttle. It carries a
@@ -965,8 +978,12 @@ __esmLocal17=dispatchRoad;
   // basic-kill estimate on this lane: skill UCB is damage/cast per companion
   // skill, not a trusted finisher estimate, so HP% + cap is the whole rule.
   const hpGateHolds=new Map(),hpGateStats={holds:0,capReleases:0,lastReason:'idle'};
+  // Client skill table: 7701/7702/7708 deal % of target max HP (15-35% /
+  // 10-22% all bosses / 25% all targets) — they are finishers, holding them
+  // because the target is nearly dead wastes exactly their best window.
+  const PCT_HP_FINISHER_IDS=new Set([7701,7702,7708]);
   function hpGateCompanionHold(key,id,target,targetKind){
-    if(targetKind!==0)return false;
+    if(targetKind!==0||PCT_HP_FINISHER_IDS.has(Number(id)))return false;
     const over=W.KVPV_HP_GATE;
     const src={...SKILL_PACKAGE.hpGate,...(over&&typeof over==='object'?over:null)};
     if(src.enabled===false)return false;

@@ -207,7 +207,15 @@ __esmLocal13=panel;
 
       if(common()&&S.pending.entered){S.pending=null;S.reason='returned_from_boss';}
 
-      else if(Date.now()-S.pending.at>30000){
+      else if(S.pending.auto&&Date.now()-S.pending.at>60000){
+        // Native-auto never landed: ticket delta tells consumed-but-rejected
+        // from never-sent. Either way stop auto instead of renewing the
+        // lease forever or re-enabling after a user cancel/desync.
+        const consumed=t.normal<S.pending.normal;
+        S.pending=null;S.nextSummon=Date.now()+(consumed?60000:30000);disableAuto();release();
+        S.reason=consumed?'summon_auto_ticket_consumed_no_entry':'summon_auto_no_entry_timeout';return;
+      }
+      else if(!S.pending.auto&&Date.now()-S.pending.at>30000){
         // ACK never arrived (ticket consumed but scene entry rejected, or another
         // activity took over). Drop the lock and lease instead of blocking forever.
         S.pending=null;S.nextSummon=Date.now()+5000;disableAuto();release();
@@ -269,7 +277,8 @@ __esmLocal13=panel;
 
         S.autoOwned=true;p._cQn();}
 
-      S.autoOwned=true;S.reason='native_auto_summon';
+      S.autoOwned=true;S.pending={at:Date.now(),entered:false,auto:true,normal:t.normal,epic:t.epic};
+      S.reason='native_auto_summon';
 
     }
 

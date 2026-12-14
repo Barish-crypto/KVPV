@@ -126,7 +126,10 @@ __esmLocal10=refresh;
 
  function eligible(map){if(map===2711)return Number(W._Ba?._Dvt?._Hvt?.ins?.challengePhyStren)>0;
 
-  return map===2371&&Number(model()?.strengthvalue)>0&&model()?.auto!==true&&model()?.auto!==1;}
+  // Client: strengthvalue>0 is the entry gate; native auto only enables
+  // item-backed entry, it does not block entry. Blocking when auto was on
+  // inverted the client rule.
+  return map===2371&&Number(model()?.strengthvalue)>0;}
 __esmLocal11=eligible;
 
 
@@ -157,8 +160,10 @@ __esmLocal13=restore;
 
  function tick(){if(__getKVPV2()?.manual===true)return;try{
 
-  if(!S.enabled||!owned())return;if(__getKVPV4()?.active?.()){S.reason='guild_boss_priority';return;}
+  if(!S.enabled||!owned())return;
 
+  // Pending TTL expiry runs before the guild-priority return, otherwise a
+  // long guild boss leaves a stale invite holding the lease past its TTL.
   if(S.pending){const p=S.pending,started=Number(p.at||0); // TTL from invitation time; join retries must not renew it
    if(started>0&&Date.now()-started>PENDING_TTL_MS){
     S.locks.delete('accept/'+p.map+'/'+p.level+'/'+p.line+'/'+p.team);
@@ -168,6 +173,7 @@ __esmLocal13=restore;
      const st=W._Ba?._Co?._Mo?.ins;if(st)st.auto=true;__getKVPV6()?.armTianQuan?.();}
     return;}}
 
+  if(__getKVPV4()?.active?.()){S.reason='guild_boss_priority';return;}
   restore();const peers=__getKVPV7()?.status?.()?.accounts??[];
 
   const peerIds=peers.map(__captureESMFunction((__esmLocal15=(p=>String(p.actor))),""));
