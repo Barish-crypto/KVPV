@@ -40,7 +40,14 @@ if not errorlevel 1 (
 
 start "" "%EDGE%" --user-data-dir="%PROFILE%" %FLAGS% --profile-directory=Default "%ACC1%"
 timeout /t 4 /nobreak >nul
-start "" "%EDGE%" --user-data-dir="%PROFILE%" %FLAGS% --profile-directory="Profile 3" "%ACC2%"
+rem ---------------------------------------------------------------------------
+rem Acc 2: Edge da chay san nen cua so Profile 3 mo trong CUNG browser process
+rem (Edge forward tham so sang process dang giu user-data-dir). Vi vay TUYET DOI
+rem KHONG lap lai %FLAGS% o day: --remote-debugging-port=9222 da bi process dau
+rem giu, process thu 2 se chet im lang -> chi con 1 acc ma khong bao loi.
+rem Co tat throttle la co cap process nen cua so acc 2 huong nguyen.
+rem ---------------------------------------------------------------------------
+start "" "%EDGE%" --user-data-dir="%PROFILE%" --profile-directory="Profile 3" "%ACC2%"
 exit /b 0
 
 :thieu_config
