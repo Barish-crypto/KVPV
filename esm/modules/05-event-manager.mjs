@@ -397,7 +397,7 @@ const capability={
 
  tam_tien:['schedule','Chua xac minh executor'],
 
- thien_the:['schedule','Chua xac minh executor']};
+ thien_the:['auto','Module 14 rqEtScene(7101), fc903']};
 
 const S={timer:null,lastTick:0,lastAction:0,actor:who,errors:0,lastError:'',
 
@@ -1209,7 +1209,7 @@ __esmLocal67=install;
 
     tam_tien:'Chưa xác minh lệnh và điều kiện liên server 30 ngày',
 
-    thien_the:'Chưa xác minh lệnh và điều kiện liên server 30 ngày'};
+    thien_the:'Module 14 tự vào map 7101 khi server mở + fc903'};
 
   
 

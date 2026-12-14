@@ -859,10 +859,11 @@ return true;}
     dinhCaoRequireConfigMatch: true,  
     // TU LA LOI DAI: 20:30-20:45 (CN, T2, T3, T4, T5)
     enableTuLa: true,
+    enableThienThe: true,
     tuLaPrepareMinutes: 15,   
-    tuLaRetryMs: 45000, // wait before another scene-entry request
+    tuLaRetryMs: 20000, // wait before another scene-entry request
     tuLaEnterTimeoutMs: 28000, // give server time to acknowledge scene change
-    tuLaMaxEntries: 3, // no repeated scene-entry loop during a 15-minute event
+    tuLaMaxEntries: 6, // no repeated scene-entry loop during a 15-minute event
     tuLaRewardAckWarnMs: 90000, // no blind reward retry even after this timeout
     tuLaAutoTarget: false,      
     tuLaTargetRefreshMs: 12000,
@@ -1632,7 +1633,7 @@ __esmLocal59=dinhCaoStatus;
   
   // =============================================================
   let tuLaDate='',tuLaTries=0,tuLaLastEnter=0,tuLaLastNotice='',tuLaLastTarget=0;
-  let tuLaJoined=0,tuLaLastClaimQuery=0;
+  let tuLaJoined=0,tuLaLastClaimQuery=0,tuLaReason='waiting_window',tuLaDoneDay='';
   const tuLaClaims=new Map(); // id -> {status, at, note}; one RPC until server state changes
   const TU_LA_LOCK_KEY='KVPV_TULA27_REWARDS_'+window.__KVPV_OWN_ACTOR_ID;
   let tuLaAcked=0,tuLaUnconfirmed=0;
@@ -1752,23 +1753,35 @@ __esmLocal70=tuLaRefreshRewards;
 __esmLocal71=tuLaTarget;
 
   function startTuLa(adopt=false){
-    if(!C.enableTuLa||blocked('tula'))return false;
+    if(!C.enableTuLa){tuLaReason='disabled';return false;}
+    if(blocked('tula')){tuLaReason='blocked_backoff';return false;}
     tuLaNewDay();
     const d=tuLaData(),t=now();
     if(d.inside){
+      tuLaReason='inside_fighting';
       begin('tula','fighting',{adopted:true,lastInside:t,exitTry:0});
       tuLaJoined++;
       log('⚔️ Đã tiếp quản Tu La Lôi Đài scene '+scene());
       return true;
     }
-    if(adopt||!tuLaWindow()||!common()||inTeam()||inMission())return false;
-    if(!d.opened||!d.map){tuLaNotice('closed','Tu La chưa mở trên server hoặc mapId chưa hợp lệ');return false;}
-    if(tuLaTries>=Math.max(1,Number(C.tuLaMaxEntries)||12)){
+    if(tuLaDoneDay===tuLaDate){tuLaReason='done_today';return false;}
+    if(adopt){tuLaReason='adopt_only';return false;}
+    if(!tuLaWindow()){tuLaReason='waiting_window';return false;}
+    if(!common()){tuLaReason='waiting_common_map';return false;}
+    if(inTeam()){tuLaReason='waiting_leave_team';return false;}
+    if(inMission()){tuLaReason='waiting_mission_end';return false;}
+    if(!d.m){tuLaReason='waiting_native_model';return false;}
+    if(d.m.funIsOpen!==true){tuLaReason='waiting_function_open';return false;}
+    if(!d.opened){tuLaReason='waiting_server_open';return false;}
+    if(!d.map){tuLaReason='waiting_server_map_id';tuLaNotice('closed','Tu La mapId chưa hợp lệ');return false;}
+    if(tuLaTries>=Math.max(1,Number(C.tuLaMaxEntries)||6)){
+      tuLaReason='entry_attempt_limit_today';
       tuLaNotice('limit','Đã hết số lần thử vào Tu La hôm nay');return false;
     }
-    if(t-tuLaLastEnter<Math.max(10000,Number(C.tuLaRetryMs)||18000))return false;
+    if(t-tuLaLastEnter<Math.max(10000,Number(C.tuLaRetryMs)||20000)){tuLaReason='entry_retry_backoff';return false;}
     const f=api()?.rqEtScene;
-    if(typeof f!=='function'){tuLaNotice('api','Thiếu hàm vào bản đồ');return false;}
+    if(typeof f!=='function'){tuLaReason='native_entry_unavailable';tuLaNotice('api','Thiếu hàm vào bản đồ');return false;}
+    tuLaReason='entry_requested';
     tuLaLastEnter=t;tuLaTries++;
     begin('tula','entering',{map:d.map,exitTry:0});
     f.call(api(),d.map);
@@ -1807,7 +1820,8 @@ __esmLocal72=startTuLa;
         return;
       }
       if(common()){
-        due.tula=t+Math.max(10000,Number(C.tuLaRetryMs)||18000);
+        if(!tuLaWindow()){tuLaDoneDay=tuLaDate;tuLaReason='done_today';}
+        due.tula=t+Math.max(10000,Number(C.tuLaRetryMs)||20000);
         return finish(true,'Rời Tu La; xét tiếp lịch hoạt động');
       }
       
@@ -1837,7 +1851,7 @@ __esmLocal73=followTuLa;
 
   function tuLaStatus(print=true){
     const d=tuLaData();
-    const o={gioVN:kvpvViClockText(),
+    const o={gioVN:kvpvViClockText(),reason:tuLaReason,doneToday:tuLaDoneDay===tuLaDate,
       thuHopLe:tuLaDay(),trongGio:tuLaWindow(),dangGiuCho:tuLaPrepare(),
       serverMo:d.opened,banDoServer:d.map,canh:scene(),dangTrongTran:d.inside,
       giaiDoan:d.stage,diem:d.score,soLanThuVao:tuLaTries,soLanDaVao:tuLaJoined,
@@ -2108,7 +2122,7 @@ __esmLocal84=followDaoTri;
     {key:'chien_doi', name:'Chiến Đội Mạnh Nhất', slots:['20:00-20:27'], days:[3], action:'notice', priority:9},
     {key:'sa_thanh', name:'Quyết Chiến Sa Thành', slots:['20:00-20:30'], days:[2], unlock:'Liên server đủ 45 ngày', entry:'sa_thanh', priority:9},
     {key:'tam_tien', name:'Tầm Tiên Vấn Đạo', slots:['19:00-19:30'], days:[2,6], unlock:'Liên server đủ 30 ngày', entry:'tam_tien', priority:9},
-    {key:'thien_the', name:'Thiên Thể 8 Tầng', slots:['21:00-21:30'], days:[0,1,3,5], unlock:'Liên server đủ 30 ngày', entry:'thien_the', priority:3},
+    {key:'thien_the', name:'Thiên Thể 8 Tầng', slots:['21:00-21:30'], days:[0,1,3,5], action:'auto', unlock:'Liên server đủ 30 ngày', entry:'thien_the', priority:2},
     {key:'honghoang', name:'Hồng Hoang Bí Bảo', slots:['11:30-12:00','20:45-21:00'], action:'auto', priority:1},
     {key:'tientuyen', name:'BOSS Chiến Tuyến Lv.1300', slots:['12:00-12:25','21:30-22:00'], action:'auto', priority:2},
     {key:'lanhdia', name:'Lãnh Địa BOSS', slots:['12:30-12:45'], action:'auto', priority:2},
@@ -2142,15 +2156,22 @@ __esmLocal84=followDaoTri;
       }
       case 'tu_la':return !!(C.enableTuLa && tuLaDay());
       case 'dao_nguyen':return !!C.enableDaoTri;
+      case 'thien_the':{const e=window.KVPV_EIGHT_FLOOR?.status?.();return !!(C.enableThienThe!==false&&e&&e.scheduled&&e.open&&e.unlocked&&!e.doneToday&&!e.passed);}
       default:return true;
     }
   })),"timelineReadiness");
+  let timelineConfiguredAt=0;
   function configureTimeline(){
     const timeline=window.KVPV?.timeline;
-    if(!timeline||timeline===configuredTimeline)return false;
+    if(!timeline)return false;
+    // 04-engine (legacy mirror) calls setSchedule with its stale copy after
+    // this module loads; re-assert the canonical schedule periodically or
+    // thien_the/tu_la auto rows silently vanish from the planner.
+    const t=Date.now();
+    if(timeline===configuredTimeline&&t-timelineConfiguredAt<5000)return false;
     timeline.setSchedule?.(EVENT_SCHEDULE);
     timeline.setReadiness?.(timelineReadiness);
-    configuredTimeline=timeline;
+    configuredTimeline=timeline;timelineConfiguredAt=t;
     return true;
   }
 __esmLocal87=configureTimeline;
@@ -2627,9 +2648,13 @@ __esmLocal130=hongMaps;
   }
 __esmLocal133=hongData;
 
-  let hongReason='waiting_window';
+  let hongReason='waiting_window',hongSlot='',hongAttempts=0,hongDoneSlot='';
+  function hongSlotKey(){const c=vnClock();const m=c.h*60+c.min;return c.dateKey+'/'+(m<720?'1130':'2045');}
   function startHong() {
     const h = hongData();
+    const slot=hongSlotKey();
+    if(hongSlot!==slot){hongSlot=slot;hongAttempts=0;}
+    if(hongDoneSlot===slot&&!h.isInside){hongReason='done_this_slot';return false;}
     if (!C.enableHongHoang) { hongReason='disabled'; return false; }
     if (blocked('honghoang')) { hongReason='blocked_backoff'; return false; }
     if (!h.m) { hongReason='waiting_native_model'; return false; }
@@ -2647,7 +2672,8 @@ __esmLocal133=hongData;
     if (inTeam()) { hongReason='waiting_leave_team'; return false; }
     if (inMission()) { hongReason='waiting_mission_end'; return false; }
     if (!h.eventOpen) { hongReason='waiting_server_open'; return false; }
-    if (h.full) { hongReason='done_full'; return false; }
+    if (h.full) { hongDoneSlot=slot;hongReason='done_full'; return false; }
+    if (hongAttempts>=4) { hongReason='entry_attempt_limit_slot'; return false; }
     if (!h.map) { hongReason=h.maps.length>1?'waiting_map_choice_ambiguous':'waiting_map_config'; return false; }
     // Do not claim ownership of a job until the verified native entry API exists.
     const enterApi=api();
@@ -2660,7 +2686,7 @@ __esmLocal133=hongData;
       map:h.map, baseline:h.count, lastProgress:now(), lastRetargetAt:0,
       lastRetargetCount:h.count, exitAttempts:0, reentries:0
     });
-    hongReason='entry_requested';
+    hongReason='entry_requested';hongAttempts++;
     enterApi.rqEtScene(h.map); // existing native call; return is NOT server ACK
     try{window.KVPV?.actions?.recordCall?.({kind:'hong-enter',targetMap:h.map,baseline:h.count});}catch(_){__getKVPV12()?.diagnostics?.record?.(_);}
     log('🚀 Hồng Hoang: gửi yêu cầu vào map ' + h.map);
@@ -2717,6 +2743,8 @@ __esmLocal134=startHong;
     }
     
     if (h.full || (h.state && !h.eventOpen)) {
+      if(h.full)hongDoneSlot=hongSlotKey();
+      hongReason=h.full?'done_full_exiting':'window_closed_exiting';
       j.step='exiting'; j.at=t;
       exitDungeon();
       try{window.KVPV?.actions?.recordCall?.({kind:'hong-exit'});}catch(_){__getKVPV12()?.diagnostics?.record?.(_);}
@@ -4287,6 +4315,13 @@ __esmLocal241=redDotTick;
           }
           break;
         }
+        case 'thien_the': {
+          // Module 14 owns entry (rqEtScene 7101) but requires daily idle;
+          // hold untimed daily work while its window is server-open.
+          const e=window.KVPV_EIGHT_FLOOR?.status?.();
+          if(C.enableThienThe!==false&&e?.scheduled&&e?.open&&e?.unlocked&&!e?.doneToday&&!e?.passed)return true;
+          break;
+        }
         case 'tientuyen':
           if(common()&&c.frontline&&!blocked('tientuyen')&&!red(110)){ // red-dot 110 owns entry while its dot is active; daily is re-entry fallback only
             const slot=`${c.key}/${c.frontline}`,attempt=timedEntryState('tientuyen',slot);
@@ -4835,7 +4870,13 @@ __esmLocal267=updateFishTimer;
     if (!timer) return;
     const vnHour=Number(vnTime()?.hour);
     if(Number.isFinite(vnHour)&&(vnHour<5||vnHour>=17)){
-      if(!job){window.KVPV?.core?.scene?.release?.('daily');return;}
+      // Untimed daily stays 05-17h, but timed evening events (Tu La 20:30,
+      // Hong Hoang 20:45, Thien The hold 21:00) must not depend solely on
+      // the red-dot loop calling redDotTick.
+      if(!job){
+        try{if(dispatchFixedWindowV102(now(),vnTime()))return;}catch(e){diagWarn('evening-timed','[LICH KVPV] Loi event toi:',e);}
+        window.KVPV?.core?.scene?.release?.('daily');return;
+      }
     }
     if(__getKVPV7()?.ownsProgression?.()){
       // The red-dot main loop owns progression and calls redDotTick for any handoff job.
@@ -4902,8 +4943,8 @@ __esmLocal271=reset;
       dinhCao:{reason:dcReason,khungGio:dcWindow(),daVao:dcEntries,thuVao:dcTries,serverMo:dcData().open,
         cfgMatch:dcData().configMatch,scene:scene(),tang:dcFloor(),ruong:{daNhan:dcTop.claimed,
         soLanThu:dcTop.tries,npcId:dcTop.npcId,lyDo:dcTop.reason}},
-      tuLa:{khungGio:tuLaWindow(),daVao:tuLaJoined,thuVao:tuLaTries,serverMo:tuLaData().opened,scene:scene()},
-      vinhDu:{reason:vinhReason,khungGio:vinhWindow(),daVao:vinhConfirmed,thuVao:vinhEnterAttempts,coChienDoi:vinhData().hasTeam,serverMo:vinhData().open,scene:scene()},hongHoang:{reason:hongReason},
+      tuLa:{reason:tuLaReason,khungGio:tuLaWindow(),daVao:tuLaJoined,thuVao:tuLaTries,serverMo:tuLaData().opened,scene:scene(),doneToday:tuLaDoneDay===tuLaDate},
+      vinhDu:{reason:vinhReason,khungGio:vinhWindow(),daVao:vinhConfirmed,thuVao:vinhEnterAttempts,coChienDoi:vinhData().hasTeam,serverMo:vinhData().open,scene:scene()},hongHoang:{reason:hongReason,attempts:hongAttempts,slot:hongSlot,doneSlot:hongDoneSlot===hongSlotKey()},
       smelt:!!timer && job?.type==='smelt'?'Auto vẫn BẬT':'-',
       smeltTab:job?.type==='smelt' ? job.target?.sent?.name || '-' : '-',
       tuyetHoc:{red19:tuyetHocData(false)?.red??false,duNang:tuyetHocData(false)?.can??false,gui:tuyetHocState.requests,capNhat:tuyetHocState.success,loi:tuyetHocState.failed,dangXuLy:job?.type==='tuyethoc'},
