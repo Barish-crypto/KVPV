@@ -1,4 +1,4 @@
-# One-time setup: source must already be a clean Git checkout tracking origin/*.
+# One-time setup: source must already be a clean Git checkout of Barish-crypto/KVPV tracking origin/main.
 $ErrorActionPreference = 'Stop'
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $node = (Get-Command node -ErrorAction Stop).Source
@@ -7,8 +7,9 @@ $repo = & $git -C $root rev-parse --is-inside-work-tree 2>$null
 if ($LASTEXITCODE -ne 0 -or $repo -ne 'true') { throw 'Chua co Git repository. Doc git-sync\HUONG_DAN.md de ket noi GitHub mot lan.' }
 $origin = & $git -C $root remote get-url origin 2>$null
 if ($LASTEXITCODE -ne 0 -or -not $origin) { throw 'Chua co GitHub origin. Thiet lap origin va push repo truoc.' }
+if ($origin -notmatch '^(https://github\.com/|git@github\.com:|ssh://git@github\.com/)Barish-crypto/KVPV(\.git)?$') { throw "Remote origin khong phai Barish-crypto/KVPV: $origin" }
 $upstream = & $git -C $root rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>$null
-if ($LASTEXITCODE -ne 0 -or -not $upstream.StartsWith('origin/')) { throw 'Branch chua theo doi origin/main (hoac origin/branch). Git push -u origin main mot lan.' }
+if ($LASTEXITCODE -ne 0 -or $upstream -ne 'origin/main') { throw 'Chi tu cap nhat nhanh main theo doi origin/main. Git push -u origin main mot lan.' }
 $startup = [Environment]::GetFolderPath('Startup')
 $bootstrap = Join-Path $startup 'KVPV_GitHub_AutoSync.vbs'
 $script = Join-Path $PSScriptRoot 'auto-pull.cjs'
@@ -35,4 +36,6 @@ if (-not $running) { Start-Process -FilePath $node -ArgumentList @(('"' + $scrip
 Write-Host 'OK: bat tu dong kiem tra GitHub khi Windows khoi dong, moi ~60 giay.' -ForegroundColor Green
 Write-Host ('GitHub source: ' + $origin)
 Write-Host ('Trang thai: ' + (Join-Path $state 'git-auto-sync-status.json'))
-Write-Host 'Extension se tu dong build/nap neu Native Host da duoc cai va tab game da duoc gan.'
+Write-Host 'Commit moi se CHO PHE DUYET: ghi SHA vao .git\kvpv-approved-update.txt de ap dung.'
+Write-Host 'Muon tu dong hoan toan nhu cu (rui ro: code moi tu chay khong hoi): setx KVPV_UPDATE_AUTO 1 roi dang nhap lai.'
+Write-Host 'Extension se build/nap sau khi commit da duoc phe duyet va Native Host da cai, tab game da gan.'

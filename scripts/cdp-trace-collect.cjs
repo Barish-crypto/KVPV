@@ -6,6 +6,7 @@ const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..');
 const CDP = process.env.KVPV_CDP || 'http://127.0.0.1:9222';
+const { gameURL } = require('../live/core.cjs');
 const WAIT_MS = Number(process.env.KVPV_TRACE_WAIT_MS || 90000);
 const OUT = path.join(ROOT, '.kvpv-live', 'diagnostics');
 
@@ -173,7 +174,7 @@ const collector = `(() => {
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const targets = await getJSON(CDP + '/json/list');
-  const tabs = targets.filter(t => t.type === 'page' && /play\.choingay\.vn\/1046/.test(t.url));
+  const tabs = targets.filter(t => t.type === 'page' && gameURL(t.url));
   if (!tabs.length) throw new Error('No game tab on ' + CDP);
 
   const sessions = [];
