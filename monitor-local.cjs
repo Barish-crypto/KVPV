@@ -1179,4 +1179,12 @@ if (require.main === module) {
   });
 }
 
-module.exports = { isCandidatePage, isLocalCdpWs, server };
+// Bridge (bridge/server.cjs) reuses these frozen expressions and control paths
+// instead of duplicating CDP logic. Exporting them changes no monitor behavior.
+module.exports = {
+  isCandidatePage, isLocalCdpWs, server,
+  CDP_PORT, PRESET_DEFS, EVAL_EXPR,
+  fetchJson, evalExprInTab, pollCharacters, runInActorTab,
+  toggleModule, applyPreset, pressActorSkill, healActor,
+  buildAllOffExpr, readLatestBuildId
+};

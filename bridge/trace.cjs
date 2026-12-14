@@ -1,0 +1,137 @@
+'use strict';
+/* Trace recorder for Claude-play sessions.
+ * Writes state-action-outcome JSONL under .kvpv-live/traces/<session-id>/ on
+ * the user's machine only (gitignored). Identifiers are scrubbed before
+ * anything is written: actor ids become an HMAC hash keyed by a local secret
+ * that never leaves the machine, names/paths/tokens are dropped. Disk use is
+ * capped (default 500MB) by deleting the oldest finished sessions.
+ */
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+
+const DEFAULT_CAP_BYTES = 500 * 1024 * 1024;
+const DROP_KEYS = new Set([
+  'actor', 'actorId', 'gg_id', 'ggId', 'name', 'roleName', 'token',
+  'authorization', 'cookie', 'password', 'otp', 'url', 'title'
+]);
+
+function loadOrCreateSecret(file) {
+  try {
+    const existing = fs.readFileSync(file, 'utf8').trim();
+    if (/^[0-9a-f]{64}$/.test(existing)) return existing;
+  } catch (_) {}
+  const secret = crypto.randomBytes(32).toString('hex');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, secret + '\n', { mode: 0o600 });
+  return secret;
+}
+
+function createScrubber(secret) {
+  const hashActor = (actor) => actor
+    ? 'actor_' + crypto.createHmac('sha256', secret).update(String(actor)).digest('hex').slice(0, 16)
+    : null;
+  function scrub(value, depth = 0) {
+    if (depth > 6) return null;
+    if (Array.isArray(value)) return value.slice(0, 64).map(v => scrub(v, depth + 1));
+    if (value && typeof value === 'object') {
+      const out = {};
+      for (const [k, v] of Object.entries(value)) {
+        if (DROP_KEYS.has(k)) {
+          if (k === 'actor' || k === 'actorId') out.actorHash = hashActor(v);
+          continue;
+        }
+        out[k] = scrub(v, depth + 1);
+      }
+      return out;
+    }
+    if (typeof value === 'string') {
+      // Windows paths and long digit runs (ids) never belong in a trace.
+      return value
+        .replace(/[A-Za-z]:\\[^\s"']+/g, '<local-path>')
+        .replace(/\b\d{9,}\b/g, '<id>')
+        .slice(0, 500);
+    }
+    return value;
+  }
+  return { hashActor, scrub };
+}
+
+function dirSize(dir) {
+  let total = 0;
+  const stack = [dir];
+  while (stack.length) {
+    const cur = stack.pop();
+    let entries;
+    try { entries = fs.readdirSync(cur, { withFileTypes: true }); } catch (_) { continue; }
+    for (const e of entries) {
+      const p = path.join(cur, e.name);
+      if (e.isDirectory()) stack.push(p);
+      else { try { total += fs.statSync(p).size; } catch (_) {} }
+    }
+  }
+  return total;
+}
+
+function enforceCap(tracesDir, capBytes, keepSessionId) {
+  let sessions;
+  try {
+    sessions = fs.readdirSync(tracesDir, { withFileTypes: true })
+      .filter(e => e.isDirectory() && e.name !== keepSessionId)
+      .map(e => ({ name: e.name, mtime: fs.statSync(path.join(tracesDir, e.name)).mtimeMs }))
+      .sort((a, b) => a.mtime - b.mtime);
+  } catch (_) { return; }
+  let total = dirSize(tracesDir);
+  for (const s of sessions) {
+    if (total <= capBytes) break;
+    const p = path.join(tracesDir, s.name);
+    const size = dirSize(p);
+    try { fs.rmSync(p, { recursive: true, force: true }); total -= size; } catch (_) {}
+  }
+}
+
+function createTraceRecorder({ root, sessionId, capBytes = DEFAULT_CAP_BYTES, secret } = {}) {
+  const liveDir = path.join(root, '.kvpv-live');
+  const tracesDir = path.join(liveDir, 'traces');
+  const sessionDir = path.join(tracesDir, sessionId);
+  fs.mkdirSync(sessionDir, { recursive: true });
+  const key = secret || loadOrCreateSecret(path.join(liveDir, 'bridge-hmac-secret.txt'));
+  const { hashActor, scrub } = createScrubber(key);
+  const eventsFile = path.join(sessionDir, 'events.jsonl');
+  let seq = 0;
+  let closed = false;
+
+  function record(kind, payload, actor) {
+    if (closed) return null;
+    const event = {
+      t: new Date().toISOString(),
+      seq: ++seq,
+      kind,
+      actorHash: hashActor(actor),
+      payload: scrub(payload ?? {})
+    };
+    fs.appendFileSync(eventsFile, JSON.stringify(event) + '\n');
+    return event;
+  }
+
+  function screenshot(jpegBuffer, label, actor) {
+    if (closed || !jpegBuffer || !jpegBuffer.length) return null;
+    const safe = String(label || 'shot').replace(/[^a-z0-9_-]/gi, '_').slice(0, 40);
+    const name = `${String(seq + 1).padStart(5, '0')}-${safe}.jpg`;
+    fs.writeFileSync(path.join(sessionDir, name), jpegBuffer);
+    // Screenshots may contain the character name/chat: flagged, local only.
+    return record('screenshot', { file: name, bytes: jpegBuffer.length, containsIdentity: true }, actor);
+  }
+
+  function close() {
+    if (closed) return;
+    record('stop', { reason: 'session_closed' });
+    closed = true;
+    enforceCap(tracesDir, capBytes, sessionId);
+  }
+
+  enforceCap(tracesDir, capBytes, sessionId);
+  return { record, screenshot, close, hashActor, scrub, sessionDir, eventsFile };
+}
+
+module.exports = { createTraceRecorder, createScrubber, loadOrCreateSecret, enforceCap, DEFAULT_CAP_BYTES };
