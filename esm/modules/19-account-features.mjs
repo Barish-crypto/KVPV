@@ -762,7 +762,7 @@ __esmLocal16=status;
 
    if(__getKVPV16()?.config){__getKVPV16().config.autoChallenge=false;__getKVPV16().config.autoOpen=false;}
 
-   D.start?.();
+   D.start?.({explicit:true});
 
    note='Running; server conditions continue to apply';
 

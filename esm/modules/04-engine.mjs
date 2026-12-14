@@ -6874,7 +6874,7 @@ __esmLocal13=status;
 
   let timer = null, daoFishTimer = null, fishTimerInterval = 0,
 
-      job = null, idleUntil = 0, lastMsg = '';
+      job = null, idleUntil = 0, lastMsg = '', schedulerStopped = null;
 
   const redGate = {holdFrom:0, retryAfter:0, cachedUntil:0, active:false};
 
@@ -14019,7 +14019,10 @@ __esmLocal320=updateFishTimer;
 
     }
 
-    
+    // One scheduler owner: when the red-dot loop owns progression it drives
+    // 03-daily-core redDotTick for handoff jobs; this legacy copy must not
+    // dispatch/follow in parallel (mirror of the 03 tick guard).
+    if(__getKVPV58()?.ownsProgression?.())return;
 
     try { tienTonTraceSync(); }
 
@@ -14065,9 +14068,20 @@ __esmLocal322=tick;
 
   
 
-  function start() {
+  function start(opts) {
 
     if (timer) return;
+
+    // autoStartDaily addons / supervisor call start() plain: they must not
+    // restart a scheduler that was stopped on purpose (58-idle-daily
+    // red-dot-only, manual stop, tower pause). Only an explicit start, a
+    // matching resume, or red-dot handing ownership back may restart it.
+    const explicit=opts?.explicit===true||(opts?.resume&&opts.resume===schedulerStopped);
+    if(schedulerStopped&&!explicit){
+      const handoffBack=schedulerStopped==='red-dot-only'&&__getKVPV58()?.ownsProgression?.()!==true;
+      if(!handoffBack)return;
+    }
+    schedulerStopped=null;
 
     hookTeamAlerts();
 
@@ -14095,7 +14109,9 @@ __esmLocal323=start;
 
   
 
-  function stop() {
+  function stop(reason) {
+
+    schedulerStopped=typeof reason==='string'&&reason?reason:'manual';
 
     __KVPV29.cancel(timer);timer=null;
 
@@ -14124,6 +14140,7 @@ __esmLocal324=stop;
   function reset() {
 
     if (timer) stop();
+    schedulerStopped=null; // reset is explicit: a plain start() may run again
 
     job=null;idleUntil=0;lastMsg='';
 
@@ -14307,7 +14324,7 @@ __esmLocal333=lichDay;
   // 03 owns configureTimeline/redDotDispatch/redDotTick/tuVuotCanRun/tuVuotIdle/
   // tuVuotProgressTick; this legacy scheduler owns start() and its own tick state.
   // Mutating in place preserves object identity for modules that captured it.
-  window.KVPV_DAILY=Object.assign(window.KVPV_DAILY||{},{quickState:__captureESMFunction((__esmLocal339=(()=>({running:!!timer,job:job?.type||'rảnh',step:job?.step||'-',scene:scene(),common:common(),jobStartedAt:job?.started??null,jobUpdatedAt:job?.at??null}))),"quickState"),
+  window.KVPV_DAILY=Object.assign(window.KVPV_DAILY||{},{quickState:__captureESMFunction((__esmLocal339=(()=>({running:!!timer,owner:__getKVPV58()?.ownsProgression?.()===true?'red-dot':timer?'daily':'stopped',stoppedReason:schedulerStopped,job:job?.type||'rảnh',step:job?.step||'-',scene:scene(),common:common(),jobStartedAt:job?.started??null,jobUpdatedAt:job?.at??null}))),"quickState"),
     delegateThanThu:__captureESMFunction((()=>{if(job?.type!=='thanthu')return false;finish(true,'Thần Thú chuyển cho bộ điều khiển Vô Hạn → tầng 2');return true;}),"delegateThanThu"),
 
     smelt25Status:__captureESMFunction((__esmLocal340=(()=>{const d=smeltData(),ids=smeltEligible(d,'equip').map(__captureESMFunction((__esmLocal341=(x=>Number(x[2]))),""));const r={enabled:C.smeltEnabled.equip,eligible:ids.length,threshold:25,draining:smeltDrainEquip,currentJob:job?.type||'rảnh',lastAck:smeltAck.equip,backoffUntil:smeltBackoff.equip||0,firstIds:ids.slice(0,25)};console.log('[SMELT25]',r);return r;})),"smelt25Status"),
@@ -26306,7 +26323,7 @@ __esmLocal1438=pause;
 
     __KVPV29.tag(S.timer,'main-solo-supervisor',10);
 
-    try{D.start?.();}catch(e){S.lastFailure=String(e);}
+    try{D.start?.({explicit:true});}catch(e){S.lastFailure=String(e);}
 
     tick();return true;
 
@@ -30292,7 +30309,7 @@ __esmLocal1739=refresh;
 
       S.previousDailyActive=false;
 
-      try{__getKVPV21()?.start?.();log('Resumed Auto Daily');}catch(e){log('Auto Daily resume failed',String(e));}
+      try{__getKVPV21()?.start?.({resume:'tower-pause'});log('Resumed Auto Daily');}catch(e){log('Auto Daily resume failed',String(e));}
 
     }
 
@@ -30754,7 +30771,7 @@ __esmLocal1754=tick;
 
       S.previousDailyActive=D?.quickState?.()?.running===true;
 
-      if(S.previousDailyActive){try{D.stop?.();log('Paused Auto Daily during tower climb');}
+      if(S.previousDailyActive){try{D.stop?.('tower-pause');log('Paused Auto Daily during tower climb');}
 
         catch(e){S.previousDailyActive=false;error('Could not pause Auto Daily: '+String(e));return status();}}
 
@@ -31064,7 +31081,7 @@ __esmLocal1782=stop;
 
     start(){
 __esmLocal1785=__captureESMMethod(this,"start","init");
-D.config.enableTinhThan=true;D.config.autoTeam=true;D.config.autoApproveTeam=true;D.start?.();return S();},
+D.config.enableTinhThan=true;D.config.autoTeam=true;D.config.autoApproveTeam=true;D.start?.({explicit:true});return S();},
 
     stop(){
 __esmLocal1786=__captureESMMethod(this,"stop","init");

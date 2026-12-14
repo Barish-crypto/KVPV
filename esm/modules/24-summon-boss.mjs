@@ -171,7 +171,14 @@ __esmLocal13=panel;
 
     if(!S.enabled)return;
 
-    if(!owned()){stop();return;}
+    // Pause, never stop: a transient unreadable actor id (map load / frame
+    // reload) used to clear the timer and kill summon boss until reload.
+    // Keep timer/pending/lease state, act on nobody, resume when the owned
+    // actor reads back. A genuinely different actor latches
+    // __KVPV_UNIVERSAL_HALTED (no clearing site), so owned() stays false
+    // and this module never runs on that actor. The combat lease is not
+    // renewed while paused, so it expires on its own TTL if this lasts.
+    if(!owned()){S.reason='waiting_actor';return;}
 
     if(W.KVPV_TQ_FOCUS?.nightWindow?.()===true&&!S.pending&&!inside()){if(S.lease){arb()?.release?.('combat');S.lease=false;}S.reason='night_tq_only';return;}
 

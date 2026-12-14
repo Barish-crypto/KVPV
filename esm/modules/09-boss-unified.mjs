@@ -33,7 +33,7 @@ export function initialize(){
  'use strict';
  const W=window,previous=__getKVPV0();previous?.stop?.();
  const actor=String(W.__KVPV_OWN_ACTOR_ID??'');
- const S={enabled:false,mode:'OFF',reason:'awaiting_explicit_activation',timer:null,cycles:0,lastError:''};
+ const S={enabled:false,mode:'OFF',reason:'awaiting_explicit_activation',timer:null,cycles:0,lastError:'',modeOwned:false};
  const valid=__captureESMFunction((__esmLocal1=(()=>!!actor&&String(W._Ba?._rJ?._O$?.ins?.actorId??'')===actor&&W.__KVPV_UNIVERSAL_HALTED!==true)),"valid");
  const modes=Object.freeze({BOSS:'BOSS'});
  const pvpOwners=['KVPV_LE_HOI_KHU_THU','KVPV_STRONGEST_TEAM','KVPV_HONOR_TARGET'];
@@ -58,12 +58,20 @@ __esmLocal2=status;
  function stop(){
    S.enabled=false;S.mode='OFF';
    if(S.timer!==null){const owner=__getKVPV4()?.timers?.clearInterval?__getKVPV4().timers:W;owner?.clearInterval?.(S.timer);S.timer=null;}
+   // Stop the native mode this module started, or boss combat keeps
+   // running after unified stops. Only when we started it: initialize()
+   // calls previous.stop(), and a bare stop() must not kill a KVPV_MODE
+   // that daily/map-sync started independently.
+   if(S.modeOwned){S.modeOwned=false;
+     try{__getKVPV2()?.stop?.();}catch(e){S.lastError=String(e?.message??e);}}
    S.reason='stopped';return status();
  }
 __esmLocal3=stop;
 
  function tick(){
-   if(!S.enabled||!valid())return;
+   if(!S.enabled)return;
+   // Pause on actor mismatch, keep the timer; resume when it reads back.
+   if(!valid()){S.reason='waiting_actor';return;}
    S.cycles++;
    // All native casts remain under exactly one existing combat coordinator.
    // Never call native combat() from an observer or secondary module.
@@ -89,6 +97,7 @@ __esmLocal4=tick;
    if(typeof __getKVPV2()?.start!=='function')throw Error('Native combat coordinator missing');
    // A single transition, never activate multiple mode senders.
    __getKVPV2().start(modes[mode]);
+   S.modeOwned=true;
    S.mode=mode;S.enabled=true;S.reason='native_single_owner_'+mode;
    if(S.timer===null){const owner=__getKVPV4()?.timers?.setInterval?__getKVPV4().timers:W;
      if(typeof W.setInterval==='function'&&typeof owner?.setInterval==='function')S.timer=owner.setInterval(__captureESMFunction((__esmLocal6=(()=>tick())),""),250);

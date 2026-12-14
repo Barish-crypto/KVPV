@@ -37,7 +37,7 @@ __esmLocal1=stopWatcher;
     try{
       const daily=__getKVPV0(),q=daily?.quickState?.();
       if(q&&!['rảnh','ranh'].includes(q.job)){reason='handoff_active_job';return;}
-      daily?.stop?.();reason='daily_scheduler_stopped';stopWatcher();
+      daily?.stop?.('red-dot-only');reason='daily_scheduler_stopped';stopWatcher();
     }catch(e){reason='shutdown_error:'+String(e?.message||e);}
   }
 __esmLocal2=sync;

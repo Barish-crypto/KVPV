@@ -105,7 +105,7 @@ else if(Date.now()-p.at>=30000){
 }
 else{S.reason='waiting_'+p.kind+'_ack_no_retry';return;}}
 
-if(__getKVPV0()?.quickState?.()?.running!==true||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){S.reason='yield_user_or_disabled_daily';return;}if(Date.now()-S.last<3000)return;
+const __q=__getKVPV0()?.quickState?.();if(!(__q?.running===true||__q?.owner==='red-dot')||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){S.reason='yield_user_or_disabled_daily';return;}if(Date.now()-S.last<3000)return;
 
 const login=ns()?.sea_login_award,m=login?._m1?.instance;
 

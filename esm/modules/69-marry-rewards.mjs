@@ -57,7 +57,7 @@ const model=m(),rpc=r();if(!model||!rpc)return;
 
 if(S.pending){const p=S.pending,d=model.getDailyState?.(),ok=p.kind==='rank'?model.getSegAwdState?.(p.id)===2:d?.seg===p.id&&d?.state===2;if(ok){S.pending=null;S.confirmed++;}else if(Date.now()-Number(p.at||0)>PENDING_ACK_TIMEOUT_MS){S.pending=null;S.reason='reward_ack_timeout_no_retry';return;}else{S.reason='waiting_reward_ack_no_retry';return;}}
 
-if(__getKVPV0()?.quickState?.()?.running!==true||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){S.reason='yield_user_or_disabled_daily';return;}if(Date.now()-S.last<2000)return;
+const __q=__getKVPV0()?.quickState?.();if(!(__q?.running===true||__q?.owner==='red-dot')||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){S.reason='yield_user_or_disabled_daily';return;}if(Date.now()-S.last<2000)return;
 
 const wife=model.getWifeInfo?.();if(!Array.isArray(wife)||wife.length<2){S.reason='waiting_couple_data';return;}
 

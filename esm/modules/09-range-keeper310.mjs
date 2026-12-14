@@ -351,7 +351,11 @@ function resyncExit(mover,role,target,now){
 }
 
 function tick(){
- if(!S.enabled||!owned()){releaseHook();stopOwnPath();return;}
+ if(!S.enabled){releaseHook();stopOwnPath();return;}
+ // Actor mismatch pauses in place: keep the poll timer, move nobody,
+ // resume on the owned actor without a reload. A genuinely different
+ // actor latches __KVPV_UNIVERSAL_HALTED, so owned() stays false.
+ if(!owned()){releaseHook();stopOwnPath();S.reason='waiting_actor';return;}
  try{
  const scope=__getKVPV3()?.status?.(),kind=scope?.kind;
  S.scope=kind||'OUTSIDE';S.lastScopeAt=Date.now();
@@ -534,7 +538,9 @@ __esmLocal7=status;
 function stop(){releaseHook();stopOwnPath();endResyncTap();S.resyncTouchedAt=0;S.enabled=false;if(S.timer!==null){(__getKVPV6()?.timers??W).clearInterval?.(S.timer);S.timer=null;}S.reason='stopped';return status();}
 __esmLocal8=stop;
 
-function start(){if(!owned()){S.reason='waiting_actor';return status();}S.enabled=true;if(S.timer===null&&typeof W.setInterval==='function'){S.timer=(__getKVPV6()?.timers??W).setInterval(tick,C.pollMs);}return status();}
+// Arm the poll timer even before the actor reads back; tick() pauses on
+// waiting_actor and self-resumes instead of staying dead until reload.
+function start(){S.enabled=true;if(!owned())S.reason='waiting_actor';if(S.timer===null&&typeof W.setInterval==='function'){S.timer=(__getKVPV6()?.timers??W).setInterval(tick,C.pollMs);}return status();}
 __esmLocal9=start;
 
 W.KVPV_RANGE_KEEP310=Object.freeze({tick,start,stop,status});

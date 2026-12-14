@@ -237,7 +237,13 @@ __esmLocal7=recordReason;
  }
 
  async function tick(){
-  if(S.busy||!S.enabled||!valid()){restoreMove();return;}
+  if(S.busy)return;
+  if(!S.enabled){restoreMove();return;}
+  // Actor mismatch pauses in place: keep the watcher timer at idle poll,
+  // cast/move for nobody, resume on the owned actor without a reload. A
+  // genuinely different actor latches __KVPV_UNIVERSAL_HALTED, so valid()
+  // stays false and this engine never runs on that actor.
+  if(!valid()){restoreMove();S.reason='waiting_actor';schedule(pollInterval());return;}
   let moveRole=null,movementOwner=false;
   S.busy=true;
   S.nativeSelectionWaitMs=null;
@@ -413,9 +419,12 @@ __esmLocal8=tick;
   S.reason='stopped';return state();}
 __esmLocal17=stop;
 
- function start(){S.armed=true;if(!valid()){S.reason='waiting_actor';return state();}
+ function start(){S.armed=true;
   if(typeof W.setInterval!=='function'){S.reason='waiting_timer_api';return state();}
- S.enabled=true;S.reason='armed';schedule(pollInterval());
+  // Arm the watcher even before the actor reads back (early init / frame
+  // reload): tick() pauses on waiting_actor and self-resumes, instead of
+  // start() returning timerless and staying dead until reload.
+ S.enabled=true;S.reason=valid()?'armed':'waiting_actor';schedule(pollInterval());
  void tick();return state();}
 __esmLocal18=start;
 

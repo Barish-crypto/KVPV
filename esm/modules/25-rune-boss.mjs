@@ -82,7 +82,13 @@ export function initialize(){
     if(pauseForFocus())return;
     if(!S.enabled)return;
 
-    if(!owned()){stop();return;}
+    // Pause, never stop: a transient unreadable actor id (map load / frame
+    // reload) used to clear the timer and kill rune boss until reload.
+    // Keep the timer, act on nobody, resume when the owned actor reads
+    // back. A genuinely different actor latches __KVPV_UNIVERSAL_HALTED
+    // (no clearing site), so owned() stays false and this module never
+    // runs on that actor.
+    if(!owned()){S.reason='waiting_actor';return;}
 
     const eventHold=__getKVPV3()?.hold?.();
     if(eventHold){

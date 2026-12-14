@@ -4905,7 +4905,7 @@ __esmLocal279=lichDay;
     // Read-only: uncertain reward locks can only clear on server state change/new day.
     rewards:__captureESMFunction((__esmLocal283=(()=>Array.from(tuLaClaims.entries()).map(__captureESMFunction((__esmLocal284=(([id,row])=>({id,...row}))),"")))),"rewards")});
   window.KVPV_DAILY={vnTime:__captureESMFunction((()=>vnTime()),"vnTime"),
-    quickState:__captureESMFunction((__esmLocal285=(()=>({running:!!timer,job:job?.type||'rảnh',step:job?.step||'-',scene:scene(),common:common(),jobStartedAt:job?.started??null,jobUpdatedAt:job?.at??null}))),"quickState"),
+    quickState:__captureESMFunction((__esmLocal285=(()=>({running:!!timer,owner:__getKVPV7()?.ownsProgression?.()===true?'red-dot':timer?'daily':'stopped',stoppedReason:null,job:job?.type||'rảnh',step:job?.step||'-',scene:scene(),common:common(),jobStartedAt:job?.started??null,jobUpdatedAt:job?.at??null}))),"quickState"),
     delegateThanThu:__captureESMFunction((__esmLocal286=(()=>{if(job?.type!=='thanthu')return false;finish(true,'Thần Thú chuyển cho bộ điều khiển Vô Hạn → tầng 2');return true;})),"delegateThanThu"),
     configureTimeline,
     redDotDispatch,redDotTick,

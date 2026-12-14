@@ -58,7 +58,7 @@ if(!own()||!m()||!r())return;const count=Number(m().getThumbsCount?.());
 
 if(S.pending){if(Number.isInteger(count)&&count<S.pending.count){S.pending=null;S.confirmed++;}else if(Date.now()-Number(S.pending.at||0)>PENDING_ACK_TIMEOUT_MS){S.pending=null;S.reason='count_ack_timeout_no_retry';return;}else{S.reason='waiting_count_ack_no_retry';return;}}
 
-if(__getKVPV0()?.quickState?.()?.running!==true||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){S.reason='yield_user_or_disabled_daily';return;}if(Date.now()-S.last<2000)return;
+const __q=__getKVPV0()?.quickState?.();if(!(__q?.running===true||__q?.owner==='red-dot')||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){S.reason='yield_user_or_disabled_daily';return;}if(Date.now()-S.last<2000)return;
 
 if(!S.queried){S.queried=true;S.last=Date.now();r().ReqFightFourLeaderActorInfo?.();S.reason='querying_native_worship_state';return;}
 
