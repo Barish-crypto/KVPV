@@ -1624,8 +1624,12 @@ export function initialize() {
     }
     __esmLocal12 = catalogView;
 
+    let blockingCacheAt = -Infinity, blockingCacheValue = null;
     function blockingRedIds() {
       if (!S.enabled) return [];
+      // Called many times per second (stage flow, wait queue, status);
+      // 200ms memo is far below every consumer's decision cadence.
+      if (blockingCacheValue && Date.now() - blockingCacheAt < 200) return blockingCacheValue.slice();
       inspectRed();
       syncPluginMappings();
       if (!redScanReady && !redScanEverOk) return ['red_scan_unavailable'];
@@ -1728,7 +1732,9 @@ export function initialize() {
         ...freeClaimNames.map(__captureESMFunction((__esmLocal531 = (name => S[name].pending?.redId)), ""))
       ].forEach(addPending);
       __esmLocal17 = compareRedDotPriority;
-      return withPriorityOrderMemo(() => active.sort(compareRedDotWaitPriority));
+      const sorted = withPriorityOrderMemo(() => active.sort(compareRedDotWaitPriority));
+      blockingCacheAt = Date.now(); blockingCacheValue = sorted.slice();
+      return sorted;
     }
     __esmLocal14 = blockingRedIds;
 
@@ -2582,10 +2588,13 @@ export function initialize() {
         if (current !== T.blocked.before) { T.blocked = null; T.blockedAt = 0; T.blockedTries = 0; }
         else if (!T.blockedAt) { T.blockedAt = Date.now(); T.reason = 'ack_timeout_no_retry'; return; }
         else if (Date.now() - T.blockedAt >= XIANFU_BLOCK_RETRY_MS) {
-          // Retry instead of waiting for a state change that will never come.
-          // A furnace that is already full keeps the same signature forever, so
-          // the old latch stopped the task for the whole session.
-          T.blockedTries = Math.min(99, Number(T.blockedTries || 0) + 1);
+          // Retry instead of waiting for a state change that will never come,
+          // but bounded: max 3 blocked retries per logic day, then stay
+          // blocked until the signature or the day changes (was infinite).
+          const day = logicDayKey();
+          if (T.blockedDay !== day) { T.blockedDay = day; T.blockedTries = 0; }
+          if (Number(T.blockedTries || 0) >= 3) { T.reason = 'xianfu_blocked_retry_limit'; return; }
+          T.blockedTries = Number(T.blockedTries || 0) + 1;
           T.blocked = null; T.blockedAt = 0; T.reason = 'xianfu_blocked_retry';
         } else { T.reason = 'ack_timeout_no_retry'; return; }
       }
@@ -4962,6 +4971,7 @@ export function initialize() {
       if (name.includes('ma tuy don')) return 'reserved_ma_tuy_don';
       if (name.includes('nguyen luc don')) return 'reserved_nguyen_luc_don';
       if (name.includes('da tang cap') || name.includes('chon da tang cap') || name.includes('da luyen tinh')) return 'upgrade_stone_reserved';
+      if (name.includes('que diem') || name.includes('phao hoa')) return 'fireworks_match_reserved';
       const cfg = W._et?.getCfgById?.(id);
       if (Number(cfg?.[11] || 0) > 0) return 'opens_native_panel';
       return '';
@@ -5036,7 +5046,12 @@ export function initialize() {
     function smeltState(key) {
       const spec = smeltSpecs[key], list = spec?.items?.();
       if (!spec || !Array.isArray(list)) return { ready: false, reason: 'waiting_smelt_list' };
-      const candidates = list.filter(__captureESMFunction((__esmLocal339 = (row => Array.isArray(row) && row[2] != null && Number.isFinite(Number(row[2])) &&
+      // Smelt guard: never send the game's raw auto-selected list (live
+      // session saw Bậc 14 gear + thần thú items pre-selected). Guard absent
+      // => fail-closed, smelt nothing.
+      const guard = W.KVPV_SMELT_GUARD;
+      if (typeof guard?.filter !== 'function') return { ready: false, reason: 'smelt_guard_unavailable' };
+      const candidates = guard.filter(list).filter(__captureESMFunction((__esmLocal339 = (row => Array.isArray(row) && row[2] != null && Number.isFinite(Number(row[2])) &&
         (key !== 'holy' || !(Array.isArray(row?.[4]?.[1]) && row[4][1].length > 0)))), ""));
       const ids = [...new Set(candidates.map(__captureESMFunction((__esmLocal340 = (row => Number(row[2]))), "")))];
       return { ready: ids.length > 0, reason: ids.length ? 'smelt_items_ready' : 'no_native_eligible_items', ids, signature: JSON.stringify(ids) };
@@ -5678,8 +5693,12 @@ export function initialize() {
     function dispatchRegisteredHandlers() {
       refreshRedDotFailureQueue();
       refreshRedDotWaitQueue();
+      // Only dispatch handlers whose red dot is actually active (plus 892's
+      // native fallback below): poll-all used to probe ~159 handlers per
+      // tick, most returning red_dot_clear. Pending ACKs are reconciled
+      // separately in processPendingAcks, so nothing is starved by this.
       const ids = withPriorityOrderMemo(() => [...registeredHandlers.keys()]
-        .filter(id => !navigatorIds.has(id) && redCatalog.get(id)?.automatic === true && isDirectActionEnabled(id))
+        .filter(id => !navigatorIds.has(id) && redCatalog.get(id)?.automatic === true && isDirectActionEnabled(id) && api.isActive(id))
         .sort(compareRegisteredDispatchPriority));
       const otherRedDotReady = ids.some(id => id !== 892 && api.isActive(id) && !(redDotFailureQueue.get(id)?.retryAt > Date.now()));
       const quanHungDeferred = Number(redDotWaitQueue.get(892)?.deferOrder) > 0;
@@ -5819,9 +5838,41 @@ export function initialize() {
       try { if (__getKVPV11()?.status?.()?.pending === true) __getKVPV11()?.sync?.(); } catch (e) { S.lastError = String(e); }
     }
 
+    // Shared dispatch gate for the 10s tick and the ACK-chain continuation:
+    // night window, Tiên Tôn, Đua Thuyền Rồng 15:00-15:30 (75 owns the team;
+    // red-dot team-creating handlers must not delay the race), daily/event
+    // holds, user UI and priority popups all yield.
+    function dispatchHoldReason() {
+      if (W.KVPV_TQ_FOCUS?.nightWindow?.() === true) return 'night_tq_only';
+      const tienTon = __getKVPV13()?.status?.(), daily = __getKVPV3();
+      if (tienTon?.enabled === true && tienTon.withinHours === true && Number(tienTon.challengeLeft) > 0 &&
+        daily?.quickState?.()?.running === true && daily?.config?.enableTienTonAuto !== false && W.KVPV?.events?.config?.enabled !== false)
+        return 'event_priority_tien_ton';
+      const boat = W.KVPV_DRAGON_BOAT_AUTO?.status?.();
+      if (boat?.withinHours === true && boat?.phase !== 'done' &&
+        daily?.quickState?.()?.running === true && W.KVPV?.events?.config?.enabled !== false)
+        return 'event_priority_dragon_boat';
+      const dailyProgress = daily?.redDotTick?.();
+      if (dailyProgress?.eventPriority) return 'event_priority_' + String(dailyProgress.job || 'scheduled');
+      const eventHold = __getKVPV6()?.hold?.();
+      if (eventHold) return 'event_priority_' + (eventHold.mode || 'auto') + '_' + String(eventHold.key || 'scheduled');
+      if (Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0)) return 'user_using_ui';
+      if (__getKVPV2()?.beforeTask?.() === true) return 'priority_popup';
+      return '';
+    }
+
     function tickPending() {
       if (!S.enabled) return;
-      try { processPendingAcks(Date.now()); }
+      try {
+        const confirmedBefore = S.confirmed;
+        processPendingAcks(Date.now());
+        // ACK-chain smoothness: a confirmed step used to wait for the next
+        // 10s dispatch tick even though handler cooldowns are ~0.7-2.5s.
+        // Dispatch the next step on this 1s tick instead (handlers still
+        // enforce their own cooldown/pending/guards). Worst-case chain step
+        // latency drops from ~10s to ~1s + cooldown.
+        if (S.confirmed > confirmedBefore && !dispatchHoldReason()) dispatchRegisteredHandlers();
+      }
       catch (e) {
         S.lastError = String(e?.stack ?? e);
         recordHealthEvent('pending_tick_error', { error: S.lastError.slice(0, 500) });
@@ -5837,16 +5888,8 @@ export function initialize() {
       let tickFailed = false;
       try {
         processPendingAcks(tickAt);
-        if (W.KVPV_TQ_FOCUS?.nightWindow?.() === true) { S.reason = 'night_tq_only'; return; }
-        const tienTon = __getKVPV13()?.status?.(), daily = __getKVPV3();
-        if (tienTon?.enabled === true && tienTon.withinHours === true && Number(tienTon.challengeLeft) > 0 &&
-          daily?.quickState?.()?.running === true && daily?.config?.enableTienTonAuto !== false && W.KVPV?.events?.config?.enabled !== false) {
-          S.reason = 'event_priority_tien_ton'; return;
-        }
-        const dailyProgress = __getKVPV3()?.redDotTick?.();
-        if (dailyProgress?.eventPriority) { S.reason = 'event_priority_' + String(dailyProgress.job || 'scheduled'); return; }
-        const eventHold = __getKVPV6()?.hold?.();
-        if (eventHold) { S.reason = 'event_priority_' + (eventHold.mode || 'auto') + '_' + String(eventHold.key || 'scheduled'); return; }
+        const holdReason = dispatchHoldReason();
+        if (holdReason && holdReason !== 'user_using_ui' && holdReason !== 'priority_popup') { S.reason = holdReason; return; }
         const dailyTrial = __getKVPV4();
         if (dailyTrial) {
           const trial = dailyTrial.sync?.() ?? dailyTrial.status?.();

@@ -134,6 +134,12 @@ __esmLocal8=attach;
 
       }
 
+      // Fireworks matches are accumulated for Lễ Hội Pháo Hoa layers:
+      // never auto-use them from the quick-use popup.
+      const itemName=W._et?.getNameById?.(id)??W._et?.getCfgById?.(id)?.[1]??'';
+      if(W.KVPV_SMELT_GUARD?.isFireworksItem?.(id,itemName)||
+         /que diem|phao hoa/.test(label(itemName))){S.reason='fireworks_match_reserved';return;}
+
       const key=id+'/'+String(uid)+'/'+count;
 
       if(S.sent.has(key)){S.reason='already_requested';return;}

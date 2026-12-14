@@ -9667,7 +9667,12 @@ __esmLocal179=holyHasGold;
 
     if (!Array.isArray(list)) return [];
 
-    return list.filter(__captureESMFunction((__esmLocal181=(x=>Array.isArray(x) && x[2]!=null &&
+    // Shared smelt guard (stage/star cap + protect list); absent => none.
+    const guard=W.KVPV_SMELT_GUARD;
+
+    if (typeof guard?.filter!=='function') return [];
+
+    return guard.filter(list).filter(__captureESMFunction((__esmLocal181=(x=>Array.isArray(x) && x[2]!=null &&
 
       (key!=='holy' || !holyHasGold(x)))),""));
 
@@ -9683,7 +9688,11 @@ __esmLocal180=smeltEligible;
 
     if (!Array.isArray(list)) return false;
 
-    for (const x of list) {
+    const guard=W.KVPV_SMELT_GUARD;
+
+    if (typeof guard?.filter!=='function') return false;
+
+    for (const x of guard.filter(list)) {
 
       if (!Array.isArray(x) || x[2]==null) continue;
 
@@ -31839,9 +31848,13 @@ __esmLocal1832=haltState;
 
     if (!Array.isArray(rows)) return null;
 
+    const guard=W.KVPV_SMELT_GUARD;
+
+    if (typeof guard?.filter!=='function') return [];
+
     const out=[],seen=new Set();
 
-    for (const item of rows) {
+    for (const item of guard.filter(rows)) {
 
       const n = Number(item?.[2]);
 
@@ -32627,9 +32640,13 @@ __esmLocal1889=protect;
 
     if(!Array.isArray(rows))return null;
 
+    const guard=W.KVPV_SMELT_GUARD;
+
+    if(typeof guard?.filter!=='function')return [];
+
     const seen=new Set(); const out=[];
 
-    for(const row of rows){
+    for(const row of guard.filter(rows)){
 
       if(!Array.isArray(row)||!num(row[2]))continue;
 

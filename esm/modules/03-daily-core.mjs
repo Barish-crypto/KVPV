@@ -2471,7 +2471,9 @@ __esmLocal120=holyHasGold;
   function smeltEligible(s,key) {
     const list=s?.[key];
     if (!Array.isArray(list)) return [];
-    return list.filter(__captureESMFunction((__esmLocal122=(x=>Array.isArray(x) && x[2]!=null &&
+    const guard=W.KVPV_SMELT_GUARD;
+    if (typeof guard?.filter!=='function') return [];
+    return guard.filter(list).filter(__captureESMFunction((__esmLocal122=(x=>Array.isArray(x) && x[2]!=null &&
       (key!=='holy' || !holyHasGold(x)))),""));
   }
 __esmLocal121=smeltEligible;
@@ -4063,6 +4065,10 @@ __esmLocal233=enter;
   // starting the general daily scheduler.
   const redDotNextAt={36:0,37:0,44:0,53:0,377:0};
   function redDotDispatch(id) {
+    // Actor/halt gate: never dispatch boss entry for another actor or while
+    // universally halted (03 previously relied on init-time checks only).
+    if(!actor||actor!==String(W._Ba?._rJ?._O$?.ins?.actorId??'')||W.__KVPV_UNIVERSAL_HALTED)
+      return {handled:false,reason:'actor_or_halt_gate'};
     id=Number(id);
     if(![36,37,44,377].includes(id)||!red(id))return {handled:false,reason:'red_dot_inactive'};
     if(now()<redDotNextAt[id])return {handled:false,reason:'red_dot_dispatch_cooldown'};
