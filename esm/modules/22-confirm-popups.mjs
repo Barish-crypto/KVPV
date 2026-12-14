@@ -2,7 +2,7 @@
  * Bấm hộp xác nhận an toàn. KVPV_CONFIRM_POPUPS, chạy trước quick-use và trước task cảnh.
  * Chỉ bấm nút label khớp "dong y" và nút đang bật. Đọc nội dung hộp.
  * Chữ knb, nguyen bao, yuanbao, ingot, nap tien, thanh toan, mua, tieu hao, chi phi thì để người chơi tự bấm. allowKNB=false, phí không rõ để manual.
- * Có đường đồng ý dung luyện túi, hộp kết quả trận và lời mời tổ đội miễn phí khi đúng panel gốc. Poll 200 ms.
+ * Không bao giờ tự đồng ý dung luyện (kể cả dung luyện túi tự chọn đồ); hộp kết quả trận và lời mời tổ đội miễn phí khi đúng panel gốc. Poll 200 ms.
  */
 import {getKVPV_CONFIRM_POPUPS as __getKVPV0,getKVPV_V1 as __getKVPV1} from '../api.mjs';
 export function call_KVPV_CONFIRM_POPUPS_start(...args){const target=globalThis["KVPV_CONFIRM_POPUPS"];const fn=globalThis["KVPV_CONFIRM_POPUPS"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_CONFIRM_POPUPS.start is not available");return Reflect.apply(fn,target,args);}
@@ -85,7 +85,7 @@ export function initialize(){
 
     generations:new Map(carry?.actor===actor?carry.generations:[]),seen:new Map(carry?.actor===actor?carry.seen:[]),
 
-    requests:carry?.actor===actor?carry.requests:0,reason:'starting',lastError:'',skipped:[],history:[],
+    requests:carry?.actor===actor?carry.requests:0,skipCache:new Map(),reason:'starting',lastError:'',skipped:[],history:[],
     disconnectAuto:carry?.actor===actor?carry.disconnectAuto!==false:true};
 
   const ui=__captureESMFunction((__esmLocal1=(()=>W._ft?._Y4n?.ins)),"ui");
@@ -224,7 +224,11 @@ __esmLocal8=attach;
 
       
 
-      const content=norm([panel.contentTxt?.innerHTML,panel.contentTxt?.text,panel.content,panel.title].filter(Boolean).join(' '));
+      const rawContent=[panel.contentTxt?.innerHTML,panel.contentTxt?.text,panel.content,panel.title].filter(Boolean).join(' ');
+      const skipSig=rawContent.length+':'+rawContent.slice(0,120),cachedSkip=S.skipCache.get(id);
+      if(cachedSkip&&cachedSkip.panel===panel&&cachedSkip.generation===generation&&cachedSkip.sig===skipSig){S.skipped.push({id,reason:cachedSkip.reason});continue;}
+      const rememberSkip=reason=>{S.skipCache.set(id,{panel,generation,sig:skipSig,reason});if(S.skipCache.size>200)S.skipCache.delete(S.skipCache.keys().next().value);S.skipped.push({id,reason});};
+      const content=norm(rawContent);
 
       const Result=W._Ba?._sst?._EVn;
 
@@ -233,8 +237,13 @@ __esmLocal8=attach;
       const result=id===1293||nativeResult;
 
       const paidText=/\b(knb|nguyen bao|yuanbao|ingot|nap tien|thanh toan|mua|tieu hao|chi phi)\b/.test(content);
+      // Session rule: only an explicit "Chi tiêu 0" is free. Any positive
+      // chi-tieu figure blocks, however harmless the popup otherwise looks.
+      const spendMatch=content.match(/chi tieu\s*[:]?\s*([0-9][0-9.,]*)/);
+      const spendAmount=spendMatch?Number(spendMatch[1].replace(/[.,]/g,'')):null;
+      const explicitFree=spendAmount===0;
 
-      if(paidText&&!nativeResult){S.skipped.push({id,reason:'potential_currency_cost'});continue;}
+      if((paidText||spendAmount>0)&&!nativeResult){rememberSkip('potential_currency_cost');continue;}
 
       const nativeGeneric=id===12&&typeof panel._aBn==='function';
       const information=id===12&&typeof panel._oBn?.run!=='function';
@@ -256,13 +265,16 @@ __esmLocal8=attach;
 
         typeof bag?.quickOneKeyFusion==='function'&&handler?.method===bag.quickOneKeyFusion&&handler?.caller===bag&&typeof handler?.run==='function';
 
-      if(!information&&!result&&!fusion&&!disconnect&&!freeInvite){S.skipped.push({id,reason:'unverified_action_cost'});continue;}
+      // Dung Luyện auto-selects gear (incl. high-tier items): never confirm
+      // it automatically, even when the handler identity is verified.
+      if(fusion){rememberSkip('fusion_manual_only');continue;}
+      if(!information&&!result&&!disconnect&&!freeInvite&&!explicitFree){rememberSkip('unverified_action_cost');continue;}
 
       if(!nativeGeneric&&typeof button.event!=='function'&&!(result&&typeof panel.close==='function'))continue;
 
       if(disconnect){if(confirmDisconnect(panel))return true;continue;}
       S.seen.set(id,{panel,generation});if(S.seen.size>200)S.seen.delete(S.seen.keys().next().value);
-      const kind=fusion?'bag_quick_fusion':freeInvite?'free_invite':information?'information':result?'battle_result':'confirmation';
+      const kind=freeInvite?'free_invite':information?'information':result?'battle_result':'confirmation';
       S.requests++;S.reason='native_agree_requested';S.history.push({at:Date.now(),id,kind});if(S.history.length>60)S.history.shift();
 
       if(nativeGeneric)panel._aBn();else if(result&&typeof panel.close==='function')panel.close();else button.event('click');

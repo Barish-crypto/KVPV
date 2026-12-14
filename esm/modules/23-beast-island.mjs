@@ -374,8 +374,8 @@ __esmLocal29=infiniteDoneToday;
   // if rqEtScene(0) was throttled or rejected, the module returned early on
   // every tick with `three_infinite_bosses_dead_waiting_exit`, kept the scene
   // lease, and the whole daily queue sat behind it for the rest of the day.
-  const INFINITE_EXIT_RETRY_MS=15000,INFINITE_EXIT_MAX_TRIES=8,INFINITE_EXIT_CONFIRM_MS=3000;
-  const INFINITE_UNSEEN_GRACE_MS=10000,INFINITE_BLOCK_MAX_MS=90000,INFINITE_ENTRY_BACKOFF_MS=5000;
+  const INFINITE_EXIT_RETRY_MS=8000,INFINITE_EXIT_MAX_TRIES=8,INFINITE_EXIT_CONFIRM_MS=3000;
+  const INFINITE_UNSEEN_GRACE_MS=6000,INFINITE_BLOCK_MAX_MS=90000,INFINITE_ENTRY_BACKOFF_MS=5000;
 
   function completeInfinite(){
 
@@ -493,7 +493,7 @@ __esmLocal30=completeInfinite;
 
             if(!state.diedAt[key])state.diedAt[key]=now;
 
-            if(now-state.diedAt[key]>=5000){state.defeated[key]=true;delete state.diedAt[key];}
+            if(now-state.diedAt[key]>=2000){state.defeated[key]=true;delete state.diedAt[key];}
 
           }else{
 
@@ -978,7 +978,7 @@ __esmLocal63=basicBossTick;
     if(r==='boss_waiting_respawn')return 'boss '+bossLevel+' vừa hạ, đang chờ hồi 2 tiếng rồi vào lại tầng 2';
     if(r==='boss_wait_respawn_exit'||r==='waiting_boss_respawn_exit')return 'đã hạ boss '+bossLevel+', đang xin thoát map để chờ hồi 2 tiếng';
     if(r.startsWith('infinite_exit_retry_'))return 'đã hạ đủ 3 boss, đang xin thoát map vô hạn (lần '+state.exitAttempts+'/'+INFINITE_EXIT_MAX_TRIES+')';
-    if(r==='infinite_waiting_exit_retry')return 'đã hạ đủ 3 boss, chờ nhịp thử thoát tiếp theo (15 giây mỗi lần)';
+    if(r==='infinite_waiting_exit_retry')return 'đã hạ đủ 3 boss, chờ nhịp thử thoát tiếp theo (8 giây mỗi lần)';
     if(r==='three_infinite_bosses_dead_waiting_exit')return 'đã hạ đủ 3 boss, đang chờ server xác nhận thoát map';
     if(r==='infinite_complete_outside_map')return 'đã ra khỏi map vô hạn (server không kịp báo cảnh thường), tính là xong lượt';
     if(r==='infinite_complete_server_exit_confirmed')return 'đã về cảnh thường, lượt vô hạn này xong (chu kỳ 3 giờ tính từ lúc vào)';
@@ -1124,7 +1124,7 @@ __esmLocal66=stop;
     S.enabled=true;
 
     const schedule=__getKVPV10()?.timers?.setInterval??W.setInterval;
-    if(typeof W.setInterval==='function'&&typeof schedule==='function')S.timer=schedule(__captureESMFunction((__esmLocal68=(()=>{basicBossTick();const now=Date.now();if(now-B.lastMainTick>=1000){B.lastMainTick=now;tick();}})),""),16);
+    if(typeof W.setInterval==='function'&&typeof schedule==='function')S.timer=schedule(__captureESMFunction((__esmLocal68=(()=>{const bossActive=S.enabled&&S.lease&&S.phase==='ACTIVE'&&S.bossCombatOcc!==null;if(bossActive||B.guard)basicBossTick();const now=Date.now();if(now-B.lastMainTick>=(bossActive?500:1000)){B.lastMainTick=now;tick();}})),""),50);
     else S.timer=schedule(tick,1000);
 
     watchThanThu();tick();
