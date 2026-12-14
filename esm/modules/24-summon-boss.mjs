@@ -185,7 +185,16 @@ __esmLocal13=panel;
 
     if(S.pending){
 
-      if(inside()){S.pending.entered=true;S.reason='fighting_summoned_boss';return;}
+      if(inside()){
+        const p=S.pending;p.entered=true;if(!p.enteredAt)p.enteredAt=Date.now();
+        // Entered is not forever: a boss that never dies (or an actor dead
+        // in the map) used to renew the combat lease indefinitely.
+        const dead=W._Ba?._rJ?._O$?.ins?.isDead===true;
+        if(dead&&!p.deadAt)p.deadAt=Date.now();if(!dead)p.deadAt=0;
+        if(Date.now()-p.enteredAt>900000||p.deadAt&&Date.now()-p.deadAt>60000){
+          S.pending=null;S.nextSummon=Date.now()+60000;disableAuto();release();
+          S.reason=p.deadAt&&Date.now()-p.deadAt>60000?'summon_boss_dead_timeout':'summon_boss_fight_timeout';return;}
+        S.reason='fighting_summoned_boss';return;}
 
       
 
@@ -205,7 +214,7 @@ __esmLocal13=panel;
 
     if(__getKVPV6()?.blocks?.('summon_boss')){disableAuto();release();S.reason='priority_quest';return;}
 
-    if(!t.normal&&!t.epic){disableAuto();release();S.reason='tickets_exhausted';return;}
+    if(!t.normal){disableAuto();release();S.reason=t.epic?'epic_tickets_reserved':'tickets_exhausted';return;}
 
     if(Date.now()<S.nextSummon){S.reason='summon_backoff';return;}
 
@@ -217,7 +226,7 @@ __esmLocal13=panel;
 
     if(p.gotoBtn?.disabled||p.gotoBtn?.gray){disableAuto();release();S.reason='native_summon_locked';return;}
 
-    const wantEpic=t.normal<1;
+    const wantEpic=false; // epic tickets are reserve-only, never auto-spent
 
     if(p.curCheckBox?.selected!==wantEpic){
 

@@ -131,15 +131,18 @@ __esmLocal11=eligible;
 
 
  function hold(){
+  // Acquire the scene lease FIRST, like 48-guild-boss. Stopping stage/TQ
+  // without owning the lease killed main combat while another module still
+  // legitimately sent commands.
+  if(W.KVPV?.core?.scene?.acquire?.('combat','boss-private-invite')!==true)return false;
+  W.KVPV?.core?.scene?.renew?.('combat');
 
   if(!S.saved)S.saved={stage:W._Ba?._Co?._Mo?.ins?.auto===true,armed:__getKVPV6()?.status?.(false)?.autoMaintain===true};
 
   const st=W._Ba?._Co?._Mo?.ins;if(st)st.auto=false;
 
   if(__getKVPV5()?.status?.(false)?.running||__getKVPV6()?.status?.(false)?.autoMaintain)__getKVPV6()?.stop?.('priority_private_boss_invitation');
-
-  W.KVPV?.core?.scene?.acquire?.('combat','boss-private-invite');
-
+  return true;
  }
 __esmLocal12=hold;
 
@@ -156,7 +159,7 @@ __esmLocal13=restore;
 
   if(!S.enabled||!owned())return;if(__getKVPV4()?.active?.()){S.reason='guild_boss_priority';return;}
 
-  if(S.pending){const p=S.pending,started=Math.max(Number(p.at||0),Number(p.joinAt||0),Number(p.inviteAt||0));
+  if(S.pending){const p=S.pending,started=Number(p.at||0); // TTL from invitation time; join retries must not renew it
    if(started>0&&Date.now()-started>PENDING_TTL_MS){
     S.locks.delete('accept/'+p.map+'/'+p.level+'/'+p.line+'/'+p.team);
     S.pending=null;if(W.KVPV?.core?.scene?.status?.()?.tag==='boss-private-invite')W.KVPV.core.scene.release?.('combat');
@@ -224,9 +227,9 @@ __esmLocal13=restore;
 
    const p=S.pending,atBoss=scene()===(p.map===2711?55:34),joined=atBoss&&ids.includes(actor)&&ids.includes(p.leader)&&Number(m.curmapidScene)===p.map&&Number(m.curMapLvScene)===p.level&&Number(m.curlineScene)===p.line;
 
-   if(joined){S.pending=null;if(W.KVPV?.core?.scene?.status?.()?.tag==='boss-private-invite')W.KVPV.core.scene.release?.('combat');S.reason='private_boss_team_join_confirmed';return;}
+   if(joined){S.locks.delete('accept/'+p.map+'/'+p.level+'/'+p.line+'/'+p.team);S.pending=null;if(W.KVPV?.core?.scene?.status?.()?.tag==='boss-private-invite')W.KVPV.core.scene.release?.('combat');S.reason='private_boss_team_join_confirmed';return;}
 
-   hold();if(data.length&&!ids.includes(p.leader)){
+   if(!hold()){S.reason='combat_scene_lease_denied';return;}if(data.length&&!ids.includes(p.leader)){
 
     if(!p.oldTeamLeaveSent&&typeof r.ExitStarsSecretTeam==='function'){p.oldTeamLeaveSent=true;r.ExitStarsSecretTeam();}S.reason='waiting_old_boss_team_exit_ack';return;
 
@@ -274,7 +277,7 @@ __esmLocal13=restore;
 
    if(S.locks.has(key))continue;S.locks.add(key);S.pending={leader:S.leader,map,level,line,team,at:Date.now(),exitSent:false,joinSent:false};
 
-   hold();S.reason='private_boss_invitation_priority';return;
+   if(!hold())S.reason='combat_scene_lease_denied';else S.reason='private_boss_invitation_priority';return;
 
   }
 

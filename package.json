@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "build": "node build.cjs",
-    "test": "node tests/forensic/kvpv-forensic-tests.mjs && npm run scenarios:check",
+    "test": "node tests/forensic/kvpv-forensic-tests.mjs && node --test \"tests/logic/*.test.mjs\" && npm run scenarios:check",
     "monitor": "node monitor-local.cjs",
     "approve-update": "node live/approve-update.cjs",
     "dashboard": "node dashboard/server.cjs",

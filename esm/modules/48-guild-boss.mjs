@@ -91,10 +91,13 @@ __esmLocal9=release;
  // used to be final: a refused rqEtScene(0) left the actor on the map while
  // hold() renewed the combat lease every tick, so the whole daily queue sat
  // behind a reason that still read as a healthy wait. Bounded like 20-daily-trial.
- const EXIT_RETRY_MS=15000,EXIT_MAX_TRIES=6,RETURN_TIMEOUT_MS=60000;
+ const EXIT_RETRY_MS=15000,EXIT_MAX_TRIES=6,RETURN_TIMEOUT_MS=60000,ENTRY_PENDING_MAX_MS=60000;
 
- function exitRetry(p,rpc,now){
+ function exitRetry(p,rpc,now,phase){
   // true => out of tries; caller drops the pending and releases.
+  // Each exit phase gets its own budget: leaving the old activity must not
+  // eat the tries reserved for leaving the boss map at the end.
+  if(p.exitPhase!==phase){p.exitPhase=phase;p.exitAt=0;p.exitTries=0;}
   if(!p.exitAt){p.exitAt=now;p.exitTries=1;}
   else if(now-p.exitAt<EXIT_RETRY_MS)return false;
   else{p.exitAt=now;p.exitTries=(Number(p.exitTries)||0)+1;}
@@ -156,7 +159,7 @@ __esmLocal11=restore;
 
    if(d.finished||p.battleEnded){
 
-    if(exitRetry(p,rpc,Date.now())){S.pending=null;S.reason='team_boss_exit_ack_timeout';release();return;}
+    if(exitRetry(p,rpc,Date.now(),'boss-map')){S.pending=null;S.reason='team_boss_exit_ack_timeout';release();return;}
 
     p.endExitSent=true;S.reason='waiting_team_boss_return_ack';
 
@@ -170,7 +173,13 @@ __esmLocal11=restore;
     else if(Date.now()-p.returnAt>RETURN_TIMEOUT_MS){S.pending=null;S.reason='team_boss_return_ack_timeout';release();}}
    return;}
 
-  if(p.nativeAuto){S.reason='waiting_native_auto_entry_ack';return;}
+  if(p.nativeAuto){
+   // Native auto-entry is not an ACK. If inspiration lapses or the entry
+   // never lands, drop the pending instead of holding priority forever and
+   // starving boss-team/combat/daily behind a dead wait.
+   if(!d.live||!d.canFight){S.pending=null;restore();release();S.reason='team_inspiration_expired_no_entry';return;}
+   if(Date.now()-p.at>ENTRY_PENDING_MAX_MS){S.pending=null;restore();release();S.reason='native_auto_entry_ack_timeout';return;}
+   S.reason='waiting_native_auto_entry_ack';return;}
 
   if(!hold()){S.reason='combat_scene_lease_denied';return;}
 
@@ -178,7 +187,7 @@ __esmLocal11=restore;
 
   if(!common()){
 
-   if(exitRetry(p,rpc,Date.now())){S.pending=null;S.reason='current_activity_exit_ack_timeout';release();return;}
+   if(exitRetry(p,rpc,Date.now(),'old-activity')){S.pending=null;S.reason='current_activity_exit_ack_timeout';release();return;}
 
    p.exitSent=true;S.reason='waiting_current_activity_exit_ack';return;
 
@@ -196,7 +205,9 @@ __esmLocal11=restore;
 
   }
 
-  if(!p.enterSent&&typeof rpc?.rqEtScene==='function'){p.enterSent=true;rpc.rqEtScene(3301);}
+  if(p.enterSent&&p.enterAt&&Date.now()-p.enterAt>ENTRY_PENDING_MAX_MS){
+   S.pending=null;restore();release();S.reason='team_boss_entry_ack_timeout';return;}
+  if(!p.enterSent&&typeof rpc?.rqEtScene==='function'){p.enterSent=true;p.enterAt=Date.now();rpc.rqEtScene(3301);}
 
   S.reason=Date.now()-p.at>30000?'team_boss_entry_timeout_no_retry':'waiting_team_boss_entry_ack';
 
