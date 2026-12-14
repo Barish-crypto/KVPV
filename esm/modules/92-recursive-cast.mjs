@@ -38,9 +38,9 @@ export function initialize(){
     error:'',
     timer:null,
     armTimer:null,
-    gapMs:100,
-    gapFloor:100,
-    gapCeil:100,
+    gapMs:16,
+    gapFloor:16,
+    gapCeil:16,
     adaptiveGap:true,
     maxPerTick:1,
     gen:0,
@@ -51,11 +51,11 @@ export function initialize(){
     basicCursor:0,
     window:[],
     lastTuneAt:0,
-    best:{cps:0,gapMs:100,maxPerTick:1,mode:'weave'},
+    best:{cps:0,gapMs:16,maxPerTick:1,mode:'weave'},
     ewma:{fail:0,cps:0,init:false},
-    adapt:{score:0,goodStreak:0,badStreak:0,coolUntil:0,target:100},
+    adapt:{score:0,goodStreak:0,badStreak:0,coolUntil:0,target:16},
     // Singularity 92: 1 cast/tick; basic CD~0 nên lastBasicAt + BASIC_GAP siết riêng.
-    rate:{maxPerSec:8,minGapMs:100,windowStart:0,windowCount:0,lastAt:0,lastBasicAt:0,skips:0,trips:0},
+    rate:{maxPerSec:14,minGapMs:72,windowStart:0,windowCount:0,lastAt:0,lastBasicAt:0,skips:0,trips:0},
     hitWin:{enabled:false,n:4,nLocked:false,hits:[],pending:false,retargets:0,ok:0,fail:0,lastAt:0,minGapMs:2000,lastResult:''},
     still:{x:null,y:null,at:0,still:false},
     selfStill:{x:null,y:null,at:0,still:false},
@@ -205,12 +205,12 @@ export function initialize(){
   }
 
   // Singularity 92: hỏi lại 100ms (Tuyệt Học); skill thường CD mặc định 0ms → BASIC_GAP 500ms.
-  const TARGET_GAP=100;
-  const BASIC_GAP_MS=1000;
+  const TARGET_GAP=16;
+  const BASIC_GAP_MS=280;
   const GAP_OPT_MAX=5000;
   const STILL_EPS=8;
   const EWMA_A=0.28;
-  const SAFE_MAX_PER_SEC=8;
+  const SAFE_MAX_PER_SEC=14;
   const SAFE_MAX_PER_TICK=1;
   function rateCap(){
     const n=Number(W.KVPV_MAX_CASTS_PER_SEC);

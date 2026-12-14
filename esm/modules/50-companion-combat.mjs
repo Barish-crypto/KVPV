@@ -102,7 +102,7 @@ export function initialize(){
 
   try{old?.stop?.();}catch(e){__getKVPV4()?.diagnostics?.record?.(e);}
   const actor=String(W.__KVPV_OWN_ACTOR_ID??''),allowed=new Set();
-  const tempo={scanMs:100,readyWindowMs:24,boostFactor:0.35,castsPerPoll:16};
+  const tempo={scanMs:16,readyWindowMs:32,boostFactor:0.35,castsPerPoll:16};
   // Continuous mode removes the client cooldown from the selector, but replaces
   // it with a conservative global send budget. Server cooldown stays authoritative;
   // exceeding this budget is what produced the disconnect. The per-second window
@@ -124,16 +124,16 @@ export function initialize(){
   // every server rejection adds +30ms (cap 300) and every accepted cast removes
   // 5ms, so the effective gap converges on whatever the server really accepts.
   const rate={windowStart:0,windowCount:0,lastAt:0,maxPerSec:14,minGapMs:10,backoffMs:0,
-    petMaxPerSec:120,petMinGapMs:200,petBasicGapMs:10,fuwaMaxPerSec:120,fuwaMinGapMs:10,
-    rideMaxPerSec:120,rideMinGapMs:200,thanThuMaxPerSec:120,thanThuMinGapMs:10,lanes:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0,other:0},laneCounts:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0,other:0}};
+    petMaxPerSec:120,petMinGapMs:10,petBasicGapMs:10,fuwaMaxPerSec:120,fuwaMinGapMs:10,
+    rideMaxPerSec:120,rideMinGapMs:10,thanThuMaxPerSec:120,thanThuMinGapMs:10,lanes:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0,other:0},laneCounts:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0,other:0}};
   // Adaptive companion budget. The observer's 1012 source flags are the only
   // authoritative damage signal for pet/fuwa/ride/Thần Thú. Move each lane's
   // gap inside a bounded range toward the lanes with the best damage per cast;
   // package drift ignores these four keys so a 2s re-apply cannot reset them.
   const ADAPTIVE_GAP_KEYS=new Set(['petMinGapMs','fuwaMinGapMs','rideMinGapMs','thanThuMinGapMs']);
   const adaptiveLanes={enabled:true,intervalMs:2000,lastAt:0,lastCounts:Object.create(null),
-    score:Object.create(null),gaps:{pet:200,fuwa:10,ride:200,than_thu:10},
-    bounds:{pet:[120,320],fuwa:[20,200],ride:[120,320],than_thu:[20,200]},
+    score:Object.create(null),gaps:{pet:10,fuwa:10,ride:10,than_thu:10},
+    bounds:{pet:[10,320],fuwa:[10,200],ride:[10,320],than_thu:[10,200]},
     gapKey:{pet:'petMinGapMs',fuwa:'fuwaMinGapMs',ride:'rideMinGapMs',than_thu:'thanThuMinGapMs'},
     ticks:0,lastReason:'waiting_damage',history:[]};
   // Per-skill UCB shares the lane telemetry: 1012 tells us the damage, and
@@ -181,8 +181,8 @@ export function initialize(){
     name:'KVPV_FINAL_SKILL_PACKAGE',
     version:'2026-12-08.32',
     companions:Object.freeze({pet:true,fuwa:true,ride:true,than_thu:true,mansion:true}),
-    tempo:Object.freeze({scanMs:100,readyWindowMs:24,boostFactor:0.35,castsPerPoll:16}),
-    rate:Object.freeze({maxPerSec:14,minGapMs:10,petMaxPerSec:120,petMinGapMs:200,petBasicGapMs:10,fuwaMaxPerSec:120,fuwaMinGapMs:10,rideMaxPerSec:120,rideMinGapMs:200,thanThuMaxPerSec:120,thanThuMinGapMs:10}),
+    tempo:Object.freeze({scanMs:16,readyWindowMs:32,boostFactor:0.35,castsPerPoll:16}),
+    rate:Object.freeze({maxPerSec:14,minGapMs:10,petMaxPerSec:120,petMinGapMs:10,petBasicGapMs:10,fuwaMaxPerSec:120,fuwaMinGapMs:10,rideMaxPerSec:120,rideMinGapMs:10,thanThuMaxPerSec:120,thanThuMinGapMs:10}),
     approach:Object.freeze({enabled:true,distance:240,castDistance:90,stopDistance:30,minGapMs:700,maxWaitMs:3000,nonBlockingFarRing:true}),
     focus:Object.freeze({petBasic:8012,petBasicCooldownMs:0,phucOaBasicCooldownMs:0,phucOaSkill5614:false}),
     cooldown:Object.freeze({enabled:true,scale:0.05,thanThuScale:0.05}),
@@ -222,7 +222,7 @@ export function initialize(){
     // Both gates are `basicStreak+1>=cadence`, so cadence 2 = exactly one basic
     // then one ult, not two basics. Damage bias is OFF so the five basics walk
     // their native order instead of one head taking every slot.
-    tuyetHoc:Object.freeze({priority:true,paceMs:1,visualSpeed:1,basicVisualSpeed:1,truTienBasicOnly:true,weave:2,cooldownZero:false,rejectBackoffMs:4000}),
+    tuyetHoc:Object.freeze({priority:true,paceMs:1,visualSpeed:1,basicVisualSpeed:1,truTienBasicOnly:true,weave:1,cooldownZero:false,rejectBackoffMs:4000}),
     rotation:Object.freeze({strict:true,basicIds:Object.freeze([8001,8002,8003,8004,8005]),thIds:Object.freeze([1001,1002,1003,1004,1005,1006,1007,1008])}),
     // Target-HP gate (logic đợt 3), read by the 08 sweep and the companion
     // lane below exactly like rotation. hpPct: hold a Tuyet Hoc / strong
@@ -267,12 +267,12 @@ export function initialize(){
     // the gap between BASIC casts only - a castable Tuyet Hoc always passes and
     // takes the slot first (skillPriority 'tuyet_hoc_first'). Owned by TH300 via
     // setBasicRetry({askMs}); listed here so apply/drift keep it consistent.
-    basicAskMs:500,
+    basicAskMs:280,
     // Cap on the ult pose wait (user order 2026-12-09 "phai doi xong animation
     // moi sang skill 2"). The ask path holds every cast - ult and basic - until
     // the Tuyet Hoc animation ends; this is the self-heal bound if isPlaying ever
     // sticks true. 0 disables the wait (the 400ms thHold still applies).
-    thAnimMaxMs:2500,
+    thAnimMaxMs:2000,
     // Same skill package on every map, not only the three far rings.
     anyMap:true,
     damageFirst:Object.freeze({enabled:false,fairEvery:8}),
@@ -286,8 +286,8 @@ export function initialize(){
   // gaps/caps on both tabs; the secondary account is still the first one to
   // watch for server disconnect.
   const CLONE_SAFE=Object.freeze({
-    tempo:Object.freeze({scanMs:100,readyWindowMs:24,boostFactor:0.35,castsPerPoll:16}),
-    rate:Object.freeze({maxPerSec:14,minGapMs:10,petMaxPerSec:120,petMinGapMs:200,petBasicGapMs:10,fuwaMaxPerSec:120,fuwaMinGapMs:10,rideMaxPerSec:120,rideMinGapMs:200,thanThuMaxPerSec:120,thanThuMinGapMs:10})
+    tempo:Object.freeze({scanMs:16,readyWindowMs:32,boostFactor:0.35,castsPerPoll:16}),
+    rate:Object.freeze({maxPerSec:14,minGapMs:10,petMaxPerSec:120,petMinGapMs:10,petBasicGapMs:10,fuwaMaxPerSec:120,fuwaMinGapMs:10,rideMaxPerSec:120,rideMinGapMs:10,thanThuMaxPerSec:120,thanThuMinGapMs:10})
   });
   // On far-ring maps the companion may never close to the 90-unit band while
   // the player walks the 310 ring. Cast from the first scan there instead of
@@ -296,8 +296,8 @@ export function initialize(){
   // The 10ms experiment uses the same budget on every map and both roles.
   // The named far-ring preset is kept so rollback can restore it separately.
   const FAR_FAST=Object.freeze({
-    tempo:Object.freeze({scanMs:100,readyWindowMs:24,boostFactor:0.35,castsPerPoll:16}),
-    rate:Object.freeze({maxPerSec:14,minGapMs:10,petMaxPerSec:120,petMinGapMs:200,petBasicGapMs:10,fuwaMaxPerSec:120,fuwaMinGapMs:10,rideMaxPerSec:120,rideMinGapMs:200,thanThuMaxPerSec:120,thanThuMinGapMs:10})
+    tempo:Object.freeze({scanMs:16,readyWindowMs:32,boostFactor:0.35,castsPerPoll:16}),
+    rate:Object.freeze({maxPerSec:14,minGapMs:10,petMaxPerSec:120,petMinGapMs:10,petBasicGapMs:10,fuwaMaxPerSec:120,fuwaMinGapMs:10,rideMaxPerSec:120,rideMinGapMs:10,thanThuMaxPerSec:120,thanThuMinGapMs:10})
   });
   // 2026-12-09 user order: the secondary account runs the SAME policy as main.
   // CLONE_SAFE is kept (and still reachable with configure({cloneSafe:true}))
@@ -817,7 +817,7 @@ export function initialize(){
     captureStackDiag(e,source);
     S.stackBlocked=true;W.__KVPV_COMPANION_STACK_BLOCKED=true;
     S.reason='native_stack_guard';S.lastError=String(e?.message??e);
-    if(S.timer!==null){(__getKVPV4()?.timers?.clearInterval??W.clearInterval)(S.timer);S.timer=null;}
+    clearScanTimer();
     scheduleStackRecovery();
     return true;
   }
@@ -879,23 +879,32 @@ __esmLocal10=playerSkill;
       if(preview?.boundary&&Number.isFinite(preview.waitMs)&&preview.waitMs>=0)
         nearestReadyMs=Math.min(nearestReadyMs,preview.waitMs);
     }
-    // Sàn scanMs (100): không boost xuống dưới poll đã khóa.
+    // Exact-expiry wake: a skill due inside the ready window wakes the scan
+    // at its due instant (floor 1ms), not at the next 16ms poll phase. The
+    // old Math.max(scanMs,...) made the boost dead code at scanMs=100.
     return nearestReadyMs<=tempo.readyWindowMs
-      ?Math.max(tempo.scanMs,Math.ceil(nearestReadyMs*tempo.boostFactor))
+      ?Math.max(1,Math.min(tempo.scanMs,Math.ceil(nearestReadyMs)))
       :tempo.scanMs;
   }
 
+  function clearScanTimer(){
+    if(S.timer===null)return;
+    const timers=__getKVPV4()?.timers;
+    (timers?.clearTimeout??W.clearTimeout)(S.timer);
+    (timers?.clearInterval??W.clearInterval)(S.timer);
+    S.timer=null;
+  }
   function scheduleScan(ms){
     if(!S.enabled)return;
-    // The scan callback asks for the next interval every tick. Re-arming a
-    // timer with the same delay via clearInterval/setInterval is pure churn at
-    // Short cadence; only a real interval change needs a new timer.
-    if(S.timer!==null&&S.timerMs===ms)return;
-    if(S.timer!==null)(__getKVPV4()?.timers?.clearInterval??W.clearInterval)(S.timer);
+    // Timeout chain, not setInterval: each delay is measured from the end of
+    // the previous scan, so an exact-expiry wake (nextScanInterval) lands on
+    // the due instant instead of the next fixed poll phase.
+    clearScanTimer();
     S.timerMs=ms;
-    S.timer=(__getKVPV4()?.timers?.setInterval??W.setInterval)(()=>{
+    S.timer=(__getKVPV4()?.timers?.setTimeout??W.setTimeout)(()=>{
+      S.timer=null;
       sync(false);
-      if(S.enabled&&S.timer!==null)scheduleScan(nextScanInterval());
+      if(S.enabled&&!S.stackBlocked)scheduleScan(nextScanInterval());
     },ms);
   }
 
@@ -1393,7 +1402,7 @@ __esmLocal20=sync;
 __esmLocal21=status;
 
 
-  function stop(){S.enabled=false;clearStackRecoveryTimer();if(S.timer!==null){(__getKVPV4()?.timers?.clearInterval??W.clearInterval)(S.timer);S.timer=null;}unbind();S.reason='stopped';return status();}
+  function stop(){S.enabled=false;clearStackRecoveryTimer();clearScanTimer();unbind();S.reason='stopped';return status();}
 __esmLocal24=stop;
 
 

@@ -160,7 +160,7 @@ test('commit never confirmed: hold auto-releases at bound, CD stamp kept', async
   for (let i = 0; i < 6; i++) { advance(500); assert.ok(isBasic(askCommit()), 'no TH spam after bound release'); }
 });
 
-test('confirmed cast: pose hold applies until pose ends, capped 2.5s', async () => {
+test('confirmed cast: pose hold capped by client skill lock (max 2s)', async () => {
   const th = await initSweep();
   // TH-only pool so every released ask offers the next ult.
   const rows = [...Array(5)].map((_, i) => [8001 + i, now + 60000, 0])
@@ -170,19 +170,19 @@ test('confirmed cast: pose hold applies until pose ends, capped 2.5s', async () 
   assert.ok(isTh(first), `expected TH, got ${first}`);
   assert.equal(globalThis.KVPV_MAP_SKILL_SWEEP_CASTED(first), true, 'dispatch confirms hold');
   combatComp._jh.isPlaying = true;
-  advance(1000);
-  assert.equal(ask(), -1, 'confirmed pose hold still blocks at +1000ms');
-  advance(1499);
-  assert.equal(ask(), -1, 'confirmed pose hold still blocks at +2499ms');
+  advance(999);
+  assert.equal(ask(), -1, 'confirmed pose hold blocks inside client lock');
   combatComp._jh.isPlaying = false; // pose really ends
   const second = askCommit();
   assert.ok(isTh(second) && second !== first, `next ult after pose end, got ${second}`);
   // Cap: confirmed hold with stuck pose flag releases at thAnimMaxMs.
   assert.equal(globalThis.KVPV_MAP_SKILL_SWEEP_CASTED(second), true);
   combatComp._jh.isPlaying = true;
-  advance(2499);
-  assert.equal(ask(), -1);
+  const lockMs = th.status(false).thGate.animLockMs;
+  assert.ok(lockMs >= 1000 && lockMs <= 2000, `client lock for held skill, got ${lockMs}`);
+  advance(lockMs - 1);
+  assert.equal(ask(), -1, 'stuck pose still blocks inside client lock');
   advance(2);
-  assert.ok(isTh(askCommit()), 'cap releases even a confirmed hold at 2.5s');
+  assert.ok(isTh(askCommit()), 'per-skill lock cap releases confirmed hold, no 2.5s wait');
   assert.ok(th.status(false).thGate.animTimeouts >= 1);
 });

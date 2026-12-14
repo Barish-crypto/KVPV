@@ -2014,7 +2014,10 @@ __esmLocal175=tqActiveExtraIds;
     if(!(real>0))return false;
     if(!ST.thRejectAt)ST.thRejectAt={};
     if(!ST.thRejectMs)ST.thRejectMs={};
-    ST.thRejectAt[n]=t;
+    // Anchor at cast time, not hit time: CD runs from the cast, so holding
+    // a full CD from the 1012 arrival over-waits by hit latency (0.2-1.3s).
+    const castAt=Number(ST.thCastAt?.[n])||0;
+    ST.thRejectAt[n]=castAt>0&&castAt<=t?castAt:t;
     ST.thRejectMs[n]=Math.max(thRejectBaseMs(),Math.min(60000,real));
     ST.thSelfHeld=(Number(ST.thSelfHeld)||0)+1;
     return true;
@@ -3240,7 +3243,11 @@ __esmLocal175=tqActiveExtraIds;
   // the anti-spam gate); only an explicit abort rolls it back, because
   // abort means provably no dispatch. Reject-before-commit never stamps
   // anything and still goes through thReject() backoff.
-  function thAnimCapMs(){return Math.max(0,Number(CFG.thAnimMaxMs)||2500);}
+  // Client skill_effect[13] cast lock (wall-clock ms): 1001-1003 1000,
+  // 1004 1100, 1005/1006 1200, 1007 1267, 1008 2000. A confirmed pose hold
+  // never needs to outlive its own lock, even if isPlaying sticks.
+  const TH_ANIM_LOCK_MS=Object.freeze({1001:1000,1002:1000,1003:1000,1004:1100,1005:1200,1006:1200,1007:1267,1008:2000});
+  function thAnimCapMs(id){const cap=Math.max(0,Number(CFG.thAnimMaxMs)||2000);const lock=Number(TH_ANIM_LOCK_MS[Number(id??ST.thAnimId)]||0);return lock>0?Math.min(cap,lock):cap;}
   function thAnimConfirmBoundMs(){return Math.min(thAnimCapMs(),Math.max(0,Number(CFG.thAnimGuardMs)||400));}
   function thAnimConfirm(id){
     if(ST.thAnimAt>0&&Number(ST.thAnimId)===Number(id))ST.thAnimConfirmed=true;
@@ -3250,7 +3257,7 @@ __esmLocal175=tqActiveExtraIds;
   }
   function thAnimHolding(now,combat){
     if(!(ST.thAnimAt>0))return false;
-    const waited=now-Number(ST.thAnimAt),cap=thAnimCapMs();
+    const waited=now-Number(ST.thAnimAt),cap=thAnimCapMs(ST.thAnimId);
     if(cap<=0||waited>=cap){
       if(cap>0)ST.thAnimTimeouts=(Number(ST.thAnimTimeouts)||0)+1;
       ST.thIdleMs=(Number(ST.thIdleMs)||0)+Math.max(0,waited);
@@ -3751,7 +3758,7 @@ __esmLocal187=settle;
 
   
 
-  function expire(){const t=Date.now();for(const c of ST.casts)if(!c.used&&t-c.time>CFG.castTtlMs){c.used=true;stats(c.occ,c.id).unconfirmed++;ST.unconfirmedById[c.id]=(ST.unconfirmedById[c.id]||0)+1;if(c.id>=1001&&c.id<=1008){ST.thSeen++;thReject(c.id,t);if(Number(ST.thAnimId)===c.id&&ST.thAnimConfirmed!==true)thAnimClear();}const cr=calibRow(c.id,true);if(cr)cr.unconfirmed++;metrics?.result(c.serial,false,0,c.metricsInterrupted===true);
+  function expire(){const t=Date.now();for(const c of ST.casts)if(!c.used&&t-c.time>CFG.castTtlMs){c.used=true;stats(c.occ,c.id).unconfirmed++;ST.unconfirmedById[c.id]=(ST.unconfirmedById[c.id]||0)+1;if(c.id>=1001&&c.id<=1008){ST.thSeen++;thReject(c.id,Number(c.time)||t);if(Number(ST.thAnimId)===c.id&&ST.thAnimConfirmed!==true)thAnimClear();}const cr=calibRow(c.id,true);if(cr)cr.unconfirmed++;metrics?.result(c.serial,false,0,c.metricsInterrupted===true);
 
       if(c.mixedBasic&&!c.metricsInterrupted&&c.targetId===identity(ST.target)&&!tqFive?.active()){mixed.unconfirmed++;if(mixed.hits===0&&mixed.unconfirmed>=3&&!mixed.suspended){mixed.suspended=true;mixed.wantBasic=false;note('BASIC-SUSPENDED',{reason:'three_unconfirmed_basic_results',bossId:c.targetId});}}
 
@@ -6030,7 +6037,7 @@ __esmLocal299=status;
       // publish the two facts separately: is the pose actually playing, and how
       // old is the gate.
       posePlaying:animationPlaying(role().c)===true,animGateAgeMs:ST.thAnimAt>0?Date.now()-Number(ST.thAnimAt):0,
-      animWaits:ST.thAnimWaits??0,animTimeouts:ST.thAnimTimeouts??0,animSkillId:Number(ST.thAnimId)||0,animConfirmed:ST.thAnimConfirmed===true,animConfirmBoundMs:thAnimConfirmBoundMs(),animUnconfirmedReleases:Number(ST.thAnimUnconfirmedReleases)||0,animAborts:Number(ST.thAnimAborts)||0,animCapMs:Math.max(0,Number(CFG.thAnimMaxMs)||2500),animIdleMs:ST.thIdleMs??0,lastBasicCastAt:ST.lastBasicCastAt??0},
+      animWaits:ST.thAnimWaits??0,animTimeouts:ST.thAnimTimeouts??0,animSkillId:Number(ST.thAnimId)||0,animConfirmed:ST.thAnimConfirmed===true,animConfirmBoundMs:thAnimConfirmBoundMs(),animUnconfirmedReleases:Number(ST.thAnimUnconfirmedReleases)||0,animAborts:Number(ST.thAnimAborts)||0,animCapMs:thAnimCapMs(),animLockMs:Number(TH_ANIM_LOCK_MS[Number(ST.thAnimId)]||0),castGapMeanMs:basicLatency.castGapN?Math.round(basicLatency.castGapMs/basicLatency.castGapN):null,castGapMinMs:basicLatency.castGapMin||null,castRatePerSec:basicLatency.castGapN?Math.round(10000/(basicLatency.castGapMs/basicLatency.castGapN))/10:null,animIdleMs:ST.thIdleMs??0,lastBasicCastAt:ST.lastBasicCastAt??0},
       hpGate:hpGateStatus(),
       hitRotate:{enabled:hitRotate.enabled,phase:hitRotate.phase,basicAt:hitRotate.basicAt,blockSize:basicRotation().length,lastTh:hitRotate.lastTh,hits:hitRotate.hits,switches:hitRotate.switches,thCasts:hitRotate.thCasts,basicCasts:hitRotate.basicCasts,fallbacks:hitRotate.fallbacks},cooldownForce:{enabled:cooldownForce.enabled,nativeCooldown:true},basicHitQuota:mixed.hitQuota,basicAskMs:CFG.basicAskMs,basicGapSkips:Number(ST.basicGapSkips)||0,basicCommits:Number(ST.basicCommits)||0,
       // basicGapMsPerCast answers "is the 500 ms floor actually costing damage?"
