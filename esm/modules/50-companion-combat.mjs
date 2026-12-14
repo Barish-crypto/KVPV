@@ -123,7 +123,7 @@ export function initialize(){
   // see cooldownWaitMs(). At this floor rate.backoffMs is the whole safety net:
   // every server rejection adds +30ms (cap 300) and every accepted cast removes
   // 5ms, so the effective gap converges on whatever the server really accepts.
-  const rate={windowStart:0,windowCount:0,lastAt:0,maxPerSec:14,minGapMs:10,backoffMs:0,
+  const rate={windowStart:0,windowCount:0,lastAt:0,maxPerSec:18,minGapMs:10,backoffMs:0,
     petMaxPerSec:120,petMinGapMs:10,petBasicGapMs:10,fuwaMaxPerSec:120,fuwaMinGapMs:10,
     rideMaxPerSec:120,rideMinGapMs:10,thanThuMaxPerSec:120,thanThuMinGapMs:10,lanes:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0,other:0},laneCounts:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0,other:0}};
   // Adaptive companion budget. The observer's 1012 source flags are the only
@@ -186,8 +186,8 @@ export function initialize(){
     version:'2026-12-08.32',
     companions:Object.freeze({pet:true,fuwa:true,ride:true,than_thu:true,mansion:true}),
     tempo:Object.freeze({scanMs:16,readyWindowMs:32,boostFactor:0.35,castsPerPoll:16}),
-    rate:Object.freeze({maxPerSec:14,minGapMs:10,petMaxPerSec:120,petMinGapMs:10,petBasicGapMs:10,fuwaMaxPerSec:120,fuwaMinGapMs:10,rideMaxPerSec:120,rideMinGapMs:10,thanThuMaxPerSec:120,thanThuMinGapMs:10}),
-    approach:Object.freeze({enabled:true,distance:240,castDistance:240,stopDistance:30,minGapMs:700,maxWaitMs:3000,nonBlockingFarRing:true}),
+    rate:Object.freeze({maxPerSec:18,minGapMs:10,petMaxPerSec:120,petMinGapMs:10,petBasicGapMs:10,fuwaMaxPerSec:120,fuwaMinGapMs:10,rideMaxPerSec:120,rideMinGapMs:10,thanThuMaxPerSec:120,thanThuMinGapMs:10}),
+    approach:Object.freeze({enabled:true,distance:240,castDistance:240,stopDistance:30,minGapMs:300,maxWaitMs:3000,nonBlockingFarRing:true}),
     focus:Object.freeze({petBasic:8012,petBasicCooldownMs:0,phucOaBasicCooldownMs:0,phucOaSkill5614:false}),
     cooldown:Object.freeze({enabled:true,scale:0.05,thanThuScale:0.05}),
     thanThuNoCooldown:false,
@@ -226,7 +226,7 @@ export function initialize(){
     // Both gates are `basicStreak+1>=cadence`, so cadence 2 = exactly one basic
     // then one ult, not two basics. Damage bias is OFF so the five basics walk
     // their native order instead of one head taking every slot.
-    tuyetHoc:Object.freeze({priority:true,paceMs:1,visualSpeed:1,basicVisualSpeed:1,truTienBasicOnly:true,weave:1,cooldownZero:false,rejectBackoffMs:4000}),
+    tuyetHoc:Object.freeze({priority:true,paceMs:1,visualSpeed:1,basicVisualSpeed:1,truTienBasicOnly:true,weave:1,cooldownZero:false,rejectBackoffMs:2000}),
     rotation:Object.freeze({strict:true,basicIds:Object.freeze([8001,8002,8003,8004,8005]),thIds:Object.freeze([1001,1002,1003,1004,1005,1006,1007,1008])}),
     // Target-HP gate (logic đợt 3), read by the 08 sweep and the companion
     // lane below exactly like rotation. hpPct: hold a Tuyet Hoc / strong
@@ -237,7 +237,7 @@ export function initialize(){
     // remaining HP <= estimate x factor (0.9 = conservative) even above hpPct.
     // companionStrongCdMs: companion skills at/above this native cooldown
     // count as "strong" for the gate. Live override: window.KVPV_HP_GATE.
-    hpGate:Object.freeze({enabled:true,hpPct:5,holdCapMs:3000,basicKillFactor:0.9,companionStrongCdMs:10000}),
+    hpGate:Object.freeze({enabled:true,hpPct:5,holdCapMs:1200,basicKillFactor:0.9,companionStrongCdMs:10000}),
     jump:Object.freeze({towers:false,instantRetreatMs:1200}),
     // basicStreak 0 = the ult never needs a basic in between, i.e. every slot a
     // ready Tuyet Hoc can take is its slot and the basic is pure filler (user
@@ -262,9 +262,11 @@ export function initialize(){
     // and 5-of-6 on the head averages 38.19B, so the old setting left roughly
     // half the basic damage on the table. fairEvery 12 keeps one slot in twelve
     // for the runner-up so the ranking can still be re-measured.
-    // 2026-12-14 final order: plain 5-basic rotation, no damage dominance.
-    basicBiasEvery:0,
-    basicFairEvery:0,
+    // 2026-12-15 speed order: damage dominance back ON (bias 1, fair 12).
+    // Client: 8005 dmg 1.70x vs 8001-8004 0.45x, CD 0; measured 8005
+    // 28-42B/cast vs runner-up ~13-17B. Fair slot keeps re-ranking honest.
+    basicBiasEvery:1,
+    basicFairEvery:12,
     basicNativeOrder:true,
     askDedupeMs:0,
     // User order 2026-12-09: "basic 500ms, Tuyet Hoc uu tien xa truoc". This is
@@ -291,17 +293,17 @@ export function initialize(){
   // watch for server disconnect.
   const CLONE_SAFE=Object.freeze({
     tempo:Object.freeze({scanMs:16,readyWindowMs:32,boostFactor:0.35,castsPerPoll:16}),
-    rate:Object.freeze({maxPerSec:14,minGapMs:10,petMaxPerSec:120,petMinGapMs:10,petBasicGapMs:10,fuwaMaxPerSec:120,fuwaMinGapMs:10,rideMaxPerSec:120,rideMinGapMs:10,thanThuMaxPerSec:120,thanThuMinGapMs:10})
+    rate:Object.freeze({maxPerSec:18,minGapMs:10,petMaxPerSec:120,petMinGapMs:10,petBasicGapMs:10,fuwaMaxPerSec:120,fuwaMinGapMs:10,rideMaxPerSec:120,rideMinGapMs:10,thanThuMaxPerSec:120,thanThuMinGapMs:10})
   });
   // On far-ring maps the companion may never close to the 90-unit band while
   // the player walks the 310 ring. Cast from the first scan there instead of
   // waiting for the normal 3s approach timeout.
-  const FAR_CAST_APPROACH=Object.freeze({enabled:true,distance:240,castDistance:240,stopDistance:30,minGapMs:700,maxWaitMs:3000,nonBlockingFarRing:true});
+  const FAR_CAST_APPROACH=Object.freeze({enabled:true,distance:240,castDistance:240,stopDistance:30,minGapMs:300,maxWaitMs:3000,nonBlockingFarRing:true});
   // The 10ms experiment uses the same budget on every map and both roles.
   // The named far-ring preset is kept so rollback can restore it separately.
   const FAR_FAST=Object.freeze({
     tempo:Object.freeze({scanMs:16,readyWindowMs:32,boostFactor:0.35,castsPerPoll:16}),
-    rate:Object.freeze({maxPerSec:14,minGapMs:10,petMaxPerSec:120,petMinGapMs:10,petBasicGapMs:10,fuwaMaxPerSec:120,fuwaMinGapMs:10,rideMaxPerSec:120,rideMinGapMs:10,thanThuMaxPerSec:120,thanThuMinGapMs:10})
+    rate:Object.freeze({maxPerSec:18,minGapMs:10,petMaxPerSec:120,petMinGapMs:10,petBasicGapMs:10,fuwaMaxPerSec:120,fuwaMinGapMs:10,rideMaxPerSec:120,rideMinGapMs:10,thanThuMaxPerSec:120,thanThuMinGapMs:10})
   });
   // 2026-12-09 user order: the secondary account runs the SAME policy as main.
   // CLONE_SAFE is kept (and still reachable with configure({cloneSafe:true}))
@@ -343,7 +345,7 @@ export function initialize(){
   }
   // Separate from the cast budget: moving a companion is a native path request,
   // not a skill send. Keep it sparse so it cannot restart pathfinding every scan.
-  const approach={enabled:true,distance:240,castDistance:240,stopDistance:30,minGapMs:700,maxWaitMs:3000,nonBlockingFarRing:true};
+  const approach={enabled:true,distance:240,castDistance:240,stopDistance:30,minGapMs:300,maxWaitMs:3000,nonBlockingFarRing:true};
   // Native Dinh Thự only shows its avatar while a skill is playing. Re-assert
   // visibility every scan when the native context still exists. This is visual
   // only: no fake context, no target/cooldown/RPC/server change.
@@ -700,19 +702,25 @@ export function initialize(){
   function cooldownReady(id){return cooldownWaitMs(id)<=0;}
   function cooldownObserve(id){companionCooldown.lastAt[id]=Date.now();}
 
+  // Adaptive ceiling (2026-12-15 speed order): start at 18/s, each reject
+  // step (+30ms backoff) also drops the ceiling 1/s down to a 10/s floor;
+  // accepted casts decay backoff so the ceiling recovers on its own. This
+  // probes faster than the old fixed 14/s without holding the disconnect
+  // zone when the server starts refusing.
+  function effectiveMaxPerSec(){return Math.max(10,rate.maxPerSec-Math.floor((Number(rate.backoffMs)||0)/30));}
   function rateAllow(key,burst=false,id=0){
     const now=Date.now();
     if(now-rate.windowStart>=1000){
       rate.windowStart=now;rate.windowCount=0;
       for(const lane of ['pet','fuwa','ride','than_thu','mansion','other'])rate.laneCounts[lane]=0;
     }
-    if(rate.windowCount>=rate.maxPerSec)return false;
+    if(rate.windowCount>=effectiveMaxPerSec())return false;
     if(!rate.lanes||typeof rate.lanes!=='object'||Array.isArray(rate.lanes))rate.lanes={pet:0,fuwa:0,ride:0,than_thu:0,mansion:0,other:0};
     if(!rate.laneCounts||typeof rate.laneCounts!=='object'||Array.isArray(rate.laneCounts))rate.laneCounts={pet:0,fuwa:0,ride:0,than_thu:0,mansion:0,other:0};
     const lane=Object.prototype.hasOwnProperty.call(rate.lanes,key)?key:'other';
     const laneCaps={pet:rate.petMaxPerSec,fuwa:rate.fuwaMaxPerSec,ride:rate.rideMaxPerSec,than_thu:rate.thanThuMaxPerSec};
     const laneGaps={pet:rate.petMinGapMs,fuwa:rate.fuwaMinGapMs,ride:rate.rideMinGapMs,than_thu:rate.thanThuMinGapMs};
-    const laneCap=Math.max(0,Math.min(rate.maxPerSec,Number(laneCaps[lane])||0));
+    const laneCap=Math.max(0,Math.min(effectiveMaxPerSec(),Number(laneCaps[lane])||0));
     if(laneCap>0&&(Number(rate.laneCounts[lane])||0)>=laneCap)return false;
     const configuredGap=laneGaps[lane];
     const baseGap=configuredGap===undefined?rate.minGapMs:Number(configuredGap)||0;
@@ -1010,7 +1018,7 @@ __esmLocal17=dispatchRoad;
     const src={...SKILL_PACKAGE.hpGate,...(over&&typeof over==='object'?over:null)};
     if(src.enabled===false)return false;
     const num=(v,d,lo,hi)=>{const n=Number(v);return Number.isFinite(n)?Math.max(lo,Math.min(hi,n)):d;};
-    const hpPct=num(src.hpPct,5,0,50),holdCapMs=num(src.holdCapMs,3000,0,30000),
+    const hpPct=num(src.hpPct,5,0,50),holdCapMs=num(src.holdCapMs,1200,0,30000),
       strongCdMs=num(src.companionStrongCdMs,10000,0,120000);
     const strongCd=Math.max(skillCooldownMs(id),Number(companionCooldown.nativeDuration[id])||0);
     if(strongCd<strongCdMs)return false;
@@ -1402,7 +1410,7 @@ __esmLocal20=sync;
   function status(){const combat=component(S.ride,'_Het'),selector=component(S.ride,'_Eet');return {
 
     appliedScopeKey,
-    sources:{...S.sources},coverage:'global_verified_monster_target',farSupport:S.farSupport!==false,farSupportAllMaps:S.farSupport!==false,farSupportScopes:[...FAR_SUPPORT_SCOPES],farRingMapsMandatory:true,currentFarRing:farRingScope(),farSupportSkips:S.farSupportSkips,lastFarSupport:S.lastFarSupport,approach:{...approach,farRingHold:false},farRingHoldTargets:['player','ride'],approachMoves:{...S.approachMoves},approachReason:{...S.approachReason},lastApproach:S.lastApproach,nativeStackGuard:S.stackBlocked,stackRecoveries:S.stackRecoveries,stackRecoveredAt:S.stackRecoveredAt,stackRecovery:{enabled:stackRecovery.enabled,delayMs:stackRecovery.delayMs,reducedMs:stackRecovery.reducedMs,recoveries:stackRecovery.recoveries,reduced:Date.now()<Number(stackRecovery.reducedUntil||0)},stackDiag:{enabled:stackDiag.enabled,frames:stackDiag.frames,lastDepth:stackDiag.lastDepth,maxDepth:stackDiag.maxDepth,samples:stackDiag.samples,reentries:stackDiag.reentries,last:stackDiag.last?{...stackDiag.last,frames:stackDiag.last.frames.slice()}:null,events:stackDiag.events.map(e=>({...e,frames:e.frames.slice()}))},mansionAttempts:S.mansionAttempts,rideFollow:settings().rideFollow!==false,rideForced:S.sources.ride!==false,thanThuForced:S.sources.than_thu!==false,thanThuPresent:!!S.ride,mansionFollow:settings().mansionFollow===true,mansionForced:S.sources.mansion!==false,mansionPresent:!!S.mansion,mansionVisual:{...mansionVisual},mansionNativeRangeGate:S.farSupport!==true,enabled:S.enabled,mode:'pet_fuwa_ride_than_thu_mansion_native_basic_and_skills',reason:S.reason,lastError:S.lastError,tempo:{...tempo},scanMs:tempo.scanMs,pollIntervalMs:S.timerMs,clientSkillCooldownMs:null,nativeAutoAttempts:S.nativeAutoAttempts,perCompanion:{...S.perCompanion},lastCompanion:S.lastCompanion,continuous:S.continuous,companionTurn:S.companionTurn,companionCursor:S.companionCursor,castRate:{...rate,lanes:{...rate.lanes},laneCounts:{...rate.laneCounts}},adaptiveLanes:{enabled:adaptiveLanes.enabled,intervalMs:adaptiveLanes.intervalMs,lastAt:adaptiveLanes.lastAt,ticks:adaptiveLanes.ticks,lastReason:adaptiveLanes.lastReason,gaps:{...adaptiveLanes.gaps},bounds:{...adaptiveLanes.bounds},scores:{...adaptiveLanes.score},history:adaptiveLanes.history.map(h=>({...h,scores:{...h.scores},gaps:{...h.gaps}}))},skillUcb:{enabled:skillUcb.enabled,explore:SKILL_UCB.explore,pseudoCasts:SKILL_UCB.pseudoCasts,minCasts:SKILL_UCB.minCasts,lastReason:skillUcb.lastReason,scores:Object.fromEntries(Object.entries(skillUcb.score).map(([lane,row])=>[lane,{...row}])),casts:Object.fromEntries(Object.entries(skillUcb.casts).map(([lane,row])=>[lane,{...row}])),rank:Object.fromEntries(Object.entries(skillUcb.rank).map(([lane,row])=>[lane,row.map(r=>({...r}))]))},parallelLanes:true,nativeCooldownGate:S.continuous!==true,phucOaCursor:S.phucOaCursor,phucOaForceCooldown:PHUCOA_FORCE_COOLDOWN,hpGate:{...SKILL_PACKAGE.hpGate,holds:hpGateStats.holds,capReleases:hpGateStats.capReleases,lastReason:hpGateStats.lastReason},companionCooldown:{enabled:companionCooldown.enabled,scale:companionCooldown.scale,thanThuScale:companionCooldown.thanThuScale,lastAt:{...companionCooldown.lastAt},nativeDuration:{...companionCooldown.nativeDuration}},thanThuNoCooldown:thanThuNoCooldown.enabled,holyRelicSkills:{passive:[...HOLY_RELIC_SKILLS.passive],proc:[...HOLY_RELIC_SKILLS.proc]},phucOaFocus:{skillId:phucOaFocus.skillId,cooldownMs:phucOaFocus.cooldownMs,readyAt:phucOaFocus.readyAt,casts:phucOaFocus.casts},phucOaBasicFocus:{...phucOaBasicFocus,farRingUsesTienKy:true},petBasicFocus:{skillId:petBasicFocus.skillId,cooldownMs:petBasicFocus.cooldownMs,readyAt:petBasicFocus.readyAt,casts:petBasicFocus.casts},thanThuCursor:S.thanThuCursor,rideCursor:S.rideCursor,rideSkillCursor:S.rideCursor,thanThuSkillOrder:[...THAN_THU_SKILL_ORDER],rideSkillOrder:[...MOUNT_SKILL_ORDER],mountBasicSkillIds:[...MOUNT_BASIC_SKILL_ORDER],mountIllusionSkillIds:[...MOUNT_ILLUSION_SKILL_ORDER],rideForceCooldown:RIDE_FORCE_COOLDOWN,
+    sources:{...S.sources},coverage:'global_verified_monster_target',farSupport:S.farSupport!==false,farSupportAllMaps:S.farSupport!==false,farSupportScopes:[...FAR_SUPPORT_SCOPES],farRingMapsMandatory:true,currentFarRing:farRingScope(),farSupportSkips:S.farSupportSkips,lastFarSupport:S.lastFarSupport,approach:{...approach,farRingHold:false},farRingHoldTargets:['player','ride'],approachMoves:{...S.approachMoves},approachReason:{...S.approachReason},lastApproach:S.lastApproach,nativeStackGuard:S.stackBlocked,stackRecoveries:S.stackRecoveries,stackRecoveredAt:S.stackRecoveredAt,stackRecovery:{enabled:stackRecovery.enabled,delayMs:stackRecovery.delayMs,reducedMs:stackRecovery.reducedMs,recoveries:stackRecovery.recoveries,reduced:Date.now()<Number(stackRecovery.reducedUntil||0)},stackDiag:{enabled:stackDiag.enabled,frames:stackDiag.frames,lastDepth:stackDiag.lastDepth,maxDepth:stackDiag.maxDepth,samples:stackDiag.samples,reentries:stackDiag.reentries,last:stackDiag.last?{...stackDiag.last,frames:stackDiag.last.frames.slice()}:null,events:stackDiag.events.map(e=>({...e,frames:e.frames.slice()}))},mansionAttempts:S.mansionAttempts,rideFollow:settings().rideFollow!==false,rideForced:S.sources.ride!==false,thanThuForced:S.sources.than_thu!==false,thanThuPresent:!!S.ride,mansionFollow:settings().mansionFollow===true,mansionForced:S.sources.mansion!==false,mansionPresent:!!S.mansion,mansionVisual:{...mansionVisual},mansionNativeRangeGate:S.farSupport!==true,enabled:S.enabled,mode:'pet_fuwa_ride_than_thu_mansion_native_basic_and_skills',reason:S.reason,lastError:S.lastError,tempo:{...tempo},scanMs:tempo.scanMs,pollIntervalMs:S.timerMs,clientSkillCooldownMs:null,nativeAutoAttempts:S.nativeAutoAttempts,perCompanion:{...S.perCompanion},lastCompanion:S.lastCompanion,continuous:S.continuous,companionTurn:S.companionTurn,companionCursor:S.companionCursor,castRate:{...rate,effectiveMaxPerSec:effectiveMaxPerSec(),lanes:{...rate.lanes},laneCounts:{...rate.laneCounts}},adaptiveLanes:{enabled:adaptiveLanes.enabled,intervalMs:adaptiveLanes.intervalMs,lastAt:adaptiveLanes.lastAt,ticks:adaptiveLanes.ticks,lastReason:adaptiveLanes.lastReason,gaps:{...adaptiveLanes.gaps},bounds:{...adaptiveLanes.bounds},scores:{...adaptiveLanes.score},history:adaptiveLanes.history.map(h=>({...h,scores:{...h.scores},gaps:{...h.gaps}}))},skillUcb:{enabled:skillUcb.enabled,explore:SKILL_UCB.explore,pseudoCasts:SKILL_UCB.pseudoCasts,minCasts:SKILL_UCB.minCasts,lastReason:skillUcb.lastReason,scores:Object.fromEntries(Object.entries(skillUcb.score).map(([lane,row])=>[lane,{...row}])),casts:Object.fromEntries(Object.entries(skillUcb.casts).map(([lane,row])=>[lane,{...row}])),rank:Object.fromEntries(Object.entries(skillUcb.rank).map(([lane,row])=>[lane,row.map(r=>({...r}))]))},parallelLanes:true,nativeCooldownGate:S.continuous!==true,phucOaCursor:S.phucOaCursor,phucOaForceCooldown:PHUCOA_FORCE_COOLDOWN,hpGate:{...SKILL_PACKAGE.hpGate,holds:hpGateStats.holds,capReleases:hpGateStats.capReleases,lastReason:hpGateStats.lastReason},companionCooldown:{enabled:companionCooldown.enabled,scale:companionCooldown.scale,thanThuScale:companionCooldown.thanThuScale,lastAt:{...companionCooldown.lastAt},nativeDuration:{...companionCooldown.nativeDuration}},thanThuNoCooldown:thanThuNoCooldown.enabled,holyRelicSkills:{passive:[...HOLY_RELIC_SKILLS.passive],proc:[...HOLY_RELIC_SKILLS.proc]},phucOaFocus:{skillId:phucOaFocus.skillId,cooldownMs:phucOaFocus.cooldownMs,readyAt:phucOaFocus.readyAt,casts:phucOaFocus.casts},phucOaBasicFocus:{...phucOaBasicFocus,farRingUsesTienKy:true},petBasicFocus:{skillId:petBasicFocus.skillId,cooldownMs:petBasicFocus.cooldownMs,readyAt:petBasicFocus.readyAt,casts:petBasicFocus.casts},thanThuCursor:S.thanThuCursor,rideCursor:S.rideCursor,rideSkillCursor:S.rideCursor,thanThuSkillOrder:[...THAN_THU_SKILL_ORDER],rideSkillOrder:[...MOUNT_SKILL_ORDER],mountBasicSkillIds:[...MOUNT_BASIC_SKILL_ORDER],mountIllusionSkillIds:[...MOUNT_ILLUSION_SKILL_ORDER],rideForceCooldown:RIDE_FORCE_COOLDOWN,
 
     attempts:S.attempts,nativeCastSignals:S.nativeCastSignals,castRejected:S.castRejected,castAccepted:S.attempts-S.castRejected,selectionRetargets:S.selectionRetargets,lastSkill:S.lastSkill,lastSkillByCompanion:{...S.lastSkillByCompanion},lastTarget:S.lastTarget,
     // Pet split telemetry: basicGapMs is the throttle for 8012, petSkills
@@ -1691,7 +1699,7 @@ __esmLocal24=stop;
       companion:cc?{sources:cc.sources,tempo:cc.tempo,castRate:cc.castRate,approach:cc.approach,companionCooldown:cc.companionCooldown,holyRelicSkills:cc.holyRelicSkills}:null,
       tuyetHoc:th?{tqThPaceMs:th.tqThPaceMs,skillPriority:th.skillPriority,tqTuyetHocVisualSpeed:th.tqTuyetHocVisualSpeed,tqBasicVisualSpeed:th.tqBasicVisualSpeed,
         tianQuanFiveBasics:th.tianQuanFiveBasics??null,allowsTuyetHoc:th.tianQuanFiveBasics?.active===true&&th.tianQuanFiveBasics?.tuyetHocEnabled===true,
-        cooldownZero:W.KVPV_TH_COOLDOWN_ZERO===true,rejectBackoffMs:Number(W.KVPV_TH_REJECT_BACKOFF_MS??4000)||0}:null,
+        cooldownZero:W.KVPV_TH_COOLDOWN_ZERO===true,rejectBackoffMs:Number(W.KVPV_TH_REJECT_BACKOFF_MS??2000)||0}:null,
       jump:W.KVPV_COMBO_POLICY?.towerJumpStatus?.()??null,
       thPolicy:window.KVPV_TH_POLICY?.status?.()??null,
       cloakIllusion:W.KVPV_CLOAK_ILLUSION_SKILLS?.status?.()??null,

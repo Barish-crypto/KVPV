@@ -51,7 +51,12 @@ test('package: weave 1, basic gap = client lock, companion scan 16ms', async () 
   assert.equal(P.tempo.scanMs, 16);
   assert.equal(P.rate.petMinGapMs, 10);
   assert.equal(P.rate.rideMinGapMs, 10);
-  assert.equal(P.rate.maxPerSec, 14, 'companion send cap unchanged (disconnect guard)');
+  assert.equal(P.rate.maxPerSec, 18, 'companion ceiling probes 18/s, adaptive floor 10 on rejects');
+  assert.equal(P.basicBiasEvery, 1, '8005 damage bias on (client 1.70x vs 0.45x)');
+  assert.equal(P.basicFairEvery, 12);
+  assert.equal(P.hpGate.holdCapMs, 1200);
+  assert.equal(P.tuyetHoc.rejectBackoffMs, 2000);
+  assert.equal(P.approach.minGapMs, 300);
   const src50 = readFileSync(path.join(ROOT, 'esm/modules/50-companion-combat.mjs'), 'utf8');
   assert.match(src50, /Math\.max\(1,Math\.min\(tempo\.scanMs,Math\.ceil\(nearestReadyMs\)\)\)/,
     'exact-expiry wake below scan phase');

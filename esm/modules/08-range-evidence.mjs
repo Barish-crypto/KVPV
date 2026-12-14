@@ -1963,7 +1963,7 @@ __esmLocal175=tqActiveExtraIds;
   function thRejectOff(){return Number(W.KVPV_TH_REJECT_BACKOFF_MS)===0;}
   // Default ON (2026-12-14): do not stamp 0 here. thRejectBaseMs() falls back
   // to 4000 when the knob is unset; an explicit runtime 0 still opts out.
-  function thRejectBaseMs(){const n=Number(W.KVPV_TH_REJECT_BACKOFF_MS??4000);return Number.isFinite(n)?Math.max(1000,Math.min(60000,n)):4000;}
+  function thRejectBaseMs(){const n=Number(W.KVPV_TH_REJECT_BACKOFF_MS??2000);return Number.isFinite(n)?Math.max(1000,Math.min(60000,n)):2000;}
   function thRejectCapMs(id){
     const base=thRejectBaseMs(),real=Number(ST.thRealDur?.[Number(id)]||0);
     // Ceiling = the client's own cooldown when it published one, otherwise a
@@ -2666,12 +2666,12 @@ __esmLocal175=tqActiveExtraIds;
   // switch or HP rising back above the trigger re-arms a fresh cap. No
   // basic ready / no TH ready / no readable target HP = gate inert, the
   // sweep behaves exactly as before (TH-first weave untouched at high HP).
-  const HP_GATE_DEFAULTS=Object.freeze({enabled:true,hpPct:5,holdCapMs:3000,basicKillFactor:0.9,companionStrongCdMs:10000});
+  const HP_GATE_DEFAULTS=Object.freeze({enabled:true,hpPct:5,holdCapMs:1200,basicKillFactor:0.9,companionStrongCdMs:10000});
   function hpGateConfig(){
     const pkg=W.KVPV_SKILL_PACKAGE?.hpGate,over=W.KVPV_HP_GATE;
     const src={...HP_GATE_DEFAULTS,...(pkg&&typeof pkg==='object'?pkg:null),...(over&&typeof over==='object'?over:null)};
     const num=(v,d,lo,hi)=>{const n=Number(v);return Number.isFinite(n)?Math.max(lo,Math.min(hi,n)):d;};
-    return {enabled:src.enabled!==false,hpPct:num(src.hpPct,5,0,50),holdCapMs:num(src.holdCapMs,3000,0,30000),
+    return {enabled:src.enabled!==false,hpPct:num(src.hpPct,5,0,50),holdCapMs:num(src.holdCapMs,1200,0,30000),
       basicKillFactor:num(src.basicKillFactor,0.9,0.1,2),companionStrongCdMs:num(src.companionStrongCdMs,10000,0,120000)};
   }
   // Pure decision, exposed on KVPV_TH300 for offline tests/diagnosis.
