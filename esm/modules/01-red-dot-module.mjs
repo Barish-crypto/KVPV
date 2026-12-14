@@ -1172,6 +1172,9 @@ export function initialize() {
       [1052, 'demonTower'], [256, 'login7Day'], [875, 'moneyTree'], [908, 'moneyTree'],
       [956, 'weeklyActivity'], [957, 'weeklyActivity'], [958, 'weeklyActivity'], [899, 'skyTower'],
       [1492, 'passGift'], [1493, 'parkour'], [320, 'nodeReward'],
+      [250, 'campBattleAward'], [853, 'fightTeamMerge'], [823, 'bindPhoneAward'],
+      [891, 'expeditionThumbsUp'], [1491, 'xunbaoTargetTask'], [1555, 'fourSymbolFirst'],
+      [1455, 'marryExpPkg'], [893, 'fetchRankReward'], [133, 'sprintDailyAward'],
       ...[258, 410, 523, 524, 571, 789, 790, 791, 1265, 1266, 1267, 1268, 1485, 1486, 1487, 596]
         .map(__captureESMFunction((__esmLocal515 = (id => [id, 'festivalTask'])), "")),
       ...[288, 289, 290, 291, 292, 293, 294, 296].map(__captureESMFunction((__esmLocal532 = (id => [id, 'currentType'])), ""))
@@ -3721,6 +3724,32 @@ export function initialize() {
       }
     });
 
+    // Client-verified no-arg free claims (RED_DOT_403_TRIAGE.md): the client
+    // lights each rpId only while its claimable state holds (hasCanGetMyAward,
+    // mgRewardState==1, bindPhoneState==1, !thumbsUpTag, c_getTaskState()==1,
+    // firstAwardLv<_sY, isMarry&&isActiveGold&&!isGotExpPkg,
+    // fetchRankRewardFlag==1, canGetAward), so rp-active is the precondition
+    // and rp clearing is the ACK. One narrow opcode, no args, no spend.
+    for (const [name, red, opcode] of [
+      ['campBattleAward', 250, 'T0Jm'], ['fightTeamMerge', 853, 'Tnfk'],
+      ['bindPhoneAward', 823, 'TXtn'], ['expeditionThumbsUp', 891, 'Trwh'],
+      ['xunbaoTargetTask', 1491, 'TaxU'], ['fourSymbolFirst', 1555, 'TrMc'],
+      ['marryExpPkg', 1455, 'TdRN'], ['fetchRankReward', 893, 'TmGV'],
+      ['sprintDailyAward', 133, 'TrMu']
+    ]) {
+      freeClaimSpecs.set(name, {
+        reds: [red],
+        snapshot() { return api.isActive(red) ? '1' : '0'; },
+        state() {
+          if (typeof W._v?.ins?.send !== 'function')
+            return { ready: false, reason: 'waiting_native_send' };
+          if (!api.isActive(red)) return { ready: false, reason: 'red_dot_clear' };
+          return { ready: true, redId: red, key: name, snapshot: this.snapshot(),
+            send: __captureESMFunction((() => freeClaimSend(null, '', [], opcode)), "send") };
+        }
+      });
+    }
+
     const freeClaimLabels = {
       demonTower: { name: 'Tháp Ma – Nhận thưởng tầng', route: 'native reqGetDemonTowerLevelReward(1) / TbEW only while canReceiveRwd is true; wait for tower level ACK; no attempt purchase or KNB' },
       login7Day: { name: 'Đăng nhập 7 ngày – Nhận quà ngày', route: 'native getSeveDayAward(day) / TqKP for a state-0 day reward already reached; wait for seveDayInfo ACK; no cumulative or paid reward' },
@@ -3731,7 +3760,16 @@ export function initialize() {
       parkour: { name: 'Parkour – Nhận quà thành tích', route: 'native getParkourLevelReward / TzbR only when the client marks a level reward claimable; wait for parkour state ACK; no paid retry' },
       festivalTask: { name: 'Sự kiện – Nhận thưởng nhiệm vụ điểm', route: 'native GetFestivalActivityScoreTaskReward / Tznq for state-1 score tasks only; wait for score-task info ACK; no rank or paid reward' },
       nodeReward: { name: 'Mốc phần thưởng – Nhận quà', route: 'native getAward / Tmee for claimable node rewards only; wait for model ACK; no purchase' },
-      currentType: { name: 'Quà loại hiện tại – Nhận thưởng', route: 'native getAward / Tqjm only while the client reports a claimable current-type reward; wait for model ACK; no purchase' }
+      currentType: { name: 'Quà loại hiện tại – Nhận thưởng', route: 'native getAward / Tqjm only while the client reports a claimable current-type reward; wait for model ACK; no purchase' },
+      campBattleAward: { name: 'Trận doanh – Nhận quà cá nhân', route: 'native GetSelfCampBattleReward / T0Jm only while rp250 lit (hasCanGetMyAward); wait for rp ACK; no purchase' },
+      fightTeamMerge: { name: 'Chiến đội – Nhận quà hợp nhất', route: 'native getFightTeamMergeReward / Tnfk only while rp853 lit (mgRewardState==1); wait for rp ACK; no purchase' },
+      bindPhoneAward: { name: 'Liên kết SĐT – Nhận quà', route: 'native getBindPhoneReward / TXtn only while rp823 lit (bindPhoneState==1); never bind or send phone data; wait for rp ACK' },
+      expeditionThumbsUp: { name: 'Viễn chinh – Thích top1 nhận quà', route: 'native onExRankThumbsUp / Trwh only while rp891 lit (rank1 exists, not yet thumbed); wait for rp ACK; no purchase' },
+      xunbaoTargetTask: { name: 'Tầm bảo – Nhận thưởng nhiệm vụ mục tiêu', route: 'native c_reqTarTaskRwd / TaxU only while rp1491 lit (task state 1); never the point reward or paid draws; wait for rp ACK' },
+      fourSymbolFirst: { name: 'Tứ tượng – Nhận quà lần đầu', route: 'native c2sGetFirstAward / TrMc only while rp1555 lit (firstAwardLv below claimable); wait for rp ACK; no purchase' },
+      marryExpPkg: { name: 'Tiên duyên kim lệnh – Nhận gói EXP', route: 'native c2sGetExpPkg / TdRN only while rp1455 lit (married, gold pass already active, pkg unclaimed); never buy the pass or levels; wait for rp ACK' },
+      fetchRankReward: { name: 'Thưởng hạng – Nhận quà', route: 'native FetchRankReward / TmGV only while rp893 lit (fetchRankRewardFlag==1); wait for rp ACK; no purchase' },
+      sprintDailyAward: { name: 'Sprint rank gift – Nhận quà ngày', route: 'native GetSprintRankGiftDailyReward / TrMu only while rp133 lit (canGetAward); rp134 shares the flag and stays catalog-only to avoid double-claim; wait for rp ACK' }
     };
 
     function runOnlineReward() {
@@ -6140,6 +6178,24 @@ export function initialize() {
       register(33, { name: 'Phụ Hồn Linh Dực', module: 'esm/01-red-dot-module.mjs', route: 'native refineLev theo từng loại; kiểm tra vật phẩm và cấp; chờ server ACK', automatic: true, handler: runWingSoul });
       register(148, { name: 'Phụ Hồn Thời Trang', module: 'esm/01-red-dot-module.mjs', route: 'native addFashRefine theo từng loại; kiểm tra vật phẩm và cấp; chờ server ACK', automatic: true, handler: __captureESMFunction((__esmLocal423 = (() => runAppearanceSoul('fashion'))), "handler") });
       register(155, { name: 'Phụ Hồn Linh Tí', module: 'esm/01-red-dot-module.mjs', route: 'native addHandRefine theo từng loại; kiểm tra vật phẩm và cấp; chờ server ACK', automatic: true, handler: __captureESMFunction((__esmLocal424 = (() => runAppearanceSoul('arm'))), "handler") });
+      // Triaged out-of-coverage ids (RED_DOT_403_TRIAGE.md): catalog-only so
+      // status/unknown-logging can explain a leftover red icon. No handler,
+      // automatic=false, never dispatched. Existing entries win.
+      for (const [cls, ids] of [
+      ['free-claim', [35,40,52,55,56,60,66,68,69,70,71,72,80,83,109,113,125,130,131,132,134,137,165,183,185,251,278,281,282,283,284,285,286,287,297,298,299,300,301,302,303,304,305,310,311,313,314,315,317,318,319,324,326,333,350,391,392,393,399,400,401,410,414,433,434,468,473,474,484,554,602,624,632,640,650,653,665,667,670,671,672,673,780,784,786,816,820,822,824,835,838,844,851,864,869,982,983,984,1004,1007,1010,1039,1042,1043,1047,1062,1063,1412,1413,1425,1426,1428,1429,1431,1432,1435,1438,1441,1444,1447,1450,1453,1454,1456,1461,1462,1463,1464,1465,1467,1475,1476,1477,1479,1494,1500,1510,1511,1512,1550,1557,1562,1563,1566,1569]],
+      ['material-upgrade', [0,2,6,47,50,62,64,65,74,75,93,94,95,96,99,142,143,149,158,161,168,169,174,186,187,188,189,198,214,217,218,219,220,221,222,223,224,225,226,228,229,236,237,252,253,386,413,430,560,603,607,626,647,655,658,660,661,662,686,687,693,785,845,862,960,1011,1065,1553,1554,1558,1559,1560,1564]],
+      ['navigation-only', [34,38,41,42,43,79,81,82,111,129,135,136,138,139,166,322,345,374,381,395,404,409,411,429,436,455,470,555,556,558,601,608,625,633,692,795,812,826,843,847,852,865,868,870,959,1001,1008,1037,1038,1040,1041,1044,1046,1048,1061,1064,1068,1069,1420,1421,1443,1445,1466,1556,1561,1565]],
+      ['KNB-or-ticket', [67,120,122,162,164,182,184,268,269,270,271,272,273,274,275,280,307,390,454,479,480,639,648,649,651,652,666,679,681,778,779,781,821,833,834,836,837,839,1045,1067,1419,1460,1478,1490]],
+      ['seasonal-dead', [59,126,323,402,469,472,475,683,694,848,863,867,1427,1430,1433,1436,1437,1439,1440,1442,1446,1448,1449,1452,1458,1474,1480,1568]],
+      ['item-use', [39,61,63,128,140,191,192,194,212,213,215,216,227,277,330,344,412,697,783,827,849,981,1002,1411]],
+      ['unknown', [18,157,170,254,312,327,405,477,478,557,684,685,696,866,895,896,1006,1009,1434,1451]],
+      ]) {
+        for (const id of ids) {
+          if (redCatalog.has(id) || registeredHandlers.has(id)) continue;
+          register(id, { name: 'Chấm đỏ đã rà soát – ' + cls, module: '',
+            route: {"free-claim": "free claim chưa xác minh đủ RPC/tham số từ client — catalog-only, không tự dispatch (RED_DOT_403_TRIAGE.md)", "material-upgrade": "nâng cấp tiêu vật liệu — catalog-only, không tự tiêu ngoài handler đã có", "navigation-only": "điều hướng panel/boss — catalog-only, module riêng xử lí", "KNB-or-ticket": "có đường tiêu KNB/vé — catalog-only, không bao giờ tự động", "seasonal-dead": "sự kiện mùa/platform khác/trigger tắt — catalog-only", "item-use": "tiêu vật phẩm — catalog-only, cần quyết định riêng", "unknown": "chưa rõ trigger/RPC — catalog-only, cần trace hoặc live probe"}[cls], automatic: false });
+        }
+      }
       for (const [id, name] of freeClaimRed) {
         const label = freeClaimLabels[name];
         register(id, {
