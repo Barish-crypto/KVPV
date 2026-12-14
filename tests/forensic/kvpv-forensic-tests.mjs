@@ -234,13 +234,14 @@ test('P1-6-RUNTIME-GUARD-STATIC', 'REAL-SOURCE', '08 defers centre waypoint whil
   const radial = text.slice(radialStart, text.indexOf('function centreBossKey', radialStart));
   assert.match(text, /Math\.abs\(d-goal\)<=CFG\.tolerance&&Math\.hypot\(ST\.moveGoal\.x-x,ST\.moveGoal\.y-y\)<15/,
     'positioning in-progress guard only applies inside the ring band');
-  assert.match(text, /const TQ_CAST_BAND=8;/, 'cast band covers near-goal off-by-few stalls');
-  assert.match(text, /const recoverAngle=towerRecover\?\(ST\.ringRecoveryRetries%2\?1:-1\)\*Math\.min\(45,15\+ST\.ringRecoveryRetries\*15\)/, 'tower recovery uses an angled waypoint from the first attempt');
+  assert.match(text, /const TQ_CAST_BAND=5;/, 'cast band is goal+-5 (far-ring 305..310, user order 2026-12-11)');
+  assert.match(text, /const recoverAngle=farRecover\s*\?\(recoverRetries%2\?1:-1\)\*Math\.min\(45,15\+recoverRetries\*15\)\*Math\.PI\/180/, 'far-ring recovery uses an angled waypoint from the first attempt');
   assert.match(text, /const tower=\(kind==='LINH'\+'_LUNG'\|\|kind==='PHU'\+'_VAN'\)\?5:0;/, 'tower goal keeps native-range margin');
 
   const tapStart = text.indexOf('function centreTapTick(');
   const tap = text.slice(tapStart, text.indexOf('function stop(', tapStart));
-  assert.match(tap, /if\(r\.m\?\.running\?\.\(\)===true&&!forceExit\)\{ST\.lastReason='centre_tap_native_move_in_flight';return true;\}/);
+  assert.match(tap, /if\(r\.m\?\.running\?\.\(\)===true&&!forceExit\)\{/, 'centre tap defers while a native move is in flight');
+  assert.match(tap, /ST\.lastReason='centre_tap_native_move_in_flight';return true;/);
   assert.ok(tap.indexOf('centre_tap_native_move_in_flight') < tap.indexOf('forceClaim?.(\'08-centre-tap\''), 'tap guard runs before claim');
 
 });
@@ -282,12 +283,13 @@ test('SCHEDULER-SYNC-STATIC', 'REAL-SOURCE', 'unified scheduler callbacks remain
   // No awaitable callback is registered today; the non-awaited call is inert.
 });
 
-test('P2-11-STATIC', 'REAL-SOURCE', '81 PvP withdraws dispatch on claim-fail and after cast success (P2-11)', () => {
-  const text = src('esm/modules/81-tranh-ba-tu-phuong-pvp.mjs');
-  const tick = text.slice(text.indexOf('function tick(){'), text.indexOf('W[KEY]=Object.freeze'));
-  assert.match(tick, /combat\?\.claim\?\.\('81-tranh-ba-tu-phuong-pvp',100\)!==true\)\{\s*releaseMoveBoost\(\);releaseDispatch\(\);S\.reason='combat_dispatch_wait';return;/);
-  assert.match(tick, /__callKVPV0\(combat,skill\);S\.casts\+\+;S\.transform\+\+;S\.lastSkill=skill;S\.reason='native_transform_skill_cast';releaseDispatch\(\);return;/);
-  assert.match(tick, /\}\s*finally\{[\s\S]*?\n\s*\}\s*\n\s*releaseDispatch\(\);\s*\n\s*if\(W\.KVPV_SKILL_CATALOG\?\.isActive/);
+test('P2-11-STATIC', 'REAL-SOURCE', '81 PvP module removed with the PvP cast stack (P2-11 superseded)', () => {
+  // 81-tranh-ba-tu-phuong-pvp.mjs was deleted when all PvP cast modules were
+  // removed; pin the removal so the dispatch-withdrawal surface stays gone.
+  assert.equal(fs.existsSync(path.join(ROOT, 'esm/modules/81-tranh-ba-tu-phuong-pvp.mjs')), false,
+    '81 PvP module file is absent');
+  assert.equal(src('esm/manifest.json').includes('81-tranh-ba-tu-phuong-pvp'), false,
+    '81 PvP module is not registered in the manifest');
 });
 
 test('DISPATCH-CLAIM-CLEANUP-STATIC', 'REAL-SOURCE', 'dispatcher drops only losing newly created candidates (P2-9)', () => {
@@ -394,7 +396,7 @@ test('LIFE-STATIC-5', 'REAL-SOURCE', '72-desktop-control only installs a module 
   const text = src('esm/modules/72-desktop-control.mjs');
   const start = text.indexOf('function receive(rows)');
   const body = text.slice(start);
-  assert.match(body, /apis\.some\(api=>!api\|\|typeof api\.stop!=='function'\)/);
+  assert.match(body, /const missing=\(\)=>apis\.some\(api=>!api\);/, 'only a missing global counts as not installed (stop-less read-only APIs are valid)');
   assert.match(body, /operation='install '\+file;install\(\)/);
 });
 
@@ -408,7 +410,7 @@ test('LIFE-STATIC-6', 'REAL-SOURCE', '11/17 stop previous instance before re-ini
     assert.ok(start >= 0, `${file}: initialize() located`);
     const head = text.slice(start, start + 700);
     assert.ok(head.includes(globalName), `${file}: old global inspected`);
-    assert.match(head, /old\?\.stop\?\.\(\)/, `${file}: old instance stopped`);
+    assert.match(head, /old\?\.stop\?\.\([^)]*\)/, `${file}: old instance stopped`);
   }
 });
 

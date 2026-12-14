@@ -29,7 +29,7 @@ KVPV_TU_DONG_GITHUB_EXTENSION/
 
 - `npm run build` - Generate FULL, ESM, MANIFEST, and the Edge addon core from the ESM source.
 - `node build-android.cjs` - Regenerate the Android userscript and import ZIP from the current FULL artifact.
-- No test suite: do not run `npm test`, `node live/verify.cjs`, regression pins, manifest export checks, or any other test/verify command. There is no `test` script in `package.json`; do not add one.
+- `npm test` runs the forensic harness (`tests/forensic/`) plus `scenarios:check`; CI runs it on every push/PR to main. Still do not run `node live/verify.cjs` or open the game/browser unless the user explicitly asks.
 - Use read-only source review and `npm run build` as the only validation. Do not open the game/browser or run live mode unless the user explicitly asks.
 
 ## Development Workflow
