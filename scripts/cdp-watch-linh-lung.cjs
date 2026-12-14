@@ -6,6 +6,7 @@ const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..');
 const CDP = process.env.KVPV_CDP || 'http://127.0.0.1:9222';
+const { gameURL } = require('../live/core.cjs');
 const DURATION_MS = Number(process.env.KVPV_WATCH_MS || 300000);
 const INTERVAL_MS = Number(process.env.KVPV_WATCH_INTERVAL_MS || 500);
 const OUT = path.join(ROOT, '.kvpv-live', 'diagnostics', 'linh-lung-watch-auto.json');
@@ -62,7 +63,7 @@ function evaluate(ws, expression, contextId) {
 
 async function openGameContexts() {
   const targets = await getJSON(CDP + '/json/list');
-  const tabs = targets.filter(t => t.type === 'page' && /play\.choingay\.vn\/1046/.test(t.url));
+  const tabs = targets.filter(t => t.type === 'page' && gameURL(t.url));
   const sessions = [];
   for (const tab of tabs) {
     const ws = new WebSocket(tab.webSocketDebuggerUrl);

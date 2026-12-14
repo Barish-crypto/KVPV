@@ -9,6 +9,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 
 const CDP = process.env.KVPV_CDP || 'http://127.0.0.1:9222';
+const { gameURL } = require('../live/core.cjs');
 const ARG = process.argv[2];
 const MODE = ARG === '--restore' ? 'restore' : ARG === '--plan' ? 'plan' : 'night';
 const OUT = path.resolve(__dirname, '..', '.workbuddy-ai', 'output');
@@ -103,7 +104,7 @@ function nightProfile(desired) {
 async function main() {
   fs.mkdirSync(OUT, { recursive: true });
   const targets = (await (await fetch(CDP + '/json/list')).json())
-    .filter(target => target.type === 'page' && target.url.includes('choingay'));
+    .filter(target => target.type === 'page' && gameURL(target.url));
   if (!targets.length) throw new Error('no game tab on ' + CDP);
   const results = [];
   for (const target of targets) {

@@ -10,6 +10,7 @@ const { moduleCatalog } = require('../live/runtime-bundles.cjs');
 const { dashboardState, applyModuleToggle, applyModuleSetAll, applyModulePreset, applyModuleCategory, applyModuleCopy } = require('../live/module-dashboard.cjs');
 const dashboardHistory = require('../live/dashboard-history.cjs');
 const scenarioDashboard = require('../live/scenario-dashboard.cjs');
+const { createLocalGuard } = require('../live/local-http-guard.cjs');
 
 const DEFAULT_ROOT = path.resolve(__dirname, '..');
 const MAX_BODY = 16 * 1024;
@@ -54,7 +55,8 @@ button.primary{background:var(--acc);border-color:var(--acc);color:#fff}button.d
 </div><script>
 (function(){"use strict";
 var el=function(id){return document.getElementById(id)},state=null,actor="",busy=false,scnBusy=false;
-function raw(p,data){var o=data===undefined?{method:"GET"}:{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(data)};return fetch(p,o).then(function(r){return r.json().then(function(j){if(!r.ok||!j||j.ok!==true)throw Error(j&&j.error||"server_error");return j})})}
+var TOKEN="__KVPV_LOCAL_TOKEN__";
+function raw(p,data){var o=data===undefined?{method:"GET"}:{method:"POST",headers:{"content-type":"application/json","x-kvpv-token":TOKEN},body:JSON.stringify(data)};return fetch(p,o).then(function(r){return r.json().then(function(j){if(!r.ok||!j||j.ok!==true)throw Error(j&&j.error||"server_error");return j})})}
 function api(p,data){return raw(p,data).then(function(j){return j.state})}
 function err(e){el("err").textContent=e?String(e.message||e):""}
 function renderBuild(){var box=el("build"),b=state&&state.build;if(!box||!b)return;var full=String(b.buildId||""),ext=String(b.extensionBuildId||"");box.textContent="full "+(full?full.slice(0,12):"—")+(ext?" · ext "+ext.slice(0,12):"");box.title="FULL build: "+(full||"—")+"\nESM build: "+(ext||"—")+"\n"+(b.file||"")+"\nReload extension sau khi build để nạp bản mới."}
@@ -149,6 +151,7 @@ function createDashboardServer(options = {}) {
   const scenarioBuild = options.scenarioBuild === true;
   const scenarioOptions = options.scenarioOptions || {};
   const scenario = options.scenario || scenarioDashboard;
+  const guard = options.guard || createLocalGuard();
   const state = () => ({
     ...dashboardState(root, catalog),
     scenarios: scenario.scenarioState(scenarioRoot),
@@ -162,11 +165,16 @@ function createDashboardServer(options = {}) {
     return state();
   };
 
-  return http.createServer(async (req, res) => {
+  const server = http.createServer(async (req, res) => {
     try {
+      const port = server.address()?.port || options.port || 8765;
+      const hostError = guard.checkHost(req, port);
+      if (hostError) return json(res, hostError.status, { ok: false, error: hostError.error });
       const url = new URL(req.url, 'http://127.0.0.1');
       if (req.method === 'GET' && url.pathname === '/api/state') return json(res, 200, { ok: true, state: state() });
       if (req.method === 'POST') {
+        const postError = guard.checkPost(req, port);
+        if (postError) return json(res, postError.status, { ok: false, error: postError.error });
         const input = await body(req);
         if (url.pathname === '/api/toggle') {
           return json(res, 200, { ok: true, state: withHistory('toggle ' + input.file, () =>
@@ -215,15 +223,16 @@ function createDashboardServer(options = {}) {
         }
       }
       if (req.method === 'GET' && ['/', '/index.html'].includes(url.pathname)) {
-        const bytes = Buffer.from(PAGE, 'utf8');
-        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-length': bytes.length, 'cache-control': 'no-store' });
+        const bytes = Buffer.from(guard.embedToken(PAGE), 'utf8');
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-length': bytes.length, 'cache-control': 'no-store', 'content-security-policy': "frame-ancestors 'none'", 'referrer-policy': 'no-referrer', 'x-content-type-options': 'nosniff' });
         return res.end(bytes);
       }
       return json(res, 404, { ok: false, error: 'Not found' });
     } catch (error) {
-      return json(res, 400, { ok: false, error: String(error?.message || error) });
+      return json(res, error?.statusCode || 400, { ok: false, error: String(error?.message || error) });
     }
   });
+  return server;
 }
 
 function start() {

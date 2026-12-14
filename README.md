@@ -13,6 +13,10 @@ Xem [DONG_BO_TAB_EDGE.md](DONG_BO_TAB_EDGE.md). Cách này không cần chuyển
 Xem [DONG_BO_TAB_CHROME.md](DONG_BO_TAB_CHROME.md). Chrome 125 trở lên được hỗ trợ; Edge và Chrome dùng chung addon và bundle, nhưng mỗi trình duyệt phải được cài host riêng.
 
 Cách tự cập nhật hiện tại: cài native host cho Edge/Chrome (`CAI_DONG_BO_EDGE.bat` / `CAI_DONG_BO_CHROME.bat`), rồi bật **đồng bộ tab này** trong tiện ích. Native Host đẩy bundle mới sang tab game sau mỗi lần build; không cần watcher, Snippet hay copy/paste. GitHub auto-sync dùng `CAI_GITHUB_AUTO_SYNC.bat`.
+
+**Cổng phê duyệt cập nhật (mặc định an toàn):** commit mới trên `main` của đúng repo `Barish-crypto/KVPV` sẽ **chờ phê duyệt**, không tự build/merge/chạy code mới. Commit đang chờ ghi ở `.kvpv-live/pending-update.json` (popup extension cũng báo). Muốn áp dụng, chạy **`DUYET_CAP_NHAT.bat`** trong thư mục KVPV (hoặc `npm run approve-update`), xem commit rồi bấm `y` — máy tự merge/build ở lượt kiểm tra kế tiếp, tối đa ~60 giây. Muốn quay lại tự động hoàn toàn như cũ (code mới tự chạy không hỏi — chỉ bật nếu chấp nhận rủi ro tài khoản GitHub bị chiếm): đặt biến môi trường `KVPV_UPDATE_AUTO=1` rồi đăng nhập lại Windows. Chi tiết: `git-sync/HUONG_DAN.md`.
+
+**Dashboard/monitor local** (`127.0.0.1:8765` / `127.0.0.1:3939`) chỉ nhận Host loopback; lệnh POST cần token ngẫu nhiên nhúng trong trang nó tự phục vụ — mở trang như cũ là dùng được, không cần nhập gì. Sau khi restart server, tab cũ cần F5 một lần để lấy token mới. **CDP** bind tường minh `127.0.0.1`, port đổi bằng `KVPV_CDP_PORT` (mặc định 9222; đặt cùng giá trị khi chạy monitor).
 `BAT_TU_CAP_NHAT.bat` / `TAT_TU_CAP_NHAT.bat` và [TU_CAP_NHAT.md](TU_CAP_NHAT.md) là luồng watcher cũ, đã ngừng từ 26/11/2026 và chỉ còn giá trị lịch sử.
 
 ## Hành vi hiện tại

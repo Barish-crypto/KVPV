@@ -13,6 +13,7 @@ const statusFile=path.join(stateDir,'git-auto-sync-status.json');
 const logFile=path.join(stateDir,'git-auto-sync.log');
 const intervalMs=Number(process.env.KVPV_GIT_SYNC_MS)||60000;
 const {blockingTrackedChanges}=require('./generated-changes.cjs');
+const {isExpectedRemote,checkApproval,recordPending,clearPending,acquireUpdateLock,rollbackDecision}=require('../live/update-approval.cjs');
 fs.mkdirSync(stateDir,{recursive:true});
 function writeStatus(status,detail=''){
  const data={at:new Date().toISOString(),status,detail:String(detail).slice(0,1000)};
@@ -46,23 +47,30 @@ let checking=false,closed=false;
 function check(){
  if(checking||closed)return;
  checking=true;
- let ownedMaintenance=false;
+ let ownedMaintenance=false,releaseUpdateLock=null;
  try{
+  // Shared with live/git-autoupdate.cjs: the two updaters must never race.
+  releaseUpdateLock=acquireUpdateLock(root);
+  if(!releaseUpdateLock){writeStatus('busy','Một updater khác đang chạy (update.lock)');return;}
   if(fs.existsSync(maintenance)){writeStatus('paused','KVPV maintenance.lock exists');return;}
   if(git(['rev-parse','--is-inside-work-tree'])!=='true')throw Error('Thư mục chưa phải Git repository');
-  if(!git(['remote','get-url','origin']))throw Error('Thiếu Git remote origin');
+  // Pin the source: only the real KVPV repo, only main. A changed remote URL
+  // or a branch tracking something else must never feed code to this machine.
+  const remoteUrl=git(['remote','get-url','origin']);
+  if(!isExpectedRemote(remoteUrl))throw Error('Remote origin không phải Barish-crypto/KVPV: '+remoteUrl);
   const branch=git(['symbolic-ref','--quiet','--short','HEAD']);
+  if(branch!=='main')throw Error('Chỉ tự cập nhật nhánh main, hiện tại: '+branch);
   const upstream=git(['rev-parse','--abbrev-ref','--symbolic-full-name','@{u}']);
-  if(!upstream.startsWith('origin/'))throw Error('Nhánh cần track origin/*');
+  if(upstream!=='origin/main')throw Error('Nhánh main cần track origin/main, hiện tại: '+upstream);
   // Existing local edits must always win over updates. No automatic discard/reset.
   // Ignore ONLY unstaged changes to exact generated outputs. All source/staged/deleted changes still block sync.
   const dirty=blockingTrackedChanges(git(['status','--porcelain=v1','-z','--untracked-files=no'],{raw:true}));
   if(dirty.length){writeStatus('local_changes','Chưa cập nhật vì có thay đổi file mã nguồn hoặc index Git: '+dirty.slice(0,5).map(s=>s.slice(3)).join(', '));return;}
-  git(['fetch','--quiet','--no-tags','origin'],{timeout:45000});
+  git(['fetch','--quiet','--no-tags','origin','main'],{timeout:45000});
   const head=git(['rev-parse','HEAD']);
-  const remote=git(['rev-parse','@{u}']);
+  const remote=git(['rev-parse','origin/main']);
   if(head===remote){writeStatus('up_to_date',`branch=${branch}; commit=${head.slice(0,12)}`);return;}
-  const counts=git(['rev-list','--left-right','--count','HEAD...@{u}']).trim().split(/\s+/).map(Number);
+  const counts=git(['rev-list','--left-right','--count','HEAD...origin/main']).trim().split(/\s+/).map(Number);
   const [ahead,behind]=counts;
   if(!Number.isFinite(ahead)||!Number.isFinite(behind))throw Error('Không đếm được ahead/behind so với upstream');
   if(ahead>0&&behind===0){writeStatus('local_ahead',`branch=${branch}; local hơn remote ${ahead} commit; không pull, không tự push`);return;}
@@ -70,17 +78,42 @@ function check(){
   // behind=0 is handled above; only a clean fast-forward reaches this point.
   try{git(['merge-base','--is-ancestor',head,remote]);}
   catch(_){writeStatus('diverged',`branch=${branch}; local khác remote; không tự merge, rebase hoặc reset`);return;}
+  // Approval gate BEFORE merge: merging is what lets verify/build execute the
+  // new commit's code. Unapproved commits stay pending, never merged.
+  const approval=checkApproval(root,remote);
+  if(!approval.approved){
+    recordPending(root,{from:head,to:remote});
+    writeStatus('pending_approval',`commit ${remote.slice(0,12)} đang chờ phê duyệt; chạy DUYET_CAP_NHAT.bat để duyệt, hoặc đặt KVPV_UPDATE_AUTO=1`);
+    return;
+  }
   // While files are changing, the Native Host verification waits for this lock.
   try{const fd=fs.openSync(maintenance,'wx');fs.writeFileSync(fd,`git-sync ${process.pid}\n`);fs.closeSync(fd);ownedMaintenance=true;}
   catch(e){writeStatus('paused','maintenance lock vừa được tạo bởi một tác vụ khác');return;}
-  git(['merge','--ff-only','--quiet','@{u}'],{timeout:45000});
+  git(['merge','--ff-only','--quiet','origin/main'],{timeout:45000});
   // Release lock before verify: build.cjs explicitly refuses to run with this lock held.
   fs.unlinkSync(maintenance);ownedMaintenance=false;
   writeStatus('pulled',`branch=${branch}; ${head.slice(0,12)} -> ${remote.slice(0,12)}; checking`);
-  try{const result=node([path.join(root,'live','verify.cjs')]);writeStatus('verified',`${remote.slice(0,12)}: ${result.slice(-500)}`);}
-  catch(e){writeStatus('verification_failed',`${remote.slice(0,12)}; bản game đang chạy được giữ nguyên; ${String(e.stderr||e.message).slice(-800)}`);}
+  try{const result=node([path.join(root,'live','verify.cjs')]);clearPending(root);writeStatus('verified',`${remote.slice(0,12)}: ${result.slice(-500)}`);}
+  catch(e){
+    // Verify failed: roll the tree back to the previous commit so the broken
+    // (or hostile) code is not left as HEAD for the next host build. Only
+    // generated outputs may be dirty; human edits in between block rollback.
+    let detail=String(e.stderr||e.message).slice(-800);
+    try{
+      const currentHead=git(['rev-parse','HEAD']);
+      const blocking=blockingTrackedChanges(git(['status','--porcelain=v1','-z','--untracked-files=no'],{raw:true}));
+      const decision=rollbackDecision({before:head,merged:remote,currentHead,blockingChanges:blocking});
+      if(decision.rollback){
+        git(['reset','--hard','--quiet',head],{timeout:45000});
+        detail+=`; đã rollback về ${head.slice(0,12)}`;
+      }else{
+        detail+=`; KHÔNG rollback (${decision.reason}), HEAD vẫn ở ${currentHead.slice(0,12)}`;
+      }
+    }catch(rollbackError){detail+='; rollback lỗi: '+String(rollbackError.stderr||rollbackError.message).slice(-300);}
+    writeStatus('verification_failed',`${remote.slice(0,12)}; bản game đang chạy được giữ nguyên; ${detail}`);
+  }
  }catch(e){writeStatus('error',String(e.stderr||e.message||e).slice(-900));}
- finally{if(ownedMaintenance){try{fs.unlinkSync(maintenance);}catch(_){}}checking=false;}
+ finally{if(ownedMaintenance){try{fs.unlinkSync(maintenance);}catch(_){}}if(releaseUpdateLock)releaseUpdateLock();checking=false;}
 }
 if(!acquireInstance())process.exit(0);
 process.on('exit',release);

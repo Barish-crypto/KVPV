@@ -4,7 +4,12 @@ const fs = require('fs');
 const path = require('path');
 
 const PORT = Number(process.env.PORT || 3939);
-const CDP_PORT = Number(process.env.CDP_PORT || 9222);
+const CDP_PORT = Number(process.env.CDP_PORT || process.env.KVPV_CDP_PORT || 9222);
+if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) throw new Error('PORT không hợp lệ: ' + process.env.PORT);
+if (!Number.isInteger(CDP_PORT) || CDP_PORT < 1 || CDP_PORT > 65535) throw new Error('CDP_PORT không hợp lệ: ' + (process.env.CDP_PORT || process.env.KVPV_CDP_PORT));
+const { createLocalGuard } = require('./live/local-http-guard.cjs');
+const { gameURL } = require('./live/core.cjs');
+const guard = createLocalGuard();
 
 // Module toggles must go through the profile the desktop host owns, exactly like
 // the extension dashboard. Calling start()/stop() straight in the page only
@@ -309,12 +314,25 @@ function buildAllOffExpr(actor) {
   return `(()=>{const W=window;const cur=String(W._Ba?._rJ?._O$?.ins?.actorId??'');if(!cur||cur==='undefined')return null;if(${a}!=='*'&&cur!==${a})return null;if(!W.KVPV_V1)return {ok:false,actor:cur,error:'Chưa nạp KVPV_V1 trong tab này'};let changed=0;const errors=[];try{const rc=W.KVPV_RECURSIVE_CAST;if(rc){if(typeof rc.configure==='function'){try{rc.configure({singularity:false});}catch(_){}}if(typeof rc.stop==='function'){rc.stop('monitor_all_off');changed++;}}}catch(e){errors.push('KVPV_RECURSIVE_CAST: '+String(e?.message||e));}try{if(typeof W.KVPV_TQ_FOCUS?.configure==='function'){W.KVPV_TQ_FOCUS.configure({nightAuto:false});changed++;}}catch(e){errors.push('nightauto: '+String(e?.message||e));}for(const id of Object.keys(W)){if(!/^KVPV_[A-Z0-9_]+$/.test(id)||id==='KVPV_RECURSIVE_CAST')continue;if(id==='KVPV_DESKTOP_CONTROL'||id==='KVPV_BOT_MANAGER')continue;const api=W[id];if(!api||typeof api!=='object'||typeof api.stop!=='function')continue;try{api.stop();changed++;}catch(e){errors.push(id+': '+String(e?.message||e));}}return {ok:errors.length===0,actor:cur,changed,error:errors.join('; ')};})()`;
 }
 
+function isLocalCdpWs(u) {
+  // Never trust the ws URL from /json/list blindly: a local process squatting
+  // the CDP port could otherwise redirect control expressions (and profile
+  // payloads) to itself.
+  try {
+    const x = new URL(u);
+    return x.protocol === 'ws:'
+      && (x.hostname === '127.0.0.1' || x.hostname === 'localhost')
+      && Number(x.port) === CDP_PORT
+      && x.pathname.startsWith('/devtools/page/');
+  } catch (_) { return false; }
+}
+
 function isCandidatePage(t) {
   if (!t || t.type !== 'page' || !t.webSocketDebuggerUrl) return false;
-  const u = String(t.url || '');
-  if (!/^https?:\/\//i.test(u)) return false;
-  if (u.startsWith(`http://127.0.0.1:${PORT}`) || u.startsWith(`http://localhost:${PORT}`)) return false;
-  return true;
+  // Same game-URL definition the extension uses (play.choingay.vn/1046).
+  // Evaluating in arbitrary pages would hand any open site's context to the
+  // control expressions and leak actor state into the monitor.
+  return gameURL(String(t.url || '')) && isLocalCdpWs(t.webSocketDebuggerUrl);
 }
 
 function fetchJson(url) {
@@ -360,6 +378,10 @@ function evalExprInTab(wsUrl, expression) {
         await send('Runtime.enable');
         await new Promise(r => setTimeout(r, 120));
         for (const ctx of contexts) {
+          // Default world only, like the extension: never evaluate inside
+          // another extension's isolated world. (No origin filter here: the
+          // actor lives in a cross-origin game iframe.)
+          if (ctx.auxData && ctx.auxData.isDefault === false) continue;
           try {
             const out = await send('Runtime.evaluate', {
               contextId: ctx.id,
@@ -383,7 +405,7 @@ function evalExprInTab(wsUrl, expression) {
 async function pollCharacters() {
   try {
     const targets = await fetchJson(`http://127.0.0.1:${CDP_PORT}/json/list`);
-    const pages = (Array.isArray(targets) ? targets : []).filter(isCandidatePage);
+    const pages = (Array.isArray(targets) ? targets : []).filter(isCandidatePage).slice(0, 32);
     let profiles = [];
     try { profiles = readDesktopControls(__dirname); } catch (_) { profiles = []; }
     const results = await Promise.all(pages.map(async p => {
@@ -423,7 +445,7 @@ function applyProfileState(row, profiles) {
 async function runInActorTab(actor, expr) {
   try {
     const targets = await fetchJson(`http://127.0.0.1:${CDP_PORT}/json/list`);
-    const pages = (Array.isArray(targets) ? targets : []).filter(isCandidatePage);
+    const pages = (Array.isArray(targets) ? targets : []).filter(isCandidatePage).slice(0, 32);
     for (const p of pages) {
       const res = await evalExprInTab(p.webSocketDebuggerUrl, expr);
       if (res) return res;
@@ -702,6 +724,7 @@ button.pill:disabled{opacity:.5;cursor:wait}
 <details id="logBox" class="logbox"><summary><span id="logTitle">Nhật ký thay đổi gần đây (0)</span><span style="display:flex;gap:6px"><button class="btn" type="button" onclick="event.preventDefault();exportLogs()">Xuất log</button><button class="btn" type="button" onclick="event.preventDefault();exportAllSnapshots()">Xuất snapshot</button><button class="btn" type="button" onclick="event.preventDefault();clearLogs()">Xóa log</button></span></summary><div id="logList" class="loglist">Chưa có sự kiện nào.</div></details>
 <div id="toast" class="toast"></div>
 <script>
+const KVPV_TOKEN='__KVPV_LOCAL_TOKEN__';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const PREF_KEY='kvpv_monitor_prefs_v1';
 function loadPrefs(){try{return JSON.parse(localStorage.getItem(PREF_KEY)||'{}')||{};}catch(_){return {};}}
@@ -834,7 +857,7 @@ function onOtherToggle(actor,isOpen){if((document.getElementById('q').value||'')
 async function toggleMod(btn,actor,id,nextOn){
   btn.disabled=true;
   try{
-    const r=await fetch('/api/toggle',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({actor,id,enable:nextOn})}).then(x=>x.json());
+    const r=await fetch('/api/toggle',{method:'POST',headers:{'Content-Type':'application/json','X-KVPV-Token':KVPV_TOKEN},body:JSON.stringify({actor,id,enable:nextOn})}).then(x=>x.json());
     const label=(nextOn?'BẬT ':'TẮT ')+id+(r&&r.file?' → '+r.file:'');
     if(!r.ok)showToast('Lỗi: '+(r.error||'không rõ'));
     else if(r.reloadRequired){showToast(label+' · đã lưu hồ sơ, cần F5 tab game');pushLog('ID '+actor,label+' (cần F5)');}
@@ -853,7 +876,7 @@ async function runPreset(btn,actor,preset,label){
   }
   btn.disabled=true;
   try{
-    const r=await fetch('/api/preset',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({actor,preset})}).then(x=>x.json());
+    const r=await fetch('/api/preset',{method:'POST',headers:{'Content-Type':'application/json','X-KVPV-Token':KVPV_TOKEN},body:JSON.stringify({actor,preset})}).then(x=>x.json());
     if(!r.ok)showToast('Lỗi '+label+': '+(r.error||'không rõ'));
     else{showToast(label+' · đã cập nhật '+(r.changed||0)+' module'+(actor==='*'?' ('+(r.actors||0)+' acc)':' (ID '+actor+')')+(r.reloadRequired?' · cần F5 tab game':''));pushLog(actor==='*'?'Tất cả acc':'ID '+actor,label+' ('+(r.changed||0)+' module)');}
     await refresh(false);
@@ -863,7 +886,7 @@ async function runPreset(btn,actor,preset,label){
 async function healNow(btn,actor){
   btn.disabled=true;
   try{
-    const r=await fetch('/api/heal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({actor})}).then(x=>x.json());
+    const r=await fetch('/api/heal',{method:'POST',headers:{'Content-Type':'application/json','X-KVPV-Token':KVPV_TOKEN},body:JSON.stringify({actor})}).then(x=>x.json());
     if(!r.ok)showToast('Sửa đơ: '+(r.error||'không rõ'));
     else{showToast('Sửa đơ: '+(r.summary||'đã chạy'));pushLog('ID '+actor,'Sửa đơ: '+(r.summary||''));}
     await refresh(false);
@@ -873,7 +896,7 @@ async function healNow(btn,actor){
 async function pressSkill(btn,actor,code){
   btn.disabled=true;
   try{
-    const r=await fetch('/api/skill',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({actor,code})}).then(x=>x.json());
+    const r=await fetch('/api/skill',{method:'POST',headers:{'Content-Type':'application/json','X-KVPV-Token':KVPV_TOKEN},body:JSON.stringify({actor,code})}).then(x=>x.json());
     if(!r.ok)showToast('Chiêu: '+(r.reason||r.error||'không rõ'));
     else{showToast('Đã tung chiêu #'+(r.id||'?'));pushLog('ID '+actor,'Tung chiêu #'+(r.id||'?'));}
   }catch(e){showToast('Lỗi: '+e.message);}
@@ -1075,8 +1098,19 @@ document.addEventListener('keydown',e=>{
 initPrefsUI();refresh(false);
 </script></body></html>`;
 
+function reject(res, guardError) {
+  res.writeHead(guardError.status, { 'Content-Type': 'application/json; charset=utf-8' });
+  res.end(JSON.stringify({ ok: false, error: guardError.error }));
+}
+
 const server = http.createServer(async (req, res) => {
-  if (req.url === '/api/status') {
+  const hostError = guard.checkHost(req, PORT);
+  if (hostError) { reject(res, hostError); return; }
+  if (req.method === 'POST') {
+    const postError = guard.checkPost(req, PORT);
+    if (postError) { reject(res, postError); return; }
+  }
+  if (req.url === '/api/status' && req.method === 'GET') {
     const data = await pollCharacters();
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
     res.end(JSON.stringify(data));
@@ -1130,10 +1164,19 @@ const server = http.createServer(async (req, res) => {
     }
     return;
   }
-  res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-  res.end(HTML);
+  if (req.method === 'GET' && (req.url === '/' || req.url === '/index.html')) {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Security-Policy': "frame-ancestors 'none'", 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' });
+    res.end(guard.embedToken(HTML));
+    return;
+  }
+  res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
+  res.end(JSON.stringify({ ok: false, error: 'Not found' }));
 });
 
-server.listen(PORT, '127.0.0.1', () => {
-  console.log(`[KVPV Monitor] http://127.0.0.1:${PORT} (CDP port ${CDP_PORT})`);
-});
+if (require.main === module) {
+  server.listen(PORT, '127.0.0.1', () => {
+    console.log(`[KVPV Monitor] http://127.0.0.1:${PORT} (CDP port ${CDP_PORT})`);
+  });
+}
+
+module.exports = { isCandidatePage, isLocalCdpWs, server };

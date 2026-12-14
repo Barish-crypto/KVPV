@@ -37,10 +37,12 @@ const {update:gitAutoUpdate}=require('../../live/git-autoupdate.cjs');
 const root=path.resolve(__dirname,'../..'),manifest=JSON.parse(fs.readFileSync(path.join(root,'edge-addon','manifest.json'),'utf8'));
 
 const id=extensionId(manifest.key);
-// Pull only fast-forward commits that pass an isolated build and artifact validation.
+// Pull only fast-forward commits the user approved (live/update-approval.cjs)
+// that then pass an isolated build and artifact validation.
 // The extension runs the canonical KVPV Live FULL bundle. Do not replace it with an ESM profile build.
 let updateTimer=null;
-function checkGit(){void gitAutoUpdate().then(r=>{if(r.status==='updated')state('GitHub: updated '+r.head+'; validating V1 Full');else if(r.status==='kept_current')state('GitHub update skipped; current V1 Full retained: '+r.error);}).catch(e=>console.error('Git auto update: '+e.message));}
+let lastPendingHead='';
+function checkGit(){void gitAutoUpdate().then(r=>{if(r.status==='updated'){lastPendingHead='';state('GitHub: updated '+r.head+'; validating V1 Full');}else if(r.status==='pending_approval'&&r.head!==lastPendingHead){lastPendingHead=r.head;state('GitHub: commit '+r.head+' đang chờ phê duyệt. Chạy DUYET_CAP_NHAT.bat trong thư mục KVPV để duyệt áp dụng, hoặc đặt KVPV_UPDATE_AUTO=1 nếu muốn tự động hoàn toàn.');}else if(r.status==='kept_current')state('GitHub update skipped; current V1 Full retained: '+r.error);}).catch(e=>console.error('Git auto update: '+e.message));}
 
 if(process.argv[2]!=='chrome-extension://'+id+'/')process.exit(2);
 
