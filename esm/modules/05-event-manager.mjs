@@ -425,7 +425,7 @@ const siegeRpc=__captureESMFunction((__esmLocal8=(()=>_Ba?._sst?._Cht?.inst)),"s
 
 const sceneData=__captureESMFunction((__esmLocal9=(type=>{try{return _Ba?._sst?._ist?.inst?.getCpSceneStateByType?.(type)
 
-  ??_Ba?._sst?._ist?.instance?.getCpSceneStateByType?.(type)??null;}catch(_){return null;}})),"sceneData");
+  ??_Ba?._sst?._ist?.instance?.getCpSceneStateByType?.(type)??null;}catch(_){__getKVPV6()?.diagnostics?.record?.(_);return null;}})),"sceneData");
 
 const isCommon=__captureESMFunction((__esmLocal10=(()=>_Ba?._$a?.SceneUtil?.isCommonScene===true)),"isCommon");
 
@@ -433,7 +433,7 @@ const isBusy=__captureESMFunction((__esmLocal11=(()=>_Ba?._$a?._yo?.ins?.isInMis
 
 const isIdle=__captureESMFunction((__esmLocal12=(()=>D.quickState()?.running===true&&D.quickState()?.job==='rảnh'&&isCommon()&&!isBusy())),"isIdle");
 
-let kvpvClockSec=-1,kvpvClockParts=null;
+let kvpvClockSec=-1,kvpvClockParts=null,kvpvClockFmt=null;
 function clock(){
 
  const sec=Math.floor(Date.now()/1000);
@@ -442,11 +442,11 @@ function clock(){
 
   kvpvClockSec=sec;
 
-  kvpvClockParts=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Ho_Chi_Minh',
+  kvpvClockFmt=kvpvClockFmt||new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Ho_Chi_Minh',
 
-  year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'})
+  year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
 
- .formatToParts(new Date()).map(__captureESMFunction((__esmLocal14=(x=>[x.type,x.value])),"")));
+  kvpvClockParts=Object.fromEntries(kvpvClockFmt.formatToParts(new Date()).map(__captureESMFunction((__esmLocal14=(x=>[x.type,x.value])),"")));
 
  }
 

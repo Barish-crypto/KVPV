@@ -211,7 +211,7 @@ __esmLocal11=restore;
 
   S.reason=Date.now()-p.at>30000?'team_boss_entry_timeout_no_retry':'waiting_team_boss_entry_ack';
 
- }catch(e){S.error=String(e);S.reason='error_no_retry';}finally{S.busy=false;}}
+ }catch(e){S.error=String(e);S.reason='error_no_retry';__getKVPV5()?.diagnostics?.record?.(e);}finally{S.busy=false;}}
 __esmLocal12=tick;
 
 

@@ -31,7 +31,14 @@ const __KVPV_V1_READY = (() => {
 
   const errors = [];
 
-  let errorCount = 0;
+  let errorCount = 0, suppressedCount = 0;
+
+  // Tick-path catches now record here instead of swallowing. A persistent
+  // fault would otherwise churn the 100-entry ring every tick (600ms daily,
+  // faster in combat) and evict every other error. Same message inside 60s
+  // is counted as suppressed, not re-recorded; total keeps counting every
+  // record() call, exactly as before. The dedupe map is bounded.
+  const lastRecordedAt = new Map();
 
   const diagnostics = Object.freeze({
 
@@ -39,15 +46,23 @@ const __KVPV_V1_READY = (() => {
 
       errorCount++;
 
-      errors.push({at:Date.now(),message:String(error?.message ?? error).slice(0,1000)});
+      const message = String(error?.message ?? error).slice(0,1000), at = Date.now();
+
+      if (at - (lastRecordedAt.get(message) ?? -Infinity) < 60000) { suppressedCount++; return; }
+
+      lastRecordedAt.set(message, at);
+
+      if (lastRecordedAt.size > 128) lastRecordedAt.delete(lastRecordedAt.keys().next().value);
+
+      errors.push({at,message});
 
       if (errors.length > 100) errors.shift();
 
     },
 
-    status() { return {total:errorCount,recent:errors.map(item => ({...item}))}; },
+    status() { return {total:errorCount,suppressed:suppressedCount,recent:errors.map(item => ({...item}))}; },
 
-    clear() { errors.length=0;errorCount=0; }
+    clear() { errors.length=0;errorCount=0;suppressedCount=0;lastRecordedAt.clear(); }
 
   });
 

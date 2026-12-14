@@ -283,7 +283,7 @@ __esmLocal13=restore;
 
   if(![34,55].includes(scene())&&!data.length){S.leader=null;S.roster=[];}S.reason='waiting_private_main_invitation';
 
- }catch(e){S.error=String(e);S.reason='error_no_retry';}}
+ }catch(e){S.error=String(e);S.reason='error_no_retry';__getKVPV8()?.diagnostics?.record?.(e);}}
 __esmLocal14=tick;
 
 

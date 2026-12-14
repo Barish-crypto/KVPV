@@ -41,14 +41,14 @@ export function initialize(){
    try{
      const owner=W.KVPV?.core?.scene?.combat?.status?.()?.lanes?.player?.owner;
      if(owner)return 'combat-dispatch:'+String(owner);
-   }catch(_){return 'combat-dispatch-unavailable';}
+   }catch(_){__getKVPV4()?.diagnostics?.record?.(_);return 'combat-dispatch-unavailable';}
    for(const name of pvpOwners){
      const owner=W[name];if(typeof owner?.status!=='function')continue;
      try{
        const state=owner.status(false);
        if(state?.running===true||state?.active===true||state?.phase==='ACTIVE'||
           state?.enabled===true&&state?.inside===true)return name;
-     }catch(_){return name;}
+     }catch(_){__getKVPV4()?.diagnostics?.record?.(_);return name;}
    }
    return '';
  }

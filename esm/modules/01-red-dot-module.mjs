@@ -1834,7 +1834,7 @@ export function initialize() {
     function xianfuWatch() {
       const notify = W._Sa?.notify, T = S.xianfu;
       if (T.watcher || typeof notify?.on !== 'function') return;
-      try { T.ackOk = __captureESMFunction((__esmLocal25 = (() => { T.ack++; })), "ackOk"); T.ackErr = __captureESMFunction((__esmLocal26 = (() => { T.ack++; })), "ackErr"); notify.on(5410, T, T.ackOk); notify.on(5411, T, T.ackErr); T.watcher = true; } catch { }
+      try { T.ackOk = __captureESMFunction((__esmLocal25 = (() => { T.ack++; })), "ackOk"); T.ackErr = __captureESMFunction((__esmLocal26 = (() => { T.ack++; })), "ackErr"); notify.on(5410, T, T.ackOk); notify.on(5411, T, T.ackErr); T.watcher = true; } catch (e) { __getKVPV14()?.diagnostics?.record?.(e); }
     }
     __esmLocal24 = xianfuWatch;
 
@@ -1848,10 +1848,10 @@ export function initialize() {
       const T = S.xianfu, r = xianfuRpc();
       if (Date.now() - T.lastRefresh < 30000) return false;
       T.lastRefresh = Date.now();
-      try { [0, 1, 2].forEach(__captureESMFunction((__esmLocal30 = (id => r?.getBuildingInfo?.([id]))), "")); } catch { }
-      try { r?.GetXianFuInfo?.(); } catch { }
-      try { r?.getXianFuFengShuiInfo?.(); } catch { }
-      try { r?.getIllustratedHandbook?.(); } catch { }
+      try { [0, 1, 2].forEach(__captureESMFunction((__esmLocal30 = (id => r?.getBuildingInfo?.([id]))), "")); } catch (e) { __getKVPV14()?.diagnostics?.record?.(e); }
+      try { r?.GetXianFuInfo?.(); } catch (e) { __getKVPV14()?.diagnostics?.record?.(e); }
+      try { r?.getXianFuFengShuiInfo?.(); } catch (e) { __getKVPV14()?.diagnostics?.record?.(e); }
+      try { r?.getIllustratedHandbook?.(); } catch (e) { __getKVPV14()?.diagnostics?.record?.(e); }
       return true;
     }
     __esmLocal29 = xianfuRefresh;
@@ -2415,7 +2415,7 @@ export function initialize() {
         const after = xianfuAppearanceState(p.redId);
         if (after.signature && after.signature !== p.before) { T.pending = null; T.blocked = null; T.reason = 'server_acknowledged_' + p.redId; S.confirmed++; return; }
         if (Date.now() - p.at > 25000) { T.blocked = { redId: p.redId, before: p.before, resourceBefore: p.resourceBefore, at: p.at }; T.pending = null; T.reason = 'ack_timeout_no_retry'; return; }
-        if (Date.now() - Number(p.lastProbe || p.at) >= 3000) { p.lastProbe = Date.now(); try { r?._Fun?.(); } catch { } }
+        if (Date.now() - Number(p.lastProbe || p.at) >= 3000) { p.lastProbe = Date.now(); try { r?._Fun?.(); } catch (e) { __getKVPV14()?.diagnostics?.record?.(e); } }
         T.blocking = true; T.reason = 'waiting_server_ack_' + p.redId; return;
       }
       if (T.blocked) { const after = xianfuAppearanceState(T.blocked.redId); if (!after.signature || (after.signature === T.blocked.before && after.resourceSignature === T.blocked.resourceBefore)) { T.reason = 'ack_timeout_no_retry'; return; } T.blocked = null; }
@@ -2443,7 +2443,7 @@ export function initialize() {
       for (const row of rows) {
         const id = Number(row?.[0]), entry = m.hhuaLst?.get?.(id), level = Number(entry?.[1] || 0), current = cfg.getHuanhuaCfgByIdAndLev(id, level), next = cfg.getHuanhuaCfgByIdAndLev(id, level + 1);
         if (!Number.isSafeInteger(id) || id <= 0 || !current || !next) continue;
-        let eligible = false; try { eligible = m._Hyt(id, level, entry?.[2] || false, Number(entry?.[3] || 0)) === true; } catch { }
+        let eligible = false; try { eligible = m._Hyt(id, level, entry?.[2] || false, Number(entry?.[3] || 0)) === true; } catch (e) { __getKVPV14()?.diagnostics?.record?.(e); }
         if (!eligible) continue;
         const costs = current?.[2] || [], available = costs.map(__captureESMFunction((__esmLocal63 = (cost => ({ item: Number(cost?.[0]), need: Number(cost?.[1]), owned: Number(bag.getItemCountById?.(Number(cost?.[0])) || 0) }))), ""));
         const selected = typeof m._cqt === 'function' ? m._cqt(current) : available[0] ? [available[0].item, available[0].need] : null;
@@ -2488,7 +2488,7 @@ export function initialize() {
       for (const row of rows) {
         const id = Number(row?.[0]), entry = d.info(m, id), level = Number(entry?.[1] || 0), current = d.getCfg(c, id, level), next = d.getCfg(c, id, level + 1);
         if (!Number.isSafeInteger(id) || id <= 0 || !current || !next) continue;
-        let eligible = false; try { eligible = d.eligibility(m, id, level, entry) === true; } catch { }
+        let eligible = false; try { eligible = d.eligibility(m, id, level, entry) === true; } catch (e) { __getKVPV14()?.diagnostics?.record?.(e); }
         if (!eligible) continue;
         const cost = d.cost?.(m, row, current) || current?.[2]?.[0], item = Number(cost?.[0]), need = Number(cost?.[1]), ownedCount = Number(bag.getItemCountById?.(item) || 0), vipLimit = Number(W._et?.getSvipLimit?.(item)), svip = Number(W._Ba?._ke?._Le?.instance?.curSvipLv);
         if (!Number.isSafeInteger(item) || item <= 0 || !Number.isSafeInteger(need) || need <= 0 || ownedCount < need || !Number.isFinite(vipLimit) || !Number.isFinite(svip) || svip < vipLimit) continue;
@@ -2521,7 +2521,7 @@ export function initialize() {
       if (T.pending) {
         const p = T.pending;
         if (p.kind === 'xianfu_task' || p.kind === 'xianfu_milestone') {
-          if (Date.now() - Number(p.lastProbe || p.at) >= 3000) { p.lastProbe = Date.now(); try { r?.getXianfuTaskList?.(); } catch { } }
+          if (Date.now() - Number(p.lastProbe || p.at) >= 3000) { p.lastProbe = Date.now(); try { r?.getXianfuTaskList?.(); } catch (e) { __getKVPV14()?.diagnostics?.record?.(e); } }
           const after = xianfuTaskSnapshot();
           if (after.signature && after.signature !== p.before) { T.pending = null; T.blocked = null; T.reason = 'task_reward_acknowledged'; S.confirmed++; return; }
         }
@@ -2568,7 +2568,7 @@ export function initialize() {
             if (p.kind === 'handbook') r?.getIllustratedHandbook?.();
             else if (p.kind === 'collect') for (const id of p.ids || []) r?.getBuildingInfo?.([id]);
             else if (p.kind === 'craft') r?.getBuildingInfo?.([p.buildingId]);
-          } catch { }
+          } catch (e) { __getKVPV14()?.diagnostics?.record?.(e); }
         }
         if (Date.now() - p.at > 30000) { T.blocked = { before: p.before, at: p.at, kind: p.kind, redId: p.redId, ids: p.ids, buildingId: p.buildingId }; T.pending = null; T.reason = 'ack_timeout_no_retry'; }
         else { T.blocking = true; T.reason = 'waiting_server_ack'; return; }
@@ -2930,7 +2930,7 @@ export function initialize() {
     const coBaoWindowMgr = __captureESMFunction((__esmLocal146 = (() => (typeof _j !== 'undefined' && _j?.ins) || W.window_WinMgr || null)), "coBaoWindowMgr");
     function coBaoThienKiepPanel() {
       let cfg = null;
-      try { cfg = W._Sa?.getWindowCfgByFcId?.(46); } catch { }
+      try { cfg = W._Sa?.getWindowCfgByFcId?.(46); } catch (e) { __getKVPV14()?.diagnostics?.record?.(e); }
       const id = Number(cfg?.[0]), mgr = coBaoWindowMgr();
       const open = Number.isSafeInteger(id) && id > 0 && mgr?.isOpened?.(id) === true;
       return {
@@ -3925,7 +3925,7 @@ export function initialize() {
         const rank = Number(model.getInfoById?.(i)), level = Number(model.getNwLvById?.(i));
         if (!Number.isFinite(rank) || !Number.isFinite(level) || model.ckCanTrById(i) !== true) continue;
         rows.push({ index: i, name: String(names[i]), rank, level, cost });
-      } catch (_) { }
+      } catch (e) { __getKVPV14()?.diagnostics?.record?.(e); }
       rows.sort(__captureESMFunction((__esmLocal240 = ((a, b) => a.rank - b.rank || a.level - b.level || a.cost - b.cost || a.index - b.index)), ""));
       const signature = JSON.stringify(data.map(__captureESMFunction((__esmLocal241 = (row => [row?.[0], row?.[1]])), "")));
       return { ready: rows.length > 0, reason: rows.length ? 'ready' : copper === 0 ? 'waiting_gold' : 'no_eligible_line', choice: rows[0] ?? null, copper, signature };
@@ -4465,13 +4465,13 @@ export function initialize() {
       if (!state || !model || !flag) return;
       if (state.bulkBless && state.bulkBless.model === model && state.bulkBless.flag === flag) return;
       state.bulkBless = { model, flag, previous: model[flag] };
-      try { model[flag] = false; } catch { }
+      try { model[flag] = false; } catch (e) { __getKVPV14()?.diagnostics?.record?.(e); }
     }
     __esmLocal284 = disableBulkBless;
 
     function restoreBulkBless(state) {
       const bulk = state?.bulkBless; if (!bulk) return;
-      try { if (bulk.model && typeof bulk.model === 'object') bulk.model[bulk.flag] = bulk.previous; } catch { }
+      try { if (bulk.model && typeof bulk.model === 'object') bulk.model[bulk.flag] = bulk.previous; } catch (e) { __getKVPV14()?.diagnostics?.record?.(e); }
       state.bulkBless = null;
     }
     __esmLocal285 = restoreBulkBless;
@@ -4561,12 +4561,13 @@ export function initialize() {
     }
     __esmLocal290 = runLinhThu;
 
-    let frontlineClockSec = -1, frontlineClockParts = null;
+    let frontlineClockSec = -1, frontlineClockParts = null, frontlineClockFmt = null, tombBossDayFmt = null;
     function frontlineClock() {
       const sec = Math.floor(Date.now() / 1000);
       if (sec !== frontlineClockSec) {
         frontlineClockSec = sec;
-        frontlineClockParts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()).map(__captureESMFunction((__esmLocal292 = (x => [x.type, x.value])), "")));
+        frontlineClockFmt = frontlineClockFmt || new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+        frontlineClockParts = Object.fromEntries(frontlineClockFmt.formatToParts(new Date()).map(__captureESMFunction((__esmLocal292 = (x => [x.type, x.value])), "")));
       }
       const p = frontlineClockParts;
       const minute = Number(p.hour) * 60 + Number(p.minute);
@@ -4581,7 +4582,7 @@ export function initialize() {
       let slot = minute >= 720 && minute < 745 ? '1200' : minute >= 1290 && minute < 1320 ? '2130' : '';
       const ownerClock = __getKVPV3()?.vnTime;
       if (typeof ownerClock === 'function') {
-        try { const f = ownerClock().frontline; slot = f === '12:00' ? '1200' : f === '21:30' ? '2130' : ''; } catch (_) {}
+        try { const f = ownerClock().frontline; slot = f === '12:00' ? '1200' : f === '21:30' ? '2130' : ''; } catch (e) { __getKVPV14()?.diagnostics?.record?.(e); }
       }
       return { minute, slot, key: `${p.year}-${p.month}-${p.day}/${slot}` };
     }
@@ -4630,7 +4631,7 @@ export function initialize() {
           const state = boss?.getCpSceneStateByType?.(scene), ids = W._ft?._q6i?.ins?.getOccAll?.(state?.[8]) || [];
           const target = ids.find(__captureESMFunction((__esmLocal295 = (id => Number(reward?.getCfgByid?.(id)?.[6]) === 1300 && [0, false].includes(boss?.getBsInfoById?.(id)?.[2]?.[0]))), ""));
           if (target != null && reward?.lstBsOcc !== target) reward?.setSelTarget?.(target);
-        } catch { }
+        } catch (e) { __getKVPV14()?.diagnostics?.record?.(e); }
         if (!clock.slot && !F.exitSent) {
           const exit = W._Ba?._$a?._Gr?.ins?.exitDungeon;
           if (typeof exit === 'function') { F.pending = { kind: 'exit', at: Date.now() }; F.exitSent = true; F.reason = 'waiting_frontline_exit'; S.sent++; try { exit.call(W._Ba._$a._Gr.ins); } catch (e) { F.pending = null; F.reason = 'exit_error'; S.lastError = String(e); } }
@@ -4656,7 +4657,7 @@ export function initialize() {
 
     function tombBossSceneType() {
       const scene = W._Ba?._$a?.SceneUtil, sceneId = W._Ba?._$a?._yo?.ins?.curSceneId;
-      try { return Number(typeof scene?.getSceneType === 'function' ? scene.getSceneType(sceneId) : scene?.curScene); } catch { return 0; }
+      try { return Number(typeof scene?.getSceneType === 'function' ? scene.getSceneType(sceneId) : scene?.curScene); } catch (e) { __getKVPV14()?.diagnostics?.record?.(e); return 0; }
     }
     __esmLocal297 = tombBossSceneType;
 
@@ -4665,7 +4666,8 @@ export function initialize() {
       const stamp = Math.floor((Date.now() + 25200000) / 86400000);
       if (stamp !== tombBossDayStamp) {
         tombBossDayStamp = stamp;
-        const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
+        tombBossDayFmt = tombBossDayFmt || new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' });
+        const parts = tombBossDayFmt.formatToParts(new Date());
         const d = Object.fromEntries(parts.map(__captureESMFunction((__esmLocal299 = (x => [x.type, x.value])), ""))); tombBossDayText = `${d.year}-${d.month}-${d.day}`;
       }
       return tombBossDayText;
@@ -4716,7 +4718,7 @@ export function initialize() {
           const bossId = Number(row?.[3]);
           if (!Number.isSafeInteger(bossId) || bossId <= 0 || !Number.isSafeInteger(Number(row?.[0])) ||
             !Number.isSafeInteger(Number(row?.[1])) || Number(row[1]) < 1 || T.blockedBosses.has(bossId)) continue;
-          let red = false; try { red = model.checkOneRDByBossid(bossId) === true; } catch { }
+          let red = false; try { red = model.checkOneRDByBossid(bossId) === true; } catch (e) { __getKVPV14()?.diagnostics?.record?.(e); }
           if (red) { target = { bossId, layer, row }; break; }
         }
       }
@@ -4743,7 +4745,7 @@ export function initialize() {
       const rewardRows = Array.isArray(split?.[0]) ? split[0] : [];
       const dissolveIds = rows.map(__captureESMFunction((__esmLocal304 = (row => Number(row?.[2]))), "")).filter(__captureESMFunction((__esmLocal305 = (id => Number.isSafeInteger(id) && id > 0)), ""));
       let dissolveConfig;
-      try { dissolveConfig = W._ft?._Cji?.ins?.getResolveCfgByScls?.(2102, 401)?.[0]; } catch { }
+      try { dissolveConfig = W._ft?._Cji?.ins?.getResolveCfgByScls?.(2102, 401)?.[0]; } catch (e) { __getKVPV14()?.diagnostics?.record?.(e); }
       const levels = [];
       for (let part = 1; part <= 8; part++)levels.push(Number(model.partLev?.get?.(part) ?? 0));
       const levState = Array.isArray(model.levState) ? model.levState.slice() : null;
@@ -4858,7 +4860,7 @@ export function initialize() {
         for (let slot = 0; slot < 5; slot++) {
           if (slots.get(part * 10 + slot) != null || (slot === 0 && model.vipIsOpen !== true)) continue;
           let hasStones = false;
-          try { hasStones = slot === 0 && model.vipIsOpen === true ? [1, 2, 3, 4].some(__captureESMFunction((__esmLocal315 = (type => model.getStByType(type)?.length > 0)), "")) : model.getStByType(slot)?.length > 0; } catch { }
+          try { hasStones = slot === 0 && model.vipIsOpen === true ? [1, 2, 3, 4].some(__captureESMFunction((__esmLocal315 = (type => model.getStByType(type)?.length > 0)), "")) : model.getStByType(slot)?.length > 0; } catch (e) { __getKVPV14()?.diagnostics?.record?.(e); }
           if (hasStones) return { ready: true, reason: 'empty_socket_available', signature, choice: { kind: 'socket', part, slot } };
         }
       }
@@ -5157,7 +5159,7 @@ export function initialize() {
       })), ""))]);
       for (const id of animals) {
         if (!model.getAnmlInfo(id)) continue;
-        let ready = false; try { ready = model.canStrength(id) === true; } catch { }
+        let ready = false; try { ready = model.canStrength(id) === true; } catch (e) { __getKVPV14()?.diagnostics?.record?.(e); }
         if (ready) return { ready: true, reason: 'ready', signature, choice: { animalId: id, crystal: Number(model.animalCrystal) } };
       }
       return { ready: false, reason: 'no_owned_animal_strength_cost_available', signature };
@@ -5875,8 +5877,8 @@ export function initialize() {
           if (isDirectActionEnabled(3) && linhThuState(3).ready) runLinhThu(3);
           else restoreBulkBless(S.linhThu);
         }
-        try { __getKVPV11()?.sync?.(); } catch (e) { S.lastError = String(e); }
-        try { __getKVPV10()?.tick?.(); } catch (e) { S.lastError = String(e?.stack ?? e); }
+        try { __getKVPV11()?.sync?.(); } catch (e) { S.lastError = String(e); __getKVPV14()?.diagnostics?.record?.(e); }
+        try { __getKVPV10()?.tick?.(); } catch (e) { S.lastError = String(e?.stack ?? e); __getKVPV14()?.diagnostics?.record?.(e); }
         const userBusy = Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0);
         const popup = __getKVPV2()?.beforeTask?.() === true;
         if (!userBusy && !popup) {

@@ -917,12 +917,31 @@ return true;}
   const bossFlag = __captureESMFunction((__esmLocal17=(id => boss()?.getBsInfoById?.(id)?.[2]?.[0])),"bossFlag");
   const exitDungeon = __captureESMFunction((__esmLocal18=(() => _Ba?._$a?._Gr?.ins?.exitDungeon?.())),"exitDungeon");
   const log = __captureESMFunction((__esmLocal19=(msg => { if (msg !== lastMsg) console.log('[KVPV V7.5.16]', msg); lastMsg = msg; })),"log");
+  // Tick catches used to console.warn on every 600ms tick (40-60ms for the
+  // fish loop): a persistent fault flooded the console and left no bounded
+  // record. Route them to KVPV_V1 diagnostics (rate-limited there) and warn
+  // at most once a minute per site.
+  const diagWarnAt = new Map();
+  function diagWarn(site, msg, e) {
+    __getKVPV12()?.diagnostics?.record?.(e);
+    const at = Date.now();
+    if (at - (diagWarnAt.get(site) ?? -Infinity) >= 60000) { diagWarnAt.set(site, at); console.warn(msg, e); }
+  }
 
+  // vnTime runs on the 600ms daily tick (and per red-dot dispatch). Building
+  // an Intl.DateTimeFormat per call was the same 7%-of-main-thread cost the
+  // vnClock cache below removed; keep one formatter for the module lifetime.
+  // Semantics unchanged: VN wall-clock hour/minute, calendar-day key (the
+  // 05:00 logical day stays KVPV_DAILY_CLOCK.key, not this key), same event
+  // windows. Lazy init so a first call before the VN_CLOCK_FMT const below
+  // cannot hit its TDZ.
+  let vnTimeFmt = null;
   function vnTime() {
-    const p = Object.fromEntries(Intl.DateTimeFormat('en-GB', {
+    vnTimeFmt = vnTimeFmt || Intl.DateTimeFormat('en-GB', {
       timeZone:'Asia/Ho_Chi_Minh', year:'numeric', month:'2-digit', day:'2-digit',
       hour:'2-digit', minute:'2-digit', hourCycle:'h23'
-    }).formatToParts(new Date()).map(__captureESMFunction((__esmLocal21=(x => [x.type, x.value])),"")));
+    });
+    const p = Object.fromEntries(vnTimeFmt.formatToParts(new Date()).map(__captureESMFunction((__esmLocal21=(x => [x.type, x.value])),"")));
     const m = Number(p.hour) * 60 + Number(p.minute);
     return {
       hour:p.hour, minute:p.minute, key:`${p.year}-${p.month}-${p.day}`,
@@ -955,7 +974,7 @@ __esmLocal20=vnTime;
   function tvData() {
     const m=_Ba?._Co?._Mo?.ins;
     let cfg=null;
-    try {cfg=_ft?._h$?.ins?.getCfgByLv?.(m?.curLv);}catch(_){}
+    try {cfg=_ft?._h$?.ins?.getCfgByLv?.(m?.curLv);}catch(_){__getKVPV12()?.diagnostics?.record?.(_);}
     const level=Number(m?.curLv);
     const targetMap=Number(cfg?.[0]);
     const needed=Number(cfg?.[2]);
@@ -1365,7 +1384,7 @@ __esmLocal41=followVinhDu;
     dcTop.claimed=true;dcTop.pending=false;dcTop.ackTime=now();
     dcTop.reason='Server da xac nhan gather thanh cong (notify 5038)';
     // Notification is generic; only this UI's pending+on-top gate narrows its context.
-    try{window.KVPV?.eventAudit?.recordProof?.({key:'dinhcao',kind:'reward-context-confirmed',source:'native 5038 while floor 9 and claim pending'});}catch(_){}
+    try{window.KVPV?.eventAudit?.recordProof?.({key:'dinhcao',kind:'reward-context-confirmed',source:'native 5038 while floor 9 and claim pending'});}catch(_){__getKVPV12()?.diagnostics?.record?.(_);}
     log('🎁 ĐỈNH CAO TẦNG 9: ĐÃ NHẬN RƯƠNG (ACK 5038)');
   }
 __esmLocal44=dcOnGatherSuccess;
@@ -1387,7 +1406,7 @@ __esmLocal46=dcUnwatchClaim;
     
     
     let steps=null;
-    try{steps=_ft?._wHt?.ins?.getCfgByLevel?.(9)?.[8];}catch(_){}
+    try{steps=_ft?._wHt?.ins?.getCfgByLevel?.(9)?.[8];}catch(_){__getKVPV12()?.diagnostics?.record?.(_);}
     const rank=Number(_Ba?._CP?._n2t?.ins?.scenePromote?.[2]);
     if(!Array.isArray(steps)||!Number.isFinite(rank))return 0;
     for(let i=steps.length-1;i>=0;i--){
@@ -1446,7 +1465,7 @@ __esmLocal48=dcClaimTopReward;
   const dcInside=__captureESMFunction((__esmLocal52=(()=>scene()===14)),"dcInside");
   function dcData(){
     let cfg=null;
-    try{cfg=_ft?._gZ?.inst?.getCfgById?.(120)||null;}catch(_){}
+    try{cfg=_ft?._gZ?.inst?.getCfgById?.(120)||null;}catch(_){__getKVPV12()?.diagnostics?.record?.(_);}
     const m=_Ba?._CP?._n2t?.ins;
     const state=boss()?.getCpSceneStateByType?.(14);
     const gate=_Ba?._Do?._Ho?.inst;
@@ -2002,7 +2021,7 @@ __esmLocal83=daoFishTick;
         j.target.rewardSent=true;
         d.rpc.GetInCopyAward();
         // Sent/attempted is NOT confirmed reward. Never trigger a second request here.
-        try{window.KVPV?.eventAudit?.recordProof?.({key:'daotri',kind:'reward-requested',source:'native GetInCopyAward called'});}catch(_){}
+        try{window.KVPV?.eventAudit?.recordProof?.({key:'daotri',kind:'reward-requested',source:'native GetInCopyAward called'});}catch(_){__getKVPV12()?.diagnostics?.record?.(_);}
         log('🎁 Dao Trì: yêu cầu nhận thưởng sau khi đã hết thời gian (chưa xác nhận ACK)');
       }
       if(!j.target.exitSent && (!Number.isFinite(awardAt) ||
@@ -2588,7 +2607,7 @@ __esmLocal133=hongData;
       lastRetargetCount:h.count, exitAttempts:0, reentries:0
     });
     enterApi.rqEtScene(h.map); // existing native call; return is NOT server ACK
-    try{window.KVPV?.actions?.recordCall?.({kind:'hong-enter',targetMap:h.map,baseline:h.count});}catch(_){}
+    try{window.KVPV?.actions?.recordCall?.({kind:'hong-enter',targetMap:h.map,baseline:h.count});}catch(_){__getKVPV12()?.diagnostics?.record?.(_);}
     log('🚀 Hồng Hoang: gửi yêu cầu vào map ' + h.map);
     return true;
   }
@@ -2616,7 +2635,7 @@ __esmLocal134=startHong;
         const exitApi=api();
         if(typeof exitApi?.rqEtScene==='function'){
           exitApi.rqEtScene(0); // existing fallback native call
-          try{window.KVPV?.actions?.recordCall?.({kind:'hong-exit'});}catch(_){}
+          try{window.KVPV?.actions?.recordCall?.({kind:'hong-exit'});}catch(_){__getKVPV12()?.diagnostics?.record?.(_);}
         }
         log('🚪 Hồng Hoang: thử yêu cầu Thoát dự phòng');
       }
@@ -2633,7 +2652,7 @@ __esmLocal134=startHong;
           j.target.reentries=Number(j.target.reentries||0)+1;
           j.target.lastReentryAt=t;j.step='entering';j.at=t;j.target.lastProgress=t;
           enterApi.rqEtScene(h.map);
-          try{window.KVPV?.actions?.recordCall?.({kind:'hong-enter',targetMap:h.map,baseline:h.count});}catch(_){}
+          try{window.KVPV?.actions?.recordCall?.({kind:'hong-enter',targetMap:h.map,baseline:h.count});}catch(_){__getKVPV12()?.diagnostics?.record?.(_);}
           log('🔁 Hồng Hoang: rời map, thử vào lại ('+j.target.reentries+'/2)');
           return;
         }
@@ -2645,7 +2664,7 @@ __esmLocal134=startHong;
     if (h.full || (h.state && !h.eventOpen)) {
       j.step='exiting'; j.at=t;
       exitDungeon();
-      try{window.KVPV?.actions?.recordCall?.({kind:'hong-exit'});}catch(_){}
+      try{window.KVPV?.actions?.recordCall?.({kind:'hong-exit'});}catch(_){__getKVPV12()?.diagnostics?.record?.(_);}
       log(h.full?'🎁 Hồng Hoang đã đủ lượt; Thoát':'⏰ Hết giờ Hồng Hoang; Thoát');
       return;
     }
@@ -2659,7 +2678,7 @@ __esmLocal134=startHong;
       j.step='exiting'; j.at=t;
       due.honghoang=t+C.hongHoangRetryMs;
       exitDungeon();
-      try{window.KVPV?.actions?.recordCall?.({kind:'hong-exit'});}catch(_){}
+      try{window.KVPV?.actions?.recordCall?.({kind:'hong-exit'});}catch(_){__getKVPV12()?.diagnostics?.record?.(_);}
       log('⚠️ Hồng Hoang không tiến triển 2 phút; Thoát để tránh kẹt');
       return;
     }
@@ -2678,7 +2697,7 @@ __esmLocal134=startHong;
       p._Igi.call(p);
       j.target.lastRetargetAt=t;
       j.target.lastRetargetCount=h.count;
-      try{window.KVPV?.actions?.recordCall?.({kind:'hong-target',baseline:h.count});}catch(_){}
+      try{window.KVPV?.actions?.recordCall?.({kind:'hong-target',baseline:h.count});}catch(_){__getKVPV12()?.diagnostics?.record?.(_);}
       log(`🎯 Rương Tiên Pháp ${h.count}/${h.max}`);
     }
   }
@@ -3544,7 +3563,7 @@ __esmLocal190=adoptStar;
     const list=p?._wWn;
     if (!list || !Array.isArray(list.arrs) || typeof p._CJ!=='function') return Number(C.tinhThanTang)||0;
     for (let tier=list.arrs.length; tier>=1; tier--) {
-      try { const unlocked=p._CJ(tier); if (unlocked===true || unlocked===1) return tier; } catch (_) {}
+      try { const unlocked=p._CJ(tier); if (unlocked===true || unlocked===1) return tier; } catch (_) {__getKVPV12()?.diagnostics?.record?.(_);}
     }
     return Number(C.tinhThanTang)||0;
   }
@@ -3679,7 +3698,7 @@ __esmLocal201=composeBag;
       }
     } catch(e){console.warn('[GHÉP] Không đọc được cfg model:',e);}
     if (!Array.isArray(rows) || !rows.length) {
-      try { rows=_Sa?.getCfg?.('item_compose'); } catch(e) {return [];}
+      try { rows=_Sa?.getCfg?.('item_compose'); } catch(e) {__getKVPV12()?.diagnostics?.record?.(e);return [];}
     }
     return Array.isArray(rows)?rows.filter(__captureESMFunction((__esmLocal203=(x=>Array.isArray(x))),"")):[];
   }
@@ -3873,7 +3892,7 @@ __esmLocal216=composePreview;
     if(!Array.isArray(list)||!list.length||!Number.isFinite(max)||max<1 ||
        typeof m?.checkLvUp!=='function')return null;
     
-    if(refresh && typeof m.checkRP==='function')try{m.checkRP();}catch(e){}
+    if(refresh && typeof m.checkRP==='function')try{m.checkRP();}catch(e){__getKVPV12()?.diagnostics?.record?.(e);}
     let can=false;
     for(let i=0;i<list.length;i++){
       const lv=Number(list[i]?.[1]);
@@ -4748,7 +4767,7 @@ __esmLocal256=follow;
     if(daoFishTimer!==null)__KVPV29.cancel(daoFishTimer);
     fishTimerInterval=delay;
     daoFishTimer=__KVPV29.every(__captureESMFunction((__esmLocal268=(()=>{
-      try{daoFishTick();}catch(e){console.warn('[ĐÀO TRÌ] Lỗi bắt cá:',e);}
+      try{daoFishTick();}catch(e){diagWarn('dao-fish','[ĐÀO TRÌ] Lỗi bắt cá:',e);}
     })),""),delay);
   }
 __esmLocal267=updateFishTimer;
@@ -4765,24 +4784,24 @@ __esmLocal267=updateFishTimer;
     }
     
     try { tienTonTraceSync(); }
-    catch(e) { console.warn('[TIÊN TÔN] Lỗi ghi thao tác, Auto Daily vẫn chạy:',e); }
+    catch(e) { diagWarn('tien-ton-trace','[TIÊN TÔN] Lỗi ghi thao tác, Auto Daily vẫn chạy:',e); }
     try {
       if(C.enableVinhDu && vinhPrep()) {
         vinhSyncDay();vinhRefresh(now());
       }
-    } catch(e){console.warn('[VINH DỰ] Lỗi cập nhật thời gian vào trận:',e);}
+    } catch(e){diagWarn('vinh-du','[VINH DỰ] Lỗi cập nhật thời gian vào trận:',e);}
     try { eventScheduleTick(); }
-    catch(e) { console.warn('[LỊCH KVPV] Lỗi lịch sự kiện (Auto Daily vẫn chạy):',e); }
+    catch(e) { diagWarn('event-schedule','[LỊCH KVPV] Lỗi lịch sự kiện (Auto Daily vẫn chạy):',e); }
     try { tuVuotObserve(); }
-    catch(e) {console.warn('[TỰ VƯỢT] Lỗi theo dõi; Auto Daily vẫn chạy:',e);}
+    catch(e) {diagWarn('tu-vuot','[TỰ VƯỢT] Lỗi theo dõi; Auto Daily vẫn chạy:',e);}
     try { if (job) follow(); else dispatch(); }
     catch (e) {
-      console.error('[KVPV V7.5.16] Lỗi module:', job?.type, e);
+      diagWarn('daily-tick','[KVPV V7.5.16] Lỗi module: '+(job?.type||'-'),e);
       
       if (job) finish(false,'gặp lỗi; bỏ qua tạm 2 phút',120000);
       else idleUntil=now()+10000;
     }
-    try{updateFishTimer();}catch(e){console.warn('[DAO TRI] Timer update failed',e);}
+    try{updateFishTimer();}catch(e){diagWarn('dao-fish-timer','[DAO TRI] Timer update failed',e);}
   }
 __esmLocal269=tick;
 

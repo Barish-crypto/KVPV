@@ -46,11 +46,12 @@ const INFO_REFRESH_MS=10000;
 const owned=__captureESMFunction((__esmLocal1=(()=>!!actor&&String(W._Ba?._rJ?._O$?.ins?.actorId??'')===actor&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
 const map=__captureESMFunction((__esmLocal2=(()=>Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]))),"map");
 const calendar=__captureESMFunction((__esmLocal3=(()=>__getKVPV0()?.lichData?.())),"calendar");
-let kvpvMinuteStamp=-1,kvpvMinuteParts=null;
+let kvpvMinuteStamp=-1,kvpvMinuteParts=null,kvpvMinuteFmt=null;
 function vnMinuteParts(){
  if(Math.floor(Date.now()/60000)!==kvpvMinuteStamp){
   kvpvMinuteStamp=Math.floor(Date.now()/60000);
-  kvpvMinuteParts=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).map(__captureESMFunction((__esmLocal5=(p=>[p.type,p.value])),"")));
+  kvpvMinuteFmt=kvpvMinuteFmt||new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+  kvpvMinuteParts=Object.fromEntries(kvpvMinuteFmt.formatToParts(new Date()).map(__captureESMFunction((__esmLocal5=(p=>[p.type,p.value])),"")));
  }
  return kvpvMinuteParts;
 }
