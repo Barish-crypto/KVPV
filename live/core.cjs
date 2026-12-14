@@ -57,7 +57,7 @@ const heartbeatLeaseMs=120000;
  * on every 500 ms pump, per tab. Frame trees change only on navigation, so
  * re-enumerate at most every 2 s and reuse the topology in between. New
  * execution contexts still arrive through Runtime.executionContextCreated. */
-const TOPOLOGY_TTL_MS=2000;
+const TOPOLOGY_TTL_MS=30000; // frame trees change on navigation; context/target events invalidate below
 
 const probe=`(() => {
  const W=window,p=W._Ba?._rJ?._O$?.ins,actor=String(p?.actorId||'');
@@ -70,7 +70,7 @@ const probe=`(() => {
  const types=W._d?._Yct,world=W._C?._Ba?.instance,role=world?.getRole?.(Number(actor))||world?.getRole?.(actor);
  if(!types?._Eet||!types?._Het||!types?._zet||!role?.getComponent?.(types._Eet)||!role.getComponent(types._Het)||!role.getComponent(types._zet))return {ready:false,actor,reason:'waiting_components'};
  const ctl=W.KVPV_DESKTOP_CONTROL?.status?.()||{};
- return {ready:true,actor,hasRuntime:!!W.KVPV_V1,loaded:W.__KVPV_LIVE_BUILD||null,runtimeModules:Array.isArray(W.__KVPV_RUNTIME_MODULE_SET)?W.__KVPV_RUNTIME_MODULE_SET:null,
+ return {ready:true,actor,hasRuntime:!!W.KVPV_V1,loaded:W.__KVPV_LIVE_BUILD||null,runtimeModules:!W.__KVPV_LIVE_BUILD&&Array.isArray(W.__KVPV_RUNTIME_MODULE_SET)?W.__KVPV_RUNTIME_MODULE_SET:null,
    controlReason:String(ctl.reason||''),rejectedProfile:String(ctl.rejectedProfile||'')};
 })()`;
 
@@ -116,15 +116,15 @@ class GameBridge{
     // cooldown is keyed by session + actor + reason, never by execution-context
     // id, because a reload gives the next context a brand-new id.
     this.accountReloads=new Map();
-    this.lastControls=null;this.controlsStamp='[]';
+    this.lastControls=null;this.controlsStamp='[]';this.nextProbeAt=new Map();this.probeEpoch='';
 
     cdp.on('event',m=>{
 
       const p=m.params||{},sid=m.sessionId;
 
-      if(m.method==='Runtime.executionContextCreated'&&p.context?.auxData?.isDefault===true){const c=p.context;this.contexts.set(sid+'/'+c.id,{...c,sessionId:sid});}
+      if(m.method==='Runtime.executionContextCreated'&&p.context?.auxData?.isDefault===true){const c=p.context;this.contexts.set(sid+'/'+c.id,{...c,sessionId:sid});this.topology=null;}
 
-      if(m.method==='Runtime.executionContextDestroyed'){const key=sid+'/'+p.executionContextId;this.contexts.delete(key);this.contextActors.delete(key);this.attempts.delete(key);this.errors.delete(key);this.inFlight.delete(key);this.contextInjections.delete(key);this.contextBuilds.delete(key);}
+      if(m.method==='Runtime.executionContextDestroyed'){this.topology=null;const key=sid+'/'+p.executionContextId;this.nextProbeAt.delete(key);this.keyBridgeInjected?.delete(key);this.contexts.delete(key);this.contextActors.delete(key);this.attempts.delete(key);this.errors.delete(key);this.inFlight.delete(key);this.contextInjections.delete(key);this.contextBuilds.delete(key);}
 
       if(m.method==='Runtime.executionContextsCleared')for(const [key,c]of this.contexts)if(c.sessionId===sid){this.contexts.delete(key);this.contextActors.delete(key);this.attempts.delete(c.uniqueId||key);this.errors.delete(c.uniqueId||key);this.inFlight.delete(key);this.contextInjections.delete(key);this.contextBuilds.delete(key);}
 
@@ -208,6 +208,7 @@ class GameBridge{
       if(state?.reason==='account_changed_open_new_tab'||/^unknown_key:/.test(String(state?.rejectedProfile||''))){
         await this.reloadForActor(context,key,state);return;
       }
+      if(!state?.actor){this.nextProbeAt.set(key,Date.now()+10000);return;}
       if(!state?.ready)return;
       const runtime=payload?.byActor?.get(String(state.actor))||payload;
 
@@ -243,7 +244,7 @@ class GameBridge{
       if(state.hasRuntime&&!Array.isArray(state.runtimeModules))return;
       if(Array.isArray(state.runtimeModules)&&!sameModuleSet(state.runtimeModules,runtime.modules||[]))return;
       const attemptKey=context.uniqueId||key;
-      if(state.loaded===runtime.build){if(this.attempts.get(attemptKey)!==runtime.build){this.attempts.set(attemptKey,runtime.build);this.log('READY '+runtime.build+' actor '+state.actor);}return;}
+      if(state.loaded===runtime.build){this.nextProbeAt.set(key,Date.now()+10000);if(this.attempts.get(attemptKey)!==runtime.build){this.attempts.set(attemptKey,runtime.build);this.log('READY '+runtime.build+' actor '+state.actor);}return;}
       if(this.attempts.get(attemptKey)===runtime.build)return;
       const failedAt=Number(this.attemptFailures.get(attemptKey+'|'+runtime.build)||0);
       if(Date.now()-failedAt<15000)return;
@@ -375,6 +376,11 @@ class GameBridge{
     // the whole control document on every tab/pump.
     if(desktopControls!==this.lastControls){this.lastControls=desktopControls;this.controlsStamp=JSON.stringify(desktopControls??[]);}
     const stamp=this.controlsStamp;
+    // Known-good contexts probe every 10s instead of every 2s pump; a new
+    // build or profile stamp changes the epoch and forces an immediate probe,
+    // so update/profile latency is unchanged. Heartbeat lease is 120s.
+    const epoch=String(payload?.build||'')+'|'+stamp;
+    if(epoch!==this.probeEpoch){this.probeEpoch=epoch;this.nextProbeAt.clear();}
     const activeContexts=new Set();
 
     for(const context of [...this.contexts.values()]){
@@ -383,6 +389,7 @@ class GameBridge{
 
       const key=context.sessionId+'/'+context.id;
       activeContexts.add(key);
+      if(Date.now()<(this.nextProbeAt.get(key)||0))continue;
       if(!this.inFlight.has(key)){
         const task=this.scanContext(context,key,payload,desktopControls,stamp);
         this.inFlight.set(key,task);

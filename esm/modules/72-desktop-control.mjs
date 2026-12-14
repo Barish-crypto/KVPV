@@ -238,10 +238,15 @@ __esmLocal10=receive;
  // own safety/context gate) must not be restarted every 1s tick — that
  // start/stop loop is the flapping seen in the monitor. One rearm attempt
  // per file per 15s; profile-off (user toggle) never rearms.
- const rearmAt=new Map(),REARM_COOLDOWN_MS=15000;
+ const rearmAt=new Map(),REARM_COOLDOWN_MS=15000,rearmCheckedAt=new Map(),REARM_CHECK_MS=5000;
  function selfStopped(file,apis){
   if(!REARM_FILES.has(file))return false;
   if(Date.now()-(rearmAt.get(file)||0)<REARM_COOLDOWN_MS)return false;
+  // Full status() of 11 modules every 1s tick is pure overhead when all are
+  // on (the normal state); re-check at most every 5s. Rearm latency <=5s,
+  // still well inside the 15s rearm cooldown.
+  if(Date.now()-(rearmCheckedAt.get(file)||0)<REARM_CHECK_MS)return false;
+  rearmCheckedAt.set(file,Date.now());
   const stopped=apis.some(api=>typeof api?.start==='function'&&api?.status?.()?.enabled===false);
   if(stopped)rearmAt.set(file,Date.now());
   return stopped;

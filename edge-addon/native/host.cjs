@@ -41,7 +41,7 @@ const id=extensionId(manifest.key);
 // Pull only fast-forward commits the user approved (live/update-approval.cjs)
 // that then pass an isolated build and artifact validation.
 // The extension runs the canonical KVPV Live FULL bundle. Do not replace it with an ESM profile build.
-let updateTimer=null;
+let updateTimer=null,lastProfiles=null;
 let lastPendingHead='';
 let lastSyncSignature='';
 function diskBuild(){try{return String(JSON.parse(fs.readFileSync(path.join(root,'MANIFEST.json'),'utf8')).buildId||'');}catch(_){return '';}}
@@ -120,7 +120,7 @@ function start(){if(active){if(current&&!building)emitFull();return;}active=true
   if(disk&&current&&disk!==current.build&&!building){state('Phát hiện bản mới trên đĩa '+disk+'; đang nạp vào tab…');build();}
   emitSyncState();
  }catch(_){}
- try{const profiles=readDesktopControls(root),key=profileKey(profiles);/* The 27 KB profile used to be re-sent over native messaging every second even when unchanged; emitFull() already delivers it on every watch/reconnect, and a real edit changes profileKey. */if(key!==profileSignature)emitProfiles(profiles,key);}catch(_){}},1000);
+ try{const profiles=readDesktopControls(root);if(profiles!==lastProfiles){lastProfiles=profiles;const key=profileKey(profiles);/* The 27 KB profile used to be re-sent over native messaging every second even when unchanged; emitFull() already delivers it on every watch/reconnect, and a real edit changes profileKey. */if(key!==profileSignature)emitProfiles(profiles,key);}}catch(_){}},3000);
  heartbeatTimer=setInterval(()=>send({type:'heartbeat',at:Date.now()}),30000);emitSyncState(true);build();}
 
 const parser=new Parser(message=>{if(message.type==='watch')start();else if(message.type==='sync'&&active){const disk=diskBuild();if(current&&!building&&(!disk||disk===current.build))emitFull();else if(!building)build();emitSyncState(true);}});

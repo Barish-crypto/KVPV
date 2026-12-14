@@ -1528,10 +1528,23 @@ export function initialize() {
       runtimeHealth.events.push({ at: Date.now(), type, ...detail });
       if (runtimeHealth.events.length > 16) runtimeHealth.events.splice(0, runtimeHealth.events.length - 16);
     }
+    // KVPV_V8.report() re-scans every RP key (~1452 native calls + sort).
+    // handlersFor() runs per lit dot in the audit, so calling report() there
+    // multiplied that scan by the number of lit dots every tick. Cache the
+    // plugin list; it only changes when modules register.
+    let pluginCache = null, pluginCacheAt = -Infinity;
+    function pluginList() {
+      const now = Date.now();
+      if (pluginCache && now - pluginCacheAt < 30000) return pluginCache;
+      const plugins = __getKVPV15()?.report?.()?.plugins;
+      pluginCache = Array.isArray(plugins) ? plugins : [];
+      pluginCacheAt = now;
+      return pluginCache;
+    }
     function syncPluginMappings() {
       const now = Date.now(); if (now - pluginSyncAt < 500) return; pluginSyncAt = now;
-      const plugins = __getKVPV15()?.report?.()?.plugins;
-      if (!Array.isArray(plugins)) return;
+      const plugins = pluginList();
+      if (!plugins.length) return;
       for (const plugin of plugins) {
         if (!Array.isArray(plugin?.redIds)) continue;
         const module = plugin.id === 'monster_plate_strength' ? 'esm/45-monster-plate.mjs' :
@@ -1681,8 +1694,8 @@ export function initialize() {
         list.push({ id: 'freeClaim:' + name, kind: 'claim', state: T.pending ? 'waiting_ack' : T.reason });
       }
       if (navigatorIds.has(id) && __getKVPV11()) list.push({ id: 'KVPV_RED_NAVIGATOR', kind: 'work', state: 'delegated' });
-      const plugins = __getKVPV15()?.report?.()?.plugins;
-      if (Array.isArray(plugins)) for (const plugin of plugins) {
+      const plugins = pluginList();
+      if (plugins.length) for (const plugin of plugins) {
         if (id === 27 && /^appearance_auto_weapon_soul_[0-3]$/.test(String(plugin?.id || ''))) continue;
         if (id === 646 && /^appearance_auto_cloak_soul_[0-3]$/.test(String(plugin?.id || ''))) continue;
         if (id === 33 && /^appearance_auto_wing_soul_[0-3]$/.test(String(plugin?.id || ''))) continue;

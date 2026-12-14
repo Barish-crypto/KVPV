@@ -203,7 +203,7 @@ __esmLocal5=truTien;
   let statusCacheAt=0,statusCache=null;
   function status(){
     const now=Date.now();
-    if(statusCache&&now-statusCacheAt<4)return {...statusCache};
+    if(statusCache&&now-statusCacheAt<50)return {...statusCache};
     const value=resolveStatus();
     value.anyMap=anyMapEligible===true;
     statusCache=value;statusCacheAt=now;
