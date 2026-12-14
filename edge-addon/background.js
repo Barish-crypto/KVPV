@@ -86,6 +86,17 @@ async function restoreDesiredTabs(){
       else connect();
     }));
     for(const result of results)if(result.status==='rejected')console.warn('Auto-attach tab failed: '+String(result.reason?.message||result.reason));
+    if(!tabs.size){
+      // Browser restart gives the restored game tab a new id; the persisted
+      // ids are dead. Prior attach was the consent, so rediscover game tabs.
+      try{
+        const targets=await chrome.debugger.getTargets();
+        for(const cand of core.gameTabCandidates(targets)){
+          try{await attach(cand);}catch(_){}
+          if(tabs.size>=2)break;
+        }
+      }catch(_){}
+    }
     await persistDesiredTabs();
     if(tabs.size){connect();if(payload&&profilesReady)schedulePump(0);}
   })();
@@ -104,7 +115,11 @@ async function attach(tabId){
   desiredTabs.add(tabId);await persistDesiredTabs();
   if(tabs.has(tabId)){connect();return report(tabs.get(tabId));}
 
-  await chrome.debugger.attach({tabId},'1.3');
+  try{await chrome.debugger.attach({tabId},'1.3');}
+  catch(e){if(!/already attached/i.test(String(e?.message||e)))throw e;
+    // SW restarted while debugger stayed attached: adopt the existing
+    // attachment instead of failing every 30s alarm forever.
+  }
 
   try{
 

@@ -104,8 +104,12 @@ __esmLocal10=ack;
           out.push({key:'lian-task:'+id,kind:'lian_task',id,ready:true,run:__captureESMFunction((__esmLocal12=(()=>lr.getLiLianTaskAward(id))),"run")});
       }
       const daily=Number(l.getOtherValue?.(3))===1;
-      if(S.locks.has('lian-daily')&&!daily)ack('lian-daily');
-      if(daily&&typeof lr.getLiLianDayAward==='function')out.push({key:'lian-daily',kind:'lian_daily',ready:true,run:__captureESMFunction((__esmLocal13=(()=>lr.getLiLianDayAward())),"run")});
+      const tier=Number(l.getOtherValue?.(2));
+      const dailyLock=S.locks.get('lian-daily');
+      // Claiming tier N can immediately unlock tier N+1: (3) stays 1, so ACK
+      // on tier (2) advancing, else retries exhaust and block later tiers.
+      if(dailyLock&&(!daily||(Number.isFinite(tier)&&Number.isFinite(dailyLock.tier)&&tier!==dailyLock.tier)))ack('lian-daily');
+      if(daily&&typeof lr.getLiLianDayAward==='function')out.push({key:'lian-daily',kind:'lian_daily',tier,ready:true,run:__captureESMFunction((__esmLocal13=(()=>lr.getLiLianDayAward())),"run")});
     }
     if(tm&&tr&&red(408)&&Array.isArray(tm.fightTeamCopyAchievement))for(const row of tm.fightTeamCopyAchievement){
       const id=Number(row?.[0]);if(Array.isArray(row)&&Number.isSafeInteger(id)&&id>0&&Number(row[2])===2)ack('team-achievement:'+id);
@@ -141,9 +145,10 @@ __esmLocal11=candidates;
       if(timedOut)persist();
       const ready=candidates().find(__captureESMFunction((__esmLocal18=(x=>x.ready&&!S.locks.has(x.key)&&!S.exhausted.has(x.key))),""));
       if(!ready){S.reason='no_verified_ready_reward';return;}
-      if(S.sentAt.length>=12){S.reason='hourly_claim_limit';return;}
-      if(now-S.lastClaim<9000){S.reason='claim_cooldown';return;}
-      const lock={kind:ready.kind,id:ready.id??null,at:now,status:'waiting_server_ack'};
+      const isLian=ready.kind.startsWith('lian');
+      if(S.sentAt.length>=(isLian?40:12)){S.reason='hourly_claim_limit';return;}
+      if(now-S.lastClaim<(isLian?3000:9000)){S.reason='claim_cooldown';return;}
+      const lock={kind:ready.kind,id:ready.id??null,tier:ready.tier??null,at:now,status:'waiting_server_ack'};
       S.locks.set(ready.key,lock);S.sentAt.push(now);S.lastClaim=now;persist();
       try{const result=ready.run();if(result===false)throw Error('native_reward_api_returned_false');
         S.reason='reward_requested_waiting_ack';}
@@ -170,7 +175,15 @@ __esmLocal20=stop;
       if([1,2].includes(Number(row[1])))points+=pts;
       else if(id!==1002)missing.push({id,points:pts});}
     missing.sort((a,b)=>a.points-b.points||a.id-b.id);
-    return {points,target:300,missingCheapFree:missing.slice(0,8),spendTaskExcluded:1002};
+    // Cheapest-free plan to 300: known gaps first (chat 1003, arena 1025),
+    // never the 200NB task 1002, never paid-cultivation 1008/1009 by policy.
+    const gapOrder=[1003,1025];
+    const plan=[...missing].sort((a,b)=>(gapOrder.indexOf(a.id)<0?99:gapOrder.indexOf(a.id))-(gapOrder.indexOf(b.id)<0?99:gapOrder.indexOf(b.id))||a.points-b.points||a.id-b.id)
+      .filter(x=>![1008,1009].includes(x.id));
+    let projected=points;const nextCheap=[];
+    for(const x of plan){if(projected>=300)break;nextCheap.push(x);projected+=x.points;}
+    return {points,target:300,projected,nextCheap,missingCheapFree:missing.slice(0,8),spendTaskExcluded:1002,
+      reason:points>=300?'target_reached':projected>=300?'plan_reaches_300':'plan_short_check_windows_materials'};
   }
   function status(){return {enabled:S.enabled,actor,reason:S.reason,lilian:lilianProgress(),locks:[...S.locks.entries()],
     sentLastHour:S.sentAt.filter(__captureESMFunction((__esmLocal22=(x=>t()-x<60*60*1000)),"")).length,acked:S.acked,

@@ -841,7 +841,7 @@ return true;}
     vinhDuMaxEnterAttempts: 35,
     vinhDuExitGraceMs: 90000, 
     timedEntryRetryMs: 15000,
-    timedEntryMaxAttempts: 3,
+    timedEntryMaxAttempts: 40, // retry to window end (15s spacing), server-open gates remain
     
     
     enableDinhCao: true,
@@ -1905,10 +1905,14 @@ __esmLocal81=daoData;
     daoFishAckState.watching=false;
   }
 
+  const daoState={reason:'idle',doneDay:'',attempts:0,lastTryAt:0};
+  function daoDayKey(){try{return vnTime().key;}catch(_){return '';}}
   function startDaoTri(adopt=false) {
-    if(!C.enableDaoTri || blocked('daotri'))return false;
+    if(!C.enableDaoTri){daoState.reason='disabled';return false;}
+    if(blocked('daotri')){daoState.reason='blocked_backoff';return false;}
+    if(daoState.doneDay===daoDayKey()&&scene()!==22){daoState.reason='done_today';return false;}
     const d=daoData();
-    if(!d.m || !d.ui || !d.rpc)return false;
+    if(!d.m || !d.ui || !d.rpc){daoState.reason='waiting_models';return false;}
     if(d.inside) {
       begin('daotri','collecting',{
         firstCount:Number(d.m.count)||0, catches:0,
@@ -1918,8 +1922,16 @@ __esmLocal81=daoData;
       log('🌸 Đã tiếp quản Đào Nguyên Dao Trì; canh vùng bắt cá');
       return true;
     }
-    if(adopt || !common() || inTeam() || inMission() || !daoWindow() ||
-       !d.open || !d.mapValid)return false;
+    if(adopt){daoState.reason='adopt_only';return false;}
+    if(!daoWindow()){daoState.reason='outside_window';return false;}
+    if(!common()){daoState.reason='waiting_common_map';return false;}
+    if(inTeam()){daoState.reason='waiting_team';return false;}
+    if(inMission()){daoState.reason='waiting_mission';return false;}
+    if(!d.open){daoState.reason='waiting_server_open';return false;}
+    if(!d.mapValid){daoState.reason='map_config_mismatch';return false;}
+    const tNow=now();
+    if(daoState.attempts>=8&&tNow-daoState.lastTryAt<120000){daoState.reason='entry_attempts_exhausted';return false;}
+    if(tNow-daoState.lastTryAt<5000){daoState.reason='entry_retry_wait';return false;}
     const enterApi=api();
     if(typeof enterApi?.rqEtScene!=='function'){
       log('⚠️ Dao Trì: chưa có API vào map, chưa nhận quyền điều khiển cảnh');
@@ -1930,7 +1942,9 @@ __esmLocal81=daoData;
       lastCatch:0,lastResponse:now(),awaiting:false,
       rewardSent:false,exitSent:false,uiRecovered:false
     });
-    enterApi.rqEtScene(d.map); // Existing native call. Return is NOT per-request ACK.
+    daoState.attempts++;daoState.lastTryAt=tNow;daoState.reason='entering';
+    const sent=enterApi.rqEtScene(d.map);
+    if(sent===false){daoState.reason='entry_denied';finish(false,'Dao Trì: game từ chối vào cảnh',30000);return false;}
     log('🌸 Đã yêu cầu vào Đào Nguyên Dao Trì (2141)');
     return true;
   }
@@ -1972,7 +1986,8 @@ __esmLocal83=daoFishTick;
         j.step='collecting';j.at=t;
         log('✅ Vào Dao Trì; đứng nhận EXP và bắt cá tự động');
       } else if(t-j.at>C.daoTriEnterTimeoutMs) {
-        return finish(false,'Đảo Nguyên Dao Trì không vào được',120000);
+        daoState.reason='entry_timeout';
+        return finish(false,'Đảo Nguyên Dao Trì không vào được',30000);
       }
       return;
     }
@@ -2006,9 +2021,16 @@ __esmLocal83=daoFishTick;
       catch(e) {console.warn('[ĐÀO TRÌ] Làm mới màn hình bắt cá:',e);}
       log('⏳ Chờ cá/server quá lâu, làm mới giao diện 219 một lần');
     }
+    if(j.target.awaiting && t-j.target.lastCatch>25000){
+      // Lost ACK must not kill fishing for the whole soak.
+      j.target.awaiting=false;j.target.uiRecovered=false;j.target.lastCatch=t;
+      log('🐟 ACK bắt cá thất lạc >25s, mở khóa thử lại có giới hạn');
+    }
     
     
-    const ended=!daoWindow() || (d.st && !d.open);
+    const clock=vnClock(),minuteOfDay=clock.h*60+clock.min;
+    const hardExit=minuteOfDay>=19*60+29&&clock.sec>=30||minuteOfDay>=19*60+30;
+    const ended=hardExit||!daoWindow();
     if(ended) {
       const awardAt=Number(d.m?.time);
       const canClaim=C.daoTriAutoClaimAfterEvent && Number.isFinite(awardAt) &&
@@ -2022,8 +2044,9 @@ __esmLocal83=daoFishTick;
         try{window.KVPV?.eventAudit?.recordProof?.({key:'daotri',kind:'reward-requested',source:'native GetInCopyAward called'});}catch(_){__getKVPV12()?.diagnostics?.record?.(_);}
         log('🎁 Dao Trì: yêu cầu nhận thưởng sau khi đã hết thời gian (chưa xác nhận ACK)');
       }
-      if(!j.target.exitSent && (!Number.isFinite(awardAt) ||
+      if(!j.target.exitSent && (hardExit||!Number.isFinite(awardAt) ||
          !Number.isFinite(d.serverSeconds) || d.serverSeconds>=awardAt)) {
+        daoState.doneDay=daoDayKey();daoState.reason='done_today';daoState.attempts=0;
         j.target.exitSent=true;
         j.step='exiting';j.at=t;
         exitDungeon();
@@ -2057,7 +2080,7 @@ __esmLocal84=followDaoTri;
     {key:'tranh_ba_tu_phuong', name:'Tranh Bá Tứ Phương', slots:['20:30-20:45'],days:[6], action:'notice', entry:'tranh_ba_tu_phuong', priority:8},
     // Client scene_limittime (scene 2161): mature servers (day >=30) run Tue/Thu/Sat;
     // newer servers (day <30) run daily. native eventTimeMatch remains the final gate.
-    {key:'tranh_ba_dinh_cao', name:'Tranh Bá Đỉnh Cao', slots:['21:00-21:30'], days:[2,4,6], action:'auto', entry:'tranh_ba_dinh_cao', priority:3},
+    {key:'tranh_ba_dinh_cao', name:'Tranh Bá Đỉnh Cao', slots:['21:00-21:30'], action:'auto', entry:'tranh_ba_dinh_cao', priority:3},
     {key:'tien_ma', name:'Tiên Ma Quyết Chiến', slots:['20:30-20:45'], days:[5], action:'notice', entry:'tien_ma', priority:8},
     {key:'tu_la', name:'Tu La Lôi Đài', slots:['20:30-20:45'], days:[0,1,2,3], action:'auto', priority:4},
     {key:'tien_duyen_tac_chien', name:'Tiên Duyên Tác Chiến', slots:['20:00-20:25'], days:[1], action:'notice', entry:'tien_duyen_tac_chien', priority:8},
@@ -4843,7 +4866,7 @@ __esmLocal271=reset;
         lastPanelOpenAt:Number(job.target?.lastPanelOpenAt)||0,
         lastRetargetAt:Number(job.target?.lastRetargetAt)||0
       }:null,
-      daoTri:job?.type==='daotri'?{step:job.step,luotCon:daoData().remaining,soLanBam:job.target?.catches||0,choServer:job.target?.awaiting}:null,
+      daoTri:{reason:daoState.reason,attempts:daoState.attempts,doneToday:daoState.doneDay===daoDayKey(),step:job?.type==='daotri'?job.step:null,luotCon:job?.type==='daotri'?daoData().remaining:null,soLanBam:job?.type==='daotri'?(job.target?.catches||0):0,choServer:job?.type==='daotri'?job.target?.awaiting:null},
       dinhCao:{khungGio:dcWindow(),daVao:dcEntries,thuVao:dcTries,serverMo:dcData().open,
         cfgMatch:dcData().configMatch,scene:scene(),tang:dcFloor(),ruong:{daNhan:dcTop.claimed,
         soLanThu:dcTop.tries,npcId:dcTop.npcId,lyDo:dcTop.reason}},
