@@ -640,9 +640,12 @@ export function initialize(){
     const ready=list.filter(id=>cooldownWaitMs(id,lane)<=0),pool=ready.length?ready:list;
     const picked=skillUcb.enabled&&skillUcbReady(lane,pool)?companionSkillRank(lane,pool)[0]?.id:null;
     const id=picked??pool[start%pool.length];
+    // Telemetry rank was a second full map+sort per pick (62.5 scans/s x lanes).
+    // Refresh it at most every 2s; the pick above is unchanged.
+    if(Date.now()-(skillUcb.rankAt?.[lane]||0)>=2000){(skillUcb.rankAt??={})[lane]=Date.now();
     skillUcb.rank[lane]=companionSkillRank(lane,list).map(r=>({id:r.id,
       score:Math.round(r.score*1000)/1000,mean:Math.round(r.mean*1000)/1000,
-      prior:Math.round(r.prior*1000)/1000,n:r.n}));
+      prior:Math.round(r.prior*1000)/1000,n:r.n}));}
     return {id,cursor:((list.indexOf(id)+1)%list.length+list.length)%list.length};
   }
   // 7703 (team revive + 5s invincible shield + heal, CD 60s) and 5613
