@@ -17,7 +17,7 @@ export function initialize(){
   const WIN=40;
   const S={
     enabled:false,
-    singularity:true,
+    singularity:false, // opt-in only: optimized package (50/08) is the default sender
     mode:'weave',
     autoTune:true,
     depth:0,
@@ -71,6 +71,8 @@ export function initialize(){
   function isTh(id){const n=Number(id);return Number.isSafeInteger(n)&&n>=1001&&n<=1008;}
   function isBasic(id){const n=Number(id);return Number.isSafeInteger(n)&&n>=8001&&n<=8005;}
   function actorId(){return String(W._Ba?._rJ?._O$?.ins?.actorId??'');}
+  let ownActor=String(W.__KVPV_OWN_ACTOR_ID||'');
+  function owned(){return !W.__KVPV_UNIVERSAL_HALTED&&(!ownActor||actorId()===ownActor);}
   function role(){
     const id=Number(actorId());
     if(!Number.isFinite(id)||id<=0)return null;
@@ -539,6 +541,7 @@ export function initialize(){
     if(depth>S.maxDepth)S.maxDepth=depth;
     S.ticks++;
     try{
+      if(!owned()){stop(W.__KVPV_UNIVERSAL_HALTED?'universal_halt':'actor_changed');return;}
       if(W._Ba?._rJ?._O$?.ins?.isDead===true){S.reason='dead';schedule(gen,depth+1,50);return;}
       if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){S.reason='manual_ui';schedule(gen,depth+1,50);return;}
       const r=role();
@@ -664,6 +667,8 @@ export function initialize(){
   }
 
   function start(options={}){
+    if(W.__KVPV_UNIVERSAL_HALTED){S.reason='universal_halt';return status();}
+    if(!ownActor)ownActor=actorId();
     applyOptions(options);
     S.gapFloor=TARGET_GAP;S.gapCeil=TARGET_GAP;
     if(options?.gapMs==null)S.gapMs=TARGET_GAP;
@@ -796,10 +801,9 @@ export function initialize(){
     minIntervalMs:0,
     handle:handleAgent
   });
-  // Singularity: gắn agent và chạy đệ quy ngay.
-  armSingularity('boot');
+  // Opt-in only: do not arm at boot. The optimized skill package (50/08)
+  // is the default cast owner; 92 starts only via start()/configure({singularity:true}).
   ensureArmWatch();
-  W.KVPV_BOT_MANAGER?.delegate?.('singularity-cast',{kind:'cast.singularity'});
   return W.KVPV_RECURSIVE_CAST;
 }
 
