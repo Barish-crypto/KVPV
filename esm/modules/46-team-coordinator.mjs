@@ -212,6 +212,9 @@ __esmLocal11=quota;
 
 
  function idleReason(){const q=__getKVPV1()?.quickState?.();
+  // Thien Quan type-35 reads as common scene between waves; never start a
+  // team room (EXP panel) from inside a far-ring stage.
+  try{if(W.KVPV_FAR_SCOPE?.status?.()?.inside===true)return 'in_far_ring';}catch(_){}
   if(W._Ba?._$a?.SceneUtil?.isCommonScene!==true)return 'not_common_scene';
   if(W._Ba?._$a?._yo?.ins?.isInMission===true)return 'in_mission';
   if(user()?.isDead===true)return 'actor_dead';
