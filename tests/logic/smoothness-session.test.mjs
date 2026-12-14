@@ -1,5 +1,6 @@
 /* Offline: smoothness + guard fixes from the 2026-12-14 supervised session.
- * 22-confirm-popups: never auto-confirm Dung Luyện (auto-selected gear),
+ * 22-confirm-popups: Dung Luyện pressed only with smelt-guard-eligible
+ * gear (native handler never run raw), dismissed when none eligible,
  * only explicit "Chi tiêu 0" is free, positive chi-tieu blocks, skipped
  * popups are cached instead of re-normalized every 200ms poll.
  * 74-tien-ton: adaptive poll (250ms inside 19:30-19:45, <=30s outside,
@@ -63,16 +64,44 @@ function makePanel(text, extra = {}) {
   return { panel, bag: extra.bag, clicks: () => clicks };
 }
 
-test('22: Dung Luyện quick-fusion confirm is never auto-clicked', async () => {
-  const bag = { quickOneKeyFusion() {} };
-  const p = makePanel('Dung luyện trang bị đã chọn?', { bag });
-  p.panel._oBn = { method: bag.quickOneKeyFusion, caller: bag, run() {} };
+test('22: Dung Luyện pressed only with guard-eligible gear, else dismissed', async () => {
+  // Rows [itemId,count,uid]: stage=(id/1e5)%100, star=(id/1e3)%10-1.
+  const low = [905001, 1, 'u-low'];    // Bậc 9 sao 0: eligible
+  const high = [1405001, 1, 'u-high']; // Bậc 14: kept
+  let sent = null, closed = 0, handlerRan = 0;
+  const bag = {
+    quickOneKeyFusion() { handlerRan++; },
+    getCanFusionItems: () => [low, high],
+  };
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows.filter(r => r[2] === 'u-low') };
+  let p = makePanel('Sức chứa túi không đủ, Dung luyện nhanh?', { bag });
+  p.panel._oBn = { method: bag.quickOneKeyFusion, caller: bag, run() { handlerRan++; } };
   confirmSetup(p);
+  globalThis._Ba._Ic._oJ = { instance: { c2sOneKeyFusion: ids => { sent = ids; } } };
+  globalThis._ft._Y4n.ins.close = () => { closed++; };
   await load('22-confirm-popups.mjs');
   runTimeouts();
-  assert.equal(p.clicks(), 0);
-  assert.equal(globalThis.KVPV_CONFIRM_POPUPS.status().skipped[0]?.reason, 'fusion_manual_only');
+  assert.equal(handlerRan, 0, 'native handler (unfiltered list) never runs');
+  assert.deepEqual(sent, ['u-low'], 'only guard-eligible uid sent');
+  assert.equal(closed, 1, 'popup closed after pressing');
+  assert.equal(globalThis.KVPV_CONFIRM_POPUPS.status().reason, 'fusion_guard_pressed');
   globalThis.KVPV_CONFIRM_POPUPS.stop();
+
+  // Nothing eligible: dismiss without sending, so it stops reappearing.
+  sent = null; closed = 0;
+  globalThis.KVPV_SMELT_GUARD = { filter: () => [] };
+  p = makePanel('Sức chứa túi không đủ, Dung luyện nhanh?', { bag });
+  p.panel._oBn = { method: bag.quickOneKeyFusion, caller: bag, run() { handlerRan++; } };
+  confirmSetup(p);
+  globalThis._Ba._Ic._oJ = { instance: { c2sOneKeyFusion: ids => { sent = ids; } } };
+  globalThis._ft._Y4n.ins.close = () => { closed++; };
+  await load('22-confirm-popups.mjs');
+  runTimeouts();
+  assert.equal(sent, null, 'nothing sent when no eligible gear');
+  assert.equal(closed, 1, 'popup dismissed');
+  assert.equal(globalThis.KVPV_CONFIRM_POPUPS.status().reason, 'fusion_no_eligible_dismissed');
+  globalThis.KVPV_CONFIRM_POPUPS.stop();
+  globalThis.KVPV_SMELT_GUARD = undefined;
 });
 
 test('22: positive Chi tiêu blocks; explicit Chi tiêu 0 confirms', async () => {

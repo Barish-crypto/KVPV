@@ -2,7 +2,7 @@
  * Bấm hộp xác nhận an toàn. KVPV_CONFIRM_POPUPS, chạy trước quick-use và trước task cảnh.
  * Chỉ bấm nút label khớp "dong y" và nút đang bật. Đọc nội dung hộp.
  * Chữ knb, nguyen bao, yuanbao, ingot, nap tien, thanh toan, mua, tieu hao, chi phi thì để người chơi tự bấm. allowKNB=false, phí không rõ để manual.
- * Không bao giờ tự đồng ý dung luyện (kể cả dung luyện túi tự chọn đồ); hộp kết quả trận và lời mời tổ đội miễn phí khi đúng panel gốc. Poll 200 ms.
+ * Dung luyện: không chạy handler gốc (tự chọn cả đồ bậc cao); chỉ gửi c2sOneKeyFusion với đồ qua KVPV_SMELT_GUARD (bậc<=10, sao<=1), không có đồ an toàn thì đóng hộp. Hộp kết quả trận và lời mời tổ đội miễn phí khi đúng panel gốc. Poll 200 ms.
  */
 import {getKVPV_CONFIRM_POPUPS as __getKVPV0,getKVPV_V1 as __getKVPV1} from '../api.mjs';
 export function call_KVPV_CONFIRM_POPUPS_start(...args){const target=globalThis["KVPV_CONFIRM_POPUPS"];const fn=globalThis["KVPV_CONFIRM_POPUPS"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_CONFIRM_POPUPS.start is not available");return Reflect.apply(fn,target,args);}
@@ -265,9 +265,29 @@ __esmLocal8=attach;
 
         typeof bag?.quickOneKeyFusion==='function'&&handler?.method===bag.quickOneKeyFusion&&handler?.caller===bag&&typeof handler?.run==='function';
 
-      // Dung Luyện auto-selects gear (incl. high-tier items): never confirm
-      // it automatically, even when the handler identity is verified.
-      if(fusion){rememberSkip('fusion_manual_only');continue;}
+      // Dung Luyện popup (bag full): the native handler smelts the whole
+      // auto-selected list incl. high-tier gear, so never run it raw.
+      // Press it safely instead: send only guard-eligible rows
+      // (Bậc<=10, sao<=1, protect list) via the same RPC the smelt lanes
+      // use, then close the box. No eligible rows / unverifiable
+      // selection => just dismiss, so the box stops blocking/reappearing.
+      if(fusion){
+        const guard=W.KVPV_SMELT_GUARD,rpc=W._Ba?._Ic?._oJ?.instance;
+        let ids=[];
+        try{const rows=typeof bag.getCanFusionItems==='function'?bag.getCanFusionItems():null;
+          if(Array.isArray(rows)&&typeof guard?.filter==='function')
+            ids=guard.filter(rows).map(r=>r[2]).filter(v=>v!=null);
+        }catch(e){ids=[];}
+        S.seen.set(id,{panel,generation});if(S.seen.size>200)S.seen.delete(S.seen.keys().next().value);
+        let pressed=false;
+        if(ids.length&&typeof rpc?.c2sOneKeyFusion==='function'){rpc.c2sOneKeyFusion(ids);pressed=true;}
+        if(typeof manager.close==='function')manager.close(id);
+        else if(typeof panel.close==='function')panel.close();
+        S.requests++;S.reason=pressed?'fusion_guard_pressed':'fusion_no_eligible_dismissed';
+        S.history.push({at:Date.now(),id,kind:pressed?'fusion_guard':'fusion_dismissed',count:ids.length});
+        if(S.history.length>60)S.history.shift();
+        S.priorityUntil=Date.now()+10;schedule();return true;
+      }
       if(!information&&!result&&!disconnect&&!freeInvite&&!explicitFree){rememberSkip('unverified_action_cost');continue;}
 
       if(!nativeGeneric&&typeof button.event!=='function'&&!(result&&typeof panel.close==='function'))continue;
