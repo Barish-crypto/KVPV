@@ -409,7 +409,13 @@ __esmLocal11=expeditionFinalBoss;
       }
       const out=this.status();
       const hooks=Array.isArray(W.__KVPV_TQ_FOCUS_ON_HOOKS)?W.__KVPV_TQ_FOCUS_ON_HOOKS:[];
-      for(const hook of hooks){try{hook();}catch(_){}}
+      // A throwing profile hook used to be swallowed here, so the Phu Van
+      // module could fail on every entry while every status still looked fine.
+      // Keep the single bounded diagnostic key; hooks stay non-throwing.
+      for(const hook of hooks){
+        try{hook();}
+        catch(error){try{W.KVPV_INIT_ERRORS['00-far-scope:focusHook']=String(error?.message??error);}catch(_){}}
+      }
       return out;
     },
     status(){return {enabled:TQ_FOCUS.enabled===true,nightAuto:TQ_FOCUS.nightAuto===true,nightWindow:nightTqOnly(),linhLung:TQ_FOCUS.linhLung===true,

@@ -4,7 +4,7 @@
  * Gọi KVPV_MODE.armTianQuan() để mode map xa thức dậy. Không ép visual speed 99 vì nó dính sang map khác sau khi rời tháp.
  * Không tự vào map 2201. Thoát khi sự kiện mở nằm ở 25-rune-boss.mjs.
  */
-import {getKVPV_MODE as __getKVPV0,getKVPV_PHUVAN_TH as __getKVPV1} from '../api.mjs';
+import {getKVPV_MODE as __getKVPV0} from '../api.mjs';
 function __captureESMFunction(fn,name){
   if(fn.name!==name)Object.defineProperty(fn,"name",{value:name,configurable:true});
   return fn;
@@ -42,7 +42,10 @@ export function initialize(){
     const scope=W.KVPV_FAR_SCOPE?.status?.();
     if(scope?.inside!==true||String(scope?.kind??'')!=='PHU'+'_VAN')return;
     sharedProfile('PHU'+'_VAN');
-    if (__getKVPV1()) __getKVPV1().enabled = true;
+    // `KVPV_PHUVAN_TH` is not defined anywhere in the runtime: the old line
+    // `getKVPV_PHUVAN_TH().enabled = true` threw on every Phu Van entry and
+    // aborted this profile hook before KVPV_MODE.armTianQuan(). Nothing reads
+    // that flag, so the profile + arm call are the whole job here.
     // Register for map changes to ensure settings are applied.
     if (__getKVPV0()) __getKVPV0().armTianQuan();
   }
