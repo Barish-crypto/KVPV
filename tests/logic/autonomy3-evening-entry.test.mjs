@@ -98,3 +98,11 @@ test('14: enters 7101 Mon 21:05 when server open, daily idle', async () => {
     globalThis.KVPV_EIGHT_FLOOR.stop();
   } finally { globalThis.Date = RealDate; }
 });
+
+test('EXP exhausted closes room/session, match timeout bounded', () => {
+  const tc = read('esm/modules/46-team-coordinator.mjs');
+  assert.match(tc, /exp_attempts_exhausted_closed/);
+  assert.match(tc, /exitSerAreRoom\(\[2\]\)/);
+  assert.match(tc, /exp_match_timeout_closed/);
+  assert.match(read('esm/modules/03-daily-core.mjs'), /EXP hết lượt/);
+});

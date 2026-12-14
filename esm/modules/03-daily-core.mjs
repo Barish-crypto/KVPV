@@ -4721,6 +4721,7 @@ __esmLocal245=dispatch;
         if (!j.target.readyAt) j.target.readyAt=t;
         if (t-j.target.readyAt >= 5000) {due.exp=t+5000; return finish(true,'đã trở về, xét lượt tiếp');}
       } else j.target.readyAt=0;
+      if (!j.target.seen && s && s.n<=0 && t-j.at > 15000) return finish(false,'EXP hết lượt (0), đóng việc ghép',600000);
       if (!j.target.seen && t-j.at > 90000) return finish(false,'không ghép được đội, hoãn 10 phút',600000);
       if (t-j.started > C.fightTimeoutMs) return finish(false,'quá 20 phút; chờ kiểm tra',600000);
       return;
