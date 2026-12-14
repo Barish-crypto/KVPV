@@ -1401,6 +1401,106 @@ export function initialize() {
         .map(e => ({ id: e.id, firstAt: e.firstAt, lastAt: e.lastAt, scans: e.scans }));
       return { active, seen, seenCount: seen.length, cap: unknownRedCap };
     }
+    // ===== Singularity red-dot learner (bounded recursion) =====
+    // Loop: observe lit ids -> classify -> existing verified handlers act
+    // (learner itself NEVER sends RPC/clicks) -> observe clear/stuck outcome
+    // -> per-id stats persisted locally -> trust adapts blocking order only
+    // -> unknown/catalog-only evidence ranks a proposal queue for the next
+    // code round. Learning cannot weaken any safety gate, spend, or edit code.
+    const learnerCap = 512, learnerStuckMs = 30 * 60000;
+    const learnerKey = 'kvpv_red_learner_' + String(W.__KVPV_OWN_ACTOR_ID || 'unknown');
+    const learnerStats = new Map(), learnerLitSince = new Map();
+    let learnerLoaded = false, learnerSavedAt = 0, learnerScans = 0;
+    function learnerLoad() {
+      if (learnerLoaded) return; learnerLoaded = true;
+      try {
+        const raw = JSON.parse(W.localStorage?.getItem?.(learnerKey) || 'null');
+        for (const [id, s] of Object.entries(raw?.stats || {}).slice(0, learnerCap)) {
+          const n = Number(id); if (!Number.isSafeInteger(n) || n < 0 || !s || typeof s !== 'object') continue;
+          learnerStats.set(n, { episodes: +s.episodes || 0, litScans: +s.litScans || 0,
+            successes: +s.successes || 0, failures: +s.failures || 0, clears: +s.clears || 0,
+            totalClearMs: +s.totalClearMs || 0, firstAt: +s.firstAt || 0, lastAt: +s.lastAt || 0,
+            lastOutcome: String(s.lastOutcome || ''), coLit: (s.coLit && typeof s.coLit === 'object') ? s.coLit : {} });
+        }
+      } catch (_) {}
+    }
+    function learnerSave(now, force) {
+      if (!force && now - learnerSavedAt < 30000) return; learnerSavedAt = now;
+      try { W.localStorage?.setItem?.(learnerKey, JSON.stringify({ v: 1, stats: Object.fromEntries([...learnerStats].slice(0, learnerCap)) })); } catch (_) {}
+    }
+    function learnerClass(id) {
+      const meta = redCatalog.get(id);
+      if (!meta) return 'unknown';
+      if (meta.automatic === true) return 'handler';
+      const route = String(meta.route || '');
+      if (/KNB|Nguyên Bảo|vé|ticket/i.test(route) && /catalog-only|tốn|chi tiêu/i.test(route)) return 'costing';
+      if (/catalog-only|chưa có handler|thiếu handler/i.test(route)) return 'catalog_only';
+      return 'catalog';
+    }
+    function learnerTrust(s) {
+      const n = (s?.successes || 0) + (s?.failures || 0);
+      if (!n) return { score: 0.5, level: 'unproven', samples: 0 };
+      const score = (s.successes + 1) / (n + 2);
+      return { score, samples: n, level: n >= 5 && score >= 0.75 ? 'trusted' : n >= 5 && score <= 0.4 ? 'distrusted' : 'learning' };
+    }
+    function learnerObserve(now) {
+      learnerLoad(); learnerScans++;
+      for (const id of redActive) {
+        let s = learnerStats.get(id);
+        if (!s) { if (learnerStats.size >= learnerCap) continue;
+          s = { episodes: 0, litScans: 0, successes: 0, failures: 0, clears: 0, totalClearMs: 0, firstAt: now, lastAt: now, lastOutcome: '', coLit: {} };
+          learnerStats.set(id, s); }
+        s.litScans++; s.lastAt = now;
+        if (!learnerLitSince.has(id)) {
+          learnerLitSince.set(id, now); s.episodes++;
+          // Co-lit evidence only at episode start (no scan inflation), capped.
+          if (learnerClass(id) !== 'handler')
+            for (const other of redActive) { if (other === id) continue;
+              const k = String(other);
+              if (s.coLit[k] !== undefined || Object.keys(s.coLit).length < 8) s.coLit[k] = (s.coLit[k] || 0) + 1; }
+        } else if (learnerClass(id) === 'handler' && now - learnerLitSince.get(id) >= learnerStuckMs) {
+          s.failures++; s.lastOutcome = 'stuck_timeout'; learnerLitSince.set(id, now);
+          recordHealthEvent('red_learner_stuck', { redId: id });
+        }
+      }
+      for (const [id, since] of [...learnerLitSince]) {
+        if (redActive.has(id)) continue;
+        learnerLitSince.delete(id);
+        const s = learnerStats.get(id); if (!s) continue;
+        s.clears++; s.totalClearMs += Math.max(0, now - since); s.lastAt = now;
+        if (learnerClass(id) === 'handler') { s.successes++; s.lastOutcome = 'cleared_handler'; }
+        else s.lastOutcome = 'cleared_external';
+      }
+      learnerSave(now, false);
+    }
+    function learnerProposals(limit = 20) {
+      learnerLoad();
+      return [...learnerStats].filter(([id]) => learnerClass(id) !== 'handler')
+        .map(([id, s]) => { const meta = redCatalog.get(id), cls = learnerClass(id);
+          const co = Object.entries(s.coLit).sort((a, b) => b[1] - a[1]).slice(0, 5)
+            .map(([other, count]) => ({ id: Number(other), count, name: String(redCatalog.get(Number(other))?.name || '') }));
+          const score = s.episodes * 10 + Math.min(s.litScans, 200) + co.length * 5 - (cls === 'costing' ? 1000 : 0);
+          return { id, name: String(meta?.name || ''), class: cls, score, episodes: s.episodes,
+            litScans: s.litScans, clears: s.clears, lastOutcome: s.lastOutcome, coLit: co,
+            route: String(meta?.route || 'unknown: mine client trigger + RPC before any handler'),
+            action: cls === 'costing' ? 'never_auto_spend' : 'verify_client_then_handler' }; })
+        .sort((a, b) => b.score - a.score).slice(0, Math.max(1, Math.min(64, limit)));
+    }
+    function learnerSnapshot() {
+      learnerLoad();
+      const rows = [...learnerStats].map(([id, s]) => ({ id, class: learnerClass(id),
+        name: String(redCatalog.get(id)?.name || ''), episodes: s.episodes, litScans: s.litScans,
+        successes: s.successes, failures: s.failures, clears: s.clears,
+        avgClearMs: s.clears ? Math.round(s.totalClearMs / s.clears) : null,
+        lastOutcome: s.lastOutcome, trust: learnerTrust(s) }));
+      return { scans: learnerScans, tracked: rows.length, cap: learnerCap,
+        trusted: rows.filter(r => r.trust.level === 'trusted').sort((a, b) => b.trust.score - a.trust.score).slice(0, 16),
+        distrusted: rows.filter(r => r.trust.level === 'distrusted').sort((a, b) => a.trust.score - b.trust.score).slice(0, 16),
+        proposals: learnerProposals(20),
+        brakes: 'learner never sends RPC/clicks, never spends, cannot weaken gates' };
+    }
+    W.KVPV_RED_DOT_LEARNER = Object.freeze({ status: learnerSnapshot, proposals: learnerProposals,
+      exportReport: () => JSON.stringify({ at: Date.now(), ...learnerSnapshot() }, null, 2) });
     let lastTickAt = 0, pluginSyncAt = -Infinity, builtinSyncAt = -Infinity, builtinDispatch = null, builtinDispatchOwner = null, auditAt = -Infinity;
     let watchdogTimer = null;
     const runtimeHealth = {
@@ -1470,6 +1570,7 @@ export function initialize() {
         const keys = typeof u.keys === 'function' ? [...u.keys()] : Object.keys(u);
         redActive = new Set(keys.slice(0, 4096).map(Number).filter(__captureESMFunction((__esmLocal6 = (id => Number.isSafeInteger(id) && id >= 0 && rp.getRpKeyState(id) === true)), "")));
         redScanReady = true; redScanEverOk = true;
+        try { learnerObserve(scanAt); } catch (_) {}
         for (const id of redActive) {
           if (redCatalog.has(id)) continue;
           const seen = unknownRedSeen.get(id);
@@ -6036,6 +6137,11 @@ export function initialize() {
       const aDeferred = Number(aWait?.deferOrder) > 0, bDeferred = Number(bWait?.deferOrder) > 0;
       if (aDeferred !== bDeferred) return aDeferred ? 1 : -1;
       if (aDeferred && bDeferred && aWait.deferOrder !== bWait.deferOrder) return aWait.deferOrder - bWait.deferOrder;
+      // Learner tiebreak only: proven handlers first, distrusted last.
+      // Never overrides failure/wait deferral or any safety gate.
+      const aTrust = learnerTrust(learnerStats.get(a)), bTrust = learnerTrust(learnerStats.get(b));
+      if (aTrust.samples >= 5 && bTrust.samples >= 5 && Math.abs(aTrust.score - bTrust.score) >= 0.3)
+        return bTrust.score - aTrust.score;
       return compareRedDotPriority(a, b);
     }
 
@@ -6735,6 +6841,7 @@ export function initialize() {
             return { redId, name: String(catalog?.name ?? ''), automatic: catalog?.automatic === true };
           }), blockingRedIds: blockers,
           unknownRedIds: [...redActive].filter(id => !redCatalog.has(id)).slice(0, 64),
+          learnerProposals: learnerProposals(8),
           deferredFailedRedDots: [...redDotFailureQueue]
             .filter(([, state]) => state.retryAt > now)
             .sort((a, b) => a[1].deferOrder - b[1].deferOrder)
@@ -6908,6 +7015,7 @@ export function initialize() {
         tombBoss: { reason: S.tombBoss.reason, pending: S.tombBoss.pending ? { bossId: S.tombBoss.pending.bossId, layer: S.tombBoss.pending.layer } : null, blocking: S.tombBoss.blocking, attempts: S.tombBoss.attempts, dayKey: S.tombBoss.dayKey, activeBoss: S.tombBoss.activeBoss, red825: api.isActive(825), leftnum: Number(W._Ba?._vf?._lf?.instance?.leftnum ?? 0) },
         redDots: redDots(),
         unknownRedDots: unknownRedSnapshot(),
+        learner: learnerSnapshot(),
         missingHandlers: [...redCatalog].filter(__captureESMFunction((__esmLocal512 = (([, meta]) => meta.automatic !== true && /thiếu handler/.test(meta.route))), "")).map(__captureESMFunction((__esmLocal513 = (([id, meta]) => ({ id, name: meta.name, route: meta.route }))), ""))
       }))), "status")
     });
