@@ -186,8 +186,11 @@ __esmLocal16=mainBoss;
    S.packageFallback++;return;
   }
   S.lastPackageCastAt=now;S.skillCalls++;S.packageCasts++;
-  try{W.KVPV_SKILL_CAST_VERIFY?.cast?.(selected,combat.target,combat,'86-tien-duyen');}
-  catch(e){S.error=String(e?.message??e);S.filtered++;}
+  try{
+   if(typeof W.KVPV_SKILL_CAST_VERIFY?.cast==='function'){W.KVPV_SKILL_CAST_VERIFY.cast(selected,combat.target,combat,'86-tien-duyen');W.KVPV_MAP_SKILL_SWEEP_CASTED?.(selected);}
+   else W.KVPV_MAP_SKILL_SWEEP_ABORT?.(selected);
+  }
+  catch(e){W.KVPV_MAP_SKILL_SWEEP_ABORT?.(selected);S.error=String(e?.message??e);S.filtered++;}
  }
 __esmLocal17=castPackage;
 

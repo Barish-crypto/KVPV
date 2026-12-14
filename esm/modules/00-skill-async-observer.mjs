@@ -526,6 +526,8 @@ function trackCast(skillId,target,call,meta){
     for(const token of matches){token.confirmed=true;token.emissionConfirmed=true;}
      if(matches.length>1)verify.ambiguous++;
      verify.confirmed++;verify.byId[id]=(verify.byId[id]||0)+1;verify.lastAt=now;verify.lastError='';
+    // 1039 emission is the cast ACK: confirm the provisional TH anim hold.
+    try{W.KVPV_MAP_SKILL_SWEEP_CASTED?.(id);}catch(_){}
    }else if(verify.pending.some(token=>!token.confirmed&&!token.canceled&&now-token.at<=verify.ttlMs)){
      verify.mismatch++;
    }else verify.unexpected++;

@@ -360,9 +360,9 @@ __esmLocal7=recordReason;
     const chosen=Number(W.KVPV_MAP_SKILL_SWEEP?.(skill,S.sweep)??-1);
     if(chosen<=0){S.reason='waiting_ready_skill_thuong_or_tuyet_hoc';return;}
     if(W.KVPV_MAP_SKILL_SWEEP_COMMIT?.(S.sweep,chosen)!==true){S.reason='sweep_not_committed';return;}
-    if(combat.target!==target)return;
+    if(combat.target!==target){W.KVPV_MAP_SKILL_SWEEP_ABORT?.(chosen);S.reason='target_changed_after_commit';return;}
     S.checks++;S.lastNativeSelectedSkill=chosen;S.lastNativeSelectionPreview=chosen;
-    if(W.KVPV_SKILL_CAST_VERIFY?.cast)W.KVPV_SKILL_CAST_VERIFY.cast(chosen,target,combat,'09-combat-engine');else combat.combat(chosen);W.KVPV_GAP_SKILL_RETREAT?.(a,target,chosen);W.KVPV_COMBO_POLICY?.holyProcTagCast?.();S.lastSkill=chosen;S.casts++;S.lastCastAt=Date.now();S.reason='native_cast_requested';
+    if(W.KVPV_SKILL_CAST_VERIFY?.cast)W.KVPV_SKILL_CAST_VERIFY.cast(chosen,target,combat,'09-combat-engine');else combat.combat(chosen);W.KVPV_MAP_SKILL_SWEEP_CASTED?.(chosen);W.KVPV_GAP_SKILL_RETREAT?.(a,target,chosen);W.KVPV_COMBO_POLICY?.holyProcTagCast?.();S.lastSkill=chosen;S.casts++;S.lastCastAt=Date.now();S.reason='native_cast_requested';
     return;
    }
    if(cooldownFinal!==false){S.reason=cooldownFinal===true?'native_cooldown':'native_cooldown_unknown';return;}

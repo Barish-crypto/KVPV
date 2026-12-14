@@ -251,9 +251,9 @@ function tick(){if(!S.enabled){detachAdaptiveTarget();return;}
    id=Number(W.KVPV_MAP_SKILL_SWEEP?.(sel,S.sweep)??-1);
    if(id<=0||W.KVPV_MAP_SKILL_SWEEP_COMMIT?.(S.sweep,id)!==true){S.reason='waiting_ready_skill_thuong_or_tuyet_hoc';return;}
   }
-  if(!allowed(id)){S.reason='native_tian_quan_skill_rejected';return;}
-  if(combat.target!==target||type()!==84)return;
-  castSkill(combat,id);W.KVPV_GAP_SKILL_RETREAT?.(role,target,id);if(Number(prop(target,'type'))===1)recordAdaptiveCast(id,target);S.casts++;S.lastSkill=id;
+  if(!allowed(id)){W.KVPV_MAP_SKILL_SWEEP_ABORT?.(id);S.reason='native_tian_quan_skill_rejected';return;}
+  if(combat.target!==target||type()!==84){W.KVPV_MAP_SKILL_SWEEP_ABORT?.(id);return;}
+  castSkill(combat,id);W.KVPV_MAP_SKILL_SWEEP_CASTED?.(id);W.KVPV_GAP_SKILL_RETREAT?.(role,target,id);if(Number(prop(target,'type'))===1)recordAdaptiveCast(id,target);S.casts++;S.lastSkill=id;
   if(transformSkill(id)){S.transformCasts++;S.reason='native_transform_skill_cast';}
   else if(C.tuyetHoc.includes(id)){S.thCasts++;S.reason='native_tian_quan_tuyet_hoc_cast';}
   else{S.basicCasts++;S.reason='native_tian_quan_basic_cast';}

@@ -113,7 +113,7 @@ function tick(){try{
   if(typeof selector?._f7t!=='function'||typeof combat?.combat!=='function'){S.reason='crystal_waiting_basic';return;}
   const skill=Number(W.KVPV_MAP_SKILL_SWEEP?.(selector,S.sweep)??-1);
   if(skill<=0||W.KVPV_MAP_SKILL_SWEEP_COMMIT?.(S.sweep,skill)!==true||combat.target!==target||!crystalScope()||priority()){S.reason='crystal_selector_changed';return;}
-  if(W.KVPV_SKILL_CAST_VERIFY?.cast)W.KVPV_SKILL_CAST_VERIFY.cast(skill,target,combat,'84-basic310-crystal');else combat.combat(skill);W.KVPV_GAP_SKILL_RETREAT?.(role,target,skill);S.crystalCasts++;S.lastCastAt=Date.now();S.skill=skill;S.reason='crystal_cast_'+skill;return;
+  if(W.KVPV_SKILL_CAST_VERIFY?.cast)W.KVPV_SKILL_CAST_VERIFY.cast(skill,target,combat,'84-basic310-crystal');else combat.combat(skill);W.KVPV_MAP_SKILL_SWEEP_CASTED?.(skill);W.KVPV_GAP_SKILL_RETREAT?.(role,target,skill);S.crystalCasts++;S.lastCastAt=Date.now();S.skill=skill;S.reason='crystal_cast_'+skill;return;
  }
  const a=pos(role),b=pos(target);if(!a||!b){S.reason='waiting_positions';return;}
  const d=Math.hypot(a.x-b.x,a.y-b.y);S.distance=Math.round(d*100)/100;
@@ -142,8 +142,8 @@ function tick(){try{
  if(typeof selector?._f7t!=='function'||typeof combat?.combat!=='function'){S.reason='waiting_ready_skill_thuong_or_tuyet_hoc';return;}
  const skill=Number(W.KVPV_MAP_SKILL_SWEEP?.(selector,S.sweep)??-1);
  if(skill<=0||W.KVPV_MAP_SKILL_SWEEP_COMMIT?.(S.sweep,skill)!==true){S.reason='waiting_ready_skill_thuong_or_tuyet_hoc';return;}
- if(combat.target!==target||excluded()||priority()){S.reason='owner_changed';return;}
- if(W.KVPV_SKILL_CAST_VERIFY?.cast)W.KVPV_SKILL_CAST_VERIFY.cast(skill,target,combat,'84-basic310');else combat.combat(skill);W.KVPV_GAP_SKILL_RETREAT?.(role,target,skill);S.casts++;S.lastCastAt=Date.now();S.skill=skill;S.reason='cast_'+skill;
+ if(combat.target!==target||excluded()||priority()){W.KVPV_MAP_SKILL_SWEEP_ABORT?.(skill);S.reason='owner_changed';return;}
+ if(W.KVPV_SKILL_CAST_VERIFY?.cast)W.KVPV_SKILL_CAST_VERIFY.cast(skill,target,combat,'84-basic310');else combat.combat(skill);W.KVPV_MAP_SKILL_SWEEP_CASTED?.(skill);W.KVPV_GAP_SKILL_RETREAT?.(role,target,skill);S.casts++;S.lastCastAt=Date.now();S.skill=skill;S.reason='cast_'+skill;
  }catch(e){S.error=String(e?.message??e);S.reason='error';}}
 __esmLocal10=tick;
 

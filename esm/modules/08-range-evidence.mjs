@@ -1646,7 +1646,7 @@ __esmLocal133=stageOcc;
     // current target's own occ for Linh Lung / Phù Văn, so a leftover monster
     // was compared with itself and stayed "eligible" after a wave change.
     // KVPV_FAR_SCOPE.eligible() also owns TRU_TIEN / Thiên Quan exceptions.
-    try{return __callKVPV1(t)===true;}catch(_){return false;}
+    try{return __callKVPV1(t)===true;}catch(_){__getKVPV20()?.diagnostics?.record?.(_);return false;}
   }
 __esmLocal134=eligible;
 
@@ -2635,6 +2635,92 @@ __esmLocal175=tqActiveExtraIds;
     for(const row of rows){const id=Number(row[0]);if(!seen.has(id)){seen.add(id);unique.push([id,Number(row[1])]);}}
     return new Map(unique);
   }
+  // Target-HP gate (logic đợt 3): do not spend a Tuyet Hoc (7-30s real
+  // cooldown) on a target a basic can finish. Config lives in the skill
+  // package (50-companion-combat SKILL_PACKAGE.hpGate, read here exactly like
+  // rotation); window.KVPV_HP_GATE overrides it live, e.g.
+  // KVPV_HP_GATE={enabled:false} or {hpPct:8,holdCapMs:5000}.
+  // Two triggers, either one holds the TH slot and the basic branch casts
+  // instead (weave stays armed, so the ult is delayed, never dropped):
+  //  - basic_kills: remaining HP <= conservative basic estimate x factor.
+  //    The estimate is the WEAKEST ready basic's measured landed damage
+  //    (apexRobustDamage, hits>=2) scaled by its landing rate, and it is
+  //    only trusted when EVERY ready basic is measured - the rotation may
+  //    cast any of them, so one unmeasured row voids the estimate.
+  //  - hp_pct: no trusted estimate (or it does not cover the kill) but the
+  //    target is at/below hpPct of max HP.
+  // The hold is capped per target (holdCapMs from the first low-HP ask on
+  // that target identity+occ): past the cap the TH casts even if the target
+  // is still alive, so a wrong estimate can never park an ult. A target
+  // switch or HP rising back above the trigger re-arms a fresh cap. No
+  // basic ready / no TH ready / no readable target HP = gate inert, the
+  // sweep behaves exactly as before (TH-first weave untouched at high HP).
+  const HP_GATE_DEFAULTS=Object.freeze({enabled:true,hpPct:5,holdCapMs:3000,basicKillFactor:0.9,companionStrongCdMs:10000});
+  function hpGateConfig(){
+    const pkg=W.KVPV_SKILL_PACKAGE?.hpGate,over=W.KVPV_HP_GATE;
+    const src={...HP_GATE_DEFAULTS,...(pkg&&typeof pkg==='object'?pkg:null),...(over&&typeof over==='object'?over:null)};
+    const num=(v,d,lo,hi)=>{const n=Number(v);return Number.isFinite(n)?Math.max(lo,Math.min(hi,n)):d;};
+    return {enabled:src.enabled!==false,hpPct:num(src.hpPct,5,0,50),holdCapMs:num(src.holdCapMs,3000,0,30000),
+      basicKillFactor:num(src.basicKillFactor,0.9,0.1,2),companionStrongCdMs:num(src.companionStrongCdMs,10000,0,120000)};
+  }
+  // Pure decision, exposed on KVPV_TH300 for offline tests/diagnosis.
+  function hpGateDecide(cfg,input){
+    const cur=Number(input?.hpCur),max=Number(input?.hpMax),est=Number(input?.basicEst),
+      heldMs=Math.max(0,Number(input?.heldMs)||0);
+    if(!cfg||cfg.enabled!==true)return {hold:false,reason:'disabled'};
+    if(!(cur>0)||!(max>0))return {hold:false,reason:'no_hp'};
+    if(heldMs>=cfg.holdCapMs)return {hold:false,reason:'hold_cap'};
+    if(est>0&&cur<=est*cfg.basicKillFactor)return {hold:true,reason:'basic_kills'};
+    if(cur/max*100<=cfg.hpPct)return {hold:true,reason:'hp_pct'};
+    return {hold:false,reason:'hp_high'};
+  }
+  function hpGateBasicEst(orderedBasic){
+    if(!orderedBasic?.length)return 0;
+    let est=Infinity;
+    for(const id of orderedBasic){
+      const row=thGap?.measured?.get?.(Number(id));
+      if(!(Number(row?.hits)>=2))return 0;
+      const mean=Number(apexRobustDamage(row))||0;
+      if(!(mean>0))return 0;
+      const att=Number(row.hits)+(Number(row.dodges)||0);
+      est=Math.min(est,mean*(att>0?Number(row.hits)/att:1));
+    }
+    return Number.isFinite(est)?est:0;
+  }
+  const hpGateState={key:'',since:0,holding:false,wasHolding:false,capCounted:false,
+    holds:0,capReleases:0,reason:'idle',hpPct:null,basicEst:0};
+  function hpGateHold(now,orderedBasic,sweepPool){
+    hpGateState.holding=false;
+    if(!sweepPool.length||!orderedBasic.length){
+      hpGateState.key='';hpGateState.wasHolding=false;hpGateState.reason='no_pool';return false;
+    }
+    const target=role().c?.target;
+    const hp=prop(target,'hp'),cur=Array.isArray(hp)?Number(hp[0]):NaN,max=Array.isArray(hp)?Number(hp[1]):NaN;
+    const key=target?identity(target)+'/'+String(prop(target,'occ')??''):'';
+    if(!key||!(cur>0)||!(max>0)){
+      hpGateState.key='';hpGateState.wasHolding=false;hpGateState.reason='no_target_hp';hpGateState.hpPct=null;return false;
+    }
+    if(hpGateState.key!==key){hpGateState.key=key;hpGateState.since=now;hpGateState.capCounted=false;hpGateState.wasHolding=false;}
+    const est=hpGateBasicEst(orderedBasic);
+    const d=hpGateDecide(hpGateConfig(),{hpCur:cur,hpMax:max,basicEst:est,heldMs:now-hpGateState.since});
+    hpGateState.hpPct=Math.round(cur/max*1000)/10;hpGateState.basicEst=est;hpGateState.reason=d.reason;
+    if(d.hold){
+      if(!hpGateState.wasHolding)hpGateState.holds++;
+      hpGateState.wasHolding=true;hpGateState.holding=true;return true;
+    }
+    hpGateState.wasHolding=false;
+    if(d.reason==='hold_cap'&&!hpGateState.capCounted){hpGateState.capReleases++;hpGateState.capCounted=true;}
+    // HP back above the trigger (heal/new phase): the next dip on this same
+    // target gets a fresh cap instead of inheriting an expired one.
+    if(d.reason==='hp_high'){hpGateState.since=now;hpGateState.capCounted=false;}
+    return false;
+  }
+  function hpGateStatus(){
+    return {...hpGateConfig(),holding:hpGateState.holding,reason:hpGateState.reason,
+      targetHpPct:hpGateState.hpPct,basicEst:hpGateState.basicEst,
+      holds:hpGateState.holds,capReleases:hpGateState.capReleases,
+      heldMs:hpGateState.key?Math.max(0,Date.now()-hpGateState.since):0};
+  }
   function mapSkillSweep(selector,pace,nativePick,options){
     const now=Date.now();
     // Latency probe: attribute the time since the previous ask to whichever guard
@@ -2678,16 +2764,7 @@ __esmLocal175=tqActiveExtraIds;
     // cast during the wait, so isPlaying can only reflect our ult.
     // Bounded by thAnimMaxMs so a stuck flag can never freeze combat: past the
     // cap the ask is released and the native cooldown gate still governs the ult.
-    if(ST.thAnimAt>0){
-      const waited=now-Number(ST.thAnimAt);
-      if(waited<Math.max(0,Number(CFG.thAnimMaxMs)||2500)&&animationPlaying(role().c)){
-        ST.thAnimWaits=(Number(ST.thAnimWaits)||0)+1;
-        return -1;
-      }
-      ST.thAnimAt=0;
-      ST.thIdleMs=(Number(ST.thIdleMs)||0)+Math.max(0,waited);
-      if(waited>=Math.max(0,Number(CFG.thAnimMaxMs)||2500))ST.thAnimTimeouts=(Number(ST.thAnimTimeouts)||0)+1;
-    }
+    if(thAnimHolding(now,role().c))return -1;
     // A pending id the caller never committed used to be replayed forever:/r/n    // askDedupeMs 0 keeps returning it, mapSkillSweepCommit() rejects it once
     // its 40ms window has passed, and no new pick is ever made - the sweep
     // looks alive (askTries rising) while nothing is dispatched. Drop it past
@@ -2958,7 +3035,11 @@ __esmLocal175=tqActiveExtraIds;
     // many basics run between two ults. `!orderedBasic.length` keeps the ult as
     // the filler when no basic is castable, so this cannot idle the actor.
     const thFirst=skillPriority==='tuyet_hoc_first';
-    const sweep=sweepPool.length>0&&thAllowed&&!thHold&&
+    // HP gate: a held ult yields this slot to a basic (branch below) and the
+    // weave stays armed, so the TH fires on the first ask after the target
+    // dies, switches, heals, or the hold cap expires.
+    const hpHold=hpGateHold(now,orderedBasic,sweepPool);
+    const sweep=sweepPool.length>0&&thAllowed&&!thHold&&!hpHold&&
       ((thFirst?basicStreak+1>=cadence:pace.weave===true)||!orderedBasic.length||thWorthSlot);
     // One ask used to try exactly one candidate: if the native selector rejected
     // it, the whole 10ms slot was wasted. Walk a short fallback chain instead so
@@ -3106,7 +3187,7 @@ __esmLocal175=tqActiveExtraIds;
         if(id<0){basicSlotSat.reject++;ST.askMisses++;pace.pending=null;return -1;}
         basicSlotSat.cast++;
         const next=basicStreak+1;
-        if(pace.weave===true&&sweepIds.length&&!sweepPool.length){
+        if(pace.weave===true&&sweepIds.length&&(!sweepPool.length||hpHold)){
           // No Tuyet Hoc is castable, so this slot is a basic - and the cursor
           // above already advanced it. Count the fills so "basic keeps rotating
           // during TH cooldown" is a measured fact, not a comment.
@@ -3143,13 +3224,79 @@ __esmLocal175=tqActiveExtraIds;
     pace.pending={id,at:now};
     return id;
   }
+  // Tuyet Hoc animation hold, provisional until the cast is real.
+  // Commit stamps the hold BEFORE the caller dispatches combat(), so a
+  // caller that bails after commit (target changed, cast threw, wrapper
+  // blocked) used to freeze every later ask for up to thAnimMaxMs (2.5 s)
+  // behind a pose that never started. The stamp is now provisional: it is
+  // confirmed by an actual dispatch (combat wrapper record, caller
+  // KVPV_MAP_SKILL_SWEEP_CASTED) or a matched TH hit, released at once by
+  // KVPV_MAP_SKILL_SWEEP_ABORT when the caller knows nothing was sent, and
+  // auto-released after thAnimGuardMs when neither happens. A confirmed
+  // hold keeps the old behaviour exactly: wait for the pose to end, capped
+  // by thAnimMaxMs. The cooldown stamp at commit is NOT provisional (it is
+  // the anti-spam gate); only an explicit abort rolls it back, because
+  // abort means provably no dispatch. Reject-before-commit never stamps
+  // anything and still goes through thReject() backoff.
+  function thAnimCapMs(){return Math.max(0,Number(CFG.thAnimMaxMs)||2500);}
+  function thAnimConfirmBoundMs(){return Math.min(thAnimCapMs(),Math.max(0,Number(CFG.thAnimGuardMs)||400));}
+  function thAnimConfirm(id){
+    if(ST.thAnimAt>0&&Number(ST.thAnimId)===Number(id))ST.thAnimConfirmed=true;
+  }
+  function thAnimClear(){
+    ST.thAnimAt=0;ST.thAnimId=0;ST.thAnimConfirmed=false;ST.thAnimPrev=null;
+  }
+  function thAnimHolding(now,combat){
+    if(!(ST.thAnimAt>0))return false;
+    const waited=now-Number(ST.thAnimAt),cap=thAnimCapMs();
+    if(cap<=0||waited>=cap){
+      if(cap>0)ST.thAnimTimeouts=(Number(ST.thAnimTimeouts)||0)+1;
+      ST.thIdleMs=(Number(ST.thIdleMs)||0)+Math.max(0,waited);
+      thAnimClear();return false;
+    }
+    if(!animationPlaying(combat)){
+      ST.thIdleMs=(Number(ST.thIdleMs)||0)+Math.max(0,waited);
+      thAnimClear();return false;
+    }
+    if(ST.thAnimConfirmed!==true&&waited>=thAnimConfirmBoundMs()){
+      // Committed but never dispatched/confirmed: a hụt/reject must not
+      // hold the slot behind a pose that is not ours.
+      ST.thAnimUnconfirmedReleases=(Number(ST.thAnimUnconfirmedReleases)||0)+1;
+      ST.thIdleMs=(Number(ST.thIdleMs)||0)+Math.max(0,waited);
+      thAnimClear();return false;
+    }
+    ST.thAnimWaits=(Number(ST.thAnimWaits)||0)+1;
+    return true;
+  }
+  function mapSkillSweepCasted(id){thAnimConfirm(id);return ST.thAnimConfirmed===true;}
+  function mapSkillSweepAbort(id){
+    const n=Number(id);
+    if(!(ST.thAnimAt>0)||Number(ST.thAnimId)!==n||ST.thAnimConfirmed===true)return false;
+    // Nothing was dispatched, so the commit-time cooldown stamp is rolled
+    // back too; otherwise a never-cast ult stays parked for its full
+    // 7-30 s cooldown. Only roll back stamps this commit still owns.
+    const prev=ST.thAnimPrev;
+    if(prev&&Number(ST.thCastAt?.[n])===Number(prev.stamp))ST.thCastAt[n]=Number(prev.thCastAt)||0;
+    if(prev&&Number(ST.lastThCastAt)===Number(prev.stamp))ST.lastThCastAt=Number(prev.lastThCastAt)||0;
+    ST.thAnimAborts=(Number(ST.thAnimAborts)||0)+1;
+    thAnimClear();
+    return true;
+  }
   function mapSkillSweepCommit(pace,id){
     const pending=pace?.pending;
     if(!pending||Number(pending.id)!==Number(id)||Date.now()-pending.at>Math.max(40,Number(CFG.commitWindowMs)||120))return false;
     W.KVPV_TH_POLICY?.record?.(Number(id));
-    // Start the Tuyet Hoc cooldown here: commit means the cast was actually
-    // dispatched, and the client will not stamp the row for us.
-    if(isTuyetHocSkill(Number(id))){ST.thCastAt[Number(id)]=Date.now();ST.lastThCastAt=Date.now();ST.thAnimAt=Date.now();thRejectReset(Number(id));}
+    // Start the Tuyet Hoc cooldown here: the client will not stamp the row
+    // for us, and this stamp is the anti-spam gate. The animation hold
+    // stamped alongside it is provisional until dispatch/hit confirms it
+    // (see thAnimHolding); abort rolls both back.
+    if(isTuyetHocSkill(Number(id))){
+      const stamp=Date.now();
+      ST.thAnimPrev={stamp,thCastAt:Number(ST.thCastAt?.[Number(id)])||0,lastThCastAt:Number(ST.lastThCastAt)||0};
+      ST.thCastAt[Number(id)]=stamp;ST.lastThCastAt=stamp;
+      ST.thAnimAt=stamp;ST.thAnimId=Number(id);ST.thAnimConfirmed=false;
+      thRejectReset(Number(id));
+    }
     // The 500ms basic gap is measured from the last BASIC commit, never from an
     // ask: a refused ask must not restart the window, and a TH commit must not
     // be charged to the basic gap. thReadyCount is left alone here so the next
@@ -3164,6 +3311,8 @@ __esmLocal175=tqActiveExtraIds;
   }
   W.KVPV_MAP_SKILL_SWEEP=mapSkillSweep;
   W.KVPV_MAP_SKILL_SWEEP_COMMIT=mapSkillSweepCommit;
+  W.KVPV_MAP_SKILL_SWEEP_CASTED=mapSkillSweepCasted;
+  W.KVPV_MAP_SKILL_SWEEP_ABORT=mapSkillSweepAbort;
 
   // Manual skill casting lives in the module that already owns the sweep.
   // The keyboard is NOT the trigger any more (user order 2026-12-13): the
@@ -3258,8 +3407,9 @@ __esmLocal175=tqActiveExtraIds;
       if(picked.form&&W.KVPV_TRANSFORM10?.cast)W.KVPV_TRANSFORM10.cast(r.c,picked.id);
       else if(W.KVPV_SKILL_CAST_VERIFY?.cast)W.KVPV_SKILL_CAST_VERIFY.cast(picked.id,target,r.c,'08-skill-hotkey');
       else r.c.combat(picked.id);
+      thAnimConfirm(picked.id);
       W.KVPV_COMBO_POLICY?.holyProcTagCast?.();
-    }catch(e){hotkeyState.reason='cast_error:'+String(e);return {ok:false,reason:'cast_error',error:String(e)};}
+    }catch(e){mapSkillSweepAbort(picked.id);hotkeyState.reason='cast_error:'+String(e);return {ok:false,reason:'cast_error',error:String(e)};}
     finally{dispatcher.withdraw?.('08-manual-hotkey','manual');}
     return {ok:true,id:picked.id,via};
   }
@@ -3371,7 +3521,7 @@ __esmLocal175=tqActiveExtraIds;
     const was=moveState.active;
     if(moveTimer!==null){clearInterval(moveTimer);moveTimer=null;}
     moveState.active='';W.__KVPV_MANUAL_MOVE_ACTIVE=false;
-    if(was){try{W.KVPV?.core?.scene?.combat?.withdraw?.('08-manual-wasd','movement');}catch(_){}}
+    if(was){try{W.KVPV?.core?.scene?.combat?.withdraw?.('08-manual-wasd','movement');}catch(_){__getKVPV20()?.diagnostics?.record?.(_);}}
     moveState.reason=reason;
   }
   function manualMoveStep(){
@@ -3599,7 +3749,7 @@ __esmLocal187=settle;
 
   
 
-  function expire(){const t=Date.now();for(const c of ST.casts)if(!c.used&&t-c.time>CFG.castTtlMs){c.used=true;stats(c.occ,c.id).unconfirmed++;ST.unconfirmedById[c.id]=(ST.unconfirmedById[c.id]||0)+1;if(c.id>=1001&&c.id<=1008){ST.thSeen++;thReject(c.id,t);}const cr=calibRow(c.id,true);if(cr)cr.unconfirmed++;metrics?.result(c.serial,false,0,c.metricsInterrupted===true);
+  function expire(){const t=Date.now();for(const c of ST.casts)if(!c.used&&t-c.time>CFG.castTtlMs){c.used=true;stats(c.occ,c.id).unconfirmed++;ST.unconfirmedById[c.id]=(ST.unconfirmedById[c.id]||0)+1;if(c.id>=1001&&c.id<=1008){ST.thSeen++;thReject(c.id,t);if(Number(ST.thAnimId)===c.id&&ST.thAnimConfirmed!==true)thAnimClear();}const cr=calibRow(c.id,true);if(cr)cr.unconfirmed++;metrics?.result(c.serial,false,0,c.metricsInterrupted===true);
 
       if(c.mixedBasic&&!c.metricsInterrupted&&c.targetId===identity(ST.target)&&!tqFive?.active()){mixed.unconfirmed++;if(mixed.hits===0&&mixed.unconfirmed>=3&&!mixed.suspended){mixed.suspended=true;mixed.wantBasic=false;note('BASIC-SUSPENDED',{reason:'three_unconfirmed_basic_results',bossId:c.targetId});}}
 
@@ -4121,9 +4271,9 @@ __esmLocal236=thGapCast;
       return;
     }
     W.KVPV_SKILL_SWEEP_CAST=true;
-    try{r.c.combat(skill);ST.fastCasts++;ST.lastReason='casting_native_skill';
+    try{r.c.combat(skill);ST.fastCasts++;ST.lastReason='casting_native_skill';thAnimConfirm(skill);
       if(W.KVPV_MOVE_ATTACK?.enabled?.()===true&&r.m?.running?.()===true)W.KVPV_MOVE_ATTACK?.cast?.();
-    }
+    }catch(e){mapSkillSweepAbort(skill);throw e;}
     finally{W.KVPV_SKILL_SWEEP_CAST=false;}
 
   }
@@ -4377,7 +4527,7 @@ __esmLocal238=dungeonFinishBasic;
     if(id>=1001&&id<=1008){ST.thLanded++;if(ST.thHitAt.length>31)ST.thHitAt.shift();ST.thHitAt.push(t);
       // Confirmed ult: the client restarted its real cooldown at cast time, so
       // hold this id for exactly that long now instead of paying for rejections.
-      thSelfHold(id,t);
+      thSelfHold(id,t);thAnimConfirm(id);
       if(tqFive?.active()){const row=cosmic.thMeasured.get(id)||{hits:0,damage:0};
         row.hits++;row.damage+=Number(damage);keepRecentHit(row,damage,!!(fl&2));cosmic.thMeasured.set(id,row);}}
 
@@ -4511,12 +4661,7 @@ __esmLocal257=selectBasic;
         if(gapHolding())return -1;
         // Same ult animation wait as the basic-slot path: no second ult (and no
         // basic) until the previous pose finished, bounded by thAnimMaxMs.
-        if(ST.thAnimAt>0){
-          const waited=Date.now()-Number(ST.thAnimAt);
-          if(waited<Math.max(0,Number(CFG.thAnimMaxMs)||2500)&&animationPlaying(r.c)){ST.thAnimWaits=(Number(ST.thAnimWaits)||0)+1;return -1;}
-          ST.thAnimAt=0;
-          ST.thIdleMs=(Number(ST.thIdleMs)||0)+Math.max(0,waited);
-        }
+        if(thAnimHolding(Date.now(),r.c))return -1;
         if(Date.now()-ST.lastInvocation<currentPace())return -1;
         const all=[...(Array.isArray(active)?active:[]),...(Array.isArray(common)?common:[])],occ=Number(prop(r.c.target,'occ')),d=radius(r.a,r.c.target);
         const pickBasic=__captureESMFunction((__esmLocal269=(()=>selectBasic(native,this,all,mode,occ,d))),"pickBasic");
@@ -4840,6 +4985,7 @@ __esmLocal257=selectBasic;
             tuningEligible:!catalogBasicId(id)&&!burst.dispatch&&!transforming()&&verified(occ,id)});
           if(ST.casts.length>250)ST.casts.splice(0,ST.casts.length-250);
           metrics?.cast(ST.castAttempts,id,currentPace());
+          thAnimConfirm(id);
         }
         return invokeNative(native,this,arguments);
       }
@@ -4913,6 +5059,7 @@ __esmLocal257=selectBasic;
         if(tqFive?.active()&&catalogBasicId(id)){ST.casts.at(-1).basicCast=true;ST.casts.at(-1).mixedBasic=true;const index=tqFive.ids().indexOf(id);if(index>=0)mixed.rotationCursor=(index+1)%tqFive.ids().length;}
 
         metrics?.cast(ST.castAttempts,id,currentPace());
+        thAnimConfirm(id);
 
         if(ST.casts.length>250)ST.casts.splice(0,ST.casts.length-250);
 
@@ -4950,7 +5097,7 @@ __esmLocal266=bind;
   }
   function scanMatePart(entity,name){const key=W._d?._Yct?.[name];return key?entity?.getComponent?.(key):null;}
   function scanMateLive(entity){const hp=prop(entity,'hp');return !!entity&&entity.isValid!==false&&Number(prop(entity,'status'))!==1024&&(!Array.isArray(hp)||Number(hp[0])>0);}
-  function scanMateVariety(id){try{return Number(W._ft?._nY?.ins?.getSkillVariety?.(Number(id))||0);}catch(_){return 0;}}
+  function scanMateVariety(id){try{return Number(W._ft?._nY?.ins?.getSkillVariety?.(Number(id))||0);}catch(_){__getKVPV20()?.diagnostics?.record?.(_);return 0;}}
   function scanMatePick(selector){
     const now=Date.now(),rows=[...(selector?._rtt??[]),...(selector?._wet??[])];
     const ready=rows.find(row=>Number(row?.[0])>0&&Number(row?.[1])<now&&scanMateVariety(row[0])!==2&&scanMateVariety(row[0])!==3);
@@ -5023,11 +5170,7 @@ __esmLocal266=bind;
     // nothing" was permanently off. Suppress only while the pose is really
     // playing (or the cap has not expired), and release the flag here when it is
     // not, so the watchdog comes back as soon as the animation ends.
-    if(ST.thAnimAt>0){
-      const waited=now-Number(ST.thAnimAt);
-      if(waited<Math.max(0,Number(CFG.thAnimMaxMs)||2500)&&animationPlaying(r?.c))return false;
-      ST.thAnimAt=0;
-    }
+    if(thAnimHolding(now,r?.c))return false;
     if(W._Ba?._rJ?._O$?.ins?.isDead===true)return false;
     const target=r?.c?.target;
     if(!target||Number(prop(target,'type'))===4)return false;
@@ -5885,7 +6028,8 @@ __esmLocal299=status;
       // publish the two facts separately: is the pose actually playing, and how
       // old is the gate.
       posePlaying:animationPlaying(role().c)===true,animGateAgeMs:ST.thAnimAt>0?Date.now()-Number(ST.thAnimAt):0,
-      animWaits:ST.thAnimWaits??0,animTimeouts:ST.thAnimTimeouts??0,animCapMs:Math.max(0,Number(CFG.thAnimMaxMs)||2500),animIdleMs:ST.thIdleMs??0,lastBasicCastAt:ST.lastBasicCastAt??0},
+      animWaits:ST.thAnimWaits??0,animTimeouts:ST.thAnimTimeouts??0,animSkillId:Number(ST.thAnimId)||0,animConfirmed:ST.thAnimConfirmed===true,animConfirmBoundMs:thAnimConfirmBoundMs(),animUnconfirmedReleases:Number(ST.thAnimUnconfirmedReleases)||0,animAborts:Number(ST.thAnimAborts)||0,animCapMs:Math.max(0,Number(CFG.thAnimMaxMs)||2500),animIdleMs:ST.thIdleMs??0,lastBasicCastAt:ST.lastBasicCastAt??0},
+      hpGate:hpGateStatus(),
       hitRotate:{enabled:hitRotate.enabled,phase:hitRotate.phase,basicAt:hitRotate.basicAt,blockSize:basicRotation().length,lastTh:hitRotate.lastTh,hits:hitRotate.hits,switches:hitRotate.switches,thCasts:hitRotate.thCasts,basicCasts:hitRotate.basicCasts,fallbacks:hitRotate.fallbacks},cooldownForce:{enabled:cooldownForce.enabled,nativeCooldown:true},basicHitQuota:mixed.hitQuota,basicAskMs:CFG.basicAskMs,basicGapSkips:Number(ST.basicGapSkips)||0,basicCommits:Number(ST.basicCommits)||0,
       // basicGapMsPerCast answers "is the 500 ms floor actually costing damage?"
       // in one number, without an A/B run. basicGapSkips counts scan ticks that
@@ -6208,7 +6352,7 @@ __esmLocal398=recoverFarRing;
 
   function rememberCentreBoss(target,scope){
     if(!target||!FAR_RING_SCOPES.includes(String(scope?.kind??'')))return;
-    try{if(__callKVPV1(target)!==true)return;}catch(_){return;}
+    try{if(__callKVPV1(target)!==true)return;}catch(_){__getKVPV20()?.diagnostics?.record?.(_);return;}
     // Both towers accept any live monster as eligible. Never use a stray add
     // as the centre anchor, and never let an identity change re-arm the probe.
     const kind=String(scope?.kind??'');
@@ -6216,7 +6360,7 @@ __esmLocal398=recoverFarRing;
       const occ=Number(prop(target,'occ'));
       if(Number.isFinite(occ)&&occ>0&&typeof W._ft?._tY?.ins?.isBoss==='function'){
         let nativeBoss=false;
-        try{nativeBoss=W._ft._tY.ins.isBoss(occ)===true;}catch(_){}
+        try{nativeBoss=W._ft._tY.ins.isBoss(occ)===true;}catch(_){__getKVPV20()?.diagnostics?.record?.(_);}
         if(!nativeBoss)return;
       }
     }
@@ -6572,7 +6716,7 @@ __esmLocal355=setBasicPace;
     if(config.animMaxMs!==undefined){
       const n=Number(config.animMaxMs);
       if(!Number.isFinite(n)||n<0||n>10000)throw Error('TH animation wait cap must be 0..10000 ms');
-      CFG.thAnimMaxMs=n;if(n===0)ST.thAnimAt=0;
+      CFG.thAnimMaxMs=n;if(n===0)thAnimClear();
     }
     return {askMs:CFG.basicAskMs,holdMs:CFG.basicRetryMs,animMaxMs:CFG.thAnimMaxMs,fails:basicRetry.fails,skips:basicRetry.skips,held:[...basicRetry.hold.keys()],nativeCooldownPreserved:true};
   }
@@ -6798,7 +6942,7 @@ __esmLocal383=setTianQuanFiveBasics;
   function setTianQuanTuyetHoc(enabled=true){if(!tqFive)return {enabled:false,available:false,reason:'five_basics_profile_not_loaded'};return tqFive.setTuyetHoc(enabled);}
 __esmLocal386=setTianQuanTuyetHoc;
 
-  const api={configureCombo,comboStatus,configureTowerJump,towerJumpStatus,configureCloakIllusion,cloakIllusionStatus,configureNativeCooldown,nativeCooldownStatus,configureDamageFirst,damageFirstStatus,setLocalLogAutoClear,tianQuan4100Diagnosis,setTianQuanTuyetHocVisualSpeed,setTianQuanBasicVisualSpeed,setTianQuanVisualSpeed,setTianQuanTuyetHoc,setTianQuanTHPace,setFarAskGap,setTuyetHocPriority,setTowerBasicFirst,setHitRotate,setCooldownForce,setBasicRetry,setTargetGrace,setBasicBias,setBasicFair,setAskDedupe,setBasicNativeOrder,setTianQuanMpackExtras,setTianQuanFiveBasics,setBasicAnimationSpeed,atTqGoal:tqAtGoal,atTqCast:tqCastBand,isBasicOnly:__captureESMFunction((__esmLocal393=(()=>tqFive?.active()?(basicSolo4100Active()||!tqFive.allowsTuyetHoc()):CFG.basicOnly)),"isBasicOnly"),releaseOutsideScope,setClientPace,setScanInterval,setConfirmedTailCut,setAfterTHWait,setBasicPace,setInterleaved,setBurst,performance,dps,bossInfo,skill1008Info,version:'1.0.0',start,stop,status,report,setDistance,repairPolling,recoverFarRing,sync:tick,export:__captureESMFunction((__esmLocal394=(()=>JSON.stringify(report(),null,2))),"export"),history:__captureESMFunction((__esmLocal395=(()=>ST.history.slice())),"history")};
+  const api={configureCombo,comboStatus,configureTowerJump,towerJumpStatus,configureCloakIllusion,cloakIllusionStatus,configureNativeCooldown,nativeCooldownStatus,configureDamageFirst,damageFirstStatus,setLocalLogAutoClear,tianQuan4100Diagnosis,setTianQuanTuyetHocVisualSpeed,setTianQuanBasicVisualSpeed,setTianQuanVisualSpeed,setTianQuanTuyetHoc,setTianQuanTHPace,setFarAskGap,setTuyetHocPriority,setTowerBasicFirst,setHitRotate,setCooldownForce,setBasicRetry,setTargetGrace,setBasicBias,setBasicFair,setAskDedupe,setBasicNativeOrder,hpGateDecide,hpGateConfig,setTianQuanMpackExtras,setTianQuanFiveBasics,setBasicAnimationSpeed,atTqGoal:tqAtGoal,atTqCast:tqCastBand,isBasicOnly:__captureESMFunction((__esmLocal393=(()=>tqFive?.active()?(basicSolo4100Active()||!tqFive.allowsTuyetHoc()):CFG.basicOnly)),"isBasicOnly"),releaseOutsideScope,setClientPace,setScanInterval,setConfirmedTailCut,setAfterTHWait,setBasicPace,setInterleaved,setBurst,performance,dps,bossInfo,skill1008Info,version:'1.0.0',start,stop,status,report,setDistance,repairPolling,recoverFarRing,sync:tick,export:__captureESMFunction((__esmLocal394=(()=>JSON.stringify(report(),null,2))),"export"),history:__captureESMFunction((__esmLocal395=(()=>ST.history.slice())),"history")};
 
   ensureScanMates();
   W.KVPV_TH300=api;
