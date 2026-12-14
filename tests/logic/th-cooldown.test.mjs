@@ -244,8 +244,8 @@ test('92: poll takes min after basic, TH due in 200ms is not held ~900ms', async
   api = setup();
   api.start();
   assert.equal(casts[0]?.id, 8001);
-  assert.equal(timers[timers.length - 1].ms, 1000, 'poll = min(1000 basic pace, 30000 TH due)');
-  advance(1000);
+  assert.equal(timers[timers.length - 1].ms, 280, 'poll = min(280 basic lock pace, 30000 TH due)');
+  advance(280);
   timers[timers.length - 1].fn();
   assert.equal(casts[1]?.id, 8002, 'basic fill while TH cools, actor never idle');
   assert.ok(casts.every(c => isBasic(c.id)), 'no TH attempt inside real cooldown');

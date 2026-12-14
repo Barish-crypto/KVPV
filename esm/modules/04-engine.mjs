@@ -6891,7 +6891,7 @@ __esmLocal13=status;
 
   const dead = __captureESMFunction((__esmLocal69=(x => x === 1 || x === true)),"dead");
 
-  const common = __captureESMFunction((__esmLocal70=(() => _Ba?._$a?.SceneUtil?.isCommonScene === true)),"common");
+  const common = __captureESMFunction((__esmLocal70=(() => _Ba?._$a?.SceneUtil?.isCommonScene === true && window.KVPV_FAR_SCOPE?.status?.()?.inside !== true)),"common");
 
   const scene = __captureESMFunction((__esmLocal71=(() => Number(_Ba?._$a?.SceneUtil?.curScene))),"scene");
 
@@ -9013,7 +9013,7 @@ __esmLocal145=followDaoTri;
 
     {key:'tam_tien', name:'Tầm Tiên Vấn Đạo', action:'auto', priority:1, slots:['19:00-19:30'], days:[2,6], unlock:'Liên server đủ 30 ngày'},
 
-    {key:'thien_the', name:'Thiên Thể 8 Tầng', slots:['21:00-21:30'], days:[0,1,3,5], unlock:'Liên server đủ 30 ngày'},
+    {key:'thien_the', name:'Thiên Thể 8 Tầng', slots:['21:00-21:30'], days:[0,1,3,5], action:'auto', unlock:'Liên server đủ 30 ngày', priority:2},
 
     {key:'honghoang', name:'Hồng Hoang Bí Bảo', slots:['11:30-12:00','20:45-21:00'], action:'auto', priority:1},
 
@@ -14001,7 +14001,14 @@ __esmLocal320=updateFishTimer;
     // module from 05:00 to 17:00 VN, and pause/release outside that window.
     const vnHour=Number(vnTime()?.hour);
     if(Number.isFinite(vnHour)&&(vnHour<5||vnHour>=17)){
-      if(!job){window.KVPV?.core?.scene?.release?.('daily');tvDisable();return;}
+      if(!job){
+        // Timed evening events only; untimed daily stays 05-17h. Skip when
+        // red-dot owns progression (03 redDotTick dispatches instead).
+        if(!__getKVPV58()?.ownsProgression?.()){
+          try{if(dispatchFixedWindowV102(now(),vnTime()))return;}catch(e){}
+        }
+        window.KVPV?.core?.scene?.release?.('daily');tvDisable();return;
+      }
     }
 
     // Resuming Auto Daily while these two maps are live used to follow the

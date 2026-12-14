@@ -207,10 +207,14 @@ export function initialize(){
  const boat=__captureESMFunction((__esmLocal10=(()=>W._Ba?._htt?._stt?.inst)),"boat");
 
  function quota(d){const m=d.model(),n=Number(m?.remainTimes);return m&&Number.isFinite(n)&&n>0?n:0;}
+ function closeExpExhausted(){if(party()?.getHasTeamByType?.(2)===true&&typeof rpc()?.exitSerAreRoom==='function')rpc().exitSerAreRoom([2]);S.session=null;S.seenBattle=false;S.joinedRoom=null;S.expFailUntil=Date.now()+300000;S.reason='exp_attempts_exhausted_closed';announce();}
 __esmLocal11=quota;
 
 
  function idleReason(){const q=__getKVPV1()?.quickState?.();
+  // Thien Quan type-35 reads as common scene between waves; never start a
+  // team room (EXP panel) from inside a far-ring stage.
+  try{if(W.KVPV_FAR_SCOPE?.status?.()?.inside===true)return 'in_far_ring';}catch(_){}
   if(W._Ba?._$a?.SceneUtil?.isCommonScene!==true)return 'not_common_scene';
   if(W._Ba?._$a?._yo?.ins?.isInMission===true)return 'in_mission';
   if(user()?.isDead===true)return 'actor_dead';
@@ -557,7 +561,7 @@ __esmLocal49=attach;
 
    if(!sessionSafe()){S.reason='waiting_safe_scene_'+idleReason();return;}
 
-   if(actor===s.leader){if(!quota(d)){S.reason='no_daily_attempts';return;}if(s.type===2){s.createdAt=s.createdAt||Date.now();if(Date.now()-s.createdAt>12000){S.expFailUntil=Date.now()+30000;s.abortSent=true;if(typeof rpc()?.exitSerAreRoom==='function')rpc().exitSerAreRoom([2]);S.reason='exp_room_create_timeout';return;}if(sendRetry(s.key+'/create','creSerAreRoom',[s.type,'EXP MAIN CLONE',s.map,s.tier,0,0,0,1,false,false],2000,4)){S.reason='waiting_exp_room_create_ack';return;}S.reason=(S.actionAttempts[s.key+'/create']||0)>=4?'exp_room_create_ack_timeout_no_retry':'waiting_exp_room_create_ack';return;}send(s.key+'/create','creSerAreRoom',[s.type,'KVPV',s.map,s.tier,0,0,0,1,false,false]);S.reason='waiting_create_ack';}
+   if(actor===s.leader){if(!quota(d)){if(s.type===2)closeExpExhausted();else S.reason='no_daily_attempts';return;}if(s.type===2){s.createdAt=s.createdAt||Date.now();if(Date.now()-s.createdAt>12000){S.expFailUntil=Date.now()+30000;s.abortSent=true;if(typeof rpc()?.exitSerAreRoom==='function')rpc().exitSerAreRoom([2]);S.reason='exp_room_create_timeout';return;}if(sendRetry(s.key+'/create','creSerAreRoom',[s.type,'EXP MAIN CLONE',s.map,s.tier,0,0,0,1,false,false],2000,4)){S.reason='waiting_exp_room_create_ack';return;}S.reason=(S.actionAttempts[s.key+'/create']||0)>=4?'exp_room_create_ack_timeout_no_retry':'waiting_exp_room_create_ack';return;}send(s.key+'/create','creSerAreRoom',[s.type,'KVPV',s.map,s.tier,0,0,0,1,false,false]);S.reason='waiting_create_ack';}
 
    else {
 
@@ -623,14 +627,14 @@ __esmLocal49=attach;
 
   }
 
-  if(!quota(d)){S.reason='no_daily_attempts';return;}
+  if(!quota(d)){if(s.type===2)closeExpExhausted();else S.reason='no_daily_attempts';return;}
 
   // Native EXP room UI uses creSerAreRoom as its "start matching" action
   // while the team has fewer than four members. startTeamBossCopy is only
   // the native start action for a full four-player team.
   if(s.type===2&&ids.length<4){
    const model=d.model();if(model&&model.autoStart!==true)model.autoStart=true;
-   if(s.matching===true){S.reason='waiting_exp_match_roster';return;}
+   if(s.matching===true){s.matchingAt=Number(s.matchingAt)||Date.now();if(Date.now()-s.matchingAt>60000){if(typeof rpc()?.exitSerAreRoom==='function')rpc().exitSerAreRoom([2]);S.session=null;S.joinedRoom=null;S.expFailUntil=Date.now()+30000;S.reason='exp_match_timeout_closed';announce();return;}S.reason='waiting_exp_match_roster';return;}
    if(typeof rpc()?.creSerAreRoom!=='function'){S.reason='waiting_exp_match_rpc';return;}
    const key=s.key+'/match/'+rid;
    if(S.locks.has(key)){s.matching=true;announce();S.reason='waiting_exp_match_roster';return;}

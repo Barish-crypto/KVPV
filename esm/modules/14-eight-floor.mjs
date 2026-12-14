@@ -68,7 +68,7 @@ export function initialize(){
 
   const actor=String(W.__KVPV_OWN_ACTOR_ID||'');
 
-  const C={enabled:true,pollMs:1000,entryRetryMs:30000,maxEntriesPerDay:15,entryTimeoutMs:25000,targetRefreshMs:10000,exitRetryMs:15000,exitMaxTries:6};
+  const C={enabled:true,pollMs:1000,entryRetryMs:15000,maxEntriesPerDay:8,entryTimeoutMs:25000,targetRefreshMs:10000,exitRetryMs:15000,exitMaxTries:6};
 
   const same=carry?.actor===actor,storage='kvpv.eightfloor.completed.'+actor;let completedDay=same?carry.completedDay:'';try{completedDay=W.localStorage?.getItem(storage)||completedDay;}catch(_){}
 
@@ -108,7 +108,7 @@ __esmLocal1=clock;
 
       unlocked:W._Ba?._Do?._Ho?.inst?.getFcIsOpen?.(903)===true,
 
-      cooldownReady:Number.isFinite(serverTime)&&Number.isFinite(next)&&next<=serverTime,
+      cooldownReady:!Number.isFinite(next)||next<=0||next<=(Number.isFinite(serverTime)&&serverTime>1e12?serverTime:Date.now()),
       serverTime:Number.isFinite(serverTime)?serverTime:null,nextEnterTime:Number.isFinite(next)?next:null,
 
       floor:Number(m?.curLayer)||null,score:m?.score??null,passed:m?.isPass===true,rank:m?.getRankInfo?.()??null};}
@@ -252,16 +252,20 @@ __esmLocal12=refreshTarget;
     // Daily reports idle in Vietnamese or English depending on its controller.
     const idle=job==null||['','rảnh','ranh','idle'].includes(String(job).trim().toLowerCase());
 
-    if(!idle||__getKVPV6()?.inside?.()===true||__getKVPV5()?.status?.(false)?.running){S.reason='other_job_active';return;}
+    if(!idle){S.reason='waiting_daily_idle:'+String(job);return;}
+    if(__getKVPV6()?.inside?.()===true){S.reason='waiting_tq_scope';return;}
+    if(__getKVPV5()?.status?.(false)?.running){S.reason='waiting_boss_job';return;}
 
     if(W._Ba?._$a?.SceneUtil?.isCommonScene!==true){S.reason='outside_common_scene';return;}
 
     claim(d);
 
-    if(completedDay===d.day&&Number(d.rank?.[2])!==2&&!chestDone){completedDay='';try{W.localStorage?.removeItem(storage);}catch(_){}note('STALE-COMPLETION-CLEARED');}
+    if(completedDay===d.day&&!d.passed&&!chestDone){completedDay='';try{W.localStorage?.removeItem(storage);}catch(_){}note('STALE-COMPLETION-CLEARED');}
     if(completedDay===d.day){S.reason='completed_and_rewarded_today';return;}
 
-    if(!d.scheduled||!d.open||!d.unlocked){S.reason='waiting_schedule_server_open_unlock';return;}
+    if(!d.scheduled){S.reason='waiting_schedule_window';return;}
+    if(!d.open){S.reason='waiting_server_open';return;}
+    if(!d.unlocked){S.reason='waiting_function_903_unlock';return;}
 
     if(d.passed){S.reason='already_passed';return;}
 
@@ -269,7 +273,9 @@ __esmLocal12=refreshTarget;
 
     if(W._Ba?._cm?._q3t?.ins?.getHasTeams?.()){S.reason='in_team';return;}
 
-    if(!d.cooldownReady||time-S.lastEntry<C.entryRetryMs||S.attempts>=C.maxEntriesPerDay){S.reason='entry_cooldown_or_limit';return;}
+    if(S.attempts>=C.maxEntriesPerDay){S.reason='entry_attempt_limit_today';return;}
+    if(!d.cooldownReady){S.reason='waiting_native_enter_cooldown';return;}
+    if(time-S.lastEntry<C.entryRetryMs){S.reason='entry_retry_backoff';return;}
 
     if(typeof sceneRpc()?.rqEtScene!=='function'){
       S.reason='native_entry_api_unavailable';return;

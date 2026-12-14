@@ -233,10 +233,18 @@ __esmLocal10=receive;
  // and write this one stamp, so a single internal STOP re-arms the far ring once
  // instead of starting Tian Quan twice and resetting lastTianQuanKey.
  const MODE_REARM_COOLDOWN_MS=2000;
- const REARM_FILES=new Set(['21-quick-use.js','22-confirm-popups.js','74-tien-ton-native-auto.js','75-dragon-boat-auto.js','05-event-manager.js','23-beast-island.js','62-event-priority.js']);
+ const REARM_FILES=new Set(['21-quick-use.js','22-confirm-popups.js','74-tien-ton-native-auto.js','75-dragon-boat-auto.js','05-event-manager.js','23-beast-island.js','62-event-priority.js','24-summon-boss.js','25-rune-boss.js','14-eight-floor.js','09-combat-engine.js']);
+ // Rearm backoff: a module that self-stops again right after start() (its
+ // own safety/context gate) must not be restarted every 1s tick — that
+ // start/stop loop is the flapping seen in the monitor. One rearm attempt
+ // per file per 15s; profile-off (user toggle) never rearms.
+ const rearmAt=new Map(),REARM_COOLDOWN_MS=15000;
  function selfStopped(file,apis){
   if(!REARM_FILES.has(file))return false;
-  return apis.some(api=>typeof api?.start==='function'&&api?.status?.()?.enabled===false);
+  if(Date.now()-(rearmAt.get(file)||0)<REARM_COOLDOWN_MS)return false;
+  const stopped=apis.some(api=>typeof api?.start==='function'&&api?.status?.()?.enabled===false);
+  if(stopped)rearmAt.set(file,Date.now());
+  return stopped;
  }
  function modeNeedsRestart(file,api){
   if(file!=='11-auto-tianquan.js'||typeof api?.start!=='function')return false;

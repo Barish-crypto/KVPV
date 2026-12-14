@@ -1939,8 +1939,15 @@ export function initialize() {
     }
     __esmLocal19 = owned;
 
+    // Thien Quan (Thien Kiep stage, type-35) reads as a common scene and
+    // isInMission flickers off between waves, so common+not-mission alone
+    // made red-dot/adventure think the actor was idle inside the stage:
+    // adventure opened its objective panel (live: Pho Ban EXP, 0/2) over
+    // the fight and never closed it. Far-ring inside is never idle/safe.
+    function inFarRing() { try { return W.KVPV_FAR_SCOPE?.status?.()?.inside === true; } catch { return false; } }
     function svipContext(allowCommonMission) {
       const scene = W._Ba?._$a?.SceneUtil, actor = W._Ba?._$a?._yo?.ins;
+      if (inFarRing()) return false;
       if (scene?.isCommonScene !== true || W.KVPV?.core?.scene?.status?.()?.owner) return false;
       if (actor?.isInMission !== true) return true;
       // Tiên Phủ may leave isInMission set while the client is already back in a
@@ -6682,6 +6689,17 @@ export function initialize() {
       T._onEvent ??= __captureESMFunction((__esmLocal435 = (function (data) { const id = String(data?.[0]?.[0] ?? ''), pending = T.pending.get(id); if (pending?.kind === 'mini') pending.acked = true; })), "_onEvent");
       try { if (!T.notifyReady && typeof W._Sa?.notify?.on === 'function' && typeof W._Sa?.notify?.off === 'function') { W._Sa.notify.on(5475, T, T._onEvent); T.notifyReady = true; } } catch { }
       if (!T.enabled || !owned()) { T.blocking = false; T.reason = 'waiting_actor'; return; }
+      // A panel we opened for an objective must not stay up forever (live:
+      // Pho Ban EXP 0/2 sat over Thien Quan >2 min, blocking everything).
+      // Close only the exact panel id we opened, after a bounded wait for
+      // server progress; a panel the user opened themselves is untouched.
+      if (T.openedPanel) {
+        if (ui()?.isOpened?.(T.openedPanel.id) !== true) T.openedPanel = null;
+        else if (Date.now() - T.openedPanel.at > 20000) {
+          try { ui()?.close?.(T.openedPanel.id); } catch { }
+          T.openedPanel = null; T.blocking = false; T.reason = 'objective_panel_timeout_closed'; return;
+        }
+      }
       const m = model(), r = rpc(); if (!m || !Array.isArray(m.evtLst)) { T.blocking = false; T.reason = 'waiting_model'; return; }
       const list = rows();
       for (const [id, pending] of T.pending) { const row = list.find(__captureESMFunction((__esmLocal436 = (row => String(row[0]) === id)), "")); if (!row || signature(row) !== pending.before) { T.pending.delete(id); T.confirmed++; S.confirmed++; } }
@@ -6697,7 +6715,7 @@ export function initialize() {
       if (!r) { T.blocking = T.pending.size > 0; T.reason = 'waiting_model'; return; }
       // The in-game "xong nhanh" button is visible only when the native
       // privilege state is 2; phu account (state 0) keeps the manual workflow.
-      const idleNow = () => W._Ba?._$a?.SceneUtil?.isCommonScene === true && W._Ba?._$a?._yo?.ins?.isInMission !== true && W._Ba?._$a?._yo?.ins?.isInArena !== true && W._Ba?._cm?._q3t?.ins?.getHasTeams?.() !== true && W._Ba?._cm?._vJ?.ins?.isHaveRoom !== true && W._Ba?._of?._x_t?.ins?.haveTeam !== true && !W.KVPV?.core?.scene?.status?.()?.owner && __getKVPV3()?.quickState?.()?.job === 'rảnh';
+      const idleNow = () => !inFarRing() && W._Ba?._$a?.SceneUtil?.isCommonScene === true && W._Ba?._$a?._yo?.ins?.isInMission !== true && W._Ba?._$a?._yo?.ins?.isInArena !== true && W._Ba?._cm?._q3t?.ins?.getHasTeams?.() !== true && W._Ba?._cm?._vJ?.ins?.isHaveRoom !== true && W._Ba?._of?._x_t?.ins?.haveTeam !== true && !W.KVPV?.core?.scene?.status?.()?.owner && __getKVPV3()?.quickState?.()?.job === 'rảnh';
       if (Number(W._Ba?.__W?._$J?.inst?.getPrigeState?.(1)) === 2 && typeof m?.getAllIds === 'function' && typeof r?.onKeyFinshAdventure === 'function' && idleNow()) {
         const ids = m.getAllIds() ?? [];
         let sent = 0;
@@ -6736,7 +6754,7 @@ export function initialize() {
       if (game && typeof ui()?.open === 'function') { const key = 'mini/' + game[0]; if (!T.navigated.has(key)) { T.navigated.add(key); ui().open(247, game); T.blocking = true; T.reason = 'opened_minigame'; return; } }
       for (const row of list) if (Number(row[1]) === 1 && Number(row[4]) !== 1 && Number(row[7]) > 0) {
         const cfg = W._ft?._$Ah?.ins?.getCfgById?.(row[7]), fc = Number(cfg?.[3]), win = fc > 0 ? W._Sa?.getWindowCfgByFcId?.(fc) : null, id = Number(win?.[0]), key = row[0] + '/' + row[7];
-        if (Number.isSafeInteger(id) && id > 0 && typeof ui()?.open === 'function' && !T.navigated.has(key)) { T.navigated.add(key); if (W._Ba?._iB?.ChatTool?.isChatPanel?.(id)) { if (W._Ba?._iB?._C$?.instance) W._Ba._iB._C$.instance.openPanelId = 246; ui().open(id, Number(row[7]) === 23 ? 2 : 0); } else ui().open(id); T.blocking = false; T.reason = 'opened_objective_wait_server_progress'; return; }
+        if (Number.isSafeInteger(id) && id > 0 && typeof ui()?.open === 'function' && !T.navigated.has(key)) { T.navigated.add(key); if (W._Ba?._iB?.ChatTool?.isChatPanel?.(id)) { if (W._Ba?._iB?._C$?.instance) W._Ba._iB._C$.instance.openPanelId = 246; ui().open(id, Number(row[7]) === 23 ? 2 : 0); } else ui().open(id); T.openedPanel = { id, at: Date.now(), key }; T.blocking = false; T.reason = 'opened_objective_wait_server_progress'; return; }
       }
       T.blocking = T.pending.size > 0; T.reason = T.pending.size ? 'waiting_event_ack_no_retry' : 'waiting_objective_or_event';
     }

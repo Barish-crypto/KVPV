@@ -379,8 +379,11 @@ __esmLocal11=expeditionFinalBoss;
   // all three far rings, so leaving this on by default stopped the Linh Lung
   // auto-arm and the Phù Văn module on every fresh tab.
   // configure({enabled:true}) still pauses both towers without a reload.
-  // User order 2026-12-12: 22:00-05:00 VN is idle time -> Thiên Quan only.
-  const TQ_FOCUS={enabled:false,linhLung:false,phuVan:false,nightAuto:true};
+  // User order 2026-12-14: every module stays continuously ON, day and
+  // night. The old 22:00-05:00 Thiên-Quan-only window made monitor rows
+  // flap to TẮT (night_tq_only) while modules were still enabled, so it is
+  // opt-in now: KVPV_TQ_FOCUS.configure({nightAuto:true}) restores it.
+  const TQ_FOCUS={enabled:false,linhLung:false,phuVan:false,nightAuto:false};
   function nightTqOnly(){
     if(TQ_FOCUS.nightAuto!==true)return false;
     const vnHour=(new Date().getUTCHours()+7)%24;
