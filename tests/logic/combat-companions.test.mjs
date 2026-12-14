@@ -34,3 +34,17 @@ test('status per companion', () => {
   assert.match(src, /reasonByCompanion/);
   assert.match(src, /rejectedByCompanion/);
 });
+test('common gate self-heals: dynamic actor, scan always scheduled, start()', () => {
+  assert.match(src, /function refreshActor\(\)/);
+  assert.match(src, /applySkillPackage\(\);sync\(\);scheduleScan\(nextScanInterval\(\)\);/);
+  assert.doesNotMatch(src, /if\(owned\(\)\)scheduleScan/);
+  assert.match(src, /function start\(\)\{S\.enabled=true;/);
+  assert.match(src, /scanTimerAlive:S\.timer!==null/);
+});
+test('claim arbitration absent does not silence all companions', () => {
+  assert.match(src, /typeof claimFn==='function'&&claimFn\(/);
+});
+test('desktop control rearms companion module', () => {
+  const ctl = readFileSync(path.join(ROOT, 'esm/modules/72-desktop-control.mjs'), 'utf8');
+  assert.match(ctl, /REARM_FILES=new Set\(\[[^\]]*'50-companion-combat\.js'\]/);
+});
