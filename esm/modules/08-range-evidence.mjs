@@ -818,7 +818,10 @@ export function initialize(){
   // floor for compatibility but never schedule below the current ask gap, so
   // the visual governor's throttling also reduces timer pressure.
   // tick() reschedules when this value changes on far-ring entry/exit.
-  const effectiveScanMs=(kind)=>Math.max(Number(CFG.scanMs)||1,askGap(kind));
+  // During a centre tap the in->out leg change must land immediately, not
+  // one ask-gap later: poll at 1 ms only while the bounded tap is active.
+  const effectiveScanMs=(kind)=>ST?.centerTap?.active===true?1:
+    Math.max(Number(CFG.scanMs)||1,askGap(kind));
   // Hard native-cast rate cap. The server drops the session when the client is
   // held in a cooldown state: the game itself throws
   // "冷却状态中已持续10秒 : mapid=1009, isCooldown=true" and the socket then dies.
@@ -5526,6 +5529,25 @@ __esmLocal266=bind;
       listen(r.c.target);
       observeApexRhythm(ST.targetKey,prop(r.a,'hp')?.[0]);
       observePilot4100();
+
+      // Far-ring pre-cast positioning (Abigail, 2026-12-15): Linh Lung /
+      // Phù Văn / Thiên Quan must touch the boss centre, run straight back
+      // out to the far ring and stand there, only then cast. Reuse the
+      // bounded centre-tap sequence (native moveTo in, radial moveTo out to
+      // the goal band) once per boss/wave before the first cast; the cast
+      // paths below stay gated while it runs. Transforming / gated scopes
+      // make centreTapTick return false and casting proceeds from the ring
+      // as before, so this can never park the actor.
+      if(targetEligible&&!stageWave&&
+         FAR_RING_SCOPES.includes(String(scope?.kind??''))){
+        const preKey='precast/'+String(scope.kind)+'/'+scene()+'/'+
+          centreWaveKey(scope)+'/'+String(bossKey??'');
+        if(ST.centerTap.doneKey!==preKey&&
+           centreTapTick(r,scope,r.c.target,preKey)){
+          ST.lastReason='precast_centre_'+String(ST.centerTap.phase||'in');
+          return;
+        }
+      }
 
       
 
