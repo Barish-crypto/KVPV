@@ -76,6 +76,9 @@ export function bossDodgeLearnDelays(casts=[],impacts=[],opts={}){
     arr.push(at);
   }
   for(const arr of hits.values())arr.sort((a,b)=>a-b);
+  // Impact indexes are per skill: `hits` is keyed by skill id, so a bare
+  // index in `used` let skill A's first impact consume skill B's first
+  // impact too and starved B of samples. Key by skill:index.
   const used=new Set();
   const models=new Map();
   const ordered=[...casts].filter(c=>Number.isFinite(bdNum(c?.at,NaN))&&bdSkillOf(c)>0)
@@ -88,14 +91,14 @@ export function bossDodgeLearnDelays(casts=[],impacts=[],opts={}){
     const arr=hits.get(id)||[];
     let delay=null,pick=-1;
     for(let i=0;i<arr.length;i++){
-      if(used.has(i))continue;
+      if(used.has(id+':'+i))continue;
       const d=arr[i]-at;
       if(d<cfg.minDelayMs)continue;
       if(d>cfg.maxDelayMs)break;
       delay=d;pick=i;break;
     }
     if(delay===null)continue;
-    used.add(pick);
+    used.add(id+':'+pick);
     m.lastCastAt=at;
     m.delays.push(delay);
     if(m.delays.length>6)m.delays.shift();
@@ -6936,7 +6939,7 @@ __esmLocal13=status;
 
       if (shared && typeof shared.hour === 'string') return shared;
 
-    } catch (_) {}
+    } catch (_) { __getKVPV94()?.diagnostics?.record?.(_); }
 
     // Reuse the shared VN_CLOCK_FMT (same locale/options superset) instead of building
     // a second formatter on every fallback call.
@@ -14575,7 +14578,7 @@ __esmLocal359=status;
   // every guard call (limit/pluginReady/vnMinute/arena probe). VN has no DST, so the
   // hour/minute/second bucket stamps below flip exactly on the real boundary.
   let kvpvVnHourStamp=-1,kvpvVnHourText='',kvpvVnMinuteStamp=-1,kvpvVnMinuteValue=-1,
-    kvpvVnSecStamp=-1,kvpvVnDayText='',kvpvVnSecMinute=-1,kvpvVnSecValue=-1;
+    kvpvVnSecStamp=-1,kvpvVnDayText='',kvpvVnSecMinute=-1,kvpvVnSecValue=-1,kvpvVnFmt=null;
   function kvpvVnHourKey(){
     const stamp=Math.floor(Date.now()/3600000);
     if(stamp!==kvpvVnHourStamp){kvpvVnHourStamp=stamp;
@@ -14585,14 +14588,16 @@ __esmLocal359=status;
   function kvpvVnMinuteOfDay(){
     const stamp=Math.floor(Date.now()/60000);
     if(stamp!==kvpvVnMinuteStamp){kvpvVnMinuteStamp=stamp;
-      const p=Object.fromEntries(Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Ho_Chi_Minh',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).map(__captureESMFunction((__esmLocal372=(x=>[x.type,x.value])),"")));
+      kvpvVnFmt=kvpvVnFmt||new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+      const p=Object.fromEntries(kvpvVnFmt.formatToParts(new Date()).map(__captureESMFunction((__esmLocal372=(x=>[x.type,x.value])),"")));
       kvpvVnMinuteValue=Number(p.hour)*60+Number(p.minute);}
     return kvpvVnMinuteValue;
   }
   function kvpvVnSecondParts(){
     const stamp=Math.floor(Date.now()/1000);
     if(stamp!==kvpvVnSecStamp){kvpvVnSecStamp=stamp;
-      const p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).map(__captureESMFunction((__esmLocal2578=(x=>[x.type,x.value])),"")));
+      kvpvVnFmt=kvpvVnFmt||new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+      const p=Object.fromEntries(kvpvVnFmt.formatToParts(new Date()).map(__captureESMFunction((__esmLocal2578=(x=>[x.type,x.value])),"")));
       kvpvVnDayText=`${p.year}-${p.month}-${p.day}`;kvpvVnSecMinute=Number(p.hour)*60+Number(p.minute);kvpvVnSecValue=Number(p.second);}
     return {key:kvpvVnDayText,minute:kvpvVnSecMinute,sec:kvpvVnSecValue};
   }
