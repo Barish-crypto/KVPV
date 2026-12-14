@@ -10,13 +10,19 @@ rem  Cac co duoi day tat han co che do. Phai dong HET Edge truoc khi chay file
 rem  nay, neu khong tab game se nam trong process cu va van bi throttle.
 rem ===========================================================================
 set "EDGE=C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
-set "PROFILE=C:/Users/admin/.kvpv-edge-link"
+set "PROFILE=%USERPROFILE%\.kvpv-edge-link"
 rem CDP chi nghe tren loopback. Doi port: set KVPV_CDP_PORT truoc khi chay
 rem va chay monitor voi cung KVPV_CDP_PORT (mac dinh 9222).
 if not defined KVPV_CDP_PORT set "KVPV_CDP_PORT=9222"
 set "FLAGS=--remote-debugging-address=127.0.0.1 --remote-debugging-port=%KVPV_CDP_PORT% --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-features=IntensiveWakeUpThrottling,CalculateNativeWinOcclusion"
-set "ACC1=https://play.choingay.vn/1046?platform=pc&gg_id=3495fd15a0a1f981&mode=google"
-set "ACC2=https://play.choingay.vn/1046?platform=pc&gg_id=3495fdcf53b37981&mode=google"
+rem gg_id la dinh danh tai khoan, KHONG commit len repo. Dat trong file local
+rem kvpv-accounts.local.bat (da gitignore) hoac bien moi truong KVPV_GG_ID_1/2.
+rem Mau: kvpv-accounts.example.bat
+if exist "%~dp0kvpv-accounts.local.bat" call "%~dp0kvpv-accounts.local.bat"
+if not defined KVPV_GG_ID_1 goto :thieu_config
+if not defined KVPV_GG_ID_2 goto :thieu_config
+set "ACC1=https://play.choingay.vn/1046?platform=pc&gg_id=%KVPV_GG_ID_1%&mode=google"
+set "ACC2=https://play.choingay.vn/1046?platform=pc&gg_id=%KVPV_GG_ID_2%&mode=google"
 
 if not exist "%EDGE%" (
   echo [KVPV] Khong thay msedge.exe tai "%EDGE%".
@@ -36,3 +42,10 @@ start "" "%EDGE%" --user-data-dir="%PROFILE%" %FLAGS% --profile-directory=Defaul
 timeout /t 4 /nobreak >nul
 start "" "%EDGE%" --user-data-dir="%PROFILE%" %FLAGS% --profile-directory="Profile 3" "%ACC2%"
 exit /b 0
+
+:thieu_config
+echo [KVPV] Chua co gg_id tai khoan.
+echo [KVPV] Copy kvpv-accounts.example.bat thanh kvpv-accounts.local.bat roi dien gg_id cua 2 acc vao.
+echo [KVPV] File local nay da duoc gitignore, khong bi day len GitHub.
+pause
+exit /b 1

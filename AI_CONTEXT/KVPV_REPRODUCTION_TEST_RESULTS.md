@@ -83,7 +83,7 @@ Sau khi sửa harness: 28/28 PASS. Không có dòng source production nào thay 
 ## 5. Lệnh chạy lại
 
 ```bash
-cd C:/Users/admin/Downloads/KVPV_TU_DONG_GITHUB_EXTENSION_FULL/KVPV_TU_DONG_GITHUB_EXTENSION
+cd C:/Users/<USER>/Downloads/KVPV_TU_DONG_GITHUB_EXTENSION_FULL/KVPV_TU_DONG_GITHUB_EXTENSION
 node tests/forensic/kvpv-forensic-tests.mjs
 ```
 

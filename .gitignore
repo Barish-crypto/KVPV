@@ -35,3 +35,14 @@ PROJECT_RESEARCH_REPORT.md
 .workbuddy-ai/glyph_montage.py
 .workbuddy-ai/accuracy_crop.py
 health_check_output.txt
+
+# Personal account config / identifiers - NEVER publish
+kvpv-accounts.local.bat
+
+# WorkBuddy local memory (whole dir, not just output)
+.workbuddy-ai/
+
+# Native host generated per-machine by install.ps1 - never commit
+edge-addon/native/KvpvNativeHost.exe
+edge-addon/native/host-manifest.json
+edge-addon/native/node-path.txt
