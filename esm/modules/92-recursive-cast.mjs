@@ -58,7 +58,7 @@ export function initialize(){
     hitWin:{enabled:false,n:4,nLocked:false,hits:[],pending:false,retargets:0,ok:0,fail:0,lastAt:0,minGapMs:2000,lastResult:''},
     still:{x:null,y:null,at:0,still:false},
     selfStill:{x:null,y:null,at:0,still:false},
-    pairStill:false,
+    pairStill:false,pairStillBasicFills:0,
     targetType:null,
     lastTargetKind:0,
     agent:{starts:0,rearms:0,delegates:0}
@@ -464,7 +464,19 @@ export function initialize(){
     if(S.mode==='weave'||S.mode==='all'){
       const th=Number(pickTuyetHoc(selector));
       if(th>0)skill=th;
-      else if(S.pairStill)return {ok:false,reason:'pair_still_th_only'};
+      else if(S.pairStill){
+        // Standing pair used to refuse EVERY slot once no ult was ready, so a
+        // tower with all TH cooling sat idle. Basic has no cooldown: allow one
+        // paced basic per BASIC_GAP_MS (1s) instead of none. The pace - not a
+        // blanket ban - is what keeps the still-pair from spamming and dropping
+        // the account. TH always wins when one is castable, so the 5+8 weave
+        // is preserved and the actor is never empty-handed during TH recovery.
+        if(basicPaceLeft()>0)return {ok:false,reason:'pair_still_basic_pace'};
+        const b=Number(pickBasic(selector));
+        if(!(b>0))return {ok:false,reason:'pair_still_no_basic'};
+        S.pairStillBasicFills=(Number(S.pairStillBasicFills)||0)+1;
+        skill=b;
+      }
       else if(basicPaceLeft()>0)return {ok:false,reason:'basic_pace'};
       else skill=Number(S.mode==='weave'?pickBasic(selector):pickSkill(selector));
     }else if(S.mode==='basic'&&S.pairStill){
@@ -719,6 +731,7 @@ export function initialize(){
       hitRetarget:S.hitWin.enabled,hitWindowN:hitWindowN(),hitWindowMs:hitWindowMs(),hitWinLocked:S.hitWin.nLocked,hitWinCount:S.hitWin.hits.length,
       hitRetargets:S.hitWin.retargets,hitRetargetOk:S.hitWin.ok,hitRetargetFail:S.hitWin.fail,hitWinLast:S.hitWin.lastResult,
       targetStill:S.still.still,selfStill:S.selfStill.still,pairStill:S.pairStill,
+      pairStillBasicFills:Number(S.pairStillBasicFills)||0,
       best:S.best,tuneReason:S.tuneReason,agent:{...S.agent},
       lastSkill:S.lastSkill,lastAt:S.lastAt,distance:S.distance,
       targetType:S.targetType,lastTargetKind:S.lastTargetKind,

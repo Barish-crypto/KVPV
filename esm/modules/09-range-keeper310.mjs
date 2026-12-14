@@ -61,7 +61,7 @@ export function initialize(){
 const W=window,actor=String(W.__KVPV_OWN_ACTOR_ID||''),prev=__getKVPV5();
 prev?.stop?.();
 const C={distance:310,tolerance:2,pollMs:250,minMoveMs:800,stallMs:1200,stallEpsilon:0.5,stallDetourRad:Math.PI/6,resyncMs:15000,resyncCooldownMs:30000,resyncStopRadius:20,resyncExitMs:20000,resyncExitCooldownMs:15000};
-const S={enabled:false,timer:null,lastMoveAt:0,moves:0,distance:null,scope:'OUTSIDE',reason:'off',error:'',lastScopeAt:0,hpPct:null,retreats:0,ownMovePending:false,arrivalStops:0,stallStops:0,stallRetries:0,stallAngle:0,stallLast:null,resyncs:0,resyncMisses:0,resyncStartAt:0,resyncAnchorKey:'',resyncCooldownUntil:0,anchorAt:0,anchorCache:null,resyncTap:false,resyncTouchedAt:0,resyncAnchorPos:null,resyncExits:0,lastBossPos:null};
+const S={enabled:false,timer:null,lastMoveAt:0,moves:0,distance:null,scope:'OUTSIDE',reason:'off',error:'',lastScopeAt:0,hpPct:null,retreats:0,ownMovePending:false,arrivalStops:0,stallStops:0,stallRetries:0,stallAngle:0,stallLast:null,resyncs:0,resyncMisses:0,resyncStartAt:0,resyncAnchorKey:'',resyncCooldownUntil:0,anchorAt:0,anchorCache:null,resyncTap:false,resyncTouchedAt:0,resyncAnchorPos:null,resyncExits:0,lastBossPos:null,ringRecoveryFixAt:0,ringRecoveryFixes:0};
 const FAR_KINDS=new Set(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
 const owned=__captureESMFunction((__esmLocal1=(()=>actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
 const pos=__captureESMFunction((__esmLocal2=(o=>{const p=o?.property?.get?.('position');return Number.isFinite(Number(p?.x))&&Number.isFinite(Number(p?.y))?{x:Number(p.x),y:Number(p.y)}:null;})),"pos");
@@ -454,6 +454,20 @@ function tick(){
   if(W.KVPV_MOVE_ATTACK?.ringRecovery?.()===true){
    if(ownPath){ownPath=null;S.ownMovePending=false;}
    ringRecoveryHolds++;S.reason='ring_recovery_owner';return;
+  }
+  // Self-heal the standstill handoff: 08 owns the radial waypoint, but when
+  // the actor is pulled well inside the cast band (measured d=49 on THIEN_QUAN)
+  // and no recovery window is open, nothing asks it to withdraw, so TH is
+  // refused by inside_threshold while the keeper says stand_still_scope.
+  // Ask the existing owner once per 10 s; no new mover and no bypass of the
+  // manual/UI/dead gates already checked at the top of tick().
+  if(d<hold-40){
+   const now=Date.now();
+   if(now-Number(S.ringRecoveryFixAt||0)>10000){
+    S.ringRecoveryFixAt=now;S.ringRecoveryFixes=(Number(S.ringRecoveryFixes)||0)+1;
+    W.KVPV_MOVE_ATTACK?.beginRingRecovery?.();
+    S.reason='ring_recovery_requested_too_close';return;
+   }
   }
   stopOwnPath();S.reason='stand_still_scope';return;
  }

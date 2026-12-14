@@ -59,7 +59,7 @@ export function initialize(){
     // "exit" per real departure from a TQ instance, one "enter" per accepted
     // entry press. Those three numbers are the only proof that Thiên Quan is
     // actually cycling instead of standing still.
-    loop:{stages:0,exits:0,enters:0,lastAt:0,wasInside:false,key:''},
+    loop:{stages:0,exits:0,enters:0,lastAt:0,wasInside:false,insideKey:'',key:''},
     autoLatch:{key:'',since:0,at:0,clears:0}};
   function stageWave(){
     const m=W._Ba?._Co?._Mo?.ins;
@@ -188,10 +188,19 @@ export function initialize(){
     // One exit per real departure from a TQ instance. `wasInside` is the only
     // thing that can tell "we just left the stage" apart from "we were never in
     // it", which is what the loop counter has to report.
-    if(String(scope?.kind??'')===STAGE_KIND&&scope?.inside===true){
-      autoVuot.loop.wasInside=true;
+    // All three far rings are instances. Counting exits only for THIEN_QUAN
+    // made Linh Lung / Phu Van report zero departures forever, so "entered but
+    // never left" could not be told from "never entered". Track the scope key:
+    // a direct TQ -> Linh Lung handoff is also one exit, not a missing one.
+    const insideFar=FAR_SCOPES.includes(String(scope?.kind??''))&&scope?.inside===true;
+    if(insideFar){
+      if(autoVuot.loop.wasInside&&autoVuot.loop.insideKey&&autoVuot.loop.insideKey!==String(scope.kind)){
+        autoVuot.loop.exits++;autoVuot.loop.lastAt=Date.now();
+      }
+      autoVuot.loop.wasInside=true;autoVuot.loop.insideKey=String(scope.kind);
     }else if(autoVuot.loop.wasInside){
-      autoVuot.loop.wasInside=false;autoVuot.loop.exits++;autoVuot.loop.lastAt=Date.now();
+      autoVuot.loop.wasInside=false;autoVuot.loop.insideKey='';
+      autoVuot.loop.exits++;autoVuot.loop.lastAt=Date.now();
     }
     if(scope?.inside!==true){
       if(enterFromCommon(scope))return;
@@ -419,7 +428,8 @@ export function initialize(){
         settleMs:settle,settleInMs:at?Math.max(0,settle-(Date.now()-at)):0,
         presses:autoVuot.pressed,entries:autoVuot.entries,mapEntries:autoVuot.mapEntries,directChallenges:autoVuot.directChallenges,commonExits:autoVuot.commonExit.count,commonRecovers:autoVuot.commonExit.recovers,lastPressAt:autoVuot.lastAt,
         loop:{stages:autoVuot.loop.stages,exits:autoVuot.loop.exits,enters:autoVuot.loop.enters,
-          inside:autoVuot.loop.wasInside,lastAt:autoVuot.loop.lastAt||null,stageKey:autoVuot.loop.key||null},
+          inside:autoVuot.loop.wasInside,insideKey:autoVuot.loop.insideKey||'',
+          lastAt:autoVuot.loop.lastAt||null,stageKey:autoVuot.loop.key||null},
         autoLatch:{clears:autoVuot.autoLatch.clears,ms:autoLatchMs(),
           heldMs:autoVuot.autoLatch.since>0?Date.now()-autoVuot.autoLatch.since:null,
           key:autoVuot.autoLatch.key||null},
