@@ -61,7 +61,7 @@ export function initialize(){
 const W=window,actor=String(W.__KVPV_OWN_ACTOR_ID||''),prev=__getKVPV5();
 prev?.stop?.();
 const C={distance:310,tolerance:2,pollMs:250,minMoveMs:800,stallMs:1200,stallEpsilon:0.5,stallDetourRad:Math.PI/6,resyncMs:15000,resyncCooldownMs:30000,resyncStopRadius:20,resyncExitMs:20000,resyncExitCooldownMs:15000};
-const S={enabled:false,timer:null,lastMoveAt:0,moves:0,distance:null,scope:'OUTSIDE',reason:'off',error:'',lastScopeAt:0,hpPct:null,retreats:0,ownMovePending:false,arrivalStops:0,stallStops:0,stallRetries:0,stallAngle:0,stallLast:null,resyncs:0,resyncMisses:0,resyncStartAt:0,resyncAnchorKey:'',resyncCooldownUntil:0,anchorAt:0,anchorCache:null,resyncTap:false,resyncTouchedAt:0,resyncAnchorPos:null,resyncExits:0,lastBossPos:null,ringRecoveryFixAt:0,ringRecoveryFixes:0};
+const S={enabled:false,timer:null,lastMoveAt:0,moves:0,distance:null,scope:'OUTSIDE',reason:'off',error:'',lastScopeAt:0,hpPct:null,retreats:0,ownMovePending:false,arrivalStops:0,stallStops:0,stallRetries:0,stallAngle:0,stallLast:null,resyncs:0,resyncMisses:0,resyncStartAt:0,resyncAnchorKey:'',resyncCooldownUntil:0,anchorAt:0,anchorCache:null,resyncTap:false,resyncTouchedAt:0,resyncAnchorPos:null,resyncExits:0,lastBossPos:null,ringRecoveryFixAt:0,ringRecoveryFixes:0,lastWaypoint:null,lastPos:null,movedSinceWaypoint:null,waypointDistance:null,moverRunning:null};
 const FAR_KINDS=new Set(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
 const owned=__captureESMFunction((__esmLocal1=(()=>actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
 const pos=__captureESMFunction((__esmLocal2=(o=>{const p=o?.property?.get?.('position');return Number.isFinite(Number(p?.x))&&Number.isFinite(Number(p?.y))?{x:Number(p.x),y:Number(p.y)}:null;})),"pos");
@@ -290,7 +290,7 @@ function resyncWalk(mover,role,now){
  // Register the core waypoint as the centre tap for this attempt's window;
  // without it 09-modes' entry guard swallows the inward path.
  registerResyncTap(x,y);
- mover.moveTo(x,y);ownPath={mover,target:null};S.ownMovePending=true;S.lastMoveAt=now;S.moves++;
+ S.lastWaypoint={x,y,at:now,from:a?{x:a.x,y:a.y}:null,why:'resync_walk'};mover.moveTo(x,y);ownPath={mover,target:null};S.ownMovePending=true;S.lastMoveAt=now;S.moves++;
  S.resyncs=(Number(S.resyncs)||0)+1;S.reason='resync_walk_to_last_boss';
  return true;
 }
@@ -345,7 +345,7 @@ function resyncExit(mover,role,target,now){
  // centre-tap window ends with it (both owners are the same movement lane).
  W.KVPV_MOVE_ATTACK?.beginRingRecovery?.();
  S.resyncTap=false;
- mover.moveTo(x,y);ownPath={mover,target:null};S.ownMovePending=true;S.lastMoveAt=now;S.moves++;
+ S.lastWaypoint={x,y,at:now,from:a?{x:a.x,y:a.y}:null,why:'resync_exit'};mover.moveTo(x,y);ownPath={mover,target:null};S.ownMovePending=true;S.lastMoveAt=now;S.moves++;
  S.resyncExits=(Number(S.resyncExits)||0)+1;S.reason='resync_exit_to_ring';
  return true;
 }
@@ -442,6 +442,8 @@ function tick(){
  const a=pos(role),b=pos(target);
  if(!a||!b){S.reason='waiting_positions';releaseHook();stopOwnPath();return;}
  const d=Math.hypot(a.x-b.x,a.y-b.y);S.distance=Math.round(d*100)/100;
+ S.lastPos={x:a.x,y:a.y};S.moverRunning=mover.running?.()===true;
+ if(S.lastWaypoint?.from){S.movedSinceWaypoint=Math.round(Math.hypot(a.x-S.lastWaypoint.from.x,a.y-S.lastWaypoint.from.y)*100)/100;S.waypointDistance=Math.round(Math.hypot(a.x-S.lastWaypoint.x,a.y-S.lastWaypoint.y)*100)/100;}
  const hold=holdDistance(scope,target,d);
  if(hold==null){S.reason='waiting_expedition_cast_distance';releaseHook();stopOwnPath();return;}
  S.holdDistance=hold;
@@ -527,12 +529,12 @@ function tick(){
  const ca=Math.cos(angle),sa=Math.sin(angle);
  const x=b.x+(ux*ca-uy*sa)*goal,y=b.y+(ux*sa+uy*ca)*goal;
  if(!Number.isFinite(x)||!Number.isFinite(y)){S.reason='invalid_waypoint';return;}
- mover.moveTo(x,y);ownPath={mover,target};S.ownMovePending=true;S.lastMoveAt=Date.now();S.moves++;S.reason=scope?.kind==='EXPEDITION'?'moving_to_expedition_cast_distance':'moving_to_310';
+ S.lastWaypoint={x,y,at:Date.now(),from:{x:a.x,y:a.y},why:'ring310'};mover.moveTo(x,y);ownPath={mover,target};S.ownMovePending=true;S.lastMoveAt=Date.now();S.moves++;S.reason=scope?.kind==='EXPEDITION'?'moving_to_expedition_cast_distance':'moving_to_310';
  }catch(e){S.error=String(e?.message??e);S.reason='error';releaseHook();stopOwnPath();}
 }
 __esmLocal6=tick;
 
-function status(){const scope=__getKVPV3()?.status?.();return {...S,actor,goal:Number.isFinite(S.holdDistance)?S.holdDistance:C.distance,tolerance:C.tolerance,timer:S.timer!==null,liveScope:scope?.kind??'UNKNOWN',liveInside:scope?.inside===true,liveMap:scope?.current??null,scopeSampleAgeMs:S.lastScopeAt?Date.now()-S.lastScopeAt:null,blockedApproaches,ringRecoveryPasses,ringRecoveryHolds,moveGuard:!!hook,stallMs:C.stallMs,stallAngleDeg:Math.round((Number(S.stallAngle)||0)*180/Math.PI),resyncTapActive:S.resyncTap===true,resyncTouchedAgeMs:S.resyncTouchedAt?Date.now()-S.resyncTouchedAt:null};}
+function status(){const scope=__getKVPV3()?.status?.();return {...S,actor,goal:Number.isFinite(S.holdDistance)?S.holdDistance:C.distance,tolerance:C.tolerance,timer:S.timer!==null,liveScope:scope?.kind??'UNKNOWN',liveInside:scope?.inside===true,liveMap:scope?.current??null,scopeSampleAgeMs:S.lastScopeAt?Date.now()-S.lastScopeAt:null,blockedApproaches,ringRecoveryPasses,ringRecoveryHolds,moveGuard:!!hook,stallMs:C.stallMs,stallAngleDeg:Math.round((Number(S.stallAngle)||0)*180/Math.PI),resyncTapActive:S.resyncTap===true,resyncTouchedAgeMs:S.resyncTouchedAt?Date.now()-S.resyncTouchedAt:null,moveDiag:{waypoint:S.lastWaypoint,pos:S.lastPos,movedSinceWaypoint:S.movedSinceWaypoint,waypointDistance:S.waypointDistance,moverRunning:S.moverRunning,blockedApproaches,stallStops:S.stallStops}};}
 __esmLocal7=status;
 
 function stop(){releaseHook();stopOwnPath();endResyncTap();S.resyncTouchedAt=0;S.enabled=false;if(S.timer!==null){(__getKVPV6()?.timers??W).clearInterval?.(S.timer);S.timer=null;}S.reason='stopped';return status();}
