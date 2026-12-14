@@ -106,3 +106,11 @@ test('EXP exhausted closes room/session, match timeout bounded', () => {
   assert.match(tc, /exp_match_timeout_closed/);
   assert.match(read('esm/modules/03-daily-core.mjs'), /EXP hết lượt/);
 });
+
+test('evening status bypasses 04 overwrite; hong native-denied + panel reasons', () => {
+  const d = read('esm/modules/03-daily-core.mjs');
+  assert.match(d, /KVPV_EVENING_STATUS/);
+  assert.match(d, /native_entry_denied_retry/);
+  assert.match(d, /panel_215_unavailable/);
+  assert.match(read('live/core.cjs'), /KVPV_EVENING_STATUS/);
+});

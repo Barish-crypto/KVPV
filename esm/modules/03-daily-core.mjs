@@ -2687,7 +2687,7 @@ __esmLocal133=hongData;
       lastRetargetCount:h.count, exitAttempts:0, reentries:0
     });
     hongReason='entry_requested';hongAttempts++;
-    enterApi.rqEtScene(h.map); // existing native call; return is NOT server ACK
+    const sentHong=enterApi.rqEtScene(h.map); if(sentHong===false||sentHong===1){hongReason='native_entry_denied_retry';due.honghoang=now()+5000;finish(false,'Hồng Hoang native chặn vào, thử lại sau 5s');return true;}
     try{window.KVPV?.actions?.recordCall?.({kind:'hong-enter',targetMap:h.map,baseline:h.count});}catch(_){__getKVPV12()?.diagnostics?.record?.(_);}
     log('🚀 Hồng Hoang: gửi yêu cầu vào map ' + h.map);
     return true;
@@ -2766,7 +2766,7 @@ __esmLocal134=startHong;
       return;
     }
     let p=h.ui?.isOpened?.(215)?h.ui.getPanelById?.(215):null;
-    if (!p || p.destroyed || !p.parent || typeof p._Igi!=='function') {
+    if (!p || p.destroyed || !p.parent || typeof p._Igi!=='function') { hongReason='panel_215_unavailable';
       if (h.ui && typeof h.ui.open==='function' &&
           t-(j.target.lastPanelOpenAt||j.at)>=1000) {
         h.ui.open?.(215);
@@ -5036,6 +5036,7 @@ __esmLocal279=lichDay;
     tuVuotIdle,
     tuVuotProgressTick:tuVuotObserve,
     stop,reset,check,status,config:C,teamStatus:__captureESMFunction((__esmLocal292=(()=>({...team,cloneId:C.tinhThanCloneId,enabled:C.enableTinhThan,members:Number(starRefs()?.model?.teamLength)||0}))),"teamStatus"),lich,lichDay,lichData:__captureESMFunction((__esmLocal293=(()=>eventScheduleStatus())),"lichData"),lichEvents:__captureESMFunction((__esmLocal294=(()=>EVENT_SCHEDULE.map(__captureESMFunction((__esmLocal295=(x=>({...x}))),"")))),"lichEvents"),tienTonTrace,tuVuotStatus,tuVuotReset,tuVuotStart,tuVuotStop,composeStatus,composePreview,tuyetHocStatus,tuLaStatus,dinhCaoStatus,vinhDu:__captureESMFunction((__esmLocal296=(()=>{const d=vinhData();const x={reason:vinhReason,gioVN:kvpvViClockText(),trongGio:vinhWindow(),coChienDoi:d.hasTeam,serverMo:d.open,hetCho:d.ready,dangTrongTran:d.inside,soLanThu:vinhEnterAttempts,soLanDaVao:vinhConfirmed};console.table([x]);return x;})),"vinhDu")};
+  window.KVPV_EVENING_STATUS=()=>({tuLa:{reason:tuLaReason,doneToday:tuLaDoneDay===tuLaDate,tries:tuLaTries},hongHoang:{reason:hongReason,attempts:hongAttempts,doneSlot:hongDoneSlot===hongSlotKey()}});
   window.KVPV_RED_DOT_TASKS=Object.freeze({dispatch:redDotDispatch,tick:redDotTick});
   for(const id of [36,37,44])__getKVPV7()?.register?.(id,{name:({36:'Boss Nhóm',37:'Yêu Vương',44:'Boss Mãn Hoang'})[id],module:'src/03-daily-core.js',route:'red-dot targeted dispatcher using verified existing handler',automatic:true,handler:__captureESMFunction((__esmLocal297=(()=>redDotDispatch(id))),"handler")});
   // 5118 bảng boss vừa đồng bộ, 5122 boss chết/hồi sinh, 5120 số lần còn lại. Chạy sau notify để không đụng giữa updBsInfos.
