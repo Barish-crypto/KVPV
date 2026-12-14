@@ -55,9 +55,9 @@ test('package defaults to real TH cooldown + bounded reject backoff', async () =
   delete globalThis.KVPV_TH_REJECT_BACKOFF_MS;
   await initPackageAndSweep();
   assert.equal(globalThis.KVPV_SKILL_PACKAGE.tuyetHoc.cooldownZero, false);
-  assert.equal(globalThis.KVPV_SKILL_PACKAGE.tuyetHoc.rejectBackoffMs, 4000);
+  assert.equal(globalThis.KVPV_SKILL_PACKAGE.tuyetHoc.rejectBackoffMs, 2000);
   assert.equal(globalThis.KVPV_TH_COOLDOWN_ZERO, false, 'package must not force zeroing');
-  assert.equal(globalThis.KVPV_TH_REJECT_BACKOFF_MS, 4000, 'package must not force backoff off');
+  assert.equal(globalThis.KVPV_TH_REJECT_BACKOFF_MS, 2000, 'package must not force backoff off');
   assert.equal(globalThis.KVPV_TH300.status(false).thGate.cooldownZero, false);
 
   // A stray zeroing opt-in is drift: re-applying the package restores real CD.
@@ -65,7 +65,7 @@ test('package defaults to real TH cooldown + bounded reject backoff', async () =
   globalThis.KVPV_TH_REJECT_BACKOFF_MS = 0;
   globalThis.KVPV_SKILL_PACKAGE.apply();
   assert.equal(globalThis.KVPV_TH_COOLDOWN_ZERO, false);
-  assert.equal(globalThis.KVPV_TH_REJECT_BACKOFF_MS, 4000);
+  assert.equal(globalThis.KVPV_TH_REJECT_BACKOFF_MS, 2000);
 });
 
 test('sweep: no TH attempt before due, basics fill, TH cast as soon as due', async () => {
@@ -120,7 +120,7 @@ test('sweep: no TH attempt before due, basics fill, TH cast as soon as due', asy
 
 test('reject backoff: bounded ramp, capped by real CD, reset on success', async () => {
   const th = await initPackageAndSweep();
-  assert.equal(globalThis.KVPV_TH_REJECT_BACKOFF_MS, 4000, '08 init must not stamp backoff 0');
+  assert.equal(globalThis.KVPV_TH_REJECT_BACKOFF_MS, 2000, '08 init must not stamp backoff 0');
   const t0 = now;
   // Only 1001 (7s CD) is due; every other TH is cooling for 30s.
   const rows = [...Array(5)].map((_, i) => [8001 + i, 0, 0])
@@ -145,20 +145,20 @@ test('reject backoff: bounded ramp, capped by real CD, reset on success', async 
 
   assert.ok(isBasic(ask()), 'refused TH falls back to a basic in the same slot');
   assert.deepEqual(gate().thRejectedIds, [1001]);
-  assert.equal(gate().thRejectMsById[1001], 4000, 'first rejection: base backoff');
+  assert.equal(gate().thRejectMsById[1001], 2000, 'first rejection: base backoff');
   assert.equal(gate().thRejectLevelById[1001], 1);
 
   offers.length = 0;
-  for (let i = 0; i < 7; i++) { advance(500); assert.ok(isBasic(ask())); }
+  for (let i = 0; i < 3; i++) { advance(500); assert.ok(isBasic(ask())); }
   assert.equal(offers.filter(o => o.id === 1001).length, 0, 'no re-invite during backoff');
 
-  // Backoff expires at +4000; the next TH slot after that re-offers 1001
+  // Backoff expires at +2000; the next TH slot after that re-offers 1001
   // (basics fill meanwhile) and the second refusal ramps the backoff.
   for (let i = 0; i < 4 && gate().thRejectLevelById[1001] < 2; i++) {
     advance(500); assert.ok(isBasic(ask()), 'second refusal also fills with basic');
   }
   assert.equal(gate().thRejectLevelById[1001], 2);
-  assert.equal(gate().thRejectMsById[1001], 7000, 'ramp 4000->8000 capped by real 7s CD');
+  assert.equal(gate().thRejectMsById[1001], 4000, 'ramp 2000->4000');
 
   const secondRejectAt = offers.filter(o => o.id === 1001).at(-1).at;
   offers.length = 0;
@@ -169,8 +169,8 @@ test('reject backoff: bounded ramp, capped by real CD, reset on success', async 
     if (ask() === 1001) castAt = now;
   }
   assert.ok(castAt !== null, 'cast as soon as backoff + cooldown allow');
-  assert.ok(offers.every(o => o.at >= secondRejectAt + 7000), 'no re-invite during capped backoff');
-  assert.ok(castAt <= secondRejectAt + 8000, 'cast within one weave slot after backoff ends');
+  assert.ok(offers.every(o => o.at >= secondRejectAt + 4000), 'no re-invite during capped backoff');
+  assert.ok(castAt <= secondRejectAt + 5000, 'cast within one weave slot after backoff ends');
   assert.equal(gate().thRejectLevelById[1001], 0, 'successful cast resets the ramp');
 
   // Basics fill the fresh 7s cooldown, then a new refusal starts at base.
@@ -179,7 +179,7 @@ test('reject backoff: bounded ramp, capped by real CD, reset on success', async 
     advance(500); assert.ok(isBasic(ask()));
   }
   assert.equal(gate().thRejectLevelById[1001], 1);
-  assert.equal(gate().thRejectMsById[1001], 4000, 'post-success refusal is base, not the old ceiling');
+  assert.equal(gate().thRejectMsById[1001], 2000, 'post-success refusal is base, not the old ceiling');
 });
 
 test('92: poll takes min after basic, TH due in 200ms is not held ~900ms', async () => {

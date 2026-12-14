@@ -112,11 +112,11 @@ const hpGate = () => th.status(false).hpGate;
 test('package config: hpGate defaults are explicit in the skill package', async () => {
   await initPackageAndSweep();
   assert.deepEqual({ ...globalThis.KVPV_SKILL_PACKAGE.hpGate },
-    { enabled: true, hpPct: 5, holdCapMs: 3000, basicKillFactor: 0.9, companionStrongCdMs: 10000 });
+    { enabled: true, hpPct: 5, holdCapMs: 1200, basicKillFactor: 0.9, companionStrongCdMs: 10000 });
   const gate = hpGate();
   assert.equal(gate.enabled, true);
   assert.equal(gate.hpPct, 5);
-  assert.equal(gate.holdCapMs, 3000);
+  assert.equal(gate.holdCapMs, 1200);
 });
 
 test('pure decision: basic-kill estimate, hp% fallback, cap, disabled', async () => {
@@ -155,11 +155,11 @@ test('sweep: low HP holds TH and casts basic, cap expiry releases TH', async () 
   assert.equal(pace.weave, true, 'weave stays armed while TH is held');
 
   // Basics keep finishing it for the whole cap; TH never leaks early.
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 1; i++) {
     advance(500);
     assert.ok(isBasic(ask()), `basic fill at +${(i + 1) * 500}ms of hold`);
   }
-  advance(500); // held 3000ms = cap
+  advance(700); // held 1200ms = cap
   assert.ok(isTh(ask()), 'TH casts once the hold cap expires, target still alive');
   assert.equal(hpGate().reason, 'hold_cap');
   assert.ok(hpGate().capReleases >= 1);
@@ -179,11 +179,11 @@ test('sweep: high HP keeps TH-first; target switch re-arms the cap', async () =>
   currentTarget = makeTarget('boss-a', 30, 1000);
   ({ ask } = makeAsk());
   assert.ok(isBasic(ask()));
-  advance(2500);
+  advance(1000);
   currentTarget = makeTarget('boss-b', 30, 1000);
   advance(500);
   assert.ok(isBasic(ask()), 'new target: fresh hold, TH still held past old cap');
-  advance(3000); // boss-b held 3000ms since its first ask = cap
+  advance(1200); // boss-b held 1200ms since its first ask = cap
   assert.ok(isTh(ask()), 'TH releases at the new target cap');
 
   // Mid-hold switch to a healthy target: TH moves to it immediately.
@@ -219,11 +219,11 @@ test('companion lane: strong skill held on low HP, cap and switch release it', a
   assert.ok(companion.status().hpGate.holds >= 1);
   assert.equal(companion.status().hpGate.lastReason, 'hp_pct');
 
-  advance(1500);
+  advance(600);
   companion.sync(false);
   assert.deepEqual(companionCasts, [], 'still held inside the cap');
 
-  advance(1600); // held > 3000ms cap
+  advance(700); // held > 1200ms cap
   companion.sync(false);
   assert.deepEqual(companionCasts, [5612], 'strong skill casts after the cap');
   assert.ok(companion.status().hpGate.capReleases >= 1);
