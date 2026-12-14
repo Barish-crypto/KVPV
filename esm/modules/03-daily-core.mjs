@@ -945,11 +945,9 @@ return true;}
     const m = Number(p.hour) * 60 + Number(p.minute);
     return {
       hour:p.hour, minute:p.minute, key:`${p.year}-${p.month}-${p.day}`,
-      // The noon front-line ends at :25, not :30, so the last five minutes stay
-      // free to form the Lãnh Địa team (its window opens at :30). Both accounts
-      // must be out of the boss map before the team can be built in a common
-      // scene. The evening block has no Lãnh Địa follow-up, so cutting it at :55
-      // would only cost five minutes of boss for nothing: keep the full window.
+      // Client scene_limittime: Chiến Tuyến 12:00-12:30, deliberately cut at
+      // :25 so the Lãnh Địa team can be built in the 12:25-12:30 gap (#47).
+      // Evening block 21:30-22:00 has no follow-up, keep the full window.
       frontline: m >= 720 && m < 745 ? '12:00' : m >= 1290 && m < 1320 ? '21:30' : null,
       territory: m >= 750 && m < 765,
       ldTeam: m >= 745 && m < 750

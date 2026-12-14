@@ -48,8 +48,10 @@ smoothed timing/guards in place. No character/account identifiers here.
   outside, wake 15:00); main creates type-4 room (map 2641), invites the
   configured clone, waits ≤90s, solo fallback; alt accepts only main's
   invite and is the only `DragonBoatCheer(0)` caller, capped by count
-  (default 20/day) and KNB (default 2000/day once
-  `dragonBoatCheerCostKnb` is configured — per-cheer cost is unverified,
-  `status().altCheer.costUnknown` flags it). No Tam Giới gọi, no hỗ trợ
+  (default 20/day) and KNB (default 2000/day; per-cheer cost verified
+  from client `dragonboat_base[4]=[200,0.5]` = 200 Nguyên Bảo, +50%
+  speed for 5s, 15s stack cap, so the KNB cap binds at 10 cheers and
+  cheer cadence is ≥5s; `dragonBoatCheerCostKnb` overrides the price).
+  No Tam Giới gọi, no hỗ trợ
   attempts. `46-team-coordinator` pair-only boat path yields to it.
   Tests: `tests/logic/dragon-boat.test.mjs` (6 tests).

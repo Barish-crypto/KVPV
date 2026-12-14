@@ -160,7 +160,19 @@ __esmLocal19=start;
     if(S.timer!==null)(__getKVPV2()?.timers?.clearInterval??W.clearInterval)(S.timer);S.timer=null;}
 __esmLocal20=stop;
 
-  function status(){return {enabled:S.enabled,actor,reason:S.reason,locks:[...S.locks.entries()],
+  // Client lilian_task points (DAILY_CLIENT_MAP): visibility only, no RPC.
+  // 1002 = spend 200 NB, never suggested; 300đ top milestone is free.
+  const LILIAN_POINTS={1001:10,1002:20,1003:10,1004:10,1005:10,1006:10,1007:10,1008:10,1009:10,1010:20,1011:20,1012:30,1013:30,1014:30,1015:30,1016:30,1017:30,1018:30,1019:20,1020:20,1021:20,1022:30,1023:20,1024:30,1025:20};
+  function lilianProgress(){
+    const rows=lian()?.tasks;if(!Array.isArray(rows))return null;
+    let points=0;const missing=[];
+    for(const row of rows){const id=Number(row?.[0]),pts=LILIAN_POINTS[id];if(!pts)continue;
+      if([1,2].includes(Number(row[1])))points+=pts;
+      else if(id!==1002)missing.push({id,points:pts});}
+    missing.sort((a,b)=>a.points-b.points||a.id-b.id);
+    return {points,target:300,missingCheapFree:missing.slice(0,8),spendTaskExcluded:1002};
+  }
+  function status(){return {enabled:S.enabled,actor,reason:S.reason,lilian:lilianProgress(),locks:[...S.locks.entries()],
     sentLastHour:S.sentAt.filter(__captureESMFunction((__esmLocal22=(x=>t()-x<60*60*1000)),"")).length,acked:S.acked,
     retryCounts:Object.fromEntries(S.retryCounts),exhausted:[...S.exhausted],lastError:S.lastError};}
 __esmLocal21=status;

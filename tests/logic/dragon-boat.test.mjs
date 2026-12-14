@@ -1,7 +1,7 @@
 /* Offline: 75-dragon-boat-auto (Đua Thuyền Rồng 15:00-15:30 VN).
  * Main creates room, invites alt, bounded wait, solo fallback; main NEVER
  * cheers. Alt auto-joins main's invite and is the only trợ-lực spender,
- * capped by count and (when cost configured) KNB/day.
+ * capped by count and KNB/day (client-verified cost 200/cheer default).
  *   node --test tests/logic/dragon-boat.test.mjs
  */
 import test from 'node:test';
@@ -144,14 +144,14 @@ test('alt: auto-joins only main invite, cheers during race within caps', async (
   globalThis._Ba._$a._yo.ins.isInMission = true;
   globalThis._Ba._$a.SceneUtil.isCommonScene = false;
   api.tick(); // -> racing
-  for (let i = 0; i < 6; i++) { advance(2100); api.tick(); }
+  for (let i = 0; i < 6; i++) { advance(5100); api.tick(); }
   assert.equal(calls.cheer.length, 3, 'KNB cap 300 / cost 100 = 3 cheers');
   assert.equal(api.status().altCheer.spentKnbEst, 300);
   assert.equal(api.status().premiumCheer, 'alt_capped');
   api.stop(); globalThis.Date = RealDate;
 });
 
-test('alt: ignores invite from stranger; count cap binds when cost unknown', async () => {
+test('alt: ignores invite from stranger; count cap binds when cost set 0', async () => {
   let calls = setup({ actor: ALT, vnHour: 15, vnMinute: 1, party: {
     isLeader: false, getAskLs: () => [[0, 4, 999, 0, 1, '33333']] } });
   let api = await load();
@@ -160,14 +160,14 @@ test('alt: ignores invite from stranger; count cap binds when cost unknown', asy
   api.stop();
 
   calls = setup({ actor: ALT, vnHour: 15, vnMinute: 3, config: {
-      dragonBoatAltCheerMaxCount: 2 },
+      dragonBoatAltCheerMaxCount: 2, dragonBoatCheerCostKnb: 0 },
     party: { isLeader: false, getHasTeams: () => true,
       getHasTeamByType: () => true },
     boat: { isHave: true } });
   globalThis._Ba._$a._yo.ins.isInMission = true;
   globalThis._Ba._$a.SceneUtil.isCommonScene = false;
   api = await load();
-  for (let i = 0; i < 5; i++) { advance(2100); api.tick(); }
+  for (let i = 0; i < 5; i++) { advance(5100); api.tick(); }
   assert.equal(calls.cheer.length, 2, 'count cap binds');
   assert.equal(api.status().altCheer.costUnknown, true);
   api.stop(); globalThis.Date = RealDate;
@@ -186,4 +186,24 @@ test('guards: already entered today does nothing; no Tam Gioi/support RPC in sou
     'exactly one cheer call site (alt, capped)');
   const code=src.replace(/\/\*[\s\S]*?\*\//g,'').replace(/\/\/[^\n]*/g,'');
   assert.ok(!/Tam Giới|hỗ trợ/.test(code), 'no Tam Gioi/support call in code');
+});
+
+test('alt: default cost 200 (client) -> 2000 KNB cap = 10 cheers, cadence >=5s', async () => {
+  const calls = setup({ actor: ALT, vnHour: 15, vnMinute: 3, party: {
+      isLeader: false, getHasTeams: () => true, getHasTeamByType: () => true },
+    boat: { isHave: true } });
+  globalThis._Ba._$a._yo.ins.isInMission = true;
+  globalThis._Ba._$a.SceneUtil.isCommonScene = false;
+  const api = await load();
+  assert.equal(api.status().altCheer.costKnb, 200);
+  assert.equal(api.status().altCheer.costUnknown, false);
+  assert.equal(api.status().altCheer.cheerEveryMs, 5000);
+  // 2s cadence would waste stacking (5s buff, 15s cap): no second cheer yet.
+  const afterFirst = calls.cheer.length;
+  advance(2000); api.tick();
+  assert.equal(calls.cheer.length, afterFirst, 'no cheer inside 5s cadence');
+  for (let i = 0; i < 30; i++) { advance(5000); api.tick(); }
+  assert.equal(calls.cheer.length, 10, '2000 KNB / 200 = 10 cheers hard cap');
+  assert.equal(api.status().altCheer.spentKnbEst, 2000);
+  api.stop(); globalThis.Date = RealDate;
 });

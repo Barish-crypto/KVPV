@@ -33,10 +33,12 @@ export function initialize(){
   const C={enabled:true,pollMs:250,idlePollMs:30000,windowStart:900,windowEnd:930,
     teamType:4,mapId:2641,createRetryMs:1200,createMax:5,enterRetryMs:15000,
     enterMax:3,raceTimeoutMs:12*60000,allowKNB:false,
-    // Acc phụ trợ lực: trần mặc định bảo thủ, chỉnh qua KVPV_DAILY.config
-    // (dragonBoatAltCheerCapKnb / dragonBoatAltCheerMaxCount /
-    // dragonBoatCheerCostKnb) hoặc KVPV_DRAGON_BOAT_AUTO.config.
-    altCheerCapKnb:2000,altCheerMaxCount:20,cheerCostKnb:0,cheerEveryMs:2000,
+    // Acc phụ trợ lực: giá xác minh từ client (dragonboat_base[4]=[200,0.5]:
+    // 200 Nguyên Bảo/lần, +50% tốc độ 5s, tích lũy trần 15s) nên trần
+    // 2000 KNB/ngày = tối đa 10 lần; nhịp >=5s tránh phí chồng quá trần.
+    // Chỉnh qua KVPV_DAILY.config (dragonBoatAltCheerCapKnb /
+    // dragonBoatAltCheerMaxCount / dragonBoatCheerCostKnb).
+    altCheerCapKnb:2000,altCheerMaxCount:20,cheerCostKnb:200,cheerEveryMs:5000,
     joinWaitMs:90000,inviteRetryMs:3000,inviteMax:10};
   const S={timer:null,reason:'waiting_window',lastError:'',phase:'idle',
     doneDay:same?carry.doneDay:null,createKey:same?carry.createKey:null,
@@ -117,9 +119,8 @@ export function initialize(){
     if(S.cheerDay!==d.day){S.cheerDay=d.day;S.cheers=0;S.cheerSpentKnb=0;}
     const cfg=cheerCfg();
     if(S.cheers>=cfg.maxCount){S.reason='alt_cheer_count_cap';return;}
-    // Giá mỗi lần trợ lực chưa xác minh trong client: nếu đã cấu hình giá,
-    // trần KNB là cổng cứng; chưa cấu hình thì trần số lần là cổng cứng và
-    // status báo costUnknown để chỉnh sau buổi chạy thật đầu tiên.
+    // Giá mặc định 200/lần (client) nên trần KNB là cổng cứng; chỉ khi
+    // config đặt giá 0 tường minh mới rơi về trần số lần + costUnknown.
     if(cfg.costKnb>0&&S.cheerSpentKnb+cfg.costKnb>cfg.capKnb){
       S.reason='alt_cheer_knb_cap';return;}
     if(Date.now()-S.cheerAt<C.cheerEveryMs)return;
@@ -179,8 +180,7 @@ export function initialize(){
     if(!d.withinHours){S.phase='idle';S.reason='outside_1500_1530';return;}
     if(!d.open){S.reason='waiting_server_open';return;}
     if(d.entered){finish(d,'already_entered_today');return;}
-    if(q?.running===false){S.reason='waiting_daily_running';return;}
-    if(q?.job&&!['rảnh','ranh','idle'].includes(String(q.job))){
+    if(q?.running===true&&q?.job&&!['rảnh','ranh','idle'].includes(String(q.job))){
       S.reason='waiting_daily_job';return;}
     if(!d.common||d.inMission){S.reason='waiting_common_map';return;}
     if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){
@@ -248,10 +248,12 @@ export function initialize(){
       premiumCheer:(()=>{try{return role()==='clone'?'alt_capped':'disabled';}catch(_){return 'disabled';}})(),
       altCheer:{cheers:S.cheers,spentKnbEst:S.cheerSpentKnb,
         ...(()=>{try{const c=cheerCfg();return {capKnb:c.capKnb,
-          maxCount:c.maxCount,costKnb:c.costKnb,costUnknown:c.costKnb<=0};}
+          maxCount:c.maxCount,costKnb:c.costKnb,costUnknown:c.costKnb<=0,
+          cheerEveryMs:C.cheerEveryMs};}
           catch(_){return{};}})()},
       inviteAttempts:S.inviteAttempts,
-      pollMs:C.pollMs,idlePollMs:C.idlePollMs,nextDelayMs:S.nextDelayMs};}
+      pollMs:C.pollMs,idlePollMs:C.idlePollMs,nextDelayMs:S.nextDelayMs,
+      dailyTimerRunning:__getDaily()?.quickState?.()?.running===true};}
   function stop(preserve=false){C.enabled=false;
     if(S.timer!==null){(__getV1()?.timers?.clearTimeout??W.clearTimeout)(S.timer);
       S.timer=null;}

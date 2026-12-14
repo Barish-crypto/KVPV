@@ -1372,6 +1372,19 @@ export function initialize() {
     const redScanMs = 10000;
     const levelUpOff = new Set([0, 1, 7, 22, 28, 150, 641]);
     let redAt = -Infinity, redActive = new Set(), redAudit = [], cloakRpRefreshAt = -Infinity, thanhVanRedRefreshAt = -Infinity;
+    // Client knows ~1452 rpIds, bot catalog ~247 (RED_DOT_CLIENT_MAP): a lit
+    // parent icon after bot work is usually an uncovered child id, not a
+    // stuck bot. Record active ids outside the catalog (deduped, capped) so
+    // leftover red is explainable and missing coverage can be mined live.
+    // Logging only; dispatch behavior unchanged.
+    const unknownRedSeen = new Map(), unknownRedCap = 256;
+    function unknownRedSnapshot() {
+      const active = [...redActive].filter(id => !redCatalog.has(id)).slice(0, 64);
+      const seen = [...unknownRedSeen.values()].filter(e => !redCatalog.has(e.id))
+        .sort((a, b) => b.lastAt - a.lastAt).slice(0, 64)
+        .map(e => ({ id: e.id, firstAt: e.firstAt, lastAt: e.lastAt, scans: e.scans }));
+      return { active, seen, seenCount: seen.length, cap: unknownRedCap };
+    }
     let lastTickAt = 0, pluginSyncAt = -Infinity, builtinSyncAt = -Infinity, builtinDispatch = null, builtinDispatchOwner = null, auditAt = -Infinity;
     let watchdogTimer = null;
     const runtimeHealth = {
@@ -1441,6 +1454,19 @@ export function initialize() {
         const keys = typeof u.keys === 'function' ? [...u.keys()] : Object.keys(u);
         redActive = new Set(keys.slice(0, 4096).map(Number).filter(__captureESMFunction((__esmLocal6 = (id => Number.isSafeInteger(id) && id >= 0 && rp.getRpKeyState(id) === true)), "")));
         redScanReady = true; redScanEverOk = true;
+        for (const id of redActive) {
+          if (redCatalog.has(id)) continue;
+          const seen = unknownRedSeen.get(id);
+          if (seen) { seen.lastAt = scanAt; seen.scans++; }
+          else if (unknownRedSeen.size < unknownRedCap)
+            unknownRedSeen.set(id, { id, firstAt: scanAt, lastAt: scanAt, scans: 1 });
+          // Diagnostics only from the 2nd scan: the first scan can run before
+          // syncBuiltInHandlers/syncPluginMappings populate the catalog.
+          if (unknownRedSeen.get(id)?.scans === 2 && !redCatalog.has(id)) {
+            try { __getKVPV14()?.diagnostics?.record?.(new Error('unknown_red_dot_id:' + id)); } catch (_) {}
+            recordHealthEvent('unknown_red_dot', { redId: id });
+          }
+        }
       } catch (e) { redScanReady = false; S.lastError = String(e?.stack ?? e); return; }
       const scanMs = Date.now() - scanAt;
       runtimeHealth.inspectScans++;
@@ -5846,11 +5872,11 @@ export function initialize() {
       if (W.KVPV_TQ_FOCUS?.nightWindow?.() === true) return 'night_tq_only';
       const tienTon = __getKVPV13()?.status?.(), daily = __getKVPV3();
       if (tienTon?.enabled === true && tienTon.withinHours === true && Number(tienTon.challengeLeft) > 0 &&
-        daily?.quickState?.()?.running === true && daily?.config?.enableTienTonAuto !== false && W.KVPV?.events?.config?.enabled !== false)
+        daily?.config?.enableTienTonAuto !== false && W.KVPV?.events?.config?.enabled !== false)
         return 'event_priority_tien_ton';
       const boat = W.KVPV_DRAGON_BOAT_AUTO?.status?.();
       if (boat?.withinHours === true && boat?.phase !== 'done' &&
-        daily?.quickState?.()?.running === true && W.KVPV?.events?.config?.enabled !== false)
+        W.KVPV?.events?.config?.enabled !== false)
         return 'event_priority_dragon_boat';
       const dailyProgress = daily?.redDotTick?.();
       if (dailyProgress?.eventPriority) return 'event_priority_' + String(dailyProgress.job || 'scheduled');
@@ -6303,6 +6329,7 @@ export function initialize() {
             const catalog = redCatalog.get(redId);
             return { redId, name: String(catalog?.name ?? ''), automatic: catalog?.automatic === true };
           }), blockingRedIds: blockers,
+          unknownRedIds: [...redActive].filter(id => !redCatalog.has(id)).slice(0, 64),
           deferredFailedRedDots: [...redDotFailureQueue]
             .filter(([, state]) => state.retryAt > now)
             .sort((a, b) => a[1].deferOrder - b[1].deferOrder)
@@ -6475,6 +6502,7 @@ export function initialize() {
         frontline: { reason: S.frontline.reason, pending: S.frontline.pending ? { ...S.frontline.pending } : null, attempted: S.frontline.attempted, attempts: S.frontline.attempts, nextRetryInMs: Math.max(0, S.frontline.nextRetry - Date.now()), scene: frontlineScene(), window: frontlineClock().slot, targetLevel: 1300 },
         tombBoss: { reason: S.tombBoss.reason, pending: S.tombBoss.pending ? { bossId: S.tombBoss.pending.bossId, layer: S.tombBoss.pending.layer } : null, blocking: S.tombBoss.blocking, attempts: S.tombBoss.attempts, dayKey: S.tombBoss.dayKey, activeBoss: S.tombBoss.activeBoss, red825: api.isActive(825), leftnum: Number(W._Ba?._vf?._lf?.instance?.leftnum ?? 0) },
         redDots: redDots(),
+        unknownRedDots: unknownRedSnapshot(),
         missingHandlers: [...redCatalog].filter(__captureESMFunction((__esmLocal512 = (([, meta]) => meta.automatic !== true && /thiếu handler/.test(meta.route))), "")).map(__captureESMFunction((__esmLocal513 = (([id, meta]) => ({ id, name: meta.name, route: meta.route }))), ""))
       }))), "status")
     });

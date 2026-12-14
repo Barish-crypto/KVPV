@@ -137,3 +137,26 @@ test('01: ACK chain dispatches next step on 1s pending tick; dragon boat yields'
   delete globalThis.KVPV_DRAGON_BOAT_AUTO;
   api.stop();
 });
+
+test('01: unknown red ids logged deduped in status/health, dispatch unchanged', async () => {
+  const reds = new Set([9999, 8887]);
+  const rp = { _Uu: new Map([[9999, 1], [8887, 1]]), getRpKeyState: id => reds.has(id) };
+  const recorded = [];
+  globalThis.KVPV_V1 = { diagnostics: { record: e => recorded.push(String(e.message || e)) } };
+  globalThis._Ba = { ...baseBa(), _Xo: { _Ko: { instance: rp } } };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  await load('01-red-dot-module.mjs');
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  advance(10000); api.sync();
+  advance(10000); api.sync();
+  const unknown = api.status().unknownRedDots;
+  assert.deepEqual(unknown.active.sort((a, b) => a - b), [8887, 9999]);
+  assert.equal(unknown.seenCount, 2);
+  assert.ok(unknown.seen.every(e => e.scans >= 2), 'scans counted');
+  assert.deepEqual(api.health().unknownRedIds.sort((a, b) => a - b), [8887, 9999]);
+  assert.equal(recorded.filter(m => m === 'unknown_red_dot_id:9999').length, 1,
+    'diagnostics deduped to first repeat sighting');
+  api.stop();
+  delete globalThis.KVPV_V1;
+});
