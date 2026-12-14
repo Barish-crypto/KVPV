@@ -125,7 +125,7 @@ export function initialize(){
   // 5ms, so the effective gap converges on whatever the server really accepts.
   const rate={windowStart:0,windowCount:0,lastAt:0,maxPerSec:18,minGapMs:10,backoffMs:0,
     petMaxPerSec:120,petMinGapMs:10,petBasicGapMs:10,fuwaMaxPerSec:120,fuwaMinGapMs:10,
-    rideMaxPerSec:120,rideMinGapMs:10,thanThuMaxPerSec:120,thanThuMinGapMs:10,lanes:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0,other:0},laneCounts:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0,other:0}};
+    rideMaxPerSec:120,rideMinGapMs:10,thanThuMaxPerSec:120,thanThuMinGapMs:10,mansionMaxPerSec:120,mansionMinGapMs:10,lanes:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0,other:0},laneCounts:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0,other:0}};
   // Adaptive companion budget. The observer's 1012 source flags are the only
   // authoritative damage signal for pet/fuwa/ride/Thần Thú. Move each lane's
   // gap inside a bounded range toward the lanes with the best damage per cast;
@@ -140,7 +140,7 @@ export function initialize(){
   // our own accepted cast counters tell us the attempt count. Curated order
   // and native cooldown are the prior; measured damage/cast is the mean.
   const SKILL_UCB={explore:0.35,pseudoCasts:4,minCasts:2};
-  const COMPANION_UCB_LANES=['pet','fuwa','ride','than_thu','other'];
+  const COMPANION_UCB_LANES=['pet','fuwa','ride','than_thu','mansion','other'];
   const skillUcb={enabled:true,score:Object.create(null),casts:Object.create(null),
     lastCounts:Object.create(null),lastDamage:Object.create(null),rank:Object.create(null),lastReason:'waiting_damage'};
   // Instead of forcing every companion row ready forever, gate each skill by
@@ -186,7 +186,7 @@ export function initialize(){
     version:'2026-12-08.32',
     companions:Object.freeze({pet:true,fuwa:true,ride:true,than_thu:true,mansion:true}),
     tempo:Object.freeze({scanMs:16,readyWindowMs:32,boostFactor:0.35,castsPerPoll:16}),
-    rate:Object.freeze({maxPerSec:18,minGapMs:10,petMaxPerSec:120,petMinGapMs:10,petBasicGapMs:10,fuwaMaxPerSec:120,fuwaMinGapMs:10,rideMaxPerSec:120,rideMinGapMs:10,thanThuMaxPerSec:120,thanThuMinGapMs:10}),
+    rate:Object.freeze({maxPerSec:18,minGapMs:10,petMaxPerSec:120,petMinGapMs:10,petBasicGapMs:10,fuwaMaxPerSec:120,fuwaMinGapMs:10,rideMaxPerSec:120,rideMinGapMs:10,thanThuMaxPerSec:120,thanThuMinGapMs:10,mansionMaxPerSec:120,mansionMinGapMs:10}),
     approach:Object.freeze({enabled:true,distance:240,castDistance:240,stopDistance:30,minGapMs:300,maxWaitMs:3000,nonBlockingFarRing:true}),
     focus:Object.freeze({petBasic:8012,petBasicCooldownMs:0,phucOaBasicCooldownMs:0,phucOaSkill5614:false}),
     cooldown:Object.freeze({enabled:true,scale:0.05,thanThuScale:0.05}),
@@ -293,7 +293,7 @@ export function initialize(){
   // watch for server disconnect.
   const CLONE_SAFE=Object.freeze({
     tempo:Object.freeze({scanMs:16,readyWindowMs:32,boostFactor:0.35,castsPerPoll:16}),
-    rate:Object.freeze({maxPerSec:18,minGapMs:10,petMaxPerSec:120,petMinGapMs:10,petBasicGapMs:10,fuwaMaxPerSec:120,fuwaMinGapMs:10,rideMaxPerSec:120,rideMinGapMs:10,thanThuMaxPerSec:120,thanThuMinGapMs:10})
+    rate:Object.freeze({maxPerSec:18,minGapMs:10,petMaxPerSec:120,petMinGapMs:10,petBasicGapMs:10,fuwaMaxPerSec:120,fuwaMinGapMs:10,rideMaxPerSec:120,rideMinGapMs:10,thanThuMaxPerSec:120,thanThuMinGapMs:10,mansionMaxPerSec:120,mansionMinGapMs:10})
   });
   // On far-ring maps the companion may never close to the 90-unit band while
   // the player walks the 310 ring. Cast from the first scan there instead of
@@ -303,7 +303,7 @@ export function initialize(){
   // The named far-ring preset is kept so rollback can restore it separately.
   const FAR_FAST=Object.freeze({
     tempo:Object.freeze({scanMs:16,readyWindowMs:32,boostFactor:0.35,castsPerPoll:16}),
-    rate:Object.freeze({maxPerSec:18,minGapMs:10,petMaxPerSec:120,petMinGapMs:10,petBasicGapMs:10,fuwaMaxPerSec:120,fuwaMinGapMs:10,rideMaxPerSec:120,rideMinGapMs:10,thanThuMaxPerSec:120,thanThuMinGapMs:10})
+    rate:Object.freeze({maxPerSec:18,minGapMs:10,petMaxPerSec:120,petMinGapMs:10,petBasicGapMs:10,fuwaMaxPerSec:120,fuwaMinGapMs:10,rideMaxPerSec:120,rideMinGapMs:10,thanThuMaxPerSec:120,thanThuMinGapMs:10,mansionMaxPerSec:120,mansionMinGapMs:10})
   });
   // 2026-12-09 user order: the secondary account runs the SAME policy as main.
   // CLONE_SAFE is kept (and still reachable with configure({cloneSafe:true}))
@@ -355,7 +355,7 @@ export function initialize(){
   const S={enabled:true,timer:null,timerMs:tempo.scanMs,role:null,ride:null,mansion:null,mansionAttempts:0,dispatching:false,reason:'starting',lastError:'',
     farSupport:true,farSupportSkips:0,lastFarSupport:false,continuous:true,companionCursor:0,approachAt:{pet:-Infinity,fuwa:-Infinity},approachSince:{pet:0,fuwa:0},approachMoves:{pet:0,fuwa:0},approachReason:{pet:'not_checked',fuwa:'not_checked'},lastApproach:null,
 
-    attempts:carry?.actor===actor?Number(carry.attempts)||0:0,nativeCastSignals:carry?.actor===actor?Number(carry.nativeCastSignals)||0:0,castRejected:carry?.actor===actor?Number(carry.castRejected)||0:0,selectionRetargets:carry?.actor===actor?Number(carry.selectionRetargets)||0:0,lastSkill:null,lastSkillByCompanion:{pet:null,fuwa:null,ride:null,than_thu:null,mansion:null},skillCastsByCompanion:{pet:Object.create(null),fuwa:Object.create(null),ride:Object.create(null),than_thu:Object.create(null),mansion:Object.create(null),other:Object.create(null)},lastTarget:null,nativeAutoAttempts:0,perCompanion:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0},lastCompanion:null,companionTurn:0,phucOaCursor:0,thanThuCursor:0,rideCursor:0,
+    attempts:carry?.actor===actor?Number(carry.attempts)||0:0,nativeCastSignals:carry?.actor===actor?Number(carry.nativeCastSignals)||0:0,castRejected:carry?.actor===actor?Number(carry.castRejected)||0:0,selectionRetargets:carry?.actor===actor?Number(carry.selectionRetargets)||0:0,lastSkill:null,lastSkillByCompanion:{pet:null,fuwa:null,ride:null,than_thu:null,mansion:null},skillCastsByCompanion:{pet:Object.create(null),fuwa:Object.create(null),ride:Object.create(null),than_thu:Object.create(null),mansion:Object.create(null),other:Object.create(null)},lastTarget:null,nativeAutoAttempts:0,perCompanion:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0},lastCompanion:null,companionTurn:0,phucOaCursor:0,thanThuCursor:0,rideCursor:0,mansionCursor:0,reasonByCompanion:{pet:'not_checked',fuwa:'not_checked',ride:'not_checked',than_thu:'not_checked',mansion:'not_checked'},rejectedByCompanion:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0},
     sources:{pet:true,fuwa:true,ride:true,than_thu:true,cloak:true,mansion:true},stackBlocked:W.__KVPV_COMPANION_STACK_BLOCKED===true,stackRecoveries:0,stackRecoveredAt:0};
 
   const prop=__captureESMFunction((__esmLocal1=((r,k)=>r?.property?.get?.(k))),"prop"),types=__captureESMFunction((__esmLocal2=(()=>W._d?._Yct)),"types");
@@ -572,15 +572,16 @@ export function initialize(){
     const order=thanThu?THAN_THU_SKILL_ORDER:MOUNT_SKILL_ORDER;
     const ids=thanThu?THAN_THU_SKILL_IDS:MOUNT_SKILL_IDS;
     const cursorKey=thanThu?'thanThuCursor':'rideCursor';
-    const existing=Array.isArray(selector?._rtt)?selector._rtt.filter(row=>ids.has(Number(row?.[0]))):[];
-    const candidates=existing.length?existing.map(row=>Number(row[0])):order.slice();
+    const existing=[...(Array.isArray(selector?._rtt)?selector._rtt:[]),...(Array.isArray(selector?._wet)?selector._wet:[])].filter(row=>ids.has(Number(row?.[0])));
+    if(!existing.length)return null;
+    const candidates=existing.map(row=>Number(row[0]));
     const cursor=((Number(S[cursorKey])||0)%candidates.length+candidates.length)%candidates.length;
     const picked=companionSkillPick(thanThu?'than_thu':'ride',candidates,cursor);
     if(!picked)return null;
     const id=picked.id;
     S[cursorKey]=picked.cursor;
     const source=existing.find(candidate=>Number(candidate?.[0])===id);
-    const row=Array.isArray(source)?[...source]:[id,0,0];
+    const row=[...source];
     if(RIDE_FORCE_COOLDOWN)row[1]=0;
     return {id,row};
   }
@@ -590,12 +591,13 @@ export function initialize(){
     const rows=[...(Array.isArray(selector?._rtt)?selector._rtt:[]),...(Array.isArray(selector?._wet)?selector._wet:[])]
       .filter(row=>Number(row?.[0])>0&&!HOLY_RELIC_NON_CAST.has(Number(row[0]))&&!COMPANION_PASSIVE_NON_CAST.has(Number(row[0])));
     if(!rows.length)return null;
-    const ids=rows.map(row=>Number(row[0])),start=((Number(S.companionCursor)||0)%ids.length+ids.length)%ids.length;
-    const lane=['pet','fuwa','ride','than_thu'].includes(key)?key:'other';
+    const cursorKey=key==='mansion'?'mansionCursor':'companionCursor';
+    const ids=rows.map(row=>Number(row[0])),start=((Number(S[cursorKey])||0)%ids.length+ids.length)%ids.length;
+    const lane=['pet','fuwa','ride','than_thu','mansion'].includes(key)?key:'other';
     const picked=companionSkillPick(lane,ids,start);
     const source=picked?rows.find(row=>Number(row[0])===picked.id):null;
     if(!source)return null;
-    S.companionCursor=picked.cursor;
+    S[cursorKey]=picked.cursor;
     const id=picked.id,len=Number(source[2]),due=Number(source[1]),now=Date.now();
     // The sweep forces row[1]=0, so the native selector never advances this
     // timestamp. Keep the row's own duration and infer the last cast from a
@@ -621,6 +623,7 @@ export function initialize(){
     if(lane==='ride')return MOUNT_SKILL_ORDER;
     if(lane==='than_thu')return THAN_THU_SKILL_ORDER;
     if(lane==='fuwa')return PHUCOA_SKILL_ORDER;
+    if(lane==='mansion')return Array.isArray(ids)?ids:[];
     return Array.isArray(ids)?ids:[];
   }
   function companionSkillPrior(lane,id,order){
@@ -718,8 +721,8 @@ export function initialize(){
     if(!rate.lanes||typeof rate.lanes!=='object'||Array.isArray(rate.lanes))rate.lanes={pet:0,fuwa:0,ride:0,than_thu:0,mansion:0,other:0};
     if(!rate.laneCounts||typeof rate.laneCounts!=='object'||Array.isArray(rate.laneCounts))rate.laneCounts={pet:0,fuwa:0,ride:0,than_thu:0,mansion:0,other:0};
     const lane=Object.prototype.hasOwnProperty.call(rate.lanes,key)?key:'other';
-    const laneCaps={pet:rate.petMaxPerSec,fuwa:rate.fuwaMaxPerSec,ride:rate.rideMaxPerSec,than_thu:rate.thanThuMaxPerSec};
-    const laneGaps={pet:rate.petMinGapMs,fuwa:rate.fuwaMinGapMs,ride:rate.rideMinGapMs,than_thu:rate.thanThuMinGapMs};
+    const laneCaps={pet:rate.petMaxPerSec,fuwa:rate.fuwaMaxPerSec,ride:rate.rideMaxPerSec,than_thu:rate.thanThuMaxPerSec,mansion:rate.mansionMaxPerSec};
+    const laneGaps={pet:rate.petMinGapMs,fuwa:rate.fuwaMinGapMs,ride:rate.rideMinGapMs,than_thu:rate.thanThuMinGapMs,mansion:rate.mansionMinGapMs};
     const laneCap=Math.max(0,Math.min(effectiveMaxPerSec(),Number(laneCaps[lane])||0));
     if(laneCap>0&&(Number(rate.laneCounts[lane])||0)>=laneCap)return false;
     const configuredGap=laneGaps[lane];
@@ -738,7 +741,7 @@ export function initialize(){
     // cast. backoffMs is the real, rejection-driven throttle.
     // Pet now has the same animation bypass as ride, so its per-lane gap must
     // apply to every burst slot too; otherwise 4 casts fire inside one poll.
-    const gap=(burst&&key!=='ride'&&key!=='pet'?0:laneGap)+rate.backoffMs;
+    const gap=laneGap+rate.backoffMs;
     if(now-(Number(rate.lanes[lane])||0)<gap)return false;
     rate.lanes[lane]=now;rate.lastAt=now;rate.windowCount++;rate.laneCounts[lane]=(Number(rate.laneCounts[lane])||0)+1;
     return true;
@@ -1056,7 +1059,7 @@ __esmLocal17=dispatchRoad;
     // rate.petBasicGapMs instead of the pet skill gap, and pet skills by their
     // own native cooldown (cooldownWaitMs). Selector/cooldown/target/range and
     // the shared send budget stay authoritative.
-    if((key!=='pet'&&key!=='than_thu'&&key!=='ride'&&combat._jh?.isPlaying===true)||(!S.continuous&&(typeof combat.isCooldown!=='function'||combat.isCooldown()!==false))){S.reason='native_companion_cooldown';return;}
+    if((key!=='pet'&&key!=='than_thu'&&key!=='ride'&&key!=='mansion'&&combat._jh?.isPlaying===true)||(!S.continuous&&(typeof combat.isCooldown!=='function'||combat.isCooldown()!==false))){S.reason='native_companion_cooldown';return;}
 
     if(W.KVPV?.core?.scene?.combat?.claim?.('50-companion-combat',10,'companion')!==true){S.reason='combat_dispatch_wait';return;}
 
@@ -1128,6 +1131,7 @@ __esmLocal17=dispatchRoad;
     // skill families and separate rate lanes now.
     if((key==='ride'||key==='than_thu')&&selector){
       const own=rotateRideSkill(selector,key);
+      if(!own){S.reason='waiting_native_'+key+'_skills';return;}
       try{
         if(rttRestore===null)rttRestore=selector._rtt;
         selector._rtt=[own.row,...(rttRestore??[]).filter(row=>row!==own.row)];
@@ -1230,12 +1234,13 @@ __esmLocal17=dispatchRoad;
       petBasicFocus.casts++;
     }
 
-      if(key==='mansion')S.mansionAttempts++;if(castResult===false)S.castRejected++;S.attempts++;S.lastSkill=selected;S.lastSkillByCompanion[key]=selected;S.lastTarget=identity(destination);
+      if(key==='mansion')S.mansionAttempts++;if(castResult===false){S.castRejected++;if(key in S.rejectedByCompanion)S.rejectedByCompanion[key]++;}S.attempts++;S.lastSkill=selected;S.lastSkillByCompanion[key]=selected;S.lastTarget=identity(destination);
 
       if(key in S.perCompanion){S.perCompanion[key]++;S.lastCompanion=key;}
       S.reason=key+'_native_cast';
 
     }finally{
+      if(key in S.reasonByCompanion)S.reasonByCompanion[key]=S.reason;
       if(rttRestore!==null&&selector){try{selector._rtt=rttRestore;}catch(_){__getKVPV4()?.diagnostics?.record?.(_);}}
       if(onlyCommonRestore!==null&&selector){try{selector.onlyCommon=true;}catch(_){__getKVPV4()?.diagnostics?.record?.(_);}}
     }
@@ -1249,7 +1254,7 @@ __esmLocal18=follow;
     if(W.KVPV_RECURSIVE_CAST_SENDING===true||singularityCastHold())return 0;
     const configured=Math.max(1,Math.min(4,Math.floor(Number(tempo.castsPerPoll)||1)));
     const recovering=Date.now()<Number(stackRecovery.reducedUntil||0);
-    const limit=recovering?1:((S.continuous||key==='fuwa'||key==='ride')?configured:1);
+    const limit=recovering?1:Math.min(4,(S.continuous||key==='fuwa'||key==='ride')?configured:1);
     let casts=0;
     for(let index=0;index<limit;index++){
       const before=S.attempts;
@@ -1389,8 +1394,8 @@ __esmLocal20=sync;
     if(config.rate!==undefined){const r=config.rate;if(!r||typeof r!=='object'||Array.isArray(r))throw Error('Combat companion rate must be an object');
       if(r.maxPerSec!==undefined&&(!Number.isSafeInteger(r.maxPerSec)||r.maxPerSec<1||r.maxPerSec>120))throw Error('Combat companion rate.maxPerSec must be 1..120');
       if(r.minGapMs!==undefined&&(!Number.isSafeInteger(r.minGapMs)||r.minGapMs<0||r.minGapMs>2000))throw Error('Combat companion rate.minGapMs must be 0..2000');
-      for(const key of ['petMaxPerSec','fuwaMaxPerSec','rideMaxPerSec','thanThuMaxPerSec'])if(r[key]!==undefined&&(!Number.isSafeInteger(r[key])||r[key]<0||r[key]>120))throw Error('Combat companion rate.'+key+' must be 0..120');
-      for(const key of ['petMinGapMs','petBasicGapMs','fuwaMinGapMs','rideMinGapMs','thanThuMinGapMs'])if(r[key]!==undefined&&(!Number.isSafeInteger(r[key])||r[key]<0||r[key]>2000))throw Error('Combat companion rate.'+key+' must be 0..2000');
+      for(const key of ['petMaxPerSec','fuwaMaxPerSec','rideMaxPerSec','thanThuMaxPerSec','mansionMaxPerSec'])if(r[key]!==undefined&&(!Number.isSafeInteger(r[key])||r[key]<0||r[key]>120))throw Error('Combat companion rate.'+key+' must be 0..120');
+      for(const key of ['petMinGapMs','petBasicGapMs','fuwaMinGapMs','rideMinGapMs','thanThuMinGapMs','mansionMinGapMs'])if(r[key]!==undefined&&(!Number.isSafeInteger(r[key])||r[key]<0||r[key]>2000))throw Error('Combat companion rate.'+key+' must be 0..2000');
       Object.assign(rate,r);rate.windowStart=Date.now();rate.windowCount=0;
       for(const [lane,key] of Object.entries(adaptiveLanes.gapKey))if(r[key]!==undefined)adaptiveLanes.gaps[lane]=rate[key];
       for(const lane of ['pet','fuwa','ride','than_thu','mansion','other'])rate.laneCounts[lane]=0;}
@@ -1419,6 +1424,7 @@ __esmLocal20=sync;
 
     nativeRangeGate:true,rangePolicy:'same_verified_master_target',nativeAnimationGate:true,thanThuAnimationBypass:true,rideAnimationBypass:true,rideNoCooldown:rideNoCooldown.enabled,clientSkillWaitMs:null,
 
+    companions:Object.fromEntries([['pet',2,'petContext'],['fuwa',9,'fuwaContext'],['ride',7,'rideContext'],['than_thu',7,'rideContext'],['mansion',12,'mansionContext']].map(([key,type,ctxKey])=>{const ctx=prop(S.role,ctxKey),sel=component(ctx,'_Eet');const rows=[...(sel?._rtt??[]),...(sel?._wet??[])].map(r=>Number(r?.[0])).filter(id=>id>0&&!HOLY_RELIC_NON_CAST.has(id)&&!COMPANION_PASSIVE_NON_CAST.has(id));return [key,{type,present:live(ctx)&&Number(prop(ctx,'type'))===type,enabled:S.sources[key]!==false,casts:S.perCompanion[key]||0,rejected:S.rejectedByCompanion[key]||0,lastSkill:S.lastSkillByCompanion[key],reason:S.reasonByCompanion[key],skillIds:[...new Set(rows)].slice(0,32)}];})),
     contexts:['pet','fuwa','ride','mansion'].map(__captureESMFunction((__esmLocal22=(key=>{const ctx=prop(S.role,key+'Context'),sel=component(ctx,'_Eet'),cc=component(ctx,'_Het');return {kind:key,present:live(ctx),target:identity(cc?.target),onlyCommon:sel?.onlyCommon===true,position:actorPosition(ctx),mover:typeof component(ctx,'_zet')?.moveTo==='function',skills:[...(sel?._rtt??[]),...(sel?._wet??[])].slice(0,12).map(__captureESMFunction((__esmLocal23=(r=>r.slice(0,3))),""))};})),"")),otherCompanions:'independent_native_basics_and_skills'};}
 __esmLocal21=status;
 
