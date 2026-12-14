@@ -207,7 +207,7 @@ export function initialize(){
 
   const actor=String(W.__KVPV_OWN_ACTOR_ID||'');
 
-  const S={enabled:true,timer:null,timerMs:16,rapidPoll:false,hooks:[],role:null,lastCast:-Infinity,attempts:0,blocked:0,reason:'starting',lastError:'',prefer:'basic',cursor:0,basicCursor:0,basicReady:new Map(),sweep:{cursor:0,basicCursor:0,weave:false,lastAt:-Infinity,pending:null},targetSearches:0,normalMapSearches:0,lastNormalMapSearch:-Infinity,lastNormalApproach:-Infinity,normalMapMoves:0,basicAttempts:0,tuyetHocAttempts:0,forceActive:false,forceCombat:null,forceTarget:null,forceScene:null,forceCooldownReads:0,forceAnimationReads:0,forceAnimationPatched:0,hongHoangStage:null,stall:{key:'',signature:'',since:0,lastSeen:0,lastAt:0,lastSelectAt:0,selects:0,rearms:0,lastReason:''},area:{key:'',cx:0,cy:0,at:0,members:0,picks:0,switches:0,reason:'idle'}};
+  const S={enabled:true,timer:null,timerMs:16,rapidPoll:false,hooks:[],role:null,lastCast:-Infinity,attempts:0,blocked:0,reason:'starting',lastError:'',prefer:'basic',cursor:0,basicCursor:0,basicReady:new Map(),sweep:{cursor:0,basicCursor:0,weave:false,lastAt:-Infinity,pending:null},targetSearches:0,normalMapSearches:0,lastNormalMapSearch:-Infinity,lastNormalApproach:-Infinity,normalMapMoves:0,basicAttempts:0,tuyetHocAttempts:0,forceActive:false,forceCombat:null,forceTarget:null,forceScene:null,forceCooldownReads:0,forceAnimationReads:0,forceAnimationPatched:0,hongHoangStage:null,stall:{key:'',signature:'',since:0,lastSeen:0,lastAt:0,lastSelectAt:0,selects:0,rearms:0,lastReason:''},area:{key:'',scene:'',cx:0,cy:0,at:0,members:0,picks:0,switches:0,reason:'idle',emptySince:0,returns:0,farRejects:0,lastGuardAt:0},areaByScene:{}};
 
   const basic=__captureESMFunction((__esmLocal2=(id=>W.KVPV_SKILL_CATALOG?.isBasic?.(id)===true)),"basic");
 
@@ -309,10 +309,23 @@ __esmLocal23=syncRoadSelector;
 
   const position=__captureESMFunction((__esmLocal27=(o=>o?.property?.get?.('position'))),"position");
 
-  // "Clear the current bãi before walking to another": normal maps often have
-  // several mob clusters. Native selectTar(1,-1) may jump to a distant cluster
-  // as soon as one mob dies. Keep a bounded area lock from live monster roles.
-  const AREA_RADIUS=380,AREA_TTL_MS=15000;
+  // Farm-spot anchor ("giữ bãi"): Abigail reported the character abandons its
+  // bãi. Audit confirmed why: the old area lock recomputed its centroid around
+  // the PLAYER every tick, so the "lock" ratcheted along as the character
+  // chased mobs outward; a still-valid far target was never checked against
+  // the area (pickAreaTarget only ran after target loss); and an empty area
+  // fell back to native selectTar(1,-1), which jumps to any cluster on the
+  // map. Fix: anchor is FIXED where the character stands when farming starts
+  // on a common scene, remembered per scene so returning from daily/boss
+  // activity walks back to the same bãi, far normal targets are rejected in
+  // favour of in-area mobs, and an empty bãi waits/returns instead of
+  // native-jumping. Native selectTar(1,id) is the client's specific-target
+  // call (client-files-game); selectTar(1,-1) is its any-monster scan.
+  const AREA_RADIUS=380,AREA_TTL_MS=15000,AREA_CHASE_LIMIT=600,AREA_EMPTY_REANCHOR_MS=20000;
+  function farmScene(){
+    return normalMapClear()&&!road()&&W.KVPV_FAR_SCOPE?.status?.()?.inside!==true&&
+      W._Ba?._$a?.SceneUtil?.isCommonScene===true&&W._Ba?._$a?._yo?.ins?.isInMission!==true;
+  }
   function liveMonsters(){
     const roles=W._C?._Ba?.instance?.getRoles?.();if(!roles||typeof roles!=='object')return [];
     const out=[];
@@ -324,27 +337,79 @@ __esmLocal23=syncRoadSelector;
     }
     return out;
   }
+  function areaSceneKey(){return String(W._C?._Mn?._Cn?.currentID??liveScene());}
+  function saveArea(){const A=S.area;if(A.scene)S.areaByScene[A.scene]={cx:A.cx,cy:A.cy,at:A.at};}
   function rememberArea(target){
-    if(!normalMapClear()||road()||W.KVPV_FAR_SCOPE?.status?.()?.inside===true)return;
-    const p=position(S.role)??position(target);if(!p||![p.x,p.y].every(Number.isFinite))return;
-    const mobs=liveMonsters(),near=mobs.filter(m=>Math.hypot(m.x-p.x,m.y-p.y)<=AREA_RADIUS);
+    if(!farmScene())return;
+    const p=position(S.role);if(!p||![p.x,p.y].every(Number.isFinite))return;
+    const A=S.area,scene=areaSceneKey(),now=Date.now();
+    if(A.scene!==scene){
+      const saved=S.areaByScene[scene];
+      if(saved){A.scene=scene;A.cx=saved.cx;A.cy=saved.cy;A.at=saved.at;A.key=scene;A.emptySince=0;A.reason='restored_after_activity';}
+      else{A.scene='';A.key='';A.reason='idle';}
+    }
+    const mobs=liveMonsters();
+    if(A.scene===scene){
+      const members=mobs.filter(m=>Math.hypot(m.x-A.cx,m.y-A.cy)<=AREA_RADIUS).length;
+      A.members=members;
+      if(members>0){A.at=now;A.emptySince=0;if(A.reason!=='restored_after_activity')A.reason='anchored';return;}
+      if(!A.emptySince)A.emptySince=now;
+      // Bãi truly empty for a while AND the character is already fighting at
+      // a different cluster (manual relocation): re-anchor there. While mobs
+      // remain in the bãi this never runs, so the anchor cannot drift.
+      const tp=position(target),nearPlayer=mobs.filter(m=>Math.hypot(m.x-p.x,m.y-p.y)<=AREA_RADIUS).length;
+      if(now-A.emptySince>=AREA_EMPTY_REANCHOR_MS&&Math.hypot(p.x-A.cx,p.y-A.cy)>AREA_RADIUS&&nearPlayer>0&&
+         tp&&Math.hypot(tp.x-p.x,tp.y-p.y)<=AREA_CHASE_LIMIT){
+        A.cx=p.x;A.cy=p.y;A.at=now;A.emptySince=0;A.members=nearPlayer;A.switches++;A.reason='reanchored_empty_spot';saveArea();
+      }else A.reason='area_empty_wait_respawn';
+      return;
+    }
+    // First farm target on this scene: anchor where the character stands.
+    const tp=position(target);
+    if(!tp||Number(target?.property?.get?.('type'))!==1||Math.hypot(tp.x-p.x,tp.y-p.y)>AREA_CHASE_LIMIT)return;
+    const near=mobs.filter(m=>Math.hypot(m.x-p.x,m.y-p.y)<=AREA_RADIUS);
     if(!near.length)return;
-    const cx=near.reduce((s,m)=>s+m.x,0)/near.length,cy=near.reduce((s,m)=>s+m.y,0)/near.length;
-    const key=String(W._C?._Mn?._Cn?.currentID??liveScene())+'/'+Math.round(cx/200)+'/'+Math.round(cy/200);
-    const A=S.area;
-    if(A.key!==key){A.key=key;A.switches++;}
-    A.cx=cx;A.cy=cy;A.at=Date.now();A.members=near.length;A.reason='locked';
+    A.scene=scene;A.key=scene;A.cx=p.x;A.cy=p.y;A.at=now;A.emptySince=0;A.members=near.length;A.reason='anchored';saveArea();
   }
+  function anchorActive(){return farmScene()&&S.area.scene!==''&&S.area.scene===areaSceneKey();}
   function pickAreaTarget(){
     const A=S.area,now=Date.now();
-    if(!normalMapClear()||road()||!A.key||now-A.at>AREA_TTL_MS){A.reason='expired';return null;}
+    if(!anchorActive()){A.reason='expired';return null;}
     const p=position(S.role),mobs=liveMonsters();
     if(!p)return null;
     const inArea=mobs.filter(m=>Math.hypot(m.x-A.cx,m.y-A.cy)<=AREA_RADIUS);
-    if(!inArea.length){A.reason='area_empty';return null;}
+    if(!inArea.length){if(!A.emptySince)A.emptySince=now;A.reason='area_empty_wait_respawn';return null;}
     inArea.sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y));
-    A.at=now;A.members=inArea.length;A.picks++;A.reason='picked';
+    A.at=now;A.emptySince=0;A.members=inArea.length;A.picks++;A.reason='picked';
     return inArea[0].id;
+  }
+  function returnToAnchor(role){
+    const A=S.area,p=position(role),m=role?.getComponent?.(W._d?._Yct?._zet);
+    if(!p||typeof m?.moveTo!=='function')return false;
+    if(Math.hypot(p.x-A.cx,p.y-A.cy)<=60){A.reason='at_anchor_wait_respawn';return true;}
+    if(m.running?.()!==true&&Date.now()-S.lastNormalApproach>=800){
+      S.lastNormalApproach=Date.now();m.moveTo(A.cx,A.cy);S.normalMapMoves++;A.returns++;
+    }
+    A.reason='returning_to_farm_anchor';return true;
+  }
+  // Reject a still-valid far normal target: this is the bỏ-bãi path the old
+  // code never checked. Bosses (native isBoss) and non-monsters are exempt.
+  function farmAnchorGuard(role,combat){
+    if(!anchorActive())return false;
+    const t=combat?.target,tp=position(t);
+    if(!tp||Number(t?.property?.get?.('type'))!==1)return false;
+    const A=S.area;
+    if(Math.hypot(tp.x-A.cx,tp.y-A.cy)<=AREA_CHASE_LIMIT)return false;
+    try{const occ=Number(t?.property?.get?.('occ'));if(Number.isFinite(occ)&&W._ft?._tY?.ins?.isBoss?.(occ)===true)return false;}catch(_){}
+    A.farRejects++;
+    const now=Date.now(),user=W._Ba?._rJ?._O$?.ins;
+    if(now-A.lastGuardAt>=800){
+      A.lastGuardAt=now;
+      const locked=pickAreaTarget();
+      if(locked&&typeof user?.selectTar==='function'){user.selectTar(1,locked);S.targetSearches++;}
+      else returnToAnchor(role);
+    }
+    S.reason='farm_anchor_reject_far_target';return true;
   }
 
   function roadDistance(role,combat){const a=position(role),b=position(combat?.target);return a&&b&&[a.x,a.y,b.x,b.y].every(Number.isFinite)?Math.hypot(a.x-b.x,a.y-b.y):null;}
@@ -965,12 +1030,15 @@ __esmLocal47=bind;
         if(typeof user?.selectTar==='function'){
           S.lastNormalMapSearch=Date.now();S.normalMapSearches++;S.targetSearches++;
           const locked=pickAreaTarget();
-          user.selectTar(1,locked??-1);
-          if(!locked){S.area.key='';S.area.reason='native_fallback';}
+          if(locked)user.selectTar(1,locked);
+          else if(anchorActive())returnToAnchor(role);
+          else user.selectTar(1,-1);
         }
       }
       S.reason=normalMapClear()?'normal_map_searching_native_monster':'waiting_native_target';return;
     }
+
+    if(farmAnchorGuard(role,combat))return;
 
     if(approachNormalMap(role,combat))return;
 
@@ -995,7 +1063,7 @@ __esmLocal63=tick;
   function status(){return {enabled:S.enabled,active:S.hooks.length>0&&outside(),intervalMs:S.timerMs,activePollMs:skillPriority==='basic_force_default'?1:4,idlePollMs:16,roadPollMs:100,rapidPoll:S.rapidPoll,skillClientWaitMs:null,combo:road()?'native_combat':skillPriority,skillPriority,nextPreferred:skillPriority==='basic_force_default'?'basic':skillPriority==='interleaved'?S.prefer:'tuyet_hoc',
     defaultBasicForce:{enabled:skillPriority==='basic_force_default',active:S.forceActive,skillIds:(W.KVPV_SKILL_CATALOG?.basicIds??[8001,8002,8003,8004,8005,8007,8008,8009,8006,8010,8011,8012,8013]).slice(),cooldownFalseReturns:S.forceCooldownReads,animationFalseReads:S.forceAnimationReads,animationPatched:S.forceAnimationPatched,animationForced:!!forcedTween,serverCooldownModified:false},basicClientWaitMs:road()?null:castGap(),basicAttempts:S.basicAttempts,tuyetHocAttempts:S.tuyetHocAttempts,
 
-    roadMelee:{active:road(),targetSearches:S.targetSearches,basicOnly:roadForce(),basicSkill:roadForce()?[8001,8002,8003,8004,8005,8007,8008,8009,8006,8010,8011,8012,8013]:null,nativeCooldownBypass:roadForce()&&S.forceActive,aoePriority:false,radius:__getKVPV9()?.approachDistance??80,distance:S.role?roadDistance(S.role,S.role.getComponent?.(W._d?._Yct?._Het)):null,fullBasicRotation:true,nativeCombat:road()},normalMapClear:{eligible:normalMapClear()&&outside(),allMaps:true,map:liveScene(),sceneType:sceneType(),targetSearches:S.normalMapSearches,targetType:1,nativeSelection:true,moves:S.normalMapMoves},outsideStall:{...S.stall,waitMs:outsideStallMs(),cooldownMs:OUTSIDE_STALL_COOLDOWN_MS,sinceMs:S.stall.since?Date.now()-S.stall.since:null},area:{...S.area,ageMs:S.area.at?Date.now()-S.area.at:null,radius:AREA_RADIUS,ttlMs:AREA_TTL_MS},adaptiveCombo:adaptiveStatus(),attempts:S.attempts,blockedSkills:S.blocked,reason:S.reason,lastError:S.lastError,
+    roadMelee:{active:road(),targetSearches:S.targetSearches,basicOnly:roadForce(),basicSkill:roadForce()?[8001,8002,8003,8004,8005,8007,8008,8009,8006,8010,8011,8012,8013]:null,nativeCooldownBypass:roadForce()&&S.forceActive,aoePriority:false,radius:__getKVPV9()?.approachDistance??80,distance:S.role?roadDistance(S.role,S.role.getComponent?.(W._d?._Yct?._Het)):null,fullBasicRotation:true,nativeCombat:road()},normalMapClear:{eligible:normalMapClear()&&outside(),allMaps:true,map:liveScene(),sceneType:sceneType(),targetSearches:S.normalMapSearches,targetType:1,nativeSelection:true,moves:S.normalMapMoves},outsideStall:{...S.stall,waitMs:outsideStallMs(),cooldownMs:OUTSIDE_STALL_COOLDOWN_MS,sinceMs:S.stall.since?Date.now()-S.stall.since:null},area:{...S.area,ageMs:S.area.at?Date.now()-S.area.at:null,radius:AREA_RADIUS,ttlMs:AREA_TTL_MS,chaseLimit:AREA_CHASE_LIMIT,emptyMs:S.area.emptySince?Date.now()-S.area.emptySince:null,anchored:anchorActive()},adaptiveCombo:adaptiveStatus(),attempts:S.attempts,blockedSkills:S.blocked,reason:S.reason,lastError:S.lastError,
 
     note:roadForce()?'Road Trial BASIC FORCE runs only against native in-range monsters; approach and target selection stay native.':'Road native combat stays available when BASIC FORCE is disabled.'};}
 __esmLocal64=status;
