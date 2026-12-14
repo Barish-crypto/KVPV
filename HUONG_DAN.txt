@@ -4,8 +4,8 @@ CÁCH DÙNG KHUYẾN NGHỊ: TAB EDGE ĐÃ ĐĂNG NHẬP
 - Cài một lần bằng CAI_DONG_BO_EDGE.bat.
 - Tải thư mục edge-addon tại edge://extensions.
 - Chọn tab game rồi bấm tiện ích → Bật đồng bộ tab này.
-- Lưu nguồn src/ → tự build + kiểm thử + cập nhật; không F5 hoặc Snippet.
-- Acc chính và clone bật riêng từng tab. Xem DONG_BO_TAB_EDGE.md.
+- Lưu nguồn esm/modules/ → tự build + kiểm thử + cập nhật; không F5 hoặc Snippet.
+- Acc chính và clone bật riêng từng tab. Xem AI_CONTEXT/DONG_BO_TAB_EDGE.md.
 
 CHIẾN ĐẤU
 - Thiên Quan: khoảng 302 tính từ Boss; Tuyệt Học từng chiêu xen đánh thường.
@@ -29,7 +29,8 @@ THẦN THÚ ĐẢO
 - Không tự tiêu KNB; popup chưa xác minh chi phí giữ thủ công.
 
 THƯ MỤC
-- src/: mã nguồn game. Sửa tại đây, không sửa trực tiếp FULL sinh tự động.
+- esm/modules/: mã nguồn game chính. Sửa tại đây, không sửa trực tiếp FULL sinh tự động.
+- src/: snapshot legacy, không dùng để build/sửa (xem src/README.md).
 - live/: đồng bộ và xác thực artifact dùng chung.
 - edge-addon/: tiện ích Edge và bộ nối cục bộ.
 - archive/: mã/tài liệu cũ và lệnh chẩn đoán, không nạp vào game.
