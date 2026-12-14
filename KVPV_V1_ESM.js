@@ -1,6 +1,6 @@
 /* KVPV V1 / generated from esm/; edit esm/modules/, not this file. */
 (()=>{
-const __KVPV_V1_BUILD=Object.freeze({"id":"88848a6f1b7f","sourceBuild":"93dcf67d5229","release":"1.0.0","recovery":"35-100-observed-ring","rustCore":{"abi":1,"sha256":"119baf0de0ed3730cc050db5bcaf9005881713c911adf6c9eea055b62afa42eb"},"modules":[{"file":"00-account-policy.js","apis":["KVPV_ACCOUNT_POLICY"]},{"file":"00-boss-recovery.js","apis":["KVPV_BOSS_RECOVERY"]},{"file":"00-boss-session.js","apis":["KVPV_BOSS_LOG"]},{"file":"00-bot-manager.js","apis":["KVPV_BOT_MANAGER"]},{"file":"00-combat-metrics.js","apis":["KVPV_COMBAT_METRICS"]},{"file":"00-daily-clock.js","apis":["KVPV_DAILY_CLOCK"]},{"file":"00-far-scope.js","apis":["KVPV_FAR_SCOPE"]},{"file":"00-manual-entry-policy.js","apis":["KVPV_ENTRY_POLICY"]},{"file":"00-material-reserve.js","apis":["KVPV_MATERIAL_RESERVE"]},{"file":"00-preflight.js","apis":["KVPV_CHECK"]},{"file":"00-skill-async-observer.js","apis":["KVPV_SKILL_ASYNC_OBSERVER"]},{"file":"00-skill-pacing.js","apis":["KVPV_SKILL_PACING"]},{"file":"00-spending-policy.js","apis":["KVPV_SPENDING_POLICY"]},{"file":"00-territory-loot.js","apis":["KVPV_TERRITORY_LOOT"]},{"file":"00-thienquan-scope.js","apis":["KVPV_TQ_SCOPE"]},{"file":"00-tq-basic-profile.js","apis":["KVPV_TQ_BASIC_PROFILE"]},{"file":"01-parallel-actions.js","apis":["KVPV_PARALLEL_ACTIONS"]},{"file":"01-quest-priority.js","apis":["KVPV_QUEST_PRIORITY"]},{"file":"01-red-dot-module.js","apis":["KVPV_ADVENTURE","KVPV_RED_DOT","KVPV_RED_DOT_MODULE"]},{"file":"02-scene.js","apis":[]},{"file":"03-daily-core.js","apis":["KVPV_DAILY","KVPV_RED_DOT_TASKS","KVPV_TD925","KVPV_TULA27"]},{"file":"03-timeline.js","apis":[]},{"file":"04-engine.js","apis":["KVPV_ALWAYS923","KVPV_ASYNC_V35","KVPV_AUDIT28","KVPV_BG_RESOURCES","KVPV_BIENTHAN33","KVPV_BOSS92","KVPV_BOSS921","KVPV_BOSS_POSITION","KVPV_BUILD_CLEAN","KVPV_CUONG_HOA","KVPV_DAILY","KVPV_DUC_HON","KVPV_EVENTS9","KVPV_FAST926","KVPV_GEAR36","KVPV_HEALTH34","KVPV_HITRUN1","KVPV_HITRUN_AUTO","KVPV_HITRUN_FIX","KVPV_KHAM_DA_HON","KVPV_LINHLUNG922","KVPV_MAIL_AUTO","KVPV_MAIN_SOLO","KVPV_MATHAN32","KVPV_MATHAN_READY","KVPV_QUEST_ATLAS","KVPV_QUEST_GUARD","KVPV_SMELT25","KVPV_SOLO_EXP30","KVPV_TD925","KVPV_TIANKIEP45","KVPV_TIENVI_AUTO","KVPV_TIEN_PHU","KVPV_TOWER_MANUAL925","KVPV_TQ112","KVPV_TQ113","KVPV_TQ114","KVPV_TQ115","KVPV_TQ117","KVPV_TQ118","KVPV_TQ119","KVPV_TULA26","KVPV_TULA27","KVPV_TU_VUOT","KVPV_TU_VUOT_ASYNC","KVPV_UNIFIED29","KVPV_UNIVERSAL35","KVPV_UNIVERSAL36","KVPV_UPGRADES","KVPV_V121_PERF","KVPV_V123_SURVIVAL","KVPV_V124_EFFICIENCY","KVPV_V125_ORBIT","KVPV_V126_SIGNAL","KVPV_V127_BASIC","KVPV_V129_RANGE","KVPV_V12_COMBAT","KVPV_V8","KVPV_V81","KVPV_V82","KVPV_V83","KVPV_V84","KVPV_V85","KVPV_V86","KVPV_V863","KVPV_V864","KVPV_V865","KVPV_V866","KVPV_V868","KVPV_V870","KVPV_V871","KVPV_V873","KVPV_V874","KVPV_V875","KVPV_V876","KVPV_V877","KVPV_V878","KVPV_V878_STRENGTH","KVPV_V879_FAST","KVPV_V879_STONE","KVPV_V880","KVPV_V881","KVPV_V9","KVPV_V92","KVPV_V921","KVPV_V922","KVPV_V923","KVPV_V924_STAR"]},{"file":"05-event-manager.js","apis":["KVPV_EVENTS13","KVPV_EVENTS24","KVPV_EVENTS25"]},{"file":"06-range.js","apis":[]},{"file":"07-th300-hitrun-compat.js","apis":["KVPV_HITRUN1","KVPV_HITRUN_AUTO"]},{"file":"07-tuyet-hoc.js","apis":[]},{"file":"08-range-evidence.js","apis":["KVPV_TH300","KVPV_TQ_BASIC_PROFILE","KVPV_TQ_SINGLE_STRONGEST_TH"]},{"file":"09-boss-unified.js","apis":["KVPV_BOSS_UNIFIED"]},{"file":"09-combat-engine.js","apis":["KVPV_COMBAT_ENGINE"]},{"file":"09-modes.js","apis":["KVPV_MODE"]},{"file":"09-range-keeper310.js","apis":["KVPV_RANGE_KEEP310"]},{"file":"09-tq-ma-than.js","apis":["KVPV_TQ_MA_THAN"]},{"file":"10-experimental-boost.js","apis":["KVPV_EXPERIMENTAL_BOOST"]},{"file":"11-auto-tianquan.js","apis":["KVPV_TQ_AUTO_CONTROL","KVPV_TQ_POSITION_ONLY","KVPV_TQ_SINGLE_STRONGEST_TH"]},{"file":"12-basic-outside.js","apis":["KVPV_BASIC10"]},{"file":"13-transform-skills.js","apis":["KVPV_TRANSFORM10"]},{"file":"14-eight-floor.js","apis":["KVPV_EIGHT_FLOOR"]},{"file":"15-honor-targets.js","apis":["KVPV_HONOR_TARGET"]},{"file":"16-phu-van-th.js","apis":[]},{"file":"16-strongest-team.js","apis":["KVPV_STRONGEST_TEAM"]},{"file":"17-linh-lung-th.js","apis":["KVPV_LINHLUNG_TH"]},{"file":"18-supervisors.js","apis":["KVPV_V111_COMBAT","KVPV_V11_STABLE"]},{"file":"19-account-features.js","apis":["KVPV_ACCOUNT_FEATURES","KVPV_ASYNC928","KVPV_FAST927","KVPV_QUEST929","KVPV_RUNES930","KVPV_RUNE_INLAY931","KVPV_STAR_REWARD932","KVPV_TD925"]},{"file":"20-daily-trial.js","apis":["KVPV_DAILY_TRIAL"]},{"file":"21-quick-use.js","apis":["KVPV_QUICK_USE"]},{"file":"22-confirm-popups.js","apis":["KVPV_CONFIRM_POPUPS"]},{"file":"23-beast-island.js","apis":["KVPV_BEAST_ISLAND"]},{"file":"24-summon-boss.js","apis":["KVPV_SUMMON_BOSS"]},{"file":"25-rune-boss.js","apis":["KVPV_RUNE_BOSS"]},{"file":"26-fabao-fast.js","apis":["KVPV_FABAO_FAST"]},{"file":"27-craft-low.js","apis":["KVPV_CRAFT_LOW"]},{"file":"28-appearance-auto.js","apis":["KVPV_APPEARANCE_AUTO"]},{"file":"29-quest-goals.js","apis":["KVPV_QUEST_GOALS"]},{"file":"30-tienvi-goals.js","apis":["KVPV_TIENVI_GOALS"]},{"file":"31-cuu-tieu-lenh.js","apis":["KVPV_CUU_TIEU_LENH"]},{"file":"31-four-async-scans.js","apis":["KVPV_FOUR_SCANS"]},{"file":"31-map-task-radar.js","apis":["KVPV_MAP_TASK_RADAR"]},{"file":"31-skill-rewards.js","apis":["KVPV_SKILL_REWARDS"]},{"file":"32-combat-stall.js","apis":[]},{"file":"32-xa-menh-lv2-cd0.js","apis":[]},{"file":"33-progress-planner.js","apis":["KVPV_PROGRESS_PLANNER"]},{"file":"34-co-bao-native.js","apis":["KVPV_CO_BAO_NATIVE"]},{"file":"34-fabao-treasure.js","apis":["KVPV_FABAO_TREASURE","KVPV_TREASURE_AUTO"]},{"file":"35-equipment-treasure.js","apis":["KVPV_EQUIPMENT_TREASURE"]},{"file":"37-reborn-goals.js","apis":["KVPV_REBORN_GOALS"]},{"file":"38-reborn-executors.js","apis":["KVPV_REBORN_EXECUTORS"]},{"file":"40-soul-stone-fast.js","apis":["KVPV_SOUL_STONE_FAST"]},{"file":"41-season-rewards.js","apis":["KVPV_SEASON_REWARDS"]},{"file":"42-world-eye.js","apis":["KVPV_WORLD_EYE"]},{"file":"43-context-brain.js","apis":["KVPV_CONTEXT_BRAIN"]},{"file":"44-red-navigator.js","apis":["KVPV_RED_NAVIGATOR"]},{"file":"45-monster-plate.js","apis":["KVPV_MONSTER_PLATE"]},{"file":"46-team-coordinator.js","apis":["KVPV_TEAM_COORDINATOR"]},{"file":"47-boss-team.js","apis":["KVPV_BOSS_TEAM"]},{"file":"48-guild-boss.js","apis":["KVPV_GUILD_BOSS"]},{"file":"49-adventure.js","apis":["KVPV_ADVENTURE"]},{"file":"50-companion-combat.js","apis":["KVPV_COMPANION_COMBAT"]},{"file":"51-demon-king-recovery.js","apis":["KVPV_DEMON_KING_RECOVERY"]},{"file":"52-item-trace.js","apis":["KVPV_ITEM_TRACE"]},{"file":"55-crystal-capture.js","apis":["KVPV_CRYSTAL_CAPTURE"]},{"file":"56-free-treasure.js","apis":["KVPV_FREE_TREASURE"]},{"file":"57-free-daily-bag.js","apis":["KVPV_FREE_DAILY_BAG"]},{"file":"58-idle-daily.js","apis":["KVPV_IDLE_DAILY"]},{"file":"59-road-cadence.js","apis":["KVPV_ROAD_CADENCE"]},{"file":"60-quiz-auto.js","apis":["KVPV_QUIZ_AUTO"]},{"file":"61-peak-chest.js","apis":["KVPV_PEAK_CHEST"]},{"file":"62-event-priority.js","apis":["KVPV_EVENT_PRIORITY"]},{"file":"62-resume-stage.js","apis":[]},{"file":"63-peak-completion.js","apis":["KVPV_PEAK_COMPLETION"]},{"file":"64-eight-chest.js","apis":["KVPV_EIGHT_CHEST"]},{"file":"65-marry-arena.js","apis":["KVPV_MARRY_ARENA"]},{"file":"66-pet-travel.js","apis":["KVPV_PET_TRAVEL"]},{"file":"67-login-streak.js","apis":["KVPV_LOGIN_STREAK"]},{"file":"68-festival-free.js","apis":["KVPV_FESTIVAL_FREE"]},{"file":"69-marry-rewards.js","apis":["KVPV_MARRY_REWARDS"]},{"file":"70-four-worship.js","apis":["KVPV_FOUR_WORSHIP"]},{"file":"71-kiem-khieu-basic.js","apis":["KVPV_KIEM_KHIEU_BASIC"]},{"file":"71-kiem-khieu.js","apis":["KVPV_KIEM_KHIEU"]},{"file":"72-bag-open-session.js","apis":["KVPV_BAG_OPEN_SESSION"]},{"file":"72-desktop-control.js","apis":["KVPV_DESKTOP_CONTROL"]},{"file":"73-frame-click.js","apis":[]},{"file":"74-tien-ton-native-auto.js","apis":["KVPV_TIEN_TON_AUTO"]},{"file":"75-dragon-boat-auto.js","apis":["KVPV_DRAGON_BOAT_AUTO"]},{"file":"79-honghoang-map-ready.js","apis":["KVPV_HONG_MAP_READY"]},{"file":"79-mathan-rage.js","apis":["KVPV_MATHAN_RAGE"]},{"file":"80-diet-tho-hao-auto.js","apis":["KVPV_DIET_THO_HAO_AUTO"]},{"file":"82-move-visual99.js","apis":["KVPV_MOVE_VISUAL99"]},{"file":"83-movement-observer.js","apis":["KVPV_MOVEMENT_OBSERVER"]},{"file":"84-basic310-universal.js","apis":["KVPV_BASIC310_UNIVERSAL"]},{"file":"85-le-hoi-khu-thu-boss.js","apis":[]},{"file":"86-dinh-cao-basic-combo.js","apis":[]},{"file":"86-tien-duyen-dai-chien.js","apis":["KVPV_TIEN_DUYEN_DAI_CHIEN"]},{"file":"86-xianfu-tasks.js","apis":["KVPV_XIANFU_TASKS"]},{"file":"87-crossserver-achievements.js","apis":["KVPV_CROSSSERVER_ACHIEVEMENTS"]},{"file":"88-lilian-team-rewards.js","apis":["KVPV_LILIAN_TEAM_REWARDS"]},{"file":"89-free-daily-sign.js","apis":["KVPV_FREE_DAILY_SIGN"]},{"file":"99-manual-entry.js","apis":["KVPV_MANUAL_ENTRY"]},{"file":"99-z-pb-boss-daily.js","apis":["KVPV_PB_BOSS_DAILY"]},{"file":"90-self-invincibility.js","apis":["KVPV_SELF_INVINCIBILITY"]},{"file":"00-module-scenarios.js","apis":["KVPV_MODULE_SCENARIOS"]},{"file":"91-free-tq-rewards.js","apis":["KVPV_FREE_TQ_REWARDS"]},{"file":"92-recursive-cast.js","apis":["KVPV_RECURSIVE_CAST"]},{"file":"93-freeze-heal.js","apis":["KVPV_FREEZE_HEAL"]}],"embeddedModules":["00-bot-manager.js","00-boss-recovery.js","00-preflight.js","00-daily-clock.js","00-manual-entry-policy.js","00-spending-policy.js","00-account-policy.js","00-far-scope.js","00-thienquan-scope.js","00-combat-metrics.js","00-skill-pacing.js","00-tq-basic-profile.js","00-territory-loot.js","02-scene.js","03-timeline.js","06-range.js","08-range-evidence.js","32-xa-menh-lv2-cd0.js","32-combat-stall.js","43-context-brain.js","99-z-pb-boss-daily.js","07-tuyet-hoc.js","09-modes.js","16-phu-van-th.js","72-desktop-control.js","73-frame-click.js","99-manual-entry.js","90-self-invincibility.js","00-module-scenarios.js"],"format":"esm"});
+const __KVPV_V1_BUILD=Object.freeze({"id":"5d6c1964a3cf","sourceBuild":"f1fa343db3ff","release":"1.0.0","recovery":"35-100-observed-ring","rustCore":{"abi":1,"sha256":"119baf0de0ed3730cc050db5bcaf9005881713c911adf6c9eea055b62afa42eb"},"modules":[{"file":"00-account-policy.js","apis":["KVPV_ACCOUNT_POLICY"]},{"file":"00-boss-recovery.js","apis":["KVPV_BOSS_RECOVERY"]},{"file":"00-boss-session.js","apis":["KVPV_BOSS_LOG"]},{"file":"00-bot-manager.js","apis":["KVPV_BOT_MANAGER"]},{"file":"00-combat-metrics.js","apis":["KVPV_COMBAT_METRICS"]},{"file":"00-daily-clock.js","apis":["KVPV_DAILY_CLOCK"]},{"file":"00-far-scope.js","apis":["KVPV_FAR_SCOPE"]},{"file":"00-manual-entry-policy.js","apis":["KVPV_ENTRY_POLICY"]},{"file":"00-material-reserve.js","apis":["KVPV_MATERIAL_RESERVE"]},{"file":"00-preflight.js","apis":["KVPV_CHECK"]},{"file":"00-skill-async-observer.js","apis":["KVPV_SKILL_ASYNC_OBSERVER"]},{"file":"00-skill-pacing.js","apis":["KVPV_SKILL_PACING"]},{"file":"00-spending-policy.js","apis":["KVPV_SPENDING_POLICY"]},{"file":"00-territory-loot.js","apis":["KVPV_TERRITORY_LOOT"]},{"file":"00-thienquan-scope.js","apis":["KVPV_TQ_SCOPE"]},{"file":"00-tq-basic-profile.js","apis":["KVPV_TQ_BASIC_PROFILE"]},{"file":"01-parallel-actions.js","apis":["KVPV_PARALLEL_ACTIONS"]},{"file":"01-quest-priority.js","apis":["KVPV_QUEST_PRIORITY"]},{"file":"01-red-dot-module.js","apis":["KVPV_ADVENTURE","KVPV_RED_DOT","KVPV_RED_DOT_MODULE"]},{"file":"02-scene.js","apis":[]},{"file":"03-daily-core.js","apis":["KVPV_DAILY","KVPV_RED_DOT_TASKS","KVPV_TD925","KVPV_TULA27"]},{"file":"03-timeline.js","apis":[]},{"file":"04-engine.js","apis":["KVPV_ALWAYS923","KVPV_ASYNC_V35","KVPV_AUDIT28","KVPV_BG_RESOURCES","KVPV_BIENTHAN33","KVPV_BOSS92","KVPV_BOSS921","KVPV_BOSS_POSITION","KVPV_BUILD_CLEAN","KVPV_CUONG_HOA","KVPV_DAILY","KVPV_DUC_HON","KVPV_EVENTS9","KVPV_FAST926","KVPV_GEAR36","KVPV_HEALTH34","KVPV_HITRUN1","KVPV_HITRUN_AUTO","KVPV_HITRUN_FIX","KVPV_KHAM_DA_HON","KVPV_LINHLUNG922","KVPV_MAIL_AUTO","KVPV_MAIN_SOLO","KVPV_MATHAN32","KVPV_MATHAN_READY","KVPV_QUEST_ATLAS","KVPV_QUEST_GUARD","KVPV_SMELT25","KVPV_SOLO_EXP30","KVPV_TD925","KVPV_TIANKIEP45","KVPV_TIENVI_AUTO","KVPV_TIEN_PHU","KVPV_TOWER_MANUAL925","KVPV_TQ112","KVPV_TQ113","KVPV_TQ114","KVPV_TQ115","KVPV_TQ117","KVPV_TQ118","KVPV_TQ119","KVPV_TULA26","KVPV_TULA27","KVPV_TU_VUOT","KVPV_TU_VUOT_ASYNC","KVPV_UNIFIED29","KVPV_UNIVERSAL35","KVPV_UNIVERSAL36","KVPV_UPGRADES","KVPV_V121_PERF","KVPV_V123_SURVIVAL","KVPV_V124_EFFICIENCY","KVPV_V125_ORBIT","KVPV_V126_SIGNAL","KVPV_V127_BASIC","KVPV_V129_RANGE","KVPV_V12_COMBAT","KVPV_V8","KVPV_V81","KVPV_V82","KVPV_V83","KVPV_V84","KVPV_V85","KVPV_V86","KVPV_V863","KVPV_V864","KVPV_V865","KVPV_V866","KVPV_V868","KVPV_V870","KVPV_V871","KVPV_V873","KVPV_V874","KVPV_V875","KVPV_V876","KVPV_V877","KVPV_V878","KVPV_V878_STRENGTH","KVPV_V879_FAST","KVPV_V879_STONE","KVPV_V880","KVPV_V881","KVPV_V9","KVPV_V92","KVPV_V921","KVPV_V922","KVPV_V923","KVPV_V924_STAR"]},{"file":"05-event-manager.js","apis":["KVPV_EVENTS13","KVPV_EVENTS24","KVPV_EVENTS25"]},{"file":"06-range.js","apis":[]},{"file":"07-th300-hitrun-compat.js","apis":["KVPV_HITRUN1","KVPV_HITRUN_AUTO"]},{"file":"07-tuyet-hoc.js","apis":[]},{"file":"08-range-evidence.js","apis":["KVPV_TH300","KVPV_TQ_BASIC_PROFILE","KVPV_TQ_SINGLE_STRONGEST_TH"]},{"file":"09-boss-unified.js","apis":["KVPV_BOSS_UNIFIED"]},{"file":"09-combat-engine.js","apis":["KVPV_COMBAT_ENGINE"]},{"file":"09-modes.js","apis":["KVPV_MODE"]},{"file":"09-range-keeper310.js","apis":["KVPV_RANGE_KEEP310"]},{"file":"09-tq-ma-than.js","apis":["KVPV_TQ_MA_THAN"]},{"file":"10-experimental-boost.js","apis":["KVPV_EXPERIMENTAL_BOOST"]},{"file":"11-auto-tianquan.js","apis":["KVPV_TQ_AUTO_CONTROL","KVPV_TQ_POSITION_ONLY","KVPV_TQ_SINGLE_STRONGEST_TH"]},{"file":"12-basic-outside.js","apis":["KVPV_BASIC10"]},{"file":"13-transform-skills.js","apis":["KVPV_TRANSFORM10"]},{"file":"14-eight-floor.js","apis":["KVPV_EIGHT_FLOOR"]},{"file":"15-honor-targets.js","apis":["KVPV_HONOR_TARGET"]},{"file":"16-phu-van-th.js","apis":[]},{"file":"16-strongest-team.js","apis":["KVPV_STRONGEST_TEAM"]},{"file":"17-linh-lung-th.js","apis":["KVPV_LINHLUNG_TH"]},{"file":"18-supervisors.js","apis":["KVPV_V111_COMBAT","KVPV_V11_STABLE"]},{"file":"19-account-features.js","apis":["KVPV_ACCOUNT_FEATURES","KVPV_ASYNC928","KVPV_FAST927","KVPV_QUEST929","KVPV_RUNES930","KVPV_RUNE_INLAY931","KVPV_STAR_REWARD932","KVPV_TD925"]},{"file":"20-daily-trial.js","apis":["KVPV_DAILY_TRIAL"]},{"file":"21-quick-use.js","apis":["KVPV_QUICK_USE"]},{"file":"22-confirm-popups.js","apis":["KVPV_CONFIRM_POPUPS"]},{"file":"23-beast-island.js","apis":["KVPV_BEAST_ISLAND"]},{"file":"24-summon-boss.js","apis":["KVPV_SUMMON_BOSS"]},{"file":"25-rune-boss.js","apis":["KVPV_RUNE_BOSS"]},{"file":"26-fabao-fast.js","apis":["KVPV_FABAO_FAST"]},{"file":"27-craft-low.js","apis":["KVPV_CRAFT_LOW"]},{"file":"28-appearance-auto.js","apis":["KVPV_APPEARANCE_AUTO"]},{"file":"29-quest-goals.js","apis":["KVPV_QUEST_GOALS"]},{"file":"30-tienvi-goals.js","apis":["KVPV_TIENVI_GOALS"]},{"file":"31-cuu-tieu-lenh.js","apis":["KVPV_CUU_TIEU_LENH"]},{"file":"31-four-async-scans.js","apis":["KVPV_FOUR_SCANS"]},{"file":"31-map-task-radar.js","apis":["KVPV_MAP_TASK_RADAR"]},{"file":"31-skill-rewards.js","apis":["KVPV_SKILL_REWARDS"]},{"file":"32-combat-stall.js","apis":[]},{"file":"32-xa-menh-lv2-cd0.js","apis":[]},{"file":"33-progress-planner.js","apis":["KVPV_PROGRESS_PLANNER"]},{"file":"34-co-bao-native.js","apis":["KVPV_CO_BAO_NATIVE"]},{"file":"34-fabao-treasure.js","apis":["KVPV_FABAO_TREASURE","KVPV_TREASURE_AUTO"]},{"file":"35-equipment-treasure.js","apis":["KVPV_EQUIPMENT_TREASURE"]},{"file":"37-reborn-goals.js","apis":["KVPV_REBORN_GOALS"]},{"file":"38-reborn-executors.js","apis":["KVPV_REBORN_EXECUTORS"]},{"file":"40-soul-stone-fast.js","apis":["KVPV_SOUL_STONE_FAST"]},{"file":"41-season-rewards.js","apis":["KVPV_SEASON_REWARDS"]},{"file":"42-world-eye.js","apis":["KVPV_WORLD_EYE"]},{"file":"43-context-brain.js","apis":["KVPV_CONTEXT_BRAIN"]},{"file":"44-red-navigator.js","apis":["KVPV_RED_NAVIGATOR"]},{"file":"45-monster-plate.js","apis":["KVPV_MONSTER_PLATE"]},{"file":"46-team-coordinator.js","apis":["KVPV_TEAM_COORDINATOR"]},{"file":"47-boss-team.js","apis":["KVPV_BOSS_TEAM"]},{"file":"48-guild-boss.js","apis":["KVPV_GUILD_BOSS"]},{"file":"49-adventure.js","apis":["KVPV_ADVENTURE"]},{"file":"50-companion-combat.js","apis":["KVPV_COMPANION_COMBAT"]},{"file":"51-demon-king-recovery.js","apis":["KVPV_DEMON_KING_RECOVERY"]},{"file":"52-item-trace.js","apis":["KVPV_ITEM_TRACE"]},{"file":"55-crystal-capture.js","apis":["KVPV_CRYSTAL_CAPTURE"]},{"file":"56-free-treasure.js","apis":["KVPV_FREE_TREASURE"]},{"file":"57-free-daily-bag.js","apis":["KVPV_FREE_DAILY_BAG"]},{"file":"58-idle-daily.js","apis":["KVPV_IDLE_DAILY"]},{"file":"59-road-cadence.js","apis":["KVPV_ROAD_CADENCE"]},{"file":"60-quiz-auto.js","apis":["KVPV_QUIZ_AUTO"]},{"file":"61-peak-chest.js","apis":["KVPV_PEAK_CHEST"]},{"file":"62-event-priority.js","apis":["KVPV_EVENT_PRIORITY"]},{"file":"62-resume-stage.js","apis":[]},{"file":"63-peak-completion.js","apis":["KVPV_PEAK_COMPLETION"]},{"file":"64-eight-chest.js","apis":["KVPV_EIGHT_CHEST"]},{"file":"65-marry-arena.js","apis":["KVPV_MARRY_ARENA"]},{"file":"66-pet-travel.js","apis":["KVPV_PET_TRAVEL"]},{"file":"67-login-streak.js","apis":["KVPV_LOGIN_STREAK"]},{"file":"68-festival-free.js","apis":["KVPV_FESTIVAL_FREE"]},{"file":"69-marry-rewards.js","apis":["KVPV_MARRY_REWARDS"]},{"file":"70-four-worship.js","apis":["KVPV_FOUR_WORSHIP"]},{"file":"71-kiem-khieu-basic.js","apis":["KVPV_KIEM_KHIEU_BASIC"]},{"file":"71-kiem-khieu.js","apis":["KVPV_KIEM_KHIEU"]},{"file":"72-bag-open-session.js","apis":["KVPV_BAG_OPEN_SESSION"]},{"file":"72-desktop-control.js","apis":["KVPV_DESKTOP_CONTROL"]},{"file":"73-frame-click.js","apis":[]},{"file":"74-tien-ton-native-auto.js","apis":["KVPV_TIEN_TON_AUTO"]},{"file":"75-dragon-boat-auto.js","apis":["KVPV_DRAGON_BOAT_AUTO"]},{"file":"79-honghoang-map-ready.js","apis":["KVPV_HONG_MAP_READY"]},{"file":"79-mathan-rage.js","apis":["KVPV_MATHAN_RAGE"]},{"file":"80-diet-tho-hao-auto.js","apis":["KVPV_DIET_THO_HAO_AUTO"]},{"file":"82-move-visual99.js","apis":["KVPV_MOVE_VISUAL99"]},{"file":"83-movement-observer.js","apis":["KVPV_MOVEMENT_OBSERVER"]},{"file":"84-basic310-universal.js","apis":["KVPV_BASIC310_UNIVERSAL"]},{"file":"85-le-hoi-khu-thu-boss.js","apis":[]},{"file":"86-dinh-cao-basic-combo.js","apis":[]},{"file":"86-tien-duyen-dai-chien.js","apis":["KVPV_TIEN_DUYEN_DAI_CHIEN"]},{"file":"86-xianfu-tasks.js","apis":["KVPV_XIANFU_TASKS"]},{"file":"87-crossserver-achievements.js","apis":["KVPV_CROSSSERVER_ACHIEVEMENTS"]},{"file":"88-lilian-team-rewards.js","apis":["KVPV_LILIAN_TEAM_REWARDS"]},{"file":"89-free-daily-sign.js","apis":["KVPV_FREE_DAILY_SIGN"]},{"file":"99-manual-entry.js","apis":["KVPV_MANUAL_ENTRY"]},{"file":"99-z-pb-boss-daily.js","apis":["KVPV_PB_BOSS_DAILY"]},{"file":"90-self-invincibility.js","apis":["KVPV_SELF_INVINCIBILITY"]},{"file":"00-module-scenarios.js","apis":["KVPV_MODULE_SCENARIOS"]},{"file":"91-free-tq-rewards.js","apis":["KVPV_FREE_TQ_REWARDS"]},{"file":"92-recursive-cast.js","apis":["KVPV_RECURSIVE_CAST"]},{"file":"93-freeze-heal.js","apis":["KVPV_FREEZE_HEAL"]}],"embeddedModules":["00-bot-manager.js","00-boss-recovery.js","00-preflight.js","00-daily-clock.js","00-manual-entry-policy.js","00-spending-policy.js","00-account-policy.js","00-far-scope.js","00-thienquan-scope.js","00-combat-metrics.js","00-skill-pacing.js","00-tq-basic-profile.js","00-territory-loot.js","02-scene.js","03-timeline.js","06-range.js","08-range-evidence.js","32-xa-menh-lv2-cd0.js","32-combat-stall.js","43-context-brain.js","99-z-pb-boss-daily.js","07-tuyet-hoc.js","09-modes.js","16-phu-van-th.js","72-desktop-control.js","73-frame-click.js","99-manual-entry.js","90-self-invincibility.js","00-module-scenarios.js"],"format":"esm"});
 if(window.KVPV_V1){
 if(window.__KVPV_RUST_CORE_BUILD!=="119baf0de0ed3730cc050db5bcaf9005881713c911adf6c9eea055b62afa42eb"){const encoded=atob("AGFzbQEAAAABGgRgAn9/AX9gAnx8AXxgAXwBf2AEfHx8fAF8AwYFAAECAwAEBQFwAQEBBQMBABAHkwEGBm1lbW9yeQIAGWt2cHZfYWNjb3VudF9wb2xsaW5nX21vZGUAABhrdnB2X2Jvc3NfcmVjb3ZlcnlfcmFuZ2UAAR5rdnB2X2Jvc3NfcmVjb3ZlcnlfcmFuZ2Vfa25vd24AAhdrdnB2X2Jvc3NfcmVjb3ZlcnlfcmluZwADFGt2cHZfcHJlZmxpZ2h0X3JlYWR5AAQKlAIFDgBBAUEAQQIgARsgABsLSgEBfiAAIAEgACAAvSICQgBTGyABIAJC////////////AINCgICAgICAgHh8QoCAgICAgIDw/wBUGyACQn98Qv////////8HVBsLQQEBfiAAvSIBQn98Qv////////8HVCABQv///////////wCDQoCAgICAgIB4fEKAgICAgICA8P8AVCABQn9VcXILawEBfiAAIAEgACAAvSIEQgBTGyABIARC////////////AINCgICAgICAgHh8QoCAgICAgIDw/wBUGyAEQn98Qv////////8HVBsgAqAiACADIAMgA2IbIgMgAyAAIAAgAGIbIgAgAyAAZBsLCgAgASAAcSABRgsAowEEbmFtZQAUE2t2cHZfcnVzdF9jb3JlLndhc20BhQEFABlrdnB2X2FjY291bnRfcG9sbGluZ19tb2RlARhrdnB2X2Jvc3NfcmVjb3ZlcnlfcmFuZ2UCHmt2cHZfYm9zc19yZWNvdmVyeV9yYW5nZV9rbm93bgMXa3Zwdl9ib3NzX3JlY292ZXJ5X3JpbmcEFGt2cHZfcHJlZmxpZ2h0X3JlYWR5AE0JcHJvZHVjZXJzAghsYW5ndWFnZQEEUnVzdAAMcHJvY2Vzc2VkLWJ5AQVydXN0Yx0xLjk5LjEgKDU4Y2Y4ZjljMyAyMDI2LTEwLTEzKQCUAQ90YXJnZXRfZmVhdHVyZXMIKwtidWxrLW1lbW9yeSsPYnVsay1tZW1vcnktb3B0KxZjYWxsLWluZGlyZWN0LW92ZXJsb25nKwptdWx0aXZhbHVlKw9tdXRhYmxlLWdsb2JhbHMrE25vbnRyYXBwaW5nLWZwdG9pbnQrD3JlZmVyZW5jZS10eXBlcysIc2lnbi1leHQ=");const bytes=Uint8Array.from(encoded,c=>c.charCodeAt(0));const exports=new WebAssembly.Instance(new WebAssembly.Module(bytes)).exports;if(typeof exports.kvpv_preflight_ready!=='function'||typeof exports.kvpv_account_polling_mode!=='function'||typeof exports.kvpv_boss_recovery_range!=='function'||typeof exports.kvpv_boss_recovery_range_known!=='function'||typeof exports.kvpv_boss_recovery_ring!=='function')throw Error('Rust/WASM export missing');window.__KVPV_RUST_CORE=Object.freeze({preflightReady:exports.kvpv_preflight_ready,accountPollingMode:exports.kvpv_account_polling_mode,bossRecoveryRange:exports.kvpv_boss_recovery_range,bossRecoveryRangeKnown:exports.kvpv_boss_recovery_range_known,bossRecoveryRing:exports.kvpv_boss_recovery_ring});window.__KVPV_RUST_CORE_BUILD="119baf0de0ed3730cc050db5bcaf9005881713c911adf6c9eea055b62afa42eb";}
 const actor=String(window._Ba?._rJ?._O$?.ins?.actorId??'');
@@ -911,7 +911,39 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         dailyInspireKNBMaps: inspireMaps,
         canDailyInspireKNB: __captureESMFunction5(__esmLocal15 = ((map) => inspireMaps.includes(Number(map))), "canDailyInspireKNB"),
         reason: "No KNB spending. Paid dungeon sweeps and KNB inspiration are off."
-      }); }), "")(); } var api7 = Object.freeze({ get KVPV_SPENDING_POLICY() {
+      }); const smeltDefaults = Object.freeze({ maxStage: 10, maxStar: 1 });
+      const smeltConfig = () => {
+        const c = window.KVPV_DAILY?.config || {}, o = window.KVPV_SMELT_GUARD_CONFIG || {};
+        const num = (v, d) => { const n = Number(v);
+          return Number.isFinite(n) && n >= 0 ? n : d; }; return {
+          maxStage: num(o.maxStage ?? c.smeltMaxStage, smeltDefaults.maxStage),
+          maxStar: num(o.maxStar ?? c.smeltMaxStar, smeltDefaults.maxStar),
+          protectedItemIds: new Set([...o.protectedItemIds || c.smeltProtectedItemIds || []].map(String)),
+          protectedUids: new Set([...o.protectedUids || c.smeltProtectedUids || []].map(String))
+        }; }; const itemStageStar = (id) => { const n = Number(id);
+        if (!Number.isSafeInteger(n) || n <= 0) return null; const et = window._et;
+        let stage = typeof et?.getStageById === "function" ? Number(et.getStageById(n)) : NaN;
+        let star = typeof et?.getStarById === "function" ? Number(et.getStarById(n)) : NaN;
+        if (!Number.isInteger(stage)) stage = Math.floor(n / 1e5) % 100;
+        if (!Number.isInteger(star)) star = Math.floor(n / 1e3) % 10 - 1;
+        if (!Number.isInteger(stage) || stage < 0 || !Number.isInteger(star) || star < -1) return null;
+        return { stage, star: Math.max(0, star) }; };
+      const normName = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase();
+      window.KVPV_SMELT_GUARD = Object.freeze({ defaults: smeltDefaults, config: smeltConfig,
+        // rows: native bag rows [itemId, count, uid, ...]. Returns kept rows only.
+        filter(rows) { if (!Array.isArray(rows)) return []; const cfg = smeltConfig();
+          return rows.filter((row) => {
+            if (!Array.isArray(row) || row[2] == null) return false;
+            const id = Number(row[0]), uid = String(row[2]);
+            if (cfg.protectedItemIds.has(String(id)) || cfg.protectedUids.has(uid)) return false;
+            const ss = itemStageStar(id); if (!ss) return false;
+            return ss.stage <= cfg.maxStage && ss.star <= cfg.maxStar; }); },
+        // Abigail accumulates fireworks matches (que diêm) to open more layers:
+        // never auto-use matches / fireworks items from bag or quick-use popup.
+        isFireworksItem(id, name) {
+          const n = normName(name ?? window._et?.getNameById?.(Number(id)) ?? "");
+          return n.includes("que diem") || n.includes("phao hoa"); } }); }), "")(); }
+  var api7 = Object.freeze({ get KVPV_SPENDING_POLICY() {
       return globalThis.KVPV_SPENDING_POLICY; } });
   // esm/modules/00-account-policy.mjs
   function __captureESMFunction6(fn, name) {
@@ -9071,8 +9103,11 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           navigationModule: hierarchy ? "esm/44-red-navigator.mjs" : "", hierarchy,
           state: handlers.length ? "checked" : meta.module === "esm/44-red-navigator.mjs" ? "mapped_route" : meta.module ? "mapped_no_handler" : hierarchy ? "mapped_route" : "needs_verified_mapping",
           handlers: handlers.map(__captureESMFunction27(__esmLocal1313 = ((handler) => ({ ...handler })), ""))
-        }; } __esmLocal1213 = catalogView; function blockingRedIds() {
-        if (!S.enabled) return []; inspectRed(); syncPluginMappings();
+        }; } __esmLocal1213 = catalogView;
+      let blockingCacheAt = -Infinity, blockingCacheValue = null; function blockingRedIds() {
+        if (!S.enabled) return [];
+        if (blockingCacheValue && Date.now() - blockingCacheAt < 200) return blockingCacheValue.slice();
+        inspectRed(); syncPluginMappings();
         if (!redScanReady && !redScanEverOk) return ["red_scan_unavailable"];
         const active = [...redActive].filter(__captureESMFunction27(__esmLocal1513 = ((id) => {
           if (redCatalog.get(id)?.automatic !== true) return false;
@@ -9153,7 +9188,8 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           S.linhThu.bulkBless ? 3 : null,
           ...freeClaimNames.map(__captureESMFunction27(__esmLocal531 = ((name) => S[name].pending?.redId), ""))
         ].forEach(addPending); __esmLocal1713 = compareRedDotPriority;
-        return withPriorityOrderMemo(() => active.sort(compareRedDotWaitPriority)); }
+        const sorted = withPriorityOrderMemo(() => active.sort(compareRedDotWaitPriority));
+        blockingCacheAt = Date.now(); blockingCacheValue = sorted.slice(); return sorted; }
       __esmLocal1413 = blockingRedIds; const blockedTtlMs = 6e5, blockedMaxRetriesPerDay = 2;
       const blockedMeta = /* @__PURE__ */ new WeakMap(), blockedRetryMeta = /* @__PURE__ */ new WeakMap();
       function logicDayKey(at = Date.now()) { const fromClock = W3.KVPV_DAILY_CLOCK?.key?.(at);
@@ -9818,7 +9854,10 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
             T.blocked = null; T.blockedAt = 0; T.blockedTries = 0; } else if (!T.blockedAt) {
             T.blockedAt = Date.now(); T.reason = "ack_timeout_no_retry"; return;
           } else if (Date.now() - T.blockedAt >= XIANFU_BLOCK_RETRY_MS) {
-            T.blockedTries = Math.min(99, Number(T.blockedTries || 0) + 1); T.blocked = null;
+            const day = logicDayKey(); if (T.blockedDay !== day) { T.blockedDay = day;
+              T.blockedTries = 0; } if (Number(T.blockedTries || 0) >= 3) {
+              T.reason = "xianfu_blocked_retry_limit"; return; }
+            T.blockedTries = Number(T.blockedTries || 0) + 1; T.blocked = null;
             T.blockedAt = 0; T.reason = "xianfu_blocked_retry"; } else {
             T.reason = "ack_timeout_no_retry"; return; } } if (!m || !r) {
           T.reason = "waiting_xianfu_model"; return; } if (xianfuRefresh()) {
@@ -11697,6 +11736,7 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         if (name.includes("ma tuy don")) return "reserved_ma_tuy_don";
         if (name.includes("nguyen luc don")) return "reserved_nguyen_luc_don";
         if (name.includes("da tang cap") || name.includes("chon da tang cap") || name.includes("da luyen tinh")) return "upgrade_stone_reserved";
+        if (name.includes("que diem") || name.includes("phao hoa")) return "fireworks_match_reserved";
         const cfg = W3._et?.getCfgById?.(id);
         if (Number(cfg?.[11] || 0) > 0) return "opens_native_panel"; return ""; }
       __esmLocal3262 = inventoryUseExclude; function clonePropBagFull() {
@@ -11758,7 +11798,9 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
       __esmLocal3362 = installSmeltAckEvents; function smeltState(key) {
         const spec = smeltSpecs[key], list = spec?.items?.();
         if (!spec || !Array.isArray(list)) return { ready: false, reason: "waiting_smelt_list" };
-        const candidates = list.filter(__captureESMFunction27(__esmLocal3392 = ((row) => Array.isArray(row) && row[2] != null && Number.isFinite(Number(row[2])) && (key !== "holy" || !(Array.isArray(row?.[4]?.[1]) && row[4][1].length > 0))), ""));
+        const guard = W3.KVPV_SMELT_GUARD;
+        if (typeof guard?.filter !== "function") return { ready: false, reason: "smelt_guard_unavailable" };
+        const candidates = guard.filter(list).filter(__captureESMFunction27(__esmLocal3392 = ((row) => Array.isArray(row) && row[2] != null && Number.isFinite(Number(row[2])) && (key !== "holy" || !(Array.isArray(row?.[4]?.[1]) && row[4][1].length > 0))), ""));
         const ids = [...new Set(candidates.map(__captureESMFunction27(__esmLocal3402 = ((row) => Number(row[2])), "")))];
         return { ready: ids.length > 0, reason: ids.length ? "smelt_items_ready" : "no_native_eligible_items", ids, signature: JSON.stringify(ids) };
       } __esmLocal3382 = smeltState; function runSmelt(key) {
@@ -12249,7 +12291,7 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         if (a === 53 || b === 53) return a === 53 ? -1 : 1; return compareRedDotPriority(a, b);
       } function dispatchRegisteredHandlers() { refreshRedDotFailureQueue();
         refreshRedDotWaitQueue();
-        const ids = withPriorityOrderMemo(() => [...registeredHandlers.keys()].filter((id) => !navigatorIds.has(id) && redCatalog.get(id)?.automatic === true && isDirectActionEnabled(id)).sort(compareRegisteredDispatchPriority));
+        const ids = withPriorityOrderMemo(() => [...registeredHandlers.keys()].filter((id) => !navigatorIds.has(id) && redCatalog.get(id)?.automatic === true && isDirectActionEnabled(id) && api125.isActive(id)).sort(compareRegisteredDispatchPriority));
         const otherRedDotReady = ids.some((id) => id !== 892 && api125.isActive(id) && !(redDotFailureQueue.get(id)?.retryAt > Date.now()));
         const quanHungDeferred = Number(redDotWaitQueue.get(892)?.deferOrder) > 0;
         if (!quanHungDeferred || !otherRedDotReady) {
@@ -12336,25 +12378,30 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         if (S.magicQuick.pending) runMagicQuick(); if (S.faBaoQuick.pending) runFaBaoQuick();
         observeSvip(); try {
           if (getKVPV_RED_NAVIGATOR()?.status?.()?.pending === true) getKVPV_RED_NAVIGATOR()?.sync?.();
-        } catch (e) { S.lastError = String(e); } } function tickPending() {
-        if (!S.enabled) return; try { processPendingAcks(Date.now()); } catch (e) {
-          S.lastError = String(e?.stack ?? e);
+        } catch (e) { S.lastError = String(e); } } function dispatchHoldReason() {
+        if (W3.KVPV_TQ_FOCUS?.nightWindow?.() === true) return "night_tq_only";
+        const tienTon = getKVPV_TIEN_TON_AUTO()?.status?.(), daily = getKVPV_DAILY();
+        if (tienTon?.enabled === true && tienTon.withinHours === true && Number(tienTon.challengeLeft) > 0 && daily?.quickState?.()?.running === true && daily?.config?.enableTienTonAuto !== false && W3.KVPV?.events?.config?.enabled !== false)
+          return "event_priority_tien_ton"; const boat = W3.KVPV_DRAGON_BOAT_AUTO?.status?.();
+        if (boat?.withinHours === true && boat?.phase !== "done" && daily?.quickState?.()?.running === true && W3.KVPV?.events?.config?.enabled !== false)
+          return "event_priority_dragon_boat"; const dailyProgress = daily?.redDotTick?.();
+        if (dailyProgress?.eventPriority) return "event_priority_" + String(dailyProgress.job || "scheduled");
+        const eventHold = getKVPV_EVENT_PRIORITY()?.hold?.();
+        if (eventHold) return "event_priority_" + (eventHold.mode || "auto") + "_" + String(eventHold.key || "scheduled");
+        if (Date.now() < Number(W3.__KVPV_USER_UI_UNTIL || 0)) return "user_using_ui";
+        if (getKVPV_CONFIRM_POPUPS()?.beforeTask?.() === true) return "priority_popup";
+        return ""; } function tickPending() { if (!S.enabled) return; try {
+          const confirmedBefore = S.confirmed; processPendingAcks(Date.now());
+          if (S.confirmed > confirmedBefore && !dispatchHoldReason()) dispatchRegisteredHandlers();
+        } catch (e) { S.lastError = String(e?.stack ?? e);
           recordHealthEvent("pending_tick_error", { error: S.lastError.slice(0, 500) }); } }
       function tick2() { if (!S.enabled) return; const tickAt = Date.now();
         if (tickAt - lastTickAt < 1) return; lastTickAt = tickAt;
         runtimeHealth.lastTickStartedAt = tickAt; let tickFailed = false; try {
-          processPendingAcks(tickAt); if (W3.KVPV_TQ_FOCUS?.nightWindow?.() === true) {
-            S.reason = "night_tq_only"; return; }
-          const tienTon = getKVPV_TIEN_TON_AUTO()?.status?.(), daily = getKVPV_DAILY();
-          if (tienTon?.enabled === true && tienTon.withinHours === true && Number(tienTon.challengeLeft) > 0 && daily?.quickState?.()?.running === true && daily?.config?.enableTienTonAuto !== false && W3.KVPV?.events?.config?.enabled !== false) {
-            S.reason = "event_priority_tien_ton"; return; }
-          const dailyProgress = getKVPV_DAILY()?.redDotTick?.();
-          if (dailyProgress?.eventPriority) {
-            S.reason = "event_priority_" + String(dailyProgress.job || "scheduled"); return; }
-          const eventHold = getKVPV_EVENT_PRIORITY()?.hold?.(); if (eventHold) {
-            S.reason = "event_priority_" + (eventHold.mode || "auto") + "_" + String(eventHold.key || "scheduled");
-            return; } const dailyTrial = getKVPV_DAILY_TRIAL(); if (dailyTrial) {
-            const trial = dailyTrial.sync?.() ?? dailyTrial.status?.();
+          processPendingAcks(tickAt); const holdReason = dispatchHoldReason();
+          if (holdReason && holdReason !== "user_using_ui" && holdReason !== "priority_popup") {
+            S.reason = holdReason; return; } const dailyTrial = getKVPV_DAILY_TRIAL();
+          if (dailyTrial) { const trial = dailyTrial.sync?.() ?? dailyTrial.status?.();
             if (trial?.inFlight === true || dailyTrial.hasPriority?.() === true) {
               S.reason = "daily_trial_priority_" + String(trial?.phase || "ready"); return; } }
           const expTeamState = getKVPV_TEAM_COORDINATOR()?.status?.();
@@ -15260,8 +15307,9 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           }; } __esmLocal1183 = smeltData2; function holyHasGold(x) {
           return Array.isArray(x?.[4]?.[1]) && x[4][1].length > 0; }
         __esmLocal1203 = holyHasGold; function smeltEligible2(s, key) { const list = s?.[key];
-          if (!Array.isArray(list)) return [];
-          return list.filter(__captureESMFunction33(__esmLocal1224 = ((x) => Array.isArray(x) && x[2] != null && (key !== "holy" || !holyHasGold(x))), ""));
+          if (!Array.isArray(list)) return []; const guard = W3.KVPV_SMELT_GUARD;
+          if (typeof guard?.filter !== "function") return [];
+          return guard.filter(list).filter(__captureESMFunction33(__esmLocal1224 = ((x) => Array.isArray(x) && x[2] != null && (key !== "holy" || !holyHasGold(x))), ""));
         } __esmLocal1218 = smeltEligible2; function smeltCandidate2(s, j2) {
           if (!s) return null;
           return SMELTS.find(__captureESMFunction33(__esmLocal1244 = ((x) => C.smeltEnabled[x.key] && !blocked("smelt_" + x.key) && now() >= smeltBackoff2[x.key] && !j2?.target?.skipped?.[x.key] && (j2?.target?.batchesByTab?.[x.key] ?? 0) < C.smeltMaxBatchesPerTab && (x.key !== "equip" || smeltDrainEquip) && smeltEligible2(s, x.key).length > 0), ""));
@@ -16125,7 +16173,9 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           begin(type, "entering", target); call();
           log(`\u2694\uFE0F G\u1EEDi y\xEAu c\u1EA7u v\xE0o ${type}`); }
         __esmLocal2334 = enter; const redDotNextAt = { 36: 0, 37: 0, 44: 0, 53: 0, 377: 0 };
-        function redDotDispatch(id) { id = Number(id);
+        function redDotDispatch(id) {
+          if (!actor2 || actor2 !== String(W3._Ba?._rJ?._O$?.ins?.actorId ?? "") || W3.__KVPV_UNIVERSAL_HALTED)
+            return { handled: false, reason: "actor_or_halt_gate" }; id = Number(id);
           if (![36, 37, 44, 377].includes(id) || !red(id)) return { handled: false, reason: "red_dot_inactive" };
           if (now() < redDotNextAt[id]) return { handled: false, reason: "red_dot_dispatch_cooldown" };
           if (job2) return { handled: job2.redDotId === id, reason: job2.redDotId === id ? "job_running" : "another_job_running" };
@@ -20458,11 +20508,15 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           }; } __esmLocal1774 = smeltData2; function holyHasGold(x) {
           return Array.isArray(x?.[4]?.[1]) && x[4][1].length > 0; }
         __esmLocal1794 = holyHasGold; function smeltEligible2(s, key) { const list = s?.[key];
-          if (!Array.isArray(list)) return [];
-          return list.filter(__captureESMFunction44(__esmLocal18110 = ((x) => Array.isArray(x) && x[2] != null && (key !== "holy" || !holyHasGold(x))), ""));
+          if (!Array.isArray(list)) return []; const guard = W.KVPV_SMELT_GUARD;
+          if (typeof guard?.filter !== "function") return [];
+          return guard.filter(list).filter(__captureESMFunction44(__esmLocal18110 = ((x) => Array.isArray(x) && x[2] != null && (key !== "holy" || !holyHasGold(x))), ""));
         } __esmLocal1804 = smeltEligible2; function smeltHasEligible(s, key) {
           const list = s?.[key]; if (!Array.isArray(list)) return false;
-          for (const x of list) { if (!Array.isArray(x) || x[2] == null) continue;
+          const guard = W.KVPV_SMELT_GUARD;
+          if (typeof guard?.filter !== "function") return false;
+          for (const x of guard.filter(list)) {
+            if (!Array.isArray(x) || x[2] == null) continue;
             if (key === "holy" && holyHasGold(x)) continue; return true; } return false; }
         function smeltCandidate2(s, j2) { if (!s) return null;
           return SMELTS.find(__captureESMFunction44(__esmLocal1835 = ((x) => C.smeltEnabled[x.key] && !blocked("smelt_" + x.key) && now() >= smeltBackoff2[x.key] && !j2?.target?.skipped?.[x.key] && (j2?.target?.batchesByTab?.[x.key] ?? 0) < C.smeltMaxBatchesPerTab && (x.key !== "equip" || smeltDrainEquip) && smeltHasEligible(s, x.key)), ""));
@@ -28005,9 +28059,10 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         phase: "idle", sent: 0, acked: 0, verified: 0, items: 0,
         reason: "Disabled until reviewed", lastError: ""
       }; function eligible() { const rows = _Ba?._Ic?._aQ?.ins?.getCanFusionItems?.();
-        if (!Array.isArray(rows)) return null;
+        if (!Array.isArray(rows)) return null; const guard = W3.KVPV_SMELT_GUARD;
+        if (typeof guard?.filter !== "function") return [];
         const out = [], seen = /* @__PURE__ */ new Set();
-        for (const item of rows) { const n = Number(item?.[2]);
+        for (const item of guard.filter(rows)) { const n = Number(item?.[2]);
           if (Number.isSafeInteger(n) && n > 0 && !seen.has(n)) { seen.add(n); out.push(n); } }
         return out; } __esmLocal18332 = eligible; function idleScene() {
         const q = daily.quickState(); if (!q?.running || q.job !== "r\u1EA3nh") return false;
@@ -28285,8 +28340,10 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         const holy = _Ba?._MT?.immortalsEquipSb?._Mtt?.ins; let rows = null; try {
           rows = kind === "equip" ? b?.getCanFusionItems?.() : kind === "pet" ? b?.getAnmlFusions?.(850) : holy?.getSmeltRank?.();
         } catch (e) { ST.reasons[kind] = "Danh sach chua san sang: " + e.message; return null;
-        } if (!Array.isArray(rows)) return null; const seen = /* @__PURE__ */ new Set();
-        const out = []; for (const row of rows) {
+        } if (!Array.isArray(rows)) return null; const guard = W3.KVPV_SMELT_GUARD;
+        if (typeof guard?.filter !== "function") return [];
+        const seen = /* @__PURE__ */ new Set();
+        const out = []; for (const row of guard.filter(rows)) {
           if (!Array.isArray(row) || !num(row[2])) continue;
           if (kind === "holy" && Array.isArray(row?.[4]?.[1]) && row[4][1].length) continue;
           const uid = Number(row[2]); if (seen.has(uid) || protect(row[0], uid)) continue;
@@ -41765,6 +41822,9 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           const item = popup.getItem?.(), id = Number(item?.[0]), count = Number(item?.[1]), uid = item?.[2];
           if (!Array.isArray(item) || !Number.isSafeInteger(id) || id <= 0 || !Number.isFinite(count) || count <= 0 || uid == null || typeof popup._M_0 !== "function") {
             S.reason = "waiting_native_item"; return; }
+          const itemName = W3._et?.getNameById?.(id) ?? W3._et?.getCfgById?.(id)?.[1] ?? "";
+          if (W3.KVPV_SMELT_GUARD?.isFireworksItem?.(id, itemName) || /que diem|phao hoa/.test(label(itemName))) {
+            S.reason = "fireworks_match_reserved"; return; }
           const key = id + "/" + String(uid) + "/" + count; if (S.sent.has(key)) {
             S.reason = "already_requested"; return; } const bag = W3._Ba?._Ic?._aQ?.ins;
           if (typeof bag?.getItemByIdAndUid === "function" && !bag.getItemByIdAndUid(id, uid)) {
