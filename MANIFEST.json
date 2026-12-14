@@ -5,8 +5,8 @@
   "sha256": "d2e7e39e37f4afac3b01649f1b66986f60c4acdce8abe2bba1b95fb655682cb7",
   "extension": {
     "file": "KVPV_V1_ESM.js",
-    "buildId": "cd9a1a122246",
-    "sha256": "ec0d0d7008a409ee29d3b1a0a0de9504c39e95742bfb31c901caf64b2fe5628d"
+    "buildId": "71b76d3b2060",
+    "sha256": "fcba3a576c1af0d0bcca095795c35fd47e4fb0c3e1f025ef48b2de919f427c48"
   },
   "rustCore": {
     "abi": 1,
