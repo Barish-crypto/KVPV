@@ -1,0 +1,7 @@
+# The generated scenario module embeds config/module-scenarios.json verbatim
+# (JSON.stringify, LF only) and build.cjs compares the two. Keep both files
+# LF on every platform so Windows checkouts cannot make a fresh generated
+# file look stale. Scoped to these two files on purpose: a repo-wide eol
+# rule would renormalize unrelated files.
+config/module-scenarios.json text eol=lf
+esm/modules/00-module-scenarios.mjs text eol=lf

@@ -116,7 +116,11 @@ if(expectedInitializers.length!==actualInitializers.length||expectedInitializers
 
 const scenarioConfigText=fs.readFileSync(path.join(root,'config','module-scenarios.json'),'utf8');
 const generatedScenario=fs.readFileSync(path.join(moduleDir,'00-module-scenarios.mjs'),'utf8');
-if(!generatedScenario.includes(JSON.stringify(JSON.parse(scenarioConfigText),null,2)))
+// Windows checkouts may convert the generated file to CRLF while
+// JSON.stringify always emits LF; compare with normalized line endings
+// so a fresh generated file is not reported stale on Windows.
+const normalizeEol=text=>text.replace(/\r\n?/g,'\n');
+if(!normalizeEol(generatedScenario).includes(JSON.stringify(JSON.parse(scenarioConfigText),null,2)))
   throw Error('Generated module scenarios are stale; run node tools/generate-module-scenarios.cjs');
 
 const controlSchema=require('./windows-app/control-schema.json');
@@ -130,7 +134,20 @@ for(const file of Object.keys(fullControlSchema))if(!moduleNames.includes(file))
 const rustDir=path.join(root,'rust-core');
 const cargoPath=process.platform==='win32'?path.join(process.env.USERPROFILE||'','.cargo','bin','cargo.exe'):'cargo';
 const cargoCommand=cargoPath!=='cargo'&&fs.existsSync(cargoPath)?cargoPath:'cargo';
-const rustBuild=spawnSync(cargoCommand,['build','--manifest-path',path.join(rustDir,'Cargo.toml'),'--target','wasm32-unknown-unknown','--release'],{cwd:root,encoding:'utf8'});
+// Hermetic cargo invocation. rust-core has zero dependencies, so build
+// offline with an isolated CARGO_HOME and scrub any locked/offline
+// settings leaked from the host environment or a global cargo config.
+// Windows CI runners failed here with "cannot update the lock file ...
+// because --locked was passed" even though this command passes no
+// --locked; the old kvpv-build workflow failed the same way on main,
+// which points to host-environment leakage, not a lockfile problem.
+// The committed rust-core/Cargo.lock already matches Cargo.toml
+// (one package, no dependencies).
+const cargoHome=path.join(liveDir,'cargo-home');
+fs.mkdirSync(cargoHome,{recursive:true});
+const cargoEnv={...process.env,CARGO_HOME:cargoHome,CARGO_NET_OFFLINE:'true'};
+delete cargoEnv.CARGO_BUILD_LOCKED;
+const rustBuild=spawnSync(cargoCommand,['build','--manifest-path',path.join(rustDir,'Cargo.toml'),'--target','wasm32-unknown-unknown','--release','--offline'],{cwd:rustDir,encoding:'utf8',env:cargoEnv});
 if(rustBuild.error)throw Error('Rust/WASM build failed: '+rustBuild.error.message);
 if(rustBuild.status!==0)throw Error('Rust/WASM build failed:\n'+(rustBuild.stderr||rustBuild.stdout||'cargo exited '+rustBuild.status));
 

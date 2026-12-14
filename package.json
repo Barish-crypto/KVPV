@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "build": "node build.cjs",
+    "test": "node tests/forensic/kvpv-forensic-tests.mjs && npm run scenarios:check",
     "monitor": "node monitor-local.cjs",
     "dashboard": "node dashboard/server.cjs",
     "source-manager": "node tools/source-manager/server.cjs",

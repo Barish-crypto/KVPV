@@ -37,7 +37,8 @@ function run(options = {}) {
   const generated = fs.readFileSync(generatedPath, 'utf8');
   const bundle = fs.readFileSync(bundlePath, 'utf8');
 
-  if (!generated.includes(JSON.stringify(config, null, 2)))
+  // Normalize CRLF from Windows checkouts; JSON.stringify emits LF only.
+  if (!generated.replace(/\r\n?/g, '\n').includes(JSON.stringify(config, null, 2)))
     failures.push('generated esm/modules/00-module-scenarios.mjs is stale');
   if (!bundle.includes('KVPV_MODULE_SCENARIOS'))
     failures.push('generated bundle does not expose KVPV_MODULE_SCENARIOS');
