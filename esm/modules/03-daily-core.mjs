@@ -907,7 +907,11 @@ return true;}
   const num = __captureESMFunction((__esmLocal6=(x => x !== undefined && x !== null && x !== '' && Number.isFinite(Number(x)))),"num");
   const alive = __captureESMFunction((__esmLocal7=(x => x === 0 || x === false)),"alive");
   const dead = __captureESMFunction((__esmLocal8=(x => x === 1 || x === true)),"dead");
-  const common = __captureESMFunction((__esmLocal9=(() => _Ba?._$a?.SceneUtil?.isCommonScene === true)),"common");
+  // Thien Quan type-35 reads as common scene; without the far-ring exclusion
+  // daily kept trying to switch dungeon mid-boss (live banner "Trong pho ban
+  // khong the doi sang pho ban khac"). Inside a far ring is never common.
+  const inFarRing = () => { try { return window.KVPV_FAR_SCOPE?.status?.()?.inside === true; } catch { return false; } };
+  const common = __captureESMFunction((__esmLocal9=(() => _Ba?._$a?.SceneUtil?.isCommonScene === true && !inFarRing())),"common");
   const scene = __captureESMFunction((__esmLocal10=(() => Number(_Ba?._$a?.SceneUtil?.curScene))),"scene");
   const mapNow = __captureESMFunction((__esmLocal11=(() => Number(_Ba?._$a?._yo?.ins?.intoSce?.[0]))),"mapNow");
   const inMission = __captureESMFunction((__esmLocal12=(() => Boolean(_Ba?._$a?._yo?.ins?.isInMission))),"inMission");
@@ -4271,6 +4275,7 @@ __esmLocal241=redDotTick;
   // V10.2: eligibility callbacks contain only read-only model checks.
   // The timeline remains standalone and can be unit-tested without the game.
   function dispatchFixedWindowV102(t,c){
+    if (inFarRing()) return false;
     const planner=window.KVPV?.timeline;
     if(!planner?.config?.enabled)return false;
     const active=planner.activeAuto({atMs:t,flags:C});
@@ -4351,6 +4356,9 @@ __esmLocal242=dispatchFixedWindowV102;
 
   
   function dispatch() {
+    // Defer every other dungeon/daily while inside Thien Quan/far ring;
+    // retry naturally on the next tick after exit (no banner spam).
+    if (inFarRing()) return;
     const t = now(), c = vnTime();
     if (window.KVPV?.core?.scene?.can?.('daily')===false) return;
     vinhSyncDay();

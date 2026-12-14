@@ -32,3 +32,12 @@ test('team coordinator never starts EXP room inside far ring', () => {
   // EXP quota gate unchanged: no room at 0 attempts
   assert.ok(s.includes("reason:'no_main_exp_attempts'"));
 });
+
+test('daily defers other dungeons inside Thien Quan (no switch banner)', () => {
+  const s = read('esm/modules/03-daily-core.mjs');
+  assert.ok(s.includes('isCommonScene === true && !inFarRing()'));
+  assert.ok(s.includes('if (inFarRing()) return;'));
+  assert.ok(s.includes('if (inFarRing()) return false;'));
+  const e = read('esm/modules/04-engine.mjs');
+  assert.ok(e.includes('KVPV_FAR_SCOPE?.status?.()?.inside !== true'));
+});

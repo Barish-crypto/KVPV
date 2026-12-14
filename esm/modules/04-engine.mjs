@@ -6891,7 +6891,7 @@ __esmLocal13=status;
 
   const dead = __captureESMFunction((__esmLocal69=(x => x === 1 || x === true)),"dead");
 
-  const common = __captureESMFunction((__esmLocal70=(() => _Ba?._$a?.SceneUtil?.isCommonScene === true)),"common");
+  const common = __captureESMFunction((__esmLocal70=(() => _Ba?._$a?.SceneUtil?.isCommonScene === true && window.KVPV_FAR_SCOPE?.status?.()?.inside !== true)),"common");
 
   const scene = __captureESMFunction((__esmLocal71=(() => Number(_Ba?._$a?.SceneUtil?.curScene))),"scene");
 
