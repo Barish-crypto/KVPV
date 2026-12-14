@@ -1900,9 +1900,11 @@ __esmLocal175=tqActiveExtraIds;
       // for the rest of the session, so anything outside a sane cooldown window
       // is ignored instead of trusted.
       if(Number.isFinite(len)&&len>0&&len<=120000){dur=len;if(!ST.thRealDur)ST.thRealDur={};ST.thRealDur[Number(id)]=len;}
-      // A future stamp means the client does track this one as a due time.
-      if(Number.isFinite(due)&&due>now)last=Math.max(last,dur>0?due-dur:now);
-      else if(Number.isFinite(due)&&due>0)last=Math.max(last,due);
+      // Client row[1] is a dueAt timestamp (castAt+dur), never lastCastAt:
+      // selector advances it on native cast. A past due therefore means the
+      // cast happened at due-dur; treating due itself as castAt held a TH
+      // cast natively (92/07/manual) for a second full cooldown.
+      if(Number.isFinite(due)&&due>0&&dur>0)last=Math.max(last,due-dur);
       break;
     }
     const castAt=Math.max(last,Number(ST.thCastAt?.[Number(id)])||0);

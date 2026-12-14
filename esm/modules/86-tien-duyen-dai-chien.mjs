@@ -3,7 +3,10 @@
  * Role được lấy runtime từ marryBattle.config / cấu hình Tiến Thần, không gán cứng actor ID.
  * Mỗi actor kết nối extension tự xác định main/clone trong tab của chính nó.
  * Map giai đoạn 2811 và 2813, boss 2812. Cross global thì chọn 2813, không thì 2811.
- * start() do sự kiện ưu tiên gọi khi cửa sự kiện đã kiểm. Tick 250 ms. Không tiêu KNB.
+ * Tự vào thứ Hai 20:00-20:25 VN (lịch daily hoặc cửa tự tính), poll 250ms
+ * trong cửa/trong cảnh, ngủ tối đa 30s ngoài cửa. Boss chết rời map 2812 =
+ * done latch cả ngày, không vào lại. Attempts reset theo ngày, tối đa 6 lần
+ * gửi/ngày. Không tiêu KNB.
  */
 import {getKVPV_DAILY as __getKVPV0,getKVPV_TIEN_DUYEN_DAI_CHIEN as __getKVPV1,getKVPV_V1 as __getKVPV2} from '../api.mjs';
 export function call_KVPV_TIEN_DUYEN_DAI_CHIEN_start(...args){const target=globalThis["KVPV_TIEN_DUYEN_DAI_CHIEN"];const fn=globalThis["KVPV_TIEN_DUYEN_DAI_CHIEN"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_TIEN_DUYEN_DAI_CHIEN.start is not available");return Reflect.apply(fn,target,args);}
@@ -78,7 +81,7 @@ export function initialize(){
  const W=window,K=W.KVPV||(W.KVPV={}),old=__getKVPV1();
  try{old?.stop?.('reload');}catch(_){}
  const BOSS=2812,STAGES=[2811,2813];
- const actor=String(W.__KVPV_OWN_ACTOR_ID||''),S={enabled:false,timer:null,reason:'waiting_event',filtered:0,skillCalls:0,packageCasts:0,packageFallback:0,packageHeld:0,sweep:{},error:'',entryPending:false,entryAt:0,entryMap:0,entrySent:0,entryConfirmed:0,entryAttempts:0,entryNextRetry:0};
+ const actor=String(W.__KVPV_OWN_ACTOR_ID||''),S={enabled:false,timer:null,reason:'waiting_event',filtered:0,skillCalls:0,packageCasts:0,packageFallback:0,packageHeld:0,sweep:{},error:'',entryPending:false,entryAt:0,entryMap:0,entrySent:0,entryConfirmed:0,entryAttempts:0,entryNextRetry:0,dayKey:'',doneDay:'',wasInBoss:false,enteredToday:false,nextDelayMs:250};
  const G={selector:null,combat:null};
  // marryBattle keeps a per-tab default (mainId = the actor owning this tab), so
  // reading marryBattle.config first made the clone tab resolve mainId to itself
@@ -99,17 +102,29 @@ export function initialize(){
  const hasTeam=__captureESMFunction((__esmLocal6=(()=>!!W._Ba?._cm?._q3t?.ins?.getHasTeams?.())),"hasTeam");
  const married=__captureESMFunction((__esmLocal7=(()=>W._Ba?._Yo?._tdt?.instance?.isMarry?.()===true)),"married");
  const entryRpc=__captureESMFunction((__esmLocal8=(()=>W._Ba?._sst?._Cht?.inst)),"entryRpc");
+ const vnFmt=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Ho_Chi_Minh',hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+ function clock(){const p=Object.fromEntries(vnFmt.formatToParts(new Date()).map(x=>[x.type,x.value]));
+  const dayKey=p.year+'-'+p.month+'-'+p.day;
+  const weekday=new Date(Date.UTC(+p.year,+p.month-1,+p.day)).getUTCDay();
+  return {dayKey,weekday,minute:+p.hour*60+(+p.minute),second:+p.second};}
+ function syncDay(){const c=clock();if(S.dayKey!==c.dayKey){S.dayKey=c.dayKey;S.entryAttempts=0;S.entryNextRetry=0;S.entryPending=false;S.doneDay='';S.wasInBoss=false;S.enteredToday=false;}return c;}
+ // Monday 20:00-20:25 VN, same slot as EVENT_SCHEDULE tien_duyen_tac_chien.
+ function weekdayWindow(c=clock()){return c.weekday===1&&c.minute>=1200&&c.minute<1225;}
+ function doneToday(){return S.doneDay!==''&&S.doneDay===S.dayKey;}
+
  function enterEvent(){
   if(!eventOpen()||inEvent()){S.reason=inEvent()?'event_scene_confirmed':'waiting_tien_duyen_tac_chien_window';return false;}
   if(S.entryPending){
    if(inEvent()){S.entryPending=false;S.entryConfirmed++;S.entryAttempts=0;S.entryNextRetry=0;return true;}
    if(Date.now()-S.entryAt<30000){S.reason='waiting_event_entry_ack';return false;}
-   // ACK never arrived. Drop the lock and retry within the event window.
-   S.entryPending=false;S.entryAttempts++;
-   S.entryNextRetry=Date.now()+Math.min(30000,10000*S.entryAttempts);
-   S.reason=S.entryAttempts>=3?'event_entry_retry_limit':'event_entry_timeout_will_retry';return false;
+   // ACK never arrived. Attempts count real sends only (incremented at
+   // send below); a timeout just schedules the next bounded retry.
+   S.entryPending=false;
+   S.entryNextRetry=Date.now()+Math.min(30000,10000*Math.max(1,S.entryAttempts));
+   S.reason=S.entryAttempts>=6?'event_entry_retry_limit':'event_entry_timeout_will_retry';return false;
   }
-  if(S.entryAttempts>=3){S.reason='event_entry_retry_limit';return false;}
+  if(doneToday()){S.reason='done_today';return false;}
+  if(S.entryAttempts>=6){S.reason='event_entry_retry_limit';return false;}
   if(Date.now()<S.entryNextRetry){S.reason='event_entry_backoff';return false;}
   if(!common()){S.reason='waiting_common_scene';return false;}
   if(hasTeam()){S.reason='leave_team_before_event_entry';return false;}
@@ -124,7 +139,7 @@ export function initialize(){
  }
 __esmLocal9=enterEvent;
 
- function eventOpen(){try{return __getKVPV0()?.lichData?.()?.active?.some(__captureESMFunction((__esmLocal11=(e=>e?.key==='tien_duyen_tac_chien')),""))===true;}catch(_){return false;}}
+ function eventOpen(){if(weekdayWindow())return true;try{return __getKVPV0()?.lichData?.()?.active?.some(__captureESMFunction((__esmLocal11=(e=>e?.key==='tien_duyen_tac_chien')),""))===true;}catch(_){return false;}}
 __esmLocal10=eventOpen;
 
  const component=__captureESMFunction((__esmLocal12=((key)=>{const r=W._C?._Ba?.instance?.getRole?.(Number(actor)),id=W._d?._Yct?.[key];return id?r?.getComponent?.(id):null;})),"component");
@@ -195,14 +210,23 @@ __esmLocal16=mainBoss;
 __esmLocal17=castPackage;
 
  function reconcile(){
+  syncDay();
   if(!owned()){releaseHooks();K.marryBattle?.stop?.();S.reason='actor_changed_or_halted';return;}
   if(role()==='none'){releaseHooks();K.marryBattle?.stop?.();S.reason='account_not_assigned';return;}
+  if(map()===BOSS){S.wasInBoss=true;S.enteredToday=true;}
+  else if(inEvent())S.enteredToday=true;
+  // Boss dead -> server exits the event (~20:12 live). That is completion,
+  // not a kick: latch done for the day so the still-open window until
+  // 20:25 does not re-enter. Leaving a stage map before the boss does not
+  // latch; bounded re-entry still applies there.
+  if(S.wasInBoss&&!inEvent()&&!doneToday()){S.doneDay=S.dayKey;S.entryPending=false;}
+  if(doneToday()){const battle=K.marryBattle;if(battle?.status?.().enabled===true)battle.stop();S.reason='done_today';return;}
   if(eventOpen()&&!inEvent()){enterEvent();castPackage();return;}
   if(inEvent()){
    const battle=K.marryBattle;
    if(!battle||battle.version!=='11.8.0'){S.reason='native_battle_module_unavailable';return;}
    battle.config.mainId=mainId();battle.config.cloneId=cloneId();
-   if(S.entryPending){S.entryPending=false;S.entryConfirmed++;}
+   if(S.entryPending){S.entryPending=false;S.entryConfirmed++;S.entryAttempts=0;S.entryNextRetry=0;}
    if(battle.status?.().enabled!==true)battle.start();
    S.reason=map()===BOSS?'boss_skill_package':'native_20_box_stage';
   }else{
@@ -217,13 +241,18 @@ __esmLocal24=reconcile;
  function tick(){try{reconcile();}catch(e){S.error=String(e?.message??e);S.reason='error';}}
 __esmLocal25=tick;
 
- function start(){S.enabled=true;if(S.timer===null)S.timer=(__getKVPV2()?.timers?.setInterval??W.setInterval)(tick,250);tick();return status();}
+ function nextDelay(){try{if(inEvent()||eventOpen())return 250;const c=clock();
+   if(c.weekday===1&&c.minute<1200){const mins=1200-c.minute;return mins<=1?250:Math.min(30000,mins*60000);}
+   return 30000;}catch(_){return 30000;}}
+ function scheduleNext(){if(!S.enabled||S.timer!==null)return;S.nextDelayMs=nextDelay();
+   S.timer=(__getKVPV2()?.timers?.setTimeout??W.setTimeout)(()=>{S.timer=null;tick();scheduleNext();},S.nextDelayMs);}
+ function start(){S.enabled=true;if(S.timer!==null){(__getKVPV2()?.timers?.clearTimeout??W.clearTimeout)(S.timer);S.timer=null;}tick();scheduleNext();return status();}
 __esmLocal26=start;
 
- function stop(reason='manual'){S.enabled=false;if(S.timer!==null){(__getKVPV2()?.timers?.clearInterval??W.clearInterval)(S.timer);S.timer=null;}releaseHooks();if(K.marryBattle?.status?.().enabled===true)K.marryBattle.stop();S.reason=reason;return status();}
+ function stop(reason='manual'){S.enabled=false;if(S.timer!==null){(__getKVPV2()?.timers?.clearTimeout??W.clearTimeout)(S.timer);S.timer=null;}releaseHooks();if(K.marryBattle?.status?.().enabled===true)K.marryBattle.stop();S.reason=reason;return status();}
 __esmLocal27=stop;
 
- function status(){return {enabled:S.enabled,actor,role:role(),roleSource:controlRole()||'actor_id_pair',mainId:mainId(),cloneId:cloneId(),map:map(),eventOpen:eventOpen(),reason:S.reason,entry:{pending:S.entryPending,target:S.entryMap,sent:S.entrySent,confirmed:S.entryConfirmed,attempts:S.entryAttempts,nextRetryInMs:Math.max(0,S.entryNextRetry-Date.now())},mainSkill:null,filtered:S.filtered,skillCalls:S.skillCalls,packageCasts:S.packageCasts,packageFallback:S.packageFallback,packageHeld:S.packageHeld,battle:K.marryBattle?.status?.()??null,error:S.error};}
+ function status(){return {enabled:S.enabled,actor,role:role(),roleSource:controlRole()||'actor_id_pair',mainId:mainId(),cloneId:cloneId(),map:map(),eventOpen:eventOpen(),reason:S.reason,entry:{pending:S.entryPending,target:S.entryMap,sent:S.entrySent,confirmed:S.entryConfirmed,attempts:S.entryAttempts,maxAttempts:6,nextRetryInMs:Math.max(0,S.entryNextRetry-Date.now())},dayKey:S.dayKey,doneToday:doneToday(),enteredToday:S.enteredToday,weekdayWindow:weekdayWindow(),nextDelayMs:S.nextDelayMs,mainSkill:null,filtered:S.filtered,skillCalls:S.skillCalls,packageCasts:S.packageCasts,packageFallback:S.packageFallback,packageHeld:S.packageHeld,battle:K.marryBattle?.status?.()??null,error:S.error};}
 __esmLocal28=status;
 
  W.KVPV_TIEN_DUYEN_DAI_CHIEN=Object.freeze({start,stop,tick,status});

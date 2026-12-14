@@ -73,7 +73,7 @@ test('sweep: no TH attempt before due, basics fill, TH cast as soon as due', asy
   const t0 = now;
   // Every TH was cast 1s ago: real cooldowns 7-30s, first due at t0+6000.
   const rows = [...Array(5)].map((_, i) => [8001 + i, 0, 0])
-    .concat(Object.entries(TH_DUR).map(([id, dur]) => [Number(id), t0 - 1000, dur]));
+    .concat(Object.entries(TH_DUR).map(([id, dur]) => [Number(id), t0 - 1000 + dur, dur])); // row[1]=dueAt (client)
   const due = Object.fromEntries(Object.entries(TH_DUR).map(([id, dur]) => [id, t0 - 1000 + dur]));
   const selector = { _rtt: rows, _wet: [] };
   const pace = { cursor: 0, basicCursor: 0, weave: true, basicStreak: 1, cdBlocked: false, pending: null };
@@ -113,7 +113,7 @@ test('sweep: no TH attempt before due, basics fill, TH cast as soon as due', asy
   assert.ok(th.status(false).thGate.cooldownSkips >= 1);
   // Real rows were never zeroed by the sweep.
   for (const row of rows.filter(r => isTh(r[0]))) {
-    assert.equal(row[1], t0 - 1000);
+    assert.equal(row[1], t0 - 1000 + TH_DUR[row[0]]);
     assert.equal(row[2], TH_DUR[row[0]]);
   }
 });
@@ -125,7 +125,7 @@ test('reject backoff: bounded ramp, capped by real CD, reset on success', async 
   // Only 1001 (7s CD) is due; every other TH is cooling for 30s.
   const rows = [...Array(5)].map((_, i) => [8001 + i, 0, 0])
     .concat(Object.entries(TH_DUR).map(([id, dur]) =>
-      Number(id) === 1001 ? [1001, t0 - 10000, dur] : [Number(id), t0, 30000]));
+      Number(id) === 1001 ? [1001, t0 - 3000, dur] : [Number(id), t0 + 30000, dur])); // row[1]=dueAt
   const selector = { _rtt: rows, _wet: [] };
   const pace = { cursor: 0, basicCursor: 0, weave: true, basicStreak: 1, cdBlocked: false, pending: null };
   let reject1001 = true;

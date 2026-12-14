@@ -64,7 +64,7 @@ async function initSweep() {
 function rowsOnly1001Due() {
   return [...Array(5)].map((_, i) => [8001 + i, 0, 0])
     .concat(Object.entries(TH_DUR).map(([id, dur]) =>
-      Number(id) === 1001 ? [1001, now - 10000, dur] : [Number(id), now, 30000]));
+      Number(id) === 1001 ? [1001, now - 3000, dur] : [Number(id), now + 30000, dur])); // row[1]=dueAt
 }
 function makeAsk(rows, pickFn) {
   const selector = { _rtt: rows, _wet: [] };

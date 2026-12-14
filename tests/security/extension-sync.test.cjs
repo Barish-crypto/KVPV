@@ -1,0 +1,104 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+const {
+  approvalFile, recordPending, readSyncState,
+  recordFailedUpdate, readFailedUpdate, clearFailedUpdate,
+  quarantineDecision, checkQuarantine, consumeApproval
+} = require('../../live/update-approval.cjs');
+const { payloadPackets } = require('../../edge-addon/native/protocol.cjs');
+const { GameBridge, gameTabCandidates } = require('../../live/core.cjs');
+
+const SHA = 'a'.repeat(40);
+const NEXT = 'b'.repeat(40);
+
+function tmpRoot() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kvpv-sync-test-'));
+  fs.mkdirSync(path.join(root, '.git'), { recursive: true });
+  return root;
+}
+
+test('quarantine: failed SHA recorded, approval consumed, newer SHA not blocked', () => {
+  const root = tmpRoot();
+  fs.writeFileSync(approvalFile(root), SHA + '\n');
+  const record = recordFailedUpdate(root, { sha: SHA, reason: 'verify: boom' });
+  consumeApproval(root, SHA);
+  assert.equal(record.failures, 1);
+  assert.equal(fs.existsSync(approvalFile(root)), false, 'approval consumed');
+  assert.equal(checkQuarantine(root, SHA).quarantined, true);
+  assert.equal(checkQuarantine(root, NEXT).quarantined, false, 'newer commit not blocked');
+  // second failure of same SHA increments
+  assert.equal(recordFailedUpdate(root, { sha: SHA, reason: 'verify: boom2' }).failures, 2);
+  assert.equal(readFailedUpdate(root).reason, 'verify: boom2');
+  // explicit re-approval path clears quarantine
+  clearFailedUpdate(root);
+  assert.equal(checkQuarantine(root, SHA).quarantined, false);
+});
+
+test('quarantineDecision pure + readSyncState visibility', () => {
+  assert.deepEqual(quarantineDecision({ remoteHead: SHA, failed: null }), { quarantined: false });
+  const root = tmpRoot();
+  recordPending(root, { from: NEXT, to: SHA });
+  recordFailedUpdate(root, { sha: SHA, reason: 'build: x' });
+  const sync = readSyncState(root);
+  assert.equal(sync.pending.sha, SHA);
+  assert.equal(sync.failed.sha, SHA);
+  assert.equal(sync.failed.reason, 'build: x');
+});
+
+test('emit payload carries build + commit SHA', () => {
+  const packets = [...payloadPackets({
+    build: 'c'.repeat(12), commit: 'd'.repeat(12),
+    bytes: Buffer.from('hello'), modules: ['a.mjs'], actor: null
+  })];
+  assert.equal(packets[0].type, 'begin');
+  assert.equal(packets[0].build, 'c'.repeat(12));
+  assert.equal(packets[0].commit, 'd'.repeat(12));
+  assert.equal(packets.at(-1).type, 'end');
+});
+
+test('attachAll candidates from debugger targets (inactive alt tab found)', () => {
+  const targets = [
+    { type: 'page', tabId: 1, url: 'https://play.choingay.vn/1046' },
+    { type: 'page', tabId: 2, url: 'https://play.choingay.vn/1046/' }, // inactive alt
+    { type: 'page', tabId: 2, url: 'https://play.choingay.vn/1046/' }, // dupe
+    { type: 'iframe', tabId: 3, url: 'https://play.choingay.vn/1046' },
+    { type: 'page', tabId: 4, url: 'https://example.com/' },
+    { type: 'page', url: 'https://play.choingay.vn/1046' }
+  ];
+  assert.deepEqual(gameTabCandidates(targets), [1, 2]);
+});
+
+test('build mismatch reloads tab once to re-inject (no manual F5, no loop)', async () => {
+  const sends = [];
+  const logs = [];
+  const cdp = { on() {}, async send(method, params, sessionId) { sends.push({ method, sessionId }); return {}; } };
+  const bridge = new GameBridge(cdp, (t) => logs.push(t));
+  const context = { sessionId: 's1', id: 1, uniqueId: 'u1', auxData: { frameId: 'f1', isDefault: true } };
+  bridge.contexts.set('s1/1', context);
+  bridge.evaluate = async () => ({
+    ready: true, actor: '12345', hasRuntime: true,
+    loaded: 'a'.repeat(12), runtimeModules: []
+  });
+  const payload = { build: 'b'.repeat(12), full: '', modules: [] };
+  await bridge.scanContext(context, 's1/1', payload, [], '');
+  await bridge.scanContext(context, 's1/1', payload, [], '');
+  const reloads = sends.filter((x) => x.method === 'Page.reload');
+  assert.equal(reloads.length, 1, 'exactly one bounded reload');
+  assert.ok(logs.some((l) => l.includes('BUILD UPDATE')));
+  assert.deepEqual(bridge.statusBuilds(), [{ actor: '12345', build: 'a'.repeat(12) }]);
+});
+
+test('host emits on update and watches disk build (source contract)', () => {
+  const host = fs.readFileSync(path.join(__dirname, '../../edge-addon/native/host.cjs'), 'utf8');
+  assert.match(host, /r\.status==='updated'[\s\S]{0,300}build\(\)/, 'updated -> build/emit');
+  assert.match(host, /disk!==current\.build[\s\S]{0,200}build\(\)/, 'disk build change -> emit');
+  assert.match(host, /type:'syncState'/, 'sync visibility message');
+  const bg = fs.readFileSync(path.join(__dirname, '../../edge-addon/background.js'), 'utf8');
+  assert.match(bg, /gameTabCandidates\(await chrome\.debugger\.getTargets\(\)\)/);
+  assert.match(bg, /setBadgeText/);
+});

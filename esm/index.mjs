@@ -101,6 +101,7 @@ import {initialize as __initialize108,api as __api108} from "./modules/72-bag-op
 import {initialize as __initialize109,api as __api109} from "./modules/72-desktop-control.mjs";
 import {initialize as __initialize110,api as __api110} from "./modules/73-frame-click.mjs";
 import {initialize as __initialize111,api as __api111} from "./modules/74-tien-ton-native-auto.mjs";
+import {initialize as __initialize139,api as __api139} from "./modules/75-dragon-boat-auto.mjs";
 import {initialize as __initialize116,api as __api116} from "./modules/79-honghoang-map-ready.mjs";
 import {initialize as __initialize117,api as __api117} from "./modules/79-mathan-rage.mjs";
 import {initialize as __initialize118,api as __api118} from "./modules/80-diet-tho-hao-auto.mjs";
@@ -14655,6 +14656,7 @@ export const moduleInitializers=Object.freeze({
   "72-desktop-control.js":__initialize109,
   "73-frame-click.js":__initialize110,
   "74-tien-ton-native-auto.js":__initialize111,
+  "75-dragon-boat-auto.js":__initialize139,
   "79-honghoang-map-ready.js":__initialize116,
   "79-mathan-rage.js":__initialize117,
   "80-diet-tho-hao-auto.js":__initialize118,
@@ -14780,6 +14782,7 @@ export const moduleApis=Object.freeze({
   "72-desktop-control.js":__api109,
   "73-frame-click.js":__api110,
   "74-tien-ton-native-auto.js":__api111,
+  "75-dragon-boat-auto.js":__api139,
   "79-honghoang-map-ready.js":__api116,
   "79-mathan-rage.js":__api117,
   "80-diet-tho-hao-auto.js":__api118,
@@ -14896,6 +14899,7 @@ export function initializeAll(){
   __safeInit('106',()=>{__initialize106();});
   __safeInit('107',()=>{__initialize107();});
   __safeInit('111',()=>{__initialize111();});
+  __safeInit('139',()=>{__initialize139();});
   __safeInit('117',()=>{__initialize117();});
   __safeInit('118',()=>{__initialize118();});
   __safeInit('124',()=>{__initialize124();});

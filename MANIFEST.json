@@ -1,12 +1,12 @@
 {
   "version": "1.0.0",
-  "buildId": "e467c91540e4",
+  "buildId": "d18d87be7ecd",
   "file": "KVPV_V1_FULL.js",
-  "sha256": "4c32a6a0993e38b71366e4f1bb8dca1168701c3f74610f9877f7fde973a7861c",
+  "sha256": "516ff1f88eee26d0cb7d7cfcad8105cb779e5eddc667f9b2097db915edf0174c",
   "extension": {
     "file": "KVPV_V1_ESM.js",
-    "buildId": "c96574b5cd9e",
-    "sha256": "76132f92d6b64f89d51c3440e3d9febcac0ca55e8ff4ad386f0025599dc33052"
+    "buildId": "3ab83e9d6716",
+    "sha256": "680649c8697419004a4df5b7a593d72670b054d9e6974db4933364b8f2805181"
   },
   "rustCore": {
     "abi": 1,
@@ -116,6 +116,7 @@
     "72-desktop-control.js",
     "73-frame-click.js",
     "74-tien-ton-native-auto.js",
+    "75-dragon-boat-auto.js",
     "79-honghoang-map-ready.js",
     "79-mathan-rage.js",
     "80-diet-tho-hao-auto.js",
@@ -250,6 +251,7 @@
     "71-kiem-khieu-basic.js",
     "71-kiem-khieu.js",
     "74-tien-ton-native-auto.js",
+    "75-dragon-boat-auto.js",
     "79-mathan-rage.js",
     "80-diet-tho-hao-auto.js",
     "85-le-hoi-khu-thu-boss.js",

@@ -83,6 +83,7 @@
     "71-kiem-khieu-basic.js",
     "71-kiem-khieu.js",
     "74-tien-ton-native-auto.js",
+    "75-dragon-boat-auto.js",
     "79-mathan-rage.js",
     "80-diet-tho-hao-auto.js",
     "85-le-hoi-khu-thu-boss.js",
@@ -50848,6 +50849,16 @@
           "column": 122
         }
       ],
+      "unsupportedFunctions": []
+    },
+    {
+      "name": "75-dragon-boat-auto.js",
+      "module": "./modules/75-dragon-boat-auto.mjs",
+      "apis": [
+        "KVPV_DRAGON_BOAT_AUTO"
+      ],
+      "functions": [],
+      "localFunctions": [],
       "unsupportedFunctions": []
     },
     {

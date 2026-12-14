@@ -129,6 +129,12 @@ __esmLocal10=hold;
 __esmLocal11=restore;
 
 
+ // Seen is marked before entry ACK; a rejected/timed-out entry must not
+ // suppress retry for the whole 30m inspiration window. Clear seen and
+ // count the failure; after 2 failed entries for the same key, stop.
+ function failEntry(p){S.pending=null;if(p?.key){S.seen.delete(p.key);
+  if(!S.entryFails)S.entryFails=new Map();
+  S.entryFails.set(p.key,(S.entryFails.get(p.key)||0)+1);}}
  function tick(){if(__getKVPV0()?.manual===true)return;if(S.busy||!S.enabled)return;S.busy=true;try{
 
   if(!owned())return;restore();const d=data(),m=model(),rpc=W._Ba?._sst?._Cht?.inst;
@@ -139,7 +145,7 @@ __esmLocal11=restore;
 
    if(Date.now()>=S.refreshAt){S.refreshAt=Date.now()+30000;W._Ba?._a1?._qvn?.inst?.getFTBossInfo?.();}
 
-   if(!d.live||!d.canFight||S.seen.has(d.key)){S.reason='waiting_team_inspiration';return;}
+   if(!d.live||!d.canFight||S.seen.has(d.key)||(S.entryFails?.get(d.key)||0)>=2){S.reason='waiting_team_inspiration';return;}
 
    S.seen.add(d.key);S.pending={key:d.key,team:d.team,until:d.until,at:Date.now(),entered:map()===3301,exitSent:false,enterSent:false,nativeAuto:m?.c_isAutoIn===true};
 
@@ -177,8 +183,8 @@ __esmLocal11=restore;
    // Native auto-entry is not an ACK. If inspiration lapses or the entry
    // never lands, drop the pending instead of holding priority forever and
    // starving boss-team/combat/daily behind a dead wait.
-   if(!d.live||!d.canFight){S.pending=null;restore();release();S.reason='team_inspiration_expired_no_entry';return;}
-   if(Date.now()-p.at>ENTRY_PENDING_MAX_MS){S.pending=null;restore();release();S.reason='native_auto_entry_ack_timeout';return;}
+   if(!d.live||!d.canFight){failEntry(p);restore();release();S.reason='team_inspiration_expired_no_entry';return;}
+   if(Date.now()-p.at>ENTRY_PENDING_MAX_MS){failEntry(p);restore();release();S.reason='native_auto_entry_ack_timeout';return;}
    S.reason='waiting_native_auto_entry_ack';return;}
 
   if(!hold()){S.reason='combat_scene_lease_denied';return;}
@@ -193,7 +199,7 @@ __esmLocal11=restore;
 
   }
 
-  if(!d.live||!d.canFight){S.pending=null;restore();S.reason='team_inspiration_expired_no_entry';return;}
+  if(!d.live||!d.canFight){failEntry(p);restore();S.reason='team_inspiration_expired_no_entry';return;}
 
   const ordinary=W._Ba?._cm?._q3t?.ins;
 
@@ -206,7 +212,7 @@ __esmLocal11=restore;
   }
 
   if(p.enterSent&&p.enterAt&&Date.now()-p.enterAt>ENTRY_PENDING_MAX_MS){
-   S.pending=null;restore();release();S.reason='team_boss_entry_ack_timeout';return;}
+   failEntry(p);restore();release();S.reason='team_boss_entry_ack_timeout';return;}
   if(!p.enterSent&&typeof rpc?.rqEtScene==='function'){p.enterSent=true;p.enterAt=Date.now();rpc.rqEtScene(3301);}
 
   S.reason=Date.now()-p.at>30000?'team_boss_entry_timeout_no_retry':'waiting_team_boss_entry_ack';

@@ -804,7 +804,7 @@ return true;}
     hongHoangEnterTimeoutMs: 45000,
     hongHoangNoProgressMs: 120000,
     hongHoangRetargetMs: 4000,
-    hongHoangRetryMs: 120000,
+    hongHoangRetryMs: 30000, // retry inside the 15-min window, not after it
     
     enableCrystal: false, // SOLO: requires a real 4-player team
     crystalCheckMs: 60000,
@@ -841,14 +841,14 @@ return true;}
     vinhDuMaxEnterAttempts: 35,
     vinhDuExitGraceMs: 90000, 
     timedEntryRetryMs: 15000,
-    timedEntryMaxAttempts: 3,
+    timedEntryMaxAttempts: 40, // retry to window end (15s spacing), server-open gates remain
     
     
     enableDinhCao: true,
     dinhCaoPrepareMinutes: 5,
     dinhCaoRetryMs: 20000,
     dinhCaoEnterTimeoutMs: 25000,
-    dinhCaoMaxAttempts: 15,
+    dinhCaoMaxAttempts: 40, // 20s spacing covers the 21:00-21:30 window
     dinhCaoTargetRefreshMs: 12000,
     dinhCaoExitGraceMs: 35000,
     
@@ -945,11 +945,9 @@ return true;}
     const m = Number(p.hour) * 60 + Number(p.minute);
     return {
       hour:p.hour, minute:p.minute, key:`${p.year}-${p.month}-${p.day}`,
-      // The noon front-line ends at :25, not :30, so the last five minutes stay
-      // free to form the Lãnh Địa team (its window opens at :30). Both accounts
-      // must be out of the boss map before the team can be built in a common
-      // scene. The evening block has no Lãnh Địa follow-up, so cutting it at :55
-      // would only cost five minutes of boss for nothing: keep the full window.
+      // Client scene_limittime: Chiến Tuyến 12:00-12:30, deliberately cut at
+      // :25 so the Lãnh Địa team can be built in the 12:25-12:30 gap (#47).
+      // Evening block 21:30-22:00 has no follow-up, keep the full window.
       frontline: m >= 720 && m < 745 ? '12:00' : m >= 1290 && m < 1320 ? '21:30' : null,
       territory: m >= 750 && m < 765,
       ldTeam: m >= 745 && m < 750
@@ -1214,7 +1212,7 @@ __esmLocal32=tuVuotStatus;
   
   // =============================================================
   let vinhDate='', vinhEnterAttempts=0, vinhLastRefresh=0, vinhLastTry=0;
-  let vinhLastNotice='', vinhConfirmed=0;
+  let vinhLastNotice='', vinhConfirmed=0, vinhReason='waiting_window';
   const vinhMinute=__captureESMFunction((__esmLocal33=(()=>{const c=vnClock();return c.h*60+c.min+c.sec/60;})),"vinhMinute");
   const vinhWindow=__captureESMFunction((__esmLocal34=(()=>{const m=vinhMinute();return m>=1185 && m<1200;})),"vinhWindow");
   const vinhPrep=__captureESMFunction((__esmLocal35=(()=>{
@@ -1269,40 +1267,51 @@ __esmLocal38=vinhNotice;
 __esmLocal39=vinhRefresh;
 
   function startVinhDu(adopt=false){
-    if(!C.enableVinhDu||blocked('vinhdu'))return false;
+    if(!C.enableVinhDu){vinhReason='disabled';return false;}
+    if(blocked('vinhdu')){vinhReason='blocked_backoff';return false;}
     vinhSyncDay();
     const d=vinhData(),t=now();
     if(d.inside){
+      vinhReason='inside_fighting';
       begin('vinhdu','fighting',{insideAt:t,adopted:true});
       vinhConfirmed++;
       log('🏅 Đã tiếp quản Chiến Trường Vinh Dự (scene 42)');
       return true;
     }
-    if(adopt||!vinhWindow()||!common()||inTeam()||inMission())return false;
+    if(adopt){vinhReason='waiting_adopt';return false;}
+    if(!vinhWindow()){vinhReason='outside_1945_2000';return false;}
+    if(!common()){vinhReason='waiting_common_map';return false;}
+    if(inTeam()){vinhReason='waiting_leave_team';return false;}
+    if(inMission()){vinhReason='waiting_mission_end';return false;}
     if(!d.hasTeam){
+      vinhReason='need_fight_team';
       vinhNotice('no-team','Chưa gia nhập Chiến Đội. Game bắt buộc có Chiến Đội trước khi vào Vinh Dự.');
       return false;
     }
     if(!d.open){
+      vinhReason='waiting_server_open';
       vinhNotice('not-open','Server chưa xác nhận mở Chiến Trường Vinh Dự (scene 42).');
       return false;
     }
     vinhRefresh(t);
     if(!d.ready){
+      vinhReason='waiting_enter_cooldown';
       vinhNotice('cooldown','Server đang đặt thời gian chờ vào lại Chiến Trường Vinh Dự.');
       return false;
     }
     if(vinhEnterAttempts>=C.vinhDuMaxEnterAttempts){
+      vinhReason='entry_retry_limit';
       vinhNotice('limit','Đã đạt giới hạn thử vào trận hôm nay.');
       return false;
     }
-    if(t-vinhLastTry<C.vinhDuRetryMs)return false;
+    if(t-vinhLastTry<C.vinhDuRetryMs){vinhReason='entry_backoff';return false;}
     const rq=api()?.rqEtScene;
     if(typeof rq!=='function'){
+      vinhReason='native_entry_unavailable';
       vinhNotice('no-rpc','Chưa có hàm vào trận gốc của game.');
       return false;
     }
-    vinhLastTry=t;vinhEnterAttempts++;
+    vinhLastTry=t;vinhEnterAttempts++;vinhReason='entry_requested';
     begin('vinhdu','entering',{attempt:vinhEnterAttempts,lastTry:t});
     rq.call(api(),2162);
     log(`🏅 Vinh Dự 19:45: yêu cầu vào map 2162, lần ${vinhEnterAttempts}`);
@@ -1330,11 +1339,13 @@ __esmLocal40=startVinhDu;
     if(j.step==='fighting'){
       if(d.inside){
         
-        const sinceEnd=vinhMinute()-1200;
-        if(sinceEnd>0 && !d.open && sinceEnd*60000>C.vinhDuExitGraceMs){
-          j.step='exiting';j.at=t;
+        // Exit at 20:00 sharp: Tiên Duyên Tác Chiến (Mon) and the next
+        // timed events need a common scene; waiting for the server-open
+        // flag plus a grace period used to strand the actor inside.
+        if(vinhMinute()>=1200){
+          j.step='exiting';j.at=t;vinhReason='exiting_2000';
           exitDungeon();
-          log('🏅 Sự kiện đóng hơn thời gian chờ thưởng; yêu cầu Thoát');
+          log('🏅 Vinh Dự hết giờ 20:00; yêu cầu Thoát');
         }
         return;
       }
@@ -1370,7 +1381,7 @@ __esmLocal41=followVinhDu;
   // configuration agrees with map/type and game opens its function.
   // Not Peak Duel tournament (panels 421/425, type32).
   // =============================================================
-  let dcDate='',dcTries=0,dcEntries=0,dcLastTry=0,dcLastAttack=0,dcLastNotice='';
+  let dcDate='',dcTries=0,dcEntries=0,dcLastTry=0,dcLastAttack=0,dcLastNotice='',dcReason='waiting_window';
   
   
   const dcTop={claimed:false,tries:0,npcId:0,lastSelect:0,lastRequest:0,
@@ -1501,24 +1512,32 @@ __esmLocal54=dcSyncDay;
 __esmLocal55=dcWarn;
 
   function startDinhCao(adopt=false){
-    if(!C.enableDinhCao||blocked('dinhcao'))return false;
+    if(!C.enableDinhCao){dcReason='disabled';return false;}
+    if(blocked('dinhcao')){dcReason='blocked_backoff';return false;}
     dcSyncDay();const d=dcData(),t=now();
-    if(d.inside){begin('dinhcao','fighting',{map:2161,lastAttack:0,exitTry:0});
+    if(d.inside){dcReason='inside_fighting';begin('dinhcao','fighting',{map:2161,lastAttack:0,exitTry:0});
       dcEntries++;log('🏔️ Tiếp quản Tranh Bá Đỉnh Cao scene 14');return true;}
-    if(adopt||!dcWindow()||!common()||inTeam()||inMission())return false;
+    if(adopt){dcReason='waiting_adopt';return false;}
+    if(!dcWindow()){dcReason='outside_2100_2130';return false;}
+    if(!common()){dcReason='waiting_common_map';return false;}
+    if(inTeam()){dcReason='waiting_leave_team';return false;}
+    if(inMission()){dcReason='waiting_mission_end';return false;}
     if(C.dinhCaoRequireConfigMatch&&(!d.configMatch||!d.eventTimeMatch)){
+      dcReason='waiting_config_match';
       dcWarn('config','Config ID120 chưa khớp scene14/map2161 và lịch 21:00-21:30; KHÔNG vào nhầm. Xem KVPV_DAILY.dinhCaoStatus()');
       return false;
     }
-    if(!d.unlocked){dcWarn('unlock','Game chưa xác nhận mở chức năng Peak Arena ID120');return false;}
-    if(!d.open){dcWarn('open','Server chưa xác nhận mở scene 14');return false;}
-    if(!d.ready){dcWarn('cooldown','Server đang chờ hết thời gian được vào lại');return false;}
-    if(dcTries>=Math.max(1,Number(C.dinhCaoMaxAttempts)||15)){
+    if(!d.unlocked){dcReason='waiting_feature_unlock';dcWarn('unlock','Game chưa xác nhận mở chức năng Peak Arena ID120');return false;}
+    if(!d.open){dcReason='waiting_server_open';dcWarn('open','Server chưa xác nhận mở scene 14');return false;}
+    if(!d.ready){dcReason='waiting_enter_cooldown';dcWarn('cooldown','Server đang chờ hết thời gian được vào lại');return false;}
+    if(dcTries>=Math.max(1,Number(C.dinhCaoMaxAttempts)||40)){
+      dcReason='entry_retry_limit';
       dcWarn('limit','Đã chạm giới hạn thử vào Đỉnh Cao hôm nay');return false;}
-    if(t-dcLastTry<Math.max(10000,Number(C.dinhCaoRetryMs)||20000))return false;
+    if(t-dcLastTry<Math.max(10000,Number(C.dinhCaoRetryMs)||20000)){dcReason='entry_backoff';return false;}
     if(typeof api()?.rqEtScene!=='function'){
+      dcReason='native_entry_unavailable';
       dcWarn('api','Chưa tìm được hàm vào bản đồ');return false;}
-    dcLastTry=t;dcTries++;
+    dcLastTry=t;dcTries++;dcReason='entry_requested';
     begin('dinhcao','entering',{map:2161,exitTry:0,lastAttack:0});
     api().rqEtScene(2161);
     log('🏔️ Tranh Bá Đỉnh Cao: yêu cầu vào map2161 lần '+dcTries);
@@ -1596,7 +1615,7 @@ __esmLocal58=followDinhCao;
       scene:scene(),dangTrongTran:d.inside,soLanThu:dcTries,soLanVao:dcEntries,
       soLanHoiSinh:d.attemptsRemaining,
       tang:dcFloor(),daClaimRuong:dcTop.claimed,ruongNpcId:dcTop.npcId,
-      soLanThuClaim:dcTop.tries,dangChoClaim:dcTop.pending,
+      soLanThuClaim:dcTop.tries,dangChoClaim:dcTop.pending,reason:dcReason,
       lyDoClaim:dcTop.reason,daGanListenClaim:dcClaimListening};
     console.table([o]);return o;
   }
@@ -1907,10 +1926,14 @@ __esmLocal81=daoData;
     daoFishAckState.watching=false;
   }
 
+  const daoState={reason:'idle',doneDay:'',attempts:0,lastTryAt:0};
+  function daoDayKey(){try{return vnTime().key;}catch(_){return '';}}
   function startDaoTri(adopt=false) {
-    if(!C.enableDaoTri || blocked('daotri'))return false;
+    if(!C.enableDaoTri){daoState.reason='disabled';return false;}
+    if(blocked('daotri')){daoState.reason='blocked_backoff';return false;}
+    if(daoState.doneDay===daoDayKey()&&scene()!==22){daoState.reason='done_today';return false;}
     const d=daoData();
-    if(!d.m || !d.ui || !d.rpc)return false;
+    if(!d.m || !d.ui || !d.rpc){daoState.reason='waiting_models';return false;}
     if(d.inside) {
       begin('daotri','collecting',{
         firstCount:Number(d.m.count)||0, catches:0,
@@ -1920,8 +1943,16 @@ __esmLocal81=daoData;
       log('🌸 Đã tiếp quản Đào Nguyên Dao Trì; canh vùng bắt cá');
       return true;
     }
-    if(adopt || !common() || inTeam() || inMission() || !daoWindow() ||
-       !d.open || !d.mapValid)return false;
+    if(adopt){daoState.reason='adopt_only';return false;}
+    if(!daoWindow()){daoState.reason='outside_window';return false;}
+    if(!common()){daoState.reason='waiting_common_map';return false;}
+    if(inTeam()){daoState.reason='waiting_team';return false;}
+    if(inMission()){daoState.reason='waiting_mission';return false;}
+    if(!d.open){daoState.reason='waiting_server_open';return false;}
+    if(!d.mapValid){daoState.reason='map_config_mismatch';return false;}
+    const tNow=now();
+    if(daoState.attempts>=8&&tNow-daoState.lastTryAt<120000){daoState.reason='entry_attempts_exhausted';return false;}
+    if(tNow-daoState.lastTryAt<5000){daoState.reason='entry_retry_wait';return false;}
     const enterApi=api();
     if(typeof enterApi?.rqEtScene!=='function'){
       log('⚠️ Dao Trì: chưa có API vào map, chưa nhận quyền điều khiển cảnh');
@@ -1932,7 +1963,9 @@ __esmLocal81=daoData;
       lastCatch:0,lastResponse:now(),awaiting:false,
       rewardSent:false,exitSent:false,uiRecovered:false
     });
-    enterApi.rqEtScene(d.map); // Existing native call. Return is NOT per-request ACK.
+    daoState.attempts++;daoState.lastTryAt=tNow;daoState.reason='entering';
+    const sent=enterApi.rqEtScene(d.map);
+    if(sent===false){daoState.reason='entry_denied';finish(false,'Dao Trì: game từ chối vào cảnh',30000);return false;}
     log('🌸 Đã yêu cầu vào Đào Nguyên Dao Trì (2141)');
     return true;
   }
@@ -1974,7 +2007,8 @@ __esmLocal83=daoFishTick;
         j.step='collecting';j.at=t;
         log('✅ Vào Dao Trì; đứng nhận EXP và bắt cá tự động');
       } else if(t-j.at>C.daoTriEnterTimeoutMs) {
-        return finish(false,'Đảo Nguyên Dao Trì không vào được',120000);
+        daoState.reason='entry_timeout';
+        return finish(false,'Đảo Nguyên Dao Trì không vào được',30000);
       }
       return;
     }
@@ -2008,9 +2042,16 @@ __esmLocal83=daoFishTick;
       catch(e) {console.warn('[ĐÀO TRÌ] Làm mới màn hình bắt cá:',e);}
       log('⏳ Chờ cá/server quá lâu, làm mới giao diện 219 một lần');
     }
+    if(j.target.awaiting && t-j.target.lastCatch>25000){
+      // Lost ACK must not kill fishing for the whole soak.
+      j.target.awaiting=false;j.target.uiRecovered=false;j.target.lastCatch=t;
+      log('🐟 ACK bắt cá thất lạc >25s, mở khóa thử lại có giới hạn');
+    }
     
     
-    const ended=!daoWindow() || (d.st && !d.open);
+    const clock=vnClock(),minuteOfDay=clock.h*60+clock.min;
+    const hardExit=minuteOfDay>=19*60+29&&clock.sec>=30||minuteOfDay>=19*60+30;
+    const ended=hardExit||!daoWindow();
     if(ended) {
       const awardAt=Number(d.m?.time);
       const canClaim=C.daoTriAutoClaimAfterEvent && Number.isFinite(awardAt) &&
@@ -2024,8 +2065,9 @@ __esmLocal83=daoFishTick;
         try{window.KVPV?.eventAudit?.recordProof?.({key:'daotri',kind:'reward-requested',source:'native GetInCopyAward called'});}catch(_){__getKVPV12()?.diagnostics?.record?.(_);}
         log('🎁 Dao Trì: yêu cầu nhận thưởng sau khi đã hết thời gian (chưa xác nhận ACK)');
       }
-      if(!j.target.exitSent && (!Number.isFinite(awardAt) ||
+      if(!j.target.exitSent && (hardExit||!Number.isFinite(awardAt) ||
          !Number.isFinite(d.serverSeconds) || d.serverSeconds>=awardAt)) {
+        daoState.doneDay=daoDayKey();daoState.reason='done_today';daoState.attempts=0;
         j.target.exitSent=true;
         j.step='exiting';j.at=t;
         exitDungeon();
@@ -2059,10 +2101,10 @@ __esmLocal84=followDaoTri;
     {key:'tranh_ba_tu_phuong', name:'Tranh Bá Tứ Phương', slots:['20:30-20:45'],days:[6], action:'notice', entry:'tranh_ba_tu_phuong', priority:8},
     // Client scene_limittime (scene 2161): mature servers (day >=30) run Tue/Thu/Sat;
     // newer servers (day <30) run daily. native eventTimeMatch remains the final gate.
-    {key:'tranh_ba_dinh_cao', name:'Tranh Bá Đỉnh Cao', slots:['21:00-21:30'], days:[2,4,6], action:'auto', entry:'tranh_ba_dinh_cao', priority:3},
+    {key:'tranh_ba_dinh_cao', name:'Tranh Bá Đỉnh Cao', slots:['21:00-21:30'], action:'auto', entry:'tranh_ba_dinh_cao', priority:3},
     {key:'tien_ma', name:'Tiên Ma Quyết Chiến', slots:['20:30-20:45'], days:[5], action:'notice', entry:'tien_ma', priority:8},
     {key:'tu_la', name:'Tu La Lôi Đài', slots:['20:30-20:45'], days:[0,1,2,3], action:'auto', priority:4},
-    {key:'tien_duyen_tac_chien', name:'Tiên Duyên Tác Chiến', slots:['20:00-20:25'], days:[1], action:'notice', entry:'tien_duyen_tac_chien', priority:8},
+    {key:'tien_duyen_tac_chien', name:'Tiên Duyên Tác Chiến', slots:['20:00-20:25'], days:[1], action:'auto', entry:'tien_duyen_tac_chien', priority:8},
     {key:'chien_doi', name:'Chiến Đội Mạnh Nhất', slots:['20:00-20:27'], days:[3], action:'notice', priority:9},
     {key:'sa_thanh', name:'Quyết Chiến Sa Thành', slots:['20:00-20:30'], days:[2], unlock:'Liên server đủ 45 ngày', entry:'sa_thanh', priority:9},
     {key:'tam_tien', name:'Tầm Tiên Vấn Đạo', slots:['19:00-19:30'], days:[2,6], unlock:'Liên server đủ 30 ngày', entry:'tam_tien', priority:9},
@@ -2070,7 +2112,7 @@ __esmLocal84=followDaoTri;
     {key:'honghoang', name:'Hồng Hoang Bí Bảo', slots:['11:30-12:00','20:45-21:00'], action:'auto', priority:1},
     {key:'tientuyen', name:'BOSS Chiến Tuyến Lv.1300', slots:['12:00-12:25','21:30-22:00'], action:'auto', priority:2},
     {key:'lanhdia', name:'Lãnh Địa BOSS', slots:['12:30-12:45'], action:'auto', priority:2},
-    {key:'dua_thuyen', name:'Đua Thuyền Rồng', slots:['15:00-15:30'], priority:20},
+    {key:'dua_thuyen', name:'Đua Thuyền Rồng', slots:['15:00-15:30'], action:'auto', priority:6},
     {key:'ho_tong', name:'Hộ Tống x2', slots:['15:15-17:00','21:45-22:45'], priority:20},
     {key:'trieu_hoi', name:'Triệu Hồi Hỗ Trợ', slots:['12:40-13:45'], priority:20},
     // Additional windows decoded from game client scene_limittime / activity_all.
@@ -2471,7 +2513,9 @@ __esmLocal120=holyHasGold;
   function smeltEligible(s,key) {
     const list=s?.[key];
     if (!Array.isArray(list)) return [];
-    return list.filter(__captureESMFunction((__esmLocal122=(x=>Array.isArray(x) && x[2]!=null &&
+    const guard=W.KVPV_SMELT_GUARD;
+    if (typeof guard?.filter!=='function') return [];
+    return guard.filter(list).filter(__captureESMFunction((__esmLocal122=(x=>Array.isArray(x) && x[2]!=null &&
       (key!=='holy' || !holyHasGold(x)))),""));
   }
 __esmLocal121=smeltEligible;
@@ -2583,11 +2627,15 @@ __esmLocal130=hongMaps;
   }
 __esmLocal133=hongData;
 
+  let hongReason='waiting_window';
   function startHong() {
     const h = hongData();
-    if (!C.enableHongHoang || blocked('honghoang') || !h.m ||
-        !(Number.isFinite(h.xianFa) && h.xianFa > 0)) return false;
+    if (!C.enableHongHoang) { hongReason='disabled'; return false; }
+    if (blocked('honghoang')) { hongReason='blocked_backoff'; return false; }
+    if (!h.m) { hongReason='waiting_native_model'; return false; }
+    if (!(Number.isFinite(h.xianFa) && h.xianFa > 0)) { hongReason='waiting_xianfa_chest_id'; return false; }
     if (h.isInside) {
+      hongReason='inside_collecting';
       begin('honghoang','collecting', {
         baseline:h.count, lastProgress:now(), lastRetargetAt:0,
         lastRetargetCount:h.count, exitAttempts:0, reentries:0
@@ -2595,10 +2643,16 @@ __esmLocal133=hongData;
       log('🎁 Hồng Hoang ưu tiên số 1: chỉ Rương Tiên Pháp');
       return true;
     }
-    if (!common() || inTeam() || inMission() || !h.eventOpen || h.full || !h.map) return false;
+    if (!common()) { hongReason='waiting_common_map'; return false; }
+    if (inTeam()) { hongReason='waiting_leave_team'; return false; }
+    if (inMission()) { hongReason='waiting_mission_end'; return false; }
+    if (!h.eventOpen) { hongReason='waiting_server_open'; return false; }
+    if (h.full) { hongReason='done_full'; return false; }
+    if (!h.map) { hongReason=h.maps.length>1?'waiting_map_choice_ambiguous':'waiting_map_config'; return false; }
     // Do not claim ownership of a job until the verified native entry API exists.
     const enterApi=api();
     if(typeof enterApi?.rqEtScene!=='function'){
+      hongReason='native_entry_unavailable';
       log('⚠️ Hồng Hoang: chưa có API vào map; giữ Auto Daily rảnh để thử ở lần sau');
       return false;
     }
@@ -2606,6 +2660,7 @@ __esmLocal133=hongData;
       map:h.map, baseline:h.count, lastProgress:now(), lastRetargetAt:0,
       lastRetargetCount:h.count, exitAttempts:0, reentries:0
     });
+    hongReason='entry_requested';
     enterApi.rqEtScene(h.map); // existing native call; return is NOT server ACK
     try{window.KVPV?.actions?.recordCall?.({kind:'hong-enter',targetMap:h.map,baseline:h.count});}catch(_){__getKVPV12()?.diagnostics?.record?.(_);}
     log('🚀 Hồng Hoang: gửi yêu cầu vào map ' + h.map);
@@ -4063,6 +4118,10 @@ __esmLocal233=enter;
   // starting the general daily scheduler.
   const redDotNextAt={36:0,37:0,44:0,53:0,377:0};
   function redDotDispatch(id) {
+    // Actor/halt gate: never dispatch boss entry for another actor or while
+    // universally halted (03 previously relied on init-time checks only).
+    if(!actor||actor!==String(W._Ba?._rJ?._O$?.ins?.actorId??'')||W.__KVPV_UNIVERSAL_HALTED)
+      return {handled:false,reason:'actor_or_halt_gate'};
     id=Number(id);
     if(![36,37,44,377].includes(id)||!red(id))return {handled:false,reason:'red_dot_inactive'};
     if(now()<redDotNextAt[id])return {handled:false,reason:'red_dot_dispatch_cooldown'};
@@ -4229,7 +4288,7 @@ __esmLocal241=redDotTick;
           break;
         }
         case 'tientuyen':
-          if(common()&&c.frontline&&!blocked('tientuyen')){
+          if(common()&&c.frontline&&!blocked('tientuyen')&&!red(110)){ // red-dot 110 owns entry while its dot is active; daily is re-entry fallback only
             const slot=`${c.key}/${c.frontline}`,attempt=timedEntryState('tientuyen',slot);
             const d=timedData('tientuyen'),reward=_Ba?._XLt?._YLt?.inst;
             if(attempt.count<C.timedEntryMaxAttempts&&t>=attempt.nextAt&&d.open&&d.ready&&
@@ -4364,7 +4423,7 @@ __esmLocal242=dispatchFixedWindowV102;
         if(startTimedEntry('lanhdia',2164,c.key,t))return;
       }
     }
-    if (c.frontline && !blocked('tientuyen')) {
+    if (c.frontline && !blocked('tientuyen') && !red(110)) { // see dispatchFixedWindowV102: one entry owner
       const slot=`${c.key}/${c.frontline}`,attempt=timedEntryState('tientuyen',slot);
       const s = timedData('tientuyen'), reward = _Ba?._XLt?._YLt?.inst;
       if (attempt.count<C.timedEntryMaxAttempts&&t>=attempt.nextAt&&s.open&&s.ready&&
@@ -4839,12 +4898,12 @@ __esmLocal271=reset;
         lastPanelOpenAt:Number(job.target?.lastPanelOpenAt)||0,
         lastRetargetAt:Number(job.target?.lastRetargetAt)||0
       }:null,
-      daoTri:job?.type==='daotri'?{step:job.step,luotCon:daoData().remaining,soLanBam:job.target?.catches||0,choServer:job.target?.awaiting}:null,
-      dinhCao:{khungGio:dcWindow(),daVao:dcEntries,thuVao:dcTries,serverMo:dcData().open,
+      daoTri:{reason:daoState.reason,attempts:daoState.attempts,doneToday:daoState.doneDay===daoDayKey(),step:job?.type==='daotri'?job.step:null,luotCon:job?.type==='daotri'?daoData().remaining:null,soLanBam:job?.type==='daotri'?(job.target?.catches||0):0,choServer:job?.type==='daotri'?job.target?.awaiting:null},
+      dinhCao:{reason:dcReason,khungGio:dcWindow(),daVao:dcEntries,thuVao:dcTries,serverMo:dcData().open,
         cfgMatch:dcData().configMatch,scene:scene(),tang:dcFloor(),ruong:{daNhan:dcTop.claimed,
         soLanThu:dcTop.tries,npcId:dcTop.npcId,lyDo:dcTop.reason}},
       tuLa:{khungGio:tuLaWindow(),daVao:tuLaJoined,thuVao:tuLaTries,serverMo:tuLaData().opened,scene:scene()},
-      vinhDu:{khungGio:vinhWindow(),daVao:vinhConfirmed,thuVao:vinhEnterAttempts,coChienDoi:vinhData().hasTeam,serverMo:vinhData().open,scene:scene()},
+      vinhDu:{reason:vinhReason,khungGio:vinhWindow(),daVao:vinhConfirmed,thuVao:vinhEnterAttempts,coChienDoi:vinhData().hasTeam,serverMo:vinhData().open,scene:scene()},hongHoang:{reason:hongReason},
       smelt:!!timer && job?.type==='smelt'?'Auto vẫn BẬT':'-',
       smeltTab:job?.type==='smelt' ? job.target?.sent?.name || '-' : '-',
       tuyetHoc:{red19:tuyetHocData(false)?.red??false,duNang:tuyetHocData(false)?.can??false,gui:tuyetHocState.requests,capNhat:tuyetHocState.success,loi:tuyetHocState.failed,dangXuLy:job?.type==='tuyethoc'},
@@ -4934,7 +4993,7 @@ __esmLocal279=lichDay;
     tuVuotCanRun:__captureESMFunction((__esmLocal291=(()=>C.enableTuVuot&&!tuVuot.stopped)),"tuVuotCanRun"),
     tuVuotIdle,
     tuVuotProgressTick:tuVuotObserve,
-    stop,reset,check,status,config:C,teamStatus:__captureESMFunction((__esmLocal292=(()=>({...team,cloneId:C.tinhThanCloneId,enabled:C.enableTinhThan,members:Number(starRefs()?.model?.teamLength)||0}))),"teamStatus"),lich,lichDay,lichData:__captureESMFunction((__esmLocal293=(()=>eventScheduleStatus())),"lichData"),lichEvents:__captureESMFunction((__esmLocal294=(()=>EVENT_SCHEDULE.map(__captureESMFunction((__esmLocal295=(x=>({...x}))),"")))),"lichEvents"),tienTonTrace,tuVuotStatus,tuVuotReset,tuVuotStart,tuVuotStop,composeStatus,composePreview,tuyetHocStatus,tuLaStatus,dinhCaoStatus,vinhDu:__captureESMFunction((__esmLocal296=(()=>{const d=vinhData();const x={gioVN:kvpvViClockText(),trongGio:vinhWindow(),coChienDoi:d.hasTeam,serverMo:d.open,hetCho:d.ready,dangTrongTran:d.inside,soLanThu:vinhEnterAttempts,soLanDaVao:vinhConfirmed};console.table([x]);return x;})),"vinhDu")};
+    stop,reset,check,status,config:C,teamStatus:__captureESMFunction((__esmLocal292=(()=>({...team,cloneId:C.tinhThanCloneId,enabled:C.enableTinhThan,members:Number(starRefs()?.model?.teamLength)||0}))),"teamStatus"),lich,lichDay,lichData:__captureESMFunction((__esmLocal293=(()=>eventScheduleStatus())),"lichData"),lichEvents:__captureESMFunction((__esmLocal294=(()=>EVENT_SCHEDULE.map(__captureESMFunction((__esmLocal295=(x=>({...x}))),"")))),"lichEvents"),tienTonTrace,tuVuotStatus,tuVuotReset,tuVuotStart,tuVuotStop,composeStatus,composePreview,tuyetHocStatus,tuLaStatus,dinhCaoStatus,vinhDu:__captureESMFunction((__esmLocal296=(()=>{const d=vinhData();const x={reason:vinhReason,gioVN:kvpvViClockText(),trongGio:vinhWindow(),coChienDoi:d.hasTeam,serverMo:d.open,hetCho:d.ready,dangTrongTran:d.inside,soLanThu:vinhEnterAttempts,soLanDaVao:vinhConfirmed};console.table([x]);return x;})),"vinhDu")};
   window.KVPV_RED_DOT_TASKS=Object.freeze({dispatch:redDotDispatch,tick:redDotTick});
   for(const id of [36,37,44])__getKVPV7()?.register?.(id,{name:({36:'Boss Nhóm',37:'Yêu Vương',44:'Boss Mãn Hoang'})[id],module:'src/03-daily-core.js',route:'red-dot targeted dispatcher using verified existing handler',automatic:true,handler:__captureESMFunction((__esmLocal297=(()=>redDotDispatch(id))),"handler")});
   // 5118 bảng boss vừa đồng bộ, 5122 boss chết/hồi sinh, 5120 số lần còn lại. Chạy sau notify để không đụng giữa updBsInfos.

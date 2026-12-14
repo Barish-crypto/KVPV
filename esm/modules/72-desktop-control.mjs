@@ -233,6 +233,11 @@ __esmLocal10=receive;
  // and write this one stamp, so a single internal STOP re-arms the far ring once
  // instead of starting Tian Quan twice and resetting lastTianQuanKey.
  const MODE_REARM_COOLDOWN_MS=2000;
+ const REARM_FILES=new Set(['21-quick-use.js','22-confirm-popups.js','74-tien-ton-native-auto.js','75-dragon-boat-auto.js','05-event-manager.js','23-beast-island.js','62-event-priority.js']);
+ function selfStopped(file,apis){
+  if(!REARM_FILES.has(file))return false;
+  return apis.some(api=>typeof api?.start==='function'&&api?.status?.()?.enabled===false);
+ }
  function modeNeedsRestart(file,api){
   if(file!=='11-auto-tianquan.js'||typeof api?.start!=='function')return false;
   const mode=W.KVPV_MODE?.status?.(false);
@@ -301,8 +306,10 @@ __esmLocal10=receive;
    if(missing()){
     if(Date.now()<(installRetryAt.get(file)||0)){pendingModules.push(file);continue;}
     const install=W.__KVPV_CONTROL_INSTALLERS?.[file];
-    if(typeof install!=='function')throw Error('Installer unavailable: '+file);
-    operation='install '+file;install();installed=true;apis=names.map(name=>W[name]);
+    if(typeof install!=='function'){installRetryAt.set(file,Date.now()+30000);pendingModules.push(file);continue;}
+    operation='install '+file;
+    try{install();}catch(e){startErrors.push({file,module:names[0],error:'install: '+String(e?.message??e)});installRetryAt.set(file,Date.now()+15000);pendingModules.push(file);continue;}
+    installed=true;apis=names.map(name=>W[name]);
     if(missing()){
      installRetryAt.set(file,Date.now()+5000);pendingModules.push(file);continue;
     }
@@ -310,18 +317,20 @@ __esmLocal10=receive;
    }
    if(missing()){installRetryAt.set(file,Date.now()+5000);pendingModules.push(file);continue;}
    if(Array.isArray(previous)&&previous.length===apis.length&&previous.every((api,index)=>api===apis[index])&&states.get(file)===on){
-    if(on&&modeNeedsRestart(file,apis[0])){
+    if(on&&(modeNeedsRestart(file,apis[0])||selfStopped(file,apis))){
      operation='restart '+file;
-     try{apis[0].start();}
-     catch(e){startErrors.push({file,module:names[0],error:String(e?.message??e)});}
+     for(let i=0;i<apis.length;i++){if(typeof apis[i].start!=='function')continue;
+      try{apis[i].start();}catch(e){startErrors.push({file,module:names[i],error:String(e?.message??e)});}}
     }
     continue;
    }
    {
     const install=W.__KVPV_CONTROL_INSTALLERS?.[file];
     if(!installed){
-     if(typeof install!=='function')throw Error('Installer unavailable: '+file);
-    operation='install '+file;install();apis=names.map(name=>W[name]);
+     if(typeof install!=='function'){installRetryAt.set(file,Date.now()+30000);pendingModules.push(file);continue;}
+    operation='install '+file;
+    try{install();}catch(e){startErrors.push({file,module:names[0],error:'install: '+String(e?.message??e)});installRetryAt.set(file,Date.now()+15000);pendingModules.push(file);continue;}
+    apis=names.map(name=>W[name]);
     }
     if(missing()){installRetryAt.set(file,Date.now()+5000);pendingModules.push(file);continue;}
     installRetryAt.delete(file);

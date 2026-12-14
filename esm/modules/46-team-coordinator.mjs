@@ -280,6 +280,9 @@ __esmLocal31=announce;
 
 
  function dragonBoatTick(live){
+  // 75-dragon-boat-auto is the single owner when installed (solo + main/alt
+  // invite + capped alt cheer); this pair-only path stays as fallback.
+  if(W.__KVPV_DRAGON_BOAT_OWNER===true)return false;
   const main=expMain(),clone=expClone(),pair=[main,clone].sort(),bm=boat(),mainPeer=live.find(__captureESMFunction((__esmLocal34=(p=>p.actor===main)),""));
   if(actor===main&&bm?.isopen===true&&bm?.isHave!==true&&!S.boatSession){
    if(pair[0]===pair[1]){S.boatReason='invalid_main_clone_pair';return true;}

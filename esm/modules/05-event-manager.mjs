@@ -347,7 +347,7 @@ const who=String(_Ba?._rJ?._O$?.ins?.actorId??'');
 
 if(who!==ACTOR){console.error('[V8.6.23] Khong dung acc chinh; tu choi nap:',who);return;}
 
-const config={enabled:true, pollMs:2500, noticeMs:600000, autoEscortFree:false,
+const config={enabled:true, pollMs:2500, noticeMs:600000, autoEscortFree:true,
 
   autoEscortClaim:true, maxEscortStartsPerDay:3, autoBoatRankClaim:true,
 
@@ -375,7 +375,7 @@ const capability={
 
  tien_phuc:['schedule','Chua xac minh lenh su kien / dieu kien qua'],
 
- dua_thuyen:['partial-auto','Da xac minh nhan thuong BXH cu; chua auto ghep doi/dau'],
+ dua_thuyen:['auto','75-dragon-boat-auto: main tao doi/moi alt/dua, alt tro luc co tran; nhan thuong BXH cu o day'],
 
  ho_tong:['auto','Da xac minh bat dau bang luot mien phi va nhan thuong'],
 
@@ -431,7 +431,7 @@ const isCommon=__captureESMFunction((__esmLocal10=(()=>_Ba?._$a?.SceneUtil?.isCo
 
 const isBusy=__captureESMFunction((__esmLocal11=(()=>_Ba?._$a?._yo?.ins?.isInMission===true||_Ba?._$a?._yo?.ins?.isInArena===true)),"isBusy");
 
-const isIdle=__captureESMFunction((__esmLocal12=(()=>D.quickState()?.running===true&&D.quickState()?.job==='rảnh'&&isCommon()&&!isBusy())),"isIdle");
+const isIdle=__captureESMFunction((__esmLocal12=(()=>{const q=D.quickState?.();return (q?.running!==true||q?.job==='rảnh')&&isCommon()&&!isBusy();})),"isIdle");
 
 let kvpvClockSec=-1,kvpvClockParts=null,kvpvClockFmt=null;
 function clock(){
@@ -597,11 +597,9 @@ function probeEvent(k){
 
      typeof escortRpc()?.escortFairy==='function';
 
-  return {...base,...x,executable:!!(claim||start),action:claim?'claim':start?'start':'wait',
+  return {...base,...x,executable:!!((claim||start)&&isIdle()),action:claim?'claim':start?'start':'wait',
 
-   blocked:claim||start?'':!config.autoEscortFree&&x.state===0?'Can xac minh chi phi roi bat autoEscortFree':!x.isDouble?'No x2 flag':x.left===0?'Het luot':x.state===1?'Dang ho tong':
-
-       'Khong co dieu kien send/claim'};
+   blocked:(claim||start)&&isIdle()?'':(claim||start)?'waiting_idle_context':!config.autoEscortFree&&x.state===0?'Can xac minh chi phi roi bat autoEscortFree':x.state===2?'waiting_claim_ack_or_config':!e.active?'waiting_escort_x2_window':!x.isDouble?'waiting_double_flag':x.left===0?'Het luot':x.state===1?'Dang ho tong':!(x.fairy>0)?'waiting_fairy_id':S.escortStarts>=config.maxEscortStartsPerDay?'escort_start_limit_today':!isIdle()?'waiting_idle_context':'Khong co dieu kien send/claim'};
 
  }
 
@@ -892,7 +890,7 @@ console.log('[V8.6.23] 13 su kien da dang ky. 3 co native actions an toan (Ho To
 
   // Explicitly disable potentially costly/unsupported operations on the main account.
 
-  E.config.autoEscortFree=false; E.config.allowPremium=false;
+  E.config.allowPremium=false; // escort start verified free in client (20đ task, spend none); premium stays off
 
   const C={enabled:true,autoWorldRankReward:true,autoWorldKillReward:true,autoWorldLuckyReward:true,
 
@@ -925,9 +923,9 @@ console.log('[V8.6.23] 13 su kien da dang ky. 3 co native actions an toan (Ho To
 
   const actorOK=__captureESMFunction((__esmLocal55=(()=>String(_Ba?._rJ?._O$?.ins?.actorId??'')===ID)),"actorOK");
 
-  const safeIdle=__captureESMFunction((__esmLocal56=(()=>{const st=D.quickState?.();return actorOK()&&!!st?.running&&
+  const safeIdle=__captureESMFunction((__esmLocal56=(()=>{const st=D.quickState?.();return actorOK()&&(st?.running!==true||st?.job==='rảnh')&&
 
-    st?.job==='rảnh'&&st?.common===true&&_Ba?._$a?.SceneUtil?.isCommonScene===true&&
+    st?.common===true&&_Ba?._$a?.SceneUtil?.isCommonScene===true&&
 
     _Ba?._$a?._yo?.ins?.isInMission!==true&&_Ba?._$a?._yo?.ins?.isInArena!==true;})),"safeIdle");
 
@@ -1431,7 +1429,7 @@ __esmLocal90=load;
 
   function soloIdle(){const d=D.quickState?.();return cfg.enabled&&S.enabled&&identity()===ACCOUNT&&
 
-    !!d?.running&&d?.job==='rảnh'&&d?.common===true&&
+    (d?.running!==true||d?.job==='rảnh')&&d?.common===true&&
 
     _Ba?._$a?.SceneUtil?.isCommonScene===true&&
 
@@ -1711,17 +1709,14 @@ __esmLocal117=send;
 
   }
 
-  // Avoid duplicated older escort-start button: cost not verified and SOLO is unattended.
-
-  E.config.autoEscortFree=false;
-
-  try{V.toggle('e23_escort_start',false);}catch(_){__getKVPV6()?.diagnostics?.record(_);}
+  // Escort start verified free from client (lilian 1021, 20đ, spend none,
+  // x2 windows 15:15/21:45): legacy e23 start stays enabled, claim is e25.
 
   
 
   function start(){if(identity()!==ACCOUNT)return false;
 
-    cfg.enabled=true;S.enabled=true;E.config.autoEscortFree=false;
+    cfg.enabled=true;S.enabled=true;
 
     for(const id of S.ids)try{V.toggle(id,true);}catch(_){__getKVPV6()?.diagnostics?.record(_);}
 
@@ -1730,8 +1725,6 @@ __esmLocal117=send;
     for(const k of ['boat','escort','siege'])
 
       if(S.ids.includes(defs.find(__captureESMFunction((__esmLocal121=(d=>d.k===k)),""))?.id))try{V.toggle(legacy[k],false);}catch(_){__getKVPV6()?.diagnostics?.record(_);}
-
-    try{V.toggle('e23_escort_start',false);}catch(_){__getKVPV6()?.diagnostics?.record(_);}
 
     if(!S.timer)S.timer=(__getKVPV6()?.timers?.setInterval??W.setInterval)(
       __captureESMFunction((__esmLocal122=(()=>{try{observe();}catch(e){S.errors++;S.lastError=str(e);}})),""),cfg.pollMs);

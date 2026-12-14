@@ -13,7 +13,7 @@ const statusFile=path.join(stateDir,'git-auto-sync-status.json');
 const logFile=path.join(stateDir,'git-auto-sync.log');
 const intervalMs=Number(process.env.KVPV_GIT_SYNC_MS)||60000;
 const {blockingTrackedChanges}=require('./generated-changes.cjs');
-const {isExpectedRemote,checkApproval,recordPending,clearPending,acquireUpdateLock,rollbackDecision}=require('../live/update-approval.cjs');
+const {isExpectedRemote,checkApproval,recordPending,clearPending,acquireUpdateLock,rollbackDecision,checkQuarantine,recordFailedUpdate,clearFailedUpdate,consumeApproval}=require('../live/update-approval.cjs');
 fs.mkdirSync(stateDir,{recursive:true});
 function writeStatus(status,detail=''){
  const data={at:new Date().toISOString(),status,detail:String(detail).slice(0,1000)};
@@ -69,7 +69,7 @@ function check(){
   git(['fetch','--quiet','--no-tags','origin','main'],{timeout:45000});
   const head=git(['rev-parse','HEAD']);
   const remote=git(['rev-parse','origin/main']);
-  if(head===remote){writeStatus('up_to_date',`branch=${branch}; commit=${head.slice(0,12)}`);return;}
+  if(head===remote){clearPending(root);if(checkQuarantine(root,head).quarantined)clearFailedUpdate(root);writeStatus('up_to_date',`branch=${branch}; commit=${head.slice(0,12)}`);return;}
   const counts=git(['rev-list','--left-right','--count','HEAD...origin/main']).trim().split(/\s+/).map(Number);
   const [ahead,behind]=counts;
   if(!Number.isFinite(ahead)||!Number.isFinite(behind))throw Error('Không đếm được ahead/behind so với upstream');
@@ -80,6 +80,12 @@ function check(){
   catch(_){writeStatus('diverged',`branch=${branch}; local khác remote; không tự merge, rebase hoặc reset`);return;}
   // Approval gate BEFORE merge: merging is what lets verify/build execute the
   // new commit's code. Unapproved commits stay pending, never merged.
+  const quarantine=checkQuarantine(root,remote);
+  if(quarantine.quarantined){
+    recordPending(root,{from:head,to:remote});
+    writeStatus('quarantined',`commit ${remote.slice(0,12)} đã fail ${quarantine.failures} lần (${quarantine.reason}); không tự retry, chạy DUYET_CAP_NHAT.bat để duyệt lại tường minh`);
+    return;
+  }
   const approval=checkApproval(root,remote);
   if(!approval.approved){
     recordPending(root,{from:head,to:remote});
@@ -89,11 +95,18 @@ function check(){
   // While files are changing, the Native Host verification waits for this lock.
   try{const fd=fs.openSync(maintenance,'wx');fs.writeFileSync(fd,`git-sync ${process.pid}\n`);fs.closeSync(fd);ownedMaintenance=true;}
   catch(e){writeStatus('paused','maintenance lock vừa được tạo bởi một tác vụ khác');return;}
-  git(['merge','--ff-only','--quiet','origin/main'],{timeout:45000});
+  try{git(['merge','--ff-only','--quiet',remote],{timeout:45000});}
+  catch(e){
+    const detail=String(e.stderr||e.message).slice(-800);
+    recordFailedUpdate(root,{sha:remote,reason:'merge: '+detail.slice(0,400)});
+    consumeApproval(root,remote);
+    writeStatus('quarantined',`${remote.slice(0,12)} merge fail, đã quarantine, không tự retry; ${detail}`);
+    return;
+  }
   // Release lock before verify: build.cjs explicitly refuses to run with this lock held.
   fs.unlinkSync(maintenance);ownedMaintenance=false;
   writeStatus('pulled',`branch=${branch}; ${head.slice(0,12)} -> ${remote.slice(0,12)}; checking`);
-  try{const result=node([path.join(root,'live','verify.cjs')]);clearPending(root);writeStatus('verified',`${remote.slice(0,12)}: ${result.slice(-500)}`);}
+  try{const result=node([path.join(root,'live','verify.cjs')]);clearPending(root);clearFailedUpdate(root);consumeApproval(root,remote);writeStatus('verified',`${remote.slice(0,12)}: ${result.slice(-500)}`);}
   catch(e){
     // Verify failed: roll the tree back to the previous commit so the broken
     // (or hostile) code is not left as HEAD for the next host build. Only
@@ -110,7 +123,9 @@ function check(){
         detail+=`; KHÔNG rollback (${decision.reason}), HEAD vẫn ở ${currentHead.slice(0,12)}`;
       }
     }catch(rollbackError){detail+='; rollback lỗi: '+String(rollbackError.stderr||rollbackError.message).slice(-300);}
-    writeStatus('verification_failed',`${remote.slice(0,12)}; bản game đang chạy được giữ nguyên; ${detail}`);
+    recordFailedUpdate(root,{sha:remote,reason:'verify: '+detail.slice(0,400)});
+    consumeApproval(root,remote);
+    writeStatus('verification_failed',`${remote.slice(0,12)}; đã quarantine, không tự retry (DUYET_CAP_NHAT.bat để duyệt lại); bản game đang chạy được giữ nguyên; ${detail}`);
   }
  }catch(e){writeStatus('error',String(e.stderr||e.message||e).slice(-900));}
  finally{if(ownedMaintenance){try{fs.unlinkSync(maintenance);}catch(_){}}if(releaseUpdateLock)releaseUpdateLock();checking=false;}

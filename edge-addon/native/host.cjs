@@ -33,6 +33,7 @@ const {packet,payloadPackets,Parser}=require('./protocol.cjs');
 const {readArtifact,extensionId,watchSources}=require('../../live/project.cjs');
 const {moduleCatalog}=require('../../live/runtime-bundles.cjs');
 const {update:gitAutoUpdate}=require('../../live/git-autoupdate.cjs');
+const {readSyncState}=require('../../live/update-approval.cjs');
 
 const root=path.resolve(__dirname,'../..'),manifest=JSON.parse(fs.readFileSync(path.join(root,'edge-addon','manifest.json'),'utf8'));
 
@@ -42,7 +43,27 @@ const id=extensionId(manifest.key);
 // The extension runs the canonical KVPV Live FULL bundle. Do not replace it with an ESM profile build.
 let updateTimer=null;
 let lastPendingHead='';
-function checkGit(){void gitAutoUpdate().then(r=>{if(r.status==='updated'){lastPendingHead='';state('GitHub: updated '+r.head+'; validating V1 Full');}else if(r.status==='pending_approval'&&r.head!==lastPendingHead){lastPendingHead=r.head;state('GitHub: commit '+r.head+' đang chờ phê duyệt. Chạy DUYET_CAP_NHAT.bat trong thư mục KVPV để duyệt áp dụng, hoặc đặt KVPV_UPDATE_AUTO=1 nếu muốn tự động hoàn toàn.');}else if(r.status==='kept_current')state('GitHub update skipped; current V1 Full retained: '+r.error);}).catch(e=>console.error('Git auto update: '+e.message));}
+let lastSyncSignature='';
+function diskBuild(){try{return String(JSON.parse(fs.readFileSync(path.join(root,'MANIFEST.json'),'utf8')).buildId||'');}catch(_){return '';}}
+function headCommit(){try{const head=fs.readFileSync(path.join(root,'.git','HEAD'),'utf8').trim();const ref=head.match(/^ref:\s*(.+)$/);if(!ref)return /^[0-9a-f]{40}$/i.test(head)?head.slice(0,12):'';const sha=fs.readFileSync(path.join(root,'.git',ref[1].trim()),'utf8').trim();return /^[0-9a-f]{40}$/i.test(sha)?sha.slice(0,12):'';}catch(_){return '';}}
+/* Visibility: popup/badge/dashboard must answer "pending? failed? disk build
+   vs tab build?" without guessing. Sent on start and whenever it changes. */
+function emitSyncState(force=false){
+  const sync=readSyncState(root);
+  const message={type:'syncState',diskBuild:diskBuild(),commit:headCommit(),
+    pending:sync.pending?{sha:sync.pending.sha.slice(0,12),at:sync.pending.at}:null,
+    failed:sync.failed?{sha:sync.failed.sha.slice(0,12),reason:sync.failed.reason,failures:sync.failed.failures,at:sync.failed.at}:null};
+  const signature=JSON.stringify(message);
+  if(!force&&signature===lastSyncSignature)return;
+  lastSyncSignature=signature;send(message);
+}
+function checkGit(){void gitAutoUpdate().then(r=>{
+  if(r.status==='updated'){lastPendingHead='';state('GitHub: updated '+r.head+'; đang build và nạp bản mới vào tab…');emitSyncState(true);build();}
+  else if(r.status==='pending_approval'&&r.head!==lastPendingHead){lastPendingHead=r.head;state('GitHub: commit '+r.head+' đang chờ phê duyệt. Chạy DUYET_CAP_NHAT.bat trong thư mục KVPV để duyệt áp dụng, hoặc đặt KVPV_UPDATE_AUTO=1 nếu muốn tự động hoàn toàn.');emitSyncState(true);}
+  else if(r.status==='quarantined'){state('GitHub: commit '+r.head+' đã fail build/verify và bị quarantine (không tự retry). Chạy DUYET_CAP_NHAT.bat để duyệt lại tường minh. Lý do: '+String(r.error||'').slice(0,300));emitSyncState(true);}
+  else if(r.status==='kept_current')state('GitHub update skipped; current V1 Full retained: '+r.error);
+  else emitSyncState();
+}).catch(e=>console.error('Git auto update: '+e.message));}
 
 if(process.argv[2]!=='chrome-extension://'+id+'/')process.exit(2);
 
@@ -68,7 +89,7 @@ function send(m){
 const state=text=>send({type:'state',text});
 
 function profileKey(profiles){return JSON.stringify(profiles.map(profile=>[profile.actor,profile.revision,profile.modules]));}
-function emitBundle(bundle,actor=null){for(const m of payloadPackets({build:bundle.build,sha256:bundle.sha256,bytes:bundle.bytes,modules:bundle.modules,actor}))send(m);}
+function emitBundle(bundle,actor=null){for(const m of payloadPackets({build:bundle.build,commit:bundle.commit||headCommit(),sha256:bundle.sha256,bytes:bundle.bytes,modules:bundle.modules,actor}))send(m);}
 function emitFull(profiles=readDesktopControls(root)){if(!current)return;profileSignature=profileKey(profiles);send({type:'profilesBegin'});send({type:'desktopControls',profiles});emitBundle(current);send({type:'profilesReady'});}
 function emitProfiles(profiles,key=profileKey(profiles)){profileSignature=key;send({type:'profilesBegin'});send({type:'desktopControls',profiles});send({type:'profilesReady'});}
 
@@ -76,9 +97,9 @@ function build(){if(!active)return;if(building){queued=true;return;}building=tru
 
  execFile(process.execPath,[path.join(root,'live/verify.cjs')],{cwd:root,windowsHide:true,maxBuffer:1024*1024},(error,stdout,stderr)=>{
 
-  building=false;if(error){current=null;state('Build lỗi, giữ bản đang chạy. '+String(stderr||stdout||error.message).slice(-600));}
+  building=false;if(error){state('Build lỗi, giữ bản đang chạy'+(current?' '+current.build:'')+'. '+String(stderr||stdout||error.message).slice(-600));emitSyncState(true);}
 
-  else try{current={...readArtifact(root),modules:selectableModules(root)};if(!queued&&!debounce){state((stdout.includes('CACHED ')?'Dùng bản đã xác thực · ':'Đã build · ')+current.build);emitFull();}}catch(e){current=null;state(e.message);}
+  else try{current={...readArtifact(root),commit:headCommit(),modules:selectableModules(root)};if(!queued&&!debounce){state((stdout.includes('CACHED ')?'Dùng bản đã xác thực · ':'Đã build · ')+current.build+(current.commit?' @ '+current.commit:''));emitFull();emitSyncState(true);}}catch(e){state(e.message+' (giữ bản đang chạy'+(current?' '+current.build:'')+')');emitSyncState(true);}
 
   if(queued){queued=false;build();}
 
@@ -92,10 +113,17 @@ function changed(){
 function start(){if(active){if(current&&!building)emitFull();return;}active=true;
 
  watchers=AUTO_REBUILD_ON_FILE_CHANGE?watchSources(root,changed):[];
- updateTimer=setInterval(checkGit,300000);setTimeout(checkGit,15000);relayTimer=setInterval(()=>{try{const profiles=readDesktopControls(root),key=profileKey(profiles);/* The 27 KB profile used to be re-sent over native messaging every second even when unchanged; emitFull() already delivers it on every watch/reconnect, and a real edit changes profileKey. */if(key!==profileSignature)emitProfiles(profiles,key);}catch(_){}},1000);
- heartbeatTimer=setInterval(()=>send({type:'heartbeat',at:Date.now()}),30000);build();}
+ updateTimer=setInterval(checkGit,300000);setTimeout(checkGit,15000);relayTimer=setInterval(()=>{try{
+  /* Path A (git-sync poller) merges+builds on disk without telling the host.
+     Poll the disk MANIFEST: a new disk build must reach the running tab. */
+  const disk=diskBuild();
+  if(disk&&current&&disk!==current.build&&!building){state('Phát hiện bản mới trên đĩa '+disk+'; đang nạp vào tab…');build();}
+  emitSyncState();
+ }catch(_){}
+ try{const profiles=readDesktopControls(root),key=profileKey(profiles);/* The 27 KB profile used to be re-sent over native messaging every second even when unchanged; emitFull() already delivers it on every watch/reconnect, and a real edit changes profileKey. */if(key!==profileSignature)emitProfiles(profiles,key);}catch(_){}},1000);
+ heartbeatTimer=setInterval(()=>send({type:'heartbeat',at:Date.now()}),30000);emitSyncState(true);build();}
 
-const parser=new Parser(message=>{if(message.type==='watch')start();else if(message.type==='sync'&&active){if(current&&!building)emitFull();else if(!building)build();}});
+const parser=new Parser(message=>{if(message.type==='watch')start();else if(message.type==='sync'&&active){const disk=diskBuild();if(current&&!building&&(!disk||disk===current.build))emitFull();else if(!building)build();emitSyncState(true);}});
 
 process.stdin.on('data',bytes=>{try{parser.push(bytes);}catch(e){console.error(e.message);process.exit(2);}});
 
