@@ -207,7 +207,7 @@ export function initialize(){
 
   const actor=String(W.__KVPV_OWN_ACTOR_ID||'');
 
-  const S={enabled:true,timer:null,timerMs:16,rapidPoll:false,hooks:[],role:null,lastCast:-Infinity,attempts:0,blocked:0,reason:'starting',lastError:'',prefer:'basic',cursor:0,basicCursor:0,basicReady:new Map(),sweep:{cursor:0,basicCursor:0,weave:false,lastAt:-Infinity,pending:null},targetSearches:0,normalMapSearches:0,lastNormalMapSearch:-Infinity,lastNormalApproach:-Infinity,normalMapMoves:0,basicAttempts:0,tuyetHocAttempts:0,forceActive:false,forceCombat:null,forceTarget:null,forceScene:null,forceCooldownReads:0,forceAnimationReads:0,forceAnimationPatched:0,hongHoangStage:null,stall:{key:'',signature:'',since:0,lastSeen:0,lastAt:0,lastSelectAt:0,selects:0,rearms:0,lastReason:''},area:{key:'',scene:'',cx:0,cy:0,at:0,members:0,picks:0,switches:0,reason:'idle',emptySince:0,returns:0,farRejects:0,lastGuardAt:0},areaByScene:{}};
+  const S={enabled:true,timer:null,timerMs:16,rapidPoll:false,hooks:[],role:null,lastCast:-Infinity,attempts:0,blocked:0,reason:'starting',lastError:'',prefer:'basic',cursor:0,basicCursor:0,basicReady:new Map(),sweep:{cursor:0,basicCursor:0,weave:false,lastAt:-Infinity,pending:null},targetSearches:0,normalMapSearches:0,lastNormalMapSearch:-Infinity,lastNormalApproach:-Infinity,normalMapMoves:0,basicAttempts:0,tuyetHocAttempts:0,forceActive:false,forceCombat:null,forceTarget:null,forceScene:null,forceCooldownReads:0,forceAnimationReads:0,forceAnimationPatched:0,hongHoangStage:null,stall:{key:'',signature:'',since:0,lastSeen:0,lastAt:0,lastSelectAt:0,selects:0,rearms:0,lastReason:''},area:{key:'',scene:'',cx:0,cy:0,at:0,members:0,picks:0,switches:0,reason:'idle',emptySince:0,returns:0,farRejects:0,lastGuardAt:0},areaByScene:{},approachStall:{since:0,best:Infinity}};
 
   const basic=__captureESMFunction((__esmLocal2=(id=>W.KVPV_SKILL_CATALOG?.isBasic?.(id)===true)),"basic");
 
@@ -453,7 +453,7 @@ __esmLocal30=approachRoad;
     const band=farRing?null:W.KVPV_TQ_OUTSIDE_BAND?.(combat?.target);
     const requested=Number(farRing?310:(band?.goal??W.KVPV_TQ_OUTSIDE_RANGE_GOAL??190));
     const ring=Number.isFinite(requested)&&requested>1?requested:310;
-    if(Math.abs(d-ring)<=5){
+    if(Math.abs(d-ring)<=5){S.approachStall.since=0;S.approachStall.best=Infinity;
       // Standing on the ring: lease movement to the orbit so the character keeps
       // circling while the cast branch below keeps firing. Casting never checks
       // the mover, only the native range band.
@@ -463,6 +463,16 @@ __esmLocal30=approachRoad;
     // Out of band: the active orbit owns the walk back in; never double-move.
     if(W.KVPV_MOVE_ATTACK?.orbitActive?.()===true)return false;
     if(d+2<ring&&W.KVPV_MOVE_ATTACK?.orbitActive?.()!==true&&m.running?.()===true){try{m.stop?.();}catch(_){}}
+    // Movement must never block casting forever: if the native path is
+    // swallowed by a moveTo guard or stalls (position not closing for 3s),
+    // stop it and let the cast branch run; native range decides the hit.
+    const nowMs=Date.now(),err=Math.abs(d-ring);
+    if(!S.approachStall.since||err<S.approachStall.best-5){S.approachStall.since=nowMs;S.approachStall.best=err;}
+    if(nowMs-S.approachStall.since>=3000){
+      S.approachStall.since=0;S.approachStall.best=Infinity;
+      try{m.stop?.();}catch(_){}
+      S.reason='approach_stall_cast_fallback';return false;
+    }
     if(m.running?.()!==true&&Date.now()-S.lastNormalApproach>=800){
       S.lastNormalApproach=Date.now();
       m.moveTo(b.x+(a.x-b.x)*ring/d,b.y+(a.y-b.y)*ring/d);S.normalMapMoves++;

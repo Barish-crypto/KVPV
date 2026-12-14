@@ -2,7 +2,7 @@
 (() => {
  const probe=`(() => {const p=window._Ba?._rJ?._O$?.ins;const actor=String(p?.actorId??'');if(!(/^[1-9]\\d{4,24}$/).test(actor)||window.__KVPV_OWN_ACTOR_ID&&String(window.__KVPV_OWN_ACTOR_ID)!==actor)return null;const items=[...document.querySelectorAll('canvas')].filter(c=>c.isConnected).map(c=>({c,r:c.getBoundingClientRect()})).filter(o=>o.r.width>=100&&o.r.height>=100).sort((a,b)=>b.r.width*b.r.height-a.r.width*a.r.height);const a=items[0];if(!a)return null;const x=a.r.left+6,y=a.r.bottom-6;if(x<0||y<0||x>=innerWidth||y>=innerHeight||document.elementFromPoint(x,y)!==a.c)return null;return {actor:String(p.actorId),x,y,width:innerWidth,height:innerHeight};})()`;
  function create(entry,chrome,gameURL){
-  const state={enabled:false,busy:false,actor:null,clicks:0,skipped:0,lastError:'',trustedObserved:null,lastPoint:null,reason:'off'};
+  const state={enabled:false,busy:false,actor:null,clicks:0,moves:0,pressSuppressed:0,skipped:0,lastError:'',trustedObserved:null,lastPoint:null,reason:'off'};
   let generation=0;
   const send=(method,params)=>entry.adapter.send(method,params,'root');
   function setEnabled(on){generation++;state.enabled=!!on;if(on){state.actor=null;state.trustedObserved=null;}state.reason=on?'waiting_game_frame':'off';state.lastError='';return status();}
@@ -40,12 +40,14 @@
     const installedOK=await entry.bridge.evaluate(context,`(() => {const actor=String(window._Ba?._rJ?._O$?.ins?.actorId??'');if(actor!==${JSON.stringify(value.actor)})return false;const old=window.__KVPV_INPUT_CHECK;if(old?.fn)document.removeEventListener('click',old.fn,true);const s={stamp:${JSON.stringify(stamp)},trusted:null};s.fn=e=>{if(Math.abs(e.clientX-${value.x})<2&&Math.abs(e.clientY-${value.y})<2&&e.target?.tagName==='CANVAS')s.trusted=e.isTrusted;};document.addEventListener('click',s.fn,true);window.__KVPV_INPUT_CHECK=s;window.__KVPV_SELF_CLICK={stamp:${JSON.stringify(stamp)},x:${JSON.stringify(value.x)},y:${JSON.stringify(value.y)},at:Date.now()};window.KVPV_FRAME_CLICK?.stop?.();return true;})()`);
     if(!installedOK)return;installed={context,stamp};
     const latest=await chrome.tabs.get(entry.adapter.tabId).catch(()=>null);if(!alive()||!gameURL(latest?.url||entry.adapter.url))return;
+    // CDP mouse press on the game canvas is a click-to-move order: it cancels
+    // the native moveTo path (centre-tap/approach/farm-anchor return) every
+    // second and drags the actor toward the canvas corner, which also keeps
+    // companions re-approaching instead of casting. Trusted mouseMoved is
+    // enough browser-level input activity and issues no move order.
     await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:point.x,y:point.y,button:'none',buttons:0});
     if(!alive())return;
-    pressed=true;
-    await send('Input.dispatchMouseEvent',{type:'mousePressed',x:point.x,y:point.y,button:'left',buttons:1,clickCount:1});
-    await send('Input.dispatchMouseEvent',{type:'mouseReleased',x:point.x,y:point.y,button:'left',buttons:0,clickCount:1});pressed=false;
-    state.clicks++;state.lastPoint=point;state.lastError='';state.reason='browser_input_sent';
+    state.moves++;state.pressSuppressed++;state.lastPoint=point;state.lastError='';state.reason='browser_input_moved_no_press';
    }catch(e){state.lastError=String(e.message||e).slice(0,240);state.reason='input_error';}
    finally{
     if(pressed&&point)await send('Input.dispatchMouseEvent',{type:'mouseReleased',x:point.x,y:point.y,button:'left',buttons:0,clickCount:1}).catch(()=>{});

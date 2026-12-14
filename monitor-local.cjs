@@ -137,7 +137,9 @@ const EVAL_EXPR = `(()=>{
     goal:Number.isFinite(Number(rk.goal))?Math.round(Number(rk.goal)):310,
     standoff310:W.KVPV_FAR_STANDOFF?W.KVPV_FAR_STANDOFF.enabled!==false:true,
     canToggleStandoff:typeof W.KVPV_FAR_STANDOFF?.configure==='function',
-    reason:String(rk.reason||'')
+    reason:String(rk.reason||''),
+    moveDiag:rk.moveDiag?{waypoint:rk.moveDiag.waypoint||null,pos:rk.moveDiag.pos||null,movedSinceWaypoint:rk.moveDiag.movedSinceWaypoint??null,waypointDistance:rk.moveDiag.waypointDistance??null,moverRunning:rk.moveDiag.moverRunning??null,blockedApproaches:Number(rk.moveDiag.blockedApproaches)||0,stallStops:Number(rk.moveDiag.stallStops)||0}:null,
+    centreTap:th?.centreTap?{active:th.centreTap.active===true,phase:String(th.centreTap.phase||'')}:null
   }:null;
   const askGapMs=Number.isFinite(Number(W.KVPV_ASK_GAP_MS))?Math.round(Number(W.KVPV_ASK_GAP_MS)):100;
   const dailyQs=s(()=>W.KVPV_DAILY?.quickState?.())||null;
