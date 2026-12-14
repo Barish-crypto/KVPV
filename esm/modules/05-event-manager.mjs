@@ -375,7 +375,7 @@ const capability={
 
  tien_phuc:['schedule','Chua xac minh lenh su kien / dieu kien qua'],
 
- dua_thuyen:['partial-auto','Da xac minh nhan thuong BXH cu; chua auto ghep doi/dau'],
+ dua_thuyen:['auto','75-dragon-boat-auto: main tao doi/moi alt/dua, alt tro luc co tran; nhan thuong BXH cu o day'],
 
  ho_tong:['auto','Da xac minh bat dau bang luot mien phi va nhan thuong'],
 

@@ -174,6 +174,7 @@ export function getKVPV_TIENVI_GOALS(){return globalThis.KVPV_TIENVI_GOALS;}
 export function getKVPV_TIEN_DUYEN_DAI_CHIEN(){return globalThis.KVPV_TIEN_DUYEN_DAI_CHIEN;}
 export function getKVPV_TIEN_PHU(){return globalThis.KVPV_TIEN_PHU;}
 export function getKVPV_TIEN_TON_AUTO(){return globalThis.KVPV_TIEN_TON_AUTO;}
+export function getKVPV_DRAGON_BOAT_AUTO(){return globalThis.KVPV_DRAGON_BOAT_AUTO;}
 export function getKVPV_TIEN_TON_TRACE(){return globalThis.KVPV_TIEN_TON_TRACE;}
 export function getKVPV_TIEN_TUYEN(){return globalThis.KVPV_TIEN_TUYEN;}
 export function getKVPV_TINH_THAN(){return globalThis.KVPV_TINH_THAN;}

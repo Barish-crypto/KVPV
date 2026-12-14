@@ -35,3 +35,21 @@ smoothed timing/guards in place. No character/account identifiers here.
   10s→6s, exit retry 15s→8s; the 16ms combat tick now runs at 50ms and
   only while a boss is actually active (main tick 500ms in-fight, 1s idle).
 - Tests: `tests/logic/smoothness-session.test.mjs` (4 tests).
+
+## Đua Thuyền Rồng (15:02–15:07, same day)
+
+- Daily 15:00–15:30. Popup "Đang tiến hành" → Tham gia → Sảnh Tổ Đội →
+  Tạo đội → Khiêu chiến; boat auto-races, Thủy Quái Lv800 auto-fought,
+  rank 1 in 143.51s. After the race Sảnh Tổ Đội greys out (main attempt
+  used); "Số lần hỗ trợ 5/5" is a separate mechanic, never used.
+- Two-account routine: main creates the room and invites the alt; the alt
+  auto-joins and spends KNB on trợ lực. Main never spends.
+- Landed: `75-dragon-boat-auto` — adaptive poll (250ms in window, ≤30s
+  outside, wake 15:00); main creates type-4 room (map 2641), invites the
+  configured clone, waits ≤90s, solo fallback; alt accepts only main's
+  invite and is the only `DragonBoatCheer(0)` caller, capped by count
+  (default 20/day) and KNB (default 2000/day once
+  `dragonBoatCheerCostKnb` is configured — per-cheer cost is unverified,
+  `status().altCheer.costUnknown` flags it). No Tam Giới gọi, no hỗ trợ
+  attempts. `46-team-coordinator` pair-only boat path yields to it.
+  Tests: `tests/logic/dragon-boat.test.mjs` (6 tests).

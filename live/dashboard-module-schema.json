@@ -9,5 +9,6 @@
   "85-le-hoi-khu-thu-boss.js": "KVPV_LE_HOI_KHU_THU",
   "86-dinh-cao-basic-combo.js": "KVPV_DINH_CAO_BASIC_COMBO",
   "91-free-tq-rewards.js": "KVPV_FREE_TQ_REWARDS",
-  "93-freeze-heal.js": "KVPV_FREEZE_HEAL"
+  "93-freeze-heal.js": "KVPV_FREEZE_HEAL",
+  "75-dragon-boat-auto.js": "KVPV_DRAGON_BOAT_AUTO"
 }
