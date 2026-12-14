@@ -969,6 +969,12 @@ __esmLocal43=setScanInterval;
   // without any hit goes to the tail: exploration stays bounded and no extra
   // cast is sent. Native readiness/cooldown/variety/target remain the authority.
   const TH_UCB={explore:0.7,pseudoAttempts:6};
+  // Client TH cooldowns + animation locks: ranking by damage/attempt alone
+  // put 1008 (2s lock, worst dmg/lock-second) first and delayed 1001's 7s
+  // cycle. Score is damage per lock-second; short-CD TH also finisher-exempt
+  // in hpGate below.
+  const TH_CD_MS=Object.freeze({1001:7000,1002:10000,1003:13000,1004:15000,1005:17000,1006:24000,1007:30000,1008:20000,1009:20000,1010:20000});
+  const TH_LOCK_MS=Object.freeze({1001:1000,1002:1000,1003:1000,1004:1100,1005:1200,1006:1200,1007:1267,1008:2000,1009:2000,1010:2000});
   // A skill that has been asked TH_COLD.attempts times on this target without a
   // single confirmed hit is dead weight for this fight, whatever the give-up
   // budget says. Measured on Phu Van: 1001 (4 attempts), 1004 (2), 1007 (1) and
@@ -993,7 +999,7 @@ __esmLocal43=setScanInterval;
       const ucb=mean+TH_UCB.explore*Math.max(mean,prior)*Math.sqrt(Math.log(total+2)/(n+n0+1));
       const exhausted=!!m&&(Number(m.hits)===0&&Number(m.unconfirmed)>=budget);
       const dead=!!m&&Number(m.hits)===0&&n>=TH_COLD.attempts;
-      return {id:r.id,ucb,mean,prior,attempts:n,exhausted,dead,score:exhausted||dead?-1:ucb};
+      return {id:r.id,ucb,mean,prior,attempts:n,exhausted,dead,score:exhausted||dead?-1:ucb*1000/(TH_LOCK_MS[r.id]||1000)};
     }).sort((a,b)=>b.score-a.score||a.id-b.id);
   }
 
@@ -2676,7 +2682,7 @@ __esmLocal175=tqActiveExtraIds;
     if(!(cur>0)||!(max>0))return {hold:false,reason:'no_hp'};
     if(heldMs>=cfg.holdCapMs)return {hold:false,reason:'hold_cap'};
     if(est>0&&cur<=est*cfg.basicKillFactor)return {hold:true,reason:'basic_kills'};
-    if(cur/max*100<=cfg.hpPct)return {hold:true,reason:'hp_pct'};
+    if(!(est>0)&&cur/max*100<=cfg.hpPct)return {hold:true,reason:'hp_pct'};
     return {hold:false,reason:'hp_high'};
   }
   function hpGateBasicEst(orderedBasic){
