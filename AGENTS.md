@@ -8,7 +8,7 @@ This repository contains the source code for the KVPV V1 automation tool, design
 
 Game client casts skills natively. The extension must **not** reintroduce skill selection, `selectSkill()` / `combat()` senders, combo/TH300/cast-stall, companion cast, or PvP cast controllers.
 
-Combat position duty is **stand off at 310** (`09-range-keeper310.mjs` / `KVPV_RANGE_KEEP310`). Optional Singularity cast path: opt-in **`KVPV_RECURSIVE_CAST`** (`92-recursive-cast.mjs`) with recursive self-measure / self-tune (`autoTune`) — do not reintroduce TH300/combat-engine/PvP cast stacks. Keep activity modules (Daily 05–17 VN, night TQ-only 22–05, Thiên Quan, bosses, red-dot, quests, events). Control: `npm run monitor` → `http://127.0.0.1:3939`. Rule: `.cursor/rules/singularity.mdc`.
+Combat position duty is **stand off at 310** (`09-range-keeper310.mjs` / `KVPV_RANGE_KEEP310`). Optional Singularity cast path: opt-in **`KVPV_RECURSIVE_CAST`** (`92-recursive-cast.mjs`) with recursive self-measure / self-tune (`autoTune`) — do not reintroduce TH300/combat-engine/PvP cast stacks. Keep activity modules (Daily, Thiên Quan, bosses, red-dot, quests, events) **continuously on, day and night** — night TQ-only (22–05) is opt-in only (`KVPV_TQ_FOCUS.configure({nightAuto:true})`, default off since 2475b64); monitor ON means `enabled`, temporary waits show in the reason column. Control: `npm run monitor` → `http://127.0.0.1:3939`. Rule: `.cursor/rules/singularity.mdc`.
 
 ## Repository Structure
 
@@ -57,7 +57,7 @@ KVPV_TU_DONG_GITHUB_EXTENSION/
 - Do not split code into more modules unless responsibilities are genuinely different. Do not merge policy-owned controllers just because their code looks similar. Do not rewrite the system for style-only changes.
 - Deletion requires proof: check static imports, `esm/index.mjs` fan-out, manifest schema/bootstrap, runtime registration, dynamic imports, event listeners, reflection, and generated bundle inclusion. A missing static call is not proof of dead code.
 - `CODEBASE_AUDIT.md` and `OPTIMIZATION_REPORT.md` are user-requested audit artifacts and are allowed; do not add other ad-hoc report/diagnostic files.
-- Validation stays build + source review; there is no test suite by explicit user order.
+- Validation is `npm test` (forensic + logic/security + scenarios) plus `npm run build`; keep tests green.
 
 ## Commit discipline
 
@@ -94,7 +94,7 @@ KVPV_TU_DONG_GITHUB_EXTENSION/
 - Keep the extension runtime behavior in scope. The user said `windows-app` is not needed for this work; do not modify it.
 - Preserve the user's upgrade policy: automatic *level-up* is off unless explicitly requested. Keep automatic level-up/breeding disabled for Divine Weapon, Fashion, Ling Ti, and Wings. For Mount/Ngự Thú and Spirit Beast/Linh Thú, only the explicitly authorized red-dot actions listed above are enabled; keep Bồi Dưỡng unchanged and disabled. The user explicitly authorized Biến Thân level-up, Ảo Hóa, skill upgrade/activation, and Lôi Đình level-up through the red-dot handler; Lôi Đình rank-up remains off.
 - When `01-quest-priority.mjs` temporarily pauses side work for a verified level-up quest, leave the user's `enableVinhDu` and `enableDaoTri` settings intact so their existing time-window scheduler can preempt quest farming; continue pausing untimed side work and restore saved settings normally. For overlapping eligible events, choose the earliest closing deadline; never overwrite an active event job before its existing ACK/completion path finishes. Manual-only event reservations must remain reminders (never auto-enter) and use the same earliest-closing order.
-- Builds and code optimization are expected after source changes. Do not run tests, verification scripts, regression pins, or export checks. Do not open the game/browser or run live mode unless the user explicitly asks.
+- Builds and tests are expected after source changes (`npm test` must stay green). Do not open the game/browser or run live mode unless the user explicitly asks.
 
 ## Runtime Diagnostics and Recovery
 

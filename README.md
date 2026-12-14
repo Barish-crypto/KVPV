@@ -7,17 +7,17 @@ Chính sách hiện tại: **không tự tiêu KNB**. Quyền càn quét/cổ v�
 ## Tự đồng bộ vào trình duyệt, không Snippet / F5
 
 **Dùng tab Edge đã đăng nhập:** chạy `CAI_DONG_BO_EDGE.bat`, tải thư mục `edge-addon` ở `edge://extensions`, rồi bấm tiện ích → **Bật đồng bộ tab này**.
-Xem [DONG_BO_TAB_EDGE.md](DONG_BO_TAB_EDGE.md). Cách này không cần chuyển cửa sổ hoặc đăng nhập lại.
+Xem [AI_CONTEXT/DONG_BO_TAB_EDGE.md](AI_CONTEXT/DONG_BO_TAB_EDGE.md). Cách này không cần chuyển cửa sổ hoặc đăng nhập lại.
 
 **Dùng tab Chrome đã đăng nhập:** chạy `CAI_DONG_BO_CHROME.bat`, mở `chrome://extensions`, bật **Developer mode**, rồi chọn **Load unpacked** và thư mục `edge-addon`. Sau đó bấm biểu tượng tiện ích → **Bật đồng bộ tab này**.
-Xem [DONG_BO_TAB_CHROME.md](DONG_BO_TAB_CHROME.md). Chrome 125 trở lên được hỗ trợ; Edge và Chrome dùng chung addon và bundle, nhưng mỗi trình duyệt phải được cài host riêng.
+Xem [AI_CONTEXT/DONG_BO_TAB_CHROME.md](AI_CONTEXT/DONG_BO_TAB_CHROME.md). Chrome 125 trở lên được hỗ trợ; Edge và Chrome dùng chung addon và bundle, nhưng mỗi trình duyệt phải được cài host riêng.
 
 Cách tự cập nhật hiện tại: cài native host cho Edge/Chrome (`CAI_DONG_BO_EDGE.bat` / `CAI_DONG_BO_CHROME.bat`), rồi bật **đồng bộ tab này** trong tiện ích. Native Host đẩy bundle mới sang tab game sau mỗi lần build; không cần watcher, Snippet hay copy/paste. GitHub auto-sync dùng `CAI_GITHUB_AUTO_SYNC.bat`.
 
 **Cổng phê duyệt cập nhật (mặc định an toàn):** commit mới trên `main` của đúng repo `Barish-crypto/KVPV` sẽ **chờ phê duyệt**, không tự build/merge/chạy code mới. Commit đang chờ ghi ở `.kvpv-live/pending-update.json` (popup extension cũng báo). Muốn áp dụng, chạy **`DUYET_CAP_NHAT.bat`** trong thư mục KVPV (hoặc `npm run approve-update`), xem commit rồi bấm `y` — máy tự merge/build ở lượt kiểm tra kế tiếp, tối đa ~60 giây. Muốn quay lại tự động hoàn toàn như cũ (code mới tự chạy không hỏi — chỉ bật nếu chấp nhận rủi ro tài khoản GitHub bị chiếm): đặt biến môi trường `KVPV_UPDATE_AUTO=1` rồi đăng nhập lại Windows. Chi tiết: `git-sync/HUONG_DAN.md`.
 
 **Dashboard/monitor local** (`127.0.0.1:8765` / `127.0.0.1:3939`) chỉ nhận Host loopback; lệnh POST cần token ngẫu nhiên nhúng trong trang nó tự phục vụ — mở trang như cũ là dùng được, không cần nhập gì. Sau khi restart server, tab cũ cần F5 một lần để lấy token mới. **CDP** bind tường minh `127.0.0.1`, port đổi bằng `KVPV_CDP_PORT` (mặc định 9222; đặt cùng giá trị khi chạy monitor).
-`BAT_TU_CAP_NHAT.bat` / `TAT_TU_CAP_NHAT.bat` và [TU_CAP_NHAT.md](TU_CAP_NHAT.md) là luồng watcher cũ, đã ngừng từ 26/11/2026 và chỉ còn giá trị lịch sử.
+`BAT_TU_CAP_NHAT.bat` / `TAT_TU_CAP_NHAT.bat` và [AI_CONTEXT/TU_CAP_NHAT.md](AI_CONTEXT/TU_CAP_NHAT.md) là luồng watcher cũ, đã ngừng từ 26/11/2026 và chỉ còn giá trị lịch sử.
 
 ## Hành vi hiện tại
 
@@ -61,13 +61,13 @@ Tốc độ di chuyển client-side x99 được bật toàn bản đồ; đây 
 Phần Rust/WASM được nhúng vào FULL; JS bridge tiếp tục đọc API game và giữ nguyên giao diện tích hợp Edge. Rust core xử lý readiness, policy nhịp polling của account và phép tính hình học/điều kiện máu đầy cho hồi phục Boss; cấu hình ms, đọc trạng thái DOM và API game vẫn ở JavaScript.
 
 - Các module skill, combat, sự kiện và PvP nằm riêng trong `esm/modules/`; thêm module cần cập nhật `esm/index.mjs` và `esm/manifest.json`.
-- `06-range.js` giữ RANGE281 làm API tương thích cho phép đo tầm client.
-- `86-xianfu-tasks.js` tự làm mới và nhận từng nhiệm vụ Tiên Phủ đã hoàn tất cùng mốc hoạt động đủ điểm, có giới hạn tần suất và chờ xác nhận từ trạng thái server; không tự nâng cấp, mua, xây tháp hoặc vào PvP.
-- `87-crossserver-achievements.js` tự nhận từng thành tựu Liên Server ở trạng thái sẵn sàng bằng API gốc; không tự vào trận, chiếm cứ điểm hay dựng tháp.
-- `88-lilian-team-rewards.js` tự nhận nhiệm vụ/thưởng ngày Lịch Luyện và nhiệm vụ/thành tựu Chiến Đội khi game xác nhận sẵn sàng; không tự vào hoạt động hoặc tạo đội.
-- `89-free-daily-sign.js` tự nhận điểm danh miễn phí khi trạng thái gốc của game xác nhận có thưởng; không gọi API điểm danh có phí.
-- `28-appearance-auto.js` tự nâng cấp/tiến cấp nhanh các nhóm đủ điều kiện bằng vật liệu đang sở hữu; loại trừ toàn bộ Thần Binh, Linh Dực, Thời Trang, Linh Tí, Phi Phong và đá bồi dưỡng Thú Cưỡi/Linh Thú. Không mua vật liệu hoặc dùng KNB.
-- STAND281 đã chuyển sang archive/stand281-unused.js, không còn tạo timer trong FULL.
+- `esm/modules/06-range.mjs` giữ RANGE281 làm API tương thích cho phép đo tầm client.
+- `esm/modules/86-xianfu-tasks.mjs` tự làm mới và nhận từng nhiệm vụ Tiên Phủ đã hoàn tất cùng mốc hoạt động đủ điểm, có giới hạn tần suất và chờ xác nhận từ trạng thái server; không tự nâng cấp, mua, xây tháp hoặc vào PvP.
+- `esm/modules/87-crossserver-achievements.mjs` tự nhận từng thành tựu Liên Server ở trạng thái sẵn sàng bằng API gốc; không tự vào trận, chiếm cứ điểm hay dựng tháp.
+- `esm/modules/88-lilian-team-rewards.mjs` tự nhận nhiệm vụ/thưởng ngày Lịch Luyện và nhiệm vụ/thành tựu Chiến Đội khi game xác nhận sẵn sàng; không tự vào hoạt động hoặc tạo đội.
+- `esm/modules/89-free-daily-sign.mjs` tự nhận điểm danh miễn phí khi trạng thái gốc của game xác nhận có thưởng; không gọi API điểm danh có phí.
+- `esm/modules/28-appearance-auto.mjs` tự nâng cấp/tiến cấp nhanh các nhóm đủ điều kiện bằng vật liệu đang sở hữu; loại trừ toàn bộ Thần Binh, Linh Dực, Thời Trang, Linh Tí, Phi Phong và đá bồi dưỡng Thú Cưỡi/Linh Thú. Không mua vật liệu hoặc dùng KNB.
+- STAND281 đã bị gỡ hẳn (không còn tạo timer trong FULL).
 - BOSS_TH cũ còn giữ để tương thích; mặc định dùng BOSS_TH300_SCAN ở 302.
 
 Tên TH300/RANGE281 và một số nhãn phiên bản nội bộ là API lịch sử, không phải
