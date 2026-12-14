@@ -597,11 +597,9 @@ function probeEvent(k){
 
      typeof escortRpc()?.escortFairy==='function';
 
-  return {...base,...x,executable:!!(claim||start),action:claim?'claim':start?'start':'wait',
+  return {...base,...x,executable:!!((claim||start)&&isIdle()),action:claim?'claim':start?'start':'wait',
 
-   blocked:claim||start?'':!config.autoEscortFree&&x.state===0?'Can xac minh chi phi roi bat autoEscortFree':!x.isDouble?'No x2 flag':x.left===0?'Het luot':x.state===1?'Dang ho tong':
-
-       'Khong co dieu kien send/claim'};
+   blocked:(claim||start)&&isIdle()?'':(claim||start)?'waiting_idle_context':!config.autoEscortFree&&x.state===0?'Can xac minh chi phi roi bat autoEscortFree':x.state===2?'waiting_claim_ack_or_config':!e.active?'waiting_escort_x2_window':!x.isDouble?'waiting_double_flag':x.left===0?'Het luot':x.state===1?'Dang ho tong':!(x.fairy>0)?'waiting_fairy_id':S.escortStarts>=config.maxEscortStartsPerDay?'escort_start_limit_today':!isIdle()?'waiting_idle_context':'Khong co dieu kien send/claim'};
 
  }
 

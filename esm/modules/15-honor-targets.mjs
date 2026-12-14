@@ -1,7 +1,11 @@
 /* ===== KVPV SRC =====
  * Mục tiêu Vinh Dự, scene 42.
  * Ưu tiên tìm người: selectTar(2,-1), fireGodInfo rồi reqSearchObj(1,id). Reply 5978 thì setPlayerTarget(id, position).
- * Không có người thì tìm quái. Không mua lượt.
+ * Không có người thì tìm quái đúng nút gốc findMonsterBtn (_yos): boss sống
+ * gần nhất trong _ft._Yrs.ins.getCopyBosssList() (row[2]=bossId,
+ * _ft._tY.ins.isBoss, chết khi getBsInfoById(id)[2][0], vị trí [3]) rồi
+ * model.setBossTarget(id); không có boss thì selectTar(1,-1).
+ * Không mua lượt.
  */
 import {getKVPV_HONOR_TARGET as __getKVPV0,getKVPV_V1 as __getKVPV1} from '../api.mjs';
 export function call_KVPV_HONOR_TARGET_start(...args){const target=globalThis["KVPV_HONOR_TARGET"];const fn=globalThis["KVPV_HONOR_TARGET"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_HONOR_TARGET.start is not available");return Reflect.apply(fn,target,args);}
@@ -61,7 +65,7 @@ export function initialize(){
 
   const S={enabled:true,timer:null,inside:false,entryPlayerPending:false,lastPlayer:-Infinity,pending:null,
 
-    playerSearches:0,monsterSearches:0,searchReplies:0,reason:'waiting_scene_42',lastError:'',listening:false};
+    playerSearches:0,monsterSearches:0,searchReplies:0,reason:'waiting_scene_42',lastError:'',listening:false,nextSearch:'player',searchDueAt:0,lastMonsterBoss:null};
 
   const model=__captureESMFunction((__esmLocal1=(()=>W._Ba?._Zpt?._Jpt?.inst)),"model");
 
@@ -145,30 +149,71 @@ __esmLocal9=findPlayer;
 
   
 
+  function validMonsterTarget(){const me=W._C?._Ba?.instance?.getRole?.(Number(actor)),c=me?.getComponent?.(W._d?._Yct?._Het),t=c?.target;
+    if(!t||t.isValid===false||c.isValidTarget?.()!==true)return false;
+    return Number(prop(t,'type')??t.type)===1;}
+  function findMonster(){const m=model(),p=player();S.monsterSearches++;S.lastMonsterBoss=null;
+    // Client _Bos(): nearest alive boss from the copy boss list.
+    let best=null,bestDist=Infinity;
+    try{
+      const rows=W._ft?._Yrs?.ins?.getCopyBosssList?.()||[];
+      const bossState=W._Ba?._sst?._ist?.inst,isBoss=W._ft?._tY?.ins?.isBoss;
+      const me=W._C?._Ba?.instance?.getRole?.(Number(actor));
+      const pos=me?.property?.get?.('position')??me?.property?.get?.('pos');
+      for(const row of Array.isArray(rows)?rows:[]){
+        const id=row?.[2];
+        if(id==null||(typeof isBoss==='function'&&!isBoss(id)))continue;
+        const info=bossState?.getBsInfoById?.(id);
+        if(!info||info[2]?.[0])continue; // dead flag, as in client _Bos
+        const bp=Array.isArray(info[3])?info[3]:null;
+        const dist=bp&&pos&&Number.isFinite(Number(bp[0]))&&Number.isFinite(Number(bp[1]))
+          ?(Number(bp[0])-Number(pos.x))**2+(Number(bp[1])-Number(pos.y))**2:0;
+        if(dist<bestDist){bestDist=dist;best=id;}
+      }
+    }catch(e){S.lastError=String(e?.message||e);}
+    if(best!=null&&typeof m?.setBossTarget==='function'){m.setBossTarget(best);S.lastMonsterBoss=best;S.reason='find_monster_boss';return;}
+    p?.selectTar?.(1,-1);S.reason='find_monster';
+  }
+
   function tick(){try{
 
     if(!S.enabled||!owned()){stop();return;}
 
     if(!inside()){S.inside=false;S.entryPlayerPending=false;S.pending=null;S.reason='outside_vinh_du';return;}
 
-    if(!S.inside){S.inside=true;S.entryPlayerPending=true;S.lastPlayer=-Infinity;}
+    if(!S.inside){S.inside=true;S.entryPlayerPending=true;S.lastPlayer=-Infinity;S.nextSearch='monster';S.searchDueAt=0;}
 
     if(player()?.isDead===true){S.reason='waiting_revive';return;}
 
     if(typeof player()?.selectTar!=='function'){S.reason='waiting_native_target_api';return;}
 
-    // Exactly the native Find Player button, before retaining a target or searching monsters.
+    const now=Date.now();
 
-    if(S.entryPlayerPending){S.entryPlayerPending=false;S.lastPlayer=Date.now();S.playerSearches++;player().selectTar(2,-1);S.reason='entry_find_player_first';return;}
+    // Exactly the native Find Player button first on entry; if no enemy
+    // player target materializes within 3s, fall through to Find Monster
+    // instead of standing still for the whole event (live 2026-12-14).
+    if(S.entryPlayerPending){S.entryPlayerPending=false;S.lastPlayer=now;S.playerSearches++;player().selectTar(2,-1);S.nextSearch='monster';S.searchDueAt=now+3000;S.reason='entry_find_player_first';return;}
 
     if(!model()){S.reason='waiting_native_target_api';return;}
 
     if(validPlayerTarget()){S.pending=null;S.reason='fighting_enemy_player';return;}
 
-    const now=Date.now();
+    if(S.pending&&now-S.lastPlayer<8000){S.reason='searching_remote_player';return;}
 
-    if(now-S.lastPlayer>=8000){findPlayer();return;}
-    S.reason='waiting_enemy_player';
+    if(validMonsterTarget()){
+      // Players stay the priority: re-check for an enemy player at most
+      // every 20s, otherwise keep fighting the monster.
+      const god=model()?.fireGodInfo;
+      if((god?.[0]&&enemyTeam(god[2]))||now-S.lastPlayer>=20000){findPlayer();S.nextSearch='monster';S.searchDueAt=now+8000;return;}
+      S.reason='fighting_monster';return;
+    }
+
+    if(now>=S.searchDueAt){
+      if(S.nextSearch==='monster'){findMonster();S.nextSearch='player';}
+      else{findPlayer();S.nextSearch='monster';}
+      S.searchDueAt=now+8000;return;
+    }
+    S.reason=S.nextSearch==='monster'?'waiting_enemy_player':'waiting_monster_target';
 
   }catch(e){S.lastError=String(e?.message||e);S.reason='error';}}
 __esmLocal10=tick;
@@ -180,7 +225,7 @@ __esmLocal10=tick;
 
   function status(){return {enabled:S.enabled,inside:inside(),prefer:'players',reason:S.reason,playerSearches:S.playerSearches,
 
-    monsterSearches:S.monsterSearches,searchReplies:S.searchReplies,pendingPlayer:S.pending?.id??null,lastError:S.lastError};}
+    monsterSearches:S.monsterSearches,searchReplies:S.searchReplies,pendingPlayer:S.pending?.id??null,lastMonsterBoss:S.lastMonsterBoss,nextSearch:S.nextSearch,lastError:S.lastError};}
 __esmLocal11=status;
 
 

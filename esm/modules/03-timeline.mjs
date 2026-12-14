@@ -88,7 +88,7 @@ export function initialize(){
 
       honghoang:10, tam_tien:5, dao_nguyen:5, tien_ton:5, vinh_du:20, tu_la:15,
 
-      tranh_ba_dinh_cao:5, tientuyen:5, lanhdia:4
+      tranh_ba_dinh_cao:5, tientuyen:5, lanhdia:4, tien_duyen_tac_chien:5
 
     }};
 

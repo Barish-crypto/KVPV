@@ -1175,6 +1175,19 @@ export function initialize() {
       [250, 'campBattleAward'], [853, 'fightTeamMerge'], [823, 'bindPhoneAward'],
       [891, 'expeditionThumbsUp'], [1491, 'xunbaoTargetTask'], [1555, 'fourSymbolFirst'],
       [1455, 'marryExpPkg'], [893, 'fetchRankReward'], [133, 'sprintDailyAward'],
+      // Model-param free claims verified from client (round 2): the handler
+      // reads the exact model field the client trigger/UI uses for the arg.
+      [251, 'campScoreAward'], [109, 'ttiJoinAward'], [125, 'ttiJoinAward'],
+      [1510, 'bossFirstKill'], [1511, 'bossFirstKill'], [1512, 'bossFirstKill'],
+      [1557, 'fourSymbolStage'], [283, 'csmReward'], [318, 'weekSinglePay'],
+      [326, 'vipAward'], [333, 'happyAward'], [653, 'maThanRankAward'],
+      [1453, 'marryPassTask'], [1454, 'marryPassTask'], [1456, 'marryPassLv'],
+      [1461, 'recallAward'], [1462, 'recallAward'],
+      // Direct-buy packs: rp lit only when getBuyStateById(id)==1 (already
+      // bought, unclaimed) per client updRp; claim TMAw, never sdkBuy.
+      ...[182, 183, 184, 479, 480, 648, 649, 650, 651, 652, 679, 778, 779, 780,
+        781, 820, 821, 833, 834, 835, 836, 837, 838, 839, 1067]
+        .map(id => [id, 'directBuyClaim']),
       ...[258, 410, 523, 524, 571, 789, 790, 791, 1265, 1266, 1267, 1268, 1485, 1486, 1487, 596]
         .map(__captureESMFunction((__esmLocal515 = (id => [id, 'festivalTask'])), "")),
       ...[288, 289, 290, 291, 292, 293, 294, 296].map(__captureESMFunction((__esmLocal532 = (id => [id, 'currentType'])), ""))
@@ -3750,6 +3763,304 @@ export function initialize() {
       });
     }
 
+    // Model-param free claims (round 2, client-verified): each state() reads
+    // the same model field/method the client rp trigger and claim button use
+    // to build the RPC arg, and only sends while that claimable state holds.
+    // Snapshot = claimable set + rp flags, so ACK is the row leaving the set
+    // or the rp clearing. No buy/spend RPC is ever sent from here.
+    const claimableSnapshot = (reds, list) =>
+      JSON.stringify([list, reds.map(id => api.isActive(id) ? 1 : 0)]);
+    const sendOpcode = (opcode, args) =>
+      __captureESMFunction((() => freeClaimSend(null, '', args, opcode)), "send");
+
+    freeClaimSpecs.set('campScoreAward', {
+      reds: [251],
+      claimable() {
+        const m = W._Ba?._W8t?.award?._pWt?.ins, cfg = W._ft?.__ci?.ins?.getCampScoreCfg?.();
+        if (!m || !cfg || typeof m.isGetConTributeAward !== 'function') return null;
+        return Object.values(cfg).map(row => Number(row?.[0]))
+          .filter(id => Number.isSafeInteger(id) && m.isGetConTributeAward(id));
+      },
+      snapshot() { return claimableSnapshot(this.reds, this.claimable() || []); },
+      state() {
+        const ids = this.claimable();
+        if (!ids) return { ready: false, reason: 'waiting_camp_score_data' };
+        if (!ids.length) return { ready: false, reason: 'no_claimable_camp_score_award' };
+        return { ready: true, redId: 251, key: 'campScore:' + ids[0],
+          snapshot: this.snapshot(), send: sendOpcode('TdSW', [ids[0]]) };
+      }
+    });
+
+    freeClaimSpecs.set('ttiJoinAward', {
+      reds: [109, 125],
+      snapshot() {
+        const rows = W._Ba?._Xit?._nst?.inst?.joinAwardStates;
+        return claimableSnapshot(this.reds, Array.isArray(rows) ? rows : []);
+      },
+      state() {
+        const rows = W._Ba?._Xit?._nst?.inst?.joinAwardStates;
+        if (!Array.isArray(rows)) return { ready: false, reason: 'waiting_tti_join_data' };
+        // rp109/125 also lights for the scene-16 navigation branch; only a
+        // state-1 row is a claim (client _O4i sends Tmey [idx] for those).
+        const idx = rows.findIndex(row => Number(row?.[1]) === 1);
+        if (idx < 0) return { ready: false, reason: 'no_claimable_tti_join_award' };
+        return { ready: true, redId: api.isActive(125) ? 125 : 109, key: 'ttiJoin:' + idx,
+          snapshot: this.snapshot(), send: sendOpcode('Tmey', [idx]) };
+      }
+    });
+
+    freeClaimSpecs.set('directBuyClaim', {
+      reds: [182, 183, 184, 479, 480, 648, 649, 650, 651, 652, 679, 778, 779,
+        780, 781, 820, 821, 833, 834, 835, 836, 837, 838, 839, 1067],
+      claimable() {
+        const m = W._Ba?._zY?._jY?.instance, cfg = W._ft?._VY?.ins;
+        if (!m || typeof m.getBuyStateById !== 'function' ||
+          typeof m.isOpenByType !== 'function' ||
+          typeof m.isDirBuyTypeFitState !== 'function' ||
+          typeof cfg?.getValsByTypeAndField !== 'function') return null;
+        const ids = [];
+        for (let type = 2; type <= 12; type++) {
+          if (!m.isOpenByType(type) || !m.isDirBuyTypeFitState(type, [1])) continue;
+          for (const raw of cfg.getValsByTypeAndField(type, 0) || []) {
+            const id = Number(raw);
+            // State 1 = already bought, unclaimed (client claim button);
+            // state 0 is the sdkBuy branch and is never sent here.
+            if (Number.isSafeInteger(id) && Number(m.getBuyStateById(id)) === 1) ids.push(id);
+          }
+        }
+        return ids;
+      },
+      snapshot() { return claimableSnapshot(this.reds, this.claimable() || []); },
+      state() {
+        const ids = this.claimable();
+        if (!ids) return { ready: false, reason: 'waiting_direct_buy_data' };
+        if (!ids.length) return { ready: false, reason: 'no_claimable_direct_buy_pack' };
+        return { ready: true, redId: this.reds.find(id => api.isActive(id)) || 183,
+          key: 'directBuy:' + ids[0], snapshot: this.snapshot(),
+          send: sendOpcode('TMAw', [ids[0]]) };
+      }
+    });
+
+    freeClaimSpecs.set('bossFirstKill', {
+      reds: [1510, 1511, 1512],
+      lanes() {
+        const m = W._Ba?._x5n?._LEh?.ins;
+        if (!m) return null;
+        const pick = (ids, fn) => (Array.isArray(ids) ? ids : [])
+          .map(Number).filter(id => Number.isSafeInteger(id) && fn(id));
+        return [
+          { red: 1510, opcode: 'TBMe', ids: pick(W._ft?._kEh?.ins?.getBossIds?.(),
+            id => typeof m.getRpByPersonBossId === 'function' && m.getRpByPersonBossId(id)) },
+          { red: 1511, opcode: 'TWci', ids: pick(W._ft?._MEh?.ins?.getBossIds?.(),
+            id => typeof m.getRpByServerBossId === 'function' && m.getRpByServerBossId(id)) },
+          { red: 1512, opcode: 'TMbp', ids: pick(W._ft?._CEh?.ins?.getIds?.(),
+            id => typeof m.getTitleRpByBossId === 'function' && m.getTitleRpByBossId(id)) }
+        ];
+      },
+      snapshot() {
+        const lanes = this.lanes();
+        return claimableSnapshot(this.reds, lanes ? lanes.map(l => l.ids) : []);
+      },
+      state() {
+        const lanes = this.lanes();
+        if (!lanes) return { ready: false, reason: 'waiting_boss_first_kill_data' };
+        const lane = lanes.find(l => api.isActive(l.red) && l.ids.length);
+        if (!lane) return { ready: false, reason: 'no_claimable_boss_first_kill_award' };
+        return { ready: true, redId: lane.red, key: 'firstKill:' + lane.red + ':' + lane.ids[0],
+          snapshot: this.snapshot(), send: sendOpcode(lane.opcode, [lane.ids[0]]) };
+      }
+    });
+
+    freeClaimSpecs.set('fourSymbolStage', {
+      reds: [1557],
+      claimable() {
+        const m = W._Ba?._zw?.tower?._Moa?.ins, cfgs = W._ft?._lGh?.ins?.getStageCfgs?.();
+        if (!m || !Array.isArray(cfgs) || typeof m.stageAwardState !== 'function') return null;
+        return cfgs.map(row => Number(row?.[1]))
+          .filter(lv => Number.isSafeInteger(lv) && Number(m.stageAwardState(lv)) === 1);
+      },
+      snapshot() { return claimableSnapshot(this.reds, this.claimable() || []); },
+      state() {
+        const lvs = this.claimable();
+        if (!lvs) return { ready: false, reason: 'waiting_four_symbol_stage_data' };
+        if (!lvs.length) return { ready: false, reason: 'no_claimable_four_symbol_stage_award' };
+        return { ready: true, redId: 1557, key: 'fourSymbolStage:' + lvs[0],
+          snapshot: this.snapshot(), send: sendOpcode('Tzix', [lvs[0]]) };
+      }
+    });
+
+    freeClaimSpecs.set('csmReward', {
+      reds: [283],
+      claimable() {
+        const tab = W._Ba?._FBt?._EBt?.inst?.rewarTab;
+        if (!tab || typeof tab !== 'object') return null;
+        return Object.values(tab).filter(row => Number(row?.[1]) === 1)
+          .map(row => Number(row[0])).filter(Number.isSafeInteger);
+      },
+      snapshot() { return claimableSnapshot(this.reds, this.claimable() || []); },
+      state() {
+        const ids = this.claimable();
+        if (!ids) return { ready: false, reason: 'waiting_csm_reward_data' };
+        if (!ids.length) return { ready: false, reason: 'no_claimable_csm_reward' };
+        return { ready: true, redId: 283, key: 'csm:' + ids[0],
+          snapshot: this.snapshot(), send: sendOpcode('TApW', [ids[0]]) };
+      }
+    });
+
+    freeClaimSpecs.set('weekSinglePay', {
+      reds: [318],
+      snapshot() {
+        const m = W._Ba?.__Ft?._pFt?.instance;
+        return claimableSnapshot(this.reds, [m?.state ?? null,
+          Array.isArray(m?.list) ? m.list : []]);
+      },
+      state() {
+        const m = W._Ba?.__Ft?._pFt?.instance;
+        if (!m || !Array.isArray(m.list)) return { ready: false, reason: 'waiting_week_single_pay_data' };
+        // Client claim button: model.state truthy and row count > 0 (state 2
+        // in getState); count 0 is the recharge branch, never sent here.
+        const row = m.state ? m.list.find(r => Number(r?.[1]) > 0) : null;
+        if (!row) return { ready: false, reason: 'no_claimable_week_single_pay_award' };
+        const id = Number(row[0]);
+        if (!Number.isSafeInteger(id)) return { ready: false, reason: 'waiting_week_single_pay_data' };
+        return { ready: true, redId: 318, key: 'weekSinglePay:' + id,
+          snapshot: this.snapshot(), send: sendOpcode('T0xp', [id]) };
+      }
+    });
+
+    freeClaimSpecs.set('vipAward', {
+      reds: [326],
+      claimable() {
+        const m = W._Ba?._Nf?._Cf?.instance;
+        if (!m || typeof m.canReceive !== 'function' || !Number.isFinite(Number(m.curVipLv)))
+          return null;
+        const lvs = [];
+        for (let lv = 51; lv <= Math.min(Number(m.curVipLv), 500); lv++)
+          if (Number(m.canReceive(lv)) === 1) lvs.push(lv);
+        return lvs;
+      },
+      snapshot() { return claimableSnapshot(this.reds, this.claimable() || []); },
+      state() {
+        const lvs = this.claimable();
+        if (!lvs) return { ready: false, reason: 'waiting_vip_award_data' };
+        if (!lvs.length) return { ready: false, reason: 'no_claimable_vip_award' };
+        return { ready: true, redId: 326, key: 'vip:' + lvs[0],
+          snapshot: this.snapshot(), send: sendOpcode('TApt', [lvs[0]]) };
+      }
+    });
+
+    freeClaimSpecs.set('happyAward', {
+      reds: [333],
+      snapshot() {
+        const m = W._Ba?._itt?._ntt?.instance;
+        return claimableSnapshot(this.reds, [m?.happyVal ?? null, m?.gotAwardIs ?? []]);
+      },
+      state() {
+        const m = W._Ba?._itt?._ntt?.instance, info = m?.getHappyAwardInfo?.();
+        if (!m || !Array.isArray(info)) return { ready: false, reason: 'waiting_happy_award_data' };
+        if (!(Number(m.happyVal) >= Number(info[0])))
+          return { ready: false, reason: 'happy_val_below_threshold' };
+        const idx = Number(info[1]);
+        if (!Number.isSafeInteger(idx)) return { ready: false, reason: 'waiting_happy_award_data' };
+        return { ready: true, redId: 333, key: 'happy:' + idx,
+          snapshot: this.snapshot(), send: sendOpcode('TWev', [idx]) };
+      }
+    });
+
+    freeClaimSpecs.set('maThanRankAward', {
+      reds: [653],
+      snapshot() {
+        const m = W._Ba?._Dvt?._Hvt?.ins;
+        return claimableSnapshot(this.reds,
+          [m?.lastMyRank ?? null, m?.getAwardsState?.() ?? null]);
+      },
+      state() {
+        const m = W._Ba?._Dvt?._Hvt?.ins, cfg = W._ft?._uXs?.ins;
+        if (!m || typeof m.getAwardsState !== 'function' ||
+          typeof cfg?.getRewardsByRank !== 'function')
+          return { ready: false, reason: 'waiting_mathan_rank_award_data' };
+        const rank = Number(m.lastMyRank), rewards = rank > 0 ? cfg.getRewardsByRank(rank) : null;
+        if (Number(m.getAwardsState()) !== 0 || !Array.isArray(rewards) || !rewards.length)
+          return { ready: false, reason: 'no_claimable_mathan_rank_award' };
+        return { ready: true, redId: 653, key: 'maThanRank:' + rank,
+          snapshot: this.snapshot(), send: sendOpcode('TbuB', []) };
+      }
+    });
+
+    freeClaimSpecs.set('marryPassTask', {
+      reds: [1453, 1454],
+      claimable() {
+        const m = W._Ba?._a5n?._zva?.ins;
+        if (!m) return null;
+        const rows = dic => Object.values(dic || {})
+          .filter(row => Number(row?.[3]) === 1)
+          .map(row => [Number(row[0]), Number(row[2]) === 0 ? 0 : 1])
+          .filter(row => Number.isSafeInteger(row[0]));
+        return { grade: rows(m.taskGradeDic),
+          season: m.isActiveGold ? rows(m.taskSeasonDic) : [] };
+      },
+      snapshot() {
+        const c = this.claimable();
+        return claimableSnapshot(this.reds, c ? [c.grade, c.season] : []);
+      },
+      state() {
+        const c = this.claimable();
+        if (!c) return { ready: false, reason: 'waiting_marry_pass_task_data' };
+        // Season tasks only claim while the gold pass is already active
+        // (client button opens the buy panel otherwise; never sent here).
+        const lane = api.isActive(1453) && c.grade.length ? { red: 1453, row: c.grade[0] }
+          : api.isActive(1454) && c.season.length ? { red: 1454, row: c.season[0] } : null;
+        if (!lane) return { ready: false, reason: 'no_claimable_marry_pass_task' };
+        return { ready: true, redId: lane.red, key: 'marryPassTask:' + lane.row[0],
+          snapshot: this.snapshot(), send: sendOpcode('TmcL', lane.row) };
+      }
+    });
+
+    freeClaimSpecs.set('marryPassLv', {
+      reds: [1456],
+      snapshot() {
+        const m = W._Ba?._a5n?._zva?.ins;
+        return claimableSnapshot(this.reds,
+          [m?.level ?? null, m?.awardLvNormal ?? null, m?.awardLvGold ?? null]);
+      },
+      state() {
+        const m = W._Ba?._a5n?._zva?.ins;
+        if (!m || typeof m.isLvAwardGet !== 'function')
+          return { ready: false, reason: 'waiting_marry_pass_lv_data' };
+        // LingType normal=0, gold=1; getAwardState gates gold on the pass
+        // already being active, so this never buys levels or the pass.
+        if (!m.isLvAwardGet(0) && !m.isLvAwardGet(1))
+          return { ready: false, reason: 'no_claimable_marry_pass_lv_award' };
+        return { ready: true, redId: 1456, key: 'marryPassLv',
+          snapshot: this.snapshot(), send: sendOpcode('T0zw', []) };
+      }
+    });
+
+    freeClaimSpecs.set('recallAward', {
+      reds: [1461, 1462],
+      claimable() {
+        const m = W._Ba?._LI?._E6a?.ins, cfg = W._ft?._JUh?.ins;
+        if (!m || typeof m.awardState !== 'function' ||
+          typeof cfg?.getCfgsByType !== 'function') return null;
+        const byType = type => (cfg.getCfgsByType(type) || [])
+          .map(row => Number(row?.[0]))
+          .filter(id => Number.isSafeInteger(id) && Number(m.awardState(id)) === 1);
+        return { 1461: byType(2), 1462: byType(3) };
+      },
+      snapshot() {
+        const c = this.claimable();
+        return claimableSnapshot(this.reds, c ? [c[1461], c[1462]] : []);
+      },
+      state() {
+        const c = this.claimable();
+        if (!c) return { ready: false, reason: 'waiting_recall_award_data' };
+        const red = this.reds.find(id => api.isActive(id) && c[id].length);
+        if (!red) return { ready: false, reason: 'no_claimable_recall_award' };
+        return { ready: true, redId: red, key: 'recall:' + c[red][0],
+          snapshot: this.snapshot(), send: sendOpcode('TXhz', [c[red][0]]) };
+      }
+    });
+
     const freeClaimLabels = {
       demonTower: { name: 'Tháp Ma – Nhận thưởng tầng', route: 'native reqGetDemonTowerLevelReward(1) / TbEW only while canReceiveRwd is true; wait for tower level ACK; no attempt purchase or KNB' },
       login7Day: { name: 'Đăng nhập 7 ngày – Nhận quà ngày', route: 'native getSeveDayAward(day) / TqKP for a state-0 day reward already reached; wait for seveDayInfo ACK; no cumulative or paid reward' },
@@ -3769,7 +4080,20 @@ export function initialize() {
       fourSymbolFirst: { name: 'Tứ tượng – Nhận quà lần đầu', route: 'native c2sGetFirstAward / TrMc only while rp1555 lit (firstAwardLv below claimable); wait for rp ACK; no purchase' },
       marryExpPkg: { name: 'Tiên duyên kim lệnh – Nhận gói EXP', route: 'native c2sGetExpPkg / TdRN only while rp1455 lit (married, gold pass already active, pkg unclaimed); never buy the pass or levels; wait for rp ACK' },
       fetchRankReward: { name: 'Thưởng hạng – Nhận quà', route: 'native FetchRankReward / TmGV only while rp893 lit (fetchRankRewardFlag==1); wait for rp ACK; no purchase' },
-      sprintDailyAward: { name: 'Sprint rank gift – Nhận quà ngày', route: 'native GetSprintRankGiftDailyReward / TrMu only while rp133 lit (canGetAward); rp134 shares the flag and stays catalog-only to avoid double-claim; wait for rp ACK' }
+      sprintDailyAward: { name: 'Sprint rank gift – Nhận quà ngày', route: 'native GetSprintRankGiftDailyReward / TrMu only while rp133 lit (canGetAward); rp134 shares the flag and stays catalog-only to avoid double-claim; wait for rp ACK' },
+      campScoreAward: { name: 'Trận doanh – Nhận quà điểm cống hiến', route: 'native GetSelfCampBattleScoreReward / TdSW [cfgId] only for a cfg row isGetConTributeAward confirms claimable; wait for claimable-set/rp ACK; no purchase' },
+      ttiJoinAward: { name: 'Thiên Thê – Nhận quà tham gia', route: 'native getTtiJoinAward / Tmey [idx] only for a joinAwardStates row in state 1; scene-navigation branch of rp109/125 never sends; wait for model ACK' },
+      directBuyClaim: { name: 'Gói mua trực tiếp – Nhận gói đã mua', route: 'native c2sGetDirectBuyReward / TMAw [id] only while isOpenByType and getBuyStateById(id)==1 (already bought, unclaimed); state 0 sdkBuy branch never sent; wait for claimable-set/rp ACK' },
+      bossFirstKill: { name: 'Boss diệt đầu – Nhận quà', route: 'native TBMe/TWci/TMbp [bossId] only for boss/title ids the client getRpBy* checks mark claimable; wait for claimable-set/rp ACK; no purchase' },
+      fourSymbolStage: { name: 'Tứ tượng – Nhận quà đoạn tầng', route: 'native c2sGetStageAward / Tzix [stageLv] only for a stage cfg with stageAwardState==1; wait for claimable-set/rp ACK; no sweep or purchase' },
+      csmReward: { name: 'Tiêu phí – Nhận quà mốc', route: 'native GetCsmReward2Reward / TApW [id] only for a rewarTab row in state 1; wait for claimable-set/rp ACK; never spend to reach a milestone' },
+      weekSinglePay: { name: 'Nạp đơn tuần – Nhận quà mốc', route: 'native getWSiglePayAward / T0xp [id] only while model.state is truthy and a list row count > 0; recharge branch never sent; wait for model ACK' },
+      vipAward: { name: 'VIP – Nhận quà cấp', route: 'native getVipAward / TApt [lv] only for lv 51..curVipLv with canReceive(lv)==1; wait for claimable-set/rp ACK; never recharge' },
+      happyAward: { name: 'Vui vẻ – Nhận quà mốc điểm', route: 'native getHappyAward / TWev [idx] only while happyVal reaches getHappyAwardInfo threshold; wait for model ACK; no item use' },
+      maThanRankAward: { name: 'Ma Thần – Nhận quà hạng kỳ trước', route: 'native getAward / TbuB only while getAwardsState()==0 and lastMyRank has configured rewards; wait for model/rp ACK; no challenge purchase' },
+      marryPassTask: { name: 'Tiên duyên kim lệnh – Nhận thưởng nhiệm vụ', route: 'native c2sGetTaskAward / TmcL [id,flag] only for taskGradeDic/taskSeasonDic rows in state 1, season only while gold pass already active; never buy the pass; wait for claimable-set/rp ACK' },
+      marryPassLv: { name: 'Tiên duyên kim lệnh – Nhận quà cấp', route: 'native c2sGetAward / T0zw only while isLvAwardGet(normal|gold); gold branch is gated on the pass already being active; never buy levels; wait for model ACK' },
+      recallAward: { name: 'Hồi quy – Nhận quà mốc', route: 'native c2sGetAward / TXhz [id] only for type 2/3 cfg rows with awardState(id)==1; never start the lottery; wait for claimable-set/rp ACK' }
     };
 
     function runOnlineReward() {
@@ -4671,11 +4995,13 @@ export function initialize() {
       F.blocking = false;
       if (F.pending?.kind === 'enter') {
         if (inside) { F.pending = null; F.enteredAt = Date.now(); F.exitSent = false; F.reason = 'fighting_frontline'; S.confirmed++; }
-        else if (Date.now() - F.pending.at > 45000) {
-          // ACK never arrived: release the lock and retry within the same window.
-          F.pending = null; F.attempts++;
-          F.nextRetry = Date.now() + Math.min(30000, 10000 * F.attempts);
-          F.reason = F.attempts >= 3 ? 'entry_retry_limit' : 'entry_timeout_will_retry';
+        else if (Date.now() - F.pending.at > 30000) {
+          // ACK never arrived: release the lock and retry within the same
+          // window. Attempts count real sends only (incremented at send);
+          // counting the timeout too spent the budget twice as fast.
+          F.pending = null;
+          F.nextRetry = Date.now() + Math.min(30000, 10000 * Math.max(1, F.attempts));
+          F.reason = F.attempts >= 6 ? 'entry_retry_limit' : 'entry_timeout_will_retry';
         }
         else { F.blocking = true; F.reason = 'waiting_frontline_entry'; return; }
       }
@@ -4714,7 +5040,7 @@ export function initialize() {
       }
       if (!S.enabled || !owned() || !clock.slot || !api.isActive(110)) { F.reason = !clock.slot ? 'outside_frontline_hours' : 'frontline_red_dot_clear'; return; }
       if (F.attempted !== clock.key) { F.attempted = clock.key; F.attempts = 0; F.nextRetry = 0; }
-      if (F.attempts >= 3) { F.reason = 'frontline_entry_retry_limit'; return; }
+      if (F.attempts >= 6) { F.reason = 'frontline_entry_retry_limit'; return; }
       if (Date.now() < F.nextRetry) { F.reason = 'frontline_entry_backoff'; return; }
       if (Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0) || __getKVPV2()?.beforeTask?.() === true || !blessingContext()) { F.reason = 'waiting_safe_context'; return; }
       const states = [boss?.getCpSceneStateByType?.(21), boss?.getCpSceneStateByType?.(68)];
@@ -6181,11 +6507,34 @@ export function initialize() {
       // Triaged out-of-coverage ids (RED_DOT_403_TRIAGE.md): catalog-only so
       // status/unknown-logging can explain a leftover red icon. No handler,
       // automatic=false, never dispatched. Existing entries win.
+      // Round 2: ids below stay catalog-only here because another lane owns
+      // the claim, or the opcode is known but the model-arg path is not yet
+      // verified from the client — reason names the exact blocker.
+      const deferredReason = {
+        134: 'chia sẻ cờ canGetAward với rp133 (đã có handler TrMu) — catalog-only để tránh nhận trùng; getYesdayAward/TWvb chưa xác minh là quà riêng',
+        286: 'đã có lane riêng esm/31-skill-rewards.mjs (GetSkillHandbookInfoReward) — catalog-only ở đây để không dispatch trùng',
+        313: 'cùng hệ vòng quay nạp với rp306 (lane payTurntableReward) — catalog-only, không dispatch trùng getPayRewardReward',
+        317: 'cùng hệ vòng quay nạp với rp306 (lane payTurntableReward) — catalog-only, không dispatch trùng getPayRewardReward',
+        350: 'claim TApY [id,actId] đã rõ opcode nhưng thứ tự/ý nghĩa arg trong collectioniInfo chưa xác minh đủ — catalog-only, cần trace panel',
+        391: 'đã có lane riêng esm/05-event-manager.mjs (GetWorldOverlordLucky, chỉ record đầu của mình, getLuckstate==0) — catalog-only ở đây',
+        392: 'đã có lane riêng esm/05-event-manager.mjs (rank/kill/lucky bá chủ) — catalog-only ở đây để không dispatch trùng',
+        393: 'đã có lane riêng esm/05-event-manager.mjs (GetWorldOverlordKillReward) — catalog-only ở đây để không dispatch trùng',
+        399: 'claim getTRAward/TmvV không tham số đã rõ, nhưng namespace model _Z2t chưa xác minh đường đọc — catalog-only, cần trace',
+        433: 'claim GetMarryArenaSegAward/ToCG [id] đã rõ opcode, namespace model hasSatgeAwd chưa xác minh — catalog-only, cần trace',
+        434: 'quà đoạn ngày đấu hôn nhân, RPC claim chưa tách được khỏi model — catalog-only, cần trace panel',
+        68: 'claim getContPayReward/TBhc [grade,day] đã rõ opcode, ánh xạ grade/day từ hàng award type2 chưa xác minh — catalog-only',
+        284: 'claim getContPayReward/TBhc [grade,day] đã rõ opcode, ánh xạ grade/day từ awardTable chưa xác minh — catalog-only',
+        1042: 'claim GetFshRkBfRwd/TdSt không tham số, model canGetAward namespace chưa xác minh (biến thể TadT của 1043) — catalog-only để không gửi nhầm biến thể',
+        1043: 'claim GetFshRkBfRwd/TadT không tham số, model canGetAward namespace chưa xác minh (biến thể TdSt của 1042) — catalog-only để không gửi nhầm biến thể',
+        1477: 'cùng RPC getParkourLevelReward/TzbR với lane parkour rp1493 (claim khi awardState==1) — catalog-only ở đây, nhánh fight không tự vào',
+        1479: 'nhánh pass-level đã có lane passGift rp1492 (TXhU); nhánh gatecrashers TXho chưa xác minh model — catalog-only ở đây',
+        1562: 'đã có lane riêng esm/89-free-daily-sign.mjs (reqSignAwd chỉ ô free hôm nay) — catalog-only ở đây; nhánh pay không bao giờ tự nhận'
+      };
       for (const [cls, ids] of [
-      ['free-claim', [35,40,52,55,56,60,66,68,69,70,71,72,80,83,109,113,125,130,131,132,134,137,165,183,185,251,278,281,282,283,284,285,286,287,297,298,299,300,301,302,303,304,305,310,311,313,314,315,317,318,319,324,326,333,350,391,392,393,399,400,401,410,414,433,434,468,473,474,484,554,602,624,632,640,650,653,665,667,670,671,672,673,780,784,786,816,820,822,824,835,838,844,851,864,869,982,983,984,1004,1007,1010,1039,1042,1043,1047,1062,1063,1412,1413,1425,1426,1428,1429,1431,1432,1435,1438,1441,1444,1447,1450,1453,1454,1456,1461,1462,1463,1464,1465,1467,1475,1476,1477,1479,1494,1500,1510,1511,1512,1550,1557,1562,1563,1566,1569]],
+      ['free-claim', [35,40,52,55,56,60,66,68,69,70,71,72,80,83,113,130,131,132,134,137,165,185,278,281,282,284,285,286,287,297,298,299,300,301,302,303,304,305,310,311,313,314,315,317,319,324,350,391,392,393,399,400,401,410,414,433,434,468,473,474,484,554,602,624,632,640,665,667,670,671,672,673,784,786,816,822,824,844,851,864,869,982,983,984,1004,1007,1010,1039,1042,1043,1047,1062,1063,1412,1413,1425,1426,1428,1429,1431,1432,1435,1438,1441,1444,1447,1450,1463,1464,1465,1467,1475,1476,1477,1479,1494,1500,1550,1562,1563,1566,1569]],
       ['material-upgrade', [0,2,6,47,50,62,64,65,74,75,93,94,95,96,99,142,143,149,158,161,168,169,174,186,187,188,189,198,214,217,218,219,220,221,222,223,224,225,226,228,229,236,237,252,253,386,413,430,560,603,607,626,647,655,658,660,661,662,686,687,693,785,845,862,960,1011,1065,1553,1554,1558,1559,1560,1564]],
       ['navigation-only', [34,38,41,42,43,79,81,82,111,129,135,136,138,139,166,322,345,374,381,395,404,409,411,429,436,455,470,555,556,558,601,608,625,633,692,795,812,826,843,847,852,865,868,870,959,1001,1008,1037,1038,1040,1041,1044,1046,1048,1061,1064,1068,1069,1420,1421,1443,1445,1466,1556,1561,1565]],
-      ['KNB-or-ticket', [67,120,122,162,164,182,184,268,269,270,271,272,273,274,275,280,307,390,454,479,480,639,648,649,651,652,666,679,681,778,779,781,821,833,834,836,837,839,1045,1067,1419,1460,1478,1490]],
+      ['KNB-or-ticket', [67,120,122,162,164,268,269,270,271,272,273,274,275,280,307,390,454,639,666,681,1045,1419,1460,1478,1490]],
       ['seasonal-dead', [59,126,323,402,469,472,475,683,694,848,863,867,1427,1430,1433,1436,1437,1439,1440,1442,1446,1448,1449,1452,1458,1474,1480,1568]],
       ['item-use', [39,61,63,128,140,191,192,194,212,213,215,216,227,277,330,344,412,697,783,827,849,981,1002,1411]],
       ['unknown', [18,157,170,254,312,327,405,477,478,557,684,685,696,866,895,896,1006,1009,1434,1451]],
@@ -6193,7 +6542,7 @@ export function initialize() {
         for (const id of ids) {
           if (redCatalog.has(id) || registeredHandlers.has(id)) continue;
           register(id, { name: 'Chấm đỏ đã rà soát – ' + cls, module: '',
-            route: {"free-claim": "free claim chưa xác minh đủ RPC/tham số từ client — catalog-only, không tự dispatch (RED_DOT_403_TRIAGE.md)", "material-upgrade": "nâng cấp tiêu vật liệu — catalog-only, không tự tiêu ngoài handler đã có", "navigation-only": "điều hướng panel/boss — catalog-only, module riêng xử lí", "KNB-or-ticket": "có đường tiêu KNB/vé — catalog-only, không bao giờ tự động", "seasonal-dead": "sự kiện mùa/platform khác/trigger tắt — catalog-only", "item-use": "tiêu vật phẩm — catalog-only, cần quyết định riêng", "unknown": "chưa rõ trigger/RPC — catalog-only, cần trace hoặc live probe"}[cls], automatic: false });
+            route: deferredReason[id] || {"free-claim": "free claim chưa xác minh đủ RPC/tham số từ client — catalog-only, không tự dispatch (RED_DOT_403_TRIAGE.md)", "material-upgrade": "nâng cấp tiêu vật liệu — catalog-only, không tự tiêu ngoài handler đã có", "navigation-only": "điều hướng panel/boss — catalog-only, module riêng xử lí", "KNB-or-ticket": "có đường tiêu KNB/vé — catalog-only, không bao giờ tự động", "seasonal-dead": "sự kiện mùa/platform khác/trigger tắt — catalog-only", "item-use": "tiêu vật phẩm — catalog-only, cần quyết định riêng", "unknown": "chưa rõ trigger/RPC — catalog-only, cần trace hoặc live probe"}[cls], automatic: false });
         }
       }
       for (const [id, name] of freeClaimRed) {
