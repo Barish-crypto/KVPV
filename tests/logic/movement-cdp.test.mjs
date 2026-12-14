@@ -27,3 +27,9 @@ test('approach stall cannot block casting forever', () => {
   assert.match(src, /approach_stall_cast_fallback/);
   assert.match(src, /approachStall\.since>=3000/);
 });
+test('companion approach fallback latches, no 1-tick-per-3s cast window', () => {
+  const src = read('esm/modules/50-companion-combat.mjs');
+  assert.match(src, /approachFallbackUntil\[key\]=nowFallback\+10000/);
+  assert.match(src, /approach_fallback_casting/);
+  assert.match(src, /approachDistance/);
+});
