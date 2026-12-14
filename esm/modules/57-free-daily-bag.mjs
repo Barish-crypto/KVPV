@@ -49,11 +49,13 @@ export function initialize(){
 
  const actor=String(W.__KVPV_OWN_ACTOR_ID||''),same=c?.actor===actor;
 
- const S={enabled:true,timer:null,pending:same?c.pending:null,confirmed:same?c.confirmed:0,reason:'waiting',error:'',matches:[]};
+ const S={enabled:true,timer:null,pending:same?c.pending:null,confirmed:same?c.confirmed:0,reason:'waiting',error:'',matches:[],attemptDay:same?String(c.attemptDay||''):'' ,attempts:same?Number(c.attempts||0):0};
 
  const shop=__captureESMFunction((__esmLocal1=(()=>W._Ba?._Iwt?._Dwt?.instance)),"shop"),cfg=__captureESMFunction((__esmLocal2=(()=>W._ft?._AY?.ins)),"cfg");
 
  const own=__captureESMFunction((__esmLocal3=(()=>actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"own");
+
+ const logicDay=__captureESMFunction((()=>W.KVPV_DAILY_CLOCK?.key?.()||new Date(Date.now()+2*3600000).toISOString().slice(0,10)),"logicDay");
 
  let targetIds=null;
 
@@ -97,6 +99,8 @@ __esmLocal5=candidates;
 
   if(S.pending){const count=shop()?.getCurBuyNum?.(S.pending.id);if(Number.isSafeInteger(count)&&count>S.pending.used){S.confirmed++;S.pending=null;}
 
+   else if(Date.now()-S.pending.at>60000){S.pending=null;S.reason='ack_timeout_retry';}
+
    else {S.reason=Date.now()-S.pending.at>10000?'waiting_ack_no_retry':'waiting_server';return;}}
 
   S.matches=candidates();
@@ -113,7 +117,9 @@ __esmLocal5=candidates;
 
   if(!q||typeof rpc?._uLt!=='function'){S.reason='waiting_native_api';return;}
 
-  S.pending={id:q.id,itemId:q.itemId,used:q.used,at:Date.now()};S.reason='sent_free_bag';rpc._uLt(q.id,1);
+  const day=logicDay();if(S.attemptDay!==day){S.attemptDay=day;S.attempts=0;}
+  if(S.attempts>=3){S.reason='ack_timeout_retry_exhausted';return;}
+  S.attempts++;S.pending={id:q.id,itemId:q.itemId,used:q.used,at:Date.now()};S.reason='sent_free_bag';rpc._uLt(q.id,1);
 
  }catch(e){S.error=String(e?.message||e);S.reason='error_no_retry';}}
 __esmLocal9=sync;
@@ -125,7 +131,7 @@ __esmLocal10=stop;
 
  W.KVPV_FREE_DAILY_BAG=Object.freeze({sync,stop,status:__captureESMFunction((__esmLocal11=(()=>({enabled:S.enabled,reason:S.reason,pending:S.pending?{...S.pending}:null,confirmed:S.confirmed,matches:S.matches.map(__captureESMFunction((__esmLocal12=(x=>({...x}))),"")),lastError:S.error,allowKNB:false}))),"status"),
 
-  _handoff:__captureESMFunction((__esmLocal13=(()=>({actor,pending:S.pending,confirmed:S.confirmed}))),"_handoff")});
+  _handoff:__captureESMFunction((__esmLocal13=(()=>({actor,pending:S.pending,confirmed:S.confirmed,attemptDay:S.attemptDay,attempts:S.attempts}))),"_handoff")});
 
  S.timer=(__getKVPV3()?.timers?.setInterval??W.setInterval)(sync,1000);sync();
 

@@ -213,14 +213,16 @@ export function initialize(){
     // Both gates are `basicStreak+1>=cadence`, so 1 makes a castable TH take
     // EVERY slot and the basic becomes pure filler after it. The old 11 was
     // 10 basics + 1 ult, the exact opposite of this order.
-    // TH cooldown zero is explicit here (not just an implicit default) so the
-    // package's drift check restores it after a profile or a stray configure.
+    // Real TH cooldown is explicit here (2026-12-14): cooldownZero:false +
+    // a bounded 4000ms reject-backoff base, restored by the drift check after
+    // a profile or a stray configure. Zeroing hid the 7-30s timer and burned
+    // weave slots on server-refused ults; basics fill while TH cools.
     // 2026-12-14 final user order: drop the stream experiment. The package is
     // just five basics (8001..8005) and eight ults (1001..1008) alternating.
     // Both gates are `basicStreak+1>=cadence`, so cadence 2 = exactly one basic
     // then one ult, not two basics. Damage bias is OFF so the five basics walk
     // their native order instead of one head taking every slot.
-    tuyetHoc:Object.freeze({priority:true,paceMs:1,visualSpeed:1,basicVisualSpeed:1,truTienBasicOnly:true,weave:2,cooldownZero:true,rejectBackoffMs:0}),
+    tuyetHoc:Object.freeze({priority:true,paceMs:1,visualSpeed:1,basicVisualSpeed:1,truTienBasicOnly:true,weave:2,cooldownZero:false,rejectBackoffMs:4000}),
     rotation:Object.freeze({strict:true,basicIds:Object.freeze([8001,8002,8003,8004,8005]),thIds:Object.freeze([1001,1002,1003,1004,1005,1006,1007,1008])}),
     jump:Object.freeze({towers:false,instantRetreatMs:1200}),
     // basicStreak 0 = the ult never needs a basic in between, i.e. every slot a
@@ -1452,9 +1454,9 @@ __esmLocal24=stop;
         // and it switches off the damage-per-attempt ranking elsewhere.
         th.hitRotate?.enabled===true||
         (()=>{const c=W.KVPV_COMBO_POLICY?.status?.();return c?Number(c.cadence)!==P.tuyetHoc.weave:false;})()||
-        // cooldownZero must own BOTH halves: thCooldownLeft's invented 7s floor
-        // and the self-imposed reject backoff. One switch, checked every apply.
-        (P.tuyetHoc.cooldownZero&&(W.KVPV_TH_COOLDOWN_ZERO===false||Number(W.KVPV_TH_REJECT_BACKOFF_MS)!==0)))||!thFiveOk):false
+        // The package owns BOTH halves: the real-cooldown gate and the
+        // bounded reject backoff. Checked every apply.
+        ((W.KVPV_TH_COOLDOWN_ZERO===true)!==P.tuyetHoc.cooldownZero||Number(W.KVPV_TH_REJECT_BACKOFF_MS)!==P.tuyetHoc.rejectBackoffMs))||!thFiveOk):false
     };
   }
   function applySkillPackage(){
@@ -1462,9 +1464,8 @@ __esmLocal24=stop;
     if(!cc)return false;
     const P=effectivePackage(),drift=packageDrift(P);
     // Jump 8006 is part of this package on the two 30s tower maps.
-    // Tuyệt Học cooldown OFF, explicitly: false here means "no cooldown", so
-    // the gate is set true and the invented floor/backoff are both disabled.
-    if(P.tuyetHoc.cooldownZero){W.KVPV_TH_COOLDOWN_ZERO=true;W.KVPV_TH_REJECT_BACKOFF_MS=P.tuyetHoc.rejectBackoffMs;}
+    // Tuyệt Học real cooldown, explicitly: no zeroing, bounded reject backoff.
+    W.KVPV_TH_COOLDOWN_ZERO=P.tuyetHoc.cooldownZero===true;W.KVPV_TH_REJECT_BACKOFF_MS=P.tuyetHoc.rejectBackoffMs;
     W.KVPV_COMBO_POLICY?.configureTowerJump?.({enabled:P.jump.towers,instantRetreatMs:P.jump.instantRetreatMs});
     window.KVPV_TH_POLICY?.configure?.({minGapMs:P.thPolicy.base.minGapMs,basicStreak:P.thPolicy.base.basicStreak,tower:{...P.thPolicy.towers}});
     W.KVPV_CLOAK_ILLUSION_SKILLS?.configure?.({enabled:P.cloakIllusion.enabled});
@@ -1604,7 +1605,7 @@ __esmLocal24=stop;
       companion:cc?{sources:cc.sources,tempo:cc.tempo,castRate:cc.castRate,approach:cc.approach,companionCooldown:cc.companionCooldown,holyRelicSkills:cc.holyRelicSkills}:null,
       tuyetHoc:th?{tqThPaceMs:th.tqThPaceMs,skillPriority:th.skillPriority,tqTuyetHocVisualSpeed:th.tqTuyetHocVisualSpeed,tqBasicVisualSpeed:th.tqBasicVisualSpeed,
         tianQuanFiveBasics:th.tianQuanFiveBasics??null,allowsTuyetHoc:th.tianQuanFiveBasics?.active===true&&th.tianQuanFiveBasics?.tuyetHocEnabled===true,
-        cooldownZero:W.KVPV_TH_COOLDOWN_ZERO!==false,rejectBackoffMs:Number(W.KVPV_TH_REJECT_BACKOFF_MS)||0}:null,
+        cooldownZero:W.KVPV_TH_COOLDOWN_ZERO===true,rejectBackoffMs:Number(W.KVPV_TH_REJECT_BACKOFF_MS??4000)||0}:null,
       jump:W.KVPV_COMBO_POLICY?.towerJumpStatus?.()??null,
       thPolicy:window.KVPV_TH_POLICY?.status?.()??null,
       cloakIllusion:W.KVPV_CLOAK_ILLUSION_SKILLS?.status?.()??null,

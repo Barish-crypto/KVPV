@@ -3,7 +3,7 @@
  * Skill thường 8001-8005, thêm skill nhảy 8006 và tuyệt học 1001-1008. 12 đòn thường và 5000 ms rồi mới đến tuyệt học.
  * Hỏi lại theo KVPV_ASK_GAP_MS (mặc định 50 ms) qua KVPV_PLAYER_ASK_AT. Có thể đặt lại 2000 ms trong console nếu vẫn quá tải, hoặc 8 ms để về bản nhanh cũ.
  * _f7t phải gọi với selector làm this, qua pick.call hoặc guardedNative. guardedNative đóng dấu đồng hồ trước khi gọi gốc, kể cả pick bị từ chối, để không hỏi lại mỗi 16 ms.
- * Truyền bản sao hàng [id,0,0] để timestamp hồi chiêu thật không bị viết lại. Tuyệt học KHÔNG dùng combat.isCooldown(), nhưng CÓ giữ hồi chiêu native: hàng selector của skill chủ động là [id, lastCastAt, durationMs], lấy row[2] làm độ dài và tự đóng dấu lúc commit. Đang hồi chiêu thì bỏ qua, nhường slot cho skill thường.
+ * Truyền bản sao hàng [id,0,0] để timestamp hồi chiêu thật không bị viết lại. Tuyệt học KHÔNG dùng combat.isCooldown(), nhưng CÓ giữ hồi chiêu native: hàng selector của skill chủ động là [id, lastCastAt, durationMs], lấy row[2] làm độ dài và tự đóng dấu lúc commit. Đang hồi chiêu thì bỏ qua, nhường slot cho skill thường. Cooldown thật là mặc định (2026-12-14): chỉ window.KVPV_TH_COOLDOWN_ZERO=true mới zero hoá để A/B.
  * Bỏ qua skill loại 2 và 3 vì combat() gốc mở panel. Skill nhảy 8006 được đưa vào combo; sau cast phải lùi về vòng 310.
  * Sau một lần nhảy hoặc lao thật sự làm lệch vị trí, lùi về vòng 310 trước câu hỏi kế, giữ tối đa khoảng 2.5 giây. gapHolding trả -1 trong lúc đang lùi.
  * Đang biến thân thì đoạn này không gửi thường hoặc tuyệt học. Skill dạng hiện tại đi mode 2, vẫn chung đồng hồ KVPV_ASK_GAP_MS.
@@ -1682,16 +1682,13 @@ __esmLocal137=skill1008Info;
 __esmLocal157=candidate;
 
   const isTuyetHocSkill=__captureESMFunction((__esmLocal160=(id=>Number.isSafeInteger(Number(id))&&Number(id)>=1001&&Number(id)<=1008)),"isTuyetHocSkill");
-  // User order 2026-12-10: Tuyet Hoc client cooldown stays at 0 ms on every
-  // account. The CDP-side 100 ms patch used for the live experiment died on
-  // each reload, so the same write now lives in the module that already reads
-  // these rows on every tick. Only the client's due/base timestamps are changed;
-  // the server keeps its own cooldown and still rejects casts it does not allow.
-  // User order 2026-12-13 REVERSES the 2026-12-10 default: the zeroing is ON
-  // again (window.KVPV_TH_COOLDOWN_ZERO === false turns it off, no rebuild).
-  // The 12-10 measurement stands, so watch thRejectHeld: if it climbs the way it
-  // did then (35 -> 39 in 5 s, acc ...941), the zeroing is hiding a real timer
-  // from thReadyGate again and should be switched back off.
+  // Tuyet Hoc runs on its REAL cooldown by default (2026-12-14, logic đợt 2):
+  // zeroing the client rows hid the 7-30 s timer from thReadyGate, so the
+  // weave kept inviting ults the server refused (1007: 27 attempts/3 hits).
+  // The zero write survives only as an explicit A/B opt-in
+  // (window.KVPV_TH_COOLDOWN_ZERO === true); the skill package no longer
+  // forces it. Only the client's due/base timestamps are changed in that
+  // mode; the server keeps its own cooldown either way.
   // User-approved option B: a type-35 TQ instance whose configured boss no
   // longer matches has no valid ring target. Treat a live monster there like
   // an ordinary map - native isValidRange instead of the 310 band, and let
@@ -1702,14 +1699,6 @@ __esmLocal157=candidate;
   };
   function forceThCooldownZero(selector){
     const rows=selector&&selector._rtt;if(!Array.isArray(rows))return;
-    // 2026-12-10 the zeroing was switched OFF because it hid the client's real
-    // timer from thReadyGate: the weave kept inviting ults the client would not
-    // cast, and with cadence 1 every refusal cost a whole slot (measured on
-    // 9959477c2430, acc ...941: thRejectHeld 35 -> 39 in 5 s while thSelfHeld
-    // stayed at 28). 2026-12-13 the user ordered it back ON, so that measurement
-    // is the thing to re-check: if thRejectHeld climbs the same way, set
-    // window.KVPV_TH_COOLDOWN_ZERO = false instead of rebuilding.
-    //
     // The snapshot below is a MEASUREMENT and therefore runs even when the
     // zeroing is off: row[2] is the only place the client's real cooldown length
     // is ever visible, and it is the honest ceiling for the per-id reject
@@ -1722,9 +1711,9 @@ __esmLocal157=candidate;
         if(dur>0&&dur<=120000){if(!ST.thRealDur)ST.thRealDur={};ST.thRealDur[id]=dur;}
       }
     }
-    // ON by default since the 2026-12-13 order; only an explicit `false` turns
-    // it off. Default-ON (not `=== true`) is what makes it survive F5.
-    if(W.KVPV_TH_COOLDOWN_ZERO===false)return;
+    // OFF by default since 2026-12-14; only an explicit `true` (console A/B)
+    // zeroes the rows. The real rows stay readable for thCooldownLeft().
+    if(W.KVPV_TH_COOLDOWN_ZERO!==true)return;
     // Do NOT write Date.now() into row[1]. thCooldownLeft() treats a past due
     // stamp as "we cast this at <stamp>" and applies TH_MIN_DUR_MS (7 s) when
     // row[2] carries no duration, so a per-tick now stamp made every Tuyet Hoc
@@ -1910,7 +1899,7 @@ __esmLocal175=tqActiveExtraIds;
       // other shape would make castAt+dur unreachable and park that Tuyet Hoc
       // for the rest of the session, so anything outside a sane cooldown window
       // is ignored instead of trusted.
-      if(Number.isFinite(len)&&len>0&&len<=120000)dur=len;
+      if(Number.isFinite(len)&&len>0&&len<=120000){dur=len;if(!ST.thRealDur)ST.thRealDur={};ST.thRealDur[Number(id)]=len;}
       // A future stamp means the client does track this one as a due time.
       if(Number.isFinite(due)&&due>now)last=Math.max(last,dur>0?due-dur:now);
       else if(Number.isFinite(due)&&due>0)last=Math.max(last,due);
@@ -1925,7 +1914,8 @@ __esmLocal175=tqActiveExtraIds;
     // 34 unconfirmed = 61% refused, with 1008 at 0/3. TH_MIN_DUR_MS can only
     // under-wait a real 7..30s cooldown, never over-wait it, and a skill we have
     // never cast still fails open, so a first cast is never blocked.
-    const durEff=dur>0?dur:(castAt>0?TH_MIN_DUR_MS:0);
+    const knownDur=Number(ST.thRealDur?.[Number(id)]||0);
+    const durEff=dur>0?dur:(knownDur>0?knownDur:(castAt>0?TH_MIN_DUR_MS:0));
     if(!durEff||!castAt)return 0;
     // Zero-cooldown mode has to own BOTH halves of this gate, not just the rows
     // it writes. `forceThCooldownZero` clears row[2], so `dur` is always 0 while
@@ -1935,7 +1925,7 @@ __esmLocal175=tqActiveExtraIds;
     // KVPV_TH300.thGate {readyCount:0, minDurMs:7000, thRealDur:null} while
     // every row read [id,~1000,0]; thReadyCount 0 means the sweep had no ult to
     // offer at all. One switch, both halves.
-    if(W.KVPV_TH_COOLDOWN_ZERO!==false)return 0;
+    if(W.KVPV_TH_COOLDOWN_ZERO===true)return 0;
     return Math.max(0,castAt+durEff-now);
   }
   function thReadyGate(rows,now){
@@ -1955,19 +1945,16 @@ __esmLocal175=tqActiveExtraIds;
   // Hold only the id that just failed, for a bounded window, so the slot goes to
   // something that can actually hit. The forced cooldown itself is untouched -
   // this only stops re-offering a skill that just proved it cannot cast.
-  // 0 disables it (KVPV_TH_REJECT_BACKOFF_MS).
-  // 2026-12-10 (damage pass 2): the backoff is now per-id and exponential, capped
-  // by the cooldown length the CLIENT publishes in row[2] - which
-  // forceThCooldownZero captures before it zeroes the row. A fixed 6 s still
-  // re-offered a 30 s ult five times per cycle; ramping 4 -> 8 -> 16 -> 30 finds
-  // the real boundary after three failures and then asks exactly once per
-  // cooldown, so the cast lands instead of being refused.
+  // 0 disables it (KVPV_TH_REJECT_BACKOFF_MS); the package sets 4000.
+  // Per-id exponential backoff, capped by the cooldown length the CLIENT
+  // publishes in row[2] (captured into ST.thRealDur): ramping 4 -> 8 -> 16 ->
+  // cap finds the real boundary after a few failures and then asks about once
+  // per cooldown. The ramp level resets on a successful cast (commit here,
+  // confirmed hit in thSelfHold), so one refusal after a landed ult starts
+  // back at the base instead of inheriting the old ceiling.
   function thRejectOff(){return Number(W.KVPV_TH_REJECT_BACKOFF_MS)===0;}
-  // User order 2026-12-13: no cooldown anywhere on Tuyet Hoc, including this
-  // self-imposed reject backoff. It was 4000 -> 30 s exponential, so a single
-  // refused cast parked that ult for up to half a minute while the row itself
-  // read 0. Default 0 = off; set a number at runtime to bring it back.
-  W.KVPV_TH_REJECT_BACKOFF_MS=0;
+  // Default ON (2026-12-14): do not stamp 0 here. thRejectBaseMs() falls back
+  // to 4000 when the knob is unset; an explicit runtime 0 still opts out.
   function thRejectBaseMs(){const n=Number(W.KVPV_TH_REJECT_BACKOFF_MS??4000);return Number.isFinite(n)?Math.max(1000,Math.min(60000,n)):4000;}
   function thRejectCapMs(id){
     const base=thRejectBaseMs(),real=Number(ST.thRealDur?.[Number(id)]||0);
@@ -1985,10 +1972,16 @@ __esmLocal175=tqActiveExtraIds;
     const n=Number(id);if(!(n>=1001&&n<=1008))return;
     if(!ST.thRejectAt)ST.thRejectAt={};
     if(!ST.thRejectMs)ST.thRejectMs={};
-    const prev=Number(ST.thRejectMs[n]||0);
-    ST.thRejectMs[n]=prev>0?Math.min(thRejectCapMs(n),prev*2):thRejectBaseMs();
+    if(!ST.thRejectLevel)ST.thRejectLevel={};
+    const level=(Number(ST.thRejectLevel[n])||0)+1;
+    ST.thRejectLevel[n]=level;
+    ST.thRejectMs[n]=Math.min(thRejectCapMs(n),thRejectBaseMs()*2**(level-1));
     ST.thRejectAt[n]=t;
     ST.thRejectHeld=(Number(ST.thRejectHeld)||0)+1;
+  }
+  function thRejectReset(id){
+    const n=Number(id);if(!(n>=1001&&n<=1008))return;
+    if(ST.thRejectLevel)ST.thRejectLevel[n]=0;
   }
   function thRejected(id,now=Date.now()){
     if(thRejectOff())return false;
@@ -2009,16 +2002,17 @@ __esmLocal175=tqActiveExtraIds;
   // Strictly a no-op when row[2] was never published: guessing a length here
   // would park an ult for a cooldown it may not have.
   function thSelfHold(id,t=Date.now()){
-    if(thRejectOff())return false;
     const n=Number(id);
     if(!(n>=1001&&n<=1008))return false;
+    // A confirmed hit resets the reject ramp even when no real duration was
+    // published; the hold below is the real cooldown, not a rejection.
+    thRejectReset(n);
+    if(thRejectOff())return false;
     const real=Number(ST.thRealDur?.[n]||0);
     if(!(real>0))return false;
     if(!ST.thRejectAt)ST.thRejectAt={};
     if(!ST.thRejectMs)ST.thRejectMs={};
     ST.thRejectAt[n]=t;
-    // A landed cast resets the ramp: do not inherit the doubled window from a
-    // previous rejection cycle, the real cooldown is the truth here.
     ST.thRejectMs[n]=Math.max(thRejectBaseMs(),Math.min(60000,real));
     ST.thSelfHeld=(Number(ST.thSelfHeld)||0)+1;
     return true;
@@ -2991,6 +2985,10 @@ __esmLocal175=tqActiveExtraIds;
           const chosen=list[(start+i)%list.length];tries++;
           const got=Number(sweepPick(pick,selector,[[chosen,0,0]],[],1));
           if(got===chosen){id=chosen;pace.cursor=preferredTh>0||tqThMode?0:(start+i+1)%list.length;break;}
+          // Native selector refused a due Tuyet Hoc: bounded per-id backoff so
+          // the next weave slot goes to a basic/other ult instead of re-asking
+          // the same refused id every tick.
+          thReject(chosen,now);
         }
         if(id<0){
           // A ready TH the native selector refuses used to cost the whole slot.
@@ -3151,7 +3149,7 @@ __esmLocal175=tqActiveExtraIds;
     W.KVPV_TH_POLICY?.record?.(Number(id));
     // Start the Tuyet Hoc cooldown here: commit means the cast was actually
     // dispatched, and the client will not stamp the row for us.
-    if(isTuyetHocSkill(Number(id))){ST.thCastAt[Number(id)]=Date.now();ST.lastThCastAt=Date.now();ST.thAnimAt=Date.now();}
+    if(isTuyetHocSkill(Number(id))){ST.thCastAt[Number(id)]=Date.now();ST.lastThCastAt=Date.now();ST.thAnimAt=Date.now();thRejectReset(Number(id));}
     // The 500ms basic gap is measured from the last BASIC commit, never from an
     // ask: a refused ask must not restart the window, and a TH commit must not
     // be charged to the basic gap. thReadyCount is left alone here so the next
@@ -4029,7 +4027,8 @@ __esmLocal227=tqBasicDispatchReady;
 
     const selectorRows=[r.s?._rtt,r.s?._wet].flatMap(__captureESMFunction((__esmLocal229=(rows=>Array.isArray(rows)?rows:[])),"")),
       readyIds=[...new Set(selectorRows.filter(__captureESMFunction((__esmLocal230=(row=>isTuyetHocSkill(Number(row?.[0]))&&
-        Number.isFinite(Number(row?.[1]))&&Number(row[1])<now&&tqSelectableNative(Number(row[0])))),""))
+        Number.isFinite(Number(row?.[1]))&&Number(row[1])<now&&tqSelectableNative(Number(row[0]))&&
+        thCooldownLeft(Number(row[0]),selectorRows,now)<=0&&!thRejected(Number(row[0]),now))),""))
         .map(__captureESMFunction((__esmLocal231=(row=>Number(row[0]))),"")))],
       roster=skillNames().map(__captureESMFunction((__esmLocal232=(x=>x.id)),"")).filter(__captureESMFunction((__esmLocal233=(id=>readyIds.includes(id))),"")),
       offset=roster.length?ST.skillCursor%roster.length:0,
@@ -4668,6 +4667,15 @@ __esmLocal257=selectBasic;
           return -1;
         }
         if(sweep){ST.tqTuyetCursor=(ST.tqTuyetCursor%thPool.length)+1;ST.tqBasicStreak=0;ST.tqWeaveTuyet=!thuong.length;}
+        else if(!thIds.length&&isBasic(id)){
+          // Every Tuyet Hoc is in its real cooldown/reject backoff: this basic
+          // fills the slot and the weave stays armed, so the first ult due
+          // takes the very next slot instead of waiting a fresh cadence.
+          ST.thCooldownBasicFills=(Number(ST.thCooldownBasicFills)||0)+1;
+          ST.tqBasicStreak=Math.max(basicStreak,thWeave-1);
+          ST.tqWeaveTuyet=CFG.towerBasicFirst===false;
+          ST.skillCursor=(offset+1)%pool.length;
+        }
         else{const next=basicStreak+1;ST.tqBasicStreak=next>=thWeave?0:next;ST.tqWeaveTuyet=CFG.towerBasicFirst===false&&thIds.length>0&&next>=thWeave;ST.skillCursor=(offset+1)%pool.length;}
         ST.tqSelectedNative={id,at:Date.now(),targetId:identity(r.c?.target),scene:scene()};
         return id;
@@ -5858,16 +5866,14 @@ __esmLocal299=status;
       // window, thRealDur the client's own cooldown length captured before we
       // zeroed it -- that last one is the proof for "is the backoff capped
       // correctly", and the only field that can contradict our readyCount.
+      cooldownZero:W.KVPV_TH_COOLDOWN_ZERO===true,
       thRejectBaseMs:thRejectBaseMs(),thRejectHeld:Number(ST.thRejectHeld)||0,thSelfHeld:Number(ST.thSelfHeld)||0,
+      thRejectLevelById:{...(ST.thRejectLevel||{})},
       thColdSkips:Number(ST.thColdSkips)||0,
       thSlotMix:{overBasic:Number(ST.tqThOverBasic)||0,overRest:Number(ST.tqThOverRest)||0,overIdle:Number(ST.tqThOverIdle)||0},
-      // readyCount reads the client rows, and forceThCooldownZero zeroes them
-      // every tick, so it says 8/8 while every ult is in fact cooling (measured
-      // live on 609cbc6faab5: readyCount 8 with thRealDur 7s..30s). The weave is
-      // still gated correctly by thRejected, so this was a dashboard lie, not a
-      // behaviour bug - but it is the first number anyone reads when asking "why
-      // no ult". effectiveReady is the same count minus the ids our own gate is
-      // holding right now.
+      // readyCount is the sweep pool after the real-cooldown gate, so it
+      // reads 0 while every ult cools. effectiveReady additionally subtracts
+      // ids held only by reject backoff.
       effectiveReady:(()=>{const h=Object.keys(ST.thRejectAt||{}).map(Number).filter(id=>thRejected(id)).length;return Math.max(0,(ST.thReadyCount??0)-h);})(),
       thRejectMsById:Object.keys(ST.thRejectAt||{}).reduce((o,id)=>{const n=Number(id);const ms=Number(ST.thRejectMs?.[n]||thRejectBaseMs());if(thRejected(n))o[n]=ms;return o;},{}),
       thRealDur:{...(ST.thRealDur||{})},

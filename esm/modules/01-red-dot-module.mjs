@@ -1181,7 +1181,7 @@ export function initialize() {
     __getKVPV0()?.stop?.(); __getKVPV17()?.stop?.();
     old?.stop?.();
     const S = {
-      enabled: false, timer: null, stageTimer: null, stageReason: 'stopped', lastStageTickAt: 0,
+      enabled: false, timer: null, stageTimer: null, pendingTimer: null, stageReason: 'stopped', lastStageTickAt: 0,
       reason: 'stopped', sent: 0, confirmed: 0, lastError: '', startedAt: 0,
       tienThe: { pending: null, blocked: null, lastSend: 0, blocking: false, reason: 'waiting' },
       xianwei: { pending: null, blocked: null, lastSend: 0, blocking: false, reason: 'waiting', claimed: 0 },
@@ -1238,7 +1238,7 @@ export function initialize() {
         pending: null, blocked: null, lastSend: 0, blocking: false, reason: 'waiting', claimed: 0
       }])), "")))
     };
-    let redScanReady = false;
+    let redScanReady = false, redScanEverOk = false;
     // Shared red-dot catalog, active-state mapping, and handler dispatch.
     const redCatalog = new Map([
       [15, { name: 'Luyện Khí – Cường Hóa nhanh', module: 'esm/01-red-dot-module.mjs', route: 'native oneKeyUp while owned material and copper permit; promote eligible ranks; no purchase calls', automatic: true }], [16, { name: 'Luyện Khí – Đá Hồn', module: 'esm/01-red-dot-module.mjs', route: 'native quick socket into empty slots; promote master rank only when server marks it ready; no replacement or purchase', automatic: true }], [156, { name: 'Luyện Khí – Thôn Phệ và Đúc Hồn nhanh', module: 'esm/01-red-dot-module.mjs', route: 'native ShOperOneKey for eligible soul-eating parts 1–6 first; then ZhOperOneKey with owned selected material; await server ACK; no purchase', automatic: true }], [249, { name: 'Ghép trang bị', module: 'esm/44-red-navigator.mjs', route: 'action 249', automatic: true }],
@@ -1433,9 +1433,15 @@ export function initialize() {
       const scanAt = Date.now();
       redAt = scanAt;
       const rp = W._Ba?._Xo?._Ko?.instance, u = rp?._Uu;
-      redScanReady = !!u && typeof rp?.getRpKeyState === 'function';
-      const keys = u && typeof u.keys === 'function' ? [...u.keys()] : Object.keys(u ?? {});
-      redActive = new Set(keys.slice(0, 4096).map(Number).filter(__captureESMFunction((__esmLocal6 = (id => Number.isSafeInteger(id) && id >= 0 && rp?.getRpKeyState?.(id) === true)), "")));
+      // Scan-failed is "unknown", not "all clear": keep the last known red set
+      // so pending handlers do not mass-ACK on isActive()===false and
+      // blockingRedIds() does not unblock progression on a broken model.
+      if (!u || typeof rp?.getRpKeyState !== 'function') { redScanReady = false; return; }
+      try {
+        const keys = typeof u.keys === 'function' ? [...u.keys()] : Object.keys(u);
+        redActive = new Set(keys.slice(0, 4096).map(Number).filter(__captureESMFunction((__esmLocal6 = (id => Number.isSafeInteger(id) && id >= 0 && rp.getRpKeyState(id) === true)), "")));
+        redScanReady = true; redScanEverOk = true;
+      } catch (e) { redScanReady = false; S.lastError = String(e?.stack ?? e); return; }
       const scanMs = Date.now() - scanAt;
       runtimeHealth.inspectScans++;
       if (scanMs > runtimeHealth.maxInspectMs) runtimeHealth.maxInspectMs = scanMs;
@@ -1622,7 +1628,8 @@ export function initialize() {
       if (!S.enabled) return [];
       inspectRed();
       syncPluginMappings();
-      if (!redScanReady) return Date.now() - S.startedAt < 15000 ? ['red_scan_startup'] : [];
+      if (!redScanReady && !redScanEverOk) return ['red_scan_unavailable'];
+      // Scan failed after a good scan: fall through with the last known red set.
       const active = [...redActive].filter(__captureESMFunction((__esmLocal15 = (id => {
         if (redCatalog.get(id)?.automatic !== true) return false;
         if (!isDirectActionEnabled(id)) return false;
@@ -1724,6 +1731,46 @@ export function initialize() {
       return withPriorityOrderMemo(() => active.sort(compareRedDotWaitPriority));
     }
     __esmLocal14 = blockingRedIds;
+
+    // Blocked-by-signature escape hatch. Handlers park in T.blocked after an
+    // ACK timeout / send error and only unpark when the signature changes; a
+    // lost packet with unchanged state used to lose the task for the whole
+    // session (and past the 05:00 reset for daily claims whose signature has
+    // no date). Central expiry, no per-handler edits: a blocked entry clears
+    // when the logical day (05:00 Asia/Saigon) rolls over, or after a long
+    // backoff with a bounded number of retries per logical day. The handler
+    // still re-checks native ready state before any resend, so a claim the
+    // server did process is not sent again. Map/Set blocked stores
+    // (compose/inventoryUse) keep their own semantics and are skipped.
+    const blockedTtlMs = 600000, blockedMaxRetriesPerDay = 2;
+    const blockedMeta = new WeakMap(), blockedRetryMeta = new WeakMap();
+    function logicDayKey(at = Date.now()) {
+      const fromClock = W.KVPV_DAILY_CLOCK?.key?.(at);
+      return typeof fromClock === 'string' && fromClock ? fromClock
+        : new Date(Number(at) + 2 * 3600000).toISOString().slice(0, 10);
+    }
+    function expireBlocked(now = Date.now()) {
+      const day = logicDayKey(now);
+      const tasks = [...Object.values(S), ...Object.values(S.smelt ?? {})];
+      for (const T of tasks) {
+        const blocked = T?.blocked;
+        if (!blocked || typeof blocked !== 'object' || blocked instanceof Map || blocked instanceof Set) continue;
+        let meta = blockedMeta.get(blocked);
+        if (!meta) { meta = { at: now, day }; blockedMeta.set(blocked, meta); continue; }
+        if (meta.day !== day) {
+          T.blocked = null; blockedRetryMeta.delete(T);
+          recordHealthEvent('blocked_expired_new_logic_day', { day });
+          continue;
+        }
+        if (now - meta.at < blockedTtlMs) continue;
+        const retry = blockedRetryMeta.get(T) ?? { day, count: 0 };
+        if (retry.day !== day) { retry.day = day; retry.count = 0; }
+        if (retry.count >= blockedMaxRetriesPerDay) continue;
+        retry.count++; blockedRetryMeta.set(T, retry);
+        T.blocked = null;
+        recordHealthEvent('blocked_retry_after_backoff', { retry: retry.count, day });
+      }
+    }
 
     function svipProbe() {
       const m = svipModel(), rpc = svipRpc();
@@ -5361,7 +5408,8 @@ export function initialize() {
         const after = svipProbe()?.signature;
         if (after !== null && after !== undefined && String(after) !== svipPending.before) {
           svipPending = null; S.confirmed++;
-        } else if (Date.now() - svipPending.at > 30000) svipPending.reason = 'waiting_ack_no_retry';
+        } else if (Date.now() - svipPending.at > blockedTtlMs) { svipPending = null; recordHealthEvent('svip_blocked_retry_after_backoff', {}); }
+        else if (Date.now() - svipPending.at > 30000) svipPending.reason = 'waiting_ack_no_retry';
       } catch (e) { svipPending.reason = 'probe_error_no_retry'; svipPending.error = String(e); }
     }
     __esmLocal374 = observeSvip;
@@ -5449,6 +5497,19 @@ export function initialize() {
         const nav = __getKVPV11()?.status?.();
         if (nav?.pending === true || /^(opening_|waiting_.*panel|select_|waiting_native_)/.test(String(nav?.reason || ''))) {
           S.stageReason = 'waiting_red_dot_navigation'; return;
+        }
+        // Red-dot priority must win the timer race: this flow runs every 1s
+        // while the dispatcher tick is 10s, so a fresh blocking red dot gets
+        // a bounded grace window (redDotWaitTimeoutMs) to be handled before
+        // Tu Vuot starts. A blocker nobody can clear for that long no longer
+        // starves stage progression.
+        const blockers = refreshRedDotWaitQueue();
+        const freshBlockers = [...blockers].filter(id => {
+          const wait = redDotWaitQueue.get(id);
+          return !wait || now - wait.since < redDotWaitTimeoutMs;
+        });
+        if (freshBlockers.length) {
+          S.stageReason = 'waiting_blocking_red_dot_' + freshBlockers.slice(0, 4).join('_'); return;
         }
         if (!stage) { S.stageReason = 'stage_model_unavailable'; return; }
         S.stageReason = daily.tuVuotIdle?.() === true ? 'native_tuvuot_started' : 'waiting_stage_eligibility';
@@ -5573,7 +5634,7 @@ export function initialize() {
 
     function refreshRedDotWaitQueue() {
       const now = Date.now();
-      if (now - lastRedDotWaitRefreshAt < 250) return;
+      if (now - lastRedDotWaitRefreshAt < 250) return new Set(blockingRedIds());
       lastRedDotWaitRefreshAt = now;
       const waiting = new Set(blockingRedIds());
       if (S.quanHung.pending) waiting.add(892);
@@ -5591,6 +5652,7 @@ export function initialize() {
           recordHealthEvent('red_dot_deprioritized_after_30s', { redId: id, waitedMs: now - state.since });
         }
       }
+      return waiting;
     }
 
     function comparePriorityOrder(aOrder, bOrder, aId, bId) {
@@ -5664,6 +5726,7 @@ export function initialize() {
       const cancel = __getKVPV14()?.timers?.clearInterval ?? W.clearInterval;
       if (typeof schedule !== 'function' || typeof cancel !== 'function') return;
       if (S.stageTimer === null) { S.stageTimer = schedule(tickStageFlow, 1000); S.stageReason = 'timer_restored'; }
+      if (S.pendingTimer === null) S.pendingTimer = schedule(tickPending, 1000);
       if (!timerMissing && Date.now() - runtimeHealth.lastTickStartedAt < watchdogTimeoutMs) return;
       if (!timerMissing) cancel(S.timer);
       S.timer = schedule(tick, redScanMs); runtimeHealth.lastRecoveryAt = Date.now();
@@ -5684,21 +5747,96 @@ export function initialize() {
       return { ready: bag.isBagInited === true, bags };
     }
 
+    // Pending ACK reconciliation, shared by the 10s dispatcher tick and the
+    // 1s pending timer. Runs BEFORE every priority early-return in tick()
+    // (Tien Ton / event hold / daily trial / EXP group / night window) so a
+    // sent RPC is never starved of its ACK check while a hold lasts; the
+    // 1s timer only reconciles pending + blocked expiry and never forces
+    // the 10s model scan (inspectRed stays debounced) or new dispatch.
+    // New-work continuations (bulk-bless, chain placement, mail sweep,
+    // navigator UI, daily red-dot tasks) stay in tick() after the holds.
+    function processPendingAcks(tickAt) {
+      inspectRed();
+      expireBlocked(tickAt);
+      if (S.expedition.pending && tickAt - S.expedition.lastAckProbeAt >= 250) {
+        S.expedition.lastAckProbeAt = tickAt;
+        runExpeditionTasks(S.expedition.pending.redId);
+      }
+      if (S.expeditionMilestone.pending) runExpeditionMilestone();
+      if (S.quanHung.pending) runQuanHung();
+      if (S.tombGear.pending) runTombGear();
+      if (S.xianwei.pending) runXianwei();
+      if (S.gearStrength.pending) runGearStrength();
+      if (S.soulStone.pending) runSoulStone();
+      if (S.soulForge.pending) runSoulForge();
+      if (S.inventoryUse.pending) runInventoryUse();
+      for (const key of Object.keys(S.smelt)) if (S.smelt[key].pending) runSmelt(key);
+      if (S.compose.pending) runCompose(S.compose.pending.kind);
+      if (S.frontline.pending || [21, 68].includes(frontlineScene())) runFrontline();
+      if (S.tombBoss.pending || S.tombBoss.blocking) runTombBoss();
+      if (S.treasureFree.pending) runTreasureFree(S.treasureFree.pending.redId);
+      if (S.weeklyWelfare.pending) runWeekWelfare();
+      if (S.jiuXiaoLing.pending) runJiuXiaoLing(S.jiuXiaoLing.pending.redId);
+      if (S.weekendConsume.pending) runWeekendConsume();
+      if (S.dailyCheckin.pending) runDailyCheckin();
+      if (S.loginAwards.pending) runLoginAwards(S.loginAwards.pending.redId);
+      if (S.marriage.pending) runMarriage(S.marriage.pending.redId);
+      if (S.phucOa.pending) runPhucOa(S.phucOa.pending.redId);
+      if (S.coBao.pending) runCoBao(S.coBao.pending.redId);
+      if (S.onlineReward.pending) runOnlineReward();
+      if (S.dailyMonster.pending) runDailyMonster();
+      for (const name of freeClaimNames) if (S[name].pending) runFreeClaim(name);
+      if (S.adventure.blocking && S.adventure.pending?.size > 0) runAdventure();
+      if (S.payTurntableReward.pending) runPayTurntableReward();
+      if (S.happyFrenzy.pending) runHappyFrenzy();
+      if (S.mail.pending) runMail();
+      if (S.maThan.pending) runMaThan();
+      if (S.xianfu.pending?.redId === 84) runXianfuTasks();
+      else if (S.xianfu.pending) runXianfu(S.xianfu.pending.redId);
+      if (S.xianfuAppearance.pending) runXianfuAppearance(S.xianfuAppearance.pending.redId);
+      if (S.weaponIllusion.pending) runWeaponIllusion(S.weaponIllusion.pending.redId);
+      if (S.appearanceIllusion.pending) runAppearanceIllusion(S.appearanceIllusion.pending.kind, S.appearanceIllusion.pending.redId);
+      if (S.thanhVanMeditation.pending) runThanhVanMeditation(S.thanhVanMeditation.pending.redId);
+      if (S.mount.pending) runMount(S.mount.pending.redId);
+      if (S.linhThu.pending) runLinhThu(S.linhThu.pending.redId);
+      if (S.tienThe.pending) runTienThe();
+      if (S.tienDan.pending) runTienDan();
+      if (S.runeResolve.pending) runRuneResolve();
+      if (S.weaponSoul.pending) runWeaponSoul();
+      if (S.wingSoul.pending) runWingSoul();
+      if (S.cloakSoul.pending) runCloakSoul();
+      if (S.fashionSoul.pending) runAppearanceSoul('fashion');
+      if (S.armSoul.pending) runAppearanceSoul('arm');
+      if (S.bloodline.pending) runMoshen(657);
+      if (S.soulEating.pending) runMoshen(656);
+      if (S.transform.pending) runTransform();
+      if (S.thanThuStrength.pending) runThanThuStrength();
+      if (S.magicQuick.pending) runMagicQuick();
+      if (S.faBaoQuick.pending) runFaBaoQuick();
+      observeSvip();
+      try { if (__getKVPV11()?.status?.()?.pending === true) __getKVPV11()?.sync?.(); } catch (e) { S.lastError = String(e); }
+    }
+
+    function tickPending() {
+      if (!S.enabled) return;
+      try { processPendingAcks(Date.now()); }
+      catch (e) {
+        S.lastError = String(e?.stack ?? e);
+        recordHealthEvent('pending_tick_error', { error: S.lastError.slice(0, 500) });
+      }
+    }
+
     function tick() {
       if (!S.enabled) return;
-      if (W.KVPV_TQ_FOCUS?.nightWindow?.() === true) { S.reason = 'night_tq_only'; return; }
       const tickAt = Date.now();
       if (tickAt - lastTickAt < 1) return;
       lastTickAt = tickAt;
       runtimeHealth.lastTickStartedAt = tickAt;
       let tickFailed = false;
       try {
+        processPendingAcks(tickAt);
+        if (W.KVPV_TQ_FOCUS?.nightWindow?.() === true) { S.reason = 'night_tq_only'; return; }
         const tienTon = __getKVPV13()?.status?.(), daily = __getKVPV3();
-        if (S.expedition.pending && tickAt - S.expedition.lastAckProbeAt >= 250) {
-          S.expedition.lastAckProbeAt = tickAt;
-          runExpeditionTasks(S.expedition.pending.redId);
-        }
-        if (S.expeditionMilestone.pending) runExpeditionMilestone();
         if (tienTon?.enabled === true && tienTon.withinHours === true && Number(tienTon.challengeLeft) > 0 &&
           daily?.quickState?.()?.running === true && daily?.config?.enableTienTonAuto !== false && W.KVPV?.events?.config?.enabled !== false) {
           S.reason = 'event_priority_tien_ton'; return;
@@ -5723,53 +5861,17 @@ export function initialize() {
         refreshCloakRedDots();
         inspectRed(true);
         syncBuiltInHandlers();
-        if (S.quanHung.pending) runQuanHung();
-        if (S.tombGear.pending) runTombGear();
-        if (S.xianwei.pending) runXianwei();
-        if (S.gearStrength.pending) runGearStrength();
-        if (S.soulStone.pending) runSoulStone();
-        if (S.soulForge.pending) runSoulForge();
-        if (S.inventoryUse.pending) runInventoryUse();
-        else if (tickAt - S.inventoryUse.lastBagFullProbeAt >= 1000 && clonePropBagFull() && !api.isActive(118)) {
+        if (!S.inventoryUse.pending && tickAt - S.inventoryUse.lastBagFullProbeAt >= 1000 && clonePropBagFull() && !api.isActive(118)) {
           S.inventoryUse.lastBagFullProbeAt = tickAt; runInventoryUse();
         }
-        for (const key of Object.keys(S.smelt)) if (S.smelt[key].pending) runSmelt(key);
-        if (S.compose.pending) runCompose(S.compose.pending.kind);
-        if (S.frontline.pending || [21, 68].includes(frontlineScene())) runFrontline();
-        if (S.tombBoss.pending || S.tombBoss.blocking) runTombBoss();
-        if (S.treasureFree.pending) runTreasureFree(S.treasureFree.pending.redId);
-        if (S.weeklyWelfare.pending) runWeekWelfare();
-        if (S.jiuXiaoLing.pending) runJiuXiaoLing(S.jiuXiaoLing.pending.redId);
-        if (S.weekendConsume.pending) runWeekendConsume();
-        if (S.dailyCheckin.pending) runDailyCheckin();
-        if (S.loginAwards.pending) runLoginAwards(S.loginAwards.pending.redId);
-        if (S.marriage.pending) runMarriage(S.marriage.pending.redId);
-        if (S.phucOa.pending) runPhucOa(S.phucOa.pending.redId);
-        if (S.coBao.pending) runCoBao(S.coBao.pending.redId);
-        else if (S.coBao.chainPlacement) runCoBao(159);
-        if (S.onlineReward.pending) runOnlineReward();
-        if (S.dailyMonster.pending) runDailyMonster();
-        for (const name of freeClaimNames) if (S[name].pending) runFreeClaim(name);
+        if (!S.coBao.pending && S.coBao.chainPlacement) runCoBao(159);
         if (S.adventure.blocking) runAdventure();
-        if (S.payTurntableReward.pending) runPayTurntableReward();
-        if (S.happyFrenzy.pending) runHappyFrenzy();
-        if (S.mail.pending || mailModel()?.hasEml) runMail();
-        if (S.maThan.pending) runMaThan();
-        if (S.xianfu.pending?.redId === 84) runXianfuTasks();
-        else if (S.xianfu.pending) runXianfu(S.xianfu.pending.redId);
-        if (S.xianfuAppearance.pending) runXianfuAppearance(S.xianfuAppearance.pending.redId);
-        if (S.weaponIllusion.pending) runWeaponIllusion(S.weaponIllusion.pending.redId);
-        if (S.appearanceIllusion.pending) runAppearanceIllusion(S.appearanceIllusion.pending.kind, S.appearanceIllusion.pending.redId);
-        if (S.thanhVanMeditation.pending) runThanhVanMeditation(S.thanhVanMeditation.pending.redId);
-        if (S.mount.pending) runMount(S.mount.pending.redId);
-        else if (S.mount.bulkBless) {
-          // Only continue bulk bless if materials are still available.
-          // When materials run out, restore the native flag and stop.
+        if (!S.mail.pending && mailModel()?.hasEml) runMail();
+        if (!S.mount.pending && S.mount.bulkBless) {
           if (isDirectActionEnabled(12) && mountState(12).ready) runMount(12);
           else restoreBulkBless(S.mount);
         }
-        if (S.linhThu.pending) runLinhThu(S.linhThu.pending.redId);
-        else if (S.linhThu.bulkBless) {
+        if (!S.linhThu.pending && S.linhThu.bulkBless) {
           if (isDirectActionEnabled(3) && linhThuState(3).ready) runLinhThu(3);
           else restoreBulkBless(S.linhThu);
         }
@@ -5818,20 +5920,24 @@ export function initialize() {
       restoreBulkBless(S.mount); restoreBulkBless(S.linhThu);
       if (S.timer !== null) (__getKVPV14()?.timers?.clearInterval ?? W.clearInterval)(S.timer);
       if (S.stageTimer !== null) (__getKVPV14()?.timers?.clearInterval ?? W.clearInterval)(S.stageTimer);
+      if (S.pendingTimer !== null) (__getKVPV14()?.timers?.clearInterval ?? W.clearInterval)(S.pendingTimer);
       if (watchdogTimer !== null) { (__getKVPV14()?.timers?.clearInterval ?? W.clearInterval)(watchdogTimer); watchdogTimer = null; }
       if (S.xianfu.watcher) { try { W._Sa?.notify?.off?.(5410, S.xianfu, S.xianfu.ackOk); W._Sa?.notify?.off?.(5411, S.xianfu, S.xianfu.ackErr); } catch { } S.xianfu.watcher = false; S.xianfu.ackOk = S.xianfu.ackErr = null; }
       if (smeltAckEventsReady) { for (const [key, spec] of Object.entries(smeltSpecs)) { try { W._Sa?.notify?.off?.(spec.event, smeltAckOwner, smeltAckCallbacks[key]); } catch { } } smeltAckEventsReady = false; }
       if (composeAckCallback) { try { W._Sa?.notify?.off?.(5225, composeAckOwner, composeAckCallback); } catch { } composeAckCallback = null; composeAckOwner = null; }
-      S.timer = null; S.stageTimer = null; S.stageReason = 'stopped';
+      S.timer = null; S.stageTimer = null; S.pendingTimer = null; S.stageReason = 'stopped';
     }
     __esmLocal387 = stop;
 
     function start() {
       if (S.timer !== null) {
         S.enabled = true; S.adventure.enabled = true;
-        if (S.stageTimer === null) {
+        if (S.stageTimer === null || S.pendingTimer === null) {
           const schedule = __getKVPV14()?.timers?.setInterval ?? W.setInterval;
-          if (typeof schedule === 'function') { S.stageTimer = schedule(tickStageFlow, 1000); S.stageReason = 'timer_restored'; }
+          if (typeof schedule === 'function') {
+            if (S.stageTimer === null) { S.stageTimer = schedule(tickStageFlow, 1000); S.stageReason = 'timer_restored'; }
+            if (S.pendingTimer === null) S.pendingTimer = schedule(tickPending, 1000);
+          }
         }
         return;
       }
@@ -5840,6 +5946,7 @@ export function initialize() {
       if (typeof schedule === 'function') {
         S.timer = schedule(tick, redScanMs); runtimeHealth.lastTickStartedAt = Date.now();
         S.stageTimer = schedule(tickStageFlow, 1000); S.stageReason = 'starting';
+        S.pendingTimer = schedule(tickPending, 1000);
         watchdogTimer = schedule(restartStalledTimer, 5000);
       }
       tick();
@@ -6188,7 +6295,7 @@ export function initialize() {
         };
       },
       status: __captureESMFunction((__esmLocal467 = (() => ({
-        enabled: S.enabled, pollMs: redScanMs, workCadenceMs: redScanMs, redDotSnapshotMs: redScanMs, catalogSyncMs: redScanMs, auditRefreshMs: redScanMs,
+        enabled: S.enabled, pollMs: redScanMs, workCadenceMs: redScanMs, redDotSnapshotMs: redScanMs, catalogSyncMs: redScanMs, auditRefreshMs: redScanMs, pendingPollMs: 1000, pendingTimerActive: S.pendingTimer !== null, redScanReady,
         redDotControlKeysIgnored: ignoredControlKeys.slice(0, 32),
         dispatchPolicy: 'red-dot dispatcher and native auto-stage run on independent timers',
         stageFlow: { running: S.stageTimer !== null, intervalMs: 1000, reason: S.stageReason, lastTickAt: S.lastStageTickAt },

@@ -40,7 +40,7 @@ export function initialize(){
 
 'use strict';const W=window,old=__getKVPV1(),c=old?._handoff?.();old?.stop?.();const actor=String(W.__KVPV_OWN_ACTOR_ID||''),same=c?.actor===actor;
 
-const S={timer:null,pending:new Map(same?c.pending:[]),sent:new Set(same?c.sent:[]),confirmed:same?c.confirmed:0,requests:same?c.requests:0,lastQueryAt:0,last:-Infinity,reason:'waiting_model',error:''};
+const S={timer:null,pending:new Map(same?c.pending:[]),sent:new Set(same?c.sent:[]),retries:new Map(same?c.retries:[]),confirmed:same?c.confirmed:0,requests:same?c.requests:0,lastQueryAt:0,last:-Infinity,reason:'waiting_model',error:''};
 
 const ns=__captureESMFunction((__esmLocal1=(()=>W._Ba?.__1?.sea_contue_login)),"ns"),m=__captureESMFunction((__esmLocal2=(()=>ns()?._k1?.instance)),"m"),r=__captureESMFunction((__esmLocal3=(()=>W._Ba?._IY?._WRt?.ins)),"r");
 
@@ -50,9 +50,16 @@ function tick(){try{
 
 if(!own()||!m()||!r())return;
 
-for(const [key,p]of S.pending)if(m().getAwardState?.(p.act,p.id)===2){S.pending.delete(key);S.confirmed++;}
+for(const [key,p]of S.pending){
+if(m().getAwardState?.(p.act,p.id)===2){S.pending.delete(key);S.retries.delete(key);S.confirmed++;}
+// Pending deadline: a lost claim ACK used to leave pending+sent locked for
+// the session. After 60s drop pending and allow a bounded retry (the native
+// state must still read ready=1 before any resend); exhaust the budget and
+// the milestone stays sent-locked as before.
+else if(Date.now()-Number(p.at||0)>60000){S.pending.delete(key);const n=(S.retries.get(key)||0)+1;S.retries.set(key,n);if(n<=2)S.sent.delete(key);S.reason='claim_ack_timeout_retry';}
+}
 
-if(__getKVPV0()?.quickState?.()?.running!==true||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){S.reason='yield_user_or_disabled_daily';return;}
+const __q=__getKVPV0()?.quickState?.();if(!(__q?.running===true||__q?.owner==='red-dot')||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){S.reason='yield_user_or_disabled_daily';return;}
 
 if(Date.now()-S.last<2000)return;
 
@@ -83,7 +90,7 @@ function stop(){if(S.timer!==null)(__getKVPV2()?.timers?.clearInterval??W.clearI
 __esmLocal7=stop;
 
 
-W.KVPV_LOGIN_STREAK=Object.freeze({sync:tick,stop,status:__captureESMFunction((__esmLocal8=(()=>({enabled:true,reason:S.reason,lastError:S.error,requests:S.requests,confirmed:S.confirmed,pending:[...S.pending.values()],allowKNB:false}))),"status"),_handoff:__captureESMFunction((__esmLocal9=(()=>({actor,pending:[...S.pending],sent:[...S.sent].slice(-200),requests:S.requests,confirmed:S.confirmed}))),"_handoff")});
+W.KVPV_LOGIN_STREAK=Object.freeze({sync:tick,stop,status:__captureESMFunction((__esmLocal8=(()=>({enabled:true,reason:S.reason,lastError:S.error,requests:S.requests,confirmed:S.confirmed,pending:[...S.pending.values()],allowKNB:false}))),"status"),_handoff:__captureESMFunction((__esmLocal9=(()=>({actor,pending:[...S.pending],sent:[...S.sent].slice(-200),retries:[...S.retries].slice(-200),requests:S.requests,confirmed:S.confirmed}))),"_handoff")});
 
 S.timer=(__getKVPV2()?.timers?.setInterval??W.setInterval)(tick,2000);tick();
 

@@ -1,6 +1,7 @@
 /* ===== KVPV SRC =====
  * Singularity cast duy nhất: KVPV_RECURSIVE_CAST (92). Bot singularity-cast.
- * 1 cast/tick, hỏi lại 100ms; skill thường CD~0 → BASIC_GAP 1000ms; đứng im đôi chỉ TH.
+ * 1 cast/tick, hỏi lại 100ms; skill thường CD~0 → BASIC_GAP 1000ms nhưng poll
+ * lấy min(basic pace, TH due) nên TH sẵn không bị giữ ~900ms sau basic.
  * RUNNING → sender khác + companion yield; SENDING chặn 1039. Weave + autoTune.
  */
 import {getKVPV_RECURSIVE_CAST as __getKVPV0,getKVPV_V1 as __getKVPV1} from '../api.mjs';
@@ -146,7 +147,10 @@ export function initialize(){
     if(typeof selector._f7t==='function'){
       try{
         const chosen=Number(selector._f7t.call(selector,active,common,1));
-        if(pred(chosen)){
+        // Native _f7t can name a Tuyet Hoc whose row is still cooling; the
+        // real cooldown row wins, fall through to the ready roster below.
+        const chosenRow=[...active,...common].find(r=>Number(r?.[0])===chosen);
+        if(pred(chosen)&&!(isTh(chosen)&&chosenRow&&!rowReady(chosenRow,Date.now()))){
           const roster=rosterIds(selector,pred,cursorKey,false);
           advanceCursor(cursorKey,chosen,roster);
           return chosen;
@@ -247,23 +251,44 @@ export function initialize(){
     if(!S.rate.lastBasicAt)return 0;
     return Math.max(0,BASIC_GAP_MS-(Date.now()-S.rate.lastBasicAt));
   }
-  function continuousPoll(selector,fired){
-    // Sau skill thường (CD~0): nghỉ đủ BASIC_GAP — tránh xả liên tục → disconnect.
-    if(fired>0&&isBasic(S.lastSkill))return Math.max(TARGET_GAP,BASIC_GAP_MS);
-    if(S.pairStill)return Math.max(TARGET_GAP,basicPaceLeft()||TARGET_GAP);
-    let poll=TARGET_GAP;
-    if(fired===0){
-      const basicWait=basicPaceLeft();
-      if(basicWait>0&&S.reason==='basic_pace')poll=Math.max(poll,basicWait);
-      const ready=nextReadyWait(selector);
-      if(ready!=null)poll=Math.max(TARGET_GAP,Math.min(GAP_OPT_MAX,Math.ceil(ready)));
-      if(S.reason==='rate_cap'){
-        const since=Date.now()-(S.rate.lastAt||0);
-        poll=Math.max(poll,Math.max(0,minSendGap()-since));
-      }
-      if(basicWait>0)poll=Math.max(poll,basicWait);
+  function nextThWait(selector){
+    const now=Date.now();
+    let best=Infinity;
+    const rows=[...(Array.isArray(selector?._rtt)?selector._rtt:[]),...(Array.isArray(selector?._wet)?selector._wet:[])];
+    for(const row of rows){
+      if(!isTh(Number(row?.[0])))continue;
+      const readyAt=Number(row?.[1]);
+      if(!Number.isFinite(readyAt))continue;
+      if(readyAt<=now)return 0;
+      if(readyAt-now<best)best=readyAt-now;
     }
-    return Math.max(TARGET_GAP,poll);
+    return Number.isFinite(best)?best:null;
+  }
+  function continuousPoll(selector,fired){
+    // Wake at the EARLIEST next event (min), never sleep the full basic gap
+    // past a Tuyet Hoc coming due: after a basic, TH due in 200ms is cast at
+    // ~200ms, not held ~900ms. Basics still fill every BASIC_GAP slot while
+    // every TH cools, and the send-rate floor still bounds actual casts.
+    const thWait=nextThWait(selector);
+    const rateWait=S.rate.lastAt>0?Math.max(0,minSendGap()-(Date.now()-S.rate.lastAt)):0;
+    const thPoll=thWait==null?null:Math.max(rateWait,thWait||TARGET_GAP);
+    if(fired>0&&isBasic(S.lastSkill)){
+      const basicWait=basicPaceLeft()||BASIC_GAP_MS;
+      return thPoll==null?basicWait:Math.min(basicWait,thPoll);
+    }
+    if(S.pairStill){
+      const basicWait=basicPaceLeft()||TARGET_GAP;
+      return thPoll==null?Math.max(TARGET_GAP,basicWait):Math.min(Math.max(TARGET_GAP,basicWait),thPoll);
+    }
+    if(fired===0){
+      const waits=[];
+      const basicWait=basicPaceLeft();
+      if(basicWait>0)waits.push(basicWait);
+      if(thPoll!=null)waits.push(Math.min(GAP_OPT_MAX,thPoll));
+      if(S.reason==='rate_cap'&&rateWait>0)waits.push(rateWait);
+      if(waits.length)return Math.max(1,Math.min(...waits));
+    }
+    return TARGET_GAP;
   }
   function clampGap(ms){
     const floor=effectiveFloor();
@@ -316,20 +341,6 @@ export function initialize(){
   function targetFromScore(score,floor,ceil){
     const t=score*score*(3-2*score);
     return clampGap(ceil+(floor-ceil)*t);
-  }
-  function nextReadyWait(selector){
-    const now=Date.now();
-    let best=Infinity;
-    const rows=[...(Array.isArray(selector?._rtt)?selector._rtt:[]),...(Array.isArray(selector?._wet)?selector._wet:[])];
-    for(const row of rows){
-      const id=Number(row?.[0]);
-      if(!isTh(id)&&!isBasic(id))continue;
-      const readyAt=Number(row?.[1]);
-      if(!Number.isFinite(readyAt))continue;
-      const wait=readyAt-now;
-      if(wait>0&&wait<best)best=wait;
-    }
-    return Number.isFinite(best)?best:null;
   }
   function adaptGap(st){
     // Khóa hỏi lại singularity 100ms — không burst sync.

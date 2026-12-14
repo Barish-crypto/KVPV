@@ -67,7 +67,7 @@ export function initialize(){
   const actor=String(W.__KVPV_OWN_ACTOR_ID||''),same=c?.actor===actor;
   const redActive=__captureESMFunction((__esmLocal1=(id=>__getKVPV4()?.isActive?.(id)===true||W._Ba?._Xo?._Ko?.instance?.getRpKeyState?.(id)===true)),"redActive");
 
-  const S={timer:null,enabled:true,opened:same?c.opened:null,pending:same?c.pending:null,confirmed:same?c.confirmed:0,reason:'waiting',error:'',hierarchy:null};
+  const S={timer:null,enabled:true,opened:same?c.opened:null,pending:same?c.pending:null,pendingAt:same?Number(c.pendingAt||0):0,confirmed:same?c.confirmed:0,reason:'waiting',error:'',hierarchy:null};
 
   const owned=__captureESMFunction((__esmLocal2=(()=>actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
 
@@ -117,17 +117,24 @@ __esmLocal13=openRedPanel;
 
     if(!S.enabled)return;if(!owned()){stop();return;}
 
-    const sig=signature();if(S.pending?.kind==='gearCraft'){
+    const sig=signature();
+    // Pending ACK deadline: a worker that never verifies used to wedge the
+    // navigator in waiting_*_ack for the whole session (and stage-flow
+    // treats nav pending as busy). Expire and re-evaluate from scratch;
+    // navigation itself sends no RPC, the worker still owns any resend.
+    if(S.pending){if(!S.pendingAt)S.pendingAt=Date.now();
+      else if(Date.now()-S.pendingAt>60000){S.pending=null;S.pendingAt=0;S.reason='worker_ack_timeout_retry';}}
+    if(S.pending?.kind==='gearCraft'){
 
       const verified=Number(__getKVPV0()?.status?.()?.stats?.gearCraft?.verified);
 
-      if(Number.isFinite(verified)&&verified>S.pending.verified){S.pending=null;S.confirmed++;}else{S.reason='waiting_craft_worker_verification';return;}
+      if(Number.isFinite(verified)&&verified>S.pending.verified){S.pending=null;S.pendingAt=0;S.confirmed++;}else{S.reason='waiting_craft_worker_verification';return;}
 
     }
 
     if(S.pending){const current=S.pending.kind==='strength'?strengthSignature():sig,before=S.pending.kind==='strength'?S.pending.before:S.pending;
 
-      if(current!==null&&current!==before){S.pending=null;S.confirmed++;}else{S.reason='waiting_existing_worker_ack';return;}}
+      if(current!==null&&current!==before){S.pending=null;S.pendingAt=0;S.confirmed++;}else{S.reason='waiting_existing_worker_ack';return;}}
 
     if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){S.reason='user_using_ui';return;}
 
@@ -137,7 +144,7 @@ __esmLocal13=openRedPanel;
 
     if(state.busy){S.reason='existing_worker_busy';return;}
 
-    if(q?.running!==true||!['rảnh','ranh'].includes(q.job)||W._Ba?._$a?.SceneUtil?.isCommonScene!==true||W._Ba?._$a?._yo?.ins?.isInMission===true||W._Ba?._rJ?._O$?.ins?.isDead===true||W.KVPV?.core?.scene?.status?.()?.owner){S.reason='defer_ui_until_idle';return;}
+    if(!(q?.running===true||q?.owner==='red-dot')||!['rảnh','ranh'].includes(q.job)||W._Ba?._$a?.SceneUtil?.isCommonScene!==true||W._Ba?._$a?._yo?.ins?.isInMission===true||W._Ba?._rJ?._O$?.ins?.isDead===true||W.KVPV?.core?.scene?.status?.()?.owner){S.reason='defer_ui_until_idle';return;}
 
     if(__getKVPV1()?.beforeTask?.()===true)return;
 
@@ -181,7 +188,7 @@ __esmLocal13=openRedPanel;
 
           const verified=Number(state.stats?.gearCraft?.verified??0);worker.tick?.();
 
-          if(worker.status?.()?.pending?.kind==='gearCraft'){S.pending={kind:'gearCraft',verified};S.reason='craft_worker_sent';}else S.reason='waiting_worker_turn';return;
+          if(worker.status?.()?.pending?.kind==='gearCraft'){S.pending={kind:'gearCraft',verified};S.pendingAt=Date.now();S.reason='craft_worker_sent';}else S.reason='waiting_worker_turn';return;
 
         }
 
@@ -199,7 +206,7 @@ __esmLocal16=stop;
 
   W.KVPV_RED_NAVIGATOR=Object.freeze({sync:tick,stop,hierarchyFor,openRedPanel,status:__captureESMFunction((__esmLocal17=(()=>({enabled:S.enabled,route:'native-panel-chain-parent-child; action249/gearCraft;red15/action17/strength;red16/action18/soulStone;red156/action192/soulForge',hierarchy:S.hierarchy,reason:S.reason,pending:!!S.pending,confirmed:S.confirmed,error:S.error}))),"status"),
 
-    _handoff:__captureESMFunction((__esmLocal18=(()=>({actor,opened:S.opened,pending:S.pending,confirmed:S.confirmed}))),"_handoff")});
+    _handoff:__captureESMFunction((__esmLocal18=(()=>({actor,opened:S.opened,pending:S.pending,pendingAt:S.pendingAt,confirmed:S.confirmed}))),"_handoff")});
 
   tick();
 
