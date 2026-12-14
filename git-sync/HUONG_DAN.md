@@ -1,6 +1,6 @@
 # KVPV: ChatGPT → GitHub → Windows → Extension
 
-Mục đích: sau khi người dùng **thiết lập một lần**, mỗi bản sửa mã nguồn được **commit/push lên repository GitHub** sẽ tự được tải về Windows sau khoảng 60 giây; Native Host build và xác thực FULL/manifest rồi nạp vào game. Không cần tải ZIP hoặc copy FULL mỗi lần.
+Mục đích: sau khi người dùng **thiết lập một lần**, mỗi bản sửa mã nguồn được **commit/push lên `main`** sẽ được phát hiện sau khoảng 60 giây và **chờ phê duyệt**; chỉ sau khi bạn phê duyệt commit đó, máy mới merge, build, xác thực FULL/manifest rồi nạp vào game. Không cần tải ZIP hoặc copy FULL mỗi lần.
 
 ## Giới hạn quan trọng
 
@@ -21,22 +21,35 @@ ChatGPT trong cuộc trò chuyện thông thường **không có quyền sửa �
    ```
 
    Nếu thư mục đã có `.git` thì bỏ `git init`; nếu có `origin` rồi thì bỏ `remote add`. Không dùng `--force` với repo đã có dữ liệu. Phải xác nhận bạn đang đẩy lên đúng repo riêng và đã xem danh sách file bằng `git status`.
-4. Chạy `CAI_GITHUB_AUTO_SYNC.bat` một lần. Nó tạo lối khởi động cùng Windows (Startup folder) và chạy bộ đồng bộ nền ngay lập tức.
+4. Chạy `CAI_GITHUB_AUTO_SYNC.bat` một lần. Nó kiểm tra remote đúng `Barish-crypto/KVPV` + nhánh `main` track `origin/main`, tạo lối khởi động cùng Windows (Startup folder) và chạy bộ đồng bộ nền ngay lập tức.
 5. Trong ChatGPT Work/GitHub connector, cho phép cập nhật đúng repo/nhánh này. Sau này chỉ cần yêu cầu sửa `src/...` và **push commit**; máy tự pull, Native Host tự build và xác thực artifact trước khi cập nhật bản FULL trong game.
 
 ## Xem trạng thái
 
 - `.kvpv-live/git-auto-sync-status.json`: lỗi/commit mới nhất.
+- `.kvpv-live/pending-update.json`: commit đang chờ phê duyệt (nếu có).
 - `.kvpv-live/git-auto-sync.log`: lịch sử đồng bộ.
 - `MANIFEST.json`: build hiện tại.
 - Popup extension: thông báo Native Host.
 
+## Phê duyệt cập nhật
+
+Mặc định **không tự chạy code mới**: cả hai đường cập nhật (git-sync poll 60 giây và Native Host check 5 phút, dùng chung một lock) chỉ fetch rồi ghi commit chờ vào `.kvpv-live/pending-update.json`, trạng thái `pending_approval`. Cách phê duyệt một commit cụ thể:
+
+```powershell
+# Thay <SHA> bằng commit trong pending-update.json / popup extension
+Set-Content .git\kvpv-approved-update.txt <SHA>
+```
+
+Phê duyệt chỉ áp dụng cho đúng commit đó; commit tiếp theo lại chờ phê duyệt mới. Muốn quay lại tự động hoàn toàn như cũ — code mới tự build/chạy không hỏi, tài khoản GitHub bị chiếm là máy chạy code của kẻ tấn công — đặt biến môi trường người dùng `KVPV_UPDATE_AUTO=1` (`setx KVPV_UPDATE_AUTO 1`) rồi đăng nhập lại Windows.
+
 ## Bảo vệ an toàn
 
-- Chỉ `git fetch` rồi `merge --ff-only` nhánh đang track `origin/*`; không push, không `git reset --hard`, không ghi đè file local đang sửa.
+- Chỉ nhận đúng remote `Barish-crypto/KVPV` trên github.com và nhánh `main` track `origin/main`; remote/nhánh khác bị từ chối.
+- Chỉ `git fetch` rồi, sau phê duyệt, `merge --ff-only`; không push, không ghi đè file local đang sửa. Ngoại lệ duy nhất: verify sau merge thất bại thì rollback (`reset --hard`) về commit trước, và chỉ khi HEAD vẫn đúng commit vừa merge và không có sửa tay nào chen vào.
 - Nếu Git chưa được cấu hình hoặc không có mạng, ghi lỗi rồi thử lại sau.
 - Nếu `maintenance.lock` tồn tại, tạm hoãn. Nếu phát hiện source local đã sửa, không tự kéo bản mới.
-- Nếu build, cú pháp hoặc hash artifact không hợp lệ, Native Host giữ bản đã nạp trong game; mã lỗi ghi vào trạng thái. Pipeline không chạy suite kiểm thử. Không đảm bảo code mới được áp dụng nóng nếu game yêu cầu reload hoặc engine không hỗ trợ hot reload.
+- Nếu build, cú pháp hoặc hash artifact không hợp lệ, Native Host giữ bản đã nạp trong game; đường git-sync rollback về commit trước; mã lỗi ghi vào trạng thái. Pipeline không chạy suite kiểm thử. Không đảm bảo code mới được áp dụng nóng nếu game yêu cầu reload hoặc engine không hỗ trợ hot reload.
 - Nhánh GitHub cần được giới hạn quyền ghi; tuyệt đối không để repo public chứa mã/dữ liệu tài khoản.
 - Để tắt tự đồng bộ chạy `TAT_GITHUB_AUTO_SYNC.bat`; extension hiện có vẫn nguyên vẹn.
 

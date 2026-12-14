@@ -15,9 +15,18 @@ class KvpvNativeHost {
       Console.OutputEncoding=new System.Text.UTF8Encoding(false);
       string dir=AppDomain.CurrentDomain.BaseDirectory;
       string node=File.ReadAllText(Path.Combine(dir,"node-path.txt")).Trim();
+      // node-path.txt is a plain text file next to the exe; never spawn
+      // whatever it says blindly. Only a local, absolute path to a real
+      // node.exe is acceptable (install.ps1 writes Get-Command node's path).
+      if(!Path.IsPathRooted(node)
+         || node.StartsWith(@"\\")
+         || !string.Equals(Path.GetFileName(node),"node.exe",StringComparison.OrdinalIgnoreCase)
+         || !File.Exists(node))return 2;
+      string hostScript=Path.Combine(dir,"host.cjs");
+      if(!File.Exists(hostScript))return 2;
       string origin=args.Length>0?args[0]:"";
       if(!System.Text.RegularExpressions.Regex.IsMatch(origin,@"^chrome-extension://[a-p]{32}/$"))return 2;
-      var start=new ProcessStartInfo(node,"\""+Path.Combine(dir,"host.cjs")+"\" \""+origin+"\"");
+      var start=new ProcessStartInfo(node,"\""+hostScript+"\" \""+origin+"\"");
       start.UseShellExecute=false;start.CreateNoWindow=true;start.RedirectStandardInput=true;start.RedirectStandardOutput=true;
       using(var child=Process.Start(start)) {
         Task.Factory.StartNew(()=>{try{Relay(Console.OpenStandardInput(),child.StandardInput.BaseStream);child.StandardInput.Close();}catch{} });
