@@ -81,5 +81,5 @@ test('start order P1->P3, stop order P3->P1, stable within tier', () => {
   assert.deepEqual(bm.orderByTier(files, true),
     ['21-quick-use.js', '42-world-eye.js', '01-red-dot-module.js', '03-daily-core.js', '62-event-priority.js']);
   const st = bm.status();
-  assert.equal(st.tiers[1] + st.tiers[2] + st.tiers[3], 124);
+  assert.equal(st.tiers[1] + st.tiers[2] + st.tiers[3], 123);
 });

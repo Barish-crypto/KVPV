@@ -2,7 +2,7 @@
  * Client locks: basic 280-300ms, TH skill_effect[13] 1000-2000ms.
  * Package must cast TH on exact cooldown expiry (weave 1, basic filler),
  * basic gap = client lock, companion scan 16ms with exact-expiry wake,
- * TH pose hold capped per-skill lock, 92 gaps aligned.
+ * TH pose hold capped per-skill lock.
  *   node --test tests/logic/cast-speed.test.mjs
  */
 import test from 'node:test';
@@ -89,11 +89,3 @@ test('sweep: consecutive ready TH cast back-to-back, basics fill at 280ms', asyn
     Number.isFinite(th.status(false).thGate.castRatePerSec));
 });
 
-test('92: gap 16ms, basic gap 280ms, cap 14/s', async () => {
-  const mod = await import(pathToFileURL(path.join(ROOT, 'esm/modules/92-recursive-cast.mjs')).href);
-  mod.initialize();
-  const s = globalThis.KVPV_RECURSIVE_CAST.status();
-  assert.equal(s.gapMs, 16);
-  assert.equal(s.basicGapMs, 280);
-  assert.equal(s.maxPerSec ?? s.rateCap ?? 14, 14);
-});

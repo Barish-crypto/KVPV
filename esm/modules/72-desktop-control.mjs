@@ -236,7 +236,7 @@ __esmLocal10=receive;
  const REARM_FILES=new Set(['21-quick-use.js','22-confirm-popups.js','74-tien-ton-native-auto.js','75-dragon-boat-auto.js','05-event-manager.js','23-beast-island.js','62-event-priority.js','24-summon-boss.js','25-rune-boss.js','14-eight-floor.js','09-combat-engine.js','08-range-evidence.js','50-companion-combat.js']);
  // Skill package is the default cast owner (Abigail, 2026-12-16): 08
  // (character) + 50 (companion/skill package) are always on. A manual-off
- // or stale saved profile must not keep them off; 92 is fallback standby.
+ // or stale saved profile must not keep them off; module 92 removed.
  const ALWAYS_ON_FILES=new Set(['08-range-evidence.js','50-companion-combat.js']);
  // Rearm backoff: a module that self-stops again right after start() (its
  // own safety/context gate) must not be restarted every 1s tick — that

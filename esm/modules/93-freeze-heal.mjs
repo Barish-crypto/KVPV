@@ -103,11 +103,10 @@ export function initialize(){
   }
 
   function readControllers(){
-    const out = { th: null, basic: null, engine: null, recursive: null, companion: null, mode: null };
+    const out = { th: null, basic: null, engine: null, companion: null, mode: null };
     try { if (W.KVPV_TH300_RUNNING === true) out.th = W.KVPV_TH300?.status?.(false) || null; } catch (_) {}
     try { out.basic = W.KVPV_BASIC310_UNIVERSAL?.status?.() || null; } catch (_) {}
     try { out.engine = W.KVPV_COMBAT_ENGINE?.status?.() || null; } catch (_) {}
-    try { out.recursive = W.KVPV_RECURSIVE_CAST?.status?.() || null; } catch (_) {}
     try { out.companion = W.KVPV_COMPANION_COMBAT?.status?.(false) || null; } catch (_) {}
     try { out.mode = W.KVPV_MODE?.status?.(false) || null; } catch (_) {}
     return out;
@@ -121,7 +120,6 @@ export function initialize(){
     if (c.th) add(c.th.fastCasts);
     if (c.basic) add(c.basic.casts);
     if (c.engine) add(c.engine.casts);
-    if (c.recursive) add(c.recursive.casts);
     // Native 1039 observer: the only signal that proves the client itself is
     // still casting (Singularity / native auto). Without it a purely native
     // cast sequence looks frozen and would trigger a needless recovery.
@@ -132,7 +130,7 @@ export function initialize(){
   function casterOn(c){
     return (W.KVPV_TH300_RUNNING === true) || c.th?.running === true ||
       c.basic?.enabled === true || c.engine?.enabled === true ||
-      c.recursive?.enabled === true || c.companion?.enabled === true ||
+c.companion?.enabled === true ||
       c.mode?.combatRunning === true;
   }
 

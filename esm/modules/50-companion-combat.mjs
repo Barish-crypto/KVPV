@@ -963,16 +963,10 @@ __esmLocal13=setRide;
 __esmLocal14=setMansion;
 
 
-  function singularityCastHold(){
-    // Singularity = 92 owns cast: companion nhường khi RUNNING (tránh sender thứ hai).
-    return W.KVPV_RECURSIVE_CAST_RUNNING===true;
-  }
 
   function onPlayerCast(targetId,skillId){try{
 
     if(S.dispatching)stackDiag.reentries++;
-    // 92 đang singularity / đang gửi: không follow.
-    if(W.KVPV_RECURSIVE_CAST_SENDING===true||singularityCastHold())return;
     if(!S.enabled||S.dispatching||S.stackBlocked||!owned()||!(scope()||globalScope(S.role)))return;
 
     const role=S.role,master=component(role,'_Het'),target=master?.target,id=Number(skillId);
@@ -993,7 +987,6 @@ __esmLocal15=onPlayerCast;
   // and special skills; only native readiness, animation and range admit casts.
   function dispatchNativeCompanions(role,target){
     if(S.dispatching)stackDiag.reentries++;
-    if(singularityCastHold()){S.reason='singularity_92_yield';return;}
     const master=component(role,'_Het');
     if(!S.enabled||S.dispatching||S.stackBlocked||!owned()||!(scope()||globalScope(role))||inRoad()||
       W._Ba?._rJ?._O$?.ins?.isDead===true||!live(role)||Number(prop(role,'type'))!==4||
@@ -1270,7 +1263,6 @@ __esmLocal18=follow;
   // the global send budget still decide each cast, so a blocked follow ends
   // the burst immediately instead of spinning into the server.
   function followBurst(key,type,role,target){
-    if(W.KVPV_RECURSIVE_CAST_SENDING===true||singularityCastHold())return 0;
     const configured=Math.max(1,Math.min(4,Math.floor(Number(tempo.castsPerPoll)||1)));
     const recovering=Date.now()<Number(stackRecovery.reducedUntil||0);
     const limit=recovering?1:Math.min(4,(S.continuous||key==='fuwa'||key==='ride')?configured:1);
