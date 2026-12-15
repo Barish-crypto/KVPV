@@ -997,7 +997,7 @@ function humanReason(r){
     .replace(/waiting_priority_clear/g,'Đang giữ quyền')
     .replace(/priority_clear/g,'Đang giữ quyền');
 }
-const TIER_LABEL={1:'P1 · An toàn / hẹn giờ / combat',2:'P2 · Daily / chấm đỏ / boss',3:'P3 · Nền / quà / nâng cấp'};
+const TIER_LABEL={1:'P1 · An toàn / hẹn giờ / combat / chấm đỏ',2:'P2 · Daily / boss',3:'P3 · Nền / quà / nâng cấp'};
 function tierCounts(c){
   const out={1:{on:0,total:0},2:{on:0,total:0},3:{on:0,total:0}};
   for(const m of c.modules||[]){if(out[m.tier]){out[m.tier].total++;if(m.on)out[m.tier].on++;}}

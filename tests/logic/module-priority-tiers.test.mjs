@@ -1,6 +1,7 @@
 /* Module priority tiers (Abigail, 2026-12-15): all modules in exactly one
- * of 3 tiers; P1 safety/timed/combat/movement preempts P2 daily/red-dot/
- * boss, which preempts P3 background. Enabling everything must not conflict:
+ * of 3 tiers; P1 safety/timed/combat/movement/red-dot/parallel preempts P2 daily/
+ * boss, which preempts P3 background. Inside P1 red-dot/parallel rank
+ * below timed/combat so event holds still preempt them. Enabling everything must not conflict:
  * shared-resource leases yield with a named reason, start order is P1->P3,
  * stop order P3->P1, manual-off and no-touch policy are untouched.
  *   node --test tests/logic/module-priority-tiers.test.mjs
@@ -29,12 +30,12 @@ test('every manifest module is in exactly one tier', () => {
   assert.ok(tiers[1].length > 0 && tiers[2].length > 0 && tiers[3].length > 0);
 });
 
-test('tier anchors: timed/combat P1, daily/red-dot/boss P2, background P3', () => {
+test('tier anchors: timed/combat/red-dot/parallel P1, daily/boss P2, background P3', () => {
   for (const f of ['62-event-priority.js', '74-tien-ton-native-auto.js', '75-dragon-boat-auto.js',
     '09-combat-engine.js', '50-companion-combat.js', '02-scene.js', '72-desktop-control.js',
-    '00-spending-policy.js', '22-confirm-popups.js'])
+    '00-spending-policy.js', '22-confirm-popups.js', '01-red-dot-module.js', '01-parallel-actions.js'])
     assert.equal(bm.tierOf(f), 1, f);
-  for (const f of ['01-red-dot-module.js', '03-daily-core.js', '04-engine.js',
+  for (const f of ['03-daily-core.js', '04-engine.js',
     '47-boss-team.js', '48-guild-boss.js', '23-beast-island.js'])
     assert.equal(bm.tierOf(f), 2, f);
   for (const f of ['28-appearance-auto.js', '21-quick-use.js', '42-world-eye.js', '67-login-streak.js'])
@@ -45,18 +46,18 @@ test('tier anchors: timed/combat P1, daily/red-dot/boss P2, background P3', () =
 test('lease: higher tier preempts, lower tier yields with named reason', () => {
   bm.stop();
   assert.equal(bm.acquire('scene', '21-quick-use.js', 5000).ok, true); // P3
-  assert.equal(bm.canRun('01-red-dot-module.js', 'scene').ok, true, 'P2 outranks P3 holder');
+  assert.equal(bm.canRun('01-red-dot-module.js', 'scene').ok, true, 'P1 red-dot outranks P3 holder');
   const preempt = bm.acquire('scene', '01-red-dot-module.js', 5000);
   assert.equal(preempt.ok, true);
   assert.equal(preempt.preempted, '21-quick-use.js');
-  const denied = bm.acquire('scene', '42-world-eye.js', 5000); // P3 vs P2
+  const denied = bm.acquire('scene', '42-world-eye.js', 5000); // P3 vs P1 red-dot
   assert.equal(denied.ok, false);
-  assert.match(denied.reason, /^waiting_priority_tier2_01-red-dot-module\.js$/);
+  assert.match(denied.reason, /^waiting_priority_tier1_01-red-dot-module\.js$/);
   assert.equal(bm.canRun('42-world-eye.js', 'scene').ok, false);
-  const p1 = bm.acquire('scene', '62-event-priority.js', 5000); // P1 preempts P2
+  const p1 = bm.acquire('scene', '62-event-priority.js', 5000); // timed P1 preempts red-dot P1
   assert.equal(p1.ok, true);
   assert.equal(p1.preempted, '01-red-dot-module.js');
-  assert.equal(bm.canRun('01-red-dot-module.js', 'scene').ok, false, 'red-dot yields to P1 event');
+  assert.equal(bm.canRun('01-red-dot-module.js', 'scene').ok, false, 'red-dot yields to timed event inside P1');
   assert.equal(bm.release('scene', '01-red-dot-module.js'), false, 'only holder releases');
   assert.equal(bm.release('scene', '62-event-priority.js'), true);
   assert.equal(bm.canRun('01-red-dot-module.js', 'scene').ok, true);
@@ -79,7 +80,7 @@ test('start order P1->P3, stop order P3->P1, stable within tier', () => {
   assert.deepEqual(bm.orderByTier(files),
     ['62-event-priority.js', '01-red-dot-module.js', '03-daily-core.js', '21-quick-use.js', '42-world-eye.js']);
   assert.deepEqual(bm.orderByTier(files, true),
-    ['21-quick-use.js', '42-world-eye.js', '01-red-dot-module.js', '03-daily-core.js', '62-event-priority.js']);
+    ['21-quick-use.js', '42-world-eye.js', '03-daily-core.js', '01-red-dot-module.js', '62-event-priority.js']);
   const st = bm.status();
-  assert.equal(st.tiers[1] + st.tiers[2] + st.tiers[3], 123);
+  assert.deepEqual(st.tiers, {1: 52, 2: 33, 3: 38});
 });
