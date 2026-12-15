@@ -67,7 +67,7 @@ export function initialize(){
 
  if(typeof W.KVPV_MATHAN_SUMMON?.status!=='function')W.KVPV_MATHAN_SUMMON={status(){return {enabled:false,running:false,reason:'Engine chưa vào vòng Ma Thần'};},stop(){return this.status();},start(){return this.status();}};
 
- const actor=String(W.__KVPV_OWN_ACTOR_ID||''),schema=W.__KVPV_CONTROL_SCHEMA??{},schemaFiles=Object.keys(schema),retryablePreviousFailure=String(previousStatus?.lastError||'').includes('Module API unavailable after install:');
+ const actor=String(W.__KVPV_OWN_ACTOR_ID||''),schema=W.__KVPV_CONTROL_SCHEMA??{},schemaFiles=Object.keys(schema),tierOrder=(files,desc)=>{try{return W.KVPV_BOT_MANAGER?.orderByTier?.(files,desc)??files;}catch(_){return files;}},retryablePreviousFailure=String(previousStatus?.lastError||'').includes('Module API unavailable after install:');
  const PROFILE_KEYS=['actor','revision','modules','redDots','distance','animationSpeed','stageAuto','dailyEnabled','roadCombatMode','towerBasicOnly','roadMinCastMs','companionRole','combatProfiles','comboPolicy','selfInvincibility','scopeLock','skillCooldowns','eventDays','outsideVisualSpeed'];
 
  let desired=carry?.actor===actor?carry.desired:null,applied='',timer=null,reason='waiting_desktop',error='',combatApi=null,redDotsApi=null,redDotsRevision='',comboApi=null,comboRevision='',holyTagAppliedKey='',selfInvApi=null,selfInvRevision='',stageRevision='',failedRevision=carry?.actor===actor&&!retryablePreviousFailure?carry.failedRevision:'',reloadRequired=false,startErrors=[],pendingModules=[],rejectedProfile='',profileSource='none';
@@ -276,7 +276,7 @@ __esmLocal10=receive;
 
   startErrors=[];pendingModules=[];
   const moduleSettings=desired?.modules??{};
-  for(const file of schemaFiles){
+  for(const file of tierOrder(schemaFiles,true)){
    if(moduleSettings[file]===true)continue;
    const names=Array.isArray(schema[file])?schema[file]:[schema[file]],stopped=stoppedApis.get(file)||new Set();
    for(const name of names){
@@ -299,7 +299,7 @@ __esmLocal10=receive;
 
   if(W._Ba?._rJ?._O$?.ins?.isDead!==false||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){reason='waiting_user_or_revive';return;}
 
-  for(const file of schemaFiles){
+  for(const file of tierOrder(schemaFiles,false)){
    const names=Array.isArray(schema[file])?schema[file]:[schema[file]],on=moduleSettings[file]===true;
    if(!on)continue;
    let apis=names.map(name=>W[name]);

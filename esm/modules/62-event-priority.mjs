@@ -307,6 +307,9 @@ function hold(){
     priority:Number.isFinite(Number(reservation.priority))?Number(reservation.priority):null,
     mode:reservation.requiresManualEntry===true?'manual':'auto',
     requiresManualEntry:reservation.requiresManualEntry===true}:null;
+  try{const bm=globalThis.KVPV_BOT_MANAGER;
+   if(S.hold)bm?.acquire?.('scene','62-event-priority.js',5000);
+   else bm?.release?.('scene','62-event-priority.js');}catch(_){}
   const key=S.hold?.key+'/'+S.hold?.phase+'/'+S.hold?.mode;
   if(key!==S.lastHoldKey){S.lastHoldKey=key;
    note(S.hold?.requiresManualEntry?'manual_event_hold':S.hold?'event_hold':'event_released',

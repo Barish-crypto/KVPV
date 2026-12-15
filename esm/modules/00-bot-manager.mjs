@@ -52,6 +52,128 @@ function expireStale(now) {
   }
 }
 
+
+// --- Module priority tiers (Abigail, 2026-12-15) ---------------------------
+// Every module belongs to exactly one tier so enabling ALL modules cannot
+// conflict: P1 safety / timed events / combat / movement owns shared
+// resources first, P2 daily / red-dot / boss progression next, P3
+// background rewards / upgrades / scans last. Unknown files fail safe to
+// P3. Manual profile off always wins: tiers order work, they never start
+// a module the user turned off, and the seven no-touch systems stay locked
+// in their own handlers regardless of tier.
+const MODULE_TIERS = Object.freeze({
+  1: Object.freeze([
+    '00-account-policy.js','00-boss-recovery.js','00-bot-manager.js','00-daily-clock.js',
+    '00-far-scope.js','00-manual-entry-policy.js','00-material-reserve.js','00-preflight.js',
+    '00-skill-async-observer.js','00-skill-pacing.js','00-spending-policy.js','00-thienquan-scope.js',
+    '00-tq-basic-profile.js','01-parallel-actions.js','02-scene.js','06-range.js',
+    '07-th300-hitrun-compat.js','07-tuyet-hoc.js','08-range-evidence.js','09-combat-engine.js',
+    '09-modes.js','09-range-keeper310.js','09-tq-ma-than.js','11-auto-tianquan.js',
+    '12-basic-outside.js','13-transform-skills.js','16-phu-van-th.js','17-linh-lung-th.js',
+    '18-supervisors.js','22-confirm-popups.js','32-combat-stall.js','32-xa-menh-lv2-cd0.js',
+    '43-context-brain.js','50-companion-combat.js','51-demon-king-recovery.js','59-road-cadence.js',
+    '62-event-priority.js','71-kiem-khieu-basic.js','71-kiem-khieu.js','72-desktop-control.js',
+    '73-frame-click.js','74-tien-ton-native-auto.js','75-dragon-boat-auto.js','79-mathan-rage.js',
+    '82-move-visual99.js','83-movement-observer.js','84-basic310-universal.js','86-dinh-cao-basic-combo.js',
+    '90-self-invincibility.js','92-recursive-cast.js','93-freeze-heal.js','99-manual-entry.js',
+  ]),
+  2: Object.freeze([
+    '01-quest-priority.js','01-red-dot-module.js','03-daily-core.js','03-timeline.js',
+    '04-engine.js','05-event-manager.js','09-boss-unified.js','14-eight-floor.js',
+    '15-honor-targets.js','16-strongest-team.js','20-daily-trial.js','23-beast-island.js',
+    '24-summon-boss.js','25-rune-boss.js','34-co-bao-native.js','38-reborn-executors.js',
+    '44-red-navigator.js','45-monster-plate.js','46-team-coordinator.js','47-boss-team.js',
+    '48-guild-boss.js','49-adventure.js','55-crystal-capture.js','58-idle-daily.js',
+    '62-resume-stage.js','63-peak-completion.js','65-marry-arena.js','79-honghoang-map-ready.js',
+    '80-diet-tho-hao-auto.js','85-le-hoi-khu-thu-boss.js','86-tien-duyen-dai-chien.js','86-xianfu-tasks.js',
+    '88-lilian-team-rewards.js','99-z-pb-boss-daily.js',
+  ]),
+  3: Object.freeze([
+    '00-boss-session.js','00-combat-metrics.js','00-territory-loot.js','10-experimental-boost.js',
+    '19-account-features.js','21-quick-use.js','26-fabao-fast.js','27-craft-low.js',
+    '28-appearance-auto.js','29-quest-goals.js','30-tienvi-goals.js','31-cuu-tieu-lenh.js',
+    '31-four-async-scans.js','31-map-task-radar.js','31-skill-rewards.js','33-progress-planner.js',
+    '34-fabao-treasure.js','35-equipment-treasure.js','37-reborn-goals.js','40-soul-stone-fast.js',
+    '41-season-rewards.js','42-world-eye.js','52-item-trace.js','56-free-treasure.js',
+    '57-free-daily-bag.js','60-quiz-auto.js','61-peak-chest.js','64-eight-chest.js',
+    '66-pet-travel.js','67-login-streak.js','68-festival-free.js','69-marry-rewards.js',
+    '70-four-worship.js','72-bag-open-session.js','87-crossserver-achievements.js','89-free-daily-sign.js',
+    '00-module-scenarios.js','91-free-tq-rewards.js',
+  ]),
+});
+const TIER_OF = new Map();
+for (const [tier, files] of Object.entries(MODULE_TIERS))
+  for (const file of files) TIER_OF.set(file, Number(tier));
+
+function tierOf(file) {
+  return TIER_OF.get(String(file ?? '')) ?? 3;
+}
+function tiers() {
+  return {1: [...MODULE_TIERS[1]], 2: [...MODULE_TIERS[2]], 3: [...MODULE_TIERS[3]]};
+}
+// Stable tier ordering for start (P1 first) / stop (P3 first) sequences.
+function orderByTier(files, descending = false) {
+  const sign = descending ? -1 : 1;
+  return [...files].sort((a, b) => sign * (tierOf(a) - tierOf(b)));
+}
+
+// Shared-resource leases: one holder per resource ('scene', 'movement',
+// 'ui', 'progression', ...). A higher tier preempts a lower-tier holder;
+// same tier is first-come until expiry. No timer: expiry is lazy on read,
+// matching the rest of this manager.
+const leases = new Map();
+function liveLease(resource, now) {
+  const lease = leases.get(resource);
+  if (!lease) return null;
+  if (lease.until <= now) { leases.delete(resource); return null; }
+  return lease;
+}
+function acquire(resource, file, ttlMs = 15000) {
+  const name = String(resource ?? '').trim().slice(0, 64);
+  const owner = String(file ?? '').trim().slice(0, 80);
+  if (!name || !owner) return {ok: false, reason: 'invalid-lease'};
+  const now = Date.now();
+  const ttl = clampInt(ttlMs, 250, 300000, 15000);
+  const current = liveLease(name, now);
+  if (current && current.file !== owner && tierOf(owner) >= current.tier) {
+    return {ok: false, reason: `waiting_priority_tier${current.tier}_${current.file}`,
+      holder: current.file, tier: current.tier};
+  }
+  const preempted = current && current.file !== owner ? current.file : null;
+  leases.set(name, {file: owner, tier: tierOf(owner), until: now + ttl});
+  return {ok: true, resource: name, file: owner, tier: tierOf(owner), preempted};
+}
+function release(resource, file) {
+  const name = String(resource ?? '').trim();
+  const current = liveLease(name, Date.now());
+  if (!current || current.file !== String(file ?? '')) return false;
+  leases.delete(name);
+  return true;
+}
+function holder(resource) {
+  const current = liveLease(String(resource ?? '').trim(), Date.now());
+  return current ? {...current, expiresInMs: Math.max(0, current.until - Date.now())} : null;
+}
+// May `file` act on `resource` now? Yes when free, held by itself, or its
+// tier outranks the holder (it will preempt on acquire). Otherwise the
+// caller yields with a named reason instead of fighting the holder.
+function canRun(file, resource = 'scene') {
+  const current = holder(resource);
+  if (!current || current.file === String(file ?? '') || tierOf(file) < current.tier)
+    return {ok: true, reason: 'priority_clear', tier: tierOf(file)};
+  return {ok: false, tier: tierOf(file), holder: current.file, holderTier: current.tier,
+    reason: `waiting_priority_tier${current.tier}_${current.file}`};
+}
+function leaseStatus() {
+  const now = Date.now(), out = {};
+  for (const name of [...leases.keys()]) {
+    const current = liveLease(name, now);
+    if (current) out[name] = {file: current.file, tier: current.tier,
+      expiresInMs: Math.max(0, current.until - now)};
+  }
+  return out;
+}
+
 function register(spec) {
   if (!spec || typeof spec !== 'object' || Array.isArray(spec)) return {ok: false, reason: 'invalid-spec'};
   const id = String(spec.id ?? '').trim().slice(0, 80);
@@ -166,6 +288,8 @@ function revoke(id) {
 function status() {
   expireStale(Date.now());
   return {registered: [...registry.values()].map(snapshot), activeTasks: inflight.size,
+    tiers: {1: MODULE_TIERS[1].length, 2: MODULE_TIERS[2].length, 3: MODULE_TIERS[3].length},
+    leases: leaseStatus(),
     counters: {...counters}, history: history.map(entry => ({...entry})),
     limits: {maxRoles: MAX_ROLES, maxHistory: MAX_HISTORY, staleMs: STALE_MS}};
 }
@@ -178,13 +302,15 @@ function stop() {
     counters.stale++;
   }
   inflight.clear();
+  leases.clear();
   history = [];
   return status();
 }
 
 export function initialize() {
   if (W.KVPV_BOT_MANAGER) return;
-  W.KVPV_BOT_MANAGER = Object.freeze({register, delegate, finish, revoke, status, stop});
+  W.KVPV_BOT_MANAGER = Object.freeze({register, delegate, finish, revoke, status, stop,
+    tierOf, tiers, orderByTier, acquire, release, holder, canRun});
 }
 export {getKVPV_BOT_MANAGER} from '../api.mjs';
 export const api = Object.freeze({

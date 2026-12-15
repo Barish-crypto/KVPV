@@ -1,0 +1,85 @@
+/* Module priority tiers (Abigail, 2026-12-15): all modules in exactly one
+ * of 3 tiers; P1 safety/timed/combat/movement preempts P2 daily/red-dot/
+ * boss, which preempts P3 background. Enabling everything must not conflict:
+ * shared-resource leases yield with a named reason, start order is P1->P3,
+ * stop order P3->P1, manual-off and no-touch policy are untouched.
+ *   node --test tests/logic/module-priority-tiers.test.mjs
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
+globalThis.window = globalThis;
+delete globalThis.KVPV_BOT_MANAGER;
+const mod = await import(pathToFileURL(path.join(ROOT, 'esm/modules/00-bot-manager.mjs')).href + '?tiers=1');
+mod.initialize();
+const bm = globalThis.KVPV_BOT_MANAGER;
+
+test('every manifest module is in exactly one tier', () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'esm/manifest.json'), 'utf8'));
+  const names = manifest.modules.map(m => m.name);
+  const tiers = bm.tiers();
+  const all = [...tiers[1], ...tiers[2], ...tiers[3]];
+  assert.equal(all.length, names.length);
+  assert.equal(new Set(all).size, names.length, 'no module in two tiers');
+  assert.deepEqual([...all].sort(), [...names].sort());
+  assert.ok(tiers[1].length > 0 && tiers[2].length > 0 && tiers[3].length > 0);
+});
+
+test('tier anchors: timed/combat P1, daily/red-dot/boss P2, background P3', () => {
+  for (const f of ['62-event-priority.js', '74-tien-ton-native-auto.js', '75-dragon-boat-auto.js',
+    '09-combat-engine.js', '50-companion-combat.js', '02-scene.js', '72-desktop-control.js',
+    '00-spending-policy.js', '22-confirm-popups.js'])
+    assert.equal(bm.tierOf(f), 1, f);
+  for (const f of ['01-red-dot-module.js', '03-daily-core.js', '04-engine.js',
+    '47-boss-team.js', '48-guild-boss.js', '23-beast-island.js'])
+    assert.equal(bm.tierOf(f), 2, f);
+  for (const f of ['28-appearance-auto.js', '21-quick-use.js', '42-world-eye.js', '67-login-streak.js'])
+    assert.equal(bm.tierOf(f), 3, f);
+  assert.equal(bm.tierOf('99-unknown-future.js'), 3, 'unknown fails safe to P3');
+});
+
+test('lease: higher tier preempts, lower tier yields with named reason', () => {
+  bm.stop();
+  assert.equal(bm.acquire('scene', '21-quick-use.js', 5000).ok, true); // P3
+  assert.equal(bm.canRun('01-red-dot-module.js', 'scene').ok, true, 'P2 outranks P3 holder');
+  const preempt = bm.acquire('scene', '01-red-dot-module.js', 5000);
+  assert.equal(preempt.ok, true);
+  assert.equal(preempt.preempted, '21-quick-use.js');
+  const denied = bm.acquire('scene', '42-world-eye.js', 5000); // P3 vs P2
+  assert.equal(denied.ok, false);
+  assert.match(denied.reason, /^waiting_priority_tier2_01-red-dot-module\.js$/);
+  assert.equal(bm.canRun('42-world-eye.js', 'scene').ok, false);
+  const p1 = bm.acquire('scene', '62-event-priority.js', 5000); // P1 preempts P2
+  assert.equal(p1.ok, true);
+  assert.equal(p1.preempted, '01-red-dot-module.js');
+  assert.equal(bm.canRun('01-red-dot-module.js', 'scene').ok, false, 'red-dot yields to P1 event');
+  assert.equal(bm.release('scene', '01-red-dot-module.js'), false, 'only holder releases');
+  assert.equal(bm.release('scene', '62-event-priority.js'), true);
+  assert.equal(bm.canRun('01-red-dot-module.js', 'scene').ok, true);
+});
+
+test('lease: same tier first-come, expiry frees, stop drops leases', async () => {
+  bm.stop();
+  assert.equal(bm.acquire('ui', '03-daily-core.js', 250).ok, true);
+  assert.equal(bm.acquire('ui', '47-boss-team.js', 250).ok, false, 'same tier waits');
+  assert.equal(bm.acquire('ui', '03-daily-core.js', 250).ok, true, 'holder renews');
+  await new Promise(r => setTimeout(r, 300));
+  assert.equal(bm.holder('ui'), null, 'expired lease frees resource');
+  assert.equal(bm.acquire('ui', '47-boss-team.js', 5000).ok, true);
+  bm.stop();
+  assert.equal(bm.holder('ui'), null, 'stop drops phantom holders');
+});
+
+test('start order P1->P3, stop order P3->P1, stable within tier', () => {
+  const files = ['21-quick-use.js', '01-red-dot-module.js', '62-event-priority.js', '42-world-eye.js', '03-daily-core.js'];
+  assert.deepEqual(bm.orderByTier(files),
+    ['62-event-priority.js', '01-red-dot-module.js', '03-daily-core.js', '21-quick-use.js', '42-world-eye.js']);
+  assert.deepEqual(bm.orderByTier(files, true),
+    ['21-quick-use.js', '42-world-eye.js', '01-red-dot-module.js', '03-daily-core.js', '62-event-priority.js']);
+  const st = bm.status();
+  assert.equal(st.tiers[1] + st.tiers[2] + st.tiers[3], 124);
+});

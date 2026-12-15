@@ -6421,6 +6421,8 @@ export function initialize() {
       if (dailyProgress?.eventPriority) return 'event_priority_' + String(dailyProgress.job || 'scheduled');
       const eventHold = __getKVPV6()?.hold?.();
       if (eventHold) return 'event_priority_' + (eventHold.mode || 'auto') + '_' + String(eventHold.key || 'scheduled');
+      const leaseGate = W.KVPV_BOT_MANAGER?.canRun?.('01-red-dot-module.js', 'scene');
+      if (leaseGate && leaseGate.ok === false) return leaseGate.reason;
       if (Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0)) return 'user_using_ui';
       if (__getKVPV2()?.beforeTask?.() === true) return 'priority_popup';
       return '';
