@@ -28,6 +28,19 @@ const API_FILE = (() => {
   }
   return new Map([...owners].filter(([, file]) => file));
 })();
+// Tier annotation only (never toggling): a global owned by exactly one file
+// gets that file's priority tier even when the file publishes several APIs
+// (01-red-dot-module etc.), which API_FILE above must refuse for safety.
+const TIER_FILE = (() => {
+  const byName = new Map();
+  for (const [file, names] of Object.entries(moduleSchema)) {
+    for (const name of Array.isArray(names) ? names : [names]) {
+      if (!byName.has(name)) byName.set(name, []);
+      byName.get(name).push(file);
+    }
+  }
+  return new Map([...byName].filter(([, files]) => files.length === 1).map(([name, files]) => [name, files[0]]));
+})();
 
 function readLatestBuildId() {
   try {
@@ -129,7 +142,7 @@ const EVAL_EXPR = `(()=>{
   const targetHpPct=Array.isArray(tHp)&&Number(tHp[1])>0&&Number(tHp[0])>0?Math.max(0,Math.min(100,Math.round(Number(tHp[0])*100/Number(tHp[1])))):null;
   const evHoldObj=s(()=>W.KVPV_EVENT_PRIORITY?.hold?.());
   const bmSt=s(()=>W.KVPV_BOT_MANAGER?.status?.())||null;
-  const priority=bmSt?{tiers:bmSt.tiers||null,leases:bmSt.leases||{}}:null;
+  const priority=bmSt?{tiers:bmSt.tiers||null,tierFiles:s(()=>W.KVPV_BOT_MANAGER?.tiers?.())||null,leases:bmSt.leases||{}}:null;
   const eventHold=evHoldObj&&typeof evHoldObj==='object'?String(evHoldObj.name||evHoldObj.label||evHoldObj.id||evHoldObj.reason||'active'):(evHoldObj?String(evHoldObj):'');
   const initErrObj=W.KVPV_INIT_ERRORS&&typeof W.KVPV_INIT_ERRORS==='object'?W.KVPV_INIT_ERRORS:null;
   const initErrors=initErrObj?Object.entries(initErrObj).slice(0,10).map(([k,v])=>k+': '+String(v).slice(0,80)):[];
@@ -429,14 +442,33 @@ async function pollCharacters() {
 // from the profile too — reading only the runtime flag made the pill sit on TẮT
 // while the profile said BẬT, so clicking "BẬT" rewrote the same value and the
 // button looked dead.
+// Seven no-touch systems (Abigail, 2026-12-15) live behind the appearance
+// module + red-dot catalog; the monitor marks that row KHÓA so a lit red dot
+// there never reads as "automation stuck".
+const NO_TOUCH_FILE = '28-appearance-auto.js';
+const NO_TOUCH_LABEL = 'Thần Binh · Thời Trang · Linh Dực · Linh Tí · Phi Phong · bồi dưỡng Linh Thú · bồi dưỡng Ngự Thú';
+
 function applyProfileState(row, profiles) {
   const profile = profiles.find(item => item.actor === String(row.actor));
-  if (!profile) return;
+  const tierOfFile = new Map();
+  const tierFiles = row.priority?.tierFiles;
+  if (tierFiles && typeof tierFiles === 'object') {
+    for (const tier of [1, 2, 3]) {
+      for (const file of Array.isArray(tierFiles[tier]) ? tierFiles[tier] : []) tierOfFile.set(file, tier);
+    }
+  }
   for (const m of row.modules || []) {
+    const tierFile = TIER_FILE.get(m.g);
+    if (tierFile) {
+      m.tier = tierOfFile.get(tierFile) || null;
+      m.noTouch = tierFile === NO_TOUCH_FILE;
+    }
     const file = API_FILE.get(m.g);
     if (!file) continue;
-    m.canToggle = true;
     m.file = file;
+    if (!profile) continue;
+    m.canToggle = true;
+    m.manualOff = profile.modules?.[file] === false;
     // Same default as the dashboard and the native host: a module with no saved
     // value is ON. Reading `=== true` here made every module that was never
     // written (92/93 until now) look OFF while the profile actually ran it.
@@ -444,6 +476,7 @@ function applyProfileState(row, profiles) {
     if (m.on !== on) m.r = (on ? 'hồ sơ BẬT, chưa chạy' : 'hồ sơ TẮT') + (m.r ? ' · ' + m.r : '');
     m.on = on;
   }
+  row.noTouchLabel = NO_TOUCH_LABEL;
   row.activeCount = (row.modules || []).reduce((n, m) => n + (m.on ? 1 : 0), 0);
 }
 
@@ -680,6 +713,15 @@ span.pill.ro{opacity:.5;cursor:default;border:1px dashed currentColor;background
 button.pill:hover:not(:disabled){filter:brightness(1.2)}
 button.pill:disabled{opacity:.5;cursor:wait}
 .reason{color:var(--mut);font-size:11px;max-width:185px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tier{display:inline-block;padding:0 6px;border-radius:99px;font-size:10px;font-weight:800;margin-right:5px;vertical-align:1px}
+.tier.p1{background:#3b2b0c;color:#fcd34d;border:1px solid #854d0e}
+.tier.p2{background:#172554;color:#93c5fd;border:1px solid #1d4ed8}
+.tier.p3{background:#1e293b;color:#94a3b8;border:1px solid #334155}
+.lock{display:inline-block;padding:0 6px;border-radius:99px;font-size:10px;font-weight:700;background:#2e1065;color:#d8b4fe;border:1px solid #581c87;margin-left:5px}
+.lease-line{font-size:11.5px;color:var(--mut);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:5px 8px}
+.lease-line b{color:#e2e8f0}
+.notouch-line{font-size:11px;color:#c4b5fd}
+.sec-title .cnt{color:#cbd5e1;text-transform:none;letter-spacing:0}
 .err{background:var(--off-bg);border:1px solid #7f1d1d;color:#fecaca;padding:12px;border-radius:8px}
 .alerts{display:none;margin-bottom:10px;padding:8px 12px;border-radius:9px;background:var(--warn-bg);border:1px solid #92400e;color:var(--warn-fg);font-size:12px;gap:6px;flex-wrap:wrap;align-items:center}
 .alerts.show{display:flex}
@@ -907,14 +949,36 @@ async function pressSkill(btn,actor,code){
   }catch(e){showToast('Lỗi: '+e.message);}
   finally{btn.disabled=false;}
 }
+function humanReason(r){
+  const t=String(r||'');
+  return t.replace(/waiting_priority_tier([123])_([A-Za-z0-9._-]+)/g,'Chờ P$1 · $2 đang giữ quyền')
+    .replace(/waiting_priority_clear/g,'Đang giữ quyền')
+    .replace(/priority_clear/g,'Đang giữ quyền');
+}
+const TIER_LABEL={1:'P1 · An toàn / hẹn giờ / combat',2:'P2 · Daily / chấm đỏ / boss',3:'P3 · Nền / quà / nâng cấp'};
+function tierCounts(c){
+  const out={1:{on:0,total:0},2:{on:0,total:0},3:{on:0,total:0}};
+  for(const m of c.modules||[]){if(out[m.tier]){out[m.tier].total++;if(m.on)out[m.tier].on++;}}
+  return out;
+}
+function leaseLine(c){
+  const leases=c.priority&&c.priority.leases?Object.entries(c.priority.leases):[];
+  if(!c.priority)return '<div class="lease-line">Ưu tiên 3 cấp: tab đang chạy build cũ chưa có — cần F5 để nạp.</div>';
+  if(!leases.length)return '<div class="lease-line">Đang giữ quyền: <b>không ai giữ lease</b> — module chạy tự do theo cấp.</div>';
+  const parts=leases.map(([res,l])=>'<b>'+esc(res)+'</b> → <span class="tier p'+esc(l.tier)+'">P'+esc(l.tier)+'</span>'+esc(l.file)+(Number.isFinite(l.expiresInMs)?' (còn '+Math.ceil(l.expiresInMs/1000)+'s)':''));
+  return '<div class="lease-line">Đang giữ quyền: '+parts.join(' · ')+'</div>';
+}
 function renderRows(actor,list){
   return list.map(m=>{
+    const pillText=m.manualOff?'TẮT TAY':(m.on?'BẬT':'TẮT');
     const ctrl=!m.canToggle
-      ?'<span class="pill ro '+(m.on?'on':'off')+'" title="Không có bật/tắt: API nội bộ chỉ đọc (không sở hữu start/stop, không có trong hồ sơ module)">'+(m.on?'BẬT':'TẮT')+'</span>'
-      :'<button class="pill '+(m.on?'on':'off')+'" title="'+(m.file?('Ghi hồ sơ '+m.file):'Gọi trực tiếp trong tab')+'" onclick="toggleMod(this,\\''+esc(actor)+'\\',\\''+esc(m.id)+'\\','+(!m.on)+')">'+(m.on?'BẬT':'TẮT')+'</button>';
+      ?'<span class="pill ro '+(m.on?'on':'off')+'" title="Không có bật/tắt: API nội bộ chỉ đọc (không sở hữu start/stop, không có trong hồ sơ module)">'+pillText+'</span>'
+      :'<button class="pill '+(m.on?'on':'off')+'" title="'+(m.manualOff?'Tắt tay trong hồ sơ — cấp ưu tiên không tự bật lại. ':'' )+(m.file?('Ghi hồ sơ '+m.file):'Gọi trực tiếp trong tab')+'" onclick="toggleMod(this,\\''+esc(actor)+'\\',\\''+esc(m.id)+'\\','+(!m.on)+')">'+pillText+'</button>';
     const starred=userPins.has(m.id);
     const starBtn=m.pinned?'':'<button class="star'+(starred?' on':'')+'" title="'+(starred?'Bỏ ghim khỏi Chính':'Ghim lên Chính')+'" onclick="togglePin(\\''+esc(m.id)+'\\')">'+(starred?'★':'☆')+'</button>';
-    return '<tr><td class="name" title="'+esc(m.g)+'">'+starBtn+esc(m.k)+'</td><td class="ctrl">'+ctrl+'</td><td class="reason" title="'+esc(m.r)+'">'+esc(m.r||'—')+'</td></tr>';
+    const tierChip=m.tier?'<span class="tier p'+m.tier+'" title="'+esc(TIER_LABEL[m.tier]||'')+'">P'+m.tier+'</span>':'';
+    const lockChip=m.noTouch?'<span class="lock" title="Bảy hệ cấm chạm — chấm đỏ ở đây cố ý để sáng, automation không đụng">🔒 KHÓA</span>':'';
+    return '<tr><td class="name" title="'+esc(m.g+(m.file?' · '+m.file:''))+'">'+starBtn+tierChip+esc(m.k)+lockChip+'</td><td class="ctrl">'+ctrl+'</td><td class="reason" title="'+esc(m.r)+'">'+esc(humanReason(m.r)||'—')+'</td></tr>';
   }).join('');
 }
 function render(){
@@ -1012,6 +1076,8 @@ function render(){
       hpBadge,
       bossBadge,
       '<span class="badge">'+activeCount+'/'+total+' đang BẬT</span>',
+      (function(){const tc=tierCounts(c);const tt=c.priority&&c.priority.tiers?c.priority.tiers:null;
+        return [1,2,3].map(t=>'<span class="badge" title="'+esc(TIER_LABEL[t])+(tt?' · tổng '+tt[t]+' module trong cấp':'')+'"><span class="tier p'+t+'">P'+t+'</span>'+tc[t].on+'/'+tc[t].total+' BẬT</span>').join('');})(),
       evBadge,
       c.nightTqOnly?'<span class="badge night">Đêm chỉ TQ</span>':'',
       errBadge,
@@ -1024,13 +1090,21 @@ function render(){
       if(q&&!(m.k+' '+m.g+' '+m.r).toLowerCase().includes(q))return false;
       return true;
     });
-    const mainList=list.filter(m=>m.pinned||userPins.has(m.id));
-    const otherList=list.filter(m=>!m.pinned&&!userPins.has(m.id));
-    const otherOpen=Boolean(q)||openOthers.has(c.actor);
-    const mainHtml='<div class="sec-title">Chính ('+mainList.length+')</div><table>'+(mainList.length?renderRows(c.actor,mainList):'<tr><td class="reason">Không có module chính phù hợp bộ lọc.</td></tr>')+'</table>';
-    const otherHtml=otherList.length
-      ?'<details class="other"'+(otherOpen?' open':'')+' ontoggle="onOtherToggle(\\''+esc(c.actor)+'\\',this.open)"><summary>Khác ('+otherList.length+')</summary><table>'+renderRows(c.actor,otherList)+'</table></details>'
-      :'';
+    const tcAll=tierCounts(c);
+    const byPin=(a,b)=>((b.pinned||userPins.has(b.id))?1:0)-((a.pinned||userPins.has(a.id))?1:0);
+    const tierSection=t=>{
+      const rows=list.filter(m=>m.tier===t).sort(byPin);
+      if(!rows.length&&!tcAll[t].total)return '';
+      const head=esc(TIER_LABEL[t])+' <span class="cnt">· '+tcAll[t].on+'/'+tcAll[t].total+' BẬT'+(rows.length!==tcAll[t].total?' · hiện '+rows.length:'')+'</span>';
+      const body='<table>'+(rows.length?renderRows(c.actor,rows):'<tr><td class="reason">Không có module nào trong cấp này khớp bộ lọc.</td></tr>')+'</table>';
+      // P1/P2 always visible (they own the scene); P3 folds away unless searching/opened.
+      if(t===3)return '<details class="other"'+((q||openOthers.has(c.actor))?' open':'')+' ontoggle="onOtherToggle(\\''+esc(c.actor)+'\\',this.open)"><summary>'+head+'</summary>'+body+'</details>';
+      return '<div class="sec-title">'+head+'</div>'+body;
+    };
+    const unranked=list.filter(m=>!m.tier).sort(byPin);
+    const mainHtml=[1,2,3].map(tierSection).join('')
+      +(unranked.length?'<div class="sec-title">Chưa xếp cấp <span class="cnt">· '+unranked.filter(m=>m.on).length+'/'+unranked.length+' BẬT (API nội bộ / build cũ)</span></div><table>'+renderRows(c.actor,unranked)+'</table>':'');
+    const otherHtml='';
     const standoffBtn=rk&&rk.canToggleStandoff?'<button class="qbtn" title="Đổi tầm giữ vòng xa (310 ↔ 240)" onclick="toggleMod(this,\\''+esc(c.actor)+'\\',\\'standoff310\\','+(!rk.standoff310)+')">'+(rk.standoff310?'310→240':'240→310')+'</button>':'';
     // Only draw the self-firing switch when the tab actually reports auto state,
     // otherwise an old build would accept configure({auto:true}) and do nothing.
@@ -1057,6 +1131,8 @@ function render(){
     return '<div class="card">'
       +'<div class="card-head"><div class="who"><strong>'+esc(c.name||'Nhân vật')+'</strong><span class="aid">ID '+esc(c.actor)+'</span></div>'+actions+'</div>'
       +'<div class="badges">'+badges+'</div>'
+      +leaseLine(c)
+      +(c.noTouchLabel?'<div class="notouch-line">🔒 7 hệ khóa, không đụng: '+esc(c.noTouchLabel)+'</div>':'')
       +skillBar
       +'<div class="scroll" data-actor="'+esc(c.actor)+'">'+mainHtml+otherHtml+'</div>'
       +'</div>';
@@ -1191,5 +1267,5 @@ module.exports = {
   CDP_PORT, PRESET_DEFS, EVAL_EXPR,
   fetchJson, evalExprInTab, pollCharacters, runInActorTab,
   toggleModule, applyPreset, pressActorSkill, healActor,
-  buildAllOffExpr, readLatestBuildId
+  buildAllOffExpr, readLatestBuildId, applyProfileState, NO_TOUCH_FILE, NO_TOUCH_LABEL
 };
