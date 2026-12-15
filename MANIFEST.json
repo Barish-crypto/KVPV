@@ -1,12 +1,12 @@
 {
   "version": "1.0.0",
-  "buildId": "b1093e4a0d28",
+  "buildId": "f7fac16e89c7",
   "file": "KVPV_V1_FULL.js",
-  "sha256": "a699095143e7274bd7849e4d2b2f03bc064edf9fb3fdc441bf757f4170cdda2c",
+  "sha256": "483ea18e097ff2790521311ca6ef486b09b6be5909eb52383c8757a5528d89c2",
   "extension": {
     "file": "KVPV_V1_ESM.js",
-    "buildId": "9ea0d9aae2b7",
-    "sha256": "7e519be598e61a68a4f91c9262eda61cba42a9c5c665e3b24cce62c8496955ae"
+    "buildId": "eb790307deeb",
+    "sha256": "551a345e97fd581aa28e99e51e77c3c887a72f25d879b8df2795a86457e23c15"
   },
   "rustCore": {
     "abi": 1,
@@ -135,7 +135,6 @@
     "90-self-invincibility.js",
     "00-module-scenarios.js",
     "91-free-tq-rewards.js",
-    "92-recursive-cast.js",
     "93-freeze-heal.js"
   ],
   "embeddedModules": [
@@ -289,7 +288,6 @@
     "65-marry-arena.js",
     "90-self-invincibility.js",
     "00-module-scenarios.js",
-    "91-free-tq-rewards.js",
-    "92-recursive-cast.js"
+    "91-free-tq-rewards.js"
   ]
 }
