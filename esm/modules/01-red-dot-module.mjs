@@ -1155,15 +1155,17 @@ export function initialize() {
   (__captureESMFunction((__esmLocal0 = (() => {
     'use strict';
     const W = window, old = __getKVPV9();
+    // Client sea_login_award FitActIdToDatas[act]=[fcId,[rpId]] and the lit
+    // dot is rpId (cfg[1][0]); keying by fcId left Phúc Lợi lit forever.
     const loginAwardDefs = new Map([
-      [389, { act: 101, kind: 'daily' }], [432, { act: 201, kind: 'daily' }],
-      [482, { act: 301, kind: 'daily' }], [483, { act: 401, kind: 'daily' }],
-      [551, { act: 501, kind: 'daily' }], [747, { act: 601, kind: 'daily' }],
-      [748, { act: 701, kind: 'daily' }], [749, { act: 801, kind: 'daily' }],
-      [1181, { act: 901, kind: 'daily' }], [1182, { act: 1001, kind: 'daily' }],
-      [1183, { act: 1101, kind: 'daily' }], [1184, { act: 1201, kind: 'daily' }],
-      [1422, { act: 1301, kind: 'daily' }], [1423, { act: 1401, kind: 'daily' }],
-      [1424, { act: 1501, kind: 'daily' }], [586, { act: 10001, kind: 'hq' }]
+      [418, { act: 101, kind: 'daily' }], [453, { act: 201, kind: 'daily' }],
+      [494, { act: 301, kind: 'daily' }], [495, { act: 401, kind: 'daily' }],
+      [496, { act: 501, kind: 'daily' }], [767, { act: 601, kind: 'daily' }],
+      [768, { act: 701, kind: 'daily' }], [769, { act: 801, kind: 'daily' }],
+      [1238, { act: 901, kind: 'daily' }], [1239, { act: 1001, kind: 'daily' }],
+      [1240, { act: 1101, kind: 'daily' }], [1241, { act: 1201, kind: 'daily' }],
+      [1390, { act: 1301, kind: 'daily' }], [1391, { act: 1401, kind: 'daily' }],
+      [1392, { act: 1501, kind: 'daily' }], [595, { act: 10001, kind: 'hq' }]
     ]);
     const loginAwardIds = new Set(loginAwardDefs.keys());
     // Free claim-only systems added from the verified client bundle. Every entry maps a
@@ -1180,7 +1182,7 @@ export function initialize() {
       [251, 'campScoreAward'], [109, 'ttiJoinAward'], [125, 'ttiJoinAward'],
       [1510, 'bossFirstKill'], [1511, 'bossFirstKill'], [1512, 'bossFirstKill'],
       [1557, 'fourSymbolStage'], [283, 'csmReward'], [318, 'weekSinglePay'],
-      [326, 'vipAward'], [333, 'happyAward'], [653, 'maThanRankAward'],
+      [326, 'vipAward'], [333, 'happyAward'], [653, 'maThanRankAward'], [258, 'monthCard'],
       [1453, 'marryPassTask'], [1454, 'marryPassTask'], [1456, 'marryPassLv'],
       [1461, 'recallAward'], [1462, 'recallAward'],
       // Direct-buy packs: rp lit only when getBuyStateById(id)==1 (already
@@ -1188,7 +1190,7 @@ export function initialize() {
       ...[182, 183, 184, 479, 480, 648, 649, 650, 651, 652, 679, 778, 779, 780,
         781, 820, 821, 833, 834, 835, 836, 837, 838, 839, 1067]
         .map(id => [id, 'directBuyClaim']),
-      ...[258, 410, 523, 524, 571, 789, 790, 791, 1265, 1266, 1267, 1268, 1485, 1486, 1487, 596]
+      ...[348, 447, 530, 531, 532, 704, 705, 706, 1090, 1091, 1092, 1093, 1279, 1280, 1281, 594]
         .map(__captureESMFunction((__esmLocal515 = (id => [id, 'festivalTask'])), "")),
       ...[288, 289, 290, 291, 292, 293, 294, 296].map(__captureESMFunction((__esmLocal532 = (id => [id, 'currentType'])), ""))
     ]);
@@ -1292,13 +1294,13 @@ export function initialize() {
       [383, { name: 'Tiên Duyên – Nhận quà Cây Tiền đã mở', module: 'esm/01-red-dot-module.mjs', route: 'native GetMarryRewardCardReward only for an active, claimable owned card; never buy a card', automatic: true }],
       [394, { name: 'Red dot đăng nhập lần đầu', module: '', route: 'thiếu handler; chỉ là cờ onboarding', automatic: false }], [559, { name: 'Thần Thú có thể cường hóa hoặc đổi trang bị', module: 'esm/01-red-dot-module.mjs', route: 'chỉ cường hóa nhanh qua native anmlSptStrth([animalId]) khi có sẵn Tinh Thạch Thú Linh đủ cho một lượt; không tự đổi hoặc trang bị vật phẩm', automatic: true }], [606, { name: 'Thẻ Tuần Phúc Lợi – Nhận thưởng đã tích lũy', module: 'esm/01-red-dot-module.mjs', route: 'red dot 606; native GetWeekCardReward() only when active week card and claimable count > 0; wait for card-state ACK; never open or purchase', automatic: true }], [1003, { name: 'Red dot đăng nhập lần đầu', module: '', route: 'thông báo onboarding', automatic: false }], [1459, { name: 'Thông báo TikTok', module: '', route: 'không phải tác vụ game tự động', automatic: false }],
       [646, { name: 'Phụ Hồn Phi Phong', module: 'esm/01-red-dot-module.mjs', route: 'native refLv theo từng loại; kiểm tra vật phẩm và cấp; chờ server ACK', automatic: true }], [27, { name: 'Phụ Hồn Thần Binh', module: 'esm/01-red-dot-module.mjs', route: 'native refLv theo từng loại; kiểm tra vật phẩm và cấp; chờ server ACK', automatic: true }],
-      [22, { name: 'Tăng cấp/Kỹ năng Thần Binh', module: '', route: 'tắt theo chính sách người dùng', automatic: false }], [641, { name: 'Tăng cấp/Kỹ năng Thần Binh', module: '', route: 'tắt theo chính sách người dùng', automatic: false }],
-      [642, { name: 'Ảo Hóa Thần Binh – Trân', module: 'esm/01-red-dot-module.mjs', route: 'native mgcLv([showId]); only eligible Trân-tier item and owned materials; await model ACK', automatic: true }], [643, { name: 'Ảo Hóa Thần Binh – Cực', module: 'esm/01-red-dot-module.mjs', route: 'native mgcLv([showId]); only eligible Cực-tier item and owned materials; await model ACK', automatic: true }], [644, { name: 'Ảo Hóa Thần Binh – Huyền', module: 'esm/01-red-dot-module.mjs', route: 'native mgcLv([showId]); only eligible Huyền-tier item and owned materials; await model ACK', automatic: true }], [645, { name: 'Ảo Hóa Thần Binh – Điển', module: 'esm/01-red-dot-module.mjs', route: 'native mgcLv([showId]); only eligible Điển-tier item and owned materials; await model ACK', automatic: true }], [955, { name: 'Ảo Hóa Thần Binh – Tàng', module: 'esm/01-red-dot-module.mjs', route: 'native mgcLv([showId]); only eligible Tàng-tier item and owned materials; await model ACK', automatic: true }],
+      [22, { name: 'Tăng cấp/Kỹ năng Thần Binh', module: '', route: 'tắt theo chính sách người dùng', automatic: false }], [641, { name: 'Tăng cấp/Kỹ năng Phi Phong', module: '', route: 'tắt theo chính sách người dùng', automatic: false }],
+      [642, { name: 'Ảo Hóa Phi Phong – Trân', module: 'esm/01-red-dot-module.mjs', route: 'native cloak mgcLv([showId]); only eligible Trân-tier item and owned materials; await model ACK', automatic: true }], [643, { name: 'Ảo Hóa Phi Phong – Cực', module: 'esm/01-red-dot-module.mjs', route: 'native mgcLv([showId]); only eligible Cực-tier item and owned materials; await model ACK', automatic: true }], [644, { name: 'Ảo Hóa Phi Phong – Huyền', module: 'esm/01-red-dot-module.mjs', route: 'native cloak mgcLv([showId]); only eligible Huyền-tier item and owned materials; await model ACK', automatic: true }], [645, { name: 'Ảo Hóa Phi Phong – Điển', module: 'esm/01-red-dot-module.mjs', route: 'native cloak mgcLv([showId]); only eligible Điển-tier item and owned materials; await model ACK', automatic: true }], [955, { name: 'Ảo Hóa Phi Phong – Tàng', module: 'esm/01-red-dot-module.mjs', route: 'native cloak mgcLv([showId]); only eligible Tàng-tier item and owned materials; await model ACK', automatic: true }],
       [23, { name: 'Ảo Hóa Thần Binh – Trân (ID cũ)', module: 'esm/01-red-dot-module.mjs', route: 'native mgcLv([showId]); legacy red ID for Trân; wait for model ACK', automatic: true }], [24, { name: 'Ảo Hóa Thần Binh – Cực (ID cũ)', module: 'esm/01-red-dot-module.mjs', route: 'native mgcLv([showId]); legacy red ID for Cực; wait for model ACK', automatic: true }], [25, { name: 'Ảo Hóa Thần Binh – Huyền (ID cũ)', module: 'esm/01-red-dot-module.mjs', route: 'native mgcLv([showId]); legacy red ID for Huyền; wait for model ACK', automatic: true }], [26, { name: 'Ảo Hóa Thần Binh – Điển (ID cũ)', module: 'esm/01-red-dot-module.mjs', route: 'native mgcLv([showId]); legacy red ID for Điển; wait for model ACK', automatic: true }], [872, { name: 'Ảo Hóa Thần Binh – Tàng (ID cũ)', module: 'esm/01-red-dot-module.mjs', route: 'native mgcLv([showId]); legacy red ID for Tàng; wait for model ACK', automatic: true }],
       [33, { name: 'Phụ Hồn Linh Dực', module: 'esm/01-red-dot-module.mjs', route: 'native refineLev theo từng loại; kiểm tra vật phẩm và cấp; chờ server ACK', automatic: true }], [29, { name: 'Ảo Hóa Linh Dực loại 3', module: 'esm/01-red-dot-module.mjs', route: 'native quality-tier illusion handler; owned materials and SVIP limit required; wait for server ACK; no purchases', automatic: true }], [30, { name: 'Ảo Hóa Linh Dực loại 4', module: 'esm/01-red-dot-module.mjs', route: 'native quality-tier illusion handler; owned materials and SVIP limit required; wait for server ACK; no purchases', automatic: true }], [31, { name: 'Ảo Hóa Linh Dực loại 5', module: 'esm/01-red-dot-module.mjs', route: 'native quality-tier illusion handler; owned materials and SVIP limit required; wait for server ACK; no purchases', automatic: true }], [32, { name: 'Ảo Hóa Linh Dực loại 6', module: 'esm/01-red-dot-module.mjs', route: 'native quality-tier illusion handler; owned materials and SVIP limit required; wait for server ACK; no purchases', automatic: true }], [871, { name: 'Ảo Hóa Linh Dực loại 7', module: 'esm/01-red-dot-module.mjs', route: 'native quality-tier illusion handler; owned materials and SVIP limit required; wait for server ACK; no purchases', automatic: true }], [28, { name: 'Tăng cấp/Kỹ năng Linh Dực', module: '', route: 'tắt theo chính sách người dùng', automatic: false }],
       [148, { name: 'Phụ Hồn Thời Trang', module: 'esm/01-red-dot-module.mjs', route: 'native addFashRefine theo từng loại; kiểm tra vật phẩm và cấp; chờ server ACK', automatic: true }], [145, { name: 'Ảo Hóa Thời Trang loại 3', module: 'esm/01-red-dot-module.mjs', route: 'native quality-tier illusion handler; owned materials and SVIP limit required; wait for server ACK; no purchases', automatic: true }], [144, { name: 'Ảo Hóa Thời Trang loại 4', module: 'esm/01-red-dot-module.mjs', route: 'native quality-tier illusion handler; owned materials and SVIP limit required; wait for server ACK; no purchases', automatic: true }], [146, { name: 'Ảo Hóa Thời Trang loại 5', module: 'esm/01-red-dot-module.mjs', route: 'native quality-tier illusion handler; owned materials and SVIP limit required; wait for server ACK; no purchases', automatic: true }], [147, { name: 'Ảo Hóa Thời Trang loại 6', module: 'esm/01-red-dot-module.mjs', route: 'native quality-tier illusion handler; owned materials and SVIP limit required; wait for server ACK; no purchases', automatic: true }], [873, { name: 'Ảo Hóa Thời Trang loại 7', module: 'esm/01-red-dot-module.mjs', route: 'native quality-tier illusion handler; owned materials and SVIP limit required; wait for server ACK; no purchases', automatic: true }],
       [155, { name: 'Phụ Hồn Linh Tí', module: 'esm/01-red-dot-module.mjs', route: 'native addHandRefine theo từng loại; kiểm tra vật phẩm và cấp; chờ server ACK', automatic: true }], [152, { name: 'Ảo Hóa Linh Tí loại 3', module: 'esm/01-red-dot-module.mjs', route: 'native quality-tier illusion handler; owned materials and SVIP limit required; wait for server ACK; no purchases', automatic: true }], [151, { name: 'Ảo Hóa Linh Tí loại 4', module: 'esm/01-red-dot-module.mjs', route: 'native quality-tier illusion handler; owned materials and SVIP limit required; wait for server ACK; no purchases', automatic: true }], [153, { name: 'Ảo Hóa Linh Tí loại 5', module: 'esm/01-red-dot-module.mjs', route: 'native quality-tier illusion handler; owned materials and SVIP limit required; wait for server ACK; no purchases', automatic: true }], [154, { name: 'Ảo Hóa Linh Tí loại 6', module: 'esm/01-red-dot-module.mjs', route: 'native quality-tier illusion handler; owned materials and SVIP limit required; wait for server ACK; no purchases', automatic: true }], [874, { name: 'Ảo Hóa Linh Tí loại 7', module: 'esm/01-red-dot-module.mjs', route: 'native quality-tier illusion handler; owned materials and SVIP limit required; wait for server ACK; no purchases', automatic: true }], [150, { name: 'Tăng cấp Linh Tí', module: '', route: 'tắt theo chính sách người dùng', automatic: false }],
-      [688, { name: 'Ảo Hóa Phi Phong – Trân', module: 'esm/01-red-dot-module.mjs', route: 'native mgcLv([showId]); tier gate, owned material and SVIP limit; wait for ACK', automatic: true }], [689, { name: 'Ảo Hóa Phi Phong – Cực', module: 'esm/01-red-dot-module.mjs', route: 'native mgcLv([showId]); tier gate, owned material and SVIP limit; wait for ACK', automatic: true }], [690, { name: 'Ảo Hóa Phi Phong – Huyền', module: 'esm/01-red-dot-module.mjs', route: 'native mgcLv([showId]); tier gate, owned material and SVIP limit; wait for ACK', automatic: true }], [691, { name: 'Ảo Hóa Phi Phong – Điển', module: 'esm/01-red-dot-module.mjs', route: 'native mgcLv([showId]); tier gate, owned material and SVIP limit; wait for ACK', automatic: true }], [8, { name: 'Ảo Hóa Thú Cưỡi tăng bậc', module: 'esm/01-red-dot-module.mjs', route: 'native riseRideMgcShow(id), giữ điều kiện vật phẩm và SVIP; chờ server ACK', automatic: true }], [10, { name: 'Ảo Hóa Linh Thú (ID cũ)', module: '', route: 'ID cũ sai mapping; giữ tắt, dùng red dot 4', automatic: false }],
+      [688, { name: 'Ảo Hóa Hóa Linh – Trân', module: '', route: 'chưa trace RPC Hóa Linh trong client; catalog-only, không chạy nhầm model Phi Phong', automatic: false }], [689, { name: 'Ảo Hóa Hóa Linh – Cực', module: '', route: 'chưa trace RPC Hóa Linh trong client; catalog-only, không chạy nhầm model Phi Phong', automatic: false }], [690, { name: 'Ảo Hóa Hóa Linh – Huyền', module: '', route: 'chưa trace RPC Hóa Linh trong client; catalog-only, không chạy nhầm model Phi Phong', automatic: false }], [691, { name: 'Ảo Hóa Hóa Linh – Điển', module: '', route: 'chưa trace RPC Hóa Linh trong client; catalog-only, không chạy nhầm model Phi Phong', automatic: false }], [8, { name: 'Ảo Hóa Thú Cưỡi tăng bậc', module: 'esm/01-red-dot-module.mjs', route: 'native riseRideMgcShow(id), giữ điều kiện vật phẩm và SVIP; chờ server ACK', automatic: true }], [10, { name: 'Ảo Hóa Linh Thú (ID cũ)', module: '', route: 'ID cũ sai mapping; giữ tắt, dùng red dot 4', automatic: false }],
       [9, { name: 'Kỹ năng tiến cấp Thú Cưỡi', module: '', route: 'giữ nguyên, chưa được yêu cầu tự động', automatic: false }], [11, { name: 'Kỹ năng tiến cấp Thú Cưỡi', module: '', route: 'giữ nguyên, chưa được yêu cầu tự động', automatic: false }],
       [12, { name: 'Tiến cấp Thú Cưỡi – Chúc Phúc', module: 'esm/01-red-dot-module.mjs', route: 'ưu tiên red dot 12; ép cờ bollZiDong=false trước khi gọi rankRide để game không tự mua đá bằng KNB; chỉ chạy khi đủ vật liệu miễn phí trong túi; chờ ACK', automatic: false }],
       [13, { name: 'Tu Luyện Thú Cưỡi', module: 'esm/01-red-dot-module.mjs', route: 'native riseRideRefine([type,0]); kiểm tra nguyên liệu/cấp và chờ ACK', automatic: false }],
@@ -2603,7 +2605,9 @@ export function initialize() {
     }
     __esmLocal56 = runXianfuAppearance;
 
-    const weaponIllusionTiers = new Map([[23, 3], [642, 3], [24, 4], [643, 4], [25, 5], [644, 5], [26, 6], [645, 6], [872, 7], [955, 7]]);
+    // Client: Thần Binh ảo hóa 23/24/25/26/872; Phi Phong 642/643/644/645/955
+    // (cloak below); Hóa Linh 688-691 has no verified RPC here, catalog-only.
+    const weaponIllusionTiers = new Map([[23, 3], [24, 4], [25, 5], [26, 6], [872, 7]]);
     const weaponIllusionNames = { 3: 'Trân', 4: 'Cực', 5: 'Huyền', 6: 'Điển', 7: 'Tàng' };
     function weaponIllusionState(redId) {
       const tier = weaponIllusionTiers.get(Number(redId)), m = W._Ba?._M4?._HJ?.inst, cfg = W._ft?._r$?.ins, bag = W._Ba?._Ic?._aQ?.ins, rpc = W._Ba?._M4?._j6t?.inst;
@@ -2647,7 +2651,7 @@ export function initialize() {
       wing: { ids: [29, 30, 31, 32, 871], tiers: [3, 4, 5, 6, 7], model: __captureESMFunction((__esmLocal70 = (() => W._Ba?._RJ?._DJ?.ins)), "model"), cfg: __captureESMFunction((__esmLocal71 = (() => W._ft?._PZ?.ins)), "cfg"), rpc: __captureESMFunction((__esmLocal72 = (() => W._Ba?._RJ?._R6t?.ins)), "rpc"), method: 'magicLev', list: __captureESMFunction((__esmLocal73 = (m => m?.huanhuaLs)), "list"), info: __captureESMFunction((__esmLocal74 = ((m, id) => m?.huanhuaLs?.get?.(id))), "info"), getRows: __captureESMFunction((__esmLocal75 = ((c, t) => c?.getSkinCfgByType?.(t) || [])), "getRows"), getCfg: __captureESMFunction((__esmLocal76 = ((c, id, lv) => c?.getHuanhuaCfgByIdAndLv?.(id, lv))), "getCfg"), cost: __captureESMFunction((__esmLocal77 = ((m, row, current) => m?._cqt?.(current))), "cost"), eligibility: __captureESMFunction((__esmLocal78 = ((m, id, lv, e) => m?._Hyt?.(id, lv, e?.[2] || false, Number(e?.[3] || 0)) === true)), "eligibility") },
       fashion: { ids: [145, 144, 146, 147, 873], tiers: [3, 4, 5, 6, 7], model: __captureESMFunction((__esmLocal79 = (() => W._Ba?._KJ?._qJ?.inst)), "model"), cfg: __captureESMFunction((__esmLocal80 = (() => W._ft?._Eqt?.ins)), "cfg"), rpc: __captureESMFunction((__esmLocal81 = (() => W._Ba?._KJ?._Ejt?.inst)), "rpc"), method: 'addFashMgcShow', list: __captureESMFunction((__esmLocal82 = (m => m?.fashInfo?.[4])), "list"), info: __captureESMFunction((__esmLocal83 = ((m, id) => m?.getMgcShowInfoById?.(id))), "info"), getRows: __captureESMFunction((__esmLocal84 = ((c, t) => c?.getCfgsByQuality?.(t) || [])), "getRows"), getCfg: __captureESMFunction((__esmLocal85 = ((c, id, lv) => c?.getCfgByShowIdAndLevel?.(id, lv))), "getCfg"), cost: __captureESMFunction((__esmLocal86 = ((m, row) => m?.getActLst?.(row))), "cost"), eligibility: __captureESMFunction((__esmLocal87 = (() => true)), "eligibility") },
       arm: { ids: [152, 151, 153, 154, 874], tiers: [3, 4, 5, 6, 7], model: __captureESMFunction((__esmLocal88 = (() => W._Ba?._UJ?._XJ?.ins)), "model"), cfg: __captureESMFunction((__esmLocal89 = (() => W._ft?._VKt?.ins)), "cfg"), rpc: __captureESMFunction((__esmLocal90 = (() => W._Ba?._UJ?._Ujt?.ins)), "rpc"), method: 'addHandMagShow', list: __captureESMFunction((__esmLocal91 = (m => m?.handInfo?.[4])), "list"), info: __captureESMFunction((__esmLocal92 = ((m, id) => m?.getMagicShowInfoById?.(id))), "info"), getRows: __captureESMFunction((__esmLocal93 = ((c, t) => c?.getCfgsByQuality?.(t) || [])), "getRows"), getCfg: __captureESMFunction((__esmLocal94 = ((c, id, lv) => c?.getCfgByShowIdAndLevel?.(id, lv))), "getCfg"), cost: __captureESMFunction((__esmLocal95 = ((m, row, current) => m?._NKt?.(row))), "cost"), eligibility: __captureESMFunction((__esmLocal96 = (() => true)), "eligibility") },
-      cloak: { ids: [688, 689, 690, 691], tiers: [3, 4, 5, 6], model: __captureESMFunction((__esmLocal97 = (() => W._Ba?._JJ?._QJ?.inst)), "model"), cfg: __captureESMFunction((__esmLocal98 = (() => W._ft?._o$?.ins)), "cfg"), rpc: __captureESMFunction((__esmLocal99 = (() => W._Ba?._JJ?._Oun?.inst)), "rpc"), method: 'mgcLv', list: __captureESMFunction((__esmLocal100 = (m => m?.hhuaLst)), "list"), info: __captureESMFunction((__esmLocal101 = ((m, id) => m?.getMgcShowInfoById?.(id) || m?.hhuaLst?.get?.(id))), "info"), getRows: __captureESMFunction((__esmLocal102 = ((c, t) => c?.getSkinCfgByType?.(t) || [])), "getRows"), getCfg: __captureESMFunction((__esmLocal103 = ((c, id, lv) => c?.getHuanhuaCfgByIdAndLev?.(id, lv) || c?.getCfgByIdAndLv?.(id, lv))), "getCfg"), cost: __captureESMFunction((__esmLocal104 = ((m, row, current) => m?._cqt?.(current))), "cost"), eligibility: __captureESMFunction((__esmLocal105 = ((m, id, lv, e) => m?._Hyt?.(id, lv, e?.[2] || false, Number(e?.[3] || 0)) === true)), "eligibility") }
+      cloak: { ids: [642, 643, 644, 645, 955], tiers: [3, 4, 5, 6, 7], model: __captureESMFunction((__esmLocal97 = (() => W._Ba?._JJ?._QJ?.inst)), "model"), cfg: __captureESMFunction((__esmLocal98 = (() => W._ft?._o$?.ins)), "cfg"), rpc: __captureESMFunction((__esmLocal99 = (() => W._Ba?._JJ?._Oun?.inst)), "rpc"), method: 'mgcLv', list: __captureESMFunction((__esmLocal100 = (m => m?.hhuaLst)), "list"), info: __captureESMFunction((__esmLocal101 = ((m, id) => m?.getMgcShowInfoById?.(id) || m?.hhuaLst?.get?.(id))), "info"), getRows: __captureESMFunction((__esmLocal102 = ((c, t) => c?.getSkinCfgByType?.(t) || [])), "getRows"), getCfg: __captureESMFunction((__esmLocal103 = ((c, id, lv) => c?.getHuanhuaCfgByIdAndLev?.(id, lv) || c?.getCfgByIdAndLv?.(id, lv))), "getCfg"), cost: __captureESMFunction((__esmLocal104 = ((m, row, current) => m?._cqt?.(current))), "cost"), eligibility: __captureESMFunction((__esmLocal105 = ((m, id, lv, e) => m?._Hyt?.(id, lv, e?.[2] || false, Number(e?.[3] || 0)) === true)), "eligibility") }
     };
     const appearanceIllusionName = { wing: 'Linh Dực', fashion: 'Thời Trang', arm: 'Linh Tí', cloak: 'Phi Phong' };
     function appearanceIllusionState(kind, redId) {
@@ -2803,7 +2807,9 @@ export function initialize() {
 
     // Daily and weekly reward, check-in, and login-award handlers.
     function blessingContext() {
-      return !!W._Ba?._$a?.SceneUtil && W._Ba?._$a?._yo?.ins?.isInMission !== true &&
+      // Entry rqEtScene from inside another instance only earns the
+      // "Trong phó bản không thể đổi" banner; require common, non-far-ring.
+      return W._Ba?._$a?.SceneUtil?.isCommonScene === true && !inFarRing() && W._Ba?._$a?._yo?.ins?.isInMission !== true &&
         W._Ba?._rJ?._O$?.ins?.isDead !== true && !W.KVPV?.core?.scene?.status?.()?.owner &&
         W.KVPV?.stageGuard?.isLocked?.() !== true && !__getKVPV6()?.hold?.();
     }
@@ -2993,7 +2999,7 @@ export function initialize() {
       const act = Number(def.act);
       const activeAct = Number(def.kind === 'hq' ? model._cts : model._fts);
       const table = def.kind === 'hq' ? activity?.FitActIdToDatasHQ : activity?.FitActIdToDatas;
-      if (!table?.[act] || Number(table[act][0]) !== id) {
+      if (!table?.[act] || Number(table[act][1]?.[0]) !== id) {
         return { ready: false, reason: 'login_award_config_mismatch' };
       }
       if (activeAct !== act || W._Ba?._IY?._BY?.ins?.getActIsOpen?.(act) !== true) {
@@ -3563,10 +3569,9 @@ export function initialize() {
     __esmLocal195 = runPhucOa;
 
     function runRed389() {
-      if (S.phucOa.pending) return runPhucOa(389);
-      if (S.loginAwards.pending?.redId === 389) return runLoginAwards(389);
-      if (phucOaSkillChoice()) return runPhucOa(389);
-      return runLoginAwards(389);
+      // 389 is Phúc Oa Tiên Kỹ; the login-event dot is rpId 418 (fcId 389
+      // was the namespace mix-up that left Phúc Lợi lit).
+      return runPhucOa(389);
     }
     __esmLocal199 = runRed389;
 
@@ -3652,10 +3657,10 @@ export function initialize() {
         const day = Number(info?.[0] ?? m?.curDay);
         if (!m || !Number.isFinite(day) || typeof rpc?.getSeveDayAward !== 'function')
           return { ready: false, reason: 'waiting_login_7_day_data' };
-        const row = rows.find(__captureESMFunction((__esmLocal518 = (x => Number(x?.[0]) === day && Number(x?.[1]) === 0)), ""));
+        const row = rows.filter(x => Number(x?.[0]) <= day && Number(x?.[1]) === 0).sort((a, b) => Number(a[0]) - Number(b[0]))[0];
         if (!row) return { ready: false, reason: 'no_claimable_login_7_day_reward' };
-        return { ready: true, key: 'day:' + day, snapshot: this.snapshot(),
-          send: __captureESMFunction((__esmLocal519 = (() => rpc.getSeveDayAward(day))), "send") };
+        return { ready: true, key: 'day:' + Number(row[0]), snapshot: this.snapshot(),
+          send: __captureESMFunction((__esmLocal519 = (() => rpc.getSeveDayAward(Number(row[0])))), "send") };
       }
     });
 
@@ -3751,7 +3756,22 @@ export function initialize() {
       }
     });
 
-    const festivalClaimReds = [258, 410, 523, 524, 571, 789, 790, 791, 1265, 1266, 1267, 1268, 1485, 1486, 1487, 596];
+    // Thẻ tháng: client lights 258 when monCardInfo[3] has a state-1 row;
+    // claim getMonCardAward(rowId) (TzzF), never buy/renew.
+    freeClaimSpecs.set('monthCard', {
+      reds: [258],
+      snapshot() { const m = W._Ba?._dJ?._pJ?.instance; return JSON.stringify(m?.monCardInfo?.[3] || []); },
+      state() {
+        const m = W._Ba?._dJ?._pJ?.instance, rpc = W._Ba?._dJ?._N6t?.instance;
+        const rows = Array.isArray(m?.monCardInfo?.[3]) ? m.monCardInfo[3] : [];
+        if (!m || typeof rpc?.getMonCardAward !== 'function') return { ready: false, reason: 'waiting_month_card_data' };
+        const row = rows.find(r => Number(r?.[1]) === 1);
+        if (!row) return { ready: false, reason: 'no_claimable_month_card' };
+        return { ready: true, redId: 258, key: 'moncard:' + Number(row[0]), snapshot: this.snapshot(),
+          send: () => freeClaimSend(rpc, 'getMonCardAward', [Number(row[0])], 'TzzF') };
+      }
+    });
+    const festivalClaimReds = [348, 447, 530, 531, 532, 704, 705, 706, 1090, 1091, 1092, 1093, 1279, 1280, 1281, 594];
     freeClaimSpecs.set('festivalTask', {
       reds: festivalClaimReds,
       snapshot() {
@@ -4190,6 +4210,7 @@ export function initialize() {
       skyTower: { name: 'Tháp Thiên – Nhận điểm nhiệm vụ', route: 'native c2sGetPoint / TuNm only for taskInfo state 1 in active event 147; wait for task state ACK; no next-layer or purchase RPC' },
       passGift: { name: 'Lật Thẻ – Nhận quà vượt ải', route: 'native c_getPassLevelGiftReward / TXhU for claimable pass levels only; wait for reward-state ACK; no paid pass' },
       parkour: { name: 'Parkour – Nhận quà thành tích', route: 'native getParkourLevelReward / TzbR only when the client marks a level reward claimable; wait for parkour state ACK; no paid retry' },
+      monthCard: { name: 'Phúc lợi – Thẻ tháng', route: 'native getMonCardAward(rowId) / TzzF for state-1 monCardInfo rows only; wait for monCardInfo ACK; never buy or renew' },
       festivalTask: { name: 'Sự kiện – Nhận thưởng nhiệm vụ điểm', route: 'native GetFestivalActivityScoreTaskReward / Tznq for state-1 score tasks only; wait for score-task info ACK; no rank or paid reward' },
       nodeReward: { name: 'Mốc phần thưởng – Nhận quà', route: 'native getAward / Tmee for claimable node rewards only; wait for model ACK; no purchase' },
       currentType: { name: 'Quà loại hiện tại – Nhận thưởng', route: 'native getAward / Tqjm only while the client reports a claimable current-type reward; wait for model ACK; no purchase' },
@@ -6591,13 +6612,14 @@ export function initialize() {
       register(372, { name: 'Cửu Tiêu Lệnh – Nhiệm vụ mùa hoàn thành', module: 'esm/01-red-dot-module.mjs', route: 'native getSeasonTaskReward(id) for completed state-1 tasks only; wait for task-list ACK; no target navigation', automatic: true, handler: __captureESMFunction((__esmLocal408 = (() => runJiuXiaoLing(372))), "handler") });
       register(321, { name: 'Cuối Tuần Vui Vẻ – Nhận quà tiêu phí', module: 'esm/01-red-dot-module.mjs', route: 'native _Ba._dCi._wCi.instance.getAward(id) for claimable rows only while weekend consume is active; wait for arr state ACK; no purchases', automatic: true, handler: runWeekendConsume });
       register(257, { name: 'Phúc lợi – Điểm danh ngày', module: 'esm/01-red-dot-module.mjs', route: 'native TocT only while signState allows today attendance; wait for sign-state ACK; do not claim cumulative milestones', automatic: true, handler: runDailyCheckin });
-      for (const id of loginAwardIds) register(id, { name: id === 389 ? 'Phúc Oa Tiên Kỹ / Quà Đăng Nhập' : 'Quà Đăng Nhập – Nhận thưởng tương ứng', module: 'esm/01-red-dot-module.mjs', route: 'native getFestivalLoginReward(id) only for active login-event rows in state 1; one reward per ACK; no recharge or purchases', automatic: true, handler: id === 389 ? runRed389 : __captureESMFunction((__esmLocal409 = (() => runLoginAwards(id))), "") });
+      for (const id of loginAwardIds) register(id, { name: 'Quà Đăng Nhập – Nhận thưởng tương ứng', module: 'esm/01-red-dot-module.mjs', route: 'native getFestivalLoginReward(id) only for active login-event rows in state 1; one reward per ACK; no recharge or purchases', automatic: true, handler: __captureESMFunction((__esmLocal409 = (() => runLoginAwards(id))), "") });
+      register(389, { name: 'Phúc Oa Tiên Kỹ', module: 'esm/01-red-dot-module.mjs', route: 'native Phúc Oa skill upgrade only with owned material; wait for ACK', automatic: true, handler: runRed389 });
       register(259, { name: 'Phúc lợi – Quà Online', module: 'esm/01-red-dot-module.mjs', route: 'native TBhT([id]) for one elapsed online reward at a time; wait for updateRewardReply ACK; no UI opening', automatic: true, handler: runOnlineReward });
       register(57, { name: 'Hằng Ngày – Treo Máy Hằng Yêu và Boss Hằng Ngày', module: 'esm/01-red-dot-module.mjs', route: 'native getXiangyaoReward([0]) after the daily monster kill threshold or ([1]) after the Boss Yêu Ma threshold; require remaining receive count and wait for receivedTimes server ACK; no purchase', automatic: true, handler: runDailyMonster });
       register(306, { name: 'Vòng Quay Nạp – Nhận mốc thưởng miễn phí', module: 'esm/01-red-dot-module.mjs', route: 'native getPayRewardReward() only for rewardList rows in claimable state; never call paid payRewardRun()', automatic: true, handler: runPayTurntableReward });
       register(346, { name: 'Vui Vẻ Cuồng Nhiệt – Nhận nhiệm vụ và mốc điểm', module: 'esm/01-red-dot-module.mjs', route: 'native getKuanghaiTaskAward(id) for completed tasks first; then getKuanghaiAward(id) for point milestones with state 1; wait for model ACK; no spending', automatic: true, handler: runHappyFrenzy });
       register(84, { name: 'Nhiệm vụ Tiên Phủ – nhận hoàn thành/mốc năng động', module: 'esm/01-red-dot-module.mjs', route: 'native getXianFuTaskAward([id]) or getXianFuActivaAward([index]); only completed tasks and reached milestones; await model ACK; no task teleport', automatic: true, handler: runXianfuTasks });
-      for (const [id, tier] of weaponIllusionTiers) register(id, { name: `Ảo Hóa Thần Binh – ${weaponIllusionNames[tier]}${id >= 642 ? '' : ' (ID cũ)'}`, module: 'esm/01-red-dot-module.mjs', route: `native Thần Binh mgcLv([showId]); use the matching ${weaponIllusionNames[tier]} tier red dot, validate native unlock/material gates, wait for model ACK`, automatic: true, handler: __captureESMFunction((__esmLocal410 = (() => runWeaponIllusion(id))), "handler") });
+      for (const [id, tier] of weaponIllusionTiers) register(id, { name: `Ảo Hóa Thần Binh – ${weaponIllusionNames[tier]}`, module: 'esm/01-red-dot-module.mjs', route: `native Thần Binh mgcLv([showId]); use the matching ${weaponIllusionNames[tier]} tier red dot, validate native unlock/material gates, wait for model ACK`, automatic: true, handler: __captureESMFunction((__esmLocal410 = (() => runWeaponIllusion(id))), "handler") });
       for (const kind of Object.keys(appearanceIllusionDefs)) { const d = appearanceIllusionDefs[kind]; for (let i = 0; i < d.ids.length; i++) { const id = d.ids[i], tier = d.tiers[i]; register(id, { name: `Ảo Hóa ${appearanceIllusionName[kind]} – ${weaponIllusionNames[tier]}`, module: 'esm/01-red-dot-module.mjs', route: `native ${d.method}; tier ${weaponIllusionNames[tier]}, native eligibility and owned material check, wait for model ACK; no purchases`, automatic: true, handler: __captureESMFunction((__esmLocal411 = (() => runAppearanceIllusion(kind, id))), "handler") }); } }
       for (const [id, name] of [[635, 'Ngoại Hình Tiên Phủ – Tăng cấp'], [636, 'Ngoại Hình Tiên Phủ – Kỹ năng feed'], [637, 'Ngoại Hình Tiên Phủ – Ảo Hóa'], [638, 'Ngoại Hình Tiên Phủ – Tu Luyện Phụ Hồn'], [817, 'Ngoại Hình Tiên Phủ – Kỹ năng Ảo Hóa']]) register(id, { name, module: 'esm/01-red-dot-module.mjs', route: ({ 635: 'native FeedXianFuShow; only owned material and wait for feed-level ACK', 636: 'native AddXianFuShowSkillLevel(skillId); require feed-level gate and wait for skill ACK', 637: 'native AddXianFuMagicShow(id); require owned material and SVIP gate; wait for show-level ACK', 638: 'native AddXianFuShowRefine(type,flag); use only owned material and wait for refine-level ACK', 817: 'native ActiveXianFuSkill(showId); require activated illusion, native level gate, and wait for skill ACK' })[id], automatic: true, handler: __captureESMFunction((__esmLocal412 = (() => runXianfuAppearance(id))), "handler") });
       for (const [id, name] of [[76, 'Tiên Phủ – Nhận Tụ Linh Trận'], [77, 'Tiên Phủ – Nhận Tụ Bảo Bồn'], [78, 'Tiên Phủ – Lò Luyện Đơn'], [85, 'Đồ Giám Dị Thú – Lam'], [86, 'Đồ Giám Dị Thú – Tím'], [87, 'Đồ Giám Dị Thú – Cam'], [88, 'Đồ Giám Dị Thú – Đỏ']]) register(id, { name, module: 'esm/01-red-dot-module.mjs', route: id === 76 || id === 77 ? 'native getBuildProduceAward when building status is 3; wait for building-state update, no red-dot signal required' : id === 78 ? 'claim finished furnace output, then makeItem max affordable quantity in recipe order; no purchase or instant-finish' : `native PromoteIllustratedHandbook for quality ${id - 85}; require next level and owned material`, automatic: true, handler: __captureESMFunction((__esmLocal413 = (() => runXianfu(id))), "handler") });

@@ -215,8 +215,10 @@ __esmLocal11=quota;
   // Thien Quan type-35 reads as common scene between waves; never start a
   // team room (EXP panel) from inside a far-ring stage.
   try{if(W.KVPV_FAR_SCOPE?.status?.()?.inside===true)return 'in_far_ring';}catch(_){}
-  if(W._Ba?._$a?.SceneUtil?.isCommonScene!==true)return 'not_common_scene';
+  // Mission before common: sessionSafe() must never treat an in-instance
+  // (non-common) scene as safe to create/join/start a team room.
   if(W._Ba?._$a?._yo?.ins?.isInMission===true)return 'in_mission';
+  if(W._Ba?._$a?.SceneUtil?.isCommonScene!==true)return 'not_common_scene';
   if(user()?.isDead===true)return 'actor_dead';
   if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return 'user_using_ui';
   if(q&&!['rảnh','ranh'].includes(String(q.job||'')))return 'daily_job_'+String(q.job||'unknown');

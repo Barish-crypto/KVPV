@@ -543,7 +543,7 @@ __esmLocal30=completeInfinite;
     // Infinite Beast is the top-priority job. It no longer waits for red-dot
     // progression or an idle Daily job; only the common-scene safety gate
     // remains before asking the native scene change.
-    if(W._Ba?._$a?.SceneUtil?.isCommonScene!==true){
+    if(W._Ba?._$a?.SceneUtil?.isCommonScene!==true||W._Ba?._$a?._yo?.ins?.isInMission===true||W.KVPV_FAR_SCOPE?.status?.()?.inside===true){
 
       S.reason='infinite_waiting_safe_common_scene';return true;
 
@@ -778,7 +778,7 @@ __esmLocal47=exit;
 
       if(now-S.lastEntry<60000){S.reason='entry_backoff';return;}
 
-      if(W._Ba?._$a?.SceneUtil?.isCommonScene!==true){S.reason='other_activity';return;}
+      if(W._Ba?._$a?.SceneUtil?.isCommonScene!==true||W._Ba?._$a?._yo?.ins?.isInMission===true||W.KVPV_FAR_SCOPE?.status?.()?.inside===true){S.reason='other_activity';return;}
 
       const next=readyTodo.find(__captureESMFunction((__esmLocal52=(q=>model()?.getMABossIsLive?.(q.row[4],q===d.boss?1:2,q.row[1])===true)),""));
 
