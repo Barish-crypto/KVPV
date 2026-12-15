@@ -1,10 +1,10 @@
 /* ===== KVPV SRC =====
  * Bật và tắt kiểu đánh theo map. KVPV_MODE.
  * Vào map xa thì start bộ đánh. Ra map thì trả về mặc định và syncMap.
- * Thiếu HitRun, actor chết, thiếu RANGE281 hoặc TH300 thì ghi START-BLOCKED và trả status lỗi, không ném ra ngoài làm gãy cả bundle.
+ * Thiếu HitRun, actor chết, thiếu RANGE281 hoặc Skill Package thì ghi START-BLOCKED và trả status lỗi, không ném ra ngoài làm gãy cả bundle.
  */
 /* ===== READ THIS FIRST (contributor notes) =====
- * Owns: một chủ duy nhất bật/tắt mode đánh (BOSS, BOSS_TH, BOSS_TH300, SCAN),
+ * Owns: một chủ duy nhất bật/tắt mode đánh (BOSS, BOSS_TH, BOSS_SKILL, SCAN),
  *   làm handoff boss ở vòng xa và chạy watchdog khi không có cast.
  * Never: không RPC trực tiếp và không thoát map khi đơ cast. Không cho
  *   hai combat owner chạy cùng lúc; reselect chỉ dùng native selectTar(1,-1).
@@ -12,27 +12,27 @@
  * Watch: towerAttempt / lastTianQuanKey là generation key theo cặp (id, occ);
  *   lastFarRecoveryKey/At/Blocked chặn recovery lặp; farWatchdog* đếm lần sửa.
  *   no-cast lấy
- *   max(TH300.fastCasts, TH300.castAttempts) — cả hai chỉ đếm cast của nhân
+ *   max(Skill Package.fastCasts, Skill Package.castAttempts) — cả hai chỉ đếm cast của nhân
  *   vật chính, pet/thần thú/ngự thú không làm watchdog tưởng còn sống.
  * Debug: KVPV_MODE.status() -> actorValid, bossAutoBlocked,
  *   farWatchdog.{thCasts,castAttempts,lastReason,exits,lastExitReason}.
- * Trap: stub HitRun ở 07-th300-hitrun-compat KHÔNG có bossId. Guard stale boss
+ * Trap: stub HitRun ở 07-hitrun-compat KHÔNG có bossId. Guard stale boss
  *   chỉ có tác dụng sau khi 04-engine thay stub bằng HitRun thật (profile mặc định).
  */
-import {getKVPV_BASIC10 as __getKVPV0,getKVPV_EXPERIMENTAL_BOOST as __getKVPV1,getKVPV_FAR_SCOPE as __getKVPV2,getKVPV_HITRUN1 as __getKVPV3,getKVPV_HITRUN_AUTO as __getKVPV4,getKVPV_MODE as __getKVPV5,getKVPV_RANGE281 as __getKVPV6,getKVPV_TH300 as __getKVPV7,getKVPV_TH_FAR as __getKVPV8,getKVPV_TQ_POSITION_ONLY as __getKVPV9,getKVPV_TQ_SCOPE as __getKVPV10,getKVPV_V1 as __getKVPV12} from '../api.mjs';
+import {getKVPV_BASIC10 as __getKVPV0,getKVPV_EXPERIMENTAL_BOOST as __getKVPV1,getKVPV_FAR_SCOPE as __getKVPV2,getKVPV_HITRUN1 as __getKVPV3,getKVPV_HITRUN_AUTO as __getKVPV4,getKVPV_MODE as __getKVPV5,getKVPV_RANGE281 as __getKVPV6,getKVPV_SKILL_PACKAGE_PLAYER as __getKVPV7,getKVPV_TH_FAR as __getKVPV8,getKVPV_TQ_POSITION_ONLY as __getKVPV9,getKVPV_TQ_SCOPE as __getKVPV10,getKVPV_V1 as __getKVPV12} from '../api.mjs';
 import {call_KVPV_FAR_SCOPE_eligible as __callKVPV0} from "./00-far-scope.mjs";
 import {call_KVPV_FAR_SCOPE_eligible as __callKVPV1} from "./00-far-scope.mjs";
-import {call_KVPV_HITRUN1_stop as __callKVPV2} from "./07-th300-hitrun-compat.mjs";
-import {call_KVPV_HITRUN1_start as __callKVPV3} from "./07-th300-hitrun-compat.mjs";
+import {call_KVPV_HITRUN1_stop as __callKVPV2} from "./07-hitrun-compat.mjs";
+import {call_KVPV_HITRUN1_start as __callKVPV3} from "./07-hitrun-compat.mjs";
 import {call_KVPV_FAR_SCOPE_eligible as __callKVPV4} from "./00-far-scope.mjs";
-import {call_KVPV_HITRUN_AUTO_rearm as __callKVPV5} from "./07-th300-hitrun-compat.mjs";
-import {call_KVPV_HITRUN1_status as __callKVPV6} from "./07-th300-hitrun-compat.mjs";
-import {call_KVPV_HITRUN1_start as __callKVPV7} from "./07-th300-hitrun-compat.mjs";
-import {call_KVPV_HITRUN_AUTO_stop as __callKVPV8} from "./07-th300-hitrun-compat.mjs";
-import {call_KVPV_HITRUN1_stop as __callKVPV9} from "./07-th300-hitrun-compat.mjs";
-import {call_KVPV_HITRUN1_stop as __callKVPV10} from "./07-th300-hitrun-compat.mjs";
-import {call_KVPV_HITRUN_AUTO_rearm as __callKVPV11} from "./07-th300-hitrun-compat.mjs";
-import {call_KVPV_HITRUN_AUTO_status as __callKVPV12} from "./07-th300-hitrun-compat.mjs";
+import {call_KVPV_HITRUN_AUTO_rearm as __callKVPV5} from "./07-hitrun-compat.mjs";
+import {call_KVPV_HITRUN1_status as __callKVPV6} from "./07-hitrun-compat.mjs";
+import {call_KVPV_HITRUN1_start as __callKVPV7} from "./07-hitrun-compat.mjs";
+import {call_KVPV_HITRUN_AUTO_stop as __callKVPV8} from "./07-hitrun-compat.mjs";
+import {call_KVPV_HITRUN1_stop as __callKVPV9} from "./07-hitrun-compat.mjs";
+import {call_KVPV_HITRUN1_stop as __callKVPV10} from "./07-hitrun-compat.mjs";
+import {call_KVPV_HITRUN_AUTO_rearm as __callKVPV11} from "./07-hitrun-compat.mjs";
+import {call_KVPV_HITRUN_AUTO_status as __callKVPV12} from "./07-hitrun-compat.mjs";
 function __captureESMFunction(fn,name){
   if(fn.name!==name)Object.defineProperty(fn,"name",{value:name,configurable:true});
   return fn;
@@ -106,7 +106,7 @@ export function initialize(){
   const W=window, TAG='[KVPV V12.9.4 MODES]';
   const tqNoHeal=__captureESMFunction((__esmLocal2=(()=>__getKVPV9()?.enabled===true&&__getKVPV2()?.status?.()?.kind==='THIEN'+'_QUAN')),"tqNoHeal");
 
-  const MODE=Object.freeze({OFF:'OFF',BOSS:'BOSS',BOSS_TH:'BOSS_TH',BOSS_TH300:'BOSS_TH300',BOSS_TH300_SCAN:'BOSS_TH300_SCAN'});
+  const MODE=Object.freeze({OFF:'OFF',BOSS:'BOSS',BOSS_TH:'BOSS_TH',BOSS_SKILL:'BOSS_SKILL',BOSS_SKILL_SCAN:'BOSS_SKILL_SCAN'});
 
   let initialActor=String(W.__KVPV_OWN_ACTOR_ID || W._Ba?._rJ?._O$?.ins?.actorId || '');
 
@@ -115,8 +115,8 @@ export function initialize(){
     history:[],statusErrors:{}};
 
   let scopedMode=null,mapTimer=null,towerAttempt=null,lastScopeKey=null,lastMaintenanceAt=-Infinity,lastTianQuanKey=null,lastTruAcquire=-Infinity,lastTowerRetryAt=-Infinity,lastTqRetryAt=-Infinity;
-  // A lost/dead native target used to freeze all three far rings: TH300 waits
-  // on `not_tianquan_boss`, HitRun yields to TH300, and the only native target
+  // A lost/dead native target used to freeze all three far rings: Skill Package waits
+  // on `not_tianquan_boss`, HitRun yields to Skill Package, and the only native target
   // search lived in the Tru Tien branch. Keep one bounded re-acquire path.
   const FAR_RING_KINDS=Object.freeze(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
   let lastFarTargetSearchAt=-Infinity,farTargetSearches=0,lastFarForcedKey='';
@@ -224,8 +224,8 @@ export function initialize(){
     farStageStalledKey=String(e.stalledKey??'');farStageStalledAt=Number(e.stalledAt)||0;
   }catch(_){ }}
   loadTqEvidence();
-  // The main actor can cast through TH300, transform mode or another sender.
-  // TH300.castAttempts is counted on the owned actor's combat component only;
+  // The main actor can cast through Skill Package, transform mode or another sender.
+  // Skill Package.castAttempts is counted on the owned actor's combat component only;
   // companion/pet/thần thú/ngự thú casts use their own components and cannot
   // advance it. The 1039 observer is reinitialised periodically, so its
   // counter is deliberately not used here.
@@ -233,7 +233,7 @@ export function initialize(){
   // Legacy status keys stay on the public status object, but they now map
   // straight to the main-actor counters below; no mirrored locals to drift.
   let lastFarRecoveryKey='',lastFarRecoveryAt=0,lastFarRecoveryBlocked=false;
-  // TH300.stop() calls back into KVPV_MODE.stop() to release the guarded
+  // Skill Package.stop() calls back into KVPV_MODE.stop() to release the guarded
   // combat hook. Without this latch the two stop() paths recurse forever.
   let modeStopping=false;
 
@@ -303,7 +303,7 @@ __esmLocal4=releaseEntryMove;
         const goal=Number(W.KVPV_FAR_STANDOFF?.goalFor?.(scope?.kind)??310);
         const dNow=Math.hypot(a.x-b.x,a.y-b.y),dWay=Math.hypot(x-b.x,y-b.y);
         const onBand=Math.abs(dNow-goal)<=5;
-        // TH300 radial recovery targets 310 on all three far rings. The legacy
+        // Skill Package radial recovery targets 310 on all three far rings. The legacy
         // closeLimit below rewrites any inward waypoint under 308 back to 310;
         // a recovery waypoint already at 310 matches that rule and must pass
         // through untouched.
@@ -485,7 +485,7 @@ __esmLocal7=syncTowerBoss;
 
       __getKVPV6().setTrialRange(Number(__getKVPV7().status(false).requestedDistance??302)+10);__getKVPV6().enable(true);
 
-      __getKVPV7().start('SCAN');S.mode=MODE.BOSS_TH300_SCAN;scopedMode=MODE.BOSS_TH300_SCAN;
+      __getKVPV7().start('SCAN');S.mode=MODE.BOSS_SKILL_SCAN;scopedMode=MODE.BOSS_SKILL_SCAN;
 
       if(W.KVPV?.combat?.config)W.KVPV.combat.config.autoArm=!tqNoHeal();
 
@@ -531,7 +531,7 @@ __esmLocal8=syncTianQuanBoss;
       lastScopeKey=scope.kind+'/'+scope.current+'/'+(scope.floor??'');
       return;
     }
-    // TH300 SCAN is the active skill sender. Its restored mixed profile is
+    // Skill Package SCAN is the active skill sender. Its restored mixed profile is
     // configured at activation, not overwritten on every map poll.
     // In particular, forcing basic 8005 alone at distance 310 can leave the
     // character stationary without any ranged skill available to cast.
@@ -601,13 +601,13 @@ __esmLocal8=syncTianQuanBoss;
 
     
 
-    if(S.mode===MODE.BOSS_TH300){
+    if(S.mode===MODE.BOSS_SKILL){
 
       const evidence=__getKVPV7()?.status?.(false);
 
       if(evidence?.running&&(evidence.confirmedSkills??evidence.confirmedOver300??[]).length===0){
 
-        log('RESCAN','Boss hiện tại chưa có chiêu xác nhận');try{start(MODE.BOSS_TH300_SCAN);}catch(e){S.lastError=String(e?.message||e);S.reason=S.lastError;}return;
+        log('RESCAN','Boss hiện tại chưa có chiêu xác nhận');try{start(MODE.BOSS_SKILL_SCAN);}catch(e){S.lastError=String(e?.message||e);S.reason=S.lastError;}return;
 
       }
 
@@ -695,7 +695,7 @@ __esmLocal10=watchMap;
 
   // One bounded ring re-arm per scope/floor/wave handoff. Entry already
   // reacquires the native target and HitRun; this also clears any sticky
-  // positioning state inside TH300 before the first no-cast watchdog window.
+  // positioning state inside Skill Package before the first no-cast watchdog window.
   function rearmFarRing(key,reason){
     const lockedScope=__getKVPV2()?.status?.();
     if(String(W.KVPV_DESKTOP_CONTROL?.status?.()?.scopeLock??'ALL')==='THIEN_QUAN'&&
@@ -715,7 +715,7 @@ __esmLocal10=watchMap;
   }
 
   // One canonical package re-assert for every far-ring handoff and no-cast
-  // recovery. Linh Lung can freeze with a valid boss and a non-obvious TH300
+  // recovery. Linh Lung can freeze with a valid boss and a non-obvious Skill Package
   // reason; re-applying the package keeps the basic/Tuyet Hoc cycle continuous
   // instead of depending on the exact stall reason seen by the watchdog.
   function rearmFarSkillPackage(scope,actions){
@@ -802,7 +802,7 @@ __esmLocal10=watchMap;
     // FAR_SCOPE.eligible() chấp nhận một generation mới trong TQ để xử lý
     // boss thăng cấp occ khác cfg. Khi stage không còn quái mà target vẫn
     // "eligible", đó là entity lỗi — không được làm blind Clock bị reset.
-    // Cache bossProof to avoid flaky reads from TH300 status. Key it by
+    // Cache bossProof to avoid flaky reads from Skill Package status. Key it by
     // map+level+wave: a true proof from the previous wave must not suppress
     // the blind clock in a new wave that has no boss. The 2s grace is only for
     // flaky reads of the SAME wave.
@@ -1001,7 +1001,7 @@ __esmLocal10=watchMap;
     const attempts=Number(st?.castAttempts??0);
     farThCastCount=Number.isFinite(thCasts)?thCasts:0;
     farCastAttempts=Number.isFinite(attempts)?attempts:0;
-    // fastCasts only counts TH300 sends, castAttempts also covers transform
+    // fastCasts only counts Skill Package sends, castAttempts also covers transform
     // and other main-actor lanes. Both are bound to the owned combat component;
     // a pet still hitting the boss cannot hide a frozen main character.
     const casts=Math.max(farThCastCount,farCastAttempts);
@@ -1106,11 +1106,11 @@ __esmLocal10=watchMap;
     }
 
     if(st?.running!==true){
-      try{__getKVPV7()?.start?.('SCAN');actions.push('th300_start');}
-      catch(error){actions.push('th300_start_error');S.lastError=String(error?.message||error);}
+      try{__getKVPV7()?.start?.('SCAN');actions.push('skillPackage_start');}
+      catch(error){actions.push('skillPackage_start_error');S.lastError=String(error?.message||error);}
     }else if(st?.timerActive===false||(Number.isFinite(st?.tickAgeMs)&&st.tickAgeMs>2500)){
-      try{if(__getKVPV7()?.repairPolling?.()===true)actions.push('th300_poll_repair');}
-      catch(error){actions.push('th300_repair_error');S.lastError=String(error?.message||error);}
+      try{if(__getKVPV7()?.repairPolling?.()===true)actions.push('skillPackage_poll_repair');}
+      catch(error){actions.push('skillPackage_repair_error');S.lastError=String(error?.message||error);}
     }
 
     if(targetOk){
@@ -1127,9 +1127,9 @@ __esmLocal10=watchMap;
         try{__callKVPV5();actions.push('auto_rearm');}catch(error){actions.push('auto_rearm_error');S.lastError=String(error?.message||error);}
       }
       if(scope.kind==='THIEN'+'_QUAN')syncTianQuanBoss();else syncTowerBoss();
-      try{__getKVPV7()?.sync?.();actions.push('th300_sync');}catch(error){actions.push('th300_sync_error');S.lastError=String(error?.message||error);}
+      try{__getKVPV7()?.sync?.();actions.push('skillPackage_sync');}catch(error){actions.push('skillPackage_sync_error');S.lastError=String(error?.message||error);}
       // Force the ring state machine itself to recover. Controller re-arms
-      // alone cannot clear a sticky positioning/moveGoal state inside TH300.
+      // alone cannot clear a sticky positioning/moveGoal state inside Skill Package.
       try{
         const recovery=__getKVPV7()?.recoverFarRing?.(reason);
         if(recovery){
@@ -1274,7 +1274,7 @@ __esmLocal17=cleanState;
 
       bossAutoState:z.auto?.lastMode??null,bossAutoBlocked:z.auto?.lastBlocked??null,bossAutoError:z.auto?.lastError??'',
 
-      bossDistanceTarget:[MODE.BOSS_TH300,MODE.BOSS_TH300_SCAN].includes(S.mode)?z.long?.goalDistance??null:S.mode===MODE.BOSS_TH?z.th?.goalDistance??null:null,
+      bossDistanceTarget:[MODE.BOSS_SKILL,MODE.BOSS_SKILL_SCAN].includes(S.mode)?z.long?.goalDistance??null:S.mode===MODE.BOSS_TH?z.th?.goalDistance??null:null,
 
       tuyetHocOnly:S.mode===MODE.BOSS_TH&&z.th?.enabled===true||(z.long?.running===true&&!z.long?.interleavedBasic&&!z.long?.basicOnly&&!z.long?.tianQuanFiveBasics?.enabled),tuyetHocConfirmed:z.th?.confirmedTH??0,
 
@@ -1313,7 +1313,7 @@ __esmLocal17=cleanState;
 
       errors:S.errors,lastError:S.lastError,history:S.history.slice(-8),
 
-      note:'BOSS_TH300_SCAN probes native Tuyet Hoc at the configured distance (default 302) to measure cast+hit; BOSS_TH300 only uses independently confirmed skills at the configured distance. If none verified, it waits. Range override never guarantees server reach.'};
+      note:'BOSS_SKILL_SCAN probes native Tuyet Hoc at the configured distance (default 302) to measure cast+hit; BOSS_SKILL only uses independently confirmed skills at the configured distance. If none verified, it waits. Range override never guarantees server reach.'};
 
     if(show){console.table([{mode:out.mode,valid:out.actorValid,boss:out.bossRunning,
 
@@ -1335,13 +1335,13 @@ __esmLocal18=status;
     const aliases={BOSS:'BOSS',BOSS_281:'BOSS',
       BOSS_TH:'BOSS_TH',TH:'BOSS_TH',TUYETHOC:'BOSS_TH',TUYET_HOC:'BOSS_TH',
 
-      BOSS_TH300:'BOSS_TH300',BOSS_TH300_SCAN:'BOSS_TH300_SCAN',
+      BOSS_SKILL:'BOSS_SKILL',BOSS_SKILL_SCAN:'BOSS_SKILL_SCAN',
 
       OFF:'OFF',STOP:'OFF'};
 
     if(!Object.prototype.hasOwnProperty.call(aliases,name))
 
-      throw Error('Chọn BOSS | BOSS_TH | BOSS_TH300_SCAN | BOSS_TH300 | OFF');
+      throw Error('Chọn BOSS | BOSS_TH | BOSS_SKILL_SCAN | BOSS_SKILL | OFF');
 
     return aliases[name];
 
@@ -1352,7 +1352,7 @@ __esmLocal19=choose;
   
 
   function stop(reason='Người dùng dừng combat mode'){
-    // A nested stop from TH300's hook release must not unwind into another
+    // A nested stop from Skill Package's hook release must not unwind into another
     // stopOwners() pass (the two modules call each other by design).
     if(modeStopping){
       S.reason=String(reason||S.reason);
@@ -1416,21 +1416,21 @@ __esmLocal20=stop;
 
     if(target===MODE.BOSS_TH && !__getKVPV8()?.start)return failStart('Thiếu TUYET HOC FAR');
 
-    if(([MODE.BOSS_TH300,MODE.BOSS_TH300_SCAN].includes(target)) && !__getKVPV7()?.start)return failStart('Thiếu bộ điều khiển TH300');
+    if(([MODE.BOSS_SKILL,MODE.BOSS_SKILL_SCAN].includes(target)) && !__getKVPV7()?.start)return failStart('Thiếu bộ điều khiển Skill Package');
 
-    if(target===MODE.BOSS_TH300){
+    if(target===MODE.BOSS_SKILL){
 
       const evidence=__getKVPV7().status(false);
 
       if((evidence.confirmedSkills??evidence.confirmedOver300??[]).length===0){
 
-        target=MODE.BOSS_TH300_SCAN;log('RESCAN','STRICT chưa có bằng chứng cho Boss hiện tại');
+        target=MODE.BOSS_SKILL_SCAN;log('RESCAN','STRICT chưa có bằng chứng cho Boss hiện tại');
 
       }
 
     }
 
-    if([MODE.BOSS_TH300,MODE.BOSS_TH300_SCAN].includes(target)){
+    if([MODE.BOSS_SKILL,MODE.BOSS_SKILL_SCAN].includes(target)){
 
       watchMap(target);
 
@@ -1445,20 +1445,20 @@ __esmLocal20=stop;
 
     // An idempotent command never destroys an active session.
 
-    const z=inspect(),th300Target=[MODE.BOSS_TH300,MODE.BOSS_TH300_SCAN].includes(target);
+    const z=inspect(),skillTarget=[MODE.BOSS_SKILL,MODE.BOSS_SKILL_SCAN].includes(target);
 
     if(previous===target &&
 
        (target===MODE.BOSS || (target===MODE.BOSS_TH && z.th?.enabled===true) ||
 
-        (th300Target&&z.long?.running===true)) &&
+        (skillTarget&&z.long?.running===true)) &&
 
        (z.auto?.enabled||z.boss?.running||tqNoHeal()&&z.long?.running===true)){
       // Re-arming an already started mode must never stop the live owners.
       // With the legacy combat facade present, the old branch only flipped a
       // flag and left HitRun OFF, so maintenance called start() again every
       // 2s and printed a console.table each time.
-      if(th300Target&&!tqNoHeal()&&!(z.boss?.running===true&&z.boss?.phase==='FIGHT')){
+      if(skillTarget&&!tqNoHeal()&&!(z.boss?.running===true&&z.boss?.phase==='FIGHT')){
         try{__callKVPV11();}catch(e){log('AUTO-REARM-ERROR',String(e?.message||e));}
       }
       return status(false);
@@ -1470,13 +1470,13 @@ __esmLocal20=stop;
 
     try{
 
-      if([MODE.BOSS,MODE.BOSS_TH,MODE.BOSS_TH300,MODE.BOSS_TH300_SCAN].includes(target)){
+      if([MODE.BOSS,MODE.BOSS_TH,MODE.BOSS_SKILL,MODE.BOSS_SKILL_SCAN].includes(target)){
 
         // All Boss safety decisions remain with the original HitRun controller.
 
         if(target!==MODE.BOSS&&__getKVPV6()?.enable){
 
-          if(typeof __getKVPV6().setTrialRange==='function')__getKVPV6().setTrialRange([MODE.BOSS_TH300,MODE.BOSS_TH300_SCAN].includes(target)?Number(__getKVPV7().status(false).requestedDistance??__getKVPV7().status(false).goalDistance??302)+10:281);
+          if(typeof __getKVPV6().setTrialRange==='function')__getKVPV6().setTrialRange([MODE.BOSS_SKILL,MODE.BOSS_SKILL_SCAN].includes(target)?Number(__getKVPV7().status(false).requestedDistance??__getKVPV7().status(false).goalDistance??302)+10:281);
 
           __getKVPV6().enable(true);
 
@@ -1484,27 +1484,27 @@ __esmLocal20=stop;
 
         if(target===MODE.BOSS_TH)__getKVPV8().start();
 
-        if(target===MODE.BOSS_TH300_SCAN)__getKVPV7().start('SCAN');
+        if(target===MODE.BOSS_SKILL_SCAN)__getKVPV7().start('SCAN');
 
-        if(target===MODE.BOSS_TH300)__getKVPV7().start('STRICT');
+        if(target===MODE.BOSS_SKILL)__getKVPV7().start('STRICT');
 
         // The V10 combat facade exposes config, but flipping that flag alone
-        // never calls HITRUN_AUTO.rearm(). HitRun stayed OFF while TH300 kept
+        // never calls HITRUN_AUTO.rearm(). HitRun stayed OFF while Skill Package kept
         // starting, which made canFight() reject every cast. Always rearm the
-        // existing owner for TH300 modes, regardless of the facade shape.
+        // existing owner for Skill Package modes, regardless of the facade shape.
         if(W.KVPV?.combat?.config)W.KVPV.combat.config.autoArm=!tqNoHeal();
         else if(tqNoHeal())stopTqHealing('TQ 310 distance only');
         else if(!__getKVPV4()||!__getKVPV3())throw Error('Thiếu module combat trong V1');
 
-        if(th300Target&&!tqNoHeal()&&__getKVPV4()){
+        if(skillTarget&&!tqNoHeal()&&__getKVPV4()){
           try{__callKVPV11();}catch(e){log('AUTO-REARM-ERROR',String(e?.message||e));}
           const ar=__callKVPV12(false);
           if(ar?.enabled!==true)throw Error('Boss auto-arm chưa bật');
         }
 
-        if([MODE.BOSS_TH300,MODE.BOSS_TH300_SCAN].includes(target))__getKVPV7().sync?.();
+        if([MODE.BOSS_SKILL,MODE.BOSS_SKILL_SCAN].includes(target))__getKVPV7().sync?.();
 
-        S.reason=target===MODE.BOSS_TH300_SCAN?'TH300 SCAN: thử kỹ năng native ở khoảng cách cấu hình, ghi nhận sát thương':target===MODE.BOSS_TH300?'TH300 STRICT: chỉ dùng chiêu có >=2 hit xác nhận ở khoảng cách đã đo, không có thì chờ':target===MODE.BOSS_TH?'Boss chỉ dùng Tuyệt Học 1001..1008, đứng xa 280.4 khi FIGHT':'Boss combo gốc; HP <=35% chạy vòng ngoài tầm, đầy 100% mới đánh tiếp';
+        S.reason=target===MODE.BOSS_SKILL_SCAN?'Skill Package SCAN: thử kỹ năng native ở khoảng cách cấu hình, ghi nhận sát thương':target===MODE.BOSS_SKILL?'Skill Package STRICT: chỉ dùng chiêu có >=2 hit xác nhận ở khoảng cách đã đo, không có thì chờ':target===MODE.BOSS_TH?'Boss chỉ dùng Tuyệt Học 1001..1008, đứng xa 280.4 khi FIGHT':'Boss combo gốc; HP <=35% chạy vòng ngoài tầm, đầy 100% mới đánh tiếp';
 
       }
 
@@ -1536,7 +1536,7 @@ __esmLocal21=start;
 
   
 
-  function armTianQuan(){lastTianQuanKey=null;lastTqRetryAt=-Infinity;resetFarWatchdog('arm');watchMap(MODE.BOSS_TH300_SCAN);syncMap();return status(false);}
+  function armTianQuan(){lastTianQuanKey=null;lastTqRetryAt=-Infinity;resetFarWatchdog('arm');watchMap(MODE.BOSS_SKILL_SCAN);syncMap();return status(false);}
 __esmLocal22=armTianQuan;
 
 
@@ -1552,7 +1552,7 @@ __esmLocal22=armTianQuan;
 
   stopOwners('Khởi tạo: chờ chọn mode');
 
-  console?.info?.(TAG,'READY/OFF. Chạy KVPV_MODE.start("BOSS") | .start("BOSS_TH") | .start("BOSS_TH300_SCAN") | .start("BOSS_TH300") | .stop()');
+  console?.info?.(TAG,'READY/OFF. Chạy KVPV_MODE.start("BOSS") | .start("BOSS_TH") | .start("BOSS_SKILL_SCAN") | .start("BOSS_SKILL") | .stop()');
 
 })),""))();
 

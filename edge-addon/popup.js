@@ -15,7 +15,7 @@ async function runMonitor(){try{const r=await chrome.runtime.sendMessage({type:'
   const human=r=>REASON_LABEL[String(r||'')]||String(r||'').replace(/waiting_priority_tier([123])_([A-Za-z0-9._-]+)/g,'Chờ P$1 · $2 đang giữ quyền').replace(/priority_clear/g,'Đang giữ quyền');
   const TIER_LABEL={1:'P1 · An toàn / hẹn giờ / combat',2:'P2 · Daily / chấm đỏ / boss',3:'P3 · Nền / quà / nâng cấp'};
   const row=m=>`<tr><td>${m.tier?`<span class="tier p${m.tier}">P${m.tier}</span>`:''}${esc(m.k)}</td><td><span class="pill ${m.on?'pill-on':'pill-off'}"${m.alwaysOn?' title="Skill package chủ cast — luôn bật"':''}>${m.alwaysOn?'LUÔN BẬT':(m.on?'BẬT':'TẮT')}</span></td><td class="mod-reason" title="${esc(m.r)}">${esc(human(m.r)||'—')}</td></tr>`;
-  const mods=(c.modules||[]).filter(m=>m.g!=='KVPV_RECURSIVE_CAST'); // 92 removed: no stale row
+  const mods=(c.modules||[]).filter(m=>m.g!=='KVPV_RECURSIVE_CAST'&&m.g!=='KVPV_TH300'); // removed senders: no stale row
   const body=[1,2,3].map(t=>{const list=mods.filter(m=>m.tier===t);if(!list.length)return '';
     const total=c.priority?.tiers?.[t];
     return `<tr class="tier-head"><td colspan="3">${esc(TIER_LABEL[t])} · ${list.filter(m=>m.on).length}/${list.length} BẬT${total?' (tổng '+total+' module)':''}</td></tr>`+list.map(row).join('');}).join('')

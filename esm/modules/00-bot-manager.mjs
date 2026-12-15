@@ -67,7 +67,7 @@ const MODULE_TIERS = Object.freeze({
     '00-far-scope.js','00-manual-entry-policy.js','00-material-reserve.js','00-preflight.js',
     '00-skill-async-observer.js','00-skill-pacing.js','00-spending-policy.js','00-thienquan-scope.js',
     '00-tq-basic-profile.js','01-parallel-actions.js','02-scene.js','06-range.js',
-    '07-th300-hitrun-compat.js','07-tuyet-hoc.js','08-range-evidence.js','09-combat-engine.js',
+    '07-hitrun-compat.js','07-tuyet-hoc.js','08-range-evidence.js','09-combat-engine.js',
     '09-modes.js','09-range-keeper310.js','09-tq-ma-than.js','11-auto-tianquan.js',
     '12-basic-outside.js','13-transform-skills.js','16-phu-van-th.js','17-linh-lung-th.js',
     '18-supervisors.js','22-confirm-popups.js','32-combat-stall.js','32-xa-menh-lv2-cd0.js',

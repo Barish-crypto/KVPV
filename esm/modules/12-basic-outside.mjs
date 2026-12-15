@@ -1,13 +1,13 @@
 /* ===== KVPV SRC =====
- * Đánh mọi map trong game ngoài 3 far-ring; far-ring do TH300 giữ.
- * Gói skill dùng chung cho mọi map trong game. TH300 giữ 3 map far-ring; controller này nhận mọi map còn lại (thị trấn, nhiệm vụ, sự kiện, phó bản) khi có quái native hợp lệ. Scene vẫn chặn sự kiện/đội boss/UI/dead/hidden như cũ.
+ * Đánh mọi map trong game ngoài 3 far-ring; far-ring do Skill Package giữ.
+ * Gói skill dùng chung cho mọi map trong game. Skill Package giữ 3 map far-ring; controller này nhận mọi map còn lại (thị trấn, nhiệm vụ, sự kiện, phó bản) khi có quái native hợp lệ. Scene vẫn chặn sự kiện/đội boss/UI/dead/hidden như cũ.
  * approachNormalMap đi tới điểm trên vòng 310, không chạy tới chân quái. |d-310|<=5 hoặc d<1 thì trả false để nhánh cast chạy.
  * Đã ở trong vòng mà mover còn chạy thì stop, rồi khi đã đứng và đủ 800 ms thì bước ra 310.
  * Cast gọi combat.combat(id) rồi KVPV_GAP_SKILL_RETREAT. Hook _f7t chỉ gọi sweep khi isValidRange. selectSkill của tick bị thay bằng KVPV_MAP_SKILL_SWEEP khi ở ngoài và trong tầm.
  * castGap theo KVPV_ASK_GAP_MS (mặc định 50 ms). Khối cưỡng bức cooldown và animation giữ nguyên dạng false && để không bao giờ chạy.
  * Skill nhảy 8006 có trong combo; sau khi nhảy thật, không hỏi skill mới cho đến khi đứng lại trên vòng 310.
  */
-import {getKVPV_ACCOUNT_POLICY as __getKVPV0,getKVPV_BASIC10 as __getKVPV1,getKVPV_BEAST_ISLAND as __getKVPV2,getKVPV_BOSS_TEAM as __getKVPV3,getKVPV_DAILY as __getKVPV4,getKVPV_EIGHT_CHEST as __getKVPV5,getKVPV_EVENT_PRIORITY as __getKVPV6,getKVPV_FAR_SCOPE as __getKVPV7,getKVPV_PEAK_CHEST as __getKVPV8,getKVPV_ROAD_CADENCE as __getKVPV9,getKVPV_TERRITORY_LOOT as __getKVPV10,getKVPV_TH300 as __getKVPV11,getKVPV_TQ_SCOPE as __getKVPV12,getKVPV_TRANSFORM10 as __getKVPV13,getKVPV_V1 as __getKVPV14} from '../api.mjs';
+import {getKVPV_ACCOUNT_POLICY as __getKVPV0,getKVPV_BASIC10 as __getKVPV1,getKVPV_BEAST_ISLAND as __getKVPV2,getKVPV_BOSS_TEAM as __getKVPV3,getKVPV_DAILY as __getKVPV4,getKVPV_EIGHT_CHEST as __getKVPV5,getKVPV_EVENT_PRIORITY as __getKVPV6,getKVPV_FAR_SCOPE as __getKVPV7,getKVPV_PEAK_CHEST as __getKVPV8,getKVPV_ROAD_CADENCE as __getKVPV9,getKVPV_TERRITORY_LOOT as __getKVPV10,getKVPV_SKILL_PACKAGE_PLAYER as __getKVPV11,getKVPV_TQ_SCOPE as __getKVPV12,getKVPV_TRANSFORM10 as __getKVPV13,getKVPV_V1 as __getKVPV14} from '../api.mjs';
 import {call_KVPV_TRANSFORM10_select as __callKVPV0} from "./13-transform-skills.mjs";
 export function estimateRecentDamage(recent,lifetimeMean){
   const fallback=Number.isFinite(lifetimeMean)?lifetimeMean:null;
@@ -231,7 +231,7 @@ export function initialize(){
   }
 
   const sceneType=__captureESMFunction((__esmLocal6=(()=>Number(W._ft?._po?.ins?.getCfgById?.(Number(W._C?._Mn?._Cn?.currentID))?.[7]))),"sceneType");
-  // One package on every in-game map. TH300 owns the far-ring scopes; this
+  // One package on every in-game map. Skill Package owns the far-ring scopes; this
   // controller owns every other live scene, including missions/events/dungeons.
   // The old common-AFK/mission-idle whitelist left those maps with no target
   // search and no ring approach. Only the real safety gates remain: owned actor,

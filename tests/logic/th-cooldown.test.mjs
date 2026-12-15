@@ -40,7 +40,7 @@ async function initPackageAndSweep() {
   pkg.initialize();
   const sweepMod = await import(pathToFileURL(path.join(ROOT, 'esm/modules/08-range-evidence.mjs')).href);
   sweepMod.initialize();
-  const th = globalThis.KVPV_TH300;
+  const th = globalThis.KVPV_SKILL_PACKAGE_PLAYER;
   globalThis.KVPV_COMBO_POLICY.configure({ cadence: 2 });
   th.setTuyetHocPriority(true, 1);
   th.setBasicRetry({ askMs: 500, animMaxMs: 2500 });
@@ -58,7 +58,7 @@ test('package defaults to real TH cooldown + bounded reject backoff', async () =
   assert.equal(globalThis.KVPV_SKILL_PACKAGE.tuyetHoc.rejectBackoffMs, 2000);
   assert.equal(globalThis.KVPV_TH_COOLDOWN_ZERO, false, 'package must not force zeroing');
   assert.equal(globalThis.KVPV_TH_REJECT_BACKOFF_MS, 2000, 'package must not force backoff off');
-  assert.equal(globalThis.KVPV_TH300.status(false).thGate.cooldownZero, false);
+  assert.equal(globalThis.KVPV_SKILL_PACKAGE_PLAYER.status(false).thGate.cooldownZero, false);
 
   // A stray zeroing opt-in is drift: re-applying the package restores real CD.
   globalThis.KVPV_TH_COOLDOWN_ZERO = true;

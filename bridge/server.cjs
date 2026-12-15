@@ -288,7 +288,7 @@ function createBridgeServer(opts = {}) {
         map: row.map, dailyJob: row.dailyJob, redDotPending: row.redDotPending,
         eventHold: row.eventHold, buildId: row.buildId, initErrors: row.initErrors,
         activeCount: row.activeCount, total: row.total,
-        th300: row.th300, pkgInfo: row.pkgInfo, skill: row.skill,
+        skillPackage: row.skillPackage, pkgInfo: row.pkgInfo, skill: row.skill,
         modules: (row.modules || []).map(m => ({ id: m.id, on: m.on, canToggle: m.canToggle, reason: m.r })),
         extra: row.extra ? { ...row.extra, actor: undefined } : null
       }))

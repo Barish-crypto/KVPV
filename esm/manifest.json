@@ -59,7 +59,7 @@
     "62-resume-stage.js",
     "99-z-pb-boss-daily.js",
     "07-tuyet-hoc.js",
-    "07-th300-hitrun-compat.js",
+    "07-hitrun-compat.js",
     "09-modes.js",
     "09-combat-engine.js",
     "09-range-keeper310.js",
@@ -32570,8 +32570,8 @@
       "unsupportedFunctions": []
     },
     {
-      "name": "07-th300-hitrun-compat.js",
-      "module": "./modules/07-th300-hitrun-compat.mjs",
+      "name": "07-hitrun-compat.js",
+      "module": "./modules/07-hitrun-compat.mjs",
       "apis": [
         "KVPV_HITRUN1",
         "KVPV_HITRUN_AUTO"
@@ -32882,7 +32882,7 @@
       "name": "08-range-evidence.js",
       "module": "./modules/08-range-evidence.mjs",
       "apis": [
-        "KVPV_TH300",
+        "KVPV_SKILL_PACKAGE_PLAYER",
         "KVPV_TQ_BASIC_PROFILE",
         "KVPV_TQ_SINGLE_STRONGEST_TH"
       ],

@@ -331,7 +331,7 @@ __esmLocal20=attachTarget;
 
       // Do not install persistent combat/selector hooks outside this module's
       // own scene+mode. A force-enabled bundle would otherwise leave them
-      // armed forever and stack with TH300 / basic-outside wrappers.
+      // armed forever and stack with Skill Package / basic-outside wrappers.
       if(!sceneOk(c)){detachTarget();S.lastReason='not_tianquan';return;}
 
       if(__getKVPV1()?.status?.(false)?.mode!=='BOSS_TH'){

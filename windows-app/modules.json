@@ -236,7 +236,7 @@
     "title": "Đánh xa và đo kết quả",
     "report": "combat",
     "apis": [
-      "KVPV_TH300"
+      "KVPV_SKILL_PACKAGE_PLAYER"
     ]
   },
   {

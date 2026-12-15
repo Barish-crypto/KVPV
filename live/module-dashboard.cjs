@@ -37,7 +37,7 @@ const PRESETS = Object.freeze({
     '09-range-keeper310.js',
     '84-basic310-universal.js',
     '62-resume-stage.js',
-    '07-th300-hitrun-compat.js',
+    '07-hitrun-compat.js',
     '09-combat-engine.js',
     '50-companion-combat.js',
     '13-transform-skills.js',
@@ -52,7 +52,7 @@ const PRESETS = Object.freeze({
 const CATEGORY_RULES = Object.freeze([
   ['event', /pvp|event|trutien|tienma|marry|le-hoi|festival|four-worship|crossserver|lilian|dai-chien|tien-duyen|login-streak|free-daily-sign|quiz/i],
   ['far', /tianquan|linh-lung|phu-van|rune|range-keeper|basic310|eight-floor|resume-stage|tq-ma-than|beast-island|summon-boss|guild-boss|boss-unified|strongest-team|honor-targets|boss-team|demon-king|honghoang|world-eye|monster-plate|team-coordinator/i],
-  ['combat', /combat|hitrun|th300|skill|basic-outside|transform|dinh-cao|kiem-khieu|experimental-boost|move-visual|movement-observer|mathan-rage|diet-tho-hao|tien-ton/i],
+  ['combat', /combat|hitrun|skillPackage|skill|basic-outside|transform|dinh-cao|kiem-khieu|experimental-boost|move-visual|movement-observer|mathan-rage|diet-tho-hao|tien-ton/i],
   ['quest', /daily|quest|goal|progress|reborn|map-task|navigator|road|adventure|stage|material-reserve|parallel-actions/i],
   ['loot', /fabao|equipment|treasure|craft|appearance|soul-stone|item-trace|crystal|bag|quick-use|confirm-popups|pet|peak|season|xianfu|rewards|sign|co-bao|free-|chest/i]
 ]);

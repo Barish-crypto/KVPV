@@ -18,8 +18,8 @@
 import { getKVPV_HITRUN1 as getLegacyHitrun1, getKVPV_HITRUN_AUTO as getLegacyHitrunAuto } from '../api.mjs';
 
 /*
- * Minimal compatibility for the old TH300 scan coordinator.
- * Only one native TH300 sender remains active, and legacy wrappers intentionally
+ * Minimal compatibility for the old Skill Package scan coordinator.
+ * Only one native Skill Package sender remains active, and legacy wrappers intentionally
  * stay thin to avoid double-sending or conflicting cooldown tracking.
  */
 export function initialize() {
@@ -64,7 +64,7 @@ function start() {
   if (!ownActor()) return { ...status(), reason: 'waiting_actor' };
   state.enabled = true;
   state.running = true;
-  state.reason = 'th300_scan_compat';
+  state.reason = 'skillPackage_scan_compat';
   return status();
 }
 

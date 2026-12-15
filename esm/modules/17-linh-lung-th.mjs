@@ -2,11 +2,11 @@
  * Cửa điều khiển Linh Lung Tháp. KVPV_LINHLUNG_TH.
  * start(options) bắt buộc có KVPV_LINHLUNG922, gọi armTianQuan() rồi tower.start(options). Thiếu bộ vượt thì ném "Thiếu bộ vượt Linh Lung Tháp".
  * stop() tắt cờ, dừng KVPV_LINHLUNG922 và syncMap.
- * status báo scope, tower và TH300. Không có chế độ chờ hồi máu.
- * Khối thứ hai, nếu TH300 đã có, bật tuyệt học, animation giữ mặc định 1, scan 1, interleaved 310.
+ * status báo scope, tower và Skill Package. Không có chế độ chờ hồi máu.
+ * Khối thứ hai, nếu Skill Package đã có, bật tuyệt học, animation giữ mặc định 1, scan 1, interleaved 310.
  * Hai chỗ khác có thể gọi start khi daily đang rảnh trên map thường: 29-quest-goals.js khi nhiệm vụ chính là tầng Linh Lung, và 33-progress-planner.js khi thiếu nguyên liệu Pháp Bảo.
  */
-import {getKVPV_FAR_SCOPE as __getKVPV0,getKVPV_LINHLUNG922 as __getKVPV1,getKVPV_LINHLUNG_TH as __getKVPV2,getKVPV_MODE as __getKVPV3,getKVPV_TH300 as __getKVPV4,getKVPV_V1 as __getKVPV5} from '../api.mjs';
+import {getKVPV_FAR_SCOPE as __getKVPV0,getKVPV_LINHLUNG922 as __getKVPV1,getKVPV_LINHLUNG_TH as __getKVPV2,getKVPV_MODE as __getKVPV3,getKVPV_SKILL_PACKAGE_PLAYER as __getKVPV4,getKVPV_V1 as __getKVPV5} from '../api.mjs';
 export function call_KVPV_LINHLUNG_TH_start(...args){const target=globalThis["KVPV_LINHLUNG_TH"];const fn=globalThis["KVPV_LINHLUNG_TH"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_LINHLUNG_TH.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_LINHLUNG_TH_stop(...args){const target=globalThis["KVPV_LINHLUNG_TH"];const fn=globalThis["KVPV_LINHLUNG_TH"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_LINHLUNG_TH.stop is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_LINHLUNG_TH_status(...args){const target=globalThis["KVPV_LINHLUNG_TH"];const fn=globalThis["KVPV_LINHLUNG_TH"]?.["status"];if(typeof fn!=='function')throw Error("KVPV_LINHLUNG_TH.status is not available");return Reflect.apply(fn,target,args);}
@@ -128,7 +128,7 @@ return {enabled,manualStopped,disabled:manualStopped,offKey:offStore(),focusPaus
   if(focusOff()){focusPaused=enabled;enabled=false;}
 
   // Quest goals only start this module for one specific main quest. Entering
-  // Linh Lung by another route left TH300/HitRun disarmed while companions
+  // Linh Lung by another route left Skill Package/HitRun disarmed while companions
   // still attacked, so the main character looked frozen. Auto-arm on map entry
   // unless the user explicitly stopped the tower.
   function autoArmBlock(reason){lastAutoBlocked=reason;return reason;}

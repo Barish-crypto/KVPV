@@ -23,7 +23,7 @@ function fakeDeps(overrides = {}) {
     actor: ACTOR, name: 'SecretName', loaded: true, isDead: false, hpPct: 90,
     targetHpPct: null, map: 'OUTSIDE', dailyJob: '', redDotPending: '',
     eventHold: '', buildId: 'abc123', initErrors: [], activeCount: 1, total: 2,
-    th300: null, pkgInfo: null, skill: null,
+    skillPackage: null, pkgInfo: null, skill: null,
     modules: [{ id: 'KVPV_DAILY', on: true, canToggle: true, r: '' }],
     extra: { actor: ACTOR, allowKNB: false, captcha: false, daily: null, boss: {}, redDot: null }
   });

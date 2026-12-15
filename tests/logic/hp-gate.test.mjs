@@ -82,7 +82,7 @@ async function initPackageAndSweep() {
   pkg.initialize();
   const sweepMod = await import(pathToFileURL(path.join(ROOT, 'esm/modules/08-range-evidence.mjs')).href);
   sweepMod.initialize();
-  th = globalThis.KVPV_TH300;
+  th = globalThis.KVPV_SKILL_PACKAGE_PLAYER;
   globalThis.KVPV_COMBO_POLICY.configure({ cadence: 2 });
   th.setTuyetHocPriority(true, 1);
   th.setBasicRetry({ askMs: 500, animMaxMs: 2500 });
