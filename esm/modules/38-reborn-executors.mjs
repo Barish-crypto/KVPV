@@ -287,7 +287,7 @@ __esmLocal26=fastCo;
 
       .filter(__captureESMFunction((__esmLocal31=(r=>Number.isSafeInteger(r.id)&&r.id>0&&r.rank>0&&rank>r.rank&&r.power>0&&power>=r.power*1.08)),"")).sort(__captureESMFunction((__esmLocal32=((a,b)=>a.rank-b.rank)),""))[0];
 
-    const age=Number(W._Ba?._rJ?._O$?.ins?.creRoleDay??W._Ba?._rJ?._O$?.ins?.nDay),quickSelected=t?.[5]===true||t?.[5]===1,quick=quickSelected&&age>=2&&!!target&&attempts>0;
+    const age=Number(W._Ba?._rJ?._O$?.ins?.creRoleDay??W._Ba?._rJ?._O$?.ins?.nDay),quickSelected=t?.[5]===true||t?.[5]===1,quick=quickSelected&&age>=2&&!!target&&attempts>0&&rank<target.rank;
 
     const ready=Array.isArray(t)&&Number.isFinite(attempts)&&dailyRemaining>0&&Number.isFinite(until)&&Number.isFinite(svr)&&until<=svr&&!!target&&
 
@@ -318,6 +318,7 @@ __esmLocal34=release;
 
     if(Number.isFinite(attempts)&&attempts<p.attempts&&(p.quick||p.entered&&common())){S.arena.pending=null;S.arena.confirmed++;S.arena.reason='free_attempt_consumed_fight_returned';release();}
 
+    else if(Date.now()-p.at>120000&&common()&&current!==2281&&W._Ba?._$a?._yo?.ins?.isInArena!==true&&![292,293,1708].some(id=>ui()?.isOpened?.(id)===true)){S.arena.pending=null;S.arena.reason='arena_ack_timeout_cleared_retry';release();}
     else {S.arena.reason=Date.now()-p.at>120000?'waiting_arena_ack_no_retry':'waiting_arena_result';if(S.lease&&arb()?.status?.()?.tag==='reborn-arena')arb()?.renew?.('combat');else S.lease=false;}
 
   }
@@ -366,7 +367,9 @@ __esmLocal38=arenaRun;
 
       if(S.opened!==a.goal.id){S.opened=a.goal.id;ui()?.openByActionId?.(165);}
 
-      if(Date.now()>=S.nextFetch&&typeof W._Ba?._tjt?._vjt?.ins?.getArena==='function'){S.nextFetch=Date.now()+30000;W._Ba._tjt._vjt.ins.getArena();}
+      if(Date.now()>=S.nextFetch&&typeof W._Ba?._tjt?._vjt?.ins?.getArena==='function'){S.nextFetch=Date.now()+30000;
+        if(a.reason==='no_safe_opponent'&&typeof W._Ba._tjt._vjt.ins.flushArena==='function'&&(S.arenaFlushes=(S.arenaFlushes||0)+1)<=10)W._Ba._tjt._vjt.ins.flushArena();
+        else W._Ba._tjt._vjt.ins.getArena();}
 
     }
 

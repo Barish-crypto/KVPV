@@ -1,7 +1,7 @@
 /* ===== KVPV SRC =====
  * Chỗ duy nhất bấm chấm đỏ. register(id) ghi đè catalog và gắn handler. Chỉ chạy khi đúng id đang đỏ, đúng actor, không halt.
  * Mỗi handler một pending. Gửi một lượt, chờ server ACK, hết giờ thì không gửi lại cùng trạng thái. Không mua và không tiêu KNB.
- * Quét mỗi 10 giây. Red dot có handler mặc định bật. Tăng cấp Thần Binh, Thời Trang, Linh Tí, Linh Dực, Phi Phong và Bồi Dưỡng Linh Thú, Ngự Thú vẫn tắt.
+ * Quét mỗi 10 giây. Red dot có handler mặc định bật. Tăng cấp Thần Binh, Thời Trang, Linh Tí, Linh Dực, Phi Phong và Bồi Dưỡng Linh Thú, Ngự Thú tắt cứng (levelUpOff): cả ảo hóa/phụ hồn/tiến cấp, catalog-only, không handler nào chạy.
  *
  * Linh Thú, cooldown vòng 1500 ms, runLinhThu:
  *   3 Chúc Phúc: rankPet sau khi tắt cờ nuôi hàng loạt, chỉ khi đủ vật liệu một lượt.
@@ -1240,7 +1240,7 @@ export function initialize() {
       marriage: { pending: null, blocked: null, lastSend: 0, blocking: false, reason: 'waiting', intimacyRun: false, claimed: 0, upgraded: 0 },
       phucOa: { pending: null, blocked: null, lastSend: 0, blocking: false, reason: 'waiting', upgraded: 0 },
       coBao: { pending: null, blocked: null, lastSend: 0, lastInfoRefresh: 0, chainPlacement: false, chainStarted: 0, blocking: false, reason: 'waiting', claimed: 0, placed: 0 },
-      onlineReward: { pending: null, blocked: null, lastSend: 0, blocking: false, reason: 'waiting' },
+      onlineReward: { pending: null, blocked: null, lastSend: 0, lastRefresh: 0, blocking: false, reason: 'waiting' },
       dailyMonster: { pending: null, blocked: null, lastSend: 0, blocking: false, reason: 'waiting', claimed: 0 },
       adventure: { enabled: true, blocking: false, reason: 'waiting_red_dot', nextAt: 0, dispatched: 0, pending: new Map(sameAdventure ? adventureCarry.pending : []), navigated: new Set(sameAdventure ? adventureCarry.navigated : []), mini: new Map(sameAdventure ? adventureCarry.mini : []), requests: sameAdventure ? adventureCarry.requests : 0, confirmed: sameAdventure ? adventureCarry.confirmed : 0, quickSent: 0, lastRefresh: sameAdventure ? (adventureCarry.lastRefresh ?? -Infinity) : -Infinity, refreshed: new Set(sameAdventure ? adventureCarry.refreshed : []), error: '', notifyReady: false, legacyStopped: false },
       payTurntableReward: { pending: null, blocked: null, lastSend: 0, lastRefresh: 0, blocking: false, reason: 'waiting' },
@@ -1344,7 +1344,7 @@ export function initialize() {
       [406, { name: 'Chiến Đội đủ vật phẩm hoặc KNB', module: '', route: 'còn lượt cấu hình và đủ vật phẩm hoặc KNB; không tự tiêu hao', automatic: false }],
       [627, { name: 'Thủ Hộ Thủy Tinh còn lượt', module: '', route: 'tính năng 629 mở và remainTimes > 0; không tự vào hoặc mua lượt', automatic: false }],
       [682, { name: 'Boss Ma Thần – tầng cao nhất và lập đội clone', module: 'esm/01-red-dot-module.mjs', route: 'khi có thể lực miễn phí và clone đã kết nối, chọn tầng cao nhất mở được, vào bằng rqEtScene(2711,level,[],line); src/47-boss-team.js lập đội riêng và mời clone, clone chỉ nhận lời mời Ma Thần từ main; không dùng KNB/vật phẩm hồi thể lực', automatic: true }],
-      [825, { name: 'Boss Liên Server – Chúa Tể Thiên Mộ (tối đa 2 lượt/ngày)', module: 'esm/01-red-dot-module.mjs', route: 'chỉ vào boss được checkOneRDByBossid xác nhận đang có red dot; chỉ dùng leftnum còn lại, tối đa 2 lượt/ngày; native enterBsHome, không mua lượt hoặc tiêu KNB', automatic: true }],
+      [825, { name: 'Boss Liên Server – Chúa Tể Thiên Mộ (tối đa 2 lượt/ngày)', module: 'esm/01-red-dot-module.mjs', route: 'chỉ vào boss được checkOneRDByBossid xác nhận đang có red dot; chỉ dùng leftnum còn lại, tối đa 2 lượt/ngày; native rqEtScene scene 62, không mua lượt hoặc tiêu KNB', automatic: true }],
       [980, { name: 'Icon tư vấn có quà chưa bấm', module: '', route: 'chưa bấm icon; không tự bấm', automatic: false }],
       [1005, { name: 'Boss Chiến Đội còn lượt đánh', module: '', route: 'leftFightTm > 0 và chưa qua tầng cuối; không tự vào', automatic: false }],
       [1049, { name: 'Xem quảng cáo hoặc còn lượt quay', module: '', route: 'tính năng 1139 mở và còn lượt xem hoặc lượt quay; không tự xem', automatic: false }],
@@ -1388,7 +1388,24 @@ export function initialize() {
     let redDotControls = { groups: {}, ids: {} };
     let ignoredControlKeys = [];
     const redScanMs = 10000;
-    const levelUpOff = new Set([0, 1, 7, 22, 28, 150, 641]);
+    // HARD POLICY (Abigail, 2026-12-15): never touch Thần Binh, Thời Trang,
+    // Linh Dực, Linh Tí, Phi Phong, bồi dưỡng Linh Thú, bồi dưỡng Ngự Thú —
+    // upgrade, illusion (ảo hóa), soul (phụ hồn), rank/refine/formation alike.
+    // Catalog-only: register() drops their handlers, dispatch/direct lanes
+    // refuse them, controls cannot re-enable them.
+    const levelUpOff = new Set([0,
+      22, 23, 24, 25, 26, 27, 872,          // Thần Binh
+      144, 145, 146, 147, 148, 873,        // Thời Trang
+      28, 29, 30, 31, 32, 33, 871,         // Linh Dực
+      150, 151, 152, 153, 154, 155, 874,   // Linh Tí
+      641, 642, 643, 644, 645, 646, 955,   // Phi Phong
+      1, 3, 4, 5, 10, 102, 103, 104,       // bồi dưỡng Linh Thú
+      7, 8, 9, 11, 12, 13, 105, 106, 107,  // bồi dưỡng Ngự Thú
+    ]);
+    for (const [id, meta] of redCatalog) if (levelUpOff.has(id)) {
+      meta.automatic = false;
+      meta.route = 'tắt cứng theo chính sách người dùng — không động vào hệ này';
+    }
     let redAt = -Infinity, redActive = new Set(), redAudit = [], cloakRpRefreshAt = -Infinity, thanhVanRedRefreshAt = -Infinity;
     // Client knows ~1452 rpIds, bot catalog ~247 (RED_DOT_CLIENT_MAP): a lit
     // parent icon after bot work is usually an uncovered child id, not a
@@ -1672,6 +1689,7 @@ export function initialize() {
     __esmLocal10 = runThanhVanMeditation;
 
     function handlersFor(id) {
+      if (levelUpOff.has(Number(id))) return [];
       const list = [];
       if (id === 20) list.push({ id: 'tienTheCultivation', kind: 'work', state: S.tienThe.pending ? 'waiting_ack' : S.tienThe.reason });
       if (id === 167) list.push({ id: 'tienDanUse', kind: 'work', state: S.tienDan.pending ? 'waiting_ack' : S.tienDan.reason });
@@ -2939,7 +2957,7 @@ export function initialize() {
         const p = T.pending, after = weekendConsumeState(), row = Array.isArray(W._Ba?._dCi?._kCi?.instance?.arr) ? W._Ba._dCi._kCi.instance.arr.find(__captureESMFunction((__esmLocal131 = (x => Number(x?.[0]) === p.id)), "")) : null;
         if (!row || Number(row[1]) !== 1 || api.isActive(321) === false || after.active === false) { T.pending = null; T.blocked = null; T.reason = 'server_acknowledged_consume_reward'; S.confirmed++; return; }
         if (!p.probedAt && Date.now() - p.at >= 1800) { p.probedAt = Date.now(); try { r?.getInfo?.(); T.reason = 'refreshing_weekend_consume_state'; } catch (e) { T.reason = 'weekend_consume_refresh_error'; S.lastError = String(e); } }
-        if (Date.now() - p.at > 30000) { T.blocked = { before: p.before, id: p.id, at: p.at }; T.pending = null; T.reason = 'ack_timeout_no_retry'; return; }
+        if (Date.now() - p.at > 30000) { refreshOnlineReward(true); T.blocked = { before: p.before, id: p.id, at: Date.now() }; T.pending = null; T.reason = 'ack_timeout_no_retry'; return; }
         T.blocking = true; T.reason = 'waiting_weekend_consume_ack'; return;
       }
       if (!S.enabled || !owned() || Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0) || __getKVPV2()?.beforeTask?.() === true || !svipContext()) { T.reason = 'waiting_safe_context'; return; }
@@ -4238,6 +4256,14 @@ export function initialize() {
       recallAward: { name: 'Hồi quy – Nhận quà mốc', route: 'native c2sGetAward / TXhz [id] only for type 2/3 cfg rows with awardState(id)==1; never start the lottery; wait for claimable-set/rp ACK' }
     };
 
+    function refreshOnlineReward(force) {
+      const T = S.onlineReward, now = Date.now();
+      if (!force && now - Number(T.lastRefresh || 0) < 30000) return false;
+      const ctl = W._Ba?._s6t?._f6t?.ins;
+      if (typeof ctl?.getOnlineReward !== 'function') return false;
+      T.lastRefresh = now;
+      try { ctl.getOnlineReward(); return true; } catch (e) { S.lastError = String(e); return false; }
+    }
     function runOnlineReward() {
       const T = S.onlineReward, m = W._Ba?._s6t?._e6t?.ins; T.blocking = false;
       if (T.pending) {
@@ -4249,9 +4275,10 @@ export function initialize() {
         if (Date.now() - p.at > 30000) { T.blocked = { before: p.before, id: p.id, at: p.at }; T.pending = null; T.reason = 'ack_timeout_no_retry'; return; }
         T.blocking = true; T.reason = 'waiting_online_reward_ack'; return;
       }
-      if (!S.enabled || !owned() || Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0) || __getKVPV2()?.beforeTask?.() === true || !svipContext()) { T.reason = 'waiting_safe_context'; return; }
+      if (!S.enabled || !owned() || Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0)) { T.reason = 'waiting_safe_context'; return; }
+      refreshOnlineReward(false);
       const state = onlineRewardState(); if (!state.ready) { T.reason = state.reason; return; }
-      if (T.blocked) { if (T.blocked.id === state.id && T.blocked.before === state.signature) { T.reason = 'ack_timeout_no_retry'; return; } T.blocked = null; }
+      if (T.blocked) { if (Date.now() - Number(T.blocked.at || 0) > 60000) { T.blocked = null; refreshOnlineReward(true); } else if (T.blocked.id === state.id && T.blocked.before === state.signature) { T.reason = 'ack_timeout_no_retry'; return; } else T.blocked = null; }
       if (Date.now() - T.lastSend < 800) { T.blocking = true; T.reason = 'request_cooldown'; return; }
       T.pending = { id: state.id, before: state.signature, at: Date.now(), all: false }; T.lastSend = T.pending.at; T.blocking = true; T.reason = 'waiting_online_reward_ack'; S.sent++;
       try {
@@ -5230,47 +5257,48 @@ export function initialize() {
 
     function runTombBoss() {
       const T = S.tombBoss, model = W._Ba?._vf?._lf?.instance, cfg = W._ft?._yoh?.ins, bag = W._Ba?._q7?._QQ?.inst,
-        controller = W._Ba?._Vht?._MLt?.ins, sceneType = tombBossSceneType();
+        controller = W._Ba?._sst?._Cht?.inst, sceneType = tombBossSceneType();
       T.blocking = false; tombBossLoadDay(T);
       if (T.pending) {
-        if (sceneType === 12) { T.activeBoss = T.pending.bossId; T.pending = null; T.blocking = true; T.reason = 'fighting_tracked_red_dot_boss'; S.confirmed++; }
-        else if (Date.now() - T.pending.at > 45000) { T.blockedBosses.add(T.pending.bossId); T.pending = null; T.reason = 'entry_timeout_no_retry'; }
+        if (sceneType === 62) { T.activeBoss = T.pending.bossId; T.pending = null; T.blocking = true; T.reason = 'fighting_tracked_red_dot_boss'; S.confirmed++; }
+        else if (Date.now() - T.pending.at > 45000) { T.blockedUntil = T.blockedUntil || {}; T.blockedUntil[T.pending.bossId] = Date.now() + 180000; T.pending = null; T.reason = 'entry_timeout_no_retry'; }
         else { T.blocking = true; T.reason = 'waiting_tomb_boss_entry'; return; }
       }
-      if (sceneType === 12 && T.activeBoss) {
-        T.blocking = true; T.reason = 'fighting_tracked_red_dot_boss';
-        const auto = W._Ba?._Vht?._CLt?.ins; if (auto) auto.isAuto = true;
-        return;
-      }
+      if (sceneType === 62 && T.activeBoss) { T.blocking = true; T.reason = 'fighting_tracked_red_dot_boss'; return; }
       if (T.activeBoss) { T.activeBoss = null; T.blocking = false; T.reason = 'tomb_boss_run_finished'; return; }
       if (!S.enabled || !owned() || !api.isActive(825)) { T.reason = 'tomb_boss_red_dot_clear'; return; }
       if (T.attempts >= 2) { T.reason = 'daily_two_attempt_limit'; return; }
-      if (!model || !cfg || !bag || !controller || typeof cfg.getCfgsByLayer !== 'function' || typeof model.checkOneRDByBossid !== 'function' || typeof controller.enterBsHome !== 'function') {
+      if (!model || !cfg || !bag || !controller || typeof cfg.getCfgsByLayer !== 'function' || typeof model.checkOneRDByBossid !== 'function' || typeof controller.rqEtScene !== 'function') {
         T.reason = 'waiting_tomb_boss_native_model'; return;
       }
       if (Number(model.leftnum) <= 0) { T.reason = 'no_free_tomb_boss_attempts'; return; }
       if (W._Ba?._$a?.SceneUtil?.isCommonScene !== true || W._Ba?._$a?._yo?.ins?.isInMission === true ||
         Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0) || __getKVPV2()?.beforeTask?.() === true ||
         W._Ba?._rJ?._O$?.ins?.isDead === true || W.KVPV?.core?.scene?.status?.()?.owner) { T.reason = 'waiting_safe_tomb_boss_context'; return; }
+      if (model.isopen === false) { T.reason = 'tomb_boss_not_open'; return; }
+      if (Number(model.activeExitCopyTime) > 0 && Date.now() < Number(model.activeExitCopyTime) + 60000) { T.reason = 'tomb_boss_exit_cooldown'; return; }
+      T.blockedUntil = T.blockedUntil || {};
       let target = null;
-      for (let layer = 1; layer <= 3 && !target; layer++) {
+      for (let layer = 1; layer <= 3; layer++) {
         const rows = cfg.getCfgsByLayer(layer);
         for (const row of Array.isArray(rows) ? rows : []) {
-          const bossId = Number(row?.[3]);
+          const bossId = Number(row?.[3]), tmNum = Number(model.tmNum);
           if (!Number.isSafeInteger(bossId) || bossId <= 0 || !Number.isSafeInteger(Number(row?.[0])) ||
-            !Number.isSafeInteger(Number(row?.[1])) || Number(row[1]) < 1 || T.blockedBosses.has(bossId)) continue;
+            !Number.isSafeInteger(Number(row?.[1])) || Number(row[1]) < 1) continue;
+          if (Date.now() < Number(T.blockedUntil[bossId] || 0)) continue;
+          if (Number.isFinite(tmNum) && (tmNum < Number(row[12] || 0) || (Number(row[13]) > 0 && tmNum > Number(row[13])))) continue;
           let red = false; try { red = model.checkOneRDByBossid(bossId) === true; } catch (e) { __getKVPV14()?.diagnostics?.record?.(e); }
-          if (red) { target = { bossId, layer, row }; break; }
+          if (red && (!target || Number(row[1]) > Number(target.row[1]))) target = { bossId, layer, row };
         }
       }
       if (!target) { T.reason = 'no_tracked_boss_red_dot'; return; }
       if (Date.now() - Number(T.lastSend || 0) < 2500) { T.reason = 'tomb_boss_request_cooldown'; return; }
       T.lastSend = Date.now(); T.pending = { ...target, at: T.lastSend }; T.blocking = true; T.reason = 'waiting_tomb_boss_entry'; S.sent++;
       try {
-        const entered = controller.enterBsHome(Number(target.row[0]), Number(target.row[1]) - 1, target.bossId, true);
-        if (entered) { tombBossSaveAttempt(T); const auto = W._Ba?._Vht?._CLt?.ins; if (auto) auto.isAuto = true; }
-        else { T.pending = null; T.blocking = false; T.blockedBosses.add(target.bossId); T.reason = 'native_entry_rejected'; }
-      } catch (e) { T.pending = null; T.blocking = false; T.blockedBosses.add(target.bossId); T.reason = 'native_entry_error'; S.lastError = String(e); }
+        if (typeof model.setSceneInfo === 'function') model.setSceneInfo(Number(target.row[1]));
+        controller.rqEtScene(Number(target.row[0]), Number(target.row[1]), [], 0, target.bossId);
+        T.attempts++; tombBossSaveAttempt(T);
+      } catch (e) { T.pending = null; T.blocking = false; T.blockedUntil[target.bossId] = Date.now() + 180000; T.reason = 'native_entry_error_backoff'; S.lastError = String(e); }
     }
     __esmLocal302 = runTombBoss;
 
@@ -6341,7 +6369,7 @@ export function initialize() {
       if (S.marriage.pending) runMarriage(S.marriage.pending.redId);
       if (S.phucOa.pending) runPhucOa(S.phucOa.pending.redId);
       if (S.coBao.pending) runCoBao(S.coBao.pending.redId);
-      if (S.onlineReward.pending) runOnlineReward();
+      if (S.onlineReward.pending || (S.enabled && owned())) runOnlineReward();
       if (S.dailyMonster.pending) runDailyMonster();
       for (const name of freeClaimNames) if (S[name].pending) runFreeClaim(name);
       if (S.adventure.blocking && S.adventure.pending?.size > 0) runAdventure();
@@ -6539,7 +6567,8 @@ export function initialize() {
       const n = Number(id);
       if (!Number.isSafeInteger(n) || n < 0 || !meta || typeof meta !== 'object') return false;
 
-      const handler = typeof meta.handler === 'function' ? meta.handler : null;
+      const hardOff = levelUpOff.has(n);
+      const handler = !hardOff && typeof meta.handler === 'function' ? meta.handler : null;
       const route = String(meta.route || '').trim();
       const name = String(meta.name || 'Chưa ánh xạ').trim() || 'Chưa ánh xạ';
       const moduleName = String(meta.module || (handler ? 'KVPV_RED_DOT_MODULE' : '')).trim();
@@ -6548,7 +6577,7 @@ export function initialize() {
       redCatalog.set(n, {
         name,
         module: moduleName,
-        route: route || (handler ? 'registered_handler' : 'thiếu handler'),
+        route: hardOff ? 'tắt cứng theo chính sách người dùng — không động vào hệ này' : route || (handler ? 'registered_handler' : 'thiếu handler'),
         automatic,
       });
 
