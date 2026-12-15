@@ -821,6 +821,14 @@ __esmLocal10=watchMap;
     const castChanged=Number.isFinite(Number(obs.casts))&&Number(obs.casts)!==lastFarCastCount;
     const noCastStuck=!castChanged&&lastFarCastAt>0&&farEntryRecoveries>=2&&now-lastFarCastAt>=exitWaitMs;
     const stuck=stageComplete||blind||noCastStuck;
+    // Blind accumulation BEFORE the policy/auto gates below: it used to sit
+    // after them, so while model.auto=true blocked the exit the clock never
+    // ran and blind/no-cast with a live boss deadlocked forever.
+    const blindKeyNow=tqStageKey(scope,model,ware);
+    if(blindKeyNow!==tqBlindKey){tqBlindKey=blindKeyNow;tqBlindAccumMs=0;tqBlindMarkAt=now;}
+    if(blind)tqBlindAccumMs+=Math.min(2000,Math.max(0,now-tqBlindMarkAt));
+    tqBlindMarkAt=now;
+    lastTqBlindAt=blind&&tqBlindAccumMs>0?now-tqBlindAccumMs:0;
     // Track clocks before the policy gates: a tab that was hidden or a tự
     // vượt toggle that was off must not leave a stale stamp that makes the
     // next pass look frozen for hours.
@@ -859,24 +867,8 @@ __esmLocal10=watchMap;
     // Allow exit when stuck AND stageComplete (empty scene, finished waves) even if model.auto===true
     // This breaks the deadlock: 11-auto-tianquan sets m.auto=true, which blocked frozenStageExit
     const stageCompleteAllowExit=stuck&&stageComplete&&alive===0;
-    if(!stuck||(model?.auto===true&&!stageCompleteAllowExit)||stage?.isInMission!==true)return false;
-    // Blind time is ACCUMULATED per stage instead of restarted on every
-    // re-blind. One monster appearing makes `blind` false for a moment, and the
-    // old code then cleared the key and the timestamp, so the no-boss threshold
-    // was never reached on a stage that oscillated populate/empty: measured
-    // blindMs 21276 against blindExitMs 30000, twice, minutes apart, with
-    // castAttempts frozen and stageExit.exits stuck at 1 of 2. Only a stage
-    // change resets the accumulator, and tqStageKey carries the wave, so a wave
-    // that stays blind for the whole window is still the thing being measured.
-    const blindKeyNow=tqStageKey(scope,model,ware);
-    if(blindKeyNow!==tqBlindKey){tqBlindKey=blindKeyNow;tqBlindAccumMs=0;tqBlindMarkAt=now;}
-    if(blind)tqBlindAccumMs+=Math.min(2000,Math.max(0,now-tqBlindMarkAt));
-    tqBlindMarkAt=now;
-    // Keep every existing reader of lastTqBlindAt working unchanged while the
-    // actor is blind: now-lastTqBlindAt yields the accumulated blind time.
-    // Clear it when blind ends, otherwise now-lastTqBlindAt keeps growing with
-    // wall clock and status() reports a permanent tq_no_boss after one stall.
-    lastTqBlindAt=blind&&tqBlindAccumMs>0?now-tqBlindAccumMs:0;
+    const blindAllowExit=stuck&&((blind&&tqBlindAccumMs>=tqNoBossExitMs())||noCastStuck);
+    if(!stuck||(model?.auto===true&&!stageCompleteAllowExit&&!blindAllowExit)||stage?.isInMission!==true)return false;
     // One level must not be exited over and over: after the cap the instance
     // stays, the target search keeps running and the caller sees the reason.
     const lv=String(model?.curLv??'');

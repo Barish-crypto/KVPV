@@ -66,7 +66,7 @@ export function initialize(){
     // skipped (it requires inside). Recognise the instance structurally: a
     // type-35 map that the actor entered directly and that runs scene 35.
     const sceneNow=Number(W._Ba?._$a?.SceneUtil?.curScene);
-    const observedStageMap=type===35&&current>0&&entry===current&&sceneNow===35;
+    const observedStageMap=type===35&&current>0&&sceneNow===35&&(entry===current||W._Ba?._$a?.SceneUtil?.isCommonScene!==true);
 
     const actor=String(W.__KVPV_OWN_ACTOR_ID||W._Ba?._rJ?._O$?.ins?.actorId||'');
 
@@ -140,7 +140,8 @@ export function initialize(){
 
     const stamp=Date.now();
     if(proven&&owned){insideMap=current;insideAt=stamp;}
-    const stickyInside=!proven&&owned&&type===35&&current>0&&current===insideMap&&stamp-insideAt<=INSIDE_GRACE_MS;
+    const stickyInside=!proven&&owned&&type===35&&current>0&&current===insideMap&&
+      (stamp-insideAt<=INSIDE_GRACE_MS||W._Ba?._$a?.SceneUtil?.isCommonScene!==true);
     const inside=proven||stickyInside;
 
     return {inside,current,entry,expected,type,mission,observedStageMap,stageBossMatches,targetOcc,expectedOcc,briefNativeGap,stickyInside,insideAgeMs:insideMap?stamp-insideAt:null,proofAgeMs:lastStageProof?Date.now()-lastStageProof.at:null};

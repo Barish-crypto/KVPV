@@ -588,9 +588,13 @@ __esmLocal9=eightEntryReady;
 
     }else if(who==='stage'){
 
-      if(j)return 'daily job '+j;
+      // Inside Thiên Quan the stage press is maintenance of an owned instance,
+      // not a new navigation: HitRun is supposed to be fighting there and a
+      // leftover daily job must not starve the final-wave rewrite.
+      const tqInside=String(tag).startsWith('tq-auto')&&farBossNow&&farKindNow==='THIEN'+'_QUAN';
+      if(j&&!tqInside)return 'daily job '+j;
 
-      if(hitrunRunning())return 'HitRun active';
+      if(hitrunRunning()&&!tqInside)return 'HitRun active';
 
       if(l&&l.who!==who)return 'reserved by '+l.who;
 

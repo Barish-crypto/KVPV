@@ -228,7 +228,7 @@ __esmLocal10=receive;
  // again. Only an owned far-ring scope and an internal STOP reason qualify;
  // a manual stop must stay stopped.
  const FAR_RING_KINDS=['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'];
- const RESTART_STOP=/^(?:yield_to_scheduled_event_|Actor\/session changed|Đổi phạm vi\/map\/tầng|Chết: chờ hồi sinh)/;
+ const RESTART_STOP=/^(?:yield_to_scheduled_event_|Actor\/session changed|Đổi phạm vi\/map\/tầng|Chết: chờ hồi sinh|tq_stuck_empty_stage_rearm)/;
  // Shared with 11-auto-tianquan.mjs (rearmAfterInternalStop): both timers read
  // and write this one stamp, so a single internal STOP re-arms the far ring once
  // instead of starting Tian Quan twice and resetting lastTianQuanKey.
@@ -287,7 +287,7 @@ __esmLocal10=receive;
     // throwing here aborted the whole profile for every actor that had them
     // installed by the built-in full profile.
     if(typeof api.stop!=='function')continue;
-    if(!stopped.has(api)){operation='stop '+file+' / '+name;api.stop();stopped.add(api);}
+    if(!stopped.has(api)){operation='stop '+file+' / '+name;try{api.stop();}catch(e){startErrors.push({file,module:name,error:'stop: '+String(e?.message??e)});}stopped.add(api);}
    }
    stoppedApis.set(file,stopped);states.set(file,false);
   }
@@ -295,13 +295,14 @@ __esmLocal10=receive;
   if(!desired){reason='waiting_local_profile';return;}
 
 // Stage control updates the native stage flag directly; it does not start Daily.
-  if(desired.stageAuto===false){const stage=W._Ba?._Co?._Mo?.ins;if(stage&&stage.auto===true)stage.auto=false;}
+  if(desired.stageAuto===false&&moduleSettings['11-auto-tianquan.js']!==true){const stage=W._Ba?._Co?._Mo?.ins;if(stage&&stage.auto===true)stage.auto=false;}
 
   if(W._Ba?._rJ?._O$?.ins?.isDead!==false||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){reason='waiting_user_or_revive';return;}
 
   for(const file of tierOrder(schemaFiles,false)){
    const names=Array.isArray(schema[file])?schema[file]:[schema[file]],on=moduleSettings[file]===true;
    if(!on)continue;
+   if(states.get(file)!==true&&Date.now()<(installRetryAt.get(file)||0)){pendingModules.push(file);continue;}
    let apis=names.map(name=>W[name]);
    const previous=targets.get(file);
    let installed=false;
@@ -349,12 +350,14 @@ __esmLocal10=receive;
     installRetryAt.delete(file);
     // One module refusing to start (e.g. HitRun requires a selected boss) must
     // not abort the whole dashboard profile apply or block later modules.
+    let startFailed=false;
     for(let index=0;index<apis.length;index++){
       operation='start '+file+' / '+names[index];
       if(typeof apis[index].start!=='function')continue;
       try{apis[index].start();}
-      catch(e){startErrors.push({file,module:names[index],error:String(e?.message??e)});}
+      catch(e){startFailed=true;startErrors.push({file,module:names[index],error:String(e?.message??e)});}
     }
+    if(startFailed){states.set(file,false);installRetryAt.set(file,Date.now()+15000);pendingModules.push(file);continue;}
     stoppedApis.delete(file);
    }
    targets.set(file,apis);states.set(file,on);
@@ -436,7 +439,7 @@ __esmLocal12=tick;
 __esmLocal13=stop;
 
 
- W.KVPV_DESKTOP_CONTROL=Object.freeze({receive,sync:tick,stop,scopeProfile,distance:__captureESMFunction((__esmLocal14=(()=>scopeProfile(__getKVPV1()?.status?.()?.kind)?.distance??desired?.distance)),"distance"),stageAllowed:__captureESMFunction((__esmLocal15=(()=>desired?.stageAuto===true||desired?.modules?.['62-resume-stage.js']===true)),"stageAllowed"),
+ W.KVPV_DESKTOP_CONTROL=Object.freeze({receive,sync:tick,stop,scopeProfile,distance:__captureESMFunction((__esmLocal14=(()=>scopeProfile(__getKVPV1()?.status?.()?.kind)?.distance??desired?.distance)),"distance"),stageAllowed:__captureESMFunction((__esmLocal15=(()=>desired?.stageAuto!==false)),"stageAllowed"),
 
   status:__captureESMFunction((__esmLocal16=(()=>({reason,lastError:error,reloadRequired,rejectedProfile,profileSource,startErrors:startErrors.slice(-8),pendingModules:pendingModules.slice(-16),runtimeModules:Array.isArray(W.__KVPV_RUNTIME_MODULE_SET)?W.__KVPV_RUNTIME_MODULE_SET:[],requested:desired?.revision??null,applied,companionRole:desired?.companionRole??null,modules:desired?.modules??{},redDots:desired?.redDots??null,comboPolicy:desired?.comboPolicy??null,selfInvincibility:desired?.selfInvincibility??null,distance:desired?.distance??null,animationSpeed:desired?.animationSpeed??null,stageAuto:desired?.stageAuto??null,scopeLock:desired?.scopeLock??'ALL'}))),"status"),_handoff:__captureESMFunction((__esmLocal17=(()=>({actor,desired,failedRevision}))),"_handoff")});
 

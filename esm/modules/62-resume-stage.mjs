@@ -24,14 +24,12 @@ function start(){
   if(!owned())throw Error('Stage resume actor is unavailable');
   // The marker enforces the documented one-shot-per-actor rule. A repeated
   // dashboard apply used to call tuVuotStart again and fight with Daily Trial.
-  if(alreadyResumed())return __getKVPV0()?.tuVuotStatus?.()??null;
+  if(alreadyResumed()&&__getKVPV0()?.tuVuotCanRun?.()===true)return __getKVPV0()?.tuVuotStatus?.()??null;
   if(W.KVPV_DESKTOP_CONTROL?.stageAllowed?.()!==true)throw Error('Tự Vượt chưa được bật trong dashboard');
   if(typeof __getKVPV0()?.tuVuotStart!=='function')throw Error('Auto Daily stage API unavailable');
   if(__getKVPV1()?.hold?.())throw Error('A higher-priority event is active');
   if(W._Ba?._rJ?._O$?.ins?.isDead===true)throw Error('Actor is dead');
   if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))throw Error('Manual UI is active');
-  const scope=W.KVPV_FAR_SCOPE?.status?.();
-  if(scope?.inside===true)throw Error('Far-ring scope owns the actor');
   const lease=W.KVPV?.core?.scene?.status?.();
   if(lease?.owner&&lease.owner!==OWNER)throw Error('Scene lease owner: '+String(lease.owner));
   if(stageOwnership()&&stageOwnership().acquire?.(OWNER_KEY,OWNER,15000)!==true)throw Error('Stage resume ownership is held');
@@ -46,9 +44,10 @@ function start(){
   return __getKVPV0()?.tuVuotStatus?.()??null;
 }
 function stop(){
-  if(owned())__getKVPV0()?.tuVuotStop?.();
+  // Turning this resume helper off must not lock Tự Vượt for the whole tab:
+  // 11-auto-tianquan owns progression while it is on, and the stage guard
+  // persisted the old stop in sessionStorage across updates.
   stageOwnership()?.release?.(OWNER_KEY,OWNER);
-  const stage=W._Ba?._Co?._Mo?.ins;if(stage)stage.auto=false;
   return __getKVPV0()?.tuVuotStatus?.()??null;
 }
 W.KVPV_STAGE_RESUME_CONTROL=Object.freeze({start,stop,status:()=>({enabled:__getKVPV0()?.config?.enableTuVuot===true,

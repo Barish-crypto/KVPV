@@ -7142,6 +7142,7 @@ __esmLocal87=tvFail;
     }
 
     if(!C.enableTuVuot||tuVuot.stopped || __getKVPV41()?.blocking?.()) {tvDisable();return;}
+    if(window.KVPV_FAR_SCOPE?.status?.()?.inside===true)return;
 
 
 
@@ -14007,7 +14008,13 @@ __esmLocal320=updateFishTimer;
         if(!__getKVPV58()?.ownsProgression?.()){
           try{if(dispatchFixedWindowV102(now(),vnTime()))return;}catch(e){}
         }
-        window.KVPV?.core?.scene?.release?.('daily');tvDisable();return;
+        window.KVPV?.core?.scene?.release?.('daily');
+        // Night pause must not clear the Thiên Quan native auto flag: 11 owns
+        // it around the clock, and clearing it after the final-wave press
+        // killed the only client trigger for the next stage (both accounts).
+        if(window.KVPV_FAR_SCOPE?.status?.()?.inside!==true&&
+           window.KVPV_TQ_AUTO_CONTROL?.status?.()?.requested!==true)tvDisable();
+        return;
       }
     }
 
@@ -14016,7 +14023,6 @@ __esmLocal320=updateFishTimer;
     // Keep the job for after the actor is back outside. Do not touch the boss.
     if(farTowerOwnsActor()){
       window.KVPV?.core?.scene?.release?.('daily');
-      tvDisable();
       return;
     }
 
