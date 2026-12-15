@@ -47,7 +47,7 @@ window.KVPV_TQ_BASIC_PROFILE=Object.freeze({create(env){
 __esmLocal1=__captureESMMethod(this,"create","init");
 
     const allIds=SKILL_CATALOG_BASIC_ORDER.slice();let ids=allIds.slice();
-    let enabled=false,waitMs=10,tuyetHoc=false;
+    let enabled=false,waitMs=10,tuyetHoc=true; // Abigail 2026-12-15: Linh Lung/Thien Quan/Phu Van cast Tuyet Hoc, not basic only
     const TOWER_SCOPE='LINH'+'_LUNG',RUNE_SCOPE='PHU'+'_VAN',STAGE_SCOPE='THIEN'+'_QUAN';
     const active=__captureESMFunction((__esmLocal3=(()=>enabled&&[STAGE_SCOPE,TOWER_SCOPE,RUNE_SCOPE].includes(env.scope()))),"active");
     const learned=__captureESMFunction((__esmLocal4=(()=>ids.filter(__captureESMFunction((__esmLocal5=(id=>env.learned().includes(id))),"")))),"learned");
