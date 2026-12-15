@@ -61,7 +61,7 @@ export function initialize(){
 const W=window,actor=String(W.__KVPV_OWN_ACTOR_ID||''),prev=__getKVPV5();
 prev?.stop?.();
 const C={distance:310,tolerance:2,pollMs:250,minMoveMs:800,stallMs:1200,stallEpsilon:0.5,stallDetourRad:Math.PI/6,resyncMs:15000,resyncCooldownMs:30000,resyncStopRadius:20,resyncExitMs:20000,resyncExitCooldownMs:15000};
-const S={enabled:false,timer:null,lastMoveAt:0,moves:0,distance:null,scope:'OUTSIDE',reason:'off',error:'',lastScopeAt:0,hpPct:null,retreats:0,ownMovePending:false,arrivalStops:0,stallStops:0,stallRetries:0,stallAngle:0,stallLast:null,resyncs:0,resyncMisses:0,resyncStartAt:0,resyncAnchorKey:'',resyncCooldownUntil:0,anchorAt:0,anchorCache:null,resyncTap:false,resyncTouchedAt:0,resyncAnchorPos:null,resyncExits:0,lastBossPos:null,ringRecoveryFixAt:0,ringRecoveryFixes:0,lastWaypoint:null,lastPos:null,movedSinceWaypoint:null,waypointDistance:null,moverRunning:null};
+const S={enabled:false,timer:null,lastMoveAt:0,moves:0,distance:null,scope:'OUTSIDE',reason:'off',error:'',lastScopeAt:0,hpPct:null,retreats:0,ownMovePending:false,arrivalStops:0,stallStops:0,stallRetries:0,stallAngle:0,stallLast:null,resyncs:0,resyncMisses:0,resyncStartAt:0,resyncAnchorKey:'',resyncCooldownUntil:0,anchorAt:0,anchorCache:null,resyncTap:false,resyncTouchedAt:0,resyncAnchorPos:null,resyncExits:0,lastBossPos:null,ringRecoveryFixAt:0,ringRecoveryFixes:0,offBandSince:0,ringSelfMoves:0,lastWaypoint:null,lastPos:null,movedSinceWaypoint:null,waypointDistance:null,moverRunning:null};
 const FAR_KINDS=new Set(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
 const owned=__captureESMFunction((__esmLocal1=(()=>actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
 const pos=__captureESMFunction((__esmLocal2=(o=>{const p=o?.property?.get?.('position');return Number.isFinite(Number(p?.x))&&Number.isFinite(Number(p?.y))?{x:Number(p.x),y:Number(p.y)}:null;})),"pos");
@@ -350,18 +350,40 @@ function resyncExit(mover,role,target,now){
  return true;
 }
 
+// Radial self-move shared by the eligible-boss path and the live wave-mob
+// fallback: exact-goal waypoint, armed window whitelists it in both guards.
+function tryRingSelfMove(mover,target,a,b,d,hold){
+ const centreTapActive=!!W.KVPV_MOVE_ATTACK?.centerTap?.();
+ const offBand=!centreTapActive&&(d<hold-2||d>hold+5);
+ if(!offBand){S.offBandSince=0;return false;}
+ if(!S.offBandSince)S.offBandSince=Date.now();
+ if(Date.now()-S.offBandSince<1200||Date.now()-Number(S.lastMoveAt||0)<C.minMoveMs)return false;
+ const now=Date.now();
+ let ux=(a.x-b.x)/Math.max(d,1),uy=(a.y-b.y)/Math.max(d,1);
+ if(!(Math.abs(ux)+Math.abs(uy)>1e-6)){const fb=[[1,0],[0,1],[-1,0],[0,-1]][(Number(S.moves)||0)%4];ux=fb[0];uy=fb[1];}
+ const x=b.x+ux*hold,y=b.y+uy*hold;
+ if(!Number.isFinite(x)||!Number.isFinite(y))return false;
+ W.KVPV_MOVE_ATTACK?.beginRingRecovery?.();
+ if(mover.running?.()===true){try{mover.stop?.();}catch(e){S.error=String(e?.message??e);}}
+ S.lastWaypoint={x,y,at:now,from:{x:a.x,y:a.y},why:'ring_self_recovery'};
+ mover.moveTo(x,y);ownPath={mover,target};S.ownMovePending=true;S.lastMoveAt=now;S.moves++;
+ S.ringSelfMoves=(Number(S.ringSelfMoves)||0)+1;S.offBandSince=now;
+ S.reason=d<hold?'ring_self_recovery_too_close':'ring_self_recovery_too_far';
+ return true;
+}
+
 function tick(){
  if(!S.enabled){releaseHook();stopOwnPath();return;}
  // Actor mismatch pauses in place: keep the poll timer, move nobody,
  // resume on the owned actor without a reload. A genuinely different
  // actor latches __KVPV_UNIVERSAL_HALTED, so owned() stays false.
- if(!owned()){releaseHook();stopOwnPath();S.reason='waiting_actor';return;}
+ if(!owned()){releaseHook();stopOwnPath();S.offBandSince=0;S.reason='waiting_actor';return;}
  try{
  const scope=__getKVPV3()?.status?.(),kind=scope?.kind;
  S.scope=kind||'OUTSIDE';S.lastScopeAt=Date.now();
- if(W._Ba?._rJ?._O$?.ins?.isDead===true||__getKVPV1()?.manual===true||__getKVPV2()?.hold?.()||__getKVPV0()?.priority?.()===true||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){S.reason='yield_priority';releaseHook();stopOwnPath();return;}
+ if(W._Ba?._rJ?._O$?.ins?.isDead===true||__getKVPV1()?.manual===true||__getKVPV2()?.hold?.()||__getKVPV0()?.priority?.()===true||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){S.reason='yield_priority';S.offBandSince=0;releaseHook();stopOwnPath();return;}
  const recovery=__getKVPV4()?.status?.(false);
- if(recovery?.running===true&&recovery.phase!=='FIGHT'){S.reason='yield_recovery';releaseHook();stopOwnPath();return;}
+ if(recovery?.running===true&&recovery.phase!=='FIGHT'){S.reason='yield_recovery';S.offBandSince=0;releaseHook();stopOwnPath();return;}
  const role=W._C?._Ba?.instance?.getRole?.(Number(actor)),types=W._d?._Yct;
  const mover=role?.getComponent?.(types?._zet),combat=role?.getComponent?.(types?._Het);
  let target=combat?.target;
@@ -438,11 +460,28 @@ function tick(){
   if(absent&&mover&&typeof mover.moveTo==='function'&&scope?.inside===true&&
      FAR_KINDS.has(String(scope?.kind))&&resyncWalk(mover,role,Date.now()))return;
  }
- if(!mover||typeof mover.moveTo!=='function'||!targetOk){S.reason='waiting_native_target_or_mover';releaseHook();stopOwnPath();return;}
+ if(!mover||typeof mover.moveTo!=='function'||!targetOk){
+  // Radial-only fallback: a live type-1 wave mob whose occ is not the
+  // eligible boss still must not pin the actor inside boss range. Back off
+  // from it exactly like the eligible path; casting/target choice untouched.
+  const hpFb=target?.property?.get?.('hp');
+  if(mover&&typeof mover.moveTo==='function'&&target&&target.isValid!==false&&
+     Number(target.property?.get?.('type'))===1&&!(Array.isArray(hpFb)&&Number(hpFb[0])<=0)&&
+     scope?.inside===true&&FAR_KINDS.has(String(scope?.kind))&&farStandStill(scope)){
+   const aFb=pos(role),bFb=pos(target);
+   if(aFb&&bFb){
+    const dFb=Math.hypot(aFb.x-bFb.x,aFb.y-bFb.y);S.distance=Math.round(dFb*100)/100;
+    S.lastPos={x:aFb.x,y:aFb.y};S.moverRunning=mover.running?.()===true;S.moverState=mover._fut??null;
+    const holdFb=holdDistance(scope,target,dFb);
+    if(holdFb!=null&&tryRingSelfMove(mover,target,aFb,bFb,dFb,holdFb))return;
+   }
+  }
+  S.offBandSince=0;S.reason='waiting_native_target_or_mover';releaseHook();stopOwnPath();return;
+ }
  const a=pos(role),b=pos(target);
  if(!a||!b){S.reason='waiting_positions';releaseHook();stopOwnPath();return;}
  const d=Math.hypot(a.x-b.x,a.y-b.y);S.distance=Math.round(d*100)/100;
- S.lastPos={x:a.x,y:a.y};S.moverRunning=mover.running?.()===true;
+ S.lastPos={x:a.x,y:a.y};S.moverRunning=mover.running?.()===true;S.moverState=mover._fut??null;
  if(S.lastWaypoint?.from){S.movedSinceWaypoint=Math.round(Math.hypot(a.x-S.lastWaypoint.from.x,a.y-S.lastWaypoint.from.y)*100)/100;S.waypointDistance=Math.round(Math.hypot(a.x-S.lastWaypoint.x,a.y-S.lastWaypoint.y)*100)/100;}
  const hold=holdDistance(scope,target,d);
  if(hold==null){S.reason='waiting_expedition_cast_distance';releaseHook();stopOwnPath();return;}
@@ -454,6 +493,13 @@ function tick(){
  if(W.KVPV_MOVE_ATTACK?.orbitActive?.()===true){releaseHook();stopOwnPath();S.reason='move_attack_orbit_owner';return;}
  guardApproach(mover,role,target);
  if(farStandStill(scope)){
+  // Last-resort radial self-move (Abigail live 2026-12-16: module ON, actor
+  // stood still and never backed away from the boss). Every other owner can
+  // be gated at once -- 08 by HitRun phase / movement claim / cast band, the
+  // orbit by the armed recovery window -- while this keeper only armed the
+  // window and waited. tryRingSelfMove issues the exact goal waypoint after
+  // 1.2 s off ring; no centre tap may be in flight.
+  if(tryRingSelfMove(mover,target,a,b,d,hold))return;
   // Ring recovery is owned by 08-range-evidence. Withdrawing here cancelled
   // its radial waypoint every 250ms, so the actor stayed parked at 316.x with
   // fastCasts=0. Keep the path alive and only stop our own stale keeper path.
@@ -538,7 +584,7 @@ function tick(){
 }
 __esmLocal6=tick;
 
-function status(){const scope=__getKVPV3()?.status?.();return {...S,actor,goal:Number.isFinite(S.holdDistance)?S.holdDistance:C.distance,tolerance:C.tolerance,timer:S.timer!==null,liveScope:scope?.kind??'UNKNOWN',liveInside:scope?.inside===true,liveMap:scope?.current??null,scopeSampleAgeMs:S.lastScopeAt?Date.now()-S.lastScopeAt:null,blockedApproaches,ringRecoveryPasses,ringRecoveryHolds,moveGuard:!!hook,stallMs:C.stallMs,stallAngleDeg:Math.round((Number(S.stallAngle)||0)*180/Math.PI),resyncTapActive:S.resyncTap===true,resyncTouchedAgeMs:S.resyncTouchedAt?Date.now()-S.resyncTouchedAt:null,moveDiag:{waypoint:S.lastWaypoint,pos:S.lastPos,movedSinceWaypoint:S.movedSinceWaypoint,waypointDistance:S.waypointDistance,moverRunning:S.moverRunning,blockedApproaches,stallStops:S.stallStops}};}
+function status(){const scope=__getKVPV3()?.status?.();return {...S,actor,goal:Number.isFinite(S.holdDistance)?S.holdDistance:C.distance,tolerance:C.tolerance,timer:S.timer!==null,liveScope:scope?.kind??'UNKNOWN',liveInside:scope?.inside===true,liveMap:scope?.current??null,scopeSampleAgeMs:S.lastScopeAt?Date.now()-S.lastScopeAt:null,blockedApproaches,ringRecoveryPasses,ringRecoveryHolds,moveGuard:!!hook,stallMs:C.stallMs,stallAngleDeg:Math.round((Number(S.stallAngle)||0)*180/Math.PI),resyncTapActive:S.resyncTap===true,resyncTouchedAgeMs:S.resyncTouchedAt?Date.now()-S.resyncTouchedAt:null,moveDiag:{waypoint:S.lastWaypoint,offBandMs:S.offBandSince?Date.now()-S.offBandSince:0,ringSelfMoves:S.ringSelfMoves,moverState:S.moverState??null,pos:S.lastPos,movedSinceWaypoint:S.movedSinceWaypoint,waypointDistance:S.waypointDistance,moverRunning:S.moverRunning,blockedApproaches,stallStops:S.stallStops}};}
 __esmLocal7=status;
 
 function stop(){releaseHook();stopOwnPath();endResyncTap();S.resyncTouchedAt=0;S.enabled=false;if(S.timer!==null){(__getKVPV6()?.timers??W).clearInterval?.(S.timer);S.timer=null;}S.reason='stopped';return status();}

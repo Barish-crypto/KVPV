@@ -166,7 +166,7 @@ const orbit={timer:null,moves:0,totalMoves:0,skipped:0,lastAt:0,lastPoint:null,r
   owner:false,ownerAt:0,ownerReason:'no_lease',owning:false,
   ticks:0,lastTickAt:0,errors:0,lastError:'',startedAt:0,castTimes:[],
   dwellSector:-1,dwellAt:0,spotHolds:0,farScope:'',
-  stillPoint:null,stillSamples:0,selfLeases:0,pvpGuard:'',announced:false,stillScope:'',
+  stillPoint:null,stillSamples:0,selfLeases:0,pvpGuard:'',announced:false,stillScope:'',ringWaitSince:0,ringWaitRecoveries:0,
   skips:{disabled:0,halted:0,hidden:0,user_ui:0,manual:0,event_priority:0,tq_transit_hold:0,no_lease:0,no_context:0,invalid_point:0,move_error:0,still_scope:0}};
 // Cast-rate window: answers "how fast is it actually going" without the user
 // having to diff two snapshots by hand.
@@ -538,7 +538,24 @@ function orbitTickUnsafe(){
   orbit.farScope=far;
   if(maStandStillScope(scope)){
     spots.holding=false;orbit.stillScope=maStillScope(scope);
-    if(maRingRecovery())return maSkip('still_scope','ring_recovery');
+    // Circular-wait self-heal (Abigail live 2026-12-16: Thien Quan actor stood
+    // still close to the boss with the module ON). The keeper/08 arm the
+    // ring-recovery window expecting this orbit (or 08) to issue the radial
+    // waypoint, but this tick used to skip whenever the window was armed --
+    // and 08 re-arms it every tick while its own move is gated (HitRun phase,
+    // movement claim, cast band), so the window never expired and nobody
+    // moved. An armed window only earns a short grace: still off-band after
+    // 700 ms means the owner did not move, so fall through to the hard
+    // standoff below and issue the exact-goal waypoint here.
+    const ringOffBand=far&&(distance<farMin()-FAR_RING_SLACK||distance>farMax()+FAR_RING_SLACK);
+    if(maRingRecovery()&&ringOffBand&&!maCenterTap()){
+      if(!orbit.ringWaitSince)orbit.ringWaitSince=now;
+      if(now-orbit.ringWaitSince<700)return maSkip('still_scope','ring_recovery');
+      orbit.ringWaitRecoveries++;
+    }else if(maRingRecovery()){
+      orbit.ringWaitSince=0;
+      return maSkip('still_scope','ring_recovery');
+    }else orbit.ringWaitSince=0;
     // Continuous distance keeping (Abigail live 2026-12-15, Thien Quan not
     // holding boss range): inside the slack band the range controller owns
     // the exact waypoint, but once drift/boss movement/native chase pulls
@@ -571,7 +588,7 @@ function orbitTickUnsafe(){
         // native chase (the un-armed nudge in 08 died exactly that way).
         maBeginRingRecovery();
         ctx.mover.moveTo(bx,by);
-        orbit.lastPoint={x:bx,y:by,distance,at:now};orbit.lastAt=now;orbit.totalMoves++;
+        orbit.lastPoint={x:bx,y:by,distance,at:now};orbit.lastAt=now;orbit.totalMoves++;orbit.ringWaitSince=now;
         orbit.reason='far_scope_backoff';
       }catch(error){orbit.errors++;orbit.lastError=String(error?.message??error).slice(0,200);return maSkip('move_error');}
       finally{orbit.owning=false;}
@@ -850,7 +867,7 @@ function maStatus(scope=window.KVPV_FAR_SCOPE?.status?.()){
     selfLease:ma.selfLease===true,selfLeases:orbit.selfLeases,pvpGuard:orbit.pvpGuard||'',
     farScope:far,farStandoffEnabled:!farStandoffOff(),farRingMin:farMin(),farRingMax:farMax(),dodge:maDodgePressure(),
     stillScope:still,smartForScope:!farStandoffOff()&&smart.enabled&&!NO_ENTRY_ARC_SCOPES.includes(far),stillScopes:[...stillScopes],standStillScope:ma.tqStandStill===true&&still!=='',tqStandStill:ma.tqStandStill===true,tqGoalExact:true,tqGoalEpsilon:TQ_GOAL_EPSILON,
-    ringRecovery:maRingRecovery(),centerTap:maCenterTap(),
+    ringRecovery:maRingRecovery(),ringWaitMs:orbit.ringWaitSince?Date.now()-orbit.ringWaitSince:0,ringWaitRecoveries:orbit.ringWaitRecoveries,centerTap:maCenterTap(),
     farArcOnEntry:{enabled:farArcOnEntry.enabled,enabledForScope:arc,ms:farArcOnEntry.ms,yieldOnReach:farArcOnEntry.yieldOnReach,reached:farArcOnEntry.reachedKey!=='',active:arc&&farArcOnEntry.ms>0&&farArcOnEntry.key!==''&&Date.now()-farArcOnEntry.at<farArcOnEntry.ms},
     diagnosis:maDiagnosis(),
     spots:maSpotsStatus(),

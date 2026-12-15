@@ -35,3 +35,20 @@ test('08 recovery issues waypoint on first off-band tick, nudge armed', () => {
   assert.match(range, /const nudge=goal-d>2&&Date\.now\(\)-ST\.lastMove>=1500;/);
   assert.match(range, /beginRingRecovery\?\.\(\);\s*\n\s*ST\.ownMove=true;\s*\n\s*try\{r\.m\.stop\?\.\(\);r\.m\.moveTo\(x,y\)/);
 });
+
+test('armed recovery window cannot circular-wait the orbit forever', () => {
+  // Abigail live 2026-12-16: module ON, actor stood still close to boss.
+  // 08 re-arms the window every tick while gated; orbit must fall through
+  // to hard standoff after a bounded grace instead of skipping forever.
+  assert.match(pacing, /ringWaitSince/);
+  assert.match(pacing, /now-orbit\.ringWaitSince<700/);
+  assert.match(pacing, /ringWaitRecoveries\+\+/);
+  assert.doesNotMatch(pacing, /if\(maRingRecovery\(\)\)return maSkip\('still_scope','ring_recovery'\);/);
+});
+
+test('keeper self-moves radially when off ring and nobody else did', () => {
+  assert.match(keeper, /offBand=!centreTapActive&&\(d<hold-2\|\|d>hold\+5\)/);
+  assert.match(keeper, /Date\.now\(\)-S\.offBandSince<1200/);
+  assert.match(keeper, /ring_self_recovery_too_close/);
+  assert.match(keeper, /why:'ring_self_recovery'/);
+});
