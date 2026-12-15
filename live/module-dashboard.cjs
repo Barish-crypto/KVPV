@@ -66,7 +66,11 @@ function forceAllModules(profiles, root, catalog = moduleCatalog(root)) {
   const selectableOrder = catalog.selectableOrder;
   return (Array.isArray(profiles) ? profiles : []).map(profile => {
     const modules = Object.fromEntries(selectableOrder.map(file => [
-      file, profile?.modules?.[file] !== false
+      // Skill package (08 character + 50 companion) is the default cast
+      // owner: an old/manual-off profile must not keep it off.
+      file, file === '08-range-evidence.js' || file === '50-companion-combat.js'
+        ? true
+        : profile?.modules?.[file] !== false
     ]));
     return {
       ...profile,

@@ -3530,55 +3530,15 @@ __esmLocal175=tqActiveExtraIds;
     }
     return autoState;
   }
-  // Manual WASD: native moveTo waypoints only, while the key is held. The
-  // movement lane is claimed for the duration and released on keyup/blur.
-  const MOVE_KEYS=Object.freeze({KeyW:[0,1],KeyS:[0,-1],KeyA:[-1,0],KeyD:[1,0]});
-  const moveState={active:'',presses:0,moves:0,lastAt:0,reason:'idle',step:60,repeatMs:100,xSign:1,ySign:1};
-  let moveTimer=null;
-  function releaseManualMove(reason='released'){
-    const was=moveState.active;
-    if(moveTimer!==null){clearInterval(moveTimer);moveTimer=null;}
-    moveState.active='';W.__KVPV_MANUAL_MOVE_ACTIVE=false;
-    if(was){try{W.KVPV?.core?.scene?.combat?.withdraw?.('08-manual-wasd','movement');}catch(_){__getKVPV20()?.diagnostics?.record?.(_);}}
-    moveState.reason=reason;
-  }
-  function manualMoveStep(){
-    if(!hotkeyState.enabled||!moveState.active)return;
-    const now=Date.now();
-    if(String(W._Ba?._rJ?._O$?.ins?.actorId??'')!==actorId||W.__KVPV_UNIVERSAL_HALTED===true){releaseManualMove('wrong_actor');return;}
-    if(W._Ba?._rJ?._O$?.ins?.isDead===true||now<Number(W.__KVPV_USER_UI_UNTIL||0)){releaseManualMove('safe_context');return;}
-    if(W.KVPV_ENTRY_POLICY?.manual===true||W.KVPV_EVENT_PRIORITY?.hold?.()){releaseManualMove('manual_or_event');return;}
-    const r=role(),p=r?.a?.property?.get?.('position'),mover=r?.m;
-    if(!p||![p.x,p.y].every(Number.isFinite)||typeof mover?.moveTo!=='function'){moveState.reason='no_native_mover';return;}
-    const dir=MOVE_KEYS[moveState.active];if(!dir)return;
-    const x=Number(p.x)+dir[0]*moveState.step*moveState.xSign,y=Number(p.y)+dir[1]*moveState.step*moveState.ySign;
-    if(W.KVPV?.core?.scene?.combat?.forceClaim?.('08-manual-wasd',95,'movement')!==true){moveState.reason='movement_lane_busy';return;}
-    W.__KVPV_MANUAL_MOVE_ACTIVE=true;W.__KVPV_MANUAL_MOVE_AT=now;
-    try{mover.stop?.();mover.moveTo(x,y);moveState.moves++;moveState.lastAt=now;moveState.reason='moving_'+moveState.active;}
-    catch(e){moveState.reason='move_error:'+String(e);}
-    finally{W.__KVPV_MANUAL_MOVE_ACTIVE=false;}
-  }
-  function moveKeyHandler(ev){
-    if(!hotkeyState.enabled||ev.ctrlKey||ev.altKey||ev.metaKey)return;
-    const code=String(ev.code||'');
-    if(ev.type!=='keyup'){hotkeyState.keyEvents++;hotkeyState.lastKey=code;}
-    if(!Object.prototype.hasOwnProperty.call(MOVE_KEYS,code))return;
-    ev.preventDefault?.();
-    if(ev.type==='keyup'){if(moveState.active===code)releaseManualMove('released');return;}
-    if(ev.repeat||moveState.active===code)return;
-    moveState.presses++;moveState.active=code;manualMoveStep();
-    if(moveTimer===null)moveTimer=setInterval(manualMoveStep,moveState.repeatMs);
-  }
-  function moveBlurHandler(){releaseManualMove('window_blur');skillDown.clear();}
+  function blurHandler(){skillDown.clear();}
   function skillKeyUpHandler(ev){skillDown.delete(String(ev?.code||''));}
   function keyMessageHandler(ev){
     const data=ev?.data;
     if(!data||data.__kvpvKey!==1||ev.source!==W.parent)return;
     const code=String(data.code||''),type=String(data.type||'');
-    if(!Object.prototype.hasOwnProperty.call(MOVE_KEYS,code)&&!Object.prototype.hasOwnProperty.call(HOTKEY_MAP,code))return;
+    if(!Object.prototype.hasOwnProperty.call(HOTKEY_MAP,code))return;
     const synthetic={code,type,repeat:false,ctrlKey:false,altKey:false,metaKey:false,target:null,preventDefault(){}};
-    if(Object.prototype.hasOwnProperty.call(MOVE_KEYS,code))moveKeyHandler(synthetic);
-    else if(type==='keydown')hotkeyHandler(synthetic);
+    if(type==='keydown')hotkeyHandler(synthetic);
     else if(type==='keyup')skillDown.delete(code);
   }
   // A hot reload re-runs this block with fresh closures, so an auto timer left
@@ -3592,16 +3552,19 @@ __esmLocal175=tqActiveExtraIds;
   if(W.__KVPV_SKILL_HOTKEY_MESSAGE)W.removeEventListener('message',W.__KVPV_SKILL_HOTKEY_MESSAGE,true);
   if(W.__KVPV_SKILL_HOTKEY_SKILL_KEYUP)W.removeEventListener('keyup',W.__KVPV_SKILL_HOTKEY_SKILL_KEYUP,true);
   W.__KVPV_SKILL_HOTKEY_LISTENER=hotkeyHandler;
-  W.__KVPV_SKILL_HOTKEY_KEY=moveKeyHandler;
-  W.__KVPV_SKILL_HOTKEY_KEYUP=moveKeyHandler;
-  W.__KVPV_SKILL_HOTKEY_BLUR=moveBlurHandler;
+  // WSAD movement binding removed (Abigail, 2026-12-16): drop any listener a
+  // previous instance registered and release its movement-lane claim, so a
+  // hot reload cannot keep steering the actor from the keyboard.
+  W.__KVPV_SKILL_HOTKEY_KEY=null;
+  W.__KVPV_SKILL_HOTKEY_KEYUP=null;
+  W.__KVPV_MANUAL_MOVE_ACTIVE=false;
+  try{W.KVPV?.core?.scene?.combat?.withdraw?.('08-manual-wasd','movement');}catch(_){__getKVPV20()?.diagnostics?.record?.(_);}
+  W.__KVPV_SKILL_HOTKEY_BLUR=blurHandler;
   W.__KVPV_SKILL_HOTKEY_MESSAGE=keyMessageHandler;
   W.__KVPV_SKILL_HOTKEY_SKILL_KEYUP=skillKeyUpHandler;
   W.addEventListener('keydown',hotkeyHandler,true);
-  W.addEventListener('keydown',moveKeyHandler,true);
-  W.addEventListener('keyup',moveKeyHandler,true);
   W.addEventListener('keyup',skillKeyUpHandler,true);
-  W.addEventListener('blur',moveBlurHandler,true);
+  W.addEventListener('blur',blurHandler,true);
   W.addEventListener('message',keyMessageHandler,true);
   W.KVPV_SKILL_HOTKEY=Object.freeze({
     press:pressSkill,
@@ -3630,27 +3593,9 @@ __esmLocal175=tqActiveExtraIds;
         if(!Number.isSafeInteger(value)||value<1||value>1000)throw Error('Hotkey gapMs must be an integer 1..1000');
         hotkeyState.gapMs=value;
       }
-      if(next?.moveStep!==undefined){
-        const value=Number(next.moveStep);
-        if(!Number.isSafeInteger(value)||value<10||value>300)throw Error('Hotkey moveStep must be an integer 10..300');
-        moveState.step=value;
-      }
-      if(next?.moveRepeatMs!==undefined){
-        const value=Number(next.moveRepeatMs);
-        if(!Number.isSafeInteger(value)||value<50||value>500)throw Error('Hotkey moveRepeatMs must be an integer 50..500');
-        moveState.repeatMs=value;
-      }
-      if(next?.moveXSign!==undefined){
-        if(next.moveXSign!==1&&next.moveXSign!==-1)throw Error('Hotkey moveXSign must be 1 or -1');
-        moveState.xSign=next.moveXSign;
-      }
-      if(next?.moveYSign!==undefined){
-        if(next.moveYSign!==1&&next.moveYSign!==-1)throw Error('Hotkey moveYSign must be 1 or -1');
-        moveState.ySign=next.moveYSign;
-      }
-      return {enabled:hotkeyState.enabled,keys:hotkeyState.keyEnabled,auto:autoState.on,autoIntervalMs:autoState.intervalMs,autoAttempts:autoState.attempts,gapMs:hotkeyState.gapMs,moveStep:moveState.step,moveRepeatMs:moveState.repeatMs,moveXSign:moveState.xSign,moveYSign:moveState.ySign};
+      return {enabled:hotkeyState.enabled,keys:hotkeyState.keyEnabled,auto:autoState.on,autoIntervalMs:autoState.intervalMs,autoAttempts:autoState.attempts,gapMs:hotkeyState.gapMs};
     },
-    status(){return {...hotkeyState,auto:{...autoState,timer:autoState.timer!==null},heldSkills:[...skillDown],map:{...HOTKEY_MAP},move:{...moveState,map:{...MOVE_KEYS}},manualLane:W.KVPV?.core?.scene?.combat?.status?.()?.lanes?.manual??null,transformed:W.KVPV_TRANSFORM10?.transformed?.()===true,note:'API trigger: press("Digit1".."Digit5"|"KeyQ") or cast(id); configure({auto:true}) lets the same chain fire itself every autoIntervalMs; keyboard off by default (configure({keys:true})); WASD native moveTo while held'};}
+    status(){return {...hotkeyState,auto:{...autoState,timer:autoState.timer!==null},heldSkills:[...skillDown],map:{...HOTKEY_MAP},manualLane:W.KVPV?.core?.scene?.combat?.status?.()?.lanes?.manual??null,transformed:W.KVPV_TRANSFORM10?.transformed?.()===true,note:'API trigger: press("Digit1".."Digit5"|"KeyQ") or cast(id); configure({auto:true}) lets the same chain fire itself every autoIntervalMs; keyboard off by default (configure({keys:true})); no WSAD movement binding'};}
   });
   function setTianQuanMpackExtras(enabled=true){
     tqMpack.enabled=enabled===true;

@@ -81,7 +81,7 @@ const probe=`(() => {
 const KEY_BRIDGE=`(() => {
  if(window.__KVPV_KEY_BRIDGE)return;
  window.__KVPV_KEY_BRIDGE=true;
- const codes=['KeyW','KeyA','KeyS','KeyD','Digit1','Digit2','Digit3','Digit4','Digit5','KeyQ'];
+ const codes=['Digit1','Digit2','Digit3','Digit4','Digit5','KeyQ']; // no WSAD movement binding (Abigail, 2026-12-16)
  const held=new Set();
  const send=(type,code)=>{for(const f of document.querySelectorAll('iframe')){
   let origin='*';try{origin=new URL(f.src).origin;}catch(_){}
@@ -194,7 +194,7 @@ class GameBridge{
       if(state?.actor&&state.loaded)this.contextBuilds.set(key,{actor:String(state.actor),build:String(state.loaded),at:Date.now()});
       else if(!state?.actor)this.contextBuilds.delete(key);
       // Top/other frames have no game actor; install the one-way key bridge
-      // there so physical WASD/skill keys reach the game iframe even when the
+      // there so physical skill keys reach the game iframe even when the
       // top document owns focus. The game frame itself is never re-injected.
       if(!state?.actor){
         if(!this.keyBridgeInjected||this.keyBridgeInjected.size>64)this.keyBridgeInjected=new Set();

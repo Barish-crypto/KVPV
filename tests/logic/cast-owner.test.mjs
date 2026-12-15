@@ -27,8 +27,16 @@ test('92 does not auto-arm at init; optimized senders are not suppressed', async
   assert.notEqual(globalThis.KVPV_RECURSIVE_CAST_RUNNING, true,
     'RUNNING flag off => 08/09/50 package senders do not yield');
 
-  // Explicit opt-in starts it, and only then do other senders yield.
+  // Plain start() (desktop control, profile-on) is fallback standby only:
+  // it must not steal cast ownership from the skill package (08/50).
   api.start();
+  assert.equal(api.status().enabled, false);
+  assert.equal(api.status().singularity, false);
+  assert.equal(api.status().reason, 'fallback_standby_package_owner');
+  assert.notEqual(globalThis.KVPV_RECURSIVE_CAST_RUNNING, true);
+
+  // Explicit opt-in starts it, and only then do other senders yield.
+  api.start({ singularity: true });
   assert.equal(api.status().enabled, true);
   assert.equal(globalThis.KVPV_RECURSIVE_CAST_RUNNING, true);
 
@@ -41,7 +49,7 @@ test('92 does not auto-arm at init; optimized senders are not suppressed', async
 
   // Actor change also stops it; it never casts on a foreign actor.
   globalThis.__KVPV_UNIVERSAL_HALTED = false;
-  api.start();
+  api.start({ singularity: true });
   assert.equal(api.status().enabled, true);
   globalThis._Ba._rJ._O$.ins.actorId = '99999';
   timers[timers.length - 1]();
@@ -55,4 +63,12 @@ test('optimized senders yield only while 92 is actually running (source pin)', (
     const src = fs.readFileSync(path.join(ROOT, 'esm/modules', f), 'utf8');
     assert.match(src, /KVPV_RECURSIVE_CAST_RUNNING===true/, f);
   }
+});
+
+test('skill package always on despite manual-off/old profile (source pin)', () => {
+  const ctl = fs.readFileSync(path.join(ROOT, 'esm/modules/72-desktop-control.mjs'), 'utf8');
+  assert.match(ctl, /ALWAYS_ON_FILES=new Set\(\['08-range-evidence\.js','50-companion-combat\.js'\]\)/);
+  assert.match(ctl, /const moduleOn=file=>ALWAYS_ON_FILES\.has\(file\)\|\|moduleSettings\[file\]===true/);
+  const host = fs.readFileSync(path.join(ROOT, 'live/module-dashboard.cjs'), 'utf8');
+  assert.match(host, /file === '08-range-evidence\.js' \|\| file === '50-companion-combat\.js'/);
 });

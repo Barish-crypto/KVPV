@@ -233,7 +233,11 @@ __esmLocal10=receive;
  // and write this one stamp, so a single internal STOP re-arms the far ring once
  // instead of starting Tian Quan twice and resetting lastTianQuanKey.
  const MODE_REARM_COOLDOWN_MS=2000;
- const REARM_FILES=new Set(['21-quick-use.js','22-confirm-popups.js','74-tien-ton-native-auto.js','75-dragon-boat-auto.js','05-event-manager.js','23-beast-island.js','62-event-priority.js','24-summon-boss.js','25-rune-boss.js','14-eight-floor.js','09-combat-engine.js','50-companion-combat.js']);
+ const REARM_FILES=new Set(['21-quick-use.js','22-confirm-popups.js','74-tien-ton-native-auto.js','75-dragon-boat-auto.js','05-event-manager.js','23-beast-island.js','62-event-priority.js','24-summon-boss.js','25-rune-boss.js','14-eight-floor.js','09-combat-engine.js','08-range-evidence.js','50-companion-combat.js']);
+ // Skill package is the default cast owner (Abigail, 2026-12-16): 08
+ // (character) + 50 (companion/skill package) are always on. A manual-off
+ // or stale saved profile must not keep them off; 92 is fallback standby.
+ const ALWAYS_ON_FILES=new Set(['08-range-evidence.js','50-companion-combat.js']);
  // Rearm backoff: a module that self-stops again right after start() (its
  // own safety/context gate) must not be restarted every 1s tick — that
  // start/stop loop is the flapping seen in the monitor. One rearm attempt
@@ -276,8 +280,9 @@ __esmLocal10=receive;
 
   startErrors=[];pendingModules=[];
   const moduleSettings=desired?.modules??{};
+  const moduleOn=file=>ALWAYS_ON_FILES.has(file)||moduleSettings[file]===true;
   for(const file of tierOrder(schemaFiles,true)){
-   if(moduleSettings[file]===true)continue;
+   if(moduleOn(file))continue;
    const names=Array.isArray(schema[file])?schema[file]:[schema[file]],stopped=stoppedApis.get(file)||new Set();
    for(const name of names){
     const api=W[name];
@@ -300,7 +305,7 @@ __esmLocal10=receive;
   if(W._Ba?._rJ?._O$?.ins?.isDead!==false||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){reason='waiting_user_or_revive';return;}
 
   for(const file of tierOrder(schemaFiles,false)){
-   const names=Array.isArray(schema[file])?schema[file]:[schema[file]],on=moduleSettings[file]===true;
+   const names=Array.isArray(schema[file])?schema[file]:[schema[file]],on=moduleOn(file);
    if(!on)continue;
    if(states.get(file)!==true&&Date.now()<(installRetryAt.get(file)||0)){pendingModules.push(file);continue;}
    let apis=names.map(name=>W[name]);
