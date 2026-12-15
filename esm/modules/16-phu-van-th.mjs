@@ -1,6 +1,6 @@
 /* ===== KVPV SRC =====
  * Cấu hình đánh Phù Văn Tháp lúc nạp.
- * Nếu TH300 có mặt: tắt basic-only, bật mpack Thiên Quan, bật tuyệt học, animation skill thường giữ mặc định (1), scan 1, interleaved đứng 310.
+ * Nếu Skill Package có mặt: tắt basic-only, bật mpack Thiên Quan, bật tuyệt học, animation skill thường giữ mặc định (1), scan 1, interleaved đứng 310.
  * Gọi KVPV_MODE.armTianQuan() để mode map xa thức dậy. Không ép visual speed 99 vì nó dính sang map khác sau khi rời tháp.
  * Không tự vào map 2201. Thoát khi sự kiện mở nằm ở 25-rune-boss.mjs.
  */

@@ -1,5 +1,5 @@
 /* ===== KVPV SRC =====
- * Danh sách 8001-8005, skill nhảy 8006 và cờ tuyệt học để mode TH300 và profile desktop đọc.
+ * Danh sách 8001-8005, skill nhảy 8006 và cờ tuyệt học để mode Skill Package và profile desktop đọc.
  * Không tự cast. Controller đang sở hữu map mới được gửi.
  */
 

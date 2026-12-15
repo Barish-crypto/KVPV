@@ -104,7 +104,7 @@ export function initialize(){
 
   function readControllers(){
     const out = { th: null, basic: null, engine: null, companion: null, mode: null };
-    try { if (W.KVPV_TH300_RUNNING === true) out.th = W.KVPV_TH300?.status?.(false) || null; } catch (_) {}
+    try { if (W.KVPV_SKILL_PACKAGE_PLAYER_RUNNING === true) out.th = W.KVPV_SKILL_PACKAGE_PLAYER?.status?.(false) || null; } catch (_) {}
     try { out.basic = W.KVPV_BASIC310_UNIVERSAL?.status?.() || null; } catch (_) {}
     try { out.engine = W.KVPV_COMBAT_ENGINE?.status?.() || null; } catch (_) {}
     try { out.companion = W.KVPV_COMPANION_COMBAT?.status?.(false) || null; } catch (_) {}
@@ -113,7 +113,7 @@ export function initialize(){
   }
 
   // Sum, not max: any single controller casting must count as progress. A max
-  // would hide a basic cast while TH300's larger counter stays ahead.
+  // would hide a basic cast while Skill Package's larger counter stays ahead.
   function castSum(c){
     let total = 0;
     const add = value => { const n = Number(value); if (Number.isFinite(n) && n >= 0) total += n; };
@@ -128,7 +128,7 @@ export function initialize(){
   }
 
   function casterOn(c){
-    return (W.KVPV_TH300_RUNNING === true) || c.th?.running === true ||
+    return (W.KVPV_SKILL_PACKAGE_PLAYER_RUNNING === true) || c.th?.running === true ||
       c.basic?.enabled === true || c.engine?.enabled === true ||
 c.companion?.enabled === true ||
       c.mode?.combatRunning === true;

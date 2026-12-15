@@ -4,7 +4,7 @@
  * Vẫn tôn trọng đồng hồ hỏi KVPV_ASK_GAP_MS của người chơi. Hết biến thì bộ skill chung nhận lại.
  * Không tiêu KNB để giữ dạng.
  */
-import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_DINH_CAO_BASIC_COMBO as __getKVPV2,getKVPV_FAR_SCOPE as __getKVPV3,getKVPV_KIEM_KHIEU_BASIC as __getKVPV4,getKVPV_TH300 as __getKVPV6,getKVPV_TQ_SCOPE as __getKVPV8,getKVPV_TRANSFORM10 as __getKVPV10,getKVPV_V1 as __getKVPV13,getKVPV_TQ_MA_THAN as __getKVPV14} from '../api.mjs';
+import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_DINH_CAO_BASIC_COMBO as __getKVPV2,getKVPV_FAR_SCOPE as __getKVPV3,getKVPV_KIEM_KHIEU_BASIC as __getKVPV4,getKVPV_SKILL_PACKAGE_PLAYER as __getKVPV6,getKVPV_TQ_SCOPE as __getKVPV8,getKVPV_TRANSFORM10 as __getKVPV10,getKVPV_V1 as __getKVPV13,getKVPV_TQ_MA_THAN as __getKVPV14} from '../api.mjs';
 export function call_KVPV_TRANSFORM10_has(...args){const target=globalThis["KVPV_TRANSFORM10"];const fn=globalThis["KVPV_TRANSFORM10"]?.["has"];if(typeof fn!=='function')throw Error("KVPV_TRANSFORM10.has is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_TRANSFORM10_skills(...args){const target=globalThis["KVPV_TRANSFORM10"];const fn=globalThis["KVPV_TRANSFORM10"]?.["skills"];if(typeof fn!=='function')throw Error("KVPV_TRANSFORM10.skills is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_TRANSFORM10_select(...args){const target=globalThis["KVPV_TRANSFORM10"];const fn=globalThis["KVPV_TRANSFORM10"]?.["select"];if(typeof fn!=='function')throw Error("KVPV_TRANSFORM10.select is not available");return Reflect.apply(fn,target,args);}
@@ -106,8 +106,8 @@ export function initialize(){
   const basicOnlyCombat=__captureESMFunction((__esmLocal3=(()=>{
     const farModule=__getKVPV3(),far=farModule?.status?.();
     if(far?.inside===true&&farModule?.isBasicOnly?.()===true)return true;
-    const th300=__getKVPV6(),th300State=th300?.status?.();
-    if(th300State?.enabled===true&&th300State?.inside===true&&th300?.isBasicOnly?.()===true)return true;
+    const skillPackage=__getKVPV6(),skillPackageState=skillPackage?.status?.();
+    if(skillPackageState?.enabled===true&&skillPackageState?.inside===true&&skillPackage?.isBasicOnly?.()===true)return true;
     try{const s=__getKVPV2()?.status?.();if(s?.enabled===true&&s?.inside===true&&s?.scope==='TRANH_BA_DINH_CAO')return true;}catch(_){}
     return false;
   })),"basicOnlyCombat");

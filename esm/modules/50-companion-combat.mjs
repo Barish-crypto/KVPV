@@ -7,7 +7,7 @@
  * đang cưỡi và Ngự Thú vẫn do range keeper giữ xa ở 3 map far-ring; module này
  * không move player/ride.
  * Không teleport, không đổi speed/RPC/cooldown.
- * scanMates để trống. ensureScanMates xóa timer và đặt KVPV_TH300_SCAN_MATES=false. Module này không nhường pet, phúc oa, thú cưỡi cho cờ scan đó.
+ * scanMates để trống. ensureScanMates xóa timer và đặt KVPV_SKILL_PACKAGE_PLAYER_SCAN_MATES=false. Module này không nhường pet, phúc oa, thú cưỡi cho cờ scan đó.
  * Phi Phong không có nhịp hỏi riêng. Không có người gửi skill người chơi thứ hai ở đây.
  * Trước selectSkill phải đọc trạng thái selector của đúng companion, đặt target, qua tầm và hồi gốc. selectSkill một lần. Kết quả khác bản xem trước thì không cast. Đúng thì combat() của cùng companion ngay trong lần gọi đồng bộ đó.
  */
@@ -254,7 +254,7 @@ export function initialize(){
     nativeCooldown:Object.freeze({scale:1}),
     animation:Object.freeze({factor:99,actorFactor:99,governor:false}),
     // Stop a basic's pose as soon as its own damage has landed, so the animation
-    // tail never gates the next cast. Owned by TH300; listed here so apply/drift
+    // tail never gates the next cast. Owned by Skill Package; listed here so apply/drift
     // keep it consistent with the rest of the package.
     confirmedTailCut:true,
     // Upper bound on the damage bias of the basic rotation: the strongest
@@ -277,7 +277,7 @@ export function initialize(){
     askDedupeMs:0,
     // User order 2026-12-09: "basic 500ms, Tuyet Hoc uu tien xa truoc". This is
     // the gap between BASIC casts only - a castable Tuyet Hoc always passes and
-    // takes the slot first (skillPriority 'tuyet_hoc_first'). Owned by TH300 via
+    // takes the slot first (skillPriority 'tuyet_hoc_first'). Owned by Skill Package via
     // setBasicRetry({askMs}); listed here so apply/drift keep it consistent.
     basicAskMs:280,
     // Cap on the ult pose wait (user order 2026-12-09 "phai doi xong animation
@@ -1455,7 +1455,7 @@ __esmLocal24=stop;
   let appliedScopeKey='';
   // applyToScope() used to be called only by the three far-ring installers,
   // so normal maps and event maps kept the companion half of the package but
-  // not the TH300 basic/Tuyet Hoc profile. Re-apply the full package whenever
+  // not the Skill Package basic/Tuyet Hoc profile. Re-apply the full package whenever
   // map or far-scope kind changes, on every map including events.
   function packageScopeCheck(){
     const kind=String(W.KVPV_FAR_SCOPE?.status?.().kind??'OUTSIDE');
@@ -1501,7 +1501,7 @@ __esmLocal24=stop;
       };
   }
   function packageDrift(P=effectivePackage()){
-    const cc=W.KVPV_COMPANION_COMBAT?.status?.()??null,th=W.KVPV_TH300?.status?.(false)??null,far=W.KVPV_FAR_SCOPE?.status?.()??null;
+    const cc=W.KVPV_COMPANION_COMBAT?.status?.()??null,th=W.KVPV_SKILL_PACKAGE_PLAYER?.status?.(false)??null,far=W.KVPV_FAR_SCOPE?.status?.()??null;
     const maThanDrift=()=>{const s=W.KVPV_TQ_MA_THAN?.status?.();return s?s.enabled!==P.maThan.enabled:false;};
     // TRANSFORM10.status() builds matchedSkills(), skillCoordinators() and a
     // native transformed() probe: measured 1.125 ms per call, the single most
@@ -1519,7 +1519,7 @@ __esmLocal24=stop;
     // Adaptive lane gaps are owned by adaptiveRateTick(), not by the static
     // package, so a drift re-apply must not reset them every two seconds.
     const matchesRate=(expected,live)=>Object.entries(expected).every(([key,value])=>ADAPTIVE_GAP_KEYS.has(key)?true:live?.[key]===value);
-    // tqFive owns the real "Tuyệt Học is allowed in the tower" gate. TH300
+    // tqFive owns the real "Tuyệt Học is allowed in the tower" gate. Skill Package
     // status always publishes it; fixtures without the field stay neutral.
     const thFive=th?.tianQuanFiveBasics;
     const thFiveOk=!thFive||(isTruTien()
@@ -1545,7 +1545,7 @@ __esmLocal24=stop;
       animation:(()=>{const s=W.KVPV_COMBAT_VISUAL?.status?.();return s?(s.factor!==P.animation.factor||s.actorFactor!==P.animation.actorFactor||s.unlimited!==false||s.governor.enabled!==P.animation.governor):false;})(),
       damageFirst:(()=>{const s=W.KVPV_DAMAGE_FIRST?.status?.();return s?s.enabled!==P.damageFirst.enabled||s.fairEvery!==P.damageFirst.fairEvery:false;})(),
       // Everything below reads the snapshot taken at the top of this function.
-      // Each field used to call W.KVPV_TH300.status(false) again, so one drift
+      // Each field used to call W.KVPV_SKILL_PACKAGE_PLAYER.status(false) again, so one drift
       // built that whole object seven times: measured 4.03 ms per call on
       // build 27449b3e738d against 0.29 ms for a single status(). packageAutoCheck
       // runs drift every 2 s on a 1 ms scan loop, i.e. a 4 ms stall every two
@@ -1584,19 +1584,19 @@ __esmLocal24=stop;
     W.KVPV_NATIVE_COOLDOWN?.configure?.({scale:P.nativeCooldown.scale});
     W.KVPV_COMBAT_VISUAL?.configure?.({enabled:true,factor:P.animation.factor,actorFactor:P.animation.actorFactor,governor:P.animation.governor});
     W.KVPV_DAMAGE_FIRST?.configure?.({...P.damageFirst});
-    W.KVPV_TH300?.setConfirmedTailCut?.(P.confirmedTailCut);
-    W.KVPV_TH300?.setBasicBias?.(P.basicBiasEvery);
-    W.KVPV_TH300?.setBasicFair?.(P.basicFairEvery);
+    W.KVPV_SKILL_PACKAGE_PLAYER?.setConfirmedTailCut?.(P.confirmedTailCut);
+    W.KVPV_SKILL_PACKAGE_PLAYER?.setBasicBias?.(P.basicBiasEvery);
+    W.KVPV_SKILL_PACKAGE_PLAYER?.setBasicFair?.(P.basicFairEvery);
     // The scope gate is the other half of "package on every map": without it the
     // controller never engages outside the three far rings and every setter above
     // writes settings nothing reads.
     W.KVPV_FAR_SCOPE?.setAnyMap?.(P.anyMap);
-    W.KVPV_TH300?.setAskDedupe?.(P.askDedupeMs);
-    // Basic gap is basic-only: TH300 applies it to basic casts, and a castable
+    W.KVPV_SKILL_PACKAGE_PLAYER?.setAskDedupe?.(P.askDedupeMs);
+    // Basic gap is basic-only: Skill Package applies it to basic casts, and a castable
     // Tuyet Hoc bypasses it entirely (thFirst), so "uu tien xa truoc" survives
     // the 500ms pacing.
-    W.KVPV_TH300?.setBasicRetry?.({askMs:P.basicAskMs,animMaxMs:P.thAnimMaxMs});
-    W.KVPV_TH300?.setBasicNativeOrder?.(P.basicNativeOrder);
+    W.KVPV_SKILL_PACKAGE_PLAYER?.setBasicRetry?.({askMs:P.basicAskMs,animMaxMs:P.thAnimMaxMs});
+    W.KVPV_SKILL_PACKAGE_PLAYER?.setBasicNativeOrder?.(P.basicNativeOrder);
     // PvP dodge policy only: setDodgeBasic flips "also step away from a basic"
     // on the single dodge owner. It never starts the observer — the arena
     // modules (76/78/80/81) arm it, and 75 still gates every step behind
@@ -1611,7 +1611,7 @@ __esmLocal24=stop;
     // Restore the tower Tuyệt Học gate on every apply, even when companion
     // fields look clean. tqFive.tuyetHoc is map state another controller can
     // switch off without touching this package; the old early return skipped it.
-    const th=W.KVPV_TH300;
+    const th=W.KVPV_SKILL_PACKAGE_PLAYER;
     if(P.tuyetHoc.truTienBasicOnly&&isTruTien()){
       th?.setTuyetHocPriority?.(false);
       th?.setHitRotate?.(false);
@@ -1666,7 +1666,7 @@ __esmLocal24=stop;
   // relaxes ask gap, rate, native range, cooldown, or stack guard.
   function skillPackageDiagnosis(P=effectivePackage(),drift=packageDrift(P)){
     if(!W.KVPV_COMPANION_COMBAT)return 'gói skill chưa có KVPV_COMPANION_COMBAT để áp dụng';
-    const cc=W.KVPV_COMPANION_COMBAT?.status?.()??null,th=W.KVPV_TH300?.status?.(false)??null;
+    const cc=W.KVPV_COMPANION_COMBAT?.status?.()??null,th=W.KVPV_SKILL_PACKAGE_PLAYER?.status?.(false)??null;
     if(!cc)return 'gói skill chưa đọc được trạng thái companion';
     const ask=Number(W.KVPV_ASK_GAP_MS??50),lines=[];
     lines.push(packageRuntime.actorRole==='clone'?'actor clone: '+P.rate.maxPerSec+' cast/s':'actor chính: '+P.rate.maxPerSec+' cast/s');
@@ -1711,7 +1711,7 @@ __esmLocal24=stop;
     return lines.join('; ');
   }
   function skillPackageStatus(){
-    const cc=W.KVPV_COMPANION_COMBAT?.status?.()??null,th=W.KVPV_TH300?.status?.(false)??null;
+    const cc=W.KVPV_COMPANION_COMBAT?.status?.()??null,th=W.KVPV_SKILL_PACKAGE_PLAYER?.status?.(false)??null;
     const P=effectivePackage(),drift=packageDrift(P);
     return {...P,drift,healthy:Object.values(drift).every(value=>!value),diagnosis:skillPackageDiagnosis(P,drift),lastApplyAt:skillPackageAppliedAt,actorRole:packageRuntime.actorRole,cloneSafe:packageRuntime.cloneSafe,tuyetHocScope:isTruTien()?'tru_tien_basic_only':'default',autoApply:{enabled:packageAuto.enabled,intervalMs:packageAuto.intervalMs,applies:packageAuto.applies,lastAt:packageAuto.lastAt},applied:{
       companion:cc?{sources:cc.sources,tempo:cc.tempo,castRate:cc.castRate,approach:cc.approach,companionCooldown:cc.companionCooldown,holyRelicSkills:cc.holyRelicSkills}:null,
@@ -1732,8 +1732,8 @@ __esmLocal24=stop;
   // far-ring recovery/watchdog must all call this entry point instead of
   // carrying their own copies of the basic/Tuyet Hoc/interleaved profile.
   function applyToScope(kind=W.KVPV_FAR_SCOPE?.status?.()?.kind??'',goal=undefined){
-    const th=W.KVPV_TH300,scope=String(kind??'');
-    if(!th)return {applied:false,reason:'th300_unavailable',scope};
+    const th=W.KVPV_SKILL_PACKAGE_PLAYER,scope=String(kind??'');
+    if(!th)return {applied:false,reason:'skillPackage_unavailable',scope};
     const allowTuyetHoc=scope!=='TRU_TIEN';
     const standoff=Number(goal??W.KVPV_FAR_STANDOFF?.goalFor?.()??310);
     // Re-applying the package is required on every handoff, but rebuilding the

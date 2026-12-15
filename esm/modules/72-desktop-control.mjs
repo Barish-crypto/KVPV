@@ -8,7 +8,7 @@
  * Bundle dở dang: host rebuild ~150 ms sau mỗi lần lưu file, nên receive() bọc
  * try/catch để một lần rebuild giữa chừng không ném lỗi ra frame game.
  */
-import {getKVPV_DESKTOP_CONTROL as __getKVPV0,getKVPV_FAR_SCOPE as __getKVPV1,getKVPV_ROAD_CADENCE as __getKVPV2,getKVPV_TH300 as __getKVPV3,getKVPV_V1 as __getKVPV4} from '../api.mjs';
+import {getKVPV_DESKTOP_CONTROL as __getKVPV0,getKVPV_FAR_SCOPE as __getKVPV1,getKVPV_ROAD_CADENCE as __getKVPV2,getKVPV_SKILL_PACKAGE_PLAYER as __getKVPV3,getKVPV_V1 as __getKVPV4} from '../api.mjs';
 export function call_KVPV_DESKTOP_CONTROL_receive(...args){const target=globalThis["KVPV_DESKTOP_CONTROL"];const fn=globalThis["KVPV_DESKTOP_CONTROL"]?.["receive"];if(typeof fn!=='function')throw Error("KVPV_DESKTOP_CONTROL.receive is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_DESKTOP_CONTROL_sync(...args){const target=globalThis["KVPV_DESKTOP_CONTROL"];const fn=globalThis["KVPV_DESKTOP_CONTROL"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_DESKTOP_CONTROL.sync is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_DESKTOP_CONTROL_stop(...args){const target=globalThis["KVPV_DESKTOP_CONTROL"];const fn=globalThis["KVPV_DESKTOP_CONTROL"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_DESKTOP_CONTROL.stop is not available");return Reflect.apply(fn,target,args);}

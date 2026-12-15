@@ -54,7 +54,7 @@ export {__esmLocal18 as local_start_18};
 export {__esmLocal19 as local_anonymous_137_29_19};
 export function initialize(){
 /* KVPV single native boss combat engine.
- * Replaces TH300/legacy modes in executable FULL. Single serialized sender.
+ * Replaces Skill Package/legacy modes in executable FULL. Single serialized sender.
  * Never overrides native cooldown, never sends RPC, respects recovery and actor.
  */
 (__captureESMFunction((__esmLocal0=(()=>{
@@ -251,7 +251,7 @@ __esmLocal7=recordReason;
    const scope=__getKVPV5()?.status?.();
    moveRole=components().a;
    // Movement boost is a client-only helper for whoever walks the boss ring.
-   // It must be independent of the combat lane: while 08/TH300 owns casting,
+   // It must be independent of the combat lane: while 08/Skill Package owns casting,
    // this engine still owns movement and the actor needs the speed to close
    // the 310 band. Gate it on the movement lane only.
    if(hongHoang()){restoreMove();S.reason='honghoang_combat_paused';return;}
@@ -265,12 +265,12 @@ __esmLocal7=recordReason;
    }
    if(__getKVPV3()?.manual===true||__getKVPV4()?.hold?.()||__getKVPV0()?.priority?.()===true){S.reason='yield_priority';return;}
    if(W._Ba?._rJ?._O$?.ins?.isDead===true){S.reason='dead';return;}
-   // Claim movement before yielding the skill sender. TH300/08 can cast while
+   // Claim movement before yielding the skill sender. Skill Package/08 can cast while
    // this lane keeps the client walk-speed boost applied.
    if(canBoostMove(moveRole)&&W.KVPV?.core?.scene?.combat?.claim?.('09-combat-engine',60,'movement')===true){
     movementOwner=applyMove(moveRole);
    }else restoreMove();
-   if(W.KVPV_TH300?.status?.(false)?.running===true){S.reason='yield_tower_owner';return;}
+   if(W.KVPV_SKILL_PACKAGE_PLAYER?.status?.(false)?.running===true){S.reason='yield_tower_owner';return;}
    if(__getKVPV7()?.status?.()?.phase==='RETREAT'){S.reason='yield_recovery';return;}
    const recovery=__getKVPV6()?.status?.(false);
    if(recovery?.running===true&&recovery.phase!=='FIGHT'){S.reason='yield_recovery';return;}

@@ -441,7 +441,7 @@ function resetChain(){chain.pending=null;chain.holdUntil=0;chain.fallbackUntil=0
  const pollMs=1000; // Cast events are observed immediately; inventory polling runs once per second.
  const suiteControllers=[
    ['combatEngine','KVPV_COMBAT_ENGINE',[]],
-   ['th300Combat','KVPV_TH300',[false]],
+   ['skillPackagePlayerCombat','KVPV_SKILL_PACKAGE_PLAYER',[false]],
    ['tuyetHoc','KVPV_TUYET_HOC',[false]],
    ['experimentalBoost','KVPV_EXPERIMENTAL_BOOST',[]],
    ['tqMaThan','KVPV_TQ_MA_THAN',[]],

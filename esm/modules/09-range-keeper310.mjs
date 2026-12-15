@@ -2,7 +2,7 @@
  * Giữ nhân vật ở vòng 310. KVPV_RANGE_KEEP310.
  * Hook mover.moveTo. Đích gần hơn 310 trong lúc đã đứng trong dung sai thì chặn. Đã ở trong vòng mà mover còn chạy vào thì stop và bước ra 310.
  * Mục tiêu 310, dung sai 2, poll 250 ms, mỗi lệnh di chuyển cách nhau ít nhất 800 ms.
- * Map tinh thể 2992 scene 35 và đoạn kết tháp cận chiến không bị chặn cả loạt. TH300 SCAN khi bắt đầu vẫn được phép stop keeper. Vị trí trong tháp lúc scan thuộc TH300.
+ * Map tinh thể 2992 scene 35 và đoạn kết tháp cận chiến không bị chặn cả loạt. Skill Package SCAN khi bắt đầu vẫn được phép stop keeper. Vị trí trong tháp lúc scan thuộc Skill Package.
  * Không gọi claim(). Không giả tầm skill.
  */
 /* ===== READ THIS FIRST (contributor notes) =====
@@ -134,7 +134,7 @@ function guardApproach(mover,role,target){
    !(rec?.running===true&&rec.phase!=='FIGHT')&&
    a&&b&&Number.isFinite(Number(x))&&Number.isFinite(Number(y));
   // A bounded radial correction is the one inward moveTo allowed on all three
-  // far rings. Let it through this guard unchanged; TH300 still blocks every
+  // far rings. Let it through this guard unchanged; Skill Package still blocks every
   // other native chase with ST.ownMove/lease checks.
   const centreTap=W.KVPV_MOVE_ATTACK?.centerTap?.();
   if(safe&&farStandStill(scope)&&centreTap&&
@@ -207,7 +207,7 @@ function resyncAnchor(now){
  S.anchorAt=now;
  let out=null;
  try{
-  const st=W.KVPV_TH300?.status?.();
+  const st=W.KVPV_SKILL_PACKAGE_PLAYER?.status?.();
   if(st?.centreTap?.active!==true){
    // 08 owns lastBossPos, but its tick returns early while the Singularity
    // cast path (92) runs, so that anchor can be stale or null exactly when the
@@ -395,7 +395,7 @@ function tick(){
  }
  // Target reacquire ladder. Every far-ring controller gates on targetEligible(),
  // and nothing re-selected the Boss once the native target was lost: 09 yields
- // to TH300, TH300's stall watchdog bails out when there is no live target, and
+ // to Skill Package, Skill Package's stall watchdog bails out when there is no live target, and
  // selectTar(1,-1) only re-arms the client's own nearest-monster scan. The
  // actor then stands still with "waiting_native_target_or_mover" forever - the
  // freeze the user reported as "chua target duoc boss nen bi do".

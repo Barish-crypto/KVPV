@@ -2,7 +2,7 @@
  * Lễ hội khu thú, đánh boss đã canh đúng map.
  * Dùng bộ skill chung với sàn hỏi KVPV_ASK_GAP_MS. Không áp số tầm của map khác. Không vào map khi sự kiện chưa mở theo lịch đã kiểm.
  */
-import {getKVPV_ENTRY_POLICY as __getKVPV0,getKVPV_EVENT_PRIORITY as __getKVPV1,getKVPV_HITRUN1 as __getKVPV2,getKVPV_TH300 as __getKVPV3,getKVPV_V1 as __getKVPV5} from '../api.mjs';
+import {getKVPV_ENTRY_POLICY as __getKVPV0,getKVPV_EVENT_PRIORITY as __getKVPV1,getKVPV_HITRUN1 as __getKVPV2,getKVPV_SKILL_PACKAGE_PLAYER as __getKVPV3,getKVPV_V1 as __getKVPV5} from '../api.mjs';
 function __captureESMFunction(fn,name){
   if(fn.name!==name)Object.defineProperty(fn,"name",{value:name,configurable:true});
   return fn;
