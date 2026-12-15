@@ -75,7 +75,7 @@ const MODULE_TIERS = Object.freeze({
     '62-event-priority.js','71-kiem-khieu-basic.js','71-kiem-khieu.js','72-desktop-control.js',
     '73-frame-click.js','74-tien-ton-native-auto.js','75-dragon-boat-auto.js','79-mathan-rage.js',
     '82-move-visual99.js','83-movement-observer.js','84-basic310-universal.js','86-dinh-cao-basic-combo.js',
-    '90-self-invincibility.js','92-recursive-cast.js','93-freeze-heal.js','99-manual-entry.js',
+    '90-self-invincibility.js','93-freeze-heal.js','99-manual-entry.js',
   ]),
   2: Object.freeze([
     '01-quest-priority.js','01-red-dot-module.js','03-daily-core.js','03-timeline.js',

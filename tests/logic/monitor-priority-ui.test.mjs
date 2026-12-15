@@ -19,7 +19,7 @@ test('applyProfileState tags tier, manual-off and no-touch from payload', () => 
   const row = {
     actor: '12345',
     priority: {
-      tiers: {1: 52, 2: 34, 3: 38},
+      tiers: {1: 51, 2: 34, 3: 38},
       tierFiles: {1: ['62-event-priority.js'], 2: ['01-red-dot-module.js'], 3: ['28-appearance-auto.js']},
       leases: {scene: {file: '62-event-priority.js', tier: 1, expiresInMs: 9000}},
     },
@@ -76,7 +76,7 @@ test('extension popup payload + UI carry tiers, leases, build, lock', () => {
 test('internal APIs marked + folded, pinned controls keep tier, counts honest', () => {
   const row = {
     actor: '12345',
-    priority: {tiers: {1: 52, 2: 34, 3: 38},
+    priority: {tiers: {1: 51, 2: 34, 3: 38},
       tierFiles: {1: ['62-event-priority.js'], 2: [], 3: []}, leases: {}},
     modules: [
       {g: 'KVPV_EVENT_PRIORITY', on: true, r: ''},
@@ -104,4 +104,33 @@ test('old-build tab (no priority) hides nothing', () => {
   monitor.applyProfileState(row, []);
   assert.ok(row.modules.every(m => !m.internal), 'rows stay visible under F5 warning');
   assert.equal(row.total, 2);
+});
+
+test('92 stale row dropped, 08/50 always-on, Thiên Quan reasons human', () => {
+  const row = {actor: '12345', priority: {tiers: {1: 51, 2: 34, 3: 38},
+      tierFiles: {1: ['08-range-evidence.js', '50-companion-combat.js'], 2: [], 3: []}, leases: {}},
+    modules: [
+      {g: 'KVPV_RECURSIVE_CAST', on: true, r: 'singularity_recursive'},
+      {g: 'KVPV_TH300', on: false, r: 'ring_self_recovery_too_close', pinned: true},
+      {g: 'KVPV_COMPANION_COMBAT', on: false, r: '', pinned: true},
+    ]};
+  monitor.applyProfileState(row, [{actor: '12345', modules: {'08-range-evidence.js': false, '50-companion-combat.js': false}}]);
+  assert.deepEqual(row.modules.map(m => m.g), ['KVPV_TH300', 'KVPV_COMPANION_COMBAT'], 'no stale 92 row');
+  assert.ok(row.modules.every(m => m.alwaysOn && m.on && !m.manualOff && !m.canToggle), '08/50 LUÔN BẬT despite stale profile');
+  const src = read('monitor-local.cjs');
+  assert.match(src, /LUÔN BẬT/);
+  assert.match(src, /chủ cast · xoay/);
+  assert.match(src, /ring_self_recovery_too_close:'Đang tự lùi ra vòng 310/);
+  assert.match(src, /centre_tap_owner:'Đang lao vào tâm boss/);
+  assert.match(src, /stage_auto_rewrite_final_wave:'Thiên Quan: đã kích Tự Vượt/);
+  assert.doesNotMatch(src, /Đệ quy cast|opt-in\)'/, 'no 92 label');
+  const popup = read('edge-addon/popup.js');
+  assert.match(popup, /LUÔN BẬT/);
+  assert.match(popup, /ring_self_recovery_too_close:'Đang tự lùi/);
+  assert.match(popup, /KVPV_RECURSIVE_CAST/, 'popup filters stale 92 row');
+  const core = read('live/core.cjs');
+  assert.match(core, /Skill package · Combat TH300/);
+  assert.match(core, /Skill package · Companion/);
+  assert.match(core, /alwaysOn:true/);
+  assert.doesNotMatch(core, /Digit1','Digit2','Digit3','Digit4','Digit5','KeyQ','KeyW/, 'WSAD stays removed');
 });

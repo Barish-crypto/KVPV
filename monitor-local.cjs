@@ -89,7 +89,7 @@ const PRESET_DEFS = Object.freeze({
       'KVPV_QUEST_PRIORITY'
     ]
   }),
-  // Special: handled by buildAllOffExpr (stop mọi KVPV_* + singularity off).
+  // Special: handled by buildAllOffExpr (stop mọi KVPV_*).
   all_off: Object.freeze({ stop: [], start: [], dynamic: 'all_off' }),
   // Way back from all_off. TH300 owns no module file, so it is listed here for
   // the direct path — otherwise "bật tất cả" would leave it stopped forever.
@@ -211,10 +211,9 @@ const EVAL_EXPR = `(()=>{
     KVPV_FREEZE_HEAL:'Sửa đơ cast / treo map',
     KVPV_EVENT_PRIORITY:'Ưu tiên sự kiện',
     KVPV_QUEST_PRIORITY:'Ưu tiên nhiệm vụ',
-    KVPV_RECURSIVE_CAST:'Đệ quy cast weave/TH/basic (opt-in)'
   };
   const pinned=Object.keys(labels);
-  const allKeys=loaded?Object.keys(W).filter(k=>/^KVPV_[A-Z0-9_]+$/.test(k)&&W[k]&&typeof W[k]==='object'):[];
+  const allKeys=loaded?Object.keys(W).filter(k=>/^KVPV_[A-Z0-9_]+$/.test(k)&&k!=='KVPV_RECURSIVE_CAST'&&W[k]&&typeof W[k]==='object'):[]; // 92 removed 2026-12-16: never show stale row from old tab
   const ordered=[...pinned.filter(k=>allKeys.includes(k)),...allKeys.filter(k=>!pinned.includes(k)).sort()];
   const modules=[];
   for(const k of ordered){
@@ -256,7 +255,7 @@ const EVAL_EXPR = `(()=>{
     else if(st&&typeof st==='object')on=st.running===true||st.enabled===true||st.active===true||st.on===true;
     const reason=k==='KVPV_SKILL_PACKAGE'&&pkgInfo
       ?(pkgInfo.basicIds.length&&pkgInfo.thIds.length
-        ?('xoay '+pkgInfo.basicIds.length+' thường + '+pkgInfo.thIds.length+' TH · cadence '+pkgInfo.cadence+'/weave '+pkgInfo.weave+' · '+(pkgInfo.cooldownZero?'cooldown TH TẮT':'cooldown TH BẬT')+(pkgInfo.basicBias?' · bias '+pkgInfo.basicBias:' · round-robin')+(pkgInfo.strict?' · strict':''))
+        ?('chủ cast · xoay '+pkgInfo.basicIds.length+' thường + '+pkgInfo.thIds.length+' TH · cadence '+pkgInfo.cadence+'/weave '+pkgInfo.weave+' · '+(pkgInfo.cooldownZero?'cooldown TH TẮT':'cooldown TH BẬT')+(pkgInfo.basicBias?' · bias '+pkgInfo.basicBias:' · round-robin')+(pkgInfo.strict?' · strict':''))
         :'chưa có rotation — tab đang build cũ, cần F5')
       :(st&&typeof st==='object'?String(st.reason||st.lastReason||st.blockedBy||st.phase||st.job||st.mode||''):'');
     modules.push({id:k,k:labels[k]||k.replace(/^KVPV_/,''),g:k,on,r:reason,canToggle:hasStart&&hasStop,pinned:Boolean(labels[k])});
@@ -322,14 +321,14 @@ function buildPresetExpr(actor, presetDef) {
 }
 
 /**
- * Tắt mọi auto: stop() mọi KVPV_* có stop, singularity off, nightAuto off, gồm RANGE_KEEP310.
+ * Tắt mọi auto: stop() mọi KVPV_* có stop, nightAuto off, gồm RANGE_KEEP310.
  * KHÔNG dừng KVPV_DESKTOP_CONTROL / KVPV_BOT_MANAGER: đó là mặt phẳng điều khiển. Dừng
  * chúng thì hồ sơ không còn được áp nữa, nên "Tắt tất cả" thành không thể bật lại (và F5
  * sẽ nạp lại hồ sơ all-on ⇒ tưởng là tắt không ăn).
  */
 function buildAllOffExpr(actor) {
   const a = JSON.stringify(String(actor));
-  return `(()=>{const W=window;const cur=String(W._Ba?._rJ?._O$?.ins?.actorId??'');if(!cur||cur==='undefined')return null;if(${a}!=='*'&&cur!==${a})return null;if(!W.KVPV_V1)return {ok:false,actor:cur,error:'Chưa nạp KVPV_V1 trong tab này'};let changed=0;const errors=[];try{const rc=W.KVPV_RECURSIVE_CAST;if(rc){if(typeof rc.configure==='function'){try{rc.configure({singularity:false});}catch(_){}}if(typeof rc.stop==='function'){rc.stop('monitor_all_off');changed++;}}}catch(e){errors.push('KVPV_RECURSIVE_CAST: '+String(e?.message||e));}try{if(typeof W.KVPV_TQ_FOCUS?.configure==='function'){W.KVPV_TQ_FOCUS.configure({nightAuto:false});changed++;}}catch(e){errors.push('nightauto: '+String(e?.message||e));}for(const id of Object.keys(W)){if(!/^KVPV_[A-Z0-9_]+$/.test(id)||id==='KVPV_RECURSIVE_CAST')continue;if(id==='KVPV_DESKTOP_CONTROL'||id==='KVPV_BOT_MANAGER')continue;const api=W[id];if(!api||typeof api!=='object'||typeof api.stop!=='function')continue;try{api.stop();changed++;}catch(e){errors.push(id+': '+String(e?.message||e));}}return {ok:errors.length===0,actor:cur,changed,error:errors.join('; ')};})()`;
+  return `(()=>{const W=window;const cur=String(W._Ba?._rJ?._O$?.ins?.actorId??'');if(!cur||cur==='undefined')return null;if(${a}!=='*'&&cur!==${a})return null;if(!W.KVPV_V1)return {ok:false,actor:cur,error:'Chưa nạp KVPV_V1 trong tab này'};let changed=0;const errors=[];try{if(typeof W.KVPV_TQ_FOCUS?.configure==='function'){W.KVPV_TQ_FOCUS.configure({nightAuto:false});changed++;}}catch(e){errors.push('nightauto: '+String(e?.message||e));}for(const id of Object.keys(W)){if(!/^KVPV_[A-Z0-9_]+$/.test(id))continue;if(id==='KVPV_DESKTOP_CONTROL'||id==='KVPV_BOT_MANAGER')continue;const api=W[id];if(!api||typeof api!=='object'||typeof api.stop!=='function')continue;try{api.stop();changed++;}catch(e){errors.push(id+': '+String(e?.message||e));}}return {ok:errors.length===0,actor:cur,changed,error:errors.join('; ')};})()`;
 }
 
 function isLocalCdpWs(u) {
@@ -456,7 +455,12 @@ const PINNED_TIER = Object.freeze({
 });
 const NO_TOUCH_LABEL = 'Thần Binh · Thời Trang · Linh Dực · Linh Tí · Phi Phong · bồi dưỡng Linh Thú · bồi dưỡng Ngự Thú';
 
+const ALWAYS_ON_FILES = new Set(['08-range-evidence.js', '50-companion-combat.js']);
+const ALWAYS_ON_APIS = new Set(['KVPV_TH300', 'KVPV_SKILL_PACKAGE', 'KVPV_COMPANION_COMBAT']);
 function applyProfileState(row, profiles) {
+  // Module 92 was removed (Abigail, 2026-12-16): an old tab may still expose
+  // its global, but the monitor must not resurrect the stale row.
+  row.modules = (row.modules || []).filter(m => m.g !== 'KVPV_RECURSIVE_CAST');
   const profile = profiles.find(item => item.actor === String(row.actor));
   const tierOfFile = new Map();
   const tierFiles = row.priority?.tierFiles;
@@ -472,15 +476,22 @@ function applyProfileState(row, profiles) {
       m.tier = tierOfFile.get(tierFile) || null;
       m.noTouch = tierFile === NO_TOUCH_FILE;
     }
-    const file = API_FILE.get(m.g);
-    if (!file) continue;
+    const file = API_FILE.get(m.g) || TIER_FILE.get(m.g);
+    if (ALWAYS_ON_APIS.has(m.g) || ALWAYS_ON_FILES.has(file)) {
+      // Skill package cast owner (08 character + 50 companion): always on,
+      // stale profile/manual-off never applies, no toggle to fight it.
+      m.alwaysOn = true; m.on = true; m.manualOff = false; m.canToggle = false;
+      if (!m.tier) m.tier = 1;
+    }
+    if (!API_FILE.get(m.g)) continue;
     m.file = file;
+    if (m.alwaysOn) continue; // profile never overrides skill-package owner
     if (!profile) continue;
     m.canToggle = true;
     m.manualOff = profile.modules?.[file] === false;
     // Same default as the dashboard and the native host: a module with no saved
     // value is ON. Reading `=== true` here made every module that was never
-    // written (92/93 until now) look OFF while the profile actually ran it.
+    // written (93 until now) look OFF while the profile actually ran it.
     const on = profile.modules?.[file] !== false;
     if (m.on !== on) m.r = (on ? 'hồ sơ BẬT, chưa chạy' : 'hồ sơ TẮT') + (m.r ? ' · ' + m.r : '');
     m.on = on;
@@ -576,7 +587,7 @@ function savePresetToProfile(actor, key, def) {
   if (!profile) throw Error('Không có hồ sơ cho nhân vật này');
   const patch = {};
   if (key === 'all_off' || key === 'all_on') {
-    // Every selectable module, including the ones the file never stored (92/93),
+    // Every selectable module, including the ones the file never stored (93),
     // whose effective default is ON.
     for (const file of Object.keys(moduleSchema)) patch[file] = key === 'all_on';
   } else {
@@ -967,8 +978,21 @@ async function pressSkill(btn,actor,code){
   }catch(e){showToast('Lỗi: '+e.message);}
   finally{btn.disabled=false;}
 }
+const REASON_LABEL={
+  ring_self_recovery_too_close:'Đang tự lùi ra vòng 310 (sát boss quá)',
+  ring_self_recovery_too_far:'Đang tự về vòng 310 (xa boss quá)',
+  far_scope_backoff:'Đang lùi ra vành xa 310',
+  centre_tap_owner:'Đang lao vào tâm boss rồi bật ra xa',
+  stage_auto_rearmed_wave:'Thiên Quan: đã gài lại Tự Vượt trong đợt này',
+  stage_auto_maintained_wave:'Thiên Quan: đang giữ Tự Vượt',
+  stage_auto_final_wave_armed:'Thiên Quan: đợt cuối, chờ tự lên ải kế',
+  stage_auto_rewrite_final_wave:'Thiên Quan: đã kích Tự Vượt lên ải kế',
+  stage_auto_overshoot_challenge:'Thiên Quan: tự khiêu chiến ải kế',
+  manual_stage_auto_off:'Thiên Quan: Tự Vượt đang tắt tay',
+};
 function humanReason(r){
   const t=String(r||'');
+  if(REASON_LABEL[t])return REASON_LABEL[t];
   return t.replace(/waiting_priority_tier([123])_([A-Za-z0-9._-]+)/g,'Chờ P$1 · $2 đang giữ quyền')
     .replace(/waiting_priority_clear/g,'Đang giữ quyền')
     .replace(/priority_clear/g,'Đang giữ quyền');
@@ -988,9 +1012,9 @@ function leaseLine(c){
 }
 function renderRows(actor,list){
   return list.map(m=>{
-    const pillText=m.manualOff?'TẮT TAY':(m.on?'BẬT':'TẮT');
+    const pillText=m.alwaysOn?'LUÔN BẬT':(m.manualOff?'TẮT TAY':(m.on?'BẬT':'TẮT'));
     const ctrl=!m.canToggle
-      ?'<span class="pill ro '+(m.on?'on':'off')+'" title="Chỉ xem — API nội bộ, không có bật/tắt">'+pillText+'</span>'
+      ?'<span class="pill ro '+(m.on?'on':'off')+'" title="'+(m.alwaysOn?'Skill package chủ cast — luôn bật, hồ sơ cũ không tắt được':'Chỉ xem — API nội bộ, không có bật/tắt')+'">'+pillText+'</span>'
       :'<button class="pill '+(m.on?'on':'off')+'" title="'+(m.manualOff?'Tắt tay trong hồ sơ — cấp ưu tiên không tự bật lại. ':'' )+(m.file?('Ghi hồ sơ '+m.file):'Gọi trực tiếp trong tab')+'" onclick="toggleMod(this,\\''+esc(actor)+'\\',\\''+esc(m.id)+'\\','+(!m.on)+')">'+pillText+'</button>';
     const starred=userPins.has(m.id);
     const starBtn=m.pinned?'':'<button class="star'+(starred?' on':'')+'" title="'+(starred?'Bỏ ghim khỏi Chính':'Ghim lên Chính')+'" onclick="togglePin(\\''+esc(m.id)+'\\')">'+(starred?'★':'☆')+'</button>';
