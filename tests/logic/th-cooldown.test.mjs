@@ -229,7 +229,7 @@ test('92: poll takes min after basic, TH due in 200ms is not held ~900ms', async
   thDueIn = 200;
   let api = setup();
   const t0 = now;
-  api.start();
+  api.start({ singularity: true });
   assert.deepEqual(casts, [{ at: t0, id: 8001 }], 'cooling TH not cast, basic fills');
   const delay = timers[timers.length - 1].ms;
   assert.ok(delay <= 300, `poll after basic must wake for TH due, got ${delay}ms (was 1000)`);
@@ -242,7 +242,7 @@ test('92: poll takes min after basic, TH due in 200ms is not held ~900ms', async
   // Long TH cooldown: basics keep filling every BASIC_GAP, no TH attempt.
   thDueIn = 30000;
   api = setup();
-  api.start();
+  api.start({ singularity: true });
   assert.equal(casts[0]?.id, 8001);
   assert.equal(timers[timers.length - 1].ms, 280, 'poll = min(280 basic lock pace, 30000 TH due)');
   advance(280);

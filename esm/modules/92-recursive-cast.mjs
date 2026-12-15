@@ -680,6 +680,19 @@ export function initialize(){
   function start(options={}){
     if(W.__KVPV_UNIVERSAL_HALTED){S.reason='universal_halt';return status();}
     if(!ownActor)ownActor=actorId();
+    // Fallback only (Abigail, 2026-12-16): the optimized skill package
+    // (08 character + 50 companion) is the default cast owner. Desktop
+    // control calls start() with no arguments for every profile-on module,
+    // and that plain start must NOT arm singularity or 08/50 yield to 92.
+    // Only an explicit singularity:true opt-in (configure/armSingularity/
+    // agent cast.start) makes 92 the owner.
+    if(options?.singularity!==true){
+      if(S.enabled)stop('fallback_standby_package_owner');
+      S.singularity=false;S.enabled=false;
+      W.KVPV_RECURSIVE_CAST_RUNNING=false;W.KVPV_RECURSIVE_CAST_SENDING=false;
+      S.reason='fallback_standby_package_owner';
+      return status();
+    }
     applyOptions(options);
     S.gapFloor=TARGET_GAP;S.gapCeil=TARGET_GAP;
     if(options?.gapMs==null)S.gapMs=TARGET_GAP;
@@ -688,7 +701,6 @@ export function initialize(){
     S.maxPerTick=SAFE_MAX_PER_TICK;
     if(options?.mode==null)S.mode='weave';
     if(options?.autoTune==null)S.autoTune=true;
-    if(options?.singularity==null)S.singularity=true;
     if(options?.adaptiveGap==null)S.adaptiveGap=true;
     if(options?.maxPerSec==null)S.rate.maxPerSec=SAFE_MAX_PER_SEC;
     S.enabled=true;W.KVPV_RECURSIVE_CAST_RUNNING=true;
@@ -813,7 +825,8 @@ export function initialize(){
     handle:handleAgent
   });
   // Opt-in only: do not arm at boot. The optimized skill package (50/08)
-  // is the default cast owner; 92 starts only via start()/configure({singularity:true}).
+  // is the default cast owner; 92 starts only via explicit singularity:true
+  // (configure/armSingularity/agent cast.start). Plain start() is standby.
   ensureArmWatch();
   return W.KVPV_RECURSIVE_CAST;
 }
