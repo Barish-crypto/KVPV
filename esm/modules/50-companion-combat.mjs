@@ -232,7 +232,7 @@ export function initialize(){
     // Both gates are `basicStreak+1>=cadence`, so cadence 2 = exactly one basic
     // then one ult, not two basics. Damage bias is OFF so the five basics walk
     // their native order instead of one head taking every slot.
-    tuyetHoc:Object.freeze({priority:true,paceMs:1,visualSpeed:1,basicVisualSpeed:1,truTienBasicOnly:true,weave:1,cooldownZero:false,rejectBackoffMs:2000}),
+    tuyetHoc:Object.freeze({priority:true,paceMs:1,visualSpeed:99,basicVisualSpeed:99,truTienBasicOnly:true,weave:1,cooldownZero:false,rejectBackoffMs:2000}),
     rotation:Object.freeze({strict:true,basicIds:Object.freeze([8001,8002,8003,8004,8005]),thIds:Object.freeze([1001,1002,1003,1004,1005,1006,1007,1008])}),
     // Target-HP gate (logic đợt 3), read by the 08 sweep and the companion
     // lane below exactly like rotation. hpPct: hold a Tuyet Hoc / strong
@@ -424,10 +424,10 @@ export function initialize(){
     if(key!=='pet'&&key!=='fuwa')return false;
     if(approach.enabled!==true){S.approachReason[key]='approach_disabled';return false;}
     if(!live(context)||!live(target)){S.approachReason[key]='invalid_companion_or_target';return false;}
-    // Far-ring policy: pet/fuwa hold the ring instead of walking into the boss.
-    // farSupport already casts from range; moving to stopDistance here made the
-    // follower oscillate between the 310 ring and the boss.
-    if(farRingScope()){S.approachReason[key]='far_ring_hold';S.approachSince[key]=0;return false;}
+    // Abigail 2026-12-15: pet/fuwa must enter their own cast range of the boss
+    // in Linh Lung/Thien Quan/Phu Van. Player stands 305-310, pet follows the
+    // player, native pet range ~250, so holding the ring starved pet casts.
+    const farRing=farRingScope();
     const a=actorPosition(context),b=actorPosition(target);
     if(!a||!b){S.approachReason[key]='position_unavailable';return false;}
     const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);S.approachDistance[key]=Math.round(d);
@@ -457,7 +457,7 @@ export function initialize(){
     if(nowFallback<Number(S.approachFallbackUntil[key]||0)){
       const mover2=component(context,'_zet');
       if(typeof mover2?.moveTo==='function'&&mover2.running?.()!==true&&nowFallback-(Number(S.approachAt[key])||-Infinity)>=(Number(approach.minGapMs)||0)){
-        const stop2=Number(approach.stopDistance)||30,travel2=d-stop2;
+        const stop2=farRing?Math.max(Number(approach.stopDistance)||30,castAt-20):Number(approach.stopDistance)||30,travel2=d-stop2;
         if(travel2>5){S.approachAt[key]=nowFallback;try{mover2.moveTo(Math.round(a.x+dx/d*travel2),Math.round(a.y+dy/d*travel2));S.approachMoves[key]=(Number(S.approachMoves[key])||0)+1;}catch(_){}}
       }
       S.approachReason[key]='approach_fallback_casting';return false;
@@ -465,7 +465,7 @@ export function initialize(){
     const mover=component(context,'_zet');
     if(typeof mover?.moveTo!=='function'){S.approachReason[key]='companion_mover_unavailable';return false;}
     S.approachReason[key]='waiting_companion_approach';S.lastApproach=key;
-    const trigger=Number(approach.distance)||240,stop=Number(approach.stopDistance)||30;
+    const trigger=Number(approach.distance)||240,stop=farRing?Math.max(Number(approach.stopDistance)||30,castAt-20):Number(approach.stopDistance)||30;
     if(d<=trigger)return true;
     const now=Date.now(),gapMs=Number(approach.minGapMs)||0;
     if(now-(Number(S.approachAt[key])||-Infinity)<gapMs){S.approachReason[key]='approach_throttled';return true;}
@@ -1639,7 +1639,7 @@ __esmLocal24=stop;
       // these are fallback orders, the native rows remain authoritative.
       W.KVPV_COMBO_POLICY?.configure?.({cadence:P.tuyetHoc.weave,
         basicOrder:P.rotation.basicIds.slice(),thOrder:P.rotation.thIds.slice()});
-      if(P.tuyetHoc.priority&&th?.tianQuanFiveBasics?.enabled===false)th?.setTianQuanFiveBasics?.(true,0);
+      if(P.tuyetHoc.priority&&th?.status?.(false)?.tianQuanFiveBasics?.enabled!==true)th?.setTianQuanFiveBasics?.(true,0);
       th?.setTianQuanTuyetHoc?.(true);
       th?.setTianQuanTuyetHocVisualSpeed?.(P.tuyetHoc.visualSpeed);
       th?.setTianQuanBasicVisualSpeed?.(P.tuyetHoc.basicVisualSpeed);
@@ -1748,7 +1748,7 @@ __esmLocal24=stop;
     // five-basics profile resets its ready/cursor state and can drop the first
     // cast after an otherwise clean recovery. Only rebuild when it is not
     // already in the package's zero-wait state.
-    const five=th.tianQuanFiveBasics;
+    const five=th.status?.(false)?.tianQuanFiveBasics;
     const fiveReady=five?.enabled===true&&five.waitClientMs===0;
     const profile=fiveReady?five:th.setTianQuanFiveBasics?.(true,0);
     if(profile?.available===false||profile?.enabled===false)
