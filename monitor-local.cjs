@@ -66,7 +66,7 @@ const PRESET_DEFS = Object.freeze({
     ],
     start: [
       'KVPV_TQ_AUTO_CONTROL',
-      'KVPV_TH300',
+      'KVPV_SKILL_PACKAGE_PLAYER',
       'KVPV_RANGE_KEEP310'
     ]
   }),
@@ -74,7 +74,7 @@ const PRESET_DEFS = Object.freeze({
     stop: [],
     start: [
       'KVPV_TQ_AUTO_CONTROL',
-      'KVPV_TH300',
+      'KVPV_SKILL_PACKAGE_PLAYER',
       'KVPV_RANGE_KEEP310',
       'KVPV_DAILY',
       'KVPV_BEAST_ISLAND',
@@ -91,9 +91,9 @@ const PRESET_DEFS = Object.freeze({
   }),
   // Special: handled by buildAllOffExpr (stop mọi KVPV_*).
   all_off: Object.freeze({ stop: [], start: [], dynamic: 'all_off' }),
-  // Way back from all_off. TH300 owns no module file, so it is listed here for
+  // Way back from all_off. Skill Package owns no module file, so it is listed here for
   // the direct path — otherwise "bật tất cả" would leave it stopped forever.
-  all_on: Object.freeze({ stop: [], start: ['KVPV_TH300'], dynamic: 'all_on' })
+  all_on: Object.freeze({ stop: [], start: ['KVPV_SKILL_PACKAGE_PLAYER'], dynamic: 'all_on' })
 });
 
 const EVAL_EXPR = `(()=>{
@@ -107,9 +107,9 @@ const EVAL_EXPR = `(()=>{
   const scope=s(()=>W.KVPV_FAR_SCOPE?.status?.())||{};
   const tqFocus=s(()=>W.KVPV_TQ_FOCUS?.status?.())||{};
   const rk=s(()=>W.KVPV_RANGE_KEEP310?.status?.())||null;
-  const th=s(()=>W.KVPV_TH300?.status?.(false))||null;
-  const th300=th?{
-    on:W.KVPV_TH300_RUNNING===true||th.running===true,
+  const th=s(()=>W.KVPV_SKILL_PACKAGE_PLAYER?.status?.(false))||null;
+  const skillPackage=th?{
+    on:W.KVPV_SKILL_PACKAGE_PLAYER_RUNNING===true||th.running===true,
     casts:Number.isFinite(Number(th.fastCasts))?Number(th.fastCasts):(Number.isFinite(Number(th.castAttempts))?Number(th.castAttempts):null),
     reason:String(th.blockedBy||th.lastReason||th.reason||''),
     ready:th.thGate?Number(th.thGate.readyCount)||0:null,
@@ -194,7 +194,7 @@ const EVAL_EXPR = `(()=>{
   }:null;
   const labels={
     KVPV_TQ_AUTO_CONTROL:'Thiên Quan',
-    KVPV_TH300:'Combat TH300',
+    KVPV_SKILL_PACKAGE_PLAYER:'Skill package · Nhân vật',
     KVPV_RANGE_KEEP310:'Giữ vòng 310',
     KVPV_DAILY:'Daily (05-17h)',
     KVPV_TQ_FOCUS:'Đêm chỉ TQ (22-05h)',
@@ -213,7 +213,7 @@ const EVAL_EXPR = `(()=>{
     KVPV_QUEST_PRIORITY:'Ưu tiên nhiệm vụ',
   };
   const pinned=Object.keys(labels);
-  const allKeys=loaded?Object.keys(W).filter(k=>/^KVPV_[A-Z0-9_]+$/.test(k)&&k!=='KVPV_RECURSIVE_CAST'&&W[k]&&typeof W[k]==='object'):[]; // 92 removed 2026-12-16: never show stale row from old tab
+  const allKeys=loaded?Object.keys(W).filter(k=>/^KVPV_[A-Z0-9_]+$/.test(k)&&k!=='KVPV_RECURSIVE_CAST'&&k!=='KVPV_TH300'&&W[k]&&typeof W[k]==='object'):[]; // removed senders 2026-12-16: never show stale rows from old tab
   const ordered=[...pinned.filter(k=>allKeys.includes(k)),...allKeys.filter(k=>!pinned.includes(k)).sort()];
   const modules=[];
   for(const k of ordered){
@@ -249,7 +249,7 @@ const EVAL_EXPR = `(()=>{
     const st=k==='KVPV_RANGE_KEEP310'&&rk?rk:(typeof api.status==='function'?s(()=>api.status(false)):(typeof api.quickState==='function'?s(()=>api.quickState()):null));
     if(!hasStart&&!hasStop&&!st)continue;
     let on=false;
-    if(k==='KVPV_TH300')on=W.KVPV_TH300_RUNNING===true||st?.running===true;
+    if(k==='KVPV_SKILL_PACKAGE_PLAYER')on=W.KVPV_SKILL_PACKAGE_PLAYER_RUNNING===true||st?.running===true;
     else if(k==='KVPV_TQ_AUTO_CONTROL')on=st?.requested===true||st?.running===true||st?.enabled===true;
     else if(k==='KVPV_DAILY')on=st?.running===true;
     else if(st&&typeof st==='object')on=st.running===true||st.enabled===true||st.active===true||st.on===true;
@@ -284,7 +284,7 @@ const EVAL_EXPR = `(()=>{
     redDotPending,
     freezeHeal,
     skill,
-    th300,
+    skillPackage,
     pkgInfo,
     modules
   };
@@ -445,22 +445,22 @@ async function pollCharacters() {
 // module + red-dot catalog; the monitor marks that row KHÓA so a lit red dot
 // there never reads as "automation stuck".
 const NO_TOUCH_FILE = '28-appearance-auto.js';
-// Pinned rows whose global no profile file owns (TH300, Daily's ambiguous
+// Pinned rows whose global no profile file owns (Skill Package, Daily's ambiguous
 // alias, Phù Văn, cast-stall, skill package/hotkey, night focus): they are
 // main controls Abigail actually reads, so they get the tier of the module
 // that owns the behaviour instead of falling into the internal-API pile.
 const PINNED_TIER = Object.freeze({
-  KVPV_TH300: 1, KVPV_DAILY: 2, KVPV_TQ_FOCUS: 1, KVPV_PHUVAN_TH: 1,
+  KVPV_SKILL_PACKAGE_PLAYER: 1, KVPV_DAILY: 2, KVPV_TQ_FOCUS: 1, KVPV_PHUVAN_TH: 1,
   KVPV_CAST_STALL_BOT: 1, KVPV_SKILL_HOTKEY: 1, KVPV_SKILL_PACKAGE: 1,
 });
 const NO_TOUCH_LABEL = 'Thần Binh · Thời Trang · Linh Dực · Linh Tí · Phi Phong · bồi dưỡng Linh Thú · bồi dưỡng Ngự Thú';
 
 const ALWAYS_ON_FILES = new Set(['08-range-evidence.js', '50-companion-combat.js']);
-const ALWAYS_ON_APIS = new Set(['KVPV_TH300', 'KVPV_SKILL_PACKAGE', 'KVPV_COMPANION_COMBAT']);
+const ALWAYS_ON_APIS = new Set(['KVPV_SKILL_PACKAGE_PLAYER', 'KVPV_SKILL_PACKAGE', 'KVPV_COMPANION_COMBAT']);
 function applyProfileState(row, profiles) {
   // Module 92 was removed (Abigail, 2026-12-16): an old tab may still expose
   // its global, but the monitor must not resurrect the stale row.
-  row.modules = (row.modules || []).filter(m => m.g !== 'KVPV_RECURSIVE_CAST');
+  row.modules = (row.modules || []).filter(m => m.g !== 'KVPV_RECURSIVE_CAST' && m.g !== 'KVPV_TH300');
   const profile = profiles.find(item => item.actor === String(row.actor));
   const tierOfFile = new Map();
   const tierFiles = row.priority?.tierFiles;
@@ -610,7 +610,7 @@ async function applyPreset(actor, preset) {
     ? readDesktopControls(__dirname).map(item => item.actor)
     : [String(actor)];
   if (!ids.length) return { ok: false, error: 'Không có hồ sơ nhân vật nào' };
-  // APIs no profile file owns (TH300, Phù Văn TH, Chấm Đỏ…) still need the direct
+  // APIs no profile file owns (Skill Package, Phù Văn TH, Chấm Đỏ…) still need the direct
   // path; everything else is switched through the profile.
   const direct = {
     stop: def.stop.filter(api => !API_FILE.has(api)),
@@ -838,7 +838,7 @@ function exportLogs(){
 function exportAllSnapshots(){
   const rows=lastData?.rows||[];
   if(!rows.length){showToast('Chưa có snapshot nhân vật');return;}
-  const payload={at:lastData?.at||Date.now(),latestBuildId:lastData?.latestBuildId||'',rows:rows.map(row=>({actor:row.actor,name:row.name,buildId:row.buildId,map:row.map,tqStage:row.tqStage,tqLoop:row.tqLoop,dailyJob:row.dailyJob,isDead:row.isDead,hpPct:row.hpPct,targetHpPct:row.targetHpPct,range310:row.range310,th300:row.th300,eventHold:row.eventHold,priority:row.priority||null,nightTqOnly:row.nightTqOnly,initErrors:row.initErrors,active:row.activeCount+'/'+row.total,onModules:(row.modules||[]).filter(m=>m.on).map(m=>m.g)}))};
+  const payload={at:lastData?.at||Date.now(),latestBuildId:lastData?.latestBuildId||'',rows:rows.map(row=>({actor:row.actor,name:row.name,buildId:row.buildId,map:row.map,tqStage:row.tqStage,tqLoop:row.tqLoop,dailyJob:row.dailyJob,isDead:row.isDead,hpPct:row.hpPct,targetHpPct:row.targetHpPct,range310:row.range310,skillPackage:row.skillPackage,eventHold:row.eventHold,priority:row.priority||null,nightTqOnly:row.nightTqOnly,initErrors:row.initErrors,active:row.activeCount+'/'+row.total,onModules:(row.modules||[]).filter(m=>m.on).map(m=>m.g)}))};
   downloadJson('kvpv-monitor-snapshots-'+Date.now()+'.json',payload);
   showToast('Đã xuất snapshot '+rows.length+' nhân vật');
 }
@@ -892,7 +892,7 @@ function beepAlert(){
 function copySnapshot(actor){
   const row=(lastData?.rows||[]).find(c=>String(c.actor)===String(actor));
   if(!row){showToast('Không tìm thấy dữ liệu nhân vật');return;}
-  const snap={at:lastData?.at,actor:row.actor,name:row.name,buildId:row.buildId,map:row.map,tqStage:row.tqStage,tqLoop:row.tqLoop,dailyJob:row.dailyJob,isDead:row.isDead,hpPct:row.hpPct,targetHpPct:row.targetHpPct,range310:row.range310,th300:row.th300,eventHold:row.eventHold,priority:row.priority||null,nightTqOnly:row.nightTqOnly,initErrors:row.initErrors,active:row.activeCount+'/'+row.total,onModules:(row.modules||[]).filter(m=>m.on).map(m=>m.g)};
+  const snap={at:lastData?.at,actor:row.actor,name:row.name,buildId:row.buildId,map:row.map,tqStage:row.tqStage,tqLoop:row.tqLoop,dailyJob:row.dailyJob,isDead:row.isDead,hpPct:row.hpPct,targetHpPct:row.targetHpPct,range310:row.range310,skillPackage:row.skillPackage,eventHold:row.eventHold,priority:row.priority||null,nightTqOnly:row.nightTqOnly,initErrors:row.initErrors,active:row.activeCount+'/'+row.total,onModules:(row.modules||[]).filter(m=>m.on).map(m=>m.g)};
   const text=JSON.stringify(snap,null,2);
   if(navigator.clipboard?.writeText){navigator.clipboard.writeText(text).then(()=>showToast('Đã copy snapshot ID '+actor)).catch(()=>showToast('Không thể copy'));}
   else showToast('Trình duyệt không hỗ trợ clipboard');
@@ -1066,15 +1066,15 @@ function render(){
     const rkText=rk?('310: '+(rk.on?'BẬT':'TẮT')+' · '+(rk.distance!==null?rk.distance:'--')+'/'+rk.goal):'310: --';
     const rkCls=rk?(rk.on?'ok':'off'):'';
     const rkTitle=rk&&rk.reason?(' title="'+esc(rk.reason)+'"'):'';
-    const th=c.th300;
-    const thBadge=th?'<span class="badge '+(th.on?'ok':'off')+'"'+(th.reason?' title="'+esc(th.reason)+'"':'')+'>TH300: '+(th.on?'BẬT':'TẮT')+(th.casts!==null?' · '+th.casts:'')+(th.ready!==null?' · TH '+th.ready+'/'+(th.minDur?th.minDur+'ms':'--'):'')+'</span>':'';
+    const th=c.skillPackage;
+    const thBadge=th?'<span class="badge '+(th.on?'ok':'off')+'"'+(th.reason?' title="'+esc(th.reason)+'"':'')+'>Skill Package: '+(th.on?'BẬT':'TẮT')+(th.casts!==null?' · '+th.casts:'')+(th.ready!==null?' · TH '+th.ready+'/'+(th.minDur?th.minDur+'ms':'--'):'')+'</span>':'';
     let stallBadge='';
     if(th&&th.casts!==null&&Number.isFinite(c.targetHpPct)&&!c.isDead&&!c.eventHold){
       const prev=castWatch.get(c.actor);
       if(!prev||th.casts!==prev.casts){castWatch.set(c.actor,{casts:th.casts,at:now});}
       else if(now-prev.at>=30000){
         const sec=Math.round((now-prev.at)/1000);
-        stallBadge='<span class="badge warn" title="Số cast TH300 không tăng trong '+sec+'s dù đang có Boss">Chậm cast '+sec+'s</span>';
+        stallBadge='<span class="badge warn" title="Số cast Skill Package không tăng trong '+sec+'s dù đang có Boss">Chậm cast '+sec+'s</span>';
         alertItems.push((c.name||('ID '+c.actor))+': chậm cast '+sec+'s');
       }
     }else{castWatch.delete(c.actor);}

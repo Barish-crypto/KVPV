@@ -39,7 +39,7 @@ async function init() {
   const sweepMod = await import(pathToFileURL(path.join(ROOT, 'esm/modules/08-range-evidence.mjs')).href);
   sweepMod.initialize();
   globalThis.KVPV_SKILL_PACKAGE.apply();
-  return globalThis.KVPV_TH300;
+  return globalThis.KVPV_SKILL_PACKAGE_PLAYER;
 }
 
 test('package: weave 1, basic gap = client lock, companion scan 16ms', async () => {

@@ -80,7 +80,7 @@ test('internal APIs marked + folded, pinned controls keep tier, counts honest', 
       tierFiles: {1: ['62-event-priority.js'], 2: [], 3: []}, leases: {}},
     modules: [
       {g: 'KVPV_EVENT_PRIORITY', on: true, r: ''},
-      {g: 'KVPV_TH300', on: true, r: '', pinned: true},
+      {g: 'KVPV_SKILL_PACKAGE_PLAYER', on: true, r: '', pinned: true},
       {g: 'KVPV_DAILY', on: false, r: '', pinned: true},
       {g: 'KVPV_SPENDING_POLICY', on: true, r: ''},
       {g: 'KVPV_SKILL_PACING', on: true, r: ''},
@@ -88,7 +88,7 @@ test('internal APIs marked + folded, pinned controls keep tier, counts honest', 
   };
   monitor.applyProfileState(row, []);
   const byG = Object.fromEntries(row.modules.map(m => [m.g, m]));
-  assert.equal(byG.KVPV_TH300.tier, 1, 'pinned TH300 not dumped as internal');
+  assert.equal(byG.KVPV_SKILL_PACKAGE_PLAYER.tier, 1, 'pinned Skill Package not dumped as internal');
   assert.equal(byG.KVPV_DAILY.tier, 2, 'ambiguous Daily alias still tiered');
   assert.equal(byG.KVPV_SPENDING_POLICY.internal, true);
   assert.equal(byG.KVPV_SKILL_PACING.internal, true);
@@ -99,23 +99,24 @@ test('internal APIs marked + folded, pinned controls keep tier, counts honest', 
 test('old-build tab (no priority) hides nothing', () => {
   const row = {actor: '1', priority: null, modules: [
     {g: 'KVPV_SPENDING_POLICY', on: true, r: ''},
-    {g: 'KVPV_TH300', on: true, r: '', pinned: true},
+    {g: 'KVPV_SKILL_PACKAGE_PLAYER', on: true, r: '', pinned: true},
   ]};
   monitor.applyProfileState(row, []);
   assert.ok(row.modules.every(m => !m.internal), 'rows stay visible under F5 warning');
   assert.equal(row.total, 2);
 });
 
-test('92 stale row dropped, 08/50 always-on, Thiên Quan reasons human', () => {
+test('92 + Combat TH300 stale rows dropped, 08/50 always-on, Thiên Quan reasons human', () => {
   const row = {actor: '12345', priority: {tiers: {1: 51, 2: 34, 3: 38},
       tierFiles: {1: ['08-range-evidence.js', '50-companion-combat.js'], 2: [], 3: []}, leases: {}},
     modules: [
       {g: 'KVPV_RECURSIVE_CAST', on: true, r: 'singularity_recursive'},
-      {g: 'KVPV_TH300', on: false, r: 'ring_self_recovery_too_close', pinned: true},
+      {g: 'KVPV_TH300', on: true, r: 'casting_native_skill'},
+      {g: 'KVPV_SKILL_PACKAGE_PLAYER', on: false, r: 'ring_self_recovery_too_close', pinned: true},
       {g: 'KVPV_COMPANION_COMBAT', on: false, r: '', pinned: true},
     ]};
   monitor.applyProfileState(row, [{actor: '12345', modules: {'08-range-evidence.js': false, '50-companion-combat.js': false}}]);
-  assert.deepEqual(row.modules.map(m => m.g), ['KVPV_TH300', 'KVPV_COMPANION_COMBAT'], 'no stale 92 row');
+  assert.deepEqual(row.modules.map(m => m.g), ['KVPV_SKILL_PACKAGE_PLAYER', 'KVPV_COMPANION_COMBAT'], 'no stale 92/TH300 row');
   assert.ok(row.modules.every(m => m.alwaysOn && m.on && !m.manualOff && !m.canToggle), '08/50 LUÔN BẬT despite stale profile');
   const src = read('monitor-local.cjs');
   assert.match(src, /LUÔN BẬT/);
@@ -128,9 +129,14 @@ test('92 stale row dropped, 08/50 always-on, Thiên Quan reasons human', () => {
   assert.match(popup, /LUÔN BẬT/);
   assert.match(popup, /ring_self_recovery_too_close:'Đang tự lùi/);
   assert.match(popup, /KVPV_RECURSIVE_CAST/, 'popup filters stale 92 row');
+  assert.match(popup, /KVPV_TH300/, 'popup filters stale TH300 row');
+  assert.doesNotMatch(popup, /Combat TH300/, 'no TH300 label in popup');
   const core = read('live/core.cjs');
-  assert.match(core, /Skill package · Combat TH300/);
+  assert.match(core, /Skill package · Nhân vật/);
   assert.match(core, /Skill package · Companion/);
   assert.match(core, /alwaysOn:true/);
+  assert.doesNotMatch(core, /TH300/, 'no TH300 in core payload');
+  assert.doesNotMatch(read('esm/modules/09-modes.mjs'), /TH300/, 'modes renamed to BOSS_SKILL');
+  assert.match(read('esm/modules/09-modes.mjs'), /BOSS_SKILL_SCAN/);
   assert.doesNotMatch(core, /Digit1','Digit2','Digit3','Digit4','Digit5','KeyQ','KeyW/, 'WSAD stays removed');
 });

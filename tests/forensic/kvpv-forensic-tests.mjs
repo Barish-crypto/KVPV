@@ -325,13 +325,13 @@ test('RC-08-STATIC', 'REAL-SOURCE', '04-engine execute() wraps native pre-reads 
   assert.match(text, /void execute\(op\);/);
 });
 
-test('TH300-STATIC', 'REAL-SOURCE', 'TH300 start validates goal before publishing running flag (P0-2)', () => {
+test('Skill Package-STATIC', 'REAL-SOURCE', 'Skill Package start validates goal before publishing running flag (P0-2)', () => {
   const text = src('esm/modules/08-range-evidence.mjs');
   const start = text.indexOf("function start(mode='STRICT')");
-  assert.ok(start >= 0, 'TH300 start located');
+  assert.ok(start >= 0, 'Skill Package start located');
   const body = text.slice(start, start + 420);
   const guard = body.indexOf('if(CFG.goal>600)throw');
-  const flag = body.indexOf('W.KVPV_TH300_RUNNING=true');
+  const flag = body.indexOf('W.KVPV_SKILL_PACKAGE_PLAYER_RUNNING=true');
   assert.ok(guard >= 0 && flag > guard, 'goal validation must precede running flag');
 });
 
@@ -380,7 +380,7 @@ test('LIFE-STATIC-3', 'REAL-SOURCE', 'build.cjs prepareUpdate stop-list omits th
   const text = src('build.cjs');
   const start = text.indexOf('const prepareUpdate=');
   const body = text.slice(start, text.indexOf('function makeBundle', start));
-  assert.match(body, /W\.KVPV_TH300\?\.stop\?\.\('user'\)/);
+  assert.match(body, /W\.KVPV_SKILL_PACKAGE_PLAYER\?\.stop\?\.\('user'\)/);
   for (const name of ['KVPV_TQ_AUTO_CONTROL', 'KVPV_LINHLUNG_TH', 'KVPV_MAP_TASK_RADAR', 'KVPV_SKILL_ASYNC_OBSERVER', 'KVPV_CONTEXT_BRAIN'])
     assert.equal(body.includes(name), false, `stop-list omits ${name}`);
 });
@@ -641,15 +641,15 @@ await testAsync('T-07', 'MODEL', 'stop during pending async write, restart, then
   assert.equal(shared.KVPV_PLAYER_ASK_OPEN, true, 'stale writer won');
 });
 
-test('T-08', 'MODEL', 'two writers race on shared TH300 flag; single writer with no map reset can stay true', () => {
-  const W = { KVPV_TH300_RUNNING: false };
+test('T-08', 'MODEL', 'two writers race on shared Skill Package flag; single writer with no map reset can stay true', () => {
+  const W = { KVPV_SKILL_PACKAGE_PLAYER_RUNNING: false };
   // start(): sets true at 08:3703 before the CFG.goal>600 throw at 08:3705
-  const start = goal => { W.KVPV_TH300_RUNNING = true; if (goal > 600) throw new Error('danger range'); };
+  const start = goal => { W.KVPV_SKILL_PACKAGE_PLAYER_RUNNING = true; if (goal > 600) throw new Error('danger range'); };
   assert.throws(() => start(700));
-  assert.equal(W.KVPV_TH300_RUNNING, true, 'failed start left flag set');
+  assert.equal(W.KVPV_SKILL_PACKAGE_PLAYER_RUNNING, true, 'failed start left flag set');
   // 71:231 and 84:80 both yield while this stale flag is true.
-  const yields71 = W.KVPV_TH300_RUNNING === true;
-  const yields84 = W.KVPV_TH300_RUNNING === true;
+  const yields71 = W.KVPV_SKILL_PACKAGE_PLAYER_RUNNING === true;
+  const yields84 = W.KVPV_SKILL_PACKAGE_PLAYER_RUNNING === true;
   assert.equal(yields71 && yields84, true);
 });
 
