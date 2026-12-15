@@ -128,6 +128,8 @@ const EVAL_EXPR = `(()=>{
   const tHp=target&&target.isValid!==false?s(()=>target.property?.get?.('hp')):null;
   const targetHpPct=Array.isArray(tHp)&&Number(tHp[1])>0&&Number(tHp[0])>0?Math.max(0,Math.min(100,Math.round(Number(tHp[0])*100/Number(tHp[1])))):null;
   const evHoldObj=s(()=>W.KVPV_EVENT_PRIORITY?.hold?.());
+  const bmSt=s(()=>W.KVPV_BOT_MANAGER?.status?.())||null;
+  const priority=bmSt?{tiers:bmSt.tiers||null,leases:bmSt.leases||{}}:null;
   const eventHold=evHoldObj&&typeof evHoldObj==='object'?String(evHoldObj.name||evHoldObj.label||evHoldObj.id||evHoldObj.reason||'active'):(evHoldObj?String(evHoldObj):'');
   const initErrObj=W.KVPV_INIT_ERRORS&&typeof W.KVPV_INIT_ERRORS==='object'?W.KVPV_INIT_ERRORS:null;
   const initErrors=initErrObj?Object.entries(initErrObj).slice(0,10).map(([k,v])=>k+': '+String(v).slice(0,80)):[];
@@ -255,6 +257,7 @@ const EVAL_EXPR = `(()=>{
     hpPct,
     targetHpPct,
     eventHold,
+    priority,
     initErrors,
     total:modules.length,
     activeCount,
@@ -764,7 +767,7 @@ function exportLogs(){
 function exportAllSnapshots(){
   const rows=lastData?.rows||[];
   if(!rows.length){showToast('Chưa có snapshot nhân vật');return;}
-  const payload={at:lastData?.at||Date.now(),latestBuildId:lastData?.latestBuildId||'',rows:rows.map(row=>({actor:row.actor,name:row.name,buildId:row.buildId,map:row.map,tqStage:row.tqStage,tqLoop:row.tqLoop,dailyJob:row.dailyJob,isDead:row.isDead,hpPct:row.hpPct,targetHpPct:row.targetHpPct,range310:row.range310,th300:row.th300,eventHold:row.eventHold,nightTqOnly:row.nightTqOnly,initErrors:row.initErrors,active:row.activeCount+'/'+row.total,onModules:(row.modules||[]).filter(m=>m.on).map(m=>m.g)}))};
+  const payload={at:lastData?.at||Date.now(),latestBuildId:lastData?.latestBuildId||'',rows:rows.map(row=>({actor:row.actor,name:row.name,buildId:row.buildId,map:row.map,tqStage:row.tqStage,tqLoop:row.tqLoop,dailyJob:row.dailyJob,isDead:row.isDead,hpPct:row.hpPct,targetHpPct:row.targetHpPct,range310:row.range310,th300:row.th300,eventHold:row.eventHold,priority:row.priority||null,nightTqOnly:row.nightTqOnly,initErrors:row.initErrors,active:row.activeCount+'/'+row.total,onModules:(row.modules||[]).filter(m=>m.on).map(m=>m.g)}))};
   downloadJson('kvpv-monitor-snapshots-'+Date.now()+'.json',payload);
   showToast('Đã xuất snapshot '+rows.length+' nhân vật');
 }
@@ -818,7 +821,7 @@ function beepAlert(){
 function copySnapshot(actor){
   const row=(lastData?.rows||[]).find(c=>String(c.actor)===String(actor));
   if(!row){showToast('Không tìm thấy dữ liệu nhân vật');return;}
-  const snap={at:lastData?.at,actor:row.actor,name:row.name,buildId:row.buildId,map:row.map,tqStage:row.tqStage,tqLoop:row.tqLoop,dailyJob:row.dailyJob,isDead:row.isDead,hpPct:row.hpPct,targetHpPct:row.targetHpPct,range310:row.range310,th300:row.th300,eventHold:row.eventHold,nightTqOnly:row.nightTqOnly,initErrors:row.initErrors,active:row.activeCount+'/'+row.total,onModules:(row.modules||[]).filter(m=>m.on).map(m=>m.g)};
+  const snap={at:lastData?.at,actor:row.actor,name:row.name,buildId:row.buildId,map:row.map,tqStage:row.tqStage,tqLoop:row.tqLoop,dailyJob:row.dailyJob,isDead:row.isDead,hpPct:row.hpPct,targetHpPct:row.targetHpPct,range310:row.range310,th300:row.th300,eventHold:row.eventHold,priority:row.priority||null,nightTqOnly:row.nightTqOnly,initErrors:row.initErrors,active:row.activeCount+'/'+row.total,onModules:(row.modules||[]).filter(m=>m.on).map(m=>m.g)};
   const text=JSON.stringify(snap,null,2);
   if(navigator.clipboard?.writeText){navigator.clipboard.writeText(text).then(()=>showToast('Đã copy snapshot ID '+actor)).catch(()=>showToast('Không thể copy'));}
   else showToast('Trình duyệt không hỗ trợ clipboard');
