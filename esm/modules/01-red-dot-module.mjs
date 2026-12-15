@@ -1,7 +1,7 @@
 /* ===== KVPV SRC =====
  * Chỗ duy nhất bấm chấm đỏ. register(id) ghi đè catalog và gắn handler. Chỉ chạy khi đúng id đang đỏ, đúng actor, không halt.
  * Mỗi handler một pending. Gửi một lượt, chờ server ACK, hết giờ thì không gửi lại cùng trạng thái. Không mua và không tiêu KNB.
- * Quét mỗi 10 giây. Red dot có handler mặc định bật. Tăng cấp Thần Binh, Thời Trang, Linh Tí, Linh Dực, Phi Phong và Bồi Dưỡng Linh Thú, Ngự Thú vẫn tắt.
+ * Quét mỗi 10 giây. Red dot có handler mặc định bật. Tăng cấp Thần Binh, Thời Trang, Linh Tí, Linh Dực, Phi Phong và Bồi Dưỡng Linh Thú, Ngự Thú tắt cứng (levelUpOff): cả ảo hóa/phụ hồn/tiến cấp, catalog-only, không handler nào chạy.
  *
  * Linh Thú, cooldown vòng 1500 ms, runLinhThu:
  *   3 Chúc Phúc: rankPet sau khi tắt cờ nuôi hàng loạt, chỉ khi đủ vật liệu một lượt.
@@ -1388,7 +1388,24 @@ export function initialize() {
     let redDotControls = { groups: {}, ids: {} };
     let ignoredControlKeys = [];
     const redScanMs = 10000;
-    const levelUpOff = new Set([0, 1, 7, 22, 28, 150, 641]);
+    // HARD POLICY (Abigail, 2026-12-15): never touch Thần Binh, Thời Trang,
+    // Linh Dực, Linh Tí, Phi Phong, bồi dưỡng Linh Thú, bồi dưỡng Ngự Thú —
+    // upgrade, illusion (ảo hóa), soul (phụ hồn), rank/refine/formation alike.
+    // Catalog-only: register() drops their handlers, dispatch/direct lanes
+    // refuse them, controls cannot re-enable them.
+    const levelUpOff = new Set([0,
+      22, 23, 24, 25, 26, 27, 872,          // Thần Binh
+      144, 145, 146, 147, 148, 873,        // Thời Trang
+      28, 29, 30, 31, 32, 33, 871,         // Linh Dực
+      150, 151, 152, 153, 154, 155, 874,   // Linh Tí
+      641, 642, 643, 644, 645, 646, 955,   // Phi Phong
+      1, 3, 4, 5, 10, 102, 103, 104,       // bồi dưỡng Linh Thú
+      7, 8, 9, 11, 12, 13, 105, 106, 107,  // bồi dưỡng Ngự Thú
+    ]);
+    for (const [id, meta] of redCatalog) if (levelUpOff.has(id)) {
+      meta.automatic = false;
+      meta.route = 'tắt cứng theo chính sách người dùng — không động vào hệ này';
+    }
     let redAt = -Infinity, redActive = new Set(), redAudit = [], cloakRpRefreshAt = -Infinity, thanhVanRedRefreshAt = -Infinity;
     // Client knows ~1452 rpIds, bot catalog ~247 (RED_DOT_CLIENT_MAP): a lit
     // parent icon after bot work is usually an uncovered child id, not a
@@ -1672,6 +1689,7 @@ export function initialize() {
     __esmLocal10 = runThanhVanMeditation;
 
     function handlersFor(id) {
+      if (levelUpOff.has(Number(id))) return [];
       const list = [];
       if (id === 20) list.push({ id: 'tienTheCultivation', kind: 'work', state: S.tienThe.pending ? 'waiting_ack' : S.tienThe.reason });
       if (id === 167) list.push({ id: 'tienDanUse', kind: 'work', state: S.tienDan.pending ? 'waiting_ack' : S.tienDan.reason });
@@ -6539,7 +6557,8 @@ export function initialize() {
       const n = Number(id);
       if (!Number.isSafeInteger(n) || n < 0 || !meta || typeof meta !== 'object') return false;
 
-      const handler = typeof meta.handler === 'function' ? meta.handler : null;
+      const hardOff = levelUpOff.has(n);
+      const handler = !hardOff && typeof meta.handler === 'function' ? meta.handler : null;
       const route = String(meta.route || '').trim();
       const name = String(meta.name || 'Chưa ánh xạ').trim() || 'Chưa ánh xạ';
       const moduleName = String(meta.module || (handler ? 'KVPV_RED_DOT_MODULE' : '')).trim();
@@ -6548,7 +6567,7 @@ export function initialize() {
       redCatalog.set(n, {
         name,
         module: moduleName,
-        route: route || (handler ? 'registered_handler' : 'thiếu handler'),
+        route: hardOff ? 'tắt cứng theo chính sách người dùng — không động vào hệ này' : route || (handler ? 'registered_handler' : 'thiếu handler'),
         automatic,
       });
 

@@ -22979,7 +22979,7 @@ __esmLocal1165=exportReport;
 
   }
 
-  const C={enabled:true,autoFeed:true,autoOpen:false,autoStartDaily:false,
+  const C={enabled:true,autoFeed:false,autoOpen:false,autoStartDaily:false, // HARD POLICY: bồi dưỡng Linh Thú tắt cứng
 
     scanMs:2500,minimumIntervalMs:1800,maxFeedsPerQuest:90,
 
@@ -23920,7 +23920,7 @@ __esmLocal1235=stop;
 
  if(__getKVPV126()?.installed){__getKVPV126().start();return;}
 
- const C={enabled:true,autoFeed:true,enableOnceQuests:true,requireCommonScene:true,
+ const C={enabled:true,autoFeed:false,enableOnceQuests:true,requireCommonScene:true, // HARD POLICY: bồi dưỡng Ngự Thú tắt cứng
 
    minDelayMs:2400,maxFeedsPerQuest:180,modelRefreshMs:30000,ackWaitMs:30000};
 
@@ -25234,7 +25234,7 @@ if(__getKVPV131()?.installed){__getKVPV131().start();return;}
 
 const C={enabled:true,scanMs:850,minGapMs:1500,ackWarnMs:30000,
 
-  maxAttemptsPerQuest:180,autoWeapon:true,autoWing:true,autoArm:true,requireCommonScene:true};
+  maxAttemptsPerQuest:180,autoWeapon:false,autoWing:false,autoArm:false,requireCommonScene:true}; // HARD POLICY: Thần Binh/Linh Dực/Linh Tí tắt cứng
 
 const S={timer:null,pending:new Map(),failedStates:new Map(),sent:0,acked:0,
 
