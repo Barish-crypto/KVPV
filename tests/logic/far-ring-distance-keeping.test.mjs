@@ -56,3 +56,20 @@ test('keeper self-moves radially when off ring and nobody else did', () => {
 test('keeper never kills an in-flight centre tap', () => {
   assert.match(keeper, /centre_tap_owner/);
 });
+
+test('no WSAD movement binding anywhere; far ring is autonomous', () => {
+  // Abigail 2026-12-16: tắt luôn gán phím WSAD. Manual keyboard steering is
+  // gone from 08, the keeper guard and the top-page key bridge; skill keys
+  // (1-5/Q) stay, and ring recovery never depended on a held key.
+  const live = read('live/core.cjs');
+  for (const src of [range, keeper, live]) {
+    assert.doesNotMatch(src, /'Key[WASD]'/);
+    assert.doesNotMatch(src, /MOVE_KEYS|manualMoveStep|moveKeyHandler/);
+  }
+  assert.doesNotMatch(keeper, /__KVPV_MANUAL_MOVE_ACTIVE/);
+  assert.match(range, /HOTKEY_MAP=Object\.freeze\(\{Digit1:8001/);
+  assert.match(live, /const codes=\['Digit1','Digit2','Digit3','Digit4','Digit5','KeyQ'\]/);
+  // autonomous far-ring paths untouched
+  assert.match(keeper, /ring_self_recovery_too_close/);
+  assert.match(range, /beginRingRecovery/);
+});
