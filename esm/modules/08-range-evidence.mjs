@@ -7,14 +7,14 @@
  * Bỏ qua skill loại 2 và 3 vì combat() gốc mở panel. Skill nhảy 8006 được đưa vào combo; sau cast phải lùi về vòng 310.
  * Sau một lần nhảy hoặc lao thật sự làm lệch vị trí, lùi về vòng 310 trước câu hỏi kế, giữ tối đa khoảng 2.5 giây. gapHolding trả -1 trong lúc đang lùi.
  * Đang biến thân thì đoạn này không gửi thường hoặc tuyệt học. Skill dạng hiện tại đi mode 2, vẫn chung đồng hồ KVPV_ASK_GAP_MS.
- * KVPV_SKILL_SWEEP_CALL bắt hook _f7t của TH300 và map treo trả thẳng hàng sweep, không thay bộ skill.
- * KVPV_SKILL_SWEEP_CAST cho hook combat của TH300 gửi kết quả sweep mà không cổng animation hay hồi chiêu.
+ * KVPV_SKILL_SWEEP_CALL bắt hook _f7t của Skill Package và map treo trả thẳng hàng sweep, không thay bộ skill.
+ * KVPV_SKILL_SWEEP_CAST cho hook combat của Skill Package gửi kết quả sweep mà không cổng animation hay hồi chiêu.
  * Linh Thú, Phúc Oa, Phi Phong, Ngự Thú không nằm trong bộ này. Chúng để hồi chiêu gốc.
  * Trong burst, luật "12 thường + 5 giây" được thay bằng `burstThGapMs` (mặc định 1500 ms), KHÔNG phải bỏ hẳn:
  * bản cũ bỏ hẳn nên mỗi trận bắn ~8 tuyệt học/giây và client giật. Hạ `burstThGapMs` nếu máy còn theo kịp.
  */
 /* ===== READ THIS FIRST (contributor notes) =====
- * Owns: bộ TH300 — sweep/cast skill, giữ vòng 310, centre-tap sau khi boss
+ * Owns: bộ Skill Package — sweep/cast skill, giữ vòng 310, centre-tap sau khi boss
  *   chết và centre-probe khi native client chưa phát hiện boss.
  * Never: không RPC, không sửa cooldown native. Probe chỉ chiếm lane movement;
  *   nó KHÔNG select target, KHÔNG cast, KHÔNG đổi cooldown. Cast đi qua claim
@@ -23,11 +23,11 @@
  *   phase/key/doneKey/probe/probeAttempts; ST.lastBossPos là điểm neo centre.
  * Probe budget: CENTRE_PROBE_MAX=1 CHO MỖI WAVE, key không dùng id/occ boss.
  *   Post-boss tap để lại đúng 1 probe sau cooldown 6s cho boss kế tiếp.
- * Debug: KVPV_TH300.status(false) -> lastReason, castBlock, fastCasts,
+ * Debug: KVPV_SKILL_PACKAGE_PLAYER.status(false) -> lastReason, castBlock, fastCasts,
  *   centreTap, positioning, lastBossPos.
  * Read order: tick() -> eligible() -> fastCast() -> centreTapTick().
  */
-import {getKVPV_ACCOUNT_POLICY as __getKVPV0,getKVPV_BASIC10 as __getKVPV1,getKVPV_COMBAT_METRICS as __getKVPV2,getKVPV_DESKTOP_CONTROL as __getKVPV3,getKVPV_FAR_SCOPE as __getKVPV4,getKVPV_HITRUN1 as __getKVPV5,getKVPV_MODE as __getKVPV6,getKVPV_RANGE281 as __getKVPV7,getKVPV_SKILL_PACING as __getKVPV9,getKVPV_TH300 as __getKVPV10,getKVPV_TQ112 as __getKVPV11,getKVPV_TQ113 as __getKVPV12,getKVPV_TQ_BASIC_PROFILE as __getKVPV15,getKVPV_TQ_POSITION_ONLY as __getKVPV16,getKVPV_TQ_SCOPE as __getKVPV17,getKVPV_TQ_SINGLE_STRONGEST_TH as __getKVPV18,getKVPV_TRANSFORM10 as __getKVPV19,getKVPV_V1 as __getKVPV20} from '../api.mjs';
+import {getKVPV_ACCOUNT_POLICY as __getKVPV0,getKVPV_BASIC10 as __getKVPV1,getKVPV_COMBAT_METRICS as __getKVPV2,getKVPV_DESKTOP_CONTROL as __getKVPV3,getKVPV_FAR_SCOPE as __getKVPV4,getKVPV_HITRUN1 as __getKVPV5,getKVPV_MODE as __getKVPV6,getKVPV_RANGE281 as __getKVPV7,getKVPV_SKILL_PACING as __getKVPV9,getKVPV_SKILL_PACKAGE_PLAYER as __getKVPV10,getKVPV_TQ112 as __getKVPV11,getKVPV_TQ113 as __getKVPV12,getKVPV_TQ_BASIC_PROFILE as __getKVPV15,getKVPV_TQ_POSITION_ONLY as __getKVPV16,getKVPV_TQ_SCOPE as __getKVPV17,getKVPV_TQ_SINGLE_STRONGEST_TH as __getKVPV18,getKVPV_TRANSFORM10 as __getKVPV19,getKVPV_V1 as __getKVPV20} from '../api.mjs';
 
 import {call_KVPV_FAR_SCOPE_eligible as __callKVPV1} from "./00-far-scope.mjs";
 import {SKILL_CATALOG_META,SKILL_CATALOG_BASIC_IDS,SKILL_CATALOG_ACTIVE_IDS,
@@ -752,7 +752,7 @@ export function initialize(){
 
   'use strict';
 
-  const W=window,TAG='[TH300 V12.9.6]',actorId=String(W.__KVPV_OWN_ACTOR_ID||'');
+  const W=window,TAG='[Skill Package V12.9.6]',actorId=String(W.__KVPV_OWN_ACTOR_ID||'');
 
   __getKVPV1()?.release?.();
 
@@ -764,7 +764,7 @@ export function initialize(){
 
   
 
-  // Shared Phu Van-style TH300 config is the default on every in-game map:
+  // Shared Phu Van-style Skill Package config is the default on every in-game map:
   // basic-only off, mpack extras on, Tuyet Hoc allowed, client animation 99,
   // 1ms scan and interleaved basics/TH. The tower modules call the same setters
   // again (idempotent); tqFive.active() still gates the five-basics profile to
@@ -934,7 +934,7 @@ __esmLocal42=setClientPace;
 __esmLocal43=setScanInterval;
 
 
-  // KVPV_MODE.stop() -> TH300.stop() -> KVPV_MODE.stop() is a legitimate
+  // KVPV_MODE.stop() -> Skill Package.stop() -> KVPV_MODE.stop() is a legitimate
   // hook-release chain; latch it so it cannot recurse.
   let thStopping=false;
   const ST={running:false,mode:'OFF',s:null,c:null,target:null,targetOcc:null,targetLostAt:0,targetGraceHits:0,graceStreak:0,graceReacquireAt:0,graceReacquires:0,owner:{},lastMove:0,
@@ -1736,7 +1736,7 @@ __esmLocal157=candidate;
   }
   const tianQuanThMode=__captureESMFunction((__esmLocal161=(()=>['SCAN','STRICT'].includes(ST.mode)&&
     __getKVPV18()===true&&
-    ['BOSS_TH300_SCAN','BOSS_TH300'].includes(__getKVPV6()?.status?.(false)?.mode)&&
+    ['BOSS_SKILL_SCAN','BOSS_SKILL'].includes(__getKVPV6()?.status?.(false)?.mode)&&
     __getKVPV4()?.status?.()?.kind===STAGE_KIND)),"tianQuanThMode");
   function tuyetHocCalibration(occ=ST.targetOcc){
     const roster=skillNames().map(__captureESMFunction((__esmLocal163=(x=>Number(x.id))),"")).filter(isTuyetHocSkill);
@@ -1933,7 +1933,7 @@ __esmLocal175=tqActiveExtraIds;
     // that switch is on and the TH_MIN_DUR_MS floor below becomes the ONLY
     // length this helper knows - i.e. we zero the client timer and then invent a
     // 7 s one of our own. Measured on acc ...946 with the switch on:
-    // KVPV_TH300.thGate {readyCount:0, minDurMs:7000, thRealDur:null} while
+    // KVPV_SKILL_PACKAGE_PLAYER.thGate {readyCount:0, minDurMs:7000, thRealDur:null} while
     // every row read [id,~1000,0]; thReadyCount 0 means the sweep had no ult to
     // offer at all. One switch, both halves.
     if(W.KVPV_TH_COOLDOWN_ZERO===true)return 0;
@@ -2677,7 +2677,7 @@ __esmLocal175=tqActiveExtraIds;
     return {enabled:src.enabled!==false,hpPct:num(src.hpPct,5,0,50),holdCapMs:num(src.holdCapMs,1200,0,30000),
       basicKillFactor:num(src.basicKillFactor,0.9,0.1,2),companionStrongCdMs:num(src.companionStrongCdMs,10000,0,120000)};
   }
-  // Pure decision, exposed on KVPV_TH300 for offline tests/diagnosis.
+  // Pure decision, exposed on KVPV_SKILL_PACKAGE_PLAYER for offline tests/diagnosis.
   function hpGateDecide(cfg,input){
     const cur=Number(input?.hpCur),max=Number(input?.hpMax),est=Number(input?.basicEst),
       heldMs=Math.max(0,Number(input?.heldMs)||0);
@@ -3850,7 +3850,7 @@ __esmLocal210=restore;
 
     
 
-    while(typeof base?.__KVPV_TH300_PARENT==='function'&&!seen.has(base)){seen.add(base);base=base.__KVPV_TH300_PARENT;}
+    while(typeof base?.__KVPV_SKILL_PACKAGE_PLAYER_PARENT==='function'&&!seen.has(base)){seen.add(base);base=base.__KVPV_SKILL_PACKAGE_PLAYER_PARENT;}
 
     const legacy=__captureESMFunction((__esmLocal212=(fn=>{const text=Function.prototype.toString.call(fn);
 
@@ -3868,7 +3868,7 @@ __esmLocal210=restore;
 
       while(proto){const d=Object.getOwnPropertyDescriptor(proto,k);if(typeof d?.value==='function'){candidate=d.value;break;}proto=Object.getPrototypeOf(proto);}
 
-      if(!candidate||legacy(candidate)){ST.lastError='Cannot safely unwrap legacy TH300 '+k;return null;}
+      if(!candidate||legacy(candidate)){ST.lastError='Cannot safely unwrap legacy Skill Package '+k;return null;}
 
       base=candidate;
 
@@ -3884,7 +3884,7 @@ __esmLocal210=restore;
 
     }
 
-    const wrapped=mk(base);Object.defineProperty(wrapped,'__KVPV_TH300_PARENT',{value:base});Object.defineProperty(wrapped,'__KVPV_HOOK_OWNER',{value:'KVPV_TH300'});
+    const wrapped=mk(base);Object.defineProperty(wrapped,'__KVPV_SKILL_PACKAGE_PLAYER_PARENT',{value:base});Object.defineProperty(wrapped,'__KVPV_HOOK_OWNER',{value:'KVPV_SKILL_PACKAGE_PLAYER'});
 
     Object.defineProperty(obj,k,{value:wrapped,writable:true,configurable:true,enumerable:!!own?.enumerable});return {obj,k,fn:wrapped,own};
 
@@ -4931,7 +4931,7 @@ __esmLocal257=selectBasic;
       if(W.KVPV_SKILL_SWEEP_CAST===true&&this===r.c){
         ST.lastInvocation=Date.now();ST.lastDispatchAt=ST.lastInvocation;ST.ownerFailStreak=0;
         // Sweep casts skip the normal gate block, but without a pending record
-        // onHit() cannot match the damage: TH300 stayed in SCAN forever with
+        // onHit() cannot match the damage: Skill Package stayed in SCAN forever with
         // zero confirmed hits despite thousands of casts. Record the same
         // minimal cast proof here; cooldown/range/target stay native.
         const id=Number(skillId),occ=Number(prop(this.target,'occ'));
@@ -5090,10 +5090,10 @@ __esmLocal266=bind;
     combat.combat(selected,0,targetKind);
     scanMate.casts[mate.key]++;scanMate.skill=selected;scanMate.reason=mate.key+'_asked';
   }
-  function askScanMates(){W.KVPV_TH300_SCAN_MATES=false;scanMate.reason='default';}
+  function askScanMates(){W.KVPV_SKILL_PACKAGE_PLAYER_SCAN_MATES=false;scanMate.reason='default';}
   function ensureScanMates(){
     if(scanMate.timer!=null){W.clearInterval(scanMate.timer);scanMate.timer=null;}
-    W.KVPV_TH300_SCAN_MATES=false;
+    W.KVPV_SKILL_PACKAGE_PLAYER_SCAN_MATES=false;
   }
   // Stall watchdog. Every early return in tick() is a legitimate gate on its own,
   // but together they can park the controller indefinitely: a centre tap waiting
@@ -5141,7 +5141,7 @@ __esmLocal266=bind;
     // A) STRICT cannot act at all when nothing is verified at any distance:
     // targetDistance() returns null and tick() returns before every cast, so the
     // actor stands still forever. start() defaults to STRICT and 09-modes starts
-    // BOSS_TH300 in STRICT, so this is the normal first run on any new map.
+    // BOSS_SKILL in STRICT, so this is the normal first run on any new map.
     // Fall back to SCAN after a bounded wait; STRICT is untouched otherwise.
     if(ST.mode==='STRICT'&&ST.lastReason==='waiting_verified_skill'){
       if(!ST.strictStallSince)ST.strictStallSince=now;
@@ -5155,7 +5155,7 @@ __esmLocal266=bind;
       return false;
     }
     ST.strictStallSince=0;
-    // B) The combat owner is off. TH300 needs HitRun for canFight(), but nothing
+    // B) The combat owner is off. Skill Package needs HitRun for canFight(), but nothing
     // in this module ever restarted it, so one owner stop froze every cast while
     // the watchdog stayed blocked by the same gate it was meant to recover from.
     // 09-modes already restarts it in its own watchdog; do the same here, bounded.
@@ -5262,7 +5262,6 @@ __esmLocal266=bind;
   try{W.KVPV_BOT_MANAGER?.register?.({id:'cast-stall-bot',role:'cast-stall',owns:['cast-stall.detect','cast-stall.recover','cast-stall.status'],capacity:1,minIntervalMs:1500,handle:handleCastStallBot});}catch(_){}
 
   function tick(){if(!ST.running)return;
-    if(W.KVPV_RECURSIVE_CAST_RUNNING===true){ST.lastReason='singularity_92';return;}
     ensureScanMates();localLogCleanupSync();
     ensureTianQuanRotation();
 
@@ -6119,7 +6118,7 @@ __esmLocal300=statusImpl;
 
     if(CFG.goal>600)throw Error('Boss danger range exceeds the bounded far-skill trial');
 
-    W.KVPV_TH300_RUNNING=true;
+    W.KVPV_SKILL_PACKAGE_PLAYER_RUNNING=true;
 
     __getKVPV7()?.setTrialRange?.(CFG.max);
 
@@ -6551,7 +6550,7 @@ __esmLocal398=recoverFarRing;
     if(thStopping)return {running:false,reason:String(reason||ST.lastReason),nestedStop:true};
     thStopping=true;
     try{
-      localLogCleanup.enabled=false;const ownPositioning=ST.positioning&&ST.moveGoal,r=role();W.KVPV_TH300_RUNNING=false;ST.running=false;ST.mode='OFF';if(ST.timer!=null){(__getKVPV20()?.timers?.clearInterval ?? W.clearInterval)(ST.timer);ST.timer=null;}
+      localLogCleanup.enabled=false;const ownPositioning=ST.positioning&&ST.moveGoal,r=role();W.KVPV_SKILL_PACKAGE_PLAYER_RUNNING=false;ST.running=false;ST.mode='OFF';if(ST.timer!=null){(__getKVPV20()?.timers?.clearInterval ?? W.clearInterval)(ST.timer);ST.timer=null;}
       // The auto trigger is part of this package: stopping must not leave a timer
       // casting from a dead closure.
       if(autoState.timer!==null){clearInterval(autoState.timer);autoState.timer=null;}
@@ -6941,19 +6940,19 @@ __esmLocal386=setTianQuanTuyetHoc;
   const api={configureCombo,comboStatus,configureTowerJump,towerJumpStatus,configureCloakIllusion,cloakIllusionStatus,configureNativeCooldown,nativeCooldownStatus,configureDamageFirst,damageFirstStatus,setLocalLogAutoClear,tianQuan4100Diagnosis,setTianQuanTuyetHocVisualSpeed,setTianQuanBasicVisualSpeed,setTianQuanVisualSpeed,setTianQuanTuyetHoc,setTianQuanTHPace,setFarAskGap,setTuyetHocPriority,setTowerBasicFirst,setHitRotate,setCooldownForce,setBasicRetry,setTargetGrace,setBasicBias,setBasicFair,setAskDedupe,setBasicNativeOrder,hpGateDecide,hpGateConfig,setTianQuanMpackExtras,setTianQuanFiveBasics,setBasicAnimationSpeed,atTqGoal:tqAtGoal,atTqCast:tqCastBand,isBasicOnly:__captureESMFunction((__esmLocal393=(()=>tqFive?.active()?(basicSolo4100Active()||!tqFive.allowsTuyetHoc()):CFG.basicOnly)),"isBasicOnly"),releaseOutsideScope,setClientPace,setScanInterval,setConfirmedTailCut,setAfterTHWait,setBasicPace,setInterleaved,setBurst,performance,dps,bossInfo,skill1008Info,version:'1.0.0',start,stop,status,report,setDistance,repairPolling,recoverFarRing,sync:tick,export:__captureESMFunction((__esmLocal394=(()=>JSON.stringify(report(),null,2))),"export"),history:__captureESMFunction((__esmLocal395=(()=>ST.history.slice())),"history")};
 
   ensureScanMates();
-  W.KVPV_TH300=api;
+  W.KVPV_SKILL_PACKAGE_PLAYER=api;
 
-  console?.info?.(TAG,'READY/OFF. START: KVPV_MODE.start("BOSS_TH300_SCAN") then KVPV_MODE.start("BOSS_TH300")');
+  console?.info?.(TAG,'READY/OFF. START: KVPV_MODE.start("BOSS_SKILL_SCAN") then KVPV_MODE.start("BOSS_SKILL")');
 
 })),""))();
 
 
 }
-export {getKVPV_TH300} from '../api.mjs';
+export {getKVPV_SKILL_PACKAGE_PLAYER} from '../api.mjs';
 export {getKVPV_TQ_BASIC_PROFILE} from '../api.mjs';
 export {getKVPV_TQ_SINGLE_STRONGEST_TH} from '../api.mjs';
 export const api=Object.freeze({
-  get KVPV_TH300(){return globalThis.KVPV_TH300;},
+  get KVPV_SKILL_PACKAGE_PLAYER(){return globalThis.KVPV_SKILL_PACKAGE_PLAYER;},
   get KVPV_TQ_BASIC_PROFILE(){return globalThis.KVPV_TQ_BASIC_PROFILE;},
   get KVPV_TQ_SINGLE_STRONGEST_TH(){return globalThis.KVPV_TQ_SINGLE_STRONGEST_TH;},
 });
