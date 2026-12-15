@@ -1055,6 +1055,9 @@ __esmLocal26=tvFail;
     if(d.m.auto===true&&C.enableTuVuot&&!tuVuot.stopped&&!job)
       window.KVPV?.core?.scene?.renew?.('stage');
     if(!C.enableTuVuot||tuVuot.stopped || __getKVPV5()?.blocking?.()) {tvDisable();return;}
+    // Inside a far ring, 11 owns the native auto flag; a leftover daily job or
+    // the cfg-map mismatch (instance id != cfg[0]) must not clear it mid-wave.
+    if(inFarRing())return;
 
     
     // CRITICAL: any assigned job owns navigation, including non-common PvP scenes.

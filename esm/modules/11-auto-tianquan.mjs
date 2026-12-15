@@ -60,7 +60,7 @@ export function initialize(){
     // entry press. Those three numbers are the only proof that Thiên Quan is
     // actually cycling instead of standing still.
     loop:{stages:0,exits:0,enters:0,lastAt:0,wasInside:false,insideKey:'',key:''},
-    autoLatch:{key:'',since:0,at:0,clears:0}};
+    autoLatch:{key:'',since:0,at:0,clears:0},maintain:{key:'',rewrites:0,healAt:0,completeKey:'',completeSince:0,challengedKey:''}};
   function stageWave(){
     const m=W._Ba?._Co?._Mo?.ins;
     if(!m)return {m:null,wave:NaN,needed:NaN};
@@ -96,6 +96,7 @@ export function initialize(){
     autoVuot.nativeAuto=m.auto===true;
     const deny=reason=>{autoVuot.lastReason=reason;return null;};
     if(autoVuot.nativeAuto)return deny('native_auto_on');
+    if(W.KVPV_DESKTOP_CONTROL?.status?.()?.stageAuto===false)return deny('manual_stage_auto_off');
     if(W.KVPV_DAILY?.tuVuotCanRun?.()===false)return deny('daily_tu_vuot_disabled');
     if(W.KVPV_EVENT_PRIORITY?.hold?.())return deny('event_hold');
     if(W.KVPV_ENTRY_POLICY?.manual===true)return deny('manual_entry_policy');
@@ -137,7 +138,7 @@ export function initialize(){
     if(!entry&&!tqBossProof(scope))return deny('waiting_tianquan_boss_proof');
     if(settle&&!tuVuotSettleElapsed(m.curLv,wave))return deny('waiting_target_spawn');
     const scene=W.KVPV?.core?.scene;
-    if(scene?.can?.('stage')===false)return deny('scene_busy');
+    if(scene?.reason?.('stage',leaseOwner))return deny('scene_busy');
     if(scene?.acquire?.('stage',leaseOwner)===false)return deny('scene_lease_denied');
     return {m,scene};
   }
@@ -170,6 +171,61 @@ export function initialize(){
     autoVuot[counter]++;autoVuot.lastAt=Date.now();autoVuot.nativeAuto=true;
     if(counter==='entries')autoVuot.entryArmed=true;
     tuVuotSettleClear();autoVuot.lastReason=reason;return true;
+  }
+  // Client truth: the native auto setter only challenges when written at
+  // curWare === cfg[2]. Writing it earlier (entry) or having another module
+  // clear it mid-wave therefore never advances the stage, and the live-wave
+  // branch below used to return before any re-press. Maintain the flag while
+  // monsters are alive: arm it below the final wave, rewrite it exactly once
+  // per level|wave at equality after the settle, direct-challenge if the
+  // counter somehow overshot needed (setter equality can never fire then).
+  function maintainStageAuto(scope){
+    if(String(scope?.kind??'')!==STAGE_KIND||scope?.inside!==true)return false;
+    const {m,wave,needed}=stageWave();if(!m)return false;
+    const monsters=W._Ba?._$a?._yo?.ins?.monsters;
+    const alive=monsters?(Array.isArray(monsters)?monsters.length:Object.keys(monsters).length):0;
+    if(alive===0)return false;
+    if(W.KVPV_DESKTOP_CONTROL?.status?.()?.stageAuto===false){autoVuot.lastReason='manual_stage_auto_off';return true;}
+    if(W.KVPV_EVENT_PRIORITY?.hold?.()||W.KVPV_ENTRY_POLICY?.manual===true)return false;
+    if(W._Ba?._rJ?._O$?.ins?.isDead===true||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return false;
+    if(W.KVPV_DAILY?.tuVuotCanRun?.()===false){
+      // Module 11 ON is the user's intent to auto-clear; a stale tuVuot lock
+      // (62 stop / sessionStorage guard) must not veto it forever.
+      const now=Date.now();
+      if(now-autoVuot.maintain.healAt>=15000){autoVuot.maintain.healAt=now;
+        try{W.KVPV_DAILY?.tuVuotStart?.();}catch(_){}}
+      if(W.KVPV_DAILY?.tuVuotCanRun?.()===false){autoVuot.lastReason='daily_tu_vuot_disabled';return true;}
+    }
+    if(!Number.isFinite(needed)||needed<=0||!Number.isFinite(wave))return false;
+    autoVuot.ware=wave;autoVuot.ready=tuVuotWaveReady(wave,needed);
+    if(wave<needed){
+      if(m.auto!==true){try{m.auto=true;}catch(_){autoVuot.lastReason='native_write_error';return true;}
+        autoVuot.nativeAuto=true;autoVuot.lastReason='stage_auto_rearmed_wave';}
+      else autoVuot.lastReason='stage_auto_maintained_wave';
+      return true;
+    }
+    if(!tqBossProof(scope)){autoVuot.lastReason='waiting_tianquan_boss_proof';return true;}
+    if(!tuVuotSettleElapsed(m.curLv,wave)){autoVuot.lastReason='waiting_target_spawn';return true;}
+    const key=[String(m.curLv??''),String(wave)].join('|');
+    if(autoVuot.maintain.key===key){autoVuot.lastReason='stage_auto_final_wave_armed';return true;}
+    try{
+      if(m.auto===true)m.auto=false;
+      m.auto=true;
+    }catch(_){autoVuot.lastReason='native_write_error';return true;}
+    autoVuot.maintain.key=key;autoVuot.maintain.rewrites++;
+    autoVuot.nativeAuto=true;autoVuot.lastAt=Date.now();
+    autoVuot.lastReason=wave>needed?'stage_auto_overshoot_challenge':'stage_auto_rewrite_final_wave';
+    if(wave>needed){
+      let mapId=NaN;
+      try{mapId=Number(W._ft?._h$?.ins?.getCfgByLv?.(m.curLv)?.[0]);}catch(_){}
+      if(!Number.isFinite(mapId)||mapId<=0)mapId=Number(m._Vit?.[0]);
+      const manager=W._Ba?._Co?._Dit?.ins;
+      if(mapId>0&&typeof manager?.challenge==='function'){
+        try{manager.challenge(mapId);autoVuot.directChallenges++;}catch(_){}
+      }
+    }
+    tuVuotSettleClear();
+    return true;
   }
   // Common-scene entry and in-map tự vượt use the same native stage-auto flag.
   // Sharing the gate keeps daily/event/manual/lease policy identical on both
@@ -225,6 +281,7 @@ export function initialize(){
     // the common-scene entry path with all of its settle/dead/UI/event/manual
     // gates. Do not arm entryArmed here: clearing auto on the next tick would
     // cancel the native challenge before it starts the stage.
+    if(maintainStageAuto(scope))return;
     if(String(scope?.kind??'')===STAGE_KIND&&scope?.inside===true&&
        W._Ba?._$a?._yo?.ins?.isInMission!==true){
       const mapModel=stageWave().m;
@@ -244,6 +301,17 @@ export function initialize(){
       if(liveMonsters()>0){
         autoVuot.lastReason='live_wave_no_mission_flag';
         return;
+      }
+      // Complete+empty with mission flag already false: hold auto through the
+      // same grace so the server curLv setter can fire _Eit for next stage,
+      // instead of denying on native_auto_on and clearing the trigger.
+      {
+        const {m:cm,wave:cw,needed:cn}=stageWave();
+        if(cm?.auto===true&&Number.isFinite(cn)&&cn>0&&Number(cw)>=cn){
+          const now=Date.now(),cid=[String(scope?.current??''),String(cm?.curLv??''),String(cw)].join('/');
+          if(autoVuot.maintain.completeKey!==cid){autoVuot.maintain.completeKey=cid;autoVuot.maintain.completeSince=now;}
+          if(now-autoVuot.maintain.completeSince<10000){autoVuot.lastReason='waiting_stage_complete_settle';return;}
+        }
       }
       // A type-35 TQ instance can lose its native mission flag while the
       // client calls it a common scene. Writing `auto` then does nothing:
@@ -312,7 +380,7 @@ export function initialize(){
     if(autoVuot.entryArmed){
       autoVuot.entryArmed=false;
       const entered=stageWave().m;
-      if(entered?.auto===true){
+      if(entered?.auto===true&&String(scope?.kind??'')!==STAGE_KIND){
         try{entered.auto=false;}
         catch(error){autoVuot.lastReason='entry_auto_clear_error';return;}
         autoVuot.nativeAuto=false;autoVuot.lastReason='entry_auto_disarmed';
@@ -335,11 +403,23 @@ export function initialize(){
       if(salive===0&&complete&&autoVuot.loop.key!==stageId){
         autoVuot.loop.key=stageId;autoVuot.loop.stages++;autoVuot.loop.lastAt=Date.now();
       }
-      if(sm?.auto===true&&((salive===0&&complete)||(salive>0&&noProof))){
+      if(sm?.auto===true&&salive===0&&complete){
+        // Boss just died: the server may still fire curLv/curWare setters, and
+        // _Eit needs auto=true at that moment to challenge the next stage.
+        // Clearing immediately killed that trigger and left exit/re-enter as
+        // the only path. Hold a short grace, then clear for frozen exit.
+        const now=Date.now();
+        if(autoVuot.maintain.completeKey!==stageId){autoVuot.maintain.completeKey=stageId;autoVuot.maintain.completeSince=now;}
+        if(now-autoVuot.maintain.completeSince<10000){autoVuot.lastReason='waiting_stage_complete_settle';return;}
+        try{sm.auto=false;}
+        catch(error){autoVuot.lastReason='frozen_auto_clear_error';return;}
+        autoVuot.nativeAuto=false;autoVuot.lastReason='stale_native_auto_cleared_frozen';return;
+      }
+      if(sm?.auto===true&&salive>0&&noProof){
         try{sm.auto=false;}
         catch(error){autoVuot.lastReason='frozen_auto_clear_error';return;}
         autoVuot.nativeAuto=false;
-        autoVuot.lastReason=noProof?'stale_native_auto_cleared_no_boss':'stale_native_auto_cleared_frozen';return;
+        autoVuot.lastReason='stale_native_auto_cleared_no_boss';return;
       }
       // The native auto flag is also the ONE gate that blocks
       // 09-modes.frozenStageExit (`model.auto===true`). We set it on every
@@ -370,30 +450,6 @@ export function initialize(){
             return;
           }
         }else{autoVuot.autoLatch.key='';autoVuot.autoLatch.since=0;}
-      }
-    }
-    // Independent TQ stuck-empty guard: runs every tick inside FAR_SCOPES,
-    // not gated by rearmAfterInternalStop. When the stage is empty and
-    // complete but model.auto is still true, force-stop the mode so
-    // 09-modes.frozenStageExit can proceed.
-    if(String(scope?.kind??'')===STAGE_KIND){
-      const {m:sm2,wave:sw2,needed:sn2}=stageWave();
-      const smon2=W._Ba?._$a?._yo?.ins?.monsters;
-      const salive2=smon2?(Array.isArray(smon2)?smon2.length:Object.keys(smon2).length):0;
-      const complete2=Number.isFinite(sn2)&&sn2>0&&Number(sw2)>=Number(sn2);
-      if(salive2===0&&complete2&&sm2?.auto===true){
-        try{sm2.auto=false;}catch(_){}
-        autoVuot.nativeAuto=false;
-        if(typeof __getKVPV2()?.stop==='function'){
-          __getKVPV2().stop('tq_stuck_empty_stage_rearm');
-        }
-        autoVuot.lastReason='tq_stuck_empty_guard_fired';
-        __getKVPV9()?.diagnostics?.record?.({
-          type:'tq_stuck_empty_guard',
-          lv:Number(sm2?.curLv??0), wave:Number(sw2), needed:Number(sn2),
-          at:Date.now()
-        });
-        return;
       }
     }
     const gate=stageGate('tq-auto-vuot',true,false,scope);
@@ -430,6 +486,7 @@ export function initialize(){
         loop:{stages:autoVuot.loop.stages,exits:autoVuot.loop.exits,enters:autoVuot.loop.enters,
           inside:autoVuot.loop.wasInside,insideKey:autoVuot.loop.insideKey||'',
           lastAt:autoVuot.loop.lastAt||null,stageKey:autoVuot.loop.key||null},
+        maintain:{rewrites:autoVuot.maintain.rewrites,key:autoVuot.maintain.key||null},
         autoLatch:{clears:autoVuot.autoLatch.clears,ms:autoLatchMs(),
           heldMs:autoVuot.autoLatch.since>0?Date.now()-autoVuot.autoLatch.since:null,
           key:autoVuot.autoLatch.key||null},
@@ -446,7 +503,8 @@ export function initialize(){
     /^yield_to_scheduled_event_/,
     /^Actor\/session changed$/,
     /^Đổi phạm vi\/map\/tầng$/,
-    /^Chết: chờ hồi sinh/
+    /^Chết: chờ hồi sinh/,
+    /^tq_stuck_empty_stage_rearm$/
   ];
   const MANUAL_STOP=/^(?:desktop_control_disabled|Người dùng dừng combat mode|Tru Tien:)/;
   const REARM_COOLDOWN_MS=2000;
