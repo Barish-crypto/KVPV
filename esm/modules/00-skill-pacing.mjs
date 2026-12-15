@@ -539,12 +539,19 @@ function orbitTickUnsafe(){
   if(maStandStillScope(scope)){
     spots.holding=false;orbit.stillScope=maStillScope(scope);
     if(maRingRecovery())return maSkip('still_scope','ring_recovery');
-    // Off-goal is the range controller's job: never stop its bounded waypoint
-    // and never substitute an orbit or back-arc for it.
-    if(!tqAtGoal(distance,ma.goal))
-      return maSkip('still_scope','waiting_ring_recovery');
-    if(typeof ctx.mover.stop==='function'){try{ctx.mover.stop();}catch(_){}}
-    return maSkip('still_scope','standing_still');
+    // Continuous distance keeping (Abigail live 2026-12-15, Thien Quan not
+    // holding boss range): inside the slack band the range controller owns
+    // the exact waypoint, but once drift/boss movement/native chase pulls
+    // the actor outside farMin-slack..farMax+slack, fall through to the hard
+    // standoff below instead of waiting forever for a recovery window that
+    // may never open. A deliberate centre tap still owns the inbound leg.
+    const offBand=far&&(distance<farMin()-FAR_RING_SLACK||distance>farMax()+FAR_RING_SLACK);
+    if(!offBand||maCenterTap()){
+      if(!tqAtGoal(distance,ma.goal))
+        return maSkip('still_scope','waiting_ring_recovery');
+      if(typeof ctx.mover.stop==='function'){try{ctx.mover.stop();}catch(_){}}
+      return maSkip('still_scope','standing_still');
+    }
   }
   // Hard standoff for the three far-ring Bosses. This must run even for the
   // stationary scopes: the range keeper yields whenever the orbit timer is
@@ -559,6 +566,10 @@ function orbitTickUnsafe(){
     if(Number.isFinite(bx)&&Number.isFinite(by)){
       try{
         orbit.owning=true;
+        // Arm the recovery window so the 09-modes/keeper guards whitelist
+        // this exact-goal radial waypoint instead of swallowing it as a
+        // native chase (the un-armed nudge in 08 died exactly that way).
+        maBeginRingRecovery();
         ctx.mover.moveTo(bx,by);
         orbit.lastPoint={x:bx,y:by,distance,at:now};orbit.lastAt=now;orbit.totalMoves++;
         orbit.reason='far_scope_backoff';
@@ -567,6 +578,10 @@ function orbitTickUnsafe(){
       return maStatus(scope);
     }
   }
+  // Standstill scopes never orbit: if the hard standoff above could not
+  // issue (invalid point), wait for the range controller, do not fall
+  // through into sector/orbit movement.
+  if(maStandStillScope(scope))return maSkip('still_scope','waiting_ring_recovery');
   // Far-ring scopes used to freeze completely: a 45-degree sector jump dips
   // to 286 and ping-pongs with the back-off. With fine 18-degree sectors the
   // chord stays above the inner band, so sampling never leaves 300..310. Set

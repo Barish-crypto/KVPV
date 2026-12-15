@@ -461,19 +461,23 @@ function tick(){
    if(ownPath){ownPath=null;S.ownMovePending=false;}
    ringRecoveryHolds++;S.reason='ring_recovery_owner';return;
   }
-  // Self-heal the standstill handoff: 08 owns the radial waypoint, but when
-  // the actor is pulled well inside the cast band (measured d=49 on THIEN_QUAN)
-  // and no recovery window is open, nothing asks it to withdraw, so TH is
-  // refused by inside_threshold while the keeper says stand_still_scope.
-  // Ask the existing owner once per 10 s; no new mover and no bypass of the
-  // manual/UI/dead gates already checked at the top of tick().
-  if(d<hold-40){
+  // Self-heal the standstill handoff continuously (Abigail live 2026-12-15:
+  // Thien Quan actor drifted inside boss range and stayed there). The old
+  // gate only fired far inside the band once per 10 s, leaving a dead zone
+  // where boss movement/native chase kept closing and nobody reacted, and a
+  // 1.5 s recovery window that expired unused cost another 10 s. Now any
+  // drift inside the cast band (d<hold-5) stops the inward native path and
+  // re-arms ring recovery at most every 1.5 s; 08/orbit issue the radial
+  // waypoint under that window. No bypass of manual/UI/dead gates above.
+  if(d<hold-5){
    const now=Date.now();
-   if(now-Number(S.ringRecoveryFixAt||0)>10000){
+   if(now-Number(S.ringRecoveryFixAt||0)>1500){
     S.ringRecoveryFixAt=now;S.ringRecoveryFixes=(Number(S.ringRecoveryFixes)||0)+1;
+    if(mover.running?.()===true){try{mover.stop?.();}catch(e){S.error=String(e?.message??e);}}
     W.KVPV_MOVE_ATTACK?.beginRingRecovery?.();
     S.reason='ring_recovery_requested_too_close';return;
    }
+   S.reason='too_close_waiting_recovery';return;
   }
   stopOwnPath();S.reason='stand_still_scope';return;
  }
