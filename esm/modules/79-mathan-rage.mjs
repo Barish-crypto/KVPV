@@ -86,6 +86,7 @@ function waitAck(event,timeout,send){
 }
 async function tick(){
  publish();
+ if(api&&W.KVPV_MATHAN_SUMMON&&W.KVPV_MATHAN_SUMMON!==api){S.reason='mathan_summon_owned_elsewhere';return;}
  if(!valid()){S.reason='Chưa nhận đúng nhân vật đang điều khiển';return;}
  if(!cfg.enabled){S.reason='Đã tắt';return;}
  if(S.inFlight)return;

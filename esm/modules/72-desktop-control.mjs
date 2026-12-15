@@ -280,7 +280,7 @@ __esmLocal10=receive;
 
   startErrors=[];pendingModules=[];
   const moduleSettings=desired?.modules??{};
-  const moduleOn=file=>ALWAYS_ON_FILES.has(file)||moduleSettings[file]===true;
+  const moduleOn=file=>ALWAYS_ON_FILES.has(file)||moduleSettings[file]!==false; // missing = ON, same as host/monitor (sparse profile must not flap-stop everything)
   for(const file of tierOrder(schemaFiles,true)){
    if(moduleOn(file))continue;
    const names=Array.isArray(schema[file])?schema[file]:[schema[file]],stopped=stoppedApis.get(file)||new Set();

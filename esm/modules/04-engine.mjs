@@ -12686,7 +12686,7 @@ __esmLocal286=begin;
 
     job = null;
 
-    window.KVPV?.core?.scene?.release?.('daily');
+    window.KVPV?.core?.scene?.release?.('daily',k);
 
     const safelyBackInTown = ok && common() && !inMission() && !inTeam();
 
@@ -14008,7 +14008,7 @@ __esmLocal320=updateFishTimer;
         if(!__getKVPV58()?.ownsProgression?.()){
           try{if(dispatchFixedWindowV102(now(),vnTime()))return;}catch(e){}
         }
-        window.KVPV?.core?.scene?.release?.('daily');
+        window.KVPV?.core?.scene?.release?.('daily',k);
         // Night pause must not clear the Thiên Quan native auto flag: 11 owns
         // it around the clock, and clearing it after the final-wave press
         // killed the only client trigger for the next stage (both accounts).
@@ -14022,7 +14022,7 @@ __esmLocal320=updateFishTimer;
     // leftover job, renew the stage lease, and leave the caster disarmed.
     // Keep the job for after the actor is back outside. Do not touch the boss.
     if(farTowerOwnsActor()){
-      window.KVPV?.core?.scene?.release?.('daily');
+      window.KVPV?.core?.scene?.release?.('daily',k);
       return;
     }
 
@@ -32206,7 +32206,7 @@ __esmLocal1851=maResetAfterReview;
 
   W.KVPV_MATHAN_READY=maAPI;
 
-  W.KVPV_MATHAN_SUMMON=maAPI;
+  if(typeof W.KVPV_MATHAN_SUMMON?.status!=='function'||W.KVPV_MATHAN_SUMMON.status?.()?.reason==='Engine chưa vào vòng Ma Thần')W.KVPV_MATHAN_SUMMON=maAPI;
 
 
 
@@ -43504,7 +43504,7 @@ __esmLocal2560=observe;
 
       }catch(e){S.lastError=String(e);S.errors++;log('uncertain','Native threw: '+S.lastError);}
 
-      finally{scene?.release?.('daily');}
+      finally{scene?.release?.('daily',k);}
 
     }catch(e){S.errors++;S.lastError=String(e);S.blocked='Loi doc trang thai';}
 

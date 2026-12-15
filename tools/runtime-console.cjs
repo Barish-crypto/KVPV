@@ -274,10 +274,10 @@ function makeHarness(options = {}) {
   function driveFarRing() {
     const calls = [];
     calls.push(invoke('farScope.status', () => sandbox.KVPV_FAR_SCOPE?.status?.()));
-    calls.push(invoke('mode.start', () => sandbox.KVPV_MODE?.start?.('BOSS_TH300_SCAN')));
+    calls.push(invoke('mode.start', () => sandbox.KVPV_MODE?.start?.('BOSS_SKILL_SCAN')));
     if (thienQuan) calls.push(invoke('tq.arm', () => sandbox.KVPV_TQ_AUTO_CONTROL?.start?.()));
     calls.push(invoke('linhLung.arm', () => sandbox.KVPV_LINHLUNG_TH?.request?.() ?? sandbox.KVPV_LINHLUNG_TH?.start?.()));
-    calls.push(invoke('th300.status', () => sandbox.KVPV_TH300?.status?.()));
+    calls.push(invoke('skillPackage.status', () => sandbox.KVPV_SKILL_PACKAGE_PLAYER?.status?.(false)));
     calls.push(invoke('hitrun.status', () => sandbox.KVPV_HITRUN_AUTO?.status?.()));
     calls.push(invoke('mode.status', () => sandbox.KVPV_MODE?.status?.()));
     return calls;

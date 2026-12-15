@@ -115,7 +115,7 @@ export function initialize(){
 __esmLocal8=tick;
 
 
-  function stop(){S.enabled=false;if(S.timer!==null)(__getKVPV8()?.timers?.clearInterval??W.clearInterval)(S.timer);
+  function stop(){S.enabled=false;S.focusPaused=false;const _h=W.__KVPV_TQ_FOCUS_ON_HOOKS;if(Array.isArray(_h))for(let i=_h.length-1;i>=0;i--)if(_h[i]?.__kvpvRuneBoss)_h.splice(i,1);if(S.timer!==null)(__getKVPV8()?.timers?.clearInterval??W.clearInterval)(S.timer);
 
     S.timer=null;__getKVPV5()?.syncMap?.();}
 __esmLocal9=stop;
@@ -141,7 +141,7 @@ return S.enabled;},start,stop,sync:tick,
     _handoff:__captureESMFunction((__esmLocal13=(()=>({actor,enabled:S.enabled,requests:S.requests}))),"_handoff")});
 
   const hooks=Array.isArray(W.__KVPV_TQ_FOCUS_ON_HOOKS)?W.__KVPV_TQ_FOCUS_ON_HOOKS:(W.__KVPV_TQ_FOCUS_ON_HOOKS=[]);
-  const focusHook=()=>{if(!focusOff()&&S.focusPaused){S.focusPaused=false;start();}};
+  const focusHook=()=>{if(!focusOff()&&S.focusPaused){S.focusPaused=false;start();}};focusHook.__kvpvRuneBoss=true;for(let i=hooks.length-1;i>=0;i--)if(hooks[i]?.__kvpvRuneBoss)hooks.splice(i,1);
   if(hooks.indexOf(focusHook)<0)hooks.push(focusHook);
   if(S.enabled)start();
 

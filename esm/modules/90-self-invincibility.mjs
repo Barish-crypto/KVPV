@@ -335,6 +335,9 @@ export function initialize() {
       S.reason = 'native_combat_unavailable';
       return status();
     }
+    const _lane=W.KVPV?.core?.scene?.combat;
+    if(typeof _lane?.claim==='function'&&_lane.claim('90-self-invincibility',95)!==true){S.reason='player_lane_busy';return status();}
+    try{
     for (const candidate of eligibles(scene)) {
       if (!candidate.ok) continue;
       let selected;
@@ -363,6 +366,7 @@ export function initialize() {
       }
     }
     S.reason = 'no_eligible_skill';
+    }finally{_lane?.withdraw?.('90-self-invincibility');}
     return status();
   }
 

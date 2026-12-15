@@ -200,12 +200,14 @@ __esmLocal16=mainBoss;
   if(selected<=0||W.KVPV_MAP_SKILL_SWEEP_COMMIT?.(S.sweep,selected)!==true){
    S.packageFallback++;return;
   }
+  if(typeof W.KVPV?.core?.scene?.combat?.claim==='function'&&W.KVPV.core.scene.combat.claim('86-tien-duyen',85)!==true){S.reason='player_lane_busy';return;}
   S.lastPackageCastAt=now;S.skillCalls++;S.packageCasts++;
   try{
    if(typeof W.KVPV_SKILL_CAST_VERIFY?.cast==='function'){W.KVPV_SKILL_CAST_VERIFY.cast(selected,combat.target,combat,'86-tien-duyen');W.KVPV_MAP_SKILL_SWEEP_CASTED?.(selected);}
    else W.KVPV_MAP_SKILL_SWEEP_ABORT?.(selected);
   }
   catch(e){W.KVPV_MAP_SKILL_SWEEP_ABORT?.(selected);S.error=String(e?.message??e);S.filtered++;}
+  finally{W.KVPV?.core?.scene?.combat?.withdraw?.('86-tien-duyen');}
  }
 __esmLocal17=castPackage;
 

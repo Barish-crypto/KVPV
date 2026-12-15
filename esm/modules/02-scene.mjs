@@ -562,6 +562,8 @@ __esmLocal9=eightEntryReady;
     // branch was taken. "opening event ..." is now observable proof that the
     // exemption stopped applying.
     if(hold&&!(eight&&hold.key==='tranh_ba_dinh_cao')&&!(who==='combat'&&farBossNow&&holdUpcoming))return (holdUpcoming?'upcoming':'opening')+' event '+hold.key+' ('+hold.time+')';
+    // Same-who different-tag must not steal: 9 combat owners share who='combat'.
+    if(l&&l.who===who&&tag&&l.tag&&l.tag!==String(tag)&&!(who==='stage'&&String(tag).startsWith('tq-auto')&&farBossNow))return 'reserved by '+who+'/'+l.tag;
 
     if(who==='combat'){
 
@@ -647,13 +649,13 @@ __esmLocal13=__captureESMMethod(this,"acquire","init");
 
     },
 
-    renew(who){
+    renew(who,tag){
 __esmLocal14=__captureESMMethod(this,"renew","init");
-if(who==='stage'&&yieldStageForCombat())return false;const l=lease();if(!l||l.who!==who)return false;l.until=now()+opts.leaseMs;return true;},
+if(who==='stage'&&yieldStageForCombat())return false;const l=lease();if(!l||l.who!==who||(tag&&l.tag&&l.tag!==String(tag)))return false;l.until=now()+opts.leaseMs;return true;},
 
-    release(who){
+    release(who,tag){
 __esmLocal15=__captureESMMethod(this,"release","init");
-const l=lease();if(l?.who===who){state.lease=null;return true;}return false;},
+const l=lease();if(l?.who===who&&(!tag||!l.tag||l.tag===String(tag))){state.lease=null;return true;}return false;},
 
     status(){
 __esmLocal16=__captureESMMethod(this,"status","init");

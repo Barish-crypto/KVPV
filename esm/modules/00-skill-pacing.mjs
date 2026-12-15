@@ -49,12 +49,12 @@ export function initialize(){
 
 /* Bounded pacing based on completed direct-hit observations, not send counts. */
 
-window.KVPV_ASK_GAP_MS=10;
+if(window.KVPV_ASK_GAP_MS===undefined)window.KVPV_ASK_GAP_MS=10; // hot-reload must not reset governor/console override
 // Far-ring ask floor. The 80 ms A/B (47/s -> 8/s, damage flat at ~30B/s) is
 // kept in the history but the user ordered 10 ms on 2026-12-13, so every map
 // now shares the same 10 ms floor. Native cooldown/animation/server still
 // decide the real hit rate; this only removes the extra gate we added.
-window.KVPV_FAR_ASK_GAP_MS=10;
+if(window.KVPV_FAR_ASK_GAP_MS===undefined)window.KVPV_FAR_ASK_GAP_MS=10;
 // While the desktop TQ profile waits outside a far-ring map, use the target's
 // own native cast radius instead of one guessed distance. Ordinary mobs differ
 // wildly (occ 110012 is 100, bosses are 200+), so a fixed 190 parked some
@@ -873,6 +873,7 @@ function maStatus(scope=window.KVPV_FAR_SCOPE?.status?.()){
     spots:maSpotsStatus(),
     note:'Issues bounded native moveTo waypoints around the boss while the basic-first sweep fires. Native cooldown/range/target and client cast acceptance are unchanged; server still confirms hits.'};
 }
+try{window.KVPV_MOVE_ATTACK?.stop?.('reload');}catch(_){} // prev orbit timer must die before overwrite, else duplicate moveTo senders
 window.KVPV_MOVE_ATTACK=Object.freeze({enabled:()=>ma.enabled,allow:maAllow,configure:maConfigure,
   status:maStatus,hold:maHold,cast:maCast,sync:orbitTick,start:maStartOrbit,stop:maStopOrbit,
   owner:maOwner,owning:()=>orbit.owning===true,standStill:maStandStillScope,

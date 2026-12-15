@@ -4107,7 +4107,7 @@ __esmLocal228=begin;
     if (blockFor) blocks[k] = now() + blockFor;
     log(`${ok ? '✅' : '⚠️'} ${k}: ${msg}`);
     job = null;
-    window.KVPV?.core?.scene?.release?.('daily');
+    window.KVPV?.core?.scene?.release?.('daily',k);
     const safelyBackInTown = ok && common() && !inMission() && !inTeam();
     // V8.6.28: fast next task ONLY when server scene is already confirmed safe.
     // Failure or uncertain scene transitions retain the previous 4s barrier.
@@ -4887,7 +4887,7 @@ __esmLocal267=updateFishTimer;
       // the red-dot loop calling redDotTick.
       if(!job){
         try{if(dispatchFixedWindowV102(now(),vnTime()))return;}catch(e){diagWarn('evening-timed','[LICH KVPV] Loi event toi:',e);}
-        window.KVPV?.core?.scene?.release?.('daily');return;
+        window.KVPV?.core?.scene?.release?.('daily',k);return;
       }
     }
     if(__getKVPV7()?.ownsProgression?.()){

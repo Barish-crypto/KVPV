@@ -27,7 +27,7 @@ test('module 92 is gone from source, manifest, tiers and senders', () => {
 test('skill package always on despite manual-off/old profile (source pin)', () => {
   const ctl = read('esm/modules/72-desktop-control.mjs');
   assert.match(ctl, /ALWAYS_ON_FILES=new Set\(\['08-range-evidence\.js','50-companion-combat\.js'\]\)/);
-  assert.match(ctl, /const moduleOn=file=>ALWAYS_ON_FILES\.has\(file\)\|\|moduleSettings\[file\]===true/);
+  assert.match(ctl, /const moduleOn=file=>ALWAYS_ON_FILES\.has\(file\)\|\|moduleSettings\[file\]!==false/);
   const host = read('live/module-dashboard.cjs');
   assert.match(host, /file === '08-range-evidence\.js' \|\| file === '50-companion-combat\.js'/);
 });

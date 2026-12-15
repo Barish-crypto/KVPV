@@ -50,7 +50,7 @@ export function initialize(){
     if (__getKVPV0()) __getKVPV0().armTianQuan();
   }
   const hooks=Array.isArray(W.__KVPV_TQ_FOCUS_ON_HOOKS)?W.__KVPV_TQ_FOCUS_ON_HOOKS:(W.__KVPV_TQ_FOCUS_ON_HOOKS=[]);
-  if(hooks.indexOf(applyProfile)<0)hooks.push(applyProfile);
+  applyProfile.__kvpvPhuVan=true;for(let i=hooks.length-1;i>=0;i--)if(hooks[i]?.__kvpvPhuVan)hooks.splice(i,1);hooks.push(applyProfile);
   applyProfile();
 })),""))();
 

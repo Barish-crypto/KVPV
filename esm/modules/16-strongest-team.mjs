@@ -118,7 +118,7 @@ __esmLocal6=data;
 __esmLocal7=note;
 
 
-  function release(){if(S.lease)W.KVPV?.core?.scene?.release?.('combat');S.lease=false;S.session=false;S.closedAt=null;S.exitSentAt=0;S.exitTries=0;S.exitGaveUp=false;
+  function release(){if(S.lease)W.KVPV?.core?.scene?.release?.('combat','chien-doi-manh-nhat');S.lease=false;S.session=false;S.closedAt=null;S.exitSentAt=0;S.exitTries=0;S.exitGaveUp=false;
 
     const stage=W._Ba?._Co?._Mo?.ins;if(owned()&&S.stageAuto===true&&stage?.auto===false&&!__getKVPV3()?.hold?.())stage.auto=true;S.stageAuto=null;}
 __esmLocal8=release;

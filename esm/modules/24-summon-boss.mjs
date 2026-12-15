@@ -115,7 +115,7 @@ __esmLocal8=tickets;
 
   function release(){
 
-    if(S.lease&&arb()?.status?.().tag===tag)arb().release('combat');S.lease=false;
+    if(S.lease&&arb()?.status?.().tag===tag)arb().release('combat',tag);S.lease=false;
 
     const stage=W._Ba?._Co?._Mo?.ins;
 

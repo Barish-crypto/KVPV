@@ -121,7 +121,7 @@ __esmLocal7=data;
 __esmLocal8=note;
 
 
-  function release(){if(S.lease)W.KVPV?.core?.scene?.release?.('combat');S.lease=false;const m=W._Ba?._Co?._Mo?.ins;
+  function release(){if(S.lease)W.KVPV?.core?.scene?.release?.('combat','thien-the-8-tang');S.lease=false;const m=W._Ba?._Co?._Mo?.ins;
 
     if(owned()&&S.stageAuto===true&&m?.auto===false&&!__getKVPV4()?.hold?.())m.auto=true;S.stageAuto=null;S.session=false;S.exitAt=0;S.exitSentAt=0;S.exitTries=0;S.exitGaveUp=false;}
 __esmLocal9=release;

@@ -68,7 +68,9 @@ function forceAllModules(profiles, root, catalog = moduleCatalog(root)) {
     const modules = Object.fromEntries(selectableOrder.map(file => [
       // Skill package (08 character + 50 companion) is the default cast
       // owner: an old/manual-off profile must not keep it off.
-      file, file === '08-range-evidence.js' || file === '50-companion-combat.js'
+      file, file === '08-range-evidence.js' || file === '50-companion-combat.js' ||
+        // 17 hard-depends on KVPV_LINHLUNG922 from 04; 17 on => 04 on.
+        (file === '04-engine.js' && profile?.modules?.['17-linh-lung-th.js'] !== false)
         ? true
         : profile?.modules?.[file] !== false
     ]));

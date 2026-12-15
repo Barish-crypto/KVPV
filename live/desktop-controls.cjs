@@ -25,6 +25,12 @@ const lifecycleSchema=Object.fromEntries(esmManifest.modules.flatMap(module=>{
  return apis.length?[ [module.name,apis] ]:[];
 }));
 const schema={...lifecycleSchema};
+// Single lifecycle owner per shared global: stub/standby files must not stop
+// the real owner's API when toggled off (ADVENTURE=01, DAILY/HITRUN_AUTO=04).
+for(const [file,api] of [['49-adventure.js','KVPV_ADVENTURE'],['03-daily-core.js','KVPV_DAILY'],['07-hitrun-compat.js','KVPV_HITRUN_AUTO']]){
+ if(Array.isArray(schema[file])){schema[file]=schema[file].filter(name=>name!==api);if(!schema[file].length)delete schema[file];}
+ else if(schema[file]===api)delete schema[file];
+}
 for(const [file,value]of Object.entries(baseSchema)){
  const names=[...(Array.isArray(schema[file])?schema[file]:schema[file]?[schema[file]]:[]),
   ...(Array.isArray(value)?value:[value])];
@@ -32,6 +38,10 @@ for(const [file,value]of Object.entries(baseSchema)){
  schema[file]=unique.length===1?unique[0]:unique;
 }
 
+for(const [file,api] of [['49-adventure.js','KVPV_ADVENTURE'],['03-daily-core.js','KVPV_DAILY'],['07-hitrun-compat.js','KVPV_HITRUN_AUTO']]){
+ if(Array.isArray(schema[file])){schema[file]=schema[file].filter(name=>name!==api);if(!schema[file].length)delete schema[file];}
+ else if(schema[file]===api)delete schema[file];
+}
 function validRedDotControls(value){
  if(!value||typeof value!=='object'||Array.isArray(value)||
   !Object.keys(value).every(key=>key==='groups'||key==='ids')||
