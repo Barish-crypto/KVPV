@@ -500,6 +500,10 @@ function tick(){
   // window and waited. tryRingSelfMove issues the exact goal waypoint after
   // 1.2 s off ring; no centre tap may be in flight.
   if(tryRingSelfMove(mover,target,a,b,d,hold))return;
+  // A centre tap owns the inbound leg: arming ring recovery here would call
+  // endCenterTap() and strip its whitelist, freezing the actor near the boss
+  // until the tap window expires. Yield until 08 finishes in/out.
+  if(W.KVPV_MOVE_ATTACK?.centerTap?.()){S.reason='centre_tap_owner';return;}
   // Ring recovery is owned by 08-range-evidence. Withdrawing here cancelled
   // its radial waypoint every 250ms, so the actor stayed parked at 316.x with
   // fastCasts=0. Keep the path alive and only stop our own stale keeper path.

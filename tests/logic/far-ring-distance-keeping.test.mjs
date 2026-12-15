@@ -52,3 +52,7 @@ test('keeper self-moves radially when off ring and nobody else did', () => {
   assert.match(keeper, /ring_self_recovery_too_close/);
   assert.match(keeper, /why:'ring_self_recovery'/);
 });
+
+test('keeper never kills an in-flight centre tap', () => {
+  assert.match(keeper, /centre_tap_owner/);
+});
