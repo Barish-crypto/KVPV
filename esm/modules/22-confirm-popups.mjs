@@ -153,6 +153,18 @@ __esmLocal8=attach;
 
     
 
+    // Online-reward panel 31 (okBtn is ad button, not close) and one-key
+    // congratulation panel 212: close explicitly, respecting user UI.
+    if(typeof manager?.close==='function'&&!(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)))
+      for(const id of [31,212]){
+        if(manager.isOpened?.(id)!==true)continue;
+        const panel=manager.getPanelById?.(id)||manager.getDialogById?.(id);
+        if(id===31&&typeof W._Ba?._s6t?._XWn==='function'&&!(panel instanceof W._Ba._s6t._XWn))continue;
+        manager.close(id);S.requests++;S.reason='online_reward_panel_closed';
+        S.history.push({at:Date.now(),id,kind:'online_reward_panel_close'});if(S.history.length>60)S.history.shift();
+        S.priorityUntil=Date.now()+10;schedule();return true;
+      }
+
     const quickBuyClasses=[W._Ba?._LJ?._eBi,W._Ba?._LJ?._fBi].filter(__captureESMFunction((__esmLocal11=(c=>typeof c==='function')),""));
 
     if(quickBuyClasses.length&&typeof manager?.close==='function'&&!(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)))
