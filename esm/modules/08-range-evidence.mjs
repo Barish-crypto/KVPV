@@ -5769,12 +5769,13 @@ __esmLocal266=bind;
         const goal=targetDistance();
         const castBand=goal!==null&&tqCastBand(d,goal);
         if(castBand){
-          // Inside the band but too close: the wide 8-unit cast gate used to
-          // let the actor sit at ~303 and look like it hugs the Boss. Nudge
-          // radially back to the goal once per cooldown, without blocking the
-          // cast. Native movement lane and mover.running() still gate the move.
-          const nudge=goal-d>4&&typeof r.m?.running==='function'&&r.m.running()!==true&&
-            Date.now()-ST.lastMove>=1500;
+          // Inside the band but too close: nudge radially back to the goal
+          // once per cooldown, without blocking the cast. Continuous keeping
+          // (Abigail live 2026-12-15): do not require mover idle - a running
+          // mover here is usually the native inward chase, and the radial
+          // moveTo replaces that path. The recovery window must be armed or
+          // the 09-modes/keeper guards swallow the nudge as native movement.
+          const nudge=goal-d>2&&Date.now()-ST.lastMove>=1500;
           // On the ring: stop all paths and cast from the fixed standoff spot.
           if(ST.positioning&&ST.moveGoal&&!nudge){ST.ownMove=true;try{r.m.stop?.();}finally{ST.ownMove=false;}}
           resetRingRecovery();
@@ -5787,8 +5788,9 @@ __esmLocal266=bind;
               if(owned){try{
                 const ux=(a.x-b.x)/Math.max(d,1),uy=(a.y-b.y)/Math.max(d,1);
                 const x=b.x+ux*goal,y=b.y+uy*goal;
+                W.KVPV_MOVE_ATTACK?.beginRingRecovery?.();
                 ST.ownMove=true;
-                try{r.m.moveTo(x,y);}finally{ST.ownMove=false;}
+                try{r.m.stop?.();r.m.moveTo(x,y);}finally{ST.ownMove=false;}
                 ST.moveGoal={x,y};ST.moves++;ST.lastMove=Date.now();
                 ST.lastReason='radial_outward_nudge';
               }finally{W.KVPV?.core?.scene?.combat?.withdraw?.('08-range-evidence','movement');}}
@@ -5812,7 +5814,7 @@ __esmLocal266=bind;
         // A radial waypoint can land on an unwalkable THIEN_QUAN boundary and
         // leave the actor frozen at 320 with a live timer. Retry with a small
         // alternating arc on the same ring; towers keep their wider sequence.
-        const recoverRetries=ST.ringRecoveryRetries;
+        const recoverRetries=ST.ringRecoveryAt==null?0:ST.ringRecoveryRetries;
         const recoverAngle=farRecover
           ?(recoverRetries%2?1:-1)*Math.min(45,15+recoverRetries*15)*Math.PI/180
           :(recoverRetries>0?(recoverRetries%2?1:-1)*Math.min(15,5*recoverRetries)*Math.PI/180:0);
@@ -5836,12 +5838,23 @@ __esmLocal266=bind;
           const recoveryNow=Date.now();
           const from=ST.ringRecoveryFrom;
           const moved=!from||Math.hypot(a.x-from.ax,a.y-from.ay)>=0.5;
-          if(ST.ringRecoveryAt==null||moved){
-            if(ST.ringRecoveryAt==null)ST.ringRecoveryRetries=0;
+          // First off-band tick must issue the radial waypoint immediately.
+          // The old flow armed the stall sample and returned
+          // ring_recovery_in_progress for 1.2 s before any waypoint existed,
+          // while the native inward chase/boss movement kept closing the
+          // distance (Abigail live 2026-12-15, Thien Quan hugging boss).
+          const firstRecovery=ST.ringRecoveryAt==null;
+          if(firstRecovery||moved){
+            if(firstRecovery)ST.ringRecoveryRetries=0;
             ST.ringRecoveryAt=recoveryNow;ST.ringRecoveryFrom={ax:a.x,ay:a.y};ST.ringRecoveryDistance=d;
           }
-          const stalled=recoveryNow-ST.ringRecoveryAt>=1200;
-          if(!stalled){ST.lastReason='ring_recovery_in_progress';recoverCast();return;}
+          const stalled=!firstRecovery&&recoveryNow-ST.ringRecoveryAt>=1200;
+          if(!stalled&&!firstRecovery){ST.lastReason='ring_recovery_in_progress';recoverCast();return;}
+          if(firstRecovery){
+            // Stop any inward native path before issuing outward below.
+            ST.ownMove=true;try{r.m.stop?.();}finally{ST.ownMove=false;}
+            ST.lastMove=-Infinity;
+          }else{
           ST.ringRecoveryRetries++;
           ST.ringRecoveryAt=recoveryNow;ST.ringRecoveryFrom={ax:a.x,ay:a.y};ST.ringRecoveryDistance=d;ST.moveGoal=null;ST.lastMove=-Infinity;
           ST.ownMove=true;try{r.m.stop?.();}finally{ST.ownMove=false;}
@@ -5855,6 +5868,7 @@ __esmLocal266=bind;
             if(farRecover)resetRingRecovery();else ST.ringRecoveryRetries=1;
             ST.moveGoal=null;ST.lastMove=-Infinity;
             ST.lastReason='ring_recovery_reissue';
+          }
           }
         }
         if(Date.now()-ST.lastMove<CFG.moveWaitMs){ST.lastReason='move_wait';recoverCast();return;}
