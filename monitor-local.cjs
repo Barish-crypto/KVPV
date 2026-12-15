@@ -446,6 +446,14 @@ async function pollCharacters() {
 // module + red-dot catalog; the monitor marks that row KHÓA so a lit red dot
 // there never reads as "automation stuck".
 const NO_TOUCH_FILE = '28-appearance-auto.js';
+// Pinned rows whose global no profile file owns (TH300, Daily's ambiguous
+// alias, Phù Văn, cast-stall, skill package/hotkey, night focus): they are
+// main controls Abigail actually reads, so they get the tier of the module
+// that owns the behaviour instead of falling into the internal-API pile.
+const PINNED_TIER = Object.freeze({
+  KVPV_TH300: 1, KVPV_DAILY: 2, KVPV_TQ_FOCUS: 1, KVPV_PHUVAN_TH: 1,
+  KVPV_CAST_STALL_BOT: 1, KVPV_SKILL_HOTKEY: 1, KVPV_SKILL_PACKAGE: 1,
+});
 const NO_TOUCH_LABEL = 'Thần Binh · Thời Trang · Linh Dực · Linh Tí · Phi Phong · bồi dưỡng Linh Thú · bồi dưỡng Ngự Thú';
 
 function applyProfileState(row, profiles) {
@@ -458,6 +466,7 @@ function applyProfileState(row, profiles) {
     }
   }
   for (const m of row.modules || []) {
+    if (!m.tier && PINNED_TIER[m.g]) { m.tier = PINNED_TIER[m.g]; m.pinned = true; }
     const tierFile = TIER_FILE.get(m.g);
     if (tierFile) {
       m.tier = tierOfFile.get(tierFile) || null;
@@ -476,8 +485,17 @@ function applyProfileState(row, profiles) {
     if (m.on !== on) m.r = (on ? 'hồ sơ BẬT, chưa chạy' : 'hồ sơ TẮT') + (m.r ? ' · ' + m.r : '');
     m.on = on;
   }
+  // Internal helper APIs (policies, pacing, engine aliases, ...) have no
+  // profile file and no tier: ~126 globals Abigail never toggles. Mark them
+  // so the UI folds them away instead of dumping an unranked table.
+  // On an old-build tab (no priority payload) nothing is marked: every row
+  // stays visible under the F5 warning, exactly as before tiers existed.
+  const hasPriority = Boolean(row.priority);
+  for (const m of row.modules || []) m.internal = hasPriority && !m.tier && !m.pinned;
   row.noTouchLabel = NO_TOUCH_LABEL;
-  row.activeCount = (row.modules || []).reduce((n, m) => n + (m.on ? 1 : 0), 0);
+  const shown = (row.modules || []).filter(m => !m.internal);
+  row.total = shown.length;
+  row.activeCount = shown.reduce((n, m) => n + (m.on ? 1 : 0), 0);
 }
 
 async function runInActorTab(actor, expr) {
@@ -963,8 +981,8 @@ function tierCounts(c){
 }
 function leaseLine(c){
   const leases=c.priority&&c.priority.leases?Object.entries(c.priority.leases):[];
-  if(!c.priority)return '<div class="lease-line">Ưu tiên 3 cấp: tab đang chạy build cũ chưa có — cần F5 để nạp.</div>';
-  if(!leases.length)return '<div class="lease-line">Đang giữ quyền: <b>không ai giữ lease</b> — module chạy tự do theo cấp.</div>';
+  if(!c.priority)return '<div class="lease-line">⚠ Tab đang chạy bản cũ (chưa có ưu tiên 3 cấp) — F5 tab game để nạp bản mới.</div>';
+  if(!leases.length)return '';
   const parts=leases.map(([res,l])=>'<b>'+esc(res)+'</b> → <span class="tier p'+esc(l.tier)+'">P'+esc(l.tier)+'</span>'+esc(l.file)+(Number.isFinite(l.expiresInMs)?' (còn '+Math.ceil(l.expiresInMs/1000)+'s)':''));
   return '<div class="lease-line">Đang giữ quyền: '+parts.join(' · ')+'</div>';
 }
@@ -972,7 +990,7 @@ function renderRows(actor,list){
   return list.map(m=>{
     const pillText=m.manualOff?'TẮT TAY':(m.on?'BẬT':'TẮT');
     const ctrl=!m.canToggle
-      ?'<span class="pill ro '+(m.on?'on':'off')+'" title="Không có bật/tắt: API nội bộ chỉ đọc (không sở hữu start/stop, không có trong hồ sơ module)">'+pillText+'</span>'
+      ?'<span class="pill ro '+(m.on?'on':'off')+'" title="Chỉ xem — API nội bộ, không có bật/tắt">'+pillText+'</span>'
       :'<button class="pill '+(m.on?'on':'off')+'" title="'+(m.manualOff?'Tắt tay trong hồ sơ — cấp ưu tiên không tự bật lại. ':'' )+(m.file?('Ghi hồ sơ '+m.file):'Gọi trực tiếp trong tab')+'" onclick="toggleMod(this,\\''+esc(actor)+'\\',\\''+esc(m.id)+'\\','+(!m.on)+')">'+pillText+'</button>';
     const starred=userPins.has(m.id);
     const starBtn=m.pinned?'':'<button class="star'+(starred?' on':'')+'" title="'+(starred?'Bỏ ghim khỏi Chính':'Ghim lên Chính')+'" onclick="togglePin(\\''+esc(m.id)+'\\')">'+(starred?'★':'☆')+'</button>';
@@ -1060,9 +1078,8 @@ function render(){
         return '<span class="badge loop'+(L.inside?' on':'')+'" title="'+esc(tip)+'">↻ '+rounds+'</span>';})(),
       c.dailyJob?'<span class="badge" title="KVPV_DAILY đang chạy">Daily: '+esc(c.dailyJob)+'</span>':'',
       c.redDotPending?'<span class="badge" title="KVPV_RED_DOT_MODULE đang xử lý">Chấm đỏ: '+esc(c.redDotPending)+'</span>':'',
-      c.buildId?(r.latestBuildId&&c.buildId!==r.latestBuildId
-        ?'<span class="badge warn" title="Bản cũ — tab tự tải lại để nạp #'+esc(r.latestBuildId)+'">#'+esc(c.buildId)+' (cần F5)</span>'
-        :'<span class="badge" title="Đang chạy đúng bản build mới nhất">#'+esc(c.buildId)+'</span>'):'',
+      (c.buildId&&r.latestBuildId&&c.buildId!==r.latestBuildId)
+        ?'<span class="badge warn" title="Tab chạy bản cũ — F5 tab game để nạp #'+esc(r.latestBuildId)+'">⚠ bản cũ #'+esc(c.buildId)+' → #'+esc(r.latestBuildId)+' · F5</span>':'',
       '<span class="badge '+rkCls+'"'+rkTitle+'>'+esc(rkText)+'</span>',
       (Number.isFinite(c.askGapMs)&&c.askGapMs!==100)?'<span class="badge" title="KVPV_ASK_GAP_MS">Gap '+c.askGapMs+'ms</span>':'',
       thBadge,
@@ -1102,8 +1119,13 @@ function render(){
       return '<div class="sec-title">'+head+'</div>'+body;
     };
     const unranked=list.filter(m=>!m.tier).sort(byPin);
-    const mainHtml=[1,2,3].map(tierSection).join('')
-      +(unranked.length?'<div class="sec-title">Chưa xếp cấp <span class="cnt">· '+unranked.filter(m=>m.on).length+'/'+unranked.length+' BẬT (API nội bộ / build cũ)</span></div><table>'+renderRows(c.actor,unranked)+'</table>':'');
+    // Internal APIs are diagnostics only: one folded line, opened by search.
+    // Old-build tabs have no tiers at all, so their rows stay a plain table
+    // under the F5 warning instead of vanishing into the fold.
+    const unrankedHtml=!unranked.length?''
+      :!c.priority?'<div class="sec-title">Module <span class="cnt">· '+unranked.filter(m=>m.on).length+'/'+unranked.length+' BẬT</span></div><table>'+renderRows(c.actor,unranked)+'</table>'
+      :'<details class="other"'+(q?' open':'')+'><summary>API nội bộ · '+unranked.filter(m=>m.on).length+'/'+unranked.length+' BẬT (chỉ xem — không cần bật/tắt)</summary><table>'+renderRows(c.actor,unranked)+'</table></details>';
+    const mainHtml=[1,2,3].map(tierSection).join('')+unrankedHtml;
     const otherHtml='';
     const standoffBtn=rk&&rk.canToggleStandoff?'<button class="qbtn" title="Đổi tầm giữ vòng xa (310 ↔ 240)" onclick="toggleMod(this,\\''+esc(c.actor)+'\\',\\'standoff310\\','+(!rk.standoff310)+')">'+(rk.standoff310?'310→240':'240→310')+'</button>':'';
     // Only draw the self-firing switch when the tab actually reports auto state,

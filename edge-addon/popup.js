@@ -20,12 +20,13 @@ async function runMonitor(){try{const r=await chrome.runtime.sendMessage({type:'
     return `<tr class="tier-head"><td colspan="3">${esc(TIER_LABEL[t])} · ${list.filter(m=>m.on).length}/${list.length} BẬT${total?' (tổng '+total+' module)':''}</td></tr>`+list.map(row).join('');}).join('')
     +mods.filter(m=>!m.tier).map(row).join('');
   const leases=c.priority?Object.entries(c.priority.leases||{}):[];
-  const leaseLine=!c.priority?'<div class="lease-line">Ưu tiên 3 cấp: tab đang build cũ chưa có — cần F5.</div>'
+  // Only actionable lines: old-build F5 warning, or who holds a lease now.
+  // The running/disk build pair already shows in the sync status above.
+  const leaseLine=!c.priority?'<div class="lease-line">⚠ Tab đang chạy bản cũ (chưa có ưu tiên 3 cấp) — F5 tab game để nạp bản mới.</div>'
     :leases.length?`<div class="lease-line">Đang giữ quyền: ${leases.map(([res,l])=>`<b>${esc(res)}</b> → <span class="tier p${esc(l.tier)}">P${esc(l.tier)}</span>${esc(l.file)}${Number.isFinite(l.expiresInMs)?' (còn '+Math.ceil(l.expiresInMs/1000)+'s)':''}`).join(' · ')}</div>`
-    :'<div class="lease-line">Đang giữ quyền: <b>không ai giữ lease</b>.</div>';
-  const buildLine=c.buildId?`<div class="lease-line">Build đang chạy: <b>#${esc(c.buildId)}</b></div>`:'';
+    :'';
   const lockLine=c.noTouchLabel?`<div class="notouch-line">🔒 7 hệ khóa, không đụng: ${esc(c.noTouchLabel)}</div>`:'';
-  return `<div class="char-card"><div class="char-head"><span>${esc(title)}</span><span class="char-map">${esc(c.map+badge)}</span></div>${buildLine}${leaseLine}${lockLine}<table class="mod-table">${body}</table></div>`;
+  return `<div class="char-card"><div class="char-head"><span>${esc(title)}</span><span class="char-map">${esc(c.map+badge)}</span></div>${leaseLine}${lockLine}<table class="mod-table">${body}</table></div>`;
  }).join('');}catch(e){monitorOutput.textContent=e.message;}}
 
 function syncLines(r){
