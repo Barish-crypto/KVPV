@@ -440,7 +440,7 @@ function enterOpening(event){
  const endMinute=Number.isFinite(Number(event.end))?Number(event.end):null;
  if(endMinute!==null&&wallMinute>=endMinute){resetEntry('window_closed');S.reason='event_window_closed';return;}
  // Still inside a dungeon/stage: the exit request must land before entry can work.
- if(scene()?.SceneUtil?.isCommonScene!==true){S.reason='waiting_stage_exit_before_entry';return;}
+ if(scene()?.SceneUtil?.isCommonScene!==true||scene()?._yo?.ins?.isInMission===true||__getKVPV4()?.status?.()?.inside===true){S.reason='waiting_stage_exit_before_entry';return;}
  // Sa Thành is sent by the ACK-guarded e25_siege_guard plugin, not here.
  if(event.key==='sa_thanh'){S.reason='entry_delegated_to_e25_siege_guard';return;}
  const e=S.entry;

@@ -94,7 +94,7 @@ export function initialize(){
 
   const norm=__captureESMFunction((__esmLocal3=(text=>String(text??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').trim().toLowerCase())),"norm");
 
-  const agree=__captureESMFunction((__esmLocal4=(button=>button&&button.visible!==false&&button.disabled!==true&&button.gray!==true&&/^dong y\s*(?:\(\s*\d+\s*\))?$/.test(norm(button.label)))),"agree");
+  const agree=__captureESMFunction((__esmLocal4=(button=>button&&button.visible!==false&&button.disabled!==true&&button.gray!==true&&/^dong y\s*(?:\(\s*-?\d+(?:\.\d+)?\s*\))?$/.test(norm(button.label)))),"agree");
   const disconnectNotice=(id,title,content)=>{const heading=norm(title);const body=norm(content);return S.disconnectAuto===true&&id===675&&(!heading||/nhac nho/.test(heading))&&/^ngat ket noi voi server\s*!?\s*$/.test(body);};
   function confirmDisconnect(panel){const id=675,button=panel?.okBtn;
     if(!panel||panel.destroyed===true||panel.visible===false||!panel.parent||!agree(button)||typeof button.event!=='function')return false;
@@ -139,7 +139,7 @@ __esmLocal8=attach;
 
     
 
-    if(manager?.isOpened?.(118)===true&&typeof manager.close==='function'){
+    if(manager?.isOpened?.(118)===true&&typeof manager.close==='function'&&!(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))){
 
       manager.close(118);S.requests++;S.reason='first_recharge_closed';
 
@@ -155,7 +155,7 @@ __esmLocal8=attach;
 
     const quickBuyClasses=[W._Ba?._LJ?._eBi,W._Ba?._LJ?._fBi].filter(__captureESMFunction((__esmLocal11=(c=>typeof c==='function')),""));
 
-    if(quickBuyClasses.length&&typeof manager?.close==='function')
+    if(quickBuyClasses.length&&typeof manager?.close==='function'&&!(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)))
 
       for(const id of new Set([372,802,...Object.keys(manager.openTable||manager._H$t||{}).map(Number)])){
 
@@ -208,7 +208,7 @@ __esmLocal8=attach;
     // 675 must be polled even while the actor matches: the !owned() branch below
     // only covers a foreign session, and a manager that omits 675 from openTable
     // used to leave the disconnect notice unconfirmed on the active actor.
-    const ids=new Set([12,1293,675,...Object.keys(manager?.openTable||manager?._H$t||{}).map(Number)]);
+    const ids=new Set([12,22,23,49,50,2013,1293,675,...Object.keys(manager?.openTable||manager?._H$t||{}).map(Number)]);
 
     for(const id of ids){
 
@@ -220,9 +220,11 @@ __esmLocal8=attach;
 
       const generation=S.generations.get(id)||0,seen=S.seen.get(id);
 
-      if(seen?.panel===panel&&seen.generation===generation)continue;
-
-      
+      // Same panel+generation still open >2s after our close attempt means
+      // the close was a no-op or the panel re-showed without the open hook;
+      // retry bounded instead of skipping that showing forever.
+      if(seen?.panel===panel&&seen.generation===generation&&
+        !(Date.now()-(seen.at||0)>2000&&(seen.tries||1)<5))continue;
 
       const rawContent=[panel.contentTxt?.innerHTML,panel.contentTxt?.text,panel.content,panel.title].filter(Boolean).join(' ');
       const skipSig=rawContent.length+':'+rawContent.slice(0,120),cachedSkip=S.skipCache.get(id);
@@ -230,9 +232,14 @@ __esmLocal8=attach;
       const rememberSkip=reason=>{S.skipCache.set(id,{panel,generation,sig:skipSig,reason});if(S.skipCache.size>200)S.skipCache.delete(S.skipCache.keys().next().value);S.skipped.push({id,reason});};
       const content=norm(rawContent);
 
-      const Result=W._Ba?._sst?._EVn;
-
-      const nativeResult=typeof Result==='function'&&panel instanceof Result&&typeof Result.prototype.close==='function'&&panel.close===Result.prototype.close;
+      // Native battle-result family (client): 22 win (_EVn), 23 lose
+      // (_Rzn, the failure default), 49/50/2013 mode results, 1293 win/lose.
+      // Recognizing only 22 left the failure popup skipped as
+      // unverified_action_cost forever while its countdown looped.
+      const sst=W._Ba?._sst;
+      const ResultClasses=[sst?._EVn,sst?._Rzn,sst?._qqn,sst?._Kqn,sst?._Xqn]
+        .filter(c=>typeof c==='function'&&typeof c.prototype.close==='function');
+      const nativeResult=ResultClasses.some(c=>panel instanceof c&&panel.close===c.prototype.close);
 
       const result=id===1293||nativeResult;
 
@@ -243,13 +250,13 @@ __esmLocal8=attach;
       const spendAmount=spendMatch?Number(spendMatch[1].replace(/[.,]/g,'')):null;
       const explicitFree=spendAmount===0;
 
-      if((paidText||spendAmount>0)&&!nativeResult){rememberSkip('potential_currency_cost');continue;}
+      if((paidText||spendAmount>0)&&!result){rememberSkip('potential_currency_cost');continue;}
 
       const nativeGeneric=id===12&&typeof panel._aBn==='function';
       const information=id===12&&typeof panel._oBn?.run!=='function';
       // Lời mời tổ đội / liên minh là hành động miễn phí. Vẫn nằm sau bộ lọc
       // paidText ở trên, nên mọi hộp có chữ KNB/mua/phí vẫn để người chơi tự bấm.
-      const freeInvite=id===12&&nativeGeneric&&
+      const freeInvite=id===12&&nativeGeneric&&W._Ba?._$a?.SceneUtil?.isCommonScene===true&&W._Ba?._$a?._yo?.ins?.isInMission!==true&&
         /\b(?:moi ban|xin vao|vao to doi|to doi|trung thanh|tinh than|gia nhap|tham gia)\b/.test(content);
       const disconnect=disconnectNotice(id,panel.title??panel.titleTxt?.text??'',panel.contentTxt?.innerHTML??panel.contentTxt?.text??panel.content??panel.contentTxt?.text);
 
@@ -293,7 +300,7 @@ __esmLocal8=attach;
       if(!nativeGeneric&&typeof button.event!=='function'&&!(result&&typeof panel.close==='function'))continue;
 
       if(disconnect){if(confirmDisconnect(panel))return true;continue;}
-      S.seen.set(id,{panel,generation});if(S.seen.size>200)S.seen.delete(S.seen.keys().next().value);
+      S.seen.set(id,{panel,generation,at:Date.now(),tries:seen?.panel===panel&&seen.generation===generation?(seen.tries||1)+1:1});if(S.seen.size>200)S.seen.delete(S.seen.keys().next().value);
       const kind=freeInvite?'free_invite':information?'information':result?'battle_result':'confirmation';
       S.requests++;S.reason='native_agree_requested';S.history.push({at:Date.now(),id,kind});if(S.history.length>60)S.history.shift();
 

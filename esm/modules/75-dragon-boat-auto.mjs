@@ -149,6 +149,7 @@ export function initialize(){
       Number(r[1])===C.teamType&&(!main||String(r[5])===main)&&
       Number(r[4])===1):null;
     if(!invite){S.reason='alt_waiting_main_invite';return true;}
+    if(!d.common||d.inMission){S.reason='alt_waiting_common_scene_before_join';return true;}
     const key=d.day+'/join/'+String(invite[2]);
     if(S.joinKey===key&&Date.now()-S.inviteAt<3000){
       S.reason='alt_joining';return true;}
