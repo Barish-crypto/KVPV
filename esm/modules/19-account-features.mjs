@@ -737,17 +737,17 @@ __esmLocal16=status;
 
    if(!D?.config)throw Error('Auto Daily core missing; reload FULL into game-frame');
 
-   D.config.enableTienDuyen=true;
+   if(D.config.enableTienDuyen===undefined)D.config.enableTienDuyen=true; // seed only, never override manual-off
 
-   D.config.enableTinhThan=true;
+   if(D.config.enableTinhThan===undefined)D.config.enableTinhThan=true; // seed only, never override manual-off
 
-   D.config.autoTeam=true;
+   if(D.config.autoTeam===undefined)D.config.autoTeam=true; // seed only, never override manual-off
 
-   D.config.autoApproveTeam=true;
+   if(D.config.autoApproveTeam===undefined)D.config.autoApproveTeam=true; // seed only, never override manual-off
 
-   D.config.tienDuyenMs=600;
+   if(D.config.tienDuyenMs===undefined)D.config.tienDuyenMs=600;
 
-   D.config.tinhThanMs=600;
+   if(D.config.tinhThanMs===undefined)D.config.tinhThanMs=600;
 
    // Use the highest server-confirmed unlocked tier, never a fixed floor 6.
    const starModel=typeof _Ba!=='undefined'?_Ba?._MT?.the_secret_of_the_stars?._Gvt?.instance:null;
@@ -755,12 +755,12 @@ __esmLocal16=status;
      .map(Number).filter(__captureESMFunction((__esmLocal21=(v=>Number.isSafeInteger(v)&&v>0&&v<=10000)),""));
    if(tierCandidates.length)D.config.tinhThanTang=Math.max(Number(D.config.tinhThanTang)||0,...tierCandidates);
    // If the native model has not published an unlocked tier yet, preserve user settings.
-   D.config.autoTeam=true;
-   D.config.autoApproveTeam=true;
+   if(D.config.autoTeam===undefined)D.config.autoTeam=true; // seed only, never override manual-off
+   if(D.config.autoApproveTeam===undefined)D.config.autoApproveTeam=true; // seed only, never override manual-off
 
    // Respect existing dedicated Tower manual controls; do not call tower.start.
 
-   if(__getKVPV16()?.config){__getKVPV16().config.autoChallenge=false;__getKVPV16().config.autoOpen=false;}
+   if(__getKVPV16()?.config){if(__getKVPV16().config.autoChallenge===undefined)__getKVPV16().config.autoChallenge=false;if(__getKVPV16().config.autoOpen===undefined)__getKVPV16().config.autoOpen=false;}
 
    D.start?.({explicit:true});
 
@@ -786,7 +786,7 @@ __esmLocal22=stopMonitor;
 
    if(D?.config){
 
-     if(__getKVPV16()?.config){__getKVPV16().config.autoChallenge=false;__getKVPV16().config.autoOpen=false;}
+     if(__getKVPV16()?.config){if(__getKVPV16().config.autoChallenge===undefined)__getKVPV16().config.autoChallenge=false;if(__getKVPV16().config.autoOpen===undefined)__getKVPV16().config.autoOpen=false;}
 
      // No config overwrite for disabled user modules; only provide readout.
 

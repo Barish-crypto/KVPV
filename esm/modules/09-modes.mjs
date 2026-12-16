@@ -244,7 +244,7 @@ export function initialize(){
   // Bounded confirmation window for healing a spurious universal halt. Two
   // consecutive polls must both see the frozen owner id before the latch is
   // released, so a real account change can never be un-halted.
-  let haltSpuriousSince=0;
+  let haltSpuriousSince=0,haltHealTimer=null;
   const HALT_HEAL_MS=1500;
 
   function releaseEntryMove(){const h=entryMoveHook;
@@ -1158,7 +1158,14 @@ __esmLocal10=watchMap;
     if(owner===''||actor!==owner){haltSpuriousSince=0;return false;}
     const now=Date.now();
     if(!haltSpuriousSince)haltSpuriousSince=now;
-    if(now-haltSpuriousSince<HALT_HEAL_MS)return false;
+    if(now-haltSpuriousSince<HALT_HEAL_MS){
+      // Independent retry: stop() clears mapTimer, so without this the
+      // second confirming call never happens and halt deadlocks forever.
+      if(haltHealTimer==null)haltHealTimer=(__getKVPV12()?.timers?.setTimeout??W.setTimeout)(()=>{
+        haltHealTimer=null;refreshActor('halt_heal_retry');
+      },HALT_HEAL_MS+100);
+      return false;
+    }
     W.__KVPV_UNIVERSAL_HALTED=false;haltSpuriousSince=0;
     log('HALT-HEALED','actor matched frozen owner: '+actor+'/'+String(reason||''));
     return true;

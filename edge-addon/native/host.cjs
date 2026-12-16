@@ -62,6 +62,7 @@ function checkGit(){void gitAutoUpdate().then(r=>{
   else if(r.status==='pending_approval'&&r.head!==lastPendingHead){lastPendingHead=r.head;state('GitHub: commit '+r.head+' đang chờ phê duyệt. Chạy DUYET_CAP_NHAT.bat trong thư mục KVPV để duyệt áp dụng, hoặc đặt KVPV_UPDATE_AUTO=1 nếu muốn tự động hoàn toàn.');emitSyncState(true);}
   else if(r.status==='quarantined'){state('GitHub: commit '+r.head+' đã fail build/verify và bị quarantine (không tự retry). Chạy DUYET_CAP_NHAT.bat để duyệt lại tường minh. Lý do: '+String(r.error||'').slice(0,300));emitSyncState(true);}
   else if(r.status==='kept_current')state('GitHub update skipped; current V1 Full retained: '+r.error);
+  else if(!['current','busy'].includes(r.status))state('GitHub update chưa áp dụng ('+r.status+')'+(r.error?': '+String(r.error).slice(0,300):'')+'; bản đang chạy được giữ nguyên.');
   else emitSyncState();
 }).catch(e=>console.error('Git auto update: '+e.message));}
 
@@ -95,7 +96,7 @@ function emitProfiles(profiles,key=profileKey(profiles)){profileSignature=key;se
 
 function build(){if(!active)return;if(building){queued=true;return;}building=true;state('Đang build bản đồng bộ…');
 
- execFile(process.execPath,[path.join(root,'live/verify.cjs')],{cwd:root,windowsHide:true,maxBuffer:1024*1024},(error,stdout,stderr)=>{
+ execFile(process.execPath,[path.join(root,'live/verify.cjs')],{cwd:root,windowsHide:true,maxBuffer:1024*1024,timeout:180000,killSignal:'SIGKILL'},(error,stdout,stderr)=>{
 
   building=false;if(error){state('Build lỗi, giữ bản đang chạy'+(current?' '+current.build:'')+'. '+String(stderr||stdout||error.message).slice(-600));emitSyncState(true);}
 
@@ -118,6 +119,9 @@ function start(){if(active){if(current&&!building)emitFull();return;}active=true
      Poll the disk MANIFEST: a new disk build must reach the running tab. */
   const disk=diskBuild();
   if(disk&&current&&disk!==current.build&&!building){state('Phát hiện bản mới trên đĩa '+disk+'; đang nạp vào tab…');build();}
+  // First install / failed first build: current stays null and nothing
+  // retried until a manual detach/attach. Retry with the relay cadence.
+  else if(!current&&!building)build();
   emitSyncState();
  }catch(_){}
  try{const profiles=readDesktopControls(root);if(profiles!==lastProfiles){lastProfiles=profiles;const key=profileKey(profiles);/* The 27 KB profile used to be re-sent over native messaging every second even when unchanged; emitFull() already delivers it on every watch/reconnect, and a real edit changes profileKey. */if(key!==profileSignature)emitProfiles(profiles,key);}}catch(_){}},3000);

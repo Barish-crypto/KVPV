@@ -42,7 +42,7 @@ test('timed entry retries to window end; Dinh Cao native gate decides', () => {
 test('Ren Luyen: tier ACK on advance, planner never picks spend task', () => {
   const s = read('esm/modules/88-lilian-team-rewards.mjs');
   assert.match(s, /tier!==dailyLock\.tier/);
-  assert.match(s, /gapOrder=\[1003,1025\]/);
+  assert.match(s, /gapOrder=\[1025,1003\]/); // chat last
   assert.match(s, /projected/);
   assert.match(s, /spendTaskExcluded:1002/);
 });

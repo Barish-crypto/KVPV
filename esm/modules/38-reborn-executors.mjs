@@ -285,7 +285,7 @@ __esmLocal26=fastCo;
 
     const target=(Array.isArray(rows)?rows.slice(0,3):[]).map(__captureESMFunction((__esmLocal30=(r=>({id:Number(r?.[0]),power:Number(r?.[3]),rank:Number(r?.[4])}))),""))
 
-      .filter(__captureESMFunction((__esmLocal31=(r=>Number.isSafeInteger(r.id)&&r.id>0&&r.rank>0&&rank>r.rank&&r.power>0&&power>=r.power*1.08)),"")).sort(__captureESMFunction((__esmLocal32=((a,b)=>a.rank-b.rank)),""))[0];
+      .filter(__captureESMFunction((__esmLocal31=(r=>Number.isSafeInteger(r.id)&&r.id>0&&r.rank>0&&r.rank>rank&&r.power>0&&power>=r.power*1.08)),"")).sort(__captureESMFunction((__esmLocal32=((a,b)=>a.power-b.power)),""))[0]; // weakest safe opponent; quick needs self rank better than target
 
     const age=Number(W._Ba?._rJ?._O$?.ins?.creRoleDay??W._Ba?._rJ?._O$?.ins?.nDay),quickSelected=t?.[5]===true||t?.[5]===1,quick=quickSelected&&age>=2&&!!target&&attempts>0&&rank<target.rank;
 
@@ -368,7 +368,11 @@ __esmLocal38=arenaRun;
       if(S.opened!==a.goal.id){S.opened=a.goal.id;ui()?.openByActionId?.(165);}
 
       if(Date.now()>=S.nextFetch&&typeof W._Ba?._tjt?._vjt?.ins?.getArena==='function'){S.nextFetch=Date.now()+30000;
-        if(a.reason==='no_safe_opponent'&&typeof W._Ba._tjt._vjt.ins.flushArena==='function'&&(S.arenaFlushes=(S.arenaFlushes||0)+1)<=10)W._Ba._tjt._vjt.ins.flushArena();
+        if(a.reason==='no_safe_opponent'&&typeof W._Ba._tjt._vjt.ins.flushArena==='function'){
+          const dayKey=new Date(Date.now()+7*3600000-5*3600000).toISOString().slice(0,10);
+          if(S.arenaFlushDay!==dayKey){S.arenaFlushDay=dayKey;S.arenaFlushes=0;}
+          if((S.arenaFlushes=(S.arenaFlushes||0)+1)<=10)W._Ba._tjt._vjt.ins.flushArena(); else W._Ba._tjt._vjt.ins.getArena();
+        }
         else W._Ba._tjt._vjt.ins.getArena();}
 
     }

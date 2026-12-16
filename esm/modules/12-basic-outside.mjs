@@ -842,7 +842,7 @@ __esmLocal46=hook;
 
           if((pveBasic(id)||tuyetHoc(id)||W.KVPV_FORM_SKILL?.(id)===true)&&S.sweep?.pending&&W.KVPV_MAP_SKILL_SWEEP_COMMIT?.(S.sweep,id)!==true){S.blocked++;return undefined;}
 
-          if(Date.now()-S.lastCast<castGap()||W._Ba?._rJ?._O$?.ins?.isDead===true||combat.isValidTarget?.()!==true||combat.isValidRange?.()!==true)return undefined;
+          if(Date.now()-S.lastCast<castGap()||W._Ba?._rJ?._O$?.ins?.isDead===true||combat.isValidTarget?.()!==true||combat.isValidRange?.()!==true){W.KVPV_MAP_SKILL_SWEEP_ABORT?.(Number(id));return undefined;}
 
           S.lastCast=Date.now();S.attempts++;
 

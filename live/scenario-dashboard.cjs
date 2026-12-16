@@ -100,7 +100,7 @@ function apply(root, mutate, options = {}) {
 
   if (build) {
     try {
-      execFileSync(process.execPath, [path.join(root, 'build.cjs')], { cwd: root, stdio: 'pipe' });
+      execFileSync(process.execPath, [path.join(root, 'build.cjs')], { cwd: root, stdio: 'pipe', timeout: 180000, killSignal: 'SIGKILL' });
     } catch (error) {
       restoreFile(generatedFile, originalGenerated);
       restoreFile(configFile, originalConfig);
@@ -133,7 +133,7 @@ function check(root = DEFAULT_ROOT, options = {}) {
 function build(root = DEFAULT_ROOT) {
   assertBuildAllowed(root);
   try {
-    execFileSync(process.execPath, [path.join(root, 'build.cjs')], { cwd: root, stdio: 'pipe' });
+    execFileSync(process.execPath, [path.join(root, 'build.cjs')], { cwd: root, stdio: 'pipe', timeout: 180000, killSignal: 'SIGKILL' });
   } catch (error) {
     const text = String(error?.stderr || error?.stdout || error?.message || error).trim();
     throw Error('Build failed; bản đang chạy không đổi: ' + text);

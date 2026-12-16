@@ -11,9 +11,13 @@
     "source-manager": "node tools/source-manager/server.cjs",
     "scenarios:generate": "node tools/generate-module-scenarios.cjs",
     "scenarios:check": "node tools/module-scenarios.cjs",
-    "bridge": "node bridge/server.cjs"
+    "bridge": "node bridge/server.cjs",
+    "doctor": "node live/doctor.cjs"
   },
   "devDependencies": {
     "esbuild": "^0.28.2"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

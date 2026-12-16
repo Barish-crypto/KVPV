@@ -13,11 +13,14 @@ const PUMP_INTERVAL_MS=2000,PUMP_TAB_TIMEOUT_MS=3000,PROFILE_PUMP_DEBOUNCE_MS=25
 const tabs=new Map(),desiredTabs=new Set(),core=self.KVPV_EDGE_CORE;
 
 let desktopControls=[],port=null,payload=null,transfer=null,profilesReady=false,nativeState='Chưa kết nối bộ theo dõi',syncState=null,queue=Promise.resolve(),busy=false,pumpAgain=false,reconnectTimer=null,reconnectDelay=1000,stableConnectionTimer=null,lastNativeAt=0,pumpTimer=null;
-let restoreTimer=null,restorePromise=null;
+let restoreTimer=null,restorePromise=null,attachConsent=false;
 const desiredTabsReady=(async()=>{
-  const [local,session]=await Promise.all([chrome.storage.local.get('kvpvDesiredTabs'),chrome.storage.session.get('kvpvDesiredTabs')]);
+  const [local,session]=await Promise.all([chrome.storage.local.get(['kvpvDesiredTabs','kvpvAttachConsent']),chrome.storage.session.get('kvpvDesiredTabs')]);
   const ids=Array.isArray(local.kvpvDesiredTabs)?local.kvpvDesiredTabs:session.kvpvDesiredTabs;
   if(Array.isArray(ids))for(const tabId of ids)if(Number.isInteger(tabId)&&tabId>=0)desiredTabs.add(tabId);
+  // Migration: a persisted desired set proves a prior manual attach. An
+  // explicit detach clears consent so rediscovery cannot undo the user.
+  attachConsent=typeof local.kvpvAttachConsent==='boolean'?local.kvpvAttachConsent:desiredTabs.size>0;
 })();
 
 class Adapter{
@@ -61,7 +64,7 @@ function updateBadge(){
 async function persistDesiredTabs(){
 
   await desiredTabsReady;
-  await chrome.storage.local.set({kvpvDesiredTabs:[...desiredTabs]});
+  await chrome.storage.local.set({kvpvDesiredTabs:[...desiredTabs],kvpvAttachConsent:attachConsent});
 
 }
 
@@ -86,7 +89,7 @@ async function restoreDesiredTabs(){
       else connect();
     }));
     for(const result of results)if(result.status==='rejected')console.warn('Auto-attach tab failed: '+String(result.reason?.message||result.reason));
-    if(!tabs.size){
+    if(!tabs.size&&attachConsent){
       // Browser restart gives the restored game tab a new id; the persisted
       // ids are dead. Prior attach was the consent, so rediscover game tabs.
       try{
@@ -104,7 +107,15 @@ async function restoreDesiredTabs(){
 
 }
 
+const attachInFlight=new Map();
 async function attach(tabId){
+  // Per-tab mutex: popup + alarm + attachAll must not race two entries.
+  if(attachInFlight.has(tabId))return attachInFlight.get(tabId);
+  const run=attachInner(tabId).finally(()=>attachInFlight.delete(tabId));
+  attachInFlight.set(tabId,run);
+  return run;
+}
+async function attachInner(tabId){
 
   await desiredTabsReady;
   const tab=await chrome.tabs.get(tabId);
@@ -112,8 +123,7 @@ async function attach(tabId){
   try{targetInfo=(await chrome.debugger.getTargets()).find(t=>t.tabId===tabId&&t.type==='page');}catch(_){}
   if(!core.gameURL(targetInfo?.url||tab.url))throw Error('Chọn tab Kiếm Vũ Phong Vân trên play.choingay.vn/1046 trước.');
 
-  desiredTabs.add(tabId);await persistDesiredTabs();
-  if(tabs.has(tabId)){connect();return report(tabs.get(tabId));}
+  if(tabs.has(tabId)){attachConsent=true;desiredTabs.add(tabId);await persistDesiredTabs();connect();return report(tabs.get(tabId));}
 
   try{await chrome.debugger.attach({tabId},'1.3');}
   catch(e){if(!/already attached/i.test(String(e?.message||e)))throw e;
@@ -135,6 +145,9 @@ async function attach(tabId){
 
     await chrome.debugger.sendCommand({tabId},'Target.setAutoAttach',{autoAttach:true,waitForDebuggerOnStart:false,flatten:true});
 
+    // Consent/desired persist only after a successful attach: a failed
+    // attach must not grant rediscovery or leave a desired tab retrying.
+    attachConsent=true;desiredTabs.add(tabId);await persistDesiredTabs();
     connect();if(payload&&profilesReady)schedulePump(0);return report(entry);
 
   }catch(e){await chrome.debugger.detach({tabId}).catch(()=>{});throw e;}
@@ -159,7 +172,7 @@ function connect(){
   nextPort.onDisconnect.addListener(()=>{
     const error=chrome.runtime.lastError?.message;
     if(port!==nextPort)return;
-    port=null;transfer=null;
+    port=null;transfer=null;profilesReady=false;
     if(stableConnectionTimer){clearTimeout(stableConnectionTimer);stableConnectionTimer=null;}
     nativeState=error||'Bộ theo dõi đã ngắt';scheduleNativeReconnect();
   });
@@ -274,7 +287,7 @@ async function pump(){
 
 }
 
-async function detach(tabId){await desiredTabsReady;desiredTabs.delete(tabId);await persistDesiredTabs();tabs.get(tabId)?.input?.setEnabled(false);tabs.delete(tabId);await chrome.debugger.detach({tabId}).catch(()=>{});if(!tabs.size){disconnectNative();nativeState='Đã ngắt đồng bộ';}}
+async function detach(tabId,forget=false){await desiredTabsReady;desiredTabs.delete(tabId);if(forget&&!desiredTabs.size)attachConsent=false;await persistDesiredTabs();tabs.get(tabId)?.input?.setEnabled(false);tabs.delete(tabId);await chrome.debugger.detach({tabId}).catch(()=>{});if(!tabs.size){disconnectNative();nativeState='Đã ngắt đồng bộ';}}
 
 async function attachAll(){
 
@@ -341,7 +354,7 @@ chrome.runtime.onMessage.addListener((m,sender,reply)=>{
 
     if(m.type==='attach')return await attach(m.tabId);
 
-    if(m.type==='detach'){await detach(m.tabId);return report(null);}
+    if(m.type==='detach'){await detach(m.tabId,true);return report(null);}
 
     if(m.type==='inputOn'||m.type==='inputOff'){const entry=tabs.get(m.tabId);if(!entry?.input)throw Error('Bật đồng bộ tab này trước.');entry.input.setEnabled(m.type==='inputOn');return report(entry);}
     if(['truTienStatus','truTienStart','truTienStop'].includes(m.type)){

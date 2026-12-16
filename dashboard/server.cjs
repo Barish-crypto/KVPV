@@ -245,7 +245,9 @@ function createDashboardServer(options = {}) {
 function start() {
   const port = Number(process.argv[2] || process.env.KVPV_DASHBOARD_PORT || 8765);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error('Invalid dashboard port');
-  createDashboardServer().listen(port, '127.0.0.1', () => {
+  const srv = createDashboardServer();
+  srv.on('error', (e) => { console.error('KVPV dashboard: không mở được cổng ' + port + ': ' + e.message); process.exitCode = 1; });
+  srv.listen(port, '127.0.0.1', () => {
     console.log('KVPV dashboard: http://127.0.0.1:' + port);
   });
 }

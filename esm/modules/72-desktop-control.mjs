@@ -70,7 +70,7 @@ export function initialize(){
  const actor=String(W.__KVPV_OWN_ACTOR_ID||''),schema=W.__KVPV_CONTROL_SCHEMA??{},schemaFiles=Object.keys(schema),tierOrder=(files,desc)=>{try{return W.KVPV_BOT_MANAGER?.orderByTier?.(files,desc)??files;}catch(_){return files;}},retryablePreviousFailure=String(previousStatus?.lastError||'').includes('Module API unavailable after install:');
  const PROFILE_KEYS=['actor','revision','modules','redDots','distance','animationSpeed','stageAuto','dailyEnabled','roadCombatMode','towerBasicOnly','roadMinCastMs','companionRole','combatProfiles','comboPolicy','selfInvincibility','scopeLock','skillCooldowns','eventDays','outsideVisualSpeed'];
 
- let desired=carry?.actor===actor?carry.desired:null,applied='',timer=null,reason='waiting_desktop',error='',combatApi=null,redDotsApi=null,redDotsRevision='',comboApi=null,comboRevision='',holyTagAppliedKey='',selfInvApi=null,selfInvRevision='',stageRevision='',failedRevision=carry?.actor===actor&&!retryablePreviousFailure?carry.failedRevision:'',reloadRequired=false,startErrors=[],pendingModules=[],rejectedProfile='',profileSource='none';
+ let desired=carry?.actor===actor?carry.desired:null,applied='',timer=null,reason='waiting_desktop',error='',combatApi=null,redDotsApi=null,redDotsRevision='',comboApi=null,comboRevision='',holyTagAppliedKey='',selfInvApi=null,selfInvRevision='',stageRevision='',failedRetryAt=0,failedRevision=carry?.actor===actor&&!retryablePreviousFailure?carry.failedRevision:'',reloadRequired=false,startErrors=[],pendingModules=[],rejectedProfile='',profileSource='none';
 
  const targets=new Map(),states=new Map(),stoppedApis=new Map(),installRetryAt=new Map();
 
@@ -233,7 +233,7 @@ __esmLocal10=receive;
  // and write this one stamp, so a single internal STOP re-arms the far ring once
  // instead of starting Tian Quan twice and resetting lastTianQuanKey.
  const MODE_REARM_COOLDOWN_MS=2000;
- const REARM_FILES=new Set(['21-quick-use.js','22-confirm-popups.js','74-tien-ton-native-auto.js','75-dragon-boat-auto.js','05-event-manager.js','23-beast-island.js','62-event-priority.js','24-summon-boss.js','25-rune-boss.js','14-eight-floor.js','09-combat-engine.js','08-range-evidence.js','50-companion-combat.js']);
+ const REARM_FILES=new Set(['21-quick-use.js','22-confirm-popups.js','74-tien-ton-native-auto.js','75-dragon-boat-auto.js','05-event-manager.js','23-beast-island.js','62-event-priority.js','24-summon-boss.js','25-rune-boss.js','14-eight-floor.js','09-combat-engine.js','08-range-evidence.js','50-companion-combat.js','86-tien-duyen-dai-chien.js','16-strongest-team.js','60-quiz-auto.js','01-red-dot-module.js']);
  // Skill package is the default cast owner (Abigail, 2026-12-16): 08
  // (character) + 50 (companion/skill package) are always on. A manual-off
  // or stale saved profile must not keep them off; module 92 removed.
@@ -244,20 +244,22 @@ __esmLocal10=receive;
  // per file per 15s; profile-off (user toggle) never rearms.
  const rearmAt=new Map(),REARM_COOLDOWN_MS=15000,rearmCheckedAt=new Map(),REARM_CHECK_MS=5000;
  function selfStopped(file,apis){
-  if(!REARM_FILES.has(file))return false;
+  // Principle, not allowlist: any profile-ON module that self-stopped
+  // (actor/halt flicker) rearms with cooldown. Manual-off never reaches
+  // here (moduleOn gate in tick). REARM_FILES kept for reference/tests.
   if(Date.now()-(rearmAt.get(file)||0)<REARM_COOLDOWN_MS)return false;
   // Full status() of 11 modules every 1s tick is pure overhead when all are
   // on (the normal state); re-check at most every 5s. Rearm latency <=5s,
   // still well inside the 15s rearm cooldown.
   if(Date.now()-(rearmCheckedAt.get(file)||0)<REARM_CHECK_MS)return false;
   rearmCheckedAt.set(file,Date.now());
-  const stopped=apis.some(api=>typeof api?.start==='function'&&api?.status?.()?.enabled===false);
+  const stopped=apis.some(api=>{if(typeof api?.start!=='function')return false;try{return api.status?.()?.enabled===false;}catch(_){return false;}});
   if(stopped)rearmAt.set(file,Date.now());
   return stopped;
  }
  function modeNeedsRestart(file,api){
   if(file!=='11-auto-tianquan.js'||typeof api?.start!=='function')return false;
-  const mode=W.KVPV_MODE?.status?.(false);
+  let mode=null;try{mode=W.KVPV_MODE?.status?.(false);}catch(_){return false;}
   if(!mode||String(mode.mode??'OFF')!=='OFF'||mode.pendingTianQuanMode||mode.autoMaintain||mode.actorValid===false)return false;
   const scope=W.KVPV_FAR_SCOPE?.status?.();
   if(!FAR_RING_KINDS.includes(String(scope?.kind??''))||scope?.inside!==true)return false;
@@ -276,9 +278,24 @@ __esmLocal10=receive;
 
   if(String(W._Ba?._rJ?._O$?.ins?.actorId??'')!==actor||W.__KVPV_UNIVERSAL_HALTED)return;
   if(reloadRequired)return;
-  if(desired&&failedRevision===desired.revision)return;
+  if(desired&&failedRevision===desired.revision&&Date.now()<failedRetryAt)return; // retry with backoff, never brick the profile
 
   startErrors=[];pendingModules=[];
+  // Skill package player (08) is outside the control schema (no stop
+  // wrapper), so the schema loop never rearms it. Always-on means 72
+  // checks it directly: repair dead polling, restart SCAN if stopped.
+  try{
+   const sp=W.KVPV_SKILL_PACKAGE_PLAYER;
+   if(sp&&Date.now()-(rearmCheckedAt.get('08-range-evidence.js')||0)>=REARM_CHECK_MS){
+    rearmCheckedAt.set('08-range-evidence.js',Date.now());
+    if(typeof sp.repairPolling==='function')sp.repairPolling();
+    let st=null;try{st=sp.status?.(false);}catch(_){}
+    if(st&&(st.running===false||st.enabled===false)&&Date.now()-(rearmAt.get('08-range-evidence.js')||0)>=REARM_COOLDOWN_MS){
+     rearmAt.set('08-range-evidence.js',Date.now());
+     try{sp.start('SCAN');}catch(e){startErrors.push({file:'08-range-evidence.js',module:'KVPV_SKILL_PACKAGE_PLAYER',error:String(e?.message??e)});}
+    }
+   }
+  }catch(_){}
   const moduleSettings=desired?.modules??{};
   const moduleOn=file=>ALWAYS_ON_FILES.has(file)||moduleSettings[file]!==false; // missing = ON, same as host/monitor (sparse profile must not flap-stop everything)
   for(const file of tierOrder(schemaFiles,true)){
@@ -436,7 +453,7 @@ __esmLocal10=receive;
   reason=pendingModules.length?'waiting_module_api':'desktop_applied';
   error='';
 
- }catch(e){failedRevision=desired?.revision;error=(operation+': '+String(e?.stack||e?.message||e)).slice(0,1200);reason='desktop_apply_error';}}
+ }catch(e){failedRevision=desired?.revision;failedRetryAt=Date.now()+20000;error=(operation+': '+String(e?.stack||e?.message||e)).slice(0,1200);reason='desktop_apply_error';}}
 __esmLocal12=tick;
 
 

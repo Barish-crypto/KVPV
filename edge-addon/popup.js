@@ -35,6 +35,9 @@ function syncLines(r){
  lines.push('Build trên đĩa: '+(r.diskBuild||r.build||'—')+(r.commit?' @ commit '+r.commit:''));
  const running=(r.allTabs||[]).flatMap(t=>(t.runningBuilds||[]).map(b=>'tab '+t.tabId+' · acc '+b.actor+' · build '+b.build));
  lines.push(running.length?'Tab đang chạy:\n'+running.join('\n'):'Tab đang chạy: chưa nhận diện được build trong tab');
+ const disk=r.diskBuild||r.build;
+ const stale=(r.allTabs||[]).flatMap(t=>(t.runningBuilds||[]).filter(b=>disk&&b.build&&b.build!==disk));
+ if(stale.length)lines.push('⚠ Tab đang chạy build cũ khác đĩa — đợi đồng bộ nạp lại, hoặc F5 tab game.');
  if(r.pending)lines.push('⏳ Chờ phê duyệt: commit '+r.pending.sha+' — chạy DUYET_CAP_NHAT.bat');
  if(r.failed)lines.push('⛔ Commit '+r.failed.sha+' fail/quarantine ('+r.failed.failures+' lần): '+r.failed.reason+' — chạy DUYET_CAP_NHAT.bat để duyệt lại');
  if(r.inputClick?.enabled)lines.push('Click cấp trình duyệt: đang bật ('+(r.inputClick.reason||'')+')');
@@ -58,7 +61,7 @@ document.getElementById('truTienStop').onclick=()=>runTruTien('truTienStop');
 
 (async()=>{try{const [tab]=await chrome.tabs.query({active:true,currentWindow:true});tabId=tab.id;await run('status');await runTruTien('truTienStatus');await runMonitor();}catch(e){output.textContent=e.message;}})();
 
-setInterval(()=>{if(tabId!==null){run('status');runTruTien('truTienStatus');}runMonitor();},3000);
+let polling=false;setInterval(async()=>{if(polling)return;polling=true;try{if(tabId!==null){await run('status');await runTruTien('truTienStatus');}await runMonitor();}finally{polling=false;}},3000);
 
 
 document.getElementById('inputOn').onclick=()=>run('inputOn');document.getElementById('inputOff').onclick=()=>run('inputOff');

@@ -377,4 +377,4 @@ class GameBridge{
 }
 
 
-self.KVPV_EDGE_CORE={GameBridge,gameURL};
+self.KVPV_EDGE_CORE={GameBridge,gameURL,gameTabCandidates};

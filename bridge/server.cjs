@@ -30,7 +30,7 @@ const DEFAULT_PORT = 3940;
 const HEARTBEAT_TIMEOUT_MS = 2 * 60 * 1000;
 const PRESETS = new Set(['tq_only', 'activities_on', 'all_off', 'all_on', 'daily_only', 'boss_only']);
 const SKILL_CODES = new Set(['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'KeyQ']);
-const KEYS = new Set(['Escape', 'Enter', 'Space', 'Tab', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyE', 'KeyR', 'KeyQ', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5']);
+const KEYS = new Set(['Escape', 'Enter', 'Space', 'Tab', 'KeyF', 'KeyE', 'KeyR', 'KeyQ', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5']);
 
 // ---------- bind policy ----------
 function isLoopback(ip) {
@@ -212,7 +212,23 @@ function createBridgeServer(opts = {}) {
   const deps = opts.deps || defaultDeps(root);
   const now = opts.now || (() => Date.now());
   const heartbeatTimeoutMs = opts.heartbeatTimeoutMs || HEARTBEAT_TIMEOUT_MS;
-  const { token } = opts.token ? { token: opts.token } : loadOrCreateToken(root);
+  let token = opts.token ? opts.token : loadOrCreateToken(root).token;
+  let tokenMtimeMs = 0;
+  // rotate-token writes the file from another process: hot-reload on change
+  // so the old token really dies without a bridge restart.
+  function currentToken() {
+    if (!opts.token) {
+      try {
+        const st = fs.statSync(tokenFile(root));
+        if (st.mtimeMs !== tokenMtimeMs) {
+          tokenMtimeMs = st.mtimeMs;
+          const fresh = fs.readFileSync(tokenFile(root), 'utf8').trim();
+          if (/^[0-9a-f]{64}$/.test(fresh)) token = fresh;
+        }
+      } catch (_) {}
+    }
+    return token;
+  }
 
   const liveDir = path.join(root, '.kvpv-live');
   fs.mkdirSync(liveDir, { recursive: true });
@@ -231,8 +247,8 @@ function createBridgeServer(opts = {}) {
     locked: false,
     lockReason: null,
     lastHeartbeatAt: now(),
-    authFailures: [],
-    authLockedUntil: 0,
+    authFailures: new Map(), // per-source: one bad source must not lock out the real token
+    authLockedUntil: new Map(),
     buckets: new Map()
   };
 
@@ -435,18 +451,22 @@ function createBridgeServer(opts = {}) {
       const url = new URL(req.url || '/', 'http://bridge');
       const route = url.pathname;
 
-      // Auth on every route, health included.
-      if (now() < state.authLockedUntil) return sendJson(res, 423, { ok: false, error: 'auth_locked' });
+      // Auth on every route, health included. Lockout is per source address
+      // and a correct token is never locked out by someone else's failures.
       const presented = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
-      if (!tokenMatches(presented, token)) {
-        state.authFailures = state.authFailures.filter(ts => now() - ts < 5 * 60 * 1000);
-        state.authFailures.push(now());
-        if (state.authFailures.length >= 10) {
-          state.authLockedUntil = now() + 15 * 60 * 1000;
-          journal('auth_lockout', { failures: state.authFailures.length });
+      const source = String(req.socket?.remoteAddress || 'unknown');
+      if (!tokenMatches(presented, currentToken())) {
+        if (now() < (state.authLockedUntil.get(source) || 0)) return sendJson(res, 423, { ok: false, error: 'auth_locked' });
+        const failures = (state.authFailures.get(source) || []).filter(ts => now() - ts < 5 * 60 * 1000);
+        failures.push(now());
+        state.authFailures.set(source, failures);
+        if (failures.length >= 10) {
+          state.authLockedUntil.set(source, now() + 15 * 60 * 1000);
+          journal('auth_lockout', { failures: failures.length });
         }
         return sendJson(res, 403, { ok: false, error: 'bad_token' });
       }
+      state.authFailures.delete(source);
 
       if (req.method === 'GET' && route === '/api/health') {
         if (!rateOk('read', 2)) return sendJson(res, 429, { ok: false, error: 'rate_limited' });
@@ -471,6 +491,7 @@ function createBridgeServer(opts = {}) {
       }
       if (req.method === 'GET' && route === '/api/screenshot') {
         if (!rateOk('screenshot', 1)) return sendJson(res, 429, { ok: false, error: 'rate_limited' });
+        if (state.locked) return sendJson(res, 423, { ok: false, error: 'bridge_locked:' + state.lockReason });
         if (!state.sessionActor) return sendJson(res, 409, { ok: false, error: 'no_session' });
         const shot = await deps.screenshot(state.sessionActor);
         if (!shot || !shot.ok) return sendJson(res, 502, { ok: false, error: (shot && shot.error) || 'screenshot_failed' });

@@ -99,8 +99,8 @@ export function initialize(){
   function confirmDisconnect(panel){const id=675,button=panel?.okBtn;
     if(!panel||panel.destroyed===true||panel.visible===false||!panel.parent||!agree(button)||typeof button.event!=='function')return false;
     const generation=S.generations.get(id)||0,seen=S.seen.get(id);
-    if(seen?.panel===panel&&seen.generation===generation)return false;
-    S.seen.set(id,{panel,generation});if(S.seen.size>200)S.seen.delete(S.seen.keys().next().value);
+    if(seen?.panel===panel&&seen.generation===generation&&!(Date.now()-(seen.at||0)>2000&&((seen.tries||1)<5||Date.now()-(seen.at||0)>30000)))return false;
+    S.seen.set(id,{panel,generation,at:Date.now(),tries:(seen?.panel===panel&&seen.generation===generation?(seen.tries||1)+1:1)});if(S.seen.size>200)S.seen.delete(S.seen.keys().next().value);
     S.requests++;S.reason='disconnect_relogin_requested';
     S.history.push({at:Date.now(),id,kind:'disconnect_relogin'});if(S.history.length>60)S.history.shift();
     button.event('click');S.priorityUntil=Date.now()+10;schedule();return true;}
@@ -205,9 +205,9 @@ __esmLocal8=attach;
 
         const generation=S.generations.get(id)||0,seen=S.seen.get(id);
 
-        if(seen?.panel===panel&&seen.generation===generation)continue;
+        if(seen?.panel===panel&&seen.generation===generation&&!(Date.now()-(seen.at||0)>2000&&((seen.tries||1)<5||Date.now()-(seen.at||0)>30000)))continue;
 
-        S.seen.set(id,{panel,generation});if(S.seen.size>200)S.seen.delete(S.seen.keys().next().value);
+        S.seen.set(id,{panel,generation,at:Date.now(),tries:(seen?.panel===panel&&seen.generation===generation?(seen.tries||1)+1:1)});if(S.seen.size>200)S.seen.delete(S.seen.keys().next().value);
 
         S.requests++;S.reason='activation_showcase_closed';
 
@@ -236,7 +236,7 @@ __esmLocal8=attach;
       // the close was a no-op or the panel re-showed without the open hook;
       // retry bounded instead of skipping that showing forever.
       if(seen?.panel===panel&&seen.generation===generation&&
-        !(Date.now()-(seen.at||0)>2000&&(seen.tries||1)<5))continue;
+        !(Date.now()-(seen.at||0)>2000&&((seen.tries||1)<5||Date.now()-(seen.at||0)>30000)))continue;
 
       const rawContent=[panel.contentTxt?.innerHTML,panel.contentTxt?.text,panel.content,panel.title].filter(Boolean).join(' ');
       const skipSig=rawContent.length+':'+rawContent.slice(0,120),cachedSkip=S.skipCache.get(id);
@@ -297,7 +297,7 @@ __esmLocal8=attach;
           if(Array.isArray(rows)&&typeof guard?.filter==='function')
             ids=guard.filter(rows).map(r=>r[2]).filter(v=>v!=null);
         }catch(e){ids=[];}
-        S.seen.set(id,{panel,generation});if(S.seen.size>200)S.seen.delete(S.seen.keys().next().value);
+        S.seen.set(id,{panel,generation,at:Date.now(),tries:(seen?.panel===panel&&seen.generation===generation?(seen.tries||1)+1:1)});if(S.seen.size>200)S.seen.delete(S.seen.keys().next().value);
         let pressed=false;
         if(ids.length&&typeof rpc?.c2sOneKeyFusion==='function'){rpc.c2sOneKeyFusion(ids);pressed=true;}
         if(typeof manager.close==='function')manager.close(id);

@@ -11,7 +11,7 @@ rem  Cac co duoi day tat han co che do. Phai dong HET Edge truoc khi chay file
 rem  nay, neu khong tab game se nam trong process cu va van bi throttle.
 rem
 rem  Preflight (2026-12-15, sau vu ca 5 companion khong cast):
-rem   1. git pull --ff-only de bundle tren dia la ban moi nhat tren main.
+rem   1. Khong pull truc tiep; cap nhat qua approval cua native host.
 rem   2. Junction .kvpv-edge-link phai ton tai va tro vao User Data that cua
 rem      Edge. Thieu junction thi Edge tu tao profile TRONG o duong dan do:
 rem      khong extension, khong session, automation khong chay ma khong bao loi.
@@ -27,7 +27,7 @@ set "REAL_USER_DATA=%LOCALAPPDATA%\Microsoft\Edge\User Data"
 rem CDP chi nghe tren loopback. Doi port: set KVPV_CDP_PORT truoc khi chay
 rem va chay monitor voi cung KVPV_CDP_PORT (mac dinh 9222).
 if not defined KVPV_CDP_PORT set "KVPV_CDP_PORT=9222"
-set "FLAGS=--remote-debugging-address=127.0.0.1 --remote-debugging-port=%KVPV_CDP_PORT% --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-features=IntensiveWakeUpThrottling,CalculateNativeWinOcclusion --load-extension=%~dp0edge-addon"
+set "FLAGS=--remote-debugging-address=127.0.0.1 --remote-debugging-port=%KVPV_CDP_PORT% --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-features=IntensiveWakeUpThrottling,CalculateNativeWinOcclusion --load-extension="%~dp0edge-addon""
 rem gg_id la dinh danh tai khoan, KHONG commit len repo. Dat trong file local
 rem kvpv-accounts.local.bat (da gitignore) hoac bien moi truong KVPV_GG_ID_1/2.
 rem Mau: kvpv-accounts.example.bat
@@ -51,15 +51,7 @@ if not errorlevel 1 (
   exit /b 1
 )
 
-rem --- 1. Keo ban moi nhat ve thu muc nay (chi fast-forward, khong ghi de) ---
-if exist "%~dp0.git" (
-  where git >nul 2>nul
-  if not errorlevel 1 (
-    echo [KVPV] Dang git pull --ff-only...
-    git -C "%~dp0." pull --ff-only
-    if errorlevel 1 echo [KVPV] CANH BAO: git pull khong thanh cong, se chay bang ban tren dia hien tai.
-  )
-)
+rem --- 1. Khong git pull o day: cap nhat phai qua approval/quarantine cua native host (DUYET_CAP_NHAT.bat).
 
 rem --- 2. Junction profile: thieu thi tao, sai thi bao ro va dung ---
 if not exist "%PROFILE%" (

@@ -31,7 +31,11 @@ async function update(){
   if(!gitCandidates.some(x=>x!=='git'&&fs.existsSync(x))&&process.platform==='win32'){
     // PATH may still contain git; distinguish missing Git via the first command error.
   }
-  if(await run('git',['status','--porcelain'])!=='')return {status:'local_edits_preserved'};
+  const GENERATED=new Set(['KVPV_V1_FULL.js','KVPV_V1_ESM.js','MANIFEST.json','edge-addon/core.js']);
+  const dirty=(await run('git',['status','--porcelain'])).split('\n').filter(Boolean)
+   .map(l=>l.slice(3).replace(/^"|"$/g,''));
+  if(dirty.some(p=>!GENERATED.has(p)))return {status:'local_edits_preserved',files:dirty.filter(p=>!GENERATED.has(p)).slice(0,8)};
+  if(dirty.length)await run('git',['checkout','--',...dirty]);
   const branch=await run('git',['branch','--show-current']);
   if(branch!=='main')return {status:'not_main'};
   const remote=await run('git',['remote','get-url','origin']);
@@ -63,6 +67,9 @@ async function update(){
   // Build and validate the disposable worktree before merging its source.
   await run(process.execPath,['build.cjs'],scratch);
   readArtifact(scratch);
+  // CI historically only built; an approved commit must also pass the test
+  // suite in the scratch worktree before it can merge onto the user machine.
+  await run(process.execPath,['--test','tests/logic/','tests/security/'],scratch,600000);
   if(await run('git',['status','--porcelain'])!=='')return {status:'changed_during_build'};
   if(await run('git',['rev-parse','HEAD'])!==local)return {status:'head_changed'};
   stage='merge';

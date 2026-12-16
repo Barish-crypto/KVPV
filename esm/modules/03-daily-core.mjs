@@ -902,6 +902,7 @@ return true;}
     tuVuotEnterRetryMs: 30000 
   };
 
+  let starTierCap=0,starFightSince=0;
   const due = {honghoang:0, daotri:0, vinhdu:0, tula:0, dinhcao:0, smelt:0, compose:0, tuyethoc:0, exp:0, tienduyen:0, crystal:0, thanthu:0, bossnhom:0, manhoang:0, yeuvuong:0, tinhthan:0};
   const blocks = {};                    
   const attempts = {
@@ -1127,6 +1128,7 @@ __esmLocal26=tvFail;
 __esmLocal27=tuVuotObserve;
 
   function tuVuotIdle() {
+    if(__getKVPV3()?.hold?.())return false;
     if (window.KVPV?.core?.scene?.can?.('stage')===false) return false;
     if(__getKVPV5()?.blocking?.())return false; // wait for safe equipment ACK
     if(!C.enableTuVuot||tuVuot.stopped)return false;
@@ -2256,7 +2258,7 @@ __esmLocal88=vnClock;
         for(const slot of ev.slots||[]) {
           const [a,b]=slot.split('-');
           const start=today+offset*1440+atMinute(a);
-          const end=today+offset*1440+atMinute(b);
+          let end=today+offset*1440+atMinute(b);if(end<=start)end+=1440;
           entries.push({key:ev.key,name:ev.name,start,end,dateKey,
             time:slot,action:ev.action||'nhắc lịch',unlock:ev.unlock||'',priority:ev.priority||10});
         }
@@ -3662,7 +3664,7 @@ __esmLocal190=adoptStar;
   function starHighestUnlocked(p) {
     const list=p?._wWn;
     if (!list || !Array.isArray(list.arrs) || typeof p._CJ!=='function') return Number(C.tinhThanTang)||0;
-    for (let tier=list.arrs.length; tier>=1; tier--) {
+    for (let tier=Math.min(list.arrs.length,starTierCap||list.arrs.length); tier>=1; tier--) {
       try { const unlocked=p._CJ(tier); if (unlocked===true || unlocked===1) return tier; } catch (_) {__getKVPV12()?.diagnostics?.record?.(_);}
     }
     return Number(C.tinhThanTang)||0;
@@ -3733,7 +3735,7 @@ __esmLocal193=starHighestUnlocked;
       return;
     }
     if (common()) {
-      teamReset();due.tinhthan=t+C.tinhThanMs;
+      teamReset();due.tinhthan=t+Math.max(C.tinhThanMs,j.step==='exiting'?C.tinhThanMs:600000);starFightSince=0;
       return finish(j.step==='exiting','Đã rời Tinh Thần');
     }
     if (scene()!==34) return;
@@ -3749,6 +3751,8 @@ __esmLocal193=starHighestUnlocked;
     if (!bs.length || bs.some(__captureESMFunction((__esmLocal199=(x=>!alive(x.flag)&&!dead(x.flag))),""))) return;
     const live=bs.find(__captureESMFunction((__esmLocal200=(x=>alive(x.flag))),""));
     if (live) {
+      if(!starFightSince)starFightSince=t;
+      if(t-starFightSince>180000){starTierCap=Math.max(1,(Number(j.target.type)||1)-1);starFightSince=0;due.tinhthan=t+600000;exitDungeon();j.step='exiting';j.at=t;log('🌟 Tinh Thần kẹt boss >180s, hạ tầng tối đa '+starTierCap+' và backoff 10 phút');return;}
       
       
       j.deadAt=0;
@@ -3760,6 +3764,7 @@ __esmLocal193=starHighestUnlocked;
       }
       return;
     }
+    starFightSince=0;
     if (!j.deadAt) {j.deadAt=t;return;}
     if (t-j.deadAt<C.deadConfirmMs) return;
     exitDungeon();j.step='exiting';j.at=t;log('🚪 Thoát Tinh Thần sau khi hết boss');
@@ -4378,6 +4383,7 @@ __esmLocal242=dispatchFixedWindowV102;
     if (t < idleUntil) return;
     // V10.2: time-critical existing native entry points run before untimed HH.
     if(dispatchFixedWindowV102(t,c))return;
+    if(__getKVPV3()?.hold?.())return;
     
     
     const hhHold=scene()===17?null:window.KVPV?.timeline?.reservation?.({

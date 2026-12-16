@@ -8,6 +8,7 @@ const { execFile } = require('node:child_process');
 const { promisify } = require('node:util');
 
 const execFileAsync = promisify(execFile);
+const { createLocalGuard } = require('../../live/local-http-guard.cjs');
 const projectRoot = path.resolve(__dirname, '../..');
 const publicRoot = path.join(__dirname, 'public');
 const host = '127.0.0.1';
@@ -284,6 +285,7 @@ function createServer(options = {}) {
     throw new Error('Cổng phải là số nguyên từ 0 đến 65535.');
   }
 
+  const guard = createLocalGuard();
   const server = http.createServer(async (request, response) => {
     response.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
     response.setHeader('Referrer-Policy', 'no-referrer');
@@ -330,13 +332,13 @@ function createServer(options = {}) {
         return;
       }
       if (method === 'POST' && url.pathname === '/api/search') {
-        assertSameOrigin(request, activePort);
+        { const g = guard.checkPost(request, activePort); if (g) { const e = new Error(g.error); e.statusCode = g.status; throw e; } }
         const body = await readJsonBody(request);
         sendJson(response, 200, await searchFiles(root, body.query));
         return;
       }
       if (method === 'PUT' && url.pathname === '/api/file') {
-        assertSameOrigin(request, activePort);
+        { const g = guard.checkPost(request, activePort); if (g) { const e = new Error(g.error); e.statusCode = g.status; throw e; } }
         const body = await readJsonBody(request);
         const { normalized, absolute, stat } = await safeFilePath(root, body.path);
         const files = await listSourceFiles(root);
@@ -381,26 +383,23 @@ function createServer(options = {}) {
         return;
       }
       if (method === 'POST' && url.pathname.startsWith('/api/git/')) {
-        assertSameOrigin(request, activePort);
+        { const g = guard.checkPost(request, activePort); if (g) { const e = new Error(g.error); e.statusCode = g.status; throw e; } }
         const body = await readJsonBody(request);
         if (url.pathname === '/api/git/commit') {
           await commitSelected(root, body);
           sendJson(response, 200, { ok: true, message: 'Đã commit các file đã chọn.' });
           return;
         }
-        if (url.pathname === '/api/git/pull') {
-          const { stdout, stderr } = await runGit(root, ['pull', '--ff-only'], { timeout: 120000 });
-          sendJson(response, 200, { ok: true, output: `${stdout}${stderr}`.slice(-12000) });
-          return;
-        }
-        if (url.pathname === '/api/git/push') {
-          const { stdout, stderr } = await runGit(root, ['push'], { timeout: 120000 });
-          sendJson(response, 200, { ok: true, output: `${stdout}${stderr}`.slice(-12000) });
-          return;
+        if (url.pathname === '/api/git/pull' || url.pathname === '/api/git/push') {
+          // No raw pull/push: updates must pass the approval/quarantine gate
+          // (DUYET_CAP_NHAT) like every other path; push is a manual git act.
+          const error = new Error('Pull/push trực tiếp đã tắt: cập nhật phải qua cổng duyệt DUYET_CAP_NHAT.');
+          error.statusCode = 403;
+          throw error;
         }
       }
       if (method === 'POST' && url.pathname === '/api/scripts/run') {
-        assertSameOrigin(request, activePort);
+        { const g = guard.checkPost(request, activePort); if (g) { const e = new Error(g.error); e.statusCode = g.status; throw e; } }
         const body = await readJsonBody(request);
         if (!['build', 'test'].includes(body.script)) {
           const error = new Error('Chỉ hỗ trợ chạy scripts build và test.');
@@ -442,7 +441,8 @@ function createServer(options = {}) {
 
       if (method === 'GET' && publicFiles.has(url.pathname)) {
         const [filename, contentType] = publicFiles.get(url.pathname);
-        const content = await fs.readFile(path.join(publicRoot, filename));
+        let content = await fs.readFile(path.join(publicRoot, filename));
+        if (filename === 'index.html') content = Buffer.from(guard.embedToken(content.toString('utf8')), 'utf8');
         response.writeHead(200, {
           'Content-Type': contentType,
           'Cache-Control': 'no-store',
@@ -462,15 +462,6 @@ function createServer(options = {}) {
   return server;
 }
 
-function assertSameOrigin(request, port) {
-  const origin = request.headers.origin;
-  const allowedOrigins = new Set([`http://127.0.0.1:${port}`, `http://localhost:${port}`]);
-  if (!origin || !allowedOrigins.has(origin)) {
-    const error = new Error('Origin không được phép.');
-    error.statusCode = 403;
-    throw error;
-  }
-}
 
 async function commitSelected(root, body) {
   if (typeof body.message !== 'string' || !body.message.trim() || body.message.length > 200 ||
@@ -523,6 +514,7 @@ async function commitSelected(root, body) {
 function start() {
   const port = Number(process.env.KVPV_SOURCE_MANAGER_PORT || defaultPort);
   const server = createServer({ port });
+  server.on('error', (e) => { console.error('KVPV Source Manager: không mở được cổng ' + port + ': ' + e.message); process.exitCode = 1; });
   server.listen(port, host, () => {
     console.log(`KVPV Source Manager: http://${host}:${port}`);
     console.log('Chỉ lắng nghe trên máy này. Nhấn Ctrl+C để dừng.');

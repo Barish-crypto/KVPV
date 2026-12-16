@@ -841,11 +841,11 @@ export function initialize(){
   }
   function scheduleStackRecovery(){
     clearStackRecoveryTimer();
-    if(!stackRecovery.enabled||!S.enabled)return;
+    if(!S.enabled&&stackRecovery.enabled)return; // disabled recovery: still schedule flag clear
     const delay=Math.max(0,Math.min(60000,Number(stackRecovery.delayMs)||0));
     stackRecovery.timer=(W.setTimeout??setTimeout).call(W,()=>{
       stackRecovery.timer=null;
-      if(!S.enabled)return;if(!owned()){scheduleScan(250);return;}
+      if(!owned()){S.stackBlocked=false;W.__KVPV_COMPANION_STACK_BLOCKED=false;scheduleScan(250);return;}
       S.stackBlocked=false;W.__KVPV_COMPANION_STACK_BLOCKED=false;
       stackRecovery.recoveries++;S.stackRecoveries=stackRecovery.recoveries;
       stackRecovery.reducedUntil=Date.now()+Math.max(0,Math.min(60000,Number(stackRecovery.reducedMs)||0));
@@ -860,7 +860,7 @@ export function initialize(){
     captureStackDiag(e,source);
     S.stackBlocked=true;W.__KVPV_COMPANION_STACK_BLOCKED=true;
     S.reason='native_stack_guard';S.lastError=String(e?.message??e);
-    clearScanTimer();
+    if(stackRecovery.enabled)clearScanTimer();
     scheduleStackRecovery();
     return true;
   }

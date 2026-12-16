@@ -102,3 +102,48 @@ test('host emits on update and watches disk build (source contract)', () => {
   assert.match(bg, /gameTabCandidates\(await chrome\.debugger\.getTargets\(\)\)/);
   assert.match(bg, /setBadgeText/);
 });
+
+test('generated edge core exports every core.* background uses', () => {
+  const vm = require('node:vm');
+  const coreSrc = fs.readFileSync(path.join(__dirname, '../../edge-addon/core.js'), 'utf8');
+  const sandbox = { self: {}, console, setTimeout, clearTimeout, setInterval, clearInterval };
+  vm.createContext(sandbox);
+  vm.runInContext(coreSrc, sandbox);
+  const core = sandbox.self.KVPV_EDGE_CORE;
+  assert.ok(core, 'KVPV_EDGE_CORE exported');
+  const bg = fs.readFileSync(path.join(__dirname, '../../edge-addon/background.js'), 'utf8');
+  const used = [...new Set([...bg.matchAll(/\bcore\.(\w+)\s*\(/g)].map((m) => m[1]))];
+  assert.ok(used.length >= 3);
+  for (const name of used) assert.equal(typeof core[name], 'function', 'core.' + name + ' exported');
+});
+
+test('verified digest covers esm/data and config build inputs', () => {
+  const { sourceDigest } = require('../../live/verified.cjs');
+  const root = tmpRoot();
+  for (const d of ['esm/data', 'config', 'tools', 'windows-app']) fs.mkdirSync(path.join(root, d), { recursive: true });
+  fs.writeFileSync(path.join(root, 'windows-app/control-schema.json'), '{}');
+  fs.writeFileSync(path.join(root, 'tools/generate-module-scenarios.cjs'), 'x');
+  fs.writeFileSync(path.join(root, 'esm/data/skill-catalog.generated.mjs'), 'a');
+  fs.writeFileSync(path.join(root, 'config/module-scenarios.json'), '{}');
+  const d1 = sourceDigest(root);
+  fs.writeFileSync(path.join(root, 'esm/data/skill-catalog.generated.mjs'), 'b');
+  assert.notEqual(sourceDigest(root), d1, 'skill-catalog change changes digest');
+  const d2 = sourceDigest(root);
+  fs.writeFileSync(path.join(root, 'config/module-scenarios.json'), '{"x":1}');
+  assert.notEqual(sourceDigest(root), d2, 'config change changes digest');
+});
+
+test('approval expires after TTL; lock stale-steal', () => {
+  const { approvalDecision, acquireUpdateLock, APPROVAL_TTL_MS } = require('../../live/update-approval.cjs');
+  const now = 1800000000000;
+  assert.equal(approvalDecision({ remoteHead: SHA, approvedFileContent: SHA + '@' + now, now }).approved, true);
+  assert.equal(approvalDecision({ remoteHead: SHA, approvedFileContent: SHA + '@' + (now - APPROVAL_TTL_MS - 1), now }).via, 'approval_expired');
+  assert.equal(approvalDecision({ remoteHead: SHA, approvedFileContent: SHA, now, approvedFileMtimeMs: now - APPROVAL_TTL_MS - 1 }).approved, false);
+  const root = tmpRoot();
+  fs.mkdirSync(path.join(root, '.kvpv-live'), { recursive: true });
+  fs.writeFileSync(path.join(root, '.kvpv-live', 'update.lock'), process.pid + '@' + (Date.now() - 31 * 60 * 1000));
+  // same pid but stale timestamp from a previous life: still ours, no steal needed
+  const release = acquireUpdateLock(root);
+  assert.equal(typeof release, 'function');
+  release();
+});

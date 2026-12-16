@@ -9,7 +9,7 @@ if(!manifest.key){manifest.key=crypto.generateKeyPairSync('rsa',{modulusLength:2
 
 const source=fs.readFileSync(path.join(__dirname,'live/core.cjs'),'utf8');
 
-const core=source.slice(source.indexOf('function gameURL('),source.indexOf('module.exports='))+'\nself.KVPV_EDGE_CORE={GameBridge,gameURL};\n';
+const core=source.slice(source.indexOf('function gameURL('),source.indexOf('module.exports='))+'\nself.KVPV_EDGE_CORE={GameBridge,gameURL,gameTabCandidates};\n';
 
 new vm.Script(core);fs.writeFileSync(path.join(dir,'core.js'),core);
 

@@ -1359,7 +1359,6 @@ export function initialize() {
       [102, { name: 'Linh Thú – Pháp Trận Trận', module: 'esm/01-red-dot-module.mjs', route: 'native mgcLv(id) trên pháp trận đã kích hoạt; kiểm tra vật liệu/SVIP và chờ ACK', automatic: true }],
       [103, { name: 'Linh Thú – Pháp Trận Cục', module: 'esm/01-red-dot-module.mjs', route: 'native mgcLv(id) trên pháp trận đã kích hoạt; kiểm tra vật liệu/SVIP và chờ ACK', automatic: true }],
       [104, { name: 'Linh Thú – Pháp Trận Tuyệt', module: 'esm/01-red-dot-module.mjs', route: 'native mgcLv(id) trên pháp trận đã kích hoạt; kiểm tra vật liệu/SVIP và chờ ACK', automatic: true }],
-      [1, { name: 'Bồi dưỡng Linh Thú', module: '', route: 'tắt theo chính sách người dùng', automatic: false }],
       [193, { name: 'Tứ Tượng có nhánh có thể tăng', module: '', route: 'Thanh Long, Bạch Hổ, Chu Tước hoặc Huyền Vũ đủ tăng sao, thiền định hoặc bồi dưỡng; tăng cấp luôn tắt', automatic: false }],
       [195, { name: 'Thánh Trang – Dung Luyện', module: 'esm/01-red-dot-module.mjs', route: 'native getSmeltRank + oneKeySmelt; omit gold protected items and wait for server inventory ACK', automatic: true }],
       [199, { name: 'Tứ Tượng Thanh Long có thể tăng sao', module: '', route: 'tính năng 303 mở, còn sao kế và đủ điều kiện; tăng cấp luôn tắt', automatic: false }],
@@ -1379,7 +1378,6 @@ export function initialize() {
       [371, { name: 'Nhiệm vụ giai đoạn Cửu Tiêu Lệnh', module: 'esm/01-red-dot-module.mjs', route: 'chỉ nhận nhiệm vụ trạng thái 1 bằng Ttmx([id]); không tự đi tới mục tiêu', automatic: true }],
       [372, { name: 'Nhiệm vụ mùa Cửu Tiêu Lệnh', module: 'esm/01-red-dot-module.mjs', route: 'chỉ nhận nhiệm vụ trạng thái 1 bằng Tqjh([id]); không tự đi tới mục tiêu', automatic: true }],
       [373, { name: 'Gói EXP Cửu Tiêu Lệnh', module: '', route: 'yêu cầu trạng thái vàng; tắt theo yêu cầu không nạp/tiêu KNB', automatic: false }],
-      [375, { name: 'Tiên Duyên – Nhiệm vụ cả đời', module: 'esm/01-red-dot-module.mjs', route: 'chỉ nhận nhiệm vụ loại 2 đã hoàn thành và chờ task-list ACK', automatic: true }],
       [695, { name: 'Tiên nhân thường mạnh hơn đang mặc', module: '', route: 'túi hoặc kỹ năng không phải nhẫn có lực chiến cao hơn món yếu nhất; không tự thay', automatic: false }],
       [999, { name: 'Túi còn trang bị tiên nhân có dữ liệu phụ', module: '', route: 'túi loại 8 còn món có mảng dữ liệu phụ; không tự thao tác', automatic: false }],
     ]);
@@ -1575,7 +1573,7 @@ export function initialize() {
           const current = redCatalog.get(id);
           const handler = plugin.verified === true;
           const needsHandlerRoute = /chưa có handler/i.test(current?.route || '');
-          const policyOff = /tắt theo chính sách người dùng|luôn tắt/i.test(current?.route || '');
+          const policyOff = /tắt (?:cứng )?theo chính sách người dùng|luôn tắt/i.test(current?.route || '');
           redCatalog.set(id, {
             name: current?.name || plugin.name || 'Tác vụ đã đăng ký',
             module: current?.module || module,
@@ -3716,7 +3714,7 @@ export function initialize() {
         return m ? JSON.stringify([m.weekAwdState, m.rewardList, m.bigRewardList]) : '';
       },
       state() {
-        const m = W._Ba?._Be?._Pe?.ins, rpc = W._Ba?._n1?._t1?._U_t?.ins;
+        const m = W._Ba?._Be?._Pe?.ins, rpc = W._Ba?._Be?._Sln?.ins ?? W._Ba?._Be?._Sln; // weekly controller (client), not expedition _n1
         if (!m || !rpc) return { ready: false, reason: 'waiting_weekly_activity_data' };
         if (api.isActive(958) && Number(m.weekAwdState) === 1) {
           return { ready: true, redId: 958, key: 'weekAward', snapshot: this.snapshot(),
@@ -3736,7 +3734,9 @@ export function initialize() {
           // window as serverMs() in 03-daily-core: >1e12 and within 12h of local.
           const sv = Number(W._Sa?.svrTime);
           const svMs = Number.isFinite(sv) && sv > 1e12 && Math.abs(sv - Date.now()) <= 12 * 3600000 ? sv : Date.now();
-          const weekday = Number(new Date(svMs).getDay()) || 7;
+          // Weekday in Asia/Saigon, not PC timezone.
+          const wdName = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Ho_Chi_Minh', weekday: 'short' }).format(new Date(svMs));
+          const weekday = { Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7 }[wdName] || 7;
           const weekCard = W._Ba?._MJ?._xJ?.ins?.hasWeekCard?.() === true;
           const row = (Array.isArray(m.rewardList) ? m.rewardList : []).find(__captureESMFunction((__esmLocal526 = (x => {
             const state = Number(x?.[1]);
@@ -5243,7 +5243,7 @@ export function initialize() {
     __esmLocal298 = tombBossDayKey;
 
     function tombBossLoadDay(T) {
-      const key = tombBossDayKey(); if (T.dayKey === key) return;
+      const key = logicDayKey(); if (T.dayKey === key) return;
       T.dayKey = key; T.blockedBosses = new Set(); T.activeBoss = null;
       try { T.attempts = Math.max(0, Math.min(2, Number(W.localStorage.getItem('kvpv_tomb_boss_attempts_' + String(W.__KVPV_OWN_ACTOR_ID || '') + '_' + key)) || 0)); } catch { T.attempts = 0; }
     }
@@ -5260,7 +5260,7 @@ export function initialize() {
         controller = W._Ba?._sst?._Cht?.inst, sceneType = tombBossSceneType();
       T.blocking = false; tombBossLoadDay(T);
       if (T.pending) {
-        if (sceneType === 62) { T.activeBoss = T.pending.bossId; T.pending = null; T.blocking = true; T.reason = 'fighting_tracked_red_dot_boss'; S.confirmed++; }
+        if (sceneType === 62) { T.activeBoss = T.pending.bossId; T.pending = null; T.blocking = true; T.reason = 'fighting_tracked_red_dot_boss'; S.confirmed++; tombBossSaveAttempt(T); } // attempt counts on entry ACK, not on send
         else if (Date.now() - T.pending.at > 45000) { T.blockedUntil = T.blockedUntil || {}; T.blockedUntil[T.pending.bossId] = Date.now() + 180000; T.pending = null; T.reason = 'entry_timeout_no_retry'; }
         else { T.blocking = true; T.reason = 'waiting_tomb_boss_entry'; return; }
       }
@@ -5276,17 +5276,17 @@ export function initialize() {
         Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0) || __getKVPV2()?.beforeTask?.() === true ||
         W._Ba?._rJ?._O$?.ins?.isDead === true || W.KVPV?.core?.scene?.status?.()?.owner) { T.reason = 'waiting_safe_tomb_boss_context'; return; }
       if (model.isopen === false) { T.reason = 'tomb_boss_not_open'; return; }
-      if (Number(model.activeExitCopyTime) > 0 && Date.now() < Number(model.activeExitCopyTime) + 60000) { T.reason = 'tomb_boss_exit_cooldown'; return; }
+      if (Number(model.activeExitCopyTime) > 0 && Number(W._Sa?.svrTime||Date.now()) < Number(model.activeExitCopyTime) + 60000) { T.reason = 'tomb_boss_exit_cooldown'; return; }
       T.blockedUntil = T.blockedUntil || {};
       let target = null;
       for (let layer = 1; layer <= 3; layer++) {
         const rows = cfg.getCfgsByLayer(layer);
         for (const row of Array.isArray(rows) ? rows : []) {
-          const bossId = Number(row?.[3]), tmNum = Number(model.tmNum);
+          const bossId = Number(row?.[3]), tmNum = Number(bag.tmNum);
           if (!Number.isSafeInteger(bossId) || bossId <= 0 || !Number.isSafeInteger(Number(row?.[0])) ||
             !Number.isSafeInteger(Number(row?.[1])) || Number(row[1]) < 1) continue;
           if (Date.now() < Number(T.blockedUntil[bossId] || 0)) continue;
-          if (Number.isFinite(tmNum) && (tmNum < Number(row[12] || 0) || (Number(row[13]) > 0 && tmNum > Number(row[13])))) continue;
+          if (Number.isFinite(tmNum) && tmNum < Number(row[12] || 0)) continue; // client checkOneRDByBossid has no upper bound
           let red = false; try { red = model.checkOneRDByBossid(bossId) === true; } catch (e) { __getKVPV14()?.diagnostics?.record?.(e); }
           if (red && (!target || Number(row[1]) > Number(target.row[1]))) target = { bossId, layer, row };
         }
@@ -5297,7 +5297,6 @@ export function initialize() {
       try {
         if (typeof model.setSceneInfo === 'function') model.setSceneInfo(Number(target.row[1]));
         controller.rqEtScene(Number(target.row[0]), Number(target.row[1]), [], 0, target.bossId);
-        T.attempts++; tombBossSaveAttempt(T);
       } catch (e) { T.pending = null; T.blocking = false; T.blockedUntil[target.bossId] = Date.now() + 180000; T.reason = 'native_entry_error_backoff'; S.lastError = String(e); }
     }
     __esmLocal302 = runTombBoss;
@@ -5312,7 +5311,16 @@ export function initialize() {
       try { split = model.getSplitRewards; } catch { return { ready: false, reason: 'split_probe_error' }; }
       const rows = Array.isArray(split?.[1]) ? split[1] : [];
       const rewardRows = Array.isArray(split?.[0]) ? split[0] : [];
-      const dissolveIds = rows.map(__captureESMFunction((__esmLocal304 = (row => Number(row?.[2]))), "")).filter(__captureESMFunction((__esmLocal305 = (id => Number.isSafeInteger(id) && id > 0)), ""));
+      // Never dismantle a piece better than equipped: client getSplitRewards
+      // includes every 1-star bag piece; getBestEquips(13) is the wear-first
+      // set (red 827). Exclude those uids from the dissolve list.
+      let bestUids = new Set();
+      try {
+        const best = model.getBestEquips?.(13);
+        const list = Array.isArray(best) ? best : (best && typeof best === 'object' ? Object.values(best) : []);
+        for (const item of list) { const uid = Number(item?.[2] ?? item?.uid ?? item?.id); if (Number.isSafeInteger(uid) && uid > 0) bestUids.add(uid); }
+      } catch (e) { __getKVPV14()?.diagnostics?.record?.(e); }
+      const dissolveIds = rows.map(__captureESMFunction((__esmLocal304 = (row => Number(row?.[2]))), "")).filter(__captureESMFunction((__esmLocal305 = (id => Number.isSafeInteger(id) && id > 0 && !bestUids.has(id))), ""));
       let dissolveConfig;
       try { dissolveConfig = W._ft?._Cji?.ins?.getResolveCfgByScls?.(2102, 401)?.[0]; } catch (e) { __getKVPV14()?.diagnostics?.record?.(e); }
       const levels = [];
@@ -6613,7 +6621,7 @@ export function initialize() {
           automatic: true, handler: __captureESMFunction((__esmLocal391 = (() => runThanhVanMeditation(id))), "handler")
         });
       }
-      if (dispatch) for (const id of [36, 37, 44, 377]) register(id, {
+      if (dispatch) for (const id of [36, 37, 44]) register(id, {
         name: ({ 36: 'Boss Nhóm', 37: 'Yêu Vương', 44: 'Boss Mãn Hoang', 53: 'Phó bản EXP', 377: 'Phó Bản Tiên Duyên' })[id],
         module: 'esm/03-daily-core.mjs', route: id === 44 ? 'red dot 44; game getMaxCCEnter() chọn tầng cao nhất đã mở, chỉ dùng thể lực sẵn có, đánh boss còn sống rồi thoát; không mua lượt/KNB' : id === 377 ? 'red dot 377; tối đa hai lượt server đang cấp, không gộp và không mua lượt; chờ xác nhận mỗi lượt' : 'red-dot dispatch through verified task handler', automatic: true,
         handler: __captureESMFunction((__esmLocal392 = (() => dispatch.call(tasks?.dispatch === dispatch ? tasks : daily, id))), "handler")
