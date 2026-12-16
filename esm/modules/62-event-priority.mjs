@@ -305,6 +305,7 @@ function hold(){
     phase:reservation.phase,time:reservation.time,end:Number.isFinite(Number(reservation.end))?Number(reservation.end):null,
     minutesUntil:reservation.minutesUntil??null,
     priority:Number.isFinite(Number(reservation.priority))?Number(reservation.priority):null,
+    dateKey:new Date(serverMs()+7*3600000).toISOString().slice(0,10),
     mode:reservation.requiresManualEntry===true?'manual':'auto',
     requiresManualEntry:reservation.requiresManualEntry===true}:null;
   try{const bm=globalThis.KVPV_BOT_MANAGER;
@@ -335,6 +336,7 @@ function yieldStage(event=hold()){
    catch(e){S.lastError=String(e);note('tq_combat_stop_error',event.key);}
  }
  const wasAuto=m.auto===true;
+ if(!wasAuto&&S.pausedAuto){W.KVPV_STAGE_AUTO?.request?.(m,'62-event-priority',false,{priority:85,ttlMs:180000});}
  if(wasAuto){
   // No cross-scene restoration: only a native stage-auto that we actually paused.
   if(inside){S.pending={actor,map,eventKey:event.key,at:Date.now()};if(!watch())cancel('cannot_monitor_manual_input');}
@@ -470,7 +472,7 @@ function enterOpening(event){
  if(state.attempts>=ENTRY.maxAttempts){
   // Safety valve only: keep a slow retry instead of giving up while the window
   // is still open, because missing a timed event cannot be undone.
-  state.nextRetryAt=now+ENTRY.retryMaxMs;state.lastReason='entry_retry_slow';S.reason='entry_retry_slow';return;
+  state.attempts=0;state.nextRetryAt=now+ENTRY.retryMaxMs;state.lastReason='entry_retry_slow';S.reason='entry_retry_slow';return;
  }
  const plan=entryPlan(event);
  if(!plan){S.reason='no_verified_entry_for_'+event.key;return;}

@@ -968,7 +968,7 @@ __esmLocal61=installBasicGuard;
       if(combat.isValidTarget?.()!==true||combat.isValidRange?.()!==true){B.reason='native_range';return;}
       if(typeof selector?._f7t!=='function'){B.reason='waiting_ready_skill_thuong_or_tuyet_hoc';return;}
       const skill=Number(W.KVPV_MAP_SKILL_SWEEP?.(selector,B.sweep)??-1);
-      if(skill<=0||W.KVPV_MAP_SKILL_SWEEP_COMMIT?.(B.sweep,skill)!==true||combat.target!==target||!basicCombatReady(target)){B.reason='selector_changed';return;}
+      if(skill<=0||combat.target!==target||!basicCombatReady(target)||W.KVPV_MAP_SKILL_SWEEP_COMMIT?.(B.sweep,skill)!==true){B.reason='selector_changed';return;}
       if(W.KVPV_SKILL_CAST_VERIFY?.cast)W.KVPV_SKILL_CAST_VERIFY.cast(skill,target,combat,'23-beast-island');else combat.combat(skill);W.KVPV_MAP_SKILL_SWEEP_CASTED?.(skill);W.KVPV_GAP_SKILL_RETREAT?.(role,target,skill);B.casts++;B.reason='cast_'+skill;
     }catch(e){S.lastError=String(e?.message||e);B.reason='error';}
   }

@@ -324,8 +324,8 @@ export function createHookChain(){
 export function createStageAutoGate({now=Date.now,canRestore=null}={}){
   if(typeof now!=='function')throw new TypeError('Invalid stage auto gate options');
   const validOwner=value=>typeof value==='string'&&/^[a-z0-9._:-]{1,64}$/i.test(value);
-  let holder=null,generation=0;
-  const live=()=>{if(holder&&holder.until<=now())holder=null;return holder;};
+  let holder=null,expiredHolder=null,generation=0;
+  const live=()=>{if(holder&&holder.until<=now()){expiredHolder=holder;holder=null;}return holder;};
 
   function request(model,owner,value,{priority=50,ttlMs=15000,force=false}={}){
     if(!model||typeof model!=='object'||!validOwner(owner)||typeof value!=='boolean')
@@ -343,15 +343,25 @@ export function createStageAutoGate({now=Date.now,canRestore=null}={}){
     }
     const changed=model.auto!==value;
     if(changed||force){try{model.auto=value;}catch(_){return {ok:false,reason:'stage_auto_write_error'};}}
-    holder={owner,value,priority:prio,until:now()+ttl,generation:++generation};
+    holder={owner,value,priority:prio,until:now()+ttl,generation:++generation};expiredHolder=null;
     return {ok:true,owner,value,changed,generation,
       preempted:current&&current.owner!==owner?current.owner:null};
   }
 
   function release(owner,model,restoreValue){
     const current=live();
+    // Holder expired during a long activity (>ttl): the pause owner is still
+    // the only one who may restore, provided nobody else holds the gate now.
+    if(!current&&holder===null&&expiredHolder?.owner===owner){
+      const saved=expiredHolder;expiredHolder=null;
+      if(model&&typeof restoreValue==='boolean'&&model.auto!==restoreValue&&
+         (typeof canRestore!=='function'||canRestore(model,owner)!==false)){
+        try{model.auto=restoreValue;}catch(_){return false;}
+      }
+      return true;
+    }
     if(!current||current.owner!==owner)return false;
-    holder=null;
+    holder=null;expiredHolder=null;
     // A late restore must not resurrect auto over a manual-off / event hold
     // that arrived while this owner was pausing the stage.
     if(model&&typeof restoreValue==='boolean'&&model.auto!==restoreValue&&
@@ -367,7 +377,7 @@ export function createStageAutoGate({now=Date.now,canRestore=null}={}){
       expiresInMs:Math.max(0,current.until-now())}:{holder:null};
   }
 
-  function reset(){holder=null;}
+  function reset(){holder=null;expiredHolder=null;}
 
   return Object.freeze({request,release,status,reset});
 }

@@ -1127,6 +1127,7 @@ __esmLocal26=tvFail;
 __esmLocal27=tuVuotObserve;
 
   function tuVuotIdle() {
+    if(__getKVPV3()?.hold?.())return false;
     if (window.KVPV?.core?.scene?.can?.('stage')===false) return false;
     if(__getKVPV5()?.blocking?.())return false; // wait for safe equipment ACK
     if(!C.enableTuVuot||tuVuot.stopped)return false;
@@ -4378,6 +4379,7 @@ __esmLocal242=dispatchFixedWindowV102;
     if (t < idleUntil) return;
     // V10.2: time-critical existing native entry points run before untimed HH.
     if(dispatchFixedWindowV102(t,c))return;
+    if(__getKVPV3()?.hold?.())return;
     
     
     const hhHold=scene()===17?null:window.KVPV?.timeline?.reservation?.({
