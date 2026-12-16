@@ -30,7 +30,7 @@ const DEFAULT_PORT = 3940;
 const HEARTBEAT_TIMEOUT_MS = 2 * 60 * 1000;
 const PRESETS = new Set(['tq_only', 'activities_on', 'all_off', 'all_on', 'daily_only', 'boss_only']);
 const SKILL_CODES = new Set(['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'KeyQ']);
-const KEYS = new Set(['Escape', 'Enter', 'Space', 'Tab', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyE', 'KeyR', 'KeyQ', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5']);
+const KEYS = new Set(['Escape', 'Enter', 'Space', 'Tab', 'KeyF', 'KeyE', 'KeyR', 'KeyQ', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5']);
 
 // ---------- bind policy ----------
 function isLoopback(ip) {

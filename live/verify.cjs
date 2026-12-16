@@ -27,11 +27,14 @@ async function main(){
 
   if(hit){console.log('CACHED '+hit.build);return;}
 
-  let fd;try{fd=fs.openSync(lock,'wx');fs.writeFileSync(fd,String(process.pid));fs.closeSync(fd);}
+  let fd;try{fd=fs.openSync(lock,'wx');fs.writeFileSync(fd,JSON.stringify({pid:process.pid,startedAt:Date.now()}));fs.closeSync(fd);}
 
   catch(e){if(e.code!=='EEXIST')throw e;
 
-   try{const pid=Number(fs.readFileSync(lock,'utf8'));if(Number.isSafeInteger(pid)&&pid>0){try{process.kill(pid,0);}catch(error){if(error.code==='ESRCH')fs.unlinkSync(lock);}}}catch(_){}
+   try{const raw=fs.readFileSync(lock,'utf8');let pid=Number(raw),startedAt=0;try{const j=JSON.parse(raw);pid=Number(j.pid);startedAt=Number(j.startedAt)||0;}catch(_){}
+    const stale=startedAt>0&&Date.now()-startedAt>10*60*1000;
+    if(stale)fs.unlinkSync(lock);
+    else if(Number.isSafeInteger(pid)&&pid>0){try{process.kill(pid,0);}catch(error){if(error.code==='ESRCH')fs.unlinkSync(lock);}}}catch(_){}
 
    await pause();continue;
 
@@ -45,7 +48,7 @@ async function main(){
 
    await new Promise((resolve,reject)=>execFile(process.execPath,[path.join(root,'build.cjs')],
 
-    {cwd:root,windowsHide:true,maxBuffer:1024*1024},(error,stdout,stderr)=>{
+    {cwd:root,windowsHide:true,maxBuffer:1024*1024,timeout:180000,killSignal:'SIGKILL'},(error,stdout,stderr)=>{
       if(!error){resolve();return;}
       reject(Error(String(stderr||stdout||error.message).slice(-800)));
     }));
@@ -56,7 +59,7 @@ async function main(){
    const artifact=record(root,digest);
    console.log('BUILT '+artifact.build);return;
 
-  }finally{try{if(fs.readFileSync(lock,'utf8')===String(process.pid))fs.unlinkSync(lock);}catch(_){}}
+  }finally{try{const j=JSON.parse(fs.readFileSync(lock,'utf8'));if(Number(j.pid)===process.pid)fs.unlinkSync(lock);}catch(_){}}
 
  }
 
