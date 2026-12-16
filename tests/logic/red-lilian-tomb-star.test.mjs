@@ -24,3 +24,15 @@ test('star stall downgrades tier cap and backs off instead of instant re-entry',
   assert.match(s,/t-starFightSince>180000/);assert.match(s,/starTierCap=Math\.max\(1/);
   assert.match(s,/due\.tinhthan=t\+600000/);
 });
+test('lilian planner guarantees 300 without chat/arena/spend/no-touch',()=>{
+  const s=read('esm/modules/88-lilian-team-rewards.mjs');
+  assert.match(s,/freeTotalExcludingSpendAndNoTouch:470/);
+  assert.match(s,/guaranteedWithoutChatArena:reachableWithoutGaps>=300/);
+  assert.match(s,/1003:'chat_manual_only'/);
+  assert.match(s,/1025:'arena_executor_unverified'/);
+  // arithmetic: points table minus 1002/1008/1009 = 470, minus chat/arena = 440
+  const pts={1001:10,1002:20,1003:10,1004:10,1005:10,1006:10,1007:10,1008:10,1009:10,1010:20,1011:20,1012:30,1013:30,1014:30,1015:30,1016:30,1017:30,1018:30,1019:20,1020:20,1021:20,1022:30,1023:20,1024:30,1025:20};
+  const sum=ids=>Object.entries(pts).filter(([id])=>!ids.includes(Number(id))).reduce((a,[,v])=>a+v,0);
+  assert.equal(sum([1002,1008,1009]),470);
+  assert.equal(sum([1002,1008,1009,1003,1025]),440);
+});

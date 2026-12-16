@@ -35,14 +35,14 @@ function git(args,options={}){
 function node(args,timeout=180000){return execFileSync(process.execPath,args,{cwd:root,encoding:'utf8',timeout,maxBuffer:2*1024*1024,stdio:['ignore','pipe','pipe']}).trim();}
 function pidAlive(pid){if(!Number.isSafeInteger(pid)||pid<1)return false;try{process.kill(pid,0);return true;}catch(e){return e.code==='EPERM';}}
 function acquireInstance(){
- try{const fd=fs.openSync(processLock,'wx');fs.writeFileSync(fd,String(process.pid));fs.closeSync(fd);return true;}
+ try{const fd=fs.openSync(processLock,'wx');fs.writeFileSync(fd,process.pid+'@'+Date.now());fs.closeSync(fd);return true;}
  catch(e){if(e.code!=='EEXIST')throw e;
-  try{const old=Number(fs.readFileSync(processLock,'utf8'));if(pidAlive(old)){writeStatus('already_running',`PID ${old}`);return false;}}catch(_){}
+  try{const parts=fs.readFileSync(processLock,'utf8').trim().split('@');const old=Number(parts[0]);const stale=Number(parts[1])>0&&Date.now()-Number(parts[1])>24*60*60*1000;if(pidAlive(old)&&!stale){writeStatus('already_running',`PID ${old}`);return false;}}catch(_){}
   try{fs.unlinkSync(processLock);}catch(_){}
-  try{const fd=fs.openSync(processLock,'wx');fs.writeFileSync(fd,String(process.pid));fs.closeSync(fd);return true;}catch(_){return false;}
+  try{const fd=fs.openSync(processLock,'wx');fs.writeFileSync(fd,process.pid+'@'+Date.now());fs.closeSync(fd);return true;}catch(_){return false;}
  }
 }
-function release(){try{if(fs.readFileSync(processLock,'utf8')===String(process.pid))fs.unlinkSync(processLock);}catch(_){}}
+function release(){try{if(fs.readFileSync(processLock,'utf8').trim().split('@')[0]===String(process.pid))fs.unlinkSync(processLock);}catch(_){}}
 let checking=false,closed=false;
 function check(){
  if(checking||closed)return;
@@ -52,7 +52,13 @@ function check(){
   // Shared with live/git-autoupdate.cjs: the two updaters must never race.
   releaseUpdateLock=acquireUpdateLock(root);
   if(!releaseUpdateLock){writeStatus('busy','Một updater khác đang chạy (update.lock)');return;}
-  if(fs.existsSync(maintenance)){writeStatus('paused','KVPV maintenance.lock exists');return;}
+  if(fs.existsSync(maintenance)){
+   // Orphaned maintenance lock (holder killed mid-merge) must not pause
+   // updates forever: stale after 30 minutes.
+   let stale=false;try{stale=Date.now()-fs.statSync(maintenance).mtimeMs>30*60*1000;}catch(_){}
+   if(!stale){writeStatus('paused','KVPV maintenance.lock exists');return;}
+   try{fs.unlinkSync(maintenance);}catch(_){}
+  }
   if(git(['rev-parse','--is-inside-work-tree'])!=='true')throw Error('Thư mục chưa phải Git repository');
   // Pin the source: only the real KVPV repo, only main. A changed remote URL
   // or a branch tracking something else must never feed code to this machine.
@@ -106,7 +112,11 @@ function check(){
   // Release lock before verify: build.cjs explicitly refuses to run with this lock held.
   fs.unlinkSync(maintenance);ownedMaintenance=false;
   writeStatus('pulled',`branch=${branch}; ${head.slice(0,12)} -> ${remote.slice(0,12)}; checking`);
-  try{const result=node([path.join(root,'live','verify.cjs')]);clearPending(root);clearFailedUpdate(root);consumeApproval(root,remote);writeStatus('verified',`${remote.slice(0,12)}: ${result.slice(-500)}`);}
+  try{const result=node([path.join(root,'live','verify.cjs')]);
+   // Same gate as the native-host updater: logic/security tests must pass
+   // before the update counts as verified; failure rolls back + quarantines.
+   node(['--test','tests/logic/','tests/security/'],300000);
+   clearPending(root);clearFailedUpdate(root);consumeApproval(root,remote);writeStatus('verified',`${remote.slice(0,12)}: ${result.slice(-500)}`);}
   catch(e){
     // Verify failed: roll the tree back to the previous commit so the broken
     // (or hostile) code is not left as HEAD for the next host build. Only

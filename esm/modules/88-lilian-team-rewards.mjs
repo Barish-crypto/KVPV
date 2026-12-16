@@ -182,8 +182,21 @@ __esmLocal20=stop;
       .filter(x=>![1008,1009].includes(x.id));
     let projected=points;const nextCheap=[];
     for(const x of plan){if(projected>=300)break;nextCheap.push(x);projected+=x.points;}
+    // Guarantee arithmetic: free tasks excluding the 200NB spend task (1002)
+    // and the no-touch cultivation tasks (1008/1009) total 470, so 300 is
+    // reachable without chat (1003, speaking for the user: manual only) and
+    // without arena (1025, executor unverified) as long as the timed/material
+    // tasks run. Name the blocker per missing task instead of a vague short.
+    const BLOCKER={1003:'chat_manual_only',1025:'arena_executor_unverified',
+      1019:'timed_window',1020:'timed_window',1022:'timed_window',1023:'timed_window',1024:'timed_window',
+      1004:'material',1005:'material',1006:'material',1007:'material'};
+    const blockers=plan.map(x=>({id:x.id,points:x.points,blocker:BLOCKER[x.id]||'activity_owner'}));
+    const reachableWithoutGaps=points+plan.filter(x=>![1003,1025].includes(x.id)).reduce((a,x)=>a+x.points,0);
     return {points,target:300,projected,nextCheap,missingCheapFree:missing.slice(0,8),spendTaskExcluded:1002,
-      reason:points>=300?'target_reached':projected>=300?'plan_reaches_300':'plan_short_check_windows_materials'};
+      noTouchExcluded:[1008,1009],freeTotalExcludingSpendAndNoTouch:470,
+      reachableWithoutChatArena:reachableWithoutGaps,guaranteedWithoutChatArena:reachableWithoutGaps>=300,
+      blockers,
+      reason:points>=300?'target_reached':reachableWithoutGaps>=300?'plan_reaches_300_without_chat_arena':projected>=300?'plan_reaches_300':'plan_short_check_windows_materials'};
   }
   function status(){return {enabled:S.enabled,actor,reason:S.reason,lilian:lilianProgress(),locks:[...S.locks.entries()],
     sentLastHour:S.sentAt.filter(x=>t()-(Number.isFinite(x)?x:x.at)<60*60*1000).length,acked:S.acked,

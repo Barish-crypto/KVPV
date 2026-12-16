@@ -9,6 +9,10 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 
 const CDP = process.env.KVPV_CDP || 'http://127.0.0.1:9222';
+
+// Never trust webSocketDebuggerUrl from /json/list blindly (port squatting).
+function isLocalCdpWs(u){try{const x=new URL(u);const port=Number(new URL(CDP).port||9222);
+  return x.protocol==='ws:'&&(x.hostname==='127.0.0.1'||x.hostname==='localhost')&&Number(x.port)===port&&x.pathname.startsWith('/devtools/page/');}catch(_){return false;}}
 const { gameURL } = require('../live/core.cjs');
 const ARG = process.argv[2];
 const MODE = ARG === '--restore' ? 'restore' : ARG === '--plan' ? 'plan' : 'night';
@@ -104,7 +108,7 @@ function nightProfile(desired) {
 async function main() {
   fs.mkdirSync(OUT, { recursive: true });
   const targets = (await (await fetch(CDP + '/json/list')).json())
-    .filter(target => target.type === 'page' && gameURL(target.url));
+    .filter(target => target.type === 'page' && gameURL(target.url) && isLocalCdpWs(target.webSocketDebuggerUrl));
   if (!targets.length) throw new Error('no game tab on ' + CDP);
   const results = [];
   for (const target of targets) {

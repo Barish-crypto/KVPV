@@ -11,7 +11,9 @@ function escapeText(value) {
 }
 
 async function api(url, options = {}) {
-  const response = await fetch(url, { cache: 'no-store', ...options });
+  const token = document.querySelector('meta[name="kvpv-token"]')?.content || '';
+  const headers = { ...(options.headers || {}), 'x-kvpv-token': token };
+  const response = await fetch(url, { cache: 'no-store', ...options, headers });
   const data = await response.json();
   if (!response.ok || data.ok !== true) {
     const error = new Error(data.error || `HTTP ${response.status}`);

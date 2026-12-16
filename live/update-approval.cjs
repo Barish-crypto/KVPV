@@ -29,11 +29,23 @@ function shaMatches(approved, remoteHead) {
 }
 
 // Pure decision, separated from IO so it can be unit-tested.
-function approvalDecision({ remoteHead, env = {}, approvedFileContent = '' }) {
+const APPROVAL_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+function approvalDecision({ remoteHead, env = {}, approvedFileContent = '', now = Date.now(), approvedFileMtimeMs = null }) {
   if (String(env.KVPV_UPDATE_AUTO || '') === '1') return { approved: true, via: 'env_auto_opt_in' };
   if (shaMatches(env.KVPV_APPROVED_UPDATE, remoteHead)) return { approved: true, via: 'env_approved_sha' };
-  for (const line of String(approvedFileContent || '').split(/\r?\n/)) {
-    if (shaMatches(line, remoteHead)) return { approved: true, via: 'approved_file' };
+  for (const raw of String(approvedFileContent || '').split(/\r?\n/)) {
+    const line = raw.trim();
+    const at = line.indexOf('@');
+    const sha = at >= 0 ? line.slice(0, at) : line;
+    if (!shaMatches(sha, remoteHead)) continue;
+    // Approvals expire: a SHA approved today must not auto-apply if it only
+    // shows up at the remote head months later. Timestamped lines carry
+    // their own time; legacy bare lines fall back to the file mtime.
+    const stamp = at >= 0 ? Number(line.slice(at + 1)) : approvedFileMtimeMs;
+    if (Number.isFinite(stamp) && stamp > 0 && now - stamp > APPROVAL_TTL_MS) {
+      return { approved: false, via: 'approval_expired' };
+    }
+    return { approved: true, via: 'approved_file' };
   }
   return { approved: false, via: 'pending' };
 }
@@ -53,9 +65,13 @@ function approvalFile(root) {
 }
 
 function checkApproval(root, remoteHead, env = process.env) {
-  let content = '';
-  try { content = fs.readFileSync(approvalFile(root), 'utf8'); } catch (_) {}
-  return approvalDecision({ remoteHead, env, approvedFileContent: content });
+  let content = '', mtimeMs = null;
+  try {
+    const file = approvalFile(root);
+    content = fs.readFileSync(file, 'utf8');
+    mtimeMs = fs.statSync(file).mtimeMs;
+  } catch (_) {}
+  return approvalDecision({ remoteHead, env, approvedFileContent: content, approvedFileMtimeMs: mtimeMs });
 }
 
 function recordPending(root, { from, to }) {
@@ -138,7 +154,7 @@ function consumeApproval(root, sha) {
   const file = approvalFile(root);
   let content = '';
   try { content = fs.readFileSync(file, 'utf8'); } catch (_) { return; }
-  const kept = content.split(/\r?\n/).filter((line) => line.trim() && !shaMatches(line, sha));
+  const kept = content.split(/\r?\n/).filter((line) => line.trim() && !shaMatches(line.trim().split('@')[0], sha));
   try {
     if (kept.length) fs.writeFileSync(file, kept.join('\n') + '\n');
     else fs.unlinkSync(file);
@@ -172,17 +188,24 @@ function acquireUpdateLock(root) {
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const fd = fs.openSync(lock, 'wx');
-      fs.writeFileSync(fd, String(process.pid));
+      const mine = process.pid + '@' + Date.now();
+      fs.writeFileSync(fd, mine);
       fs.closeSync(fd);
       return () => {
-        try { if (fs.readFileSync(lock, 'utf8') === String(process.pid)) fs.unlinkSync(lock); } catch (_) {}
+        try { if (fs.readFileSync(lock, 'utf8') === mine) fs.unlinkSync(lock); } catch (_) {}
       };
     } catch (e) {
       if (e.code !== 'EEXIST') throw e;
-      let old = NaN;
-      try { old = Number(fs.readFileSync(lock, 'utf8')); } catch (_) {}
+      let old = NaN, startedAt = 0;
+      try {
+        const parts = fs.readFileSync(lock, 'utf8').trim().split('@');
+        old = Number(parts[0]); startedAt = Number(parts[1]) || 0;
+      } catch (_) {}
       if (old === process.pid) return () => {};
-      if (pidAlive(old)) return null;
+      // An update cycle is bounded to minutes; a lock older than 30 min is
+      // orphaned (killed holder or reused PID) and must not block forever.
+      const stale = startedAt > 0 && Date.now() - startedAt > 30 * 60 * 1000;
+      if (pidAlive(old) && !stale) return null;
       try { fs.unlinkSync(lock); } catch (_) { return null; }
     }
   }
@@ -198,7 +221,7 @@ function rollbackDecision({ before, merged, currentHead, blockingChanges }) {
   return { rollback: true, reason: 'verify_failed' };
 }
 
-module.exports = {
+module.exports = { APPROVAL_TTL_MS,
   isExpectedRemote,
   approvalDecision,
   checkApproval,

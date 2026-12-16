@@ -14,9 +14,9 @@ function sourceDigest(root){
 
  for(const name of fs.readdirSync(root))if(/^(?:runtime-v1\.js|build(?:-[\w-]+)?\.cjs|rust-toolchain\.toml|package(?:-lock)?\.json)$/.test(name))files.push(name);
 
- files.push('windows-app/control-schema.json');
+ files.push('windows-app/control-schema.json','tools/generate-module-scenarios.cjs');
 
- for(const dir of ['esm','esm/modules','live','android','edge-addon','edge-addon/native']){
+ for(const dir of ['esm','esm/modules','esm/data','live','android','edge-addon','edge-addon/native','config']){
 
   const folder=path.join(root,dir);if(!fs.existsSync(folder))continue;
 

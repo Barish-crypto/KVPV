@@ -107,7 +107,15 @@ async function restoreDesiredTabs(){
 
 }
 
+const attachInFlight=new Map();
 async function attach(tabId){
+  // Per-tab mutex: popup + alarm + attachAll must not race two entries.
+  if(attachInFlight.has(tabId))return attachInFlight.get(tabId);
+  const run=attachInner(tabId).finally(()=>attachInFlight.delete(tabId));
+  attachInFlight.set(tabId,run);
+  return run;
+}
+async function attachInner(tabId){
 
   await desiredTabsReady;
   const tab=await chrome.tabs.get(tabId);
@@ -115,8 +123,7 @@ async function attach(tabId){
   try{targetInfo=(await chrome.debugger.getTargets()).find(t=>t.tabId===tabId&&t.type==='page');}catch(_){}
   if(!core.gameURL(targetInfo?.url||tab.url))throw Error('Chọn tab Kiếm Vũ Phong Vân trên play.choingay.vn/1046 trước.');
 
-  attachConsent=true;desiredTabs.add(tabId);await persistDesiredTabs();
-  if(tabs.has(tabId)){connect();return report(tabs.get(tabId));}
+  if(tabs.has(tabId)){attachConsent=true;desiredTabs.add(tabId);await persistDesiredTabs();connect();return report(tabs.get(tabId));}
 
   try{await chrome.debugger.attach({tabId},'1.3');}
   catch(e){if(!/already attached/i.test(String(e?.message||e)))throw e;
@@ -138,6 +145,9 @@ async function attach(tabId){
 
     await chrome.debugger.sendCommand({tabId},'Target.setAutoAttach',{autoAttach:true,waitForDebuggerOnStart:false,flatten:true});
 
+    // Consent/desired persist only after a successful attach: a failed
+    // attach must not grant rediscovery or leave a desired tab retrying.
+    attachConsent=true;desiredTabs.add(tabId);await persistDesiredTabs();
     connect();if(payload&&profilesReady)schedulePump(0);return report(entry);
 
   }catch(e){await chrome.debugger.detach({tabId}).catch(()=>{});throw e;}
@@ -162,7 +172,7 @@ function connect(){
   nextPort.onDisconnect.addListener(()=>{
     const error=chrome.runtime.lastError?.message;
     if(port!==nextPort)return;
-    port=null;transfer=null;
+    port=null;transfer=null;profilesReady=false;
     if(stableConnectionTimer){clearTimeout(stableConnectionTimer);stableConnectionTimer=null;}
     nativeState=error||'Bộ theo dõi đã ngắt';scheduleNativeReconnect();
   });

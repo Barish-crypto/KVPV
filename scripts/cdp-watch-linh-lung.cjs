@@ -6,6 +6,10 @@ const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..');
 const CDP = process.env.KVPV_CDP || 'http://127.0.0.1:9222';
+
+// Never trust webSocketDebuggerUrl from /json/list blindly (port squatting).
+function isLocalCdpWs(u){try{const x=new URL(u);const port=Number(new URL(CDP).port||9222);
+  return x.protocol==='ws:'&&(x.hostname==='127.0.0.1'||x.hostname==='localhost')&&Number(x.port)===port&&x.pathname.startsWith('/devtools/page/');}catch(_){return false;}}
 const { gameURL } = require('../live/core.cjs');
 const DURATION_MS = Number(process.env.KVPV_WATCH_MS || 300000);
 const INTERVAL_MS = Number(process.env.KVPV_WATCH_INTERVAL_MS || 500);
@@ -63,7 +67,7 @@ function evaluate(ws, expression, contextId) {
 
 async function openGameContexts() {
   const targets = await getJSON(CDP + '/json/list');
-  const tabs = targets.filter(t => t.type === 'page' && gameURL(t.url));
+  const tabs = targets.filter(t => t.type === 'page' && gameURL(t.url) && isLocalCdpWs(t.webSocketDebuggerUrl));
   const sessions = [];
   for (const tab of tabs) {
     const ws = new WebSocket(tab.webSocketDebuggerUrl);

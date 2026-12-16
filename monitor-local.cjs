@@ -425,7 +425,7 @@ async function pollCharacters() {
     const results = await Promise.all(pages.map(async p => {
       const info = await evalExprInTab(p.webSocketDebuggerUrl, EVAL_EXPR);
       if (info) applyProfileState(info, profiles);
-      return info ? { title: p.title || '', url: p.url || '', ...info } : null;
+      return info ? { title: p.title || '', ...info } : null; // no tab url: it carries gg_id
     }));
     return { ok: true, cdpPort: CDP_PORT, latestBuildId: readLatestBuildId(), at: Date.now(), rows: results.filter(Boolean) };
   } catch (e) {
@@ -1298,6 +1298,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 if (require.main === module) {
+  server.on('error', (e) => { console.error('[KVPV Monitor] Không mở được cổng ' + PORT + ': ' + e.message + ' (cổng đang bị process khác chiếm?)'); process.exitCode = 1; });
   server.listen(PORT, '127.0.0.1', () => {
     console.log(`[KVPV Monitor] http://127.0.0.1:${PORT} (CDP port ${CDP_PORT})`);
   });

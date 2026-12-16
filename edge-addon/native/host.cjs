@@ -119,6 +119,9 @@ function start(){if(active){if(current&&!building)emitFull();return;}active=true
      Poll the disk MANIFEST: a new disk build must reach the running tab. */
   const disk=diskBuild();
   if(disk&&current&&disk!==current.build&&!building){state('Phát hiện bản mới trên đĩa '+disk+'; đang nạp vào tab…');build();}
+  // First install / failed first build: current stays null and nothing
+  // retried until a manual detach/attach. Retry with the relay cadence.
+  else if(!current&&!building)build();
   emitSyncState();
  }catch(_){}
  try{const profiles=readDesktopControls(root);if(profiles!==lastProfiles){lastProfiles=profiles;const key=profileKey(profiles);/* The 27 KB profile used to be re-sent over native messaging every second even when unchanged; emitFull() already delivers it on every watch/reconnect, and a real edit changes profileKey. */if(key!==profileSignature)emitProfiles(profiles,key);}}catch(_){}},3000);
