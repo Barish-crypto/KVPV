@@ -106,7 +106,7 @@ test('stage.auto single writer: only 02-scene writes .auto directly', () => {
 
 test('orbit and keeper move through the movement lane', () => {
   const pacing = read('esm/modules/00-skill-pacing.mjs');
-  assert.match(pacing, /forceClaim\('00-skill-pacing-orbit',55,'movement'\)/);
+  assert.match(pacing, /forceClaim\('00-skill-pacing-orbit',70,'movement'\)/);
   assert.doesNotMatch(pacing, /ctx\.mover\.moveTo\(bx,by\)/, 'hard standoff uses maMove lane wrapper');
   const keeper = read('esm/modules/09-range-keeper310.mjs');
   assert.match(keeper, /forceClaim\('09-range-keeper310',65,'movement'\)/);
@@ -131,9 +131,14 @@ test('bot-manager lease: resource whitelist + generation fencing', async () => {
 test('aux sub-APIs of 19 are in desktop lifecycle schema (timers stop with file)', async () => {
   const { createRequire } = await import('node:module');
   const require = createRequire(import.meta.url);
-  const schema = require('../../live/desktop-controls.cjs').moduleSchema;
-  for (const api of ['KVPV_FAST927', 'KVPV_QUEST929', 'KVPV_RUNES930', 'KVPV_RUNE_INLAY931', 'KVPV_STAR_REWARD932'])
-    assert.ok(schema['19-account-features.js'].includes(api), api + ' stops with its file');
+  const dc = require('../../live/desktop-controls.cjs');
+  for (const api of ['KVPV_FAST927', 'KVPV_QUEST929', 'KVPV_RUNES930', 'KVPV_RUNE_INLAY931', 'KVPV_STAR_REWARD932', 'KVPV_BEAUTY933', 'KVPV_ESCORT934'])
+    assert.ok(dc.auxStopSchema['19-account-features.js'].includes(api), api + ' stop-only aux');
+  // Stop-only, never main schema: ON loop start/missing trap on clones.
+  assert.deepEqual(dc.moduleSchema['19-account-features.js'], ['KVPV_ASYNC928']);
+  assert.ok(dc.auxStopSchema['04-engine.js'].includes('KVPV_MAIN_SOLO'));
+  assert.match(read('esm/modules/72-desktop-control.mjs'), /__KVPV_AUX_STOP_SCHEMA/, '72 stop loop reads aux schema');
+  assert.match(read('build.cjs'), /__KVPV_AUX_STOP_SCHEMA=/, 'bundle injects aux schema');
   assert.match(read('esm/modules/19-account-features.mjs'), /stop:stopMonitor/, 'FAST927 stop alias');
 });
 
@@ -144,4 +149,11 @@ test('hot-reload guards are build-stamped, not existence-based (03/05)', () => {
   const events = read('esm/modules/05-event-manager.mjs');
   assert.match(events, /__build===window\.__KVPV_BUNDLE_BUILD/);
   assert.match(read('build.cjs'), /window\.__KVPV_BUNDLE_BUILD=/, 'bundle publishes build stamp');
+});
+
+test('speed boosters arbitrate on speed channel, not movement', () => {
+  assert.match(read('esm/modules/02-scene.mjs'), /'movement','manual','speed'/);
+  assert.match(read('esm/modules/09-combat-engine.mjs'), /claim\?\.\('09-combat-engine',60,'speed'\)/);
+  assert.match(read('esm/modules/71-kiem-khieu-basic.mjs'), /claim\?\.\('71-kiem-khieu-basic',60,'speed'\)/);
+  assert.match(read('esm/modules/00-skill-pacing.mjs'), /forceClaim\('00-skill-pacing-orbit',70,'movement'\)/);
 });

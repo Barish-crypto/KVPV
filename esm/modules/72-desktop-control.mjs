@@ -122,7 +122,7 @@ __esmLocal6=scopeProfile;
 __esmLocal7=valid;
 
 
- function stopEnabledModules(){for(const [file,on]of states){if(!on)continue;const names=Array.isArray(schema[file])?schema[file]:[schema[file]];for(const name of names)W[name]?.stop?.();states.set(file,false);}targets.clear();stoppedApis.clear();}
+ function stopEnabledModules(){for(const [file,on]of states){if(!on)continue;const names=[...(Array.isArray(schema[file])?schema[file]:[schema[file]]),...(W.__KVPV_AUX_STOP_SCHEMA?.[file]??[])];for(const name of names){try{(W[name]?.stop??W[name]?.stopMonitor)?.call(W[name]);}catch(_){}}states.set(file,false);}targets.clear();stoppedApis.clear();}
 
 
  // Single profile validator: returns the first failing field, or 'unknown'
@@ -283,7 +283,7 @@ __esmLocal10=receive;
   const moduleOn=file=>ALWAYS_ON_FILES.has(file)||moduleSettings[file]!==false; // missing = ON, same as host/monitor (sparse profile must not flap-stop everything)
   for(const file of tierOrder(schemaFiles,true)){
    if(moduleOn(file))continue;
-   const names=Array.isArray(schema[file])?schema[file]:[schema[file]],stopped=stoppedApis.get(file)||new Set();
+   const names=[...(Array.isArray(schema[file])?schema[file]:[schema[file]]),...(W.__KVPV_AUX_STOP_SCHEMA?.[file]??[])],stopped=stoppedApis.get(file)||new Set();
    for(const name of names){
     const api=W[name];
     if(!api)continue;
@@ -291,8 +291,8 @@ __esmLocal10=receive;
     // stop(). Turning their module off only means no start()/timer is owned;
     // throwing here aborted the whole profile for every actor that had them
     // installed by the built-in full profile.
-    if(typeof api.stop!=='function')continue;
-    if(!stopped.has(api)){operation='stop '+file+' / '+name;try{api.stop();}catch(e){startErrors.push({file,module:name,error:'stop: '+String(e?.message??e)});}stopped.add(api);}
+    if(typeof api.stop!=='function'&&typeof api.stopMonitor!=='function')continue;
+    if(!stopped.has(api)){operation='stop '+file+' / '+name;try{(api.stop??api.stopMonitor).call(api);}catch(e){startErrors.push({file,module:name,error:'stop: '+String(e?.message??e)});}stopped.add(api);}
    }
    stoppedApis.set(file,stopped);states.set(file,false);
   }

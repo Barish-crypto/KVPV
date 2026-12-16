@@ -25,15 +25,18 @@ const lifecycleSchema=Object.fromEntries(esmManifest.modules.flatMap(module=>{
  return apis.length?[ [module.name,apis] ]:[];
 }));
 const schema={...lifecycleSchema};
-// Auxiliary sub-APIs with real start/stop but no call_<api>_stop wrapper in
-// the manifest: without this, toggling the owning file off left their timers
-// running (19-account-features sub-executors). FAST927 exposes stopMonitor,
-// aliased to stop in its module.
-for(const [file,apis] of Object.entries({
- '19-account-features.js':['KVPV_FAST927','KVPV_QUEST929','KVPV_RUNES930','KVPV_RUNE_INLAY931','KVPV_STAR_REWARD932'],
-})){
- schema[file]=[...new Set([...(Array.isArray(schema[file])?schema[file]:schema[file]?[schema[file]]:[]),...apis])];
-}
+// Stop-only auxiliary APIs: auto-started sub-APIs with real stop() but no
+// call_<api>_stop wrapper, so they never entered the lifecycle schema and
+// their timers survived toggling the owning file off. They must NOT join
+// the main schema: the desktop ON loop would call start() on actor-gated /
+// manual-only APIs and stick the module pending on clones. 72 stops these
+// alongside schema APIs and never starts them.
+const auxStopSchema={
+ '19-account-features.js':['KVPV_FAST927','KVPV_QUEST929','KVPV_RUNES930','KVPV_RUNE_INLAY931','KVPV_STAR_REWARD932','KVPV_BEAUTY933','KVPV_ESCORT934'],
+ '04-engine.js':['KVPV_V86','KVPV_V864','KVPV_V865','KVPV_V866','KVPV_V870','KVPV_MAIN_SOLO','KVPV_TIANKIEP45','KVPV_GEAR36','KVPV_EVENTS9','KVPV_ASYNC_V35','KVPV_BG_RESOURCES','KVPV_BOSS_POSITION','KVPV_BOSS921','KVPV_BOSS92','KVPV_V921','KVPV_V92','KVPV_LINHLUNG922','KVPV_V922','KVPV_V923','KVPV_QUEST_GUARD','KVPV_V81','KVPV_V863','KVPV_MATHAN32'],
+ '31-map-task-radar.js':['KVPV_MAP_TASK_ROUTER'],
+ '42-world-eye.js':['KVPV_MAP_HOOK'],
+};
 // Single lifecycle owner per shared global: stub/standby files must not stop
 // the real owner's API when toggled off (ADVENTURE=01, DAILY/HITRUN_AUTO=04).
 for(const [file,api] of [['49-adventure.js','KVPV_ADVENTURE'],['03-daily-core.js','KVPV_DAILY'],['07-hitrun-compat.js','KVPV_HITRUN_AUTO']]){
@@ -204,4 +207,4 @@ function writeModuleControls(root,actor,modules,redDots,comboPolicy,selfInvincib
  return {revision:profile.revision,modules:profile.modules,redDots:profile.redDots||null,comboPolicy:profile.comboPolicy||null,selfInvincibility:profile.selfInvincibility||null,companionRole:profile.companionRole||null};
 }
 
-module.exports={CONTROL_PROFILE_VERSION,profileValidationIssue,validateProfile,validRedDotControls,validComboPolicyControls,validSelfInvincibilityControls,readDesktopControls,writeModuleControls,readControlDocument,moduleSchema:schema};
+module.exports={CONTROL_PROFILE_VERSION,profileValidationIssue,validateProfile,validRedDotControls,validComboPolicyControls,validSelfInvincibilityControls,readDesktopControls,writeModuleControls,readControlDocument,moduleSchema:schema,auxStopSchema};

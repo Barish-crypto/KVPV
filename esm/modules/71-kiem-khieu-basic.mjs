@@ -219,7 +219,7 @@ function tick(){if(!S.enabled){detachAdaptiveTarget();return;}
   // Boost movement only when this sender owns the movement lane. The combat
   // claim below is separate; a lost movement lane must not leave another
   // module's speed change in place or stop the native skill sender.
-  if(W.KVPV?.core?.scene?.combat?.claim?.('71-kiem-khieu-basic',60,'movement')===true){
+  if(W.KVPV?.core?.scene?.combat?.claim?.('71-kiem-khieu-basic',60,'speed')===true){
    S.movement=applyMove(role);
   }else{
    restoreMove();S.movement='movement_dispatch_wait';

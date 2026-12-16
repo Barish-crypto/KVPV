@@ -191,6 +191,7 @@ const catalog=moduleCatalog(root);
 const embeddedModules=catalog.baseline;
 const metadata=JSON.stringify({id:buildId,sourceBuild:buildId,release:'1.0.0',recovery:'35-100-observed-ring',rustCore:{abi:1,sha256:rustCoreHash},modules,embeddedModules});
 const controlSchemaText=JSON.stringify(fullControlSchema);
+const auxStopSchemaText=JSON.stringify(require('./live/desktop-controls.cjs').auxStopSchema);
 const runtimeCode=compileModuleRuntime(root,null,catalog).code;
 
 const prepareUpdate=`
@@ -213,7 +214,7 @@ function makeBundle(id,esmFormat){
     'if(!actor||actor!==String(window.__KVPV_OWN_ACTOR_ID??\'\')||window.__KVPV_UNIVERSAL_HALTED){console.error(\'[KVPV V1] Reload blocked: actor changed or session halted.\');return;}\n'+
     prepareUpdate+
     '}else{\n'+prelude+'\nif(!__KVPV_V1_READY)return;\n'+rustBootstrap+'}\n'+
-    'window.__KVPV_CONTROL_SCHEMA=Object.freeze('+controlSchemaText+');\n'+
+    'window.__KVPV_CONTROL_SCHEMA=Object.freeze('+controlSchemaText+');window.__KVPV_AUX_STOP_SCHEMA=Object.freeze('+auxStopSchemaText+');\n'+
     'window.__KVPV_CONTROL_PROFILE_VERSION='+CONTROL_PROFILE_VERSION+';\n'+
     moduleRuntimeStart+'\n'+runtimeCode+'\n'+moduleRuntimeEnd+'\n'+
     'if(!__KVPV_RUNTIME_ENTRY?.moduleInitializers)throw Error(\'Runtime module initializers missing\');\n'+
@@ -227,7 +228,7 @@ const patch='/* Paste into the existing game Console; no refresh required. */\n(
   'if(!window.KVPV_V1){console.warn("[KVPV] Live update skipped: V1 session unavailable");return;}\n'+
   rustBootstrap+prepareUpdate+
   'const __KVPV_V1_BUILD=Object.freeze('+metadata+');window.__KVPV_BUNDLE_BUILD='+JSON.stringify(buildId)+';\n'+
-  'window.__KVPV_CONTROL_SCHEMA=Object.freeze('+controlSchemaText+');\n'+
+  'window.__KVPV_CONTROL_SCHEMA=Object.freeze('+controlSchemaText+');window.__KVPV_AUX_STOP_SCHEMA=Object.freeze('+auxStopSchemaText+');\n'+
   'window.__KVPV_CONTROL_PROFILE_VERSION='+CONTROL_PROFILE_VERSION+';\n'+
   moduleRuntimeStart+'\n'+runtimeCode+'\n'+moduleRuntimeEnd+'\n'+
   'if(!__KVPV_RUNTIME_ENTRY?.moduleInitializers)throw Error(\'Runtime module initializers missing\');\n'+

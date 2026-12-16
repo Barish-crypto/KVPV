@@ -407,11 +407,16 @@ function maBossFront(ctx){
   return Number.isFinite(deg)?(deg-90)*Math.PI/180:NaN;
 }
 function maMove(ctx,x,y){
-  // Orbit joins the shared movement lane (priority 55: below 08 recovery 90 /
-  // keeper 65, above idle boosters). forceClaim avoids the 250ms settle delay
-  // on the far-ring hard standoff while still yielding to a live higher owner.
+  // Orbit joins the shared movement lane (priority 70: below 08 nudge 80 /
+  // recovery 90, above keeper 65; speed boosters arbitrate on 'speed').
+  // forceClaim avoids the 250ms settle delay on the far-ring hard standoff
+  // while still yielding to a live higher owner, a centre tap, or HitRun.
+  if(maCenterTap()||(window.KVPV_HITRUN1?.status?.(false)?.running===true&&
+     window.KVPV_HITRUN1?.status?.(false)?.phase!=='FIGHT')){
+    orbit.reason='yield_centre_tap_or_hitrun';return false;
+  }
   const lane=window.KVPV?.core?.scene?.combat;
-  if(lane?.forceClaim&&lane.forceClaim('00-skill-pacing-orbit',55,'movement')!==true){
+  if(lane?.forceClaim&&lane.forceClaim('00-skill-pacing-orbit',70,'movement')!==true){
     orbit.reason='movement_lane_wait';return false;
   }
   ctx.mover.moveTo(x,y);return true;
@@ -576,7 +581,7 @@ function orbitTickUnsafe(){
     if(!offBand||maCenterTap()){
       if(!tqAtGoal(distance,ma.goal))
         return maSkip('still_scope','waiting_ring_recovery');
-      if(typeof ctx.mover.stop==='function'){try{ctx.mover.stop();}catch(_){}}
+      if(typeof ctx.mover.stop==='function'&&!maCenterTap()&&window.KVPV?.core?.scene?.combat?.forceClaim?.('00-skill-pacing-orbit',70,'movement')!==false){try{ctx.mover.stop();}catch(_){}}
       return maSkip('still_scope','standing_still');
     }
   }

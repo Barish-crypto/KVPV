@@ -695,7 +695,14 @@ export function initialize(){
  if(!__getKVPV12()||!actor||actor!==String(W._Ba?._rJ?._O$?.ins?.actorId??'')||W.__KVPV_UNIVERSAL_HALTED)return;
  const prevDaily=__getKVPV2();
  if(prevDaily?.config&&prevDaily.__build===W.__KVPV_BUNDLE_BUILD)return; // same build: preserve jobs/ACK
- if(prevDaily?.config){try{prevDaily.stop?.();}catch(_){} W.__KVPV_DAILY_PREV_CONFIG=prevDaily.config;} // new build: stop old timers, new code applies
+ if(prevDaily?.config){
+   // Preserve-if-busy: a running job/pending ACK keeps the old closure until
+   // idle (next reload/F5 applies new code); idle daily prev-stops so the new
+   // build's handlers install immediately.
+   const qs=prevDaily.quickState?.();
+   if(qs?.running&&qs?.job&&qs.job!=='rảnh')return;
+   try{prevDaily.stop?.();}catch(_){} W.__KVPV_DAILY_PREV_CONFIG=prevDaily.config;
+ }
  const timers=__getKVPV12().timers;
  const __KVPV29={
   every(fn,ms){

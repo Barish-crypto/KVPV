@@ -110,7 +110,7 @@ export function createCombatDispatcher({now=Date.now,context=()=>'',settleMs=250
   function claim(sender,priority,channel='player'){
     if(typeof sender!=='string'||!/^[a-z0-9._-]{1,64}$/i.test(sender)||
        !Number.isSafeInteger(priority)||priority<0||priority>100||
-       !['player','companion','movement','manual'].includes(channel))
+       !['player','companion','movement','manual','speed'].includes(channel))
       throw new TypeError('Invalid combat sender claim');
     refreshContext();
     const at=now(),lane=laneFor(channel);select(lane,at);const previous=lane.candidates.get(sender);
@@ -127,7 +127,7 @@ export function createCombatDispatcher({now=Date.now,context=()=>'',settleMs=250
   function forceClaim(sender,priority,channel='player'){
     if(typeof sender!=='string'||!/^[a-z0-9._-]{1,64}$/i.test(sender)||
        !Number.isSafeInteger(priority)||priority<0||priority>100||
-       !['player','companion','movement','manual'].includes(channel))
+       !['player','companion','movement','manual','speed'].includes(channel))
       throw new TypeError('Invalid combat sender claim');
     refreshContext();
     const at=now(),lane=laneFor(channel);select(lane,at);const previous=lane.candidates.get(sender);
@@ -140,7 +140,7 @@ export function createCombatDispatcher({now=Date.now,context=()=>'',settleMs=250
   }
 
   function withdraw(sender,channel='player'){
-    if(typeof sender!=='string'||!['player','companion','movement','manual'].includes(channel))
+    if(typeof sender!=='string'||!['player','companion','movement','manual','speed'].includes(channel))
       throw new TypeError('Invalid combat sender withdrawal');
     refreshContext();
     const lane=lanes.get(channel);
@@ -231,6 +231,7 @@ export function createStageOwnership({now=Date.now,ttlMs=15000}={}){
 // foreign wrapper disables its handler (pass-through) instead of reviving it.
 export function createHookChain(){
   const stacks=new WeakMap(); // obj -> Map(key -> entry[])
+  const handles=new Map(); // owner -> Set({obj,key}) for status/removeAll
   const validOwner=value=>typeof value==='string'&&/^[a-z0-9._:-]{1,64}$/i.test(value);
 
   function stackFor(obj,key,create){
@@ -249,6 +250,7 @@ export function createHookChain(){
     const existing=stack.find(entry=>entry.owner===owner&&entry.enabled);
     if(existing){existing.handler=handler;return existing.token;}
     const descriptor=Object.getOwnPropertyDescriptor(obj,key);
+    if(descriptor&&('get'in descriptor||'set'in descriptor))return null; // accessor: below would go stale
     if(descriptor&&descriptor.configurable===false&&descriptor.writable!==true)return null;
     if(!stack.length)stack.originalDescriptor=descriptor??null;
     const entry={owner,handler,enabled:true,below:obj[key],token:null,wrapper:null};
@@ -298,7 +300,19 @@ export function createHookChain(){
       enabled:entry.enabled,top:obj[key]===entry.wrapper}));
   }
 
-  return Object.freeze({install,remove,status});
+  function removeAll(owner){
+    let removed=0;
+    for(const entry of [...(handles.get(owner)??[])])
+      if(remove(entry.obj,entry.token.key,owner))removed++;
+    handles.delete(owner);
+    return removed;
+  }
+  function owners(){
+    return [...handles.entries()].map(([owner,set])=>({owner,
+      hooks:[...set].filter(e=>e.enabled).length}));
+  }
+
+  return Object.freeze({install,remove,status,removeAll,owners});
 }
 
 // Single writer for the native stage auto flag (model.auto). ~20 modules used

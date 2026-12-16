@@ -28420,6 +28420,7 @@ __esmLocal1570=__captureESMMethod(this,"manualResolve","init");
     stop(){
 __esmLocal1571=__captureESMMethod(this,"stop","init");
 C.enabled=false;C.autoTry=false;S.desired=null;
+      if(S.timer){try{clearInterval(S.timer);}catch(_){}S.timer=null;}
 
       // Do not silently lift hold after unconfirmed RPC or turn off protection.
 
