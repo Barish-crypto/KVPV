@@ -70,11 +70,10 @@ export function initialize(){
  // cooldown still decide whether any of these skills may actually be offered.
  const confirmedRanged=new Set(activeIds);
  const rangedKinds=new Set(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN','EXPEDITION']);
- // Tolerance 2 against a 310 goal was narrower than the distance keeper's own
- // band, so the cast gate could report waiting_distance_310 while the keeper
- // considered itself arrived. 5 matches the keeper/positioning band exactly
- // (305..315 around the 310 goal) without letting a cast fire from further out.
- const ringGoal=310,ringTolerance=5,moveFactor=5;
+ // Cast acceptance is wider than standing settle: goal is exactly 305 and
+ // movement corrects beyond 0.5, while casts may continue at 300..310 during
+ // that correction instead of freezing.
+ const ringGoal=305,ringTolerance=5,moveFactor=5;
  function ringGoalFor(kind){
   const explicit=Number(W.KVPV_FAR_STANDOFF?.goalFor?.(kind));
   if(Number.isFinite(explicit)&&explicit>0)return explicit;
@@ -88,10 +87,8 @@ export function initialize(){
   const a=position(components().a),b=position(target);
   if(!scope?.inside||!a||!b)return {needed:true,ok:false,distance:null};
   const distance=Math.hypot(a.x-b.x,a.y-b.y);
-  // An explicit Holy Relic proc tag temporarily replaces the 310 ring goal.
-  // The goal is produced by the same state the 310 keeper consumes, and is
-  // cleared by one real cast; no proc row is ever synthesized or selected.
-  const tagGoal=Number(W.KVPV_COMBO_POLICY?.holyProcTagGoal?.(distance));
+  // Holy proc approach is ordinary-map only; far rings stay at 305.
+  const tagGoal=rangedKinds.has(kind)&&kind!=='EXPEDITION'?NaN:Number(W.KVPV_COMBO_POLICY?.holyProcTagGoal?.(distance));
   let goal=Number.isFinite(tagGoal)&&tagGoal>0?tagGoal:ringGoalFor(kind);
   if(kind==='EXPEDITION'&&!Number.isFinite(tagGoal)){
    goal=Number(__getKVPV5()?.expeditionCastDistance?.(target));
@@ -114,7 +111,7 @@ __esmLocal2=ring;
    'waiting_native_boss_target','stopped','yield_priority','yield_recovery','yield_tower_owner',
    'non_monster_target','honghoang_combat_paused']);
  const basicSkillIds=new Set(basicIds);
- const targetPollReasons=new Set(['waiting_native_boss_target','native_cooldown','native_cooldown_unknown','native_out_of_range','waiting_distance_310','waiting_expedition_cast_distance']);
+ const targetPollReasons=new Set(['waiting_native_boss_target','native_cooldown','native_cooldown_unknown','native_out_of_range','waiting_distance_305','waiting_expedition_cast_distance']);
  const valid=__captureESMFunction((__esmLocal3=(()=>actor!==''&&String(W._Ba?._rJ?._O$?.ins?.actorId??'')===actor&&W.__KVPV_UNIVERSAL_HALTED!==true)),"valid");
  const hongHoang=__captureESMFunction((()=>{
   const map=Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
@@ -303,7 +300,7 @@ __esmLocal7=recordReason;
    if(W.KVPV?.core?.scene?.combat?.claim?.('09-combat-engine',70)!==true){S.reason='combat_dispatch_wait';return;}
    const firstRing=ring(nativeTarget,scope);
    S.ringDistance=firstRing.distance;S.ringReady=firstRing.ok;if(Number.isFinite(firstRing.goal))S.ringGoal=firstRing.goal;
-   if(firstRing.needed&&!firstRing.ok){S.reason=scope?.kind==='EXPEDITION'?'waiting_expedition_cast_distance':'waiting_distance_310';return;}
+   if(firstRing.needed&&!firstRing.ok){S.reason=scope?.kind==='EXPEDITION'?'waiting_expedition_cast_distance':'waiting_distance_305';return;}
    // Inspect native selection before interpreting the shared range gate.
    // isValidRange() has no skill-id parameter; false may concern selected melee skill 1001.
    const knownBefore=S._knownBeforeCache;
@@ -346,7 +343,7 @@ __esmLocal7=recordReason;
      (Array.isArray(hpNowFinal)&&Number(hpNowFinal[0])<=0)){S.reason='target_changed_or_dead';return;}
    const finalRing=ring(target);
    S.ringDistance=finalRing.distance;S.ringReady=finalRing.ok;if(Number.isFinite(finalRing.goal))S.ringGoal=finalRing.goal;
-   if(finalRing.needed&&!finalRing.ok){S.reason=__getKVPV5()?.status?.()?.kind==='EXPEDITION'?'waiting_expedition_cast_distance':'waiting_distance_310';return;}
+   if(finalRing.needed&&!finalRing.ok){S.reason=__getKVPV5()?.status?.()?.kind==='EXPEDITION'?'waiting_expedition_cast_distance':'waiting_distance_305';return;}
    // isValidRange() was asked a second time here. Nothing between the two calls
    // can change it: the first result already returned on false, ring() only reads
    // positions and no selector/cast runs in between. One native call per tick.

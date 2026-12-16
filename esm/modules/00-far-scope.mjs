@@ -362,17 +362,14 @@ __esmLocal11=expeditionFinalBoss;
     return 250;
   }
 
-  // All three far-ring maps now stand at the outer 310 edge of the cast band.
-  // The short melee band (240) is kept as an explicit opt-in for further
-  // dodge trials:
-  //   KVPV_FAR_STANDOFF.configure({enabled:false})
-  // and can be turned back off with configure({enabled:true}).
-  // User order 2026-12-09: stand at 305..310, hard floor 305. The 296/288/304
-  // experiment was rejected from live play - "296 chet ngay" - so the band is
-  // back at the old goal with a TIGHTER floor: never closer than 305, which is
-  // the number that survived, instead of the old 300.
-  // Revert/tune without a build: KVPV_FAR_STANDOFF.configure({goal,min,max}).
-  let FAR_STANDOFF_GOAL=310,FAR_STANDOFF_MIN=305,FAR_STANDOFF_MAX=310;
+  // Abigail order 2026-12-16: Thien Quan, Linh Lung and Phu Van stand at
+  // 305 only. This is one point, not a 305..310 band: goal=min=max=305 and
+  // every far-ring controller resolves it from here. Movement controllers
+  // may use a 0.5 arrival epsilon (float/path noise), but their waypoint
+  // radius is always exactly 305. The short melee band (240) remains only
+  // as an explicit opt-in: KVPV_FAR_STANDOFF.configure({enabled:false}).
+  const FAR_STANDOFF_GOAL=305,FAR_STANDOFF_MIN=305,FAR_STANDOFF_MAX=305;
+  const FAR_SETTLE_EPSILON=0.5;
   const FAR_MELEE_GOAL=240,FAR_MELEE_MIN=220,FAR_MELEE_MAX=260;
   W.__KVPV_FAR_STANDOFF_OFF=false;
   // Single-map focus is opt-in for short tests only. The normal profile runs
@@ -424,13 +421,13 @@ __esmLocal11=expeditionFinalBoss;
     status(){return {enabled:TQ_FOCUS.enabled===true,nightAuto:TQ_FOCUS.nightAuto===true,nightWindow:nightTqOnly(),linhLung:TQ_FOCUS.linhLung===true,
       phuVan:TQ_FOCUS.phuVan===true,blocked:{linhLung:focusBlocks('LINH'+'_LUNG'),phuVan:focusBlocks('PHU'+'_VAN')}};}
   });
-  // One goal for every far-ring controller: 310 on all three maps. Older
-  // callers still pass a scope argument, but it no longer changes the answer;
-  // the melee opt-in is the only override.
+  // One goal for every far-ring controller: exactly 305 on all three maps.
+  // The scope argument is accepted for callers that already know their kind;
+  // it must never reintroduce a per-map offset. Melee opt-in is the only
+  // override.
   function goalFor(kind){
-    if(W.__KVPV_FAR_STANDOFF_OFF===true)return FAR_MELEE_GOAL;
-    const k=String(kind??W.KVPV_FAR_SCOPE?.status?.()?.kind??'');
-    return (k==='LINH'+'_LUNG'||k==='PHU'+'_VAN')?FAR_STANDOFF_GOAL-5:FAR_STANDOFF_GOAL;
+    void kind;
+    return W.__KVPV_FAR_STANDOFF_OFF===true?FAR_MELEE_GOAL:FAR_STANDOFF_GOAL;
   }
   W.KVPV_FAR_STANDOFF=Object.freeze({
     get enabled(){return W.__KVPV_FAR_STANDOFF_OFF!==true;},
@@ -438,25 +435,27 @@ __esmLocal11=expeditionFinalBoss;
     get goal(){return W.__KVPV_FAR_STANDOFF_OFF===true?FAR_MELEE_GOAL:FAR_STANDOFF_GOAL;},
     get min(){return W.__KVPV_FAR_STANDOFF_OFF===true?FAR_MELEE_MIN:FAR_STANDOFF_MIN;},
     get max(){return W.__KVPV_FAR_STANDOFF_OFF===true?FAR_MELEE_MAX:FAR_STANDOFF_MAX;},
+    get distance(){return this.goal;},
+    get settleEpsilon(){return FAR_SETTLE_EPSILON;},
     goalFor,
     configure(config={}){
       if(config.enabled!==undefined){
         if(typeof config.enabled!=='boolean')throw Error('Far standoff enabled must be boolean');
         W.__KVPV_FAR_STANDOFF_OFF=config.enabled!==true;
       }
-      // Runtime band override: every far-ring controller resolves its goal from
-      // goalFor()/goal, so this moves all of them together. Floor 280 keeps the
-      // actor outside the measured boss client range; the melee switch is separate.
+      // The 305 point is not runtime-tunable: an old profile/console call
+      // asking for 310 or a band must fail loudly instead of silently moving
+      // only some controllers. Repeating 305 is a harmless no-op.
       if(config.goal!==undefined||config.min!==undefined||config.max!==undefined){
         const g=Number(config.goal??FAR_STANDOFF_GOAL),mn=Number(config.min??FAR_STANDOFF_MIN),mx=Number(config.max??FAR_STANDOFF_MAX);
-        if(!Number.isFinite(g)||!Number.isFinite(mn)||!Number.isFinite(mx)||mn<280||mx>320||mn>g||g>mx)
-          throw Error('Far standoff band must satisfy 280 <= min <= goal <= max <= 320');
-        FAR_STANDOFF_GOAL=g;FAR_STANDOFF_MIN=mn;FAR_STANDOFF_MAX=mx;
+        if(g!==FAR_STANDOFF_GOAL||mn!==FAR_STANDOFF_MIN||mx!==FAR_STANDOFF_MAX)
+          throw Error('Far standoff is fixed at 305 for Thien Quan/Linh Lung/Phu Van');
       }
       return this.status();
     },
-    // One shape for old and new callers: goal is always the resolved goal.
-    status(){return {enabled:this.enabled,off:this.off,goal:this.goal,min:this.min,max:this.max};}
+    // One shape for old and new callers. A kind argument is accepted so
+    // status(kind) cannot fall back to a stale global band on tower maps.
+    status(kind){return {enabled:this.enabled,off:this.off,kind:String(kind??''),goal:this.goalFor(kind),min:this.min,max:this.max,distance:this.goalFor(kind),settleEpsilon:FAR_SETTLE_EPSILON};}
   });
 
   // Shared owner check for every force-enabled module. A PvP/event sender must

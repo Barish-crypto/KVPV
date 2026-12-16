@@ -69,11 +69,11 @@ __esmLocal7=installCrystalGuard;
 
 function priority(){
  if(__getKVPV4()?.manual===true||__getKVPV5()?.hold?.()||__getKVPV2()?.priority?.())return 'priority_owner';
- // Far rings have their own 310 caster and stand-still controller. The
+ // Far rings have their own 305 caster and stand-still controller. The
  // generic 310 sender must not claim the player lane in a gap where mode is
- // briefly OFF, or it will move the actor out of the ring band.
+ // briefly OFF or scope flickers, or it will move the actor off 305.
  const far=W.KVPV_FAR_SCOPE?.status?.();
- if(far?.inside===true&&['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(String(far?.kind??'')))return 'far_ring_owner';
+ if(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(String(far?.physical??''))||(far?.inside===true&&['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(String(far?.kind??''))))return 'far_ring_owner';
  const q=__getKVPV3()?.quickState?.();
  if(q?.running===true&&!['idle','rảnh','ranh',''].includes(String(q?.job??'').toLowerCase()))return 'daily_job';
  if(__getKVPV8()?.status?.(false)?.running===true||__getKVPV6()?.status?.(false)?.running===true)return 'boss_owner';

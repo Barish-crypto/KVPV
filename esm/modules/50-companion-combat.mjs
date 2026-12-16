@@ -1735,7 +1735,7 @@ __esmLocal24=stop;
     const th=W.KVPV_SKILL_PACKAGE_PLAYER,scope=String(kind??'');
     if(!th)return {applied:false,reason:'skillPackage_unavailable',scope};
     const allowTuyetHoc=scope!=='TRU_TIEN';
-    const standoff=Number(goal??W.KVPV_FAR_STANDOFF?.goalFor?.()??310);
+    const standoff=Number(goal??W.KVPV_FAR_STANDOFF?.goalFor?.(scope)??(W.__KVPV_FAR_STANDOFF_OFF===true?240:305));
     // Re-applying the package is required on every handoff, but rebuilding the
     // five-basics profile resets its ready/cursor state and can drop the first
     // cast after an otherwise clean recovery. Only rebuild when it is not

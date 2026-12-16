@@ -234,9 +234,9 @@ test('P1-6-RUNTIME-GUARD-STATIC', 'REAL-SOURCE', '08 defers centre waypoint whil
   const radial = text.slice(radialStart, text.indexOf('function centreBossKey', radialStart));
   assert.match(text, /Math\.abs\(d-goal\)<=CFG\.tolerance&&Math\.hypot\(ST\.moveGoal\.x-x,ST\.moveGoal\.y-y\)<15/,
     'positioning in-progress guard only applies inside the ring band');
-  assert.match(text, /const TQ_CAST_BAND=5;/, 'cast band is goal+-5 (far-ring 305..310, user order 2026-12-11)');
+  assert.match(text, /const TQ_CAST_BAND=5;/, 'cast acceptance is separate from 305 settle (304.5..310 while correcting)');
   assert.match(text, /const recoverAngle=farRecover\s*\?\(recoverRetries%2\?1:-1\)\*Math\.min\(45,15\+recoverRetries\*15\)\*Math\.PI\/180/, 'far-ring recovery uses an angled waypoint from the first attempt');
-  assert.match(text, /const tower=\(kind==='LINH'\+'_LUNG'\|\|kind==='PHU'\+'_VAN'\)\?5:0;/, 'tower goal keeps native-range margin');
+  assert.doesNotMatch(text, /const tower=.*\?5:0/, 'no second tower offset: all far rings stand 305');
 
   const tapStart = text.indexOf('function centreTapTick(');
   const tap = text.slice(tapStart, text.indexOf('function stop(', tapStart));
@@ -246,12 +246,12 @@ test('P1-6-RUNTIME-GUARD-STATIC', 'REAL-SOURCE', '08 defers centre waypoint whil
 
 });
 
-test('TOWER-GOAL-STATIC', 'REAL-SOURCE', 'Linh Lung/Phu Van goal keeps native range margin and 09-modes uses it', () => {
+test('TOWER-GOAL-STATIC', 'REAL-SOURCE', 'all far rings stand exactly 305 and 09-modes uses scoped goal', () => {
   const scope = src('esm/modules/00-far-scope.mjs');
   assert.match(scope, /function goalFor\(kind\)\{/, 'goalFor accepts scope kind');
-  assert.match(scope, /k==='LINH'\+'_LUNG'\|\|k==='PHU'\+'_VAN'\)\?FAR_STANDOFF_GOAL-5:FAR_STANDOFF_GOAL/, 'tower goal margin is 5');
+  assert.match(scope, /const FAR_STANDOFF_GOAL=305,FAR_STANDOFF_MIN=305,FAR_STANDOFF_MAX=305;/, 'single 305 point'); assert.doesNotMatch(scope, /FAR_STANDOFF_GOAL-5/, 'no per-map offset');
   const modes = src('esm/modules/09-modes.mjs');
-  assert.match(modes, /goalFor\?\.\(scope\?\.kind\)\?\?310/, 'standstill guard uses scoped tower goal');
+  assert.match(modes, /goalFor\?\.\(scope\?\.kind\)\?\?305/, 'standstill guard uses scoped 305 goal');
 });
 
 test('ACK-SCOPE-STATIC', 'REAL-SOURCE', 'sendAndWait uses owner-scoped listener and single-shot finish (BUG-11)', () => {

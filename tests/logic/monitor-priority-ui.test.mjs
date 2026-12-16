@@ -121,7 +121,7 @@ test('92 + Combat TH300 stale rows dropped, 08/50 always-on, Thiên Quan reasons
   const src = read('monitor-local.cjs');
   assert.match(src, /LUÔN BẬT/);
   assert.match(src, /chủ cast · xoay/);
-  assert.match(src, /ring_self_recovery_too_close:'Đang tự lùi ra vòng 310/);
+  assert.match(src, /ring_self_recovery_too_close:'Đang tự lùi ra vòng 305/);
   assert.match(src, /centre_tap_owner:'Đang lao vào tâm boss/);
   assert.match(src, /stage_auto_rewrite_final_wave:'Thiên Quan: đã kích Tự Vượt/);
   assert.doesNotMatch(src, /Đệ quy cast|opt-in\)'/, 'no 92 label');

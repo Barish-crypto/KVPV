@@ -215,7 +215,7 @@ export function initialize(){
 
   const allowed=__captureESMFunction((__esmLocal4=(id=>basic(id)||tuyetHoc(id)||__getKVPV13()?.has?.(id))),"allowed");
 
-  const outside=__captureESMFunction((__esmLocal5=(()=>(__getKVPV7()??__getKVPV12())?.inside?.()===false)),"outside");
+  const outside=__captureESMFunction((__esmLocal5=(()=>{const scope=__getKVPV7()?.status?.();if(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(String(scope?.physical??'')))return false;return (__getKVPV7()??__getKVPV12())?.inside?.()===false;})),"outside");
 
   // True only on the Tien Duyen Boss scene for the clone actor. The desktop
   // profile role is authoritative; the marryBattle role and the configured pair
@@ -447,14 +447,15 @@ __esmLocal30=approachRoad;
     if(!a||!b||![a.x,a.y,b.x,b.y].every(Number.isFinite)||typeof m?.moveTo!=='function')return false;
     const d=Math.hypot(a.x-b.x,a.y-b.y);
     if(d<1)return false;
-    // Chỉ 3 map far-ring dùng vòng 310. Map khác áp sát theo tầm native
+    // Chỉ 3 map far-ring dùng vòng đúng 305. Map khác áp sát theo tầm native
     // của chính target, không đợi profile TQ hay scene owner.
     const scope=W.KVPV_FAR_SCOPE?.status?.();
-    const farRing=['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(String(scope?.kind??''))&&scope?.inside===true;
+    const farKind=['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(String(scope?.kind??''))?scope.kind:(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(String(scope?.physical??''))?scope.physical:'');const farRing=!!farKind&&(scope?.inside===true||!!scope?.physical);
     const band=farRing?null:W.KVPV_TQ_OUTSIDE_BAND?.(combat?.target);
-    const requested=Number(farRing?310:(band?.goal??W.KVPV_TQ_OUTSIDE_RANGE_GOAL??190));
-    const ring=Number.isFinite(requested)&&requested>1?requested:310;
-    if(Math.abs(d-ring)<=5){S.approachStall.since=0;S.approachStall.best=Infinity;
+    const requested=Number(farRing?(W.KVPV_FAR_STANDOFF?.goalFor?.(farKind)??(W.__KVPV_FAR_STANDOFF_OFF===true?240:305)):(band?.goal??W.KVPV_TQ_OUTSIDE_RANGE_GOAL??190));
+    const ring=Number.isFinite(requested)&&requested>1?requested:(farRing?305:310);
+    const settle=farRing&&W.__KVPV_FAR_STANDOFF_OFF!==true?0.5:5;
+    if(Math.abs(d-ring)<=settle){S.approachStall.since=0;S.approachStall.best=Infinity;
       // Standing on the ring: lease movement to the orbit so the character keeps
       // circling while the cast branch below keeps firing. Casting never checks
       // the mover, only the native range band.
@@ -468,7 +469,7 @@ __esmLocal30=approachRoad;
     // swallowed by a moveTo guard or stalls (position not closing for 3s),
     // stop it and let the cast branch run; native range decides the hit.
     const nowMs=Date.now(),err=Math.abs(d-ring);
-    if(!S.approachStall.since||err<S.approachStall.best-5){S.approachStall.since=nowMs;S.approachStall.best=err;}
+    if(!S.approachStall.since||err<S.approachStall.best-settle){S.approachStall.since=nowMs;S.approachStall.best=err;}
     if(nowMs-S.approachStall.since>=3000){
       S.approachStall.since=0;S.approachStall.best=Infinity;
       try{m.stop?.();}catch(_){}
