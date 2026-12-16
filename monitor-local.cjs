@@ -147,7 +147,7 @@ const EVAL_EXPR = `(()=>{
   const range310=rk?{
     on:rk.enabled===true,
     distance:Number.isFinite(Number(rk.distance))?Math.round(Number(rk.distance)):null,
-    goal:Number.isFinite(Number(rk.goal))?Math.round(Number(rk.goal)):310,
+    goal:Number.isFinite(Number(rk.goal))?Math.round(Number(rk.goal)):305,
     standoff310:W.KVPV_FAR_STANDOFF?W.KVPV_FAR_STANDOFF.enabled!==false:true,
     canToggleStandoff:typeof W.KVPV_FAR_STANDOFF?.configure==='function',
     reason:String(rk.reason||''),
@@ -193,7 +193,7 @@ const EVAL_EXPR = `(()=>{
   const labels={
     KVPV_TQ_AUTO_CONTROL:'Thiên Quan',
     KVPV_SKILL_PACKAGE_PLAYER:'Skill package · Nhân vật',
-    KVPV_RANGE_KEEP310:'Giữ vòng 310',
+    KVPV_RANGE_KEEP310:'Giữ vòng 305',
     KVPV_DAILY:'Daily (05-17h)',
     KVPV_TQ_FOCUS:'Đêm chỉ TQ (22-05h)',
     KVPV_BEAST_ISLAND:'Thần Thú Đảo',
@@ -776,7 +776,7 @@ button.pill:disabled{opacity:.5;cursor:wait}
   <div id="allAct" class="all-act">
     <button class="btn tq" onclick="runPreset(this,'*','tq_only','Tất cả: Chỉ TQ')">Tất cả: Chỉ TQ</button>
     <button class="btn act" onclick="runPreset(this,'*','activities_on','Tất cả: Bật hoạt động')">Tất cả: Bật hoạt động</button>
-    <button class="btn off" title="Stop mọi module + tắt singularity cast + giữ vòng 310 trên mọi nhân vật" onclick="runPreset(this,'*','all_off','Tắt tất cả nhân vật')">Tắt tất cả nhân vật</button>
+    <button class="btn off" title="Stop mọi module + tắt singularity cast + giữ vòng 305/310 trên mọi nhân vật" onclick="runPreset(this,'*','all_off','Tắt tất cả nhân vật')">Tắt tất cả nhân vật</button>
     <button class="btn act" title="Bật lại toàn bộ module trong hồ sơ (đường về sau Tắt tất cả)" onclick="runPreset(this,'*','all_on','Bật tất cả nhân vật')">Bật tất cả nhân vật</button>
     <span class="sep"></span>
   </div>
@@ -945,7 +945,7 @@ async function toggleMod(btn,actor,id,nextOn){
 async function runPreset(btn,actor,preset,label){
   if(preset==='all_off'){
     const who=actor==='*'?'tất cả nhân vật':('ID '+actor);
-    if(!window.confirm('Tắt tất cả auto cho '+who+'?\\n(Gồm cast đệ quy, giữ vòng 310, Daily, Boss, chấm đỏ…)'))return;
+    if(!window.confirm('Tắt tất cả auto cho '+who+'?\\n(Gồm cast đệ quy, giữ vòng 305/310, Daily, Boss, chấm đỏ…)'))return;
   }
   btn.disabled=true;
   try{
@@ -976,9 +976,9 @@ async function pressSkill(btn,actor,code){
   finally{btn.disabled=false;}
 }
 const REASON_LABEL={
-  ring_self_recovery_too_close:'Đang tự lùi ra vòng 310 (sát boss quá)',
-  ring_self_recovery_too_far:'Đang tự về vòng 310 (xa boss quá)',
-  far_scope_backoff:'Đang lùi ra vành xa 310',
+  ring_self_recovery_too_close:'Đang tự lùi ra vòng 305 (sát boss quá)',
+  ring_self_recovery_too_far:'Đang tự về vòng 305 (xa boss quá)',
+  far_scope_backoff:'Đang về đúng vòng 305',
   centre_tap_owner:'Đang lao vào tâm boss rồi bật ra xa',
   stage_auto_rearmed_wave:'Thiên Quan: đã gài lại Tự Vượt trong đợt này',
   stage_auto_maintained_wave:'Thiên Quan: đang giữ Tự Vượt',
@@ -1060,7 +1060,7 @@ function render(){
     const activeCount=Number.isFinite(c.activeCount)?c.activeCount:(c.modules||[]).filter(m=>m.on).length;
     const total=Number.isFinite(c.total)?c.total:(c.modules||[]).length;
     const rk=c.range310;
-    const rkText=rk?('310: '+(rk.on?'BẬT':'TẮT')+' · '+(rk.distance!==null?rk.distance:'--')+'/'+rk.goal):'310: --';
+    const rkText=rk?('Vòng: '+(rk.on?'BẬT':'TẮT')+' · '+(rk.distance!==null?rk.distance:'--')+'/'+rk.goal):'Vòng: --';
     const rkCls=rk?(rk.on?'ok':'off'):'';
     const rkTitle=rk&&rk.reason?(' title="'+esc(rk.reason)+'"'):'';
     const th=c.skillPackage;
@@ -1148,7 +1148,7 @@ function render(){
       :'<details class="other"'+(q?' open':'')+'><summary>API nội bộ · '+unranked.filter(m=>m.on).length+'/'+unranked.length+' BẬT (chỉ xem — không cần bật/tắt)</summary><table>'+renderRows(c.actor,unranked)+'</table></details>';
     const mainHtml=[1,2,3].map(tierSection).join('')+unrankedHtml;
     const otherHtml='';
-    const standoffBtn=rk&&rk.canToggleStandoff?'<button class="qbtn" title="Đổi tầm giữ vòng xa (310 ↔ 240)" onclick="toggleMod(this,\\''+esc(c.actor)+'\\',\\'standoff310\\','+(!rk.standoff310)+')">'+(rk.standoff310?'310→240':'240→310')+'</button>':'';
+    const standoffBtn=rk&&rk.canToggleStandoff?'<button class="qbtn" title="Đổi tầm giữ vòng xa (305 ↔ 240)" onclick="toggleMod(this,\\''+esc(c.actor)+'\\',\\'standoff310\\','+(!rk.standoff310)+')">'+(rk.standoff310?'305→240':'240→305')+'</button>':'';
     // Only draw the self-firing switch when the tab actually reports auto state,
     // otherwise an old build would accept configure({auto:true}) and do nothing.
     const autoBtn=c.skill.auto?'<button class="skbtn auto'+(c.skill.auto.on?' on':'')+'" title="Tự gọi press() liên tục theo cooldown native (không lưu qua F5)" onclick="toggleMod(this,\\''+esc(c.actor)+'\\',\\'skillauto\\','+(!c.skill.auto.on)+')">TỰ</button>':'';
@@ -1165,7 +1165,7 @@ function render(){
     const actions=c.loaded===false?'':'<div class="qact">'
       +'<button class="qbtn tq" onclick="runPreset(this,\\''+esc(c.actor)+'\\',\\'tq_only\\',\\'Chỉ Thiên Quan\\')">Chỉ Thiên Quan</button>'
       +'<button class="qbtn act" onclick="runPreset(this,\\''+esc(c.actor)+'\\',\\'activities_on\\',\\'Bật lại hoạt động\\')">Bật lại hoạt động</button>'
-      +'<button class="qbtn off" title="Stop mọi module + tắt singularity cast + giữ vòng 310" onclick="runPreset(this,\\''+esc(c.actor)+'\\',\\'all_off\\',\\'Tắt tất cả\\')">Tắt tất cả</button>'
+      +'<button class="qbtn off" title="Stop mọi module + tắt singularity cast + giữ vòng 305/310" onclick="runPreset(this,\\''+esc(c.actor)+'\\',\\'all_off\\',\\'Tắt tất cả\\')">Tắt tất cả</button>'
       +'<button class="qbtn act" title="Bật lại toàn bộ module trong hồ sơ" onclick="runPreset(this,\\''+esc(c.actor)+'\\',\\'all_on\\',\\'Bật tất cả\\')">Bật tất cả</button>'
       +standoffBtn
       +'<button class="qbtn" title="Sửa ngay đơ cast / treo map (dùng API của module sở hữu)" onclick="healNow(this,\\''+esc(c.actor)+'\\')">Sửa đơ</button>'

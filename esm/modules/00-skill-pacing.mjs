@@ -143,8 +143,8 @@ window.KVPV_TH_POLICY=Object.freeze({allow:thAllow,record:thRecord,configure:thC
 // basic-first sweep fires. Only native moveTo/speed are used; no RPC/cooldown/
 // range/target/animation value is changed. This is a client path, server still
 // decides which attacks land.
-const ma={enabled:true,goal:310,tolerance:24,intervalMs:200,arcDeg:12,holds:0,castsWhileMoving:0,selfLease:true,tqStandStill:true};
-// Bounded radial recovery to the 310 ring. Only the range controller may set
+const ma={enabled:true,goal:305,tolerance:24,intervalMs:200,arcDeg:12,holds:0,castsWhileMoving:0,selfLease:true,tqStandStill:true};
+// Bounded radial recovery to the exact 305 far ring. Only the range controller may set
 // this; it never grants orbit/back-arc movement.
 let ringRecoveryUntil=0;
 let centerTapUntil=0,centerTapPoint=null;
@@ -191,29 +191,29 @@ const MA_SELF_LEASE_BAND=40;
 const MA_PVP_KEYS=Object.freeze([]); // PvP modules removed from source
 // stand nearer than the far ring, no matter which controller holds the lease or
 // what the spatial map would prefer.
-// Far-ring cast band: 300..310 on all three tower scopes. All three now
-// stand at the outer 310 edge. Map-ordinary 310 movement is untouched; only
-// these scopes use this band.
-const FAR_RING_GOAL=310;
+// Far-ring standing point: exactly 305 on all three scopes (Abigail
+// 2026-12-16). Map-ordinary 310 movement is untouched. The settle epsilon
+// is only arrival noise around the 305 waypoint, never a standing band.
+const FAR_RING_GOAL=305;
 const FAR_RING_MIN=305;
-const FAR_RING_MAX=310;
-const FAR_RING_SLACK=3;
+const FAR_RING_MAX=305;
+const FAR_SETTLE_EPSILON=0.5;
 // Temporary melee/dodge trial on the same three scopes. Kept next to the ring
 // constants so every movement decision can switch with one console command.
 const FAR_MELEE_GOAL=240;
 const FAR_MELEE_MIN=220;
 const FAR_MELEE_MAX=260;
-// Every far-ring scope has one fixed standoff point: 310. The epsilon only
-// absorbs Math.hypot float noise; it is NOT a range tolerance and never
-// accepts the neighbouring integer.
+// Every far-ring scope has one fixed standoff point: 305. The waypoint
+// epsilon absorbs Math.hypot float noise; FAR_SETTLE_EPSILON is the small
+// arrival deadband that prevents native-path jitter around that point.
 const TQ_GOAL_EPSILON=0.001;
-function tqAtGoal(distance,goal=310){
+function tqAtGoal(distance,goal=305){
   return Number.isFinite(distance)&&Number.isFinite(goal)&&Math.abs(distance-goal)<=TQ_GOAL_EPSILON;
 }
 // Scopes that want a stationary fight. All three far-ring Bosses belong here:
-// 310 is already the outer edge of the cast band, so circling cannot buy any
-// more damage, while every step costs a real risk. Walking the ring is a chord,
-// not an arc: a 45-degree sector jump at radius 310 passes 310*cos(22.5)=286
+// 305 is the ordered standing point, so circling cannot buy any more
+// damage, while every step costs a real risk. Walking the ring is a chord,
+// not an arc: a 45-degree sector jump at radius 305 passes 305*cos(22.5)=282
 // units from the Boss, i.e. inside the ring, which the far-ring back-off then
 // pushes straight back out. That ping-pong is what looks like "di chuyển lộn
 // xộn", and it drags the character into Boss range on high floors where one hit
@@ -228,6 +228,8 @@ function farGoal(far){
 }
 function farMin(){return Number(window.KVPV_FAR_STANDOFF?.min??(farStandoffOff()?FAR_MELEE_MIN:FAR_RING_MIN));}
 function farMax(){return Number(window.KVPV_FAR_STANDOFF?.max??(farStandoffOff()?FAR_MELEE_MAX:FAR_RING_MAX));}
+function farSettleEpsilon(){const n=Number(window.KVPV_FAR_STANDOFF?.settleEpsilon);return Number.isFinite(n)&&n>=0&&n<=2?n:FAR_SETTLE_EPSILON;}
+function farOffGoal(distance,far){return !!far&&!farStandoffOff()&&Math.abs(Number(distance)-farGoal(far))>farSettleEpsilon();}
 function bosslessStageWave(scope){
   return scope?.inside===true&&String(scope?.kind??'')==='THIEN'+'_QUAN'&&
     Number(scope?.type)===35&&scope?.stageBossMatches===false;
@@ -247,7 +249,7 @@ function maStillScope(scope=window.KVPV_FAR_SCOPE?.status?.()){
 // All three far-ring scopes are deliberately immobile now: no orbit, no
 // back-arc sweep and no duplicate back-off waypoint. The range controller may
 // issue one bounded radial move back to the fixed goal; once there nothing
-// walks. All three far-ring maps stay at 310.
+// walks. All three far-ring maps stay at 305.
 function maStandStillScope(scope){return ma.tqStandStill===true&&maStillScope(scope)!=='';}
 function maOwned(){return orbit.owner===true&&Date.now()-orbit.ownerAt<=MA_LEASE_MS;}
 function maOwner(ok,goal){
@@ -265,11 +267,12 @@ function maOwner(ok,goal){
 function maAllow(distance,goal=ma.goal){
   if(!ma.enabled||!maOwned())return false;
   const d=Number(distance),g=Number(goal),tol=Number(ma.tolerance);
-  // A standing far-ring lease accepts only its fixed point: 310 on all three.
-  // Only the melee opt-in restores the normal move-attack tolerance band.
-  if(maStandStillScope())return tqAtGoal(d,g);
+  // A standing far-ring lease accepts only its fixed point: 305 on all three
+  // (within the shared arrival epsilon). Only the melee opt-in restores the
+  // normal move-attack tolerance band.
+  if(maStandStillScope())return Math.abs(d-g)<=farSettleEpsilon();
   if(!(Number.isFinite(d)&&Number.isFinite(g)&&d>0&&Math.abs(d-g)<=tol))return false;
-  if(maFarScope()&&d<farMin()-FAR_RING_SLACK)return false;
+  if(maFarScope()&&!farStandoffOff()&&Math.abs(d-farGoal(maFarScope()))>farSettleEpsilon())return false;
 
   return true;
 }
@@ -355,7 +358,7 @@ function maContext(){
 // power and accuracy into one number without ever touching cooldown or RPC.
 const SPOT_SECTORS=8;
 // Far-ring "back arc": sweep only the 180 degrees opposite the Boss face.
-// Every waypoint is generated on the 310 ring, so the path never cuts across
+// Every waypoint is generated on the 305 ring, so the path never cuts across
 // the Boss front or inside the cast band.
 const farArc={center:null,dir:1};
 // Movement is a reaction to server-confirmed dodges, never the default.
@@ -366,7 +369,7 @@ const dodgePressure={casts:[],dodges:[],active:false};
 const smart={enabled:true,minDwellMs:2500,holdMs:12000,exploreMs:6000,maxContexts:12,fineFarRing:true};
 // On entering a far-ring map, drive to the 180-degree arc behind the boss once
 // instead of waiting for a server-confirmed dodge. All waypoints stay on the
-// 310 ring and the existing native gates still decide every cast.
+// 305 ring and the existing native gates still decide every cast.
 const farArcOnEntry={enabled:true,ms:6000,key:'',at:0,reachedKey:'',yieldOnReach:true};
 // Linh Lung / Phù Văn only last ~30s: walking to the rear arc wastes the
 // window. They deploy at the ring with the full skill package on scan one.
@@ -440,20 +443,20 @@ function maFarArc(ctx,now,entry=false){
     if(targetRel<-limit){targetRel=-limit;farArc.dir=1;}
   }
   const angle=farArc.center+targetRel;
-  const point={x:ctx.b.x+Math.cos(angle)*farMin(),y:ctx.b.y+Math.sin(angle)*farMin()};
+  const arcGoal=farGoal(maFarScope());const point={x:ctx.b.x+Math.cos(angle)*arcGoal,y:ctx.b.y+Math.sin(angle)*arcGoal};
   const gap=Math.abs(maNormPi(angle-theta));
   spots.key=ctx.key;spots.sector=-1;spots.target=-1;
   if(gap<0.03||!Number.isFinite(point.x)||!Number.isFinite(point.y)){
     spots.holding=true;orbit.reason=entry&&farArcOnEntry.yieldOnReach?'back_arc_yield_to_skills':'back_arc_hold';
     if(entry&&farArcOnEntry.yieldOnReach&&maFarScope()!=='THIEN'+'_QUAN')farArcOnEntry.reachedKey=ctx.key;
-    orbit.lastPoint={x:point.x,y:point.y,distance:farMin(),at:now};
+    orbit.lastPoint={x:point.x,y:point.y,distance:arcGoal,at:now};
     return maStatus();
   }
   spots.holding=false;
   try{
     orbit.owning=true;
     if(!maMove(ctx,point.x,point.y))return maSkip('movement_lane','movement_lane_wait');
-    orbit.lastPoint={x:point.x,y:point.y,distance:farMin(),at:now};
+    orbit.lastPoint={x:point.x,y:point.y,distance:arcGoal,at:now};
     orbit.lastAt=now;orbit.totalMoves++;orbit.reason='back_arc_sweep';
   }catch(error){orbit.errors++;orbit.lastError=String(error?.message??error).slice(0,200);return maSkip('move_error');}
   finally{orbit.owning=false;}
@@ -562,7 +565,7 @@ function orbitTickUnsafe(){
     // moved. An armed window only earns a short grace: still off-band after
     // 700 ms means the owner did not move, so fall through to the hard
     // standoff below and issue the exact-goal waypoint here.
-    const ringOffBand=far&&(distance<farMin()-FAR_RING_SLACK||distance>farMax()+FAR_RING_SLACK);
+    const ringOffBand=farOffGoal(distance,far);
     if(maRingRecovery()&&ringOffBand&&!maCenterTap()){
       if(!orbit.ringWaitSince)orbit.ringWaitSince=now;
       if(now-orbit.ringWaitSince<700)return maSkip('still_scope','ring_recovery');
@@ -571,15 +574,13 @@ function orbitTickUnsafe(){
       orbit.ringWaitSince=0;
       return maSkip('still_scope','ring_recovery');
     }else orbit.ringWaitSince=0;
-    // Continuous distance keeping (Abigail live 2026-12-15, Thien Quan not
-    // holding boss range): inside the slack band the range controller owns
-    // the exact waypoint, but once drift/boss movement/native chase pulls
-    // the actor outside farMin-slack..farMax+slack, fall through to the hard
-    // standoff below instead of waiting forever for a recovery window that
-    // may never open. A deliberate centre tap still owns the inbound leg.
-    const offBand=far&&(distance<farMin()-FAR_RING_SLACK||distance>farMax()+FAR_RING_SLACK);
+    // Continuous distance keeping (Abigail 2026-12-16: stand 305 only):
+    // any drift beyond the 0.5 arrival epsilon falls through to the hard
+    // standoff below, which re-issues the exact 305 waypoint. A deliberate
+    // centre tap still owns the inbound leg.
+    const offBand=farOffGoal(distance,far);
     if(!offBand||maCenterTap()){
-      if(!tqAtGoal(distance,ma.goal))
+      if(Math.abs(distance-farGoal(far))>farSettleEpsilon())
         return maSkip('still_scope','waiting_ring_recovery');
       if(typeof ctx.mover.stop==='function'&&!maCenterTap()&&window.KVPV?.core?.scene?.combat?.forceClaim?.('00-skill-pacing-orbit',70,'movement')!==false){try{ctx.mover.stop();}catch(_){}}
       return maSkip('still_scope','standing_still');
@@ -589,7 +590,7 @@ function orbitTickUnsafe(){
   // stationary scopes: the range keeper yields whenever the orbit timer is
   // alive, so if the Boss drags us inside the cast band nobody else backs off
   // and the standing combat stalls forever.
-  if(far&&(distance<farMin()-FAR_RING_SLACK||distance>farMax()+FAR_RING_SLACK)){
+  if(farOffGoal(distance,far)){
     if(now-orbit.lastAt<ma.intervalMs)return maStatus(scope);
     spots.holding=false;
     const angle=Math.atan2(ctx.a.y-ctx.b.y,ctx.a.x-ctx.b.x);
@@ -615,9 +616,8 @@ function orbitTickUnsafe(){
   // through into sector/orbit movement.
   if(maStandStillScope(scope))return maSkip('still_scope','waiting_ring_recovery');
   // Far-ring scopes used to freeze completely: a 45-degree sector jump dips
-  // to 286 and ping-pongs with the back-off. With fine 18-degree sectors the
-  // chord stays above the inner band, so sampling never leaves 300..310. Set
-  // smart.fineFarRing=false to freeze again.
+  // inside the ring and ping-pongs with the back-off. Standstill scopes never
+  // reach sector sampling; fine sectors remain only for non-standstill use.
   const still=maStillScope(scope);
   orbit.stillScope=still;
   const fine=!!far&&smartScanEnabled(far)&&smart.fineFarRing===true;
@@ -828,7 +828,7 @@ function maSpotsStatus(){
     farRingArc:maFarScope()!==''&&smart.fineFarRing,farArcOnEntry:{enabled:farArcOnEntry.enabled,enabledForScope:farArcEntryEnabled(),ms:farArcOnEntry.ms,yieldOnReach:farArcOnEntry.yieldOnReach,reached:farArcOnEntry.reachedKey!=='',active:farArcEntryEnabled()&&farArcOnEntry.ms>0&&farArcOnEntry.key!==''&&Date.now()-farArcOnEntry.at<farArcOnEntry.ms},
     heldMs:spots.bestSince?Date.now()-spots.bestSince:0,minDwellMs:smart.minDwellMs,
     holdMs:smart.holdMs,exploreMs:smart.exploreMs,sectors,
-    note:'Normal maps score 8 sectors of 45 degrees by server-confirmed damage. Far-ring maps sweep only the 180 degrees behind the Boss face in 12-degree arc steps on the 310 ring, never crossing the Boss front or leaving the 302..310 band.'};
+    note:'Normal maps score 8 sectors of 45 degrees by server-confirmed damage. Far-ring maps stand still at exactly 305; any arc waypoint is generated on that same 305 ring.'};
 }
 function maCastRate(){
   const now=Date.now(),cut=now-MA_RATE_WINDOW_MS;
@@ -851,9 +851,9 @@ const MA_DIAGNOSIS_TEXT=Object.freeze({
   spot_sampling:'đang đo damage từng hướng',
   spot_approach_best:'đang đi tới ô damage cao nhất',
   spot_approach_sample:'đang đi tới ô cần lấy mẫu',
-  far_scope_backoff:'đang lùi ra vành xa 310 cho boss hệ xa',
-  still_scope:'chế độ đứng yên tại vành 310 — không di chuyển',
-  standing_still:'đứng yên tại vành 310, giữ tầm xa tối đa và xả đòn liên tục',
+  far_scope_backoff:'đang về đúng vòng 305 cho boss hệ xa',
+  still_scope:'chế độ đứng yên tại vòng 305 — không di chuyển',
+  standing_still:'đứng yên tại vòng 305 và xả đòn liên tục',
   orbit_waypoint:'đang đi vòng quanh boss',
   reanchor:'đang chỉnh lại về đúng vành',
   waiting_game:'chờ vào game',
@@ -880,7 +880,7 @@ function maStatus(scope=window.KVPV_FAR_SCOPE?.status?.()){
     errors:orbit.errors,lastError:orbit.lastError,
     owner:maOwned(),ownerReason:orbit.ownerReason,owning:orbit.owning===true,leaseMs:MA_LEASE_MS,
     selfLease:ma.selfLease===true,selfLeases:orbit.selfLeases,pvpGuard:orbit.pvpGuard||'',
-    farScope:far,farStandoffEnabled:!farStandoffOff(),farRingMin:farMin(),farRingMax:farMax(),dodge:maDodgePressure(),
+    farScope:far,farStandoffEnabled:!farStandoffOff(),farRingGoal:far?farGoal(far):null,farRingMin:farMin(),farRingMax:farMax(),farSettleEpsilon:farSettleEpsilon(),dodge:maDodgePressure(),
     stillScope:still,smartForScope:!farStandoffOff()&&smart.enabled&&!NO_ENTRY_ARC_SCOPES.includes(far),stillScopes:[...stillScopes],standStillScope:ma.tqStandStill===true&&still!=='',tqStandStill:ma.tqStandStill===true,tqGoalExact:true,tqGoalEpsilon:TQ_GOAL_EPSILON,
     ringRecovery:maRingRecovery(),ringWaitMs:orbit.ringWaitSince?Date.now()-orbit.ringWaitSince:0,ringWaitRecoveries:orbit.ringWaitRecoveries,centerTap:maCenterTap(),
     farArcOnEntry:{enabled:farArcOnEntry.enabled,enabledForScope:arc,ms:farArcOnEntry.ms,yieldOnReach:farArcOnEntry.yieldOnReach,reached:farArcOnEntry.reachedKey!=='',active:arc&&farArcOnEntry.ms>0&&farArcOnEntry.key!==''&&Date.now()-farArcOnEntry.at<farArcOnEntry.ms},

@@ -238,7 +238,7 @@ export function initialize(){
   let modeStopping=false;
 
   const inFarMap=__captureESMFunction((__esmLocal1=(()=>(__getKVPV2()??__getKVPV10())?.inside?.()!==false)),"inFarMap");
-  const tqDistance=__captureESMFunction((__esmLocal3=(()=>Number(__getKVPV9()?.distance??310))),"tqDistance");
+  const tqDistance=__captureESMFunction((__esmLocal3=((kind)=>Number(W.KVPV_FAR_STANDOFF?.goalFor?.(kind)??(W.__KVPV_FAR_STANDOFF_OFF===true?240:305)))),"tqDistance");
 
   let entryMoveHook=null,farRingRecoveryPasses=0;
   // Bounded confirmation window for healing a spurious universal halt. Two
@@ -272,7 +272,7 @@ __esmLocal4=releaseEntryMove;
 
       const expeditionBoss=scope?.kind==='EXPEDITION'&&__getKVPV2()?.expeditionFinalBoss?.(target)===true;
       const castDistance=expeditionBoss?Number(__getKVPV2()?.expeditionCastDistance?.(target)):NaN;
-      const a=me?.property?.get?.('position'),b=target?.property?.get?.('position'),entryGoal=expeditionBoss?castDistance:tqDistance();
+      const a=me?.property?.get?.('position'),b=target?.property?.get?.('position'),entryGoal=expeditionBoss?castDistance:tqDistance(scope?.kind);
 
       const tianQuanRing=scope?.kind==='THIEN'+'_QUAN'&&__getKVPV7()?.basicRangeProbeGoal?.()==null&&
         (tqNoHeal()||!hr?.running||hr.phase==='FIGHT');
@@ -296,31 +296,29 @@ __esmLocal4=releaseEntryMove;
         log('TQ-STAND','blocked native movement');return;
       }
       // Ring recovery can stay armed while the boss keeps closing, so the
-      // blanket standstill block above is not enough. Once the actor is on the
-      // 300..310 band, every inward waypoint is a chase and must be dropped.
-      // Off-band, only the single radial correction back to the exact 310
-      // goal may move inward; a too-close actor may only correct outward.
+      // blanket standstill block above is not enough. Once the actor is at
+      // 305, every inward waypoint is a chase and must be dropped. Off goal,
+      // only the single radial correction back to exact 305 may move inward;
+      // a too-close actor may only correct outward.
       if(farStandStill&&scopedMode&&valid()&&scope?.inside&&a&&b&&
          Array.isArray(hp)&&Number(hp[1])>0&&Number(hp[0])>0&&
          (stageHold||__getKVPV2()?.eligible?.(target))&&Number.isFinite(x)&&Number.isFinite(y)){
-        const goal=Number(W.KVPV_FAR_STANDOFF?.goalFor?.(scope?.kind)??310);
+        const goal=Number(W.KVPV_FAR_STANDOFF?.goalFor?.(scope?.kind)??305);
         const dNow=Math.hypot(a.x-b.x,a.y-b.y),dWay=Math.hypot(x-b.x,y-b.y);
-        const onBand=Math.abs(dNow-goal)<=5;
-        // Skill Package radial recovery targets 310 on all three far rings. The legacy
-        // closeLimit below rewrites any inward waypoint under 308 back to 310;
-        // a recovery waypoint already at 310 matches that rule and must pass
-        // through untouched.
+        const onBand=Math.abs(dNow-goal)<=0.5;
+        // Skill Package radial recovery targets 305 on all three far rings.
+        // A recovery waypoint already at exact 305 must pass untouched.
         if(W.KVPV_MOVE_ATTACK?.ringRecovery?.()===true&&
            Number.isFinite(goal)&&Math.abs(dWay-goal)<=0.001){
           farRingRecoveryPasses++;log('TQ-STAND','radial recovery waypoint');
           return next(x,y,...args);
         }
         if(Number.isFinite(goal)&&Number.isFinite(dNow)&&Number.isFinite(dWay)&&
-           dWay<dNow-0.5&&(onBand||Math.abs(dWay-goal)>1)){
+           dWay<dNow-0.5&&(onBand||Math.abs(dWay-goal)>0.5)){
           log('TQ-STAND','blocked inward waypoint');return;
         }
       }
-      const closeLimit=expeditionBoss?entryGoal-2:Math.max(280,entryGoal-2);
+      const closeLimit=expeditionBoss?entryGoal-2:entryGoal-0.5;
       if(scopedMode&&valid()&&scope?.inside&&(tianQuanRing||expeditionBoss)&&
 
         Array.isArray(hp)&&Number(hp[1])>0&&Number(hp[0])>0&&
@@ -330,12 +328,12 @@ __esmLocal4=releaseEntryMove;
         const d=Math.hypot(a.x-b.x,a.y-b.y);
 
         if(d>0){
-          // At the established 310 ring, an attempted basic melee approach
+          // At the established 305 ring, an attempted basic melee approach
           // must not start a path. Keep the already-working position.
-          if(Math.abs(d-entryGoal)<=2){log('ENTRY-310','blocked native close-range approach');return;}
+          if(Math.abs(d-entryGoal)<=0.5){log('ENTRY-305','blocked native close-range approach');return;}
           x=b.x+(a.x-b.x)/d*entryGoal;
           y=b.y+(a.y-b.y)/d*entryGoal;
-          log('ENTRY-310','redirect native inward path');
+          log('ENTRY-305','redirect native inward path');
         }
 
       }
@@ -490,13 +488,13 @@ __esmLocal7=syncTowerBoss;
       
 
 
-      __getKVPV6().setTrialRange(Number(__getKVPV7().status(false).requestedDistance??302)+10);__getKVPV6().enable(true);
+      __getKVPV6().setTrialRange(tqDistance('THIEN'+'_QUAN')+5);__getKVPV6().enable(true);
 
       __getKVPV7().start('SCAN');S.mode=MODE.BOSS_SKILL_SCAN;scopedMode=MODE.BOSS_SKILL_SCAN;
 
       if(W.KVPV?.combat?.config)W.KVPV.combat.config.autoArm=!tqNoHeal();
 
-      if(tqNoHeal())stopTqHealing('TQ 310 distance only');
+      if(tqNoHeal())stopTqHealing('TQ 305 distance only');
       else __callKVPV5();
 
       
@@ -727,7 +725,7 @@ __esmLocal10=watchMap;
   // instead of depending on the exact stall reason seen by the watchdog.
   function rearmFarSkillPackage(scope,actions){
     if(!scope||!FAR_RING_KINDS.includes(String(scope.kind??'')))return false;
-    const goal=Number(W.KVPV_FAR_STANDOFF?.goalFor?.()??310);
+    const goal=Number(W.KVPV_FAR_STANDOFF?.goalFor?.(scope.kind)??305);
     try{
       const applied=W.KVPV_SKILL_PACKAGE?.applyToScope?.(String(scope.kind),goal);
       if(applied?.applied===false)throw Error('skill package: '+applied.reason);
@@ -1281,7 +1279,7 @@ __esmLocal17=cleanState;
 
       combatOwner:z.long?.combatOwner??'HITRUN',combatRunning:z.long?.running?z.long?.combatRunning===true:z.boss?.running===true,combatPhase:z.long?.running?z.long?.combatPhase:z.boss?.phase,
 
-      distanceOnly310:tqNoHeal(),healingEnabled:!tqNoHeal(),
+      distanceOnly305:tqNoHeal(),healingEnabled:!tqNoHeal(),
       bossRunning:z.boss?.running===true,bossPhase:z.boss?.phase??null,
 
       bossAutoEnabled:z.auto?.enabled===true,stand281Enabled:false,
@@ -1490,7 +1488,7 @@ __esmLocal20=stop;
 
         if(target!==MODE.BOSS&&__getKVPV6()?.enable){
 
-          if(typeof __getKVPV6().setTrialRange==='function')__getKVPV6().setTrialRange([MODE.BOSS_SKILL,MODE.BOSS_SKILL_SCAN].includes(target)?Number(__getKVPV7().status(false).requestedDistance??__getKVPV7().status(false).goalDistance??302)+10:281);
+          if(typeof __getKVPV6().setTrialRange==='function')__getKVPV6().setTrialRange([MODE.BOSS_SKILL,MODE.BOSS_SKILL_SCAN].includes(target)?(FAR_RING_KINDS.includes(String(__getKVPV2()?.status?.()?.kind??''))?tqDistance(__getKVPV2()?.status?.()?.kind)+5:Number(__getKVPV7().status(false).requestedDistance??__getKVPV7().status(false).goalDistance??302)+10):281);
 
           __getKVPV6().enable(true);
 
@@ -1507,7 +1505,7 @@ __esmLocal20=stop;
         // starting, which made canFight() reject every cast. Always rearm the
         // existing owner for Skill Package modes, regardless of the facade shape.
         if(W.KVPV?.combat?.config)W.KVPV.combat.config.autoArm=!tqNoHeal();
-        else if(tqNoHeal())stopTqHealing('TQ 310 distance only');
+        else if(tqNoHeal())stopTqHealing('TQ 305 distance only');
         else if(!__getKVPV4()||!__getKVPV3())throw Error('Thiếu module combat trong V1');
 
         if(skillTarget&&!tqNoHeal()&&__getKVPV4()){

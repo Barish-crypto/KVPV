@@ -1,6 +1,6 @@
 /* ===== KVPV SRC =====
  * Cấu hình đánh Phù Văn Tháp lúc nạp.
- * Nếu Skill Package có mặt: tắt basic-only, bật mpack Thiên Quan, bật tuyệt học, animation skill thường giữ mặc định (1), scan 1, interleaved đứng 310.
+ * Nếu Skill Package có mặt: tắt basic-only, bật mpack Thiên Quan, bật tuyệt học, animation skill thường giữ mặc định (1), scan 1, interleaved đứng 305.
  * Gọi KVPV_MODE.armTianQuan() để mode map xa thức dậy. Không ép visual speed 99 vì nó dính sang map khác sau khi rời tháp.
  * Không tự vào map 2201. Thoát khi sự kiện mở nằm ở 25-rune-boss.mjs.
  */
@@ -20,8 +20,8 @@ export function initialize(){
   const W = window;
   // Same single goal source as 00/08/09/11/17; raw flag is the standalone fallback.
   const STAGE_KIND='THIEN'+'_QUAN';
-  function farStandoffGoal(){
-    return Number(W.KVPV_FAR_STANDOFF?.goalFor?.()??(W.__KVPV_FAR_STANDOFF_OFF===true?240:310));
+  function farStandoffGoal(kind){
+    return Number(W.KVPV_FAR_STANDOFF?.goalFor?.(kind)??(W.__KVPV_FAR_STANDOFF_OFF===true?240:305));
   }
   function focusOff(){return W.KVPV_TQ_FOCUS?.blocks?.('PHU'+'_VAN')===true;}
   function sharedProfile(kind){

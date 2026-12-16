@@ -23,7 +23,7 @@ test('conflict audit: 17 on forces 04 dependency on', () => {
   assert.match(read('live/module-dashboard.cjs'), /04-engine\.js' && profile\?\.modules\?\.\['17-linh-lung-th\.js'\] !== false/);
 });
 
-test('conflict audit: all-off keeps skill package + ring 310', () => {
+test('conflict audit: all-off keeps skill package + ring keeper', () => {
   const s = read('monitor-local.cjs');
   assert.match(s, /KVPV_SKILL_PACKAGE_PLAYER'\|\|id==='KVPV_COMPANION_COMBAT'\|\|id==='KVPV_RANGE_KEEP310'/);
   assert.ok(!s.includes('KVPV_PHUVAN_TH'), 'dead PHUVAN_TH api removed from monitor');

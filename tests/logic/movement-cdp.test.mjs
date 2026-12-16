@@ -19,7 +19,7 @@ test('keeper exposes movement diagnostic for CDP monitor', () => {
   const src = read('esm/modules/09-range-keeper310.mjs');
   assert.match(src, /moveDiag:\{waypoint:S\.lastWaypoint/);
   assert.match(src, /movedSinceWaypoint/);
-  assert.match(src, /why:'ring310'/);
+  assert.match(src, /why:'ring_goal'/);
   assert.match(read('monitor-local.cjs'), /moveDiag:rk\.moveDiag/);
 });
 test('approach stall cannot block casting forever', () => {

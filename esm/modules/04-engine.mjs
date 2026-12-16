@@ -143,9 +143,9 @@ export function bossDodgeForecast(casts=[],learned=[],now=0,opts={}){
   return best;
 }
 /* Directional dodge waypoint. When the far standoff is off (melee trial, goal
- * 240) the step is SIDE-dominant and clamped inside the melee band, so a dodge
- * never pushes the player back out to the retired standing ring. With standoff on it
- * keeps the legacy radial-out-then-side geometry bounded by maxBossDistance. */
+ * 240) the step is SIDE-dominant and clamped inside the melee band. With the
+ * 305 standoff on, dodge is tangential on the exact 305 ring. Ordinary maps
+ * keep the legacy radial-out-then-side geometry bounded by maxBossDistance. */
 export function bossDodgeWaypoint(player,boss,opts={}){
   const cfg={...BOSS_DODGE_DEFAULTS,...(opts||{})};
   const p=player,b=boss;
@@ -165,6 +165,8 @@ export function bossDodgeWaypoint(player,boss,opts={}){
     targetD=Math.max(min,Math.min(max,d+radial));
     if(targetD<=min&&d<=min)radial=0;
     dir=radial>0?'side-out':'side';
+  }else if(Number.isFinite(Number(far.goal))&&Number(far.goal)>0){
+    targetD=Number(far.goal);radial=0;dir='side-ring';
   }else{
     const limit=Math.max(cfg.maxBossDistance,d);
     targetD=Math.min(limit,Math.max(d,d+radial));
@@ -177,6 +179,11 @@ export function bossDodgeWaypoint(player,boss,opts={}){
     const f=far.max/qd;
     return {x:b.x+(qx-b.x)*f,y:b.y+(qy-b.y)*f,direction:dir,
       distanceFromBoss:Math.round(far.max),radial:Math.round(radial),side:Math.round(side)};
+  }
+  if(!band&&Number.isFinite(Number(far.goal))&&Number(far.goal)>0&&qd>0){
+    const f=Number(far.goal)/qd;
+    return {x:b.x+(qx-b.x)*f,y:b.y+(qy-b.y)*f,direction:dir,
+      distanceFromBoss:Math.round(Number(far.goal)),radial:0,side:Math.round(side)};
   }
   if(!band&&qd>cfg.maxBossDistance){
     const f=cfg.maxBossDistance/qd;
@@ -35662,11 +35669,10 @@ function startTqDodge(c,t,fore){
 
   }
 
-  // Boss dodge stays inside the LIVE standoff band: radial+side bounded by
-  // maxBossDistance at the live standing goal, side-dominant inside 220..260 only
-  // when the melee trial is explicitly opted into. Never ping-pong.
+  // Boss dodge stays on the live standing point: tangential at 305, or
+  // side-dominant inside 220..260 only in the explicit melee trial.
   if(bdDodge){
-    const sc=W.KVPV_FAR_STANDOFF?.status?.(bdScope().kind)||{off:false,goal:310,min:300,max:310};
+    const sc=W.KVPV_FAR_STANDOFF?.status?.(bdScope().kind)||{off:false,goal:305,min:305,max:305};
     const wp=bossDodgeWaypoint(p,b,{...BDCFG,farStandoffOff:sc.off,farStandoff:sc,
       sign:S._tqSide});
     if(wp){qx=wp.x;qy=wp.y;}
@@ -35687,6 +35693,16 @@ function startTqDodge(c,t,fore){
     ?S._tq114?.plan?.(c,t,fore):null;
 
   if(smartWaypoint){qx=smartWaypoint.x;qy=smartWaypoint.y;}
+
+  // Every far-ring dodge source (legacy, smart zone, boss-cast) ends on the
+  // exact standing radius. Angle may change to dodge; radius may not settle
+  // at 310/325. Arm ring recovery so the exact-radius waypoint passes guards.
+  if(farOk){
+    const goal=Number(W.KVPV_FAR_STANDOFF?.goalFor?.(farScope.kind)??(W.__KVPV_FAR_STANDOFF_OFF===true?240:305));
+    const radius=Math.hypot(qx-b.x,qy-b.y);
+    if(Number.isFinite(goal)&&goal>0&&radius>0){qx=b.x+(qx-b.x)*goal/radius;qy=b.y+(qy-b.y)*goal/radius;}
+    try{W.KVPV_MOVE_ATTACK?.beginRingRecovery?.();}catch(_){__getKVPV94()?.diagnostics?.record(_);}
+  }
 
   S.phase='DODGE';
 
@@ -36385,7 +36401,7 @@ W.KVPV_V126_SIGNAL=Object.freeze({version:'12.6.0',config:V126CFG,
  * Execution: hand the forecast to the EXISTING V12 dodge lifecycle
  * (startTqDodge/tickTqDodge/finishTqDodge) so there is still one movement owner.
  * The far-scope gate is relaxed here so all three far-ring maps can dodge; the
- * waypoint stays inside the active standoff band (310 on all three far rings,
+ * waypoint stays on the active standing point (305 on all three far rings,
  * 240 only when the melee trial is opted into), never ping-pong.
  */
 const BDCFG={...BOSS_DODGE_DEFAULTS};
@@ -36399,10 +36415,10 @@ function bdScope(){
     return {inside:st?.inside===true,kind,
       far:['THIEN_QUAN','LINH_LUNG','PHU_VAN'].includes(kind),
       off:W.__KVPV_FAR_STANDOFF_OFF===true,
-      goal:Number(W.KVPV_FAR_STANDOFF?.goalFor?.()??(W.__KVPV_FAR_STANDOFF_OFF===true?240:310)),
-      min:Number(W.KVPV_FAR_STANDOFF?.min??(W.__KVPV_FAR_STANDOFF_OFF===true?220:300)),
-      max:Number(W.KVPV_FAR_STANDOFF?.max??(W.__KVPV_FAR_STANDOFF_OFF===true?260:310))};
-  }catch(e){return {inside:false,kind:'',far:false,off:false,goal:310,min:300,max:310};}
+      goal:Number(W.KVPV_FAR_STANDOFF?.goalFor?.(kind)??(W.__KVPV_FAR_STANDOFF_OFF===true?240:305)),
+      min:Number(W.KVPV_FAR_STANDOFF?.min??(W.__KVPV_FAR_STANDOFF_OFF===true?220:305)),
+      max:Number(W.KVPV_FAR_STANDOFF?.max??(W.__KVPV_FAR_STANDOFF_OFF===true?260:305))};
+  }catch(e){return {inside:false,kind:'',far:false,off:false,goal:305,min:305,max:305};}
 }
 function bdTrim(now){
   const keep=Math.max(BDCFG.staleMs,BDCFG.maxDelayMs)+5000;

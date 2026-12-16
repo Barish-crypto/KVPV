@@ -1,7 +1,7 @@
 /* ===== KVPV SRC =====
  * Tự đưa nhân vật vào thế đánh Thiên Quan.
  * Cấu hình skill gom về kiểu Phù Văn: scan 1 ms, animation basic 99, interleaved theo scope, burst tắt.
- * Vẫn giữ cổng desktop control và KVPV_TQ_POSITION_ONLY: đứng 310, heal=false.
+ * Vẫn giữ cổng desktop control và KVPV_TQ_POSITION_ONLY: đứng 305, heal=false.
  * Bộ theo dõi map quyết định lúc thật sự start. Không tự bịa đường vào ải.
  */
 import {getKVPV_MODE as __getKVPV2,getKVPV_V1 as __getKVPV9} from '../api.mjs';
@@ -24,11 +24,11 @@ export function initialize(){
   const FAR_SCOPES=Object.freeze([STAGE_KIND,'LINH'+'_LUNG','PHU'+'_VAN']);
   // One goal source (00-far-scope) with a raw-flag fallback for standalone
   // runs. No scope argument: all three far rings stand at the same distance.
-  function farStandoffGoal(){
-    return Number(W.KVPV_FAR_STANDOFF?.goalFor?.()??(W.__KVPV_FAR_STANDOFF_OFF===true?240:310));
+  function farStandoffGoal(kind=STAGE_KIND){
+    return Number(W.KVPV_FAR_STANDOFF?.goalFor?.(kind)??(W.__KVPV_FAR_STANDOFF_OFF===true?240:305));
   }
   W.KVPV_TQ_SINGLE_STRONGEST_TH=true;
-  W.KVPV_TQ_POSITION_ONLY=Object.freeze({enabled:false,distance:farStandoffGoal(),heal:false});
+  W.KVPV_TQ_POSITION_ONLY=Object.freeze({enabled:false,get distance(){return farStandoffGoal();},heal:false});
   let requested=false,timer=null;
   const schedule=W.KVPV_V1?.timers?.setInterval??W.setInterval;
   const clearSchedule=W.KVPV_V1?.timers?.clearInterval??W.clearInterval;
@@ -457,7 +457,7 @@ export function initialize(){
   const control=Object.freeze({
     start(){
       requested=true;armTimer();
-      W.KVPV_TQ_POSITION_ONLY=Object.freeze({enabled:true,distance:farStandoffGoal(),heal:false});
+      W.KVPV_TQ_POSITION_ONLY=Object.freeze({enabled:true,get distance(){return farStandoffGoal();},heal:false});
       try{
         const applied=W.KVPV_SKILL_PACKAGE?.applyToScope?.(W.KVPV_FAR_SCOPE?.status?.()?.kind??'THIEN_QUAN',farStandoffGoal());
         if(applied?.applied===false)throw Error('Far-ring skill package unavailable: '+applied.reason);
@@ -468,7 +468,7 @@ export function initialize(){
     stop(){
       requested=false;autoVuot.ready=false;autoVuot.entryArmed=false;
       tuVuotSettleClear();autoVuot.lastReason='tq_not_requested';stopTimer();
-      W.KVPV_TQ_POSITION_ONLY=Object.freeze({enabled:false,distance:farStandoffGoal(),heal:false});
+      W.KVPV_TQ_POSITION_ONLY=Object.freeze({enabled:false,get distance(){return farStandoffGoal();},heal:false});
       const mode=__getKVPV2();
       if(typeof mode?.stop!=='function')throw Error('KVPV_MODE.stop is unavailable');
       return mode.stop('desktop_control_disabled');

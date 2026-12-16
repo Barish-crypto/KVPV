@@ -3,7 +3,7 @@
  * start(options) bắt buộc có KVPV_LINHLUNG922, gọi armTianQuan() rồi tower.start(options). Thiếu bộ vượt thì ném "Thiếu bộ vượt Linh Lung Tháp".
  * stop() tắt cờ, dừng KVPV_LINHLUNG922 và syncMap.
  * status báo scope, tower và Skill Package. Không có chế độ chờ hồi máu.
- * Khối thứ hai, nếu Skill Package đã có, bật tuyệt học, animation giữ mặc định 1, scan 1, interleaved 310.
+ * Khối thứ hai, nếu Skill Package đã có, bật tuyệt học, animation giữ mặc định 1, scan 1, interleaved 305.
  * Hai chỗ khác có thể gọi start khi daily đang rảnh trên map thường: 29-quest-goals.js khi nhiệm vụ chính là tầng Linh Lung, và 33-progress-planner.js khi thiếu nguyên liệu Pháp Bảo.
  */
 import {getKVPV_FAR_SCOPE as __getKVPV0,getKVPV_LINHLUNG922 as __getKVPV1,getKVPV_LINHLUNG_TH as __getKVPV2,getKVPV_MODE as __getKVPV3,getKVPV_SKILL_PACKAGE_PLAYER as __getKVPV4,getKVPV_V1 as __getKVPV5} from '../api.mjs';
@@ -60,7 +60,7 @@ export function initialize(){
       if(focusOff())return;
       if(focusPaused){focusPaused=false;enabled=true;}
       // Focus off used to skip the one-shot profile block entirely. Reapply the
-      // verified 310 interleaved profile when Linh Lung becomes available again.
+      // verified 305 interleaved profile when Linh Lung becomes available again.
       applyProfile();
     };
     if(hooks.indexOf(focusHook)<0)hooks.push(focusHook);
@@ -74,7 +74,7 @@ export function initialize(){
   }
   function focusOff(){return W.KVPV_TQ_FOCUS?.blocks?.('LINH'+'_LUNG')===true;}
   function farStandoffGoal(){
-    return Number(W.KVPV_FAR_STANDOFF?.goalFor?.()??(W.__KVPV_FAR_STANDOFF_OFF===true?240:310));
+    return Number(W.KVPV_FAR_STANDOFF?.goalFor?.('LINH'+'_LUNG')??(W.__KVPV_FAR_STANDOFF_OFF===true?240:305));
   }
   function applyProfile(){
     if(focusOff()||!__getKVPV4())return true;
@@ -177,7 +177,7 @@ return {enabled,manualStopped,disabled:manualStopped,offKey:offStore(),focusPaus
 
 (__captureESMFunction((__esmLocal5=(() => {
   // The profile setup is shared with the focus-restore hook so turning TQ
-  // focus off cannot leave Linh Lung at the generic 310 interleaved goal.
+  // focus off cannot leave Linh Lung at a generic interleaved goal.
   if(window.__KVPV_LINHLUNG_APPLY_PROFILE?.()!==true&&
      window.KVPV_TQ_FOCUS?.blocks?.('LINH'+'_LUNG')!==true)
     throw Error('Linh Lung full basic profile unavailable');

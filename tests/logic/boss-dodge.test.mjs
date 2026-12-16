@@ -186,3 +186,16 @@ test('confirmed cast: pose hold capped by client skill lock (max 2s)', async () 
   assert.ok(isTh(askCommit()), 'per-skill lock cap releases confirmed hold, no 2.5s wait');
   assert.ok(th.status(false).thGate.animTimeouts >= 1);
 });
+
+test('bossDodgeWaypoint: far-ring dodge stays on exact 305 ring', async () => {
+  const mod = await import(pathToFileURL(path.join(ROOT, 'esm/modules/04-engine.mjs')).href);
+  const wp = mod.bossDodgeWaypoint({ x: 305, y: 0 }, { x: 0, y: 0 }, {
+    sign: 1, farStandoffOff: false,
+    farStandoff: { off: false, goal: 305, min: 305, max: 305 },
+  });
+  assert.ok(wp, 'waypoint produced');
+  assert.ok(Math.abs(Math.hypot(wp.x, wp.y) - 305) < 1e-9,
+    `dodge radius must be 305, got ${Math.hypot(wp.x, wp.y)}`);
+  assert.equal(wp.distanceFromBoss, 305);
+  assert.notEqual(wp.y, 0, 'dodge still moves sideways');
+});
