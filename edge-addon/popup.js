@@ -58,7 +58,7 @@ document.getElementById('truTienStop').onclick=()=>runTruTien('truTienStop');
 
 (async()=>{try{const [tab]=await chrome.tabs.query({active:true,currentWindow:true});tabId=tab.id;await run('status');await runTruTien('truTienStatus');await runMonitor();}catch(e){output.textContent=e.message;}})();
 
-setInterval(()=>{if(tabId!==null){run('status');runTruTien('truTienStatus');}runMonitor();},3000);
+let polling=false;setInterval(async()=>{if(polling)return;polling=true;try{if(tabId!==null){await run('status');await runTruTien('truTienStatus');}await runMonitor();}finally{polling=false;}},3000);
 
 
 document.getElementById('inputOn').onclick=()=>run('inputOn');document.getElementById('inputOff').onclick=()=>run('inputOff');

@@ -2258,7 +2258,7 @@ __esmLocal88=vnClock;
         for(const slot of ev.slots||[]) {
           const [a,b]=slot.split('-');
           const start=today+offset*1440+atMinute(a);
-          const end=today+offset*1440+atMinute(b);
+          let end=today+offset*1440+atMinute(b);if(end<=start)end+=1440;
           entries.push({key:ev.key,name:ev.name,start,end,dateKey,
             time:slot,action:ev.action||'nhắc lịch',unlock:ev.unlock||'',priority:ev.priority||10});
         }
