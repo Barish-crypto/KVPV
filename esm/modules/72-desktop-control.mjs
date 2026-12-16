@@ -233,7 +233,7 @@ __esmLocal10=receive;
  // and write this one stamp, so a single internal STOP re-arms the far ring once
  // instead of starting Tian Quan twice and resetting lastTianQuanKey.
  const MODE_REARM_COOLDOWN_MS=2000;
- const REARM_FILES=new Set(['21-quick-use.js','22-confirm-popups.js','74-tien-ton-native-auto.js','75-dragon-boat-auto.js','05-event-manager.js','23-beast-island.js','62-event-priority.js','24-summon-boss.js','25-rune-boss.js','14-eight-floor.js','09-combat-engine.js','08-range-evidence.js','50-companion-combat.js']);
+ const REARM_FILES=new Set(['21-quick-use.js','22-confirm-popups.js','74-tien-ton-native-auto.js','75-dragon-boat-auto.js','05-event-manager.js','23-beast-island.js','62-event-priority.js','24-summon-boss.js','25-rune-boss.js','14-eight-floor.js','09-combat-engine.js','08-range-evidence.js','50-companion-combat.js','86-tien-duyen-dai-chien.js','16-strongest-team.js','60-quiz-auto.js','01-red-dot-module.js']);
  // Skill package is the default cast owner (Abigail, 2026-12-16): 08
  // (character) + 50 (companion/skill package) are always on. A manual-off
  // or stale saved profile must not keep them off; module 92 removed.

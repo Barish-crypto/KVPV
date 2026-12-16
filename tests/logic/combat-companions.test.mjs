@@ -46,5 +46,5 @@ test('claim arbitration absent does not silence all companions', () => {
 });
 test('desktop control rearms companion module', () => {
   const ctl = readFileSync(path.join(ROOT, 'esm/modules/72-desktop-control.mjs'), 'utf8');
-  assert.match(ctl, /REARM_FILES=new Set\(\[[^\]]*'50-companion-combat\.js'\]/);
+  assert.match(ctl, /REARM_FILES=new Set\(\[[^\]]*'50-companion-combat\.js'[^\]]*\]/);
 });

@@ -65,7 +65,7 @@ export function initialize(){
       clone=String(cfg.tinhThanCloneId??'').trim();
     if(clone&&actor===clone)return 'clone';
     if(main&&actor===main)return 'main';
-    return clone?'main':'solo';}
+    return clone?'none':'solo';}
   const cloneId=()=>String(__getDaily()?.config?.tinhThanCloneId??'').trim();
   const mainId=()=>String(__getDaily()?.config?.tinhThanMainId??'').trim();
   function cheerCfg(){const cfg=__getDaily()?.config||{};
@@ -80,7 +80,7 @@ export function initialize(){
     hour:'2-digit',minute:'2-digit',second:'2-digit'});
   function clock(){const now=Date.now();
     if(S.clockCache&&now-S.clockCacheAt<900)return S.clockCache;
-    const p=Object.fromEntries(formatter.formatToParts(new Date())
+    const p=Object.fromEntries(formatter.formatToParts(new Date(Number(W._Sa?.svrTime)||now))
       .map(x=>[x.type,x.value]));
     S.clockCache={day:p.year+'-'+p.month+'-'+p.day,
       minute:Number(p.hour)*60+Number(p.minute),second:Number(p.second)};
@@ -212,7 +212,8 @@ export function initialize(){
     if(clone&&clone!==actor&&!members().includes(clone)){
       if(!S.roomSince)S.roomSince=Date.now();
       const waited=Date.now()-S.roomSince;
-      if(waited<C.joinWaitMs){
+      const c=clock(),windowLeftMs=Math.max(0,(C.windowEnd-c.minute)*60000-c.second*1000-60000);
+      if(waited<Math.min(C.joinWaitMs,windowLeftMs)){
         const ikey=d.day+'/invite/'+String(d.roomId)+'/'+clone;
         if(S.inviteKey!==ikey){S.inviteKey=ikey;S.inviteAttempts=0;S.inviteAt=0;}
         if(S.inviteAttempts<C.inviteMax&&
@@ -231,9 +232,9 @@ export function initialize(){
       S.reason='waiting_event_entry_ack';return;}
     if(typeof rpc()?.sendInviteChatInfo!=='function'){
       S.reason='entry_rpc_unavailable';return;}
-    S.enterAt=Date.now();S.enterAttempts++;S.enteredAt=Date.now();
-    S.phase='racing';
+    S.enterAt=Date.now();S.enterAttempts++;
     rpc().sendInviteChatInfo([C.teamType,Number(d.roomId),C.mapId,-1,0,0]);
+    S.enteredAt=Date.now();S.phase='racing';
     S.reason='race_entry_requested';note('race_entry_requested');
   }catch(e){S.lastError=String(e.message||e).slice(0,300);S.reason='error';}}
   function status(){let d=null;try{d=data();}catch(_){}

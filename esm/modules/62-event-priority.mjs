@@ -392,6 +392,10 @@ function restorePausedAuto(){
  if(!owned()||String(p.actor)!==actor){S.pausedAuto=null;return false;}
  const m=model();if(!m)return false;
  if(m.auto===true){S.pausedAuto=null;return false;}
+ if(__getKVPV2()?.manual===true)return false;
+ if(__getKVPV1()?.config?.enableTuVuot!==true)return false;
+ if(W._Ba?._rJ?._O$?.ins?.isDead===true)return false;
+ if(hold())return false;
  if(NS.core?.scene?.status?.()?.owner)return false;
  if(__getKVPV0()?.priority?.()===true)return false;
  if(__getKVPV5()?.status?.(false)?.running===true)return false;
