@@ -97,10 +97,10 @@ __esmLocal10=ack;
 
   function candidates(){
     const out=[],l=lian(),lr=lianRpc(),tm=team(),tr=teamRpc();
-    if(l&&lr&&red(17)){
+    if(l&&lr){
       if(Array.isArray(l.tasks))for(const row of l.tasks){
         const id=Number(row?.[0]);if(Array.isArray(row)&&Number.isSafeInteger(id)&&id>0&&Number(row[1])===2)ack('lian-task:'+id);
-        if(typeof lr.getLiLianTaskAward==='function'&&Array.isArray(row)&&Number.isSafeInteger(id)&&id>0&&Number(row[1])===1)
+        if(red(17)&&typeof lr.getLiLianTaskAward==='function'&&Array.isArray(row)&&Number.isSafeInteger(id)&&id>0&&Number(row[1])===1)
           out.push({key:'lian-task:'+id,kind:'lian_task',id,ready:true,run:__captureESMFunction((__esmLocal12=(()=>lr.getLiLianTaskAward(id))),"run")});
       }
       const daily=Number(l.getOtherValue?.(3))===1;
@@ -109,17 +109,17 @@ __esmLocal10=ack;
       // Claiming tier N can immediately unlock tier N+1: (3) stays 1, so ACK
       // on tier (2) advancing, else retries exhaust and block later tiers.
       if(dailyLock&&(!daily||(Number.isFinite(tier)&&Number.isFinite(dailyLock.tier)&&tier!==dailyLock.tier)))ack('lian-daily');
-      if(daily&&typeof lr.getLiLianDayAward==='function')out.push({key:'lian-daily',kind:'lian_daily',tier,ready:true,run:__captureESMFunction((__esmLocal13=(()=>lr.getLiLianDayAward())),"run")});
+      if(daily&&red(17)&&typeof lr.getLiLianDayAward==='function')out.push({key:'lian-daily',kind:'lian_daily',tier,ready:true,run:__captureESMFunction((__esmLocal13=(()=>lr.getLiLianDayAward())),"run")});
     }
-    if(tm&&tr&&red(408)&&Array.isArray(tm.fightTeamCopyAchievement))for(const row of tm.fightTeamCopyAchievement){
+    if(tm&&tr&&Array.isArray(tm.fightTeamCopyAchievement))for(const row of tm.fightTeamCopyAchievement){
       const id=Number(row?.[0]);if(Array.isArray(row)&&Number.isSafeInteger(id)&&id>0&&Number(row[2])===2)ack('team-achievement:'+id);
-      if(typeof tr.GetFightTeamCopyAchievementReward==='function'&&Array.isArray(row)&&Number.isSafeInteger(id)&&id>0&&Number(row[2])===1)
+      if(red(408)&&typeof tr.GetFightTeamCopyAchievementReward==='function'&&Array.isArray(row)&&Number.isSafeInteger(id)&&id>0&&Number(row[2])===1)
         out.push({key:'team-achievement:'+id,kind:'team_achievement',id,ready:true,run:__captureESMFunction((__esmLocal14=(()=>tr.GetFightTeamCopyAchievementReward(id))),"run")});
     }
     const taskRows=tm?._wzn&&typeof tm._wzn==='object'?Object.values(tm._wzn):[];
-    if(tm&&tr&&red(407))for(const row of taskRows){
+    if(tm&&tr)for(const row of taskRows){
       const id=Number(row?.[0]);if(Array.isArray(row)&&Number.isSafeInteger(id)&&id>0&&Number(row[2])===2)ack('team-task:'+id);
-      if(typeof tr.GetFightTeamCopyTaskReward==='function'&&Array.isArray(row)&&Number.isSafeInteger(id)&&id>0&&Number(row[2])===1)
+      if(red(407)&&typeof tr.GetFightTeamCopyTaskReward==='function'&&Array.isArray(row)&&Number.isSafeInteger(id)&&id>0&&Number(row[2])===1)
         out.push({key:'team-task:'+id,kind:'team_task',id,ready:true,run:__captureESMFunction((__esmLocal15=(()=>tr.GetFightTeamCopyTaskReward(id))),"run")});
     }
     return out;
@@ -130,7 +130,7 @@ __esmLocal11=candidates;
     if(!S.enabled)return;
     if(!owned()){S.reason=actor?'actor_or_manual_guard':'waiting_actor';return;}
     try{
-      const now=t();S.sentAt=S.sentAt.filter(__captureESMFunction((__esmLocal17=(x=>Number.isFinite(x)&&now-x<60*60*1000)),""));
+      const now=t();S.sentAt=S.sentAt.map(x=>Number.isFinite(x)?{at:x,kind:'lian'}:x).filter(x=>x&&Number.isFinite(x.at)&&now-x.at<60*60*1000);
       // A lock whose native state still says "claimable" after 30s means the
       // ACK was lost. Release it so the reward is not lost for the whole day.
       let timedOut=false;
@@ -146,10 +146,10 @@ __esmLocal11=candidates;
       const ready=candidates().find(__captureESMFunction((__esmLocal18=(x=>x.ready&&!S.locks.has(x.key)&&!S.exhausted.has(x.key))),""));
       if(!ready){S.reason='no_verified_ready_reward';return;}
       const isLian=ready.kind.startsWith('lian');
-      if(S.sentAt.length>=(isLian?40:12)){S.reason='hourly_claim_limit';return;}
+      if(S.sentAt.filter(x=>(x.kind==='lian')===isLian).length>=(isLian?40:12)){S.reason='hourly_claim_limit';return;}
       if(now-S.lastClaim<(isLian?3000:9000)){S.reason='claim_cooldown';return;}
       const lock={kind:ready.kind,id:ready.id??null,tier:ready.tier??null,at:now,status:'waiting_server_ack'};
-      S.locks.set(ready.key,lock);S.sentAt.push(now);S.lastClaim=now;persist();
+      S.locks.set(ready.key,lock);S.sentAt.push({at:now,kind:isLian?'lian':'team'});S.lastClaim=now;persist();
       try{const result=ready.run();if(result===false)throw Error('native_reward_api_returned_false');
         S.reason='reward_requested_waiting_ack';}
       catch(e){lock.error=String(e?.message||e);S.lastError=lock.error;S.reason='reward_request_uncertain';persist();}
@@ -186,7 +186,7 @@ __esmLocal20=stop;
       reason:points>=300?'target_reached':projected>=300?'plan_reaches_300':'plan_short_check_windows_materials'};
   }
   function status(){return {enabled:S.enabled,actor,reason:S.reason,lilian:lilianProgress(),locks:[...S.locks.entries()],
-    sentLastHour:S.sentAt.filter(__captureESMFunction((__esmLocal22=(x=>t()-x<60*60*1000)),"")).length,acked:S.acked,
+    sentLastHour:S.sentAt.filter(x=>t()-(Number.isFinite(x)?x:x.at)<60*60*1000).length,acked:S.acked,
     retryCounts:Object.fromEntries(S.retryCounts),exhausted:[...S.exhausted],lastError:S.lastError};}
 __esmLocal21=status;
 

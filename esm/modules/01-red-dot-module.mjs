@@ -1359,7 +1359,6 @@ export function initialize() {
       [102, { name: 'Linh Thú – Pháp Trận Trận', module: 'esm/01-red-dot-module.mjs', route: 'native mgcLv(id) trên pháp trận đã kích hoạt; kiểm tra vật liệu/SVIP và chờ ACK', automatic: true }],
       [103, { name: 'Linh Thú – Pháp Trận Cục', module: 'esm/01-red-dot-module.mjs', route: 'native mgcLv(id) trên pháp trận đã kích hoạt; kiểm tra vật liệu/SVIP và chờ ACK', automatic: true }],
       [104, { name: 'Linh Thú – Pháp Trận Tuyệt', module: 'esm/01-red-dot-module.mjs', route: 'native mgcLv(id) trên pháp trận đã kích hoạt; kiểm tra vật liệu/SVIP và chờ ACK', automatic: true }],
-      [1, { name: 'Bồi dưỡng Linh Thú', module: '', route: 'tắt theo chính sách người dùng', automatic: false }],
       [193, { name: 'Tứ Tượng có nhánh có thể tăng', module: '', route: 'Thanh Long, Bạch Hổ, Chu Tước hoặc Huyền Vũ đủ tăng sao, thiền định hoặc bồi dưỡng; tăng cấp luôn tắt', automatic: false }],
       [195, { name: 'Thánh Trang – Dung Luyện', module: 'esm/01-red-dot-module.mjs', route: 'native getSmeltRank + oneKeySmelt; omit gold protected items and wait for server inventory ACK', automatic: true }],
       [199, { name: 'Tứ Tượng Thanh Long có thể tăng sao', module: '', route: 'tính năng 303 mở, còn sao kế và đủ điều kiện; tăng cấp luôn tắt', automatic: false }],
@@ -1379,7 +1378,6 @@ export function initialize() {
       [371, { name: 'Nhiệm vụ giai đoạn Cửu Tiêu Lệnh', module: 'esm/01-red-dot-module.mjs', route: 'chỉ nhận nhiệm vụ trạng thái 1 bằng Ttmx([id]); không tự đi tới mục tiêu', automatic: true }],
       [372, { name: 'Nhiệm vụ mùa Cửu Tiêu Lệnh', module: 'esm/01-red-dot-module.mjs', route: 'chỉ nhận nhiệm vụ trạng thái 1 bằng Tqjh([id]); không tự đi tới mục tiêu', automatic: true }],
       [373, { name: 'Gói EXP Cửu Tiêu Lệnh', module: '', route: 'yêu cầu trạng thái vàng; tắt theo yêu cầu không nạp/tiêu KNB', automatic: false }],
-      [375, { name: 'Tiên Duyên – Nhiệm vụ cả đời', module: 'esm/01-red-dot-module.mjs', route: 'chỉ nhận nhiệm vụ loại 2 đã hoàn thành và chờ task-list ACK', automatic: true }],
       [695, { name: 'Tiên nhân thường mạnh hơn đang mặc', module: '', route: 'túi hoặc kỹ năng không phải nhẫn có lực chiến cao hơn món yếu nhất; không tự thay', automatic: false }],
       [999, { name: 'Túi còn trang bị tiên nhân có dữ liệu phụ', module: '', route: 'túi loại 8 còn món có mảng dữ liệu phụ; không tự thao tác', automatic: false }],
     ]);
@@ -1575,7 +1573,7 @@ export function initialize() {
           const current = redCatalog.get(id);
           const handler = plugin.verified === true;
           const needsHandlerRoute = /chưa có handler/i.test(current?.route || '');
-          const policyOff = /tắt theo chính sách người dùng|luôn tắt/i.test(current?.route || '');
+          const policyOff = /tắt (?:cứng )?theo chính sách người dùng|luôn tắt/i.test(current?.route || '');
           redCatalog.set(id, {
             name: current?.name || plugin.name || 'Tác vụ đã đăng ký',
             module: current?.module || module,
@@ -5243,7 +5241,7 @@ export function initialize() {
     __esmLocal298 = tombBossDayKey;
 
     function tombBossLoadDay(T) {
-      const key = tombBossDayKey(); if (T.dayKey === key) return;
+      const key = logicDayKey(); if (T.dayKey === key) return;
       T.dayKey = key; T.blockedBosses = new Set(); T.activeBoss = null;
       try { T.attempts = Math.max(0, Math.min(2, Number(W.localStorage.getItem('kvpv_tomb_boss_attempts_' + String(W.__KVPV_OWN_ACTOR_ID || '') + '_' + key)) || 0)); } catch { T.attempts = 0; }
     }
@@ -5276,13 +5274,13 @@ export function initialize() {
         Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0) || __getKVPV2()?.beforeTask?.() === true ||
         W._Ba?._rJ?._O$?.ins?.isDead === true || W.KVPV?.core?.scene?.status?.()?.owner) { T.reason = 'waiting_safe_tomb_boss_context'; return; }
       if (model.isopen === false) { T.reason = 'tomb_boss_not_open'; return; }
-      if (Number(model.activeExitCopyTime) > 0 && Date.now() < Number(model.activeExitCopyTime) + 60000) { T.reason = 'tomb_boss_exit_cooldown'; return; }
+      if (Number(model.activeExitCopyTime) > 0 && Number(W._Sa?.svrTime||Date.now()) < Number(model.activeExitCopyTime) + 60000) { T.reason = 'tomb_boss_exit_cooldown'; return; }
       T.blockedUntil = T.blockedUntil || {};
       let target = null;
       for (let layer = 1; layer <= 3; layer++) {
         const rows = cfg.getCfgsByLayer(layer);
         for (const row of Array.isArray(rows) ? rows : []) {
-          const bossId = Number(row?.[3]), tmNum = Number(model.tmNum);
+          const bossId = Number(row?.[3]), tmNum = Number(bag.tmNum);
           if (!Number.isSafeInteger(bossId) || bossId <= 0 || !Number.isSafeInteger(Number(row?.[0])) ||
             !Number.isSafeInteger(Number(row?.[1])) || Number(row[1]) < 1) continue;
           if (Date.now() < Number(T.blockedUntil[bossId] || 0)) continue;
@@ -5297,7 +5295,7 @@ export function initialize() {
       try {
         if (typeof model.setSceneInfo === 'function') model.setSceneInfo(Number(target.row[1]));
         controller.rqEtScene(Number(target.row[0]), Number(target.row[1]), [], 0, target.bossId);
-        T.attempts++; tombBossSaveAttempt(T);
+        tombBossSaveAttempt(T); // saver increments once
       } catch (e) { T.pending = null; T.blocking = false; T.blockedUntil[target.bossId] = Date.now() + 180000; T.reason = 'native_entry_error_backoff'; S.lastError = String(e); }
     }
     __esmLocal302 = runTombBoss;
@@ -6613,7 +6611,7 @@ export function initialize() {
           automatic: true, handler: __captureESMFunction((__esmLocal391 = (() => runThanhVanMeditation(id))), "handler")
         });
       }
-      if (dispatch) for (const id of [36, 37, 44, 377]) register(id, {
+      if (dispatch) for (const id of [36, 37, 44]) register(id, {
         name: ({ 36: 'Boss Nhóm', 37: 'Yêu Vương', 44: 'Boss Mãn Hoang', 53: 'Phó bản EXP', 377: 'Phó Bản Tiên Duyên' })[id],
         module: 'esm/03-daily-core.mjs', route: id === 44 ? 'red dot 44; game getMaxCCEnter() chọn tầng cao nhất đã mở, chỉ dùng thể lực sẵn có, đánh boss còn sống rồi thoát; không mua lượt/KNB' : id === 377 ? 'red dot 377; tối đa hai lượt server đang cấp, không gộp và không mua lượt; chờ xác nhận mỗi lượt' : 'red-dot dispatch through verified task handler', automatic: true,
         handler: __captureESMFunction((__esmLocal392 = (() => dispatch.call(tasks?.dispatch === dispatch ? tasks : daily, id))), "handler")
