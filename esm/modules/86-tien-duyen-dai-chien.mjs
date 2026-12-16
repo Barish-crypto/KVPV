@@ -143,7 +143,7 @@ __esmLocal9=enterEvent;
 __esmLocal10=eventOpen;
 
  const component=__captureESMFunction((__esmLocal12=((key)=>{const r=W._C?._Ba?.instance?.getRole?.(Number(actor)),id=W._d?._Yct?.[key];return id?r?.getComponent?.(id):null;})),"component");
- function restore(h){if(!h?.obj||h.obj[h.key]!==h.wrapper)return;try{if(h.descriptor)Object.defineProperty(h.obj,h.key,h.descriptor);else delete h.obj[h.key];}catch(e){S.error=String(e?.message??e);}}
+ function restore(h){if(!h?.obj)return;if(h.chain&&W.KVPV_HOOK_CHAIN?.remove?.(h.obj,h.key,'86-tien-duyen-dai-chien'))return;if(h.obj[h.key]!==h.wrapper)return;try{if(h.descriptor)Object.defineProperty(h.obj,h.key,h.descriptor);else delete h.obj[h.key];}catch(e){S.error=String(e?.message??e);}}
 __esmLocal13=restore;
 
  function releaseHooks(){restore(G.selector);restore(G.combat);G.selector=G.combat=null;}
@@ -151,10 +151,13 @@ __esmLocal14=releaseHooks;
 
  function hook(slot,obj,key,factory){
   if(!obj||typeof obj[key]!=='function')return null;
-  const prior=G[slot];if(prior?.obj===obj&&obj[key]===prior.wrapper)return prior;
+  const prior=G[slot];if(prior?.obj===obj&&(obj[key]===prior.wrapper||(prior.chain&&W.KVPV_HOOK_CHAIN?.status?.(obj,key)?.some(e=>e.owner==='86-tien-duyen-dai-chien'&&e.enabled)===true)))return prior;
   restore(prior);G[slot]=null;
-  const descriptor=Object.getOwnPropertyDescriptor(obj,key),native=obj[key],wrapper=factory(native);
-  try{Object.defineProperty(obj,key,{configurable:descriptor?.configurable??true,writable:descriptor?.writable??true,enumerable:descriptor?.enumerable??false,value:wrapper});return G[slot]={obj,key,wrapper,descriptor};}
+  const descriptor=Object.getOwnPropertyDescriptor(obj,key),native=obj[key];
+  const token=W.KVPV_HOOK_CHAIN?.install?.(obj,key,'86-tien-duyen-dai-chien',(next,self,args)=>factory((...a)=>next(...a)).apply(self,args));
+  if(token)return G[slot]={obj,key,wrapper:obj[key],descriptor,chain:true};
+  const wrapper=factory(native);
+  try{Object.defineProperty(wrapper,'__KVPV_HOOK_OWNER',{value:'86-tien-duyen-dai-chien'});Object.defineProperty(obj,key,{configurable:descriptor?.configurable??true,writable:descriptor?.writable??true,enumerable:descriptor?.enumerable??false,value:wrapper});return G[slot]={obj,key,wrapper,descriptor,chain:false};}
   catch(e){S.error=String(e?.message??e);return null;}
  }
 __esmLocal15=hook;

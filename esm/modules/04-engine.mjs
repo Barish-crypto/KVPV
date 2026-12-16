@@ -6064,14 +6064,16 @@ export function initialize(){
 
   }
 
-  if(__getKVPV52()?.installed || __getKVPV132()?.installed){
-
-    // This engine publishes those globals itself. A second installer call from
-    // the desktop profile must be a silent no-op, not a console error that
-    // looks like a stale FULL and fails every scenario check.
-    return;
-
-  }
+  // Hot-reload (build-stamp pattern from 03/05): same build = silent no-op
+  // (second installer call from the desktop profile); stale build prev-stops
+  // the stale MAIN_SOLO/V881 closures and re-initializes so new code applies
+  // without F5. Sub-API guards below do the same per API.
+  const __prevSolo=__getKVPV52(),__prev881=__getKVPV132();
+  const __soloSame=__prevSolo?.installed&&__prevSolo.__build===window.__KVPV_BUNDLE_BUILD;
+  const __v881Same=__prev881?.installed&&__prev881.__build===window.__KVPV_BUNDLE_BUILD;
+  if(__soloSame&&__v881Same)return;
+  if(__prevSolo?.installed&&!__soloSame){try{__prevSolo.stop?.();}catch(_){}}
+  if(__prev881?.installed&&!__v881Same){try{__prev881.stop?.();}catch(_){}}
 
   const __KVPV29=(__captureESMFunction((__esmLocal1=(()=>{
 
@@ -6436,21 +6438,23 @@ __esmLocal13=status;
 
   }
 
-  if (__getKVPV52()?.installed) {
+  if (__getKVPV52()?.installed&&__getKVPV52()?.__build===window.__KVPV_BUNDLE_BUILD) {
 
     console.info('[V8.6.22 SOLO] Da cai; dung KVPV_MAIN_SOLO.status()');
 
     return;
 
   }
+  if (__getKVPV52()?.installed){try{__getKVPV52().stop?.();}catch(_){}} // stale build: prev-stop
 
-  if (__getKVPV132()?.installed) {
+  if (__getKVPV132()?.installed&&__getKVPV132()?.__build===window.__KVPV_BUNDLE_BUILD) {
 
     console.error('[V8.6.22 SOLO] Phien cu dang ton tai. F5 trang game roi nap lai FULL de khong trung provider/timer.');
 
     return;
 
   }
+  if (__getKVPV132()?.installed){try{__getKVPV132().stop?.();}catch(_){}} // stale build: prev-stop, no duplicate timer
 
   
 
@@ -14392,7 +14396,9 @@ __esmLocal333=lichDay;
 
   }
 
-  if(NS.stageGuard?.installed)return;
+  if(NS.stageGuard?.installed&&NS.stageGuard.__build===W.__KVPV_BUNDLE_BUILD)return;
+  // Stale stageGuard has no stop(); reinstall below unwraps its tuVuot
+  // wrappers (tagged __kvpvStageGuardNative) instead of chaining them.
 
   const actor=String(W.__KVPV_OWN_ACTOR_ID||'');
 
@@ -14480,23 +14486,27 @@ __esmLocal358=resume;
 __esmLocal359=status;
 
 
-  const nativeStop=D.tuVuotStop,nativeStart=D.tuVuotStart;
+  const nativeStop=D.tuVuotStop.__kvpvStageGuardNative||D.tuVuotStop,
+    nativeStart=D.tuVuotStart.__kvpvStageGuardNative||D.tuVuotStart;
 
   D.tuVuotStop=__captureESMFunction((__esmLocal360=(function(...args){pause('KVPV_DAILY.tuVuotStop');return nativeStop.apply(this,args);})),"tuVuotStop");
+  D.tuVuotStop.__kvpvStageGuardNative=nativeStop;
 
   D.tuVuotStart=__captureESMFunction((__esmLocal361=(function(...args){if(__getKVPV24()?.stageAllowed?.()===false){pause('Manager giữ dừng tự vượt');return nativeStop.apply(this,[]);}resume('KVPV_DAILY.tuVuotStart');return nativeStart.apply(this,args);})),"tuVuotStart");
+  D.tuVuotStart.__kvpvStageGuardNative=nativeStart;
 
   // tuVuotReset also reenables the native auto; it is an explicit manual command.
 
   if(typeof D.tuVuotReset==='function'){
 
-    const reset=D.tuVuotReset;
+    const reset=D.tuVuotReset.__kvpvStageGuardNative||D.tuVuotReset;
 
     D.tuVuotReset=__captureESMFunction((__esmLocal362=(function(...args){if(__getKVPV24()?.stageAllowed?.()===false){pause('Manager giữ dừng tự vượt');return nativeStop.apply(this,[]);}resume('KVPV_DAILY.tuVuotReset');return reset.apply(this,args);})),"tuVuotReset");
+    D.tuVuotReset.__kvpvStageGuardNative=reset;
 
   }
 
-  NS.stageGuard=Object.freeze({version:'10.5.1',installed:true,isLocked:__captureESMFunction((__esmLocal363=(()=>locked)),"isLocked"),
+  NS.stageGuard=Object.freeze({version:'10.5.1',installed:true,__build:W.__KVPV_BUNDLE_BUILD,isLocked:__captureESMFunction((__esmLocal363=(()=>locked)),"isLocked"),
 
     status});
 
@@ -16549,11 +16559,12 @@ for(const x of addons){try{V.toggle(x.id,true);}catch(_){__getKVPV94()?.diagnost
 
   
 
-  if (__getKVPV107()) {
+  if (__getKVPV107()?.__build===window.__KVPV_BUNDLE_BUILD) {
 
     console.log('[V8.2] Da co module. Su dung KVPV_V82.status()/start()/stop().');return;
 
   }
+  if(__getKVPV107()){try{__getKVPV107().stop?.();}catch(_){}} // stale build: prev-stop
 
   const C={
 
@@ -16751,7 +16762,7 @@ __esmLocal598=probe;
 
   }
 
-  window.KVPV_V82={config:C,
+  window.KVPV_V82={installed:true,__build:window.__KVPV_BUNDLE_BUILD,config:C,
 
     preview(){
 __esmLocal601=__captureESMMethod(this,"preview","init");
@@ -16816,11 +16827,12 @@ for(const id of ids){try{V.toggle(id,true);}catch(_){__getKVPV94()?.diagnostics?
 
   }
 
-  if(__getKVPV108()){
+  if(__getKVPV108()?.__build===window.__KVPV_BUNDLE_BUILD){
 
     console.log('[V8.3] Da cai. KVPV_V83.status()/preview().');return;
 
   }
+  if(__getKVPV108()){try{__getKVPV108().stop?.();}catch(_){}} // stale build: prev-stop
 
   const C={
 
@@ -17008,7 +17020,7 @@ __esmLocal628=crossAchievementProbe;
 
   }
 
-  window.KVPV_V83={config:C,
+  window.KVPV_V83={installed:true,__build:window.__KVPV_BUNDLE_BUILD,config:C,
 
     preview(){
 __esmLocal631=__captureESMMethod(this,"preview","init");
@@ -17066,7 +17078,8 @@ for(const id of ids)try{V.toggle(id,true);}catch(_){__getKVPV94()?.diagnostics?.
 
   }
 
-  if(__getKVPV109()){console.log('[V8.4] Da nap truoc do');return;}
+  if(__getKVPV109()?.__build===window.__KVPV_BUNDLE_BUILD){console.log('[V8.4] Da nap truoc do');return;}
+  if(__getKVPV109()){try{__getKVPV109().stop?.();}catch(_){}} // stale build: prev-stop
 
   const C={freeLogin:true,rankDaily:true,maxPerHour:8};
 
@@ -17200,7 +17213,7 @@ __esmLocal644=rankProbe;
 
   }
 
-  window.KVPV_V84={config:C,
+  window.KVPV_V84={installed:true,__build:window.__KVPV_BUNDLE_BUILD,config:C,
 
     preview(){
 __esmLocal647=__captureESMMethod(this,"preview","init");
@@ -17245,7 +17258,8 @@ ids.forEach(__captureESMFunction((__esmLocal654=(id=>{try{V.toggle(id,false);}ca
 
   }
 
-  if(__getKVPV110()){console.log('[V8.5] Da cai san');return;}
+  if(__getKVPV110()?.__build===window.__KVPV_BUNDLE_BUILD){console.log('[V8.5] Da cai san');return;}
+  if(__getKVPV110()){try{__getKVPV110().stop?.();}catch(_){}} // stale build: prev-stop
 
   const C={accumulatedRewards:true,maxPerHour:12};
 
@@ -17331,7 +17345,7 @@ __esmLocal660=accumulatedProbe;
 
   }
 
-  window.KVPV_V85={config:C,
+  window.KVPV_V85={installed:true,__build:window.__KVPV_BUNDLE_BUILD,config:C,
 
     preview(){
 __esmLocal669=__captureESMMethod(this,"preview","init");
@@ -17366,7 +17380,11 @@ ids.forEach(__captureESMFunction((__esmLocal676=(id=>{try{V.toggle(id,true);}cat
 
   const W=window;
 
-  if(__getKVPV57()?.version==='11.5.0')return;
+  if(__getKVPV57()?.version==='11.5.0'&&__getKVPV57()?.__build===W.__KVPV_BUNDLE_BUILD)return;
+  // Stale guard: replacing it would drop WAITING_UNVERIFIED records and
+  // allow a blind re-send; preserve it until idle (next reload applies).
+  if(__getKVPV57()?.version==='11.5.0'&&
+     (__getKVPV57().status?.().pending||[]).some(r=>r?.status==='WAITING_UNVERIFIED'))return;
 
   const actor=String(W.__KVPV_OWN_ACTOR_ID??'');
 
@@ -17502,7 +17520,7 @@ __esmLocal689=history;
 __esmLocal690=clear;
 
 
-  const api=Object.freeze({version:'11.5.0',config:C,pending,observe,canSend,sent,status,history,clear});
+  const api=Object.freeze({version:'11.5.0',installed:true,__build:W.__KVPV_BUNDLE_BUILD,config:C,pending,observe,canSend,sent,status,history,clear});
 
   W.KVPV_QUEST_GUARD=api;
 
@@ -17520,6 +17538,11 @@ __esmLocal690=clear;
 
 (__captureESMFunction((__esmLocal691=(() => {
 
+  // Same build: reuse installed instance, do not create a duplicate poll
+  // timer/plugin registration. Stale build: prev-stop below, then re-init.
+  if(__getKVPV111()?.installed&&__getKVPV111()?.__build===window.__KVPV_BUNDLE_BUILD){
+    try{__getKVPV111().start?.();}catch(_){__getKVPV94()?.diagnostics?.record(_);}return;
+  }
   try { __getKVPV111()?.stop?.(); } catch(_){__getKVPV94()?.diagnostics?.record(_);}
 
   const D=__getKVPV21(),V=__getKVPV105(),U=__getKVPV93(),G=__getKVPV57();
@@ -17832,7 +17855,7 @@ __esmLocal717=poll;
 
   timer=__KVPV29.every(__captureESMFunction((__esmLocal718=(()=>{try{poll();}catch(e){console.warn('[V8.6]',e);}})),""),C.questCheckMs);
 
-  const publicApi={config:C,
+  const publicApi={installed:true,__build:window.__KVPV_BUNDLE_BUILD,config:C,
 
     task(){
 __esmLocal719=__captureESMMethod(this,"task","init");
@@ -18401,6 +18424,11 @@ C.enabled=false;for(const id of life.ids){try{V.toggle(id,false);}catch(_){__get
 
   
 
+  // Same build: reuse installed instance, do not create a duplicate watch
+  // timer/plugin registration. Stale build: stop-loop below prev-stops it.
+  if(__getKVPV115()?.installed&&__getKVPV115()?.__build===W.__KVPV_BUNDLE_BUILD){
+    try{__getKVPV115().start?.();}catch(_){__getKVPV94()?.diagnostics?.record(_);}return;
+  }
   for(const api of ['KVPV_V864','KVPV_V863','KVPV_V862','KVPV_V861']){
 
     try{W[api]?.stop?.();}catch(e){console.warn('[V8.6.4] stop',api,e);}
@@ -18989,7 +19017,7 @@ __esmLocal828=report;
 __esmLocal829=manual;
 
 
-  const api={config:C,task,plan:statusCore,preview:__captureESMFunction((__esmLocal831=(()=>report(true))),"preview"),status:__captureESMFunction((__esmLocal832=(()=>report(true))),"status"),
+  const api={installed:true,__build:W.__KVPV_BUNDLE_BUILD,config:C,task,plan:statusCore,preview:__captureESMFunction((__esmLocal831=(()=>report(true))),"preview"),status:__captureESMFunction((__esmLocal832=(()=>report(true))),"status"),
 
     nhapNhan:__captureESMFunction((__esmLocal833=(()=>manual('claimStage'))),"nhapNhan"),dung:__captureESMFunction((__esmLocal834=(()=>manual('use'))),"dung"),datManh:__captureESMFunction((__esmLocal835=(()=>manual('put'))),"datManh"),
 
@@ -19052,7 +19080,8 @@ C.enabled=false;if(S.timer)__KVPV29.cancel(S.timer);S.timer=null;
 
   // Do not register a duplicate plugin when user pastes the addon twice.
 
-  if(__getKVPV116()?.installed){console.log('[V8.6.5] Da cai - goi KVPV_V865.start()');__getKVPV116().start();return;}
+  if(__getKVPV116()?.installed&&__getKVPV116()?.__build===W.__KVPV_BUNDLE_BUILD){console.log('[V8.6.5] Da cai - goi KVPV_V865.start()');__getKVPV116().start();return;}
+  if(__getKVPV116()?.installed){try{__getKVPV116().stop?.();}catch(_){}} // stale build: prev-stop
 
 
 
@@ -19360,7 +19389,7 @@ __esmLocal867=scan;
 __esmLocal868=status;
 
 
-  const service={installed:true,config:C,task,preview:status,status,snapshot,
+  const service={installed:true,__build:W.__KVPV_BUNDLE_BUILD,config:C,task,preview:status,status,snapshot,
 
     start(){
 __esmLocal869=__captureESMMethod(this,"start","init");
@@ -19404,7 +19433,7 @@ C.enabled=false;try{V.toggle(S.pluginId,false);}catch(_){__getKVPV94()?.diagnost
 
   }
 
-  if(__getKVPV117()?.installed){__getKVPV117().start?.();console.log('[V8.6.6] Da co, tiep tuc chay');return;}
+  if(__getKVPV117()?.installed&&__getKVPV117()?.__build===W.__KVPV_BUNDLE_BUILD){__getKVPV117().start?.();console.log('[V8.6.6] Da co, tiep tuc chay');return;} // stale: prev-stop on next line
 
   try { __getKVPV117()?.stop?.(); } catch (e) { console.warn('[V8.6.6] Old director stop',e); }
 
@@ -20112,7 +20141,7 @@ __esmLocal903=status;
 __esmLocal904=stop;
 
 
-  const api={installed:true,config,task,routeName,levelRequirement,exp:__captureESMFunction((__esmLocal905=(()=>expStatus(task()))),"exp"),
+  const api={installed:true,__build:W.__KVPV_BUNDLE_BUILD,config,task,routeName,levelRequirement,exp:__captureESMFunction((__esmLocal905=(()=>expStatus(task()))),"exp"),
 
     publicExp:__captureESMFunction((__esmLocal906=(()=>({probe:publicProbe(),sent:S.publicSent,registered:publicRegistered}))),"publicExp"),
 
@@ -20181,11 +20210,12 @@ if(S.timer)__KVPV29.cancel(S.timer);config.enabled=true;S.stopped=false;
 
   }
 
-  if (__getKVPV118()?.installed) {
+  if (__getKVPV118()?.installed&&__getKVPV118()?.__build===W.__KVPV_BUNDLE_BUILD) {
 
     console.log('[V8.6.8] Da cai. Dung KVPV_V868.report() hoac .start()');return;
 
   }
+  if(__getKVPV118()?.installed){try{__getKVPV118().stop?.();}catch(_){}} // stale build: prev-stop
 
   const C={
 
@@ -20663,7 +20693,7 @@ __esmLocal953=start;
 __esmLocal954=stop;
 
 
-  W.KVPV_V868={installed:true,config:C,report,preview:report,
+  W.KVPV_V868={installed:true,__build:W.__KVPV_BUNDLE_BUILD,config:C,report,preview:report,
 
     task:mainQuest,eraTasks:listEra,classify,go,inspect,start,stop,
 
@@ -20722,11 +20752,12 @@ return {enabled:C.enabled,reborn:fullSnapshot(),
 
   // Duplicate install: use the installed instance; do not chain provider patches.
 
-  if (__getKVPV120()?.installed) {
+  if (__getKVPV120()?.installed&&__getKVPV120()?.__build===W.__KVPV_BUNDLE_BUILD) {
 
     __getKVPV120().start();console.log('[V8.6.10] Da cai, tiep tuc chay.');return;
 
   }
+  if(__getKVPV120()?.installed){try{__getKVPV120().stop?.();}catch(_){}} // stale build: prev-stop, do not chain provider patches
 
   const C={enabled:true,autoOpenPanel:true,scanMs:2000,openEveryMs:45000,
 
@@ -21064,7 +21095,7 @@ __esmLocal978=priorityProvide;
 __esmLocal983=scan;
 
 
-  const service={installed:true,config:C,
+  const service={installed:true,__build:W.__KVPV_BUNDLE_BUILD,config:C,
 
     snapshot,status(){
 __esmLocal984=__captureESMMethod(this,"status","init");
@@ -21154,7 +21185,8 @@ const s=snapshot();console.log('Arena DEBUG',s);return s;}
 
   }
 
-  if(__getKVPV121()?.installed){ __getKVPV121().start();return; }
+  if(__getKVPV121()?.installed&&__getKVPV121()?.__build===W.__KVPV_BUNDLE_BUILD){ __getKVPV121().start();return; }
+  if(__getKVPV121()?.installed){try{__getKVPV121().stop?.();}catch(_){}} // stale build: prev-stop
 
   const C={enabled:true,autoStartDaily:true,autoOpenAdventure:true,
 
@@ -21702,7 +21734,7 @@ __esmLocal1038=classify;
 __esmLocal1039=coverage;
 
 
-  W.KVPV_V871={installed:true,config:C,start,stop,status,preview:status,
+  W.KVPV_V871={installed:true,__build:W.__KVPV_BUNDLE_BUILD,config:C,start,stop,status,preview:status,
 
     quest,classify,coverage,rules:__captureESMFunction((__esmLocal1042=(()=>[...rules.keys()])),"rules"),registerRule(id,matchFn){
 __esmLocal1043=__captureESMMethod(this,"registerRule","init");
@@ -21738,13 +21770,14 @@ __esmLocal1043=__captureESMMethod(this,"registerRule","init");
 
   const W=window;
 
-  if(__getKVPV56()?.installed){
+  if(__getKVPV56()?.installed&&__getKVPV56()?.__build===W.__KVPV_BUNDLE_BUILD){
 
     console.log('[ATLAS] Da cai. KVPV_QUEST_ATLAS.summary() / .export()');
 
     return;
 
   }
+  if(__getKVPV56()?.installed){try{__getKVPV56().stop?.();}catch(_){}} // stale build: prev-stop (watch timer)
 
   const norm=__captureESMFunction((__esmLocal1045=(x=>String(x??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[đĐ]/g,'d').toLowerCase())),"norm");
 
@@ -22089,7 +22122,7 @@ __esmLocal1088=copyReport;
   }
 __esmLocal1090=watch;
 
-  W.KVPV_QUEST_ATLAS={installed:true,summary,snapshot,missing,export:file,copy:copyReport,watch,category,
+  W.KVPV_QUEST_ATLAS={installed:true,__build:W.__KVPV_BUNDLE_BUILD,summary,snapshot,missing,export:file,copy:copyReport,watch,category,
     stop(){
 __esmLocal1093=__captureESMMethod(this,"stop","init");
 watch(false);return true;},version:'V1'};
@@ -22110,7 +22143,8 @@ watch(false);return true;},version:'V1'};
  if(!D?.quickState||!V?.provide||!Q?.registerHandler||typeof _Ba==='undefined'||typeof _ft==='undefined'){
    console.error('[V8.6.13] Can KVPV_V866, KVPV_V8, KVPV_DAILY trong game-frame');return;
  }
- if(__getKVPV122()?.installed){__getKVPV122().start();return;}
+ if(__getKVPV122()?.installed&&__getKVPV122()?.__build===W.__KVPV_BUNDLE_BUILD){__getKVPV122().start();return;}
+ if(__getKVPV122()?.installed){try{__getKVPV122().stop?.();}catch(_){}} // stale build: prev-stop
  const C={enabled:true,autoChallenge:false,autoOpen:false,openCooldownMs:60000,
    autoStartDaily:false,scanMs:2500,openOnUnknown:false,
    waitServerMs:90000,maxActionsPerQuest:40, maxRetriesPerFloor:1};
@@ -22447,7 +22481,7 @@ __esmLocal1129=stop;
 __esmLocal1130=status;
 
 
- W.KVPV_V873={installed:true,config:C,recognize,snapshot,status,history:__captureESMFunction((__esmLocal1131=(()=>S.history.slice())),"history"),
+ W.KVPV_V873={installed:true,__build:W.__KVPV_BUNDLE_BUILD,config:C,recognize,snapshot,status,history:__captureESMFunction((__esmLocal1131=(()=>S.history.slice())),"history"),
 
    families:__captureESMFunction((__esmLocal1132=(()=>families.map(__captureESMFunction((__esmLocal1133=(x=>x.type)),"")))),"families"),registerFamily,
 
@@ -22486,7 +22520,8 @@ const p=snapshot();if(!p.type||p.next===null)return false;
 
  }
 
- if(__getKVPV123()?.installed){__getKVPV123().start();console.log('[V8.6.14] Engine da ton tai');return;}
+ if(__getKVPV123()?.installed&&__getKVPV123()?.__build===W.__KVPV_BUNDLE_BUILD){__getKVPV123().start();console.log('[V8.6.14] Engine da ton tai');return;}
+ if(__getKVPV123()?.installed){try{__getKVPV123().stop?.();}catch(_){}} // stale build: prev-stop
 
  const C={enabled:true,scanMs:2500,autoScanAll:true,autoActivateVerified:true,
 
@@ -22941,7 +22976,7 @@ __esmLocal1163=aliasAction;
 __esmLocal1165=exportReport;
 
 
- W.KVPV_V874={installed:true,config:C,start,stop,detect,attachAll,
+ W.KVPV_V874={installed:true,__build:W.__KVPV_BUNDLE_BUILD,config:C,start,stop,detect,attachAll,
 
    status,summary,missing,exportReport,aliasAction,history:__captureESMFunction((__esmLocal1168=(()=>S.history.slice())),"history"),
 
@@ -22979,11 +23014,12 @@ __esmLocal1165=exportReport;
 
   }
 
-  if (__getKVPV124()?.installed) {
+  if (__getKVPV124()?.installed&&__getKVPV124()?.__build===W.__KVPV_BUNDLE_BUILD) {
 
     __getKVPV124().start(); console.log('[V8.6.15 PET] Already installed.'); return;
 
   }
+  if(__getKVPV124()?.installed){try{__getKVPV124().stop?.();}catch(_){}} // stale build: prev-stop
 
   const C={enabled:true,autoFeed:false,autoOpen:false,autoStartDaily:false, // HARD POLICY: bồi dưỡng Linh Thú tắt cứng
 
@@ -23286,7 +23322,7 @@ __esmLocal1190=stop;
 __esmLocal1191=status;
 
 
-  W.KVPV_V875={installed:true,config:C,start,stop,status,plan,
+  W.KVPV_V875={installed:true,__build:W.__KVPV_BUNDLE_BUILD,config:C,start,stop,status,plan,
 
     registered:__captureESMFunction((__esmLocal1192=(()=>[...S.registered])),"registered")};
 
@@ -23318,7 +23354,8 @@ __esmLocal1191=status;
 
  }
 
- if(__getKVPV125()?.installed){__getKVPV125().start();return;}
+ if(__getKVPV125()?.installed&&__getKVPV125()?.__build===W.__KVPV_BUNDLE_BUILD){__getKVPV125().start();return;}
+ if(__getKVPV125()?.installed){try{__getKVPV125().stop?.();}catch(_){}} // stale build: prev-stop
 
  const C={enabled:true,autoStartDaily:true,scanMs:2500,
 
@@ -23882,7 +23919,7 @@ __esmLocal1233=start;
 __esmLocal1235=stop;
 
 
- W.KVPV_V876={installed:true,config:C,start,stop,recipe,registerRecipe,
+ W.KVPV_V876={installed:true,__build:W.__KVPV_BUNDLE_BUILD,config:C,start,stop,recipe,registerRecipe,
 
    buildAll,status,summary,missing,exportReport,executors:__captureESMFunction((__esmLocal1236=(()=>[...S.executors.values()])),"executors"),
 
@@ -23924,7 +23961,8 @@ __esmLocal1235=stop;
 
  }
 
- if(__getKVPV126()?.installed){__getKVPV126().start();return;}
+ if(__getKVPV126()?.installed&&__getKVPV126()?.__build===W.__KVPV_BUNDLE_BUILD){__getKVPV126().start();return;}
+ if(__getKVPV126()?.installed){try{__getKVPV126().stop?.();}catch(_){}} // stale build: prev-stop
 
  const C={enabled:true,autoFeed:false,enableOnceQuests:true,requireCommonScene:true, // HARD POLICY: bồi dưỡng Ngự Thú tắt cứng
 
@@ -24178,7 +24216,7 @@ __esmLocal1258=status;
 
  }
 
- W.KVPV_V877={installed:true,config:C,registered,start,stop,plan,status,
+ W.KVPV_V877={installed:true,__build:W.__KVPV_BUNDLE_BUILD,config:C,registered,start,stop,plan,status,
 
    counters:__captureESMFunction((__esmLocal1260=(()=>({sent:S.totalSent,ack:S.completed,errors:S.errors}))),"counters")};
 
@@ -24210,7 +24248,8 @@ __esmLocal1258=status;
 
   }
 
-  if(__getKVPV127()?.installed){__getKVPV127().start();return;}
+  if(__getKVPV127()?.installed&&__getKVPV127()?.__build===W.__KVPV_BUNDLE_BUILD){__getKVPV127().start();return;}
+ if(__getKVPV127()?.installed){try{__getKVPV127().stop?.();}catch(_){}} // stale build: prev-stop
 
   const C={enabled:true,autoUpgrade:true,allowOnceQuests:true,requireCommonScene:true,
 
@@ -24496,7 +24535,7 @@ __esmLocal1280=status;
 
   catch(e){if(!/already exists/i.test(String(e))){console.error('[V8.6.18] Khong dang ky duoc',e);return;}}
 
-  W.KVPV_V878={installed:true,config:C,start,stop,plan,status};
+  W.KVPV_V878={installed:true,__build:W.__KVPV_BUNDLE_BUILD,config:C,start,stop,plan,status};
 
   start();console.log('[V8.6.18] Da dang ky executor Phap Thuat; KVPV_V878.status()');
 
@@ -24523,7 +24562,8 @@ if(!F?.registerRecipe||!Q?.task||!D?.quickState||!U?.config||typeof _Ba==='undef
 
 }
 
-if(__getKVPV128()?.installed){__getKVPV128().start();return;}
+if(__getKVPV128()?.installed&&__getKVPV128()?.__build===W.__KVPV_BUNDLE_BUILD){__getKVPV128().start();return;}
+if(__getKVPV128()?.installed){try{__getKVPV128().stop?.();}catch(_){}} // stale build: prev-stop
 
 const C={enabled:true,autoStrengthen:true,requireCommonScene:true,
 
@@ -24751,7 +24791,7 @@ try{F.registerRecipe({type:'equipment-strengthen',verified:true,spend:'materials
 
 catch(e){if(!/already exists/i.test(String(e))){console.error('[V8.6.18] Dang ky that bai',e);return;}}
 
-W.KVPV_V878_STRENGTH={installed:true,config:C,start,stop,plan,status};
+W.KVPV_V878_STRENGTH={installed:true,__build:W.__KVPV_BUNDLE_BUILD,config:C,start,stop,plan,status};
 
 if(__getKVPV127())__getKVPV127().allStatus=__captureESMFunction((__esmLocal1303=(()=>({phapThuat:__getKVPV127().status(),cuongHoa:status(),factory:__getKVPV125()?.status?.(false)}))),"allStatus");
 
@@ -24779,7 +24819,8 @@ if(!F?.registerRecipe||!Q?.task||!D?.quickState||typeof _Ba==='undefined'||typeo
 
 }
 
-if(__getKVPV130()?.installed){__getKVPV130().start();return;}
+if(__getKVPV130()?.installed&&__getKVPV130()?.__build===W.__KVPV_BUNDLE_BUILD){__getKVPV130().start();return;}
+if(__getKVPV130()?.installed){try{__getKVPV130().stop?.();}catch(_){}} // stale build: prev-stop
 
 const C={enabled:true,autoStone:true,requireCommonScene:true,
 
@@ -25091,7 +25132,7 @@ try{F.registerRecipe({type:'soul-stone-total',verified:true,spend:'materials',ma
 
 catch(e){if(!/already exists/i.test(String(e))){console.error('[V8.6.19] Factory rejected stone recipe',e);return;}}
 
-W.KVPV_V879_STONE={installed:true,config:C,start,stop,plan,status};
+W.KVPV_V879_STONE={installed:true,__build:W.__KVPV_BUNDLE_BUILD,config:C,start,stop,plan,status};
 
 start();console.log('[V8.6.19] Da Hon executor installed, use KVPV_V879_STONE.status()');
 
@@ -25110,7 +25151,8 @@ start();console.log('[V8.6.19] Da Hon executor installed, use KVPV_V879_STONE.st
 
 const W=window;
 
-if(__getKVPV129()?.installed){__getKVPV129().apply();return;}
+if(__getKVPV129()?.installed&&__getKVPV129()?.__build===W.__KVPV_BUNDLE_BUILD){__getKVPV129().apply();return;}
+if(__getKVPV129()?.installed){try{__getKVPV129().restore?.();}catch(_){}} // stale build: prev-restore
 
 const S={saved:[],applied:[],notes:[]};
 
@@ -25207,7 +25249,7 @@ function status(print=true){const out={applied:S.applied.slice(),notes:S.notes.s
 __esmLocal1342=status;
 
 
-W.KVPV_V879_FAST={installed:true,apply,restore,status};
+W.KVPV_V879_FAST={installed:true,__build:W.__KVPV_BUNDLE_BUILD,apply,restore,status};
 
 apply();console.log('[V8.6.19] Fast polling, no blind re-send: KVPV_V879_FAST.status()');
 
@@ -25236,7 +25278,8 @@ if(!F?.registerRecipe||!Q?.task||!D?.quickState||typeof _Ba==='undefined'||typeo
 
 }
 
-if(__getKVPV131()?.installed){__getKVPV131().start();return;}
+if(__getKVPV131()?.installed&&__getKVPV131()?.__build===W.__KVPV_BUNDLE_BUILD){__getKVPV131().start();return;}
+if(__getKVPV131()?.installed){try{__getKVPV131().stop?.();}catch(_){}} // stale build: prev-stop
 
 const C={enabled:true,scanMs:850,minGapMs:1500,ackWarnMs:30000,
 
@@ -25532,7 +25575,7 @@ for(const d of defs){
 
 }
 
-W.KVPV_V880={installed:true,config:C,start,stop,status,plan:__captureESMFunction((__esmLocal1379=((key)=>{
+W.KVPV_V880={installed:true,__build:W.__KVPV_BUNDLE_BUILD,config:C,start,stop,status,plan:__captureESMFunction((__esmLocal1379=((key)=>{
 
  const d=defs.find(__captureESMFunction((__esmLocal1380=(x=>x.key===key)),""));return d?snapshot(d):status(false);
 
@@ -25568,7 +25611,8 @@ if (!F?.registerRecipe||!Q?.task||!D?.quickState||typeof _Ba==='undefined') {
 
 }
 
-if (__getKVPV132()?.installed) {__getKVPV132().start();return;}
+if (__getKVPV132()?.installed&&__getKVPV132()?.__build===W.__KVPV_BUNDLE_BUILD) {__getKVPV132().start();return;}
+if (__getKVPV132()?.installed){try{__getKVPV132().stop?.();}catch(_){}} // stale build: prev-stop
 
 const C={enabled:true,pollMs:850,minGapMs:1500,ackTimeoutMs:35000,
 
@@ -25938,7 +25982,7 @@ for(const key of ['duchon']){
 
 }
 
-W.KVPV_V881={installed:true,config:C,start,stop,status,
+W.KVPV_V881={installed:true,__build:W.__KVPV_BUNDLE_BUILD,config:C,start,stop,status,
 
  plan:__captureESMFunction((__esmLocal1421=(key=>stateOf(key))),"plan"),preview:__captureESMFunction((__esmLocal1422=(key=>preview(key))),"preview"),history:__captureESMFunction((__esmLocal1423=(()=>S.history.slice())),"history")};
 
@@ -25975,13 +26019,14 @@ start();console.log('[V8.6.21] Duc Hon executor ready; Tien The is owned by red-
 
   }
 
-  if (__getKVPV52()?.installed) {
+  if (__getKVPV52()?.installed&&__getKVPV52()?.__build===W.__KVPV_BUNDLE_BUILD) {
 
     console.info('[MAIN SOLO] Already installed');
 
     return;
 
   }
+  if(__getKVPV52()?.installed){try{__getKVPV52().stop?.();}catch(_){}} // stale build: prev-stop
 
   const C = {
 
@@ -26867,13 +26912,14 @@ __esmLocal1469=exportReport;
 
   }
 
-  if (__getKVPV9()?.installed) {
+  if (__getKVPV9()?.installed&&__getKVPV9()?.__build===W.__KVPV_BUNDLE_BUILD) {
 
     console.info('[BIEN THAN33] Da cai; dung KVPV_BIENTHAN33.status()');
 
     return;
 
   }
+  if(__getKVPV9()?.installed){try{__getKVPV9().stop?.();}catch(_){}} // stale build: prev-stop
 
 
 
@@ -27159,7 +27205,7 @@ __esmLocal1484=stop;
 __esmLocal1485=status;
 
 
-  W.KVPV_BIENTHAN33={installed:true,version:'8.6.33',config:C,
+  W.KVPV_BIENTHAN33={installed:true,__build:W.__KVPV_BUNDLE_BUILD,version:'8.6.33',config:C,
 
     status,probe,start,stop,history:__captureESMFunction((__esmLocal1486=(()=>S.history.slice())),"history"),
 
@@ -27197,13 +27243,14 @@ __esmLocal1485=status;
 
   }
 
-  if (__getKVPV43()?.installed) {
+  if (__getKVPV43()?.installed&&__getKVPV43()?.__build===W.__KVPV_BUNDLE_BUILD) {
 
     console.info('[HEALTH34] Da nap. KVPV_HEALTH34.status()');
 
     return;
 
   }
+  if(__getKVPV43()?.installed){try{__getKVPV43().stop?.();}catch(_){}} // stale build: prev-stop
 
   const C = {
 
@@ -27539,7 +27586,7 @@ __esmLocal1502=status;
 __esmLocal1504=exportReport;
 
 
-  W.KVPV_HEALTH34={installed:true,version:'8.6.34',config:C,
+  W.KVPV_HEALTH34={installed:true,__build:W.__KVPV_BUNDLE_BUILD,version:'8.6.34',config:C,
 
     start,stop,status,report,exportReport,history:__captureESMFunction((__esmLocal1506=(()=>S.history.slice())),"history"),sampleOnce:safeTick};
 
@@ -27582,7 +27629,8 @@ __esmLocal1504=exportReport;
 
  }
 
- if(__getKVPV54()?.installed){console.info('[MA THAN32] Da cai');return;}
+ if(__getKVPV54()?.installed&&__getKVPV54()?.__build===W.__KVPV_BUNDLE_BUILD){console.info('[MA THAN32] Da cai');return;}
+  if(__getKVPV54()?.installed){try{__getKVPV54().stop?.();}catch(_){}} // stale build: prev-stop
 
  const C={enabled:true,autoEnter:true,maxRequestsPerDay:3, requireCommonScene:true,diagnosticLog:false};
 
@@ -27844,7 +27892,7 @@ __esmLocal1526=run;
 
  catch(e){console.error('[MA THAN32] Cannot register executor',e);return;}
 
- const api={installed:true,version:'8.6.32',config:C,
+ const api={installed:true,__build:W.__KVPV_BUNDLE_BUILD,version:'8.6.32',config:C,
 
    start(){
 __esmLocal1527=__captureESMMethod(this,"start","init");
@@ -27931,7 +27979,8 @@ __esmLocal1533=__captureESMMethod(this,"clearAfterManualVerification","init");
 
   const W=window, V=__getKVPV105(), D=__getKVPV21();
 
-  if(__getKVPV41()?.installed){console.info('[GEAR36] Already loaded');return;}
+  if(__getKVPV41()?.installed&&__getKVPV41()?.__build===W.__KVPV_BUNDLE_BUILD){console.info('[GEAR36] Already loaded');return;}
+  if(__getKVPV41()?.installed){try{__getKVPV41().stop?.();}catch(_){}} // stale build: prev-stop
 
   if(!V?.register||!V?.toggle||!D?.quickState||!W.__KVPV_OWN_ACTOR_ID || typeof _Ba==='undefined'||typeof _et==='undefined'){
 
@@ -28381,7 +28430,7 @@ __esmLocal1564=watch;
 __esmLocal1565=status;
 
 
-  const api={installed:true,version:'8.6.36',config:C,status,
+  const api={installed:true,__build:W.__KVPV_BUNDLE_BUILD,version:'8.6.36',config:C,status,
 
     blocking:__captureESMFunction((__esmLocal1566=(()=>isActive())),"blocking"),
 
@@ -28619,7 +28668,8 @@ __esmLocal1585=__captureESMMethod(this,"exportReport","init");
 
   const W=window;
 
-  if(__getKVPV66()?.installed){console.info('[TIANKIEP45] Da nap roi');return;}
+  if(__getKVPV66()?.installed&&__getKVPV66()?.__build===W.__KVPV_BUNDLE_BUILD){console.info('[TIANKIEP45] Da nap roi');return;}
+  if(__getKVPV66()?.installed){try{__getKVPV66().stop?.();}catch(_){}} // stale build: prev-stop
 
   const TRACK=['challenge','_O_t','_W_t','_Y_t'];
 
@@ -28909,7 +28959,7 @@ __esmLocal1605=refreshProgress;
 __esmLocal1606=status;
 
 
-  const api=Object.freeze({installed:true,version:'8.6.45',start,stop,status,
+  const api=Object.freeze({installed:true,__build:W.__KVPV_BUNDLE_BUILD,version:'8.6.45',start,stop,status,
 
     diagnose:__captureESMFunction((__esmLocal1609=(()=>status(true))),"diagnose"),history:__captureESMFunction((__esmLocal1610=(()=>state.records.slice())),"history"),refreshProgress,
 
@@ -28955,7 +29005,8 @@ __esmLocal1606=status;
 
   }
 
-  if(__getKVPV34()?.installed){console.info('[KVPV V9] Already loaded');return;}
+  if(__getKVPV34()?.installed&&__getKVPV34()?.__build===W.__KVPV_BUNDLE_BUILD){console.info('[KVPV V9] Already loaded');return;}
+  if(__getKVPV34()?.installed){try{__getKVPV34().stop?.();}catch(_){}} // stale build: prev-stop
 
   const CFG={enabled:true,observeIntervalMs:5000,noticeStuckMs:180000,
 
@@ -29263,7 +29314,7 @@ __esmLocal1632=diagnostics;
 __esmLocal1633=exportReport;
 
 
-  const api=Object.freeze({installed:true,version:'9.0.0',config:CFG,status,
+  const api=Object.freeze({installed:true,__build:W.__KVPV_BUNDLE_BUILD,version:'9.0.0',config:CFG,status,
 
     start,stop,schedule,modules,audit,diagnostics,exportReport,
 
@@ -29271,7 +29322,7 @@ __esmLocal1633=exportReport;
 
   W.KVPV_EVENTS9=api;
 
-  W.KVPV_V9=Object.freeze({installed:true,version:'9.0.0',events:api,
+  W.KVPV_V9=Object.freeze({installed:true,__build:W.__KVPV_BUNDLE_BUILD,version:'9.0.0',events:api,
 
     status:__captureESMFunction((__esmLocal1636=(()=>api.status())),"status"),audit:__captureESMFunction((__esmLocal1637=(()=>api.audit())),"audit"),
 
@@ -30189,11 +30240,12 @@ return v91?.resume?.();}});
 
   const W=window, old=__getKVPV135();
 
-  if(__getKVPV50()?.installed){
+  if(__getKVPV50()?.installed&&__getKVPV50()?.__build===W.__KVPV_BUNDLE_BUILD){
 
     console.info('[LINH LUNG 9.2.2] Already installed; use KVPV_V922.tower.status()');return;
 
   }
+  if(__getKVPV50()?.installed){try{__getKVPV50().stop?.();}catch(_){}} // stale build: prev-stop
 
   const C={tickMs:1000,autoClaim:true,exclusiveDaily:true,
 
@@ -30903,7 +30955,7 @@ __esmLocal1757=status;
     return status();
   }
 
-  const tower=Object.freeze({installed:true,version:'9.2.3',config:C,
+  const tower=Object.freeze({installed:true,__build:W.__KVPV_BUNDLE_BUILD,version:'9.2.3',config:C,
 
     start,stop,status,revisitFloor,scan:__captureESMFunction((__esmLocal1758=(()=>{const p=floor();console.log('[LINH LUNG] native model:',p);return p;})),"scan"),
 
@@ -30921,7 +30973,7 @@ if(!S.enabled)throw Error('Start the Tower first');const v=n(f);
 
   const legacy=__getKVPV135()||__getKVPV134()||old;
 
-  const facade=Object.freeze({...legacy,installed:true,version:'9.2.3',tower,
+  const facade=Object.freeze({...legacy,installed:true,__build:W.__KVPV_BUNDLE_BUILD,version:'9.2.3',tower,
 
     status(){
 __esmLocal1761=__captureESMMethod(this,"status","init");
@@ -31622,7 +31674,7 @@ __esmLocal1806=stop;
 
   }
 
-  if (__getKVPV2()?.status?.().running) {
+  if (__getKVPV2()?.status?.().running&&__getKVPV2()?.__build===W.__KVPV_BUNDLE_BUILD) {
 
     if (typeof W.KVPV_MATHAN_READY?.status === 'function') W.KVPV_MATHAN_SUMMON = W.KVPV_MATHAN_READY;
 
@@ -31632,6 +31684,7 @@ __esmLocal1806=stop;
 
   }
 
+  if(__getKVPV2()?.status?.().running){try{__getKVPV2().stop?.();}catch(_){}} // stale build: prev-stop loops
   // Refuse hot upgrade if a previous irreversible RPC may still be unresolved.
 
   const olderSmelt = __getKVPV59()?.status?.();
@@ -32496,7 +32549,7 @@ __esmLocal1872=stopAll;
 __esmLocal1873=status;
 
 
-  const api={version:'3.5.0',status,stop:stopAll,sleep,
+  const api={version:'3.5.0',installed:true,__build:W.__KVPV_BUNDLE_BUILD,status,stop:stopAll,sleep,
 
     smelt:smAPI,maThan:maAPI,mail:mailAPI,stage:stageAPI,
 
@@ -32548,11 +32601,12 @@ __esmLocal1873=status;
 
   }
 
-  if(__getKVPV8()?.version==='11.15') {
+  if(__getKVPV8()?.version==='11.15'&&__getKVPV8()?.__build===W.__KVPV_BUNDLE_BUILD) {
 
     console.info(TAG,'Da cai, khong tao them timer');return;
 
   }
+  if(__getKVPV8()?.version==='11.15'){try{__getKVPV8().stop?.();}catch(_){}} // stale build: prev-stop, no duplicate timer
 
   // Do not replace an operation whose acknowledgement is still unresolved.
 
@@ -33520,7 +33574,7 @@ __esmLocal1934=resetAfterReview;
 __esmLocal1935=stop;
 
 
-  const api={version:'11.15',config:CFG,status,preview,history:__captureESMFunction((__esmLocal1936=(()=>ST.history.slice())),"history"),
+  const api={version:'11.15',installed:true,__build:W.__KVPV_BUNDLE_BUILD,config:CFG,status,preview,history:__captureESMFunction((__esmLocal1936=(()=>ST.history.slice())),"history"),
 
     gearRecipes,setEnabled,resetAfterReview,stop,
 
@@ -33615,7 +33669,8 @@ __esmLocal1940=__captureESMMethod(this,"start","init");
 
   const W = window;
 
-  try { __getKVPV14()?.stop?.(); }
+  if(__getKVPV14()?.installed&&__getKVPV14()?.__build===W.__KVPV_BUNDLE_BUILD)return; // same build: keep hook+watchdog
+  try { __getKVPV14()?.stop?.(); } // stale build: prev-stop
 
   catch (e) { console.warn('[BOSSPOS38] Previous instance stop failed:', e); }
 
@@ -33775,6 +33830,20 @@ __esmLocal1949=nativeRadius;
 __esmLocal1950=targetId;
 
 
+  // isValidRange hook via KVPV_HOOK_CHAIN (02-scene) when available: removal
+  // splices safely even when 06-range's hook sits above/below this one, and
+  // same-owner reinstall replaces the handler instead of stacking wrappers.
+  // Legacy defineProperty path remains as fallback if the chain is absent
+  // (standalone paste) or refuses the descriptor.
+  const HOOK_OWNER='04-boss-position';
+
+  function hookAttached(){
+    if(!install)return false;
+    if(install.chain)return W.KVPV_HOOK_CHAIN?.status?.(install.proto,'isValidRange')
+      ?.some(e=>e.owner===HOOK_OWNER&&e.enabled)===true;
+    return install.proto.isValidRange===install.hook;
+  }
+
   function installHook() {
 
     if (!running) return false;
@@ -33783,12 +33852,13 @@ __esmLocal1950=targetId;
 
     if (!p || typeof p.isValidRange !== 'function') return false;
 
-    if (install?.proto === p && p.isValidRange === install.hook) return true;
+    if (install?.proto === p && hookAttached()) return true;
 
-    if (install && install.proto.isValidRange !== install.hook) {
+    if (install && !install.chain && install.proto.isValidRange !== install.hook) {
 
-      // Another add-on replaced our hook. Avoid stealing it and creating unsafe chains.
-
+      // Another add-on replaced our legacy hook. Avoid stealing it and
+      // creating unsafe chains. (Chain installs splice safely, so the
+      // watchdog may reinstall through the chain instead.)
       stats.overwritten++;
 
       if (Date.now()-lastWarning > 15000) {
@@ -33805,23 +33875,18 @@ __esmLocal1950=targetId;
 
     detach();
 
-    const desc = Object.getOwnPropertyDescriptor(p,'isValidRange');
-
-    if (desc && !desc.configurable) return false;
-
-    const previous = p.isValidRange;
-
-    function hookedRange() {
+    // Shared handler: next() is the function below this hook (native or the
+    // next wrapper), self is the combat component (`this`).
+    const handler=(next,self,args)=>{
 
       // Native check first preserves blocked scenes, target validity, scene rules and range checks.
+      const nativeResult = next(...args);
 
-      const nativeResult = previous.apply(this, arguments);
-
-      if (!running || !config.enabled || String(_Ba?._rJ?._O$?.ins?.actorId??'') !== id || !own(this)) return nativeResult;
+      if (!running || !config.enabled || String(_Ba?._rJ?._O$?.ins?.actorId??'') !== id || !own(self)) return nativeResult;
 
       stats.rangeCalls++;
 
-      const target = this.target;
+      const target = self.target;
 
       if (!eligible(target)) {
 
@@ -33835,27 +33900,27 @@ __esmLocal1950=targetId;
 
       const tId = targetId(target);
 
-      let m = state.get(this);
+      let m = state.get(self);
 
       if (!m || m.target !== tId) {
 
-        m = {target:tId, closing:false}; state.set(this,m);stats.targetChanges++;
+        m = {target:tId, closing:false}; state.set(self,m);stats.targetChanges++;
 
       }
 
-      const pos = npos(getRole()) || (__captureESMFunction((__esmLocal1953=(() => {
+      const pos = npos(getRole()) || (() => {
 
-        const p = this._Ha;
+        const pp = self._Ha;
 
-        return Number.isFinite(Number(p?.x)) && Number.isFinite(Number(p?.y))
+        return Number.isFinite(Number(pp?.x)) && Number.isFinite(Number(pp?.y))
 
-          ? {x:Number(p.x),y:Number(p.y)} : null;
+          ? {x:Number(pp.x),y:Number(pp.y)} : null;
 
-      })),""))();
+      })();
 
       const goal = npos(target);
 
-      const r = nativeRadius(this,target);
+      const r = nativeRadius(self,target);
 
       if (!pos || !goal || !Number.isFinite(r) || r <= config.minRadius + 5) {
 
@@ -33884,7 +33949,6 @@ __esmLocal1950=targetId;
       if (nativeResult !== true) {
 
         // Let native AI approach. Never force true for native invalid situations.
-
         m.closing = true; stats.nativeOutOfRange++;stats.lastReason='native_out_of_range';
 
         return nativeResult;
@@ -33892,7 +33956,6 @@ __esmLocal1950=targetId;
       }
 
       // Hysteresis: begin closing beyond desired+20, continue until within desired.
-
       if (m.closing) {
 
         if (distance <= desired) m.closing = false;
@@ -33915,9 +33978,32 @@ __esmLocal1950=targetId;
 
       return nativeResult;
 
+    };
+
+    const chain=W.KVPV_HOOK_CHAIN;
+
+    if(chain?.install&&chain.install(p,'isValidRange',HOOK_OWNER,handler)){
+
+      install={proto:p,chain:true,hook:p.isValidRange};
+
+      stats.reinstalls++;
+
+      return true;
+
+    }
+
+    const desc = Object.getOwnPropertyDescriptor(p,'isValidRange');
+
+    if (desc && !desc.configurable) return false;
+
+    const previous = p.isValidRange;
+
+    function hookedRange() {
+
+      return handler((...a)=>previous.apply(this,a),this,[...arguments]);
+
     }
 __esmLocal1952=hookedRange;
-
 
     Object.defineProperty(p, 'isValidRange', {
 
@@ -33941,7 +34027,13 @@ __esmLocal1951=installHook;
 
     const {proto,hook,descriptor}=install;
 
-    if (proto.isValidRange === hook) {
+    if(install.chain){
+
+      // Splice-safe: rewires the wrapper above, or pass-through if buried
+      // under a foreign wrapper; never resurrects this handler.
+      try{W.KVPV_HOOK_CHAIN?.remove?.(proto,'isValidRange',HOOK_OWNER);}catch(_){}
+
+    }else if (proto.isValidRange === hook) {
 
       if (descriptor) Object.defineProperty(proto,'isValidRange',descriptor);
 
@@ -33965,7 +34057,7 @@ __esmLocal1954=detach;
 
       minRadius:config.minRadius,maxRadius:config.maxRadius,
 
-      hysteresis:config.hysteresis,hookAttached:!!install&&install.proto.isValidRange===install.hook,
+      hysteresis:config.hysteresis,hookAttached:hookAttached(),hookChain:!!install?.chain,
 
       ...stats};
 
@@ -34049,7 +34141,7 @@ __esmLocal1960=stop;
 
   })),""),config.watchdogMs);
 
-  const api={version:'3.8.0',status,enable,setRatio,setMode,setLimits,scan:installHook,stop};
+  const api={version:'3.8.0',installed:true,__build:W.__KVPV_BUNDLE_BUILD,status,enable,setRatio,setMode,setLimits,scan:installHook,stop};
 
   W.KVPV_BOSS_POSITION=api;
 
@@ -43300,7 +43392,8 @@ config.enabled=false;return summary();}});
 
   const W=window, NS=W.KVPV||(W.KVPV={}), TAG='[BOSS CHIEN DOI]';
 
-  if(NS.teamBoss?.version==='11.6.0')return;
+  if(NS.teamBoss?.version==='11.6.0'&&NS.teamBoss.__build===W.__KVPV_BUNDLE_BUILD)return;
+  if(NS.teamBoss?.version==='11.6.0'){try{NS.teamBoss.stop?.();}catch(_){}} // stale build: prev-stop
 
   const ownActor=String(W.__KVPV_OWN_ACTOR_ID||'');
 
@@ -43582,7 +43675,7 @@ __esmLocal2564=stop;
 __esmLocal2565=resetAttempt;
 
 
-  const api=Object.freeze({version:'11.6.0',config:C,probe,status,start,stop,
+  const api=Object.freeze({version:'11.6.0',installed:true,__build:W.__KVPV_BUNDLE_BUILD,config:C,probe,status,start,stop,
 
     tick,refresh:__captureESMFunction((__esmLocal2566=(()=>refresh(true))),"refresh"),resetAttempt,history:__captureESMFunction((__esmLocal2567=(()=>S.history.slice())),"history")});
 
@@ -43607,9 +43700,9 @@ __esmLocal2565=resetAttempt;
 
   const W=window, NS=W.KVPV||(W.KVPV={}), TAG='[TIEN TON DAU KY AUTO]';
 
-  if(NS.tienTon?.version==='11.8.0'||__getKVPV70())return;
-
-  NS.tienTon?.stop?.();
+  if(NS.tienTon?.version==='11.8.0'&&NS.tienTon.__build===W.__KVPV_BUNDLE_BUILD)return;
+  if(__getKVPV70()&&NS.tienTon===__getKVPV70())return; // 74-tien-ton owns NS.tienTon
+  NS.tienTon?.stop?.(); // stale build: prev-stop
 
   const actor=String(W.__KVPV_OWN_ACTOR_ID||'');
 
@@ -43920,7 +44013,7 @@ __esmLocal2586=stop;
 __esmLocal2587=history;
 
 
-  NS.tienTon=Object.freeze({version:'11.8.0',config:C,start,stop,tick,probe,status,history});
+  NS.tienTon=Object.freeze({version:'11.8.0',installed:true,__build:W.__KVPV_BUNDLE_BUILD,config:C,start,stop,tick,probe,status,history});
 
 
 
@@ -43944,7 +44037,8 @@ __esmLocal2587=history;
 
   const W=window, K=W.KVPV||(W.KVPV={}), TAG='[TIEN DUYEN DAI TAC CHIEN]';
 
-  if(K.marryBattle?.version==='11.8.0')return;
+  if(K.marryBattle?.version==='11.8.0'&&K.marryBattle.__build===W.__KVPV_BUNDLE_BUILD)return;
+  if(K.marryBattle?.version==='11.8.0'){try{K.marryBattle.stop?.();}catch(_){}} // stale build: prev-stop
 
   const C={
 
@@ -44326,7 +44420,7 @@ __esmLocal2612=stop;
 __esmLocal2613=history;
 
 
-  const api=Object.freeze({version:'11.8.0',config:C,start,stop,tick,status,history});
+  const api=Object.freeze({version:'11.8.0',installed:true,__build:W.__KVPV_BUNDLE_BUILD,config:C,start,stop,tick,status,history});
 
   K.marryBattle=api;
 
@@ -44354,7 +44448,8 @@ __esmLocal2613=history;
 
   const W=window,K=W.KVPV||(W.KVPV={}),TAG='[MAC LAN 2 ACC]';
 
-  if(K.macLan?.fixVersion==='11.12.1')return;
+  if(K.macLan?.fixVersion==='11.12.1'&&K.macLan.__build===W.__KVPV_BUNDLE_BUILD)return;
+  if(K.macLan?.fixVersion==='11.12.1'){try{K.macLan.stop?.();}catch(_){}} // stale build: prev-stop
 
   const C={enabled:true,mainId:String(window.__KVPV_OWN_ACTOR_ID||''),cloneId:'',
 
@@ -45518,7 +45613,7 @@ __esmLocal2666=stop;
 __esmLocal2667=retry;
 
 
-  const api=Object.freeze({version:'11.11.0',battleVersion:'11.12.0',fixVersion:'11.12.1',roomFixVersion:'11.12.2',config:C,status,diagnose,start,stop,retry,
+  const api=Object.freeze({version:'11.11.0',installed:true,__build:W.__KVPV_BUNDLE_BUILD,battleVersion:'11.12.0',fixVersion:'11.12.1',roomFixVersion:'11.12.2',config:C,status,diagnose,start,stop,retry,
 
     defenseStatus:crystalDefenseStatus,
 
@@ -45545,7 +45640,8 @@ __esmLocal2667=retry;
 
  const W=window,K=W.KVPV||(W.KVPV={}),TAG='[BOSS CHIEN TUYEN 1300]';
 
- if(K.frontline1300?.version==='11.11.0')return;
+ if(K.frontline1300?.version==='11.11.0'&&K.frontline1300.__build===W.__KVPV_BUNDLE_BUILD)return;
+ if(K.frontline1300?.version==='11.11.0'){try{K.frontline1300.stop?.();}catch(_){}} // stale build: prev-stop (unwrap if supported)
 
  let owner=null,original=null,wrapped=null,blocks=0,attachments=0,conflicts=0;
 
@@ -45607,7 +45703,8 @@ __esmLocal2675=refresh;
 __esmLocal2677=status;
 
 
- const api=Object.freeze({version:'11.11.0',refresh,status,allow});
+ function stop(){if(owner&&owner.setSelTarget===wrapped)owner.setSelTarget=original;owner=null;original=null;wrapped=null;return status();}
+ const api=Object.freeze({version:'11.11.0',installed:true,__build:W.__KVPV_BUNDLE_BUILD,refresh,status,allow,stop});
 
  K.frontline1300=api;K.frontline900=api;refresh();
 
@@ -45921,7 +46018,8 @@ __esmLocal2723=status;
 
   const EXIST=__getKVPV95();
 
-  if(EXIST?.version==='12.1.0')return;
+  if(EXIST?.version==='12.1.0'&&EXIST.__build===W.__KVPV_BUNDLE_BUILD)return;
+  if(EXIST?.version==='12.1.0'){try{EXIST.stop?.();}catch(_){}} // stale build: prev-stop
 
   const C={enabled:true, maxEncounters:25, maxRecent:12,
 
@@ -46215,7 +46313,7 @@ __esmLocal2741=report;
 __esmLocal2742=exportJSON;
 
 
-  W.KVPV_V121_PERF=Object.freeze({version:'12.1.0',config:C,
+  W.KVPV_V121_PERF=Object.freeze({version:'12.1.0',installed:true,__build:W.__KVPV_BUNDLE_BUILD,config:C,
 
     status,report,exportJSON,
 
@@ -46405,7 +46503,8 @@ C.enabled=!!v;return status(false);},
 
   const W=window;
 
-  if(__getKVPV98()?.version==='12.4.0')return;
+  if(__getKVPV98()?.version==='12.4.0'&&__getKVPV98()?.__build===W.__KVPV_BUNDLE_BUILD)return;
+  if(__getKVPV98()?.version==='12.4.0'){try{__getKVPV98().enable?.(false);}catch(_){}} // stale build: prev-disable
 
   const C={enabled:true, minSamples:12, minObservedSeconds:25,
 
@@ -46709,7 +46808,7 @@ __esmLocal2776=undo;
 __esmLocal2777=status;
 
 
-  W.KVPV_V124_EFFICIENCY=Object.freeze({version:'12.4.0',config:C,status,propose,apply,undo,
+  W.KVPV_V124_EFFICIENCY=Object.freeze({version:'12.4.0',installed:true,__build:W.__KVPV_BUNDLE_BUILD,config:C,status,propose,apply,undo,
 
     enable(v=true){
 __esmLocal2779=__captureESMMethod(this,"enable","init");
