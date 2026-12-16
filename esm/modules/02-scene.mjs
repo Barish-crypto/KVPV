@@ -325,7 +325,21 @@ export function createStageAutoGate({now=Date.now,canRestore=null}={}){
   if(typeof now!=='function')throw new TypeError('Invalid stage auto gate options');
   const validOwner=value=>typeof value==='string'&&/^[a-z0-9._:-]{1,64}$/i.test(value);
   let holder=null,expiredHolder=null,generation=0;
-  const live=()=>{if(holder&&holder.until<=now()){expiredHolder=holder;holder=null;}return holder;};
+  const live=()=>{
+    if(holder&&holder.until<=now()){
+      expiredHolder=holder;holder=null;
+      // Orphan pause owners never release: on expiry with no successor,
+      // restore the pre-pause value ourselves instead of leaving
+      // model.auto=false forever. Manual-off/event holds still win via
+      // canRestore, and a later explicit request overwrites anyway.
+      const m=expiredHolder.model;
+      if(m&&expiredHolder.value===false&&expiredHolder.prevValue===true&&m.auto===false&&
+         (typeof canRestore!=='function'||canRestore(m,expiredHolder.owner)!==false)){
+        try{m.auto=true;expiredHolder.restoredOnExpiry=true;}catch(_){}
+      }
+    }
+    return holder;
+  };
 
   function request(model,owner,value,{priority=50,ttlMs=15000,force=false}={}){
     if(!model||typeof model!=='object'||!validOwner(owner)||typeof value!=='boolean')
@@ -343,7 +357,7 @@ export function createStageAutoGate({now=Date.now,canRestore=null}={}){
     }
     const changed=model.auto!==value;
     if(changed||force){try{model.auto=value;}catch(_){return {ok:false,reason:'stage_auto_write_error'};}}
-    holder={owner,value,priority:prio,until:now()+ttl,generation:++generation};expiredHolder=null;
+    holder={owner,value,priority:prio,until:now()+ttl,generation:++generation,model,prevValue:changed?!value:model.auto};expiredHolder=null;
     return {ok:true,owner,value,changed,generation,
       preempted:current&&current.owner!==owner?current.owner:null};
   }

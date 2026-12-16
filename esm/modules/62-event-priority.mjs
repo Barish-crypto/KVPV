@@ -112,7 +112,7 @@ const S={timer:null,cachedAt:0,hold:null,lastHoldKey:'',paused:same?(carry.pause
 // wait plus 15 s/30 s backoff and a 3-attempt cap could burn two minutes and then
 // give up while the window was still open. Now the ACK is short, retries are
 // sub-second, the backoff is capped, and the only real stop is the window end.
-const ENTRY={maxAttempts:120,retryMs:800,retryMaxMs:5000,ackTimeoutMs:4000};
+const ENTRY={maxAttempts:40,retryMs:1500,retryMaxMs:60000,ackTimeoutMs:15000}; // scene load often >4s; cap is real, then 1 slow retry/min
 // Event windows follow the server clock when it is available, so a PC clock that
 // is a minute off cannot make entry late (or early and rejected).
 function serverMs(){
@@ -277,13 +277,13 @@ __esmLocal22=chooseReservation;
 // existed across 02/08/09/38/73/79 and none of them ever fired, which is why
 // timed events kept losing the stage. Compare by truthiness or `!=null`.
 function hold(){
- if(!C.enabled||!owned()||__getKVPV2()?.manual===true)return null;
+ if(!C.enabled||!owned()||__getKVPV2()?.manual===true){try{globalThis.KVPV_BOT_MANAGER?.release?.('scene','62-event-priority.js');}catch(_){}S.hold=null;return null;}
  const now=Date.now();if(now-S.cachedAt<C.cacheMs)return S.hold;
  S.cachedAt=now;
  try{
   const planner=NS.timeline,daily=__getKVPV1();
-  if(!planner?.config?.enabled){S.hold=null;return null;}
-  const auto=planner.reservation?.({atMs:now,flags:daily.config,forTask:'stage'});
+  if(!planner?.config?.enabled){S.hold=null;try{globalThis.KVPV_BOT_MANAGER?.release?.('scene','62-event-priority.js');}catch(_){}return null;}
+  const auto=planner.reservation?.({atMs:serverMs(),flags:daily.config,forTask:'stage'}); // server clock, like manual path
   const manual=manualReservation(daily);
   const reservation=chooseReservation(auto,manual);
   // Upcoming automatic events reserve the stage early (5m lead). While the
@@ -316,7 +316,7 @@ function hold(){
    note(S.hold?.requiresManualEntry?'manual_event_hold':S.hold?'event_hold':'event_released',
     S.hold?.name||'');}
   return S.hold;
- }catch(e){S.lastError=String(e);S.hold=null;return null;}
+ }catch(e){S.lastError=String(e);S.hold=null;try{globalThis.KVPV_BOT_MANAGER?.release?.('scene','62-event-priority.js');}catch(_){}return null;}
 }
 __esmLocal23=hold;
 
@@ -487,7 +487,7 @@ function enterOpening(event){
   S.lastError=String(err?.message||err);S.reason='event_entry_send_error';}
 }
 function tick(){
- if(!C.enabled||!owned()){cancel('disabled_or_actor_changed');return;}
+ if(!C.enabled||!owned()){cancel('disabled_or_actor_changed');restorePausedAuto();return;}
  const event=hold();
  if(S.pending)guardPending();
  if(event){yieldStage(event);enterOpening(event);}

@@ -80,7 +80,9 @@ export function initialize(){
     hour:'2-digit',minute:'2-digit',second:'2-digit'});
   function clock(){const now=Date.now();
     if(S.clockCache&&now-S.clockCacheAt<900)return S.clockCache;
-    const p=Object.fromEntries(formatter.formatToParts(new Date(Number(W._Sa?.svrTime)||now))
+    const sv=Number(W._Sa?.svrTime);
+    const svMs=Number.isFinite(sv)&&sv>1e12&&Math.abs(sv-now)<=12*3600000?sv:now; // sanity window like 62/03
+    const p=Object.fromEntries(formatter.formatToParts(new Date(svMs))
       .map(x=>[x.type,x.value]));
     S.clockCache={day:p.year+'-'+p.month+'-'+p.day,
       minute:Number(p.hour)*60+Number(p.minute),second:Number(p.second)};
@@ -195,7 +197,11 @@ export function initialize(){
       // Sảnh Tổ Đội -> Tạo đội. Solo vẫn tạo được như phiên thật.
       const key=d.day+'/create';
       if(S.createKey!==key){S.createKey=key;S.createAttempts=0;S.createAt=0;}
-      if(S.createAttempts>=C.createMax){S.reason='party_create_retry_limit';return;}
+      if(S.createAttempts>=C.createMax){
+        // Slow-retry until window end instead of losing the whole day.
+        if(Date.now()-S.createAt<60000){S.reason='party_create_retry_slow';return;}
+        S.createAttempts=0;
+      }
       if(Date.now()-S.createAt<C.createRetryMs){
         S.reason='waiting_party_create_ack';return;}
       if(typeof rpc()?.creSerAreRoom!=='function'){
@@ -227,7 +233,10 @@ export function initialize(){
     if(d.enterCd>0){S.reason='waiting_entry_cooldown';return;}
     const key=d.day+'/enter/'+String(d.roomId);
     if(S.enterKey!==key){S.enterKey=key;S.enterAttempts=0;S.enterAt=0;}
-    if(S.enterAttempts>=C.enterMax){S.reason='entry_retry_limit';return;}
+    if(S.enterAttempts>=C.enterMax){
+      if(Date.now()-S.enterAt<60000){S.reason='entry_retry_slow';return;}
+      S.enterAttempts=0;
+    }
     if(S.enterAt&&Date.now()-S.enterAt<C.enterRetryMs){
       S.reason='waiting_event_entry_ack';return;}
     if(typeof rpc()?.sendInviteChatInfo!=='function'){

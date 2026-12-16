@@ -109,6 +109,8 @@ __esmLocal10=ack;
       // Claiming tier N can immediately unlock tier N+1: (3) stays 1, so ACK
       // on tier (2) advancing, else retries exhaust and block later tiers.
       if(dailyLock&&(!daily||(Number.isFinite(tier)&&Number.isFinite(dailyLock.tier)&&tier!==dailyLock.tier)))ack('lian-daily');
+      if(Number.isFinite(tier)&&S.lastTier!==undefined&&tier!==S.lastTier){S.exhausted.delete('lian-daily');S.retryCounts.delete('lian-daily');}
+      if(Number.isFinite(tier))S.lastTier=tier;
       if(daily&&red(17)&&typeof lr.getLiLianDayAward==='function')out.push({key:'lian-daily',kind:'lian_daily',tier,ready:true,run:__captureESMFunction((__esmLocal13=(()=>lr.getLiLianDayAward())),"run")});
     }
     if(tm&&tr&&Array.isArray(tm.fightTeamCopyAchievement))for(const row of tm.fightTeamCopyAchievement){
@@ -170,14 +172,15 @@ __esmLocal20=stop;
   const LILIAN_POINTS={1001:10,1002:20,1003:10,1004:10,1005:10,1006:10,1007:10,1008:10,1009:10,1010:20,1011:20,1012:30,1013:30,1014:30,1015:30,1016:30,1017:30,1018:30,1019:20,1020:20,1021:20,1022:30,1023:20,1024:30,1025:20};
   function lilianProgress(){
     const rows=lian()?.tasks;if(!Array.isArray(rows))return null;
-    let points=0;const missing=[];
+    let points=0;const missing=[];const nativePoints=Number(lian()?.getOtherValue?.(1));
     for(const row of rows){const id=Number(row?.[0]),pts=LILIAN_POINTS[id];if(!pts)continue;
       if([1,2].includes(Number(row[1])))points+=pts;
       else if(id!==1002)missing.push({id,points:pts});}
+    if(Number.isFinite(nativePoints)&&nativePoints>points)points=nativePoints; // week-card bonus etc.
     missing.sort((a,b)=>a.points-b.points||a.id-b.id);
     // Cheapest-free plan to 300: known gaps first (chat 1003, arena 1025),
     // never the 200NB task 1002, never paid-cultivation 1008/1009 by policy.
-    const gapOrder=[1003,1025];
+    const gapOrder=[1025,1003]; // chat last: speaking for the user is never first
     const plan=[...missing].sort((a,b)=>(gapOrder.indexOf(a.id)<0?99:gapOrder.indexOf(a.id))-(gapOrder.indexOf(b.id)<0?99:gapOrder.indexOf(b.id))||a.points-b.points||a.id-b.id)
       .filter(x=>![1008,1009].includes(x.id));
     let projected=points;const nextCheap=[];
@@ -192,7 +195,7 @@ __esmLocal20=stop;
       1004:'material',1005:'material',1006:'material',1007:'material'};
     const blockers=plan.map(x=>({id:x.id,points:x.points,blocker:BLOCKER[x.id]||'activity_owner'}));
     const reachableWithoutGaps=points+plan.filter(x=>![1003,1025].includes(x.id)).reduce((a,x)=>a+x.points,0);
-    return {points,target:300,projected,nextCheap,missingCheapFree:missing.slice(0,8),spendTaskExcluded:1002,
+    return {points,target:300,projected,nextCheap,missingCheapFree:missing.filter(x=>![1008,1009].includes(x.id)).slice(0,8),spendTaskExcluded:1002,
       noTouchExcluded:[1008,1009],freeTotalExcludingSpendAndNoTouch:470,
       reachableWithoutChatArena:reachableWithoutGaps,guaranteedWithoutChatArena:reachableWithoutGaps>=300,
       blockers,

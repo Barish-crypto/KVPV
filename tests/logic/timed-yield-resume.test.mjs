@@ -40,3 +40,14 @@ test('22 confirm popups stamp at/tries on every seen path',()=>{
   const s=read('esm/modules/22-confirm-popups.mjs');
   assert.equal((s.match(/S\.seen\.set\(id,\{panel,generation,at:Date\.now\(\)/g)||[]).length,4);
 });
+test('stage-auto: orphan pause expiry restores without release call',()=>{
+  let now=0;const gate=createStageAutoGate({now:()=>now});const m={auto:true};
+  gate.request(m,'02-scene-exit',false,{priority:100,ttlMs:60000});
+  assert.equal(m.auto,false);now=120000;
+  gate.status(); // lazy expiry check
+  assert.equal(m.auto,true);
+  // manual-off via canRestore=false blocks expiry restore
+  now=0;const g2=createStageAutoGate({now:()=>now,canRestore:()=>false});const m2={auto:true};
+  g2.request(m2,'02-scene-exit',false,{priority:100,ttlMs:60000});now=120000;g2.status();
+  assert.equal(m2.auto,false);
+});

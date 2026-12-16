@@ -325,6 +325,13 @@ __esmLocal23=evidence;
           
           if (p.legacy && p.restoreEnabled && !S.definitions.has(id)) S.v8?.toggle.call(S.v8.object, id, true);
           
+        } else if (Date.now() - p.at > 600000) {
+          // Pending TTL: silent server reject must not kill the function
+          // until tab reload. Expire after 10min; dispatch re-probes ready
+          // before any resend, and retry cap below bounds the day.
+          S.pending.delete(id); S.expired=(S.expired||0)+1;
+          S.retryCounts=S.retryCounts||new Map();
+          S.retryCounts.set(id,(S.retryCounts.get(id)||0)+1);
         } else if (Date.now() - p.at > 30000) p.reason = 'waiting_ack_no_retry';
         
       } catch (e) { p.reason = 'probe_error_no_retry'; p.error = String(e); }
@@ -336,6 +343,7 @@ __esmLocal24=observe;
   function dispatch(d) {
     if (reserve() && d.spend === 'materials') return;
     if (noTouch(d) || !d.enabled || S.pending.has(d.id) || !context(d)) return;
+    if ((S.retryCounts?.get(d.id)||0) >= 3) return; // expired-pending retry cap
     
     if (d.claimGroup && [...S.pending].some(__captureESMFunction((__esmLocal26=(([id, p]) => (p.claimGroup ?? S.definitions.get(id)?.claimGroup) === d.claimGroup)),""))) return;
     

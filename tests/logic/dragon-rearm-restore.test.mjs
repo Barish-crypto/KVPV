@@ -3,7 +3,7 @@ const ROOT=path.resolve(import.meta.dirname,'../..'),read=f=>fs.readFileSync(pat
 test('dragon boat: unknown actor is none, server clock, join wait capped, racing after RPC',()=>{
   const s=read('esm/modules/75-dragon-boat-auto.mjs');
   assert.match(s,/return clone\?'none':'solo';/);
-  assert.match(s,/new Date\(Number\(W\._Sa\?\.svrTime\)\|\|now\)/);
+  assert.match(s,/sv>1e12&&Math\.abs\(sv-now\)<=12\*3600000\?sv:now/); // svrTime sanity window
   assert.match(s,/waited<Math\.min\(C\.joinWaitMs,windowLeftMs\)/);
   assert.ok(s.indexOf('rpc().sendInviteChatInfo')<s.indexOf("S.phase='racing';\n    S.reason='race_entry_requested'")||s.includes("S.enteredAt=Date.now();S.phase='racing';"));
 });

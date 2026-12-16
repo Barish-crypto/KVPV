@@ -3714,7 +3714,7 @@ export function initialize() {
         return m ? JSON.stringify([m.weekAwdState, m.rewardList, m.bigRewardList]) : '';
       },
       state() {
-        const m = W._Ba?._Be?._Pe?.ins, rpc = W._Ba?._n1?._t1?._U_t?.ins;
+        const m = W._Ba?._Be?._Pe?.ins, rpc = W._Ba?._Be?._Sln?.ins ?? W._Ba?._Be?._Sln; // weekly controller (client), not expedition _n1
         if (!m || !rpc) return { ready: false, reason: 'waiting_weekly_activity_data' };
         if (api.isActive(958) && Number(m.weekAwdState) === 1) {
           return { ready: true, redId: 958, key: 'weekAward', snapshot: this.snapshot(),
@@ -3734,7 +3734,9 @@ export function initialize() {
           // window as serverMs() in 03-daily-core: >1e12 and within 12h of local.
           const sv = Number(W._Sa?.svrTime);
           const svMs = Number.isFinite(sv) && sv > 1e12 && Math.abs(sv - Date.now()) <= 12 * 3600000 ? sv : Date.now();
-          const weekday = Number(new Date(svMs).getDay()) || 7;
+          // Weekday in Asia/Saigon, not PC timezone.
+          const wdName = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Ho_Chi_Minh', weekday: 'short' }).format(new Date(svMs));
+          const weekday = { Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7 }[wdName] || 7;
           const weekCard = W._Ba?._MJ?._xJ?.ins?.hasWeekCard?.() === true;
           const row = (Array.isArray(m.rewardList) ? m.rewardList : []).find(__captureESMFunction((__esmLocal526 = (x => {
             const state = Number(x?.[1]);
@@ -5258,7 +5260,7 @@ export function initialize() {
         controller = W._Ba?._sst?._Cht?.inst, sceneType = tombBossSceneType();
       T.blocking = false; tombBossLoadDay(T);
       if (T.pending) {
-        if (sceneType === 62) { T.activeBoss = T.pending.bossId; T.pending = null; T.blocking = true; T.reason = 'fighting_tracked_red_dot_boss'; S.confirmed++; }
+        if (sceneType === 62) { T.activeBoss = T.pending.bossId; T.pending = null; T.blocking = true; T.reason = 'fighting_tracked_red_dot_boss'; S.confirmed++; tombBossSaveAttempt(T); } // attempt counts on entry ACK, not on send
         else if (Date.now() - T.pending.at > 45000) { T.blockedUntil = T.blockedUntil || {}; T.blockedUntil[T.pending.bossId] = Date.now() + 180000; T.pending = null; T.reason = 'entry_timeout_no_retry'; }
         else { T.blocking = true; T.reason = 'waiting_tomb_boss_entry'; return; }
       }
@@ -5284,7 +5286,7 @@ export function initialize() {
           if (!Number.isSafeInteger(bossId) || bossId <= 0 || !Number.isSafeInteger(Number(row?.[0])) ||
             !Number.isSafeInteger(Number(row?.[1])) || Number(row[1]) < 1) continue;
           if (Date.now() < Number(T.blockedUntil[bossId] || 0)) continue;
-          if (Number.isFinite(tmNum) && (tmNum < Number(row[12] || 0) || (Number(row[13]) > 0 && tmNum > Number(row[13])))) continue;
+          if (Number.isFinite(tmNum) && tmNum < Number(row[12] || 0)) continue; // client checkOneRDByBossid has no upper bound
           let red = false; try { red = model.checkOneRDByBossid(bossId) === true; } catch (e) { __getKVPV14()?.diagnostics?.record?.(e); }
           if (red && (!target || Number(row[1]) > Number(target.row[1]))) target = { bossId, layer, row };
         }
@@ -5295,7 +5297,6 @@ export function initialize() {
       try {
         if (typeof model.setSceneInfo === 'function') model.setSceneInfo(Number(target.row[1]));
         controller.rqEtScene(Number(target.row[0]), Number(target.row[1]), [], 0, target.bossId);
-        tombBossSaveAttempt(T); // saver increments once
       } catch (e) { T.pending = null; T.blocking = false; T.blockedUntil[target.bossId] = Date.now() + 180000; T.reason = 'native_entry_error_backoff'; S.lastError = String(e); }
     }
     __esmLocal302 = runTombBoss;
@@ -5310,7 +5311,16 @@ export function initialize() {
       try { split = model.getSplitRewards; } catch { return { ready: false, reason: 'split_probe_error' }; }
       const rows = Array.isArray(split?.[1]) ? split[1] : [];
       const rewardRows = Array.isArray(split?.[0]) ? split[0] : [];
-      const dissolveIds = rows.map(__captureESMFunction((__esmLocal304 = (row => Number(row?.[2]))), "")).filter(__captureESMFunction((__esmLocal305 = (id => Number.isSafeInteger(id) && id > 0)), ""));
+      // Never dismantle a piece better than equipped: client getSplitRewards
+      // includes every 1-star bag piece; getBestEquips(13) is the wear-first
+      // set (red 827). Exclude those uids from the dissolve list.
+      let bestUids = new Set();
+      try {
+        const best = model.getBestEquips?.(13);
+        const list = Array.isArray(best) ? best : (best && typeof best === 'object' ? Object.values(best) : []);
+        for (const item of list) { const uid = Number(item?.[2] ?? item?.uid ?? item?.id); if (Number.isSafeInteger(uid) && uid > 0) bestUids.add(uid); }
+      } catch (e) { __getKVPV14()?.diagnostics?.record?.(e); }
+      const dissolveIds = rows.map(__captureESMFunction((__esmLocal304 = (row => Number(row?.[2]))), "")).filter(__captureESMFunction((__esmLocal305 = (id => Number.isSafeInteger(id) && id > 0 && !bestUids.has(id))), ""));
       let dissolveConfig;
       try { dissolveConfig = W._ft?._Cji?.ins?.getResolveCfgByScls?.(2102, 401)?.[0]; } catch (e) { __getKVPV14()?.diagnostics?.record?.(e); }
       const levels = [];
