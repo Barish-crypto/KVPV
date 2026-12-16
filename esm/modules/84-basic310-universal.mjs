@@ -51,7 +51,7 @@ const W=window,old=__getKVPV0();old?.stop?.('reload');
 const actor=String(W.__KVPV_OWN_ACTOR_ID??'');
 const S={enabled:true,timer:null,casts:0,moves:0,lastMoveAt:0,lastCastAt:0,crystalCasts:0,crystalBlocked:0,distance:null,reason:'waiting',error:'',skill:8001,sweep:{cursor:0,basicCursor:0,weave:false,lastAt:-Infinity,pending:null}};
 const BASIC_IDS=Object.freeze(W.KVPV_SKILL_CATALOG?.basicIds??[8001,8002,8003,8004,8005,8007,8008,8009,8006]),CRYSTAL_MAP=2992,CRYSTAL_SCENE=35;
-const G={combat:null,wrapper:null,descriptor:null};
+const G={combat:null,wrapper:null,descriptor:null,chain:false};
 const own=__captureESMFunction((__esmLocal1=(()=>!!actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"own");
 const pos=__captureESMFunction((__esmLocal2=(r=>{const p=r?.property?.get?.('position'),x=Number(p?.x),y=Number(p?.y);return Number.isFinite(x)&&Number.isFinite(y)?{x,y}:null;})),"pos");
 const get=__captureESMFunction((__esmLocal3=((r,k)=>{const t=W._d?._Yct?.[k];return t?r?.getComponent?.(t):null;})),"get");
@@ -61,10 +61,10 @@ __esmLocal4=excluded;
 function crystalScope(){const id=Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);return Number.isFinite(id)&&id>0&&Number(W._ft?._po?.ins?.getCfgById?.(id)?.[7])===CRYSTAL_SCENE;}
 __esmLocal5=crystalScope;
 
-function releaseCrystalGuard(){const g=G;if(!g.combat)return;try{if(g.combat.combat===g.wrapper){if(g.descriptor)Object.defineProperty(g.combat,'combat',g.descriptor);else delete g.combat.combat;}}catch(e){S.error=String(e?.message??e);}G.combat=G.wrapper=G.descriptor=null;}
+function releaseCrystalGuard(){const g=G;if(!g.combat)return;try{if(!(g.chain&&W.KVPV_HOOK_CHAIN?.remove?.(g.combat,'combat','84-basic310-universal'))&&g.combat.combat===g.wrapper){if(g.descriptor)Object.defineProperty(g.combat,'combat',g.descriptor);else delete g.combat.combat;}}catch(e){S.error=String(e?.message??e);}G.combat=G.wrapper=G.descriptor=null;G.chain=false;}
 __esmLocal6=releaseCrystalGuard;
 
-function installCrystalGuard(c){if(G.combat===c&&c?.combat===G.wrapper)return true;releaseCrystalGuard();if(typeof c?.combat!=='function')return false;const original=c.combat,descriptor=Object.getOwnPropertyDescriptor(c,'combat');if(descriptor?.configurable===false&&descriptor.writable!==true)return false;const wrapper=__captureESMFunction((__esmLocal8=(function(skill,...args){const n=Number(skill);if(crystalScope()&&!W.KVPV_SKILL_CATALOG?.isCombo?.(n)&&W.KVPV_FORM_SKILL?.(n)!==true){S.crystalBlocked++;return;}return original.apply(this,[skill,...args]);})),"wrapper");try{Object.defineProperty(c,'combat',{configurable:descriptor?.configurable??true,writable:descriptor?.writable??true,enumerable:descriptor?.enumerable??false,value:wrapper});G.combat=c;G.wrapper=wrapper;G.descriptor=descriptor;return true;}catch(e){S.error=String(e?.message??e);return false;}}
+function installCrystalGuard(c){if(G.combat===c&&(c?.combat===G.wrapper||(G.chain&&W.KVPV_HOOK_CHAIN?.status?.(c,'combat')?.some(e=>e.owner==='84-basic310-universal'&&e.enabled)===true)))return true;releaseCrystalGuard();if(typeof c?.combat!=='function')return false;const original=c.combat,descriptor=Object.getOwnPropertyDescriptor(c,'combat');if(descriptor?.configurable===false&&descriptor.writable!==true)return false;const wrapper=__captureESMFunction((__esmLocal8=(function(next,skill,...args){const n=Number(skill);if(crystalScope()&&!W.KVPV_SKILL_CATALOG?.isCombo?.(n)&&W.KVPV_FORM_SKILL?.(n)!==true){S.crystalBlocked++;return;}return next(skill,...args);})),"wrapper");const token=W.KVPV_HOOK_CHAIN?.install?.(c,'combat','84-basic310-universal',(next,self,args)=>wrapper.call(self,next,...args));if(token){G.combat=c;G.wrapper=c.combat;G.descriptor=descriptor;G.chain=true;return true;}const legacy=function(...args){return wrapper.call(this,(...a)=>original.apply(this,a),...args);};try{Object.defineProperty(legacy,'__KVPV_HOOK_OWNER',{value:'84-basic310-universal'});Object.defineProperty(c,'combat',{configurable:descriptor?.configurable??true,writable:descriptor?.writable??true,enumerable:descriptor?.enumerable??false,value:legacy});G.combat=c;G.wrapper=legacy;G.descriptor=descriptor;G.chain=false;return true;}catch(e){S.error=String(e?.message??e);return false;}}
 __esmLocal7=installCrystalGuard;
 
 function priority(){

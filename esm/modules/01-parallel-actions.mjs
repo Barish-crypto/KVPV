@@ -176,8 +176,13 @@ __esmLocal3=rewardPolicy;
 __esmLocal6=hook;
 
   
+  // Hard policy: appearance-auto owns the seven no-touch systems; parallel
+  // dispatch must never run its definitions even if a stale toggle enabled
+  // them. They stay catalog-only in the red-dot module.
+  function noTouch(d) { return String(d?.id ?? '').startsWith('appearance_auto_'); }
+
   function canCapture(d) {
-    return d && d.verified === true && ['none', 'materials', undefined].includes(d.spend) &&
+    return d && !noTouch(d) && d.verified === true && ['none', 'materials', undefined].includes(d.spend) &&
       
       ['claim', 'work'].includes(d.kind) && !(d.kind === 'claim' && d.spend === 'materials') && typeof d.probe === 'function' && typeof d.run === 'function';
   }
@@ -330,7 +335,7 @@ __esmLocal24=observe;
   
   function dispatch(d) {
     if (reserve() && d.spend === 'materials') return;
-    if (!d.enabled || S.pending.has(d.id) || !context(d)) return;
+    if (noTouch(d) || !d.enabled || S.pending.has(d.id) || !context(d)) return;
     
     if (d.claimGroup && [...S.pending].some(__captureESMFunction((__esmLocal26=(([id, p]) => (p.claimGroup ?? S.definitions.get(id)?.claimGroup) === d.claimGroup)),""))) return;
     
@@ -359,7 +364,7 @@ __esmLocal25=dispatch;
       
       const matches = (v.report.call(v.object).plugins ?? []).filter(__captureESMFunction((__esmLocal30=(p => 'V8 ' + p.name === action.what)),""));
       
-      if (matches.length !== 1) break; const d = matches[0]; if (d.verified !== true || d.spend === 'premium' || reserve() && d.spend === 'materials') break; if (S.definitions.has(d.id) || S.pending.has(d.id)) break;
+      if (matches.length !== 1) break; const d = matches[0]; if (noTouch(d) || d.verified !== true || d.spend === 'premium' || reserve() && d.spend === 'materials') break; if (S.definitions.has(d.id) || S.pending.has(d.id)) break;
       
       const p = { legacy: true, restoreEnabled: d.enabled, before: String(action.before), at: Date.now(), reason: 'waiting_server', probe: action.probe, done: action.done };
       
@@ -373,6 +378,22 @@ __esmLocal25=dispatch;
 __esmLocal29=legacy;
 
   
+  // Parallel arbitration (Abigail, 2026-12-16): background claims may run
+  // beside PvE combat (context/directDuringPve), but new dispatch yields to
+  // timed-event holds and to whoever holds the scene lease. Pending ACK
+  // observation above the gate keeps running so sent work is never starved.
+  function holdReason() {
+    const eventHold = W.KVPV_EVENT_PRIORITY?.hold?.();
+    if (eventHold) return 'event_priority_' + (eventHold.mode || 'auto') + '_' + String(eventHold.key || 'scheduled');
+    const boat = W.KVPV_DRAGON_BOAT_AUTO?.status?.();
+    if (boat?.withinHours === true && boat?.phase !== 'done') return 'event_priority_dragon_boat';
+    const leaseGate = W.KVPV_BOT_MANAGER?.canRun?.('01-parallel-actions.js', 'scene');
+    if (leaseGate && leaseGate.ok === false) return leaseGate.reason;
+    const uiGate = W.KVPV_BOT_MANAGER?.canRun?.('01-parallel-actions.js', 'ui');
+    if (uiGate && uiGate.ok === false) return uiGate.reason;
+    return '';
+  }
+
   function tick() {
     if (!S.enabled || S.busy) return; S.busy = true; directFrame = undefined; try {
       
@@ -395,12 +416,14 @@ __esmLocal29=legacy;
       const resources = __getKVPV1()?.config; if (resources && !reserve()) resources.minBetweenMs = 0;
       
       observe();
-      
 
-      
+      const hold = holdReason();
+      if (hold) { S.reason = hold; return; }
       if (Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0)) { S.reason = 'user_using_ui'; return; }
       
       if (__getKVPV2()?.beforeTask?.() === true) { S.reason = 'priority_popup'; return; }
+      const uiLease = W.KVPV_BOT_MANAGER?.acquire?.('ui', '01-parallel-actions.js', 2500);
+      if (uiLease && uiLease.ok === false) { S.reason = uiLease.reason; return; }
       
       if (S.v8.object.config?.enabled !== false && S.v8.object.config?.autoExecuteVerified !== false) {
         
@@ -435,7 +458,13 @@ __esmLocal31=tick;
 __esmLocal36=stop;
 
   
-  function start() { S.enabled = false; S.reason = 'red_dot_only'; return false; }
+  function start() {
+    if (S.enabled && S.timer !== null) return true;
+    S.enabled = true; S.reason = 'parallel_actions_on';
+    if (S.timer === null) S.timer = (__getKVPV15()?.timers?.setInterval ?? W.setInterval)(tick, 1000);
+    tick();
+    return true;
+  }
 __esmLocal37=start;
 
   

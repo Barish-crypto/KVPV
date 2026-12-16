@@ -62,7 +62,7 @@ const map=__captureESMFunction((__esmLocal4=(()=>Number(W._C?._Mn?._Cn?.currentI
 
 const PENDING_ACK_TIMEOUT_MS=30000,PENDING_ACK_RETRY_MS=30000;
 
-function release(){if(S.lease)W.KVPV?.core?.scene?.release?.('daily');S.lease=false;const stage=W._Ba?._Co?._Mo?.ins;if(S.stageAuto===true&&stage?.auto===false&&!__getKVPV2()?.hold?.())stage.auto=true;S.stageAuto=null;}
+function release(){if(S.lease)W.KVPV?.core?.scene?.release?.('daily');S.lease=false;const stage=W._Ba?._Co?._Mo?.ins;if(S.stageAuto===true&&stage?.auto===false&&!__getKVPV2()?.hold?.())W.KVPV_STAGE_AUTO?.release?.('65-marry-arena',stage,true);S.stageAuto=null;}
 __esmLocal5=release;
 
 
@@ -105,7 +105,7 @@ const candidates=available.filter(__captureESMFunction((__esmLocal10=(x=>teamPow
 
 if(candidates.length){const tier=candidates[0][2],entry=W._Ba?._sst?._Cht?.inst;if(typeof entry?.rqEtScene!=='function'||W.KVPV?.core?.scene?.acquire?.('daily','marry-arena')!==true){S.reason='waiting_scene_permission';return;}
 
- S.lease=true;const stage=W._Ba?._Co?._Mo?.ins;S.stageAuto=stage?.auto===true;if(stage?.auto===true)stage.auto=false;
+ S.lease=true;const stage=W._Ba?._Co?._Mo?.ins;S.stageAuto=stage?.auto===true;if(stage?.auto===true)W.KVPV_STAGE_AUTO?.request?.(stage,'65-marry-arena',false,{priority:80,ttlMs:180000});
 
  S.pending={kind:'battle',tier,count,list,entered:false,at:Date.now()};S.lastAction=Date.now();S.entries++;entry.rqEtScene(2391,tier,[1]);S.reason='single_free_turn_battle_requested';return;
 

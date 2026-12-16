@@ -265,7 +265,7 @@ export function initialize(){
 
   let roadSelector=null;
 
-  let roadCast=null,lastRoadCast=-Infinity;
+  let roadCast=null,lastRoadCast=-Infinity,roadTweenSeq=0;
 
   const roadWait=__captureESMFunction((__esmLocal14=(()=>{const n=__getKVPV9()?.minCastIntervalMs;return Number.isSafeInteger(n)&&n>=0&&n<=5000?n:0;})),"roadWait");
 
@@ -274,18 +274,19 @@ export function initialize(){
   function restoreRoadSpeed(){for(const [clip,state] of roadSpeedClips)try{if(clip._nt===state.applied)clip.timeScale=state.before;}catch(e){S.lastError=String(e);}roadSpeedClips.clear();}
 __esmLocal16=restoreRoadSpeed;
 
-  function roadAnimationCall(native,self,args){if(W.KVPV_COMBAT_VISUAL?.enabled?.())return native.apply(self,args);const factor=roadAnimationSpeed(),avatar=self?._Qrt,me=W._C?._Ba?.instance?.getRole?.(Number(actor));if(factor<=1||Number(args[0])!==8001||!road()||!owner()||__getKVPV9()?.enabled===false||(__getKVPV9()?.combatMode!=='basic8001'&&!__getKVPV9()?.fast1ms)||self.owner!==me||typeof avatar?.getActionTween!=='function')return native.apply(self,args);const original=avatar.getActionTween,action=String(self._mvt?.(8001)?.[5]||'attack');const wrapped=__captureESMFunction((__esmLocal18=(function(...a){if(a[0]!==action)return original.apply(this,a);const before=Number(a[2]??1);if(!Number.isFinite(before)||before<=0)return original.apply(this,a);a[2]=Math.min(factor,before*factor);const tween=original.apply(this,a),clip=this.getCurAction;if(clip&&typeof clip==='object'&&roadSpeedClips.size<32)roadSpeedClips.set(clip,{before,applied:a[2]});return tween;})),"wrapped");avatar.getActionTween=wrapped;try{return native.apply(self,args);}finally{if(avatar.getActionTween===wrapped)avatar.getActionTween=original;}}
+  function roadAnimationCall(native,self,args){if(W.KVPV_COMBAT_VISUAL?.enabled?.())return native.apply(self,args);const factor=roadAnimationSpeed(),avatar=self?._Qrt,me=W._C?._Ba?.instance?.getRole?.(Number(actor));if(factor<=1||Number(args[0])!==8001||!road()||!owner()||__getKVPV9()?.enabled===false||(__getKVPV9()?.combatMode!=='basic8001'&&!__getKVPV9()?.fast1ms)||self.owner!==me||typeof avatar?.getActionTween!=='function')return native.apply(self,args);const original=avatar.getActionTween,action=String(self._mvt?.(8001)?.[5]||'attack');const wrapped=__captureESMFunction((__esmLocal18=(function(next,...a){if(a[0]!==action)return next(...a);const before=Number(a[2]??1);if(!Number.isFinite(before)||before<=0)return next(...a);a[2]=Math.min(factor,before*factor);const tween=next(...a),clip=this.getCurAction;if(clip&&typeof clip==='object'&&roadSpeedClips.size<32)roadSpeedClips.set(clip,{before,applied:a[2]});return tween;})),"wrapped");const tweenOwner='12-basic-outside-road-tween-'+(++roadTweenSeq);const token=W.KVPV_HOOK_CHAIN?.install?.(avatar,'getActionTween',tweenOwner,(next,self2,args2)=>wrapped.call(self2,next,...args2));if(token){try{return native.apply(self,args);}finally{W.KVPV_HOOK_CHAIN.remove(avatar,'getActionTween',tweenOwner);}}const legacy=function(...a){return wrapped.call(this,(...x)=>original.apply(this,x),...a);};avatar.getActionTween=legacy;try{return native.apply(self,args);}finally{if(avatar.getActionTween===legacy)avatar.getActionTween=original;}}
 __esmLocal17=roadAnimationCall;
 
-  function releaseRoadCast(){restoreRoadSpeed();if(!roadCast)return;const h=roadCast;if(h.obj.combat===h.fn){if(h.descriptor)Object.defineProperty(h.obj,'combat',h.descriptor);else delete h.obj.combat;}roadCast=null;lastRoadCast=-Infinity;}
+  const hookLive=(obj,key,owner,fn,chain)=>obj?.[key]===fn||(chain===true&&W.KVPV_HOOK_CHAIN?.status?.(obj,key)?.some(e=>e.owner===owner&&e.enabled)===true);
+  function releaseRoadCast(){restoreRoadSpeed();if(!roadCast)return;const h=roadCast;if(!(h.chain&&W.KVPV_HOOK_CHAIN?.remove?.(h.obj,'combat','12-basic-outside-road-combat'))&&h.obj.combat===h.fn){if(h.descriptor)Object.defineProperty(h.obj,'combat',h.descriptor);else delete h.obj.combat;}roadCast=null;lastRoadCast=-Infinity;}
 __esmLocal19=releaseRoadCast;
 
 
-  function syncRoadCast(combat){if(roadAnimationSpeed()<=1)restoreRoadSpeed();if(!roadWait()&&roadAnimationSpeed()<=1){releaseRoadCast();return;}if(roadCast?.obj===combat)return;releaseRoadCast();const descriptor=Object.getOwnPropertyDescriptor(combat,'combat'),native=combat.combat;if(descriptor?.configurable===false)return;const fn=__captureESMFunction((__esmLocal21=(function(...args){if(road()&&owner()&&__getKVPV9()?.enabled!==false&&roadWait()>0){const now=Date.now();if(now-lastRoadCast<roadWait())return;lastRoadCast=now;}return roadAnimationCall(native,this,args);})),"fn");Object.defineProperty(combat,'combat',{value:fn,writable:true,configurable:true});roadCast={obj:combat,fn,descriptor};}
+  function syncRoadCast(combat){if(roadAnimationSpeed()<=1)restoreRoadSpeed();if(!roadWait()&&roadAnimationSpeed()<=1){releaseRoadCast();return;}if(roadCast?.obj===combat)return;releaseRoadCast();const descriptor=Object.getOwnPropertyDescriptor(combat,'combat'),native=combat.combat;if(descriptor?.configurable===false)return;const fn=__captureESMFunction((__esmLocal21=(function(next,...args){if(road()&&owner()&&__getKVPV9()?.enabled!==false&&roadWait()>0){const now=Date.now();if(now-lastRoadCast<roadWait())return;lastRoadCast=now;}return roadAnimationCall(next,this,args);})),"fn");const token=W.KVPV_HOOK_CHAIN?.install?.(combat,'combat','12-basic-outside-road-combat',(next,self,args)=>fn.call(self,next,...args));if(token){roadCast={obj:combat,fn:combat.combat,descriptor,chain:true};return;}const legacy=function(...args){return fn.call(this,(...a)=>native.apply(this,a),...args);};Object.defineProperty(legacy,'__KVPV_HOOK_OWNER',{value:'12-basic-outside-road-combat'});Object.defineProperty(combat,'combat',{value:legacy,writable:true,configurable:true});roadCast={obj:combat,fn:legacy,descriptor,chain:false};}
 __esmLocal20=syncRoadCast;
 
 
-  function releaseRoadSelector(){if(!roadSelector)return;const h=roadSelector;if(h.obj._f7t===h.fn){if(h.descriptor)Object.defineProperty(h.obj,'_f7t',h.descriptor);else delete h.obj._f7t;}roadSelector=null;}
+  function releaseRoadSelector(){if(!roadSelector)return;const h=roadSelector;if(!(h.chain&&W.KVPV_HOOK_CHAIN?.remove?.(h.obj,'_f7t','12-basic-outside-road-selector'))&&h.obj._f7t===h.fn){if(h.descriptor)Object.defineProperty(h.obj,'_f7t',h.descriptor);else delete h.obj._f7t;}roadSelector=null;}
 __esmLocal22=releaseRoadSelector;
 
 
@@ -299,9 +300,9 @@ __esmLocal22=releaseRoadSelector;
 
     if(descriptor?.configurable===false)return;
 
-    const fn=__captureESMFunction((__esmLocal24=(function(active,common,mode,...rest){if(!road()||!owner()||__getKVPV9()?.enabled===false)return native.call(this,active,common,mode,...rest);if(roadWait()>0&&Date.now()-lastRoadCast<roadWait())return -1;if(mode!==1&&!(mode===2&&__getKVPV13()?.status?.()?.enabled===true&&__getKVPV13()?.transformed?.()))return -1;const id=Number(W.KVPV_MAP_SKILL_SWEEP?.(this,S.sweep,native)??-1);return id>0?id:-1;})),"fn");
+    const fn=__captureESMFunction((__esmLocal24=(function(next,active,common,mode,...rest){if(!road()||!owner()||__getKVPV9()?.enabled===false)return next(active,common,mode,...rest);if(roadWait()>0&&Date.now()-lastRoadCast<roadWait())return -1;if(mode!==1&&!(mode===2&&__getKVPV13()?.status?.()?.enabled===true&&__getKVPV13()?.transformed?.()))return -1;const id=Number(W.KVPV_MAP_SKILL_SWEEP?.(this,S.sweep,next)??-1);return id>0?id:-1;})),"fn");
 
-    Object.defineProperty(selector,'_f7t',{value:fn,writable:true,configurable:true});roadSelector={obj:selector,fn,descriptor};
+    const token=W.KVPV_HOOK_CHAIN?.install?.(selector,'_f7t','12-basic-outside-road-selector',(next,self,args)=>fn.call(self,next,...args));if(token){roadSelector={obj:selector,fn:selector._f7t,descriptor,chain:true};return;}const legacy=function(...args){return fn.call(this,(...a)=>native.apply(this,a),...args);};Object.defineProperty(legacy,'__KVPV_HOOK_OWNER',{value:'12-basic-outside-road-selector'});Object.defineProperty(selector,'_f7t',{value:legacy,writable:true,configurable:true});roadSelector={obj:selector,fn:legacy,descriptor,chain:false};
 
   }
 __esmLocal23=syncRoadSelector;
@@ -687,6 +688,8 @@ __esmLocal35=restoreForcedTween;
   }
 __esmLocal36=parentDescriptor;
 
+  // isPlaying is an accessor, not a function: KVPV_HOOK_CHAIN install rejects
+  // accessors, and forceReady() is hard-false so this never installs. Legacy only.
   function syncForcedTween(c){
     const obj=forceReady(c)?c?._jh:null;
     if(forcedTween&&forcedTween.obj===obj){
@@ -749,6 +752,7 @@ __esmLocal44=syncForceContext;
 
   function release(){S.forceActive=false;S.forceCombat=null;S.forceTarget=null;restoreForcedTween();S.rapidPoll=false;detachAdaptiveTarget();releaseRoadCast();releaseRoadSelector();__getKVPV9()?.release?.();if(!S.hooks.length&&S.role===null)return;for(const h of S.hooks.slice().reverse()){
 
+    if(h.chain&&W.KVPV_HOOK_CHAIN?.remove?.(h.obj,h.key,'12-basic-outside'))continue;
     if(h.obj[h.key]!==h.fn)continue;
 
     if(h.descriptor)Object.defineProperty(h.obj,h.key,h.descriptor);else delete h.obj[h.key];
@@ -761,9 +765,11 @@ __esmLocal45=release;
 
     if(descriptor&&!descriptor.configurable)throw Error('Cannot hook '+key);
 
-    const fn=wrap(obj[key]);Object.defineProperty(obj,key,{value:fn,writable:true,configurable:true,enumerable:!!descriptor?.enumerable});
+    const token=W.KVPV_HOOK_CHAIN?.install?.(obj,key,'12-basic-outside',(next,self,args)=>wrap((...a)=>next(...a)).apply(self,args));
+    if(token){S.hooks.push({obj,key,fn:obj[key],descriptor,chain:true});return;}
+    const fn=wrap(obj[key]);Object.defineProperty(fn,'__KVPV_HOOK_OWNER',{value:'12-basic-outside'});Object.defineProperty(obj,key,{value:fn,writable:true,configurable:true,enumerable:!!descriptor?.enumerable});
 
-    S.hooks.push({obj,key,fn,descriptor});
+    S.hooks.push({obj,key,fn,descriptor,chain:false});
 
   }
 __esmLocal46=hook;
@@ -771,7 +777,7 @@ __esmLocal46=hook;
 
   function bind(role,selector,combat){
 
-    if(S.role===role){if(S.hooks.every(__captureESMFunction((__esmLocal48=(h=>h.obj[h.key]===h.fn)),"")))return true;
+    if(S.role===role){if(S.hooks.every(__captureESMFunction((__esmLocal48=(h=>hookLive(h.obj,h.key,'12-basic-outside',h.fn,h.chain))),"")))return true;
 
       S.reason='another_controller_owns_hooks';return false;}
 
@@ -906,12 +912,12 @@ __esmLocal47=bind;
       const stage=W._Ba?._Co?._Mo?.ins;
       if(stage&&S.hongHoangStage?.model!==stage)
         S.hongHoangStage={model:stage,auto:stage.auto===true};
-      if(stage?.auto===true)stage.auto=false;
+      if(stage?.auto===true)W.KVPV_STAGE_AUTO?.request?.(stage,'12-honghoang',false,{priority:80,ttlMs:180000});
       release();S.reason='honghoang_chest_collection_no_combat';return;
     }
     if(S.hongHoangStage){
       const previous=S.hongHoangStage;
-      if(previous.auto&&previous.model?.auto===false&&W.KVPV_EVENT_PRIORITY?.canStageNow?.('stage:honghoang_return')!==false)previous.model.auto=true;
+      if(previous.auto&&previous.model?.auto===false&&W.KVPV_EVENT_PRIORITY?.canStageNow?.('stage:honghoang_return')!==false)W.KVPV_STAGE_AUTO?.release?.('12-honghoang',previous.model,true);
       S.hongHoangStage=null;
     }
 

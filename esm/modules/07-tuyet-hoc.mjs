@@ -165,9 +165,13 @@ __esmLocal6=sceneOk;
 __esmLocal7=log;
 
 
+  const hookLive=link=>!!link&&(link.obj[link.key]===link.wrapper||(link.chain===true&&W.KVPV_HOOK_CHAIN?.status?.(link.obj,link.key)?.some(e=>e.owner==='07-tuyet-hoc'&&e.enabled)===true));
+
   function restore(link){if(!link)return;
 
     const {obj,key,wrapper,own}=link;
+
+    if(link.chain&&W.KVPV_HOOK_CHAIN?.remove?.(obj,key,'07-tuyet-hoc'))return;
 
     if(obj[key]!==wrapper){S.lastError='Another hook replaced '+key+'; not overwriting';return;}
 
@@ -183,13 +187,19 @@ __esmLocal8=restore;
 
     if(own&&own.configurable===false)return null;
 
+    const token=W.KVPV_HOOK_CHAIN?.install?.(obj,key,'07-tuyet-hoc',(next,self,args)=>fn((...a)=>next(...a)).apply(self,args));
+
+    if(token)return {obj,key,own,wrapper:obj[key],chain:true};
+
     const before=obj[key];const wrapper=fn(before);
+
+    Object.defineProperty(wrapper,'__KVPV_HOOK_OWNER',{value:'07-tuyet-hoc'});
 
     Object.defineProperty(obj,key,{configurable:true,writable:true,
 
       enumerable:own?.enumerable??false,value:wrapper});
 
-    return {obj,key,own,wrapper};}
+    return {obj,key,own,wrapper,chain:false};}
 __esmLocal9=hook;
 
 
@@ -203,9 +213,9 @@ __esmLocal10=unbind;
 
     if(S.selector?.obj===c.selector && S.combat?.obj===c.combat &&
 
-       S.selector?.obj?._f7t===S.selector?.wrapper &&
+       hookLive(S.selector) &&
 
-       S.combat?.obj?.combat===S.combat?.wrapper)return true;
+       hookLive(S.combat))return true;
 
     unbind();
 
@@ -420,9 +430,9 @@ __esmLocal21=tick;
 
       lastHitDistance:S.lastHitDistance,lastReason:S.lastReason,lastError:S.lastError,
 
-      selectorHooked:!!S.selector&&S.selector.obj._f7t===S.selector.wrapper,
+      selectorHooked:hookLive(S.selector),
 
-      combatHooked:!!S.combat&&S.combat.obj.combat===S.combat.wrapper,
+      combatHooked:hookLive(S.combat),
 
       note:ids.length?'Only 1001..1008 from native selector; when cooling down NO basic fallback. Server hit range unchanged.':'No native Tuyet Hoc 1001..1008 in current selector; waits without basic attacks. Check game skill configuration.'};
 

@@ -17,7 +17,7 @@ test('orbit standstill falls through to hard standoff when off band', () => {
   assert.match(pacing, /const offBand=far&&\(distance<farMin\(\)-FAR_RING_SLACK/);
   assert.match(pacing, /if\(!offBand\|\|maCenterTap\(\)\)/);
   // standoff waypoint arms recovery window so guards whitelist it
-  assert.match(pacing, /maBeginRingRecovery\(\);\s*\n\s*ctx\.mover\.moveTo\(bx,by\)/);
+  assert.match(pacing, /maBeginRingRecovery\(\);\s*\n\s*if\(!maMove\(ctx,bx,by\)\)/);
   // standstill never orbits after standoff
   assert.match(pacing, /Standstill scopes never orbit/);
 });

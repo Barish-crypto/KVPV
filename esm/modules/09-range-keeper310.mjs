@@ -113,7 +113,11 @@ let hook=null,blockedApproaches=0,ownPath=null,ringRecoveryPasses=0,ringRecovery
 // while a path runs, and if it does not move for C.stallMs, drop the path so
 // the same tick can issue a fresh waypoint.
 const stall={at:0,x:null,y:null,retries:0,bestDistance:null,target:null};
-function releaseHook(){if(!hook)return;const h=hook;hook=null;if(h.m.moveTo!==h.fn)return;
+function releaseHook(){if(!hook)return;const h=hook;hook=null;
+ // Chain removal splices this guard out even when another wrapper sits above
+ // it; the old identity check silently left the guard installed forever.
+ if(W.KVPV_HOOK_CHAIN?.remove?.(h.m,'moveTo','KVPV_RANGE_KEEP310'))return;
+ if(h.m.moveTo!==h.fn)return;
  try{if(h.own)Object.defineProperty(h.m,'moveTo',h.own);else delete h.m.moveTo;}catch(_){}
 }
 __esmLocal3=releaseHook;
@@ -123,7 +127,7 @@ function guardApproach(mover,role,target){
  releaseHook();
  const own=Object.getOwnPropertyDescriptor(mover,'moveTo'),native=mover.moveTo;
  if(typeof native!=='function'||own?.configurable===false||(Object.isExtensible(mover)===false&&!own))return;
- const fn=__captureESMFunction((__esmLocal5=(function(x,y,...rest){
+ const fn=__captureESMFunction((__esmLocal5=(function(next,x,y,...rest){
   const scope=__getKVPV3()?.status?.(),a=pos(role),b=pos(target);
   const boss=role?.getComponent?.(W._d?._Yct?._Het)?.target;
   const rec=__getKVPV4()?.status?.(false);
@@ -139,7 +143,7 @@ function guardApproach(mover,role,target){
   const centreTap=W.KVPV_MOVE_ATTACK?.centerTap?.();
   if(safe&&farStandStill(scope)&&centreTap&&
      Math.hypot(Number(x)-centreTap.x,Number(y)-centreTap.y)<=0.001){
-   ringRecoveryPasses++;return native.apply(this,[x,y,...rest]);
+   ringRecoveryPasses++;return next(x,y,...rest);
   }
   if(safe&&farStandStill(scope)&&W.KVPV_MOVE_ATTACK?.ringRecovery?.()===true){
    // Ring recovery is a single radial waypoint, not a blanket pass for native
@@ -147,7 +151,7 @@ function guardApproach(mover,role,target){
    // approach ride this window and pull the actor back to the boss centre.
    const recGoal=holdDistance(scope,target),dWay=Math.hypot(Number(x)-b.x,Number(y)-b.y);
    if(Number.isFinite(recGoal)&&dWay>=recGoal-5&&dWay<=recGoal+0.001){
-    ringRecoveryPasses++;return native.apply(this,[x,y,...rest]);
+    ringRecoveryPasses++;return next(x,y,...rest);
    }
    blockedApproaches++;S.reason='ring_recovery_waypoint_only';return;
   }
@@ -157,12 +161,17 @@ function guardApproach(mover,role,target){
   }
   if(safe){const d=Math.hypot(a.x-b.x,a.y-b.y),hold=holdDistance(scope,target,d),next=Math.hypot(Number(x)-b.x,Number(y)-b.y);
    // Orbit-owned waypoints are a deliberate standoff path; never block them.
-   if(W.KVPV_MOVE_ATTACK?.owning?.()===true)return native.apply(this,[x,y,...rest]);
+   if(W.KVPV_MOVE_ATTACK?.owning?.()===true)return next(x,y,...rest);
    if(hold!=null&&Math.abs(d-hold)<=C.tolerance&&next<hold-C.tolerance){blockedApproaches++;S.reason='blocked_native_approach_for_close_skill';return;}
   }
-  return native.apply(this,[x,y,...rest]);
+  return next(x,y,...rest);
  })),"fn");
- try{Object.defineProperty(fn,'__KVPV_HOOK_OWNER',{value:'KVPV_RANGE_KEEP310'});Object.defineProperty(mover,'moveTo',{configurable:true,writable:true,enumerable:own?.enumerable??false,value:fn});hook={m:mover,own,fn};}catch(_){}
+ const token=W.KVPV_HOOK_CHAIN?.install?.(mover,'moveTo','KVPV_RANGE_KEEP310',
+  (next,self,args)=>fn(next,...args));
+ if(token){hook={m:mover,own,fn:mover.moveTo};return;}
+ try{Object.defineProperty(fn,'__KVPV_HOOK_OWNER',{value:'KVPV_RANGE_KEEP310'});
+  const legacy=function(x,y,...rest){return fn((...a)=>native.apply(this,a),x,y,...rest);};
+  Object.defineProperty(mover,'moveTo',{configurable:true,writable:true,enumerable:own?.enumerable??false,value:legacy});hook={m:mover,own,fn:legacy};}catch(_){}
 }
 __esmLocal4=guardApproach;
 
@@ -580,6 +589,8 @@ function tick(){
  const ca=Math.cos(angle),sa=Math.sin(angle);
  const x=b.x+(ux*ca-uy*sa)*goal,y=b.y+(ux*sa+uy*ca)*goal;
  if(!Number.isFinite(x)||!Number.isFinite(y)){S.reason='invalid_waypoint';return;}
+ const lane=W.KVPV?.core?.scene?.combat;
+ if(lane?.forceClaim&&lane.forceClaim('09-range-keeper310',65,'movement')!==true){S.reason='movement_lane_wait';return;}
  S.lastWaypoint={x,y,at:Date.now(),from:{x:a.x,y:a.y},why:'ring310'};mover.moveTo(x,y);ownPath={mover,target};S.ownMovePending=true;S.lastMoveAt=Date.now();S.moves++;S.reason=scope?.kind==='EXPEDITION'?'moving_to_expedition_cast_distance':'moving_to_310';
  }catch(e){S.error=String(e?.message??e);S.reason='error';releaseHook();stopOwnPath();}
 }

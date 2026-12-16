@@ -49,12 +49,12 @@ export function initialize(){
 
 /* Bounded pacing based on completed direct-hit observations, not send counts. */
 
-window.KVPV_ASK_GAP_MS=10;
+if(window.KVPV_ASK_GAP_MS===undefined)window.KVPV_ASK_GAP_MS=10; // hot-reload must not reset governor/console override
 // Far-ring ask floor. The 80 ms A/B (47/s -> 8/s, damage flat at ~30B/s) is
 // kept in the history but the user ordered 10 ms on 2026-12-13, so every map
 // now shares the same 10 ms floor. Native cooldown/animation/server still
 // decide the real hit rate; this only removes the extra gate we added.
-window.KVPV_FAR_ASK_GAP_MS=10;
+if(window.KVPV_FAR_ASK_GAP_MS===undefined)window.KVPV_FAR_ASK_GAP_MS=10;
 // While the desktop TQ profile waits outside a far-ring map, use the target's
 // own native cast radius instead of one guessed distance. Ordinary mobs differ
 // wildly (occ 110012 is 100, bosses are 200+), so a fixed 190 parked some
@@ -406,6 +406,21 @@ function maBossFront(ctx){
   const deg=Number(ctx.target?.property?.get?.('direction')??ctx.combat?._Qrt?.direction);
   return Number.isFinite(deg)?(deg-90)*Math.PI/180:NaN;
 }
+function maMove(ctx,x,y){
+  // Orbit joins the shared movement lane (priority 70: below 08 nudge 80 /
+  // recovery 90, above keeper 65; speed boosters arbitrate on 'speed').
+  // forceClaim avoids the 250ms settle delay on the far-ring hard standoff
+  // while still yielding to a live higher owner, a centre tap, or HitRun.
+  if(maCenterTap()||(window.KVPV_HITRUN1?.status?.(false)?.running===true&&
+     window.KVPV_HITRUN1?.status?.(false)?.phase!=='FIGHT')){
+    orbit.reason='yield_centre_tap_or_hitrun';return false;
+  }
+  const lane=window.KVPV?.core?.scene?.combat;
+  if(lane?.forceClaim&&lane.forceClaim('00-skill-pacing-orbit',70,'movement')!==true){
+    orbit.reason='movement_lane_wait';return false;
+  }
+  ctx.mover.moveTo(x,y);return true;
+}
 function maFarArc(ctx,now,entry=false){
   const theta=Math.atan2(ctx.a.y-ctx.b.y,ctx.a.x-ctx.b.x);
   const front=maBossFront(ctx);
@@ -437,7 +452,7 @@ function maFarArc(ctx,now,entry=false){
   spots.holding=false;
   try{
     orbit.owning=true;
-    ctx.mover.moveTo(point.x,point.y);
+    if(!maMove(ctx,point.x,point.y))return maSkip('movement_lane','movement_lane_wait');
     orbit.lastPoint={x:point.x,y:point.y,distance:farMin(),at:now};
     orbit.lastAt=now;orbit.totalMoves++;orbit.reason='back_arc_sweep';
   }catch(error){orbit.errors++;orbit.lastError=String(error?.message??error).slice(0,200);return maSkip('move_error');}
@@ -566,7 +581,7 @@ function orbitTickUnsafe(){
     if(!offBand||maCenterTap()){
       if(!tqAtGoal(distance,ma.goal))
         return maSkip('still_scope','waiting_ring_recovery');
-      if(typeof ctx.mover.stop==='function'){try{ctx.mover.stop();}catch(_){}}
+      if(typeof ctx.mover.stop==='function'&&!maCenterTap()&&window.KVPV?.core?.scene?.combat?.forceClaim?.('00-skill-pacing-orbit',70,'movement')!==false){try{ctx.mover.stop();}catch(_){}}
       return maSkip('still_scope','standing_still');
     }
   }
@@ -587,7 +602,7 @@ function orbitTickUnsafe(){
         // this exact-goal radial waypoint instead of swallowing it as a
         // native chase (the un-armed nudge in 08 died exactly that way).
         maBeginRingRecovery();
-        ctx.mover.moveTo(bx,by);
+        if(!maMove(ctx,bx,by))return maSkip('movement_lane','movement_lane_wait');
         orbit.lastPoint={x:bx,y:by,distance,at:now};orbit.lastAt=now;orbit.totalMoves++;orbit.ringWaitSince=now;
         orbit.reason='far_scope_backoff';
       }catch(error){orbit.errors++;orbit.lastError=String(error?.message??error).slice(0,200);return maSkip('move_error');}
@@ -647,7 +662,7 @@ function orbitTickUnsafe(){
     spots.holding=false;
     try{
       orbit.owning=true;
-      ctx.mover.moveTo(point.x,point.y);
+      if(!maMove(ctx,point.x,point.y))return maSkip('movement_lane','movement_lane_wait');
       orbit.lastPoint={x:point.x,y:point.y,distance,at:now};orbit.lastAt=now;orbit.totalMoves++;
       orbit.reason=decision.mode==='best'?'spot_approach_best':'spot_approach_sample';
     }catch(error){orbit.errors++;orbit.lastError=String(error?.message??error).slice(0,200);return maSkip('move_error');}
@@ -668,7 +683,7 @@ function orbitTickUnsafe(){
     // Mark this moveTo as orbit-owned so the range controller's movement guard
     // lets it through instead of counting it as foreign steering.
     orbit.owning=true;
-    ctx.mover.moveTo(x,y);
+    if(!maMove(ctx,x,y))return maSkip('movement_lane','movement_lane_wait');
     orbit.lastPoint={x,y,distance,at:now};orbit.lastAt=now;orbit.reason=reason;
     orbit.totalMoves++;
   }catch(error){orbit.errors++;orbit.lastError=String(error?.message??error).slice(0,200);return maSkip('move_error');}
@@ -873,6 +888,7 @@ function maStatus(scope=window.KVPV_FAR_SCOPE?.status?.()){
     spots:maSpotsStatus(),
     note:'Issues bounded native moveTo waypoints around the boss while the basic-first sweep fires. Native cooldown/range/target and client cast acceptance are unchanged; server still confirms hits.'};
 }
+try{window.KVPV_MOVE_ATTACK?.stop?.('reload');}catch(_){} // prev orbit timer must die before overwrite, else duplicate moveTo senders
 window.KVPV_MOVE_ATTACK=Object.freeze({enabled:()=>ma.enabled,allow:maAllow,configure:maConfigure,
   status:maStatus,hold:maHold,cast:maCast,sync:orbitTick,start:maStartOrbit,stop:maStopOrbit,
   owner:maOwner,owning:()=>orbit.owning===true,standStill:maStandStillScope,

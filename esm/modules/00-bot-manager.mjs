@@ -56,7 +56,7 @@ function expireStale(now) {
 // --- Module priority tiers (Abigail, 2026-12-15) ---------------------------
 // Every module belongs to exactly one tier so enabling ALL modules cannot
 // conflict: P1 safety / timed events / combat / movement owns shared
-// resources first, P2 daily / red-dot / boss progression next, P3
+// resources first, P2 daily / boss progression next, P3
 // background rewards / upgrades / scans last. Unknown files fail safe to
 // P3. Manual profile off always wins: tiers order work, they never start
 // a module the user turned off, and the seven no-touch systems stay locked
@@ -66,7 +66,7 @@ const MODULE_TIERS = Object.freeze({
     '00-account-policy.js','00-boss-recovery.js','00-bot-manager.js','00-daily-clock.js',
     '00-far-scope.js','00-manual-entry-policy.js','00-material-reserve.js','00-preflight.js',
     '00-skill-async-observer.js','00-skill-pacing.js','00-spending-policy.js','00-thienquan-scope.js',
-    '00-tq-basic-profile.js','01-parallel-actions.js','02-scene.js','06-range.js',
+    '00-tq-basic-profile.js','01-parallel-actions.js','01-red-dot-module.js','02-scene.js','06-range.js',
     '07-hitrun-compat.js','07-tuyet-hoc.js','08-range-evidence.js','09-combat-engine.js',
     '09-modes.js','09-range-keeper310.js','09-tq-ma-than.js','11-auto-tianquan.js',
     '12-basic-outside.js','13-transform-skills.js','16-phu-van-th.js','17-linh-lung-th.js',
@@ -78,7 +78,7 @@ const MODULE_TIERS = Object.freeze({
     '90-self-invincibility.js','93-freeze-heal.js','99-manual-entry.js',
   ]),
   2: Object.freeze([
-    '01-quest-priority.js','01-red-dot-module.js','03-daily-core.js','03-timeline.js',
+    '01-quest-priority.js','03-daily-core.js','03-timeline.js',
     '04-engine.js','05-event-manager.js','09-boss-unified.js','14-eight-floor.js',
     '15-honor-targets.js','16-strongest-team.js','20-daily-trial.js','23-beast-island.js',
     '24-summon-boss.js','25-rune-boss.js','34-co-bao-native.js','38-reborn-executors.js',
@@ -108,13 +108,21 @@ for (const [tier, files] of Object.entries(MODULE_TIERS))
 function tierOf(file) {
   return TIER_OF.get(String(file ?? '')) ?? 3;
 }
+// Red-dot + parallel actions are P1 (Abigail, 2026-12-16) so claims are not
+// starved behind daily/boss work, but inside P1 they rank below safety,
+// timed events and combat: an event hold still preempts them and they
+// yield with a named reason instead of fighting the scene owner.
+const P1_YIELD_RANK = new Set(['01-parallel-actions.js', '01-red-dot-module.js']);
+function priorityOf(file) {
+  return tierOf(file) * 10 + (P1_YIELD_RANK.has(String(file ?? '')) ? 1 : 0);
+}
 function tiers() {
   return {1: [...MODULE_TIERS[1]], 2: [...MODULE_TIERS[2]], 3: [...MODULE_TIERS[3]]};
 }
 // Stable tier ordering for start (P1 first) / stop (P3 first) sequences.
 function orderByTier(files, descending = false) {
   const sign = descending ? -1 : 1;
-  return [...files].sort((a, b) => sign * (tierOf(a) - tierOf(b)));
+  return [...files].sort((a, b) => sign * (priorityOf(a) - priorityOf(b)));
 }
 
 // Shared-resource leases: one holder per resource ('scene', 'movement',
@@ -122,6 +130,8 @@ function orderByTier(files, descending = false) {
 // same tier is first-come until expiry. No timer: expiry is lazy on read,
 // matching the rest of this manager.
 const leases = new Map();
+const LEASE_RESOURCES = new Set(['scene', 'ui', 'progression', 'movement', 'cast']);
+let leaseGeneration = 0;
 function liveLease(resource, now) {
   const lease = leases.get(resource);
   if (!lease) return null;
@@ -131,17 +141,18 @@ function liveLease(resource, now) {
 function acquire(resource, file, ttlMs = 15000) {
   const name = String(resource ?? '').trim().slice(0, 64);
   const owner = String(file ?? '').trim().slice(0, 80);
-  if (!name || !owner) return {ok: false, reason: 'invalid-lease'};
+  if (!LEASE_RESOURCES.has(name) || !owner) return {ok: false, reason: 'invalid-resource'};
   const now = Date.now();
   const ttl = clampInt(ttlMs, 250, 300000, 15000);
   const current = liveLease(name, now);
-  if (current && current.file !== owner && tierOf(owner) >= current.tier) {
+  if (current && current.file !== owner && priorityOf(owner) >= (current.priority ?? current.tier * 10)) {
     return {ok: false, reason: `waiting_priority_tier${current.tier}_${current.file}`,
       holder: current.file, tier: current.tier};
   }
   const preempted = current && current.file !== owner ? current.file : null;
-  leases.set(name, {file: owner, tier: tierOf(owner), until: now + ttl});
-  return {ok: true, resource: name, file: owner, tier: tierOf(owner), preempted};
+  const generation = ++leaseGeneration;
+  leases.set(name, {file: owner, tier: tierOf(owner), priority: priorityOf(owner), until: now + ttl, generation});
+  return {ok: true, resource: name, file: owner, tier: tierOf(owner), preempted, generation};
 }
 function release(resource, file) {
   const name = String(resource ?? '').trim();
@@ -158,8 +169,10 @@ function holder(resource) {
 // tier outranks the holder (it will preempt on acquire). Otherwise the
 // caller yields with a named reason instead of fighting the holder.
 function canRun(file, resource = 'scene') {
+  if (!LEASE_RESOURCES.has(String(resource ?? '').trim()))
+    return {ok: false, reason: 'invalid-resource', tier: tierOf(file)};
   const current = holder(resource);
-  if (!current || current.file === String(file ?? '') || tierOf(file) < current.tier)
+  if (!current || current.file === String(file ?? '') || priorityOf(file) < (current.priority ?? current.tier * 10))
     return {ok: true, reason: 'priority_clear', tier: tierOf(file)};
   return {ok: false, tier: tierOf(file), holder: current.file, holderTier: current.tier,
     reason: `waiting_priority_tier${current.tier}_${current.file}`};
@@ -169,7 +182,7 @@ function leaseStatus() {
   for (const name of [...leases.keys()]) {
     const current = liveLease(name, now);
     if (current) out[name] = {file: current.file, tier: current.tier,
-      expiresInMs: Math.max(0, current.until - now)};
+      generation: current.generation, expiresInMs: Math.max(0, current.until - now)};
   }
   return out;
 }
@@ -310,7 +323,7 @@ function stop() {
 export function initialize() {
   if (W.KVPV_BOT_MANAGER) return;
   W.KVPV_BOT_MANAGER = Object.freeze({register, delegate, finish, revoke, status, stop,
-    tierOf, tiers, orderByTier, acquire, release, holder, canRun});
+    tierOf, priorityOf, tiers, orderByTier, acquire, release, holder, canRun});
 }
 export {getKVPV_BOT_MANAGER} from '../api.mjs';
 export const api = Object.freeze({

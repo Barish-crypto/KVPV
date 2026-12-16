@@ -59,7 +59,6 @@ const PRESET_DEFS = Object.freeze({
       'KVPV_SUMMON_BOSS',
       'KVPV_RUNE_BOSS',
       'KVPV_LINHLUNG_TH',
-      'KVPV_PHUVAN_TH',
       'KVPV_RED_DOT_MODULE',
       'KVPV_QUEST_GOALS',
       'KVPV_PROGRESS_PLANNER'
@@ -81,7 +80,6 @@ const PRESET_DEFS = Object.freeze({
       'KVPV_SUMMON_BOSS',
       'KVPV_RUNE_BOSS',
       'KVPV_LINHLUNG_TH',
-      'KVPV_PHUVAN_TH',
       'KVPV_RED_DOT_MODULE',
       'KVPV_QUEST_GOALS',
       'KVPV_PROGRESS_PLANNER',
@@ -202,7 +200,6 @@ const EVAL_EXPR = `(()=>{
     KVPV_SUMMON_BOSS:'Boss Triệu Hồi',
     KVPV_RUNE_BOSS:'Boss Phù Văn',
     KVPV_LINHLUNG_TH:'Linh Lung Tháp',
-    KVPV_PHUVAN_TH:'Phù Văn TH',
     KVPV_RED_DOT_MODULE:'Chấm Đỏ',
     KVPV_QUEST_GOALS:'Mục tiêu NV',
     KVPV_PROGRESS_PLANNER:'Farm nguyên liệu',
@@ -328,7 +325,7 @@ function buildPresetExpr(actor, presetDef) {
  */
 function buildAllOffExpr(actor) {
   const a = JSON.stringify(String(actor));
-  return `(()=>{const W=window;const cur=String(W._Ba?._rJ?._O$?.ins?.actorId??'');if(!cur||cur==='undefined')return null;if(${a}!=='*'&&cur!==${a})return null;if(!W.KVPV_V1)return {ok:false,actor:cur,error:'Chưa nạp KVPV_V1 trong tab này'};let changed=0;const errors=[];try{if(typeof W.KVPV_TQ_FOCUS?.configure==='function'){W.KVPV_TQ_FOCUS.configure({nightAuto:false});changed++;}}catch(e){errors.push('nightauto: '+String(e?.message||e));}for(const id of Object.keys(W)){if(!/^KVPV_[A-Z0-9_]+$/.test(id))continue;if(id==='KVPV_DESKTOP_CONTROL'||id==='KVPV_BOT_MANAGER')continue;const api=W[id];if(!api||typeof api!=='object'||typeof api.stop!=='function')continue;try{api.stop();changed++;}catch(e){errors.push(id+': '+String(e?.message||e));}}return {ok:errors.length===0,actor:cur,changed,error:errors.join('; ')};})()`;
+  return `(()=>{const W=window;const cur=String(W._Ba?._rJ?._O$?.ins?.actorId??'');if(!cur||cur==='undefined')return null;if(${a}!=='*'&&cur!==${a})return null;if(!W.KVPV_V1)return {ok:false,actor:cur,error:'Chưa nạp KVPV_V1 trong tab này'};let changed=0;const errors=[];try{if(typeof W.KVPV_TQ_FOCUS?.configure==='function'){W.KVPV_TQ_FOCUS.configure({nightAuto:false});changed++;}}catch(e){errors.push('nightauto: '+String(e?.message||e));}for(const id of Object.keys(W)){if(!/^KVPV_[A-Z0-9_]+$/.test(id))continue;if(id==='KVPV_DESKTOP_CONTROL'||id==='KVPV_BOT_MANAGER'||id==='KVPV_SKILL_PACKAGE_PLAYER'||id==='KVPV_COMPANION_COMBAT'||id==='KVPV_RANGE_KEEP310')continue;const api=W[id];if(!api||typeof api!=='object'||typeof api.stop!=='function')continue;try{api.stop();changed++;}catch(e){errors.push(id+': '+String(e?.message||e));}}return {ok:errors.length===0,actor:cur,changed,error:errors.join('; ')};})()`;
 }
 
 function isLocalCdpWs(u) {
@@ -450,7 +447,7 @@ const NO_TOUCH_FILE = '28-appearance-auto.js';
 // main controls Abigail actually reads, so they get the tier of the module
 // that owns the behaviour instead of falling into the internal-API pile.
 const PINNED_TIER = Object.freeze({
-  KVPV_SKILL_PACKAGE_PLAYER: 1, KVPV_DAILY: 2, KVPV_TQ_FOCUS: 1, KVPV_PHUVAN_TH: 1,
+  KVPV_SKILL_PACKAGE_PLAYER: 1, KVPV_DAILY: 2, KVPV_TQ_FOCUS: 1,
   KVPV_CAST_STALL_BOT: 1, KVPV_SKILL_HOTKEY: 1, KVPV_SKILL_PACKAGE: 1,
 });
 const NO_TOUCH_LABEL = 'Thần Binh · Thời Trang · Linh Dực · Linh Tí · Phi Phong · bồi dưỡng Linh Thú · bồi dưỡng Ngự Thú';
@@ -473,7 +470,7 @@ function applyProfileState(row, profiles) {
     if (!m.tier && PINNED_TIER[m.g]) { m.tier = PINNED_TIER[m.g]; m.pinned = true; }
     const tierFile = TIER_FILE.get(m.g);
     if (tierFile) {
-      m.tier = tierOfFile.get(tierFile) || null;
+      m.tier = tierOfFile.get(tierFile) || m.tier || null; // pinned tier survives partial tierFiles
       m.noTouch = tierFile === NO_TOUCH_FILE;
     }
     const file = API_FILE.get(m.g) || TIER_FILE.get(m.g);
@@ -997,7 +994,7 @@ function humanReason(r){
     .replace(/waiting_priority_clear/g,'Đang giữ quyền')
     .replace(/priority_clear/g,'Đang giữ quyền');
 }
-const TIER_LABEL={1:'P1 · An toàn / hẹn giờ / combat',2:'P2 · Daily / chấm đỏ / boss',3:'P3 · Nền / quà / nâng cấp'};
+const TIER_LABEL={1:'P1 · An toàn / hẹn giờ / combat / chấm đỏ',2:'P2 · Daily / boss',3:'P3 · Nền / quà / nâng cấp'};
 function tierCounts(c){
   const out={1:{on:0,total:0},2:{on:0,total:0},3:{on:0,total:0}};
   for(const m of c.modules||[]){if(out[m.tier]){out[m.tier].total++;if(m.on)out[m.tier].on++;}}

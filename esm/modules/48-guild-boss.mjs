@@ -115,7 +115,7 @@ __esmLocal9=release;
   scene()?.renew?.('combat');
   if(!S.saved)S.saved={stage:W._Ba?._Co?._Mo?.ins?.auto===true,armed:__getKVPV4()?.status?.(false)?.autoMaintain===true};
 
-  if(W._Ba?._Co?._Mo?.ins)W._Ba._Co._Mo.ins.auto=false;
+  if(W._Ba?._Co?._Mo?.ins)W.KVPV_STAGE_AUTO?.request?.(W._Ba._Co._Mo.ins,'48-guild-boss',false,{priority:80,ttlMs:180000});
 
   if(__getKVPV4()?.status?.(false)?.autoMaintain||__getKVPV3()?.status?.(false)?.running)__getKVPV4()?.stop?.('fight_team_boss_inspiration_priority');
   return true;
@@ -125,7 +125,7 @@ __esmLocal10=hold;
 
  function restore(){if(S.pending||!S.saved||!common())return;const saved=S.saved;S.saved=null;release();
 
-  if(saved.stage&&W._Ba?._Co?._Mo?.ins&&!__getKVPV1()?.hold?.())W._Ba._Co._Mo.ins.auto=true;if(saved.armed)__getKVPV4()?.armTianQuan?.();}
+  if(saved.stage&&W._Ba?._Co?._Mo?.ins&&!__getKVPV1()?.hold?.())W.KVPV_STAGE_AUTO?.release?.('48-guild-boss',W._Ba._Co._Mo.ins,true);if(saved.armed)__getKVPV4()?.armTianQuan?.();}
 __esmLocal11=restore;
 
 

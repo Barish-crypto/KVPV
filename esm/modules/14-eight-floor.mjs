@@ -121,9 +121,9 @@ __esmLocal7=data;
 __esmLocal8=note;
 
 
-  function release(){if(S.lease)W.KVPV?.core?.scene?.release?.('combat');S.lease=false;const m=W._Ba?._Co?._Mo?.ins;
+  function release(){if(S.lease)W.KVPV?.core?.scene?.release?.('combat','thien-the-8-tang');S.lease=false;const m=W._Ba?._Co?._Mo?.ins;
 
-    if(owned()&&S.stageAuto===true&&m?.auto===false&&!__getKVPV4()?.hold?.())m.auto=true;S.stageAuto=null;S.session=false;S.exitAt=0;S.exitSentAt=0;S.exitTries=0;S.exitGaveUp=false;}
+    if(owned()&&S.stageAuto===true&&m?.auto===false&&!__getKVPV4()?.hold?.())W.KVPV_STAGE_AUTO?.release?.('14-eight-floor',m,true);S.stageAuto=null;S.session=false;S.exitAt=0;S.exitSentAt=0;S.exitTries=0;S.exitGaveUp=false;}
 __esmLocal9=release;
 
 
@@ -137,7 +137,7 @@ __esmLocal9=release;
 
     if(S.stageAuto===null)S.stageAuto=m?.auto===true;
 
-    if(m?.auto===true)m.auto=false;
+    if(m?.auto===true)W.KVPV_STAGE_AUTO?.request?.(m,'14-eight-floor',false,{priority:80,ttlMs:180000});
 
     if(arbiter.acquire('combat','thien-the-8-tang')!==true){release();return false;}S.lease=true;return true;
 

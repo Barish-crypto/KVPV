@@ -201,7 +201,7 @@ __esmLocal11=prerequisites;
 
       
 
-      if(stage?.auto===true)stage.auto=false;
+      if(stage?.auto===true)W.KVPV_STAGE_AUTO?.request?.(stage,'29-quest-goals',false,{priority:80,ttlMs:180000});
 
       if(daily?.config)daily.config.enableTuVuot=w.dailyEnabled;
 

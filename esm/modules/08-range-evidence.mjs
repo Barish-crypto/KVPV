@@ -3834,7 +3834,11 @@ __esmLocal209=note;
 
   
 
-  function restore(h){if(!h)return;const {obj,k,fn,own}=h;if(obj[k]!==fn){const owner=String(obj[k]?.__KVPV_HOOK_OWNER||'unknown');ST.lastError='Hook replaced by '+owner+': '+k;return;}try{if(own)Object.defineProperty(obj,k,own);else delete obj[k];}catch(e){ST.lastError=String(e);}}
+  function restore(h){if(!h)return;const {obj,k,fn,own}=h;
+    // Chain removal splices this guard out from under any later wrapper;
+    // identity-only restore used to abandon it installed (resurrection).
+    if(W.KVPV_HOOK_CHAIN?.remove?.(obj,k,'KVPV_SKILL_PACKAGE_PLAYER'))return;
+    if(obj[k]!==fn){const owner=String(obj[k]?.__KVPV_HOOK_OWNER||'unknown');ST.lastError='Hook replaced by '+owner+': '+k;return;}try{if(own)Object.defineProperty(obj,k,own);else delete obj[k];}catch(e){ST.lastError=String(e);}}
 __esmLocal210=restore;
 
 
@@ -3883,6 +3887,14 @@ __esmLocal210=restore;
       note('HOOK-DEDUP',{method:k});
 
     }
+
+    // Preferred: shared hook chain. Same-owner reinstall (hot reload) swaps
+    // the handler in place; removal splices correctly under later wrappers.
+    // mk(next) preserves the exact native call: selector runs at most once
+    // and its result goes straight to combat with no async boundary.
+    const token=W.KVPV_HOOK_CHAIN?.install?.(obj,k,'KVPV_SKILL_PACKAGE_PLAYER',
+      (next,self,args)=>mk((...a)=>next(...a)).apply(self,args));
+    if(token)return {obj,k,fn:obj[k],own};
 
     const wrapped=mk(base);Object.defineProperty(wrapped,'__KVPV_SKILL_PACKAGE_PLAYER_PARENT',{value:base});Object.defineProperty(wrapped,'__KVPV_HOOK_OWNER',{value:'KVPV_SKILL_PACKAGE_PLAYER'});
 

@@ -1,12 +1,12 @@
 {
   "version": "1.0.0",
-  "buildId": "0bc5a7245658",
+  "buildId": "85c3a9bd4f2d",
   "file": "KVPV_V1_FULL.js",
-  "sha256": "8d0347819a84d208c1e38275f9ef2833b5dee0a063f183ae2037d1714a54fb95",
+  "sha256": "bdb30d29056c40f6b231479a41b3afd9f1d0111f458f457e668523502b5caa2a",
   "extension": {
     "file": "KVPV_V1_ESM.js",
-    "buildId": "a194d448d350",
-    "sha256": "0db86ca558bc463d06da1edcca85c5f4d6752c7143aee21c3f9f3ba1b3c12a56"
+    "buildId": "4b52c102206e",
+    "sha256": "07392e4a958c8ebc95a405fdf91b818bdd25dc1a0bfa6828ba979d946878b7e5"
   },
   "rustCore": {
     "abi": 1,
@@ -152,12 +152,14 @@
     "00-tq-basic-profile.js",
     "00-territory-loot.js",
     "02-scene.js",
+    "03-daily-core.js",
     "03-timeline.js",
     "06-range.js",
     "08-range-evidence.js",
     "32-xa-menh-lv2-cd0.js",
     "32-combat-stall.js",
     "43-context-brain.js",
+    "49-adventure.js",
     "99-z-pb-boss-daily.js",
     "07-tuyet-hoc.js",
     "09-modes.js",

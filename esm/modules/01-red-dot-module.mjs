@@ -5193,7 +5193,7 @@ export function initialize() {
       if (inside) {
         F.enteredAt ||= Date.now(); F.blocking = true; F.reason = 'fighting_frontline';
         const stage = W._Ba?._Co?._Mo?.ins;
-        if (stage && stage.auto !== true && W.KVPV_EVENT_PRIORITY?.canStageNow?.('stage:frontline')!==false) stage.auto = true;
+        if (stage && stage.auto !== true && W.KVPV_EVENT_PRIORITY?.canStageNow?.('stage:frontline')!==false) W.KVPV_STAGE_AUTO?.request?.(stage,'01-red-dot-frontline',true,{priority:55,ttlMs:30000});
         try {
           W.KVPV.frontline1300?.refresh?.();
           const state = boss?.getCpSceneStateByType?.(scene), ids = W._ft?._q6i?.ins?.getOccAll?.(state?.[8]) || [];
@@ -6423,6 +6423,8 @@ export function initialize() {
       if (eventHold) return 'event_priority_' + (eventHold.mode || 'auto') + '_' + String(eventHold.key || 'scheduled');
       const leaseGate = W.KVPV_BOT_MANAGER?.canRun?.('01-red-dot-module.js', 'scene');
       if (leaseGate && leaseGate.ok === false) return leaseGate.reason;
+      const uiGate = W.KVPV_BOT_MANAGER?.canRun?.('01-red-dot-module.js', 'ui');
+      if (uiGate && uiGate.ok === false) return uiGate.reason;
       if (Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0)) return 'user_using_ui';
       if (__getKVPV2()?.beforeTask?.() === true) return 'priority_popup';
       return '';
@@ -6438,7 +6440,7 @@ export function initialize() {
         // Dispatch the next step on this 1s tick instead (handlers still
         // enforce their own cooldown/pending/guards). Worst-case chain step
         // latency drops from ~10s to ~1s + cooldown.
-        if (S.confirmed > confirmedBefore && !dispatchHoldReason()) dispatchRegisteredHandlers();
+        if (S.confirmed > confirmedBefore && !dispatchHoldReason() && W.KVPV_BOT_MANAGER?.acquire?.('ui', '01-red-dot-module.js', 2500)?.ok !== false) dispatchRegisteredHandlers();
       }
       catch (e) {
         S.lastError = String(e?.stack ?? e);
@@ -6492,7 +6494,8 @@ export function initialize() {
         const userBusy = Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0);
         const popup = __getKVPV2()?.beforeTask?.() === true;
         if (!userBusy && !popup) {
-          if (dispatchRegisteredHandlers()) return;
+          if (W.KVPV_BOT_MANAGER?.acquire?.('ui', '01-red-dot-module.js', 2500)?.ok !== false &&
+              dispatchRegisteredHandlers()) return;
         }
         if (tickAt - auditAt >= 250) {
           redAudit = [...redActive].slice(0, 256).map(__captureESMFunction((__esmLocal386 = (id => ({ id, handlers: handlersFor(id) }))), ""));

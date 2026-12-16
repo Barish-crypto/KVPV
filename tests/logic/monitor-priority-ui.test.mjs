@@ -19,8 +19,8 @@ test('applyProfileState tags tier, manual-off and no-touch from payload', () => 
   const row = {
     actor: '12345',
     priority: {
-      tiers: {1: 51, 2: 34, 3: 38},
-      tierFiles: {1: ['62-event-priority.js'], 2: ['01-red-dot-module.js'], 3: ['28-appearance-auto.js']},
+      tiers: {1: 52, 2: 33, 3: 38},
+      tierFiles: {1: ['62-event-priority.js', '01-red-dot-module.js'], 2: ['03-daily-core.js'], 3: ['28-appearance-auto.js']},
       leases: {scene: {file: '62-event-priority.js', tier: 1, expiresInMs: 9000}},
     },
     modules: [
@@ -34,7 +34,7 @@ test('applyProfileState tags tier, manual-off and no-touch from payload', () => 
   assert.equal(ev.tier, 1);
   assert.equal(ev.manualOff, true, 'profile off = manual off, tier never re-enables');
   assert.equal(ev.on, false);
-  assert.equal(rd.tier, 2, 'multi-API file still gets its tier for display');
+  assert.equal(rd.tier, 1, 'red-dot is P1, multi-API file still gets its tier for display');
   assert.equal(ap.tier, 3);
   assert.equal(ap.noTouch, true, 'appearance row carries the seven-system lock');
   assert.match(row.noTouchLabel, /Thần Binh/);
@@ -76,7 +76,7 @@ test('extension popup payload + UI carry tiers, leases, build, lock', () => {
 test('internal APIs marked + folded, pinned controls keep tier, counts honest', () => {
   const row = {
     actor: '12345',
-    priority: {tiers: {1: 51, 2: 34, 3: 38},
+    priority: {tiers: {1: 52, 2: 33, 3: 38},
       tierFiles: {1: ['62-event-priority.js'], 2: [], 3: []}, leases: {}},
     modules: [
       {g: 'KVPV_EVENT_PRIORITY', on: true, r: ''},
@@ -107,7 +107,7 @@ test('old-build tab (no priority) hides nothing', () => {
 });
 
 test('92 + Combat TH300 stale rows dropped, 08/50 always-on, Thiên Quan reasons human', () => {
-  const row = {actor: '12345', priority: {tiers: {1: 51, 2: 34, 3: 38},
+  const row = {actor: '12345', priority: {tiers: {1: 52, 2: 33, 3: 38},
       tierFiles: {1: ['08-range-evidence.js', '50-companion-combat.js'], 2: [], 3: []}, leases: {}},
     modules: [
       {g: 'KVPV_RECURSIVE_CAST', on: true, r: 'singularity_recursive'},

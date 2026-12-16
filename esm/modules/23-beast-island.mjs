@@ -580,9 +580,13 @@ __esmLocal31=handleInfinite;
 
   function hook(key,filter){const m=model(),original=m?.[key];if(typeof original!=='function')return;
 
-    const wrapped=__captureESMFunction((__esmLocal37=(function(...args){if(S.lease&&!filter(...args))return false;return original.apply(this,args);})),"wrapped");
+    const wrapped=__captureESMFunction((__esmLocal37=(function(next,...args){if(S.lease&&!filter(...args))return false;return next(...args);})),"wrapped");
 
-    m[key]=wrapped;S.hooks.push({m,key,original,wrapped});}
+    const token=W.KVPV_HOOK_CHAIN?.install?.(m,key,'23-beast-island-model',(next,self,args)=>wrapped.call(self,next,...args));
+    if(token){S.hooks.push({m,key,original,wrapped:m[key],chain:true});return;}
+    const legacy=function(...args){return wrapped.call(this,(...a)=>original.apply(this,a),...args);};
+    Object.defineProperty(legacy,'__KVPV_HOOK_OWNER',{value:'23-beast-island-model'});
+    m[key]=legacy;S.hooks.push({m,key,original,wrapped:legacy,chain:false});}
 __esmLocal36=hook;
 
 
@@ -608,11 +612,11 @@ __esmLocal38=installGuards;
 
   function release(){if(S.lease&&arb()?.status?.().tag===tag)arb()?.release?.('combat');S.lease=false;
 
-    const stage=W._Ba?._Co?._Mo?.ins;if(owned()&&S.stageAuto===true&&stage?.auto===false&&!__getKVPV5()?.hold?.())stage.auto=true;
+    const stage=W._Ba?._Co?._Mo?.ins;if(owned()&&S.stageAuto===true&&stage?.auto===false&&!__getKVPV5()?.hold?.())W.KVPV_STAGE_AUTO?.release?.('23-beast-island',stage,true);
 
     S.stageAuto=null;S.action='';S.bossCombatOcc=null;S.idleSince=null;
 
-    for(const h of S.hooks)if(h.m[h.key]===h.wrapped)h.m[h.key]=h.original;S.hooks=[];}
+    for(const h of S.hooks)if(!(h.chain&&W.KVPV_HOOK_CHAIN?.remove?.(h.m,h.key,'23-beast-island-model'))&&h.m[h.key]===h.wrapped)h.m[h.key]=h.original;S.hooks=[];}
 __esmLocal44=release;
 
 
@@ -622,7 +626,7 @@ __esmLocal44=release;
 
     const stage=W._Ba?._Co?._Mo?.ins;
 
-    if(S.stageAuto===null)S.stageAuto=stage?.auto===true;if(stage?.auto===true)stage.auto=false;
+    if(S.stageAuto===null)S.stageAuto=stage?.auto===true;if(stage?.auto===true)W.KVPV_STAGE_AUTO?.request?.(stage,'23-beast-island',false,{priority:80,ttlMs:180000});
 
     if(a.acquire('combat',tag)!==true){release();return false;}S.lease=true;installGuards();return true;}
 __esmLocal45=reserve;
@@ -924,16 +928,19 @@ __esmLocal57=basicCombatReady;
   const B={guard:null,casts:0,moves:0,distance:null,reason:'waiting_boss',filtered:0,lastMove:0,lastMainTick:0,sweep:{cursor:0,basicCursor:0,weave:false,lastAt:-Infinity,pending:null}};
   const component=__captureESMFunction((__esmLocal58=((role,key)=>{const id=W._d?._Yct?.[key];return id?role?.getComponent?.(id):null;})),"component");
   const rolePos=__captureESMFunction((__esmLocal59=(r=>{const p=r?.property?.get?.('position');return Number.isFinite(Number(p?.x))&&Number.isFinite(Number(p?.y))?{x:Number(p.x),y:Number(p.y)}:null;})),"rolePos");
-  function releaseBasicGuard(){const g=B.guard;if(!g)return;try{if(g.combat.combat===g.wrap){if(g.descriptor)Object.defineProperty(g.combat,'combat',g.descriptor);else delete g.combat.combat;}}catch(e){S.lastError=String(e?.message||e);}B.guard=null;}
+  function releaseBasicGuard(){const g=B.guard;if(!g)return;try{if(!(g.chain&&W.KVPV_HOOK_CHAIN?.remove?.(g.combat,'combat','23-beast-island'))&&g.combat.combat===g.wrap){if(g.descriptor)Object.defineProperty(g.combat,'combat',g.descriptor);else delete g.combat.combat;}}catch(e){S.lastError=String(e?.message||e);}B.guard=null;}
 __esmLocal60=releaseBasicGuard;
 
   function installBasicGuard(c){
-    if(B.guard?.combat===c&&c.combat===B.guard.wrap)return true;
+    if(B.guard?.combat===c&&(c.combat===B.guard.wrap||(B.guard.chain&&W.KVPV_HOOK_CHAIN?.status?.(c,'combat')?.some(e=>e.owner==='23-beast-island'&&e.enabled)===true)))return true;
     releaseBasicGuard();if(typeof c?.combat!=='function')return false;
     const original=c.combat,descriptor=Object.getOwnPropertyDescriptor(c,'combat');
     if(descriptor&&descriptor.configurable===false)return false;
-    const wrap=__captureESMFunction((__esmLocal62=(function(skill,...args){const n=Number(skill);if(S.enabled&&owned()&&S.lease&&S.phase==='ACTIVE'&&S.bossCombatOcc!==null&&!W.KVPV_SKILL_CATALOG?.isCombo?.(n)&&W.KVPV_FORM_SKILL?.(n)!==true){B.filtered++;return;}return original.call(this,skill,...args);})),"wrap");
-    try{Object.defineProperty(c,'combat',{configurable:true,writable:true,enumerable:descriptor?.enumerable??false,value:wrap});B.guard={combat:c,wrap,descriptor};return true;}catch(e){S.lastError=String(e?.message||e);return false;}
+    const wrap=__captureESMFunction((__esmLocal62=(function(next,skill,...args){const n=Number(skill);if(S.enabled&&owned()&&S.lease&&S.phase==='ACTIVE'&&S.bossCombatOcc!==null&&!W.KVPV_SKILL_CATALOG?.isCombo?.(n)&&W.KVPV_FORM_SKILL?.(n)!==true){B.filtered++;return;}return next(skill,...args);})),"wrap");
+    const token=W.KVPV_HOOK_CHAIN?.install?.(c,'combat','23-beast-island',(next,self,args)=>wrap.call(self,next,...args));
+    if(token){B.guard={combat:c,wrap:c.combat,descriptor,chain:true};return true;}
+    const legacy=function(...args){return wrap.call(this,(...a)=>original.apply(this,a),...args);};
+    try{Object.defineProperty(legacy,'__KVPV_HOOK_OWNER',{value:'23-beast-island'});Object.defineProperty(c,'combat',{configurable:true,writable:true,enumerable:descriptor?.enumerable??false,value:legacy});B.guard={combat:c,wrap:legacy,descriptor,chain:false};return true;}catch(e){S.lastError=String(e?.message||e);return false;}
   }
 __esmLocal61=installBasicGuard;
 

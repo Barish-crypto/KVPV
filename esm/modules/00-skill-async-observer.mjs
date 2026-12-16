@@ -442,7 +442,7 @@ function resetChain(){chain.pending=null;chain.holdUntil=0;chain.fallbackUntil=0
  const suiteControllers=[
    ['combatEngine','KVPV_COMBAT_ENGINE',[]],
    ['skillPackagePlayerCombat','KVPV_SKILL_PACKAGE_PLAYER',[false]],
-   ['tuyetHoc','KVPV_TUYET_HOC',[false]],
+   ['tuyetHoc','KVPV_TH_FAR',[false]],
    ['experimentalBoost','KVPV_EXPERIMENTAL_BOOST',[]],
    ['tqMaThan','KVPV_TQ_MA_THAN',[]],
    ['basicRotation','KVPV_BASIC10',[]],

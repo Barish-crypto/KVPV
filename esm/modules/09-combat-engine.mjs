@@ -267,7 +267,7 @@ __esmLocal7=recordReason;
    if(W._Ba?._rJ?._O$?.ins?.isDead===true){S.reason='dead';return;}
    // Claim movement before yielding the skill sender. Skill Package/08 can cast while
    // this lane keeps the client walk-speed boost applied.
-   if(canBoostMove(moveRole)&&W.KVPV?.core?.scene?.combat?.claim?.('09-combat-engine',60,'movement')===true){
+   if(canBoostMove(moveRole)&&W.KVPV?.core?.scene?.combat?.claim?.('09-combat-engine',60,'speed')===true){
     movementOwner=applyMove(moveRole);
    }else restoreMove();
    if(W.KVPV_SKILL_PACKAGE_PLAYER?.status?.(false)?.running===true){S.reason='yield_tower_owner';return;}

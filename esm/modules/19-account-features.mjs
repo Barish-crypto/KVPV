@@ -796,7 +796,7 @@ __esmLocal22=stopMonitor;
 __esmLocal23=monitor;
 
 
- W.KVPV_FAST927=Object.freeze({status,start,diagnostics:status,stopMonitor,
+ W.KVPV_FAST927=Object.freeze({status,start,diagnostics:status,stopMonitor,stop:stopMonitor,
 
    version:VERSION,disableDungeons(){
 __esmLocal24=__captureESMMethod(this,"disableDungeons","init");
@@ -966,7 +966,7 @@ __esmLocal38=observeScene;
 
     }
 
-    s.auto=!!m.auto;
+    s.stageAuto=!!m.auto;
 
     const C=daily()?.config;
 
@@ -1064,7 +1064,7 @@ __esmLocal44=report;
 
     c.enableTuVuot=false;
 
-    const m=stage();if(m?.auto===true)m.auto=false;
+    const m=stage();if(m?.auto===true)W.KVPV_STAGE_AUTO?.request?.(m,'19-pause-stage',false,{priority:90,ttlMs:180000});
 
 
     return status().stage;

@@ -138,6 +138,7 @@ function adaptiveStatus(){
   note:'Only matched direct damage ranks skills; an unconfirmed cast is not treated as a miss.'};
 }
 // Visual-only acceleration for one native cast; restore the original tween method immediately.
+let visualTweenSeq=0;
 function castSkill(combat,skill){
  if(W.KVPV_COMBAT_VISUAL?.enabled?.())return (W.KVPV_SKILL_CAST_VERIFY?.cast?W.KVPV_SKILL_CAST_VERIFY.cast(skill,combat.target,combat,'71-kiem-khieu'):combat.combat(skill));
  // 82 already owns the visual hook. Stacking a second getActionTween wrapper
@@ -153,19 +154,24 @@ function castSkill(combat,skill){
  }
  let action;try{action=combat?._mvt?.(skill)?.[5];}catch(_){}
  const expected=typeof action==='string'&&action.trim()?action:'attack';
- const wrapped=__captureESMFunction((__esmLocal7=(function(...args){
+ const wrapped=__captureESMFunction((__esmLocal7=(function(next,...args){
   if(args[0]===expected){
    const speed=Number(args[2]??1);
    if(Number.isFinite(speed)&&speed>0){args[2]=Math.min(9999,speed*9999);S.visual.applied++;}
   }
-  return original.apply(this,args);
+  return next(...args);
  })),"wrapped");
- try{Object.defineProperty(avatar,'getActionTween',{configurable:true,writable:true,enumerable:descriptor?.enumerable??false,value:wrapped});}
- catch(_){S.visual.unavailable++;return (W.KVPV_SKILL_CAST_VERIFY?.cast?W.KVPV_SKILL_CAST_VERIFY.cast(skill,combat.target,combat,'71-kiem-khieu'):combat.combat(skill));}
+ const tweenOwner='71-kiem-khieu-basic-tween-'+(++visualTweenSeq);
+ const token=W.KVPV_HOOK_CHAIN?.install?.(avatar,'getActionTween',tweenOwner,(next,self,args)=>wrapped.call(self,next,...args));
+ let legacy=null;
+ if(!token){legacy=function(...args){return wrapped.call(this,(...a)=>original.apply(this,a),...args);};
+  try{Object.defineProperty(avatar,'getActionTween',{configurable:true,writable:true,enumerable:descriptor?.enumerable??false,value:legacy});}
+  catch(_){S.visual.unavailable++;return (W.KVPV_SKILL_CAST_VERIFY?.cast?W.KVPV_SKILL_CAST_VERIFY.cast(skill,combat.target,combat,'71-kiem-khieu'):combat.combat(skill));}}
  S.visual.calls++;
  try{return (W.KVPV_SKILL_CAST_VERIFY?.cast?W.KVPV_SKILL_CAST_VERIFY.cast(skill,combat.target,combat,'71-kiem-khieu'):combat.combat(skill));}
  finally{
-  if(avatar.getActionTween===wrapped){
+  if(token){W.KVPV_HOOK_CHAIN.remove(avatar,'getActionTween',tweenOwner);}
+  else if(avatar.getActionTween===legacy){
    try{if(descriptor)Object.defineProperty(avatar,'getActionTween',descriptor);else delete avatar.getActionTween;}
    catch(e){S.visual.conflicts++;S.error=String(e?.message??e);}
   }else S.visual.conflicts++;
@@ -187,22 +193,25 @@ __esmLocal9=applyMove;
 
 function releaseGuard(){
  const g=S.guard;if(!g)return;
- try{if(g.combat.combat===g.wrap){if(g.descriptor)Object.defineProperty(g.combat,'combat',g.descriptor);else delete g.combat.combat;}}catch(e){S.error=String(e?.message??e);}
+ try{if(!(g.chain&&W.KVPV_HOOK_CHAIN?.remove?.(g.combat,'combat','71-kiem-khieu-basic'))&&g.combat.combat===g.wrap){if(g.descriptor)Object.defineProperty(g.combat,'combat',g.descriptor);else delete g.combat.combat;}}catch(e){S.error=String(e?.message??e);}
  S.guard=null;
 }
 __esmLocal10=releaseGuard;
 
 function ensureGuard(c){
- if(S.guard?.combat===c&&c.combat===S.guard.wrap)return true;
+ if(S.guard?.combat===c&&(c.combat===S.guard.wrap||(S.guard.chain&&W.KVPV_HOOK_CHAIN?.status?.(c,'combat')?.some(e=>e.owner==='71-kiem-khieu-basic'&&e.enabled)===true)))return true;
  releaseGuard();
  if(typeof c?.combat!=='function')return false;
  const original=c.combat,descriptor=Object.getOwnPropertyDescriptor(c,'combat');
  if(descriptor&&descriptor.configurable===false)return false;
- const wrap=__captureESMFunction((__esmLocal12=(function(skill,...args){
+ const wrap=__captureESMFunction((__esmLocal12=(function(next,skill,...args){
   if(S.enabled&&own()&&type()===84&&this===c&&!allowed(skill)){S.filtered++;return;}
-  return original.call(this,skill,...args);
+  return next(skill,...args);
  })),"wrap");
- try{Object.defineProperty(c,'combat',{configurable:true,writable:true,enumerable:descriptor?.enumerable??false,value:wrap});S.guard={combat:c,wrap,descriptor};return true;}
+ const token=W.KVPV_HOOK_CHAIN?.install?.(c,'combat','71-kiem-khieu-basic',(next,self,args)=>wrap.call(self,next,...args));
+ if(token){S.guard={combat:c,wrap:c.combat,descriptor,chain:true};return true;}
+ const legacy=function(...args){return wrap.call(this,(...a)=>original.apply(this,a),...args);};
+ try{Object.defineProperty(legacy,'__KVPV_HOOK_OWNER',{value:'71-kiem-khieu-basic'});Object.defineProperty(c,'combat',{configurable:true,writable:true,enumerable:descriptor?.enumerable??false,value:legacy});S.guard={combat:c,wrap:legacy,descriptor,chain:false};return true;}
  catch(e){S.error=String(e?.message??e);return false;}
 }
 __esmLocal11=ensureGuard;
@@ -219,7 +228,7 @@ function tick(){if(!S.enabled){detachAdaptiveTarget();return;}
   // Boost movement only when this sender owns the movement lane. The combat
   // claim below is separate; a lost movement lane must not leave another
   // module's speed change in place or stop the native skill sender.
-  if(W.KVPV?.core?.scene?.combat?.claim?.('71-kiem-khieu-basic',60,'movement')===true){
+  if(W.KVPV?.core?.scene?.combat?.claim?.('71-kiem-khieu-basic',60,'speed')===true){
    S.movement=applyMove(role);
   }else{
    restoreMove();S.movement='movement_dispatch_wait';

@@ -339,7 +339,8 @@ if(!D?.lichEvents || !D?.quickState || !V?.register || !V?.toggle || !U?.busy ||
 
 }
 
-if(__getKVPV2()?.start){__getKVPV2().start();console.log('[EVENTS13] Da co san: su dung KVPV_EVENTS13.status()');return;}
+if(__getKVPV2()?.start&&__getKVPV2()?.__build===window.__KVPV_BUNDLE_BUILD){__getKVPV2().start();console.log('[EVENTS13] Da co san: su dung KVPV_EVENTS13.status()');return;}
+if(__getKVPV2()?.start){try{__getKVPV2().stop?.();}catch(_){}} // stale build: prev-stop so new code applies
 
 const ACTOR=window.__KVPV_OWN_ACTOR_ID;
 
@@ -840,7 +841,7 @@ function exportReport(){
 __esmLocal48=exportReport;
 
 
-W.KVPV_EVENTS13={config,keys:[...keys],start,stop,status,summary,inspect,probe:probeEvent,
+W.KVPV_EVENTS13={__build:window.__KVPV_BUNDLE_BUILD,config,keys:[...keys],start,stop,status,summary,inspect,probe:probeEvent,
 
   diagnostics:__captureESMFunction((__esmLocal50=(()=>({status:status(false),logs:S.records.slice(-40),plugins:[...S.plugins.keys()]}))),"diagnostics"),
 
@@ -882,11 +883,12 @@ console.log('[V8.6.23] 13 su kien da dang ky. 3 co native actions an toan (Ho To
 
   if(actor!==ID){console.error('[V8.6.24] Sai acc chinh; khong nap:',actor);return;}
 
-  if(__getKVPV3()?.version==='8.6.24'){
+  if(__getKVPV3()?.version==='8.6.24'&&__getKVPV3()?.__build===window.__KVPV_BUNDLE_BUILD){
 
     __getKVPV3().start();console.info('[V8.6.24] Da nap truoc do');return;
 
   }
+  if(__getKVPV3()?.version==='8.6.24'){try{__getKVPV3().stop?.();}catch(_){}}
 
   // Explicitly disable potentially costly/unsupported operations on the main account.
 
@@ -1309,7 +1311,7 @@ __esmLocal80=stop;
 __esmLocal81=exportReport;
 
 
-  W.KVPV_EVENTS24={version:'8.6.24',config:C,status,missing,diagnostics,
+  W.KVPV_EVENTS24={__build:window.__KVPV_BUNDLE_BUILD,version:'8.6.24',config:C,status,missing,diagnostics,
 
     start,stop,exportReport,worldRewardStatus:__captureESMFunction((__esmLocal83=(()=>({rank:getState('rank'),
 
@@ -1357,7 +1359,8 @@ __esmLocal81=exportReport;
 
   const ACCOUNT=window.__KVPV_OWN_ACTOR_ID, VERSION='8.6.25';
 
-  if(__getKVPV4()?.version===VERSION){__getKVPV4().start();return;}
+  if(__getKVPV4()?.version===VERSION&&__getKVPV4()?.__build===window.__KVPV_BUNDLE_BUILD){__getKVPV4().start();return;}
+  if(__getKVPV4()?.version===VERSION){try{__getKVPV4().stop?.();}catch(_){}}
 
   if(!D?.quickState || !V?.register || !V?.toggle || !E?.status || !__getKVPV3() ||
 
@@ -1803,7 +1806,7 @@ __esmLocal129=diagnostics;
 __esmLocal131=exportReport;
 
 
-  W.KVPV_EVENTS25={version:VERSION,config:cfg,status,missing,diagnostics,
+  W.KVPV_EVENTS25={__build:window.__KVPV_BUNDLE_BUILD,version:VERSION,config:cfg,status,missing,diagnostics,
 
     exportReport,start,stop,action:__captureESMFunction((__esmLocal134=(k=>offer(k))),"action"),clearUnconfirmed(k){
 __esmLocal135=__captureESMMethod(this,"clearUnconfirmed","init");
