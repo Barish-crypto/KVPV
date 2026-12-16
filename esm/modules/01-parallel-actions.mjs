@@ -389,6 +389,8 @@ __esmLocal29=legacy;
     if (boat?.withinHours === true && boat?.phase !== 'done') return 'event_priority_dragon_boat';
     const leaseGate = W.KVPV_BOT_MANAGER?.canRun?.('01-parallel-actions.js', 'scene');
     if (leaseGate && leaseGate.ok === false) return leaseGate.reason;
+    const uiGate = W.KVPV_BOT_MANAGER?.canRun?.('01-parallel-actions.js', 'ui');
+    if (uiGate && uiGate.ok === false) return uiGate.reason;
     return '';
   }
 
@@ -420,6 +422,8 @@ __esmLocal29=legacy;
       if (Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0)) { S.reason = 'user_using_ui'; return; }
       
       if (__getKVPV2()?.beforeTask?.() === true) { S.reason = 'priority_popup'; return; }
+      const uiLease = W.KVPV_BOT_MANAGER?.acquire?.('ui', '01-parallel-actions.js', 2500);
+      if (uiLease && uiLease.ok === false) { S.reason = uiLease.reason; return; }
       
       if (S.v8.object.config?.enabled !== false && S.v8.object.config?.autoExecuteVerified !== false) {
         

@@ -99,7 +99,7 @@ __esmLocal7=pauseSides;
 
   function restore(){const w=S.work;if(!w)return;
     if(owned()){
-      const stage=W._Ba?._Co?._Mo?.ins;if(stage?.auto===true)stage.auto=false;
+      const stage=W._Ba?._Co?._Mo?.ins;if(stage?.auto===true)W.KVPV_STAGE_AUTO?.request?.(stage,'01-quest-priority',false,{priority:80,ttlMs:180000});
       if(__getKVPV2()?.config){__getKVPV2().config.enableTuVuot=w.dailyEnabled;Object.assign(__getKVPV2().config,w.sides??{});}
       if(__getKVPV12()?.config)Object.assign(__getKVPV12().config,w.director);
     }S.work=null;

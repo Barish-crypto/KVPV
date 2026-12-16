@@ -143,8 +143,8 @@ export function initialize(){
     return {m,scene};
   }
   function pressStageAuto(m,scene,counter,reason,entry=false){
-    try{m.auto=true;}
-    catch(error){scene?.release?.('stage');autoVuot.lastReason='native_write_error';return false;}
+    const press=W.KVPV_STAGE_AUTO?.request?.(m,'11-auto-tianquan',true,{priority:60,ttlMs:30000,force:true});
+    if(press?.ok!==true){scene?.release?.('stage');autoVuot.lastReason=press?.reason??'native_write_error';return false;}
     // Native `_Eit()` only calls challenge(mapId) when curWare === cfg[2].
     // Entering from a common map after a reset can leave curWare below that
     // (live: 2/3), so the auto flag alone spins forever. Call the same native
@@ -199,7 +199,7 @@ export function initialize(){
     if(!Number.isFinite(needed)||needed<=0||!Number.isFinite(wave))return false;
     autoVuot.ware=wave;autoVuot.ready=tuVuotWaveReady(wave,needed);
     if(wave<needed){
-      if(m.auto!==true){try{m.auto=true;}catch(_){autoVuot.lastReason='native_write_error';return true;}
+      if(m.auto!==true){const arm=W.KVPV_STAGE_AUTO?.request?.(m,'11-auto-tianquan',true,{priority:60,ttlMs:30000});if(arm?.ok!==true){autoVuot.lastReason=arm?.reason??'native_write_error';return true;}
         autoVuot.nativeAuto=true;autoVuot.lastReason='stage_auto_rearmed_wave';}
       else autoVuot.lastReason='stage_auto_maintained_wave';
       return true;
@@ -208,10 +208,9 @@ export function initialize(){
     if(!tuVuotSettleElapsed(m.curLv,wave)){autoVuot.lastReason='waiting_target_spawn';return true;}
     const key=[String(m.curLv??''),String(wave)].join('|');
     if(autoVuot.maintain.key===key){autoVuot.lastReason='stage_auto_final_wave_armed';return true;}
-    try{
-      if(m.auto===true)m.auto=false;
-      m.auto=true;
-    }catch(_){autoVuot.lastReason='native_write_error';return true;}
+    const clear=W.KVPV_STAGE_AUTO?.request?.(m,'11-auto-tianquan',false,{priority:60,ttlMs:30000});
+    const rewrite=clear?.ok===true?W.KVPV_STAGE_AUTO?.request?.(m,'11-auto-tianquan',true,{priority:60,ttlMs:30000,force:true}):clear;
+    if(rewrite?.ok!==true){autoVuot.lastReason=rewrite?.reason??'native_write_error';return true;}
     autoVuot.maintain.key=key;autoVuot.maintain.rewrites++;
     autoVuot.nativeAuto=true;autoVuot.lastAt=Date.now();
     autoVuot.lastReason=wave>needed?'stage_auto_overshoot_challenge':'stage_auto_rewrite_final_wave';
@@ -267,7 +266,7 @@ export function initialize(){
       const {m}=stageWave();
       if(m?.auto===true&&W.KVPV_DAILY?.tuVuotStatus?.()?.inStage!==true&&
          Date.now()-autoVuot.lastAt>30000){
-        try{m.auto=false;}
+        try{W.KVPV_STAGE_AUTO?.request?.(m,'11-auto-tianquan',false,{priority:60,ttlMs:30000});}
         catch(error){autoVuot.lastReason='stale_auto_clear_error';return;}
         autoVuot.nativeAuto=false;autoVuot.entryArmed=false;
         autoVuot.lastReason='stale_native_auto_cleared_outside';return;
@@ -361,7 +360,7 @@ export function initialize(){
         }
       }else{autoVuot.commonExit.since=0;autoVuot.commonExit.verifyAt=0;autoVuot.commonExit.recoverKey='';}
       if(mapModel?.auto===true&&Date.now()-autoVuot.lastAt>TU_VUOT_SETTLE_MS){
-        try{mapModel.auto=false;}
+        try{W.KVPV_STAGE_AUTO?.request?.(mapModel,'11-auto-tianquan',false,{priority:60,ttlMs:30000});}
         catch(error){autoVuot.lastReason='stale_map_auto_clear_error';return;}
         autoVuot.nativeAuto=false;autoVuot.lastReason='stale_map_auto_cleared';return;
       }
@@ -381,7 +380,7 @@ export function initialize(){
       autoVuot.entryArmed=false;
       const entered=stageWave().m;
       if(entered?.auto===true&&String(scope?.kind??'')!==STAGE_KIND){
-        try{entered.auto=false;}
+        try{W.KVPV_STAGE_AUTO?.request?.(entered,'11-auto-tianquan',false,{priority:60,ttlMs:30000});}
         catch(error){autoVuot.lastReason='entry_auto_clear_error';return;}
         autoVuot.nativeAuto=false;autoVuot.lastReason='entry_auto_disarmed';
       }
@@ -411,12 +410,12 @@ export function initialize(){
         const now=Date.now();
         if(autoVuot.maintain.completeKey!==stageId){autoVuot.maintain.completeKey=stageId;autoVuot.maintain.completeSince=now;}
         if(now-autoVuot.maintain.completeSince<10000){autoVuot.lastReason='waiting_stage_complete_settle';return;}
-        try{sm.auto=false;}
+        try{W.KVPV_STAGE_AUTO?.request?.(sm,'11-auto-tianquan',false,{priority:60,ttlMs:30000});}
         catch(error){autoVuot.lastReason='frozen_auto_clear_error';return;}
         autoVuot.nativeAuto=false;autoVuot.lastReason='stale_native_auto_cleared_frozen';return;
       }
       if(sm?.auto===true&&salive>0&&noProof){
-        try{sm.auto=false;}
+        try{W.KVPV_STAGE_AUTO?.request?.(sm,'11-auto-tianquan',false,{priority:60,ttlMs:30000});}
         catch(error){autoVuot.lastReason='frozen_auto_clear_error';return;}
         autoVuot.nativeAuto=false;
         autoVuot.lastReason='stale_native_auto_cleared_no_boss';return;
@@ -441,7 +440,7 @@ export function initialize(){
           else if(latchNow-autoVuot.autoLatch.since>=autoLatchMs()&&
                   latchNow-autoVuot.autoLatch.at>=autoLatchMs()){
             autoVuot.autoLatch.at=latchNow;autoVuot.autoLatch.clears++;
-            try{sm.auto=false;}
+            try{W.KVPV_STAGE_AUTO?.request?.(sm,'11-auto-tianquan',false,{priority:60,ttlMs:30000});}
             catch(error){autoVuot.lastReason='auto_latch_clear_error';return;}
             autoVuot.nativeAuto=false;
             autoVuot.lastReason='auto_latch_cleared_no_target';

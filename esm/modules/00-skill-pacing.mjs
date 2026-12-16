@@ -406,6 +406,16 @@ function maBossFront(ctx){
   const deg=Number(ctx.target?.property?.get?.('direction')??ctx.combat?._Qrt?.direction);
   return Number.isFinite(deg)?(deg-90)*Math.PI/180:NaN;
 }
+function maMove(ctx,x,y){
+  // Orbit joins the shared movement lane (priority 55: below 08 recovery 90 /
+  // keeper 65, above idle boosters). forceClaim avoids the 250ms settle delay
+  // on the far-ring hard standoff while still yielding to a live higher owner.
+  const lane=window.KVPV?.core?.scene?.combat;
+  if(lane?.forceClaim&&lane.forceClaim('00-skill-pacing-orbit',55,'movement')!==true){
+    orbit.reason='movement_lane_wait';return false;
+  }
+  ctx.mover.moveTo(x,y);return true;
+}
 function maFarArc(ctx,now,entry=false){
   const theta=Math.atan2(ctx.a.y-ctx.b.y,ctx.a.x-ctx.b.x);
   const front=maBossFront(ctx);
@@ -437,7 +447,7 @@ function maFarArc(ctx,now,entry=false){
   spots.holding=false;
   try{
     orbit.owning=true;
-    ctx.mover.moveTo(point.x,point.y);
+    if(!maMove(ctx,point.x,point.y))return maSkip('movement_lane','movement_lane_wait');
     orbit.lastPoint={x:point.x,y:point.y,distance:farMin(),at:now};
     orbit.lastAt=now;orbit.totalMoves++;orbit.reason='back_arc_sweep';
   }catch(error){orbit.errors++;orbit.lastError=String(error?.message??error).slice(0,200);return maSkip('move_error');}
@@ -587,7 +597,7 @@ function orbitTickUnsafe(){
         // this exact-goal radial waypoint instead of swallowing it as a
         // native chase (the un-armed nudge in 08 died exactly that way).
         maBeginRingRecovery();
-        ctx.mover.moveTo(bx,by);
+        if(!maMove(ctx,bx,by))return maSkip('movement_lane','movement_lane_wait');
         orbit.lastPoint={x:bx,y:by,distance,at:now};orbit.lastAt=now;orbit.totalMoves++;orbit.ringWaitSince=now;
         orbit.reason='far_scope_backoff';
       }catch(error){orbit.errors++;orbit.lastError=String(error?.message??error).slice(0,200);return maSkip('move_error');}
@@ -647,7 +657,7 @@ function orbitTickUnsafe(){
     spots.holding=false;
     try{
       orbit.owning=true;
-      ctx.mover.moveTo(point.x,point.y);
+      if(!maMove(ctx,point.x,point.y))return maSkip('movement_lane','movement_lane_wait');
       orbit.lastPoint={x:point.x,y:point.y,distance,at:now};orbit.lastAt=now;orbit.totalMoves++;
       orbit.reason=decision.mode==='best'?'spot_approach_best':'spot_approach_sample';
     }catch(error){orbit.errors++;orbit.lastError=String(error?.message??error).slice(0,200);return maSkip('move_error');}
@@ -668,7 +678,7 @@ function orbitTickUnsafe(){
     // Mark this moveTo as orbit-owned so the range controller's movement guard
     // lets it through instead of counting it as foreign steering.
     orbit.owning=true;
-    ctx.mover.moveTo(x,y);
+    if(!maMove(ctx,x,y))return maSkip('movement_lane','movement_lane_wait');
     orbit.lastPoint={x,y,distance,at:now};orbit.lastAt=now;orbit.reason=reason;
     orbit.totalMoves++;
   }catch(error){orbit.errors++;orbit.lastError=String(error?.message??error).slice(0,200);return maSkip('move_error');}

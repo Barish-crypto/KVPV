@@ -300,7 +300,7 @@ __esmLocal10=receive;
   if(!desired){reason='waiting_local_profile';return;}
 
 // Stage control updates the native stage flag directly; it does not start Daily.
-  if(desired.stageAuto===false&&moduleSettings['11-auto-tianquan.js']!==true){const stage=W._Ba?._Co?._Mo?.ins;if(stage&&stage.auto===true)stage.auto=false;}
+  if(desired.stageAuto===false&&moduleSettings['11-auto-tianquan.js']!==true){const stage=W._Ba?._Co?._Mo?.ins;if(stage&&stage.auto===true)W.KVPV_STAGE_AUTO?.request?.(stage,'72-desktop-manual',false,{priority:95,ttlMs:600000});}
 
   if(W._Ba?._rJ?._O$?.ins?.isDead!==false||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){reason='waiting_user_or_revive';return;}
 
@@ -396,7 +396,7 @@ __esmLocal10=receive;
 // Legacy dailyEnabled is accepted for protocol compatibility and intentionally ignored.
    // dailyEnabled is accepted for protocol compatibility but no longer starts a daily scheduler.
 // Stage progression resumes through the red-dot main loop after red work clears.
-   if(desired.stageAuto===true&&W.KVPV_EVENT_PRIORITY?.canStageNow?.('stage:desktop')!==false){operation='resume stage automation';const stage=W._Ba?._Co?._Mo?.ins;if(stage)stage.auto=true;}
+   if(desired.stageAuto===true&&W.KVPV_EVENT_PRIORITY?.canStageNow?.('stage:desktop')!==false){operation='resume stage automation';const stage=W._Ba?._Co?._Mo?.ins;if(stage)W.KVPV_STAGE_AUTO?.request?.(stage,'72-desktop-manual',true,{priority:95,ttlMs:600000});}
 
    stageRevision=desired.revision;
 

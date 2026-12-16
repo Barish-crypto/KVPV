@@ -142,7 +142,7 @@ __esmLocal11=eligible;
 
   if(!S.saved)S.saved={stage:W._Ba?._Co?._Mo?.ins?.auto===true,armed:__getKVPV6()?.status?.(false)?.autoMaintain===true};
 
-  const st=W._Ba?._Co?._Mo?.ins;if(st)st.auto=false;
+  const st=W._Ba?._Co?._Mo?.ins;if(st)W.KVPV_STAGE_AUTO?.request?.(st,'47-boss-team',false,{priority:80,ttlMs:180000});
 
   if(__getKVPV5()?.status?.(false)?.running||__getKVPV6()?.status?.(false)?.autoMaintain)__getKVPV6()?.stop?.('priority_private_boss_invitation');
   return true;
@@ -152,7 +152,7 @@ __esmLocal12=hold;
 
  function restore(){if(!S.saved||!common()||S.pending)return;const saved=S.saved;S.saved=null;
 
-  if(saved.stage&&W._Ba?._Co?._Mo?.ins&&!__getKVPV3()?.hold?.())W._Ba._Co._Mo.ins.auto=true;if(saved.armed)__getKVPV6()?.armTianQuan?.();
+  if(saved.stage&&W._Ba?._Co?._Mo?.ins&&!__getKVPV3()?.hold?.())W.KVPV_STAGE_AUTO?.release?.('47-boss-team',W._Ba._Co._Mo.ins,true);if(saved.armed)__getKVPV6()?.armTianQuan?.();
 
  }
 __esmLocal13=restore;
@@ -170,7 +170,7 @@ __esmLocal13=restore;
     S.pending=null;if(W.KVPV?.core?.scene?.status?.()?.tag==='boss-private-invite')W.KVPV.core.scene.release?.('combat');
     S.reason='private_boss_invitation_expired';restore();
     if(W.KVPV_TQ_AUTO_CONTROL?.status?.()?.requested===true&&!__getKVPV3()?.hold?.()){
-     const st=W._Ba?._Co?._Mo?.ins;if(st)st.auto=true;__getKVPV6()?.armTianQuan?.();}
+     const st=W._Ba?._Co?._Mo?.ins;if(st)W.KVPV_STAGE_AUTO?.release?.('47-boss-team',st,true);__getKVPV6()?.armTianQuan?.();}
     return;}}
 
   if(__getKVPV4()?.active?.()){S.reason='guild_boss_priority';return;}

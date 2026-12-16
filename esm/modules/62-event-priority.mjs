@@ -345,7 +345,7 @@ function yieldStage(event=hold()){
   // for the rest of the session. Outside a stage no reservation is created at
   // all, so the same latch is the only record of the flip there.
   if(!S.pausedAuto)S.pausedAuto={actor,map:currentMap(),at:Date.now()};
-  m.auto=false;NS.core?.scene?.release?.('stage');S.paused++;note('stage_auto_paused',event.key);
+  W.KVPV_STAGE_AUTO?.request?.(m,'62-event-priority',false,{priority:85,ttlMs:180000});NS.core?.scene?.release?.('stage');S.paused++;note('stage_auto_paused',event.key);
  }
   if((inside||tqInside)&&C.exitStageForEvent){
   const now=Date.now(),tag=event.key+'/'+map;
@@ -373,7 +373,7 @@ function resumeIfSafe(){
  if(__getKVPV5()?.status?.(false)?.running===true){cancel('other_combat_controller');return false;}
  const m=model();if(!m||m.auto!==false)return false;
  // Native state flag only; never invoke stage entry or emit game-network requests.
- m.auto=true;S.pending=null;S.pausedAuto=null;unwatch();S.resumed++;
+ W.KVPV_STAGE_AUTO?.release?.('62-event-priority',m,true);S.pending=null;S.pausedAuto=null;unwatch();S.resumed++;
  S.reason='stage_auto_restored_in_same_scene';note('stage_auto_restored','same_stage_no_event');
  return true;
 }
@@ -393,7 +393,7 @@ function restorePausedAuto(){
  if(NS.core?.scene?.status?.()?.owner)return false;
  if(__getKVPV0()?.priority?.()===true)return false;
  if(__getKVPV5()?.status?.(false)?.running===true)return false;
- m.auto=true;S.pausedAuto=null;S.resumed++;
+ W.KVPV_STAGE_AUTO?.release?.('62-event-priority',m,true);S.pausedAuto=null;S.resumed++;
  S.reason='stage_auto_restored_after_cancel';
  note('stage_auto_restored','reservation_cancelled_no_event');
  return true;

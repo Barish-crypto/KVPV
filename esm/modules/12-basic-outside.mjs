@@ -906,12 +906,12 @@ __esmLocal47=bind;
       const stage=W._Ba?._Co?._Mo?.ins;
       if(stage&&S.hongHoangStage?.model!==stage)
         S.hongHoangStage={model:stage,auto:stage.auto===true};
-      if(stage?.auto===true)stage.auto=false;
+      if(stage?.auto===true)W.KVPV_STAGE_AUTO?.request?.(stage,'12-honghoang',false,{priority:80,ttlMs:180000});
       release();S.reason='honghoang_chest_collection_no_combat';return;
     }
     if(S.hongHoangStage){
       const previous=S.hongHoangStage;
-      if(previous.auto&&previous.model?.auto===false&&W.KVPV_EVENT_PRIORITY?.canStageNow?.('stage:honghoang_return')!==false)previous.model.auto=true;
+      if(previous.auto&&previous.model?.auto===false&&W.KVPV_EVENT_PRIORITY?.canStageNow?.('stage:honghoang_return')!==false)W.KVPV_STAGE_AUTO?.release?.('12-honghoang',previous.model,true);
       S.hongHoangStage=null;
     }
 

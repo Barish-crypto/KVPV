@@ -49,6 +49,9 @@ globalThis.KVPV_V1 = { timers: {
 } };
 globalThis.KVPV = { core: { scene: { reason: () => null, acquire: () => true, release() {} } } };
 
+// Bundle order: 02-scene owns and publishes the single stage.auto gate.
+const scene = await import(pathToFileURL(path.join(ROOT, 'esm/modules/02-scene.mjs')).href + '?tqmaintain=1');
+globalThis.KVPV_STAGE_AUTO = scene.createStageAutoGate();
 const mod = await import(pathToFileURL(path.join(ROOT, 'esm/modules/11-auto-tianquan.mjs')).href + '?tqmaintain=1');
 mod.initialize();
 const ctl = globalThis.KVPV_TQ_AUTO_CONTROL;

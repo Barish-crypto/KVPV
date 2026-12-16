@@ -25,6 +25,15 @@ const lifecycleSchema=Object.fromEntries(esmManifest.modules.flatMap(module=>{
  return apis.length?[ [module.name,apis] ]:[];
 }));
 const schema={...lifecycleSchema};
+// Auxiliary sub-APIs with real start/stop but no call_<api>_stop wrapper in
+// the manifest: without this, toggling the owning file off left their timers
+// running (19-account-features sub-executors). FAST927 exposes stopMonitor,
+// aliased to stop in its module.
+for(const [file,apis] of Object.entries({
+ '19-account-features.js':['KVPV_FAST927','KVPV_QUEST929','KVPV_RUNES930','KVPV_RUNE_INLAY931','KVPV_STAR_REWARD932'],
+})){
+ schema[file]=[...new Set([...(Array.isArray(schema[file])?schema[file]:schema[file]?[schema[file]]:[]),...apis])];
+}
 // Single lifecycle owner per shared global: stub/standby files must not stop
 // the real owner's API when toggled off (ADVENTURE=01, DAILY/HITRUN_AUTO=04).
 for(const [file,api] of [['49-adventure.js','KVPV_ADVENTURE'],['03-daily-core.js','KVPV_DAILY'],['07-hitrun-compat.js','KVPV_HITRUN_AUTO']]){

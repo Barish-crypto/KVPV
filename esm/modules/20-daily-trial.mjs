@@ -228,7 +228,7 @@ __esmLocal14=key;
 
     const stage=W._Ba?._Co?._Mo?.ins;
 
-    if(owned()&&S.stageAuto===true&&stage?.auto===false&&!__getKVPV7()?.hold?.())stage.auto=true;S.stageAuto=null;
+    if(owned()&&S.stageAuto===true&&stage?.auto===false&&!__getKVPV7()?.hold?.())W.KVPV_STAGE_AUTO?.release?.('20-daily-trial',stage,true);S.stageAuto=null;
 
   }
 __esmLocal15=release;
@@ -260,7 +260,7 @@ __esmLocal15=release;
 
     if(S.stageAuto===null)S.stageAuto=stage?.auto===true;
 
-    if(stage?.auto===true)stage.auto=false;
+    if(stage?.auto===true)W.KVPV_STAGE_AUTO?.request?.(stage,'20-daily-trial',false,{priority:80,ttlMs:180000});
 
     if(a.acquire('combat','daily-trial')!==true){release();return false;}S.lease=true;return true;
 

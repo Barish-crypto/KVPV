@@ -119,7 +119,7 @@ __esmLocal8=tickets;
 
     const stage=W._Ba?._Co?._Mo?.ins;
 
-    if(owned()&&S.stageAuto===true&&stage?.auto===false&&!__getKVPV4()?.hold?.())stage.auto=true;
+    if(owned()&&S.stageAuto===true&&stage?.auto===false&&!__getKVPV4()?.hold?.())W.KVPV_STAGE_AUTO?.release?.('24-summon-boss',stage,true);
 
     S.stageAuto=null;
 
@@ -151,7 +151,7 @@ __esmLocal11=disableAuto;
 
     if(S.stageAuto===null)S.stageAuto=stage?.auto===true;
 
-    if(stage?.auto===true)stage.auto=false;
+    if(stage?.auto===true)W.KVPV_STAGE_AUTO?.request?.(stage,'24-summon-boss',false,{priority:80,ttlMs:180000});
 
     if(!a.acquire('combat',tag)){release();return false;}
 

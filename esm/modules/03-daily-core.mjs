@@ -693,7 +693,9 @@ export function initialize(){
  'use strict';
  const W=window,actor=String(W.__KVPV_OWN_ACTOR_ID||'');
  if(!__getKVPV12()||!actor||actor!==String(W._Ba?._rJ?._O$?.ins?.actorId??'')||W.__KVPV_UNIVERSAL_HALTED)return;
- if(__getKVPV2()?.config)return; // preserve active jobs, ACK and pending on live reload
+ const prevDaily=__getKVPV2();
+ if(prevDaily?.config&&prevDaily.__build===W.__KVPV_BUNDLE_BUILD)return; // same build: preserve jobs/ACK
+ if(prevDaily?.config){try{prevDaily.stop?.();}catch(_){} W.__KVPV_DAILY_PREV_CONFIG=prevDaily.config;} // new build: stop old timers, new code applies
  const timers=__getKVPV12().timers;
  const __KVPV29={
   every(fn,ms){
@@ -720,11 +722,12 @@ return true;}
       {expected:MAIN_CHARACTER_ID,actual:charId || '(unavailable)'});
     return;
   }
-  if (__getKVPV6()?.installed) {
+  if (__getKVPV6()?.installed&&__getKVPV6()?.__build===window.__KVPV_BUNDLE_BUILD) {
     console.info('[V8.6.22 SOLO] Da cai; dung KVPV_MAIN_SOLO.status()');
     return;
   }
-  if (__getKVPV13()?.installed) {
+  if (__getKVPV6()?.installed){try{__getKVPV6().stop?.();}catch(_){}} // stale build: prev-stop, re-init below
+  if (__getKVPV13()?.installed&&__getKVPV13()?.__build===window.__KVPV_BUNDLE_BUILD) {
     console.error('[V8.6.22 SOLO] Phien cu dang ton tai. F5 trang game roi nap lai FULL de khong trung provider/timer.');
     return;
   }
@@ -989,7 +992,7 @@ __esmLocal22=tvData;
 
   function tvDisable() {
     const m=_Ba?._Co?._Mo?.ins;
-    if(m?.auto) m.auto=false;
+    if(m?.auto) W.KVPV_STAGE_AUTO?.request?.(m,'03-daily-tuvuot',false,{priority:50,ttlMs:30000});
     window.KVPV?.core?.scene?.release?.('stage');
   }
 __esmLocal23=tvDisable;
@@ -1132,7 +1135,7 @@ __esmLocal27=tuVuotObserve;
     tuVuot.run={level:d.level,map:d.targetMap,requestedAt:now(),
       entered:false,enteredAt:0,leftAt:0};
     if(window.KVPV?.core?.scene?.acquire?.('stage','tu-vuot')===false)return false;
-    try {d.m.auto=true;}
+    try {W.KVPV_STAGE_AUTO?.request?.(d.m,'03-daily-tuvuot',true,{priority:50,ttlMs:30000});}
     catch(e){window.KVPV?.core?.scene?.release?.('stage');throw e;}
     tuVuotSettleClear();
     log('✅ Tự Vượt bật (thua '+tuVuot.failures+' / không giới hạn)');
@@ -5035,7 +5038,7 @@ __esmLocal279=lichDay;
     status:tuLaStatus,diagnostics:tuLaDiagnostics,
     // Read-only: uncertain reward locks can only clear on server state change/new day.
     rewards:__captureESMFunction((__esmLocal283=(()=>Array.from(tuLaClaims.entries()).map(__captureESMFunction((__esmLocal284=(([id,row])=>({id,...row}))),"")))),"rewards")});
-  window.KVPV_DAILY={vnTime:__captureESMFunction((()=>vnTime()),"vnTime"),
+  window.KVPV_DAILY={__build:window.__KVPV_BUNDLE_BUILD,vnTime:__captureESMFunction((()=>vnTime()),"vnTime"),
     quickState:__captureESMFunction((__esmLocal285=(()=>({running:!!timer,owner:__getKVPV7()?.ownsProgression?.()===true?'red-dot':timer?'daily':'stopped',stoppedReason:null,job:job?.type||'rảnh',step:job?.step||'-',scene:scene(),common:common(),jobStartedAt:job?.started??null,jobUpdatedAt:job?.at??null}))),"quickState"),
     delegateThanThu:__captureESMFunction((__esmLocal286=(()=>{if(job?.type!=='thanthu')return false;finish(true,'Thần Thú chuyển cho bộ điều khiển Vô Hạn → tầng 2');return true;})),"delegateThanThu"),
     configureTimeline,

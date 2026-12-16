@@ -206,7 +206,7 @@ W.KVPV_COMBAT_ENGINE?.stop?.();W.KVPV_BASIC310_UNIVERSAL?.stop?.();W.KVPV_TQ_800
 function makeBundle(id,esmFormat){
   const buildMetadata=JSON.stringify({...JSON.parse(metadata),id,...(esmFormat?{format:'esm'}:{})});
   return '/* KVPV V1 / generated from esm/; edit esm/modules/, not this file. */\n(()=>{\n'+
-    'const __KVPV_V1_BUILD=Object.freeze('+buildMetadata+');\n'+
+    'const __KVPV_V1_BUILD=Object.freeze('+buildMetadata+');window.__KVPV_BUNDLE_BUILD='+JSON.stringify(id)+';\n'+
     'if(window.KVPV_V1){\n'+rustBootstrap+
     'const actor=String(window._Ba?._rJ?._O$?.ins?.actorId??\'\');\n'+
     'if(/^[1-9]\\d{4,24}$/.test(actor)&&!window.__KVPV_OWN_ACTOR_ID&&typeof window._ft!==\'undefined\'&&typeof window._Sa!==\'undefined\')Object.defineProperty(window,\'__KVPV_OWN_ACTOR_ID\',{value:actor,enumerable:false,writable:false,configurable:false});\n'+
@@ -226,7 +226,7 @@ const extensionBundle=makeBundle(extensionBuildId,true);
 const patch='/* Paste into the existing game Console; no refresh required. */\n(()=>{\n'+
   'if(!window.KVPV_V1){console.warn("[KVPV] Live update skipped: V1 session unavailable");return;}\n'+
   rustBootstrap+prepareUpdate+
-  'const __KVPV_V1_BUILD=Object.freeze('+metadata+');\n'+
+  'const __KVPV_V1_BUILD=Object.freeze('+metadata+');window.__KVPV_BUNDLE_BUILD='+JSON.stringify(buildId)+';\n'+
   'window.__KVPV_CONTROL_SCHEMA=Object.freeze('+controlSchemaText+');\n'+
   'window.__KVPV_CONTROL_PROFILE_VERSION='+CONTROL_PROFILE_VERSION+';\n'+
   moduleRuntimeStart+'\n'+runtimeCode+'\n'+moduleRuntimeEnd+'\n'+

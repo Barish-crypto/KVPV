@@ -247,7 +247,10 @@ export function initialize(){
   let haltSpuriousSince=0;
   const HALT_HEAL_MS=1500;
 
-  function releaseEntryMove(){const h=entryMoveHook;if(h&&h.m.moveTo===h.fn){if(h.own)Object.defineProperty(h.m,'moveTo',h.own);else delete h.m.moveTo;}entryMoveHook=null;}
+  function releaseEntryMove(){const h=entryMoveHook;
+    if(h&&!W.KVPV_HOOK_CHAIN?.remove?.(h.m,'moveTo','KVPV_MODES')&&h.m.moveTo===h.fn){
+      if(h.own)Object.defineProperty(h.m,'moveTo',h.own);else delete h.m.moveTo;}
+    entryMoveHook=null;}
 __esmLocal4=releaseEntryMove;
 
   function guardEntryMove(){
@@ -260,7 +263,7 @@ __esmLocal4=releaseEntryMove;
 
     if(own&&!own.configurable)return;
 
-    const fn=__captureESMFunction((__esmLocal6=(function(x,y,...args){
+    const fn=__captureESMFunction((__esmLocal6=(function(next,x,y,...args){
 
       const scope=__getKVPV2()?.status?.(),hr=__getKVPV3()?.status?.(false);
 
@@ -285,7 +288,7 @@ __esmLocal4=releaseEntryMove;
          Array.isArray(hp)&&Number(hp[1])>0&&Number(hp[0])>0&&
          Number.isFinite(x)&&Number.isFinite(y)&&
          Math.hypot(x-centreTap.x,y-centreTap.y)<=0.001){
-        log('TQ-STAND','centre tap waypoint');return native.apply(this,[x,y,...args]);
+        log('TQ-STAND','centre tap waypoint');return next(x,y,...args);
       }
       if(farStandStill&&W.KVPV_MOVE_ATTACK?.ringRecovery?.()!==true&&scopedMode&&valid()&&scope?.inside&&
          Array.isArray(hp)&&Number(hp[1])>0&&Number(hp[0])>0&&
@@ -310,7 +313,7 @@ __esmLocal4=releaseEntryMove;
         if(W.KVPV_MOVE_ATTACK?.ringRecovery?.()===true&&
            Number.isFinite(goal)&&Math.abs(dWay-goal)<=0.001){
           farRingRecoveryPasses++;log('TQ-STAND','radial recovery waypoint');
-          return native.apply(this,[x,y,...args]);
+          return next(x,y,...args);
         }
         if(Number.isFinite(goal)&&Number.isFinite(dNow)&&Number.isFinite(dWay)&&
            dWay<dNow-0.5&&(onBand||Math.abs(dWay-goal)>1)){
@@ -337,12 +340,16 @@ __esmLocal4=releaseEntryMove;
 
       }
 
-      return native.call(this,x,y,...args);
+      return next(x,y,...args);
 
     })),"fn");
 
+    const token=W.KVPV_HOOK_CHAIN?.install?.(m,'moveTo','KVPV_MODES',
+      (next,self,args)=>fn(next,...args));
+    if(token){entryMoveHook={m,own,fn:m.moveTo,native};return;}
     Object.defineProperty(fn,'__KVPV_HOOK_OWNER',{value:'KVPV_MODES'});
-    Object.defineProperty(m,'moveTo',{configurable:true,writable:true,enumerable:own?.enumerable??false,value:fn});entryMoveHook={m,own,fn,native};
+    const legacy=function(x,y,...args){return fn((...a)=>native.apply(this,a),x,y,...args);};
+    Object.defineProperty(m,'moveTo',{configurable:true,writable:true,enumerable:own?.enumerable??false,value:legacy});entryMoveHook={m,own,fn:legacy,native};
 
   }
 __esmLocal5=guardEntryMove;

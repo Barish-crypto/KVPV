@@ -130,6 +130,8 @@ function orderByTier(files, descending = false) {
 // same tier is first-come until expiry. No timer: expiry is lazy on read,
 // matching the rest of this manager.
 const leases = new Map();
+const LEASE_RESOURCES = new Set(['scene', 'ui', 'progression', 'movement', 'cast']);
+let leaseGeneration = 0;
 function liveLease(resource, now) {
   const lease = leases.get(resource);
   if (!lease) return null;
@@ -139,7 +141,7 @@ function liveLease(resource, now) {
 function acquire(resource, file, ttlMs = 15000) {
   const name = String(resource ?? '').trim().slice(0, 64);
   const owner = String(file ?? '').trim().slice(0, 80);
-  if (!name || !owner) return {ok: false, reason: 'invalid-lease'};
+  if (!LEASE_RESOURCES.has(name) || !owner) return {ok: false, reason: 'invalid-resource'};
   const now = Date.now();
   const ttl = clampInt(ttlMs, 250, 300000, 15000);
   const current = liveLease(name, now);
@@ -148,8 +150,9 @@ function acquire(resource, file, ttlMs = 15000) {
       holder: current.file, tier: current.tier};
   }
   const preempted = current && current.file !== owner ? current.file : null;
-  leases.set(name, {file: owner, tier: tierOf(owner), priority: priorityOf(owner), until: now + ttl});
-  return {ok: true, resource: name, file: owner, tier: tierOf(owner), preempted};
+  const generation = ++leaseGeneration;
+  leases.set(name, {file: owner, tier: tierOf(owner), priority: priorityOf(owner), until: now + ttl, generation});
+  return {ok: true, resource: name, file: owner, tier: tierOf(owner), preempted, generation};
 }
 function release(resource, file) {
   const name = String(resource ?? '').trim();
@@ -166,6 +169,8 @@ function holder(resource) {
 // tier outranks the holder (it will preempt on acquire). Otherwise the
 // caller yields with a named reason instead of fighting the holder.
 function canRun(file, resource = 'scene') {
+  if (!LEASE_RESOURCES.has(String(resource ?? '').trim()))
+    return {ok: false, reason: 'invalid-resource', tier: tierOf(file)};
   const current = holder(resource);
   if (!current || current.file === String(file ?? '') || priorityOf(file) < (current.priority ?? current.tier * 10))
     return {ok: true, reason: 'priority_clear', tier: tierOf(file)};
@@ -177,7 +182,7 @@ function leaseStatus() {
   for (const name of [...leases.keys()]) {
     const current = liveLease(name, now);
     if (current) out[name] = {file: current.file, tier: current.tier,
-      expiresInMs: Math.max(0, current.until - now)};
+      generation: current.generation, expiresInMs: Math.max(0, current.until - now)};
   }
   return out;
 }

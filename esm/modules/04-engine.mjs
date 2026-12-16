@@ -7019,7 +7019,7 @@ __esmLocal83=tvData;
 
     const m=_Ba?._Co?._Mo?.ins;
 
-    if(m?.auto) m.auto=false;
+    if(m?.auto) W.KVPV_STAGE_AUTO?.request?.(m,'04-daily-tuvuot',false,{priority:50,ttlMs:30000});
 
     window.KVPV?.core?.scene?.release?.('stage');
 
@@ -7287,7 +7287,7 @@ __esmLocal88=tuVuotObserve;
 
     if(window.KVPV?.core?.scene?.acquire?.('stage','tu-vuot')===false)return false;
 
-    try {d.m.auto=true;}
+    try {W.KVPV_STAGE_AUTO?.request?.(d.m,'04-daily-tuvuot',true,{priority:50,ttlMs:30000});}
 
     catch(e){window.KVPV?.core?.scene?.release?.('stage');throw e;}
 
@@ -17970,7 +17970,7 @@ __esmLocal736=nativeAuto;
 
       D.config.enableTuVuot=false;
 
-      const m=nativeAuto();if(m?.auto===true)m.auto=false;
+      const m=nativeAuto();if(m?.auto===true)W.KVPV_STAGE_AUTO?.request?.(m,'04-cobao-pause',false,{priority:80,ttlMs:180000});
 
     }else if(q&&life.paused){
 
@@ -18517,7 +18517,7 @@ __esmLocal787=eligible;
 
       D.config.enableTuVuot=false;
 
-      const native=stage();if(native?.auto===true)native.auto=false;
+      const native=stage();if(native?.auto===true)W.KVPV_STAGE_AUTO?.request?.(native,'04-cobao-pause',false,{priority:80,ttlMs:180000});
 
     }else if(S.paused && q){
 
@@ -26390,7 +26390,7 @@ __esmLocal1441=report;
 __esmLocal1442=exportReport;
 
 
-  const api={installed:true,config:C,status,diagnostics,report,exportReport,
+  const api={installed:true,__build:W.__KVPV_BUNDLE_BUILD,config:C,status,diagnostics,report,exportReport,
 
     pause,resume,stop:pause,start:resume,logs:__captureESMFunction((__esmLocal1444=(()=>S.events.slice())),"logs"),
 
@@ -28854,7 +28854,7 @@ __esmLocal1603=stop;
 
     // This is the game's existing local auto flag. It may trigger the built-in challenge.
 
-    m.auto=value;
+    W.KVPV_STAGE_AUTO?.request?.(m,'04-native-auto-manual',value,{priority:95,ttlMs:600000,force:true});
 
     limit({at:new Date().toISOString(),type:'native-auto-toggle',value,...snapshot()});
 
@@ -31556,7 +31556,7 @@ __esmLocal1805=start;
 
     const m = native();
 
-    if (m?.auto === true) m.auto = false;
+    if (m?.auto === true) W.KVPV_STAGE_AUTO?.request?.(m,'04-tuvuot-stop',false,{priority:90,ttlMs:60000});
 
     try { __getKVPV1()?.pauseStage?.(); }
 
@@ -32430,7 +32430,7 @@ __esmLocal1870=__captureESMMethod(this,"stop","init");
 
       const native=_Ba?._Co?._Mo?.ins;
 
-      if(native?.auto===true)native.auto=false;
+      if(native?.auto===true)W.KVPV_STAGE_AUTO?.request?.(native,'04-tuvuot-stop',false,{priority:90,ttlMs:60000});
 
       __getKVPV1()?.pauseStage?.();
 
@@ -34545,13 +34545,20 @@ __esmLocal2003=safe;
 
       })),"wrapped");
 
-      Object.defineProperty(wrapped,'__KVPV_HOOK_OWNER',{value:'KVPV_HITRUN'});
+      const token=W.KVPV_HOOK_CHAIN?.install?.(S.mover,name,'KVPV_HITRUN',
+        (next,self,args)=>wrapped.apply(self,args));
 
-      Object.defineProperty(S.mover,name,{configurable:true,writable:true,
+      if(!token){
 
-        enumerable:own?.enumerable??false,value:wrapped});
+        Object.defineProperty(wrapped,'__KVPV_HOOK_OWNER',{value:'KVPV_HITRUN'});
 
-      S.hooks.push({name,own,original,wrapped,mover:S.mover});
+        Object.defineProperty(S.mover,name,{configurable:true,writable:true,
+
+          enumerable:own?.enumerable??false,value:wrapped});
+
+      }
+
+      S.hooks.push({name,own,original,wrapped:S.mover[name],mover:S.mover});
 
     }
 
@@ -34589,13 +34596,20 @@ __esmLocal2003=safe;
 
         })),"wrapped");
 
-        Object.defineProperty(wrapped,'__KVPV_HOOK_OWNER',{value:'KVPV_HITRUN'});
+        const token=W.KVPV_HOOK_CHAIN?.install?.(S.mover,'stop','KVPV_HITRUN',
+          (next,self,args)=>wrapped.apply(self,args));
 
-        Object.defineProperty(S.mover,'stop',{configurable:true,writable:true,
+        if(!token){
 
-          enumerable:own?.enumerable??false,value:wrapped});
+          Object.defineProperty(wrapped,'__KVPV_HOOK_OWNER',{value:'KVPV_HITRUN'});
 
-        S.hooks.push({name:'stop',own,original,wrapped,mover:S.mover});
+          Object.defineProperty(S.mover,'stop',{configurable:true,writable:true,
+
+            enumerable:own?.enumerable??false,value:wrapped});
+
+        }
+
+        S.hooks.push({name:'stop',own,original,wrapped:S.mover.stop,mover:S.mover});
 
       }
 
@@ -34619,13 +34633,20 @@ __esmLocal2003=safe;
 
       })),"wrapped");
 
-      Object.defineProperty(wrapped,'__KVPV_GUARD_PARENT',{value:original});
+      const token=W.KVPV_HOOK_CHAIN?.install?.(S.combat,'combat','KVPV_HITRUN',
+        (next,self,args)=>wrapped.apply(self,args));
 
-      Object.defineProperty(S.combat,'combat',{configurable:true,writable:true,
+      if(!token){
 
-        enumerable:own?.enumerable??false,value:wrapped});
+        Object.defineProperty(wrapped,'__KVPV_GUARD_PARENT',{value:original});
 
-      S.hooks.push({name:'combat',own,original,wrapped,mover:S.combat});
+        Object.defineProperty(S.combat,'combat',{configurable:true,writable:true,
+
+          enumerable:own?.enumerable??false,value:wrapped});
+
+      }
+
+      S.hooks.push({name:'combat',own,original,wrapped:S.combat.combat,mover:S.combat});
 
     }
 
@@ -34640,6 +34661,8 @@ __esmLocal2004=installGuard;
     S.restoring=true;
 
     for(const h of S.hooks.splice(0).reverse()){
+
+      if(W.KVPV_HOOK_CHAIN?.remove?.(h.mover,h.name,'KVPV_HITRUN'))continue;
 
       if(h.mover[h.name]!==h.wrapped)continue;
 

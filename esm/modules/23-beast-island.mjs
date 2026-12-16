@@ -608,7 +608,7 @@ __esmLocal38=installGuards;
 
   function release(){if(S.lease&&arb()?.status?.().tag===tag)arb()?.release?.('combat');S.lease=false;
 
-    const stage=W._Ba?._Co?._Mo?.ins;if(owned()&&S.stageAuto===true&&stage?.auto===false&&!__getKVPV5()?.hold?.())stage.auto=true;
+    const stage=W._Ba?._Co?._Mo?.ins;if(owned()&&S.stageAuto===true&&stage?.auto===false&&!__getKVPV5()?.hold?.())W.KVPV_STAGE_AUTO?.release?.('23-beast-island',stage,true);
 
     S.stageAuto=null;S.action='';S.bossCombatOcc=null;S.idleSince=null;
 
@@ -622,7 +622,7 @@ __esmLocal44=release;
 
     const stage=W._Ba?._Co?._Mo?.ins;
 
-    if(S.stageAuto===null)S.stageAuto=stage?.auto===true;if(stage?.auto===true)stage.auto=false;
+    if(S.stageAuto===null)S.stageAuto=stage?.auto===true;if(stage?.auto===true)W.KVPV_STAGE_AUTO?.request?.(stage,'23-beast-island',false,{priority:80,ttlMs:180000});
 
     if(a.acquire('combat',tag)!==true){release();return false;}S.lease=true;installGuards();return true;}
 __esmLocal45=reserve;

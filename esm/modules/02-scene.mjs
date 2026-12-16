@@ -96,8 +96,12 @@ export function createCombatDispatcher({now=Date.now,context=()=>'',settleMs=250
   function select(lane,at){
     for(const [sender,candidate]of lane.candidates)
       if(candidate.expiresAt<=at)lane.candidates.delete(sender);
+    // Numeric scope priority decides first (a P2 module holding its map must
+    // beat the P1 skill package there); module tier only breaks exact ties.
+    const tierRank=sender=>globalThis.KVPV_BOT_MANAGER?.priorityOf?.(sender+'.js')??30;
     const winner=[...lane.candidates.entries()].sort((a,b)=>
-      b[1].priority-a[1].priority||a[1].firstSeen-b[1].firstSeen||
+      b[1].priority-a[1].priority||tierRank(a[0])-tierRank(b[0])||
+      a[1].firstSeen-b[1].firstSeen||
       (a[0]<b[0]?-1:a[0]>b[0]?1:0))[0]?.[0]??null;
     if(winner!==lane.owner){lane.owner=winner;lane.ownerSince=at;}
     return winner;
@@ -218,6 +222,142 @@ export function createStageOwnership({now=Date.now,ttlMs=15000}={}){
   return Object.freeze({acquire,renew,release,status,reset});
 }
 
+// Splice-safe native hook chain (Abigail 2026-12-16 architecture fix).
+// Legacy hooks captured `original` in a closure and restored only when they
+// were still on top, so stopping modules out of install order either left a
+// dead wrapper installed or resurrected the wrapper below it. Every hook
+// installed here delegates through a mutable `below` link: removing a middle
+// entry rewires the entry above it, and removing an entry buried under a
+// foreign wrapper disables its handler (pass-through) instead of reviving it.
+export function createHookChain(){
+  const stacks=new WeakMap(); // obj -> Map(key -> entry[])
+  const validOwner=value=>typeof value==='string'&&/^[a-z0-9._:-]{1,64}$/i.test(value);
+
+  function stackFor(obj,key,create){
+    let byKey=stacks.get(obj);
+    if(!byKey){if(!create)return null;byKey=new Map();stacks.set(obj,byKey);}
+    let stack=byKey.get(key);
+    if(!stack){if(!create)return null;stack=[];byKey.set(key,stack);}
+    return stack;
+  }
+
+  function install(obj,key,owner,handler){
+    if(!obj||(typeof obj!=='object'&&typeof obj!=='function')||typeof key!=='string'||!key||
+       !validOwner(owner)||typeof handler!=='function'||typeof obj[key]!=='function')
+      return null;
+    const stack=stackFor(obj,key,true);
+    const existing=stack.find(entry=>entry.owner===owner&&entry.enabled);
+    if(existing){existing.handler=handler;return existing.token;}
+    const descriptor=Object.getOwnPropertyDescriptor(obj,key);
+    if(descriptor&&descriptor.configurable===false&&descriptor.writable!==true)return null;
+    if(!stack.length)stack.originalDescriptor=descriptor??null;
+    const entry={owner,handler,enabled:true,below:obj[key],token:null,wrapper:null};
+    const wrapper=function(...args){
+      if(!entry.enabled)return entry.below.apply(this,args);
+      return entry.handler((...nextArgs)=>entry.below.apply(this,nextArgs),this,args);
+    };
+    try{
+      Object.defineProperty(wrapper,'__KVPV_HOOK_OWNER',{value:owner});
+      Object.defineProperty(wrapper,'__KVPV_HOOK_PARENT',{get:()=>entry.below});
+      Object.defineProperty(obj,key,{configurable:true,writable:true,
+        enumerable:descriptor?.enumerable??false,value:wrapper});
+    }catch(_){return null;}
+    entry.wrapper=wrapper;
+    entry.token=Object.freeze({owner,key,remove:()=>remove(obj,key,owner)});
+    stack.push(entry);
+    return entry.token;
+  }
+
+  function remove(obj,key,owner){
+    const stack=stackFor(obj,key,false);
+    if(!stack)return false;
+    const index=stack.findIndex(entry=>entry.owner===owner&&entry.enabled);
+    if(index<0)return false;
+    const entry=stack[index];
+    entry.enabled=false; // buried under a foreign wrapper: pass through forever
+    stack.splice(index,1);
+    if(obj[key]!==entry.wrapper&&!stack.some(e=>e.wrapper===obj[key]))
+      (stack.tombstones??=[]).push(entry);
+    const above=stack[index];
+    if(above)above.below=entry.below;
+    else if(obj[key]===entry.wrapper){
+      try{
+        if(!stack.length&&stack.originalDescriptor)
+          Object.defineProperty(obj,key,stack.originalDescriptor);
+        else if(!stack.length&&index===0&&!stack.originalDescriptor)delete obj[key];
+        else obj[key]=entry.below;
+      }catch(_){try{obj[key]=entry.below;}catch(__){}}
+    }
+    if(!stack.length&&!stack.tombstones?.length)stacks.get(obj)?.delete(key);
+    return true;
+  }
+
+  function status(obj,key){
+    const stack=stackFor(obj,key,false)??[];
+    return [...(stack.tombstones??[]),...stack].map(entry=>({owner:entry.owner,
+      enabled:entry.enabled,top:obj[key]===entry.wrapper}));
+  }
+
+  return Object.freeze({install,remove,status});
+}
+
+// Single writer for the native stage auto flag (model.auto). ~20 modules used
+// to write it directly: activity pauses, Tian Quan maintain/rewrite, daily
+// resume and exit cancels fought each other with no owner. Requests now carry
+// owner + priority + ttl; a live higher/equal-priority holder denies a
+// conflicting write with a named reason, the pause owner releases with its
+// saved value, and `force` preserves the native rewrite-at-equality trigger.
+export function createStageAutoGate({now=Date.now,canRestore=null}={}){
+  if(typeof now!=='function')throw new TypeError('Invalid stage auto gate options');
+  const validOwner=value=>typeof value==='string'&&/^[a-z0-9._:-]{1,64}$/i.test(value);
+  let holder=null,generation=0;
+  const live=()=>{if(holder&&holder.until<=now())holder=null;return holder;};
+
+  function request(model,owner,value,{priority=50,ttlMs=15000,force=false}={}){
+    if(!model||typeof model!=='object'||!validOwner(owner)||typeof value!=='boolean')
+      return {ok:false,reason:'invalid_stage_auto_request'};
+    const prio=Number.isFinite(priority)?Math.max(0,Math.min(100,priority)):50;
+    const ttl=Number.isFinite(ttlMs)?Math.max(1000,Math.min(600000,ttlMs)):15000;
+    const current=live();
+    if(current&&current.owner!==owner&&prio<=current.priority){
+      // Same value: agree without stealing the holder, so the pause owner's
+      // later release/restore still matches.
+      if(current.value===value)return {ok:true,owner,value,changed:false,
+        heldBy:current.owner,generation:current.generation};
+      return {ok:false,reason:'stage_auto_held_by_'+current.owner,holder:current.owner,
+        holderPriority:current.priority};
+    }
+    const changed=model.auto!==value;
+    if(changed||force){try{model.auto=value;}catch(_){return {ok:false,reason:'stage_auto_write_error'};}}
+    holder={owner,value,priority:prio,until:now()+ttl,generation:++generation};
+    return {ok:true,owner,value,changed,generation,
+      preempted:current&&current.owner!==owner?current.owner:null};
+  }
+
+  function release(owner,model,restoreValue){
+    const current=live();
+    if(!current||current.owner!==owner)return false;
+    holder=null;
+    // A late restore must not resurrect auto over a manual-off / event hold
+    // that arrived while this owner was pausing the stage.
+    if(model&&typeof restoreValue==='boolean'&&model.auto!==restoreValue&&
+       (typeof canRestore!=='function'||canRestore(model,owner)!==false)){
+      try{model.auto=restoreValue;}catch(_){return false;}
+    }
+    return true;
+  }
+
+  function status(){
+    const current=live();
+    return current?{holder:current.owner,value:current.value,priority:current.priority,
+      expiresInMs:Math.max(0,current.until-now())}:{holder:null};
+  }
+
+  function reset(){holder=null;}
+
+  return Object.freeze({request,release,status,reset});
+}
+
 export function initialize(){
 
 
@@ -257,6 +397,13 @@ export function initialize(){
   });
   const stageOwnership=createStageOwnership({now,ttlMs:15000});
   W.KVPV_STAGE_OWNERSHIP=stageOwnership;
+  // Hot-reload: a fresh bundle re-runs initialize(); keep the live chain/gate
+  // so wrappers installed by the previous bundle stay removable and the
+  // stage.auto holder is not forgotten mid-activity.
+  if(!W.KVPV_HOOK_CHAIN)W.KVPV_HOOK_CHAIN=createHookChain();
+  if(!W.KVPV_STAGE_AUTO)W.KVPV_STAGE_AUTO=createStageAutoGate({now,
+    canRestore:()=>W.KVPV_DESKTOP_CONTROL?.stageAllowed?.()!==false&&
+      !W.KVPV_EVENT_PRIORITY?.hold?.()});
 
   // Scene entry guard is gone. Native rqEtScene is not wrapped and nothing is
   // held. exit() is the only scene write here: one bounded request to leave the
@@ -299,7 +446,7 @@ export function initialize(){
       // the exit lands, so the exit looks ignored. Cancel that retry and drop
       // the native auto flag first; both are client-side, no RPC.
       const model=W._Ba?._Co?._Mo?.ins,manager=W._Ba?._Co?._Dit?.ins;
-      try{if(model?.auto===true)model.auto=false;}catch(_){}
+      try{if(model?.auto===true)W.KVPV_STAGE_AUTO?.request?.(model,'02-scene-exit',false,{priority:100,ttlMs:60000});}catch(_){}
       try{if(manager&&typeof manager._sgt==='function')W.Laya?.timer?.clear?.(manager,manager._sgt);}catch(_){}
       // Native authority: 0 = leave the instance back to the common scene.
       // When the client refuses, the caller must not force anything.

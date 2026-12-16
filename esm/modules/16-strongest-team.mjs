@@ -120,7 +120,7 @@ __esmLocal7=note;
 
   function release(){if(S.lease)W.KVPV?.core?.scene?.release?.('combat','chien-doi-manh-nhat');S.lease=false;S.session=false;S.closedAt=null;S.exitSentAt=0;S.exitTries=0;S.exitGaveUp=false;
 
-    const stage=W._Ba?._Co?._Mo?.ins;if(owned()&&S.stageAuto===true&&stage?.auto===false&&!__getKVPV3()?.hold?.())stage.auto=true;S.stageAuto=null;}
+    const stage=W._Ba?._Co?._Mo?.ins;if(owned()&&S.stageAuto===true&&stage?.auto===false&&!__getKVPV3()?.hold?.())W.KVPV_STAGE_AUTO?.release?.('16-strongest-team',stage,true);S.stageAuto=null;}
 __esmLocal8=release;
 
 
@@ -128,7 +128,7 @@ __esmLocal8=release;
 
     if(__getKVPV4()?.status?.(false)?.running||typeof arbiter?.acquire!=='function')return false;
 
-    if(S.stageAuto===null)S.stageAuto=stage?.auto===true;if(stage?.auto===true)stage.auto=false;
+    if(S.stageAuto===null)S.stageAuto=stage?.auto===true;if(stage?.auto===true)W.KVPV_STAGE_AUTO?.request?.(stage,'16-strongest-team',false,{priority:80,ttlMs:180000});
 
     if(arbiter.acquire('combat','chien-doi-manh-nhat')!==true){release();return false;}S.lease=true;return true;}
 __esmLocal9=reserve;
