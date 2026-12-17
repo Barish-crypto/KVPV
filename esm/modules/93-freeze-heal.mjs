@@ -61,7 +61,8 @@ export function initialize(){
     lastError: '',
     classification: 'healthy',
     lastFrameAt: 0,
-    frameCount: 0
+    frameCount: 0,
+    perf: { level: 0, scanFloorMs: 0, frameGapEmaMs: 0, driftEmaMs: 0, longFrames: 0, healthySince: 0, observer: null }
   };
 
   function actorId(){
@@ -371,6 +372,45 @@ c.companion?.enabled === true ||
     return status();
   }
 
+  // Frame-budget governor (Abigail still freezing 2026-12-17): longtask
+  // observer + 2s timer drift drive a shared scan floor. Level 0 healthy,
+  // 1 = 25ms, 2 = 50ms, 3 = 100ms floor for 08/50 combat scans. Recovers
+  // one level per 10s healthy; hidden tab never escalates. No rAF loop:
+  // canonical modules must not add a per-frame callback.
+  function perfObserve(){
+    const P = S.perf;
+    if (P.observer || typeof W.PerformanceObserver !== 'function') return;
+    try {
+      P.observer = new W.PerformanceObserver(list => {
+        for (const e of list.getEntries()) {
+          P.longFrames++;
+          P.frameGapEmaMs = P.frameGapEmaMs ? P.frameGapEmaMs * 0.8 + e.duration * 0.2 : e.duration;
+        }
+      });
+      P.observer.observe({ entryTypes: ['longtask'] });
+    } catch (_) { P.observer = null; }
+  }
+  function perfTick(){
+    const P = S.perf, now = Date.now();
+    if (S.lastFrameAt) {
+      const drift = Math.max(0, now - S.lastFrameAt - SCAN_MS);
+      P.driftEmaMs = P.driftEmaMs ? P.driftEmaMs * 0.7 + drift * 0.3 : drift;
+    }
+    S.lastFrameAt = now; S.frameCount++;
+    if (W.document?.hidden === true) { P.longFrames = 0; return; }
+    const bad = P.longFrames >= 4 || P.driftEmaMs > 120;
+    if (bad && P.level < 3) { P.level++; P.healthySince = 0; }
+    else if (!bad && P.level > 0) {
+      if (!P.healthySince) P.healthySince = now;
+      else if (now - P.healthySince >= 10000) { P.level--; P.healthySince = now; }
+    } else if (!bad) P.healthySince = 0;
+    P.longFrames = 0;
+    P.scanFloorMs = [0, 25, 50, 100][P.level];
+    W.__KVPV_PERF_GOVERNOR = { level: P.level, scanFloorMs: P.scanFloorMs,
+      frameGapEmaMs: Math.round(P.frameGapEmaMs), driftEmaMs: Math.round(P.driftEmaMs || 0), at: now };
+    if (P.level > 0) S.classification = 'frame_budget_level_' + P.level;
+  }
+
   function start(){
     S.enabled = true;
     S.running = true;
@@ -385,8 +425,9 @@ c.companion?.enabled === true ||
     S.reason = 'started';
     if (S.timer == null) {
       const set = W.KVPV_V1?.timers?.setInterval ?? W.setInterval;
-      if (typeof set === 'function') S.timer = set(scan, SCAN_MS);
+      if (typeof set === 'function') S.timer = set(() => { perfTick(); scan(); }, SCAN_MS);
     }
+    perfObserve();
     scan();
     return status();
   }
@@ -401,6 +442,7 @@ c.companion?.enabled === true ||
       try { if (typeof clear === 'function') clear(S.timer); } catch (_) {}
       S.timer = null;
     }
+    if (S.perf.observer) { try { S.perf.observer.disconnect(); } catch (_) {} S.perf.observer = null; }
     return status();
   }
 
@@ -413,6 +455,7 @@ c.companion?.enabled === true ||
       recoverHeals: S.recoverHeals, softStreak: S.softStreak,
       lastAt: S.lastAt, lastAction: S.lastAction, history: S.history.slice(-10),
       thresholds: { ...S.cfg }, lastError: S.lastError, version: '1.0.0',
+      perf: { level: S.perf.level, scanFloorMs: S.perf.scanFloorMs, frameGapEmaMs: Math.round(S.perf.frameGapEmaMs), frameCount: S.frameCount },
       note: 'Outcome watchdog only. Delegates to the owning controller/scene API; never casts or moves.'
     };
   }

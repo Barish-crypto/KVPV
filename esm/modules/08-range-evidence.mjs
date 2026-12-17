@@ -816,8 +816,14 @@ export function initialize(){
   // tick() reschedules when this value changes on far-ring entry/exit.
   // During a centre tap the in->out leg change must land immediately, not
   // one ask-gap later: poll at 1 ms only while the bounded tap is active.
-  const effectiveScanMs=(kind)=>ST?.centerTap?.active===true?1:
-    Math.max(Number(CFG.scanMs)||1,askGap(kind));
+  const effectiveScanMs=(kind)=>{
+    if(ST?.centerTap?.active===true)return 1;
+    const floor=Number(W.__KVPV_PERF_GOVERNOR?.scanFloorMs)||0;
+    // No live target outside far-ring: 100ms is plenty to notice a spawn;
+    // the 10ms ask loop only burned main-thread while idle/farming gaps.
+    const idle=!ST?.target&&!FAR_RING_SCOPES.includes(String(kind??''));
+    return Math.max(Number(CFG.scanMs)||1,askGap(kind),floor,idle?100:0);
+  };
   // Hard native-cast rate cap. The server drops the session when the client is
   // held in a cooldown state: the game itself throws
   // "冷却状态中已持续10秒 : mapid=1009, isCooldown=true" and the socket then dies.
