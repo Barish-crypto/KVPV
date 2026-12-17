@@ -144,11 +144,14 @@ __esmLocal5=goals;
 
       const d=dungeons.find(__captureESMFunction((__esmLocal8=(d=>direct?d.id===map:d.feature===action)),""));
 
-      const ready=!!d&&d.known&&d.unlocked&&d.taskAllowed&&d.remaining>0&&Number.isSafeInteger(d.level)&&d.level>0;
+      const forbidden=[2301,2311,2321,2331,2721,2081,2071].includes(Number(d?.id??map))||
+        [219,220,221,222,679,24,25].includes(action);
+      const ready=!forbidden&&[2051,2061,2341].includes(Number(d?.id))&&
+        !!d&&d.known&&d.unlocked&&d.taskAllowed&&d.remaining>0&&Number.isSafeInteger(d.level)&&d.level>0;
 
-      return {id,itemId,action,map,executor:d?'daily_trial':null,dungeon:d?.id??null,
+      return {id,itemId,action,map,executor:ready?'daily_trial':null,dungeon:ready?d.id:null,
 
-        reason:ready?'free_material_challenge':d?'source_locked_or_no_free_turn':'unverified_source',ready};
+        reason:forbidden?'no_touch_scene':ready?'free_material_challenge':d?'source_locked_or_no_free_turn':'unverified_source',ready};
 
     })),""));
 
@@ -211,7 +214,8 @@ __esmLocal9=inspect;
 
     // Recompute from native state so a newly obtained item stops further farming.
 
-    return inspect().source?.dungeon??null;
+    const dungeon=inspect().source?.dungeon??null;
+    return [2051,2061,2341].includes(Number(dungeon))?Number(dungeon):null;
 
   }
 __esmLocal17=materialDungeon;

@@ -58,12 +58,45 @@ export function initialize(){
   'use strict';
   const W=window,old=__getKVPV6(),carry=old?._handoff?.();old?.stop?.('reload');
   const actor=String(W.__KVPV_OWN_ACTOR_ID||'');
-  const S={enabled:true,timer:null,work:carry?.actor===actor?carry.work:null,reason:'waiting_task',lastError:'',stageBlockedKey:''};
+  const S={enabled:true,timer:null,work:carry?.actor===actor?carry.work:null,reason:'waiting_task',lastError:'',stageBlockedKey:'',expSample:null,expPerMin:null,expReason:'exp_sample_warming'};
   const norm=__captureESMFunction((__esmLocal1=(x=>String(x||'').replace(/<[^>]*>/g,'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase())),"norm");
   const owned=__captureESMFunction((__esmLocal2=(()=>actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
   function task(){const row=W._Ba?._zIt?._FIt?.ins?.taskInfo;if(!Array.isArray(row)||row[0]==null)return null;
     const cfg=W._ft?.__Z?.ins?.getTaskCfgById?.(row[0]);if(!cfg)return null;
-    return {id:String(row[0]),state:Number(row[1]),name:String(cfg[1]||''),action:Number(cfg[6])};
+    // Client taskInfo=[id,state,progress]; a level quest carries
+    // progress[0]=[?,current,target] (e.g. 967/970). Title parsing alone
+    // missed/misread it, so progress is the primary source.
+    const prog=Array.isArray(row[2])&&Array.isArray(row[2][0])?row[2][0]:null;
+    const pc=Number(prog?.[1]),pt=Number(prog?.[2]);
+    return {id:String(row[0]),state:Number(row[1]),name:String(cfg[1]||''),action:Number(cfg[6]),
+      progressCurrent:Number.isSafeInteger(pc)?pc:null,
+      progressTarget:Number.isSafeInteger(pt)&&pt>0?pt:null};
+  }
+  // EXP rate from user.exp/level. Same-level delta is exact; a level-up
+  // segment needs the human cfg getExp(level) total to stay exact, so
+  // without it that segment is reported unknown instead of guessed.
+  function sampleExp(){
+    const u=W._Ba?._rJ?._O$?.ins,level=Number(u?.level),exp=Number(u?.exp),now=Date.now();
+    if(!Number.isSafeInteger(level)||level<=0||!Number.isFinite(exp)||exp<0){
+      S.expReason='exp_field_unavailable';return;}
+    const prev=S.expSample;
+    if(!prev){S.expSample={at:now,level,exp};S.expReason='exp_sample_warming';return;}
+    if(now-prev.at<10000)return;
+    let gained=null;
+    if(level===prev.level)gained=exp-prev.exp;
+    else if(level>prev.level){
+      const getExp=W._ft?.__Z?.ins?.getExp;
+      if(typeof getExp==='function'){
+        let total=0,ok=true;
+        for(let lv=prev.level;lv<level;lv++){const need=Number(getExp(lv));
+          if(!Number.isFinite(need)||need<=0){ok=false;break;}total+=need;}
+        if(ok)gained=(total-prev.exp)+exp;
+      }
+    }
+    S.expSample={at:now,level,exp};
+    if(gained===null||gained<0){S.expPerMin=null;S.expReason='exp_levelup_total_unknown';return;}
+    S.expPerMin=Math.round(gained/((now-prev.at)/60000)*10)/10;
+    S.expReason=gained===0?'exp_zero_in_sample_window':'measured_user_exp';
   }
 __esmLocal3=task;
 
@@ -71,12 +104,19 @@ __esmLocal3=task;
     const dependency=__getKVPV7()?.levelGoal?.();if(dependency)return dependency;
     const q=task(),n=norm(q?.name);
     if(!q||![0,1,3].includes(q.state)||/phu van|co bao|trang bi|than khi|ky nang|pet|canh|tu vi|thien phu|ngoc|cuong hoa|tien vi|thoi trang|linh thu|phuc oa|bien than|nhan cuoi|than binh|linh duc|thu cuoi/.test(n))return null;
+    const currentLevel=Number(W._Ba?._rJ?._O$?.ins?.level);
+    // Progress first: 967/970 with progressCurrent==level is a level goal
+    // even when the title carries no parseable level text. A kill-count
+    // quest (progressCurrent != level) never matches this branch.
+    if(q.progressTarget&&Number.isSafeInteger(currentLevel)&&currentLevel>0&&
+       q.progressCurrent===currentLevel&&q.progressTarget>currentLevel)
+      return {...q,target:q.progressTarget,current:currentLevel,source:'taskInfo.progress'};
     if(!/(?:dat|len|tang)\s+cap\b|\bcap\s+(?:nhan vat|dat|den)|nhan vat.{0,22}cap|\b(?:level|lv)\s*\d/.test(n))return null;
     // "967/970" form: first number is current progress, LAST is the target.
     // Taking the first number made target=967 (already met) and no EXP ran.
     const slash=/(\d{1,4})\s*\/\s*(\d{1,4})\b/.exec(n);
     const target=slash?Number(slash[2]):Number(/(?:cap|level|lv)\s*(\d{1,4})\b/.exec(n)?.[1]),current=Number(W._Ba?._rJ?._O$?.ins?.level);
-    return Number.isSafeInteger(target)&&target>0&&Number.isSafeInteger(current)&&current>0?{...q,target,current}:null;
+    return Number.isSafeInteger(target)&&target>0&&Number.isSafeInteger(current)&&current>0?{...q,target,current,source:'task_title'}:null;
   }
 __esmLocal4=levelGoal;
 
@@ -127,7 +167,7 @@ __esmLocal9=safe;
   }
 __esmLocal10=hongOpen;
 
-  function sync(){if(__getKVPV3()?.manual===true)return;try{
+  function sync(){sampleExp();if(__getKVPV3()?.manual===true)return;try{
     if(!S.enabled)return;if(__getKVPV0()?.priority?.()){S.reason='private_boss_invitation_priority';return;}if(!owned()){stop();return;}
     if(__getKVPV8()?.ownsProgression?.()){restore();S.reason='red_dot_first';return;}
     
@@ -175,7 +215,16 @@ __esmLocal11=sync;
           return slice('unknown','task_state_invalid');
         }
         const goal=levelGoal();
-        item('quest:'+String(row[0]),label,'actionable',
+        const action=Number(cfg[6]);
+        let lockTarget=null;
+        try{const lock=W._ft?.DungTaskLock?.ins;
+          if(lock?.isLockTask?.(row[0]))lockTarget=Number(lock.getCfgByTaskId?.(row[0])?.[1]);}catch(_){}
+        const noTouchQuest=([219,220,221,222,679,24,25].includes(action)||
+          [2301,2311,2321,2331,2721,2081,2071].includes(lockTarget)||
+          /than binh|thoi trang|linh duc|linh ti\b|phi phong|boi duong linh thu|boi duong ngu thu|pho ban linh thu|pho ban thu cuoi|pho server/.test(norm(label))&&
+          /pho|server|hu khong|pho ban|thu cuoi|linh thu|ngu thu/.test(norm(label)));
+        if(noTouchQuest)item('quest:'+String(row[0]),label,'excluded','no_touch_scene_quest');
+        else item('quest:'+String(row[0]),label,'actionable',
           goal&&goal.current<goal.target?'quest_level_goal_unmet':'quest_state_'+state);
       }
       const tienvi=__getKVPV9()?.goal?.();
@@ -199,8 +248,8 @@ __esmLocal14=start;
       return {enabled:S.enabled,priority:hasPriority(),task:task(),levelGoal:q,reason:S.reason,lastError:S.lastError,allowKNB:false,
       level:q?.current??(Number(W._Ba?._rJ?._O$?.ins?.level)||null),target:q?.target??null,
       failStreak:Number(tv?.failStreak??tv?.failures)||0,stageBlocked:!!S.stageBlockedKey,
-      // EXP field is unverified in this module: report unknown, never guess a field.
-      expPerMin:'unknown',expPerMinReason:'exp_field_unverified_no_guess'};})),"status"),
+      expPerMin:S.expPerMin,expPerMinReason:S.expReason,
+      expSample:S.expSample?{...S.expSample}:null};})),"status"),
     _handoff:__captureESMFunction((__esmLocal16=(()=>({actor,work:S.work}))),"_handoff")});if(__getKVPV2())start();
 })),""))();
 

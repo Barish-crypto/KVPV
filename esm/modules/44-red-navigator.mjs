@@ -79,7 +79,7 @@ export function initialize(){
 
   function findPanel(ui){const Type=W._Ba?._eW?._NTi;if(typeof Type!=='function')return null;
 
-    const queue=Object.keys(ui?.openTable??ui?._H$t??{}).slice(0,80).filter(__captureESMFunction((__esmLocal9=(id=>ui.isOpened?.(Number(id)))),"")).map(__captureESMFunction((__esmLocal10=(id=>ui.getPanelById?.(Number(id)))),"")),seen=new Set();
+    const queue=Object.keys(ui?.openTable??ui?._H$t??{}).filter(__captureESMFunction((__esmLocal9=(id=>ui.isOpened?.(Number(id)))),"")).map(__captureESMFunction((__esmLocal10=(id=>ui.getPanelById?.(Number(id)))),"")),seen=new Set();
 
     for(let n=0;queue.length&&n<240;n++){const p=queue.shift();if(!p||seen.has(p)||p.visible===false||p.destroyed)continue;seen.add(p);
 
@@ -122,6 +122,8 @@ __esmLocal11=hierarchyFor;
   }
   function openRedPanel(redId){
     const route=hierarchyFor(redId),nav=W._Ba?._xf?._Kf?.instance;
+    if(route&&[219,220,221,222,679,24,25].includes(Number(route.enterId))){
+      S.reason='no_touch_feature_'+route.enterId;return null;}
     if(!route||typeof nav?.openPanelByPanelId!=='function')return null;
     if(!acquireUiLease()){S.reason='ui_lease_held_defer';return null;}
     nav.openPanelByPanelId(route.panelId);S.hierarchy=route;S.leasePanelId=route.panelId;return route;

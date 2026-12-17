@@ -3,15 +3,17 @@
  * Giữ và nhả lease để hai module không cùng chiếm một map. Có claim combat theo lane người chơi, lane đồng hành và lane di chuyển, kèm ưu tiên.
  * Module không sở hữu lane thì không được chọn skill, gửi đòn hoặc đổi tốc độ di chuyển.
  * Stage ownership tách riêng: resume ải và thí luyện không được giành stage.auto của nhau.
- * API này không tự khởi tạo đổi cảnh và không tự tạo timer riêng. rqEtScene
- * đi thẳng tới client: không giữ map, không chặn đổi map. Chỉ exit() mới xin
+ * API này không tự khởi tạo đổi cảnh. Ngoại lệ blacklist no-touch: bọc
+ * rqEtScene/swpCpy/openByActionId để chặn 7 phó bản cấm + poll thoát nếu
+ * đã ở trong. Chỉ exit() mới xin
  * thoát phó bản, và chỉ khi caller đã xác định ải đóng băng (xem 09-modes).
  */
 /* ===== READ THIS FIRST (contributor notes) =====
  * Owns: trọng tài lease cảnh, 3 lane combat (player/companion/movement) và
- *   stage ownership. Không bọc rqEtScene. exit() chỉ là một lần xin thoát
+ *   stage ownership + blacklist no-touch (bọc rqEtScene/swpCpy/openByActionId).
+ * exit() chỉ là một lần xin thoát
  *   phó bản có kiểm tra native, dùng cho ải far-ring đóng băng.
- * Never: không RPC riêng, không timer riêng. Module không có lane thì không
+ * Never: không RPC riêng ngoài exit/blacklist poll 1s. Module không có lane thì không
  *   selectSkill, không combat, không đổi tốc độ di chuyển.
  * Watch: state.lease có ttl; combatDispatcher.lanes và stageOwnership.holders
  *   là hai bảng quyền riêng.
@@ -517,15 +519,188 @@ export function initialize(){
         !W.KVPV_EVENT_PRIORITY?.hold?.()});
   }
 
-  // Scene entry guard is gone. Native rqEtScene is not wrapped and nothing is
-  // held. exit() is the only scene write here: one bounded request to leave the
-  // current dungeon instance, always through the native checkEnterScene(0)
-  // authority. It never enters a scene, never changes a map id and never runs
-  // on its own timer.
-  function sceneEntryStatus(){
-    return {installed:false,locked:false,reason:'',until:null,denied:0,lastReason:'',lastTarget:null,holds:[]};
+  // NO-TOUCH SCENE BLACKLIST (Abigail live 2026-12-17 11:05: character was
+  // auto-found inside Phó Server Linh Tí (Hư Không), monsters 2/4, browser
+  // did not enter). Definitive audit: 20-daily-trial's roster itself held
+  // all seven forbidden dungeon maps, so a name-only guard (which also
+  // leaked Linh Thú/Ngự Thú variants and any cfg-unknown entry) is NOT
+  // sufficient. This central guard blocks by map ID regardless of cfg,
+  // then by scene-name variant, on every shared native path:
+  // rqEtScene (incl. challenge form 7401,target), swpCpy sweep, and
+  // openByActionId for the seven feature ids (quest/adventure/navigator
+  // navigation). Exit (0) is always allowed; denied calls return false.
+  // Already inside: periodic check cancels stage-auto, native challenge
+  // retry, pending trial work and scene leases, then exits immediately
+  // (throttled re-send, verified by later checks still seeing the map).
+  const NO_TOUCH_MAPS=new Map([
+    [2301,'than_binh'],[2311,'linh_duc'],[2321,'thoi_trang'],
+    [2331,'linh_ti'],[2721,'phi_phong'],[2081,'linh_thu'],[2071,'ngu_thu']]);
+  const NO_TOUCH_FEATURES=new Map([
+    [219,'than_binh'],[220,'linh_duc'],[221,'thoi_trang'],[222,'linh_ti'],
+    [679,'phi_phong'],[24,'linh_thu'],[25,'ngu_thu']]);
+  const NO_TOUCH_SYSTEMS=[
+    ['than_binh',/than binh/],['thoi_trang',/thoi trang/],
+    ['linh_duc',/linh duc/],['linh_ti',/linh ti\b/],
+    ['phi_phong',/phi phong/],
+    ['linh_thu',/(?:pho ban|pho server|pho|server|hu khong)[^a-z0-9]*linh thu|linh thu[^a-z0-9]*(?:pho ban|pho server|pho|server|hu khong)|boi duong linh thu/],
+    ['ngu_thu',/(?:pho ban|pho server|pho|server|hu khong)[^a-z0-9]*(?:ngu thu|thu cuoi)|(?:ngu thu|thu cuoi)[^a-z0-9]*(?:pho ban|pho server|pho|server|hu khong)|boi duong (?:ngu thu|thu cuoi)/]];
+  const normName=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+    .replace(/đ/gi,'d').toLowerCase();
+  const noTouchState={denied:0,lastReason:'',lastTarget:null,lastExitAt:0,exits:0,unknown:0,
+    installed:{rqEtScene:false,swpCpy:false,openByActionId:false},insideMap:null};
+  function sceneCfgName(map){
+    try{const cfg=W._ft?._po?.ins?.getCfgById?.(Number(map));
+      return typeof cfg?.[1]==='string'?cfg[1]:null;}catch(_){return null;}
   }
-  function entryDecision(){return {allow:true,reason:'not_locked'};}
+  function noTouchScene(map){
+    const id=Number(map);if(!Number.isSafeInteger(id)||id<=0)
+      return {blocked:false,map:id||null,name:null,system:null,reason:'exit_or_invalid'};
+    const byId=NO_TOUCH_MAPS.get(id);
+    if(byId)return {blocked:true,map:id,name:sceneCfgName(id),system:byId,
+      reason:'no_touch_scene_'+byId,via:'map_id'};
+    const name=sceneCfgName(id);
+    if(!name)return {blocked:false,map:id,name:null,system:null,reason:'scene_cfg_name_unknown'};
+    const n=normName(name);
+    for(const [system,pattern] of NO_TOUCH_SYSTEMS)
+      if(pattern.test(n))return {blocked:true,map:id,name,system,
+        reason:'no_touch_scene_'+system,via:'scene_name'};
+    return {blocked:false,map:id,name,system:null,reason:'scene_allowed'};
+  }
+  function noTouchFeature(fc){
+    const id=Number(fc),system=NO_TOUCH_FEATURES.get(id);
+    return system?{blocked:true,feature:id,system,reason:'no_touch_feature_'+system}
+      :{blocked:false,feature:Number.isSafeInteger(id)?id:null,system:null,reason:'feature_allowed'};
+  }
+  function denyNoTouch(verdict,via){
+    noTouchState.denied++;noTouchState.lastReason=verdict.reason;
+    noTouchState.lastTarget={...verdict,via};
+    try{log('no-touch-scene-denied','scene',
+      verdict.reason+' via '+via+' '+(verdict.map??verdict.feature??''));}catch(_){}
+    return false;
+  }
+  function wrapNative(owner,key,check,via){
+    if(!owner||typeof owner[key]!=='function')return false;
+    if(owner[key].__KVPV_NO_TOUCH_GUARD===true)return true;
+    const original=owner[key];
+    const wrapped=function(...args){
+      const verdict=check(args);
+      const attr=W.KVPV_ATTRIBUTION,before=attr?.snapshot?.()??null;
+      if(verdict?.blocked){
+        try{attr?.record?.({kind:'scene.request',reason:verdict.reason,target:String(args[0]??''),result:'denied_no_touch',before,after:before});}catch(_){}
+        return denyNoTouch(verdict,via);}
+      if(verdict?.reason==='scene_cfg_name_unknown')noTouchState.unknown++;
+      const result=original.apply(this,args);
+      try{attr?.record?.({kind:via==='openByActionId'?'panel.open':'scene.request',
+        reason:attr.current?.()?.reason||via,target:String(args[0]??''),
+        result:String(result),before,after:attr.snapshot?.()??null});}catch(_){}
+      return result;
+    };
+    wrapped.__KVPV_NO_TOUCH_GUARD=true;wrapped.__KVPV_ORIGINAL=original;
+    try{owner[key]=wrapped;}catch(_){return false;}
+    return owner[key]===wrapped;
+  }
+  function installNoTouchGuard(){
+    const controller=W._Ba?._sst?._Cht?.inst;
+    noTouchState.installed.rqEtScene=wrapNative(controller,'rqEtScene',args=>{
+      if(Number(args[0])===0)return {blocked:false,reason:'exit_allowed'};
+      const targets=[args[0],Number(args[0])===7401?args[1]:null];
+      for(const target of targets){
+        if(target==null)continue;
+        const verdict=noTouchScene(target);
+        if(verdict.blocked||verdict.reason==='scene_cfg_name_unknown')return verdict;
+      }
+      return {blocked:false,reason:'scene_allowed'};
+    },'rqEtScene')||noTouchState.installed.rqEtScene;
+    noTouchState.installed.swpCpy=wrapNative(controller,'swpCpy',
+      args=>noTouchScene(args[0]),'swpCpy')||noTouchState.installed.swpCpy;
+    const managers=[W._ft?._Y4n?.ins,
+      (typeof _j!=='undefined'?_j?.ins:null),W._j?.ins,W.window_WinMgr];
+    let opened=false;
+    for(const manager of new Set(managers.filter(Boolean)))
+      opened=wrapNative(manager,'openByActionId',
+        args=>noTouchFeature(args[0]),'openByActionId')||opened;
+    noTouchState.installed.openByActionId=opened||noTouchState.installed.openByActionId;
+    return noTouchState.installed.rqEtScene;
+  }
+  function cancelNoTouchWork(verdict){
+    // Native stage-auto + challenge retry must not replay entry after exit.
+    try{const model=W._Ba?._Co?._Mo?.ins;
+      if(model?.auto===true)W.KVPV_STAGE_AUTO?.request?.(model,'02-no-touch-exit',false,{priority:100,ttlMs:60000});}catch(_){}
+    try{const manager=W._Ba?._Co?._Dit?.ins;
+      if(manager&&typeof manager._sgt==='function')W.Laya?.timer?.clear?.(manager,manager._sgt);}catch(_){}
+    // Pending daily-trial work inside a forbidden map is cancelled by its
+    // owner (no cheer/target); central leases are dropped here so no
+    // holder keeps the actor parked inside.
+    try{W.KVPV_DAILY_TRIAL?.cancelNoTouch?.(verdict);}catch(_){}
+    try{if(state.lease)state.lease=null;}catch(_){}
+    try{stageOwnership.reset?.();}catch(_){}
+    try{const bm=W.KVPV_BOT_MANAGER;
+      for(const resource of ['scene','ui','progression','movement','cast']){
+        const holder=bm?.holder?.(resource);
+        if(holder?.file)bm.release?.(resource,holder.file);
+      }}catch(_){}
+  }
+  function checkNoTouchInside(){
+    installNoTouchGuard();
+    const map=Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
+    const verdict=noTouchScene(map);
+    if(!verdict.blocked){noTouchState.insideMap=null;return {inside:false,...verdict};}
+    noTouchState.insideMap=verdict.map;
+    const now=Date.now();
+    cancelNoTouchWork(verdict);
+    if(now-noTouchState.lastExitAt<5000)
+      return {inside:true,exiting:true,exitThrottled:true,...verdict};
+    noTouchState.lastExitAt=now;noTouchState.exits++;
+    noTouchState.lastReason=verdict.reason;noTouchState.lastTarget=verdict;
+    try{const controller=W._Ba?._sst?._Cht?.inst;
+      const original=controller?.rqEtScene?.__KVPV_ORIGINAL||controller?.rqEtScene;
+      W.KVPV_ATTRIBUTION?.record?.({kind:'scene.request',module:'02-scene',reason:verdict.reason,target:'0',result:'exit_no_touch'});
+      original?.call(controller,0,1);}catch(_){}
+    try{log('no-touch-scene-exit','scene',verdict.reason+' map '+verdict.map);}catch(_){}
+    return {inside:true,exiting:true,...verdict};
+  }
+  W.KVPV_NO_TOUCH_SCENE=Object.freeze({check:noTouchScene,checkFeature:noTouchFeature,
+    install:installNoTouchGuard,checkInside:checkNoTouchInside,
+    maps:Object.freeze([...NO_TOUCH_MAPS.keys()]),
+    features:Object.freeze([...NO_TOUCH_FEATURES.keys()]),
+    status:()=>({...noTouchState,installed:{...noTouchState.installed}})});
+  installNoTouchGuard();
+  // Periodic inside-check: entry can also arrive via server invite /
+  // native replay that never called a wrapped method. 1s poll, exit
+  // re-send throttled inside checkNoTouchInside; hot reload replaces it.
+  try{
+    if(W.__KVPV_NO_TOUCH_TIMER!=null)(W.clearInterval??clearInterval)(W.__KVPV_NO_TOUCH_TIMER);
+    const schedule=W.setInterval??setInterval;
+    if(typeof schedule==='function'){
+      let attrPrev=null;
+      W.__KVPV_NO_TOUCH_TIMER=schedule(()=>{try{checkNoTouchInside();
+        const attr=W.KVPV_ATTRIBUTION,snap=attr?.snapshot?.();
+        if(attr&&snap&&attrPrev){
+          if(snap.map&&attrPrev.map&&snap.map!==attrPrev.map){
+            const recent=attr.recent(10),matched=recent.some(e=>e.kind==='scene.request'&&Date.now()-e.at<30000);
+            if(!matched)attr.record({kind:'scene.observed',module:null,reason:'no_matching_request_30s',confidence:'native_unknown',target:String(snap.map),before:attrPrev,after:snap});
+          }
+          for(const id of attrPrev.panels||[])if(!(snap.panels||[]).includes(id)){
+            const recent=attr.recent(10),corr=[...recent].reverse().find(e=>['scene.request','claim','panel.open'].includes(e.kind)&&Date.now()-e.at<30000);
+            attr.record({kind:'panel.close',module:corr?.module??null,reason:corr?'inferred_from_'+corr.kind:'no_matching_close',confidence:corr?'inferred':'native_unknown',corr:corr?.seq??null,target:String(id),before:attrPrev,after:snap});
+          }
+        }
+        if(snap)attrPrev=snap;
+      }catch(_){}},1000);}
+  }catch(_){}
+  function sceneEntryStatus(){
+    const inside=checkNoTouchInside();
+    return {installed:noTouchState.installed.rqEtScene===true,installedGuards:{...noTouchState.installed},
+      locked:inside.inside===true,reason:inside.inside?inside.reason:'',until:null,
+      denied:noTouchState.denied,lastReason:noTouchState.lastReason,
+      lastTarget:noTouchState.lastTarget,holds:[],noTouch:inside};
+  }
+  function entryDecision(map){
+    installNoTouchGuard();
+    if(map===undefined)return {allow:true,reason:'no_target'};
+    const verdict=noTouchScene(map);
+    return {allow:!verdict.blocked,reason:verdict.reason,...verdict};
+  }
   function lockScene(){return sceneEntryStatus();}
   function unlockScene(){return sceneEntryStatus();}
   function syncHold(){return sceneEntryStatus();}
@@ -548,7 +723,31 @@ export function initialize(){
       const tq=W.KVPV_TQ_SCOPE?.status?.();
       const commonStage=opts?.commonStage===true&&tq?.inside===true&&
         Number(tq?.type)===35&&W._Ba?._$a?.SceneUtil?.isCommonScene===true;
-      if(scene?.isInMission!==true&&!commonStage)return {ok:false,reason:'not_in_mission'};
+      // Tiên Phủ 2241 is cfg type 15, not mission type 1: isInMission stays
+      // false inside, so the normal gate stranded the actor on the cloud
+      // platform. Allow exit only with full scene proof (currentID =
+      // intoSce[0] = curSceneId = 2241, cfg type 15 when cfg readable).
+      // Unknown idle scene: caller (93) proved no target/job/stage/lease
+      // for mapFreezeMs; allow one throttled exit per map when cfg type is
+      // known non-common (not 0/35) and ids agree. checkEnterScene(0)
+      // below remains final native authority for both.
+      const liveId=Number(W._C?._Mn?._Cn?.currentID),intoId=Number(scene?.intoSce?.[0]),
+        curId=Number(scene?.curSceneId);
+      let cfgType=null;try{const cfg=liveId>0?W._ft?._po?.ins?.getCfgById?.(liveId):null;
+        cfgType=cfg?Number(cfg[7]):null;}catch(_){cfgType=null;}
+      const idsAgree=liveId>0&&liveId===intoId&&(curId===intoId||!(curId>0));
+      const xianfu2241=liveId===2241&&idsAgree&&(cfgType===15||cfgType===null||Number.isNaN(cfgType));
+      let unknownIdle=false;
+      if(opts?.unknownIdle===true&&idsAgree&&cfgType!==null&&!Number.isNaN(cfgType)&&
+         cfgType!==0&&cfgType!==35&&Number(opts.map)===liveId){
+        const key='kvpv.scene.unknownIdleExit:'+liveId,last=Number(W.sessionStorage?.getItem?.(key)||0);
+        if(Number.isFinite(last)&&last>0&&Date.now()-last<600000)
+          return {ok:false,reason:'unknown_idle_exit_throttled',map:liveId,cfgType};
+        unknownIdle=true;
+        try{W.sessionStorage?.setItem?.(key,String(Date.now()));}catch(_){}
+      }
+      if(scene?.isInMission!==true&&!commonStage&&!xianfu2241&&!unknownIdle)
+        return {ok:false,reason:'not_in_mission',map:liveId||null,cfgType};
       const controller=W._Ba?._sst?._Cht?.inst;
       if(!controller||typeof controller.rqEtScene!=='function')return {ok:false,reason:'no_scene_controller'};
       const map=Number(W._C?._Mn?._Cn?.currentID??scene?.intoSce?.[0]);
@@ -565,7 +764,8 @@ export function initialize(){
       if(typeof controller.checkEnterScene==='function'&&controller.checkEnterScene(0,false)!==true)
         return {ok:false,reason:'native_denied'};
       controller.rqEtScene(0,1);
-      return {ok:true,reason:String(reason||'requested'),map};
+      return {ok:true,reason:String(reason||'requested'),map,cfgType,
+        via:xianfu2241?'xianfu_2241_type15':unknownIdle?'unknown_idle_scene':commonStage?'common_stage':'mission'};
     }catch(error){return {ok:false,reason:'error:'+String(error?.message??error)};}
   }
   // Re-enter the SAME common map. This is the client's own recovery when a

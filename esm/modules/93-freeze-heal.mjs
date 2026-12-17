@@ -83,6 +83,9 @@ export function initialize(){
     const out = { map: 0, common: true, stage: null, target: null, type: 0, hp: null, pos: null, mover: false };
     try { out.map = Number(W._C?._Mn?._Cn?.currentID ?? W._Ba?._$a?._yo?.ins?.intoSce?.[0]) || 0; } catch (_) {}
     try { out.common = W._Ba?._$a?.SceneUtil?.isCommonScene !== false; } catch (_) {}
+    try { const cfg = out.map > 0 ? W._ft?._po?.ins?.getCfgById?.(out.map) : null;
+      out.cfgType = cfg ? Number(cfg[7]) : null; out.cfgName = typeof cfg?.[1] === 'string' ? cfg[1] : null;
+    } catch (_) { out.cfgType = null; out.cfgName = null; }
     try { out.stage = W._Ba?._Co?._Mo?.ins || null; } catch (_) {}
     try {
       const role = W._C?._Ba?.instance?.getRole?.(Number(S.actor) || Number(actorId()));
@@ -253,6 +256,24 @@ c.companion?.enabled === true ||
       const expectActivity = expectCombat || expectMove;
 
       if (!expectActivity) {
+        // Unknown non-common scene idle (e.g. Tiên Phủ 2241 type15 cloud
+        // platform, Thoát button, no target/job/stage): one throttled exit
+        // via 02 proof gate. Never while 86 executor or a scene lease owns
+        // the scene, never on cfg-common maps, never with a live target.
+        const leaseHolder = W.KVPV_BOT_MANAGER?.holder?.('scene')?.file || null;
+        const xianfuExec = W.KVPV_XIANFU_TASKS?.status?.()?.exec?.active === true;
+        if (scene.map > 0 && scene.cfgType !== null && scene.cfgType !== 0 && scene.cfgType !== 35 &&
+            !targetLive && !job && scene.stage?.auto !== true && !leaseHolder && !xianfuExec &&
+            S.idleMs >= S.cfg.mapFreezeMs && now >= S.nextMapAt) {
+          S.nextMapAt = now + S.cfg.mapRetryMs;
+          const result = W.KVPV_SCENE_ENTRY_GUARD?.exit?.('freeze-heal:unknown_idle_scene',
+            { unknownIdle: true, map: scene.map }) || { ok: false, reason: 'no_exit' };
+          if (result.ok === true) { S.exitHeals++; S.verify = { map: scene.map, at: now + VERIFY_MS }; }
+          S.state = 'healing'; S.reason = 'unknown_idle_scene_exit';
+          record({ action: 'unknown-idle-exit', result: result.ok === true ? 'sent' : String(result.reason || 'refused'),
+            map: scene.map, cfgType: scene.cfgType, cfgName: scene.cfgName });
+          return;
+        }
         S.state = 'idle';
         S.reason = on ? 'waiting_activity' : (job ? 'daily_' + job : 'no_automation');
         return;

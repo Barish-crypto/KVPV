@@ -143,7 +143,8 @@ __esmLocal6=scopeProfile;
 __esmLocal7=valid;
 
 
- function stopEnabledModules(){for(const [file,on]of states){if(!on)continue;const names=[...(Array.isArray(schema[file])?schema[file]:[schema[file]]),...(W.__KVPV_AUX_STOP_SCHEMA?.[file]??[])];for(const name of names){try{(W[name]?.stop??W[name]?.stopMonitor)?.call(W[name]);}catch(_){}}states.set(file,false);}targets.clear();stoppedApis.clear();}
+ function releaseLeases(file){for(const res of ['scene','ui','progression','movement','cast'])try{W.KVPV_BOT_MANAGER?.release?.(res,file);}catch(_){}}
+ function stopEnabledModules(){for(const file of tierOrder([...states.keys()],true)){const on=states.get(file);if(!on)continue;const names=[...(W.__KVPV_AUX_STOP_SCHEMA?.[file]??[]),...(Array.isArray(schema[file])?schema[file]:[schema[file]])];for(const name of names){try{(W[name]?.stop??W[name]?.stopMonitor)?.call(W[name]);}catch(_){}}releaseLeases(file);states.set(file,false);}targets.clear();stoppedApis.clear();}
 
 
  // Single profile validator: returns the first failing field, or 'unknown'
@@ -311,7 +312,7 @@ __esmLocal10=receive;
   // checks it directly: repair dead polling, restart SCAN if stopped.
   try{
    const sp=W.KVPV_SKILL_PACKAGE_PLAYER;
-   if(sp&&Date.now()-(rearmCheckedAt.get('08-range-evidence.js')||0)>=REARM_CHECK_MS){
+   if(sp&&desired&&W.KVPV_COMPANION_COMBAT&&Date.now()-(rearmCheckedAt.get('08-range-evidence.js')||0)>=REARM_CHECK_MS){
     rearmCheckedAt.set('08-range-evidence.js',Date.now());
     if(typeof sp.repairPolling==='function')sp.repairPolling();
     let st=null;try{st=sp.status?.(false);}catch(_){}
@@ -325,7 +326,7 @@ __esmLocal10=receive;
   const moduleOn=file=>ALWAYS_ON_FILES.has(file)||moduleSettings[file]!==false; // missing = ON, same as host/monitor (sparse profile must not flap-stop everything)
   for(const file of tierOrder(schemaFiles,true)){
    if(moduleOn(file))continue;
-   const names=[...(Array.isArray(schema[file])?schema[file]:[schema[file]]),...(W.__KVPV_AUX_STOP_SCHEMA?.[file]??[])],stopped=stoppedApis.get(file)||new Set();
+   const names=[...(W.__KVPV_AUX_STOP_SCHEMA?.[file]??[]),...(Array.isArray(schema[file])?schema[file]:[schema[file]])],stopped=stoppedApis.get(file)||new Set();
    for(const name of names){
     const api=W[name];
     if(!api)continue;
@@ -336,7 +337,7 @@ __esmLocal10=receive;
     if(typeof api.stop!=='function'&&typeof api.stopMonitor!=='function')continue;
     if(!stopped.has(api)){operation='stop '+file+' / '+name;try{(api.stop??api.stopMonitor).call(api);}catch(e){startErrors.push({file,module:name,error:'stop: '+String(e?.message??e)});}stopped.add(api);}
    }
-   stoppedApis.set(file,stopped);states.set(file,false);
+   releaseLeases(file);stoppedApis.set(file,stopped);states.set(file,false);
   }
 
   if(!desired){reason='waiting_local_profile';return;}
@@ -346,6 +347,60 @@ __esmLocal10=receive;
 
   if(W._Ba?._rJ?._O$?.ins?.isDead!==false||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){reason='waiting_user_or_revive';return;}
 
+  // Settings before start: red-dot controls / road / combat / combo /
+  // self-invincibility apply before any module start() acts on defaults.
+  // Missing settings API defers to next tick instead of aborting start.
+  try{
+  if(desired.redDots!==undefined){
+   const api=W.KVPV_RED_DOT_MODULE;
+   if(typeof api?.setControls!=='function')throw Error('Red-dot controls API unavailable');
+   if(redDotsApi!==api||redDotsRevision!==desired.revision){operation='apply red-dot controls';api.setControls(desired.redDots);redDotsApi=api;redDotsRevision=desired.revision;}
+  }
+
+  if(desired.roadCombatMode!==undefined||desired.roadMinCastMs!==undefined){const api=__getKVPV2();if(desired.roadCombatMode!==undefined&&typeof api?.setCombatMode!=='function'||desired.roadMinCastMs!==undefined&&typeof api?.setMinCastInterval!=='function')throw Error('Road settings API unavailable');if(roadApi!==api||applied!==desired.revision){operation='apply road combat settings';if(desired.roadCombatMode!==undefined)api.setCombatMode(desired.roadCombatMode);if(desired.roadMinCastMs!==undefined)api.setMinCastInterval(desired.roadMinCastMs);roadApi=api;}}
+
+  const combat=__getKVPV3();
+
+  if(combat&&(combatApi!==combat||applied!==desired.revision)){
+
+   operation='apply tower combat settings';
+
+   if(desired.distance!==undefined)combat.setDistance(desired.distance);
+
+   if(desired.animationSpeed!==undefined)combat.setBasicAnimationSpeed(desired.animationSpeed);
+
+   combatApi=combat;
+
+  }
+
+  if(desired.comboPolicy!==undefined){
+   const api=W.KVPV_COMBO_POLICY;
+   if(typeof api?.configure!=='function')throw Error('Combo policy API unavailable');
+   if(comboApi!==api||comboRevision!==desired.revision){
+    operation='apply combo policy';
+    const {holyProcTag,...comboConfig}=desired.comboPolicy;
+    if(Object.keys(comboConfig).length>0)api.configure(comboConfig);
+    if(holyProcTag!==undefined){
+     if(typeof api.configureHolyProcTag!=='function'||typeof api.requestHolyProcTag!=='function')throw Error('Holy proc tag API unavailable');
+     const request=holyProcTag.request===true,tagConfig={...holyProcTag},tagKey=JSON.stringify(tagConfig);
+     delete tagConfig.request;
+     api.configureHolyProcTag(tagConfig);
+     if(request&&holyTagAppliedKey!==JSON.stringify(tagConfig)){operation='request Holy proc tag';api.requestHolyProcTag();}
+     holyTagAppliedKey=JSON.stringify(tagConfig);
+    }
+    comboApi=api;comboRevision=desired.revision;
+   }
+  }
+
+  if(desired.selfInvincibility!==undefined){
+   const api=W.KVPV_SELF_INVINCIBILITY;
+   if(typeof api?.configure!=='function')throw Error('Self invincibility API unavailable');
+   if(selfInvApi!==api||selfInvRevision!==desired.revision){
+    operation='apply self invincibility';api.configure({...desired.selfInvincibility});selfInvApi=api;selfInvRevision=desired.revision;
+   }
+  }
+
+  }catch(e){startErrors.push({file:'settings',module:'profile',error:String(e?.message??e)});}
   for(const file of tierOrder(schemaFiles,false)){
    const names=Array.isArray(schema[file])?schema[file]:[schema[file]],on=moduleOn(file);
    if(!on)continue;
@@ -417,28 +472,6 @@ __esmLocal10=receive;
 
   if(!desired){reason='waiting_local_profile';return;}
 
-  if(desired.redDots!==undefined){
-   const api=W.KVPV_RED_DOT_MODULE;
-   if(typeof api?.setControls!=='function')throw Error('Red-dot controls API unavailable');
-   if(redDotsApi!==api||redDotsRevision!==desired.revision){operation='apply red-dot controls';api.setControls(desired.redDots);redDotsApi=api;redDotsRevision=desired.revision;}
-  }
-
-  if(desired.roadCombatMode!==undefined||desired.roadMinCastMs!==undefined){const api=__getKVPV2();if(desired.roadCombatMode!==undefined&&typeof api?.setCombatMode!=='function'||desired.roadMinCastMs!==undefined&&typeof api?.setMinCastInterval!=='function')throw Error('Road settings API unavailable');if(roadApi!==api||applied!==desired.revision){operation='apply road combat settings';if(desired.roadCombatMode!==undefined)api.setCombatMode(desired.roadCombatMode);if(desired.roadMinCastMs!==undefined)api.setMinCastInterval(desired.roadMinCastMs);roadApi=api;}}
-
-  const combat=__getKVPV3();
-
-  if(combat&&(combatApi!==combat||applied!==desired.revision)){
-
-   operation='apply tower combat settings';
-
-   if(desired.distance!==undefined)combat.setDistance(desired.distance);
-
-   if(desired.animationSpeed!==undefined)combat.setBasicAnimationSpeed(desired.animationSpeed);
-
-   combatApi=combat;
-
-  }
-
   if(stageRevision!==desired.revision){
 // Legacy dailyEnabled is accepted for protocol compatibility and intentionally ignored.
    // dailyEnabled is accepted for protocol compatibility but no longer starts a daily scheduler.
@@ -452,33 +485,6 @@ __esmLocal10=receive;
     stageRevision=desired.revision;
    }
 
-  }
-
-  if(desired.comboPolicy!==undefined){
-   const api=W.KVPV_COMBO_POLICY;
-   if(typeof api?.configure!=='function')throw Error('Combo policy API unavailable');
-   if(comboApi!==api||comboRevision!==desired.revision){
-    operation='apply combo policy';
-    const {holyProcTag,...comboConfig}=desired.comboPolicy;
-    if(Object.keys(comboConfig).length>0)api.configure(comboConfig);
-    if(holyProcTag!==undefined){
-     if(typeof api.configureHolyProcTag!=='function'||typeof api.requestHolyProcTag!=='function')throw Error('Holy proc tag API unavailable');
-     const request=holyProcTag.request===true,tagConfig={...holyProcTag},tagKey=JSON.stringify(tagConfig);
-     delete tagConfig.request;
-     api.configureHolyProcTag(tagConfig);
-     if(request&&holyTagAppliedKey!==JSON.stringify(tagConfig)){operation='request Holy proc tag';api.requestHolyProcTag();}
-     holyTagAppliedKey=JSON.stringify(tagConfig);
-    }
-    comboApi=api;comboRevision=desired.revision;
-   }
-  }
-
-  if(desired.selfInvincibility!==undefined){
-   const api=W.KVPV_SELF_INVINCIBILITY;
-   if(typeof api?.configure!=='function')throw Error('Self invincibility API unavailable');
-   if(selfInvApi!==api||selfInvRevision!==desired.revision){
-    operation='apply self invincibility';api.configure({...desired.selfInvincibility});selfInvApi=api;selfInvRevision=desired.revision;
-   }
   }
 
   applied=desired.revision;

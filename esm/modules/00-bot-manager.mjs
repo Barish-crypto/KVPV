@@ -66,27 +66,27 @@ const MODULE_TIERS = Object.freeze({
     '00-account-policy.js','00-boss-recovery.js','00-bot-manager.js','00-daily-clock.js',
     '00-far-scope.js','00-manual-entry-policy.js','00-material-reserve.js','00-preflight.js',
     '00-skill-async-observer.js','00-skill-pacing.js','00-spending-policy.js','00-thienquan-scope.js',
-    '00-tq-basic-profile.js','01-parallel-actions.js','01-red-dot-module.js','02-scene.js','06-range.js',
+    '00-tq-basic-profile.js','01-parallel-actions.js','01-quest-priority.js','01-red-dot-module.js','02-scene.js','03-daily-core.js','06-range.js',
     '07-hitrun-compat.js','07-tuyet-hoc.js','08-range-evidence.js','09-combat-engine.js',
     '09-modes.js','09-range-keeper310.js','09-tq-ma-than.js','11-auto-tianquan.js',
-    '12-basic-outside.js','13-transform-skills.js','16-phu-van-th.js','17-linh-lung-th.js',
+    '12-basic-outside.js','13-transform-skills.js','16-phu-van-th.js','17-linh-lung-th.js','20-daily-trial.js',
     '18-supervisors.js','22-confirm-popups.js','32-combat-stall.js','32-xa-menh-lv2-cd0.js',
-    '43-context-brain.js','50-companion-combat.js','51-demon-king-recovery.js','59-road-cadence.js',
-    '62-event-priority.js','71-kiem-khieu-basic.js','71-kiem-khieu.js','72-desktop-control.js',
+    '43-context-brain.js','44-red-navigator.js','50-companion-combat.js','51-demon-king-recovery.js','59-road-cadence.js',
+    '62-event-priority.js','71-kiem-khieu-basic.js','86-xianfu-tasks.js','88-lilian-team-rewards.js','71-kiem-khieu.js','72-desktop-control.js',
     '73-frame-click.js','74-tien-ton-native-auto.js','75-dragon-boat-auto.js','79-mathan-rage.js',
     '82-move-visual99.js','83-movement-observer.js','84-basic310-universal.js','86-dinh-cao-basic-combo.js',
     '90-self-invincibility.js','93-freeze-heal.js','99-manual-entry.js',
   ]),
   2: Object.freeze([
-    '01-quest-priority.js','03-daily-core.js','03-timeline.js',
+    '03-timeline.js',
     '04-engine.js','05-event-manager.js','09-boss-unified.js','14-eight-floor.js',
-    '15-honor-targets.js','16-strongest-team.js','20-daily-trial.js','23-beast-island.js',
+    '15-honor-targets.js','16-strongest-team.js','23-beast-island.js',
     '24-summon-boss.js','25-rune-boss.js','34-co-bao-native.js','38-reborn-executors.js',
-    '44-red-navigator.js','45-monster-plate.js','46-team-coordinator.js','47-boss-team.js',
+    '45-monster-plate.js','46-team-coordinator.js','47-boss-team.js',
     '48-guild-boss.js','49-adventure.js','55-crystal-capture.js','58-idle-daily.js',
     '62-resume-stage.js','63-peak-completion.js','65-marry-arena.js','79-honghoang-map-ready.js',
-    '80-diet-tho-hao-auto.js','85-le-hoi-khu-thu-boss.js','86-tien-duyen-dai-chien.js','86-xianfu-tasks.js',
-    '88-lilian-team-rewards.js','99-z-pb-boss-daily.js',
+    '80-diet-tho-hao-auto.js','85-le-hoi-khu-thu-boss.js','86-tien-duyen-dai-chien.js',
+    '99-z-pb-boss-daily.js',
   ]),
   3: Object.freeze([
     '00-boss-session.js','00-combat-metrics.js','00-territory-loot.js','10-experimental-boost.js',
@@ -108,13 +108,41 @@ for (const [tier, files] of Object.entries(MODULE_TIERS))
 function tierOf(file) {
   return TIER_OF.get(String(file ?? '')) ?? 3;
 }
-// Red-dot + parallel actions are P1 (Abigail, 2026-12-16) so claims are not
-// starved behind daily/boss work, but inside P1 they rank below safety,
-// timed events and combat: an event hold still preempts them and they
-// yield with a named reason instead of fighting the scene owner.
-const P1_YIELD_RANK = new Set(['01-parallel-actions.js', '01-red-dot-module.js']);
+// Rank inside P1 (client-first audit + module-order audit, 2026-12-17):
+// quest-first is a hard gate, so its owners must outrank the far-ring/farm
+// scene holders they gate. Before: quest/daily/trial/red-navigator were P2
+// while 11/12/16/17 were P1, so a farm/tower lease could never be preempted
+// by the work that was supposed to run first (live: farm held ~12min).
+// After (rank bands): safety/context 0 < timed/popup 10 < cast 08/50 20 <
+// remaining-work owners quest/daily/trial/red/mail/parallel/88/04/team 30
+// (44 same priority as red/parallel: first-come ui lease, not preempted)
+// < far-ring/farm 40 < supervisors 45 < misc 50. 59 before 12, 83 before 82.
+// Timed events still preempt quest/daily/red-dot. 08/50 always-on.
+const MODULE_RANK = new Map([
+  ['43-context-brain.js', 0], ['02-scene.js', 0], ['72-desktop-control.js', 0],
+  ['22-confirm-popups.js', 10], ['00-spending-policy.js', 0],
+  ['00-account-policy.js', 0], ['00-preflight.js', 0],
+  ['62-event-priority.js', 10], ['75-dragon-boat-auto.js', 10],
+  ['74-tien-ton-native-auto.js', 10],
+  ['08-range-evidence.js', 20], ['50-companion-combat.js', 20],
+  ['01-quest-priority.js', 30], ['03-daily-core.js', 30],
+  ['20-daily-trial.js', 30], ['01-red-dot-module.js', 30],
+  ['44-red-navigator.js', 30], ['01-parallel-actions.js', 30],
+  ['88-lilian-team-rewards.js', 30], ['86-xianfu-tasks.js', 30], ['04-engine.js', 30],
+  ['46-team-coordinator.js', 30],
+  ['59-road-cadence.js', 39],
+  ['11-auto-tianquan.js', 40], ['12-basic-outside.js', 40],
+  ['16-phu-van-th.js', 40], ['17-linh-lung-th.js', 40],
+  ['18-supervisors.js', 45],
+  ['83-movement-observer.js', 49], ['82-move-visual99.js', 50],
+  ['07-tuyet-hoc.js', 50], ['09-combat-engine.js', 50],
+  ['09-range-keeper310.js', 50], ['84-basic310-universal.js', 50],
+]);
+function rankOf(file) {
+  return MODULE_RANK.get(String(file ?? '')) ?? 50;
+}
 function priorityOf(file) {
-  return tierOf(file) * 10 + (P1_YIELD_RANK.has(String(file ?? '')) ? 1 : 0);
+  return tierOf(file) * 100 + rankOf(file);
 }
 function tiers() {
   return {1: [...MODULE_TIERS[1]], 2: [...MODULE_TIERS[2]], 3: [...MODULE_TIERS[3]]};
@@ -145,13 +173,14 @@ function acquire(resource, file, ttlMs = 15000) {
   const now = Date.now();
   const ttl = clampInt(ttlMs, 250, 300000, 15000);
   const current = liveLease(name, now);
-  if (current && current.file !== owner && priorityOf(owner) >= (current.priority ?? current.tier * 10)) {
+  if (current && current.file !== owner && priorityOf(owner) >= (current.priority ?? current.tier * 100 + 50)) {
     return {ok: false, reason: `waiting_priority_tier${current.tier}_${current.file}`,
       holder: current.file, tier: current.tier};
   }
   const preempted = current && current.file !== owner ? current.file : null;
   const generation = ++leaseGeneration;
   leases.set(name, {file: owner, tier: tierOf(owner), priority: priorityOf(owner), until: now + ttl, generation});
+  try{attrRecord({kind:'lease.acquire',module:owner,reason:preempted?'preempt_'+preempted:'acquire',target:name,result:'ok'});}catch(_){}
   return {ok: true, resource: name, file: owner, tier: tierOf(owner), preempted, generation};
 }
 function release(resource, file) {
@@ -159,6 +188,7 @@ function release(resource, file) {
   const current = liveLease(name, Date.now());
   if (!current || current.file !== String(file ?? '')) return false;
   leases.delete(name);
+  try{attrRecord({kind:'lease.release',module:current.file,reason:'release',target:name,result:'ok'});}catch(_){}
   return true;
 }
 function holder(resource) {
@@ -172,7 +202,7 @@ function canRun(file, resource = 'scene') {
   if (!LEASE_RESOURCES.has(String(resource ?? '').trim()))
     return {ok: false, reason: 'invalid-resource', tier: tierOf(file)};
   const current = holder(resource);
-  if (!current || current.file === String(file ?? '') || priorityOf(file) < (current.priority ?? current.tier * 10))
+  if (!current || current.file === String(file ?? '') || priorityOf(file) < (current.priority ?? current.tier * 100 + 50))
     return {ok: true, reason: 'priority_clear', tier: tierOf(file)};
   return {ok: false, tier: tierOf(file), holder: current.file, holderTier: current.tier,
     reason: `waiting_priority_tier${current.tier}_${current.file}`};
@@ -186,6 +216,75 @@ function leaseStatus() {
   }
   return out;
 }
+
+
+// --- Attribution ring + reward-choice guard (2026-12-17 live audit) -------
+// Extension transitions must name their owner. Ring is bounded (300 events,
+// each field truncated) and unknown/native events stay unknown — never
+// guessed. Modules wrap dispatches with attribution.with(module, reason, fn);
+// native chokepoints (02-scene) read attribution.current() for the caller.
+const ATTR_MAX=300;
+let attrSeq=0, attrRing=[], attrCurrent=null;
+function attrTrunc(v,n=120){return v==null?null:String(v).slice(0,n);}
+function attrSnapshot(){
+  let map=null,panels=[];
+  try{map=Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0])||null;}catch(_){}
+  try{const m=W._ft?._Y4n?.ins||W._j?.ins;const t=m?.openTable||m?._H$t||{};
+    panels=Object.keys(t).map(Number).filter(id=>{try{return m.isOpened?.(id)===true;}catch(_){return false;}}).slice(0,40);}catch(_){}
+  let stageAuto=null;try{stageAuto=W.KVPV_STAGE_AUTO?.status?.()?.holder??null;}catch(_){}
+  return {map,panels,stageAuto:attrTrunc(stageAuto,80)};
+}
+function attrRecord(entry={}){
+  const ev={seq:++attrSeq,at:Date.now(),build:attrTrunc(W.KVPV_V1?.build??W.KVPV_V1?.id,40),
+    actor:attrTrunc(W._Ba?._rJ?._O$?.ins?.actorId,40),kind:attrTrunc(entry.kind,60)||'event',
+    module:attrTrunc(entry.module??attrCurrent?.module,80),reason:attrTrunc(entry.reason??attrCurrent?.reason,120),
+    corr:entry.corr??attrCurrent?.corr??null,
+    confidence:['direct','inferred','native_unknown'].includes(entry.confidence)?entry.confidence:(attrCurrent?'direct':'native_unknown'),
+    before:entry.before??null,after:entry.after??null,target:attrTrunc(entry.target,80),
+    result:attrTrunc(entry.result,80),leases:leaseStatus(),
+    userUiUntil:Number(W.__KVPV_USER_UI_UNTIL||0)||null};
+  attrRing.push(ev);if(attrRing.length>ATTR_MAX)attrRing=attrRing.slice(-ATTR_MAX);
+  if(['scene.request','scene.observed','panel.close','claim','stageAuto'].includes(ev.kind)){
+    try{W.console?.info?.('[KVPV ATTR]',ev.kind,ev.module||'native_unknown',ev.reason||'',ev.target||'',ev.result||'');}catch(_){}
+  }
+  return ev;
+}
+function attrWith(module,reason,fn){
+  const prev=attrCurrent;attrCurrent={module:String(module||'unknown'),reason:String(reason||''),corr:++attrSeq};
+  try{return fn();}finally{attrCurrent=prev;}
+}
+const attribution=Object.freeze({record:attrRecord,with:attrWith,snapshot:attrSnapshot,
+  current:()=>attrCurrent?{...attrCurrent}:null,
+  recent:(n=30)=>attrRing.slice(-Math.max(1,Math.min(ATTR_MAX,Number(n)||30))).map(e=>({...e})),
+  export:()=>JSON.stringify(attrRing.slice(-30),null,2)});
+// Exact-ID reward-choice guard: manual-choice box 39950155 is the only
+// client item whose options are the seven no-touch materials. Name checks
+// leak (rename/locale), so IDs are primary; option structures (tPackage
+// rows) are scanned recursively, unreadable manual options fail closed.
+const NO_TOUCH_REWARD_IDS=new Map([[39950155,'choice_box'],[11430001,'than_binh'],
+  [11930001,'linh_duc'],[12430001,'thoi_trang'],[14230001,'linh_ti'],
+  [10930001,'ngu_thu'],[10530001,'linh_thu'],[11430003,'phi_phong']]);
+function collectRewardIds(value,depth=0,out=new Set()){
+  if(depth>4||value==null)return out;
+  if(typeof value==='number'||typeof value==='string'){
+    const n=Number(value);if(Number.isSafeInteger(n)&&NO_TOUCH_REWARD_IDS.has(n))out.add(n);return out;}
+  if(Array.isArray(value)){for(const v of value.slice(0,64))collectRewardIds(v,depth+1,out);return out;}
+  if(typeof value==='object'){for(const v of Object.values(value).slice(0,64))collectRewardIds(v,depth+1,out);}
+  return out;
+}
+function rewardGuardCheck(itemId,options){
+  const id=Number(itemId);
+  if(NO_TOUCH_REWARD_IDS.has(id))return {blocked:true,itemId:id,system:NO_TOUCH_REWARD_IDS.get(id),reason:'no_touch_reward_choice_id'};
+  if(options!==undefined){
+    const found=[...collectRewardIds(options)];
+    if(found.length)return {blocked:true,itemId:Number.isSafeInteger(id)?id:null,optionId:found[0],system:NO_TOUCH_REWARD_IDS.get(found[0]),reason:'no_touch_reward_choice_option'};
+    if(options===null||(typeof options==='object'&&!Array.isArray(options)&&Object.keys(options).length===0))
+      return {blocked:true,itemId:Number.isSafeInteger(id)?id:null,reason:'no_touch_reward_choice_options_unreadable'};
+  }
+  return {blocked:false,itemId:Number.isSafeInteger(id)?id:null,reason:'reward_allowed'};
+}
+const rewardGuard=Object.freeze({check:rewardGuardCheck,ids:Object.freeze([...NO_TOUCH_REWARD_IDS.keys()]),
+  panels:Object.freeze([138,1766])});
 
 function register(spec) {
   if (!spec || typeof spec !== 'object' || Array.isArray(spec)) return {ok: false, reason: 'invalid-spec'};
@@ -303,7 +402,7 @@ function status() {
   return {registered: [...registry.values()].map(snapshot), activeTasks: inflight.size,
     tiers: {1: MODULE_TIERS[1].length, 2: MODULE_TIERS[2].length, 3: MODULE_TIERS[3].length},
     leases: leaseStatus(),
-    counters: {...counters}, history: history.map(entry => ({...entry})),
+    counters: {...counters}, history: history.map(entry => ({...entry})), attribution: attribution.recent(30),
     limits: {maxRoles: MAX_ROLES, maxHistory: MAX_HISTORY, staleMs: STALE_MS}};
 }
 
@@ -327,8 +426,9 @@ export function initialize() {
   // must not block the new one. Same-build re-init keeps live state.
   if(W.KVPV_BOT_MANAGER&&stamp!==''){try{W.KVPV_BOT_MANAGER.stop?.();}catch(_){}leases.clear();}
   W.__KVPV_BOT_MANAGER_STAMP=stamp;
-  W.KVPV_BOT_MANAGER = Object.freeze({register, delegate, finish, revoke, status, stop,
-    tierOf, priorityOf, tiers, orderByTier, acquire, release, holder, canRun,
+  W.KVPV_ATTRIBUTION=attribution;W.KVPV_REWARD_GUARD=rewardGuard;
+  W.KVPV_BOT_MANAGER = Object.freeze({register, delegate, finish, revoke, status, stop, attribution, rewardGuard,
+    tierOf, rankOf, priorityOf, tiers, orderByTier, acquire, release, holder, canRun,
     buildStamp:stamp});
 }
 export {getKVPV_BOT_MANAGER} from '../api.mjs';

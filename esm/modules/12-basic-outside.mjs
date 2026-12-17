@@ -423,17 +423,20 @@ __esmLocal23=syncRoadSelector;
   // already returned), mission and event hold (farmScene excludes both).
   // Anchor (S.area) is untouched here, so resume returns to the same bãi.
   const FARM_SLICE_MS=90000,FARM_CHECK_MS=1000,FARM_GRACE_MS=5000;
-  S.farm={scene:'',startedAt:0,checkedAt:0,signal:'',yieldSrc:'',yieldSince:0,clearSince:0,renewals:0,yields:0};
+  S.farm={scene:'',startedAt:0,checkedAt:0,signal:'',yieldSrc:'',yieldSince:0,clearSince:0,renewals:0,yields:0,
+    expLevel:null,expValue:null,expSliceLevel:null,expSliceValue:null,expPerMin:null,expZeroSlices:0,expReason:'exp_sample_warming'};
   function farmSignal(now){
     if(now<Number(W.__KVPV_PANEL_LOCK_UNTIL||0))return 'panel';
     if(now<Number(W.__KVPV_USER_UI_UNTIL||0))return 'user_ui';
     // Quest: hasPriority alone is true for almost every main quest,
     // including kill quests this farm itself progresses — yielding on it
-    // would deadlock quest farming. Yield when the quest wants the scene
-    // changed instead: a level goal (quest-priority drives Thiên Quan
-    // entry) or a turn-in-ready task (state 2, same gate blocks() uses).
+    // would deadlock quest farming. A level goal must NOT yield either:
+    // quest-first blocks the far-ring towers, so this common-scene farm is
+    // the only EXP owner for e.g. 967/970 (client taskInfo progress).
+    // Yield only for a turn-in-ready task (state 2, same gate blocks()
+    // uses); panel/daily/red-dot/lease signals below still preempt.
     try{const q=W.KVPV_QUEST_PRIORITY?.status?.();
-      if(q?.priority===true&&(q.levelGoal||Number(q.task?.state)===2))return 'quest';}catch(_){}
+      if(q?.priority===true&&Number(q.task?.state)===2)return 'quest';}catch(_){}
     try{const d=__getKVPV4()?.quickState?.();
       if(d?.running===true&&!['rảnh','ranh'].includes(String(d.job||'rảnh')))return 'daily';}catch(_){}
     // blockingRedIds already folds in pending ACKs; the string sentinel
@@ -467,7 +470,20 @@ __esmLocal23=syncRoadSelector;
       if(F.yieldSrc!==F.signal){F.yieldSrc=F.signal;F.yieldSince=now;F.yields++;}
       F.clearSince=0;return F.yieldSrc;
     }
-    if(sliceExpired){F.startedAt=now;F.renewals++;}
+    if(sliceExpired){F.startedAt=now;F.renewals++;
+      // EXP proof per 90s slice while a level goal is open: zero EXP for
+      // 2+ slices is named (farm_exp_zero_level_goal) instead of silently
+      // farming forever. No invented better map: farm stays, reason shows.
+      try{const u=W._Ba?._rJ?._O$?.ins,lv=Number(u?.level),ex=Number(u?.exp);
+        const goal=W.KVPV_QUEST_PRIORITY?.status?.()?.levelGoal;
+        if(Number.isSafeInteger(lv)&&Number.isFinite(ex)&&F.expSliceLevel!==null){
+          const gained=lv===F.expSliceLevel?ex-F.expSliceValue:(lv>F.expSliceLevel?1:0);
+          F.expPerMin=gained>0?Math.round(gained/(FARM_SLICE_MS/60000)*10)/10:0;
+          if(goal&&gained<=0){F.expZeroSlices++;F.expReason='farm_exp_zero_level_goal';}
+          else{F.expZeroSlices=0;F.expReason=gained>0?'measured_user_exp':'exp_zero_no_level_goal';}
+        }
+        if(Number.isSafeInteger(lv)&&Number.isFinite(ex)){F.expSliceLevel=lv;F.expSliceValue=ex;F.expLevel=lv;F.expValue=ex;}
+      }catch(_){}}
     if(F.yieldSrc){
       if(!F.clearSince)F.clearSince=now;
       if(now-F.clearSince<FARM_GRACE_MS)return F.yieldSrc;
@@ -1153,7 +1169,7 @@ __esmLocal63=tick;
   function status(){return {enabled:S.enabled,active:S.hooks.length>0&&outside(),intervalMs:S.timerMs,activePollMs:skillPriority==='basic_force_default'?1:4,idlePollMs:16,roadPollMs:100,rapidPoll:S.rapidPoll,skillClientWaitMs:null,combo:road()?'native_combat':skillPriority,skillPriority,nextPreferred:skillPriority==='basic_force_default'?'basic':skillPriority==='interleaved'?S.prefer:'tuyet_hoc',
     defaultBasicForce:{enabled:skillPriority==='basic_force_default',active:S.forceActive,skillIds:(W.KVPV_SKILL_CATALOG?.basicIds??[8001,8002,8003,8004,8005,8007,8008,8009,8006,8010,8011,8012,8013]).slice(),cooldownFalseReturns:S.forceCooldownReads,animationFalseReads:S.forceAnimationReads,animationPatched:S.forceAnimationPatched,animationForced:!!forcedTween,serverCooldownModified:false},basicClientWaitMs:road()?null:castGap(),basicAttempts:S.basicAttempts,tuyetHocAttempts:S.tuyetHocAttempts,
 
-    roadMelee:{active:road(),targetSearches:S.targetSearches,basicOnly:roadForce(),basicSkill:roadForce()?[8001,8002,8003,8004,8005,8007,8008,8009,8006,8010,8011,8012,8013]:null,nativeCooldownBypass:roadForce()&&S.forceActive,aoePriority:false,radius:__getKVPV9()?.approachDistance??80,distance:S.role?roadDistance(S.role,S.role.getComponent?.(W._d?._Yct?._Het)):null,fullBasicRotation:true,nativeCombat:road()},normalMapClear:{eligible:normalMapClear()&&outside(),allMaps:true,map:liveScene(),sceneType:sceneType(),targetSearches:S.normalMapSearches,targetType:1,nativeSelection:true,moves:S.normalMapMoves},outsideStall:{...S.stall,waitMs:outsideStallMs(),cooldownMs:OUTSIDE_STALL_COOLDOWN_MS,sinceMs:S.stall.since?Date.now()-S.stall.since:null},area:{...S.area,ageMs:S.area.at?Date.now()-S.area.at:null,radius:AREA_RADIUS,ttlMs:AREA_TTL_MS,chaseLimit:AREA_CHASE_LIMIT,emptyMs:S.area.emptySince?Date.now()-S.area.emptySince:null,anchored:anchorActive()},farm:{sliceMs:FARM_SLICE_MS,scene:S.farm.scene||null,sliceAgeMs:S.farm.startedAt?Date.now()-S.farm.startedAt:null,sliceRemainingMs:S.farm.startedAt?Math.max(0,FARM_SLICE_MS-(Date.now()-S.farm.startedAt)):null,signal:S.farm.signal||null,yieldSrc:S.farm.yieldSrc||null,yieldedMs:S.farm.yieldSrc&&S.farm.yieldSince?Date.now()-S.farm.yieldSince:null,graceRemainingMs:S.farm.yieldSrc&&S.farm.clearSince?Math.max(0,FARM_GRACE_MS-(Date.now()-S.farm.clearSince)):null,renewals:S.farm.renewals,yields:S.farm.yields,leaseLess:true},adaptiveCombo:adaptiveStatus(),attempts:S.attempts,blockedSkills:S.blocked,reason:S.reason,lastError:S.lastError,
+    roadMelee:{active:road(),targetSearches:S.targetSearches,basicOnly:roadForce(),basicSkill:roadForce()?[8001,8002,8003,8004,8005,8007,8008,8009,8006,8010,8011,8012,8013]:null,nativeCooldownBypass:roadForce()&&S.forceActive,aoePriority:false,radius:__getKVPV9()?.approachDistance??80,distance:S.role?roadDistance(S.role,S.role.getComponent?.(W._d?._Yct?._Het)):null,fullBasicRotation:true,nativeCombat:road()},normalMapClear:{eligible:normalMapClear()&&outside(),allMaps:true,map:liveScene(),sceneType:sceneType(),targetSearches:S.normalMapSearches,targetType:1,nativeSelection:true,moves:S.normalMapMoves},outsideStall:{...S.stall,waitMs:outsideStallMs(),cooldownMs:OUTSIDE_STALL_COOLDOWN_MS,sinceMs:S.stall.since?Date.now()-S.stall.since:null},area:{...S.area,ageMs:S.area.at?Date.now()-S.area.at:null,radius:AREA_RADIUS,ttlMs:AREA_TTL_MS,chaseLimit:AREA_CHASE_LIMIT,emptyMs:S.area.emptySince?Date.now()-S.area.emptySince:null,anchored:anchorActive()},farm:{sliceMs:FARM_SLICE_MS,scene:S.farm.scene||null,sliceAgeMs:S.farm.startedAt?Date.now()-S.farm.startedAt:null,sliceRemainingMs:S.farm.startedAt?Math.max(0,FARM_SLICE_MS-(Date.now()-S.farm.startedAt)):null,signal:S.farm.signal||null,yieldSrc:S.farm.yieldSrc||null,yieldedMs:S.farm.yieldSrc&&S.farm.yieldSince?Date.now()-S.farm.yieldSince:null,graceRemainingMs:S.farm.yieldSrc&&S.farm.clearSince?Math.max(0,FARM_GRACE_MS-(Date.now()-S.farm.clearSince)):null,renewals:S.farm.renewals,yields:S.farm.yields,leaseLess:true,expPerMin:S.farm.expPerMin,expZeroSlices:S.farm.expZeroSlices,expReason:S.farm.expReason,levelGoalOwner:'farm_common_scene'},adaptiveCombo:adaptiveStatus(),attempts:S.attempts,blockedSkills:S.blocked,reason:S.reason,lastError:S.lastError,
 
     note:roadForce()?'Road Trial BASIC FORCE runs only against native in-range monsters; approach and target selection stay native.':'Road native combat stays available when BASIC FORCE is disabled.'};}
 __esmLocal64=status;

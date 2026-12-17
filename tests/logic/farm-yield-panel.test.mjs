@@ -21,7 +21,7 @@ const nav = read('esm/modules/44-red-navigator.mjs');
 test('12: bounded 90s farm slice, 1s cached preempt check, 5s resume grace, scene reset, renew on expiry', () => {
   assert.match(farm, /FARM_SLICE_MS=90000,FARM_CHECK_MS=1000,FARM_GRACE_MS=5000/);
   assert.match(farm, /if\(sliceExpired\|\|now-F\.checkedAt>=FARM_CHECK_MS\)\{F\.checkedAt=now;F\.signal=farmSignal\(now\);\}/);
-  assert.match(farm, /if\(sliceExpired\)\{F\.startedAt=now;F\.renewals\+\+;\}/);
+  assert.match(farm, /if\(sliceExpired\)\{F\.startedAt=now;F\.renewals\+\+;/);
   assert.match(farm, /if\(now-F\.clearSince<FARM_GRACE_MS\)return F\.yieldSrc;/);
   assert.match(farm, /if\(F\.scene!==scene\)\{F\.scene=scene;F\.startedAt=now;/);
   assert.match(farm, /S\.reason='farm_yield_'\+farmYield/);
@@ -32,8 +32,11 @@ test('12: bounded 90s farm slice, 1s cached preempt check, 5s resume grace, scen
 test('12: preempt signals cover panel/user-ui/quest/daily/red-dot/leases; farm stays lease-less', () => {
   assert.match(farm, /now<Number\(W\.__KVPV_PANEL_LOCK_UNTIL\|\|0\)\)return 'panel'/);
   assert.match(farm, /now<Number\(W\.__KVPV_USER_UI_UNTIL\|\|0\)\)return 'user_ui'/);
-  // Quest kill-progress must not deadlock: only level-goal / turn-in yield.
-  assert.match(farm, /q\?\.priority===true&&\(q\.levelGoal\|\|Number\(q\.task\?\.state\)===2\)\)return 'quest'/);
+  // Quest EXP deadlock fix: level-goal farm is the EXP owner (quest-first
+  // blocks towers); only turn-in state2 yields.
+  assert.match(farm, /q\?\.priority===true&&Number\(q\.task\?\.state\)===2\)return 'quest'/);
+  assert.match(farm, /levelGoalOwner:'farm_common_scene'/);
+  assert.match(farm, /farm_exp_zero_level_goal/);
   assert.match(farm, /!\[.rảnh.,.ranh.\]\.includes\(String\(d\.job\|\|'rảnh'\)\)\)return 'daily'/);
   assert.match(farm, /blockingRedIds\?\.\(\)/);
   assert.match(farm, /KVPV_RED_NAVIGATOR\?\.status\?\.\(\)\?\.pending===true\)return 'red_dot'/);

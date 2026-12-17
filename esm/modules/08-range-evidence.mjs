@@ -1556,7 +1556,10 @@ __esmLocal117=restoreSpeedClips;
   }
 __esmLocal122=animationCall;
 
-  function onNativeCast(targetId,skillId){const p=dispatch.pending;if(p){if(p.events.length<4)p.events.push({targetId:String(targetId),id:Number(skillId)});if(String(targetId)===p.targetId&&Number(skillId)===p.id)p.signaled=true;}}
+  function onNativeCast(targetId,skillId){
+    // Dispatched cloak stamp only on matching 1039, never on commit.
+    if(Number(skillId)>=3901&&Number(skillId)<=3925){ST.lastCloakId=Number(skillId);ST.lastCloakAt=Date.now();}
+    const p=dispatch.pending;if(p){if(p.events.length<4)p.events.push({targetId:String(targetId),id:Number(skillId)});if(String(targetId)===p.targetId&&Number(skillId)===p.id)p.signaled=true;}}
 __esmLocal124=onNativeCast;
 
 
@@ -1832,9 +1835,12 @@ __esmLocal175=tqActiveExtraIds;
     if(!cloakIllusion.enabled){cloakIllusion.ids=[];return cloakIllusion.ids;}
     const list=W._Ba?._JJ?._QJ?.inst?.skillLst;
     const rows=Array.isArray(list)?list:[...Object.values(list??{})];
+    // Cloak skills are 3901..3925 (owner6, cloakContext type13): the
+    // catalog filter used to remove them and the player selector never
+    // contains owner6 rows, so keep the id range explicitly.
     cloakIllusion.ids=[...new Set(rows.map(row=>Number(row?.[0]??row?.id??row)).filter(id=>
-      Number.isSafeInteger(id)&&id>0&&!catalogBasicId(id)&&!catalogActiveId(id)&&
-      tqSkillVariety(id)!==2&&tqSkillVariety(id)!==3&&!excludedBasics.has(id)).sort((a,b)=>a-b))];
+      Number.isSafeInteger(id)&&id>=3901&&id<=3925&&
+      tqSkillVariety(id)!==2&&tqSkillVariety(id)!==3).sort((a,b)=>a-b))];
     return cloakIllusion.ids;
   }
   const cloakIllusionId=__captureESMFunction((id=>cloakIllusion.enabled&&cloakIllusion.ids.includes(Number(id))),"cloakIllusionId");
@@ -2024,14 +2030,23 @@ __esmLocal175=tqActiveExtraIds;
   function tqTuyetHocOwned(row){
     const id=Number(row?.[0]);
     if(!catalogActiveId(id))return false;
+    if(id>=3901&&id<=3925||id>=7700&&id<=7799)return false;
     const variety=tqSkillVariety(id);if(variety===2||variety===3)return false;
+    // TH pool cfg gate: type1 + scene whitelist when cfg publishes them.
+    try{const learned=W._Ba?._rJ?._O$?.ins?.skills??[];
+      const lv=Number(learned.find(r=>Number(r?.[0])===id)?.[1])||1;
+      const cfg=W._ft?._nY?.ins?.getCfgBySkillIdAndLv?.(id,lv);
+      if(cfg){if(Number(cfg[4])!==1)return false;
+        const maps=cfg[17];
+        if(Array.isArray(maps)&&maps.length&&!maps.some(m=>Number(m)===Number(scene())))return false;}
+    }catch(_){}
     const _rs=role().s;return Array.isArray(_rs?._rtt)&&_rs._rtt.some(item=>item===row||Number(item?.[0])===id);
   }
   function tqLearnedTuyetHocIds(){
     const fromRows=[...(role().s?._rtt??[])].filter(tqTuyetHocOwned).map(row=>Number(row[0]));
     const learned=(typeof _vX!=='undefined'?_vX?.ins?.skills:null)??W._vX?.ins?.skills??W._Ba?._rJ?._O$?.ins?.skills??[];
     const fromLearned=(Array.isArray(learned)?learned:[]).map(row=>Number(row?.[0])).filter(id=>catalogActiveId(id)&&tqSkillVariety(id)!==2&&tqSkillVariety(id)!==3);
-    return [...new Set([...fromRows,...fromLearned,...refreshCloakIllusion()])].sort((a,b)=>a-b);
+    return [...new Set([...fromRows,...fromLearned])].sort((a,b)=>a-b);
   }
   function tqActiveRowReady(row,now=Date.now()){
     const id=Number(row?.[0]);
@@ -3317,7 +3332,7 @@ __esmLocal175=tqActiveExtraIds;
     else {const stamp=Date.now();ST.lastBasicCastAt=stamp;ST.lastBasicId=Number(id);ST.basicCommits=(Number(ST.basicCommits)||0)+1;
       // Phi Phong (cloak illusion) commits ride the same sweep: stamp the
       // maintained id list only, no extra native read on the cast path.
-      if(cloakIllusionId(Number(id))){ST.lastCloakId=Number(id);ST.lastCloakAt=stamp;}}
+      if(cloakIllusionId(Number(id))){ST.lastCloakAttemptId=Number(id);ST.lastCloakAttemptAt=stamp;}}
     // The shared PvE sweep never arms strict chain. Waiting for unique server
     // damage before the next ask costs 500ms (or a 1500ms backoff after two
     // misses) and reads as a stall after a Tuyet Hoc burst. Direct PvP callers
@@ -5994,8 +6009,11 @@ __esmLocal294=skillNames;
         animWait:Number(ST.thAnimAt)>0,animSkillId:Number(ST.thAnimId)||null,
         cooldownSkips:Number(ST.thCooldownSkips)||0,animationSkips:Number(ST.thAnimationSkips)||0},
       phiPhong:{enabled:cloakIllusion.enabled===true,ids:cloakIllusion.ids.slice(),
-        idsSource:'maintained',lastId:Number(ST.lastCloakId)||null,
-        lastCastAt:Number(ST.lastCloakAt)||null}};
+        idsSource:'phi_phong_skillLst_3901_3925',lastId:Number(ST.lastCloakId)||null,
+        lastCastAt:Number(ST.lastCloakAt)||null,
+        lastAttemptId:Number(ST.lastCloakAttemptId)||null,
+        lastAttemptAt:Number(ST.lastCloakAttemptAt)||null,
+        reason:cloakIllusion.ids.length?'cloak_ids_present_player_selector_owner6_absent':'no_cloak_skill_ids_maintained'}};
   }
   function status(show=false){
     if(statusReentrant)return {version:'1.0.0',running:ST.running,operation:ST.mode,statusReentrant:true,modeStatus:null};

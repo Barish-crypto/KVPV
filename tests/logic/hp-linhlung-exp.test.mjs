@@ -184,7 +184,7 @@ test('17: status exposes power/recommended/ratio/entryDecision/reason', async ()
 
 /* ---------------- functional: 01 quest 967/970 + stage cap ---------------- */
 
-test('01: 967/970 target is 970; quest-first blocks Thiên Quan, no EXP farm', async () => {
+test('01: 967/970 target is 970; quest-first blocks Thiên Quan, farm owns EXP', async () => {
   globalThis._Ba = {
     _rJ: { _O$: { ins: { actorId: ACTOR, level: 967, isDead: false } } },
     _zIt: { _FIt: { ins: { taskInfo: [555, 1] } } },
@@ -215,8 +215,8 @@ test('01: 967/970 target is 970; quest-first blocks Thiên Quan, no EXP farm', a
   assert.equal(st.target, 970, 'last number of 967/970 is the target');
   assert.equal(st.failStreak, 3);
   assert.equal(st.reason, 'quest_first_unfinished_quest');
-  assert.equal(st.expPerMin, 'unknown');
-  assert.match(st.expPerMinReason, /unverified/);
+  assert.equal(st.expPerMin, null);
+  assert.match(st.expPerMinReason, /exp_sample_warming|exp_levelup_total_unknown|exp_field_unavailable/);
   assert.equal(tuVuotStarts, 0, 'unfinished quest must not start Thiên Quan');
   globalThis.KVPV_QUEST_PRIORITY.stop('reload');
 });

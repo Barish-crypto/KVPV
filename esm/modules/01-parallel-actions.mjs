@@ -182,7 +182,7 @@ __esmLocal3=rewardPolicy;
     try {
       const ui = W._ft?._Y4n?.ins; if (!ui) return null;
       const ids = [];
-      for (const raw of Object.keys(ui.openTable ?? ui._H$t ?? {}).slice(0, 80)) {
+      for (const raw of Object.keys(ui.openTable ?? ui._H$t ?? {})) {
         const id = Number(raw);
         if (!Number.isSafeInteger(id) || ui.isOpened?.(id) !== true) continue;
         const p = ui.getPanelById?.(id) || ui.getDialogById?.(id);
@@ -199,6 +199,9 @@ __esmLocal3=rewardPolicy;
         const still = L.lockedIds.filter(id => ids.includes(id));
         if (still.length) {
           L.lockedIds = still;
+          // Trusted input renews the cap: a user actively reading for
+          // >10min must not lose the lock mid-panel.
+          if (now - L.lastInputAt <= PANEL_LOCK_INPUT_MS) L.since = Math.max(L.since, L.lastInputAt);
           if (now - L.since < PANEL_LOCK_CAP_MS) {
             W.__KVPV_PANEL_LOCK_UNTIL = now + 6000;
             W.__KVPV_USER_UI_UNTIL = Math.max(Number(W.__KVPV_USER_UI_UNTIL || 0), now + 6000);
@@ -210,10 +213,21 @@ __esmLocal3=rewardPolicy;
         W.__KVPV_USER_UI_UNTIL = Math.max(Number(W.__KVPV_USER_UI_UNTIL || 0), now + PANEL_LOCK_GRACE_MS);
         return;
       }
-      if (L.baseline === null) { L.baseline = ids; return; }
+      if (L.baseline === null) { L.baseline = ids; L.preOpen = ids; L.preOpenAt = now; return; }
+      // Pre-open panel (bot reload while user panel open): it entered the
+      // baseline unproven. Input before a quiet confirmation locks it;
+      // 15s quiet confirms it as HUD/bot baseline.
+      if (L.preOpen?.length && now - L.preOpenAt > PANEL_LOCK_INPUT_MS &&
+          L.lastInputAt <= L.preOpenAt) L.preOpen = [];
       const fresh = ids.filter(id => !L.baseline.includes(id));
-      if (fresh.length && now - L.lastInputAt <= PANEL_LOCK_INPUT_MS) {
-        L.lockedIds = fresh; L.since = now;
+      const preOpenFresh = L.preOpen?.filter(id => ids.includes(id)) || [];
+      // Input handler ticks immediately, before the clicked panel opens:
+      // locking preOpen then would lock HUD baseline. Wait 1s for a fresh
+      // panel to appear; only then lock the pre-open panel itself.
+      const lockIds = fresh.length ? fresh :
+        (now - L.lastInputAt <= PANEL_LOCK_INPUT_MS && now - L.lastInputAt >= 1000 ? preOpenFresh : []);
+      if (lockIds.length && now - L.lastInputAt <= PANEL_LOCK_INPUT_MS) {
+        L.lockedIds = lockIds; L.since = now; L.preOpen = [];
         W.__KVPV_PANEL_LOCK_UNTIL = now + 6000;
         W.__KVPV_USER_UI_UNTIL = Math.max(Number(W.__KVPV_USER_UI_UNTIL || 0), now + 6000);
         return;
@@ -237,7 +251,14 @@ __esmLocal6=hook;
   // Hard policy: appearance-auto owns the seven no-touch systems; parallel
   // dispatch must never run its definitions even if a stale toggle enabled
   // them. They stay catalog-only in the red-dot module.
-  function noTouch(d) { return String(d?.id ?? '').startsWith('appearance_auto_'); }
+  function noTouch(d) {
+    if (String(d?.id ?? '').startsWith('appearance_auto_')) return true;
+    if ([2301,2311,2321,2331,2721,2081,2071].includes(Number(d?.map??d?.mapId??d?.sceneId))) return true;
+    if ([219,220,221,222,679,24,25].includes(Number(d?.feature??d?.fc??d?.actionId))) return true;
+    const n = String(d?.name ?? d?.label ?? '').normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
+    return /than binh|thoi trang|linh duc|linh ti\b|phi phong|boi duong linh thu|boi duong ngu thu|pho ban linh thu|pho ban thu cuoi|pho server (?:linh thu|thu cuoi|ngu thu)/.test(n);
+  }
 
   function canCapture(d) {
     return d && !noTouch(d) && d.verified === true && ['none', 'materials', undefined].includes(d.spend) &&

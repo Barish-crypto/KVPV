@@ -49,9 +49,18 @@ export function initialize(){
   function sharedProfile(kind){
     W.KVPV_SKILL_PACKAGE?.applyToScope?.(kind,farStandoffGoal(kind));
   }
+  let applyRetryTimer=null;
+  function scheduleApplyRetry(){
+    if(applyRetryTimer!==null)return;
+    const schedule=W.setTimeout;if(typeof schedule!=='function')return;
+    applyRetryTimer=schedule(()=>{applyRetryTimer=null;applyProfile();},10000);
+  }
   function applyProfile(){
     const qf=questFirstGate();
     if(!qf.allow){
+      // Initialize ran once before RW owners existed / gate unknown:
+      // retry instead of staying unarmed until the next map hook.
+      scheduleApplyRetry();
       const scope0=W.KVPV_FAR_SCOPE?.status?.();
       const kind0=String(scope0?.kind??'');
       const finishing=(kind0==='PHU'+'_VAN'||kind0===STAGE_KIND)&&scope0?.inside===true&&liveMonsters()>0;

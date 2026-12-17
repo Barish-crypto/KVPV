@@ -164,7 +164,18 @@ export function initialize(){
 
   function initializeAutoPve(){
     if(!actor||actor!==String(W._Ba?._rJ?._O$?.ins?.actorId??'')||W.__KVPV_UNIVERSAL_HALTED)return;
-    startAutoPve();
+    // Defer until remaining-work owners exist: autoPve starting in
+    // initialize before quest/daily/red owners made its first gate reads
+    // unknown and could arm stage progression ahead of quest-first.
+    let tries=0;
+    const attempt=()=>{
+      const ownersReady=!!W.KVPV_QUEST_PRIORITY&&!!__getKVPV1()&&!!__getKVPV4();
+      if(ownersReady||++tries>60){startAutoPve();return;}
+      autoPve.reason='waiting_remaining_work_owners';
+      const schedule=__getKVPV5()?.timers?.setTimeout??W.setTimeout;
+      if(typeof schedule==='function')schedule(attempt,2000);
+    };
+    attempt();
   }
 
   function blankProfile(){return {version:1,actor,updatedAt:0,contexts:[]};}
@@ -306,10 +317,34 @@ __esmLocal1=activity;
     const live=finiteOrNull(W._C?._Mn?._Cn?.currentID);
     const into=finiteOrNull(W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
     const liveOk=live!==null&&live>0,intoOk=into!==null&&into>0;
-    return {id:liveOk?live:intoOk?into:null,
+    const id=liveOk?live:intoOk?into:null;
+    // Scene proof (client audit): isCommonScene fail-opens when cfg is
+    // missing and isInMission is a sticky latch, so neither alone proves
+    // the scene. Proof = cfg exists + currentID=intoSce[0]=curSceneId +
+    // switchState 3; common/mission derive from cfg type (0/35 common),
+    // and a flag/type disagreement is a named stale anomaly.
+    let cfg=null;try{cfg=id?W._ft?._po?.ins?.getCfgById?.(id):null;}catch(_){cfg=null;}
+    const cfgType=cfg?finiteOrNull(cfg[7]):null;
+    const curSceneId=finiteOrNull(W._Ba?._$a?._yo?.ins?.curSceneId);
+    const switchState=finiteOrNull(W._Ba?._$a?.SceneUtil?.switchState??
+      W._Ba?._$a?._yo?.ins?.switchState);
+    const proof=!!cfg&&liveOk&&intoOk&&live===into&&curSceneId===into&&switchState===3;
+    const typeCommon=cfgType===0||cfgType===35;
+    const flagMission=W._Ba?._$a?._yo?.ins?.isInMission===true;
+    const anomaly=cfg&&cfgType!==null&&flagMission===typeCommon&&switchState===3
+      ?'mission_flag_stale_vs_cfg_type':null;
+    return {id,
       scene:finiteOrNull(W._Ba?._$a?.SceneUtil?.curScene),
-      common:W._Ba?._$a?.SceneUtil?.isCommonScene===true,
-      mission:W._Ba?._$a?._yo?.ins?.isInMission===true,
+      name:typeof cfg?.[1]==='string'&&cfg[1]?cfg[1]:null,
+      cfgName:typeof cfg?.[1]==='string'&&cfg[1]?cfg[1]:null,
+      cfgType,curSceneId,switchState,proof,
+      proofReason:proof?'scene_proof_ok':!cfg?'scene_cfg_missing':
+        !(liveOk&&intoOk&&live===into)?'scene_id_mismatch':
+        curSceneId!==into?'cur_scene_id_mismatch':'switch_state_not_3',
+      anomaly,
+      common:cfg&&cfgType!==null?typeCommon:
+        W._Ba?._$a?.SceneUtil?.isCommonScene===true,
+      mission:cfg&&cfgType!==null?!typeCommon:flagMission,
       source:liveOk?'currentID':intoOk?'intoSce':null};
   }
 
@@ -625,12 +660,22 @@ __esmLocal1=activity;
     // Map / scene: label chỉ từ kind đã resolve; tên map native không có
     // nguồn nhẹ đã xác minh nên unknown + lý do, không bịa tên.
     const scope=snap.scope||{},kind=scope.effectiveKind||scope.physical||scope.kind||null;
-    const label=kind&&MAP_LABELS[kind]?MAP_LABELS[kind]:null;
+    // Naming without guessing: far-scope label, else proven cfg name, else
+    // known Tiên Phủ task scene 2241 (client rqEtScene(2241,variant) from
+    // XianFu task Đến), else explicit unknown_scene_<id>_type_<cfgType>.
+    const label=(kind&&MAP_LABELS[kind])||
+      (snap.map?.proof&&snap.map.name?snap.map.name+' #'+snap.map.id+' type'+(snap.map.cfgType??'?'):null)||
+      (snap.map?.id===2241?'Tiên Phủ #2241 type15':null)||
+      (snap.map?.id?'unknown_scene_'+snap.map.id+'_type_'+(snap.map?.cfgType??'unknown'):null);
     if(!label)miss('map.label',kind?'scope_kind_'+kind:'scope_kind_unknown');
-    miss('map.name','native_map_name_not_read');
+    if(!snap.map?.name)miss('map.name',snap.map?.proofReason||'native_map_name_not_read');
     const map={id:snap.map?.id??null,label,labelReason:label?null:
         kind?'scope_kind_'+kind:'scope_kind_unknown',
-      name:null,nameReason:'native_map_name_not_read',
+      name:snap.map?.proof?snap.map.name:null,
+      cfgName:snap.map?.cfgName??null,
+      nameReason:snap.map?.proof?null:'scene_transitioning_'+(snap.map?.proofReason||'unknown'),
+      cfgType:snap.map?.cfgType??null,proof:snap.map?.proof===true,
+      proofReason:snap.map?.proofReason||null,anomaly:snap.map?.anomaly||null,
       sceneType:snap.map?.common?'common':snap.map?.mission?'mission':kind||null,
       scene:snap.map?.scene??null,common:snap.map?.common===true,
       mission:snap.map?.mission===true,source:snap.map?.source??null,
@@ -738,7 +783,10 @@ __esmLocal1=activity;
     try{
       const ui=W._ft?._Y4n?.ins,table=ui?.openTable??ui?._H$t;
       if(ui&&table&&typeof table==='object'){
-        panels.open=Object.keys(table).slice(0,80)
+        // Filter isOpened FIRST, cap after: openTable retains closed
+        // panels, so slice(0,80) before filtering hid high-id open
+        // panels (Phúc Lợi closing root cause).
+        panels.open=Object.keys(table)
           .filter(id=>{try{return ui.isOpened?.(Number(id))===true;}catch(_){return false;}})
           .map(Number).filter(Number.isFinite).slice(0,20);
       }else{panels.unknownReason='ui_open_table_unavailable';
@@ -799,8 +847,10 @@ __esmLocal1=activity;
     ['lilian',()=>W.KVPV_LILIAN_TEAM_REWARDS?.remainingWork?.()],
   ]);
   function remainingWork(options){
+    try{W.KVPV_NO_TOUCH_SCENE?.checkInside?.();}catch(_){}
     const at=Date.now(),current=sessionActor();
-    if(options?.force!==true&&remainingCache.value&&remainingCache.actor===current&&
+    if(options?.force!==true&&remainingCache.value&&remainingCache.value.decision!=='clear'&&
+       remainingCache.actor===current&&
        current===actor&&at-remainingCache.at<1000){
       const cached=JSON.parse(JSON.stringify(remainingCache.value));
       cached.ageMs=Math.max(0,at-remainingCache.at);return cached;
@@ -830,10 +880,16 @@ __esmLocal1=activity;
       }
       const sliceAt=slice.at==null?null:finiteOrNull(slice.at),ageMs=sliceAt===null?null:Math.max(0,at-sliceAt);
       const ttlMs=finiteOrNull(slice.ttlMs);
-      const stale=sliceAt===null||(ttlMs!==null&&ageMs>ttlMs);
-      const quality=slice.quality==='unknown'||stale?'unknown':'ok';
-      const unknownReason=stale?'stale_'+source:
-        textOf(slice.unknownReason,100)||null;
+      // Fail-closed slice validation: invalid ttl/at/actor/quality is
+      // unknown, never ok. Future at beyond clock skew is invalid too.
+      const invalid=!ttlMs||ttlMs<=0||ttlMs>120000?'invalid_ttl_'+source:
+        sliceAt===null||sliceAt>at+5000?'invalid_at_'+source:
+        String(slice.actor??'')!==String(current)?'actor_mismatch_'+source:
+        !['ok','unknown'].includes(slice.quality)?'invalid_quality_'+source:null;
+      const stale=!invalid&&(ageMs>ttlMs);
+      const quality=invalid||slice.quality==='unknown'||stale?'unknown':'ok';
+      const unknownReason=invalid||(stale?'stale_'+source:
+        textOf(slice.unknownReason,100)||null);
       sources[source]={at:sliceAt,ageMs,quality,unknownReason,
         enabled:slice.enabled===true?true:slice.enabled===false?false:null,
         manualOff:slice.manualOff===true?true:slice.manualOff===false?false:null};
@@ -845,6 +901,11 @@ __esmLocal1=activity;
           reason:unknownReason||'remaining_work_unknown'});
         continue;
       }
+      if(slice.items.length>120){
+        pushItem(blocking,{id:source+'_truncated',state:'unknown',
+          reason:'remaining_items_truncated'},source);
+        unknownCount++;missing.push({field:'remainingWork.'+source,reason:'remaining_items_truncated'});
+      }
       for(const item of slice.items.slice(0,120)){
         const state=textOf(item?.state,20);
         if(state==='actionable')pushItem(blocking,item,source);
@@ -853,6 +914,11 @@ __esmLocal1=activity;
           if(item?.nextAt==null||finiteOrNull(item.nextAt)===null){
             pushItem(blocking,{...item,state:'unknown',
               reason:'deferred_without_next_at'},source);unknownCount++;
+          }else if(finiteOrNull(item.nextAt)<=at){
+            // Deferred whose nextAt already passed is due work, not a
+            // reason to clear the gate.
+            pushItem(blocking,{...item,state:'actionable',
+              reason:'deferred_due:'+String(item?.reason||'')},source);
           }else pushItem(deferred,item,source);
         }
         else if(state==='excluded')pushItem(excluded,item,source);

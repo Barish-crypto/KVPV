@@ -364,6 +364,10 @@ export function initialize(){
     attempts:carry?.actor===actor?Number(carry.attempts)||0:0,nativeCastSignals:carry?.actor===actor?Number(carry.nativeCastSignals)||0:0,castRejected:carry?.actor===actor?Number(carry.castRejected)||0:0,selectionRetargets:carry?.actor===actor?Number(carry.selectionRetargets)||0:0,lastSkill:null,lastSkillByCompanion:{pet:null,fuwa:null,ride:null,than_thu:null,mansion:null},skillCastsByCompanion:{pet:Object.create(null),fuwa:Object.create(null),ride:Object.create(null),than_thu:Object.create(null),mansion:Object.create(null),other:Object.create(null)},lastTarget:null,nativeAutoAttempts:0,perCompanion:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0},lastCompanion:null,companionTurn:0,phucOaCursor:0,thanThuCursor:0,rideCursor:0,mansionCursor:0,reasonByCompanion:{pet:'not_checked',fuwa:'not_checked',ride:'not_checked',than_thu:'not_checked',mansion:'not_checked'},rejectedByCompanion:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0},
     sources:{pet:true,fuwa:true,ride:true,than_thu:true,cloak:true,mansion:true},stackBlocked:W.__KVPV_COMPANION_STACK_BLOCKED===true,stackRecoveries:0,stackRecoveredAt:0,
     lastCastAtByCompanion:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0},
+    attemptedByCompanion:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0},
+    dispatchedByCompanion:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0},
+    lastAttemptAtByCompanion:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0},
+    pendingCastByCompanion:{},
     inRangeByCompanion:{pet:null,fuwa:null,ride:null,than_thu:null,mansion:null},
     cooldownWaitByCompanion:{pet:null,fuwa:null,ride:null,than_thu:null,mansion:null}};
 
@@ -958,6 +962,30 @@ __esmLocal10=playerSkill;
   }
 
   function rideSignal(){if(S.enabled)S.nativeCastSignals++;}
+  // combat() returns undefined on a silent native noop, so a cast is only
+  // DISPATCHED when the matching 1039 (targetId,skillId) arrives on that
+  // companion context. Attempts are stamped separately as bot-gate proof.
+  function companionCastSignal(key,targetId,skillId){
+    if(!S.enabled)return;S.nativeCastSignals++;
+    const pending=S.pendingCastByCompanion[key];
+    if(!pending||Number(skillId)!==pending.skillId||String(targetId)!==pending.targetId)return;
+    delete S.pendingCastByCompanion[key];
+    S.dispatchedByCompanion[key]=(S.dispatchedByCompanion[key]||0)+1;
+    S.lastCastAtByCompanion[key]=Date.now();
+    S.lastSkill=pending.skillId;S.lastSkillByCompanion[key]=pending.skillId;
+    if(key in S.perCompanion)S.perCompanion[key]++;
+    const bucket=S.skillCastsByCompanion[key]||(S.skillCastsByCompanion[key]=Object.create(null));
+    bucket[pending.skillId]=(Number(bucket[pending.skillId])||0)+1;
+  }
+  const signalBound=new Map();
+  function bindCastSignal(key,ctx){
+    if(signalBound.get(key)===ctx)return;
+    const old=signalBound.get(key);
+    if(old&&signalBound.get(key+'Handler'))old.off?.(1039,S,signalBound.get(key+'Handler'));
+    if(!ctx||typeof ctx.on!=='function'){signalBound.delete(key);return;}
+    const handler=(targetId,skillId)=>companionCastSignal(key,targetId,skillId);
+    ctx.on(1039,S,handler);signalBound.set(key,ctx);signalBound.set(key+'Handler',handler);
+  }
 __esmLocal12=rideSignal;
 
 
@@ -1101,7 +1129,7 @@ __esmLocal17=dispatchRoad;
         try{
           if(rttRestore===null)rttRestore=selector._rtt;
           selector._rtt=[basic.row,...(rttRestore??[]).filter(row=>row!==basic.row)];
-          if(selector.onlyCommon===true){selector.onlyCommon=false;onlyCommonRestore=true;}
+          if(onlyCommonRestore===null)onlyCommonRestore=selector.onlyCommon===true;selector.onlyCommon=false;
           forcedPreview=true;
           preview={id:basic.id,boundary:false,waitMs:null,forced:true};
         }catch(e){
@@ -1121,7 +1149,7 @@ __esmLocal17=dispatchRoad;
         try{
           rttRestore=selector._rtt;
           selector._rtt=[own.row,...(rttRestore??[]).filter(row=>row!==own.row)];
-          selector.onlyCommon=false;onlyCommonRestore=true;
+          if(onlyCommonRestore===null)onlyCommonRestore=selector.onlyCommon===true;selector.onlyCommon=false;
           forcedPreview=true;
           preview={id:own.id,boundary:false,waitMs:null,forced:true};
         }catch(e){
@@ -1140,7 +1168,7 @@ __esmLocal17=dispatchRoad;
         try{
           if(rttRestore===null)rttRestore=selector._rtt;
           selector._rtt=[basic.row,...(rttRestore??[]).filter(row=>row!==basic.row)];
-          if(selector.onlyCommon===true){selector.onlyCommon=false;onlyCommonRestore=true;}
+          if(onlyCommonRestore===null)onlyCommonRestore=selector.onlyCommon===true;selector.onlyCommon=false;
           forcedPreview=true;
           preview={id:basic.id,boundary:false,waitMs:null,forced:true};
         }catch(e){
@@ -1157,7 +1185,7 @@ __esmLocal17=dispatchRoad;
       try{
         if(rttRestore===null)rttRestore=selector._rtt;
         selector._rtt=[own.row,...(rttRestore??[]).filter(row=>row!==own.row)];
-        if(selector.onlyCommon===true){selector.onlyCommon=false;onlyCommonRestore=true;}
+        if(onlyCommonRestore===null)onlyCommonRestore=selector.onlyCommon===true;selector.onlyCommon=false;
         forcedPreview=true;
         preview={id:own.id,boundary:false,waitMs:null,forced:true};
       }catch(e){
@@ -1172,7 +1200,7 @@ __esmLocal17=dispatchRoad;
         try{
           if(rttRestore===null)rttRestore=selector._rtt;
           selector._rtt=[own.row,...(rttRestore??[]).filter(row=>row!==own.row)];
-          if(selector.onlyCommon===true){selector.onlyCommon=false;onlyCommonRestore=true;}
+          if(onlyCommonRestore===null)onlyCommonRestore=selector.onlyCommon===true;selector.onlyCommon=false;
           forcedPreview=true;
           preview={id:own.id,boundary:false,waitMs:null,forced:true};
         }catch(e){
@@ -1238,15 +1266,12 @@ __esmLocal17=dispatchRoad;
     try{if(typeof combat?.combat==='function')castResult=combat.combat(selected,0,castKind);}
     catch(e){if(blockOnStackError(e,'native_combat_'+key+'_'+selected))return;throw e;}
     rateObserve(castResult);
-    // A rejected cast never started a server cooldown, so recording it here
-    // made the 5% gate block the same skill for cd*0.05 ms — up to 1.5 s on a
-    // 30 s skill — for a cast that never happened. rateObserve already backs
-    // off +30 ms per rejection (cap 300 ms), which is the correct throttle.
     if(castResult!==false){
-      if(key in S.lastCastAtByCompanion)S.lastCastAtByCompanion[key]=Date.now();
+      // Attempted (bot gate / cooldownObserve) != dispatched (1039).
+      S.attemptedByCompanion[key]=(S.attemptedByCompanion[key]||0)+1;
+      S.lastAttemptAtByCompanion[key]=Date.now();
+      S.pendingCastByCompanion[key]={skillId:selected,targetId:identity(destination),at:Date.now()};
       cooldownObserve(selected);
-      const bucket=S.skillCastsByCompanion[key]||(S.skillCastsByCompanion[key]=Object.create(null));
-      bucket[selected]=(Number(bucket[selected])||0)+1;
     }
     if(key==='fuwa'&&phucOaFocus.skillId>0&&selected===phucOaFocus.skillId&&castResult!==false){
       phucOaFocus.readyAt=Date.now()+(Number.isFinite(Number(phucOaFocus.cooldownMs))?Number(phucOaFocus.cooldownMs):14000);
@@ -1263,15 +1288,15 @@ __esmLocal17=dispatchRoad;
 
       if(key==='mansion')S.mansionAttempts++;if(castResult===false){S.castRejected++;if(key in S.rejectedByCompanion)S.rejectedByCompanion[key]++;}S.attempts++;S.lastSkill=selected;S.lastSkillByCompanion[key]=selected;S.lastTarget=identity(destination);
 
-      if(key in S.perCompanion){S.perCompanion[key]++;S.lastCompanion=key;}
-      S.reason=key+'_native_cast';
+      S.lastCompanion=key;
+      S.reason=castResult===false?key+'_cast_rejected':key+'_cast_attempted_awaiting_1039';
 
     }finally{
       if(key in S.reasonByCompanion)S.reasonByCompanion[key]=S.reason;
       if(key in S.inRangeByCompanion)S.inRangeByCompanion[key]=diagInRange;
       if(key in S.cooldownWaitByCompanion)S.cooldownWaitByCompanion[key]=diagCooldownWaitMs;
       if(rttRestore!==null&&selector){try{selector._rtt=rttRestore;}catch(_){__getKVPV4()?.diagnostics?.record?.(_);}}
-      if(onlyCommonRestore!==null&&selector){try{selector.onlyCommon=true;}catch(_){__getKVPV4()?.diagnostics?.record?.(_);}}
+      if(onlyCommonRestore!==null&&selector){try{selector.onlyCommon=onlyCommonRestore;}catch(_){__getKVPV4()?.diagnostics?.record?.(_);}}
     }
   }
 __esmLocal18=follow;
@@ -1313,16 +1338,41 @@ __esmLocal19=unbind;
       let present=null;
       try{const ctx=prop(S.role,ctxKey);present=S.role?live(ctx)&&Number(prop(ctx,'type'))===type:null;}
       catch(_){present=null;}
+      let selectorRowIds=null,familyIds=null;
+      try{const ctx=prop(S.role,ctxKey),sel=component(ctx,'_Eet');
+        selectorRowIds=[...(sel?._rtt??[]),...(sel?._wet??[])].map(r=>Number(r?.[0])).filter(id=>id>0).slice(0,32);
+        familyIds=key==='fuwa'?[...PHUCOA_SKILL_IDS]:key==='ride'?[...MOUNT_SKILL_IDS]:
+          key==='than_thu'?[...THAN_THU_SKILL_IDS]:key==='pet'?[8012,4001]:selectorRowIds;
+      }catch(_){selectorRowIds=null;}
       lanes[key]={type,present,enabled:S.sources[key]!==false,
-        casts:S.perCompanion[key]||0,rejected:S.rejectedByCompanion[key]||0,
+        casts:S.dispatchedByCompanion[key]||0,attempted:S.attemptedByCompanion[key]||0,
+        dispatched:S.dispatchedByCompanion[key]||0,
+        selectorRowIds,familyIds,
+        noRowsReason:present===false?'context_absent':
+          selectorRowIds&&familyIds&&!selectorRowIds.some(id=>familyIds.includes(id))?
+            'no_rows_for_family':null,
+        nativeDue:'unknown',serverCooldown:'unknown',botGate:S.reasonByCompanion[key]||null,
+        rejected:S.rejectedByCompanion[key]||0,
         lastSkill:S.lastSkillByCompanion[key]??null,
         lastCastAt:Number(S.lastCastAtByCompanion[key])||null,
+        lastAttemptAt:Number(S.lastAttemptAtByCompanion[key])||null,
         reason:S.reasonByCompanion[key]||null,
         inRange:S.inRangeByCompanion[key]??null,
         cooldownWaitMs:S.cooldownWaitByCompanion[key]??null,
         approachDistance:(key==='pet'||key==='fuwa')?(S.approachDistance[key]??null):null,
         approachReason:(key==='pet'||key==='fuwa')?(S.approachReason[key]||null):null};
     }
+    // Phi Phong cloak: owner6 / type13 cloakContext rows, never the
+    // player selector. Absent context vs present-with-no-3901..3925 rows
+    // are different reasons.
+    try{const ctx=prop(S.role,'cloakContext'),sel=component(ctx,'_Eet');
+      const rows=[...(sel?._rtt??[]),...(sel?._wet??[])].map(r=>Number(r?.[0])).filter(id=>id>0);
+      const ids=rows.filter(id=>id>=3901&&id<=3925);
+      lanes.cloak={type:13,present:S.role?live(ctx)&&Number(prop(ctx,'type'))===13:null,
+        enabled:S.sources.cloak!==false,selectorRowIds:rows.slice(0,32),ids,
+        reason:!ctx?'cloak_context_absent':!ids.length?'cloak_context_no_3901_3925_rows':'cloak_rows_present',
+        lastSkill:null,lastCastAt:null};
+    }catch(_){lanes.cloak={type:13,present:null,ids:[],reason:'cloak_context_unknown'};}
     return {enabled:S.enabled===true,reason:S.reason||null,lastError:S.lastError||'',
       continuous:S.continuous===true,lanes};
   }
@@ -1343,6 +1393,11 @@ __esmLocal19=unbind;
     if(role!==S.role){unbind();S.role=role;role?.on?.(1039,S,onPlayerCast);}
 
     setRide(prop(role,'rideContext')??null);const mansionContext=prop(role,'mansionContext')??null;setMansion(mansionContext);keepMansionVisible(mansionContext);
+    bindCastSignal('pet',prop(role,'petContext')??null);
+    bindCastSignal('fuwa',prop(role,'fuwaContext')??null);
+    bindCastSignal('ride',prop(role,'rideContext')??null);
+    bindCastSignal('than_thu',prop(role,'rideContext')??null);
+    bindCastSignal('mansion',mansionContext);
     if(inRoad()&&owned()&&W._Ba?._rJ?._O$?.ins?.isDead!==true)dispatchRoad(role,component(role,'_Het')?.target);
     else if(!withStatus&&(scope()||globalScope(role))&&owned())dispatchNativeCompanions(role,component(role,'_Het')?.target);
 

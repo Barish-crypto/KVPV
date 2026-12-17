@@ -114,7 +114,7 @@ test('context() schema: map/activity/quest/target/self/ring/skills/companions/le
   assert.equal(ctx.map.id, 2201);
   assert.equal(ctx.map.label, 'Thiên Quan');
   assert.equal(ctx.map.name, null, 'native map name is unknown, never invented');
-  assert.equal(ctx.map.nameReason, 'native_map_name_not_read');
+  assert.equal(ctx.map.nameReason, 'scene_transitioning_scene_cfg_missing');
   assert.equal(ctx.map.sceneType, 'mission');
   assert.equal(ctx.activity.kind, 'DAILY_FIGHT');
   assert.equal(ctx.quest.task.name, 'Đạt cấp 101');
@@ -243,7 +243,7 @@ test('08/50 contextDiag + last-cast stamps, no cast/gate change markers', () => 
   assert.match(s08, /function contextDiag\(\)/);
   assert.match(s08, /ST\.lastThId=Number\(id\)/);
   assert.match(s08, /ST\.lastBasicId=Number\(id\)/);
-  assert.match(s08, /cloakIllusionId\(Number\(id\)\)\)\{ST\.lastCloakId=Number\(id\);ST\.lastCloakAt=stamp;\}/);
+  assert.match(s08, /cloakIllusionId\(Number\(id\)\)\)\{ST\.lastCloakAttemptId=Number\(id\);ST\.lastCloakAttemptAt=stamp;\}/);
   assert.match(s08, /status,contextDiag,report/);
   assert.match(s08, /goalReason:farRing\?null:'not_far_ring_scope'/);
   const s50 = read('esm/modules/50-companion-combat.mjs');

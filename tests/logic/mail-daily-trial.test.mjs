@@ -47,6 +47,9 @@ const baseBa = () => ({
   _rJ: { _O$: { ins: { actorId: ACTOR, isDead: false, copper: 0, ingot: 0 } } },
   _$a: { SceneUtil: { isCommonScene: true, curScene: 1 }, _yo: { ins: { isInMission: false } } },
   _Co: { _Mo: { ins: { auto: false } } },
+  _cm: { _q3t: { ins: { getHasTeams: () => false, roomId: 0 } }, _vJ: { ins: { isHaveRoom: false } } },
+  _of: { _x_t: { ins: { haveTeam: false } } },
+  _Ic: { _aQ: { ins: { getBagLeftNumById: () => 10 } } },
 });
 const load = async name => {
   const mod = await import(pathToFileURL(path.join(ROOT, 'esm/modules', name)).href + '?v=' + (++seq));
@@ -171,11 +174,11 @@ test('trial: candidates excludeReason per dungeon + no-action names first remain
   const api = globalThis.KVPV_DAILY_TRIAL;
   const byId = new Map(api.status().dungeons.map(d => [d.id, d.excludeReason]));
   assert.equal(byId.get(2051), 'feature_not_shown');
-  assert.equal(byId.get(2061), 'feature_closed');
-  assert.equal(byId.get(2721), 'unknown_times_row');
-  assert.equal(byId.get(2071), 'task_locked');
-  assert.equal(byId.get(2081), 'invalid_level');
-  assert.equal(byId.get(2301), 'no_remaining');
+  assert.equal(byId.get(2061), 'feature_shown_not_open');
+  assert.equal(byId.get(2721), 'no_touch_scene');
+  assert.equal(byId.get(2071), 'no_touch_scene');
+  assert.equal(byId.get(2081), 'no_touch_scene');
+  assert.equal(byId.get(2301), 'no_touch_scene');
   assert.equal(api.status().reason, 'no_available_challenge:2051:feature_not_shown');
   assert.equal(api.status().firstExcluded.id, 2051);
   api.stop();

@@ -1,6 +1,9 @@
 /* ===== KVPV SRC =====
  * Thí luyện hằng ngày. KVPV_DAILY_TRIAL.
- * Sổ map: 2051/22, 2061/23, 2721/679, 2071/25, 2081/24, 2301/219, 2331/222, 2321/221, 2311/220, 2341/223.
+ * Allowlist duy nhất: 2051/22, 2061/23, 2341/223. Bảy map cấm no-touch
+ * 2301/219 Thần Binh, 2311/220 Linh Dực, 2321/221 Thời Trang, 2331/222
+ * Linh Tí, 2721/679 Phi Phong, 2081/24 Linh Thú, 2071/25 Ngự Thú chỉ còn
+ * trong roster để báo excluded no_touch_scene — không attempt/lease/cheer.
  * Không quét trả phí và không cổ vũ bằng KNB. Cổ vũ tiền đồng vẫn được xét.
  * Nút tự cổ vũ KNB của client ở cảnh loại 4 và 10 bị tắt khi đang bật.
  * Poll 1 giây, làm mới sổ 30 giây, timeout vào 25 giây. Vào phó bản đi qua model _sst._ist và rpc _sst._Cht, có lease cảnh.
@@ -141,6 +144,26 @@ export function initialize(){
   const roster=[[2051,22],[2061,23],[2721,679],[2071,25],[2081,24],
 
     [2301,219],[2331,222],[2321,221],[2311,220],[2341,223]];
+  const ALLOWED_MAPS=new Set([2051,2061,2341]);
+  const FORBIDDEN_MAPS=new Set([2301,2311,2321,2331,2721,2081,2071]);
+  const isForbidden=id=>FORBIDDEN_MAPS.has(Number(id));
+  let lastNoTouchExitAt=0;
+  function cancelNoTouch(verdict){
+    const inside=isForbidden(currentMap());
+    if(S.pending&&(isForbidden(S.pending.id)||inside)){
+      note('NO-TOUCH-CANCEL-PENDING',{id:S.pending.id,map:currentMap(),
+        reason:verdict?.reason||'no_touch_scene'});
+      S.pending=null;S.phase='WAITING';
+    }
+    if(inside||isForbidden(S.pending?.id)){
+      S.reason='no_touch_scene_exit';release();
+      const now=Date.now();
+      if(now-lastNoTouchExitAt>=5000){lastNoTouchExitAt=now;
+        try{rpc()?.rqEtScene?.(0,1);}catch(_){}}
+      return true;
+    }
+    return false;
+  }
 
   const C={enabled:true,paidSweep:false,pollMs:1000,refreshMs:30000,entryTimeoutMs:25000,sweepTimeoutMs:15000,
     exitRetryMs:15000,exitMaxTries:6,returnTimeoutMs:60000};
@@ -192,12 +215,18 @@ __esmLocal9=note;
 __esmLocal10=row;
 
 
-  function taskAllows(id){
-
+  function taskLockTarget(){
     const task=W._Ba?._zIt?._FIt?.ins?.taskInfo?.[0],lock=W._ft?.DungTaskLock?.ins;
-
-    return !lock?.isLockTask?.(task)||Number(lock.getCfgByTaskId?.(task)?.[1])===id;
-
+    if(!lock?.isLockTask?.(task))return null;
+    const target=Number(lock.getCfgByTaskId?.(task)?.[1]);
+    return Number.isSafeInteger(target)&&target>0?target:null;
+  }
+  function taskAllows(id){
+    if(isForbidden(id))return false;
+    const target=taskLockTarget();
+    // Quest lock pointing into a forbidden dungeon never authorizes it;
+    // allowed maps stay task-locked (no attempt/lease) until lock clears.
+    return target===null||target===id;
   }
 __esmLocal11=taskAllows;
 
@@ -206,7 +235,8 @@ __esmLocal11=taskAllows;
 
     const r=row(id),open=W._Ba?._Do?._Ho?.inst;
 
-    const d={id,feature,level:Number(r?.[1]),remaining:Number(r?.[6]),sweeps:Number(r?.[8]),
+    const d={id,feature,allowed:ALLOWED_MAPS.has(id),forbidden:isForbidden(id),
+      level:Number(r?.[1]),remaining:Number(r?.[6]),sweeps:Number(r?.[8]),
 
       spentSweeps:Number(r?.[10]),known:Array.isArray(r),
 
@@ -218,11 +248,11 @@ __esmLocal11=taskAllows;
 
     const k=key(d,'challenge');d.attempts=Number(S.entryAttempts[k]||0);d.nextRetryAt=Number(S.entryNextAt[k]||0);d.sent=S.sent.has(k);
 
-    d.excludeReason=!d.known?'unknown_times_row':!d.shown?'feature_not_shown':!d.featureOpen?'feature_closed'
+    d.shownNotOpen=d.shown&&!d.featureOpen;d.excludeReason=d.forbidden?'no_touch_scene':!d.allowed?'not_allowlisted':!d.known?'unknown_times_row':!d.shown?'feature_not_shown':d.shownNotOpen?'feature_shown_not_open':!d.featureOpen?'feature_closed'
 
       :!Number.isFinite(d.remaining)?'unknown_remaining':d.remaining<=0?'no_remaining'
 
-      :!(Number.isSafeInteger(d.level)&&d.level>0)?'invalid_level':!d.taskAllowed?'task_locked'
+      :!(Number.isSafeInteger(d.level)&&d.level>0)?'invalid_level':!d.taskAllowed?(isForbidden(taskLockTarget())?'task_locked_no_touch_scene':'task_locked')
 
       :d.sent?'already_sent_today':d.attempts>=3?'entry_attempt_cap'
 
@@ -255,7 +285,7 @@ __esmLocal14=key;
 
     const manager=W._ft?._Y4n?.ins;
 
-    for(const id of Object.keys(manager?.openTable||manager?._H$t||{}).slice(0,80)){
+    for(const id of Object.keys(manager?.openTable||manager?._H$t||{})){
 
       const panel=manager?.getPanelById?.(Number(id))||manager?.getDialogById?.(Number(id));
 
@@ -291,12 +321,19 @@ __esmLocal14=key;
   // Pho Ban panel is open and the user is not using the UI. Deferred (not
   // dropped) while the user is active; expires after 120s.
   function tryScrollRecovery(){
-
+    // Verify a prior scroll after a delay, only while panel still open.
+    if(S.lastScroll&&S.lastScroll.verified===null&&Date.now()>=Number(S.lastScroll.verifyAfterAt||0)){
+      const panel=phoBanPanel(),list=panel?.p_ls;
+      if(panel&&list){const idx=list.startIndex??null;
+        S.lastScroll.verified=idx!==null&&Number(idx)<=S.lastScroll.targetIndex;
+        S.lastScroll.verifyStartIndex=idx;note('SCROLL-RECOVERY-VERIFY',S.lastScroll);}
+      else S.lastScroll.verified=false;
+    }
     const q=S.pendingScroll;if(!q)return;
 
     if(Date.now()-q.at>120000){note('SCROLL-RECOVERY-EXPIRED',{id:q.id,reason:q.reason});S.pendingScroll=null;return;}
 
-    if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return;
+    if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)||Date.now()<Number(W.__KVPV_PANEL_LOCK_UNTIL||0))return;
 
     const panel=phoBanPanel();if(!panel)return;
 
@@ -306,7 +343,12 @@ __esmLocal14=key;
 
     if(S.scrollDone.has(q.signature)){S.pendingScroll=null;return;}
 
-    const found=data.findIndex(r=>Number(r?.[0])===q.id),target=found>=0?found:0;
+    const found=data.findIndex(r=>Number(r?.[0])===q.id);
+    if(found<0){note('SCROLL-RECOVERY-ROW-MISSING',{id:q.id,reason:q.reason});
+      S.scrollDone.add(q.signature);S.pendingScroll=null;
+      S.lastScroll={at:Date.now(),id:q.id,targetIndex:null,found:false,verified:false,reason:'scroll_row_missing_no_scroll0'};
+      return;}
+    const target=found;
 
     const snap=()=>({startIndex:list.startIndex??null,scrollValue:list.scrollBar?.value??list._scrollBar?.value??null,selectedIndex:list.selectedIndex??null});
 
@@ -314,7 +356,7 @@ __esmLocal14=key;
 
     S.scrollDone.add(q.signature);S.pendingScroll=null;
 
-    S.lastScroll={at:Date.now(),id:q.id,targetIndex:target,found:found>=0,reason:q.reason,before,after};
+    S.lastScroll={at:Date.now(),id:q.id,targetIndex:target,found:true,reason:q.reason,before,after,verified:null,verifyAfterAt:Date.now()+1000};
 
     note('SCROLL-RECOVERY',S.lastScroll);
 
@@ -413,12 +455,12 @@ __esmLocal20=finish;
 
   
 
-  function ended(){const p=S.pending;if(p?.kind==='challenge'&&p.entered&&currentMap()===p.id){p.resultAt=Date.now();note('NATIVE-BATTLE-END',p.id);}}
+  function ended(){if(cancelNoTouch())return;const p=S.pending;if(p?.kind==='challenge'&&p.entered&&currentMap()===p.id){p.resultAt=Date.now();note('NATIVE-BATTLE-END',p.id);}}
   function copyTimes(){if(!C.enabled)return;const at=Date.now();if(at-S.lastCopyHook<250)return;S.lastCopyHook=at;const later=W.setTimeout;if(typeof later==='function')S.copyTimer=later(()=>{S.copyTimer=null;tick();});}
 __esmLocal21=ended;
 
 
-  function chooseTarget(){if(Date.now()-S.lastTarget<3000)return;
+  function chooseTarget(){if(isForbidden(currentMap()))return;if(Date.now()-S.lastTarget<3000)return;
 
     const me=W._C?._Ba?.instance?.getRole?.(Number(actor)),combat=me?.getComponent?.(W._d?._Yct?._Het);
 
@@ -459,7 +501,7 @@ __esmLocal30=inspireReply;
 
 
   function cheer(p){
-
+    if(isForbidden(p?.id)||isForbidden(currentMap()))return;
     const c=p.cheer||(p.cheer={pending:null,blocked:false,blockedTypes:[],requests:0,confirmed:0,reason:'waiting_data'}),d=cheerData(),now=Date.now();
 
     if(p.resultAt!=null){c.reason='battle_ended';return;}
@@ -496,7 +538,7 @@ __esmLocal30=inspireReply;
 
     const manager=W._ft?._Y4n?.ins,classes=[[W._Ba?._sst?._Rqn,4],[W._Ba?._dat?._PYn,10]];
 
-    for(const id of Object.keys(manager?.openTable||manager?._H$t||{}).slice(0,80)){
+    for(const id of Object.keys(manager?.openTable||manager?._H$t||{})){
 
       const panel=manager?.getPanelById?.(Number(id))||manager?.getDialogById?.(Number(id));
 
@@ -524,7 +566,7 @@ __esmLocal30=inspireReply;
 __esmLocal31=cheer;
 
 
-  function processPending(){const p=S.pending,r=row(p.id),now=Date.now();renew();
+  function processPending(){if(cancelNoTouch())return;const p=S.pending,r=row(p.id),now=Date.now();renew();
 
     if(p.kind==='sweep'){
 
@@ -617,13 +659,14 @@ __esmLocal36=processPending;
 
   function nextAction(){
 
-    const requested=__getKVPV10()?.materialDungeon?.()??__getKVPV6()?.materialDungeon?.();
+    const requestedRaw=__getKVPV10()?.materialDungeon?.()??__getKVPV6()?.materialDungeon?.();
+    const requested=ALLOWED_MAPS.has(Number(requestedRaw))?Number(requestedRaw):null;
 
     const annotated=candidates().map(d=>requested&&d.id!==requested&&!d.excludeReason?{...d,excludeReason:'not_requested_material_dungeon'}:d);
 
-    const list=annotated.filter(d=>d.known&&d.unlocked&&d.taskAllowed&&Number.isSafeInteger(d.level)&&d.level>0);
+    const list=annotated.filter(d=>d.allowed&&!d.forbidden&&d.known&&d.unlocked&&d.taskAllowed&&Number.isSafeInteger(d.level)&&d.level>0);
 
-    let d=annotated.find(x=>!x.excludeReason),kind='challenge',cost=0;
+    let d=annotated.find(x=>x.allowed&&!x.forbidden&&!x.excludeReason),kind='challenge',cost=0;
 
     if(!d&&C.paidSweep){
 
@@ -651,12 +694,35 @@ __esmLocal36=processPending;
 __esmLocal37=nextAction;
 
 
+  // Client rqEtScene false is often temporary (team / mission / bag
+  // fusion tip / 20s send throttle), not a daily refusal. Classify
+  // BEFORE sending so temporary states never burn the attempt cap.
+  // Unknown classification (models missing) defers 21s, also no cap.
+  // Only a clear-preflight false counts toward the 3/day cap.
+  function entryPreflight(){
+    const team=W._Ba?._cm?._q3t?.ins,scene=W._Ba?._$a?._yo?.ins,bag=W._Ba?._Ic?._aQ?.ins;
+    if(team&&(team.getHasTeams?.()===true||Number(team.roomId)>0)||
+       W._Ba?._cm?._vJ?.ins?.isHaveRoom===true||W._Ba?._of?._x_t?.ins?.haveTeam===true)
+      return {state:'blocked',reason:'entry_preflight_team'};
+    if(scene?.isInMission===true||W._Ba?._$a?.SceneUtil?.isCommonScene!==true)
+      return {state:'blocked',reason:'entry_preflight_mission'};
+    if(typeof bag?.getBagLeftNumById==='function'){
+      for(const type of [5,8,14]){const left=Number(bag.getBagLeftNumById(type));
+        if(Number.isFinite(left)&&left<=0)return {state:'blocked',reason:'entry_preflight_bag_fusion_'+type};}
+    }
+    if(S.lastEntrySendAt&&Date.now()-S.lastEntrySendAt<20000)
+      return {state:'blocked',reason:'entry_preflight_throttle_20s',retryAt:S.lastEntrySendAt+21000};
+    if(!team||!scene||typeof bag?.getBagLeftNumById!=='function')
+      return {state:'unknown',reason:'entry_preflight_unknown'};
+    return {state:'clear',reason:'entry_preflight_clear'};
+  }
   function hasPriority(){if(__getKVPV5()?.manual===true)return false;try{
 
     if(__getKVPV11()?.blocks?.('daily_trial')&&!S.pending)return false;
 
     if(!C.enabled||!owned()||user()?.isDead===true||!common()||busy())return false;
 
+    if(isForbidden(currentMap())||isForbidden(S.pending?.id))return false;
     return !!S.pending||!!nextAction().d;
 
   }catch(e){S.lastError=String(e?.message||e);return false;}}
@@ -665,7 +731,7 @@ __esmLocal40=hasPriority;
 
   let lastCentralSync=0;
   function tick(){if(__getKVPV5()?.manual===true)return;try{
-
+    if(cancelNoTouch())return;
     if(__getKVPV1()?.beforeTask?.()===true){S.reason='priority_agree_popup';return;}
 
     if(!C.enabled||!owned()){stop();return;}
@@ -698,11 +764,14 @@ __esmLocal40=hasPriority;
 
     const native=rpc();if(typeof native?.rqEtScene!=='function'||kind==='sweep'&&typeof native.swpCpy!=='function'){S.reason='missing_native_api';release();return;}
 
+    const preflight=entryPreflight();
+    if(preflight.state==='blocked'){S.phase='WAITING';S.reason=preflight.reason;
+      S.nextAt=preflight.retryAt||Date.now()+5000;release();return;}
     if(!reserve()){S.reason='scene_reserved';return;}
 
     const requestKey=key(d,kind);
 
-    const attempt=(S.entryAttempts[requestKey]=Number(S.entryAttempts[requestKey]||0)+1);
+    const attempt=Number(S.entryAttempts[requestKey]||0)+1;
 
     note('CHALLENGE-REQUEST',{id:d.id,level:d.level,cost,attempt});
 
@@ -711,12 +780,22 @@ __esmLocal40=hasPriority;
     // send throttle). Only a true return burns the sent key / pending.
     let sentOk=false,sendError='';
 
+    S.lastEntrySendAt=Date.now();
     try{sentOk=(d.id===2051||d.id===2061)?native.rqEtScene(d.id):native.rqEtScene(d.id,d.level);}
 
     catch(e){sendError=String(e?.message||e);S.lastError=sendError;}
 
+    if(sentOk!==true&&preflight.state!=='clear'){
+      // Unknown classification: defer 21s (past the client 20s throttle),
+      // do not burn the daily attempt cap.
+      const nextRetryAt=Date.now()+21000;
+      S.entryNextAt[requestKey]=nextRetryAt;
+      recordEntryFailure(d,'entry_refused_unknown_defer21',attempt-1,nextRetryAt);
+      S.phase='WAITING';S.reason='entry_refused_unknown_defer21';
+      S.nextAt=Date.now()+3000;release();return;
+    }
     if(sentOk!==true){
-
+      S.entryAttempts[requestKey]=attempt;
       const nextRetryAt=attempt>=3?0:Date.now()+(attempt===1?30000:120000);
 
       S.entryNextAt[requestKey]=nextRetryAt;
@@ -729,6 +808,7 @@ __esmLocal40=hasPriority;
 
     }
 
+    S.entryAttempts[requestKey]=attempt;
     S.sent.add(requestKey);delete S.entryNextAt[requestKey];
 
     S.pending={kind,id:d.id,level:d.level,at:Date.now(),entered:false,beforeSweeps:d.sweeps,beforeSpent:d.spentSweeps,cost,key:requestKey,attempt};
@@ -751,7 +831,8 @@ __esmLocal41=tick;
 
     nextAction:planned.d?{kind:planned.kind,id:planned.d.id,level:planned.d.level,cost:planned.cost}:null,firstExcluded:planned.firstExcluded,dungeons:candidates(),history:S.history.slice(),
 
-    note:'Paid sweep and KNB inspire are off. Free challenges still enter. Copper inspire can still be used.'};}
+    allowedMaps:[...ALLOWED_MAPS],forbiddenMaps:[...FORBIDDEN_MAPS],
+    note:'Paid sweep and KNB inspire are off. Only allowlisted 2051/2061/2341 enter; seven no-touch dungeons excluded. Copper inspire can still be used.'};}
 __esmLocal42=status;
 
 
@@ -782,7 +863,7 @@ __esmLocal45=sync;
 __esmLocal46=start;
 
 
-  W.KVPV_DAILY_TRIAL=Object.freeze({start,stop,status,hasPriority,sync,
+  W.KVPV_DAILY_TRIAL=Object.freeze({start,stop,status,hasPriority,sync,cancelNoTouch,
 
     _handoff:__captureESMFunction((__esmLocal47=(()=>({day:S.day,sent:[...S.sent],entries:S.entries,returns:S.returns,sweepRequests:S.sweepRequests,sweepConfirmed:S.sweepConfirmed,confirmedSweepCost:S.confirmedSweepCost,entryAttempts:{...S.entryAttempts},entryNextAt:{...S.entryNextAt},entryTimeouts:{...S.entryTimeouts},lastFailure:S.lastFailure,lastScroll:S.lastScroll,scrollDone:[...S.scrollDone].slice(-50)}))),"_handoff")});start();
 

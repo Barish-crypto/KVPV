@@ -137,6 +137,11 @@ __esmLocal8=attach;
       // Fireworks matches are accumulated for Lễ Hội Pháo Hoa layers:
       // never auto-use them from the quick-use popup.
       const itemName=W._et?.getNameById?.(id)??W._et?.getCfgById?.(id)?.[1]??'';
+      // Reward-choice box/materials (exact IDs): quick-use opening panel
+      // 138 was the live Linh Dực incident opener. Never press Use.
+      if(W.KVPV_REWARD_GUARD?.check?.(id)?.blocked||
+         [39950155,11430001,11930001,12430001,14230001,10930001,10530001,11430003].includes(id)){
+        S.reason='no_touch_reward_choice_quick_use';return;}
       if(W.KVPV_SMELT_GUARD?.isFireworksItem?.(id,itemName)||
          /que diem|phao hoa/.test(label(itemName))){S.reason='fireworks_match_reserved';return;}
 

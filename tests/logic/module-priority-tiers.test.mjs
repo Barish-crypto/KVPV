@@ -30,12 +30,14 @@ test('every manifest module is in exactly one tier', () => {
   assert.ok(tiers[1].length > 0 && tiers[2].length > 0 && tiers[3].length > 0);
 });
 
-test('tier anchors: timed/combat/red-dot/parallel P1, daily/boss P2, background P3', () => {
+test('tier anchors: timed/combat/red-dot/parallel/RW owners P1, boss P2, background P3', () => {
   for (const f of ['62-event-priority.js', '74-tien-ton-native-auto.js', '75-dragon-boat-auto.js',
     '09-combat-engine.js', '50-companion-combat.js', '02-scene.js', '72-desktop-control.js',
-    '00-spending-policy.js', '22-confirm-popups.js', '01-red-dot-module.js', '01-parallel-actions.js'])
+    '00-spending-policy.js', '22-confirm-popups.js', '01-red-dot-module.js', '01-parallel-actions.js',
+    '01-quest-priority.js', '03-daily-core.js', '20-daily-trial.js', '44-red-navigator.js',
+    '86-xianfu-tasks.js', '88-lilian-team-rewards.js', '43-context-brain.js'])
     assert.equal(bm.tierOf(f), 1, f);
-  for (const f of ['03-daily-core.js', '04-engine.js',
+  for (const f of ['04-engine.js',
     '47-boss-team.js', '48-guild-boss.js', '23-beast-island.js'])
     assert.equal(bm.tierOf(f), 2, f);
   for (const f of ['28-appearance-auto.js', '21-quick-use.js', '42-world-eye.js', '67-login-streak.js'])
@@ -80,7 +82,15 @@ test('start order P1->P3, stop order P3->P1, stable within tier', () => {
   assert.deepEqual(bm.orderByTier(files),
     ['62-event-priority.js', '01-red-dot-module.js', '03-daily-core.js', '21-quick-use.js', '42-world-eye.js']);
   assert.deepEqual(bm.orderByTier(files, true),
-    ['21-quick-use.js', '42-world-eye.js', '03-daily-core.js', '01-red-dot-module.js', '62-event-priority.js']);
+    ['21-quick-use.js', '42-world-eye.js', '01-red-dot-module.js', '03-daily-core.js', '62-event-priority.js']);
   const st = bm.status();
-  assert.deepEqual(st.tiers, {1: 52, 2: 33, 3: 38});
+  assert.deepEqual(st.tiers, {1: 58, 2: 27, 3: 38});
+  // Rank bands: timed10 < cast20 < RW30 < far40; 44 same as red/parallel.
+  assert.ok(bm.priorityOf('62-event-priority.js') < bm.priorityOf('08-range-evidence.js'));
+  assert.ok(bm.priorityOf('50-companion-combat.js') < bm.priorityOf('01-quest-priority.js'));
+  assert.ok(bm.priorityOf('20-daily-trial.js') < bm.priorityOf('11-auto-tianquan.js'));
+  assert.ok(bm.priorityOf('86-xianfu-tasks.js') < bm.priorityOf('12-basic-outside.js'));
+  assert.equal(bm.priorityOf('44-red-navigator.js'), bm.priorityOf('01-red-dot-module.js'));
+  assert.ok(bm.priorityOf('59-road-cadence.js') < bm.priorityOf('12-basic-outside.js'));
+  assert.ok(bm.priorityOf('83-movement-observer.js') < bm.priorityOf('82-move-visual99.js'));
 });
