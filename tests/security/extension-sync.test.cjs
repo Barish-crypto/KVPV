@@ -99,7 +99,7 @@ test('host emits on update and watches disk build (source contract)', () => {
   assert.match(host, /disk!==current\.build[\s\S]{0,200}build\(\)/, 'disk build change -> emit');
   assert.match(host, /type:'syncState'/, 'sync visibility message');
   const bg = fs.readFileSync(path.join(__dirname, '../../edge-addon/background.js'), 'utf8');
-  assert.match(bg, /gameTabCandidates\(await chrome\.debugger\.getTargets\(\)\)/);
+  assert.match(bg, /gameTabCandidates\(await withTimeout\(chrome\.debugger\.getTargets\(\),5000,'getTargets'\)\)/);
   assert.match(bg, /setBadgeText/);
 });
 
