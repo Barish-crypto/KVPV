@@ -935,9 +935,11 @@ __esmLocal10=playerSkill;
     // Exact-expiry wake: a skill due inside the ready window wakes the scan
     // at its due instant (floor 1ms), not at the next 16ms poll phase. The
     // old Math.max(scanMs,...) made the boost dead code at scanMs=100.
-    return nearestReadyMs<=tempo.readyWindowMs
+    const floor=Number(W.__KVPV_PERF_GOVERNOR?.scanFloorMs)||0;
+    if(!S.role)return Math.max(250,floor);
+    return Math.max(floor,nearestReadyMs<=tempo.readyWindowMs
       ?Math.max(1,Math.min(tempo.scanMs,Math.ceil(nearestReadyMs)))
-      :tempo.scanMs;
+      :tempo.scanMs);
   }
 
   function clearScanTimer(){

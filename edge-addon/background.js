@@ -283,6 +283,25 @@ async function pump(){
 
     }catch(e){entry.reason=String(e.message||e).slice(0,300);}})(),PUMP_TAB_TIMEOUT_MS)));
 
+    // Duplicate same-actor tabs double every poller/scan and fight over
+    // the actor: keep the active tab (else first attached), detach rest.
+    try{
+      const byActor=new Map();
+      for(const [tabId,entry] of tabs)
+        for(const b of tabBuilds(entry)){
+          if(!b.actor)continue;
+          if(!byActor.has(b.actor))byActor.set(b.actor,[]);
+          if(!byActor.get(b.actor).includes(tabId))byActor.get(b.actor).push(tabId);
+        }
+      for(const ids of byActor.values()){
+        if(ids.length<2)continue;
+        let keep=ids[0];
+        for(const id of ids){
+          try{const t=await chrome.tabs.get(id);if(t.active){keep=id;break;}}catch(_){}
+        }
+        for(const id of ids)if(id!==keep)await detach(id);
+      }
+    }catch(_){}
   }finally{busy=false;if(pumpAgain||payload!==snapshot){pumpAgain=false;void pump();}}
 
 }

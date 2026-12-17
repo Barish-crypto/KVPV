@@ -19,3 +19,18 @@ test('frontline no-touch reward guard',()=>{
  assert.match(read('esm/modules/01-red-dot-module.mjs'),/frontline_no_touch_reward/);
  assert.match(read('esm/modules/03-daily-core.mjs'),/frontlineRewardBlocked/);
 });
+
+test('frame-budget governor + idle scans + duplicate tab dedupe',()=>{
+ const f93=read('esm/modules/93-freeze-heal.mjs');
+ assert.match(f93,/__KVPV_PERF_GOVERNOR/);
+ assert.match(f93,/scanFloorMs = \[0, 25, 50, 100\]/);
+ assert.match(f93,/PerformanceObserver/); assert.doesNotMatch(f93,/requestAnimationFrame/);
+ const f08=read('esm/modules/08-range-evidence.mjs');
+ assert.match(f08,/__KVPV_PERF_GOVERNOR\?\.scanFloorMs/);
+ assert.match(f08,/idle\?100:0/);
+ const f50=read('esm/modules/50-companion-combat.mjs');
+ assert.match(f50,/if\(!S\.role\)return Math\.max\(250,floor\)/);
+ const bg=read('edge-addon/background.js');
+ assert.match(bg,/Duplicate same-actor tabs/);
+ assert.match(bg,/for\(const id of ids\)if\(id!==keep\)await detach\(id\)/);
+});
