@@ -420,7 +420,7 @@ function stop() {
 }
 
 export function initialize() {
-  const stamp=String(W.KVPV_V1?.build??W.KVPV_V1?.id??'');
+  const stamp=String(W.__KVPV_BUNDLE_BUILD||W.KVPV_V1?.build?.id||W.KVPV_V1?.id||'');
   if (W.KVPV_BOT_MANAGER&&W.__KVPV_BOT_MANAGER_STAMP===stamp&&stamp!=='') return;
   // Hot reload with a new build: stale leases/registry from the old bundle
   // must not block the new one. Same-build re-init keeps live state.

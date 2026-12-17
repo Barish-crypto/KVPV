@@ -121,7 +121,8 @@
     "65-marry-arena.js",
     "90-self-invincibility.js",
     "00-module-scenarios.js",
-    "91-free-tq-rewards.js"
+    "91-free-tq-rewards.js",
+    "93-freeze-heal.js"
   ],
   "counts": {
     "apiFunctions": 902,

@@ -7,7 +7,7 @@ test('online reward refreshes without red dot and panel 31/212 close', () => {
   assert.match(s, /getOnlineReward/);
   assert.match(s, /S\.onlineReward\.pending \|\| \(S\.enabled && owned\(\)\)/);
   const p = read('22-confirm-popups.mjs');
-  assert.match(p, /for\(const id of \[31,212\]\)/);
+  assert.match(p, /for\(const id of \[31,212,96\]\)/);
 });
 test('arena quick only when my rank better, pending expires, flush opponents', () => {
   const s = read('38-reborn-executors.mjs');

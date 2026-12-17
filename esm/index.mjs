@@ -14930,6 +14930,7 @@ export function initializeAll(){
   __safeInit('133',()=>{__initialize133();});
   __safeInit('134',()=>{__initialize134();});
   __safeInit('135',()=>{__initialize135();});
+  __safeInit('138',()=>{__initialize138();});
   globalThis.KVPV_DESKTOP_CONTROL?.sync?.();
   initialized=true;
   return moduleApis;
