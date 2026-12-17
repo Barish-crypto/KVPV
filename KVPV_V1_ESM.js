@@ -1,6 +1,6 @@
 /* KVPV V1 / generated from esm/; edit esm/modules/, not this file. */
 (()=>{
-const __KVPV_V1_BUILD=Object.freeze({"id":"e36286a7db8e","sourceBuild":"ae72e7c82735","release":"1.0.0","recovery":"35-100-observed-ring","rustCore":{"abi":1,"sha256":"119baf0de0ed3730cc050db5bcaf9005881713c911adf6c9eea055b62afa42eb"},"modules":[{"file":"00-account-policy.js","apis":["KVPV_ACCOUNT_POLICY"]},{"file":"00-boss-recovery.js","apis":["KVPV_BOSS_RECOVERY"]},{"file":"00-boss-session.js","apis":["KVPV_BOSS_LOG"]},{"file":"00-bot-manager.js","apis":["KVPV_BOT_MANAGER"]},{"file":"00-combat-metrics.js","apis":["KVPV_COMBAT_METRICS"]},{"file":"00-daily-clock.js","apis":["KVPV_DAILY_CLOCK"]},{"file":"00-far-scope.js","apis":["KVPV_FAR_SCOPE"]},{"file":"00-manual-entry-policy.js","apis":["KVPV_ENTRY_POLICY"]},{"file":"00-material-reserve.js","apis":["KVPV_MATERIAL_RESERVE"]},{"file":"00-preflight.js","apis":["KVPV_CHECK"]},{"file":"00-skill-async-observer.js","apis":["KVPV_SKILL_ASYNC_OBSERVER"]},{"file":"00-skill-pacing.js","apis":["KVPV_SKILL_PACING"]},{"file":"00-spending-policy.js","apis":["KVPV_SPENDING_POLICY"]},{"file":"00-territory-loot.js","apis":["KVPV_TERRITORY_LOOT"]},{"file":"00-thienquan-scope.js","apis":["KVPV_TQ_SCOPE"]},{"file":"00-tq-basic-profile.js","apis":["KVPV_TQ_BASIC_PROFILE"]},{"file":"01-parallel-actions.js","apis":["KVPV_PARALLEL_ACTIONS"]},{"file":"01-quest-priority.js","apis":["KVPV_QUEST_PRIORITY"]},{"file":"01-red-dot-module.js","apis":["KVPV_ADVENTURE","KVPV_RED_DOT","KVPV_RED_DOT_MODULE"]},{"file":"02-scene.js","apis":[]},{"file":"03-daily-core.js","apis":["KVPV_DAILY","KVPV_RED_DOT_TASKS","KVPV_TD925","KVPV_TULA27"]},{"file":"03-timeline.js","apis":[]},{"file":"04-engine.js","apis":["KVPV_ALWAYS923","KVPV_ASYNC_V35","KVPV_AUDIT28","KVPV_BG_RESOURCES","KVPV_BIENTHAN33","KVPV_BOSS92","KVPV_BOSS921","KVPV_BOSS_POSITION","KVPV_BUILD_CLEAN","KVPV_CUONG_HOA","KVPV_DAILY","KVPV_DUC_HON","KVPV_EVENTS9","KVPV_FAST926","KVPV_GEAR36","KVPV_HEALTH34","KVPV_HITRUN1","KVPV_HITRUN_AUTO","KVPV_HITRUN_FIX","KVPV_KHAM_DA_HON","KVPV_LINHLUNG922","KVPV_MAIL_AUTO","KVPV_MAIN_SOLO","KVPV_MATHAN32","KVPV_MATHAN_READY","KVPV_QUEST_ATLAS","KVPV_QUEST_GUARD","KVPV_SMELT25","KVPV_SOLO_EXP30","KVPV_TD925","KVPV_TIANKIEP45","KVPV_TIENVI_AUTO","KVPV_TIEN_PHU","KVPV_TOWER_MANUAL925","KVPV_TQ112","KVPV_TQ113","KVPV_TQ114","KVPV_TQ115","KVPV_TQ117","KVPV_TQ118","KVPV_TQ119","KVPV_TULA26","KVPV_TULA27","KVPV_TU_VUOT","KVPV_TU_VUOT_ASYNC","KVPV_UNIFIED29","KVPV_UNIVERSAL35","KVPV_UNIVERSAL36","KVPV_UPGRADES","KVPV_V121_PERF","KVPV_V123_SURVIVAL","KVPV_V124_EFFICIENCY","KVPV_V125_ORBIT","KVPV_V126_SIGNAL","KVPV_V127_BASIC","KVPV_V129_RANGE","KVPV_V12_COMBAT","KVPV_V8","KVPV_V81","KVPV_V82","KVPV_V83","KVPV_V84","KVPV_V85","KVPV_V86","KVPV_V863","KVPV_V864","KVPV_V865","KVPV_V866","KVPV_V868","KVPV_V870","KVPV_V871","KVPV_V873","KVPV_V874","KVPV_V875","KVPV_V876","KVPV_V877","KVPV_V878","KVPV_V878_STRENGTH","KVPV_V879_FAST","KVPV_V879_STONE","KVPV_V880","KVPV_V881","KVPV_V9","KVPV_V92","KVPV_V921","KVPV_V922","KVPV_V923","KVPV_V924_STAR"]},{"file":"05-event-manager.js","apis":["KVPV_EVENTS13","KVPV_EVENTS24","KVPV_EVENTS25"]},{"file":"06-range.js","apis":[]},{"file":"07-hitrun-compat.js","apis":["KVPV_HITRUN1","KVPV_HITRUN_AUTO"]},{"file":"07-tuyet-hoc.js","apis":[]},{"file":"08-range-evidence.js","apis":["KVPV_SKILL_PACKAGE_PLAYER","KVPV_TQ_BASIC_PROFILE","KVPV_TQ_SINGLE_STRONGEST_TH"]},{"file":"09-boss-unified.js","apis":["KVPV_BOSS_UNIFIED"]},{"file":"09-combat-engine.js","apis":["KVPV_COMBAT_ENGINE"]},{"file":"09-modes.js","apis":["KVPV_MODE"]},{"file":"09-range-keeper310.js","apis":["KVPV_RANGE_KEEP310"]},{"file":"09-tq-ma-than.js","apis":["KVPV_TQ_MA_THAN"]},{"file":"10-experimental-boost.js","apis":["KVPV_EXPERIMENTAL_BOOST"]},{"file":"11-auto-tianquan.js","apis":["KVPV_TQ_AUTO_CONTROL","KVPV_TQ_POSITION_ONLY","KVPV_TQ_SINGLE_STRONGEST_TH"]},{"file":"12-basic-outside.js","apis":["KVPV_BASIC10"]},{"file":"13-transform-skills.js","apis":["KVPV_TRANSFORM10"]},{"file":"14-eight-floor.js","apis":["KVPV_EIGHT_FLOOR"]},{"file":"15-honor-targets.js","apis":["KVPV_HONOR_TARGET"]},{"file":"16-phu-van-th.js","apis":[]},{"file":"16-strongest-team.js","apis":["KVPV_STRONGEST_TEAM"]},{"file":"17-linh-lung-th.js","apis":["KVPV_LINHLUNG_TH"]},{"file":"18-supervisors.js","apis":["KVPV_V111_COMBAT","KVPV_V11_STABLE"]},{"file":"19-account-features.js","apis":["KVPV_ACCOUNT_FEATURES","KVPV_ASYNC928","KVPV_FAST927","KVPV_QUEST929","KVPV_RUNES930","KVPV_RUNE_INLAY931","KVPV_STAR_REWARD932","KVPV_TD925"]},{"file":"20-daily-trial.js","apis":["KVPV_DAILY_TRIAL"]},{"file":"21-quick-use.js","apis":["KVPV_QUICK_USE"]},{"file":"22-confirm-popups.js","apis":["KVPV_CONFIRM_POPUPS"]},{"file":"23-beast-island.js","apis":["KVPV_BEAST_ISLAND"]},{"file":"24-summon-boss.js","apis":["KVPV_SUMMON_BOSS"]},{"file":"25-rune-boss.js","apis":["KVPV_RUNE_BOSS"]},{"file":"26-fabao-fast.js","apis":["KVPV_FABAO_FAST"]},{"file":"27-craft-low.js","apis":["KVPV_CRAFT_LOW"]},{"file":"28-appearance-auto.js","apis":["KVPV_APPEARANCE_AUTO"]},{"file":"29-quest-goals.js","apis":["KVPV_QUEST_GOALS"]},{"file":"30-tienvi-goals.js","apis":["KVPV_TIENVI_GOALS"]},{"file":"31-cuu-tieu-lenh.js","apis":["KVPV_CUU_TIEU_LENH"]},{"file":"31-four-async-scans.js","apis":["KVPV_FOUR_SCANS"]},{"file":"31-map-task-radar.js","apis":["KVPV_MAP_TASK_RADAR"]},{"file":"31-skill-rewards.js","apis":["KVPV_SKILL_REWARDS"]},{"file":"32-combat-stall.js","apis":[]},{"file":"32-xa-menh-lv2-cd0.js","apis":[]},{"file":"33-progress-planner.js","apis":["KVPV_PROGRESS_PLANNER"]},{"file":"34-co-bao-native.js","apis":["KVPV_CO_BAO_NATIVE"]},{"file":"34-fabao-treasure.js","apis":["KVPV_FABAO_TREASURE","KVPV_TREASURE_AUTO"]},{"file":"35-equipment-treasure.js","apis":["KVPV_EQUIPMENT_TREASURE"]},{"file":"37-reborn-goals.js","apis":["KVPV_REBORN_GOALS"]},{"file":"38-reborn-executors.js","apis":["KVPV_REBORN_EXECUTORS"]},{"file":"40-soul-stone-fast.js","apis":["KVPV_SOUL_STONE_FAST"]},{"file":"41-season-rewards.js","apis":["KVPV_SEASON_REWARDS"]},{"file":"42-world-eye.js","apis":["KVPV_WORLD_EYE"]},{"file":"43-context-brain.js","apis":["KVPV_CONTEXT_BRAIN"]},{"file":"44-red-navigator.js","apis":["KVPV_RED_NAVIGATOR"]},{"file":"45-monster-plate.js","apis":["KVPV_MONSTER_PLATE"]},{"file":"46-team-coordinator.js","apis":["KVPV_TEAM_COORDINATOR"]},{"file":"47-boss-team.js","apis":["KVPV_BOSS_TEAM"]},{"file":"48-guild-boss.js","apis":["KVPV_GUILD_BOSS"]},{"file":"49-adventure.js","apis":["KVPV_ADVENTURE"]},{"file":"50-companion-combat.js","apis":["KVPV_COMPANION_COMBAT"]},{"file":"51-demon-king-recovery.js","apis":["KVPV_DEMON_KING_RECOVERY"]},{"file":"52-item-trace.js","apis":["KVPV_ITEM_TRACE"]},{"file":"55-crystal-capture.js","apis":["KVPV_CRYSTAL_CAPTURE"]},{"file":"56-free-treasure.js","apis":["KVPV_FREE_TREASURE"]},{"file":"57-free-daily-bag.js","apis":["KVPV_FREE_DAILY_BAG"]},{"file":"58-idle-daily.js","apis":["KVPV_IDLE_DAILY"]},{"file":"59-road-cadence.js","apis":["KVPV_ROAD_CADENCE"]},{"file":"60-quiz-auto.js","apis":["KVPV_QUIZ_AUTO"]},{"file":"61-peak-chest.js","apis":["KVPV_PEAK_CHEST"]},{"file":"62-event-priority.js","apis":["KVPV_EVENT_PRIORITY"]},{"file":"62-resume-stage.js","apis":[]},{"file":"63-peak-completion.js","apis":["KVPV_PEAK_COMPLETION"]},{"file":"64-eight-chest.js","apis":["KVPV_EIGHT_CHEST"]},{"file":"65-marry-arena.js","apis":["KVPV_MARRY_ARENA"]},{"file":"66-pet-travel.js","apis":["KVPV_PET_TRAVEL"]},{"file":"67-login-streak.js","apis":["KVPV_LOGIN_STREAK"]},{"file":"68-festival-free.js","apis":["KVPV_FESTIVAL_FREE"]},{"file":"69-marry-rewards.js","apis":["KVPV_MARRY_REWARDS"]},{"file":"70-four-worship.js","apis":["KVPV_FOUR_WORSHIP"]},{"file":"71-kiem-khieu-basic.js","apis":["KVPV_KIEM_KHIEU_BASIC"]},{"file":"71-kiem-khieu.js","apis":["KVPV_KIEM_KHIEU"]},{"file":"72-bag-open-session.js","apis":["KVPV_BAG_OPEN_SESSION"]},{"file":"72-desktop-control.js","apis":["KVPV_DESKTOP_CONTROL"]},{"file":"73-frame-click.js","apis":[]},{"file":"74-tien-ton-native-auto.js","apis":["KVPV_TIEN_TON_AUTO"]},{"file":"75-dragon-boat-auto.js","apis":["KVPV_DRAGON_BOAT_AUTO"]},{"file":"79-honghoang-map-ready.js","apis":["KVPV_HONG_MAP_READY"]},{"file":"79-mathan-rage.js","apis":["KVPV_MATHAN_RAGE"]},{"file":"80-diet-tho-hao-auto.js","apis":["KVPV_DIET_THO_HAO_AUTO"]},{"file":"82-move-visual99.js","apis":["KVPV_MOVE_VISUAL99"]},{"file":"83-movement-observer.js","apis":["KVPV_MOVEMENT_OBSERVER"]},{"file":"84-basic310-universal.js","apis":["KVPV_BASIC310_UNIVERSAL"]},{"file":"85-le-hoi-khu-thu-boss.js","apis":[]},{"file":"86-dinh-cao-basic-combo.js","apis":[]},{"file":"86-tien-duyen-dai-chien.js","apis":["KVPV_TIEN_DUYEN_DAI_CHIEN"]},{"file":"86-xianfu-tasks.js","apis":["KVPV_XIANFU_TASKS"]},{"file":"87-crossserver-achievements.js","apis":["KVPV_CROSSSERVER_ACHIEVEMENTS"]},{"file":"88-lilian-team-rewards.js","apis":["KVPV_LILIAN_TEAM_REWARDS"]},{"file":"89-free-daily-sign.js","apis":["KVPV_FREE_DAILY_SIGN"]},{"file":"99-manual-entry.js","apis":["KVPV_MANUAL_ENTRY"]},{"file":"99-z-pb-boss-daily.js","apis":["KVPV_PB_BOSS_DAILY"]},{"file":"90-self-invincibility.js","apis":["KVPV_SELF_INVINCIBILITY"]},{"file":"00-module-scenarios.js","apis":["KVPV_MODULE_SCENARIOS"]},{"file":"91-free-tq-rewards.js","apis":["KVPV_FREE_TQ_REWARDS"]},{"file":"93-freeze-heal.js","apis":["KVPV_FREEZE_HEAL"]}],"embeddedModules":["00-bot-manager.js","00-boss-recovery.js","00-preflight.js","00-daily-clock.js","00-manual-entry-policy.js","00-spending-policy.js","00-account-policy.js","00-far-scope.js","00-thienquan-scope.js","00-combat-metrics.js","00-skill-pacing.js","00-tq-basic-profile.js","00-territory-loot.js","02-scene.js","03-daily-core.js","03-timeline.js","06-range.js","08-range-evidence.js","32-xa-menh-lv2-cd0.js","32-combat-stall.js","43-context-brain.js","49-adventure.js","99-z-pb-boss-daily.js","07-tuyet-hoc.js","09-modes.js","16-phu-van-th.js","72-desktop-control.js","73-frame-click.js","99-manual-entry.js","90-self-invincibility.js","00-module-scenarios.js"],"format":"esm"});window.__KVPV_BUNDLE_BUILD="e36286a7db8e";
+const __KVPV_V1_BUILD=Object.freeze({"id":"2ea81d413b5b","sourceBuild":"4ba521c742f8","release":"1.0.0","recovery":"35-100-observed-ring","rustCore":{"abi":1,"sha256":"119baf0de0ed3730cc050db5bcaf9005881713c911adf6c9eea055b62afa42eb"},"modules":[{"file":"00-account-policy.js","apis":["KVPV_ACCOUNT_POLICY"]},{"file":"00-boss-recovery.js","apis":["KVPV_BOSS_RECOVERY"]},{"file":"00-boss-session.js","apis":["KVPV_BOSS_LOG"]},{"file":"00-bot-manager.js","apis":["KVPV_BOT_MANAGER"]},{"file":"00-combat-metrics.js","apis":["KVPV_COMBAT_METRICS"]},{"file":"00-daily-clock.js","apis":["KVPV_DAILY_CLOCK"]},{"file":"00-far-scope.js","apis":["KVPV_FAR_SCOPE"]},{"file":"00-manual-entry-policy.js","apis":["KVPV_ENTRY_POLICY"]},{"file":"00-material-reserve.js","apis":["KVPV_MATERIAL_RESERVE"]},{"file":"00-preflight.js","apis":["KVPV_CHECK"]},{"file":"00-skill-async-observer.js","apis":["KVPV_SKILL_ASYNC_OBSERVER"]},{"file":"00-skill-pacing.js","apis":["KVPV_SKILL_PACING"]},{"file":"00-spending-policy.js","apis":["KVPV_SPENDING_POLICY"]},{"file":"00-territory-loot.js","apis":["KVPV_TERRITORY_LOOT"]},{"file":"00-thienquan-scope.js","apis":["KVPV_TQ_SCOPE"]},{"file":"00-tq-basic-profile.js","apis":["KVPV_TQ_BASIC_PROFILE"]},{"file":"01-parallel-actions.js","apis":["KVPV_PARALLEL_ACTIONS"]},{"file":"01-quest-priority.js","apis":["KVPV_QUEST_PRIORITY"]},{"file":"01-red-dot-module.js","apis":["KVPV_ADVENTURE","KVPV_RED_DOT","KVPV_RED_DOT_MODULE"]},{"file":"02-scene.js","apis":[]},{"file":"03-daily-core.js","apis":["KVPV_DAILY","KVPV_RED_DOT_TASKS","KVPV_TD925","KVPV_TULA27"]},{"file":"03-timeline.js","apis":[]},{"file":"04-engine.js","apis":["KVPV_ALWAYS923","KVPV_ASYNC_V35","KVPV_AUDIT28","KVPV_BG_RESOURCES","KVPV_BIENTHAN33","KVPV_BOSS92","KVPV_BOSS921","KVPV_BOSS_POSITION","KVPV_BUILD_CLEAN","KVPV_CUONG_HOA","KVPV_DAILY","KVPV_DUC_HON","KVPV_EVENTS9","KVPV_FAST926","KVPV_GEAR36","KVPV_HEALTH34","KVPV_HITRUN1","KVPV_HITRUN_AUTO","KVPV_HITRUN_FIX","KVPV_KHAM_DA_HON","KVPV_LINHLUNG922","KVPV_MAIL_AUTO","KVPV_MAIN_SOLO","KVPV_MATHAN32","KVPV_MATHAN_READY","KVPV_QUEST_ATLAS","KVPV_QUEST_GUARD","KVPV_SMELT25","KVPV_SOLO_EXP30","KVPV_TD925","KVPV_TIANKIEP45","KVPV_TIENVI_AUTO","KVPV_TIEN_PHU","KVPV_TOWER_MANUAL925","KVPV_TQ112","KVPV_TQ113","KVPV_TQ114","KVPV_TQ115","KVPV_TQ117","KVPV_TQ118","KVPV_TQ119","KVPV_TULA26","KVPV_TULA27","KVPV_TU_VUOT","KVPV_TU_VUOT_ASYNC","KVPV_UNIFIED29","KVPV_UNIVERSAL35","KVPV_UNIVERSAL36","KVPV_UPGRADES","KVPV_V121_PERF","KVPV_V123_SURVIVAL","KVPV_V124_EFFICIENCY","KVPV_V125_ORBIT","KVPV_V126_SIGNAL","KVPV_V127_BASIC","KVPV_V129_RANGE","KVPV_V12_COMBAT","KVPV_V8","KVPV_V81","KVPV_V82","KVPV_V83","KVPV_V84","KVPV_V85","KVPV_V86","KVPV_V863","KVPV_V864","KVPV_V865","KVPV_V866","KVPV_V868","KVPV_V870","KVPV_V871","KVPV_V873","KVPV_V874","KVPV_V875","KVPV_V876","KVPV_V877","KVPV_V878","KVPV_V878_STRENGTH","KVPV_V879_FAST","KVPV_V879_STONE","KVPV_V880","KVPV_V881","KVPV_V9","KVPV_V92","KVPV_V921","KVPV_V922","KVPV_V923","KVPV_V924_STAR"]},{"file":"05-event-manager.js","apis":["KVPV_EVENTS13","KVPV_EVENTS24","KVPV_EVENTS25"]},{"file":"06-range.js","apis":[]},{"file":"07-hitrun-compat.js","apis":["KVPV_HITRUN1","KVPV_HITRUN_AUTO"]},{"file":"07-tuyet-hoc.js","apis":[]},{"file":"08-range-evidence.js","apis":["KVPV_SKILL_PACKAGE_PLAYER","KVPV_TQ_BASIC_PROFILE","KVPV_TQ_SINGLE_STRONGEST_TH"]},{"file":"09-boss-unified.js","apis":["KVPV_BOSS_UNIFIED"]},{"file":"09-combat-engine.js","apis":["KVPV_COMBAT_ENGINE"]},{"file":"09-modes.js","apis":["KVPV_MODE"]},{"file":"09-range-keeper310.js","apis":["KVPV_RANGE_KEEP310"]},{"file":"09-tq-ma-than.js","apis":["KVPV_TQ_MA_THAN"]},{"file":"10-experimental-boost.js","apis":["KVPV_EXPERIMENTAL_BOOST"]},{"file":"11-auto-tianquan.js","apis":["KVPV_TQ_AUTO_CONTROL","KVPV_TQ_POSITION_ONLY","KVPV_TQ_SINGLE_STRONGEST_TH"]},{"file":"12-basic-outside.js","apis":["KVPV_BASIC10"]},{"file":"13-transform-skills.js","apis":["KVPV_TRANSFORM10"]},{"file":"14-eight-floor.js","apis":["KVPV_EIGHT_FLOOR"]},{"file":"15-honor-targets.js","apis":["KVPV_HONOR_TARGET"]},{"file":"16-phu-van-th.js","apis":[]},{"file":"16-strongest-team.js","apis":["KVPV_STRONGEST_TEAM"]},{"file":"17-linh-lung-th.js","apis":["KVPV_LINHLUNG_TH"]},{"file":"18-supervisors.js","apis":["KVPV_V111_COMBAT","KVPV_V11_STABLE"]},{"file":"19-account-features.js","apis":["KVPV_ACCOUNT_FEATURES","KVPV_ASYNC928","KVPV_FAST927","KVPV_QUEST929","KVPV_RUNES930","KVPV_RUNE_INLAY931","KVPV_STAR_REWARD932","KVPV_TD925"]},{"file":"20-daily-trial.js","apis":["KVPV_DAILY_TRIAL"]},{"file":"21-quick-use.js","apis":["KVPV_QUICK_USE"]},{"file":"22-confirm-popups.js","apis":["KVPV_CONFIRM_POPUPS"]},{"file":"23-beast-island.js","apis":["KVPV_BEAST_ISLAND"]},{"file":"24-summon-boss.js","apis":["KVPV_SUMMON_BOSS"]},{"file":"25-rune-boss.js","apis":["KVPV_RUNE_BOSS"]},{"file":"26-fabao-fast.js","apis":["KVPV_FABAO_FAST"]},{"file":"27-craft-low.js","apis":["KVPV_CRAFT_LOW"]},{"file":"28-appearance-auto.js","apis":["KVPV_APPEARANCE_AUTO"]},{"file":"29-quest-goals.js","apis":["KVPV_QUEST_GOALS"]},{"file":"30-tienvi-goals.js","apis":["KVPV_TIENVI_GOALS"]},{"file":"31-cuu-tieu-lenh.js","apis":["KVPV_CUU_TIEU_LENH"]},{"file":"31-four-async-scans.js","apis":["KVPV_FOUR_SCANS"]},{"file":"31-map-task-radar.js","apis":["KVPV_MAP_TASK_RADAR"]},{"file":"31-skill-rewards.js","apis":["KVPV_SKILL_REWARDS"]},{"file":"32-combat-stall.js","apis":[]},{"file":"32-xa-menh-lv2-cd0.js","apis":[]},{"file":"33-progress-planner.js","apis":["KVPV_PROGRESS_PLANNER"]},{"file":"34-co-bao-native.js","apis":["KVPV_CO_BAO_NATIVE"]},{"file":"34-fabao-treasure.js","apis":["KVPV_FABAO_TREASURE","KVPV_TREASURE_AUTO"]},{"file":"35-equipment-treasure.js","apis":["KVPV_EQUIPMENT_TREASURE"]},{"file":"37-reborn-goals.js","apis":["KVPV_REBORN_GOALS"]},{"file":"38-reborn-executors.js","apis":["KVPV_REBORN_EXECUTORS"]},{"file":"40-soul-stone-fast.js","apis":["KVPV_SOUL_STONE_FAST"]},{"file":"41-season-rewards.js","apis":["KVPV_SEASON_REWARDS"]},{"file":"42-world-eye.js","apis":["KVPV_WORLD_EYE"]},{"file":"43-context-brain.js","apis":["KVPV_CONTEXT_BRAIN"]},{"file":"44-red-navigator.js","apis":["KVPV_RED_NAVIGATOR"]},{"file":"45-monster-plate.js","apis":["KVPV_MONSTER_PLATE"]},{"file":"46-team-coordinator.js","apis":["KVPV_TEAM_COORDINATOR"]},{"file":"47-boss-team.js","apis":["KVPV_BOSS_TEAM"]},{"file":"48-guild-boss.js","apis":["KVPV_GUILD_BOSS"]},{"file":"49-adventure.js","apis":["KVPV_ADVENTURE"]},{"file":"50-companion-combat.js","apis":["KVPV_COMPANION_COMBAT"]},{"file":"51-demon-king-recovery.js","apis":["KVPV_DEMON_KING_RECOVERY"]},{"file":"52-item-trace.js","apis":["KVPV_ITEM_TRACE"]},{"file":"55-crystal-capture.js","apis":["KVPV_CRYSTAL_CAPTURE"]},{"file":"56-free-treasure.js","apis":["KVPV_FREE_TREASURE"]},{"file":"57-free-daily-bag.js","apis":["KVPV_FREE_DAILY_BAG"]},{"file":"58-idle-daily.js","apis":["KVPV_IDLE_DAILY"]},{"file":"59-road-cadence.js","apis":["KVPV_ROAD_CADENCE"]},{"file":"60-quiz-auto.js","apis":["KVPV_QUIZ_AUTO"]},{"file":"61-peak-chest.js","apis":["KVPV_PEAK_CHEST"]},{"file":"62-event-priority.js","apis":["KVPV_EVENT_PRIORITY"]},{"file":"62-resume-stage.js","apis":[]},{"file":"63-peak-completion.js","apis":["KVPV_PEAK_COMPLETION"]},{"file":"64-eight-chest.js","apis":["KVPV_EIGHT_CHEST"]},{"file":"65-marry-arena.js","apis":["KVPV_MARRY_ARENA"]},{"file":"66-pet-travel.js","apis":["KVPV_PET_TRAVEL"]},{"file":"67-login-streak.js","apis":["KVPV_LOGIN_STREAK"]},{"file":"68-festival-free.js","apis":["KVPV_FESTIVAL_FREE"]},{"file":"69-marry-rewards.js","apis":["KVPV_MARRY_REWARDS"]},{"file":"70-four-worship.js","apis":["KVPV_FOUR_WORSHIP"]},{"file":"71-kiem-khieu-basic.js","apis":["KVPV_KIEM_KHIEU_BASIC"]},{"file":"71-kiem-khieu.js","apis":["KVPV_KIEM_KHIEU"]},{"file":"72-bag-open-session.js","apis":["KVPV_BAG_OPEN_SESSION"]},{"file":"72-desktop-control.js","apis":["KVPV_DESKTOP_CONTROL"]},{"file":"73-frame-click.js","apis":[]},{"file":"74-tien-ton-native-auto.js","apis":["KVPV_TIEN_TON_AUTO"]},{"file":"75-dragon-boat-auto.js","apis":["KVPV_DRAGON_BOAT_AUTO"]},{"file":"79-honghoang-map-ready.js","apis":["KVPV_HONG_MAP_READY"]},{"file":"79-mathan-rage.js","apis":["KVPV_MATHAN_RAGE"]},{"file":"80-diet-tho-hao-auto.js","apis":["KVPV_DIET_THO_HAO_AUTO"]},{"file":"82-move-visual99.js","apis":["KVPV_MOVE_VISUAL99"]},{"file":"83-movement-observer.js","apis":["KVPV_MOVEMENT_OBSERVER"]},{"file":"84-basic310-universal.js","apis":["KVPV_BASIC310_UNIVERSAL"]},{"file":"85-le-hoi-khu-thu-boss.js","apis":[]},{"file":"86-dinh-cao-basic-combo.js","apis":[]},{"file":"86-tien-duyen-dai-chien.js","apis":["KVPV_TIEN_DUYEN_DAI_CHIEN"]},{"file":"86-xianfu-tasks.js","apis":["KVPV_XIANFU_TASKS"]},{"file":"87-crossserver-achievements.js","apis":["KVPV_CROSSSERVER_ACHIEVEMENTS"]},{"file":"88-lilian-team-rewards.js","apis":["KVPV_LILIAN_TEAM_REWARDS"]},{"file":"89-free-daily-sign.js","apis":["KVPV_FREE_DAILY_SIGN"]},{"file":"99-manual-entry.js","apis":["KVPV_MANUAL_ENTRY"]},{"file":"99-z-pb-boss-daily.js","apis":["KVPV_PB_BOSS_DAILY"]},{"file":"90-self-invincibility.js","apis":["KVPV_SELF_INVINCIBILITY"]},{"file":"00-module-scenarios.js","apis":["KVPV_MODULE_SCENARIOS"]},{"file":"91-free-tq-rewards.js","apis":["KVPV_FREE_TQ_REWARDS"]},{"file":"93-freeze-heal.js","apis":["KVPV_FREEZE_HEAL"]}],"embeddedModules":["00-bot-manager.js","00-boss-recovery.js","00-preflight.js","00-daily-clock.js","00-manual-entry-policy.js","00-spending-policy.js","00-account-policy.js","00-far-scope.js","00-thienquan-scope.js","00-combat-metrics.js","00-skill-pacing.js","00-tq-basic-profile.js","00-territory-loot.js","02-scene.js","03-daily-core.js","03-timeline.js","06-range.js","08-range-evidence.js","32-xa-menh-lv2-cd0.js","32-combat-stall.js","43-context-brain.js","49-adventure.js","99-z-pb-boss-daily.js","07-tuyet-hoc.js","09-modes.js","16-phu-van-th.js","72-desktop-control.js","73-frame-click.js","99-manual-entry.js","90-self-invincibility.js","00-module-scenarios.js"],"format":"esm"});window.__KVPV_BUNDLE_BUILD="2ea81d413b5b";
 if(window.KVPV_V1){
 if(window.__KVPV_RUST_CORE_BUILD!=="119baf0de0ed3730cc050db5bcaf9005881713c911adf6c9eea055b62afa42eb"){const encoded=atob("AGFzbQEAAAABGgRgAn9/AX9gAnx8AXxgAXwBf2AEfHx8fAF8AwYFAAECAwAEBQFwAQEBBQMBABAHkwEGBm1lbW9yeQIAGWt2cHZfYWNjb3VudF9wb2xsaW5nX21vZGUAABhrdnB2X2Jvc3NfcmVjb3ZlcnlfcmFuZ2UAAR5rdnB2X2Jvc3NfcmVjb3ZlcnlfcmFuZ2Vfa25vd24AAhdrdnB2X2Jvc3NfcmVjb3ZlcnlfcmluZwADFGt2cHZfcHJlZmxpZ2h0X3JlYWR5AAQKlAIFDgBBAUEAQQIgARsgABsLSgEBfiAAIAEgACAAvSICQgBTGyABIAJC////////////AINCgICAgICAgHh8QoCAgICAgIDw/wBUGyACQn98Qv////////8HVBsLQQEBfiAAvSIBQn98Qv////////8HVCABQv///////////wCDQoCAgICAgIB4fEKAgICAgICA8P8AVCABQn9VcXILawEBfiAAIAEgACAAvSIEQgBTGyABIARC////////////AINCgICAgICAgHh8QoCAgICAgIDw/wBUGyAEQn98Qv////////8HVBsgAqAiACADIAMgA2IbIgMgAyAAIAAgAGIbIgAgAyAAZBsLCgAgASAAcSABRgsAowEEbmFtZQAUE2t2cHZfcnVzdF9jb3JlLndhc20BhQEFABlrdnB2X2FjY291bnRfcG9sbGluZ19tb2RlARhrdnB2X2Jvc3NfcmVjb3ZlcnlfcmFuZ2UCHmt2cHZfYm9zc19yZWNvdmVyeV9yYW5nZV9rbm93bgMXa3Zwdl9ib3NzX3JlY292ZXJ5X3JpbmcEFGt2cHZfcHJlZmxpZ2h0X3JlYWR5AE0JcHJvZHVjZXJzAghsYW5ndWFnZQEEUnVzdAAMcHJvY2Vzc2VkLWJ5AQVydXN0Yx0xLjk5LjEgKDU4Y2Y4ZjljMyAyMDI2LTEwLTEzKQCUAQ90YXJnZXRfZmVhdHVyZXMIKwtidWxrLW1lbW9yeSsPYnVsay1tZW1vcnktb3B0KxZjYWxsLWluZGlyZWN0LW92ZXJsb25nKwptdWx0aXZhbHVlKw9tdXRhYmxlLWdsb2JhbHMrE25vbnRyYXBwaW5nLWZwdG9pbnQrD3JlZmVyZW5jZS10eXBlcysIc2lnbi1leHQ=");const bytes=Uint8Array.from(encoded,c=>c.charCodeAt(0));const exports=new WebAssembly.Instance(new WebAssembly.Module(bytes)).exports;if(typeof exports.kvpv_preflight_ready!=='function'||typeof exports.kvpv_account_polling_mode!=='function'||typeof exports.kvpv_boss_recovery_range!=='function'||typeof exports.kvpv_boss_recovery_range_known!=='function'||typeof exports.kvpv_boss_recovery_ring!=='function')throw Error('Rust/WASM export missing');window.__KVPV_RUST_CORE=Object.freeze({preflightReady:exports.kvpv_preflight_ready,accountPollingMode:exports.kvpv_account_polling_mode,bossRecoveryRange:exports.kvpv_boss_recovery_range,bossRecoveryRangeKnown:exports.kvpv_boss_recovery_range_known,bossRecoveryRing:exports.kvpv_boss_recovery_ring});window.__KVPV_RUST_CORE_BUILD="119baf0de0ed3730cc050db5bcaf9005881713c911adf6c9eea055b62afa42eb";}
 const actor=String(window._Ba?._rJ?._O$?.ins?.actorId??'');
@@ -2269,21 +2269,51 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         hooks: [...set].filter((e) => e.enabled).length
       })); }
     return Object.freeze({ install: install2, remove, status: status4, removeAll, owners }); }
-  function createStageAutoGate({ now = Date.now, canRestore = null } = {}) {
+  function createStageAutoGate({ now = Date.now, canRestore = null, questGate = null, seedHolder = null } = {}) {
     if (typeof now !== "function") throw new TypeError("Invalid stage auto gate options");
     const validOwner = (value) => typeof value === "string" && /^[a-z0-9._:-]{1,64}$/i.test(value);
-    let holder2 = null, expiredHolder = null, generation = 0; const live = () => {
-      if (holder2 && holder2.until <= now()) { expiredHolder = holder2; holder2 = null;
-        const m = expiredHolder.model;
+    let holder2 = null, expiredHolder = null, generation = 0;
+    let lastQuestFirst = null, lastQuestFirstLogAt = 0; function questFirst() {
+      if (typeof questGate !== "function") return { allow: true, decision: "clear", reason: "quest_first_not_injected" };
+      let g = null; try { g = questGate(); } catch (_) { g = null; }
+      if (!g || g.allow !== true || g.decision !== "clear") { const out = { allow: false,
+          decision: String(g?.decision ?? "unknown"),
+          reason: String(g?.reason || (g ? "quest_first_unfinished_quest" : "quest_first_gate_unavailable")),
+          blocking: g?.blocking ?? null, deferred: g?.deferred ?? null,
+          excluded: g?.excluded ?? null
+        }; lastQuestFirst = out; if (now() - lastQuestFirstLogAt >= 3e4) {
+          lastQuestFirstLogAt = now(); try {
+            console.warn("[KVPV QUEST-FIRST] stage-auto true denied:", out.reason);
+          } catch (_) { } } return out; } lastQuestFirst = { allow: true, decision: "clear",
+        reason: String(g.reason || "quest_first_clear"), blocking: g.blocking ?? null,
+        deferred: g.deferred ?? null, excluded: g.excluded ?? null
+      }; return lastQuestFirst; } function clearNativeRetry() { try {
+        const manager = globalThis._Ba?._Co?._Dit?.ins;
+        if (manager && typeof manager._sgt === "function") globalThis.Laya?.timer?.clear?.(manager, manager._sgt);
+      } catch (_) { } }
+    if (seedHolder && validOwner(seedHolder.owner) && typeof seedHolder.value === "boolean") {
+      holder2 = { owner: seedHolder.owner, value: seedHolder.value,
+        priority: Number.isFinite(seedHolder.priority) ? seedHolder.priority : 50,
+        until: now() + Math.max(1e3, Number(seedHolder.expiresInMs) || 15e3),
+        generation: ++generation, model: seedHolder.model ?? null,
+        prevValue: seedHolder.value === false
+      }; } const live = () => { if (holder2 && holder2.until <= now()) {
+        expiredHolder = holder2; holder2 = null; const m = expiredHolder.model;
         if (m && expiredHolder.value === false && expiredHolder.prevValue === true && m.auto === false && (typeof canRestore !== "function" || canRestore(m, expiredHolder.owner) !== false)) {
-          try { m.auto = true; expiredHolder.restoredOnExpiry = true; } catch (_) { } } }
+          const qf = questFirst(); if (!qf.allow) {
+            expiredHolder.questFirstBlocked = qf.reason; clearNativeRetry(); } else try {
+            m.auto = true; expiredHolder.restoredOnExpiry = true; } catch (_) { } } }
       return holder2; };
     function request(model, owner, value, { priority = 50, ttlMs = 15e3, force = false } = {}) {
       if (!model || typeof model !== "object" || !validOwner(owner) || typeof value !== "boolean")
         return { ok: false, reason: "invalid_stage_auto_request" };
       const prio = Number.isFinite(priority) ? Math.max(0, Math.min(100, priority)) : 50;
       const ttl = Number.isFinite(ttlMs) ? Math.max(1e3, Math.min(6e5, ttlMs)) : 15e3;
-      const current = live();
+      if (value === true) { const qf = questFirst(); if (!qf.allow) { try {
+            if (model.auto === true) model.auto = false; } catch (_) { } clearNativeRetry();
+          return { ok: false, reason: qf.reason, questFirst: qf, decision: qf.decision,
+            blocking: qf.blocking, deferred: qf.deferred, excluded: qf.excluded
+          }; } } const current = live();
       if (current && current.owner !== owner && prio <= current.priority) {
         if (current.value === value) return { ok: true, owner, value, changed: false,
           heldBy: current.owner, generation: current.generation
@@ -2292,6 +2322,7 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         }; } const changed = model.auto !== value; if (changed || force) { try {
           model.auto = value; } catch (_) {
           return { ok: false, reason: "stage_auto_write_error" }; } }
+      if (value === false) clearNativeRetry();
       holder2 = { owner, value, priority: prio, until: now() + ttl, generation: ++generation, model, prevValue: changed ? !value : model.auto };
       expiredHolder = null; return { ok: true, owner, value, changed, generation,
         preempted: current && current.owner !== owner ? current.owner : null
@@ -2299,17 +2330,26 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
       if (!current && holder2 === null && expiredHolder?.owner === owner) {
         const saved = expiredHolder; expiredHolder = null;
         if (model && typeof restoreValue === "boolean" && model.auto !== restoreValue && (typeof canRestore !== "function" || canRestore(model, owner) !== false)) {
-          try { model.auto = restoreValue; } catch (_) { return false; } } return true; }
+          if (restoreValue === true && !questFirst().allow) { try {
+              if (model.auto === true) model.auto = false; } catch (_) { } clearNativeRetry();
+            return true; } try { model.auto = restoreValue; } catch (_) { return false; }
+          if (restoreValue === false) clearNativeRetry(); } return true; }
       if (!current || current.owner !== owner) return false; holder2 = null;
       expiredHolder = null;
       if (model && typeof restoreValue === "boolean" && model.auto !== restoreValue && (typeof canRestore !== "function" || canRestore(model, owner) !== false)) {
-        try { model.auto = restoreValue; } catch (_) { return false; } } return true; }
-    function status4() { const current = live(); return current ? { holder: current.owner,
+        if (restoreValue === true && !questFirst().allow) { try {
+            if (model.auto === true) model.auto = false; } catch (_) { } clearNativeRetry();
+          return true; } try { model.auto = restoreValue; } catch (_) { return false; }
+        if (restoreValue === false) clearNativeRetry(); } return true; } function status4() {
+      const current = live(); const base = current ? { holder: current.owner,
         value: current.value, priority: current.priority,
         expiresInMs: Math.max(0, current.until - now())
-      } : { holder: null }; } function reset() { holder2 = null; expiredHolder = null; }
-    return Object.freeze({ request, release: release3, status: status4, reset }); }
-  function initialize15() { __captureESMFunction13(__esmLocal013 = (() => { "use strict";
+      } : { holder: null }; return {
+        ...base, questFirst: lastQuestFirst,
+        lastReason: lastQuestFirst && !lastQuestFirst.allow ? lastQuestFirst.reason : null
+      }; } function reset() { holder2 = null; expiredHolder = null; }
+    return Object.freeze({ request, release: release3, status: status4, reset, questFirstGate: true });
+  } function initialize15() { __captureESMFunction13(__esmLocal013 = (() => { "use strict";
       const W3 = window, NS = W3.KVPV || (W3.KVPV = {});
       const initialActor = String(W3.__KVPV_OWN_ACTOR_ID || "");
       const opts = { enabled: true, leaseMs: 4e3, maxHistory: 60 };
@@ -2325,9 +2365,13 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           ].join(":"); } }); const stageOwnership = createStageOwnership({ now, ttlMs: 15e3 });
       W3.KVPV_STAGE_OWNERSHIP = stageOwnership;
       if (!W3.KVPV_HOOK_CHAIN) W3.KVPV_HOOK_CHAIN = createHookChain();
-      if (!W3.KVPV_STAGE_AUTO) W3.KVPV_STAGE_AUTO = createStageAutoGate({ now,
-        canRestore: () => W3.KVPV_DESKTOP_CONTROL?.stageAllowed?.() !== false && !W3.KVPV_EVENT_PRIORITY?.hold?.()
-      }); function sceneEntryStatus() {
+      if (!W3.KVPV_STAGE_AUTO || W3.KVPV_STAGE_AUTO.questFirstGate !== true) {
+        let seedHolder = null; try { const old = W3.KVPV_STAGE_AUTO?.status?.();
+          if (old?.holder) seedHolder = { ...old, model: W3._Ba?._Co?._Mo?.ins ?? null };
+        } catch (_) { } W3.KVPV_STAGE_AUTO = createStageAutoGate({ now, seedHolder,
+          questGate: () => W3.KVPV_CONTEXT_BRAIN?.farRingGate?.(),
+          canRestore: () => W3.KVPV_DESKTOP_CONTROL?.stageAllowed?.() !== false && !W3.KVPV_EVENT_PRIORITY?.hold?.()
+        }); } function sceneEntryStatus() {
         return { installed: false, locked: false, reason: "", until: null, denied: 0, lastReason: "", lastTarget: null, holds: [] };
       } function entryDecision() { return { allow: true, reason: "not_locked" }; }
       function lockScene() { return sceneEntryStatus(); } function unlockScene() {
@@ -2365,7 +2409,12 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           if (W3.KVPV_EVENT_PRIORITY?.hold?.()) return { ok: false, reason: "event_hold" };
           if (W3.document?.hidden === true) return { ok: false, reason: "hidden" };
           if (W3._Ba?._$a?.SceneUtil?.isCommonScene !== true) return { ok: false, reason: "not_common_scene" };
-          const controller = W3._Ba?._sst?._Cht?.inst;
+          const farScope = W3.KVPV_FAR_SCOPE?.status?.();
+          if (["THIEN_QUAN", "LINH_LUNG", "PHU_VAN"].includes(String(farScope?.kind ?? "")) && farScope?.inside === true) {
+            let g = null; try { g = W3.KVPV_CONTEXT_BRAIN?.farRingGate?.(); } catch (_) {
+              g = null; } if (!g || g.allow !== true || g.decision !== "clear")
+              return { ok: false, reason: String(g?.reason || (g ? "quest_first_unfinished_quest" : "quest_first_gate_unavailable")) };
+          } const controller = W3._Ba?._sst?._Cht?.inst;
           if (!controller || typeof controller.rqEtScene !== "function") return { ok: false, reason: "no_scene_controller" };
           const map = Number(W3._C?._Mn?._Cn?.currentID ?? W3._Ba?._$a?._yo?.ins?.intoSce?.[0]);
           if (!(map > 0)) return { ok: false, reason: "no_map" };
@@ -2813,7 +2862,10 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           if (d.level > a.level) { tvWin(d.level); return; } if (d.level === a.level) {
             tvFail("R\u1EDDi \u1EA3i " + a.level + " m\xE0 server ch\u01B0a t\u0103ng c\u1EA5p \u1EA3i");
           } else { tuVuot.run = null; } } __esmLocal274 = tuVuotObserve;
-        function tuVuotIdle() { if (getKVPV_EVENT_PRIORITY()?.hold?.()) return false;
+        function tuVuotIdle() { const questGate = window.KVPV_CONTEXT_BRAIN?.farRingGate?.();
+          if (!questGate || questGate.allow !== true || questGate.decision !== "clear") {
+            tuVuot.reason = questGate?.reason || "quest_first_gate_unavailable"; return false;
+          } if (getKVPV_EVENT_PRIORITY()?.hold?.()) return false;
           if (window.KVPV?.core?.scene?.can?.("stage") === false) return false;
           if (getKVPV_GEAR36()?.blocking?.()) return false;
           if (!C.enableTuVuot || tuVuot.stopped) return false;
@@ -2826,9 +2878,11 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
             leftAt: 0
           };
           if (window.KVPV?.core?.scene?.acquire?.("stage", "tu-vuot") === false) return false;
-          try {
-            W3.KVPV_STAGE_AUTO?.request?.(d.m, "03-daily-tuvuot", true, { priority: 50, ttlMs: 3e4 });
+          let stageGranted = false; try {
+            stageGranted = W3.KVPV_STAGE_AUTO?.request?.(d.m, "03-daily-tuvuot", true, { priority: 50, ttlMs: 3e4 }) === true;
           } catch (e) { window.KVPV?.core?.scene?.release?.("stage"); throw e; }
+          if (!stageGranted) { window.KVPV?.core?.scene?.release?.("stage");
+            tuVuot.reason = "quest_first_unfinished_quest"; return false; }
           tuVuotSettleClear();
           log("\u2705 T\u1EF1 V\u01B0\u1EE3t b\u1EADt (thua " + tuVuot.failures + " / t\u1ED1i \u0111a 3 l\u1EA7n li\xEAn ti\u1EBFp)");
           return true; } __esmLocal283 = tuVuotIdle; function tuVuotStop() {
@@ -4911,7 +4965,203 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           idleUntil = 0; lastMsg = "";
           Object.keys(due).forEach(__captureESMFunction14(__esmLocal2722 = ((k2) => due[k2] = 0), ""));
           console.log("\u21BB \u0110\xE3 reset tr\u1EA1ng th\xE1i t\xE1c v\u1EE5; ch\u1EC9 red-dot \u0111i\u1EC1u ph\u1ED1i ti\u1EBFp.");
-        } __esmLocal271 = reset; function status4(print = false) {
+        } __esmLocal271 = reset; function remainingWork() {
+          const at = now(), items = [], seen = /* @__PURE__ */ new Set();
+          const add = (id, label, state2, reason, nextAt = null) => { if (seen.has(id)) return;
+            seen.add(id);
+            items.push({ id, label, state: state2, reason, nextAt, owner: "daily" }); };
+          const slice = (quality, unknownReason) => ({ source: "daily", actor: actor2, at,
+            ttlMs: 3e3, enabled: true, manualOff: false, quality, unknownReason, items
+          }); try {
+            add("tuVuot", "Thi\xEAn Quan t\u1EF1 v\u01B0\u1EE3t", "excluded", "far_ring_quest_first_gate");
+            if (job2) add(job2.type, "Daily " + job2.type, "actionable", "current_job_" + (job2.step || "running"));
+            const act = (id, label, reason) => {
+              if (blocked(id)) add(id, label, "deferred", "cooldown_backoff", blocks[id]);
+              else add(id, label, "actionable", reason); };
+            const clock = vnClock2(), minute = clock.h * 60 + clock.min + clock.sec / 60;
+            const windowOf = (slots, days) => { let best = null;
+              for (let off = 0; off <= 7; off++) {
+                if (days && !days.includes((clock.day + off) % 7)) continue;
+                for (const [a, b] of slots) {
+                  const start3 = off * 1440 + a, end = off * 1440 + b;
+                  if (minute >= start3 && minute < end)
+                    return { inside: true, endAt: at + (end - minute) * 6e4 };
+                  if (start3 > minute && (best === null || start3 < best)) best = start3; } }
+              return { inside: false, nextAt: best === null ? null : at + (best - minute) * 6e4 };
+            }; const timed = (id, label, enabled, slots, days, classify) => {
+              if (seen.has(id)) return; if (!enabled) {
+                add(id, label, "excluded", "config_off_policy"); return; }
+              const w = windowOf(slots, days); if (!w.inside) {
+                add(id, label, "deferred", "future_window", w.nextAt); return; } try {
+                classify(w); } catch (e) { add(id, label, "unknown", "remaining_read_error"); }
+            }; const untimed = (id, label, enabled, classify) => { if (seen.has(id)) return;
+              if (!enabled) { add(id, label, "excluded", "config_off_policy"); return; } try {
+                classify(); } catch (e) { add(id, label, "unknown", "remaining_read_error"); }
+            };
+            const waitingOpen = (id, label, w) => add(id, label, "deferred", "waiting_server_open", Math.min(w.endAt, at + 6e4));
+            const daoDays = window.KVPV_DESKTOP_CONTROL?.eventDays?.("dao_nguyen"); timed(
+              "daotri", "\u0110\xE0o Nguy\xEAn Dao Tr\xEC", C.enableDaoTri,
+              [[1140, 1170]], Array.isArray(daoDays) ? daoDays : [0, 1, 3, 4, 5],
+              () => { if (daoState.doneDay === daoDayKey()) {
+                  add("daotri", "\u0110\xE0o Nguy\xEAn Dao Tr\xEC", "done", "done_today");
+                  return; } const d = daoData();
+                if (!d.m) add("daotri", "\u0110\xE0o Nguy\xEAn Dao Tr\xEC", "unknown", "model_missing");
+                else if (d.remaining === null) add("daotri", "\u0110\xE0o Nguy\xEAn Dao Tr\xEC", "unknown", "remaining_unproven");
+                else if (d.remaining > 0) act("daotri", "\u0110\xE0o Nguy\xEAn Dao Tr\xEC", "catches_remaining_" + d.remaining);
+                else add("daotri", "\u0110\xE0o Nguy\xEAn Dao Tr\xEC", "done", "no_catches_remaining");
+              }
+            );
+            timed("vinhdu", "Chi\u1EBFn Tr\u01B0\u1EDDng Vinh D\u1EF1", C.enableVinhDu, [[1185, 1200]], null, (w) => {
+              if (vinhConfirmed > 0) {
+                add("vinhdu", "Chi\u1EBFn Tr\u01B0\u1EDDng Vinh D\u1EF1", "done", "entered_this_window");
+                return; } const d = vinhData();
+              if (!d.model) add("vinhdu", "Chi\u1EBFn Tr\u01B0\u1EDDng Vinh D\u1EF1", "unknown", "model_missing");
+              else if (!d.hasTeam) add("vinhdu", "Chi\u1EBFn Tr\u01B0\u1EDDng Vinh D\u1EF1", "unknown", "no_fight_team");
+              else if (!d.open) waitingOpen("vinhdu", "Chi\u1EBFn Tr\u01B0\u1EDDng Vinh D\u1EF1", w);
+              else act("vinhdu", "Chi\u1EBFn Tr\u01B0\u1EDDng Vinh D\u1EF1", "window_open_not_entered");
+            }); const tuLaDays = window.KVPV_DESKTOP_CONTROL?.eventDays?.("tu_la"); timed(
+              "tula", "Tu La L\xF4i \u0110\xE0i", C.enableTuLa,
+              [[1230, 1245]], Array.isArray(tuLaDays) ? tuLaDays : [0, 1, 2, 3],
+              (w) => { if (tuLaDoneDay === clock.dateKey) {
+                  add("tula", "Tu La L\xF4i \u0110\xE0i", "done", "done_today"); return; }
+                const d = tuLaData();
+                if (!d.m) add("tula", "Tu La L\xF4i \u0110\xE0i", "unknown", "model_missing");
+                else if (!d.opened) waitingOpen("tula", "Tu La L\xF4i \u0110\xE0i", w);
+                else act("tula", "Tu La L\xF4i \u0110\xE0i", "window_open_not_entered"); }
+            );
+            timed("dinhcao", "Tranh B\xE1 \u0110\u1EC9nh Cao", C.enableDinhCao, [[1260, 1290]], null, (w) => {
+              if (dcEntries > 0) {
+                add("dinhcao", "Tranh B\xE1 \u0110\u1EC9nh Cao", "done", "entered_this_window");
+                return; } const d = dcData();
+              if (!d.m) add("dinhcao", "Tranh B\xE1 \u0110\u1EC9nh Cao", "unknown", "model_missing");
+              else if (Number.isFinite(d.attemptsRemaining) && d.attemptsRemaining <= 0)
+                add("dinhcao", "Tranh B\xE1 \u0110\u1EC9nh Cao", "done", "no_attempts_remaining");
+              else if (C.dinhCaoRequireConfigMatch && (!d.configMatch || !d.eventTimeMatch))
+                add("dinhcao", "Tranh B\xE1 \u0110\u1EC9nh Cao", "unknown", "config_unproven");
+              else if (!d.open) waitingOpen("dinhcao", "Tranh B\xE1 \u0110\u1EC9nh Cao", w);
+              else act("dinhcao", "Tranh B\xE1 \u0110\u1EC9nh Cao", "window_open_not_entered");
+            });
+            timed("honghoang", "H\u1ED3ng Hoang B\xED B\u1EA3o", C.enableHongHoang, [[690, 720], [1245, 1260]], null, (w) => {
+              const h = hongData(); if (hongDoneSlot === hongSlotKey() || h.full)
+                add("honghoang", "H\u1ED3ng Hoang B\xED B\u1EA3o", "done", "done_this_slot");
+              else if (!h.m) add("honghoang", "H\u1ED3ng Hoang B\xED B\u1EA3o", "unknown", "model_missing");
+              else if (!h.eventOpen) waitingOpen("honghoang", "H\u1ED3ng Hoang B\xED B\u1EA3o", w);
+              else act("honghoang", "H\u1ED3ng Hoang B\xED B\u1EA3o", "window_open_not_full");
+            });
+            timed("tientuyen", "BOSS Chi\u1EBFn Tuy\u1EBFn", true, [[720, 745], [1290, 1320]], null, () => {
+              const reward = _Ba?._XLt?._YLt?.inst; if (!num(reward?.remainTimes))
+                add("tientuyen", "BOSS Chi\u1EBFn Tuy\u1EBFn", "unknown", "model_missing");
+              else if (Number(reward.remainTimes) > 0)
+                act("tientuyen", "BOSS Chi\u1EBFn Tuy\u1EBFn", red(110) ? "remaining_red_dot_owns_entry" : "remaining_known");
+              else add("tientuyen", "BOSS Chi\u1EBFn Tuy\u1EBFn", "done", "no_remaining"); });
+            timed("lanhdia", "L\xE3nh \u0110\u1ECBa BOSS", true, [[750, 765]], null, (w) => {
+              const m = _Ba?._zLt?._VLt?.ins;
+              if (!m || typeof m.actionActIsOpen !== "function")
+                add("lanhdia", "L\xE3nh \u0110\u1ECBa BOSS", "unknown", "model_missing");
+              else if (m.actionActIsOpen() !== true) waitingOpen("lanhdia", "L\xE3nh \u0110\u1ECBa BOSS", w);
+              else act("lanhdia", "L\xE3nh \u0110\u1ECBa BOSS", "window_open_not_entered"); });
+            untimed("tienduyen", "Ph\xF3 B\u1EA3n Ti\xEAn Duy\xEAn", C.enableTienDuyen, () => {
+              const d = tienDuyenData();
+              if (!d) add("tienduyen", "Ph\xF3 B\u1EA3n Ti\xEAn Duy\xEAn", "unknown", "model_missing");
+              else if (!d.readied) add("tienduyen", "Ph\xF3 B\u1EA3n Ti\xEAn Duy\xEAn", "unknown", "remaining_not_loaded");
+              else if (!d.married) add("tienduyen", "Ph\xF3 B\u1EA3n Ti\xEAn Duy\xEAn", "excluded", "not_married");
+              else if (d.remaining > 0 && C.tienDuyenNoMerge && d.merge)
+                add("tienduyen", "Ph\xF3 B\u1EA3n Ti\xEAn Duy\xEAn", "excluded", "merge_enabled_policy");
+              else if (d.remaining > 0) act("tienduyen", "Ph\xF3 B\u1EA3n Ti\xEAn Duy\xEAn", "remaining_" + d.remaining);
+              else if (d.remaining === 0) add("tienduyen", "Ph\xF3 B\u1EA3n Ti\xEAn Duy\xEAn", "done", "no_remaining");
+              else add("tienduyen", "Ph\xF3 B\u1EA3n Ti\xEAn Duy\xEAn", "unknown", "remaining_unproven");
+            }); untimed("tinhthan", "Tinh Th\u1EA7n", C.enableTinhThan, () => {
+              const r = starRefs();
+              if (!r) add("tinhthan", "Tinh Th\u1EA7n", "unknown", "model_missing");
+              else if (!num(r.model.strengthvalue))
+                add("tinhthan", "Tinh Th\u1EA7n", "unknown", "remaining_unproven");
+              else if (Number(r.model.strengthvalue) > 0)
+                act("tinhthan", "Tinh Th\u1EA7n", r.model.auto === true || r.model.auto === 1 ? "native_auto_running" : "strength_remaining");
+              else add("tinhthan", "Tinh Th\u1EA7n", "done", "no_strength_remaining"); });
+            untimed("crystal", "Th\u1EE7 H\u1ED9 Th\u1EE7y Tinh", C.enableCrystal, () => {
+              const d = crystalData();
+              if (!d) add("crystal", "Th\u1EE7 H\u1ED9 Th\u1EE7y Tinh", "unknown", "model_missing");
+              else if (!Number.isFinite(d.remaining))
+                add("crystal", "Th\u1EE7 H\u1ED9 Th\u1EE7y Tinh", "unknown", "remaining_unproven");
+              else if (d.remaining > 0) act("crystal", "Th\u1EE7 H\u1ED9 Th\u1EE7y Tinh", "remaining_" + d.remaining);
+              else add("crystal", "Th\u1EE7 H\u1ED9 Th\u1EE7y Tinh", "done", "no_remaining");
+            }); untimed("exp", "EXP", C.enableExp, () => { const d = expData();
+              if (!d) add("exp", "EXP", "unknown", "model_missing");
+              else if (d.n > 0) act("exp", "EXP", "remaining_" + d.n);
+              else add("exp", "EXP", "done", "no_remaining"); });
+            untimed("thanthu", "Th\u1EA7n Th\xFA", true, () => {
+              if (getKVPV_BEAST_ISLAND()?.handlesInfinite?.()) {
+                add("thanthu", "Th\u1EA7n Th\xFA", "excluded", "handled_by_infinite_controller");
+                return; } const d = thanThuData();
+              if (!d) add("thanthu", "Th\u1EA7n Th\xFA", "unknown", "model_missing");
+              else if (d.yes && d.tab && d.t && d.valid3) act("thanthu", "Th\u1EA7n Th\xFA", "boss_remaining");
+              else if (d.yes) add("thanthu", "Th\u1EA7n Th\xFA", "unknown", "boss_sync_incomplete");
+              else add("thanthu", "Th\u1EA7n Th\xFA", "deferred", "no_red_dot", Math.max(due.thanthu, at + 6e4));
+            }); untimed("bossnhom", "Boss Nh\xF3m", true, () => { const d = nhomData();
+              if (!d) add("bossnhom", "Boss Nh\xF3m", "unknown", "model_missing");
+              else if (d.n === 0) add("bossnhom", "Boss Nh\xF3m", "done", "no_remaining");
+              else if (d.n > 0 && d.t && d.yes) act("bossnhom", "Boss Nh\xF3m", "remaining_" + d.n);
+              else if (d.n > 0) add(
+                "bossnhom", "Boss Nh\xF3m", "deferred", "waiting_eligible_boss",
+                Math.max(due.bossnhom, at + 6e4)
+              ); else add("bossnhom", "Boss Nh\xF3m", "unknown", "remaining_unproven"); });
+            untimed("manhoang", "Boss M\xE3n Hoang", true, () => { const d = manData();
+              if (!d) add("manhoang", "Boss M\xE3n Hoang", "unknown", "model_missing");
+              else if (d.autoItem) add("manhoang", "Boss M\xE3n Hoang", "excluded", "auto_item_policy");
+              else if (!Number.isFinite(d.strength))
+                add("manhoang", "Boss M\xE3n Hoang", "unknown", "remaining_unproven");
+              else if (d.strength <= 0) add("manhoang", "Boss M\xE3n Hoang", "done", "no_strength_remaining");
+              else if (d.yes && d.ids.some((id) => alive(bossFlag(id))))
+                act("manhoang", "Boss M\xE3n Hoang", "boss_remaining"); else add(
+                "manhoang", "Boss M\xE3n Hoang", "deferred", "waiting_boss_or_red_dot",
+                Math.max(due.manhoang, at + 6e4)
+              ); }); untimed("yeuvuong", "Y\xEAu V\u01B0\u01A1ng", C.enableYeuVuong, () => {
+              const d = yeuData();
+              if (!d) add("yeuvuong", "Y\xEAu V\u01B0\u01A1ng", "unknown", "model_missing");
+              else if (d.n === 0) add("yeuvuong", "Y\xEAu V\u01B0\u01A1ng", "done", "no_remaining");
+              else if (d.n > 0 && d.t) act("yeuvuong", "Y\xEAu V\u01B0\u01A1ng", "remaining_" + d.n);
+              else if (d.n > 0) add(
+                "yeuvuong", "Y\xEAu V\u01B0\u01A1ng", "deferred", "waiting_eligible_boss",
+                Math.max(due.yeuvuong, at + 6e4)
+              );
+              else add("yeuvuong", "Y\xEAu V\u01B0\u01A1ng", "unknown", "remaining_unproven");
+            });
+            untimed("compose", "Gh\xE9p \u0110\xE1 H\u1ED3n/\u0110\u1EA1o C\u1EE5", C.enableCompose, () => {
+              if (!composeBag()) add("compose", "Gh\xE9p \u0110\xE1 H\u1ED3n/\u0110\u1EA1o C\u1EE5", "unknown", "model_missing");
+              else if (composeCandidates2().length > 0)
+                act("compose", "Gh\xE9p \u0110\xE1 H\u1ED3n/\u0110\u1EA1o C\u1EE5", "recipe_ready");
+              else add("compose", "Gh\xE9p \u0110\xE1 H\u1ED3n/\u0110\u1EA1o C\u1EE5", "done", "no_recipe_ready");
+            }); untimed("tuyethoc", "Tuy\u1EC7t H\u1ECDc", C.enableTuyetHoc, () => {
+              const d = tuyetHocData(false);
+              if (!d) add("tuyethoc", "Tuy\u1EC7t H\u1ECDc", "unknown", "model_missing");
+              else if (d.can) act("tuyethoc", "Tuy\u1EC7t H\u1ECDc", "upgrade_available");
+              else add("tuyethoc", "Tuy\u1EC7t H\u1ECDc", "done", "no_upgrade_available"); });
+            untimed(
+              "smelt", "Dung Luy\u1EC7n",
+              !!(C.smeltEnabled.equip || C.smeltEnabled.holy || C.smeltEnabled.pet),
+              () => { const b = _Ba?._Ic?._aQ?.ins, im = _Ba?._MT?.immortalsEquipSb?._Mtt?.ins;
+                if (!b || typeof b.getCanFusionItems !== "function" || typeof b.getAnmlFusions !== "function") {
+                  add("smelt", "Dung Luy\u1EC7n", "unknown", "model_missing"); return; }
+                const s = { equip: b.getCanFusionItems(), holy: im?.getSmeltRank?.(),
+                  pet: b.getAnmlFusions(850)
+                }; let deferredAt = 0, belowDrain = false;
+                for (const key of ["equip", "holy", "pet"]) {
+                  if (!C.smeltEnabled[key]) continue; const n = smeltEligible2(s, key).length;
+                  if (!n) continue; if (key === "equip" && !smeltDrainEquip && n < 25) {
+                    belowDrain = true; continue; }
+                  if (blocked("smelt") || blocked("smelt_" + key) || at < smeltBackoff2[key]) {
+                    deferredAt = Math.max(
+                      deferredAt, blocks.smelt || 0, blocks["smelt_" + key] || 0,
+                      smeltBackoff2[key] || 0
+                    ); continue; }
+                  act("smelt", "Dung Luy\u1EC7n", "eligible_" + key + "_" + n); return; }
+                if (deferredAt > at) add("smelt", "Dung Luy\u1EC7n", "deferred", "cooldown_backoff", deferredAt);
+                else if (belowDrain) add("smelt", "Dung Luy\u1EC7n", "excluded", "drain_not_armed_below_25");
+                else add("smelt", "Dung Luy\u1EC7n", "done", "nothing_eligible"); }
+            ); return slice("ok", null); } catch (e) { items.length = 0; seen.clear();
+            add("daily", "Daily", "unknown", "remaining_work_error");
+            return slice("unknown", "remaining_work_error"); } }
+        function status4(print = false) {
           const hong = job2?.type === "honghoang" ? hongData() : null; const out = {
             running: !!timer2, job: job2?.type || "r\u1EA3nh", step: job2?.step || "-",
             hongHoangJob: hong ? { step: job2.step, count: hong.count, max: hong.max,
@@ -5010,7 +5260,7 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           }), "smelt25Start"),
           tuVuotCanRun: __captureESMFunction14(__esmLocal291 = (() => C.enableTuVuot && !tuVuot.stopped), "tuVuotCanRun"),
           tuVuotIdle, tuVuotProgressTick: tuVuotObserve, stop: stop4, reset, check,
-          status: status4, config: C,
+          status: status4, remainingWork, config: C,
           teamStatus: __captureESMFunction14(__esmLocal2922 = (() => ({ ...team, cloneId: C.tinhThanCloneId, enabled: C.enableTinhThan, members: Number(starRefs()?.model?.teamLength) || 0 })), "teamStatus"),
           lich, lichDay,
           lichData: __captureESMFunction14(__esmLocal293 = (() => eventScheduleStatus()), "lichData"),
@@ -9160,7 +9410,10 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
             autoPve.reason = "stage_manually_paused"; return autoPveStatus(); }
           if (getKVPV_RED_DOT_MODULE()?.ownsProgression?.() === true) {
             autoPve.reason = "red_dot_progression_owner"; return autoPveStatus(); }
-          const eventHold = getKVPV_EVENT_PRIORITY()?.hold?.(); if (eventHold) {
+          const questGate = farRingGate(); if (!questGate.allow) {
+            autoPve.reason = questGate.reason; autoPve.ownedStage = false;
+            return autoPveStatus(); } const eventHold = getKVPV_EVENT_PRIORITY()?.hold?.();
+          if (eventHold) {
             autoPve.reason = "event_reservation_" + String(eventHold.key ?? "active");
             return autoPveStatus(); } const scene = W3.KVPV?.core?.scene;
           if (typeof scene?.can !== "function" || typeof scene?.acquire !== "function") {
@@ -9189,6 +9442,8 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         if (resumeController && daily?.tuVuotCanRun?.() !== true) {
           if (typeof daily?.tuVuotStart !== "function") return { ...autoPveStatus(), reason: "stage_controller_unavailable" };
           if (W3.KVPV_EVENT_PRIORITY?.canStageNow?.("stage:auto_pve") === false) return { ...autoPveStatus(), reason: "event_stage_hold" };
+          const questGate = farRingGate();
+          if (!questGate.allow) return { ...autoPveStatus(), reason: questGate.reason };
           daily.tuVuotStart(); }
         const schedule = getKVPV_V1()?.timers?.setInterval ?? W3.setInterval;
         if (typeof schedule !== "function") return { ...autoPveStatus(), reason: "timer_unavailable" };
@@ -9526,7 +9781,9 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         for (const [res, row] of Object.entries(ctx.leases.botManager || {}))
           if (row?.file) leaseSeg.push(res + ":" + row.file);
         seg.push("Lease: " + (leaseSeg.length ? leaseSeg.join(" ") : ctx.leases.unknownReason ? unk(ctx.leases.unknownReason) : "kh\xF4ng ai gi\u1EEF"));
-        seg.push("Ch\u1EA5m \u0111\u1ECF: " + (ctx.pending.redDot.ownsProgression ? "\u0111ang gi\u1EEF progression" : "kh\xF4ng gi\u1EEF") + " \xB7 pending " + unk(ctx.pending.redDot.unknownReason || "red_dot_pending_unknown"));
+        seg.push("Ch\u1EA5m \u0111\u1ECF: " + (ctx.pending.redDot.ownsProgression ? "\u0111ang gi\u1EEF progression" : "kh\xF4ng gi\u1EEF") + " \xB7 pending " + (ctx.pending.redDot.items === null ? unk(ctx.pending.redDot.unknownReason || "red_dot_pending_unknown") : ctx.pending.redDot.items));
+        const gate = ctx.questFirst;
+        seg.push("Quest-first: " + (gate ? gate.allow ? "clear \u2014 \u0111\u01B0\u1EE3c ch\u1EA1y TQ/Linh Lung/Ph\xF9 V\u0103n" : "CH\u1EB6N TQ/Linh Lung/Ph\xF9 V\u0103n \xB7 " + gate.reason + (gate.blocking?.length ? " \xB7 c\xF2n " + gate.blocking.length + " vi\u1EC7c (" + gate.blocking.slice(0, 3).map((b) => b.source + ":" + (b.label || b.id)).join(", ") + ")" : "") : unk("quest_first_gate_unavailable")));
         seg.push("Build: " + (ctx.build.id || unk(ctx.build.unknownReason || "build_unknown")));
         if (ctx.missing.length) seg.push("Thi\u1EBFu: " + ctx.missing.map((m) => m.field).join(","));
         return seg.join(" \xB7 "); } function context(options) {
@@ -9535,7 +9792,8 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           quality: "unavailable", reason: "context_disabled", line: unk("context_disabled"),
           signature: "context_disabled", map: null, activity: null, quest: null, daily: null,
           target: null, self: null, ring: null, skills: null, companions: null, leases: null,
-          panels: null, pending: null, build: null, heartbeat: heartbeatStatus(), blockers: [],
+          panels: null, pending: null, questFirst: null, build: null,
+          heartbeat: heartbeatStatus(), blockers: [],
           missing: [{ field: "context", reason: "context_disabled" }]
         };
         if (contextCache.value && contextCache.actor === current && current === actor2 && at - contextCache.at < cacheTtl() && options?.force !== true) {
@@ -9659,17 +9917,21 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
             panels.unknownReason = "ui_open_table_unavailable";
             miss("panels", "ui_open_table_unavailable"); } } catch (_) {
           panels.unknownReason = "ui_open_table_error"; miss("panels", "ui_open_table_error");
-        } const pending = { redDot: { ownsProgression: goals.redDot?.ownsProgression === true,
-            items: null, unknownReason: "red_dot_status_heavy_not_read_in_context"
-          }, daily: { job: daily.job, step: daily.step, running: daily.running } };
-        miss("pending.redDot.items", "red_dot_status_heavy_not_read_in_context");
+        } const questFirst = farRingGate({ force: options?.force === true });
+        for (const m of questFirst.missing || []) miss(m.field, m.reason);
+        const redBlocking = (questFirst.blocking || []).filter((b) => b.source === "red_dot").length;
+        const pending = { redDot: { ownsProgression: goals.redDot?.ownsProgression === true,
+            items: redBlocking, unknownReason: null
+          }, daily: { job: daily.job, step: daily.step, running: daily.running },
+          remaining: questFirst
+        };
         const buildId = textOf(W3.__KVPV_BUNDLE_BUILD || W3.KVPV_V1?.build || W3.__KVPV_LIVE_BUILD, 24) || null;
         if (!buildId) miss("build", "build_id_unavailable");
         const quality = snap.quality === "ok" && (!diag || !compDiag) ? "partial" : snap.quality;
         const value = { version: 1, actor: current, at, ageMs: 0, quality,
           reason: quality === "unavailable" ? snap.reason : missing.length ? "partial_sources" : "ok",
           line: "", signature: "", map, activity: snap.activity, quest, daily, target, self,
-          ring, skills, companions, leases: leases2, panels, pending,
+          ring, skills, companions, leases: leases2, panels, pending, questFirst,
           build: { id: buildId, unknownReason: buildId ? null : "build_id_unavailable" },
           heartbeat: heartbeatStatus(), blockers: snap.blockers, missing
         }; value.line = contextLine(value, at); value.signature = JSON.stringify([
@@ -9679,11 +9941,89 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           skills.phiPhong.reasonNotCast,
           ...COMPANION_KEYS.map((k2) => companions[k2].reason), leases2.scene?.owner || null,
           ...Object.values(leases2.combatLanes).map((r) => r.owner),
-          panels.open ? panels.open.join(",") : null, buildId,
+          panels.open ? panels.open.join(",") : null, questFirst.decision, questFirst.reason,
+          (questFirst.blocking || []).map((b) => b.source + ":" + b.id).join(","), buildId,
           missing.map((m) => m.field).join(",")
         ]); if (quality !== "unavailable") { contextCache.at = at;
           contextCache.actor = current; contextCache.value = value; }
-        return JSON.parse(JSON.stringify(value)); } function heartbeatSample() {
+        return JSON.parse(JSON.stringify(value)); }
+      const remainingCache = { at: 0, actor: "", value: null };
+      const REMAINING_SOURCES = Object.freeze([
+        ["quest", () => W3.KVPV_QUEST_PRIORITY?.remainingWork?.()],
+        ["daily", () => getKVPV_DAILY()?.remainingWork?.()],
+        ["red_dot", () => { const r = getKVPV_RED_DOT_MODULE()?.remainingWork?.();
+          return r && typeof r === "object" && r.red_dot ? r.red_dot : r; }],
+        ["mail", () => { const m = getKVPV_RED_DOT_MODULE();
+          if (typeof m?.mailRemainingWork === "function")
+            return m.mailRemainingWork(); const r = m?.remainingWork?.();
+          return r && typeof r === "object" ? r.mail : null; }],
+        ["parallel", () => W3.KVPV_PARALLEL_ACTIONS?.remainingWork?.()],
+        ["lilian", () => W3.KVPV_LILIAN_TEAM_REWARDS?.remainingWork?.()]
+      ]); function remainingWork(options) { const at = Date.now(), current = sessionActor();
+        if (options?.force !== true && remainingCache.value && remainingCache.actor === current && current === actor2 && at - remainingCache.at < 1e3) {
+          const cached = JSON.parse(JSON.stringify(remainingCache.value));
+          cached.ageMs = Math.max(0, at - remainingCache.at); return cached; }
+        const blocking = [], deferred = [], excluded = [], missing = [], sources = {};
+        let doneCount = 0, unknownCount = 0; const pushItem = (bucket, item, source) => {
+          if (bucket.length < 80) bucket.push({ id: textOf(item?.id, 60) || source,
+            label: textOf(item?.label, 100) || null, state: textOf(item?.state, 20),
+            reason: textOf(item?.reason, 100) || null,
+            nextAt: item?.nextAt == null ? null : finiteOrNull(item.nextAt),
+            owner: textOf(item?.owner, 60) || source, source
+          }); }; if (!ownedNow()) { const item = { id: "actor", label: null, state: "unknown",
+            reason: !actor2 ? "owner_actor_missing" : "actor_or_session_mismatch",
+            nextAt: null, owner: "context", source: "context"
+          }; blocking.push(item); unknownCount++;
+          missing.push({ field: "remainingWork.actor", reason: item.reason }); }
+        for (const [source, read] of REMAINING_SOURCES) { let slice = null, error = null; try {
+            slice = read(); } catch (e) { error = e; }
+          if (!slice || typeof slice !== "object" || !Array.isArray(slice.items)) {
+            const reason = error ? "remaining_work_error" : "remaining_work_unavailable";
+            sources[source] = { at: null, ageMs: null, quality: "unknown", unknownReason: reason };
+            pushItem(blocking, { id: source, state: "unknown", reason }, source);
+            unknownCount++; missing.push({ field: "remainingWork." + source, reason });
+            continue; }
+          const sliceAt = slice.at == null ? null : finiteOrNull(slice.at), ageMs = sliceAt === null ? null : Math.max(0, at - sliceAt);
+          const ttlMs = finiteOrNull(slice.ttlMs);
+          const stale = sliceAt === null || ttlMs !== null && ageMs > ttlMs;
+          const quality = slice.quality === "unknown" || stale ? "unknown" : "ok";
+          const unknownReason = stale ? "stale_" + source : textOf(slice.unknownReason, 100) || null;
+          sources[source] = { at: sliceAt, ageMs, quality, unknownReason,
+            enabled: slice.enabled === true ? true : slice.enabled === false ? false : null,
+            manualOff: slice.manualOff === true ? true : slice.manualOff === false ? false : null
+          }; if (quality === "unknown") { pushItem(blocking, { id: source, state: "unknown",
+              reason: unknownReason || "remaining_work_unknown"
+            }, source); unknownCount++; missing.push({ field: "remainingWork." + source,
+              reason: unknownReason || "remaining_work_unknown"
+            }); continue; } for (const item of slice.items.slice(0, 120)) {
+            const state2 = textOf(item?.state, 20);
+            if (state2 === "actionable") pushItem(blocking, item, source);
+            else if (state2 === "unknown") { pushItem(blocking, item, source); unknownCount++;
+            } else if (state2 === "deferred") {
+              if (item?.nextAt == null || finiteOrNull(item.nextAt) === null) {
+                pushItem(blocking, {
+                  ...item, state: "unknown", reason: "deferred_without_next_at"
+                }, source); unknownCount++; } else pushItem(deferred, item, source);
+            } else if (state2 === "excluded") pushItem(excluded, item, source);
+            else if (state2 === "done") doneCount++; else { pushItem(blocking, {
+                ...item, state: "unknown", reason: "remaining_state_unclassified"
+              }, source); unknownCount++; } } }
+        const decision = unknownCount ? "unknown" : blocking.length ? "blocked" : "clear";
+        const value = { version: 1, actor: current, at, ageMs: 0, decision,
+          allow: decision === "clear",
+          reason: decision === "clear" ? "quest_first_clear" : decision === "unknown" ? "quest_first_unknown_remaining_work" : "quest_first_unfinished_quest",
+          blocking, deferred, excluded, doneCount, sources, missing
+        }; if (current === actor2) { remainingCache.at = at; remainingCache.actor = current;
+          remainingCache.value = value; } return JSON.parse(JSON.stringify(value)); }
+      function farRingGate(options) { try { return remainingWork(options); } catch (e) {
+          return { version: 1, actor: sessionActor(), at: Date.now(), ageMs: 0,
+            decision: "unknown", allow: false, reason: "quest_first_gate_error", blocking: [{
+              id: "gate", label: null, state: "unknown",
+              reason: textOf(e?.message ?? e, 100) || "quest_first_gate_error", nextAt: null,
+              owner: "context", source: "context"
+            }], deferred: [], excluded: [], doneCount: 0, sources: {},
+            missing: [{ field: "remainingWork", reason: "quest_first_gate_error" }]
+          }; } } function heartbeatSample() {
         if (contextEngine.enabled !== true || contextEngine.heartbeat !== true) return null;
         const at = Date.now();
         if (at - heartbeatState.lastAt < Math.max(1e3, Number(contextEngine.sampleMs) || 5e3)) return null;
@@ -10205,7 +10545,8 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         // M1 State Analysis Engine: read-only, advisory, kill switch riêng.
         snapshot: snapshot2, analyse,
         // Context awareness: ảnh chụp đọc được + heartbeat ring/log, kill-switch riêng.
-        context, heartbeat: Object.freeze({ config: contextEngine, status: heartbeatStatus,
+        context, remainingWork, farRingGate, heartbeat: Object.freeze({ config: contextEngine,
+          status: heartbeatStatus,
           log: (limit) => heartbeatRing.slice(-Math.max(1, Math.min(60, Number(limit) || 20))).map((row) => ({ ...row })),
           setEnabled(value) { contextEngine.heartbeat = value !== false;
             return heartbeatStatus(); } }),
@@ -11188,10 +11529,31 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
       const STAGE_KIND = "THIEN_QUAN"; function farStandoffGoal(kind) {
         return Number(W3.KVPV_FAR_STANDOFF?.goalFor?.(kind) ?? (W3.__KVPV_FAR_STANDOFF_OFF === true ? 240 : 305));
       } function focusOff() { return W3.KVPV_TQ_FOCUS?.blocks?.("PHU_VAN") === true; }
+      let questFirstLogAt = 0; function questFirstGate() { let g = null; try {
+          g = W3.KVPV_CONTEXT_BRAIN?.farRingGate?.(); } catch (_) { g = null; }
+        if (!g || g.allow !== true || g.decision !== "clear") { const out = { allow: false,
+            decision: String(g?.decision ?? "unknown"),
+            reason: String(g?.reason || (g ? "quest_first_unfinished_quest" : "quest_first_gate_unavailable")),
+            blocking: g?.blocking ?? null, deferred: g?.deferred ?? null,
+            excluded: g?.excluded ?? null
+          };
+          W3.__KVPV_PHUVAN_QUEST_FIRST = { deferred: true, reason: out.reason, decision: out.decision, at: Date.now() };
+          if (Date.now() - questFirstLogAt >= 3e4) { questFirstLogAt = Date.now();
+            console.warn("[KVPV QUEST-FIRST] Ph\xF9 V\u0103n profile deferred:", out.reason); }
+          return out; }
+        W3.__KVPV_PHUVAN_QUEST_FIRST = { deferred: false, reason: "", decision: "clear", at: Date.now() };
+        return { allow: true, decision: "clear", reason: String(g.reason || "quest_first_clear") };
+      } function liveMonsters() { const mo = W3._Ba?._$a?._yo?.ins?.monsters;
+        return mo ? Array.isArray(mo) ? mo.length : Object.keys(mo).length : 0; }
       function sharedProfile(kind) {
         W3.KVPV_SKILL_PACKAGE?.applyToScope?.(kind, farStandoffGoal(kind)); }
-      function applyProfile() { const blocked = focusOff();
-        W3.__KVPV_PHUVAN_FOCUS_SKIPPED = blocked; if (blocked) {
+      function applyProfile() { const qf = questFirstGate(); if (!qf.allow) {
+          const scope0 = W3.KVPV_FAR_SCOPE?.status?.();
+          const kind0 = String(scope0?.kind ?? "");
+          const finishing = (kind0 === "PHU_VAN" || kind0 === STAGE_KIND) && scope0?.inside === true && liveMonsters() > 0;
+          if (!finishing) return; sharedProfile(kind0);
+          if (getKVPV_MODE()) getKVPV_MODE().armTianQuan(); return; }
+        const blocked = focusOff(); W3.__KVPV_PHUVAN_FOCUS_SKIPPED = blocked; if (blocked) {
           if (String(W3.KVPV_FAR_SCOPE?.status?.()?.kind ?? "") !== STAGE_KIND) return;
           sharedProfile(STAGE_KIND); if (getKVPV_MODE()) getKVPV_MODE().armTianQuan(); return;
         } const scope = W3.KVPV_FAR_SCOPE?.status?.();
@@ -11219,13 +11581,26 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           return files; }
       }, retryablePreviousFailure = String(previousStatus?.lastError || "").includes("Module API unavailable after install:");
       const PROFILE_KEYS = ["actor", "revision", "modules", "redDots", "distance", "animationSpeed", "stageAuto", "dailyEnabled", "roadCombatMode", "towerBasicOnly", "roadMinCastMs", "companionRole", "combatProfiles", "comboPolicy", "selfInvincibility", "scopeLock", "skillCooldowns", "eventDays", "outsideVisualSpeed"];
-      let desired = carry?.actor === actor2 ? carry.desired : null, applied = "", timer2 = null, reason = "waiting_desktop", error = "", combatApi = null, redDotsApi = null, redDotsRevision = "", comboApi = null, comboRevision = "", holyTagAppliedKey = "", selfInvApi = null, selfInvRevision = "", stageRevision = "", failedRetryAt = 0, failedRevision = carry?.actor === actor2 && !retryablePreviousFailure ? carry.failedRevision : "", reloadRequired = false, startErrors = [], pendingModules = [], rejectedProfile = "", profileSource = "none";
+      let desired = carry?.actor === actor2 ? carry.desired : null, applied = "", timer2 = null, reason = "waiting_desktop", error = "", questFirstDeferred = false, questFirstReason = "", questFirstLogAt = 0, combatApi = null, redDotsApi = null, redDotsRevision = "", comboApi = null, comboRevision = "", holyTagAppliedKey = "", selfInvApi = null, selfInvRevision = "", stageRevision = "", failedRetryAt = 0, failedRevision = carry?.actor === actor2 && !retryablePreviousFailure ? carry.failedRevision : "", reloadRequired = false, startErrors = [], pendingModules = [], rejectedProfile = "", profileSource = "none";
       const targets = /* @__PURE__ */ new Map(), states = /* @__PURE__ */ new Map(), stoppedApis = /* @__PURE__ */ new Map(), installRetryAt = /* @__PURE__ */ new Map();
       let roadApi = null; function validCombatProfiles(profiles) {
         return !!profiles && typeof profiles === "object" && !Array.isArray(profiles) && Object.entries(profiles).every(([scope, p]) => typeof scope === "string" && scope.length > 0 && p && typeof p === "object" && !Array.isArray(p) && ["mode", "distance", "intervalMs"].every((k2) => Object.hasOwn(p, k2)) && Number.isFinite(p.distance) && Number.isSafeInteger(p.intervalMs));
       } __esmLocal1119 = validCombatProfiles; function scopeProfile(scope) {
-        return desired?.combatProfiles?.[scope] ?? null; } __esmLocal617 = scopeProfile;
-      function validRedDotControls(value) {
+        return desired?.combatProfiles?.[scope] ?? null; } function questFirstGate() {
+        let g = null; try { g = W3.KVPV_CONTEXT_BRAIN?.farRingGate?.(); } catch (_) { g = null;
+        } if (!g || g.allow !== true || g.decision !== "clear") { const out = { allow: false,
+            decision: String(g?.decision ?? "unknown"),
+            reason: String(g?.reason || (g ? "quest_first_unfinished_quest" : "quest_first_gate_unavailable")),
+            blocking: g?.blocking ?? null, deferred: g?.deferred ?? null,
+            excluded: g?.excluded ?? null
+          }; questFirstDeferred = true; questFirstReason = out.reason;
+          if (Date.now() - questFirstLogAt >= 3e4) { questFirstLogAt = Date.now();
+            console.warn("[KVPV QUEST-FIRST] desktop stageAuto deferred:", out.reason); }
+          return out; } questFirstDeferred = false; questFirstReason = "";
+        return { allow: true, decision: "clear", reason: String(g.reason || "quest_first_clear") };
+      } function liveMonsters() { const mo = W3._Ba?._$a?._yo?.ins?.monsters;
+        return mo ? Array.isArray(mo) ? mo.length : Object.keys(mo).length : 0; }
+      __esmLocal617 = scopeProfile; function validRedDotControls(value) {
         return !!value && typeof value === "object" && !Array.isArray(value) && Object.keys(value).every((k2) => k2 === "groups" || k2 === "ids") && !!value.groups && typeof value.groups === "object" && !Array.isArray(value.groups) && !!value.ids && typeof value.ids === "object" && !Array.isArray(value.ids) && Object.entries(value.groups).length <= 128 && Object.entries(value.ids).length <= 256 && Object.entries(value.groups).every(([k2, v]) => typeof k2 === "string" && k2.length > 0 && k2.length <= 80 && !/[\u0000-\u001f]/.test(k2) && typeof v === "boolean") && Object.entries(value.ids).every(([k2, v]) => /^\d{1,5}$/.test(k2) && typeof v === "boolean");
       } function validHolyProcTag(value) {
         if (!value || typeof value !== "object" || Array.isArray(value)) return false;
@@ -11347,6 +11722,9 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         if (!RESTART_STOP.test(String(last?.detail ?? ""))) return false;
         if (W3.KVPV_EVENT_PRIORITY?.hold?.()) return false;
         if (Date.now() < Number(W3.__KVPV_USER_UI_UNTIL || 0)) return false;
+        const qf = questFirstGate();
+        const finishing = String(scope?.kind ?? "") === "THIEN_QUAN" && scope?.inside === true && liveMonsters() > 0;
+        if (!qf.allow && !finishing) { reason = qf.reason; return false; }
         const now = Date.now(), at = Number(W3.__KVPV_FAR_MODE_REARM_AT || 0);
         if (now - at < MODE_REARM_COOLDOWN_MS) return false; W3.__KVPV_FAR_MODE_REARM_AT = now;
         return true; } function tick2() { let operation = "profile update"; try {
@@ -11447,10 +11825,13 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
             if (desired.distance !== void 0) combat.setDistance(desired.distance);
             if (desired.animationSpeed !== void 0) combat.setBasicAnimationSpeed(desired.animationSpeed);
             combatApi = combat; } if (stageRevision !== desired.revision) {
-            if (desired.stageAuto === true && W3.KVPV_EVENT_PRIORITY?.canStageNow?.("stage:desktop") !== false) {
-              operation = "resume stage automation"; const stage = W3._Ba?._Co?._Mo?.ins;
-              if (stage) W3.KVPV_STAGE_AUTO?.request?.(stage, "72-desktop-manual", true, { priority: 95, ttlMs: 6e5 });
-            } stageRevision = desired.revision; } if (desired.comboPolicy !== void 0) {
+            const qfStage = desired.stageAuto === true ? questFirstGate() : { allow: true };
+            if (desired.stageAuto === true && !qfStage.allow) { reason = qfStage.reason;
+            } else {
+              if (desired.stageAuto === true && W3.KVPV_EVENT_PRIORITY?.canStageNow?.("stage:desktop") !== false) {
+                operation = "resume stage automation"; const stage = W3._Ba?._Co?._Mo?.ins;
+                if (stage) W3.KVPV_STAGE_AUTO?.request?.(stage, "72-desktop-manual", true, { priority: 95, ttlMs: 6e5 });
+              } stageRevision = desired.revision; } } if (desired.comboPolicy !== void 0) {
             const api124 = W3.KVPV_COMBO_POLICY;
             if (typeof api124?.configure !== "function") throw Error("Combo policy API unavailable");
             if (comboApi !== api124 || comboRevision !== desired.revision) {
@@ -11471,7 +11852,8 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
               operation = "apply self invincibility";
               api124.configure({ ...desired.selfInvincibility }); selfInvApi = api124;
               selfInvRevision = desired.revision; } } applied = desired.revision;
-          reason = pendingModules.length ? "waiting_module_api" : "desktop_applied";
+          if (questFirstDeferred && desired.stageAuto === true) reason = questFirstReason;
+          reason = pendingModules.length ? "waiting_module_api" : questFirstDeferred && desired.stageAuto === true ? questFirstReason : "desktop_applied";
           error = ""; } catch (e) { failedRevision = desired?.revision;
           failedRetryAt = Date.now() + 2e4;
           error = (operation + ": " + String(e?.stack || e?.message || e)).slice(0, 1200);
@@ -11481,7 +11863,7 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         receive, sync: tick2, stop: stop4, scopeProfile,
         distance: __captureESMFunction27(__esmLocal1415 = (() => scopeProfile(getKVPV_FAR_SCOPE()?.status?.()?.kind)?.distance ?? desired?.distance), "distance"),
         stageAllowed: __captureESMFunction27(__esmLocal1514 = (() => desired?.stageAuto !== false), "stageAllowed"),
-        status: __captureESMFunction27(__esmLocal1615 = (() => ({ reason, lastError: error, reloadRequired, rejectedProfile, profileSource, startErrors: startErrors.slice(-8), pendingModules: pendingModules.slice(-16), runtimeModules: Array.isArray(W3.__KVPV_RUNTIME_MODULE_SET) ? W3.__KVPV_RUNTIME_MODULE_SET : [], requested: desired?.revision ?? null, applied, companionRole: desired?.companionRole ?? null, modules: desired?.modules ?? {}, redDots: desired?.redDots ?? null, comboPolicy: desired?.comboPolicy ?? null, selfInvincibility: desired?.selfInvincibility ?? null, distance: desired?.distance ?? null, animationSpeed: desired?.animationSpeed ?? null, stageAuto: desired?.stageAuto ?? null, scopeLock: desired?.scopeLock ?? "ALL" })), "status"),
+        status: __captureESMFunction27(__esmLocal1615 = (() => ({ reason, lastError: error, reloadRequired, rejectedProfile, profileSource, startErrors: startErrors.slice(-8), pendingModules: pendingModules.slice(-16), runtimeModules: Array.isArray(W3.__KVPV_RUNTIME_MODULE_SET) ? W3.__KVPV_RUNTIME_MODULE_SET : [], requested: desired?.revision ?? null, applied, companionRole: desired?.companionRole ?? null, modules: desired?.modules ?? {}, redDots: desired?.redDots ?? null, comboPolicy: desired?.comboPolicy ?? null, selfInvincibility: desired?.selfInvincibility ?? null, distance: desired?.distance ?? null, animationSpeed: desired?.animationSpeed ?? null, stageAuto: desired?.stageAuto ?? null, questFirstDeferred, questFirstReason: questFirstReason || null, lastReason: reason, scopeLock: desired?.scopeLock ?? "ALL" })), "status"),
         _handoff: __captureESMFunction27(__esmLocal1715 = (() => ({ actor: actor2, desired, failedRevision })), "_handoff")
       }); timer2 = (getKVPV_V1()?.timers?.setInterval ?? W3.setInterval)(tick2, 1e3);
     }), "")(); } var api30 = Object.freeze({ get KVPV_DESKTOP_CONTROL() {
@@ -11843,7 +12225,7 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
       ]); const freeClaimNames = [...new Set(freeClaimRed.values())];
       const adventureCarry = getKVPV_ADVENTURE()?._handoff?.(), adventureActor = String(W3.__KVPV_OWN_ACTOR_ID || ""), sameAdventure = adventureCarry?.actor === adventureActor;
       getKVPV_ADVENTURE()?.stop?.(); getKVPV_V871()?.stop?.(); old?.stop?.(); const S = {
-        enabled: false, timer: null, stageTimer: null, pendingTimer: null,
+        enabled: false, manualOffAt: 0, timer: null, stageTimer: null, pendingTimer: null,
         stageReason: "stopped", lastStageTickAt: 0, reason: "stopped", sent: 0, confirmed: 0,
         lastError: "", startedAt: 0,
         tienThe: { pending: null, blocked: null, lastSend: 0, blocking: false, reason: "waiting" },
@@ -14274,7 +14656,7 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         const m = mailModel(); return Array.isArray(m?.emlDataShow) ? m.emlDataShow : []; }
       __esmLocal2253 = mailRows; function mailSignature() {
         return JSON.stringify(mailRows().map(__captureESMFunction29(__esmLocal2273 = ((row) => [String(row?.[0] ?? ""), Number(row?.[5]), (Array.isArray(row?.[6]) ? row[6] : []).map(__captureESMFunction29(__esmLocal2283 = ((x) => [Number(x?.[0]), Number(x?.[1])]), ""))]), "")));
-      } __esmLocal2263 = mailSignature; function mailState() {
+      } __esmLocal2263 = mailSignature; function mailState(light) {
         const m = mailModel(), rpc = mailRpc(), rows = mailRows(), claim = [], deletable = [], excluded = [];
         for (const row of rows) {
           const state2 = Number(row?.[5]), hasAttach = Array.isArray(row?.[6]) && row[6].length > 0;
@@ -14283,7 +14665,7 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           else if (state2 === 1) deletable.push(row);
           else excluded.push({ id: String(row?.[0] ?? ""), state: Number.isFinite(state2) ? state2 : null, reason: state2 === 0 ? "unread_no_attachments" : state2 === 2 ? "state_2_already_claimed_no_attachments" : "state_unknown_" + String(row?.[5]) + "_no_attachments" });
         }
-        return { available: !!m?.hasEml && typeof rpc?.getAwardAll === "function" && typeof rpc?.oneKeyDelete === "function", hasMail: m?.hasEml === true, loaded: Array.isArray(m?.emlDataShow), claimIds: claim.map((row) => String(row[0])), deleteIds: deletable.map((row) => String(row[0])), excluded, rowCount: rows.length, signature: mailSignature(), receiving: !!m?.getAttach, delPending: !!m?.delEmail, modelReady: !!m, rpcReady: typeof rpc?.getAwardAll === "function" && typeof rpc?.oneKeyDelete === "function" };
+        return { available: !!m?.hasEml && typeof rpc?.getAwardAll === "function" && typeof rpc?.oneKeyDelete === "function", hasMail: m?.hasEml === true, loaded: Array.isArray(m?.emlDataShow), claimIds: claim.map((row) => String(row[0])), deleteIds: deletable.map((row) => String(row[0])), excluded, rowCount: rows.length, signature: light ? "" : mailSignature(), receiving: !!m?.getAttach, delPending: !!m?.delEmail, modelReady: !!m, rpcReady: typeof rpc?.getAwardAll === "function" && typeof rpc?.oneKeyDelete === "function" };
       } __esmLocal2293 = mailState; function mailClaimGuard() {
         const rows = mailRows(), bag = W3._Ba?._Ic?._aQ?.ins, tool = W3._Ba?._Ic?.BeiBaoTool;
         if (!bag || typeof bag.getBagLeftNumById !== "function") return { reason: "waiting_bag_data" };
@@ -16045,8 +16427,10 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           if (runtimeHealth.lastTickDurationMs > runtimeHealth.maxTickDurationMs) runtimeHealth.maxTickDurationMs = runtimeHealth.lastTickDurationMs;
           if (runtimeHealth.lastTickDurationMs >= 50) runtimeHealth.slowTicks++;
           if (!tickFailed) runtimeHealth.consecutiveTickErrors = 0; } } __esmLocal3823 = tick2;
-      function stop4() { S.enabled = false; S.reason = "stopped"; stopAdventure();
-        restoreBulkBless(S.mount); restoreBulkBless(S.linhThu);
+      function stop4() {
+        if (owned() && !W3.__KVPV_UNIVERSAL_HALTED) S.manualOffAt = Date.now();
+        S.enabled = false; S.reason = "stopped"; stopAdventure(); restoreBulkBless(S.mount);
+        restoreBulkBless(S.linhThu);
         if (S.timer !== null) (getKVPV_V1()?.timers?.clearInterval ?? W3.clearInterval)(S.timer);
         if (S.stageTimer !== null) (getKVPV_V1()?.timers?.clearInterval ?? W3.clearInterval)(S.stageTimer);
         if (S.pendingTimer !== null) (getKVPV_V1()?.timers?.clearInterval ?? W3.clearInterval)(S.pendingTimer);
@@ -16062,8 +16446,8 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
             W3._Sa?.notify?.off?.(5225, composeAckOwner, composeAckCallback); } catch { }
           composeAckCallback = null; composeAckOwner = null; } S.timer = null;
         S.stageTimer = null; S.pendingTimer = null; S.stageReason = "stopped"; }
-      __esmLocal387 = stop4; function start3() { if (S.timer !== null) { S.enabled = true;
-          S.adventure.enabled = true;
+      __esmLocal387 = stop4; function start3() { S.manualOffAt = 0; if (S.timer !== null) {
+          S.enabled = true; S.adventure.enabled = true;
           if (S.stageTimer === null || S.pendingTimer === null || watchdogTimer === null) {
             const schedule2 = getKVPV_V1()?.timers?.setInterval ?? W3.setInterval;
             if (typeof schedule2 === "function") { if (S.stageTimer === null) {
@@ -16335,7 +16719,128 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
       }), "_handoff") }); function redDots() { inspectRed(); syncPluginMappings();
         const compareCatalogPriority = __captureESMFunction29(__esmLocal460 = ((a, b) => comparePriorityOrder(a.hierarchy?.order, b.hierarchy?.order, a.id, b.id)), "");
         return [...redActive].slice(0, 256).map(__captureESMFunction29(__esmLocal459 = ((id) => catalogView(id, redCatalog.get(id) ?? { name: "Ch\u01B0a \xE1nh x\u1EA1", automatic: false }, true)), "")).sort(compareCatalogPriority);
-      } __esmLocal458 = redDots; const api124 = Object.freeze({ isActive(id) {
+      } __esmLocal458 = redDots; const RW_TTL_MS = 5e3, RW_RECHECK_MS = 6e4;
+      const RW_TRIAGE = /–\s*(free-claim|material-upgrade|navigation-only|KNB-or-ticket|seasonal-dead|item-use|unknown)\s*$/;
+      const RW_OTHER_LANE = /đã có lane riêng/i;
+      const RW_CHAT = /chat|trò chuyện|wechat|tiktok|cộng đồng|quảng cáo|lượt thích|likeRemain/i;
+      const RW_SPEND = /KNB|Nguyên Bảo|premium|nạp|mua|tiêu hao|tiêu phí|trả phí|ticket/i;
+      const RW_POLICY_OFF = /luôn tắt|tắt theo chính sách|tắt cứng|không phải tác vụ|onboarding/i;
+      const RW_NEEDS_VERIFIED = /chưa có handler|thiếu handler|chưa xác minh|chưa trace|chưa gán|chưa có tuyến/i;
+      const RW_NOT_AUTOMATED = /không tự|chưa tự động|giữ nguyên|thủ công/i;
+      const rwItem = (id, label, state2, reason, owner, nextAt = null) => ({ id: String(id), label: String(label || id), state: state2, reason, nextAt, owner });
+      function rwGate() { const actor2 = String(W3.__KVPV_OWN_ACTOR_ID || "");
+        if (W3.__KVPV_UNIVERSAL_HALTED) return { actor: actor2, unknownReason: "universal_halted", manualOff: null };
+        if (!owned()) return { actor: actor2, unknownReason: "actor_not_owned", manualOff: null };
+        return { actor: actor2, unknownReason: null, manualOff: S.enabled ? false : S.manualOffAt > 0 ? true : null };
+      } function redRemainingWork() {
+        const now = Date.now(), gate = rwGate(), ttlMs = redScanMs * 2;
+        const redAtFinite = Number.isFinite(redAt) ? redAt : null;
+        const redAgeMs = redAtFinite === null ? null : Math.max(0, now - redAtFinite);
+        const items = []; for (const id of redActive) { if (items.length >= 256) {
+            items.push(rwItem("red_dot_truncated", "Ch\u1EA5m \u0111\u1ECF (c\xF2n n\u1EEFa)", "unknown", "red_dot_items_truncated", "red_dot"));
+            break; }
+          const meta = redCatalog.get(id), label = meta?.name || "Ch\u1EA5m \u0111\u1ECF ch\u01B0a \xE1nh x\u1EA1 " + id, owner = meta?.module || "red_dot";
+          if (levelUpOff.has(id)) {
+            items.push(rwItem(id, label, "excluded", "no_touch", owner)); continue; }
+          if (gate.manualOff === true) {
+            items.push(rwItem(id, label, "excluded", "manual_off", owner)); continue; }
+          if (!meta) { items.push(rwItem(id, label, "unknown", "unmapped_red_dot", owner));
+            continue; } if (meta.automatic === true) {
+            const handler = registeredHandlers.has(id) || freeClaimRed.has(id) || navigatorIds.has(id) || !!meta.module;
+            if (!handler) items.push(rwItem(id, label, "unknown", "needs_verified_handler", owner));
+            else if (isDirectAction(meta) && !isDirectActionEnabled(id)) items.push(rwItem(id, label, "excluded", "manual_off", owner));
+            else items.push(rwItem(id, label, "actionable", "lit_automatic_handler", owner));
+            continue; } const text = String(meta.name || "") + " " + String(meta.route || "");
+          const triage = RW_TRIAGE.exec(String(meta.name || ""))?.[1];
+          if (RW_OTHER_LANE.test(text)) items.push(rwItem(id, label, "excluded", "other_lane_recorded", owner));
+          else if (triage === "KNB-or-ticket") items.push(rwItem(id, label, "excluded", "spend_knb_premium", owner));
+          else if (triage === "material-upgrade") items.push(rwItem(id, label, "excluded", "material_spend_catalog_only", owner));
+          else if (triage === "item-use") items.push(rwItem(id, label, "excluded", "item_use_catalog_only", owner));
+          else if (triage === "seasonal-dead") items.push(rwItem(id, label, "excluded", "seasonal_dead_catalog_only", owner));
+          else if (triage) items.push(rwItem(id, label, "unknown", "needs_verified_mapping", owner));
+          else if (RW_CHAT.test(text)) items.push(rwItem(id, label, "excluded", "chat_social_recorded", owner));
+          else if (RW_SPEND.test(text)) items.push(rwItem(id, label, "excluded", "spend_knb_premium", owner));
+          else if (RW_POLICY_OFF.test(text)) items.push(rwItem(id, label, "excluded", "policy_off_recorded", owner));
+          else if (RW_NEEDS_VERIFIED.test(text)) items.push(rwItem(id, label, "unknown", "needs_verified_mapping", owner));
+          else if (RW_NOT_AUTOMATED.test(text)) items.push(rwItem(id, label, "excluded", "not_automated_recorded", owner));
+          else items.push(rwItem(id, label, "unknown", "spend_unclassified", owner)); }
+        let quality = "ok", unknownReason = null, at = redAtFinite; if (gate.unknownReason) {
+          quality = "unknown"; unknownReason = gate.unknownReason; at = now;
+        } else if (gate.manualOff === true) at = now; else if (!S.enabled) {
+          quality = "unknown"; unknownReason = "red_dot_disabled_unproven"; at = now;
+        } else if (!redScanEverOk) { quality = "unknown";
+          unknownReason = "red_scan_unavailable"; at = now; } else if (!redScanReady) {
+          quality = "unknown"; unknownReason = "red_scan_failed";
+        } else if (redAgeMs === null || redAgeMs > ttlMs) { quality = "unknown";
+          unknownReason = "stale_red_dot"; }
+        if (!items.length) items.push(quality !== "ok" ? rwItem("red_dot", "Ch\u1EA5m \u0111\u1ECF", "unknown", unknownReason, "red_dot") : gate.manualOff === true ? rwItem("red_dot", "Ch\u1EA5m \u0111\u1ECF", "excluded", "manual_off", "red_dot") : rwItem("red_dot", "Ch\u1EA5m \u0111\u1ECF", "done", "no_lit_red_dots", "red_dot"));
+        return { source: "red_dot", actor: gate.actor, at, ttlMs, enabled: S.enabled,
+          manualOff: gate.manualOff, quality, unknownReason, redAt: redAtFinite, redAgeMs,
+          redScanMs, redScanReady, items
+        }; } function rwNextLogicDay(now) { const shifted = now + 7 * 36e5;
+        let candidate = Math.floor(shifted / 864e5) * 864e5 + 5 * 36e5 - 7 * 36e5;
+        if (candidate <= now) candidate += 864e5; return candidate; }
+      function mailRemainingWork() { const now = Date.now(), gate = rwGate(), T = S.mail;
+        const base = { source: "mail", actor: gate.actor, at: now, ttlMs: RW_TTL_MS,
+          enabled: S.enabled, manualOff: gate.manualOff
+        }; if (gate.unknownReason) return {
+          ...base, quality: "unknown", unknownReason: gate.unknownReason,
+          items: [rwItem("mail", "Th\u01B0", "unknown", gate.unknownReason, "mail")]
+        }; if (gate.manualOff === true) return {
+          ...base, quality: "ok", unknownReason: null,
+          items: [rwItem("mail", "Th\u01B0", "excluded", "manual_off", "mail")]
+        }; let attempts = T.attemptDay === logicDayKey(now) ? Number(T.attempts || 0) : 0;
+        const state2 = mailState(!(attempts > 0 || T.blocked));
+        if (attempts > 0 && T.attemptSignature && state2.signature !== T.attemptSignature) attempts = 0;
+        let quality = "ok", unknownReason = null; if (!state2.modelReady) {
+          quality = "unknown"; unknownReason = "mail_model_unavailable";
+        } else if (!state2.rpcReady) { quality = "unknown";
+          unknownReason = "mail_rpc_unavailable";
+        } else if (!state2.loaded || state2.hasMail && state2.rowCount === 0) {
+          quality = "unknown"; unknownReason = "mail_not_loaded";
+        } else if (!state2.hasMail && state2.rowCount > 0) { quality = "unknown";
+          unknownReason = "mail_state_inconsistent"; }
+        const items = [], claimCount = state2.claimIds.length, deleteCount = state2.deleteIds.length;
+        if (T.pending?.phase === "receive" || claimCount) {
+          let itemState = "actionable", nextAt = null;
+          let reason = T.pending?.phase === "receive" ? "waiting_mail_receive_ack" : "claimable_mail";
+          if (!T.pending) { if (attempts >= MAIL_MAX_ATTEMPTS) { itemState = "deferred";
+              reason = "mail_receive_retry_cap"; nextAt = rwNextLogicDay(now);
+            } else if (attempts > 0 && Number(T.nextRetryAt) > now) { itemState = "deferred";
+              reason = "mail_receive_retry_backoff"; nextAt = Number(T.nextRetryAt);
+            } else if (T.bagBlocked) { itemState = "deferred";
+              reason = String(T.bagBlocked.reason || "mail_bag_blocked");
+              nextAt = Math.max(now + RW_RECHECK_MS, Number(T.bagBlocked.at || 0) + RW_RECHECK_MS);
+            } else if (state2.receiving && T.stale) { itemState = "deferred";
+              reason = "mail_receive_already_pending";
+              nextAt = Math.max(now + 1e3, Number(T.stale.since || now) + MAIL_STALE_CLEAR_MS);
+            } else if (state2.receiving) reason = "mail_receive_already_pending"; }
+          items.push(rwItem(
+            "mail_claim",
+            "Th\u01B0 nh\u1EADn th\u01B0\u1EDFng (" + Math.max(claimCount, T.pending?.ids?.length || 0) + ")",
+            itemState, reason, "mail", nextAt
+          )); } if (T.pending?.phase === "delete" || deleteCount) {
+          let itemState = "actionable", nextAt = null;
+          let reason = T.pending?.phase === "delete" ? "waiting_mail_delete_ack" : state2.delPending ? "mail_delete_already_pending" : "delete_only_mail";
+          if (!T.pending && T.blocked?.phase === "delete" && T.blocked.signature === state2.signature) {
+            itemState = "deferred"; reason = "mail_delete_blocked_no_retry";
+            nextAt = Math.max(now + RW_RECHECK_MS, Number(T.blocked.at || 0) + blockedTtlMs); }
+          items.push(rwItem(
+            "mail_cleanup",
+            "Th\u01B0 \u0111\xE3 \u0111\u1ECDc ch\u1EDD x\xF3a (" + Math.max(deleteCount, T.pending?.ids?.length || 0) + ")",
+            itemState, reason, "mail", nextAt
+          )); } const excludedByReason = /* @__PURE__ */ new Map();
+        for (const row of state2.excluded) excludedByReason.set(row.reason, (excludedByReason.get(row.reason) || 0) + 1);
+        for (const [reason, count] of excludedByReason)
+          items.push(rwItem("mail_excluded:" + reason, "Th\u01B0 lo\u1EA1i tr\u1EEB (" + count + ")", "excluded", reason, "mail"));
+        if (!claimCount && !deleteCount && !T.pending) {
+          if (quality === "ok") items.unshift(rwItem("mail", "Th\u01B0", "done", "no_claimable_or_delete_mail", "mail"));
+          else if (!items.length) items.push(rwItem("mail", "Th\u01B0", "unknown", unknownReason, "mail"));
+        } if (!S.enabled && quality === "ok") { quality = "unknown";
+          unknownReason = "mail_disabled_unproven"; }
+        return { ...base, quality, unknownReason, items }; } function remainingWork() {
+        return { red_dot: redRemainingWork(), mail: mailRemainingWork() }; }
+      const api124 = Object.freeze({ isActive(id) {
           __esmLocal461 = __captureESMMethod14(this, "isActive", "init");
           if (!S.enabled) return false; inspectRed(); return redActive.has(Number(id)); },
         activeIds() { __esmLocal4622 = __captureESMMethod14(this, "activeIds", "init");
@@ -16346,7 +16851,7 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         } }); W3.KVPV_RED_DOT = api124; W3.KVPV_RED_DOT_MODULE = Object.freeze({ start: start3,
         stop: stop4, sync: tick2, register: register2, setControls, controlSettings() {
           return { groups: { ...redDotControls.groups }, ids: { ...redDotControls.ids } }; },
-        blockingRedIds, blocksProgression() {
+        blockingRedIds, remainingWork, mailRemainingWork, blocksProgression() {
           __esmLocal465 = __captureESMMethod14(this, "blocksProgression", "init");
           return blockingRedIds().length > 0; }, blocksProgressionAfterWait() {
           refreshRedDotWaitQueue(); const blockers = blockingRedIds();
@@ -19670,7 +20175,8 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
       const W3 = window, old = getKVPV_PARALLEL_ACTIONS(), carry = old?._handoff?.();
       old?.stop?.("reload");
       const actor2 = String(W3.__KVPV_OWN_ACTOR_ID || ""), same = carry?.actor === actor2;
-      const S = { enabled: false, timer: null, taken: same ? carry.taken : false, busy: false,
+      const S = { enabled: false, manualOffAt: 0, timer: null,
+        taken: same ? carry.taken : false, busy: false,
         definitions: new Map(same ? carry.definitions : []),
         pending: new Map(same ? carry.pending : []), hooks: [], v8: null, upgrades: null,
         legacyBlocked: false, reason: "waiting_core", sent: same ? carry.sent : 0,
@@ -19861,19 +20367,89 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
             getKVPV_UPGRADES()?.run?.(); getKVPV_BG_RESOURCES()?.tick?.(); }
           S.reason = reserve() ? "materials_reserved_for_so_tai" : "independent_functions";
         } catch (e) { S.lastError = String(e?.stack ?? e); S.reason = "error"; } finally {
-          S.busy = false; } } __esmLocal3120 = tick2; function stop4() { S.enabled = false;
+          S.busy = false; } } __esmLocal3120 = tick2; function stop4(reason) {
+        if (reason !== "reload" && owned() && !W3.__KVPV_UNIVERSAL_HALTED) S.manualOffAt = Date.now();
+        S.enabled = false;
         if (S.timer !== null) (getKVPV_V1()?.timers?.clearInterval ?? W3.clearInterval)(S.timer);
         S.timer = null; try {
           for (const d of S.definitions.values()) S.v8?.toggle?.call(S.v8.object, d.id, d.enabled === true);
         } catch (_) { } S.pending.clear(); S.taken = false; S.reason = "stopped";
         S.panelLock.lockedIds = []; S.panelLock.since = 0; delete W3.__KVPV_PANEL_LOCK_UNTIL;
         for (const undo of S.hooks.reverse()) undo(); S.hooks = []; } __esmLocal3614 = stop4;
-      function start3() { if (S.enabled && S.timer !== null) return true; S.enabled = true;
-        S.reason = "parallel_actions_on";
+      function start3() { S.manualOffAt = 0; if (S.enabled && S.timer !== null) return true;
+        S.enabled = true; S.reason = "parallel_actions_on";
         if (S.timer === null) S.timer = (getKVPV_V1()?.timers?.setInterval ?? W3.setInterval)(tick2, 1e3);
         tick2(); return true; } __esmLocal3714 = start3; watchGlobal("KVPV_V8", wrapV8);
-      watchGlobal("KVPV_UPGRADES", wrapUpgrades); W3.KVPV_PARALLEL_ACTIONS = Object.freeze({
-        start: start3, stop: stop4, sync: tick2, canDirectDuringPve,
+      watchGlobal("KVPV_UPGRADES", wrapUpgrades);
+      const rwProbeCache = /* @__PURE__ */ new Map();
+      function rwNextRetryDay(now) { const shifted = now + 7 * 36e5;
+        return Math.floor(shifted / 864e5) * 864e5 + 864e5 - 7 * 36e5; }
+      function remainingWork() { const now = Date.now();
+        const gateReason = W3.__KVPV_UNIVERSAL_HALTED ? "universal_halted" : !owned() ? "actor_not_owned" : null;
+        const manualOff = S.enabled ? false : !gateReason && S.manualOffAt > 0 ? true : null;
+        const item = (id, label, state2, reason, nextAt = null) => ({ id: String(id), label: String(label || id), state: state2, reason, nextAt, owner: "parallel" });
+        const base = { source: "parallel", actor: actor2, at: now, ttlMs: 5e3, enabled: S.enabled, manualOff };
+        if (gateReason) return {
+          ...base, quality: "unknown", unknownReason: gateReason,
+          items: [item("parallel", "H\xE0nh \u0111\u1ED9ng song song", "unknown", gateReason)]
+        };
+        const items = [], seen = /* @__PURE__ */ new Set(), retryFresh = S.retryDay === retryDay();
+        for (const d of S.definitions.values()) { if (items.length >= 256) {
+            items.push(item("parallel_truncated", "H\xE0nh \u0111\u1ED9ng song song (c\xF2n n\u1EEFa)", "unknown", "parallel_items_truncated"));
+            break; } seen.add(d.id); const label = d.name || d.id; if (noTouch(d)) {
+            items.push(item(d.id, label, "excluded", "no_touch")); continue; }
+          const pending = S.pending.get(d.id); if (pending) {
+            items.push(item(d.id, label, "actionable", pending.reason || "waiting_server"));
+            continue; } if (d.enabled !== true) {
+            items.push(item(d.id, label, "excluded", "definition_disabled")); continue; }
+          if (manualOff === true) { items.push(item(d.id, label, "excluded", "manual_off"));
+            continue; } if (!S.enabled) {
+            items.push(item(d.id, label, "unknown", "parallel_disabled_unproven")); continue; }
+          if (d.verified !== true) {
+            items.push(item(d.id, label, "unknown", "unverified_definition")); continue; }
+          if (d.spend === "premium") {
+            items.push(item(d.id, label, "excluded", "spend_premium")); continue; }
+          if (!["none", "materials", void 0].includes(d.spend)) {
+            items.push(item(d.id, label, "unknown", "spend_unclassified")); continue; }
+          if (!["claim", "work"].includes(d.kind)) {
+            items.push(item(d.id, label, "unknown", "definition_kind_unclassified")); continue;
+          } if (retryFresh && (S.retryCounts?.get(d.id) || 0) >= 3) {
+            items.push(item(d.id, label, "deferred", "retry_cap", rwNextRetryDay(now)));
+            continue; } if (typeof d.probe !== "function") {
+            items.push(item(d.id, label, "unknown", "probe_unavailable")); continue; }
+          let cached = rwProbeCache.get(d.id);
+          if (!cached || cached.probe !== d.probe || now - cached.at >= 1e3) { try {
+              cached = { at: now, probe: d.probe, state: d.probe(), error: null };
+            } catch (e) {
+              cached = { at: now, probe: d.probe, state: null, error: String(e?.message || e) };
+            } if (rwProbeCache.size > 256) rwProbeCache.clear();
+            rwProbeCache.set(d.id, cached); } if (cached.error) {
+            items.push(item(d.id, label, "unknown", "probe_error")); continue; }
+          const state2 = cached.state;
+          if (!state2 || typeof state2 !== "object" || typeof state2.ready !== "boolean") {
+            items.push(item(d.id, label, "unknown", "probe_state_unclassified")); continue; }
+          if (state2.ready === true) {
+            if (state2.signature == null) items.push(item(d.id, label, "unknown", "probe_ready_without_signature"));
+            else if (d.spend === "materials" && reserve()) items.push(item(d.id, label, "deferred", "materials_reserved", now + 6e4));
+            else items.push(item(d.id, label, "actionable", "probe_ready")); continue; }
+          const signature = typeof state2.signature === "string" && /^[a-z0-9_-]{1,32}$/i.test(state2.signature) ? state2.signature : "";
+          const reason = String(state2.reason || signature || "probe_not_ready").slice(0, 80);
+          if (/missing|unavailable|unknown|waiting_model|waiting_rpc|no_model|no_rpc/i.test(reason))
+            items.push(item(d.id, label, "unknown", reason)); else items.push(item(
+            d.id, label, "deferred",
+            reason === "probe_not_ready" ? reason : "probe_not_ready:" + reason,
+            Number(state2.nextAt) > now ? Number(state2.nextAt) : now + 6e4
+          )); } for (const [id, pending] of S.pending)
+          if (!seen.has(id)) items.push(item(id, id, "actionable", pending.reason || "waiting_server"));
+        let quality = "ok", unknownReason = null; if (!S.enabled && manualOff !== true) {
+          quality = "unknown"; unknownReason = "parallel_disabled_unproven";
+        } else if (S.enabled && (!S.v8 || !S.upgrades)) { quality = "unknown";
+          unknownReason = "parallel_waiting_core"; } else if (S.legacyBlocked)
+          items.push(item("parallel_legacy", "H\xE0ng \u0111\u1EE3i legacy", "unknown", "legacy_provider_blocked"));
+        if (!items.length) items.push(quality !== "ok" ? item("parallel", "H\xE0nh \u0111\u1ED9ng song song", "unknown", unknownReason) : manualOff === true ? item("parallel", "H\xE0nh \u0111\u1ED9ng song song", "excluded", "manual_off") : item("parallel", "H\xE0nh \u0111\u1ED9ng song song", "done", "no_parallel_definitions"));
+        return { ...base, quality, unknownReason, items }; }
+      W3.KVPV_PARALLEL_ACTIONS = Object.freeze({ start: start3, stop: stop4, sync: tick2,
+        canDirectDuringPve, remainingWork,
         legacyBusy: __captureESMFunction43(__esmLocal3813 = (() => S.upgrades?.busy.call(S.upgrades.object) ?? true), "legacyBusy"),
         get independent() { __esmLocal3912 = __captureESMMethod17(this, "independent", "get");
           return S.enabled && S.taken; },
@@ -19895,9 +20471,8 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
     return fn; } var __esmLocal043; var __esmLocal1157; var __esmLocal2145; var __esmLocal3121;
   var __esmLocal4118; var __esmLocal568; var __esmLocal647; var __esmLocal747;
   var __esmLocal840; var __esmLocal939; var __esmLocal1038; var __esmLocal1158;
-  var __esmLocal1228; var __esmLocal1329; var __esmLocal1427; var __esmLocal1524;
-  var __esmLocal1626; function initialize49() { __captureESMFunction44(__esmLocal043 = (() => {
-      "use strict";
+  var __esmLocal1329; var __esmLocal1427; var __esmLocal1524; var __esmLocal1626;
+  function initialize49() { __captureESMFunction44(__esmLocal043 = (() => { "use strict";
       const W3 = window, old = getKVPV_QUEST_PRIORITY(), carry = old?._handoff?.();
       old?.stop?.("reload"); const actor2 = String(W3.__KVPV_OWN_ACTOR_ID || "");
       const S = { enabled: true, timer: null, work: carry?.actor === actor2 ? carry.work : null, reason: "waiting_task", lastError: "", stageBlockedKey: "" };
@@ -19956,44 +20531,45 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           const eventHold = getKVPV_EVENT_PRIORITY()?.hold?.(); if (eventHold) {
             const stage = W3._Ba?._Co?._Mo?.ins;
             if (stage?.auto === true) getKVPV_EVENT_PRIORITY()?.yieldStage?.(eventHold);
-            S.reason = "yield_to_scheduled_event_" + eventHold.key; return; } if (hongOpen()) {
-            restore(); S.reason = "yield_to_open_honghoang"; return; } const q = levelGoal();
-          if (!q || q.current >= q.target) { restore(); S.stageBlockedKey = "";
-            S.reason = q ? "level_met_waiting_quest_ack" : "quest_first"; return; }
-          const tv = getKVPV_DAILY()?.tuVuotStatus?.(false);
-          const failStreak = Number(tv?.failStreak ?? tv?.failures);
-          const stageKey = q.id + "|" + q.current + "|" + q.target;
-          if (S.stageBlockedKey && S.stageBlockedKey !== stageKey) S.stageBlockedKey = "";
-          if (S.stageBlockedKey === stageKey && failStreak < 3 && !String(tv?.reason || "").includes("stage_too_hard_no_exp")) S.stageBlockedKey = "";
-          if (S.stageBlockedKey === stageKey || failStreak >= 3 || String(tv?.reason || "").includes("stage_too_hard_no_exp")) {
-            S.stageBlockedKey = stageKey; if (S.work) restore();
-            if (getKVPV_DAILY()?.config) getKVPV_DAILY().config.enableTuVuot = false;
-            S.reason = "stage_too_hard_no_exp"; return; }
-          if (W3.KVPV?.stageGuard?.isLocked?.() === true) { restore();
-            S.reason = "tianquan_manually_paused"; return; }
-          if (getKVPV_CONFIRM_POPUPS()?.beforeTask?.() === true) { S.reason = "priority_popup";
-            return; } if (S.work && S.work.key !== q.id) restore(); if (S.work) { pauseSides();
-            if (getKVPV_DAILY()?.config) getKVPV_DAILY().config.enableTuVuot = true;
-            S.reason = "tianquan_for_missing_exp"; return; } if (!safe()) {
-            S.reason = "waiting_current_activity_before_tianquan"; return; }
-          const daily = getKVPV_DAILY(), cfg = getKVPV_V866()?.config;
-          if (typeof daily?.tuVuotStart !== "function" || !cfg) {
-            S.reason = "waiting_tianquan_executor"; return; }
-          S.work = { key: q.id, sides: Object.fromEntries(sideKeys.map(__captureESMFunction44(__esmLocal1228 = ((key) => [key, daily.config?.[key]]), ""))), dailyEnabled: daily.config?.enableTuVuot === true, director: {
-            questFirst: cfg.questFirst, autoPublicExpMatching: cfg.autoPublicExpMatching,
-            enableVerifiedExp4Account: cfg.enableVerifiedExp4Account
-          } }; cfg.questFirst = false; cfg.autoPublicExpMatching = false;
-          cfg.enableVerifiedExp4Account = false; getKVPV_V866().tick?.(); pauseSides();
-          daily.tuVuotStart(); S.reason = "tianquan_for_missing_exp"; } catch (e) {
-          S.lastError = String(e); S.reason = "error_no_entry_replay"; } }
-      __esmLocal1158 = sync2; function stop4(reason = "manual") { S.enabled = false;
+            S.reason = "yield_to_scheduled_event_" + eventHold.key; return; } restore();
+          S.stageBlockedKey = "";
+          S.reason = hasPriority() ? "quest_first_unfinished_quest" : "quest_first";
+        } catch (e) { S.lastError = String(e); S.reason = "error_no_entry_replay"; } }
+      __esmLocal1158 = sync2; function remainingWork() { const at = Date.now(), items = [];
+        const item = (id, label, state2, reason) => items.push({ id, label, state: state2, reason, nextAt: null, owner: "quest" });
+        const slice = (quality, unknownReason) => ({ source: "quest", actor: actor2, at,
+          ttlMs: 3e3, enabled: S.enabled, manualOff: !S.enabled, quality, unknownReason, items
+        }); if (!S.enabled) {
+          item("quest", "Nhi\u1EC7m v\u1EE5 ch\xEDnh", "excluded", "manual_off");
+          return slice("ok", null); } try {
+          const model = W3._Ba?._zIt?._FIt?.ins, row = model?.taskInfo;
+          if (!model || !Array.isArray(row)) {
+            item("quest", "Nhi\u1EC7m v\u1EE5 ch\xEDnh", "unknown", "task_model_missing");
+            return slice("unknown", "task_model_missing"); }
+          if (row[0] == null) item("quest", "Nhi\u1EC7m v\u1EE5 ch\xEDnh", "done", "no_main_quest_row");
+          else { const cfg = W3._ft?.__Z?.ins?.getTaskCfgById?.(row[0]); if (!cfg) {
+              item("quest:" + String(row[0]), "Nhi\u1EC7m v\u1EE5 ch\xEDnh", "unknown", "task_cfg_missing");
+              return slice("unknown", "task_cfg_missing"); }
+            const state2 = Number(row[1]), label = String(cfg[1] || "Nhi\u1EC7m v\u1EE5 ch\xEDnh");
+            if (![0, 1, 2, 3].includes(state2)) {
+              item("quest:" + String(row[0]), label, "unknown", "task_state_invalid");
+              return slice("unknown", "task_state_invalid"); } const goal = levelGoal(); item(
+              "quest:" + String(row[0]), label, "actionable",
+              goal && goal.current < goal.target ? "quest_level_goal_unmet" : "quest_state_" + state2
+            ); } const tienvi = getKVPV_TIENVI_GOALS()?.goal?.(); if (tienvi) item(
+            "tienvi:" + String(tienvi.id ?? tienvi.target ?? "goal"),
+            String(tienvi.name || "Ti\xEAn V\u1ECB"), "actionable", "tienvi_goal"
+          ); return slice("ok", null); } catch (e) { items.length = 0;
+          item("quest", "Nhi\u1EC7m v\u1EE5 ch\xEDnh", "unknown", "remaining_work_error");
+          return slice("unknown", "remaining_work_error"); } }
+      function stop4(reason = "manual") { S.enabled = false;
         if (S.timer !== null) (getKVPV_V1()?.timers?.clearInterval ?? W3.clearInterval)(S.timer);
         S.timer = null; if (reason !== "reload") restore(); } __esmLocal1329 = stop4;
       function start3() { if (S.timer !== null) return; S.enabled = true; {
           const schedule = getKVPV_V1()?.timers?.setInterval ?? W3.setInterval;
           if (typeof schedule === "function") S.timer = schedule(sync2, 1e3); } sync2(); }
       __esmLocal1427 = start3; W3.KVPV_QUEST_PRIORITY = Object.freeze({ start: start3,
-        stop: stop4, sync: sync2, hasPriority, blocks,
+        stop: stop4, sync: sync2, hasPriority, blocks, remainingWork,
         status: __captureESMFunction44(__esmLocal1524 = (() => {
           const q = levelGoal(), tv = getKVPV_DAILY()?.tuVuotStatus?.(false); return {
             enabled: S.enabled, priority: hasPriority(), task: task(), levelGoal: q,
@@ -20141,7 +20717,7 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
   } var __esmLocal044; var __esmLocal1159; var __esmLocal2146; var __esmLocal3124;
   var __esmLocal4119; var __esmLocal569; var __esmLocal648; var __esmLocal748;
   var __esmLocal841; var __esmLocal940; var __esmLocal1039; var __esmLocal1160;
-  var __esmLocal1229; var __esmLocal1330; var __esmLocal1428; var __esmLocal1525;
+  var __esmLocal1228; var __esmLocal1330; var __esmLocal1428; var __esmLocal1525;
   var __esmLocal1627; var __esmLocal1726; var __esmLocal1825; var __esmLocal1925;
   var __esmLocal2025; var __esmLocal2147; var __esmLocal2225; var __esmLocal2320;
   var __esmLocal2419; var __esmLocal2518; var __esmLocal2618; var __esmLocal2717;
@@ -20168,7 +20744,7 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
   var __esmLocal1084; var __esmLocal1093; var __esmLocal11012; var __esmLocal11112;
   var __esmLocal11211; var __esmLocal11310; var __esmLocal11410; var __esmLocal11510;
   var __esmLocal1164; var __esmLocal1176; var __esmLocal1185; var __esmLocal1195;
-  var __esmLocal1204; var __esmLocal12111; var __esmLocal12210; var __esmLocal1236;
+  var __esmLocal1204; var __esmLocal12111; var __esmLocal1229; var __esmLocal1236;
   var __esmLocal1246; var __esmLocal1256; var __esmLocal1265; var __esmLocal1275;
   var __esmLocal1285; var __esmLocal1295; var __esmLocal1305; var __esmLocal13111;
   var __esmLocal13210; var __esmLocal1336; var __esmLocal1346; var __esmLocal1356;
@@ -20922,7 +21498,7 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           if (typeof name === "string" && name.length) s.name = name.slice(0, 80);
           if (Number.isFinite(priority)) {
             s.basePriority = Math.max(0, Math.min(99, Number(priority))); updatePriority(s); }
-          rearm2(); return true; } __esmLocal1229 = tag; function status4(show = false) {
+          rearm2(); return true; } __esmLocal1228 = tag; function status4(show = false) {
           const now = tnow();
           const tasks = [...slots.values()].sort(__captureESMFunction45(__esmLocal1428 = ((a, b) => a.nextAt - b.nextAt), "")).map(__captureESMFunction45(__esmLocal1525 = ((s) => ({
             id: s.id, name: s.name, priority: s.priority,
@@ -21183,7 +21759,22 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           if (d.level > a.level) { tvWin(d.level); return; } if (d.level === a.level) {
             tvFail("R\u1EDDi \u1EA3i " + a.level + " m\xE0 server ch\u01B0a t\u0103ng c\u1EA5p \u1EA3i");
           } else { tuVuot.run = null; } } __esmLocal885 = tuVuotObserve;
-        function tuVuotIdle() { if (getKVPV_EVENT_PRIORITY()?.hold?.()) return false;
+        let qfGateDailyLogAt = 0, qfGateDailyDeferred = false, qfGateDailyReason = "";
+        function qfGateDaily() { let g = null; try {
+            g = window.KVPV_CONTEXT_BRAIN?.farRingGate?.(); } catch (_) { g = null; }
+          if (!g || g.allow !== true || g.decision !== "clear") { const out = { allow: false,
+              decision: String(g?.decision ?? "unknown"),
+              reason: String(g?.reason || (g ? "quest_first_unfinished_quest" : "quest_first_gate_unavailable")),
+              blocking: g?.blocking ?? null, deferred: g?.deferred ?? null,
+              excluded: g?.excluded ?? null
+            }; qfGateDailyDeferred = true; qfGateDailyReason = out.reason;
+            if (Date.now() - qfGateDailyLogAt >= 3e4) { qfGateDailyLogAt = Date.now();
+              console.warn("[KVPV QUEST-FIRST] T\u1EF1 V\u01B0\u1EE3t idle deferred:", out.reason);
+            } return out; } qfGateDailyDeferred = false; qfGateDailyReason = "";
+          return { allow: true, decision: "clear", reason: String(g.reason || "quest_first_clear") };
+        } function tuVuotIdle() { const qf = qfGateDaily(); if (!qf.allow) {
+            tuVuot.reason = qf.reason; return false; }
+          if (getKVPV_EVENT_PRIORITY()?.hold?.()) return false;
           if (window.KVPV?.core?.scene?.can?.("stage") === false) return false;
           if (getKVPV_GEAR36()?.blocking?.()) return false;
           if (!C.enableTuVuot || tuVuot.stopped) return false;
@@ -21206,10 +21797,10 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           tuVuot.stoppedAt = now(); tuVuot.run = null; asyncStagePriorityAt = 0; tvDisable();
           console.log("[T\u1EF0 V\u01AF\u1EE2T] Da dung thu cong; Auto Daily van chay.");
           return tuVuotStatus(); } __esmLocal905 = tuVuotStop; function tuVuotStart() {
-          C.tuVuotMaxConsecutiveFailures = 3; C.tuVuotMaxRejectedEntries = Infinity;
-          C.enableTuVuot = true; tuVuot.stopped = false; tuVuot.reason = "";
-          tuVuot.stoppedAt = 0; tuVuot.run = null; tuVuot.nextTryAt = 0;
-          asyncStagePriorityAt = 0;
+          const qf = qfGateDaily(); C.tuVuotMaxConsecutiveFailures = 3;
+          C.tuVuotMaxRejectedEntries = Infinity; C.enableTuVuot = true; tuVuot.stopped = false;
+          tuVuot.reason = qf.allow ? "" : qf.reason; tuVuot.stoppedAt = 0; tuVuot.run = null;
+          tuVuot.nextTryAt = 0; asyncStagePriorityAt = 0;
           console.log("[T\u1EF0 V\u01AF\u1EE2T] Da bat (toi da 3 thua lien tiep); se tiep tuc khi ranh.");
           return tuVuotStatus(); } __esmLocal9111 = tuVuotStart; function tuVuotReset() {
           tvDisable(); tuVuot.failures = 0; tuVuot.rejected = 0; tuVuot.noticed = false;
@@ -21224,7 +21815,9 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
             maxFailures: C.tuVuotMaxConsecutiveFailures, expPerMin: "unknown",
             expPerMinReason: "exp_field_unverified_no_guess", rejected: tuVuot.rejected,
             maxRejected: C.tuVuotMaxRejectedEntries, locked: tuVuot.stopped,
-            reason: tuVuot.reason, inStage: !!tuVuot.run?.entered,
+            reason: tuVuot.reason, lastReason: tuVuot.reason,
+            questFirstDeferred: qfGateDailyDeferred,
+            questFirstReason: qfGateDailyReason || null, inStage: !!tuVuot.run?.entered,
             yieldExitError: tuVuot.yieldExitError ?? "", totalWins: tuVuot.totalWins,
             enabled: C.enableTuVuot,
             nextRetrySeconds: Math.ceil(Math.max(0, tuVuot.nextTryAt - now()) / 1e3),
@@ -21475,7 +22068,7 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
             for (const [id, row] of x.claims) {
               if (Number.isInteger(id) && id > 0 && row && ["waiting", "unconfirmed", "acked"].includes(row.status))
                 tuLaClaims.set(id, row); } } catch (_) { getKVPV_V1()?.diagnostics?.record(_);
-          } } __esmLocal12210 = loadTuLaLocks; function tuLaClock() { const c = vnClock2();
+          } } __esmLocal1229 = loadTuLaLocks; function tuLaClock() { const c = vnClock2();
           return { c, m: c.h * 60 + c.min + c.sec / 60 }; } __esmLocal1236 = tuLaClock;
         const tuLaDay = __captureESMFunction45(__esmLocal1246 = (() => {
           const custom = window.KVPV_DESKTOP_CONTROL?.eventDays?.("tu_la");
@@ -22874,7 +23467,7 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
                 log("\u{1F381} \u01AFu ti\xEAn nh\u1EADn th\u01B0\u1EDFng c\xF3 s\u1EB5n (Ti\xEAn V\u1ECB/Ti\xEAn Ph\u1EE7)");
                 return; } redGate.holdFrom = 0; redGate.retryAfter = t + 6e4;
             } else redGate.holdFrom = 0; }
-          if (C.asyncStagePriority && C.enableTuVuot && !tuVuot.stopped && !inMission()) {
+          if (C.asyncStagePriority && C.enableTuVuot && !tuVuot.stopped && !inMission() && qfGateDaily().allow) {
             const spacing = Math.max(3e4, Number(C.asyncStagePrioritySpacingMs) || 9e4);
             const grace = Math.min(45e3, Math.max(5e3, Number(C.asyncStageNativeGraceMs) || 3e4));
             if (asyncStagePriorityAt && t - asyncStagePriorityAt < grace) {
@@ -23238,8 +23831,21 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         const storageKey = "kvpv.v1051.stage.paused." + actor2; let storage = null; try {
           storage = W3.sessionStorage || null; } catch (_) {
           getKVPV_V1()?.diagnostics?.record(_); }
-        let locked = false, reason = "", blockedWrites = 0, changes = 0; try {
-          locked = storage?.getItem(storageKey) === "1"; } catch (_) {
+        let locked = false, reason = "", blockedWrites = 0, changes = 0;
+        let qfGateGuardLogAt = 0, qfGateGuardDeferred = false, qfGateGuardReason = "";
+        function qfGateGuard() { let g = null; try {
+            g = W3.KVPV_CONTEXT_BRAIN?.farRingGate?.(); } catch (_) { g = null; }
+          if (!g || g.allow !== true || g.decision !== "clear") { const out = { allow: false,
+              decision: String(g?.decision ?? "unknown"),
+              reason: String(g?.reason || (g ? "quest_first_unfinished_quest" : "quest_first_gate_unavailable")),
+              blocking: g?.blocking ?? null, deferred: g?.deferred ?? null,
+              excluded: g?.excluded ?? null
+            }; qfGateGuardDeferred = true; qfGateGuardReason = out.reason;
+            if (Date.now() - qfGateGuardLogAt >= 3e4) { qfGateGuardLogAt = Date.now();
+              console.warn("[KVPV QUEST-FIRST] tuVuotStart guard deferred:", out.reason); }
+            return out; } qfGateGuardDeferred = false; qfGateGuardReason = "";
+          return { allow: true, decision: "clear", reason: String(g.reason || "quest_first_clear") };
+        } try { locked = storage?.getItem(storageKey) === "1"; } catch (_) {
           getKVPV_V1()?.diagnostics?.record(_); }
         if (locked) reason = "Manual pause saved in this tab"; const cfg = D.config;
         let enabled = cfg.enableTuVuot === true;
@@ -23261,7 +23867,11 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         function resume(why = "Manual stage start") { locked = false; reason = String(why);
           changes++; storePaused(false); return status4(); } __esmLocal3583 = resume;
         function status4() { return { version: "10.5.1", installed: true, locked,
-            enabled: cfg.enableTuVuot === true, reason, blockedWrites, changes,
+            enabled: cfg.enableTuVuot === true,
+            reason: qfGateGuardDeferred ? qfGateGuardReason : reason,
+            lastReason: qfGateGuardDeferred ? qfGateGuardReason : reason,
+            questFirstDeferred: qfGateGuardDeferred,
+            questFirstReason: qfGateGuardReason || null, blockedWrites, changes,
             persistsInTab: !!storage
           }; } __esmLocal3593 = status4;
         const nativeStop = D.tuVuotStop.__kvpvStageGuardNative || D.tuVuotStop, nativeStart = D.tuVuotStart.__kvpvStageGuardNative || D.tuVuotStart;
@@ -23271,7 +23881,8 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         D.tuVuotStart = __captureESMFunction45(__esmLocal3616 = (function(...args) {
           if (getKVPV_DESKTOP_CONTROL()?.stageAllowed?.() === false) {
             pause("Manager gi\u1EEF d\u1EEBng t\u1EF1 v\u01B0\u1EE3t");
-            return nativeStop.apply(this, []); } resume("KVPV_DAILY.tuVuotStart");
+            return nativeStop.apply(this, []); } const qf = qfGateGuard();
+          resume(qf.allow ? "KVPV_DAILY.tuVuotStart" : qf.reason);
           return nativeStart.apply(this, args); }), "tuVuotStart");
         D.tuVuotStart.__kvpvStageGuardNative = nativeStart;
         if (typeof D.tuVuotReset === "function") {
@@ -23279,7 +23890,8 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           D.tuVuotReset = __captureESMFunction45(__esmLocal3623 = (function(...args) {
             if (getKVPV_DESKTOP_CONTROL()?.stageAllowed?.() === false) {
               pause("Manager gi\u1EEF d\u1EEBng t\u1EF1 v\u01B0\u1EE3t");
-              return nativeStop.apply(this, []); } resume("KVPV_DAILY.tuVuotReset");
+              return nativeStop.apply(this, []); } const qf = qfGateGuard();
+            resume(qf.allow ? "KVPV_DAILY.tuVuotReset" : qf.reason);
             return reset.apply(this, args); }), "tuVuotReset");
           D.tuVuotReset.__kvpvStageGuardNative = reset; } NS.stageGuard = Object.freeze({
           version: "10.5.1", installed: true, __build: W3.__KVPV_BUNDLE_BUILD,
@@ -24955,8 +25567,9 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           if (isCoBao(p.task)) return false;
           const q = p.task, key = `${q.id}:${q.state}:${q.actionId}`;
           if (!goodInt(q.actionId) || S.navKey === key) return false;
-          if (q.actionId === 46 && !C.autoNavigateToTuVuotForOtherQuests) { S.navKey = key;
-            console.warn("[V8.6.4] Nhiem vu tiep theo can Tu Vuot, da de nghi dung rieng:", q);
+          if (q.actionId === 21 || q.actionId === 46) { S.navKey = key;
+            S.lastReason = "quest_first_excluded_action_" + q.actionId;
+            console.warn("[KVPV QUEST-FIRST] followNextQuest excluded action", q.actionId, q);
             return false; } if (typeof mgr()?.openByActionId !== "function") return false;
           mgr().openByActionId(q.actionId); S.navKey = key;
           log("Da mo DI DEN nhiem vu ke tiep", q.id, q.name, "actionId", q.actionId);
@@ -26158,6 +26771,19 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           firstSeen: /* @__PURE__ */ new Map(),
           lastQuest: "", lastFloor: null, pending: null, seenInScene: false, route: "idle"
         }; const now = __captureESMFunction45(__esmLocal1095 = (() => Date.now()), "now");
+        let qfGate873LogAt = 0, qfGate873Deferred = false, qfGate873Reason = "";
+        function qfGate873() { let g = null; try { g = W3.KVPV_CONTEXT_BRAIN?.farRingGate?.();
+          } catch (_) { g = null; } if (!g || g.allow !== true || g.decision !== "clear") {
+            const out = { allow: false, decision: String(g?.decision ?? "unknown"),
+              reason: String(g?.reason || (g ? "quest_first_unfinished_quest" : "quest_first_gate_unavailable")),
+              blocking: g?.blocking ?? null, deferred: g?.deferred ?? null,
+              excluded: g?.excluded ?? null
+            }; qfGate873Deferred = true; qfGate873Reason = out.reason;
+            if (Date.now() - qfGate873LogAt >= 3e4) { qfGate873LogAt = Date.now();
+              console.warn("[KVPV QUEST-FIRST] Linh Lung quest engine deferred:", out.reason);
+            } return out; } qfGate873Deferred = false; qfGate873Reason = "";
+          return { allow: true, decision: "clear", reason: String(g.reason || "quest_first_clear") };
+        }
         const norm = __captureESMFunction45(__esmLocal1096 = ((t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "d").toLowerCase()), "norm");
         const integer = __captureESMFunction45(__esmLocal1097 = ((x) => Number.isSafeInteger(Number(x)) ? Number(x) : null), "integer");
         const floorFromName = __captureESMFunction45(__esmLocal1098 = ((n) => {
@@ -26202,8 +26828,9 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           const recommendedRaw = Number(row?.[6]);
           const recommended = Number.isFinite(recommendedRaw) && recommendedRaw > 0 ? recommendedRaw : null;
           const powerBlocked = power !== null && recommended !== null && power < recommended;
-          const ready = !powerBlocked && !!C.enabled && !!C.autoChallenge && q.state !== 2 && stateReady && current < target && Number.isSafeInteger(sceneId) && sceneId > 0 && (max === null || next <= max) && daily?.running === true && daily?.job === "r\u1EA3nh" && common() && !inBattle() && !inArena && !busy && typeof rpc()?.rqEtScene === "function" && attempts < C.maxRetriesPerFloor && total < C.maxActionsPerQuest;
-          let reason = powerBlocked ? "linh_lung_power_gate power=" + power + " recommended=" + recommended + " floor=" + next + " mode=challenge" : !stateReady ? "Chua co du lieu finishLevel/copyData tu server" : current >= target ? "Da dat tang muc tieu, cho server cap nhat quest" : next !== null && (max !== null && next > max) ? "Da toi tang toi da" : !row || !sceneId ? "Khong tim thay sceneID cho tang tiep" : !daily?.running ? "KVPV_DAILY chua chay" : daily.job !== "r\u1EA3nh" ? "Auto Daily dang ban: " + daily.job : !common() || inBattle() || inArena ? "Dang o trong phu ban / khong o ban do thuong" : busy ? "Hang doi nang cap dang ban" : attempts >= C.maxRetriesPerFloor ? "Da thu tang " + next + ", cho server cap nhat / xem loi" : total >= C.maxActionsPerQuest ? "Da cham gioi han so luot quest" : typeof rpc()?.rqEtScene !== "function" ? "Thieu native rqEtScene" : ready ? "Da san sang vao tang " + next : "Chua du dieu kien";
+          const qf = qfGate873();
+          const ready = qf.allow && !powerBlocked && !!C.enabled && !!C.autoChallenge && q.state !== 2 && stateReady && current < target && Number.isSafeInteger(sceneId) && sceneId > 0 && (max === null || next <= max) && daily?.running === true && daily?.job === "r\u1EA3nh" && common() && !inBattle() && !inArena && !busy && typeof rpc()?.rqEtScene === "function" && attempts < C.maxRetriesPerFloor && total < C.maxActionsPerQuest;
+          let reason = !qf.allow ? qf.reason : powerBlocked ? "linh_lung_power_gate power=" + power + " recommended=" + recommended + " floor=" + next + " mode=challenge" : !stateReady ? "Chua co du lieu finishLevel/copyData tu server" : current >= target ? "Da dat tang muc tieu, cho server cap nhat quest" : next !== null && (max !== null && next > max) ? "Da toi tang toi da" : !row || !sceneId ? "Khong tim thay sceneID cho tang tiep" : !daily?.running ? "KVPV_DAILY chua chay" : daily.job !== "r\u1EA3nh" ? "Auto Daily dang ban: " + daily.job : !common() || inBattle() || inArena ? "Dang o trong phu ban / khong o ban do thuong" : busy ? "Hang doi nang cap dang ban" : attempts >= C.maxRetriesPerFloor ? "Da thu tang " + next + ", cho server cap nhat / xem loi" : total >= C.maxActionsPerQuest ? "Da cham gioi han so luot quest" : typeof rpc()?.rqEtScene !== "function" ? "Thieu native rqEtScene" : ready ? "Da san sang vao tang " + next : "Chua du dieu kien";
           if (q.state === 2) reason = "Nhiem vu da xong, doi nhan thuong";
           const signature = JSON.stringify([q.id, q.state, q.progress, current, next, sceneId]);
           return { type: "linhlung", task: q, actorId: String(actor2() ?? ""), target, current,
@@ -26234,12 +26861,15 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           const f = _Ba?._tQ?._vJt?.ins?._lJt; if (typeof f === "function") {
             S.lastFetch = now(); try { f.call(_Ba._tQ._vJt.ins); } catch (e) {
               S.lastError = String(e); } } } __esmLocal11182 = refresh; function open(p) {
+          const qf = qfGate873(); if (!qf.allow) { S.lastReason = qf.reason; return; }
           if (!C.enabled || !C.autoOpen || !p?.task || p?.task?.state === 2 || !common() || inBattle() || D.quickState?.()?.job !== "r\u1EA3nh" || now() - S.lastOpen < C.openCooldownMs) return;
           if (typeof mgr()?.openByActionId !== "function") return; S.lastOpen = now(); try {
             mgr().openByActionId(p.task.actionId);
             log("Mo LINH LUNG THAP (chi dieu huong)", p.task.id); } catch (e) {
             S.lastError = String(e); } } __esmLocal11192 = open; function runFloor(expected) {
-          const p = snapshot2(), q = p.task; const day = D.quickState?.();
+          const qf = qfGate873(); if (!qf.allow) { S.lastReason = qf.reason;
+            throw Error(qf.reason); } const p = snapshot2(), q = p.task;
+          const day = D.quickState?.();
           if (!q || !p.type || !p.stateReady || q.state === 2 || p.current >= p.target || q.id !== expected.task.id || p.next !== expected.next || p.sceneId !== expected.sceneId || p.signature !== expected.signature || day?.running !== true || !common() || inBattle() || _Ba?._$a?._yo?.ins?.isInArena === true || typeof rpc()?.rqEtScene !== "function")
             throw Error("Tower changed or server quest stale");
           const key = q.id + "|" + p.next, n = S.attempts.get(key) || 0;
@@ -28470,8 +29100,24 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
                 Object.defineProperty(state2.proto, key, desc); } catch (e) { state2.errors++;
               } } } } state2.wrappers.clear(); state2.hooked = false; state2.proto = null;
         state2.lastReason = "Da go hook va phuc hoi ham goc"; return true; }
-      __esmLocal16032 = stop4; function enableNativeAuto(value) {
+      __esmLocal16032 = stop4;
+      let qfGateNativeAutoLogAt = 0, qfGateNativeAutoDeferred = false, qfGateNativeAutoReason = "";
+      function qfGateNativeAuto() { let g = null; try {
+          g = W3.KVPV_CONTEXT_BRAIN?.farRingGate?.(); } catch (_) { g = null; }
+        if (!g || g.allow !== true || g.decision !== "clear") { const out = { allow: false,
+            decision: String(g?.decision ?? "unknown"),
+            reason: String(g?.reason || (g ? "quest_first_unfinished_quest" : "quest_first_gate_unavailable")),
+            blocking: g?.blocking ?? null, deferred: g?.deferred ?? null,
+            excluded: g?.excluded ?? null
+          }; qfGateNativeAutoDeferred = true; qfGateNativeAutoReason = out.reason;
+          if (Date.now() - qfGateNativeAutoLogAt >= 3e4) { qfGateNativeAutoLogAt = Date.now();
+            console.warn("[KVPV QUEST-FIRST] native auto manual deferred:", out.reason); }
+          return out; } qfGateNativeAutoDeferred = false; qfGateNativeAutoReason = "";
+        return { allow: true, decision: "clear", reason: String(g.reason || "quest_first_clear") };
+      } function enableNativeAuto(value) {
         if (typeof value !== "boolean") throw new TypeError("Dung true hoac false");
+        if (value === true) { const qf = qfGateNativeAuto();
+          if (!qf.allow) throw Error(qf.reason); }
         if (!authorized()) throw new Error("Sai acc/frame hoac da doi nhan vat; khong bat native auto");
         const m = model(); if (!m || !Number.isFinite(Number(m.curLv)) || value && !cfg())
           throw new Error("Chua co du lieu Tian Guan hop le, khong bat auto");
@@ -29042,7 +29688,19 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         const line = { time: new Date(now()).toISOString(), phase: S.phase, message: msg, detail: detail ?? null };
         S.history.push(line); if (S.history.length > C.maxHistory) S.history.shift();
         console.log("[LINH LUNG 9.2.3]", msg, detail ?? ""); } __esmLocal1737 = log;
-      function powerNow() { const v = Number(_Ba?._qo?._Ro?.ins?.fight);
+      let qfGateTowerLogAt = 0, qfGateTowerDeferred = false, qfGateTowerReason = "";
+      function qfGateTower() { let g = null; try { g = W3.KVPV_CONTEXT_BRAIN?.farRingGate?.();
+        } catch (_) { g = null; } if (!g || g.allow !== true || g.decision !== "clear") {
+          const out = { allow: false, decision: String(g?.decision ?? "unknown"),
+            reason: String(g?.reason || (g ? "quest_first_unfinished_quest" : "quest_first_gate_unavailable")),
+            blocking: g?.blocking ?? null, deferred: g?.deferred ?? null,
+            excluded: g?.excluded ?? null
+          }; qfGateTowerDeferred = true; qfGateTowerReason = out.reason;
+          if (Date.now() - qfGateTowerLogAt >= 3e4) { qfGateTowerLogAt = Date.now();
+            console.warn("[KVPV QUEST-FIRST] Linh Lung tower deferred:", out.reason); }
+          return out; } qfGateTowerDeferred = false; qfGateTowerReason = "";
+        return { allow: true, decision: "clear", reason: String(g.reason || "quest_first_clear") };
+      } function powerNow() { const v = Number(_Ba?._qo?._Ro?.ins?.fight);
         return Number.isFinite(v) && v > 0 ? v : null; } function recommendedFor(f) {
         const v = Number(configFloor(f)?.[6]); return Number.isFinite(v) && v > 0 ? v : null; }
       function hpPctNow() { try {
@@ -29124,11 +29782,12 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         if (!common() || mission() || arena()) return false;
         if (_Ba?._rJ?._O$?.ins?.isDead === true) return false; const hpPct = hpPctNow();
         if (hpPct !== null && hpPct <= 35) return false; if (inOtherJob()) return false;
-        if (getKVPV_UPGRADES()?.busy?.() === true) return false; if (p && p.ready) {
-          const gate = powerGateFor(p.replay, "replay"); S.powerGate = gate;
-          if (gate.blocked) { logPowerGate(gate); return false; } } return true; }
-      __esmLocal17452 = safeToEnter; function claimKey(kind, f) { return `${kind}:${f}`; }
-      __esmLocal1746 = claimKey; function pendingReward(p) {
+        if (getKVPV_UPGRADES()?.busy?.() === true) return false;
+        if (p && p.ready && !qfGateTower().allow) { S.reason = qfGateTowerReason; return false;
+        } if (p && p.ready) { const gate = powerGateFor(p.replay, "replay");
+          S.powerGate = gate; if (gate.blocked) { logPowerGate(gate); return false; } }
+        return true; } __esmLocal17452 = safeToEnter; function claimKey(kind, f) {
+        return `${kind}:${f}`; } __esmLocal1746 = claimKey; function pendingReward(p) {
         for (const [kind, array] of [[0, p.pendingNormal], [1, p.pendingLarge]]) {
           for (const v of array) { const f = n(v);
             if (f !== null && f > 0 && f <= p.current) return { kind, floor: f }; } }
@@ -29152,9 +29811,10 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           S.claim = null; S.phase = "idle"; S.nextAt = now() + 500; return; }
         if (now() - q.at > C.claimTimeoutMs)
           error(`Reward ${q.key} not confirmed; stopped without duplicate request`); }
-      __esmLocal1749 = checkClaim; function sendFloor(p) { if (!p.hasReplay) {
-          S.phase = "waiting-new-floor"; S.reason = "No cleared floor to replay";
-          S.nextAt = now() + 6e4; return; }
+      __esmLocal1749 = checkClaim; function sendFloor(p) { const qf = qfGateTower();
+        if (!qf.allow) { S.phase = "quest-first-deferred"; S.reason = qf.reason;
+          S.nextAt = now() + 15e3; return; } if (!p.hasReplay) { S.phase = "waiting-new-floor";
+          S.reason = "No cleared floor to replay"; S.nextAt = now() + 6e4; return; }
         if (S.targetFloor !== null && p.current >= S.targetFloor) { S.phase = "target-reached";
           S.reason = "Target reached; monitoring"; S.nextAt = now() + 3e4; return; }
         if (S.entries >= S.maxEntries) { S.phase = "entry-cap";
@@ -29233,8 +29893,11 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           S.reason = "Target reached; monitoring"; S.nextAt = now() + 3e4; return; }
         if (!p.hasReplay) { S.phase = "waiting-new-floor";
           S.reason = "No cleared floor to replay"; S.nextAt = now() + 6e4; return; }
-        sendFloor(p); } __esmLocal17542 = tick2; function start3(options = {}) {
-        if (S.enabled) return status4();
+        const qf = qfGateTower(); if (!qf.allow) { S.phase = "quest-first-deferred";
+          S.reason = qf.reason; S.nextAt = now() + 15e3; return; } sendFloor(p); }
+      __esmLocal17542 = tick2; function start3(options = {}) { if (S.enabled) return status4();
+        const qf = qfGateTower(); if (!qf.allow) { S.phase = "quest-first-deferred";
+          S.reason = qf.reason; return status4(); }
         if (!options || typeof options !== "object") options = { targetFloor: options };
         if (typeof _Ba === "undefined" || typeof _ft === "undefined" || typeof _ot === "undefined")
           throw Error("Choose game-frame and wait for game to finish loading");
@@ -29269,12 +29932,14 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         tick2(); return status4(); } __esmLocal17552 = start3; function status4(print = true) {
         const p = typeof _Ba !== "undefined" && typeof _ft !== "undefined" ? floor() : { ready: false };
         const o = { installed: true, version: "9.2.3", active: S.enabled, actorId: S.actorId,
-          phase: S.phase, reason: S.reason, highestFloor: p.current ?? null,
-          nextFloor: p.next ?? null, replayFloor: p.replay ?? null,
-          sceneId: p.replaySceneId ?? p.sceneId ?? null, targetFloor: S.targetFloor,
-          completedThisRun: S.completed, entriesThisRun: S.entries, maxEntries: S.maxEntries,
-          failuresThisRun: S.failed, consecutiveFailures: S.consecutiveFailures,
-          cooldownRounds: S.cooldownRounds, pauseReason: S.pauseReason || null,
+          phase: S.phase, reason: S.reason, lastReason: S.reason,
+          questFirstDeferred: qfGateTowerDeferred, questFirstReason: qfGateTowerReason || null,
+          highestFloor: p.current ?? null, nextFloor: p.next ?? null,
+          replayFloor: p.replay ?? null, sceneId: p.replaySceneId ?? p.sceneId ?? null,
+          targetFloor: S.targetFloor, completedThisRun: S.completed, entriesThisRun: S.entries,
+          maxEntries: S.maxEntries, failuresThisRun: S.failed,
+          consecutiveFailures: S.consecutiveFailures, cooldownRounds: S.cooldownRounds,
+          pauseReason: S.pauseReason || null,
           retryInSeconds: S.pausedUntil ? Math.max(0, Math.ceil((S.pausedUntil - now()) / 1e3)) : 0,
           rewardClaimsConfirmed: S.claims, unclaimedNormal: p.pendingNormal?.length ?? null,
           unclaimedLarge: p.pendingLarge?.length ?? null,
@@ -29291,11 +29956,13 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           recommended: p.recommended ?? null, replayRecommended: p.replayRecommended ?? null,
           ratio: p.power != null && p.replayRecommended ? p.power / p.replayRecommended : null,
           powerGate: p.ready ? powerGateFor(p.replay, "replay") : S.powerGate,
-          entryDecision: p.ready ? powerGateFor(p.replay, "replay").blocked ? "blocked_power_gate" : "allowed" : "unknown",
-          entryReason: p.ready ? powerGateFor(p.replay, "replay").reason : "floor_not_ready",
+          entryDecision: qfGateTowerDeferred ? "blocked_quest_first" : p.ready ? powerGateFor(p.replay, "replay").blocked ? "blocked_power_gate" : "allowed" : "unknown",
+          entryReason: qfGateTowerDeferred ? qfGateTowerReason : p.ready ? powerGateFor(p.replay, "replay").reason : "floor_not_ready",
           currentScene: typeof _Ba !== "undefined" ? _Ba?._$a?.SceneUtil?.curScene : null
         }; if (print) console.table([o]); return o; } __esmLocal1757 = status4;
-      function revisitFloor(value) { if (!S.enabled) throw Error("Start the Tower first");
+      function revisitFloor(value) { const qf = qfGateTower(); if (!qf.allow) {
+          S.reason = qf.reason; return status4(); }
+        if (!S.enabled) throw Error("Start the Tower first");
         if (!actorOK()) throw Error("Actor/session changed");
         if (_Ba?._rJ?._O$?.ins?.isDead === true) throw Error("Character is dead");
         const f = n(value); if (f === null || f < 1) throw Error("Invalid revisit floor");
@@ -29338,26 +30005,44 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         towerInitialized: false
       };
       const validActor = __captureESMFunction45(__esmLocal1778 = (() => actor2() === state2.actorId && !!state2.actorId), "validActor");
-      function report() { const t = getKVPV_V922()?.tower?.status?.(false) || {}; return {
+      let qfGateAlwaysLogAt = 0, qfGateAlwaysDeferred = false, qfGateAlwaysReason = "";
+      function qfGateAlways() { let g = null; try { g = W3.KVPV_CONTEXT_BRAIN?.farRingGate?.();
+        } catch (_) { g = null; } if (!g || g.allow !== true || g.decision !== "clear") {
+          const out = { allow: false, decision: String(g?.decision ?? "unknown"),
+            reason: String(g?.reason || (g ? "quest_first_unfinished_quest" : "quest_first_gate_unavailable")),
+            blocking: g?.blocking ?? null, deferred: g?.deferred ?? null,
+            excluded: g?.excluded ?? null
+          }; qfGateAlwaysDeferred = true; qfGateAlwaysReason = out.reason;
+          if (Date.now() - qfGateAlwaysLogAt >= 3e4) { qfGateAlwaysLogAt = Date.now();
+            console.warn("[KVPV QUEST-FIRST] ALWAYS923 monitor deferred:", out.reason); }
+          return out; } qfGateAlwaysDeferred = false; qfGateAlwaysReason = "";
+        return { allow: true, decision: "clear", reason: String(g.reason || "quest_first_clear") };
+      } function report() { const t = getKVPV_V922()?.tower?.status?.(false) || {}; return {
           running: state2.enabled, actorId: state2.actorId, checks: state2.checks,
           autoTower: state2.autoTower, towerActive: !!t.active, towerPhase: t.phase || null,
           towerReason: t.reason || null, retryInSeconds: t.retryInSeconds || 0,
           pageVisible: document.visibilityState === "visible", lastMessage: state2.lastMessage,
+          lastReason: qfGateAlwaysDeferred ? qfGateAlwaysReason : state2.lastMessage,
+          questFirstDeferred: qfGateAlwaysDeferred,
+          questFirstReason: qfGateAlwaysReason || null,
           note: "Runs while page is open and JS is executing; cannot force browser focus or reduce server latency."
         }; } __esmLocal1779 = report; function monitor() { if (!state2.enabled) return;
         state2.checks++; state2.lastCheckAt = Date.now(); if (!validActor()) {
           state2.lastMessage = "Actor changed; supervisor stopped"; stop4(); return; }
         const t = getKVPV_V922()?.tower; if (!state2.autoTower || !t?.status) return;
         const s = t.status(false); if (s.active) { state2.towerInitialized = true; return; }
-        if (state2.towerInitialized) return; if (!state2.actorId) return; try {
-          t.start({ autoClaim: true, exclusiveDaily: true }); state2.towerInitialized = true;
+        if (state2.towerInitialized) return; if (!state2.actorId) return;
+        const qf = qfGateAlways(); if (!qf.allow) { state2.lastMessage = qf.reason; return; }
+        try { t.start({ autoClaim: true, exclusiveDaily: true });
+          state2.towerInitialized = true;
           state2.lastMessage = "Tower started; monitoring continuously"; } catch (e) {
           state2.lastMessage = "Waiting for tower model: " + String(e); } }
       __esmLocal1780 = monitor; function start3(options = {}) {
         if (state2.enabled) return report(); state2.actorId = actor2();
         if (!state2.actorId) throw Error("Choose game-frame after entering character");
-        state2.autoTower = options.autoTower !== false; state2.enabled = true;
-        state2.startedAt = Date.now(); state2.lastMessage = "Starting";
+        state2.autoTower = options.autoTower !== false; if (state2.autoTower) {
+          const qf = qfGateAlways(); if (!qf.allow) state2.lastMessage = qf.reason; }
+        state2.enabled = true; state2.startedAt = Date.now(); state2.lastMessage = "Starting";
         state2.towerInitialized = false; state2.timer = setInterval(monitor, 5e3); monitor();
         return report(); } __esmLocal1781 = start3; function stop4(stopTower = true) {
         state2.enabled = false; clearInterval(state2.timer); state2.timer = null;
@@ -29385,7 +30070,20 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
     __captureESMFunction45(__esmLocal1788 = (() => { "use strict"; const W3 = window;
       const tower = __captureESMFunction45(__esmLocal1789 = (() => getKVPV_V922()?.tower), "tower");
       const oldQuest = __captureESMFunction45(__esmLocal1790 = (() => getKVPV_V873()?.config), "oldQuest");
-      const ensureManual = __captureESMFunction45(__esmLocal1791 = (() => {
+      let qfGateManual925LogAt = 0, qfGateManual925Deferred = false, qfGateManual925Reason = "";
+      function qfGateManual925() { let g = null; try {
+          g = W3.KVPV_CONTEXT_BRAIN?.farRingGate?.(); } catch (_) { g = null; }
+        if (!g || g.allow !== true || g.decision !== "clear") { const out = { allow: false,
+            decision: String(g?.decision ?? "unknown"),
+            reason: String(g?.reason || (g ? "quest_first_unfinished_quest" : "quest_first_gate_unavailable")),
+            blocking: g?.blocking ?? null, deferred: g?.deferred ?? null,
+            excluded: g?.excluded ?? null
+          }; qfGateManual925Deferred = true; qfGateManual925Reason = out.reason;
+          if (Date.now() - qfGateManual925LogAt >= 3e4) { qfGateManual925LogAt = Date.now();
+            console.warn("[KVPV QUEST-FIRST] TOWER_MANUAL925 deferred:", out.reason); }
+          return out; } qfGateManual925Deferred = false; qfGateManual925Reason = "";
+        return { allow: true, decision: "clear", reason: String(g.reason || "quest_first_clear") };
+      } const ensureManual = __captureESMFunction45(__esmLocal1791 = (() => {
         const q = oldQuest(); if (q) { q.autoChallenge = false; q.autoOpen = false; }
       }), "ensureManual"); ensureManual();
       const status4 = __captureESMFunction45(__esmLocal17922 = (() => ({ mode: "manual",
@@ -29393,10 +30091,15 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         legacyQuestAutoChallenge: oldQuest()?.autoChallenge ?? null,
         legacyQuestAutoOpen: oldQuest()?.autoOpen ?? null,
         continuousMonitor: getKVPV_ALWAYS923()?.status?.()?.running ?? false,
-        continuousAutoTower: getKVPV_ALWAYS923()?.status?.()?.autoTower ?? null
+        continuousAutoTower: getKVPV_ALWAYS923()?.status?.()?.autoTower ?? null,
+        questFirstDeferred: qfGateManual925Deferred,
+        questFirstReason: qfGateManual925Reason || null, reason: qfGateManual925Reason || null,
+        lastReason: qfGateManual925Reason || null
       })), "status"); W3.KVPV_TOWER_MANUAL925 = Object.freeze({ status: status4,
         start(options = {}) { __esmLocal17932 = __captureESMMethod18(this, "start", "init");
-          ensureManual(); if (!tower()?.start) throw Error("Tower unavailable in game-frame");
+          ensureManual(); const qf = qfGateManual925();
+          if (!qf.allow) return { ...status4(), ok: false, reason: qf.reason };
+          if (!tower()?.start) throw Error("Tower unavailable in game-frame");
           return tower().start(options); }, stop() {
           __esmLocal17942 = __captureESMMethod18(this, "stop", "init");
           const result = tower()?.stop?.("Manual stop") ?? status4(); ensureManual();
@@ -29443,6 +30146,19 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
       if (!owner) throw Error("[TU VUOT V3.3] Chua dang nhap game");
       if (W3.__KVPV_OWN_ACTOR_ID && String(W3.__KVPV_OWN_ACTOR_ID) !== owner) {
         throw Error("[TU VUOT V3.3] Sai nhan vat"); } const cfg = daily.config;
+      let qfGateTuVuotLogAt = 0, qfGateTuVuotDeferred = false, qfGateTuVuotReason = "";
+      function qfGateTuVuot() { let g = null; try { g = W3.KVPV_CONTEXT_BRAIN?.farRingGate?.();
+        } catch (_) { g = null; } if (!g || g.allow !== true || g.decision !== "clear") {
+          const out = { allow: false, decision: String(g?.decision ?? "unknown"),
+            reason: String(g?.reason || (g ? "quest_first_unfinished_quest" : "quest_first_gate_unavailable")),
+            blocking: g?.blocking ?? null, deferred: g?.deferred ?? null,
+            excluded: g?.excluded ?? null
+          }; qfGateTuVuotDeferred = true; qfGateTuVuotReason = out.reason;
+          if (Date.now() - qfGateTuVuotLogAt >= 3e4) { qfGateTuVuotLogAt = Date.now();
+            console.warn("[KVPV QUEST-FIRST] KVPV_TU_VUOT deferred:", out.reason); }
+          return out; } qfGateTuVuotDeferred = false; qfGateTuVuotReason = "";
+        return { allow: true, decision: "clear", reason: String(g.reason || "quest_first_clear") };
+      }
       const native = __captureESMFunction45(__esmLocal18022 = (() => _Ba?._Co?._Mo?.ins), "native");
       const checkOwner = __captureESMFunction45(__esmLocal18032 = (() => {
         if (String(_Ba?._rJ?._O$?.ins?.actorId ?? "") !== owner) {
@@ -29451,15 +30167,19 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           ...stage, manualControl: true,
           limitFailures: Number.isFinite(Number(cfg.tuVuotMaxConsecutiveFailures)) ? cfg.tuVuotMaxConsecutiveFailures : "vo han",
           limitRejected: Number.isFinite(Number(cfg.tuVuotMaxRejectedEntries)) ? cfg.tuVuotMaxRejectedEntries : "vo han",
-          nativeAuto: !!native()?.auto, currentJob: daily.quickState?.().job ?? null
+          nativeAuto: !!native()?.auto, questFirstDeferred: qfGateTuVuotDeferred,
+          questFirstReason: qfGateTuVuotReason || null,
+          lastReason: qfGateTuVuotReason || stage.reason || null,
+          currentJob: daily.quickState?.().job ?? null
         }; console.log("[TU VUOT V3.3]", result); return result; } __esmLocal18042 = status4;
-      function start3() { checkOwner(); cfg.tuVuotMaxConsecutiveFailures = 3;
-        cfg.tuVuotMaxRejectedEntries = Infinity; cfg.asyncStagePriority = true;
-        cfg.asyncStagePrioritySpacingMs = 3e4; if (typeof daily.tuVuotStart === "function") {
-          daily.tuVuotStart(); } else if (daily.tuVuotStatus()?.locked) { daily.tuVuotReset();
-        } cfg.enableTuVuot = true; try { getKVPV_ASYNC928()?.resumeStage?.(); } catch (e) {
-          console.warn("[TU VUOT V3.3] Async resume:", e); }
-        console.log("[TU VUOT V3.3] Bat (toi da 3 thua lien tiep); doi scheduler khi ranh");
+      function start3() { checkOwner(); const qf = qfGateTuVuot();
+        cfg.tuVuotMaxConsecutiveFailures = 3; cfg.tuVuotMaxRejectedEntries = Infinity;
+        cfg.asyncStagePriority = true; cfg.asyncStagePrioritySpacingMs = 3e4;
+        if (typeof daily.tuVuotStart === "function") { daily.tuVuotStart();
+        } else if (daily.tuVuotStatus()?.locked) { daily.tuVuotReset(); }
+        cfg.enableTuVuot = true; if (qf.allow) { try { getKVPV_ASYNC928()?.resumeStage?.();
+          } catch (e) { console.warn("[TU VUOT V3.3] Async resume:", e); } }
+        console.log(qf.allow ? "[TU VUOT V3.3] Bat (toi da 3 thua lien tiep); doi scheduler khi ranh" : "[KVPV QUEST-FIRST] KVPV_TU_VUOT deferred: " + qf.reason);
         return status4(); } __esmLocal1805 = start3; function stop4() { checkOwner();
         cfg.enableTuVuot = false;
         if (typeof daily.tuVuotStop === "function") daily.tuVuotStop(); const m = native();
@@ -29758,23 +30478,41 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           return mailStatus(); }), "resetAfterReview"),
         stop: __captureESMFunction45(__esmLocal1868 = (() => { mailCfg.enabled = false;
           return mailStatus(); }), "stop")
-      }; W3.KVPV_MAIL_AUTO = mailAPI; const stageAPI = { async start() {
+      }; W3.KVPV_MAIL_AUTO = mailAPI;
+      let qfGateAsyncStageLogAt = 0, qfGateAsyncStageDeferred = false, qfGateAsyncStageReason = "";
+      function qfGateAsyncStage() { let g = null; try {
+          g = W3.KVPV_CONTEXT_BRAIN?.farRingGate?.(); } catch (_) { g = null; }
+        if (!g || g.allow !== true || g.decision !== "clear") { const out = { allow: false,
+            decision: String(g?.decision ?? "unknown"),
+            reason: String(g?.reason || (g ? "quest_first_unfinished_quest" : "quest_first_gate_unavailable")),
+            blocking: g?.blocking ?? null, deferred: g?.deferred ?? null,
+            excluded: g?.excluded ?? null
+          }; qfGateAsyncStageDeferred = true; qfGateAsyncStageReason = out.reason;
+          if (Date.now() - qfGateAsyncStageLogAt >= 3e4) { qfGateAsyncStageLogAt = Date.now();
+            console.warn("[KVPV QUEST-FIRST] KVPV_TU_VUOT_ASYNC deferred:", out.reason); }
+          return out; } qfGateAsyncStageDeferred = false; qfGateAsyncStageReason = "";
+        return { allow: true, decision: "clear", reason: String(g.reason || "quest_first_clear") };
+      } const stageAPI = { async start() {
           __esmLocal1869 = __captureESMMethod18(this, "start", "init");
-          if (!valid()) throw Error("Actor changed"); const d = daily.config;
-          d.tuVuotMaxConsecutiveFailures = 3; d.tuVuotMaxRejectedEntries = Infinity;
-          d.asyncStagePriority = true; d.asyncStagePrioritySpacingMs = 3e4;
+          if (!valid()) throw Error("Actor changed"); const qf = qfGateAsyncStage();
+          const d = daily.config; d.tuVuotMaxConsecutiveFailures = 3;
+          d.tuVuotMaxRejectedEntries = Infinity; d.asyncStagePriority = true;
+          d.asyncStagePrioritySpacingMs = 3e4;
           if (typeof daily.tuVuotStart === "function") daily.tuVuotStart();
           else if (daily.tuVuotStatus?.().locked) daily.tuVuotReset?.(); d.enableTuVuot = true;
-          getKVPV_ASYNC928()?.resumeStage?.(); await Promise.resolve(); return this.status();
-        }, async stop() { __esmLocal1870 = __captureESMMethod18(this, "stop", "init");
+          if (qf.allow) getKVPV_ASYNC928()?.resumeStage?.(); await Promise.resolve();
+          return this.status(); }, async stop() {
+          __esmLocal1870 = __captureESMMethod18(this, "stop", "init");
           daily.config.enableTuVuot = false; daily.tuVuotStop?.();
           const native = _Ba?._Co?._Mo?.ins;
           if (native?.auto === true) W3.KVPV_STAGE_AUTO?.request?.(native, "04-tuvuot-stop", false, { priority: 90, ttlMs: 6e4 });
           getKVPV_ASYNC928()?.pauseStage?.(); await Promise.resolve(); return this.status(); },
         status() { __esmLocal1871 = __captureESMMethod18(this, "status", "init"); return {
             version: "3.5 async",
-            ...daily.tuVuotStatus?.(), enabled: !!daily.config.enableTuVuot,
-            currentJob: daily.quickState?.().job ?? null
+            ...daily.tuVuotStatus?.(), questFirstDeferred: qfGateAsyncStageDeferred,
+            questFirstReason: qfGateAsyncStageReason || null,
+            lastReason: qfGateAsyncStageReason || daily.tuVuotStatus?.()?.reason || null,
+            enabled: !!daily.config.enableTuVuot, currentJob: daily.quickState?.().job ?? null
           }; } }; W3.KVPV_TU_VUOT_ASYNC = stageAPI; async function stopAll() {
         if (!running2) return; running2 = false; groupAbort.abort();
         smCfg.enabled = maCfg.enabled = mailCfg.enabled = false;
@@ -32302,12 +33040,29 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           monstersRemaining: loaded !== null && needed !== null ? Math.max(0, needed - loaded) : null,
           redFirst: config?.redFirst ?? null, dailyRunning: quick.running ?? null,
           stageLane: stageStatus || null, job: quick.job || null, sceneReason, reason
-        }; } __esmLocal2288 = diagnose; NS.daily = Object.freeze({ version: "10.3.0",
-        config: opts, start() { __esmLocal2289 = __captureESMMethod18(this, "start", "init");
+        }; } __esmLocal2288 = diagnose;
+      let qfGateDailyFacadeLogAt = 0, qfGateDailyFacadeDeferred = false, qfGateDailyFacadeReason = "";
+      function qfGateDailyFacade() { let g = null; try {
+          g = window.KVPV_CONTEXT_BRAIN?.farRingGate?.(); } catch (_) { g = null; }
+        if (!g || g.allow !== true || g.decision !== "clear") { const out = { allow: false,
+            decision: String(g?.decision ?? "unknown"),
+            reason: String(g?.reason || (g ? "quest_first_unfinished_quest" : "quest_first_gate_unavailable")),
+            blocking: g?.blocking ?? null, deferred: g?.deferred ?? null,
+            excluded: g?.excluded ?? null
+          }; qfGateDailyFacadeDeferred = true; qfGateDailyFacadeReason = out.reason;
+          if (Date.now() - qfGateDailyFacadeLogAt >= 3e4) {
+            qfGateDailyFacadeLogAt = Date.now();
+            console.warn("[KVPV QUEST-FIRST] KVPV.daily deferred:", out.reason); } return out;
+        } qfGateDailyFacadeDeferred = false; qfGateDailyFacadeReason = "";
+        return { allow: true, decision: "clear", reason: String(g.reason || "quest_first_clear") };
+      } NS.daily = Object.freeze({ version: "10.3.0", config: opts, start() {
+          __esmLocal2289 = __captureESMMethod18(this, "start", "init");
           const d = getKVPV_DAILY();
-          if (!d) return { ok: false, reason: "Auto Daily not ready" }; d.tuVuotStart?.();
-          opts.tuVuotEnabled = true; return this.status(); }, stop() {
-          __esmLocal2290 = __captureESMMethod18(this, "stop", "init");
+          if (!d) return { ok: false, reason: "Auto Daily not ready" };
+          const qf = qfGateDailyFacade(); d.tuVuotStart?.(); opts.tuVuotEnabled = true;
+          const st = this.status();
+          return qf.allow ? st : { ...st, ok: false, reason: qf.reason, questFirstDeferred: true, questFirstReason: qf.reason };
+        }, stop() { __esmLocal2290 = __captureESMMethod18(this, "stop", "init");
           const d = getKVPV_DAILY();
           if (!d) return { ok: false, reason: "Auto Daily not ready" }; d.tuVuotStop?.();
           opts.tuVuotEnabled = false; return this.status(); }, status() {
@@ -35155,7 +35910,7 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
   var __esmLocal10810; var __esmLocal10910; var __esmLocal11014; var __esmLocal11114;
   var __esmLocal11213; var __esmLocal11311; var __esmLocal11411; var __esmLocal11511;
   var __esmLocal11610; var __esmLocal11710; var __esmLocal11810; var __esmLocal11910;
-  var __esmLocal12010; var __esmLocal12113; var __esmLocal12211; var __esmLocal12310;
+  var __esmLocal12010; var __esmLocal12113; var __esmLocal12210; var __esmLocal12310;
   var __esmLocal12410; var __esmLocal12510; var __esmLocal12610; var __esmLocal12710;
   var __esmLocal12810; var __esmLocal12910; var __esmLocal13010; var __esmLocal13113;
   var __esmLocal13211; var __esmLocal13310; var __esmLocal13410; var __esmLocal13510;
@@ -35347,9 +36102,11 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           const safeError = __captureESMFunction47(__esmLocal3418 = ((e) => String(e?.message ?? e).slice(0, 250)), "safeError");
           const STATE = { running: false, actor: actor3(), epoch: 0, startedAt: 0,
             stoppedAt: 0, errors: 0, lastError: "",
-            scene: { lastJob: "", lastStep: "", stuckAt: 0, warnings: 0 },
-            stage: { floor: null, gains: 0, paused: false, auto: false, lastGain: 0, lockWarned: false },
-            background: { readyRewards: false, modules: [], scans: 0 }, lanes: {
+            scene: { lastJob: "", lastStep: "", stuckAt: 0, warnings: 0 }, stage: {
+              floor: null, gains: 0, paused: false, auto: false, lastGain: 0,
+              lockWarned: false, questFirstDeferred: false, questFirstReason: "",
+              lastReason: ""
+            }, background: { readyRewards: false, modules: [], scans: 0 }, lanes: {
               scene: { runs: 0, errors: 0, lastAt: 0, lagMaxMs: 0 },
               stage: { runs: 0, errors: 0, lastAt: 0, lagMaxMs: 0 },
               background: { runs: 0, errors: 0, lastAt: 0, lagMaxMs: 0 } }, log: [], tasks: [],
@@ -35415,14 +36172,31 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
             if (!c) throw Error("KVPV_DAILY ch\u01B0a kh\u1EDFi t\u1EA1o");
             c.enableTuVuot = false; const m = stage();
             if (m?.auto === true) W4.KVPV_STAGE_AUTO?.request?.(m, "19-pause-stage", false, { priority: 90, ttlMs: 18e4 });
-            return status4().stage; } __esmLocal4615 = pauseStage; function resumeStage() {
+            return status4().stage; } __esmLocal4615 = pauseStage; let questFirstLogAt = 0;
+          function questFirstGate() { let g = null; try {
+              g = W4.KVPV_CONTEXT_BRAIN?.farRingGate?.(); } catch (_) { g = null; }
+            if (!g || g.allow !== true || g.decision !== "clear") { const out = { allow: false,
+                decision: String(g?.decision ?? "unknown"),
+                reason: String(g?.reason || (g ? "quest_first_unfinished_quest" : "quest_first_gate_unavailable")),
+                blocking: g?.blocking ?? null, deferred: g?.deferred ?? null,
+                excluded: g?.excluded ?? null
+              }; STATE.stage.questFirstDeferred = true;
+              STATE.stage.questFirstReason = out.reason; STATE.stage.lastReason = out.reason;
+              if (Date.now() - questFirstLogAt >= 3e4) { questFirstLogAt = Date.now();
+                console.warn("[KVPV QUEST-FIRST] resumeStage deferred:", out.reason); }
+              return out; } STATE.stage.questFirstDeferred = false;
+            STATE.stage.questFirstReason = "";
+            return { allow: true, decision: "clear", reason: String(g.reason || "quest_first_clear") };
+          } function resumeStage() { const qf = questFirstGate();
+            if (!qf.allow) return { ok: false, reason: qf.reason, questFirst: qf };
             const d = daily();
             if (!d?.config) throw Error("KVPV_DAILY ch\u01B0a kh\u1EDFi t\u1EA1o");
             d.tuVuotStart?.(); d.config.enableTuVuot = true; STATE.stage.paused = false;
-            return { ok: true }; } __esmLocal4714 = resumeStage; function stop4() {
-            const ctrl = STATE.controller; STATE.controller = null; STATE.running = false;
-            STATE.stoppedAt = clock(); STATE.epoch++; if (ctrl) ctrl.abort(); return status4();
-          } __esmLocal4813 = stop4; function start3() { if (STATE.running) return status4();
+            STATE.stage.lastReason = ""; return { ok: true }; } __esmLocal4714 = resumeStage;
+          function stop4() { const ctrl = STATE.controller; STATE.controller = null;
+            STATE.running = false; STATE.stoppedAt = clock(); STATE.epoch++;
+            if (ctrl) ctrl.abort(); return status4(); } __esmLocal4813 = stop4;
+          function start3() { if (STATE.running) return status4();
             if (actor3() !== MAIN) throw Error(`B\u1EA3n MAIN ch\u1EC9 ch\u1EA1y \u1EDF actor ${MAIN}; \u0111ang l\xE0 ${actor3() || "ch\u01B0a t\u1EA3i"}`);
             STATE.actor = actor3(); STATE.startedAt = clock();
             STATE.controller = new AbortController(); STATE.running = true; STATE.epoch++;
@@ -35747,7 +36521,7 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           const actor3 = __captureESMFunction47(__esmLocal11910 = (() => String(_Ba?._rJ?._O$?.ins?.actorId ?? "")), "actor");
           const model = __captureESMFunction47(__esmLocal12010 = (() => _Ba?._QV?._Bri?.ins), "model");
           const rpc = __captureESMFunction47(__esmLocal12113 = (() => _Ba?._QV?._Wri?.ins), "rpc");
-          const bag = __captureESMFunction47(__esmLocal12211 = (() => _Ba?._Ic?._aQ?.ins), "bag");
+          const bag = __captureESMFunction47(__esmLocal12210 = (() => _Ba?._Ic?._aQ?.ins), "bag");
           const runeInfo = __captureESMFunction47(__esmLocal12310 = (() => _ft?._CY?.ins), "runeInfo");
           const quest = __captureESMFunction47(__esmLocal12410 = (() => Q.task?.() ?? null), "quest");
           const common = __captureESMFunction47(__esmLocal12510 = (() => _Ba?._$a?.SceneUtil?.isCommonScene === true && _Ba?._$a?._yo?.ins?.isInMission !== true && _Ba?._$a?._yo?.ins?.isInArena !== true), "common");
@@ -36323,12 +37097,33 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
       } function writeOff(on) { try { W3.localStorage?.setItem?.(offStore(), on ? "1" : "0");
         } catch (_) { } }
       let enabled = getKVPV_LINHLUNG_TH()?.enabled === true, manualStopped = readOff(), lastAutoAt = 0, lastAutoScope = "", focusPaused = false, lastAutoBlocked = "", timer2 = null, focusHook = null;
-      const schedule = getKVPV_V1()?.timers?.setInterval ?? W3.setInterval;
+      let questFirstDeferred = false, questFirstReason = "", questFirstLogAt = 0, questFirstWanted = false;
+      function questFirstGate() { let g = null; try {
+          g = W3.KVPV_CONTEXT_BRAIN?.farRingGate?.(); } catch (_) { g = null; }
+        if (!g || g.allow !== true || g.decision !== "clear") { const out = { allow: false,
+            decision: String(g?.decision ?? "unknown"),
+            reason: String(g?.reason || (g ? "quest_first_unfinished_quest" : "quest_first_gate_unavailable")),
+            blocking: g?.blocking ?? null, deferred: g?.deferred ?? null,
+            excluded: g?.excluded ?? null
+          }; questFirstDeferred = true; questFirstReason = out.reason;
+          lastAutoBlocked = out.reason; if (Date.now() - questFirstLogAt >= 3e4) {
+            questFirstLogAt = Date.now();
+            console.warn("[KVPV QUEST-FIRST] Linh Lung tower deferred:", out.reason); }
+          return out; } questFirstDeferred = false; questFirstReason = "";
+        return { allow: true, decision: "clear", reason: String(g.reason || "quest_first_clear") };
+      } function liveMonsters() { const mo = W3._Ba?._$a?._yo?.ins?.monsters;
+        return mo ? Array.isArray(mo) ? mo.length : Object.keys(mo).length : 0; }
+      function finishingFloor() { const scope = W3.KVPV_FAR_SCOPE?.status?.();
+        return String(scope?.kind ?? "") === "LINH_LUNG" && scope?.inside === true && liveMonsters() > 0;
+      } const schedule = getKVPV_V1()?.timers?.setInterval ?? W3.setInterval;
       const clearSchedule = getKVPV_V1()?.timers?.clearInterval ?? W3.clearInterval;
       function armTimer() { if (timer2 != null || typeof schedule !== "function") return;
-        timer2 = schedule(autoArm, 1e3); } function stopTimer() { if (timer2 == null) return;
-        try { clearSchedule?.(timer2); } finally { timer2 = null; } } function armFocusHook() {
-        if (focusHook != null) return;
+        timer2 = schedule(() => { autoArm();
+          if (questFirstWanted && !manualStopped && questFirstGate().allow) {
+            questFirstWanted = false; try { W3.KVPV_LINHLUNG_TH.start(); } catch (e) {
+              lastAutoBlocked = "start_error"; } } }, 1e3); } function stopTimer() {
+        if (timer2 == null) return; try { clearSchedule?.(timer2); } finally { timer2 = null; }
+      } function armFocusHook() { if (focusHook != null) return;
         const hooks = Array.isArray(W3.__KVPV_TQ_FOCUS_ON_HOOKS) ? W3.__KVPV_TQ_FOCUS_ON_HOOKS : W3.__KVPV_TQ_FOCUS_ON_HOOKS = [];
         focusHook = () => { if (focusOff()) return; if (focusPaused) { focusPaused = false;
             enabled = true; } applyProfile(); };
@@ -36341,6 +37136,7 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         return Number(W3.KVPV_FAR_STANDOFF?.goalFor?.("LINH_LUNG") ?? (W3.__KVPV_FAR_STANDOFF_OFF === true ? 240 : 305));
       } function applyProfile() {
         if (focusOff() || !getKVPV_SKILL_PACKAGE_PLAYER()) return true;
+        if (!questFirstGate().allow && !finishingFloor()) return true;
         const scope = W3.KVPV_FAR_SCOPE?.status?.();
         if (scope?.inside !== true || String(scope?.kind ?? "") !== "LINH_LUNG") return true;
         const applied = W3.KVPV_SKILL_PACKAGE?.applyToScope?.("LINH_LUNG", farStandoffGoal());
@@ -36360,7 +37156,12 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
             return W3.KVPV_LINHLUNG_TH?.status?.(); }
           if (manualStopped && options?.force !== true) {
             lastAutoBlocked = "disabled_until_requested";
-            return W3.KVPV_LINHLUNG_TH?.status?.(); } const tower = getKVPV_LINHLUNG922();
+            return W3.KVPV_LINHLUNG_TH?.status?.(); } const qf = questFirstGate();
+          if (!qf.allow) { enabled = true; manualStopped = false; focusPaused = false;
+            writeOff(false); questFirstWanted = true; lastAutoBlocked = qf.reason;
+            if (finishingFloor()) { applyProfile(); getKVPV_MODE()?.armTianQuan?.(); }
+            return W3.KVPV_LINHLUNG_TH?.status?.(); } questFirstWanted = false;
+          const tower = getKVPV_LINHLUNG922();
           if (!tower?.start) throw Error("Thi\u1EBFu b\u1ED9 v\u01B0\u1EE3t Linh Lung Th\xE1p");
           const gate = entryGate(); if (gate.entryDecision === "blocked_power_gate") {
             lastAutoBlocked = "linh_lung_power_gate";
@@ -36368,7 +37169,7 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           } enabled = true; manualStopped = false; focusPaused = false; writeOff(false);
           getKVPV_MODE().armTianQuan(); return tower.start(options); }, stop(teardown) {
           __esmLocal3131 = __captureESMMethod20(this, "stop", "init"); stopTimer();
-          stopFocusHook(); enabled = false; manualStopped = true;
+          stopFocusHook(); enabled = false; manualStopped = true; questFirstWanted = false;
           if (teardown !== true) writeOff(true);
           const result = getKVPV_LINHLUNG922()?.stop?.("D\u1EEBng v\u01B0\u1EE3t Linh Lung Tuy\u1EC7t H\u1ECDc");
           getKVPV_MODE()?.syncMap?.(); return result; }, status() {
@@ -36378,13 +37179,18 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
             scope: getKVPV_FAR_SCOPE()?.status?.(),
             tower: getKVPV_LINHLUNG922()?.status?.(false), power: gate.power,
             recommended: gate.recommended, ratio: gate.ratio,
-            entryDecision: gate.entryDecision, reason: gate.reason || lastAutoBlocked,
+            entryDecision: questFirstDeferred ? "blocked_quest_first" : gate.entryDecision,
+            questFirstDeferred, questFirstReason: questFirstReason || null,
+            reason: questFirstReason || gate.reason || lastAutoBlocked,
+            lastReason: questFirstReason || lastAutoBlocked || gate.reason,
             burst30s: W3.KVPV_COMBO_POLICY?.status?.()?.burst30s ?? null,
             autoArmed: lastAutoAt > 0, autoArmBlocked: lastAutoBlocked,
             combat: getKVPV_SKILL_PACKAGE_PLAYER()?.status?.(false)
           }; } }); if (focusOff()) { focusPaused = enabled; enabled = false; }
       function autoArmBlock(reason) { lastAutoBlocked = reason; return reason; }
-      function autoArmGate() { if (focusOff()) return autoArmBlock("tq_focus");
+      function autoArmGate() { const qf = questFirstGate();
+        if (!qf.allow && !finishingFloor()) return autoArmBlock(qf.reason);
+        if (focusOff()) return autoArmBlock("tq_focus");
         if (manualStopped) return autoArmBlock("manual_stopped");
         if (W3.KVPV_ENTRY_POLICY?.manual === true) return autoArmBlock("manual_entry_policy");
         if (W3.KVPV_EVENT_PRIORITY?.hold?.()) return autoArmBlock("event_hold");
@@ -36432,8 +37238,21 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
       const S = { enabled: true, timer: null, route: null, reason: "waiting_task",
         lastError: "", towerOwned: same ? carry.towerOwned : false,
         startedKey: same ? carry.startedKey : null, savedCo: same ? carry.savedCo : null,
-        stageWork: same ? carry.stageWork : null, dependency: null, history: []
-      };
+        stageWork: same ? carry.stageWork : null, dependency: null, history: [],
+        questFirstDeferred: false, questFirstReason: "", questFirstLogAt: 0
+      }; function questFirstGate() { let g = null; try {
+          g = W3.KVPV_CONTEXT_BRAIN?.farRingGate?.(); } catch (_) { g = null; }
+        if (!g || g.allow !== true || g.decision !== "clear") { const out = { allow: false,
+            decision: String(g?.decision ?? "unknown"),
+            reason: String(g?.reason || (g ? "quest_first_unfinished_quest" : "quest_first_gate_unavailable")),
+            blocking: g?.blocking ?? null, deferred: g?.deferred ?? null,
+            excluded: g?.excluded ?? null
+          }; S.questFirstDeferred = true; S.questFirstReason = out.reason;
+          if (Date.now() - S.questFirstLogAt >= 3e4) { S.questFirstLogAt = Date.now();
+            console.warn("[KVPV QUEST-FIRST] fragment Thi\xEAn Quan deferred:", out.reason); }
+          return out; } S.questFirstDeferred = false; S.questFirstReason = "";
+        return { allow: true, decision: "clear", reason: String(g.reason || "quest_first_clear") };
+      }
       const owned = __captureESMFunction49(__esmLocal1771 = (() => actor2 && actor2 === String(W3._Ba?._rJ?._O$?.ins?.actorId ?? "") && !W3.__KVPV_UNIVERSAL_HALTED), "owned");
       function mainTask() { const row = W3._Ba?._zIt?._FIt?.ins?.taskInfo;
         if (!Array.isArray(row) || row[0] == null) return null;
@@ -36484,8 +37303,9 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           if (stage?.auto === true) W3.KVPV_STAGE_AUTO?.request?.(stage, "29-quest-goals", false, { priority: 80, ttlMs: 18e4 });
           if (daily?.config) daily.config.enableTuVuot = w.dailyEnabled; } S.stageWork = null;
       } __esmLocal14103 = restoreStage; function acquireFragment(p) {
-        S.dependency = prerequisites(p); if (p?.step !== "missing") { restoreStage();
-          return false; }
+        S.dependency = prerequisites(p); const qf = questFirstGate(); if (!qf.allow) {
+          if (S.stageWork) restoreStage(); note(qf.reason); return true; }
+        if (p?.step !== "missing") { restoreStage(); return false; }
         const goals = S.dependency.missing.filter(__captureESMFunction49(__esmLocal16103 = ((x) => x.step === "clear_stage"), "")).map(__captureESMFunction49(__esmLocal17100 = ((x) => x.stage), ""));
         const target = goals.length ? Math.min(...goals) : null;
         if (S.stageWork && (target === null || S.stageWork.goal !== target)) restoreStage();
@@ -36539,7 +37359,7 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         S.timer = (getKVPV_V1()?.timers?.setInterval ?? W3.setInterval)(tick2, 1e3); tick2(); }
       __esmLocal20103 = start3; W3.KVPV_QUEST_GOALS = Object.freeze({ start: start3,
         stop: stop4, sync: tick2, recognize,
-        status: __captureESMFunction49(__esmLocal21100 = (() => ({ enabled: S.enabled, actor: actor2, route: S.route, dependency: S.dependency, reason: S.reason, lastError: S.lastError, history: S.history.map(__captureESMFunction49(__esmLocal22102 = ((x) => ({ ...x })), "")), allowKNB: false })), "status"),
+        status: __captureESMFunction49(__esmLocal21100 = (() => ({ enabled: S.enabled, actor: actor2, route: S.route, dependency: S.dependency, reason: S.reason, lastReason: S.reason, questFirstDeferred: S.questFirstDeferred, questFirstReason: S.questFirstReason || null, lastError: S.lastError, history: S.history.map(__captureESMFunction49(__esmLocal22102 = ((x) => ({ ...x })), "")), allowKNB: false })), "status"),
         _handoff: __captureESMFunction49(__esmLocal23103 = (() => ({ actor: actor2, towerOwned: S.towerOwned, startedKey: S.startedKey, savedCo: S.savedCo, stageWork: S.stageWork })), "_handoff")
       }); start3(); }), "")(); } var api54 = Object.freeze({ get KVPV_QUEST_GOALS() {
       return globalThis.KVPV_QUEST_GOALS; } });
@@ -37948,14 +38768,60 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           reachableWithoutChatArena: reachableWithoutGaps,
           guaranteedWithoutChatArena: reachableWithoutGaps >= 300, blockers,
           reason: points >= 300 ? "target_reached" : reachableWithoutGaps >= 300 ? "plan_reaches_300_without_chat_arena" : projected >= 300 ? "plan_reaches_300" : "plan_short_check_windows_materials"
-        }; } function status4() { return { enabled: S.enabled, actor: actor2, reason: S.reason,
-          lilian: lilianProgress(), locks: [...S.locks.entries()],
+        }; } function remainingWork() { const at = t(), items = [];
+        const item = (id, label, state2, reason) => items.push({ id, label, state: state2, reason, nextAt: null, owner: "lilian" });
+        const slice = (quality, unknownReason) => ({ source: "lilian", actor: actor2, at,
+          ttlMs: 5e3, enabled: S.enabled, manualOff: !S.enabled, quality, unknownReason, items
+        }); if (!S.enabled) { item("lilian", "L\u1ECBch Luy\u1EC7n", "excluded", "manual_off");
+          return slice("ok", null); } try { const l = lian();
+          if (!l || !Array.isArray(l.tasks)) {
+            item("lilian", "L\u1ECBch Luy\u1EC7n", "unknown", "lilian_model_missing");
+            return slice("unknown", "lilian_model_missing"); } const claim = (key, label) => {
+            if (S.exhausted.has(key)) item(key, label, "unknown", "claim_exhausted_unverified");
+            else item(key, label, "actionable", S.locks.has(key) ? "claim_waiting_ack" : "claimable");
+          }; const excluded = { 1002: "spend_knb_excluded", 1003: "chat_manual_only",
+            1008: "no_touch_excluded", 1009: "no_touch_excluded"
+          }; for (const row of l.tasks) { const id = Number(row?.[0]);
+            if (!Number.isSafeInteger(id) || id <= 0) continue; const state2 = Number(row[1]);
+            if (state2 === 1) claim("lian-task:" + id, "L\u1ECBch Luy\u1EC7n task " + id);
+            else if (excluded[id]) item(
+              "lian-task:" + id, "L\u1ECBch Luy\u1EC7n task " + id,
+              state2 === 2 ? "done" : "excluded", state2 === 2 ? "claimed" : excluded[id]
+            ); } for (const [id, reason] of Object.entries(excluded))
+            if (!items.some((x) => x.id === "lian-task:" + id))
+              item("lian-task:" + id, "L\u1ECBch Luy\u1EC7n task " + id, "excluded", reason);
+          if (Number(l.getOtherValue?.(3)) === 1) claim("lian-daily", "L\u1ECBch Luy\u1EC7n th\u01B0\u1EDFng ng\xE0y");
+          const tm = team(); if (tm && Array.isArray(tm.fightTeamCopyAchievement))
+            for (const row of tm.fightTeamCopyAchievement) { const id = Number(row?.[0]);
+              if (Number.isSafeInteger(id) && id > 0 && Number(row[2]) === 1)
+                claim("team-achievement:" + id, "Chi\u1EBFn \u0110\u1ED9i th\xE0nh t\u1EF1u " + id);
+            }
+          const taskRows = tm?._wzn && typeof tm._wzn === "object" ? Object.values(tm._wzn) : [];
+          for (const row of taskRows) { const id = Number(row?.[0]);
+            if (Number.isSafeInteger(id) && id > 0 && Number(row[2]) === 1)
+              claim("team-task:" + id, "Chi\u1EBFn \u0110\u1ED9i nhi\u1EC7m v\u1EE5 " + id); }
+          const progress = lilianProgress(); if (!progress) {
+            item("lilian:points", "L\u1ECBch Luy\u1EC7n \u0111i\u1EC3m", "unknown", "lilian_points_unproven");
+            return slice("unknown", "lilian_points_unproven"); } if (progress.points >= 300)
+            item("lilian:points", "L\u1ECBch Luy\u1EC7n \u0111i\u1EC3m " + progress.points + "/300", "done", "points_target_reached");
+          else { item(
+              "lilian:points",
+              "L\u1ECBch Luy\u1EC7n \u0111i\u1EC3m " + progress.points + "/300", "excluded",
+              "points_below_300_tasks_owned_elsewhere"
+            ); const arena = progress.nextCheap.find((x) => x.id === 1025);
+            if (arena && !progress.guaranteedWithoutChatArena)
+              item("lian-task:1025", "L\u1ECBch Luy\u1EC7n task 1025", "unknown", "arena_executor_unverified_needed_for_300");
+          } return slice("ok", null); } catch (e) { items.length = 0;
+          item("lilian", "L\u1ECBch Luy\u1EC7n", "unknown", "remaining_work_error");
+          return slice("unknown", "remaining_work_error"); } } function status4() { return {
+          enabled: S.enabled, actor: actor2, reason: S.reason, lilian: lilianProgress(),
+          locks: [...S.locks.entries()],
           sentLastHour: S.sentAt.filter((x) => t() - (Number.isFinite(x) ? x : x.at) < 60 * 60 * 1e3).length,
           acked: S.acked, retryCounts: Object.fromEntries(S.retryCounts),
           exhausted: [...S.exhausted], lastError: S.lastError
         }; } __esmLocal21106 = status4; restore();
       W3.KVPV_LILIAN_TEAM_REWARDS = Object.freeze({ start: start3, stop: stop4, tick: tick2,
-        status: status4,
+        status: status4, remainingWork,
         _handoff: __captureESMFunction62(__esmLocal23107 = (() => ({ actor: actor2, sentAt: S.sentAt, locks: [...S.locks.entries()], acked: S.acked, retryCounts: [...S.retryCounts], exhausted: [...S.exhausted] })), "_handoff")
       }); start3(); }), "")(); } var api67 = Object.freeze({ get KVPV_LILIAN_TEAM_REWARDS() {
       return globalThis.KVPV_LILIAN_TEAM_REWARDS; } });
@@ -38033,7 +38899,21 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         return !!actor2 && actor2 === String(W3._Ba?._rJ?._O$?.ins?.actorId ?? "") && !W3.__KVPV_UNIVERSAL_HALTED;
       } function alreadyResumed() { const marker = W3[MARKER];
         return !!marker && String(marker.actor ?? "") === actor2; } function stageOwnership() {
-        return W3.KVPV_STAGE_OWNERSHIP; } function start3() {
+        return W3.KVPV_STAGE_OWNERSHIP; }
+      let questFirstReason = "", questFirstDeferred = false, questFirstLogAt = 0;
+      function questFirstGate() { let g = null; try {
+          g = W3.KVPV_CONTEXT_BRAIN?.farRingGate?.(); } catch (_) { g = null; }
+        if (!g || g.allow !== true || g.decision !== "clear") { const out = { allow: false,
+            decision: String(g?.decision ?? "unknown"),
+            reason: String(g?.reason || (g ? "quest_first_unfinished_quest" : "quest_first_gate_unavailable")),
+            blocking: g?.blocking ?? null, deferred: g?.deferred ?? null,
+            excluded: g?.excluded ?? null
+          }; questFirstDeferred = true; questFirstReason = out.reason;
+          if (Date.now() - questFirstLogAt >= 3e4) { questFirstLogAt = Date.now();
+            console.warn("[KVPV QUEST-FIRST] stage resume deferred:", out.reason); }
+          return out; } questFirstDeferred = false; questFirstReason = "";
+        return { allow: true, decision: "clear", reason: String(g.reason || "quest_first_clear") };
+      } function start3() { const qf = questFirstGate(); if (!qf.allow) throw Error(qf.reason);
         if (!owned()) throw Error("Stage resume actor is unavailable");
         if (alreadyResumed() && getKVPV_DAILY()?.tuVuotCanRun?.() === true) return getKVPV_DAILY()?.tuVuotStatus?.() ?? null;
         if (W3.KVPV_DESKTOP_CONTROL?.stageAllowed?.() !== true) throw Error("T\u1EF1 V\u01B0\u1EE3t ch\u01B0a \u0111\u01B0\u1EE3c b\u1EADt trong dashboard");
@@ -38053,8 +38933,9 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         stageOwnership()?.release?.(OWNER_KEY, OWNER);
         return getKVPV_DAILY()?.tuVuotStatus?.() ?? null; }
       W3.KVPV_STAGE_RESUME_CONTROL = Object.freeze({ start: start3, stop: stop4, status: () => ({
-        enabled: getKVPV_DAILY()?.config?.enableTuVuot === true,
-        alreadyResumed: alreadyResumed(),
+        enabled: getKVPV_DAILY()?.config?.enableTuVuot === true, questFirstDeferred,
+        questFirstReason: questFirstReason || null, reason: questFirstReason || null,
+        lastReason: questFirstReason || null, alreadyResumed: alreadyResumed(),
         ownership: stageOwnership()?.status?.()?.holders ?? []
       }) }); }), "")(); } var api69 = Object.freeze({});
   // esm/modules/09-range-keeper310.mjs
@@ -38624,6 +39505,30 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
       } W3.KVPV_TQ_SINGLE_STRONGEST_TH = true;
       W3.KVPV_TQ_POSITION_ONLY = Object.freeze({ enabled: false, get distance() {
         return farStandoffGoal(); }, heal: false }); let requested = false, timer2 = null;
+      let questFirstDeferred = false, questFirstReason = "", questFirstLogAt = 0, questFirstExitAt = 0, questFirstArmed = false;
+      function questFirstGate() { let g = null; try {
+          g = W3.KVPV_CONTEXT_BRAIN?.farRingGate?.(); } catch (_) { g = null; }
+        if (!g || g.allow !== true || g.decision !== "clear") { const out = { allow: false,
+            decision: String(g?.decision ?? "unknown"),
+            reason: String(g?.reason || (g ? "quest_first_unfinished_quest" : "quest_first_gate_unavailable")),
+            blocking: g?.blocking ?? null, deferred: g?.deferred ?? null,
+            excluded: g?.excluded ?? null
+          }; questFirstDeferred = true; questFirstReason = out.reason;
+          if (Date.now() - questFirstLogAt >= 3e4) { questFirstLogAt = Date.now();
+            console.warn("[KVPV QUEST-FIRST] Thi\xEAn Quan deferred:", out.reason); }
+          return out; } questFirstDeferred = false; questFirstReason = ""; return {
+          allow: true, decision: "clear", reason: String(g.reason || "quest_first_clear"),
+          blocking: g.blocking ?? null, deferred: g.deferred ?? null,
+          excluded: g.excluded ?? null
+        }; } function liveMonsters() { const mo = W3._Ba?._$a?._yo?.ins?.monsters;
+        return mo ? Array.isArray(mo) ? mo.length : Object.keys(mo).length : 0; }
+      function clearStageAuto(reason) { const { m } = stageWave(); if (m?.auto === true) {
+          try {
+            W3.KVPV_STAGE_AUTO?.request?.(m, "11-auto-tianquan", false, { priority: 60, ttlMs: 3e4 });
+          } catch (_) { } } try { const manager = W3._Ba?._Co?._Dit?.ins;
+          if (manager && typeof manager._sgt === "function") W3.Laya?.timer?.clear?.(manager, manager._sgt);
+        } catch (_) { } autoVuot.nativeAuto = false; autoVuot.entryArmed = false;
+        if (reason) autoVuot.lastReason = reason; }
       const schedule = W3.KVPV_V1?.timers?.setInterval ?? W3.setInterval;
       const clearSchedule = W3.KVPV_V1?.timers?.clearInterval ?? W3.clearInterval;
       function armTimer() { if (timer2 != null || typeof schedule !== "function") return;
@@ -38662,7 +39567,8 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           autoVuot.lastReason = "no_stage_model"; return null; }
         autoVuot.ware = Number.isFinite(wave) ? wave : null;
         autoVuot.nativeAuto = m.auto === true; const deny = (reason) => {
-          autoVuot.lastReason = reason; return null; };
+          autoVuot.lastReason = reason; return null; }; const qf = questFirstGate();
+        if (!qf.allow) { clearStageAuto(qf.reason); return deny(qf.reason); }
         if (autoVuot.nativeAuto) return deny("native_auto_on");
         if (W3.KVPV_DESKTOP_CONTROL?.status?.()?.stageAuto === false) return deny("manual_stage_auto_off");
         if (W3.KVPV_DAILY?.tuVuotCanRun?.() === false) return deny("daily_tu_vuot_disabled");
@@ -38683,6 +39589,8 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         if (scene?.acquire?.("stage", leaseOwner) === false) return deny("scene_lease_denied");
         return { m, scene }; }
       function pressStageAuto(m, scene, counter, reason, entry = false) {
+        const qf = questFirstGate(); if (!qf.allow) { scene?.release?.("stage");
+          clearStageAuto(qf.reason); return false; }
         const press = W3.KVPV_STAGE_AUTO?.request?.(m, "11-auto-tianquan", true, { priority: 60, ttlMs: 3e4, force: true });
         if (press?.ok !== true) { scene?.release?.("stage");
           autoVuot.lastReason = press?.reason ?? "native_write_error"; return false; }
@@ -38703,7 +39611,8 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         const { m, wave, needed } = stageWave(); if (!m) return false;
         const monsters = W3._Ba?._$a?._yo?.ins?.monsters;
         const alive = monsters ? Array.isArray(monsters) ? monsters.length : Object.keys(monsters).length : 0;
-        if (alive === 0) return false;
+        const qf = questFirstGate(); if (!qf.allow) { clearStageAuto(qf.reason);
+          return alive > 0; } if (alive === 0) return false;
         if (W3.KVPV_DESKTOP_CONTROL?.status?.()?.stageAuto === false) {
           autoVuot.lastReason = "manual_stage_auto_off"; return true; }
         if (W3.KVPV_EVENT_PRIORITY?.hold?.() || W3.KVPV_ENTRY_POLICY?.manual === true) return false;
@@ -38748,7 +39657,18 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
       function autoVuotTick(scope = W3.KVPV_FAR_SCOPE?.status?.()) {
         autoVuot.lastReason = "idle"; autoVuot.ready = false;
         if (!requested || W3.__KVPV_UNIVERSAL_HALTED === true) {
-          autoVuot.lastReason = "tq_not_requested"; return; }
+          autoVuot.lastReason = "tq_not_requested"; return; } const qfTick = questFirstGate();
+        if (!qfTick.allow) {
+          const insideTQ = String(scope?.kind ?? "") === STAGE_KIND && scope?.inside === true;
+          if (insideTQ && liveMonsters() > 0) { maintainStageAuto(scope);
+            autoVuot.lastReason = qfTick.reason; return; } clearStageAuto(qfTick.reason);
+          if (insideTQ && Date.now() - questFirstExitAt >= 15e3) {
+            questFirstExitAt = Date.now();
+            const exit = W3.KVPV_SCENE_ENTRY_GUARD?.exit?.("quest_first_defer");
+            autoVuot.lastReason = exit?.ok === true ? "quest_first_exit_sent" : qfTick.reason;
+          } return; } if (!questFirstArmed) { questFirstArmed = true; try {
+            const applied = W3.KVPV_SKILL_PACKAGE?.applyToScope?.(scope?.kind ?? STAGE_KIND, farStandoffGoal());
+            if (applied?.applied !== false) getKVPV_MODE()?.armTianQuan?.(); } catch (_) { } }
         const insideFar = FAR_SCOPES.includes(String(scope?.kind ?? "")) && scope?.inside === true;
         if (insideFar) {
           if (autoVuot.loop.wasInside && autoVuot.loop.insideKey && autoVuot.loop.insideKey !== String(scope.kind)) {
@@ -38767,10 +39687,10 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           if (autoVuot.lastReason === "idle") autoVuot.lastReason = "not_tian_quan"; return; }
         if (maintainStageAuto(scope)) return;
         if (String(scope?.kind ?? "") === STAGE_KIND && scope?.inside === true && W3._Ba?._$a?._yo?.ins?.isInMission !== true) {
-          const mapModel = stageWave().m; const liveMonsters = () => {
+          const mapModel = stageWave().m; const liveMonsters2 = () => {
             const mo = W3._Ba?._$a?._yo?.ins?.monsters;
             return mo ? Array.isArray(mo) ? mo.length : Object.keys(mo).length : 0; };
-          if (liveMonsters() > 0) { autoVuot.lastReason = "live_wave_no_mission_flag"; return;
+          if (liveMonsters2() > 0) { autoVuot.lastReason = "live_wave_no_mission_flag"; return;
           } { const { m: cm, wave: cw, needed: cn } = stageWave();
             if (cm?.auto === true && Number.isFinite(cn) && cn > 0 && Number(cw) >= cn) {
               const now = Date.now(), cid = [String(scope?.current ?? ""), String(cm?.curLv ?? ""), String(cw)].join("/");
@@ -38867,14 +39787,19 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         if (gate) pressStageAuto(gate.m, gate.scene, "pressed", "pressed"); }
       const control = Object.freeze({ start() { requested = true; armTimer();
           W3.KVPV_TQ_POSITION_ONLY = Object.freeze({ enabled: true, get distance() {
-            return farStandoffGoal(); }, heal: false }); try {
-            const applied = W3.KVPV_SKILL_PACKAGE?.applyToScope?.(W3.KVPV_FAR_SCOPE?.status?.()?.kind ?? "THIEN_QUAN", farStandoffGoal());
+            return farStandoffGoal(); }, heal: false }); const qf = questFirstGate();
+          const scope0 = W3.KVPV_FAR_SCOPE?.status?.();
+          const finishing = String(scope0?.kind ?? "") === STAGE_KIND && scope0?.inside === true && liveMonsters() > 0;
+          if (!qf.allow && !finishing) { questFirstArmed = false; clearStageAuto(qf.reason);
+            return; } try {
+            const applied = W3.KVPV_SKILL_PACKAGE?.applyToScope?.(scope0?.kind ?? "THIEN_QUAN", farStandoffGoal());
             if (applied?.applied === false) throw Error("Far-ring skill package unavailable: " + applied.reason);
-            getKVPV_MODE().armTianQuan(); autoVuotTick(); } catch (e) {
-            getKVPV_V1()?.diagnostics?.record?.(e);
+            getKVPV_MODE().armTianQuan(); questFirstArmed = qf.allow; autoVuotTick();
+          } catch (e) { getKVPV_V1()?.diagnostics?.record?.(e);
             console?.warn?.("[KVPV V1] Auto Thi\xEAn Quan:", String(e)); throw e; } }, stop() {
-          requested = false; autoVuot.ready = false; autoVuot.entryArmed = false;
-          tuVuotSettleClear(); autoVuot.lastReason = "tq_not_requested"; stopTimer();
+          requested = false; questFirstArmed = false; autoVuot.ready = false;
+          autoVuot.entryArmed = false; tuVuotSettleClear();
+          autoVuot.lastReason = "tq_not_requested"; stopTimer();
           W3.KVPV_TQ_POSITION_ONLY = Object.freeze({ enabled: false, get distance() {
             return farStandoffGoal(); }, heal: false }); const mode = getKVPV_MODE();
           if (typeof mode?.stop !== "function") throw Error("KVPV_MODE.stop is unavailable");
@@ -38899,7 +39824,8 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
             autoLatch: { clears: autoVuot.autoLatch.clears, ms: autoLatchMs(),
               heldMs: autoVuot.autoLatch.since > 0 ? Date.now() - autoVuot.autoLatch.since : null,
               key: autoVuot.autoLatch.key || null
-            }, reason: autoVuot.lastReason
+            }, questFirstDeferred, questFirstReason: questFirstReason || null,
+            lastReason: autoVuot.lastReason, reason: autoVuot.lastReason
           }; } }); const REARM_SCOPES = FAR_SCOPES; const REARM_STOP = [
         /^yield_to_scheduled_event_/,
         /^Actor\/session changed$/,
@@ -38914,7 +39840,9 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         if (MANUAL_STOP.test(text)) return false;
         return REARM_STOP.some((pattern) => pattern.test(text)); }
       function rearmAfterInternalStop(scope) { try {
-          if (!requested || W3.__KVPV_UNIVERSAL_HALTED) return;
+          if (!requested || W3.__KVPV_UNIVERSAL_HALTED) return; const qf = questFirstGate();
+          const finishing = String(scope?.kind ?? "") === STAGE_KIND && scope?.inside === true && liveMonsters() > 0;
+          if (!qf.allow && !finishing) { autoVuot.lastReason = qf.reason; return; }
           if (Date.now() - lastRearmAt() < REARM_COOLDOWN_MS) return;
           if (!REARM_SCOPES.includes(String(scope?.kind ?? "")) || scope?.inside !== true) return;
           const actor2 = String(W3._Ba?._rJ?._O$?.ins?.actorId ?? "");
@@ -40772,8 +41700,24 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
       const actor2 = String(W3.__KVPV_OWN_ACTOR_ID || ""), same = carry?.actor === actor2;
       const S = { enabled: same ? carry.enabled : true, timer: null, focusPaused: false,
         reason: "waiting", lastError: "", requests: same ? carry.requests : 0,
-        eventExitError: ""
-      }; function focusOff() { return W3.KVPV_TQ_FOCUS?.blocks?.("PHU_VAN") === true; }
+        eventExitError: "",
+        questFirstDeferred: same ? carry.questFirstDeferred === true : false,
+        questFirstReason: "", questFirstExitAt: 0, questFirstExitError: "", questFirstLogAt: 0
+      }; function questFirstGate() { let g = null; try {
+          g = W3.KVPV_CONTEXT_BRAIN?.farRingGate?.(); } catch (_) { g = null; }
+        if (!g || g.allow !== true || g.decision !== "clear") { const out = { allow: false,
+            decision: String(g?.decision ?? "unknown"),
+            reason: String(g?.reason || (g ? "quest_first_unfinished_quest" : "quest_first_gate_unavailable")),
+            blocking: g?.blocking ?? null, deferred: g?.deferred ?? null,
+            excluded: g?.excluded ?? null
+          }; S.questFirstDeferred = true; S.questFirstReason = out.reason;
+          if (Date.now() - S.questFirstLogAt >= 3e4) { S.questFirstLogAt = Date.now();
+            console.warn("[KVPV QUEST-FIRST] Ph\xF9 V\u0103n deferred:", out.reason); }
+          return out; } S.questFirstDeferred = false; S.questFirstReason = "";
+        return { allow: true, decision: "clear", reason: String(g.reason || "quest_first_clear") };
+      } function liveMonsters() { const mo = W3._Ba?._$a?._yo?.ins?.monsters;
+        return mo ? Array.isArray(mo) ? mo.length : Object.keys(mo).length : 0; }
+      function focusOff() { return W3.KVPV_TQ_FOCUS?.blocks?.("PHU_VAN") === true; }
       function pauseForFocus() { if (focusOff()) {
           if (S.focusPaused === false) S.focusPaused = S.enabled; S.enabled = false;
           S.reason = "tq_focus_off"; return true; } return false; }
@@ -40783,7 +41727,16 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
       const common = __captureESMFunction75(__esmLocal5141 = (() => W3._Ba?._$a?.SceneUtil?.isCommonScene === true && W3._Ba?._$a?._yo?.ins?.isInMission !== true), "common");
       function tick2() { if (getKVPV_ENTRY_POLICY()?.manual === true) return; try {
           if (pauseForFocus()) return; if (!S.enabled) return; if (!owned()) {
-            S.reason = "waiting_actor"; return; }
+            S.reason = "waiting_actor"; return; } const qf = questFirstGate(); if (!qf.allow) {
+            if (current() === 2201 && !common()) { if (liveMonsters() > 0) {
+                S.reason = qf.reason; return; }
+              if (Date.now() - (S.questFirstExitAt || 0) >= 15e3) {
+                S.questFirstExitAt = Date.now();
+                const exit = W3._Ba?._$a?._Gr?.ins?.exitDungeon;
+                if (typeof exit !== "function") S.questFirstExitError = "exitDungeon_unavailable";
+                else try { exit.call(W3._Ba._$a._Gr.ins); S.questFirstExitError = "";
+                } catch (e) { S.questFirstExitError = String(e?.message ?? e); } } }
+            S.reason = qf.reason; return; }
           const eventHold = getKVPV_EVENT_PRIORITY()?.hold?.(); if (eventHold) {
             if (eventHold.phase === "opening" && current() === 2201 && !common() && Date.now() - (S.eventExitAt || 0) >= 15e3) {
               S.eventExitAt = Date.now(); const exit = W3._Ba?._$a?._Gr?.ins?.exitDungeon;
@@ -40802,18 +41755,23 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         if (S.timer !== null) (getKVPV_V1()?.timers?.clearInterval ?? W3.clearInterval)(S.timer);
         S.timer = null; getKVPV_MODE()?.syncMap?.(); } __esmLocal9129 = stop4;
       function start3() { if (focusOff()) { pauseForFocus(); return; } S.enabled = true;
-        S.focusPaused = false; getKVPV_MODE()?.armTianQuan?.();
+        S.focusPaused = false; const qf = questFirstGate();
+        const finishing = current() === 2201 && !common() && liveMonsters() > 0;
+        if (qf.allow || finishing) getKVPV_MODE()?.armTianQuan?.(); else S.reason = qf.reason;
         if (S.timer === null) S.timer = (getKVPV_V1()?.timers?.setInterval ?? W3.setInterval)(tick2, 1e3);
         tick2(); } __esmLocal10128 = start3; W3.KVPV_RUNE_BOSS = Object.freeze({
         get enabled() { __esmLocal11129 = __captureESMMethod23(this, "enabled", "get");
           return S.enabled; }, start: start3, stop: stop4, sync: tick2,
         status: __captureESMFunction75(__esmLocal12127 = (() => ({ enabled: S.enabled,
           focusPaused: S.focusPaused, focusOff: focusOff(), actor: actor2, reason: S.reason,
-          pending: null, floor: Number(model()?.currLv), finished: Number(model()?.finishLv),
+          lastReason: S.reason, questFirstDeferred: S.questFirstDeferred,
+          questFirstReason: S.questFirstReason || null,
+          questFirstExitError: S.questFirstExitError, pending: null,
+          floor: Number(model()?.currLv), finished: Number(model()?.finishLv),
           requests: S.requests, lastError: S.lastError, eventExitError: S.eventExitError,
           goalDistance: 302, recoveryEnabled: true, finishBossHpPct: 2, allowKNB: false
         })), "status"),
-        _handoff: __captureESMFunction75(__esmLocal13127 = (() => ({ actor: actor2, enabled: S.enabled, requests: S.requests })), "_handoff")
+        _handoff: __captureESMFunction75(__esmLocal13127 = (() => ({ actor: actor2, enabled: S.enabled, requests: S.requests, questFirstDeferred: S.questFirstDeferred })), "_handoff")
       });
       const hooks = Array.isArray(W3.__KVPV_TQ_FOCUS_ON_HOOKS) ? W3.__KVPV_TQ_FOCUS_ON_HOOKS : W3.__KVPV_TQ_FOCUS_ON_HOOKS = [];
       const focusHook = () => { if (!focusOff() && S.focusPaused) { S.focusPaused = false;
@@ -45736,8 +46694,20 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
       let completed = same ? c.completed : ""; try {
         completed = W3.localStorage?.getItem(storage) || completed; } catch (_) { }
       const cfg = getKVPV_DAILY()?.config, prior = cfg?.enableDinhCao;
-      const S = { timer: null, completed, exitKey: same ? c.exitKey : "", resumeKey: same ? c.resumeKey : "", blocked: false, reason: "waiting", error: "", exitAt: 0, exitTries: 0, exitGaveUp: false };
-      const EXIT_RETRY_MS = 15e3, EXIT_MAX_TRIES = 6;
+      const S = { timer: null, completed, exitKey: same ? c.exitKey : "", resumeKey: same ? c.resumeKey : "", blocked: false, reason: "waiting", error: "", exitAt: 0, exitTries: 0, exitGaveUp: false, questFirstDeferred: false, questFirstReason: "", questFirstLogAt: 0 };
+      function questFirstGate() { let g = null; try {
+          g = W3.KVPV_CONTEXT_BRAIN?.farRingGate?.(); } catch (_) { g = null; }
+        if (!g || g.allow !== true || g.decision !== "clear") { const out = { allow: false,
+            decision: String(g?.decision ?? "unknown"),
+            reason: String(g?.reason || (g ? "quest_first_unfinished_quest" : "quest_first_gate_unavailable")),
+            blocking: g?.blocking ?? null, deferred: g?.deferred ?? null,
+            excluded: g?.excluded ?? null
+          }; S.questFirstDeferred = true; S.questFirstReason = out.reason;
+          if (Date.now() - S.questFirstLogAt >= 3e4) { S.questFirstLogAt = Date.now();
+            console.warn("[KVPV QUEST-FIRST] peak stage resume deferred:", out.reason); }
+          return out; } S.questFirstDeferred = false; S.questFirstReason = "";
+        return { allow: true, decision: "clear", reason: String(g.reason || "quest_first_clear") };
+      } const EXIT_RETRY_MS = 15e3, EXIT_MAX_TRIES = 6;
       const own = __captureESMFunction103(__esmLocal11058 = (() => actor2 && actor2 === String(W3._Ba?._rJ?._O$?.ins?.actorId ?? "") && !W3.__KVPV_UNIVERSAL_HALTED), "own");
       const day = __captureESMFunction103(__esmLocal2861 = (() => getKVPV_DAILY_CLOCK()?.key?.() ?? new Date(Date.now() + 72e5).toISOString().slice(0, 10)), "day");
       function tick2() { try { if (!own()) return;
@@ -45760,7 +46730,8 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
             S.reason = S.exitGaveUp ? "peak_exit_ack_timeout" : "completed_waiting_exit";
             return; } const d = getKVPV_DAILY(), q = d?.quickState?.();
           if (W3._Ba?._$a?.SceneUtil?.isCommonScene !== true || q?.running !== true || !["r\u1EA3nh", "ranh"].includes(q.job) || W3.KVPV?.core?.scene?.status?.()?.owner || W3._Ba?._$a?._yo?.ins?.isInMission !== false || W3._Ba?._cm?._q3t?.ins?.getHasTeams?.() === true || W3._Ba?._rJ?._O$?.ins?.isDead !== false) {
-            S.reason = "completed_waiting_current_job"; return; }
+            S.reason = "completed_waiting_current_job"; return; } const qf = questFirstGate();
+          if (!qf.allow) { S.reason = qf.reason; return; }
           if (S.resumeKey !== today && typeof d.tuVuotStart === "function" && W3.KVPV_EVENT_PRIORITY?.canStageNow?.("stage:peak_completion") !== false) {
             const work = getKVPV_QUEST_PRIORITY()?._handoff?.()?.work;
             if (work) work.dailyEnabled = true; d.tuVuotStart(); S.resumeKey = today; }
@@ -45771,7 +46742,7 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         S.timer = null;
         if (S.blocked && cfg?.enableDinhCao === false) cfg.enableDinhCao = prior; }
       __esmLocal4199 = stop4;
-      W3.KVPV_PEAK_COMPLETION = Object.freeze({ sync: tick2, stop: stop4, status: __captureESMFunction103(__esmLocal5177 = (() => ({ completedDay: S.completed, doneToday: S.completed === day(), reason: S.reason, lastError: S.error, exitRequested: S.exitKey === day(), exitTries: S.exitTries, exitGaveUp: S.exitGaveUp, stageResumeRequested: S.resumeKey === day() })), "status"), _handoff: __captureESMFunction103(__esmLocal6164 = (() => ({ actor: actor2, completed: S.completed, exitKey: S.exitKey, resumeKey: S.resumeKey })), "_handoff") });
+      W3.KVPV_PEAK_COMPLETION = Object.freeze({ sync: tick2, stop: stop4, status: __captureESMFunction103(__esmLocal5177 = (() => ({ completedDay: S.completed, doneToday: S.completed === day(), reason: S.reason, lastReason: S.reason, questFirstDeferred: S.questFirstDeferred, questFirstReason: S.questFirstReason || null, lastError: S.error, exitRequested: S.exitKey === day(), exitTries: S.exitTries, exitGaveUp: S.exitGaveUp, stageResumeRequested: S.resumeKey === day() })), "status"), _handoff: __captureESMFunction103(__esmLocal6164 = (() => ({ actor: actor2, completed: S.completed, exitKey: S.exitKey, resumeKey: S.resumeKey })), "_handoff") });
       S.timer = (getKVPV_V1()?.timers?.setInterval ?? W3.setInterval)(tick2, 1e3); tick2();
     }), "")(); } var api110 = Object.freeze({ get KVPV_PEAK_COMPLETION() {
       return globalThis.KVPV_PEAK_COMPLETION; } });
