@@ -5431,6 +5431,9 @@ export function initialize() {
       const ready = states.find(__captureESMFunction((__esmLocal296 = (s => s && Number(s[2]) === 2 && Boolean(s[7]))), ""));
       if (!ready || !Number.isFinite(Number(reward?.remainTimes)) || Number(reward.remainTimes) <= 0) { F.reason = 'frontline_not_open_or_no_attempts'; return; }
       const map = ready === states[1] ? 2152 : 2151, entry = W._Ba?._sst?._Cht?.inst;
+      try { const ids = W._ft?._q6i?.ins?.getOccAll?.(ready?.[8]) || [];
+        for (const id of ids) if (W.KVPV_REWARD_GUARD?.check?.(0, reward?.getCfgByid?.(id))?.blocked) { F.reason = 'frontline_no_touch_reward'; return; }
+      } catch (_) {}
       if (typeof entry?.rqEtScene !== 'function') { F.reason = 'native_frontline_entry_unavailable'; return; }
       if (W._Ba?._Co?._Mo?.ins?.auto === true) { F.reason = 'waiting_stage_stop'; return; }
       F.pending = { kind: 'enter', key: clock.key, map, at: Date.now() }; F.blocking = true; F.reason = 'waiting_frontline_entry'; S.sent++; F.attempts++;

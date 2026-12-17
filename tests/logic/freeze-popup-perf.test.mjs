@@ -15,3 +15,7 @@ test('perf/leak guards',()=>{
  assert.match(read('esm/modules/50-companion-combat.mjs'),/signalBound\.clear/);
  assert.match(read('edge-addon/background.js'),/tabs\.delete\(tabId\)/);
 });
+test('frontline no-touch reward guard',()=>{
+ assert.match(read('esm/modules/01-red-dot-module.mjs'),/frontline_no_touch_reward/);
+ assert.match(read('esm/modules/03-daily-core.mjs'),/frontlineRewardBlocked/);
+});
