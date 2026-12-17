@@ -242,7 +242,7 @@ class GameBridge{
         this.contextInjections.set(key,injectStamp);
       }
 
-      if(state.hasRuntime&&!Array.isArray(state.runtimeModules))return;
+      if(state.hasRuntime&&!Array.isArray(state.runtimeModules)){this.nextProbeAt.set(key,Date.now()+10000);return;}
       if(Array.isArray(state.runtimeModules)&&!sameModuleSet(state.runtimeModules,runtime.modules||[]))return;
       const attemptKey=context.uniqueId||key;
       if(state.loaded===runtime.build){this.nextProbeAt.set(key,Date.now()+10000);if(this.attempts.get(attemptKey)!==runtime.build){this.attempts.set(attemptKey,runtime.build);this.log('READY '+runtime.build+' actor '+state.actor);}return;}
@@ -250,6 +250,7 @@ class GameBridge{
       const failedAt=Number(this.attemptFailures.get(attemptKey+'|'+runtime.build)||0);
       if(Date.now()-failedAt<15000)return;
 
+      this.attempts.set(attemptKey,runtime.build);
       const result=await this.evaluate(context,injection(runtime.full,runtime.build));
       if(result?.loaded===runtime.build){
         this.attempts.set(attemptKey,runtime.build);

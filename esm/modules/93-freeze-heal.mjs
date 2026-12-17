@@ -58,7 +58,10 @@ export function initialize(){
     nextMapAt: 0,
     verify: null,
     history: [],
-    lastError: ''
+    lastError: '',
+    classification: 'healthy',
+    lastFrameAt: 0,
+    frameCount: 0
   };
 
   function actorId(){
@@ -217,6 +220,8 @@ c.companion?.enabled === true ||
       if (blocked) {
         S.state = 'blocked';
         S.reason = blocked;
+        S.classification = blocked==='hidden' ? 'tab_stale' : blocked==='user_ui' ? 'popup_block' : 'blocked';
+        S.progressAt = Date.now();
         return;
       }
       const now = Date.now();
@@ -403,7 +408,7 @@ c.companion?.enabled === true ||
     return {
       enabled: S.enabled, running: S.running, state: S.state, reason: S.reason,
       actor: S.actor, map: S.map, common: S.common, farRing: S.farRing, scope: S.scope,
-      idleMs: Math.round(S.idleMs), casts: S.casts,
+      idleMs: Math.round(S.idleMs), casts: S.casts, classification: S.classification,
       castHeals: S.castHeals, mapHeals: S.mapHeals, exitHeals: S.exitHeals,
       recoverHeals: S.recoverHeals, softStreak: S.softStreak,
       lastAt: S.lastAt, lastAction: S.lastAction, history: S.history.slice(-10),
@@ -413,6 +418,7 @@ c.companion?.enabled === true ||
   }
 
   W[KEY] = Object.freeze({ start, stop, status, trigger, configure, scan });
+  try { start(); } catch (_) {}
 }
 
 export const api = Object.freeze({

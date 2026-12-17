@@ -546,8 +546,26 @@ export function initialize(){
     ['ngu_thu',/(?:pho ban|pho server|pho|server|hu khong)[^a-z0-9]*(?:ngu thu|thu cuoi)|(?:ngu thu|thu cuoi)[^a-z0-9]*(?:pho ban|pho server|pho|server|hu khong)|boi duong (?:ngu thu|thu cuoi)/]];
   const normName=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
     .replace(/đ/gi,'d').toLowerCase();
+  // Chest/gather variants are not scenes: Hồng Hoang Bí Bảo is map 2181
+  // (scene type 17, allowed), but its native panel has two chest occ ids
+  // from blend[28001]=[2181002,2181001]: xLId 2181002 Rương Ngự Thú
+  // (scene_riches rewards are Linh Thú + Thú Cưỡi/Ngự Thú materials) and
+  // xFId 2181001 Rương Pháp Thuật. Live 2026-12-17: native panel chain
+  // __et=xLId auto-collected 5 Ngự Thú chests in 60s because followHong
+  // waited while gathering and native _zgi restarted xL after 100ms.
+  // Block by exact occ first, then by chest/gather name for every one of
+  // the seven systems (future variants), on selectTar(3,occ), panel 215
+  // _Agi (xianLing button), and any already-running forbidden gather.
+  const NO_TOUCH_GATHER_OCCS=new Map([[2181002,'ngu_thu']]);
+  const NO_TOUCH_GATHER_SYSTEMS=[
+    ['than_binh',/than binh/],['thoi_trang',/thoi trang/],
+    ['linh_duc',/linh duc/],['linh_ti',/linh ti\b/],
+    ['phi_phong',/phi phong/],['linh_thu',/linh thu/],
+    ['ngu_thu',/ngu thu|thu cuoi/]];
   const noTouchState={denied:0,lastReason:'',lastTarget:null,lastExitAt:0,exits:0,unknown:0,
-    installed:{rqEtScene:false,swpCpy:false,openByActionId:false},insideMap:null};
+    gatherDenied:0,gatherInterrupts:0,lastGather:null,
+    installed:{rqEtScene:false,swpCpy:false,openByActionId:false,selectTar:false,panel215:false},
+    insideMap:null};
   function sceneCfgName(map){
     try{const cfg=W._ft?._po?.ins?.getCfgById?.(Number(map));
       return typeof cfg?.[1]==='string'?cfg[1]:null;}catch(_){return null;}
@@ -571,11 +589,50 @@ export function initialize(){
     return system?{blocked:true,feature:id,system,reason:'no_touch_feature_'+system}
       :{blocked:false,feature:Number.isSafeInteger(id)?id:null,system:null,reason:'feature_allowed'};
   }
+  function noTouchGather(occ,name){
+    const id=Number(occ),byId=NO_TOUCH_GATHER_OCCS.get(id);
+    if(byId)return {blocked:true,occ:id,name:name||'Rương Ngự Thú',system:byId,
+      reason:'no_touch_chest_'+byId,via:'gather_occ_id'};
+    const n=normName(name);
+    if(n)for(const [system,pattern] of NO_TOUCH_GATHER_SYSTEMS)
+      if(pattern.test(n))return {blocked:true,occ:Number.isSafeInteger(id)?id:null,
+        name:String(name),system,reason:'no_touch_chest_'+system,via:'gather_name'};
+    return {blocked:false,occ:Number.isSafeInteger(id)?id:null,name:name||null,
+      system:null,reason:'gather_allowed'};
+  }
+  function currentGatherVerdict(){
+    try{
+      const gather=W._Ba?._K_t?._Z7t?.ins;
+      if(gather?.gathering!==true)return null;
+      const role=W._C?._Ba?.instance?.getRole?.(gather.tNpcId);
+      const occ=Number(role?.property?.get?.('occ'));
+      const name=role?.property?.get?.('name');
+      const verdict=noTouchGather(occ,name);
+      return verdict.blocked?verdict:null;
+    }catch(_){return null;}
+  }
+  function interruptNoTouchGather(verdict,module){
+    if(!verdict?.blocked)return false;
+    noTouchState.gatherInterrupts++;noTouchState.lastReason=verdict.reason;
+    noTouchState.lastGather={...verdict,via:'interrupt'};
+    try{W._Ba?._K_t?._q_t?.ins?.gatherInterrupt?.();}catch(_){}
+    try{
+      const ui=W._ft?._Y4n?.ins,panel=ui?.isOpened?.(215)?ui.getPanelById?.(215):null;
+      if(panel&&Number(panel.__et)===Number(verdict.occ))panel.__et=0;
+    }catch(_){}
+    try{W.KVPV_ATTRIBUTION?.record?.({kind:'gather.interrupt',module:module||'02-scene',
+      reason:verdict.reason,target:String(verdict.occ??verdict.name??''),
+      result:'interrupted_no_touch_chest'});}catch(_){}
+    try{log('no-touch-chest-interrupt','scene',verdict.reason+' occ '+(verdict.occ??''));}catch(_){}
+    return true;
+  }
   function denyNoTouch(verdict,via){
     noTouchState.denied++;noTouchState.lastReason=verdict.reason;
     noTouchState.lastTarget={...verdict,via};
+    if(verdict.occ!=null||via==='selectTar'||via==='panel215_Agi'){
+      noTouchState.gatherDenied++;noTouchState.lastGather={...verdict,via};}
     try{log('no-touch-scene-denied','scene',
-      verdict.reason+' via '+via+' '+(verdict.map??verdict.feature??''));}catch(_){}
+      verdict.reason+' via '+via+' '+(verdict.map??verdict.feature??verdict.occ??''));}catch(_){}
     return false;
   }
   function wrapNative(owner,key,check,via){
@@ -585,13 +642,17 @@ export function initialize(){
     const wrapped=function(...args){
       const verdict=check(args);
       const attr=W.KVPV_ATTRIBUTION,before=attr?.snapshot?.()??null;
+      const gatherVia=via==='selectTar'||via==='panel215_Agi';
       if(verdict?.blocked){
-        try{attr?.record?.({kind:'scene.request',reason:verdict.reason,target:String(args[0]??''),result:'denied_no_touch',before,after:before});}catch(_){}
+        try{attr?.record?.({kind:gatherVia?'gather.request':'scene.request',
+          module:attr.current?.()?.module||(gatherVia?'native_unknown':null),
+          reason:verdict.reason,target:String(verdict.occ??args[1]??args[0]??''),
+          result:gatherVia?'denied_no_touch_chest':'denied_no_touch',before,after:before});}catch(_){}
         return denyNoTouch(verdict,via);}
       if(verdict?.reason==='scene_cfg_name_unknown')noTouchState.unknown++;
       const result=original.apply(this,args);
-      try{attr?.record?.({kind:via==='openByActionId'?'panel.open':'scene.request',
-        reason:attr.current?.()?.reason||via,target:String(args[0]??''),
+      try{attr?.record?.({kind:via==='openByActionId'?'panel.open':gatherVia?'gather.request':'scene.request',
+        reason:attr.current?.()?.reason||via,target:String(args[1]??args[0]??''),
         result:String(result),before,after:attr.snapshot?.()??null});}catch(_){}
       return result;
     };
@@ -620,6 +681,23 @@ export function initialize(){
       opened=wrapNative(manager,'openByActionId',
         args=>noTouchFeature(args[0]),'openByActionId')||opened;
     noTouchState.installed.openByActionId=opened||noTouchState.installed.openByActionId;
+    const user=W._Ba?._rJ?._O$?.ins;
+    noTouchState.installed.selectTar=wrapNative(user,'selectTar',args=>
+      Number(args[0])===3?noTouchGather(args[1]):{blocked:false,reason:'gather_allowed'},
+      'selectTar')||noTouchState.installed.selectTar;
+    try{
+      const ui=W._ft?._Y4n?.ins,panel=ui?.isOpened?.(215)?ui.getPanelById?.(215):null;
+      if(panel){
+        // _Agi is the xianLing/Ngự Thú chest button and native gather-end
+        // chain target; deny it outright and clear a stale chain state.
+        noTouchState.installed.panel215=wrapNative(panel,'_Agi',()=>{
+          const occ=Number(W._Ba?._OBt?._WBt?.inst?.xLId)||2181002;
+          return noTouchGather(occ,'Rương Ngự Thú');
+        },'panel215_Agi')||noTouchState.installed.panel215;
+        const chainOcc=Number(panel.__et);
+        if(chainOcc&&noTouchGather(chainOcc).blocked)panel.__et=0;
+      }
+    }catch(_){}
     return noTouchState.installed.rqEtScene;
   }
   function cancelNoTouchWork(verdict){
@@ -642,6 +720,8 @@ export function initialize(){
   }
   function checkNoTouchInside(){
     installNoTouchGuard();
+    const gatherVerdict=currentGatherVerdict();
+    if(gatherVerdict)interruptNoTouchGather(gatherVerdict,'02-scene');
     const map=Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
     const verdict=noTouchScene(map);
     if(!verdict.blocked){noTouchState.insideMap=null;return {inside:false,...verdict};}
@@ -660,9 +740,11 @@ export function initialize(){
     return {inside:true,exiting:true,...verdict};
   }
   W.KVPV_NO_TOUCH_SCENE=Object.freeze({check:noTouchScene,checkFeature:noTouchFeature,
+    checkGather:noTouchGather,interruptGather:interruptNoTouchGather,
     install:installNoTouchGuard,checkInside:checkNoTouchInside,
     maps:Object.freeze([...NO_TOUCH_MAPS.keys()]),
     features:Object.freeze([...NO_TOUCH_FEATURES.keys()]),
+    gatherOccs:Object.freeze([...NO_TOUCH_GATHER_OCCS.keys()]),
     status:()=>({...noTouchState,installed:{...noTouchState.installed}})});
   installNoTouchGuard();
   // Periodic inside-check: entry can also arrive via server invite /

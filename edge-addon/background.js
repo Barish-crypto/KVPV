@@ -41,7 +41,7 @@ class Adapter{
 
     if(method==='Target.attachToTarget'){const child=this.children.get(params.targetId);if(child)return {sessionId:child.sessionId};throw Error('Frame chưa auto-attach');}
 
-    try{return await chrome.debugger.sendCommand(source,method,params);}catch(e){throw Error(method+': '+e.message);}
+    try{return await Promise.race([chrome.debugger.sendCommand(source,method,params),new Promise((_,rej)=>setTimeout(()=>rej(Error('timeout')),5000))]);}catch(e){throw Error(method+': '+e.message);}
 
   }
 
@@ -150,7 +150,7 @@ async function attachInner(tabId){
     attachConsent=true;desiredTabs.add(tabId);await persistDesiredTabs();
     connect();if(payload&&profilesReady)schedulePump(0);return report(entry);
 
-  }catch(e){await chrome.debugger.detach({tabId}).catch(()=>{});throw e;}
+  }catch(e){tabs.delete(tabId);await chrome.debugger.detach({tabId}).catch(()=>{});throw e;}
 
 }
 
@@ -342,12 +342,11 @@ chrome.runtime.onMessage.addListener((m,sender,reply)=>{
     if(m.type==='attachAll')return await attachAll();
 
     if(m.type==='moduleMonitor'){
-      const rows=[];
-      for(const [id,entry]of tabs.entries()){
-        if(!entry?.bridge)continue;
-        try{const info=await entry.bridge.moduleMonitor();if(info)rows.push({tabId:id,...info});}catch(_){}
-      }
-      return {rows};
+      const settled=await Promise.allSettled(Array.from(tabs.entries()).map(async([id,entry])=>{
+        if(!entry?.bridge)return null;
+        const info=await bounded(entry.bridge.moduleMonitor(),3000);return info?{tabId:id,...info}:null;
+      }));
+      return {rows:settled.map(r=>r.status==='fulfilled'?r.value:null).filter(Boolean)};
     }
 
     if(!Number.isInteger(m.tabId))throw Error('Tab không hợp lệ');

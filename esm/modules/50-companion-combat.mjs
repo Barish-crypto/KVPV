@@ -1319,7 +1319,7 @@ __esmLocal18=follow;
     return casts;
   }
 
-  function unbind(){S.role?.off?.(1039,S,onPlayerCast);S.role=null;setRide(null);setMansion(null);}
+  function unbind(){S.role?.off?.(1039,S,onPlayerCast);S.role=null;setRide(null);setMansion(null);for(const [k,ctx] of [...signalBound]){if(k.endsWith('Handler'))continue;const h=signalBound.get(k+'Handler');try{ctx?.off?.(1039,S,h);}catch(_){}}signalBound.clear();}
 __esmLocal19=unbind;
 
 

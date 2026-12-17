@@ -165,6 +165,29 @@ test('reward-choice exact ID guard + quick-use/confirm panel blacklist', () => {
   assert.ok(c.indexOf('no_touch_reward_choice_panel') < c.indexOf('explicitFree'));
 });
 
+test('Hong Hoang chest blacklist: 2181 allowed, 2181002 Ngự Thú blocked, chain sanitized', () => {
+  const s = mod('02-scene.mjs');
+  // Client proof: scene 2181 Hồng Hoang Bí Bảo type17; blend[28001]
+  // [2181002,2181001]; npc 2181001 Rương Pháp Thuật, 2181002 Rương Ngự Thú.
+  assert.match(s, /2181002,'ngu_thu'/);
+  assert.match(s, /no_touch_chest_/);
+  assert.match(s, /checkGather:noTouchGather/);
+  assert.match(s, /'selectTar'/); assert.match(s, /panel215_Agi/);
+  assert.match(s, /interruptNoTouchGather/);
+  assert.match(s, /gather\.interrupt/);
+  for (const sys of ['than_binh','thoi_trang','linh_duc','linh_ti','phi_phong','linh_thu','ngu_thu'])
+    assert.ok(s.includes(sys), sys);
+  for (const f of ['03-daily-core.mjs','04-engine.mjs']) {
+    const m = mod(f);
+    assert.match(m, /xianLing: Number\(m\?\.xLId\)/, f);
+    assert.match(m, /native_chain_sanitized_to_phap_thuat/, f);
+    assert.match(m, /honghoang_entry/, f);
+    assert.match(m, /honghoang_chest_phap_thuat/, f);
+    assert.ok(m.indexOf('native_chain_sanitized_to_phap_thuat') <
+      m.indexOf('Rương Pháp Thuật ${h.count}'), f + ' sanitize before retarget log');
+  }
+});
+
 test('attribution ring/wrapper/observer names owner or native_unknown', () => {
   const m = mod('00-bot-manager.mjs'), s = mod('02-scene.mjs');
   assert.match(m, /ATTR_MAX=300/);

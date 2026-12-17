@@ -849,7 +849,7 @@ __esmLocal1=activity;
   function remainingWork(options){
     try{W.KVPV_NO_TOUCH_SCENE?.checkInside?.();}catch(_){}
     const at=Date.now(),current=sessionActor();
-    if(options?.force!==true&&remainingCache.value&&remainingCache.value.decision!=='clear'&&
+    if(options?.force!==true&&remainingCache.value&&
        remainingCache.actor===current&&
        current===actor&&at-remainingCache.at<1000){
       const cached=JSON.parse(JSON.stringify(remainingCache.value));

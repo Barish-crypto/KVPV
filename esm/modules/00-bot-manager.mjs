@@ -244,7 +244,7 @@ function attrRecord(entry={}){
     result:attrTrunc(entry.result,80),leases:leaseStatus(),
     userUiUntil:Number(W.__KVPV_USER_UI_UNTIL||0)||null};
   attrRing.push(ev);if(attrRing.length>ATTR_MAX)attrRing=attrRing.slice(-ATTR_MAX);
-  if(['scene.request','scene.observed','panel.close','claim','stageAuto'].includes(ev.kind)){
+  if(['scene.request','scene.observed','panel.close','claim','stageAuto','gather.request','gather.interrupt'].includes(ev.kind)){
     try{W.console?.info?.('[KVPV ATTR]',ev.kind,ev.module||'native_unknown',ev.reason||'',ev.target||'',ev.result||'');}catch(_){}
   }
   return ev;
@@ -420,7 +420,7 @@ function stop() {
 }
 
 export function initialize() {
-  const stamp=String(W.KVPV_V1?.build??W.KVPV_V1?.id??'');
+  const stamp=String(W.__KVPV_BUNDLE_BUILD||W.KVPV_V1?.build?.id||W.KVPV_V1?.id||'');
   if (W.KVPV_BOT_MANAGER&&W.__KVPV_BOT_MANAGER_STAMP===stamp&&stamp!=='') return;
   // Hot reload with a new build: stale leases/registry from the old bundle
   // must not block the new one. Same-build re-init keeps live state.
