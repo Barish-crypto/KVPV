@@ -57,7 +57,7 @@ export function initialize(){
   'use strict';
   const W=window,old=__getKVPV6(),carry=old?._handoff?.();old?.stop?.('reload');
   const actor=String(W.__KVPV_OWN_ACTOR_ID||'');
-  const S={enabled:true,timer:null,work:carry?.actor===actor?carry.work:null,reason:'waiting_task',lastError:''};
+  const S={enabled:true,timer:null,work:carry?.actor===actor?carry.work:null,reason:'waiting_task',lastError:'',stageBlockedKey:''};
   const norm=__captureESMFunction((__esmLocal1=(x=>String(x||'').replace(/<[^>]*>/g,'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase())),"norm");
   const owned=__captureESMFunction((__esmLocal2=(()=>actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
   function task(){const row=W._Ba?._zIt?._FIt?.ins?.taskInfo;if(!Array.isArray(row)||row[0]==null)return null;
@@ -71,7 +71,10 @@ __esmLocal3=task;
     const q=task(),n=norm(q?.name);
     if(!q||![0,1,3].includes(q.state)||/phu van|co bao|trang bi|than khi|ky nang|pet|canh|tu vi|thien phu|ngoc|cuong hoa|tien vi|thoi trang|linh thu|phuc oa|bien than|nhan cuoi|than binh|linh duc|thu cuoi/.test(n))return null;
     if(!/(?:dat|len|tang)\s+cap\b|\bcap\s+(?:nhan vat|dat|den)|nhan vat.{0,22}cap|\b(?:level|lv)\s*\d/.test(n))return null;
-    const target=Number(/(?:cap|level|lv)\s*(\d{1,4})\b/.exec(n)?.[1]),current=Number(W._Ba?._rJ?._O$?.ins?.level);
+    // "967/970" form: first number is current progress, LAST is the target.
+    // Taking the first number made target=967 (already met) and no EXP ran.
+    const slash=/(\d{1,4})\s*\/\s*(\d{1,4})\b/.exec(n);
+    const target=slash?Number(slash[2]):Number(/(?:cap|level|lv)\s*(\d{1,4})\b/.exec(n)?.[1]),current=Number(W._Ba?._rJ?._O$?.ins?.level);
     return Number.isSafeInteger(target)&&target>0&&Number.isSafeInteger(current)&&current>0?{...q,target,current}:null;
   }
 __esmLocal4=levelGoal;
@@ -135,7 +138,23 @@ __esmLocal10=hongOpen;
       S.reason='yield_to_scheduled_event_'+eventHold.key;return;
     }
     if(hongOpen()){restore();S.reason='yield_to_open_honghoang';return;}
-    const q=levelGoal();if(!q||q.current>=q.target){restore();S.reason=q?'level_met_waiting_quest_ack':'quest_first';return;}
+    const q=levelGoal();if(!q||q.current>=q.target){restore();S.stageBlockedKey='';S.reason=q?'level_met_waiting_quest_ack':'quest_first';return;}
+    // TuVuot consecutive-failure cap (3): stop farming this quest stage
+    // instead of retrying forever with no EXP. Block is keyed to
+    // quest+level+target so a level change re-arms it; tuVuotStart()
+    // must not be called again for the same key (it would reset the cap).
+    const tv=__getKVPV2()?.tuVuotStatus?.(false);
+    const failStreak=Number(tv?.failStreak??tv?.failures);
+    const stageKey=q.id+'|'+q.current+'|'+q.target;
+    if(S.stageBlockedKey&&S.stageBlockedKey!==stageKey)S.stageBlockedKey='';
+    // Manual tuVuotReset() clears the streak: that re-arms this quest too.
+    if(S.stageBlockedKey===stageKey&&failStreak<3&&!String(tv?.reason||'').includes('stage_too_hard_no_exp'))S.stageBlockedKey='';
+    if(S.stageBlockedKey===stageKey||failStreak>=3||String(tv?.reason||'').includes('stage_too_hard_no_exp')){
+      S.stageBlockedKey=stageKey;
+      if(S.work)restore();
+      if(__getKVPV2()?.config)__getKVPV2().config.enableTuVuot=false;
+      S.reason='stage_too_hard_no_exp';return;
+    }
     if(W.KVPV?.stageGuard?.isLocked?.()===true){restore();S.reason='tianquan_manually_paused';return;}
     if(__getKVPV1()?.beforeTask?.()===true){S.reason='priority_popup';return;}
     if(S.work&&S.work.key!==q.id)restore();
@@ -158,7 +177,12 @@ __esmLocal13=stop;
 __esmLocal14=start;
 
   W.KVPV_QUEST_PRIORITY=Object.freeze({start,stop,sync,hasPriority,blocks,
-    status:__captureESMFunction((__esmLocal15=(()=>({enabled:S.enabled,priority:hasPriority(),task:task(),levelGoal:levelGoal(),reason:S.reason,lastError:S.lastError,allowKNB:false}))),"status"),
+    status:__captureESMFunction((__esmLocal15=(()=>{const q=levelGoal(),tv=__getKVPV2()?.tuVuotStatus?.(false);
+      return {enabled:S.enabled,priority:hasPriority(),task:task(),levelGoal:q,reason:S.reason,lastError:S.lastError,allowKNB:false,
+      level:q?.current??(Number(W._Ba?._rJ?._O$?.ins?.level)||null),target:q?.target??null,
+      failStreak:Number(tv?.failStreak??tv?.failures)||0,stageBlocked:!!S.stageBlockedKey,
+      // EXP field is unverified in this module: report unknown, never guess a field.
+      expPerMin:'unknown',expPerMinReason:'exp_field_unverified_no_guess'};})),"status"),
     _handoff:__captureESMFunction((__esmLocal16=(()=>({actor,work:S.work}))),"_handoff")});if(__getKVPV2())start();
 })),""))();
 

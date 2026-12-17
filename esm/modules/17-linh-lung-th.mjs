@@ -5,6 +5,9 @@
  * status báo scope, tower và Skill Package. Không có chế độ chờ hồi máu.
  * Khối thứ hai, nếu Skill Package đã có, bật tuyệt học, animation giữ mặc định 1, scan 1, interleaved 305.
  * Hai chỗ khác có thể gọi start khi daily đang rảnh trên map thường: 29-quest-goals.js khi nhiệm vụ chính là tầng Linh Lung, và 33-progress-planner.js khi thiếu nguyên liệu Pháp Bảo.
+ * Policy (Abigail, 2026-12-17): 17 ON only arms combat while already inside Linh Lung;
+ * auto-entry (replay/challenge/revisit) goes only through the 04 power gate
+ * (power >= cfg[floor][6] recommended) with a logged linh_lung_power_gate reason when blocked.
  */
 import {getKVPV_FAR_SCOPE as __getKVPV0,getKVPV_LINHLUNG922 as __getKVPV1,getKVPV_LINHLUNG_TH as __getKVPV2,getKVPV_MODE as __getKVPV3,getKVPV_SKILL_PACKAGE_PLAYER as __getKVPV4,getKVPV_V1 as __getKVPV5} from '../api.mjs';
 export function call_KVPV_LINHLUNG_TH_start(...args){const target=globalThis["KVPV_LINHLUNG_TH"];const fn=globalThis["KVPV_LINHLUNG_TH"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_LINHLUNG_TH.start is not available");return Reflect.apply(fn,target,args);}
@@ -84,6 +87,13 @@ export function initialize(){
     return applied?.applied!==false;
   }
   W.__KVPV_LINHLUNG_APPLY_PROFILE=applyProfile;
+  function entryGate(){
+    const t=__getKVPV1()?.status?.(false),g=t?.powerGate||null;
+    return {power:t?.power??g?.power??null,recommended:t?.replayRecommended??g?.recommended??null,
+      ratio:t?.ratio??g?.ratio??null,
+      entryDecision:t?.entryDecision??(g?.blocked?'blocked_power_gate':'unknown'),
+      reason:t?.entryReason??g?.reason??lastAutoBlocked??''};
+  }
 
   W.KVPV_LINHLUNG_TH=Object.freeze({
 
@@ -106,6 +116,16 @@ if(focusOff()){
 const tower=__getKVPV1();
 
       if(!tower?.start)throw Error('Thiếu bộ vượt Linh Lung Tháp');
+      // Entry decision is logged here; the actual rqEtScene gate is in 04
+      // (sendFloor/revisit). Tower still starts so reward claims/monitoring
+      // run, but under-recommended power cannot auto-enter.
+      const gate=entryGate();
+      if(gate.entryDecision==='blocked_power_gate'){
+        lastAutoBlocked='linh_lung_power_gate';
+        console.warn('[KVPV LINH LUNG] linh_lung_power_gate power='+gate.power+
+          ' recommended='+gate.recommended+' ratio='+(gate.ratio===null?'unknown':Number(gate.ratio).toFixed(3))+
+          ' entry blocked; 17 arms combat in-map only');
+      }
 
       enabled=true;manualStopped=false;focusPaused=false;writeOff(false);
       __getKVPV3().armTianQuan();return tower.start(options);},
@@ -120,7 +140,10 @@ __esmLocal3=__captureESMMethod(this,"stop","init");
 
     status(){
 __esmLocal4=__captureESMMethod(this,"status","init");
+const gate=entryGate();
 return {enabled,manualStopped,disabled:manualStopped,offKey:offStore(),focusPaused,focusOff:focusOff(),scope:__getKVPV0()?.status?.(),tower:__getKVPV1()?.status?.(false),
+      power:gate.power,recommended:gate.recommended,ratio:gate.ratio,
+      entryDecision:gate.entryDecision,reason:gate.reason||lastAutoBlocked,
       burst30s:W.KVPV_COMBO_POLICY?.status?.()?.burst30s??null,autoArmed:lastAutoAt>0,autoArmBlocked:lastAutoBlocked,
       combat:__getKVPV4()?.status?.(false)};}
 

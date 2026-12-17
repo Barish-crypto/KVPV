@@ -128,7 +128,8 @@ export function initialize(){
     
     definitions: new Map(same ? carry.definitions : []), pending: new Map(same ? carry.pending : []),
     
-    hooks: [], v8: null, upgrades: null, legacyBlocked: false, reason: 'waiting_core', sent: same ? carry.sent : 0, confirmed: same ? carry.confirmed : 0, lastError: ''
+    hooks: [], v8: null, upgrades: null, legacyBlocked: false, reason: 'waiting_core', sent: same ? carry.sent : 0, confirmed: same ? carry.confirmed : 0, lastError: '',
+    panelLock: { baseline: null, lockedIds: [], since: 0, lastInputAt: 0 }
   };
   
   const owned = __captureESMFunction((__esmLocal1=(() => actor && actor === String(W._Ba?._rJ?._O$?.ins?.actorId ?? '') && !W.__KVPV_UNIVERSAL_HALTED)),"owned");
@@ -162,7 +163,64 @@ __esmLocal3=rewardPolicy;
       }
     }
     W.__KVPV_USER_UI_UNTIL = Date.now() + 5000;
+    S.panelLock.lastInputAt = Date.now();
+    panelLockTick();
   })),"userInput");
+
+  // Panel lock (Abigail live 2026-12-17): the 5s user-UI window expired
+  // while she was still reading an open panel, farm kept the scene, and
+  // the eventual transition closed her panel. A non-HUD panel opened
+  // shortly after trusted input now extends __KVPV_USER_UI_UNTIL (the
+  // mechanism every module already checks) for as long as it stays open,
+  // capped at 10min, plus 2s grace after it closes. HUD is identified by
+  // baseline: ids already open while the user is quiet. Panels the bot
+  // opens while the user is quiet enter the baseline (bot UI work is
+  // lease-protected instead); a bot panel opening within 15s of a user
+  // click can false-lock, bounded by the cap and released on close.
+  const PANEL_LOCK_CAP_MS = 600000, PANEL_LOCK_GRACE_MS = 2000, PANEL_LOCK_INPUT_MS = 15000;
+  function openPanelIds() {
+    try {
+      const ui = W._ft?._Y4n?.ins; if (!ui) return null;
+      const ids = [];
+      for (const raw of Object.keys(ui.openTable ?? ui._H$t ?? {}).slice(0, 80)) {
+        const id = Number(raw);
+        if (!Number.isSafeInteger(id) || ui.isOpened?.(id) !== true) continue;
+        const p = ui.getPanelById?.(id) || ui.getDialogById?.(id);
+        if (p && p.parent && p.visible !== false && p.destroyed !== true) ids.push(id);
+      }
+      return ids;
+    } catch (_) { return null; }
+  }
+  function panelLockTick() {
+    try {
+      const now = Date.now(), ids = openPanelIds(); if (!ids) return;
+      const L = S.panelLock;
+      if (L.lockedIds.length) {
+        const still = L.lockedIds.filter(id => ids.includes(id));
+        if (still.length) {
+          L.lockedIds = still;
+          if (now - L.since < PANEL_LOCK_CAP_MS) {
+            W.__KVPV_PANEL_LOCK_UNTIL = now + 6000;
+            W.__KVPV_USER_UI_UNTIL = Math.max(Number(W.__KVPV_USER_UI_UNTIL || 0), now + 6000);
+          }
+          return;
+        }
+        L.lockedIds = []; L.since = 0; L.baseline = ids;
+        W.__KVPV_PANEL_LOCK_UNTIL = now + PANEL_LOCK_GRACE_MS;
+        W.__KVPV_USER_UI_UNTIL = Math.max(Number(W.__KVPV_USER_UI_UNTIL || 0), now + PANEL_LOCK_GRACE_MS);
+        return;
+      }
+      if (L.baseline === null) { L.baseline = ids; return; }
+      const fresh = ids.filter(id => !L.baseline.includes(id));
+      if (fresh.length && now - L.lastInputAt <= PANEL_LOCK_INPUT_MS) {
+        L.lockedIds = fresh; L.since = now;
+        W.__KVPV_PANEL_LOCK_UNTIL = now + 6000;
+        W.__KVPV_USER_UI_UNTIL = Math.max(Number(W.__KVPV_USER_UI_UNTIL || 0), now + 6000);
+        return;
+      }
+      if (now - L.lastInputAt > PANEL_LOCK_INPUT_MS) L.baseline = ids;
+    } catch (_) { }
+  }
   
   for (const type of ['pointerdown', 'keydown']) {
     
@@ -404,6 +462,9 @@ __esmLocal29=legacy;
   }
 
   function tick() {
+    // Panel protection runs even while parallel dispatch is held/disabled;
+    // it only extends the user-UI window, never dispatches anything.
+    panelLockTick();
     if (!S.enabled || S.busy) return; S.busy = true; directFrame = undefined; try {
       
       if (!owned()) { stop(); return; }
@@ -465,6 +526,7 @@ __esmLocal31=tick;
     // so a later start() re-arbitrates instead of assuming ownership.
     try{for(const d of S.definitions.values())S.v8?.toggle?.call(S.v8.object,d.id,d.enabled===true);}catch(_){}
     S.pending.clear(); S.taken=false; S.reason='stopped';
+    S.panelLock.lockedIds=[]; S.panelLock.since=0; delete W.__KVPV_PANEL_LOCK_UNTIL;
     for (const undo of S.hooks.reverse()) undo(); S.hooks = [];
   }
 __esmLocal36=stop;
@@ -492,7 +554,10 @@ __esmLocal39=__captureESMMethod(this,"independent","get");
       
       redDots: __getKVPV11()?.status?.().redDots ?? [],
       
-      pending: [...S.pending].map(__captureESMFunction((__esmLocal41=(([id, p]) => ({ id, at: p.at, reason: p.reason, error: p.error ?? '' }))),"")), lastError: S.lastError, allowKNB: false
+      pending: [...S.pending].map(__captureESMFunction((__esmLocal41=(([id, p]) => ({ id, at: p.at, reason: p.reason, error: p.error ?? '' }))),"")), lastError: S.lastError, allowKNB: false,
+      panelLock: { lockedIds: [...S.panelLock.lockedIds], since: S.panelLock.since || null,
+        capMs: PANEL_LOCK_CAP_MS, graceMs: PANEL_LOCK_GRACE_MS,
+        until: Number(W.__KVPV_PANEL_LOCK_UNTIL || 0) || null }
     }))),"status"),
     
     _handoff: __captureESMFunction((__esmLocal42=(() => ({ actor, taken: S.taken, definitions: [...S.definitions], pending: [...S.pending], sent: S.sent, confirmed: S.confirmed }))),"_handoff")

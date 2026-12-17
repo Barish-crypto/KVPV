@@ -67,7 +67,7 @@ export function initialize(){
   const actor=String(W.__KVPV_OWN_ACTOR_ID||''),same=c?.actor===actor;
   const redActive=__captureESMFunction((__esmLocal1=(id=>__getKVPV4()?.isActive?.(id)===true||W._Ba?._Xo?._Ko?.instance?.getRpKeyState?.(id)===true)),"redActive");
 
-  const S={timer:null,enabled:true,opened:same?c.opened:null,pending:same?c.pending:null,pendingAt:same?Number(c.pendingAt||0):0,confirmed:same?c.confirmed:0,reason:'waiting',error:'',hierarchy:null};
+  const S={timer:null,enabled:true,opened:same?c.opened:null,pending:same?c.pending:null,pendingAt:same?Number(c.pendingAt||0):0,confirmed:same?c.confirmed:0,reason:'waiting',error:'',hierarchy:null,uiLease:false,leaseBlocked:false,leasePanelId:null,leaseRenewAt:0};
 
   const owned=__captureESMFunction((__esmLocal2=(()=>actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
 
@@ -106,10 +106,25 @@ __esmLocal8=findPanel;
   }
 __esmLocal11=hierarchyFor;
 
+  // UI lease (Abigail live 2026-12-17): opening a red panel used to hold
+  // no lease, so farm/scene work could transition and close it while the
+  // worker ACK was still pending (up to 60s). Acquire ui for 15s before
+  // opening, renew while pending, release on ACK/close/timeout/stop.
+  // Denied lease defers the open instead of fighting the holder.
+  function acquireUiLease(){
+    const r=W.KVPV_BOT_MANAGER?.acquire?.('ui','44-red-navigator.js',15000);
+    if(r&&r.ok===false){S.leaseBlocked=true;S.uiLease=false;return false;}
+    S.leaseBlocked=false;S.uiLease=true;S.leaseRenewAt=Date.now();return true;
+  }
+  function releaseUiLease(){
+    if(S.uiLease)W.KVPV_BOT_MANAGER?.release?.('ui','44-red-navigator.js');
+    S.uiLease=false;S.leasePanelId=null;
+  }
   function openRedPanel(redId){
     const route=hierarchyFor(redId),nav=W._Ba?._xf?._Kf?.instance;
     if(!route||typeof nav?.openPanelByPanelId!=='function')return null;
-    nav.openPanelByPanelId(route.panelId);S.hierarchy=route;return route;
+    if(!acquireUiLease()){S.reason='ui_lease_held_defer';return null;}
+    nav.openPanelByPanelId(route.panelId);S.hierarchy=route;S.leasePanelId=route.panelId;return route;
   }
 __esmLocal13=openRedPanel;
 
@@ -117,24 +132,29 @@ __esmLocal13=openRedPanel;
 
     if(!S.enabled)return;if(!owned()){stop();return;}
 
+    // Renew the ui lease while a worker ACK is pending; release it once
+    // the leased panel is closed and nothing is pending anymore.
+    if(S.pending&&Date.now()-S.leaseRenewAt>=5000)acquireUiLease();
+    else if(S.uiLease&&!S.pending&&S.leasePanelId!=null&&W._ft?._Y4n?.ins?.isOpened?.(S.leasePanelId)!==true)releaseUiLease();
+
     const sig=signature();
     // Pending ACK deadline: a worker that never verifies used to wedge the
     // navigator in waiting_*_ack for the whole session (and stage-flow
     // treats nav pending as busy). Expire and re-evaluate from scratch;
     // navigation itself sends no RPC, the worker still owns any resend.
     if(S.pending){if(!S.pendingAt)S.pendingAt=Date.now();
-      else if(Date.now()-S.pendingAt>60000){S.pending=null;S.pendingAt=0;S.reason='worker_ack_timeout_retry';}}
+      else if(Date.now()-S.pendingAt>60000){S.pending=null;S.pendingAt=0;releaseUiLease();S.reason='worker_ack_timeout_retry';}}
     if(S.pending?.kind==='gearCraft'){
 
       const verified=Number(__getKVPV0()?.status?.()?.stats?.gearCraft?.verified);
 
-      if(Number.isFinite(verified)&&verified>S.pending.verified){S.pending=null;S.pendingAt=0;S.confirmed++;}else{S.reason='waiting_craft_worker_verification';return;}
+      if(Number.isFinite(verified)&&verified>S.pending.verified){S.pending=null;S.pendingAt=0;releaseUiLease();S.confirmed++;}else{S.reason='waiting_craft_worker_verification';return;}
 
     }
 
     if(S.pending){const current=S.pending.kind==='strength'?strengthSignature():sig,before=S.pending.kind==='strength'?S.pending.before:S.pending;
 
-      if(current!==null&&current!==before){S.pending=null;S.pendingAt=0;S.confirmed++;}else{S.reason='waiting_existing_worker_ack';return;}}
+      if(current!==null&&current!==before){S.pending=null;S.pendingAt=0;releaseUiLease();S.confirmed++;}else{S.reason='waiting_existing_worker_ack';return;}}
 
     if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){S.reason='user_using_ui';return;}
 
@@ -168,7 +188,16 @@ __esmLocal13=openRedPanel;
 
             if(cfg?.[2]!==Type||Number(cfg?.[5])!==249){S.reason='unverified_craft_route';return;}
 
-            if(S.opened!==key){S.opened=key;if(!openRedPanel(249))ui.openByActionId?.(249);}S.reason='opening_craft_branch';return;
+            if(S.opened!==key){
+              if(!openRedPanel(249)){
+                // Lease held by someone else: defer, do not bypass via
+                // openByActionId and do not mark opened, so a later tick
+                // retries once the holder releases.
+                if(S.leaseBlocked){S.reason='ui_lease_held_defer';return;}
+                ui.openByActionId?.(249);
+              }
+              S.opened=key;
+            }S.reason='opening_craft_branch';return;
 
           }
 
@@ -200,11 +229,11 @@ __esmLocal13=openRedPanel;
 __esmLocal14=tick;
 
 
-  function stop(){S.enabled=false;if(S.timer!==null)(__getKVPV6()?.timers?.clearInterval??W.clearInterval)(S.timer);S.timer=null;}
+  function stop(){S.enabled=false;releaseUiLease();if(S.timer!==null)(__getKVPV6()?.timers?.clearInterval??W.clearInterval)(S.timer);S.timer=null;}
 __esmLocal16=stop;
 
 
-  W.KVPV_RED_NAVIGATOR=Object.freeze({sync:tick,stop,hierarchyFor,openRedPanel,status:__captureESMFunction((__esmLocal17=(()=>({enabled:S.enabled,route:'native-panel-chain-parent-child; action249/gearCraft;red15/action17/strength;red16/action18/soulStone;red156/action192/soulForge',hierarchy:S.hierarchy,reason:S.reason,pending:!!S.pending,confirmed:S.confirmed,error:S.error}))),"status"),
+  W.KVPV_RED_NAVIGATOR=Object.freeze({sync:tick,stop,hierarchyFor,openRedPanel,status:__captureESMFunction((__esmLocal17=(()=>({enabled:S.enabled,route:'native-panel-chain-parent-child; action249/gearCraft;red15/action17/strength;red16/action18/soulStone;red156/action192/soulForge',hierarchy:S.hierarchy,reason:S.reason,pending:!!S.pending,confirmed:S.confirmed,error:S.error,uiLease:S.uiLease,leaseBlocked:S.leaseBlocked,leasePanelId:S.leasePanelId}))),"status"),
 
     _handoff:__captureESMFunction((__esmLocal18=(()=>({actor,opened:S.opened,pending:S.pending,pendingAt:S.pendingAt,confirmed:S.confirmed}))),"_handoff")});
 

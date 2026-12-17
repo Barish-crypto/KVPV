@@ -149,7 +149,9 @@ export function initialize(){
 
     nextAt:0,lastRefresh:-Infinity,lastTarget:-Infinity,lastCopyHook:-Infinity,copyTimer:null,stageAuto:null,lease:false,
 
-    entries:handoff?.entries??0,returns:handoff?.returns??0,sweepRequests:handoff?.sweepRequests??0,sweepConfirmed:handoff?.sweepConfirmed??0,confirmedSweepCost:handoff?.confirmedSweepCost??0,lastError:''};
+    entries:handoff?.entries??0,returns:handoff?.returns??0,sweepRequests:handoff?.sweepRequests??0,sweepConfirmed:handoff?.sweepConfirmed??0,confirmedSweepCost:handoff?.confirmedSweepCost??0,lastError:'',
+    entryAttempts:{...(handoff?.entryAttempts??{})},entryNextAt:{...(handoff?.entryNextAt??{})},entryTimeouts:{...(handoff?.entryTimeouts??{})},
+    lastFailure:handoff?.lastFailure??null,pendingScroll:null,lastScroll:handoff?.lastScroll??null,scrollDone:new Set(handoff?.scrollDone??[])};
 
   const user=__captureESMFunction((__esmLocal1=(()=>W._Ba?._rJ?._O$?.ins)),"user");
 
@@ -200,24 +202,135 @@ __esmLocal10=row;
 __esmLocal11=taskAllows;
 
 
-  function candidates(){return roster.map(__captureESMFunction((__esmLocal13=(([id,feature])=>{
+  function candidates(){ensureDay();return roster.map(([id,feature])=>{
 
     const r=row(id),open=W._Ba?._Do?._Ho?.inst;
 
-    return {id,feature,level:Number(r?.[1]),remaining:Number(r?.[6]),sweeps:Number(r?.[8]),
+    const d={id,feature,level:Number(r?.[1]),remaining:Number(r?.[6]),sweeps:Number(r?.[8]),
 
       spentSweeps:Number(r?.[10]),known:Array.isArray(r),
 
-      unlocked:open?.getFcNdShow?.(feature)===true&&open?.getFcIsOpen?.(feature)!==false,
+      shown:open?.getFcNdShow?.(feature)===true,featureOpen:open?.getFcIsOpen?.(feature)!==false,
 
       taskAllowed:taskAllows(id)};
 
-  })),""));}
+    d.unlocked=d.shown&&d.featureOpen;
+
+    const k=key(d,'challenge');d.attempts=Number(S.entryAttempts[k]||0);d.nextRetryAt=Number(S.entryNextAt[k]||0);d.sent=S.sent.has(k);
+
+    d.excludeReason=!d.known?'unknown_times_row':!d.shown?'feature_not_shown':!d.featureOpen?'feature_closed'
+
+      :!Number.isFinite(d.remaining)?'unknown_remaining':d.remaining<=0?'no_remaining'
+
+      :!(Number.isSafeInteger(d.level)&&d.level>0)?'invalid_level':!d.taskAllowed?'task_locked'
+
+      :d.sent?'already_sent_today':d.attempts>=3?'entry_attempt_cap'
+
+      :Date.now()<d.nextRetryAt?'entry_backoff':null;
+
+    return d;
+
+  });}
 __esmLocal12=candidates;
 
 
   function key(d,kind){return S.day+'/'+kind+'/'+d.id+'/'+d.level+'/'+d.remaining+'/'+d.sweeps+'/'+d.spentSweeps;}
 __esmLocal14=key;
+
+  function ensureDay(){const today=day();if(S.day===today)return;
+
+    const rollover=!!S.day;S.day=today;
+
+    if(rollover){S.sent.clear();S.entryAttempts={};S.entryNextAt={};S.entryTimeouts={};S.scrollDone.clear();S.pendingScroll=null;}}
+
+  function phoBanPanel(){
+
+    const Type=W._Ba?._B_t?._P_t;
+
+    const direct=[Type?.instance,Type?.ins].find(p=>p&&typeof p==='object'&&p.p_ls);
+
+    if(direct)return direct.parent&&direct.visible!==false?direct:null;
+
+    if(typeof Type!=='function')return null;
+
+    const manager=W._ft?._Y4n?.ins;
+
+    for(const id of Object.keys(manager?.openTable||manager?._H$t||{}).slice(0,80)){
+
+      const panel=manager?.getPanelById?.(Number(id))||manager?.getDialogById?.(Number(id));
+
+      if(panel instanceof Type&&panel.p_ls&&panel.parent&&panel.visible!==false)return panel;
+
+    }
+
+    return null;
+
+  }
+
+  function entrySnapshot(d){const panel=phoBanPanel(),data=panel?.p_ls?.array||panel?.p_ls?.dataSource||panel?.p_ls?.arrs;
+
+    return {id:d.id,level:d.level,remaining:d.remaining,sweeps:d.sweeps,map:currentMap(),common:common(),
+
+      mission:W._Ba?._$a?._yo?.ins?.isInMission===true,dead:user()?.isDead===true,busy:busy(),
+
+      userUiUntil:Number(W.__KVPV_USER_UI_UNTIL||0),panelOpen:!!panel,
+
+      listIds:Array.isArray(data)?data.slice(0,20).map(r=>Number(r?.[0])):null};}
+
+  function queueScrollRecovery(d,attempt,reason){
+
+    const signature=S.day+'/'+d.id+'/'+d.level+'/'+d.remaining+'/'+attempt;
+
+    if(S.scrollDone.has(signature))return;
+
+    S.pendingScroll={id:d.id,attempt,reason,signature,at:Date.now()};
+
+  }
+
+  // Bounded scroll recovery: once per failure signature, only while the
+  // Pho Ban panel is open and the user is not using the UI. Deferred (not
+  // dropped) while the user is active; expires after 120s.
+  function tryScrollRecovery(){
+
+    const q=S.pendingScroll;if(!q)return;
+
+    if(Date.now()-q.at>120000){note('SCROLL-RECOVERY-EXPIRED',{id:q.id,reason:q.reason});S.pendingScroll=null;return;}
+
+    if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return;
+
+    const panel=phoBanPanel();if(!panel)return;
+
+    const list=panel.p_ls,data=list.array||list.dataSource||list.arrs;
+
+    if(!Array.isArray(data)||typeof list.scrollTo!=='function')return;
+
+    if(S.scrollDone.has(q.signature)){S.pendingScroll=null;return;}
+
+    const found=data.findIndex(r=>Number(r?.[0])===q.id),target=found>=0?found:0;
+
+    const snap=()=>({startIndex:list.startIndex??null,scrollValue:list.scrollBar?.value??list._scrollBar?.value??null,selectedIndex:list.selectedIndex??null});
+
+    const before=snap();list.scrollTo(target);const after=snap();
+
+    S.scrollDone.add(q.signature);S.pendingScroll=null;
+
+    S.lastScroll={at:Date.now(),id:q.id,targetIndex:target,found:found>=0,reason:q.reason,before,after};
+
+    note('SCROLL-RECOVERY',S.lastScroll);
+
+  }
+
+  function recordEntryFailure(d,reason,attempt,nextRetryAt){
+
+    const snapshot=entrySnapshot(d);
+
+    S.lastFailure={at:Date.now(),reason,id:d.id,level:d.level,remaining:d.remaining,attempt,nextRetryAt,snapshot};
+
+    note(reason,{...snapshot,attempt,nextRetryAt});
+
+    queueScrollRecovery(d,attempt,reason);
+
+  }
 
 
   function release(){
@@ -431,7 +544,7 @@ __esmLocal31=cheer;
 
       if(p.returnAt)p.returnAt=0;
 
-      if(!p.entered){p.entered=true;S.entries++;note('ENTRY-CONFIRMED',p.id);}
+      if(!p.entered){p.entered=true;S.entries++;note('ENTRY-CONFIRMED',p.id);if(p.key)delete S.entryNextAt[p.key];}
 
       S.phase='FIGHT';S.reason=user()?.isDead===true?'waiting_native_revive_or_exit':'native_dungeon_combat';
 
@@ -474,7 +587,25 @@ __esmLocal31=cheer;
 
     }
 
-    if(now-p.at>C.entryTimeoutMs){finish('ENTRY-ACK-TIMEOUT');release();return;}
+    if(now-p.at>C.entryTimeoutMs){
+
+      const d={id:p.id,level:p.level,remaining:Number(row(p.id)?.[6]),sweeps:p.beforeSweeps,spentSweeps:p.beforeSpent};
+
+      const k=p.key||key(d,'challenge'),attempt=Number(p.attempt||S.entryAttempts[k]||1);
+
+      const timeouts=(S.entryTimeouts[k]=Number(S.entryTimeouts[k]||0)+1);
+
+      // First ACK timeout unburns the sent key and retries after 30s; a
+      // repeat timeout (or the attempt cap) keeps it burned for the day.
+      const retry=timeouts===1&&attempt<3;
+
+      if(retry){S.sent.delete(k);S.entryNextAt[k]=now+30000;}else S.entryNextAt[k]=0;
+
+      recordEntryFailure(d,'entry_ack_timeout',attempt,retry?S.entryNextAt[k]:0);
+
+      finish(retry?'ENTRY-ACK-TIMEOUT-RETRY-30S':'ENTRY-ACK-TIMEOUT');release();return;
+
+    }
 
     S.phase='WAIT_ENTRY';S.reason='waiting_native_scene_ack';
 
@@ -488,9 +619,11 @@ __esmLocal36=processPending;
 
     const requested=__getKVPV10()?.materialDungeon?.()??__getKVPV6()?.materialDungeon?.();
 
-    const list=candidates().filter(__captureESMFunction((__esmLocal38=(d=>(!requested||d.id===requested)&&d.known&&d.unlocked&&d.taskAllowed&&Number.isSafeInteger(d.level)&&d.level>0)),""));
+    const annotated=candidates().map(d=>requested&&d.id!==requested&&!d.excludeReason?{...d,excludeReason:'not_requested_material_dungeon'}:d);
 
-    let d=list.find(__captureESMFunction((__esmLocal39=(d=>d.remaining>0&&!S.sent.has(key(d,'challenge')))),"")),kind='challenge',cost=0;
+    const list=annotated.filter(d=>d.known&&d.unlocked&&d.taskAllowed&&Number.isSafeInteger(d.level)&&d.level>0);
+
+    let d=annotated.find(x=>!x.excludeReason),kind='challenge',cost=0;
 
     if(!d&&C.paidSweep){
 
@@ -510,7 +643,9 @@ __esmLocal36=processPending;
 
     }
 
-    return {d,kind,cost};
+    const first=annotated.find(x=>x.remaining>0&&x.excludeReason)||annotated.find(x=>x.excludeReason)||null;
+
+    return {d,kind,cost,firstExcluded:first?{id:first.id,excludeReason:first.excludeReason,remaining:first.remaining,attempts:first.attempts,nextRetryAt:first.nextRetryAt}:null};
 
   }
 __esmLocal37=nextAction;
@@ -537,7 +672,7 @@ __esmLocal40=hasPriority;
 
     disableNativeKnbInspire();
 
-    const today=day();if(S.day!==today){S.day=today;S.sent.clear();}
+    ensureDay();
 
     if(S.pending){processPending();return;}
 
@@ -551,29 +686,54 @@ __esmLocal40=hasPriority;
 
     if(Date.now()<S.nextAt)return;
 
+    tryScrollRecovery();
+
     refresh();
 
-    const {d,kind,cost}=nextAction();
+    const {d,kind,cost,firstExcluded}=nextAction();
 
-    if(!d){S.phase='WAITING';S.reason='no_available_challenge_or_affordable_sweep';release();return;}
+    if(!d){S.phase='WAITING';S.reason=firstExcluded?'no_available_challenge:'+firstExcluded.id+':'+firstExcluded.excludeReason:'no_available_challenge_or_affordable_sweep';release();return;}
+
+    if(kind!=='challenge'){S.phase='WAITING';S.reason='paid_sweep_disabled';release();return;}
 
     const native=rpc();if(typeof native?.rqEtScene!=='function'||kind==='sweep'&&typeof native.swpCpy!=='function'){S.reason='missing_native_api';release();return;}
 
     if(!reserve()){S.reason='scene_reserved';return;}
 
-    const requestKey=key(d,kind);S.sent.add(requestKey);
+    const requestKey=key(d,kind);
 
-    S.pending={kind,id:d.id,level:d.level,at:Date.now(),entered:false,beforeSweeps:d.sweeps,beforeSpent:d.spentSweeps,cost};
+    const attempt=(S.entryAttempts[requestKey]=Number(S.entryAttempts[requestKey]||0)+1);
 
-    note(kind==='challenge'?'CHALLENGE-REQUEST':'PAID-SWEEP-REQUEST',{id:d.id,level:d.level,cost});
+    note('CHALLENGE-REQUEST',{id:d.id,level:d.level,cost,attempt});
 
-    if(kind==='challenge'){
+    // Client rqEtScene returns true only when the request was actually
+    // sent; false is a silent native refusal (scene check, fusion tip or
+    // send throttle). Only a true return burns the sent key / pending.
+    let sentOk=false,sendError='';
 
-      if(d.id===2051||d.id===2061)native.rqEtScene(d.id);else native.rqEtScene(d.id,d.level);
+    try{sentOk=(d.id===2051||d.id===2061)?native.rqEtScene(d.id):native.rqEtScene(d.id,d.level);}
 
-    }else{S.reason='paid_sweep_disabled';release();return;}
+    catch(e){sendError=String(e?.message||e);S.lastError=sendError;}
 
-    S.phase=kind==='challenge'?'WAIT_ENTRY':'WAIT_SWEEP_ACK';S.reason='request_sent_not_yet_confirmed';
+    if(sentOk!==true){
+
+      const nextRetryAt=attempt>=3?0:Date.now()+(attempt===1?30000:120000);
+
+      S.entryNextAt[requestKey]=nextRetryAt;
+
+      recordEntryFailure(d,sendError?'entry_send_error':'entry_refused_native',attempt,nextRetryAt);
+
+      S.phase='WAITING';S.reason=attempt>=3?'entry_attempt_cap:'+d.id:(sendError?'entry_send_error':'entry_refused_native');
+
+      S.nextAt=Date.now()+3000;release();return;
+
+    }
+
+    S.sent.add(requestKey);delete S.entryNextAt[requestKey];
+
+    S.pending={kind,id:d.id,level:d.level,at:Date.now(),entered:false,beforeSweeps:d.sweeps,beforeSpent:d.spentSweeps,cost,key:requestKey,attempt};
+
+    S.phase='WAIT_ENTRY';S.reason='request_sent_not_yet_confirmed';
 
   }catch(e){S.lastError=String(e?.message||e);S.reason='error';if(!S.pending)release();}}
 __esmLocal41=tick;
@@ -585,7 +745,11 @@ __esmLocal41=tick;
 
     sweepRequests:S.sweepRequests,sweepConfirmed:S.sweepConfirmed,confirmedSweepCost:S.confirmedSweepCost,
 
-    lastError:S.lastError,nextAction:planned.d?{kind:planned.kind,id:planned.d.id,level:planned.d.level,cost:planned.cost}:null,dungeons:candidates(),history:S.history.slice(),
+    lastError:S.lastError,lastFailure:S.lastFailure,entryAttempts:{...S.entryAttempts},entryNextAt:{...S.entryNextAt},
+
+    lastScroll:S.lastScroll,pendingScroll:S.pendingScroll?{...S.pendingScroll}:null,
+
+    nextAction:planned.d?{kind:planned.kind,id:planned.d.id,level:planned.d.level,cost:planned.cost}:null,firstExcluded:planned.firstExcluded,dungeons:candidates(),history:S.history.slice(),
 
     note:'Paid sweep and KNB inspire are off. Free challenges still enter. Copper inspire can still be used.'};}
 __esmLocal42=status;
@@ -620,7 +784,7 @@ __esmLocal46=start;
 
   W.KVPV_DAILY_TRIAL=Object.freeze({start,stop,status,hasPriority,sync,
 
-    _handoff:__captureESMFunction((__esmLocal47=(()=>({day:S.day,sent:[...S.sent],entries:S.entries,returns:S.returns,sweepRequests:S.sweepRequests,sweepConfirmed:S.sweepConfirmed,confirmedSweepCost:S.confirmedSweepCost}))),"_handoff")});start();
+    _handoff:__captureESMFunction((__esmLocal47=(()=>({day:S.day,sent:[...S.sent],entries:S.entries,returns:S.returns,sweepRequests:S.sweepRequests,sweepConfirmed:S.sweepConfirmed,confirmedSweepCost:S.confirmedSweepCost,entryAttempts:{...S.entryAttempts},entryNextAt:{...S.entryNextAt},entryTimeouts:{...S.entryTimeouts},lastFailure:S.lastFailure,lastScroll:S.lastScroll,scrollDone:[...S.scrollDone].slice(-50)}))),"_handoff")});start();
 
 })),""))();
 

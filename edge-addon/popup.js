@@ -27,7 +27,10 @@ async function runMonitor(){try{const r=await chrome.runtime.sendMessage({type:'
     :leases.length?`<div class="lease-line">Đang giữ quyền: ${leases.map(([res,l])=>`<b>${esc(res)}</b> → <span class="tier p${esc(l.tier)}">P${esc(l.tier)}</span>${esc(l.file)}${Number.isFinite(l.expiresInMs)?' (còn '+Math.ceil(l.expiresInMs/1000)+'s)':''}`).join(' · ')}</div>`
     :'';
   const lockLine=c.noTouchLabel?`<div class="notouch-line">🔒 7 hệ khóa, không đụng: ${esc(c.noTouchLabel)}</div>`:'';
-  return `<div class="char-card"><div class="char-head"><span>${esc(title)}</span><span class="char-map">${esc(c.map+badge)}</span></div>${leaseLine}${lockLine}<table class="mod-table">${body}</table></div>`;
+  const ctxLine=c.ctx&&c.ctx.line
+    ?`<div class="lease-line"><b>Context:</b> ${esc(c.ctx.line)}${Array.isArray(c.ctx.missing)&&c.ctx.missing.length?' · thiếu '+c.ctx.missing.length+' mục':''}${c.ctx.heartbeat&&c.ctx.heartbeat.reason&&c.ctx.heartbeat.reason!=='sampling'?' · heartbeat: '+esc(c.ctx.heartbeat.reason):''}</div>`
+    :'<div class="lease-line"><b>Context:</b> ? (context_brain_unavailable — tab build cũ, cần F5)</div>';
+  return `<div class="char-card"><div class="char-head"><span>${esc(title)}</span><span class="char-map">${esc((c.map||'? (map_unknown)')+badge)}</span></div>${ctxLine}${leaseLine}${lockLine}<table class="mod-table">${body}</table></div>`;
  }).join('');}catch(e){monitorOutput.textContent=e.message;}}
 
 function syncLines(r){

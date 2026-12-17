@@ -362,7 +362,10 @@ export function initialize(){
     farSupport:true,farSupportSkips:0,lastFarSupport:false,continuous:true,companionCursor:0,approachAt:{pet:-Infinity,fuwa:-Infinity},approachSince:{pet:0,fuwa:0},approachMoves:{pet:0,fuwa:0},approachReason:{pet:'not_checked',fuwa:'not_checked'},approachDistance:{pet:null,fuwa:null},approachFallbackUntil:{pet:0,fuwa:0},lastApproach:null,
 
     attempts:carry?.actor===actor?Number(carry.attempts)||0:0,nativeCastSignals:carry?.actor===actor?Number(carry.nativeCastSignals)||0:0,castRejected:carry?.actor===actor?Number(carry.castRejected)||0:0,selectionRetargets:carry?.actor===actor?Number(carry.selectionRetargets)||0:0,lastSkill:null,lastSkillByCompanion:{pet:null,fuwa:null,ride:null,than_thu:null,mansion:null},skillCastsByCompanion:{pet:Object.create(null),fuwa:Object.create(null),ride:Object.create(null),than_thu:Object.create(null),mansion:Object.create(null),other:Object.create(null)},lastTarget:null,nativeAutoAttempts:0,perCompanion:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0},lastCompanion:null,companionTurn:0,phucOaCursor:0,thanThuCursor:0,rideCursor:0,mansionCursor:0,reasonByCompanion:{pet:'not_checked',fuwa:'not_checked',ride:'not_checked',than_thu:'not_checked',mansion:'not_checked'},rejectedByCompanion:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0},
-    sources:{pet:true,fuwa:true,ride:true,than_thu:true,cloak:true,mansion:true},stackBlocked:W.__KVPV_COMPANION_STACK_BLOCKED===true,stackRecoveries:0,stackRecoveredAt:0};
+    sources:{pet:true,fuwa:true,ride:true,than_thu:true,cloak:true,mansion:true},stackBlocked:W.__KVPV_COMPANION_STACK_BLOCKED===true,stackRecoveries:0,stackRecoveredAt:0,
+    lastCastAtByCompanion:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0},
+    inRangeByCompanion:{pet:null,fuwa:null,ride:null,than_thu:null,mansion:null},
+    cooldownWaitByCompanion:{pet:null,fuwa:null,ride:null,than_thu:null,mansion:null}};
 
   const prop=__captureESMFunction((__esmLocal1=((r,k)=>r?.property?.get?.(k))),"prop"),types=__captureESMFunction((__esmLocal2=(()=>W._d?._Yct)),"types");
 
@@ -1057,6 +1060,10 @@ __esmLocal17=dispatchRoad;
   }
   function follow(key,type,role,target,burst=false){
     let selector=null,onlyCommonRestore=null,rttRestore=null,forcedPreview=false,focusCooldown=false;
+    // Context-diagnostic stamps only (43-context-brain): null = not observed
+    // this tick, reported as unknown instead of a stale value. No gate reads
+    // these fields.
+    let diagInRange=null,diagCooldownWaitMs=null;
     try{
 
     const context=(key==='ride'||key==='than_thu')?prop(role,'rideContext'):(key==='mansion'?prop(role,'mansionContext'):prop(role,key+'Context'));
@@ -1081,7 +1088,7 @@ __esmLocal17=dispatchRoad;
     // Bring support companions inside their own attack band before asking the
     // native selector for a skill. Do not spend a cast token while the native
     // move is still pending; otherwise the skill fires from the old position.
-    if(approachTarget(key,context,target)){S.reason='approach_in_progress';return;}
+    if(approachTarget(key,context,target)){diagInRange=false;S.reason='approach_in_progress';return;}
 
     let preview=previewNativeSkill(selector);
     // Phúc Oa basic focus: prefer the native common row with a 1ms self-gate.
@@ -1191,9 +1198,12 @@ __esmLocal17=dispatchRoad;
       // only a client hint: SelectSkill, target validity, cooldown, animation
       // and the server still decide whether any hit lands.
       const farSupport=S.farSupport!==false&&(scope()||globalScope(role));
-      if(typeof combat.isValidRange==='function'&&combat.isValidRange()!==true){
-        if(!farSupport){S.reason='native_companion_range';return;}
-        S.farSupportSkips++;
+      if(typeof combat.isValidRange==='function'){
+        diagInRange=combat.isValidRange()===true;
+        if(!diagInRange){
+          if(!farSupport){S.reason='native_companion_range';return;}
+          S.farSupportSkips++;
+        }
       }
       S.lastFarSupport=farSupport;
 
@@ -1217,10 +1227,11 @@ __esmLocal17=dispatchRoad;
       castKind=retryKind;
       combat.setTarget((retryKind===1||retryKind===2)?role:target,retryKind);
       if(combat.target!==((retryKind===1||retryKind===2)?role:target)||combat.isValidTarget?.(retryKind)!==true){S.reason='native_target_rejected';return;}
-      if(typeof combat.isValidRange==='function'&&combat.isValidRange()!==true&&!farSupport){S.reason='native_companion_range';return;}
+      if(typeof combat.isValidRange==='function'){diagInRange=combat.isValidRange()===true;if(!diagInRange&&!farSupport){S.reason='native_companion_range';return;}}
       S.selectionRetargets++;
     }
     const cooldownWait=cooldownWaitMs(selected,key);
+    diagCooldownWaitMs=cooldownWait;
     if(cooldownWait>0){S.reason='companion_cooldown_half';S.lastError='wait '+cooldownWait+'ms';return;}
     if(S.continuous&&!rateAllow(key,burst,selected)){S.reason='safe_rate_wait';return;}
     let castResult;
@@ -1232,6 +1243,7 @@ __esmLocal17=dispatchRoad;
     // 30 s skill — for a cast that never happened. rateObserve already backs
     // off +30 ms per rejection (cap 300 ms), which is the correct throttle.
     if(castResult!==false){
+      if(key in S.lastCastAtByCompanion)S.lastCastAtByCompanion[key]=Date.now();
       cooldownObserve(selected);
       const bucket=S.skillCastsByCompanion[key]||(S.skillCastsByCompanion[key]=Object.create(null));
       bucket[selected]=(Number(bucket[selected])||0)+1;
@@ -1256,6 +1268,8 @@ __esmLocal17=dispatchRoad;
 
     }finally{
       if(key in S.reasonByCompanion)S.reasonByCompanion[key]=S.reason;
+      if(key in S.inRangeByCompanion)S.inRangeByCompanion[key]=diagInRange;
+      if(key in S.cooldownWaitByCompanion)S.cooldownWaitByCompanion[key]=diagCooldownWaitMs;
       if(rttRestore!==null&&selector){try{selector._rtt=rttRestore;}catch(_){__getKVPV4()?.diagnostics?.record?.(_);}}
       if(onlyCommonRestore!==null&&selector){try{selector.onlyCommon=true;}catch(_){__getKVPV4()?.diagnostics?.record?.(_);}}
     }
@@ -1286,17 +1300,43 @@ __esmLocal19=unbind;
 
   
 
+  // When a sync-level gate stops every lane, mirror that reason onto all five
+  // lanes so context readers never see a stale per-lane cast reason.
+  function stampSyncReason(reason){for(const key of ['pet','fuwa','ride','than_thu','mansion'])
+    S.reasonByCompanion[key]=reason||S.reason;}
+  // Light context diagnostic for KVPV_CONTEXT_BRAIN.context(): maintained
+  // per-lane fields only, no status() rebuild, no selector row scans.
+  function contextDiag(){
+    const lanes={};
+    for(const [key,type,ctxKey] of [['pet',2,'petContext'],['fuwa',9,'fuwaContext'],
+        ['ride',7,'rideContext'],['than_thu',7,'rideContext'],['mansion',12,'mansionContext']]){
+      let present=null;
+      try{const ctx=prop(S.role,ctxKey);present=S.role?live(ctx)&&Number(prop(ctx,'type'))===type:null;}
+      catch(_){present=null;}
+      lanes[key]={type,present,enabled:S.sources[key]!==false,
+        casts:S.perCompanion[key]||0,rejected:S.rejectedByCompanion[key]||0,
+        lastSkill:S.lastSkillByCompanion[key]??null,
+        lastCastAt:Number(S.lastCastAtByCompanion[key])||null,
+        reason:S.reasonByCompanion[key]||null,
+        inRange:S.inRangeByCompanion[key]??null,
+        cooldownWaitMs:S.cooldownWaitByCompanion[key]??null,
+        approachDistance:(key==='pet'||key==='fuwa')?(S.approachDistance[key]??null):null,
+        approachReason:(key==='pet'||key==='fuwa')?(S.approachReason[key]||null):null};
+    }
+    return {enabled:S.enabled===true,reason:S.reason||null,lastError:S.lastError||'',
+      continuous:S.continuous===true,lanes};
+  }
   function sync(withStatus=true){try{
 
     sampleStackDepth();
-    if(!S.enabled)return withStatus?status():undefined;
+    if(!S.enabled){stampSyncReason(S.reason==='starting'?'companion_combat_disabled':S.reason);return withStatus?status():undefined;}
 
     packageScopeCheck();
     packageAutoCheck();
     adaptiveRateTick();
-    if(S.stackBlocked){S.reason='native_stack_guard';return withStatus?status():undefined;}
+    if(S.stackBlocked){S.reason='native_stack_guard';stampSyncReason();return withStatus?status():undefined;}
 
-    if(!owned()){unbind();S.reason='wrong_actor_or_halted';return withStatus?status():undefined;}
+    if(!owned()){unbind();S.reason='wrong_actor_or_halted';stampSyncReason();return withStatus?status():undefined;}
 
     const role=W._C?._Ba?.instance?.getRole?.(Number(actor));
 
@@ -1306,15 +1346,16 @@ __esmLocal19=unbind;
     if(inRoad()&&owned()&&W._Ba?._rJ?._O$?.ins?.isDead!==true)dispatchRoad(role,component(role,'_Het')?.target);
     else if(!withStatus&&(scope()||globalScope(role))&&owned())dispatchNativeCompanions(role,component(role,'_Het')?.target);
 
-    if(S.stackBlocked)return withStatus?status():undefined;
+    if(S.stackBlocked){stampSyncReason();return withStatus?status():undefined;}
 
-    if(!role)S.reason='waiting_player';else if(!scope()&&!globalScope(role))S.reason='outside_supported_dungeons';
+    if(!role){S.reason='waiting_player';stampSyncReason();}
+    else if(!scope()&&!globalScope(role)){S.reason='outside_supported_dungeons';stampSyncReason();}
 
-    else if(!S.ride)S.reason='waiting_native_ride';
+    else if(!S.ride){S.reason='waiting_native_ride';stampSyncReason();}
 
     else if(['starting','outside_supported_dungeons','waiting_player','waiting_native_ride'].includes(S.reason))S.reason='waiting_player_cast';
 
-  }catch(e){if(!blockOnStackError(e,'sync')){S.lastError=String(e?.message??e);S.reason='error';}}return withStatus?status():undefined;}
+  }catch(e){if(!blockOnStackError(e,'sync')){S.lastError=String(e?.message??e);S.reason='error';stampSyncReason();}}return withStatus?status():undefined;}
 __esmLocal20=sync;
 
 
@@ -1448,7 +1489,7 @@ __esmLocal21=status;
 __esmLocal24=stop;
 
 
-  W.KVPV_COMPANION_COMBAT=Object.freeze({sync,status,start,stop,configure,probeStack,_handoff:__captureESMFunction((__esmLocal25=(()=>({actor,attempts:S.attempts,nativeCastSignals:S.nativeCastSignals}))),"_handoff")});
+  W.KVPV_COMPANION_COMBAT=Object.freeze({sync,status,contextDiag,start,stop,configure,probeStack,_handoff:__captureESMFunction((__esmLocal25=(()=>({actor,attempts:S.attempts,nativeCastSignals:S.nativeCastSignals}))),"_handoff")});
 
   let skillPackageAppliedAt=0;
   // The preset is the global skill policy for every in-game map. Re-check it

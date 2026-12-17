@@ -895,7 +895,7 @@ return true;}
     asyncStagePriority: true,
     asyncStagePrioritySpacingMs: 30000, 
     asyncStageNativeGraceMs: 30000,
-    tuVuotMaxConsecutiveFailures: Infinity, 
+    tuVuotMaxConsecutiveFailures: 3, 
     tuVuotMaxRejectedEntries: Infinity, 
     tuVuotExitConfirmMs: 5000, 
     tuVuotRetryPauseMs: 8000, // khoang nghi sau khi thua
@@ -1044,7 +1044,7 @@ __esmLocal25=tvWin;
       ' ('+tuVuot[x]+'/'+(unlimited?'∞':max)+'): '+reason);
     if(!unlimited && tuVuot[x]>=max) {
       tvLock(reject?'Thử vào ải không thành công '+max+' lần':
-        'Thất bại liên tiếp '+max+' lần');
+        'stage_too_hard_no_exp: Thất bại liên tiếp '+max+' lần');
     }
   }
 __esmLocal26=tvFail;
@@ -1147,7 +1147,7 @@ __esmLocal27=tuVuotObserve;
     try {W.KVPV_STAGE_AUTO?.request?.(d.m,'03-daily-tuvuot',true,{priority:50,ttlMs:30000});}
     catch(e){window.KVPV?.core?.scene?.release?.('stage');throw e;}
     tuVuotSettleClear();
-    log('✅ Tự Vượt bật (thua '+tuVuot.failures+' / không giới hạn)');
+    log('✅ Tự Vượt bật (thua '+tuVuot.failures+' / tối đa 3 lần liên tiếp)');
     return true;
   }
 __esmLocal28=tuVuotIdle;
@@ -1168,7 +1168,7 @@ __esmLocal29=tuVuotStop;
 
   function tuVuotStart() {
     
-    C.tuVuotMaxConsecutiveFailures=Infinity;
+    C.tuVuotMaxConsecutiveFailures=3;
     C.tuVuotMaxRejectedEntries=Infinity;
     C.enableTuVuot=true;
     tuVuot.stopped=false;
@@ -1177,7 +1177,7 @@ __esmLocal29=tuVuotStop;
     tuVuot.run=null;
     tuVuot.nextTryAt=0;
     asyncStagePriorityAt=0;
-    console.log('[TỰ VƯỢT] Da bat khong gioi han; se tiep tuc khi ranh.');
+    console.log('[TỰ VƯỢT] Da bat (toi da 3 thua lien tiep); se tiep tuc khi ranh.');
     return tuVuotStatus();
   }
 __esmLocal30=tuVuotStart;
@@ -1192,14 +1192,15 @@ __esmLocal30=tuVuotStart;
   }
 __esmLocal31=tuVuotReset;
 
-  function tuVuotStatus() {
+  function tuVuotStatus(print=true) {
     const d=tvData();
     const wave=Number(d.m?.curWare);
     const waveReady=tuVuotWaveReady(d.m?.curWare,d.needed);
     const ret={level:d.level,map:d.targetMap,gameAuto:!!d.m?.auto,
       wave:Number.isFinite(wave)?wave:null,needed:d.needed,
       waveGate:Math.min(TU_VUOT_WAVE_GATE,Math.max(0,d.needed)),waveReady,
-      failures:tuVuot.failures,maxFailures:C.tuVuotMaxConsecutiveFailures,
+      failures:tuVuot.failures,failStreak:tuVuot.failures,maxFailures:C.tuVuotMaxConsecutiveFailures,
+      expPerMin:'unknown',expPerMinReason:'exp_field_unverified_no_guess',
       rejected:tuVuot.rejected,maxRejected:C.tuVuotMaxRejectedEntries,
       locked:tuVuot.stopped,reason:tuVuot.reason,
       inStage:!!tuVuot.run?.entered,
@@ -1218,7 +1219,7 @@ __esmLocal31=tuVuotReset;
         !waveReady?'Cho tich du '+Math.min(TU_VUOT_WAVE_GATE,Math.max(0,d.needed))+' quai':
         now()<tuVuot.nextTryAt?'Cho retry':
         __getKVPV5()?.blocking?.()?'Dang cho ACK trang bi':'San sang khi scheduler ranh'};
-    console.table([ret]);return ret;
+    if(print!==false)console.table([ret]);return ret;
   }
 __esmLocal32=tuVuotStatus;
 
@@ -5018,7 +5019,7 @@ __esmLocal273=status;
       YeuVuong:yv?`${yv.n} lượt; boss=${yv.t?.[2]??'-'}`:'?',
       TienTuyen:c.frontline||'ngoài giờ',LanhDia:c.territory?'đang trong giờ':'ngoài giờ',
       HongHoangMode:C.enableHongHoang?'Ưu tiên 1: chỉ Rương Tiên Pháp':'đã tắt',
-      TuVuot:`Thua ${tuVuot.failures} lần (không giới hạn); lỗi vào ${tuVuot.rejected} lần (không giới hạn); dừng=${tuVuot.stopped||!C.enableTuVuot}` ,
+      TuVuot:`Thua ${tuVuot.failures} lần (tối đa 3 liên tiếp); lỗi vào ${tuVuot.rejected} lần; dừng=${tuVuot.stopped||!C.enableTuVuot}` ,
       LichSuKien:C.enableEventSchedule?`Bật; ${EVENT_SCHEDULE.length} loại sự kiện, KVPV_DAILY.lich()`:'tắt',
       TienTonDauKy:`19:30-19:45; tự ghép trận bằng luồng native; không điều khiển trận đấu`
     };

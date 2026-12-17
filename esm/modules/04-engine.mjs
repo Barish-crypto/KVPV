@@ -6864,7 +6864,7 @@ __esmLocal13=status;
 
     asyncStageNativeGraceMs: 30000,
 
-    tuVuotMaxConsecutiveFailures: Infinity, 
+    tuVuotMaxConsecutiveFailures: 3, 
 
     tuVuotMaxRejectedEntries: Infinity, 
 
@@ -7112,7 +7112,7 @@ __esmLocal86=tvWin;
 
       tvLock(reject?'Thử vào ải không thành công '+max+' lần':
 
-        'Thất bại liên tiếp '+max+' lần');
+        'stage_too_hard_no_exp: Thất bại liên tiếp '+max+' lần');
 
     }
 
@@ -7304,7 +7304,7 @@ __esmLocal88=tuVuotObserve;
 
     tuVuotSettleClear();
 
-    log('✅ Tự Vượt bật (thua '+tuVuot.failures+' / không giới hạn)');
+    log('✅ Tự Vượt bật (thua '+tuVuot.failures+' / tối đa 3 lần liên tiếp)');
 
     return true;
 
@@ -7342,7 +7342,7 @@ __esmLocal90=tuVuotStop;
 
     
 
-    C.tuVuotMaxConsecutiveFailures=Infinity;
+    C.tuVuotMaxConsecutiveFailures=3;
 
     C.tuVuotMaxRejectedEntries=Infinity;
 
@@ -7360,7 +7360,7 @@ __esmLocal90=tuVuotStop;
 
     asyncStagePriorityAt=0;
 
-    console.log('[TỰ VƯỢT] Da bat khong gioi han; se tiep tuc khi ranh.');
+    console.log('[TỰ VƯỢT] Da bat (toi da 3 thua lien tiep); se tiep tuc khi ranh.');
 
     return tuVuotStatus();
 
@@ -7386,7 +7386,7 @@ __esmLocal91=tuVuotStart;
 __esmLocal92=tuVuotReset;
 
 
-  function tuVuotStatus() {
+  function tuVuotStatus(print=true) {
 
     const d=tvData();
 
@@ -7400,7 +7400,9 @@ __esmLocal92=tuVuotReset;
 
       waveGate:Math.min(ENGINE_TU_VUOT_WAVE_GATE,Math.max(0,d.needed)),waveReady,
 
-      failures:tuVuot.failures,maxFailures:C.tuVuotMaxConsecutiveFailures,
+      failures:tuVuot.failures,failStreak:tuVuot.failures,maxFailures:C.tuVuotMaxConsecutiveFailures,
+
+      expPerMin:'unknown',expPerMinReason:'exp_field_unverified_no_guess',
 
       rejected:tuVuot.rejected,maxRejected:C.tuVuotMaxRejectedEntries,
 
@@ -7438,7 +7440,7 @@ __esmLocal92=tuVuotReset;
 
         __getKVPV41()?.blocking?.()?'Dang cho ACK trang bi':'San sang khi scheduler ranh'};
 
-    console.table([ret]);return ret;
+    if(print!==false)console.table([ret]);return ret;
 
   }
 __esmLocal93=tuVuotStatus;
@@ -14296,7 +14298,7 @@ __esmLocal327=status;
 
       HongHoangMode:C.enableHongHoang?'Ưu tiên 1: chỉ Rương Tiên Pháp':'đã tắt',
 
-      TuVuot:`Thua ${tuVuot.failures} lần (không giới hạn); lỗi vào ${tuVuot.rejected} lần (không giới hạn); dừng=${tuVuot.stopped||!C.enableTuVuot}` ,
+      TuVuot:`Thua ${tuVuot.failures} lần (tối đa 3 liên tiếp); lỗi vào ${tuVuot.rejected} lần; dừng=${tuVuot.stopped||!C.enableTuVuot}` ,
 
       LichSuKien:C.enableEventSchedule?`Bật; ${EVENT_SCHEDULE.length} loại sự kiện, KVPV_DAILY.lich()`:'tắt',
 
@@ -22217,7 +22219,12 @@ __esmLocal1110=log;
    const attemptKey=q.id+'|'+next;
    const attempts=S.attempts.get(attemptKey)||0;
    const busy=typeof __getKVPV93()?.busy==='function' && __getKVPV93().busy();
-   const ready=!!C.enabled&&!!C.autoChallenge&&q.state!==2&&stateReady&&
+   const powerRaw=Number(_Ba?._qo?._Ro?.ins?.fight);
+   const power=Number.isFinite(powerRaw)&&powerRaw>0?powerRaw:null;
+   const recommendedRaw=Number(row?.[6]);
+   const recommended=Number.isFinite(recommendedRaw)&&recommendedRaw>0?recommendedRaw:null;
+   const powerBlocked=power!==null&&recommended!==null&&power<recommended;
+   const ready=!powerBlocked&&!!C.enabled&&!!C.autoChallenge&&q.state!==2&&stateReady&&
 
      current<target&&Number.isSafeInteger(sceneId)&&sceneId>0&&
 
@@ -22227,7 +22234,9 @@ __esmLocal1110=log;
 
      attempts<C.maxRetriesPerFloor&&total<C.maxActionsPerQuest;
 
-   let reason= !stateReady?'Chua co du lieu finishLevel/copyData tu server':
+   let reason= powerBlocked?'linh_lung_power_gate power='+power+' recommended='+recommended+' floor='+next+' mode=challenge':
+
+     !stateReady?'Chua co du lieu finishLevel/copyData tu server':
 
      current>=target?'Da dat tang muc tieu, cho server cap nhat quest':
 
@@ -22257,7 +22266,7 @@ __esmLocal1110=log;
 
    const signature=JSON.stringify([q.id,q.state,q.progress,current,next,sceneId]);
 
-   return {type:'linhlung',task:q,actorId:String(actor()??''),target,current,next,sceneId,
+   return {type:'linhlung',task:q,actorId:String(actor()??''),target,current,next,sceneId,power,recommended,powerBlocked,
 
      stateReady,attempts,total,ready,reason,signature,daily};
 
@@ -30292,7 +30301,7 @@ return v91?.resume?.();}});
 
     startFloor:null,enteredInstance:false,pausedUntil:0,cooldownRounds:0,pauseReason:'',
     scopeKind:null,scopeMismatchSince:0,scopeMismatchMs:0,scopeGuardReason:'idle',
-    maxEntries:Infinity,entries:0};
+    maxEntries:Infinity,entries:0,powerGate:null,lastPowerGateLogAt:0,lastPowerGateKey:''};
 
   const now=__captureESMFunction((__esmLocal1727=(()=>Date.now())),"now"),n=__captureESMFunction((__esmLocal1728=(x=>{const v=Number(x);return Number.isSafeInteger(v)?v:null;})),"n");
 
@@ -30331,6 +30340,68 @@ return v91?.resume?.();}});
   }
 __esmLocal1737=log;
 
+  // Power gate (Abigail live 2026-12-17: entered at power 90660M vs
+  // recommended 299045M). power=_Ba._qo._Ro.ins.fight, recommended is
+  // cfg[floor][6]. Unknown power/recommended never blocks (no guessing);
+  // known power below recommended always blocks auto-entry.
+  function powerNow(){const v=Number(_Ba?._qo?._Ro?.ins?.fight);
+
+    return Number.isFinite(v)&&v>0?v:null;}
+
+  function recommendedFor(f){const v=Number(configFloor(f)?.[6]);
+
+    return Number.isFinite(v)&&v>0?v:null;}
+
+  function hpPctNow(){
+
+    try{const role=_C?._Ba?.instance?.getRole?.(Number(readActor()));
+
+      const hp=role?.property?.get?.('hp');
+
+      if(Array.isArray(hp)&&Number(hp[1])>0)return Number(hp[0])*100/Number(hp[1]);
+
+    }catch(_){}
+
+    return null;
+
+  }
+
+  function powerGateFor(f,mode){
+
+    const power=powerNow(),recommended=recommendedFor(f);
+
+    const blocked=power!==null&&recommended!==null&&power<recommended;
+
+    return {blocked,power,recommended,
+
+      ratio:power!==null&&recommended!==null?power/recommended:null,
+
+      floor:f??null,mode:mode||'replay',
+
+      reason:blocked?'linh_lung_power_gate':(power===null||recommended===null?'power_gate_unknown':'power_gate_ok')};
+
+  }
+
+  function logPowerGate(gate){
+
+    S.powerGate=gate;
+
+    const key=gate.floor+'|'+gate.mode+'|'+gate.power+'|'+gate.recommended;
+
+    if(key===S.lastPowerGateKey&&now()-S.lastPowerGateLogAt<30000)return;
+
+    S.lastPowerGateKey=key;S.lastPowerGateLogAt=now();
+
+    console.warn('[KVPV LINH LUNG] linh_lung_power_gate power='+gate.power+
+
+      ' recommended='+gate.recommended+' floor='+gate.floor+' mode='+gate.mode+
+
+      ' ratio='+(gate.ratio===null?'unknown':gate.ratio.toFixed(3)));
+
+    log('linh_lung_power_gate',gate);
+
+  }
+
 
   function floor(){
 
@@ -30355,6 +30426,10 @@ __esmLocal1737=log;
       (max===null||next<=max),maxFloor:max,
 
       replay,replaySceneId,hasReplay:replay>=1&&replayConfig!=null&&replaySceneId!==null&&replaySceneId>0,
+
+      power:powerNow(),recommended:recommendedFor(next),
+
+      replayRecommended:recommendedFor(replay),
 
       pendingNormal:[...d[1]],pendingLarge:[...d[2]],
 
@@ -30490,13 +30565,29 @@ __esmLocal1744=actorOK;
   }
 
 
-  function safeToEnter(){
+  function safeToEnter(p){
 
     if(!common()||mission()||arena())return false;
+
+    if(_Ba?._rJ?._O$?.ins?.isDead===true)return false;
+
+    const hpPct=hpPctNow();
+
+    if(hpPct!==null&&hpPct<=35)return false;
 
     if(inOtherJob())return false;
 
     if(__getKVPV93()?.busy?.()===true)return false;
+
+    // Entry gate only when a floor plan is supplied, so reward claims in
+    // tick() (safeToEnter() with no plan) are not blocked by low power.
+    if(p&&p.ready){
+
+      const gate=powerGateFor(p.replay,'replay');S.powerGate=gate;
+
+      if(gate.blocked){logPowerGate(gate);return false;}
+
+    }
 
     return true;
 
@@ -30602,7 +30693,17 @@ __esmLocal1749=checkClaim;
 
     }
 
-    if(!safeToEnter())return;
+    const gate=powerGateFor(p.replay,'replay');S.powerGate=gate;
+
+    if(gate.blocked){
+
+      S.phase='power-gate';S.reason='linh_lung_power_gate';
+
+      S.nextAt=now()+60000;logPowerGate(gate);return;
+
+    }
+
+    if(!safeToEnter(p))return;
 
     const rpc=native();if(typeof rpc?.rqEtScene!=='function')return error('Native rqEtScene unavailable');
 
@@ -30930,7 +31031,19 @@ __esmLocal1755=start;
       scopeGuardGraceMs:C.scopeGuardGraceMs,scopeGuardReason:S.scopeGuardReason||'idle',
       scopeGuardActive:S.phase==='fighting'&&!!S.pending,
 
-      lastError:S.lastError||null,allowedToEnter:safeToEnter(),revisit:S.revisit??null,
+      lastError:S.lastError||null,allowedToEnter:safeToEnter(p.ready?p:null),revisit:S.revisit??null,
+
+      power:p.power??powerNow(),recommended:p.recommended??null,
+
+      replayRecommended:p.replayRecommended??null,
+
+      ratio:(p.power!=null&&p.replayRecommended)?p.power/p.replayRecommended:null,
+
+      powerGate:p.ready?powerGateFor(p.replay,'replay'):S.powerGate,
+
+      entryDecision:p.ready?(powerGateFor(p.replay,'replay').blocked?'blocked_power_gate':'allowed'):'unknown',
+
+      entryReason:p.ready?powerGateFor(p.replay,'replay').reason:'floor_not_ready',
 
       currentScene:typeof _Ba!=='undefined'?_Ba?._$a?.SceneUtil?.curScene:null};
 
@@ -30952,6 +31065,10 @@ __esmLocal1757=status;
     if(f>p.current)throw Error('Revisit floor must be at or below current floor');
     const cfg=configFloor(f),sceneId=n(cfg?.[0]);
     if(cfg===null||sceneId===null)throw Error('No scene config for floor '+f);
+    const gate=powerGateFor(f,'replay');S.powerGate=gate;
+
+    if(gate.blocked){S.reason='linh_lung_power_gate';logPowerGate(gate);return status();}
+
     if(Date.now()-S.lastRevisitAt<5000){S.reason='Revisit throttled';return status();}
     const rpc=native();
     if(typeof rpc?.rqEtScene!=='function')throw Error('Native rqEtScene unavailable');
@@ -31570,7 +31687,7 @@ __esmLocal1804=status;
 
     checkOwner();
 
-    cfg.tuVuotMaxConsecutiveFailures = Infinity;
+    cfg.tuVuotMaxConsecutiveFailures = 3;
 
     cfg.tuVuotMaxRejectedEntries = Infinity;
 
@@ -31596,7 +31713,7 @@ __esmLocal1804=status;
 
     catch (e) { console.warn('[TU VUOT V3.3] Async resume:', e); }
 
-    console.log('[TU VUOT V3.3] Bat khong gioi han; doi scheduler khi ranh');
+    console.log('[TU VUOT V3.3] Bat (toi da 3 thua lien tiep); doi scheduler khi ranh');
 
     return status();
 
@@ -32275,11 +32392,13 @@ __esmLocal1851=maResetAfterReview;
 
   const mailModel=_Ba?._dYt?._rpn?.ins,mailRPC=_Ba?._dYt?._pYt?.ins;
 
-  const mailCfg={enabled:true,pollMs:20000,refreshMs:120000,ackTimeoutMs:20000};
+  // Disabled duplicate: 01-red-dot-module is the sole mail owner now.
+  // Status API stays readable; this loop must never send getAwardAll again.
+  const mailCfg={enabled:false,pollMs:20000,refreshMs:120000,ackTimeoutMs:20000};
 
   const mail={running:false,halted:false,checks:0,requests:0,confirmed:0,refreshes:0,
 
-    lastRefresh:0,lastSignature:'',pending:false,reason:'Waiting',lastError:''};
+    lastRefresh:0,lastSignature:'',pending:false,reason:'disabled_duplicate_mail_owner_01_red_dot',lastError:''};
 
   function attachments(){
 
@@ -32433,7 +32552,7 @@ __esmLocal1862=mailStatus;
 
     setPollMs:__captureESMFunction((__esmLocal1865=(async n=>{n=Number(n);if(!Number.isFinite(n)||n<5000||n>300000)throw Error('5000..300000ms');mailCfg.pollMs=n;return mailStatus();})),"setPollMs"),
 
-    setEnabled:__captureESMFunction((__esmLocal1866=(async on=>{if(on && mail.halted)throw Error('Review uncertain mail before resetAfterReview');mailCfg.enabled=!!on;return mailStatus();})),"setEnabled"),
+    setEnabled:__captureESMFunction((__esmLocal1866=(async on=>{mailCfg.enabled=false;mail.reason='disabled_duplicate_mail_owner_01_red_dot';return mailStatus();})),"setEnabled"),
 
     resetAfterReview:__captureESMFunction((__esmLocal1867=(async()=>{if(mail.running)throw Error('Mail pending');mail.halted=false;mailCfg.enabled=false;mail.reason='Review reset; enable manually';return mailStatus();})),"resetAfterReview"),
 
@@ -32459,7 +32578,7 @@ __esmLocal1869=__captureESMMethod(this,"start","init");
 
       const d=daily.config;
 
-      d.tuVuotMaxConsecutiveFailures=Infinity;
+      d.tuVuotMaxConsecutiveFailures=3;
 
       d.tuVuotMaxRejectedEntries=Infinity;
 
@@ -32570,7 +32689,7 @@ __esmLocal1873=status;
 
   createLoop('maThan',__captureESMFunction((__esmLocal1875=(()=>maCfg.pollMs)),""),summonJob);
 
-  createLoop('mail',__captureESMFunction((__esmLocal1876=(()=>mailCfg.pollMs)),""),mailJob);
+  // Duplicate mail loop disabled (no mail loop created); 01-red-dot owns mail.
 
   console.info(TAG,'Loaded; async loops live. Smelt is OFF until explicitly enabled after reviewing eligible items.');
 
@@ -34182,7 +34301,7 @@ __esmLocal1960=stop;
 
     boss9022LeadMs:850,boss9022AfterMs:400,boss9022RiskBufferPct:8,
 
-    minOrbitLaps:0,bossSurvival:true
+    minOrbitLaps:2,bossSurvival:true,hpRetreatPct:35,hpResumePct:80
 
   });
 
@@ -34270,11 +34389,28 @@ __esmLocal1971=observe9022;
 __esmLocal1972=next9022;
 
 
-    function fight({at}){
+    function fight({at,hpPct}){
 
       const eta=next9022(at),strong=strongest(at);
 
-      return {retreat:false,predicted:false,forecastRisk:false,eta,strong};
+      const hp=Number(hpPct),retreatPct=Number(c.hpRetreatPct)||35;
+
+      // Real HP escape (Abigail live 2026-12-17: died farming, no retreat):
+      // retreat at/below the HP floor, or when a predicted 9022 hit is at
+      // least the remaining HP (strongest observed hit % >= hpPct) and due
+      // within the lead window. Far-ring FIGHT ring stays exactly 305;
+      // retreat is the existing HitRun orbit, not a ring-goal change.
+      const lowHp=Number.isFinite(hp)&&hp<=retreatPct;
+
+      const predicted=Number.isFinite(hp)&&eta!==null&&eta<=c.boss9022LeadMs&&strong>=hp;
+
+      return {retreat:lowHp||predicted,predicted,
+
+        forecastRisk:Number.isFinite(hp)&&strong+(Number(c.damageBufferPct)||0)>=hp,
+
+        eta,strong,hpPct:Number.isFinite(hp)?hp:null,
+
+        reason:lowHp?'hp_low':predicted?'predicted_hit_ge_hp':'fight'};
 
     }
 __esmLocal1976=fight;
@@ -34349,7 +34485,11 @@ const C = {
 
   clockwise: true,
 
-  minOrbitLaps: 0,
+  minOrbitLaps: 2,
+
+  hpRetreatPct: 35,
+
+  hpResumePct: 80,
 
 
 
@@ -34461,7 +34601,7 @@ const C = {
 
     restoring:false,insideOwnMove:false,hooks:[],combatHook:null,
 
-    observedDangerRadius:0,lastError:'',events:[],missingSince:null,
+    observedDangerRadius:0,lastError:'',events:[],missingSince:null,lastDeath:null,_deathLogged:false,
 
     streakRecover:0,lastHpAt:0
 
@@ -35269,6 +35409,8 @@ function enterRetreat(c,h,t){
   }
 
 
+
+  console.log('[KVPV HP] FIGHT->RETREAT hp='+h.pct.toFixed(1)+'% boss='+S.bossId);
 
   note(
 
@@ -39063,7 +39205,7 @@ function tick(){
 
     if(h.current<=0)throw Error('Character died');
 
-    S.lastHpPct=h.pct;S.hpMax=h.max;S.lastHpAt=t;
+    S.lastHpPct=h.pct;S.hpMax=h.max;S.lastHpAt=t;if(h.current>0)S._deathLogged=false;
 
     traceBoss('sample');
 
@@ -39175,14 +39317,63 @@ function tick(){
     }
 
 
-    // No HP-regeneration retreat phase remains. Any legacy RETREAT phase
-    // resumes immediately; no heal gate, no retreat orbit, no wait timer.
-    if(S.phase==='RETREAT')S.phase='FIGHT';
+    // HP retreat is real: stay in RETREAT (existing orbit mover) until HP
+    // recovers to hpResumePct or the orbit laps are exhausted. Never force
+    // FIGHT on the next tick at low HP (that is how the character died).
+    if(S.phase==='RETREAT'){
+
+      const p=pos(c.me),b=pos(c.boss);
+
+      if(p&&b)measureOrbit(p,b);
+
+      const resumePct=Number(C.hpResumePct)||80;
+
+      const lapsNeeded=Math.max(1,Number(C.minOrbitLaps)||0);
+
+      const lapsDone=S.orbitLaps>=lapsNeeded;
+
+      if(h.pct>=resumePct||lapsDone){
+
+        console.log('[KVPV HP] RETREAT->FIGHT hp='+h.pct.toFixed(1)+
+
+          '% laps='+S.orbitLaps.toFixed(2)+' reason='+(h.pct>=resumePct?'hp_resume':'laps_exhausted'));
+
+        leaveRetreat(h.pct>=resumePct?'hp_resume':'laps_exhausted');
+
+        return;
+
+      }
+
+      if(p&&b&&(S.mover.running?.()!==true||!S.waypoint||
+
+         gap(p,S.waypoint)<=C.nearWaypoint||t-Number(S.lastMoveAt||0)>=C.repathMs)){
+
+        newWaypoint(b,p,t);sendMove(t);
+
+      }
+
+      return;
+
+    }
     return;
 
   }catch(e){
 
     S.lastError=String(e?.message||e);
+
+    // Death transition log once per death; no revive click (unverified API,
+    // revive may spend KNB). Status exposes lastDeath for the monitor.
+    if(/dead|died/i.test(S.lastError)&&!S._deathLogged){
+
+      S._deathLogged=true;
+
+      S.lastDeath={at:Date.now(),map:getScene(),hpPct:S.lastHpPct,target:S.bossId};
+
+      console.warn('[KVPV DEATH] map='+S.lastDeath.map+' hpPct='+S.lastDeath.hpPct+
+
+        ' target='+S.lastDeath.target+' phase='+S.phase);
+
+    }
 
     console.error('[HITRUN] Error:',e.stack||e);
 
@@ -39405,6 +39596,10 @@ __esmLocal2260=stop;
       lastError:S.lastError,bossId:S.bossId,
 
       bossSurvival:S._bossSurvival?.status(t)||null,
+
+      hpRetreatPct:Number(C.hpRetreatPct)||35,hpResumePct:Number(C.hpResumePct)||80,
+
+      lastDeath:S.lastDeath||null,
 
       thienQuan:S._tq112?.status?.(t)||null,
 
