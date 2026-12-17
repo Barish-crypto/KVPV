@@ -68,3 +68,23 @@ test('attach truly lightweight: cap, inject gate, no popup polling storm, build 
   assert.doesNotMatch(popup, /setInterval[\s\S]{0,400}runTruTien/);
   assert.equal(JSON.parse(read('edge-addon/manifest.json')).version, '1.0.1');
 });
+
+test('runtime freeze after attach: probe drift detection + central timer coalescing', () => {
+  const f93 = read('esm/modules/93-freeze-heal.mjs');
+  // Sensitive detection: 250ms probe drift, not only longtask/2s drift.
+  assert.match(f93, /probeDriftEmaMs > 35/);
+  assert.match(f93, /P\.longMs > 150/);
+  assert.match(f93, /frame_budget_shed/);
+  // Hard budget: runtime timer API coalesces fast intervals to the floor.
+  const rt = read('runtime-v1.js');
+  assert.match(rt, /__KVPV_PERF_GOVERNOR\?\.scanFloorMs/);
+  assert.match(rt, /floor > delay && delay < 500/);
+  assert.match(rt, /coalescedSkips/);
+  // No deep JSON clone on cached context/remainingWork reads.
+  const ctx = read('esm/modules/43-context-brain.mjs');
+  assert.doesNotMatch(ctx, /cached=JSON\.parse\(JSON\.stringify\(remainingCache\.value\)\)/);
+  assert.doesNotMatch(ctx, /cached=JSON\.parse\(JSON\.stringify\(contextCache\.value\)\)/);
+  // Diagnostics visible in popup via moduleMonitor.
+  assert.match(read('live/core.cjs'), /coalescedSkips:timers\?\.coalescedSkips/);
+  assert.match(read('edge-addon/popup.js'), /governor level/);
+});

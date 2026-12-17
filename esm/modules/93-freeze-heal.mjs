@@ -62,7 +62,7 @@ export function initialize(){
     classification: 'healthy',
     lastFrameAt: 0,
     frameCount: 0,
-    perf: { level: 0, scanFloorMs: 0, frameGapEmaMs: 0, driftEmaMs: 0, longFrames: 0, healthySince: 0, observer: null }
+    perf: { level: 0, scanFloorMs: 0, frameGapEmaMs: 0, driftEmaMs: 0, longFrames: 0, longMs: 0, probeDriftEmaMs: 0, probeAt: 0, probeTimer: null, levelSince: 0, shedLoggedAt: 0, healthySince: 0, observer: null }
   };
 
   function actorId(){
@@ -383,7 +383,7 @@ c.companion?.enabled === true ||
     try {
       P.observer = new W.PerformanceObserver(list => {
         for (const e of list.getEntries()) {
-          P.longFrames++;
+          P.longFrames++; P.longMs += e.duration;
           P.frameGapEmaMs = P.frameGapEmaMs ? P.frameGapEmaMs * 0.8 + e.duration * 0.2 : e.duration;
         }
       });
@@ -397,17 +397,32 @@ c.companion?.enabled === true ||
       P.driftEmaMs = P.driftEmaMs ? P.driftEmaMs * 0.7 + drift * 0.3 : drift;
     }
     S.lastFrameAt = now; S.frameCount++;
-    if (W.document?.hidden === true) { P.longFrames = 0; return; }
-    const bad = P.longFrames >= 4 || P.driftEmaMs > 120;
+    if (W.document?.hidden === true) { P.longFrames = 0; P.longMs = 0; return; }
+    // Death by a thousand small timers (Abigail 2026-12-17: attach ok,
+    // froze ~5 min later) produces no longtask and little 2s-timer drift,
+    // so the old thresholds never escalated. The 250ms probe drift is the
+    // sensitive signal; longtask total time is the coarse one.
+    const bad = P.probeDriftEmaMs > 35 || P.longMs > 150 || P.longFrames >= 4 || P.driftEmaMs > 80;
     if (bad && P.level < 3) { P.level++; P.healthySince = 0; }
     else if (!bad && P.level > 0) {
       if (!P.healthySince) P.healthySince = now;
       else if (now - P.healthySince >= 10000) { P.level--; P.healthySince = now; }
     } else if (!bad) P.healthySince = 0;
-    P.longFrames = 0;
+    P.longFrames = 0; P.longMs = 0;
     P.scanFloorMs = [0, 25, 50, 100][P.level];
+    if (P.level > 0 && !P.levelSince) P.levelSince = now;
+    if (P.level === 0) P.levelSince = 0;
+    // Sustained level 3 = frame budget exhausted even after coalescing:
+    // name it in the log/popup instead of silently freezing.
+    if (P.level === 3 && P.levelSince && now - P.levelSince >= 30000 && now - P.shedLoggedAt >= 60000) {
+      P.shedLoggedAt = now;
+      try { console.warn('[KVPV FREEZE] frame_budget_shed level=3 probeDrift=' +
+        Math.round(P.probeDriftEmaMs) + 'ms timers=' +
+        (W.KVPV_V1?.timers?.status?.()?.intervals ?? '?') + ' coalesced=' +
+        (W.KVPV_V1?.timers?.status?.()?.coalescedSkips ?? '?')); } catch (_) {}
+    }
     W.__KVPV_PERF_GOVERNOR = { level: P.level, scanFloorMs: P.scanFloorMs,
-      frameGapEmaMs: Math.round(P.frameGapEmaMs), driftEmaMs: Math.round(P.driftEmaMs || 0), at: now };
+      frameGapEmaMs: Math.round(P.frameGapEmaMs), driftEmaMs: Math.round(P.driftEmaMs || 0), probeDriftEmaMs: Math.round(P.probeDriftEmaMs), at: now };
     if (P.level > 0) S.classification = 'frame_budget_level_' + P.level;
   }
 
@@ -428,6 +443,17 @@ c.companion?.enabled === true ||
       if (typeof set === 'function') S.timer = set(() => { perfTick(); scan(); }, SCAN_MS);
     }
     perfObserve();
+    if (S.perf.probeTimer == null && typeof W.setInterval === 'function') {
+      S.perf.probeAt = Date.now();
+      S.perf.probeTimer = W.setInterval(() => {
+        const now = Date.now(), P = S.perf;
+        if (P.probeAt && W.document?.hidden !== true) {
+          const drift = Math.max(0, now - P.probeAt - 250);
+          P.probeDriftEmaMs = P.probeDriftEmaMs ? P.probeDriftEmaMs * 0.7 + drift * 0.3 : drift;
+        }
+        P.probeAt = now;
+      }, 250);
+    }
     scan();
     return status();
   }
@@ -443,6 +469,9 @@ c.companion?.enabled === true ||
       S.timer = null;
     }
     if (S.perf.observer) { try { S.perf.observer.disconnect(); } catch (_) {} S.perf.observer = null; }
+    if (S.perf.probeTimer != null) { try { W.clearInterval(S.perf.probeTimer); } catch (_) {} S.perf.probeTimer = null; }
+    S.perf.level = 0; S.perf.scanFloorMs = 0;
+    try { W.__KVPV_PERF_GOVERNOR = { level: 0, scanFloorMs: 0, at: Date.now() }; } catch (_) {}
     return status();
   }
 
@@ -455,7 +484,7 @@ c.companion?.enabled === true ||
       recoverHeals: S.recoverHeals, softStreak: S.softStreak,
       lastAt: S.lastAt, lastAction: S.lastAction, history: S.history.slice(-10),
       thresholds: { ...S.cfg }, lastError: S.lastError, version: '1.0.0',
-      perf: { level: S.perf.level, scanFloorMs: S.perf.scanFloorMs, frameGapEmaMs: Math.round(S.perf.frameGapEmaMs), frameCount: S.frameCount },
+      perf: { level: S.perf.level, scanFloorMs: S.perf.scanFloorMs, frameGapEmaMs: Math.round(S.perf.frameGapEmaMs), probeDriftEmaMs: Math.round(S.perf.probeDriftEmaMs), driftEmaMs: Math.round(S.perf.driftEmaMs || 0), levelSince: S.perf.levelSince, frameCount: S.frameCount },
       note: 'Outcome watchdog only. Delegates to the owning controller/scene API; never casts or moves.'
     };
   }

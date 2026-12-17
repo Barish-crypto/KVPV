@@ -69,12 +69,30 @@ const __KVPV_V1_READY = (() => {
   
 
   const intervals = new Map(), timeouts = new Map();
+  let coalescedSkips = 0;
 
   const timerAPI = Object.freeze({
 
     setInterval(callback, delay, ...args) {
 
-      const handle = W.setInterval(callback, delay, ...args);
+      // Hard frame budget (Abigail freeze 2026-12-17, attach ok then froze
+      // minutes later): 80+ modules poll through this API, many at 1-16 ms.
+      // Death by a thousand small timers never trips a longtask observer, so
+      // when 93-freeze-heal publishes a scan floor, fast interval callbacks
+      // are coalesced to that floor centrally instead of each module having
+      // to opt in. Slow timers (>=500 ms: watchdog, daily, timed events)
+      // are never coalesced; level 0 is a pure pass-through.
+      let lastRun = 0;
+      const wrapped = typeof callback === 'function' ? function (...values) {
+        const floor = Number(W.__KVPV_PERF_GOVERNOR?.scanFloorMs) || 0;
+        if (floor > delay && delay < 500) {
+          const now = Date.now();
+          if (now - lastRun < floor) { coalescedSkips++; return; }
+          lastRun = now;
+        }
+        return callback.apply(this, values);
+      } : callback;
+      const handle = W.setInterval(wrapped, delay, ...args);
 
       intervals.set(handle, {delay, name:callback?.name || 'anonymous'});
 
@@ -120,7 +138,7 @@ const __KVPV_V1_READY = (() => {
 
     status() {
 
-      return {intervals:intervals.size,timeouts:timeouts.size,
+      return {intervals:intervals.size,timeouts:timeouts.size,coalescedSkips,
 
         tasks:[...intervals.values()].map(item => ({...item}))};
 

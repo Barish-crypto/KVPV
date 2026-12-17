@@ -34,7 +34,8 @@ async function runMonitor(){try{const r=await chrome.runtime.sendMessage({type:'
   const ctxLine=c.ctx&&c.ctx.line
     ?`<div class="lease-line"><b>Context:</b> ${esc(c.ctx.line)}${Array.isArray(c.ctx.missing)&&c.ctx.missing.length?' · thiếu '+c.ctx.missing.length+' mục':''}${c.ctx.heartbeat&&c.ctx.heartbeat.reason&&c.ctx.heartbeat.reason!=='sampling'?' · heartbeat: '+esc(c.ctx.heartbeat.reason):''}</div>`
     :'<div class="lease-line"><b>Context:</b> ? (context_brain_unavailable — tab build cũ, cần F5)</div>';
-  return `<div class="char-card"><div class="char-head"><span>${esc(title)}</span><span class="char-map">${esc((c.map||'? (map_unknown)')+badge)}</span></div>${ctxLine}${leaseLine}${lockLine}<table class="mod-table">${body}</table></div>`;
+  const perfLine=c.perf?`<div class="lease-line"><b>Frame:</b> governor level ${esc(c.perf.level)} · floor ${esc(c.perf.scanFloorMs)}ms · probe drift ${esc(c.perf.probeDriftEmaMs??'?')}ms · timers ${esc(c.perf.intervals??'?')} · coalesced ${esc(c.perf.coalescedSkips??0)}${c.perf.classification?' · '+esc(c.perf.classification):''}</div>`:'';
+  return `<div class="char-card"><div class="char-head"><span>${esc(title)}</span><span class="char-map">${esc((c.map||'? (map_unknown)')+badge)}</span></div>${ctxLine}${perfLine}${leaseLine}${lockLine}<table class="mod-table">${body}</table></div>`;
  }).join('');}catch(e){monitorOutput.textContent=e.message;}}
 
 function syncLines(r){
