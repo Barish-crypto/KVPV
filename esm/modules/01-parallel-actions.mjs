@@ -124,11 +124,12 @@ export function initialize(){
   const actor = String(W.__KVPV_OWN_ACTOR_ID || ''), same = carry?.actor === actor;
   
   const S = {
-    enabled: false, timer: null, taken: same ? carry.taken : false, busy: false,
+    enabled: false, manualOffAt: 0, timer: null, taken: same ? carry.taken : false, busy: false,
     
     definitions: new Map(same ? carry.definitions : []), pending: new Map(same ? carry.pending : []),
     
-    hooks: [], v8: null, upgrades: null, legacyBlocked: false, reason: 'waiting_core', sent: same ? carry.sent : 0, confirmed: same ? carry.confirmed : 0, lastError: ''
+    hooks: [], v8: null, upgrades: null, legacyBlocked: false, reason: 'waiting_core', sent: same ? carry.sent : 0, confirmed: same ? carry.confirmed : 0, lastError: '',
+    panelLock: { baseline: null, lockedIds: [], since: 0, lastInputAt: 0 }
   };
   
   const owned = __captureESMFunction((__esmLocal1=(() => actor && actor === String(W._Ba?._rJ?._O$?.ins?.actorId ?? '') && !W.__KVPV_UNIVERSAL_HALTED)),"owned");
@@ -162,7 +163,78 @@ __esmLocal3=rewardPolicy;
       }
     }
     W.__KVPV_USER_UI_UNTIL = Date.now() + 5000;
+    S.panelLock.lastInputAt = Date.now();
+    panelLockTick();
   })),"userInput");
+
+  // Panel lock (Abigail live 2026-12-17): the 5s user-UI window expired
+  // while she was still reading an open panel, farm kept the scene, and
+  // the eventual transition closed her panel. A non-HUD panel opened
+  // shortly after trusted input now extends __KVPV_USER_UI_UNTIL (the
+  // mechanism every module already checks) for as long as it stays open,
+  // capped at 10min, plus 2s grace after it closes. HUD is identified by
+  // baseline: ids already open while the user is quiet. Panels the bot
+  // opens while the user is quiet enter the baseline (bot UI work is
+  // lease-protected instead); a bot panel opening within 15s of a user
+  // click can false-lock, bounded by the cap and released on close.
+  const PANEL_LOCK_CAP_MS = 600000, PANEL_LOCK_GRACE_MS = 2000, PANEL_LOCK_INPUT_MS = 15000;
+  function openPanelIds() {
+    try {
+      const ui = W._ft?._Y4n?.ins; if (!ui) return null;
+      const ids = [];
+      for (const raw of Object.keys(ui.openTable ?? ui._H$t ?? {})) {
+        const id = Number(raw);
+        if (!Number.isSafeInteger(id) || ui.isOpened?.(id) !== true) continue;
+        const p = ui.getPanelById?.(id) || ui.getDialogById?.(id);
+        if (p && p.parent && p.visible !== false && p.destroyed !== true) ids.push(id);
+      }
+      return ids;
+    } catch (_) { return null; }
+  }
+  function panelLockTick() {
+    try {
+      const now = Date.now(), ids = openPanelIds(); if (!ids) return;
+      const L = S.panelLock;
+      if (L.lockedIds.length) {
+        const still = L.lockedIds.filter(id => ids.includes(id));
+        if (still.length) {
+          L.lockedIds = still;
+          // Trusted input renews the cap: a user actively reading for
+          // >10min must not lose the lock mid-panel.
+          if (now - L.lastInputAt <= PANEL_LOCK_INPUT_MS) L.since = Math.max(L.since, L.lastInputAt);
+          if (now - L.since < PANEL_LOCK_CAP_MS) {
+            W.__KVPV_PANEL_LOCK_UNTIL = now + 6000;
+            W.__KVPV_USER_UI_UNTIL = Math.max(Number(W.__KVPV_USER_UI_UNTIL || 0), now + 6000);
+          }
+          return;
+        }
+        L.lockedIds = []; L.since = 0; L.baseline = ids;
+        W.__KVPV_PANEL_LOCK_UNTIL = now + PANEL_LOCK_GRACE_MS;
+        W.__KVPV_USER_UI_UNTIL = Math.max(Number(W.__KVPV_USER_UI_UNTIL || 0), now + PANEL_LOCK_GRACE_MS);
+        return;
+      }
+      if (L.baseline === null) { L.baseline = ids; L.preOpen = ids; L.preOpenAt = now; return; }
+      // Pre-open panel (bot reload while user panel open): it entered the
+      // baseline unproven. Input before a quiet confirmation locks it;
+      // 15s quiet confirms it as HUD/bot baseline.
+      if (L.preOpen?.length && now - L.preOpenAt > PANEL_LOCK_INPUT_MS &&
+          L.lastInputAt <= L.preOpenAt) L.preOpen = [];
+      const fresh = ids.filter(id => !L.baseline.includes(id));
+      const preOpenFresh = L.preOpen?.filter(id => ids.includes(id)) || [];
+      // Input handler ticks immediately, before the clicked panel opens:
+      // locking preOpen then would lock HUD baseline. Wait 1s for a fresh
+      // panel to appear; only then lock the pre-open panel itself.
+      const lockIds = fresh.length ? fresh :
+        (now - L.lastInputAt <= PANEL_LOCK_INPUT_MS && now - L.lastInputAt >= 1000 ? preOpenFresh : []);
+      if (lockIds.length && now - L.lastInputAt <= PANEL_LOCK_INPUT_MS) {
+        L.lockedIds = lockIds; L.since = now; L.preOpen = [];
+        W.__KVPV_PANEL_LOCK_UNTIL = now + 6000;
+        W.__KVPV_USER_UI_UNTIL = Math.max(Number(W.__KVPV_USER_UI_UNTIL || 0), now + 6000);
+        return;
+      }
+      if (now - L.lastInputAt > PANEL_LOCK_INPUT_MS) L.baseline = ids;
+    } catch (_) { }
+  }
   
   for (const type of ['pointerdown', 'keydown']) {
     
@@ -179,7 +251,14 @@ __esmLocal6=hook;
   // Hard policy: appearance-auto owns the seven no-touch systems; parallel
   // dispatch must never run its definitions even if a stale toggle enabled
   // them. They stay catalog-only in the red-dot module.
-  function noTouch(d) { return String(d?.id ?? '').startsWith('appearance_auto_'); }
+  function noTouch(d) {
+    if (String(d?.id ?? '').startsWith('appearance_auto_')) return true;
+    if ([2301,2311,2321,2331,2721,2081,2071].includes(Number(d?.map??d?.mapId??d?.sceneId))) return true;
+    if ([219,220,221,222,679,24,25].includes(Number(d?.feature??d?.fc??d?.actionId))) return true;
+    const n = String(d?.name ?? d?.label ?? '').normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
+    return /than binh|thoi trang|linh duc|linh ti\b|phi phong|boi duong linh thu|boi duong ngu thu|pho ban linh thu|pho ban thu cuoi|pho server (?:linh thu|thu cuoi|ngu thu)/.test(n);
+  }
 
   function canCapture(d) {
     return d && !noTouch(d) && d.verified === true && ['none', 'materials', undefined].includes(d.spend) &&
@@ -404,6 +483,9 @@ __esmLocal29=legacy;
   }
 
   function tick() {
+    // Panel protection runs even while parallel dispatch is held/disabled;
+    // it only extends the user-UI window, never dispatches anything.
+    panelLockTick();
     if (!S.enabled || S.busy) return; S.busy = true; directFrame = undefined; try {
       
       if (!owned()) { stop(); return; }
@@ -458,19 +540,25 @@ __esmLocal29=legacy;
 __esmLocal31=tick;
 
   
-  function stop() {
+  function stop(reason) {
+    // A stop observed while owned and not halted is the manual/profile-off
+    // proof remainingWork() needs; reload and actor-mismatch stops do not
+    // count (mismatch also fails owned()).
+    if (reason !== 'reload' && owned() && !W.__KVPV_UNIVERSAL_HALTED) S.manualOffAt = Date.now();
     S.enabled = false; if (S.timer !== null) (__getKVPV15()?.timers?.clearInterval ?? W.clearInterval)(S.timer); S.timer = null;
     // Restore what tick() mutated: captured definitions go back to the legacy
     // queue with their enabled flag, pending ACKs are dropped, taken clears
     // so a later start() re-arbitrates instead of assuming ownership.
     try{for(const d of S.definitions.values())S.v8?.toggle?.call(S.v8.object,d.id,d.enabled===true);}catch(_){}
     S.pending.clear(); S.taken=false; S.reason='stopped';
+    S.panelLock.lockedIds=[]; S.panelLock.since=0; delete W.__KVPV_PANEL_LOCK_UNTIL;
     for (const undo of S.hooks.reverse()) undo(); S.hooks = [];
   }
 __esmLocal36=stop;
 
   
   function start() {
+    S.manualOffAt = 0;
     if (S.enabled && S.timer !== null) return true;
     S.enabled = true; S.reason = 'parallel_actions_on';
     if (S.timer === null) S.timer = (__getKVPV15()?.timers?.setInterval ?? W.setInterval)(tick, 1000);
@@ -482,8 +570,102 @@ __esmLocal37=start;
   
   watchGlobal('KVPV_V8', wrapV8); watchGlobal('KVPV_UPGRADES', wrapUpgrades);
   
+  // Cheap quest-first leaf (Abigail, 2026-12-17): maintained definitions/
+  // pending/retry state only, no status() and no V8 report() rescan.
+  // Probe results are cached 1s (the dispatch cadence) so repeated gate
+  // reads do not re-probe every definition. Slice contract: {source,
+  // actor,at,ttlMs,enabled,manualOff,quality,unknownReason,items:[{id,
+  // label,state,reason,nextAt,owner}]}; manualOff=true only when stop()
+  // was observed while owned and not halted, null = disabled unproven.
+  // Probe not-ready is deferred with a recheck nextAt when the probe
+  // reports a known idle reason, unknown when it errors or reports
+  // missing model/RPC/data — never done, since the definition may become
+  // ready later. Legacy V8 queue actions are not enumerated (provide()
+  // would consume them); only captured definitions and pending (including
+  // legacy pending) are reported, and a blocked legacy provider is
+  // surfaced as unknown instead of a false clear.
+  const rwProbeCache = new Map();
+  function rwNextRetryDay(now) {
+    const shifted = now + 7 * 3600000;
+    return Math.floor(shifted / 86400000) * 86400000 + 86400000 - 7 * 3600000;
+  }
+  function remainingWork() {
+    const now = Date.now();
+    const gateReason = W.__KVPV_UNIVERSAL_HALTED ? 'universal_halted' : !owned() ? 'actor_not_owned' : null;
+    const manualOff = S.enabled ? false : !gateReason && S.manualOffAt > 0 ? true : null;
+    const item = (id, label, state, reason, nextAt = null) =>
+      ({ id: String(id), label: String(label || id), state, reason, nextAt, owner: 'parallel' });
+    const base = { source: 'parallel', actor, at: now, ttlMs: 5000, enabled: S.enabled, manualOff };
+    if (gateReason) return {
+      ...base, quality: 'unknown', unknownReason: gateReason,
+      items: [item('parallel', 'Hành động song song', 'unknown', gateReason)]
+    };
+    const items = [], seen = new Set(), retryFresh = S.retryDay === retryDay();
+    for (const d of S.definitions.values()) {
+      if (items.length >= 256) {
+        items.push(item('parallel_truncated', 'Hành động song song (còn nữa)', 'unknown', 'parallel_items_truncated'));
+        break;
+      }
+      seen.add(d.id);
+      const label = d.name || d.id;
+      if (noTouch(d)) { items.push(item(d.id, label, 'excluded', 'no_touch')); continue; }
+      const pending = S.pending.get(d.id);
+      if (pending) { items.push(item(d.id, label, 'actionable', pending.reason || 'waiting_server')); continue; }
+      if (d.enabled !== true) { items.push(item(d.id, label, 'excluded', 'definition_disabled')); continue; }
+      if (manualOff === true) { items.push(item(d.id, label, 'excluded', 'manual_off')); continue; }
+      if (!S.enabled) { items.push(item(d.id, label, 'unknown', 'parallel_disabled_unproven')); continue; }
+      if (d.verified !== true) { items.push(item(d.id, label, 'unknown', 'unverified_definition')); continue; }
+      if (d.spend === 'premium') { items.push(item(d.id, label, 'excluded', 'spend_premium')); continue; }
+      if (!['none', 'materials', undefined].includes(d.spend)) { items.push(item(d.id, label, 'unknown', 'spend_unclassified')); continue; }
+      if (!['claim', 'work'].includes(d.kind)) { items.push(item(d.id, label, 'unknown', 'definition_kind_unclassified')); continue; }
+      if (retryFresh && (S.retryCounts?.get(d.id) || 0) >= 3) {
+        items.push(item(d.id, label, 'deferred', 'retry_cap', rwNextRetryDay(now))); continue;
+      }
+      if (typeof d.probe !== 'function') { items.push(item(d.id, label, 'unknown', 'probe_unavailable')); continue; }
+      let cached = rwProbeCache.get(d.id);
+      if (!cached || cached.probe !== d.probe || now - cached.at >= 1000) {
+        try { cached = { at: now, probe: d.probe, state: d.probe(), error: null }; }
+        catch (e) { cached = { at: now, probe: d.probe, state: null, error: String(e?.message || e) }; }
+        if (rwProbeCache.size > 256) rwProbeCache.clear();
+        rwProbeCache.set(d.id, cached);
+      }
+      if (cached.error) { items.push(item(d.id, label, 'unknown', 'probe_error')); continue; }
+      const state = cached.state;
+      if (!state || typeof state !== 'object' || typeof state.ready !== 'boolean') {
+        items.push(item(d.id, label, 'unknown', 'probe_state_unclassified')); continue;
+      }
+      if (state.ready === true) {
+        if (state.signature == null) items.push(item(d.id, label, 'unknown', 'probe_ready_without_signature'));
+        else if (d.spend === 'materials' && reserve()) items.push(item(d.id, label, 'deferred', 'materials_reserved', now + 60000));
+        else items.push(item(d.id, label, 'actionable', 'probe_ready'));
+        continue;
+      }
+      const signature = typeof state.signature === 'string' && /^[a-z0-9_-]{1,32}$/i.test(state.signature)
+        ? state.signature : '';
+      const reason = String(state.reason || signature || 'probe_not_ready').slice(0, 80);
+      if (/missing|unavailable|unknown|waiting_model|waiting_rpc|no_model|no_rpc/i.test(reason))
+        items.push(item(d.id, label, 'unknown', reason));
+      else items.push(item(d.id, label, 'deferred',
+        reason === 'probe_not_ready' ? reason : 'probe_not_ready:' + reason,
+        Number(state.nextAt) > now ? Number(state.nextAt) : now + 60000));
+    }
+    for (const [id, pending] of S.pending)
+      if (!seen.has(id)) items.push(item(id, id, 'actionable', pending.reason || 'waiting_server'));
+    let quality = 'ok', unknownReason = null;
+    if (!S.enabled && manualOff !== true) { quality = 'unknown'; unknownReason = 'parallel_disabled_unproven'; }
+    else if (S.enabled && (!S.v8 || !S.upgrades)) { quality = 'unknown'; unknownReason = 'parallel_waiting_core'; }
+    else if (S.legacyBlocked)
+      items.push(item('parallel_legacy', 'Hàng đợi legacy', 'unknown', 'legacy_provider_blocked'));
+    if (!items.length) items.push(quality !== 'ok'
+      ? item('parallel', 'Hành động song song', 'unknown', unknownReason)
+      : manualOff === true
+        ? item('parallel', 'Hành động song song', 'excluded', 'manual_off')
+        : item('parallel', 'Hành động song song', 'done', 'no_parallel_definitions'));
+    return { ...base, quality, unknownReason, items };
+  }
+
   W.KVPV_PARALLEL_ACTIONS = Object.freeze({
-    start, stop, sync: tick, canDirectDuringPve, legacyBusy: __captureESMFunction((__esmLocal38=(() => S.upgrades?.busy.call(S.upgrades.object) ?? true)),"legacyBusy"), get independent() {
+    start, stop, sync: tick, canDirectDuringPve, remainingWork, legacyBusy: __captureESMFunction((__esmLocal38=(() => S.upgrades?.busy.call(S.upgrades.object) ?? true)),"legacyBusy"), get independent() {
 __esmLocal39=__captureESMMethod(this,"independent","get");
  return S.enabled && S.taken; },
     
@@ -492,7 +674,10 @@ __esmLocal39=__captureESMMethod(this,"independent","get");
       
       redDots: __getKVPV11()?.status?.().redDots ?? [],
       
-      pending: [...S.pending].map(__captureESMFunction((__esmLocal41=(([id, p]) => ({ id, at: p.at, reason: p.reason, error: p.error ?? '' }))),"")), lastError: S.lastError, allowKNB: false
+      pending: [...S.pending].map(__captureESMFunction((__esmLocal41=(([id, p]) => ({ id, at: p.at, reason: p.reason, error: p.error ?? '' }))),"")), lastError: S.lastError, allowKNB: false,
+      panelLock: { lockedIds: [...S.panelLock.lockedIds], since: S.panelLock.since || null,
+        capMs: PANEL_LOCK_CAP_MS, graceMs: PANEL_LOCK_GRACE_MS,
+        until: Number(W.__KVPV_PANEL_LOCK_UNTIL || 0) || null }
     }))),"status"),
     
     _handoff: __captureESMFunction((__esmLocal42=(() => ({ actor, taken: S.taken, definitions: [...S.definitions], pending: [...S.pending], sent: S.sent, confirmed: S.confirmed }))),"_handoff")

@@ -6864,7 +6864,7 @@ __esmLocal13=status;
 
     asyncStageNativeGraceMs: 30000,
 
-    tuVuotMaxConsecutiveFailures: Infinity, 
+    tuVuotMaxConsecutiveFailures: 3, 
 
     tuVuotMaxRejectedEntries: Infinity, 
 
@@ -7112,7 +7112,7 @@ __esmLocal86=tvWin;
 
       tvLock(reject?'Thử vào ải không thành công '+max+' lần':
 
-        'Thất bại liên tiếp '+max+' lần');
+        'stage_too_hard_no_exp: Thất bại liên tiếp '+max+' lần');
 
     }
 
@@ -7269,7 +7269,26 @@ __esmLocal87=tvFail;
 __esmLocal88=tuVuotObserve;
 
 
+  let qfGateDailyLogAt=0,qfGateDailyDeferred=false,qfGateDailyReason='';
+  function qfGateDaily(){
+    let g=null;try{g=window.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){g=null;}
+    if(!g||g.allow!==true||g.decision!=='clear'){
+      const out={allow:false,decision:String(g?.decision??'unknown'),
+        reason:String(g?.reason||(g?'quest_first_unfinished_quest':'quest_first_gate_unavailable')),
+        blocking:g?.blocking??null,deferred:g?.deferred??null,excluded:g?.excluded??null};
+      qfGateDailyDeferred=true;qfGateDailyReason=out.reason;
+      if(Date.now()-qfGateDailyLogAt>=30000){qfGateDailyLogAt=Date.now();
+        console.warn('[KVPV QUEST-FIRST] Tự Vượt idle deferred:',out.reason);}
+      return out;
+    }
+    qfGateDailyDeferred=false;qfGateDailyReason='';
+    return {allow:true,decision:'clear',reason:String(g.reason||'quest_first_clear')};
+  }
+
   function tuVuotIdle() {
+
+    const qf=qfGateDaily();
+    if(!qf.allow){tuVuot.reason=qf.reason;return false;}
 
     if (__getKVPV35()?.hold?.()) return false; 
     if (window.KVPV?.core?.scene?.can?.('stage')===false) return false;
@@ -7304,7 +7323,7 @@ __esmLocal88=tuVuotObserve;
 
     tuVuotSettleClear();
 
-    log('✅ Tự Vượt bật (thua '+tuVuot.failures+' / không giới hạn)');
+    log('✅ Tự Vượt bật (thua '+tuVuot.failures+' / tối đa 3 lần liên tiếp)');
 
     return true;
 
@@ -7340,9 +7359,13 @@ __esmLocal90=tuVuotStop;
 
   function tuVuotStart() {
 
-    
+    // Manual facade respects the quest-first hard rule too: there is no
+    // existing force argument, and inventing one would be a bypass. Start
+    // records intent (module stays ON, auto-resumes when clear); actual
+    // entry is blocked in tuVuotIdle + the 02 stage-auto gate.
+    const qf=qfGateDaily();
 
-    C.tuVuotMaxConsecutiveFailures=Infinity;
+    C.tuVuotMaxConsecutiveFailures=3;
 
     C.tuVuotMaxRejectedEntries=Infinity;
 
@@ -7350,7 +7373,7 @@ __esmLocal90=tuVuotStop;
 
     tuVuot.stopped=false;
 
-    tuVuot.reason='';
+    tuVuot.reason=qf.allow?'':qf.reason;
 
     tuVuot.stoppedAt=0;
 
@@ -7360,7 +7383,7 @@ __esmLocal90=tuVuotStop;
 
     asyncStagePriorityAt=0;
 
-    console.log('[TỰ VƯỢT] Da bat khong gioi han; se tiep tuc khi ranh.');
+    console.log('[TỰ VƯỢT] Da bat (toi da 3 thua lien tiep); se tiep tuc khi ranh.');
 
     return tuVuotStatus();
 
@@ -7386,7 +7409,7 @@ __esmLocal91=tuVuotStart;
 __esmLocal92=tuVuotReset;
 
 
-  function tuVuotStatus() {
+  function tuVuotStatus(print=true) {
 
     const d=tvData();
 
@@ -7400,11 +7423,14 @@ __esmLocal92=tuVuotReset;
 
       waveGate:Math.min(ENGINE_TU_VUOT_WAVE_GATE,Math.max(0,d.needed)),waveReady,
 
-      failures:tuVuot.failures,maxFailures:C.tuVuotMaxConsecutiveFailures,
+      failures:tuVuot.failures,failStreak:tuVuot.failures,maxFailures:C.tuVuotMaxConsecutiveFailures,
+
+      expPerMin:'unknown',expPerMinReason:'exp_field_unverified_no_guess',
 
       rejected:tuVuot.rejected,maxRejected:C.tuVuotMaxRejectedEntries,
 
-      locked:tuVuot.stopped,reason:tuVuot.reason,
+      locked:tuVuot.stopped,reason:tuVuot.reason,lastReason:tuVuot.reason,
+      questFirstDeferred:qfGateDailyDeferred,questFirstReason:qfGateDailyReason||null,
 
       inStage:!!tuVuot.run?.entered,
 
@@ -7438,7 +7464,7 @@ __esmLocal92=tuVuotReset;
 
         __getKVPV41()?.blocking?.()?'Dang cho ACK trang bi':'San sang khi scheduler ranh'};
 
-    console.table([ret]);return ret;
+    if(print!==false)console.table([ret]);return ret;
 
   }
 __esmLocal93=tuVuotStatus;
@@ -13306,7 +13332,7 @@ __esmLocal293=dispatchFixedWindowV102;
 
     // unlimited by default, both still use native ACK/retry pacing.
 
-    if (C.asyncStagePriority && C.enableTuVuot && !tuVuot.stopped && !inMission()) {
+    if (C.asyncStagePriority && C.enableTuVuot && !tuVuot.stopped && !inMission() && qfGateDaily().allow) {
 
       const spacing=Math.max(30000, Number(C.asyncStagePrioritySpacingMs)||90000);
 
@@ -14296,7 +14322,7 @@ __esmLocal327=status;
 
       HongHoangMode:C.enableHongHoang?'Ưu tiên 1: chỉ Rương Tiên Pháp':'đã tắt',
 
-      TuVuot:`Thua ${tuVuot.failures} lần (không giới hạn); lỗi vào ${tuVuot.rejected} lần (không giới hạn); dừng=${tuVuot.stopped||!C.enableTuVuot}` ,
+      TuVuot:`Thua ${tuVuot.failures} lần (tối đa 3 liên tiếp); lỗi vào ${tuVuot.rejected} lần; dừng=${tuVuot.stopped||!C.enableTuVuot}` ,
 
       LichSuKien:C.enableEventSchedule?`Bật; ${EVENT_SCHEDULE.length} loại sự kiện, KVPV_DAILY.lich()`:'tắt',
 
@@ -14416,6 +14442,22 @@ __esmLocal333=lichDay;
   try {storage=W.sessionStorage||null;} catch(_){__getKVPV94()?.diagnostics?.record(_);}
 
   let locked=false,reason='',blockedWrites=0,changes=0;
+  let qfGateGuardLogAt=0,qfGateGuardDeferred=false,qfGateGuardReason='';
+  function qfGateGuard(){
+    let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){g=null;}
+    if(!g||g.allow!==true||g.decision!=='clear'){
+      const out={allow:false,decision:String(g?.decision??'unknown'),
+        reason:String(g?.reason||(g?'quest_first_unfinished_quest':'quest_first_gate_unavailable')),
+        blocking:g?.blocking??null,deferred:g?.deferred??null,excluded:g?.excluded??null};
+      qfGateGuardDeferred=true;qfGateGuardReason=out.reason;
+      if(Date.now()-qfGateGuardLogAt>=30000){qfGateGuardLogAt=Date.now();
+        console.warn('[KVPV QUEST-FIRST] tuVuotStart guard deferred:',out.reason);}
+      return out;
+    }
+    qfGateGuardDeferred=false;qfGateGuardReason='';
+    return {allow:true,decision:'clear',reason:String(g.reason||'quest_first_clear')};
+  }
+
 
   try {locked=storage?.getItem(storageKey)==='1';} catch(_){__getKVPV94()?.diagnostics?.record(_);}
 
@@ -14489,7 +14531,9 @@ __esmLocal358=resume;
 
   function status(){return {version:'10.5.1',installed:true,locked,enabled:cfg.enableTuVuot===true,
 
-    reason,blockedWrites,changes,persistsInTab:!!storage};}
+    reason:qfGateGuardDeferred?qfGateGuardReason:reason,lastReason:qfGateGuardDeferred?qfGateGuardReason:reason,
+    questFirstDeferred:qfGateGuardDeferred,questFirstReason:qfGateGuardReason||null,
+    blockedWrites,changes,persistsInTab:!!storage};}
 __esmLocal359=status;
 
 
@@ -14499,7 +14543,7 @@ __esmLocal359=status;
   D.tuVuotStop=__captureESMFunction((__esmLocal360=(function(...args){pause('KVPV_DAILY.tuVuotStop');return nativeStop.apply(this,args);})),"tuVuotStop");
   D.tuVuotStop.__kvpvStageGuardNative=nativeStop;
 
-  D.tuVuotStart=__captureESMFunction((__esmLocal361=(function(...args){if(__getKVPV24()?.stageAllowed?.()===false){pause('Manager giữ dừng tự vượt');return nativeStop.apply(this,[]);}resume('KVPV_DAILY.tuVuotStart');return nativeStart.apply(this,args);})),"tuVuotStart");
+  D.tuVuotStart=__captureESMFunction((__esmLocal361=(function(...args){if(__getKVPV24()?.stageAllowed?.()===false){pause('Manager giữ dừng tự vượt');return nativeStop.apply(this,[]);}const qf=qfGateGuard();resume(qf.allow?'KVPV_DAILY.tuVuotStart':qf.reason);return nativeStart.apply(this,args);})),"tuVuotStart");
   D.tuVuotStart.__kvpvStageGuardNative=nativeStart;
 
   // tuVuotReset also reenables the native auto; it is an explicit manual command.
@@ -14508,7 +14552,7 @@ __esmLocal359=status;
 
     const reset=D.tuVuotReset.__kvpvStageGuardNative||D.tuVuotReset;
 
-    D.tuVuotReset=__captureESMFunction((__esmLocal362=(function(...args){if(__getKVPV24()?.stageAllowed?.()===false){pause('Manager giữ dừng tự vượt');return nativeStop.apply(this,[]);}resume('KVPV_DAILY.tuVuotReset');return reset.apply(this,args);})),"tuVuotReset");
+    D.tuVuotReset=__captureESMFunction((__esmLocal362=(function(...args){if(__getKVPV24()?.stageAllowed?.()===false){pause('Manager giữ dừng tự vượt');return nativeStop.apply(this,[]);}const qf=qfGateGuard();resume(qf.allow?'KVPV_DAILY.tuVuotReset':qf.reason);return reset.apply(this,args);})),"tuVuotReset");
     D.tuVuotReset.__kvpvStageGuardNative=reset;
 
   }
@@ -18925,9 +18969,13 @@ __esmLocal825=openCoBao;
 
     if(!goodInt(q.actionId)||S.navKey===key)return false;
 
-    if(q.actionId===46&&!C.autoNavigateToTuVuotForOtherQuests){
+    // Quest-first: action 21 (Linh Lung) and 46 (Thiên Quan/Tự Vượt) are
+    // far-ring entry navigation. Never follow them from quest navigation,
+    // regardless of autoNavigateToTuVuotForOtherQuests.
+    if(q.actionId===21||q.actionId===46){
 
-      S.navKey=key;console.warn('[V8.6.4] Nhiem vu tiep theo can Tu Vuot, da de nghi dung rieng:',q);return false;
+      S.navKey=key;S.lastReason='quest_first_excluded_action_'+q.actionId;
+      console.warn('[KVPV QUEST-FIRST] followNextQuest excluded action',q.actionId,q);return false;
 
     }
 
@@ -22160,6 +22208,22 @@ watch(false);return true;},version:'V1'};
    attempts:new Map(),claimed:new Set(),firstSeen:new Map(),lastQuest:'',lastFloor:null,
    pending:null,seenInScene:false,route:'idle'};
  const now=__captureESMFunction((__esmLocal1095=(()=>Date.now())),"now");
+  let qfGate873LogAt=0,qfGate873Deferred=false,qfGate873Reason='';
+  function qfGate873(){
+    let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){g=null;}
+    if(!g||g.allow!==true||g.decision!=='clear'){
+      const out={allow:false,decision:String(g?.decision??'unknown'),
+        reason:String(g?.reason||(g?'quest_first_unfinished_quest':'quest_first_gate_unavailable')),
+        blocking:g?.blocking??null,deferred:g?.deferred??null,excluded:g?.excluded??null};
+      qfGate873Deferred=true;qfGate873Reason=out.reason;
+      if(Date.now()-qfGate873LogAt>=30000){qfGate873LogAt=Date.now();
+        console.warn('[KVPV QUEST-FIRST] Linh Lung quest engine deferred:',out.reason);}
+      return out;
+    }
+    qfGate873Deferred=false;qfGate873Reason='';
+    return {allow:true,decision:'clear',reason:String(g.reason||'quest_first_clear')};
+  }
+
  const norm=__captureESMFunction((__esmLocal1096=(t=>String(t??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[đĐ]/g,'d').toLowerCase())),"norm");
  const integer=__captureESMFunction((__esmLocal1097=(x=>Number.isSafeInteger(Number(x))?Number(x):null)),"integer");
  const floorFromName=__captureESMFunction((__esmLocal1098=(n=>{const m=/linh\s*lung\s*thap\s*(?:tang|lau)\s*(\d{1,4})/.exec(norm(n));return m?Number(m[1]):null;})),"floorFromName");
@@ -22217,7 +22281,13 @@ __esmLocal1110=log;
    const attemptKey=q.id+'|'+next;
    const attempts=S.attempts.get(attemptKey)||0;
    const busy=typeof __getKVPV93()?.busy==='function' && __getKVPV93().busy();
-   const ready=!!C.enabled&&!!C.autoChallenge&&q.state!==2&&stateReady&&
+   const powerRaw=Number(_Ba?._qo?._Ro?.ins?.fight);
+   const power=Number.isFinite(powerRaw)&&powerRaw>0?powerRaw:null;
+   const recommendedRaw=Number(row?.[6]);
+   const recommended=Number.isFinite(recommendedRaw)&&recommendedRaw>0?recommendedRaw:null;
+   const powerBlocked=power!==null&&recommended!==null&&power<recommended;
+   const qf=qfGate873();
+   const ready=qf.allow&&!powerBlocked&&!!C.enabled&&!!C.autoChallenge&&q.state!==2&&stateReady&&
 
      current<target&&Number.isSafeInteger(sceneId)&&sceneId>0&&
 
@@ -22227,7 +22297,10 @@ __esmLocal1110=log;
 
      attempts<C.maxRetriesPerFloor&&total<C.maxActionsPerQuest;
 
-   let reason= !stateReady?'Chua co du lieu finishLevel/copyData tu server':
+   let reason= !qf.allow?qf.reason:
+     powerBlocked?'linh_lung_power_gate power='+power+' recommended='+recommended+' floor='+next+' mode=challenge':
+
+     !stateReady?'Chua co du lieu finishLevel/copyData tu server':
 
      current>=target?'Da dat tang muc tieu, cho server cap nhat quest':
 
@@ -22257,7 +22330,7 @@ __esmLocal1110=log;
 
    const signature=JSON.stringify([q.id,q.state,q.progress,current,next,sceneId]);
 
-   return {type:'linhlung',task:q,actorId:String(actor()??''),target,current,next,sceneId,
+   return {type:'linhlung',task:q,actorId:String(actor()??''),target,current,next,sceneId,power,recommended,powerBlocked,
 
      stateReady,attempts,total,ready,reason,signature,daily};
 
@@ -22336,6 +22409,8 @@ __esmLocal1118=refresh;
 
  function open(p){
 
+   const qf=qfGate873();
+   if(!qf.allow){S.lastReason=qf.reason;return;}
    if(!C.enabled||!C.autoOpen||!p?.task||p?.task?.state===2||!common()||inBattle()||
 
       D.quickState?.()?.job!=='rảnh'||now()-S.lastOpen<C.openCooldownMs)return;
@@ -22352,6 +22427,8 @@ __esmLocal1119=open;
 
  function runFloor(expected){
 
+   const qf=qfGate873();
+   if(!qf.allow){S.lastReason=qf.reason;throw Error(qf.reason);}
    // Upgrade queue is marked busy already: don't call upgrades.busy() here.
 
    // Independently revalidate scene, task, server floor and the intended map.
@@ -28900,9 +28977,25 @@ __esmLocal1602=start;
 __esmLocal1603=stop;
 
 
+ let qfGateNativeAutoLogAt=0,qfGateNativeAutoDeferred=false,qfGateNativeAutoReason='';
+ function qfGateNativeAuto(){
+  let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){g=null;}
+  if(!g||g.allow!==true||g.decision!=='clear'){
+   const out={allow:false,decision:String(g?.decision??'unknown'),
+    reason:String(g?.reason||(g?'quest_first_unfinished_quest':'quest_first_gate_unavailable')),
+    blocking:g?.blocking??null,deferred:g?.deferred??null,excluded:g?.excluded??null};
+   qfGateNativeAutoDeferred=true;qfGateNativeAutoReason=out.reason;
+   if(Date.now()-qfGateNativeAutoLogAt>=30000){qfGateNativeAutoLogAt=Date.now();
+    console.warn('[KVPV QUEST-FIRST] native auto manual deferred:',out.reason);}
+   return out;
+  }
+  qfGateNativeAutoDeferred=false;qfGateNativeAutoReason='';
+  return {allow:true,decision:'clear',reason:String(g.reason||'quest_first_clear')};
+ }
   function enableNativeAuto(value){
 
     if(typeof value!=='boolean')throw new TypeError('Dung true hoac false');
+    if(value===true){const qf=qfGateNativeAuto();if(!qf.allow)throw Error(qf.reason);}
 
     if(!authorized())throw new Error('Sai acc/frame hoac da doi nhan vat; khong bat native auto');
 
@@ -30292,7 +30385,7 @@ return v91?.resume?.();}});
 
     startFloor:null,enteredInstance:false,pausedUntil:0,cooldownRounds:0,pauseReason:'',
     scopeKind:null,scopeMismatchSince:0,scopeMismatchMs:0,scopeGuardReason:'idle',
-    maxEntries:Infinity,entries:0};
+    maxEntries:Infinity,entries:0,powerGate:null,lastPowerGateLogAt:0,lastPowerGateKey:''};
 
   const now=__captureESMFunction((__esmLocal1727=(()=>Date.now())),"now"),n=__captureESMFunction((__esmLocal1728=(x=>{const v=Number(x);return Number.isSafeInteger(v)?v:null;})),"n");
 
@@ -30330,6 +30423,83 @@ return v91?.resume?.();}});
 
   }
 __esmLocal1737=log;
+  let qfGateTowerLogAt=0,qfGateTowerDeferred=false,qfGateTowerReason='';
+  function qfGateTower(){
+    let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){g=null;}
+    if(!g||g.allow!==true||g.decision!=='clear'){
+      const out={allow:false,decision:String(g?.decision??'unknown'),
+        reason:String(g?.reason||(g?'quest_first_unfinished_quest':'quest_first_gate_unavailable')),
+        blocking:g?.blocking??null,deferred:g?.deferred??null,excluded:g?.excluded??null};
+      qfGateTowerDeferred=true;qfGateTowerReason=out.reason;
+      if(Date.now()-qfGateTowerLogAt>=30000){qfGateTowerLogAt=Date.now();
+        console.warn('[KVPV QUEST-FIRST] Linh Lung tower deferred:',out.reason);}
+      return out;
+    }
+    qfGateTowerDeferred=false;qfGateTowerReason='';
+    return {allow:true,decision:'clear',reason:String(g.reason||'quest_first_clear')};
+  }
+
+  // Power gate (Abigail live 2026-12-17: entered at power 90660M vs
+  // recommended 299045M). power=_Ba._qo._Ro.ins.fight, recommended is
+  // cfg[floor][6]. Unknown power/recommended never blocks (no guessing);
+  // known power below recommended always blocks auto-entry.
+  function powerNow(){const v=Number(_Ba?._qo?._Ro?.ins?.fight);
+
+    return Number.isFinite(v)&&v>0?v:null;}
+
+  function recommendedFor(f){const v=Number(configFloor(f)?.[6]);
+
+    return Number.isFinite(v)&&v>0?v:null;}
+
+  function hpPctNow(){
+
+    try{const role=_C?._Ba?.instance?.getRole?.(Number(readActor()));
+
+      const hp=role?.property?.get?.('hp');
+
+      if(Array.isArray(hp)&&Number(hp[1])>0)return Number(hp[0])*100/Number(hp[1]);
+
+    }catch(_){}
+
+    return null;
+
+  }
+
+  function powerGateFor(f,mode){
+
+    const power=powerNow(),recommended=recommendedFor(f);
+
+    const blocked=power!==null&&recommended!==null&&power<recommended;
+
+    return {blocked,power,recommended,
+
+      ratio:power!==null&&recommended!==null?power/recommended:null,
+
+      floor:f??null,mode:mode||'replay',
+
+      reason:blocked?'linh_lung_power_gate':(power===null||recommended===null?'power_gate_unknown':'power_gate_ok')};
+
+  }
+
+  function logPowerGate(gate){
+
+    S.powerGate=gate;
+
+    const key=gate.floor+'|'+gate.mode+'|'+gate.power+'|'+gate.recommended;
+
+    if(key===S.lastPowerGateKey&&now()-S.lastPowerGateLogAt<30000)return;
+
+    S.lastPowerGateKey=key;S.lastPowerGateLogAt=now();
+
+    console.warn('[KVPV LINH LUNG] linh_lung_power_gate power='+gate.power+
+
+      ' recommended='+gate.recommended+' floor='+gate.floor+' mode='+gate.mode+
+
+      ' ratio='+(gate.ratio===null?'unknown':gate.ratio.toFixed(3)));
+
+    log('linh_lung_power_gate',gate);
+
+  }
 
 
   function floor(){
@@ -30355,6 +30525,10 @@ __esmLocal1737=log;
       (max===null||next<=max),maxFloor:max,
 
       replay,replaySceneId,hasReplay:replay>=1&&replayConfig!=null&&replaySceneId!==null&&replaySceneId>0,
+
+      power:powerNow(),recommended:recommendedFor(next),
+
+      replayRecommended:recommendedFor(replay),
 
       pendingNormal:[...d[1]],pendingLarge:[...d[2]],
 
@@ -30490,13 +30664,32 @@ __esmLocal1744=actorOK;
   }
 
 
-  function safeToEnter(){
+  function safeToEnter(p){
 
     if(!common()||mission()||arena())return false;
+
+    if(_Ba?._rJ?._O$?.ins?.isDead===true)return false;
+
+    const hpPct=hpPctNow();
+
+    if(hpPct!==null&&hpPct<=35)return false;
 
     if(inOtherJob())return false;
 
     if(__getKVPV93()?.busy?.()===true)return false;
+
+    // Quest-first entry gate only when a floor plan is supplied, so reward
+    // claims / finishing the current floor are not blocked.
+    if(p&&p.ready&&!qfGateTower().allow){S.reason=qfGateTowerReason;return false;}
+    // Entry gate only when a floor plan is supplied, so reward claims in
+    // tick() (safeToEnter() with no plan) are not blocked by low power.
+    if(p&&p.ready){
+
+      const gate=powerGateFor(p.replay,'replay');S.powerGate=gate;
+
+      if(gate.blocked){logPowerGate(gate);return false;}
+
+    }
 
     return true;
 
@@ -30590,6 +30783,9 @@ __esmLocal1749=checkClaim;
 
   function sendFloor(p){
 
+    const qf=qfGateTower();
+    if(!qf.allow){S.phase='quest-first-deferred';S.reason=qf.reason;S.nextAt=now()+15000;return;}
+
     if(!p.hasReplay){S.phase='waiting-new-floor';S.reason='No cleared floor to replay';S.nextAt=now()+60000;return;}
 
     if(S.targetFloor!==null&&p.current>=S.targetFloor){S.phase='target-reached';S.reason='Target reached; monitoring';S.nextAt=now()+30000;return;}
@@ -30602,7 +30798,17 @@ __esmLocal1749=checkClaim;
 
     }
 
-    if(!safeToEnter())return;
+    const gate=powerGateFor(p.replay,'replay');S.powerGate=gate;
+
+    if(gate.blocked){
+
+      S.phase='power-gate';S.reason='linh_lung_power_gate';
+
+      S.nextAt=now()+60000;logPowerGate(gate);return;
+
+    }
+
+    if(!safeToEnter(p))return;
 
     const rpc=native();if(typeof rpc?.rqEtScene!=='function')return error('Native rqEtScene unavailable');
 
@@ -30806,6 +31012,11 @@ __esmLocal1753=followFloor;
 
     if(!p.hasReplay){S.phase='waiting-new-floor';S.reason='No cleared floor to replay';S.nextAt=now()+60000;return;}
 
+    // Finish current floor/claim first (above); no next/replay entry while
+    // quest-first blocked. Tower stays enabled for when the gate clears.
+    const qf=qfGateTower();
+    if(!qf.allow){S.phase='quest-first-deferred';S.reason=qf.reason;S.nextAt=now()+15000;return;}
+
     sendFloor(p);
 
   }
@@ -30817,6 +31028,9 @@ __esmLocal1754=tick;
   function start(options={}){
 
     if(S.enabled)return status();
+
+    const qf=qfGateTower();
+    if(!qf.allow){S.phase='quest-first-deferred';S.reason=qf.reason;return status();}
 
     if(!options||typeof options!=='object')options={targetFloor:options};
 
@@ -30894,7 +31108,9 @@ __esmLocal1755=start;
 
     const o={installed:true,version:'9.2.3',active:S.enabled,actorId:S.actorId,
 
-      phase:S.phase,reason:S.reason,highestFloor:p.current??null,
+      phase:S.phase,reason:S.reason,lastReason:S.reason,
+      questFirstDeferred:qfGateTowerDeferred,questFirstReason:qfGateTowerReason||null,
+      highestFloor:p.current??null,
 
       nextFloor:p.next??null,replayFloor:p.replay??null,sceneId:p.replaySceneId??p.sceneId??null,
 
@@ -30930,7 +31146,19 @@ __esmLocal1755=start;
       scopeGuardGraceMs:C.scopeGuardGraceMs,scopeGuardReason:S.scopeGuardReason||'idle',
       scopeGuardActive:S.phase==='fighting'&&!!S.pending,
 
-      lastError:S.lastError||null,allowedToEnter:safeToEnter(),revisit:S.revisit??null,
+      lastError:S.lastError||null,allowedToEnter:safeToEnter(p.ready?p:null),revisit:S.revisit??null,
+
+      power:p.power??powerNow(),recommended:p.recommended??null,
+
+      replayRecommended:p.replayRecommended??null,
+
+      ratio:(p.power!=null&&p.replayRecommended)?p.power/p.replayRecommended:null,
+
+      powerGate:p.ready?powerGateFor(p.replay,'replay'):S.powerGate,
+
+      entryDecision:qfGateTowerDeferred?'blocked_quest_first':(p.ready?(powerGateFor(p.replay,'replay').blocked?'blocked_power_gate':'allowed'):'unknown'),
+
+      entryReason:qfGateTowerDeferred?qfGateTowerReason:(p.ready?powerGateFor(p.replay,'replay').reason:'floor_not_ready'),
 
       currentScene:typeof _Ba!=='undefined'?_Ba?._$a?.SceneUtil?.curScene:null};
 
@@ -30942,6 +31170,8 @@ __esmLocal1757=status;
   // Opt-in: reload an already cleared floor to fight it again for its chest.
   // This does not touch the upward-only auto-climb state machine.
   function revisitFloor(value){
+    const qf=qfGateTower();
+    if(!qf.allow){S.reason=qf.reason;return status();}
     if(!S.enabled)throw Error('Start the Tower first');
     if(!actorOK())throw Error('Actor/session changed');
     if(_Ba?._rJ?._O$?.ins?.isDead===true)throw Error('Character is dead');
@@ -30952,6 +31182,10 @@ __esmLocal1757=status;
     if(f>p.current)throw Error('Revisit floor must be at or below current floor');
     const cfg=configFloor(f),sceneId=n(cfg?.[0]);
     if(cfg===null||sceneId===null)throw Error('No scene config for floor '+f);
+    const gate=powerGateFor(f,'replay');S.powerGate=gate;
+
+    if(gate.blocked){S.reason='linh_lung_power_gate';logPowerGate(gate);return status();}
+
     if(Date.now()-S.lastRevisitAt<5000){S.reason='Revisit throttled';return status();}
     const rpc=native();
     if(typeof rpc?.rqEtScene!=='function')throw Error('Native rqEtScene unavailable');
@@ -31018,6 +31252,22 @@ return {version:'9.2.3',tower:tower.status(false),previous:legacy?.status?.()};}
    autoTower:false,towerInitialized:false};
 
  const validActor=__captureESMFunction((__esmLocal1778=(()=>actor()===state.actorId && !!state.actorId)),"validActor");
+ let qfGateAlwaysLogAt=0,qfGateAlwaysDeferred=false,qfGateAlwaysReason='';
+ function qfGateAlways(){
+  let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){g=null;}
+  if(!g||g.allow!==true||g.decision!=='clear'){
+   const out={allow:false,decision:String(g?.decision??'unknown'),
+    reason:String(g?.reason||(g?'quest_first_unfinished_quest':'quest_first_gate_unavailable')),
+    blocking:g?.blocking??null,deferred:g?.deferred??null,excluded:g?.excluded??null};
+   qfGateAlwaysDeferred=true;qfGateAlwaysReason=out.reason;
+   if(Date.now()-qfGateAlwaysLogAt>=30000){qfGateAlwaysLogAt=Date.now();
+    console.warn('[KVPV QUEST-FIRST] ALWAYS923 monitor deferred:',out.reason);}
+   return out;
+  }
+  qfGateAlwaysDeferred=false;qfGateAlwaysReason='';
+  return {allow:true,decision:'clear',reason:String(g.reason||'quest_first_clear')};
+ }
+
 
  
 
@@ -31035,7 +31285,8 @@ return {version:'9.2.3',tower:tower.status(false),previous:legacy?.status?.()};}
 
       pageVisible:document.visibilityState==='visible',
 
-     lastMessage:state.lastMessage,
+     lastMessage:state.lastMessage,lastReason:qfGateAlwaysDeferred?qfGateAlwaysReason:state.lastMessage,
+     questFirstDeferred:qfGateAlwaysDeferred,questFirstReason:qfGateAlwaysReason||null,
 
      note:'Runs while page is open and JS is executing; cannot force browser focus or reduce server latency.'};
 
@@ -31069,6 +31320,9 @@ __esmLocal1779=report;
 
    if(!state.actorId)return;
 
+   const qf=qfGateAlways();
+   if(!qf.allow){state.lastMessage=qf.reason;return;}
+
    try {
 
      t.start({autoClaim:true,exclusiveDaily:true});
@@ -31094,6 +31348,7 @@ __esmLocal1780=monitor;
    if(!state.actorId)throw Error('Choose game-frame after entering character');
 
    state.autoTower=options.autoTower!==false;
+   if(state.autoTower){const qf=qfGateAlways();if(!qf.allow)state.lastMessage=qf.reason;}
 
    state.enabled=true;state.startedAt=Date.now();state.lastMessage='Starting';
 
@@ -31198,6 +31453,21 @@ D.config.enableTinhThan=false;D.config.autoTeam=false;return S();},
 
   const oldQuest=__captureESMFunction((__esmLocal1790=(()=>__getKVPV122()?.config)),"oldQuest");
 
+ let qfGateManual925LogAt=0,qfGateManual925Deferred=false,qfGateManual925Reason='';
+ function qfGateManual925(){
+  let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){g=null;}
+  if(!g||g.allow!==true||g.decision!=='clear'){
+   const out={allow:false,decision:String(g?.decision??'unknown'),
+    reason:String(g?.reason||(g?'quest_first_unfinished_quest':'quest_first_gate_unavailable')),
+    blocking:g?.blocking??null,deferred:g?.deferred??null,excluded:g?.excluded??null};
+   qfGateManual925Deferred=true;qfGateManual925Reason=out.reason;
+   if(Date.now()-qfGateManual925LogAt>=30000){qfGateManual925LogAt=Date.now();
+    console.warn('[KVPV QUEST-FIRST] TOWER_MANUAL925 deferred:',out.reason);}
+   return out;
+  }
+  qfGateManual925Deferred=false;qfGateManual925Reason='';
+  return {allow:true,decision:'clear',reason:String(g.reason||'quest_first_clear')};
+ }
   const ensureManual=__captureESMFunction((__esmLocal1791=(()=>{
 
     const q=oldQuest();
@@ -31220,7 +31490,9 @@ D.config.enableTinhThan=false;D.config.autoTeam=false;return S();},
 
     continuousMonitor:__getKVPV0()?.status?.()?.running??false,
 
-    continuousAutoTower:__getKVPV0()?.status?.()?.autoTower??null
+    continuousAutoTower:__getKVPV0()?.status?.()?.autoTower??null,
+    questFirstDeferred:qfGateManual925Deferred,questFirstReason:qfGateManual925Reason||null,
+    reason:qfGateManual925Reason||null,lastReason:qfGateManual925Reason||null
 
   }))),"status");
 
@@ -31233,6 +31505,9 @@ __esmLocal1793=__captureESMMethod(this,"start","init");
 
 
       ensureManual();
+
+      const qf=qfGateManual925();
+      if(!qf.allow)return {...status(),ok:false,reason:qf.reason};
 
       if(!tower()?.start)throw Error('Tower unavailable in game-frame');
 
@@ -31515,6 +31790,21 @@ const d=D();if(d?.config){d.config.enableTienDuyen=false;d.config.enableTinhThan
   }
 
   const cfg = daily.config;
+ let qfGateTuVuotLogAt=0,qfGateTuVuotDeferred=false,qfGateTuVuotReason='';
+ function qfGateTuVuot(){
+  let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){g=null;}
+  if(!g||g.allow!==true||g.decision!=='clear'){
+   const out={allow:false,decision:String(g?.decision??'unknown'),
+    reason:String(g?.reason||(g?'quest_first_unfinished_quest':'quest_first_gate_unavailable')),
+    blocking:g?.blocking??null,deferred:g?.deferred??null,excluded:g?.excluded??null};
+   qfGateTuVuotDeferred=true;qfGateTuVuotReason=out.reason;
+   if(Date.now()-qfGateTuVuotLogAt>=30000){qfGateTuVuotLogAt=Date.now();
+    console.warn('[KVPV QUEST-FIRST] KVPV_TU_VUOT deferred:',out.reason);}
+   return out;
+  }
+  qfGateTuVuotDeferred=false;qfGateTuVuotReason='';
+  return {allow:true,decision:'clear',reason:String(g.reason||'quest_first_clear')};
+ }
 
   const native = __captureESMFunction((__esmLocal1802=(() => _Ba?._Co?._Mo?.ins)),"native");
 
@@ -31551,6 +31841,8 @@ const d=D();if(d?.config){d.config.enableTienDuyen=false;d.config.enableTinhThan
         ? cfg.tuVuotMaxRejectedEntries : 'vo han',
 
       nativeAuto: !!native()?.auto,
+      questFirstDeferred:qfGateTuVuotDeferred,questFirstReason:qfGateTuVuotReason||null,
+      lastReason:qfGateTuVuotReason||stage.reason||null,
 
       currentJob: daily.quickState?.().job ?? null
 
@@ -31569,8 +31861,9 @@ __esmLocal1804=status;
   function start() {
 
     checkOwner();
+    const qf=qfGateTuVuot();
 
-    cfg.tuVuotMaxConsecutiveFailures = Infinity;
+    cfg.tuVuotMaxConsecutiveFailures = 3;
 
     cfg.tuVuotMaxRejectedEntries = Infinity;
 
@@ -31590,13 +31883,13 @@ __esmLocal1804=status;
 
     cfg.enableTuVuot = true;
 
-    
+    if(qf.allow){
+      try { __getKVPV1()?.resumeStage?.(); }
+      catch (e) { console.warn('[TU VUOT V3.3] Async resume:', e); }
+    }
 
-    try { __getKVPV1()?.resumeStage?.(); }
-
-    catch (e) { console.warn('[TU VUOT V3.3] Async resume:', e); }
-
-    console.log('[TU VUOT V3.3] Bat khong gioi han; doi scheduler khi ranh');
+    console.log(qf.allow?'[TU VUOT V3.3] Bat (toi da 3 thua lien tiep); doi scheduler khi ranh'
+      :'[KVPV QUEST-FIRST] KVPV_TU_VUOT deferred: '+qf.reason);
 
     return status();
 
@@ -32275,11 +32568,13 @@ __esmLocal1851=maResetAfterReview;
 
   const mailModel=_Ba?._dYt?._rpn?.ins,mailRPC=_Ba?._dYt?._pYt?.ins;
 
-  const mailCfg={enabled:true,pollMs:20000,refreshMs:120000,ackTimeoutMs:20000};
+  // Disabled duplicate: 01-red-dot-module is the sole mail owner now.
+  // Status API stays readable; this loop must never send getAwardAll again.
+  const mailCfg={enabled:false,pollMs:20000,refreshMs:120000,ackTimeoutMs:20000};
 
   const mail={running:false,halted:false,checks:0,requests:0,confirmed:0,refreshes:0,
 
-    lastRefresh:0,lastSignature:'',pending:false,reason:'Waiting',lastError:''};
+    lastRefresh:0,lastSignature:'',pending:false,reason:'disabled_duplicate_mail_owner_01_red_dot',lastError:''};
 
   function attachments(){
 
@@ -32433,7 +32728,7 @@ __esmLocal1862=mailStatus;
 
     setPollMs:__captureESMFunction((__esmLocal1865=(async n=>{n=Number(n);if(!Number.isFinite(n)||n<5000||n>300000)throw Error('5000..300000ms');mailCfg.pollMs=n;return mailStatus();})),"setPollMs"),
 
-    setEnabled:__captureESMFunction((__esmLocal1866=(async on=>{if(on && mail.halted)throw Error('Review uncertain mail before resetAfterReview');mailCfg.enabled=!!on;return mailStatus();})),"setEnabled"),
+    setEnabled:__captureESMFunction((__esmLocal1866=(async on=>{mailCfg.enabled=false;mail.reason='disabled_duplicate_mail_owner_01_red_dot';return mailStatus();})),"setEnabled"),
 
     resetAfterReview:__captureESMFunction((__esmLocal1867=(async()=>{if(mail.running)throw Error('Mail pending');mail.halted=false;mailCfg.enabled=false;mail.reason='Review reset; enable manually';return mailStatus();})),"resetAfterReview"),
 
@@ -32449,6 +32744,21 @@ __esmLocal1862=mailStatus;
 
   // Async control facade gives callers an awaitable completion result without RPC spam.
 
+ let qfGateAsyncStageLogAt=0,qfGateAsyncStageDeferred=false,qfGateAsyncStageReason='';
+ function qfGateAsyncStage(){
+  let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){g=null;}
+  if(!g||g.allow!==true||g.decision!=='clear'){
+   const out={allow:false,decision:String(g?.decision??'unknown'),
+    reason:String(g?.reason||(g?'quest_first_unfinished_quest':'quest_first_gate_unavailable')),
+    blocking:g?.blocking??null,deferred:g?.deferred??null,excluded:g?.excluded??null};
+   qfGateAsyncStageDeferred=true;qfGateAsyncStageReason=out.reason;
+   if(Date.now()-qfGateAsyncStageLogAt>=30000){qfGateAsyncStageLogAt=Date.now();
+    console.warn('[KVPV QUEST-FIRST] KVPV_TU_VUOT_ASYNC deferred:',out.reason);}
+   return out;
+  }
+  qfGateAsyncStageDeferred=false;qfGateAsyncStageReason='';
+  return {allow:true,decision:'clear',reason:String(g.reason||'quest_first_clear')};
+ }
   const stageAPI={
 
     async start(){
@@ -32457,9 +32767,11 @@ __esmLocal1869=__captureESMMethod(this,"start","init");
 
       if(!valid())throw Error('Actor changed');
 
+      const qf=qfGateAsyncStage();
+
       const d=daily.config;
 
-      d.tuVuotMaxConsecutiveFailures=Infinity;
+      d.tuVuotMaxConsecutiveFailures=3;
 
       d.tuVuotMaxRejectedEntries=Infinity;
 
@@ -32473,7 +32785,7 @@ __esmLocal1869=__captureESMMethod(this,"start","init");
 
       d.enableTuVuot=true;
 
-      __getKVPV1()?.resumeStage?.();
+      if(qf.allow)__getKVPV1()?.resumeStage?.();
 
       await Promise.resolve();
 
@@ -32504,6 +32816,8 @@ __esmLocal1870=__captureESMMethod(this,"stop","init");
     status(){
 __esmLocal1871=__captureESMMethod(this,"status","init");
 return {version:'3.5 async',...daily.tuVuotStatus?.(),
+      questFirstDeferred:qfGateAsyncStageDeferred,questFirstReason:qfGateAsyncStageReason||null,
+      lastReason:qfGateAsyncStageReason||daily.tuVuotStatus?.()?.reason||null,
 
       enabled:!!daily.config.enableTuVuot,
 
@@ -32570,7 +32884,7 @@ __esmLocal1873=status;
 
   createLoop('maThan',__captureESMFunction((__esmLocal1875=(()=>maCfg.pollMs)),""),summonJob);
 
-  createLoop('mail',__captureESMFunction((__esmLocal1876=(()=>mailCfg.pollMs)),""),mailJob);
+  // Duplicate mail loop disabled (no mail loop created); 01-red-dot owns mail.
 
   console.info(TAG,'Loaded; async loops live. Smelt is OFF until explicitly enabled after reviewing eligible items.');
 
@@ -34182,7 +34496,7 @@ __esmLocal1960=stop;
 
     boss9022LeadMs:850,boss9022AfterMs:400,boss9022RiskBufferPct:8,
 
-    minOrbitLaps:0,bossSurvival:true
+    minOrbitLaps:2,bossSurvival:true,hpRetreatPct:35,hpResumePct:80
 
   });
 
@@ -34270,11 +34584,28 @@ __esmLocal1971=observe9022;
 __esmLocal1972=next9022;
 
 
-    function fight({at}){
+    function fight({at,hpPct}){
 
       const eta=next9022(at),strong=strongest(at);
 
-      return {retreat:false,predicted:false,forecastRisk:false,eta,strong};
+      const hp=Number(hpPct),retreatPct=Number(c.hpRetreatPct)||35;
+
+      // Real HP escape (Abigail live 2026-12-17: died farming, no retreat):
+      // retreat at/below the HP floor, or when a predicted 9022 hit is at
+      // least the remaining HP (strongest observed hit % >= hpPct) and due
+      // within the lead window. Far-ring FIGHT ring stays exactly 305;
+      // retreat is the existing HitRun orbit, not a ring-goal change.
+      const lowHp=Number.isFinite(hp)&&hp<=retreatPct;
+
+      const predicted=Number.isFinite(hp)&&eta!==null&&eta<=c.boss9022LeadMs&&strong>=hp;
+
+      return {retreat:lowHp||predicted,predicted,
+
+        forecastRisk:Number.isFinite(hp)&&strong+(Number(c.damageBufferPct)||0)>=hp,
+
+        eta,strong,hpPct:Number.isFinite(hp)?hp:null,
+
+        reason:lowHp?'hp_low':predicted?'predicted_hit_ge_hp':'fight'};
 
     }
 __esmLocal1976=fight;
@@ -34349,7 +34680,11 @@ const C = {
 
   clockwise: true,
 
-  minOrbitLaps: 0,
+  minOrbitLaps: 2,
+
+  hpRetreatPct: 35,
+
+  hpResumePct: 80,
 
 
 
@@ -34461,7 +34796,7 @@ const C = {
 
     restoring:false,insideOwnMove:false,hooks:[],combatHook:null,
 
-    observedDangerRadius:0,lastError:'',events:[],missingSince:null,
+    observedDangerRadius:0,lastError:'',events:[],missingSince:null,lastDeath:null,_deathLogged:false,
 
     streakRecover:0,lastHpAt:0
 
@@ -35269,6 +35604,8 @@ function enterRetreat(c,h,t){
   }
 
 
+
+  console.log('[KVPV HP] FIGHT->RETREAT hp='+h.pct.toFixed(1)+'% boss='+S.bossId);
 
   note(
 
@@ -39063,7 +39400,7 @@ function tick(){
 
     if(h.current<=0)throw Error('Character died');
 
-    S.lastHpPct=h.pct;S.hpMax=h.max;S.lastHpAt=t;
+    S.lastHpPct=h.pct;S.hpMax=h.max;S.lastHpAt=t;if(h.current>0)S._deathLogged=false;
 
     traceBoss('sample');
 
@@ -39175,14 +39512,63 @@ function tick(){
     }
 
 
-    // No HP-regeneration retreat phase remains. Any legacy RETREAT phase
-    // resumes immediately; no heal gate, no retreat orbit, no wait timer.
-    if(S.phase==='RETREAT')S.phase='FIGHT';
+    // HP retreat is real: stay in RETREAT (existing orbit mover) until HP
+    // recovers to hpResumePct or the orbit laps are exhausted. Never force
+    // FIGHT on the next tick at low HP (that is how the character died).
+    if(S.phase==='RETREAT'){
+
+      const p=pos(c.me),b=pos(c.boss);
+
+      if(p&&b)measureOrbit(p,b);
+
+      const resumePct=Number(C.hpResumePct)||80;
+
+      const lapsNeeded=Math.max(1,Number(C.minOrbitLaps)||0);
+
+      const lapsDone=S.orbitLaps>=lapsNeeded;
+
+      if(h.pct>=resumePct||lapsDone){
+
+        console.log('[KVPV HP] RETREAT->FIGHT hp='+h.pct.toFixed(1)+
+
+          '% laps='+S.orbitLaps.toFixed(2)+' reason='+(h.pct>=resumePct?'hp_resume':'laps_exhausted'));
+
+        leaveRetreat(h.pct>=resumePct?'hp_resume':'laps_exhausted');
+
+        return;
+
+      }
+
+      if(p&&b&&(S.mover.running?.()!==true||!S.waypoint||
+
+         gap(p,S.waypoint)<=C.nearWaypoint||t-Number(S.lastMoveAt||0)>=C.repathMs)){
+
+        newWaypoint(b,p,t);sendMove(t);
+
+      }
+
+      return;
+
+    }
     return;
 
   }catch(e){
 
     S.lastError=String(e?.message||e);
+
+    // Death transition log once per death; no revive click (unverified API,
+    // revive may spend KNB). Status exposes lastDeath for the monitor.
+    if(/dead|died/i.test(S.lastError)&&!S._deathLogged){
+
+      S._deathLogged=true;
+
+      S.lastDeath={at:Date.now(),map:getScene(),hpPct:S.lastHpPct,target:S.bossId};
+
+      console.warn('[KVPV DEATH] map='+S.lastDeath.map+' hpPct='+S.lastDeath.hpPct+
+
+        ' target='+S.lastDeath.target+' phase='+S.phase);
+
+    }
 
     console.error('[HITRUN] Error:',e.stack||e);
 
@@ -39405,6 +39791,10 @@ __esmLocal2260=stop;
       lastError:S.lastError,bossId:S.bossId,
 
       bossSurvival:S._bossSurvival?.status(t)||null,
+
+      hpRetreatPct:Number(C.hpRetreatPct)||35,hpResumePct:Number(C.hpResumePct)||80,
+
+      lastDeath:S.lastDeath||null,
 
       thienQuan:S._tq112?.status?.(t)||null,
 
@@ -40024,13 +40414,29 @@ __esmLocal2287=safeStageStatus;
 __esmLocal2288=diagnose;
 
 
+ let qfGateDailyFacadeLogAt=0,qfGateDailyFacadeDeferred=false,qfGateDailyFacadeReason='';
+ function qfGateDailyFacade(){
+  let g=null;try{g=window.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){g=null;}
+  if(!g||g.allow!==true||g.decision!=='clear'){
+   const out={allow:false,decision:String(g?.decision??'unknown'),
+    reason:String(g?.reason||(g?'quest_first_unfinished_quest':'quest_first_gate_unavailable')),
+    blocking:g?.blocking??null,deferred:g?.deferred??null,excluded:g?.excluded??null};
+   qfGateDailyFacadeDeferred=true;qfGateDailyFacadeReason=out.reason;
+   if(Date.now()-qfGateDailyFacadeLogAt>=30000){qfGateDailyFacadeLogAt=Date.now();
+    console.warn('[KVPV QUEST-FIRST] KVPV.daily deferred:',out.reason);}
+   return out;
+  }
+  qfGateDailyFacadeDeferred=false;qfGateDailyFacadeReason='';
+  return {allow:true,decision:'clear',reason:String(g.reason||'quest_first_clear')};
+ }
   NS.daily=Object.freeze({version:'10.3.0',config:opts,
 
     start(){
 __esmLocal2289=__captureESMMethod(this,"start","init");
 const d=__getKVPV21();if(!d)return {ok:false,reason:'Auto Daily not ready'};
-
-      d.tuVuotStart?.();opts.tuVuotEnabled=true;return this.status();},
+      const qf=qfGateDailyFacade();
+      d.tuVuotStart?.();opts.tuVuotEnabled=true;
+      const st=this.status();return qf.allow?st:{...st,ok:false,reason:qf.reason,questFirstDeferred:true,questFirstReason:qf.reason};},
 
     stop(){
 __esmLocal2290=__captureESMMethod(this,"stop","init");

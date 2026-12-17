@@ -82,7 +82,24 @@ export function initialize(){
 
     towerOwned:same?carry.towerOwned:false,startedKey:same?carry.startedKey:null,
 
-    savedCo:same?carry.savedCo:null,stageWork:same?carry.stageWork:null,dependency:null,history:[]};
+    savedCo:same?carry.savedCo:null,stageWork:same?carry.stageWork:null,dependency:null,history:[],
+    questFirstDeferred:false,questFirstReason:'',questFirstLogAt:0};
+  // Quest-first: the Cổ Bảo fragment path must not farm Thiên Quan while
+  // other quest/task/daily/free red/mail work is unfinished.
+  function questFirstGate(){
+    let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){g=null;}
+    if(!g||g.allow!==true||g.decision!=='clear'){
+      const out={allow:false,decision:String(g?.decision??'unknown'),
+        reason:String(g?.reason||(g?'quest_first_unfinished_quest':'quest_first_gate_unavailable')),
+        blocking:g?.blocking??null,deferred:g?.deferred??null,excluded:g?.excluded??null};
+      S.questFirstDeferred=true;S.questFirstReason=out.reason;
+      if(Date.now()-S.questFirstLogAt>=30000){S.questFirstLogAt=Date.now();
+        console.warn('[KVPV QUEST-FIRST] fragment Thiên Quan deferred:',out.reason);}
+      return out;
+    }
+    S.questFirstDeferred=false;S.questFirstReason='';
+    return {allow:true,decision:'clear',reason:String(g.reason||'quest_first_clear')};
+  }
 
   const owned=__captureESMFunction((__esmLocal1=(()=>actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
 
@@ -217,6 +234,14 @@ __esmLocal14=restoreStage;
 
     S.dependency=prerequisites(p);
 
+    const qf=questFirstGate();
+    if(!qf.allow){
+      // Restore any stage flags a previous fragment run suspended, then
+      // defer: no tuVuotStart, no questFirst=false override, no entry.
+      if(S.stageWork)restoreStage();
+      note(qf.reason);return true;
+    }
+
     if(p?.step!=='missing'){restoreStage();return false;}
 
     const goals=S.dependency.missing.filter(__captureESMFunction((__esmLocal16=(x=>x.step==='clear_stage')),"")).map(__captureESMFunction((__esmLocal17=(x=>x.stage)),""));
@@ -338,7 +363,7 @@ __esmLocal20=start;
 
   W.KVPV_QUEST_GOALS=Object.freeze({start,stop,sync:tick,recognize,
 
-    status:__captureESMFunction((__esmLocal21=(()=>({enabled:S.enabled,actor,route:S.route,dependency:S.dependency,reason:S.reason,lastError:S.lastError,history:S.history.map(__captureESMFunction((__esmLocal22=(x=>({...x}))),"")),allowKNB:false}))),"status"),
+    status:__captureESMFunction((__esmLocal21=(()=>({enabled:S.enabled,actor,route:S.route,dependency:S.dependency,reason:S.reason,lastReason:S.reason,questFirstDeferred:S.questFirstDeferred,questFirstReason:S.questFirstReason||null,lastError:S.lastError,history:S.history.map(__captureESMFunction((__esmLocal22=(x=>({...x}))),"")),allowKNB:false}))),"status"),
 
     _handoff:__captureESMFunction((__esmLocal23=(()=>({actor,towerOwned:S.towerOwned,startedKey:S.startedKey,savedCo:S.savedCo,stageWork:S.stageWork}))),"_handoff")});
 

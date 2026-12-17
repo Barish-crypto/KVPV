@@ -72,6 +72,9 @@ export function initialize(){
 
   function autoPveTick(){
     if(!autoPve.enabled)return autoPveStatus();
+    // Context heartbeat rides this existing 1 s tick (throttled inside);
+    // sampled before the actor/dead gates so those states are reported too.
+    try{heartbeatSample();}catch(_){}
     const daily=__getKVPV1();
     try{
       if(!actor||actor!==String(W._Ba?._rJ?._O$?.ins?.actorId??'')||W.__KVPV_UNIVERSAL_HALTED){
@@ -86,6 +89,8 @@ export function initialize(){
       if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){autoPve.reason='user_ui_active';return autoPveStatus();}
       if(W.KVPV?.stageGuard?.isLocked?.()===true){autoPve.reason='stage_manually_paused';return autoPveStatus();}
       if(__getKVPV4()?.ownsProgression?.()===true){autoPve.reason='red_dot_progression_owner';return autoPveStatus();}
+      const questGate=farRingGate();
+      if(!questGate.allow){autoPve.reason=questGate.reason;autoPve.ownedStage=false;return autoPveStatus();}
       const eventHold=__getKVPV3()?.hold?.();
       if(eventHold){autoPve.reason='event_reservation_'+String(eventHold.key??'active');return autoPveStatus();}
       const scene=W.KVPV?.core?.scene;
@@ -124,6 +129,8 @@ export function initialize(){
     if(resumeController&&daily?.tuVuotCanRun?.()!==true){
       if(typeof daily?.tuVuotStart!=='function')return { ...autoPveStatus(), reason:'stage_controller_unavailable' };
       if(W.KVPV_EVENT_PRIORITY?.canStageNow?.('stage:auto_pve')===false)return { ...autoPveStatus(), reason:'event_stage_hold' };
+      const questGate=farRingGate();
+      if(!questGate.allow)return { ...autoPveStatus(), reason:questGate.reason };
       daily.tuVuotStart();
     }
     const schedule=__getKVPV5()?.timers?.setInterval??W.setInterval;
@@ -157,7 +164,18 @@ export function initialize(){
 
   function initializeAutoPve(){
     if(!actor||actor!==String(W._Ba?._rJ?._O$?.ins?.actorId??'')||W.__KVPV_UNIVERSAL_HALTED)return;
-    startAutoPve();
+    // Defer until remaining-work owners exist: autoPve starting in
+    // initialize before quest/daily/red owners made its first gate reads
+    // unknown and could arm stage progression ahead of quest-first.
+    let tries=0;
+    const attempt=()=>{
+      const ownersReady=!!W.KVPV_QUEST_PRIORITY&&!!__getKVPV1()&&!!__getKVPV4();
+      if(ownersReady||++tries>60){startAutoPve();return;}
+      autoPve.reason='waiting_remaining_work_owners';
+      const schedule=__getKVPV5()?.timers?.setTimeout??W.setTimeout;
+      if(typeof schedule==='function')schedule(attempt,2000);
+    };
+    attempt();
   }
 
   function blankProfile(){return {version:1,actor,updatedAt:0,contexts:[]};}
@@ -287,7 +305,10 @@ __esmLocal1=activity;
         dailyTrial:resources.dailyTrial?{...resources.dailyTrial}:null},
       goals:{...goals,
         event:goals.event?{...goals.event}:null,planner:goals.planner?{...goals.planner}:null,
-        quest:goals.quest?{...goals.quest}:null,redDot:goals.redDot?{...goals.redDot}:null},
+        quest:goals.quest?{...goals.quest,
+          task:goals.quest.task?{...goals.quest.task}:null,
+          levelGoal:goals.quest.levelGoal?{...goals.quest.levelGoal}:null}:null,
+        redDot:goals.redDot?{...goals.redDot}:null},
       blockers:(value.blockers||[]).map(item=>({...item})),
       missing:(value.missing||[]).map(item=>({...item}))};
   }
@@ -296,19 +317,46 @@ __esmLocal1=activity;
     const live=finiteOrNull(W._C?._Mn?._Cn?.currentID);
     const into=finiteOrNull(W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
     const liveOk=live!==null&&live>0,intoOk=into!==null&&into>0;
-    return {id:liveOk?live:intoOk?into:null,
+    const id=liveOk?live:intoOk?into:null;
+    // Scene proof (client audit): isCommonScene fail-opens when cfg is
+    // missing and isInMission is a sticky latch, so neither alone proves
+    // the scene. Proof = cfg exists + currentID=intoSce[0]=curSceneId +
+    // switchState 3; common/mission derive from cfg type (0/35 common),
+    // and a flag/type disagreement is a named stale anomaly.
+    let cfg=null;try{cfg=id?W._ft?._po?.ins?.getCfgById?.(id):null;}catch(_){cfg=null;}
+    const cfgType=cfg?finiteOrNull(cfg[7]):null;
+    const curSceneId=finiteOrNull(W._Ba?._$a?._yo?.ins?.curSceneId);
+    const switchState=finiteOrNull(W._Ba?._$a?.SceneUtil?.switchState??
+      W._Ba?._$a?._yo?.ins?.switchState);
+    const proof=!!cfg&&liveOk&&intoOk&&live===into&&curSceneId===into&&switchState===3;
+    const typeCommon=cfgType===0||cfgType===35;
+    const flagMission=W._Ba?._$a?._yo?.ins?.isInMission===true;
+    const anomaly=cfg&&cfgType!==null&&flagMission===typeCommon&&switchState===3
+      ?'mission_flag_stale_vs_cfg_type':null;
+    return {id,
       scene:finiteOrNull(W._Ba?._$a?.SceneUtil?.curScene),
-      common:W._Ba?._$a?.SceneUtil?.isCommonScene===true,
-      mission:W._Ba?._$a?._yo?.ins?.isInMission===true,
+      name:typeof cfg?.[1]==='string'&&cfg[1]?cfg[1]:null,
+      cfgName:typeof cfg?.[1]==='string'&&cfg[1]?cfg[1]:null,
+      cfgType,curSceneId,switchState,proof,
+      proofReason:proof?'scene_proof_ok':!cfg?'scene_cfg_missing':
+        !(liveOk&&intoOk&&live===into)?'scene_id_mismatch':
+        curSceneId!==into?'cur_scene_id_mismatch':'switch_state_not_3',
+      anomaly,
+      common:cfg&&cfgType!==null?typeCommon:
+        W._Ba?._$a?.SceneUtil?.isCommonScene===true,
+      mission:cfg&&cfgType!==null?!typeCommon:flagMission,
       source:liveOk?'currentID':intoOk?'intoSce':null};
   }
 
   function readScope(){
     let raw=null;
     try{raw=W.KVPV_FAR_SCOPE?.status?.();}catch(_){raw=null;}
-    if(!raw||typeof raw!=='object')return {inside:null,kind:null,current:null,floor:null,
+    if(!raw||typeof raw!=='object')return {inside:null,kind:null,effectiveKind:null,
+      physical:null,current:null,floor:null,
       anyMap:null,stageBossMatches:null,source:'unavailable'};
     return {inside:raw.inside===true,kind:raw.kind==null?null:textOf(raw.kind,32),
+      effectiveKind:raw.effectiveKind==null?null:textOf(raw.effectiveKind,32),
+      physical:raw.physical==null?null:textOf(raw.physical,32),
       current:finiteOrNull(raw.current),floor:finiteOrNull(raw.floor),
       anyMap:raw.anyMap===true?true:null,
       stageBossMatches:typeof raw.stageBossMatches==='boolean'?raw.stageBossMatches:null,
@@ -344,11 +392,14 @@ __esmLocal1=activity;
   }
 
   function readGoals(missing,options){
-    const out={dailyJob:null,dailyStep:null,event:null,eventSource:'not_read',
+    const out={dailyJob:null,dailyStep:null,dailyRunning:null,dailyOwner:null,
+      event:null,eventSource:'not_read',
       planner:null,quest:null,redDot:null};
     try{
       const quick=__getKVPV1()?.quickState?.();
-      if(quick){out.dailyJob=textOf(quick.job,40)||null;out.dailyStep=textOf(quick.step,40)||null;}
+      if(quick){out.dailyJob=textOf(quick.job,40)||null;out.dailyStep=textOf(quick.step,40)||null;
+        out.dailyRunning=typeof quick.running==='boolean'?quick.running:null;
+        out.dailyOwner=textOf(quick.owner,24)||null;}
       else missing.push({field:'goals.dailyJob',reason:'daily_quick_state_unavailable'});
     }catch(_){missing.push({field:'goals.dailyJob',reason:'daily_quick_state_error'});}
     // hold() có thể ghi history (60 phần tử) khi hold key đổi. Caller chỉ đọc
@@ -368,8 +419,15 @@ __esmLocal1=activity;
     }catch(_){missing.push({field:'goals.planner',reason:'progress_planner_error'});}
     try{
       const quest=W.KVPV_QUEST_PRIORITY?.status?.();
-      if(quest&&typeof quest==='object')out.quest={priority:quest.priority===true,
-        reason:textOf(quest.reason,60)};
+      if(quest&&typeof quest==='object'){
+        const task=quest.task&&typeof quest.task==='object'?{id:textOf(quest.task.id,24)||null,
+          state:finiteOrNull(quest.task.state),name:textOf(quest.task.name,80)||null,
+          action:finiteOrNull(quest.task.action)}:null;
+        const goal=quest.levelGoal&&typeof quest.levelGoal==='object'?{
+          target:finiteOrNull(quest.levelGoal.target),current:finiteOrNull(quest.levelGoal.current),
+          name:textOf(quest.levelGoal.name,80)||null}:null;
+        out.quest={priority:quest.priority===true,reason:textOf(quest.reason,60),task,levelGoal:goal};
+      }
     }catch(_){missing.push({field:'goals.quest',reason:'quest_priority_error'});}
     try{
       out.redDot={ownsProgression:__getKVPV4()?.ownsProgression?.()===true,blockingIds:null,
@@ -474,6 +532,440 @@ __esmLocal1=activity;
     analyseCache.at=at;analyseCache.actor=current;analyseCache.value=value;
     return {...value,state:cloneSnapshot(state),
       anomalies:value.anomalies.map(item=>({...item,evidence:item.evidence.slice()}))};
+  }
+
+  /* ---- Context awareness (Abigail, mandatory) -----------------------------
+   * context() là ảnh chụp đọc được liên tục: map/scene, việc/quest, mục tiêu,
+   * bản thân, vòng, chiêu thường/Tuyệt Học/Phi Phong, 5 lane companion,
+   * lease, panel đang mở, pending chấm đỏ/daily, build. Chỉ đọc field các
+   * module đã maintain (contextDiag nhẹ của 08/50) + snapshot() cache 250 ms;
+   * không gọi status() nặng (08/50/red-dot) trong đường này. Nguồn nào không
+   * đọc được thì null + missing[] kèm lý do, dòng đọc hiện "? (lý do)" —
+   * không bao giờ đoán (không mặc định vòng 305, không mặc định OUTSIDE).
+   * Heartbeat lấy mẫu trong autoPveTick sẵn có, tiết chế 5 s, ring 60,
+   * console.info khi signature đổi hoặc mỗi 30 s. Tắt: contextEngine.enabled
+   * (toàn bộ) hoặc heartbeat.setEnabled(false) (chỉ lấy mẫu/log).
+   */
+  const contextEngine={enabled:true,heartbeat:true,sampleMs:5000,logMs:30000,maxSamples:60};
+  const contextCache={at:0,actor:'',value:null};
+  const heartbeatRing=[];
+  const heartbeatState={samples:0,lastAt:0,lastLogAt:0,lastSignature:''};
+  const MAP_LABELS=Object.freeze({THIEN_QUAN:'Thiên Quan',LINH_LUNG:'Linh Lung',
+    PHU_VAN:'Phù Văn',TRU_TIEN:'Tru Tiên',EXPEDITION:'Viễn Chinh',ALL_BOSS:'Boss'});
+  const COMPANION_LABELS=Object.freeze({pet:'Linh Thú',fuwa:'Phúc Oa',ride:'Ngự Thú',
+    than_thu:'Thần Thú',mansion:'Dinh Thự'});
+  const COMPANION_KEYS=Object.freeze(['pet','fuwa','ride','than_thu','mansion']);
+  const unk=reason=>'? ('+reason+')';
+  const agoText=(at,now)=>at?Math.max(0,Math.round((now-at)/100)/10)+'s trước':null;
+  const hpOf=raw=>Array.isArray(raw)&&Number(raw[1])>0?
+    {hp:finiteOrNull(raw[0]),hpMax:finiteOrNull(raw[1]),
+     hpPct:Math.max(0,Math.min(100,Math.round(Number(raw[0])*100/Number(raw[1]))))}:
+    {hp:null,hpMax:null,hpPct:null};
+  const posOf=raw=>{const x=Number(raw?.x),y=Number(raw?.y);
+    return Number.isFinite(x)&&Number.isFinite(y)?{x:Math.round(x),y:Math.round(y)}:null;};
+
+  function heartbeatStatus(){
+    const reason=contextEngine.enabled!==true?'context_disabled':
+      contextEngine.heartbeat!==true?'heartbeat_disabled':
+      !autoPve.enabled?'auto_pve_off:'+autoPve.reason:'sampling';
+    return {enabled:contextEngine.heartbeat!==false,contextEnabled:contextEngine.enabled===true,
+      running:autoPve.enabled===true,reason,
+      sampleMs:Math.max(1000,Number(contextEngine.sampleMs)||5000),
+      samples:heartbeatRing.length,totalSamples:heartbeatState.samples,
+      lastAt:heartbeatState.lastAt||null,lastLogAt:heartbeatState.lastLogAt||null,
+      lastSignature:heartbeatState.lastSignature||null};
+  }
+
+  function contextLine(ctx,now){
+    const seg=[];
+    const map=ctx.map;
+    seg.push('Map: '+(map.label?map.label+(map.id?' #'+map.id:''):
+      unk(map.labelReason||'map_label_unknown'))+
+      (map.floor?' tầng '+map.floor:'')+' ['+(map.sceneType||unk('scene_type_unknown'))+']');
+    seg.push('Việc: '+ctx.activity.kind+(ctx.daily.job?' · daily '+ctx.daily.job+
+      (ctx.daily.step?'/'+ctx.daily.step:''):''));
+    seg.push('Quest: '+(ctx.quest.task?.name||unk(ctx.quest.unknownReason||'quest_task_unknown')));
+    const t=ctx.target;
+    seg.push('Mục tiêu: '+(t.present===true?
+      (t.name||('#'+(t.id??unk('target_id_unknown'))))+
+        (t.hpPct!==null?' HP '+t.hpPct+'%':' HP '+unk('target_hp_unknown'))+
+        (t.distance!==null?' cách '+Math.round(t.distance):' cách '+unk(t.distanceReason||'distance_unknown')):
+      t.present===false?'không có':unk(t.unknownReason||'target_unknown')));
+    seg.push('Bản thân: '+(ctx.self.dead===true?'ĐÃ CHẾT':
+      ctx.self.hpPct!==null?'HP '+ctx.self.hpPct+'%':'HP '+unk('self_hp_unknown')));
+    seg.push('Vòng: '+(ctx.ring.goal!==null?ctx.ring.goal:unk(ctx.ring.goalReason||'ring_goal_unknown'))+
+      (ctx.ring.distance!==null?' (đang '+Math.round(ctx.ring.distance)+')':''));
+    const castSeg=(label,skill,extra)=>{
+      if(!skill||skill.unknownReason)return label+' '+unk(skill?.unknownReason||'skill_unknown');
+      const last=skill.lastId?'#'+skill.lastId+' '+agoText(skill.lastCastAt,now):'chưa cast';
+      return label+' '+last+(extra||'')+
+        (skill.reasonNotCast?' · chờ: '+skill.reasonNotCast:'');
+    };
+    seg.push(castSeg('Thường',ctx.skills.basic));
+    seg.push(castSeg('Tuyệt Học',ctx.skills.tuyetHoc,
+      ctx.skills.tuyetHoc&&!ctx.skills.tuyetHoc.unknownReason?
+        ' · sẵn '+(ctx.skills.tuyetHoc.readyCount??unk('th_ready_unknown')):''));
+    seg.push(castSeg('Phi Phong',ctx.skills.phiPhong));
+    for(const key of COMPANION_KEYS){
+      const lane=ctx.companions[key];
+      if(!lane||lane.unknownReason){seg.push(COMPANION_LABELS[key]+' '+unk(lane?.unknownReason||'companion_unknown'));continue;}
+      seg.push(COMPANION_LABELS[key]+' '+(lane.present===false?'vắng mặt':
+        lane.lastSkill?'#'+lane.lastSkill+' '+agoText(lane.lastCastAt,now):'chưa cast')+
+        (lane.inRange===false?' · ngoài tầm':'')+
+        (lane.cooldownWaitMs>0?' · hồi '+lane.cooldownWaitMs+'ms':'')+
+        (lane.reason&&!/native_cast$/.test(lane.reason)?' · '+lane.reason:''));
+    }
+    seg.push('Panel: '+(ctx.panels.open?ctx.panels.open.length?ctx.panels.open.join(','):'không mở':
+      unk(ctx.panels.unknownReason||'panels_unknown')));
+    const leaseSeg=[];
+    if(ctx.leases.scene?.owner)leaseSeg.push('scene:'+ctx.leases.scene.owner);
+    for(const [lane,row] of Object.entries(ctx.leases.combatLanes||{}))
+      if(row?.owner)leaseSeg.push(lane+':'+row.owner);
+    for(const [res,row] of Object.entries(ctx.leases.botManager||{}))
+      if(row?.file)leaseSeg.push(res+':'+row.file);
+    seg.push('Lease: '+(leaseSeg.length?leaseSeg.join(' '):
+      ctx.leases.unknownReason?unk(ctx.leases.unknownReason):'không ai giữ'));
+    seg.push('Chấm đỏ: '+(ctx.pending.redDot.ownsProgression?'đang giữ progression':'không giữ')+
+      ' · pending '+(ctx.pending.redDot.items===null?
+        unk(ctx.pending.redDot.unknownReason||'red_dot_pending_unknown'):
+        ctx.pending.redDot.items));
+    const gate=ctx.questFirst;
+    seg.push('Quest-first: '+(gate?(gate.allow?'clear — được chạy TQ/Linh Lung/Phù Văn':
+      'CHẶN TQ/Linh Lung/Phù Văn · '+gate.reason+
+      (gate.blocking?.length?' · còn '+gate.blocking.length+' việc ('+
+        gate.blocking.slice(0,3).map(b=>b.source+':'+(b.label||b.id)).join(', ')+')':'')):
+      unk('quest_first_gate_unavailable')));
+    seg.push('Build: '+(ctx.build.id||unk(ctx.build.unknownReason||'build_unknown')));
+    if(ctx.missing.length)seg.push('Thiếu: '+ctx.missing.map(m=>m.field).join(','));
+    return seg.join(' · ');
+  }
+
+  function context(options){
+    const at=Date.now(),current=sessionActor();
+    if(contextEngine.enabled!==true)return {version:1,actor:current,at,ageMs:0,
+      quality:'unavailable',reason:'context_disabled',line:unk('context_disabled'),
+      signature:'context_disabled',map:null,activity:null,quest:null,daily:null,
+      target:null,self:null,ring:null,skills:null,companions:null,leases:null,
+      panels:null,pending:null,questFirst:null,build:null,heartbeat:heartbeatStatus(),blockers:[],
+      missing:[{field:'context',reason:'context_disabled'}]};
+    if(contextCache.value&&contextCache.actor===current&&current===actor&&
+       at-contextCache.at<cacheTtl()&&options?.force!==true){
+      const cached=JSON.parse(JSON.stringify(contextCache.value));
+      cached.ageMs=Math.max(0,at-contextCache.at);cached.heartbeat=heartbeatStatus();
+      return cached;
+    }
+    const snap=snapshot(),missing=snap.missing.map(m=>({...m}));
+    const miss=(field,reason)=>{if(missing.length<32&&
+      !missing.some(m=>m.field===field))missing.push({field,reason});};
+    // Map / scene: label chỉ từ kind đã resolve; tên map native không có
+    // nguồn nhẹ đã xác minh nên unknown + lý do, không bịa tên.
+    const scope=snap.scope||{},kind=scope.effectiveKind||scope.physical||scope.kind||null;
+    // Naming without guessing: far-scope label, else proven cfg name, else
+    // known Tiên Phủ task scene 2241 (client rqEtScene(2241,variant) from
+    // XianFu task Đến), else explicit unknown_scene_<id>_type_<cfgType>.
+    const label=(kind&&MAP_LABELS[kind])||
+      (snap.map?.proof&&snap.map.name?snap.map.name+' #'+snap.map.id+' type'+(snap.map.cfgType??'?'):null)||
+      (snap.map?.id===2241?'Tiên Phủ #2241 type15':null)||
+      (snap.map?.id?'unknown_scene_'+snap.map.id+'_type_'+(snap.map?.cfgType??'unknown'):null);
+    if(!label)miss('map.label',kind?'scope_kind_'+kind:'scope_kind_unknown');
+    if(!snap.map?.name)miss('map.name',snap.map?.proofReason||'native_map_name_not_read');
+    const map={id:snap.map?.id??null,label,labelReason:label?null:
+        kind?'scope_kind_'+kind:'scope_kind_unknown',
+      name:snap.map?.proof?snap.map.name:null,
+      cfgName:snap.map?.cfgName??null,
+      nameReason:snap.map?.proof?null:'scene_transitioning_'+(snap.map?.proofReason||'unknown'),
+      cfgType:snap.map?.cfgType??null,proof:snap.map?.proof===true,
+      proofReason:snap.map?.proofReason||null,anomaly:snap.map?.anomaly||null,
+      sceneType:snap.map?.common?'common':snap.map?.mission?'mission':kind||null,
+      scene:snap.map?.scene??null,common:snap.map?.common===true,
+      mission:snap.map?.mission===true,source:snap.map?.source??null,
+      scopeKind:kind,scopeInside:scope.inside??null,floor:scope.floor??null};
+    if(!map.sceneType)miss('map.sceneType','scene_type_unknown');
+    const goals=snap.goals||{};
+    const quest=goals.quest?{priority:goals.quest.priority,reason:goals.quest.reason||null,
+        task:goals.quest.task,levelGoal:goals.quest.levelGoal,
+        unknownReason:goals.quest.task?null:'quest_task_unavailable'}:
+      {priority:null,reason:null,task:null,levelGoal:null,
+        unknownReason:'quest_priority_unavailable'};
+    if(quest.unknownReason)miss('quest',quest.unknownReason);
+    const daily={job:goals.dailyJob,step:goals.dailyStep,running:goals.dailyRunning??null,
+      owner:goals.dailyOwner??null,event:goals.event||null};
+    // Self / target: đọc trực tiếp prop native, rẻ và không qua status().
+    const actorObj=W._Ba?._rJ?._O$?.ins;
+    let role=null,targetObj=null;
+    try{role=W._C?._Ba?.instance?.getRole?.(Number(actor))??null;}catch(_){role=null;}
+    try{targetObj=role?.getComponent?.(W._d?._Yct?._Het)?.target??null;}catch(_){targetObj=null;}
+    const propOf=(obj,key)=>{try{return obj?.property?.get?.(key);}catch(_){return undefined;}};
+    const selfPos=posOf(propOf(role,'position')),selfHp=hpOf(propOf(role,'hp'));
+    const self={position:selfPos,...selfHp,dead:actorObj?.isDead===true,
+      level:finiteOrNull(actorObj?.level)};
+    if(!selfPos)miss('self.position','self_position_unreadable');
+    if(self.hpPct===null)miss('self.hp','self_hp_unreadable');
+    const targetPresent=targetObj?(targetObj.isValid!==false):role?false:null;
+    const targetPos=targetPresent?posOf(propOf(targetObj,'position')):null;
+    const targetHp=targetPresent?hpOf(propOf(targetObj,'hp')):{hp:null,hpMax:null,hpPct:null};
+    const targetName=targetPresent?textOf(propOf(targetObj,'name'),60)||null:null;
+    // Skill diag (08) + companion diag (50): nhẹ, field đã maintain.
+    let diag=null,compDiag=null;
+    try{diag=W.KVPV_SKILL_PACKAGE_PLAYER?.contextDiag?.()||null;}catch(_){diag=null;}
+    try{compDiag=W.KVPV_COMPANION_COMBAT?.contextDiag?.()||null;}catch(_){compDiag=null;}
+    if(!diag||typeof diag!=='object'){diag=null;miss('skills','skill_package_context_diag_unavailable');}
+    if(!compDiag||typeof compDiag!=='object'){compDiag=null;miss('companions','companion_context_diag_unavailable');}
+    let distance=selfPos&&targetPos?Math.hypot(selfPos.x-targetPos.x,selfPos.y-targetPos.y):null;
+    if(distance===null&&Number.isFinite(diag?.ring?.distance))distance=diag.ring.distance;
+    const target={present:targetPresent,
+      id:targetPresent?textOf(propOf(targetObj,'id')??targetObj.id,40)||null:null,
+      type:targetPresent?finiteOrNull(propOf(targetObj,'type')):null,
+      name:targetName,...targetHp,position:targetPos,distance,
+      distanceReason:distance!==null?null:'distance_unreadable',
+      unknownReason:targetPresent===null?'player_role_unreadable':null};
+    if(targetPresent===null)miss('target','player_role_unreadable');
+    if(targetPresent&&distance===null)miss('target.distance','distance_unreadable');
+    if(targetPresent&&target.hpPct===null)miss('target.hp','target_hp_unreadable');
+    const ring={goal:Number.isFinite(diag?.ring?.goal)?diag.ring.goal:null,
+      goalReason:diag?(diag.ring?.goalReason||null):'skill_package_context_diag_unavailable',
+      farRing:diag?diag.ring?.farRing===true:null,distance,
+      positioning:diag?diag.positioning===true:null};
+    if(ring.goal===null)miss('ring.goal',ring.goalReason||'ring_goal_unknown');
+    const skillUnknown=reason=>({lastId:null,lastCastAt:null,reasonNotCast:null,unknownReason:reason});
+    let skills;
+    if(!diag)skills={basic:skillUnknown('skill_package_context_diag_unavailable'),
+      tuyetHoc:skillUnknown('skill_package_context_diag_unavailable'),
+      phiPhong:skillUnknown('skill_package_context_diag_unavailable')};
+    else{
+      const waitReason=diag.castBlock||null;
+      skills={
+        basic:{...diag.basic,reasonNotCast:diag.castBlock||null,lastReason:diag.lastReason},
+        tuyetHoc:{...diag.tuyetHoc,
+          reasonNotCast:diag.tuyetHoc.readyCount===0?
+            'no_ready_tuyet_hoc'+(diag.tuyetHoc.nextReadyInMs>0?
+              '_next_'+diag.tuyetHoc.nextReadyInMs+'ms':''):
+            diag.tuyetHoc.animWait?'tuyet_hoc_animation':waitReason,
+          lastReason:diag.lastReason},
+        phiPhong:{...diag.phiPhong,
+          reasonNotCast:diag.phiPhong.enabled!==true?'cloak_disabled':
+            !diag.phiPhong.ids?.length?'no_cloak_skill_ids_maintained':waitReason,
+          lastReason:diag.lastReason}};
+    }
+    const companions={};
+    for(const key of COMPANION_KEYS){
+      const lane=compDiag?.lanes?.[key];
+      companions[key]=lane&&typeof lane==='object'?{label:COMPANION_LABELS[key],...lane}:
+        {label:COMPANION_LABELS[key],present:null,enabled:null,lastSkill:null,
+         lastCastAt:null,reason:null,inRange:null,cooldownWaitMs:null,
+         unknownReason:'companion_context_diag_unavailable'};
+    }
+    // Leases: holder() từng resource (rẻ) + scene status (lane nhỏ).
+    const leases={botManager:{},scene:null,combatLanes:{},unknownReason:null};
+    const bm=W.KVPV_BOT_MANAGER;
+    if(typeof bm?.holder==='function'){
+      for(const res of ['scene','ui','progression','movement','cast']){
+        try{const row=bm.holder(res);
+          leases.botManager[res]=row?{file:textOf(row.file,60),tier:finiteOrNull(row.tier),
+            expiresInMs:finiteOrNull(row.expiresInMs)}:null;}
+        catch(_){leases.botManager[res]=null;}
+      }
+    }else{leases.botManager=null;miss('leases.botManager','bot_manager_holder_unavailable');}
+    try{
+      const scene=W.KVPV?.core?.scene,sceneStatus=scene?.status?.();
+      if(sceneStatus&&typeof sceneStatus==='object'){
+        leases.scene={owner:textOf(sceneStatus.owner,40)||null,
+          tag:textOf(sceneStatus.tag,40)||null,ttlMs:finiteOrNull(sceneStatus.ttlMs)};
+        const lanes=sceneStatus.combatDispatch?.lanes||scene?.combat?.status?.()?.lanes||{};
+        for(const [lane,row] of Object.entries(lanes))
+          leases.combatLanes[lane]={owner:textOf(row?.owner,60)||null,
+            settlingMs:finiteOrNull(row?.settlingMs)};
+      }else{leases.unknownReason='scene_arbiter_unavailable';
+        miss('leases.scene','scene_arbiter_unavailable');}
+    }catch(_){leases.unknownReason='scene_status_error';miss('leases.scene','scene_status_error');}
+    // Panel đang mở: openTable của UI native, lọc isOpened, cap 20.
+    const panels={open:null,unknownReason:null};
+    try{
+      const ui=W._ft?._Y4n?.ins,table=ui?.openTable??ui?._H$t;
+      if(ui&&table&&typeof table==='object'){
+        // Filter isOpened FIRST, cap after: openTable retains closed
+        // panels, so slice(0,80) before filtering hid high-id open
+        // panels (Phúc Lợi closing root cause).
+        panels.open=Object.keys(table)
+          .filter(id=>{try{return ui.isOpened?.(Number(id))===true;}catch(_){return false;}})
+          .map(Number).filter(Number.isFinite).slice(0,20);
+      }else{panels.unknownReason='ui_open_table_unavailable';
+        miss('panels','ui_open_table_unavailable');}
+    }catch(_){panels.unknownReason='ui_open_table_error';miss('panels','ui_open_table_error');}
+    // Pending: chấm đỏ status() nặng (probe hàng loạt) nên không đọc ở đây;
+    // monitor EVAL đã có pending[] từ status của nó. Daily từ quickState rẻ.
+    const questFirst=farRingGate({force:options?.force===true});
+    for(const m of questFirst.missing||[])miss(m.field,m.reason);
+    const redBlocking=(questFirst.blocking||[]).filter(b=>b.source==='red_dot').length;
+    const pending={redDot:{ownsProgression:goals.redDot?.ownsProgression===true,
+        items:redBlocking,unknownReason:null},
+      daily:{job:daily.job,step:daily.step,running:daily.running},
+      remaining:questFirst};
+    const buildId=textOf(W.__KVPV_BUNDLE_BUILD||W.KVPV_V1?.build||W.__KVPV_LIVE_BUILD,24)||null;
+    if(!buildId)miss('build','build_id_unavailable');
+    const quality=snap.quality==='ok'&&(!diag||!compDiag)?'partial':snap.quality;
+    const value={version:1,actor:current,at,ageMs:0,quality,
+      reason:quality==='unavailable'?snap.reason:missing.length?'partial_sources':'ok',
+      line:'',signature:'',map,activity:snap.activity,quest,daily,target,self,ring,
+      skills,companions,leases,panels,pending,questFirst,
+      build:{id:buildId,unknownReason:buildId?null:'build_id_unavailable'},
+      heartbeat:heartbeatStatus(),blockers:snap.blockers,missing};
+    value.line=contextLine(value,at);
+    value.signature=JSON.stringify([map.id,kind,value.activity?.kind,daily.job,
+      quest.task?.id||null,target.present,target.id,ring.goal,
+      skills.basic.reasonNotCast,skills.tuyetHoc.readyCount??null,
+      skills.tuyetHoc.reasonNotCast,skills.phiPhong.reasonNotCast,
+      ...COMPANION_KEYS.map(k=>companions[k].reason),
+      leases.scene?.owner||null,
+      ...Object.values(leases.combatLanes).map(r=>r.owner),
+      panels.open?panels.open.join(','):null,questFirst.decision,questFirst.reason,
+      (questFirst.blocking||[]).map(b=>b.source+':'+b.id).join(','),buildId,
+      missing.map(m=>m.field).join(',')]);
+    if(quality!=='unavailable'){contextCache.at=at;contextCache.actor=current;
+      contextCache.value=value;}
+    return JSON.parse(JSON.stringify(value));
+  }
+
+
+  /* ---- Quest-first gate (Abigail, 2026-12-17) ---------------------------
+   * Chưa làm xong hết nhiệm vụ thì KHÔNG chạy Thiên Quan / Linh Lung /
+   * Phù Văn. Aggregator đọc remainingWork() nhẹ của từng owner; actionable
+   * hoặc unknown (thiếu/stale/không phân loại được) đều chặn fail-closed.
+   * Excluded (no-touch/tiêu KNB/chat/tắt tay) và deferred (có nextAt) được
+   * ghi lại nhưng không chặn mãi. Không gọi status() nặng của red-dot.
+   */
+  const remainingCache={at:0,actor:'',value:null};
+  const REMAINING_SOURCES=Object.freeze([
+    ['quest',()=>W.KVPV_QUEST_PRIORITY?.remainingWork?.()],
+    ['daily',()=>__getKVPV1()?.remainingWork?.()],
+    ['red_dot',()=>{const r=__getKVPV4()?.remainingWork?.();
+      return r&&typeof r==='object'&&r.red_dot?r.red_dot:r;}],
+    ['mail',()=>{const m=__getKVPV4();if(typeof m?.mailRemainingWork==='function')
+        return m.mailRemainingWork();
+      const r=m?.remainingWork?.();return r&&typeof r==='object'?r.mail:null;}],
+    ['parallel',()=>W.KVPV_PARALLEL_ACTIONS?.remainingWork?.()],
+    ['lilian',()=>W.KVPV_LILIAN_TEAM_REWARDS?.remainingWork?.()],
+  ]);
+  function remainingWork(options){
+    try{W.KVPV_NO_TOUCH_SCENE?.checkInside?.();}catch(_){}
+    const at=Date.now(),current=sessionActor();
+    if(options?.force!==true&&remainingCache.value&&remainingCache.value.decision!=='clear'&&
+       remainingCache.actor===current&&
+       current===actor&&at-remainingCache.at<1000){
+      const cached=JSON.parse(JSON.stringify(remainingCache.value));
+      cached.ageMs=Math.max(0,at-remainingCache.at);return cached;
+    }
+    const blocking=[],deferred=[],excluded=[],missing=[],sources={};
+    let doneCount=0,unknownCount=0;
+    const pushItem=(bucket,item,source)=>{if(bucket.length<80)bucket.push({
+      id:textOf(item?.id,60)||source,label:textOf(item?.label,100)||null,
+      state:textOf(item?.state,20),reason:textOf(item?.reason,100)||null,
+      nextAt:item?.nextAt==null?null:finiteOrNull(item.nextAt),owner:textOf(item?.owner,60)||source,source});};
+    if(!ownedNow()){
+      const item={id:'actor',label:null,state:'unknown',
+        reason:!actor?'owner_actor_missing':'actor_or_session_mismatch',
+        nextAt:null,owner:'context',source:'context'};
+      blocking.push(item);unknownCount++;
+      missing.push({field:'remainingWork.actor',reason:item.reason});
+    }
+    for(const [source,read] of REMAINING_SOURCES){
+      let slice=null,error=null;
+      try{slice=read();}catch(e){error=e;}
+      if(!slice||typeof slice!=='object'||!Array.isArray(slice.items)){
+        const reason=error?'remaining_work_error':'remaining_work_unavailable';
+        sources[source]={at:null,ageMs:null,quality:'unknown',unknownReason:reason};
+        pushItem(blocking,{id:source,state:'unknown',reason},source);
+        unknownCount++;missing.push({field:'remainingWork.'+source,reason});
+        continue;
+      }
+      const sliceAt=slice.at==null?null:finiteOrNull(slice.at),ageMs=sliceAt===null?null:Math.max(0,at-sliceAt);
+      const ttlMs=finiteOrNull(slice.ttlMs);
+      // Fail-closed slice validation: invalid ttl/at/actor/quality is
+      // unknown, never ok. Future at beyond clock skew is invalid too.
+      const invalid=!ttlMs||ttlMs<=0||ttlMs>120000?'invalid_ttl_'+source:
+        sliceAt===null||sliceAt>at+5000?'invalid_at_'+source:
+        String(slice.actor??'')!==String(current)?'actor_mismatch_'+source:
+        !['ok','unknown'].includes(slice.quality)?'invalid_quality_'+source:null;
+      const stale=!invalid&&(ageMs>ttlMs);
+      const quality=invalid||slice.quality==='unknown'||stale?'unknown':'ok';
+      const unknownReason=invalid||(stale?'stale_'+source:
+        textOf(slice.unknownReason,100)||null);
+      sources[source]={at:sliceAt,ageMs,quality,unknownReason,
+        enabled:slice.enabled===true?true:slice.enabled===false?false:null,
+        manualOff:slice.manualOff===true?true:slice.manualOff===false?false:null};
+      if(quality==='unknown'){
+        pushItem(blocking,{id:source,state:'unknown',
+          reason:unknownReason||'remaining_work_unknown'},source);
+        unknownCount++;
+        missing.push({field:'remainingWork.'+source,
+          reason:unknownReason||'remaining_work_unknown'});
+        continue;
+      }
+      if(slice.items.length>120){
+        pushItem(blocking,{id:source+'_truncated',state:'unknown',
+          reason:'remaining_items_truncated'},source);
+        unknownCount++;missing.push({field:'remainingWork.'+source,reason:'remaining_items_truncated'});
+      }
+      for(const item of slice.items.slice(0,120)){
+        const state=textOf(item?.state,20);
+        if(state==='actionable')pushItem(blocking,item,source);
+        else if(state==='unknown'){pushItem(blocking,item,source);unknownCount++;}
+        else if(state==='deferred'){
+          if(item?.nextAt==null||finiteOrNull(item.nextAt)===null){
+            pushItem(blocking,{...item,state:'unknown',
+              reason:'deferred_without_next_at'},source);unknownCount++;
+          }else if(finiteOrNull(item.nextAt)<=at){
+            // Deferred whose nextAt already passed is due work, not a
+            // reason to clear the gate.
+            pushItem(blocking,{...item,state:'actionable',
+              reason:'deferred_due:'+String(item?.reason||'')},source);
+          }else pushItem(deferred,item,source);
+        }
+        else if(state==='excluded')pushItem(excluded,item,source);
+        else if(state==='done')doneCount++;
+        else{pushItem(blocking,{...item,state:'unknown',
+          reason:'remaining_state_unclassified'},source);unknownCount++;}
+      }
+    }
+    const decision=unknownCount?'unknown':blocking.length?'blocked':'clear';
+    const value={version:1,actor:current,at,ageMs:0,decision,
+      allow:decision==='clear',
+      reason:decision==='clear'?'quest_first_clear':
+        decision==='unknown'?'quest_first_unknown_remaining_work':
+        'quest_first_unfinished_quest',
+      blocking,deferred,excluded,doneCount,sources,missing};
+    if(current===actor){remainingCache.at=at;remainingCache.actor=current;
+      remainingCache.value=value;}
+    return JSON.parse(JSON.stringify(value));
+  }
+  function farRingGate(options){
+    try{return remainingWork(options);}
+    catch(e){return {version:1,actor:sessionActor(),at:Date.now(),ageMs:0,
+      decision:'unknown',allow:false,reason:'quest_first_gate_error',
+      blocking:[{id:'gate',label:null,state:'unknown',
+        reason:textOf(e?.message??e,100)||'quest_first_gate_error',
+        nextAt:null,owner:'context',source:'context'}],
+      deferred:[],excluded:[],doneCount:0,sources:{},
+      missing:[{field:'remainingWork',reason:'quest_first_gate_error'}]};}
+  }
+
+  function heartbeatSample(){
+    if(contextEngine.enabled!==true||contextEngine.heartbeat!==true)return null;
+    const at=Date.now();
+    if(at-heartbeatState.lastAt<Math.max(1000,Number(contextEngine.sampleMs)||5000))return null;
+    heartbeatState.lastAt=at;
+    const ctx=context();
+    const row={at,signature:ctx.signature,line:ctx.line,quality:ctx.quality};
+    heartbeatRing.push(row);
+    const cap=Math.max(1,Math.min(600,Number(contextEngine.maxSamples)||60));
+    if(heartbeatRing.length>cap)heartbeatRing.splice(0,heartbeatRing.length-cap);
+    heartbeatState.samples++;
+    if(ctx.signature!==heartbeatState.lastSignature||
+       at-heartbeatState.lastLogAt>=Math.max(1000,Number(contextEngine.logMs)||30000)){
+      heartbeatState.lastSignature=ctx.signature;heartbeatState.lastLogAt=at;
+      try{console.info('[KVPV CONTEXT] '+ctx.line);}catch(_){}
+    }
+    return {...row};
   }
 
   /* ---- M2 Unified Rule Engine (read-only, explainable) --------------------
@@ -1137,6 +1629,12 @@ __esmLocal2=plan;
     stopAutoPve,autoPveStatus,
     // M1 State Analysis Engine: read-only, advisory, kill switch riêng.
     snapshot,analyse,
+    // Context awareness: ảnh chụp đọc được + heartbeat ring/log, kill-switch riêng.
+    context,remainingWork,farRingGate,
+    heartbeat:Object.freeze({config:contextEngine,status:heartbeatStatus,
+      log:limit=>heartbeatRing.slice(-Math.max(1,Math.min(60,Number(limit)||20)))
+        .map(row=>({...row})),
+      setEnabled(value){contextEngine.heartbeat=value!==false;return heartbeatStatus();}}),
     // M2 Unified Rule Engine: chỉ trả constraints, không thực thi.
     constraints,
     // M3 Decision Layer: chỉ xếp hạng + giải thích, không gọi executor.

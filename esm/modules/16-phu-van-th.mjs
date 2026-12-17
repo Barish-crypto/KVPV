@@ -24,10 +24,52 @@ export function initialize(){
     return Number(W.KVPV_FAR_STANDOFF?.goalFor?.(kind)??(W.__KVPV_FAR_STANDOFF_OFF===true?240:305));
   }
   function focusOff(){return W.KVPV_TQ_FOCUS?.blocks?.('PHU'+'_VAN')===true;}
+  // Quest-first: do not arm Phù Văn combat/profile while quest/task/daily/
+  // free red/mail is unfinished. Already inside with a live target, arm only
+  // to finish that fight; 25-rune-boss exits/defers at safe settle/no target.
+  let questFirstLogAt=0;
+  function questFirstGate(){
+    let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){g=null;}
+    if(!g||g.allow!==true||g.decision!=='clear'){
+      const out={allow:false,decision:String(g?.decision??'unknown'),
+        reason:String(g?.reason||(g?'quest_first_unfinished_quest':'quest_first_gate_unavailable')),
+        blocking:g?.blocking??null,deferred:g?.deferred??null,excluded:g?.excluded??null};
+      W.__KVPV_PHUVAN_QUEST_FIRST={deferred:true,reason:out.reason,decision:out.decision,at:Date.now()};
+      if(Date.now()-questFirstLogAt>=30000){questFirstLogAt=Date.now();
+        console.warn('[KVPV QUEST-FIRST] Phù Văn profile deferred:',out.reason);}
+      return out;
+    }
+    W.__KVPV_PHUVAN_QUEST_FIRST={deferred:false,reason:'',decision:'clear',at:Date.now()};
+    return {allow:true,decision:'clear',reason:String(g.reason||'quest_first_clear')};
+  }
+  function liveMonsters(){
+    const mo=W._Ba?._$a?._yo?.ins?.monsters;
+    return mo?(Array.isArray(mo)?mo.length:Object.keys(mo).length):0;
+  }
   function sharedProfile(kind){
     W.KVPV_SKILL_PACKAGE?.applyToScope?.(kind,farStandoffGoal(kind));
   }
+  let applyRetryTimer=null;
+  function scheduleApplyRetry(){
+    if(applyRetryTimer!==null)return;
+    const schedule=W.setTimeout;if(typeof schedule!=='function')return;
+    applyRetryTimer=schedule(()=>{applyRetryTimer=null;applyProfile();},10000);
+  }
   function applyProfile(){
+    const qf=questFirstGate();
+    if(!qf.allow){
+      // Initialize ran once before RW owners existed / gate unknown:
+      // retry instead of staying unarmed until the next map hook.
+      scheduleApplyRetry();
+      const scope0=W.KVPV_FAR_SCOPE?.status?.();
+      const kind0=String(scope0?.kind??'');
+      const finishing=(kind0==='PHU'+'_VAN'||kind0===STAGE_KIND)&&scope0?.inside===true&&liveMonsters()>0;
+      if(!finishing)return;
+      // Finish current safe fight only; no next floor is armed here.
+      sharedProfile(kind0);
+      if(__getKVPV0())__getKVPV0().armTianQuan();
+      return;
+    }
     const blocked=focusOff();
     W.__KVPV_PHUVAN_FOCUS_SKIPPED=blocked;
     if(blocked){

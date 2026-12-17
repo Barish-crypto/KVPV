@@ -70,7 +70,7 @@ export function initialize(){
  const actor=String(W.__KVPV_OWN_ACTOR_ID||''),schema=W.__KVPV_CONTROL_SCHEMA??{},schemaFiles=Object.keys(schema),tierOrder=(files,desc)=>{try{return W.KVPV_BOT_MANAGER?.orderByTier?.(files,desc)??files;}catch(_){return files;}},retryablePreviousFailure=String(previousStatus?.lastError||'').includes('Module API unavailable after install:');
  const PROFILE_KEYS=['actor','revision','modules','redDots','distance','animationSpeed','stageAuto','dailyEnabled','roadCombatMode','towerBasicOnly','roadMinCastMs','companionRole','combatProfiles','comboPolicy','selfInvincibility','scopeLock','skillCooldowns','eventDays','outsideVisualSpeed'];
 
- let desired=carry?.actor===actor?carry.desired:null,applied='',timer=null,reason='waiting_desktop',error='',combatApi=null,redDotsApi=null,redDotsRevision='',comboApi=null,comboRevision='',holyTagAppliedKey='',selfInvApi=null,selfInvRevision='',stageRevision='',failedRetryAt=0,failedRevision=carry?.actor===actor&&!retryablePreviousFailure?carry.failedRevision:'',reloadRequired=false,startErrors=[],pendingModules=[],rejectedProfile='',profileSource='none';
+ let desired=carry?.actor===actor?carry.desired:null,applied='',timer=null,reason='waiting_desktop',error='',questFirstDeferred=false,questFirstReason='',questFirstLogAt=0,combatApi=null,redDotsApi=null,redDotsRevision='',comboApi=null,comboRevision='',holyTagAppliedKey='',selfInvApi=null,selfInvRevision='',stageRevision='',failedRetryAt=0,failedRevision=carry?.actor===actor&&!retryablePreviousFailure?carry.failedRevision:'',reloadRequired=false,startErrors=[],pendingModules=[],rejectedProfile='',profileSource='none';
 
  const targets=new Map(),states=new Map(),stoppedApis=new Map(),installRetryAt=new Map();
 
@@ -81,6 +81,27 @@ __esmLocal1=validCombatProfiles;
 
 
  function scopeProfile(scope){return desired?.combatProfiles?.[scope]??null;}
+ // Quest-first: desktop stageAuto=true is a direct Thiên Quan entry write;
+ // defer it (profile stays desired/ON, stageRevision not advanced so the
+ // next tick retries) while quest/task/daily/free red/mail is unfinished.
+ function questFirstGate(){
+  let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){g=null;}
+  if(!g||g.allow!==true||g.decision!=='clear'){
+   const out={allow:false,decision:String(g?.decision??'unknown'),
+    reason:String(g?.reason||(g?'quest_first_unfinished_quest':'quest_first_gate_unavailable')),
+    blocking:g?.blocking??null,deferred:g?.deferred??null,excluded:g?.excluded??null};
+   questFirstDeferred=true;questFirstReason=out.reason;
+   if(Date.now()-questFirstLogAt>=30000){questFirstLogAt=Date.now();
+    console.warn('[KVPV QUEST-FIRST] desktop stageAuto deferred:',out.reason);}
+   return out;
+  }
+  questFirstDeferred=false;questFirstReason='';
+  return {allow:true,decision:'clear',reason:String(g.reason||'quest_first_clear')};
+ }
+ function liveMonsters(){
+  const mo=W._Ba?._$a?._yo?.ins?.monsters;
+  return mo?(Array.isArray(mo)?mo.length:Object.keys(mo).length):0;
+ }
 __esmLocal6=scopeProfile;
 
 
@@ -122,7 +143,8 @@ __esmLocal6=scopeProfile;
 __esmLocal7=valid;
 
 
- function stopEnabledModules(){for(const [file,on]of states){if(!on)continue;const names=[...(Array.isArray(schema[file])?schema[file]:[schema[file]]),...(W.__KVPV_AUX_STOP_SCHEMA?.[file]??[])];for(const name of names){try{(W[name]?.stop??W[name]?.stopMonitor)?.call(W[name]);}catch(_){}}states.set(file,false);}targets.clear();stoppedApis.clear();}
+ function releaseLeases(file){for(const res of ['scene','ui','progression','movement','cast'])try{W.KVPV_BOT_MANAGER?.release?.(res,file);}catch(_){}}
+ function stopEnabledModules(){for(const file of tierOrder([...states.keys()],true)){const on=states.get(file);if(!on)continue;const names=[...(W.__KVPV_AUX_STOP_SCHEMA?.[file]??[]),...(Array.isArray(schema[file])?schema[file]:[schema[file]])];for(const name of names){try{(W[name]?.stop??W[name]?.stopMonitor)?.call(W[name]);}catch(_){}}releaseLeases(file);states.set(file,false);}targets.clear();stoppedApis.clear();}
 
 
  // Single profile validator: returns the first failing field, or 'unknown'
@@ -269,6 +291,9 @@ __esmLocal10=receive;
   if(!RESTART_STOP.test(String(last?.detail??'')))return false;
   if(W.KVPV_EVENT_PRIORITY?.hold?.())return false;
   if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return false;
+  const qf=questFirstGate();
+  const finishing=String(scope?.kind??'')==='THIEN'+'_QUAN'&&scope?.inside===true&&liveMonsters()>0;
+  if(!qf.allow&&!finishing){reason=qf.reason;return false;}
   const now=Date.now(),at=Number(W.__KVPV_FAR_MODE_REARM_AT||0);
   if(now-at<MODE_REARM_COOLDOWN_MS)return false;
   W.__KVPV_FAR_MODE_REARM_AT=now;
@@ -287,7 +312,7 @@ __esmLocal10=receive;
   // checks it directly: repair dead polling, restart SCAN if stopped.
   try{
    const sp=W.KVPV_SKILL_PACKAGE_PLAYER;
-   if(sp&&Date.now()-(rearmCheckedAt.get('08-range-evidence.js')||0)>=REARM_CHECK_MS){
+   if(sp&&desired&&W.KVPV_COMPANION_COMBAT&&Date.now()-(rearmCheckedAt.get('08-range-evidence.js')||0)>=REARM_CHECK_MS){
     rearmCheckedAt.set('08-range-evidence.js',Date.now());
     if(typeof sp.repairPolling==='function')sp.repairPolling();
     let st=null;try{st=sp.status?.(false);}catch(_){}
@@ -301,7 +326,7 @@ __esmLocal10=receive;
   const moduleOn=file=>ALWAYS_ON_FILES.has(file)||moduleSettings[file]!==false; // missing = ON, same as host/monitor (sparse profile must not flap-stop everything)
   for(const file of tierOrder(schemaFiles,true)){
    if(moduleOn(file))continue;
-   const names=[...(Array.isArray(schema[file])?schema[file]:[schema[file]]),...(W.__KVPV_AUX_STOP_SCHEMA?.[file]??[])],stopped=stoppedApis.get(file)||new Set();
+   const names=[...(W.__KVPV_AUX_STOP_SCHEMA?.[file]??[]),...(Array.isArray(schema[file])?schema[file]:[schema[file]])],stopped=stoppedApis.get(file)||new Set();
    for(const name of names){
     const api=W[name];
     if(!api)continue;
@@ -312,7 +337,7 @@ __esmLocal10=receive;
     if(typeof api.stop!=='function'&&typeof api.stopMonitor!=='function')continue;
     if(!stopped.has(api)){operation='stop '+file+' / '+name;try{(api.stop??api.stopMonitor).call(api);}catch(e){startErrors.push({file,module:name,error:'stop: '+String(e?.message??e)});}stopped.add(api);}
    }
-   stoppedApis.set(file,stopped);states.set(file,false);
+   releaseLeases(file);stoppedApis.set(file,stopped);states.set(file,false);
   }
 
   if(!desired){reason='waiting_local_profile';return;}
@@ -322,6 +347,60 @@ __esmLocal10=receive;
 
   if(W._Ba?._rJ?._O$?.ins?.isDead!==false||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){reason='waiting_user_or_revive';return;}
 
+  // Settings before start: red-dot controls / road / combat / combo /
+  // self-invincibility apply before any module start() acts on defaults.
+  // Missing settings API defers to next tick instead of aborting start.
+  try{
+  if(desired.redDots!==undefined){
+   const api=W.KVPV_RED_DOT_MODULE;
+   if(typeof api?.setControls!=='function')throw Error('Red-dot controls API unavailable');
+   if(redDotsApi!==api||redDotsRevision!==desired.revision){operation='apply red-dot controls';api.setControls(desired.redDots);redDotsApi=api;redDotsRevision=desired.revision;}
+  }
+
+  if(desired.roadCombatMode!==undefined||desired.roadMinCastMs!==undefined){const api=__getKVPV2();if(desired.roadCombatMode!==undefined&&typeof api?.setCombatMode!=='function'||desired.roadMinCastMs!==undefined&&typeof api?.setMinCastInterval!=='function')throw Error('Road settings API unavailable');if(roadApi!==api||applied!==desired.revision){operation='apply road combat settings';if(desired.roadCombatMode!==undefined)api.setCombatMode(desired.roadCombatMode);if(desired.roadMinCastMs!==undefined)api.setMinCastInterval(desired.roadMinCastMs);roadApi=api;}}
+
+  const combat=__getKVPV3();
+
+  if(combat&&(combatApi!==combat||applied!==desired.revision)){
+
+   operation='apply tower combat settings';
+
+   if(desired.distance!==undefined)combat.setDistance(desired.distance);
+
+   if(desired.animationSpeed!==undefined)combat.setBasicAnimationSpeed(desired.animationSpeed);
+
+   combatApi=combat;
+
+  }
+
+  if(desired.comboPolicy!==undefined){
+   const api=W.KVPV_COMBO_POLICY;
+   if(typeof api?.configure!=='function')throw Error('Combo policy API unavailable');
+   if(comboApi!==api||comboRevision!==desired.revision){
+    operation='apply combo policy';
+    const {holyProcTag,...comboConfig}=desired.comboPolicy;
+    if(Object.keys(comboConfig).length>0)api.configure(comboConfig);
+    if(holyProcTag!==undefined){
+     if(typeof api.configureHolyProcTag!=='function'||typeof api.requestHolyProcTag!=='function')throw Error('Holy proc tag API unavailable');
+     const request=holyProcTag.request===true,tagConfig={...holyProcTag},tagKey=JSON.stringify(tagConfig);
+     delete tagConfig.request;
+     api.configureHolyProcTag(tagConfig);
+     if(request&&holyTagAppliedKey!==JSON.stringify(tagConfig)){operation='request Holy proc tag';api.requestHolyProcTag();}
+     holyTagAppliedKey=JSON.stringify(tagConfig);
+    }
+    comboApi=api;comboRevision=desired.revision;
+   }
+  }
+
+  if(desired.selfInvincibility!==undefined){
+   const api=W.KVPV_SELF_INVINCIBILITY;
+   if(typeof api?.configure!=='function')throw Error('Self invincibility API unavailable');
+   if(selfInvApi!==api||selfInvRevision!==desired.revision){
+    operation='apply self invincibility';api.configure({...desired.selfInvincibility});selfInvApi=api;selfInvRevision=desired.revision;
+   }
+  }
+
+  }catch(e){startErrors.push({file:'settings',module:'profile',error:String(e?.message??e)});}
   for(const file of tierOrder(schemaFiles,false)){
    const names=Array.isArray(schema[file])?schema[file]:[schema[file]],on=moduleOn(file);
    if(!on)continue;
@@ -393,70 +472,27 @@ __esmLocal10=receive;
 
   if(!desired){reason='waiting_local_profile';return;}
 
-  if(desired.redDots!==undefined){
-   const api=W.KVPV_RED_DOT_MODULE;
-   if(typeof api?.setControls!=='function')throw Error('Red-dot controls API unavailable');
-   if(redDotsApi!==api||redDotsRevision!==desired.revision){operation='apply red-dot controls';api.setControls(desired.redDots);redDotsApi=api;redDotsRevision=desired.revision;}
-  }
-
-  if(desired.roadCombatMode!==undefined||desired.roadMinCastMs!==undefined){const api=__getKVPV2();if(desired.roadCombatMode!==undefined&&typeof api?.setCombatMode!=='function'||desired.roadMinCastMs!==undefined&&typeof api?.setMinCastInterval!=='function')throw Error('Road settings API unavailable');if(roadApi!==api||applied!==desired.revision){operation='apply road combat settings';if(desired.roadCombatMode!==undefined)api.setCombatMode(desired.roadCombatMode);if(desired.roadMinCastMs!==undefined)api.setMinCastInterval(desired.roadMinCastMs);roadApi=api;}}
-
-  const combat=__getKVPV3();
-
-  if(combat&&(combatApi!==combat||applied!==desired.revision)){
-
-   operation='apply tower combat settings';
-
-   if(desired.distance!==undefined)combat.setDistance(desired.distance);
-
-   if(desired.animationSpeed!==undefined)combat.setBasicAnimationSpeed(desired.animationSpeed);
-
-   combatApi=combat;
-
-  }
-
   if(stageRevision!==desired.revision){
 // Legacy dailyEnabled is accepted for protocol compatibility and intentionally ignored.
    // dailyEnabled is accepted for protocol compatibility but no longer starts a daily scheduler.
 // Stage progression resumes through the red-dot main loop after red work clears.
-   if(desired.stageAuto===true&&W.KVPV_EVENT_PRIORITY?.canStageNow?.('stage:desktop')!==false){operation='resume stage automation';const stage=W._Ba?._Co?._Mo?.ins;if(stage)W.KVPV_STAGE_AUTO?.request?.(stage,'72-desktop-manual',true,{priority:95,ttlMs:600000});}
-
-   stageRevision=desired.revision;
-
-  }
-
-  if(desired.comboPolicy!==undefined){
-   const api=W.KVPV_COMBO_POLICY;
-   if(typeof api?.configure!=='function')throw Error('Combo policy API unavailable');
-   if(comboApi!==api||comboRevision!==desired.revision){
-    operation='apply combo policy';
-    const {holyProcTag,...comboConfig}=desired.comboPolicy;
-    if(Object.keys(comboConfig).length>0)api.configure(comboConfig);
-    if(holyProcTag!==undefined){
-     if(typeof api.configureHolyProcTag!=='function'||typeof api.requestHolyProcTag!=='function')throw Error('Holy proc tag API unavailable');
-     const request=holyProcTag.request===true,tagConfig={...holyProcTag},tagKey=JSON.stringify(tagConfig);
-     delete tagConfig.request;
-     api.configureHolyProcTag(tagConfig);
-     if(request&&holyTagAppliedKey!==JSON.stringify(tagConfig)){operation='request Holy proc tag';api.requestHolyProcTag();}
-     holyTagAppliedKey=JSON.stringify(tagConfig);
-    }
-    comboApi=api;comboRevision=desired.revision;
+   const qfStage=desired.stageAuto===true?questFirstGate():{allow:true};
+   if(desired.stageAuto===true&&!qfStage.allow){
+    reason=qfStage.reason;
+    // Do not advance stageRevision: retry the direct write once clear.
+   }else{
+    if(desired.stageAuto===true&&W.KVPV_EVENT_PRIORITY?.canStageNow?.('stage:desktop')!==false){operation='resume stage automation';const stage=W._Ba?._Co?._Mo?.ins;if(stage)W.KVPV_STAGE_AUTO?.request?.(stage,'72-desktop-manual',true,{priority:95,ttlMs:600000});}
+    stageRevision=desired.revision;
    }
-  }
 
-  if(desired.selfInvincibility!==undefined){
-   const api=W.KVPV_SELF_INVINCIBILITY;
-   if(typeof api?.configure!=='function')throw Error('Self invincibility API unavailable');
-   if(selfInvApi!==api||selfInvRevision!==desired.revision){
-    operation='apply self invincibility';api.configure({...desired.selfInvincibility});selfInvApi=api;selfInvRevision=desired.revision;
-   }
   }
 
   applied=desired.revision;
+  if(questFirstDeferred&&desired.stageAuto===true)reason=questFirstReason;
   // Every module has now had its turn. Anything still pending is reported by
   // name so a stuck module is identifiable from the dashboard instead of only
   // showing a generic "waiting_module_api".
-  reason=pendingModules.length?'waiting_module_api':'desktop_applied';
+  reason=pendingModules.length?'waiting_module_api':(questFirstDeferred&&desired.stageAuto===true?questFirstReason:'desktop_applied');
   error='';
 
  }catch(e){failedRevision=desired?.revision;failedRetryAt=Date.now()+20000;error=(operation+': '+String(e?.stack||e?.message||e)).slice(0,1200);reason='desktop_apply_error';}}
@@ -469,7 +505,7 @@ __esmLocal13=stop;
 
  W.KVPV_DESKTOP_CONTROL=Object.freeze({receive,sync:tick,stop,scopeProfile,distance:__captureESMFunction((__esmLocal14=(()=>scopeProfile(__getKVPV1()?.status?.()?.kind)?.distance??desired?.distance)),"distance"),stageAllowed:__captureESMFunction((__esmLocal15=(()=>desired?.stageAuto!==false)),"stageAllowed"),
 
-  status:__captureESMFunction((__esmLocal16=(()=>({reason,lastError:error,reloadRequired,rejectedProfile,profileSource,startErrors:startErrors.slice(-8),pendingModules:pendingModules.slice(-16),runtimeModules:Array.isArray(W.__KVPV_RUNTIME_MODULE_SET)?W.__KVPV_RUNTIME_MODULE_SET:[],requested:desired?.revision??null,applied,companionRole:desired?.companionRole??null,modules:desired?.modules??{},redDots:desired?.redDots??null,comboPolicy:desired?.comboPolicy??null,selfInvincibility:desired?.selfInvincibility??null,distance:desired?.distance??null,animationSpeed:desired?.animationSpeed??null,stageAuto:desired?.stageAuto??null,scopeLock:desired?.scopeLock??'ALL'}))),"status"),_handoff:__captureESMFunction((__esmLocal17=(()=>({actor,desired,failedRevision}))),"_handoff")});
+  status:__captureESMFunction((__esmLocal16=(()=>({reason,lastError:error,reloadRequired,rejectedProfile,profileSource,startErrors:startErrors.slice(-8),pendingModules:pendingModules.slice(-16),runtimeModules:Array.isArray(W.__KVPV_RUNTIME_MODULE_SET)?W.__KVPV_RUNTIME_MODULE_SET:[],requested:desired?.revision??null,applied,companionRole:desired?.companionRole??null,modules:desired?.modules??{},redDots:desired?.redDots??null,comboPolicy:desired?.comboPolicy??null,selfInvincibility:desired?.selfInvincibility??null,distance:desired?.distance??null,animationSpeed:desired?.animationSpeed??null,stageAuto:desired?.stageAuto??null,questFirstDeferred,questFirstReason:questFirstReason||null,lastReason:reason,scopeLock:desired?.scopeLock??'ALL'}))),"status"),_handoff:__captureESMFunction((__esmLocal17=(()=>({actor,desired,failedRevision}))),"_handoff")});
 
  timer=(__getKVPV4()?.timers?.setInterval??W.setInterval)(tick,1000);
 

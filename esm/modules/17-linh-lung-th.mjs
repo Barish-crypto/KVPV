@@ -5,6 +5,9 @@
  * status báo scope, tower và Skill Package. Không có chế độ chờ hồi máu.
  * Khối thứ hai, nếu Skill Package đã có, bật tuyệt học, animation giữ mặc định 1, scan 1, interleaved 305.
  * Hai chỗ khác có thể gọi start khi daily đang rảnh trên map thường: 29-quest-goals.js khi nhiệm vụ chính là tầng Linh Lung, và 33-progress-planner.js khi thiếu nguyên liệu Pháp Bảo.
+ * Policy (Abigail, 2026-12-17): 17 ON only arms combat while already inside Linh Lung;
+ * auto-entry (replay/challenge/revisit) goes only through the 04 power gate
+ * (power >= cfg[floor][6] recommended) with a logged linh_lung_power_gate reason when blocked.
  */
 import {getKVPV_FAR_SCOPE as __getKVPV0,getKVPV_LINHLUNG922 as __getKVPV1,getKVPV_LINHLUNG_TH as __getKVPV2,getKVPV_MODE as __getKVPV3,getKVPV_SKILL_PACKAGE_PLAYER as __getKVPV4,getKVPV_V1 as __getKVPV5} from '../api.mjs';
 export function call_KVPV_LINHLUNG_TH_start(...args){const target=globalThis["KVPV_LINHLUNG_TH"];const fn=globalThis["KVPV_LINHLUNG_TH"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_LINHLUNG_TH.start is not available");return Reflect.apply(fn,target,args);}
@@ -49,9 +52,40 @@ export function initialize(){
   function readOff(){try{return W.localStorage?.getItem?.(offStore())==='1';}catch(_){return false;}}
   function writeOff(on){try{W.localStorage?.setItem?.(offStore(),on?'1':'0');}catch(_){}}
   let enabled=__getKVPV2()?.enabled===true,manualStopped=readOff(),lastAutoAt=0,lastAutoScope='',focusPaused=false,lastAutoBlocked='',timer=null,focusHook=null;
+  // Quest-first: start() may install (timer/hook/module ON) but must not
+  // start the tower (entry/replay/challenge/next floor) while quest/task/
+  // daily/free red/mail is unfinished. Already inside with a live target:
+  // arm combat only to finish the current floor, never restart the tower.
+  let questFirstDeferred=false,questFirstReason='',questFirstLogAt=0,questFirstWanted=false;
+  function questFirstGate(){
+    let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){g=null;}
+    if(!g||g.allow!==true||g.decision!=='clear'){
+      const out={allow:false,decision:String(g?.decision??'unknown'),
+        reason:String(g?.reason||(g?'quest_first_unfinished_quest':'quest_first_gate_unavailable')),
+        blocking:g?.blocking??null,deferred:g?.deferred??null,excluded:g?.excluded??null};
+      questFirstDeferred=true;questFirstReason=out.reason;lastAutoBlocked=out.reason;
+      if(Date.now()-questFirstLogAt>=30000){questFirstLogAt=Date.now();
+        console.warn('[KVPV QUEST-FIRST] Linh Lung tower deferred:',out.reason);}
+      return out;
+    }
+    questFirstDeferred=false;questFirstReason='';
+    return {allow:true,decision:'clear',reason:String(g.reason||'quest_first_clear')};
+  }
+  function liveMonsters(){
+    const mo=W._Ba?._$a?._yo?.ins?.monsters;
+    return mo?(Array.isArray(mo)?mo.length:Object.keys(mo).length):0;
+  }
+  function finishingFloor(){
+    const scope=W.KVPV_FAR_SCOPE?.status?.();
+    return String(scope?.kind??'')==='LINH'+'_LUNG'&&scope?.inside===true&&liveMonsters()>0;
+  }
   const schedule=__getKVPV5()?.timers?.setInterval??W.setInterval;
   const clearSchedule=__getKVPV5()?.timers?.clearInterval??W.clearInterval;
-  function armTimer(){if(timer!=null||typeof schedule!=='function')return;timer=schedule(autoArm,1000);}
+  function armTimer(){if(timer!=null||typeof schedule!=='function')return;timer=schedule(()=>{autoArm();
+    if(questFirstWanted&&!manualStopped&&questFirstGate().allow){
+      questFirstWanted=false;
+      try{W.KVPV_LINHLUNG_TH.start();}catch(e){lastAutoBlocked='start_error';}
+    }},1000);}
   function stopTimer(){if(timer==null)return;try{clearSchedule?.(timer);}finally{timer=null;}}
   function armFocusHook(){
     if(focusHook!=null)return;
@@ -78,12 +112,20 @@ export function initialize(){
   }
   function applyProfile(){
     if(focusOff()||!__getKVPV4())return true;
+    if(!questFirstGate().allow&&!finishingFloor())return true;
     const scope=W.KVPV_FAR_SCOPE?.status?.();
     if(scope?.inside!==true||String(scope?.kind??'')!=='LINH'+'_LUNG')return true;
     const applied=W.KVPV_SKILL_PACKAGE?.applyToScope?.('LINH'+'_LUNG',farStandoffGoal());
     return applied?.applied!==false;
   }
   W.__KVPV_LINHLUNG_APPLY_PROFILE=applyProfile;
+  function entryGate(){
+    const t=__getKVPV1()?.status?.(false),g=t?.powerGate||null;
+    return {power:t?.power??g?.power??null,recommended:t?.replayRecommended??g?.recommended??null,
+      ratio:t?.ratio??g?.ratio??null,
+      entryDecision:t?.entryDecision??(g?.blocked?'blocked_power_gate':'unknown'),
+      reason:t?.entryReason??g?.reason??lastAutoBlocked??''};
+  }
 
   W.KVPV_LINHLUNG_TH=Object.freeze({
 
@@ -103,16 +145,35 @@ if(focusOff()){
       // goals, progress planner, map radar) goes through here and is refused,
       // so nothing can re-enter Linh Lung on its own.
       if(manualStopped&&options?.force!==true){lastAutoBlocked='disabled_until_requested';return W.KVPV_LINHLUNG_TH?.status?.();}
+      const qf=questFirstGate();
+      if(!qf.allow){
+        // Install only: module stays ON, timer/hook armed, tower not started.
+        enabled=true;manualStopped=false;focusPaused=false;writeOff(false);
+        questFirstWanted=true;lastAutoBlocked=qf.reason;
+        if(finishingFloor()){applyProfile();__getKVPV3()?.armTianQuan?.();}
+        return W.KVPV_LINHLUNG_TH?.status?.();
+      }
+      questFirstWanted=false;
 const tower=__getKVPV1();
 
       if(!tower?.start)throw Error('Thiếu bộ vượt Linh Lung Tháp');
+      // Entry decision is logged here; the actual rqEtScene gate is in 04
+      // (sendFloor/revisit). Tower still starts so reward claims/monitoring
+      // run, but under-recommended power cannot auto-enter.
+      const gate=entryGate();
+      if(gate.entryDecision==='blocked_power_gate'){
+        lastAutoBlocked='linh_lung_power_gate';
+        console.warn('[KVPV LINH LUNG] linh_lung_power_gate power='+gate.power+
+          ' recommended='+gate.recommended+' ratio='+(gate.ratio===null?'unknown':Number(gate.ratio).toFixed(3))+
+          ' entry blocked; 17 arms combat in-map only');
+      }
 
       enabled=true;manualStopped=false;focusPaused=false;writeOff(false);
       __getKVPV3().armTianQuan();return tower.start(options);},
 
     stop(teardown){
 __esmLocal3=__captureESMMethod(this,"stop","init");
-      stopTimer();stopFocusHook();enabled=false;manualStopped=true;
+      stopTimer();stopFocusHook();enabled=false;manualStopped=true;questFirstWanted=false;
       // A real stop latches off across reloads; the re-init teardown must not,
       // otherwise every extension reload would silently disable the tower.
       if(teardown!==true)writeOff(true);
@@ -120,7 +181,12 @@ __esmLocal3=__captureESMMethod(this,"stop","init");
 
     status(){
 __esmLocal4=__captureESMMethod(this,"status","init");
+const gate=entryGate();
 return {enabled,manualStopped,disabled:manualStopped,offKey:offStore(),focusPaused,focusOff:focusOff(),scope:__getKVPV0()?.status?.(),tower:__getKVPV1()?.status?.(false),
+      power:gate.power,recommended:gate.recommended,ratio:gate.ratio,
+      entryDecision:questFirstDeferred?'blocked_quest_first':gate.entryDecision,
+      questFirstDeferred,questFirstReason:questFirstReason||null,
+      reason:questFirstReason||gate.reason||lastAutoBlocked,lastReason:questFirstReason||lastAutoBlocked||gate.reason,
       burst30s:W.KVPV_COMBO_POLICY?.status?.()?.burst30s??null,autoArmed:lastAutoAt>0,autoArmBlocked:lastAutoBlocked,
       combat:__getKVPV4()?.status?.(false)};}
 
@@ -137,6 +203,8 @@ return {enabled,manualStopped,disabled:manualStopped,offKey:offStore(),focusPaus
   // the same actor; otherwise the tower caster and the task fight over the
   // native target and the actor stands on the ring with no casts.
   function autoArmGate(){
+    const qf=questFirstGate();
+    if(!qf.allow&&!finishingFloor())return autoArmBlock(qf.reason);
     if(focusOff())return autoArmBlock('tq_focus');
     if(manualStopped)return autoArmBlock('manual_stopped');
     if(W.KVPV_ENTRY_POLICY?.manual===true)return autoArmBlock('manual_entry_policy');

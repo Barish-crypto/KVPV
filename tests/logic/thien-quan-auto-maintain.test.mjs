@@ -47,6 +47,7 @@ globalThis.KVPV_V1 = { timers: {
   setInterval: cb => { timerCb = cb; return 1; },
   clearInterval: () => {},
 } };
+globalThis.KVPV_CONTEXT_BRAIN = { farRingGate: () => ({ allow: true, decision: 'clear', reason: 'quest_first_clear', blocking: [] }) };
 globalThis.KVPV = { core: { scene: { reason: () => null, acquire: () => true, release() {} } } };
 
 // Bundle order: 02-scene owns and publishes the single stage.auto gate.

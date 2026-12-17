@@ -238,11 +238,27 @@ __esmLocal8=attach;
       if(seen?.panel===panel&&seen.generation===generation&&
         !(Date.now()-(seen.at||0)>2000&&((seen.tries||1)<5||Date.now()-(seen.at||0)>30000)))continue;
 
-      const rawContent=[panel.contentTxt?.innerHTML,panel.contentTxt?.text,panel.content,panel.title].filter(Boolean).join(' ');
+      const rawContent=[panel.contentTxt?.innerHTML,panel.contentTxt?.text,panel.content,panel.title,
+        panel.titleTxt?.text,panel.tittle2?.text,panel.tipsTxt?.text].filter(Boolean).join(' ');
       const skipSig=rawContent.length+':'+rawContent.slice(0,120),cachedSkip=S.skipCache.get(id);
       if(cachedSkip&&cachedSkip.panel===panel&&cachedSkip.generation===generation&&cachedSkip.sig===skipSig){S.skipped.push({id,reason:cachedSkip.reason});continue;}
       const rememberSkip=reason=>{S.skipCache.set(id,{panel,generation,sig:skipSig,reason});if(S.skipCache.size>200)S.skipCache.delete(S.skipCache.keys().next().value);S.skipped.push({id,reason});};
       const content=norm(rawContent);
+      // Reward-choice panels are never auto-agreed, even with Chi tiêu 0.
+      if(id===138||id===1766){rememberSkip('no_touch_reward_choice_panel');continue;}
+      // Invite/confirm into a no-touch dungeon (incl. phó server / phó bản
+      // Linh Thú / Thú Cưỡi variants) is never auto-agreed.
+      const noTouchInvite=/(?:than binh|thoi trang|linh duc|linh ti|phi phong)/.test(content)&&
+          /(?:pho|server|hu khong)/.test(content)||
+        /(?:pho ban|pho server)[^a-z0-9]*(?:linh thu|thu cuoi|ngu thu)|(?:linh thu|thu cuoi|ngu thu)[^a-z0-9]*(?:pho ban|pho server|hu khong)/.test(content);
+      if(noTouchInvite&&id!==675){rememberSkip('no_touch_scene_invite');continue;}
+      // Reward-choice popup (choose upgrade stone, default Linh Dực live):
+      // never auto-agree; X-close semantics are the user's, claim already
+      // committed server-side before the popup appeared.
+      const noTouchChoice=/chon.*da|da.*tu chon|da tang cap/.test(content)||
+        /(?:than binh|thoi trang|linh duc|linh ti|phi phong|boi duong linh thu|boi duong ngu thu)/.test(content)&&
+        /(?:chon|da|phan thuong|reward|tang cap)/.test(content);
+      if(noTouchChoice&&id!==675){rememberSkip('no_touch_reward_choice');continue;}
 
       // Native battle-result family (client): 22 win (_EVn), 23 lose
       // (_Rzn, the failure default), 49/50/2013 mode results, 1293 win/lose.

@@ -20,7 +20,24 @@ const MARKER='__KVPV_STAGE_RESUME_20261024_USER_V2',OWNER_KEY='stage-resume',OWN
 function owned(){return !!actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED;}
 function alreadyResumed(){const marker=W[MARKER];return !!marker&&String(marker.actor??'')===actor;}
 function stageOwnership(){return W.KVPV_STAGE_OWNERSHIP;}
+let questFirstReason='',questFirstDeferred=false,questFirstLogAt=0;
+function questFirstGate(){
+  let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){g=null;}
+  if(!g||g.allow!==true||g.decision!=='clear'){
+    const out={allow:false,decision:String(g?.decision??'unknown'),
+      reason:String(g?.reason||(g?'quest_first_unfinished_quest':'quest_first_gate_unavailable')),
+      blocking:g?.blocking??null,deferred:g?.deferred??null,excluded:g?.excluded??null};
+    questFirstDeferred=true;questFirstReason=out.reason;
+    if(Date.now()-questFirstLogAt>=30000){questFirstLogAt=Date.now();
+      console.warn('[KVPV QUEST-FIRST] stage resume deferred:',out.reason);}
+    return out;
+  }
+  questFirstDeferred=false;questFirstReason='';
+  return {allow:true,decision:'clear',reason:String(g.reason||'quest_first_clear')};
+}
 function start(){
+  const qf=questFirstGate();
+  if(!qf.allow)throw Error(qf.reason);
   if(!owned())throw Error('Stage resume actor is unavailable');
   // The marker enforces the documented one-shot-per-actor rule. A repeated
   // dashboard apply used to call tuVuotStart again and fight with Daily Trial.
@@ -51,6 +68,7 @@ function stop(){
   return __getKVPV0()?.tuVuotStatus?.()??null;
 }
 W.KVPV_STAGE_RESUME_CONTROL=Object.freeze({start,stop,status:()=>({enabled:__getKVPV0()?.config?.enableTuVuot===true,
+  questFirstDeferred,questFirstReason:questFirstReason||null,reason:questFirstReason||null,lastReason:questFirstReason||null,
   alreadyResumed:alreadyResumed(),ownership:stageOwnership()?.status?.()?.holders??[]})});
 
 })),""))();

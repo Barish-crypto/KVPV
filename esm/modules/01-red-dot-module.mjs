@@ -1199,7 +1199,7 @@ export function initialize() {
     __getKVPV0()?.stop?.(); __getKVPV17()?.stop?.();
     old?.stop?.();
     const S = {
-      enabled: false, timer: null, stageTimer: null, pendingTimer: null, stageReason: 'stopped', lastStageTickAt: 0,
+      enabled: false, manualOffAt: 0, timer: null, stageTimer: null, pendingTimer: null, stageReason: 'stopped', lastStageTickAt: 0,
       reason: 'stopped', sent: 0, confirmed: 0, lastError: '', startedAt: 0,
       tienThe: { pending: null, blocked: null, lastSend: 0, blocking: false, reason: 'waiting' },
       xianwei: { pending: null, blocked: null, lastSend: 0, blocking: false, reason: 'waiting', claimed: 0 },
@@ -1400,7 +1400,29 @@ export function initialize() {
       1, 3, 4, 5, 10, 102, 103, 104,       // bồi dưỡng Linh Thú
       7, 8, 9, 11, 12, 13, 105, 106, 107,  // bồi dưỡng Ngự Thú
     ]);
-    for (const [id, meta] of redCatalog) if (levelUpOff.has(id)) {
+    const noTouchName = meta => /than binh|thoi trang|linh duc|linh ti\b|phi phong|boi duong linh thu|boi duong ngu thu/
+      .test(String(meta?.name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/gi, 'd').toLowerCase());
+    // Reward-choice blacklist (live 2026-12-17 Thẻ Tuần): claim committed
+    // server-side (count 16->0, today-claimed up) and opened a choose
+    // upgrade-stone popup defaulting Linh Dực 96/96; closing X did not
+    // undo the claim. Any reward whose item name is a choose/upgrade-stone
+    // box or names a no-touch system is excluded BEFORE claim/open.
+    const normName = v => String(v ?? '').normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
+    const noTouchRewardChoice = (name, itemId, options) => {
+      if (W.KVPV_REWARD_GUARD?.check?.(itemId, options)?.blocked) return true;
+      const n = normName(name);
+      return /chon.*da|da.*tu chon|da tang cap|upgrade stone/.test(n) ||
+        /than binh|thoi trang|linh duc|linh ti\b|phi phong|boi duong linh thu|boi duong ngu thu|da linh thu|da ngu thu|da thu cuoi/.test(n);
+    };
+    const rewardItemName = itemId => {
+      const id = Number(itemId);
+      if (!Number.isSafeInteger(id) || id <= 0) return '';
+      return String(W._et?.getNameById?.(id) ?? W._et?.getCfgById?.(id)?.[1] ?? '');
+    };
+    for (const [id, meta] of redCatalog) if (levelUpOff.has(id) || noTouchName(meta)) {
+      if (noTouchName(meta)) levelUpOff.add(id);
       meta.automatic = false;
       meta.route = 'tắt cứng theo chính sách người dùng — không động vào hệ này';
     }
@@ -2159,7 +2181,7 @@ export function initialize() {
       for (const row of rows) {
         if (!Array.isArray(row) || Number(row[2]) !== 1) continue;
         const id = Number(row[0]), conf = cfg.getCfgById(id);
-        if (!Number.isSafeInteger(id) || id <= 0 || !conf) continue;
+        if (!Number.isSafeInteger(id) || id < 0 || !conf) continue;
         eligible.push({ kind: 'task', id });
       }
       const milestone = m.taskActivesValue.findIndex(__captureESMFunction((__esmLocal37 = ((threshold, index) => Number(threshold) > 0 && Number(m.taskValue) >= Number(threshold) && !m.getDcs.includes(index))), ""));
@@ -2870,7 +2892,18 @@ export function initialize() {
       const m = W._Ba?._MJ?._xJ?.ins, r = W._Ba?._MJ?._O0n?.ins, card = m?.getCardInfo?.();
       if (!Array.isArray(card) || typeof m?.hasWeekCard !== 'function' || typeof r?.GetWeekCardReward !== 'function') return { ready: false, reason: 'waiting_week_card_data' };
       const count = Number(card[4] || 0), active = m.hasWeekCard() === true;
-      return { ready: api.isActive(606) && active && count > 0, reason: !active ? 'week_card_inactive' : count > 0 ? 'ready' : 'no_accumulated_reward', active, count, signature: JSON.stringify(card) };
+      // Pre-claim reward-choice gate: client panel1243 reward item is
+      // cfg234001[2][0]; live claim opened choose-stone default Linh Dực
+      // and X-close did not undo it. Unknown item/name fails closed.
+      const rewardItemId = Number(W._ft?._gY?.ins?.getCfgById?.(234001)?.[2]?.[0]);
+      const rewardName = rewardItemName(rewardItemId);
+      const choiceBlocked = !rewardName || noTouchRewardChoice(rewardName, rewardItemId);
+      return { ready: api.isActive(606) && active && count > 0 && !choiceBlocked,
+        reason: choiceBlocked && count > 0 ? 'no_touch_reward_choice_week_card'
+          : !active ? 'week_card_inactive' : count > 0 ? 'ready' : 'no_accumulated_reward',
+        active, count, rewardItemId: Number.isSafeInteger(rewardItemId) ? rewardItemId : null,
+        rewardName: rewardName || null, excluded: choiceBlocked && count > 0,
+        signature: JSON.stringify(card) };
     }
     __esmLocal117 = weekWelfareState;
 
@@ -3596,7 +3629,7 @@ export function initialize() {
       if (!Array.isArray(rows) || typeof W._v?.ins?.send !== 'function') return { ready: false, reason: 'waiting_online_reward_data' };
       const data = rows.filter(__captureESMFunction((__esmLocal201 = (x => Array.isArray(x) && Number.isSafeInteger(Number(x[0])) && Number(x[0]) > 0)), "")).map(__captureESMFunction((__esmLocal202 = (x => [Number(x[0]), Number(x[1])])), ""));
       const ready = data.find(__captureESMFunction((__esmLocal203 = (x => x[1] === 1)), ""));
-      return { ready: api.isActive(259) && !!ready, reason: !api.isActive(259) ? 'red_dot_clear' : ready ? 'ready' : 'no_claimable_online_reward', id: ready?.[0] ?? 0, signature: JSON.stringify(data) };
+      return { ready: api.isActive(259) && !!ready, reason: ready && !api.isActive(259) ? 'online_reward_row_ready_rp259_off' : !api.isActive(259) ? 'red_dot_clear' : ready ? 'ready' : 'no_claimable_online_reward', id: ready?.[0] ?? 0, signature: JSON.stringify(data) };
     }
     __esmLocal200 = onlineRewardState;
 
@@ -4275,19 +4308,32 @@ export function initialize() {
         if (Date.now() - p.at > 30000) { T.blocked = { before: p.before, id: p.id, at: p.at }; T.pending = null; T.reason = 'ack_timeout_no_retry'; return; }
         T.blocking = true; T.reason = 'waiting_online_reward_ack'; return;
       }
-      if (!S.enabled || !owned() || Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0)) { T.reason = 'waiting_safe_context'; return; }
+      if (!S.enabled || !owned()) { T.reason = 'waiting_safe_context'; return; }
+      // Refresh-only while the user is in UI: data stays fresh so the
+      // claim can fire the tick UI closes; never send while waiting.
       refreshOnlineReward(false);
+      if (Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0)) { T.reason = 'waiting_user_ui_refreshed'; return; }
       const state = onlineRewardState(); if (!state.ready) { T.reason = state.reason; return; }
-      if (T.blocked) { if (Date.now() - Number(T.blocked.at || 0) > 60000) { T.blocked = null; refreshOnlineReward(true); } else if (T.blocked.id === state.id && T.blocked.before === state.signature) { T.reason = 'ack_timeout_no_retry'; return; } else T.blocked = null; }
+      if (T.blocked) {
+        // Retry cap per signature: 3 ack-timeout cycles, then defer to
+        // next logic day instead of resending every 60s forever.
+        if ((T.blocked.cycles || 0) >= 3 && T.blocked.before === state.signature) { T.reason = 'online_reward_retry_cap'; return; }
+        if (Date.now() - Number(T.blocked.at || 0) > 60000) { T.blocked = { ...T.blocked, at: Date.now(), cycles: (T.blocked.cycles || 0) + 1, expired: true }; refreshOnlineReward(true); if (T.blocked.cycles >= 3) { T.reason = 'online_reward_retry_cap'; return; } T.blocked = null; }
+        else if (T.blocked.id === state.id && T.blocked.before === state.signature) { T.reason = 'ack_timeout_no_retry'; return; }
+        else T.blocked = null;
+      }
       if (Date.now() - T.lastSend < 800) { T.blocking = true; T.reason = 'request_cooldown'; return; }
       T.pending = { id: state.id, before: state.signature, at: Date.now(), all: false }; T.lastSend = T.pending.at; T.blocking = true; T.reason = 'waiting_online_reward_ack'; S.sent++;
       try {
         // Native one-key path when the client enables it (TbTF, ACK ToND/5236):
         // claiming every eligible milestone at once avoids one RPC per row.
         // Keep the raw TBhT single-claim path as the verified fallback.
+        // Client one-key lives on _Ba._s6t._f6t (same controller as
+        // getOnlineReward), not _ULh.
+        const ctl = W._Ba?._s6t?._f6t?.ins;
         const oneKey = W._Ba?._rJ?._O$?.ins?.isOpenOneKey === true &&
-          typeof W._Ba?._s6t?._ULh?.ins?.oneKeyGetAwd === 'function';
-        if (oneKey) { T.pending.all = true; W._Ba._s6t._ULh.ins.oneKeyGetAwd(); }
+          typeof ctl?.oneKeyGetAwd === 'function';
+        if (oneKey) { T.pending.all = true; ctl.oneKeyGetAwd(); }
         else W._v.ins.send('TBhT', [state.id]);
       } catch (e) { T.blocked = { before: state.signature, id: state.id, at: T.pending.at }; T.pending = null; T.blocking = false; T.reason = 'send_error_no_retry'; S.lastError = String(e); }
     }
@@ -4405,76 +4451,245 @@ export function initialize() {
     function mailSignature() { return JSON.stringify(mailRows().map(__captureESMFunction((__esmLocal227 = (row => [String(row?.[0] ?? ''), Number(row?.[5]), (Array.isArray(row?.[6]) ? row[6] : []).map(__captureESMFunction((__esmLocal228 = (x => [Number(x?.[0]), Number(x?.[1])])), ""))])), ""))); }
     __esmLocal226 = mailSignature;
 
-    function mailState() {
-      const m = mailModel(), rpc = mailRpc(), rows = mailRows(), claim = rows.filter(__captureESMFunction((__esmLocal230 = (row => Array.isArray(row?.[6]) && row[6].length > 0 && Number(row[5]) !== 2)), "")), deletable = rows.filter(__captureESMFunction((__esmLocal231 = (row => Number(row?.[5]) === 1 && (!Array.isArray(row?.[6]) || row[6].length === 0))), ""));
-      return { available: !!m?.hasEml && typeof rpc?.getAwardAll === 'function' && typeof rpc?.oneKeyDelete === 'function', hasMail: m?.hasEml === true, loaded: Array.isArray(m?.emlDataShow), claimIds: claim.map(__captureESMFunction((__esmLocal232 = (row => String(row[0]))), "")), deleteIds: deletable.map(__captureESMFunction((__esmLocal233 = (row => String(row[0]))), "")), rowCount: rows.length, signature: mailSignature(), receiving: !!m?.getAttach, delPending: !!m?.delEmail, modelReady: !!m, rpcReady: typeof rpc?.getAwardAll === 'function' && typeof rpc?.oneKeyDelete === 'function' };
+    // Claimable mail states are exactly 0 (unread) and 1 (read) with
+    // attachments; state 2 is already claimed (client disturbEml buckets).
+    // Anything else with attachments is excluded with a named reason instead
+    // of being swept into getAwardAll by a `!== 2` test.
+    function mailState(light) {
+      const m = mailModel(), rpc = mailRpc(), rows = mailRows(), claim = [], deletable = [], excluded = [];
+      for (const row of rows) {
+        const state = Number(row?.[5]), hasAttach = Array.isArray(row?.[6]) && row[6].length > 0;
+        // Client row[8]===249 is a system row the native quick-receive
+        // skips (04-engine attachments()); never sweep it into getAwardAll.
+        if (Number(row?.[8]) === 249) { excluded.push({ id: String(row?.[0] ?? ''), state: Number.isFinite(state) ? state : null, reason: 'row_type_249_excluded' }); continue; }
+        if (hasAttach && (state === 0 || state === 1)) claim.push(row);
+        else if (hasAttach) excluded.push({ id: String(row?.[0] ?? ''), state: Number.isFinite(state) ? state : null, reason: state === 2 ? 'state_2_already_claimed' : 'state_unknown_' + String(row?.[5]) });
+        else if (state === 1) deletable.push(row);
+        else excluded.push({ id: String(row?.[0] ?? ''), state: Number.isFinite(state) ? state : null, reason: state === 0 ? 'unread_no_attachments' : state === 2 ? 'state_2_already_claimed_no_attachments' : 'state_unknown_' + String(row?.[5]) + '_no_attachments' });
+      }
+      const uuidCount = Array.isArray(m?.emlUuidData) ? m.emlUuidData.length
+        : Number.isSafeInteger(Number(m?.emlUuidData)) ? Number(m.emlUuidData) : null;
+      return { available: !!m?.hasEml && typeof rpc?.getAwardAll === 'function' && typeof rpc?.oneKeyDelete === 'function', hasMail: m?.hasEml === true, loaded: Array.isArray(m?.emlDataShow), claimIds: claim.map(row => String(row[0])), deleteIds: deletable.map(row => String(row[0])), excluded, rowCount: rows.length, uuidCount, truncated: uuidCount !== null && uuidCount > rows.length, signature: light ? '' : mailSignature(), receiving: !!m?.getAttach, delPending: !!m?.delEmail, modelReady: !!m, rpcReady: typeof rpc?.getAwardAll === 'function' && typeof rpc?.oneKeyDelete === 'function' };
     }
     __esmLocal229 = mailState;
 
     function mailClaimGuard() {
-      const rows = mailRows(), bag = W._Ba?._Ic?._aQ?.ins, tool = W._Ba?._Ic?.BeiBaoTool;
+      // Pure guard: bag-left + cfg thresholds only. The old
+      // BeiBaoTool isShowFusionTip call has an alert side-effect in the
+      // client, so calling it every tick could pop fusion confirmations.
+      const rows = mailRows(), bag = W._Ba?._Ic?._aQ?.ins;
       if (!bag || typeof bag.getBagLeftNumById !== 'function') return { reason: 'waiting_bag_data' };
-      let animalItems = 0; const fusionTypes = new Set();
+      const needed = { 5: 0, 8: 0, 11: 0, 14: 0 };
       for (const row of rows) {
-        if (!Array.isArray(row?.[6]) || row[6].length === 0 || Number(row[5]) === 2) continue; for (const item of row[6]) {
-          const id = Number(item?.[0]), count = Number(item?.[1]) || 0, type = Number(W._et?.getTypeById?.(id));
-          if (type === 11) animalItems += count; else if ([5, 8, 14].includes(type)) fusionTypes.add(type === 5 ? 1 : type === 8 ? 2 : 3);
+        const state = Number(row?.[5]);
+        if (Number(row?.[8]) === 249) continue;
+        if (!Array.isArray(row?.[6]) || row[6].length === 0 || (state !== 0 && state !== 1)) continue;
+        for (const item of row[6]) {
+          const id = Number(item?.[0]), count = Number(item?.[1]) || 0;
+          if (noTouchRewardChoice(rewardItemName(id), id))
+            return { reason: 'no_touch_reward_choice_mail', itemId: id };
+          let type = Number(W._et?.getTypeById?.(id));
+          if (!Number.isFinite(type) || type <= 0) type = Math.trunc(id / 1e7);
+          if (type in needed) needed[type] += type === 11 ? count : 1;
         }
       }
-      if (animalItems > 0) {
-        const free = Number(bag.getBagLeftNumById(11));
-        if (!Number.isFinite(free) || free < 0) return { reason: 'waiting_animal_bag_slots', bagType: 11, needed: animalItems, free: null };
-        if (animalItems > free) return { reason: 'animal_bag_space_insufficient', bagType: 11, needed: animalItems, free };
+      // Fusion thresholds from client cfg (04-engine mailSafety):
+      // bag 8 -> limit cfg 10012, bag 14 -> 10020, min free = cfg[2][0].
+      const limitCfg = { 8: 10012, 14: 10020 };
+      for (const type of [11, 5, 8, 14]) {
+        if (!needed[type]) continue;
+        const free = Number(bag.getBagLeftNumById(type));
+        if (!Number.isFinite(free) || free < 0)
+          return { reason: 'waiting_bag_slots', bagType: type, needed: needed[type], free: null };
+        let threshold = null;
+        if (limitCfg[type]) {
+          const v = Number(W._ft?._gY?.ins?.getCfgById?.(limitCfg[type])?.[2]?.[0]);
+          if (Number.isFinite(v)) threshold = v;
+        }
+        if (needed[type] > free || (threshold !== null && free <= threshold))
+          return { reason: type === 11 ? 'animal_bag_space_insufficient' : 'fusion_bag_space_insufficient',
+            bagType: type, needed: needed[type], free, threshold };
       }
-      for (const type of fusionTypes) if (tool?.isShowFusionTip?.(type)) return { reason: 'fusion_confirmation_required', fusionType: type };
       return null;
     }
     __esmLocal234 = mailClaimGuard;
 
+    // Bounded receive retry: at most 3 sends per row signature per logic
+    // day, backing off 30s then 120s. A stuck native getAttach flag (the
+    // client only clears it in the getAwardAll reply handler, so a lost
+    // reply wedges "Nhận nhanh" silently forever) is refreshed once via
+    // c_reqEmailCount and, if rows are still unchanged ~90s later, cleared
+    // once per attempt so the capped retry can actually run.
+    const MAIL_MAX_ATTEMPTS = 3, MAIL_BACKOFF_MS = [30000, 120000], MAIL_STALE_CLEAR_MS = 90000;
+    function mailBagLeft() {
+      const bag = W._Ba?._Ic?._aQ?.ins, out = {};
+      for (const type of [0, 1, 5, 8, 11, 14]) {
+        try { const free = Number(bag?.getBagLeftNumById?.(type)); out[type] = Number.isFinite(free) && free >= 0 ? free : null; }
+        catch { out[type] = null; }
+      }
+      return out;
+    }
+    function mailEnsure(T) {
+      const day = logicDayKey(Date.now());
+      if (T.attemptDay !== day) {
+        T.attemptDay = day; T.attempts = T.pending?.phase === 'receive' ? Number(T.pending.attempt || 0) : 0; T.attemptSignature = T.pending?.before ?? null; T.nextRetryAt = 0;
+        T.stale = null; T.excludedSignature = null;
+        if (T.blocked?.phase === 'receive') T.blocked = null;
+      }
+      if (!Number.isFinite(T.attempts)) T.attempts = 0;
+      if (!Number.isFinite(T.nextRetryAt)) T.nextRetryAt = 0;
+      if (!('lastFailure' in T)) T.lastFailure = null;
+      if (!Array.isArray(T.events)) T.events = [];
+      return T;
+    }
+    function mailLog(T, event, detail, diag) {
+      T.events.push({ at: Date.now(), event, detail }); if (T.events.length > 40) T.events.shift();
+      if (diag) try { __getKVPV14()?.diagnostics?.record?.(new Error('mail_' + event + ':' + JSON.stringify(detail).slice(0, 300))); } catch { }
+    }
+    function mailFail(T, reason, state, outstanding, guard) {
+      const now = Date.now(), m = mailModel();
+      T.lastFailure = { at: now, reason, attempt: T.attempts, outstanding: outstanding ? [...outstanding] : [], getAttach: !!m?.getAttach, guard: guard ? { ...guard } : null, bagLeft: mailBagLeft() };
+      T.nextRetryAt = T.attempts >= MAIL_MAX_ATTEMPTS ? 0 : now + (MAIL_BACKOFF_MS[Math.min(T.attempts, MAIL_BACKOFF_MS.length) - 1] ?? MAIL_BACKOFF_MS[0]);
+      mailLog(T, 'receive_failure', { reason, attempt: T.attempts, outstanding: T.lastFailure.outstanding.length, getAttach: T.lastFailure.getAttach, nextRetryAt: T.nextRetryAt }, true);
+      S.lastError = 'mail_' + reason;
+      return T.lastFailure;
+    }
+    function mailRefreshOnce(T, rpc) {
+      if (typeof rpc?.c_reqEmailCount !== 'function') return false;
+      if (Date.now() - T.lastRefresh < 30000) return true; // a refresh just went out
+      T.lastRefresh = Date.now();
+      try { rpc.c_reqEmailCount(); return true; }
+      catch (e) { S.lastError = String(e); mailLog(T, 'refresh_error', { error: String(e?.message || e) }); return false; }
+    }
+    // Returns true when the flag was cleared and the caller may proceed to
+    // the capped-retry gate in the same tick.
+    function mailStaleGetAttach(T, m, rpc, state) {
+      const now = Date.now();
+      if (!T.stale || T.stale.signature !== state.signature) {
+        T.stale = { signature: state.signature, since: now, refreshed: mailRefreshOnce(T, rpc), clearedForAttempt: -1 };
+        mailLog(T, 'stale_getAttach_watch', { claimIds: state.claimIds.length, refreshed: T.stale.refreshed });
+        T.reason = 'mail_receive_already_pending_refreshing'; T.blocking = true; return false;
+      }
+      if (now - T.stale.since >= MAIL_STALE_CLEAR_MS && T.stale.clearedForAttempt !== T.attempts) {
+        T.stale.clearedForAttempt = T.attempts; m.getAttach = false;
+        mailLog(T, 'stale_getAttach_cleared', { claimIds: state.claimIds.length, attempt: T.attempts, stuckMs: now - T.stale.since }, true);
+        T.reason = 'stale_getAttach_cleared'; return true;
+      }
+      T.reason = 'mail_receive_already_pending'; T.blocking = true; return false;
+    }
+    function mailWaitingReason() {
+      if (!S.enabled) return 'waiting_module_disabled';
+      if (!owned()) return 'waiting_not_owned';
+      if (Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0)) return 'waiting_user_using_ui';
+      if (__getKVPV2()?.beforeTask?.() === true) return 'waiting_priority_popup';
+      if (!svipContext()) return 'waiting_unsafe_scene';
+      return null;
+    }
+
     function runMail() {
-      const T = S.mail, m = mailModel(), rpc = mailRpc(); T.blocking = false;
+      const T = mailEnsure(S.mail), m = mailModel(), rpc = mailRpc(); T.blocking = false;
       if (T.pending) {
         const p = T.pending, state = mailState();
         if (p.phase === 'receive') {
-          const outstanding = p.ids.filter(__captureESMFunction((__esmLocal236 = (id => { const row = mailRows().find(__captureESMFunction((__esmLocal237 = (item => String(item?.[0]) === id)), "")); return row && Number(row[5]) !== 2; })), ""));
-          if (!m?.getAttach && outstanding.length === 0) { T.claimed += p.ids.length; if (state.deleteIds.length) { T.pending = { phase: 'delete', at: Date.now(), before: state.signature, ids: state.deleteIds, sent: false }; T.reason = 'receive_acknowledged_deleting'; } else { T.pending = null; T.reason = 'receive_acknowledged_no_read_mail_to_delete'; S.confirmed++; } return; }
+          const outstanding = p.ids.filter(id => { const row = mailRows().find(item => String(item?.[0]) === id); const s = Number(row?.[5]); return row && (s === 0 || s === 1) && Array.isArray(row[6]) && row[6].length > 0; });
+          if (!m?.getAttach && outstanding.length === 0) {
+            T.claimed += p.ids.length; T.attempts = 0; T.attemptSignature = null; T.nextRetryAt = 0; T.stale = null;
+            if (state.deleteIds.length) { T.pending = { phase: 'delete', at: Date.now(), before: state.signature, ids: state.deleteIds, sent: false }; T.reason = 'receive_acknowledged_deleting'; }
+            else { T.pending = null; T.blocked = null; T.reason = 'receive_acknowledged_no_read_mail_to_delete'; S.confirmed++; }
+            return;
+          }
+          // Server replied (client reply handler cleared getAttach) but the
+          // rows are still claimable: a reject/no-op, not a slow ACK. Give
+          // the row-state packet a short grace window, then fail with
+          // backoff instead of resending blind every 30s forever.
+          if (m?.getAttach) { p.sawGetAttach = true; p.clearedAt = 0; }
+          else if (p.sawGetAttach && outstanding.length) {
+            if (!p.clearedAt) p.clearedAt = Date.now();
+            else if (Date.now() - p.clearedAt >= 3000) {
+              T.blocked = { phase: 'receive', signature: p.before, at: p.at };
+              mailFail(T, 'server_rejected_or_noop', state, outstanding, mailClaimGuard());
+              T.pending = null; T.reason = T.attempts >= MAIL_MAX_ATTEMPTS ? 'mail_receive_retry_cap_exhausted' : 'mail_receive_server_rejected_backoff'; return;
+            }
+          }
         } else if (p.phase === 'delete') {
           if (p.sent !== true) {
             if (!p.ids?.length) { T.pending = null; T.reason = 'no_read_mail_to_delete'; return; }
             if (Date.now() - T.lastSend < 800) { T.blocking = true; T.reason = 'request_cooldown'; return; }
             p.sent = true; p.at = Date.now(); T.lastSend = p.at; T.blocking = true; T.reason = 'waiting_mail_delete_ack'; S.sent++;
             try { const result = rpc.oneKeyDelete(); if (result === false) throw Error('native_mail_quick_delete_returned_false'); m.delEmail = true; }
-            catch (e) { T.blocked = { phase: 'delete', signature: p.before, at: p.at }; T.pending = null; T.blocking = false; T.reason = 'mail_delete_send_error'; S.lastError = String(e); } return;
+            catch (e) { T.blocked = { phase: 'delete', signature: p.before, at: p.at }; T.pending = null; T.blocking = false; T.reason = 'mail_delete_send_error'; S.lastError = String(e); mailLog(T, 'delete_send_error', { error: String(e?.message || e) }); } return;
           }
-          if (!m?.delEmail) { const remaining = mailRows().some(__captureESMFunction((__esmLocal238 = (row => p.ids.includes(String(row?.[0])))), "")); if (!remaining) { T.deleted += p.ids.length; T.pending = null; T.blocked = null; T.reason = 'delete_acknowledged'; S.confirmed++; return; } }
+          if (!m?.delEmail) { const remaining = mailRows().some(row => p.ids.includes(String(row?.[0]))); if (!remaining) { T.deleted += p.ids.length; T.pending = null; T.blocked = null; T.reason = 'delete_acknowledged'; S.confirmed++; return; } }
         }
-        if (Date.now() - p.at > 30000) { T.blocked = { phase: p.phase, signature: p.before, at: p.at }; T.pending = null; T.reason = 'ack_timeout_no_retry'; return; }
+        if (Date.now() - p.at > 30000) {
+          T.blocked = { phase: p.phase, signature: p.before, at: p.at }; T.pending = null;
+          if (p.phase === 'receive') {
+            const outstanding = p.ids.filter(id => { const row = mailRows().find(item => String(item?.[0]) === id); const s = Number(row?.[5]); return row && (s === 0 || s === 1); });
+            mailFail(T, 'ack_timeout', state, outstanding, mailClaimGuard());
+            // Refresh once; if getAttach is still stuck and rows stay
+            // unchanged ~90s from here, mailStaleGetAttach clears it once.
+            if (m?.getAttach) {
+              T.stale = { signature: state.signature, since: Date.now(), refreshed: mailRefreshOnce(T, rpc), clearedForAttempt: -1 };
+              mailLog(T, 'stale_getAttach_watch', { claimIds: state.claimIds.length, refreshed: T.stale.refreshed, afterTimeout: true });
+            }
+            T.reason = T.attempts >= MAIL_MAX_ATTEMPTS ? 'mail_receive_retry_cap_exhausted' : 'mail_receive_ack_timeout_backoff';
+          } else T.reason = 'ack_timeout_no_retry';
+          return;
+        }
         T.blocking = true; T.reason = p.phase === 'receive' ? 'waiting_mail_receive_ack' : 'waiting_mail_delete_ack'; return;
       }
-      const state = mailState(); T.bagBlocked = null; if (!state.available) { T.reason = !state.hasMail ? 'no_mail' : 'waiting_mail_data'; return; }
-      if (!S.enabled || !owned() || Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0) || __getKVPV2()?.beforeTask?.() === true || !svipContext()) { T.reason = 'waiting_safe_context'; return; }
-      if (!state.loaded || state.rowCount === 0) { if (Date.now() - T.lastRefresh >= 30000 && typeof rpc?.c_reqEmailCount === 'function') { T.lastRefresh = Date.now(); try { rpc.c_reqEmailCount(); T.reason = 'refreshing_mail_list'; } catch (e) { T.reason = 'mail_refresh_error'; S.lastError = String(e); } } else T.reason = 'waiting_mail_list'; return; }
+      const state = mailState(); T.bagBlocked = null; T.excluded = state.excluded;
+      if (state.excluded.length && T.excludedSignature !== state.signature) {
+        T.excludedSignature = state.signature;
+        mailLog(T, 'excluded_rows', { excluded: state.excluded.slice(0, 20) });
+      }
+      if (!state.available) { T.reason = !state.modelReady ? 'waiting_mail_model' : !state.rpcReady ? 'waiting_mail_rpc' : !state.hasMail ? 'no_mail' : 'waiting_mail_data'; return; }
+      // Stale getAttach watch/clear runs BEFORE the waiting/guard gates so
+      // a user-UI window or bag block cannot park the 90s clear forever.
+      // Clearing never sends: the waiting gate below still blocks the send.
+      if (state.claimIds.length && m.getAttach && !mailStaleGetAttach(T, m, rpc, state)) return;
+      const waiting = mailWaitingReason(); if (waiting) { T.reason = waiting; return; }
+      if (!state.loaded || state.rowCount === 0) { if (Date.now() - T.lastRefresh >= 30000 && typeof rpc?.c_reqEmailCount === 'function') { T.reason = mailRefreshOnce(T, rpc) ? 'refreshing_mail_list' : 'mail_refresh_error'; } else T.reason = 'waiting_mail_list'; return; }
       if (state.claimIds.length) {
+        if (T.attemptSignature !== state.signature) { T.attemptSignature = state.signature; T.attempts = 0; T.nextRetryAt = 0; if (T.blocked?.phase === 'receive') T.blocked = null; }
         const guard = mailClaimGuard();
         T.bagBlocked = guard?.bagType ? { ...guard, at: Date.now(), action: 'deferred_no_inventory_cleanup' } : null;
         if (guard) { T.reason = guard.reason; return; }
-        if (m.getAttach) { T.reason = 'mail_receive_already_pending'; T.blocking = true; return; }
+        // Honor the blocked signature: same rows that already failed wait
+        // out the backoff / cap instead of resending on the next tick.
+        if ((T.blocked?.phase === 'receive' && T.blocked.signature === state.signature) || T.attempts > 0) {
+          if (T.attempts >= MAIL_MAX_ATTEMPTS) { T.reason = 'mail_receive_retry_cap_exhausted'; return; }
+          if (Date.now() < T.nextRetryAt) { T.reason = 'mail_receive_retry_backoff'; return; }
+        }
         if (Date.now() - T.lastSend < 800) { T.reason = 'request_cooldown'; return; }
-        T.pending = { phase: 'receive', ids: state.claimIds, before: state.signature, at: Date.now() }; T.lastSend = T.pending.at; T.blocking = true; T.reason = 'waiting_mail_receive_ack'; S.sent++;
-        try { const result = rpc.getAwardAll(); if (result === false) throw Error('native_mail_quick_receive_returned_false'); m.getAttach = true; }
-        catch (e) { T.blocked = { phase: 'receive', signature: state.signature, at: T.pending.at }; T.pending = null; T.blocking = false; T.reason = 'mail_receive_send_error'; S.lastError = String(e); } return;
+        T.attempts++; T.blocked = null; T.stale = null;
+        T.pending = { phase: 'receive', ids: state.claimIds, before: state.signature, at: Date.now(), attempt: T.attempts, sawGetAttach: false, clearedAt: 0 }; T.lastSend = T.pending.at; T.blocking = true; T.reason = 'waiting_mail_receive_ack'; S.sent++;
+        try { const result = rpc.getAwardAll(); if (result === false) throw Error('native_mail_quick_receive_returned_false'); m.getAttach = true; T.pending.sawGetAttach = true; }
+        catch (e) {
+          T.blocked = { phase: 'receive', signature: state.signature, at: T.pending.at }; T.pending = null; T.blocking = false;
+          mailFail(T, 'send_error:' + String(e?.message || e), state, state.claimIds, guard);
+          T.reason = T.attempts >= MAIL_MAX_ATTEMPTS ? 'mail_receive_retry_cap_exhausted' : 'mail_receive_send_error';
+        } return;
       }
       if (state.deleteIds.length) {
-        if (T.blocked?.phase === 'delete' && T.blocked.signature === state.signature) { T.reason = 'ack_timeout_no_retry'; return; } T.blocked = null;
+        if (T.blocked?.phase === 'delete' && T.blocked.signature === state.signature) { T.reason = 'ack_timeout_no_retry'; return; } if (T.blocked?.phase === 'delete') T.blocked = null;
         if (m.delEmail) { T.reason = 'mail_delete_already_pending'; T.blocking = true; return; }
         if (Date.now() - T.lastSend < 800) { T.reason = 'request_cooldown'; return; }
         T.pending = { phase: 'delete', ids: state.deleteIds, before: state.signature, at: Date.now(), sent: true }; T.lastSend = T.pending.at; T.blocking = true; T.reason = 'waiting_mail_delete_ack'; S.sent++;
         try { const result = rpc.oneKeyDelete(); if (result === false) throw Error('native_mail_quick_delete_returned_false'); m.delEmail = true; }
-        catch (e) { T.blocked = { phase: 'delete', signature: state.signature, at: T.pending.at }; T.pending = null; T.blocking = false; T.reason = 'mail_delete_send_error'; S.lastError = String(e); } return;
+        catch (e) { T.blocked = { phase: 'delete', signature: state.signature, at: T.pending.at }; T.pending = null; T.blocking = false; T.reason = 'mail_delete_send_error'; S.lastError = String(e); mailLog(T, 'delete_send_error', { error: String(e?.message || e) }); } return;
       }
-      T.reason = 'no_claimable_or_read_mail';
+      if (state.truncated) {
+        // emlUuidData > emlDataShow: client display cap hid rows, so
+        // "clear" would be false. Fetch remaining batches (bounded
+        // refresh) and stay actionable/unknown until rows catch up.
+        T.reason = mailRefreshOnce(T, rpc) ? 'fetching_remaining_mail_batches' : 'mail_rows_truncated_unknown';
+        T.blocking = true; return;
+      }
+      T.reason = state.excluded.length ? 'no_claimable_mail_excluded_' + state.excluded[0].reason : 'no_claimable_or_read_mail';
     }
     __esmLocal235 = runMail;
+
 
     // Character progression: Tiên Thể and Tiên Đơn.
     function tienTheState() {
@@ -5539,6 +5754,7 @@ export function initialize() {
       if (name.includes('ma tuy don')) return 'reserved_ma_tuy_don';
       if (name.includes('nguyen luc don')) return 'reserved_nguyen_luc_don';
       if (name.includes('da tang cap') || name.includes('chon da tang cap') || name.includes('da luyen tinh')) return 'upgrade_stone_reserved';
+      if (noTouchRewardChoice(name, id)) return 'no_touch_reward_choice';
       if (name.includes('que diem') || name.includes('phao hoa')) return 'fireworks_match_reserved';
       const cfg = W._et?.getCfgById?.(id);
       if (Number(cfg?.[11] || 0) > 0) return 'opens_native_panel';
@@ -6539,6 +6755,10 @@ export function initialize() {
     __esmLocal382 = tick;
 
     function stop() {
+      // A stop observed while owned and not halted is the manual/profile-off
+      // proof remainingWork() needs; reload stops the old closure, whose API
+      // is replaced, so it cannot leak into the new closure's slice.
+      if (owned() && !W.__KVPV_UNIVERSAL_HALTED) S.manualOffAt = Date.now();
       S.enabled = false; S.reason = 'stopped'; stopAdventure();
       restoreBulkBless(S.mount); restoreBulkBless(S.linhThu);
       if (S.timer !== null) (__getKVPV14()?.timers?.clearInterval ?? W.clearInterval)(S.timer);
@@ -6553,6 +6773,7 @@ export function initialize() {
     __esmLocal387 = stop;
 
     function start() {
+      S.manualOffAt = 0;
       if (S.timer !== null) {
         S.enabled = true; S.adventure.enabled = true;
         if (S.stageTimer === null || S.pendingTimer === null || watchdogTimer === null) {
@@ -6831,7 +7052,9 @@ export function initialize() {
       const game = list.find(__captureESMFunction((__esmLocal451 = (row => !T.pending.has(String(row[0])) && Number(row[1]) === 0 && (T.mini.get(String(row[0])) || 0) < 3)), ""));
       if (game && typeof ui()?.open === 'function') { const key = 'mini/' + game[0]; if (!T.navigated.has(key)) { T.navigated.add(key); ui().open(247, game); T.blocking = true; T.reason = 'opened_minigame'; return; } }
       for (const row of list) if (Number(row[1]) === 1 && Number(row[4]) !== 1 && Number(row[7]) > 0) {
-        const cfg = W._ft?._$Ah?.ins?.getCfgById?.(row[7]), fc = Number(cfg?.[3]), win = fc > 0 ? W._Sa?.getWindowCfgByFcId?.(fc) : null, id = Number(win?.[0]), key = row[0] + '/' + row[7];
+        const cfg = W._ft?._$Ah?.ins?.getCfgById?.(row[7]), fc = Number(cfg?.[3]);
+        if ([219,220,221,222,679,24,25].includes(fc)) { T.reason = 'no_touch_objective_fc_' + fc; continue; }
+        const win = fc > 0 ? W._Sa?.getWindowCfgByFcId?.(fc) : null, id = Number(win?.[0]), key = row[0] + '/' + row[7];
         if (Number.isSafeInteger(id) && id > 0 && typeof ui()?.open === 'function' && !T.navigated.has(key)) { T.navigated.add(key); if (W._Ba?._iB?.ChatTool?.isChatPanel?.(id)) { if (W._Ba?._iB?._C$?.instance) W._Ba._iB._C$.instance.openPanelId = 246; ui().open(id, Number(row[7]) === 23 ? 2 : 0); } else ui().open(id); T.openedPanel = { id, at: Date.now(), key }; T.blocking = false; T.reason = 'opened_objective_wait_server_progress'; return; }
       }
       T.blocking = T.pending.size > 0; T.reason = T.pending.size ? 'waiting_event_ack_no_retry' : 'waiting_objective_or_event';
@@ -6856,6 +7079,197 @@ export function initialize() {
     }
     __esmLocal458 = redDots;
 
+    // Cheap quest-first leaves (Abigail, 2026-12-17). remainingWork()
+    // returns {red_dot, mail} slices in one call; mailRemainingWork()
+    // returns just the mail slice (the aggregator prefers it, so mail is
+    // not built twice). Maintained state only: no inspectRed forcing, no
+    // catalog/plugin sync, no status(), no handler probes — redActive/
+    // redAt/catalog/handler flags and the mail row model are read exactly
+    // as tick maintains them. Slice contract: {source,actor,at,ttlMs,
+    // enabled,manualOff,quality,unknownReason,items:[{id,label,state,
+    // reason,nextAt,owner}]} with state done|actionable|deferred|excluded|
+    // unknown. manualOff=true only when stop() was observed while owned
+    // and not halted (per-id/group controls prove it per item); null means
+    // disabled-but-unproven, which stays quality unknown (fail-closed).
+    // The catalog automatic flag is the free classification: automatic
+    // handlers are verified no-buy/no-KNB (owned-material/gold work the
+    // user authorized still counts as remaining work).
+    const RW_TTL_MS = 5000, RW_RECHECK_MS = 60000;
+    const RW_TRIAGE = /–\s*(free-claim|material-upgrade|navigation-only|KNB-or-ticket|seasonal-dead|item-use|unknown)\s*$/;
+    const RW_OTHER_LANE = /đã có lane riêng/i;
+    const RW_CHAT = /chat|trò chuyện|wechat|tiktok|cộng đồng|quảng cáo|lượt thích|likeRemain/i;
+    const RW_SPEND = /KNB|Nguyên Bảo|premium|nạp|mua|tiêu hao|tiêu phí|trả phí|ticket/i;
+    const RW_POLICY_OFF = /luôn tắt|tắt theo chính sách|tắt cứng|không phải tác vụ|onboarding/i;
+    const RW_NEEDS_VERIFIED = /chưa có handler|thiếu handler|chưa xác minh|chưa trace|chưa gán|chưa có tuyến/i;
+    const RW_NOT_AUTOMATED = /không tự|chưa tự động|giữ nguyên|thủ công/i;
+    const rwItem = (id, label, state, reason, owner, nextAt = null) =>
+      ({ id: String(id), label: String(label || id), state, reason, nextAt, owner });
+    function rwGate() {
+      const actor = String(W.__KVPV_OWN_ACTOR_ID || '');
+      if (W.__KVPV_UNIVERSAL_HALTED) return { actor, unknownReason: 'universal_halted', manualOff: null };
+      if (!owned()) return { actor, unknownReason: 'actor_not_owned', manualOff: null };
+      return { actor, unknownReason: null, manualOff: S.enabled ? false : S.manualOffAt > 0 ? true : null };
+    }
+    function redRemainingWork() {
+      const now = Date.now(), gate = rwGate(), ttlMs = redScanMs * 2;
+      const redAtFinite = Number.isFinite(redAt) ? redAt : null;
+      const redAgeMs = redAtFinite === null ? null : Math.max(0, now - redAtFinite);
+      const items = [];
+      for (const id of redActive) {
+        if (items.length >= 256) {
+          items.push(rwItem('red_dot_truncated', 'Chấm đỏ (còn nữa)', 'unknown', 'red_dot_items_truncated', 'red_dot'));
+          break;
+        }
+        const meta = redCatalog.get(id), label = meta?.name || 'Chấm đỏ chưa ánh xạ ' + id, owner = meta?.module || 'red_dot';
+        if (levelUpOff.has(id)) { items.push(rwItem(id, label, 'excluded', 'no_touch', owner)); continue; }
+        if (id === 606) {
+          const st = weekWelfareState();
+          if (st.excluded) items.push(rwItem(id, label, 'excluded', 'no_touch_reward_choice_week_card', owner));
+          else if (st.ready) items.push(rwItem(id, label, 'actionable', 'week_card_reward_ready', owner));
+          else items.push(rwItem(id, label, 'unknown', st.reason || 'week_card_unknown', owner));
+          continue;
+        }
+        if (id === 34) {
+          // Red 34 = daily-trial navigation. Only allowlisted maps count;
+          // forbidden-only remainder is excluded, never quest-first blocking.
+          let trial = null; try { trial = __getKVPV4()?.status?.(); } catch (_) {}
+          const next = trial?.nextAction;
+          if (next && [2051,2061,2341].includes(Number(next.id)))
+            items.push(rwItem(id, label, 'actionable', 'daily_trial_allowed_map_' + next.id, 'daily_trial'));
+          else if (trial?.inFlight === true && [2051,2061,2341].includes(Number(trial?.pending?.id)))
+            items.push(rwItem(id, label, 'actionable', 'daily_trial_in_flight_allowed', 'daily_trial'));
+          else if (trial)
+            items.push(rwItem(id, label, 'excluded',
+              trial.firstExcluded?.reason === 'no_touch_scene' ? 'no_touch_scene_only' : 'no_allowed_daily_trial_map',
+              'daily_trial'));
+          else items.push(rwItem(id, label, 'unknown', 'daily_trial_status_unavailable', 'daily_trial'));
+          continue;
+        }
+        if (gate.manualOff === true) { items.push(rwItem(id, label, 'excluded', 'manual_off', owner)); continue; }
+        if (!meta) { items.push(rwItem(id, label, 'unknown', 'unmapped_red_dot', owner)); continue; }
+        if (meta.automatic === true) {
+          const handler = registeredHandlers.has(id) || freeClaimRed.has(id) || navigatorIds.has(id) || !!meta.module;
+          if (!handler) items.push(rwItem(id, label, 'unknown', 'needs_verified_handler', owner));
+          else if (isDirectAction(meta) && !isDirectActionEnabled(id)) items.push(rwItem(id, label, 'excluded', 'manual_off', owner));
+          else items.push(rwItem(id, label, 'actionable', 'lit_automatic_handler', owner));
+          continue;
+        }
+        const text = String(meta.name || '') + ' ' + String(meta.route || '');
+        const triage = RW_TRIAGE.exec(String(meta.name || ''))?.[1];
+        if (RW_OTHER_LANE.test(text)) items.push(rwItem(id, label, 'excluded', 'other_lane_recorded', owner));
+        else if (triage === 'KNB-or-ticket') items.push(rwItem(id, label, 'excluded', 'spend_knb_premium', owner));
+        else if (triage === 'material-upgrade') items.push(rwItem(id, label, 'excluded', 'material_spend_catalog_only', owner));
+        else if (triage === 'item-use') items.push(rwItem(id, label, 'excluded', 'item_use_catalog_only', owner));
+        else if (triage === 'seasonal-dead') items.push(rwItem(id, label, 'excluded', 'seasonal_dead_catalog_only', owner));
+        else if (triage) items.push(rwItem(id, label, 'unknown', 'needs_verified_mapping', owner));
+        else if (RW_CHAT.test(text)) items.push(rwItem(id, label, 'excluded', 'chat_social_recorded', owner));
+        else if (RW_SPEND.test(text)) items.push(rwItem(id, label, 'excluded', 'spend_knb_premium', owner));
+        else if (RW_POLICY_OFF.test(text)) items.push(rwItem(id, label, 'excluded', 'policy_off_recorded', owner));
+        else if (RW_NEEDS_VERIFIED.test(text)) items.push(rwItem(id, label, 'unknown', 'needs_verified_mapping', owner));
+        else if (RW_NOT_AUTOMATED.test(text)) items.push(rwItem(id, label, 'excluded', 'not_automated_recorded', owner));
+        else items.push(rwItem(id, label, 'unknown', 'spend_unclassified', owner));
+      }
+      // at is the last scan attempt (redAt) so the aggregator's own
+      // age>ttlMs check also lands on stale_red_dot; a failed scan keeps
+      // redAt fresh, so redScanReady carries that failure as unknown.
+      let quality = 'ok', unknownReason = null, at = redAtFinite;
+      if (gate.unknownReason) { quality = 'unknown'; unknownReason = gate.unknownReason; at = now; }
+      else if (gate.manualOff === true) at = now;
+      else if (!S.enabled) { quality = 'unknown'; unknownReason = 'red_dot_disabled_unproven'; at = now; }
+      else if (!redScanEverOk) { quality = 'unknown'; unknownReason = 'red_scan_unavailable'; at = now; }
+      else if (!redScanReady) { quality = 'unknown'; unknownReason = 'red_scan_failed'; }
+      else if (redAgeMs === null || redAgeMs > ttlMs) { quality = 'unknown'; unknownReason = 'stale_red_dot'; }
+      if (!items.length) items.push(quality !== 'ok'
+        ? rwItem('red_dot', 'Chấm đỏ', 'unknown', unknownReason, 'red_dot')
+        : gate.manualOff === true
+          ? rwItem('red_dot', 'Chấm đỏ', 'excluded', 'manual_off', 'red_dot')
+          : rwItem('red_dot', 'Chấm đỏ', 'done', 'no_lit_red_dots', 'red_dot'));
+      return {
+        source: 'red_dot', actor: gate.actor, at, ttlMs, enabled: S.enabled,
+        manualOff: gate.manualOff, quality, unknownReason,
+        redAt: redAtFinite, redAgeMs, redScanMs, redScanReady, items
+      };
+    }
+    function rwNextLogicDay(now) {
+      const shifted = now + 7 * 3600000;
+      let candidate = Math.floor(shifted / 86400000) * 86400000 + 5 * 3600000 - 7 * 3600000;
+      if (candidate <= now) candidate += 86400000;
+      return candidate;
+    }
+    function mailRemainingWork() {
+      const now = Date.now(), gate = rwGate(), T = S.mail;
+      const base = {
+        source: 'mail', actor: gate.actor, at: now, ttlMs: RW_TTL_MS,
+        enabled: S.enabled, manualOff: gate.manualOff
+      };
+      if (gate.unknownReason) return {
+        ...base, quality: 'unknown', unknownReason: gate.unknownReason,
+        items: [rwItem('mail', 'Thư', 'unknown', gate.unknownReason, 'mail')]
+      };
+      if (gate.manualOff === true) return {
+        ...base, quality: 'ok', unknownReason: null,
+        items: [rwItem('mail', 'Thư', 'excluded', 'manual_off', 'mail')]
+      };
+      let attempts = T.attemptDay === logicDayKey(now) ? Number(T.attempts || 0) : 0;
+      // Signature only when retry/blocked state must be matched to the
+      // current rows; the common path stays a plain row scan.
+      const state = mailState(!(attempts > 0 || T.blocked));
+      if (attempts > 0 && T.attemptSignature && state.signature !== T.attemptSignature) attempts = 0;
+      let quality = 'ok', unknownReason = null;
+      if (!state.modelReady) { quality = 'unknown'; unknownReason = 'mail_model_unavailable'; }
+      else if (!state.rpcReady) { quality = 'unknown'; unknownReason = 'mail_rpc_unavailable'; }
+      else if (!state.loaded || (state.hasMail && state.rowCount === 0)) { quality = 'unknown'; unknownReason = 'mail_not_loaded'; }
+      else if (!state.hasMail && state.rowCount > 0) { quality = 'unknown'; unknownReason = 'mail_state_inconsistent'; }
+      const items = [], claimCount = state.claimIds.length, deleteCount = state.deleteIds.length;
+      if (T.pending?.phase === 'receive' || claimCount) {
+        let itemState = 'actionable', nextAt = null;
+        let reason = T.pending?.phase === 'receive' ? 'waiting_mail_receive_ack' : 'claimable_mail';
+        if (!T.pending) {
+          if (attempts >= MAIL_MAX_ATTEMPTS) {
+            itemState = 'deferred'; reason = 'mail_receive_retry_cap'; nextAt = rwNextLogicDay(now);
+          } else if (attempts > 0 && Number(T.nextRetryAt) > now) {
+            itemState = 'deferred'; reason = 'mail_receive_retry_backoff'; nextAt = Number(T.nextRetryAt);
+          } else if (T.bagBlocked) {
+            itemState = 'deferred'; reason = String(T.bagBlocked.reason || 'mail_bag_blocked');
+            nextAt = Math.max(now + RW_RECHECK_MS, Number(T.bagBlocked.at || 0) + RW_RECHECK_MS);
+          } else if (state.receiving && T.stale) {
+            itemState = 'deferred'; reason = 'mail_receive_already_pending';
+            nextAt = Math.max(now + 1000, Number(T.stale.since || now) + MAIL_STALE_CLEAR_MS);
+          } else if (state.receiving) reason = 'mail_receive_already_pending';
+        }
+        items.push(rwItem('mail_claim', 'Thư nhận thưởng (' + Math.max(claimCount, T.pending?.ids?.length || 0) + ')',
+          itemState, reason, 'mail', nextAt));
+      }
+      if (T.pending?.phase === 'delete' || deleteCount) {
+        let itemState = 'actionable', nextAt = null;
+        let reason = T.pending?.phase === 'delete' ? 'waiting_mail_delete_ack'
+          : state.delPending ? 'mail_delete_already_pending' : 'delete_only_mail';
+        if (!T.pending && T.blocked?.phase === 'delete' && T.blocked.signature === state.signature) {
+          itemState = 'deferred'; reason = 'mail_delete_blocked_no_retry';
+          nextAt = Math.max(now + RW_RECHECK_MS, Number(T.blocked.at || 0) + blockedTtlMs);
+        }
+        items.push(rwItem('mail_cleanup', 'Thư đã đọc chờ xóa (' + Math.max(deleteCount, T.pending?.ids?.length || 0) + ')',
+          itemState, reason, 'mail', nextAt));
+      }
+      const excludedByReason = new Map();
+      for (const row of state.excluded) excludedByReason.set(row.reason, (excludedByReason.get(row.reason) || 0) + 1);
+      for (const [reason, count] of excludedByReason)
+        items.push(rwItem('mail_excluded:' + reason, 'Thư loại trừ (' + count + ')', 'excluded', reason, 'mail'));
+      if (state.truncated && !claimCount && !deleteCount && !T.pending) {
+        items.unshift(rwItem('mail_truncated', 'Thư (còn hàng bị ẩn)', 'unknown',
+          'mail_rows_truncated_uuid_gt_rows', 'mail'));
+        if (quality === 'ok') { quality = 'unknown'; unknownReason = 'mail_rows_truncated_uuid_gt_rows'; }
+      } else if (!claimCount && !deleteCount && !T.pending) {
+        if (quality === 'ok') items.unshift(rwItem('mail', 'Thư', 'done', 'no_claimable_or_delete_mail', 'mail'));
+        else if (!items.length) items.push(rwItem('mail', 'Thư', 'unknown', unknownReason, 'mail'));
+      }
+      if (!S.enabled && quality === 'ok') { quality = 'unknown'; unknownReason = 'mail_disabled_unproven'; }
+      return { ...base, quality, unknownReason, items };
+    }
+    function remainingWork() {
+      return { red_dot: redRemainingWork(), mail: mailRemainingWork() };
+    }
+
     const api = Object.freeze({
       isActive(id) {
         __esmLocal461 = __captureESMMethod(this, "isActive", "init");
@@ -6876,7 +7290,7 @@ export function initialize() {
       controlSettings() {
         return { groups: { ...redDotControls.groups }, ids: { ...redDotControls.ids } };
       },
-      blockingRedIds,
+      blockingRedIds, remainingWork, mailRemainingWork,
       blocksProgression() {
         __esmLocal465 = __captureESMMethod(this, "blocksProgression", "init");
         return blockingRedIds().length > 0;
@@ -7026,7 +7440,7 @@ export function initialize() {
         adventure: { reason: S.adventure.reason, blocking: S.adventure.blocking, dispatched: S.adventure.dispatched, native: __getKVPV0()?.status?.() ?? null },
         payTurntableReward: { reason: S.payTurntableReward.reason, pending: !!S.payTurntableReward.pending, blocking: S.payTurntableReward.blocking, blocked: !!S.payTurntableReward.blocked, lastRefresh: S.payTurntableReward.lastRefresh, probe: (__captureESMFunction((__esmLocal476 = (() => { const p = payTurntableRewardState(); return { ready: p.ready, reason: p.reason, id: p.id, rewardCount: p.rewardCount, modelReady: p.modelReady, rpcReady: p.rpcReady, rewards: p.rewards }; })), ""))() },
         happyFrenzy: { reason: S.happyFrenzy.reason, pending: !!S.happyFrenzy.pending, blocking: S.happyFrenzy.blocking, blocked: !!S.happyFrenzy.blocked, probe: (__captureESMFunction((__esmLocal477 = (() => { const p = happyFrenzyState(); return { ready: p.ready, reason: p.reason, kind: p.kind, id: p.id, points: p.points, taskCount: p.taskCount, milestoneCount: p.milestoneCount }; })), ""))() },
-        mail: { reason: S.mail.reason, pending: S.mail.pending?.phase ?? null, blocking: S.mail.blocking, blocked: !!S.mail.blocked, bagBlocked: S.mail.bagBlocked ? { ...S.mail.bagBlocked } : null, claimed: S.mail.claimed, deleted: S.mail.deleted, probe: (__captureESMFunction((__esmLocal478 = (() => { const p = mailState(); return { available: p.available, hasMail: p.hasMail, loaded: p.loaded, rowCount: p.rowCount, claimIds: p.claimIds, deleteIds: p.deleteIds, receiving: p.receiving, delPending: p.delPending, modelReady: p.modelReady, rpcReady: p.rpcReady }; })), ""))() },
+        mail: { reason: S.mail.reason, pending: S.mail.pending?.phase ?? null, blocking: S.mail.blocking, blocked: !!S.mail.blocked, bagBlocked: S.mail.bagBlocked ? { ...S.mail.bagBlocked } : null, claimed: S.mail.claimed, deleted: S.mail.deleted, attempts: S.mail.attempts ?? 0, nextRetryAt: S.mail.nextRetryAt ?? 0, lastFailure: S.mail.lastFailure ? { ...S.mail.lastFailure } : null, staleGetAttach: S.mail.stale ? { since: S.mail.stale.since, refreshed: S.mail.stale.refreshed, clearedForAttempt: S.mail.stale.clearedForAttempt } : null, excluded: S.mail.excluded ?? [], events: (S.mail.events ?? []).slice(-8), probe: (__captureESMFunction((__esmLocal478 = (() => { const p = mailState(); return { available: p.available, hasMail: p.hasMail, loaded: p.loaded, rowCount: p.rowCount, claimIds: p.claimIds, deleteIds: p.deleteIds, excluded: p.excluded, receiving: p.receiving, delPending: p.delPending, modelReady: p.modelReady, rpcReady: p.rpcReady }; })), ""))() },
         xianwei: { reason: S.xianwei.reason, pending: !!S.xianwei.pending, blocking: S.xianwei.blocking, blocked: !!S.xianwei.blocked, claimed: S.xianwei.claimed, probe: (__captureESMFunction((__esmLocal479 = (() => { const p = xianweiSnapshot(); return { ready: p.ready, reason: p.reason, poslv: p.poslv, eligible: p.eligible, modelReady: p.modelReady, rpcReady: p.rpcReady }; })), ""))() },
         expeditionTasks: { reason: S.expedition.reason, pending: S.expedition.pending ? { ...S.expedition.pending } : null, blocked: S.expedition.blocked ? { ...S.expedition.blocked } : null, blocking: S.expedition.blocking, claimed: S.expedition.claimed, error: S.expedition.error, legacyDisabled: S.expedition.legacyDisabled, legacyError: S.expedition.legacyError, probes: [977, 978].map(redId => { const p = expeditionTaskSnapshot(redId); return { redId, ready: p.ready, reason: p.reason, active: p.active, eligible: p.eligible?.length ?? 0, rpcReady: p.rpcReady }; }) },
         expeditionMilestone: { reason: S.expeditionMilestone.reason, pending: S.expeditionMilestone.pending ? { ...S.expeditionMilestone.pending } : null, blocked: S.expeditionMilestone.blocked ? { ...S.expeditionMilestone.blocked } : null, claimed: S.expeditionMilestone.claimed, probe: (() => { const p = expeditionMilestoneSnapshot(); return { ready: p.ready, reason: p.reason, active: p.active, score: p.score, eligible: p.eligible?.length ?? 0, rpcReady: p.rpcReady }; })() },

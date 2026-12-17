@@ -938,7 +938,7 @@ __esmLocal43=setScanInterval;
     finishTarget:null,finishCursor:0,finishLastMove:-Infinity,finishMoveAttempts:0,lastBackgroundTick:-Infinity,skillCursor:0,lastOwnerPhase:null,resumes:0,lastReason:'off',lastError:'',tqSelectedBasic:null,scaledTowerSkillAnimations:0,scaledTowerBasicAnimations:0,
     ringRecoveryAt:null,ringRecoveryDistance:null,ringRecoveryRetries:0,ringRecoveryFrom:null,
     lastBossKey:null,lastBossPos:null,centerTap:{active:false,phase:'idle',key:null,pos:null,goal:null,at:0,doneKey:null,taps:0,probe:false,probeKey:'',probeAttempts:0,probeAt:0,runAt:0,runX:null,runY:null,moveAt:0},
-    castBlock:null,blockedBy:{},history:[]};
+    castBlock:null,blockedBy:{},history:[],lastBasicId:0,lastBasicCastAt:0,lastThId:0,lastThCastAt:0,lastCloakId:0,lastCloakAt:0};
   const thCalibration={autoLocked:false,skillId:null,completedAt:null,reason:'not_started',minHitsPerSkill:2,maxUnconfirmedPerSkill:3};
   // A Tuyet Hoc cast is cooldown-legal long before the server answers it: on a
   // gated target only ~1 in 24 produces any event at all (measured 3 hits /
@@ -1556,7 +1556,10 @@ __esmLocal117=restoreSpeedClips;
   }
 __esmLocal122=animationCall;
 
-  function onNativeCast(targetId,skillId){const p=dispatch.pending;if(p){if(p.events.length<4)p.events.push({targetId:String(targetId),id:Number(skillId)});if(String(targetId)===p.targetId&&Number(skillId)===p.id)p.signaled=true;}}
+  function onNativeCast(targetId,skillId){
+    // Dispatched cloak stamp only on matching 1039, never on commit.
+    if(Number(skillId)>=3901&&Number(skillId)<=3925){ST.lastCloakId=Number(skillId);ST.lastCloakAt=Date.now();}
+    const p=dispatch.pending;if(p){if(p.events.length<4)p.events.push({targetId:String(targetId),id:Number(skillId)});if(String(targetId)===p.targetId&&Number(skillId)===p.id)p.signaled=true;}}
 __esmLocal124=onNativeCast;
 
 
@@ -1832,9 +1835,12 @@ __esmLocal175=tqActiveExtraIds;
     if(!cloakIllusion.enabled){cloakIllusion.ids=[];return cloakIllusion.ids;}
     const list=W._Ba?._JJ?._QJ?.inst?.skillLst;
     const rows=Array.isArray(list)?list:[...Object.values(list??{})];
+    // Cloak skills are 3901..3925 (owner6, cloakContext type13): the
+    // catalog filter used to remove them and the player selector never
+    // contains owner6 rows, so keep the id range explicitly.
     cloakIllusion.ids=[...new Set(rows.map(row=>Number(row?.[0]??row?.id??row)).filter(id=>
-      Number.isSafeInteger(id)&&id>0&&!catalogBasicId(id)&&!catalogActiveId(id)&&
-      tqSkillVariety(id)!==2&&tqSkillVariety(id)!==3&&!excludedBasics.has(id)).sort((a,b)=>a-b))];
+      Number.isSafeInteger(id)&&id>=3901&&id<=3925&&
+      tqSkillVariety(id)!==2&&tqSkillVariety(id)!==3).sort((a,b)=>a-b))];
     return cloakIllusion.ids;
   }
   const cloakIllusionId=__captureESMFunction((id=>cloakIllusion.enabled&&cloakIllusion.ids.includes(Number(id))),"cloakIllusionId");
@@ -2024,14 +2030,23 @@ __esmLocal175=tqActiveExtraIds;
   function tqTuyetHocOwned(row){
     const id=Number(row?.[0]);
     if(!catalogActiveId(id))return false;
+    if(id>=3901&&id<=3925||id>=7700&&id<=7799)return false;
     const variety=tqSkillVariety(id);if(variety===2||variety===3)return false;
+    // TH pool cfg gate: type1 + scene whitelist when cfg publishes them.
+    try{const learned=W._Ba?._rJ?._O$?.ins?.skills??[];
+      const lv=Number(learned.find(r=>Number(r?.[0])===id)?.[1])||1;
+      const cfg=W._ft?._nY?.ins?.getCfgBySkillIdAndLv?.(id,lv);
+      if(cfg){if(Number(cfg[4])!==1)return false;
+        const maps=cfg[17];
+        if(Array.isArray(maps)&&maps.length&&!maps.some(m=>Number(m)===Number(scene())))return false;}
+    }catch(_){}
     const _rs=role().s;return Array.isArray(_rs?._rtt)&&_rs._rtt.some(item=>item===row||Number(item?.[0])===id);
   }
   function tqLearnedTuyetHocIds(){
     const fromRows=[...(role().s?._rtt??[])].filter(tqTuyetHocOwned).map(row=>Number(row[0]));
     const learned=(typeof _vX!=='undefined'?_vX?.ins?.skills:null)??W._vX?.ins?.skills??W._Ba?._rJ?._O$?.ins?.skills??[];
     const fromLearned=(Array.isArray(learned)?learned:[]).map(row=>Number(row?.[0])).filter(id=>catalogActiveId(id)&&tqSkillVariety(id)!==2&&tqSkillVariety(id)!==3);
-    return [...new Set([...fromRows,...fromLearned,...refreshCloakIllusion()])].sort((a,b)=>a-b);
+    return [...new Set([...fromRows,...fromLearned])].sort((a,b)=>a-b);
   }
   function tqActiveRowReady(row,now=Date.now()){
     const id=Number(row?.[0]);
@@ -3290,7 +3305,7 @@ __esmLocal175=tqActiveExtraIds;
     // 7-30 s cooldown. Only roll back stamps this commit still owns.
     const prev=ST.thAnimPrev;
     if(prev&&Number(ST.thCastAt?.[n])===Number(prev.stamp))ST.thCastAt[n]=Number(prev.thCastAt)||0;
-    if(prev&&Number(ST.lastThCastAt)===Number(prev.stamp))ST.lastThCastAt=Number(prev.lastThCastAt)||0;
+    if(prev&&Number(ST.lastThCastAt)===Number(prev.stamp)){ST.lastThCastAt=Number(prev.lastThCastAt)||0;ST.lastThId=Number(prev.lastThId)||0;}
     ST.thAnimAborts=(Number(ST.thAnimAborts)||0)+1;
     thAnimClear();
     return true;
@@ -3305,8 +3320,8 @@ __esmLocal175=tqActiveExtraIds;
     // (see thAnimHolding); abort rolls both back.
     if(isTuyetHocSkill(Number(id))){
       const stamp=Date.now();
-      ST.thAnimPrev={stamp,thCastAt:Number(ST.thCastAt?.[Number(id)])||0,lastThCastAt:Number(ST.lastThCastAt)||0};
-      ST.thCastAt[Number(id)]=stamp;ST.lastThCastAt=stamp;
+      ST.thAnimPrev={stamp,thCastAt:Number(ST.thCastAt?.[Number(id)])||0,lastThCastAt:Number(ST.lastThCastAt)||0,lastThId:Number(ST.lastThId)||0};
+      ST.thCastAt[Number(id)]=stamp;ST.lastThCastAt=stamp;ST.lastThId=Number(id);
       ST.thAnimAt=stamp;ST.thAnimId=Number(id);ST.thAnimConfirmed=false;
       thRejectReset(Number(id));
     }
@@ -3314,7 +3329,10 @@ __esmLocal175=tqActiveExtraIds;
     // ask: a refused ask must not restart the window, and a TH commit must not
     // be charged to the basic gap. thReadyCount is left alone here so the next
     // ask still passes the gate and can take the next ready ult immediately.
-    else {ST.lastBasicCastAt=Date.now();ST.basicCommits=(Number(ST.basicCommits)||0)+1;}
+    else {const stamp=Date.now();ST.lastBasicCastAt=stamp;ST.lastBasicId=Number(id);ST.basicCommits=(Number(ST.basicCommits)||0)+1;
+      // Phi Phong (cloak illusion) commits ride the same sweep: stamp the
+      // maintained id list only, no extra native read on the cast path.
+      if(cloakIllusionId(Number(id))){ST.lastCloakAttemptId=Number(id);ST.lastCloakAttemptAt=stamp;}}
     // The shared PvE sweep never arms strict chain. Waiting for unique server
     // damage before the next ask costs 500ms (or a 1500ms backoff after two
     // misses) and reads as a stall after a Tuyet Hoc burst. Direct PvP callers
@@ -5970,6 +5988,33 @@ __esmLocal294=skillNames;
 
   
 
+  // Light context diagnostic for KVPV_CONTEXT_BRAIN.context(): copies fields
+  // this module already maintains on the cast path. Never calls status(),
+  // skillNames() or targetDistance() (STRICT branch rebuilds the roster), and
+  // never guesses a ring goal outside a far-ring scope.
+  function contextDiag(){
+    const now=Date.now();let distance=null,farRing=false,goal=null;
+    try{const r=role();distance=radius(r.a,r.c?.target);}catch(_){distance=null;}
+    try{farRing=farRingBoss()===true;if(farRing)goal=farRingGoal();}catch(_){farRing=false;goal=null;}
+    return {running:ST.running===true,mode:ST.mode,lastReason:ST.lastReason||null,
+      castBlock:ST.castBlock||null,blockedBy:{...(ST.blockedBy||{})},
+      positioning:ST.positioning===true,lastTickAt:ST.lastTickAt??null,
+      ring:{farRing,goal,distance:Number.isFinite(distance)?distance:null,
+        goalReason:farRing?null:'not_far_ring_scope'},
+      basic:{lastId:Number(ST.lastBasicId)||null,lastCastAt:Number(ST.lastBasicCastAt)||null,
+        commits:Number(ST.basicCommits)||0,gapSkips:Number(ST.basicGapSkips)||0},
+      tuyetHoc:{lastId:Number(ST.lastThId)||null,lastCastAt:Number(ST.lastThCastAt)||null,
+        readyCount:Number.isFinite(Number(ST.thReadyCount))?Number(ST.thReadyCount):null,
+        nextReadyInMs:ST.thNextReadyAt?Math.max(0,Number(ST.thNextReadyAt)-now):0,
+        animWait:Number(ST.thAnimAt)>0,animSkillId:Number(ST.thAnimId)||null,
+        cooldownSkips:Number(ST.thCooldownSkips)||0,animationSkips:Number(ST.thAnimationSkips)||0},
+      phiPhong:{enabled:cloakIllusion.enabled===true,ids:cloakIllusion.ids.slice(),
+        idsSource:'phi_phong_skillLst_3901_3925',lastId:Number(ST.lastCloakId)||null,
+        lastCastAt:Number(ST.lastCloakAt)||null,
+        lastAttemptId:Number(ST.lastCloakAttemptId)||null,
+        lastAttemptAt:Number(ST.lastCloakAttemptAt)||null,
+        reason:cloakIllusion.ids.length?'cloak_ids_present_player_selector_owner6_absent':'no_cloak_skill_ids_maintained'}};
+  }
   function status(show=false){
     if(statusReentrant)return {version:'1.0.0',running:ST.running,operation:ST.mode,statusReentrant:true,modeStatus:null};
     statusReentrant=true;try{return statusImpl(show);}finally{statusReentrant=false;}
@@ -6956,7 +7001,7 @@ __esmLocal383=setTianQuanFiveBasics;
   function setTianQuanTuyetHoc(enabled=true){if(!tqFive)return {enabled:false,available:false,reason:'five_basics_profile_not_loaded'};return tqFive.setTuyetHoc(enabled);}
 __esmLocal386=setTianQuanTuyetHoc;
 
-  const api={configureCombo,comboStatus,configureTowerJump,towerJumpStatus,configureCloakIllusion,cloakIllusionStatus,configureNativeCooldown,nativeCooldownStatus,configureDamageFirst,damageFirstStatus,setLocalLogAutoClear,tianQuan4100Diagnosis,setTianQuanTuyetHocVisualSpeed,setTianQuanBasicVisualSpeed,setTianQuanVisualSpeed,setTianQuanTuyetHoc,setTianQuanTHPace,setFarAskGap,setTuyetHocPriority,setTowerBasicFirst,setHitRotate,setCooldownForce,setBasicRetry,setTargetGrace,setBasicBias,setBasicFair,setAskDedupe,setBasicNativeOrder,hpGateDecide,hpGateConfig,setTianQuanMpackExtras,setTianQuanFiveBasics,setBasicAnimationSpeed,atTqGoal:tqAtGoal,atTqCast:tqCastBand,isBasicOnly:__captureESMFunction((__esmLocal393=(()=>tqFive?.active()?(basicSolo4100Active()||!tqFive.allowsTuyetHoc()):CFG.basicOnly)),"isBasicOnly"),releaseOutsideScope,setClientPace,setScanInterval,setConfirmedTailCut,setAfterTHWait,setBasicPace,setInterleaved,setBurst,performance,dps,bossInfo,skill1008Info,version:'1.0.0',start,stop,status,report,setDistance,repairPolling,recoverFarRing,sync:tick,export:__captureESMFunction((__esmLocal394=(()=>JSON.stringify(report(),null,2))),"export"),history:__captureESMFunction((__esmLocal395=(()=>ST.history.slice())),"history")};
+  const api={configureCombo,comboStatus,configureTowerJump,towerJumpStatus,configureCloakIllusion,cloakIllusionStatus,configureNativeCooldown,nativeCooldownStatus,configureDamageFirst,damageFirstStatus,setLocalLogAutoClear,tianQuan4100Diagnosis,setTianQuanTuyetHocVisualSpeed,setTianQuanBasicVisualSpeed,setTianQuanVisualSpeed,setTianQuanTuyetHoc,setTianQuanTHPace,setFarAskGap,setTuyetHocPriority,setTowerBasicFirst,setHitRotate,setCooldownForce,setBasicRetry,setTargetGrace,setBasicBias,setBasicFair,setAskDedupe,setBasicNativeOrder,hpGateDecide,hpGateConfig,setTianQuanMpackExtras,setTianQuanFiveBasics,setBasicAnimationSpeed,atTqGoal:tqAtGoal,atTqCast:tqCastBand,isBasicOnly:__captureESMFunction((__esmLocal393=(()=>tqFive?.active()?(basicSolo4100Active()||!tqFive.allowsTuyetHoc()):CFG.basicOnly)),"isBasicOnly"),releaseOutsideScope,setClientPace,setScanInterval,setConfirmedTailCut,setAfterTHWait,setBasicPace,setInterleaved,setBurst,performance,dps,bossInfo,skill1008Info,version:'1.0.0',start,stop,status,contextDiag,report,setDistance,repairPolling,recoverFarRing,sync:tick,export:__captureESMFunction((__esmLocal394=(()=>JSON.stringify(report(),null,2))),"export"),history:__captureESMFunction((__esmLocal395=(()=>ST.history.slice())),"history")};
 
   ensureScanMates();
   W.KVPV_SKILL_PACKAGE_PLAYER=api;

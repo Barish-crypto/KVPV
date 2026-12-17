@@ -11,7 +11,7 @@ async function runMonitor(){try{const r=await chrome.runtime.sendMessage({type:'
  monitorOutput.innerHTML=rows.map(c=>{
   const title=(c.name?c.name+' · ':'')+'ID '+c.actor;
   const badge=c.nightTqOnly?' · Đêm TQ':'';
-  const REASON_LABEL={ring_self_recovery_too_close:'Đang tự lùi ra vòng 305 (sát boss quá)',ring_self_recovery_too_far:'Đang tự về vòng 305 (xa boss quá)',far_scope_backoff:'Đang về đúng vòng 305',centre_tap_owner:'Đang lao vào tâm boss rồi bật ra xa',stage_auto_rearmed_wave:'Thiên Quan: đã gài lại Tự Vượt trong đợt này',stage_auto_maintained_wave:'Thiên Quan: đang giữ Tự Vượt',stage_auto_final_wave_armed:'Thiên Quan: đợt cuối, chờ tự lên ải kế',stage_auto_rewrite_final_wave:'Thiên Quan: đã kích Tự Vượt lên ải kế',stage_auto_overshoot_challenge:'Thiên Quan: tự khiêu chiến ải kế',manual_stage_auto_off:'Thiên Quan: Tự Vượt đang tắt tay'};
+  const REASON_LABEL={ring_self_recovery_too_close:'Đang tự lùi ra vòng 305 (sát boss quá)',ring_self_recovery_too_far:'Đang tự về vòng 305 (xa boss quá)',far_scope_backoff:'Đang về đúng vòng 305',centre_tap_owner:'Đang lao vào tâm boss rồi bật ra xa',stage_auto_rearmed_wave:'Thiên Quan: đã gài lại Tự Vượt trong đợt này',stage_auto_maintained_wave:'Thiên Quan: đang giữ Tự Vượt',stage_auto_final_wave_armed:'Thiên Quan: đợt cuối, chờ tự lên ải kế',stage_auto_rewrite_final_wave:'Thiên Quan: đã kích Tự Vượt lên ải kế',stage_auto_overshoot_challenge:'Thiên Quan: tự khiêu chiến ải kế',manual_stage_auto_off:'Thiên Quan: Tự Vượt đang tắt tay',quest_first_unfinished_quest:'Chặn TQ/Linh Lung/Phù Văn — làm nhiệm vụ trước',quest_first_unknown_remaining_work:'Chặn TQ/Linh Lung/Phù Văn — chưa rõ còn nhiệm vụ không',quest_first_gate_unavailable:'Chặn TQ/Linh Lung/Phù Văn — cổng nhiệm vụ chưa sẵn'};
   const human=r=>REASON_LABEL[String(r||'')]||String(r||'').replace(/waiting_priority_tier([123])_([A-Za-z0-9._-]+)/g,'Chờ P$1 · $2 đang giữ quyền').replace(/priority_clear/g,'Đang giữ quyền');
   const TIER_LABEL={1:'P1 · An toàn / hẹn giờ / combat / chấm đỏ',2:'P2 · Daily / boss',3:'P3 · Nền / quà / nâng cấp'};
   const row=m=>`<tr><td>${m.tier?`<span class="tier p${esc(m.tier)}">P${esc(m.tier)}</span>`:''}${esc(m.k)}</td><td><span class="pill ${m.on?'pill-on':'pill-off'}"${m.alwaysOn?' title="Skill package chủ cast — luôn bật"':''}>${m.alwaysOn?'LUÔN BẬT':(m.on?'BẬT':'TẮT')}</span></td><td class="mod-reason" title="${esc(m.r)}">${esc(human(m.r)||'—')}</td></tr>`;
@@ -27,7 +27,10 @@ async function runMonitor(){try{const r=await chrome.runtime.sendMessage({type:'
     :leases.length?`<div class="lease-line">Đang giữ quyền: ${leases.map(([res,l])=>`<b>${esc(res)}</b> → <span class="tier p${esc(l.tier)}">P${esc(l.tier)}</span>${esc(l.file)}${Number.isFinite(l.expiresInMs)?' (còn '+Math.ceil(l.expiresInMs/1000)+'s)':''}`).join(' · ')}</div>`
     :'';
   const lockLine=c.noTouchLabel?`<div class="notouch-line">🔒 7 hệ khóa, không đụng: ${esc(c.noTouchLabel)}</div>`:'';
-  return `<div class="char-card"><div class="char-head"><span>${esc(title)}</span><span class="char-map">${esc(c.map+badge)}</span></div>${leaseLine}${lockLine}<table class="mod-table">${body}</table></div>`;
+  const ctxLine=c.ctx&&c.ctx.line
+    ?`<div class="lease-line"><b>Context:</b> ${esc(c.ctx.line)}${Array.isArray(c.ctx.missing)&&c.ctx.missing.length?' · thiếu '+c.ctx.missing.length+' mục':''}${c.ctx.heartbeat&&c.ctx.heartbeat.reason&&c.ctx.heartbeat.reason!=='sampling'?' · heartbeat: '+esc(c.ctx.heartbeat.reason):''}</div>`
+    :'<div class="lease-line"><b>Context:</b> ? (context_brain_unavailable — tab build cũ, cần F5)</div>';
+  return `<div class="char-card"><div class="char-head"><span>${esc(title)}</span><span class="char-map">${esc((c.map||'? (map_unknown)')+badge)}</span></div>${ctxLine}${leaseLine}${lockLine}<table class="mod-table">${body}</table></div>`;
  }).join('');}catch(e){monitorOutput.textContent=e.message;}}
 
 function syncLines(r){

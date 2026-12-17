@@ -106,10 +106,21 @@ const EVAL_EXPR = `(()=>{
   const tqFocus=s(()=>W.KVPV_TQ_FOCUS?.status?.())||{};
   const rk=s(()=>W.KVPV_RANGE_KEEP310?.status?.())||null;
   const th=s(()=>W.KVPV_SKILL_PACKAGE_PLAYER?.status?.(false))||null;
+  // blockedBy is a counts object ({positioning:979,...}), never a string:
+  // String() on it rendered "[object Object]" and hid the real wait reason.
+  const fmtBlocked=bb=>{
+    if(!bb||typeof bb!=='object')return bb?String(bb):'';
+    const top=Object.entries(bb).filter(([,n])=>Number(n)>0).sort((a,b)=>Number(b[1])-Number(a[1]))[0];
+    return top?top[0]+'×'+Number(top[1]):'';
+  };
+  const fmtReason=st=>st&&typeof st==='object'
+    ?String(st.castBlock||st.reason||st.lastReason||fmtBlocked(st.blockedBy)||st.phase||st.job||st.mode||'')
+    :'';
+  const ctx=s(()=>W.KVPV_CONTEXT_BRAIN?.context?.())||null;
   const skillPackage=th?{
     on:W.KVPV_SKILL_PACKAGE_PLAYER_RUNNING===true||th.running===true,
     casts:Number.isFinite(Number(th.fastCasts))?Number(th.fastCasts):(Number.isFinite(Number(th.castAttempts))?Number(th.castAttempts):null),
-    reason:String(th.blockedBy||th.lastReason||th.reason||''),
+    reason:fmtReason(th),
     ready:th.thGate?Number(th.thGate.readyCount)||0:null,
     minDur:th.thGate?Number(th.thGate.minDurMs)||0:null,
     rejectHeld:th.thGate?Number(th.thGate.thRejectHeld)||0:null,
@@ -147,7 +158,7 @@ const EVAL_EXPR = `(()=>{
   const range310=rk?{
     on:rk.enabled===true,
     distance:Number.isFinite(Number(rk.distance))?Math.round(Number(rk.distance)):null,
-    goal:Number.isFinite(Number(rk.goal))?Math.round(Number(rk.goal)):305,
+    goal:rk.goal!==null&&rk.goal!==undefined&&Number.isFinite(Number(rk.goal))?Math.round(Number(rk.goal)):null,
     standoff310:W.KVPV_FAR_STANDOFF?W.KVPV_FAR_STANDOFF.enabled!==false:true,
     canToggleStandoff:typeof W.KVPV_FAR_STANDOFF?.configure==='function',
     reason:String(rk.reason||''),
@@ -168,7 +179,9 @@ const EVAL_EXPR = `(()=>{
   }:null;
   const buildId=String(W.KVPV_V1?.build||W.KVPV_V1?.buildId||'').slice(0,12);
   const rdSt=s(()=>W.KVPV_RED_DOT_MODULE?.status?.())||null;
-  const redDotPending=rdSt&&rdSt.pending?String(rdSt.pending.name||rdSt.pending.id||''):'';
+  const redDotPending=Array.isArray(rdSt?.pending)
+    ?rdSt.pending.map(row=>String(row?.id??row?.redId??'')).filter(Boolean).join(', ')
+    :(rdSt?.pending?String(rdSt.pending.name||rdSt.pending.id||''):'');
   const fh=s(()=>W.KVPV_FREEZE_HEAL?.status?.())||null;
   const freezeHeal=fh?{
     on:fh.enabled===true,
@@ -254,7 +267,7 @@ const EVAL_EXPR = `(()=>{
       ?(pkgInfo.basicIds.length&&pkgInfo.thIds.length
         ?('chủ cast · xoay '+pkgInfo.basicIds.length+' thường + '+pkgInfo.thIds.length+' TH · cadence '+pkgInfo.cadence+'/weave '+pkgInfo.weave+' · '+(pkgInfo.cooldownZero?'cooldown TH TẮT':'cooldown TH BẬT')+(pkgInfo.basicBias?' · bias '+pkgInfo.basicBias:' · round-robin')+(pkgInfo.strict?' · strict':''))
         :'chưa có rotation — tab đang build cũ, cần F5')
-      :(st&&typeof st==='object'?String(st.reason||st.lastReason||st.blockedBy||st.phase||st.job||st.mode||''):'');
+      :fmtReason(st);
     modules.push({id:k,k:labels[k]||k.replace(/^KVPV_/,''),g:k,on,r:reason,canToggle:hasStart&&hasStop,pinned:Boolean(labels[k])});
   }
   const activeCount=modules.reduce((n,m)=>n+(m.on?1:0),0);
@@ -270,7 +283,8 @@ const EVAL_EXPR = `(()=>{
     initErrors,
     total:modules.length,
     activeCount,
-    map:String(scope.kind||'OUTSIDE')+(scope.current?' #'+scope.current:''),
+    map:scope.kind?String(scope.kind)+(scope.current?' #'+scope.current:''):'? (scope_unknown)',
+    ctx,
     nightTqOnly:tqFocus.nightWindow===true,
     range310,
     askGapMs,
@@ -746,6 +760,9 @@ button.pill:disabled{opacity:.5;cursor:wait}
 .lock{display:inline-block;padding:0 6px;border-radius:99px;font-size:10px;font-weight:700;background:#2e1065;color:#d8b4fe;border:1px solid #581c87;margin-left:5px}
 .lease-line{font-size:11.5px;color:var(--mut);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:5px 8px}
 .lease-line b{color:#e2e8f0}
+.ctx-line{font-size:11.5px;color:#cbd5e1;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:5px 8px;overflow-wrap:anywhere}
+.ctx-line b{color:#7dd3fc}
+.ctx-line .miss{color:var(--warn-fg)}
 .notouch-line{font-size:11px;color:#c4b5fd}
 .sec-title .cnt{color:#cbd5e1;text-transform:none;letter-spacing:0}
 .err{background:var(--off-bg);border:1px solid #7f1d1d;color:#fecaca;padding:12px;border-radius:8px}
@@ -835,7 +852,7 @@ function exportLogs(){
 function exportAllSnapshots(){
   const rows=lastData?.rows||[];
   if(!rows.length){showToast('Chưa có snapshot nhân vật');return;}
-  const payload={at:lastData?.at||Date.now(),latestBuildId:lastData?.latestBuildId||'',rows:rows.map(row=>({actor:row.actor,name:row.name,buildId:row.buildId,map:row.map,tqStage:row.tqStage,tqLoop:row.tqLoop,dailyJob:row.dailyJob,isDead:row.isDead,hpPct:row.hpPct,targetHpPct:row.targetHpPct,range310:row.range310,skillPackage:row.skillPackage,eventHold:row.eventHold,priority:row.priority||null,nightTqOnly:row.nightTqOnly,initErrors:row.initErrors,active:row.activeCount+'/'+row.total,onModules:(row.modules||[]).filter(m=>m.on).map(m=>m.g)}))};
+  const payload={at:lastData?.at||Date.now(),latestBuildId:lastData?.latestBuildId||'',rows:rows.map(row=>({actor:row.actor,name:row.name,buildId:row.buildId,map:row.map,tqStage:row.tqStage,tqLoop:row.tqLoop,dailyJob:row.dailyJob,isDead:row.isDead,hpPct:row.hpPct,targetHpPct:row.targetHpPct,range310:row.range310,skillPackage:row.skillPackage,eventHold:row.eventHold,priority:row.priority||null,nightTqOnly:row.nightTqOnly,initErrors:row.initErrors,active:row.activeCount+'/'+row.total,onModules:(row.modules||[]).filter(m=>m.on).map(m=>m.g),ctx:row.ctx||null}))};
   downloadJson('kvpv-monitor-snapshots-'+Date.now()+'.json',payload);
   showToast('Đã xuất snapshot '+rows.length+' nhân vật');
 }
@@ -854,8 +871,10 @@ function trackChanges(rows){
       if(prev.map!==c.map)pushLog(who,'Đổi map: '+prev.map+' → '+c.map);
       if(prev.isDead!==c.isDead)pushLog(who,c.isDead?'ĐÃ CHẾT':'Đã hồi sinh');
       if(prev.eventHold!==c.eventHold)pushLog(who,c.eventHold?('Ưu tiên sự kiện: '+c.eventHold):('Kết thúc ưu tiên: '+prev.eventHold));
+      const ctxSig=c.ctx?String(c.ctx.signature||''):'';
+      if(ctxSig&&prev.ctxSig&&ctxSig!==prev.ctxSig)pushLog(who,'Context: '+String(c.ctx.line||''));
     }
-    prevActorState.set(c.actor,{map:c.map,isDead:c.isDead,eventHold:c.eventHold});
+    prevActorState.set(c.actor,{map:c.map,isDead:c.isDead,eventHold:c.eventHold,ctxSig:c.ctx?String(c.ctx.signature||''):''});
   }
 }
 function initPrefsUI(){
@@ -889,7 +908,7 @@ function beepAlert(){
 function copySnapshot(actor){
   const row=(lastData?.rows||[]).find(c=>String(c.actor)===String(actor));
   if(!row){showToast('Không tìm thấy dữ liệu nhân vật');return;}
-  const snap={at:lastData?.at,actor:row.actor,name:row.name,buildId:row.buildId,map:row.map,tqStage:row.tqStage,tqLoop:row.tqLoop,dailyJob:row.dailyJob,isDead:row.isDead,hpPct:row.hpPct,targetHpPct:row.targetHpPct,range310:row.range310,skillPackage:row.skillPackage,eventHold:row.eventHold,priority:row.priority||null,nightTqOnly:row.nightTqOnly,initErrors:row.initErrors,active:row.activeCount+'/'+row.total,onModules:(row.modules||[]).filter(m=>m.on).map(m=>m.g)};
+  const snap={at:lastData?.at,actor:row.actor,name:row.name,buildId:row.buildId,map:row.map,tqStage:row.tqStage,tqLoop:row.tqLoop,dailyJob:row.dailyJob,isDead:row.isDead,hpPct:row.hpPct,targetHpPct:row.targetHpPct,range310:row.range310,skillPackage:row.skillPackage,eventHold:row.eventHold,priority:row.priority||null,nightTqOnly:row.nightTqOnly,initErrors:row.initErrors,active:row.activeCount+'/'+row.total,onModules:(row.modules||[]).filter(m=>m.on).map(m=>m.g),ctx:row.ctx||null};
   const text=JSON.stringify(snap,null,2);
   if(navigator.clipboard?.writeText){navigator.clipboard.writeText(text).then(()=>showToast('Đã copy snapshot ID '+actor)).catch(()=>showToast('Không thể copy'));}
   else showToast('Trình duyệt không hỗ trợ clipboard');
@@ -985,7 +1004,7 @@ const REASON_LABEL={
   stage_auto_final_wave_armed:'Thiên Quan: đợt cuối, chờ tự lên ải kế',
   stage_auto_rewrite_final_wave:'Thiên Quan: đã kích Tự Vượt lên ải kế',
   stage_auto_overshoot_challenge:'Thiên Quan: tự khiêu chiến ải kế',
-  manual_stage_auto_off:'Thiên Quan: Tự Vượt đang tắt tay',
+  manual_stage_auto_off:'Thiên Quan: Tự Vượt đang tắt tay',quest_first_unfinished_quest:'Chặn TQ/Linh Lung/Phù Văn — làm nhiệm vụ trước',quest_first_unknown_remaining_work:'Chặn TQ/Linh Lung/Phù Văn — chưa rõ còn nhiệm vụ không',quest_first_gate_unavailable:'Chặn TQ/Linh Lung/Phù Văn — cổng nhiệm vụ chưa sẵn',
 };
 function humanReason(r){
   const t=String(r||'');
@@ -1006,6 +1025,15 @@ function leaseLine(c){
   if(!leases.length)return '';
   const parts=leases.map(([res,l])=>'<b>'+esc(res)+'</b> → <span class="tier p'+esc(l.tier)+'">P'+esc(l.tier)+'</span>'+esc(l.file)+(Number.isFinite(l.expiresInMs)?' (còn '+Math.ceil(l.expiresInMs/1000)+'s)':''));
   return '<div class="lease-line">Đang giữ quyền: '+parts.join(' · ')+'</div>';
+}
+function contextCard(c){
+  const ctx=c.ctx;
+  if(!ctx||!ctx.line)return '<div class="ctx-line"><b>Context:</b> ? (context_brain_unavailable — tab build cũ, cần F5)</div>';
+  const miss=Array.isArray(ctx.missing)&&ctx.missing.length
+    ?' <span class="miss" title="'+esc(ctx.missing.map(m=>m.field+': '+m.reason).join('\n'))+'">thiếu '+ctx.missing.length+' mục</span>':'';
+  const hb=ctx.heartbeat&&ctx.heartbeat.reason&&ctx.heartbeat.reason!=='sampling'
+    ?' <span class="miss">heartbeat: '+esc(ctx.heartbeat.reason)+'</span>':'';
+  return '<div class="ctx-line"><b>Context:</b> '+esc(ctx.line)+miss+hb+'</div>';
 }
 function renderRows(actor,list){
   return list.map(m=>{
@@ -1060,7 +1088,7 @@ function render(){
     const activeCount=Number.isFinite(c.activeCount)?c.activeCount:(c.modules||[]).filter(m=>m.on).length;
     const total=Number.isFinite(c.total)?c.total:(c.modules||[]).length;
     const rk=c.range310;
-    const rkText=rk?('Vòng: '+(rk.on?'BẬT':'TẮT')+' · '+(rk.distance!==null?rk.distance:'--')+'/'+rk.goal):'Vòng: --';
+    const rkText=rk?('Vòng: '+(rk.on?'BẬT':'TẮT')+' · '+(rk.distance!==null&&rk.distance!==undefined?rk.distance:'? (distance_unknown)')+'/'+(rk.goal!==null&&rk.goal!==undefined?rk.goal:'? (goal_unknown)')):'Vòng: ? (range_keeper_unknown)';
     const rkCls=rk?(rk.on?'ok':'off'):'';
     const rkTitle=rk&&rk.reason?(' title="'+esc(rk.reason)+'"'):'';
     const th=c.skillPackage;
@@ -1091,7 +1119,7 @@ function render(){
     const evBadge=c.eventHold?'<span class="badge warn" title="KVPV_EVENT_PRIORITY đang giữ ưu tiên">Event: '+esc(c.eventHold)+'</span>':'';
     const errBadge=errCount?'<span class="badge off" title="'+esc(c.initErrors.join('\\n'))+'">'+errCount+' lỗi init</span>':'';
     const badges=[
-      '<span class="badge map">'+esc(c.map||'OUTSIDE')+'</span>',
+      '<span class="badge map">'+esc(c.map||'? (map_unknown)')+'</span>',
       c.tqStage?'<span class="badge map">'+esc(c.tqStage)+'</span>':'',
       (function(){const L=c.tqLoop;if(!L)return '';
         const rounds=Math.min(L.stages,L.exits);
@@ -1175,6 +1203,7 @@ function render(){
       +'<div class="card-head"><div class="who"><strong>'+esc(c.name||'Nhân vật')+'</strong><span class="aid">ID '+esc(c.actor)+'</span></div>'+actions+'</div>'
       +'<div class="badges">'+badges+'</div>'
       +leaseLine(c)
+      +contextCard(c)
       +(c.noTouchLabel?'<div class="notouch-line">🔒 7 hệ khóa, không đụng: '+esc(c.noTouchLabel)+'</div>':'')
       +skillBar
       +'<div class="scroll" data-actor="'+esc(c.actor)+'">'+mainHtml+otherHtml+'</div>'

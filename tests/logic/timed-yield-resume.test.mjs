@@ -25,7 +25,7 @@ test('62 renews pause, entry cap slow-retries, hold carries dateKey',()=>{
 });
 test('03 daily yields to event hold in dispatch and tuVuotIdle',()=>{
   const s=read('esm/modules/03-daily-core.mjs');
-  assert.match(s,/function tuVuotIdle\(\) \{\n    if\(__getKVPV3\(\)\?\.hold\?\.\(\)\)return false;/);
+  assert.match(s,/function tuVuotIdle\(\) \{[\s\S]{0,700}farRingGate[\s\S]{0,500}hold/);
   assert.match(s,/dispatchFixedWindowV102\(t,c\)\)return;\n    if\(__getKVPV3\(\)\?\.hold\?\.\(\)\)return;/);
 });
 test('sweep commit never precedes a bail check without abort',()=>{

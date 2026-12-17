@@ -110,6 +110,7 @@ test('24 summon boss: actor mismatch pauses, owned actor resumes, halt never act
 
 test('25 rune boss: actor mismatch pauses, owned actor resumes', async () => {
   resetActor();
+  globalThis.KVPV_CONTEXT_BRAIN = { farRingGate: () => ({ allow: true, decision: 'clear', reason: 'quest_first_clear', blocking: [] }) };
   let syncMaps = 0;
   globalThis.KVPV_MODE = { syncMap: () => { syncMaps++; }, armTianQuan: () => {},
     status: () => ({ mode: 'OFF' }) };

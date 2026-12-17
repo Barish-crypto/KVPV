@@ -1,0 +1,195 @@
+/* Quest-first far-ring gate (Abigail, 2026-12-17): chưa làm xong hết
+ * nhiệm vụ thì không chạy Thiên Quan / Linh Lung / Phù Văn.
+ * KVPV_CONTEXT_BRAIN.farRingGate() aggregates owner remainingWork() slices;
+ * actionable or unknown/stale blocks fail-closed, excluded no-touch/spend/
+ * chat/manual-off and deferred-with-nextAt are recorded, never block forever.
+ *   node --test tests/logic/quest-first-gate.test.mjs
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
+const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
+const ACTOR = '12345';
+
+globalThis.window = globalThis;
+globalThis.__KVPV_OWN_ACTOR_ID = ACTOR;
+globalThis.__KVPV_UNIVERSAL_HALTED = false;
+globalThis.__KVPV_BUNDLE_BUILD = 'questfirst00';
+globalThis._Ba = {
+  _rJ: { _O$: { ins: { actorId: ACTOR, isDead: false, level: 967 } } },
+  _Co: { _Mo: { ins: { auto: false, curLv: 10 } } },
+  _$a: { SceneUtil: { isCommonScene: true, curScene: 1 },
+         _yo: { ins: { isInMission: false, intoSce: [1] } } },
+};
+globalThis.KVPV_V1 = { build: 'questfirst00',
+  timers: { setInterval: () => 1, clearInterval: () => {} } };
+globalThis.KVPV_ENTRY_POLICY = { manual: false };
+globalThis.KVPV_EVENT_PRIORITY = { hold: () => null };
+globalThis.KVPV_WORLD_EYE = { status: () => ({ actions: [] }) };
+
+const slice = (source, items, extra = {}) => ({
+  source, actor: ACTOR, at: Date.now(), ttlMs: 20000,
+  enabled: true, manualOff: false, quality: 'ok', unknownReason: null,
+  items, ...extra,
+});
+const done = id => ({ id, label: id, state: 'done', reason: 'done', nextAt: null, owner: 'x' });
+
+// Mutable owner slices: each test rewrites the one it exercises.
+const owners = {
+  quest: () => slice('quest', [done('main_quest')]),
+  daily: () => slice('daily', [done('daily_jobs')]),
+  red: () => ({ red_dot: slice('red_dot', [done('no_lit_red_dots')]),
+                mail: slice('mail', [done('no_claimable_or_delete_mail')]) }),
+  parallel: () => slice('parallel', [done('no_parallel_definitions')]),
+  lilian: () => slice('lilian', [done('lilian_points')]),
+};
+globalThis.KVPV_QUEST_PRIORITY = {
+  status: () => ({ priority: false, reason: 'quest_first', task: null, levelGoal: null }),
+  remainingWork: () => owners.quest(),
+};
+globalThis.KVPV_DAILY = {
+  quickState: () => ({ running: true, job: 'rảnh', step: '-', owner: 'daily' }),
+  tuVuotCanRun: () => true, tuVuotIdle: () => false,
+  tuVuotStart: () => {}, tuVuotStop: () => {},
+  remainingWork: () => owners.daily(),
+};
+globalThis.KVPV_RED_DOT_MODULE = {
+  ownsProgression: () => false,
+  remainingWork: () => owners.red(),
+};
+globalThis.KVPV_PARALLEL_ACTIONS = { remainingWork: () => owners.parallel() };
+globalThis.KVPV_LILIAN_TEAM_REWARDS = { remainingWork: () => owners.lilian() };
+
+const mod = await import(pathToFileURL(path.join(ROOT, 'esm/modules/43-context-brain.mjs')).href);
+mod.initialize();
+const brain = globalThis.KVPV_CONTEXT_BRAIN;
+
+test('all owners done -> clear, far-ring allowed', () => {
+  const gate = brain.farRingGate({ force: true });
+  assert.equal(gate.decision, 'clear');
+  assert.equal(gate.allow, true);
+  assert.equal(gate.reason, 'quest_first_clear');
+  assert.equal(gate.blocking.length, 0);
+  assert.ok(gate.doneCount >= 6);
+});
+
+test('actionable quest blocks with quest_first_unfinished_quest', () => {
+  owners.quest = () => slice('quest', [{ id: 'q1', label: 'Đạt cấp 970',
+    state: 'actionable', reason: 'quest_level_goal_unmet', nextAt: null, owner: 'quest' }]);
+  const gate = brain.farRingGate({ force: true });
+  assert.equal(gate.decision, 'blocked');
+  assert.equal(gate.allow, false);
+  assert.equal(gate.reason, 'quest_first_unfinished_quest');
+  assert.equal(gate.blocking[0].source, 'quest');
+  owners.quest = () => slice('quest', [done('main_quest')]);
+});
+
+test('unknown / stale / missing owner fails closed, never clear', () => {
+  owners.daily = () => slice('daily', [], { quality: 'unknown', unknownReason: 'daily_model_missing' });
+  let gate = brain.farRingGate({ force: true });
+  assert.equal(gate.decision, 'unknown');
+  assert.equal(gate.allow, false);
+  assert.equal(gate.reason, 'quest_first_unknown_remaining_work');
+
+  owners.daily = () => slice('daily', [done('x')], { at: Date.now() - 60000, ttlMs: 3000 });
+  gate = brain.farRingGate({ force: true });
+  assert.equal(gate.decision, 'unknown');
+  assert.ok(gate.blocking.some(b => b.reason === 'stale_daily'));
+
+  owners.daily = () => null;
+  gate = brain.farRingGate({ force: true });
+  assert.equal(gate.decision, 'unknown');
+  assert.ok(gate.missing.some(m => m.field === 'remainingWork.daily'));
+  owners.daily = () => slice('daily', [done('daily_jobs')]);
+});
+
+test('excluded no-touch/spend/chat and deferred-with-nextAt do not block forever', () => {
+  owners.lilian = () => slice('lilian', [
+    { id: '1002', label: 'spend', state: 'excluded', reason: 'spend_knb_excluded', nextAt: null, owner: 'lilian' },
+    { id: '1003', label: 'chat', state: 'excluded', reason: 'chat_manual_only', nextAt: null, owner: 'lilian' },
+    { id: '1008', label: 'no-touch', state: 'excluded', reason: 'no_touch_excluded', nextAt: null, owner: 'lilian' },
+    done('lilian_points'),
+  ]);
+  owners.red = () => ({
+    red_dot: slice('red_dot', [{ id: '642', label: 'Phi Phong', state: 'excluded',
+      reason: 'no_touch', nextAt: null, owner: 'red' }]),
+    mail: slice('mail', [{ id: 'mail', label: 'mail', state: 'deferred',
+      reason: 'mail_receive_retry_cap', nextAt: Date.now() + 3600000, owner: 'mail' }]),
+  });
+  const gate = brain.farRingGate({ force: true });
+  assert.equal(gate.decision, 'clear');
+  assert.equal(gate.excluded.length, 4);
+  assert.equal(gate.deferred.length, 1);
+  owners.lilian = () => slice('lilian', [done('lilian_points')]);
+  owners.red = () => ({ red_dot: slice('red_dot', [done('no_lit_red_dots')]),
+    mail: slice('mail', [done('no_claimable_or_delete_mail')]) });
+});
+
+test('deferred without nextAt is unknown, not a silent pass', () => {
+  owners.parallel = () => slice('parallel', [{ id: 'p1', label: 'p',
+    state: 'deferred', reason: 'probe_not_ready', nextAt: null, owner: 'parallel' }]);
+  const gate = brain.farRingGate({ force: true });
+  assert.equal(gate.decision, 'unknown');
+  assert.ok(gate.blocking.some(b => b.reason === 'deferred_without_next_at'));
+  owners.parallel = () => slice('parallel', [done('no_parallel_definitions')]);
+});
+
+test('context() surfaces quest-first block in line + signature', () => {
+  owners.quest = () => slice('quest', [{ id: 'q1', label: 'Đạt cấp 970',
+    state: 'actionable', reason: 'quest_level_goal_unmet', nextAt: null, owner: 'quest' }]);
+  const blocked = brain.context({ force: true });
+  assert.equal(blocked.questFirst.allow, false);
+  assert.match(blocked.line, /Quest-first: CHẶN TQ\/Linh Lung\/Phù Văn/);
+  assert.match(blocked.line, /quest_first_unfinished_quest/);
+  owners.quest = () => slice('quest', [done('main_quest')]);
+  const clear = brain.context({ force: true });
+  assert.equal(clear.questFirst.allow, true);
+  assert.notEqual(blocked.signature, clear.signature);
+});
+
+test('source pins: gate at every far-ring entry chokepoint, no EXP override', () => {
+  const quest = read('esm/modules/01-quest-priority.mjs');
+  assert.ok(!quest.includes("reason='tianquan_for_missing_exp'"),
+    'level quest must not farm Thiên Quan for EXP anymore');
+  assert.match(quest, /quest_first_unfinished_quest/);
+
+  const scene = read('esm/modules/02-scene.mjs');
+  assert.match(scene, /farRingGate/);
+
+  const tq = read('esm/modules/11-auto-tianquan.mjs');
+  assert.match(tq, /farRingGate/);
+
+  const engine = read('esm/modules/04-engine.mjs');
+  assert.match(engine, /farRingGate/);
+  assert.match(engine, /followNextQuest[\s\S]{0,400}21/);
+
+  const daily = read('esm/modules/03-daily-core.mjs');
+  const idleAt = daily.indexOf('function tuVuotIdle()');
+  const gateAt = daily.indexOf('farRingGate', idleAt);
+  const requestAt = daily.indexOf("request?.(d.m,'03-daily-tuvuot',true", idleAt);
+  assert.ok(idleAt >= 0 && gateAt > idleAt && gateAt < requestAt,
+    '03 tuVuotIdle checks quest-first before stage-auto request');
+
+  for (const f of ['esm/modules/16-phu-van-th.mjs', 'esm/modules/17-linh-lung-th.mjs',
+                   'esm/modules/25-rune-boss.mjs', 'esm/modules/29-quest-goals.mjs',
+                   'esm/modules/62-resume-stage.mjs', 'esm/modules/63-peak-completion.mjs',
+                   'esm/modules/19-account-features.mjs', 'esm/modules/72-desktop-control.mjs']) {
+    assert.match(read(f), /farRingGate|quest_first/, f + ' gated');
+  }
+
+  assert.match(read('AGENTS.md'), /Quest-first far-ring gate/);
+  assert.match(read('monitor-local.cjs'), /quest_first_unfinished_quest/);
+  assert.match(read('edge-addon/popup.js'), /quest_first_unfinished_quest/);
+});
+
+test('owner slices exist and stay leaf (no context-brain call inside remainingWork)', () => {
+  for (const f of ['esm/modules/01-quest-priority.mjs', 'esm/modules/03-daily-core.mjs',
+                   'esm/modules/01-red-dot-module.mjs', 'esm/modules/01-parallel-actions.mjs',
+                   'esm/modules/88-lilian-team-rewards.mjs']) {
+    assert.match(read(f), /remainingWork/, f + ' exports remainingWork');
+  }
+});
