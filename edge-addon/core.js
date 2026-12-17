@@ -1,18 +1,18 @@
-/* KVPV_EDGE_CORE_STAMP 0b7c05c7a40d */
+/* KVPV_EDGE_CORE_STAMP a51b497f0a07 */
 function gameURL(url){try{const u=new URL(url);return u.protocol==='https:'&&u.hostname==='play.choingay.vn'&&/^\/1046(?:\/|$)/.test(u.pathname);}catch(_){return false;}}
 
 /* attachAll discovery without the `tabs` permission: chrome.debugger
  * .getTargets() already returns url+tabId for every page, including inactive
  * alt-account tabs whose tab.url is undefined without host permission. */
-function gameTabCandidates(targets){
-  const seen=new Set(),out=[];
+const MAX_GAME_TABS=4; // main + alt + spare; stale duplicates must not all attach/inject
+function gameTabCandidates(targets,limit=MAX_GAME_TABS){
+  const seen=new Set(),attached=[],rest=[];
   for(const t of Array.isArray(targets)?targets:[]){
     if(t?.type!=='page'||!Number.isInteger(t.tabId)||t.tabId<0||seen.has(t.tabId))continue;
     if(!gameURL(t.url))continue;
-    seen.add(t.tabId);out.push(t.tabId);
-    if(out.length>=32)break;
+    seen.add(t.tabId);(t.attached?attached:rest).push(t.tabId);
   }
-  return out;
+  return [...attached,...rest].slice(0,Math.max(0,limit|0));
 }
 
 function frameIds(tree,out=new Set()){if(tree?.frame?.id)out.add(tree.frame.id);for(const child of tree?.childFrames||[])frameIds(child,out);return out;}
@@ -21,7 +21,35 @@ const heartbeatLeaseMs=120000;
  * on every 500 ms pump, per tab. Frame trees change only on navigation, so
  * re-enumerate at most every 2 s and reuse the topology in between. New
  * execution contexts still arrive through Runtime.executionContextCreated. */
-const TOPOLOGY_TTL_MS=30000; // frame trees change on navigation; context/target events invalidate below
+const TOPOLOGY_TTL_MS=30000;
+/* FULL is ~4.3 MB: parse+init of 123 modules is one synchronous burst on the
+ * game main thread. Injecting it into several tabs at once (or right on the
+ * attach click) froze every tab (Abigail live 2026-12-17, still after the
+ * sequential-attach fix). One global gate: a single FULL injection at a
+ * time, >=4 s between starts, deferred to an idle slice; an actor claim
+ * taken BEFORE injection stops a duplicate same-actor tab from ever
+ * receiving FULL (previously dedupe ran only after both tabs injected). */
+const INJECT_GAP_MS=4000,INJECT_DEFER_MS=800,ACTOR_CLAIM_TTL_MS=45000;
+const injectGate={chain:Promise.resolve(),lastAt:0,claims:new Map()};
+function claimActor(actor,key){
+  const now=Date.now(),held=injectGate.claims.get(actor);
+  if(held&&held.key!==key&&now-held.at<ACTOR_CLAIM_TTL_MS)return false;
+  injectGate.claims.set(actor,{key,at:now});return true;
+}
+function refreshActorClaim(actor,key){
+  const held=injectGate.claims.get(actor);
+  if(!held||held.key===key)injectGate.claims.set(actor,{key,at:Date.now()});
+}
+function queueInjection(run){
+  const task=injectGate.chain.then(async()=>{
+    const wait=Math.max(INJECT_DEFER_MS,injectGate.lastAt+INJECT_GAP_MS-Date.now());
+    await new Promise(r=>setTimeout(r,wait));
+    injectGate.lastAt=Date.now();
+    return run();
+  });
+  injectGate.chain=task.then(()=>{},()=>{});
+  return task;
+} // frame trees change on navigation; context/target events invalidate below
 
 const probe=`(() => {
  const W=window,p=W._Ba?._rJ?._O$?.ins,actor=String(p?.actorId||'');
@@ -174,7 +202,7 @@ class GameBridge{
         await this.reloadForActor(context,key,state);return;
       }
       if(!state?.actor){this.nextProbeAt.set(key,Date.now()+10000);return;}
-      if(!state?.ready)return;
+      if(!state?.ready){this.nextProbeAt.set(key,Date.now()+5000);return;}
       const runtime=payload?.byActor?.get(String(state.actor))||payload;
 
       // Approved update delivered a newer build: re-inject it without manual
@@ -209,13 +237,26 @@ class GameBridge{
       if(state.hasRuntime&&!Array.isArray(state.runtimeModules)){this.nextProbeAt.set(key,Date.now()+10000);return;}
       if(Array.isArray(state.runtimeModules)&&!sameModuleSet(state.runtimeModules,runtime.modules||[]))return;
       const attemptKey=context.uniqueId||key;
-      if(state.loaded===runtime.build){this.nextProbeAt.set(key,Date.now()+10000);if(this.attempts.get(attemptKey)!==runtime.build){this.attempts.set(attemptKey,runtime.build);this.log('READY '+runtime.build+' actor '+state.actor);}return;}
+      if(state.loaded===runtime.build){refreshActorClaim(String(state.actor),key);this.nextProbeAt.set(key,Date.now()+10000);if(this.attempts.get(attemptKey)!==runtime.build){this.attempts.set(attemptKey,runtime.build);this.log('READY '+runtime.build+' actor '+state.actor);}return;}
       if(this.attempts.get(attemptKey)===runtime.build)return;
       const failedAt=Number(this.attemptFailures.get(attemptKey+'|'+runtime.build)||0);
       if(Date.now()-failedAt<15000)return;
 
+      // Duplicate same-actor tab: another context already claimed this
+      // actor (running or injecting). Never send FULL here; background
+      // dedupe detaches the extra tab. Claim check+set is synchronous.
+      if(!claimActor(String(state.actor),key)){
+        this.nextProbeAt.set(key,Date.now()+10000);
+        if(this.errors.get(attemptKey)!=='duplicate_actor_skip'){this.errors.set(attemptKey,'duplicate_actor_skip');this.log('DUPLICATE actor '+state.actor+' — tab trùng, không nạp FULL');}
+        return;
+      }
       this.attempts.set(attemptKey,runtime.build);
-      const result=await this.evaluate(context,injection(runtime.full,runtime.build));
+      const result=await queueInjection(async()=>{
+        if(this.contexts.get(key)!==context)return null; // tab/context died while queued
+        refreshActorClaim(String(state.actor),key);
+        return this.evaluate(context,injection(runtime.full,runtime.build));
+      });
+      if(result===null){this.attempts.delete(attemptKey);return;}
       if(result?.loaded===runtime.build){
         this.attempts.set(attemptKey,runtime.build);
         this.attemptFailures.delete(attemptKey+'|'+runtime.build);
@@ -279,6 +320,9 @@ class GameBridge{
   }
 
   async moduleMonitor(){
+    // Popup polling must not re-run the heavy in-page status sweep (every
+    // module status() + context()) on every poll, in every tab at once.
+    if(this.monitorCache&&Date.now()-this.monitorCache.at<10000)return this.monitorCache.data;
     const now=Date.now(),candidates=[];
     for(const [key,record]of this.contextActors){
       const context=this.contexts.get(key);
@@ -291,7 +335,7 @@ class GameBridge{
     for(const candidate of candidates){
       try{
         const data=await this.evaluate(candidate.context,expression);
-        if(data&&data.actor)return data;
+        if(data&&data.actor){this.monitorCache={at:Date.now(),data};return data;}
       }catch(_){}
     }
     return null;
@@ -380,4 +424,4 @@ class GameBridge{
 }
 
 
-self.KVPV_EDGE_CORE={GameBridge,gameURL,gameTabCandidates,stamp:"0b7c05c7a40d"};
+self.KVPV_EDGE_CORE={GameBridge,gameURL,gameTabCandidates,stamp:"a51b497f0a07"};

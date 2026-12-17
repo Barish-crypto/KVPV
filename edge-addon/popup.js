@@ -2,11 +2,15 @@
 let tabId=null;const output=document.getElementById('status');
 const truTienOutput=document.getElementById('truTienStatus');
 const monitorOutput=document.getElementById('moduleMonitor');
+const buildLine=document.getElementById('buildLine');
+buildLine.textContent='Extension v'+chrome.runtime.getManifest().version+' · đang đọc build trên đĩa/tab…';
 
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 
+let lastMonitorJson='';
 async function runMonitor(){try{const r=await chrome.runtime.sendMessage({type:'moduleMonitor'});if(!r?.ok)throw Error(r?.error||'Không có phản hồi');
  const rows=(r.result?.rows||[]).filter(c=>/^[1-9]\d{4,24}$/.test(String(c.actor)));
+ const monitorJson=JSON.stringify(rows);if(monitorJson===lastMonitorJson)return;lastMonitorJson=monitorJson;
  if(!rows.length){monitorOutput.textContent='Chưa có nhân vật nào được gắn đồng bộ.';return;}
  monitorOutput.innerHTML=rows.map(c=>{
   const title=(c.name?c.name+' · ':'')+'ID '+c.actor;
@@ -35,7 +39,10 @@ async function runMonitor(){try{const r=await chrome.runtime.sendMessage({type:'
 
 function syncLines(r){
  const lines=[r.nativeState,r.reason];
- if(r.attachAll)lines.push(r.attachAll.running?'⏳ Gắn tất cả: '+r.attachAll.done+'/'+r.attachAll.total+' tab…':'Gắn tất cả: '+r.attachAll.attached+'/'+r.attachAll.total+' tab'+(r.attachAll.failed?' · '+r.attachAll.failed+' lỗi':''));
+ if(r.attachAll)lines.push(r.attachAll.running?'⏳ Gắn tất cả: '+r.attachAll.done+'/'+r.attachAll.total+' tab…':'Gắn tất cả: '+r.attachAll.attached+'/'+r.attachAll.total+' tab'+(r.attachAll.failed?' · '+r.attachAll.failed+' lỗi':'')+(r.attachAll.skipped?' · bỏ qua '+r.attachAll.skipped+' tab thừa':''));
+ for(const t of r.attachAll?.tabs||[])lines.push('· tab '+t.tabId+': '+({pending:'chờ gắn',attaching:'đang gắn…',attached:'đã gắn'+(t.ms?' ('+t.ms+'ms)':''),already:'đã gắn từ trước',failed:'lỗi: '+(t.reason||'')}[t.state]||t.state));
+ const runningBuilds=(r.allTabs||[]).flatMap(t=>(t.runningBuilds||[]).map(b=>b.build));
+ buildLine.textContent='Extension v'+(r.extVersion||chrome.runtime.getManifest().version)+(r.coreStamp?' · core '+r.coreStamp:'')+' · build đĩa '+(r.diskBuild||r.build||'—')+(r.commit?' @ '+r.commit:'')+' · build tab '+(runningBuilds.length?[...new Set(runningBuilds)].join(', '):'chưa nhận diện');
  const aa=document.getElementById('attachAll');if(aa){aa.disabled=!!r.attachAll?.running;aa.textContent=r.attachAll?.running?'Đang gắn '+r.attachAll.done+'/'+r.attachAll.total+' tab…':'Gắn tất cả tab game · nhận diện acc';}
  lines.push('Build trên đĩa: '+(r.diskBuild||r.build||'—')+(r.commit?' @ commit '+r.commit:''));
  const running=(r.allTabs||[]).flatMap(t=>(t.runningBuilds||[]).map(b=>'tab '+t.tabId+' · acc '+b.actor+' · build '+b.build));
@@ -64,9 +71,17 @@ document.getElementById('attachAll').onclick=()=>run('attachAll');
 document.getElementById('truTienStart').onclick=()=>runTruTien('truTienStart');
 document.getElementById('truTienStop').onclick=()=>runTruTien('truTienStop');
 
-(async()=>{try{const [tab]=await chrome.tabs.query({active:true,currentWindow:true});tabId=tab.id;await run('status');await runTruTien('truTienStatus');await runMonitor();}catch(e){output.textContent=e.message;}})();
+(async()=>{try{const [tab]=await chrome.tabs.query({active:true,currentWindow:true});tabId=tab.id;await run('status');await runTruTien('truTienStatus');setTimeout(()=>void runMonitor(),800);}catch(e){output.textContent=e.message;}})();
 
-let polling=false;setInterval(async()=>{if(polling)return;polling=true;try{if(tabId!==null){await run('status');await runTruTien('truTienStatus');}await runMonitor();}finally{polling=false;}},3000);
+// No polling storm: status is cheap (background memory), moduleMonitor
+// evaluates in the game page so it runs at most every 15 s (and is cached
+// 10 s in core); TruTien status only on open/click. While attach-all runs,
+// status polls faster so per-tab progress is visible.
+let polling=false,lastMonitorAt=Date.now();
+setInterval(async()=>{if(polling||tabId===null)return;polling=true;try{
+ await run('status');
+ if(Date.now()-lastMonitorAt>=15000){lastMonitorAt=Date.now();await runMonitor();}
+}finally{polling=false;}},2000);
 
 
 document.getElementById('inputOn').onclick=()=>run('inputOn');document.getElementById('inputOff').onclick=()=>run('inputOff');
