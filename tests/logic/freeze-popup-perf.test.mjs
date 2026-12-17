@@ -34,3 +34,16 @@ test('frame-budget governor + idle scans + duplicate tab dedupe',()=>{
  assert.match(bg,/Duplicate same-actor tabs/);
  assert.match(bg,/for\(const id of ids\)if\(id!==keep\)await detach\(id\)/);
 });
+
+test('attach-all is non-blocking sequential with progress and timeouts', () => {
+  const bg = read('edge-addon/background.js');
+  const popup = read('edge-addon/popup.js');
+  assert.match(bg, /function attachAll\(\)\{/);
+  assert.doesNotMatch(bg, /i\+=4|Promise\.allSettled\(candidates/);
+  assert.match(bg, /attachAllState=\{running:true/);
+  assert.match(bg, /pumpSuppressed\+\+/);
+  assert.match(bg, /setTimeout\(r,600\)/);
+  assert.match(bg, /withTimeout\(chrome\.debugger\.attach/);
+  assert.match(bg, /Sequential \+ staggered/);
+  assert.match(popup, /attachAll\.running/);
+});

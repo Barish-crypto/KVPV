@@ -13,7 +13,7 @@ const PUMP_INTERVAL_MS=2000,PUMP_TAB_TIMEOUT_MS=3000,PROFILE_PUMP_DEBOUNCE_MS=25
 const tabs=new Map(),desiredTabs=new Set(),core=self.KVPV_EDGE_CORE;
 
 let desktopControls=[],port=null,payload=null,transfer=null,profilesReady=false,nativeState='Chưa kết nối bộ theo dõi',syncState=null,queue=Promise.resolve(),busy=false,pumpAgain=false,reconnectTimer=null,reconnectDelay=1000,stableConnectionTimer=null,lastNativeAt=0,pumpTimer=null;
-let restoreTimer=null,restorePromise=null,attachConsent=false;
+let restoreTimer=null,restorePromise=null,attachConsent=false,attachAllState=null,attachAllPromise=null,pumpSuppressed=0;
 const desiredTabsReady=(async()=>{
   const [local,session]=await Promise.all([chrome.storage.local.get(['kvpvDesiredTabs','kvpvAttachConsent']),chrome.storage.session.get('kvpvDesiredTabs')]);
   const ids=Array.isArray(local.kvpvDesiredTabs)?local.kvpvDesiredTabs:session.kvpvDesiredTabs;
@@ -47,12 +47,13 @@ class Adapter{
 
 }
 
+function withTimeout(task,ms,label){let t=null;return Promise.race([task,new Promise((_,rej)=>{t=setTimeout(()=>rej(Error(label+' timeout')),ms);})]).finally(()=>clearTimeout(t));}
 function tabBuilds(entry){try{return entry?.bridge?.statusBuilds?.()||[];}catch(_){return [];}}
 function report(tab){return {nativeState,build:payload?.build||null,commit:payload?.commit||syncState?.commit||'',diskBuild:syncState?.diskBuild||payload?.build||null,
  pending:syncState?.pending||null,failed:syncState?.failed||null,
  runningBuilds:tabBuilds(tab),
  allTabs:Array.from(tabs,([tabId,entry])=>({tabId,reason:entry.reason,runningBuilds:tabBuilds(entry)})),
- attached:!!tab,reason:tab?.reason||'Chưa gắn vào tab này',history:tab?.history.slice(-4)||[],inputClick:tab?.input?.status?.()??{enabled:false}};}
+ attachAll:attachAllState,attached:!!tab,reason:tab?.reason||'Chưa gắn vào tab này',history:tab?.history.slice(-4)||[],inputClick:tab?.input?.status?.()??{enabled:false}};}
 function updateBadge(){
   try{
     if(syncState?.failed){chrome.action.setBadgeText({text:'!'});chrome.action.setBadgeBackgroundColor({color:'#b3261e'});chrome.action.setTitle({title:'KVPV: commit '+syncState.failed.sha+' fail/quarantine — chạy DUYET_CAP_NHAT.bat để duyệt lại'});}
@@ -118,14 +119,13 @@ async function attach(tabId){
 async function attachInner(tabId){
 
   await desiredTabsReady;
-  const tab=await chrome.tabs.get(tabId);
+  if(tabs.has(tabId)){attachConsent=true;desiredTabs.add(tabId);await persistDesiredTabs();connect();return report(tabs.get(tabId));}
+  const tab=await withTimeout(chrome.tabs.get(tabId),5000,'tabs.get');
   let targetInfo=null;
-  try{targetInfo=(await chrome.debugger.getTargets()).find(t=>t.tabId===tabId&&t.type==='page');}catch(_){}
+  try{targetInfo=(await withTimeout(chrome.debugger.getTargets(),5000,'getTargets')).find(t=>t.tabId===tabId&&t.type==='page');}catch(_){}
   if(!core.gameURL(targetInfo?.url||tab.url))throw Error('Chọn tab Kiếm Vũ Phong Vân trên play.choingay.vn/1046 trước.');
 
-  if(tabs.has(tabId)){attachConsent=true;desiredTabs.add(tabId);await persistDesiredTabs();connect();return report(tabs.get(tabId));}
-
-  try{await chrome.debugger.attach({tabId},'1.3');}
+  try{await withTimeout(chrome.debugger.attach({tabId},'1.3'),8000,'debugger.attach');}
   catch(e){if(!/already attached/i.test(String(e?.message||e)))throw e;
     // SW restarted while debugger stayed attached: adopt the existing
     // attachment instead of failing every 30s alarm forever.
@@ -133,7 +133,7 @@ async function attachInner(tabId){
 
   try{
 
-    if(!targetInfo)targetInfo=(await chrome.debugger.getTargets()).find(t=>t.tabId===tabId&&t.type==='page');
+    if(!targetInfo)targetInfo=(await withTimeout(chrome.debugger.getTargets(),5000,'getTargets')).find(t=>t.tabId===tabId&&t.type==='page');
     if(!targetInfo)throw Error('Không tìm thấy debugger target của tab');
 
     const adapter=new Adapter(tabId,targetInfo.id,targetInfo.url||tab.url),entry={adapter,reason:'Đang đợi nhân vật tải xong',history:[]};
@@ -143,12 +143,12 @@ async function attachInner(tabId){
     entry.input=self.KVPV_EDGE_INPUT?.create(entry,chrome,core.gameURL);
     tabs.set(tabId,entry);
 
-    await chrome.debugger.sendCommand({tabId},'Target.setAutoAttach',{autoAttach:true,waitForDebuggerOnStart:false,flatten:true});
+    await withTimeout(chrome.debugger.sendCommand({tabId},'Target.setAutoAttach',{autoAttach:true,waitForDebuggerOnStart:false,flatten:true}),5000,'setAutoAttach');
 
     // Consent/desired persist only after a successful attach: a failed
     // attach must not grant rediscovery or leave a desired tab retrying.
     attachConsent=true;desiredTabs.add(tabId);await persistDesiredTabs();
-    connect();if(payload&&profilesReady)schedulePump(0);return report(entry);
+    connect();if(payload&&profilesReady&&!pumpSuppressed)schedulePump(0);return report(entry);
 
   }catch(e){tabs.delete(tabId);await chrome.debugger.detach({tabId}).catch(()=>{});throw e;}
 
@@ -274,14 +274,19 @@ async function pump(){
 
     // Independent tabs must not wait for a slow or backgrounded game tab.
 
-    await Promise.allSettled(Array.from(tabs,([tabId,entry])=>bounded((async()=>{try{
-
-      let tab=null;try{tab=await chrome.tabs.get(tabId);}catch(_){await detach(tabId);return;}
-      const url=core.gameURL(tab.url)?tab.url:entry.adapter.url;
-      if(!core.gameURL(url)){await detach(tabId);return;}
-      entry.adapter.url=url;await entry.bridge.sync(snapshot,desktopControls);
-
-    }catch(e){entry.reason=String(e.message||e).slice(0,300);}})(),PUMP_TAB_TIMEOUT_MS)));
+    // Sequential + staggered: injecting FULL into every tab in parallel
+    // froze all game tabs at once (attach-all). One tab at a time.
+    const entries=Array.from(tabs);
+    for(let i=0;i<entries.length;i++){
+      const [tabId,entry]=entries[i];
+      await bounded((async()=>{try{
+        let tab=null;try{tab=await chrome.tabs.get(tabId);}catch(_){await detach(tabId);return;}
+        const url=core.gameURL(tab.url)?tab.url:entry.adapter.url;
+        if(!core.gameURL(url)){await detach(tabId);return;}
+        entry.adapter.url=url;await entry.bridge.sync(snapshot,desktopControls);
+      }catch(e){entry.reason=String(e.message||e).slice(0,300);}})(),PUMP_TAB_TIMEOUT_MS);
+      if(i<entries.length-1)await new Promise(r=>setTimeout(r,400));
+    }
 
     // Duplicate same-actor tabs double every poller/scan and fight over
     // the actor: keep the active tab (else first attached), detach rest.
@@ -308,21 +313,29 @@ async function pump(){
 
 async function detach(tabId,forget=false){await desiredTabsReady;desiredTabs.delete(tabId);if(forget&&!desiredTabs.size)attachConsent=false;await persistDesiredTabs();tabs.get(tabId)?.input?.setEnabled(false);tabs.delete(tabId);await chrome.debugger.detach({tabId}).catch(()=>{});if(!tabs.size){disconnectNative();nativeState='Đã ngắt đồng bộ';}}
 
-async function attachAll(){
-
-  /* No `tabs` permission: inactive alt tabs have tab.url===undefined.
-     debugger.getTargets() already carries url+tabId for every page. */
-  const candidateIds=core.gameTabCandidates(await chrome.debugger.getTargets());
-  const candidates=candidateIds.map(id=>({id}));
-
-  const results=[];
-  // Attaching 32 tabs at once used to saturate CDP and drop the native port.
-  for(let i=0;i<candidates.length;i+=4)results.push(...await Promise.allSettled(candidates.slice(i,i+4).map(tab=>attach(tab.id))));
-
-  const attached=results.filter(r=>r.status==='fulfilled').length,failed=results.length-attached;
-
-  return {...report(null),reason:candidates.length?'Đã gắn '+attached+'/'+candidates.length+' tab game'+(failed?' · '+failed+' tab chưa gắn được':'')+'; chờ app nhận diện acc.':'Không tìm thấy tab Kiếm Vũ Phong Vân đang mở.'};
-
+function attachAll(){
+  // Non-blocking: return progress immediately, attach sequentially in the
+  // background. Awaiting 4-parallel attaches + parallel FULL injection
+  // froze the popup and every game tab (Abigail live 2026-12-17).
+  if(attachAllPromise)return {...report(null),reason:'Đang gắn tab game… '+(attachAllState?attachAllState.done+'/'+attachAllState.total:'')};
+  attachAllState={running:true,done:0,total:0,attached:0,failed:0,current:null,reason:'Đang tìm tab game…'};
+  attachAllPromise=(async()=>{
+    pumpSuppressed++;
+    try{
+      const candidates=core.gameTabCandidates(await withTimeout(chrome.debugger.getTargets(),5000,'getTargets'));
+      attachAllState.total=candidates.length;
+      for(const tabId of candidates){
+        attachAllState.current=tabId;
+        attachAllState.reason='Đang gắn tab '+tabId+' ('+(attachAllState.done+1)+'/'+candidates.length+')…';
+        try{await attach(tabId);attachAllState.attached++;}catch(e){attachAllState.failed++;console.warn('attachAll tab '+tabId+': '+String(e.message||e));}
+        attachAllState.done++;
+        if(attachAllState.done<candidates.length)await new Promise(r=>setTimeout(r,600));
+      }
+      attachAllState.reason=candidates.length?'Đã gắn '+attachAllState.attached+'/'+candidates.length+' tab game'+(attachAllState.failed?' · '+attachAllState.failed+' tab chưa gắn được':'')+'; chờ app nhận diện acc.':'Không tìm thấy tab Kiếm Vũ Phong Vân đang mở.';
+    }catch(e){attachAllState.reason='Lỗi gắn tab: '+String(e.message||e);}
+    finally{attachAllState.running=false;attachAllState.current=null;pumpSuppressed--;attachAllPromise=null;if(payload&&profilesReady)schedulePump(0);}
+  })();
+  return {...report(null),reason:attachAllState.reason};
 }
 
 chrome.debugger.onEvent.addListener((source,method,params)=>{const entry=tabs.get(source.tabId);if(!entry)return;
@@ -358,7 +371,7 @@ chrome.runtime.onMessage.addListener((m,sender,reply)=>{
 
   (async()=>{
 
-    if(m.type==='attachAll')return await attachAll();
+    if(m.type==='attachAll')return attachAll();
 
     if(m.type==='moduleMonitor'){
       const settled=await Promise.allSettled(Array.from(tabs.entries()).map(async([id,entry])=>{

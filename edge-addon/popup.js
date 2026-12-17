@@ -35,6 +35,8 @@ async function runMonitor(){try{const r=await chrome.runtime.sendMessage({type:'
 
 function syncLines(r){
  const lines=[r.nativeState,r.reason];
+ if(r.attachAll)lines.push(r.attachAll.running?'⏳ Gắn tất cả: '+r.attachAll.done+'/'+r.attachAll.total+' tab…':'Gắn tất cả: '+r.attachAll.attached+'/'+r.attachAll.total+' tab'+(r.attachAll.failed?' · '+r.attachAll.failed+' lỗi':''));
+ const aa=document.getElementById('attachAll');if(aa){aa.disabled=!!r.attachAll?.running;aa.textContent=r.attachAll?.running?'Đang gắn '+r.attachAll.done+'/'+r.attachAll.total+' tab…':'Gắn tất cả tab game · nhận diện acc';}
  lines.push('Build trên đĩa: '+(r.diskBuild||r.build||'—')+(r.commit?' @ commit '+r.commit:''));
  const running=(r.allTabs||[]).flatMap(t=>(t.runningBuilds||[]).map(b=>'tab '+t.tabId+' · acc '+b.actor+' · build '+b.build));
  lines.push(running.length?'Tab đang chạy:\n'+running.join('\n'):'Tab đang chạy: chưa nhận diện được build trong tab');
