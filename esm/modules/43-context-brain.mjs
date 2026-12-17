@@ -650,9 +650,10 @@ __esmLocal1=activity;
       missing:[{field:'context',reason:'context_disabled'}]};
     if(contextCache.value&&contextCache.actor===current&&current===actor&&
        at-contextCache.at<cacheTtl()&&options?.force!==true){
-      const cached=JSON.parse(JSON.stringify(contextCache.value));
-      cached.ageMs=Math.max(0,at-contextCache.at);cached.heartbeat=heartbeatStatus();
-      return cached;
+      // Shallow copy only: deep JSON clone of the whole context on every
+      // cached read was pure main-thread churn (freeze audit 2026-12-17).
+      // Callers treat context as read-only diagnostics.
+      return {...contextCache.value,ageMs:Math.max(0,at-contextCache.at),heartbeat:heartbeatStatus()};
     }
     const snap=snapshot(),missing=snap.missing.map(m=>({...m}));
     const miss=(field,reason)=>{if(missing.length<32&&
@@ -852,8 +853,7 @@ __esmLocal1=activity;
     if(options?.force!==true&&remainingCache.value&&
        remainingCache.actor===current&&
        current===actor&&at-remainingCache.at<1000){
-      const cached=JSON.parse(JSON.stringify(remainingCache.value));
-      cached.ageMs=Math.max(0,at-remainingCache.at);return cached;
+      return {...remainingCache.value,ageMs:Math.max(0,at-remainingCache.at)};
     }
     const blocking=[],deferred=[],excluded=[],missing=[],sources={};
     let doneCount=0,unknownCount=0;
@@ -936,7 +936,7 @@ __esmLocal1=activity;
       blocking,deferred,excluded,doneCount,sources,missing};
     if(current===actor){remainingCache.at=at;remainingCache.actor=current;
       remainingCache.value=value;}
-    return JSON.parse(JSON.stringify(value));
+    return value;
   }
   function farRingGate(options){
     try{return remainingWork(options);}
