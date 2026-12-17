@@ -122,7 +122,8 @@ __esmLocal11=hierarchyFor;
   }
   function openRedPanel(redId){
     const route=hierarchyFor(redId),nav=W._Ba?._xf?._Kf?.instance;
-    if(route&&[219,220,221,222,679,24,25].includes(Number(route.enterId))){
+    if([454,455].includes(Number(redId))){S.reason='auction_red_dot_blocked';return null;}
+    if(route&&[219,220,221,222,679,24,25,445].includes(Number(route.enterId))){
       S.reason='no_touch_feature_'+route.enterId;return null;}
     if(!route||typeof nav?.openPanelByPanelId!=='function')return null;
     if(!acquireUiLease()){S.reason='ui_lease_held_defer';return null;}

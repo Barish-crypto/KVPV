@@ -564,7 +564,7 @@ export function initialize(){
     ['ngu_thu',/ngu thu|thu cuoi/]];
   const noTouchState={denied:0,lastReason:'',lastTarget:null,lastExitAt:0,exits:0,unknown:0,
     gatherDenied:0,gatherInterrupts:0,lastGather:null,
-    installed:{rqEtScene:false,swpCpy:false,openByActionId:false,selectTar:false,panel215:false},
+    installed:{rqEtScene:false,swpCpy:false,openByActionId:false,selectTar:false,panel215:false,auctionOpen:false,auctionRpc:false},auctionDenied:0,auctionClosed:0,spendHalt:null,
     insideMap:null};
   function sceneCfgName(map){
     try{const cfg=W._ft?._po?.ins?.getCfgById?.(Number(map));
@@ -599,6 +599,128 @@ export function initialize(){
         name:String(name),system,reason:'no_touch_chest_'+system,via:'gather_name'};
     return {blocked:false,occ:Number.isSafeInteger(id)?id:null,name:name||null,
       system:null,reason:'gather_allowed'};
+  }
+  // AUCTION HARD BLOCK (Abigail live 2026-12-17 12:50: auction panel
+  // auto-opened hands-off, leading bid 100 on Da Tay Luyen Hoan My, HUD
+  // first currency 105->5). Client: fcId 445 Tiem Dau Gia, panel 903
+  // (window cfg fc 445), bid alert 904 (purchaseBtn Dau Gia/Tang gia,
+  // onkeyBtn buyout), log 905; red dots 454 (open) / 455 (outbid).
+  // RPC onOfferItemReq -> net send 'Tqju' [itemId,price,type 0 bid /
+  // 1 raise / 2 buyout]; info 'TAQV', log 'TWeg'. No bot module owns
+  // auction, so block every path centrally: panel open, openByActionId
+  // fc445, net RPC, and close 903/904/905 if already open (server push
+  // or native replay). Attribution names the caller or native_unknown.
+  const AUCTION_PANELS=new Set([903,904,905]);
+  const AUCTION_RPC=new Set(['Tqju','TAQV','TWeg']);
+  // Manual exception (Abigail 2026-12-17: the 100 + 12000 bids were
+  // hers by hand): trusted pointer/key input within 15s, or an auction
+  // panel already open under the user panel-lock, means the human is
+  // driving -- automation stays blocked, her hand does not.
+  function auctionManual(){
+    const now=Date.now(),last=Number(W.__KVPV_LAST_TRUSTED_INPUT_AT||0);
+    if(last&&now-last<15000)return true;
+    if(now<Number(W.__KVPV_USER_UI_UNTIL||0)){
+      try{const m=W._ft?._Y4n?.ins;
+        return [903,904].some(id=>m?.isOpened?.(id)===true);}catch(_){}
+    }
+    return false;
+  }
+  function auctionVerdict(kind,id){
+    if(auctionManual())return {blocked:false,reason:'auction_manual_trusted_input'};
+    if(kind==='panel'&&AUCTION_PANELS.has(Number(id)))
+      return {blocked:true,panel:Number(id),reason:'auction_panel_blocked'};
+    if(kind==='feature'&&Number(id)===445)
+      return {blocked:true,feature:445,reason:'auction_feature_blocked'};
+    if(kind==='rpc'&&AUCTION_RPC.has(String(id)))
+      return {blocked:true,rpc:String(id),reason:'auction_rpc_blocked'};
+    return {blocked:false,reason:'auction_allowed'};
+  }
+  function denyAuction(verdict,via,args){
+    noTouchState.auctionDenied++;noTouchState.lastReason=verdict.reason;
+    noTouchState.lastTarget={...verdict,via};
+    try{const attr=W.KVPV_ATTRIBUTION;
+      attr?.record?.({kind:'auction.blocked',
+        module:attr.current?.()?.module||'native_unknown',
+        reason:verdict.reason,target:String(verdict.panel??verdict.feature??verdict.rpc??''),
+        result:'denied_'+via,before:attr.snapshot?.()??null});}catch(_){}
+    try{log('auction-blocked','scene',verdict.reason+' via '+via);}catch(_){}
+    return false;
+  }
+  function closeAuctionPanels(){
+    if(auctionManual())return 0;
+    let closed=0;
+    try{const managers=[W._ft?._Y4n?.ins,(typeof _j!=='undefined'?_j?.ins:null),W._j?.ins];
+      for(const m of new Set(managers.filter(Boolean)))
+        for(const id of AUCTION_PANELS)
+          if(m.isOpened?.(id)===true&&typeof m.close==='function'){
+            m.close(id);closed++;noTouchState.auctionClosed++;
+            try{W.KVPV_ATTRIBUTION?.record?.({kind:'auction.blocked',module:'02-scene',
+              reason:'auction_panel_already_open',target:String(id),result:'closed'});}catch(_){}
+          }
+    }catch(_){}
+    return closed;
+  }
+  // KNB / Tien Ngoc decrease watchdog: any drop of ingot (Nguyen Bao,
+  // getMoneyById 90140001) or curXjNum (Tien Ngoc, 94150001) that is not
+  // (a) recent manual user UI, or (b) dragon-boat alt cheer within its
+  // 2000/day cap, halts ALL automation (__KVPV_UNIVERSAL_HALTED) with
+  // attribution. Baseline only moves up or on an explained drop.
+  const spendState={ingot:null,xj:null,actor:null,cheerAllowedDay:null,cheerAllowed:0};
+  function spendBalances(){
+    try{const user=W._Ba?._rJ?._O$?.ins;
+      const ingot=Number(user?.ingot??user?.getMoneyById?.(90140001));
+      const xj=Number(W._Ba?._itt?._ntt?.instance?.curXjNum);
+      return {ingot:Number.isFinite(ingot)?ingot:null,xj:Number.isFinite(xj)?xj:null,
+        actor:String(user?.actorId??'')||null};
+    }catch(_){return {ingot:null,xj:null,actor:null};}
+  }
+  function checkSpendWatchdog(){
+    const cur=spendBalances();
+    if(cur.actor&&spendState.actor&&cur.actor!==spendState.actor){
+      spendState.ingot=cur.ingot;spendState.xj=cur.xj;spendState.actor=cur.actor;return null;}
+    if(cur.actor)spendState.actor=cur.actor;
+    for(const key of ['ingot','xj']){
+      const before=spendState[key],after=cur[key];
+      if(after==null)continue;
+      if(before==null||after>=before){spendState[key]=after;continue;}
+      const drop=before-after;
+      const lastTrusted=Number(W.__KVPV_LAST_TRUSTED_INPUT_AT||0);
+      const manual=lastTrusted?Date.now()-lastTrusted<30000
+        :Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0);
+      let dragon=false;
+      if(key==='ingot'&&drop<=200){
+        try{const d=W.KVPV_DRAGON_BOAT?.status?.();
+          dragon=d?.role==='clone'&&(d?.entered===true||d?.inMission===true);
+        }catch(_){}
+        if(dragon){
+          const day=new Date(Date.now()+7*3600000).toISOString().slice(0,10);
+          if(spendState.cheerAllowedDay!==day){spendState.cheerAllowedDay=day;spendState.cheerAllowed=0;}
+          if(spendState.cheerAllowed+drop>2000)dragon=false;
+          else spendState.cheerAllowed+=drop;
+        }
+      }
+      spendState[key]=after;
+      const attr=W.KVPV_ATTRIBUTION;
+      if(manual||dragon){
+        try{attr?.record?.({kind:'spend.knb_decrease',
+          module:manual?'manual_user':'75-dragon-boat-auto',
+          reason:(manual?'manual_ui_recent':'dragon_alt_cheer_cap')+'_'+key,
+          target:String(drop),result:'explained_no_halt',
+          before:{[key]:before},after:{[key]:after}});}catch(_){}
+        continue;
+      }
+      W.__KVPV_UNIVERSAL_HALTED=true;
+      noTouchState.spendHalt={currency:key,before,after,drop,at:Date.now()};
+      noTouchState.lastReason='spend_decrease_halt_'+key;
+      try{attr?.record?.({kind:'spend.halt',
+        module:attr.current?.()?.module||'native_unknown',
+        reason:'unexplained_'+key+'_decrease',target:String(drop),
+        result:'automation_halted',before:{[key]:before},after:{[key]:after}});}catch(_){}
+      try{log('spend-halt','scene',key+' '+before+'->'+after);}catch(_){}
+      try{W.console?.error?.('[KVPV SPEND HALT]',key,before,'->',after);}catch(_){}
+      return noTouchState.spendHalt;
+    }
+    return null;
   }
   function currentGatherVerdict(){
     try{
@@ -637,12 +759,15 @@ export function initialize(){
   }
   function wrapNative(owner,key,check,via){
     if(!owner||typeof owner[key]!=='function')return false;
-    if(owner[key].__KVPV_NO_TOUCH_GUARD===true)return true;
+    for(let f=owner[key];f;f=f.__KVPV_ORIGINAL)
+      if(f.__KVPV_NO_TOUCH_GUARD===true&&f.__KVPV_GUARD_VIA===via)return true;
     const original=owner[key];
     const wrapped=function(...args){
       const verdict=check(args);
       const attr=W.KVPV_ATTRIBUTION,before=attr?.snapshot?.()??null;
       const gatherVia=via==='selectTar'||via==='panel215_Agi';
+      if(verdict?.blocked&&String(verdict.reason||'').startsWith('auction_'))
+        return denyAuction(verdict,via,args);
       if(verdict?.blocked){
         try{attr?.record?.({kind:gatherVia?'gather.request':'scene.request',
           module:attr.current?.()?.module||(gatherVia?'native_unknown':null),
@@ -656,7 +781,7 @@ export function initialize(){
         result:String(result),before,after:attr.snapshot?.()??null});}catch(_){}
       return result;
     };
-    wrapped.__KVPV_NO_TOUCH_GUARD=true;wrapped.__KVPV_ORIGINAL=original;
+    wrapped.__KVPV_NO_TOUCH_GUARD=true;wrapped.__KVPV_GUARD_VIA=via;wrapped.__KVPV_ORIGINAL=original;
     try{owner[key]=wrapped;}catch(_){return false;}
     return owner[key]===wrapped;
   }
@@ -676,11 +801,20 @@ export function initialize(){
       args=>noTouchScene(args[0]),'swpCpy')||noTouchState.installed.swpCpy;
     const managers=[W._ft?._Y4n?.ins,
       (typeof _j!=='undefined'?_j?.ins:null),W._j?.ins,W.window_WinMgr];
-    let opened=false;
-    for(const manager of new Set(managers.filter(Boolean)))
-      opened=wrapNative(manager,'openByActionId',
-        args=>noTouchFeature(args[0]),'openByActionId')||opened;
+    let opened=false,auctionOpened=false;
+    for(const manager of new Set(managers.filter(Boolean))){
+      opened=wrapNative(manager,'openByActionId',args=>{
+        const a=auctionVerdict('feature',args[0]);
+        return a.blocked?a:noTouchFeature(args[0]);
+      },'openByActionId')||opened;
+      auctionOpened=wrapNative(manager,'open',
+        args=>auctionVerdict('panel',args[0]),'auction_open')||auctionOpened;
+    }
     noTouchState.installed.openByActionId=opened||noTouchState.installed.openByActionId;
+    noTouchState.installed.auctionOpen=auctionOpened||noTouchState.installed.auctionOpen;
+    const net=(typeof _v!=='undefined'?_v?.ins:null)||W._v?.ins;
+    noTouchState.installed.auctionRpc=wrapNative(net,'send',
+      args=>auctionVerdict('rpc',args[0]),'auction_rpc')||noTouchState.installed.auctionRpc;
     const user=W._Ba?._rJ?._O$?.ins;
     noTouchState.installed.selectTar=wrapNative(user,'selectTar',args=>
       Number(args[0])===3?noTouchGather(args[1]):{blocked:false,reason:'gather_allowed'},
@@ -720,6 +854,8 @@ export function initialize(){
   }
   function checkNoTouchInside(){
     installNoTouchGuard();
+    closeAuctionPanels();
+    checkSpendWatchdog();
     const gatherVerdict=currentGatherVerdict();
     if(gatherVerdict)interruptNoTouchGather(gatherVerdict,'02-scene');
     const map=Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
@@ -740,7 +876,7 @@ export function initialize(){
     return {inside:true,exiting:true,...verdict};
   }
   W.KVPV_NO_TOUCH_SCENE=Object.freeze({check:noTouchScene,checkFeature:noTouchFeature,
-    checkGather:noTouchGather,interruptGather:interruptNoTouchGather,
+    checkGather:noTouchGather,interruptGather:interruptNoTouchGather,checkAuction:auctionVerdict,closeAuction:closeAuctionPanels,checkSpend:checkSpendWatchdog,auctionPanels:Object.freeze([...AUCTION_PANELS]),auctionRpc:Object.freeze([...AUCTION_RPC]),
     install:installNoTouchGuard,checkInside:checkNoTouchInside,
     maps:Object.freeze([...NO_TOUCH_MAPS.keys()]),
     features:Object.freeze([...NO_TOUCH_FEATURES.keys()]),

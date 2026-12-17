@@ -247,6 +247,7 @@ __esmLocal8=attach;
       const content=norm(rawContent);
       // Reward-choice panels are never auto-agreed, even with Chi tiêu 0.
       if(id===138||id===1766){rememberSkip('no_touch_reward_choice_panel');continue;}
+      if(id===903||id===904||id===905){rememberSkip('auction_panel_blocked');continue;}
       // Invite/confirm into a no-touch dungeon (incl. phó server / phó bản
       // Linh Thú / Thú Cưỡi variants) is never auto-agreed.
       const noTouchInvite=/(?:than binh|thoi trang|linh duc|linh ti|phi phong)/.test(content)&&

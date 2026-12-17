@@ -21571,6 +21571,7 @@ __esmLocal1025=attachDirector;
     if(S.handledRows.has(signature))return false;
 
     const fct=Number(c?.[3]);
+    if(fct===445){S.lastStatus='Ky Ngo auction objective fc445 blocked';return false;}
 
     if(!valid(fct)||typeof _Sa?.getWindowCfgByFcId!=='function'){
 
