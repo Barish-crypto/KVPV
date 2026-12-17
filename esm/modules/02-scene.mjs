@@ -612,7 +612,21 @@ export function initialize(){
   // or native replay). Attribution names the caller or native_unknown.
   const AUCTION_PANELS=new Set([903,904,905]);
   const AUCTION_RPC=new Set(['Tqju','TAQV','TWeg']);
+  // Manual exception (Abigail 2026-12-17: the 100 + 12000 bids were
+  // hers by hand): trusted pointer/key input within 15s, or an auction
+  // panel already open under the user panel-lock, means the human is
+  // driving -- automation stays blocked, her hand does not.
+  function auctionManual(){
+    const now=Date.now(),last=Number(W.__KVPV_LAST_TRUSTED_INPUT_AT||0);
+    if(last&&now-last<15000)return true;
+    if(now<Number(W.__KVPV_USER_UI_UNTIL||0)){
+      try{const m=W._ft?._Y4n?.ins;
+        return [903,904].some(id=>m?.isOpened?.(id)===true);}catch(_){}
+    }
+    return false;
+  }
   function auctionVerdict(kind,id){
+    if(auctionManual())return {blocked:false,reason:'auction_manual_trusted_input'};
     if(kind==='panel'&&AUCTION_PANELS.has(Number(id)))
       return {blocked:true,panel:Number(id),reason:'auction_panel_blocked'};
     if(kind==='feature'&&Number(id)===445)
@@ -633,6 +647,7 @@ export function initialize(){
     return false;
   }
   function closeAuctionPanels(){
+    if(auctionManual())return 0;
     let closed=0;
     try{const managers=[W._ft?._Y4n?.ins,(typeof _j!=='undefined'?_j?.ins:null),W._j?.ins];
       for(const m of new Set(managers.filter(Boolean)))
@@ -669,7 +684,9 @@ export function initialize(){
       if(after==null)continue;
       if(before==null||after>=before){spendState[key]=after;continue;}
       const drop=before-after;
-      const manual=Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0);
+      const lastTrusted=Number(W.__KVPV_LAST_TRUSTED_INPUT_AT||0);
+      const manual=lastTrusted?Date.now()-lastTrusted<30000
+        :Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0);
       let dragon=false;
       if(key==='ingot'&&drop<=200){
         try{const d=W.KVPV_DRAGON_BOAT?.status?.();
