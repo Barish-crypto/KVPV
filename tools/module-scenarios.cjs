@@ -50,13 +50,10 @@ function run(options = {}) {
       failures.push('bundle missing global: ' + module.global);
   }
 
-  // The scene guard has been a deliberate no-op since a280627: it does not wrap
-  // rqEtScene, status() is a stub and no module may hold the map. Asserting only
-  // "allow is true" was vacuous, because entryDecision() is a constant. Pin the
-  // stub contract explicitly, then pin the one real gate that is left, exit():
-  // it must refuse without sending outside a mission and send exactly one
-  // rqEtScene(0,1) inside one. That is the call the TQ stall fix depends on, and
-  // its gate order is what made a stuck actor look like it was exiting.
+  // Central no-touch guard (2026-12-17) wraps rqEtScene: installed must be
+  // true in the harness, ordinary scenes stay allowed, no-touch map 2301 is
+  // denied, and no module may hold the map. Pin exit(): refuse without
+  // sending outside a mission, exactly one rqEtScene(0,1) inside one.
   for (const scenario of config.scenarios) {
     const harness = makeHarness({ sceneRpc: true, inMission: scenario.scene === 'dungeon' });
     harness.boot();
@@ -65,10 +62,12 @@ function run(options = {}) {
     sandbox[scenario.global] = { status: () => resolveDeadlines(scenario.state) };
     const status = guard.status();
     const decision = guard.decision([2616, 1]);
-    if (status.installed !== false)
-      failures.push(`${scenario.name}: guard must stay an uninstalled stub (installed:${status.installed})`);
+    if (status.installed !== true)
+      failures.push(`${scenario.name}: central no-touch guard must install (installed:${status.installed})`);
     if (decision.allow !== true)
-      failures.push(`${scenario.name}: scene changes must stay allowed (${decision.reason})`);
+      failures.push(`${scenario.name}: ordinary scene changes must stay allowed (${decision.reason})`);
+    if (sandbox.KVPV_NO_TOUCH_SCENE?.check?.(2301)?.blocked !== true)
+      failures.push(`${scenario.name}: no-touch map 2301 must be denied`);
     if (status.locked || status.holds.length)
       failures.push(`${scenario.name}: scene guard must not hold the map`);
     const calls = sandbox.__KVPV_HARNESS_SCENE_CALLS || [];

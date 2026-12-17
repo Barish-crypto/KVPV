@@ -9937,6 +9937,8 @@ __esmLocal189=hongMaps;
 
       xianFa: Number(m?.xFId),
 
+      xianLing: Number(m?.xLId),
+
       isInside: scene() === 17
 
     };
@@ -9960,7 +9962,7 @@ __esmLocal192=hongData;
 
       });
 
-      log('🎁 Hồng Hoang ưu tiên số 1: chỉ Rương Tiên Pháp');
+      log('🎁 Hồng Hoang ưu tiên số 1: chỉ Rương Pháp Thuật');
 
       return true;
 
@@ -9987,7 +9989,7 @@ __esmLocal192=hongData;
 
     enterApi.rqEtScene(h.map); // existing native call; return is NOT server ACK
 
-    try{window.KVPV?.actions?.recordCall?.({kind:'hong-enter',targetMap:h.map,baseline:h.count});}catch(_){__getKVPV94()?.diagnostics?.record(_);}
+    try{window.KVPV?.actions?.recordCall?.({kind:'hong-enter',targetMap:h.map,baseline:h.count});window.KVPV_ATTRIBUTION?.record?.({kind:'scene.request',module:'04-engine',reason:'honghoang_entry',target:String(h.map),result:'requested'});}catch(_){__getKVPV94()?.diagnostics?.record(_);}
 
     log('🚀 Hồng Hoang: gửi yêu cầu vào map ' + h.map);
 
@@ -10075,7 +10077,7 @@ __esmLocal193=startHong;
 
           enterApi.rqEtScene(h.map);
 
-          try{window.KVPV?.actions?.recordCall?.({kind:'hong-enter',targetMap:h.map,baseline:h.count});}catch(_){__getKVPV94()?.diagnostics?.record(_);}
+          try{window.KVPV?.actions?.recordCall?.({kind:'hong-enter',targetMap:h.map,baseline:h.count});window.KVPV_ATTRIBUTION?.record?.({kind:'scene.request',module:'04-engine',reason:'honghoang_entry',target:String(h.map),result:'requested'});}catch(_){__getKVPV94()?.diagnostics?.record(_);}
 
           log('🔁 Hồng Hoang: rời map, thử vào lại ('+j.target.reentries+'/2)');
 
@@ -10151,6 +10153,25 @@ __esmLocal193=startHong;
 
     }
 
+    // Native panel chain leak: __et=xLId (2181002 Rương Ngự Thú) restarts
+    // itself 100ms after each gather; waiting while gathering loses that
+    // race. Sanitize chain/current occ before the gathering wait.
+    {
+      const gather=_Ba?._K_t?._Z7t?.ins;
+      const role=window._C?._Ba?.instance?.getRole?.(gather?.tNpcId);
+      const occ=Number(role?.property?.get?.('occ'));
+      const verdict=window.KVPV_NO_TOUCH_SCENE?.checkGather?.(occ,role?.property?.get?.('name'));
+      if(Number(p.__et)===h.xianLing||occ===h.xianLing||verdict?.blocked){
+        const v=verdict?.blocked?verdict:{blocked:true,occ:h.xianLing,system:'ngu_thu',reason:'no_touch_chest_ngu_thu'};
+        if(gathering)window.KVPV_NO_TOUCH_SCENE?.interruptGather?.(v,'04-engine');
+        p.__et=h.xianFa;
+        try{window.KVPV_ATTRIBUTION?.record?.({kind:'gather.interrupt',module:'04-engine',reason:v.reason,target:String(v.occ??h.xianLing),result:'native_chain_sanitized_to_phap_thuat'});}catch(_){}
+        p._Igi.call(p);j.target.lastRetargetAt=t;j.target.lastRetargetCount=h.count;
+        log('⛔ Hồng Hoang: ngắt chain Rương Ngự Thú, chuyển Rương Pháp Thuật');
+        return;
+      }
+    }
+
     if (gathering) return;
 
     if (!j.target.lastRetargetAt ||
@@ -10163,9 +10184,9 @@ __esmLocal193=startHong;
 
       j.target.lastRetargetCount=h.count;
 
-      try{window.KVPV?.actions?.recordCall?.({kind:'hong-target',baseline:h.count});}catch(_){__getKVPV94()?.diagnostics?.record(_);}
+      try{window.KVPV?.actions?.recordCall?.({kind:'hong-target',baseline:h.count});window.KVPV_ATTRIBUTION?.record?.({kind:'gather.request',module:'04-engine',reason:'honghoang_chest_phap_thuat',target:String(h.xianFa),result:'requested'});}catch(_){__getKVPV94()?.diagnostics?.record(_);}
 
-      log(`🎯 Rương Tiên Pháp ${h.count}/${h.max}`);
+      log(`🎯 Rương Pháp Thuật ${h.count}/${h.max}`);
 
     }
 
@@ -10181,7 +10202,7 @@ __esmLocal193=startHong;
 
       j.target.lastRetargetCount=h.count;
 
-      try{window.KVPV?.actions?.recordCall?.({kind:'hong-target',baseline:h.count});}catch(_){__getKVPV94()?.diagnostics?.record(_);}
+      try{window.KVPV?.actions?.recordCall?.({kind:'hong-target',baseline:h.count});window.KVPV_ATTRIBUTION?.record?.({kind:'gather.request',module:'04-engine',reason:'honghoang_chest_phap_thuat',target:String(h.xianFa),result:'requested'});}catch(_){__getKVPV94()?.diagnostics?.record(_);}
 
       log(`🎯 Hồng Hoang: thử tìm rương tiếp theo (${h.count}/${h.max})`);
 
@@ -14296,7 +14317,7 @@ __esmLocal327=status;
 
       DaoNguyenDaoTri:C.enableDaoTri?`19:00-19:30; scene=${scene()}; map=${mapNow()}; trong cảnh=${daoData().inside}; còn bắt=${daoData().remaining}; server mở=${daoData().open}`:'đã tắt',
 
-      HongHoang:C.enableHongHoang ? `ƯU TIÊN 1; mở=${hong.eventOpen}; lượt=${hong.count}/${hong.max}; map=${hong.map??'?'}; ứng viên=${hong.maps.join(',')||'?'}; Rương Tiên Pháp` : 'đã tắt',
+      HongHoang:C.enableHongHoang ? `ƯU TIÊN 1; mở=${hong.eventOpen}; lượt=${hong.count}/${hong.max}; map=${hong.map??'?'}; ứng viên=${hong.maps.join(',')||'?'}; Rương Pháp Thuật` : 'đã tắt',
 
       DungLuyen:a ? `Trang Bị=${a.counts.equip}; Thánh Trang hợp lệ=${smeltEligible(a,'holy').length}; Thần Thú=${a.counts.pet}; phản hồi=${smeltListenersInstalled}` : '?',
 
@@ -14320,7 +14341,7 @@ __esmLocal327=status;
 
       TienTuyen:c.frontline||'ngoài giờ',LanhDia:c.territory?'đang trong giờ':'ngoài giờ',
 
-      HongHoangMode:C.enableHongHoang?'Ưu tiên 1: chỉ Rương Tiên Pháp':'đã tắt',
+      HongHoangMode:C.enableHongHoang?'Ưu tiên 1: chỉ Rương Pháp Thuật':'đã tắt',
 
       TuVuot:`Thua ${tuVuot.failures} lần (tối đa 3 liên tiếp); lỗi vào ${tuVuot.rejected} lần; dừng=${tuVuot.stopped||!C.enableTuVuot}` ,
 

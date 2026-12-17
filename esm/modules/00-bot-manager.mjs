@@ -244,7 +244,7 @@ function attrRecord(entry={}){
     result:attrTrunc(entry.result,80),leases:leaseStatus(),
     userUiUntil:Number(W.__KVPV_USER_UI_UNTIL||0)||null};
   attrRing.push(ev);if(attrRing.length>ATTR_MAX)attrRing=attrRing.slice(-ATTR_MAX);
-  if(['scene.request','scene.observed','panel.close','claim','stageAuto'].includes(ev.kind)){
+  if(['scene.request','scene.observed','panel.close','claim','stageAuto','gather.request','gather.interrupt'].includes(ev.kind)){
     try{W.console?.info?.('[KVPV ATTR]',ev.kind,ev.module||'native_unknown',ev.reason||'',ev.target||'',ev.result||'');}catch(_){}
   }
   return ev;
