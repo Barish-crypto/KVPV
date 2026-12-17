@@ -1,12 +1,12 @@
 {
   "version": "1.0.0",
-  "buildId": "4ba521c742f8",
+  "buildId": "01303e3269ef",
   "file": "KVPV_V1_FULL.js",
-  "sha256": "a41f7ca30d5dbdb43c93804c6b418040ae5c7f6e322ee04adeb81dac1667e0b6",
+  "sha256": "a20c4c92d97dfd9213d3fac6aa860f62204dedcc4307b8d9add7bff92bfe2be4",
   "extension": {
     "file": "KVPV_V1_ESM.js",
-    "buildId": "2ea81d413b5b",
-    "sha256": "db56ca2f04d068036195fc33fde3a9102fb0a9ba80bdeb2d974d83f64980aafc"
+    "buildId": "7dbafa5a6284",
+    "sha256": "f43a76397c920fea7cdcf318f15bcfdfe2f7bcb6b2159dc769e14ef1b81de002"
   },
   "rustCore": {
     "abi": 1,
@@ -204,9 +204,9 @@
     "79-honghoang-map-ready.js",
     "83-movement-observer.js",
     "84-basic310-universal.js",
+    "01-quest-priority.js",
     "01-red-dot-module.js",
     "01-parallel-actions.js",
-    "01-quest-priority.js",
     "18-supervisors.js",
     "19-account-features.js",
     "29-quest-goals.js",
@@ -234,6 +234,8 @@
     "09-range-keeper310.js",
     "09-tq-ma-than.js",
     "10-experimental-boost.js",
+    "50-companion-combat.js",
+    "20-daily-trial.js",
     "11-auto-tianquan.js",
     "12-basic-outside.js",
     "13-transform-skills.js",
@@ -247,7 +249,6 @@
     "25-rune-boss.js",
     "86-tien-duyen-dai-chien.js",
     "48-guild-boss.js",
-    "50-companion-combat.js",
     "51-demon-king-recovery.js",
     "71-kiem-khieu-basic.js",
     "71-kiem-khieu.js",
@@ -257,7 +258,6 @@
     "80-diet-tho-hao-auto.js",
     "85-le-hoi-khu-thu-boss.js",
     "86-dinh-cao-basic-combo.js",
-    "20-daily-trial.js",
     "21-quick-use.js",
     "22-confirm-popups.js",
     "26-fabao-fast.js",
