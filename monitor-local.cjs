@@ -1004,7 +1004,7 @@ const REASON_LABEL={
   stage_auto_final_wave_armed:'Thiên Quan: đợt cuối, chờ tự lên ải kế',
   stage_auto_rewrite_final_wave:'Thiên Quan: đã kích Tự Vượt lên ải kế',
   stage_auto_overshoot_challenge:'Thiên Quan: tự khiêu chiến ải kế',
-  manual_stage_auto_off:'Thiên Quan: Tự Vượt đang tắt tay',
+  manual_stage_auto_off:'Thiên Quan: Tự Vượt đang tắt tay',quest_first_unfinished_quest:'Chặn TQ/Linh Lung/Phù Văn — làm nhiệm vụ trước',quest_first_unknown_remaining_work:'Chặn TQ/Linh Lung/Phù Văn — chưa rõ còn nhiệm vụ không',quest_first_gate_unavailable:'Chặn TQ/Linh Lung/Phù Văn — cổng nhiệm vụ chưa sẵn',
 };
 function humanReason(r){
   const t=String(r||'');

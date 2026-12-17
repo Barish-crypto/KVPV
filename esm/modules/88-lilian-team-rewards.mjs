@@ -202,13 +202,81 @@ __esmLocal20=stop;
       blockers,
       reason:points>=300?'target_reached':reachableWithoutGaps>=300?'plan_reaches_300_without_chat_arena':projected>=300?'plan_reaches_300':'plan_short_check_windows_materials'};
   }
+  // Cheap leaf for the quest-first far-ring gate: read-only scan, never
+  // candidates() (it ACKs/mutates locks). Claimable rewards are actionable;
+  // missing daily tasks behind the points total are owned by daily/red-dot
+  // owners, so points<300 is recorded excluded/informational here instead
+  // of double-counting. Spend 1002, no-touch 1008/1009 and chat 1003 are
+  // always excluded; arena 1025 is unknown only when 300 needs it.
+  function remainingWork(){
+    const at=t(),items=[];
+    const item=(id,label,state,reason)=>items.push({id,label,state,reason,nextAt:null,owner:'lilian'});
+    const slice=(quality,unknownReason)=>({source:'lilian',actor,at,ttlMs:5000,
+      enabled:S.enabled,manualOff:!S.enabled,quality,unknownReason,items});
+    if(!S.enabled){item('lilian','Lịch Luyện','excluded','manual_off');return slice('ok',null);}
+    try{
+      const l=lian();
+      if(!l||!Array.isArray(l.tasks)){
+        item('lilian','Lịch Luyện','unknown','lilian_model_missing');
+        return slice('unknown','lilian_model_missing');
+      }
+      const claim=(key,label)=>{
+        if(S.exhausted.has(key))item(key,label,'unknown','claim_exhausted_unverified');
+        else item(key,label,'actionable',S.locks.has(key)?'claim_waiting_ack':'claimable');
+      };
+      const excluded={1002:'spend_knb_excluded',1003:'chat_manual_only',
+        1008:'no_touch_excluded',1009:'no_touch_excluded'};
+      for(const row of l.tasks){
+        const id=Number(row?.[0]);if(!Number.isSafeInteger(id)||id<=0)continue;
+        const state=Number(row[1]);
+        if(state===1)claim('lian-task:'+id,'Lịch Luyện task '+id);
+        else if(excluded[id])item('lian-task:'+id,'Lịch Luyện task '+id,
+          state===2?'done':'excluded',state===2?'claimed':excluded[id]);
+      }
+      for(const [id,reason] of Object.entries(excluded))
+        if(!items.some(x=>x.id==='lian-task:'+id))
+          item('lian-task:'+id,'Lịch Luyện task '+id,'excluded',reason);
+      if(Number(l.getOtherValue?.(3))===1)claim('lian-daily','Lịch Luyện thưởng ngày');
+      const tm=team();
+      if(tm&&Array.isArray(tm.fightTeamCopyAchievement))
+        for(const row of tm.fightTeamCopyAchievement){
+          const id=Number(row?.[0]);
+          if(Number.isSafeInteger(id)&&id>0&&Number(row[2])===1)
+            claim('team-achievement:'+id,'Chiến Đội thành tựu '+id);
+        }
+      const taskRows=tm?._wzn&&typeof tm._wzn==='object'?Object.values(tm._wzn):[];
+      for(const row of taskRows){
+        const id=Number(row?.[0]);
+        if(Number.isSafeInteger(id)&&id>0&&Number(row[2])===1)
+          claim('team-task:'+id,'Chiến Đội nhiệm vụ '+id);
+      }
+      const progress=lilianProgress();
+      if(!progress){
+        item('lilian:points','Lịch Luyện điểm','unknown','lilian_points_unproven');
+        return slice('unknown','lilian_points_unproven');
+      }
+      if(progress.points>=300)
+        item('lilian:points','Lịch Luyện điểm '+progress.points+'/300','done','points_target_reached');
+      else{
+        item('lilian:points','Lịch Luyện điểm '+progress.points+'/300','excluded',
+          'points_below_300_tasks_owned_elsewhere');
+        const arena=progress.nextCheap.find(x=>x.id===1025);
+        if(arena&&!progress.guaranteedWithoutChatArena)
+          item('lian-task:1025','Lịch Luyện task 1025','unknown','arena_executor_unverified_needed_for_300');
+      }
+      return slice('ok',null);
+    }catch(e){
+      items.length=0;item('lilian','Lịch Luyện','unknown','remaining_work_error');
+      return slice('unknown','remaining_work_error');
+    }
+  }
   function status(){return {enabled:S.enabled,actor,reason:S.reason,lilian:lilianProgress(),locks:[...S.locks.entries()],
     sentLastHour:S.sentAt.filter(x=>t()-(Number.isFinite(x)?x:x.at)<60*60*1000).length,acked:S.acked,
     retryCounts:Object.fromEntries(S.retryCounts),exhausted:[...S.exhausted],lastError:S.lastError};}
 __esmLocal21=status;
 
   restore();
-  W.KVPV_LILIAN_TEAM_REWARDS=Object.freeze({start,stop,tick,status,
+  W.KVPV_LILIAN_TEAM_REWARDS=Object.freeze({start,stop,tick,status,remainingWork,
     _handoff:__captureESMFunction((__esmLocal23=(()=>({actor,sentAt:S.sentAt,locks:[...S.locks.entries()],acked:S.acked,retryCounts:[...S.retryCounts],exhausted:[...S.exhausted]}))),"_handoff")});
   start();
 })),""))();

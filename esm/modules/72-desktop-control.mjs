@@ -70,7 +70,7 @@ export function initialize(){
  const actor=String(W.__KVPV_OWN_ACTOR_ID||''),schema=W.__KVPV_CONTROL_SCHEMA??{},schemaFiles=Object.keys(schema),tierOrder=(files,desc)=>{try{return W.KVPV_BOT_MANAGER?.orderByTier?.(files,desc)??files;}catch(_){return files;}},retryablePreviousFailure=String(previousStatus?.lastError||'').includes('Module API unavailable after install:');
  const PROFILE_KEYS=['actor','revision','modules','redDots','distance','animationSpeed','stageAuto','dailyEnabled','roadCombatMode','towerBasicOnly','roadMinCastMs','companionRole','combatProfiles','comboPolicy','selfInvincibility','scopeLock','skillCooldowns','eventDays','outsideVisualSpeed'];
 
- let desired=carry?.actor===actor?carry.desired:null,applied='',timer=null,reason='waiting_desktop',error='',combatApi=null,redDotsApi=null,redDotsRevision='',comboApi=null,comboRevision='',holyTagAppliedKey='',selfInvApi=null,selfInvRevision='',stageRevision='',failedRetryAt=0,failedRevision=carry?.actor===actor&&!retryablePreviousFailure?carry.failedRevision:'',reloadRequired=false,startErrors=[],pendingModules=[],rejectedProfile='',profileSource='none';
+ let desired=carry?.actor===actor?carry.desired:null,applied='',timer=null,reason='waiting_desktop',error='',questFirstDeferred=false,questFirstReason='',questFirstLogAt=0,combatApi=null,redDotsApi=null,redDotsRevision='',comboApi=null,comboRevision='',holyTagAppliedKey='',selfInvApi=null,selfInvRevision='',stageRevision='',failedRetryAt=0,failedRevision=carry?.actor===actor&&!retryablePreviousFailure?carry.failedRevision:'',reloadRequired=false,startErrors=[],pendingModules=[],rejectedProfile='',profileSource='none';
 
  const targets=new Map(),states=new Map(),stoppedApis=new Map(),installRetryAt=new Map();
 
@@ -81,6 +81,27 @@ __esmLocal1=validCombatProfiles;
 
 
  function scopeProfile(scope){return desired?.combatProfiles?.[scope]??null;}
+ // Quest-first: desktop stageAuto=true is a direct Thiên Quan entry write;
+ // defer it (profile stays desired/ON, stageRevision not advanced so the
+ // next tick retries) while quest/task/daily/free red/mail is unfinished.
+ function questFirstGate(){
+  let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){g=null;}
+  if(!g||g.allow!==true||g.decision!=='clear'){
+   const out={allow:false,decision:String(g?.decision??'unknown'),
+    reason:String(g?.reason||(g?'quest_first_unfinished_quest':'quest_first_gate_unavailable')),
+    blocking:g?.blocking??null,deferred:g?.deferred??null,excluded:g?.excluded??null};
+   questFirstDeferred=true;questFirstReason=out.reason;
+   if(Date.now()-questFirstLogAt>=30000){questFirstLogAt=Date.now();
+    console.warn('[KVPV QUEST-FIRST] desktop stageAuto deferred:',out.reason);}
+   return out;
+  }
+  questFirstDeferred=false;questFirstReason='';
+  return {allow:true,decision:'clear',reason:String(g.reason||'quest_first_clear')};
+ }
+ function liveMonsters(){
+  const mo=W._Ba?._$a?._yo?.ins?.monsters;
+  return mo?(Array.isArray(mo)?mo.length:Object.keys(mo).length):0;
+ }
 __esmLocal6=scopeProfile;
 
 
@@ -269,6 +290,9 @@ __esmLocal10=receive;
   if(!RESTART_STOP.test(String(last?.detail??'')))return false;
   if(W.KVPV_EVENT_PRIORITY?.hold?.())return false;
   if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return false;
+  const qf=questFirstGate();
+  const finishing=String(scope?.kind??'')==='THIEN'+'_QUAN'&&scope?.inside===true&&liveMonsters()>0;
+  if(!qf.allow&&!finishing){reason=qf.reason;return false;}
   const now=Date.now(),at=Number(W.__KVPV_FAR_MODE_REARM_AT||0);
   if(now-at<MODE_REARM_COOLDOWN_MS)return false;
   W.__KVPV_FAR_MODE_REARM_AT=now;
@@ -419,9 +443,14 @@ __esmLocal10=receive;
 // Legacy dailyEnabled is accepted for protocol compatibility and intentionally ignored.
    // dailyEnabled is accepted for protocol compatibility but no longer starts a daily scheduler.
 // Stage progression resumes through the red-dot main loop after red work clears.
-   if(desired.stageAuto===true&&W.KVPV_EVENT_PRIORITY?.canStageNow?.('stage:desktop')!==false){operation='resume stage automation';const stage=W._Ba?._Co?._Mo?.ins;if(stage)W.KVPV_STAGE_AUTO?.request?.(stage,'72-desktop-manual',true,{priority:95,ttlMs:600000});}
-
-   stageRevision=desired.revision;
+   const qfStage=desired.stageAuto===true?questFirstGate():{allow:true};
+   if(desired.stageAuto===true&&!qfStage.allow){
+    reason=qfStage.reason;
+    // Do not advance stageRevision: retry the direct write once clear.
+   }else{
+    if(desired.stageAuto===true&&W.KVPV_EVENT_PRIORITY?.canStageNow?.('stage:desktop')!==false){operation='resume stage automation';const stage=W._Ba?._Co?._Mo?.ins;if(stage)W.KVPV_STAGE_AUTO?.request?.(stage,'72-desktop-manual',true,{priority:95,ttlMs:600000});}
+    stageRevision=desired.revision;
+   }
 
   }
 
@@ -453,10 +482,11 @@ __esmLocal10=receive;
   }
 
   applied=desired.revision;
+  if(questFirstDeferred&&desired.stageAuto===true)reason=questFirstReason;
   // Every module has now had its turn. Anything still pending is reported by
   // name so a stuck module is identifiable from the dashboard instead of only
   // showing a generic "waiting_module_api".
-  reason=pendingModules.length?'waiting_module_api':'desktop_applied';
+  reason=pendingModules.length?'waiting_module_api':(questFirstDeferred&&desired.stageAuto===true?questFirstReason:'desktop_applied');
   error='';
 
  }catch(e){failedRevision=desired?.revision;failedRetryAt=Date.now()+20000;error=(operation+': '+String(e?.stack||e?.message||e)).slice(0,1200);reason='desktop_apply_error';}}
@@ -469,7 +499,7 @@ __esmLocal13=stop;
 
  W.KVPV_DESKTOP_CONTROL=Object.freeze({receive,sync:tick,stop,scopeProfile,distance:__captureESMFunction((__esmLocal14=(()=>scopeProfile(__getKVPV1()?.status?.()?.kind)?.distance??desired?.distance)),"distance"),stageAllowed:__captureESMFunction((__esmLocal15=(()=>desired?.stageAuto!==false)),"stageAllowed"),
 
-  status:__captureESMFunction((__esmLocal16=(()=>({reason,lastError:error,reloadRequired,rejectedProfile,profileSource,startErrors:startErrors.slice(-8),pendingModules:pendingModules.slice(-16),runtimeModules:Array.isArray(W.__KVPV_RUNTIME_MODULE_SET)?W.__KVPV_RUNTIME_MODULE_SET:[],requested:desired?.revision??null,applied,companionRole:desired?.companionRole??null,modules:desired?.modules??{},redDots:desired?.redDots??null,comboPolicy:desired?.comboPolicy??null,selfInvincibility:desired?.selfInvincibility??null,distance:desired?.distance??null,animationSpeed:desired?.animationSpeed??null,stageAuto:desired?.stageAuto??null,scopeLock:desired?.scopeLock??'ALL'}))),"status"),_handoff:__captureESMFunction((__esmLocal17=(()=>({actor,desired,failedRevision}))),"_handoff")});
+  status:__captureESMFunction((__esmLocal16=(()=>({reason,lastError:error,reloadRequired,rejectedProfile,profileSource,startErrors:startErrors.slice(-8),pendingModules:pendingModules.slice(-16),runtimeModules:Array.isArray(W.__KVPV_RUNTIME_MODULE_SET)?W.__KVPV_RUNTIME_MODULE_SET:[],requested:desired?.revision??null,applied,companionRole:desired?.companionRole??null,modules:desired?.modules??{},redDots:desired?.redDots??null,comboPolicy:desired?.comboPolicy??null,selfInvincibility:desired?.selfInvincibility??null,distance:desired?.distance??null,animationSpeed:desired?.animationSpeed??null,stageAuto:desired?.stageAuto??null,questFirstDeferred,questFirstReason:questFirstReason||null,lastReason:reason,scopeLock:desired?.scopeLock??'ALL'}))),"status"),_handoff:__captureESMFunction((__esmLocal17=(()=>({actor,desired,failedRevision}))),"_handoff")});
 
  timer=(__getKVPV4()?.timers?.setInterval??W.setInterval)(tick,1000);
 

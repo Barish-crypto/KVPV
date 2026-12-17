@@ -30,6 +30,40 @@ export function initialize(){
   W.KVPV_TQ_SINGLE_STRONGEST_TH=true;
   W.KVPV_TQ_POSITION_ONLY=Object.freeze({enabled:false,get distance(){return farStandoffGoal();},heal:false});
   let requested=false,timer=null;
+  // Quest-first hard gate: unfinished quest/task/daily/free red/mail blocks
+  // Thiên Quan entry/replay/challenge/next wave. Missing/throwing brain
+  // fails closed. Already inside with a live wave: finish that wave with
+  // combat, clear native auto before final/next, then exit/defer at settle.
+  let questFirstDeferred=false,questFirstReason='',questFirstLogAt=0,questFirstExitAt=0,questFirstArmed=false;
+  function questFirstGate(){
+    let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){g=null;}
+    if(!g||g.allow!==true||g.decision!=='clear'){
+      const out={allow:false,decision:String(g?.decision??'unknown'),
+        reason:String(g?.reason||(g?'quest_first_unfinished_quest':'quest_first_gate_unavailable')),
+        blocking:g?.blocking??null,deferred:g?.deferred??null,excluded:g?.excluded??null};
+      questFirstDeferred=true;questFirstReason=out.reason;
+      if(Date.now()-questFirstLogAt>=30000){questFirstLogAt=Date.now();
+        console.warn('[KVPV QUEST-FIRST] Thiên Quan deferred:',out.reason);}
+      return out;
+    }
+    questFirstDeferred=false;questFirstReason='';
+    return {allow:true,decision:'clear',reason:String(g.reason||'quest_first_clear'),
+      blocking:g.blocking??null,deferred:g.deferred??null,excluded:g.excluded??null};
+  }
+  function liveMonsters(){
+    const mo=W._Ba?._$a?._yo?.ins?.monsters;
+    return mo?(Array.isArray(mo)?mo.length:Object.keys(mo).length):0;
+  }
+  function clearStageAuto(reason){
+    const {m}=stageWave();
+    if(m?.auto===true){
+      try{W.KVPV_STAGE_AUTO?.request?.(m,'11-auto-tianquan',false,{priority:60,ttlMs:30000});}catch(_){}
+    }
+    try{const manager=W._Ba?._Co?._Dit?.ins;
+      if(manager&&typeof manager._sgt==='function')W.Laya?.timer?.clear?.(manager,manager._sgt);}catch(_){}
+    autoVuot.nativeAuto=false;autoVuot.entryArmed=false;
+    if(reason)autoVuot.lastReason=reason;
+  }
   const schedule=W.KVPV_V1?.timers?.setInterval??W.setInterval;
   const clearSchedule=W.KVPV_V1?.timers?.clearInterval??W.clearInterval;
   function armTimer(){
@@ -95,6 +129,8 @@ export function initialize(){
     autoVuot.ware=Number.isFinite(wave)?wave:null;
     autoVuot.nativeAuto=m.auto===true;
     const deny=reason=>{autoVuot.lastReason=reason;return null;};
+    const qf=questFirstGate();
+    if(!qf.allow){clearStageAuto(qf.reason);return deny(qf.reason);}
     if(autoVuot.nativeAuto)return deny('native_auto_on');
     if(W.KVPV_DESKTOP_CONTROL?.status?.()?.stageAuto===false)return deny('manual_stage_auto_off');
     if(W.KVPV_DAILY?.tuVuotCanRun?.()===false)return deny('daily_tu_vuot_disabled');
@@ -143,6 +179,8 @@ export function initialize(){
     return {m,scene};
   }
   function pressStageAuto(m,scene,counter,reason,entry=false){
+    const qf=questFirstGate();
+    if(!qf.allow){scene?.release?.('stage');clearStageAuto(qf.reason);return false;}
     const press=W.KVPV_STAGE_AUTO?.request?.(m,'11-auto-tianquan',true,{priority:60,ttlMs:30000,force:true});
     if(press?.ok!==true){scene?.release?.('stage');autoVuot.lastReason=press?.reason??'native_write_error';return false;}
     // Native `_Eit()` only calls challenge(mapId) when curWare === cfg[2].
@@ -184,6 +222,15 @@ export function initialize(){
     const {m,wave,needed}=stageWave();if(!m)return false;
     const monsters=W._Ba?._$a?._yo?.ins?.monsters;
     const alive=monsters?(Array.isArray(monsters)?monsters.length:Object.keys(monsters).length):0;
+    const qf=questFirstGate();
+    if(!qf.allow){
+      // Finish the current live wave with combat only: native auto is the
+      // next-wave/entry trigger, so clear it now (before final/next) and
+      // never rewrite/direct-challenge/heal tuVuot while blocked. With no
+      // live target the tick's defer-exit path owns leaving.
+      clearStageAuto(qf.reason);
+      return alive>0;
+    }
     if(alive===0)return false;
     if(W.KVPV_DESKTOP_CONTROL?.status?.()?.stageAuto===false){autoVuot.lastReason='manual_stage_auto_off';return true;}
     if(W.KVPV_EVENT_PRIORITY?.hold?.()||W.KVPV_ENTRY_POLICY?.manual===true)return false;
@@ -193,6 +240,8 @@ export function initialize(){
       // (62 stop / sessionStorage guard) must not veto it forever.
       const now=Date.now();
       if(now-autoVuot.maintain.healAt>=15000){autoVuot.maintain.healAt=now;
+        // questFirstGate() above already returned when blocked: this heal
+        // can never resurrect Tự Vượt over unfinished quest work.
         try{W.KVPV_DAILY?.tuVuotStart?.();}catch(_){}}
       if(W.KVPV_DAILY?.tuVuotCanRun?.()===false){autoVuot.lastReason='daily_tu_vuot_disabled';return true;}
     }
@@ -240,6 +289,32 @@ export function initialize(){
   function autoVuotTick(scope=W.KVPV_FAR_SCOPE?.status?.()){
     autoVuot.lastReason='idle';autoVuot.ready=false;
     if(!requested||W.__KVPV_UNIVERSAL_HALTED===true){autoVuot.lastReason='tq_not_requested';return;}
+    const qfTick=questFirstGate();
+    if(!qfTick.allow){
+      const insideTQ=String(scope?.kind??'')===STAGE_KIND&&scope?.inside===true;
+      if(insideTQ&&liveMonsters()>0){
+        // Finish current wave; maintainStageAuto clears native auto and
+        // blocks final rewrite/next challenge. Combat stays armed.
+        maintainStageAuto(scope);autoVuot.lastReason=qfTick.reason;return;
+      }
+      // Outside, or inside at safe settle/no target: no entry, no next wave.
+      clearStageAuto(qfTick.reason);
+      if(insideTQ&&Date.now()-questFirstExitAt>=15000){
+        questFirstExitAt=Date.now();
+        const exit=W.KVPV_SCENE_ENTRY_GUARD?.exit?.('quest_first_defer');
+        autoVuot.lastReason=exit?.ok===true?'quest_first_exit_sent':qfTick.reason;
+      }
+      return;
+    }
+    if(!questFirstArmed){
+      // Gate just cleared (or first tick): arm combat/profile once. Module
+      // stayed ON/requested the whole deferral; no manual restart needed.
+      questFirstArmed=true;
+      try{
+        const applied=W.KVPV_SKILL_PACKAGE?.applyToScope?.(scope?.kind??STAGE_KIND,farStandoffGoal());
+        if(applied?.applied!==false)__getKVPV2()?.armTianQuan?.();
+      }catch(_){}
+    }
     // One exit per real departure from a TQ instance. `wasInside` is the only
     // thing that can tell "we just left the stage" apart from "we were never in
     // it", which is what the loop counter has to report.
@@ -458,15 +533,23 @@ export function initialize(){
     start(){
       requested=true;armTimer();
       W.KVPV_TQ_POSITION_ONLY=Object.freeze({enabled:true,get distance(){return farStandoffGoal();},heal:false});
+      const qf=questFirstGate();
+      const scope0=W.KVPV_FAR_SCOPE?.status?.();
+      const finishing=String(scope0?.kind??'')===STAGE_KIND&&scope0?.inside===true&&liveMonsters()>0;
+      if(!qf.allow&&!finishing){
+        // Keep module ON/requested and timer running; do not arm combat or
+        // enter. autoVuotTick arms automatically once the gate clears.
+        questFirstArmed=false;clearStageAuto(qf.reason);return;
+      }
       try{
-        const applied=W.KVPV_SKILL_PACKAGE?.applyToScope?.(W.KVPV_FAR_SCOPE?.status?.()?.kind??'THIEN_QUAN',farStandoffGoal());
+        const applied=W.KVPV_SKILL_PACKAGE?.applyToScope?.(scope0?.kind??'THIEN_QUAN',farStandoffGoal());
         if(applied?.applied===false)throw Error('Far-ring skill package unavailable: '+applied.reason);
-        __getKVPV2().armTianQuan();
+        __getKVPV2().armTianQuan();questFirstArmed=qf.allow;
         autoVuotTick();
       }catch(e){__getKVPV9()?.diagnostics?.record?.(e);console?.warn?.('[KVPV V1] Auto Thiên Quan:',String(e));throw e;}
     },
     stop(){
-      requested=false;autoVuot.ready=false;autoVuot.entryArmed=false;
+      requested=false;questFirstArmed=false;autoVuot.ready=false;autoVuot.entryArmed=false;
       tuVuotSettleClear();autoVuot.lastReason='tq_not_requested';stopTimer();
       W.KVPV_TQ_POSITION_ONLY=Object.freeze({enabled:false,get distance(){return farStandoffGoal();},heal:false});
       const mode=__getKVPV2();
@@ -489,7 +572,8 @@ export function initialize(){
         autoLatch:{clears:autoVuot.autoLatch.clears,ms:autoLatchMs(),
           heldMs:autoVuot.autoLatch.since>0?Date.now()-autoVuot.autoLatch.since:null,
           key:autoVuot.autoLatch.key||null},
-        reason:autoVuot.lastReason};
+        questFirstDeferred,questFirstReason:questFirstReason||null,
+        lastReason:autoVuot.lastReason,reason:autoVuot.lastReason};
     }
   });
   // KVPV_MODE.stop() clears the 250 ms map watcher (scopedMode + mapTimer).
@@ -519,6 +603,9 @@ export function initialize(){
   function rearmAfterInternalStop(scope){
     try{
       if(!requested||W.__KVPV_UNIVERSAL_HALTED)return;
+      const qf=questFirstGate();
+      const finishing=String(scope?.kind??'')===STAGE_KIND&&scope?.inside===true&&liveMonsters()>0;
+      if(!qf.allow&&!finishing){autoVuot.lastReason=qf.reason;return;}
       if(Date.now()-lastRearmAt()<REARM_COOLDOWN_MS)return;
       if(!REARM_SCOPES.includes(String(scope?.kind??''))||scope?.inside!==true)return;
       const actor=String(W._Ba?._rJ?._O$?.ins?.actorId??'');

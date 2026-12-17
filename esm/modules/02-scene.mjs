@@ -321,10 +321,47 @@ export function createHookChain(){
 // owner + priority + ttl; a live higher/equal-priority holder denies a
 // conflicting write with a named reason, the pause owner releases with its
 // saved value, and `force` preserves the native rewrite-at-equality trigger.
-export function createStageAutoGate({now=Date.now,canRestore=null}={}){
+export function createStageAutoGate({now=Date.now,canRestore=null,questGate=null,seedHolder=null}={}){
   if(typeof now!=='function')throw new TypeError('Invalid stage auto gate options');
   const validOwner=value=>typeof value==='string'&&/^[a-z0-9._:-]{1,64}$/i.test(value);
   let holder=null,expiredHolder=null,generation=0;
+  // Quest-first hard gate (Abigail, 2026-12-17): unfinished quest/task/daily/
+  // free red dot/mail blocks every Thiên Quan auto=true write, restore and
+  // expiry-restore. Writes of false (pause/exit) always pass. The runtime
+  // installer always injects questGate; it is only absent in isolated unit
+  // construction. Missing/throwing brain at runtime fails closed.
+  let lastQuestFirst=null,lastQuestFirstLogAt=0;
+  function questFirst(){
+    if(typeof questGate!=='function')return {allow:true,decision:'clear',reason:'quest_first_not_injected'};
+    let g=null;
+    try{g=questGate();}catch(_){g=null;}
+    if(!g||g.allow!==true||g.decision!=='clear'){
+      const out={allow:false,decision:String(g?.decision??'unknown'),
+        reason:String(g?.reason||(g?'quest_first_unfinished_quest':'quest_first_gate_unavailable')),
+        blocking:g?.blocking??null,deferred:g?.deferred??null,excluded:g?.excluded??null};
+      lastQuestFirst=out;
+      if(now()-lastQuestFirstLogAt>=30000){lastQuestFirstLogAt=now();
+        try{console.warn('[KVPV QUEST-FIRST] stage-auto true denied:',out.reason);}catch(_){}}
+      return out;
+    }
+    lastQuestFirst={allow:true,decision:'clear',reason:String(g.reason||'quest_first_clear'),
+      blocking:g.blocking??null,deferred:g.deferred??null,excluded:g.excluded??null};
+    return lastQuestFirst;
+  }
+  function clearNativeRetry(){
+    // Native challenge schedules a 2s retry (_sgt) that re-sends the stage
+    // map; a denied true-write must not leave that retry armed to drag the
+    // actor back in. Same client-side cancel as requestSceneExit.
+    try{const manager=globalThis._Ba?._Co?._Dit?.ins;
+      if(manager&&typeof manager._sgt==='function')globalThis.Laya?.timer?.clear?.(manager,manager._sgt);}catch(_){}
+  }
+  if(seedHolder&&validOwner(seedHolder.owner)&&typeof seedHolder.value==='boolean'){
+    holder={owner:seedHolder.owner,value:seedHolder.value,
+      priority:Number.isFinite(seedHolder.priority)?seedHolder.priority:50,
+      until:now()+Math.max(1000,Number(seedHolder.expiresInMs)||15000),
+      generation:++generation,model:seedHolder.model??null,
+      prevValue:seedHolder.value===false};
+  }
   const live=()=>{
     if(holder&&holder.until<=now()){
       expiredHolder=holder;holder=null;
@@ -335,7 +372,9 @@ export function createStageAutoGate({now=Date.now,canRestore=null}={}){
       const m=expiredHolder.model;
       if(m&&expiredHolder.value===false&&expiredHolder.prevValue===true&&m.auto===false&&
          (typeof canRestore!=='function'||canRestore(m,expiredHolder.owner)!==false)){
-        try{m.auto=true;expiredHolder.restoredOnExpiry=true;}catch(_){}
+        const qf=questFirst();
+        if(!qf.allow){expiredHolder.questFirstBlocked=qf.reason;clearNativeRetry();}
+        else try{m.auto=true;expiredHolder.restoredOnExpiry=true;}catch(_){}
       }
     }
     return holder;
@@ -346,6 +385,17 @@ export function createStageAutoGate({now=Date.now,canRestore=null}={}){
       return {ok:false,reason:'invalid_stage_auto_request'};
     const prio=Number.isFinite(priority)?Math.max(0,Math.min(100,priority)):50;
     const ttl=Number.isFinite(ttlMs)?Math.max(1000,Math.min(600000,ttlMs)):15000;
+    if(value===true){
+      const qf=questFirst();
+      if(!qf.allow){
+        // Deny the entry/next-wave write and disarm any stale native auto +
+        // scheduled challenge retry so the client cannot enter on its own.
+        try{if(model.auto===true)model.auto=false;}catch(_){}
+        clearNativeRetry();
+        return {ok:false,reason:qf.reason,questFirst:qf,decision:qf.decision,
+          blocking:qf.blocking,deferred:qf.deferred,excluded:qf.excluded};
+      }
+    }
     const current=live();
     if(current&&current.owner!==owner&&prio<=current.priority){
       // Same value: agree without stealing the holder, so the pause owner's
@@ -357,6 +407,7 @@ export function createStageAutoGate({now=Date.now,canRestore=null}={}){
     }
     const changed=model.auto!==value;
     if(changed||force){try{model.auto=value;}catch(_){return {ok:false,reason:'stage_auto_write_error'};}}
+    if(value===false)clearNativeRetry();
     holder={owner,value,priority:prio,until:now()+ttl,generation:++generation,model,prevValue:changed?!value:model.auto};expiredHolder=null;
     return {ok:true,owner,value,changed,generation,
       preempted:current&&current.owner!==owner?current.owner:null};
@@ -370,30 +421,44 @@ export function createStageAutoGate({now=Date.now,canRestore=null}={}){
       const saved=expiredHolder;expiredHolder=null;
       if(model&&typeof restoreValue==='boolean'&&model.auto!==restoreValue&&
          (typeof canRestore!=='function'||canRestore(model,owner)!==false)){
+        if(restoreValue===true&&!questFirst().allow){
+          try{if(model.auto===true)model.auto=false;}catch(_){}
+          clearNativeRetry();return true;
+        }
         try{model.auto=restoreValue;}catch(_){return false;}
+        if(restoreValue===false)clearNativeRetry();
       }
       return true;
     }
     if(!current||current.owner!==owner)return false;
     holder=null;expiredHolder=null;
     // A late restore must not resurrect auto over a manual-off / event hold
-    // that arrived while this owner was pausing the stage.
+    // that arrived while this owner was pausing the stage, nor over the
+    // quest-first hard gate. The release itself still succeeds.
     if(model&&typeof restoreValue==='boolean'&&model.auto!==restoreValue&&
        (typeof canRestore!=='function'||canRestore(model,owner)!==false)){
+      if(restoreValue===true&&!questFirst().allow){
+        try{if(model.auto===true)model.auto=false;}catch(_){}
+        clearNativeRetry();return true;
+      }
       try{model.auto=restoreValue;}catch(_){return false;}
+      if(restoreValue===false)clearNativeRetry();
     }
     return true;
   }
 
   function status(){
     const current=live();
-    return current?{holder:current.owner,value:current.value,priority:current.priority,
+    const base=current?{holder:current.owner,value:current.value,priority:current.priority,
       expiresInMs:Math.max(0,current.until-now())}:{holder:null};
+    // Cached only: status() must not call the brain (recursion/overhead).
+    return {...base,questFirst:lastQuestFirst,
+      lastReason:lastQuestFirst&&!lastQuestFirst.allow?lastQuestFirst.reason:null};
   }
 
   function reset(){holder=null;expiredHolder=null;}
 
-  return Object.freeze({request,release,status,reset});
+  return Object.freeze({request,release,status,reset,questFirstGate:true});
 }
 
 export function initialize(){
@@ -439,9 +504,18 @@ export function initialize(){
   // so wrappers installed by the previous bundle stay removable and the
   // stage.auto holder is not forgotten mid-activity.
   if(!W.KVPV_HOOK_CHAIN)W.KVPV_HOOK_CHAIN=createHookChain();
-  if(!W.KVPV_STAGE_AUTO)W.KVPV_STAGE_AUTO=createStageAutoGate({now,
-    canRestore:()=>W.KVPV_DESKTOP_CONTROL?.stageAllowed?.()!==false&&
-      !W.KVPV_EVENT_PRIORITY?.hold?.()});
+  // A pre-quest-first gate from an older bundle has no farRingGate check and
+  // is frozen, so it cannot be patched in place: replace it, seeding the
+  // live holder so a pause owner can still release against the new gate.
+  if(!W.KVPV_STAGE_AUTO||W.KVPV_STAGE_AUTO.questFirstGate!==true){
+    let seedHolder=null;
+    try{const old=W.KVPV_STAGE_AUTO?.status?.();
+      if(old?.holder)seedHolder={...old,model:W._Ba?._Co?._Mo?.ins??null};}catch(_){}
+    W.KVPV_STAGE_AUTO=createStageAutoGate({now,seedHolder,
+      questGate:()=>W.KVPV_CONTEXT_BRAIN?.farRingGate?.(),
+      canRestore:()=>W.KVPV_DESKTOP_CONTROL?.stageAllowed?.()!==false&&
+        !W.KVPV_EVENT_PRIORITY?.hold?.()});
+  }
 
   // Scene entry guard is gone. Native rqEtScene is not wrapped and nothing is
   // held. exit() is the only scene write here: one bounded request to leave the
@@ -512,6 +586,15 @@ export function initialize(){
       // Common maps only. A dungeon/stage re-entry would fight the native stage
       // model and 09-modes' exit ladder, so those owners keep that decision.
       if(W._Ba?._$a?.SceneUtil?.isCommonScene!==true)return {ok:false,reason:'not_common_scene'};
+      // A broken far-ring instance can report as common scene; re-entering
+      // it while quest-first blocked would be a Thiên Quan/Linh Lung/Phù
+      // Văn entry bypass. Exit (above) stays allowed.
+      const farScope=W.KVPV_FAR_SCOPE?.status?.();
+      if(['THIEN_QUAN','LINH_LUNG','PHU_VAN'].includes(String(farScope?.kind??''))&&farScope?.inside===true){
+        let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){g=null;}
+        if(!g||g.allow!==true||g.decision!=='clear')
+          return {ok:false,reason:String(g?.reason||(g?'quest_first_unfinished_quest':'quest_first_gate_unavailable'))};
+      }
       const controller=W._Ba?._sst?._Cht?.inst;
       if(!controller||typeof controller.rqEtScene!=='function')return {ok:false,reason:'no_scene_controller'};
       const map=Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);

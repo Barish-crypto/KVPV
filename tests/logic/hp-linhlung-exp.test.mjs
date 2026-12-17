@@ -80,7 +80,8 @@ test('Linh Lung floor/safeToEnter/sendFloor/revisit all power-gated', () => {
   assert.match(engine, /powerBlocked=power!==null&&recommended!==null&&power<recommended/);
   assert.match(engine, /mode=challenge/);
   // status exposes the decision
-  assert.match(engine, /entryDecision:p\.ready\?\(powerGateFor\(p\.replay,'replay'\)\.blocked\?'blocked_power_gate':'allowed'\)/);
+  assert.match(engine, /entryDecision:[^\n]*blocked_power_gate[^\n]*allowed/, 'entryDecision still surfaces power gate');
+  assert.match(engine, /farRingGate/, 'quest-first gate precedes tower entry');
 });
 
 test('AGENTS records the Linh Lung entry policy in one line', () => {
@@ -150,6 +151,7 @@ test('84: HP<=35 stops cast with reason/log; death logs once', async () => {
 /* ---------------- functional: 17 entry decision status ---------------- */
 
 test('17: status exposes power/recommended/ratio/entryDecision/reason', async () => {
+  globalThis.KVPV_CONTEXT_BRAIN = { farRingGate: () => ({ allow: true, decision: 'clear', reason: 'quest_first_clear', blocking: [] }) };
   let towerStarts = 0;
   globalThis.KVPV_LINHLUNG922 = {
     start: () => { towerStarts++; return { active: true }; },
@@ -182,7 +184,7 @@ test('17: status exposes power/recommended/ratio/entryDecision/reason', async ()
 
 /* ---------------- functional: 01 quest 967/970 + stage cap ---------------- */
 
-test('01: 967/970 target is 970; failStreak 3 stops with stage_too_hard_no_exp', async () => {
+test('01: 967/970 target is 970; quest-first blocks Thiên Quan, no EXP farm', async () => {
   globalThis._Ba = {
     _rJ: { _O$: { ins: { actorId: ACTOR, level: 967, isDead: false } } },
     _zIt: { _FIt: { ins: { taskInfo: [555, 1] } } },
@@ -212,10 +214,9 @@ test('01: 967/970 target is 970; failStreak 3 stops with stage_too_hard_no_exp',
   assert.equal(st.level, 967);
   assert.equal(st.target, 970, 'last number of 967/970 is the target');
   assert.equal(st.failStreak, 3);
-  assert.equal(st.reason, 'stage_too_hard_no_exp');
+  assert.equal(st.reason, 'quest_first_unfinished_quest');
   assert.equal(st.expPerMin, 'unknown');
   assert.match(st.expPerMinReason, /unverified/);
-  assert.equal(tuVuotStarts, 0, 'cap must not be reset by another tuVuotStart');
-  assert.equal(globalThis.KVPV_DAILY.config.enableTuVuot, false);
+  assert.equal(tuVuotStarts, 0, 'unfinished quest must not start Thiên Quan');
   globalThis.KVPV_QUEST_PRIORITY.stop('reload');
 });

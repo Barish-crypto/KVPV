@@ -1,8 +1,9 @@
 /* ===== KVPV SRC =====
- * Khi nhiệm vụ lên cấp đang chạy thì tạm dừng việc phụ.
- * Đọc taskInfo từ _Ba._zIt._FIt và tên từ getTaskCfgById. state, name, action dùng để biết nhiệm vụ chính còn mở.
- * Tạm dừng side work. Không ghi đè enableVinhDu và enableDaoTri, để lịch khung giờ của hai việc đó vẫn chen được khi tới giờ.
- * Hết nhiệm vụ lên cấp thì trả lại cài đặt đã lưu.
+ * Quest-first (Abigail, 2026-12-17): chưa xong nhiệm vụ thì không chạy
+ * Thiên Quan/Linh Lung/Phù Văn. Module này không còn tự mở Thiên Quan để
+ * farm EXP; nó chỉ báo remainingWork() cho gate và trả lại cài đặt phụ
+ * (sides/director) đã lưu bởi chính sách farm cấp cũ.
+ * Đọc taskInfo từ _Ba._zIt._FIt và tên từ getTaskCfgById.
  */
 import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_CONFIRM_POPUPS as __getKVPV1,getKVPV_DAILY as __getKVPV2,getKVPV_ENTRY_POLICY as __getKVPV3,getKVPV_EVENT_PRIORITY as __getKVPV4,getKVPV_HITRUN1 as __getKVPV5,getKVPV_QUEST_PRIORITY as __getKVPV6,getKVPV_REBORN_GOALS as __getKVPV7,getKVPV_RED_DOT_MODULE as __getKVPV8,getKVPV_TIENVI_GOALS as __getKVPV9,getKVPV_UPGRADES as __getKVPV10,getKVPV_V1 as __getKVPV11,getKVPV_V866 as __getKVPV12} from '../api.mjs';
 export function call_KVPV_QUEST_PRIORITY_start(...args){const target=globalThis["KVPV_QUEST_PRIORITY"];const fn=globalThis["KVPV_QUEST_PRIORITY"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_QUEST_PRIORITY.start is not available");return Reflect.apply(fn,target,args);}
@@ -137,38 +138,55 @@ __esmLocal10=hongOpen;
       if(stage?.auto===true)__getKVPV4()?.yieldStage?.(eventHold);
       S.reason='yield_to_scheduled_event_'+eventHold.key;return;
     }
-    if(hongOpen()){restore();S.reason='yield_to_open_honghoang';return;}
-    const q=levelGoal();if(!q||q.current>=q.target){restore();S.stageBlockedKey='';S.reason=q?'level_met_waiting_quest_ack':'quest_first';return;}
-    // TuVuot consecutive-failure cap (3): stop farming this quest stage
-    // instead of retrying forever with no EXP. Block is keyed to
-    // quest+level+target so a level change re-arms it; tuVuotStart()
-    // must not be called again for the same key (it would reset the cap).
-    const tv=__getKVPV2()?.tuVuotStatus?.(false);
-    const failStreak=Number(tv?.failStreak??tv?.failures);
-    const stageKey=q.id+'|'+q.current+'|'+q.target;
-    if(S.stageBlockedKey&&S.stageBlockedKey!==stageKey)S.stageBlockedKey='';
-    // Manual tuVuotReset() clears the streak: that re-arms this quest too.
-    if(S.stageBlockedKey===stageKey&&failStreak<3&&!String(tv?.reason||'').includes('stage_too_hard_no_exp'))S.stageBlockedKey='';
-    if(S.stageBlockedKey===stageKey||failStreak>=3||String(tv?.reason||'').includes('stage_too_hard_no_exp')){
-      S.stageBlockedKey=stageKey;
-      if(S.work)restore();
-      if(__getKVPV2()?.config)__getKVPV2().config.enableTuVuot=false;
-      S.reason='stage_too_hard_no_exp';return;
-    }
-    if(W.KVPV?.stageGuard?.isLocked?.()===true){restore();S.reason='tianquan_manually_paused';return;}
-    if(__getKVPV1()?.beforeTask?.()===true){S.reason='priority_popup';return;}
-    if(S.work&&S.work.key!==q.id)restore();
-    if(S.work){pauseSides();if(__getKVPV2()?.config)__getKVPV2().config.enableTuVuot=true;S.reason='tianquan_for_missing_exp';return;}
-    if(!safe()){S.reason='waiting_current_activity_before_tianquan';return;}
-    const daily=__getKVPV2(),cfg=__getKVPV12()?.config;
-    if(typeof daily?.tuVuotStart!=='function'||!cfg){S.reason='waiting_tianquan_executor';return;}
-    S.work={key:q.id,sides:Object.fromEntries(sideKeys.map(__captureESMFunction((__esmLocal12=(key=>[key,daily.config?.[key]])),""))),dailyEnabled:daily.config?.enableTuVuot===true,director:{questFirst:cfg.questFirst,
-      autoPublicExpMatching:cfg.autoPublicExpMatching,enableVerifiedExp4Account:cfg.enableVerifiedExp4Account}};
-    cfg.questFirst=false;cfg.autoPublicExpMatching=false;cfg.enableVerifiedExp4Account=false;
-    __getKVPV12().tick?.();pauseSides();
-    daily.tuVuotStart();S.reason='tianquan_for_missing_exp';
+    // Quest-first hard rule (Abigail, 2026-12-17): an unfinished quest
+    // blocks Thien Quan/Linh Lung/Phu Van, so this module must NOT start
+    // TQ for EXP any more. Restore sides/director saved by the old
+    // level-farming policy and leave progression to quest/daily/red-dot.
+    restore();S.stageBlockedKey='';
+    S.reason=hasPriority()?'quest_first_unfinished_quest':'quest_first';
   }catch(e){S.lastError=String(e);S.reason='error_no_entry_replay';}}
 __esmLocal11=sync;
+
+  // Cheap leaf for the quest-first far-ring gate: read-only, no status().
+  // Model/cfg/state that cannot be proven is unknown (fail-closed), never
+  // a guessed clear. Empty task row with a live model means no main quest.
+  function remainingWork(){
+    const at=Date.now(),items=[];
+    const item=(id,label,state,reason)=>items.push({id,label,state,reason,nextAt:null,owner:'quest'});
+    const slice=(quality,unknownReason)=>({source:'quest',actor,at,ttlMs:3000,
+      enabled:S.enabled,manualOff:!S.enabled,quality,unknownReason,items});
+    if(!S.enabled){item('quest','Nhiệm vụ chính','excluded','manual_off');return slice('ok',null);}
+    try{
+      const model=W._Ba?._zIt?._FIt?.ins,row=model?.taskInfo;
+      if(!model||!Array.isArray(row)){
+        item('quest','Nhiệm vụ chính','unknown','task_model_missing');
+        return slice('unknown','task_model_missing');
+      }
+      if(row[0]==null)item('quest','Nhiệm vụ chính','done','no_main_quest_row');
+      else{
+        const cfg=W._ft?.__Z?.ins?.getTaskCfgById?.(row[0]);
+        if(!cfg){
+          item('quest:'+String(row[0]),'Nhiệm vụ chính','unknown','task_cfg_missing');
+          return slice('unknown','task_cfg_missing');
+        }
+        const state=Number(row[1]),label=String(cfg[1]||'Nhiệm vụ chính');
+        if(![0,1,2,3].includes(state)){
+          item('quest:'+String(row[0]),label,'unknown','task_state_invalid');
+          return slice('unknown','task_state_invalid');
+        }
+        const goal=levelGoal();
+        item('quest:'+String(row[0]),label,'actionable',
+          goal&&goal.current<goal.target?'quest_level_goal_unmet':'quest_state_'+state);
+      }
+      const tienvi=__getKVPV9()?.goal?.();
+      if(tienvi)item('tienvi:'+String(tienvi.id??tienvi.target??'goal'),
+        String(tienvi.name||'Tiên Vị'),'actionable','tienvi_goal');
+      return slice('ok',null);
+    }catch(e){
+      items.length=0;item('quest','Nhiệm vụ chính','unknown','remaining_work_error');
+      return slice('unknown','remaining_work_error');
+    }
+  }
 
   function stop(reason='manual'){S.enabled=false;if(S.timer!==null)(__getKVPV11()?.timers?.clearInterval??W.clearInterval)(S.timer);S.timer=null;if(reason!=='reload')restore();}
 __esmLocal13=stop;
@@ -176,7 +194,7 @@ __esmLocal13=stop;
   function start(){if(S.timer!==null)return;S.enabled=true;{const schedule=__getKVPV11()?.timers?.setInterval??W.setInterval;if(typeof schedule==='function')S.timer=schedule(sync,1000);}sync();}
 __esmLocal14=start;
 
-  W.KVPV_QUEST_PRIORITY=Object.freeze({start,stop,sync,hasPriority,blocks,
+  W.KVPV_QUEST_PRIORITY=Object.freeze({start,stop,sync,hasPriority,blocks,remainingWork,
     status:__captureESMFunction((__esmLocal15=(()=>{const q=levelGoal(),tv=__getKVPV2()?.tuVuotStatus?.(false);
       return {enabled:S.enabled,priority:hasPriority(),task:task(),levelGoal:q,reason:S.reason,lastError:S.lastError,allowKNB:false,
       level:q?.current??(Number(W._Ba?._rJ?._O$?.ins?.level)||null),target:q?.target??null,

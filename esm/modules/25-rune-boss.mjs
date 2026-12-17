@@ -60,7 +60,30 @@ export function initialize(){
 
   const S={enabled:same?carry.enabled:true,timer:null,focusPaused:false,
 
-    reason:'waiting',lastError:'',requests:same?carry.requests:0,eventExitError:''};
+    reason:'waiting',lastError:'',requests:same?carry.requests:0,eventExitError:'',
+    questFirstDeferred:same?carry.questFirstDeferred===true:false,questFirstReason:'',
+    questFirstExitAt:0,questFirstExitError:'',questFirstLogAt:0};
+  // Quest-first: unfinished quest/task/daily/free red/mail blocks arming
+  // Phù Văn and any next floor. Already inside: finish the current live
+  // fight, then exit/defer at safe settle/no target; never yank mid-boss.
+  function questFirstGate(){
+    let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){g=null;}
+    if(!g||g.allow!==true||g.decision!=='clear'){
+      const out={allow:false,decision:String(g?.decision??'unknown'),
+        reason:String(g?.reason||(g?'quest_first_unfinished_quest':'quest_first_gate_unavailable')),
+        blocking:g?.blocking??null,deferred:g?.deferred??null,excluded:g?.excluded??null};
+      S.questFirstDeferred=true;S.questFirstReason=out.reason;
+      if(Date.now()-S.questFirstLogAt>=30000){S.questFirstLogAt=Date.now();
+        console.warn('[KVPV QUEST-FIRST] Phù Văn deferred:',out.reason);}
+      return out;
+    }
+    S.questFirstDeferred=false;S.questFirstReason='';
+    return {allow:true,decision:'clear',reason:String(g.reason||'quest_first_clear')};
+  }
+  function liveMonsters(){
+    const mo=W._Ba?._$a?._yo?.ins?.monsters;
+    return mo?(Array.isArray(mo)?mo.length:Object.keys(mo).length):0;
+  }
   function focusOff(){return W.KVPV_TQ_FOCUS?.blocks?.('PHU'+'_VAN')===true;}
   function pauseForFocus(){
     if(focusOff()){
@@ -89,6 +112,22 @@ export function initialize(){
     // (no clearing site), so owned() stays false and this module never
     // runs on that actor.
     if(!owned()){S.reason='waiting_actor';return;}
+
+    const qf=questFirstGate();
+    if(!qf.allow){
+      if(current()===2201&&!common()){
+        if(liveMonsters()>0){S.reason=qf.reason;return;}
+        // Safe settle/no target: exit and defer instead of next floor.
+        if(Date.now()-(S.questFirstExitAt||0)>=15000){
+          S.questFirstExitAt=Date.now();
+          const exit=W._Ba?._$a?._Gr?.ins?.exitDungeon;
+          if(typeof exit!=='function')S.questFirstExitError='exitDungeon_unavailable';
+          else try{exit.call(W._Ba._$a._Gr.ins);S.questFirstExitError='';}
+            catch(e){S.questFirstExitError=String(e?.message??e);}
+        }
+      }
+      S.reason=qf.reason;return;
+    }
 
     const eventHold=__getKVPV3()?.hold?.();
     if(eventHold){
@@ -122,7 +161,11 @@ __esmLocal9=stop;
 
 
   function start(){if(focusOff()){pauseForFocus();return;}
-    S.enabled=true;S.focusPaused=false;__getKVPV5()?.armTianQuan?.();
+    S.enabled=true;S.focusPaused=false;
+    const qf=questFirstGate();
+    const finishing=current()===2201&&!common()&&liveMonsters()>0;
+    if(qf.allow||finishing)__getKVPV5()?.armTianQuan?.();
+    else S.reason=qf.reason;
 
     if(S.timer===null)S.timer=(__getKVPV8()?.timers?.setInterval??W.setInterval)(tick,1000);tick();}
 __esmLocal10=start;
@@ -132,13 +175,13 @@ __esmLocal10=start;
 __esmLocal11=__captureESMMethod(this,"enabled","get");
 return S.enabled;},start,stop,sync:tick,
 
-    status:__captureESMFunction((__esmLocal12=(()=>({enabled:S.enabled,focusPaused:S.focusPaused,focusOff:focusOff(),actor,reason:S.reason,pending:null,
+    status:__captureESMFunction((__esmLocal12=(()=>({enabled:S.enabled,focusPaused:S.focusPaused,focusOff:focusOff(),actor,reason:S.reason,lastReason:S.reason,questFirstDeferred:S.questFirstDeferred,questFirstReason:S.questFirstReason||null,questFirstExitError:S.questFirstExitError,pending:null,
 
       floor:Number(model()?.currLv),finished:Number(model()?.finishLv),requests:S.requests,lastError:S.lastError,eventExitError:S.eventExitError,
 
       goalDistance:302,recoveryEnabled:true,finishBossHpPct:2,allowKNB:false}))),"status"),
 
-    _handoff:__captureESMFunction((__esmLocal13=(()=>({actor,enabled:S.enabled,requests:S.requests}))),"_handoff")});
+    _handoff:__captureESMFunction((__esmLocal13=(()=>({actor,enabled:S.enabled,requests:S.requests,questFirstDeferred:S.questFirstDeferred}))),"_handoff")});
 
   const hooks=Array.isArray(W.__KVPV_TQ_FOCUS_ON_HOOKS)?W.__KVPV_TQ_FOCUS_ON_HOOKS:(W.__KVPV_TQ_FOCUS_ON_HOOKS=[]);
   const focusHook=()=>{if(!focusOff()&&S.focusPaused){S.focusPaused=false;start();}};focusHook.__kvpvRuneBoss=true;for(let i=hooks.length-1;i>=0;i--)if(hooks[i]?.__kvpvRuneBoss)hooks.splice(i,1);

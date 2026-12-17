@@ -846,7 +846,8 @@ const c=__getKVPV2()?.config;
 
     errors:0, lastError:'', scene:{lastJob:'',lastStep:'',stuckAt:0, warnings:0},
 
-    stage:{floor:null,gains:0,paused:false,auto:false,lastGain:0,lockWarned:false},
+    stage:{floor:null,gains:0,paused:false,auto:false,lastGain:0,lockWarned:false,
+      questFirstDeferred:false,questFirstReason:'',lastReason:''},
 
     background:{readyRewards:false,modules:[],scans:0},
 
@@ -1073,7 +1074,27 @@ __esmLocal44=report;
 __esmLocal46=pauseStage;
 
 
+  let questFirstLogAt=0;
+  function questFirstGate(){
+    let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){g=null;}
+    if(!g||g.allow!==true||g.decision!=='clear'){
+      const out={allow:false,decision:String(g?.decision??'unknown'),
+        reason:String(g?.reason||(g?'quest_first_unfinished_quest':'quest_first_gate_unavailable')),
+        blocking:g?.blocking??null,deferred:g?.deferred??null,excluded:g?.excluded??null};
+      STATE.stage.questFirstDeferred=true;STATE.stage.questFirstReason=out.reason;
+      STATE.stage.lastReason=out.reason;
+      if(Date.now()-questFirstLogAt>=30000){questFirstLogAt=Date.now();
+        console.warn('[KVPV QUEST-FIRST] resumeStage deferred:',out.reason);}
+      return out;
+    }
+    STATE.stage.questFirstDeferred=false;STATE.stage.questFirstReason='';
+    return {allow:true,decision:'clear',reason:String(g.reason||'quest_first_clear')};
+  }
+
   function resumeStage(){
+
+    const qf=questFirstGate();
+    if(!qf.allow)return {ok:false,reason:qf.reason,questFirst:qf};
 
     const d=daily();if(!d?.config)throw Error('KVPV_DAILY chưa khởi tạo');
 
@@ -1081,7 +1102,7 @@ __esmLocal46=pauseStage;
 
     d.tuVuotStart?.();
 
-    d.config.enableTuVuot=true;STATE.stage.paused=false;
+    d.config.enableTuVuot=true;STATE.stage.paused=false;STATE.stage.lastReason='';
 
 
     return {ok:true};

@@ -52,9 +52,40 @@ export function initialize(){
   function readOff(){try{return W.localStorage?.getItem?.(offStore())==='1';}catch(_){return false;}}
   function writeOff(on){try{W.localStorage?.setItem?.(offStore(),on?'1':'0');}catch(_){}}
   let enabled=__getKVPV2()?.enabled===true,manualStopped=readOff(),lastAutoAt=0,lastAutoScope='',focusPaused=false,lastAutoBlocked='',timer=null,focusHook=null;
+  // Quest-first: start() may install (timer/hook/module ON) but must not
+  // start the tower (entry/replay/challenge/next floor) while quest/task/
+  // daily/free red/mail is unfinished. Already inside with a live target:
+  // arm combat only to finish the current floor, never restart the tower.
+  let questFirstDeferred=false,questFirstReason='',questFirstLogAt=0,questFirstWanted=false;
+  function questFirstGate(){
+    let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){g=null;}
+    if(!g||g.allow!==true||g.decision!=='clear'){
+      const out={allow:false,decision:String(g?.decision??'unknown'),
+        reason:String(g?.reason||(g?'quest_first_unfinished_quest':'quest_first_gate_unavailable')),
+        blocking:g?.blocking??null,deferred:g?.deferred??null,excluded:g?.excluded??null};
+      questFirstDeferred=true;questFirstReason=out.reason;lastAutoBlocked=out.reason;
+      if(Date.now()-questFirstLogAt>=30000){questFirstLogAt=Date.now();
+        console.warn('[KVPV QUEST-FIRST] Linh Lung tower deferred:',out.reason);}
+      return out;
+    }
+    questFirstDeferred=false;questFirstReason='';
+    return {allow:true,decision:'clear',reason:String(g.reason||'quest_first_clear')};
+  }
+  function liveMonsters(){
+    const mo=W._Ba?._$a?._yo?.ins?.monsters;
+    return mo?(Array.isArray(mo)?mo.length:Object.keys(mo).length):0;
+  }
+  function finishingFloor(){
+    const scope=W.KVPV_FAR_SCOPE?.status?.();
+    return String(scope?.kind??'')==='LINH'+'_LUNG'&&scope?.inside===true&&liveMonsters()>0;
+  }
   const schedule=__getKVPV5()?.timers?.setInterval??W.setInterval;
   const clearSchedule=__getKVPV5()?.timers?.clearInterval??W.clearInterval;
-  function armTimer(){if(timer!=null||typeof schedule!=='function')return;timer=schedule(autoArm,1000);}
+  function armTimer(){if(timer!=null||typeof schedule!=='function')return;timer=schedule(()=>{autoArm();
+    if(questFirstWanted&&!manualStopped&&questFirstGate().allow){
+      questFirstWanted=false;
+      try{W.KVPV_LINHLUNG_TH.start();}catch(e){lastAutoBlocked='start_error';}
+    }},1000);}
   function stopTimer(){if(timer==null)return;try{clearSchedule?.(timer);}finally{timer=null;}}
   function armFocusHook(){
     if(focusHook!=null)return;
@@ -81,6 +112,7 @@ export function initialize(){
   }
   function applyProfile(){
     if(focusOff()||!__getKVPV4())return true;
+    if(!questFirstGate().allow&&!finishingFloor())return true;
     const scope=W.KVPV_FAR_SCOPE?.status?.();
     if(scope?.inside!==true||String(scope?.kind??'')!=='LINH'+'_LUNG')return true;
     const applied=W.KVPV_SKILL_PACKAGE?.applyToScope?.('LINH'+'_LUNG',farStandoffGoal());
@@ -113,6 +145,15 @@ if(focusOff()){
       // goals, progress planner, map radar) goes through here and is refused,
       // so nothing can re-enter Linh Lung on its own.
       if(manualStopped&&options?.force!==true){lastAutoBlocked='disabled_until_requested';return W.KVPV_LINHLUNG_TH?.status?.();}
+      const qf=questFirstGate();
+      if(!qf.allow){
+        // Install only: module stays ON, timer/hook armed, tower not started.
+        enabled=true;manualStopped=false;focusPaused=false;writeOff(false);
+        questFirstWanted=true;lastAutoBlocked=qf.reason;
+        if(finishingFloor()){applyProfile();__getKVPV3()?.armTianQuan?.();}
+        return W.KVPV_LINHLUNG_TH?.status?.();
+      }
+      questFirstWanted=false;
 const tower=__getKVPV1();
 
       if(!tower?.start)throw Error('Thiếu bộ vượt Linh Lung Tháp');
@@ -132,7 +173,7 @@ const tower=__getKVPV1();
 
     stop(teardown){
 __esmLocal3=__captureESMMethod(this,"stop","init");
-      stopTimer();stopFocusHook();enabled=false;manualStopped=true;
+      stopTimer();stopFocusHook();enabled=false;manualStopped=true;questFirstWanted=false;
       // A real stop latches off across reloads; the re-init teardown must not,
       // otherwise every extension reload would silently disable the tower.
       if(teardown!==true)writeOff(true);
@@ -143,7 +184,9 @@ __esmLocal4=__captureESMMethod(this,"status","init");
 const gate=entryGate();
 return {enabled,manualStopped,disabled:manualStopped,offKey:offStore(),focusPaused,focusOff:focusOff(),scope:__getKVPV0()?.status?.(),tower:__getKVPV1()?.status?.(false),
       power:gate.power,recommended:gate.recommended,ratio:gate.ratio,
-      entryDecision:gate.entryDecision,reason:gate.reason||lastAutoBlocked,
+      entryDecision:questFirstDeferred?'blocked_quest_first':gate.entryDecision,
+      questFirstDeferred,questFirstReason:questFirstReason||null,
+      reason:questFirstReason||gate.reason||lastAutoBlocked,lastReason:questFirstReason||lastAutoBlocked||gate.reason,
       burst30s:W.KVPV_COMBO_POLICY?.status?.()?.burst30s??null,autoArmed:lastAutoAt>0,autoArmBlocked:lastAutoBlocked,
       combat:__getKVPV4()?.status?.(false)};}
 
@@ -160,6 +203,8 @@ return {enabled,manualStopped,disabled:manualStopped,offKey:offStore(),focusPaus
   // the same actor; otherwise the tower caster and the task fight over the
   // native target and the actor stands on the ring with no casts.
   function autoArmGate(){
+    const qf=questFirstGate();
+    if(!qf.allow&&!finishingFloor())return autoArmBlock(qf.reason);
     if(focusOff())return autoArmBlock('tq_focus');
     if(manualStopped)return autoArmBlock('manual_stopped');
     if(W.KVPV_ENTRY_POLICY?.manual===true)return autoArmBlock('manual_entry_policy');

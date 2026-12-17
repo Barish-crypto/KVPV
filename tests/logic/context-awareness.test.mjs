@@ -143,12 +143,16 @@ test('context() schema: map/activity/quest/target/self/ring/skills/companions/le
   assert.equal(ctx.leases.scene.owner, 'event');
   assert.equal(ctx.leases.combatLanes.player.owner, '08-range-evidence');
   assert.deepEqual(ctx.panels.open, [297]);
-  assert.equal(ctx.pending.redDot.items, null, 'heavy red-dot status is not read in context');
-  assert.equal(ctx.pending.redDot.unknownReason, 'red_dot_status_heavy_not_read_in_context');
+  assert.equal(typeof ctx.pending.redDot.items, 'number',
+    'red-dot pending count comes from the cheap remainingWork slice, not heavy status');
+  assert.ok(ctx.questFirst, 'quest-first gate state is in context');
+  assert.equal(ctx.questFirst.allow, false,
+    'owners without remainingWork fail closed, never a guessed clear');
   assert.equal(ctx.pending.daily.job, 'tq');
   assert.equal(ctx.build.id, 'abc123build00');
   assert.ok(ctx.missing.some(m => m.field === 'map.name'));
-  assert.ok(ctx.missing.some(m => m.field === 'pending.redDot.items'));
+  assert.ok(ctx.missing.some(m => m.field.startsWith('remainingWork.')),
+    'missing remaining-work owners are named');
   assert.match(ctx.line, /Map: Thiên Quan #2201/);
   assert.match(ctx.line, /Vòng: 305/);
   assert.match(ctx.line, /Tuyệt Học #1004/);

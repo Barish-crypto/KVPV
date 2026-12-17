@@ -1199,7 +1199,7 @@ export function initialize() {
     __getKVPV0()?.stop?.(); __getKVPV17()?.stop?.();
     old?.stop?.();
     const S = {
-      enabled: false, timer: null, stageTimer: null, pendingTimer: null, stageReason: 'stopped', lastStageTickAt: 0,
+      enabled: false, manualOffAt: 0, timer: null, stageTimer: null, pendingTimer: null, stageReason: 'stopped', lastStageTickAt: 0,
       reason: 'stopped', sent: 0, confirmed: 0, lastError: '', startedAt: 0,
       tienThe: { pending: null, blocked: null, lastSend: 0, blocking: false, reason: 'waiting' },
       xianwei: { pending: null, blocked: null, lastSend: 0, blocking: false, reason: 'waiting', claimed: 0 },
@@ -4409,7 +4409,7 @@ export function initialize() {
     // attachments; state 2 is already claimed (client disturbEml buckets).
     // Anything else with attachments is excluded with a named reason instead
     // of being swept into getAwardAll by a `!== 2` test.
-    function mailState() {
+    function mailState(light) {
       const m = mailModel(), rpc = mailRpc(), rows = mailRows(), claim = [], deletable = [], excluded = [];
       for (const row of rows) {
         const state = Number(row?.[5]), hasAttach = Array.isArray(row?.[6]) && row[6].length > 0;
@@ -4418,7 +4418,7 @@ export function initialize() {
         else if (state === 1) deletable.push(row);
         else excluded.push({ id: String(row?.[0] ?? ''), state: Number.isFinite(state) ? state : null, reason: state === 0 ? 'unread_no_attachments' : state === 2 ? 'state_2_already_claimed_no_attachments' : 'state_unknown_' + String(row?.[5]) + '_no_attachments' });
       }
-      return { available: !!m?.hasEml && typeof rpc?.getAwardAll === 'function' && typeof rpc?.oneKeyDelete === 'function', hasMail: m?.hasEml === true, loaded: Array.isArray(m?.emlDataShow), claimIds: claim.map(row => String(row[0])), deleteIds: deletable.map(row => String(row[0])), excluded, rowCount: rows.length, signature: mailSignature(), receiving: !!m?.getAttach, delPending: !!m?.delEmail, modelReady: !!m, rpcReady: typeof rpc?.getAwardAll === 'function' && typeof rpc?.oneKeyDelete === 'function' };
+      return { available: !!m?.hasEml && typeof rpc?.getAwardAll === 'function' && typeof rpc?.oneKeyDelete === 'function', hasMail: m?.hasEml === true, loaded: Array.isArray(m?.emlDataShow), claimIds: claim.map(row => String(row[0])), deleteIds: deletable.map(row => String(row[0])), excluded, rowCount: rows.length, signature: light ? '' : mailSignature(), receiving: !!m?.getAttach, delPending: !!m?.delEmail, modelReady: !!m, rpcReady: typeof rpc?.getAwardAll === 'function' && typeof rpc?.oneKeyDelete === 'function' };
     }
     __esmLocal229 = mailState;
 
@@ -6673,6 +6673,10 @@ export function initialize() {
     __esmLocal382 = tick;
 
     function stop() {
+      // A stop observed while owned and not halted is the manual/profile-off
+      // proof remainingWork() needs; reload stops the old closure, whose API
+      // is replaced, so it cannot leak into the new closure's slice.
+      if (owned() && !W.__KVPV_UNIVERSAL_HALTED) S.manualOffAt = Date.now();
       S.enabled = false; S.reason = 'stopped'; stopAdventure();
       restoreBulkBless(S.mount); restoreBulkBless(S.linhThu);
       if (S.timer !== null) (__getKVPV14()?.timers?.clearInterval ?? W.clearInterval)(S.timer);
@@ -6687,6 +6691,7 @@ export function initialize() {
     __esmLocal387 = stop;
 
     function start() {
+      S.manualOffAt = 0;
       if (S.timer !== null) {
         S.enabled = true; S.adventure.enabled = true;
         if (S.stageTimer === null || S.pendingTimer === null || watchdogTimer === null) {
@@ -6990,6 +6995,170 @@ export function initialize() {
     }
     __esmLocal458 = redDots;
 
+    // Cheap quest-first leaves (Abigail, 2026-12-17). remainingWork()
+    // returns {red_dot, mail} slices in one call; mailRemainingWork()
+    // returns just the mail slice (the aggregator prefers it, so mail is
+    // not built twice). Maintained state only: no inspectRed forcing, no
+    // catalog/plugin sync, no status(), no handler probes — redActive/
+    // redAt/catalog/handler flags and the mail row model are read exactly
+    // as tick maintains them. Slice contract: {source,actor,at,ttlMs,
+    // enabled,manualOff,quality,unknownReason,items:[{id,label,state,
+    // reason,nextAt,owner}]} with state done|actionable|deferred|excluded|
+    // unknown. manualOff=true only when stop() was observed while owned
+    // and not halted (per-id/group controls prove it per item); null means
+    // disabled-but-unproven, which stays quality unknown (fail-closed).
+    // The catalog automatic flag is the free classification: automatic
+    // handlers are verified no-buy/no-KNB (owned-material/gold work the
+    // user authorized still counts as remaining work).
+    const RW_TTL_MS = 5000, RW_RECHECK_MS = 60000;
+    const RW_TRIAGE = /–\s*(free-claim|material-upgrade|navigation-only|KNB-or-ticket|seasonal-dead|item-use|unknown)\s*$/;
+    const RW_OTHER_LANE = /đã có lane riêng/i;
+    const RW_CHAT = /chat|trò chuyện|wechat|tiktok|cộng đồng|quảng cáo|lượt thích|likeRemain/i;
+    const RW_SPEND = /KNB|Nguyên Bảo|premium|nạp|mua|tiêu hao|tiêu phí|trả phí|ticket/i;
+    const RW_POLICY_OFF = /luôn tắt|tắt theo chính sách|tắt cứng|không phải tác vụ|onboarding/i;
+    const RW_NEEDS_VERIFIED = /chưa có handler|thiếu handler|chưa xác minh|chưa trace|chưa gán|chưa có tuyến/i;
+    const RW_NOT_AUTOMATED = /không tự|chưa tự động|giữ nguyên|thủ công/i;
+    const rwItem = (id, label, state, reason, owner, nextAt = null) =>
+      ({ id: String(id), label: String(label || id), state, reason, nextAt, owner });
+    function rwGate() {
+      const actor = String(W.__KVPV_OWN_ACTOR_ID || '');
+      if (W.__KVPV_UNIVERSAL_HALTED) return { actor, unknownReason: 'universal_halted', manualOff: null };
+      if (!owned()) return { actor, unknownReason: 'actor_not_owned', manualOff: null };
+      return { actor, unknownReason: null, manualOff: S.enabled ? false : S.manualOffAt > 0 ? true : null };
+    }
+    function redRemainingWork() {
+      const now = Date.now(), gate = rwGate(), ttlMs = redScanMs * 2;
+      const redAtFinite = Number.isFinite(redAt) ? redAt : null;
+      const redAgeMs = redAtFinite === null ? null : Math.max(0, now - redAtFinite);
+      const items = [];
+      for (const id of redActive) {
+        if (items.length >= 256) {
+          items.push(rwItem('red_dot_truncated', 'Chấm đỏ (còn nữa)', 'unknown', 'red_dot_items_truncated', 'red_dot'));
+          break;
+        }
+        const meta = redCatalog.get(id), label = meta?.name || 'Chấm đỏ chưa ánh xạ ' + id, owner = meta?.module || 'red_dot';
+        if (levelUpOff.has(id)) { items.push(rwItem(id, label, 'excluded', 'no_touch', owner)); continue; }
+        if (gate.manualOff === true) { items.push(rwItem(id, label, 'excluded', 'manual_off', owner)); continue; }
+        if (!meta) { items.push(rwItem(id, label, 'unknown', 'unmapped_red_dot', owner)); continue; }
+        if (meta.automatic === true) {
+          const handler = registeredHandlers.has(id) || freeClaimRed.has(id) || navigatorIds.has(id) || !!meta.module;
+          if (!handler) items.push(rwItem(id, label, 'unknown', 'needs_verified_handler', owner));
+          else if (isDirectAction(meta) && !isDirectActionEnabled(id)) items.push(rwItem(id, label, 'excluded', 'manual_off', owner));
+          else items.push(rwItem(id, label, 'actionable', 'lit_automatic_handler', owner));
+          continue;
+        }
+        const text = String(meta.name || '') + ' ' + String(meta.route || '');
+        const triage = RW_TRIAGE.exec(String(meta.name || ''))?.[1];
+        if (RW_OTHER_LANE.test(text)) items.push(rwItem(id, label, 'excluded', 'other_lane_recorded', owner));
+        else if (triage === 'KNB-or-ticket') items.push(rwItem(id, label, 'excluded', 'spend_knb_premium', owner));
+        else if (triage === 'material-upgrade') items.push(rwItem(id, label, 'excluded', 'material_spend_catalog_only', owner));
+        else if (triage === 'item-use') items.push(rwItem(id, label, 'excluded', 'item_use_catalog_only', owner));
+        else if (triage === 'seasonal-dead') items.push(rwItem(id, label, 'excluded', 'seasonal_dead_catalog_only', owner));
+        else if (triage) items.push(rwItem(id, label, 'unknown', 'needs_verified_mapping', owner));
+        else if (RW_CHAT.test(text)) items.push(rwItem(id, label, 'excluded', 'chat_social_recorded', owner));
+        else if (RW_SPEND.test(text)) items.push(rwItem(id, label, 'excluded', 'spend_knb_premium', owner));
+        else if (RW_POLICY_OFF.test(text)) items.push(rwItem(id, label, 'excluded', 'policy_off_recorded', owner));
+        else if (RW_NEEDS_VERIFIED.test(text)) items.push(rwItem(id, label, 'unknown', 'needs_verified_mapping', owner));
+        else if (RW_NOT_AUTOMATED.test(text)) items.push(rwItem(id, label, 'excluded', 'not_automated_recorded', owner));
+        else items.push(rwItem(id, label, 'unknown', 'spend_unclassified', owner));
+      }
+      // at is the last scan attempt (redAt) so the aggregator's own
+      // age>ttlMs check also lands on stale_red_dot; a failed scan keeps
+      // redAt fresh, so redScanReady carries that failure as unknown.
+      let quality = 'ok', unknownReason = null, at = redAtFinite;
+      if (gate.unknownReason) { quality = 'unknown'; unknownReason = gate.unknownReason; at = now; }
+      else if (gate.manualOff === true) at = now;
+      else if (!S.enabled) { quality = 'unknown'; unknownReason = 'red_dot_disabled_unproven'; at = now; }
+      else if (!redScanEverOk) { quality = 'unknown'; unknownReason = 'red_scan_unavailable'; at = now; }
+      else if (!redScanReady) { quality = 'unknown'; unknownReason = 'red_scan_failed'; }
+      else if (redAgeMs === null || redAgeMs > ttlMs) { quality = 'unknown'; unknownReason = 'stale_red_dot'; }
+      if (!items.length) items.push(quality !== 'ok'
+        ? rwItem('red_dot', 'Chấm đỏ', 'unknown', unknownReason, 'red_dot')
+        : gate.manualOff === true
+          ? rwItem('red_dot', 'Chấm đỏ', 'excluded', 'manual_off', 'red_dot')
+          : rwItem('red_dot', 'Chấm đỏ', 'done', 'no_lit_red_dots', 'red_dot'));
+      return {
+        source: 'red_dot', actor: gate.actor, at, ttlMs, enabled: S.enabled,
+        manualOff: gate.manualOff, quality, unknownReason,
+        redAt: redAtFinite, redAgeMs, redScanMs, redScanReady, items
+      };
+    }
+    function rwNextLogicDay(now) {
+      const shifted = now + 7 * 3600000;
+      let candidate = Math.floor(shifted / 86400000) * 86400000 + 5 * 3600000 - 7 * 3600000;
+      if (candidate <= now) candidate += 86400000;
+      return candidate;
+    }
+    function mailRemainingWork() {
+      const now = Date.now(), gate = rwGate(), T = S.mail;
+      const base = {
+        source: 'mail', actor: gate.actor, at: now, ttlMs: RW_TTL_MS,
+        enabled: S.enabled, manualOff: gate.manualOff
+      };
+      if (gate.unknownReason) return {
+        ...base, quality: 'unknown', unknownReason: gate.unknownReason,
+        items: [rwItem('mail', 'Thư', 'unknown', gate.unknownReason, 'mail')]
+      };
+      if (gate.manualOff === true) return {
+        ...base, quality: 'ok', unknownReason: null,
+        items: [rwItem('mail', 'Thư', 'excluded', 'manual_off', 'mail')]
+      };
+      let attempts = T.attemptDay === logicDayKey(now) ? Number(T.attempts || 0) : 0;
+      // Signature only when retry/blocked state must be matched to the
+      // current rows; the common path stays a plain row scan.
+      const state = mailState(!(attempts > 0 || T.blocked));
+      if (attempts > 0 && T.attemptSignature && state.signature !== T.attemptSignature) attempts = 0;
+      let quality = 'ok', unknownReason = null;
+      if (!state.modelReady) { quality = 'unknown'; unknownReason = 'mail_model_unavailable'; }
+      else if (!state.rpcReady) { quality = 'unknown'; unknownReason = 'mail_rpc_unavailable'; }
+      else if (!state.loaded || (state.hasMail && state.rowCount === 0)) { quality = 'unknown'; unknownReason = 'mail_not_loaded'; }
+      else if (!state.hasMail && state.rowCount > 0) { quality = 'unknown'; unknownReason = 'mail_state_inconsistent'; }
+      const items = [], claimCount = state.claimIds.length, deleteCount = state.deleteIds.length;
+      if (T.pending?.phase === 'receive' || claimCount) {
+        let itemState = 'actionable', nextAt = null;
+        let reason = T.pending?.phase === 'receive' ? 'waiting_mail_receive_ack' : 'claimable_mail';
+        if (!T.pending) {
+          if (attempts >= MAIL_MAX_ATTEMPTS) {
+            itemState = 'deferred'; reason = 'mail_receive_retry_cap'; nextAt = rwNextLogicDay(now);
+          } else if (attempts > 0 && Number(T.nextRetryAt) > now) {
+            itemState = 'deferred'; reason = 'mail_receive_retry_backoff'; nextAt = Number(T.nextRetryAt);
+          } else if (T.bagBlocked) {
+            itemState = 'deferred'; reason = String(T.bagBlocked.reason || 'mail_bag_blocked');
+            nextAt = Math.max(now + RW_RECHECK_MS, Number(T.bagBlocked.at || 0) + RW_RECHECK_MS);
+          } else if (state.receiving && T.stale) {
+            itemState = 'deferred'; reason = 'mail_receive_already_pending';
+            nextAt = Math.max(now + 1000, Number(T.stale.since || now) + MAIL_STALE_CLEAR_MS);
+          } else if (state.receiving) reason = 'mail_receive_already_pending';
+        }
+        items.push(rwItem('mail_claim', 'Thư nhận thưởng (' + Math.max(claimCount, T.pending?.ids?.length || 0) + ')',
+          itemState, reason, 'mail', nextAt));
+      }
+      if (T.pending?.phase === 'delete' || deleteCount) {
+        let itemState = 'actionable', nextAt = null;
+        let reason = T.pending?.phase === 'delete' ? 'waiting_mail_delete_ack'
+          : state.delPending ? 'mail_delete_already_pending' : 'delete_only_mail';
+        if (!T.pending && T.blocked?.phase === 'delete' && T.blocked.signature === state.signature) {
+          itemState = 'deferred'; reason = 'mail_delete_blocked_no_retry';
+          nextAt = Math.max(now + RW_RECHECK_MS, Number(T.blocked.at || 0) + blockedTtlMs);
+        }
+        items.push(rwItem('mail_cleanup', 'Thư đã đọc chờ xóa (' + Math.max(deleteCount, T.pending?.ids?.length || 0) + ')',
+          itemState, reason, 'mail', nextAt));
+      }
+      const excludedByReason = new Map();
+      for (const row of state.excluded) excludedByReason.set(row.reason, (excludedByReason.get(row.reason) || 0) + 1);
+      for (const [reason, count] of excludedByReason)
+        items.push(rwItem('mail_excluded:' + reason, 'Thư loại trừ (' + count + ')', 'excluded', reason, 'mail'));
+      if (!claimCount && !deleteCount && !T.pending) {
+        if (quality === 'ok') items.unshift(rwItem('mail', 'Thư', 'done', 'no_claimable_or_delete_mail', 'mail'));
+        else if (!items.length) items.push(rwItem('mail', 'Thư', 'unknown', unknownReason, 'mail'));
+      }
+      if (!S.enabled && quality === 'ok') { quality = 'unknown'; unknownReason = 'mail_disabled_unproven'; }
+      return { ...base, quality, unknownReason, items };
+    }
+    function remainingWork() {
+      return { red_dot: redRemainingWork(), mail: mailRemainingWork() };
+    }
+
     const api = Object.freeze({
       isActive(id) {
         __esmLocal461 = __captureESMMethod(this, "isActive", "init");
@@ -7010,7 +7179,7 @@ export function initialize() {
       controlSettings() {
         return { groups: { ...redDotControls.groups }, ids: { ...redDotControls.ids } };
       },
-      blockingRedIds,
+      blockingRedIds, remainingWork, mailRemainingWork,
       blocksProgression() {
         __esmLocal465 = __captureESMMethod(this, "blocksProgression", "init");
         return blockingRedIds().length > 0;

@@ -124,7 +124,7 @@ export function initialize(){
   const actor = String(W.__KVPV_OWN_ACTOR_ID || ''), same = carry?.actor === actor;
   
   const S = {
-    enabled: false, timer: null, taken: same ? carry.taken : false, busy: false,
+    enabled: false, manualOffAt: 0, timer: null, taken: same ? carry.taken : false, busy: false,
     
     definitions: new Map(same ? carry.definitions : []), pending: new Map(same ? carry.pending : []),
     
@@ -519,7 +519,11 @@ __esmLocal29=legacy;
 __esmLocal31=tick;
 
   
-  function stop() {
+  function stop(reason) {
+    // A stop observed while owned and not halted is the manual/profile-off
+    // proof remainingWork() needs; reload and actor-mismatch stops do not
+    // count (mismatch also fails owned()).
+    if (reason !== 'reload' && owned() && !W.__KVPV_UNIVERSAL_HALTED) S.manualOffAt = Date.now();
     S.enabled = false; if (S.timer !== null) (__getKVPV15()?.timers?.clearInterval ?? W.clearInterval)(S.timer); S.timer = null;
     // Restore what tick() mutated: captured definitions go back to the legacy
     // queue with their enabled flag, pending ACKs are dropped, taken clears
@@ -533,6 +537,7 @@ __esmLocal36=stop;
 
   
   function start() {
+    S.manualOffAt = 0;
     if (S.enabled && S.timer !== null) return true;
     S.enabled = true; S.reason = 'parallel_actions_on';
     if (S.timer === null) S.timer = (__getKVPV15()?.timers?.setInterval ?? W.setInterval)(tick, 1000);
@@ -544,8 +549,102 @@ __esmLocal37=start;
   
   watchGlobal('KVPV_V8', wrapV8); watchGlobal('KVPV_UPGRADES', wrapUpgrades);
   
+  // Cheap quest-first leaf (Abigail, 2026-12-17): maintained definitions/
+  // pending/retry state only, no status() and no V8 report() rescan.
+  // Probe results are cached 1s (the dispatch cadence) so repeated gate
+  // reads do not re-probe every definition. Slice contract: {source,
+  // actor,at,ttlMs,enabled,manualOff,quality,unknownReason,items:[{id,
+  // label,state,reason,nextAt,owner}]}; manualOff=true only when stop()
+  // was observed while owned and not halted, null = disabled unproven.
+  // Probe not-ready is deferred with a recheck nextAt when the probe
+  // reports a known idle reason, unknown when it errors or reports
+  // missing model/RPC/data — never done, since the definition may become
+  // ready later. Legacy V8 queue actions are not enumerated (provide()
+  // would consume them); only captured definitions and pending (including
+  // legacy pending) are reported, and a blocked legacy provider is
+  // surfaced as unknown instead of a false clear.
+  const rwProbeCache = new Map();
+  function rwNextRetryDay(now) {
+    const shifted = now + 7 * 3600000;
+    return Math.floor(shifted / 86400000) * 86400000 + 86400000 - 7 * 3600000;
+  }
+  function remainingWork() {
+    const now = Date.now();
+    const gateReason = W.__KVPV_UNIVERSAL_HALTED ? 'universal_halted' : !owned() ? 'actor_not_owned' : null;
+    const manualOff = S.enabled ? false : !gateReason && S.manualOffAt > 0 ? true : null;
+    const item = (id, label, state, reason, nextAt = null) =>
+      ({ id: String(id), label: String(label || id), state, reason, nextAt, owner: 'parallel' });
+    const base = { source: 'parallel', actor, at: now, ttlMs: 5000, enabled: S.enabled, manualOff };
+    if (gateReason) return {
+      ...base, quality: 'unknown', unknownReason: gateReason,
+      items: [item('parallel', 'Hành động song song', 'unknown', gateReason)]
+    };
+    const items = [], seen = new Set(), retryFresh = S.retryDay === retryDay();
+    for (const d of S.definitions.values()) {
+      if (items.length >= 256) {
+        items.push(item('parallel_truncated', 'Hành động song song (còn nữa)', 'unknown', 'parallel_items_truncated'));
+        break;
+      }
+      seen.add(d.id);
+      const label = d.name || d.id;
+      if (noTouch(d)) { items.push(item(d.id, label, 'excluded', 'no_touch')); continue; }
+      const pending = S.pending.get(d.id);
+      if (pending) { items.push(item(d.id, label, 'actionable', pending.reason || 'waiting_server')); continue; }
+      if (d.enabled !== true) { items.push(item(d.id, label, 'excluded', 'definition_disabled')); continue; }
+      if (manualOff === true) { items.push(item(d.id, label, 'excluded', 'manual_off')); continue; }
+      if (!S.enabled) { items.push(item(d.id, label, 'unknown', 'parallel_disabled_unproven')); continue; }
+      if (d.verified !== true) { items.push(item(d.id, label, 'unknown', 'unverified_definition')); continue; }
+      if (d.spend === 'premium') { items.push(item(d.id, label, 'excluded', 'spend_premium')); continue; }
+      if (!['none', 'materials', undefined].includes(d.spend)) { items.push(item(d.id, label, 'unknown', 'spend_unclassified')); continue; }
+      if (!['claim', 'work'].includes(d.kind)) { items.push(item(d.id, label, 'unknown', 'definition_kind_unclassified')); continue; }
+      if (retryFresh && (S.retryCounts?.get(d.id) || 0) >= 3) {
+        items.push(item(d.id, label, 'deferred', 'retry_cap', rwNextRetryDay(now))); continue;
+      }
+      if (typeof d.probe !== 'function') { items.push(item(d.id, label, 'unknown', 'probe_unavailable')); continue; }
+      let cached = rwProbeCache.get(d.id);
+      if (!cached || cached.probe !== d.probe || now - cached.at >= 1000) {
+        try { cached = { at: now, probe: d.probe, state: d.probe(), error: null }; }
+        catch (e) { cached = { at: now, probe: d.probe, state: null, error: String(e?.message || e) }; }
+        if (rwProbeCache.size > 256) rwProbeCache.clear();
+        rwProbeCache.set(d.id, cached);
+      }
+      if (cached.error) { items.push(item(d.id, label, 'unknown', 'probe_error')); continue; }
+      const state = cached.state;
+      if (!state || typeof state !== 'object' || typeof state.ready !== 'boolean') {
+        items.push(item(d.id, label, 'unknown', 'probe_state_unclassified')); continue;
+      }
+      if (state.ready === true) {
+        if (state.signature == null) items.push(item(d.id, label, 'unknown', 'probe_ready_without_signature'));
+        else if (d.spend === 'materials' && reserve()) items.push(item(d.id, label, 'deferred', 'materials_reserved', now + 60000));
+        else items.push(item(d.id, label, 'actionable', 'probe_ready'));
+        continue;
+      }
+      const signature = typeof state.signature === 'string' && /^[a-z0-9_-]{1,32}$/i.test(state.signature)
+        ? state.signature : '';
+      const reason = String(state.reason || signature || 'probe_not_ready').slice(0, 80);
+      if (/missing|unavailable|unknown|waiting_model|waiting_rpc|no_model|no_rpc/i.test(reason))
+        items.push(item(d.id, label, 'unknown', reason));
+      else items.push(item(d.id, label, 'deferred',
+        reason === 'probe_not_ready' ? reason : 'probe_not_ready:' + reason,
+        Number(state.nextAt) > now ? Number(state.nextAt) : now + 60000));
+    }
+    for (const [id, pending] of S.pending)
+      if (!seen.has(id)) items.push(item(id, id, 'actionable', pending.reason || 'waiting_server'));
+    let quality = 'ok', unknownReason = null;
+    if (!S.enabled && manualOff !== true) { quality = 'unknown'; unknownReason = 'parallel_disabled_unproven'; }
+    else if (S.enabled && (!S.v8 || !S.upgrades)) { quality = 'unknown'; unknownReason = 'parallel_waiting_core'; }
+    else if (S.legacyBlocked)
+      items.push(item('parallel_legacy', 'Hàng đợi legacy', 'unknown', 'legacy_provider_blocked'));
+    if (!items.length) items.push(quality !== 'ok'
+      ? item('parallel', 'Hành động song song', 'unknown', unknownReason)
+      : manualOff === true
+        ? item('parallel', 'Hành động song song', 'excluded', 'manual_off')
+        : item('parallel', 'Hành động song song', 'done', 'no_parallel_definitions'));
+    return { ...base, quality, unknownReason, items };
+  }
+
   W.KVPV_PARALLEL_ACTIONS = Object.freeze({
-    start, stop, sync: tick, canDirectDuringPve, legacyBusy: __captureESMFunction((__esmLocal38=(() => S.upgrades?.busy.call(S.upgrades.object) ?? true)),"legacyBusy"), get independent() {
+    start, stop, sync: tick, canDirectDuringPve, remainingWork, legacyBusy: __captureESMFunction((__esmLocal38=(() => S.upgrades?.busy.call(S.upgrades.object) ?? true)),"legacyBusy"), get independent() {
 __esmLocal39=__captureESMMethod(this,"independent","get");
  return S.enabled && S.taken; },
     

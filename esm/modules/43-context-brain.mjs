@@ -89,6 +89,8 @@ export function initialize(){
       if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){autoPve.reason='user_ui_active';return autoPveStatus();}
       if(W.KVPV?.stageGuard?.isLocked?.()===true){autoPve.reason='stage_manually_paused';return autoPveStatus();}
       if(__getKVPV4()?.ownsProgression?.()===true){autoPve.reason='red_dot_progression_owner';return autoPveStatus();}
+      const questGate=farRingGate();
+      if(!questGate.allow){autoPve.reason=questGate.reason;autoPve.ownedStage=false;return autoPveStatus();}
       const eventHold=__getKVPV3()?.hold?.();
       if(eventHold){autoPve.reason='event_reservation_'+String(eventHold.key??'active');return autoPveStatus();}
       const scene=W.KVPV?.core?.scene;
@@ -127,6 +129,8 @@ export function initialize(){
     if(resumeController&&daily?.tuVuotCanRun?.()!==true){
       if(typeof daily?.tuVuotStart!=='function')return { ...autoPveStatus(), reason:'stage_controller_unavailable' };
       if(W.KVPV_EVENT_PRIORITY?.canStageNow?.('stage:auto_pve')===false)return { ...autoPveStatus(), reason:'event_stage_hold' };
+      const questGate=farRingGate();
+      if(!questGate.allow)return { ...autoPveStatus(), reason:questGate.reason };
       daily.tuVuotStart();
     }
     const schedule=__getKVPV5()?.timers?.setInterval??W.setInterval;
@@ -587,7 +591,15 @@ __esmLocal1=activity;
     seg.push('Lease: '+(leaseSeg.length?leaseSeg.join(' '):
       ctx.leases.unknownReason?unk(ctx.leases.unknownReason):'không ai giữ'));
     seg.push('Chấm đỏ: '+(ctx.pending.redDot.ownsProgression?'đang giữ progression':'không giữ')+
-      ' · pending '+unk(ctx.pending.redDot.unknownReason||'red_dot_pending_unknown'));
+      ' · pending '+(ctx.pending.redDot.items===null?
+        unk(ctx.pending.redDot.unknownReason||'red_dot_pending_unknown'):
+        ctx.pending.redDot.items));
+    const gate=ctx.questFirst;
+    seg.push('Quest-first: '+(gate?(gate.allow?'clear — được chạy TQ/Linh Lung/Phù Văn':
+      'CHẶN TQ/Linh Lung/Phù Văn · '+gate.reason+
+      (gate.blocking?.length?' · còn '+gate.blocking.length+' việc ('+
+        gate.blocking.slice(0,3).map(b=>b.source+':'+(b.label||b.id)).join(', ')+')':'')):
+      unk('quest_first_gate_unavailable')));
     seg.push('Build: '+(ctx.build.id||unk(ctx.build.unknownReason||'build_unknown')));
     if(ctx.missing.length)seg.push('Thiếu: '+ctx.missing.map(m=>m.field).join(','));
     return seg.join(' · ');
@@ -599,7 +611,7 @@ __esmLocal1=activity;
       quality:'unavailable',reason:'context_disabled',line:unk('context_disabled'),
       signature:'context_disabled',map:null,activity:null,quest:null,daily:null,
       target:null,self:null,ring:null,skills:null,companions:null,leases:null,
-      panels:null,pending:null,build:null,heartbeat:heartbeatStatus(),blockers:[],
+      panels:null,pending:null,questFirst:null,build:null,heartbeat:heartbeatStatus(),blockers:[],
       missing:[{field:'context',reason:'context_disabled'}]};
     if(contextCache.value&&contextCache.actor===current&&current===actor&&
        at-contextCache.at<cacheTtl()&&options?.force!==true){
@@ -734,17 +746,20 @@ __esmLocal1=activity;
     }catch(_){panels.unknownReason='ui_open_table_error';miss('panels','ui_open_table_error');}
     // Pending: chấm đỏ status() nặng (probe hàng loạt) nên không đọc ở đây;
     // monitor EVAL đã có pending[] từ status của nó. Daily từ quickState rẻ.
+    const questFirst=farRingGate({force:options?.force===true});
+    for(const m of questFirst.missing||[])miss(m.field,m.reason);
+    const redBlocking=(questFirst.blocking||[]).filter(b=>b.source==='red_dot').length;
     const pending={redDot:{ownsProgression:goals.redDot?.ownsProgression===true,
-        items:null,unknownReason:'red_dot_status_heavy_not_read_in_context'},
-      daily:{job:daily.job,step:daily.step,running:daily.running}};
-    miss('pending.redDot.items','red_dot_status_heavy_not_read_in_context');
+        items:redBlocking,unknownReason:null},
+      daily:{job:daily.job,step:daily.step,running:daily.running},
+      remaining:questFirst};
     const buildId=textOf(W.__KVPV_BUNDLE_BUILD||W.KVPV_V1?.build||W.__KVPV_LIVE_BUILD,24)||null;
     if(!buildId)miss('build','build_id_unavailable');
     const quality=snap.quality==='ok'&&(!diag||!compDiag)?'partial':snap.quality;
     const value={version:1,actor:current,at,ageMs:0,quality,
       reason:quality==='unavailable'?snap.reason:missing.length?'partial_sources':'ok',
       line:'',signature:'',map,activity:snap.activity,quest,daily,target,self,ring,
-      skills,companions,leases,panels,pending,
+      skills,companions,leases,panels,pending,questFirst,
       build:{id:buildId,unknownReason:buildId?null:'build_id_unavailable'},
       heartbeat:heartbeatStatus(),blockers:snap.blockers,missing};
     value.line=contextLine(value,at);
@@ -755,11 +770,117 @@ __esmLocal1=activity;
       ...COMPANION_KEYS.map(k=>companions[k].reason),
       leases.scene?.owner||null,
       ...Object.values(leases.combatLanes).map(r=>r.owner),
-      panels.open?panels.open.join(','):null,buildId,
+      panels.open?panels.open.join(','):null,questFirst.decision,questFirst.reason,
+      (questFirst.blocking||[]).map(b=>b.source+':'+b.id).join(','),buildId,
       missing.map(m=>m.field).join(',')]);
     if(quality!=='unavailable'){contextCache.at=at;contextCache.actor=current;
       contextCache.value=value;}
     return JSON.parse(JSON.stringify(value));
+  }
+
+
+  /* ---- Quest-first gate (Abigail, 2026-12-17) ---------------------------
+   * Chưa làm xong hết nhiệm vụ thì KHÔNG chạy Thiên Quan / Linh Lung /
+   * Phù Văn. Aggregator đọc remainingWork() nhẹ của từng owner; actionable
+   * hoặc unknown (thiếu/stale/không phân loại được) đều chặn fail-closed.
+   * Excluded (no-touch/tiêu KNB/chat/tắt tay) và deferred (có nextAt) được
+   * ghi lại nhưng không chặn mãi. Không gọi status() nặng của red-dot.
+   */
+  const remainingCache={at:0,actor:'',value:null};
+  const REMAINING_SOURCES=Object.freeze([
+    ['quest',()=>W.KVPV_QUEST_PRIORITY?.remainingWork?.()],
+    ['daily',()=>__getKVPV1()?.remainingWork?.()],
+    ['red_dot',()=>{const r=__getKVPV4()?.remainingWork?.();
+      return r&&typeof r==='object'&&r.red_dot?r.red_dot:r;}],
+    ['mail',()=>{const m=__getKVPV4();if(typeof m?.mailRemainingWork==='function')
+        return m.mailRemainingWork();
+      const r=m?.remainingWork?.();return r&&typeof r==='object'?r.mail:null;}],
+    ['parallel',()=>W.KVPV_PARALLEL_ACTIONS?.remainingWork?.()],
+    ['lilian',()=>W.KVPV_LILIAN_TEAM_REWARDS?.remainingWork?.()],
+  ]);
+  function remainingWork(options){
+    const at=Date.now(),current=sessionActor();
+    if(options?.force!==true&&remainingCache.value&&remainingCache.actor===current&&
+       current===actor&&at-remainingCache.at<1000){
+      const cached=JSON.parse(JSON.stringify(remainingCache.value));
+      cached.ageMs=Math.max(0,at-remainingCache.at);return cached;
+    }
+    const blocking=[],deferred=[],excluded=[],missing=[],sources={};
+    let doneCount=0,unknownCount=0;
+    const pushItem=(bucket,item,source)=>{if(bucket.length<80)bucket.push({
+      id:textOf(item?.id,60)||source,label:textOf(item?.label,100)||null,
+      state:textOf(item?.state,20),reason:textOf(item?.reason,100)||null,
+      nextAt:item?.nextAt==null?null:finiteOrNull(item.nextAt),owner:textOf(item?.owner,60)||source,source});};
+    if(!ownedNow()){
+      const item={id:'actor',label:null,state:'unknown',
+        reason:!actor?'owner_actor_missing':'actor_or_session_mismatch',
+        nextAt:null,owner:'context',source:'context'};
+      blocking.push(item);unknownCount++;
+      missing.push({field:'remainingWork.actor',reason:item.reason});
+    }
+    for(const [source,read] of REMAINING_SOURCES){
+      let slice=null,error=null;
+      try{slice=read();}catch(e){error=e;}
+      if(!slice||typeof slice!=='object'||!Array.isArray(slice.items)){
+        const reason=error?'remaining_work_error':'remaining_work_unavailable';
+        sources[source]={at:null,ageMs:null,quality:'unknown',unknownReason:reason};
+        pushItem(blocking,{id:source,state:'unknown',reason},source);
+        unknownCount++;missing.push({field:'remainingWork.'+source,reason});
+        continue;
+      }
+      const sliceAt=slice.at==null?null:finiteOrNull(slice.at),ageMs=sliceAt===null?null:Math.max(0,at-sliceAt);
+      const ttlMs=finiteOrNull(slice.ttlMs);
+      const stale=sliceAt===null||(ttlMs!==null&&ageMs>ttlMs);
+      const quality=slice.quality==='unknown'||stale?'unknown':'ok';
+      const unknownReason=stale?'stale_'+source:
+        textOf(slice.unknownReason,100)||null;
+      sources[source]={at:sliceAt,ageMs,quality,unknownReason,
+        enabled:slice.enabled===true?true:slice.enabled===false?false:null,
+        manualOff:slice.manualOff===true?true:slice.manualOff===false?false:null};
+      if(quality==='unknown'){
+        pushItem(blocking,{id:source,state:'unknown',
+          reason:unknownReason||'remaining_work_unknown'},source);
+        unknownCount++;
+        missing.push({field:'remainingWork.'+source,
+          reason:unknownReason||'remaining_work_unknown'});
+        continue;
+      }
+      for(const item of slice.items.slice(0,120)){
+        const state=textOf(item?.state,20);
+        if(state==='actionable')pushItem(blocking,item,source);
+        else if(state==='unknown'){pushItem(blocking,item,source);unknownCount++;}
+        else if(state==='deferred'){
+          if(item?.nextAt==null||finiteOrNull(item.nextAt)===null){
+            pushItem(blocking,{...item,state:'unknown',
+              reason:'deferred_without_next_at'},source);unknownCount++;
+          }else pushItem(deferred,item,source);
+        }
+        else if(state==='excluded')pushItem(excluded,item,source);
+        else if(state==='done')doneCount++;
+        else{pushItem(blocking,{...item,state:'unknown',
+          reason:'remaining_state_unclassified'},source);unknownCount++;}
+      }
+    }
+    const decision=unknownCount?'unknown':blocking.length?'blocked':'clear';
+    const value={version:1,actor:current,at,ageMs:0,decision,
+      allow:decision==='clear',
+      reason:decision==='clear'?'quest_first_clear':
+        decision==='unknown'?'quest_first_unknown_remaining_work':
+        'quest_first_unfinished_quest',
+      blocking,deferred,excluded,doneCount,sources,missing};
+    if(current===actor){remainingCache.at=at;remainingCache.actor=current;
+      remainingCache.value=value;}
+    return JSON.parse(JSON.stringify(value));
+  }
+  function farRingGate(options){
+    try{return remainingWork(options);}
+    catch(e){return {version:1,actor:sessionActor(),at:Date.now(),ageMs:0,
+      decision:'unknown',allow:false,reason:'quest_first_gate_error',
+      blocking:[{id:'gate',label:null,state:'unknown',
+        reason:textOf(e?.message??e,100)||'quest_first_gate_error',
+        nextAt:null,owner:'context',source:'context'}],
+      deferred:[],excluded:[],doneCount:0,sources:{},
+      missing:[{field:'remainingWork',reason:'quest_first_gate_error'}]};}
   }
 
   function heartbeatSample(){
@@ -1443,7 +1564,7 @@ __esmLocal2=plan;
     // M1 State Analysis Engine: read-only, advisory, kill switch riêng.
     snapshot,analyse,
     // Context awareness: ảnh chụp đọc được + heartbeat ring/log, kill-switch riêng.
-    context,
+    context,remainingWork,farRingGate,
     heartbeat:Object.freeze({config:contextEngine,status:heartbeatStatus,
       log:limit=>heartbeatRing.slice(-Math.max(1,Math.min(60,Number(limit)||20)))
         .map(row=>({...row})),

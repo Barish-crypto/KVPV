@@ -40,7 +40,21 @@ let completed=same?c.completed:'';try{completed=W.localStorage?.getItem(storage)
 
 const cfg=__getKVPV0()?.config,prior=cfg?.enableDinhCao;
 
-const S={timer:null,completed,exitKey:same?c.exitKey:'',resumeKey:same?c.resumeKey:'',blocked:false,reason:'waiting',error:'',exitAt:0,exitTries:0,exitGaveUp:false};
+const S={timer:null,completed,exitKey:same?c.exitKey:'',resumeKey:same?c.resumeKey:'',blocked:false,reason:'waiting',error:'',exitAt:0,exitTries:0,exitGaveUp:false,questFirstDeferred:false,questFirstReason:'',questFirstLogAt:0};
+function questFirstGate(){
+  let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){g=null;}
+  if(!g||g.allow!==true||g.decision!=='clear'){
+    const out={allow:false,decision:String(g?.decision??'unknown'),
+      reason:String(g?.reason||(g?'quest_first_unfinished_quest':'quest_first_gate_unavailable')),
+      blocking:g?.blocking??null,deferred:g?.deferred??null,excluded:g?.excluded??null};
+    S.questFirstDeferred=true;S.questFirstReason=out.reason;
+    if(Date.now()-S.questFirstLogAt>=30000){S.questFirstLogAt=Date.now();
+      console.warn('[KVPV QUEST-FIRST] peak stage resume deferred:',out.reason);}
+    return out;
+  }
+  S.questFirstDeferred=false;S.questFirstReason='';
+  return {allow:true,decision:'clear',reason:String(g.reason||'quest_first_clear')};
+}
 
 const EXIT_RETRY_MS=15000,EXIT_MAX_TRIES=6;
 
@@ -91,6 +105,9 @@ const d=__getKVPV0(),q=d?.quickState?.();
 
 if(W._Ba?._$a?.SceneUtil?.isCommonScene!==true||q?.running!==true||!['rảnh','ranh'].includes(q.job)||W.KVPV?.core?.scene?.status?.()?.owner||W._Ba?._$a?._yo?.ins?.isInMission!==false||W._Ba?._cm?._q3t?.ins?.getHasTeams?.()===true||W._Ba?._rJ?._O$?.ins?.isDead!==false){S.reason='completed_waiting_current_job';return;}
 
+const qf=questFirstGate();
+if(!qf.allow){S.reason=qf.reason;return;}
+
 if(S.resumeKey!==today&&typeof d.tuVuotStart==='function'&&W.KVPV_EVENT_PRIORITY?.canStageNow?.('stage:peak_completion')!==false){const work=__getKVPV4()?._handoff?.()?.work;if(work)work.dailyEnabled=true;d.tuVuotStart();S.resumeKey=today;}
 
 S.reason='completed_daily_and_stage_resume';
@@ -103,7 +120,7 @@ function stop(){if(S.timer!==null)(__getKVPV5()?.timers?.clearInterval??W.clearI
 __esmLocal4=stop;
 
 
-W.KVPV_PEAK_COMPLETION=Object.freeze({sync:tick,stop,status:__captureESMFunction((__esmLocal5=(()=>({completedDay:S.completed,doneToday:S.completed===day(),reason:S.reason,lastError:S.error,exitRequested:S.exitKey===day(),exitTries:S.exitTries,exitGaveUp:S.exitGaveUp,stageResumeRequested:S.resumeKey===day()}))),"status"),_handoff:__captureESMFunction((__esmLocal6=(()=>({actor,completed:S.completed,exitKey:S.exitKey,resumeKey:S.resumeKey}))),"_handoff")});
+W.KVPV_PEAK_COMPLETION=Object.freeze({sync:tick,stop,status:__captureESMFunction((__esmLocal5=(()=>({completedDay:S.completed,doneToday:S.completed===day(),reason:S.reason,lastReason:S.reason,questFirstDeferred:S.questFirstDeferred,questFirstReason:S.questFirstReason||null,lastError:S.error,exitRequested:S.exitKey===day(),exitTries:S.exitTries,exitGaveUp:S.exitGaveUp,stageResumeRequested:S.resumeKey===day()}))),"status"),_handoff:__captureESMFunction((__esmLocal6=(()=>({actor,completed:S.completed,exitKey:S.exitKey,resumeKey:S.resumeKey}))),"_handoff")});
 
 S.timer=(__getKVPV5()?.timers?.setInterval??W.setInterval)(tick,1000);tick();
 

@@ -1128,6 +1128,12 @@ __esmLocal26=tvFail;
 __esmLocal27=tuVuotObserve;
 
   function tuVuotIdle() {
+    // Quest-first (Abigail, 2026-12-17): chưa xong hết nhiệm vụ thì không
+    // chạy Thiên Quan — bản sao tuVuotIdle ở 03 cũng phải qua cổng, và
+    // kết quả request stage-auto=false (02 từ chối) không được coi là đã vào.
+    const questGate=window.KVPV_CONTEXT_BRAIN?.farRingGate?.();
+    if(!questGate||questGate.allow!==true||questGate.decision!=='clear'){
+      tuVuot.reason=questGate?.reason||'quest_first_gate_unavailable';return false;}
     if(__getKVPV3()?.hold?.())return false;
     if (window.KVPV?.core?.scene?.can?.('stage')===false) return false;
     if(__getKVPV5()?.blocking?.())return false; // wait for safe equipment ACK
@@ -1144,8 +1150,11 @@ __esmLocal27=tuVuotObserve;
     tuVuot.run={level:d.level,map:d.targetMap,requestedAt:now(),
       entered:false,enteredAt:0,leftAt:0};
     if(window.KVPV?.core?.scene?.acquire?.('stage','tu-vuot')===false)return false;
-    try {W.KVPV_STAGE_AUTO?.request?.(d.m,'03-daily-tuvuot',true,{priority:50,ttlMs:30000});}
+    let stageGranted=false;
+    try {stageGranted=W.KVPV_STAGE_AUTO?.request?.(d.m,'03-daily-tuvuot',true,{priority:50,ttlMs:30000})===true;}
     catch(e){window.KVPV?.core?.scene?.release?.('stage');throw e;}
+    if(!stageGranted){window.KVPV?.core?.scene?.release?.('stage');
+      tuVuot.reason='quest_first_unfinished_quest';return false;}
     tuVuotSettleClear();
     log('✅ Tự Vượt bật (thua '+tuVuot.failures+' / tối đa 3 lần liên tiếp)');
     return true;
@@ -4958,6 +4967,238 @@ __esmLocal270=stop;
   }
 __esmLocal271=reset;
 
+  // Cheap leaf for the quest-first far-ring gate: read-only classification
+  // from own config/due/blocks/job state plus the existing native data
+  // helpers. No status()/check() (heavy, console), no smeltData() (it can
+  // fire a native refresh), no RPC. Timed jobs outside their window are
+  // deferred with the next window start instead of unknown forever; an
+  // enabled job whose remaining cannot be proven is unknown, never a
+  // false clear. tuVuot itself is excluded: it is the far-ring work the
+  // gate guards, counting it would self-block. The daily timer may be
+  // owned by 04-engine/red-dot, so API presence means owner loaded and
+  // per-job config-off is the recorded policy exclusion.
+  function remainingWork(){
+    const at=now(),items=[],seen=new Set();
+    const add=(id,label,state,reason,nextAt=null)=>{
+      if(seen.has(id))return;seen.add(id);
+      items.push({id,label,state,reason,nextAt,owner:'daily'});};
+    const slice=(quality,unknownReason)=>({source:'daily',actor,at,ttlMs:3000,
+      enabled:true,manualOff:false,quality,unknownReason,items});
+    try{
+      add('tuVuot','Thiên Quan tự vượt','excluded','far_ring_quest_first_gate');
+      if(job)add(job.type,'Daily '+job.type,'actionable','current_job_'+(job.step||'running'));
+      const act=(id,label,reason)=>{
+        if(blocked(id))add(id,label,'deferred','cooldown_backoff',blocks[id]);
+        else add(id,label,'actionable',reason);};
+      const clock=vnClock(),minute=clock.h*60+clock.min+clock.sec/60;
+      const windowOf=(slots,days)=>{
+        let best=null;
+        for(let off=0;off<=7;off++){
+          if(days&&!days.includes((clock.day+off)%7))continue;
+          for(const [a,b] of slots){
+            const start=off*1440+a,end=off*1440+b;
+            if(minute>=start&&minute<end)
+              return {inside:true,endAt:at+(end-minute)*60000};
+            if(start>minute&&(best===null||start<best))best=start;
+          }
+        }
+        return {inside:false,nextAt:best===null?null:at+(best-minute)*60000};
+      };
+      const timed=(id,label,enabled,slots,days,classify)=>{
+        if(seen.has(id))return;
+        if(!enabled){add(id,label,'excluded','config_off_policy');return;}
+        const w=windowOf(slots,days);
+        if(!w.inside){add(id,label,'deferred','future_window',w.nextAt);return;}
+        try{classify(w);}catch(e){add(id,label,'unknown','remaining_read_error');}
+      };
+      const untimed=(id,label,enabled,classify)=>{
+        if(seen.has(id))return;
+        if(!enabled){add(id,label,'excluded','config_off_policy');return;}
+        try{classify();}catch(e){add(id,label,'unknown','remaining_read_error');}
+      };
+      const waitingOpen=(id,label,w)=>
+        add(id,label,'deferred','waiting_server_open',Math.min(w.endAt,at+60000));
+
+      const daoDays=window.KVPV_DESKTOP_CONTROL?.eventDays?.('dao_nguyen');
+      timed('daotri','Đào Nguyên Dao Trì',C.enableDaoTri,[[1140,1170]],
+        Array.isArray(daoDays)?daoDays:[0,1,3,4,5],()=>{
+          if(daoState.doneDay===daoDayKey()){add('daotri','Đào Nguyên Dao Trì','done','done_today');return;}
+          const d=daoData();
+          if(!d.m)add('daotri','Đào Nguyên Dao Trì','unknown','model_missing');
+          else if(d.remaining===null)add('daotri','Đào Nguyên Dao Trì','unknown','remaining_unproven');
+          else if(d.remaining>0)act('daotri','Đào Nguyên Dao Trì','catches_remaining_'+d.remaining);
+          else add('daotri','Đào Nguyên Dao Trì','done','no_catches_remaining');
+        });
+      timed('vinhdu','Chiến Trường Vinh Dự',C.enableVinhDu,[[1185,1200]],null,w=>{
+        if(vinhConfirmed>0){add('vinhdu','Chiến Trường Vinh Dự','done','entered_this_window');return;}
+        const d=vinhData();
+        if(!d.model)add('vinhdu','Chiến Trường Vinh Dự','unknown','model_missing');
+        else if(!d.hasTeam)add('vinhdu','Chiến Trường Vinh Dự','unknown','no_fight_team');
+        else if(!d.open)waitingOpen('vinhdu','Chiến Trường Vinh Dự',w);
+        else act('vinhdu','Chiến Trường Vinh Dự','window_open_not_entered');
+      });
+      const tuLaDays=window.KVPV_DESKTOP_CONTROL?.eventDays?.('tu_la');
+      timed('tula','Tu La Lôi Đài',C.enableTuLa,[[1230,1245]],
+        Array.isArray(tuLaDays)?tuLaDays:[0,1,2,3],w=>{
+          if(tuLaDoneDay===clock.dateKey){add('tula','Tu La Lôi Đài','done','done_today');return;}
+          const d=tuLaData();
+          if(!d.m)add('tula','Tu La Lôi Đài','unknown','model_missing');
+          else if(!d.opened)waitingOpen('tula','Tu La Lôi Đài',w);
+          else act('tula','Tu La Lôi Đài','window_open_not_entered');
+        });
+      timed('dinhcao','Tranh Bá Đỉnh Cao',C.enableDinhCao,[[1260,1290]],null,w=>{
+        if(dcEntries>0){add('dinhcao','Tranh Bá Đỉnh Cao','done','entered_this_window');return;}
+        const d=dcData();
+        if(!d.m)add('dinhcao','Tranh Bá Đỉnh Cao','unknown','model_missing');
+        else if(Number.isFinite(d.attemptsRemaining)&&d.attemptsRemaining<=0)
+          add('dinhcao','Tranh Bá Đỉnh Cao','done','no_attempts_remaining');
+        else if(C.dinhCaoRequireConfigMatch&&(!d.configMatch||!d.eventTimeMatch))
+          add('dinhcao','Tranh Bá Đỉnh Cao','unknown','config_unproven');
+        else if(!d.open)waitingOpen('dinhcao','Tranh Bá Đỉnh Cao',w);
+        else act('dinhcao','Tranh Bá Đỉnh Cao','window_open_not_entered');
+      });
+      timed('honghoang','Hồng Hoang Bí Bảo',C.enableHongHoang,[[690,720],[1245,1260]],null,w=>{
+        const h=hongData();
+        if(hongDoneSlot===hongSlotKey()||h.full)
+          add('honghoang','Hồng Hoang Bí Bảo','done','done_this_slot');
+        else if(!h.m)add('honghoang','Hồng Hoang Bí Bảo','unknown','model_missing');
+        else if(!h.eventOpen)waitingOpen('honghoang','Hồng Hoang Bí Bảo',w);
+        else act('honghoang','Hồng Hoang Bí Bảo','window_open_not_full');
+      });
+      timed('tientuyen','BOSS Chiến Tuyến',true,[[720,745],[1290,1320]],null,()=>{
+        const reward=_Ba?._XLt?._YLt?.inst;
+        if(!num(reward?.remainTimes))
+          add('tientuyen','BOSS Chiến Tuyến','unknown','model_missing');
+        else if(Number(reward.remainTimes)>0)
+          act('tientuyen','BOSS Chiến Tuyến',red(110)?'remaining_red_dot_owns_entry':'remaining_known');
+        else add('tientuyen','BOSS Chiến Tuyến','done','no_remaining');
+      });
+      timed('lanhdia','Lãnh Địa BOSS',true,[[750,765]],null,w=>{
+        const m=_Ba?._zLt?._VLt?.ins;
+        if(!m||typeof m.actionActIsOpen!=='function')
+          add('lanhdia','Lãnh Địa BOSS','unknown','model_missing');
+        else if(m.actionActIsOpen()!==true)waitingOpen('lanhdia','Lãnh Địa BOSS',w);
+        else act('lanhdia','Lãnh Địa BOSS','window_open_not_entered');
+      });
+
+      untimed('tienduyen','Phó Bản Tiên Duyên',C.enableTienDuyen,()=>{
+        const d=tienDuyenData();
+        if(!d)add('tienduyen','Phó Bản Tiên Duyên','unknown','model_missing');
+        else if(!d.readied)add('tienduyen','Phó Bản Tiên Duyên','unknown','remaining_not_loaded');
+        else if(!d.married)add('tienduyen','Phó Bản Tiên Duyên','excluded','not_married');
+        else if(d.remaining>0&&C.tienDuyenNoMerge&&d.merge)
+          add('tienduyen','Phó Bản Tiên Duyên','excluded','merge_enabled_policy');
+        else if(d.remaining>0)act('tienduyen','Phó Bản Tiên Duyên','remaining_'+d.remaining);
+        else if(d.remaining===0)add('tienduyen','Phó Bản Tiên Duyên','done','no_remaining');
+        else add('tienduyen','Phó Bản Tiên Duyên','unknown','remaining_unproven');
+      });
+      untimed('tinhthan','Tinh Thần',C.enableTinhThan,()=>{
+        const r=starRefs();
+        if(!r)add('tinhthan','Tinh Thần','unknown','model_missing');
+        else if(!num(r.model.strengthvalue))
+          add('tinhthan','Tinh Thần','unknown','remaining_unproven');
+        else if(Number(r.model.strengthvalue)>0)
+          act('tinhthan','Tinh Thần',r.model.auto===true||r.model.auto===1
+            ?'native_auto_running':'strength_remaining');
+        else add('tinhthan','Tinh Thần','done','no_strength_remaining');
+      });
+      untimed('crystal','Thủ Hộ Thủy Tinh',C.enableCrystal,()=>{
+        const d=crystalData();
+        if(!d)add('crystal','Thủ Hộ Thủy Tinh','unknown','model_missing');
+        else if(!Number.isFinite(d.remaining))
+          add('crystal','Thủ Hộ Thủy Tinh','unknown','remaining_unproven');
+        else if(d.remaining>0)act('crystal','Thủ Hộ Thủy Tinh','remaining_'+d.remaining);
+        else add('crystal','Thủ Hộ Thủy Tinh','done','no_remaining');
+      });
+      untimed('exp','EXP',C.enableExp,()=>{
+        const d=expData();
+        if(!d)add('exp','EXP','unknown','model_missing');
+        else if(d.n>0)act('exp','EXP','remaining_'+d.n);
+        else add('exp','EXP','done','no_remaining');
+      });
+      untimed('thanthu','Thần Thú',true,()=>{
+        if(__getKVPV0()?.handlesInfinite?.()){
+          add('thanthu','Thần Thú','excluded','handled_by_infinite_controller');return;}
+        const d=thanThuData();
+        if(!d)add('thanthu','Thần Thú','unknown','model_missing');
+        else if(d.yes&&d.tab&&d.t&&d.valid3)act('thanthu','Thần Thú','boss_remaining');
+        else if(d.yes)add('thanthu','Thần Thú','unknown','boss_sync_incomplete');
+        else add('thanthu','Thần Thú','deferred','no_red_dot',Math.max(due.thanthu,at+60000));
+      });
+      untimed('bossnhom','Boss Nhóm',true,()=>{
+        const d=nhomData();
+        if(!d)add('bossnhom','Boss Nhóm','unknown','model_missing');
+        else if(d.n===0)add('bossnhom','Boss Nhóm','done','no_remaining');
+        else if(d.n>0&&d.t&&d.yes)act('bossnhom','Boss Nhóm','remaining_'+d.n);
+        else if(d.n>0)add('bossnhom','Boss Nhóm','deferred','waiting_eligible_boss',
+          Math.max(due.bossnhom,at+60000));
+        else add('bossnhom','Boss Nhóm','unknown','remaining_unproven');
+      });
+      untimed('manhoang','Boss Mãn Hoang',true,()=>{
+        const d=manData();
+        if(!d)add('manhoang','Boss Mãn Hoang','unknown','model_missing');
+        else if(d.autoItem)add('manhoang','Boss Mãn Hoang','excluded','auto_item_policy');
+        else if(!Number.isFinite(d.strength))
+          add('manhoang','Boss Mãn Hoang','unknown','remaining_unproven');
+        else if(d.strength<=0)add('manhoang','Boss Mãn Hoang','done','no_strength_remaining');
+        else if(d.yes&&d.ids.some(id=>alive(bossFlag(id))))
+          act('manhoang','Boss Mãn Hoang','boss_remaining');
+        else add('manhoang','Boss Mãn Hoang','deferred','waiting_boss_or_red_dot',
+          Math.max(due.manhoang,at+60000));
+      });
+      untimed('yeuvuong','Yêu Vương',C.enableYeuVuong,()=>{
+        const d=yeuData();
+        if(!d)add('yeuvuong','Yêu Vương','unknown','model_missing');
+        else if(d.n===0)add('yeuvuong','Yêu Vương','done','no_remaining');
+        else if(d.n>0&&d.t)act('yeuvuong','Yêu Vương','remaining_'+d.n);
+        else if(d.n>0)add('yeuvuong','Yêu Vương','deferred','waiting_eligible_boss',
+          Math.max(due.yeuvuong,at+60000));
+        else add('yeuvuong','Yêu Vương','unknown','remaining_unproven');
+      });
+      untimed('compose','Ghép Đá Hồn/Đạo Cụ',C.enableCompose,()=>{
+        if(!composeBag())add('compose','Ghép Đá Hồn/Đạo Cụ','unknown','model_missing');
+        else if(composeCandidates().length>0)
+          act('compose','Ghép Đá Hồn/Đạo Cụ','recipe_ready');
+        else add('compose','Ghép Đá Hồn/Đạo Cụ','done','no_recipe_ready');
+      });
+      untimed('tuyethoc','Tuyệt Học',C.enableTuyetHoc,()=>{
+        const d=tuyetHocData(false);
+        if(!d)add('tuyethoc','Tuyệt Học','unknown','model_missing');
+        else if(d.can)act('tuyethoc','Tuyệt Học','upgrade_available');
+        else add('tuyethoc','Tuyệt Học','done','no_upgrade_available');
+      });
+      untimed('smelt','Dung Luyện',
+        !!(C.smeltEnabled.equip||C.smeltEnabled.holy||C.smeltEnabled.pet),()=>{
+        const b=_Ba?._Ic?._aQ?.ins,im=_Ba?._MT?.immortalsEquipSb?._Mtt?.ins;
+        if(!b||typeof b.getCanFusionItems!=='function'||
+           typeof b.getAnmlFusions!=='function'){
+          add('smelt','Dung Luyện','unknown','model_missing');return;}
+        // Same lists smeltData() reads, minus its native refresh call.
+        const s={equip:b.getCanFusionItems(),holy:im?.getSmeltRank?.(),
+          pet:b.getAnmlFusions(850)};
+        let deferredAt=0,belowDrain=false;
+        for(const key of ['equip','holy','pet']){
+          if(!C.smeltEnabled[key])continue;
+          const n=smeltEligible(s,key).length;
+          if(!n)continue;
+          if(key==='equip'&&!smeltDrainEquip&&n<25){belowDrain=true;continue;}
+          if(blocked('smelt')||blocked('smelt_'+key)||at<smeltBackoff[key]){
+            deferredAt=Math.max(deferredAt,blocks.smelt||0,
+              blocks['smelt_'+key]||0,smeltBackoff[key]||0);continue;}
+          act('smelt','Dung Luyện','eligible_'+key+'_'+n);return;
+        }
+        if(deferredAt>at)add('smelt','Dung Luyện','deferred','cooldown_backoff',deferredAt);
+        else if(belowDrain)add('smelt','Dung Luyện','excluded','drain_not_armed_below_25');
+        else add('smelt','Dung Luyện','done','nothing_eligible');
+      });
+      return slice('ok',null);
+    }catch(e){
+      items.length=0;seen.clear();
+      add('daily','Daily','unknown','remaining_work_error');
+      return slice('unknown','remaining_work_error');
+    }
+  }
+
   function status(print=false) {
     const hong=job?.type==='honghoang'?hongData():null;
     const out={running:!!timer,job:job?.type||'rảnh',step:job?.step||'-',
@@ -5063,7 +5304,7 @@ __esmLocal279=lichDay;
     tuVuotCanRun:__captureESMFunction((__esmLocal291=(()=>C.enableTuVuot&&!tuVuot.stopped)),"tuVuotCanRun"),
     tuVuotIdle,
     tuVuotProgressTick:tuVuotObserve,
-    stop,reset,check,status,config:C,teamStatus:__captureESMFunction((__esmLocal292=(()=>({...team,cloneId:C.tinhThanCloneId,enabled:C.enableTinhThan,members:Number(starRefs()?.model?.teamLength)||0}))),"teamStatus"),lich,lichDay,lichData:__captureESMFunction((__esmLocal293=(()=>eventScheduleStatus())),"lichData"),lichEvents:__captureESMFunction((__esmLocal294=(()=>EVENT_SCHEDULE.map(__captureESMFunction((__esmLocal295=(x=>({...x}))),"")))),"lichEvents"),tienTonTrace,tuVuotStatus,tuVuotReset,tuVuotStart,tuVuotStop,composeStatus,composePreview,tuyetHocStatus,tuLaStatus,dinhCaoStatus,vinhDu:__captureESMFunction((__esmLocal296=(()=>{const d=vinhData();const x={reason:vinhReason,gioVN:kvpvViClockText(),trongGio:vinhWindow(),coChienDoi:d.hasTeam,serverMo:d.open,hetCho:d.ready,dangTrongTran:d.inside,soLanThu:vinhEnterAttempts,soLanDaVao:vinhConfirmed};console.table([x]);return x;})),"vinhDu")};
+    stop,reset,check,status,remainingWork,config:C,teamStatus:__captureESMFunction((__esmLocal292=(()=>({...team,cloneId:C.tinhThanCloneId,enabled:C.enableTinhThan,members:Number(starRefs()?.model?.teamLength)||0}))),"teamStatus"),lich,lichDay,lichData:__captureESMFunction((__esmLocal293=(()=>eventScheduleStatus())),"lichData"),lichEvents:__captureESMFunction((__esmLocal294=(()=>EVENT_SCHEDULE.map(__captureESMFunction((__esmLocal295=(x=>({...x}))),"")))),"lichEvents"),tienTonTrace,tuVuotStatus,tuVuotReset,tuVuotStart,tuVuotStop,composeStatus,composePreview,tuyetHocStatus,tuLaStatus,dinhCaoStatus,vinhDu:__captureESMFunction((__esmLocal296=(()=>{const d=vinhData();const x={reason:vinhReason,gioVN:kvpvViClockText(),trongGio:vinhWindow(),coChienDoi:d.hasTeam,serverMo:d.open,hetCho:d.ready,dangTrongTran:d.inside,soLanThu:vinhEnterAttempts,soLanDaVao:vinhConfirmed};console.table([x]);return x;})),"vinhDu")};
   window.KVPV_EVENING_STATUS=()=>({tuLa:{reason:tuLaReason,doneToday:tuLaDoneDay===tuLaDate,tries:tuLaTries},hongHoang:{reason:hongReason,attempts:hongAttempts,doneSlot:hongDoneSlot===hongSlotKey()}});
   window.KVPV_RED_DOT_TASKS=Object.freeze({dispatch:redDotDispatch,tick:redDotTick});
   for(const id of [36,37,44])__getKVPV7()?.register?.(id,{name:({36:'Boss Nhóm',37:'Yêu Vương',44:'Boss Mãn Hoang'})[id],module:'src/03-daily-core.js',route:'red-dot targeted dispatcher using verified existing handler',automatic:true,handler:__captureESMFunction((__esmLocal297=(()=>redDotDispatch(id))),"handler")});
