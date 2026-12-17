@@ -89,7 +89,7 @@ function send(m){
 }
 const state=text=>send({type:'state',text});
 
-function profileKey(profiles){return JSON.stringify(profiles.map(profile=>[profile.actor,profile.revision,profile.modules]));}
+function profileKey(profiles){return JSON.stringify(profiles.map(profile=>[profile.actor,profile.revision,profile.modules,profile.scopeLock,profile.stageAuto]));}
 function emitBundle(bundle,actor=null){for(const m of payloadPackets({build:bundle.build,commit:bundle.commit||headCommit(),sha256:bundle.sha256,bytes:bundle.bytes,modules:bundle.modules,actor}))send(m);}
 function emitFull(profiles=readDesktopControls(root)){if(!current)return;profileSignature=profileKey(profiles);send({type:'profilesBegin'});send({type:'desktopControls',profiles});emitBundle(current);send({type:'profilesReady'});}
 function emitProfiles(profiles,key=profileKey(profiles)){profileSignature=key;send({type:'profilesBegin'});send({type:'desktopControls',profiles});send({type:'profilesReady'});}

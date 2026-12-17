@@ -156,7 +156,7 @@ function siegeState(){
 const BOSS_DEFER_KINDS=Object.freeze(['LINH'+'_LUNG','PHU'+'_VAN','TRU'+'_TIEN','EXPEDITION']);
 function deferInBossScope(){
  const scope=__getKVPV4()?.status?.();
- return scope?.inside===true&&BOSS_DEFER_KINDS.includes(scope.kind);
+ return (scope?.inside===true||!!scope?.physical)&&BOSS_DEFER_KINDS.includes(scope.effectiveKind??scope.kind);
 }
 const FAR_BOSS_KINDS=Object.freeze(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
 function farBossInside(){
@@ -321,7 +321,7 @@ function hold(){
 __esmLocal23=hold;
 
 function yieldStage(event=hold()){
- if(!event||!owned())return false;
+ if(!event||!owned()||__getKVPV2()?.manual===true)return false;
  if(deferInBossScope()&&event?.requiresManualEntry!==true){S.reason='event_deferred_uninterruptible_boss';return false;}
  const m=model(),sc=scene();
  if(!m)return false;
@@ -368,6 +368,7 @@ function yieldStage(event=hold()){
 __esmLocal24=yieldStage;
 
 function resumeIfSafe(){
+ if(__getKVPV2()?.manual===true)return false;
  if(!guardPending()){if(!S.pending&&S.reason==='waiting')S.reason='stage_can_resume_when_idle';return false;}
  const owner=NS.core?.scene?.status?.()?.owner;
  if(owner){cancel('another_scene_owner');return false;}
@@ -442,6 +443,7 @@ function resetEntry(reason){
  S.entry=null;
 }
 function enterOpening(event){
+ if(__getKVPV2()?.manual===true){S.reason='manual_yield';return;}
  const now=Date.now();
  if(!event||event.phase!=='opening'){if(S.entry&&S.entry.phase!=='opening')resetEntry('window_not_open');return;}
  // Hard deadline: the window end is the only thing that may stop retrying.
@@ -527,8 +529,8 @@ __esmLocal29=status;
 function canStageNow(owner='stage'){
  const h=hold();if(!h)return true;
  const scope=__getKVPV4()?.status?.();
- const far=scope?.inside===true&&!!scope?.kind&&
-  ['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(String(scope.kind));
+ const far=(scope?.inside===true||!!scope?.physical)&&
+  ['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(String(scope?.effectiveKind??scope?.kind??''));
  return far&&String(owner).startsWith('far:')&&h.requiresManualEntry!==true;
 }
 

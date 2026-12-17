@@ -205,6 +205,7 @@ __esmLocal5=truTien;
     const now=Date.now();
     if(statusCache&&now-statusCacheAt<50)return {...statusCache};
     const value=resolveStatus();
+    if(value.effectiveKind===undefined)value.effectiveKind=value.inside===true?value.kind:(value.physical??value.kind);
     value.anyMap=anyMapEligible===true;
     statusCache=value;statusCacheAt=now;
     return {...value};
@@ -228,8 +229,10 @@ __esmLocal5=truTien;
     // one tick. Without it anyMap treated a Phu Van scope flicker as a normal
     // map: the actor was dragged out of the 300..310 ring, could not get back,
     // and every cast was refused with blockedBy.positioning.
-    const physical=ll.current>0&&ll.floor!==null?TOWER_KIND:rv.mapLive===true?RUNE_KIND:null;
-    return {...(genericBoss()??{...st,inside:false,kind:'OUTSIDE'}),physical};
+    const physical=ll.current>0&&ll.floor!==null?TOWER_KIND:rv.mapLive===true?RUNE_KIND:
+      (st?.observedStageMap===true||(Number(st?.type)===35&&st?.mission===true))?STAGE_KIND:null;
+    const base=genericBoss()??{...st,inside:false,kind:'OUTSIDE'};
+    return {...base,physical,effectiveKind:base.inside===true?base.kind:(physical??base.kind)};
 
   }
 __esmLocal6=status;
@@ -289,7 +292,9 @@ __esmLocal6=status;
       // only after the stage map/mission is confirmed.
       const generationChanged=String(tqAcceptedTarget.id)!==id||
         Number(tqAcceptedTarget.occ)!==occ;
-      if(generationChanged&&
+      let nativeBoss=true;
+      try{if(typeof W._ft?._tY?.ins?.isBoss==='function')nativeBoss=W._ft._tY.ins.isBoss(occ)===true;}catch(_){nativeBoss=false;}
+      if(generationChanged&&nativeBoss&&
          (s.type===35||s.mission===true||s.observedStageMap===true)){
         tqAcceptedTarget={id,occ,at:Date.now()};return true;
       }
@@ -460,7 +465,7 @@ __esmLocal11=expeditionFinalBoss;
 
   // Shared owner check for every force-enabled module. A PvP/event sender must
   // not stop or overwrite a combat mode that belongs to one of the three rings.
-  function isFarRing(kind=status().kind){return [STAGE_KIND,TOWER_KIND,RUNE_KIND].includes(String(kind??''));}
+  function isFarRing(kind=status().effectiveKind){return [STAGE_KIND,TOWER_KIND,RUNE_KIND].includes(String(kind??''));}
   W.KVPV_FAR_SCOPE=Object.freeze({status,tower,rune,truTien,expedition,expeditionFinalBoss,expeditionFinalTarget,expeditionCastDistance,inside:__captureESMFunction((__esmLocal8=(()=>status().inside)),"inside"),isFarRing,eligible,genericBoss,
     get anyMap(){return anyMapEligible===true;},
     setAnyMap(enabled){anyMapEligible=enabled!==false;return {anyMap:anyMapEligible};},

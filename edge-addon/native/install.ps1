@@ -6,6 +6,7 @@ $nodePath=(Get-Command node -ErrorAction Stop).Source
 & $nodePath (Join-Path $projectRoot 'build-edge-addon.cjs')
 if($LASTEXITCODE -ne 0){throw 'Cannot build Edge addon'}
 $manifest=Get-Content -LiteralPath (Join-Path $addonRoot 'manifest.json') -Raw | ConvertFrom-Json
+if(-not $manifest.key -or $manifest.key.Length -lt 100){throw 'manifest key missing/invalid'}
 $sha=[Security.Cryptography.SHA256]::Create()
 $bytes=$sha.ComputeHash([Convert]::FromBase64String($manifest.key))
 $extensionId=''
@@ -36,8 +37,10 @@ if($nativeHosts.Count -gt 0){
   }
   if(-not $released){throw 'Cannot release KVPV native host executable; close the game tabs using the add-on and retry'}
 }
-& $compiler /nologo /target:exe (('/out:'+$exePath)) $launcherPath
+$tmpExe=$exePath+'.tmp'
+& $compiler /nologo /target:exe (('/out:'+$tmpExe)) $launcherPath
 if($LASTEXITCODE -ne 0){throw 'Cannot compile native host'}
+Move-Item -LiteralPath $tmpExe -Destination $exePath -Force
 [IO.File]::WriteAllText((Join-Path $PSScriptRoot 'node-path.txt'),$nodePath)
 $hostManifest=Join-Path $PSScriptRoot 'host-manifest.json'
 $data=@{name='com.kvpv.localwatch';description='KVPV local file watcher';path=$exePath;type='stdio';allowed_origins=@('chrome-extension://'+$extensionId+'/')}

@@ -6,7 +6,7 @@ const monitorOutput=document.getElementById('moduleMonitor');
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 
 async function runMonitor(){try{const r=await chrome.runtime.sendMessage({type:'moduleMonitor'});if(!r?.ok)throw Error(r?.error||'Không có phản hồi');
- const rows=r.result?.rows||[];
+ const rows=(r.result?.rows||[]).filter(c=>/^[1-9]\d{4,24}$/.test(String(c.actor)));
  if(!rows.length){monitorOutput.textContent='Chưa có nhân vật nào được gắn đồng bộ.';return;}
  monitorOutput.innerHTML=rows.map(c=>{
   const title=(c.name?c.name+' · ':'')+'ID '+c.actor;
@@ -14,7 +14,7 @@ async function runMonitor(){try{const r=await chrome.runtime.sendMessage({type:'
   const REASON_LABEL={ring_self_recovery_too_close:'Đang tự lùi ra vòng 305 (sát boss quá)',ring_self_recovery_too_far:'Đang tự về vòng 305 (xa boss quá)',far_scope_backoff:'Đang về đúng vòng 305',centre_tap_owner:'Đang lao vào tâm boss rồi bật ra xa',stage_auto_rearmed_wave:'Thiên Quan: đã gài lại Tự Vượt trong đợt này',stage_auto_maintained_wave:'Thiên Quan: đang giữ Tự Vượt',stage_auto_final_wave_armed:'Thiên Quan: đợt cuối, chờ tự lên ải kế',stage_auto_rewrite_final_wave:'Thiên Quan: đã kích Tự Vượt lên ải kế',stage_auto_overshoot_challenge:'Thiên Quan: tự khiêu chiến ải kế',manual_stage_auto_off:'Thiên Quan: Tự Vượt đang tắt tay'};
   const human=r=>REASON_LABEL[String(r||'')]||String(r||'').replace(/waiting_priority_tier([123])_([A-Za-z0-9._-]+)/g,'Chờ P$1 · $2 đang giữ quyền').replace(/priority_clear/g,'Đang giữ quyền');
   const TIER_LABEL={1:'P1 · An toàn / hẹn giờ / combat / chấm đỏ',2:'P2 · Daily / boss',3:'P3 · Nền / quà / nâng cấp'};
-  const row=m=>`<tr><td>${m.tier?`<span class="tier p${m.tier}">P${m.tier}</span>`:''}${esc(m.k)}</td><td><span class="pill ${m.on?'pill-on':'pill-off'}"${m.alwaysOn?' title="Skill package chủ cast — luôn bật"':''}>${m.alwaysOn?'LUÔN BẬT':(m.on?'BẬT':'TẮT')}</span></td><td class="mod-reason" title="${esc(m.r)}">${esc(human(m.r)||'—')}</td></tr>`;
+  const row=m=>`<tr><td>${m.tier?`<span class="tier p${esc(m.tier)}">P${esc(m.tier)}</span>`:''}${esc(m.k)}</td><td><span class="pill ${m.on?'pill-on':'pill-off'}"${m.alwaysOn?' title="Skill package chủ cast — luôn bật"':''}>${m.alwaysOn?'LUÔN BẬT':(m.on?'BẬT':'TẮT')}</span></td><td class="mod-reason" title="${esc(m.r)}">${esc(human(m.r)||'—')}</td></tr>`;
   const mods=(c.modules||[]).filter(m=>m.g!=='KVPV_RECURSIVE_CAST'&&m.g!=='KVPV_TH300'); // removed senders: no stale row
   const body=[1,2,3].map(t=>{const list=mods.filter(m=>m.tier===t);if(!list.length)return '';
     const total=c.priority?.tiers?.[t];

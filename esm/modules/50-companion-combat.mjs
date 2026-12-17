@@ -400,7 +400,7 @@ export function initialize(){
   // additionally required to keep the fight at long range: pet/fuwa must not
   // walk into the boss there, and ride/mansion must still cast from the ring.
   const FAR_SUPPORT_SCOPES=Object.freeze(['THIEN_QUAN','LINH_LUNG','PHU_VAN']);
-  function farRingScope(){return FAR_SUPPORT_SCOPES.includes(String(__getKVPV2()?.status?.()?.kind??''));}
+  function farRingScope(){const s=__getKVPV2()?.status?.();return FAR_SUPPORT_SCOPES.includes(String(s?.effectiveKind??s?.kind??''));}
   // Round-robin the dispatch order. With a shared send budget a fixed pet-first
   // order starved the ride companion; every companion now gets a first turn.
   function orderedCompanions(p,forceAll=false){
@@ -423,7 +423,10 @@ export function initialize(){
   function approachTarget(key,context,target){
     if(key!=='pet'&&key!=='fuwa')return false;
     if(approach.enabled!==true){S.approachReason[key]='approach_disabled';return false;}
-    if(!live(context)||!live(target)){S.approachReason[key]='invalid_companion_or_target';return false;}
+    if(!live(context)||!live(target)){S.approachReason[key]='invalid_companion_or_target';S.approachSince[key]=0;S.approachFallbackUntil[key]=0;S.approachKey=S.approachKey||{};S.approachKey[key]='';return false;}
+    S.approachKey=S.approachKey||{};
+    const approachKey=String(W._Ba?._$a?._yo?.ins?.intoSce?.[0]??'')+'/'+String(prop(target,'id')??target.id??'')+'/'+String(prop(target,'occ')??'');
+    if(S.approachKey[key]!==approachKey){S.approachKey[key]=approachKey;S.approachSince[key]=0;S.approachFallbackUntil[key]=0;S.approachAt[key]=-Infinity;}
     // Abigail 2026-12-15: pet/fuwa must enter their own cast range of the boss
     // in Linh Lung/Thien Quan/Phu Van. Player stands 305-310, pet follows the
     // player, native pet range ~250, so holding the ring starved pet casts.
@@ -1458,7 +1461,7 @@ __esmLocal24=stop;
   // not the Skill Package basic/Tuyet Hoc profile. Re-apply the full package whenever
   // map or far-scope kind changes, on every map including events.
   function packageScopeCheck(){
-    const kind=String(W.KVPV_FAR_SCOPE?.status?.().kind??'OUTSIDE');
+    const sc=W.KVPV_FAR_SCOPE?.status?.();const kind=String(sc?.effectiveKind??sc?.kind??'OUTSIDE');
     const map=Number(W._Ba?._$a?._yo?.ins?.intoSce?.[0]??W._C?._Mn?._Cn?.currentID??0);
     const key=map+'/'+kind;
     if(key===appliedScopeKey)return;

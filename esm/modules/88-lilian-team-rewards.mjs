@@ -81,13 +81,13 @@ export function initialize(){
     !W.__KVPV_UNIVERSAL_HALTED&&__getKVPV0()?.manual!==true;}
 __esmLocal7=owned;
 
-  function persist(){try{sessionStorage.setItem(storageKey,JSON.stringify({sentAt:S.sentAt,locks:[...S.locks]}));}catch(_){}}
+  function persist(){try{sessionStorage.setItem(storageKey,JSON.stringify({sentAt:S.sentAt,locks:[...S.locks],retryCounts:[...S.retryCounts],exhausted:[...S.exhausted]}));}catch(_){}}
 __esmLocal8=persist;
 
   function restore(){
-    if(carry?.actor===actor){S.sentAt=carry.sentAt||[];S.locks=new Map(carry.locks||[]);S.acked=carry.acked||0;return;}
+    if(carry?.actor===actor){S.sentAt=carry.sentAt||[];S.locks=new Map(carry.locks||[]);S.acked=carry.acked||0;S.retryCounts=new Map(carry.retryCounts||[]);S.exhausted=new Set(carry.exhausted||[]);return;}
     try{const x=JSON.parse(sessionStorage.getItem(storageKey)||'null');
-      if(x&&Array.isArray(x.sentAt)&&Array.isArray(x.locks)){S.sentAt=x.sentAt;S.locks=new Map(x.locks);}}
+      if(x&&Array.isArray(x.sentAt)&&Array.isArray(x.locks)){S.sentAt=x.sentAt;S.locks=new Map(x.locks);S.retryCounts=new Map(x.retryCounts||[]);S.exhausted=new Set(x.exhausted||[]);}}
     catch(_){}
   }
 __esmLocal9=restore;
@@ -180,8 +180,9 @@ __esmLocal20=stop;
     missing.sort((a,b)=>a.points-b.points||a.id-b.id);
     // Cheapest-free plan to 300: known gaps first (chat 1003, arena 1025),
     // never the 200NB task 1002, never paid-cultivation 1008/1009 by policy.
-    const gapOrder=[1025,1003]; // chat last: speaking for the user is never first
-    const plan=[...missing].sort((a,b)=>(gapOrder.indexOf(a.id)<0?99:gapOrder.indexOf(a.id))-(gapOrder.indexOf(b.id)<0?99:gapOrder.indexOf(b.id))||a.points-b.points||a.id-b.id)
+    const gapOrder=[1025,1003]; // free tasks first, arena next, chat last
+    const rank=id=>gapOrder.indexOf(id)<0?0:gapOrder.indexOf(id)+1;
+    const plan=[...missing].sort((a,b)=>rank(a.id)-rank(b.id)||a.points-b.points||a.id-b.id)
       .filter(x=>![1008,1009].includes(x.id));
     let projected=points;const nextCheap=[];
     for(const x of plan){if(projected>=300)break;nextCheap.push(x);projected+=x.points;}
@@ -208,7 +209,7 @@ __esmLocal21=status;
 
   restore();
   W.KVPV_LILIAN_TEAM_REWARDS=Object.freeze({start,stop,tick,status,
-    _handoff:__captureESMFunction((__esmLocal23=(()=>({actor,sentAt:S.sentAt,locks:[...S.locks.entries()],acked:S.acked}))),"_handoff")});
+    _handoff:__captureESMFunction((__esmLocal23=(()=>({actor,sentAt:S.sentAt,locks:[...S.locks.entries()],acked:S.acked,retryCounts:[...S.retryCounts],exhausted:[...S.exhausted]}))),"_handoff")});
   start();
 })),""))();
 

@@ -79,7 +79,8 @@ function restoreFile(file, text) {
     try { fs.unlinkSync(file); } catch (_) {}
     return;
   }
-  fs.writeFileSync(file, text);
+  const tmp = file + '.tmp-' + process.pid;
+  fs.writeFileSync(tmp, text); fs.renameSync(tmp, file);
 }
 
 function apply(root, mutate, options = {}) {
@@ -95,7 +96,7 @@ function apply(root, mutate, options = {}) {
   const config = validate(JSON.parse(originalConfig));
   mutate(config);
   validate(config);
-  fs.writeFileSync(configFile, JSON.stringify(config, null, 2) + '\n');
+  restoreFile(configFile, JSON.stringify(config, null, 2) + '\n');
   generate(root);
 
   if (build) {

@@ -41,7 +41,7 @@ const owned=__captureESMFunction((__esmLocal1=(()=>!!actor&&actor===String(W._Ba
 const excluded=__captureESMFunction((__esmLocal2=(()=>false)),"excluded");
 function release(){const h=S.hook;if(!h)return;S.hook=null;
  if(W.__KVPV_VISUAL_TWEEN_OWNER==='KVPV_MOVE_VISUAL99')W.__KVPV_VISUAL_TWEEN_OWNER='';
- try{if(h.avatar.getActionTween===h.wrapper){if(h.descriptor)Object.defineProperty(h.avatar,'getActionTween',h.descriptor);else delete h.avatar.getActionTween;}}
+ try{if(h.chain){W.KVPV_HOOK_CHAIN?.remove?.(h.avatar,'getActionTween','KVPV_MOVE_VISUAL99');}else if(h.avatar.getActionTween===h.wrapper){if(h.descriptor)Object.defineProperty(h.avatar,'getActionTween',h.descriptor);else delete h.avatar.getActionTween;}}
  catch(e){S.error=String(e?.message??e);}
 }
 __esmLocal3=release;
@@ -56,7 +56,7 @@ function tick(){
   const combat=role?.getComponent?.(W._d?._Yct?._Het);
   const avatar=role?.property?.get?.('avatar')??combat?._Qrt;
   if(!avatar||typeof avatar.getActionTween!=='function'){release();S.reason='waiting_avatar';return;}
-  if(S.hook?.avatar===avatar&&avatar.getActionTween===S.hook.wrapper){S.reason='visual99_armed';return;}
+  if(S.hook?.avatar===avatar&&(avatar.getActionTween===S.hook.wrapper||(S.hook.chain&&W.KVPV_HOOK_CHAIN?.status?.(avatar,'getActionTween')?.some(e=>e.owner==='KVPV_MOVE_VISUAL99'&&e.enabled)))){S.reason='visual99_armed';return;}
   release();
   const original=avatar.getActionTween,descriptor=Object.getOwnPropertyDescriptor(avatar,'getActionTween');
   if(descriptor&&descriptor.configurable===false){S.reason='native_visual_nonconfigurable';return;}
@@ -71,8 +71,10 @@ function tick(){
    }
    return original.apply(this,args);
   })),"wrapper");
-  Object.defineProperty(avatar,'getActionTween',{configurable:true,writable:true,enumerable:descriptor?.enumerable??false,value:wrapper});
-  S.hook={avatar,descriptor,wrapper};W.__KVPV_VISUAL_TWEEN_OWNER='KVPV_MOVE_VISUAL99';S.reason='visual99_armed';
+  const token=W.KVPV_HOOK_CHAIN?.install?.(avatar,'getActionTween','KVPV_MOVE_VISUAL99',(next,self,args)=>wrapper.apply(self,args));
+  if(token)S.hook={avatar,descriptor,wrapper,chain:true};
+  else{Object.defineProperty(avatar,'getActionTween',{configurable:true,writable:true,enumerable:descriptor?.enumerable??false,value:wrapper});
+  S.hook={avatar,descriptor,wrapper};}W.__KVPV_VISUAL_TWEEN_OWNER='KVPV_MOVE_VISUAL99';S.reason='visual99_armed';
  }catch(e){S.error=String(e?.message??e);S.reason='error';}
 }
 __esmLocal5=tick;

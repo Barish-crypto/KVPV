@@ -367,7 +367,7 @@ function createServer(options = {}) {
           error.statusCode = 415;
           throw error;
         }
-        await fs.writeFile(absolute, body.content, { encoding: 'utf8', mode: stat.mode });
+        const tmp=absolute+'.tmp-'+process.pid;await fs.writeFile(tmp, body.content, { encoding: 'utf8', mode: stat.mode });await fs.rename(tmp, absolute);
         sendJson(response, 200, { ok: true, path: normalized, savedAt: Date.now() });
         return;
       }

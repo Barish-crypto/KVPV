@@ -117,8 +117,14 @@ export function initialize(){
       inMission:W._Ba?._$a?._yo?.ins?.isInMission===true};}
   function finish(d,reason){S.phase='done';S.doneDay=d.day;S.reason=reason;
     note(reason);}
+  const cheerKey=day=>'KVPV_DRAGON_CHEER_'+actor+'_'+day;
+  function cheerPersist(d){try{localStorage.setItem(cheerKey(d.day),JSON.stringify({cheers:S.cheers,spent:S.cheerSpentKnb}));}catch(_){}}
   function cheer(d){
-    if(S.cheerDay!==d.day){S.cheerDay=d.day;S.cheers=0;S.cheerSpentKnb=0;}
+    if(S.cheerDay!==d.day){S.cheerDay=d.day;S.cheers=0;S.cheerSpentKnb=0;
+      try{const x=JSON.parse(localStorage.getItem(cheerKey(d.day))||'null');
+        if(x){S.cheers=Math.max(0,Number(x.cheers)||0);S.cheerSpentKnb=Math.max(0,Number(x.spent)||0);}}catch(_){}}
+    // Verified race only: phase flips on entry request, before server ACK.
+    if(!(d.entered||(d.inMission&&!d.common))){S.reason='alt_cheer_waiting_race_ack';return;}
     const cfg=cheerCfg();
     if(S.cheers>=cfg.maxCount){S.reason='alt_cheer_count_cap';return;}
     // Giá mặc định 200/lần (client) nên trần KNB là cổng cứng; chỉ khi
@@ -128,9 +134,9 @@ export function initialize(){
     if(Date.now()-S.cheerAt<C.cheerEveryMs)return;
     if(typeof boatRpc()?.DragonBoatCheer!=='function'){
       S.reason='alt_cheer_rpc_unavailable';return;}
-    S.cheerAt=Date.now();S.cheers++;
-    S.cheerSpentKnb+=cfg.costKnb;
-    boatRpc().DragonBoatCheer(0);
+    S.cheerAt=Date.now();
+    try{boatRpc().DragonBoatCheer(0);}catch(e){S.reason='alt_cheer_rpc_error';S.lastError=String(e?.message||e);return;}
+    S.cheers++;S.cheerSpentKnb+=cfg.costKnb;cheerPersist(d);
     S.reason='alt_cheering';note('alt_cheer_'+S.cheers);}
   function altTick(d){
     // Acc phụ: không tự tạo phòng, không tự bắt đầu đua. Chỉ nhận lời mời
@@ -148,7 +154,7 @@ export function initialize(){
     const main=mainId();
     const inbox=party()?.getAskLs?.(W._Ba?._cm?.TeamTypeToFuncId?.[C.teamType]);
     const invite=Array.isArray(inbox)?inbox.find(r=>Array.isArray(r)&&
-      Number(r[1])===C.teamType&&(!main||String(r[5])===main)&&
+      Number(r[1])===C.teamType&&main&&String(r[5])===main&&
       Number(r[4])===1):null;
     if(!invite){S.reason='alt_waiting_main_invite';return true;}
     if(!d.common||d.inMission){S.reason='alt_waiting_common_scene_before_join';return true;}
@@ -166,6 +172,7 @@ export function initialize(){
     if(daily?.config?.enableDragonBoatAuto===false||
        NS.events?.config?.enabled===false){S.reason='daily_or_event_disabled';return;}
     if(S.doneDay===d.day){S.phase='done';S.reason='already_raced_today';return;}
+    if(role()==='none'){S.phase='idle';S.reason='role_none_blocked';return;}
     if(role()==='clone'&&altTick(d))return;
     // Đang đua: thuyền tự chạy, không bấm gì thêm (đặc biệt không Trợ Uy).
     // Xong khi model báo đã dùng lượt (Sảnh xám) và đã về cảnh thường.
@@ -265,7 +272,7 @@ export function initialize(){
       inviteAttempts:S.inviteAttempts,
       pollMs:C.pollMs,idlePollMs:C.idlePollMs,nextDelayMs:S.nextDelayMs,
       dailyTimerRunning:__getDaily()?.quickState?.()?.running===true};}
-  function stop(preserve=false){C.enabled=false;
+  function stop(preserve=false){C.enabled=false;if(!preserve)W.__KVPV_DRAGON_BOAT_OWNER=false;
     if(S.timer!==null){(__getV1()?.timers?.clearTimeout??W.clearTimeout)(S.timer);
       S.timer=null;}
     S.reason=preserve?'reloading':'stopped';return status();}

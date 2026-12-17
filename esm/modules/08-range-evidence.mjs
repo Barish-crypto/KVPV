@@ -787,7 +787,7 @@ export function initialize(){
   // correction back to 305. Cast band is therefore 304.5..310; it must
   // never be used as the movement settle condition.
   const TQ_CAST_BAND=5;
-  function inRingCastBand(d,goal){return Number.isFinite(d)&&Number.isFinite(goal)&&d>=goal-TQ_CAST_BAND&&d<=goal+TQ_CAST_BAND;}
+  function inRingCastBand(d,goal){return tqCastBand(d,goal);} // unified cast band 304.5..310
   function tqCastBand(d,goal=305){
     return Number.isFinite(d)&&Number.isFinite(goal)&&d>=goal-FAR_SETTLE_EPSILON&&d<=goal+TQ_CAST_BAND;
   }
@@ -851,7 +851,7 @@ export function initialize(){
     return capValue;
   };
   const castBudget={tokens:0,at:0,secAt:0,secCount:0,skips:0};
-  function castBudgetOk(){
+  function castBudgetOk(consume=true){
     const now=Date.now(),cap=castRateCap();
     if(!castBudget.at){castBudget.at=now;castBudget.tokens=cap;castBudget.secAt=now;castBudget.secCount=0;}
     const dt=Math.max(0,now-castBudget.at);
@@ -861,7 +861,8 @@ export function initialize(){
     // dispatches in a wall-clock second, because that is the number the server
     // actually sees. The bucket alone would let a long idle refill burst.
     if(now-castBudget.secAt>=1000){castBudget.secAt=now;castBudget.secCount=0;}
-    if(castBudget.secCount>=cap||castBudget.tokens<1){castBudget.skips++;return false;}
+    if(castBudget.secCount>=cap||castBudget.tokens<1){if(consume)castBudget.skips++;return false;}
+    if(!consume)return true; // peek: budget is spent only on an actual ask
     castBudget.tokens-=1;castBudget.secCount++;
     return true;
   }
@@ -3528,7 +3529,7 @@ __esmLocal175=tqActiveExtraIds;
   function skillKeyUpHandler(ev){skillDown.delete(String(ev?.code||''));}
   function keyMessageHandler(ev){
     const data=ev?.data;
-    if(!data||data.__kvpvKey!==1||ev.source!==W.parent)return;
+    if(!data||data.__kvpvKey!==1||ev.source!==W.parent||ev.origin!=='https://play.choingay.vn')return;
     const code=String(data.code||''),type=String(data.type||'');
     if(!Object.prototype.hasOwnProperty.call(HOTKEY_MAP,code))return;
     const synthetic={code,type,repeat:false,ctrlKey:false,altKey:false,metaKey:false,target:null,preventDefault(){}};
@@ -3618,7 +3619,7 @@ __esmLocal181=bossRange;
     // OUTSIDE whenever a far-ring sub-condition fails for one tick, and treating
     // that flicker as a normal map walked the actor off the ring.
     if(s?.physical)return true;
-    const k=String(kind??s?.kind??'');
+    const k=String(kind??s?.effectiveKind??s?.kind??'');
     // An unresolved kind must never be treated as a normal map either.
     return k===''||FAR_RING_SCOPES.includes(k);
   }
@@ -4165,13 +4166,13 @@ __esmLocal227=tqBasicDispatchReady;
 
         if(!castReady()||!eligible(r.c.target)||identity(r.c.target)!==group.bossId||scene()!==group.scene)break;
 
-        if(!castBudgetOk()){ST.lastReason='cast_rate_cap';break;}
+        if(!castBudgetOk(false)){ST.lastReason='cast_rate_cap';break;}
 
         if(W.KVPV?.core?.scene?.combat?.claim?.('08-range-evidence',80)!==true){ST.lastReason='combat_dispatch_wait';break;}
         burst.desired=id;const selected=Number(r.s.selectSkill?.());
 
         if(selected!==id){group.selectorRejected.push({id,selected:Number.isFinite(selected)?selected:null});continue;}
-
+        if(!castBudgetOk()){ST.lastReason='cast_rate_cap';break;}
         const before=ST.castAttempts;r.c.combat(id);
 
         if(ST.castAttempts>before){group.attempted.push(id);ST.fastCasts++;}
@@ -4195,12 +4196,13 @@ __esmLocal228=burstCast;
     if(basicSolo4100Active()||pilot4100THOnly()||!thGapActive(r.c))return false;
     if(!thGapNativeReady(r.c)){thGap.blockedCooldown++;ST.lastReason='th_gap_native_cooldown';return true;}
     if(r.c.isValidTarget?.()!==true){ST.lastReason='native_target_invalid';return true;}
-    if(!castBudgetOk()){ST.lastReason='cast_rate_cap';return true;}
+    if(!castBudgetOk(false)){ST.lastReason='cast_rate_cap';return true;}
     if(W.KVPV?.core?.scene?.combat?.claim?.('08-range-evidence',80)!==true){ST.lastReason='combat_dispatch_wait';return true;}
     thGap.picking=true;
     try{
       const id=Number(r.s.selectSkill?.()),occ=Number(prop(r.c.target,'occ')),d=radius(r.a,r.c.target);
       if(!isBasic(id)||id>8013||!allowed(id,occ,d)){ST.lastReason='th_gap_no_ready_basic';return true;}
+      if(!castBudgetOk()){ST.lastReason='cast_rate_cap';return true;}
       const before=ST.castAttempts;r.c.combat(id);
       if(ST.castAttempts>before){thGap.attempts++;ST.fastCasts++;ST.lastReason='th_gap_basic_native_attempt';}
       else ST.lastReason='th_gap_basic_blocked';
@@ -4211,9 +4213,7 @@ __esmLocal236=thGapCast;
 
   function fastCast(r,options={}){
 
-    // Rate cap first: never reach the native selector while the budget is spent,
-    // so a capped tick cannot commit a sweep cursor without a real cast.
-    if(!castBudgetOk()){ST.lastReason='cast_rate_cap';return;}
+    if(!castBudgetOk(false)){ST.lastReason='cast_rate_cap';return;}
 
     // Ring recovery used to return before this call, so Linh Lung / Phù Văn
     // stood outside the 5-unit band with the skill package never asked.
@@ -4238,6 +4238,7 @@ __esmLocal236=thGapCast;
       if(options.recovering!==true)ST.lastReason='waiting_ready_skill_thuong_or_tuyet_hoc';
       return;
     }
+    if(!castBudgetOk()){ST.lastReason='cast_rate_cap';return;}
     W.KVPV_SKILL_SWEEP_CAST=true;
     try{r.c.combat(skill);ST.fastCasts++;ST.lastReason='casting_native_skill';thAnimConfirm(skill);
       if(W.KVPV_MOVE_ATTACK?.enabled?.()===true&&r.m?.running?.()===true)W.KVPV_MOVE_ATTACK?.cast?.();
@@ -4277,10 +4278,11 @@ __esmLocal237=fastCast;
     const id=Number(learned[ST.finishCursor%learned.length][0]);
     if(Date.now()-Number(W.KVPV_PLAYER_ASK_AT??-Infinity)<askGap()){ST.lastReason='dungeon_finish_waiting_pace';return false;}
     // Claim first: losing the lane must not burn the shared ask window.
-    if(!castBudgetOk()){ST.lastReason='cast_rate_cap';return false;}
+    if(!castBudgetOk(false)){ST.lastReason='cast_rate_cap';return false;}
     if(W.KVPV?.core?.scene?.combat?.claim?.('08-range-evidence',80)!==true){ST.lastReason='combat_dispatch_wait';return true;}
     const selected=Number(r.s?.selectSkill?.());
     if(selected!==id){ST.lastReason='dungeon_finish_native_selector_mismatch';return true;}
+    if(!castBudgetOk()){ST.lastReason='cast_rate_cap';return false;}
     W.KVPV_PLAYER_ASK_AT=Date.now();
     ST.finishCursor=(ST.finishCursor+1)%5;
     r.c.combat(id); // through the existing native finish combat wrapper
@@ -6301,7 +6303,11 @@ __esmLocal317=repairPolling;
         ST.lastReason='watchdog_radial_recovery';actions.push('radial_waypoint');
       }else{
         actions.push('cast_attempt');
-        try{fastCast(r);}catch(error){ST.lastError=String(error?.message||error);actions.push('cast_error');}
+        try{fastCast(r,{recovering:true});}catch(error){ST.lastError=String(error?.message||error);actions.push('cast_error');}
+      }
+      if(!inBand&&tqCastBand(d,goal)&&eligible(target,scope)){
+        actions.push('recovery_cast_attempt');
+        try{fastCast(r,{recovering:true});}catch(error){ST.lastError=String(error?.message||error);actions.push('cast_error');}
       }
       if(repairPolling())actions.push('poll_repair');
       else try{tick();}catch(error){ST.lastError=String(error?.message||error);actions.push('tick_error');}
@@ -6356,11 +6362,11 @@ __esmLocal398=recoverFarRing;
   function centreBossKey(target){return String(identity(target)||'')+'/'+String(prop(target,'occ')??'');}
 
   function rememberCentreBoss(target,scope){
-    if(!target||!FAR_RING_SCOPES.includes(String(scope?.kind??'')))return;
+    if(!target||!FAR_RING_SCOPES.includes(String(scope?.effectiveKind??scope?.kind??'')))return;
     try{if(__callKVPV1(target)!==true)return;}catch(_){__getKVPV20()?.diagnostics?.record?.(_);return;}
     // Both towers accept any live monster as eligible. Never use a stray add
     // as the centre anchor, and never let an identity change re-arm the probe.
-    const kind=String(scope?.kind??'');
+    const kind=String(scope?.effectiveKind??scope?.kind??'');
     if(kind==='PHU'+'_VAN'||kind==='LINH'+'_LUNG'){
       const occ=Number(prop(target,'occ'));
       if(Number.isFinite(occ)&&occ>0&&typeof W._ft?._tY?.ins?.isBoss==='function'){
@@ -6377,13 +6383,13 @@ __esmLocal398=recoverFarRing;
     // TQ/LL/PV are now allowed: the recoil is bounded to 8ms in + 12ms out,
     // and the wave-scoped probe budget stays at one. The old blanket block
     // kept these maps stuck outside the client's detectable core range.
-    const kind=String(scope?.kind??'');
+    const kind=String(scope?.effectiveKind??scope?.kind??'');
     // Ma Than transform skills are cast from the 310 ring. Touching the boss
     // core while transformed made the actor walk into melee and stall the
     // skill sweep, so neither the post-boss tap nor the next-boss probe may
     // start while the form is active. The wave-scoped probe budget is kept
     // intact for when the form ends.
-    return !transforming()&&scope?.inside===true&&FAR_RING_SCOPES.includes(kind)&&
+    return !transforming()&&(scope?.inside===true||!!scope?.physical)&&FAR_RING_SCOPES.includes(kind)&&
       String(W._Ba?._rJ?._O$?.ins?.actorId??'')===actorId&&
       W._Ba?._rJ?._O$?.ins?.isDead!==true&&W.document?.hidden!==true&&
       W.KVPV_ENTRY_POLICY?.manual!==true&&!W.KVPV_EVENT_PRIORITY?.hold?.()&&
@@ -6394,7 +6400,7 @@ __esmLocal398=recoverFarRing;
     // Use the native floor counter that actually advances a wave, not the
     // derived scope.floor (which can flip between pendingFloor / progress+1 /
     // progress inside one Linh Lung wave and re-arm the probe mid-fight).
-    const kind=String(scope?.kind??'');
+    const kind=String(scope?.effectiveKind??scope?.kind??'');
     // Include the wave counter: the same TQ level can hold several waves, and
     // a stale core waypoint inherited across them used to walk the actor into
     // melee before the radial exit could run.
@@ -6407,7 +6413,7 @@ __esmLocal398=recoverFarRing;
     // Stable for the whole wave/floor. Boss identity is deliberately excluded:
     // Phù Văn can flip target generations while no boss is detected, which used
     // to reset the budget and start an endless in/out shuttle.
-    const kind=String(scope?.kind??'');
+    const kind=String(scope?.effectiveKind??scope?.kind??'');
     return 'probe/'+kind+'/'+scene()+'/'+centreWaveKey(scope);
   }
 
@@ -6434,10 +6440,13 @@ __esmLocal398=recoverFarRing;
     // waypoint on this tick instead of walking the transformed actor closer.
     const forceExit=options.forceExit===true||(transforming()&&ct.active&&ct.phase==='in');
     if(ct.active&&ct.key!==key){ct.active=false;ct.phase='idle';ct.key=null;ct.pos=null;ct.probe=false;}
-    const pos=options.pos||loc(target)||ST.lastBossPos,a=loc(r.a),goal=targetDistance();
+    const livePos=loc(target);
+    const pos=livePos||options.pos||ST.lastBossPos,a=loc(r.a),goal=targetDistance();
+    if(ct.active&&livePos)ct.pos={x:livePos.x,y:livePos.y}; // moving boss: refresh anchor
     if(!pos||!a||goal===null){ST.lastReason='centre_tap_no_position';return true;}
     const d=Math.hypot(a.x-pos.x,a.y-pos.y);
-    if(r.m?.running?.()===true&&!forceExit){
+    const tapTimedOut=ct.active&&((ct.phase==='in'&&Date.now()-ct.at>=CENTRE_TAP_IN_MS)||(ct.phase==='out'&&Date.now()-ct.at>=CENTRE_TAP_OUT_MS));
+    if(r.m?.running?.()===true&&!forceExit&&!tapTimedOut){
       // A native path can stay "running" on a blocked waypoint forever. With
       // the few-ms recoil, one far-ring tick of no progress is already enough
       // to stop it so the radial exit can be issued on the next tick.
@@ -6500,7 +6509,7 @@ __esmLocal398=recoverFarRing;
         // never re-synced and the client never advanced the wave.
         if(r.m?.running?.()!==true&&Date.now()-Number(ct.moveAt||0)>=CENTRE_TAP_REISSUE_MS){
           ct.moveAt=Date.now();
-          ST.ownMove=true;try{r.m.stop?.();r.m.moveTo(ct.pos.x,ct.pos.y);}finally{ST.ownMove=false;}
+          ST.ownMove=true;try{r.m.stop?.();r.m.moveTo(pos.x,pos.y);}finally{ST.ownMove=false;}
           ST.moves++;ST.lastMove=Date.now();
           ST.centreTapReissues=(Number(ST.centreTapReissues)||0)+1;
         }

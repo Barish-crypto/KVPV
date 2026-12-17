@@ -321,9 +321,15 @@ function stop() {
 }
 
 export function initialize() {
-  if (W.KVPV_BOT_MANAGER) return;
+  const stamp=String(W.KVPV_V1?.build??W.KVPV_V1?.id??'');
+  if (W.KVPV_BOT_MANAGER&&W.__KVPV_BOT_MANAGER_STAMP===stamp&&stamp!=='') return;
+  // Hot reload with a new build: stale leases/registry from the old bundle
+  // must not block the new one. Same-build re-init keeps live state.
+  if(W.KVPV_BOT_MANAGER&&stamp!==''){try{W.KVPV_BOT_MANAGER.stop?.();}catch(_){}leases.clear();}
+  W.__KVPV_BOT_MANAGER_STAMP=stamp;
   W.KVPV_BOT_MANAGER = Object.freeze({register, delegate, finish, revoke, status, stop,
-    tierOf, priorityOf, tiers, orderByTier, acquire, release, holder, canRun});
+    tierOf, priorityOf, tiers, orderByTier, acquire, release, holder, canRun,
+    buildStamp:stamp});
 }
 export {getKVPV_BOT_MANAGER} from '../api.mjs';
 export const api = Object.freeze({

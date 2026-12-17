@@ -6555,11 +6555,12 @@ export function initialize() {
     function start() {
       if (S.timer !== null) {
         S.enabled = true; S.adventure.enabled = true;
-        if (S.stageTimer === null || S.pendingTimer === null) {
+        if (S.stageTimer === null || S.pendingTimer === null || watchdogTimer === null) {
           const schedule = __getKVPV14()?.timers?.setInterval ?? W.setInterval;
           if (typeof schedule === 'function') {
             if (S.stageTimer === null) { S.stageTimer = schedule(tickStageFlow, 1000); S.stageReason = 'timer_restored'; }
             if (S.pendingTimer === null) S.pendingTimer = schedule(tickPending, 1000);
+            if (watchdogTimer === null) watchdogTimer = schedule(restartStalledTimer, 5000);
           }
         }
         return;
@@ -6914,7 +6915,7 @@ export function initialize() {
           return { redId, name: catalog?.name ?? '', route: String(catalog?.route ?? '') };
         });
         return {
-          enabled: S.enabled, timerActive: S.timer !== null, tickStalled,
+          enabled: S.enabled, timerActive: S.timer !== null, watchdogActive: watchdogTimer !== null, tickStalled,
           dispatchPolicy: 'red-dot dispatcher and native auto-stage run on independent timers',
           stageFlow: { running: S.stageTimer !== null, intervalMs: 1000, reason: S.stageReason, lastTickAt: S.lastStageTickAt },
           diagnosis: !S.enabled ? 'stopped' : S.timer === null ? 'dispatcher_timer_missing' : tickStalled ? 'dispatcher_tick_stalled' :

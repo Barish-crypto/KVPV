@@ -35,7 +35,7 @@ class CDP extends EventEmitter{
 
 }
 
-function gameURL(url){try{const u=new URL(url);return /^https?:$/.test(u.protocol)&&u.hostname==='play.choingay.vn'&&/^\/1046(?:\/|$)/.test(u.pathname);}catch(_){return false;}}
+function gameURL(url){try{const u=new URL(url);return u.protocol==='https:'&&u.hostname==='play.choingay.vn'&&/^\/1046(?:\/|$)/.test(u.pathname);}catch(_){return false;}}
 
 /* attachAll discovery without the `tabs` permission: chrome.debugger
  * .getTargets() already returns url+tabId for every page, including inactive
@@ -84,8 +84,9 @@ const KEY_BRIDGE=`(() => {
  const codes=['Digit1','Digit2','Digit3','Digit4','Digit5','KeyQ']; // no WSAD movement binding (Abigail, 2026-12-16)
  const held=new Set();
  const send=(type,code)=>{for(const f of document.querySelectorAll('iframe')){
-  let origin='*';try{origin=new URL(f.src).origin;}catch(_){}
-  try{f.contentWindow?.postMessage({__kvpvKey:1,type,code},origin);}catch(_){}
+  let u;try{u=new URL(f.src);}catch(_){continue;}
+  if(u.protocol!=='https:'||u.hostname!=='play.choingay.vn')continue;
+  try{f.contentWindow?.postMessage({__kvpvKey:1,type,code},u.origin);}catch(_){}
  }};
  window.addEventListener('keydown',e=>{
   if(!codes.includes(e.code)||e.repeat||held.has(e.code))return;
