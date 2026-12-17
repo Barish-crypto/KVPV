@@ -37,7 +37,7 @@ function pidAlive(pid){if(!Number.isSafeInteger(pid)||pid<1)return false;try{pro
 function acquireInstance(){
  try{const fd=fs.openSync(processLock,'wx');fs.writeFileSync(fd,process.pid+'@'+Date.now());fs.closeSync(fd);return true;}
  catch(e){if(e.code!=='EEXIST')throw e;
-  try{const parts=fs.readFileSync(processLock,'utf8').trim().split('@');const old=Number(parts[0]);const stale=Number(parts[1])>0&&Date.now()-Number(parts[1])>24*60*60*1000;if(pidAlive(old)&&!stale){writeStatus('already_running',`PID ${old}`);return false;}}catch(_){}
+  try{const parts=fs.readFileSync(processLock,'utf8').trim().split('@');const old=/^[1-9]\d*$/.test(parts[0])?Number(parts[0]):NaN;const stale=Number(parts[1])>0&&Date.now()-Number(parts[1])>24*60*60*1000;if(pidAlive(old)&&!stale){writeStatus('already_running',`PID ${old}`);return false;}}catch(_){}
   try{fs.unlinkSync(processLock);}catch(_){}
   try{const fd=fs.openSync(processLock,'wx');fs.writeFileSync(fd,process.pid+'@'+Date.now());fs.closeSync(fd);return true;}catch(_){return false;}
  }
@@ -96,6 +96,21 @@ function check(){
   if(!approval.approved){
     recordPending(root,{from:head,to:remote});
     writeStatus('pending_approval',`commit ${remote.slice(0,12)} đang chờ phê duyệt; chạy DUYET_CAP_NHAT.bat để duyệt, hoặc đặt KVPV_UPDATE_AUTO=1`);
+    return;
+  }
+  // Test the approved commit in a scratch worktree BEFORE merging it onto
+  // this machine (same gate as live/git-autoupdate.cjs).
+  try{
+    const scratch=path.join(stateDir,'scratch-'+remote.slice(0,12));
+    try{git(['worktree','remove','--force',scratch]);}catch(_){}
+    git(['worktree','add','--detach','--quiet',scratch,remote],{timeout:60000});
+    try{execFileSync(process.execPath,['--test','tests/logic/','tests/security/'],{cwd:scratch,encoding:'utf8',timeout:300000,maxBuffer:2*1024*1024,stdio:['ignore','pipe','pipe']});}
+    finally{try{git(['worktree','remove','--force',scratch]);}catch(_){}}
+  }catch(e){
+    const detail=String(e.stderr||e.message).slice(-800);
+    recordFailedUpdate(root,{sha:remote,reason:'pre-merge test: '+detail.slice(0,400)});
+    consumeApproval(root,remote);
+    writeStatus('quarantined',`${remote.slice(0,12)} test truoc merge fail, da quarantine; ${detail}`);
     return;
   }
   // While files are changing, the Native Host verification waits for this lock.

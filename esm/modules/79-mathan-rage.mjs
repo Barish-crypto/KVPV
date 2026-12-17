@@ -190,7 +190,7 @@ function publish(){
  try{
   if(!api)return;
   if(typeof W.KVPV_MATHAN_SUMMON?.status!=='function')W.KVPV_MATHAN_SUMMON=api;
-  if(W.KVPV_MATHAN_RAGE!==api)W.KVPV_MATHAN_RAGE=api;
+  if(W.KVPV_MATHAN_RAGE!==api&&(typeof W.KVPV_MATHAN_RAGE?.status!=='function'||W.KVPV_MATHAN_RAGE?._handoff?.()?.actor===owner))W.KVPV_MATHAN_RAGE=api;
  }catch(_){}
 }
 function stop(){
@@ -210,8 +210,7 @@ function start(){
 __esmLocal6=start;
 api={status,stop,start,sync:tick,_handoff:__captureESMFunction((__esmLocal7=(()=>({actor:owner,lastKey:S.lastKey,requests:S.requests,acks:S.acks,confirmed:S.confirmed}))),"_handoff")};
 S.timer=W.setInterval(()=>{tick().catch(e=>console.warn(TAG,e));},cfg.pollMs);
-W.KVPV_MATHAN_SUMMON=api;
-W.KVPV_MATHAN_RAGE=api;
+publish();
 console.info(TAG,'Đã cài bộ tự triệu hồi độc lập');
 status();
 })),""))();

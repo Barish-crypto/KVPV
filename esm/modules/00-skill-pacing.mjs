@@ -236,14 +236,14 @@ function bosslessStageWave(scope){
 }
 function maFarScope(scope=window.KVPV_FAR_SCOPE?.status?.()){
   if(bosslessStageWave(scope))return '';
-  const kind=String(scope?.kind??'');
+  const kind=String(scope?.effectiveKind??scope?.kind??'');
   return FAR_RING_SCOPES.includes(kind)?kind:'';
 }
 function maStillScope(scope=window.KVPV_FAR_SCOPE?.status?.()){
   // The standing ring is suspended during the melee trial; the scope itself
   // stays recognized so the orbit can guide the player to the closer band.
   if(farStandoffOff()||bosslessStageWave(scope))return '';
-  const kind=String(scope?.kind??'');
+  const kind=String(scope?.effectiveKind??scope?.kind??'');
   return stillScopes.includes(kind)?kind:'';
 }
 // All three far-ring scopes are deliberately immobile now: no orbit, no
@@ -321,7 +321,7 @@ function maGate(){
   // here and walk back to goal 310, ping-ponging the actor between 190 and 309
   // with isValidRange() still false. Release the lease and stay passive.
   const scope=window.KVPV_FAR_SCOPE?.status?.();
-  if(scope?.kind==='OUTSIDE'&&scope?.inside!==true&&
+  if((scope?.effectiveKind??scope?.kind)==='OUTSIDE'&&scope?.inside!==true&&!scope?.physical&&
      window.KVPV_TQ_AUTO_CONTROL?.status?.()?.requested===true&&
      !window.KVPV?.core?.scene?.status?.()?.owner){
     if(maOwned())maOwner(false);
@@ -422,7 +422,8 @@ function maMove(ctx,x,y){
   if(lane?.forceClaim&&lane.forceClaim('00-skill-pacing-orbit',70,'movement')!==true){
     orbit.reason='movement_lane_wait';return false;
   }
-  ctx.mover.moveTo(x,y);return true;
+  try{ctx.mover.moveTo(x,y);}finally{lane?.withdraw?.('00-skill-pacing-orbit','movement');}
+  return true;
 }
 function maFarArc(ctx,now,entry=false){
   const theta=Math.atan2(ctx.a.y-ctx.b.y,ctx.a.x-ctx.b.x);

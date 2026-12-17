@@ -149,9 +149,8 @@ function readControlDocument(root){
  const doc=JSON.parse(fs.readFileSync(file,'utf8'));
  if(doc?.schema!==1||!doc.actors||typeof doc.actors!=='object'||Array.isArray(doc.actors)||Object.keys(doc.actors).length>8)throw Error('Desktop controls file has an invalid schema');
  for(const [actor,profile]of Object.entries(doc.actors)){
-  if(!/^[1-9]\d{4,24}$/.test(actor))throw Error(`Desktop controls file contains an invalid actor key: ${actor.slice(0,32)}`);
-  const issue=profileValidationIssue(profile);
-  if(issue)throw Error(`Desktop controls file contains an invalid actor profile (${actor.slice(0,32)}: ${issue})`);
+  if(!/^[1-9]\d{4,24}$/.test(actor)){delete doc.actors[actor];continue;} // partial invalid: keep valid actors
+  if(profileValidationIssue(profile))delete doc.actors[actor];
  }
  return doc;
 }
@@ -180,6 +179,17 @@ function writeModuleControls(root,actor,modules,redDots,comboPolicy,selfInvincib
 
  const dir=path.join(root,'.kvpv-live'),file=path.join(dir,'desktop-controls.json');
  fs.mkdirSync(dir,{recursive:true});
+ const lockFile=file+'.lock';let lockFd=null;
+ for(let i=0;i<50&&lockFd===null;i++){try{lockFd=fs.openSync(lockFile,'wx');fs.writeFileSync(lockFd,String(process.pid));}
+  catch(e){if(e.code!=='EEXIST')throw e;
+   try{if(Date.now()-fs.statSync(lockFile).mtimeMs>30000)fs.unlinkSync(lockFile);}catch(_){}
+   const until=Date.now()+20;while(Date.now()<until){}}}
+ if(lockFd===null)throw Error('Desktop controls locked by another writer');
+ try{return writeModuleControlsLocked(root,actor,modules,redDots,comboPolicy,selfInvincibility,scopeLock);}
+ finally{try{fs.closeSync(lockFd);}catch(_){}try{fs.unlinkSync(lockFile);}catch(_){}}
+}
+function writeModuleControlsLocked(root,actor,modules,redDots,comboPolicy,selfInvincibility,scopeLock){
+ const dir=path.join(root,'.kvpv-live'),file=path.join(dir,'desktop-controls.json');
  const dirStat=fs.lstatSync(dir);if(!dirStat.isDirectory()||dirStat.isSymbolicLink())throw Error('Desktop controls directory must be a regular directory');
  const doc=readControlDocument(root);
  if(!Object.hasOwn(doc.actors,actor)&&Object.keys(doc.actors).length>=8)throw Error('At most 8 character profiles can be managed');

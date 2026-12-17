@@ -256,8 +256,7 @@ __esmLocal17=watchGlobal;
   
   function canDirectDuringPve(q = __getKVPV4()?.quickState?.()) {
     
-    if (q?.running !== true || ['entering', 'exiting', 'matching', 'result'].includes(q.step)) return false;
-    
+    if (q?.running !== true || q.owner === 'red-dot' || ['entering', 'exiting', 'matching', 'result'].includes(q.step)) return false;
     if (W._Ba?._rJ?._O$?.ins?.isDead === true) return false;
     
     if (__getKVPV3()?.activity?.().direct === true) return true;
@@ -279,7 +278,7 @@ __esmLocal21=canDirectDuringPve;
 
   
   function context(d) {
-    const q = __getKVPV4()?.quickState?.(); if (q?.running !== true) return false;
+    const q = __getKVPV4()?.quickState?.(); if (q?.running !== true || q.owner === 'red-dot') return false;
     
     if (['entering', 'exiting', 'matching', 'result'].includes(q.step)) return false;
     
@@ -313,7 +312,9 @@ __esmLocal22=context;
 __esmLocal23=evidence;
 
   
+  function retryDay(){return new Date(Date.now()+7*3600000).toISOString().slice(0,10);}
   function observe() {
+    if(S.retryDay!==retryDay()){S.retryDay=retryDay();S.retryCounts=new Map();}
     for (const [id, p] of S.pending) {
       try {
         
@@ -321,7 +322,7 @@ __esmLocal23=evidence;
         
         if (nativeAck || after !== null && after !== undefined && String(after) !== p.before) {
           
-          S.pending.delete(id); S.confirmed++; p.done?.();
+          S.pending.delete(id); S.confirmed++; S.retryCounts?.delete(id); p.done?.();
           
           if (p.legacy && p.restoreEnabled && !S.definitions.has(id)) S.v8?.toggle.call(S.v8.object, id, true);
           
@@ -459,9 +460,12 @@ __esmLocal31=tick;
   
   function stop() {
     S.enabled = false; if (S.timer !== null) (__getKVPV15()?.timers?.clearInterval ?? W.clearInterval)(S.timer); S.timer = null;
-    
+    // Restore what tick() mutated: captured definitions go back to the legacy
+    // queue with their enabled flag, pending ACKs are dropped, taken clears
+    // so a later start() re-arbitrates instead of assuming ownership.
+    try{for(const d of S.definitions.values())S.v8?.toggle?.call(S.v8.object,d.id,d.enabled===true);}catch(_){}
+    S.pending.clear(); S.taken=false; S.reason='stopped';
     for (const undo of S.hooks.reverse()) undo(); S.hooks = [];
-    
   }
 __esmLocal36=stop;
 

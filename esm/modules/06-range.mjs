@@ -135,7 +135,7 @@ export function initialize(){
     const actual=Number(get(target,'occ'));
 
 
-    const expected=['LINH'+'_LUNG','PHU'+'_VAN','TRU_TIEN'].includes(__getKVPV1()?.status?.().kind)&&__callKVPV0(target)?actual:stageOcc();
+    const expected=['LINH'+'_LUNG','PHU'+'_VAN','TRU_TIEN'].includes((__getKVPV1()?.status?.().effectiveKind??__getKVPV1()?.status?.().kind))&&__callKVPV0(target)?actual:stageOcc();
     if(expected===null || actual!==expected)return {ok:false,reason:'not_current_tianquan_boss'};
 
     if(typeof self.isValidTarget!=='function' || self.isValidTarget()!==true)
@@ -180,9 +180,10 @@ export function initialize(){
 __esmLocal3=qualifies;
 
 
-  function hooked(){
-
-    const result=source.apply(this,arguments);
+  let chainInstalled=false;
+  function hooked(next,self,args){
+    const result=next?next(...args):source.apply(this,arguments);
+    const selfRef=self??this;
 
     if(result===true){nativeOK++;return result;}
 
@@ -190,7 +191,7 @@ __esmLocal3=qualifies;
 
     try{
 
-      const q=qualifies(this);
+      const q=qualifies(selfRef);
 
       lastReason=q.reason;
 
@@ -209,9 +210,12 @@ __esmLocal4=hooked;
 
 
   function ensure(){
-
+    if(chainInstalled){
+      if(!W.KVPV_HOOK_CHAIN?.status?.(P,'isValidRange')?.some(e=>e.owner==='06-range'&&e.enabled))
+        throw Error('isValidRange chain entry missing');
+      return;
+    }
     if(P.isValidRange!==hooked){throw Error('isValidRange was replaced by another add-on; not overriding it');}
-
   }
 __esmLocal5=ensure;
 
@@ -240,7 +244,7 @@ __esmLocal5=ensure;
 
       bossPositionOverrideDisabled:!!position && positionStatus?.active===false,
 
-      hookAttached:P.isValidRange===hooked,extraOneUnitAllowed:overrides,
+      hookAttached:chainInstalled?!!W.KVPV_HOOK_CHAIN?.status?.(P,'isValidRange')?.some(e=>e.owner==='06-range'&&e.enabled):P.isValidRange===hooked,extraOneUnitAllowed:overrides,
 
       nativeAlreadyValid:nativeOK,notEligible:excluded,lastDistance,lastTarget,lastReason,lastError,
 
@@ -260,7 +264,8 @@ __esmLocal7=status;
 
     stopped=true;enabled=false;
 
-    if(P.isValidRange===hooked){
+    if(chainInstalled){W.KVPV_HOOK_CHAIN?.remove?.(P,'isValidRange','06-range');chainInstalled=false;}
+    else if(P.isValidRange===hooked){
 
       if(ownDescriptor)Object.defineProperty(P,'isValidRange',ownDescriptor);
 
@@ -296,7 +301,9 @@ enabled=!!v&&!stopped;try{if(pos && pos===__getKVPV0()){if(enabled)pos.enable(fa
 
     pos?.enable?.(false);
 
-    Object.defineProperty(P,'isValidRange',{value:hooked,writable:true,enumerable:!!ownDescriptor?.enumerable,configurable:true});
+    const token=W.KVPV_HOOK_CHAIN?.install?.(P,'isValidRange','06-range',hooked);
+    if(token)chainInstalled=true;
+    else Object.defineProperty(P,'isValidRange',{value:hooked,writable:true,enumerable:!!ownDescriptor?.enumerable,configurable:true});
 
     ensure();W[name]=api;
 

@@ -254,7 +254,8 @@ function createBridgeServer(opts = {}) {
 
   function journal(kind, payload, actor) {
     const entry = { t: new Date(now()).toISOString(), kind, actorHash: hashActor(actor), payload: scrub(payload || {}) };
-    try { fs.appendFileSync(journalFile, JSON.stringify(entry) + '\n'); } catch (_) {}
+    try { if (fs.existsSync(journalFile) && fs.statSync(journalFile).size > 1048576) fs.renameSync(journalFile, journalFile + '.old');
+      fs.appendFileSync(journalFile, JSON.stringify(entry) + '\n'); } catch (_) {}
     return entry;
   }
 
@@ -344,7 +345,7 @@ function createBridgeServer(opts = {}) {
   }
 
   function sendJson(res, status, body) {
-    res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Security-Policy': "default-src 'none'", 'X-Content-Type-Options': 'nosniff' });
     res.end(JSON.stringify(body));
   }
 
@@ -453,6 +454,7 @@ function createBridgeServer(opts = {}) {
 
       // Auth on every route, health included. Lockout is per source address
       // and a correct token is never locked out by someone else's failures.
+      if (url.searchParams.has('token')) return sendJson(res, 400, { ok: false, error: 'token_in_query_forbidden' });
       const presented = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
       const source = String(req.socket?.remoteAddress || 'unknown');
       if (!tokenMatches(presented, currentToken())) {
@@ -571,7 +573,7 @@ if (require.main === module) {
   let bind;
   try { bind = resolveBind(env); } catch (e) { console.error('[KVPV Bridge] ' + e.message); process.exit(1); }
   const { token, created, file } = loadOrCreateToken(ROOT);
-  const bridge = createBridgeServer({ bind, token });
+  const bridge = createBridgeServer({ bind }); // no fixed token: rotate-token hot-reloads
   bridge.listen().then(addr => {
     console.log(`[KVPV Bridge] http://${addr.address}:${addr.port} (bind ${bind}, raw input ${env.KVPV_BRIDGE_RAW_INPUT === '1' ? 'BAT' : 'TAT'})`);
     if (created) {

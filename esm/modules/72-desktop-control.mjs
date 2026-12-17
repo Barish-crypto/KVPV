@@ -253,7 +253,8 @@ __esmLocal10=receive;
   // still well inside the 15s rearm cooldown.
   if(Date.now()-(rearmCheckedAt.get(file)||0)<REARM_CHECK_MS)return false;
   rearmCheckedAt.set(file,Date.now());
-  const stopped=apis.some(api=>{if(typeof api?.start!=='function')return false;try{return api.status?.()?.enabled===false;}catch(_){return false;}});
+  const stopped=apis.some(api=>{try{const st=api?.status?.();if(!st)return false;
+   return st.enabled===false||st.running===false||st.timerActive===false||st.timer===false;}catch(_){return false;}});
   if(stopped)rearmAt.set(file,Date.now());
   return stopped;
  }
@@ -262,7 +263,7 @@ __esmLocal10=receive;
   let mode=null;try{mode=W.KVPV_MODE?.status?.(false);}catch(_){return false;}
   if(!mode||String(mode.mode??'OFF')!=='OFF'||mode.pendingTianQuanMode||mode.autoMaintain||mode.actorValid===false)return false;
   const scope=W.KVPV_FAR_SCOPE?.status?.();
-  if(!FAR_RING_KINDS.includes(String(scope?.kind??''))||scope?.inside!==true)return false;
+  if(!FAR_RING_KINDS.includes(String(scope?.effectiveKind??scope?.kind??''))||(scope?.inside!==true&&!scope?.physical))return false;
   const history=Array.isArray(mode.history)?mode.history:[];
   const last=[...history].reverse().find(entry=>entry?.event==='STOP');
   if(!RESTART_STOP.test(String(last?.detail??'')))return false;
@@ -355,8 +356,13 @@ __esmLocal10=receive;
    if(Array.isArray(previous)&&previous.length===apis.length&&previous.every((api,index)=>api===apis[index])&&states.get(file)===on){
     if(on&&(modeNeedsRestart(file,apis[0])||selfStopped(file,apis))){
      operation='restart '+file;
+     let restarted=false;
      for(let i=0;i<apis.length;i++){if(typeof apis[i].start!=='function')continue;
-      try{apis[i].start();}catch(e){startErrors.push({file,module:names[i],error:String(e?.message??e)});}}
+      try{apis[i].start();restarted=true;}catch(e){startErrors.push({file,module:names[i],error:String(e?.message??e)});}}
+     if(!restarted){ // no-start module self-stopped: reinstall via installer
+      const install=W.__KVPV_CONTROL_INSTALLERS?.[file];
+      if(typeof install==='function'){try{install();targets.delete(file);states.set(file,false);}catch(e){startErrors.push({file,module:names[0],error:'reinstall: '+String(e?.message??e)});}}
+     }
     }
     continue;
    }

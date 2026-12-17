@@ -26,7 +26,11 @@ check('cargo (build Rust/WASM)', !!cargo, cargo || 'không thấy cargo', 'Cài 
 
 try {
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'MANIFEST.json'), 'utf8'));
-  check('Bundle trên đĩa', !!manifest.buildId, 'FULL ' + manifest.buildId + ' · ESM ' + (manifest.extension?.buildId || '?'),
+  const crypto = require('node:crypto');
+  const sha = f => crypto.createHash('sha256').update(fs.readFileSync(path.join(ROOT, f))).digest('hex');
+  const okFull = sha('KVPV_V1_FULL.js') === manifest.sha256;
+  const okEsm = sha('KVPV_V1_ESM.js') === manifest.extension?.sha256;
+  check('Bundle trên đĩa', okFull && okEsm, 'FULL ' + manifest.buildId + (okFull ? ' sha OK' : ' sha LỆCH') + ' · ESM ' + (manifest.extension?.buildId || '?') + (okEsm ? ' sha OK' : ' sha LỆCH'),
     'Chạy: npm run build');
 } catch (e) { check('Bundle trên đĩa', false, e.message, 'Chạy: npm run build'); }
 

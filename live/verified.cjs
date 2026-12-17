@@ -47,7 +47,7 @@ function cached(root,digest=sourceDigest(root)){
   if(r.digest!==digest)return null;const artifact=readArtifact(root);
 
   const extension=readExtensionArtifact(root);
-  return artifact.sha256===r.sha256&&artifact.build===r.build&&extension.build===r.extensionBuild?artifact:null;
+  return artifact.sha256===r.sha256&&artifact.build===r.build&&extension.build===r.extensionBuild&&extension.sha256===r.extensionSha256?artifact:null;
 
  }catch(_){return null;}
 
@@ -61,7 +61,7 @@ function record(root,digest){
 
  const tmp=path.join(dir,'verified-'+process.pid+'.tmp');
 
- fs.writeFileSync(tmp,JSON.stringify({digest,build:artifact.build,sha256:artifact.sha256,extensionBuild:extension.build,verifiedAt:Date.now()}));
+ fs.writeFileSync(tmp,JSON.stringify({digest,build:artifact.build,sha256:artifact.sha256,extensionBuild:extension.build,extensionSha256:extension.sha256,verifiedAt:Date.now()}));
 
  fs.renameSync(tmp,path.join(dir,'verified.json'));return artifact;
 

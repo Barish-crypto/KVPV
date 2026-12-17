@@ -111,7 +111,7 @@ export function createCombatDispatcher({now=Date.now,context=()=>'',settleMs=250
     if(typeof sender!=='string'||!/^[a-z0-9._-]{1,64}$/i.test(sender)||
        !Number.isSafeInteger(priority)||priority<0||priority>100||
        !['player','companion','movement','manual','speed'].includes(channel))
-      throw new TypeError('Invalid combat sender claim');
+      return false; // fail-closed
     refreshContext();
     const at=now(),lane=laneFor(channel);select(lane,at);const previous=lane.candidates.get(sender);
     lane.candidates.set(sender,{priority,firstSeen:previous?.priority===priority?previous.firstSeen:at,expiresAt:at+ttlMs});
@@ -128,7 +128,7 @@ export function createCombatDispatcher({now=Date.now,context=()=>'',settleMs=250
     if(typeof sender!=='string'||!/^[a-z0-9._-]{1,64}$/i.test(sender)||
        !Number.isSafeInteger(priority)||priority<0||priority>100||
        !['player','companion','movement','manual','speed'].includes(channel))
-      throw new TypeError('Invalid combat sender claim');
+      return false; // fail-closed
     refreshContext();
     const at=now(),lane=laneFor(channel);select(lane,at);const previous=lane.candidates.get(sender);
     lane.candidates.set(sender,{priority,firstSeen:previous?.priority===priority?previous.firstSeen:at,expiresAt:at+ttlMs});
@@ -141,7 +141,7 @@ export function createCombatDispatcher({now=Date.now,context=()=>'',settleMs=250
 
   function withdraw(sender,channel='player'){
     if(typeof sender!=='string'||!['player','companion','movement','manual','speed'].includes(channel))
-      throw new TypeError('Invalid combat sender withdrawal');
+      return false; // fail-closed
     refreshContext();
     const lane=lanes.get(channel);
     if(!lane)return false;
