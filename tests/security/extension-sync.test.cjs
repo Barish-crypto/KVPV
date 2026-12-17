@@ -71,6 +71,32 @@ test('attachAll candidates from debugger targets (inactive alt tab found)', () =
     { type: 'page', url: 'https://play.choingay.vn/1046' }
   ];
   assert.deepEqual(gameTabCandidates(targets), [1, 2]);
+  const many = Array.from({ length: 9 }, (_, i) => ({ type: 'page', tabId: i + 1, url: 'https://play.choingay.vn/1046', attached: i === 7 }));
+  assert.deepEqual(gameTabCandidates(many), [8, 1, 2, 3], 'cap 4 tabs, already-attached first');
+  assert.equal(gameTabCandidates(many, 32).length, 9);
+});
+
+test('duplicate same-actor tab never receives FULL (claim before inject)', async () => {
+  const mk = (sid) => {
+    const cdp = { on() {}, async send() { return {}; } };
+    const bridge = new GameBridge(cdp, () => {});
+    const context = { sessionId: sid, id: 1, uniqueId: sid + 'u', auxData: { frameId: 'f', isDefault: true } };
+    bridge.contexts.set(sid + '/1', context);
+    bridge.injected = 0;
+    bridge.evaluate = async (ctx, expr) => {
+      if (String(expr).includes('KVPV_LIVE_FULL')) { bridge.injected++; return { ready: true, loaded: 'c'.repeat(12) }; }
+      return { ready: true, actor: '98765', hasRuntime: false, loaded: null, runtimeModules: null };
+    };
+    return { bridge, context };
+  };
+  const payload = { build: 'c'.repeat(12), full: 'window.KVPV_V1={};', modules: [] };
+  const a = mk('sa'), b = mk('sb');
+  const pa = a.bridge.scanContext(a.context, 'sa/1', payload, [], '');
+  await new Promise((r) => setTimeout(r, 50)); // a claimed actor, injection queued/deferred
+  await b.bridge.scanContext(b.context, 'sb/1', payload, [], '');
+  assert.equal(b.bridge.injected, 0, 'duplicate tab got no FULL');
+  await pa;
+  assert.equal(a.bridge.injected, 1, 'first tab injected once through the gate');
 });
 
 test('build mismatch reloads tab once to re-inject (no manual F5, no loop)', async () => {
@@ -99,7 +125,7 @@ test('host emits on update and watches disk build (source contract)', () => {
   assert.match(host, /disk!==current\.build[\s\S]{0,200}build\(\)/, 'disk build change -> emit');
   assert.match(host, /type:'syncState'/, 'sync visibility message');
   const bg = fs.readFileSync(path.join(__dirname, '../../edge-addon/background.js'), 'utf8');
-  assert.match(bg, /gameTabCandidates\(await withTimeout\(chrome\.debugger\.getTargets\(\),5000,'getTargets'\)\)/);
+  assert.match(bg, /gameTabCandidates\(targets,32\)/);
   assert.match(bg, /setBadgeText/);
 });
 

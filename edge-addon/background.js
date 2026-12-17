@@ -8,7 +8,7 @@ importScripts('core.js','input-click.js');
  * A 2 s pump halves the remaining CDP probes per tab without delaying anything
  * user-visible (profiles still arrive immediately when the host emits them).
  * A frozen tab must not hold the shared pump until the 12 s CDP timeout. */
-const PUMP_INTERVAL_MS=2000,PUMP_TAB_TIMEOUT_MS=3000,PROFILE_PUMP_DEBOUNCE_MS=250,NATIVE_SILENT_MS=90000;
+const PUMP_INTERVAL_MS=4000,PUMP_TAB_TIMEOUT_MS=3000,PROFILE_PUMP_DEBOUNCE_MS=250,NATIVE_SILENT_MS=90000;
 
 const tabs=new Map(),desiredTabs=new Set(),core=self.KVPV_EDGE_CORE;
 
@@ -49,7 +49,7 @@ class Adapter{
 
 function withTimeout(task,ms,label){let t=null;return Promise.race([task,new Promise((_,rej)=>{t=setTimeout(()=>rej(Error(label+' timeout')),ms);})]).finally(()=>clearTimeout(t));}
 function tabBuilds(entry){try{return entry?.bridge?.statusBuilds?.()||[];}catch(_){return [];}}
-function report(tab){return {nativeState,build:payload?.build||null,commit:payload?.commit||syncState?.commit||'',diskBuild:syncState?.diskBuild||payload?.build||null,
+function report(tab){return {extVersion:chrome.runtime.getManifest().version,coreStamp:core.stamp||'',nativeState,build:payload?.build||null,commit:payload?.commit||syncState?.commit||'',diskBuild:syncState?.diskBuild||payload?.build||null,
  pending:syncState?.pending||null,failed:syncState?.failed||null,
  runningBuilds:tabBuilds(tab),
  allTabs:Array.from(tabs,([tabId,entry])=>({tabId,reason:entry.reason,runningBuilds:tabBuilds(entry)})),
@@ -81,15 +81,14 @@ async function restoreDesiredTabs(){
   if(restorePromise)return restorePromise;
   restorePromise=(async()=>{
     await desiredTabsReady;
-    const results=await Promise.allSettled([...desiredTabs].map(async tabId=>{
-      try{await chrome.tabs.get(tabId);}catch(_){desiredTabs.delete(tabId);return;}
+    for(const tabId of [...desiredTabs].slice(0,4)){
+      try{await chrome.tabs.get(tabId);}catch(_){desiredTabs.delete(tabId);continue;}
       let info=null;
-      try{info=(await chrome.debugger.getTargets()).find(t=>t.tabId===tabId&&t.type==='page');}catch(_){return;}
-      if(!info||!core.gameURL(info.url))return;
-      if(!tabs.has(tabId))await attach(tabId);
+      try{info=(await chrome.debugger.getTargets()).find(t=>t.tabId===tabId&&t.type==='page');}catch(_){continue;}
+      if(!info||!core.gameURL(info.url))continue;
+      if(!tabs.has(tabId)){try{await attach(tabId);}catch(e){console.warn('Auto-attach tab failed: '+String(e.message||e));}}
       else connect();
-    }));
-    for(const result of results)if(result.status==='rejected')console.warn('Auto-attach tab failed: '+String(result.reason?.message||result.reason));
+    }
     if(!tabs.size&&attachConsent){
       // Browser restart gives the restored game tab a new id; the persisted
       // ids are dead. Prior attach was the consent, so rediscover game tabs.
@@ -224,12 +223,14 @@ async function receive(m){
 
     if(!Number.isInteger(m.chunks)||m.chunks<1||m.chunks>128||!Number.isInteger(m.bytes)||m.bytes<1||m.bytes>16000000||!/^[a-f0-9]{64}$/.test(m.sha256)||!/^[a-f0-9]{12}$/.test(m.build)||(m.commit!==undefined&&m.commit!==''&&!/^[a-f0-9]{7,40}$/.test(m.commit))||m.actor!==null&&!(typeof m.actor==='string'&&/^[1-9]\d{4,24}$/.test(m.actor))||!Array.isArray(m.modules)||m.modules.length>128||m.modules.some(file=>typeof file!=='string'))throw Error('Manifest không hợp lệ');
 
+    if(m.actor===null&&payload&&payload.build===m.build&&payload.sha256===m.sha256){transfer={skip:true,sha256:m.sha256};return;}
     transfer={...m,parts:[],received:0};return;
 
   }
 
   if(m.type==='chunk'){
 
+    if(transfer?.skip)return;
     if(!transfer||m.index!==transfer.parts.length||m.sha256!==transfer.sha256||typeof m.data!=='string'||m.data.length>180000)throw Error('Thứ tự gói không hợp lệ');
 
     const part=Uint8Array.from(atob(m.data),c=>c.charCodeAt(0));transfer.parts.push(part);transfer.received+=part.length;
@@ -240,7 +241,8 @@ async function receive(m){
 
   if(m.type==='end'){
 
-    const t=transfer;transfer=null;if(!t||m.sha256!==t.sha256||t.parts.length!==t.chunks||t.received!==t.bytes)throw Error('FULL nhận thiếu');
+    const t=transfer;transfer=null;if(t?.skip){if(profilesReady)schedulePump();return;}
+    if(!t||m.sha256!==t.sha256||t.parts.length!==t.chunks||t.received!==t.bytes)throw Error('FULL nhận thiếu');
 
     const bytes=new Uint8Array(t.bytes);let at=0;for(const part of t.parts){bytes.set(part,at);at+=part.length;}
 
@@ -248,7 +250,7 @@ async function receive(m){
 
     if(digest!==t.sha256)throw Error('FULL sai hash');
 
-    const received={build:t.build,commit:t.commit||'',full:new TextDecoder('utf-8',{fatal:true}).decode(bytes),modules:t.modules};
+    const received={build:t.build,sha256:t.sha256,commit:t.commit||'',full:new TextDecoder('utf-8',{fatal:true}).decode(bytes),modules:t.modules};
     if(t.actor===null)payload={...received,byActor:new Map()};
     else if(payload)payload.byActor.set(t.actor,received);
     else throw Error('Thiếu FULL nền trước bundle nhân vật');
@@ -285,7 +287,7 @@ async function pump(){
         if(!core.gameURL(url)){await detach(tabId);return;}
         entry.adapter.url=url;await entry.bridge.sync(snapshot,desktopControls);
       }catch(e){entry.reason=String(e.message||e).slice(0,300);}})(),PUMP_TAB_TIMEOUT_MS);
-      if(i<entries.length-1)await new Promise(r=>setTimeout(r,400));
+      if(i<entries.length-1)await new Promise(r=>setTimeout(r,800));
     }
 
     // Duplicate same-actor tabs double every poller/scan and fight over
@@ -314,26 +316,36 @@ async function pump(){
 async function detach(tabId,forget=false){await desiredTabsReady;desiredTabs.delete(tabId);if(forget&&!desiredTabs.size)attachConsent=false;await persistDesiredTabs();tabs.get(tabId)?.input?.setEnabled(false);tabs.delete(tabId);await chrome.debugger.detach({tabId}).catch(()=>{});if(!tabs.size){disconnectNative();nativeState='Đã ngắt đồng bộ';}}
 
 function attachAll(){
-  // Non-blocking: return progress immediately, attach sequentially in the
-  // background. Awaiting 4-parallel attaches + parallel FULL injection
-  // froze the popup and every game tab (Abigail live 2026-12-17).
+  // Attach ONLY, lightweight: cap 4 tabs, skip already-attached instantly,
+  // per-tab status+timeout, and defer the pump (FULL injection is gated
+  // globally in core: one tab at a time, idle slice). Awaiting parallel
+  // attaches + parallel FULL injection froze the popup and every game tab
+  // (Abigail live 2026-12-17); sequential attach alone still froze because
+  // the pump then injected 4.3 MB FULL tab after tab with no idle gap.
   if(attachAllPromise)return {...report(null),reason:'Đang gắn tab game… '+(attachAllState?attachAllState.done+'/'+attachAllState.total:'')};
-  attachAllState={running:true,done:0,total:0,attached:0,failed:0,current:null,reason:'Đang tìm tab game…'};
+  attachAllState={running:true,done:0,total:0,attached:0,failed:0,skipped:0,current:null,tabs:[],reason:'Đang tìm tab game…'};
   attachAllPromise=(async()=>{
     pumpSuppressed++;
     try{
-      const candidates=core.gameTabCandidates(await withTimeout(chrome.debugger.getTargets(),5000,'getTargets'));
-      attachAllState.total=candidates.length;
-      for(const tabId of candidates){
-        attachAllState.current=tabId;
-        attachAllState.reason='Đang gắn tab '+tabId+' ('+(attachAllState.done+1)+'/'+candidates.length+')…';
-        try{await attach(tabId);attachAllState.attached++;}catch(e){attachAllState.failed++;console.warn('attachAll tab '+tabId+': '+String(e.message||e));}
+      const targets=await withTimeout(chrome.debugger.getTargets(),5000,'getTargets');
+      const all=core.gameTabCandidates(targets,32),candidates=all.slice(0,4);
+      attachAllState.total=candidates.length;attachAllState.skipped=Math.max(0,all.length-candidates.length);
+      attachAllState.tabs=candidates.map(tabId=>({tabId,state:tabs.has(tabId)?'already':'pending',reason:tabs.has(tabId)?'đã gắn từ trước':''}));
+      for(const row of attachAllState.tabs){
+        attachAllState.current=row.tabId;
+        attachAllState.reason='Đang gắn tab '+row.tabId+' ('+(attachAllState.done+1)+'/'+candidates.length+')…';
+        if(row.state==='already'){attachAllState.attached++;}
+        else{
+          row.state='attaching';const t0=Date.now();
+          try{await withTimeout(attach(row.tabId),10000,'attach tab '+row.tabId);row.state='attached';row.ms=Date.now()-t0;attachAllState.attached++;}
+          catch(e){row.state='failed';row.ms=Date.now()-t0;row.reason=String(e.message||e).slice(0,160);attachAllState.failed++;console.warn('attachAll tab '+row.tabId+': '+row.reason);}
+        }
         attachAllState.done++;
         if(attachAllState.done<candidates.length)await new Promise(r=>setTimeout(r,600));
       }
-      attachAllState.reason=candidates.length?'Đã gắn '+attachAllState.attached+'/'+candidates.length+' tab game'+(attachAllState.failed?' · '+attachAllState.failed+' tab chưa gắn được':'')+'; chờ app nhận diện acc.':'Không tìm thấy tab Kiếm Vũ Phong Vân đang mở.';
+      attachAllState.reason=candidates.length?'Đã gắn '+attachAllState.attached+'/'+candidates.length+' tab game'+(attachAllState.failed?' · '+attachAllState.failed+' tab chưa gắn được':'')+(attachAllState.skipped?' · bỏ qua '+attachAllState.skipped+' tab thừa (trần 4)':'')+'; nạp code giãn nhịp từng tab.':'Không tìm thấy tab Kiếm Vũ Phong Vân đang mở.';
     }catch(e){attachAllState.reason='Lỗi gắn tab: '+String(e.message||e);}
-    finally{attachAllState.running=false;attachAllState.current=null;pumpSuppressed--;attachAllPromise=null;if(payload&&profilesReady)schedulePump(0);}
+    finally{attachAllState.running=false;attachAllState.current=null;pumpSuppressed--;attachAllPromise=null;if(payload&&profilesReady)schedulePump(2500);}
   })();
   return {...report(null),reason:attachAllState.reason};
 }
@@ -374,11 +386,13 @@ chrome.runtime.onMessage.addListener((m,sender,reply)=>{
     if(m.type==='attachAll')return attachAll();
 
     if(m.type==='moduleMonitor'){
-      const settled=await Promise.allSettled(Array.from(tabs.entries()).map(async([id,entry])=>{
-        if(!entry?.bridge)return null;
-        const info=await bounded(entry.bridge.moduleMonitor(),3000);return info?{tabId:id,...info}:null;
-      }));
-      return {rows:settled.map(r=>r.status==='fulfilled'?r.value:null).filter(Boolean)};
+      const rows=[];
+      for(const [id,entry] of tabs){
+        if(!entry?.bridge)continue;
+        const info=await bounded(entry.bridge.moduleMonitor().catch(()=>null),3000);
+        if(info)rows.push({tabId:id,...info});
+      }
+      return {rows};
     }
 
     if(!Number.isInteger(m.tabId))throw Error('Tab không hợp lệ');

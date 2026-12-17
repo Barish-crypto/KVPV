@@ -47,3 +47,24 @@ test('attach-all is non-blocking sequential with progress and timeouts', () => {
   assert.match(bg, /Sequential \+ staggered/);
   assert.match(popup, /attachAll\.running/);
 });
+
+test('attach truly lightweight: cap, inject gate, no popup polling storm, build visible', () => {
+  const bg = read('edge-addon/background.js');
+  const popup = read('edge-addon/popup.js');
+  const html = read('edge-addon/popup.html');
+  const core = read('live/core.cjs');
+  assert.match(core, /MAX_GAME_TABS=4/);
+  assert.match(core, /INJECT_GAP_MS=4000/);
+  assert.match(core, /claimActor\(String\(state\.actor\),key\)/);
+  assert.match(core, /queueInjection/);
+  assert.match(core, /monitorCache/);
+  assert.match(bg, /all\.slice\(0,4\)/);
+  assert.match(bg, /state:tabs\.has\(tabId\)\?'already':'pending'/);
+  assert.match(bg, /schedulePump\(2500\)/);
+  assert.match(bg, /extVersion:chrome\.runtime\.getManifest\(\)\.version/);
+  assert.match(html, /id="buildLine"/);
+  assert.match(popup, /buildLine\.textContent='Extension v'/);
+  assert.match(popup, /lastMonitorAt>=15000/);
+  assert.doesNotMatch(popup, /setInterval[\s\S]{0,400}runTruTien/);
+  assert.equal(JSON.parse(read('edge-addon/manifest.json')).version, '1.0.1');
+});

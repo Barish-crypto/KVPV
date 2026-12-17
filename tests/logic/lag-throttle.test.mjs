@@ -17,9 +17,9 @@ test('sync probe/topology throttled, epoch forces immediate probe',()=>{
   assert.match(s,/!W\.__KVPV_LIVE_BUILD&&Array\.isArray\(W\.__KVPV_RUNTIME_MODULE_SET\)/);
 });
 
-test('host relay 3s, popup monitor 3s, far-scope cache 50ms',()=>{
+test('host relay 3s, popup status 2s + monitor 15s, far-scope cache 50ms',()=>{
   assert.match(read('edge-addon/native/host.cjs'),/\}\},3000\);/);
-  assert.match(read('edge-addon/popup.js'),/\},3000\);/);
+  assert.match(read('edge-addon/popup.js'),/lastMonitorAt>=15000/);
   assert.match(read('esm/modules/00-far-scope.mjs'),/now-statusCacheAt<50/);
 });
 

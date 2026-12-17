@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "KVPV — Đồng bộ tab game",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "minimum_chrome_version": "125",
   "description": "Nạp và đồng bộ bundle KVPV V1 Full đã xác minh vào tab Kiếm Vũ Phong Vân đang mở.",
   "permissions": [
