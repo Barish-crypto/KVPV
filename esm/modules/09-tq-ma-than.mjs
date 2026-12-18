@@ -141,7 +141,7 @@ __esmLocal3=stop;
     function start() {
         if (S.enabled === true) return status();
         S.enabled = true;
-        if (S.timer == null) S.timer = W.setInterval(tick, 100);
+        if (S.timer == null) S.timer = (W.KVPV_V1?.timers?.setInterval??W.setInterval)(tick, 100);
         try { W._Sa?.notify?.on?.(5827, S, tick); } catch (_) {}
         return status();
     }
@@ -186,7 +186,7 @@ __esmLocal3=stop;
 __esmLocal4=status;
 
     W.KVPV_TQ_MA_THAN = Object.freeze({ status, tick, start, stop, _handoff: __captureESMFunction((__esmLocal5=(() => ({ actor, lastAt: S.lastAt, pending: S.pending, lastStrength: S.lastStrength, requests: S.requests, ackTimeouts: S.ackTimeouts }))),"_handoff") });
-    S.timer = W.setInterval(tick, 100);
+    S.timer = (W.KVPV_V1?.timers?.setInterval??W.setInterval)(tick, 100);
     try { W._Sa?.notify?.on?.(5827, S, tick); } catch (_) {}
     tick();
 })),""))();

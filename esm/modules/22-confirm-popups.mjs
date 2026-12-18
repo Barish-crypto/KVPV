@@ -85,7 +85,7 @@ export function initialize(){
 
     generations:new Map(carry?.actor===actor?carry.generations:[]),seen:new Map(carry?.actor===actor?carry.seen:[]),
 
-    requests:carry?.actor===actor?carry.requests:0,skipCache:new Map(),reason:'starting',lastError:'',skipped:[],history:[],
+    requests:carry?.actor===actor?carry.requests:0,skipCache:new Map(),closeSeen:new Map(),reason:'starting',lastError:'',skipped:[],history:[],
     disconnectAuto:carry?.actor===actor?carry.disconnectAuto!==false:true};
 
   const ui=__captureESMFunction((__esmLocal1=(()=>W._ft?._Y4n?.ins)),"ui");
@@ -109,7 +109,13 @@ export function initialize(){
 __esmLocal5=detach;
 
 
-  function schedule(){if(!S.enabled||S.soon!==null)return;S.soon=(__getKVPV1()?.timers?.setTimeout??W.setTimeout)(__captureESMFunction((__esmLocal7=(()=>{S.soon=null;tick();})),""),0);}
+  // Freeze guard (Abigail 2026-12-18, tab treo luon): schedule(0) plus a
+  // close branch whose panel re-opens (or whose close() is a no-op) is an
+  // unbounded 0ms tick loop on the game main thread. Floor the wake at
+  // 50ms and rate-limit repeat closes of the same panel to 1/s; the 200ms
+  // poll still catches a genuinely re-opened panel.
+  function mayClose(id){const now=Date.now();if(now-(S.closeSeen.get(id)||0)<1000)return false;S.closeSeen.set(id,now);if(S.closeSeen.size>200)S.closeSeen.delete(S.closeSeen.keys().next().value);return true;}
+  function schedule(){if(!S.enabled||S.soon!==null)return;S.soon=(__getKVPV1()?.timers?.setTimeout??W.setTimeout)(__captureESMFunction((__esmLocal7=(()=>{S.soon=null;tick();})),""),50);}
 __esmLocal6=schedule;
 
 
@@ -139,7 +145,7 @@ __esmLocal8=attach;
 
     
 
-    if(manager?.isOpened?.(118)===true&&typeof manager.close==='function'&&!(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))){
+    if(manager?.isOpened?.(118)===true&&mayClose(118)&&typeof manager.close==='function'&&!(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))){
 
       manager.close(118);S.requests++;S.reason='first_recharge_closed';
 
@@ -157,7 +163,7 @@ __esmLocal8=attach;
     // congratulation panel 212: close explicitly, respecting user UI.
     if(typeof manager?.close==='function'&&!(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)))
       for(const id of [31,212,96]){
-        if(manager.isOpened?.(id)!==true)continue;
+        if(manager.isOpened?.(id)!==true||!mayClose(id))continue;
         const panel=manager.getPanelById?.(id)||manager.getDialogById?.(id);
         if(id===31&&typeof W._Ba?._s6t?._XWn==='function'&&!(panel instanceof W._Ba._s6t._XWn))continue;
         if(id===96&&typeof W._Ba?._d6t?._MBn==='function'&&!(panel instanceof W._Ba._d6t._MBn))continue;
@@ -176,7 +182,7 @@ __esmLocal8=attach;
 
         const panel=manager.getDialogById?.(id)||manager.getPanelById?.(id);
 
-        if(!quickBuyClasses.some(__captureESMFunction((__esmLocal12=(c=>panel instanceof c)),""))||!panel.parent||panel.visible===false)continue;
+        if(!quickBuyClasses.some(__captureESMFunction((__esmLocal12=(c=>panel instanceof c)),""))||!panel.parent||panel.visible===false||!mayClose(id))continue;
 
         manager.close(id);S.requests++;S.reason='quick_buy_closed';
 

@@ -327,7 +327,14 @@ __esmLocal23=syncRoadSelector;
     return normalMapClear()&&!road()&&W.KVPV_FAR_SCOPE?.status?.()?.inside!==true&&
       W._Ba?._$a?.SceneUtil?.isCommonScene===true&&W._Ba?._$a?._yo?.ins?.isInMission!==true;
   }
+  // Freeze guard (2026-12-18): tick runs at 10ms and this scanned every
+  // entity (Object.entries + property.get per role) on every tick, twice
+  // when pickAreaTarget followed rememberArea. Bãi membership does not
+  // need 10ms freshness; cache the snapshot for 250ms per scene.
+  let liveCache={at:0,scene:'',mobs:[]};
   function liveMonsters(){
+    const scene=String(W._C?._Mn?._Cn?.currentID??''),now=Date.now();
+    if(liveCache.scene===scene&&now-liveCache.at<250)return liveCache.mobs;
     const roles=W._C?._Ba?.instance?.getRoles?.();if(!roles||typeof roles!=='object')return [];
     const out=[];
     for(const [id,r] of Object.entries(roles)){
@@ -336,6 +343,7 @@ __esmLocal23=syncRoadSelector;
       if(!Array.isArray(hp)||!(Number(hp[0])>0)||!p||![p.x,p.y].every(Number.isFinite))continue;
       out.push({id:String(id),x:Number(p.x),y:Number(p.y)});
     }
+    liveCache={at:now,scene,mobs:out};
     return out;
   }
   function areaSceneKey(){return String(W._C?._Mn?._Cn?.currentID??liveScene());}

@@ -820,7 +820,7 @@ const PREF_KEY='kvpv_monitor_prefs_v1';
 function loadPrefs(){try{return JSON.parse(localStorage.getItem(PREF_KEY)||'{}')||{};}catch(_){return {};}}
 function savePrefs(){try{localStorage.setItem(PREF_KEY,JSON.stringify({filterMode,intervalMs,compact,soundOn,openOthers:[...openOthers],userPins:[...userPins]}));}catch(_){}}
 const prefs=loadPrefs();
-let lastData=null,filterMode=['all','toggle','on','off'].includes(prefs.filterMode)?prefs.filterMode:'all',actorFilter='all',toastTimer=null,autoRefresh=true,intervalMs=Number.isFinite(Number(prefs.intervalMs))&&Number(prefs.intervalMs)>=2000?Number(prefs.intervalMs):2000,compact=prefs.compact===true,soundOn=prefs.soundOn===true,nextRefreshAt=0,inFlight=false,lastAlertSig='';
+let lastData=null,filterMode=['all','toggle','on','off'].includes(prefs.filterMode)?prefs.filterMode:'all',actorFilter='all',toastTimer=null,autoRefresh=true,intervalMs=Number.isFinite(Number(prefs.intervalMs))&&Number(prefs.intervalMs)>=2000?Number(prefs.intervalMs):5000,compact=prefs.compact===true,soundOn=prefs.soundOn===true,nextRefreshAt=0,inFlight=false,lastAlertSig='';
 function setActorFilter(v){actorFilter=v||'all';render();}
 const openOthers=new Set(Array.isArray(prefs.openOthers)?prefs.openOthers:[]);
 const userPins=new Set(Array.isArray(prefs.userPins)?prefs.userPins:[]);
@@ -1251,6 +1251,19 @@ document.addEventListener('keydown',e=>{
 initPrefsUI();refresh(false);
 </script></body></html>`;
 
+// Freeze guard (2026-12-18): /api/status used to run a full CDP sweep of
+// every tab (status() of ~120 modules each) on every poll, with no cache
+// and no in-flight dedupe. A hanging tab queued evaluate after evaluate
+// and froze harder. Serve a 4s cache and share one in-flight sweep.
+let statusCache=null,statusInFlight=null;
+async function cachedPollCharacters(){
+  if(statusCache&&Date.now()-statusCache.at<4000)return statusCache.data;
+  if(statusInFlight)return statusInFlight;
+  statusInFlight=pollCharacters().then(data=>{statusCache={at:Date.now(),data};return data;})
+    .finally(()=>{statusInFlight=null;});
+  return statusInFlight;
+}
+
 function reject(res, guardError) {
   res.writeHead(guardError.status, { 'Content-Type': 'application/json; charset=utf-8' });
   res.end(JSON.stringify({ ok: false, error: guardError.error }));
@@ -1264,7 +1277,7 @@ const server = http.createServer(async (req, res) => {
     if (postError) { reject(res, postError); return; }
   }
   if (req.url === '/api/status' && req.method === 'GET') {
-    const data = await pollCharacters();
+    const data = await cachedPollCharacters();
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
     res.end(JSON.stringify(data));
     return;
