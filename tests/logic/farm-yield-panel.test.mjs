@@ -194,3 +194,9 @@ test('44 vm: openRedPanel acquires ui lease, denial defers open, close/stop rele
   navApi.stop();
   assert.deepEqual(leases.at(-1), ['release', 'ui', '44-red-navigator.js'], 'stop releases lease');
 });
+
+test('12: no continuous farming - max 3 slices then 60s rest', () => {
+  assert.match(farm, /FARM_MAX_SLICES=3,FARM_REST_MS=60000/);
+  assert.match(farm, /if\(F\.slices>=FARM_MAX_SLICES\)\{F\.restUntil=now\+FARM_REST_MS;F\.rests\+\+;return 'farm_rest';\}/);
+  assert.match(farm, /if\(F\.restUntil&&now<F\.restUntil\)return 'farm_rest';/);
+});

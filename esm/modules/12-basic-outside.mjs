@@ -437,8 +437,13 @@ __esmLocal23=syncRoadSelector;
   // already returned), mission and event hold (farmScene excludes both).
   // Anchor (S.area) is untouched here, so resume returns to the same bãi.
   const FARM_SLICE_MS=90000,FARM_CHECK_MS=1000,FARM_GRACE_MS=5000;
+  // No continuous farming (Abigail 2026-12-19): at most 3 slices (~4.5min)
+  // in a row, then a mandatory 60s rest yields the scene to daily/red-dot
+  // work even when no preempt signal fired. Anchor is kept, farm resumes
+  // on the same bãi after the rest.
+  const FARM_MAX_SLICES=3,FARM_REST_MS=60000;
   S.farm={scene:'',startedAt:0,checkedAt:0,signal:'',yieldSrc:'',yieldSince:0,clearSince:0,renewals:0,yields:0,
-    expLevel:null,expValue:null,expSliceLevel:null,expSliceValue:null,expPerMin:null,expZeroSlices:0,expReason:'exp_sample_warming'};
+    slices:0,restUntil:0,rests:0,expLevel:null,expValue:null,expSliceLevel:null,expSliceValue:null,expPerMin:null,expZeroSlices:0,expReason:'exp_sample_warming'};
   function farmSignal(now){
     if(now<Number(W.__KVPV_PANEL_LOCK_UNTIL||0))return 'panel';
     if(now<Number(W.__KVPV_USER_UI_UNTIL||0))return 'user_ui';
@@ -476,7 +481,9 @@ __esmLocal23=syncRoadSelector;
       F.scene='';F.startedAt=0;F.signal='';F.yieldSrc='';F.clearSince=0;return '';
     }
     const scene=areaSceneKey();
-    if(F.scene!==scene){F.scene=scene;F.startedAt=now;F.checkedAt=0;F.signal='';F.yieldSrc='';F.clearSince=0;}
+    if(F.scene!==scene){F.scene=scene;F.startedAt=now;F.checkedAt=0;F.signal='';F.yieldSrc='';F.clearSince=0;F.slices=0;F.restUntil=0;}
+    if(F.restUntil&&now<F.restUntil)return 'farm_rest';
+    if(F.restUntil){F.restUntil=0;F.slices=0;F.startedAt=now;}
     if(!F.startedAt)F.startedAt=now;
     const sliceExpired=now-F.startedAt>=FARM_SLICE_MS;
     if(sliceExpired||now-F.checkedAt>=FARM_CHECK_MS){F.checkedAt=now;F.signal=farmSignal(now);}
@@ -484,7 +491,8 @@ __esmLocal23=syncRoadSelector;
       if(F.yieldSrc!==F.signal){F.yieldSrc=F.signal;F.yieldSince=now;F.yields++;}
       F.clearSince=0;return F.yieldSrc;
     }
-    if(sliceExpired){F.startedAt=now;F.renewals++;
+    if(sliceExpired){F.startedAt=now;F.renewals++;F.slices++;
+      if(F.slices>=FARM_MAX_SLICES){F.restUntil=now+FARM_REST_MS;F.rests++;return 'farm_rest';}
       // EXP proof per 90s slice while a level goal is open: zero EXP for
       // 2+ slices is named (farm_exp_zero_level_goal) instead of silently
       // farming forever. No invented better map: farm stays, reason shows.
