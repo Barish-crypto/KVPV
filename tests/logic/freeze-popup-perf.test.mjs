@@ -106,3 +106,11 @@ test('tab freeze 2026-12-18: 0ms popup loop, pump budget, probe backoff, monitor
   assert.match(mon, /cachedPollCharacters/);
   assert.match(mon, /statusInFlight/);
 });
+
+test('monitor connection diagnostics + light probe fallback', () => {
+  const mon = read('monitor-local.cjs');
+  assert.match(mon, /LIGHT_EXPR/);
+  assert.match(mon, /EVAL_EXPR, 6000/);
+  assert.match(mon, /diag: \{ targets:/);
+  assert.match(mon, /MO_EDGE_CHONG_THROTTLE\.bat/);
+});

@@ -396,11 +396,11 @@ function fetchJson(url) {
   });
 }
 
-function evalExprInTab(wsUrl, expression) {
+function evalExprInTab(wsUrl, expression, timeoutMs = 2500) {
   return new Promise((resolve) => {
     let settled = false;
     const done = (val) => { if (!settled) { settled = true; try { ws.close(); } catch (_) {} resolve(val); } };
-    const timer = setTimeout(() => done(null), 2500);
+    const timer = setTimeout(() => done(null), timeoutMs);
     const ws = new WebSocket(wsUrl);
     let seq = 0;
     const pending = new Map();
@@ -449,20 +449,32 @@ function evalExprInTab(wsUrl, expression) {
   });
 }
 
+// Light probe: actor + loaded only. The heavy EVAL_EXPR reads status() of
+// every module; on a slow/frozen tab it used to time out at 2.5s and the
+// row vanished, so the monitor looked disconnected with no explanation
+// (Abigail 2026-12-18). A light row proves the tab/extension connection
+// and names the degradation instead of disappearing.
+const LIGHT_EXPR = `(()=>{const W=window;const a=W._Ba?._rJ?._O$?.ins;const actor=String(a?.actorId??'');if(!actor||actor==='undefined')return null;return {actor,name:String(a?.name??a?.roleName??''),loaded:!!W.KVPV_V1,buildId:String(W.KVPV_V1?.build?.id||W.KVPV_V1?.build||'').slice(0,12),isDead:a?.isDead===true,modules:[],degraded:'status_timeout'};})()`;
+
 async function pollCharacters() {
   try {
     const targets = await fetchJson(`http://127.0.0.1:${CDP_PORT}/json/list`);
-    const pages = (Array.isArray(targets) ? targets : []).filter(isCandidatePage).slice(0, 32);
+    const all = Array.isArray(targets) ? targets : [];
+    const pages = all.filter(isCandidatePage).slice(0, 32);
     let profiles = [];
     try { profiles = readDesktopControls(__dirname); } catch (_) { profiles = []; }
     const results = await Promise.all(pages.map(async p => {
-      const info = await evalExprInTab(p.webSocketDebuggerUrl, EVAL_EXPR);
+      const info = await evalExprInTab(p.webSocketDebuggerUrl, EVAL_EXPR, 6000)
+        || await evalExprInTab(p.webSocketDebuggerUrl, LIGHT_EXPR, 2500);
       if (info) applyProfileState(info, profiles);
       return info ? { title: p.title || '', ...info } : null; // no tab url: it carries gg_id
     }));
-    return { ok: true, cdpPort: CDP_PORT, latestBuildId: readLatestBuildId(), at: Date.now(), rows: results.filter(Boolean) };
+    const rows = results.filter(Boolean);
+    return { ok: true, cdpPort: CDP_PORT, latestBuildId: readLatestBuildId(), at: Date.now(), rows,
+      diag: { targets: all.length, gamePages: pages.length, actors: rows.length } };
   } catch (e) {
-    return { ok: false, cdpPort: CDP_PORT, latestBuildId: readLatestBuildId(), at: Date.now(), error: `Không kết nối được Edge CDP cổng ${CDP_PORT} (${e.message})`, rows: [] };
+    return { ok: false, cdpPort: CDP_PORT, latestBuildId: readLatestBuildId(), at: Date.now(),
+      error: `Không kết nối được Edge CDP cổng ${CDP_PORT} (${e.message}). Edge phải được mở bằng MO_EDGE_CHONG_THROTTLE.bat (có --remote-debugging-port=${CDP_PORT}); đóng hết Edge trước khi chạy file đó.`, rows: [] };
   }
 }
 
@@ -1089,7 +1101,12 @@ function render(){
   if(!r.rows.length){
     if(alertsEl){alertsEl.className='alerts';alertsEl.innerHTML='';}
     document.title='(0) KVPV Monitor';
-    root.innerHTML='<div class="sub">Chưa tìm thấy tab nhân vật KVPV nào trên Edge CDP.</div>';return;
+    const d=r.diag||{};
+    root.innerHTML='<div class="sub">Chưa thấy nhân vật nào. CDP cổng '+esc(r.cdpPort)+': '+esc(d.targets??'?')+' target, '+esc(d.gamePages??'?')+' tab game. '
+      +((d.gamePages||0)===0
+        ? 'Không có tab game (play.choingay.vn/1046) trên cổng CDP này — Edge có thể đang chạy không có --remote-debugging-port, hoặc game mở ở profile/cửa sổ Edge khác. Đóng hết Edge rồi mở bằng MO_EDGE_CHONG_THROTTLE.bat.'
+        : 'Có tab game nhưng chưa đọc được nhân vật — đợi game load xong, F5 tab, và kiểm tra extension đã attach (popup hiện build).')
+      +'</div>';return;
   }
   const q=(document.getElementById('q').value||'').trim().toLowerCase();
   const rowsSorted=[...r.rows].filter(c=>/^[1-9]\d{4,24}$/.test(String(c.actor))).sort((a,b)=>String(a.actor).localeCompare(String(b.actor)));
@@ -1154,6 +1171,7 @@ function render(){
     const evBadge=c.eventHold?'<span class="badge warn" title="KVPV_EVENT_PRIORITY đang giữ ưu tiên">Event: '+esc(c.eventHold)+'</span>':'';
     const errBadge=errCount?'<span class="badge off" title="'+esc(c.initErrors.join('\\n'))+'">'+errCount+' lỗi init</span>':'';
     const badges=[
+      c.degraded?'<span class="badge warn" title="Đọc status nặng bị timeout; tab vẫn kết nối, chỉ hiện thông tin nhẹ">kết nối nhẹ · status timeout</span>':'',
       '<span class="badge map">'+esc(c.map||'? (map_unknown)')+'</span>',
       c.tqStage?'<span class="badge map">'+esc(c.tqStage)+'</span>':'',
       (function(){const L=c.tqLoop;if(!L)return '';
