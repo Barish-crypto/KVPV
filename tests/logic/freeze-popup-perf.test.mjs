@@ -114,3 +114,10 @@ test('monitor connection diagnostics + light probe fallback', () => {
   assert.match(mon, /diag: \{ targets:/);
   assert.match(mon, /MO_EDGE_CHONG_THROTTLE\.bat/);
 });
+
+test('stall watchdog: one timeout counts once, no reload mid-inject', () => {
+  const bg = read('edge-addon/background.js');
+  assert.match(bg, /stallCountedTimeout/);
+  assert.match(bg, /if\(!syncInFlight\.has\(tabId\)\)await healStalledTab/);
+  assert.match(bg, /exprLen>100000\?30000:5000/);
+});
