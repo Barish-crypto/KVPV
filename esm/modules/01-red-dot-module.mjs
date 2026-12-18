@@ -5855,7 +5855,10 @@ export function initialize() {
         if (Date.now() - T.pending.at > 25000) { T.blocked = { before: T.pending.before, at: T.pending.at }; T.pending = null; T.reason = 'ack_timeout_no_retry'; }
         else { T.blocking = true; T.reason = 'waiting_server_ack'; return; }
       }
-      if (!S.enabled || !api.isActive(spec.redId)) { T.reason = 'red_dot_clear'; return; }
+      // Auto smelt (Abigail 2026-12-19): no red-dot gate. Eligible items
+      // (through KVPV_SMELT_GUARD) smelt whenever safe, probed every 30s
+      // from tick() as well as via the red-dot handlers.
+      if (!S.enabled) { T.reason = 'disabled'; return; }
       if (!safeContext()) { T.reason = 'waiting_safe_context'; return; }
       if (Object.entries(S.smelt).some(__captureESMFunction((__esmLocal342 = (([other, task]) => other !== key && task.pending)), ""))) { T.reason = 'waiting_other_smelt_ack'; return; }
       installSmeltAckEvents();
@@ -6703,6 +6706,10 @@ export function initialize() {
         refreshCloakRedDots();
         inspectRed(true);
         syncBuiltInHandlers();
+        if (tickAt - (S.lastSmeltProbeAt || 0) >= 30000) {
+          S.lastSmeltProbeAt = tickAt;
+          for (const key of Object.keys(S.smelt)) if (!S.smelt[key].pending) runSmelt(key);
+        }
         if (!S.inventoryUse.pending && tickAt - S.inventoryUse.lastBagFullProbeAt >= 1000 && clonePropBagFull() && !api.isActive(118)) {
           S.inventoryUse.lastBagFullProbeAt = tickAt; runInventoryUse();
         }
