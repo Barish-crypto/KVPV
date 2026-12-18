@@ -36,6 +36,10 @@ let pumpBackoffUntil=0;const PUMP_BACKOFF_MS=6000;
 // A sync in-flight longer than this is a wedged renderer, not a slow inject.
 // Well above the ~4-10 s a healthy 4.3 MB FULL parse+init can take.
 const STALL_INFLIGHT_MS=30000;
+// A timed-out CDP command is still executing in the browser process. Keep a
+// tab quiet longer than the 5 s Adapter timeout so commands cannot pile up
+// and grow the browser heap (the 2026-12-18 7 GB / CDP-dead symptom).
+const CDP_TIMEOUT_COOLDOWN_MS=15000;
 async function healStalledTab(tabId,entry){
   if(!core.gameURL(entry?.adapter?.url||''))return false; // never reload a non-game tab
   const now=Date.now(),strikes=Number(stallStrikes.get(tabId)||0)+1;
@@ -60,7 +64,7 @@ const desiredTabsReady=(async()=>{
 
 class Adapter{
 
-  constructor(tabId,targetId,url){this.tabId=tabId;this.targetId=targetId;this.url=url;this.listeners=[];this.children=new Map();}
+  constructor(tabId,targetId,url){this.tabId=tabId;this.targetId=targetId;this.url=url;this.listeners=[];this.children=new Map();this.lastTimeoutAt=0;}
 
   on(event,fn){if(event==='event')this.listeners.push(fn);}
 
@@ -76,7 +80,16 @@ class Adapter{
 
     if(method==='Target.attachToTarget'){const child=this.children.get(params.targetId);if(child)return {sessionId:child.sessionId};throw Error('Frame chưa auto-attach');}
 
-    try{return await Promise.race([chrome.debugger.sendCommand(source,method,params),new Promise((_,rej)=>setTimeout(()=>rej(Error('timeout')),5000))]);}catch(e){throw Error(method+': '+e.message);}
+    // A 5 s race timeout does NOT cancel chrome.debugger.sendCommand: the
+    // command stays queued in the browser process. Remember it so the pump
+    // stops stacking new commands on the same tab, and swallow the late
+    // rejection so it cannot become an unhandled rejection.
+    const command=chrome.debugger.sendCommand(source,method,params);
+    command.catch(()=>{});
+    let timer=null;
+    try{return await Promise.race([command,new Promise((_,rej)=>{timer=setTimeout(()=>{this.lastTimeoutAt=Date.now();rej(Error('timeout'));},5000);})]);}
+    catch(e){throw Error(method+': '+e.message);}
+    finally{if(timer!==null)clearTimeout(timer);}
 
   }
 
@@ -321,6 +334,13 @@ async function pump(){
     let timedOut=0;
     for(let i=0;i<entries.length;i++){
       const [tabId,entry]=entries[i];
+      // A recent CDP timeout means the previous command is still queued in
+      // the browser process. Do not send another one: that stacking is what
+      // grew the browser to 7 GB and killed port 9222. Feed the bounded
+      // watchdog instead; two spaced timeouts reload the tab once per 60 s.
+      if(Date.now()-Number(entry.adapter?.lastTimeoutAt||0)<CDP_TIMEOUT_COOLDOWN_MS){
+        timedOut++;await healStalledTab(tabId,entry);continue;
+      }
       // Skip a tab whose previous sync has not settled. Starting a second
       // sync here is what stacked CDP commands and froze the browser.
       const inflightAt=syncInFlight.get(tabId);
