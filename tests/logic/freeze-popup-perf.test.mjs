@@ -164,3 +164,12 @@ test('round6: outside-map spike reduction', () => {
   assert.match(read('esm/modules/50-companion-combat.mjs'), /statusCache/);
   assert.match(read('esm/modules/12-basic-outside.mjs'), /lastTickAt<25/);
 });
+
+test('round7: dispatch budget, input-click, outside caches', () => {
+  assert.match(read('esm/modules/01-red-dot-module.mjs'), /dispatchStartedAt/);
+  assert.match(read('esm/modules/01-red-dot-module.mjs'), /force \? 2000 : redScanMs/);
+  assert.match(read('edge-addon/input-click.js'), /knownContext/);
+  assert.match(read('esm/modules/12-basic-outside.mjs'), /membersMobs/);
+  assert.match(read('esm/modules/43-context-brain.mjs'), /panelsCache/);
+  assert.match(read('runtime-v1.js'), /warnSeen/);
+});

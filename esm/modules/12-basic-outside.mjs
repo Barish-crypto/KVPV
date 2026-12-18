@@ -334,7 +334,7 @@ __esmLocal23=syncRoadSelector;
   let liveCache={at:0,scene:'',mobs:[]};
   function liveMonsters(){
     const scene=String(W._C?._Mn?._Cn?.currentID??''),now=Date.now();
-    if(liveCache.scene===scene&&now-liveCache.at<250)return liveCache.mobs;
+    if(liveCache.scene===scene&&now-liveCache.at<(Number(W.__KVPV_PERF_GOVERNOR?.level)>=2?500:250))return liveCache.mobs;
     const roles=W._C?._Ba?.instance?.getRoles?.();if(!roles||typeof roles!=='object')return [];
     const out=[];
     for(const [id,r] of Object.entries(roles)){
@@ -359,7 +359,9 @@ __esmLocal23=syncRoadSelector;
     }
     const mobs=liveMonsters();
     if(A.scene===scene){
-      const members=mobs.filter(m=>Math.hypot(m.x-A.cx,m.y-A.cy)<=AREA_RADIUS).length;
+      if(A.membersMobs===mobs&&A.members>0){A.at=now;return;} // members only recompute on cache refresh
+      A.membersMobs=mobs;
+      const members=mobs.filter(m=>{const dx=m.x-A.cx,dy=m.y-A.cy;return dx*dx+dy*dy<=AREA_RADIUS*AREA_RADIUS;}).length;
       A.members=members;
       if(members>0){A.at=now;A.emptySince=0;if(A.reason!=='restored_after_activity')A.reason='anchored';return;}
       if(!A.emptySince)A.emptySince=now;
@@ -1136,7 +1138,7 @@ __esmLocal47=bind;
       // pauseWhenHidden policy may suppress it.
       if(normalMapClear()&&Date.now()>=Number(W.__KVPV_USER_UI_UNTIL||0)&&
          !(W.document?.hidden===true&&__getKVPV0()?.config?.pauseWhenHidden===true)&&
-         Date.now()-S.lastNormalMapSearch>=800){
+         Date.now()-S.lastNormalMapSearch>=(Number(W.__KVPV_PERF_GOVERNOR?.level)>=2?1500:800)){
         const user=W._Ba?._rJ?._O$?.ins;
         if(typeof user?.selectTar==='function'){
           S.lastNormalMapSearch=Date.now();S.normalMapSearches++;S.targetSearches++;

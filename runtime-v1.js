@@ -40,6 +40,19 @@ const __KVPV_V1_READY = (() => {
   // record() call, exactly as before. The dedupe map is bounded.
   const lastRecordedAt = new Map();
 
+  // console.warn dedupe: a persistent fault in a 1-2s scan loop warned
+  // every tick; with DevTools open that is very expensive. Same message
+  // at most once a minute (diagnostics ring already dedupes similarly).
+  try{
+    const nativeWarn = console.warn.bind(console), warnSeen = new Map();
+    console.warn = (...args) => {
+      const key = String(args[0] ?? '').slice(0, 200), now = Date.now();
+      if (now - (warnSeen.get(key) ?? -Infinity) < 60000) return;
+      warnSeen.set(key, now);
+      if (warnSeen.size > 128) warnSeen.delete(warnSeen.keys().next().value);
+      nativeWarn(...args);
+    };
+  }catch(_){}
   const diagnostics = Object.freeze({
 
     record(error) {

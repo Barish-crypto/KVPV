@@ -1540,7 +1540,7 @@ export function initialize() {
     }
     W.KVPV_RED_DOT_LEARNER = Object.freeze({ status: learnerSnapshot, proposals: learnerProposals,
       exportReport: () => JSON.stringify({ at: Date.now(), ...learnerSnapshot() }, null, 2) });
-    let lastTickAt = 0, pluginSyncAt = -Infinity, builtinSyncAt = -Infinity, builtinDispatch = null, builtinDispatchOwner = null, auditAt = -Infinity;
+    let lastTickAt = 0, pluginSyncAt = -Infinity, builtinSyncAt = -Infinity, builtinDispatch = null, builtinDispatchOwner = null, auditAt = -Infinity, auditSignature = '';
     let watchdogTimer = null;
     const runtimeHealth = {
       lastTickStartedAt: 0, lastTickCompletedAt: 0, lastTickDurationMs: 0, consecutiveTickErrors: 0,
@@ -1610,7 +1610,7 @@ export function initialize() {
     const svipModel = __captureESMFunction((__esmLocal3 = (() => W._Ba?._ke?._Le?.instance)), "svipModel");
     const svipRpc = __captureESMFunction((__esmLocal4 = (() => W._Ba?._ke?._bYt?.instance)), "svipRpc");
     function inspectRed(force) {
-      if (!force && Date.now() - redAt < redScanMs) return;
+      if (Date.now() - redAt < (force ? 2000 : redScanMs)) return; // force still respects 2s: 4096-key scan
       const scanAt = Date.now();
       redAt = scanAt;
       const rp = W._Ba?._Xo?._Ko?.instance, u = rp?._Uu;
@@ -6508,9 +6508,13 @@ export function initialize() {
       }
       const dispatched = new Set();
 
+      const dispatchStartedAt = Date.now();
       for (const id of ids) {
         const handler = registeredHandlers.get(id);
         if (!handler || dispatched.has(handler)) continue;
+        // Dispatch budget: 48 pending handlers in one tick was a spike;
+        // the rest dispatch on the next pending tick (1s).
+        if (dispatched.size > 0 && Date.now() - dispatchStartedAt > 8) break;
         dispatched.add(handler);
         dispatchRegisteredHandler(id, handler);
 
@@ -6724,7 +6728,9 @@ export function initialize() {
           if (W.KVPV_BOT_MANAGER?.acquire?.('ui', '01-red-dot-module.js', 2500)?.ok !== false &&
               dispatchRegisteredHandlers()) return;
         }
-        if (tickAt - auditAt >= 250) {
+        const auditSig = redActive.size + ':' + [...redActive].slice(0, 16).join(',');
+        if (tickAt - auditAt >= 250 && auditSig !== auditSignature) {
+          auditSignature = auditSig;
           redAudit = [...redActive].slice(0, 256).map(__captureESMFunction((__esmLocal386 = (id => ({ id, handlers: handlersFor(id) }))), ""));
           auditAt = tickAt;
         }

@@ -548,6 +548,7 @@ __esmLocal1=activity;
    */
   const contextEngine={enabled:true,heartbeat:true,sampleMs:5000,logMs:30000,maxSamples:60};
   const contextCache={at:0,actor:'',value:null};
+  let panelsCache={at:0,value:null};
   const heartbeatRing=[];
   const heartbeatState={samples:0,lastAt:0,lastLogAt:0,lastSignature:''};
   const MAP_LABELS=Object.freeze({THIEN_QUAN:'Thiên Quan',LINH_LUNG:'Linh Lung',
@@ -781,7 +782,8 @@ __esmLocal1=activity;
     }catch(_){leases.unknownReason='scene_status_error';miss('leases.scene','scene_status_error');}
     // Panel đang mở: openTable của UI native, lọc isOpened, cap 20.
     const panels={open:null,unknownReason:null};
-    try{
+    if(panelsCache.value&&Date.now()-panelsCache.at<1000)panels.open=panelsCache.value;
+    else try{
       const ui=W._ft?._Y4n?.ins,table=ui?.openTable??ui?._H$t;
       if(ui&&table&&typeof table==='object'){
         // Filter isOpened FIRST, cap after: openTable retains closed
@@ -790,6 +792,7 @@ __esmLocal1=activity;
         panels.open=Object.keys(table)
           .filter(id=>{try{return ui.isOpened?.(Number(id))===true;}catch(_){return false;}})
           .map(Number).filter(Number.isFinite).slice(0,20);
+        panelsCache={at:Date.now(),value:panels.open};
       }else{panels.unknownReason='ui_open_table_unavailable';
         miss('panels','ui_open_table_unavailable');}
     }catch(_){panels.unknownReason='ui_open_table_error';miss('panels','ui_open_table_error');}

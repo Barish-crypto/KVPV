@@ -529,6 +529,6 @@ setInterval(()=>{if(port&&Date.now()-lastNativeAt>NATIVE_SILENT_MS){nativeState=
 setInterval(pump,PUMP_INTERVAL_MS);
 
 
-setInterval(()=>{for(const entry of tabs.values())if(entry.input?.status().enabled)void entry.input.tick();},1000);
+setInterval(()=>{for(const entry of tabs.values())if(entry.input?.status().enabled)void entry.input.tick();},2000);
 
 void restoreDesiredTabs().catch(e=>{nativeState='Lỗi khôi phục tab: '+String(e.message||e);console.error(nativeState);});

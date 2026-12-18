@@ -3,10 +3,11 @@
  const probe=`(() => {const p=window._Ba?._rJ?._O$?.ins;const actor=String(p?.actorId??'');if(!(/^[1-9]\\d{4,24}$/).test(actor)||window.__KVPV_OWN_ACTOR_ID&&String(window.__KVPV_OWN_ACTOR_ID)!==actor)return null;const items=[...document.querySelectorAll('canvas')].filter(c=>c.isConnected).map(c=>({c,r:c.getBoundingClientRect()})).filter(o=>o.r.width>=100&&o.r.height>=100).sort((a,b)=>b.r.width*b.r.height-a.r.width*a.r.height);const a=items[0];if(!a)return null;const x=a.r.left+6,y=a.r.bottom-6;if(x<0||y<0||x>=innerWidth||y>=innerHeight||document.elementFromPoint(x,y)!==a.c)return null;return {actor:String(p.actorId),x,y,width:innerWidth,height:innerHeight};})()`;
  function create(entry,chrome,gameURL){
   const state={enabled:false,busy:false,actor:null,clicks:0,moves:0,pressSuppressed:0,skipped:0,lastError:'',trustedObserved:null,lastPoint:null,reason:'off'};
+  let knownContext=null;
   let generation=0;
   const send=(method,params)=>entry.adapter.send(method,params,'root');
   function setEnabled(on){generation++;state.enabled=!!on;if(on){state.actor=null;state.trustedObserved=null;}state.reason=on?'waiting_game_frame':'off';state.lastError='';return status();}
-  function status(){return {...state,busy:undefined,intervalMs:1000};}
+  function status(){return {...state,busy:undefined,intervalMs:2000};}
   async function tick(){
    if(!state.enabled||state.busy)return;state.busy=true;const token=generation;let installed=null,pressed=false,point=null;
    const alive=()=>state.enabled&&generation===token;
@@ -16,12 +17,16 @@
     if(!root?.frame?.id){state.skipped++;state.reason='waiting_frame_tree';return;}
     const frames=new Set([root.frame.id,...(root.childFrames||[]).map(f=>f.frame.id)]);
     const candidates=[];
-    for(const context of entry.bridge.contexts.values()){
+    const orderedContexts=knownContext&&entry.bridge.contexts.has(knownContext.sessionId+'/'+knownContext.id)
+      ?[knownContext,...[...entry.bridge.contexts.values()].filter(c=>c!==knownContext)]
+      :[...entry.bridge.contexts.values()];
+    for(const context of orderedContexts){
+     if(candidates.length)break; // known actor context first; stop at first hit
      if(context.auxData?.isDefault!==true||!frames.has(context.auxData?.frameId))continue;
      const value=await entry.bridge.evaluate(context,probe);if(typeof value?.actor==='string'&&/^[1-9]\d{4,24}$/.test(value.actor))candidates.push({context,value});
     }
     if(candidates.length!==1){state.skipped++;state.reason=candidates.length?'ambiguous_game_frame':'waiting_account_canvas';return;}
-    const {context,value}=candidates[0];if(!alive())return;if(state.actor&&state.actor!==value.actor){setEnabled(false);state.reason='account_changed_enable_again';return;}state.actor=value.actor;point={x:value.x,y:value.y};let owner=null;
+    const {context,value}=candidates[0];knownContext=context;if(!alive())return;if(state.actor&&state.actor!==value.actor){setEnabled(false);state.reason='account_changed_enable_again';return;}state.actor=value.actor;point={x:value.x,y:value.y};let owner=null;
     if(context.auxData.frameId!==root.frame.id){
      const node=await send('DOM.getFrameOwner',{frameId:context.auxData.frameId});
      if(!node.backendNodeId)throw Error('Frame owner unavailable');
