@@ -16,9 +16,10 @@ const gitCandidates=[
  ]:[])
 ].filter(Boolean);
 const git=gitCandidates.find(p=>p==='git'||fs.existsSync(p));
+// NODE_PATH: scratch worktree has no node_modules; esbuild lives in root.
 const run=(cmd,args,cwd=root,timeout=180000)=>new Promise((resolve,reject)=>
- execFile(cmd==='git'?(gitCandidates.find(x=>x!=='git'&&fs.existsSync(x))||'git'):cmd,args,{cwd,windowsHide:true,timeout,maxBuffer:1024*1024,env:{...process.env,NODE_PATH:path.join(root,'node_modules')}}, // scratch worktree has no node_modules; esbuild lives in root(error,stdout,stderr)=>
-  error?reject(Error(String(stderr||error.message).slice(-700))):resolve(String(stdout).trim())));
+ execFile(cmd==='git'?(gitCandidates.find(x=>x!=='git'&&fs.existsSync(x))||'git'):cmd,args,{cwd,windowsHide:true,timeout,maxBuffer:1024*1024,env:{...process.env,NODE_PATH:path.join(root,'node_modules')}},(error,stdout,stderr)=>
+  error?reject(Error(String(stderr||error.message).slice(-700))):resolve(String(stdout).replace(/\s+$/,'')))); // no leading trim: porcelain first line starts with a space
 let inFlight=false;
 async function update(){
  if(inFlight)return {status:'busy'};

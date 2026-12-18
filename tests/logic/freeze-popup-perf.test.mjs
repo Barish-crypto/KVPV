@@ -147,3 +147,9 @@ test('round4: sync-press shock reduction', () => {
   assert.match(read('runtime-v1.js'), /prearm:true/);
   assert.doesNotMatch(read('live/runtime-bundles.cjs'), /KVPV_DESKTOP_CONTROL\?\.\sync/);
 });
+
+test('round5: autoupdate execFile callback not eaten by comment', () => {
+  const src = read('live/git-autoupdate.cjs');
+  assert.match(src, /NODE_PATH:path\.join\(root,'node_modules'\)\}\},\(error,stdout,stderr\)=>/);
+  assert.doesNotMatch(src, /root\(error,stdout,stderr\)/);
+});
