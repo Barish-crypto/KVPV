@@ -1303,9 +1303,9 @@ const server = http.createServer(async (req, res) => {
     if (postError) { reject(res, postError); return; }
   }
   if (req.url === '/api/status' && req.method === 'GET') {
-    const data = (statusCache && Date.now()-statusCache.at < STATUS_CACHE_MS)
-      ? statusCache.data
-      : (statusCache={at:Date.now(),data:await pollCharacters()}).data;
+    let data;
+    if(statusCache && Date.now()-statusCache.at < STATUS_CACHE_MS)data=statusCache.data;
+    else{data=await pollCharacters();statusCache={at:Date.now(),data};} // stamp AFTER the ~4 s CDP poll, not before
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
     res.end(JSON.stringify(data));
     return;
