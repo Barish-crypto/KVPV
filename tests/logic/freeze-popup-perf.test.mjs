@@ -77,8 +77,8 @@ test('runtime freeze after attach: probe drift detection + central timer coalesc
   assert.match(f93, /frame_budget_shed/);
   // Hard budget: runtime timer API coalesces fast intervals to the floor.
   const rt = read('runtime-v1.js');
-  assert.match(rt, /__KVPV_PERF_GOVERNOR\?\.scanFloorMs/);
-  assert.match(rt, /floor > delay && delay < 500/);
+  assert.match(rt, /gov\?\.scanFloorMs/);
+  assert.match(rt, /floor > delay && delay < 1000/);
   assert.match(rt, /coalescedSkips/);
   // No deep JSON clone on cached context/remainingWork reads.
   const ctx = read('esm/modules/43-context-brain.mjs');
@@ -120,4 +120,20 @@ test('stall watchdog: one timeout counts once, no reload mid-inject', () => {
   assert.match(bg, /stallCountedTimeout/);
   assert.match(bg, /if\(!syncInFlight\.has\(tabId\)\)await healStalledTab/);
   assert.match(bg, /exprLen>100000\?30000:5000/);
+});
+
+test('round3: bridge traps, monitor queue, host/build, hot runtime', () => {
+  const core = read('live/core.cjs');
+  assert.match(core, /Inject\/probe timeout: clear the attempt/);
+  assert.match(core, /Loaded check FIRST/);
+  assert.match(core, /reloadAllowed\(map,key,now\)/);
+  assert.match(core, /releaseActorClaimByKey/);
+  assert.match(read('monitor-local.cjs'), /heavyTimeoutAt/);
+  assert.match(read('bridge/server.cjs'), /actor_temporarily_missing_retry/);
+  assert.match(read('live/desktop-controls.cjs'), /controlProfileCache\.clear/);
+  assert.match(read('edge-addon/native/host.cjs'), /lastRelayBuildAt/);
+  assert.match(read('live/git-autoupdate.cjs'), /NODE_PATH/);
+  assert.match(read('esm/modules/08-range-evidence.mjs'), /standingCache/);
+  assert.match(read('esm/modules/50-companion-combat.mjs'), /lastBurstAt/);
+  assert.match(read('runtime-v1.js'), /delay >= 500 && delay < 1000/);
 });

@@ -1002,6 +1002,11 @@ __esmLocal14=setMansion;
 
   function onPlayerCast(targetId,skillId){try{
 
+    // The 16ms sync chain does the same dispatch; a cast event landing
+    // right after a burst only duplicates synchronous work in the event
+    // handler. Skip bursts closer than one sync period.
+    if(Date.now()-Number(S.lastBurstAt||0)<16)return;
+    S.lastBurstAt=Date.now();
     if(S.dispatching)stackDiag.reentries++;
     if(!S.enabled||S.dispatching||S.stackBlocked||!owned()||!(scope()||globalScope(S.role)))return;
 
@@ -1309,7 +1314,8 @@ __esmLocal18=follow;
   function followBurst(key,type,role,target){
     const configured=Math.max(1,Math.min(4,Math.floor(Number(tempo.castsPerPoll)||1)));
     const recovering=Date.now()<Number(stackRecovery.reducedUntil||0);
-    const limit=recovering?1:Math.min(4,(S.continuous||key==='fuwa'||key==='ride')?configured:1);
+    const governorLevel=Number(W.__KVPV_PERF_GOVERNOR?.level)||0;
+    const limit=(recovering||governorLevel>=2)?1:Math.min(4,(S.continuous||key==='fuwa'||key==='ride')?configured:1);
     let casts=0;
     for(let index=0;index<limit;index++){
       const before=S.attempts;

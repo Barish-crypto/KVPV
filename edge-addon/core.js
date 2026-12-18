@@ -1,4 +1,4 @@
-/* KVPV_EDGE_CORE_STAMP 1ec023a293d5 */
+/* KVPV_EDGE_CORE_STAMP 2fcc22a9f310 */
 function gameURL(url){try{const u=new URL(url);return u.protocol==='https:'&&u.hostname==='play.choingay.vn'&&/^\/1046(?:\/|$)/.test(u.pathname);}catch(_){return false;}}
 
 /* attachAll discovery without the `tabs` permission: chrome.debugger
@@ -35,6 +35,11 @@ function claimActor(actor,key){
   const now=Date.now(),held=injectGate.claims.get(actor);
   if(held&&held.key!==key&&now-held.at<ACTOR_CLAIM_TTL_MS)return false;
   injectGate.claims.set(actor,{key,at:now});return true;
+}
+// Tab reload destroys the old context; without releasing, its claim blocks
+// the same actor's fresh context for the whole 180s TTL (blank tab).
+function releaseActorClaimByKey(key){
+  for(const [actor,held]of injectGate.claims)if(held.key===key)injectGate.claims.delete(actor);
 }
 function refreshActorClaim(actor,key){
   const held=injectGate.claims.get(actor);
@@ -115,11 +120,11 @@ class GameBridge{
 
       const p=m.params||{},sid=m.sessionId;
 
-      if(m.method==='Runtime.executionContextCreated'&&p.context?.auxData?.isDefault===true){const c=p.context;this.contexts.set(sid+'/'+c.id,{...c,sessionId:sid});this.topology=null;}
+      if(m.method==='Runtime.executionContextCreated'&&p.context?.auxData?.isDefault===true){const c=p.context;this.contexts.set(sid+'/'+c.id,{...c,sessionId:sid});if(!this.topology||Date.now()-this.topology.at>=5000)this.topology=null;}
 
-      if(m.method==='Runtime.executionContextDestroyed'){this.topology=null;const key=sid+'/'+p.executionContextId;this.nextProbeAt.delete(key);this.keyBridgeInjected?.delete(key);this.contexts.delete(key);this.contextActors.delete(key);this.attempts.delete(key);this.errors.delete(key);this.inFlight.delete(key);this.contextInjections.delete(key);this.contextBuilds.delete(key);}
+      if(m.method==='Runtime.executionContextDestroyed'){if(!this.topology||Date.now()-this.topology.at>=5000)this.topology=null;const key=sid+'/'+p.executionContextId;this.nextProbeAt.delete(key);this.keyBridgeInjected?.delete(key);this.contexts.delete(key);this.contextActors.delete(key);releaseActorClaimByKey(key);this.attempts.delete(key);this.errors.delete(key);this.inFlight.delete(key);this.contextInjections.delete(key);this.contextBuilds.delete(key);}
 
-      if(m.method==='Runtime.executionContextsCleared')for(const [key,c]of this.contexts)if(c.sessionId===sid){this.contexts.delete(key);this.contextActors.delete(key);this.attempts.delete(c.uniqueId||key);this.errors.delete(c.uniqueId||key);this.inFlight.delete(key);this.contextInjections.delete(key);this.contextBuilds.delete(key);}
+      if(m.method==='Runtime.executionContextsCleared')for(const [key,c]of this.contexts)if(c.sessionId===sid){this.contexts.delete(key);this.contextActors.delete(key);releaseActorClaimByKey(key);this.attempts.delete(c.uniqueId||key);this.errors.delete(c.uniqueId||key);this.inFlight.delete(key);this.contextInjections.delete(key);this.contextBuilds.delete(key);}
 
       if(m.method==='Target.detachedFromTarget')this.removeSession(p.sessionId);
 
@@ -127,11 +132,11 @@ class GameBridge{
 
   }
 
-  removeSession(sid){this.wakeAt.delete(sid);for(const [id,s]of this.targets)if(s===sid)this.targets.delete(id);for(const [key,c]of this.contexts)if(c.sessionId===sid){this.contexts.delete(key);this.contextActors.delete(key);this.attempts.delete(c.uniqueId||key);this.errors.delete(c.uniqueId||key);this.inFlight.delete(key);this.contextInjections.delete(key);this.contextBuilds.delete(key);}}
+  removeSession(sid){this.wakeAt.delete(sid);for(const [id,s]of this.targets)if(s===sid)this.targets.delete(id);for(const [key,c]of this.contexts)if(c.sessionId===sid){this.contexts.delete(key);this.contextActors.delete(key);releaseActorClaimByKey(key);this.attempts.delete(c.uniqueId||key);this.errors.delete(c.uniqueId||key);this.inFlight.delete(key);this.contextInjections.delete(key);this.contextBuilds.delete(key);}}
 
   async attach(info){const cached=this.targets.get(info.targetId);
 
-    if(cached){try{await this.cdp.send('Runtime.evaluate',{expression:'1',returnByValue:true},cached);return cached;}catch(_){this.removeSession(cached);}}
+    if(cached)return cached; // dead sessions surface on the real command; probing '1' fed the stall watchdog
 
     const {sessionId}=await this.cdp.send('Target.attachToTarget',{targetId:info.targetId,flatten:true});this.targets.set(info.targetId,sessionId);
 
@@ -158,6 +163,18 @@ class GameBridge{
 
   },context.sessionId);if(result.exceptionDetails)throw Error(result.exceptionDetails.exception?.description||result.exceptionDetails.text);return result.result?.value;}
 
+  // Reload budget: 60s cooldown AND at most 3 reloads per 10 minutes per
+  // key. Cooldown alone reload-looped forever when the target build could
+  // never load (inject timeout, per-actor payload mismatch).
+  reloadAllowed(map,key,now){
+    const e=map.get(key);
+    if(e&&now-e.at<60000)return false;
+    if(e&&now-e.windowAt<600000&&e.count>=3)return false;
+    const next=(!e||now-e.windowAt>=600000)?{at:now,count:1,windowAt:now}:{at:now,count:e.count+1,windowAt:e.windowAt};
+    if(map.size>64)for(const [stored,v]of map)if(now-(v.windowAt||v)>600000)map.delete(stored);
+    map.set(key,next);return true;
+  }
+
   async reloadForActor(context,key,state){
     const now=Date.now(),reason=String(state?.rejectedProfile||'')||String(state?.reason||'');
     // A reload destroys the execution context and the next one gets a new id,
@@ -165,9 +182,7 @@ class GameBridge{
     // cooldown to the CDP session + actor + reason: a genuine A->B switch gets
     // its own repair, while a mismatch that survives a reload cannot loop.
     const cooldownKey=String(state?.actor||key)+'|'+reason;
-    if(now-Number(this.accountReloads.get(cooldownKey)||0)<60000)return;
-    if(this.accountReloads.size>64)for(const [stored,at]of this.accountReloads)if(now-at>60000)this.accountReloads.delete(stored);
-    this.accountReloads.set(cooldownKey,now);
+    if(!this.reloadAllowed(this.accountReloads,cooldownKey,now))return;
     this.log('RELOAD actor '+String(state?.actor||'')+' '+reason);
     try{await this.cdp.send('Page.reload',{ignoreCache:false},context.sessionId);}
     catch(error){this.log('RELOAD ERROR: '+String(error?.message||error));}
@@ -213,9 +228,7 @@ class GameBridge{
         this.attempts.delete(context.uniqueId||key);
         const reloadKey=String(state.actor||key)+'|'+String(state.loaded)+'->'+String(runtime.build);
         const now=Date.now();
-        if(now-Number(this.buildReloads.get(reloadKey)||0)>=60000){
-          if(this.buildReloads.size>64)for(const [stored,at]of this.buildReloads)if(now-at>60000)this.buildReloads.delete(stored);
-          this.buildReloads.set(reloadKey,now);
+        if(this.reloadAllowed(this.buildReloads,reloadKey,now)){
           this.log('BUILD UPDATE '+String(state.loaded)+' → '+String(runtime.build)+' (tự tải lại tab để nạp bản mới)');
           try{await this.cdp.send('Page.reload',{ignoreCache:false},context.sessionId);}
           catch(error){this.log('BUILD UPDATE RELOAD ERROR: '+String(error?.message||error));}
@@ -234,10 +247,16 @@ class GameBridge{
         this.contextInjections.set(key,injectStamp);
       }
 
-      if(state.hasRuntime&&!Array.isArray(state.runtimeModules)){this.nextProbeAt.set(key,Date.now()+10000);return;}
-      if(Array.isArray(state.runtimeModules)&&!sameModuleSet(state.runtimeModules,runtime.modules||[])){this.nextProbeAt.set(key,Date.now()+10000);return;}
       const attemptKey=context.uniqueId||key;
+      // Loaded check FIRST: after a successful load the probe stops
+      // returning the module set, so checking runtimeModules first trapped
+      // the context forever and the actor claim was never refreshed.
       if(state.loaded===runtime.build){refreshActorClaim(String(state.actor),key);this.nextProbeAt.set(key,Date.now()+10000);if(this.attempts.get(attemptKey)!==runtime.build){this.attempts.set(attemptKey,runtime.build);this.log('READY '+runtime.build+' actor '+state.actor);}return;}
+      if(state.hasRuntime&&!Array.isArray(state.runtimeModules)){this.nextProbeAt.set(key,Date.now()+10000);return;}
+      // Module-set mismatch with nothing loaded = partial/stale runtime:
+      // fall through and inject (prepareUpdate stops the old controllers)
+      // instead of returning forever. Loaded-but-different already took
+      // the bounded reload path above.
       const failedAt=Number(this.attemptFailures.get(attemptKey+'|'+runtime.build)||0);
       if(Date.now()-failedAt<15000){this.nextProbeAt.set(key,Date.now()+15000);return;}
       if(this.attempts.get(attemptKey)===runtime.build){this.nextProbeAt.set(key,Date.now()+10000);return;}
@@ -270,7 +289,10 @@ class GameBridge{
 
     }catch(e){const attemptKey=context.uniqueId||key,message=String(e.message||e).slice(0,350);
 
-      if(/uniqueContextId not found|Cannot find context|Execution context was destroyed|Target closed/i.test(message)){this.attempts.delete(attemptKey);return;}
+      if(/uniqueContextId not found|Cannot find context|Execution context was destroyed|Target closed|Session with given id not found/i.test(message)){this.attempts.delete(attemptKey);this.removeSession(context.sessionId);this.topology=null;return;}
+      // Inject/probe timeout: clear the attempt or the context can never
+      // retry in this session (attempts===build return loop).
+      this.attempts.delete(attemptKey);
       this.nextProbeAt.set(key,Date.now()+15000);
       this.attemptFailures.set(attemptKey+'|'+String(payload?.build||''),Date.now());
 
@@ -427,6 +449,12 @@ class GameBridge{
 
     for(const [key,context]of this.contexts)if(!activeContexts.has(key)){this.contextActors.delete(key);this.attempts.delete(context.uniqueId||key);this.errors.delete(context.uniqueId||key);}
 
+    // Await the scans: fire-and-forget made the background in-flight gate
+    // and stall watchdog blind (sync returned while inject still ran).
+    // Background bounds its wait with a race; the real task settling is
+    // what clears its per-tab in-flight mark.
+    await Promise.allSettled([...this.inFlight.values()]);
+
     return {pages:pages.length,contexts:this.contexts.size,heartbeats:[...heartbeats]};
 
   }
@@ -434,4 +462,4 @@ class GameBridge{
 }
 
 
-self.KVPV_EDGE_CORE={GameBridge,gameURL,gameTabCandidates,stamp:"1ec023a293d5"};
+self.KVPV_EDGE_CORE={GameBridge,gameURL,gameTabCandidates,stamp:"2fcc22a9f310"};

@@ -17,7 +17,7 @@ const pause=()=>new Promise(resolve=>setTimeout(resolve,100));
 
 async function main(){
 
- const deadline=Date.now()+120000;
+ const deadline=Date.now()+240000; // must exceed the 180s build timeout
 
  while(Date.now()<deadline){
 

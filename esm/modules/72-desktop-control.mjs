@@ -67,7 +67,7 @@ export function initialize(){
 
  if(typeof W.KVPV_MATHAN_SUMMON?.status!=='function')W.KVPV_MATHAN_SUMMON={status(){return {enabled:false,running:false,reason:'Engine chưa vào vòng Ma Thần'};},stop(){return this.status();},start(){return this.status();}};
 
- const actor=String(W.__KVPV_OWN_ACTOR_ID||''),schema=W.__KVPV_CONTROL_SCHEMA??{},schemaFiles=Object.keys(schema),tierOrder=(files,desc)=>{try{return W.KVPV_BOT_MANAGER?.orderByTier?.(files,desc)??files;}catch(_){return files;}},retryablePreviousFailure=String(previousStatus?.lastError||'').includes('Module API unavailable after install:');
+ const actor=String(W.__KVPV_OWN_ACTOR_ID||''),schema=W.__KVPV_CONTROL_SCHEMA??{},schemaFiles=Object.keys(schema),tierOrderCache=new Map(),tierOrder=(files,desc)=>{const cacheKey=desc?'d':'a';if(files===schemaFiles&&tierOrderCache.has(cacheKey))return tierOrderCache.get(cacheKey);let out;try{out=W.KVPV_BOT_MANAGER?.orderByTier?.(files,desc)??files;}catch(_){out=files;}if(files===schemaFiles)tierOrderCache.set(cacheKey,out);return out;},retryablePreviousFailure=String(previousStatus?.lastError||'').includes('Module API unavailable after install:');
  const PROFILE_KEYS=['actor','revision','modules','redDots','distance','animationSpeed','stageAuto','dailyEnabled','roadCombatMode','towerBasicOnly','roadMinCastMs','companionRole','combatProfiles','comboPolicy','selfInvincibility','scopeLock','skillCooldowns','eventDays','outsideVisualSpeed'];
 
  let desired=carry?.actor===actor?carry.desired:null,applied='',timer=null,reason='waiting_desktop',error='',questFirstDeferred=false,questFirstReason='',questFirstLogAt=0,combatApi=null,redDotsApi=null,redDotsRevision='',comboApi=null,comboRevision='',holyTagAppliedKey='',selfInvApi=null,selfInvRevision='',stageRevision='',failedRetryAt=0,failedRevision=carry?.actor===actor&&!retryablePreviousFailure?carry.failedRevision:'',reloadRequired=false,startErrors=[],pendingModules=[],rejectedProfile='',profileSource='none';
@@ -273,6 +273,9 @@ __esmLocal10=receive;
   // Full status() of 11 modules every 1s tick is pure overhead when all are
   // on (the normal state); re-check at most every 5s. Rearm latency <=5s,
   // still well inside the 15s rearm cooldown.
+  // Stagger first checks by filename hash so every module's status()
+  // does not land in the same 1s tick every 5s.
+  if(!rearmCheckedAt.has(file)){let h=0;for(const ch of file)h=(h*31+ch.charCodeAt(0))%5000;rearmCheckedAt.set(file,Date.now()-REARM_CHECK_MS+h);return false;}
   if(Date.now()-(rearmCheckedAt.get(file)||0)<REARM_CHECK_MS)return false;
   rearmCheckedAt.set(file,Date.now());
   const stopped=apis.some(api=>{try{const st=api?.status?.();if(!st)return false;

@@ -147,9 +147,15 @@ function defaultDeps(root) {
     });
   }
 
+  let snapshotInFlight = null;
   return {
-    async snapshot() {
-      const base = await monitor.pollCharacters();
+    snapshot() {
+      if (snapshotInFlight) return snapshotInFlight;
+      snapshotInFlight = this.snapshotOnce().finally(() => { snapshotInFlight = null; });
+      return snapshotInFlight;
+    },
+    async snapshotOnce() {
+      const base = await (monitor.cachedPollCharacters ? monitor.cachedPollCharacters() : monitor.pollCharacters());
       const rows = [];
       let pages = [];
       try { pages = await gamePages(); } catch (_) {}
@@ -327,12 +333,22 @@ function createBridgeServer(opts = {}) {
   async function gate() {
     if (state.locked) return { ok: false, status: 423, error: 'bridge_locked:' + state.lockReason };
     if (!state.sessionActor) return { ok: false, status: 409, error: 'no_session: POST /api/session/start first' };
-    const { row } = await currentRow();
+    const { snap, row } = await currentRow();
     if (!row) {
+      // Rows exist but the session actor is gone = actor drift: lock now.
+      // No rows at all (slow/frozen poll) must not kill the session.
+      if ((snap.rows || []).length) {
+        await lockAndAllOff('actor_missing');
+        return { ok: false, status: 409, error: 'actor_missing_session_stopped' };
+      }
+      state.actorMissingStreak = (state.actorMissingStreak || 0) + 1;
+      if (state.actorMissingStreak < 3) return { ok: false, status: 503, error: 'actor_temporarily_missing_retry' };
       await lockAndAllOff('actor_missing');
       return { ok: false, status: 409, error: 'actor_missing_session_stopped' };
     }
-    const extra = row.extra || {};
+    state.actorMissingStreak = 0;
+    if (!row.extra) return { ok: false, status: 503, error: 'actor_state_unknown_retry' };
+    const extra = row.extra;
     if (extra.captcha) {
       await lockAndAllOff('captcha_detected');
       return { ok: false, status: 409, error: 'captcha_detected_session_stopped' };

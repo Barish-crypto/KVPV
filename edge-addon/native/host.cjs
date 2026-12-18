@@ -72,7 +72,7 @@ if(process.argv[2]!=='chrome-extension://'+id+'/')process.exit(2);
    explicit `{type:'sync'}` still load/emit the current FULL artifact. */
 const AUTO_REBUILD_ON_FILE_CHANGE=false;
 
-let active=false,building=false,queued=false,debounce=null,current=null,watchers=[],relayTimer=null,heartbeatTimer=null,profileSignature=null;
+let active=false,building=false,lastRelayBuildAt=0,lastRelayDisk=null,queued=false,debounce=null,current=null,watchers=[],relayTimer=null,heartbeatTimer=null,profileSignature=null;
 
 /* Native messaging writes are queued so a 3.7 MB bundle cannot flood the pipe
    in one synchronous burst. Chrome kills the host when stdout stalls, so each
@@ -118,10 +118,12 @@ function start(){if(active){if(current&&!building)emitFull();return;}active=true
   /* Path A (git-sync poller) merges+builds on disk without telling the host.
      Poll the disk MANIFEST: a new disk build must reach the running tab. */
   const disk=diskBuild();
-  if(disk&&current&&disk!==current.build&&!building){state('Phát hiện bản mới trên đĩa '+disk+'; đang nạp vào tab…');build();}
-  // First install / failed first build: current stays null and nothing
-  // retried until a manual detach/attach. Retry with the relay cadence.
-  else if(!current&&!building)build();
+  // Build-failure backoff: retrying a failing build every 3s spawned
+  // verify forever and ate CPU. Same disk build retries at most 1/min;
+  // a changed disk build retries immediately.
+  const relayDue=Date.now()-lastRelayBuildAt>=60000||disk!==lastRelayDisk;
+  if(disk&&current&&disk!==current.build&&!building&&relayDue){lastRelayBuildAt=Date.now();lastRelayDisk=disk;state('Phát hiện bản mới trên đĩa '+disk+'; đang nạp vào tab…');build();}
+  else if(!current&&!building&&relayDue){lastRelayBuildAt=Date.now();lastRelayDisk=disk;build();}
   emitSyncState();
  }catch(_){}
  try{const profiles=readDesktopControls(root);if(profiles!==lastProfiles){lastProfiles=profiles;const key=profileKey(profiles);/* The 27 KB profile used to be re-sent over native messaging every second even when unchanged; emitFull() already delivers it on every watch/reconnect, and a real edit changes profileKey. */if(key!==profileSignature)emitProfiles(profiles,key);}}catch(_){}},3000);

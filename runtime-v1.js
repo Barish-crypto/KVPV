@@ -84,8 +84,12 @@ const __KVPV_V1_READY = (() => {
       // are never coalesced; level 0 is a pure pass-through.
       let lastRun = 0;
       const wrapped = typeof callback === 'function' ? function (...values) {
-        const floor = Number(W.__KVPV_PERF_GOVERNOR?.scanFloorMs) || 0;
-        if (floor > delay && delay < 500) {
+        const gov = W.__KVPV_PERF_GOVERNOR;
+        let floor = Number(gov?.scanFloorMs) || 0;
+        // Level 3 also sheds the 500-999ms cluster to 1s; >=1000ms timers
+        // (watchdogs/daily) stay exempt.
+        if (Number(gov?.level) >= 3 && delay >= 500 && delay < 1000) floor = Math.max(floor, 1000);
+        if (floor > delay && delay < 1000) {
           const now = Date.now();
           if (now - lastRun < floor) { coalescedSkips++; return; }
           lastRun = now;

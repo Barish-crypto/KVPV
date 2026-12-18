@@ -10,7 +10,7 @@ const CONTROL_PROFILE_VERSION=10;
 // the entry right after the atomic rename, so a real edit is still seen at once.
 const controlProfileCache=new Map();
 function controlCacheKey(file,stat){return file+'\0'+stat.mtimeMs+'\0'+stat.size+'\0'+stat.ino;}
-function invalidateControlCache(root){controlProfileCache.delete(path.join(root,'.kvpv-live','desktop-controls.json'));}
+function invalidateControlCache(root){controlProfileCache.clear();} // cache keys carry mtime/size/ino; deleting by bare path never hit
 
 const baseSchema={
  ...require('../windows-app/control-schema.json'),
@@ -159,12 +159,12 @@ function readDesktopControls(root){
  const file=path.join(root,'.kvpv-live','desktop-controls.json');
  let stat;try{stat=fs.lstatSync(file);}catch(_){controlProfileCache.delete(file);return [];}
  const key=controlCacheKey(file,stat),cached=controlProfileCache.get(key);
- if(cached)return cached;
+ if(cached)return JSON.parse(JSON.stringify(cached));
  try{
   const doc=readControlDocument(root);
   const profiles=Object.entries(doc.actors).slice(0,8).map(([actor,profile])=>({actor,...validateProfile(profile)}));
   controlProfileCache.clear();controlProfileCache.set(key,profiles);
-  return profiles;
+  return JSON.parse(JSON.stringify(profiles));
  }catch(_){controlProfileCache.delete(key);return [];}
 }
 
@@ -183,7 +183,7 @@ function writeModuleControls(root,actor,modules,redDots,comboPolicy,selfInvincib
  for(let i=0;i<50&&lockFd===null;i++){try{lockFd=fs.openSync(lockFile,'wx');fs.writeFileSync(lockFd,String(process.pid));}
   catch(e){if(e.code!=='EEXIST')throw e;
    try{if(Date.now()-fs.statSync(lockFile).mtimeMs>30000)fs.unlinkSync(lockFile);}catch(_){}
-   const until=Date.now()+20;while(Date.now()<until){}}}
+   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,20);}}
  if(lockFd===null)throw Error('Desktop controls locked by another writer');
  try{return writeModuleControlsLocked(root,actor,modules,redDots,comboPolicy,selfInvincibility,scopeLock);}
  finally{try{fs.closeSync(lockFd);}catch(_){}try{fs.unlinkSync(lockFile);}catch(_){}}

@@ -171,6 +171,7 @@ for(const file of [
   path.join(root,'windows-app','control-schema.json'),
   path.join(root,'live','dashboard-module-schema.json'),
   path.join(root,'live','runtime-bundles.cjs'),
+  path.join(root,'live','desktop-controls.cjs'),
   path.join(root,'config','module-scenarios.json'),
   path.join(root,'tools','generate-module-scenarios.cjs'),
   path.join(rustDir,'Cargo.toml'),
@@ -181,7 +182,7 @@ for(const file of [
   __filename
 ].sort()){
   hash.update(path.relative(root,file).replace(/\\/g,'/')+'\0');
-  hash.update(fs.readFileSync(file));
+  hash.update(fs.readFileSync(file,'utf8').replace(/\r\n?/g,'\n')); // CRLF checkout must not change buildId
   hash.update('\0');
 }
 hash.update(rustWasm);

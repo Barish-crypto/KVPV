@@ -17,7 +17,7 @@ const gitCandidates=[
 ].filter(Boolean);
 const git=gitCandidates.find(p=>p==='git'||fs.existsSync(p));
 const run=(cmd,args,cwd=root,timeout=180000)=>new Promise((resolve,reject)=>
- execFile(cmd==='git'?(gitCandidates.find(x=>x!=='git'&&fs.existsSync(x))||'git'):cmd,args,{cwd,windowsHide:true,timeout,maxBuffer:1024*1024},(error,stdout,stderr)=>
+ execFile(cmd==='git'?(gitCandidates.find(x=>x!=='git'&&fs.existsSync(x))||'git'):cmd,args,{cwd,windowsHide:true,timeout,maxBuffer:1024*1024,env:{...process.env,NODE_PATH:path.join(root,'node_modules')}}, // scratch worktree has no node_modules; esbuild lives in root(error,stdout,stderr)=>
   error?reject(Error(String(stderr||error.message).slice(-700))):resolve(String(stdout).trim())));
 let inFlight=false;
 async function update(){
@@ -31,7 +31,7 @@ async function update(){
   if(!gitCandidates.some(x=>x!=='git'&&fs.existsSync(x))&&process.platform==='win32'){
     // PATH may still contain git; distinguish missing Git via the first command error.
   }
-  const GENERATED=new Set(['KVPV_V1_FULL.js','KVPV_V1_ESM.js','MANIFEST.json','edge-addon/core.js']);
+  const GENERATED=new Set(['KVPV_V1_FULL.js','KVPV_V1_ESM.js','MANIFEST.json','edge-addon/core.js','android/KVPV_ANDROID.user.js','android/KVPV_ANDROID.zip','edge-addon/manifest.json']);
   const dirty=(await run('git',['status','--porcelain'])).split('\n').filter(Boolean)
    .map(l=>l.slice(3).replace(/^"|"$/g,''));
   if(dirty.some(p=>!GENERATED.has(p)))return {status:'local_edits_preserved',files:dirty.filter(p=>!GENERATED.has(p)).slice(0,8)};

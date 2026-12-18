@@ -817,8 +817,11 @@ export function initialize(){
   // During a centre tap the in->out leg change must land immediately, not
   // one ask-gap later: poll at 1 ms only while the bounded tap is active.
   const effectiveScanMs=(kind)=>{
-    if(ST?.centerTap?.active===true)return 1;
     const floor=Number(W.__KVPV_PERF_GOVERNOR?.scanFloorMs)||0;
+    // Centre tap: 1ms bypassed the governor entirely (1000 full combat
+    // ticks/s). 4ms is still immediate for the leg change; under governor
+    // pressure it stretches, capped at 25ms so the tap stays responsive.
+    if(ST?.centerTap?.active===true)return Math.max(4,Math.min(floor||4,25));
     // No live target outside far-ring: 100ms is plenty to notice a spawn;
     // the 10ms ask loop only burned main-thread while idle/farming gaps.
     const idle=!ST?.target&&!FAR_RING_SCOPES.includes(String(kind??''));
@@ -3538,12 +3541,12 @@ __esmLocal175=tqActiveExtraIds;
     autoState.on=next;
     if(next){
       if(autoState.timer===null){
-        autoState.timer=setInterval(autoTick,autoState.intervalMs);
+        autoState.timer=(W.KVPV_V1?.timers?.setInterval||setInterval)(autoTick,autoState.intervalMs);
         W.__KVPV_SKILL_AUTO_TIMER=autoState.timer;
       }
       autoState.reason='starting';
     }else{
-      if(autoState.timer!==null){clearInterval(autoState.timer);autoState.timer=null;}
+      if(autoState.timer!==null){(W.KVPV_V1?.timers?.clearInterval||clearInterval)(autoState.timer);autoState.timer=null;}
       W.__KVPV_SKILL_AUTO_TIMER=null;
       autoState.reason='off';
     }
@@ -5340,15 +5343,23 @@ __esmLocal266=bind;
           // there is nothing left to fight.
           let standing=0;
           if(!targetLive&&mayRun){
-            try{
-              const raw=W._C?._Ba?.instance?.getRoles?.();
-              const vals=raw?((raw instanceof Map)?Array.from(raw.values()):(Array.isArray(raw)?raw:Object.values(raw))):[];
-              for(const m of vals){
-                if(!m||typeof m!=='object'||Number(prop(m,'type'))!==1)continue;
-                const mh=prop(m,'hp');
-                if(!Array.isArray(mh)||Number(mh[0])>0)standing++;
-              }
-            }catch(_){}
+            // Full getRoles() sweep at tick rate (10-25ms) on a crowded
+            // map; the count only gates scope exit, 250ms cache is plenty.
+            const cacheKey=String(scope?.kind||'')+'|'+String(scope?.sceneId??scope?.mapId??'');
+            const cached=ST.standingCache;
+            if(cached&&cached.key===cacheKey&&Date.now()-cached.at<250)standing=cached.standing;
+            else{
+              try{
+                const raw=W._C?._Ba?.instance?.getRoles?.();
+                const vals=raw?((raw instanceof Map)?Array.from(raw.values()):(Array.isArray(raw)?raw:Object.values(raw))):[];
+                for(const m of vals){
+                  if(!m||typeof m!=='object'||Number(prop(m,'type'))!==1)continue;
+                  const mh=prop(m,'hp');
+                  if(!Array.isArray(mh)||Number(mh[0])>0){standing++;if(standing>=1)break;}
+                }
+              }catch(_){}
+              ST.standingCache={key:cacheKey,at:Date.now(),standing};
+            }
           }
           const live=mayRun&&(targetLive||standing>0);
           // releaseOutsideScope() re-reads inside(): if the scope recovered

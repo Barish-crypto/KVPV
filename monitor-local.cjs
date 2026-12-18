@@ -399,7 +399,10 @@ function fetchJson(url) {
 function evalExprInTab(wsUrl, expression, timeoutMs = 2500) {
   return new Promise((resolve) => {
     let settled = false;
-    const done = (val) => { if (!settled) { settled = true; try { ws.close(); } catch (_) {} resolve(val); } };
+    const done = (val) => { if (!settled) { settled = true;
+      for (const p of pending.values()) p.rej(new Error('cdp_closed'));
+      pending.clear();
+      try { ws.close(); } catch (_) {} resolve(val); } };
     const timer = setTimeout(() => done(null), timeoutMs);
     const ws = new WebSocket(wsUrl);
     let seq = 0;
@@ -454,6 +457,7 @@ function evalExprInTab(wsUrl, expression, timeoutMs = 2500) {
 // row vanished, so the monitor looked disconnected with no explanation
 // (Abigail 2026-12-18). A light row proves the tab/extension connection
 // and names the degradation instead of disappearing.
+const heavyTimeoutAt = new Map();
 const LIGHT_EXPR = `(()=>{const W=window;const a=W._Ba?._rJ?._O$?.ins;const actor=String(a?.actorId??'');if(!actor||actor==='undefined')return null;return {actor,name:String(a?.name??a?.roleName??''),loaded:!!W.KVPV_V1,buildId:String(W.KVPV_V1?.build?.id||W.KVPV_V1?.build||'').slice(0,12),isDead:a?.isDead===true,modules:[],degraded:'status_timeout'};})()`;
 
 async function pollCharacters() {
@@ -464,12 +468,19 @@ async function pollCharacters() {
     let profiles = [];
     try { profiles = readDesktopControls(__dirname); } catch (_) { profiles = []; }
     const results = await Promise.all(pages.map(async p => {
-      const info = await evalExprInTab(p.webSocketDebuggerUrl, EVAL_EXPR, 6000)
-        || await evalExprInTab(p.webSocketDebuggerUrl, LIGHT_EXPR, 2500);
+      // A tab whose heavy sweep just timed out still has that expression
+      // queued in its renderer; sending another heavy sweep next poll
+      // stacks the queue. Light-probe only for 45s after a heavy timeout.
+      const heavyCooling = Date.now() - (heavyTimeoutAt.get(p.webSocketDebuggerUrl) || 0) < 45000;
+      let info = heavyCooling ? null : await evalExprInTab(p.webSocketDebuggerUrl, EVAL_EXPR, 6000);
+      if (!info && !heavyCooling) heavyTimeoutAt.set(p.webSocketDebuggerUrl, Date.now());
+      if (info) heavyTimeoutAt.delete(p.webSocketDebuggerUrl);
+      if (!info) info = await evalExprInTab(p.webSocketDebuggerUrl, LIGHT_EXPR, 2500);
       if (info) applyProfileState(info, profiles);
       return info ? { title: p.title || '', ...info } : null; // no tab url: it carries gg_id
     }));
-    const rows = results.filter(Boolean);
+    const seenActors = new Set();
+    const rows = results.filter(r => r && !seenActors.has(String(r.actor)) && seenActors.add(String(r.actor)));
     return { ok: true, cdpPort: CDP_PORT, latestBuildId: readLatestBuildId(), at: Date.now(), rows,
       diag: { targets: all.length, gamePages: pages.length, actors: rows.length } };
   } catch (e) {
@@ -1401,7 +1412,7 @@ if (require.main === module) {
 module.exports = {
   isCandidatePage, isLocalCdpWs, server,
   CDP_PORT, PRESET_DEFS, EVAL_EXPR,
-  fetchJson, evalExprInTab, pollCharacters, runInActorTab,
+  fetchJson, evalExprInTab, pollCharacters, cachedPollCharacters, runInActorTab,
   toggleModule, applyPreset, pressActorSkill, healActor,
   buildAllOffExpr, buildToggleExpr, buildProfilePushExpr, buildHealExpr, buildSkillExpr, buildPresetExpr, readLatestBuildId, applyProfileState, NO_TOUCH_FILE, NO_TOUCH_LABEL
 };
