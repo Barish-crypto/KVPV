@@ -5,3 +5,9 @@
 # rule would renormalize unrelated files.
 config/module-scenarios.json text eol=lf
 esm/modules/00-module-scenarios.mjs text eol=lf
+# Source/test files LF everywhere: Windows CRLF checkout broke a
+# source pin test and quarantined an approved update (2026-12-19).
+*.mjs text eol=lf
+*.js text eol=lf
+*.cjs text eol=lf
+*.json text eol=lf

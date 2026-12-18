@@ -26,7 +26,7 @@ test('62 renews pause, entry cap slow-retries, hold carries dateKey',()=>{
 test('03 daily yields to event hold in dispatch and tuVuotIdle',()=>{
   const s=read('esm/modules/03-daily-core.mjs');
   assert.match(s,/function tuVuotIdle\(\) \{[\s\S]{0,700}farRingGate[\s\S]{0,500}hold/);
-  assert.match(s,/dispatchFixedWindowV102\(t,c\)\)return;\n    if\(__getKVPV3\(\)\?\.hold\?\.\(\)\)return;/);
+  assert.match(s,/dispatchFixedWindowV102\(t,c\)\)return;\r?\n    if\(__getKVPV3\(\)\?\.hold\?\.\(\)\)return;/);
 });
 test('sweep commit never precedes a bail check without abort',()=>{
   for(const f of ['23-beast-island','84-basic310-universal','85-le-hoi-khu-thu-boss']){
