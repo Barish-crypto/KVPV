@@ -197,3 +197,9 @@ test('daily trial not blocked by quest/daily-job/throttle', () => {
   assert.doesNotMatch(t, /daily_job:/);
   assert.doesNotMatch(t, /entry_preflight_throttle/);
 });
+
+test('approve-update approves current remote head, not stale pending', () => {
+  const s = read('live/approve-update.cjs');
+  assert.match(s, /remoteHead\(ROOT\)/);
+  assert.match(s, /pending\.pending !== head/);
+});

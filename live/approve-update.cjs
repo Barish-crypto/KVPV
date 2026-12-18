@@ -47,11 +47,28 @@ function approve(root, sha) {
   return file;
 }
 
+function remoteHead(root) {
+  try {
+    execFileSync('git', ['-C', root, 'fetch', 'origin', 'main', '--quiet'],
+      { encoding: 'utf8', timeout: 60000 });
+    const sha = execFileSync('git', ['-C', root, 'rev-parse', 'origin/main'],
+      { encoding: 'utf8', timeout: 10000 }).trim().toLowerCase();
+    return /^[0-9a-f]{40}$/.test(sha) ? sha : null;
+  } catch (_) { return null; }
+}
+
 async function main() {
   const assumeYes = process.argv.includes('--yes') || process.argv.includes('-y');
   let pending = readPending(ROOT);
   const failed = readFailedUpdate(ROOT);
   if (!pending && failed) pending = { from: '', pending: failed.sha, at: failed.at };
+  // Pending/quarantine records go stale when newer commits land: approving
+  // the recorded SHA can never apply (approval must match remote head).
+  // Always approve the current remote head instead.
+  const head = remoteHead(ROOT);
+  if (head && (!pending || pending.pending !== head)) {
+    pending = { from: pending?.from || '', pending: head, at: new Date().toISOString() };
+  }
   if (!pending) {
     console.log('Không có bản cập nhật nào đang chờ phê duyệt.');
     console.log('(Nếu vừa có commit mới, đợi tối đa ~60 giây để bộ đồng bộ phát hiện rồi chạy lại.)');
@@ -92,4 +109,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { readPending, approve };
+module.exports = { readPending, approve, remoteHead };
