@@ -72,7 +72,7 @@ document.getElementById('attachAll').onclick=()=>run('attachAll');
 document.getElementById('truTienStart').onclick=()=>runTruTien('truTienStart');
 document.getElementById('truTienStop').onclick=()=>runTruTien('truTienStop');
 
-(async()=>{try{const [tab]=await chrome.tabs.query({active:true,currentWindow:true});tabId=tab.id;await run('status');await runTruTien('truTienStatus');setTimeout(()=>void runMonitor(),6000);}catch(e){output.textContent=e.message;}})();
+(async()=>{try{const [tab]=await chrome.tabs.query({active:true,currentWindow:true});tabId=tab.id;await run('status');await runTruTien('truTienStatus');setTimeout(()=>void runMonitor(),800);}catch(e){output.textContent=e.message;}})();
 
 // No polling storm: status is cheap (background memory), moduleMonitor
 // evaluates in the game page so it runs at most every 15 s (and is cached

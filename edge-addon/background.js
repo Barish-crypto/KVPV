@@ -333,7 +333,6 @@ function bounded(task,ms){let timer=null;
 async function pump(){
 
   if(pumpTimer!==null){clearTimeout(pumpTimer);pumpTimer=null;}
-  if(pumpSuppressed>0){schedulePump(1500);return;} // attach-all in progress: do not stack sync/inject onto it
   if(busy){pumpAgain=true;return;}if(!payload||!profilesReady)return;
   // Do not stack a fresh round onto a renderer that just timed out: the
   // queued CDP commands (incl. FULL) were what grew the browser process to
@@ -494,8 +493,7 @@ chrome.runtime.onMessage.addListener((m,sender,reply)=>{
 
     if(m.type==='moduleMonitor'){
       // Heavy status sweep must not land on a tab mid attach/inject.
-      if(attachAllPromise||syncInFlight.size)return {rows:lastMonitorRows,deferred:true};
-      const rows=[];
+        const rows=[];
       for(const [id,entry] of tabs){
         if(!entry?.bridge)continue;
         const info=await bounded(entry.bridge.moduleMonitor().catch(()=>null),3000);
@@ -529,6 +527,6 @@ setInterval(()=>{if(port&&Date.now()-lastNativeAt>NATIVE_SILENT_MS){nativeState=
 setInterval(pump,PUMP_INTERVAL_MS);
 
 
-setInterval(()=>{for(const entry of tabs.values())if(entry.input?.status().enabled)void entry.input.tick();},2000);
+setInterval(()=>{for(const entry of tabs.values())if(entry.input?.status().enabled)void entry.input.tick();},1000);
 
 void restoreDesiredTabs().catch(e=>{nativeState='Lỗi khôi phục tab: '+String(e.message||e);console.error(nativeState);});

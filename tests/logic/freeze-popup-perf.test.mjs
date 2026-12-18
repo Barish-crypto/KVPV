@@ -23,7 +23,7 @@ test('frontline no-touch reward guard',()=>{
 test('frame-budget governor + idle scans + duplicate tab dedupe',()=>{
  const f93=read('esm/modules/93-freeze-heal.mjs');
  assert.match(f93,/__KVPV_PERF_GOVERNOR/);
- assert.match(f93,/scanFloorMs = \[0, 25, 50, 250\]/);
+ assert.match(f93,/P\.scanFloorMs = 0;/); // guard removed 2026-12-19
  assert.match(f93,/PerformanceObserver/); assert.doesNotMatch(f93,/requestAnimationFrame/);
  const f08=read('esm/modules/08-range-evidence.mjs');
  assert.match(f08,/__KVPV_PERF_GOVERNOR\?\.scanFloorMs/);
@@ -77,8 +77,7 @@ test('runtime freeze after attach: probe drift detection + central timer coalesc
   assert.match(f93, /frame_budget_shed/);
   // Hard budget: runtime timer API coalesces fast intervals to the floor.
   const rt = read('runtime-v1.js');
-  assert.match(rt, /gov\?\.scanFloorMs/);
-  assert.match(rt, /floor > delay && delay < 1000/);
+  assert.doesNotMatch(rt, /floor > delay/); // coalescing guard removed
   assert.match(rt, /coalescedSkips/);
   // No deep JSON clone on cached context/remainingWork reads.
   const ctx = read('esm/modules/43-context-brain.mjs');
@@ -92,12 +91,12 @@ test('runtime freeze after attach: probe drift detection + central timer coalesc
 test('tab freeze 2026-12-18: 0ms popup loop, pump budget, probe backoff, monitor cache', () => {
   const pop = read('esm/modules/22-confirm-popups.mjs');
   assert.match(pop, /mayClose/);
-  assert.doesNotMatch(pop, /tick\(\);\}\),""\),0\)/);
+  assert.match(pop, /mayClose\(id\)\{return true;\}/);
   const eng = read('esm/modules/04-engine.mjs');
-  assert.match(eng, /ran>0&&tnow\(\)-now>8/);
+  assert.doesNotMatch(eng, /ran>0&&tnow\(\)-now>8/);
   assert.match(eng, /Math\.max\(16,govFloor/);
   const f93 = read('esm/modules/93-freeze-heal.mjs');
-  assert.match(f93, /probeDriftEmaMs > 200/);
+  assert.match(f93, /P\.level = 0/);
   const core = read('live/core.cjs');
   assert.match(core, /monitorInFlight/);
   assert.match(core, /ACTOR_CLAIM_TTL_MS=180000/);
@@ -135,16 +134,16 @@ test('round3: bridge traps, monitor queue, host/build, hot runtime', () => {
   assert.match(read('live/git-autoupdate.cjs'), /NODE_PATH/);
   assert.match(read('esm/modules/08-range-evidence.mjs'), /standingCache/);
   assert.match(read('esm/modules/50-companion-combat.mjs'), /lastBurstAt/);
-  assert.match(read('runtime-v1.js'), /delay >= 500 && delay < 1000/);
+  assert.doesNotMatch(read('runtime-v1.js'), /prearm:true/);
 });
 
 test('round4: sync-press shock reduction', () => {
-  assert.match(read('edge-addon/background.js'), /pumpSuppressed>0/);
-  assert.match(read('edge-addon/background.js'), /lastMonitorRows,deferred:true/);
-  assert.match(read('live/core.cjs'), /launched>=2/);
+  assert.doesNotMatch(read('edge-addon/background.js'), /pumpSuppressed>0\{schedulePump/);
+  assert.doesNotMatch(read('edge-addon/background.js'), /deferred:true/);
+  assert.doesNotMatch(read('live/core.cjs'), /launched>=2/);
   assert.match(read('live/core.cjs'), /state\.hasRuntime&&state\.loaded===runtime\.build/);
   assert.match(read('esm/modules/72-desktop-control.mjs'), /startsThisTick/);
-  assert.match(read('runtime-v1.js'), /prearm:true/);
+  assert.match(read('runtime-v1.js'), /no coalescing guard/);
   assert.doesNotMatch(read('live/runtime-bundles.cjs'), /KVPV_DESKTOP_CONTROL\?\.\sync/);
 });
 
@@ -166,8 +165,8 @@ test('round6: outside-map spike reduction', () => {
 });
 
 test('round7: dispatch budget, input-click, outside caches', () => {
-  assert.match(read('esm/modules/01-red-dot-module.mjs'), /dispatchStartedAt/);
-  assert.match(read('esm/modules/01-red-dot-module.mjs'), /force \? 2000 : redScanMs/);
+  assert.doesNotMatch(read('esm/modules/01-red-dot-module.mjs'), /dispatch budget/);
+  assert.doesNotMatch(read('esm/modules/01-red-dot-module.mjs'), /force \? 2000/);
   assert.match(read('edge-addon/input-click.js'), /knownContext/);
   assert.match(read('esm/modules/12-basic-outside.mjs'), /membersMobs/);
   assert.match(read('esm/modules/43-context-brain.mjs'), /panelsCache/);

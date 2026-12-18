@@ -7,7 +7,7 @@
   let generation=0;
   const send=(method,params)=>entry.adapter.send(method,params,'root');
   function setEnabled(on){generation++;state.enabled=!!on;if(on){state.actor=null;state.trustedObserved=null;}state.reason=on?'waiting_game_frame':'off';state.lastError='';return status();}
-  function status(){return {...state,busy:undefined,intervalMs:2000};}
+  function status(){return {...state,busy:undefined,intervalMs:1000};}
   async function tick(){
    if(!state.enabled||state.busy)return;state.busy=true;const token=generation;let installed=null,pressed=false,point=null;
    const alive=()=>state.enabled&&generation===token;

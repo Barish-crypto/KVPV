@@ -95,20 +95,7 @@ const __KVPV_V1_READY = (() => {
       // are coalesced to that floor centrally instead of each module having
       // to opt in. Slow timers (>=500 ms: watchdog, daily, timed events)
       // are never coalesced; level 0 is a pure pass-through.
-      let lastRun = 0;
-      const wrapped = typeof callback === 'function' ? function (...values) {
-        const gov = W.__KVPV_PERF_GOVERNOR;
-        let floor = Number(gov?.scanFloorMs) || 0;
-        // Level 3 also sheds the 500-999ms cluster to 1s; >=1000ms timers
-        // (watchdogs/daily) stay exempt.
-        if (Number(gov?.level) >= 3 && delay >= 500 && delay < 1000) floor = Math.max(floor, 1000);
-        if (floor > delay && delay < 1000) {
-          const now = Date.now();
-          if (now - lastRun < floor) { coalescedSkips++; return; }
-          lastRun = now;
-        }
-        return callback.apply(this, values);
-      } : callback;
+      const wrapped = callback; // no coalescing guard (removed 2026-12-19)
       const handle = W.setInterval(wrapped, delay, ...args);
 
       intervals.set(handle, {delay, name:callback?.name || 'anonymous'});
@@ -163,15 +150,7 @@ const __KVPV_V1_READY = (() => {
 
   });
 
-  // Pre-arm the perf governor for the inject shock: 93-freeze-heal only
-  // publishes after it starts mid-tick, leaving coalescing pass-through
-  // exactly when 100+ timers register. 93 overwrites this; clear after
-  // 10s if it never does.
-  try{
-    const prearm={level:2,scanFloorMs:50,at:Date.now(),prearm:true};
-    W.__KVPV_PERF_GOVERNOR=prearm;
-    W.setTimeout(()=>{if(W.__KVPV_PERF_GOVERNOR===prearm)W.__KVPV_PERF_GOVERNOR={level:0,scanFloorMs:0,at:Date.now()};},10000);
-  }catch(_){}
+  W.__KVPV_PERF_GOVERNOR={level:0,scanFloorMs:0,at:Date.now()};
   const build=typeof __KVPV_V1_BUILD==='undefined'?null:__KVPV_V1_BUILD;
 
   // Lock the observed game actor before any live installer captures ownership.

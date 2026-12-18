@@ -6268,7 +6268,6 @@ __esmLocal5=rearm;
       // floors the next wake at max(16ms, governor floor).
       let ran=0;
       for(const slot of due.slice(0,12)){
-        if(ran>0&&tnow()-now>8)break;
         ran++;
 
         if(slots.get(slot.id)!==slot)continue;

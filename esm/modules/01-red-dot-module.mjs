@@ -1610,7 +1610,7 @@ export function initialize() {
     const svipModel = __captureESMFunction((__esmLocal3 = (() => W._Ba?._ke?._Le?.instance)), "svipModel");
     const svipRpc = __captureESMFunction((__esmLocal4 = (() => W._Ba?._ke?._bYt?.instance)), "svipRpc");
     function inspectRed(force) {
-      if (Date.now() - redAt < (force ? 2000 : redScanMs)) return; // force still respects 2s: 4096-key scan
+      if (!force && Date.now() - redAt < redScanMs) return;
       const scanAt = Date.now();
       redAt = scanAt;
       const rp = W._Ba?._Xo?._Ko?.instance, u = rp?._Uu;
@@ -6512,9 +6512,6 @@ export function initialize() {
       for (const id of ids) {
         const handler = registeredHandlers.get(id);
         if (!handler || dispatched.has(handler)) continue;
-        // Dispatch budget: 48 pending handlers in one tick was a spike;
-        // the rest dispatch on the next pending tick (1s).
-        if (dispatched.size > 0 && Date.now() - dispatchStartedAt > 8) break;
         dispatched.add(handler);
         dispatchRegisteredHandler(id, handler);
 

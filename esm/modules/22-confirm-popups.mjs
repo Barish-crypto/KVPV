@@ -114,8 +114,8 @@ __esmLocal5=detach;
   // unbounded 0ms tick loop on the game main thread. Floor the wake at
   // 50ms and rate-limit repeat closes of the same panel to 1/s; the 200ms
   // poll still catches a genuinely re-opened panel.
-  function mayClose(id){const now=Date.now();if(now-(S.closeSeen.get(id)||0)<1000)return false;S.closeSeen.set(id,now);if(S.closeSeen.size>200)S.closeSeen.delete(S.closeSeen.keys().next().value);return true;}
-  function schedule(){if(!S.enabled||S.soon!==null)return;S.soon=(__getKVPV1()?.timers?.setTimeout??W.setTimeout)(__captureESMFunction((__esmLocal7=(()=>{S.soon=null;tick();})),""),50);}
+  function mayClose(id){return true;} // close rate-limit guard removed 2026-12-19
+  function schedule(){if(!S.enabled||S.soon!==null)return;S.soon=(__getKVPV1()?.timers?.setTimeout??W.setTimeout)(__captureESMFunction((__esmLocal7=(()=>{S.soon=null;tick();})),""),0);}
 __esmLocal6=schedule;
 
 

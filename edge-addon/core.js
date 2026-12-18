@@ -1,4 +1,4 @@
-/* KVPV_EDGE_CORE_STAMP c9f527d2f501 */
+/* KVPV_EDGE_CORE_STAMP 91238b5eb797 */
 function gameURL(url){try{const u=new URL(url);return u.protocol==='https:'&&u.hostname==='play.choingay.vn'&&/^\/1046(?:\/|$)/.test(u.pathname);}catch(_){return false;}}
 
 /* attachAll discovery without the `tabs` permission: chrome.debugger
@@ -441,7 +441,6 @@ class GameBridge{
       activeContexts.add(key);
       if(Date.now()<(this.nextProbeAt.get(key)||0))continue;
       if(this.inFlight.has(key))continue;
-      if(launched>=2){this.nextProbeAt.set(key,Date.now()+1000);continue;}
       launched++;
       const task=this.scanContext(context,key,payload,desktopControls,stamp);
       this.inFlight.set(key,task);
@@ -470,4 +469,4 @@ class GameBridge{
 }
 
 
-self.KVPV_EDGE_CORE={GameBridge,gameURL,gameTabCandidates,stamp:"c9f527d2f501"};
+self.KVPV_EDGE_CORE={GameBridge,gameURL,gameTabCandidates,stamp:"91238b5eb797"};

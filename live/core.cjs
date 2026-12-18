@@ -477,7 +477,6 @@ class GameBridge{
       activeContexts.add(key);
       if(Date.now()<(this.nextProbeAt.get(key)||0))continue;
       if(this.inFlight.has(key))continue;
-      if(launched>=2){this.nextProbeAt.set(key,Date.now()+1000);continue;}
       launched++;
       const task=this.scanContext(context,key,payload,desktopControls,stamp);
       this.inFlight.set(key,task);

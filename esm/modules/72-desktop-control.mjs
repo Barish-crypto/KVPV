@@ -411,11 +411,6 @@ __esmLocal10=receive;
   for(const file of tierOrder(schemaFiles,false)){
    const names=Array.isArray(schema[file])?schema[file]:[schema[file]],on=moduleOn(file);
    if(!on)continue;
-   if(states.get(file)!==true&&startsThisTick>0&&Date.now()-tickStartedAt>8){
-    pendingModules.push(file);
-    if(continuationTimer===null)continuationTimer=(__getKVPV4()?.timers?.setTimeout??W.setTimeout)(()=>{continuationTimer=null;tick();},60);
-    continue;
-   }
    if(states.get(file)!==true)startsThisTick++;
    if(states.get(file)!==true&&Date.now()<(installRetryAt.get(file)||0)){pendingModules.push(file);continue;}
    let apis=names.map(name=>W[name]);

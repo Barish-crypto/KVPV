@@ -414,17 +414,12 @@ c.companion?.enabled === true ||
     // Freeze guard (2026-12-18): one level per 2s tick meant 6s to full
     // shed while the tab was already hanging. Jump straight to the level
     // the drift magnitude warrants.
-    if (bad && P.level < 3) {
-      const want = (P.probeDriftEmaMs > 200 || P.longMs > 600) ? 3
-        : (P.probeDriftEmaMs > 100 || P.longMs > 300) ? 2 : P.level + 1;
-      P.level = Math.max(P.level, Math.min(3, want)); P.healthySince = 0;
-    }
-    else if (!bad && P.level > 0) {
-      if (!P.healthySince) P.healthySince = now;
-      else if (now - P.healthySince >= 10000) { P.level--; P.healthySince = now; }
-    } else if (!bad) P.healthySince = 0;
+    // Anti-lag guards removed at user request (2026-12-19): governor
+    // measures drift for the popup but never raises level/floor, so
+    // nothing is coalesced, shed or blocked.
+    P.level = 0; P.healthySince = 0;
     P.longFrames = 0; P.longMs = 0;
-    P.scanFloorMs = [0, 25, 50, 250][P.level];
+    P.scanFloorMs = 0;
     if (P.level > 0 && !P.levelSince) P.levelSince = now;
     if (P.level === 0) P.levelSince = 0;
     // Sustained level 3 = frame budget exhausted even after coalescing:
