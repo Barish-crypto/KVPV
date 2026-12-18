@@ -4,20 +4,17 @@
  * Không tạo timer; hết hạn được dọn lazily khi delegate/status/finish được gọi.
  */
 'use strict';
-
 const W = globalThis;
 const MAX_ROLES = 24;
 const MAX_HISTORY = 24;
 const STALE_MS = 30000;
 const MAX_OWNS = 12;
 const MAX_KIND = 160;
-
 const registry = new Map();
 const inflight = new Map();
 const counters = {accepted: 0, rejected: 0, completed: 0, failed: 0, stale: 0};
 let seq = 0;
 let history = [];
-
 function clampInt(value, min, max, fallback) {
   const n = Number(value);
   if (!Number.isFinite(n)) return fallback;
@@ -51,8 +48,6 @@ function expireStale(now) {
     record({taskId, by: item.id, role: item.role, kind: item.kind, ok: false, reason: 'stale'});
   }
 }
-
-
 // --- Module priority tiers (Abigail, 2026-12-15) ---------------------------
 // Every module belongs to exactly one tier so enabling ALL modules cannot
 // conflict: P1 safety / timed events / combat / movement owns shared
@@ -76,35 +71,38 @@ const MODULE_TIERS = Object.freeze({
     '73-frame-click.js','74-tien-ton-native-auto.js','75-dragon-boat-auto.js','79-mathan-rage.js',
     '82-move-visual99.js','83-movement-observer.js','84-basic310-universal.js','86-dinh-cao-basic-combo.js',
     '90-self-invincibility.js','93-freeze-heal.js','99-manual-entry.js',
+    // Daily activities are P1 (Abigail 2026-12-19): everything that
+    // resets/runs daily outranks background upgrades and scans.
+    '14-eight-floor.js','15-honor-targets.js','16-strongest-team.js','23-beast-island.js',
+    '24-summon-boss.js','25-rune-boss.js','34-co-bao-native.js','48-guild-boss.js',
+    '49-adventure.js','55-crystal-capture.js','58-idle-daily.js','63-peak-completion.js',
+    '65-marry-arena.js','79-honghoang-map-ready.js','80-diet-tho-hao-auto.js','85-le-hoi-khu-thu-boss.js',
+    '86-tien-duyen-dai-chien.js','99-z-pb-boss-daily.js','31-cuu-tieu-lenh.js','41-season-rewards.js',
+    '56-free-treasure.js','57-free-daily-bag.js','60-quiz-auto.js','61-peak-chest.js',
+    '64-eight-chest.js','66-pet-travel.js','67-login-streak.js','68-festival-free.js',
+    '69-marry-rewards.js','70-four-worship.js','89-free-daily-sign.js','91-free-tq-rewards.js',
   ]),
   2: Object.freeze([
     '03-timeline.js',
-    '04-engine.js','05-event-manager.js','09-boss-unified.js','14-eight-floor.js',
-    '15-honor-targets.js','16-strongest-team.js','23-beast-island.js',
-    '24-summon-boss.js','25-rune-boss.js','34-co-bao-native.js','38-reborn-executors.js',
+    '04-engine.js','05-event-manager.js','09-boss-unified.js',
+    '38-reborn-executors.js',
     '45-monster-plate.js','46-team-coordinator.js','47-boss-team.js',
-    '48-guild-boss.js','49-adventure.js','55-crystal-capture.js','58-idle-daily.js',
-    '62-resume-stage.js','63-peak-completion.js','65-marry-arena.js','79-honghoang-map-ready.js',
-    '80-diet-tho-hao-auto.js','85-le-hoi-khu-thu-boss.js','86-tien-duyen-dai-chien.js',
-    '99-z-pb-boss-daily.js',
+    '62-resume-stage.js',
   ]),
   3: Object.freeze([
     '00-boss-session.js','00-combat-metrics.js','00-territory-loot.js','10-experimental-boost.js',
     '19-account-features.js','21-quick-use.js','26-fabao-fast.js','27-craft-low.js',
-    '28-appearance-auto.js','29-quest-goals.js','30-tienvi-goals.js','31-cuu-tieu-lenh.js',
+    '28-appearance-auto.js','29-quest-goals.js','30-tienvi-goals.js',
     '31-four-async-scans.js','31-map-task-radar.js','31-skill-rewards.js','33-progress-planner.js',
     '34-fabao-treasure.js','35-equipment-treasure.js','37-reborn-goals.js','40-soul-stone-fast.js',
-    '41-season-rewards.js','42-world-eye.js','52-item-trace.js','56-free-treasure.js',
-    '57-free-daily-bag.js','60-quiz-auto.js','61-peak-chest.js','64-eight-chest.js',
-    '66-pet-travel.js','67-login-streak.js','68-festival-free.js','69-marry-rewards.js',
-    '70-four-worship.js','72-bag-open-session.js','87-crossserver-achievements.js','89-free-daily-sign.js',
-    '00-module-scenarios.js','91-free-tq-rewards.js',
+    '42-world-eye.js','52-item-trace.js',
+    '72-bag-open-session.js','87-crossserver-achievements.js',
+    '00-module-scenarios.js',
   ]),
 });
 const TIER_OF = new Map();
 for (const [tier, files] of Object.entries(MODULE_TIERS))
   for (const file of files) TIER_OF.set(file, Number(tier));
-
 function tierOf(file) {
   return TIER_OF.get(String(file ?? '')) ?? 3;
 }
@@ -130,6 +128,17 @@ const MODULE_RANK = new Map([
   ['44-red-navigator.js', 30], ['01-parallel-actions.js', 30],
   ['88-lilian-team-rewards.js', 30], ['86-xianfu-tasks.js', 30], ['04-engine.js', 30],
   ['46-team-coordinator.js', 30],
+  ['14-eight-floor.js', 30], ['15-honor-targets.js', 30], ['16-strongest-team.js', 30],
+  ['23-beast-island.js', 30], ['24-summon-boss.js', 30], ['25-rune-boss.js', 30],
+  ['34-co-bao-native.js', 30], ['48-guild-boss.js', 30], ['49-adventure.js', 30],
+  ['55-crystal-capture.js', 30], ['58-idle-daily.js', 30], ['63-peak-completion.js', 30],
+  ['65-marry-arena.js', 30], ['79-honghoang-map-ready.js', 30], ['80-diet-tho-hao-auto.js', 30],
+  ['85-le-hoi-khu-thu-boss.js', 30], ['86-tien-duyen-dai-chien.js', 30], ['99-z-pb-boss-daily.js', 30],
+  ['31-cuu-tieu-lenh.js', 30], ['41-season-rewards.js', 30], ['56-free-treasure.js', 30],
+  ['57-free-daily-bag.js', 30], ['60-quiz-auto.js', 30], ['61-peak-chest.js', 30],
+  ['64-eight-chest.js', 30], ['66-pet-travel.js', 30], ['67-login-streak.js', 30],
+  ['68-festival-free.js', 30], ['69-marry-rewards.js', 30], ['70-four-worship.js', 30],
+  ['89-free-daily-sign.js', 30], ['91-free-tq-rewards.js', 30],
   ['59-road-cadence.js', 39],
   ['11-auto-tianquan.js', 40], ['12-basic-outside.js', 40],
   ['16-phu-van-th.js', 40], ['17-linh-lung-th.js', 40],
@@ -152,7 +161,6 @@ function orderByTier(files, descending = false) {
   const sign = descending ? -1 : 1;
   return [...files].sort((a, b) => sign * (priorityOf(a) - priorityOf(b)));
 }
-
 // Shared-resource leases: one holder per resource ('scene', 'movement',
 // 'ui', 'progression', ...). A higher tier preempts a lower-tier holder;
 // same tier is first-come until expiry. No timer: expiry is lazy on read,
@@ -216,8 +224,6 @@ function leaseStatus() {
   }
   return out;
 }
-
-
 // --- Attribution ring + reward-choice guard (2026-12-17 live audit) -------
 // Extension transitions must name their owner. Ring is bounded (300 events,
 // each field truncated) and unknown/native events stay unknown — never
@@ -285,7 +291,6 @@ function rewardGuardCheck(itemId,options){
 }
 const rewardGuard=Object.freeze({check:rewardGuardCheck,ids:Object.freeze([...NO_TOUCH_REWARD_IDS.keys()]),
   panels:Object.freeze([138,1766])});
-
 function register(spec) {
   if (!spec || typeof spec !== 'object' || Array.isArray(spec)) return {ok: false, reason: 'invalid-spec'};
   const id = String(spec.id ?? '').trim().slice(0, 80);
@@ -307,7 +312,6 @@ function register(spec) {
   });
   return {ok: true, updated: Boolean(existing), id, role};
 }
-
 function delegate(roleOrId, task) {
   const now = Date.now();
   expireStale(now);
@@ -368,7 +372,6 @@ function delegate(roleOrId, task) {
   return {ok: true, accepted: true, deferred: false, by: chosen.id, role: chosen.role,
     kind, taskId, result};
 }
-
 function finish(taskId, result) {
   expireStale(Date.now());
   const item = inflight.get(taskId);
@@ -384,7 +387,6 @@ function finish(taskId, result) {
   record({taskId, by: item.id, role: item.role, kind: item.kind, deferred: false, ok});
   return {ok: true, by: item.id, role: item.role, kind: item.kind, result};
 }
-
 function revoke(id) {
   const spec = registry.get(String(id ?? ''));
   if (!spec) return {ok: false, reason: 'unknown-specialist'};
@@ -396,7 +398,6 @@ function revoke(id) {
   registry.delete(spec.id);
   return {ok: true, id: spec.id};
 }
-
 function status() {
   expireStale(Date.now());
   return {registered: [...registry.values()].map(snapshot), activeTasks: inflight.size,
@@ -405,7 +406,6 @@ function status() {
     counters: {...counters}, history: history.map(entry => ({...entry})), attribution: attribution.recent(30),
     limits: {maxRoles: MAX_ROLES, maxHistory: MAX_HISTORY, staleMs: STALE_MS}};
 }
-
 function stop() {
   for (const taskId of inflight.keys()) {
     const item = inflight.get(taskId);
@@ -418,7 +418,6 @@ function stop() {
   history = [];
   return status();
 }
-
 export function initialize() {
   const stamp=String(W.__KVPV_BUNDLE_BUILD||W.KVPV_V1?.build?.id||W.KVPV_V1?.id||'');
   if (W.KVPV_BOT_MANAGER&&W.__KVPV_BOT_MANAGER_STAMP===stamp&&stamp!=='') return;

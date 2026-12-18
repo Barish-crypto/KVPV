@@ -30,17 +30,20 @@ test('every manifest module is in exactly one tier', () => {
   assert.ok(tiers[1].length > 0 && tiers[2].length > 0 && tiers[3].length > 0);
 });
 
-test('tier anchors: timed/combat/red-dot/parallel/RW owners P1, boss P2, background P3', () => {
+test('tier anchors: timed/combat/red-dot/parallel/RW/daily owners P1, infra P2, background P3', () => {
   for (const f of ['62-event-priority.js', '74-tien-ton-native-auto.js', '75-dragon-boat-auto.js',
     '09-combat-engine.js', '50-companion-combat.js', '02-scene.js', '72-desktop-control.js',
     '00-spending-policy.js', '22-confirm-popups.js', '01-red-dot-module.js', '01-parallel-actions.js',
     '01-quest-priority.js', '03-daily-core.js', '20-daily-trial.js', '44-red-navigator.js',
     '86-xianfu-tasks.js', '88-lilian-team-rewards.js', '43-context-brain.js'])
     assert.equal(bm.tierOf(f), 1, f);
-  for (const f of ['04-engine.js',
-    '47-boss-team.js', '48-guild-boss.js', '23-beast-island.js'])
+  for (const f of ['23-beast-island.js', '24-summon-boss.js', '25-rune-boss.js',
+    '14-eight-floor.js', '20-daily-trial.js', '67-login-streak.js', '89-free-daily-sign.js',
+    '48-guild-boss.js', '49-adventure.js', '99-z-pb-boss-daily.js'])
+    assert.equal(bm.tierOf(f), 1, f + ' daily is P1');
+  for (const f of ['04-engine.js', '47-boss-team.js'])
     assert.equal(bm.tierOf(f), 2, f);
-  for (const f of ['28-appearance-auto.js', '21-quick-use.js', '42-world-eye.js', '67-login-streak.js'])
+  for (const f of ['28-appearance-auto.js', '21-quick-use.js', '42-world-eye.js'])
     assert.equal(bm.tierOf(f), 3, f);
   assert.equal(bm.tierOf('99-unknown-future.js'), 3, 'unknown fails safe to P3');
 });
@@ -68,11 +71,11 @@ test('lease: higher tier preempts, lower tier yields with named reason', () => {
 test('lease: same tier first-come, expiry frees, stop drops leases', async () => {
   bm.stop();
   assert.equal(bm.acquire('ui', '03-daily-core.js', 250).ok, true);
-  assert.equal(bm.acquire('ui', '47-boss-team.js', 250).ok, false, 'same tier waits');
+  assert.equal(bm.acquire('ui', '20-daily-trial.js', 250).ok, false, 'same tier waits');
   assert.equal(bm.acquire('ui', '03-daily-core.js', 250).ok, true, 'holder renews');
   await new Promise(r => setTimeout(r, 300));
   assert.equal(bm.holder('ui'), null, 'expired lease frees resource');
-  assert.equal(bm.acquire('ui', '47-boss-team.js', 5000).ok, true);
+  assert.equal(bm.acquire('ui', '20-daily-trial.js', 5000).ok, true);
   bm.stop();
   assert.equal(bm.holder('ui'), null, 'stop drops phantom holders');
 });
@@ -84,7 +87,7 @@ test('start order P1->P3, stop order P3->P1, stable within tier', () => {
   assert.deepEqual(bm.orderByTier(files, true),
     ['21-quick-use.js', '42-world-eye.js', '01-red-dot-module.js', '03-daily-core.js', '62-event-priority.js']);
   const st = bm.status();
-  assert.deepEqual(st.tiers, {1: 58, 2: 27, 3: 38});
+  assert.deepEqual(st.tiers, {1: 90, 2: 9, 3: 24});
   // Rank bands: timed10 < cast20 < RW30 < far40; 44 same as red/parallel.
   assert.ok(bm.priorityOf('62-event-priority.js') < bm.priorityOf('08-range-evidence.js'));
   assert.ok(bm.priorityOf('50-companion-combat.js') < bm.priorityOf('01-quest-priority.js'));
