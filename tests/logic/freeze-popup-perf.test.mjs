@@ -173,3 +173,12 @@ test('round7: dispatch budget, input-click, outside caches', () => {
   assert.match(read('esm/modules/43-context-brain.mjs'), /panelsCache/);
   assert.match(read('runtime-v1.js'), /warnSeen/);
 });
+
+test('round8: monitor/dashboard/host/statusLite', () => {
+  assert.match(read('monitor-local.cjs'), /const pathname/);
+  assert.match(read('monitor-local.cjs'), /enable must be boolean/);
+  assert.match(read('live/desktop-controls.cjs'), /preserveInvalid/);
+  assert.match(read('edge-addon/native/host.cjs'), /packed-refs/);
+  assert.match(read('live/core.cjs'), /statusLite/);
+  assert.match(read('live/module-dashboard.cjs'), /08-range-evidence\.js','50-companion-combat\.js/);
+});

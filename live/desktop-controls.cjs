@@ -140,7 +140,7 @@ function validateProfile(p){
  return {revision:p.revision,...(p.modules?{modules:{...p.modules}}:{}),...(p.redDots?{redDots:{groups:{...p.redDots.groups},ids:{...p.redDots.ids}}}:{}),...(p.comboPolicy?{comboPolicy:{...p.comboPolicy}}:{}),...(p.selfInvincibility?{selfInvincibility:{...p.selfInvincibility}}:{}),...Object.fromEntries(['distance','animationSpeed','stageAuto','dailyEnabled','roadCombatMode','towerBasicOnly','roadMinCastMs','companionRole','combatProfiles','scopeLock'].filter(k=>p[k]!==undefined).map(k=>[k,p[k]]))};
 }
 
-function readControlDocument(root){
+function readControlDocument(root,preserveInvalid=false){
  const dir=path.join(root,'.kvpv-live'),file=path.join(dir,'desktop-controls.json');
  try{const dirStat=fs.lstatSync(dir);if(!dirStat.isDirectory()||dirStat.isSymbolicLink())throw Error('Desktop controls directory must be a regular directory');}
  catch(error){if(error.code==='ENOENT')return {schema:1,actors:{}};throw error;}
@@ -149,6 +149,7 @@ function readControlDocument(root){
  const doc=JSON.parse(fs.readFileSync(file,'utf8'));
  if(doc?.schema!==1||!doc.actors||typeof doc.actors!=='object'||Array.isArray(doc.actors)||Object.keys(doc.actors).length>8)throw Error('Desktop controls file has an invalid schema');
  for(const [actor,profile]of Object.entries(doc.actors)){
+  if(preserveInvalid)continue; // write path must not silently drop profiles it cannot validate
   if(!/^[1-9]\d{4,24}$/.test(actor)){delete doc.actors[actor];continue;} // partial invalid: keep valid actors
   if(profileValidationIssue(profile))delete doc.actors[actor];
  }
@@ -191,7 +192,7 @@ function writeModuleControls(root,actor,modules,redDots,comboPolicy,selfInvincib
 function writeModuleControlsLocked(root,actor,modules,redDots,comboPolicy,selfInvincibility,scopeLock){
  const dir=path.join(root,'.kvpv-live'),file=path.join(dir,'desktop-controls.json');
  const dirStat=fs.lstatSync(dir);if(!dirStat.isDirectory()||dirStat.isSymbolicLink())throw Error('Desktop controls directory must be a regular directory');
- const doc=readControlDocument(root);
+ const doc=readControlDocument(root,true);
  if(!Object.hasOwn(doc.actors,actor)&&Object.keys(doc.actors).length>=8)throw Error('At most 8 character profiles can be managed');
  const previous=doc.actors[actor]||{};
  const profile={

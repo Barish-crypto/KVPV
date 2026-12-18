@@ -99,7 +99,7 @@ function dashboardState(root, catalog = moduleCatalog(root)) {
     actor: profile.actor,
     scopeLock: profile.scopeLock ?? 'ALL',
     modules: Object.fromEntries(catalog.selectableOrder.map(file => [
-      file, profile.modules?.[file] !== false
+      file, ['08-range-evidence.js','50-companion-combat.js'].includes(file) ? true : profile.modules?.[file] !== false
     ]))
   }));
   return {

@@ -45,7 +45,10 @@ let updateTimer=null,lastProfiles=null;
 let lastPendingHead='';
 let lastSyncSignature='';
 function diskBuild(){try{return String(JSON.parse(fs.readFileSync(path.join(root,'MANIFEST.json'),'utf8')).buildId||'');}catch(_){return '';}}
-function headCommit(){try{const head=fs.readFileSync(path.join(root,'.git','HEAD'),'utf8').trim();const ref=head.match(/^ref:\s*(.+)$/);if(!ref)return /^[0-9a-f]{40}$/i.test(head)?head.slice(0,12):'';const sha=fs.readFileSync(path.join(root,'.git',ref[1].trim()),'utf8').trim();return /^[0-9a-f]{40}$/i.test(sha)?sha.slice(0,12):'';}catch(_){return '';}}
+function headCommit(){try{const head=fs.readFileSync(path.join(root,'.git','HEAD'),'utf8').trim();const ref=head.match(/^ref:\s*(.+)$/);if(!ref)return /^[0-9a-f]{40}$/i.test(head)?head.slice(0,12):'';let sha='';try{sha=fs.readFileSync(path.join(root,'.git',ref[1].trim()),'utf8').trim();}catch(_){
+   const packed=fs.readFileSync(path.join(root,'.git','packed-refs'),'utf8');
+   const line=packed.split('\n').find(l=>l.endsWith(' '+ref[1].trim()));sha=line?line.split(' ')[0]:'';}
+  return /^[0-9a-f]{40}$/i.test(sha)?sha.slice(0,12):'';}catch(_){return '';}}
 /* Visibility: popup/badge/dashboard must answer "pending? failed? disk build
    vs tab build?" without guessing. Sent on start and whenever it changes. */
 function emitSyncState(force=false){

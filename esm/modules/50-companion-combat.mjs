@@ -1557,7 +1557,7 @@ __esmLocal21=status;
 __esmLocal24=stop;
 
 
-  W.KVPV_COMPANION_COMBAT=Object.freeze({sync,status,contextDiag,start,stop,configure,probeStack,_handoff:__captureESMFunction((__esmLocal25=(()=>({actor,attempts:S.attempts,nativeCastSignals:S.nativeCastSignals}))),"_handoff")});
+  W.KVPV_COMPANION_COMBAT=Object.freeze({sync,status,contextDiag,start,stop,statusLite:()=>({enabled:S.enabled,running:S.enabled,reason:S.reason||null,lastError:S.lastError||''}),configure,probeStack,_handoff:__captureESMFunction((__esmLocal25=(()=>({actor,attempts:S.attempts,nativeCastSignals:S.nativeCastSignals}))),"_handoff")});
 
   let skillPackageAppliedAt=0;
   // The preset is the global skill policy for every in-game map. Re-check it

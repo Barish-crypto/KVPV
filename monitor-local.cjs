@@ -426,7 +426,11 @@ function evalExprInTab(wsUrl, expression, timeoutMs = 2500) {
     ws.addEventListener('open', async () => {
       try {
         await send('Runtime.enable');
-        await new Promise(r => setTimeout(r, 120));
+        // Contexts can arrive late (tab loading / watchdog reload):
+        // wait for at least one, up to 800ms, instead of fixed 120ms.
+        for (let waited = 0; !contexts.length && waited < 800; waited += 50)
+          await new Promise(r => setTimeout(r, 50));
+        if (contexts.length) await new Promise(r => setTimeout(r, 60));
         for (const ctx of contexts) {
           // Default world only, like the extension: never evaluate inside
           // another extension's isolated world. (No origin filter here: the
@@ -1331,22 +1335,24 @@ async function cachedPollCharacters(){
   return statusInFlight;
 }
 const server = http.createServer(async (req, res) => {
+  const pathname = String(req.url || '').split('?')[0];
   const hostError = guard.checkHost(req, PORT);
   if (hostError) { reject(res, hostError); return; }
   if (req.method === 'POST') {
     const postError = guard.checkPost(req, PORT);
     if (postError) { reject(res, postError); return; }
   }
-  if (req.url === '/api/status' && req.method === 'GET') {
+  if (pathname === '/api/status' && req.method === 'GET') {
     const data=await cachedPollCharacters(); // cache stamped after the CDP poll; one shared in-flight sweep
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
     res.end(JSON.stringify(data));
     return;
   }
-  if (req.url === '/api/toggle' && req.method === 'POST') {
+  if (pathname === '/api/toggle' && req.method === 'POST') {
     try {
       const body = await readBody(req);
-      const out = await toggleModule(body.actor, body.id, Boolean(body.enable));
+      if (typeof body.enable !== 'boolean') throw Error('enable must be boolean');
+      const out = await toggleModule(body.actor, body.id, body.enable);
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify(out));
     } catch (e) {
@@ -1355,7 +1361,7 @@ const server = http.createServer(async (req, res) => {
     }
     return;
   }
-  if (req.url === '/api/heal' && req.method === 'POST') {
+  if (pathname === '/api/heal' && req.method === 'POST') {
     try {
       const body = await readBody(req);
       const out = await healActor(body.actor);
@@ -1367,7 +1373,7 @@ const server = http.createServer(async (req, res) => {
     }
     return;
   }
-  if (req.url === '/api/skill' && req.method === 'POST') {
+  if (pathname === '/api/skill' && req.method === 'POST') {
     try {
       const body = await readBody(req);
       const out = await pressActorSkill(body.actor, body.code);
@@ -1379,7 +1385,7 @@ const server = http.createServer(async (req, res) => {
     }
     return;
   }
-  if (req.url === '/api/preset' && req.method === 'POST') {
+  if (pathname === '/api/preset' && req.method === 'POST') {
     try {
       const body = await readBody(req);
       const out = await applyPreset(body.actor, body.preset);
@@ -1391,7 +1397,7 @@ const server = http.createServer(async (req, res) => {
     }
     return;
   }
-  if (req.method === 'GET' && (req.url === '/' || req.url === '/index.html')) {
+  if (req.method === 'GET' && (pathname === '/' || pathname === '/index.html')) {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Security-Policy': "frame-ancestors 'none'", 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' });
     res.end(guard.embedToken(HTML));
     return;
