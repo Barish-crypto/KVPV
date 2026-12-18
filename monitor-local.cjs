@@ -202,9 +202,8 @@ const EVAL_EXPR = `(()=>{
     idleMs:Number.isFinite(Number(fh.idleMs))?Number(fh.idleMs):0,
     castHeals:Number(fh.castHeals)||0,
     mapHeals:Number(fh.mapHeals)||0,
-    // The in-page watchdog reads observer.rotation.total, a field that no
-    // longer exists -> always 0. Use the real confirmed-cast counter so the
-    // dashboard can tell "no casts" from "watchdog cannot see casts".
+    // Report the real native cast count next to the watchdog's own counter
+    // so "no casts" is distinct from "watchdog cannot see casts".
     nativeCasts:Number(obs?.castVerification?.confirmed)||Number(obs?.castsByObserver)||0,
     healCasts:Number(fh.casts)||0,
     lastAction:fh.lastAction?{action:String(fh.lastAction.action||''),at:Number(fh.lastAction.at)||0}:null,

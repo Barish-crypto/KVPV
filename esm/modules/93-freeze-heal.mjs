@@ -130,7 +130,15 @@ export function initialize(){
     // Native 1039 observer: the only signal that proves the client itself is
     // still casting (Singularity / native auto). Without it a purely native
     // cast sequence looks frozen and would trigger a needless recovery.
-    try { add(W.KVPV_SKILL_ASYNC_OBSERVER?.status?.()?.rotation?.total); } catch (_) {}
+    // observer.status() exposes rotation.casts (and the server-confirmed
+    // count), NOT rotation.total. Reading the missing field made every native
+    // cast invisible: the watchdog declared cast_frozen and retried softHeal
+    // every 20 s on a game that was casting normally.
+    try {
+      const obs = W.KVPV_SKILL_ASYNC_OBSERVER?.status?.();
+      add(obs?.castVerification?.confirmed);
+      add(obs?.rotation?.casts);
+    } catch (_) {}
     return total;
   }
 
