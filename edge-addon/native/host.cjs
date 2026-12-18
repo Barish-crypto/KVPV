@@ -51,8 +51,13 @@ function headCommit(){try{const head=fs.readFileSync(path.join(root,'.git','HEAD
   return /^[0-9a-f]{40}$/i.test(sha)?sha.slice(0,12):'';}catch(_){return '';}}
 /* Visibility: popup/badge/dashboard must answer "pending? failed? disk build
    vs tab build?" without guessing. Sent on start and whenever it changes. */
+function isAncestorOfHead(sha){try{require('node:child_process').execFileSync('git',['merge-base','--is-ancestor',sha,'HEAD'],{cwd:root,timeout:5000,stdio:'ignore'});return true;}catch(_){return false;}}
 function emitSyncState(force=false){
   const sync=readSyncState(root);
+  // Manual pull can move HEAD past a quarantined/pending commit; that stale
+  // state must not keep blocking the popup forever.
+  if(sync.failed&&isAncestorOfHead(sync.failed.sha)){try{fs.unlinkSync(path.join(root,'.kvpv-live','failed-update.json'));}catch(_){}sync.failed=null;}
+  if(sync.pending&&isAncestorOfHead(sync.pending.sha)){try{fs.unlinkSync(path.join(root,'.kvpv-live','pending-update.json'));}catch(_){}sync.pending=null;}
   const message={type:'syncState',diskBuild:diskBuild(),commit:headCommit(),
     pending:sync.pending?{sha:sync.pending.sha.slice(0,12),at:sync.pending.at}:null,
     failed:sync.failed?{sha:sync.failed.sha.slice(0,12),reason:sync.failed.reason,failures:sync.failed.failures,at:sync.failed.at}:null};
