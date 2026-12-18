@@ -33,6 +33,9 @@ const stallStrikes=new Map(),stallReloads=new Map();
 // outlives a whole pump cycle can also feed the stall watchdog.
 const syncInFlight=new Map();
 let pumpBackoffUntil=0;const PUMP_BACKOFF_MS=6000;
+// A sync in-flight longer than this is a wedged renderer, not a slow inject.
+// Well above the ~4-10 s a healthy 4.3 MB FULL parse+init can take.
+const STALL_INFLIGHT_MS=30000;
 async function healStalledTab(tabId,entry){
   if(!core.gameURL(entry?.adapter?.url||''))return false; // never reload a non-game tab
   const now=Date.now(),strikes=Number(stallStrikes.get(tabId)||0)+1;
@@ -322,8 +325,11 @@ async function pump(){
       // sync here is what stacked CDP commands and froze the browser.
       const inflightAt=syncInFlight.get(tabId);
       if(inflightAt!==undefined){
-        // Still busy after a whole pump cycle => the renderer is not answering.
-        if(Date.now()-inflightAt>=PUMP_INTERVAL_MS){timedOut++;await healStalledTab(tabId,entry);}
+        // A normal FULL inject (4.3 MB + 123 modules) can take >3 s on a
+        // loaded machine. Do NOT treat one pump cycle as a stall: that
+        // reloaded the tab mid-inject and made it never finish (2026-12-18
+        // "vẫn lỗi"). Only a sync stuck for STALL_INFLIGHT_MS is a wedge.
+        if(Date.now()-inflightAt>=STALL_INFLIGHT_MS){timedOut++;await healStalledTab(tabId,entry);}
         continue;
       }
       syncInFlight.set(tabId,Date.now());
@@ -338,7 +344,11 @@ async function pump(){
       // bounded race times out (the original keeps running after a timeout).
       task.catch(()=>{}).finally(()=>{syncInFlight.delete(tabId);});
       const ok=await bounded(task,PUMP_TAB_TIMEOUT_MS);
-      if(ok===null){timedOut++;await healStalledTab(tabId,entry);} // bounded timed out
+      // bounded timing out only means the real sync is still running (it is
+      // NOT cancelled). Count it for backoff, but do NOT reload on it: a
+      // healthy 4.3 MB inject routinely exceeds 3 s. The in-flight gate
+      // above is the only path that escalates to a reload.
+      if(ok===null)timedOut++;
       else stallStrikes.delete(tabId); // a live round-trip clears the strike (no latch)
       if(i<entries.length-1)await new Promise(r=>setTimeout(r,800));
     }
