@@ -165,6 +165,31 @@ function orderByTier(files, descending = false) {
 // 'ui', 'progression', ...). A higher tier preempts a lower-tier holder;
 // same tier is first-come until expiry. No timer: expiry is lazy on read,
 // matching the rest of this manager.
+// Aging + EDF (Abigail 2026-12-19): a waiter denied a lease gains
+// effective priority the longer it waits (-5 per minute, capped -35, never
+// into the safety/timed bands below 105), so no daily module starves behind
+// same-rank peers. A caller with a deadline (timed event/expiring reward)
+// passes deadlineMs; the closer the deadline, the larger the EDF boost
+// (up to -30 inside 10 minutes). Boosts only reorder the queue; nothing is
+// blocked or throttled.
+const waiters = new Map();
+function effectivePriority(file, resource = 'scene', deadlineMs = null, now = Date.now()) {
+  let priority = priorityOf(file);
+  const since = waiters.get(String(resource) + '|' + String(file ?? ''));
+  if (since) priority -= Math.min(35, Math.floor((now - since) / 60000) * 5);
+  const deadline = Number(deadlineMs);
+  if (Number.isFinite(deadline) && deadline > 0) {
+    const minutesLeft = (deadline - now) / 60000;
+    if (minutesLeft <= 10) priority -= Math.max(0, Math.round(30 - Math.max(0, minutesLeft) * 3));
+  }
+  return Math.max(105, priority);
+}
+function noteWaiting(resource, file, now) {
+  const key = String(resource) + '|' + String(file ?? '');
+  if (!waiters.has(key)) waiters.set(key, now);
+  if (waiters.size > 512) for (const k of [...waiters.keys()].slice(0, 256)) waiters.delete(k);
+}
+function clearWaiting(resource, file) { waiters.delete(String(resource) + '|' + String(file ?? '')); }
 const leases = new Map();
 const LEASE_RESOURCES = new Set(['scene', 'ui', 'progression', 'movement', 'cast']);
 let leaseGeneration = 0;
@@ -174,20 +199,22 @@ function liveLease(resource, now) {
   if (lease.until <= now) { leases.delete(resource); return null; }
   return lease;
 }
-function acquire(resource, file, ttlMs = 15000) {
+function acquire(resource, file, ttlMs = 15000, deadlineMs = null) {
   const name = String(resource ?? '').trim().slice(0, 64);
   const owner = String(file ?? '').trim().slice(0, 80);
   if (!LEASE_RESOURCES.has(name) || !owner) return {ok: false, reason: 'invalid-resource'};
   const now = Date.now();
   const ttl = clampInt(ttlMs, 250, 300000, 15000);
   const current = liveLease(name, now);
-  if (current && current.file !== owner && priorityOf(owner) >= (current.priority ?? current.tier * 100 + 50)) {
+  if (current && current.file !== owner && effectivePriority(owner, name, deadlineMs, now) >= (current.priority ?? current.tier * 100 + 50)) {
+    noteWaiting(name, owner, now);
     return {ok: false, reason: `waiting_priority_tier${current.tier}_${current.file}`,
       holder: current.file, tier: current.tier};
   }
+  clearWaiting(name, owner);
   const preempted = current && current.file !== owner ? current.file : null;
   const generation = ++leaseGeneration;
-  leases.set(name, {file: owner, tier: tierOf(owner), priority: priorityOf(owner), until: now + ttl, generation});
+  leases.set(name, {file: owner, tier: tierOf(owner), priority: effectivePriority(owner, name, deadlineMs, now), until: now + ttl, generation});
   try{attrRecord({kind:'lease.acquire',module:owner,reason:preempted?'preempt_'+preempted:'acquire',target:name,result:'ok'});}catch(_){}
   return {ok: true, resource: name, file: owner, tier: tierOf(owner), preempted, generation};
 }
@@ -206,12 +233,13 @@ function holder(resource) {
 // May `file` act on `resource` now? Yes when free, held by itself, or its
 // tier outranks the holder (it will preempt on acquire). Otherwise the
 // caller yields with a named reason instead of fighting the holder.
-function canRun(file, resource = 'scene') {
+function canRun(file, resource = 'scene', deadlineMs = null) {
   if (!LEASE_RESOURCES.has(String(resource ?? '').trim()))
     return {ok: false, reason: 'invalid-resource', tier: tierOf(file)};
   const current = holder(resource);
-  if (!current || current.file === String(file ?? '') || priorityOf(file) < (current.priority ?? current.tier * 100 + 50))
+  if (!current || current.file === String(file ?? '') || effectivePriority(file, resource, deadlineMs) < (current.priority ?? current.tier * 100 + 50))
     return {ok: true, reason: 'priority_clear', tier: tierOf(file)};
+  noteWaiting(resource, file, Date.now());
   return {ok: false, tier: tierOf(file), holder: current.file, holderTier: current.tier,
     reason: `waiting_priority_tier${current.tier}_${current.file}`};
 }
@@ -415,6 +443,7 @@ function stop() {
   }
   inflight.clear();
   leases.clear();
+  waiters.clear();
   history = [];
   return status();
 }
@@ -427,7 +456,7 @@ export function initialize() {
   W.__KVPV_BOT_MANAGER_STAMP=stamp;
   W.KVPV_ATTRIBUTION=attribution;W.KVPV_REWARD_GUARD=rewardGuard;
   W.KVPV_BOT_MANAGER = Object.freeze({register, delegate, finish, revoke, status, stop, attribution, rewardGuard,
-    tierOf, rankOf, priorityOf, tiers, orderByTier, acquire, release, holder, canRun,
+    tierOf, rankOf, priorityOf, effectivePriority, tiers, orderByTier, acquire, release, holder, canRun,
     buildStamp:stamp});
 }
 export {getKVPV_BOT_MANAGER} from '../api.mjs';

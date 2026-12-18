@@ -97,3 +97,17 @@ test('start order P1->P3, stop order P3->P1, stable within tier', () => {
   assert.ok(bm.priorityOf('59-road-cadence.js') < bm.priorityOf('12-basic-outside.js'));
   assert.ok(bm.priorityOf('83-movement-observer.js') < bm.priorityOf('82-move-visual99.js'));
 });
+
+test('aging + EDF: waiting and near-deadline boost effective priority', () => {
+  bm.stop();
+  assert.equal(bm.acquire('scene', '03-daily-core.js', 60000).ok, true);
+  assert.equal(bm.acquire('scene', '20-daily-trial.js', 60000).ok, false, 'same rank waits first');
+  const base = bm.priorityOf('20-daily-trial.js');
+  // 7 minutes of waiting: -35 aging boost, floored above safety bands.
+  assert.equal(bm.effectivePriority('20-daily-trial.js', 'scene', null, Date.now() + 7 * 60000),
+    Math.max(105, base - 35));
+  // Deadline in 1 minute: EDF boost lets it preempt the same-rank holder.
+  assert.equal(bm.acquire('scene', '20-daily-trial.js', 60000, Date.now() + 60000).ok, true,
+    'near deadline preempts');
+  bm.stop();
+});
