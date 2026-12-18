@@ -191,8 +191,13 @@ async function attachInner(tabId){
 
   try{await withTimeout(chrome.debugger.attach({tabId},'1.3'),8000,'debugger.attach');}
   catch(e){if(!/already attached/i.test(String(e?.message||e)))throw e;
-    // SW restarted while debugger stayed attached: adopt the existing
-    // attachment instead of failing every 30s alarm forever.
+    // SW restarted while debugger stayed attached. Adopting the old
+    // attachment loses the game iframe: CDP does not replay
+    // attachedToTarget/executionContextCreated for children auto-attached
+    // in the previous session, so the probe never reaches the actor and
+    // the popup waits forever. Detach and attach fresh to replay them.
+    await chrome.debugger.detach({tabId}).catch(()=>{});
+    await withTimeout(chrome.debugger.attach({tabId},'1.3'),8000,'debugger.attach');
   }
 
   try{

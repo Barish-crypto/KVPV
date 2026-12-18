@@ -1,4 +1,4 @@
-/* KVPV_EDGE_CORE_STAMP 1e36f8516c54 */
+/* KVPV_EDGE_CORE_STAMP 92291ad266ce */
 function gameURL(url){try{const u=new URL(url);return u.protocol==='https:'&&u.hostname==='play.choingay.vn'&&/^\/1046(?:\/|$)/.test(u.pathname);}catch(_){return false;}}
 
 /* attachAll discovery without the `tabs` permission: chrome.debugger
@@ -61,11 +61,11 @@ const probe=`(() => {
  if(!p||!(/^[1-9]\\d{4,24}$/).test(actor))return {ready:false};
  // The report snapshot and its CDP transfer were removed with the dashboard.
  // The probe only resolves the actor and runtime state needed to inject FULL.
- if(!W._ft||!W._Sa)return {ready:false,actor,reason:'waiting_runtime'};
+ if(!W._ft||!W._Sa)return {ready:false,actor,loaded:W.__KVPV_LIVE_BUILD||null,reason:'waiting_runtime'};
  if(W.__KVPV_UNIVERSAL_HALTED||W.KVPV_V1&&String(W.__KVPV_OWN_ACTOR_ID)!==actor)return {ready:false,actor,reason:'account_changed_open_new_tab'};
- if(p.isDead===true)return {ready:false,actor,reason:'waiting_revive'};
+ if(p.isDead===true)return {ready:false,actor,loaded:W.__KVPV_LIVE_BUILD||null,reason:'waiting_revive'};
  const types=W._d?._Yct,world=W._C?._Ba?.instance,role=world?.getRole?.(Number(actor))||world?.getRole?.(actor);
- if(!types?._Eet||!types?._Het||!types?._zet||!role?.getComponent?.(types._Eet)||!role.getComponent(types._Het)||!role.getComponent(types._zet))return {ready:false,actor,reason:'waiting_components'};
+ if(!types?._Eet||!types?._Het||!types?._zet||!role?.getComponent?.(types._Eet)||!role.getComponent(types._Het)||!role.getComponent(types._zet))return {ready:false,actor,loaded:W.__KVPV_LIVE_BUILD||null,reason:'waiting_components'};
  const ctl=W.KVPV_DESKTOP_CONTROL?.status?.()||{};
  return {ready:true,actor,hasRuntime:!!W.KVPV_V1,loaded:W.__KVPV_LIVE_BUILD||null,runtimeModules:!W.__KVPV_LIVE_BUILD&&Array.isArray(W.__KVPV_RUNTIME_MODULE_SET)?W.__KVPV_RUNTIME_MODULE_SET:null,
    controlReason:String(ctl.reason||''),rejectedProfile:String(ctl.rejectedProfile||'')};
@@ -468,4 +468,4 @@ class GameBridge{
 }
 
 
-self.KVPV_EDGE_CORE={GameBridge,gameURL,gameTabCandidates,stamp:"1e36f8516c54"};
+self.KVPV_EDGE_CORE={GameBridge,gameURL,gameTabCandidates,stamp:"92291ad266ce"};
