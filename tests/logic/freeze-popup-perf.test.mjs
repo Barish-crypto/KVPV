@@ -153,3 +153,14 @@ test('round5: autoupdate execFile callback not eaten by comment', () => {
   assert.match(src, /NODE_PATH:path\.join\(root,'node_modules'\)\}\},\(error,stdout,stderr\)=>/);
   assert.doesNotMatch(src, /root\(error,stdout,stderr\)/);
 });
+
+test('round6: outside-map spike reduction', () => {
+  assert.match(read('esm/modules/22-confirm-popups.mjs'), /const openIds=/);
+  assert.match(read('esm/modules/22-confirm-popups.mjs'), /lastPriorityScan>=200/);
+  assert.match(read('esm/modules/62-event-priority.mjs'), /cacheMs:1000/);
+  assert.match(read('esm/modules/43-context-brain.mjs'), /remainingCache\.at<2500/);
+  assert.doesNotMatch(read('esm/modules/43-context-brain.mjs'), /return JSON\.parse\(JSON\.stringify\(value\)\)/);
+  assert.match(read('esm/modules/08-range-evidence.mjs'), /statusCache/);
+  assert.match(read('esm/modules/50-companion-combat.mjs'), /statusCache/);
+  assert.match(read('esm/modules/12-basic-outside.mjs'), /lastTickAt<25/);
+});

@@ -95,7 +95,7 @@ old?.stop?.('reload');
 const actor=String(W.__KVPV_OWN_ACTOR_ID||''),same=carry?.actor===actor;
 // Only manually attended large events verified in the existing Daily schedule.
 // This is a scene reservation, NOT an event-entry executor or a reward request.
-const C={enabled:true,pollMs:1000,cacheMs:150,exitRetryMs:3000,exitStageForEvent:true,
+const C={enabled:true,pollMs:1000,cacheMs:1000,exitRetryMs:3000,exitStageForEvent:true,
  manualLeadMinutes:same?(carry?.manualLeadMinutes??5):5,
  manualPriorityKeys:{
    tien_ma:true,tien_duyen_tac_chien:true,chien_doi:true,tranh_ba_tu_phuong:true,
@@ -248,16 +248,19 @@ function manualReservation(daily){
 }
 __esmLocal13=manualReservation;
 
+let observedCache={at:0,value:[]};
 function observedActivities(){
+ if(Date.now()-observedCache.at<1000)return observedCache.value;
  const daily=__getKVPV1();
  if(typeof daily?.lichData!=='function')return [];
  try{
   const c=daily.lichData(),active=Array.isArray(c?.active)?c.active:[];
-  return active.slice(0,20).filter(__captureESMFunction((__esmLocal20=(e=>e&&typeof e.key==='string')),"")).map(__captureESMFunction((__esmLocal21=(e=>({
+  const value=active.slice(0,20).filter(__captureESMFunction((__esmLocal20=(e=>e&&typeof e.key==='string')),"")).map(__captureESMFunction((__esmLocal21=(e=>({
    key:e.key,name:String(e.name||e.key),action:e.action||'notice',
    priority:Number.isFinite(e.priority)?Number(e.priority):null,
    state:'calendar_active',autoEntryConfirmed:e.action==='auto'
   }))),""));
+  observedCache={at:Date.now(),value};return value;
  }catch(_){return [];}
 }
 __esmLocal19=observedActivities;

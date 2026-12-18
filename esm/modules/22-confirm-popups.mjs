@@ -138,6 +138,7 @@ __esmLocal8=attach;
   function tick(){if(!S.enabled||S.busy)return false;S.busy=true;try{
 
     const manager=ui();attach(manager);S.skipped=[];
+    const openIds=Object.keys(manager?.openTable||manager?._H$t||{}).map(Number); // one table scan per tick, shared by all loops
 
     if(!owned()){const panel=manager?.isOpened?.(675)===true?(manager.getPanelById?.(675)||manager.getDialogById?.(675)):null;
       if(panel&&disconnectNotice(675,panel.title??panel.titleTxt?.text??'',panel.contentTxt?.innerHTML??panel.contentTxt?.text??panel.content)&&confirmDisconnect(panel))return true;
@@ -176,7 +177,7 @@ __esmLocal8=attach;
 
     if(quickBuyClasses.length&&typeof manager?.close==='function'&&!(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)))
 
-      for(const id of new Set([372,802,...Object.keys(manager.openTable||manager._H$t||{}).map(Number)])){
+      for(const id of new Set([372,802,...openIds])){
 
         if(manager.isOpened?.(id)!==true)continue;
 
@@ -200,7 +201,7 @@ __esmLocal8=attach;
 
     if(typeof Showcase==='function'&&typeof Showcase.prototype.close==='function')
 
-      for(const id of new Set([92,...Object.keys(manager?.openTable||manager?._H$t||{}).map(Number)])){
+      for(const id of new Set([92,...openIds])){
 
         if(manager?.isOpened?.(id)!==true)continue;
 
@@ -227,7 +228,7 @@ __esmLocal8=attach;
     // 675 must be polled even while the actor matches: the !owned() branch below
     // only covers a foreign session, and a manager that omits 675 from openTable
     // used to leave the disconnect notice unconfirmed on the active actor.
-    const ids=new Set([12,22,23,49,50,2013,1293,675,...Object.keys(manager?.openTable||manager?._H$t||{}).map(Number)]);
+    const ids=new Set([12,22,23,49,50,2013,1293,675,...openIds]);
 
     for(const id of ids){
 
@@ -358,7 +359,7 @@ __esmLocal10=tick;
 
   function beforeTask(){if(!S.enabled||!owned())return false;const now=Date.now();
 
-    if(now-S.lastPriorityScan>=50){S.lastPriorityScan=now;if(tick()===true)return true;}
+    if(now-S.lastPriorityScan>=200){S.lastPriorityScan=now;if(tick()===true)return true;} // 50ms let 66 callers drive tick 20x/s
 
     return now<S.priorityUntil;}
 __esmLocal13=beforeTask;

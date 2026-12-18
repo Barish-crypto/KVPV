@@ -6032,9 +6032,11 @@ __esmLocal294=skillNames;
         lastAttemptAt:Number(ST.lastCloakAttemptAt)||null,
         reason:cloakIllusion.ids.length?'cloak_ids_present_player_selector_owner6_absent':'no_cloak_skill_ids_maintained'}};
   }
+  let statusCache={at:0,show:null,value:null};
   function status(show=false){
     if(statusReentrant)return {version:'1.0.0',running:ST.running,operation:ST.mode,statusReentrant:true,modeStatus:null};
-    statusReentrant=true;try{return statusImpl(show);}finally{statusReentrant=false;}
+    if(statusCache.value&&statusCache.show===show&&Number(W.__KVPV_PERF_GOVERNOR?.level)>=1&&Date.now()-statusCache.at<250)return statusCache.value;
+    statusReentrant=true;try{const value=statusImpl(show);statusCache={at:Date.now(),show,value};return value;}finally{statusReentrant=false;}
   }
 __esmLocal299=status;
 

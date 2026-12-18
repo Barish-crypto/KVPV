@@ -991,8 +991,11 @@ __esmLocal47=bind;
     S.reason='outside_stall_rearm';
   }
 
+  let lastTickAt=0;
   function tick(){try{
-
+    const nowMs=Date.now();
+    if(Number(W.__KVPV_PERF_GOVERNOR?.level)>=2&&nowMs-lastTickAt<25)return;
+    lastTickAt=nowMs;
     if(S.enabled&&S.timer!==null)schedule(pollInterval());
 
     const hongHoang=sceneType()===17&&owner();

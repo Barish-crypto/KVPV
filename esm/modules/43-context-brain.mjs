@@ -824,7 +824,7 @@ __esmLocal1=activity;
       missing.map(m=>m.field).join(',')]);
     if(quality!=='unavailable'){contextCache.at=at;contextCache.actor=current;
       contextCache.value=value;}
-    return JSON.parse(JSON.stringify(value));
+    return {...value};
   }
 
 
@@ -852,7 +852,7 @@ __esmLocal1=activity;
     const at=Date.now(),current=sessionActor();
     if(options?.force!==true&&remainingCache.value&&
        remainingCache.actor===current&&
-       current===actor&&at-remainingCache.at<1000){
+       current===actor&&at-remainingCache.at<2500){
       return {...remainingCache.value,ageMs:Math.max(0,at-remainingCache.at)};
     }
     const blocking=[],deferred=[],excluded=[],missing=[],sources={};
