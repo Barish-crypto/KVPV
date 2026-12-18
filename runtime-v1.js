@@ -150,6 +150,15 @@ const __KVPV_V1_READY = (() => {
 
   });
 
+  // Pre-arm the perf governor for the inject shock: 93-freeze-heal only
+  // publishes after it starts mid-tick, leaving coalescing pass-through
+  // exactly when 100+ timers register. 93 overwrites this; clear after
+  // 10s if it never does.
+  try{
+    const prearm={level:2,scanFloorMs:50,at:Date.now(),prearm:true};
+    W.__KVPV_PERF_GOVERNOR=prearm;
+    W.setTimeout(()=>{if(W.__KVPV_PERF_GOVERNOR===prearm)W.__KVPV_PERF_GOVERNOR={level:0,scanFloorMs:0,at:Date.now()};},10000);
+  }catch(_){}
   const build=typeof __KVPV_V1_BUILD==='undefined'?null:__KVPV_V1_BUILD;
 
   // Lock the observed game actor before any live installer captures ownership.

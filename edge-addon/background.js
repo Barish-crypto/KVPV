@@ -13,7 +13,7 @@ const PUMP_INTERVAL_MS=4000,PUMP_TAB_TIMEOUT_MS=3000,PROFILE_PUMP_DEBOUNCE_MS=25
 const tabs=new Map(),desiredTabs=new Set(),core=self.KVPV_EDGE_CORE;
 
 let desktopControls=[],port=null,payload=null,transfer=null,profilesReady=false,nativeState='Chưa kết nối bộ theo dõi',syncState=null,queue=Promise.resolve(),busy=false,pumpAgain=false,reconnectTimer=null,reconnectDelay=1000,stableConnectionTimer=null,lastNativeAt=0,pumpTimer=null;
-let restoreTimer=null,restorePromise=null,attachConsent=false,attachAllState=null,attachAllPromise=null,pumpSuppressed=0;
+let restoreTimer=null,restorePromise=null,attachConsent=false,attachAllState=null,attachAllPromise=null,pumpSuppressed=0,lastMonitorRows=[];
 // A wedged renderer must not be hammered by the 4 s pump: each timed-out
 // CDP command (incl. 4.3 MB FULL) queues up in the browser process until it
 // runs out of memory and stops responding (Abigail live 2026-12-18: browser
@@ -333,6 +333,7 @@ function bounded(task,ms){let timer=null;
 async function pump(){
 
   if(pumpTimer!==null){clearTimeout(pumpTimer);pumpTimer=null;}
+  if(pumpSuppressed>0){schedulePump(1500);return;} // attach-all in progress: do not stack sync/inject onto it
   if(busy){pumpAgain=true;return;}if(!payload||!profilesReady)return;
   // Do not stack a fresh round onto a renderer that just timed out: the
   // queued CDP commands (incl. FULL) were what grew the browser process to
@@ -492,12 +493,15 @@ chrome.runtime.onMessage.addListener((m,sender,reply)=>{
     if(m.type==='attachAll')return attachAll();
 
     if(m.type==='moduleMonitor'){
+      // Heavy status sweep must not land on a tab mid attach/inject.
+      if(attachAllPromise||syncInFlight.size)return {rows:lastMonitorRows,deferred:true};
       const rows=[];
       for(const [id,entry] of tabs){
         if(!entry?.bridge)continue;
         const info=await bounded(entry.bridge.moduleMonitor().catch(()=>null),3000);
         if(info)rows.push({tabId:id,...info});
       }
+      lastMonitorRows=rows;
       return {rows};
     }
 

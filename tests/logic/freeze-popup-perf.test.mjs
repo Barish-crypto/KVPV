@@ -137,3 +137,13 @@ test('round3: bridge traps, monitor queue, host/build, hot runtime', () => {
   assert.match(read('esm/modules/50-companion-combat.mjs'), /lastBurstAt/);
   assert.match(read('runtime-v1.js'), /delay >= 500 && delay < 1000/);
 });
+
+test('round4: sync-press shock reduction', () => {
+  assert.match(read('edge-addon/background.js'), /pumpSuppressed>0/);
+  assert.match(read('edge-addon/background.js'), /lastMonitorRows,deferred:true/);
+  assert.match(read('live/core.cjs'), /launched>=2/);
+  assert.match(read('live/core.cjs'), /state\.hasRuntime&&state\.loaded===runtime\.build/);
+  assert.match(read('esm/modules/72-desktop-control.mjs'), /startsThisTick/);
+  assert.match(read('runtime-v1.js'), /prearm:true/);
+  assert.doesNotMatch(read('live/runtime-bundles.cjs'), /KVPV_DESKTOP_CONTROL\?\.\sync/);
+});

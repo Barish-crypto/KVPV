@@ -1,4 +1,4 @@
-/* KVPV_EDGE_CORE_STAMP 2fcc22a9f310 */
+/* KVPV_EDGE_CORE_STAMP dd424a4cf7b8 */
 function gameURL(url){try{const u=new URL(url);return u.protocol==='https:'&&u.hostname==='play.choingay.vn'&&/^\/1046(?:\/|$)/.test(u.pathname);}catch(_){return false;}}
 
 /* attachAll discovery without the `tabs` permission: chrome.debugger
@@ -216,7 +216,7 @@ class GameBridge{
       if(state?.reason==='account_changed_open_new_tab'||/^unknown_key:/.test(String(state?.rejectedProfile||''))){
         this.nextProbeAt.set(key,Date.now()+10000);await this.reloadForActor(context,key,state);return;
       }
-      if(!state?.actor){this.nextProbeAt.set(key,Date.now()+10000);return;}
+      if(!state?.actor){this.nextProbeAt.set(key,Date.now()+60000);return;} // non-actor frames rarely gain an actor; 10s probing was a permanent burst
       if(!state?.ready){this.nextProbeAt.set(key,Date.now()+5000);return;}
       const runtime=payload?.byActor?.get(String(state.actor))||payload;
 
@@ -240,7 +240,10 @@ class GameBridge{
       // so the profile must be pushed again even if the profile itself is
       // unchanged. A new execution context has no stamp and always receives it.
       const injectStamp=stamp+'|'+String(state.loaded||'')+'|'+(state.hasRuntime?1:0);
-      if(this.contextInjections.get(key)!==injectStamp){
+      // Skip the 27KB profile push when there is no runtime to receive it
+      // or a fresh inject is about to replace it (stamp changes after load
+      // and the real push happens then). It was a pure no-op evaluate.
+      if(state.hasRuntime&&state.loaded===runtime.build&&this.contextInjections.get(key)!==injectStamp){
         if(Array.isArray(desktopControls)&&desktopControls.length<=8&&desktopControls.length)await this.evaluate(context,
           'window.KVPV_DESKTOP_CONTROL?.receive?.('+JSON.stringify(desktopControls)+')');
 
@@ -422,23 +425,28 @@ class GameBridge{
     // build or profile stamp changes the epoch and forces an immediate probe,
     // so update/profile latency is unchanged. Heartbeat lease is 120s.
     const epoch=String(payload?.build||'')+'|'+stamp;
-    if(epoch!==this.probeEpoch){this.probeEpoch=epoch;this.nextProbeAt.clear();}
+    if(epoch!==this.probeEpoch){this.probeEpoch=epoch;
+      for(const key of [...this.nextProbeAt.keys()])if(this.contextActors.has(key)||this.contextBuilds.has(key))this.nextProbeAt.delete(key);}
     const activeContexts=new Set();
 
-    for(const context of [...this.contexts.values()]){
-
-      if(!allowed.has(context.auxData?.frameId))continue;
-
+    // Actor-known contexts first, at most 2 scans in flight per tab:
+    // probing every frame context in parallel stacked evaluates into a
+    // renderer that was already parsing FULL.
+    const ordered=[...this.contexts.values()]
+      .filter(c=>allowed.has(c.auxData?.frameId))
+      .sort((a,b)=>(this.contextActors.has(b.sessionId+'/'+b.id)?1:0)-(this.contextActors.has(a.sessionId+'/'+a.id)?1:0));
+    let launched=0;
+    for(const context of ordered){
       const key=context.sessionId+'/'+context.id;
       activeContexts.add(key);
       if(Date.now()<(this.nextProbeAt.get(key)||0))continue;
-      if(!this.inFlight.has(key)){
-        const task=this.scanContext(context,key,payload,desktopControls,stamp);
-        this.inFlight.set(key,task);
-        const clear=()=>{if(this.inFlight.get(key)===task)this.inFlight.delete(key);};
-        task.then(clear,clear);
-      }
-
+      if(this.inFlight.has(key))continue;
+      if(launched>=2){this.nextProbeAt.set(key,Date.now()+1000);continue;}
+      launched++;
+      const task=this.scanContext(context,key,payload,desktopControls,stamp);
+      this.inFlight.set(key,task);
+      const clear=()=>{if(this.inFlight.get(key)===task)this.inFlight.delete(key);};
+      task.then(clear,clear);
     }
 
     const now=Date.now(),heartbeats=new Set();
@@ -462,4 +470,4 @@ class GameBridge{
 }
 
 
-self.KVPV_EDGE_CORE={GameBridge,gameURL,gameTabCandidates,stamp:"2fcc22a9f310"};
+self.KVPV_EDGE_CORE={GameBridge,gameURL,gameTabCandidates,stamp:"dd424a4cf7b8"};

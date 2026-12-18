@@ -469,7 +469,8 @@ c.companion?.enabled === true ||
         P.probeAt = now;
       }, 250);
     }
-    scan();
+    // First scan deferred to the timer: start() runs inside the inject
+    // evaluate / 72 start loop, scan() pulls heavy controller statuses.
     return status();
   }
 

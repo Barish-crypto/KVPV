@@ -70,7 +70,7 @@ export function initialize(){
  const actor=String(W.__KVPV_OWN_ACTOR_ID||''),schema=W.__KVPV_CONTROL_SCHEMA??{},schemaFiles=Object.keys(schema),tierOrderCache=new Map(),tierOrder=(files,desc)=>{const cacheKey=desc?'d':'a';if(files===schemaFiles&&tierOrderCache.has(cacheKey))return tierOrderCache.get(cacheKey);let out;try{out=W.KVPV_BOT_MANAGER?.orderByTier?.(files,desc)??files;}catch(_){out=files;}if(files===schemaFiles)tierOrderCache.set(cacheKey,out);return out;},retryablePreviousFailure=String(previousStatus?.lastError||'').includes('Module API unavailable after install:');
  const PROFILE_KEYS=['actor','revision','modules','redDots','distance','animationSpeed','stageAuto','dailyEnabled','roadCombatMode','towerBasicOnly','roadMinCastMs','companionRole','combatProfiles','comboPolicy','selfInvincibility','scopeLock','skillCooldowns','eventDays','outsideVisualSpeed'];
 
- let desired=carry?.actor===actor?carry.desired:null,applied='',timer=null,reason='waiting_desktop',error='',questFirstDeferred=false,questFirstReason='',questFirstLogAt=0,combatApi=null,redDotsApi=null,redDotsRevision='',comboApi=null,comboRevision='',holyTagAppliedKey='',selfInvApi=null,selfInvRevision='',stageRevision='',failedRetryAt=0,failedRevision=carry?.actor===actor&&!retryablePreviousFailure?carry.failedRevision:'',reloadRequired=false,startErrors=[],pendingModules=[],rejectedProfile='',profileSource='none';
+ let desired=carry?.actor===actor?carry.desired:null,applied='',timer=null,continuationTimer=null,reason='waiting_desktop',error='',questFirstDeferred=false,questFirstReason='',questFirstLogAt=0,combatApi=null,redDotsApi=null,redDotsRevision='',comboApi=null,comboRevision='',holyTagAppliedKey='',selfInvApi=null,selfInvRevision='',stageRevision='',failedRetryAt=0,failedRevision=carry?.actor===actor&&!retryablePreviousFailure?carry.failedRevision:'',reloadRequired=false,startErrors=[],pendingModules=[],rejectedProfile='',profileSource='none';
 
  const targets=new Map(),states=new Map(),stoppedApis=new Map(),installRetryAt=new Map();
 
@@ -404,9 +404,19 @@ __esmLocal10=receive;
   }
 
   }catch(e){startErrors.push({file:'settings',module:'profile',error:String(e?.message??e)});}
+  // Start budget: installing+starting up to 92 files in one synchronous
+  // tick was the sync-press freeze. Spread starts over continuation ticks
+  // (tier order keeps important modules first); stops stay immediate.
+  const tickStartedAt=Date.now();let startsThisTick=0;
   for(const file of tierOrder(schemaFiles,false)){
    const names=Array.isArray(schema[file])?schema[file]:[schema[file]],on=moduleOn(file);
    if(!on)continue;
+   if(states.get(file)!==true&&startsThisTick>0&&Date.now()-tickStartedAt>8){
+    pendingModules.push(file);
+    if(continuationTimer===null)continuationTimer=(__getKVPV4()?.timers?.setTimeout??W.setTimeout)(()=>{continuationTimer=null;tick();},60);
+    continue;
+   }
+   if(states.get(file)!==true)startsThisTick++;
    if(states.get(file)!==true&&Date.now()<(installRetryAt.get(file)||0)){pendingModules.push(file);continue;}
    let apis=names.map(name=>W[name]);
    const previous=targets.get(file);

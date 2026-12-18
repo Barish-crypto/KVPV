@@ -112,7 +112,7 @@ function compileModuleRuntime(root, requested = [], catalog = moduleCatalog(root
     `window.__KVPV_CONTROL_INSTALLERS=Object.freeze({${installOrder}});`,
     initializeBootstrap,
     initializeDefaultProfile,
-    'window.KVPV_DESKTOP_CONTROL?.sync?.();',
+    // receive() already ticks; a second sync() here was a duplicate full tick in the inject evaluate.
     'export {moduleInitializers};'
   ].join('\n');
   const output = esbuild.buildSync({
