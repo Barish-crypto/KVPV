@@ -203,13 +203,13 @@ function stop(){
 __esmLocal5=stop;
 function start(){
  S.running=true;cfg.enabled=true;S.halted=false;S.failures=0;S.nextRetryAt=0;S.attemptsThisCycle=0;S.cycleKey='';S.doneKey='';S.lastKey='';S.consecutiveReady=0;S.ackNote='';
- if(S.timer==null)S.timer=W.setInterval(()=>{tick().catch(e=>console.warn(TAG,e));},cfg.pollMs);
+ if(S.timer==null)S.timer=(W.KVPV_V1?.timers?.setInterval??W.setInterval)(()=>{tick().catch(e=>console.warn(TAG,e));},cfg.pollMs);
  publish();
  return status();
 }
 __esmLocal6=start;
 api={status,stop,start,sync:tick,_handoff:__captureESMFunction((__esmLocal7=(()=>({actor:owner,lastKey:S.lastKey,requests:S.requests,acks:S.acks,confirmed:S.confirmed}))),"_handoff")};
-S.timer=W.setInterval(()=>{tick().catch(e=>console.warn(TAG,e));},cfg.pollMs);
+S.timer=(W.KVPV_V1?.timers?.setInterval??W.setInterval)(()=>{tick().catch(e=>console.warn(TAG,e));},cfg.pollMs);
 publish();
 console.info(TAG,'Đã cài bộ tự triệu hồi độc lập');
 status();

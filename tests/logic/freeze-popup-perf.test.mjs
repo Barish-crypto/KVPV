@@ -23,7 +23,7 @@ test('frontline no-touch reward guard',()=>{
 test('frame-budget governor + idle scans + duplicate tab dedupe',()=>{
  const f93=read('esm/modules/93-freeze-heal.mjs');
  assert.match(f93,/__KVPV_PERF_GOVERNOR/);
- assert.match(f93,/scanFloorMs = \[0, 25, 50, 100\]/);
+ assert.match(f93,/scanFloorMs = \[0, 25, 50, 250\]/);
  assert.match(f93,/PerformanceObserver/); assert.doesNotMatch(f93,/requestAnimationFrame/);
  const f08=read('esm/modules/08-range-evidence.mjs');
  assert.match(f08,/__KVPV_PERF_GOVERNOR\?\.scanFloorMs/);
@@ -87,4 +87,22 @@ test('runtime freeze after attach: probe drift detection + central timer coalesc
   // Diagnostics visible in popup via moduleMonitor.
   assert.match(read('live/core.cjs'), /coalescedSkips:timers\?\.coalescedSkips/);
   assert.match(read('edge-addon/popup.js'), /governor level/);
+});
+
+test('tab freeze 2026-12-18: 0ms popup loop, pump budget, probe backoff, monitor cache', () => {
+  const pop = read('esm/modules/22-confirm-popups.mjs');
+  assert.match(pop, /mayClose/);
+  assert.doesNotMatch(pop, /tick\(\);\}\),""\),0\)/);
+  const eng = read('esm/modules/04-engine.mjs');
+  assert.match(eng, /ran>0&&tnow\(\)-now>8/);
+  assert.match(eng, /Math\.max\(16,govFloor/);
+  const f93 = read('esm/modules/93-freeze-heal.mjs');
+  assert.match(f93, /probeDriftEmaMs > 200/);
+  const core = read('live/core.cjs');
+  assert.match(core, /monitorInFlight/);
+  assert.match(core, /ACTOR_CLAIM_TTL_MS=180000/);
+  assert.doesNotMatch(core, /cooldownKey=String\(context/);
+  const mon = read('monitor-local.cjs');
+  assert.match(mon, /cachedPollCharacters/);
+  assert.match(mon, /statusInFlight/);
 });

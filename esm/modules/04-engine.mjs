@@ -6185,7 +6185,8 @@ __esmLocal4=noteError;
 
       for(const s of slots.values())if(s.nextAt<earliest)earliest=s.nextAt;
 
-      const delay=Math.max(1,Math.min(60000,earliest-tnow()));
+      const govFloor=Number(window.__KVPV_PERF_GOVERNOR?.scanFloorMs)||0;
+      const delay=Math.max(16,govFloor,Math.min(60000,earliest-tnow()));
 
       alarm=realSetTimeout(pump,delay);
 
@@ -6261,8 +6262,14 @@ __esmLocal5=rearm;
       if(due.length>12)skips+=due.length-12;
 
       // A bounded batch prevents a crowded wake from monopolizing the game UI.
-
+      // Freeze guard (2026-12-18): 12 callbacks with no time budget could
+      // run 240-1800ms in one macrotask, then rearm at 1ms and repeat.
+      // Stop the batch after 8ms of work; the rest stay due and rearm()
+      // floors the next wake at max(16ms, governor floor).
+      let ran=0;
       for(const slot of due.slice(0,12)){
+        if(ran>0&&tnow()-now>8)break;
+        ran++;
 
         if(slots.get(slot.id)!==slot)continue;
 

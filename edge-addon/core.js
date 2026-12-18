@@ -1,4 +1,4 @@
-/* KVPV_EDGE_CORE_STAMP 5699bdfd536e */
+/* KVPV_EDGE_CORE_STAMP 1ec023a293d5 */
 function gameURL(url){try{const u=new URL(url);return u.protocol==='https:'&&u.hostname==='play.choingay.vn'&&/^\/1046(?:\/|$)/.test(u.pathname);}catch(_){return false;}}
 
 /* attachAll discovery without the `tabs` permission: chrome.debugger
@@ -29,7 +29,7 @@ const TOPOLOGY_TTL_MS=30000;
  * time, >=4 s between starts, deferred to an idle slice; an actor claim
  * taken BEFORE injection stops a duplicate same-actor tab from ever
  * receiving FULL (previously dedupe ran only after both tabs injected). */
-const INJECT_GAP_MS=4000,INJECT_DEFER_MS=800,ACTOR_CLAIM_TTL_MS=45000;
+const INJECT_GAP_MS=4000,INJECT_DEFER_MS=800,ACTOR_CLAIM_TTL_MS=180000;
 const injectGate={chain:Promise.resolve(),lastAt:0,claims:new Map()};
 function claimActor(actor,key){
   const now=Date.now(),held=injectGate.claims.get(actor);
@@ -164,7 +164,7 @@ class GameBridge{
     // so the pump-local `key` is useless as a cooldown identity. Scope the
     // cooldown to the CDP session + actor + reason: a genuine A->B switch gets
     // its own repair, while a mismatch that survives a reload cannot loop.
-    const cooldownKey=String(context?.sessionId||key)+'|'+String(state?.actor||'')+'|'+reason;
+    const cooldownKey=String(state?.actor||key)+'|'+reason;
     if(now-Number(this.accountReloads.get(cooldownKey)||0)<60000)return;
     if(this.accountReloads.size>64)for(const [stored,at]of this.accountReloads)if(now-at>60000)this.accountReloads.delete(stored);
     this.accountReloads.set(cooldownKey,now);
@@ -199,7 +199,7 @@ class GameBridge{
       // never be repaired by re-sending the profile. One bounded reload lets
       // the page re-lock its identity and take the updated bundle.
       if(state?.reason==='account_changed_open_new_tab'||/^unknown_key:/.test(String(state?.rejectedProfile||''))){
-        await this.reloadForActor(context,key,state);return;
+        this.nextProbeAt.set(key,Date.now()+10000);await this.reloadForActor(context,key,state);return;
       }
       if(!state?.actor){this.nextProbeAt.set(key,Date.now()+10000);return;}
       if(!state?.ready){this.nextProbeAt.set(key,Date.now()+5000);return;}
@@ -211,7 +211,7 @@ class GameBridge{
       // the fresh context then takes the new bundle on the next pump.
       if(runtime.build&&state.loaded&&String(state.loaded)!==String(runtime.build)){
         this.attempts.delete(context.uniqueId||key);
-        const reloadKey=String(context.sessionId||key)+'|'+String(state.loaded)+'->'+String(runtime.build);
+        const reloadKey=String(state.actor||key)+'|'+String(state.loaded)+'->'+String(runtime.build);
         const now=Date.now();
         if(now-Number(this.buildReloads.get(reloadKey)||0)>=60000){
           if(this.buildReloads.size>64)for(const [stored,at]of this.buildReloads)if(now-at>60000)this.buildReloads.delete(stored);
@@ -220,7 +220,7 @@ class GameBridge{
           try{await this.cdp.send('Page.reload',{ignoreCache:false},context.sessionId);}
           catch(error){this.log('BUILD UPDATE RELOAD ERROR: '+String(error?.message||error));}
         }
-        return;
+        this.nextProbeAt.set(key,Date.now()+10000);return;
       }
 
       // Include the loaded build: a fresh bundle reinstalls the control API,
@@ -235,12 +235,12 @@ class GameBridge{
       }
 
       if(state.hasRuntime&&!Array.isArray(state.runtimeModules)){this.nextProbeAt.set(key,Date.now()+10000);return;}
-      if(Array.isArray(state.runtimeModules)&&!sameModuleSet(state.runtimeModules,runtime.modules||[]))return;
+      if(Array.isArray(state.runtimeModules)&&!sameModuleSet(state.runtimeModules,runtime.modules||[])){this.nextProbeAt.set(key,Date.now()+10000);return;}
       const attemptKey=context.uniqueId||key;
       if(state.loaded===runtime.build){refreshActorClaim(String(state.actor),key);this.nextProbeAt.set(key,Date.now()+10000);if(this.attempts.get(attemptKey)!==runtime.build){this.attempts.set(attemptKey,runtime.build);this.log('READY '+runtime.build+' actor '+state.actor);}return;}
-      if(this.attempts.get(attemptKey)===runtime.build)return;
       const failedAt=Number(this.attemptFailures.get(attemptKey+'|'+runtime.build)||0);
-      if(Date.now()-failedAt<15000)return;
+      if(Date.now()-failedAt<15000){this.nextProbeAt.set(key,Date.now()+15000);return;}
+      if(this.attempts.get(attemptKey)===runtime.build){this.nextProbeAt.set(key,Date.now()+10000);return;}
 
       // Duplicate same-actor tab: another context already claimed this
       // actor (running or injecting). Never send FULL here; background
@@ -263,6 +263,7 @@ class GameBridge{
         this.contextBuilds.set(key,{actor:String(state.actor),build:String(runtime.build),at:Date.now()});
         this.log('LOADED '+runtime.build+' actor '+state.actor);
       }else{
+        this.attempts.delete(attemptKey);
         this.attemptFailures.set(attemptKey+'|'+runtime.build,Date.now());
         this.log('LOAD NOT READY '+runtime.build+' actor '+state.actor+' (thử lại sau 15s)');
       }
@@ -270,6 +271,7 @@ class GameBridge{
     }catch(e){const attemptKey=context.uniqueId||key,message=String(e.message||e).slice(0,350);
 
       if(/uniqueContextId not found|Cannot find context|Execution context was destroyed|Target closed/i.test(message)){this.attempts.delete(attemptKey);return;}
+      this.nextProbeAt.set(key,Date.now()+15000);
       this.attemptFailures.set(attemptKey+'|'+String(payload?.build||''),Date.now());
 
       if(this.errors.get(attemptKey)!==message){this.errors.set(attemptKey,message);this.log('FRAME ERROR: '+message);}}
@@ -322,7 +324,15 @@ class GameBridge{
   async moduleMonitor(){
     // Popup polling must not re-run the heavy in-page status sweep (every
     // module status() + context()) on every poll, in every tab at once.
+    // Freeze guard (2026-12-18): cache failures too and share one
+    // in-flight sweep; a hanging tab used to re-sweep on every poll.
     if(this.monitorCache&&Date.now()-this.monitorCache.at<10000)return this.monitorCache.data;
+    if(this.monitorInFlight)return this.monitorInFlight;
+    this.monitorInFlight=this.moduleMonitorSweep().finally(()=>{this.monitorInFlight=null;});
+    return this.monitorInFlight;
+  }
+
+  async moduleMonitorSweep(){
     const now=Date.now(),candidates=[];
     for(const [key,record]of this.contextActors){
       const context=this.contexts.get(key);
@@ -330,7 +340,7 @@ class GameBridge{
         !Number.isFinite(record.at)||record.at>now||now-record.at>heartbeatLeaseMs)continue;
       candidates.push({context,actor:record.actor});
     }
-    if(!candidates.length)return null;
+    if(!candidates.length){this.monitorCache={at:Date.now(),data:null};return null;}
     const expression=`(()=>{const W=window,s=fn=>{try{return fn();}catch(_){return null;}};const actorObj=s(()=>W._Ba?._rJ?._O$?.ins);const actor=String(actorObj?.actorId??'');const name=String(actorObj?.name??actorObj?.roleName??'');const scope=s(()=>W.KVPV_FAR_SCOPE?.status?.())||{};const tqFocus=s(()=>W.KVPV_TQ_FOCUS?.status?.())||{};const tq=s(()=>W.KVPV_TQ_AUTO_CONTROL?.status?.())||{};const th=s(()=>W.KVPV_SKILL_PACKAGE_PLAYER?.status?.(false))||{};const daily=s(()=>W.KVPV_DAILY?.quickState?.())||{};const beast=s(()=>W.KVPV_BEAST_ISLAND?.status?.())||{};const summon=s(()=>W.KVPV_SUMMON_BOSS?.status?.())||{};const rune=s(()=>W.KVPV_RUNE_BOSS?.status?.())||{};const ll=s(()=>W.KVPV_LINHLUNG_TH?.status?.())||{};const rd=s(()=>W.KVPV_RED_DOT_MODULE?.status?.())||{};const pa=s(()=>W.KVPV_PARALLEL_ACTIONS?.status?.())||{};const eight=s(()=>W.KVPV_EIGHT_FLOOR?.status?.())||{};const dst=s(()=>W.KVPV_EVENING_STATUS?.())||s(()=>W.KVPV_DAILY?.status?.())||{};const qg=s(()=>W.KVPV_QUEST_GOALS?.status?.())||{};const csb=s(()=>W.KVPV_CAST_STALL_BOT?.status?.())||{};const comp=s(()=>W.KVPV_COMPANION_COMBAT?.status?.(false))||{};const rk=s(()=>W.KVPV_RANGE_KEEP310?.status?.())||{};const bm=s(()=>W.KVPV_BOT_MANAGER?.status?.())||null;const perf=s(()=>W.KVPV_FREEZE_HEAL?.status?.())||null;const gov=W.__KVPV_PERF_GOVERNOR||null;const timers=s(()=>W.KVPV_V1?.timers?.status?.())||null;const tierOf=f=>{const t=s(()=>W.KVPV_BOT_MANAGER?.tierOf?.(f));return t===1||t===2||t===3?t:null;};const fmtBlocked=bb=>{if(!bb||typeof bb!=='object')return bb?String(bb):'';const top=Object.entries(bb).filter(([,n])=>Number(n)>0).sort((a,b)=>Number(b[1])-Number(a[1]))[0];return top?top[0]+'×'+Number(top[1]):'';};const rawCtx=s(()=>W.KVPV_CONTEXT_BRAIN?.context?.())||null;const ctx=rawCtx?{line:String(rawCtx.line||''),signature:String(rawCtx.signature||''),quality:rawCtx.quality||null,map:rawCtx.map||null,activity:rawCtx.activity||null,missing:Array.isArray(rawCtx.missing)?rawCtx.missing:[],heartbeat:rawCtx.heartbeat||null,build:rawCtx.build||null}:null;return {actor,name,perf:perf?{level:gov?.level??perf.perf?.level??0,scanFloorMs:gov?.scanFloorMs??perf.perf?.scanFloorMs??0,probeDriftEmaMs:perf.perf?.probeDriftEmaMs??gov?.probeDriftEmaMs??null,classification:perf.classification||null,intervals:timers?.intervals??null,coalescedSkips:timers?.coalescedSkips??null}:null,buildId:String(W.KVPV_V1?.build||W.KVPV_V1?.buildId||'').slice(0,12),priority:bm?{tiers:bm.tiers||null,leases:bm.leases||{}}:null,noTouchLabel:'Thần Binh · Thời Trang · Linh Dực · Linh Tí · Phi Phong · bồi dưỡng Linh Thú · bồi dưỡng Ngự Thú',map:scope.kind?String(scope.kind)+(scope.current?' #'+scope.current:''):'? (scope_unknown)',ctx,nightTqOnly:tqFocus.nightWindow===true,modules:[{k:'Thiên Quan',tier:tierOf('11-auto-tianquan.js'),on:tq.requested===true||tq.running===true||tq.enabled===true,r:String(tq.autoVuot?.lastReason||tq.reason||'')},{k:'Skill package · Nhân vật',g:'KVPV_SKILL_PACKAGE_PLAYER',tier:tierOf('08-range-evidence.js'),alwaysOn:true,on:true,r:String(th.castBlock||th.lastReason||th.reason||fmtBlocked(th.blockedBy)||'chủ cast')},{k:'Skill package · Companion',g:'KVPV_COMPANION_COMBAT',tier:tierOf('50-companion-combat.js'),alwaysOn:true,on:true,r:String(comp.reason||'chủ cast companion')},{k:'Giữ vòng 305',g:'KVPV_RANGE_KEEP310',tier:tierOf('09-range-keeper310.js'),on:rk.enabled===true,r:String(rk.reason||'')},{k:'Daily (05-17h)',tier:tierOf('03-daily-core.js'),on:daily.running===true||daily.owner==='red-dot'||daily.stoppedReason==='red-dot-only',r:String(daily.job||daily.reason||'')},{k:'Thần Thú Đảo',tier:tierOf('23-beast-island.js'),on:beast.enabled===true,r:String(beast.reason||beast.phase||'')},{k:'Boss Triệu Hồi',tier:tierOf('24-summon-boss.js'),on:summon.enabled===true,r:String(summon.reason||'')},{k:'Boss Phù Văn',tier:tierOf('25-rune-boss.js'),on:rune.enabled===true,r:String(rune.reason||'')},{k:'Linh Lung',tier:tierOf('17-linh-lung-th.js'),on:ll.enabled===true,r:String(ll.reason||'')},{k:'Chấm Đỏ',tier:tierOf('01-red-dot-module.js'),on:rd.enabled===true,r:String(rd.reason||'')},{k:'Parallel actions',tier:tierOf('01-parallel-actions.js'),on:pa.enabled===true,r:String(pa.reason||'')},{k:'Mục tiêu NV',tier:tierOf('29-quest-goals.js'),on:qg.enabled===true,r:String(qg.reason||'')},{k:'Thiên Thể 8 Tầng',tier:tierOf('14-eight-floor.js'),on:eight.enabled===true,r:String(eight.reason||eight.phase||'')},{k:'Tu La/Hồng Hoang',tier:tierOf('03-daily-core.js'),on:true,r:String(dst.tuLa?.reason||'')+'/'+String(dst.hongHoang?.reason||'')},{k:'Cast Stall Bot',tier:tierOf('32-combat-stall.js'),on:csb.enabled!==false,r:'recover:'+(csb.recoveries??0)}]};})()`;
     for(const candidate of candidates){
       try{
@@ -338,7 +348,7 @@ class GameBridge{
         if(data&&data.actor){this.monitorCache={at:Date.now(),data};return data;}
       }catch(_){}
     }
-    return null;
+    this.monitorCache={at:Date.now(),data:null};return null;
   }
 
   async sync(payload,desktopControls=[]){
@@ -424,4 +434,4 @@ class GameBridge{
 }
 
 
-self.KVPV_EDGE_CORE={GameBridge,gameURL,gameTabCandidates,stamp:"5699bdfd536e"};
+self.KVPV_EDGE_CORE={GameBridge,gameURL,gameTabCandidates,stamp:"1ec023a293d5"};
