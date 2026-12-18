@@ -183,12 +183,31 @@ const EVAL_EXPR = `(()=>{
     ?rdSt.pending.map(row=>String(row?.id??row?.redId??'')).filter(Boolean).join(', ')
     :(rdSt?.pending?String(rdSt.pending.name||rdSt.pending.id||''):'');
   const fh=s(()=>W.KVPV_FREEZE_HEAL?.status?.())||null;
+  const gov=s(()=>W.__KVPV_PERF_GOVERNOR)||null;
+  const tmr=s(()=>W.KVPV_V1?.timers?.status?.())||null;
+  const obs=s(()=>W.KVPV_SKILL_ASYNC_OBSERVER?.status?.());
+  const perf=fh||gov||tmr?{
+    level:Number(gov?.level)||0,
+    scanFloor:Number(gov?.scanFloorMs)||0,
+    probeDrift:Number(gov?.probeDriftEmaMs??fh?.perf?.probeDriftEmaMs)||0,
+    frameGap:Number(gov?.frameGapEmaMs)||0,
+    frameCount:Number(fh?.perf?.frameCount)||0,
+    classification:String(fh?.classification||''),
+    intervals:Number(tmr?.intervals)||0,
+    coalesced:Number(tmr?.coalescedSkips)||0
+  }:null;
   const freezeHeal=fh?{
     on:fh.enabled===true,
     state:String(fh.state||''),
     idleMs:Number.isFinite(Number(fh.idleMs))?Number(fh.idleMs):0,
     castHeals:Number(fh.castHeals)||0,
     mapHeals:Number(fh.mapHeals)||0,
+    // The in-page watchdog reads observer.rotation.total, a field that no
+    // longer exists -> always 0. Use the real confirmed-cast counter so the
+    // dashboard can tell "no casts" from "watchdog cannot see casts".
+    nativeCasts:Number(obs?.castVerification?.confirmed)||Number(obs?.castsByObserver)||0,
+    healCasts:Number(fh.casts)||0,
+    lastAction:fh.lastAction?{action:String(fh.lastAction.action||''),at:Number(fh.lastAction.at)||0}:null,
     lastError:String(fh.lastError||'')
   }:null;
   const sk=s(()=>W.KVPV_SKILL_HOTKEY?.status?.())||null;
@@ -294,6 +313,7 @@ const EVAL_EXPR = `(()=>{
     buildId,
     redDotPending,
     freezeHeal,
+    perf,
     skill,
     skillPackage,
     pkgInfo,
@@ -1093,20 +1113,30 @@ function render(){
     const rkTitle=rk&&rk.reason?(' title="'+esc(rk.reason)+'"'):'';
     const th=c.skillPackage;
     const thBadge=th?'<span class="badge '+(th.on?'ok':'off')+'"'+(th.reason?' title="'+esc(th.reason)+'"':'')+'>Skill Package: '+(th.on?'BẬT':'TẮT')+(th.casts!==null?' · '+th.casts:'')+(th.ready!==null?' · TH '+th.ready+'/'+(th.minDur?th.minDur+'ms':'--'):'')+'</span>':'';
-    let stallBadge='';
+    let stallSec=0;
     if(th&&th.casts!==null&&Number.isFinite(c.targetHpPct)&&!c.isDead&&!c.eventHold){
       const prev=castWatch.get(c.actor);
       if(!prev||th.casts!==prev.casts){castWatch.set(c.actor,{casts:th.casts,at:now});}
       else if(now-prev.at>=30000){
-        const sec=Math.round((now-prev.at)/1000);
-        stallBadge='<span class="badge warn" title="Số cast Skill Package không tăng trong '+sec+'s dù đang có Boss">Chậm cast '+sec+'s</span>';
-        alertItems.push((c.name||('ID '+c.actor))+': chậm cast '+sec+'s');
+        stallSec=Math.round((now-prev.at)/1000);
+        alertItems.push((c.name||('ID '+c.actor))+': chậm cast '+stallSec+'s');
       }
     }else{castWatch.delete(c.actor);}
-    const fh=c.freezeHeal,fhState=String(fh?.state||'');
-    const fhBadge=fh&&fhState&&!['healthy','idle','starting','stopped'].includes(fhState)
-      ?'<span class="badge '+(fhState==='map_frozen'||fhState==='error'?'off':fhState==='blocked'?'':'warn')+'" title="'+esc('Sửa đơ: '+fhState+(fh.lastError?' · '+fh.lastError:''))+'">Đơ: '+esc(fhState)+(fh.idleMs>0?' '+Math.round(fh.idleMs/1000)+'s':'')+'</span>'
+    const fh=c.freezeHeal,fhState=String(fh?.state||''),pf=c.perf;
+    // One health badge: gameplay stall (freeze-heal) + frame-budget stall
+    // (renderer) + cast slowdown, deduped into a single line.
+    const drift=Number(pf?.probeDrift)||0;
+    const frameStall=drift>=250||Number(pf?.level)>=2;
+    const gameStall=fh&&fhState&&!['healthy','idle','starting','stopped'].includes(fhState);
+    const healthBits=[];
+    if(frameStall)healthBits.push('render level '+(pf?.level||0)+' drift '+Math.round(drift)+'ms');
+    if(gameStall)healthBits.push('Đơ '+fhState+(fh.idleMs>0?' '+Math.round(fh.idleMs/1000)+'s':''));
+    if(stallSec)healthBits.push('Chậm cast '+stallSec+'s');
+    const healthBadge=healthBits.length
+      ?'<span class="badge '+(frameStall||fhState==='map_frozen'||fhState==='error'?'off':'warn')+'" title="'+esc(healthBits.join(' · ')+(fh?.nativeCasts!==undefined?' · cast thật '+fh.nativeCasts+' / watchdog '+fh.healCasts:'')+(fh?.lastError?' · '+fh.lastError:'')+(pf?' · frame '+pf.frameCount+' · '+(pf.coalesced||0)+' coalesced':''))+'">'+esc(healthBits.join(' · '))+'</span>'
       :'';
+    if(frameStall)alertItems.push((c.name||('ID '+c.actor))+': renderer đình trệ (drift '+Math.round(drift)+'ms)');
+    if(gameStall)alertItems.push((c.name||('ID '+c.actor))+': đơ '+fhState+' '+(fh.idleMs>0?Math.round(fh.idleMs/1000)+'s':''));
     if(c.isDead){hasCrit=true;alertItems.push((c.name||('ID '+c.actor))+': ĐÃ CHẾT');}
     else if(Number.isFinite(c.hpPct)&&c.hpPct<=30){hasCrit=true;alertItems.push((c.name||('ID '+c.actor))+': HP thấp '+c.hpPct+'%');}
     const errCount=Array.isArray(c.initErrors)?c.initErrors.length:0;
@@ -1137,8 +1167,7 @@ function render(){
         const tip='Gói skill: '+P.basicIds.length+' thường ['+P.basicIds.join(',')+'] + '+P.thIds.length+' TH ['+P.thIds.join(',')+'] · 1 thường / 1 TH · cadence '+P.cadence+' (weave '+P.weave+') · bias '+P.basicBias+' · damageFirst '+(P.damageFirst?'BẬT':'TẮT')+' · cooldown TH '+(P.cooldownZero?'TẮT':'BẬT')+' · basic khi TH hồi '+P.cooldownFills+' · backoff '+P.rejectBackoff+' · strict '+(P.strict?'BẬT':'TẮT')+' · '+(P.healthy?'healthy':'drift');
         return '<span class="badge'+(bad?' warn':'')+'" title="'+esc(tip)+'">⟳ '+P.basicIds.length+'+'+P.thIds.length+'</span>';
       })(),
-      stallBadge,
-      fhBadge,
+      healthBadge,
       hpBadge,
       bossBadge,
       '<span class="badge">'+activeCount+'/'+total+' đang BẬT</span>',
