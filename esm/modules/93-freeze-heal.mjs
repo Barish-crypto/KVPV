@@ -112,8 +112,8 @@ export function initialize(){
   function readControllers(){
     const out = { th: null, basic: null, engine: null, companion: null, mode: null };
     try { if (W.KVPV_SKILL_PACKAGE_PLAYER_RUNNING === true) out.th = W.KVPV_SKILL_PACKAGE_PLAYER?.status?.(false) || null; } catch (_) {}
-    try { out.basic = W.KVPV_BASIC310_UNIVERSAL?.status?.() || null; } catch (_) {}
-    try { out.engine = W.KVPV_COMBAT_ENGINE?.status?.() || null; } catch (_) {}
+    try { out.basic = W.KVPV_BASIC310_UNIVERSAL?.statusLite?.() ?? W.KVPV_BASIC310_UNIVERSAL?.status?.() ?? null; } catch (_) {}
+    try { out.engine = W.KVPV_COMBAT_ENGINE?.statusLite?.() ?? W.KVPV_COMBAT_ENGINE?.status?.() ?? null; } catch (_) {}
     try { out.companion = W.KVPV_COMPANION_COMBAT?.status?.(false) || null; } catch (_) {}
     try { out.mode = W.KVPV_MODE?.status?.(false) || null; } catch (_) {}
     return out;

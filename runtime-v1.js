@@ -81,8 +81,8 @@ const __KVPV_V1_READY = (() => {
 
   
 
-  const intervals = new Map(), timeouts = new Map();
-  let coalescedSkips = 0;
+  const intervals = new Map(), timeouts = new Map(), staggered = new Map();
+  let coalescedSkips = 0, timerSeq = 0;
 
   const timerAPI = Object.freeze({
 
@@ -95,21 +95,40 @@ const __KVPV_V1_READY = (() => {
       // are coalesced to that floor centrally instead of each module having
       // to opt in. Slow timers (>=500 ms: watchdog, daily, timed events)
       // are never coalesced; level 0 is a pure pass-through.
-      const wrapped = callback; // no coalescing guard (removed 2026-12-19)
-      const handle = W.setInterval(wrapped, delay, ...args);
-
+      // No coalescing/blocking guard (removed 2026-12-19). Slow timers
+      // only get a phase offset so 1s/5s clusters registered together
+      // do not all fire in the same macrotask; period is unchanged.
+      if (typeof callback === 'function' && delay >= 500) {
+        let hash = 0; const key = (callback.name || '') + ':' + delay + ':' + (++timerSeq);
+        for (const ch of key) hash = (hash * 31 + ch.charCodeAt(0)) % 900;
+        const offset = hash % Math.min(delay, 900);
+        if (offset > 40) {
+          const handle = { kvpvTimer: timerSeq };
+          const entry = { timeout: null, interval: null };
+          entry.timeout = W.setTimeout(() => {
+            entry.interval = W.setInterval(callback, delay, ...args);
+          }, offset);
+          staggered.set(handle, entry);
+          intervals.set(handle, {delay, name:callback?.name || 'anonymous'});
+          return handle;
+        }
+      }
+      const handle = W.setInterval(callback, delay, ...args);
       intervals.set(handle, {delay, name:callback?.name || 'anonymous'});
-
       return handle;
 
     },
 
     clearInterval(handle) {
-
       intervals.delete(handle);timeouts.delete(handle);
-
+      const entry = staggered.get(handle);
+      if (entry) {
+        staggered.delete(handle);
+        if (entry.timeout !== null) W.clearTimeout(entry.timeout);
+        if (entry.interval !== null) W.clearInterval(entry.interval);
+        return;
+      }
       return W.clearInterval(handle);
-
     },
 
     setTimeout(callback, delay, ...args) {

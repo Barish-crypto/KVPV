@@ -237,6 +237,10 @@ export function initialize(){
   // search and no ring approach. Only the real safety gates remain: owned actor,
   // live map identity, event hold, boss-team priority (UI/dead/hidden and the
   // far-ring handoff are checked by tick() before any call reaches here).
+  let holdCache={at:0,value:false},priorityCache={at:0,value:false},scopeCache={at:0,value:null};
+  function cachedHold(){const now=Date.now();if(now-holdCache.at<100)return holdCache.value;holdCache={at:now,value:__getKVPV6()?.hold?.()===true};return holdCache.value;}
+  function cachedPriority(){const now=Date.now();if(now-priorityCache.at<100)return priorityCache.value;priorityCache={at:now,value:__getKVPV3()?.priority?.()===true};return priorityCache.value;}
+  function cachedScope(){const now=Date.now();if(now-scopeCache.at<100)return scopeCache.value;scopeCache={at:now,value:W.KVPV_FAR_SCOPE?.status?.()||null};return scopeCache.value;}
   const normalMapClear=__captureESMFunction((__esmLocal7=(()=>{
     const scene=W._Ba?._$a?._yo?.ins;
     const live=Number(W._C?._Mn?._Cn?.currentID),entry=Number(scene?.intoSce?.[0]);
@@ -245,7 +249,7 @@ export function initialize(){
       (!Number.isSafeInteger(entry)||entry<=0||entry===map||scene?.isInMission===true);
     const owned=actor!==''&&String(W._Ba?._rJ?._O$?.ins?.actorId??'')===actor&&
       W.__KVPV_UNIVERSAL_HALTED!==true;
-    return owned&&inScene&&!__getKVPV6()?.hold?.()&&__getKVPV3()?.priority?.()!==true;
+    return owned&&inScene&&!cachedHold()&&cachedPriority()!==true;
   })),"normalMapClear");
   const beastScene=__captureESMFunction((__esmLocal8=(()=>sceneType()===49)),"beastScene");
   const beastReady=__captureESMFunction((__esmLocal9=(c=>!beastScene()||__getKVPV2()?.basicCombatReady?.(c?.target)===true)),"beastReady");
@@ -324,7 +328,7 @@ __esmLocal23=syncRoadSelector;
   // call (client-files-game); selectTar(1,-1) is its any-monster scan.
   const AREA_RADIUS=380,AREA_TTL_MS=15000,AREA_CHASE_LIMIT=600,AREA_EMPTY_REANCHOR_MS=20000;
   function farmScene(){
-    return normalMapClear()&&!road()&&W.KVPV_FAR_SCOPE?.status?.()?.inside!==true&&
+    return normalMapClear()&&!road()&&cachedScope()?.inside!==true&&
       W._Ba?._$a?.SceneUtil?.isCommonScene===true&&W._Ba?._$a?._yo?.ins?.isInMission!==true;
   }
   // Freeze guard (2026-12-18): tick runs at 10ms and this scanned every

@@ -429,10 +429,6 @@ __esmLocal17=renew;
 
   function busy(){
 
-    const j=__getKVPV2()?.quickState?.()?.job;
-
-    if(j&&!['rảnh','ranh'].includes(j))return 'daily_job:'+j;
-
     if(__getKVPV9()?.status?.(false)?.running)return 'boss_running';
 
     if(__getKVPV8()?.inside?.()===true)return 'far_map_running';
@@ -710,15 +706,12 @@ __esmLocal37=nextAction;
       for(const type of [5,8,14]){const left=Number(bag.getBagLeftNumById(type));
         if(Number.isFinite(left)&&left<=0)return {state:'blocked',reason:'entry_preflight_bag_fusion_'+type};}
     }
-    if(S.lastEntrySendAt&&Date.now()-S.lastEntrySendAt<20000)
-      return {state:'blocked',reason:'entry_preflight_throttle_20s',retryAt:S.lastEntrySendAt+21000};
     if(!team||!scene||typeof bag?.getBagLeftNumById!=='function')
       return {state:'unknown',reason:'entry_preflight_unknown'};
     return {state:'clear',reason:'entry_preflight_clear'};
   }
   function hasPriority(){if(__getKVPV5()?.manual===true)return false;try{
 
-    if(__getKVPV11()?.blocks?.('daily_trial')&&!S.pending)return false;
 
     if(!C.enabled||!owned()||user()?.isDead===true||!common()||busy())return false;
 
@@ -742,7 +735,6 @@ __esmLocal40=hasPriority;
 
     if(S.pending){processPending();return;}
 
-    if(__getKVPV11()?.blocks?.('daily_trial')){S.reason='priority_quest';release();return;}
 
     if(user()?.isDead===true){S.reason='dead';release();return;}
 

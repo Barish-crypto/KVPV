@@ -143,7 +143,7 @@ test('round4: sync-press shock reduction', () => {
   assert.doesNotMatch(read('live/core.cjs'), /launched>=2/);
   assert.match(read('live/core.cjs'), /state\.hasRuntime&&state\.loaded===runtime\.build/);
   assert.match(read('esm/modules/72-desktop-control.mjs'), /startsThisTick/);
-  assert.match(read('runtime-v1.js'), /no coalescing guard/);
+  assert.match(read('runtime-v1.js'), /No coalescing/);
   assert.doesNotMatch(read('live/runtime-bundles.cjs'), /KVPV_DESKTOP_CONTROL\?\.\sync/);
 });
 
@@ -180,4 +180,20 @@ test('round8: monitor/dashboard/host/statusLite', () => {
   assert.match(read('edge-addon/native/host.cjs'), /packed-refs/);
   assert.match(read('live/core.cjs'), /statusLite/);
   assert.match(read('live/module-dashboard.cjs'), /08-range-evidence\.js','50-companion-combat\.js/);
+});
+
+test('round9: non-blocking lag optimizations only', () => {
+  assert.match(read('runtime-v1.js'), /staggered/);
+  assert.doesNotMatch(read('runtime-v1.js'), /prearm:true/);
+  assert.match(read('esm/modules/01-red-dot-module.mjs'), /schedule\(tickPending, 1000\)/);
+  assert.match(read('esm/modules/12-basic-outside.mjs'), /cachedHold/);
+  assert.match(read('live/core.cjs'), /Promise\.all\(candidates\.map/);
+  assert.match(read('esm/modules/93-freeze-heal.mjs'), /P\.level = 0/);
+});
+
+test('daily trial not blocked by quest/daily-job/throttle', () => {
+  const t = read('esm/modules/20-daily-trial.mjs');
+  assert.doesNotMatch(t, /priority_quest/);
+  assert.doesNotMatch(t, /daily_job:/);
+  assert.doesNotMatch(t, /entry_preflight_throttle/);
 });
