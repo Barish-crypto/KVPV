@@ -819,8 +819,8 @@ button.pill:disabled{opacity:.5;cursor:wait}
   </div>
   <button id="refreshBtn" class="btn" title="Phím tắt: r" onclick="refresh(true)">Làm mới ngay</button>
   <select id="intervalSel" title="Chu kỳ tự động cập nhật" onchange="setIntervalMs(Number(this.value))">
-    <option value="2000" selected>Mỗi 2 giây</option>
-    <option value="10000">Mỗi 10 giây</option>
+    <option value="2000">Mỗi 2 giây</option>
+    <option value="10000" selected>Mỗi 10 giây</option>
     <option value="30000">Mỗi 30 giây</option>
     <option value="60000">Mỗi 1 phút</option>
     <option value="300000">Mỗi 5 phút</option>
@@ -838,9 +838,15 @@ const KVPV_TOKEN='__KVPV_LOCAL_TOKEN__';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const PREF_KEY='kvpv_monitor_prefs_v1';
 function loadPrefs(){try{return JSON.parse(localStorage.getItem(PREF_KEY)||'{}')||{};}catch(_){return {};}}
-function savePrefs(){try{localStorage.setItem(PREF_KEY,JSON.stringify({filterMode,intervalMs,compact,soundOn,openOthers:[...openOthers],userPins:[...userPins]}));}catch(_){}}
+function savePrefs(){try{localStorage.setItem(PREF_KEY,JSON.stringify({filterMode,intervalMs,compact,soundOn,openOthers:[...openOthers],userPins:[...userPins],intervalMigrated:true}));}catch(_){}}
 const prefs=loadPrefs();
-let lastData=null,filterMode=['all','toggle','on','off'].includes(prefs.filterMode)?prefs.filterMode:'all',actorFilter='all',toastTimer=null,autoRefresh=true,intervalMs=Number.isFinite(Number(prefs.intervalMs))&&Number(prefs.intervalMs)>=2000?Number(prefs.intervalMs):2000,compact=prefs.compact===true,soundOn=prefs.soundOn===true,nextRefreshAt=0,inFlight=false,lastAlertSig='';
+// One-time migration: 2 s was the old default and hammered the game main
+// thread with 231 module reads every poll. Honour an explicit later choice.
+if(prefs.intervalMigrated!==true&&Number(prefs.intervalMs)<=2000){
+  prefs.intervalMs=10000;prefs.intervalMigrated=true;
+  try{localStorage.setItem(PREF_KEY,JSON.stringify(prefs));}catch(_){}
+}
+let lastData=null,filterMode=['all','toggle','on','off'].includes(prefs.filterMode)?prefs.filterMode:'all',actorFilter='all',toastTimer=null,autoRefresh=true,intervalMs=Number.isFinite(Number(prefs.intervalMs))&&Number(prefs.intervalMs)>=2000?Number(prefs.intervalMs):10000,compact=prefs.compact===true,soundOn=prefs.soundOn===true,nextRefreshAt=0,inFlight=false,lastAlertSig='';
 function setActorFilter(v){actorFilter=v||'all';render();}
 const openOthers=new Set(Array.isArray(prefs.openOthers)?prefs.openOthers:[]);
 const userPins=new Set(Array.isArray(prefs.userPins)?prefs.userPins:[]);
@@ -1285,6 +1291,10 @@ function reject(res, guardError) {
   res.end(JSON.stringify({ ok: false, error: guardError.error }));
 }
 
+// Coalesce /api/status: each call runs EVAL_EXPR (231 module status() reads)
+// over CDP on every game tab (~0.5 s, ~117 KB). A short cache keeps multiple
+// monitor tabs / rapid refreshes from hammering the game main thread.
+let statusCache=null;const STATUS_CACHE_MS=1500;
 const server = http.createServer(async (req, res) => {
   const hostError = guard.checkHost(req, PORT);
   if (hostError) { reject(res, hostError); return; }
@@ -1293,7 +1303,9 @@ const server = http.createServer(async (req, res) => {
     if (postError) { reject(res, postError); return; }
   }
   if (req.url === '/api/status' && req.method === 'GET') {
-    const data = await pollCharacters();
+    const data = (statusCache && Date.now()-statusCache.at < STATUS_CACHE_MS)
+      ? statusCache.data
+      : (statusCache={at:Date.now(),data:await pollCharacters()}).data;
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
     res.end(JSON.stringify(data));
     return;
