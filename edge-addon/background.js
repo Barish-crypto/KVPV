@@ -14,6 +14,29 @@ const tabs=new Map(),desiredTabs=new Set(),core=self.KVPV_EDGE_CORE;
 
 let desktopControls=[],port=null,payload=null,transfer=null,profilesReady=false,nativeState='Chưa kết nối bộ theo dõi',syncState=null,queue=Promise.resolve(),busy=false,pumpAgain=false,reconnectTimer=null,reconnectDelay=1000,stableConnectionTimer=null,lastNativeAt=0,pumpTimer=null;
 let restoreTimer=null,restorePromise=null,attachConsent=false,attachAllState=null,attachAllPromise=null,pumpSuppressed=0;
+// A wedged renderer must not be hammered by the 4 s pump: each timed-out
+// CDP command (incl. 4.3 MB FULL) queues up in the browser process until it
+// runs out of memory and stops responding (Abigail live 2026-12-18: browser
+// Responding=false, 14.5 GB). The in-page 93-freeze-heal dies with the main
+// thread, so THIS CDP owner is the only layer that can recover the tab.
+// Bounded self-heal: 2 consecutive timed-out pumps -> one Page.reload per
+// tab per 60 s; successful pumps clear the strikes (no latch). Back off
+// after a reload so no CDP command is stacked onto the wedged renderer.
+const stallStrikes=new Map(),stallReloads=new Map();
+let pumpBackoffUntil=0;const PUMP_BACKOFF_MS=6000;
+async function healStalledTab(tabId,entry){
+  if(!core.gameURL(entry?.adapter?.url||''))return false; // never reload a non-game tab
+  const now=Date.now(),strikes=Number(stallStrikes.get(tabId)||0)+1;
+  stallStrikes.set(tabId,strikes);
+  if(strikes<2)return false;
+  if(now-Number(stallReloads.get(tabId)||0)<60000)return false;
+  stallReloads.set(tabId,now);stallStrikes.delete(tabId);
+  entry.reason='Tab game không phản hồi — tự tải lại tab (~5s)';
+  nativeState='Tự sửa: tab '+tabId+' treo CDP, đang tải lại';
+  try{await withTimeout(chrome.debugger.sendCommand({tabId},'Page.reload',{ignoreCache:false}),5000,'stall reload');}
+  catch(e){nativeState='Tự sửa tab '+tabId+' thất bại: '+String(e.message||e);}
+  return true;
+}
 const desiredTabsReady=(async()=>{
   const [local,session]=await Promise.all([chrome.storage.local.get(['kvpvDesiredTabs','kvpvAttachConsent']),chrome.storage.session.get('kvpvDesiredTabs')]);
   const ids=Array.isArray(local.kvpvDesiredTabs)?local.kvpvDesiredTabs:session.kvpvDesiredTabs;
@@ -149,7 +172,7 @@ async function attachInner(tabId){
     attachConsent=true;desiredTabs.add(tabId);await persistDesiredTabs();
     connect();if(payload&&profilesReady&&!pumpSuppressed)schedulePump(0);return report(entry);
 
-  }catch(e){tabs.delete(tabId);await chrome.debugger.detach({tabId}).catch(()=>{});throw e;}
+  }catch(e){tabs.delete(tabId);stallStrikes.delete(tabId);stallReloads.delete(tabId);await chrome.debugger.detach({tabId}).catch(()=>{});throw e;}
 
 }
 
@@ -268,7 +291,11 @@ function bounded(task,ms){let timer=null;
 async function pump(){
 
   if(pumpTimer!==null){clearTimeout(pumpTimer);pumpTimer=null;}
-  if(busy){pumpAgain=true;return;}if(!payload||!profilesReady)return;busy=true;
+  if(busy){pumpAgain=true;return;}if(!payload||!profilesReady)return;
+  // Do not stack a fresh round onto a renderer that just timed out: the
+  // queued CDP commands (incl. FULL) were what grew the browser process to
+  // 14.5 GB and froze it. Give the CDP-owner stall watchdog time to reload.
+  if(Date.now()<pumpBackoffUntil)return;busy=true;
 
   const snapshot=payload;
 
@@ -279,16 +306,20 @@ async function pump(){
     // Sequential + staggered: injecting FULL into every tab in parallel
     // froze all game tabs at once (attach-all). One tab at a time.
     const entries=Array.from(tabs);
+    let timedOut=0;
     for(let i=0;i<entries.length;i++){
       const [tabId,entry]=entries[i];
-      await bounded((async()=>{try{
-        let tab=null;try{tab=await chrome.tabs.get(tabId);}catch(_){await detach(tabId);return;}
+      const ok=await bounded((async()=>{try{
+        let tab=null;try{tab=await chrome.tabs.get(tabId);}catch(_){await detach(tabId);return true;}
         const url=core.gameURL(tab.url)?tab.url:entry.adapter.url;
-        if(!core.gameURL(url)){await detach(tabId);return;}
-        entry.adapter.url=url;await entry.bridge.sync(snapshot,desktopControls);
-      }catch(e){entry.reason=String(e.message||e).slice(0,300);}})(),PUMP_TAB_TIMEOUT_MS);
+        if(!core.gameURL(url)){await detach(tabId);return true;}
+        entry.adapter.url=url;await entry.bridge.sync(snapshot,desktopControls);return true;
+      }catch(e){entry.reason=String(e.message||e).slice(0,300);return true;}})(),PUMP_TAB_TIMEOUT_MS);
+      if(ok===null){timedOut++;await healStalledTab(tabId,entry);} // renderer not answering
+      else stallStrikes.delete(tabId); // a live round-trip clears the strike (no latch)
       if(i<entries.length-1)await new Promise(r=>setTimeout(r,800));
     }
+    if(timedOut&&timedOut===entries.length)pumpBackoffUntil=Date.now()+PUMP_BACKOFF_MS;
 
     // Duplicate same-actor tabs double every poller/scan and fight over
     // the actor: keep the active tab (else first attached), detach rest.
@@ -313,7 +344,7 @@ async function pump(){
 
 }
 
-async function detach(tabId,forget=false){await desiredTabsReady;desiredTabs.delete(tabId);if(forget&&!desiredTabs.size)attachConsent=false;await persistDesiredTabs();tabs.get(tabId)?.input?.setEnabled(false);tabs.delete(tabId);await chrome.debugger.detach({tabId}).catch(()=>{});if(!tabs.size){disconnectNative();nativeState='Đã ngắt đồng bộ';}}
+async function detach(tabId,forget=false){await desiredTabsReady;desiredTabs.delete(tabId);stallStrikes.delete(tabId);stallReloads.delete(tabId);if(forget&&!desiredTabs.size)attachConsent=false;await persistDesiredTabs();tabs.get(tabId)?.input?.setEnabled(false);tabs.delete(tabId);await chrome.debugger.detach({tabId}).catch(()=>{});if(!tabs.size){disconnectNative();nativeState='Đã ngắt đồng bộ';}}
 
 function attachAll(){
   // Attach ONLY, lightweight: cap 4 tabs, skip already-attached instantly,
@@ -368,9 +399,9 @@ chrome.debugger.onEvent.addListener((source,method,params)=>{const entry=tabs.ge
 
 });
 
-chrome.debugger.onDetach.addListener(source=>{tabs.delete(source.tabId);if(desiredTabs.has(source.tabId))scheduleDesiredTabRestore();if(!tabs.size)disconnectNative();});
+chrome.debugger.onDetach.addListener(source=>{tabs.delete(source.tabId);stallStrikes.delete(source.tabId);stallReloads.delete(source.tabId);if(desiredTabs.has(source.tabId))scheduleDesiredTabRestore();if(!tabs.size)disconnectNative();});
 
-chrome.tabs.onRemoved.addListener(tabId=>{tabs.delete(tabId);void desiredTabsReady.then(async()=>{if(desiredTabs.delete(tabId))await persistDesiredTabs();}).catch(e=>console.error('Could not forget closed tab: '+String(e.message||e)));if(!tabs.size)disconnectNative();});
+chrome.tabs.onRemoved.addListener(tabId=>{tabs.delete(tabId);stallStrikes.delete(tabId);stallReloads.delete(tabId);void desiredTabsReady.then(async()=>{if(desiredTabs.delete(tabId))await persistDesiredTabs();}).catch(e=>console.error('Could not forget closed tab: '+String(e.message||e)));if(!tabs.size)disconnectNative();});
 
 chrome.alarms.create('kvpv-restore-tabs',{periodInMinutes:0.5});
 chrome.alarms.onAlarm.addListener(alarm=>{if(alarm.name==='kvpv-restore-tabs')scheduleDesiredTabRestore(0);});
