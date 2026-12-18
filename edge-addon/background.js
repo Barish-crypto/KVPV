@@ -23,6 +23,15 @@ let restoreTimer=null,restorePromise=null,attachConsent=false,attachAllState=nul
 // tab per 60 s; successful pumps clear the strikes (no latch). Back off
 // after a reload so no CDP command is stacked onto the wedged renderer.
 const stallStrikes=new Map(),stallReloads=new Map();
+// ROOT FIX: bounded() is Promise.race — on timeout it does NOT cancel the
+// underlying sync(), which keeps issuing CDP commands (each 5 s, sequential:
+// getTargets -> attach/getFrameTree per page+iframe -> evaluate/inject 4.3 MB
+// per context). The 4 s pump then starts a SECOND sync on the same tab while
+// the first is still running; those stack up in the browser process until it
+// OOMs and freezes. One in-flight sync per tab: never re-enter a tab whose
+// previous sync has not settled. Keyed by tabId -> start time so a sync that
+// outlives a whole pump cycle can also feed the stall watchdog.
+const syncInFlight=new Map();
 let pumpBackoffUntil=0;const PUMP_BACKOFF_MS=6000;
 async function healStalledTab(tabId,entry){
   if(!core.gameURL(entry?.adapter?.url||''))return false; // never reload a non-game tab
@@ -172,7 +181,7 @@ async function attachInner(tabId){
     attachConsent=true;desiredTabs.add(tabId);await persistDesiredTabs();
     connect();if(payload&&profilesReady&&!pumpSuppressed)schedulePump(0);return report(entry);
 
-  }catch(e){tabs.delete(tabId);stallStrikes.delete(tabId);stallReloads.delete(tabId);await chrome.debugger.detach({tabId}).catch(()=>{});throw e;}
+  }catch(e){tabs.delete(tabId);stallStrikes.delete(tabId);stallReloads.delete(tabId);syncInFlight.delete(tabId);await chrome.debugger.detach({tabId}).catch(()=>{});throw e;}
 
 }
 
@@ -309,13 +318,27 @@ async function pump(){
     let timedOut=0;
     for(let i=0;i<entries.length;i++){
       const [tabId,entry]=entries[i];
-      const ok=await bounded((async()=>{try{
+      // Skip a tab whose previous sync has not settled. Starting a second
+      // sync here is what stacked CDP commands and froze the browser.
+      const inflightAt=syncInFlight.get(tabId);
+      if(inflightAt!==undefined){
+        // Still busy after a whole pump cycle => the renderer is not answering.
+        if(Date.now()-inflightAt>=PUMP_INTERVAL_MS){timedOut++;await healStalledTab(tabId,entry);}
+        continue;
+      }
+      syncInFlight.set(tabId,Date.now());
+      const task=(async()=>{try{
         let tab=null;try{tab=await chrome.tabs.get(tabId);}catch(_){await detach(tabId);return true;}
         const url=core.gameURL(tab.url)?tab.url:entry.adapter.url;
         if(!core.gameURL(url)){await detach(tabId);return true;}
         entry.adapter.url=url;await entry.bridge.sync(snapshot,desktopControls);return true;
-      }catch(e){entry.reason=String(e.message||e).slice(0,300);return true;}})(),PUMP_TAB_TIMEOUT_MS);
-      if(ok===null){timedOut++;await healStalledTab(tabId,entry);} // renderer not answering
+      }catch(e){entry.reason=String(e.message||e).slice(0,300);return true;}
+      })();
+      // Clear the in-flight mark when the REAL task settles, not when the
+      // bounded race times out (the original keeps running after a timeout).
+      task.catch(()=>{}).finally(()=>{syncInFlight.delete(tabId);});
+      const ok=await bounded(task,PUMP_TAB_TIMEOUT_MS);
+      if(ok===null){timedOut++;await healStalledTab(tabId,entry);} // bounded timed out
       else stallStrikes.delete(tabId); // a live round-trip clears the strike (no latch)
       if(i<entries.length-1)await new Promise(r=>setTimeout(r,800));
     }
@@ -344,7 +367,7 @@ async function pump(){
 
 }
 
-async function detach(tabId,forget=false){await desiredTabsReady;desiredTabs.delete(tabId);stallStrikes.delete(tabId);stallReloads.delete(tabId);if(forget&&!desiredTabs.size)attachConsent=false;await persistDesiredTabs();tabs.get(tabId)?.input?.setEnabled(false);tabs.delete(tabId);await chrome.debugger.detach({tabId}).catch(()=>{});if(!tabs.size){disconnectNative();nativeState='Đã ngắt đồng bộ';}}
+async function detach(tabId,forget=false){await desiredTabsReady;desiredTabs.delete(tabId);stallStrikes.delete(tabId);stallReloads.delete(tabId);syncInFlight.delete(tabId);if(forget&&!desiredTabs.size)attachConsent=false;await persistDesiredTabs();tabs.get(tabId)?.input?.setEnabled(false);tabs.delete(tabId);await chrome.debugger.detach({tabId}).catch(()=>{});if(!tabs.size){disconnectNative();nativeState='Đã ngắt đồng bộ';}}
 
 function attachAll(){
   // Attach ONLY, lightweight: cap 4 tabs, skip already-attached instantly,
@@ -399,9 +422,9 @@ chrome.debugger.onEvent.addListener((source,method,params)=>{const entry=tabs.ge
 
 });
 
-chrome.debugger.onDetach.addListener(source=>{tabs.delete(source.tabId);stallStrikes.delete(source.tabId);stallReloads.delete(source.tabId);if(desiredTabs.has(source.tabId))scheduleDesiredTabRestore();if(!tabs.size)disconnectNative();});
+chrome.debugger.onDetach.addListener(source=>{tabs.delete(source.tabId);stallStrikes.delete(source.tabId);stallReloads.delete(source.tabId);syncInFlight.delete(source.tabId);if(desiredTabs.has(source.tabId))scheduleDesiredTabRestore();if(!tabs.size)disconnectNative();});
 
-chrome.tabs.onRemoved.addListener(tabId=>{tabs.delete(tabId);stallStrikes.delete(tabId);stallReloads.delete(tabId);void desiredTabsReady.then(async()=>{if(desiredTabs.delete(tabId))await persistDesiredTabs();}).catch(e=>console.error('Could not forget closed tab: '+String(e.message||e)));if(!tabs.size)disconnectNative();});
+chrome.tabs.onRemoved.addListener(tabId=>{tabs.delete(tabId);stallStrikes.delete(tabId);stallReloads.delete(tabId);syncInFlight.delete(tabId);void desiredTabsReady.then(async()=>{if(desiredTabs.delete(tabId))await persistDesiredTabs();}).catch(e=>console.error('Could not forget closed tab: '+String(e.message||e)));if(!tabs.size)disconnectNative();});
 
 chrome.alarms.create('kvpv-restore-tabs',{periodInMinutes:0.5});
 chrome.alarms.onAlarm.addListener(alarm=>{if(alarm.name==='kvpv-restore-tabs')scheduleDesiredTabRestore(0);});
