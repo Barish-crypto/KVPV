@@ -79,7 +79,15 @@ export function initialize(){
 
   'use strict';
 
-  const W=window,actor=String(W.__KVPV_OWN_ACTOR_ID||''),old=__getKVPV10(),carry=old?._handoff?.();old?.stop?.();let activation=carry?.actor===actor?carry.activation:null,activationReason='waiting_native_combat';
+  const W=window,old=__getKVPV10(),carry=old?._handoff?.();old?.stop?.();
+  let actor=String(W.__KVPV_OWN_ACTOR_ID||'');
+  // The actor can appear after this module installs. Capturing '' once made
+  // transformed()/activate() fail forever; adopt the live actor only when no
+  // owner is frozen or it matches the frozen owner (same rule as module 50).
+  function liveActorId(){return String(W._Ba?._rJ?._O$?.ins?.actorId??'');}
+  function refreshActor(){const owner=String(W.__KVPV_OWN_ACTOR_ID||''),live=liveActorId();if(owner&&owner===live)actor=owner;else if(!owner&&/^[1-9]\d{4,24}$/.test(live))actor=live;return actor;}
+  refreshActor();
+  let activation=carry?.actor===actor?carry.activation:null,activationReason='waiting_native_combat';
   let chargedConsumed=carry?.actor===actor&&carry?.chargedConsumed===true,
     lastRequestAt=carry?.actor===actor?(carry?.lastRequestAt??-Infinity):-Infinity,
   ackTimeouts=carry?.actor===actor?(Number(carry?.ackTimeouts)||0):0,
@@ -97,17 +105,17 @@ export function initialize(){
 
   const normalize=__captureESMFunction((__esmLocal1=(s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').toLowerCase().replace(/[^a-z0-9]/g,''))),"normalize");
 
-  const wanted=names.map(normalize),ready=new Map();let enabled=true,cursor=0,selections=0,lastError='',timer=null,lastForm='',cachedSkills=[],cachedSkillIds=new Set(),skillsCachedAt=-Infinity,moveSince=0;
+  const wanted=names.map(normalize),ready=new Map();let enabled=true,cursor=0,selections=0,lastError='',timer=null,lastForm='',lastSkillActor='',cachedSkills=[],cachedSkillIds=new Set(),skillsCachedAt=-Infinity,moveSince=0;
   // A continuous orbit keeps the native mover busy on every frame. Waiting for a
   // still window would stall the transformation forever, so the wait is bounded.
   const MOVE_WAIT_MS=1500;
 
-  const transformed=__captureESMFunction((__esmLocal2=(()=>String(W._Ba?._rJ?._O$?.ins?.actorId??'')===actor&&!W.__KVPV_UNIVERSAL_HALTED&&Number(W._Ba?._s3?._ZJ?.ins?.curShowId)>0)),"transformed");
+  const transformed=__captureESMFunction((__esmLocal2=(()=>{refreshActor();return !!actor&&String(W._Ba?._rJ?._O$?.ins?.actorId??'')===actor&&!W.__KVPV_UNIVERSAL_HALTED&&Number(W._Ba?._s3?._ZJ?.ins?.curShowId)>0;})),"transformed");
   const basicOnlyCombat=__captureESMFunction((__esmLocal3=(()=>{
-    const farModule=__getKVPV3(),far=farModule?.status?.();
-    if(far?.inside===true&&farModule?.isBasicOnly?.()===true)return true;
-    const skillPackage=__getKVPV6(),skillPackageState=skillPackage?.status?.();
-    if(skillPackageState?.enabled===true&&skillPackageState?.inside===true&&skillPackage?.isBasicOnly?.()===true)return true;
+    try{const farModule=__getKVPV3(),far=farModule?.status?.();
+    if(far?.inside===true&&farModule?.isBasicOnly?.()===true)return true;}catch(_){}
+    try{const skillPackage=__getKVPV6(),skillPackageState=skillPackage?.status?.();
+    if(skillPackageState?.enabled===true&&skillPackageState?.inside===true&&skillPackage?.isBasicOnly?.()===true)return true;}catch(_){}
     try{const s=__getKVPV2()?.status?.();if(s?.enabled===true&&s?.inside===true&&s?.scope==='TRANH_BA_DINH_CAO')return true;}catch(_){}
     return false;
   })),"basicOnlyCombat");
@@ -125,20 +133,26 @@ export function initialize(){
 
     const form=String(W._Ba._s3._ZJ.ins.curShowId);
 
-    if(form!==lastForm){lastForm=form;ready.clear();cursor=0;skillsCachedAt=-Infinity;}
+    if(form!==lastForm||actor!==lastSkillActor){lastForm=form;lastSkillActor=actor;ready.clear();cursor=0;skillsCachedAt=-Infinity;}
     const now=Date.now();if(now-skillsCachedAt<1000)return cachedSkills;
 
 
 
     const model=W._Ba._s3._ZJ.ins.getTransformingSkills?.();
 
-    cachedSkills=[...(model?.skills||[]),...(model?.comSkills||[])].map(__captureESMFunction((__esmLocal7=(row=>{
+    cachedSkills=[...(Array.isArray(model?.skills)?model.skills:[]),...(Array.isArray(model?.comSkills)?model.comSkills:[])].map(__captureESMFunction((__esmLocal7=(row=>{
 
       const id=Number(row?.[0]);const cfg=W._ft?._nY?.ins?.getCfgBySkillIdAndLv?.(id,1)??W._ft?._nY?.ins?.getCfgById?.(id*10000+1);
 
       return {id,name:String(cfg?.[2]||''),row};
 
     })),"")).filter(__captureESMFunction((__esmLocal8=(x=>Number.isSafeInteger(x.id)&&x.id>0)),""));
+    // Native form model can repeat a skill in skills+comSkills; keep one row
+    // per id (a named duplicate wins over an unnamed first row) so
+    // status/matchedSkills do not double-count it.
+    const bySkillId=new Map();
+    for(const skill of cachedSkills){const prev=bySkillId.get(skill.id);if(!prev||(!prev.name&&skill.name))bySkillId.set(skill.id,skill);}
+    cachedSkills=[...bySkillId.values()];
     cachedSkillIds=new Set(cachedSkills.map(skill=>skill.id));
     skillsCachedAt=now;return cachedSkills;
 
@@ -171,7 +185,8 @@ __esmLocal12=cast;
 
   function activate(){try{
 
-      if(String(W._Ba?._rJ?._O$?.ins?.actorId??'')!==actor||W.__KVPV_UNIVERSAL_HALTED||!enabled)return;
+      refreshActor();
+      if(!actor||liveActorId()!==actor||W.__KVPV_UNIVERSAL_HALTED||!enabled){if(enabled&&!W.__KVPV_UNIVERSAL_HALTED)activationReason='waiting_actor';return;}
 
       if(basicOnlyCombat()){activationReason='player_basic8001_only';return;}
 
@@ -179,7 +194,7 @@ __esmLocal12=cast;
 
       const energyNeed=Number(W._ft?._gY?.ins?.getCfgById?.(92001)?.[2]?.[0]);
       const energyNow=Number(m?.curStrength);
-      if(Number.isFinite(energyNeed)&&energyNeed>0&&Number.isFinite(energyNow)&&energyNow<energyNeed){
+      if(!activation&&m?.sendTrans!==true&&Number.isFinite(energyNeed)&&energyNeed>0&&Number.isFinite(energyNow)&&energyNow<energyNeed){
         // A new charge cycle unlocks the next native attempt and clears stale retries.
         activation=null;chargedConsumed=false;ackTimeouts=0;
       }
@@ -190,7 +205,7 @@ __esmLocal12=cast;
           ackTimeouts++;
           activation=null;
           chargedConsumed=false;
-          lastRequestAt=Date.now()+Math.min(30000,5000*ackTimeouts);
+          lastRequestAt=Date.now()+Math.min(30000,5000*ackTimeouts)-3000;
           activationReason='native_ack_timeout_retry_after_backoff';
           return;
         }
@@ -245,32 +260,32 @@ __esmLocal12=cast;
 __esmLocal13=activate;
 
 
-  function schedule(){const every=__getKVPV13()?.timers?.setInterval??W.setInterval;
+  function schedule(){try{const every=__getKVPV13()?.timers?.setInterval??W.setInterval;
 
-    if(timer==null&&typeof every==='function')timer=every(__captureESMFunction((__esmLocal15=(()=>{
+    if(timer==null&&typeof every==='function')timer=every(__captureESMFunction((__esmLocal15=(()=>{try{
 
       activate();
 
-      if(enabled&&transformed()&&(__getKVPV3()??__getKVPV8())?.inside?.()===true&&(__getKVPV6()?.statusLite?.()??__getKVPV6()?.status?.(false))?.running)__getKVPV6().sync();
+      if(enabled&&transformed()&&(__getKVPV3()?.inside?.()===true||__getKVPV8()?.inside?.()===true)&&(__getKVPV6()?.statusLite?.()??__getKVPV6()?.status?.(false))?.running)__getKVPV6().sync();
 
-    })),""),100);
+    }catch(e){lastError=String(e?.message||e);}})),""),100);
 
-  }
+  }catch(e){timer=null;lastError=String(e?.message||e);}}
 __esmLocal14=schedule;
 
 
   W.KVPV_TRANSFORM10=Object.freeze({has,skills:__captureESMFunction((__esmLocal16=(()=>skills().map(__captureESMFunction((__esmLocal17=(({id,name})=>({id,name}))),"")))),"skills"),select,cast,transformed,isEnabled(){return enabled;},
 
-    _handoff:__captureESMFunction((__esmLocal18=(()=>({actor,activation,chargedConsumed,lastRequestAt,nativeRequests,ackTimeouts}))),"_handoff"),start(){
+    _handoff:__captureESMFunction((__esmLocal18=(()=>({actor:refreshActor(),activation,chargedConsumed,lastRequestAt,nativeRequests,ackTimeouts}))),"_handoff"),start(){
 __esmLocal19=__captureESMMethod(this,"start","init");
-enabled=true;schedule();return this.status();},stop(){
+enabled=true;refreshActor();schedule();return this.status();},stop(){
 __esmLocal20=__captureESMMethod(this,"stop","init");
 enabled=false;ready.clear();if(timer!=null){(__getKVPV13()?.timers?.clearInterval??W.clearInterval)(timer);timer=null;}return this.status();},
 
-    statusLite(){return {enabled,activation,activationReason,transformed:transformed(),lastError};},
+    statusLite(){return {enabled,activation,actor:refreshActor(),activationReason,transformed:transformed(),lastError};},
     status(){
 __esmLocal21=__captureESMMethod(this,"status","init");
-return {enabled,activation,activationReason,chargedConsumed,nativeRequests,ackTimeouts,lastRequestAt,nativeKitOnly:true,transformed:transformed(),clientCooldownMs:null,selections,skillSource:'current_native_model',matchedSkills:this.skills(),skillCoordinators:skillCoordinators().map(__captureESMFunction((__esmLocal22=(s=>s.mode||s.scope||'pvp')),"")),visual:{factor:null,calls:0,applied:0,unavailable:0,visualOnly:false,nativeSpeedPreserved:true},lastError,
+return {enabled,activation,actor:refreshActor(),activationReason,chargedConsumed,nativeRequests,ackTimeouts,lastRequestAt,nativeKitOnly:true,transformed:transformed(),clientCooldownMs:null,selections,skillSource:'current_native_model',matchedSkills:this.skills(),skillCoordinators:skillCoordinators().map(__captureESMFunction((__esmLocal22=(s=>s.mode||s.scope||'pvp')),"")),visual:{factor:null,calls:0,applied:0,unavailable:0,visualOnly:false,nativeSpeedPreserved:true},lastError,
       note:'Uses the game native transformation skill selection, cooldown, range and animation speed. No client-side skill-speed override or purchases.'};}});
 
   schedule();

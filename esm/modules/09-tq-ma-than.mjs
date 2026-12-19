@@ -43,7 +43,12 @@ export function initialize(){
     function say(reason) { if (S.reason !== reason) { S.reason = reason; S.reasonSince = Date.now(); } }
     function backoff() { return Math.min(30000, 5000 * Math.max(1, S.ackTimeouts)); }
     function scope() {
-        return String(W._Ba?._rJ?._O$?.ins?.actorId ?? '') !== '' && W.__KVPV_UNIVERSAL_HALTED !== true;
+        // Own actor only: any non-empty live actor used to pass, so a relogin
+        // to another character (halt not yet latched) could Transforming()
+        // on a character that is not ours. actor==='' is the init race where
+        // the own id was not published yet; keep that path armed.
+        const live = String(W._Ba?._rJ?._O$?.ins?.actorId ?? '');
+        return live !== '' && (actor === '' || live === actor) && W.__KVPV_UNIVERSAL_HALTED !== true;
     }
 __esmLocal1=scope;
 

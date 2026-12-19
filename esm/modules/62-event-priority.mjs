@@ -411,6 +411,17 @@ function restorePausedAuto(){
 
 // Only events with an entry path already verified elsewhere in this codebase.
 // 'notice' entries here are auto-entered because a concrete RPC/module exists.
+// Entry ACK is "actor is on the event map". This must not go through
+// entryPlan(): its tien_ma/diet_tho_hao branches return null precisely when
+// already inside, so plan.inside() could never confirm a successful entry
+// and the pending state timed out and re-sent after leaving.
+function insideEventMap(event){
+ const map=currentMap();
+ if(event.key==='tien_ma')return [2191,2192,2193,2194].includes(map);
+ if(event.key==='diet_tho_hao')return map===2411||map===2412;
+ if(event.key==='tien_duyen_tac_chien')return map===2811||map===2813;
+ return false;
+}
 function entryPlan(event){
  const rpc=W._Ba?._sst?._Cht?.inst;
  if(event.key==='tien_ma'){
@@ -453,20 +464,25 @@ function enterOpening(event){
  const wallMinute=serverMs()/60000+420;
  const endMinute=Number.isFinite(Number(event.end))?Number(event.end):null;
  if(endMinute!==null&&wallMinute>=endMinute){resetEntry('window_closed');S.reason='event_window_closed';return;}
- // Still inside a dungeon/stage: the exit request must land before entry can work.
- if(scene()?.SceneUtil?.isCommonScene!==true||scene()?._yo?.ins?.isInMission===true||__getKVPV4()?.status?.()?.inside===true){S.reason='waiting_stage_exit_before_entry';return;}
- // Sa Thành is sent by the ACK-guarded e25_siege_guard plugin, not here.
- if(event.key==='sa_thanh'){S.reason='entry_delegated_to_e25_siege_guard';return;}
  const e=S.entry;
  // New event/day/key resets the bounded retry counter.
  const id=event.key+'/'+(event.time||'')+'/'+(event.dateKey||'');
  if(!e||e.id!==id){resetEntry('new_event');S.entry={id,key:event.key,phase:event.phase,time:event.time||null,
   attempts:0,lastAt:0,nextRetryAt:0,pendingSince:0,lastReason:''};}
  const state=S.entry;state.phase=event.phase;
+ // ACK first, before the common-scene gate: inside the event map the scene
+ // is not common, so gating first hid every successful entry.
+ if(insideEventMap(event)){
+  if(state.pendingSince){S.confirmedEvents=(S.confirmedEvents||0)+1;note('entry_ack_confirmed',event.key);resetEntry('confirmed');}
+  else S.reason='inside_event';
+  return;
+ }
+ // Still inside a dungeon/stage: the exit request must land before entry can work.
+ if(scene()?.SceneUtil?.isCommonScene!==true||scene()?._yo?.ins?.isInMission===true||__getKVPV4()?.status?.()?.inside===true){S.reason='waiting_stage_exit_before_entry';return;}
+ // Sa Thành is sent by the ACK-guarded e25_siege_guard plugin, not here.
+ if(event.key==='sa_thanh'){S.reason='entry_delegated_to_e25_siege_guard';return;}
  // ACK is an actual scene/state change, never the rqEtScene() return value.
  if(state.pendingSince){
-  const plan=entryPlan(event);
-  if(plan?.inside?.()){S.confirmedEvents=(S.confirmedEvents||0)+1;note('entry_ack_confirmed',event.key);resetEntry('confirmed');return;}
   if(now-state.pendingSince>ENTRY.ackTimeoutMs){
    // `attempts` counts real sends only: a timeout schedules the next send, it is
    // not a send of its own, otherwise the budget would be spent twice as fast.

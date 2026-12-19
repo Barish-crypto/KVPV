@@ -157,3 +157,154 @@ test('speed boosters arbitrate on speed channel, not movement', () => {
   assert.match(read('esm/modules/71-kiem-khieu-basic.mjs'), /claim\?\.\('71-kiem-khieu-basic',60,'speed'\)/);
   assert.match(read('esm/modules/00-skill-pacing.mjs'), /forceClaim\('00-skill-pacing-orbit',70,'movement'\)/);
 });
+
+test('hook chain: handles tracked, __KVPV_ORIGINAL declared and splice-live (lane5)', () => {
+  const chain = scene.createHookChain();
+  const native = function (x) { return x + 1; };
+  const obj = { f: native };
+  chain.install(obj, 'f', 'owner-a', (next, self, args) => next(...args) * 10);
+  assert.equal(obj.f.__KVPV_ORIGINAL, native, 'wrapper declares __KVPV_ORIGINAL');
+  chain.install(obj, 'f', 'owner-b', (next, self, args) => next(...args) + 100);
+  assert.equal(obj.f.__KVPV_ORIGINAL.__KVPV_HOOK_OWNER, 'owner-a');
+  assert.deepEqual(chain.owners().sort((a, b) => a.owner.localeCompare(b.owner)),
+    [{ owner: 'owner-a', hooks: 1 }, { owner: 'owner-b', hooks: 1 }]);
+  // Middle removal: top wrapper ORIGINAL must rewire to native, not stale a.
+  assert.equal(chain.remove(obj, 'f', 'owner-a'), true);
+  assert.equal(obj.f.__KVPV_ORIGINAL, native, 'ORIGINAL follows splice');
+  assert.equal(obj.f(1), 102);
+  // removeAll actually removes (handles map was never populated before).
+  assert.equal(chain.removeAll('owner-b'), 1);
+  assert.equal(obj.f, native);
+  assert.deepEqual(chain.owners(), []);
+  // A stray self-assignment cannot create an ORIGINAL cycle.
+  chain.install(obj, 'f', 'owner-c', (next, self, args) => next(...args));
+  obj.f.__KVPV_ORIGINAL = obj.f;
+  assert.equal(obj.f.__KVPV_ORIGINAL, native);
+  chain.removeAll('owner-c');
+});
+
+test('stage.auto gate: same-value agreer survives holder release and expiry (lane5)', () => {
+  let now = 1000;
+  const gate = scene.createStageAutoGate({ now: () => now });
+  const model = { auto: true };
+  gate.request(model, '14-eight-floor', false, { priority: 80, ttlMs: 10000 });
+  const agree = gate.request(model, '20-daily-trial', false, { priority: 80, ttlMs: 60000 });
+  assert.equal(agree.heldBy, '14-eight-floor');
+  assert.deepEqual(gate.status().agreers.map(a => a.owner), ['20-daily-trial']);
+  // Holder finishes first: auto must stay paused under the agreer.
+  assert.equal(gate.release('14-eight-floor', model, true), true);
+  assert.equal(model.auto, false, 'no resurrection under still-pausing agreer');
+  assert.equal(gate.status().holder, '20-daily-trial');
+  assert.equal(gate.release('20-daily-trial', model, true), true);
+  assert.equal(model.auto, true, 'last pauser restores');
+  // Expiry path: short holder + long agreer promotes instead of restoring.
+  gate.request(model, '14-eight-floor', false, { priority: 80, ttlMs: 1000 });
+  gate.request(model, '20-daily-trial', false, { priority: 80, ttlMs: 60000 });
+  now += 2000;
+  assert.equal(gate.status().holder, '20-daily-trial');
+  assert.equal(model.auto, false);
+  // Agreer release drops only its agreement.
+  gate.request(model, '23-beast-island', false, { priority: 80, ttlMs: 60000 });
+  assert.equal(gate.release('23-beast-island', model, true), true);
+  assert.equal(model.auto, false);
+  assert.equal(gate.status().holder, '20-daily-trial');
+});
+
+test('combat dispatcher: throwing context fails closed, never throws (lane5)', () => {
+  const d = scene.createCombatDispatcher({ context: () => { throw new Error('scope boom'); } });
+  assert.equal(d.claim('aaa', 50), false);
+  assert.equal(d.forceClaim('aaa', 50), false);
+  assert.equal(d.withdraw('aaa'), false);
+  assert.equal(d.status().lanes.player, undefined);
+});
+
+test('hook chain: reinstall after native restored over wrapper revives hook (lane5)', () => {
+  const chain = scene.createHookChain();
+  const native = () => 'native';
+  const obj = { f: native };
+  chain.install(obj, 'f', 'owner-a', () => 'old');
+  obj.f = native; // external restore buries/kills the wrapper
+  chain.install(obj, 'f', 'owner-a', () => 'new');
+  assert.equal(obj.f(), 'new', 'reinstalled handler actually runs');
+  assert.equal(chain.status(obj, 'f').filter(e => e.enabled).length, 1);
+  assert.equal(chain.removeAll('owner-a'), 1);
+  assert.equal(obj.f, native);
+});
+
+test('stage.auto: false request after expiry does not flicker auto=true (lane5)', () => {
+  let now = 1000;
+  const gate = scene.createStageAutoGate({ now: () => now });
+  const writes = [];
+  const model = { _a: true, get auto() { return this._a; },
+    set auto(v) { writes.push(v); this._a = v; } };
+  gate.request(model, '14-eight-floor', false, { priority: 80, ttlMs: 1000 });
+  now += 2000; // pause expired, nobody polled status()
+  writes.length = 0;
+  gate.request(model, '72-desktop-manual', false, { priority: 95, ttlMs: 60000 });
+  assert.deepEqual(writes, [], 'no true-write flicker before the false request');
+  assert.equal(model.auto, false);
+});
+
+test('stage.auto: release restore setter throw keeps holder for retry (lane5)', () => {
+  const gate = scene.createStageAutoGate({ now: () => 1000 });
+  let fail = true;
+  const model = { _a: true, get auto() { return this._a; },
+    set auto(v) { if (fail && v === true) throw new Error('setter boom'); this._a = v; } };
+  gate.request(model, '14-eight-floor', false, { priority: 80 });
+  assert.equal(gate.release('14-eight-floor', model, true), false);
+  assert.equal(gate.status().holder, '14-eight-floor', 'holder kept for retry');
+  fail = false;
+  assert.equal(gate.release('14-eight-floor', model, true), true);
+  assert.equal(model.auto, true);
+});
+
+test('scene guards: exit native-check first, spend manual OR, frozen verdict (lane5)', () => {
+  const src = read('esm/modules/02-scene.mjs');
+  const exitAt = src.indexOf("reason:'native_denied'");
+  const killAutoAt = src.indexOf("'02-scene-exit'");
+  assert.ok(exitAt > 0 && killAutoAt > exitAt,
+    'checkEnterScene denial happens before stage.auto is killed');
+  assert.match(src, /const manual=\(lastTrusted&&Date\.now\(\)-lastTrusted<30000\)\|\|/);
+  assert.match(src, /Object\.freeze\(noTouchSceneUncached\(id\)\)/);
+  assert.match(src, /let before=null;try\{before=attr\?\.snapshot\?\.\(\)/);
+});
+
+test('scene entry status read-only, installed honest, lease survives re-init (lane5 r2)', () => {
+  const g = globalThis;
+  delete g.KVPV_BOT_MANAGER;
+  delete g.__KVPV_SCENE_STATE_V1;
+  g.__KVPV_OWN_ACTOR_ID = 'me';
+  let exits = 0;
+  const controller = { rqEtScene() { exits++; }, swpCpy() {} };
+  const manager = { openByActionId() {}, open() {}, isOpened: () => false };
+  g._Ba = { _$a: { _yo: { ins: { intoSce: [2301], isInMission: true } },
+      SceneUtil: { isCommonScene: false, curScene: 0 } },
+    _sst: { _Cht: { inst: controller } },
+    _rJ: { _O$: { ins: { actorId: 'me', selectTar() {} } } },
+    _Co: { _Mo: { ins: { curLv: 1, auto: false } } } };
+  g._C = { _Mn: { _Cn: { currentID: 2301 } } };
+  g._ft = { _Y4n: { ins: manager }, _po: { ins: { getCfgById: () => [2301, 'Than Binh'] } } };
+  g._v = { ins: { send() {} } };
+  try {
+    scene.initialize();
+    const guard = g.KVPV_SCENE_ENTRY_GUARD;
+    const st = guard.status();
+    assert.equal(st.locked, true, 'no-touch map reported');
+    assert.equal(exits, 0, 'status() must not send exit');
+    assert.equal(st.installedGuards.openByActionId, true);
+    // Manager swapped for one without the methods: installed must drop.
+    g._ft._Y4n.ins = {};
+    g.KVPV_NO_TOUCH_SCENE.install();
+    assert.equal(g.KVPV_NO_TOUCH_SCENE.status().installed.openByActionId, false,
+      'installed recomputed from current manager, not sticky');
+    g._ft._Y4n.ins = manager;
+    // Lease survives hot-reload re-initialize (same actor).
+    assert.equal(g.KVPV.core.scene.acquire('daily', 'job-a'), true);
+    scene.initialize();
+    assert.equal(g.KVPV.core.scene.statusLite().owner, 'daily');
+    assert.equal(g.KVPV.core.scene.statusLite().tag, 'job-a');
+  } finally {
+    if (g.__KVPV_NO_TOUCH_TIMER != null) clearInterval(g.__KVPV_NO_TOUCH_TIMER);
+    delete g.__KVPV_SCENE_STATE_V1;
+  }
+});

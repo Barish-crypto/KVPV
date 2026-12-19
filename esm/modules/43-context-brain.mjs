@@ -29,15 +29,15 @@ export function initialize(){
   const W=window,actor=String(W.__KVPV_OWN_ACTOR_ID||'');
   const profileKey='KVPV_CONTEXT_BRAIN_PROFILE_V1:'+encodeURIComponent(actor);
   const maxContexts=1000,maxActionsPerContext=30,maxProfileChars=2000000;
-  const profileState={status:'not_loaded',error:'',recoveredFrom:''};
+  const profileState={status:'not_loaded',error:'',recoveredFrom:'',errorAt:0};
   let savedProfile=null,profileLoaded=false;
-  const autoPve={enabled:false,timer:null,startedAt:0,ownedStage:false,attempts:0,reason:'starting',lastError:''};
+  const autoPve={enabled:false,timer:null,initTimer:null,initToken:0,startedAt:0,ownedStage:false,attempts:0,reason:'starting',lastError:''};
   const stageProgress={key:'',map:null,level:null,samples:0,lastChangeAt:0,completed:0,mapChanges:0};
 
   function observeStageProgress(now=Date.now()){
     const stage=W._Ba?._Co?._Mo?.ins;
     if(stage?.auto!==true){stageProgress.key='';stageProgress.samples=0;return;}
-    const map=Number(W._Ba?._$a?._yo?.ins?.intoSce?.[0]),level=Number(stage.curLv);
+    const map=Number((W.KVPV_NATIVE?.scene()??W._Ba?._$a?._yo?.ins)?.intoSce?.[0]),level=Number(stage.curLv);
     if(!Number.isSafeInteger(map)||map<1||!Number.isSafeInteger(level)||level<1)return;
     const key=map+':'+level;
     if(!stageProgress.key){
@@ -77,10 +77,10 @@ export function initialize(){
     try{heartbeatSample();}catch(_){}
     const daily=__getKVPV1();
     try{
-      if(!actor||actor!==String(W._Ba?._rJ?._O$?.ins?.actorId??'')||W.__KVPV_UNIVERSAL_HALTED){
+      if(!actor||actor!==String((W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins)?.actorId??'')||W.__KVPV_UNIVERSAL_HALTED){
         autoPve.reason='actor_or_session';return autoPveStatus();
       }
-      if(W._Ba?._rJ?._O$?.ins?.isDead===true){autoPve.reason='actor_dead';return autoPveStatus();}
+      if((W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins)?.isDead===true){autoPve.reason='actor_dead';return autoPveStatus();}
       observeStageProgress();
       // M4 shadow sample: lỗi ở đây bị nuốt riêng, không được rơi vào catch
       // của auto-PvE (nếu rơi sẽ đổi reason thành executor_error).
@@ -123,21 +123,25 @@ export function initialize(){
 
   function startAutoPve({resumeController=false}={}){
     if(autoPve.enabled)return autoPveStatus();
-    if(!actor||actor!==String(W._Ba?._rJ?._O$?.ins?.actorId??'')||W.__KVPV_UNIVERSAL_HALTED)
+    if(!actor||actor!==String((W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins)?.actorId??'')||W.__KVPV_UNIVERSAL_HALTED)
       return { ...autoPveStatus(), enabled:false, reason:'actor_or_session' };
     const daily=__getKVPV1();
+    // Timer must exist before resuming the native controller, else a
+    // timer failure leaves it running with ownedStage=false (unreclaimable).
+    const schedule=__getKVPV5()?.timers?.setInterval??W.setInterval;
+    if(typeof schedule!=='function')return { ...autoPveStatus(), reason:'timer_unavailable' };
+    let resumed=false;
     if(resumeController&&daily?.tuVuotCanRun?.()!==true){
       if(typeof daily?.tuVuotStart!=='function')return { ...autoPveStatus(), reason:'stage_controller_unavailable' };
       if(W.KVPV_EVENT_PRIORITY?.canStageNow?.('stage:auto_pve')===false)return { ...autoPveStatus(), reason:'event_stage_hold' };
       const questGate=farRingGate();
       if(!questGate.allow)return { ...autoPveStatus(), reason:questGate.reason };
-      daily.tuVuotStart();
+      daily.tuVuotStart();resumed=true;
     }
-    const schedule=__getKVPV5()?.timers?.setInterval??W.setInterval;
-    if(typeof schedule!=='function')return { ...autoPveStatus(), reason:'timer_unavailable' };
     autoPve.enabled=true;autoPve.startedAt=Date.now();autoPve.reason='starting';autoPve.lastError='';
     try{autoPve.timer=schedule(autoPveTick,1000);}
     catch(error){
+      if(resumed)try{daily.tuVuotStop?.();}catch(_){}
       autoPve.enabled=false;autoPve.startedAt=0;autoPve.reason='timer_error';
       autoPve.lastError=String(error?.message??error).slice(0,200);
       console.error('[KVPV CONTEXT BRAIN] Cannot start PvE scheduler:',error);
@@ -148,32 +152,48 @@ export function initialize(){
   }
 
   function stopAutoPve(){
-    if(autoPve.timer!==null){
-      const cancel=__getKVPV5()?.timers?.clearInterval??W.clearInterval;
-      if(typeof cancel!=='function')throw Error('PvE brain timer cannot be cancelled');
-      cancel(autoPve.timer);autoPve.timer=null;
+    // Invalidate any pending initializeAutoPve retry first: its closure used
+    // to resurrect this instance after stop/hot-reload, running two ticks.
+    autoPve.initToken++;
+    if(autoPve.initTimer!==null){
+      const cancelInit=__getKVPV5()?.timers?.clearTimeout??W.clearTimeout;
+      if(typeof cancelInit==='function')cancelInit(autoPve.initTimer);
+      autoPve.initTimer=null;
     }
-    if(autoPve.ownedStage){
-      const daily=__getKVPV1();
-      if(typeof daily?.tuVuotStop!=='function')throw Error('Owned native stage controller cannot be stopped');
-      daily.tuVuotStop();autoPve.ownedStage=false;
+    try{
+      if(autoPve.timer!==null){
+        const cancel=__getKVPV5()?.timers?.clearInterval??W.clearInterval;
+        if(typeof cancel!=='function')throw Error('PvE brain timer cannot be cancelled');
+        cancel(autoPve.timer);autoPve.timer=null;
+      }
+      if(autoPve.ownedStage){
+        const daily=__getKVPV1();
+        if(typeof daily?.tuVuotStop!=='function')throw Error('Owned native stage controller cannot be stopped');
+        daily.tuVuotStop();autoPve.ownedStage=false;
+      }
+    }finally{
+      // A throw above must not leave enabled:true with no timer: startAutoPve
+      // early-returns on enabled, so the zombie could never restart.
+      autoPve.enabled=false;autoPve.startedAt=0;autoPve.reason='stopped';
     }
-    autoPve.enabled=false;autoPve.startedAt=0;autoPve.reason='stopped';
     return autoPveStatus();
   }
 
   function initializeAutoPve(){
-    if(!actor||actor!==String(W._Ba?._rJ?._O$?.ins?.actorId??'')||W.__KVPV_UNIVERSAL_HALTED)return;
+    if(!actor||actor!==String((W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins)?.actorId??'')||W.__KVPV_UNIVERSAL_HALTED)return;
     // Defer until remaining-work owners exist: autoPve starting in
     // initialize before quest/daily/red owners made its first gate reads
     // unknown and could arm stage progression ahead of quest-first.
     let tries=0;
+    const token=++autoPve.initToken;
     const attempt=()=>{
+      if(token!==autoPve.initToken)return; // stopped/reloaded meanwhile
+      autoPve.initTimer=null;
       const ownersReady=!!W.KVPV_QUEST_PRIORITY&&!!__getKVPV1()&&!!__getKVPV4();
       if(ownersReady||++tries>60){startAutoPve();return;}
       autoPve.reason='waiting_remaining_work_owners';
       const schedule=__getKVPV5()?.timers?.setTimeout??W.setTimeout;
-      if(typeof schedule==='function')schedule(attempt,2000);
+      if(typeof schedule==='function')autoPve.initTimer=schedule(attempt,2000);
     };
     attempt();
   }
@@ -181,7 +201,7 @@ export function initialize(){
   function blankProfile(){return {version:1,actor,updatedAt:0,contexts:[]};}
 
   function storageError(status,error){
-    profileState.status=status;
+    profileState.status=status;profileState.errorAt=Date.now();
     profileState.error=String(error?.message??error??status).slice(0,200);
     console.warn('[KVPV CONTEXT BRAIN] profile storage '+status+': '+profileState.error);
   }
@@ -200,7 +220,12 @@ export function initialize(){
   }
 
   function loadProfile(){
-    if(profileLoaded)return savedProfile;
+    // A transient storage error must not lock the profile for the whole
+    // session: retry the load after a 30s backoff.
+    if(profileLoaded&&(savedProfile||(profileState.status!=='error'&&
+      profileState.status!=='unavailable')))return savedProfile;
+    if(profileLoaded&&Date.now()-profileState.errorAt<30000)return savedProfile;
+    profileLoaded=false;
     if(!actor){storageError('unavailable','actor identity is unavailable');profileLoaded=true;return null;}
     try{
       const storage=W.localStorage;
@@ -223,7 +248,8 @@ export function initialize(){
   }
 
   function persistProfile(){
-    if(!savedProfile||profileState.status==='corrupt'||profileState.status==='error'||profileState.status==='unavailable')return false;
+    if(!savedProfile||profileState.status==='corrupt'||profileState.status==='unavailable')return false;
+    if(profileState.status==='error'&&Date.now()-profileState.errorAt<30000)return false;
     try{
       const storage=W.localStorage;
       if(typeof storage?.setItem!=='function')throw Error('localStorage.setItem is not available');
@@ -251,17 +277,17 @@ export function initialize(){
 
   function activity(){
 
-    if(!actor||actor!==String(W._Ba?._rJ?._O$?.ins?.actorId??'')||W.__KVPV_UNIVERSAL_HALTED)return {kind:'UNAVAILABLE',direct:false,reason:'actor_or_session'};
+    if(!actor||actor!==String((W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins)?.actorId??'')||W.__KVPV_UNIVERSAL_HALTED)return {kind:'UNAVAILABLE',direct:false,reason:'actor_or_session'};
 
-    if(W._Ba?._rJ?._O$?.ins?.isDead===true)return {kind:'DEAD',direct:false,reason:'wait_revive'};
+    if((W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins)?.isDead===true)return {kind:'DEAD',direct:false,reason:'wait_revive'};
 
     const q=__getKVPV1()?.quickState?.();
 
     if(['entering','exiting','matching','result'].includes(q?.step))return {kind:'TRANSITION',direct:false,reason:q.step};
 
-    const ui=W._ft?._Y4n?.ins,Type=W._Ba?._We?._p9i,p=ui?.getPanelById?.(297),m=W._Ba?._We?._eJ?.inst;
+    const ui=(W.KVPV_NATIVE?.panelManager()??W._ft?._Y4n?.ins),Type=W._Ba?._We?._p9i,p=ui?.getPanelById?.(297),m=W._Ba?._We?._eJ?.inst;
 
-    const mission=W._Ba?._$a?._yo?.ins?.isInMission===true;
+    const mission=(W.KVPV_NATIVE?.scene()??W._Ba?._$a?._yo?.ins)?.isInMission===true;
 
     if(mission&&typeof Type==='function'&&p instanceof Type&&p.parent&&p.visible!==false&&ui?.isOpened?.(297)===true&&Number(m?.cpInfo?.[0])>0)
 
@@ -285,12 +311,12 @@ __esmLocal1=activity;
    */
   const stateEngine={enabled:true,cacheMs:250,maxBlockers:16,maxHints:8,maxMissing:16};
   const snapCache={at:0,actor:'',skip:false,value:null};
-  const analyseCache={at:0,actor:'',value:null};
+  const analyseCache={at:0,actor:'',skip:false,value:null};
   const quotaCache={at:0,actor:'',value:null};
 
   const finiteOrNull=value=>{const n=Number(value);return Number.isFinite(n)?n:null;};
   const textOf=(value,max=120)=>value==null?'':String(value).slice(0,max);
-  const sessionActor=()=>String(W._Ba?._rJ?._O$?.ins?.actorId??'');
+  const sessionActor=()=>String((W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins)?.actorId??'');
   const ownedNow=()=>!!actor&&actor===sessionActor()&&W.__KVPV_UNIVERSAL_HALTED!==true;
   const cacheTtl=()=>{const n=Number(stateEngine.cacheMs);return Number.isFinite(n)?Math.max(100,Math.min(5000,n)):250;};
 
@@ -315,7 +341,7 @@ __esmLocal1=activity;
 
   function readMap(){
     const live=finiteOrNull(W._C?._Mn?._Cn?.currentID);
-    const into=finiteOrNull(W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
+    const into=finiteOrNull((W.KVPV_NATIVE?.scene()??W._Ba?._$a?._yo?.ins)?.intoSce?.[0]);
     const liveOk=live!==null&&live>0,intoOk=into!==null&&into>0;
     const id=liveOk?live:intoOk?into:null;
     // Scene proof (client audit): isCommonScene fail-opens when cfg is
@@ -325,12 +351,12 @@ __esmLocal1=activity;
     // and a flag/type disagreement is a named stale anomaly.
     let cfg=null;try{cfg=id?W._ft?._po?.ins?.getCfgById?.(id):null;}catch(_){cfg=null;}
     const cfgType=cfg?finiteOrNull(cfg[7]):null;
-    const curSceneId=finiteOrNull(W._Ba?._$a?._yo?.ins?.curSceneId);
+    const curSceneId=finiteOrNull((W.KVPV_NATIVE?.scene()??W._Ba?._$a?._yo?.ins)?.curSceneId);
     const switchState=finiteOrNull(W._Ba?._$a?.SceneUtil?.switchState??
-      W._Ba?._$a?._yo?.ins?.switchState);
+      (W.KVPV_NATIVE?.scene()??W._Ba?._$a?._yo?.ins)?.switchState);
     const proof=!!cfg&&liveOk&&intoOk&&live===into&&curSceneId===into&&switchState===3;
     const typeCommon=cfgType===0||cfgType===35;
-    const flagMission=W._Ba?._$a?._yo?.ins?.isInMission===true;
+    const flagMission=(W.KVPV_NATIVE?.scene()??W._Ba?._$a?._yo?.ins)?.isInMission===true;
     const anomaly=cfg&&cfgType!==null&&flagMission===typeCommon&&switchState===3
       ?'mission_flag_stale_vs_cfg_type':null;
     return {id,
@@ -443,7 +469,7 @@ __esmLocal1=activity;
     if(W.__KVPV_UNIVERSAL_HALTED===true)push('halted','universal_halted','window');
     if(!actor)push('actor','owner_actor_missing','window');
     else if(actor!==sessionActor())push('actor','actor_or_session_mismatch','window');
-    if(W._Ba?._rJ?._O$?.ins?.isDead===true)push('dead','actor_dead','window');
+    if((W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins)?.isDead===true)push('dead','actor_dead','window');
     if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))push('user_ui','user_ui_active','window');
     try{if(__getKVPV2()?.manual===true)push('manual_entry','manual_entry_policy','KVPV_ENTRY_POLICY');}catch(_){}
     try{
@@ -465,6 +491,7 @@ __esmLocal1=activity;
       goals:null,blockers:[],missing:[]};
     const current=sessionActor(),skipHold=options?.skipEventHold===true;
     if(snapCache.value&&snapCache.actor===current&&current===actor&&
+       W.__KVPV_UNIVERSAL_HALTED!==true&&
        snapCache.skip===skipHold&&at-snapCache.at<cacheTtl()&&options?.force!==true){
       const cached=cloneSnapshot(snapCache.value);
       if(cached){cached.ageMs=Math.max(0,at-snapCache.at);return cached;}
@@ -498,6 +525,7 @@ __esmLocal1=activity;
         state,progress:null,combat:null,anomalies:[],confidence:'none'};
     const current=state.actor;
     if(analyseCache.value&&analyseCache.actor===current&&
+       analyseCache.skip===(options?.skipEventHold===true)&&
        at-analyseCache.at<cacheTtl()&&options?.force!==true){
       return {...analyseCache.value,ageMs:Math.max(0,at-analyseCache.value.at),
         state:cloneSnapshot(analyseCache.value.state),
@@ -529,7 +557,8 @@ __esmLocal1=activity;
     const value={version:1,actor:current,at,ageMs:0,quality:state.quality,
       reason:anomalies.length?'anomalies_present':'nominal',
       state,progress,combat,anomalies,confidence:anomalies.length?'reduced':'nominal'};
-    analyseCache.at=at;analyseCache.actor=current;analyseCache.value=value;
+    analyseCache.at=at;analyseCache.actor=current;
+    analyseCache.skip=options?.skipEventHold===true;analyseCache.value=value;
     return {...value,state:cloneSnapshot(state),
       anomalies:value.anomalies.map(item=>({...item,evidence:item.evidence.slice()}))};
   }
@@ -548,7 +577,7 @@ __esmLocal1=activity;
    */
   const contextEngine={enabled:true,heartbeat:true,sampleMs:5000,logMs:30000,maxSamples:60};
   const contextCache={at:0,actor:'',value:null};
-  let panelsCache={at:0,value:null};
+  let panelsCache={at:0,actor:'',value:null,firstSeen:{}};
   const heartbeatRing=[];
   const heartbeatState={samples:0,lastAt:0,lastLogAt:0,lastSignature:''};
   const MAP_LABELS=Object.freeze({THIEN_QUAN:'Thiên Quan',LINH_LUNG:'Linh Lung',
@@ -557,7 +586,8 @@ __esmLocal1=activity;
     than_thu:'Thần Thú',mansion:'Dinh Thự'});
   const COMPANION_KEYS=Object.freeze(['pet','fuwa','ride','than_thu','mansion']);
   const unk=reason=>'? ('+reason+')';
-  const agoText=(at,now)=>at?Math.max(0,Math.round((now-at)/100)/10)+'s trước':null;
+  const agoText=(at,now)=>at?Math.max(0,Math.round((now-at)/100)/10)+'s trước':
+    '? (cast_time_unknown)';
   const hpOf=raw=>Array.isArray(raw)&&Number(raw[1])>0?
     {hp:finiteOrNull(raw[0]),hpMax:finiteOrNull(raw[1]),
      hpPct:Math.max(0,Math.min(100,Math.round(Number(raw[0])*100/Number(raw[1]))))}:
@@ -580,7 +610,8 @@ __esmLocal1=activity;
   function contextLine(ctx,now){
     const seg=[];
     const map=ctx.map;
-    seg.push('Map: '+(map.label?map.label+(map.id?' #'+map.id:''):
+    seg.push('Map: '+(map.label?map.label+
+      (map.id&&!map.label.includes('#'+map.id)?' #'+map.id:''):
       unk(map.labelReason||'map_label_unknown'))+
       (map.floor?' tầng '+map.floor:'')+' ['+(map.sceneType||unk('scene_type_unknown'))+']');
     seg.push('Việc: '+ctx.activity.kind+(ctx.daily.job?' · daily '+ctx.daily.job+
@@ -623,7 +654,10 @@ __esmLocal1=activity;
           ' · rows['+lane.selectorRowIds.slice(0,16).join(',')+']':''));
     }
     seg.push('Panel: '+(ctx.panels.open?ctx.panels.open.length?ctx.panels.open.join(','):'không mở':
-      unk(ctx.panels.unknownReason||'panels_unknown')));
+      unk(ctx.panels.unknownReason||'panels_unknown'))+
+      (ctx.panels.popupSkipped?.length?' · popup chờ: '+ctx.panels.popupSkipped.join(','):'')+
+      (ctx.panels.stuck?.length?' · Panel kẹt: '+ctx.panels.stuck
+        .map(s=>s.id+' '+Math.round(s.openForMs/1000)+'s').join(','):''));
     const leaseSeg=[];
     if(ctx.leases.scene?.owner)leaseSeg.push('scene:'+ctx.leases.scene.owner);
     for(const [lane,row] of Object.entries(ctx.leases.combatLanes||{}))
@@ -649,13 +683,19 @@ __esmLocal1=activity;
 
   function context(options){
     const at=Date.now(),current=sessionActor();
-    if(contextEngine.enabled!==true)return {version:1,actor:current,at,ageMs:0,
-      quality:'unavailable',reason:'context_disabled',line:unk('context_disabled'),
-      signature:'context_disabled',map:null,activity:null,quest:null,daily:null,
+    // stateEngine off makes snapshot() return activity/map/goals null;
+    // contextLine would crash on ctx.activity.kind instead of reporting
+    // unavailable, so both kill switches share this shape.
+    const disabledReason=contextEngine.enabled!==true?'context_disabled':
+      stateEngine.enabled!==true?'state_engine_disabled':null;
+    if(disabledReason)return {version:1,actor:current,at,ageMs:0,
+      quality:'unavailable',reason:disabledReason,line:unk(disabledReason),
+      signature:disabledReason,map:null,activity:null,quest:null,daily:null,
       target:null,self:null,ring:null,skills:null,companions:null,leases:null,
       panels:null,pending:null,questFirst:null,build:null,heartbeat:heartbeatStatus(),blockers:[],
-      missing:[{field:'context',reason:'context_disabled'}]};
+      missing:[{field:'context',reason:disabledReason}]};
     if(contextCache.value&&contextCache.actor===current&&current===actor&&
+       W.__KVPV_UNIVERSAL_HALTED!==true&&
        at-contextCache.at<cacheTtl()&&options?.force!==true){
       // Shallow copy only: deep JSON clone of the whole context on every
       // cached read was pure main-thread churn (freeze audit 2026-12-17).
@@ -699,7 +739,7 @@ __esmLocal1=activity;
     const daily={job:goals.dailyJob,step:goals.dailyStep,running:goals.dailyRunning??null,
       owner:goals.dailyOwner??null,event:goals.event||null};
     // Self / target: đọc trực tiếp prop native, rẻ và không qua status().
-    const actorObj=W._Ba?._rJ?._O$?.ins;
+    const actorObj=(W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins);
     let role=null,targetObj=null;
     try{role=W._C?._Ba?.instance?.getRole?.(Number(actor))??null;}catch(_){role=null;}
     try{targetObj=role?.getComponent?.(W._d?._Yct?._Het)?.target??null;}catch(_){targetObj=null;}
@@ -745,13 +785,13 @@ __esmLocal1=activity;
       skills={
         basic:{...diag.basic,reasonNotCast:diag.castBlock||null,lastReason:diag.lastReason},
         tuyetHoc:{...diag.tuyetHoc,
-          reasonNotCast:diag.tuyetHoc.readyCount===0?
+          reasonNotCast:diag.tuyetHoc?.readyCount===0?
             'no_ready_tuyet_hoc'+(diag.tuyetHoc.nextReadyInMs>0?
               '_next_'+diag.tuyetHoc.nextReadyInMs+'ms':''):
-            diag.tuyetHoc.animWait?'tuyet_hoc_animation':waitReason,
+            diag.tuyetHoc?.animWait?'tuyet_hoc_animation':waitReason,
           lastReason:diag.lastReason},
         phiPhong:{...diag.phiPhong,
-          reasonNotCast:diag.phiPhong.enabled!==true?'cloak_disabled':
+          reasonNotCast:diag.phiPhong?.enabled!==true?'cloak_disabled':
             !diag.phiPhong.ids?.length?'no_cloak_skill_ids_maintained':waitReason,
           lastReason:diag.lastReason}};
     }
@@ -788,9 +828,10 @@ __esmLocal1=activity;
     }catch(_){leases.unknownReason='scene_status_error';miss('leases.scene','scene_status_error');}
     // Panel đang mở: openTable của UI native, lọc isOpened, cap 20.
     const panels={open:null,unknownReason:null};
-    if(panelsCache.value&&Date.now()-panelsCache.at<1000)panels.open=panelsCache.value;
+    if(panelsCache.value&&panelsCache.actor===current&&Date.now()-panelsCache.at<1000)
+      panels.open=panelsCache.value.slice();
     else try{
-      const ui=W._ft?._Y4n?.ins,table=ui?.openTable??ui?._H$t;
+      const ui=(W.KVPV_NATIVE?.panelManager()??W._ft?._Y4n?.ins),table=ui?.openTable??ui?._H$t;
       if(ui&&table&&typeof table==='object'){
         // Filter isOpened FIRST, cap after: openTable retains closed
         // panels, so slice(0,80) before filtering hid high-id open
@@ -798,10 +839,37 @@ __esmLocal1=activity;
         panels.open=Object.keys(table)
           .filter(id=>{try{return ui.isOpened?.(Number(id))===true;}catch(_){return false;}})
           .map(Number).filter(Number.isFinite).slice(0,20);
-        panelsCache={at:Date.now(),value:panels.open};
+        const seenAt=Date.now(),firstSeen={};
+        for(const id of panels.open)
+          firstSeen[id]=(panelsCache.actor===current&&panelsCache.firstSeen?.[id])||seenAt;
+        // WinMgr: isOpen != isShow (panel loading/atlas async). Stuck means
+        // visibly showed and blocking, so record showed ids from the table.
+        const showed=panels.open.filter(id=>table[id]?.isShow!==false);
+        // HUD panels (1,2,3,4,5,28,692 in live log) stay open permanently
+        // and sit in native isPowerModeUnClose; never report them stuck.
+        const unclose=panels.open.filter(id=>{try{return ui.isPowerModeUnClose?.(id)===true;}catch(_){return false;}});
+        panelsCache={at:seenAt,actor:current,value:panels.open.slice(),firstSeen,showed,unclose};
       }else{panels.unknownReason='ui_open_table_unavailable';
         miss('panels','ui_open_table_unavailable');}
     }catch(_){panels.unknownReason='ui_open_table_error';miss('panels','ui_open_table_error');}
+    // Popup chờ người chơi (skip vì phí/không xác minh): statusLite rẻ của 22,
+    // để dòng context tự nói panel nào kẹt vì sao thay vì chỉ liệt kê id mở.
+    panels.popupSkipped=[];panels.popupReason=null;
+    try{const lite=W.KVPV_CONFIRM_POPUPS?.statusLite?.();
+      if(lite&&typeof lite==='object'){panels.popupReason=textOf(lite.reason,40)||null;
+        if(Array.isArray(lite.skipped))panels.popupSkipped=lite.skipped.slice(0,8).map(s=>textOf(s,60));}
+    }catch(_){}
+    // Panel mở liên tục >60s (không phải user đang mở) = kẹt chẩn đoán:
+    // chỉ nêu tên trong log, không tự đóng ngoài các nhánh 22 đã sở hữu.
+    panels.stuck=[];
+    if(panels.open&&panelsCache.actor===current&&
+       !(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)))
+      for(const id of panels.open){
+        if(Array.isArray(panelsCache.showed)&&!panelsCache.showed.includes(id))continue;
+        if(Array.isArray(panelsCache.unclose)&&panelsCache.unclose.includes(id))continue;
+        const openForMs=Date.now()-(panelsCache.firstSeen?.[id]||Date.now());
+        if(openForMs>60000)panels.stuck.push({id,openForMs});
+      }
     // Pending: chấm đỏ status() nặng (probe hàng loạt) nên không đọc ở đây;
     // monitor EVAL đã có pending[] từ status của nó. Daily từ quickState rẻ.
     const questFirst=farRingGate({force:options?.force===true});
@@ -828,7 +896,9 @@ __esmLocal1=activity;
       ...COMPANION_KEYS.map(k=>companions[k].reason),
       leases.scene?.owner||null,
       ...Object.values(leases.combatLanes).map(r=>r.owner),
-      panels.open?panels.open.join(','):null,questFirst.decision,questFirst.reason,
+      panels.open?panels.open.join(','):null,(panels.popupSkipped||[]).join(','),
+      (panels.stuck||[]).map(s=>s.id).join(','),
+      questFirst.decision,questFirst.reason,
       (questFirst.blocking||[]).map(b=>b.source+':'+b.id).join(','),buildId,
       missing.map(m=>m.field).join(',')]);
     if(quality!=='unavailable'){contextCache.at=at;contextCache.actor=current;
@@ -864,7 +934,7 @@ __esmLocal1=activity;
     try{W.KVPV_NO_TOUCH_SCENE?.checkInside?.();}catch(_){}
     const at=Date.now(),current=sessionActor();
     if(options?.force!==true&&remainingCache.value&&
-       remainingCache.actor===current&&
+       remainingCache.actor===current&&W.__KVPV_UNIVERSAL_HALTED!==true&&
        current===actor&&at-remainingCache.at<2500){
       return {...remainingCache.value,ageMs:Math.max(0,at-remainingCache.at)};
     }
@@ -1054,10 +1124,10 @@ __esmLocal1=activity;
         source:String(source||''),severity:severity==='block'?'block':'soft'});
       else unknown.push({id:capability,rule,reason:text,source:String(source||'')});
     };
-    const sessionActorNow=String(W._Ba?._rJ?._O$?.ins?.actorId??'');
+    const sessionActorNow=String((W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins)?.actorId??'');
     const actorOk=!!state.actor&&state.actor===sessionActorNow;
     const halted=W.__KVPV_UNIVERSAL_HALTED===true;
-    const dead=W._Ba?._rJ?._O$?.ins?.isDead===true;
+    const dead=(W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins)?.isDead===true;
     const userUi=at<Number(W.__KVPV_USER_UI_UNTIL||0);
     const accountBlock=!actorOk?'actor_or_session_mismatch':halted?'universal_halted':
       dead?'actor_dead':userUi?'user_ui_active':null;
@@ -1284,11 +1354,17 @@ __esmLocal1=activity;
   function choose(options){
     const at=Date.now();
     const weights=decisionWeights(options?.weights);
-    const threshold=clamp01(Number(decisionEngine.threshold)||DECISION_THRESHOLD)||
+    // Threshold 0 is a real setting (always executable), not "unset".
+    const rawThreshold=Number(decisionEngine.threshold);
+    const threshold=Number.isFinite(rawThreshold)?clamp01(rawThreshold):
       DECISION_THRESHOLD;
     const gate=constraints({force:options?.force===true});
     const base={version:1,actor:gate.actor,at,ageMs:gate.ageMs||0,quality:gate.quality,
       weights:{...weights},threshold,constraintsSummary:gate.summary,
+      // shadowSample reads decision.allowed/activity; choose() never
+      // returned them, so every M4 sample threw and was swallowed.
+      allowed:Array.isArray(gate.allowed)?gate.allowed.slice():[],
+      activity:gate.facts?.activity??null,
       chosen:null,ranked:[],excluded:[],blocked:[],confidence:'none'};
     if(stateEngine.enabled!==true||gate.quality==='unavailable'){
       const reason=stateEngine.enabled!==true?'state_engine_disabled':
@@ -1449,7 +1525,7 @@ __esmLocal1=activity;
       gap:top&&second?round4(top.score-second.score):null,
       ready:plan?plan.ready===true:null,
       block:plan&&plan.blockedBy.length?plan.blockedBy[0].step:null,
-      owner:shadowOwner(),activity:decision.facts?.activity??null,
+      owner:shadowOwner(),activity:decision.activity??null,
       allowed:decision.allowed.length,denied:decision.excluded.length,
       unknown:decision.blocked.length,
       flip:!!(chosenId&&shadowStats.lastChosen&&chosenId!==shadowStats.lastChosen)};
@@ -1473,8 +1549,9 @@ __esmLocal1=activity;
     shadowStats.lastQuality=decision.quality;
     shadowStats.lastChosen=chosenId||'';
     shadowRing.push(row);
-    if(shadowRing.length>shadowEngine.maxSamples)
-      shadowRing.splice(0,shadowRing.length-shadowEngine.maxSamples);
+    const shadowCap=Math.max(1,Math.min(600,Number(shadowEngine.maxSamples)||60));
+    if(shadowRing.length>shadowCap)
+      shadowRing.splice(0,shadowRing.length-shadowCap);
     return {...row};
   }
 
@@ -1558,8 +1635,11 @@ __esmLocal1=activity;
   }
 
   function guardReset(){
-    guardStats.unavailableStreak=0;guardStats.errorStreak=0;
+    guardStats.samples=0;guardStats.unavailableStreak=0;guardStats.errorStreak=0;
+    guardStats.errors=0;
     safetyEngine.degraded=false;safetyEngine.lastReason='';
+    safetyEngine.backoffs=0;safetyEngine.maxUnavailableStreak=0;
+    safetyEngine.recoveredAt=0;
     shadowEngine.sampleMs=safetyEngine.restoreSampleMs||SHADOW_DEFAULT_SAMPLE_MS;
     return guardStatus();
   }
@@ -1577,7 +1657,8 @@ __esmLocal1=activity;
 
 
   function buildPlan(record){
-    const context=activity(),eye=__getKVPV6()?.status?.(),actions=[],profile=loadProfile();
+    const context=activity(),actions=[],profile=loadProfile();
+    let eye=null;try{eye=__getKVPV6()?.status?.();}catch(_){eye=null;}
 
     for(const a of (eye?.actions??[]).slice(0,80))actions.push({panel:a.panel,key:a.key,kind:a.kind,
 
@@ -1586,12 +1667,17 @@ __esmLocal1=activity;
         a.kind==='navigate'&&context.kind!=='COMMON'?'defer_until_activity_finishes':'ready_for_review'});
 
     const learned=new Map();
-    const map=Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
-    const job=String(__getKVPV1()?.quickState?.()?.job??'').slice(0,40);
-    const role=W._C?._Ba?.instance?.getRole?.(Number(actor));
-    const target=role?.getComponent?.(W._d?._Yct?._Het)?.target;
-    const targetType=Number(target?.property?.get?.('type'));
-    const targetId=targetType===1?String(target?.property?.get?.('id')??target?.id??'').slice(0,80):'';
+    // Native getters can throw mid-transition; plan/status must degrade to
+    // unknown context instead of throwing at the caller.
+    let map=NaN,job='',targetType=NaN,targetId='';
+    try{map=Number(W._C?._Mn?._Cn?.currentID??(W.KVPV_NATIVE?.scene()??W._Ba?._$a?._yo?.ins)?.intoSce?.[0]);}catch(_){}
+    try{job=String(__getKVPV1()?.quickState?.()?.job??'').slice(0,40);}catch(_){}
+    try{
+      const role=W._C?._Ba?.instance?.getRole?.(Number(actor));
+      const target=role?.getComponent?.(W._d?._Yct?._Het)?.target;
+      targetType=Number(target?.property?.get?.('type'));
+      targetId=targetType===1?String(target?.property?.get?.('id')??target?.id??'').slice(0,80):'';
+    }catch(_){targetType=NaN;targetId='';}
     const stableContext=Number.isSafeInteger(map)&&map>0&&targetType!==4&&context.kind!=='UNAVAILABLE'&&context.kind!=='TRANSITION'&&context.kind!=='DEAD';
     const currentProfile=profile&&stableContext?profile.contexts.find(c=>c.map===map&&c.target===targetId&&c.activity===context.kind&&c.job===job):null;
     for(const a of currentProfile?.actions??[])learned.set(a.panel+':'+a.kind,a);
@@ -1680,7 +1766,8 @@ __esmLocal2=plan;
       status(){return {enabled:stateEngine.enabled,cacheMs:cacheTtl(),
         maxBlockers:stateEngine.maxBlockers,maxMissing:stateEngine.maxMissing,
         capabilities:CONSTRAINT_CAPABILITIES.slice(),
-        decisionThreshold:clamp01(Number(decisionEngine.threshold)||DECISION_THRESHOLD),
+        decisionThreshold:Number.isFinite(Number(decisionEngine.threshold))?
+          clamp01(Number(decisionEngine.threshold)):DECISION_THRESHOLD,
         decisionWeights:decisionWeights(null),
         cachedActor:snapCache.actor||null,cachedAgeMs:snapCache.at?Math.max(0,Date.now()-snapCache.at):null,
         analysisAgeMs:analyseCache.at?Math.max(0,Date.now()-analyseCache.at):null,

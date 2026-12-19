@@ -96,8 +96,16 @@ __esmLocal4=tick;
    if(far?.inside===true&&__getKVPV1()?.isFarRing?.(far?.kind)===true)throw Error('Far ring owns the actor');
    if(typeof __getKVPV2()?.start!=='function')throw Error('Native combat coordinator missing');
    // A single transition, never activate multiple mode senders.
-   __getKVPV2().start(modes[mode]);
-   S.modeOwned=true;
+   // KVPV_MODE.start() reports failure in its status instead of throwing
+   // (dead / scope-lock / actor not ready): only claim ownership when the
+   // native mode actually came up, else stop() would later kill a mode
+   // daily/map-sync started independently. A mode already running before
+   // us is not ours to stop either.
+   const before=(__getKVPV2()?.statusLite?.()??__getKVPV2()?.status?.(false))?.mode;
+   const started=__getKVPV2().start(modes[mode]);
+   const after=started?.mode??(__getKVPV2()?.statusLite?.()??__getKVPV2()?.status?.(false))?.mode;
+   if(after!==modes[mode])throw Error('Native combat mode did not start: '+String(started?.reason??started?.lastError??after??'unknown'));
+   S.modeOwned=before!==modes[mode];
    S.mode=mode;S.enabled=true;S.reason='native_single_owner_'+mode;
    if(S.timer===null){const owner=__getKVPV4()?.timers?.setInterval?__getKVPV4().timers:W;
      if(typeof W.setInterval==='function'&&typeof owner?.setInterval==='function')S.timer=owner.setInterval(__captureESMFunction((__esmLocal6=(()=>tick())),""),250);

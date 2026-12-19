@@ -591,6 +591,9 @@ __esmLocal8=syncTianQuanBoss;
     
 
     if(S.mode!==MODE.OFF&&Date.now()-lastMaintenanceAt>=2000){
+      // Stamp first: this was never assigned, so the 2s maintenance ran on
+      // every 250ms syncMap tick (full inspect + possible start() spam).
+      lastMaintenanceAt=Date.now();
       const z=inspect(),tower=false;
       if(z.long?.running!==true||(!tower&&z.auto?.enabled===false&&z.auto?.lastMode==='session-unavailable'&&!z.boss?.running)){
 
@@ -815,10 +818,13 @@ __esmLocal10=watchMap;
     if(isTq&&S._cachedBossProofKey!==proofKey){
       S._cachedBossProofKey=proofKey;S._cachedBossProof=false;S._bossProofAt=0;
     }
-    const bossProof=isTq?(S._cachedBossProof??(__getKVPV10()?.status?.()?.stageBossMatches===true)):false;
+    // Fresh proof counts on THIS pass: the cache resets to false (not
+    // nullish) each wave, so `cached ?? fresh` never used fresh and the
+    // blind clock accrued a spurious first pass with a live boss.
+    const freshProof=isTq&&__getKVPV10()?.status?.()?.stageBossMatches===true;
+    const bossProof=isTq&&(S._cachedBossProof===true||freshProof);
     // Update cache only when true (boss confirmed); when false, keep previous true for 2s grace
     if(isTq){
-      const freshProof=__getKVPV10()?.status?.()?.stageBossMatches===true;
       if(freshProof){S._cachedBossProof=true;S._bossProofAt=now;}
       else if(now-(S._bossProofAt??0)>2000){S._cachedBossProof=false;}
     }

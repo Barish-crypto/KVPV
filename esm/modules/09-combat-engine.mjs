@@ -81,7 +81,7 @@ export function initialize(){
   return ringGoal;
  }
  const MOVE={obj:null,base:null,applied:null};
- const position=__captureESMFunction((__esmLocal1=(o=>{const p=o?.property?.get?.('position'),x=Number(p?.x),y=Number(p?.y);return p&&Number.isFinite(x)&&Number.isFinite(y)?{x,y}:null;})),"position");
+ const position=__captureESMFunction((__esmLocal1=(o=>{const p=o?.property?.get?.('position'),x=Number(p?.x),y=Number(p?.y);return p&&p.x!=null&&p.y!=null&&p.x!==''&&p.y!==''&&Number.isFinite(x)&&Number.isFinite(y)?{x,y}:null;})),"position");
  function ring(target,scope=__getKVPV5()?.status?.()){const kind=scope?.kind;
   if(!rangedKinds.has(kind))return {needed:false,ok:true,distance:null};
   const a=position(components().a),b=position(target);
@@ -157,24 +157,24 @@ __esmLocal2=ring;
   const now=Date.now();
   let id=-1,nextReady=null,nextReadyAt=null;
   if(!skill._Cet)for(const row of ready){
-   const readyAt=Number(row[1]);
+   const readyAt=Number(row?.[1]);
    if(readyAt<now){id=Number(row[0]);break;}
    if(nextReady===null&&Number.isFinite(readyAt)&&readyAt<=now+25){nextReady=Number(row[0]);nextReadyAt=readyAt;}
   }
   if(id===-1&&common.length){
    let index;
    if(skill._Tet===-1){
-    const exterior=skill.property.get('exterior');
-    index=mode!==1||exterior[5]>0?0:1;
+    const exterior=skill.property?.get?.('exterior');
+    index=mode!==1||exterior?.[5]>0?0:1;
     const row=common[index];
     if(row){
-     const readyAt=Number(row[1]);
+     const readyAt=Number(row?.[1]);
      if(readyAt<now)id=Number(row[0]);
      else if(Number.isFinite(readyAt)&&readyAt<=now+25)return {id:Number(row[0]),rows:[...ready,...common],boundary:true,waitMs:Math.max(0,readyAt-now)};
     }
    }else{
     index=(skill._Tet+1)%common.length;
-    if(mode===1&&index===0)index=skill.property.get('exterior')[5]>0?0:1;
+    if(mode===1&&index===0)index=skill.property?.get?.('exterior')?.[5]>0?0:1;
     id=Number(common[index]?.[0]??-1);
    }
   }
@@ -304,10 +304,10 @@ __esmLocal7=recordReason;
    // Inspect native selection before interpreting the shared range gate.
    // isValidRange() has no skill-id parameter; false may concern selected melee skill 1001.
    const knownBefore=S._knownBeforeCache;
-   // Simple content fingerprint: length of rtt+wet + first readyAt
-   const rttLen=(skill._rtt??[]).length,wetLen=(skill._wet??[]).length;
-   const firstReady=(skill._rtt??[])[0]?.[1]??(skill._wet??[])[0]?.[1]??0;
-   const fingerprint=rttLen+','+wetLen+','+firstReady;
+   // Fingerprint over every row id: length+firstReady went stale when a
+   // skill id changed at row 2+ with the same lengths, leaving
+   // knownSkillIds/confirmedRangedAvailable describing the old roster.
+   const fingerprint=(skill._rtt??[]).map(r=>Number(r?.[0]??0)).join(',')+'|'+(skill._wet??[]).map(r=>Number(r?.[0]??0)).join(',');
    if(!knownBefore||knownBefore.fingerprint!==fingerprint){
      const set=new Set(),skillIdOf=x=>Number(x[0]);
      for(const row of (skill._rtt??[]))if(Array.isArray(row))set.add(skillIdOf(row));

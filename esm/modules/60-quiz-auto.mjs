@@ -178,7 +178,7 @@ for(const q of ['"Trứng muối" làm từ trứng nào?','Trứng muối làm 
 const same=carry?.actor===actor;
 const S={enabled:true,timer:null,reason:'waiting_event',error:'',selected:same?carry.selected:null,
   answered:same?carry.answered:0,learned:same?carry.learned:0,chatRequested:same?carry.chatRequested:null,
-  question:null,joinKey:same?carry.joinKey:null,ready:false,pendingWrites:0,savedWrites:0,
+  question:null,joinKey:same?carry.joinKey:null,selectedAt:0,rwdPending:null,rwdInfoAt:0,lastCopy:null,ready:false,pendingWrites:0,savedWrites:0,
   fileWrites:0,fileState:'not_connected',fileError:'',panel:null,lastResult:null,joinAt:0};
 // One entry request per day used to be final: if rqEtScene(6901) was refused the
 // quiz never opened again until the next day, with reason 'entry_requested_wait_server'.
@@ -289,15 +289,34 @@ async function connectFile(){
   }
   await restorePromise;
   await fileQueue;
-  const existing=await handle.getFile();
-  if(existing.size===0){
-    const writer=await handle.createWritable();
+  // Backfill: a non-empty file used to receive only future answers, so the
+  // already-known bank (e.g. 321 rows) never reached a file connected late.
+  // Append only rows the file lacks (or holds with an older answer); the
+  // append-only format keeps every earlier line recoverable. Route through
+  // fileQueue with fileHandle set first so answers learned mid-backfill
+  // queue behind it instead of being dropped.
+  fileHandle=handle;rememberedHandle=handle;
+  fileQueue=fileQueue.then(async()=>{
+    const existing=await handle.getFile();
+    const text=existing.size?await existing.text():'';
+    const inFile=new Map();
+    for(const line of text.split(/\r?\n/)){
+      if(!line.trim())continue;
+      try{const row=JSON.parse(line);const key=norm(row?.question)||row?.questionKey;
+        if(key&&typeof row?.answer==='string')inFile.set(key,norm(row.answer));}catch(_){}
+    }
+    const missing=[...verified.values()].filter(row=>inFile.get(row.questionKey)!==row.answer);
+    if(!missing.length)return;
+    const writer=await handle.createWritable({keepExistingData:true});
     try{
-      for(const row of verified.values())await writer.write(JSON.stringify(row)+'\n');
-      await writer.close();
+      await writer.seek(existing.size);
+      if(text&&!text.endsWith('\n'))await writer.write('\n');
+      for(const row of missing)await writer.write(JSON.stringify(row)+'\n');
+      await writer.close();S.fileWrites+=missing.length;
     }catch(error){try{await writer.abort();}catch(_){}throw error;}
-  }
-  fileHandle=handle;rememberedHandle=handle;S.fileState='connected';S.fileError='';
+  });
+  try{await fileQueue;}catch(error){S.fileState='file_write_error';S.fileError='connect_file: '+String(error?.message||error);throw error;}
+  S.fileState='connected';S.fileError='';
   await storeHandle(handle);
   updatePanel();return status();
 }
@@ -343,22 +362,36 @@ __esmLocal39=exportCSV;
 async function importJSON(file){
   if(!file||typeof file.text!=='function')throw Error('Chọn file .json/.jsonl cần phục hồi');
   const content=await file.text();
-  let source;
-  if(file.name?.toLowerCase().endsWith('.jsonl'))source=content.split(/\r?\n/).filter(Boolean).map(__captureESMFunction((__esmLocal44=(s=>JSON.parse(s))),""));
-  else{const data=JSON.parse(content);source=Array.isArray(data)?data:data?.answers;}
-  if(!Array.isArray(source))throw Error('File thiếu mảng answers');
+  // Sniff content, not the extension: connectFile also writes .txt, and a
+  // renamed .jsonl must still import. A crash mid-append can leave one
+  // corrupt trailing line; skip it instead of losing the whole bank.
+  let source=null;
+  try{const data=JSON.parse(content);source=Array.isArray(data)?data:data?.answers;}catch(_){}
+  if(!Array.isArray(source)){
+    source=[];
+    for(const line of content.split(/\r?\n/)){
+      if(!line.trim())continue;
+      try{source.push(JSON.parse(line));}catch(_){}
+    }
+    if(!source.length&&content.trim())throw Error('File thiếu mảng answers');
+  }
   await restorePromise;
-  let added=0,skipped=0;
+  let added=0,updated=0,skipped=0;
   for(const row of source){
     if(row?.serverConfirmed!==true||row?.source!=='server_result'||typeof row?.question!=='string'||typeof row?.answer!=='string'){
       skipped++;continue;
     }
     const questionKey=norm(row.question),answer=norm(row.answer);
-    if(!questionKey||!answer||verified.has(questionKey)){skipped++;continue;}
-    const restored={...row,questionKey,answer,serverConfirmed:true,source:'server_result',updatedAt:Number(row.updatedAt)||Date.now()};
-    verified.set(questionKey,restored);writeRecord(restored);void appendToFile(restored);added++;
+    if(!questionKey||!answer){skipped++;continue;}
+    // A newer server-confirmed correction replaces a stale answer; an older
+    // or same answer never overwrites what this profile already verified.
+    const existing=verified.get(questionKey),incomingAt=Number(row.updatedAt);
+    if(existing&&!(existing.answer!==answer&&Number.isFinite(incomingAt)&&incomingAt>Number(existing.updatedAt))){skipped++;continue;}
+    const restored={...row,questionKey,answer,serverConfirmed:true,source:'server_result',updatedAt:incomingAt||Date.now()};
+    verified.set(questionKey,restored);writeRecord(restored);void appendToFile(restored);
+    if(existing)updated++;else added++;
   }
-  updatePanel();return {added,skipped,total:verified.size};
+  updatePanel();return {added,updated,skipped,total:verified.size};
 }
 __esmLocal43=importJSON;
 
@@ -394,7 +427,7 @@ __esmLocal49=button;
   button('Kết nối file tự lưu',__captureESMFunction((__esmLocal52=(()=>connectFile())),""));
   button('Xuất JSON',__captureESMFunction((__esmLocal53=(()=>exportJSON())),""));
   button('Xuất CSV',__captureESMFunction((__esmLocal54=(()=>exportCSV())),""));
-  button('Nhập JSON',__captureESMFunction((__esmLocal55=(()=>{const el=doc.createElement('input');el.type='file';el.accept='.json,.jsonl';el.style.display='none';doc.body.appendChild(el);el.addEventListener('change',__captureESMFunction((__esmLocal56=(async()=>{try{if(el.files?.[0])console.info('[KVPV QUIZ] import',await importJSON(el.files[0]));}catch(error){S.fileError=String(error?.message||error);console.error('[KVPV QUIZ]',error);}finally{el.remove();updatePanel();}})),""),{once:true});el.click();})),""));
+  button('Nhập JSON',__captureESMFunction((__esmLocal55=(()=>{const el=doc.createElement('input');el.type='file';el.accept='.json,.jsonl,.txt';el.style.display='none';doc.body.appendChild(el);el.addEventListener('change',__captureESMFunction((__esmLocal56=(async()=>{try{if(el.files?.[0])console.info('[KVPV QUIZ] import',await importJSON(el.files[0]));}catch(error){S.fileError=String(error?.message||error);console.error('[KVPV QUIZ]',error);}finally{el.remove();updatePanel();}})),""),{once:true});el.click();})),""));
   button('Đóng',__captureESMFunction((__esmLocal57=(()=>{box.remove();S.panel=null;})),""));
   doc.body.appendChild(box);S.panel=box;updatePanel();return box;
 }
@@ -422,29 +455,66 @@ function autoJoin(){
 }
 __esmLocal58=autoJoin;
 
+// Score rewards (client-verified): model _VVh rows are [id, score, state],
+// state 1 = claimable (getRwdState), claim via rpc getScoreRwd([id])
+// (TbTL), refresh via getScoreRwdInfo() (ToVN), ACK = updScoreRwd notify
+// 6516 flipping state. Claim only between questions so answering is never
+// delayed; private-field read is guarded and no-ops if the shape changes.
+function claimScoreReward(m){
+  const rpc=W._Ba?._vlt?._hcn?.ins;
+  if(typeof rpc?.getScoreRwd!=='function')return;
+  const rows=Array.isArray(m?._VVh)?m._VVh:null;
+  if(S.rwdPending){
+    const row=rows?.find(r=>r?.[0]===S.rwdPending.id);
+    if(!row||row[2]!==1){S.rwdPending=null;}
+    else if(Date.now()-S.rwdPending.at<30000)return;
+    else S.rwdPending=null;
+  }
+  if(!rows){
+    if(Date.now()-S.rwdInfoAt>60000&&typeof rpc.getScoreRwdInfo==='function'){
+      S.rwdInfoAt=Date.now();rpc.getScoreRwdInfo();
+    }
+    return;
+  }
+  const row=rows.find(r=>Array.isArray(r)&&r[2]===1&&Number.isFinite(Number(r[0])));
+  if(row){S.rwdPending={id:row[0],at:Date.now()};rpc.getScoreRwd([row[0]]);}
+}
+
 function tick(){try{
   if(!S.enabled||!own())return;
   if(!inside()){S.lastResult=null;autoJoin();return;}
   const m=model(),r=m?.getCopyInfo?.();
+  // Perf: getCopyInfo returns the same _zpt array until the next server
+  // update. While waiting out the re-issue window on that identical
+  // question, skip norm/option mapping/signature building every 500ms.
+  if(r&&r===S.lastCopy&&r[0]===1&&S.selected&&Date.now()-S.selectedAt<2500){S.reason='selected_once_wait_native';return;}
   if(!Array.isArray(r)||typeof r[2]!=='string'||!Array.isArray(r[3])||r[3].length!==2||!r[3].every(__captureESMFunction((__esmLocal60=(x=>typeof x==='string')),""))){S.reason='waiting_question';return;}
   const q=norm(r[2]),opts=r[3].map(norm),signature=JSON.stringify([r[2],r[3],r[5]]);
   S.question={text:r[2].slice(0,500),options:r[3].map(__captureESMFunction((__esmLocal61=(x=>x.slice(0,300))),"")),phase:r[0]};
   if(r[0]===3&&[0,1].includes(r[4])){
     const resultKey=JSON.stringify([signature,r[4]]);
     if(S.lastResult!==resultKey){S.lastResult=resultKey;serverResult(r[2],r[3],r[4]);}
+    claimScoreReward(m);
     S.reason='learned_server_result';return;
   }
   S.lastResult=null;
-  if(r[0]!==1){S.reason='waiting_answer_phase';return;}
+  if(r[0]!==1){claimScoreReward(m);S.reason='waiting_answer_phase';return;}
   const time=Number(W._Sa?.svrTime);
   if(!Number.isFinite(time)||!Number.isFinite(r[1])||r[1]<=time){S.reason='expired_or_unknown_clock';return;}
   const wanted=verified.get(q)?.answer??legacy.get(q);
   const indices=opts.map(__captureESMFunction((__esmLocal62=((x,i)=>x===wanted?i:-1)),"")).filter(__captureESMFunction((__esmLocal63=(i=>i>=0)),""));
   if(indices.length!==1){S.reason='unknown_answer_no_guess';return;}
-  if(S.selected===signature){S.reason='selected_once_wait_native';return;}
+  // Native choiceAnswer only sets the movement target (model _llt:
+  // selAnswerNo + pending-send flag); the RPC fires on arrival. If movement
+  // is blocked the send never happens, and selecting once lost the point.
+  // Re-issuing the same choice re-arms the native target/send flag and is
+  // what the native UI's 1s-CD re-click does for a changed answer.
+  if(S.selected===signature&&Date.now()-S.selectedAt<2500){S.reason='selected_once_wait_native';return;}
   if(m.getSyncChat?.()!==false){if(S.chatRequested!==signature&&typeof W._Ba?._vlt?._hcn?.ins?.setAnswerSyncChat==='function'){S.chatRequested=signature;W._Ba._vlt._hcn.ins.setAnswerSyncChat([false]);}S.reason='waiting_chat_disabled';return;}
   if(W._Ba?._rJ?._O$?.ins?.isDead!==false||typeof m.choiceAnswer!=='function'){S.reason='waiting_native_player';return;}
-  S.selected=signature;S.answered++;m.choiceAnswer(indices[0],true);S.reason='selected_native_movement';
+  const reselected=S.selected===signature;
+  S.selected=signature;S.selectedAt=Date.now();S.lastCopy=r;if(!reselected)S.answered++;
+  m.choiceAnswer(indices[0],true);S.reason=reselected?'reselected_native_movement':'selected_native_movement';
 }catch(error){S.error=String(error?.message||error);S.reason='error_no_retry';}}
 __esmLocal59=tick;
 

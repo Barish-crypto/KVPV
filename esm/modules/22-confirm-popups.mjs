@@ -81,16 +81,19 @@ export function initialize(){
 
   const actor=String(W.__KVPV_OWN_ACTOR_ID||'');
 
-  const S={enabled:true,confirmAll:true,timer:null,soon:null,hook:null,busy:false,lastPriorityScan:-Infinity,priorityUntil:0,
+  const S={enabled:true,confirmAll:carry?.actor===actor?carry.confirmAll!==false:true,timer:null,soon:null,hook:null,busy:false,lastPriorityScan:-Infinity,priorityUntil:0,
 
     generations:new Map(carry?.actor===actor?carry.generations:[]),seen:new Map(carry?.actor===actor?carry.seen:[]),
 
-    requests:carry?.actor===actor?carry.requests:0,skipCache:new Map(),closeSeen:new Map(),reason:'starting',lastError:'',skipped:[],history:[],
+    requests:carry?.actor===actor?carry.requests:0,skipCache:new Map(),closeSeen:new Map(carry?.actor===actor?carry.closeSeen:[]),
+    skipSeen:new Map(carry?.actor===actor?carry.skipSeen:[]),
+    skippedCloseMs:carry?.actor===actor&&Number.isFinite(carry.skippedCloseMs)?carry.skippedCloseMs:20000,
+    reason:'starting',lastError:'',skipped:[],history:[],
     disconnectAuto:carry?.actor===actor?carry.disconnectAuto!==false:true};
 
-  const ui=__captureESMFunction((__esmLocal1=(()=>W._ft?._Y4n?.ins)),"ui");
+  const ui=__captureESMFunction((__esmLocal1=(()=>(W.KVPV_NATIVE?.panelManager()??W._ft?._Y4n?.ins))),"ui");
 
-  const owned=__captureESMFunction((__esmLocal2=(()=>actor&&String(W._Ba?._rJ?._O$?.ins?.actorId??'')===actor&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
+  const owned=__captureESMFunction((__esmLocal2=(()=>actor&&String((W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins)?.actorId??'')===actor&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
 
   const norm=__captureESMFunction((__esmLocal3=(text=>String(text??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').trim().toLowerCase())),"norm");
 
@@ -115,6 +118,40 @@ __esmLocal5=detach;
   // 50ms and rate-limit repeat closes of the same panel to 1/s; the 200ms
   // poll still catches a genuinely re-opened panel.
   function mayClose(id){return true;} // close rate-limit guard removed 2026-12-19
+  // Dedupe (not a blocking guard): the explicit-close branches below had no
+  // seen-tracking, so a close() that is async or a no-op re-entered tick via
+  // schedule(0) and closed the same showing unboundedly on the main thread.
+  // Same panel+generation is retried on the agree/showcase cadence (>2s, up
+  // to 5 tries, then >30s); a genuinely re-opened panel bumps its generation
+  // through the open hook and closes immediately again.
+  function closeOnce(id,panel){panel=panel??null;const generation=S.generations.get(id)||0,seen=S.closeSeen.get(id);
+    if(seen?.panel===panel&&seen.generation===generation&&
+      !(Date.now()-(seen.at||0)>2000&&((seen.tries||1)<5||Date.now()-(seen.at||0)>30000)))return false;
+    S.closeSeen.set(id,{panel,generation,at:Date.now(),tries:seen?.panel===panel&&seen.generation===generation?(seen.tries||1)+1:1});
+    if(S.closeSeen.size>200)S.closeSeen.delete(S.closeSeen.keys().next().value);return true;}
+  // Full-automation baseline (Abigail 2026-12-20): a skipped popup must not
+  // hang waiting for a human. Dwell gives the owning module/player a chance
+  // to handle it; the same showing still skipped after skippedCloseMs is
+  // closed (declined) — never agreed, so no spend and no no-touch upgrade.
+  // User-UI window and an explicit disconnectAuto=false are respected.
+  function noteSkip(manager,id,panel,generation,reason){
+    const now=Date.now(),prev=S.skipSeen.get(id);
+    // Native WinMgr.open on an already-open panel only re-params it, but our
+    // hook bumps generation each call; keying dwell on generation let spam
+    // re-open evade the dwell close forever. Continuous observation (gap
+    // <5s between ticks noting the same panel+reason) keeps the dwell;
+    // a long gap means it closed and genuinely re-showed, dwell restarts.
+    const since=prev?.panel===panel&&prev.reason===reason&&now-(prev.lastAt||0)<5000?prev.since:now;
+    S.skipSeen.set(id,{panel,generation,reason,since,lastAt:now});
+    if(S.skipSeen.size>200)S.skipSeen.delete(S.skipSeen.keys().next().value);
+    if(now-since<S.skippedCloseMs)return false;
+    if(id===675&&S.disconnectAuto!==true)return false;
+    if(now<Number(W.__KVPV_USER_UI_UNTIL||0))return false;
+    if(typeof manager?.close!=='function'||!closeOnce(id,panel))return false;
+    manager.close(id);S.requests++;S.reason='skipped_panel_closed';
+    S.history.push({at:now,id,kind:'skipped_panel_close',skipReason:reason,dwellMs:now-since});
+    if(S.history.length>60)S.history.shift();
+    S.priorityUntil=now+10;schedule();return true;}
   function schedule(){if(!S.enabled||S.soon!==null)return;S.soon=(__getKVPV1()?.timers?.setTimeout??W.setTimeout)(__captureESMFunction((__esmLocal7=(()=>{S.soon=null;tick();})),""),0);}
 __esmLocal6=schedule;
 
@@ -153,7 +190,7 @@ __esmLocal8=attach;
 
     
 
-    if(manager?.isOpened?.(118)===true&&mayClose(118)&&typeof manager.close==='function'&&!(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))){
+    if(manager?.isOpened?.(118)===true&&mayClose(118)&&typeof manager.close==='function'&&!(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))&&closeOnce(118,manager.getPanelById?.(118)||manager.getDialogById?.(118))){
 
       manager.close(118);S.requests++;S.reason='first_recharge_closed';
 
@@ -175,6 +212,7 @@ __esmLocal8=attach;
         const panel=manager.getPanelById?.(id)||manager.getDialogById?.(id);
         if(id===31&&typeof W._Ba?._s6t?._XWn==='function'&&!(panel instanceof W._Ba._s6t._XWn))continue;
         if(id===96&&typeof W._Ba?._d6t?._MBn==='function'&&!(panel instanceof W._Ba._d6t._MBn))continue;
+        if(!closeOnce(id,panel))continue;
         manager.close(id);S.requests++;S.reason=id===96?'offline_profit_panel_closed':'online_reward_panel_closed';
         S.history.push({at:Date.now(),id,kind:'online_reward_panel_close'});if(S.history.length>60)S.history.shift();
         S.priorityUntil=Date.now()+10;schedule();return true;
@@ -190,7 +228,7 @@ __esmLocal8=attach;
 
         const panel=manager.getDialogById?.(id)||manager.getPanelById?.(id);
 
-        if(!quickBuyClasses.some(__captureESMFunction((__esmLocal12=(c=>panel instanceof c)),""))||!panel.parent||panel.visible===false||!mayClose(id))continue;
+        if(!quickBuyClasses.some(__captureESMFunction((__esmLocal12=(c=>panel instanceof c)),""))||!panel.parent||panel.visible===false||!mayClose(id)||!closeOnce(id,panel))continue;
 
         manager.close(id);S.requests++;S.reason='quick_buy_closed';
 
@@ -255,9 +293,13 @@ __esmLocal8=attach;
 
       const rawContent=[panel.contentTxt?.innerHTML,panel.contentTxt?.text,panel.content,panel.title,
         panel.titleTxt?.text,panel.tittle2?.text,panel.tipsTxt?.text].filter(Boolean).join(' ');
-      const skipSig=rawContent.length+':'+rawContent.slice(0,120),cachedSkip=S.skipCache.get(id);
-      if(cachedSkip&&cachedSkip.panel===panel&&cachedSkip.generation===generation&&cachedSkip.sig===skipSig){S.skipped.push({id,reason:cachedSkip.reason});continue;}
-      const rememberSkip=reason=>{S.skipCache.set(id,{panel,generation,sig:skipSig,reason});if(S.skipCache.size>200)S.skipCache.delete(S.skipCache.keys().next().value);S.skipped.push({id,reason});};
+      // Hash the whole content: length+first-120 collided when only the tail
+      // changed (e.g. a Chi tieu figure past char 120, same total length),
+      // serving the stale skip reason for that showing forever.
+      let skipHash=5381;for(let i=0;i<rawContent.length;i++)skipHash=((skipHash<<5)+skipHash+rawContent.charCodeAt(i))|0;
+      const skipSig=rawContent.length+':'+skipHash,cachedSkip=S.skipCache.get(id);
+      if(cachedSkip&&cachedSkip.panel===panel&&cachedSkip.generation===generation&&cachedSkip.sig===skipSig){S.skipped.push({id,reason:cachedSkip.reason});noteSkip(manager,id,panel,generation,cachedSkip.reason);continue;}
+      const rememberSkip=reason=>{S.skipCache.set(id,{panel,generation,sig:skipSig,reason});if(S.skipCache.size>200)S.skipCache.delete(S.skipCache.keys().next().value);S.skipped.push({id,reason});noteSkip(manager,id,panel,generation,reason);};
       const content=norm(rawContent);
       // Reward-choice panels are never auto-agreed, even with Chi tiêu 0.
       if(id===138||id===1766){rememberSkip('no_touch_reward_choice_panel');continue;}
@@ -300,7 +342,7 @@ __esmLocal8=attach;
       const information=id===12&&typeof panel._oBn?.run!=='function';
       // Lời mời tổ đội / liên minh là hành động miễn phí. Vẫn nằm sau bộ lọc
       // paidText ở trên, nên mọi hộp có chữ KNB/mua/phí vẫn để người chơi tự bấm.
-      const freeInvite=id===12&&nativeGeneric&&W._Ba?._$a?.SceneUtil?.isCommonScene===true&&W._Ba?._$a?._yo?.ins?.isInMission!==true&&
+      const freeInvite=id===12&&nativeGeneric&&W._Ba?._$a?.SceneUtil?.isCommonScene===true&&(W.KVPV_NATIVE?.scene()??W._Ba?._$a?._yo?.ins)?.isInMission!==true&&
         /\b(?:moi ban|xin vao|vao to doi|to doi|trung thanh|tinh than|gia nhap|tham gia)\b/.test(content);
       const disconnect=disconnectNotice(id,panel.title??panel.titleTxt?.text??'',panel.contentTxt?.innerHTML??panel.contentTxt?.text??panel.content??panel.contentTxt?.text);
 
@@ -372,10 +414,14 @@ __esmLocal10=tick;
 __esmLocal13=beforeTask;
 
 
-  function status(){return {enabled:S.enabled,priority:'before_scene_tasks_and_quick_use',confirmAll:S.confirmAll,disconnectAuto:S.disconnectAuto,allowKNB:false,unknownCosts:'manual',asynchronous:true,pollMs:200,requests:S.requests,
+  function status(){return {enabled:S.enabled,priority:'before_scene_tasks_and_quick_use',confirmAll:S.confirmAll,disconnectAuto:S.disconnectAuto,allowKNB:false,unknownCosts:'close_after_dwell',skippedCloseMs:S.skippedCloseMs,asynchronous:true,pollMs:200,requests:S.requests,
 
     reason:S.reason,lastError:S.lastError,skipped:S.skipped.map(__captureESMFunction((__esmLocal15=(x=>({...x}))),"")),history:S.history.map(__captureESMFunction((__esmLocal16=(x=>({...x}))),""))};}
 __esmLocal14=status;
+  // Cheap read for context heartbeat: no history/skipped object copies.
+  function statusLite(){return {enabled:S.enabled,reason:S.reason,requests:S.requests,
+    disconnectAuto:S.disconnectAuto,
+    skipped:S.skipped.slice(0,8).map(x=>x.id+':'+x.reason)};}
 
 
   function stop(){S.enabled=false;if(S.timer!==null){(__getKVPV1()?.timers?.clearInterval??W.clearInterval)(S.timer);S.timer=null;}
@@ -388,14 +434,14 @@ __esmLocal17=stop;
 __esmLocal18=start;
 
 
-  W.KVPV_CONFIRM_POPUPS=Object.freeze({start,stop,status,sync:schedule,beforeTask,
-    configure(config={}){if(!config||typeof config!=='object'||Array.isArray(config))throw Error('Confirm popups config must be an object');if(config.disconnectAuto!==undefined){if(typeof config.disconnectAuto!=='boolean')throw Error('Confirm popups disconnectAuto must be boolean');S.disconnectAuto=config.disconnectAuto;schedule();}return status();},
+  W.KVPV_CONFIRM_POPUPS=Object.freeze({start,stop,status,statusLite,sync:schedule,beforeTask,
+    configure(config={}){if(!config||typeof config!=='object'||Array.isArray(config))throw Error('Confirm popups config must be an object');if(config.disconnectAuto!==undefined){if(typeof config.disconnectAuto!=='boolean')throw Error('Confirm popups disconnectAuto must be boolean');S.disconnectAuto=config.disconnectAuto;S.skipCache.clear();}if(config.skippedCloseMs!==undefined){const ms=Number(config.skippedCloseMs);if(!Number.isFinite(ms)||ms<0||ms>300000)throw Error('Confirm popups skippedCloseMs must be 0..300000');S.skippedCloseMs=ms;}schedule();return status();},
 
     setAll(value){
 __esmLocal19=__captureESMMethod(this,"setAll","init");
-S.confirmAll=value===true;schedule();return status();},
+S.confirmAll=value===true;S.skipCache.clear();schedule();return status();},
 
-    _handoff:__captureESMFunction((__esmLocal20=(()=>({actor,confirmAll:S.confirmAll,disconnectAuto:S.disconnectAuto,generations:[...S.generations],seen:[...S.seen],requests:S.requests}))),"_handoff")});start();
+    _handoff:__captureESMFunction((__esmLocal20=(()=>({actor,confirmAll:S.confirmAll,disconnectAuto:S.disconnectAuto,generations:[...S.generations],seen:[...S.seen],closeSeen:[...S.closeSeen],skipSeen:[...S.skipSeen],skippedCloseMs:S.skippedCloseMs,requests:S.requests}))),"_handoff")});start();
 
 })),""))();
 
