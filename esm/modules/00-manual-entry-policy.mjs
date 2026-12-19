@@ -10,7 +10,7 @@ export function initialize(){
 /* User requested all Auto Daily and dungeon/boss automation resumed. */
 
 // manual=false: sự kiện và boss được tự vào. idleDaily=false: lịch ngày rảnh không phải cửa vào chính.
-window.KVPV_ENTRY_POLICY=Object.freeze({manual:false,idleDaily:false});
+window.KVPV_ENTRY_POLICY=Object.freeze({manual:window.KVPV_ENTRY_POLICY?.manual===true,idleDaily:false});
 
 
 }
