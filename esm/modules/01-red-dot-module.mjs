@@ -2050,7 +2050,7 @@ export function initialize() {
 
     function xianfuSig(ids) {
       const m = xianfuModel();
-      return JSON.stringify([ids.map(__captureESMFunction((__esmLocal28 = (id => [id, xianfuBuild(id)])), "")), Number(m?.typeInfos?.(0)), m?.fsList]);
+      return ids.map(id => id+':'+xianfuBuild(id)).join(',')+'|'+Number(m?.typeInfos?.(0))+'|'+m?.fsList;
     }
     __esmLocal27 = xianfuSig;
 
@@ -2168,7 +2168,7 @@ export function initialize() {
         const nativeState = Number(m.getHbStateById(id));
         if (Array.isArray(need) && Number.isFinite(have) && have >= Number(need[1]) && [3, 4].includes(nativeState)) choices.push({ id, level, item: Number(need[0]), need: Number(need[1]), have });
       }
-      const signature = JSON.stringify([type, choices.map(__captureESMFunction((__esmLocal34 = (x => [x.id, x.level, x.have])), "")), choices.map(__captureESMFunction((__esmLocal35 = (x => Number(m.hbSP?.get?.(x.item) || 0))), ""))]);
+      const signature = type+'|'+choices.map(x => x.id+':'+x.level+':'+x.have+':'+Number(m.hbSP?.get?.(x.item) || 0)).join(',');
       return { ready: api.isActive(redId) && choices.length > 0, reason: choices.length ? 'ready' : 'no_handbook_upgrade', choices, signature };
     }
     __esmLocal33 = xianfuHandbookState;
@@ -2187,7 +2187,7 @@ export function initialize() {
       }
       const milestone = m.taskActivesValue.findIndex(__captureESMFunction((__esmLocal37 = ((threshold, index) => Number(threshold) > 0 && Number(m.taskValue) >= Number(threshold) && !m.getDcs.includes(index))), ""));
       if (milestone >= 0) eligible.push({ kind: 'milestone', index: milestone });
-      const signature = JSON.stringify([rows.map(__captureESMFunction((__esmLocal38 = (row => [Number(row?.[0]), Number(row?.[1]), Number(row?.[2])])), "")), Number(m.taskValue), m.getDcs.slice()]);
+      const signature = rows.map(row => Number(row?.[0])+':'+Number(row?.[1])+':'+Number(row?.[2])).join(',')+'|'+Number(m.taskValue)+'|'+m.getDcs.join(',');
       return {
         ready: api.isActive(84) && eligible.length > 0, reason: eligible.length ? 'ready' : 'no_completed_xianfu_task', eligible, signature,
         rows: rows.map(__captureESMFunction((__esmLocal39 = (row => ({ id: Number(row?.[0]), progress: Number(row?.[1]), state: Number(row?.[2]) }))), "")), milestoneValue: Number(m.taskValue), claimed: [...m.getDcs]
@@ -2200,7 +2200,7 @@ export function initialize() {
       const m = W._Ba?._G_n?._U_n?.ins, r = W._Ba?._G_n?.__Yn?.ins;
       if (!m || !Array.isArray(m._zJn) || typeof r?.getTaskAward !== 'function') return { ready: false, reason: 'waiting_xianwei_task_data' };
       const eligible = m._zJn.filter(__captureESMFunction((__esmLocal41 = (row => Array.isArray(row) && Number.isSafeInteger(Number(row[0])) && Number(row[0]) > 0 && Number(row[1]) === 1)), "")).map(__captureESMFunction((__esmLocal42 = (row => ({ id: Number(row[0]), state: Number(row[1]) }))), ""));
-      const signature = JSON.stringify([Number(m.poslv), eligible, m._zJn.map(__captureESMFunction((__esmLocal43 = (row => [Number(row?.[0]), Number(row?.[1])])), ""))]);
+      const signature = Number(m.poslv)+'|'+eligible.map(e => e.id).join(',')+'|'+m._zJn.map(row => Number(row?.[0])+':'+Number(row?.[1])).join(',');
       return { ready: api.isActive(21) && eligible.length > 0, reason: eligible.length ? 'ready' : 'no_completed_xianwei_task', eligible, signature, poslv: Number(m.poslv), modelReady: true, rpcReady: true };
     }
     __esmLocal40 = xianweiSnapshot;
@@ -2233,7 +2233,7 @@ export function initialize() {
       return {
         ready: redDot && eligible.length > 0 && rpcReady, modelReady: true, reason: !redDot ? 'red_dot_inactive' : !rpcReady ? 'expedition_claim_rpc_unavailable' :
           eligible.length ? 'ready' : 'no_completed_expedition_task', active: true, redDot, rpcReady,
-        rows: tasks, eligible, signature: JSON.stringify(tasks.map(task => [task.id, task.state, task.progress]))
+        rows: tasks, eligible, signature: tasks.map(task => task.id+':'+task.state+':'+task.progress).join(',')
       };
     }
 
@@ -2299,7 +2299,7 @@ export function initialize() {
       return {
         ready: redDot && eligible.length > 0 && rpcReady, reason: !redDot ? 'red_dot_inactive' : !rpcReady ? 'expedition_milestone_rpc_unavailable' :
           eligible.length ? 'ready' : 'no_claimable_expedition_milestone', modelReady: true, active: true, redDot, rpcReady,
-        score, rows, eligible, signature: JSON.stringify([score, rows.map(row => [row.level, row.claimed])])
+        score, rows, eligible, signature: score+'|'+rows.map(row => row.level+':'+row.claimed).join(',')
       };
     }
 
@@ -2862,7 +2862,7 @@ export function initialize() {
       const m = W._Ba?._ze?._Ve?.ins;
       if (!m || typeof m.isFirst !== 'function' || typeof m.isFcOpenByType !== 'function' || typeof m.c_sendXunBao !== 'function') return null;
       const first = m.isFirst(type);
-      return { free: (first === true || first === 1) && m.isFcOpenByType(type) === true, signature: JSON.stringify([first, m.getValue?.(type), m.getNum?.(type), m.getTimes?.(type)]) };
+      return { free: (first === true || first === 1) && m.isFcOpenByType(type) === true, signature: first+'|'+m.getValue?.(type)+'|'+m.getNum?.(type)+'|'+m.getTimes?.(type) };
     }
     __esmLocal115 = treasureState;
 
@@ -5826,56 +5826,144 @@ export function initialize() {
       holy: { redId: 195, event: 5765, items: __captureESMFunction((__esmLocal332 = (() => W._Ba?._MT?.immortalsEquipSb?._Mtt?.ins?.getSmeltRank?.())), "items"), rpc: __captureESMFunction((__esmLocal333 = (() => W._Ba?._MT?.immortalsEquipSb?._xtt?.ins)), "rpc"), method: 'oneKeySmelt' },
       pet: { redId: 850, event: 6297, items: __captureESMFunction((__esmLocal334 = (() => W._Ba?._Ic?._aQ?.ins?.getAnmlFusions?.(850))), "items"), rpc: __captureESMFunction((__esmLocal335 = (() => W._Ba?._Ol?._C0n?.ins)), "rpc"), method: 'oneKeyResolve' }
     };
-    const smeltAckOwner = {}, smeltAckCallbacks = {};
+    const smeltAckOwner = {}, smeltAckCallbacks = {}, smeltAckRegistered = new Set();
     let smeltAckEventsReady = false;
+    // Native bag-change event 5078 carries the changed bag types
+    // (1 equip, 8 holy, 11 pet). Probe smelting ~1s after loot lands
+    // instead of waiting out the 30s scan; holy waits 2.1s because its
+    // native list rebuilds via Laya.timer.once(2000). Repeated events
+    // coalesce but never defer the probe past 5s from the first event.
+    function onBagChanged(types) {
+      if (!S.enabled) return;
+      const list = Array.isArray(types) ? types : null;
+      if (list && !list.some(t => t === 1 || t === 8 || t === 11)) return;
+      const now = Date.now();
+      const delay = !list || list.includes(8) ? 2100 : 1000;
+      const due = now + delay;
+      if (S.smeltProbeDueAt && S.smeltProbeDueAt > now) {
+        S.smeltProbeDueAt = Math.min(Math.max(S.smeltProbeDueAt, due), (S.smeltProbeFirstAt || now) + 5000);
+      } else {
+        S.smeltProbeDueAt = due; S.smeltProbeFirstAt = now;
+      }
+    }
     function installSmeltAckEvents() {
       if (smeltAckEventsReady) return true;
       const notify = W._Sa?.notify; if (typeof notify?.on !== 'function') return false;
-      try { for (const [key, spec] of Object.entries(smeltSpecs)) { const callback = __captureESMFunction((__esmLocal337 = (() => { S.smelt[key].ack++; })), "callback"); smeltAckCallbacks[key] = callback; notify.on(spec.event, smeltAckOwner, callback); } smeltAckEventsReady = true; return true; }
+      // Per-key registration: a throw mid-loop used to leave the earlier
+      // listeners installed but unrecorded, so the retry double-registered
+      // them (ack counted twice) and stop() never removed them.
+      try {
+        for (const [key, spec] of Object.entries(smeltSpecs)) {
+          if (smeltAckRegistered.has(key)) continue;
+          if (!smeltAckCallbacks[key]) smeltAckCallbacks[key] = __captureESMFunction((__esmLocal337 = (() => { S.smelt[key].ack++; S.smelt[key].ackAt = Date.now(); })), "callback");
+          notify.on(spec.event, smeltAckOwner, smeltAckCallbacks[key]);
+          smeltAckRegistered.add(key);
+        }
+        if (!smeltAckRegistered.has('bag')) {
+          notify.on(5078, smeltAckOwner, onBagChanged);
+          smeltAckRegistered.add('bag');
+        }
+        smeltAckEventsReady = true; return true;
+      }
       catch (e) { S.lastError = String(e); return false; }
     }
     __esmLocal336 = installSmeltAckEvents;
 
     function smeltState(key) {
-      const spec = smeltSpecs[key], list = spec?.items?.();
-      if (!spec || !Array.isArray(list)) return { ready: false, reason: 'waiting_smelt_list' };
-      // Smelt guard: never send the game's raw auto-selected list (live
-      // session saw Bậc 14 gear + thần thú items pre-selected). Guard absent
-      // => fail-closed, smelt nothing.
-      const guard = W.KVPV_SMELT_GUARD;
-      if (typeof guard?.filter !== 'function') return { ready: false, reason: 'smelt_guard_unavailable' };
-      const candidates = guard.filter(list).filter(__captureESMFunction((__esmLocal339 = (row => Array.isArray(row) && row[2] != null && Number.isFinite(Number(row[2])) &&
-        (key !== 'holy' || !(Array.isArray(row?.[4]?.[1]) && row[4][1].length > 0)))), ""));
-      const ids = [...new Set(candidates.map(__captureESMFunction((__esmLocal340 = (row => Number(row[2]))), "")))];
-      return { ready: ids.length > 0, reason: ids.length ? 'smelt_items_ready' : 'no_native_eligible_items', ids, signature: JSON.stringify(ids) };
+      const spec = smeltSpecs[key];
+      if (!spec) return { ready: false, reason: 'waiting_smelt_list' };
+      // Fail-closed on a throwing native getter/guard: this runs inside
+      // processPendingAcks, so an exception here used to abort the whole
+      // pending sweep (every later handler starved) and repeat each tick.
+      try {
+        const list = spec.items?.();
+        if (!Array.isArray(list)) return { ready: false, reason: 'waiting_smelt_list' };
+        // Smelt guard: never send the game's raw auto-selected list (live
+        // session saw Bậc 14 gear + thần thú items pre-selected). Guard absent
+        // => fail-closed, smelt nothing.
+        const guard = W.KVPV_SMELT_GUARD;
+        if (typeof guard?.filter !== 'function') return { ready: false, reason: 'smelt_guard_unavailable' };
+        const filtered = guard.filter(list);
+        if (!Array.isArray(filtered)) return { ready: false, reason: 'smelt_guard_error' };
+        const candidates = filtered.filter(__captureESMFunction((__esmLocal339 = (row => Array.isArray(row) && row[2] != null && Number.isFinite(Number(row[2])) &&
+          (key !== 'holy' || !(Array.isArray(row?.[4]?.[1]) && row[4][1].length > 0)))), ""));
+        const ids = [...new Set(candidates.map(__captureESMFunction((__esmLocal340 = (row => Number(row[2]))), "")))];
+        return { ready: ids.length > 0, reason: ids.length ? 'smelt_items_ready' : 'no_native_eligible_items', ids, signature: JSON.stringify(ids) };
+      } catch (e) { S.lastError = String(e); return { ready: false, reason: 'smelt_list_error' }; }
     }
     __esmLocal338 = smeltState;
+
+    // One smelt type at a time (waiting_other_smelt_ack), but the next type
+    // used to wait for the next 30s probe after an ACK that landed in ~1s,
+    // so clearing equip+holy+pet took up to ~90s. Chain the other types on
+    // the ACK tick instead; dispatchHoldReason keeps P3 yielding to
+    // event/daily/lease holds exactly like the 30s probe in tick().
+    function chainSmelt(except) {
+      if (!S.enabled || dispatchHoldReason()) return;
+      // Rotate after the finished type so a refilling equip list cannot
+      // starve pet on every chain (equip-first order always won).
+      const keys = Object.keys(S.smelt), start = keys.indexOf(except);
+      for (let i = 1; i <= keys.length; i++) {
+        const other = keys[(start + i) % keys.length];
+        if (other !== except && !S.smelt[other].pending) runSmelt(other);
+      }
+    }
 
     function runSmelt(key) {
       const T = S.smelt[key], spec = smeltSpecs[key]; if (!T || !spec) return;
       T.blocking = false;
       if (T.pending) {
-        const after = smeltState(key);
-        if (after.signature && after.signature !== T.pending.before) { T.pending = null; T.blocked = null; T.reason = 'server_inventory_acknowledged'; S.confirmed++; return; }
-        if (T.ack > T.pending.ackBefore) { T.blocked = { before: T.pending.before, at: T.pending.at }; T.pending = null; T.reason = 'server_ack_list_stale_no_retry'; S.confirmed++; return; }
-        if (Date.now() - T.pending.at > 25000) { T.blocked = { before: T.pending.before, at: T.pending.at }; T.pending = null; T.reason = 'ack_timeout_no_retry'; }
+        const after = smeltState(key), sentIds = T.pending.ids ?? [];
+        T.readyItems = Array.isArray(after.ids) ? after.ids.length : null; T.probedAt = Date.now();
+        // ACK = the sent UIDs are gone. Any signature change used to count,
+        // so a new drop joining the list cleared pending while the sent
+        // items were still there and the next probe re-sent them.
+        if (Array.isArray(after.ids) && sentIds.length && !sentIds.some(id => after.ids.includes(id))) {
+          T.pending = null; T.blocked = null; T.reason = 'server_inventory_acknowledged'; T.lastAckAt = Date.now(); S.confirmed++; chainSmelt(key); return;
+        }
+        if (T.ack > T.pending.ackBefore) {
+          // Native list caches lag the ACK: holy setSmeltRank rebuilds via
+          // Laya.timer.once(2000) after the bag change, equip _ztt rebuilds
+          // on bag update. Sent UIDs still listed <3s after the ACK event
+          // is refresh lag, not a stale/rejected batch — keep waiting
+          // instead of parking blocked and delaying the chain a probe cycle.
+          if (Date.now() - Number(T.ackAt || T.pending.at) < 3000 && Date.now() - T.pending.at <= 25000) {
+            T.blocking = true; T.reason = 'waiting_ack_list_refresh'; return;
+          }
+          T.blocked = { before: T.pending.before, ids: sentIds.slice(), at: T.pending.at }; T.pending = null; T.reason = 'server_ack_list_stale_no_retry'; T.lastAckAt = Date.now(); S.confirmed++; chainSmelt(key); return;
+        }
+        if (Date.now() - T.pending.at > 25000) { T.blocked = { before: T.pending.before, ids: sentIds.slice(), at: T.pending.at }; T.pending = null; T.reason = 'ack_timeout_no_retry'; chainSmelt(key); return; }
         else { T.blocking = true; T.reason = 'waiting_server_ack'; return; }
       }
       // Auto smelt (Abigail 2026-12-19): no red-dot gate. Eligible items
       // (through KVPV_SMELT_GUARD) smelt whenever safe, probed every 30s
       // from tick() as well as via the red-dot handlers.
       if (!S.enabled) { T.reason = 'disabled'; return; }
-      if (!safeContext()) { T.reason = 'waiting_safe_context'; return; }
-      if (Object.entries(S.smelt).some(__captureESMFunction((__esmLocal342 = (([other, task]) => other !== key && task.pending)), ""))) { T.reason = 'waiting_other_smelt_ack'; return; }
       installSmeltAckEvents();
       const state = smeltState(key);
-      if (T.blocked) { if (!state.signature || state.signature === T.blocked.before) { T.reason = 'ack_timeout_no_retry'; return; } T.blocked = null; }
+      // Cached for status()/redRemainingWork(): neither may probe native
+      // lists on their own (aggregator reads remainingWork as a light call).
+      T.readyItems = Array.isArray(state.ids) ? state.ids.length : null;
+      T.probeReason = state.reason; T.probedAt = Date.now();
+      if (!safeContext()) { T.reason = 'waiting_safe_context'; return; }
+      if (Object.entries(S.smelt).some(__captureESMFunction((__esmLocal342 = (([other, task]) => other !== key && task.pending)), ""))) { T.reason = 'waiting_other_smelt_ack'; return; }
+      // Blocked unparks only when the blocked UIDs themselves are gone (or
+      // expireBlocked's backoff/day expiry); a new item joining the list
+      // must not resurrect a no-retry batch.
+      if (T.blocked) {
+        const blockedIds = T.blocked.ids ?? [];
+        const cleared = Array.isArray(state.ids) && (blockedIds.length
+          ? !blockedIds.some(id => state.ids.includes(id))
+          : state.signature !== T.blocked.before);
+        if (!cleared) { T.reason = 'ack_timeout_no_retry'; return; }
+        T.blocked = null;
+      }
       if (!state.ready) { T.reason = state.reason; return; }
       if (Date.now() - T.lastSend < 2500) { T.blocking = true; T.reason = 'request_cooldown'; return; }
       const rpc = spec.rpc?.(); if (typeof rpc?.[spec.method] !== 'function') { T.reason = 'waiting_smelt_rpc'; return; }
       T.pending = { before: state.signature, ackBefore: T.ack, at: Date.now(), ids: state.ids.slice() }; T.lastSend = T.pending.at; T.blocking = true; T.reason = 'waiting_server_ack'; S.sent++;
       try { if (key === 'pet') rpc[spec.method]([state.ids]); else rpc[spec.method](state.ids); }
-      catch (e) { T.blocked = { before: state.signature, at: T.pending.at }; T.pending = null; T.blocking = false; T.reason = 'send_error_no_retry'; S.lastError = String(e); }
+      catch (e) { T.blocked = { before: state.signature, ids: state.ids.slice(), at: T.pending.at }; T.pending = null; T.blocking = false; T.reason = 'send_error_no_retry'; S.lastError = String(e); chainSmelt(key); }
     }
     __esmLocal341 = runSmelt;
 
@@ -6578,68 +6666,97 @@ export function initialize() {
     // the 10s model scan (inspectRed stays debounced) or new dispatch.
     // New-work continuations (bulk-bless, chain placement, mail sweep,
     // navigator UI, daily red-dot tasks) stay in tick() after the holds.
-    function processPendingAcks(tickAt) {
-      inspectRed();
-      expireBlocked(tickAt);
-      if (S.expedition.pending && tickAt - S.expedition.lastAckProbeAt >= 250) {
-        S.expedition.lastAckProbeAt = tickAt;
-        runExpeditionTasks(S.expedition.pending.redId);
+    // Baseline tự động hoá toàn bộ: one throwing pending handler must not
+    // starve every later handler's ACK (the sweep repeats at 1s, so a
+    // single bad native getter used to wedge all pending work until a
+    // human reloaded). Isolate each step; a pending whose own timeout
+    // logic is unreachable because the handler keeps throwing is parked
+    // by backstop after 90s (longest in-handler pending timeout is 45s)
+    // into blocked/backoff, so it self-recovers via expireBlocked.
+    const pendingErrorAt = new Map();
+    function pendingStep(name, task, fn) {
+      try { fn(); }
+      catch (e) {
+        S.lastError = String(e?.stack ?? e);
+        const now = Date.now();
+        if (now - (pendingErrorAt.get(name) || 0) >= 60000) {
+          pendingErrorAt.set(name, now);
+          recordHealthEvent('pending_step_error', { step: name, error: S.lastError.slice(0, 300) });
+        }
+        const pending = task?.pending;
+        if (pending && typeof pending === 'object' && !(pending instanceof Set) && !(pending instanceof Map) &&
+            Number.isFinite(Number(pending.at)) && now - Number(pending.at) > 90000) {
+          // Park into each task's own blocked store shape (object/Map/Set).
+          if (task.blocked instanceof Set) { if (pending.id != null) task.blocked.add(pending.id + '/' + (pending.uid ?? '')); }
+          else if (task.blocked instanceof Map) { if (pending.recipe?.id != null) task.blocked.set(pending.recipe.id, pending.recipe.signature); }
+          else if (!task.blocked) task.blocked = { before: pending.before, ids: pending.ids?.slice?.(), redId: pending.redId, kind: pending.kind, at: pending.at };
+          task.pending = null;
+          if ('blocking' in task) task.blocking = false;
+          task.reason = 'pending_error_timeout_no_retry';
+          restoreBulkBless(task);
+          recordHealthEvent('pending_error_parked', { step: name, ageMs: now - Number(pending.at) });
+        }
       }
-      if (S.expeditionMilestone.pending) runExpeditionMilestone();
-      if (S.quanHung.pending) runQuanHung();
-      if (S.tombGear.pending) runTombGear();
-      if (S.xianwei.pending) runXianwei();
-      if (S.gearStrength.pending) runGearStrength();
-      if (S.soulStone.pending) runSoulStone();
-      if (S.soulForge.pending) runSoulForge();
-      if (S.inventoryUse.pending) runInventoryUse();
-      for (const key of Object.keys(S.smelt)) if (S.smelt[key].pending) runSmelt(key);
-      if (S.compose.pending) runCompose(S.compose.pending.kind);
-      if (S.frontline.pending || [21, 68].includes(frontlineScene())) runFrontline();
-      if (S.tombBoss.pending || S.tombBoss.blocking) runTombBoss();
-      if (S.treasureFree.pending) runTreasureFree(S.treasureFree.pending.redId);
-      if (S.weeklyWelfare.pending) runWeekWelfare();
-      if (S.jiuXiaoLing.pending) runJiuXiaoLing(S.jiuXiaoLing.pending.redId);
-      if (S.weekendConsume.pending) runWeekendConsume();
-      if (S.dailyCheckin.pending) runDailyCheckin();
-      if (S.loginAwards.pending) runLoginAwards(S.loginAwards.pending.redId);
-      if (S.marriage.pending) runMarriage(S.marriage.pending.redId);
-      if (S.phucOa.pending) runPhucOa(S.phucOa.pending.redId);
-      if (S.coBao.pending) runCoBao(S.coBao.pending.redId);
-      if (S.onlineReward.pending || (S.enabled && owned())) runOnlineReward();
-      if (S.dailyMonster.pending) runDailyMonster();
-      for (const name of freeClaimNames) if (S[name].pending) runFreeClaim(name);
-      if (S.adventure.blocking && S.adventure.pending?.size > 0) runAdventure();
-      if (S.payTurntableReward.pending) runPayTurntableReward();
-      if (S.happyFrenzy.pending) runHappyFrenzy();
-      if (S.mail.pending) runMail();
-      if (S.maThan.pending) runMaThan();
-      if (S.xianfu.pending?.redId === 84) runXianfuTasks();
-      else if (S.xianfu.pending) runXianfu(S.xianfu.pending.redId);
-      if (S.xianfuAppearance.pending) runXianfuAppearance(S.xianfuAppearance.pending.redId);
-      if (S.weaponIllusion.pending) runWeaponIllusion(S.weaponIllusion.pending.redId);
-      if (S.appearanceIllusion.pending) runAppearanceIllusion(S.appearanceIllusion.pending.kind, S.appearanceIllusion.pending.redId);
-      if (S.thanhVanMeditation.pending) runThanhVanMeditation(S.thanhVanMeditation.pending.redId);
-      if (S.mount.pending) runMount(S.mount.pending.redId);
-      if (S.linhThu.pending) runLinhThu(S.linhThu.pending.redId);
-      if (S.tienThe.pending) runTienThe();
-      if (S.tienDan.pending) runTienDan();
-      if (S.runeResolve.pending) runRuneResolve();
-      if (S.weaponSoul.pending) runWeaponSoul();
-      if (S.wingSoul.pending) runWingSoul();
-      if (S.cloakSoul.pending) runCloakSoul();
-      if (S.fashionSoul.pending) runAppearanceSoul('fashion');
-      if (S.armSoul.pending) runAppearanceSoul('arm');
-      if (S.bloodline.pending) runMoshen(657);
-      if (S.soulEating.pending) runMoshen(656);
-      if (S.transform.pending) runTransform();
-      if (S.thanThuStrength.pending) runThanThuStrength();
-      if (S.magicQuick.pending) runMagicQuick();
-      if (S.faBaoQuick.pending) runFaBaoQuick();
-      observeSvip();
-      try { if ((__getKVPV11()?.statusLite?.()??__getKVPV11()?.status?.())?.pending === true) __getKVPV11()?.sync?.(); } catch (e) { S.lastError = String(e); }
     }
 
+    function processPendingAcks(tickAt) {
+      pendingStep('inspectRed', null, () => inspectRed());
+      pendingStep('expireBlocked', null, () => expireBlocked(tickAt));
+      pendingStep('expedition', S.expedition, () => { if (S.expedition.pending && tickAt - S.expedition.lastAckProbeAt >= 250) { S.expedition.lastAckProbeAt = tickAt; runExpeditionTasks(S.expedition.pending.redId); } });
+      if (S.expeditionMilestone.pending) pendingStep('expeditionMilestone', S.expeditionMilestone, () => runExpeditionMilestone());
+      if (S.quanHung.pending) pendingStep('quanHung', S.quanHung, () => runQuanHung());
+      if (S.tombGear.pending) pendingStep('tombGear', S.tombGear, () => runTombGear());
+      if (S.xianwei.pending) pendingStep('xianwei', S.xianwei, () => runXianwei());
+      if (S.gearStrength.pending) pendingStep('gearStrength', S.gearStrength, () => runGearStrength());
+      if (S.soulStone.pending) pendingStep('soulStone', S.soulStone, () => runSoulStone());
+      if (S.soulForge.pending) pendingStep('soulForge', S.soulForge, () => runSoulForge());
+      if (S.inventoryUse.pending) pendingStep('inventoryUse', S.inventoryUse, () => runInventoryUse());
+      for (const key of Object.keys(S.smelt)) if (S.smelt[key].pending) pendingStep('smelt_' + key, S.smelt[key], () => runSmelt(key));
+      if (S.compose.pending) pendingStep('compose', S.compose, () => runCompose(S.compose.pending.kind));
+      if (S.frontline.pending || [21, 68].includes(frontlineScene())) pendingStep('frontline', S.frontline, () => runFrontline());
+      if (S.tombBoss.pending || S.tombBoss.blocking) pendingStep('tombBoss', S.tombBoss, () => runTombBoss());
+      if (S.treasureFree.pending) pendingStep('treasureFree', S.treasureFree, () => runTreasureFree(S.treasureFree.pending.redId));
+      if (S.weeklyWelfare.pending) pendingStep('weeklyWelfare', S.weeklyWelfare, () => runWeekWelfare());
+      if (S.jiuXiaoLing.pending) pendingStep('jiuXiaoLing', S.jiuXiaoLing, () => runJiuXiaoLing(S.jiuXiaoLing.pending.redId));
+      if (S.weekendConsume.pending) pendingStep('weekendConsume', S.weekendConsume, () => runWeekendConsume());
+      if (S.dailyCheckin.pending) pendingStep('dailyCheckin', S.dailyCheckin, () => runDailyCheckin());
+      if (S.loginAwards.pending) pendingStep('loginAwards', S.loginAwards, () => runLoginAwards(S.loginAwards.pending.redId));
+      if (S.marriage.pending) pendingStep('marriage', S.marriage, () => runMarriage(S.marriage.pending.redId));
+      if (S.phucOa.pending) pendingStep('phucOa', S.phucOa, () => runPhucOa(S.phucOa.pending.redId));
+      if (S.coBao.pending) pendingStep('coBao', S.coBao, () => runCoBao(S.coBao.pending.redId));
+      if (S.onlineReward.pending || (S.enabled && owned())) pendingStep('onlineReward', S.onlineReward, () => runOnlineReward());
+      if (S.dailyMonster.pending) pendingStep('dailyMonster', S.dailyMonster, () => runDailyMonster());
+      for (const name of freeClaimNames) if (S[name].pending) pendingStep(name, S[name], () => runFreeClaim(name));
+      if (S.adventure.blocking && S.adventure.pending?.size > 0) pendingStep('adventure', S.adventure, () => runAdventure());
+      if (S.payTurntableReward.pending) pendingStep('payTurntableReward', S.payTurntableReward, () => runPayTurntableReward());
+      if (S.happyFrenzy.pending) pendingStep('happyFrenzy', S.happyFrenzy, () => runHappyFrenzy());
+      if (S.mail.pending) pendingStep('mail', S.mail, () => runMail());
+      if (S.maThan.pending) pendingStep('maThan', S.maThan, () => runMaThan());
+      if (S.xianfu.pending?.redId === 84) pendingStep('xianfu', S.xianfu, () => runXianfuTasks());
+      else if (S.xianfu.pending) pendingStep('xianfu', S.xianfu, () => runXianfu(S.xianfu.pending.redId));
+      if (S.xianfuAppearance.pending) pendingStep('xianfuAppearance', S.xianfuAppearance, () => runXianfuAppearance(S.xianfuAppearance.pending.redId));
+      if (S.weaponIllusion.pending) pendingStep('weaponIllusion', S.weaponIllusion, () => runWeaponIllusion(S.weaponIllusion.pending.redId));
+      if (S.appearanceIllusion.pending) pendingStep('appearanceIllusion', S.appearanceIllusion, () => runAppearanceIllusion(S.appearanceIllusion.pending.kind, S.appearanceIllusion.pending.redId));
+      if (S.thanhVanMeditation.pending) pendingStep('thanhVanMeditation', S.thanhVanMeditation, () => runThanhVanMeditation(S.thanhVanMeditation.pending.redId));
+      if (S.mount.pending) pendingStep('mount', S.mount, () => runMount(S.mount.pending.redId));
+      if (S.linhThu.pending) pendingStep('linhThu', S.linhThu, () => runLinhThu(S.linhThu.pending.redId));
+      if (S.tienThe.pending) pendingStep('tienThe', S.tienThe, () => runTienThe());
+      if (S.tienDan.pending) pendingStep('tienDan', S.tienDan, () => runTienDan());
+      if (S.runeResolve.pending) pendingStep('runeResolve', S.runeResolve, () => runRuneResolve());
+      if (S.weaponSoul.pending) pendingStep('weaponSoul', S.weaponSoul, () => runWeaponSoul());
+      if (S.wingSoul.pending) pendingStep('wingSoul', S.wingSoul, () => runWingSoul());
+      if (S.cloakSoul.pending) pendingStep('cloakSoul', S.cloakSoul, () => runCloakSoul());
+      if (S.fashionSoul.pending) pendingStep('fashionSoul', S.fashionSoul, () => runAppearanceSoul('fashion'));
+      if (S.armSoul.pending) pendingStep('armSoul', S.armSoul, () => runAppearanceSoul('arm'));
+      if (S.bloodline.pending) pendingStep('bloodline', S.bloodline, () => runMoshen(657));
+      if (S.soulEating.pending) pendingStep('soulEating', S.soulEating, () => runMoshen(656));
+      if (S.transform.pending) pendingStep('transform', S.transform, () => runTransform());
+      if (S.thanThuStrength.pending) pendingStep('thanThuStrength', S.thanThuStrength, () => runThanThuStrength());
+      if (S.magicQuick.pending) pendingStep('magicQuick', S.magicQuick, () => runMagicQuick());
+      if (S.faBaoQuick.pending) pendingStep('faBaoQuick', S.faBaoQuick, () => runFaBaoQuick());
+      pendingStep('observeSvip', null, () => observeSvip());
+      try { if ((__getKVPV11()?.statusLite?.()??__getKVPV11()?.status?.())?.pending === true) __getKVPV11()?.sync?.(); } catch (e) { S.lastError = String(e); }
+    }
     // Shared dispatch gate for the 10s tick and the ACK-chain continuation:
     // night window, Tiên Tôn, Đua Thuyền Rồng 15:00-15:30 (75 owns the team;
     // red-dot team-creating handlers must not delay the race), daily/event
@@ -6672,6 +6789,11 @@ export function initialize() {
       try {
         const confirmedBefore = S.confirmed;
         processPendingAcks(Date.now());
+        if (S.smeltProbeDueAt && Date.now() >= S.smeltProbeDueAt && !dispatchHoldReason()) {
+          S.smeltProbeDueAt = 0; S.smeltProbeFirstAt = 0;
+          S.lastSmeltProbeAt = Date.now();
+          for (const key of Object.keys(S.smelt)) if (!S.smelt[key].pending) runSmelt(key);
+        }
         // ACK-chain smoothness: a confirmed step used to wait for the next
         // 10s dispatch tick even though handler cooldowns are ~0.7-2.5s.
         // Dispatch the next step on this 1s tick instead (handlers still
@@ -6713,7 +6835,7 @@ export function initialize() {
         inspectRed(true);
         syncBuiltInHandlers();
         if (tickAt - (S.lastSmeltProbeAt || 0) >= 30000) {
-          S.lastSmeltProbeAt = tickAt;
+          S.lastSmeltProbeAt = tickAt; S.smeltProbeDueAt = 0; S.smeltProbeFirstAt = 0;
           for (const key of Object.keys(S.smelt)) if (!S.smelt[key].pending) runSmelt(key);
         }
         if (!S.inventoryUse.pending && tickAt - S.inventoryUse.lastBagFullProbeAt >= 1000 && clonePropBagFull() && !api.isActive(118)) {
@@ -6785,7 +6907,8 @@ export function initialize() {
       if (S.pendingTimer !== null) (__getKVPV14()?.timers?.clearInterval ?? W.clearInterval)(S.pendingTimer);
       if (watchdogTimer !== null) { (__getKVPV14()?.timers?.clearInterval ?? W.clearInterval)(watchdogTimer); watchdogTimer = null; }
       if (S.xianfu.watcher) { try { W._Sa?.notify?.off?.(5410, S.xianfu, S.xianfu.ackOk); W._Sa?.notify?.off?.(5411, S.xianfu, S.xianfu.ackErr); } catch { } S.xianfu.watcher = false; S.xianfu.ackOk = S.xianfu.ackErr = null; }
-      if (smeltAckEventsReady) { for (const [key, spec] of Object.entries(smeltSpecs)) { try { W._Sa?.notify?.off?.(spec.event, smeltAckOwner, smeltAckCallbacks[key]); } catch { } } smeltAckEventsReady = false; }
+      if (smeltAckRegistered.size) { for (const key of smeltAckRegistered) { try { if (key === 'bag') W._Sa?.notify?.off?.(5078, smeltAckOwner, onBagChanged); else W._Sa?.notify?.off?.(smeltSpecs[key].event, smeltAckOwner, smeltAckCallbacks[key]); } catch { } } smeltAckRegistered.clear(); smeltAckEventsReady = false; }
+      S.smeltProbeDueAt = 0; S.smeltProbeFirstAt = 0;
       if (composeAckCallback) { try { W._Sa?.notify?.off?.(5225, composeAckOwner, composeAckCallback); } catch { } composeAckCallback = null; composeAckOwner = null; }
       S.timer = null; S.stageTimer = null; S.pendingTimer = null; S.stageReason = 'stopped';
     }
@@ -7188,6 +7311,23 @@ export function initialize() {
         else if (RW_NOT_AUTOMATED.test(text)) items.push(rwItem(id, label, 'excluded', 'not_automated_recorded', owner));
         else items.push(rwItem(id, label, 'unknown', 'spend_unclassified', owner));
       }
+      // Auto-smelt slice: dung luyện runs without a lit red dot, so the
+      // quest-first aggregator otherwise never sees ready items. Cached
+      // probe data only (no native list reads here). Ready/blocked work is
+      // deferred to the next probe/backoff expiry instead of actionable,
+      // so a guard-held or unsafe-context bag cannot block far-ring entry
+      // forever; an in-flight ACK is actionable until it lands (<=25s).
+      if (S.enabled && gate.manualOff !== true && !gate.unknownReason) {
+        const nextProbeAt = Math.max(now, Number(S.lastSmeltProbeAt || 0) + 30000);
+        for (const [key, task] of Object.entries(S.smelt)) {
+          const label = { equip: 'Dung luyện trang bị', holy: 'Dung luyện thánh trang', pet: 'Dung luyện thần thú' }[key];
+          if (task.pending) items.push(rwItem('smelt_' + key, label, 'actionable', 'waiting_smelt_ack', 'red_dot', Number(task.pending.at || now) + 25000));
+          else if (task.blocked) items.push(rwItem('smelt_' + key, label, 'deferred', 'smelt_blocked_no_retry', 'red_dot', Math.max(nextProbeAt, Number(task.blocked.at || now) + blockedTtlMs)));
+          else if (Number(task.readyItems) > 0) items.push(rwItem('smelt_' + key, label, 'deferred', 'smelt_items_ready_' + task.readyItems, 'red_dot', nextProbeAt));
+          else if (task.probeReason === 'smelt_guard_unavailable' || task.probeReason === 'smelt_guard_error' || task.probeReason === 'smelt_list_error')
+            items.push(rwItem('smelt_' + key, label, 'deferred', task.probeReason, 'red_dot', now + RW_RECHECK_MS));
+        }
+      }
       // at is the last scan attempt (redAt) so the aggregator's own
       // age>ttlMs check also lands on stale_red_dot; a failed scan keeps
       // redAt fresh, so redScanReady carries that failure as unknown.
@@ -7507,7 +7647,13 @@ export function initialize() {
         soulStone: { reason: S.soulStone.reason, pending: !!S.soulStone.pending, blocked: !!S.soulStone.blocked, probe: (__captureESMFunction((__esmLocal492 = (() => { const p = soulStoneState(); return { ready: p.ready, reason: p.reason, choice: p.choice }; })), ""))() },
         soulForge: { reason: S.soulForge.reason, pending: !!S.soulForge.pending, blocked: !!S.soulForge.blocked, probe: (__captureESMFunction((__esmLocal493 = (() => { const p = soulForgeState(); return { ready: p.ready, reason: p.reason, choice: p.choice }; })), ""))() },
         inventoryUse: { reason: S.inventoryUse.reason, pending: !!S.inventoryUse.pending, blocking: S.inventoryUse.blocking, used: S.inventoryUse.used, skipped: S.inventoryUse.skipped, probe: S.inventoryUse.probe ?? null },
-        smelt: Object.fromEntries(Object.entries(S.smelt).map(__captureESMFunction((__esmLocal494 = (([key, task]) => [key, { reason: task.reason, pending: !!task.pending, blocking: task.blocking, ack: task.ack, items: task.pending?.ids?.length ?? 0 }])), ""))),
+        smelt: Object.fromEntries(Object.entries(S.smelt).map(__captureESMFunction((__esmLocal494 = (([key, task]) => [key, {
+          reason: task.reason, pending: !!task.pending, blocking: task.blocking, ack: task.ack,
+          items: task.pending?.ids?.length ?? 0, readyItems: task.readyItems ?? null,
+          blocked: !!task.blocked, blockedItems: task.blocked?.ids?.length ?? 0,
+          probeReason: task.probeReason ?? null, lastAckAt: task.lastAckAt ?? null,
+          nextProbeInMs: Math.max(0, Number(S.lastSmeltProbeAt || 0) + 30000 - Date.now())
+        }])), ""))),
         compose: { reason: S.compose.reason, pending: !!S.compose.pending, blocking: S.compose.blocking, ack: S.compose.ack, confirmed: S.compose.confirmed, failed: S.compose.failed, blockedUntil: S.compose.blockedUntil, probe: S.compose.probe },
         tombGear: { reason: S.tombGear.reason, pending: !!S.tombGear.pending, blocked: !!S.tombGear.blocked, probe: (__captureESMFunction((__esmLocal495 = (() => { const p = tombGearState(); return { ready: p.ready, reason: p.reason, stage: p.stage, choice: p.choice }; })), ""))() },
         cloakSoul: { reason: S.cloakSoul.reason, pending: !!S.cloakSoul.pending, blocked: !!S.cloakSoul.blocked },
