@@ -61,7 +61,7 @@ const MODULE_TIERS = Object.freeze({
     '00-account-policy.js','00-boss-recovery.js','00-bot-manager.js','00-daily-clock.js',
     '00-far-scope.js','00-manual-entry-policy.js','00-material-reserve.js','00-preflight.js',
     '00-skill-async-observer.js','00-skill-pacing.js','00-spending-policy.js','00-thienquan-scope.js',
-    '00-tq-basic-profile.js','01-parallel-actions.js','01-quest-priority.js','01-red-dot-module.js','02-scene.js','03-daily-core.js','06-range.js',
+    '00-tq-basic-profile.js','01-parallel-actions.js','01-quest-priority.js','02-scene.js','03-daily-core.js','06-range.js',
     '07-hitrun-compat.js','07-tuyet-hoc.js','08-range-evidence.js','09-combat-engine.js',
     '09-modes.js','09-range-keeper310.js','09-tq-ma-than.js','11-auto-tianquan.js',
     '12-basic-outside.js','13-transform-skills.js','16-phu-van-th.js','17-linh-lung-th.js','20-daily-trial.js',
@@ -90,6 +90,9 @@ const MODULE_TIERS = Object.freeze({
     '62-resume-stage.js',
   ]),
   3: Object.freeze([
+    // Red-dot demoted to P3 (Abigail 2026-12-19): its scan/dispatch load
+    // was causing lag; daily/quest/cast work outranks it now.
+    '01-red-dot-module.js',
     '00-boss-session.js','00-combat-metrics.js','00-territory-loot.js','10-experimental-boost.js',
     '19-account-features.js','21-quick-use.js','26-fabao-fast.js','27-craft-low.js',
     '28-appearance-auto.js','29-quest-goals.js','30-tienvi-goals.js',

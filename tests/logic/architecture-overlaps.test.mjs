@@ -118,10 +118,10 @@ test('bot-manager lease: resource whitelist + generation fencing', async () => {
   const api = globalThis.KVPV_BOT_MANAGER;
   assert.equal(api.acquire('ui-typo', '01-red-dot-module.js').ok, false, 'unknown resource rejected, not created');
   assert.equal(api.canRun('01-red-dot-module.js', 'ui-typo').ok, false);
-  const first = api.acquire('ui', '01-red-dot-module.js', 2500);
+  const first = api.acquire('ui', '01-quest-priority.js', 2500);
   assert.equal(first.ok, true);
   assert.equal(api.acquire('ui', '01-parallel-actions.js', 2500).ok, false, 'same rank first-come');
-  api.release('ui', '01-red-dot-module.js');
+  api.release('ui', '01-quest-priority.js');
   const second = api.acquire('ui', '01-parallel-actions.js', 2500);
   assert.equal(second.ok, true);
   assert.ok(second.generation > first.generation, 'generation increases so preemption is detectable');

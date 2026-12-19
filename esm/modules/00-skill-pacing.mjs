@@ -171,7 +171,8 @@ const orbit={timer:null,moves:0,totalMoves:0,skipped:0,lastAt:0,lastPoint:null,r
 // Cast-rate window: answers "how fast is it actually going" without the user
 // having to diff two snapshots by hand.
 const MA_RATE_WINDOW_MS=10000;
-function maSkip(key,reason=key){orbit.skipped++;if(orbit.skips[key]!=null)orbit.skips[key]++;orbit.reason=reason;return maStatus();}
+function maLite(){return {enabled:ma.enabled,reason:orbit.reason,active:orbit.timer!=null};}
+function maSkip(key,reason=key){orbit.skipped++;if(orbit.skips[key]!=null)orbit.skips[key]++;orbit.reason=reason;return maLite();}
 // The orbit only drives movement while the range controller leases it. Without
 // a fresh lease another controller (native HitRun / Tru Tien chase / dungeon
 // finish approach) owns movement and the orbit must stay completely passive.
@@ -783,9 +784,9 @@ function maConfigure(config={}){
   orbit.stillPoint=null;orbit.stillSamples=0;
   if(wasActive)maStopOrbit('reconfigured');
   if(ma.enabled)maStartOrbit();else maStopOrbit('disabled');
-  return maStatus();
+  return maLite();
 }
-function maHold(){ma.holds++;return maStatus();}
+function maHold(){ma.holds++;return maLite();}
 function maCast(){
   ma.castsWhileMoving++;
   const now=Date.now();
@@ -800,19 +801,19 @@ function maCast(){
     const bucket=maSpotBucket(spots.key,spots.sectorCount),entry=bucket.sectors[spots.sector];
     if(entry){entry.casts++;entry.lastAt=now;}
   }
-  return maStatus();
+  return maLite();
 }
 // Called from the server damage broadcast (Trts -> 1012). This is the only
 // trustworthy damage number, so the spot map is built from it.
 function maRecordDamage(amount){
   const value=Number(amount);
-  if(!smart.enabled||!Number.isFinite(value)||value<=0||!spots.key)return maStatus();
+  if(!smart.enabled||!Number.isFinite(value)||value<=0||!spots.key)return maLite();
   const now=Date.now();
   const sector=now-spots.lastCastAt<=2000&&spots.lastCastSector>=0?spots.lastCastSector:spots.sector;
-  if(sector<0)return maStatus();
+  if(sector<0)return maLite();
   const bucket=maSpotBucket(spots.key,spots.sectorCount),entry=bucket.sectors[sector];
   if(entry){entry.damage+=value;entry.hits++;entry.lastAt=now;}
-  return maStatus();
+  return maLite();
 }
 function maSpotsStatus(){
   const bucket=spots.bucketKey?spots.map.get(spots.bucketKey):null;
