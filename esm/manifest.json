@@ -3,6 +3,7 @@
   "entry": "index.mjs",
   "initializedModules": [
     "00-bot-manager.js",
+    "00-native-adapter.js",
     "00-boss-recovery.js",
     "00-boss-session.js",
     "00-preflight.js",
@@ -125,8 +126,8 @@
     "93-freeze-heal.js"
   ],
   "counts": {
-    "apiFunctions": 902,
-    "sourceFunctions": 6737,
+    "apiFunctions": 907,
+    "sourceFunctions": 6748,
     "unsupportedFunctions": 0
   },
   "modules": [
@@ -52833,6 +52834,71 @@
       ],
       "functions": [],
       "localFunctions": [],
+      "unsupportedFunctions": []
+    },
+    {
+      "name": "00-native-adapter.js",
+      "module": "./modules/00-native-adapter.mjs",
+      "apis": [
+        "KVPV_NATIVE"
+      ],
+      "functions": [
+        "call_KVPV_NATIVE_user",
+        "call_KVPV_NATIVE_scene",
+        "call_KVPV_NATIVE_panelManager",
+        "call_KVPV_NATIVE_selectorRows",
+        "call_KVPV_NATIVE_status"
+      ],
+      "localFunctions": [
+        {
+          "name": "anonymous",
+          "binding": "__esmLocal0",
+          "exported": "local_anonymous_1",
+          "kind": "arrow",
+          "line": 1,
+          "column": 1
+        },
+        {
+          "name": "user",
+          "binding": "__esmLocal1",
+          "exported": "local_user_1",
+          "kind": "arrow",
+          "line": 1,
+          "column": 1
+        },
+        {
+          "name": "scene",
+          "binding": "__esmLocal2",
+          "exported": "local_scene_2",
+          "kind": "arrow",
+          "line": 1,
+          "column": 1
+        },
+        {
+          "name": "panelManager",
+          "binding": "__esmLocal3",
+          "exported": "local_panelManager_3",
+          "kind": "arrow",
+          "line": 1,
+          "column": 1
+        },
+        {
+          "name": "selectorRows",
+          "binding": "__esmLocal4",
+          "exported": "local_selectorRows_4",
+          "kind": "arrow",
+          "line": 1,
+          "column": 1
+        },
+        {
+          "name": "status",
+          "binding": "__esmLocal5",
+          "exported": "local_status_5",
+          "kind": "arrow",
+          "line": 1,
+          "column": 1
+        }
+      ],
       "unsupportedFunctions": []
     }
   ]
