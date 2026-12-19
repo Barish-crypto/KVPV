@@ -2582,20 +2582,22 @@ export function initialize() {
         };
       }
       if (redId === 636) {
-        const ids = feed?.getAllSkillId?.() || [], choices = [];
+        const ids = feed?.getAllSkillId?.() || [], choices = [], sigRows = [];
         for (const raw of ids) {
           const id = Number(raw), level = Number(m.getFeedSkillLvById?.(id) || 0), required = feed?.getAllCanUpLvBySkillid?.(id)?.[level], skillId = id * 10000 + level;
+          sigRows.push([id, level]);
           if (Number.isFinite(required) && Number(m.feedLevel) >= required && W._ft?._nY?.ins?.getCfgById?.(skillId + 1)) choices.push({ id, level, skillId, required });
         }
-        return { ready: api.isActive(636) && choices.length > 0, reason: choices.length ? 'ready' : 'no_feed_skill_ready', choices, signature: JSON.stringify([Number(m.feedLevel), ids.map(__captureESMFunction((__esmLocal50 = (id => [Number(id), Number(m.getFeedSkillLvById?.(id) || 0)])), ""))]), resourceSignature: JSON.stringify([Number(m.feedLevel)]) };
+        return { ready: api.isActive(636) && choices.length > 0, reason: choices.length ? 'ready' : 'no_feed_skill_ready', choices, signature: JSON.stringify([Number(m.feedLevel), sigRows]), resourceSignature: JSON.stringify([Number(m.feedLevel)]) };
       }
       if (redId === 637) {
-        const ids = magic?.getShowids?.() || [], choices = [];
+        const ids = magic?.getShowids?.() || [], choices = [], sigRows = [], resRows = [];
         for (const raw of ids) {
           const id = Number(raw), level = Number(m.getShowidsInfo?.(id)?.[1] || 0), cfg = magic?.getCfgByIdAndLv?.(id, level), cost = cfg?.[2]?.[0], item = Number(cost?.[0]), need = Number(cost?.[1]), have = xianfuAppearanceCount(item), vipNeed = Number(W._et?.getSvipLimit?.(item) || 0), vip = Number(W._Ba?._ke?._Le?.instance?.curSvipLv || 0);
+          sigRows.push([id, level]); resRows.push([Number(cost?.[0]), have]);
           if (cfg && Number.isSafeInteger(item) && item > 0 && need > 0 && have >= need && vip >= vipNeed) choices.push({ id, level, item, need, have, vipNeed });
         }
-        return { ready: api.isActive(637) && choices.length > 0, reason: choices.length ? 'ready' : 'no_illusion_upgrade_ready', choices, signature: JSON.stringify(ids.map(__captureESMFunction((__esmLocal51 = (id => [Number(id), Number(m.getShowidsInfo?.(Number(id))?.[1] || 0)])), ""))), resourceSignature: JSON.stringify(ids.map(__captureESMFunction((__esmLocal52 = (id => { const level = Number(m.getShowidsInfo?.(Number(id))?.[1] || 0), cost = magic?.getCfgByIdAndLv?.(Number(id), level)?.[2]?.[0]; return [Number(cost?.[0]), xianfuAppearanceCount(cost?.[0])]; })), ""))) };
+        return { ready: api.isActive(637) && choices.length > 0, reason: choices.length ? 'ready' : 'no_illusion_upgrade_ready', choices, signature: JSON.stringify(sigRows), resourceSignature: JSON.stringify(resRows) };
       }
       if (redId === 638) {
         const choices = [], sigRows = [], resRows = [];
