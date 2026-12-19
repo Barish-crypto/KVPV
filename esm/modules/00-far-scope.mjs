@@ -70,6 +70,12 @@ export function initialize(){
 (__captureESMFunction((__esmLocal0=(() => {
 
   const W=window;
+  // Hot-reload opt-in stash: user/profile choices (melee standoff off,
+  // TQ focus, anyMap) must survive re-initialize instead of silently
+  // re-enabling themselves (lane9 backlog). Mutated live by configure/
+  // setAnyMap; a fresh tab has no stash and gets defaults.
+  const farStateFresh=!(W.__KVPV_FAR_STATE_V1&&typeof W.__KVPV_FAR_STATE_V1==='object');
+  const farState=farStateFresh?(W.__KVPV_FAR_STATE_V1={}):W.__KVPV_FAR_STATE_V1;
   function genericBoss(){return null;}
 __esmLocal1=genericBoss;
 
@@ -91,7 +97,7 @@ __esmLocal1=genericBoss;
 
     const run=(__getKVPV1()?.statusLite?.()??__getKVPV1()?.status?.(false));
 
-    const floors=[run?.pendingFloor,progress+1,progress].map(Number).filter(__captureESMFunction((__esmLocal3=(n=>Number.isSafeInteger(n)&&n>0)),""));
+    const floors=[run?.pendingFloor,progress+1,progress].map(Number).filter(__captureESMFunction((__esmLocal3=(n=>Number.isSafeInteger(n)&&n>0&&n<=500)),""));
 
     let floor=null;
 
@@ -103,14 +109,16 @@ __esmLocal1=genericBoss;
     if(floor===null&&current>0&&(entry?.isInMission===true||W._Ba?._$a?.SceneUtil?.isCommonScene===false)){
       const ins=W._ft?._u$?.ins;
       const max=Number(ins?.maxLv);
-      const upper=Number.isSafeInteger(max)&&max>0?Math.min(max,500):Math.max(80,...floors);
+      const upper=Number.isSafeInteger(max)&&max>0?Math.min(max,500):Math.min(500,Math.max(80,...floors));
       // Rebuild only when the config instance or the scanned range changes, so a
       // reload/new maxLv cannot serve a stale scene->floor answer. Ascending
       // order with "first wins" reproduces the original first-match scan.
       if(towerIndexIns!==ins||towerIndexUpper!==upper){
         const map=new Map();
         for(let n=1;n<=upper;n++){
-          const sce=Number(ins?.getCfgByLv?.(n)?.[0]);
+          // One throwing floor config must not abort the rebuild: the
+          // index would stay unassigned and every tower() call rescanned.
+          let sce;try{sce=Number(ins?.getCfgByLv?.(n)?.[0]);}catch(_){continue;}
           if(Number.isSafeInteger(sce)&&sce>0&&!map.has(sce))map.set(sce,n);
         }
         towerIndexIns=ins;towerIndexUpper=upper;towerIndexMap=map;
@@ -118,9 +126,16 @@ __esmLocal1=genericBoss;
       floor=towerIndexMap.get(current)??null;
     }
 
-    const inside=floor!==null&&current>0&&(entry?.isInMission===true||W._Ba?._$a?.SceneUtil?.isCommonScene===false);
+    // Entry/live agreement, like rune/truTien/expedition: during a scene
+    // transition the live id can already be the tower scene while intoSce
+    // still names the previous map (and isInMission is stale), which
+    // reported inside on the wrong floor. A cleared entry (no intoSce)
+    // keeps the physical fallback above.
+    const entryMap=Number(entry?.intoSce?.[0]);
+    const entryOk=!(entryMap>0)||entryMap===current;
+    const inside=floor!==null&&current>0&&entryOk&&(entry?.isInMission===true||W._Ba?._$a?.SceneUtil?.isCommonScene===false);
 
-    return {inside,current,floor,highestFloor:Number.isFinite(progress)?progress:null};
+    return {inside,current,floor,entryMap:entryMap>0?entryMap:null,entryOk,highestFloor:Number.isFinite(progress)?progress:null};
 
   }catch(e){return {inside:false,error:String(e)};}}
 __esmLocal2=tower;
@@ -158,7 +173,7 @@ __esmLocal2=tower;
     const reason=inside?'inside':!mapLive?'map_live_mismatch':!mapEntry?'map_entry_mismatch':
       !floorOk?'floor_invalid':!cfgOk?'floor_cfg_mismatch':'mission_or_common_scene';
 
-    return {inside,current,floor,highestFloor:Number(model?.finishLv),mapLive,mapEntry,floorOk,cfgOk,missionOk,reason};
+    return {inside,current,floor,highestFloor:Number.isFinite(Number(model?.finishLv))?Number(model?.finishLv):null,mapLive,mapEntry,floorOk,cfgOk,missionOk,reason};
 
   }catch(e){return {inside:false,error:String(e)};}}
 __esmLocal4=rune;
@@ -202,14 +217,44 @@ __esmLocal5=truTien;
   // sub-tick snapshot so the 5-6 native probes run once instead of repeatedly;
   // a copy is returned so callers cannot mutate the cached scope.
   let statusCacheAt=0,statusCache=null;
+  // Copy nested plain objects/arrays one level too: resolveStatus spreads
+  // the TQ scope status shallowly, so a caller mutating s.detail used to
+  // poison every cached status() for the rest of the 50ms window.
+  function copyStatus(value){
+    const out={...value};
+    for(const key of Object.keys(out)){
+      const v=out[key];
+      if(Array.isArray(v))out[key]=[...v];
+      else if(v&&typeof v==='object')out[key]={...v};
+    }
+    return out;
+  }
+  // Bounded scope-transition history: flicker between OUTSIDE and a far
+  // ring was undebuggable after the fact (only the latest status exists).
+  // Recorded on resolve (not cache hits), capped at 20, read via
+  // KVPV_FAR_SCOPE.transitions() so status() stays cheap.
+  const scopeTransitions=[];
+  let scopeSignature=null;
+  function noteTransition(value,at){
+    const signature=[value.kind,value.effectiveKind,value.inside===true,
+      value.current??'',value.floor??''].join('|');
+    if(signature===scopeSignature)return;
+    scopeSignature=signature;
+    scopeTransitions.push({at,kind:value.kind??null,
+      effectiveKind:value.effectiveKind??null,inside:value.inside===true,
+      current:value.current??null,floor:value.floor??null,
+      physical:value.physical??null,reason:value.reason??null});
+    if(scopeTransitions.length>20)scopeTransitions.splice(0,scopeTransitions.length-20);
+  }
   function status(){
     const now=Date.now();
-    if(statusCache&&now-statusCacheAt<50)return {...statusCache};
+    if(statusCache&&now>=statusCacheAt&&now-statusCacheAt<50)return copyStatus(statusCache);
     const value=resolveStatus();
     if(value.effectiveKind===undefined)value.effectiveKind=value.inside===true?value.kind:(value.physical??value.kind);
     value.anyMap=anyMapEligible===true;
+    noteTransition(value,now);
     statusCache=value;statusCacheAt=now;
-    return {...value};
+    return copyStatus(value);
   }
 
   function resolveStatus(){    const ll=tower();
@@ -223,7 +268,7 @@ __esmLocal5=truTien;
 
     const tt=truTien();if(tt.inside)return {...tt,kind:'TRU_TIEN'};
 
-    const st=__getKVPV4()?.status?.();if(st?.inside)return {...st,inside:true,kind:STAGE_KIND};
+    let st=null;try{st=__getKVPV4()?.status?.();}catch(_){st=null;}if(st?.inside)return {...st,inside:true,kind:STAGE_KIND};
     const ex=expedition();if(ex.inside)return {...ex,kind:'EXPEDITION'};
     // Nothing resolved. Report which far-ring map is physically live so callers
     // can tell a normal map from a far-ring map whose sub-conditions failed for
@@ -242,14 +287,14 @@ __esmLocal6=status;
   // One accepted native generation per Thiên Quan boss. The stage config can
   // advertise the first boss occ for the whole wave, so a promoted second boss
   // with a different occ must still be accepted after the stage map is proven.
-  let tqAcceptedTarget={id:'',occ:0,at:0};
+  let tqAcceptedTarget={id:'',occ:0,at:0,lv:null,current:null};
   // Any-map mode (user order 2026-12-07: apply the skill package to every map).
   // Outside the three far rings the old gate returned false, so the controller
   // stood down and the whole package was dead weight on normal maps. A live
   // type-1 monster is now a valid combat target everywhere; the native target,
   // range and cooldown checks stay the authority, this only decides whether the
   // controller is allowed to work the target at all.
-  let anyMapEligible=true;
+  let anyMapEligible=typeof farState.anyMap==='boolean'?farState.anyMap:farStateFresh?true:W.KVPV_FAR_SCOPE?.anyMap!==false; // user config survives hot-reload
   function eligible(target){if(!target||target.isValid===false)return false;
     const targetType=Number(target.property?.get?.('type'));
     const scope=status();
@@ -281,23 +326,31 @@ __esmLocal6=status;
     const occ=Number(target.property?.get?.('occ'));
     const id=String(target.property?.get?.('id')??target.id??'');
 
-    if(expected>0&&occ===expected){tqAcceptedTarget={id,occ,at:Date.now()};return true;}
+    if(expected>0&&occ===expected){tqAcceptedTarget={id,occ,at:Date.now(),lv:Number(lv)||null,current:Number(s.current)||null};return true;}
     if(s.kind===STAGE_KIND&&s.inside===true&&id){
       // The same promoted boss stays eligible on every later scan; otherwise
       // the handoff path rejects its own reselected target and never re-arms.
-      if(String(tqAcceptedTarget.id)===id&&Number(tqAcceptedTarget.occ)===occ)return true;
+      // Latch is scoped to the stage generation that proved it: same
+      // (id,occ) at a different level/map, or after 10 minutes, must
+      // re-prove through the native-boss + stage-proof path below.
+      const latchFresh=Date.now()-Number(tqAcceptedTarget.at||0)<600000&&
+        (tqAcceptedTarget.lv===null||Number(lv)===tqAcceptedTarget.lv)&&
+        (tqAcceptedTarget.current===null||Number(s.current)===tqAcceptedTarget.current);
+      if(latchFresh&&String(tqAcceptedTarget.id)===id&&Number(tqAcceptedTarget.occ)===occ)return true;
       // A Thiên Quan wave can hand off to a second boss whose native occ is not
       // the one the stage config advertised for the first boss. Some promoted
       // generations keep the same template id and only change occ, so compare
       // the full (id, occ) generation pair. Accept one new native generation
       // only after the stage map/mission is confirmed.
-      const generationChanged=String(tqAcceptedTarget.id)!==id||
+      const generationChanged=!latchFresh||String(tqAcceptedTarget.id)!==id||
         Number(tqAcceptedTarget.occ)!==occ;
-      let nativeBoss=true;
-      try{if(typeof W._ft?._tY?.ins?.isBoss==='function')nativeBoss=W._ft._tY.ins.isBoss(occ)===true;}catch(_){nativeBoss=false;}
+      // Fail closed: a missing/renamed native isBoss (or a non-integer
+      // occ) must not promote a minion to accepted TQ boss.
+      let nativeBoss=false;
+      try{if(Number.isSafeInteger(occ)&&occ>0&&typeof W._ft?._tY?.ins?.isBoss==='function')nativeBoss=W._ft._tY.ins.isBoss(occ)===true;}catch(_){nativeBoss=false;}
       if(generationChanged&&nativeBoss&&
          (s.type===35||s.mission===true||s.observedStageMap===true)){
-        tqAcceptedTarget={id,occ,at:Date.now()};return true;
+        tqAcceptedTarget={id,occ,at:Date.now(),lv:Number(lv)||null,current:Number(s.current)||null};return true;
       }
     }
     return false;
@@ -329,7 +382,7 @@ __esmLocal11=expeditionFinalBoss;
     const rows=Array.isArray(model.enemyInfo)?model.enemyInfo:[];
     const me=W._C?._Ba?.instance?.getRole?.(Number(W.__KVPV_OWN_ACTOR_ID??W._Ba?._rJ?._O$?.ins?.actorId));
     const here=me?.property?.get?.('position');
-    let best=null,bestDistance=Infinity;
+    let best=null,bestDistance=Infinity,bestUnknown=null;
     for(const row of rows){
       const id=row?.[0];
       let enemy=false;
@@ -340,11 +393,15 @@ __esmLocal11=expeditionFinalBoss;
       const hp=role.property?.get?.('hp');
       if(Array.isArray(hp)&&Number(hp[0])<=0)continue;
       const there=role.property?.get?.('position');
-      const distance=here&&there?Math.hypot(Number(here.x)-Number(there.x),Number(here.y)-Number(there.y)):0;
-      if(!Number.isFinite(distance)||distance>=bestDistance)continue;
+      // Unknown position is not distance 0: it must never beat a target
+      // with a real distance. Keep the first unknown only as a fallback
+      // when no positioned final boss exists at all.
+      const distance=here&&there?Math.hypot(Number(here.x)-Number(there.x),Number(here.y)-Number(there.y)):Infinity;
+      if(!Number.isFinite(distance)){if(!bestUnknown)bestUnknown=role;continue;}
+      if(distance>=bestDistance)continue;
       best=role;bestDistance=distance;
     }
-    return best;
+    return best??bestUnknown;
   }
 
   function expeditionCastDistance(target){
@@ -353,7 +410,7 @@ __esmLocal11=expeditionFinalBoss;
     if(type===1){
       try{
         if(W._BLa?.isLandScapeScreen?.()===true)return 250;
-        const map=Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
+        const liveMap=Number(W._C?._Mn?._Cn?.currentID);const map=liveMap>0?liveMap:Number(W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
         if(Number(W._ft?._po?.ins?.getCfgById?.(map)?.[0])===8601)return 500;
         const range=Number(W._ft?._tY?.ins?.getCfgById?.(Number(target.property?.get?.('occ')))?.[3]);
         if(Number.isFinite(range)&&range>0)return range;
@@ -361,7 +418,7 @@ __esmLocal11=expeditionFinalBoss;
       return null;
     }
     try{
-      const map=Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
+      const liveMap=Number(W._C?._Mn?._Cn?.currentID);const map=liveMap>0?liveMap:Number(W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
       const sceneType=Number(W._ft?._po?.ins?.getCfgById?.(map)?.[7]);
       if(sceneType===85||sceneType===24||sceneType===51)return 500;
     }catch(_){}
@@ -377,7 +434,7 @@ __esmLocal11=expeditionFinalBoss;
   const FAR_STANDOFF_GOAL=305,FAR_STANDOFF_MIN=305,FAR_STANDOFF_MAX=305;
   const FAR_SETTLE_EPSILON=0.5;
   const FAR_MELEE_GOAL=240,FAR_MELEE_MIN=220,FAR_MELEE_MAX=260;
-  W.__KVPV_FAR_STANDOFF_OFF=false;
+  W.__KVPV_FAR_STANDOFF_OFF=typeof farState.standoffOff==='boolean'?farState.standoffOff:farStateFresh?false:W.__KVPV_FAR_STANDOFF_OFF===true; // melee opt-in survives hot-reload
   // Single-map focus is opt-in for short tests only. The normal profile runs
   // all three far rings, so leaving this on by default stopped the Linh Lung
   // auto-arm and the Phù Văn module on every fresh tab.
@@ -386,7 +443,11 @@ __esmLocal11=expeditionFinalBoss;
   // night. The old 22:00-05:00 Thiên-Quan-only window made monitor rows
   // flap to TẮT (night_tq_only) while modules were still enabled, so it is
   // opt-in now: KVPV_TQ_FOCUS.configure({nightAuto:true}) restores it.
-  const TQ_FOCUS={enabled:false,linhLung:false,phuVan:false,nightAuto:false};
+  const TQ_FOCUS=farStateFresh?{enabled:false,linhLung:false,phuVan:false,nightAuto:false}
+    :{enabled:W.KVPV_TQ_FOCUS?.enabled===true,linhLung:W.KVPV_TQ_FOCUS?.linhLung===true,
+    phuVan:W.KVPV_TQ_FOCUS?.phuVan===true,nightAuto:W.KVPV_TQ_FOCUS?.nightAuto===true};
+  if(farState.tqFocus)for(const key of Object.keys(TQ_FOCUS))
+    TQ_FOCUS[key]=farState.tqFocus[key]===true;
   function nightTqOnly(){
     if(TQ_FOCUS.nightAuto!==true)return false;
     const vnHour=(new Date().getUTCHours()+7)%24;
@@ -407,12 +468,14 @@ __esmLocal11=expeditionFinalBoss;
     nightWindow:nightTqOnly,
     blocks:focusBlocks,
     configure(config={}){
-      for(const key of ['enabled','linhLung','phuVan','nightAuto']){
-        if(config[key]!==undefined){
-          if(typeof config[key]!=='boolean')throw Error('TQ focus '+key+' must be boolean');
-          TQ_FOCUS[key]=config[key];
-        }
-      }
+      // Validate everything before mutating: a half-applied focus with
+      // hooks never fired left towers blocked but unnotified.
+      for(const key of ['enabled','linhLung','phuVan','nightAuto'])
+        if(config[key]!==undefined&&typeof config[key]!=='boolean')
+          throw Error('TQ focus '+key+' must be boolean');
+      for(const key of ['enabled','linhLung','phuVan','nightAuto'])
+        if(config[key]!==undefined)TQ_FOCUS[key]=config[key];
+      farState.tqFocus={...TQ_FOCUS};
       const out=this.status();
       const hooks=Array.isArray(W.__KVPV_TQ_FOCUS_ON_HOOKS)?W.__KVPV_TQ_FOCUS_ON_HOOKS:[];
       // A throwing profile hook used to be swallowed here, so the Phu Van
@@ -445,10 +508,10 @@ __esmLocal11=expeditionFinalBoss;
     get settleEpsilon(){return FAR_SETTLE_EPSILON;},
     goalFor,
     configure(config={}){
-      if(config.enabled!==undefined){
-        if(typeof config.enabled!=='boolean')throw Error('Far standoff enabled must be boolean');
-        W.__KVPV_FAR_STANDOFF_OFF=config.enabled!==true;
-      }
+      // Validate everything before mutating: {enabled:false,goal:310}
+      // used to throw after already switching every controller to melee.
+      if(config.enabled!==undefined&&typeof config.enabled!=='boolean')
+        throw Error('Far standoff enabled must be boolean');
       // The 305 point is not runtime-tunable: an old profile/console call
       // asking for 310 or a band must fail loudly instead of silently moving
       // only some controllers. Repeating 305 is a harmless no-op.
@@ -457,6 +520,7 @@ __esmLocal11=expeditionFinalBoss;
         if(g!==FAR_STANDOFF_GOAL||mn!==FAR_STANDOFF_MIN||mx!==FAR_STANDOFF_MAX)
           throw Error('Far standoff is fixed at 305 for Thien Quan/Linh Lung/Phu Van');
       }
+      if(config.enabled!==undefined){W.__KVPV_FAR_STANDOFF_OFF=config.enabled!==true;farState.standoffOff=W.__KVPV_FAR_STANDOFF_OFF;}
       return this.status();
     },
     // One shape for old and new callers. A kind argument is accepted so
@@ -467,12 +531,12 @@ __esmLocal11=expeditionFinalBoss;
   // Shared owner check for every force-enabled module. A PvP/event sender must
   // not stop or overwrite a combat mode that belongs to one of the three rings.
   function isFarRing(kind=status().effectiveKind){return [STAGE_KIND,TOWER_KIND,RUNE_KIND].includes(String(kind??''));}
-  W.KVPV_FAR_SCOPE=Object.freeze({status,tower,rune,truTien,expedition,expeditionFinalBoss,expeditionFinalTarget,expeditionCastDistance,inside:__captureESMFunction((__esmLocal8=(()=>status().inside)),"inside"),isFarRing,eligible,genericBoss,
+  W.KVPV_FAR_SCOPE=Object.freeze({status,transitions:()=>scopeTransitions.map(t=>({...t})),tower,rune,truTien,expedition,expeditionFinalBoss,expeditionFinalTarget,expeditionCastDistance,inside:__captureESMFunction((__esmLocal8=(()=>status().inside)),"inside"),isFarRing,eligible,genericBoss,
     get anyMap(){return anyMapEligible===true;},
-    setAnyMap(enabled){anyMapEligible=enabled!==false;return {anyMap:anyMapEligible};},
+    setAnyMap(enabled){anyMapEligible=enabled!==false;farState.anyMap=anyMapEligible;statusCache=null;return {anyMap:anyMapEligible};},
     setAllBosses(){
 __esmLocal9=__captureESMMethod(this,"setAllBosses","init");
-return status();}});
+return {...status(),allBosses:false,reason:'all_boss_unsupported'};}});
 
 })),""))();
 
