@@ -7401,6 +7401,7 @@ export function initialize() {
           }
         };
       },
+      statusLite: () => ({ enabled: S.enabled, reason: S.reason, sent: S.sent, confirmed: S.confirmed }),
       status: __captureESMFunction((__esmLocal467 = (() => ({
         enabled: S.enabled, pollMs: redScanMs, workCadenceMs: redScanMs, redDotSnapshotMs: redScanMs, catalogSyncMs: redScanMs, auditRefreshMs: redScanMs, pendingPollMs: 1000, pendingTimerActive: S.pendingTimer !== null, redScanReady,
         redDotControlKeysIgnored: ignoredControlKeys.slice(0, 32),
