@@ -2,11 +2,11 @@
   "version": 1,
   "basis": "static scan esm/modules/*.mjs 2026-12-20",
   "distinctNativePaths": 334,
-  "totalRefs": 2479,
+  "totalRefs": 2499,
   "topHooks": [
     {
       "path": "_Ba._rJ._O$",
-      "refs": 372,
+      "refs": 376,
       "files": [
         "00-account-policy.mjs",
         "00-bot-manager.mjs",
@@ -119,7 +119,7 @@
     },
     {
       "path": "_Ba._$a._yo",
-      "refs": 196,
+      "refs": 202,
       "files": [
         "00-bot-manager.mjs",
         "00-far-scope.mjs",
@@ -189,7 +189,7 @@
     },
     {
       "path": "_Ba._$a",
-      "refs": 155,
+      "refs": 156,
       "files": [
         "00-far-scope.mjs",
         "00-thienquan-scope.mjs",
@@ -248,7 +248,7 @@
     },
     {
       "path": "_Ba._Co._Mo",
-      "refs": 81,
+      "refs": 82,
       "files": [
         "00-far-scope.mjs",
         "00-thienquan-scope.mjs",
@@ -308,7 +308,7 @@
     },
     {
       "path": "_C._Mn._Cn",
-      "refs": 75,
+      "refs": 77,
       "files": [
         "00-bot-manager.mjs",
         "00-far-scope.mjs",
@@ -402,7 +402,7 @@
     },
     {
       "path": "_Ba._sst._Cht",
-      "refs": 50,
+      "refs": 51,
       "files": [
         "01-red-dot-module.mjs",
         "02-scene.mjs",
@@ -429,7 +429,7 @@
     },
     {
       "path": "_ft._Y4n",
-      "refs": 46,
+      "refs": 49,
       "files": [
         "00-bot-manager.mjs",
         "01-parallel-actions.mjs",
@@ -454,7 +454,7 @@
     },
     {
       "path": "_ft._po",
-      "refs": 46,
+      "refs": 47,
       "files": [
         "00-far-scope.mjs",
         "00-thienquan-scope.mjs",
