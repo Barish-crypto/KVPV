@@ -121,6 +121,7 @@ import {initialize as __initialize133,api as __api133} from "./modules/90-self-i
 import {initialize as __initialize134,api as __api134} from "./modules/00-module-scenarios.mjs";
 import {initialize as __initialize135,api as __api135} from "./modules/91-free-tq-rewards.mjs";
 import {initialize as __initialize138,api as __api138} from "./modules/93-freeze-heal.mjs";
+import {initialize as __initialize140,api as __api140} from "./modules/00-native-adapter.mjs";
 import {call_KVPV_ACCOUNT_POLICY_pollingGap as __function0_0} from "./modules/00-account-policy.mjs";
 import {call_KVPV_ACCOUNT_POLICY_status as __function0_1} from "./modules/00-account-policy.mjs";
 import {local_anonymous_6_1_0 as __function0_2} from "./modules/00-account-policy.mjs";
@@ -14425,6 +14426,17 @@ export {__function133_1 as m133_call_KVPV_FREE_TQ_REWARDS_stop};
 export {__function133_2 as m133_call_KVPV_FREE_TQ_REWARDS_sync};
 export {__function133_3 as m133_call_KVPV_FREE_TQ_REWARDS_status};
 
+import {call_KVPV_NATIVE_user as __function140_0} from "./modules/00-native-adapter.mjs";
+import {call_KVPV_NATIVE_scene as __function140_1} from "./modules/00-native-adapter.mjs";
+import {call_KVPV_NATIVE_panelManager as __function140_2} from "./modules/00-native-adapter.mjs";
+import {call_KVPV_NATIVE_selectorRows as __function140_3} from "./modules/00-native-adapter.mjs";
+import {call_KVPV_NATIVE_status as __function140_4} from "./modules/00-native-adapter.mjs";
+import {local_anonymous_1 as __function140_5} from "./modules/00-native-adapter.mjs";
+import {local_user_1 as __function140_6} from "./modules/00-native-adapter.mjs";
+import {local_scene_2 as __function140_7} from "./modules/00-native-adapter.mjs";
+import {local_panelManager_3 as __function140_8} from "./modules/00-native-adapter.mjs";
+import {local_selectorRows_4 as __function140_9} from "./modules/00-native-adapter.mjs";
+import {local_status_5 as __function140_10} from "./modules/00-native-adapter.mjs";
 export const moduleFunctions=Object.freeze({
   "00-account-policy.js":Object.freeze({"call_KVPV_ACCOUNT_POLICY_pollingGap":__function0_0,"call_KVPV_ACCOUNT_POLICY_status":__function0_1,"local_anonymous_6_1_0":__function0_2,"local_focused_1":__function0_3,"local_pollingGap_2":__function0_4,"local_status_3":__function0_5,"local_anonymous_39_87_4":__function0_6}),
   "00-boss-recovery.js":Object.freeze({"call_KVPV_BOSS_RECOVERY_geometry":__function1_0,"local_anonymous_5_1_0":__function1_2,"local_geometry_1":__function1_3}),
@@ -14545,6 +14557,7 @@ export const moduleFunctions=Object.freeze({
   "99-z-pb-boss-daily.js":Object.freeze({"call_KVPV_PB_BOSS_DAILY_status":__function132_0,"local_anonymous_2_1_0":__function132_1,"local_status_1":__function132_2}),
   "91-free-tq-rewards.js":Object.freeze({"call_KVPV_FREE_TQ_REWARDS_start":__function133_0,"call_KVPV_FREE_TQ_REWARDS_stop":__function133_1,"call_KVPV_FREE_TQ_REWARDS_sync":__function133_2,"call_KVPV_FREE_TQ_REWARDS_status":__function133_3}),
   "93-freeze-heal.js":Object.freeze({}),
+  "00-native-adapter.js":Object.freeze({"call_KVPV_NATIVE_user":__function140_0,"call_KVPV_NATIVE_scene":__function140_1,"call_KVPV_NATIVE_panelManager":__function140_2,"call_KVPV_NATIVE_selectorRows":__function140_3,"call_KVPV_NATIVE_status":__function140_4,"local_anonymous_1":__function140_5,"local_user_1":__function140_6,"local_scene_2":__function140_7,"local_panelManager_3":__function140_8,"local_selectorRows_4":__function140_9,"local_status_5":__function140_10}),
 });
 export const moduleInitializers=Object.freeze({
   "00-account-policy.js":__initialize0,
@@ -14811,6 +14824,7 @@ try{globalThis.KVPV_INIT_ERRORS=__initErrors;}catch(_){}
 export function initializeAll(){
   if(initialized)return moduleApis;
   __safeInit('136',()=>{__initialize136();});
+  __safeInit('140',()=>{__initialize140();});
   __safeInit('1',()=>{__initialize1();});
   __safeInit('2',()=>{__initialize2();});
   __safeInit('8',()=>{__initialize8();});
