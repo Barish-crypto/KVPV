@@ -87,7 +87,7 @@ test('start order P1->P3, stop order P3->P1, stable within tier', () => {
   assert.deepEqual(bm.orderByTier(files, true),
     ['21-quick-use.js', '42-world-eye.js', '01-red-dot-module.js', '03-daily-core.js', '62-event-priority.js']);
   const st = bm.status();
-  assert.deepEqual(st.tiers, {1: 89, 2: 9, 3: 25});
+  assert.deepEqual(st.tiers, {1: 90, 2: 9, 3: 25});
   // Rank bands: timed10 < cast20 < RW30 < far40; 44 same as red/parallel.
   assert.ok(bm.priorityOf('62-event-priority.js') < bm.priorityOf('08-range-evidence.js'));
   assert.ok(bm.priorityOf('50-companion-combat.js') < bm.priorityOf('01-quest-priority.js'));
@@ -99,15 +99,22 @@ test('start order P1->P3, stop order P3->P1, stable within tier', () => {
 });
 
 test('aging + EDF: waiting and near-deadline boost effective priority', () => {
-  bm.stop();
-  assert.equal(bm.acquire('scene', '03-daily-core.js', 60000).ok, true);
-  assert.equal(bm.acquire('scene', '20-daily-trial.js', 60000).ok, false, 'same rank waits first');
-  const base = bm.priorityOf('20-daily-trial.js');
-  // 7 minutes of waiting: -35 aging boost, floored above safety bands.
-  assert.equal(bm.effectivePriority('20-daily-trial.js', 'scene', null, Date.now() + 7 * 60000),
-    Math.max(105, base - 35));
-  // Deadline in 1 minute: EDF boost lets it preempt the same-rank holder.
-  assert.equal(bm.acquire('scene', '20-daily-trial.js', 60000, Date.now() + 60000).ok, true,
-    'near deadline preempts');
-  bm.stop();
+  const realNow = Date.now;
+  let now = realNow();
+  Date.now = () => now;
+  try {
+    bm.stop();
+    assert.equal(bm.acquire('scene', '03-daily-core.js', 600000).ok, true);
+    assert.equal(bm.acquire('scene', '20-daily-trial.js', 60000).ok, false, 'same rank waits first');
+    const base = bm.priorityOf('20-daily-trial.js');
+    // 7 minutes of continuous waiting (polling each minute): -35 aging
+    // boost, floored at 111 so it never crosses the timed band (110).
+    for (let i = 0; i < 7; i++) { now += 60000; bm.acquire('scene', '03-daily-core.js', 60000); bm.canRun('20-daily-trial.js', 'scene'); }
+    assert.equal(bm.effectivePriority('20-daily-trial.js', 'scene', null, now),
+      Math.max(111, base - 35));
+    // Deadline in 1 minute: EDF boost lets it preempt the same-rank holder.
+    assert.equal(bm.acquire('scene', '20-daily-trial.js', 60000, now + 60000).ok, true,
+      'near deadline preempts');
+    bm.stop();
+  } finally { Date.now = realNow; }
 });

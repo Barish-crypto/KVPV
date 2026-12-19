@@ -9,7 +9,8 @@ const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
 test('night TQ-only is opt-in, modules stay on at night by default', () => {
   const s = read('esm/modules/00-far-scope.mjs');
-  assert.match(s, /nightAuto:false/);
+  // Default off on fresh tab; a user-enabled nightAuto survives hot-reload.
+  assert.match(s, /nightAuto:W\.KVPV_TQ_FOCUS\?\.nightAuto===true/);
   assert.doesNotMatch(s, /TQ_FOCUS=\{[^}]*nightAuto:true/);
 });
 

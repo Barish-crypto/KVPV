@@ -1,0 +1,49 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+const src = readFileSync(new URL('../../esm/modules/22-confirm-popups.mjs', import.meta.url), 'utf8');
+
+// Explicit-close branches (118 first-recharge, 31/212/96 reward/offline,
+// quick-buy) used to re-close the same showing on every schedule(0) tick
+// when close() was async or a no-op: an unbounded main-thread loop.
+// closeOnce dedupes per panel+generation (retry >2s, <=5 tries, then >30s);
+// a re-opened panel bumps generation via the open hook and closes at once.
+test('explicit popup closes are deduped per panel+generation', () => {
+  assert.match(src, /function closeOnce\(id,panel\)/);
+  assert.match(src, /S\.closeSeen\.set\(id,\{panel,generation,at:Date\.now\(\)/);
+  assert.match(src, /closeOnce\(118,manager\.getPanelById\?\.\(118\)/);
+  assert.match(src, /if\(!closeOnce\(id,panel\)\)continue;/);
+  assert.match(src, /\|\|!closeOnce\(id,panel\)\)continue;/);
+  // Dedupe state survives hot reload like seen/generations.
+  assert.match(src, /closeSeen:new Map\(carry\?\.actor===actor\?carry\.closeSeen:\[\]\)/);
+  assert.match(src, /closeSeen:\[\.\.\.S\.closeSeen\]/);
+  // Not a blocking guard: mayClose stays removed/always-true.
+  assert.match(src, /function mayClose\(id\)\{return true;\}/);
+});
+
+test('skip cache keys on full content and clears on config change', () => {
+  // length+first-120 collided on tail-only content changes.
+  assert.doesNotMatch(src, /rawContent\.slice\(0,120\)/);
+  assert.match(src, /skipHash=\(\(skipHash<<5\)\+skipHash\+rawContent\.charCodeAt\(i\)\)\|0/);
+  // Enabling disconnectAuto/setAll must re-evaluate an already-open panel
+  // instead of serving the cached skip for that showing.
+  assert.match(src, /S\.disconnectAuto=config\.disconnectAuto;S\.skipCache\.clear\(\);/);
+  assert.match(src, /S\.confirmAll=value===true;S\.skipCache\.clear\(\);/);
+  // confirmAll survives hot reload via _handoff like disconnectAuto.
+  assert.match(src, /confirmAll:carry\?\.actor===actor\?carry\.confirmAll!==false:true/);
+});
+
+// Full-automation baseline: a skipped popup (currency/unverified/no-touch)
+// must not hang waiting for a human. Same showing past the dwell is closed
+// (declined, never agreed), respecting user-UI and disconnectAuto=false.
+test('skipped popup closes after dwell instead of waiting for a human', () => {
+  assert.match(src, /function noteSkip\(manager,id,panel,generation,reason\)/);
+  assert.match(src, /if\(now-since<S\.skippedCloseMs\)return false;/);
+  assert.match(src, /if\(id===675&&S\.disconnectAuto!==true\)return false;/);
+  assert.match(src, /kind:'skipped_panel_close',skipReason:reason/);
+  assert.match(src, /noteSkip\(manager,id,panel,generation,cachedSkip\.reason\)/);
+  assert.match(src, /unknownCosts:'close_after_dwell'/);
+  assert.match(src, /skippedCloseMs must be 0\.\.300000/);
+  // Spam re-open bumps generation but must not reset the dwell.
+  assert.match(src, /prev\.reason===reason&&now-\(prev\.lastAt\|\|0\)<5000\?prev\.since:now/);
+});
