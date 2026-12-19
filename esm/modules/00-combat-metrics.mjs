@@ -167,7 +167,7 @@ const r=row(id);if(!r)return;finishAnimation(at(),true);active.lastCastId=id;r.a
       result(serial,hit,damage=0,interrupted=false){
 __esmLocal25=__captureESMMethod(this,"result","init");
 if(!active?.pending.has(serial))return;const id=active.pending.get(serial),r=row(id);active.pending.delete(serial);
-        if(hit){const amount=Number.isFinite(Number(damage))&&Number(damage)>0?Number(damage):0;r.hits++;r.matchedDamage+=amount;const now=at();active.damageEvents.push({id,damage:amount,at:now});while(active.damageEvents.length&&active.damageEvents[0].at<=now-30000)active.damageEvents.shift();if(active.damageEvents.length>1024){active.damageEvents.shift();active.rollingTruncated=true;}}else if(interrupted)r.interrupted++;else r.unconfirmed++;},
+        if(hit){const amount=Number.isFinite(Number(damage))&&Number(damage)>0?Number(damage):0;r.hits++;r.matchedDamage+=amount;const now=at();active.damageEvents.push({id,damage:amount,at:now});{const ev=active.damageEvents;let drop=0;while(drop<ev.length&&ev[drop].at<=now-30000)drop++;if(ev.length-drop>1024){drop=ev.length-1024;active.rollingTruncated=true;}if(drop)ev.splice(0,drop);}}else if(interrupted)r.interrupted++;else r.unconfirmed++;},
       resume(){
 __esmLocal26=__captureESMMethod(this,"resume","init");
 if(active)active.resumes++;},
