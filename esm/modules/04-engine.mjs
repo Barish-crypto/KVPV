@@ -7718,16 +7718,13 @@ __esmLocal101=startVinhDu;
 
         
 
-        const sinceEnd=vinhMinute()-1200;
-
-        if(sinceEnd>0 && !d.open && sinceEnd*60000>C.vinhDuExitGraceMs){
-
+        // Exit at 20:00 sharp, synced with 03-daily-core: waiting for the
+        // server-open flag plus a grace period stranded the actor inside
+        // and missed every later evening event when the flag stuck true.
+        if(vinhMinute()>=1200){
           j.step='exiting';j.at=t;
-
           exitDungeon();
-
-          log('🏅 Sự kiện đóng hơn thời gian chờ thưởng; yêu cầu Thoát');
-
+          log('🏅 Vinh Dự hết giờ 20:00; yêu cầu Thoát');
         }
 
         return;
@@ -8906,9 +8903,15 @@ __esmLocal144=daoFishTick;
 
         return finish(true,'Đảo Nguyên Dao Trì đã kết thúc');}
 
+      // Cảnh lạ: grace hữu hạn rồi tự bỏ job chuyển việc, không kẹt vô hạn
+      // (đồng bộ 03-daily-core).
+      j.target.foreignAt=j.target.foreignAt||t;
+      if(t-j.target.foreignAt>30000)
+        return finish(false,'Đào Trì: server chuyển qua cảnh lạ, tự bỏ job chuyển việc',60000);
       return;
 
     }
+    j.target.foreignAt=0;
 
     
 
@@ -10101,9 +10104,15 @@ __esmLocal193=startHong;
 
       }
 
+      // Cảnh lạ: grace hữu hạn rồi tự bỏ job chuyển việc, không giữ job
+      // chết chặn daily/quest-first (đồng bộ 03-daily-core).
+      j.target.foreignAt=j.target.foreignAt||t;
+      if(t-j.target.foreignAt>30000)
+        return finish(false,'Hồng Hoang: server chuyển qua cảnh lạ, tự bỏ job chuyển việc',C.hongHoangRetryMs);
       return;
 
     }
+    j.target.foreignAt=0;
 
     
 
@@ -10684,7 +10693,15 @@ __esmLocal204=startTienDuyen;
 
     if(j.step==='verifyServer'){
 
-      if(!common())return;
+      if(!common()){
+        // Cảnh lạ không được chặn timeout xác nhận: hết hạn tự bỏ job
+        // (đồng bộ 03-daily-core).
+        if(t-j.at>td925Cfg.verificationTimeoutMs){
+          td925.unverified++;
+          return finish(false,'Chưa xác nhận phó bản hoàn thành trên server (cảnh lạ)',300000);
+        }
+        return;
+      }
 
       const before=j.target.before==null ? NaN : Number(j.target.before);
 
@@ -10734,7 +10751,14 @@ __esmLocal204=startTienDuyen;
 
     if(['rewardRefresh','rewardTasks','rewardTaskWait','rewardCard','rewardCardWait',
 
-        'ringReady','ringWait'].includes(j.step) && !common())return;
+        'ringReady','ringWait'].includes(j.step) && !common()){
+      // Cảnh lạ quá grace 30s thì tự bỏ job chuyển việc (đồng bộ 03).
+      j.target.foreignAt=j.target.foreignAt||t;
+      if(t-j.target.foreignAt>30000)
+        return finish(false,'Tiên Duyên: cảnh lạ khi nhận quà, tự bỏ job chuyển việc',300000);
+      return;
+    }
+    if(j.target)j.target.foreignAt=0;
 
     if(j.step==='rewardRefresh'){
 
@@ -14101,8 +14125,18 @@ __esmLocal320=updateFishTimer;
 
     // One scheduler owner: when the red-dot loop owns progression it drives
     // 03-daily-core redDotTick for handoff jobs; this legacy copy must not
-    // dispatch/follow in parallel (mirror of the 03 tick guard).
-    if(__getKVPV58()?.ownsProgression?.())return;
+    // dispatch/follow in parallel (mirror of the 03 tick guard). A leftover
+    // job here would freeze forever - nobody follows it, quickState reports
+    // busy, and the 58-idle-daily handoff poll never completes - so release
+    // it first (no backoff: the work is not failed, only changing owner;
+    // 03 adopts inside state or re-dispatches).
+    if(__getKVPV58()?.ownsProgression?.()){
+      if(job){
+        finish(false,'bàn giao cho vòng chấm đỏ, nhả job để 03 adopt/chạy tiếp');
+        try{updateFishTimer();}catch(e){}
+      }
+      return;
+    }
 
     try { tienTonTraceSync(); }
 
