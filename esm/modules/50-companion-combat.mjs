@@ -1397,11 +1397,12 @@ __esmLocal19=unbind;
 
     if(role!==S.role){unbind();S.role=role;role?.on?.(1039,S,onPlayerCast);}
 
-    setRide(prop(role,'rideContext')??null);const mansionContext=prop(role,'mansionContext')??null;setMansion(mansionContext);keepMansionVisible(mansionContext);
+    const rideContext=prop(role,'rideContext')??null;
+    setRide(rideContext);const mansionContext=prop(role,'mansionContext')??null;setMansion(mansionContext);keepMansionVisible(mansionContext);
     bindCastSignal('pet',prop(role,'petContext')??null);
     bindCastSignal('fuwa',prop(role,'fuwaContext')??null);
-    bindCastSignal('ride',prop(role,'rideContext')??null);
-    bindCastSignal('than_thu',prop(role,'rideContext')??null);
+    bindCastSignal('ride',rideContext);
+    bindCastSignal('than_thu',rideContext);
     bindCastSignal('mansion',mansionContext);
     const inScope=scope()||globalScope(role);
     if(inRoad()&&owned()&&W._Ba?._rJ?._O$?.ins?.isDead!==true)dispatchRoad(role,component(role,'_Het')?.target);
