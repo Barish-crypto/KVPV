@@ -246,7 +246,8 @@ __esmLocal7=recordReason;
   S.nativeSelectionWaitMs=null;
   try{
    const scope=__getKVPV5()?.status?.();
-   moveRole=components().a;
+   const comp=components();
+   moveRole=comp.a;
    // Movement boost is a client-only helper for whoever walks the boss ring.
    // It must be independent of the combat lane: while 08/Skill Package owns casting,
    // this engine still owns movement and the actor needs the speed to close
@@ -270,7 +271,7 @@ __esmLocal7=recordReason;
    if((W.KVPV_SKILL_PACKAGE_PLAYER?.statusLite?.()??W.KVPV_SKILL_PACKAGE_PLAYER?.status?.(false))?.running===true){S.reason='yield_tower_owner';return;}
    const recovery=(__getKVPV6()?.statusLite?.()??__getKVPV6()?.status?.(false));
    if(recovery?.running===true&&recovery.phase!=='FIGHT'){S.reason='yield_recovery';return;}
-   const {a,skill,combat}=components();
+   const {a,skill,combat}=comp;
    if(!a||!skill||typeof combat?.combat!=='function'){S.reason='waiting_native_components';return;}
    let nativeTarget=combat.target;
    if(scope?.kind==='EXPEDITION'&&__getKVPV5()?.expeditionFinalBoss?.(nativeTarget)!==true){
