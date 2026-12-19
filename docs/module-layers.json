@@ -33,7 +33,8 @@
     "62-event-priority.mjs",
     "82-move-visual99.mjs",
     "83-movement-observer.mjs",
-    "93-freeze-heal.mjs"
+    "93-freeze-heal.mjs",
+    "00-native-adapter.mjs"
    ]
   },
   "L2-scene": {
