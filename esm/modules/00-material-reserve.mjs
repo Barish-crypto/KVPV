@@ -50,6 +50,8 @@ __esmLocal2=disable;
 
  function apply(){
    if(!owned())return false;
+   try{W.KVPV_BOT_MANAGER?.heartbeat?.('00-material-reserve.js');
+     W.KVPV_BOT_MANAGER?.healthSweep?.();}catch(_){}
    // Keep legacy broad senders disabled; approved progression runs through
    // KVPV_APPEARANCE_AUTO with an explicit per-category allow-list.
    __getKVPV1()?.stop?.();
@@ -73,6 +75,8 @@ __esmLocal5=status;
 __esmLocal6=start;
 
  W.KVPV_MATERIAL_RESERVE=Object.freeze({active:true,apply,start,stop,status,_handoff:__captureESMFunction((__esmLocal7=(()=>({actor,saved:{}}))),"_handoff")});
+ try{W.KVPV_BOT_MANAGER?.registerHealth?.({file:'00-material-reserve.js',staleMs:30000,
+   check:()=>owned(),restart:()=>{stop();start();}});}catch(_){}
  if(owned())start();
 })),""))();
 
