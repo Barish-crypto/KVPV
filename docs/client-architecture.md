@@ -66,3 +66,64 @@ Manifest máy đọc: `docs/module-layers.json` (pin test `tests/logic/module-la
 2. Đánh nhau/skill nhân vật -> L3; companion -> L4; daily/quest -> L5.
 3. Panel/popup/red-dot -> L6; sự kiện theo lịch -> L7.
 4. Thêm module mới phải thêm vào `docs/module-layers.json`, test sẽ đỏ nếu thiếu/trùng.
+
+## Deep-dive 2026-12-20 (số liệu tĩnh trên file client)
+
+### Bundle game chính (17,6 MB, 307.280 dòng)
+
+| Chỉ số | Số |
+|---|---:|
+| Class prototype khác nhau (receiver của `.prototype.`) | 7.687 |
+| Lượt `.prototype.` | 15.389 |
+| Khai báo `function _...` | 8.750 |
+| Lượt `.ins` / `.inst` | 35.672 / 5.311 |
+| Đường singleton `.ins` khác nhau | 4.145 |
+| `_Ba` cấp 1 / cấp 2 khác nhau | 391 / 1.653 |
+| `_ft` cấp 1 khác nhau | 497 |
+| Event: `.event(` / `.on(` / `.off(` | 2.718 / 1.798 / 1.204 |
+| Panel: `.open(` / `.close(` / `openByActionId` / `isOpened` | 3.028 / 1.351 / 100 / 218 |
+| Panel id literal khác nhau | 934 |
+| Network: `.send(` / `rqEtScene` / `selectTar` | 1.570 / 159 / 341 |
+| Loop: `Laya.timer` / `frameLoop` / `setTimeout` | 3.963 / 163 / 75 |
+| Config: `getCfg` / `mpack` | 5.945 / 151 |
+| Skill/animation: `getActionTween` / `_rtt` / `_wet` / `timeScale` | 455 / 83 / 12 / 12 |
+
+Kết luận: game không có vòng lặp riêng bằng `requestAnimationFrame` (0 lượt trong bundle chính) — mọi nhịp chạy qua **Laya.timer** của engine. Event là hệ `.event/.on/.off` tự chế trên manager, không phải DOM event (`addEventListener` chỉ 8, `dispatchEvent` 0). Singleton `.ins` là xương sống: 4.145 đường khác nhau, bot chỉ chạm một phần rất nhỏ.
+
+### Bản đồ móc native: hệ con -> đường -> module bot -> rủi ro update
+
+Manifest máy đọc: `docs/native-hooks.json` (334 đường native khác nhau, 2.479 lượt tham chiếu trong `esm/modules/`; pin test kiểm tra manifest khớp quét tĩnh).
+
+| Hệ con | Đường native chính | Bot móc ở | Rủi ro khi game đổi tên |
+|---|---|---|---|
+| Nhân vật/user | `_Ba._rJ._O$` (372 lượt bot) | 04, 03, 08, 50 và hầu hết module | **Cao nhất**: vỡ là mất nhận diện nhân vật toàn bot |
+| Scene/map hiện tại | `_Ba._$a._yo` (196), `_C._Mn._Cn` (75) | 02, 00-far-scope, 43 | Cao: sai map -> mọi cổng scope sai |
+| Model scene | `_Ba._Co._Mo` (81) | 03, 04, 20 | Cao |
+| Controller scene | `_Ba._sst._Cht` (50), `rqEtScene`/`swpCpy` | 02 (guard no-touch), 26 file gọi rqEtScene | Cao: guard + chuyển cảnh |
+| UI/panel manager | `_ft._Y4n` (46), `open/openByActionId/isOpened/getPanelById` | 22, 01, 04 | Trung bình-cao: wrapper chồng đã gây tràn stack 2026-12-19 |
+| Config | `_ft._h$` (36), `getCfg` | 04, 01, catalog skill | Trung bình: sai config -> sai điều kiện |
+| Skill selector | `_rtt`/`_wet` (83/56 lượt bot, 7 file) | 08, 50, 12 | Cao cho combat: mất bảng skill = không cast (đã gặp Thần Thú/Ngự Thú) |
+| Animation | `getActionTween` (54 lượt, 5 file), `timeScale` | 00-skill-async-observer, 08 | Trung bình: chỉ tốc độ pose |
+| Target | `selectTar` (81 lượt, 16 file) | 02, 12, farm | Trung bình |
+
+### Laya engine (1,4 MB)
+
+`window.Laya` với `__packages`/`__classmap`/`__sysClass` là registry class của engine; render WebGL (137 lượt), `requestAnimationFrame` chỉ 4 lượt — engine gói RAF thành timer/frameLoop cho game dùng. Bot không gọi `Laya.timer`/`frameLoop` trực tiếp (0 lượt) mà dùng scheduler riêng; điểm chạm engine thật là `getActionTween`/`timeScale` trên avatar (tăng tốc pose) — đây là lớp ổn định nhất vì tên thuộc engine, không bị obfuscate theo bản game.
+
+### Đối chiếu module KVPV (123 module, 110.974 dòng)
+
+- **Phình bất thường**: `04-engine.mjs` 47.514 dòng = 43% toàn bộ code, 1.369 function, 629 lượt móc native. Kế tiếp `01-red-dot-module` 7.562, `08-range-evidence` 7.127, `03-daily-core` 5.393. Bốn file này là 61% code.
+- **Phụ thuộc chéo lớp**: chỉ 25 import chéo lớp (ESM import thật rất ít; coupling chính qua 318 global `KVPV_*`). Chéo đáng chú ý: L1-core -> L3/L5 (04-engine, 18-supervisors, 33-progress-planner), L0 -> L3/L6 (00-preflight, 99-manual-entry). Lớp thấp gọi lớp cao qua global nên taxonomy hiện là mô tả, chưa phải biên enforce.
+- **Global dùng chung nhiều nhất**: `KVPV_FAR_SCOPE` và `KVPV_EVENT_PRIORITY` (22 file), `KVPV_STAGE_AUTO` (20), `KVPV_DESKTOP_CONTROL`/`KVPV_CONTEXT_BRAIN` (16). Đây là các "singleton" kiểu client của chính KVPV — cùng bệnh dễ vỡ nếu đổi tên, nhưng do mình kiểm soát.
+- **Móc native tập trung**: 111/123 file chạm `.ins`, 75 file chạm `.inst`; nhưng 2 file 04+01 chiếm 1.044/2.479 lượt đường native. Tách được hai file này là giảm rủi ro update nhiều nhất.
+- **Wrapper**: `__KVPV_ORIGINAL` chỉ xuất hiện 21 lượt/6 file trong khi nhiều nơi tự bọc native — họ lỗi bọc chồng (manager.open, tienTon, boss-combat) sẽ còn tái phát ở chỗ chưa qua `KVPV_HOOK_CHAIN` (15 file đã dùng).
+
+### Lộ trình refactor ưu tiên (chưa thực thi phần đổi hành vi)
+
+1. **Native adapter một cửa**: gom `_Ba._rJ._O$`, `_Ba._$a._yo`, `_C._Mn._Cn`, `_ft._Y4n` vào một module L1 duy nhất trả object đã chuẩn hoá; game đổi tên chỉ sửa một chỗ. Ưu tiên cao nhất.
+2. **Tách 04-engine** theo lớp đã xếp: scheduler/timer -> L1, daily job -> L5, smelt/compose ack -> L6. Tách dần từng closure có pin test, không viết lại.
+3. **Mọi wrapper qua KVPV_HOOK_CHAIN**: cấm bọc tay native mới; pin test quét `Object.defineProperty(...open...)`/gán `owner[key]=wrapped` ngoài chain.
+4. **Enforce biên lớp bằng pin test**: import chéo lớp thấp->cao phải nằm trong allowlist; global `KVPV_*` mới phải đăng ký trong manifest.
+5. Tách `01-red-dot-module` (7.562 dòng): dung luyện, progression, panel handler là ba vai khác nhau.
+
+Phần đã thực thi vòng này: tài liệu deep-dive + `docs/native-hooks.json` + pin test khớp quét tĩnh. Không đổi hành vi runtime.
