@@ -153,7 +153,7 @@ function normalizeVisualFactor(value){
   if(!Number.isFinite(n)||n<1||n>VISUAL_MAX_FACTOR)throw Error('Visual factor must be 1..1e9, Infinity or unlimited/max');
   return {factor:n,requested:n,unlimited:n===VISUAL_MAX_FACTOR};
 }
-const visual={enabled:true,factor:VISUAL_MAX_FACTOR,requested:Infinity,unlimited:true,actorFactor:3,actorApplied:0,
+const visual={enabled:true,factor:VISUAL_MAX_FACTOR,requested:Infinity,unlimited:true,actorFactor:99,actorApplied:0, // Abigail 2026-12-19: faster cast animation by default (matches companion-combat profile)
   timer:null,hook:null,mateHooks:new Map(),applied:0,unavailable:0,
   lastAction:null,lastSkill:null,currentSkill:null,observed:[],reason:'waiting_avatar',error:'',
   governor:{enabled:false,active:false,baselineMs:10,lastWrittenMs:10,lastAt:0,lastApplied:0,
