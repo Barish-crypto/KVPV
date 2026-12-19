@@ -1511,8 +1511,11 @@ __esmLocal117=restoreSpeedClips;
       inTQ=scope===STAGE_KIND&&tqFive?.active()===true&&ST.running===true,
       thVisual=id>=1001&&id<=1008&&inTQ&&tqFive.allowsTuyetHoc()===true&&CFG.tqTuyetHocVisualSpeed>1,
       tqBasicVisual=inTQ&&id>=8001&&id<=8013&&CFG.tqBasicVisualSpeed>1,
-      towerSkillVisual=inTower&&!isBasic(id)&&candidate(id)&&CFG.basicAnimationSpeed>1,
-      towerBasicVisual=inTower&&id>=8001&&id<=8013&&CFG.basicAnimationSpeed>1,
+      // Skill package applies on every map (Abigail 2026-12-19): the local
+      // visual fallback speeds skill/basic poses everywhere, not only on
+      // the three far-ring tower maps. inTower kept for scope diagnostics.
+      towerSkillVisual=!isBasic(id)&&candidate(id)&&CFG.basicAnimationSpeed>1,
+      towerBasicVisual=id>=8001&&id<=8013&&CFG.basicAnimationSpeed>1,
       basicVisual=id===8001&&CFG.basicOnly,
       factor=thVisual?CFG.tqTuyetHocVisualSpeed:tqBasicVisual?CFG.tqBasicVisualSpeed:CFG.basicAnimationSpeed;
     if(factor<=1||(!thVisual&&!tqBasicVisual&&!towerSkillVisual&&!towerBasicVisual&&!basicVisual)||self.owner!==dispatch.actor||
