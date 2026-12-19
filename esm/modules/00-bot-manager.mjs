@@ -262,6 +262,7 @@ function leaseStatus() {
 // native chokepoints (02-scene) read attribution.current() for the caller.
 const ATTR_MAX=300;
 let attrSeq=0, attrRing=[], attrCurrent=null;
+const attrLogSeen=new Map();
 function attrTrunc(v,n=120){return v==null?null:String(v).slice(0,n);}
 function attrSnapshot(){
   let map=null,panels=[];
@@ -282,7 +283,15 @@ function attrRecord(entry={}){
     userUiUntil:Number(W.__KVPV_USER_UI_UNTIL||0)||null};
   attrRing.push(ev);if(attrRing.length>ATTR_MAX)attrRing=attrRing.slice(-ATTR_MAX);
   if(['scene.request','scene.observed','panel.close','claim','stageAuto','gather.request','gather.interrupt','auction.blocked','spend.knb_decrease','spend.halt'].includes(ev.kind)){
-    try{W.console?.info?.('[KVPV ATTR]',ev.kind,ev.module||'native_unknown',ev.reason||'',ev.target||'',ev.result||'');}catch(_){}
+    // Console dedupe: identical ATTR lines at most once per minute (ring
+    // still records every event). Spammy scene.request repeats were
+    // flooding the console and costing main-thread time.
+    const logKey=ev.kind+'|'+(ev.module||'')+'|'+(ev.reason||'')+'|'+(ev.target||'');
+    if(!attrLogSeen.has(logKey)||ev.at-attrLogSeen.get(logKey)>=60000){
+      attrLogSeen.set(logKey,ev.at);
+      if(attrLogSeen.size>256)for(const k of [...attrLogSeen.keys()].slice(0,128))attrLogSeen.delete(k);
+      try{W.console?.info?.('[KVPV ATTR]',ev.kind,ev.module||'native_unknown',ev.reason||'',ev.target||'',ev.result||'');}catch(_){}
+    }
   }
   return ev;
 }
