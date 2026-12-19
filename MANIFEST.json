@@ -1,12 +1,12 @@
 {
   "version": "1.0.0",
-  "buildId": "fd13d1f0e4e9",
+  "buildId": "9df77c84b472",
   "file": "KVPV_V1_FULL.js",
-  "sha256": "ecd37b44e3280b348cade0c8c0c6bb82863c120a3b561050cc5c1b14367e7be4",
+  "sha256": "b68a08d9835c717d33cb08cc3b5118e2ba3b799b27c7dbc29077a236863fbde6",
   "extension": {
     "file": "KVPV_V1_ESM.js",
-    "buildId": "668836aac291",
-    "sha256": "02acd5840e7a303e614ac49ffb314f659eca054e3100f4f6d0c91b0acb9b3f8f"
+    "buildId": "58e74164d7e4",
+    "sha256": "1a9553fa623451b6810027dfe6024e719c0a55b154141335ee87b0df800cc496"
   },
   "rustCore": {
     "abi": 1,
@@ -135,10 +135,12 @@
     "90-self-invincibility.js",
     "00-module-scenarios.js",
     "91-free-tq-rewards.js",
-    "93-freeze-heal.js"
+    "93-freeze-heal.js",
+    "00-native-adapter.js"
   ],
   "embeddedModules": [
     "00-bot-manager.js",
+    "00-native-adapter.js",
     "00-boss-recovery.js",
     "00-preflight.js",
     "00-daily-clock.js",
@@ -172,6 +174,7 @@
   ],
   "liveModules": [
     "00-bot-manager.js",
+    "00-native-adapter.js",
     "00-boss-recovery.js",
     "00-boss-session.js",
     "00-preflight.js",
