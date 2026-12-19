@@ -1,0 +1,169 @@
+{
+ "version": "2026-12-20",
+ "basis": "client game layers: Laya engine -> libs -> SDK/platform -> config mpacks -> game namespace (model/manager/view/panel, singleton .ins/.inst)",
+ "layers": {
+  "L0-platform": {
+   "description": "Nền tảng/chính sách tài khoản, điều khiển desktop, entry thủ công (tương ứng SDK/platform của client)",
+   "modules": [
+    "00-account-policy.mjs",
+    "00-manual-entry-policy.mjs",
+    "00-material-reserve.mjs",
+    "00-preflight.mjs",
+    "00-spending-policy.mjs",
+    "19-account-features.mjs",
+    "72-desktop-control.mjs",
+    "73-frame-click.mjs",
+    "99-manual-entry.mjs"
+   ]
+  },
+  "L1-core": {
+   "description": "Lõi điều phối: bot manager, engine, event, supervisor, context (tương ứng manager/model trung tâm)",
+   "modules": [
+    "00-bot-manager.mjs",
+    "00-daily-clock.mjs",
+    "00-module-scenarios.mjs",
+    "01-parallel-actions.mjs",
+    "01-quest-priority.mjs",
+    "03-timeline.mjs",
+    "04-engine.mjs",
+    "05-event-manager.mjs",
+    "18-supervisors.mjs",
+    "33-progress-planner.mjs",
+    "43-context-brain.mjs",
+    "62-event-priority.mjs",
+    "82-move-visual99.mjs",
+    "83-movement-observer.mjs",
+    "93-freeze-heal.mjs"
+   ]
+  },
+  "L2-scene": {
+   "description": "Scene/context: phạm vi map, far-ring, điều hướng (tương ứng scene manager của client)",
+   "modules": [
+    "00-far-scope.mjs",
+    "00-territory-loot.mjs",
+    "00-thienquan-scope.mjs",
+    "00-tq-basic-profile.mjs",
+    "02-scene.mjs",
+    "06-range.mjs",
+    "31-map-task-radar.mjs",
+    "42-world-eye.mjs",
+    "44-red-navigator.mjs",
+    "59-road-cadence.mjs",
+    "62-resume-stage.mjs",
+    "79-honghoang-map-ready.mjs"
+   ]
+  },
+  "L3-combat": {
+   "description": "Combat/skill nhân vật: rotation, range, boss, Tuyệt Học (tương ứng battle/skill model)",
+   "modules": [
+    "00-boss-recovery.mjs",
+    "00-boss-session.mjs",
+    "00-combat-metrics.mjs",
+    "00-skill-async-observer.mjs",
+    "00-skill-pacing.mjs",
+    "07-hitrun-compat.mjs",
+    "07-tuyet-hoc.mjs",
+    "08-range-evidence.mjs",
+    "09-boss-unified.mjs",
+    "09-combat-engine.mjs",
+    "09-tq-ma-than.mjs",
+    "10-experimental-boost.mjs",
+    "11-auto-tianquan.mjs",
+    "12-basic-outside.mjs",
+    "13-transform-skills.mjs",
+    "16-phu-van-th.mjs",
+    "17-linh-lung-th.mjs",
+    "24-summon-boss.mjs",
+    "25-rune-boss.mjs",
+    "31-skill-rewards.mjs",
+    "32-combat-stall.mjs",
+    "32-xa-menh-lv2-cd0.mjs",
+    "47-boss-team.mjs",
+    "48-guild-boss.mjs",
+    "71-kiem-khieu-basic.mjs",
+    "71-kiem-khieu.mjs",
+    "79-mathan-rage.mjs",
+    "84-basic310-universal.mjs",
+    "85-le-hoi-khu-thu-boss.mjs",
+    "86-dinh-cao-basic-combo.mjs",
+    "90-self-invincibility.mjs",
+    "99-z-pb-boss-daily.mjs"
+   ]
+  },
+  "L4-companion": {
+   "description": "Companion: Linh Thú/Phúc Oa/Ngự Thú/Thần Thú/Dinh Thự",
+   "modules": [
+    "50-companion-combat.mjs",
+    "66-pet-travel.mjs"
+   ]
+  },
+  "L5-daily-quest": {
+   "description": "Daily/quest/progression: việc hằng ngày, mục tiêu, phần thưởng",
+   "modules": [
+    "03-daily-core.mjs",
+    "09-modes.mjs",
+    "09-range-keeper310.mjs",
+    "14-eight-floor.mjs",
+    "15-honor-targets.mjs",
+    "16-strongest-team.mjs",
+    "20-daily-trial.mjs",
+    "23-beast-island.mjs",
+    "26-fabao-fast.mjs",
+    "27-craft-low.mjs",
+    "28-appearance-auto.mjs",
+    "29-quest-goals.mjs",
+    "30-tienvi-goals.mjs",
+    "31-cuu-tieu-lenh.mjs",
+    "31-four-async-scans.mjs",
+    "34-co-bao-native.mjs",
+    "34-fabao-treasure.mjs",
+    "35-equipment-treasure.mjs",
+    "37-reborn-goals.mjs",
+    "38-reborn-executors.mjs",
+    "40-soul-stone-fast.mjs",
+    "45-monster-plate.mjs",
+    "46-team-coordinator.mjs",
+    "49-adventure.mjs",
+    "51-demon-king-recovery.mjs",
+    "55-crystal-capture.mjs",
+    "56-free-treasure.mjs",
+    "57-free-daily-bag.mjs",
+    "58-idle-daily.mjs",
+    "61-peak-chest.mjs",
+    "63-peak-completion.mjs",
+    "64-eight-chest.mjs",
+    "74-tien-ton-native-auto.mjs",
+    "80-diet-tho-hao-auto.mjs",
+    "86-xianfu-tasks.mjs",
+    "88-lilian-team-rewards.mjs",
+    "91-free-tq-rewards.mjs"
+   ]
+  },
+  "L6-ui": {
+   "description": "UI/popup/red-dot: panel, popup xác nhận, chấm đỏ (tương ứng view/panel của client)",
+   "modules": [
+    "01-red-dot-module.mjs",
+    "21-quick-use.mjs",
+    "22-confirm-popups.mjs",
+    "52-item-trace.mjs",
+    "72-bag-open-session.mjs"
+   ]
+  },
+  "L7-event": {
+   "description": "Sự kiện theo lịch: quiz, lễ hội, đấu trường, cross-server",
+   "modules": [
+    "41-season-rewards.mjs",
+    "60-quiz-auto.mjs",
+    "65-marry-arena.mjs",
+    "67-login-streak.mjs",
+    "68-festival-free.mjs",
+    "69-marry-rewards.mjs",
+    "70-four-worship.mjs",
+    "75-dragon-boat-auto.mjs",
+    "86-tien-duyen-dai-chien.mjs",
+    "87-crossserver-achievements.mjs",
+    "89-free-daily-sign.mjs"
+   ]
+  }
+ }
+}
