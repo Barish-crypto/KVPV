@@ -58,7 +58,7 @@ function expireStale(now) {
 // in their own handlers regardless of tier.
 const MODULE_TIERS = Object.freeze({
   1: Object.freeze([
-    '00-account-policy.js','00-boss-recovery.js','00-bot-manager.js','00-daily-clock.js',
+    '00-account-policy.js','00-boss-recovery.js','00-bot-manager.js','00-daily-clock.js','00-native-adapter.js',
     '00-far-scope.js','00-manual-entry-policy.js','00-material-reserve.js','00-preflight.js',
     '00-skill-async-observer.js','00-skill-pacing.js','00-spending-policy.js','00-thienquan-scope.js',
     '00-tq-basic-profile.js','01-parallel-actions.js','01-quest-priority.js','02-scene.js','03-daily-core.js','06-range.js',
@@ -169,30 +169,50 @@ function orderByTier(files, descending = false) {
 // same tier is first-come until expiry. No timer: expiry is lazy on read,
 // matching the rest of this manager.
 // Aging + EDF (Abigail 2026-12-19): a waiter denied a lease gains
-// effective priority the longer it waits (-5 per minute, capped -35, never
-// into the safety/timed bands below 105), so no daily module starves behind
-// same-rank peers. A caller with a deadline (timed event/expiring reward)
-// passes deadlineMs; the closer the deadline, the larger the EDF boost
-// (up to -30 inside 10 minutes). Boosts only reorder the queue; nothing is
-// blocked or throttled.
+// effective priority the longer it waits (-5 per minute, capped -35), so no
+// daily module starves behind same-rank peers. A caller with a deadline
+// (timed event/expiring reward) passes deadlineMs; the closer the deadline,
+// the larger the EDF boost (up to -30 inside 10 minutes). Boosts only
+// reorder the queue; nothing is blocked or throttled. The boost floor is
+// 111 for modules below the timed band (rank 10 = priority 110), so an aged
+// or near-deadline daily can preempt cast/same-rank holders but never a
+// timed-event or safety holder; safety/timed modules keep their own base
+// priority as floor (never raised). Aging credit needs continuous waiting:
+// a waiter that stops polling for over 2 minutes loses its credit instead
+// of returning hours later with a full boost.
 const waiters = new Map();
+const WAITER_CREDIT_MS = 120000;
+function waiterKey(resource, file) {
+  return String(resource ?? '').trim() + '|' + String(file ?? '').trim();
+}
 function effectivePriority(file, resource = 'scene', deadlineMs = null, now = Date.now()) {
-  let priority = priorityOf(file);
-  const since = waiters.get(String(resource) + '|' + String(file ?? ''));
-  if (since) priority -= Math.min(35, Math.floor((now - since) / 60000) * 5);
+  const base = priorityOf(String(file ?? '').trim());
+  let priority = base;
+  const key = waiterKey(resource, file);
+  const waiter = waiters.get(key);
+  if (waiter) {
+    if (now - waiter.lastSeen > WAITER_CREDIT_MS) waiters.delete(key);
+    else priority -= Math.min(35, Math.floor((now - waiter.since) / 60000) * 5);
+  }
   const deadline = Number(deadlineMs);
   if (Number.isFinite(deadline) && deadline > 0) {
     const minutesLeft = (deadline - now) / 60000;
-    if (minutesLeft <= 10) priority -= Math.max(0, Math.round(30 - Math.max(0, minutesLeft) * 3));
+    if (minutesLeft >= 0 && minutesLeft <= 10)
+      priority -= Math.max(0, Math.round(30 - minutesLeft * 3));
   }
-  return Math.max(105, priority);
+  return Math.max(base <= 110 ? base : 111, priority);
 }
 function noteWaiting(resource, file, now) {
-  const key = String(resource) + '|' + String(file ?? '');
-  if (!waiters.has(key)) waiters.set(key, now);
-  if (waiters.size > 512) for (const k of [...waiters.keys()].slice(0, 256)) waiters.delete(k);
+  const key = waiterKey(resource, file);
+  const waiter = waiters.get(key);
+  if (waiter && now - waiter.lastSeen <= WAITER_CREDIT_MS) waiter.lastSeen = now;
+  else waiters.set(key, {since: now, lastSeen: now});
+  if (waiters.size > 512) {
+    const oldest = [...waiters.entries()].sort((a, b) => a[1].lastSeen - b[1].lastSeen);
+    for (const [k] of oldest.slice(0, 256)) waiters.delete(k);
+  }
 }
-function clearWaiting(resource, file) { waiters.delete(String(resource) + '|' + String(file ?? '')); }
+function clearWaiting(resource, file) { waiters.delete(waiterKey(resource, file)); }
 const leases = new Map();
 const LEASE_RESOURCES = new Set(['scene', 'ui', 'progression', 'movement', 'cast']);
 let leaseGeneration = 0;
@@ -209,22 +229,34 @@ function acquire(resource, file, ttlMs = 15000, deadlineMs = null) {
   const now = Date.now();
   const ttl = clampInt(ttlMs, 250, 300000, 15000);
   const current = liveLease(name, now);
-  if (current && current.file !== owner && effectivePriority(owner, name, deadlineMs, now) >= (current.priority ?? current.tier * 100 + 50)) {
+  // Resolve the boosted priority before clearing the waiter entry, and
+  // store that boosted value in the lease: clearing first lost the aging
+  // credit (holder stored at base rank, stealable back within a minute),
+  // while an EDF boost frozen below the timed band blocked timed reclaim.
+  const eff = effectivePriority(owner, name, deadlineMs, now);
+  if (current && current.file !== owner && eff >= (current.priority ?? current.tier * 100 + 50)) {
     noteWaiting(name, owner, now);
     return {ok: false, reason: `waiting_priority_tier${current.tier}_${current.file}`,
       holder: current.file, tier: current.tier};
   }
   clearWaiting(name, owner);
   const preempted = current && current.file !== owner ? current.file : null;
-  const generation = ++leaseGeneration;
-  leases.set(name, {file: owner, tier: tierOf(owner), priority: effectivePriority(owner, name, deadlineMs, now), until: now + ttl, generation});
+  const renewing = current && current.file === owner;
+  const generation = renewing ? current.generation : ++leaseGeneration;
+  const priority = renewing ? Math.min(current.priority ?? eff, eff) : eff;
+  leases.set(name, {file: owner, tier: tierOf(owner), priority, until: now + ttl, generation});
   try{attrRecord({kind:'lease.acquire',module:owner,reason:preempted?'preempt_'+preempted:'acquire',target:name,result:'ok'});}catch(_){}
   return {ok: true, resource: name, file: owner, tier: tierOf(owner), preempted, generation};
 }
-function release(resource, file) {
+function release(resource, file, generation = null) {
   const name = String(resource ?? '').trim();
   const current = liveLease(name, Date.now());
-  if (!current || current.file !== String(file ?? '')) return false;
+  if (!current || current.file !== String(file ?? '').trim()) return false;
+  // Generation fencing: a late release from an older lease of the same
+  // file must not drop the lease it acquired since. Callers that do not
+  // pass a generation keep the legacy file-only behavior.
+  if (generation !== null && generation !== undefined && generation !== current.generation)
+    return false;
   leases.delete(name);
   try{attrRecord({kind:'lease.release',module:current.file,reason:'release',target:name,result:'ok'});}catch(_){}
   return true;
@@ -237,13 +269,25 @@ function holder(resource) {
 // tier outranks the holder (it will preempt on acquire). Otherwise the
 // caller yields with a named reason instead of fighting the holder.
 function canRun(file, resource = 'scene', deadlineMs = null) {
-  if (!LEASE_RESOURCES.has(String(resource ?? '').trim()))
-    return {ok: false, reason: 'invalid-resource', tier: tierOf(file)};
-  const current = holder(resource);
-  if (!current || current.file === String(file ?? '') || effectivePriority(file, resource, deadlineMs) < (current.priority ?? current.tier * 100 + 50))
-    return {ok: true, reason: 'priority_clear', tier: tierOf(file)};
-  noteWaiting(resource, file, Date.now());
-  return {ok: false, tier: tierOf(file), holder: current.file, holderTier: current.tier,
+  const name = String(resource ?? '').trim();
+  const owner = String(file ?? '').trim();
+  if (!LEASE_RESOURCES.has(name))
+    return {ok: false, reason: 'invalid-resource', tier: tierOf(owner)};
+  const current = holder(name);
+  if (!current || current.file === owner) {
+    // Not waiting anymore: drop aging credit so it cannot be spent hours
+    // later. When ok only via boost against a live holder, keep the
+    // credit until acquire() consumes it.
+    clearWaiting(name, owner);
+    return {ok: true, reason: 'priority_clear', tier: tierOf(owner)};
+  }
+  if (effectivePriority(owner, name, deadlineMs) < (current.priority ?? current.tier * 100 + 50)) {
+    if (priorityOf(owner) >= (current.priority ?? current.tier * 100 + 50))
+      noteWaiting(name, owner, Date.now());
+    return {ok: true, reason: 'priority_clear', tier: tierOf(owner)};
+  }
+  noteWaiting(name, owner, Date.now());
+  return {ok: false, tier: tierOf(owner), holder: current.file, holderTier: current.tier,
     reason: `waiting_priority_tier${current.tier}_${current.file}`};
 }
 function leaseStatus() {
@@ -389,10 +433,15 @@ function delegate(roleOrId, task) {
   }
   const taskId = ++seq;
   chosen.lastStartAt = now;
+  // Reserve capacity before running the handler: a handler that delegates
+  // re-entrantly must see this task as active, not slip past capacity.
+  chosen.active++;
+  inflight.set(taskId, {id: chosen.id, role: chosen.role, kind, startedAt: now});
   let result;
   try {
     result = chosen.handle(task);
   } catch (error) {
+    if (inflight.delete(taskId)) chosen.active = Math.max(0, chosen.active - 1);
     chosen.failed++;
     counters.failed++;
     record({taskId, by: chosen.id, role: chosen.role, kind, ok: false, reason: 'handler-error'});
@@ -400,12 +449,11 @@ function delegate(roleOrId, task) {
       error: String(error?.message ?? error)};
   }
   counters.accepted++;
-  if (result && typeof result === 'object' && result.deferred === true) {
-    chosen.active++;
-    inflight.set(taskId, {id: chosen.id, role: chosen.role, kind, startedAt: now});
+  if (result && typeof result === 'object' && result.deferred === true && inflight.has(taskId)) {
     record({taskId, by: chosen.id, role: chosen.role, kind, deferred: true, ok: true});
     return {ok: true, accepted: true, deferred: true, by: chosen.id, role: chosen.role, kind, taskId};
   }
+  if (inflight.delete(taskId)) chosen.active = Math.max(0, chosen.active - 1);
   chosen.done++;
   counters.completed++;
   record({taskId, by: chosen.id, role: chosen.role, kind, deferred: false, ok: result?.ok !== false});
@@ -438,11 +486,125 @@ function revoke(id) {
   registry.delete(spec.id);
   return {ok: true, id: spec.id};
 }
+// --- Health watchdog: full automation baseline (Abigail 2026-12-20) -----
+// Infrastructure modules heartbeat from their own periodic tick and
+// register a restart callback. Any surviving module's tick drives
+// healthSweep() (throttled here), so a dead/stuck timer is restarted by a
+// peer without a human. The manager still creates no timer of its own.
+// Restart only fires while check() says the module is desired-on: a
+// manual/profile-off module is never resurrected, and the seven no-touch
+// systems / spend guards are untouched by this mechanism. Repeated
+// failures back off exponentially (90s doubling, cap 10min) instead of
+// restart-looping; every restart is attributed.
+const health = new Map();
+let lastHealthSweepAt = 0;
+function registerHealth(spec) {
+  if (!spec || typeof spec !== 'object' || Array.isArray(spec)) return {ok: false, reason: 'invalid-spec'};
+  const file = String(spec.file ?? '').trim().slice(0, 80);
+  if (!file || typeof spec.restart !== 'function') return {ok: false, reason: 'invalid-spec'};
+  const existing = health.get(file);
+  if (!existing && health.size >= 32) return {ok: false, reason: 'health-limit'};
+  health.set(file, {
+    file,
+    restart: spec.restart,
+    check: typeof spec.check === 'function' ? spec.check : null,
+    staleMs: clampInt(spec.staleMs, 1000, 600000, 30000),
+    lastBeatAt: Date.now(),
+    restarts: existing?.restarts ?? 0,
+    failures: existing?.failures ?? 0,
+    lastRestartAt: existing?.lastRestartAt ?? null,
+    backoffUntil: existing?.backoffUntil ?? 0,
+    lastError: existing?.lastError ?? '',
+  });
+  return {ok: true, updated: Boolean(existing), file};
+}
+function unregisterHealth(file) {
+  return {ok: health.delete(String(file ?? '').trim())};
+}
+function heartbeat(file) {
+  const entry = health.get(String(file ?? '').trim());
+  if (!entry) return false;
+  entry.lastBeatAt = Date.now();
+  entry.failures = 0;
+  entry.backoffUntil = 0;
+  return true;
+}
+// Disconnect self-recovery (full-automation baseline): the native socket
+// singleton W._v.ins shows a human-click reconnect dialog on close, which
+// leaves the bot stuck until someone clicks. Watch readyState from the
+// same peer-driven sweep: a socket that was OPEN in this session and has
+// been CLOSED for 20s+ gets a native reconnect() (session resume, queues
+// kept; relogin stays with 02-scene's gated recovery). Login-phase
+// sockets (never seen OPEN), universal halt and manual entry policy are
+// never touched. Cooldown 60s between attempts.
+const netWatch = {seenOpen: false, closedSince: 0, lastReconnectAt: 0, attempts: 0, lastError: ''};
+function netStatus() {
+  let readyState = null;
+  try { readyState = W._v?.ins?.readyState ?? null; } catch (_) {}
+  return {readyState, seenOpen: netWatch.seenOpen, attempts: netWatch.attempts,
+    closedForMs: netWatch.closedSince ? Math.max(0, Date.now() - netWatch.closedSince) : 0,
+    lastReconnectAt: netWatch.lastReconnectAt || null, lastError: netWatch.lastError};
+}
+function sweepNet(now) {
+  let ins = null;
+  try { ins = W._v?.ins ?? null; } catch (_) {}
+  if (!ins || typeof ins.reconnect !== 'function') return;
+  const readyState = ins.readyState;
+  if (readyState === 1) {
+    netWatch.seenOpen = true;
+    netWatch.closedSince = 0;
+    netWatch.attempts = 0;
+    return;
+  }
+  if (readyState !== 3 || !netWatch.seenOpen) return;
+  if (!netWatch.closedSince) { netWatch.closedSince = now; return; }
+  if (now - netWatch.closedSince < 20000) return;
+  if (now - netWatch.lastReconnectAt < 60000) return;
+  if (W.__KVPV_UNIVERSAL_HALTED === true || W.KVPV_ENTRY_POLICY?.manual === true) return;
+  netWatch.lastReconnectAt = now;
+  netWatch.attempts++;
+  let ok = true;
+  try { ins.reconnect(); netWatch.lastError = ''; }
+  catch (error) { ok = false; netWatch.lastError = String(error?.message ?? error).slice(0, 160); }
+  try { attrRecord({kind: 'net.reconnect', module: '00-bot-manager.js',
+    reason: 'socket_closed_20s', target: 'W._v.ins', result: ok ? 'ok' : 'error'}); } catch (_) {}
+}
+function healthSweep(now = Date.now()) {
+  if (now - lastHealthSweepAt < 4000) return [];
+  lastHealthSweepAt = now;
+  try { sweepNet(now); } catch (_) {}
+  const swept = [];
+  for (const entry of health.values()) {
+    let desired = true;
+    try { desired = entry.check ? entry.check() !== false : true; } catch (_) { desired = true; }
+    if (!desired) { entry.lastBeatAt = now; continue; }
+    if (now - entry.lastBeatAt <= entry.staleMs || now < entry.backoffUntil) continue;
+    entry.failures++;
+    entry.restarts++;
+    entry.lastRestartAt = now;
+    entry.lastBeatAt = now;
+    entry.backoffUntil = now + Math.min(600000, 90000 * 2 ** (entry.failures - 1));
+    let ok = true;
+    try { entry.restart(); entry.lastError = ''; }
+    catch (error) { ok = false; entry.lastError = String(error?.message ?? error).slice(0, 160); }
+    try { attrRecord({kind: 'health.restart', module: entry.file,
+      reason: 'stale_heartbeat', target: entry.file, result: ok ? 'ok' : 'error'}); } catch (_) {}
+    swept.push({file: entry.file, ok, restarts: entry.restarts, failures: entry.failures});
+  }
+  return swept;
+}
+function healthStatus() {
+  const now = Date.now();
+  return [...health.values()].map(entry => ({file: entry.file, staleMs: entry.staleMs,
+    beatAgeMs: Math.max(0, now - entry.lastBeatAt), restarts: entry.restarts,
+    failures: entry.failures, lastRestartAt: entry.lastRestartAt,
+    backoffMs: Math.max(0, entry.backoffUntil - now), lastError: entry.lastError}));
+}
 function status() {
   expireStale(Date.now());
   return {registered: [...registry.values()].map(snapshot), activeTasks: inflight.size,
     tiers: {1: MODULE_TIERS[1].length, 2: MODULE_TIERS[2].length, 3: MODULE_TIERS[3].length},
-    leases: leaseStatus(),
+    leases: leaseStatus(), health: healthStatus(), net: netStatus(),
     counters: {...counters}, history: history.map(entry => ({...entry})), attribution: attribution.recent(30),
     limits: {maxRoles: MAX_ROLES, maxHistory: MAX_HISTORY, staleMs: STALE_MS}};
 }
@@ -456,6 +618,9 @@ function stop() {
   inflight.clear();
   leases.clear();
   waiters.clear();
+  health.clear();
+  netWatch.seenOpen = false; netWatch.closedSince = 0;
+  netWatch.lastReconnectAt = 0; netWatch.attempts = 0; netWatch.lastError = '';
   history = [];
   return status();
 }
@@ -469,6 +634,7 @@ export function initialize() {
   W.KVPV_ATTRIBUTION=attribution;W.KVPV_REWARD_GUARD=rewardGuard;
   W.KVPV_BOT_MANAGER = Object.freeze({register, delegate, finish, revoke, status, stop, attribution, rewardGuard,
     tierOf, rankOf, priorityOf, effectivePriority, tiers, orderByTier, acquire, release, holder, canRun,
+    registerHealth, unregisterHealth, heartbeat, healthSweep, healthStatus, netStatus,
     buildStamp:stamp});
 }
 export {getKVPV_BOT_MANAGER} from '../api.mjs';
