@@ -286,7 +286,7 @@ function attrRecord(entry={}){
     // Console dedupe: identical ATTR lines at most once per minute (ring
     // still records every event). Spammy scene.request repeats were
     // flooding the console and costing main-thread time.
-    const logKey=ev.kind+'|'+(ev.module||'')+'|'+(ev.reason||'')+'|'+(ev.target||'');
+    const logKey=ev.kind+'|'+(ev.module||'')+'|'+(ev.reason||''); // target excluded: auction_rpc ids are random per call
     if(!attrLogSeen.has(logKey)||ev.at-attrLogSeen.get(logKey)>=60000){
       attrLogSeen.set(logKey,ev.at);
       if(attrLogSeen.size>256)for(const k of [...attrLogSeen.keys()].slice(0,128))attrLogSeen.delete(k);

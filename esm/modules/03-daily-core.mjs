@@ -912,6 +912,7 @@ return true;}
   const completed = {};
   let timer = null, daoFishTimer = null, fishTimerInterval = 0,
       job = null, idleUntil = 0, lastMsg = '';
+    let quickStateDepth=0;
   const redGate = {holdFrom:0, retryAfter:0, cachedUntil:0, active:false};
   let asyncStagePriorityAt = 0; 
   const now = __captureESMFunction((__esmLocal5=(() => Date.now())),"now");
@@ -5317,7 +5318,13 @@ __esmLocal279=lichDay;
     // Read-only: uncertain reward locks can only clear on server state change/new day.
     rewards:__captureESMFunction((__esmLocal283=(()=>Array.from(tuLaClaims.entries()).map(__captureESMFunction((__esmLocal284=(([id,row])=>({id,...row}))),"")))),"rewards")});
   window.KVPV_DAILY={__build:window.__KVPV_BUNDLE_BUILD,vnTime:__captureESMFunction((()=>vnTime()),"vnTime"),
-    quickState:__captureESMFunction((__esmLocal285=(()=>({running:!!timer,owner:__getKVPV7()?.ownsProgression?.()===true?'red-dot':timer?'daily':'stopped',stoppedReason:null,job:job?.type||'rảnh',step:job?.step||'-',scene:scene(),common:common(),jobStartedAt:job?.started??null,jobUpdatedAt:job?.at??null}))),"quickState"),
+    quickState:__captureESMFunction((__esmLocal285=(()=>{const base={running:!!timer,owner:__getKVPV7()?.ownsProgression?.()===true?'red-dot':timer?'daily':'stopped',stoppedReason:null,job:job?.type||'rảnh',step:job?.step||'-',scene:scene(),jobStartedAt:job?.started??null,jobUpdatedAt:job?.at??null};
+      // Reentrancy guard: common()->tower status->inOtherJob->quickState
+      // recursed ~20 deep per call (live stack 2026-12-19), a real lag
+      // source. Nested calls return the lite shape without common().
+      if(quickStateDepth>0)return {...base,common:null};
+      quickStateDepth++;try{return {...base,common:common()};}finally{quickStateDepth--;}
+    })),"quickState"),
     delegateThanThu:__captureESMFunction((__esmLocal286=(()=>{if(job?.type!=='thanthu')return false;finish(true,'Thần Thú chuyển cho bộ điều khiển Vô Hạn → tầng 2');return true;})),"delegateThanThu"),
     configureTimeline,
     redDotDispatch,redDotTick,
