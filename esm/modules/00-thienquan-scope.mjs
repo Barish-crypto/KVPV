@@ -153,8 +153,13 @@ export function initialize(){
 
     const stamp=Date.now();
     if(proven&&owned){insideMap=current;insideAt=stamp;}
+    // Bounded sticky: non-common instance maps earn a longer window than
+    // the 8s grace, but never forever -- proof lost for over a minute on
+    // the same map means the stage really ended (full-automation baseline:
+    // a stuck "inside" latch must self-recover without a human).
     const stickyInside=!proven&&owned&&type===35&&current>0&&current===insideMap&&
-      (stamp-insideAt<=INSIDE_GRACE_MS||W._Ba?._$a?.SceneUtil?.isCommonScene!==true);
+      (stamp-insideAt<=INSIDE_GRACE_MS||
+       (W._Ba?._$a?.SceneUtil?.isCommonScene!==true&&stamp-insideAt<=60000));
     const inside=proven||stickyInside;
 
     return {inside,current,entry,expected,type,mission,observedStageMap,stageBossMatches,targetOcc,expectedOcc,briefNativeGap,stickyInside,insideAgeMs:insideMap?stamp-insideAt:null,proofAgeMs:lastStageProof?Date.now()-lastStageProof.at:null};
