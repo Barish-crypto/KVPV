@@ -14079,7 +14079,7 @@ __esmLocal320=updateFishTimer;
         if(!__getKVPV58()?.ownsProgression?.()){
           try{if(dispatchFixedWindowV102(now(),vnTime()))return;}catch(e){}
         }
-        window.KVPV?.core?.scene?.release?.('daily',k);
+        window.KVPV?.core?.scene?.release?.('daily',job?.type||'night-pause');
         // Night pause must not clear the Thiên Quan native auto flag: 11 owns
         // it around the clock, and clearing it after the final-wave press
         // killed the only client trigger for the next stage (both accounts).
@@ -14093,7 +14093,7 @@ __esmLocal320=updateFishTimer;
     // leftover job, renew the stage lease, and leave the caster disarmed.
     // Keep the job for after the actor is back outside. Do not touch the boss.
     if(farTowerOwnsActor()){
-      window.KVPV?.core?.scene?.release?.('daily',k);
+      window.KVPV?.core?.scene?.release?.('daily',job?.type||'far-tower');
       return;
     }
 
