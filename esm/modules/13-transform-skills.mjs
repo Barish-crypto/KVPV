@@ -267,6 +267,7 @@ enabled=true;schedule();return this.status();},stop(){
 __esmLocal20=__captureESMMethod(this,"stop","init");
 enabled=false;ready.clear();if(timer!=null){(__getKVPV13()?.timers?.clearInterval??W.clearInterval)(timer);timer=null;}return this.status();},
 
+    statusLite(){return {enabled,activation,activationReason,transformed:transformed(),lastError};},
     status(){
 __esmLocal21=__captureESMMethod(this,"status","init");
 return {enabled,activation,activationReason,chargedConsumed,nativeRequests,ackTimeouts,lastRequestAt,nativeKitOnly:true,transformed:transformed(),clientCooldownMs:null,selections,skillSource:'current_native_model',matchedSkills:this.skills(),skillCoordinators:skillCoordinators().map(__captureESMFunction((__esmLocal22=(s=>s.mode||s.scope||'pvp')),"")),visual:{factor:null,calls:0,applied:0,unavailable:0,visualOnly:false,nativeSpeedPreserved:true},lastError,

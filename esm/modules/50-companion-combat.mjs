@@ -1848,7 +1848,7 @@ __esmLocal24=stop;
       animation:W.KVPV_COMBAT_VISUAL?.status?.()??null,
       damageFirst:W.KVPV_DAMAGE_FIRST?.status?.()??null,
       maThan:W.KVPV_TQ_MA_THAN?.status?.(false)??null,
-      transform:W.KVPV_TRANSFORM10?.status?.(false)??null,
+      transform:(W.KVPV_TRANSFORM10?.statusLite?.()??W.KVPV_TRANSFORM10?.status?.(false))??null,
     }};
   }
   // One package for every map. The per-map installers (11/16/17) and the
