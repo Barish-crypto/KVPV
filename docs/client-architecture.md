@@ -126,4 +126,11 @@ Manifest máy đọc: `docs/native-hooks.json` (334 đường native khác nhau,
 4. **Enforce biên lớp bằng pin test**: import chéo lớp thấp->cao phải nằm trong allowlist; global `KVPV_*` mới phải đăng ký trong manifest.
 5. Tách `01-red-dot-module` (7.562 dòng): dung luyện, progression, panel handler là ba vai khác nhau.
 
-Phần đã thực thi vòng này: tài liệu deep-dive + `docs/native-hooks.json` + pin test khớp quét tĩnh. Không đổi hành vi runtime.
+Phần đã thực thi vòng deep-dive: tài liệu + `docs/native-hooks.json` + pin test khớp quét tĩnh.
+
+### Đã thực thi 2026-12-20 (vòng adapter)
+
+1. **Native adapter xong bước đầu**: module `00-native-adapter.mjs` (L1-core, module thứ 124, init ngay sau bot-manager) gom nhân vật `_Ba._rJ._O$.ins`, scene `_Ba._$a._yo.ins`, panel manager `_ft._Y4n.ins`/`window_WinMgr`, bảng skill selector `_rtt/_wet` sau `KVPV_NATIVE.{user,scene,panelManager,selectorRows,status}`. Native còn nguyên thì trả đúng object cũ; tên biến đổi thì quét đường dự phòng và kiểm chứng hình dạng object trước khi nhận. Đã chuyển 56 caller nóng (43-context-brain 20, 08-range-evidence 24, 50-companion-combat 9, 22-confirm-popups 3) sang adapter kèm fallback đường trực tiếp. Caller còn lại chuyển dần từng miếng.
+3. **Cấm bọc tay mới**: `tests/logic/wrapper-chain-allowlist.test.mjs` — 13 file/25 điểm bọc hiện có trong allowlist có lý do, phát sinh mới test đỏ.
+4. **Biên lớp import**: `tests/logic/layer-boundary-imports.test.mjs` — 14 cạnh import chéo lớp hiện có trong allowlist, cạnh mới test đỏ.
+Còn lại: chuyển nốt caller sang adapter (04-engine 71 lượt user là miếng lớn nhất), tách 04-engine (mục 2), tách 01-red-dot (mục 5), đăng ký global KVPV_* mới trong manifest (phần còn lại mục 4).
