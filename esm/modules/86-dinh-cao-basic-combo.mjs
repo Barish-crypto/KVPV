@@ -89,7 +89,8 @@ export function initialize(){
  const siegeInside=__captureESMFunction((__esmLocal9=(()=>{const m=map();if(!own()||![3101,3102].includes(m)||entryMap()!==m||W._Ba?._$a?.SceneUtil?.isCommonScene!==false)return false;
   if(Date.now()>=siegeCheckAt){siegeCheckAt=Date.now()+500;try{const row=__getKVPV1()?.status?.(false)?.rows?.find(__captureESMFunction((__esmLocal10=(x=>x.key==='sa_thanh')),""));siegeReady=row?.ready===true&&row?.active===true&&[1,2].includes(Number(row?.phase));}catch(_){siegeReady=false;}}
   return siegeReady;})),"siegeInside");
- const inside=__captureESMFunction((__esmLocal11=(()=>peakInside()||eightInside()||siegeInside()||honorInside())),"inside");
+ let insideMemoAt=-1,insideMemo=false;
+ const inside=__captureESMFunction((__esmLocal11=(()=>{const nowMs=Date.now();if(nowMs===insideMemoAt)return insideMemo;insideMemoAt=nowMs;insideMemo=peakInside()||eightInside()||siegeInside()||honorInside();return insideMemo;})),"inside");
  const role=__captureESMFunction((__esmLocal12=(()=>W._C?._Ba?.instance?.getRole?.(Number(actor))??W._C?._Ba?.instance?.getRole?.(actor))),"role");
  const component=__captureESMFunction((__esmLocal13=((r,k)=>{const t=W._d?._Yct?.[k];return t?r?.getComponent?.(t):null;})),"component");
  const prop=(o,k)=>o?.property?.get?.(k),entityId=o=>String(prop(o,'id')??o?.id??'');
