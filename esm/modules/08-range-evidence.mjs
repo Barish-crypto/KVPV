@@ -1659,7 +1659,10 @@ __esmLocal127=invokeNative;
   // role() is probed dozens of times per tick/ask; memoize within the same
   // millisecond so one tick resolves actor+components once. A new ms always
   // re-reads native, so map/actor changes are never masked.
-  let roleMemoAt=-1,roleMemo=null;
+  // var, not let: role() is probed during init (tqFive create callbacks)
+  // before this line runs, and a let here threw TDZ
+  // "Cannot access 'roleMemo' before initialization" on every boot.
+  var roleMemoAt=-1,roleMemo=null;
   function role(){
     const nowMs=Date.now();
     if(roleMemo&&nowMs===roleMemoAt)return roleMemo;
