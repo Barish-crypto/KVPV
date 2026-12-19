@@ -51,7 +51,7 @@ __esmLocal1=__captureESMMethod(this,"create","init");
     const TOWER_SCOPE='LINH'+'_LUNG',RUNE_SCOPE='PHU'+'_VAN',STAGE_SCOPE='THIEN'+'_QUAN';
     const active=__captureESMFunction((__esmLocal3=(()=>enabled&&[STAGE_SCOPE,TOWER_SCOPE,RUNE_SCOPE].includes(env.scope()))),"active");
     const learned=__captureESMFunction((__esmLocal4=(()=>ids.filter(__captureESMFunction((__esmLocal5=(id=>env.learned().includes(id))),"")))),"learned");
-    function report(){return {enabled,active:active(),tuyetHocEnabled:tuyetHoc,tuyetHocActive:active()&&tuyetHoc,waitClientMs:waitMs,ids,learned:learned()};}
+    function report(){return {enabled,active:active(),tuyetHocEnabled:tuyetHoc,tuyetHocActive:active()&&tuyetHoc,waitClientMs:waitMs,ids:ids.slice(),learned:learned()};}
 __esmLocal23=report;
 
     return Object.freeze({active,allowsTuyetHoc:__captureESMFunction((__esmLocal27=(()=>active()&&tuyetHoc)),"allowsTuyetHoc"),setTuyetHoc(value=true){
