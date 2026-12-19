@@ -4892,7 +4892,7 @@ __esmLocal257=selectBasic;
         // and the callback below only reads row[0], so the primary basic cannot
         // change inside one synchronous filter: resolve it once and compare ids.
         const primaryBasic=basicRotation()[0]??mixed.rotation[0]??8001;
-        const rows=[...(Array.isArray(active)?active:[]),...(Array.isArray(common)?common:[])].filter(__captureESMFunction((__esmLocal276=(row=>Number(row?.[0])===primaryBasic)),""));
+        const rows=[];for(const table of [active,common])if(Array.isArray(table))for(const row of table)if(Number(row?.[0])===primaryBasic)rows.push(row);
 
         return selectBasic(native,this,rows,mode,Number(prop(r.c.target,'occ')),radius(r.a,r.c.target));
 
