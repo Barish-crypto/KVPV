@@ -89,7 +89,7 @@ __esmLocal5=priority;
   try{
    const next=read();const changed=next.map!==S.map;
    if(changed){S.map=next.map;S.changes++;}
-   const now=Date.now(),signature=JSON.stringify([next.map,next.task,next.daily?.job,next.daily?.step]);
+   const now=Date.now(),signature=next.map+'|'+next.task+'|'+(next.daily?.job??'')+'|'+(next.daily?.step??'');
    if(S.signature!==signature){S.signature=signature;S.lastProgressAt=now;S.stalled=false;
      S.history.push({at:now,event:'progress',map:next.map,job:next.daily?.job??null});
      if(S.history.length>60)S.history.shift();
