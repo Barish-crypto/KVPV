@@ -6153,10 +6153,9 @@ __esmLocal299=status;
       // readyCount is the sweep pool after the real-cooldown gate, so it
       // reads 0 while every ult cools. effectiveReady additionally subtracts
       // ids held only by reject backoff.
-      effectiveReady:(()=>{const h=Object.keys(ST.thRejectAt||{}).map(Number).filter(id=>thRejected(id)).length;return Math.max(0,(ST.thReadyCount??0)-h);})(),
-      thRejectMsById:Object.keys(ST.thRejectAt||{}).reduce((o,id)=>{const n=Number(id);const ms=Number(ST.thRejectMs?.[n]||thRejectBaseMs());if(thRejected(n))o[n]=ms;return o;},{}),
-      thRealDur:{...(ST.thRealDur||{})},
-      thRejectedIds:Object.keys(ST.thRejectAt||{}).map(Number).filter(id=>thRejected(id)),nextReadyInMs:ST.thNextReadyAt?Math.max(0,ST.thNextReadyAt-Date.now()):0,thFirst:skillPriority==='tuyet_hoc_first',policyAllowed:ST.thPolicyAllowed!==false,animWait:ST.thAnimAt>0,
+      ...(()=>{const ids=[],msById={};for(const id of Object.keys(ST.thRejectAt||{})){const n=Number(id);if(thRejected(n)){ids.push(n);msById[n]=Number(ST.thRejectMs?.[n]||thRejectBaseMs());}}
+        return {effectiveReady:Math.max(0,(ST.thReadyCount??0)-ids.length),thRejectMsById:msById,thRejectedIds:ids};})(),
+      thRealDur:{...(ST.thRealDur||{})},nextReadyInMs:ST.thNextReadyAt?Math.max(0,ST.thNextReadyAt-Date.now()):0,thFirst:skillPriority==='tuyet_hoc_first',policyAllowed:ST.thPolicyAllowed!==false,animWait:ST.thAnimAt>0,
       // animWait alone is NOT "blocked by the pose": ST.thAnimAt is stamped on
       // every ult commit, so during sustained casting it is non-zero almost
       // always - measured true in 150/150 samples over 15 s while 13 casts
