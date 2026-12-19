@@ -61,9 +61,9 @@ if(window.KVPV_FAR_ASK_GAP_MS===undefined)window.KVPV_FAR_ASK_GAP_MS=10;
 // targets outside isValidRange() forever. The constants remain only as the
 // upper ceiling / fallback; KVPV_TQ_OUTSIDE_BAND(target) is the single source
 // consumed by the 08/09 movement guards and 12-basic-outside.
-window.KVPV_TQ_OUTSIDE_RANGE_GOAL=190;
-window.KVPV_TQ_OUTSIDE_RANGE_MAX=320;
-window.KVPV_TQ_OUTSIDE_MELEE_MIN=120;
+if(!Number.isFinite(Number(window.KVPV_TQ_OUTSIDE_RANGE_GOAL)))window.KVPV_TQ_OUTSIDE_RANGE_GOAL=190; // console tuning survives hot-reload
+if(!Number.isFinite(Number(window.KVPV_TQ_OUTSIDE_RANGE_MAX)))window.KVPV_TQ_OUTSIDE_RANGE_MAX=320; // console tuning survives hot-reload
+if(!Number.isFinite(Number(window.KVPV_TQ_OUTSIDE_MELEE_MIN)))window.KVPV_TQ_OUTSIDE_MELEE_MIN=120; // console tuning survives hot-reload
 window.KVPV_TQ_OUTSIDE_BAND=(target)=>{
   const fallbackGoal=Number(window.KVPV_TQ_OUTSIDE_RANGE_GOAL??190);
   const fallbackMin=Number(window.KVPV_TQ_OUTSIDE_MELEE_MIN??120);
@@ -89,10 +89,16 @@ let stillScopes=[...FAR_RING_SCOPES];
 // basicStreak 0 means "no basic required between two ults": the package sets it
 // when the user wants the ult to fill every slot it can and the basic to be
 // pure filler (2026-12-09). 1 keeps the old behaviour and stays the default.
-const th={enabled:true,minGapMs:10,basicStreak:1,lastThAt:0,basicSinceTh:0,thCasts:0,skippedTh:0};
+const prevTh=(()=>{try{return window.KVPV_TH_POLICY?.status?.();}catch(_){return null;}})();
+const th={enabled:prevTh?prevTh.enabled!==false:true,
+  minGapMs:Number.isSafeInteger(prevTh?.baseMinGapMs)?prevTh.baseMinGapMs:10,
+  basicStreak:Number.isSafeInteger(prevTh?.baseBasicStreak)?prevTh.baseBasicStreak:1,
+  lastThAt:Number(prevTh?.lastThAt)||0,basicSinceTh:Number(prevTh?.basicSinceTh)||0,
+  thCasts:Number(prevTh?.thCasts)||0,skippedTh:Number(prevTh?.skippedTh)||0};
 // Experimental 10ms/1-basic gate on every map. Native cooldown/animation/server
 // still decide whether the skill can actually be cast.
-const thTower={minGapMs:10,basicStreak:1};
+const thTower={minGapMs:Number.isSafeInteger(prevTh?.tower?.minGapMs)?prevTh.tower.minGapMs:10,
+  basicStreak:Number.isSafeInteger(prevTh?.tower?.basicStreak)?prevTh.tower.basicStreak:1};
 const FAST_TH_SCOPES=Object.freeze(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
 function thParams(){return FAST_TH_SCOPES.includes(window.KVPV_FAR_SCOPE?.status?.()?.kind)&&th.enabled?thTower:th;}
 function thAllow(now=Date.now()){
@@ -113,18 +119,21 @@ function thConfigure(config={}){
     throw Error('TH minGapMs must be 0..600000');
   if(config.basicStreak!==undefined&&(!Number.isSafeInteger(config.basicStreak)||config.basicStreak<0||config.basicStreak>200))
     throw Error('TH basicStreak must be 0..200');
-  if(config.enabled!==undefined)th.enabled=config.enabled;
-  if(config.minGapMs!==undefined)th.minGapMs=config.minGapMs;
-  if(config.basicStreak!==undefined)th.basicStreak=config.basicStreak;
+  let nextTower=null;
   if(config.tower!==undefined){
     if(!config.tower||typeof config.tower!=='object'||Array.isArray(config.tower))throw Error('TH tower config must be an object');
+    nextTower={};
     for(const [key,min,max] of [['minGapMs',0,600000],['basicStreak',0,200]]){
       if(config.tower[key]===undefined)continue;
       const value=Number(config.tower[key]);
       if(!Number.isSafeInteger(value)||value<min||value>max)throw Error('TH tower.'+key+' must be an integer '+min+'..'+max);
-      thTower[key]=value;
+      nextTower[key]=value;
     }
   }
+  if(config.enabled!==undefined)th.enabled=config.enabled;
+  if(config.minGapMs!==undefined)th.minGapMs=config.minGapMs;
+  if(config.basicStreak!==undefined)th.basicStreak=config.basicStreak;
+  if(nextTower)Object.assign(thTower,nextTower);
   return thStatus();
 }
 function thStatus(){
@@ -143,7 +152,7 @@ window.KVPV_TH_POLICY=Object.freeze({allow:thAllow,record:thRecord,configure:thC
 // basic-first sweep fires. Only native moveTo/speed are used; no RPC/cooldown/
 // range/target/animation value is changed. This is a client path, server still
 // decides which attacks land.
-const ma={enabled:true,goal:305,tolerance:24,intervalMs:200,arcDeg:12,holds:0,castsWhileMoving:0,selfLease:true,tqStandStill:true};
+const ma={enabled:(()=>{try{return window.KVPV_MOVE_ATTACK?.enabled?.()!==false;}catch(_){return true;}})(),goal:305,tolerance:24,intervalMs:200,arcDeg:12,holds:0,castsWhileMoving:0,selfLease:true,tqStandStill:true};
 // Bounded radial recovery to the exact 305 far ring. Only the range controller may set
 // this; it never grants orbit/back-arc movement.
 let ringRecoveryUntil=0;
@@ -537,6 +546,8 @@ function maSpotTarget(ctx,bucket,sector,distance,now){
 }
 
 function orbitTick(){
+  try{window.KVPV_BOT_MANAGER?.heartbeat?.('00-skill-pacing.js');
+    window.KVPV_BOT_MANAGER?.healthSweep?.();}catch(_){}
   // Never let one bad frame kill the timer silently: count it and keep going.
   orbit.ticks++;orbit.lastTickAt=Date.now();
   try{
@@ -728,50 +739,66 @@ function maConfigure(config={}){
     throw Error('Move-attack selfLease must be boolean');
   if(config.tqStandStill!==undefined&&typeof config.tqStandStill!=='boolean')
     throw Error('Move-attack tqStandStill must be boolean');
+  // Validate stillScopes/smart/farArcOnEntry into temps first; a rejected
+  // config must not leave move-attack half-reconfigured.
+  let nextStill=null;
   if(config.stillScopes!==undefined){
     if(!Array.isArray(config.stillScopes))throw Error('Move-attack stillScopes must be an array');
-    const next=[];
+    nextStill=[];
     for(const raw of config.stillScopes){
       if(typeof raw!=='string')throw Error('Move-attack stillScopes must contain strings');
       const kind=raw.trim().toUpperCase();
       if(!FAR_RING_SCOPES.includes(kind))throw Error('Move-attack stillScopes only accepts '+FAR_RING_SCOPES.join('/'));
-      if(!next.includes(kind))next.push(kind);
+      if(!nextStill.includes(kind))nextStill.push(kind);
     }
-    stillScopes=next;
   }
+  let nextSmart=null;
   if(config.smart!==undefined){
-    if(typeof config.smart==='boolean')smart.enabled=config.smart;
+    nextSmart={};
+    if(typeof config.smart==='boolean')nextSmart.enabled=config.smart;
     else if(config.smart&&typeof config.smart==='object'&&!Array.isArray(config.smart)){
       const s=config.smart;
       if(s.enabled!==undefined){
         if(typeof s.enabled!=='boolean')throw Error('Move-attack smart.enabled must be boolean');
-        smart.enabled=s.enabled;
+        nextSmart.enabled=s.enabled;
       }
       if(s.fineFarRing!==undefined){
         if(typeof s.fineFarRing!=='boolean')throw Error('Move-attack smart.fineFarRing must be boolean');
-        if(smart.fineFarRing!==s.fineFarRing){smart.fineFarRing=s.fineFarRing;spots.map.clear();spots.key='';spots.best=-1;spots.target=-1;spots.mode='scan';spots.holding=false;spots.bestSince=0;spots.exploreUntil=0;}
+        nextSmart.fineFarRing=s.fineFarRing;
       }
       for(const [key,min,max] of [['minDwellMs',500,60000],['holdMs',1000,300000],['exploreMs',0,120000],['maxContexts',1,64]]){
         if(s[key]===undefined)continue;
         const value=Number(s[key]);
         if(!Number.isSafeInteger(value)||value<min||value>max)
           throw Error('Move-attack smart.'+key+' must be an integer '+min+'..'+max);
-        smart[key]=value;
+        nextSmart[key]=value;
       }
     }else throw Error('Move-attack smart must be a boolean or an object');
-    if(!smart.enabled){spots.mode='scan';spots.best=-1;spots.target=-1;spots.holding=false;}
   }
+  let nextArc=null;
   if(config.farArcOnEntry!==undefined){
-    if(typeof config.farArcOnEntry==='boolean')farArcOnEntry.enabled=config.farArcOnEntry;
+    nextArc={};
+    if(typeof config.farArcOnEntry==='boolean')nextArc.enabled=config.farArcOnEntry;
     else if(config.farArcOnEntry&&typeof config.farArcOnEntry==='object'&&!Array.isArray(config.farArcOnEntry)){
       const e=config.farArcOnEntry;
       if(e.enabled!==undefined&&typeof e.enabled!=='boolean')throw Error('Move-attack farArcOnEntry.enabled must be boolean');
       if(e.ms!==undefined&&(!Number.isSafeInteger(e.ms)||e.ms<0||e.ms>600000))throw Error('Move-attack farArcOnEntry.ms must be 0..600000');
       if(e.yieldOnReach!==undefined&&typeof e.yieldOnReach!=='boolean')throw Error('Move-attack farArcOnEntry.yieldOnReach must be boolean');
-      if(e.enabled!==undefined)farArcOnEntry.enabled=e.enabled;
-      if(e.ms!==undefined)farArcOnEntry.ms=e.ms;
-      if(e.yieldOnReach!==undefined)farArcOnEntry.yieldOnReach=e.yieldOnReach;
+      if(e.enabled!==undefined)nextArc.enabled=e.enabled;
+      if(e.ms!==undefined)nextArc.ms=e.ms;
+      if(e.yieldOnReach!==undefined)nextArc.yieldOnReach=e.yieldOnReach;
     }else throw Error('Move-attack farArcOnEntry must be a boolean or an object');
+  }
+  if(nextStill)stillScopes=nextStill;
+  if(nextSmart){
+    if(nextSmart.fineFarRing!==undefined&&smart.fineFarRing!==nextSmart.fineFarRing){
+      spots.map.clear();spots.key='';spots.best=-1;spots.target=-1;spots.mode='scan';spots.holding=false;spots.bestSince=0;spots.exploreUntil=0;
+    }
+    Object.assign(smart,nextSmart);
+    if(!smart.enabled){spots.mode='scan';spots.best=-1;spots.target=-1;spots.holding=false;}
+  }
+  if(nextArc){
+    Object.assign(farArcOnEntry,nextArc);
     farArcOnEntry.key='';farArcOnEntry.at=0;farArcOnEntry.reachedKey='';
   }
   if(config.resetSpots===true){spots.map.clear();spots.key='';spots.best=-1;spots.target=-1;spots.mode='scan';spots.holding=false;spots.bestSince=0;spots.exploreUntil=0;}
@@ -904,7 +931,9 @@ window.KVPV_MOVE_ATTACK=Object.freeze({enabled:()=>ma.enabled,allow:maAllow,conf
   beginCenterTap:maBeginCenterTap,centerTap:maCenterTap,endCenterTap:maEndCenterTap,
   recordDamage:maRecordDamage,recordCast:maRecordCast,recordDodge:maRecordDodge,spots:maSpotsStatus,
   orbitActive:()=>ma.enabled&&maOwned()&&orbit.timer!=null&&maStillScope()===''});
-maStartOrbit();
+try{window.KVPV_BOT_MANAGER?.registerHealth?.({file:'00-skill-pacing.js',staleMs:30000,
+  check:()=>ma.enabled,restart:()=>{maStopOrbit('health_restart');maStartOrbit();}});}catch(_){}
+if(ma.enabled)maStartOrbit();
 
 (__captureESMFunction((__esmLocal0=(() => {
 
