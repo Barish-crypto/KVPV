@@ -2065,8 +2065,13 @@ __esmLocal83=daoFishTick;
     if(!d.inside) {
       if(common()) {due.daotri=t+C.daoTriCheckMs;
         return finish(true,'Đảo Nguyên Dao Trì đã kết thúc');}
+      // Cảnh lạ: grace hữu hạn rồi tự bỏ job chuyển việc, không kẹt vô hạn.
+      j.target.foreignAt=j.target.foreignAt||t;
+      if(t-j.target.foreignAt>30000)
+        return finish(false,'Đào Trì: server chuyển qua cảnh lạ, tự bỏ job chuyển việc',60000);
       return;
     }
+    j.target.foreignAt=0;
     
     const cnt=Number(d.m?.count);
     if(Number.isFinite(cnt) && cnt!==j.target.firstCount) {
@@ -2775,9 +2780,15 @@ __esmLocal134=startHong;
         }
         return finish(false,'Rời Hồng Hoang trước khi hoàn tất',C.hongHoangRetryMs);
       }
+      // Cảnh lạ (server kéo sang mission/PvP/phó bản khác): grace hữu hạn
+      // như followVinhDu, hết grace tự bỏ job chuyển việc — không giữ job
+      // chết chặn daily/quest-first tới khi người reload.
+      j.target.foreignAt=j.target.foreignAt||t;
+      if(t-j.target.foreignAt>30000)
+        return finish(false,'Hồng Hoang: server chuyển qua cảnh lạ, tự bỏ job chuyển việc',C.hongHoangRetryMs);
       return;
     }
-    
+    j.target.foreignAt=0;
     if (h.full || (h.state && !h.eventOpen)) {
       if(h.full)hongDoneSlot=hongSlotKey();
       hongReason=h.full?'done_full_exiting':'window_closed_exiting';
@@ -3078,7 +3089,14 @@ __esmLocal145=startTienDuyen;
       return;
     }
     if(j.step==='verifyServer'){
-      if(!common())return;
+      if(!common()){
+        // Cảnh lạ không được chặn timeout xác nhận: hết hạn tự bỏ job.
+        if(t-j.at>td925Cfg.verificationTimeoutMs){
+          td925.unverified++;
+          return finish(false,'Chưa xác nhận phó bản hoàn thành trên server (cảnh lạ)',300000);
+        }
+        return;
+      }
       const before=j.target.before==null ? NaN : Number(j.target.before);
       
       if(Number.isFinite(before)&&s.readied&&s.spent>before){
@@ -3103,7 +3121,15 @@ __esmLocal145=startTienDuyen;
     }
     
     if(['rewardRefresh','rewardTasks','rewardTaskWait','rewardCard','rewardCardWait',
-        'ringReady','ringWait'].includes(j.step) && !common())return;
+        'ringReady','ringWait'].includes(j.step) && !common()){
+      // Bước nhận quà chỉ chạy ở common scene; cảnh lạ quá grace 30s thì
+      // tự bỏ job chuyển việc thay vì giữ job vô hạn.
+      j.target.foreignAt=j.target.foreignAt||t;
+      if(t-j.target.foreignAt>30000)
+        return finish(false,'Tiên Duyên: cảnh lạ khi nhận quà, tự bỏ job chuyển việc',300000);
+      return;
+    }
+    if(j.target)j.target.foreignAt=0;
     if(j.step==='rewardRefresh'){
       if(!td925Cfg.enableRewards){j.step='ringReady';j.at=t;return;}
       const ts=td925Tasks(),card=td925Card();
@@ -4273,7 +4299,10 @@ __esmLocal234=redDotDispatch;
 __esmLocal240=resumeDeferredRedDotJob;
 
   function redDotTick(){
-    configureTimeline();
+    // Baseline tự động hoá toàn bộ: lỗi timeline/follow không được giết tick
+    // hay giữ job kẹt vô hạn chờ người reload. Mirror tick() của 04-engine.
+    try{configureTimeline();}
+    catch(e){diagWarn('redDotTimeline','[LỊCH KVPV] Lỗi configureTimeline (red-dot tick vẫn chạy):',e);}
     const t=now();
     if(t>=redDotEventCheckAt){
       redDotEventCheckAt=t+250;
@@ -4288,7 +4317,11 @@ __esmLocal240=resumeDeferredRedDotJob;
         }else if(!job)dispatchFixedWindowV102(t,vnTime());
       }catch(e){console.warn('[LỊCH KVPV] Lỗi ưu tiên event:',e);}
     }
-    if(job){const id=job.redDotId;follow();if(id&&!job)redDotNextAt[id]=now()+10000;
+    if(job){const id=job.redDotId;
+      try{follow();}
+      catch(e){diagWarn('redDotFollow','[KVPV DAILY] Lỗi follow '+job?.type+'; tự bỏ job, chuyển việc khác:',e);
+        if(job)finish(false,'gặp lỗi; bỏ qua tạm 2 phút',120000);}
+      if(id&&!job)redDotNextAt[id]=now()+10000;
       if(!job&&deferredRedDotJob)resumeDeferredRedDotJob();
       try{updateFishTimer();}catch(e){console.warn('[ĐÀO TRÌ] Timer update failed:',e);}
       if(deferredRedDotJob&&!job&&__getKVPV3()?.hold?.())
