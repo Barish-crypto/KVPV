@@ -25,7 +25,7 @@ export function combatBurstWindow(s,windowMs=30000){
     const row=bySkill[id]??(bySkill[id]={id,casts:0,hits:0,matchedDamage:0});row.casts++;
   }
   return {windowMs:spanMs,elapsedMs,complete:end>=cutoff,casts:casts.length,matchedDamage,
-    matchedDps:elapsedMs>0?matchedDamage*100/elapsedMs:null,bySkill:Object.values(bySkill)};
+    matchedDps:elapsedMs>0?matchedDamage*1000/elapsedMs:null,bySkill:Object.values(bySkill)};
 }
 function __captureESMFunction(fn,name){
   if(fn.name!==name)Object.defineProperty(fn,"name",{value:name,configurable:true});
@@ -106,7 +106,7 @@ __esmLocal1=__captureESMMethod(this,"create","init");
     const at=__captureESMFunction((__esmLocal2=(()=>Date.now())),"at");
     const combatStates=new Set(['fighting','native_cooldown','skill_readiness','waiting_pace','waiting_burst_gap','dungeon_native_finish_2pct']);
     const group=__captureESMFunction((__esmLocal3=(id=>{const catalog=globalThis.KVPV_SKILL_CATALOG;return catalog?.isBasic?.(id)?'basic':catalog?.isActive?.(id)?'tuyetHoc':'other';})),"group");
-    const rate=__captureESMFunction((__esmLocal4=((damage,ms)=>ms>0?damage*100/ms:null)),"rate");
+    const rate=__captureESMFunction((__esmLocal4=((damage,ms)=>ms>0?damage*1000/ms:null)),"rate");
     function finishAnimation(now,interrupted=false){if(!active?.animation)return;const wait=active.animation,r=row(wait.id),duration=Math.max(0,now-wait.startedAt);if(r){r.animationWaitMs+=duration;r.animationWaitEpisodes++;r.animationWaitMaxMs=Math.max(r.animationWaitMaxMs,duration);}if(interrupted)active.animationCensored++;active.animation=null;}
 __esmLocal5=finishAnimation;
 
