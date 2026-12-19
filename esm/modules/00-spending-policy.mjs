@@ -42,11 +42,16 @@ export function initialize(){
   const smeltDefaults=Object.freeze({maxStage:10,maxStar:1});
   const smeltConfig=()=>{
     const c=window.KVPV_DAILY?.config||{}, o=window.KVPV_SMELT_GUARD_CONFIG||{};
-    const num=(v,d)=>{const n=Number(v);return Number.isFinite(n)&&n>=0?n:d;};
-    return {maxStage:num(o.maxStage??c.smeltMaxStage,smeltDefaults.maxStage),
-      maxStar:num(o.maxStar??c.smeltMaxStar,smeltDefaults.maxStar),
-      protectedItemIds:new Set([...(o.protectedItemIds||c.smeltProtectedItemIds||[])].map(String)),
-      protectedUids:new Set([...(o.protectedUids||c.smeltProtectedUids||[])].map(String))};
+    // Fail closed: an invalid override must not widen the guard back to
+    // defaults over a tighter daily config, and protected lists from both
+    // sources union (an empty/non-array override never erases protection).
+    const num=(a,b,d)=>{const vals=[a,b].map(Number).filter(n=>Number.isFinite(n)&&n>=0);
+      return vals.length?Math.min(...vals):d;};
+    const ids=(a,b)=>new Set([...(Array.isArray(a)?a:[]),...(Array.isArray(b)?b:[])].map(String));
+    return {maxStage:num(o.maxStage,c.smeltMaxStage,smeltDefaults.maxStage),
+      maxStar:num(o.maxStar,c.smeltMaxStar,smeltDefaults.maxStar),
+      protectedItemIds:ids(o.protectedItemIds,c.smeltProtectedItemIds),
+      protectedUids:ids(o.protectedUids,c.smeltProtectedUids)};
   };
   const itemStageStar=id=>{
     const n=Number(id);
