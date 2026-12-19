@@ -92,6 +92,11 @@ __esmLocal6=schedule;
 
   function attach(m){
 
+    // Reload/re-inject creates a fresh module instance with S.hook=null while
+    // the previous instance's wrapper still sits on _Rst; wrapping again each
+    // reload grows an unbounded chain (same family as the manager.open stack
+    // overflow). If any wrapper in the chain is ours, it is already installed.
+    for(let f=m?._Rst;f;f=f.__KVPV_ORIGINAL)if(f.__KVPV_HOOK_OWNER==='21-quick-use'){S.hook={obj:m,descriptor:Object.getOwnPropertyDescriptor(m,'_Rst'),fn:f};return;}
     if(S.hook?.obj===m&&m?._Rst===S.hook.fn)return;
 
     detach();if(typeof m?._Rst!=='function')return;
@@ -100,6 +105,7 @@ __esmLocal6=schedule;
 
     const native=m._Rst,fn=__captureESMFunction((__esmLocal9=(function(...args){const result=native.apply(this,args);schedule();return result;})),"fn");
 
+    fn.__KVPV_ORIGINAL=native;fn.__KVPV_HOOK_OWNER='21-quick-use';
     Object.defineProperty(m,'_Rst',{value:fn,writable:true,configurable:true,enumerable:!!descriptor?.enumerable});
 
     S.hook={obj:m,descriptor,fn};
