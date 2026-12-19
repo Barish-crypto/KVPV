@@ -496,8 +496,13 @@ function resetChain(){chain.pending=null;chain.holdUntil=0;chain.fallbackUntil=0
   }
   verify.pending.push(token);
   while(verify.pending.length>verify.maxPending){
-     const dropped=verify.pending.shift();
-     if(!dropped.confirmed&&!dropped.canceled)verify.expired++;
+     // Drop finished tokens first, then the oldest non-chain token; a
+     // plain shift could drop the strict-chain token still awaiting proof.
+     let idx=verify.pending.findIndex(t=>t.canceled||(t.confirmed&&t.serverHandled));
+     if(idx<0)idx=verify.pending.findIndex(t=>t!==chain.pending);
+     if(idx<0)idx=0;
+     const dropped=verify.pending.splice(idx,1)[0];
+     if(dropped&&!dropped.confirmed&&!dropped.canceled)verify.expired++;
    }
    // This is the authoritative cast emission (1039 path). The movement
    // controller's own maCast() is only called on some maps, so feeding dodge
@@ -560,9 +565,14 @@ function trackCast(skillId,target,call,meta){
     note:'1039 is client emission only. serverDamageConfirmed requires a unique server Trts/1012 direct-hit marker matching the expected skill and target; an accepted cast that deals no damage is unobservable. Strict chain can only wait for that proof, never force a server hit.'};
  }
  function sweepVerify(now=Date.now()){
+   // Keep confirmed/canceled tokens until TTL: the server damage marker
+   // (1012) can arrive well after the 1039 emission proof, and dropping a
+   // confirmed token at the 1s scan made that hit unmatchable
+   // (serverUnexpected++, strict chain timed out despite the hit).
    verify.pending=verify.pending.filter(token=>{
-     if(!token.confirmed&&!token.canceled&&now-token.at>verify.ttlMs){verify.expired++;return false;}
-     return !token.confirmed&&!token.canceled;
+     if(now-token.at<=verify.ttlMs)return true;
+     if(!token.confirmed&&!token.canceled)verify.expired++;
+     return false;
    });
  }
 
@@ -659,6 +669,9 @@ function trackCast(skillId,target,call,meta){
  }
  async function scan(){
    if(!S.enabled||S.busy)return;
+   // Health watchdog (full-automation baseline): beat + drive peer restart.
+   try{W.KVPV_BOT_MANAGER?.heartbeat?.('00-skill-async-observer.js');
+     W.KVPV_BOT_MANAGER?.healthSweep?.();}catch(_){}
    sweepVerify();
    syncHitWatch();
    if(!owned()){S.reason='waiting_actor';detachRole();detachHit();return;}
@@ -740,6 +753,8 @@ __esmLocal10=status;
      rotation:{casts:rotation.total,lastAt:rotation.lastAt}})});
  W.KVPV_COMBAT_VISUAL=Object.freeze({configure:configureVisual,status:visualStatus,enabled:visualEnabled,
    sync:syncVisualHook,start:startVisual,stop:stopVisual,sampleGovernor:sampleVisualGovernor});
+ try{W.KVPV_BOT_MANAGER?.registerHealth?.({file:'00-skill-async-observer.js',staleMs:30000,
+   check:()=>S.enabled,restart:()=>{S.busy=false;stop();start();}});}catch(_){}
  startVisual();
  start();
 })),""))();
