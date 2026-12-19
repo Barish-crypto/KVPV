@@ -113,6 +113,7 @@ export function getKVPV_MODE(){return globalThis.KVPV_MODE;}
 export function getKVPV_MONSTER_PLATE(){return globalThis.KVPV_MONSTER_PLATE;}
 export function getKVPV_MOVEMENT_OBSERVER(){return globalThis.KVPV_MOVEMENT_OBSERVER;}
 export function getKVPV_MOVE_VISUAL99(){return globalThis.KVPV_MOVE_VISUAL99;}
+export function getKVPV_NATIVE(){return globalThis.KVPV_NATIVE;}
 export function getKVPV_PARALLEL_ACTIONS(){return globalThis.KVPV_PARALLEL_ACTIONS;}
 export function getKVPV_PB_BOSS_DAILY(){return globalThis.KVPV_PB_BOSS_DAILY;}
 export function getKVPV_PEAK_CHEST(){return globalThis.KVPV_PEAK_CHEST;}
