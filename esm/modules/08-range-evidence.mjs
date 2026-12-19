@@ -5154,10 +5154,14 @@ __esmLocal266=bind;
   function scanMateLive(entity){const hp=prop(entity,'hp');return !!entity&&entity.isValid!==false&&Number(prop(entity,'status'))!==1024&&(!Array.isArray(hp)||Number(hp[0])>0);}
   function scanMateVariety(id){try{return Number(W._ft?._nY?.ins?.getSkillVariety?.(Number(id))||0);}catch(_){__getKVPV20()?.diagnostics?.record?.(_);return 0;}}
   function scanMatePick(selector){
-    const now=Date.now(),rows=[...(selector?._rtt??[]),...(selector?._wet??[])];
-    const ready=rows.find(row=>Number(row?.[0])>0&&Number(row?.[1])<now&&scanMateVariety(row[0])!==2&&scanMateVariety(row[0])!==3);
-    if(ready)return {id:Number(ready[0]),ready:true};
-    const owned=rows.find(row=>Number(row?.[0])>0&&scanMateVariety(row[0])!==2&&scanMateVariety(row[0])!==3);
+    const now=Date.now();let owned=null;
+    for(const table of [selector?._rtt,selector?._wet])for(const row of table??[]){
+      if(!(Number(row?.[0])>0))continue;
+      const variety=scanMateVariety(row[0]);
+      if(variety===2||variety===3)continue;
+      if(Number(row?.[1])<now)return {id:Number(row[0]),ready:true};
+      if(!owned)owned=row;
+    }
     return {id:Number(owned?.[0]??-1),ready:false};
   }
   function askScanMate(actor,target,mate){
