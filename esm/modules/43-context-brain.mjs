@@ -1149,7 +1149,8 @@ __esmLocal1=activity;
    * bất kỳ module nào. Không có cache riêng: mọi object trả về đều dựng mới.
    */
   const DECISION_WEIGHTS=Object.freeze({progress:0.35,event:0.30,resource:0.20,risk:0.15});
-  const decisionEngine={threshold:0.5,weights:{...DECISION_WEIGHTS}};
+  const DECISION_THRESHOLD=0.5;
+  const decisionEngine={threshold:DECISION_THRESHOLD,weights:{...DECISION_WEIGHTS}};
 
   const clamp01=value=>{const n=Number(value);return Number.isFinite(n)?
     Math.max(0,Math.min(1,n)):0;};

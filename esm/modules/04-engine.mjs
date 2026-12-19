@@ -15546,37 +15546,18 @@ __esmLocal459=phongThuyTask;
 
   })),"tienPhuBrew");
   function backgroundSmeltTask(){
-    if(!C.backgroundDuringBattle||!isBackgroundBattle(D.quickState())||!limit('smelt')||job?.type==='smelt')return null;
-    if(!watchSmeltAcks())return null;
-    const data=smeltData(),cursor={target:{skipped:{},batchesByTab:{}}},pick=smeltCandidate(data,cursor);
-    if(!pick)return null;
-    const ids=[...new Set(smeltEligible(data,pick.key).slice(0,pick.batchSize).map(__captureESMFunction((__esmLocal465=(x=>x[2])),"")))];
-    if(!ids.length)return null;
-    const before=smeltAck[pick.key];
-    return {k:'smelt',what:`Dung luyen nen ${pick.key} (${ids.length})`,before:String(before),
-      probe:__captureESMFunction((__esmLocal466=(()=>String(smeltAck[pick.key]))),"probe"),run:__captureESMFunction((__esmLocal467=(()=>{
-        if(!isBackgroundBattle(D.quickState())||!smeltRequest(pick.key,ids))throw Error('Smelt lane no longer safe or RPC unavailable');
-      })),"run"),done:__captureESMFunction((__esmLocal468=(()=>{if(smeltAck[pick.key]===before)throw Error('Smelt ACK did not advance');})),"done"),
-      failed:__captureESMFunction((__esmLocal469=(()=>{smeltBackoff[pick.key]=now()+C.noAckBackoffMs;})),"failed")};
+    // Copied from the daily closure, whose smelt internals (job, smeltData,
+    // smeltAck, ...) do not exist in this upgrade-module scope: every call
+    // during battle threw ReferenceError (caught by the provider loop as
+    // warn spam). Auto smelt already runs via the red-dot periodic scan.
+    return null;
   }
 __esmLocal464=backgroundSmeltTask;
 
   function backgroundComposeTask(){
-    if(__getKVPV58()?.ownsProgression?.())return null;
-    if(!C.backgroundDuringBattle||!isBackgroundBattle(D.quickState())||!limit('compose')||job?.type==='compose')return null;
-    if(!watchComposeAcks()||[76,108,528,1688].some(__captureESMFunction((__esmLocal471=(id=>_ft?._Y4n?.ins?.isOpened?.(id))),"")))return null;
-    const recipe=composeCandidates()[0];if(!recipe||typeof _v?.ins?.send!=='function')return null;
-    const before=composeState.ack;
-    return {k:'compose',what:`Ghep nen ${recipe.kind===1?'da hon':'dao cu'} recipe ${recipe.id} x${recipe.qty}`,
-      before:String(before),probe:__captureESMFunction((__esmLocal472=(()=>String(composeState.ack))),"probe"),run:__captureESMFunction((__esmLocal473=(()=>{
-        if(!isBackgroundBattle(D.quickState()))throw Error('Compose lane no longer safe');
-        composeState.lastRecipe=recipe.id;composeState.lastResult=null;
-        _v.ins.send('TdKp',[recipe.id,recipe.uidList,recipe.qty,0]);
-      })),"run"),done:__captureESMFunction((__esmLocal474=(()=>{
-        if(composeState.lastResult===0){composeState.success[recipe.kind===1?'stone':'props']+=recipe.qty;return;}
-        composeState.fail++;composeState.blockedRecipes.set(recipe.id,now()+C.composeFailedRecipeBackoffMs);
-        composeState.lastReason='Server trả mã lỗi '+String(composeState.lastResult);
-      })),"done"),failed:__captureESMFunction((__esmLocal475=(()=>{composeState.blockedRecipes.set(recipe.id,now()+C.composeFailedRecipeBackoffMs);})),"failed")};
+    // Same dead copy as backgroundSmeltTask: composeState/composeCandidates
+    // are daily-closure internals, undefined in this scope.
+    return null;
   }
 __esmLocal470=backgroundComposeTask;
 
@@ -16165,6 +16146,17 @@ __esmLocal532=register;
   }
 __esmLocal533=toggle;
 
+
+  // Local VN clock helpers: the vnClock/kvpvVnHourKey in the daily closure
+  // are not visible in this plugin scope (ReferenceError on every call).
+  const kvpvPluginVnFmt=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Ho_Chi_Minh',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+  function vnClock(){
+    const p=Object.fromEntries(kvpvPluginVnFmt.formatToParts(new Date()).map(x=>[x.type,x.value]));
+    return {h:Number(p.hour),min:Number(p.minute)};
+  }
+  function kvpvVnHourKey(){
+    return new Date().toLocaleString('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'}).slice(0,13);
+  }
 
   function inSensitiveWindow(){
 
@@ -17719,6 +17711,28 @@ __esmLocal690=clear;
   }
 __esmLocal702=mainQuest;
 
+
+  // Local copies: kvpvChestRegexes/kvpvNumSet live in the daily-engine
+  // closure and are undefined in this safe-chest scope, so every scan threw
+  // ReferenceError and no safe chest ever opened.
+  const kvpvChestNumSetCache=new WeakMap();
+  function kvpvNumSet(arr){
+    const src=Array.isArray(arr)?arr:[];
+    const hit=kvpvChestNumSetCache.get(src);
+    if(hit&&hit.length===src.length)return hit.set;
+    const entry={length:src.length,set:new Set(src.map(Number))};
+    kvpvChestNumSetCache.set(src,entry);
+    return entry.set;
+  }
+  let kvpvChestRegexKey='',kvpvChestRegex=null;
+  function kvpvChestRegexes(namePattern,excludePattern){
+    const key=String(namePattern)+'\u0000'+String(excludePattern);
+    if(key===kvpvChestRegexKey)return kvpvChestRegex;
+    kvpvChestRegexKey=key;
+    try{kvpvChestRegex={allow:new RegExp(namePattern,'iu'),exclude:new RegExp(excludePattern,'iu')};}
+    catch(e){console.warn('[V8.6] Regex khong hop le',e);kvpvChestRegex=null;}
+    return kvpvChestRegex;
+  }
 
   function safeChestCandidates(){
 
@@ -44080,7 +44094,7 @@ __esmLocal2560=observe;
 
       }catch(e){S.lastError=String(e);S.errors++;log('uncertain','Native threw: '+S.lastError);}
 
-      finally{scene?.release?.('daily',k);}
+      finally{scene?.release?.('daily','fight-team-boss-3301');}
 
     }catch(e){S.errors++;S.lastError=String(e);S.blocked='Loi doc trang thai';}
 
@@ -46199,6 +46213,8 @@ __esmLocal2677=status;
     const combat=safe(__captureESMFunction((__esmLocal2705=(()=>NS.combat?.status?.())),""));
 
     const analytics=safe(__captureESMFunction((__esmLocal2706=(()=>NS.analytics?.status?.())),""));
+
+    const adaptive=safe(()=>NS.adaptive?.status?.());
 
     const recovery=safe(__captureESMFunction((__esmLocal2708=(()=>NS.recovery?.status?.())),""));
 

@@ -3685,7 +3685,7 @@ __esmLocal189=startStar;
     const type=Number(r.model.curBossTypeScene),layer=Number(r.model.curBosslayerScene),
       line=Number(r.model.curlineScene);
     const rows=starRows(r,type,layer,line);
-    const wantedTier=Number(j.target?.tier)||Number(C.tinhThanTang);
+    const wantedTier=Number(job?.target?.tier)||Number(C.tinhThanTang);
     const valid=type===wantedTier && line>0 && rows.length>0 &&
       rows.every(__captureESMFunction((__esmLocal191=(x=>alive(x.flag)||dead(x.flag))),""));
     begin('tinhthan',valid?'fighting':'team_only',{
@@ -4937,7 +4937,7 @@ __esmLocal267=updateFishTimer;
       // the red-dot loop calling redDotTick.
       if(!job){
         try{if(dispatchFixedWindowV102(now(),vnTime()))return;}catch(e){diagWarn('evening-timed','[LICH KVPV] Loi event toi:',e);}
-        window.KVPV?.core?.scene?.release?.('daily',k);return;
+        window.KVPV?.core?.scene?.release?.('daily',job?.type||'night-pause');return;
       }
     }
     if(__getKVPV7()?.ownsProgression?.()){
