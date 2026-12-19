@@ -2598,12 +2598,13 @@ export function initialize() {
         return { ready: api.isActive(637) && choices.length > 0, reason: choices.length ? 'ready' : 'no_illusion_upgrade_ready', choices, signature: JSON.stringify(ids.map(__captureESMFunction((__esmLocal51 = (id => [Number(id), Number(m.getShowidsInfo?.(Number(id))?.[1] || 0)])), ""))), resourceSignature: JSON.stringify(ids.map(__captureESMFunction((__esmLocal52 = (id => { const level = Number(m.getShowidsInfo?.(Number(id))?.[1] || 0), cost = magic?.getCfgByIdAndLv?.(Number(id), level)?.[2]?.[0]; return [Number(cost?.[0]), xianfuAppearanceCount(cost?.[0])]; })), ""))) };
       }
       if (redId === 638) {
-        const choices = [];
+        const choices = [], sigRows = [], resRows = [];
         for (let type = 0; type < 4; type++) {
           const row = m.getRefineInfoByType?.(type), level = Number(row?.[1] || 0), cfg = refine?.getCfgByTypeAndLv?.(type, level), cost = cfg?.[2]?.[0], item = Number(cost?.[0]), need = Number(cost?.[1]), have = xianfuAppearanceCount(item), max = Number(refine?.getMaxLvByLv?.(type, level));
+          sigRows.push([type, level]); resRows.push([Number(cost?.[0]), xianfuAppearanceCount(cost?.[0])]);
           if (cfg && Number.isFinite(max) && level < max && Number.isSafeInteger(item) && item > 0 && need > 0 && have >= need) choices.push({ type, level, item, need, have, max });
         }
-        return { ready: api.isActive(638) && choices.length > 0, reason: choices.length ? 'ready' : 'no_refine_material_ready', choices, signature: JSON.stringify([0, 1, 2, 3].map(__captureESMFunction((__esmLocal53 = (type => { const row = m.getRefineInfoByType?.(type); return [type, Number(row?.[1] || 0)]; })), ""))), resourceSignature: JSON.stringify([0, 1, 2, 3].map(__captureESMFunction((__esmLocal54 = (type => { const row = m.getRefineInfoByType?.(type), cost = refine?.getCfgByTypeAndLv?.(type, Number(row?.[1] || 0))?.[2]?.[0]; return [Number(cost?.[0]), xianfuAppearanceCount(cost?.[0])]; })), ""))) };
+        return { ready: api.isActive(638) && choices.length > 0, reason: choices.length ? 'ready' : 'no_refine_material_ready', choices, signature: JSON.stringify(sigRows), resourceSignature: JSON.stringify(resRows) };
       }
       if (redId === 817) {
         const ids = magic?.getShowids?.() || [], choices = [];
