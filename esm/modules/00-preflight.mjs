@@ -4,7 +4,7 @@
  */
 import {getKVPV_BOSS_LOG as __getKVPV0,getKVPV_COMBAT_ENGINE as __getKVPV2,getKVPV_RED_DOT_MODULE as __getKVPV3,getKVPV_V1 as __getKVPV4} from '../api.mjs';
 import {call_KVPV_COMBAT_ENGINE_status as __callKVPV0} from "./09-combat-engine.mjs";
-export function call_KVPV_CHECK(...args){const target=globalThis;const fn=globalThis;if(typeof fn!=='function')throw Error("KVPV_CHECK is not available");return Reflect.apply(fn,target,args);}
+export function call_KVPV_CHECK(...args){const target=globalThis["KVPV_CHECK"];const fn=globalThis["KVPV_CHECK"];if(typeof fn!=='function')throw Error("KVPV_CHECK is not available");return Reflect.apply(fn,target,args);}
 function __captureESMFunction(fn,name){
   if(fn.name!==name)Object.defineProperty(fn,"name",{value:name,configurable:true});
   return fn;
