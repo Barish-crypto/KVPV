@@ -2932,7 +2932,7 @@ export function initialize() {
       if (!Array.isArray(list) || typeof rpc?.[kind === 'stage' ? 'getStageTaskReward' : 'getSeasonTaskReward'] !== 'function') return { ready: false, reason: 'waiting_jiuxiao_task_data' };
       const row = list.find(__captureESMFunction((__esmLocal120 = (x => Number(x?._state) === 1 && Number.isSafeInteger(Number(x?._id)) && Number(x._id) > 0)), ""));
       if (!row) return { ready: false, reason: 'no_completed_task', kind };
-      return { ready: api.isActive(redId), reason: api.isActive(redId) ? 'ready' : 'red_dot_clear', kind, id: Number(row._id), signature: JSON.stringify([kind, Number(row._id), Number(row._state), Number(row._curprogress), Number(row._curtimes)]) };
+      const active=api.isActive(redId);return { ready: active, reason: active ? 'ready' : 'red_dot_clear', kind, id: Number(row._id), signature: kind+'|'+Number(row._id)+'|'+Number(row._state)+'|'+Number(row._curprogress)+'|'+Number(row._curtimes) };
     }
     __esmLocal119 = jiuXiaoTaskState;
 
