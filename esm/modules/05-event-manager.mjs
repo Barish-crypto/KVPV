@@ -1466,13 +1466,16 @@ __esmLocal103=makePending;
 __esmLocal104=confirm;
 
 
-  function checkExpired(){for(const [k,l] of Object.entries(S.pending)){
+  function checkExpired(){for(const [k,l] of Object.entries(S.locks)){
 
-      if(now()-l.at>=cfg.ackDeadlineMs){l.status='unconfirmed';delete S.pending[k];save();
+      // Scan locks, not only S.pending: a 'waiting' lock restored from
+      // sessionStorage after reload has no pending entry, so it never
+      // expired and locked the action forever.
+      if(l.status==='waiting'&&now()-l.at>=cfg.ackDeadlineMs){l.status='unconfirmed';delete S.pending[k];save();
 
-        note('UNCONFIRMED; no blind retry '+k,{sentAt:l.at});
+        note('UNCONFIRMED; bounded retry after second deadline '+k,{sentAt:l.at});
 
-        console.warn('[EVENTS25] Chua co ACK, khoa lenh tranh gui trung:',k);}
+        console.warn('[EVENTS25] Chua co ACK, khoa tam tranh gui trung:',k);}
 
     }}
 __esmLocal105=checkExpired;
@@ -1543,6 +1546,27 @@ __esmLocal110=state;
     if(S.pending.siege&&s===65&&[3101,3102].includes(siegeMap))
 
       confirm('siege','server confirmed castle scene 65 / map '+siegeMap);
+
+    // Baseline: no human clearUnconfirmed() step. An unconfirmed lock used
+    // to persist across days and block the claim/siege entry forever. After
+    // a second ACK deadline, if server state still shows the action did
+    // not land (boat unclaimed, escort still state 2, not on siege map),
+    // clear the lock for one bounded retry; the V8 hourly limits and the
+    // pre-send state checks still guard duplicates. Same principle as
+    // EVENTS24 noAckLockMs (user-approved 2026-12-10).
+    for(const [k,l] of Object.entries(S.locks)){
+
+      if(l.status!=='unconfirmed'||now()-l.at<2*cfg.ackDeadlineMs)continue;
+
+      const notDone=k==='boat'?!b.claimed:k==='escort'?f.sendState===2:
+
+        k==='siege'?!([3101,3102].includes(siegeMap)):true;
+
+      if(notDone){delete S.locks[k];save();
+
+        note('UNCONFIRMED cleared for bounded retry '+k,{sentAt:l.at});}
+
+    }
 
     S.lastScene=s;
 
