@@ -342,7 +342,7 @@ __esmLocal7=recordReason;
      (Array.isArray(hpNowFinal)&&Number(hpNowFinal[0])<=0)){S.reason='target_changed_or_dead';return;}
    const finalRing=ring(target);
    S.ringDistance=finalRing.distance;S.ringReady=finalRing.ok;if(Number.isFinite(finalRing.goal))S.ringGoal=finalRing.goal;
-   if(finalRing.needed&&!finalRing.ok){S.reason=__getKVPV5()?.status?.()?.kind==='EXPEDITION'?'waiting_expedition_cast_distance':'waiting_distance_305';return;}
+   if(finalRing.needed&&!finalRing.ok){S.reason=scope?.kind==='EXPEDITION'?'waiting_expedition_cast_distance':'waiting_distance_305';return;}
    // isValidRange() was asked a second time here. Nothing between the two calls
    // can change it: the first result already returned on false, ring() only reads
    // positions and no selector/cast runs in between. One native call per tick.
