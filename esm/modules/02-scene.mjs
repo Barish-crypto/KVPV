@@ -91,8 +91,12 @@ export function createCombatDispatcher({now=Date.now,context=()=>'',settleMs=250
   }
 
   function refreshContext(){
-    const next=String(context());
+    // Context probes far-scope status; a throwing probe must fail the
+    // claim closed, not throw out of every combat gate that claims.
+    let next;
+    try{next=String(context());}catch(_){return false;}
     if(next!==contextKey){contextKey=next;lanes.clear();}
+    return true;
   }
 
   function select(lane,at){
@@ -114,7 +118,7 @@ export function createCombatDispatcher({now=Date.now,context=()=>'',settleMs=250
        !Number.isSafeInteger(priority)||priority<0||priority>100||
        !['player','companion','movement','manual','speed'].includes(channel))
       return false; // fail-closed
-    refreshContext();
+    if(!refreshContext())return false;
     const at=now(),lane=laneFor(channel);select(lane,at);const previous=lane.candidates.get(sender);
     lane.candidates.set(sender,{priority,firstSeen:previous?.priority===priority?previous.firstSeen:at,expiresAt:at+ttlMs});
     const won=select(lane,at)===sender;
@@ -131,7 +135,7 @@ export function createCombatDispatcher({now=Date.now,context=()=>'',settleMs=250
        !Number.isSafeInteger(priority)||priority<0||priority>100||
        !['player','companion','movement','manual','speed'].includes(channel))
       return false; // fail-closed
-    refreshContext();
+    if(!refreshContext())return false;
     const at=now(),lane=laneFor(channel);select(lane,at);const previous=lane.candidates.get(sender);
     lane.candidates.set(sender,{priority,firstSeen:previous?.priority===priority?previous.firstSeen:at,expiresAt:at+ttlMs});
     const won=select(lane,at)===sender;
@@ -144,7 +148,7 @@ export function createCombatDispatcher({now=Date.now,context=()=>'',settleMs=250
   function withdraw(sender,channel='player'){
     if(typeof sender!=='string'||!['player','companion','movement','manual','speed'].includes(channel))
       return false; // fail-closed
-    refreshContext();
+    if(!refreshContext())return false;
     const lane=lanes.get(channel);
     if(!lane)return false;
     const removed=lane.candidates.delete(sender);
@@ -250,12 +254,28 @@ export function createHookChain(){
       return null;
     const stack=stackFor(obj,key,true);
     const existing=stack.find(entry=>entry.owner===owner&&entry.enabled);
-    if(existing){existing.handler=handler;return existing.token;}
+    if(existing){
+      // Handler swap only works while the wrapper is still reachable from
+      // obj[key]. If native was restored over it (or a foreign wrapper
+      // without __KVPV_ORIGINAL buried it), swapping leaves a dead hook
+      // that status() reports enabled; install a fresh entry instead.
+      const seen=new Set();let reachable=false;
+      for(let f=obj[key];typeof f==='function'&&!seen.has(f);){
+        if(f===existing.wrapper){reachable=true;break;}
+        seen.add(f);
+        try{f=f.__KVPV_ORIGINAL??f.__KVPV_HOOK_PARENT;}catch(_){f=null;}
+      }
+      if(reachable){existing.handler=handler;return existing.token;}
+      existing.enabled=false;
+      stack.splice(stack.indexOf(existing),1);
+      const owned=handles.get(owner);
+      if(owned){owned.delete(existing);if(!owned.size)handles.delete(owner);}
+    }
     const descriptor=Object.getOwnPropertyDescriptor(obj,key);
     if(descriptor&&('get'in descriptor||'set'in descriptor))return null; // accessor: below would go stale
     if(descriptor&&descriptor.configurable===false&&descriptor.writable!==true)return null;
     if(!stack.length)stack.originalDescriptor=descriptor??null;
-    const entry={owner,handler,enabled:true,below:obj[key],token:null,wrapper:null};
+    const entry={owner,handler,enabled:true,below:obj[key],token:null,wrapper:null,obj,key};
     const wrapper=function(...args){
       if(!entry.enabled)return entry.below.apply(this,args);
       return entry.handler((...nextArgs)=>entry.below.apply(this,nextArgs),this,args);
@@ -263,12 +283,26 @@ export function createHookChain(){
     try{
       Object.defineProperty(wrapper,'__KVPV_HOOK_OWNER',{value:owner});
       Object.defineProperty(wrapper,'__KVPV_HOOK_PARENT',{get:()=>entry.below});
+      // Every wrapper must declare __KVPV_ORIGINAL so chain walkers
+      // (no-touch guard, popup hook) can see through this layer instead of
+      // treating it as foreign and wrapping it again. A live getter keeps
+      // it splice-correct when a middle entry is removed; the setter only
+      // accepts a real function other than the wrapper itself, so a stray
+      // assignment cannot create a self-cycle for those walkers.
+      Object.defineProperty(wrapper,'__KVPV_ORIGINAL',{configurable:true,
+        get:()=>entry.below,
+        set:value=>{if(typeof value==='function'&&value!==wrapper)entry.below=value;}});
       Object.defineProperty(obj,key,{configurable:true,writable:true,
         enumerable:descriptor?.enumerable??false,value:wrapper});
     }catch(_){return null;}
     entry.wrapper=wrapper;
     entry.token=Object.freeze({owner,key,remove:()=>remove(obj,key,owner)});
     stack.push(entry);
+    // Track the handle: removeAll()/owners() read this map, which was
+    // never populated, so both silently reported zero hooks forever.
+    let owned=handles.get(owner);
+    if(!owned){owned=new Set();handles.set(owner,owned);}
+    owned.add(entry);
     return entry.token;
   }
 
@@ -280,8 +314,16 @@ export function createHookChain(){
     const entry=stack[index];
     entry.enabled=false; // buried under a foreign wrapper: pass through forever
     stack.splice(index,1);
-    if(obj[key]!==entry.wrapper&&!stack.some(e=>e.wrapper===obj[key]))
-      (stack.tombstones??=[]).push(entry);
+    const owned=handles.get(owner);
+    if(owned){owned.delete(entry);if(!owned.size)handles.delete(owner);}
+    if(obj[key]!==entry.wrapper&&!stack.some(e=>e.wrapper===obj[key])){
+      const tombstones=(stack.tombstones??=[]);
+      tombstones.push(entry);
+      // Bounded diagnostics: unique-owner hooks (per-cast tween owners)
+      // removed while buried otherwise grow this list for the whole tab
+      // session and status() re-maps all of it on every probe.
+      if(tombstones.length>16)tombstones.splice(0,tombstones.length-16);
+    }
     const above=stack[index];
     if(above)above.below=entry.below;
     else if(obj[key]===entry.wrapper){
@@ -362,17 +404,37 @@ export function createStageAutoGate({now=Date.now,canRestore=null,questGate=null
       priority:Number.isFinite(seedHolder.priority)?seedHolder.priority:50,
       until:now()+Math.max(1000,Number(seedHolder.expiresInMs)||15000),
       generation:++generation,model:seedHolder.model??null,
-      prevValue:seedHolder.value===false};
+      prevValue:seedHolder.value===false,agreers:new Map()};
   }
-  const live=()=>{
+  // Same-value agreers: ~15 activity modules pause stage.auto at priority
+  // 80. The first became holder and the rest "agreed" untracked, so the
+  // holder releasing/expiring restored auto=true while another activity
+  // was still pausing it. Agreers are tracked with their own ttl and the
+  // earliest live one is promoted instead of restoring.
+  const liveAgreers=(h,at=now())=>{
+    if(!h?.agreers)return [];
+    for(const [name,a]of h.agreers)if(a.until<=at)h.agreers.delete(name);
+    return [...h.agreers.entries()].sort((a,b)=>a[1].until-b[1].until);
+  };
+  const promoteAgreer=h=>{
+    const next=liveAgreers(h)[0];
+    if(!next)return null;
+    h.agreers.delete(next[0]);
+    return {owner:next[0],value:h.value,priority:next[1].priority,
+      until:next[1].until,generation:++generation,model:h.model,
+      prevValue:h.prevValue,agreers:h.agreers};
+  };
+  const live=(suppressRestore=false)=>{
     if(holder&&holder.until<=now()){
+      const promoted=promoteAgreer(holder);
+      if(promoted){holder=promoted;expiredHolder=null;return holder;}
       expiredHolder=holder;holder=null;
       // Orphan pause owners never release: on expiry with no successor,
       // restore the pre-pause value ourselves instead of leaving
       // model.auto=false forever. Manual-off/event holds still win via
       // canRestore, and a later explicit request overwrites anyway.
       const m=expiredHolder.model;
-      if(m&&expiredHolder.value===false&&expiredHolder.prevValue===true&&m.auto===false&&
+      if(!suppressRestore&&m&&expiredHolder.value===false&&expiredHolder.prevValue===true&&m.auto===false&&
          (typeof canRestore!=='function'||canRestore(m,expiredHolder.owner)!==false)){
         const qf=questFirst();
         if(!qf.allow){expiredHolder.questFirstBlocked=qf.reason;clearNativeRetry();}
@@ -398,19 +460,36 @@ export function createStageAutoGate({now=Date.now,canRestore=null,questGate=null
           blocking:qf.blocking,deferred:qf.deferred,excluded:qf.excluded};
       }
     }
-    const current=live();
+    // A fresh false request must not flicker auto=true via orphan expiry
+    // restore first: the native setter can arm a challenge retry in between.
+    const current=live(value===false);
     if(current&&current.owner!==owner&&prio<=current.priority){
       // Same value: agree without stealing the holder, so the pause owner's
-      // later release/restore still matches.
-      if(current.value===value)return {ok:true,owner,value,changed:false,
-        heldBy:current.owner,generation:current.generation};
+      // later release/restore still matches. The agreement is tracked with
+      // its own ttl (see liveAgreers) instead of being forgotten.
+      if(current.value===value){
+        (current.agreers??=new Map()).set(owner,{priority:prio,until:now()+ttl});
+        return {ok:true,owner,value,changed:false,agreed:true,
+          heldBy:current.owner,generation:current.generation};
+      }
       return {ok:false,reason:'stage_auto_held_by_'+current.owner,holder:current.owner,
         holderPriority:current.priority};
     }
     const changed=model.auto!==value;
     if(changed||force){try{model.auto=value;}catch(_){return {ok:false,reason:'stage_auto_write_error'};}}
     if(value===false)clearNativeRetry();
-    holder={owner,value,priority:prio,until:now()+ttl,generation:++generation,model,prevValue:changed?!value:model.auto};expiredHolder=null;
+    // Same-value takeover (higher priority, or the holder re-requesting)
+    // must keep the original pre-pause value and the tracked agreers:
+    // prevValue=model.auto here would erase the restore target, and
+    // dropping agreers resurrects auto under a still-pausing activity.
+    const sameValue=current&&current.value===value;
+    const agreers=sameValue?(current.agreers??new Map()):new Map();
+    if(sameValue&&current.owner!==owner)
+      agreers.set(current.owner,{priority:current.priority,until:current.until});
+    agreers.delete(owner);
+    holder={owner,value,priority:prio,until:now()+ttl,generation:++generation,model,
+      prevValue:sameValue?current.prevValue:(changed?!value:model.auto),agreers};
+    expiredHolder=null;
     return {ok:true,owner,value,changed,generation,
       preempted:current&&current.owner!==owner?current.owner:null};
   }
@@ -420,7 +499,7 @@ export function createStageAutoGate({now=Date.now,canRestore=null,questGate=null
     // Holder expired during a long activity (>ttl): the pause owner is still
     // the only one who may restore, provided nobody else holds the gate now.
     if(!current&&holder===null&&expiredHolder?.owner===owner){
-      const saved=expiredHolder;expiredHolder=null;
+      const saved=expiredHolder;
       if(model&&typeof restoreValue==='boolean'&&model.auto!==restoreValue&&
          (typeof canRestore!=='function'||canRestore(model,owner)!==false)){
         if(restoreValue===true&&!questFirst().allow){
@@ -430,10 +509,21 @@ export function createStageAutoGate({now=Date.now,canRestore=null,questGate=null
         try{model.auto=restoreValue;}catch(_){return false;}
         if(restoreValue===false)clearNativeRetry();
       }
+      expiredHolder=null;
       return true;
     }
+    // An agreer releasing only drops its own agreement; the holder (and
+    // any restore) stays with whoever still owns the pause.
+    if(current&&current.owner!==owner&&current.agreers?.has(owner)){
+      current.agreers.delete(owner);return true;
+    }
     if(!current||current.owner!==owner)return false;
-    holder=null;expiredHolder=null;
+    // Another activity is still pausing: hand the holder over instead of
+    // restoring auto=true under it.
+    const promoted=promoteAgreer(current);
+    if(promoted){holder=promoted;expiredHolder=null;return true;}
+    // Holder cleared only after the restore write lands (below), so a
+    // throwing native setter can be retried instead of stranding auto.
     // A late restore must not resurrect auto over a manual-off / event hold
     // that arrived while this owner was pausing the stage, nor over the
     // quest-first hard gate. The release itself still succeeds.
@@ -441,18 +531,21 @@ export function createStageAutoGate({now=Date.now,canRestore=null,questGate=null
        (typeof canRestore!=='function'||canRestore(model,owner)!==false)){
       if(restoreValue===true&&!questFirst().allow){
         try{if(model.auto===true)model.auto=false;}catch(_){}
-        clearNativeRetry();return true;
+        clearNativeRetry();holder=null;expiredHolder=null;return true;
       }
       try{model.auto=restoreValue;}catch(_){return false;}
       if(restoreValue===false)clearNativeRetry();
     }
+    holder=null;expiredHolder=null;
     return true;
   }
 
   function status(){
     const current=live();
     const base=current?{holder:current.owner,value:current.value,priority:current.priority,
-      expiresInMs:Math.max(0,current.until-now())}:{holder:null};
+      expiresInMs:Math.max(0,current.until-now()),
+      agreers:liveAgreers(current).map(([name,a])=>({owner:name,
+        expiresInMs:Math.max(0,a.until-now())}))}:{holder:null};
     // Cached only: status() must not call the brain (recursion/overhead).
     return {...base,questFirst:lastQuestFirst,
       lastReason:lastQuestFirst&&!lastQuestFirst.allow?lastQuestFirst.reason:null};
@@ -481,7 +574,19 @@ export function initialize(){
 
   const opts={enabled:true, leaseMs:4000, maxHistory:60};
 
-  const state={lease:null, denied:0, grants:0, history:[]};
+  // Hot-reload state stash, scoped to the owning actor: a fresh bundle
+  // re-running initialize() must not forget a live scene lease, stage
+  // ownership, spend baseline (a drop during reload would go uncaught)
+  // or no-touch counters. opts.enabled deliberately resets true: reload
+  // is a recovery path and nobody calls core.start().
+  const stashActor=String(W.__KVPV_OWN_ACTOR_ID||initialActor||'');
+  let stash=W.__KVPV_SCENE_STATE_V1;
+  if(!stash||stash.actor!==stashActor){
+    stash={actor:stashActor,state:{lease:null,denied:0,grants:0,history:[]},
+      stageOwnership:null,spendState:null,noTouchState:null};
+    try{W.__KVPV_SCENE_STATE_V1=stash;}catch(_){}
+  }
+  const state=stash.state;
 
   const now=__captureESMFunction((__esmLocal1=(()=>Date.now())),"now");
 
@@ -500,7 +605,9 @@ export function initialize(){
       ].join(':');
     }
   });
-  const stageOwnership=createStageOwnership({now,ttlMs:15000});
+  const stageOwnership=(stash.stageOwnership&&typeof stash.stageOwnership.acquire==='function')
+    ?stash.stageOwnership:createStageOwnership({now,ttlMs:15000});
+  stash.stageOwnership=stageOwnership;
   W.KVPV_STAGE_OWNERSHIP=stageOwnership;
   // Hot-reload: a fresh bundle re-runs initialize(); keep the live chain/gate
   // so wrappers installed by the previous bundle stay removable and the
@@ -562,10 +669,10 @@ export function initialize(){
     ['linh_duc',/linh duc/],['linh_ti',/linh ti\b/],
     ['phi_phong',/phi phong/],['linh_thu',/linh thu/],
     ['ngu_thu',/ngu thu|thu cuoi/]];
-  const noTouchState={denied:0,lastReason:'',lastTarget:null,lastExitAt:0,exits:0,unknown:0,
+  const noTouchState=stash.noTouchState??(stash.noTouchState={denied:0,lastReason:'',lastTarget:null,lastExitAt:0,exits:0,unknown:0,
     gatherDenied:0,gatherInterrupts:0,lastGather:null,
     installed:{rqEtScene:false,swpCpy:false,openByActionId:false,selectTar:false,panel215:false,auctionOpen:false,auctionRpc:false},auctionDenied:0,auctionClosed:0,spendHalt:null,
-    insideMap:null};
+    insideMap:null});
   function sceneCfgName(map){
     try{const cfg=W._ft?._po?.ins?.getCfgById?.(Number(map));
       return typeof cfg?.[1]==='string'?cfg[1]:null;}catch(_){return null;}
@@ -578,7 +685,7 @@ export function initialize(){
       return {blocked:false,map:id||null,name:null,system:null,reason:'exit_or_invalid'};
     const hit=noTouchSceneCache.get(id);
     if(hit)return hit;
-    const verdict=noTouchSceneUncached(id);
+    const verdict=Object.freeze(noTouchSceneUncached(id));
     // Unknown-name verdicts may become known once config loads; never cache.
     if(verdict.reason!=='scene_cfg_name_unknown'){
       if(noTouchSceneCache.size>=256)noTouchSceneCache.delete(noTouchSceneCache.keys().next().value);
@@ -663,15 +770,19 @@ export function initialize(){
   function closeAuctionPanels(){
     if(auctionManual())return 0;
     let closed=0;
-    try{const managers=[W._ft?._Y4n?.ins,(typeof _j!=='undefined'?_j?.ins:null),W._j?.ins];
-      for(const m of new Set(managers.filter(Boolean)))
-        for(const id of AUCTION_PANELS)
+    const managers=[W._ft?._Y4n?.ins,(typeof _j!=='undefined'?_j?.ins:null),W._j?.ins,W.window_WinMgr];
+    for(const m of new Set(managers.filter(Boolean)))
+      for(const id of AUCTION_PANELS){
+        // Per-panel isolation: one throwing close must not leave the
+        // other auction panels open on every later poll.
+        try{
           if(m.isOpened?.(id)===true&&typeof m.close==='function'){
             m.close(id);closed++;noTouchState.auctionClosed++;
             try{W.KVPV_ATTRIBUTION?.record?.({kind:'auction.blocked',module:'02-scene',
               reason:'auction_panel_already_open',target:String(id),result:'closed'});}catch(_){}
           }
-    }catch(_){}
+        }catch(_){}
+      }
     return closed;
   }
   // KNB / Tien Ngoc decrease watchdog: any drop of ingot (Nguyen Bao,
@@ -679,7 +790,7 @@ export function initialize(){
   // (a) recent manual user UI, or (b) dragon-boat alt cheer within its
   // 2000/day cap, halts ALL automation (__KVPV_UNIVERSAL_HALTED) with
   // attribution. Baseline only moves up or on an explained drop.
-  const spendState={ingot:null,xj:null,actor:null,cheerAllowedDay:null,cheerAllowed:0};
+  const spendState=stash.spendState??(stash.spendState={ingot:null,xj:null,actor:null,cheerAllowedDay:null,cheerAllowed:0});
   function spendBalances(){
     try{const user=W._Ba?._rJ?._O$?.ins;
       const ingot=Number(user?.ingot??user?.getMoneyById?.(90140001));
@@ -699,8 +810,8 @@ export function initialize(){
       if(before==null||after>=before){spendState[key]=after;continue;}
       const drop=before-after;
       const lastTrusted=Number(W.__KVPV_LAST_TRUSTED_INPUT_AT||0);
-      const manual=lastTrusted?Date.now()-lastTrusted<30000
-        :Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0);
+      const manual=(lastTrusted&&Date.now()-lastTrusted<30000)||
+        Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0);
       let dragon=false;
       if(key==='ingot'&&drop<=200){
         try{const d=W.KVPV_DRAGON_BOAT?.status?.();
@@ -773,12 +884,18 @@ export function initialize(){
   }
   function wrapNative(owner,key,check,via){
     if(!owner||typeof owner[key]!=='function')return false;
-    for(let f=owner[key];f;f=f.__KVPV_ORIGINAL)
+    // A foreign wrapper whose __KVPV_ORIGINAL cycles (self or mutual) used
+    // to spin this walk forever inside the 1s poll; stop at a repeat.
+    const seen=new Set();
+    for(let f=owner[key];typeof f==='function'&&!seen.has(f);f=f.__KVPV_ORIGINAL){
+      seen.add(f);
       if(f.__KVPV_NO_TOUCH_GUARD===true&&f.__KVPV_GUARD_VIA===via)return true;
+    }
     const original=owner[key];
     const wrapped=function(...args){
       const verdict=check(args);
-      const attr=W.KVPV_ATTRIBUTION,before=attr?.snapshot?.()??null;
+      const attr=W.KVPV_ATTRIBUTION;
+      let before=null;try{before=attr?.snapshot?.()??null;}catch(_){before=null;}
       const gatherVia=via==='selectTar'||via==='panel215_Agi';
       if(verdict?.blocked&&String(verdict.reason||'').startsWith('auction_'))
         return denyAuction(verdict,via,args);
@@ -810,38 +927,43 @@ export function initialize(){
         if(verdict.blocked||verdict.reason==='scene_cfg_name_unknown')return verdict;
       }
       return {blocked:false,reason:'scene_allowed'};
-    },'rqEtScene')||noTouchState.installed.rqEtScene;
+    },'rqEtScene');
     noTouchState.installed.swpCpy=wrapNative(controller,'swpCpy',
-      args=>noTouchScene(args[0]),'swpCpy')||noTouchState.installed.swpCpy;
+      args=>noTouchScene(args[0]),'swpCpy');
     const managers=[W._ft?._Y4n?.ins,
       (typeof _j!=='undefined'?_j?.ins:null),W._j?.ins,W.window_WinMgr];
-    let opened=false,auctionOpened=false;
-    for(const manager of new Set(managers.filter(Boolean))){
+    // Recomputed from the CURRENT manager instances every install: a
+    // sticky true after the manager was swapped hid an unwrapped panel
+    // path. Every live manager must carry the guard to report installed.
+    const liveManagers=[...new Set(managers.filter(Boolean))];
+    let opened=liveManagers.length>0,auctionOpened=liveManagers.length>0;
+    for(const manager of liveManagers){
       opened=wrapNative(manager,'openByActionId',args=>{
         const a=auctionVerdict('feature',args[0]);
         return a.blocked?a:noTouchFeature(args[0]);
-      },'openByActionId')||opened;
+      },'openByActionId')&&opened;
       auctionOpened=wrapNative(manager,'open',
-        args=>auctionVerdict('panel',args[0]),'auction_open')||auctionOpened;
+        args=>auctionVerdict('panel',args[0]),'auction_open')&&auctionOpened;
     }
-    noTouchState.installed.openByActionId=opened||noTouchState.installed.openByActionId;
-    noTouchState.installed.auctionOpen=auctionOpened||noTouchState.installed.auctionOpen;
+    noTouchState.installed.openByActionId=opened;
+    noTouchState.installed.auctionOpen=auctionOpened;
     const net=(typeof _v!=='undefined'?_v?.ins:null)||W._v?.ins;
     noTouchState.installed.auctionRpc=wrapNative(net,'send',
-      args=>auctionVerdict('rpc',args[0]),'auction_rpc')||noTouchState.installed.auctionRpc;
+      args=>auctionVerdict('rpc',args[0]),'auction_rpc');
     const user=W._Ba?._rJ?._O$?.ins;
     noTouchState.installed.selectTar=wrapNative(user,'selectTar',args=>
       Number(args[0])===3?noTouchGather(args[1]):{blocked:false,reason:'gather_allowed'},
-      'selectTar')||noTouchState.installed.selectTar;
+      'selectTar');
     try{
       const ui=W._ft?._Y4n?.ins,panel=ui?.isOpened?.(215)?ui.getPanelById?.(215):null;
+      noTouchState.installed.panel215=false;
       if(panel){
         // _Agi is the xianLing/Ngự Thú chest button and native gather-end
         // chain target; deny it outright and clear a stale chain state.
         noTouchState.installed.panel215=wrapNative(panel,'_Agi',()=>{
           const occ=Number(W._Ba?._OBt?._WBt?.inst?.xLId)||2181002;
           return noTouchGather(occ,'Rương Ngự Thú');
-        },'panel215_Agi')||noTouchState.installed.panel215;
+        },'panel215_Agi');
         const chainOcc=Number(panel.__et);
         if(chainOcc&&noTouchGather(chainOcc).blocked)panel.__et=0;
       }
@@ -866,13 +988,36 @@ export function initialize(){
         if(holder?.file)bm.release?.(resource,holder.file);
       }}catch(_){}
   }
+  // Client rqEtScene(0) from a non-common day-team scene schedules
+  // Laya.timer.once(2000) writing stage model.auto=true directly,
+  // bypassing KVPV_STAGE_AUTO and the quest-first gate. After our own
+  // exits, watch that window in the 1s poll and re-clear through the
+  // gate when quest-first still blocks (or our exit holder owns it);
+  // a manual/other holder is never fought.
+  function enforceExitAutoClear(){
+    const until=Number(noTouchState.autoClearUntil||0);
+    if(!until||Date.now()>until)return;
+    try{
+      const model=W._Ba?._Co?._Mo?.ins;
+      if(!model||model.auto!==true)return;
+      const holder=W.KVPV_STAGE_AUTO?.status?.()?.holder??null;
+      if(holder&&!String(holder).startsWith('02-'))return;
+      if(!holder){
+        let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){g=null;}
+        if(!g||g.allow===true)return;
+      }
+      W.KVPV_STAGE_AUTO?.request?.(model,'02-auto-clear',false,{priority:100,ttlMs:60000});
+    }catch(_){}
+  }
   function checkNoTouchInside(){
+    enforceExitAutoClear();
     installNoTouchGuard();
     closeAuctionPanels();
     checkSpendWatchdog();
     const gatherVerdict=currentGatherVerdict();
     if(gatherVerdict)interruptNoTouchGather(gatherVerdict,'02-scene');
-    const map=Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
+    const liveMap=Number(W._C?._Mn?._Cn?.currentID);
+    const map=liveMap>0?liveMap:Number(W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
     const verdict=noTouchScene(map);
     if(!verdict.blocked){noTouchState.insideMap=null;return {inside:false,...verdict};}
     noTouchState.insideMap=verdict.map;
@@ -880,12 +1025,19 @@ export function initialize(){
     cancelNoTouchWork(verdict);
     if(now-noTouchState.lastExitAt<5000)
       return {inside:true,exiting:true,exitThrottled:true,...verdict};
-    noTouchState.lastExitAt=now;noTouchState.exits++;
     noTouchState.lastReason=verdict.reason;noTouchState.lastTarget=verdict;
     try{const controller=W._Ba?._sst?._Cht?.inst;
       const original=controller?.rqEtScene?.__KVPV_ORIGINAL||controller?.rqEtScene;
+      if(typeof original!=='function')return {inside:true,exiting:false,reason:'no_scene_controller',...verdict};
       W.KVPV_ATTRIBUTION?.record?.({kind:'scene.request',module:'02-scene',reason:verdict.reason,target:'0',result:'exit_no_touch'});
-      original?.call(controller,0,1);}catch(_){}
+      // Native rqEtScene returns false when its own throttle/pending
+      // gate drops the request (500ms diff / 3s same / 20s pending):
+      // that is not a send, so do not count/throttle; poll retries.
+      if(original.call(controller,0,1)===false)
+        return {inside:true,exiting:false,...verdict,reason:'native_throttled'};
+      noTouchState.autoClearUntil=now+4000;
+      noTouchState.lastExitAt=now;noTouchState.exits++;
+    }catch(_){return {inside:true,exiting:false,...verdict};}
     try{log('no-touch-scene-exit','scene',verdict.reason+' map '+verdict.map);}catch(_){}
     return {inside:true,exiting:true,...verdict};
   }
@@ -920,8 +1072,18 @@ export function initialize(){
         if(snap)attrPrev=snap;
       }catch(_){}},1000);}
   }catch(_){}
-  function sceneEntryStatus(){
-    const inside=checkNoTouchInside();
+  function sceneEntryStatus(active=false){
+    // status() is read-only: polling it for display must not send an
+    // exit, close auction panels, halt spend or drop leases. The active
+    // aliases (lock/sync/install) keep the enforcing check.
+    let inside;
+    if(active)inside=checkNoTouchInside();
+    else{
+      const liveMap=Number(W._C?._Mn?._Cn?.currentID);
+      const map=liveMap>0?liveMap:Number(W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
+      const verdict=noTouchScene(map);
+      inside={inside:verdict.blocked===true,...verdict};
+    }
     return {installed:noTouchState.installed.rqEtScene===true,installedGuards:{...noTouchState.installed},
       locked:inside.inside===true,reason:inside.inside?inside.reason:'',until:null,
       denied:noTouchState.denied,lastReason:noTouchState.lastReason,
@@ -933,11 +1095,11 @@ export function initialize(){
     const verdict=noTouchScene(map);
     return {allow:!verdict.blocked,reason:verdict.reason,...verdict};
   }
-  function lockScene(){return sceneEntryStatus();}
+  function lockScene(){return sceneEntryStatus(true);}
   function unlockScene(){return sceneEntryStatus();}
-  function syncHold(){return sceneEntryStatus();}
+  function syncHold(){return sceneEntryStatus(true);}
   function registerSource(){return sceneEntryStatus();}
-  function installSceneEntryGuard(){return sceneEntryStatus();}
+  function installSceneEntryGuard(){installNoTouchGuard();return sceneEntryStatus(true);}
   function requestSceneExit(reason,opts){
     try{
       const user=W._Ba?._rJ?._O$?.ins;
@@ -969,14 +1131,13 @@ export function initialize(){
         cfgType=cfg?Number(cfg[7]):null;}catch(_){cfgType=null;}
       const idsAgree=liveId>0&&liveId===intoId&&(curId===intoId||!(curId>0));
       const xianfu2241=liveId===2241&&idsAgree&&(cfgType===15||cfgType===null||Number.isNaN(cfgType));
-      let unknownIdle=false;
+      let unknownIdle=false,unknownIdleKey=null;
       if(opts?.unknownIdle===true&&idsAgree&&cfgType!==null&&!Number.isNaN(cfgType)&&
          cfgType!==0&&cfgType!==35&&Number(opts.map)===liveId){
         const key='kvpv.scene.unknownIdleExit:'+liveId,last=Number(W.sessionStorage?.getItem?.(key)||0);
         if(Number.isFinite(last)&&last>0&&Date.now()-last<600000)
           return {ok:false,reason:'unknown_idle_exit_throttled',map:liveId,cfgType};
-        unknownIdle=true;
-        try{W.sessionStorage?.setItem?.(key,String(Date.now()));}catch(_){}
+        unknownIdle=true;unknownIdleKey=key;
       }
       if(scene?.isInMission!==true&&!commonStage&&!xianfu2241&&!unknownIdle)
         return {ok:false,reason:'not_in_mission',map:liveId||null,cfgType};
@@ -988,14 +1149,18 @@ export function initialize(){
       // Left armed it drags the actor back into the same broken instance before
       // the exit lands, so the exit looks ignored. Cancel that retry and drop
       // the native auto flag first; both are client-side, no RPC.
+      // Native authority first: 0 = leave the instance back to the common
+      // scene. A denied exit must not kill stage.auto for 60s, clear the
+      // challenge retry, or eat the unknown-idle throttle.
+      if(typeof controller.checkEnterScene==='function'&&controller.checkEnterScene(0,false)!==true)
+        return {ok:false,reason:'native_denied'};
       const model=W._Ba?._Co?._Mo?.ins,manager=W._Ba?._Co?._Dit?.ins;
       try{if(model?.auto===true)W.KVPV_STAGE_AUTO?.request?.(model,'02-scene-exit',false,{priority:100,ttlMs:60000});}catch(_){}
       try{if(manager&&typeof manager._sgt==='function')W.Laya?.timer?.clear?.(manager,manager._sgt);}catch(_){}
-      // Native authority: 0 = leave the instance back to the common scene.
-      // When the client refuses, the caller must not force anything.
-      if(typeof controller.checkEnterScene==='function'&&controller.checkEnterScene(0,false)!==true)
-        return {ok:false,reason:'native_denied'};
-      controller.rqEtScene(0,1);
+      if(controller.rqEtScene(0,1)===false)
+        return {ok:false,reason:'native_throttled',map,cfgType};
+      noTouchState.autoClearUntil=Date.now()+4000;
+      if(unknownIdleKey)try{W.sessionStorage?.setItem?.(unknownIdleKey,String(Date.now()));}catch(_){}
       return {ok:true,reason:String(reason||'requested'),map,cfgType,
         via:xianfu2241?'xianfu_2241_type15':unknownIdle?'unknown_idle_scene':commonStage?'common_stage':'mission'};
     }catch(error){return {ok:false,reason:'error:'+String(error?.message??error)};}
@@ -1022,7 +1187,8 @@ export function initialize(){
       // it while quest-first blocked would be a Thiên Quan/Linh Lung/Phù
       // Văn entry bypass. Exit (above) stays allowed.
       const farScope=W.KVPV_FAR_SCOPE?.status?.();
-      if(['THIEN_QUAN','LINH_LUNG','PHU_VAN'].includes(String(farScope?.kind??''))&&farScope?.inside===true){
+      if((['THIEN_QUAN','LINH_LUNG','PHU_VAN'].includes(String(farScope?.kind??''))&&farScope?.inside===true)||
+         ['THIEN_QUAN','LINH_LUNG','PHU_VAN'].includes(String(farScope?.effectiveKind??''))){
         let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){g=null;}
         if(!g||g.allow!==true||g.decision!=='clear')
           return {ok:false,reason:String(g?.reason||(g?'quest_first_unfinished_quest':'quest_first_gate_unavailable'))};
@@ -1042,9 +1208,10 @@ export function initialize(){
         try{allowed=controller.checkEnterScene(map,false);}catch(_){allowed=undefined;}
         if(allowed===false)return {ok:false,reason:'native_denied'};
       }
-      try{store?.setItem?.(key,String(Date.now()));}catch(_){}
       log('scene-reenter','scene',String(reason||'stuck')+' map '+map);
-      controller.rqEtScene(map);
+      if(controller.rqEtScene(map)===false)
+        return {ok:false,reason:'native_throttled',map};
+      try{store?.setItem?.(key,String(Date.now()));}catch(_){}
       return {ok:true,reason:String(reason||'stuck'),map};
     }catch(error){return {ok:false,reason:'error:'+String(error?.message??error)};}
   }
@@ -1099,13 +1266,92 @@ export function initialize(){
       const store=W.sessionStorage;
       const last=Number(store?.getItem?.(throttleKey)||0);
       if(Number.isFinite(last)&&last>0&&Date.now()-last<throttleMs)return {ok:false,reason:'throttled'};
-      try{store?.setItem?.(throttleKey,String(Date.now()));}catch(_){}
       log('scene-stall','scene',String(reason||'stalled')+(bossless?'/bossless':''));
       main.reloginHandler();
+      try{store?.setItem?.(throttleKey,String(Date.now()));}catch(_){}
       return {ok:true,reason:String(reason||'stalled')};
     }catch(error){return {ok:false,reason:'error:'+String(error?.message??error)};}
   }
+  // Full-automation ladder (Abigail baseline 2026-12-20: no human
+  // intervention; scene/navigator self-enters, self-exits strange/stuck
+  // maps). plan() is a pure dry-run decision any owner/supervisor can
+  // poll; autoRecover() executes only the safe rungs (no-touch exit,
+  // quest-first far-ring exit, caller-verified stuck reenter/exit) and
+  // every rung keeps its native authority + throttle. It never enters a
+  // new dungeon on its own: entry stays with the owning activity.
+  function scenePlan(targetMap){
+    const liveMap=Number(W._C?._Mn?._Cn?.currentID);
+    const map=liveMap>0?liveMap:Number(W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
+    const verdict=noTouchScene(map);
+    const far=W.KVPV_FAR_SCOPE?.status?.();
+    const farKind=String(far?.effectiveKind??far?.kind??'');
+    const nativeController=W._Ba?._sst?._Cht?.inst;
+    const base={map:map>0?map:null,common:W._Ba?._$a?.SceneUtil?.isCommonScene===true,
+      // Native rqEtScene pending gate (_Wot, cleared on reply, 20s cap):
+      // while set, further scene requests return false.
+      nativePending:nativeController?._Wot===true,
+      nativeLastTarget:Number(nativeController?._hut)||null,
+      mission:W._Ba?._$a?._yo?.ins?.isInMission===true,
+      farKind:farKind||null,farInside:far?.inside===true,
+      leaseOwner:lease()?.who??null,leaseTag:lease()?.tag??null};
+    if(W.__KVPV_UNIVERSAL_HALTED===true)return {...base,action:'wait',reason:'halted'};
+    if(W._Ba?._rJ?._O$?.ins?.isDead===true)return {...base,action:'wait',reason:'dead'};
+    if(verdict.blocked)return {...base,action:'exit_no_touch',reason:verdict.reason,system:verdict.system};
+    if(['THIEN_QUAN','LINH_LUNG','PHU_VAN'].includes(farKind)){
+      let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){g=null;}
+      if(g&&g.allow!==true)
+        return {...base,action:'exit_quest_first',reason:String(g.reason||'quest_first_unfinished_quest')};
+    }
+    // Strange/unknown mission map with no owner (live log 2026-12-20:
+    // map 2412 type 64, OTHER_MAP, ReqEnterSceneReply 133082, bot sat
+    // there): full-automation baseline says self-exit and move on.
+    // A lease owner, far scope, event hold, or recent manual UI means
+    // someone owns this scene — stay out of their way.
+    if(base.mission&&!base.common&&base.map&&!base.leaseOwner&&
+       (!farKind||farKind==='OUTSIDE')&&
+       !(Number(W.__KVPV_EVENT_HOLD_UNTIL||0)>Date.now())&&
+       !(Number(W.__KVPV_USER_UI_UNTIL||0)>Date.now())){
+      let cfgType=null;
+      try{const cfg=W._ft?._po?.ins?.getCfgById?.(base.map);
+        cfgType=cfg?Number(cfg[7]):null;}catch(_){cfgType=null;}
+      if(cfgType!==null&&!Number.isNaN(cfgType)&&cfgType!==0&&cfgType!==35)
+        return {...base,action:'exit_unknown_mission',
+          reason:'unknown_mission_no_owner',cfgType};
+    }
+    if(targetMap!==undefined){
+      const decision=entryDecision(targetMap);
+      return {...base,action:decision.allow?'enter':'blocked',
+        reason:decision.reason,target:Number(targetMap)||null};
+    }
+    return {...base,action:'stay',reason:'no_action_needed'};
+  }
+  function autoRecover(opts={}){
+    const plan=scenePlan(opts?.targetMap);
+    if(plan.action==='exit_no_touch'){
+      const result=checkNoTouchInside();
+      return {ok:result.inside!==true||result.exiting===true,plan,result};
+    }
+    if(plan.action==='exit_unknown_mission'){
+      const result=requestSceneExit('unknown_mission_auto_recover',
+        {unknownIdle:true,map:plan.map});
+      return {ok:result.ok===true,plan,result};
+    }
+    if(plan.action==='exit_quest_first'){
+      const result=requestSceneExit('quest_first_auto_recover',
+        {commonStage:plan.common===true&&plan.farKind==='THIEN_QUAN'});
+      return {ok:result.ok===true,plan,result};
+    }
+    // Stuck rung only on caller-verified no-progress (93-freeze-heal owns
+    // that proof); bounded by reenter/exit throttles + native checks.
+    if(opts?.verifiedStuck===true&&plan.action==='stay'){
+      const result=plan.common?reenterScene('auto_recover_stuck')
+        :requestSceneExit('auto_recover_stuck',{unknownIdle:true,map:plan.map});
+      return {ok:result.ok===true,plan:{...plan,action:plan.common?'reenter_stuck':'exit_stuck'},result};
+    }
+    return {ok:plan.action==='stay'||plan.action==='enter',plan,result:null};
+  }
   W.KVPV_SCENE_ENTRY_GUARD=Object.freeze({status:sceneEntryStatus,decision:entryDecision,
+    plan:scenePlan,autoRecover,
     lock:lockScene,unlock:unlockScene,sync:syncHold,registerSource,
     exit:requestSceneExit,reenter:reenterScene,recover:recoverStalledScene,install:installSceneEntryGuard,sources:[]});
 
