@@ -465,10 +465,11 @@ function maFarArc(ctx,now,entry=false){
   finally{orbit.owning=false;}
   return maStatus();
 }
+function trimTimes(arr,cut){let drop=0;while(drop<arr.length&&arr[drop]<cut)drop++;if(drop)arr.splice(0,drop);}
 function maDodgePressure(now=Date.now()){
   const cut=now-DODGE_WINDOW_MS;
-  while(dodgePressure.casts.length&&dodgePressure.casts[0]<cut)dodgePressure.casts.shift();
-  while(dodgePressure.dodges.length&&dodgePressure.dodges[0]<cut)dodgePressure.dodges.shift();
+  trimTimes(dodgePressure.casts,cut);
+  trimTimes(dodgePressure.dodges,cut);
   const casts=dodgePressure.casts.length,dodges=dodgePressure.dodges.length;
   const ratePct=casts>0?dodges*100/casts:0;
   if(!dodgePressure.active&&casts>=DODGE_MIN_CASTS&&ratePct>=DODGE_ON_PCT)dodgePressure.active=true;
@@ -793,7 +794,7 @@ function maCast(){
   const now=Date.now();
   orbit.castTimes.push(now);
   const cut=now-MA_RATE_WINDOW_MS;
-  while(orbit.castTimes.length&&orbit.castTimes[0]<cut)orbit.castTimes.shift();
+  trimTimes(orbit.castTimes,cut);
   if(orbit.castTimes.length>4000)orbit.castTimes.splice(0,orbit.castTimes.length-4000);
   // Remember which sector the cast happened in so a server damage event can be
   // attributed to the spot the player was actually standing on.
@@ -835,7 +836,7 @@ function maSpotsStatus(){
 }
 function maCastRate(){
   const now=Date.now(),cut=now-MA_RATE_WINDOW_MS;
-  while(orbit.castTimes.length&&orbit.castTimes[0]<cut)orbit.castTimes.shift();
+  trimTimes(orbit.castTimes,cut);
   const span=Math.min(MA_RATE_WINDOW_MS,Math.max(1,now-(orbit.startedAt||now)));
   return Math.round(orbit.castTimes.length/(span/1000)*10)/10;
 }
