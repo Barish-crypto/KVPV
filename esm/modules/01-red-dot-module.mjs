@@ -1838,7 +1838,7 @@ export function initialize() {
         if (id === 57) return S.dailyMonster.blocking === true;
         if (id === 141) return S.adventure.blocking === true;
         if (id === 606) return S.weeklyWelfare.blocking === true;
-        if ([370, 371, 372].includes(id)) return S.jiuXiaoLing.blocking === true && S.jiuXiaoLing.pending?.redId === id;
+        if (id>=370&&id<=372) return S.jiuXiaoLing.blocking === true && S.jiuXiaoLing.pending?.redId === id;
         if (id === 321) return S.weekendConsume.blocking === true;
         if (id === 257) return S.dailyCheckin.blocking === true;
         if (id === 977 || id === 978) return S.expedition.blocking === true && S.expedition.pending?.redId === id;
@@ -1848,14 +1848,14 @@ export function initialize() {
           (S.phucOa.blocking === true && S.phucOa.pending?.redId === id);
         if (id === 46 || id === 159) return S.coBao.blocking === true && S.coBao.pending?.redId === id;
         if (loginAwardIds.has(id)) return S.loginAwards.blocking === true && S.loginAwards.pending?.redId === id;
-        if ([375, 376, 378, 379, 380, 382, 383, 384, 385].includes(id)) return S.marriage.blocking === true && S.marriage.pending?.redId === id;
-        if ([387, 388].includes(id)) return S.phucOa.blocking === true && S.phucOa.pending?.redId === id;
+        if ((id>=375&&id<=385&&id!==377&&id!==381)) return S.marriage.blocking === true && S.marriage.pending?.redId === id;
+        if ((id===387||id===388)) return S.phucOa.blocking === true && S.phucOa.pending?.redId === id;
         if (id === 259) return S.onlineReward.blocking === true;
         if (id === 306) return S.payTurntableReward.blocking === true;
         if (id === 346) return S.happyFrenzy.blocking === true;
         if (id === 84) return S.xianfu.blocking === true && S.xianfu.pending?.redId === 84;
-        if ([76, 77, 78, 85, 86, 87, 88].includes(id)) return S.xianfu.blocking === true && S.xianfu.pending?.redId === id;
-        if ([635, 636, 637, 638, 817].includes(id)) return S.xianfuAppearance.blocking === true && S.xianfuAppearance.pending?.redId === id;
+        if (((id>=76&&id<=78)||(id>=85&&id<=88))) return S.xianfu.blocking === true && S.xianfu.pending?.redId === id;
+        if (((id>=635&&id<=638)||id===817)) return S.xianfuAppearance.blocking === true && S.xianfuAppearance.pending?.redId === id;
         if (weaponIllusionTiers.has(id)) return S.weaponIllusion.blocking === true && S.weaponIllusion.pending?.redId === id;
         if ((appearanceIllusionIds ??= new Set(Object.values(appearanceIllusionDefs).flatMap(d => d.ids))).has(id)) return S.appearanceIllusion.blocking === true && S.appearanceIllusion.pending?.redId === id;
         if (id === 20) return S.tienThe.blocking === true;
@@ -1883,9 +1883,9 @@ export function initialize() {
         if (id === 110) return api.isActive(110) || S.frontline.pending !== null || S.frontline.reason === 'fighting_frontline';
         if (id === 842 || id === 828) return S.tombGear.blocking === true;
         if (id === 825) return S.tombBoss.blocking === true;
-        if ([8, 12, 13, 105, 106, 107].includes(id)) return S.mount.blocking === true && S.mount.pending?.redId === id;
-        if ([3, 4, 5, 102, 103, 104].includes(id)) return S.linhThu.blocking === true && S.linhThu.pending?.redId === id;
-        if ([260, 261, 262, 263, 264, 265, 266, 267, 680].includes(id)) return S.treasureFree.blocking === true && S.treasureFree.pending?.redId === id;
+        if ((id===8||id===12||id===13||(id>=105&&id<=107))) return S.mount.blocking === true && S.mount.pending?.redId === id;
+        if (((id>=3&&id<=5)||(id>=102&&id<=104))) return S.linhThu.blocking === true && S.linhThu.pending?.redId === id;
+        if (((id>=260&&id<=267)||id===680)) return S.treasureFree.blocking === true && S.treasureFree.pending?.redId === id;
         if (freeClaimRed.has(id)) return S[freeClaimRed.get(id)].blocking === true;
         return handlersFor(id).length > 0;
       })), ""));
@@ -3451,7 +3451,7 @@ export function initialize() {
         return;
       }
       if (!marrySafe()) { task.reason = 'waiting_safe_context'; return; }
-      if (![375, 376, 378, 379, 380, 382, 383, 384, 385].includes(id) || !api.isActive(id)) {
+      if (!(id>=375&&id<=385&&id!==377&&id!==381) || !api.isActive(id)) {
         task.reason = 'red_dot_clear';
         return;
       }
