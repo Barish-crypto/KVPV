@@ -1678,7 +1678,7 @@ export function initialize() {
       const featureOpen = !!W._Ba?._Do?._Ho?.inst?.getFcIsOpen?.(302 + type);
       const redActive = api.isActive(redId), hasMaterials = Number.isSafeInteger(item) && item > 0 && Number.isSafeInteger(need) && need > 0 && ownedCount >= need;
       const underLimits = level < maxLevel && count < maxCount && !!next;
-      const signature = JSON.stringify([type, level, count, maxLevel, maxCount, item, ownedCount]);
+      const signature = type+'|'+level+'|'+count+'|'+maxLevel+'|'+maxCount+'|'+item+'|'+ownedCount; // concat signature, no JSON alloc per probe
       const ready = redActive && featureOpen && hasMaterials && underLimits;
       return {
         ready, reason: !featureOpen ? 'feature_locked' : !redActive ? 'red_dot_clear' : !underLimits ? 'meditation_limit_or_max_level' : !hasMaterials ? 'need_meditation_material' : 'ready',
@@ -1983,7 +1983,7 @@ export function initialize() {
       for (let lv = 1; lv <= Number(m.curSvipLv); lv++) if (m.getReceState?.(lv) === 1) { level = lv; break; }
       const daily = !level && m.isGetDayAward === false;
       if (!level && !daily) return { ready: false };
-      return { ready: true, signature: JSON.stringify([Number(m.curSvipLv), m._WY, m.isGetDayAward, level, daily]), level, daily };
+      return { ready: true, signature: Number(m.curSvipLv)+'|'+m._WY+'|'+m.isGetDayAward+'|'+level+'|'+daily, level, daily };
     }
     __esmLocal18 = svipProbe;
 
@@ -2389,7 +2389,7 @@ export function initialize() {
         active: isOpen && Number.isFinite(serverTime) && serverTime > 0,
         challengeLeft: Number(model?.chlgeLTms) || 0, farmLeft: Number(model?.fmLTms) || 0,
         farmSignature, mineSignature,
-        challengeSignature: JSON.stringify([Number(model?.chlgeLTms), scene, api.isActive(892)]),
+        challengeSignature: Number(model?.chlgeLTms)+'|'+scene+'|'+api.isActive(892),
         miningActive: Number.isFinite(serverTime) && quanHungMiningActive(model, serverTime)
       };
     }
@@ -2578,35 +2578,35 @@ export function initialize() {
         const ready = api.isActive(635) && m.getFeedUpRP?.() === true && !!next && Number.isSafeInteger(Number(cost)) && ownedCount >= Number(cur?.[1]?.[1]);
         return {
           ready, reason: ready ? 'ready' : next ? 'no_feed_material' : 'feed_max', level, cost: Number(cost), need: Number(cur?.[1]?.[1]), owned: ownedCount,
-          signature: JSON.stringify([level]), resourceSignature: JSON.stringify([Number(cost), ownedCount])
+          signature: ''+level, resourceSignature: Number(cost)+'|'+ownedCount
         };
       }
       if (redId === 636) {
-        const ids = feed?.getAllSkillId?.() || [], choices = [], sigRows = [];
+        const ids = feed?.getAllSkillId?.() || [], choices = []; let sigRows = '';
         for (const raw of ids) {
           const id = Number(raw), level = Number(m.getFeedSkillLvById?.(id) || 0), required = feed?.getAllCanUpLvBySkillid?.(id)?.[level], skillId = id * 10000 + level;
-          sigRows.push([id, level]);
+          sigRows += id+':'+level+',';
           if (Number.isFinite(required) && Number(m.feedLevel) >= required && W._ft?._nY?.ins?.getCfgById?.(skillId + 1)) choices.push({ id, level, skillId, required });
         }
-        return { ready: api.isActive(636) && choices.length > 0, reason: choices.length ? 'ready' : 'no_feed_skill_ready', choices, signature: JSON.stringify([Number(m.feedLevel), sigRows]), resourceSignature: JSON.stringify([Number(m.feedLevel)]) };
+        return { ready: api.isActive(636) && choices.length > 0, reason: choices.length ? 'ready' : 'no_feed_skill_ready', choices, signature: Number(m.feedLevel)+'|'+sigRows, resourceSignature: ''+Number(m.feedLevel) };
       }
       if (redId === 637) {
-        const ids = magic?.getShowids?.() || [], choices = [], sigRows = [], resRows = [];
+        const ids = magic?.getShowids?.() || [], choices = []; let sigRows = '', resRows = '';
         for (const raw of ids) {
           const id = Number(raw), level = Number(m.getShowidsInfo?.(id)?.[1] || 0), cfg = magic?.getCfgByIdAndLv?.(id, level), cost = cfg?.[2]?.[0], item = Number(cost?.[0]), need = Number(cost?.[1]), have = xianfuAppearanceCount(item), vipNeed = Number(W._et?.getSvipLimit?.(item) || 0), vip = Number(W._Ba?._ke?._Le?.instance?.curSvipLv || 0);
-          sigRows.push([id, level]); resRows.push([Number(cost?.[0]), have]);
+          sigRows += id+':'+level+','; resRows += Number(cost?.[0])+':'+have+',';
           if (cfg && Number.isSafeInteger(item) && item > 0 && need > 0 && have >= need && vip >= vipNeed) choices.push({ id, level, item, need, have, vipNeed });
         }
-        return { ready: api.isActive(637) && choices.length > 0, reason: choices.length ? 'ready' : 'no_illusion_upgrade_ready', choices, signature: JSON.stringify(sigRows), resourceSignature: JSON.stringify(resRows) };
+        return { ready: api.isActive(637) && choices.length > 0, reason: choices.length ? 'ready' : 'no_illusion_upgrade_ready', choices, signature: sigRows, resourceSignature: resRows };
       }
       if (redId === 638) {
-        const choices = [], sigRows = [], resRows = [];
+        const choices = []; let sigRows = '', resRows = '';
         for (let type = 0; type < 4; type++) {
           const row = m.getRefineInfoByType?.(type), level = Number(row?.[1] || 0), cfg = refine?.getCfgByTypeAndLv?.(type, level), cost = cfg?.[2]?.[0], item = Number(cost?.[0]), need = Number(cost?.[1]), have = xianfuAppearanceCount(item), max = Number(refine?.getMaxLvByLv?.(type, level));
-          sigRows.push([type, level]); resRows.push([Number(cost?.[0]), xianfuAppearanceCount(cost?.[0])]);
+          sigRows += type+':'+level+','; resRows += Number(cost?.[0])+':'+xianfuAppearanceCount(cost?.[0])+',';
           if (cfg && Number.isFinite(max) && level < max && Number.isSafeInteger(item) && item > 0 && need > 0 && have >= need) choices.push({ type, level, item, need, have, max });
         }
-        return { ready: api.isActive(638) && choices.length > 0, reason: choices.length ? 'ready' : 'no_refine_material_ready', choices, signature: JSON.stringify(sigRows), resourceSignature: JSON.stringify(resRows) };
+        return { ready: api.isActive(638) && choices.length > 0, reason: choices.length ? 'ready' : 'no_refine_material_ready', choices, signature: sigRows, resourceSignature: resRows };
       }
       if (redId === 817) {
         const ids = magic?.getShowids?.() || [], choices = [];
