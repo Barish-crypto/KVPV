@@ -3813,7 +3813,7 @@ __esmLocal192=verified;
 
   // Keep unresolved hit records; after a completed native cycle they need not stall the next basic.
 
-  function basicPendingBlocks(c){const _r=role(),combat=_r.c;if(tqFive?.active())return animationPlaying(combat);if(CFG.basicOnly)return animationPlaying(combat)||combat?.isCooldown?.()!==false;if(mixed.hitQuota===null)return true;const rows=[...(_r.s?._rtt||[]),...(_r.s?._wet||[])];const row=rows.find(__captureESMFunction((__esmLocal195=(r=>Number(r[0])===c.id)),""));const wait=Math.max(500,Number(row?.[2])||0);return Date.now()-c.time<wait||animationPlaying(combat)||combat?.isCooldown?.()!==false;}
+  function basicPendingBlocks(c){const _r=role(),combat=_r.c;if(tqFive?.active())return animationPlaying(combat);if(CFG.basicOnly)return animationPlaying(combat)||combat?.isCooldown?.()!==false;if(mixed.hitQuota===null)return true;const row=(_r.s?._rtt||[]).find(r=>Number(r?.[0])===c.id)??(_r.s?._wet||[]).find(r=>Number(r?.[0])===c.id);const wait=Math.max(500,Number(row?.[2])||0);return Date.now()-c.time<wait||animationPlaying(combat)||combat?.isCooldown?.()!==false;}
 __esmLocal194=basicPendingBlocks;
 
 
