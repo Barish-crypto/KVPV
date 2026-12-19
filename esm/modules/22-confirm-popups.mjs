@@ -119,7 +119,13 @@ __esmLocal5=detach;
 __esmLocal6=schedule;
 
 
-  function attach(manager){if(S.hook?.obj===manager&&manager?.open===S.hook.fn)return;
+  function attach(manager){
+    // The no-touch guard (02-scene) also wraps manager.open. Each side used
+    // to see the other's wrapper as "not mine" and re-wrap it, growing an
+    // unbounded wrapper chain until every open() blew the call stack
+    // (live RangeError 2026-12-19, _iAh.wrapped <-> _iAh.fn). If our hook is
+    // anywhere in the __KVPV_ORIGINAL chain, it is already installed.
+    if(S.hook?.obj===manager){for(let f=manager?.open;f;f=f.__KVPV_ORIGINAL)if(f===S.hook.fn)return;}
 
     detach();if(typeof manager?.open!=='function')return;
 
@@ -129,6 +135,7 @@ __esmLocal6=schedule;
 
       S.generations.set(key,(S.generations.get(key)||0)+1);if(S.generations.size>200)S.generations.delete(S.generations.keys().next().value);schedule();return result;})),"fn");
 
+    fn.__KVPV_ORIGINAL=native;fn.__KVPV_POPUP_HOOK=true;
     Object.defineProperty(manager,'open',{value:fn,writable:true,configurable:true,enumerable:!!descriptor?.enumerable});S.hook={obj:manager,fn,descriptor};
 
   }
