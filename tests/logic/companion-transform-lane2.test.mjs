@@ -1,0 +1,331 @@
+/* Lane 2 regression pins: companion rate/pending/selection semantics and
+ * transform actor/scope handling. These are behavioral where the public
+ * module surface allows it; a few internal-only invariants are source pins.
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
+const ACTOR = '12345';
+let now = 1_700_000_000_000;
+Date.now = () => now;
+const advance = ms => { now += ms; };
+
+globalThis.window = globalThis;
+globalThis.addEventListener = () => {};
+globalThis.removeEventListener = () => {};
+let timeouts = [];
+let intervals = [];
+globalThis.setTimeout = (fn, ms) => { timeouts.push({ fn, ms }); return timeouts.length; };
+globalThis.clearTimeout = () => {};
+globalThis.setInterval = (fn, ms) => { intervals.push({ fn, ms }); return intervals.length; };
+globalThis.clearInterval = () => {};
+globalThis._d = { _Yct: { _Eet: 'selector', _Het: 'combat', _zet: 'mover' } };
+
+const companionSrc = readFileSync(path.join(ROOT, 'esm/modules/50-companion-combat.mjs'), 'utf8');
+const transformSrc = readFileSync(path.join(ROOT, 'esm/modules/13-transform-skills.mjs'), 'utf8');
+
+function entity(props, components = {}) {
+  return {
+    id: props.id,
+    isValid: true,
+    property: { get: key => props[key] },
+    getComponent: key => components[key] ?? null,
+    on(event, owner, handler) { (this.handlers ??= {})[event] = handler; },
+    off(event) { if (this.handlers) delete this.handlers[event]; },
+  };
+}
+
+function cfgRow(targetKind = 0) {
+  const row = Array(16).fill(0);
+  row[15] = targetKind;
+  return row;
+}
+
+function installCompanionWorld({ pet = null, ride = null } = {}) {
+  timeouts = [];
+  intervals = [];
+  delete globalThis.KVPV_TRANSFORM10;
+  delete globalThis.KVPV_TQ_MA_THAN;
+  delete globalThis.KVPV_SKILL_PACKAGE_PLAYER;
+  delete globalThis.KVPV_SKILL_ASYNC_OBSERVER;
+  globalThis.__KVPV_OWN_ACTOR_ID = ACTOR;
+  globalThis.__KVPV_UNIVERSAL_HALTED = false;
+  globalThis.__KVPV_COMPANION_STACK_BLOCKED = false;
+  globalThis.KVPV_FAR_SCOPE = {
+    status: () => ({ inside: true, kind: 'THIEN_QUAN', effectiveKind: 'THIEN_QUAN', anyMap: true }),
+    inside: () => true,
+  };
+  const target = entity({ id: 999, type: 1, hp: [1000, 1000], position: { x: 100, y: 0 } });
+  const roleCombat = { target, isValidTarget: () => true };
+  const role = entity(
+    { id: Number(ACTOR), type: 4, hp: [1000, 1000], position: { x: 0, y: 0 },
+      petContext: pet, fuwaContext: null, rideContext: ride, mansionContext: null, cloakContext: null },
+    { combat: roleCombat },
+  );
+  globalThis._C = { _Ba: { instance: { getRole: () => role } }, _Mn: { _Cn: { currentID: 3001 } } };
+  globalThis._Ba = {
+    _rJ: { _O$: { ins: { actorId: ACTOR, isDead: false, skillIdIsPlayBySer: 0 } } },
+    _s3: { _ZJ: { ins: { curShowId: 0, getTransformingSkills: () => ({ skills: [], comSkills: [] }) } } },
+    _Jtt: { _ant: { ins: { getCfgById: () => cfgRow(0) } } },
+    _$a: { _yo: { ins: { intoSce: [3001] } } },
+  };
+  globalThis._ft = { _po: { ins: { getCfgById: () => [0, 0, 0, 0, 0, 0, 0, 1] } } };
+  return { role, target };
+}
+
+async function initCompanion(worldOptions) {
+  const world = installCompanionWorld(worldOptions);
+  const mod = await import(pathToFileURL(path.join(ROOT, 'esm/modules/50-companion-combat.mjs')).href);
+  mod.initialize();
+  globalThis.KVPV_SKILL_PACKAGE.configure({ autoApply: false });
+  return { ...world, api: globalThis.KVPV_COMPANION_COMBAT };
+}
+
+function companionContext(type, selector, calls) {
+  const combat = {
+    target: null,
+    _jh: { isPlaying: false },
+    setTarget(dest) { this.target = dest; },
+    isValidTarget: () => true,
+    isValidRange: () => true,
+    isCooldown: () => false,
+    combat(id) { calls.push(id); return undefined; },
+  };
+  return entity(
+    { id: type * 100, type, hp: [1000, 1000], position: { x: 0, y: 0 } },
+    { selector, combat, mover: { moveTo() {}, running: () => false } },
+  );
+}
+
+test('transform adopts a late actor, dedupes native rows, and checks TQ scope', async () => {
+  timeouts = [];
+  intervals = [];
+  globalThis.__KVPV_OWN_ACTOR_ID = '';
+  globalThis.__KVPV_UNIVERSAL_HALTED = false;
+  let syncs = 0;
+  globalThis.KVPV_FAR_SCOPE = { inside: () => false, status: () => ({ inside: false }) };
+  globalThis.KVPV_TQ_SCOPE = { inside: () => true, status: () => ({ inside: true }) };
+  globalThis.KVPV_SKILL_PACKAGE_PLAYER = {
+    status: () => ({ enabled: false, inside: false }),
+    statusLite: () => ({ running: true }),
+    sync: () => { syncs++; },
+  };
+  const form = {
+    curShowId: 0,
+    getTransformingSkills: () => ({
+      skills: [[7001, 0, 1000], [7001, 0, 1000], [7002, 0, 1000]],
+      comSkills: [[7002, 0, 1000], [7003, 0, 1000]],
+    }),
+  };
+  globalThis._Ba = {
+    _rJ: { _O$: { ins: { actorId: '', isDead: false } } },
+    _s3: { _ZJ: { ins: form } },
+  };
+  let cfgCalls7001 = 0;
+  globalThis._ft = { _nY: { ins: { getCfgBySkillIdAndLv: id => [id, 0, id === 7001 && ++cfgCalls7001 === 1 ? '' : `skill-${id}`] } } };
+
+  const mod = await import(pathToFileURL(path.join(ROOT, 'esm/modules/13-transform-skills.mjs')).href);
+  mod.initialize();
+  const api = globalThis.KVPV_TRANSFORM10;
+  assert.equal(api.transformed(), false);
+
+  globalThis._Ba._rJ._O$.ins.actorId = ACTOR;
+  form.curShowId = 99;
+  assert.equal(api.transformed(), true, 'actor appearing after module install must be adopted');
+  assert.deepEqual(api.skills().map(skill => skill.id), [7001, 7002, 7003]);
+  assert.equal(api.skills().find(skill => skill.id === 7001).name, 'skill-7001',
+    'duplicate transform row with a name must win over an unnamed first row');
+
+  assert.equal(intervals.length, 1);
+  intervals[0].fn();
+  assert.equal(syncs, 1, 'TQ scope must be checked even when FAR scope module exists but is outside');
+  globalThis.KVPV_SKILL_PACKAGE_PLAYER.sync = () => { throw new Error('package sync boom'); };
+  assert.doesNotThrow(() => intervals[0].fn(), 'a throwing package sync must not kill the transform tick');
+  assert.match(api.status().lastError, /package sync boom/);
+  api.stop();
+});
+
+test('companion configure respects low caps and ignores internal rate fields', async () => {
+  const { api } = await initCompanion();
+  const status = api.configure({
+    rate: { maxPerSec: 5, backoffMs: -999, lanes: null, laneCounts: null, windowCount: -10 },
+  });
+  assert.equal(status.castRate.effectiveMaxPerSec, 5);
+  assert.equal(status.castRate.backoffMs, 0);
+  assert.equal(typeof status.castRate.lanes, 'object');
+  assert.equal(typeof status.castRate.laneCounts, 'object');
+  assert.notEqual(status.castRate.windowCount, -10);
+  assert.deepEqual(
+    Object.keys(api._handoff()).sort(),
+    ['actor', 'attempts', 'castRejected', 'nativeCastSignals', 'selectionMismatchesByCompanion', 'selectionRetargets'],
+  );
+});
+
+test('stale pending companion signal is not counted as a dispatched cast', async () => {
+  const calls = [];
+  const selector = {
+    _rtt: [[8012, 0, 200]], _wet: [], onlyCommon: false, _Tet: -1,
+    selectSkill() { return this._rtt[0][0]; },
+  };
+  const pet = companionContext(2, selector, calls);
+  const { api } = await initCompanion({ pet });
+  api.configure({ pet: true, fuwa: false, ride: false, than_thu: false, mansion: false });
+  api.sync(false);
+  assert.deepEqual(calls, [8012]);
+  assert.equal(typeof pet.handlers[1039], 'function');
+
+  advance(5001);
+  pet.handlers[1039](999, 8012);
+  assert.equal(api.status().perCompanion.pet, 0, 'a 1039 arriving after the pending TTL is not proof of this attempt');
+});
+
+test('ride lane rejects a Thần Thú skill returned by the shared selector', async () => {
+  const calls = [];
+  const selector = {
+    _rtt: [[5423, 0, 1300], [7701, 0, 30000]], _wet: [], onlyCommon: false, _Tet: -1,
+    selectSkill: () => 7701,
+  };
+  const ride = companionContext(7, selector, calls);
+  const { api } = await initCompanion({ ride });
+  api.configure({ pet: false, fuwa: false, ride: true, than_thu: false, mansion: false });
+  api.sync(false);
+  assert.deepEqual(calls, [], 'mount lane must not spend its budget/cooldown on a Thần Thú row');
+  const rideStatus = api.status().companions.ride;
+  assert.equal(rideStatus.reason, 'native_selection_changed');
+  assert.equal(rideStatus.selectionMismatches, 1);
+  assert.deepEqual(
+    { preview: rideStatus.lastSelectionMismatch.preview, selected: rideStatus.lastSelectionMismatch.selected },
+    { preview: 5423, selected: 7701 },
+  );
+  assert.equal(api.contextDiag().lanes.ride.selectionMismatches, 1);
+});
+
+test('contextDiag shadow-lists unknown native rows without casting them', async () => {
+  const calls = [];
+  const selector = {
+    _rtt: [[5423, 0, 1300], [8888, 0, 5000], [7704, 0, 5000]], _wet: [], onlyCommon: false, _Tet: -1,
+    selectSkill() { return this._rtt[0][0]; },
+  };
+  const ride = companionContext(7, selector, calls);
+  const { api } = await initCompanion({ ride });
+  api.configure({ pet: false, fuwa: false, ride: true, than_thu: false, mansion: false });
+  api.sync(false);
+  assert.deepEqual(calls, [5423], 'unknown candidate rows are diagnostic only');
+  const diag = api.contextDiag().lanes;
+  assert.deepEqual(diag.ride.candidateRowIds, [8888]);
+  assert.deepEqual(diag.than_thu.candidateRowIds, [8888],
+    'known mount rows and passive 7704 must not pollute Thần Thú candidates');
+  assert.equal(diag.than_thu.noRowsReason, 'no_rows_for_family');
+});
+
+test('pet native cooldown duration refreshes when the native row changes', async () => {
+  const calls = [];
+  const selector = {
+    _rtt: [[4001, 0, 5000], [8012, 0, 200]], _wet: [], onlyCommon: false, _Tet: -1,
+    selectSkill() { return this._rtt[0][0]; },
+  };
+  const pet = companionContext(2, selector, calls);
+  const { api } = await initCompanion({ pet });
+  api.configure({ pet: true, fuwa: false, ride: false, than_thu: false, mansion: false });
+  api.sync(false);
+  assert.equal(api.status().companionCooldown.nativeDuration[4001], 5000);
+  selector._rtt[0][2] = 9000;
+  advance(6000);
+  api.sync(false);
+  assert.equal(api.status().companionCooldown.nativeDuration[4001], 9000,
+    'level/buff duration changes must not leave a stale pet cooldown gate');
+});
+
+test('duplicate native rows do not bias companion rotation', async () => {
+  const calls = [];
+  const selector = {
+    _rtt: [[5423, 0, 1300], [5423, 0, 1300], [5424, 0, 1300]], _wet: [], onlyCommon: false, _Tet: -1,
+    selectSkill() { return this._rtt[0][0]; },
+  };
+  const ride = companionContext(7, selector, calls);
+  const { api } = await initCompanion({ ride });
+  api.configure({ pet: false, fuwa: false, ride: true, than_thu: false, mansion: false });
+  api.sync(false);
+  advance(70);
+  api.sync(false);
+  assert.deepEqual(calls, [5423, 5424]);
+});
+
+test('internal companion invariants: zero lane cap, no-sample adaptive recovery, scan robustness', () => {
+  assert.match(companionSrc, /laneCapRaw===undefined\?effectiveMaxPerSec\(\)/);
+  assert.doesNotMatch(companionSrc, /if\(laneCap>0&&/);
+  assert.match(companionSrc, /castsByLane\[lane\]<=0\)target=Math\.max\(bounds\[0\],target-20\)/);
+  assert.match(companionSrc, /try\{preview=previewNativeSkill\(selector\);\}catch\(_\)\{continue;\}/);
+  assert.match(companionSrc, /if\(!stackRecovery\.enabled\)return;/);
+  assert.match(companionSrc, /appliedScopeRetryAt/);
+  assert.match(companionSrc, /approachFallbackUntil\[key\]=nowFallback\+10000/);
+});
+
+test('transform source pins dynamic actor and scope OR', () => {
+  assert.match(transformSrc, /function refreshActor\(\)/);
+  assert.match(transformSrc, /__getKVPV3\(\)\?\.inside\?\.\(\)===true\|\|__getKVPV8\(\)\?\.inside\?\.\(\)===true/);
+  assert.match(transformSrc, /!activation&&m\?\.sendTrans!==true/);
+});
+
+test('cast-signal bind failure does not block companion dispatch', async () => {
+  const calls = [];
+  const selector = {
+    _rtt: [[8012, 0, 200]], _wet: [], onlyCommon: false, _Tet: -1,
+    selectSkill() { return this._rtt[0][0]; },
+  };
+  const pet = companionContext(2, selector, calls);
+  pet.on = () => { throw new Error('native on boom'); };
+  const { api } = await initCompanion({ pet });
+  api.configure({ pet: true, fuwa: false, ride: false, than_thu: false, mansion: false });
+  api.sync(false);
+  assert.deepEqual(calls, [8012], '1039 binding is telemetry; its failure must not starve casts');
+});
+
+test('scan chain reschedules even when next-interval probing throws', async () => {
+  const { api } = await initCompanion();
+  api.configure({ pet: false, fuwa: false, ride: false, than_thu: false, mansion: false });
+  const before = timeouts.length;
+  assert.ok(before > 0, 'scan timer scheduled at init');
+  globalThis.__KVPV_PERF_GOVERNOR = {};
+  Object.defineProperty(globalThis.__KVPV_PERF_GOVERNOR, 'scanFloorMs', {
+    get() { throw new Error('governor boom'); },
+  });
+  try {
+    assert.doesNotThrow(() => timeouts[before - 1].fn());
+    assert.ok(timeouts.length > before, 'scan chain must self-heal with a fallback interval');
+  } finally {
+    delete globalThis.__KVPV_PERF_GOVERNOR;
+  }
+});
+
+test('ride lane casts native action-2 rows from rideContext selector', async () => {
+  const calls = [];
+  const selector = {
+    _rtt: [[3834, 0, 30000]], _wet: [], onlyCommon: false, _Tet: -1,
+    selectSkill() { return this._rtt[0][0]; },
+  };
+  const ride = companionContext(7, selector, calls);
+  const { api } = await initCompanion({ ride });
+  api.configure({ pet: false, fuwa: false, ride: true, than_thu: true, mansion: false });
+  api.sync(false);
+  assert.deepEqual(calls, [3834], 'client rideContext selector filter is type1/action2 (38xx), not mount basics');
+  const diag = api.contextDiag().lanes;
+  assert.deepEqual(diag.ride.candidateRowIds, []);
+  assert.equal(diag.ride.noRowsReason, null);
+  assert.equal(diag.than_thu.noRowsReason, 'no_rows_for_family');
+});
+
+test('configure is atomic: invalid late field leaves earlier fields unchanged', async () => {
+  const { api } = await initCompanion();
+  const before = api.status();
+  assert.throws(() => api.configure({ pet: false, tempo: { scanMs: 999 } }), /tempo\.scanMs/);
+  assert.equal(api.status().sources.pet, before.sources.pet);
+  assert.throws(() => api.configure({ rate: { maxPerSec: 5 }, approach: { distance: 10 } }), /approach\.distance/);
+  assert.equal(api.status().castRate.maxPerSec, before.castRate.maxPerSec);
+  assert.throws(() => api.configure({ fuwa: false, companionCooldown: { scale: 2 } }), /companionCooldown\.scale/);
+  assert.equal(api.status().sources.fuwa, before.sources.fuwa);
+});

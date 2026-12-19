@@ -114,7 +114,9 @@ test('dependent gate (67) asks the owner, not the daily timer', async () => {
 test('one-owner guards are pinned in source (03, 04, gates)', () => {
   const read = f => fs.readFileSync(path.join(ROOT, 'esm/modules', f), 'utf8');
   assert.match(read('03-daily-core.mjs'), /ownsProgression\?\.\(\)\)\{\s*\n\s*\/\/ The red-dot main loop owns progression/);
-  assert.match(read('04-engine.mjs'), /One scheduler owner[\s\S]{0,300}ownsProgression\?\.\(\)\)return;/);
+  // 04 yields to the red-dot owner but first releases any leftover job, so
+  // it cannot freeze as a ghost (quickState busy / 58 handoff poll forever).
+  assert.match(read('04-engine.mjs'), /One scheduler owner[\s\S]{0,600}ownsProgression\?\.\(\)\)\{\s*\n\s*if\(job\)\{/);
   assert.match(read('58-idle-daily.mjs'), /stop\?\.\('red-dot-only'\)/);
   for (const f of ['44-red-navigator.mjs', '67-login-streak.mjs', '68-festival-free.mjs',
                    '69-marry-rewards.mjs', '70-four-worship.mjs']) {

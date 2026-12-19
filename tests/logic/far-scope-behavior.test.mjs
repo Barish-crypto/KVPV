@@ -1,0 +1,193 @@
+/* Behavioral pins for 00-far-scope (lane5): tower scan cap, eligible
+ * fail-closed, atomic configure, TQ probe throw, status cache hygiene,
+ * expedition target choice, TQ latch scope.
+ *   node --test tests/logic/far-scope-behavior.test.mjs
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
+globalThis.window = globalThis;
+let seq = 0;
+
+async function load(mutate, keepState = false) {
+  delete globalThis.KVPV_BOT_MANAGER;
+  if (!keepState) delete globalThis.__KVPV_FAR_STATE_V1;
+  globalThis.__KVPV_OWN_ACTOR_ID = 'me';
+  globalThis._Ba = {
+    _$a: { _yo: { ins: { intoSce: [1001], isInMission: false } },
+           SceneUtil: { isCommonScene: true, curScene: 0 } },
+    _tQ: { _$Y: { ins: { finishLevel: 0 } } },
+    _IH: { _ZY: { inst: { currLv: 0, finishLv: 0 } } },
+    _rJ: { _O$: { ins: { actorId: 'me' } } },
+    _Co: { _Mo: { ins: { curLv: 5 } } },
+  };
+  globalThis._C = { _Mn: { _Cn: { currentID: 1001 } },
+    _Ba: { instance: { getRole: () => null } } };
+  globalThis._ft = {
+    _u$: { ins: { maxLv: NaN, getCfgByLv: () => null } },
+    _wZ: { ins: { getCfgByLv: () => null } },
+    _po: { ins: { getCfgById: () => null } },
+    _h$: { ins: { getCfgByLv: () => [2999], occ: () => 777 } },
+    _tY: { ins: { isBoss: occ => occ === 888 } },
+  };
+  globalThis.KVPV_LINHLUNG922 = { statusLite: () => ({ pendingFloor: null }) };
+  globalThis.KVPV_TQ_SCOPE = { status: () => ({ inside: false }) };
+  if (mutate) mutate(globalThis);
+  const mod = await import(pathToFileURL(
+    path.join(ROOT, 'esm/modules/00-far-scope.mjs')).href + '?far=' + (++seq));
+  mod.initialize();
+  return globalThis.KVPV_FAR_SCOPE;
+}
+const target = (id, occ, type = 1) => ({ isValid: true,
+  property: { get: k => ({ type, hp: [100], occ, id })[k] } });
+const tqInside = g => {
+  g.KVPV_TQ_SCOPE = { status: () => ({ inside: true, type: 35, mission: true, current: 2999 }) };
+};
+
+test('tower fallback scan is capped and survives a throwing floor cfg', async () => {
+  let calls = 0;
+  const api = await load(g => {
+    g._Ba._$a._yo.ins = { intoSce: [5555], isInMission: true };
+    g._Ba._$a.SceneUtil.isCommonScene = false;
+    g._C._Mn._Cn.currentID = 5555;
+    g._Ba._tQ._$Y.ins.finishLevel = 200000; // corrupt/stale progress
+    g._ft._u$.ins.getCfgByLv = n => {
+      calls++;
+      if (n === 3) throw new Error('cfg boom');
+      return n === 10 ? [5555] : [9000 + n];
+    };
+  });
+  const t = api.tower();
+  assert.ok(calls <= 503, 'cfg calls capped, got ' + calls);
+  assert.equal(t.inside, true);
+  assert.equal(t.floor, 10, 'throwing floor does not abort rebuild');
+});
+
+test('configure is atomic: invalid combo changes nothing', async () => {
+  await load();
+  assert.throws(() => globalThis.KVPV_FAR_STANDOFF.configure({ enabled: false, goal: 310 }));
+  assert.equal(globalThis.KVPV_FAR_STANDOFF.enabled, true, 'melee not applied on throw');
+  assert.equal(globalThis.KVPV_FAR_STANDOFF.goal, 305);
+  let hooks = 0;
+  globalThis.__KVPV_TQ_FOCUS_ON_HOOKS = [() => hooks++];
+  assert.throws(() => globalThis.KVPV_TQ_FOCUS.configure({ enabled: true, linhLung: 'x' }));
+  assert.equal(globalThis.KVPV_TQ_FOCUS.enabled, false, 'focus not half-applied');
+  assert.equal(hooks, 0);
+  delete globalThis.__KVPV_TQ_FOCUS_ON_HOOKS;
+});
+
+test('throwing TQ scope probe does not crash status/eligible', async () => {
+  const api = await load(g => {
+    g.KVPV_TQ_SCOPE = { status: () => { throw new Error('tq boom'); } };
+  });
+  assert.equal(api.status().kind, 'OUTSIDE');
+  assert.equal(api.eligible(target('m1', 123)), true, 'anyMap gate still works');
+});
+
+test('eligible TQ boss promotion fails closed without native isBoss', async () => {
+  let api = await load(g => { tqInside(g); delete g._ft._tY; });
+  assert.equal(api.eligible(target('minion', 999)), false);
+  assert.equal(api.eligible(target('nocc', undefined)), false);
+  assert.equal(api.eligible(target('boss', 777)), true, 'expected occ still accepted');
+  api = await load(tqInside);
+  assert.equal(api.eligible(target('boss2', 888)), true, 'native boss generation accepted');
+  assert.equal(api.eligible(target('minion2', 999)), false);
+});
+
+test('status cache: setAnyMap invalidates, nested mutation cannot poison', async () => {
+  const api = await load(g => {
+    g.KVPV_TQ_SCOPE = { status: () => ({ inside: false, detail: { boss: 'a' } }) };
+  });
+  const s1 = api.status();
+  s1.detail.boss = 'MUTATED';
+  assert.equal(api.status().detail.boss, 'a');
+  api.setAnyMap(false);
+  assert.equal(api.status().anyMap, false, 'no stale anyMap after setAnyMap');
+  api.setAnyMap(true);
+});
+
+test('expeditionFinalTarget: unknown position never beats a real distance', async () => {
+  const roles = {
+    101: { isValid: true, property: { get: k => ({ type: 1, hp: [100], id: 101 })[k] } },
+    102: { isValid: true, property: { get: k =>
+      ({ type: 1, hp: [100], id: 102, position: { x: 10, y: 0 } })[k] } },
+  };
+  const me = { property: { get: k => (k === 'position' ? { x: 0, y: 0 } : null) } };
+  const api = await load(g => {
+    g._Ba._$a._yo.ins = { intoSce: [8601], isInMission: true };
+    g._Ba._$a.SceneUtil = { isCommonScene: false, curScene: 74 };
+    g._C._Mn._Cn.currentID = 8601;
+    g._ft._po.ins.getCfgById = () => [8601, 0, 0, 0, 0, 0, 0, 74];
+    g._Ba._n1 = { _k7: { _eet: { ins: { stage: 3, checkIsB: () => true,
+      enemyInfo: [[101], [102]] } } } };
+    g._C._Ba.instance.getRole = id => (Number.isNaN(id) ? me : roles[id] ?? null);
+  });
+  assert.equal(api.status().kind, 'EXPEDITION');
+  assert.equal(api.expeditionFinalTarget(), roles[102]);
+});
+
+test('TQ accepted latch does not carry across stage level without proof', async () => {
+  const api = await load(tqInside);
+  assert.equal(api.eligible(target('boss2', 888)), true);
+  globalThis._Ba._Co._Mo.ins.curLv = 6;
+  globalThis.KVPV_TQ_SCOPE = { status: () =>
+    ({ inside: true, type: 0, mission: false, current: 2999 }) };
+  await new Promise(r => setTimeout(r, 60)); // outlive 50ms status cache
+  assert.equal(api.eligible(target('boss2', 888)), false,
+    'same id/occ at new level with no stage proof is not grandfathered');
+});
+
+test('scope transitions recorded bounded, cache hits do not duplicate (lane5 r2)', async () => {
+  const api = await load();
+  api.status(); api.status();
+  assert.equal(api.transitions().length, 1);
+  assert.equal(api.transitions()[0].kind, 'OUTSIDE');
+  globalThis.KVPV_TQ_SCOPE = { status: () =>
+    ({ inside: true, type: 35, mission: true, current: 2999 }) };
+  await new Promise(r => setTimeout(r, 60));
+  api.status();
+  const tr = api.transitions();
+  assert.equal(tr.length, 2);
+  assert.equal(tr[1].kind, 'THIEN_QUAN');
+  assert.equal(tr[1].inside, true);
+  tr[1].kind = 'MUTATED';
+  assert.equal(api.transitions()[1].kind, 'THIEN_QUAN', 'history is copy-on-read');
+});
+
+test('tower inside requires entry/live agreement during transition (lane5 r3)', async () => {
+  const api = await load(g => {
+    g._Ba._$a._yo.ins = { intoSce: [1001], isInMission: true }; // stale entry
+    g._Ba._$a.SceneUtil.isCommonScene = false;
+    g._C._Mn._Cn.currentID = 5555;
+    g._Ba._tQ._$Y.ins.finishLevel = 9;
+    g._ft._u$.ins.getCfgByLv = n => (n === 10 ? [5555] : [9000 + n]);
+  });
+  const t = api.tower();
+  assert.equal(t.floor, 10);
+  assert.equal(t.entryOk, false);
+  assert.equal(t.inside, false, 'transition mismatch is not inside yet');
+  globalThis._Ba._$a._yo.ins.intoSce = [5555];
+  assert.equal(api.tower().inside, true);
+});
+
+test('hot-reload preserves standoff/focus/anyMap opt-ins (lane5 r6)', async () => {
+  await load();
+  globalThis.KVPV_FAR_STANDOFF.configure({ enabled: false });
+  globalThis.KVPV_TQ_FOCUS.configure({ enabled: true, linhLung: true });
+  globalThis.KVPV_FAR_SCOPE.setAnyMap(false);
+  const api = await load(null, true); // re-initialize, same tab
+  assert.equal(globalThis.KVPV_FAR_STANDOFF.off, true, 'melee opt-in survives');
+  assert.equal(globalThis.KVPV_FAR_STANDOFF.goal, 240);
+  assert.equal(globalThis.KVPV_TQ_FOCUS.enabled, true);
+  assert.equal(globalThis.KVPV_TQ_FOCUS.linhLung, true);
+  assert.equal(api.anyMap, false);
+  assert.equal(api.setAllBosses().allBosses, false, 'dead API says so');
+  assert.equal(api.rune().highestFloor, 0);
+  delete globalThis.__KVPV_FAR_STATE_V1;
+  await load();
+  assert.equal(globalThis.KVPV_FAR_STANDOFF.goal, 305, 'fresh tab defaults 305');
+  assert.equal(globalThis.KVPV_FAR_SCOPE.anyMap, true);
+});

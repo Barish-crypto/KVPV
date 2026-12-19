@@ -1,0 +1,85 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+const src = readFileSync(new URL('../../esm/modules/43-context-brain.mjs', import.meta.url), 'utf8');
+const popups = readFileSync(new URL('../../esm/modules/22-confirm-popups.mjs', import.meta.url), 'utf8');
+
+// shadowSample read decision.allowed.length / decision.facts.activity, but
+// choose() returned neither: every M4 shadow sample threw TypeError and was
+// swallowed by autoPveTick, leaving shadow ring/stats permanently empty.
+test('choose returns allowed/activity that shadowSample consumes', () => {
+  assert.match(src, /allowed:Array\.isArray\(gate\.allowed\)\?gate\.allowed\.slice\(\):\[\]/);
+  assert.match(src, /activity:gate\.facts\?\.activity\?\?null/);
+  assert.match(src, /allowed:decision\.allowed\.length/);
+  assert.match(src, /activity:decision\.activity\?\?null/);
+  assert.doesNotMatch(src, /decision\.facts\?\.activity/);
+});
+
+// Context line names popups waiting on the player (id:skip-reason) via the
+// cheap statusLite of 22, instead of only listing open panel ids.
+test('context panels carry popup skip reasons from statusLite', () => {
+  assert.match(popups, /function statusLite\(\)\{return \{enabled:S\.enabled,reason:S\.reason/);
+  assert.match(popups, /skipped:S\.skipped\.slice\(0,8\)\.map\(x=>x\.id\+':'\+x\.reason\)/);
+  assert.match(popups, /Object\.freeze\(\{start,stop,status,statusLite,sync:schedule,beforeTask,/);
+  assert.match(src, /W\.KVPV_CONFIRM_POPUPS\?\.statusLite\?\.\(\)/);
+  assert.match(src, /popup chờ: '\+ctx\.panels\.popupSkipped\.join\(','\)/);
+});
+
+// Auditor round: kill-switch crash, halt-blind caches, analyse skip flag,
+// panels cache actor/mutation, threshold 0, duplicated map id, null ago.
+test('context caches and kill switches fail honestly', () => {
+  assert.match(src, /stateEngine\.enabled!==true\?'state_engine_disabled':null/);
+  assert.equal((src.match(/W\.__KVPV_UNIVERSAL_HALTED!==true&&/g) || []).length >= 3, true);
+  assert.match(src, /analyseCache\.skip===\(options\?\.skipEventHold===true\)/);
+  assert.match(src, /panelsCache\.actor===current&&Date\.now\(\)-panelsCache\.at<1000/);
+  assert.match(src, /panels\.open=panelsCache\.value\.slice\(\)/);
+  assert.match(src, /rawThreshold=Number\(decisionEngine\.threshold\)/);
+  assert.match(src, /!map\.label\.includes\('#'\+map\.id\)/);
+  assert.match(src, /cast_time_unknown/);
+});
+
+// stopAutoPve must cancel/invalidate the pending initialize retry (else the
+// old instance resurrects after stop/hot-reload) and must not leave an
+// enabled:true zombie when tuVuotStop throws. Transient profile storage
+// errors retry after backoff instead of locking the session.
+test('autoPve stop is final and profile storage retries', () => {
+  assert.match(src, /autoPve\.initToken\+\+;/);
+  assert.match(src, /if\(token!==autoPve\.initToken\)return;/);
+  assert.match(src, /autoPve\.initTimer=schedule\(attempt,2000\)/);
+  assert.match(src, /\}finally\{\n      \/\/ A throw above must not leave enabled:true/);
+  assert.match(src, /profileState\.errorAt=Date\.now\(\)/);
+  assert.match(src, /Date\.now\(\)-profileState\.errorAt<30000/);
+  assert.doesNotMatch(src, /status==='corrupt'\|\|profileState\.status==='error'/);
+});
+
+// Suspected-group hardening: resume only after timer exists (rollback on
+// timer error), partial contextDiag shape, shadow cap clamp, full guard
+// reset, buildPlan native getters degrade instead of throwing.
+test('context hardening: resume rollback, partial diag, caps, reset', () => {
+  assert.match(src, /let resumed=false;/);
+  assert.match(src, /if\(resumed\)try\{daily\.tuVuotStop\?\.\(\);\}catch\(_\)\{\}/);
+  assert.match(src, /diag\.tuyetHoc\?\.readyCount===0/);
+  assert.match(src, /diag\.phiPhong\?\.enabled!==true/);
+  assert.match(src, /shadowCap=Math\.max\(1,Math\.min\(600/);
+  assert.match(src, /guardStats\.samples=0;guardStats\.unavailableStreak=0/);
+  assert.match(src, /safetyEngine\.backoffs=0;safetyEngine\.maxUnavailableStreak=0/);
+  assert.match(src, /let eye=null;try\{eye=__getKVPV6\(\)\?\.status\?\.\(\);\}catch\(_\)\{eye=null;\}/);
+});
+
+// Panel open continuously >60s (not user-opened) is named as stuck in the
+// context line; firstSeen survives the 1s panels cache, resets on actor
+// change, and drops closed panels.
+test('context names panels stuck open over 60s', () => {
+  assert.match(src, /firstSeen\[id\]=\(panelsCache\.actor===current&&panelsCache\.firstSeen\?\.\[id\]\)\|\|seenAt/);
+  assert.match(src, /if\(openForMs>60000\)panels\.stuck\.push\(\{id,openForMs\}\)/);
+  assert.match(src, /Panel kẹt: '\+ctx\.panels\.stuck/);
+});
+
+// WinMgr native: isOpen != isShow (loading panel). Stuck requires showed.
+test('stuck panel requires isShow, not just isOpen', () => {
+  assert.match(src, /const showed=panels\.open\.filter\(id=>table\[id\]\?\.isShow!==false\)/);
+  assert.match(src, /Array\.isArray\(panelsCache\.showed\)&&!panelsCache\.showed\.includes\(id\)/);
+  // Permanent HUD panels are in native isPowerModeUnClose; not stuck.
+  assert.match(src, /ui\.isPowerModeUnClose\?\.\(id\)===true/);
+  assert.match(src, /panelsCache\.unclose\.includes\(id\)/);
+});
