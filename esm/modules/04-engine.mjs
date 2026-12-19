@@ -12145,17 +12145,24 @@ __esmLocal260=composeRecipes;
 
   }
   let kvpvChestRegexKey='',kvpvChestRegex=null;
-  function kvpvChestRegexes(){
+  // Patterns arrive as arguments: this helper lives in the daily-engine
+  // closure whose C has no namePattern/excludePattern; the real patterns
+  // live in the safe-chest scope's own C. Reading C here made both regexes
+  // /(?:)/iu, so exclude matched every item and safe-chest never opened
+  // anything (live '[V8.6] Regex khong hop le' stack, 2026-12-19).
+  function kvpvChestRegexes(namePattern,excludePattern){
 
-    const key=String(C.namePattern)+'\u0000'+String(C.excludePattern);
+    const key=String(namePattern)+'\u0000'+String(excludePattern);
 
-    if(kvpvChestRegex&&key===kvpvChestRegexKey)return kvpvChestRegex;
-
-    const allow=new RegExp(C.namePattern,'iu'),exclude=new RegExp(C.excludePattern,'iu');
+    if(key===kvpvChestRegexKey)return kvpvChestRegex;
 
     kvpvChestRegexKey=key;
 
-    return kvpvChestRegex={allow,exclude};
+    try{kvpvChestRegex={allow:new RegExp(namePattern,'iu'),exclude:new RegExp(excludePattern,'iu')};}
+
+    catch(e){console.warn('[V8.6] Regex khong hop le',e);kvpvChestRegex=null;}
+
+    return kvpvChestRegex;
 
   }
 
@@ -17725,9 +17732,11 @@ __esmLocal702=mainQuest;
 
     let allow,exclude,protect;
 
-    try{const rx=kvpvChestRegexes();allow=rx.allow;exclude=rx.exclude;}
+    const rx=kvpvChestRegexes(C.namePattern,C.excludePattern);
 
-    catch(e){console.warn('[V8.6] Regex khong hop le',e);return [];}
+    if(!rx)return [];
+
+    allow=rx.allow;exclude=rx.exclude;
 
     protect=kvpvNumSet(C.excludedItemIds);
 

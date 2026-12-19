@@ -614,7 +614,13 @@ __esmLocal1=activity;
         lane.lastSkill?'#'+lane.lastSkill+' '+agoText(lane.lastCastAt,now):'chưa cast')+
         (lane.inRange===false?' · ngoài tầm':'')+
         (lane.cooldownWaitMs>0?' · hồi '+lane.cooldownWaitMs+'ms':'')+
-        (lane.reason&&!/native_cast$/.test(lane.reason)?' · '+lane.reason:''));
+        (lane.reason&&!/native_cast$/.test(lane.reason)?' · '+lane.reason:'')+
+        // waiting_native_*_skills means the native selector table holds no
+        // row for this family; print the actual row ids so the live log
+        // itself shows which skill ids the game exposes (2026-12-19:
+        // Thần Thú/Ngự Thú stuck, ids unknown, console not readable).
+        (/waiting_native_\w+_skills/.test(lane.reason||'')&&Array.isArray(lane.selectorRowIds)?
+          ' · rows['+lane.selectorRowIds.slice(0,16).join(',')+']':''));
     }
     seg.push('Panel: '+(ctx.panels.open?ctx.panels.open.length?ctx.panels.open.join(','):'không mở':
       unk(ctx.panels.unknownReason||'panels_unknown')));
