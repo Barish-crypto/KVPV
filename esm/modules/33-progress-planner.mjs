@@ -197,8 +197,6 @@ __esmLocal6=sources;
 
     const ready=upgrades.find(__captureESMFunction((__esmLocal13=(x=>x.ready)),"")),exact=upgrades.flatMap(__captureESMFunction((__esmLocal14=(x=>x.sources)),"")).find(__captureESMFunction((__esmLocal15=(x=>x.ready)),""));
 
-    const tower=__getKVPV6()?.status?.(false);
-
     const towerSource=null;
     const source=towerSource??exact;
 
@@ -225,7 +223,7 @@ __esmLocal17=materialDungeon;
 
     if(!S.towerOwned)return true;
 
-    const t=__getKVPV6(),s=t?.status?.(false);
+    const t=__getKVPV6(),s=(t?.statusLite?.()??t?.status?.(false));
 
     if(s?.pendingFloor||s?.pendingClaim||s?.active&&(s.unclaimedNormal>0||s.unclaimedLarge>0)){S.reason='waiting_tower_battle_or_reward_ack';return false;}
 
@@ -237,7 +235,7 @@ __esmLocal18=stopOwnedTower;
 
   function farmTower(source){
 
-    const t=__getKVPV6(),s=t?.status?.(false);
+    const t=__getKVPV6(),s=(t?.statusLite?.()??t?.status?.(false));
 
     if(s?.active){
 
@@ -259,7 +257,7 @@ __esmLocal18=stopOwnedTower;
 
       W._Ba?._rJ?._O$?.ins?.isDead===true||d?.running!==true||!['rảnh','ranh'].includes(d.job)||
 
-      W.KVPV?.core?.scene?.status?.()?.owner||__getKVPV10()?.busy?.()||__getKVPV5()?.status?.(false)?.running){S.reason='waiting_idle_for_material_tower';return;}
+      (W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.())?.owner||__getKVPV10()?.busy?.()||(__getKVPV5()?.statusLite?.()??__getKVPV5()?.status?.(false))?.running){S.reason='waiting_idle_for_material_tower';return;}
 
     // User order 2026-12-12: progress planner never auto-enters Linh Lung Tháp.
     S.reason='tower_auto_entry_disabled';return;

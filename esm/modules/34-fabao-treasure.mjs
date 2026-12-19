@@ -172,7 +172,7 @@ __esmLocal14=panel;
 
     W._Ba?._$a?.SceneUtil?.isCommonScene===true&&W._Ba?._$a?._yo?.ins?.isInMission!==true&&W._Ba?._rJ?._O$?.ins?.isDead!==true&&
 
-    (!d?.job||['rảnh','ranh'].includes(d.job))&&!W.KVPV?.core?.scene?.status?.()?.owner&&!__getKVPV6()?.status?.(false)?.running;
+    (!d?.job||['rảnh','ranh'].includes(d.job))&&!(W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.())?.owner&&!(__getKVPV6()?.statusLite?.()??__getKVPV6()?.status?.(false))?.running;
 
   }
 __esmLocal15=safe;

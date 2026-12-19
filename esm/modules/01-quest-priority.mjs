@@ -151,11 +151,11 @@ __esmLocal7=pauseSides;
 __esmLocal8=restore;
 
   function safe(){const d=__getKVPV2()?.quickState?.(),scene=W._Ba?._$a,team=W._Ba?._cm?._q3t?.ins;
-    const director=__getKVPV12()?.status?.(false);
+    const director=(__getKVPV12()?.statusLite?.()??__getKVPV12()?.status?.(false));
     return scene?.SceneUtil?.isCommonScene===true&&scene?._yo?.ins?.isInMission!==true&&
       W._Ba?._rJ?._O$?.ins?.isDead!==true&&d?.running===true&&['rảnh','ranh'].includes(d.job)&&
-      !W.KVPV?.core?.scene?.status?.()?.owner&&!__getKVPV10()?.busy?.()&&
-      !__getKVPV5()?.status?.(false)?.running&&!team?.getHasTeams?.()&&!(Number(team?.roomId)>0)&&
+      !(W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.())?.owner&&!__getKVPV10()?.busy?.()&&
+      !(__getKVPV5()?.statusLite?.()??__getKVPV5()?.status?.(false))?.running&&!team?.getHasTeams?.()&&!(Number(team?.roomId)>0)&&
       !/Da gui EXP MATCH/.test(String(director?.soloIdleReason||''));
   }
 __esmLocal9=safe;
@@ -244,6 +244,10 @@ __esmLocal13=stop;
 __esmLocal14=start;
 
   W.KVPV_QUEST_PRIORITY=Object.freeze({start,stop,sync,hasPriority,blocks,remainingWork,
+    // Farm/context gates only need priority/task/levelGoal/reason; full
+    // status also probes tuVuotStatus and recomputes task() three times.
+    statusLite:()=>({enabled:S.enabled,priority:hasPriority(),task:task(),
+      levelGoal:levelGoal(),reason:S.reason}),
     status:__captureESMFunction((__esmLocal15=(()=>{const q=levelGoal(),tv=__getKVPV2()?.tuVuotStatus?.(false);
       return {enabled:S.enabled,priority:hasPriority(),task:task(),levelGoal:q,reason:S.reason,lastError:S.lastError,allowKNB:false,
       level:q?.current??(Number(W._Ba?._rJ?._O$?.ins?.level)||null),target:q?.target??null,

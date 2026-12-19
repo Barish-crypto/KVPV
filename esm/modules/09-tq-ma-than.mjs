@@ -185,7 +185,10 @@ __esmLocal3=stop;
     }
 __esmLocal4=status;
 
-    W.KVPV_TQ_MA_THAN = Object.freeze({ status, tick, start, stop, _handoff: __captureESMFunction((__esmLocal5=(() => ({ actor, lastAt: S.lastAt, pending: S.pending, lastStrength: S.lastStrength, requests: S.requests, ackTimeouts: S.ackTimeouts }))),"_handoff") });
+    // Lite probe for 13-transform-skills' 100ms activate(): only the two
+    // fields it reads, without building the full status/diagnosis object.
+    function statusLite() { return { enabled: S.enabled, scope: scope() }; }
+    W.KVPV_TQ_MA_THAN = Object.freeze({ status, statusLite, tick, start, stop, _handoff: __captureESMFunction((__esmLocal5=(() => ({ actor, lastAt: S.lastAt, pending: S.pending, lastStrength: S.lastStrength, requests: S.requests, ackTimeouts: S.ackTimeouts }))),"_handoff") });
     S.timer = (W.KVPV_V1?.timers?.setInterval??W.setInterval)(tick, 100);
     try { W._Sa?.notify?.on?.(5827, S, tick); } catch (_) {}
     tick();

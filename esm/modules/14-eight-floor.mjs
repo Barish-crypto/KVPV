@@ -131,7 +131,7 @@ __esmLocal9=release;
 
     const arbiter=W.KVPV?.core?.scene,m=W._Ba?._Co?._Mo?.ins;
 
-    if(__getKVPV5()?.status?.(false)?.running)return false;
+    if((__getKVPV5()?.statusLite?.()??__getKVPV5()?.status?.(false))?.running)return false;
 
     if(typeof arbiter?.acquire!=='function')return false;
 
@@ -254,7 +254,7 @@ __esmLocal12=refreshTarget;
 
     if(!idle){S.reason='waiting_daily_idle:'+String(job);return;}
     if(__getKVPV6()?.inside?.()===true){S.reason='waiting_tq_scope';return;}
-    if(__getKVPV5()?.status?.(false)?.running){S.reason='waiting_boss_job';return;}
+    if((__getKVPV5()?.statusLite?.()??__getKVPV5()?.status?.(false))?.running){S.reason='waiting_boss_job';return;}
 
     if(W._Ba?._$a?.SceneUtil?.isCommonScene!==true){S.reason='outside_common_scene';return;}
 
@@ -299,7 +299,7 @@ __esmLocal13=tick;
       commonScene:W._Ba?._$a?.SceneUtil?.isCommonScene===true,
       manualPolicy:__getKVPV3()?.manual===true,
       inTeam:!!W._Ba?._cm?._q3t?.ins?.getHasTeams?.(),
-      bossRunning:__getKVPV5()?.status?.(false)?.running===true,
+      bossRunning:(__getKVPV5()?.statusLite?.()??__getKVPV5()?.status?.(false))?.running===true,
 
     completedDay,doneToday:completedDay===data().day,confirmedEntries:S.entries,rewardPending:!!S.claimPending,rewardConfirmed:S.rewardConfirmed,lastError:S.lastError,history:S.history.slice()};}
 __esmLocal14=status;
@@ -317,7 +317,13 @@ __esmLocal15=stop;
 __esmLocal16=start;
 
 
-  W.KVPV_EIGHT_FLOOR=Object.freeze({start,stop,status,sync:tick,_handoff:__captureESMFunction((__esmLocal17=(()=>({actor,completedDay,day:S.day,attempts:S.attempts,phase:S.phase,claimKeys:[...S.claimKeys],claimPending:S.claimPending,rewardConfirmed:S.rewardConfirmed}))),"_handoff")});start();
+  W.KVPV_EIGHT_FLOOR=Object.freeze({start,stop,status,
+    // Daily readiness only needs schedule flags; full status calls data()
+    // twice (incl. getRankInfo) plus quickState/team probes.
+    statusLite(){const d=data();return {enabled:C.enabled,scheduled:d.scheduled,
+      open:d.open,unlocked:d.unlocked,inside:d.inside,passed:d.passed,
+      cooldownReady:d.cooldownReady,doneToday:completedDay===d.day};},
+    sync:tick,_handoff:__captureESMFunction((__esmLocal17=(()=>({actor,completedDay,day:S.day,attempts:S.attempts,phase:S.phase,claimKeys:[...S.claimKeys],claimPending:S.claimPending,rewardConfirmed:S.rewardConfirmed}))),"_handoff")});start();
 
 })),""))();
 

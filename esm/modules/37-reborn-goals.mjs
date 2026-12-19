@@ -179,7 +179,7 @@ __esmLocal12=levelGoal;
 
     W._Ba?._$a?.SceneUtil?.isCommonScene===true&&W._Ba?._$a?._yo?.ins?.isInMission!==true&&
 
-    W._Ba?._rJ?._O$?.ins?.isDead!==true&&!W.KVPV?.core?.scene?.status?.()?.owner;}
+    W._Ba?._rJ?._O$?.ins?.isDead!==true&&!(W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.())?.owner;}
 __esmLocal13=idle;
 
 

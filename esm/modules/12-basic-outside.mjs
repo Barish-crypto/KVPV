@@ -222,7 +222,7 @@ export function initialize(){
   // are fallbacks for a tab without a pushed profile.
   function tienDuyenClone(){
     if(Number(W._Ba?._$a?._yo?.ins?.intoSce?.[0])!==2812)return false;
-    let role='';try{role=String(W.KVPV_DESKTOP_CONTROL?.status?.()?.companionRole??'').toLowerCase();}catch(_){role='';}
+    let role='';try{role=String((W.KVPV_DESKTOP_CONTROL?.statusLite?.()??W.KVPV_DESKTOP_CONTROL?.status?.())?.companionRole??'').toLowerCase();}catch(_){role='';}
     if(role==='clone')return true;
     if(role==='main')return false;
     const battle=W.KVPV?.marryBattle?.status?.();
@@ -230,7 +230,16 @@ export function initialize(){
     return String(__getKVPV4()?.config?.tinhThanCloneId??'')===actor;
   }
 
-  const sceneType=__captureESMFunction((__esmLocal6=(()=>Number(W._ft?._po?.ins?.getCfgById?.(Number(W._C?._Mn?._Cn?.currentID))?.[7]))),"sceneType");
+  // Scene type is static per map id; road()/beastScene()/tick read it many
+  // times per poll, so cache the last map's type instead of re-probing cfg.
+  let sceneTypeCacheId=null,sceneTypeCacheValue=NaN;
+  const sceneType=__captureESMFunction((__esmLocal6=(()=>{
+    const id=Number(W._C?._Mn?._Cn?.currentID);
+    if(id===sceneTypeCacheId&&Number.isFinite(sceneTypeCacheValue))return sceneTypeCacheValue;
+    const value=Number(W._ft?._po?.ins?.getCfgById?.(id)?.[7]);
+    sceneTypeCacheId=id;sceneTypeCacheValue=value;
+    return value;
+  })),"sceneType");
   // One package on every in-game map. Skill Package owns the far-ring scopes; this
   // controller owns every other live scene, including missions/events/dungeons.
   // The old common-AFK/mission-idle whitelist left those maps with no target
@@ -274,7 +283,7 @@ export function initialize(){
   const roadWait=__captureESMFunction((__esmLocal14=(()=>{const n=__getKVPV9()?.minCastIntervalMs;return Number.isSafeInteger(n)&&n>=0&&n<=5000?n:0;})),"roadWait");
 
   const roadSpeedClips=new Map();
-  const roadAnimationSpeed=__captureESMFunction((__esmLocal15=(()=>Number(__getKVPV11()?.status?.(false)?.basicAnimationSpeed??1))),"roadAnimationSpeed");
+  const roadAnimationSpeed=__captureESMFunction((__esmLocal15=(()=>Number((__getKVPV11()?.statusLite?.()??__getKVPV11()?.status?.(false))?.basicAnimationSpeed??1))),"roadAnimationSpeed");
   function restoreRoadSpeed(){for(const [clip,state] of roadSpeedClips)try{if(clip._nt===state.applied)clip.timeScale=state.before;}catch(e){S.lastError=String(e);}roadSpeedClips.clear();}
 __esmLocal16=restoreRoadSpeed;
 
@@ -454,7 +463,7 @@ __esmLocal23=syncRoadSelector;
     // the only EXP owner for e.g. 967/970 (client taskInfo progress).
     // Yield only for a turn-in-ready task (state 2, same gate blocks()
     // uses); panel/daily/red-dot/lease signals below still preempt.
-    try{const q=W.KVPV_QUEST_PRIORITY?.status?.();
+    try{const q=(W.KVPV_QUEST_PRIORITY?.statusLite?.()??W.KVPV_QUEST_PRIORITY?.status?.());
       if(q?.priority===true&&Number(q.task?.state)===2)return 'quest';}catch(_){}
     try{const d=__getKVPV4()?.quickState?.();
       if(d?.running===true&&!['rảnh','ranh'].includes(String(d.job||'rảnh')))return 'daily';}catch(_){}
@@ -497,7 +506,7 @@ __esmLocal23=syncRoadSelector;
       // 2+ slices is named (farm_exp_zero_level_goal) instead of silently
       // farming forever. No invented better map: farm stays, reason shows.
       try{const u=W._Ba?._rJ?._O$?.ins,lv=Number(u?.level),ex=Number(u?.exp);
-        const goal=W.KVPV_QUEST_PRIORITY?.status?.()?.levelGoal;
+        const goal=(W.KVPV_QUEST_PRIORITY?.statusLite?.()??W.KVPV_QUEST_PRIORITY?.status?.())?.levelGoal;
         if(Number.isSafeInteger(lv)&&Number.isFinite(ex)&&F.expSliceLevel!==null){
           const gained=lv===F.expSliceLevel?ex-F.expSliceValue:(lv>F.expSliceLevel?1:0);
           F.expPerMin=gained>0?Math.round(gained/(FARM_SLICE_MS/60000)*10)/10:0;
@@ -560,7 +569,7 @@ __esmLocal30=approachRoad;
       // Standing on the ring: lease movement to the orbit so the character keeps
       // circling while the cast branch below keeps firing. Casting never checks
       // the mover, only the native range band.
-      if(farRing&&W.KVPV_MOVE_ATTACK?.status?.()?.owner!==true)W.KVPV_MOVE_ATTACK?.owner?.(true,ring);
+      if(farRing&&(W.KVPV_MOVE_ATTACK?.statusLite?.()??W.KVPV_MOVE_ATTACK?.status?.())?.owner!==true)W.KVPV_MOVE_ATTACK?.owner?.(true,ring);
       return false;
     }
     // Out of band: the active orbit owns the walk back in; never double-move.

@@ -265,7 +265,7 @@ __esmLocal4=releaseEntryMove;
 
     const fn=__captureESMFunction((__esmLocal6=(function(next,x,y,...args){
 
-      const scope=__getKVPV2()?.status?.(),hr=__getKVPV3()?.status?.(false);
+      const scope=__getKVPV2()?.status?.(),hr=(__getKVPV3()?.statusLite?.()??__getKVPV3()?.status?.(false));
 
       const combat=me?.getComponent?.(W._d?._Yct?._Het);
       const target=combat?.target,hp=me?.property?.get?.('hp');
@@ -359,7 +359,7 @@ __esmLocal5=guardEntryMove;
 
     const scope=__getKVPV2()?.status?.();
     if(!['LINH'+'_LUNG','PHU'+'_VAN','TRU_TIEN'].includes(scope?.kind))return;
-    if(String(W.KVPV_DESKTOP_CONTROL?.status?.()?.scopeLock??'ALL')==='THIEN_QUAN')return;
+    if(String((W.KVPV_DESKTOP_CONTROL?.statusLite?.()??W.KVPV_DESKTOP_CONTROL?.status?.())?.scopeLock??'ALL')==='THIEN_QUAN')return;
 
     if(!valid()||W._Ba?._rJ?._O$?.ins?.isDead===true)return;
 
@@ -373,7 +373,7 @@ __esmLocal5=guardEntryMove;
 
       
 
-      const currentHitrun=__getKVPV3()?.status?.(false);
+      const currentHitrun=(__getKVPV3()?.statusLite?.()??__getKVPV3()?.status?.(false));
 
       if(currentHitrun?.running&&currentHitrun.phase!=='FIGHT'||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)||W._Ba?._K_t?._Z7t?.ins?.gathering)return;
 
@@ -418,13 +418,13 @@ __esmLocal5=guardEntryMove;
     // A native boss/HitRun controller may stop while the same monster stays
     // selected. Previous code treated this as completed forever and froze PvE.
     // Re-arm only after a bounded delay, never every map-watcher tick.
-    const existing=__getKVPV3()?.status?.(false);
+    const existing=(__getKVPV3()?.statusLite?.()??__getKVPV3()?.status?.(false));
     const towerFighting=existing?.running===true&&
       (existing?.phase===undefined||existing.phase==='FIGHT');
     if(towerAttempt===key&&towerFighting)return;
     if(towerAttempt===key&&Date.now()-lastTowerRetryAt<3000)return;
 
-    const hr=__getKVPV3()?.status?.(false);
+    const hr=(__getKVPV3()?.statusLite?.()??__getKVPV3()?.status?.(false));
 
     towerAttempt=key;lastTowerRetryAt=Date.now();S.lastError='';
 
@@ -471,7 +471,7 @@ __esmLocal7=syncTowerBoss;
     const key=scope.current+'/'+String(W._Ba?._Co?._Mo?.ins?.curLv??'')+'/'+occ+'/'+id;
     if(!id)return;
 
-    const hr=__getKVPV3()?.status?.(false);
+    const hr=(__getKVPV3()?.statusLite?.()??__getKVPV3()?.status?.(false));
     const tqFighting=hr?.running===true&&hr.phase==='FIGHT';
     // A boss can stop HitRun during a wave (event yield, retreat or floor
     // transition) without changing id/occ. The old same-key return left the
@@ -525,7 +525,7 @@ __esmLocal8=syncTianQuanBoss;
     guardEntryMove();
 
     const scope=__getKVPV2()?.status?.();
-    if(String(W.KVPV_DESKTOP_CONTROL?.status?.()?.scopeLock??'ALL')==='THIEN_QUAN'&&
+    if(String((W.KVPV_DESKTOP_CONTROL?.statusLite?.()??W.KVPV_DESKTOP_CONTROL?.status?.())?.scopeLock??'ALL')==='THIEN_QUAN'&&
        scope?.inside===true&&scope?.kind!=='THIEN_QUAN'){
       const z=inspect();
       if(S.mode!==MODE.OFF||z.long?.running||z.boss?.running||z.auto?.enabled){
@@ -608,9 +608,9 @@ __esmLocal8=syncTianQuanBoss;
 
     if(S.mode===MODE.BOSS_SKILL){
 
-      const evidence=__getKVPV7()?.status?.(false);
+      const evidence=(__getKVPV7()?.statusLite?.()??__getKVPV7()?.status?.(false));
 
-      if(evidence?.running&&(evidence.confirmedSkills??evidence.confirmedOver300??[]).length===0){
+      if(evidence?.running&&((evidence.confirmedSkillCount??(evidence.confirmedSkills??evidence.confirmedOver300??[]).length)===0)){
 
         log('RESCAN','Boss hiện tại chưa có chiêu xác nhận');try{start(MODE.BOSS_SKILL_SCAN);}catch(e){S.lastError=String(e?.message||e);S.reason=S.lastError;}return;
 
@@ -678,7 +678,7 @@ __esmLocal10=watchMap;
     // native target without an error or a stale bossId latch.
     if(force){
       try{
-        const hr=__getKVPV3()?.status?.(false);
+        const hr=(__getKVPV3()?.statusLite?.()??__getKVPV3()?.status?.(false));
         if(hr?.running)__callKVPV2('Far-ring target generation change');
       }catch(error){S.lastError=String(error?.message||error);}
     }
@@ -703,7 +703,7 @@ __esmLocal10=watchMap;
   // positioning state inside Skill Package before the first no-cast watchdog window.
   function rearmFarRing(key,reason){
     const lockedScope=__getKVPV2()?.status?.();
-    if(String(W.KVPV_DESKTOP_CONTROL?.status?.()?.scopeLock??'ALL')==='THIEN_QUAN'&&
+    if(String((W.KVPV_DESKTOP_CONTROL?.statusLite?.()??W.KVPV_DESKTOP_CONTROL?.status?.())?.scopeLock??'ALL')==='THIEN_QUAN'&&
        lockedScope?.inside===true&&lockedScope.kind!=='THIEN_QUAN')return false;
     const now=Date.now();
     // A blocked handoff (e.g. the new wave's boss was not selectable yet)
@@ -866,7 +866,7 @@ __esmLocal10=watchMap;
     // isInMission alone flips with every wave and can read false while the
     // actor is still parked in the same broken scene (curSceneId 2011).
     if(stageExitCheckAt>0&&stage?.isInMission!==true&&String(scope.current??'')!==stageExitMap){stageExitCheckAt=0;stageExitMap='';}
-    if(W.KVPV_TQ_AUTO_CONTROL?.status?.()?.requested!==true)return false;
+    if((W.KVPV_TQ_AUTO_CONTROL?.statusLite?.()??W.KVPV_TQ_AUTO_CONTROL?.status?.())?.requested!==true)return false;
     if(!valid()||W._Ba?._rJ?._O$?.ins?.isDead===true||now<Number(W.__KVPV_USER_UI_UNTIL||0))return false;
     if(W.document?.hidden===true||W.KVPV_ENTRY_POLICY?.manual===true||W.KVPV_EVENT_PRIORITY?.hold?.())return false;
     // Allow exit when stuck AND stageComplete (empty scene, finished waves) even if model.auto===true
@@ -998,10 +998,10 @@ __esmLocal10=watchMap;
   function observeFarCastWatchdog(){
     const scope=__getKVPV2()?.status?.();
     if(!scope||scope.inside!==true||!FAR_RING_KINDS.includes(String(scope.kind??'')))return;
-    if(String(W.KVPV_DESKTOP_CONTROL?.status?.()?.scopeLock??'ALL')==='THIEN_QUAN'&&scope.kind!=='THIEN_QUAN'){
+    if(String((W.KVPV_DESKTOP_CONTROL?.statusLite?.()??W.KVPV_DESKTOP_CONTROL?.status?.())?.scopeLock??'ALL')==='THIEN_QUAN'&&scope.kind!=='THIEN_QUAN'){
       resetFarWatchdog('scope_lock');return;
     }
-    const st=__getKVPV7()?.status?.(false);
+    const st=(__getKVPV7()?.statusLite?.()??__getKVPV7()?.status?.(false));
     const thCasts=Number(st?.fastCasts??0);
     const attempts=Number(st?.castAttempts??0);
     farThCastCount=Number.isFinite(thCasts)?thCasts:0;
@@ -1119,7 +1119,7 @@ __esmLocal10=watchMap;
     }
 
     if(targetOk){
-      const hr=__getKVPV3()?.status?.(false);
+      const hr=(__getKVPV3()?.statusLite?.()??__getKVPV3()?.status?.(false));
       if(!tqNoHeal()&&!(hr?.running===true&&hr.phase==='FIGHT')){
         // A stopped HitRun keeps its old bossId. Starting again without
         // clearing that latch immediately safety-stops on "Boss target lost".
@@ -1226,7 +1226,7 @@ __esmLocal10=watchMap;
     if(!tqNoHeal())return;
     // Stop only the HP-retreat owner; the far-range controller remains running.
     try{if(__getKVPV4()?.status?.(false)?.enabled===true)__callKVPV8(true);}catch(e){log('tq-auto-stop-error',String(e));}
-    try{if(__getKVPV3()?.status?.(false)?.running===true)__callKVPV9(reason);}catch(e){log('tq-hitrun-stop-error',String(e));}
+    try{if((__getKVPV3()?.statusLite?.()??__getKVPV3()?.status?.(false))?.running===true)__callKVPV9(reason);}catch(e){log('tq-hitrun-stop-error',String(e));}
     try{if(W.KVPV?.combat?.config)W.KVPV.combat.config.autoArm=false;}catch(e){log('tq-autoarm-error',String(e));}
   }
 __esmLocal15=stopTqHealing;
@@ -1237,7 +1237,7 @@ __esmLocal15=stopTqHealing;
 
     try{__getKVPV4()?.stop?.(true);}catch(e){log('auto-stop-error',String(e));}
 
-    try{if(__getKVPV3()?.status?.(false)?.running)__callKVPV10(reason);}catch(e){log('boss-stop-error',String(e));}
+    try{if((__getKVPV3()?.statusLite?.()??__getKVPV3()?.status?.(false))?.running)__callKVPV10(reason);}catch(e){log('boss-stop-error',String(e));}
 
     try{__getKVPV7()?.stop?.(reason);}catch(e){log('long-stop-error',String(e));}
 
@@ -1408,7 +1408,7 @@ __esmLocal20=stop;
 
     if(target===MODE.OFF)return stop();
 
-    if(String(W.KVPV_DESKTOP_CONTROL?.status?.()?.scopeLock??'ALL')==='THIEN_QUAN'){
+    if(String((W.KVPV_DESKTOP_CONTROL?.statusLite?.()??W.KVPV_DESKTOP_CONTROL?.status?.())?.scopeLock??'ALL')==='THIEN_QUAN'){
       const sc=__getKVPV2()?.status?.();
       if(sc?.inside===true&&sc?.kind!=='THIEN_QUAN')return failStart('Scope lock: chỉ Thiên Quan');
     }
@@ -1552,7 +1552,14 @@ __esmLocal21=start;
 __esmLocal22=armTianQuan;
 
 
-  const api=Object.freeze({version:'1.0.0',start,stop,status,syncMap,armTianQuan,
+  const api=Object.freeze({version:'1.0.0',start,stop,status,
+    // Gate checks only need mode/history/combatRunning; full status()
+    // inspect()s seven sub-controllers' full status trees.
+    statusLite:()=>({mode:S.mode,pendingTianQuanMode:scopedMode,autoMaintain:!!scopedMode,
+      actorValid:valid(),reason:cleanState(),history:S.history.slice(-8),
+      combatRunning:(__getKVPV7()?.statusLite?.()?.running===true)||
+        ((__getKVPV3()?.statusLite?.()??__getKVPV3()?.status?.(false))?.running===true)}),
+    syncMap,armTianQuan,
 
     modes:MODE,history:__captureESMFunction((__esmLocal23=(()=>S.history.slice())),"history")});
 

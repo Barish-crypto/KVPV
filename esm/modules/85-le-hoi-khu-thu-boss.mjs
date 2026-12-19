@@ -61,15 +61,19 @@ __esmLocal8=installGuard;
 
 const inside=__captureESMFunction((__esmLocal10=(()=>own()&&S.mapId>0&&map()===S.mapId&&type()===S.sceneType&&
  Number(W._Ba?._$a?._yo?.ins?.intoSce?.[0])===S.mapId&&!excluded())),"inside");
+function scheduleTick(ms){if(S.timer===null){S.pollMs=ms;const schedule=__getKVPV5()?.timers?.setInterval??W.setInterval;if(typeof schedule==='function')S.timer=schedule(tick,ms);return;}
+ if(S.pollMs===ms)return;const clear=__getKVPV5()?.timers?.clearInterval??W.clearInterval;clear(S.timer);S.pollMs=ms;
+ const schedule=__getKVPV5()?.timers?.setInterval??W.setInterval;S.timer=schedule(tick,ms);}
 function tick(){try{
- if(!S.enabled||!own()){releaseGuard();S.reason='disabled_or_actor';return;}
- if(!inside()){releaseGuard();S.reason='outside_calibrated_event';return;}
+ if(!S.enabled||!own()){releaseGuard();scheduleTick(100);S.reason='disabled_or_actor';return;}
+ if(!inside()){releaseGuard();scheduleTick(100);S.reason='outside_calibrated_event';return;}
+ scheduleTick(16);
  const role=W._C?._Ba?.instance?.getRole?.(Number(actor)),combat=get(role,'_Het');
  if(__getKVPV0()?.manual===true||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)||
  W._Ba?._rJ?._O$?.ins?.isDead===true){releaseGuard();S.reason='manual_or_dead';return;}
- const lease=W.KVPV?.core?.scene?.status?.();
- if(lease?.owner||__getKVPV2()?.status?.(false)?.running===true||
- __getKVPV3()?.status?.(false)?.running===true||__getKVPV1()?.hold?.()){
+ const lease=(W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.());
+ if(lease?.owner||(__getKVPV2()?.statusLite?.()??__getKVPV2()?.status?.(false))?.running===true||
+ (__getKVPV3()?.statusLite?.()??__getKVPV3()?.status?.(false))?.running===true||__getKVPV1()?.hold?.()){
  releaseGuard();S.reason='other_owner';return;}
  const selector=get(role,'_Eet'),mover=get(role,'_zet');
  const target=combat?.target;
@@ -80,7 +84,7 @@ function tick(){try{
  const a=pos(role),b=pos(target);if(!a||!b){S.reason='waiting_positions';return;}
  const d=Math.hypot(a.x-b.x,a.y-b.y);S.distance=Math.round(d*100)/100;
  // Hand movement to the orbit so the character circles the ring while casting.
- if(W.KVPV_MOVE_ATTACK?.status?.()?.owner!==true)W.KVPV_MOVE_ATTACK?.owner?.(true,310);
+ if((W.KVPV_MOVE_ATTACK?.statusLite?.()??W.KVPV_MOVE_ATTACK?.status?.())?.owner!==true)W.KVPV_MOVE_ATTACK?.owner?.(true,310);
  if(Math.abs(d-310)>5){
   if(W.KVPV_MOVE_ATTACK?.orbitActive?.()!==true&&d>1&&typeof mover?.moveTo==='function'&&Date.now()-S.lastMove>=800&&mover.running?.()!==true){
    mover.moveTo(b.x+(a.x-b.x)*310/d,b.y+(a.y-b.y)*310/d);S.moves++;S.lastMove=Date.now();
@@ -101,10 +105,10 @@ function calibrateHere(){if(!own()||!(map()>0)||!Number.isFinite(type())||
  S.mapId=map();S.sceneType=type();S.reason='calibrated';tick();return status();}
 __esmLocal13=calibrateHere;
 
-function stop(reason='stopped'){S.enabled=false;releaseGuard();const clear=__getKVPV5()?.timers?.clearInterval??W.clearInterval;if(S.timer!=null&&typeof clear==='function')clear(S.timer);S.timer=null;S.reason=reason;}
+function stop(reason='stopped'){S.enabled=false;releaseGuard();const clear=__getKVPV5()?.timers?.clearInterval??W.clearInterval;if(S.timer!=null&&typeof clear==='function')clear(S.timer);S.timer=null;S.pollMs=null;S.reason=reason;}
 __esmLocal14=stop;
 
-function start(){S.enabled=true;const schedule=__getKVPV5()?.timers?.setInterval??W.setInterval;if(S.timer===null&&typeof schedule==='function')S.timer=schedule(tick,16);S.reason=S.mapId===null?'requires_event_map_calibration':'started';return status();}
+function start(){S.enabled=true;scheduleTick(16);S.reason=S.mapId===null?'requires_event_map_calibration':'started';return status();}
 
 function status(){return {enabled:S.enabled,calibratedMap:S.mapId,sceneType:S.sceneType,inside:inside(),skill:'skill_thuong_and_tuyet_hoc',goal:310,pollMs:16,casts:S.casts,moves:S.moves,distance:S.distance,reason:S.reason,error:S.error,filteredNon8001:S.filtered,nativeCooldown:false,allowKNB:false};}
 __esmLocal15=status;

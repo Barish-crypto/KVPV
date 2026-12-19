@@ -89,7 +89,7 @@ __esmLocal1=genericBoss;
 
     const model=W._Ba?._tQ?._$Y?.ins,progress=Number(model?.finishLevel);
 
-    const run=__getKVPV1()?.status?.(false);
+    const run=(__getKVPV1()?.statusLite?.()??__getKVPV1()?.status?.(false));
 
     const floors=[run?.pendingFloor,progress+1,progress].map(Number).filter(__captureESMFunction((__esmLocal3=(n=>Number.isSafeInteger(n)&&n>0)),""));
 
@@ -136,7 +136,8 @@ __esmLocal2=tower;
 
     const model=W._Ba?._IH?._ZY?.inst;
 
-    const floor=Number(__getKVPV3()?.status?.().pending?.floor??model?.currLv);
+    // RUNE_BOSS status().pending is always null; floor is model.currLv.
+    const floor=Number(model?.currLv);
 
     const cfg=W._ft?._wZ?.ins?.getCfgByLv?.(floor);
 

@@ -36,7 +36,7 @@ function snapshot(spec) {
 }
 function record(entry) {
   history.push({at: Date.now(), ...entry});
-  if (history.length > MAX_HISTORY) history = history.slice(-MAX_HISTORY);
+  if (history.length > MAX_HISTORY) history.splice(0,history.length-MAX_HISTORY);
 }
 function expireStale(now) {
   for (const [taskId, item] of inflight) {
@@ -281,7 +281,7 @@ function attrRecord(entry={}){
     before:entry.before??null,after:entry.after??null,target:attrTrunc(entry.target,80),
     result:attrTrunc(entry.result,80),leases:leaseStatus(),
     userUiUntil:Number(W.__KVPV_USER_UI_UNTIL||0)||null};
-  attrRing.push(ev);if(attrRing.length>ATTR_MAX)attrRing=attrRing.slice(-ATTR_MAX);
+  attrRing.push(ev);if(attrRing.length>ATTR_MAX)attrRing.splice(0,attrRing.length-ATTR_MAX);
   if(['scene.request','scene.observed','panel.close','claim','stageAuto','gather.request','gather.interrupt','auction.blocked','spend.knb_decrease','spend.halt'].includes(ev.kind)){
     // Console dedupe: identical ATTR lines at most once per minute (ring
     // still records every event). Spammy scene.request repeats were

@@ -138,7 +138,7 @@ export function initialize(){
 
     return owned()&&common()&&W._Ba?._rJ?._O$?.ins?.isDead!==true&&d?.running===true&&['rảnh','ranh'].includes(d.job)&&
 
-      (!lease?.owner||arena&&lease.tag==='reborn-arena')&&!__getKVPV5()?.status?.(false)?.running;
+      (!lease?.owner||arena&&lease.tag==='reborn-arena')&&!(__getKVPV5()?.statusLite?.()??__getKVPV5()?.status?.(false))?.running;
 
   }
 __esmLocal7=idle;

@@ -429,7 +429,7 @@ __esmLocal17=renew;
 
   function busy(){
 
-    if(__getKVPV9()?.status?.(false)?.running)return 'boss_running';
+    if((__getKVPV9()?.statusLite?.()??__getKVPV9()?.status?.(false))?.running)return 'boss_running';
 
     if(__getKVPV8()?.inside?.()===true)return 'far_map_running';
 
@@ -710,7 +710,13 @@ __esmLocal37=nextAction;
       return {state:'unknown',reason:'entry_preflight_unknown'};
     return {state:'clear',reason:'entry_preflight_clear'};
   }
-  function hasPriority(){if(__getKVPV5()?.manual===true)return false;try{
+  // conflict() probes this on every scene check; candidates() maps the
+  // whole roster. Memoize briefly - priority flips are not sub-100ms events.
+  let hasPriorityMemo={at:0,value:false};
+  function hasPriority(){const nowMs=Date.now();
+    if(nowMs-hasPriorityMemo.at<100)return hasPriorityMemo.value;
+    const value=hasPriorityCompute();hasPriorityMemo={at:nowMs,value};return value;}
+  function hasPriorityCompute(){if(__getKVPV5()?.manual===true)return false;try{
 
 
     if(!C.enabled||!owned()||user()?.isDead===true||!common()||busy())return false;
@@ -856,6 +862,13 @@ __esmLocal46=start;
 
 
   W.KVPV_DAILY_TRIAL=Object.freeze({start,stop,status,hasPriority,sync,cancelNoTouch,
+    // Full status also builds candidates() + cheerData(); probes only need
+    // inFlight/phase/nextAction.
+    statusLite(){const planned=nextAction();return {enabled:C.enabled,phase:S.phase,
+      reason:S.reason,inFlight:!!S.pending,pending:S.pending?{id:S.pending.id,kind:S.pending.kind}:null,
+      knbInspireAllowed:false,
+      nextAction:planned.d?{kind:planned.kind,id:planned.d.id,level:planned.d.level,cost:planned.cost}:null,
+      firstExcluded:planned.firstExcluded};},
 
     _handoff:__captureESMFunction((__esmLocal47=(()=>({day:S.day,sent:[...S.sent],entries:S.entries,returns:S.returns,sweepRequests:S.sweepRequests,sweepConfirmed:S.sweepConfirmed,confirmedSweepCost:S.confirmedSweepCost,entryAttempts:{...S.entryAttempts},entryNextAt:{...S.entryNextAt},entryTimeouts:{...S.entryTimeouts},lastFailure:S.lastFailure,lastScroll:S.lastScroll,scrollDone:[...S.scrollDone].slice(-50)}))),"_handoff")});start();
 

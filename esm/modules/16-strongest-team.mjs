@@ -126,7 +126,7 @@ __esmLocal8=release;
 
   function reserve(){const arbiter=W.KVPV?.core?.scene,stage=W._Ba?._Co?._Mo?.ins;
 
-    if(__getKVPV4()?.status?.(false)?.running||typeof arbiter?.acquire!=='function')return false;
+    if((__getKVPV4()?.statusLite?.()??__getKVPV4()?.status?.(false))?.running||typeof arbiter?.acquire!=='function')return false;
 
     if(S.stageAuto===null)S.stageAuto=stage?.auto===true;if(stage?.auto===true)W.KVPV_STAGE_AUTO?.request?.(stage,'16-strongest-team',false,{priority:80,ttlMs:180000});
 

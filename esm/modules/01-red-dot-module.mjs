@@ -1691,7 +1691,7 @@ export function initialize() {
       const T = S.thanhVanMeditation, now = Date.now(), rpc = W._Ba?._MT?.immortalsEquipStar?._PXt?.ins;
       T.blocking = false;
       if (!S.enabled || !owned() || W._Ba?._$a?.SceneUtil?.isCommonScene !== true || W._Ba?._$a?._yo?.ins?.isInMission === true ||
-        now < Number(W.__KVPV_USER_UI_UNTIL || 0) || __getKVPV2()?.beforeTask?.() === true || W.KVPV?.core?.scene?.status?.()?.owner) { T.reason = 'waiting_safe_context'; return; }
+        now < Number(W.__KVPV_USER_UI_UNTIL || 0) || __getKVPV2()?.beforeTask?.() === true || (W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.())?.owner) { T.reason = 'waiting_safe_context'; return; }
       if (T.pending) {
         const p = T.pending, after = thanhVanMeditationState(p.redId);
         if (after.signature && after.signature !== p.before) { T.pending = null; T.blocked = null; T.reason = 'server_acknowledged_' + p.redId; T.confirmed++; S.confirmed++; return; }
@@ -1821,6 +1821,7 @@ export function initialize() {
     __esmLocal12 = catalogView;
 
     let blockingCacheAt = -Infinity, blockingCacheValue = null;
+    let appearanceIllusionIds = null; // lazy: defs const is declared below
     function blockingRedIds() {
       if (!S.enabled) return [];
       // Called many times per second (stage flow, wait queue, status);
@@ -1856,7 +1857,7 @@ export function initialize() {
         if ([76, 77, 78, 85, 86, 87, 88].includes(id)) return S.xianfu.blocking === true && S.xianfu.pending?.redId === id;
         if ([635, 636, 637, 638, 817].includes(id)) return S.xianfuAppearance.blocking === true && S.xianfuAppearance.pending?.redId === id;
         if (weaponIllusionTiers.has(id)) return S.weaponIllusion.blocking === true && S.weaponIllusion.pending?.redId === id;
-        if (Object.values(appearanceIllusionDefs).some(__captureESMFunction((__esmLocal16 = (d => d.ids.includes(id))), ""))) return S.appearanceIllusion.blocking === true && S.appearanceIllusion.pending?.redId === id;
+        if ((appearanceIllusionIds ??= new Set(Object.values(appearanceIllusionDefs).flatMap(d => d.ids))).has(id)) return S.appearanceIllusion.blocking === true && S.appearanceIllusion.pending?.redId === id;
         if (id === 20) return S.tienThe.blocking === true;
         if (id === 21) return S.xianwei.blocking === true;
         if (id === 167) return S.tienDan.blocking === true;
@@ -2001,7 +2002,7 @@ export function initialize() {
     function svipContext(allowCommonMission) {
       const scene = W._Ba?._$a?.SceneUtil, actor = W._Ba?._$a?._yo?.ins;
       if (inFarRing()) return false;
-      if (scene?.isCommonScene !== true || W.KVPV?.core?.scene?.status?.()?.owner) return false;
+      if (scene?.isCommonScene !== true || (W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.())?.owner) return false;
       if (actor?.isInMission !== true) return true;
       // Tiên Phủ may leave isInMission set while the client is already back in a
       // common scene (curSceSwitchState 3). The furnace uses native RPCs only,
@@ -2498,7 +2499,7 @@ export function initialize() {
       if (W._$a?.SceneUtil?.isCommonScene !== true ||
         Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0) || __getKVPV2()?.beforeTask?.() === true ||
         W._Ba?._$a?._yo?.ins?.isInMission === true || W._Ba?._rJ?._O$?.ins?.isDead === true ||
-        W.KVPV?.core?.scene?.status?.()?.owner || W.KVPV?.stageGuard?.isLocked?.() === true ||
+        (W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.())?.owner || W.KVPV?.stageGuard?.isLocked?.() === true ||
         redActionInFlight()) {
         T.reason = 'waiting_safe_context'; return;
       }
@@ -2848,7 +2849,7 @@ export function initialize() {
       // Entry rqEtScene from inside another instance only earns the
       // "Trong phó bản không thể đổi" banner; require common, non-far-ring.
       return W._Ba?._$a?.SceneUtil?.isCommonScene === true && !inFarRing() && W._Ba?._$a?._yo?.ins?.isInMission !== true &&
-        W._Ba?._rJ?._O$?.ins?.isDead !== true && !W.KVPV?.core?.scene?.status?.()?.owner &&
+        W._Ba?._rJ?._O$?.ins?.isDead !== true && !(W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.())?.owner &&
         W.KVPV?.stageGuard?.isLocked?.() !== true && !__getKVPV6()?.hold?.();
     }
     __esmLocal114 = blessingContext;
@@ -3635,6 +3636,7 @@ export function initialize() {
 
     // Free claim-only systems. One pending per handler, narrow snapshot ACK, and no
     // purchase, ad, or instant-complete RPC is ever registered here.
+    let weekdayFmt = null;
     const freeClaimSpecs = new Map();
     function freeClaimSend(rpc, method, args, opcode) {
       if (typeof rpc?.[method] === 'function') return rpc[method](...args);
@@ -3768,7 +3770,8 @@ export function initialize() {
           const sv = Number(W._Sa?.svrTime);
           const svMs = Number.isFinite(sv) && sv > 1e12 && Math.abs(sv - Date.now()) <= 12 * 3600000 ? sv : Date.now();
           // Weekday in Asia/Saigon, not PC timezone.
-          const wdName = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Ho_Chi_Minh', weekday: 'short' }).format(new Date(svMs));
+          weekdayFmt = weekdayFmt || new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Ho_Chi_Minh', weekday: 'short' });
+          const wdName = weekdayFmt.format(new Date(svMs));
           const weekday = { Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7 }[wdName] || 7;
           const weekCard = W._Ba?._MJ?._xJ?.ins?.hasWeekCard?.() === true;
           const row = (Array.isArray(m.rewardList) ? m.rewardList : []).find(__captureESMFunction((__esmLocal526 = (x => {
@@ -5492,7 +5495,7 @@ export function initialize() {
       if (Number(model.leftnum) <= 0) { T.reason = 'no_free_tomb_boss_attempts'; return; }
       if (W._Ba?._$a?.SceneUtil?.isCommonScene !== true || W._Ba?._$a?._yo?.ins?.isInMission === true ||
         Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0) || __getKVPV2()?.beforeTask?.() === true ||
-        W._Ba?._rJ?._O$?.ins?.isDead === true || W.KVPV?.core?.scene?.status?.()?.owner) { T.reason = 'waiting_safe_tomb_boss_context'; return; }
+        W._Ba?._rJ?._O$?.ins?.isDead === true || (W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.())?.owner) { T.reason = 'waiting_safe_tomb_boss_context'; return; }
       if (model.isopen === false) { T.reason = 'tomb_boss_not_open'; return; }
       if (Number(model.activeExitCopyTime) > 0 && Number(W._Sa?.svrTime||Date.now()) < Number(model.activeExitCopyTime) + 60000) { T.reason = 'tomb_boss_exit_cooldown'; return; }
       T.blockedUntil = T.blockedUntil || {};
@@ -6100,10 +6103,10 @@ export function initialize() {
       if (!S.enabled || !owned() || !api.isActive(682)) { T.reason = 'red_dot_clear'; return; }
       if (W._Ba?._$a?.SceneUtil?.isCommonScene !== true || W._Ba?._$a?._yo?.ins?.isInMission === true ||
         now < Number(W.__KVPV_USER_UI_UNTIL || 0) || __getKVPV2()?.beforeTask?.() === true ||
-        W.KVPV?.core?.scene?.status?.()?.owner || __getKVPV6()?.hold?.()) { T.reason = 'waiting_safe_common_scene'; return; }
+        (W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.())?.owner || __getKVPV6()?.hold?.()) { T.reason = 'waiting_safe_common_scene'; return; }
       const state = maThanEntryState();
       if (!state.ready) { T.reason = state.reason; return; }
-      if (String(W.KVPV_DESKTOP_CONTROL?.status?.()?.companionRole ?? '').toLowerCase() === 'clone') { T.reason = 'clone_waits_for_main_invite'; return; }
+      if (String((W.KVPV_DESKTOP_CONTROL?.statusLite?.()??W.KVPV_DESKTOP_CONTROL?.status?.())?.companionRole ?? '').toLowerCase() === 'clone') { T.reason = 'clone_waits_for_main_invite'; return; }
       const bossTeam = W.KVPV_BOSS_TEAM?.status?.() ?? {};
       const peers = W.KVPV_TEAM_COORDINATOR?.status?.()?.accounts ?? [];
       const clone = String(bossTeam.roster?.find(id => String(id) !== String(W.__KVPV_OWN_ACTOR_ID ?? '')) ||
@@ -6260,7 +6263,7 @@ export function initialize() {
         const at = Number(pending.at);
         return !Number.isFinite(at) || Date.now() - at < maxPendingAgeMs;
       };
-      if (__getKVPV4()?.status?.()?.inFlight === true) return true;
+      if ((__getKVPV4()?.statusLite?.()??__getKVPV4()?.status?.())?.inFlight === true) return true;
       const frontlineRedActive = api.isActive(110) && (
         !Number.isFinite(maxPendingAgeMs) || !(Number(redDotWaitQueue.get(110)?.deferOrder) > 0));
       const tombBossInFlight = S.tombBoss.blocking && (
@@ -6272,7 +6275,7 @@ export function initialize() {
         pendingIsInFlight(S.weaponIllusion.pending) || pendingIsInFlight(S.appearanceIllusion.pending) ||
         Object.values(S.smelt).some(__captureESMFunction((__esmLocal380 = (task => task.blocking && pendingIsInFlight(task.pending))), "")) ||
         keys.some(__captureESMFunction((__esmLocal381 = (key => pendingIsInFlight(S[key]?.pending) && S[key]?.blocking === true)), ""))) return true;
-      const nav = __getKVPV11()?.status?.();
+      const nav = (__getKVPV11()?.statusLite?.()??__getKVPV11()?.status?.());
       if (nav?.pending === true || /^(opening_|waiting_.*panel|select_|waiting_native_)/.test(String(nav?.reason || ''))) return true;
       const daily = __getKVPV3()?.quickState?.();
       return !!daily?.running && !['rảnh', 'ranh'].includes(String(daily.job || ''));
@@ -6297,11 +6300,11 @@ export function initialize() {
         if (W._Ba?._$a?.SceneUtil?.isCommonScene !== true ||
           W._Ba?._$a?._yo?.ins?.isInMission === true ||
           W._Ba?._rJ?._O$?.ins?.isDead === true ||
-          W.KVPV?.core?.scene?.status?.()?.owner ||
+          (W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.())?.owner ||
           W.KVPV?.stageGuard?.isLocked?.() === true || __getKVPV6()?.hold?.()) {
           S.stageReason = 'waiting_safe_stage_context'; return;
         }
-        const nav = __getKVPV11()?.status?.();
+        const nav = (__getKVPV11()?.statusLite?.()??__getKVPV11()?.status?.());
         if (nav?.pending === true || /^(opening_|waiting_.*panel|select_|waiting_native_)/.test(String(nav?.reason || ''))) {
           S.stageReason = 'waiting_red_dot_navigation'; return;
         }
@@ -6631,7 +6634,7 @@ export function initialize() {
       if (S.magicQuick.pending) runMagicQuick();
       if (S.faBaoQuick.pending) runFaBaoQuick();
       observeSvip();
-      try { if (__getKVPV11()?.status?.()?.pending === true) __getKVPV11()?.sync?.(); } catch (e) { S.lastError = String(e); }
+      try { if ((__getKVPV11()?.statusLite?.()??__getKVPV11()?.status?.())?.pending === true) __getKVPV11()?.sync?.(); } catch (e) { S.lastError = String(e); }
     }
 
     // Shared dispatch gate for the 10s tick and the ACK-chain continuation:
@@ -6640,11 +6643,11 @@ export function initialize() {
     // holds, user UI and priority popups all yield.
     function dispatchHoldReason() {
       if (W.KVPV_TQ_FOCUS?.nightWindow?.() === true) return 'night_tq_only';
-      const tienTon = __getKVPV13()?.status?.(), daily = __getKVPV3();
+      const tienTon = (__getKVPV13()?.statusLite?.()??__getKVPV13()?.status?.()), daily = __getKVPV3();
       if (tienTon?.enabled === true && tienTon.withinHours === true && Number(tienTon.challengeLeft) > 0 &&
         daily?.config?.enableTienTonAuto !== false && W.KVPV?.events?.config?.enabled !== false)
         return 'event_priority_tien_ton';
-      const boat = W.KVPV_DRAGON_BOAT_AUTO?.status?.();
+      const boat = (W.KVPV_DRAGON_BOAT_AUTO?.statusLite?.()??W.KVPV_DRAGON_BOAT_AUTO?.status?.());
       if (boat?.withinHours === true && boat?.phase !== 'done' &&
         W.KVPV?.events?.config?.enabled !== false)
         return 'event_priority_dragon_boat';
@@ -6747,7 +6750,7 @@ export function initialize() {
         if (popup) { S.reason = 'priority_popup'; return; }
         const scene = W._Ba?._$a;
         if (scene?.SceneUtil?.isCommonScene !== true || scene?._yo?.ins?.isInMission === true ||
-          W._Ba?._rJ?._O$?.ins?.isDead === true || W.KVPV?.core?.scene?.status?.()?.owner ||
+          W._Ba?._rJ?._O$?.ins?.isDead === true || (W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.())?.owner ||
           W.KVPV?.stageGuard?.isLocked?.() === true || __getKVPV6()?.hold?.()) {
           S.reason = 'red_clear_waiting_safe_stage_context'; return;
         }
@@ -7027,7 +7030,7 @@ export function initialize() {
       if (!r) { T.blocking = T.pending.size > 0; T.reason = 'waiting_model'; return; }
       // The in-game "xong nhanh" button is visible only when the native
       // privilege state is 2; phu account (state 0) keeps the manual workflow.
-      const idleNow = () => !inFarRing() && W._Ba?._$a?.SceneUtil?.isCommonScene === true && W._Ba?._$a?._yo?.ins?.isInMission !== true && W._Ba?._$a?._yo?.ins?.isInArena !== true && W._Ba?._cm?._q3t?.ins?.getHasTeams?.() !== true && W._Ba?._cm?._vJ?.ins?.isHaveRoom !== true && W._Ba?._of?._x_t?.ins?.haveTeam !== true && !W.KVPV?.core?.scene?.status?.()?.owner && __getKVPV3()?.quickState?.()?.job === 'rảnh';
+      const idleNow = () => !inFarRing() && W._Ba?._$a?.SceneUtil?.isCommonScene === true && W._Ba?._$a?._yo?.ins?.isInMission !== true && W._Ba?._$a?._yo?.ins?.isInArena !== true && W._Ba?._cm?._q3t?.ins?.getHasTeams?.() !== true && W._Ba?._cm?._vJ?.ins?.isHaveRoom !== true && W._Ba?._of?._x_t?.ins?.haveTeam !== true && !(W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.())?.owner && __getKVPV3()?.quickState?.()?.job === 'rảnh';
       if (Number(W._Ba?.__W?._$J?.inst?.getPrigeState?.(1)) === 2 && typeof m?.getAllIds === 'function' && typeof r?.onKeyFinshAdventure === 'function' && idleNow()) {
         const ids = m.getAllIds() ?? [];
         let sent = 0;
@@ -7145,7 +7148,7 @@ export function initialize() {
         if (id === 34) {
           // Red 34 = daily-trial navigation. Only allowlisted maps count;
           // forbidden-only remainder is excluded, never quest-first blocking.
-          let trial = null; try { trial = __getKVPV4()?.status?.(); } catch (_) {}
+          let trial = null; try { trial = (__getKVPV4()?.statusLite?.()??__getKVPV4()?.status?.()); } catch (_) {}
           const next = trial?.nextAction;
           if (next && [2051,2061,2341].includes(Number(next.id)))
             items.push(rwItem(id, label, 'actionable', 'daily_trial_allowed_map_' + next.id, 'daily_trial'));
@@ -7303,7 +7306,7 @@ export function initialize() {
       controlSettings() {
         return { groups: { ...redDotControls.groups }, ids: { ...redDotControls.ids } };
       },
-      blockingRedIds, remainingWork, mailRemainingWork,
+      blockingRedIds, remainingWork, mailRemainingWork, redRemainingWork,
       blocksProgression() {
         __esmLocal465 = __captureESMMethod(this, "blocksProgression", "init");
         return blockingRedIds().length > 0;

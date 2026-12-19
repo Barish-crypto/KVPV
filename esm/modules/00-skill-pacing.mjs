@@ -323,8 +323,8 @@ function maGate(){
   // with isValidRange() still false. Release the lease and stay passive.
   const scope=window.KVPV_FAR_SCOPE?.status?.();
   if((scope?.effectiveKind??scope?.kind)==='OUTSIDE'&&scope?.inside!==true&&!scope?.physical&&
-     window.KVPV_TQ_AUTO_CONTROL?.status?.()?.requested===true&&
-     !window.KVPV?.core?.scene?.status?.()?.owner){
+     (window.KVPV_TQ_AUTO_CONTROL?.statusLite?.()??window.KVPV_TQ_AUTO_CONTROL?.status?.())?.requested===true&&
+     !(window.KVPV?.core?.scene?.statusLite?.()??window.KVPV?.core?.scene?.status?.())?.owner){
     if(maOwned())maOwner(false);
     spots.holding=false;
     return 'tq_transit_hold';
@@ -415,8 +415,9 @@ function maMove(ctx,x,y){
   // recovery 90, above keeper 65; speed boosters arbitrate on 'speed').
   // forceClaim avoids the 250ms settle delay on the far-ring hard standoff
   // while still yielding to a live higher owner, a centre tap, or HitRun.
-  if(maCenterTap()||(window.KVPV_HITRUN1?.status?.(false)?.running===true&&
-     window.KVPV_HITRUN1?.status?.(false)?.phase!=='FIGHT')){
+  const centreTap=maCenterTap();
+  const hitrun=centreTap?null:(window.KVPV_HITRUN1?.statusLite?.()??window.KVPV_HITRUN1?.status?.(false));
+  if(centreTap||(hitrun?.running===true&&hitrun?.phase!=='FIGHT')){
     orbit.reason='yield_centre_tap_or_hitrun';return false;
   }
   const lane=window.KVPV?.core?.scene?.combat;
@@ -892,7 +893,11 @@ function maStatus(scope=window.KVPV_FAR_SCOPE?.status?.()){
 }
 try{window.KVPV_MOVE_ATTACK?.stop?.('reload');}catch(_){} // prev orbit timer must die before overwrite, else duplicate moveTo senders
 window.KVPV_MOVE_ATTACK=Object.freeze({enabled:()=>ma.enabled,allow:maAllow,configure:maConfigure,
-  status:maStatus,hold:maHold,cast:maCast,sync:orbitTick,start:maStartOrbit,stop:maStopOrbit,
+  status:maStatus,
+  // Owner-lease checks run per tick in five modules; full status builds
+  // diagnosis + spots trees.
+  statusLite:()=>({owner:maOwned(),owning:orbit.owning===true,enabled:ma.enabled}),
+  hold:maHold,cast:maCast,sync:orbitTick,start:maStartOrbit,stop:maStopOrbit,
   owner:maOwner,owning:()=>orbit.owning===true,standStill:maStandStillScope,
   beginRingRecovery:maBeginRingRecovery,ringRecovery:maRingRecovery,
   beginCenterTap:maBeginCenterTap,centerTap:maCenterTap,endCenterTap:maEndCenterTap,

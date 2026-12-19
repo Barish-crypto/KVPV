@@ -58,7 +58,7 @@ export function initialize(){
     String(W._Ba?._rJ?._O$?.ins?.actorId??'')===actor;
   const boatRpc=()=>W._Ba?._htt?._z0n?.inst;
   function role(){const explicit=String(
-      W.KVPV_DESKTOP_CONTROL?.status?.()?.companionRole??'').toLowerCase();
+      (W.KVPV_DESKTOP_CONTROL?.statusLite?.()??W.KVPV_DESKTOP_CONTROL?.status?.())?.companionRole??'').toLowerCase();
     if(explicit==='main'||explicit==='clone')return explicit;
     const cfg=__getDaily()?.config||{};
     const main=String(cfg.tinhThanMainId??'').trim(),
@@ -281,6 +281,8 @@ export function initialize(){
       S.timer=null;}
     tick();scheduleNext();return status();}
   const api=Object.freeze({version:'1.0.0',config:C,start,stop,tick,status,
+    statusLite(){let d=null;try{d=data();}catch(_){}
+      return {enabled:C.enabled,phase:S.phase,withinHours:d?.withinHours??false};},
     history:()=>S.history.map(x=>({...x})),
     _handoff:()=>({actor,doneDay:S.doneDay,createKey:S.createKey,
       createAttempts:S.createAttempts,enterKey:S.enterKey,

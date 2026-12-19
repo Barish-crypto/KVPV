@@ -39,7 +39,20 @@ export function initialize(){
 
   
 
-  function status(){try{
+  // bosslessTq()/inside() probe this in the cast sweep; the getRoles scan
+  // for the stage boss is the expensive part. 25ms memo, map change still
+  // invalidates via current in the cached value check below.
+  let statusMemo={at:0,current:-1,value:null};
+  function status(){
+    const liveNow=Number(W._C?._Mn?._Cn?.currentID);
+    const nowMs=Date.now();
+    if(statusMemo.value&&nowMs-statusMemo.at<25&&statusMemo.current===liveNow)
+      return statusMemo.value;
+    const value=statusCompute();
+    statusMemo={at:nowMs,current:liveNow,value};
+    return value;
+  }
+  function statusCompute(){try{
 
     const model=W._Ba?._Co?._Mo?.ins;
 

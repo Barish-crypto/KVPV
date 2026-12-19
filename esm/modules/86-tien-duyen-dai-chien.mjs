@@ -89,7 +89,7 @@ export function initialize(){
  // Resolve the explicit desktop role first, then the configured pair, and only
  // then the local defaults, so every connected actor still runs the event
  // without a hardcoded ID whitelist.
- const controlRole=()=>{try{const r=String(W.KVPV_DESKTOP_CONTROL?.status?.()?.companionRole??'').toLowerCase();return r==='main'||r==='clone'?r:'';}catch(_){return '';}};
+ const controlRole=()=>{try{const r=String((W.KVPV_DESKTOP_CONTROL?.statusLite?.()??W.KVPV_DESKTOP_CONTROL?.status?.())?.companionRole??'').toLowerCase();return r==='main'||r==='clone'?r:'';}catch(_){return '';}};
  const validId=x=>/^[1-9]\d{4,24}$/.test(String(x||'').trim());
  const confPair=()=>{const m=String(__getKVPV0()?.config?.tinhThanMainId||'').trim(),c=String(__getKVPV0()?.config?.tinhThanCloneId||'').trim();return validId(m)&&validId(c)&&m!==c?{main:m,clone:c}:null;};
  const mainId=()=>{const p=confPair();if(p)return p.main;if(controlRole()==='clone')return '';return String(__getKVPV0()?.config?.tinhThanMainId||actor||'');};

@@ -380,7 +380,7 @@ __esmLocal1=activity;
       out.dailyTrial={...quotaCache.value};
     }else{
       try{
-        const trial=W.KVPV_DAILY_TRIAL?.status?.();
+        const trial=(W.KVPV_DAILY_TRIAL?.statusLite?.()??W.KVPV_DAILY_TRIAL?.status?.());
         if(trial&&typeof trial==='object'){
           out.dailyTrial={enabled:trial.enabled===true,inFlight:trial.inFlight===true,
             phase:textOf(trial.phase,40),knbInspireAllowed:trial.knbInspireAllowed===true};
@@ -418,7 +418,7 @@ __esmLocal1=activity;
         selected:planner.plan?.selected??null,goalSource:planner.plan?.goal?.source??null};
     }catch(_){missing.push({field:'goals.planner',reason:'progress_planner_error'});}
     try{
-      const quest=W.KVPV_QUEST_PRIORITY?.status?.();
+      const quest=(W.KVPV_QUEST_PRIORITY?.statusLite?.()??W.KVPV_QUEST_PRIORITY?.status?.());
       if(quest&&typeof quest==='object'){
         const task=quest.task&&typeof quest.task==='object'?{id:textOf(quest.task.id,24)||null,
           state:finiteOrNull(quest.task.state),name:textOf(quest.task.name,80)||null,
@@ -447,7 +447,7 @@ __esmLocal1=activity;
     if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))push('user_ui','user_ui_active','window');
     try{if(__getKVPV2()?.manual===true)push('manual_entry','manual_entry_policy','KVPV_ENTRY_POLICY');}catch(_){}
     try{
-      const scene=W.KVPV?.core?.scene?.status?.();
+      const scene=(W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.());
       if(scene?.owner)push('scene_owner',textOf(scene.owner,32)+'/'+textOf(scene.tag,32),'KVPV.core.scene');
       if(scene?.stage?.auto===true)push('native_stage_auto','native_auto_on','KVPV.core.scene');
     }catch(_){}
@@ -775,7 +775,7 @@ __esmLocal1=activity;
       }
     }else{leases.botManager=null;miss('leases.botManager','bot_manager_holder_unavailable');}
     try{
-      const scene=W.KVPV?.core?.scene,sceneStatus=scene?.status?.();
+      const scene=W.KVPV?.core?.scene,sceneStatus=(scene?.statusLite?.()??scene?.status?.());
       if(sceneStatus&&typeof sceneStatus==='object'){
         leases.scene={owner:textOf(sceneStatus.owner,40)||null,
           tag:textOf(sceneStatus.tag,40)||null,ttlMs:finiteOrNull(sceneStatus.ttlMs)};
@@ -848,7 +848,11 @@ __esmLocal1=activity;
   const REMAINING_SOURCES=Object.freeze([
     ['quest',()=>W.KVPV_QUEST_PRIORITY?.remainingWork?.()],
     ['daily',()=>__getKVPV1()?.remainingWork?.()],
-    ['red_dot',()=>{const r=__getKVPV4()?.remainingWork?.();
+    // redRemainingWork alone: remainingWork() also computes the mail
+    // slice, which the mail source below reads separately.
+    ['red_dot',()=>{const m=__getKVPV4();
+      if(typeof m?.redRemainingWork==='function')return m.redRemainingWork();
+      const r=m?.remainingWork?.();
       return r&&typeof r==='object'&&r.red_dot?r.red_dot:r;}],
     ['mail',()=>{const m=__getKVPV4();if(typeof m?.mailRemainingWork==='function')
         return m.mailRemainingWork();

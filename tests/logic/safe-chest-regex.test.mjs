@@ -5,7 +5,7 @@ const src = readFileSync(new URL('../../esm/modules/04-engine.mjs', import.meta.
 test('chest regex helper takes patterns as arguments, never reads closure C', () => {
   assert.match(src, /function kvpvChestRegexes\(namePattern,excludePattern\)/);
   assert.match(src, /kvpvChestRegexes\(C\.namePattern,C\.excludePattern\)/);
-  const helper = src.slice(src.indexOf('function kvpvChestRegexes'), src.indexOf('function composeCandidates'));
+  const helper = src.slice(src.indexOf('function kvpvChestRegexes'), src.indexOf('function safeChestCandidates'));
   assert.doesNotMatch(helper, /C\.(namePattern|excludePattern)/);
 });
 test('configured patterns allow gift chests and block optional boxes', () => {

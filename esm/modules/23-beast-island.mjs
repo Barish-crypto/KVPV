@@ -622,7 +622,7 @@ __esmLocal44=release;
 
   function reserve(){const a=arb(),l=a?.status?.();
 
-    if(!a||l?.owner&&l.tag!==tag||__getKVPV6()?.status?.(false)?.running)return false;
+    if(!a||l?.owner&&l.tag!==tag||(__getKVPV6()?.statusLite?.()??__getKVPV6()?.status?.(false))?.running)return false;
 
     const stage=W._Ba?._Co?._Mo?.ins;
 
@@ -957,7 +957,7 @@ __esmLocal61=installBasicGuard;
       const d=Math.hypot(a.x-b.x,a.y-b.y);B.distance=Math.round(d*100)/100;
       if(d<1){B.reason='invalid_distance';return;}
       // Hand movement to the orbit so the character circles the ring while casting.
-      if(W.KVPV_MOVE_ATTACK?.status?.()?.owner!==true)W.KVPV_MOVE_ATTACK?.owner?.(true,310);
+      if((W.KVPV_MOVE_ATTACK?.statusLite?.()??W.KVPV_MOVE_ATTACK?.status?.())?.owner!==true)W.KVPV_MOVE_ATTACK?.owner?.(true,310);
       if(Math.abs(d-310)>5){
         if(W.KVPV_MOVE_ATTACK?.orbitActive?.()!==true&&typeof mover?.moveTo==='function'&&Date.now()-B.lastMove>=800&&mover.running?.()!==true){mover.moveTo(b.x+(a.x-b.x)*310/d,b.y+(a.y-b.y)*310/d);B.moves++;B.lastMove=Date.now();}
         // Same dead time as 84-basic310-universal: the walk back to the ring

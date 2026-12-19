@@ -115,7 +115,7 @@ export function initialize(){
     try { out.basic = W.KVPV_BASIC310_UNIVERSAL?.statusLite?.() ?? W.KVPV_BASIC310_UNIVERSAL?.status?.() ?? null; } catch (_) {}
     try { out.engine = W.KVPV_COMBAT_ENGINE?.statusLite?.() ?? W.KVPV_COMBAT_ENGINE?.status?.() ?? null; } catch (_) {}
     try { out.companion = W.KVPV_COMPANION_COMBAT?.status?.(false) || null; } catch (_) {}
-    try { out.mode = W.KVPV_MODE?.status?.(false) || null; } catch (_) {}
+    try { out.mode = (W.KVPV_MODE?.statusLite?.()??W.KVPV_MODE?.status?.(false)) || null; } catch (_) {}
     return out;
   }
 
@@ -135,7 +135,7 @@ export function initialize(){
     // cast invisible: the watchdog declared cast_frozen and retried softHeal
     // every 20 s on a game that was casting normally.
     try {
-      const obs = W.KVPV_SKILL_ASYNC_OBSERVER?.status?.();
+      const obs = W.KVPV_SKILL_ASYNC_OBSERVER?.statusLite?.() ?? W.KVPV_SKILL_ASYNC_OBSERVER?.status?.();
       add(obs?.castVerification?.confirmed);
       add(obs?.rotation?.casts);
     } catch (_) {}

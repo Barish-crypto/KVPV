@@ -254,7 +254,11 @@ __esmLocal20=stop;
  }
 __esmLocal21=start;
 
- W.KVPV_FOUR_SCANS=Object.freeze({start,stop,scan,status,opportunities,refreshOpportunities,registerReader,registerAdapter,
+ W.KVPV_FOUR_SCANS=Object.freeze({start,stop,scan,status,
+   // Radar only needs enabled + lane counts; full status spreads every lane.
+   statusLite:()=>({enabled,lanes:Object.fromEntries(keys.map(k=>[k,
+     {count:lanes[k].count,confirmed:lanes[k].confirmed}]))}),
+   opportunities,refreshOpportunities,registerReader,registerAdapter,
    _handoff:__captureESMFunction((__esmLocal23=(()=>({actor,pending:Object.fromEntries(keys.map(__captureESMFunction((__esmLocal24=(k=>[k,lanes[k].pending])),""))),
      requests:Object.fromEntries(keys.map(__captureESMFunction((__esmLocal25=(k=>[k,lanes[k].requests])),""))),
      confirmed:Object.fromEntries(keys.map(__captureESMFunction((__esmLocal26=(k=>[k,lanes[k].confirmed])),""))),

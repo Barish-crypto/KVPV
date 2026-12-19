@@ -103,7 +103,7 @@ if(type===14){
 
 const d=__getKVPV0(),q=d?.quickState?.();
 
-if(W._Ba?._$a?.SceneUtil?.isCommonScene!==true||q?.running!==true||!['rảnh','ranh'].includes(q.job)||W.KVPV?.core?.scene?.status?.()?.owner||W._Ba?._$a?._yo?.ins?.isInMission!==false||W._Ba?._cm?._q3t?.ins?.getHasTeams?.()===true||W._Ba?._rJ?._O$?.ins?.isDead!==false){S.reason='completed_waiting_current_job';return;}
+if(W._Ba?._$a?.SceneUtil?.isCommonScene!==true||q?.running!==true||!['rảnh','ranh'].includes(q.job)||(W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.())?.owner||W._Ba?._$a?._yo?.ins?.isInMission!==false||W._Ba?._cm?._q3t?.ins?.getHasTeams?.()===true||W._Ba?._rJ?._O$?.ins?.isDead!==false){S.reason='completed_waiting_current_job';return;}
 
 const qf=questFirstGate();
 if(!qf.allow){S.reason=qf.reason;return;}

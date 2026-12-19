@@ -302,7 +302,7 @@ export function initialize() {
   function farRingBossPriority() {
     const scope = globalThis.KVPV_FAR_SCOPE?.status?.();
     if (!scope || scope.inside !== true || !FAR_RING_KINDS.has(String(scope.kind ?? ''))) return false;
-    const mode = String(globalThis.KVPV_MODE?.status?.(false)?.mode ?? 'OFF');
+    const mode = String((globalThis.KVPV_MODE?.statusLite?.()??globalThis.KVPV_MODE?.status?.(false))?.mode ?? 'OFF');
     return FAR_COMBAT_MODES.has(mode);
   }
 

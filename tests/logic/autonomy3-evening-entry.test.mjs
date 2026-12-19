@@ -24,7 +24,7 @@ test('canonical schedule re-asserted over 04 stale setSchedule; thien_the auto+r
   const s = read('esm/modules/03-daily-core.mjs');
   assert.match(s, /timelineConfiguredAt<5000/);
   assert.match(s, /key:'thien_the'[^}]*action:'auto'[^}]*priority:2/);
-  assert.match(s, /case 'thien_the':\{const e=window\.KVPV_EIGHT_FLOOR/);
+  assert.match(s, /case 'thien_the':\{const e=\(window\.KVPV_EIGHT_FLOOR/);
   const t = read('esm/modules/03-timeline.mjs');
   assert.match(t, /thien_the:5/);
   assert.match(t, /thien_the:'enableThienThe'/);

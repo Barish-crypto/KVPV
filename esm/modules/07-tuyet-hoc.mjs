@@ -344,13 +344,13 @@ __esmLocal20=attachTarget;
       // armed forever and stack with Skill Package / basic-outside wrappers.
       if(!sceneOk(c)){detachTarget();S.lastReason='not_tianquan';return;}
 
-      if(__getKVPV1()?.status?.(false)?.mode!=='BOSS_TH'){
+      if((__getKVPV1()?.statusLite?.()??__getKVPV1()?.status?.(false))?.mode!=='BOSS_TH'){
 
         S.lastReason='mode_not_boss_th';return;
 
       }
 
-      const hr=__getKVPV0()?.status?.(false);
+      const hr=(__getKVPV0()?.statusLite?.()??__getKVPV0()?.status?.(false));
 
       if(!hr?.running||hr.phase!=='FIGHT'){
 
@@ -362,7 +362,7 @@ __esmLocal20=attachTarget;
 
       attachTarget(c.combat.target);
 
-      const next=__getKVPV3()?.status?.(false)?.nextImpactInMs;
+      const next=(__getKVPV3()?.statusLite?.()??__getKVPV3()?.status?.(false))?.nextImpactInMs;
 
       if(Number.isFinite(next)&&next>=-100&&next<=1350){S.lastReason='dodge_soon';return;}
 

@@ -222,8 +222,8 @@ __esmLocal11=quota;
   if(user()?.isDead===true)return 'actor_dead';
   if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return 'user_using_ui';
   if(q&&!['rảnh','ranh'].includes(String(q.job||'')))return 'daily_job_'+String(q.job||'unknown');
-  const owner=W.KVPV?.core?.scene?.status?.()?.owner;if(owner)return 'scene_owned_'+String(owner);
-  if(__getKVPV4()?.status?.(false)?.running)return 'combat_controller_running';
+  const owner=(W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.())?.owner;if(owner)return 'scene_owned_'+String(owner);
+  if((__getKVPV4()?.statusLite?.()??__getKVPV4()?.status?.(false))?.running)return 'combat_controller_running';
   return 'idle';}
 __esmLocal12=idleReason;
 
@@ -272,7 +272,7 @@ __esmLocal23=sendRetry;
 __esmLocal24=requestExpGroup;
 
 
- function localRole(){const explicit=String(W.KVPV_DESKTOP_CONTROL?.status?.()?.companionRole??'').toLowerCase();if(explicit==='main'||explicit==='clone')return explicit;
+ function localRole(){const explicit=String((W.KVPV_DESKTOP_CONTROL?.statusLite?.()??W.KVPV_DESKTOP_CONTROL?.status?.())?.companionRole??'').toLowerCase();if(explicit==='main'||explicit==='clone')return explicit;
   const main=String(__getKVPV1()?.config?.tinhThanMainId??'').trim(),clone=String(__getKVPV1()?.config?.tinhThanCloneId??'').trim();
   return actor===main?'main':actor===clone?'clone':'';}
 

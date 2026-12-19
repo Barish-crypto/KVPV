@@ -7036,7 +7036,7 @@ __esmLocal83=tvData;
 
     const m=_Ba?._Co?._Mo?.ins;
 
-    if(m?.auto) W.KVPV_STAGE_AUTO?.request?.(m,'04-daily-tuvuot',false,{priority:50,ttlMs:30000});
+    if(m?.auto) window.KVPV_STAGE_AUTO?.request?.(m,'04-daily-tuvuot',false,{priority:50,ttlMs:30000});
 
     window.KVPV?.core?.scene?.release?.('stage');
 
@@ -7323,7 +7323,7 @@ __esmLocal88=tuVuotObserve;
 
     if(window.KVPV?.core?.scene?.acquire?.('stage','tu-vuot')===false)return false;
 
-    try {W.KVPV_STAGE_AUTO?.request?.(d.m,'04-daily-tuvuot',true,{priority:50,ttlMs:30000});}
+    try {window.KVPV_STAGE_AUTO?.request?.(d.m,'04-daily-tuvuot',true,{priority:50,ttlMs:30000});}
 
     catch(e){window.KVPV?.core?.scene?.release?.('stage');throw e;}
 
@@ -9417,6 +9417,11 @@ __esmLocal162=tienTonRecord;
 
     const original=obj[key];
 
+    // 03 and 04 both install this trace, and a reload creates a fresh
+    // closure: without a chain marker each install wraps the previous
+    // wrapper and every UI.open records N times.
+    for(let f=original;f;f=f.__KVPV_ORIGINAL)if(f.__KVPV_TIEN_TON_HOOK===label)return;
+
     function wrapped(...args) {
 
       try {tienTonRecord(label,args);} catch(e) {
@@ -9429,6 +9434,7 @@ __esmLocal162=tienTonRecord;
 
     }
 __esmLocal165=wrapped;
+    wrapped.__KVPV_ORIGINAL=original;wrapped.__KVPV_TIEN_TON_HOOK=label;
 
 
     try {
@@ -9712,7 +9718,7 @@ __esmLocal179=holyHasGold;
     if (!Array.isArray(list)) return [];
 
     // Shared smelt guard (stage/star cap + protect list); absent => none.
-    const guard=W.KVPV_SMELT_GUARD;
+    const guard=window.KVPV_SMELT_GUARD;
 
     if (typeof guard?.filter!=='function') return [];
 
@@ -9732,7 +9738,7 @@ __esmLocal180=smeltEligible;
 
     if (!Array.isArray(list)) return false;
 
-    const guard=W.KVPV_SMELT_GUARD;
+    const guard=window.KVPV_SMELT_GUARD;
 
     if (typeof guard?.filter!=='function') return false;
 
@@ -12144,28 +12150,6 @@ __esmLocal260=composeRecipes;
     return entry.set;
 
   }
-  let kvpvChestRegexKey='',kvpvChestRegex=null;
-  // Patterns arrive as arguments: this helper lives in the daily-engine
-  // closure whose C has no namePattern/excludePattern; the real patterns
-  // live in the safe-chest scope's own C. Reading C here made both regexes
-  // /(?:)/iu, so exclude matched every item and safe-chest never opened
-  // anything (live '[V8.6] Regex khong hop le' stack, 2026-12-19).
-  function kvpvChestRegexes(namePattern,excludePattern){
-
-    const key=String(namePattern)+'\u0000'+String(excludePattern);
-
-    if(key===kvpvChestRegexKey)return kvpvChestRegex;
-
-    kvpvChestRegexKey=key;
-
-    try{kvpvChestRegex={allow:new RegExp(namePattern,'iu'),exclude:new RegExp(excludePattern,'iu')};}
-
-    catch(e){console.warn('[V8.6] Regex khong hop le',e);kvpvChestRegex=null;}
-
-    return kvpvChestRegex;
-
-  }
-
   function composeCandidates() {
 
     const b=composeBag();
@@ -13033,7 +13017,7 @@ __esmLocal293=dispatchFixedWindowV102;
 
       if(__getKVPV30()?.idleDaily!==true||!common()||inMission()||inTeam()||
 
-        now()<Number(window.__KVPV_USER_UI_UNTIL||0)||window.KVPV?.core?.scene?.status?.()?.owner||
+        now()<Number(window.__KVPV_USER_UI_UNTIL||0)||(window.KVPV?.core?.scene?.statusLite?.()??window.KVPV?.core?.scene?.status?.())?.owner||
 
         __getKVPV18()?.beforeTask?.()===true)return;
 
@@ -14084,7 +14068,7 @@ __esmLocal320=updateFishTimer;
         // it around the clock, and clearing it after the final-wave press
         // killed the only client trigger for the next stage (both accounts).
         if(window.KVPV_FAR_SCOPE?.status?.()?.inside!==true&&
-           window.KVPV_TQ_AUTO_CONTROL?.status?.()?.requested!==true)tvDisable();
+           (window.KVPV_TQ_AUTO_CONTROL?.statusLite?.()??window.KVPV_TQ_AUTO_CONTROL?.status?.())?.requested!==true)tvDisable();
         return;
       }
     }
@@ -14099,7 +14083,7 @@ __esmLocal320=updateFishTimer;
 
     if(__getKVPV30()?.manual===true&&__getKVPV30()?.idleDaily===true){
 
-      const owner=window.KVPV?.core?.scene?.status?.()?.owner;
+      const owner=(window.KVPV?.core?.scene?.statusLite?.()??window.KVPV?.core?.scene?.status?.())?.owner;
 
       if(!common()||inMission()||inTeam()||now()<Number(window.__KVPV_USER_UI_UNTIL||0)||
 
@@ -15005,13 +14989,13 @@ __esmLocal399=ducTask;
 
   const build=__captureESMFunction((__esmLocal404=(id=>h()?.getBuildData?.(id))),"build");
   const buildRewardItems=__captureESMFunction((id=>{
-    const b=build(id),cfg=W._ft?._Jdt?.ins?.getCfgByIdAndLv?.(id,Number(b?.[1])),produced=b?.[8];
+    const b=build(id),cfg=window._ft?._Jdt?.ins?.getCfgByIdAndLv?.(id,Number(b?.[1])),produced=b?.[8];
     if(!Array.isArray(produced)||!Array.isArray(cfg?.[5]))return[];
     return produced.flatMap(row=>{
       const choice=cfg[5][Number(row?.[0])];if(!Array.isArray(choice))return[];
       const itemId=Number(row[1]?choice[5]:choice[0]),qty=Number(row[1]?choice[6]:1);
       if(!Number.isFinite(itemId)||itemId<=0||!Number.isFinite(qty)||qty<=0)return[];
-      return[W._ft?._iZ?.getInitPrtItem?.(itemId,qty,0,null)||[itemId,qty]];
+      return[window._ft?._iZ?.getInitPrtItem?.(itemId,qty,0,null)||[itemId,qty]];
     });
   }),"buildRewardItems");
 
@@ -18744,6 +18728,9 @@ __esmLocal797=reward;
     // regex literal below were rebuilt for each bag row (a regex literal allocates a
     // new RegExp on each evaluation).
     const norm=__captureESMFunction((__esmLocal801=(s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase())),"norm");
+    // Item names are static config: normalize once per id, not per bag row
+    // per scan. Bounded so a long session cannot grow it without limit.
+    const normNameCache=bagFragment.normNameCache||(bagFragment.normNameCache=new Map());
     const artifactName=norm(f.config?.[1]),artifactLower=String(f.config?.[1]??'').toLocaleLowerCase();
     const RX_FRAGMENT=/manh/,RX_FRAGMENT_ALT=/co bao|huyen thien thanh lien/,RX_MANH_I=/mảnh/i,RX_ARTIFACT_I=/cổ bảo|huyền thiên thanh liên/i;
     const toolApi=itemTool();
@@ -18760,7 +18747,12 @@ __esmLocal797=reward;
 
       
 
-      const itemName=norm(name);
+      let itemName=normNameCache.get(id);
+      if(itemName===undefined){
+        itemName=norm(name);
+        if(normNameCache.size>=512)normNameCache.delete(normNameCache.keys().next().value);
+        normNameCache.set(id,itemName);
+      }
       const exactArtifact=targets.has(id)&&!!artifactName&&itemName.includes(artifactName);
       const namedFragment=RX_FRAGMENT.test(itemName)&&((artifactName&&itemName.includes(artifactName))||RX_FRAGMENT_ALT.test(itemName));
       const isTarget=(targets.has(id)&&(RX_FRAGMENT.test(itemName)||exactArtifact))||namedFragment||(RX_MANH_I.test(name)&&
@@ -20250,7 +20242,10 @@ __esmLocal904=stop;
 
     publicExp:__captureESMFunction((__esmLocal906=(()=>({probe:publicProbe(),sent:S.publicSent,registered:publicRegistered}))),"publicExp"),
 
-    preview:status,status,history:__captureESMFunction((__esmLocal907=(()=>S.history.slice())),"history"),tick,
+    preview:status,status,
+    statusLite:()=>({soloIdleReason:S.soloFallbackReason??'not scanned',
+      soloIdleFallback:S.soloFallbackActive??false}),
+    history:__captureESMFunction((__esmLocal907=(()=>S.history.slice())),"history"),tick,
 
     registerHandler(id,fn){
 __esmLocal908=__captureESMMethod(this,"registerHandler","init");
@@ -28930,6 +28925,12 @@ __esmLocal1595=event;
 
         const original=desc.value;
 
+        // Reload: old prototype wrapper survives with a dead closure;
+        // wrapping again would double-count every challenge/ack event.
+        let already=false;
+        for(let f=original;f;f=f.__KVPV_ORIGINAL)if(f.__KVPV_TIANKIEP_HOOK===key){already=true;break;}
+        if(already){patched.push([key,desc,original]);continue;}
+
         function wrapped(...args){
 
           if(!authorized())return original.apply(this,args);
@@ -28948,7 +28949,7 @@ __esmLocal1595=event;
 
         }
 __esmLocal1599=wrapped;
-
+        wrapped.__KVPV_ORIGINAL=original;wrapped.__KVPV_TIANKIEP_HOOK=key;
 
         Object.defineProperty(proto,key,{...desc,value:wrapped});
 
@@ -31249,7 +31250,16 @@ __esmLocal1757=status;
 
   const tower=Object.freeze({installed:true,__build:W.__KVPV_BUNDLE_BUILD,version:'9.2.3',config:C,
 
-    start,stop,status,revisitFloor,scan:__captureESMFunction((__esmLocal1758=(()=>{const p=floor();console.log('[LINH LUNG] native model:',p);return p;})),"scan"),
+    start,stop,status,
+    // Lite probe for gate/supervisor checks: full status() also runs
+    // safeToEnter + powerGateFor three times + powerNow.
+    statusLite:()=>{const p=(typeof _Ba!=='undefined'&&typeof _ft!=='undefined')?floor():{ready:false};
+      return {active:S.enabled,phase:S.phase,reason:S.reason,powerGate:S.powerGate,
+        pendingFloor:S.pending?.floor??null,pendingClaim:S.claim?.key??null,
+        targetFloor:S.targetFloor,unclaimedNormal:p.pendingNormal?.length??null,
+        unclaimedLarge:p.pendingLarge?.length??null,
+        nextFloor:p.next??null,highestFloor:p.current??null};},
+    revisitFloor,scan:__captureESMFunction((__esmLocal1758=(()=>{const p=floor();console.log('[LINH LUNG] native model:',p);return p;})),"scan"),
 
     history:__captureESMFunction((__esmLocal1759=(()=>S.history.slice())),"history"),tick,
 
@@ -36360,6 +36370,11 @@ __esmLocal2056=recordHit;
 
     const original=component.combat;
 
+    // Reload creates a fresh closure while the old wrapper stays on the
+    // boss component: chain marker stops recordCast duplicating per reload.
+    for(let f=original;f;f=f.__KVPV_ORIGINAL)
+      if(f.__KVPV_BOSS_CAST_HOOK==='tq-cast'){bound={combat:component,own,original,wrapped:original};lastError='';return true;}
+
     const wrapped=__captureESMFunction((__esmLocal2058=(function(...args){
 
       // Observe BEFORE native call. Never swallow or duplicate native behavior.
@@ -36373,6 +36388,8 @@ __esmLocal2056=recordHit;
       return original.apply(this,args);
 
     })),"wrapped");
+
+    wrapped.__KVPV_ORIGINAL=original;wrapped.__KVPV_BOSS_CAST_HOOK='tq-cast';
 
     try{Object.defineProperty(component,'combat',{
 
@@ -36860,10 +36877,14 @@ function bdAttach(boss){
   const own=Object.getOwnPropertyDescriptor(comp,'combat');
   if(own&&!own.configurable){BDS.lastError='boss combat non-configurable';return false;}
   const original=comp.combat;
+  // Same reload chain hazard as the TQ cast observer above.
+  for(let f=original;f;f=f.__KVPV_ORIGINAL)
+    if(f.__KVPV_BOSS_CAST_HOOK==='boss-dodge'){BDS.bound={comp,own,original,wrapped:original};BDS.bossId=oid(boss);BDS.lastError='';return true;}
   const wrapped=function(...args){
     if(this===comp){try{bdObserveCast(Number(args[0]),clock());}catch(e){BDS.lastError=String(e);}}
     return original.apply(this,args);
   };
+  wrapped.__KVPV_ORIGINAL=original;wrapped.__KVPV_BOSS_CAST_HOOK='boss-dodge';
   try{
     Object.defineProperty(comp,'combat',{configurable:true,writable:true,
       enumerable:own?.enumerable??false,value:wrapped});
@@ -39070,6 +39091,8 @@ W.KVPV_V127_BASIC=Object.freeze({version:'12.7.0',config:V127CFG,
   status(show=true){
 __esmLocal2238=__captureESMMethod(this,"status","init");
 return v127Basic.status(show);},
+  statusLite(){const s=v127Basic.status(false);
+    return {enabled:s.enabled,active:s.active,nextImpactInMs:s.nextImpactInMs,mode:s.mode};},
 
   sync(){
 __esmLocal2239=__captureESMMethod(this,"sync","init");
@@ -39876,6 +39899,11 @@ __esmLocal2261=status;
 
 
   const api={version:'12.0.0',baseController:'10.1',config:C,start,stop,status,
+    // Lite probe: status(false) builds the full telemetry tree (sub-controller
+    // statuses included); gate checks only need running/phase/reason.
+    statusLite:()=>({running:S.running,phase:S.phase,reason:S.reason,bossId:S.bossId,
+      observedDangerRadius:S.observedDangerRadius,
+      retreatSeconds:S.phase==='RETREAT'?+((clock()-S.retreatAt)/1000).toFixed(1):0}),
 
     history(){
 __esmLocal2262=__captureESMMethod(this,"history","init");
@@ -40313,7 +40341,11 @@ __esmLocal2275=repairPolling;
 __esmLocal2276=status;
 
 
-  W.KVPV_HITRUN_AUTO=Object.freeze({version:'12.0.0',status,scan,stop,rearm,start:rearm,repairPolling});
+  W.KVPV_HITRUN_AUTO=Object.freeze({version:'12.0.0',status,
+    // Supervisor only needs enabled/timerActive/lastMode; full status also
+    // builds the HITRUN controller status tree.
+    statusLite:()=>({enabled,timerActive:timer!==null,lastMode,lastBlocked,scanMs}),
+    scan,stop,rearm,start:rearm,repairPolling});
 
   // V1: polling starts only through explicit rearm().
 
@@ -40535,7 +40567,7 @@ cfg.autoArm=false;
 
       __getKVPV45()?.stop?.();
 
-      if(__getKVPV44()?.status?.(false)?.running)
+      if((__getKVPV44()?.statusLite?.()??__getKVPV44()?.status?.(false))?.running)
 
         __callKVPV2('V10.3 manual combat stop');
 
@@ -43988,7 +44020,7 @@ __esmLocal2556=attemptSignature;
 
     if(_Ba?._$a?.SceneUtil?.isCommonScene!==true)return deny('Dang trong canh khac');
 
-    if(__getKVPV44()?.status?.(false)?.running===true)return deny('Hit & Run dang hoat dong');
+    if((__getKVPV44()?.statusLite?.()??__getKVPV44()?.status?.(false))?.running===true)return deny('Hit & Run dang hoat dong');
 
     if(NS.events?.config?.enabled===false)return deny('Event automation da tat');
 
@@ -44311,7 +44343,7 @@ __esmLocal2565=resetAttempt;
 
     if(_Ba?._$a?.SceneUtil?.isCommonScene!==true)return no('Nhân vật đang ở cảnh không phải map thường');
 
-    if(__getKVPV44()?.status?.(false)?.running===true)return no('Hit & Run đang chiến đấu');
+    if((__getKVPV44()?.statusLite?.()??__getKVPV44()?.status?.(false))?.running===true)return no('Hit & Run đang chiến đấu');
 
     if(NS.teamBoss?.status?.()?.pending===true)return no('Boss Chiến Đội đang chờ chuyển cảnh');
 
@@ -44556,7 +44588,7 @@ __esmLocal2587=history;
   // per-actor role from the desktop profile wins; IDs stay as the fallback.
   const role=__captureESMFunction((__esmLocal2592=(()=>{
     let explicit='';
-    try{const r=String(W.KVPV_DESKTOP_CONTROL?.status?.()?.companionRole??'').toLowerCase();explicit=r==='main'||r==='clone'?r:'';}
+    try{const r=String((W.KVPV_DESKTOP_CONTROL?.statusLite?.()??W.KVPV_DESKTOP_CONTROL?.status?.())?.companionRole??'').toLowerCase();explicit=r==='main'||r==='clone'?r:'';}
     catch(_){explicit='';}
     if(explicit)return explicit;
     return actor()===C.mainId?'main':actor()===C.cloneId?'clone':'none';
@@ -44859,7 +44891,7 @@ __esmLocal2607=tick;
 
   function status(){return {version:'11.8.0',enabled:C.enabled,role:role(),actor:actor(),map:map(),
 
-    roleSource:(()=>{try{const r=String(W.KVPV_DESKTOP_CONTROL?.status?.()?.companionRole??'').toLowerCase();return r==='main'||r==='clone'?'desktop_profile':'actor_id_pair';}catch(_){return 'actor_id_pair';}})(),
+    roleSource:(()=>{try{const r=String((W.KVPV_DESKTOP_CONTROL?.statusLite?.()??W.KVPV_DESKTOP_CONTROL?.status?.())?.companionRole??'').toLowerCase();return r==='main'||r==='clone'?'desktop_profile':'actor_id_pair';}catch(_){return 'actor_id_pair';}})(),
 
     phase:S.phase,reason:S.reason,chests:inside()?liveBoxes().map(__captureESMFunction((__esmLocal2610=(x=>({slot:x.index,id:x.id,owner:x.owner,expiry:x.expiry}))),"")):[],
 

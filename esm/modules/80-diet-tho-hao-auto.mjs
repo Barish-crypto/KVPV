@@ -70,7 +70,7 @@ function tick(){if(!S.enabled||!owned())return;
   // 62-event-priority owns the verified diet_tho_hao entry RPC. When it is
   // reserving or already retrying this event, defer instead of sending a
   // second rqEtScene from this module's independent state machine.
-  const entryOwner=W.KVPV_EVENT_PRIORITY?.status?.();
+  const entryOwner=(W.KVPV_EVENT_PRIORITY?.statusLite?.()??W.KVPV_EVENT_PRIORITY?.status?.());
   if(entryOwner?.hold?.key==='diet_tho_hao'||entryOwner?.eventEntry?.key==='diet_tho_hao'){
     S.reason='event_priority_entry_owner';return;
   }

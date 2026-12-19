@@ -154,7 +154,7 @@ __esmLocal8=tower;
 
     if(!S.towerOwned)return true;
 
-    const s=tower()?.status?.(false);
+    const s=(tower()?.statusLite?.()??tower()?.status?.(false));
 
     if(s?.pendingFloor||s?.pendingClaim){note('waiting_owned_tower_finish');return false;}
 
@@ -164,13 +164,13 @@ __esmLocal8=tower;
 __esmLocal9=stopOwnedTower;
 
 
-  function idle(){if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return false;const q=__getKVPV1()?.quickState?.(),lease=W.KVPV?.core?.scene?.status?.();
+  function idle(){if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return false;const q=__getKVPV1()?.quickState?.(),lease=(W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.());
 
     return W._Ba?._$a?.SceneUtil?.isCommonScene===true&&W._Ba?._$a?._yo?.ins?.isInMission!==true&&
 
       W._Ba?._rJ?._O$?.ins?.isDead!==true&&q?.running===true&&['rảnh','ranh'].includes(q.job)&&
 
-      !lease?.owner&&!__getKVPV3()?.status?.(false)?.running&&!__getKVPV9()?.busy?.()&&
+      !lease?.owner&&!(__getKVPV3()?.statusLite?.()??__getKVPV3()?.status?.(false))?.running&&!__getKVPV9()?.busy?.()&&
 
       !__getKVPV2()?.hasPriority?.();
 
@@ -316,7 +316,7 @@ __esmLocal15=acquireFragment;
 
     }
 
-    restoreCo();const t=tower(),state=t?.status?.(false),finished=Number(W._Ba?._tQ?._$Y?.ins?.finishLevel);
+    restoreCo();const t=tower(),state=(t?.statusLite?.()??t?.status?.(false)),finished=Number(W._Ba?._tQ?._$Y?.ins?.finishLevel);
 
     if(!Number.isSafeInteger(finished)||finished<0){note('waiting_tower_server_progress');return;}
 
@@ -363,6 +363,7 @@ __esmLocal20=start;
 
   W.KVPV_QUEST_GOALS=Object.freeze({start,stop,sync:tick,recognize,
 
+    statusLite:()=>({enabled:S.enabled,reason:S.reason,route:S.route}),
     status:__captureESMFunction((__esmLocal21=(()=>({enabled:S.enabled,actor,route:S.route,dependency:S.dependency,reason:S.reason,lastReason:S.reason,questFirstDeferred:S.questFirstDeferred,questFirstReason:S.questFirstReason||null,lastError:S.lastError,history:S.history.map(__captureESMFunction((__esmLocal22=(x=>({...x}))),"")),allowKNB:false}))),"status"),
 
     _handoff:__captureESMFunction((__esmLocal23=(()=>({actor,towerOwned:S.towerOwned,startedKey:S.startedKey,savedCo:S.savedCo,stageWork:S.stageWork}))),"_handoff")});

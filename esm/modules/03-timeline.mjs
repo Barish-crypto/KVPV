@@ -176,7 +176,7 @@ __esmLocal3=dayAt;
 
     }
 
-    registered=next;return true;
+    registered=next;occCache={key:'',value:null};return true;
 
   }
 __esmLocal5=setSchedule;
@@ -224,7 +224,13 @@ __esmLocal8=isReady;
 
   
 
+  // conflict() asks reservation() on every scene probe; occurrences only
+  // change per second (epochMinute granularity) and per flag toggle.
+  let occCache={key:'',value:null};
   function occurrences(atMs=Date.now(),cfg=null){
+    const flagSig=cfg?Object.values(flags).map(f=>cfg[f]===false?'0':'1').join(''):'null';
+    const cacheKey=Math.floor(atMs/1000)+'|'+flagSig+'|'+registered.length;
+    if(occCache.key===cacheKey&&occCache.value)return occCache.value;
 
     const clock=dayAt(atMs),all=[];
 
@@ -264,7 +270,7 @@ __esmLocal8=isReady;
 
     all.sort(__captureESMFunction((__esmLocal10=((a,b)=>a.start-b.start||a.priority-b.priority||a.key.localeCompare(b.key))),""));
 
-    return {clock,all};
+    const value={clock,all};occCache={key:cacheKey,value};return value;
 
   }
 __esmLocal9=occurrences;

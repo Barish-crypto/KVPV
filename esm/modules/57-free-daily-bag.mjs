@@ -109,7 +109,7 @@ __esmLocal5=candidates;
 
   if(W._Ba?._$a?.SceneUtil?.isCommonScene!==true||W._Ba?._$a?._yo?.ins?.isInMission!==false||W._Ba?._rJ?._O$?.ins?.isDead!==false||
 
-    Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)||W.KVPV?.core?.scene?.status?.()?.owner||__getKVPV0()?.beforeTask?.()===true){S.reason='waiting_idle';return;}
+    Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)||(W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.())?.owner||__getKVPV0()?.beforeTask?.()===true){S.reason='waiting_idle';return;}
 
   if(__getKVPV2()?.busy?.()){S.reason='waiting_free_treasure';return;}
 

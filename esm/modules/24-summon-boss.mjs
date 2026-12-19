@@ -141,7 +141,7 @@ __esmLocal11=disableAuto;
 
     const a=arb(),l=a?.status?.();
 
-    if(!a||l?.owner&&l.tag!==tag||__getKVPV5()?.status?.(false)?.running)return false;
+    if(!a||l?.owner&&l.tag!==tag||(__getKVPV5()?.statusLite?.()??__getKVPV5()?.status?.(false))?.running)return false;
 
     const job=__getKVPV2()?.quickState?.()?.job;
 

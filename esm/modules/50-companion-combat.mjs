@@ -322,7 +322,7 @@ export function initialize(){
   // reject the cast with "tham số vô hiệu". The rest of the package still applies.
   function isTruTien(){return String(W.KVPV_FAR_SCOPE?.status?.()?.kind??'')==='TRU_TIEN';}
   function effectivePackage(){
-    const control=W.KVPV_DESKTOP_CONTROL?.status?.()??{};
+    const control=(W.KVPV_DESKTOP_CONTROL?.statusLite?.()??W.KVPV_DESKTOP_CONTROL?.status?.())??{};
     const source=String(control.profileSource??'');
     const cloneId=String(W.KVPV_DAILY?.config?.tinhThanCloneId??'');
     // Only explicit signals qualify: a profile inherited from main, or this
@@ -541,7 +541,6 @@ export function initialize(){
     if(phucOaBasicFocus.enabled!==true)return null;
     if(Date.now()<Number(phucOaBasicFocus.readyAt||0))return {blocked:true};
     const common=Array.isArray(selector?._wet)?selector._wet:[];
-    const ready=Array.isArray(selector?._rtt)?selector._rtt:[];
     const source=common.find(row=>Number(row?.[0])>0&&!PHUCOA_SKILL_IDS.has(Number(row[0])));
     if(!source)return null;
     const id=Number(source[0]);phucOaBasicFocus.skillId=id;
@@ -598,7 +597,6 @@ export function initialize(){
   const RIDE_FORCE_COOLDOWN=true;
   function rotateRideSkill(selector,family='ride'){
     const thanThu=family==='than_thu';
-    const order=thanThu?THAN_THU_SKILL_ORDER:MOUNT_SKILL_ORDER;
     const ids=thanThu?THAN_THU_SKILL_IDS:MOUNT_SKILL_IDS;
     const cursorKey=thanThu?'thanThuCursor':'rideCursor';
     const existing=[...(Array.isArray(selector?._rtt)?selector._rtt:[]),...(Array.isArray(selector?._wet)?selector._wet:[])].filter(row=>ids.has(Number(row?.[0])));
@@ -817,7 +815,7 @@ export function initialize(){
     if(now-adaptiveLanes.lastAt<adaptiveLanes.intervalMs)return;
     const elapsed=adaptiveLanes.lastAt?now-adaptiveLanes.lastAt:adaptiveLanes.intervalMs;
     adaptiveLanes.lastAt=now;
-    const obs=W.KVPV_SKILL_ASYNC_OBSERVER?.status?.()?.companionLanes;
+    const obs=(W.KVPV_SKILL_ASYNC_OBSERVER?.statusLite?.()??W.KVPV_SKILL_ASYNC_OBSERVER?.status?.())?.companionLanes;
     if(!obs||obs.enabled!==true){adaptiveLanes.lastReason='observer_unavailable';return;}
     updateSkillUcb(obs);
     const lanes=['pet','fuwa','ride','than_thu'],scores=Object.create(null);
@@ -892,10 +890,10 @@ __esmLocal10=playerSkill;
     else if(selector?._Net===4)mode=4;
     else if(selector?._Net===7)mode=5;
     const now=Date.now();
-    let id=-1,nextReady=null,nextReadyAt=null;
+    let id=-1,nextReady=null,nextReadyAt=null,pickedRow=null;
     if(!selector?._Cet)for(const row of ready){
       const readyAt=Number(row?.[1]);
-      if(readyAt<now){id=Number(row?.[0]);break;}
+      if(readyAt<now){id=Number(row?.[0]);pickedRow=row;break;}
       if(nextReady===null&&Number.isFinite(readyAt)&&readyAt<=now+tempo.readyWindowMs){nextReady=Number(row?.[0]);nextReadyAt=readyAt;}
     }
     if(id===-1&&common.length){
@@ -904,16 +902,16 @@ __esmLocal10=playerSkill;
         const exterior=prop(selector,'exterior');
         index=mode!==1||Number(exterior?.[5])>0?0:1;
         const row=common[index],readyAt=Number(row?.[1]);
-        if(row&&readyAt<now)id=Number(row[0]);
+        if(row&&readyAt<now){id=Number(row[0]);pickedRow=row;}
         else if(Number.isFinite(readyAt)&&readyAt<=now+tempo.readyWindowMs)return {id:Number(row?.[0]??-1),boundary:true,waitMs:Math.max(0,readyAt-now)};
       }else{
         index=(Number(selector?._Tet)+1)%common.length;
         if(mode===1&&index===0)index=Number(prop(selector,'exterior')?.[5])>0?0:1;
-        id=Number(common[index]?.[0]??-1);
+        id=Number(common[index]?.[0]??-1);pickedRow=common[index]??null;
       }
     }
     if(id===-1&&nextReady!==null)return {id:nextReady,boundary:true,waitMs:Math.max(0,nextReadyAt-now)};
-    const row=[...ready,...common].find(r=>Number(r?.[0])===id);
+    const row=pickedRow??ready.find(r=>Number(r?.[0])===id)??common.find(r=>Number(r?.[0])===id);
     const readyAt=Number(row?.[1]);
     const boundary=Number.isFinite(readyAt)&&readyAt>now&&readyAt<=now+tempo.readyWindowMs;
     return {id,boundary,waitMs:boundary?readyAt-now:null,forced:false};
@@ -1028,7 +1026,6 @@ __esmLocal15=onPlayerCast;
   // and special skills; only native readiness, animation and range admit casts.
   function dispatchNativeCompanions(role,target){
     if(S.dispatching)stackDiag.reentries++;
-    const master=component(role,'_Het');
     if(!S.enabled||S.dispatching||S.stackBlocked||!owned()||!(scope()||globalScope(role))||inRoad()||
       W._Ba?._rJ?._O$?.ins?.isDead===true||!live(role)||Number(prop(role,'type'))!==4||
       !live(target)||Number(prop(target,'type'))!==1||
@@ -1406,13 +1403,14 @@ __esmLocal19=unbind;
     bindCastSignal('ride',prop(role,'rideContext')??null);
     bindCastSignal('than_thu',prop(role,'rideContext')??null);
     bindCastSignal('mansion',mansionContext);
+    const inScope=scope()||globalScope(role);
     if(inRoad()&&owned()&&W._Ba?._rJ?._O$?.ins?.isDead!==true)dispatchRoad(role,component(role,'_Het')?.target);
-    else if(!withStatus&&(scope()||globalScope(role))&&owned())dispatchNativeCompanions(role,component(role,'_Het')?.target);
+    else if(!withStatus&&inScope&&owned())dispatchNativeCompanions(role,component(role,'_Het')?.target);
 
     if(S.stackBlocked){stampSyncReason();return withStatus?status():undefined;}
 
     if(!role){S.reason='waiting_player';stampSyncReason();}
-    else if(!scope()&&!globalScope(role)){S.reason='outside_supported_dungeons';stampSyncReason();}
+    else if(!inScope){S.reason='outside_supported_dungeons';stampSyncReason();}
 
     else if(!S.ride){S.reason='waiting_native_ride';stampSyncReason();}
 
@@ -1535,7 +1533,7 @@ __esmLocal20=sync;
     if(statusCache.value&&Number(W.__KVPV_PERF_GOVERNOR?.level)>=1&&Date.now()-statusCache.at<250)return statusCache.value;
     const value=statusImpl();statusCache={at:Date.now(),value};return value;
   }
-  function statusImpl(){const combat=component(S.ride,'_Het'),selector=component(S.ride,'_Eet');return {
+  function statusImpl(){return {
 
     appliedScopeKey,
     sources:{...S.sources},coverage:'global_verified_monster_target',farSupport:S.farSupport!==false,farSupportAllMaps:S.farSupport!==false,farSupportScopes:[...FAR_SUPPORT_SCOPES],farRingMapsMandatory:true,currentFarRing:farRingScope(),farSupportSkips:S.farSupportSkips,lastFarSupport:S.lastFarSupport,approach:{...approach,farRingHold:false},farRingHoldTargets:['player','ride'],approachMoves:{...S.approachMoves},approachReason:{...S.approachReason},approachDistance:{...S.approachDistance},approachFallbackUntil:{...S.approachFallbackUntil},lastApproach:S.lastApproach,nativeStackGuard:S.stackBlocked,stackRecoveries:S.stackRecoveries,stackRecoveredAt:S.stackRecoveredAt,stackRecovery:{enabled:stackRecovery.enabled,delayMs:stackRecovery.delayMs,reducedMs:stackRecovery.reducedMs,recoveries:stackRecovery.recoveries,reduced:Date.now()<Number(stackRecovery.reducedUntil||0)},stackDiag:{enabled:stackDiag.enabled,frames:stackDiag.frames,lastDepth:stackDiag.lastDepth,maxDepth:stackDiag.maxDepth,samples:stackDiag.samples,reentries:stackDiag.reentries,last:stackDiag.last?{...stackDiag.last,frames:stackDiag.last.frames.slice()}:null,events:stackDiag.events.map(e=>({...e,frames:e.frames.slice()}))},mansionAttempts:S.mansionAttempts,rideFollow:settings().rideFollow!==false,rideForced:S.sources.ride!==false,thanThuForced:S.sources.than_thu!==false,thanThuPresent:!!S.ride,mansionFollow:settings().mansionFollow===true,mansionForced:S.sources.mansion!==false,mansionPresent:!!S.mansion,mansionVisual:{...mansionVisual},mansionNativeRangeGate:S.farSupport!==true,enabled:S.enabled,actor,owned:owned(),scanTimerAlive:S.timer!==null,mode:'pet_fuwa_ride_than_thu_mansion_native_basic_and_skills',reason:S.reason,lastError:S.lastError,tempo:{...tempo},scanMs:tempo.scanMs,pollIntervalMs:S.timerMs,clientSkillCooldownMs:null,nativeAutoAttempts:S.nativeAutoAttempts,perCompanion:{...S.perCompanion},lastCompanion:S.lastCompanion,continuous:S.continuous,companionTurn:S.companionTurn,companionCursor:S.companionCursor,castRate:{...rate,effectiveMaxPerSec:effectiveMaxPerSec(),lanes:{...rate.lanes},laneCounts:{...rate.laneCounts}},adaptiveLanes:{enabled:adaptiveLanes.enabled,intervalMs:adaptiveLanes.intervalMs,lastAt:adaptiveLanes.lastAt,ticks:adaptiveLanes.ticks,lastReason:adaptiveLanes.lastReason,gaps:{...adaptiveLanes.gaps},bounds:{...adaptiveLanes.bounds},scores:{...adaptiveLanes.score},history:adaptiveLanes.history.map(h=>({...h,scores:{...h.scores},gaps:{...h.gaps}}))},skillUcb:{enabled:skillUcb.enabled,explore:SKILL_UCB.explore,pseudoCasts:SKILL_UCB.pseudoCasts,minCasts:SKILL_UCB.minCasts,lastReason:skillUcb.lastReason,scores:Object.fromEntries(Object.entries(skillUcb.score).map(([lane,row])=>[lane,{...row}])),casts:Object.fromEntries(Object.entries(skillUcb.casts).map(([lane,row])=>[lane,{...row}])),rank:Object.fromEntries(Object.entries(skillUcb.rank).map(([lane,row])=>[lane,row.map(r=>({...r}))]))},parallelLanes:true,nativeCooldownGate:S.continuous!==true,phucOaCursor:S.phucOaCursor,phucOaForceCooldown:PHUCOA_FORCE_COOLDOWN,hpGate:{...SKILL_PACKAGE.hpGate,holds:hpGateStats.holds,capReleases:hpGateStats.capReleases,lastReason:hpGateStats.lastReason},companionCooldown:{enabled:companionCooldown.enabled,scale:companionCooldown.scale,thanThuScale:companionCooldown.thanThuScale,lastAt:{...companionCooldown.lastAt},nativeDuration:{...companionCooldown.nativeDuration}},thanThuNoCooldown:thanThuNoCooldown.enabled,holyRelicSkills:{passive:[...HOLY_RELIC_SKILLS.passive],proc:[...HOLY_RELIC_SKILLS.proc]},phucOaFocus:{skillId:phucOaFocus.skillId,cooldownMs:phucOaFocus.cooldownMs,readyAt:phucOaFocus.readyAt,casts:phucOaFocus.casts},phucOaBasicFocus:{...phucOaBasicFocus,farRingUsesTienKy:true},petBasicFocus:{skillId:petBasicFocus.skillId,cooldownMs:petBasicFocus.cooldownMs,readyAt:petBasicFocus.readyAt,casts:petBasicFocus.casts},thanThuCursor:S.thanThuCursor,rideCursor:S.rideCursor,rideSkillCursor:S.rideCursor,thanThuSkillOrder:[...THAN_THU_SKILL_ORDER],rideSkillOrder:[...MOUNT_SKILL_ORDER],mountBasicSkillIds:[...MOUNT_BASIC_SKILL_ORDER],mountIllusionSkillIds:[...MOUNT_ILLUSION_SKILL_ORDER],rideForceCooldown:RIDE_FORCE_COOLDOWN,
@@ -1612,8 +1610,21 @@ __esmLocal24=stop;
       maThan:{enabled:packageRuntime.maThan},transform:{enabled:packageRuntime.transform},
       };
   }
+  // Drift only reads these fields; building the full companion status tree
+  // (adaptive lanes, skill UCB, stack diag) every 2s was pure overhead.
+  function driftSnapshot(){
+    return {sources:{...S.sources},tempo:{...tempo},castRate:{...rate},
+      approach:{...approach,farRingHold:false},
+      petBasicFocus:{skillId:petBasicFocus.skillId,cooldownMs:petBasicFocus.cooldownMs},
+      phucOaBasicFocus:{...phucOaBasicFocus,farRingUsesTienKy:true},
+      phucOaFocus:{skillId:phucOaFocus.skillId,cooldownMs:phucOaFocus.cooldownMs},
+      companionCooldown:{enabled:companionCooldown.enabled,scale:companionCooldown.scale,thanThuScale:companionCooldown.thanThuScale},
+      thanThuNoCooldown:thanThuNoCooldown.enabled,rideNoCooldown:rideNoCooldown.enabled,
+      farSupport:S.farSupport!==false,
+      holyRelicSkills:{passive:[...HOLY_RELIC_SKILLS.passive],proc:[...HOLY_RELIC_SKILLS.proc]}};
+  }
   function packageDrift(P=effectivePackage()){
-    const cc=W.KVPV_COMPANION_COMBAT?.status?.()??null,th=W.KVPV_SKILL_PACKAGE_PLAYER?.status?.(false)??null,far=W.KVPV_FAR_SCOPE?.status?.()??null;
+    const cc=driftSnapshot(),th=(W.KVPV_SKILL_PACKAGE_PLAYER?.statusLite?.()??W.KVPV_SKILL_PACKAGE_PLAYER?.status?.(false))??null,far=W.KVPV_FAR_SCOPE?.status?.()??null;
     const maThanDrift=()=>{const s=W.KVPV_TQ_MA_THAN?.status?.();return s?s.enabled!==P.maThan.enabled:false;};
     // TRANSFORM10.status() builds matchedSkills(), skillCoordinators() and a
     // native transformed() probe: measured 1.125 ms per call, the single most
@@ -1677,7 +1688,7 @@ __esmLocal24=stop;
         // hitRotate must be OFF (see applySkillPackage): it is inert in the tower
         // and it switches off the damage-per-attempt ranking elsewhere.
         th.hitRotate?.enabled===true||
-        (()=>{const c=W.KVPV_COMBO_POLICY?.status?.();return c?Number(c.cadence)!==P.tuyetHoc.weave:false;})()||
+        (()=>{const c=(W.KVPV_COMBO_POLICY?.statusLite?.()??W.KVPV_COMBO_POLICY?.status?.());return c?Number(c.cadence)!==P.tuyetHoc.weave:false;})()||
         // The package owns BOTH halves: the real-cooldown gate and the
         // bounded reject backoff. Checked every apply.
         ((W.KVPV_TH_COOLDOWN_ZERO===true)!==P.tuyetHoc.cooldownZero||Number(W.KVPV_TH_REJECT_BACKOFF_MS)!==P.tuyetHoc.rejectBackoffMs))||!thFiveOk):false
@@ -1743,7 +1754,7 @@ __esmLocal24=stop;
       // these are fallback orders, the native rows remain authoritative.
       W.KVPV_COMBO_POLICY?.configure?.({cadence:P.tuyetHoc.weave,
         basicOrder:P.rotation.basicIds.slice(),thOrder:P.rotation.thIds.slice()});
-      if(P.tuyetHoc.priority&&th?.status?.(false)?.tianQuanFiveBasics?.enabled!==true)th?.setTianQuanFiveBasics?.(true,0);
+      if(P.tuyetHoc.priority&&(th?.statusLite?.()??th?.status?.(false))?.tianQuanFiveBasics?.enabled!==true)th?.setTianQuanFiveBasics?.(true,0);
       th?.setTianQuanTuyetHoc?.(true);
       th?.setTianQuanTuyetHocVisualSpeed?.(P.tuyetHoc.visualSpeed);
       th?.setTianQuanBasicVisualSpeed?.(P.tuyetHoc.basicVisualSpeed);
@@ -1852,7 +1863,7 @@ __esmLocal24=stop;
     // five-basics profile resets its ready/cursor state and can drop the first
     // cast after an otherwise clean recovery. Only rebuild when it is not
     // already in the package's zero-wait state.
-    const five=th.status?.(false)?.tianQuanFiveBasics;
+    const five=(th.statusLite?.()??th.status?.(false))?.tianQuanFiveBasics;
     const fiveReady=five?.enabled===true&&five.waitClientMs===0;
     const profile=fiveReady?five:th.setTianQuanFiveBasics?.(true,0);
     if(profile?.available===false||profile?.enabled===false)
@@ -1874,7 +1885,7 @@ __esmLocal24=stop;
     th.setBurst?.(false);
     // A manual console opt-in must survive floor/map handoffs. Automatic
     // installers still disarm burst explicitly; package apply never arms it.
-    if(W.KVPV_COMBO_POLICY?.status?.()?.burst30s?.manual!==true){
+    if((W.KVPV_COMBO_POLICY?.statusLite?.()??W.KVPV_COMBO_POLICY?.status?.())?.burst30s?.manual!==true){
       try{W.KVPV_COMBO_POLICY?.configure?.({burst:{enabled:false}});}catch(_){__getKVPV4()?.diagnostics?.record?.(_);}
     }
     applySkillPackage();

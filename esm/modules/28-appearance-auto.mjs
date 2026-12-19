@@ -598,7 +598,7 @@ __esmLocal107=takeover;
 
   function safe(){if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return false;
 
-    const q=__getKVPV3()?.quickState?.(),lease=W.KVPV?.core?.scene?.status?.();
+    const q=__getKVPV3()?.quickState?.(),lease=(W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.());
 
     if(owned()&&W._Ba?._rJ?._O$?.ins?.isDead!==true&&q?.running===true&&__getKVPV6()?.independent===true&&
 
@@ -608,7 +608,7 @@ __esmLocal107=takeover;
 
       W._Ba?._$a?._yo?.ins?.isInMission!==true&&(!q?.job||['rảnh','ranh'].includes(q.job))&&!lease?.owner&&
 
-      !__getKVPV5()?.status?.(false)?.running&&(__getKVPV6()?.independent===true||
+      !(__getKVPV5()?.statusLite?.()??__getKVPV5()?.status?.(false))?.running&&(__getKVPV6()?.independent===true||
 
       !__getKVPV1()?.status?.()?.busy&&!__getKVPV4()?.status?.()?.pending);
 

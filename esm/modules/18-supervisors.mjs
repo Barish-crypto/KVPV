@@ -351,9 +351,9 @@ __esmLocal11=eventScan;
 
   function combatScan(t){
 
-    const hit=__getKVPV1()?.status?.(false);
+    const hit=(__getKVPV1()?.statusLite?.()??__getKVPV1()?.status?.(false));
 
-    const poll=__getKVPV2()?.status?.(false);
+    const poll=(__getKVPV2()?.statusLite?.()??__getKVPV2()?.status?.(false));
 
     state.combat={running:hit?.running===true,phase:hit?.phase||'off',
 
@@ -381,7 +381,7 @@ __esmLocal18=combatScan;
 
   function towerScan(t){
 
-    const tower=__getKVPV3()?.status?.(false);
+    const tower=(__getKVPV3()?.statusLite?.()??__getKVPV3()?.status?.(false));
 
     if(!tower?.active){state.tower={active:false,phase:'',floor:null,phaseSince:0,
 
@@ -651,13 +651,13 @@ __esmLocal36=note;
 
     S.scans++;
 
-    const hr=obtain(__captureESMFunction((__esmLocal39=(()=>__getKVPV1()?.status?.(false))),""));
+    const hr=obtain(__captureESMFunction((__esmLocal39=(()=>(__getKVPV1()?.statusLite?.()??__getKVPV1()?.status?.(false)))),""));
 
     S.combat={running:hr?.running===true,phase:hr?.phase||'off',
 
       stallRecoveries:hr?.stallRecoveries??0,stallsInRow:hr?.consecutiveStallCycles??0};
 
-    const tower=obtain(__captureESMFunction((__esmLocal40=(()=>__getKVPV3()?.status?.(false))),""));
+    const tower=obtain(__captureESMFunction((__esmLocal40=(()=>(__getKVPV3()?.statusLite?.()??__getKVPV3()?.status?.(false)))),""));
 
     if(!tower?.active){
 
@@ -725,7 +725,7 @@ __esmLocal36=note;
 
        W.KVPV?.combat?.config?.autoArm!==false && !S.combat.running){
 
-      const poll=obtain(__captureESMFunction((__esmLocal41=(()=>__getKVPV2()?.status?.(false))),""));
+      const poll=obtain(__captureESMFunction((__esmLocal41=(()=>(__getKVPV2()?.statusLite?.()??__getKVPV2()?.status?.(false)))),""));
 
       if(poll?.enabled===true && poll?.timerActive===true &&
 

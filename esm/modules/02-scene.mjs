@@ -570,9 +570,23 @@ export function initialize(){
     try{const cfg=W._ft?._po?.ins?.getCfgById?.(Number(map));
       return typeof cfg?.[1]==='string'?cfg[1]:null;}catch(_){return null;}
   }
+  // Scene config is static: cache the verdict per map id instead of
+  // re-normalizing the scene name on every rqEtScene/swpCpy check.
+  const noTouchSceneCache=new Map();
   function noTouchScene(map){
     const id=Number(map);if(!Number.isSafeInteger(id)||id<=0)
       return {blocked:false,map:id||null,name:null,system:null,reason:'exit_or_invalid'};
+    const hit=noTouchSceneCache.get(id);
+    if(hit)return hit;
+    const verdict=noTouchSceneUncached(id);
+    // Unknown-name verdicts may become known once config loads; never cache.
+    if(verdict.reason!=='scene_cfg_name_unknown'){
+      if(noTouchSceneCache.size>=256)noTouchSceneCache.delete(noTouchSceneCache.keys().next().value);
+      noTouchSceneCache.set(id,verdict);
+    }
+    return verdict;
+  }
+  function noTouchSceneUncached(id){
     const byId=NO_TOUCH_MAPS.get(id);
     if(byId)return {blocked:true,map:id,name:sceneCfgName(id),system:byId,
       reason:'no_touch_scene_'+byId,via:'map_id'};
@@ -1078,7 +1092,7 @@ export function initialize(){
       const throttleMs=bossless?BOSSLESS_MS:STALL_RELOAD_MS;
       // Never relogin while a fight is live: the exit watchdog can report a
       // swallowed request one tick before the owner reaches FIGHT.
-      const hr=W.KVPV_HITRUN1?.status?.(false);
+      const hr=W.KVPV_HITRUN1?.statusLite?.()??W.KVPV_HITRUN1?.status?.(false);
       if(hr?.running===true&&hr.phase==='FIGHT')return {ok:false,reason:'combat_active'};
       const main=W.Main?.instance;
       if(!main||typeof main.reloginHandler!=='function')return {ok:false,reason:'no_relogin_api'};
@@ -1132,7 +1146,7 @@ __esmLocal3=dailyJob;
 
   function hitrunRunning(){
 
-    try{return __getKVPV5()?.status?.(false)?.running===true;}
+    try{return (__getKVPV5()?.statusLite?.()??__getKVPV5()?.status?.(false))?.running===true;}
 
     catch(_){return false;}
 
@@ -1171,10 +1185,9 @@ __esmLocal6=lease;
 
 
   function yieldStageForCombat(){
-
-    const l=lease(),scope=__getKVPV4()?.status?.();
+    // Disabled: combat never preempts a stage lease here. The old body
+    // still probed FAR_SCOPE status on every conflict() call for nothing.
     return false;
-
   }
 __esmLocal7=yieldStageForCombat;
 
@@ -1199,12 +1212,12 @@ __esmLocal8=log;
   function eightEntryReady(who,tag){
     if(who!=='combat'||tag!=='thien-the-8-tang')return false;
     try{
-      const d=__getKVPV3()?.status?.();
+      const d=(__getKVPV3()?.statusLite?.()??__getKVPV3()?.status?.());
       return d?.enabled===true&&d?.scheduled===true&&d?.open===true&&
         d?.unlocked===true&&d?.cooldownReady===true&&
         d?.inside===false&&d?.doneToday!==true&&
         W._Ba?._$a?.SceneUtil?.isCommonScene===true&&
-        __getKVPV2()?.status?.()?.inFlight!==true;
+        (__getKVPV2()?.statusLite?.()??__getKVPV2()?.status?.())?.inFlight!==true;
     }catch(_){return false;}
   }
 __esmLocal9=eightEntryReady;
@@ -1261,7 +1274,7 @@ __esmLocal9=eightEntryReady;
 
       if(j&&!farTower)return 'daily job '+j;
 
-      const controlledStage=(__getKVPV4()??__getKVPV7())?.inside?.()===true&&!!__getKVPV6()?.status?.(false)?.pendingTianQuanMode;
+      const controlledStage=(__getKVPV4()??__getKVPV7())?.inside?.()===true&&!!(__getKVPV6()?.statusLite?.()??__getKVPV6()?.status?.(false))?.pendingTianQuanMode;
 
       // stageState().inside already excludes common scenes, so in a common map
       // only a leftover native auto flag can satisfy this check. TQ auto-entry
@@ -1355,6 +1368,11 @@ const l=lease(),stage=stageState();return {
 
       canCombat:!conflict('combat'),canDaily:!conflict('daily'),canStage:!conflict('stage'),
       combatDispatch:combatDispatcher.status(),stageOwnership:stageOwnership.status()};},
+
+    // Gate probes only need owner/tag; full status() runs conflict() three
+    // times (timeline reservation + far-scope each).
+    statusLite(){const l=lease();return {owner:l?.who||null,tag:l?.tag||null,
+      ttlMs:l?Math.max(0,l.until-now()):0,stage:stageState()};},
 
     history:__captureESMFunction((__esmLocal17=(()=>state.history.slice())),"history")
 

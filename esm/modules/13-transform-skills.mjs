@@ -199,7 +199,7 @@ __esmLocal12=cast;
       if(chargedConsumed){activationReason='already_requested_this_charge';return;}
 
       const who=W._Ba?._rJ?._O$?.ins,role=W._C?._Ba?.instance?.getRole?.(Number(actor)),combat=role?.getComponent?.(W._d?._Yct?._Het),id=Number(W._C?._Mn?._Cn?.currentID),type=Number(W._ft?._po?.ins?.getCfgById?.(id)?.[7]),pvp=coordinatedPvp(),target=combat?.target,targetType=Number(target?.property?.get?.('type'));
-      const maThan=__getKVPV14()?.status?.();
+      const maThan=__getKVPV14()?.statusLite?.()??__getKVPV14()?.status?.();
       if(maThan?.enabled===true&&maThan.scope===true){activationReason='delegated_ma_than_transform';return;}
 
       // No scene-specific clause here any more. The old guard skipped the
@@ -251,7 +251,7 @@ __esmLocal13=activate;
 
       activate();
 
-      if(enabled&&transformed()&&(__getKVPV3()??__getKVPV8())?.inside?.()===true&&__getKVPV6()?.status?.(false)?.running)__getKVPV6().sync();
+      if(enabled&&transformed()&&(__getKVPV3()??__getKVPV8())?.inside?.()===true&&(__getKVPV6()?.statusLite?.()??__getKVPV6()?.status?.(false))?.running)__getKVPV6().sync();
 
     })),""),100);
 

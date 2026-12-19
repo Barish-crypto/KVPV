@@ -133,7 +133,6 @@ const KEY_BRIDGE=`(() => {
 })()`;
 
 function injection(full,build){return `(() => { const before=${probe};if(!before.ready)return before;\n${full}\nif(!window.KVPV_V1)throw Error('FULL did not install');window.__KVPV_LIVE_BUILD=${JSON.stringify(build)};return {ready:true,loaded:window.__KVPV_LIVE_BUILD};})()\n//# sourceURL=KVPV_LIVE_FULL.js`;}
-function sameModuleSet(left,right){if(!Array.isArray(left)||!Array.isArray(right)||left.length!==right.length)return false;const a=[...left].sort(),b=[...right].sort();return a.every((name,index)=>name===b[index]);}
 
 class GameBridge{
 
@@ -342,7 +341,7 @@ class GameBridge{
   /* Per-tab visibility: which build each actor context is actually running. */
   statusBuilds(){
     const now=Date.now(),out=[],seen=new Set();
-    for(const [key,record]of this.contextBuilds){
+    for(const [,record]of this.contextBuilds){
       if(now-record.at>heartbeatLeaseMs)continue;
       const id=record.actor+'|'+record.build;
       if(seen.has(id))continue;
@@ -470,13 +469,11 @@ class GameBridge{
     const ordered=[...this.contexts.values()]
       .filter(c=>allowed.has(c.auxData?.frameId))
       .sort((a,b)=>(this.contextActors.has(b.sessionId+'/'+b.id)?1:0)-(this.contextActors.has(a.sessionId+'/'+a.id)?1:0));
-    let launched=0;
     for(const context of ordered){
       const key=context.sessionId+'/'+context.id;
       activeContexts.add(key);
       if(Date.now()<(this.nextProbeAt.get(key)||0))continue;
       if(this.inFlight.has(key))continue;
-      launched++;
       const task=this.scanContext(context,key,payload,desktopControls,stamp);
       this.inFlight.set(key,task);
       const clear=()=>{if(this.inFlight.get(key)===task)this.inFlight.delete(key);};

@@ -54,7 +54,7 @@ export function initialize(){
    S.reason='waiting_exit_ack_no_retry';return;
   }
 
-  const daily=__getKVPV1()?.quickState?.(),lease=W.KVPV?.core?.scene?.status?.();
+  const daily=__getKVPV1()?.quickState?.(),lease=(W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.());
 
   if(daily?.running!==true||!['rảnh','ranh'].includes(daily?.job)||lease?.owner||__getKVPV0()?.priority?.()){S.key=null;S.reason='existing_owner_preserved';return;}
 

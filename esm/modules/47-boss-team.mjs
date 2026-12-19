@@ -92,7 +92,7 @@ export function initialize(){
 
  const rows=__captureESMFunction((__esmLocal7=(()=>Array.isArray(model()?.teamPlayerData)?model().teamPlayerData.filter(__captureESMFunction((__esmLocal8=(row=>/^[1-9]\d{4,24}$/.test(String(row?.[0]??'')))),"")):[])),"rows");
 
- function localRole(){const explicit=String(W.KVPV_DESKTOP_CONTROL?.status?.()?.companionRole??'').toLowerCase();if(explicit==='main'||explicit==='clone')return explicit;
+ function localRole(){const explicit=String((W.KVPV_DESKTOP_CONTROL?.statusLite?.()??W.KVPV_DESKTOP_CONTROL?.status?.())?.companionRole??'').toLowerCase();if(explicit==='main'||explicit==='clone')return explicit;
   const main=String(__getKVPV1()?.config?.tinhThanMainId??'').trim(),clone=String(__getKVPV1()?.config?.tinhThanCloneId??'').trim();
   return actor===main?'main':actor===clone?'clone':'';}
 
@@ -140,11 +140,11 @@ __esmLocal11=eligible;
   if(W.KVPV?.core?.scene?.acquire?.('combat','boss-private-invite')!==true)return false;
   W.KVPV?.core?.scene?.renew?.('combat');
 
-  if(!S.saved)S.saved={stage:W._Ba?._Co?._Mo?.ins?.auto===true,armed:__getKVPV6()?.status?.(false)?.autoMaintain===true};
+  if(!S.saved)S.saved={stage:W._Ba?._Co?._Mo?.ins?.auto===true,armed:(__getKVPV6()?.statusLite?.()??__getKVPV6()?.status?.(false))?.autoMaintain===true};
 
   const st=W._Ba?._Co?._Mo?.ins;if(st)W.KVPV_STAGE_AUTO?.request?.(st,'47-boss-team',false,{priority:80,ttlMs:180000});
 
-  if(__getKVPV5()?.status?.(false)?.running||__getKVPV6()?.status?.(false)?.autoMaintain)__getKVPV6()?.stop?.('priority_private_boss_invitation');
+  if((__getKVPV5()?.statusLite?.()??__getKVPV5()?.status?.(false))?.running||(__getKVPV6()?.statusLite?.()??__getKVPV6()?.status?.(false))?.autoMaintain)__getKVPV6()?.stop?.('priority_private_boss_invitation');
   return true;
  }
 __esmLocal12=hold;
@@ -167,9 +167,9 @@ __esmLocal13=restore;
   if(S.pending){const p=S.pending,started=Number(p.at||0); // TTL from invitation time; join retries must not renew it
    if(started>0&&Date.now()-started>PENDING_TTL_MS){
     S.locks.delete('accept/'+p.map+'/'+p.level+'/'+p.line+'/'+p.team);
-    S.pending=null;if(W.KVPV?.core?.scene?.status?.()?.tag==='boss-private-invite')W.KVPV.core.scene.release?.('combat');
+    S.pending=null;if((W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.())?.tag==='boss-private-invite')W.KVPV.core.scene.release?.('combat');
     S.reason='private_boss_invitation_expired';restore();
-    if(W.KVPV_TQ_AUTO_CONTROL?.status?.()?.requested===true&&!__getKVPV3()?.hold?.()){
+    if((W.KVPV_TQ_AUTO_CONTROL?.statusLite?.()??W.KVPV_TQ_AUTO_CONTROL?.status?.())?.requested===true&&!__getKVPV3()?.hold?.()){
      const st=W._Ba?._Co?._Mo?.ins;if(st)W.KVPV_STAGE_AUTO?.release?.('47-boss-team',st,true);__getKVPV6()?.armTianQuan?.();}
     return;}}
 
@@ -233,7 +233,7 @@ __esmLocal13=restore;
 
    const p=S.pending,atBoss=scene()===(p.map===2711?55:34),joined=atBoss&&ids.includes(actor)&&ids.includes(p.leader)&&Number(m.curmapidScene)===p.map&&Number(m.curMapLvScene)===p.level&&Number(m.curlineScene)===p.line;
 
-   if(joined){S.locks.delete('accept/'+p.map+'/'+p.level+'/'+p.line+'/'+p.team);S.pending=null;if(W.KVPV?.core?.scene?.status?.()?.tag==='boss-private-invite')W.KVPV.core.scene.release?.('combat');S.reason='private_boss_team_join_confirmed';return;}
+   if(joined){S.locks.delete('accept/'+p.map+'/'+p.level+'/'+p.line+'/'+p.team);S.pending=null;if((W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.())?.tag==='boss-private-invite')W.KVPV.core.scene.release?.('combat');S.reason='private_boss_team_join_confirmed';return;}
 
    if(!hold()){S.reason='combat_scene_lease_denied';return;}if(data.length&&!ids.includes(p.leader)){
 
@@ -293,7 +293,7 @@ __esmLocal13=restore;
 __esmLocal14=tick;
 
 
- function stop(reason='manual'){S.enabled=false;if(reason!=='reload'&&W.KVPV?.core?.scene?.status?.()?.tag==='boss-private-invite')W.KVPV.core.scene.release?.('combat');if(S.timer!==null)(__getKVPV8()?.timers?.clearInterval??W.clearInterval)(S.timer);if(reason!=='reload')restore();}
+ function stop(reason='manual'){S.enabled=false;if(reason!=='reload'&&(W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.())?.tag==='boss-private-invite')W.KVPV.core.scene.release?.('combat');if(S.timer!==null)(__getKVPV8()?.timers?.clearInterval??W.clearInterval)(S.timer);if(reason!=='reload')restore();}
 __esmLocal21=stop;
 
 

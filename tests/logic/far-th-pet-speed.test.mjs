@@ -20,6 +20,6 @@ test('speed + pet approach in far ring',()=>{
   assert.match(s50,/visualSpeed:99,basicVisualSpeed:99/);
   assert.doesNotMatch(s50,/far_ring_hold/);
   assert.match(s50,/castAt-20/,'pet stops inside cast range, not at boss centre');
-  assert.match(s50,/status\?\.\(false\)\?\.tianQuanFiveBasics/,'five-basics read from status, not API object');
+  assert.match(s50,/statusLite\?\.\(\)\?\?th\.status\?\.\(false\)\)\?\.tianQuanFiveBasics/,'five-basics read from status, not API object');
   assert.match(s08,/KVPV_FAR_ASK_GAP_MS\?\?10/);
 });

@@ -85,7 +85,7 @@ export function initialize(){
  const honorInside=__captureESMFunction((__esmLocal6=(()=>own()&&map()===2162&&entryMap()===2162&&Number(W._Ba?._$a?.SceneUtil?.curScene)===42&&W._Ba?._$a?.SceneUtil?.isCommonScene===false)),"honorInside");
  const territoryInside=__captureESMFunction((__esmLocal7=(()=>own()&&map()===2164&&entryMap()===2164&&Number(W._Ba?._$a?.SceneUtil?.curScene)===44&&W._Ba?._$a?.SceneUtil?.isCommonScene===false)),"territoryInside");
  const eightInside=__captureESMFunction((__esmLocal8=(()=>{if(!own()||map()!==7101||entryMap()!==7101||Number(W._Ba?._$a?.SceneUtil?.curScene)!==71||W._Ba?._$a?.SceneUtil?.isCommonScene!==false)return false;
-  const event=__getKVPV0()?.status?.(),lease=W.KVPV?.core?.scene?.status?.();return event?.enabled===true&&event?.phase==='FIGHTING'&&event?.inside===true&&lease?.owner==='combat'&&lease?.tag==='thien-the-8-tang';})),"eightInside");
+  const event=__getKVPV0()?.status?.(),lease=(W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.());return event?.enabled===true&&event?.phase==='FIGHTING'&&event?.inside===true&&lease?.owner==='combat'&&lease?.tag==='thien-the-8-tang';})),"eightInside");
  const siegeInside=__captureESMFunction((__esmLocal9=(()=>{const m=map();if(!own()||![3101,3102].includes(m)||entryMap()!==m||W._Ba?._$a?.SceneUtil?.isCommonScene!==false)return false;
   if(Date.now()>=siegeCheckAt){siegeCheckAt=Date.now()+500;try{const row=__getKVPV1()?.status?.(false)?.rows?.find(__captureESMFunction((__esmLocal10=(x=>x.key==='sa_thanh')),""));siegeReady=row?.ready===true&&row?.active===true&&[1,2].includes(Number(row?.phase));}catch(_){siegeReady=false;}}
   return siegeReady;})),"siegeInside");
@@ -208,9 +208,15 @@ __esmLocal21=attachCombat;
   const travel=d-C.stopDistance;mover.moveTo(Math.round(p.x+dx/d*travel),Math.round(p.y+dy/d*travel));S.lastMoveAt=Date.now();S.moves++;S.reason='moving_toward_native_target';}
 __esmLocal23=approach;
 
+ // Outside combo scope there is nothing to cast; poll slow like 71/84
+ // instead of waking every 16ms for the whole session.
+ function scheduleTick(ms){if(S.timer===null){S.pollMs=ms;S.timer=(__getKVPV3()?.timers?.setInterval??W.setInterval)(tick,ms);return;}
+  if(S.pollMs===ms)return;const clear=__getKVPV3()?.timers?.clearInterval??W.clearInterval;clear(S.timer);S.pollMs=ms;
+  S.timer=(__getKVPV3()?.timers?.setInterval??W.setInterval)(tick,ms);}
  function tick(){try{
   const territory=territoryInside();
-  if(!C.enabled||(!inside()&&!territory)||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){detachAdaptiveTarget();restoreHook('selector');restoreHook('combat');restoreMove();if(C.enabled)S.reason=inside()||territory?'user_interaction':'outside_combo_scope';return;}
+  if(!C.enabled||(!inside()&&!territory)||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){detachAdaptiveTarget();restoreHook('selector');restoreHook('combat');restoreMove();scheduleTick(100);if(C.enabled)S.reason=inside()||territory?'user_interaction':'outside_combo_scope';return;}
+  scheduleTick(C.pollMs);
   const self=role();if(!self){restoreMove();S.reason='waiting_player_component';return;}const combat=component(self,'_Het'),selector=component(self,'_Eet'),target=combat?.target;
   if(territory){
    restoreHook('selector');restoreHook('combat');
@@ -243,11 +249,11 @@ __esmLocal23=approach;
   }catch(e){S.lastError=String(e?.message??e);S.reason='error';}}
 __esmLocal24=tick;
 
- function start(){if(!own()){S.reason='waiting_actor';return status();}C.enabled=true;if(S.timer===null)S.timer=(__getKVPV3()?.timers?.setInterval??W.setInterval)(tick,C.pollMs);tick();return status();}
+ function start(){if(!own()){S.reason='waiting_actor';return status();}C.enabled=true;scheduleTick(C.pollMs);tick();return status();}
 __esmLocal26=start;
 
  function setAdaptiveRanking(enabled=true){adaptive.enabled=!!enabled;if(!adaptive.enabled)detachAdaptiveTarget();else syncAdaptiveTarget(component(role(),'_Het')?.target);return adaptiveStatus();}
- function stop(reason='manual'){C.enabled=false;detachAdaptiveTarget();if(S.timer!==null)(__getKVPV3()?.timers?.clearInterval??W.clearInterval)(S.timer);S.timer=null;restoreHook('selector');restoreHook('combat');restoreMove();S.reason=reason;return status();}
+ function stop(reason='manual'){C.enabled=false;detachAdaptiveTarget();if(S.timer!==null)(__getKVPV3()?.timers?.clearInterval??W.clearInterval)(S.timer);S.timer=null;S.pollMs=null;restoreHook('selector');restoreHook('combat');restoreMove();S.reason=reason;return status();}
 __esmLocal27=stop;
 
  function status(){const self=role(),combat=component(self,'_Het'),target=combat?.target;return {enabled:C.enabled,inside:inside()||territoryInside(),scope:territoryInside()?'LANH_DIA':honorInside()?'VINH_DU':siegeInside()?'SA_THANH':eightInside()?'THIEN_THE_8_TANG':peakInside()?'TRANH_BA_DINH_CAO':'OTHER',movementOnly:territoryInside(),map:map(),scene:Number(W._Ba?._$a?.SceneUtil?.curScene),skills:[8001,8002,8003,8004,8005,8007,8008,8009,8006,1001,1002,1003,1004,1005,1006,1007,1008],tuyetHoc:true,normalOnlyHook:hookLive('combat'),filteredSelections:S.filteredSelections,blockedNonBasic:S.blockedNonBasic,casts:S.casts,lastSkill:S.lastSkill,adaptiveCombo:adaptiveStatus(),moves:S.moves,moveFactor:C.moveFactor,stopDistance:C.stopDistance,maxChaseDistance:C.maxChaseDistance,castGapMs:C.castGapMs,movement:S.movement,targetType:target?.property?.get?.('type')??null,targetId:String(target?.id??''),nativeCooldownPreserved:true,nativeRangePreserved:true,reason:S.reason,lastError:S.lastError};}

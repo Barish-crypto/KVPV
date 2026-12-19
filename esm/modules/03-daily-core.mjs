@@ -2186,7 +2186,7 @@ __esmLocal84=followDaoTri;
       }
       case 'tu_la':return !!(C.enableTuLa && tuLaDay());
       case 'dao_nguyen':return !!C.enableDaoTri;
-      case 'thien_the':{const e=window.KVPV_EIGHT_FLOOR?.status?.();return !!(C.enableThienThe!==false&&e&&e.scheduled&&e.open&&e.unlocked&&!e.doneToday&&!e.passed);}
+      case 'thien_the':{const e=(window.KVPV_EIGHT_FLOOR?.statusLite?.()??window.KVPV_EIGHT_FLOOR?.status?.());return !!(C.enableThienThe!==false&&e&&e.scheduled&&e.open&&e.unlocked&&!e.doneToday&&!e.passed);}
       default:return true;
     }
   })),"timelineReadiness");
@@ -2404,6 +2404,10 @@ __esmLocal103=tienTonRecord;
   function tienTonHook(obj,key,label) {
     if (!obj || typeof obj[key]!=='function')return;
     const original=obj[key];
+    // 03 and 04 both install this trace, and a reload creates a fresh
+    // closure: without a chain marker each install wraps the previous
+    // wrapper and every UI.open records N times.
+    for(let f=original;f;f=f.__KVPV_ORIGINAL)if(f.__KVPV_TIEN_TON_HOOK===label)return;
     function wrapped(...args) {
       try {tienTonRecord(label,args);} catch(e) {
         console.warn('[TIÊN TÔN] Không ghi được thao tác:',e);
@@ -2411,6 +2415,7 @@ __esmLocal103=tienTonRecord;
       return original.apply(this,args);
     }
 __esmLocal106=wrapped;
+    wrapped.__KVPV_ORIGINAL=original;wrapped.__KVPV_TIEN_TON_HOOK=label;
 
     try {
       obj[key]=wrapped;
@@ -4375,7 +4380,7 @@ __esmLocal241=redDotTick;
         case 'thien_the': {
           // Module 14 owns entry (rqEtScene 7101) but requires daily idle;
           // hold untimed daily work while its window is server-open.
-          const e=window.KVPV_EIGHT_FLOOR?.status?.();
+          const e=(window.KVPV_EIGHT_FLOOR?.statusLite?.()??window.KVPV_EIGHT_FLOOR?.status?.());
           if(C.enableThienThe!==false&&e?.scheduled&&e?.open&&e?.unlocked&&!e?.doneToday&&!e?.passed)return true;
           break;
         }

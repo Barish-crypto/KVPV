@@ -75,7 +75,7 @@ __esmLocal3=stop;
    S.cycles++;
    // All native casts remain under exactly one existing combat coordinator.
    // Never call native combat() from an observer or secondary module.
-   const mode=__getKVPV2()?.status?.(false);
+   const mode=(__getKVPV2()?.statusLite?.()??__getKVPV2()?.status?.(false));
    if(mode?.mode==='OFF')S.reason='waiting_native_mode';
    else S.reason='native_single_owner_'+String(mode?.mode??'unknown');
  }

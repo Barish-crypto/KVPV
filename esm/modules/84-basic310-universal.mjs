@@ -76,11 +76,11 @@ function priority(){
  if(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(String(far?.physical??''))||(far?.inside===true&&['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(String(far?.kind??''))))return 'far_ring_owner';
  const q=__getKVPV3()?.quickState?.();
  if(q?.running===true&&!['idle','rảnh','ranh',''].includes(String(q?.job??'').toLowerCase()))return 'daily_job';
- if(__getKVPV8()?.status?.(false)?.running===true||__getKVPV6()?.status?.(false)?.running===true)return 'boss_owner';
+ if((__getKVPV8()?.statusLite?.()??__getKVPV8()?.status?.(false))?.running===true||(__getKVPV6()?.statusLite?.()??__getKVPV6()?.status?.(false))?.running===true)return 'boss_owner';
  if(W.KVPV_SKILL_PACKAGE_PLAYER_RUNNING===true)return 'mode_owner';
- const mode=__getKVPV7()?.status?.(false)?.mode;
+ const mode=(__getKVPV7()?.statusLite?.()??__getKVPV7()?.status?.(false))?.mode;
  if(mode&&mode!=='OFF')return 'mode_owner';
- const lease=W.KVPV?.core?.scene?.status?.();
+ const lease=(W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.());
  if(lease?.owner)return 'scene_lease';
  const beast=__getKVPV1()?.status?.();
  if(beast?.phase==='ACTIVE'||beast?.phase==='ENTERING')return 'beast_task';
@@ -150,7 +150,7 @@ function tick(){try{
   // another sender owns movement (ring recovery, keeper, orbit, visual boots).
   if(W.KVPV?.core?.scene?.combat?.claim?.('84-basic310-universal',50,'movement')!==true){S.reason='movement_dispatch_wait';return;}
   // The active orbit owns the ring path; let it walk the character back in.
-  if(W.KVPV_MOVE_ATTACK?.status?.()?.owner!==true)W.KVPV_MOVE_ATTACK?.owner?.(true,310);
+  if((W.KVPV_MOVE_ATTACK?.statusLite?.()??W.KVPV_MOVE_ATTACK?.status?.())?.owner!==true)W.KVPV_MOVE_ATTACK?.owner?.(true,310);
   if(W.KVPV_MOVE_ATTACK?.orbitActive?.()!==true&&typeof mover?.moveTo==='function'&&Date.now()-S.lastMoveAt>=800&&mover.running?.()!==true){
    const x=b.x+(a.x-b.x)*310/d,y=b.y+(a.y-b.y)*310/d;
    if(Number.isFinite(x)&&Number.isFinite(y)){mover.moveTo(x,y);S.moves++;S.lastMoveAt=Date.now();}

@@ -1433,7 +1433,19 @@ if(descriptor.set)descriptor.set(value);else base=value;}});}
 
   const selectedBasic=__captureESMFunction((__esmLocal92=(id=>tqFive?.active()?tqFive.ids().includes(Number(id)):!excludedBasics.has(Number(id))&&(!mixed.primary||!mixed.rotation.length||mixed.rotation.includes(Number(id))))),"selectedBasic");
 
-  function learnedBasics(){const s=role().s;return [...new Set([...(s?._rtt??[]),...(s?._wet??[])].map(__captureESMFunction((__esmLocal94=(r=>Number(r?.[0]))),"")).filter(__captureESMFunction((__esmLocal95=(id=>isBasic(id)&&(tqFive?.active()||!excludedBasics.has(id)))),"")))].sort(__captureESMFunction((__esmLocal96=((a,b)=>a-b)),""));}
+  let learnedBasicsCache=null,learnedBasicsSig='';
+  function learnedBasics(){
+    const s=role().s,active=s?._rtt??[],common=s?._wet??[];
+    // basicRotation()/primaryBasicId() rebuild this every ask from the same
+    // native rows; the result only depends on the row id sequence and
+    // whether tqFive is active.
+    const sig=(tqFive?.active()?1:0)+'/'+active.map(r=>Number(r?.[0])||0).join(',')+'|'+common.map(r=>Number(r?.[0])||0).join(',');
+    if(learnedBasicsCache&&sig===learnedBasicsSig)return learnedBasicsCache.slice();
+    const out=[...new Set([...active,...common].map(r=>Number(r?.[0]))
+      .filter(id=>isBasic(id)&&(tqFive?.active()||!excludedBasics.has(id))))].sort((a,b)=>a-b);
+    learnedBasicsCache=out;learnedBasicsSig=sig;
+    return out.slice();
+  }
 __esmLocal93=learnedBasics;
 
 
@@ -1458,7 +1470,7 @@ __esmLocal93=learnedBasics;
   }
 __esmLocal97=ensureTianQuanRotation;
 
-  function basicRotation(){const learned=learnedBasics();return (tqFive?.active()?tqFive.ids():mixed.rotation).filter(__captureESMFunction((__esmLocal101=(id=>learned.includes(id))),""));}
+  function basicRotation(){const learned=new Set(learnedBasics());return (tqFive?.active()?tqFive.ids():mixed.rotation).filter(id=>learned.has(id));}
 __esmLocal100=basicRotation;
 
 
@@ -1507,13 +1519,12 @@ __esmLocal117=restoreSpeedClips;
       // is disabled. These scope flags were lost in an earlier refactor, which
       // made every combat animation throw on all three far-ring maps.
       scope=String(__getKVPV4()?.status?.()?.kind??''),
-      inTower=FAR_RING_SCOPES.includes(scope),
       inTQ=scope===STAGE_KIND&&tqFive?.active()===true&&ST.running===true,
       thVisual=id>=1001&&id<=1008&&inTQ&&tqFive.allowsTuyetHoc()===true&&CFG.tqTuyetHocVisualSpeed>1,
       tqBasicVisual=inTQ&&id>=8001&&id<=8013&&CFG.tqBasicVisualSpeed>1,
       // Skill package applies on every map (Abigail 2026-12-19): the local
       // visual fallback speeds skill/basic poses everywhere, not only on
-      // the three far-ring tower maps. inTower kept for scope diagnostics.
+      // the three far-ring tower maps.
       towerSkillVisual=!isBasic(id)&&candidate(id)&&CFG.basicAnimationSpeed>1,
       towerBasicVisual=id>=8001&&id<=8013&&CFG.basicAnimationSpeed>1,
       basicVisual=id===8001&&CFG.basicOnly,
@@ -1645,7 +1656,18 @@ __esmLocal127=invokeNative;
 
   
 
-  function role(){const world=W._C?._Ba?.instance;const a=world?.getRole?.(Number(actorId))??world?.getRole?.(actorId);return {a,s:a?.getComponent?.(Skill),c:a?.getComponent?.(Combat),m:a?.getComponent?.(Move)};}
+  // role() is probed dozens of times per tick/ask; memoize within the same
+  // millisecond so one tick resolves actor+components once. A new ms always
+  // re-reads native, so map/actor changes are never masked.
+  let roleMemoAt=-1,roleMemo=null;
+  function role(){
+    const nowMs=Date.now();
+    if(roleMemo&&nowMs===roleMemoAt)return roleMemo;
+    const world=W._C?._Ba?.instance;const a=world?.getRole?.(Number(actorId))??world?.getRole?.(actorId);
+    roleMemo={a,s:a?.getComponent?.(Skill),c:a?.getComponent?.(Combat),m:a?.getComponent?.(Move)};
+    roleMemoAt=nowMs;
+    return roleMemo;
+  }
 __esmLocal132=role;
 
 
@@ -1741,7 +1763,7 @@ __esmLocal157=candidate;
   }
   const tianQuanThMode=__captureESMFunction((__esmLocal161=(()=>['SCAN','STRICT'].includes(ST.mode)&&
     __getKVPV18()===true&&
-    ['BOSS_SKILL_SCAN','BOSS_SKILL'].includes(__getKVPV6()?.status?.(false)?.mode)&&
+    ['BOSS_SKILL_SCAN','BOSS_SKILL'].includes((__getKVPV6()?.statusLite?.()??__getKVPV6()?.status?.(false))?.mode)&&
     __getKVPV4()?.status?.()?.kind===STAGE_KIND)),"tianQuanThMode");
   function tuyetHocCalibration(occ=ST.targetOcc){
     const roster=skillNames().map(__captureESMFunction((__esmLocal163=(x=>Number(x.id))),"")).filter(isTuyetHocSkill);
@@ -1842,10 +1864,16 @@ __esmLocal175=tqActiveExtraIds;
   // Cloak illusion skills live in the Phi Phong model's skillLst, not in the
   // exported mpack catalog. Pick up only variety-safe native rows so they join
   // the same active rotation without forcing a panel/open skill.
-  const cloakIllusion={enabled:true,ids:[]};
+  const cloakIllusion={enabled:true,ids:[],listRef:null,listLen:-1};
   function refreshCloakIllusion(){
-    if(!cloakIllusion.enabled){cloakIllusion.ids=[];return cloakIllusion.ids;}
+    if(!cloakIllusion.enabled){cloakIllusion.ids=[];cloakIllusion.listRef=null;return cloakIllusion.ids;}
     const list=W._Ba?._JJ?._QJ?.inst?.skillLst;
+    // ids were only refreshed from status(), so cloak skills never joined
+    // the rotation until someone opened diagnostics. Refresh when the
+    // native list identity/length changes; same list is a cheap no-op.
+    const len=Array.isArray(list)?list.length:(list?Object.keys(list).length:0);
+    if(list&&list===cloakIllusion.listRef&&len===cloakIllusion.listLen)return cloakIllusion.ids;
+    cloakIllusion.listRef=list??null;cloakIllusion.listLen=len;
     const rows=Array.isArray(list)?list:[...Object.values(list??{})];
     // Cloak skills are 3901..3925 (owner6, cloakContext type13): the
     // catalog filter used to remove them and the player selector never
@@ -1855,7 +1883,7 @@ __esmLocal175=tqActiveExtraIds;
       tqSkillVariety(id)!==2&&tqSkillVariety(id)!==3).sort((a,b)=>a-b))];
     return cloakIllusion.ids;
   }
-  const cloakIllusionId=__captureESMFunction((id=>cloakIllusion.enabled&&cloakIllusion.ids.includes(Number(id))),"cloakIllusionId");
+  const cloakIllusionId=__captureESMFunction((id=>cloakIllusion.enabled&&(refreshCloakIllusion(),cloakIllusion.ids.includes(Number(id)))),"cloakIllusionId");
   const tqSelectableNative=__captureESMFunction((__esmLocal179=(id=>{
     const skillId=Number(id);
     return (catalogActiveId(skillId)||cloakIllusionId(skillId))?candidate(skillId):tqMpackExtraAllowed(skillId)&&hangMaSkillName(skillId);
@@ -2054,11 +2082,18 @@ __esmLocal175=tqActiveExtraIds;
     }catch(_){}
     const _rs=role().s;return Array.isArray(_rs?._rtt)&&_rs._rtt.some(item=>item===row||Number(item?.[0])===id);
   }
+  // Sweep-hot: tqTuyetHocOwned does a learned.find + cfg lookup per row.
+  // Owned set only changes with roster/learned ids or scene whitelist.
+  let tqLearnedCache=null,tqLearnedSig='';
   function tqLearnedTuyetHocIds(){
-    const fromRows=[...(role().s?._rtt??[])].filter(tqTuyetHocOwned).map(row=>Number(row[0]));
+    const rows=role().s?._rtt??[];
     const learned=(typeof _vX!=='undefined'?_vX?.ins?.skills:null)??W._vX?.ins?.skills??W._Ba?._rJ?._O$?.ins?.skills??[];
+    const sig=scene()+'|'+[...rows].map(r=>Number(r?.[0])).join(',')+'|'+(Array.isArray(learned)?learned.map(r=>Number(r?.[0])).join(','):'');
+    if(tqLearnedCache&&sig===tqLearnedSig)return tqLearnedCache.slice();
+    const fromRows=[...rows].filter(tqTuyetHocOwned).map(row=>Number(row[0]));
     const fromLearned=(Array.isArray(learned)?learned:[]).map(row=>Number(row?.[0])).filter(id=>catalogActiveId(id)&&tqSkillVariety(id)!==2&&tqSkillVariety(id)!==3);
-    return [...new Set([...fromRows,...fromLearned])].sort((a,b)=>a-b);
+    const out=[...new Set([...fromRows,...fromLearned])].sort((a,b)=>a-b);
+    tqLearnedCache=out;tqLearnedSig=sig;return out.slice();
   }
   function tqActiveRowReady(row,now=Date.now()){
     const id=Number(row?.[0]);
@@ -2450,11 +2485,22 @@ __esmLocal175=tqActiveExtraIds;
       nativeMayDisplay:HOLY_RELIC_PROC.nativeMayDisplay,reason:HOLY_RELIC_PROC.reason},
     useReadyRowsOnly:true,nativeCooldownPreserved:true,nativeRangePreserved:true,nativeSelectorOnly:true,
     note:'source native keeps the runtime _rtt/_wet order as fallback and tunes only within each group by verified damage; an empty capture marks fallback but keeps the last known native order. source custom restores the configured basicOrder/thOrder fallback. Jump 8006 stays last in native mode until ready and re-enters the 310 ring. Strict chain waits for unique server damage proof and lowers DPS; it cannot force a server hit. Burst30s reorders native-validated ready active rows by catalog damage and replaces the "8 basics + 3s" house rule with burstThGapMs (default 1500 ms) so the client keeps up; it never changes cooldown, range, target or proc safety. Thanh Trang proc children 3022/3032 stay outside the manual combo.'};}
+  let comboCaptureSig='';
   function comboCaptureRows(selector){
     resetVarietyMemo();
     if(comboPolicy.source!=='native')return false;
     const active=Array.isArray(selector?._rtt)?selector._rtt:[];
     const common=Array.isArray(selector?._wet)?selector._wet:[];
+    // Every ask rebuilt the roster/holy telemetry from the same native rows.
+    // The capture only depends on the row id sequence, scene and transform
+    // state; an identical signature means identical telemetry (holy proc
+    // appearance changes the id sequence), so just refresh the timestamp.
+    const sig=scene()+'/'+(formTransformed()?1:0)+'/'+
+      active.map(row=>Number(row?.[0])||0).join(',')+'|'+
+      common.map(row=>Number(row?.[0])||0).join(',')+'|'+
+      Number(selector?._Let?.[0]||0)+','+Number(selector?._ket?.[0]||0);
+    if(sig===comboCaptureSig){nativeOrderState.at=Date.now();return !nativeOrderState.fallback;}
+    comboCaptureSig=sig;
     const varietyAllowed=id=>tqSkillVariety(id)!==2&&tqSkillVariety(id)!==3;
     const tuyet=id=>catalogActiveId(id)&&varietyAllowed(id);
     const thuong=id=>catalogBasicId(id)&&varietyAllowed(id);
@@ -2581,7 +2627,10 @@ __esmLocal175=tqActiveExtraIds;
     nativeOrderState.holy={parents:[],children:[],seen:{},at:0,count:0,transform:formTransformed()};
     return comboStatus().nativeHoly;
   }
-  W.KVPV_COMBO_POLICY=Object.freeze({configure:configureCombo,status:comboStatus,configureTowerJump,towerJumpStatus,fallbackOrder:comboFallbackOrder,burstOrder:bossBurstActiveOrder,captureRows:comboCaptureRows,resetNativeHoly,
+  W.KVPV_COMBO_POLICY=Object.freeze({configure:configureCombo,status:comboStatus,
+    // Drift/burst gates only need cadence + burst30s; full status copies
+    // catalog id arrays and ask-chain telemetry.
+    statusLite:()=>({cadence:comboPolicy.cadence,burst30s:bossBurstStatus()}),configureTowerJump,towerJumpStatus,fallbackOrder:comboFallbackOrder,burstOrder:bossBurstActiveOrder,captureRows:comboCaptureRows,resetNativeHoly,
     configureHolyProcTag,requestHolyProcTag,cancelHolyProcTag,holyProcTagGoal,holyProcTagObserve,holyProcTagCast,
     measureStart,measureStop,measurements,measureCompare,
     catalog:SKILL_CATALOG_API,isBasicSkill:catalogBasicId,isActiveSkill:catalogActiveId,isComboSkill:catalogComboId});
@@ -2839,9 +2888,10 @@ __esmLocal175=tqActiveExtraIds;
     const rotStrict=rotation?.strict===true;
     const rotBasic=rotStrict&&Array.isArray(rotation.basicIds)?rotation.basicIds.map(Number):null;
     const rotTh=rotStrict&&Array.isArray(rotation.thIds)?rotation.thIds.map(Number):null;
+    const rotBasicSet=rotBasic?new Set(rotBasic):null,rotThSet=rotTh?new Set(rotTh):null;
     const thOrder=Array.isArray(comboPolicy.thOrder)?comboPolicy.thOrder:defaultThOrder;
-    const nativeThIds=nativeIdsFromRows(active,tuyet).filter(id=>!rotTh||rotTh.includes(id));
-    const learnedThIds=nativeIdsFromRows(learned,tuyet).filter(id=>!rotTh||rotTh.includes(id));
+    const nativeThIds=nativeIdsFromRows(active,tuyet).filter(id=>!rotThSet||rotThSet.has(id));
+    const learnedThIds=nativeIdsFromRows(learned,tuyet).filter(id=>!rotThSet||rotThSet.has(id));
     const thBase=rotTh||(comboPolicy.source==='native'&&nativeThIds.length?nativeThIds:thOrder);
     const thIds=orderByBase([...new Set([...nativeThIds,...learnedThIds])],thBase);
     // STRICT used to gate only selectSkill(). fastCast() asks this sweep
@@ -2897,7 +2947,7 @@ __esmLocal175=tqActiveExtraIds;
     // the configured combo jump while still excluding any other native gap skill.
     const gapIds=new Set([Number(selector._Let?.[0]),Number(selector._ket?.[0])].filter(id=>id>0&&!JUMP_SKILL_SET.has(id)));
     const nativeBasicIds=nativeIdsFromRows([...active,...common],id=>thuongId(id)&&!gapIds.has(id))
-      .filter(id=>!rotBasic||rotBasic.includes(id));
+      .filter(id=>!rotBasicSet||rotBasicSet.has(id));
     const thuongIds=nativeBasicIds.slice();
     const baseBasic=rotBasic||(comboPolicy.source==='native'&&nativeBasicIds.length?nativeBasicIds:comboPolicy.basicOrder);
     const readyBasic=comboReadyRows(thuongIds,active,common,now);
@@ -3630,7 +3680,7 @@ __esmLocal180=setTianQuanMpackExtras;
 
   function bossRange(){const cfg=Number(W._ft?._tY?.ins?.getCfgById?.(Number(prop(role().c?.target,'occ')))?.[3])||0;
 
-    const observed=Number(__getKVPV5()?.status?.(false)?.observedDangerRadius)||0;return Math.max(cfg,observed);}
+    const observed=Number((__getKVPV5()?.statusLite?.()??__getKVPV5()?.status?.(false))?.observedDangerRadius)||0;return Math.max(cfg,observed);}
 __esmLocal181=bossRange;
 
 
@@ -3663,7 +3713,7 @@ __esmLocal182=outside;
   function combatOwner(){
 
     return tqDistanceOnly()?{running:true,phase:'FIGHT',owner:'TQ_DISTANCE_ONLY'}:
-      __getKVPV5()?.status?.(false);
+      (__getKVPV5()?.statusLite?.()??__getKVPV5()?.status?.(false));
 
   }
 __esmLocal183=combatOwner;
@@ -3814,7 +3864,7 @@ __esmLocal197=allowed;
     const r=role(),now=Date.now(),c=r.c;
     if(typeof c?.isCooldown!=='function'||c.isCooldown()!==false||
        animationPlaying(c)||!castReady())return false;
-    const row=[...(r.s?._rtt??[]),...(r.s?._wet??[])].find(__captureESMFunction((__esmLocal204=(x=>Number(x?.[0])===id)),""));
+    const row=(r.s?._rtt??[]).find(x=>Number(x?.[0])===id)??(r.s?._wet??[]).find(x=>Number(x?.[0])===id);
     // Native selector may advance row[1] before combat(id) executes. A one-shot
     // selection token carries proof it chose this exact ID from a ready row.
     const token=ST.tqSelectedNative;
@@ -4588,12 +4638,13 @@ __esmLocal247=listen;
     const basicWait=tqFive?.active()?tqFive.wait():mixed.basicPaceMs,now=Date.now(),trial=cooldownForce.enabled&&(tqFive?.active()||mixed.enabled)&&basicWait!==null;
 
     const rotation=basicRotation(),order=rotation.slice(mixed.rotationCursor).concat(rotation.slice(0,mixed.rotationCursor));
+    const orderIndex=new Map(order.map((id,i)=>[Number(id),i]));
     const basicFallback=__captureESMFunction((__esmLocal258=((a,b)=>{
       if(basicSolo4100Active()){
         const ai=basicSolo4100Prior.indexOf(Number(a[0])),bi=basicSolo4100Prior.indexOf(Number(b[0]));
         if(ai!==bi&&ai>=0&&bi>=0)return ai-bi;
       }
-      return rotation.length?order.indexOf(Number(a[0]))-order.indexOf(Number(b[0])):Number(a[0])-Number(b[0]);
+      return rotation.length?(orderIndex.get(Number(a[0]))??order.length)-(orderIndex.get(Number(b[0]))??order.length):Number(a[0])-Number(b[0]);
     })),"basicFallback");
 
     const basicRowEligible=__captureESMFunction((__esmLocal259=(row=>catalogBasicId(row?.[0])&&(!mixed.primary||(rotation.length?rotation.includes(Number(row[0])):Number(row[0])===primaryBasicId()))&&allowed(Number(row[0]),occ,d)&&Number.isFinite(Number(row[1]))&&(!basicSolo4100Active()||Number(row[1])<now))),"");
@@ -4615,7 +4666,7 @@ __esmLocal247=listen;
 
       .sort(__captureESMFunction((__esmLocal262=((a,b)=>{
         if(thGapBest!==null){const ap=Number(a[0])===thGapBest,bp=Number(b[0])===thGapBest;if(ap!==bp)return ap?-1:1;}
-        return basicSolo4100Active()?basicFallback(a,b):rotation.length?order.indexOf(Number(a[0]))-order.indexOf(Number(b[0])):Number(stats(occ,Number(b[0])).hits>0)-Number(stats(occ,Number(a[0])).hits>0);
+        return basicSolo4100Active()?basicFallback(a,b):rotation.length?(orderIndex.get(Number(a[0]))??order.length)-(orderIndex.get(Number(b[0]))??order.length):Number(stats(occ,Number(b[0])).hits>0)-Number(stats(occ,Number(a[0])).hits>0);
       })),""));
     if(cosmicActive()&&!thGap.picking)cosmicRank(rows,'basic',basicFallback);
 
@@ -4919,6 +4970,7 @@ __esmLocal257=selectBasic;
       const roster=skillNames().map(__captureESMFunction((__esmLocal283=(x=>x.id)),"")).filter(__captureESMFunction((__esmLocal284=(id=>!thModeNow||isTuyetHocSkill(Number(id)))),"")),offset=roster.length?ST.skillCursor%roster.length:0;
 
       const order=roster.slice(offset).concat(roster.slice(0,offset));
+      const orderIndex=new Map(order.map((id,i)=>[Number(id),i]));
 
 
       // Damage per ATTEMPT, not per landed hit. A skill that is dodged or
@@ -4940,7 +4992,7 @@ __esmLocal257=selectBasic;
       const tower=['LINH'+'_LUNG','PHU'+'_VAN','TRU_TIEN'].includes(__getKVPV4()?.status?.().kind),fairTurn=ST.castAttempts%damageFirst.fairEvery===0;
         if((damageFirst.enabled||skillPriority==='tuyet_hoc_first'||tower&&!mixed.enabled)&&!fairTurn&&!hitRotate.enabled){const delta=score(b[0])-score(a[0]);if(delta)return delta;}
 
-        return order.indexOf(Number(a[0]))-order.indexOf(Number(b[0]));
+        return (orderIndex.get(Number(a[0]))??order.length)-(orderIndex.get(Number(b[0]))??order.length);
 
       })),"")))),"ranked");
 
@@ -6000,9 +6052,22 @@ __esmLocal293=tick;
   // getCfgBySkillIdAndLv lookup and a string alloc per id, on every ask. Only
   // status() publishes the names (nativeTuyetHoc / confirmedSkills), so only it
   // asks for them.
-  function skillNames(withName=false){if(__getKVPV19()?.transformed?.())return __callKVPV4();const r=role();const rows=[r.s?._rtt,r.s?._wet].flatMap(__captureESMFunction((__esmLocal295=(x=>Array.isArray(x)?x:[])),"")),ids=[...new Set(rows.map(__captureESMFunction((__esmLocal296=(x=>Number(x?.[0]))),"")).filter(candidate))];
-
-    return ids.map(__captureESMFunction((__esmLocal297=(id=>{let name='';if(!withName)return {id,name};try{const arr=W._Ba?._rJ?._O$?.ins?.skills||[];const level=Number(arr.find(__captureESMFunction((__esmLocal298=(x=>Number(x?.[0])===id)),""))?.[1])||1;name=String(W._ft?._nY?.ins?.getCfgBySkillIdAndLv?.(id,level)?.[2]||'');}catch(_){__getKVPV20()?.diagnostics?.record(_);}return {id,name};})),""));}
+  let skillNamesCache=null,skillNamesSig='';
+  function skillNames(withName=false){
+    if(__getKVPV19()?.transformed?.())return __callKVPV4();
+    const r=role(),active=Array.isArray(r.s?._rtt)?r.s._rtt:[],common=Array.isArray(r.s?._wet)?r.s._wet:[];
+    // Roster rebuild per ask/status from the same native rows; cache the
+    // id-only form by row-id signature (named form stays uncached).
+    if(!withName){
+      const sig=active.map(x=>Number(x?.[0])||0).join(',')+'|'+common.map(x=>Number(x?.[0])||0).join(',');
+      if(skillNamesCache&&sig===skillNamesSig)return skillNamesCache.map(x=>({...x}));
+      const ids=[...new Set([...active,...common].map(x=>Number(x?.[0])).filter(candidate))];
+      skillNamesCache=ids.map(id=>({id,name:''}));skillNamesSig=sig;
+      return skillNamesCache.map(x=>({...x}));
+    }
+    const ids=[...new Set([...active,...common].map(x=>Number(x?.[0])).filter(candidate))];
+    return ids.map(id=>{let name='';try{const arr=W._Ba?._rJ?._O$?.ins?.skills||[];const level=Number(arr.find(x=>Number(x?.[0])===id)?.[1])||1;name=String(W._ft?._nY?.ins?.getCfgBySkillIdAndLv?.(id,level)?.[2]||'');}catch(_){__getKVPV20()?.diagnostics?.record(_);}return {id,name};});
+  }
 __esmLocal294=skillNames;
 
 
@@ -7023,7 +7088,19 @@ __esmLocal383=setTianQuanFiveBasics;
   function setTianQuanTuyetHoc(enabled=true){if(!tqFive)return {enabled:false,available:false,reason:'five_basics_profile_not_loaded'};return tqFive.setTuyetHoc(enabled);}
 __esmLocal386=setTianQuanTuyetHoc;
 
-  const api={configureCombo,comboStatus,configureTowerJump,towerJumpStatus,configureCloakIllusion,cloakIllusionStatus,configureNativeCooldown,nativeCooldownStatus,configureDamageFirst,damageFirstStatus,setLocalLogAutoClear,tianQuan4100Diagnosis,setTianQuanTuyetHocVisualSpeed,setTianQuanBasicVisualSpeed,setTianQuanVisualSpeed,setTianQuanTuyetHoc,setTianQuanTHPace,setFarAskGap,setTuyetHocPriority,setTowerBasicFirst,setHitRotate,setCooldownForce,setBasicRetry,setTargetGrace,setBasicBias,setBasicFair,setAskDedupe,setBasicNativeOrder,hpGateDecide,hpGateConfig,setTianQuanMpackExtras,setTianQuanFiveBasics,setBasicAnimationSpeed,atTqGoal:tqAtGoal,atTqCast:tqCastBand,isBasicOnly:__captureESMFunction((__esmLocal393=(()=>tqFive?.active()?(basicSolo4100Active()||!tqFive.allowsTuyetHoc()):CFG.basicOnly)),"isBasicOnly"),releaseOutsideScope,setClientPace,setScanInterval,setConfirmedTailCut,setAfterTHWait,setBasicPace,setInterleaved,setBurst,performance,dps,bossInfo,skill1008Info,version:'1.0.0',start,stop,status,contextDiag,report,statusLite:()=>({running:ST.running,enabled:ST.running,reason:ST.lastReason||null,lastReason:ST.lastReason||null,castBlock:ST.castBlock||null,blockedBy:ST.blockedBy||null}),setDistance,repairPolling,recoverFarRing,sync:tick,export:__captureESMFunction((__esmLocal394=(()=>JSON.stringify(report(),null,2))),"export"),history:__captureESMFunction((__esmLocal395=(()=>ST.history.slice())),"history")};
+  const api={configureCombo,comboStatus,configureTowerJump,towerJumpStatus,configureCloakIllusion,cloakIllusionStatus,configureNativeCooldown,nativeCooldownStatus,configureDamageFirst,damageFirstStatus,setLocalLogAutoClear,tianQuan4100Diagnosis,setTianQuanTuyetHocVisualSpeed,setTianQuanBasicVisualSpeed,setTianQuanVisualSpeed,setTianQuanTuyetHoc,setTianQuanTHPace,setFarAskGap,setTuyetHocPriority,setTowerBasicFirst,setHitRotate,setCooldownForce,setBasicRetry,setTargetGrace,setBasicBias,setBasicFair,setAskDedupe,setBasicNativeOrder,hpGateDecide,hpGateConfig,setTianQuanMpackExtras,setTianQuanFiveBasics,setBasicAnimationSpeed,atTqGoal:tqAtGoal,atTqCast:tqCastBand,isBasicOnly:__captureESMFunction((__esmLocal393=(()=>tqFive?.active()?(basicSolo4100Active()||!tqFive.allowsTuyetHoc()):CFG.basicOnly)),"isBasicOnly"),releaseOutsideScope,setClientPace,setScanInterval,setConfirmedTailCut,setAfterTHWait,setBasicPace,setInterleaved,setBurst,performance,dps,bossInfo,skill1008Info,version:'1.0.0',start,stop,status,contextDiag,report,statusLite:()=>({running:ST.running,enabled:ST.running,reason:ST.lastReason||null,lastReason:ST.lastReason||null,castBlock:ST.castBlock||null,blockedBy:ST.blockedBy||null,
+      // Package-drift fields (50-companion-combat checks every 2s): reading
+      // them must not build the full status telemetry tree.
+      confirmedBasicTailCut:confirmedTailCut,basicBiasEvery:CFG.basicBiasEvery,basicFairEvery:CFG.basicFairEvery,
+      askDedupeMs:CFG.askDedupeMs,basicAskMs:CFG.basicAskMs,basicNativeOrder:CFG.basicNativeOrder!==false,
+      skillPriority,tqThPaceMs:CFG.tqThPaceMs,tqTuyetHocVisualSpeed:CFG.tqTuyetHocVisualSpeed,
+      tqBasicVisualSpeed:CFG.tqBasicVisualSpeed,hitRotate:{enabled:hitRotate.enabled},
+      tianQuanFiveBasics:tqFive?.report()??null,
+      basicAnimationSpeed:CFG.basicAnimationSpeed,fastCasts:ST.fastCasts,
+      castAttempts:ST.castAttempts,
+      confirmedSkillCount:skillNames().filter(x=>verified(stageOcc(),x.id)).length,
+      centreTap:{active:ST.centerTap?.active===true},
+      lastBossPos:ST.lastBossPos?{...ST.lastBossPos}:null}),setDistance,repairPolling,recoverFarRing,sync:tick,export:__captureESMFunction((__esmLocal394=(()=>JSON.stringify(report(),null,2))),"export"),history:__captureESMFunction((__esmLocal395=(()=>ST.history.slice())),"history")};
 
   ensureScanMates();
   W.KVPV_SKILL_PACKAGE_PLAYER=api;

@@ -120,7 +120,7 @@ export function initialize(){
   }
   W.__KVPV_LINHLUNG_APPLY_PROFILE=applyProfile;
   function entryGate(){
-    const t=__getKVPV1()?.status?.(false),g=t?.powerGate||null;
+    const t=(__getKVPV1()?.statusLite?.()??__getKVPV1()?.status?.(false)),g=t?.powerGate||null;
     return {power:t?.power??g?.power??null,recommended:t?.replayRecommended??g?.recommended??null,
       ratio:t?.ratio??g?.ratio??null,
       entryDecision:t?.entryDecision??(g?.blocked?'blocked_power_gate':'unknown'),
@@ -187,7 +187,7 @@ return {enabled,manualStopped,disabled:manualStopped,offKey:offStore(),focusPaus
       entryDecision:questFirstDeferred?'blocked_quest_first':gate.entryDecision,
       questFirstDeferred,questFirstReason:questFirstReason||null,
       reason:questFirstReason||gate.reason||lastAutoBlocked,lastReason:questFirstReason||lastAutoBlocked||gate.reason,
-      burst30s:W.KVPV_COMBO_POLICY?.status?.()?.burst30s??null,autoArmed:lastAutoAt>0,autoArmBlocked:lastAutoBlocked,
+      burst30s:(W.KVPV_COMBO_POLICY?.statusLite?.()??W.KVPV_COMBO_POLICY?.status?.())?.burst30s??null,autoArmed:lastAutoAt>0,autoArmBlocked:lastAutoBlocked,
       combat:__getKVPV4()?.status?.(false)};}
 
   });
@@ -214,7 +214,7 @@ return {enabled,manualStopped,disabled:manualStopped,offKey:offStore(),focusPaus
     if(W.__KVPV_UNIVERSAL_HALTED===true)return autoArmBlock('halted');
     if(W._Ba?._rJ?._O$?.ins?.isDead===true)return autoArmBlock('dead');
     if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return autoArmBlock('manual_ui');
-    const lease=W.KVPV?.core?.scene?.status?.();
+    const lease=(W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.());
     const scopeNow=W.KVPV_FAR_SCOPE?.status?.();
     const fightingHere=String(scopeNow?.kind??'')==='LINH'+'_LUNG'&&scopeNow?.inside===true;
     // A daily resume lease must not block the caster that is already on this
@@ -230,8 +230,8 @@ return {enabled,manualStopped,disabled:manualStopped,offKey:offStore(),focusPaus
     if(blocked)return;
     const key=kind+'/'+String(scope?.current??'')+'/'+String(scope?.floor??'');
     if(key===lastAutoScope&&Date.now()-lastAutoAt<10000){lastAutoBlocked='same_scope';return;}
-    const towerActive=W.KVPV_LINHLUNG922?.status?.(false)?.active===true;
-    const mode=String(W.KVPV_MODE?.status?.(false)?.mode??'OFF');
+    const towerActive=(W.KVPV_LINHLUNG922?.statusLite?.()??W.KVPV_LINHLUNG922?.status?.(false))?.active===true;
+    const mode=String((W.KVPV_MODE?.statusLite?.()??W.KVPV_MODE?.status?.(false))?.mode??'OFF');
     if(towerActive&&mode!=='OFF'){lastAutoBlocked='tower_active';return;}
     if(Date.now()-lastAutoAt<3000){lastAutoBlocked='auto_cooldown';return;}
     lastAutoScope=key;lastAutoAt=Date.now();lastAutoBlocked='';

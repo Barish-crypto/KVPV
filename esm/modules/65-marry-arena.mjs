@@ -66,7 +66,7 @@ function release(){if(S.lease)W.KVPV?.core?.scene?.release?.('daily');S.lease=fa
 __esmLocal5=release;
 
 
-function safe(){const q=__getKVPV1()?.quickState?.(),b=W._Ba;return b?._rJ?._O$?.ins?.isDead===false&&b?._$a?.SceneUtil?.isCommonScene===true&&b?._$a?._yo?.ins?.isInMission===false&&(q?.running!==true||['rảnh','ranh'].includes(q.job))&&!W.KVPV?.core?.scene?.status?.()?.owner&&!b?._cm?._q3t?.ins?.getHasTeams?.()&&!__getKVPV3()?.status?.(false)?.running&&Date.now()>=Number(W.__KVPV_USER_UI_UNTIL||0)&&__getKVPV0()?.beforeTask?.()!==true;}
+function safe(){const q=__getKVPV1()?.quickState?.(),b=W._Ba;return b?._rJ?._O$?.ins?.isDead===false&&b?._$a?.SceneUtil?.isCommonScene===true&&b?._$a?._yo?.ins?.isInMission===false&&(q?.running!==true||['rảnh','ranh'].includes(q.job))&&!(W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.())?.owner&&!b?._cm?._q3t?.ins?.getHasTeams?.()&&!(__getKVPV3()?.statusLite?.()??__getKVPV3()?.status?.(false))?.running&&Date.now()>=Number(W.__KVPV_USER_UI_UNTIL||0)&&__getKVPV0()?.beforeTask?.()!==true;}
 __esmLocal6=safe;
 
 

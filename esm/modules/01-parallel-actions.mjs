@@ -345,13 +345,13 @@ __esmLocal17=watchGlobal;
     
     if (!['rảnh', 'ranh'].includes(q.job) || W._Ba?._$a?._yo?.ins?.isInMission !== true) return false;
     
-    const lease = W.KVPV?.core?.scene?.status?.();
+    const lease = (W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.());
     
     if (lease?.owner !== 'combat' || lease.tag !== 'hitrun') return false;
     
     if (S.busy && directFrame !== undefined) return directFrame;
     
-    const hr = __getKVPV6()?.status?.(false), ready = hr?.running === true && hr.phase === 'FIGHT'; if (S.busy) directFrame = ready; return ready;
+    const hr = (__getKVPV6()?.statusLite?.()??__getKVPV6()?.status?.(false)), ready = hr?.running === true && hr.phase === 'FIGHT'; if (S.busy) directFrame = ready; return ready;
     
   }
 __esmLocal21=canDirectDuringPve;
@@ -474,7 +474,7 @@ __esmLocal29=legacy;
   function holdReason() {
     const eventHold = W.KVPV_EVENT_PRIORITY?.hold?.();
     if (eventHold) return 'event_priority_' + (eventHold.mode || 'auto') + '_' + String(eventHold.key || 'scheduled');
-    const boat = W.KVPV_DRAGON_BOAT_AUTO?.status?.();
+    const boat = (W.KVPV_DRAGON_BOAT_AUTO?.statusLite?.()??W.KVPV_DRAGON_BOAT_AUTO?.status?.());
     if (boat?.withinHours === true && boat?.phase !== 'done') return 'event_priority_dragon_boat';
     const leaseGate = W.KVPV_BOT_MANAGER?.canRun?.('01-parallel-actions.js', 'scene');
     if (leaseGate && leaseGate.ok === false) return leaseGate.reason;

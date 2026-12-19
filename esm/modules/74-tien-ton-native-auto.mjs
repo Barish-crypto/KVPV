@@ -130,7 +130,7 @@ __esmLocal9=disableAuto;
   // Only a timed-event job owns the scene; an untimed daily job (smelt,
   // quest, ...) must not block the whole 15-minute window.
   if(q?.running===true&&['honghoang','vinhdu','daotri','tula','dinhcao','tientuyen','lanhdia'].includes(String(q.job))){S.reason='waiting_daily_job_'+q.job;return;}
-  if(__getKVPV1()?.status?.(false)?.running===true){S.reason='waiting_current_combat';return;}
+  if((__getKVPV1()?.statusLite?.()??__getKVPV1()?.status?.(false))?.running===true){S.reason='waiting_current_combat';return;}
   if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){S.reason='waiting_user_ui';return;}
   const reserve=NS.timeline?.reservation?.({atMs:Date.now(),flags:daily?.config||{},excludeKeys:['tien_ton'],forTask:'long'});
   if(reserve&&!(reserve.key==='vinh_du'&&reserve.phase==='upcoming')){S.reason='reserved_'+reserve.key;return;}
@@ -189,7 +189,9 @@ __esmLocal12=stop;
  function start(){C.enabled=true;if(S.timer!==null){(__getKVPV3()?.timers?.clearTimeout??W.clearTimeout)(S.timer);S.timer=null;}tick();scheduleNext();return status();}
 __esmLocal13=start;
 
- const api=Object.freeze({version:'1.0.0',config:C,start,stop,tick,status,history:__captureESMFunction((__esmLocal14=(()=>S.history.map(__captureESMFunction((__esmLocal15=(x=>({...x}))),"")))),"history"),_handoff:__captureESMFunction((__esmLocal16=(()=>({actor,enabled:C.enabled,ownedAuto:S.ownedAuto,openKey:S.openKey,enableKey:S.enableKey,queueKey:S.queueKey,queueAt:S.queueAt,queueAttempts:S.queueAttempts,queueBackoffUntil:S.queueBackoffUntil,refreshAt:S.refreshAt,matchStuckKey:S.matchStuckKey,matchStuckAt:S.matchStuckAt,matchStuckRetries:S.matchStuckRetries,matchRestarts:S.matchRestarts,claimKey:S.claimKey,claimAt:S.claimAt,claimAttempts:S.claimAttempts,claims:S.claims,refreshDay:S.refreshDay,panelOpens:S.panelOpens,autoEnables:S.autoEnables,history:S.history.slice()}))),"_handoff")});
+ const api=Object.freeze({version:'1.0.0',config:C,start,stop,tick,status,
+  statusLite(){let d=null;try{d=data();}catch(_){}
+    return {enabled:C.enabled,withinHours:d?.withinHours??false,challengeLeft:d?.rest??null};},history:__captureESMFunction((__esmLocal14=(()=>S.history.map(__captureESMFunction((__esmLocal15=(x=>({...x}))),"")))),"history"),_handoff:__captureESMFunction((__esmLocal16=(()=>({actor,enabled:C.enabled,ownedAuto:S.ownedAuto,openKey:S.openKey,enableKey:S.enableKey,queueKey:S.queueKey,queueAt:S.queueAt,queueAttempts:S.queueAttempts,queueBackoffUntil:S.queueBackoffUntil,refreshAt:S.refreshAt,matchStuckKey:S.matchStuckKey,matchStuckAt:S.matchStuckAt,matchStuckRetries:S.matchStuckRetries,matchRestarts:S.matchRestarts,claimKey:S.claimKey,claimAt:S.claimAt,claimAttempts:S.claimAttempts,claims:S.claims,refreshDay:S.refreshDay,panelOpens:S.panelOpens,autoEnables:S.autoEnables,history:S.history.slice()}))),"_handoff")});
  W.KVPV_TIEN_TON_AUTO=api;NS.tienTon=api;
  // Tự chạy như 75: cửa giờ/actor/opt-out nằm trong tick; không phụ thuộc
  // timer daily legacy (boot red-dot-only dừng timer đó). Ngoài cửa chỉ ngủ.

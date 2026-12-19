@@ -128,7 +128,7 @@ function guardApproach(mover,role,target){
  const fn=__captureESMFunction((__esmLocal5=(function(next,x,y,...rest){
   const scope=__getKVPV3()?.status?.(),a=pos(role),b=pos(target);
   const boss=role?.getComponent?.(W._d?._Yct?._Het)?.target;
-  const rec=__getKVPV4()?.status?.(false);
+  const rec=(__getKVPV4()?.statusLite?.()??__getKVPV4()?.status?.(false));
   const safe=S.enabled&&owned()&&keeperScope(scope)&&
    boss===target&&targetEligible(scope,target)&&
    __getKVPV1()?.manual!==true&&!__getKVPV2()?.hold?.()&&
@@ -215,7 +215,7 @@ function resyncAnchor(now){
  S.anchorAt=now;
  let out=null;
  try{
-  const st=W.KVPV_SKILL_PACKAGE_PLAYER?.status?.();
+  const st=(W.KVPV_SKILL_PACKAGE_PLAYER?.statusLite?.()??W.KVPV_SKILL_PACKAGE_PLAYER?.status?.());
   if(st?.centreTap?.active!==true){
    // 08 owns lastBossPos, but its tick returns early while the Singularity
    // cast path (92) runs, so that anchor can be stale or null exactly when the
@@ -407,7 +407,7 @@ function tick(){
  S.scope=kind||'OUTSIDE';S.lastScopeAt=Date.now();
  noteRing(scope,Date.now()-Number(S.distanceAt||0)<2000?S.distance:null,Number(W.KVPV_FAR_STANDOFF?.goalFor?.(kind)??C.farDistance),'far_scope_enter');
  if(W._Ba?._rJ?._O$?.ins?.isDead===true||__getKVPV1()?.manual===true||__getKVPV2()?.hold?.()||__getKVPV0()?.priority?.()===true||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){S.reason='yield_priority';S.offBandSince=0;releaseHook();stopOwnPath();return;}
- const recovery=__getKVPV4()?.status?.(false);
+ const recovery=(__getKVPV4()?.statusLite?.()??__getKVPV4()?.status?.(false));
  if(recovery?.running===true&&recovery.phase!=='FIGHT'){S.reason='yield_recovery';S.offBandSince=0;releaseHook();stopOwnPath();return;}
  const role=W._C?._Ba?.instance?.getRole?.(Number(actor)),types=W._d?._Yct;
  const mover=role?.getComponent?.(types?._zet),combat=role?.getComponent?.(types?._Het);
@@ -516,7 +516,7 @@ function tick(){
  // Lease movement to the active orbit so it can circle the ring while casting;
  // the keeper then stops issuing its own waypoints instead of fighting it.
  // A lease already held by the range controller keeps its own radius.
- if(W.KVPV_MOVE_ATTACK?.status?.()?.owner!==true)W.KVPV_MOVE_ATTACK?.owner?.(true,hold);
+ if((W.KVPV_MOVE_ATTACK?.statusLite?.()??W.KVPV_MOVE_ATTACK?.status?.())?.owner!==true)W.KVPV_MOVE_ATTACK?.owner?.(true,hold);
  if(W.KVPV_MOVE_ATTACK?.orbitActive?.()===true){releaseHook();stopOwnPath();S.reason='move_attack_orbit_owner';return;}
  guardApproach(mover,role,target);
  if(farStandStill(scope)){

@@ -58,10 +58,10 @@ export function initialize(){
  function read(){
   const m=map(),task=W._Ba?._zIt?._FIt?.ins?.taskInfo;
   const job=__getKVPV1()?.quickState?.()??null;
-  const ev=__getKVPV3()?.status?.()??null;
-  const quest=__getKVPV6()?.status?.()??null;
-  const free=__getKVPV4()?.status?.()??null;
-  const scene=W.KVPV?.core?.scene?.status?.()??null;
+  const ev=(__getKVPV3()?.statusLite?.()??__getKVPV3()?.status?.())??null;
+  const quest=(__getKVPV6()?.statusLite?.()??__getKVPV6()?.status?.())??null;
+  const free=(__getKVPV4()?.statusLite?.()??__getKVPV4()?.status?.())??null;
+  const scene=(W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.())??null;
   return {map:Number.isFinite(m)?m:null,task:Array.isArray(task)?{id:task[0]??null,state:task[1]??null}:null,
    daily:job?{job:job.job??null,step:job.step??null}:null,
    event:ev?{reason:ev.reason??null}:null,quest:quest?{reason:quest.reason??null}:null,
@@ -99,7 +99,7 @@ __esmLocal5=priority;
      if(S.history.length>60)S.history.shift();
    }
    // Count only ACK-confirmed completions from the independent native scan executors.
-   const confirmed=Object.values(__getKVPV4()?.status?.()?.lanes??{})
+   const confirmed=Object.values((__getKVPV4()?.statusLite?.()??__getKVPV4()?.status?.())?.lanes??{})
      .reduce(__captureESMFunction((__esmLocal7=((sum,row)=>sum+(Number(row?.confirmed)||0))),""),0);
    if(Number.isFinite(confirmed)&&confirmed>S.completed)S.completed=confirmed;
    const event=next.event?.reason;
@@ -167,7 +167,7 @@ __esmLocal10=status;
   if(R.history.length>40)R.history.shift();
  }
  function moduleEnabled(file){
-  const modules=W.KVPV_DESKTOP_CONTROL?.status?.()?.modules;
+  const modules=(W.KVPV_DESKTOP_CONTROL?.statusLite?.()??W.KVPV_DESKTOP_CONTROL?.status?.())?.modules;
   if(!modules||typeof modules!=='object')return true;
   return modules[file]===true;
  }
@@ -236,7 +236,7 @@ __esmLocal10=status;
    if(kind==='LINH'+'_LUNG'){
     const tower=W.KVPV_LINHLUNG_TH;
     if(typeof tower?.start!=='function')return {action:'none',reason:'linh_lung_controller_unavailable'};
-    const state=tower.status?.()??{},mode=String(W.KVPV_MODE?.status?.(false)?.mode??'OFF');
+    const state=tower.status?.()??{},mode=String((W.KVPV_MODE?.statusLite?.()??W.KVPV_MODE?.status?.(false))?.mode??'OFF');
     if(state.manualStopped===true)return {action:'none',reason:'tower_manually_stopped'};
     if(state.enabled===true&&mode!=='OFF')return {action:'already_active',reason:'tower_active'};
     tower.start();return {action:'linh_lung_start',reason:'tower_armed'};
@@ -254,11 +254,11 @@ __esmLocal10=status;
   try{
    if(kind==='LINH'+'_LUNG'){
     const state=W.KVPV_LINHLUNG_TH?.status?.()??{},
-      mode=String(W.KVPV_MODE?.status?.(false)?.mode??'OFF');
+      mode=String((W.KVPV_MODE?.statusLite?.()??W.KVPV_MODE?.status?.(false))?.mode??'OFF');
     return state.manualStopped!==true&&(state.enabled!==true||mode==='OFF');
    }
    if(kind==='THIEN'+'_QUAN')
-    return W.KVPV_TQ_AUTO_CONTROL?.status?.()?.requested!==true;
+    return (W.KVPV_TQ_AUTO_CONTROL?.statusLite?.()??W.KVPV_TQ_AUTO_CONTROL?.status?.())?.requested!==true;
    return (W.KVPV_RUNE_BOSS?.status?.()?.enabled??false)!==true;
   }catch(_){return false;}
  }

@@ -132,7 +132,7 @@ export function initialize(){
     const qf=questFirstGate();
     if(!qf.allow){clearStageAuto(qf.reason);return deny(qf.reason);}
     if(autoVuot.nativeAuto)return deny('native_auto_on');
-    if(W.KVPV_DESKTOP_CONTROL?.status?.()?.stageAuto===false)return deny('manual_stage_auto_off');
+    if((W.KVPV_DESKTOP_CONTROL?.statusLite?.()??W.KVPV_DESKTOP_CONTROL?.status?.())?.stageAuto===false)return deny('manual_stage_auto_off');
     if(W.KVPV_DAILY?.tuVuotCanRun?.()===false)return deny('daily_tu_vuot_disabled');
     if(W.KVPV_EVENT_PRIORITY?.hold?.())return deny('event_hold');
     if(W.KVPV_ENTRY_POLICY?.manual===true)return deny('manual_entry_policy');
@@ -232,7 +232,7 @@ export function initialize(){
       return alive>0;
     }
     if(alive===0)return false;
-    if(W.KVPV_DESKTOP_CONTROL?.status?.()?.stageAuto===false){autoVuot.lastReason='manual_stage_auto_off';return true;}
+    if((W.KVPV_DESKTOP_CONTROL?.statusLite?.()??W.KVPV_DESKTOP_CONTROL?.status?.())?.stageAuto===false){autoVuot.lastReason='manual_stage_auto_off';return true;}
     if(W.KVPV_EVENT_PRIORITY?.hold?.()||W.KVPV_ENTRY_POLICY?.manual===true)return false;
     if(W._Ba?._rJ?._O$?.ins?.isDead===true||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return false;
     if(W.KVPV_DAILY?.tuVuotCanRun?.()===false){
@@ -574,7 +574,8 @@ export function initialize(){
           key:autoVuot.autoLatch.key||null},
         questFirstDeferred,questFirstReason:questFirstReason||null,
         lastReason:autoVuot.lastReason,reason:autoVuot.lastReason};
-    }
+    },
+    statusLite(){return {requested,ready:autoVuot.ready,lastReason:autoVuot.lastReason};}
   });
   // KVPV_MODE.stop() clears the 250 ms map watcher (scopedMode + mapTimer).
   // syncMap() calls it on a session/actor change, a map/floor change, death and
@@ -611,7 +612,7 @@ export function initialize(){
       const actor=String(W._Ba?._rJ?._O$?.ins?.actorId??'');
       if(!actor||actor!==String(W.__KVPV_OWN_ACTOR_ID??''))return;
       if(W._Ba?._rJ?._O$?.ins?.isDead===true||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return;
-      const mode=__getKVPV2()?.status?.(false);
+      const mode=(__getKVPV2()?.statusLite?.()??__getKVPV2()?.status?.(false));
       if(!mode||String(mode.mode??'OFF')!=='OFF'||mode.pendingTianQuanMode||mode.autoMaintain)return;
       if(mode.actorValid===false)return;
       const history=Array.isArray(mode.history)?mode.history:[];

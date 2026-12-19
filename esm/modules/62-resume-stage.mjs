@@ -47,7 +47,7 @@ function start(){
   if(__getKVPV1()?.hold?.())throw Error('A higher-priority event is active');
   if(W._Ba?._rJ?._O$?.ins?.isDead===true)throw Error('Actor is dead');
   if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))throw Error('Manual UI is active');
-  const lease=W.KVPV?.core?.scene?.status?.();
+  const lease=(W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.());
   if(lease?.owner&&lease.owner!==OWNER)throw Error('Scene lease owner: '+String(lease.owner));
   if(stageOwnership()&&stageOwnership().acquire?.(OWNER_KEY,OWNER,15000)!==true)throw Error('Stage resume ownership is held');
   try{

@@ -532,7 +532,7 @@ export function initialize(){
   if(dailyConfig){
     const clone=String(dailyConfig.tinhThanCloneId??'');
     const confMain=String(dailyConfig.tinhThanMainId??'').trim();
-    const desktopRole=(()=>{try{return String(W.KVPV_DESKTOP_CONTROL?.status?.()?.companionRole??'').toLowerCase();}catch(_){return '';}})();
+    const desktopRole=(()=>{try{return String((W.KVPV_DESKTOP_CONTROL?.statusLite?.()??W.KVPV_DESKTOP_CONTROL?.status?.())?.companionRole??'').toLowerCase();}catch(_){return '';}})();
     const cloneProfile=desktopRole==='clone'||(/^[1-9]\d{4,24}$/.test(confMain)&&confMain!==actor);
     if(clone && (!/^[1-9]\d{4,24}$/.test(clone)||(clone===actor&&!cloneProfile)))
       dailyConfig.tinhThanCloneId='';

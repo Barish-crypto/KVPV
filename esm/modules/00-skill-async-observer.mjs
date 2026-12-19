@@ -173,7 +173,11 @@ function visualEnabled(){
   return visual.enabled===true&&(Number(visual.factor)>1||Number(visual.actorFactor)>1);
 }
 function visualGetActionTween(original,allowActorCombat=false){
-  return function kvpvCombatVisualTween(...args){
+  // Reload: the old wrapper survives on the avatar with a dead closure.
+  // Unwrap to its original so the factor is not applied twice.
+  while(original?.__KVPV_VISUAL_TWEEN_HOOK&&typeof original.__KVPV_ORIGINAL==='function')
+    original=original.__KVPV_ORIGINAL;
+  const wrapper=function kvpvCombatVisualTween(...args){
     if(visualEnabled()&&visualOwned()){
       const name=String(args[0]??'');
       if(name&&!NON_COMBAT_ANIM.test(name)){
@@ -197,6 +201,8 @@ function visualGetActionTween(original,allowActorCombat=false){
     }
     return original.apply(this,args);
   };
+  wrapper.__KVPV_ORIGINAL=original;wrapper.__KVPV_VISUAL_TWEEN_HOOK=true;
+  return wrapper;
 }
 function releasePlayerVisualHook(){
   const hook=visual.hook;if(!hook)return;visual.hook=null;
@@ -726,7 +732,12 @@ __esmLocal10=status;
 
  W.KVPV_SKILL_CAST_VERIFY=Object.freeze({expect:expectCast,cancel:cancelCast,track:trackCast,cast:castWithVerify,observe:observeCast,observeDamage:onServerDamage,status:verifyStatus,
    configureChain,chainGate,chainBegin,chainArm,chainStatus,resetChain});
- W.KVPV_SKILL_ASYNC_OBSERVER=Object.freeze({scan,start,stop,status,suiteStatus});
+ W.KVPV_SKILL_ASYNC_OBSERVER=Object.freeze({scan,start,stop,status,suiteStatus,
+   // Freeze-heal only needs cast counters; full status copies skill arrays
+   // and per-map rotation maps.
+   statusLite:()=>({enabled:S.enabled,castVerification:{confirmed:verify.confirmed},
+     companionLanes:companionLaneStatus(),
+     rotation:{casts:rotation.total,lastAt:rotation.lastAt}})});
  W.KVPV_COMBAT_VISUAL=Object.freeze({configure:configureVisual,status:visualStatus,enabled:visualEnabled,
    sync:syncVisualHook,start:startVisual,stop:stopVisual,sampleGovernor:sampleVisualGovernor});
  startVisual();

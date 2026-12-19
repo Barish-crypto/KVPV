@@ -15,7 +15,6 @@ const gitCandidates=[
   path.join(process.env.LOCALAPPDATA||'', 'Programs','Git','cmd','git.exe')
  ]:[])
 ].filter(Boolean);
-const git=gitCandidates.find(p=>p==='git'||fs.existsSync(p));
 // NODE_PATH: scratch worktree has no node_modules; esbuild lives in root.
 const run=(cmd,args,cwd=root,timeout=180000)=>new Promise((resolve,reject)=>
  execFile(cmd==='git'?(gitCandidates.find(x=>x!=='git'&&fs.existsSync(x))||'git'):cmd,args,{cwd,windowsHide:true,timeout,maxBuffer:1024*1024,env:{...process.env,NODE_PATH:path.join(root,'node_modules')}},(error,stdout,stderr)=>

@@ -285,7 +285,7 @@ __esmLocal10=receive;
  }
  function modeNeedsRestart(file,api){
   if(file!=='11-auto-tianquan.js'||typeof api?.start!=='function')return false;
-  let mode=null;try{mode=W.KVPV_MODE?.status?.(false);}catch(_){return false;}
+  let mode=null;try{mode=(W.KVPV_MODE?.statusLite?.()??W.KVPV_MODE?.status?.(false));}catch(_){return false;}
   if(!mode||String(mode.mode??'OFF')!=='OFF'||mode.pendingTianQuanMode||mode.autoMaintain||mode.actorValid===false)return false;
   const scope=W.KVPV_FAR_SCOPE?.status?.();
   if(!FAR_RING_KINDS.includes(String(scope?.effectiveKind??scope?.kind??''))||(scope?.inside!==true&&!scope?.physical))return false;
@@ -385,11 +385,12 @@ __esmLocal10=receive;
     if(Object.keys(comboConfig).length>0)api.configure(comboConfig);
     if(holyProcTag!==undefined){
      if(typeof api.configureHolyProcTag!=='function'||typeof api.requestHolyProcTag!=='function')throw Error('Holy proc tag API unavailable');
-     const request=holyProcTag.request===true,tagConfig={...holyProcTag},tagKey=JSON.stringify(tagConfig);
+     const request=holyProcTag.request===true,tagConfig={...holyProcTag};
      delete tagConfig.request;
+     const tagKey=JSON.stringify(tagConfig);
      api.configureHolyProcTag(tagConfig);
-     if(request&&holyTagAppliedKey!==JSON.stringify(tagConfig)){operation='request Holy proc tag';api.requestHolyProcTag();}
-     holyTagAppliedKey=JSON.stringify(tagConfig);
+     if(request&&holyTagAppliedKey!==tagKey){operation='request Holy proc tag';api.requestHolyProcTag();}
+     holyTagAppliedKey=tagKey;
     }
     comboApi=api;comboRevision=desired.revision;
    }
@@ -513,6 +514,11 @@ __esmLocal13=stop;
 
  W.KVPV_DESKTOP_CONTROL=Object.freeze({receive,sync:tick,stop,scopeProfile,distance:__captureESMFunction((__esmLocal14=(()=>scopeProfile(__getKVPV1()?.status?.()?.kind)?.distance??desired?.distance)),"distance"),stageAllowed:__captureESMFunction((__esmLocal15=(()=>desired?.stageAuto!==false)),"stageAllowed"),
 
+  // Gate readers only need role/scopeLock/stageAuto/modules/profileSource;
+  // full status slices error/module arrays every call.
+  statusLite:()=>({reason,profileSource,companionRole:desired?.companionRole??null,
+    modules:desired?.modules??{},stageAuto:desired?.stageAuto??null,
+    scopeLock:desired?.scopeLock??'ALL',requested:desired?.revision??null}),
   status:__captureESMFunction((__esmLocal16=(()=>({reason,lastError:error,reloadRequired,rejectedProfile,profileSource,startErrors:startErrors.slice(-8),pendingModules:pendingModules.slice(-16),runtimeModules:Array.isArray(W.__KVPV_RUNTIME_MODULE_SET)?W.__KVPV_RUNTIME_MODULE_SET:[],requested:desired?.revision??null,applied,companionRole:desired?.companionRole??null,modules:desired?.modules??{},redDots:desired?.redDots??null,comboPolicy:desired?.comboPolicy??null,selfInvincibility:desired?.selfInvincibility??null,distance:desired?.distance??null,animationSpeed:desired?.animationSpeed??null,stageAuto:desired?.stageAuto??null,questFirstDeferred,questFirstReason:questFirstReason||null,lastReason:reason,scopeLock:desired?.scopeLock??'ALL'}))),"status"),_handoff:__captureESMFunction((__esmLocal17=(()=>({actor,desired,failedRevision}))),"_handoff")});
 
  timer=(__getKVPV4()?.timers?.setInterval??W.setInterval)(tick,1000);

@@ -128,13 +128,13 @@ __esmLocal6=panel;
 __esmLocal7=closeOwnPanel;
 
 
-  function idle(){if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return false;const q=__getKVPV1()?.quickState?.(),lease=W.KVPV?.core?.scene?.status?.();
+  function idle(){if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return false;const q=__getKVPV1()?.quickState?.(),lease=(W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.());
 
     return W._Ba?._$a?.SceneUtil?.isCommonScene===true&&W._Ba?._$a?._yo?.ins?.isInMission!==true&&
 
       W._Ba?._rJ?._O$?.ins?.isDead!==true&&(!q?.job||['rảnh','ranh'].includes(q.job))&&!lease?.owner&&
 
-      !__getKVPV3()?.status?.(false)?.running&&!__getKVPV5()?.busy?.();
+      !(__getKVPV3()?.statusLite?.()??__getKVPV3()?.status?.(false))?.running&&!__getKVPV5()?.busy?.();
 
   }
 __esmLocal8=idle;

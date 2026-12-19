@@ -373,10 +373,10 @@ __esmLocal24=yieldStage;
 function resumeIfSafe(){
  if(__getKVPV2()?.manual===true)return false;
  if(!guardPending()){if(!S.pending&&S.reason==='waiting')S.reason='stage_can_resume_when_idle';return false;}
- const owner=NS.core?.scene?.status?.()?.owner;
+ const owner=(NS.core?.scene?.statusLite?.()??NS.core?.scene?.status?.())?.owner;
  if(owner){cancel('another_scene_owner');return false;}
  if(__getKVPV0()?.priority?.()===true){cancel('boss_priority');return false;}
- if(__getKVPV5()?.status?.(false)?.running===true){cancel('other_combat_controller');return false;}
+ if((__getKVPV5()?.statusLite?.()??__getKVPV5()?.status?.(false))?.running===true){cancel('other_combat_controller');return false;}
  const m=model();if(!m||m.auto!==false)return false;
  // Native state flag only; never invoke stage entry or emit game-network requests.
  W.KVPV_STAGE_AUTO?.release?.('62-event-priority',m,true);S.pending=null;S.pausedAuto=null;unwatch();S.resumed++;
@@ -400,9 +400,9 @@ function restorePausedAuto(){
  if(__getKVPV1()?.config?.enableTuVuot!==true)return false;
  if(W._Ba?._rJ?._O$?.ins?.isDead===true)return false;
  if(hold())return false;
- if(NS.core?.scene?.status?.()?.owner)return false;
+ if((NS.core?.scene?.statusLite?.()??NS.core?.scene?.status?.())?.owner)return false;
  if(__getKVPV0()?.priority?.()===true)return false;
- if(__getKVPV5()?.status?.(false)?.running===true)return false;
+ if((__getKVPV5()?.statusLite?.()??__getKVPV5()?.status?.(false))?.running===true)return false;
  W.KVPV_STAGE_AUTO?.release?.('62-event-priority',m,true);S.pausedAuto=null;S.resumed++;
  S.reason='stage_auto_restored_after_cancel';
  note('stage_auto_restored','reservation_cancelled_no_event');
@@ -538,6 +538,10 @@ function canStageNow(owner='stage'){
 }
 
 W.KVPV_EVENT_PRIORITY=Object.freeze({config:C,hold,canStageNow,yieldStage,tick,start,stop,status,
+ // Radar/entry gates only need reason/hold/entry key; full status probes
+ // observedActivities + server clock and copies history.
+ statusLite:()=>({enabled:C.enabled,reason:S.reason,hold:hold(),
+   eventEntry:S.entry?{key:S.entry.key}:null}),
  _handoff:__captureESMFunction((__esmLocal31=(()=>({actor,paused:S.paused,resumed:S.resumed,exitRequests:S.exitRequests,
   pending:S.pending?{...S.pending}:null,pausedAuto:S.pausedAuto?{...S.pausedAuto}:null,entry:S.entry?{...S.entry}:null,confirmedEvents:S.confirmedEvents||0,
   lastExitAt:S.lastExitAt,lastExitKey:S.lastExitKey,history:S.history.slice(-60),

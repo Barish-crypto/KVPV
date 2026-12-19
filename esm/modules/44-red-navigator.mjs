@@ -167,7 +167,7 @@ __esmLocal13=openRedPanel;
 
     if(state.busy){S.reason='existing_worker_busy';return;}
 
-    if(!(q?.running===true||q?.owner==='red-dot')||!['rảnh','ranh'].includes(q.job)||W._Ba?._$a?.SceneUtil?.isCommonScene!==true||W._Ba?._$a?._yo?.ins?.isInMission===true||W._Ba?._rJ?._O$?.ins?.isDead===true||W.KVPV?.core?.scene?.status?.()?.owner){S.reason='defer_ui_until_idle';return;}
+    if(!(q?.running===true||q?.owner==='red-dot')||!['rảnh','ranh'].includes(q.job)||W._Ba?._$a?.SceneUtil?.isCommonScene!==true||W._Ba?._$a?._yo?.ins?.isInMission===true||W._Ba?._rJ?._O$?.ins?.isDead===true||(W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.())?.owner){S.reason='defer_ui_until_idle';return;}
 
     if(__getKVPV1()?.beforeTask?.()===true)return;
 
@@ -238,6 +238,7 @@ __esmLocal16=stop;
 
   W.KVPV_RED_NAVIGATOR=Object.freeze({sync:tick,stop,hierarchyFor,openRedPanel,status:__captureESMFunction((__esmLocal17=(()=>({enabled:S.enabled,route:'native-panel-chain-parent-child; action249/gearCraft;red15/action17/strength;red16/action18/soulStone;red156/action192/soulForge',hierarchy:S.hierarchy,reason:S.reason,pending:!!S.pending,confirmed:S.confirmed,error:S.error,uiLease:S.uiLease,leaseBlocked:S.leaseBlocked,leasePanelId:S.leasePanelId}))),"status"),
 
+    statusLite:()=>({enabled:S.enabled,reason:S.reason,pending:!!S.pending}),
     _handoff:__captureESMFunction((__esmLocal18=(()=>({actor,opened:S.opened,pending:S.pending,pendingAt:S.pendingAt,confirmed:S.confirmed}))),"_handoff")});
 
   tick();
