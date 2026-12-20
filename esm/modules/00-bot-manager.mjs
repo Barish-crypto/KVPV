@@ -48,14 +48,16 @@ function expireStale(now) {
     record({taskId, by: item.id, role: item.role, kind: item.kind, ok: false, reason: 'stale'});
   }
 }
-// --- Module priority tiers (Abigail, 2026-12-15) ---------------------------
-// Every module belongs to exactly one tier so enabling ALL modules cannot
-// conflict: P1 safety / timed events / combat / movement owns shared
-// resources first, P2 daily / boss progression next, P3
-// background rewards / upgrades / scans last. Unknown files fail safe to
-// P3. Manual profile off always wins: tiers order work, they never start
-// a module the user turned off, and the seven no-touch systems stay locked
-// in their own handlers regardless of tier.
+// --- Module priority: everything is P1 (Abigail, 2026-12-20) --------------
+// "tao muốn để tất cả P1": no module or job sits in P2/P3 anymore. Order
+// inside P1 comes from MODULE_RANK below (safety 0 < timed/popup 10 <
+// cast 20 < daily/quest 30 < red-dot 35 < farm 40 < supervisors 45 <
+// misc 50) plus aging/EDF boosts, so daily/quest still runs before
+// red-dot and timed events still preempt both. Unknown files are P1 at
+// the misc rank. Manual profile off always wins: priority orders work,
+// it never starts a module the user turned off, and the seven no-touch
+// systems stay locked in their own handlers regardless of rank. The
+// empty 2/3 lists keep the tiers()/status shape monitors already read.
 const MODULE_TIERS = Object.freeze({
   1: Object.freeze([
     '00-account-policy.js','00-boss-recovery.js','00-bot-manager.js','00-daily-clock.js','00-native-adapter.js',
@@ -81,17 +83,13 @@ const MODULE_TIERS = Object.freeze({
     '56-free-treasure.js','57-free-daily-bag.js','60-quiz-auto.js','61-peak-chest.js',
     '64-eight-chest.js','66-pet-travel.js','67-login-streak.js','68-festival-free.js',
     '69-marry-rewards.js','70-four-worship.js','89-free-daily-sign.js','91-free-tq-rewards.js',
-  ]),
-  2: Object.freeze([
+    // Former P2/P3, now P1 like everything else (Abigail, 2026-12-20);
+    // their in-P1 order is MODULE_RANK / misc rank 50.
     '03-timeline.js','00-learning.js',
     '04-engine.js','05-event-manager.js','09-boss-unified.js',
     '38-reborn-executors.js',
     '45-monster-plate.js','46-team-coordinator.js','47-boss-team.js',
     '62-resume-stage.js',
-  ]),
-  3: Object.freeze([
-    // Red-dot demoted to P3 (Abigail 2026-12-19): its scan/dispatch load
-    // was causing lag; daily/quest/cast work outranks it now.
     '01-red-dot-module.js',
     '00-boss-session.js','00-combat-metrics.js','00-territory-loot.js','10-experimental-boost.js',
     '19-account-features.js','21-quick-use.js','26-fabao-fast.js','27-craft-low.js',
@@ -102,21 +100,21 @@ const MODULE_TIERS = Object.freeze({
     '72-bag-open-session.js','87-crossserver-achievements.js',
     '00-module-scenarios.js',
   ]),
+  2: Object.freeze([]),
+  3: Object.freeze([]),
 });
 const TIER_OF = new Map();
 for (const [tier, files] of Object.entries(MODULE_TIERS))
   for (const file of files) TIER_OF.set(file, Number(tier));
 function tierOf(file) {
-  return TIER_OF.get(String(file ?? '')) ?? 3;
+  return TIER_OF.get(String(file ?? '')) ?? 1; // all P1, unknown included
 }
-// Rank inside P1 (client-first audit + module-order audit, 2026-12-17):
+// Rank inside P1 (the only ordering now that everything is P1):
 // quest-first is a hard gate, so its owners must outrank the far-ring/farm
-// scene holders they gate. Before: quest/daily/trial/red-navigator were P2
-// while 11/12/16/17 were P1, so a farm/tower lease could never be preempted
-// by the work that was supposed to run first (live: farm held ~12min).
-// After (rank bands): safety/context 0 < timed/popup 10 < cast 08/50 20 <
-// remaining-work owners quest/daily/trial/red/mail/parallel/88/04/team 30
-// (44 same priority as red/parallel: first-come ui lease, not preempted)
+// scene holders they gate (live: farm once held ~12min).
+// Rank bands: safety/context 0 < timed/popup 10 < cast 08/50 20 <
+// remaining-work owners quest/daily/trial/mail/parallel/88/04/team 30
+// < red-dot 35 (daily/quest before red-dot, Abigail 2026-12-20)
 // < far-ring/farm 40 < supervisors 45 < misc 50. 59 before 12, 83 before 82.
 // Timed events still preempt quest/daily/red-dot. 08/50 always-on.
 const MODULE_RANK = new Map([
@@ -127,7 +125,7 @@ const MODULE_RANK = new Map([
   ['74-tien-ton-native-auto.js', 10],
   ['08-range-evidence.js', 20], ['50-companion-combat.js', 20],
   ['01-quest-priority.js', 30], ['03-daily-core.js', 30],
-  ['20-daily-trial.js', 30], ['01-red-dot-module.js', 30],
+  ['20-daily-trial.js', 30], ['01-red-dot-module.js', 35],
   ['44-red-navigator.js', 30], ['01-parallel-actions.js', 30],
   ['88-lilian-team-rewards.js', 30], ['86-xianfu-tasks.js', 30], ['04-engine.js', 30],
   ['46-team-coordinator.js', 30],
@@ -159,7 +157,7 @@ function priorityOf(file) {
 function tiers() {
   return {1: [...MODULE_TIERS[1]], 2: [...MODULE_TIERS[2]], 3: [...MODULE_TIERS[3]]};
 }
-// Stable tier ordering for start (P1 first) / stop (P3 first) sequences.
+// Stable P1 rank ordering for start (best rank first) / stop (reverse).
 function orderByTier(files, descending = false) {
   // Stop order must be the exact reverse of start order, ties included:
   // a stable descending sort kept same-priority modules in start order,
@@ -168,8 +166,8 @@ function orderByTier(files, descending = false) {
   return descending ? ordered.reverse() : ordered;
 }
 // Shared-resource leases: one holder per resource ('scene', 'movement',
-// 'ui', 'progression', ...). A higher tier preempts a lower-tier holder;
-// same tier is first-come until expiry. No timer: expiry is lazy on read,
+// 'ui', 'progression', ...). A better P1 rank preempts a worse-rank
+// holder; same rank is first-come until expiry. No timer: lazy expiry,
 // matching the rest of this manager.
 // Aging + EDF (Abigail 2026-12-19): a waiter denied a lease gains
 // effective priority the longer it waits (-5 per minute, capped -35), so no
@@ -194,7 +192,7 @@ function waiterKey(resource, file) {
 // Asia/Saigon reset -- work not finished by then is lost. Derive it
 // centrally for P1 rank-30 (daily/quest/trial/parallel/navigator)
 // files when the caller passes none; explicit deadlineMs always wins,
-// P3 red-dot and cast/safety bands are untouched.
+// red-dot (rank 35) and cast/safety bands are untouched.
 function defaultDeadlineMs(file, now) {
   const name = String(file ?? '').trim();
   if (tierOf(name) !== 1 || rankOf(name) !== 30) return null;
@@ -237,8 +235,9 @@ function clearWaiting(resource, file) { waiters.delete(waiterKey(resource, file)
 // deadline sets, EDF + expected-value density + bounded aging + travel time
 // otherwise. Pure/read-only: it ranks candidate jobs for
 // the owning module and never acquires a lease, casts, moves, or spends.
-// Hard order is policy/tier first (daily/quest P1 always beats red-dot P3),
-// then feasible-before-infeasible; inside a tier, jobs whose slack is inside
+// Hard order is policy first, then P1 rank (daily/quest rank 30 always
+// beats red-dot rank 35; every job is tier P1), then
+// feasible-before-infeasible; inside a rank, jobs whose slack is inside
 // the urgent window go by slack, the rest by expected value per minute with
 // at most +50% aging credit after an hour of waiting. Deadlines and `now`
 // are caller-supplied so event planning can anchor to server time.
@@ -257,7 +256,8 @@ function planJobs(jobs, options = {}) {
     const waitingSince = Number(raw.waitingSince);
     pool.push({
       id,
-      tier: clampInt(raw.tier, 1, 3, 2),
+      tier: 1, // all jobs P1 (Abigail, 2026-12-20); rank orders inside P1
+      rank: clampInt(raw.rank, 0, 100, 50),
       durationMs,
       travelMs,
       costMs: durationMs + travelMs,
@@ -278,7 +278,7 @@ function planJobs(jobs, options = {}) {
     pool.splice(pool.indexOf(job), 1);
     const startMs = Math.max(cursor, job.releaseMs ?? cursor);
     cursor = startMs + job.costMs;
-    plan.push({id: job.id, tier: job.tier, startMs, finishMs: cursor,
+    plan.push({id: job.id, tier: job.tier, rank: job.rank, startMs, finishMs: cursor,
       deadlineMs: job.deadlineMs,
       slackMs: job.deadlineMs === null ? null : job.deadlineMs - cursor,
       expectedValue: job.expectedValue,
@@ -288,11 +288,11 @@ function planJobs(jobs, options = {}) {
       reason});
   };
   while (pool.length) {
-    const tier = Math.min(...pool.map(job => job.tier));
-    const sameTier = pool.filter(job => job.tier === tier);
+    const rank = Math.min(...pool.map(job => job.rank));
+    const sameTier = pool.filter(job => job.rank === rank);
     const deadlineJobs = sameTier.filter(job => job.deadlineMs !== null)
       .sort((a, b) => scoreOf(b) - scoreOf(a) || a.id.localeCompare(b.id));
-    // Exact subset DP for a small same-tier deadline set: greedy EDF/density
+    // Exact subset DP for a small same-rank deadline set: greedy EDF/density
     // can strand two medium jobs behind one urgent job. DP state is the set
     // already scheduled on time; value is maximized, then job count, then
     // earliest finish. Larger sets keep the bounded greedy path below.
@@ -376,8 +376,8 @@ function shadowRemainingWork(remaining, options = {}) {
   const now = Number.isFinite(Number(options.now)) ? Number(options.now) : Date.now();
   const estimates = options.estimates && typeof options.estimates === 'object'
     ? options.estimates : {};
-  const tierBySource = {quest: 1, daily: 1, parallel: 1, lilian: 1, context: 1,
-    mail: 3, red_dot: 3};
+  const rankBySource = {quest: 30, daily: 30, parallel: 30, lilian: 30,
+    context: 0, mail: 35, red_dot: 35};
   const jobs = [];
   let estimated = 0;
   const addItems = (items, state) => {
@@ -388,7 +388,7 @@ function shadowRemainingWork(remaining, options = {}) {
       if (estimate) estimated++;
       jobs.push({
         id: `${source}:${id}`,
-        tier: tierBySource[source] ?? 2,
+        tier: 1, rank: rankBySource[source] ?? 50,
         durationMs: Number(estimate?.durationMs) || 300000,
         travelMs: Number(estimate?.travelMs) || 0,
         expectedValue: Number(estimate?.expectedValue) || 1,
@@ -542,7 +542,7 @@ function holder(resource) {
   return current ? {...current, expiresInMs: Math.max(0, current.until - Date.now())} : null;
 }
 // May `file` act on `resource` now? Yes when free, held by itself, or its
-// tier outranks the holder (it will preempt on acquire). Otherwise the
+// P1 rank outranks the holder (it will preempt on acquire). Otherwise the
 // caller yields with a named reason instead of fighting the holder.
 function canRun(file, resource = 'scene', deadlineMs = null) {
   const name = String(resource ?? '').trim();

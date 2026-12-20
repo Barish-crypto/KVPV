@@ -14,7 +14,7 @@ mod.initialize();
 const bm = globalThis.KVPV_BOT_MANAGER;
 const MIN = 60000;
 const job = (id, duration, deadline, expectedValue, extra = {}) => ({
-  id, tier: 2, durationMs: duration * MIN, deadlineMs: deadline * MIN,
+  id, tier: 1, durationMs: duration * MIN, deadlineMs: deadline * MIN,
   expectedValue, ...extra,
 });
 
@@ -34,13 +34,15 @@ test('hybrid planner beats EDF-only and value-density-only on the pinned benchma
   // Exact DP finds the 730 optimum greedy missed (+35.2% over density).
 });
 
-test('tier and policy are hard constraints above expected value', () => {
+test('all jobs P1; rank and policy are hard constraints above expected value', () => {
   const result = bm.planJobs([
-    job('red-dot', 1, 100, 100000, {tier: 3}),
-    job('daily', 30, 100, 1, {tier: 1}),
+    job('red-dot', 1, 100, 100000, {tier: 3, rank: 35}),
+    job('daily', 30, 100, 1, {tier: 2, rank: 30}),
     job('auction', 1, 100, 100000, {tier: 1, policyAllowed: false}),
   ], {now: 0});
-  assert.deepEqual(result.plan.map(item => item.id), ['daily', 'red-dot']);
+  assert.deepEqual(result.plan.map(item => item.id), ['daily', 'red-dot'],
+    'daily rank 30 before red-dot rank 35 despite value');
+  assert.ok(result.plan.every(item => item.tier === 1), 'former P2/P3 jobs are P1');
   assert.deepEqual(result.excluded, [{id: 'auction', reason: 'policy_forbidden'}]);
 });
 

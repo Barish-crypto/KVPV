@@ -5928,8 +5928,8 @@ export function initialize() {
     // One smelt type at a time (waiting_other_smelt_ack), but the next type
     // used to wait for the next 30s probe after an ACK that landed in ~1s,
     // so clearing equip+holy+pet took up to ~90s. Chain the other types on
-    // the ACK tick instead; dispatchHoldReason keeps P3 yielding to
-    // event/daily/lease holds exactly like the 30s probe in tick().
+    // the ACK tick instead; dispatchHoldReason keeps red-dot (P1 rank 35)
+    // yielding to event/daily/lease holds exactly like the 30s probe in tick().
     function chainSmelt(except) {
       if (!S.enabled) return;
       if (dispatchHoldReason()) {

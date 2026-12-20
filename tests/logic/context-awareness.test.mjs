@@ -172,6 +172,45 @@ test('context() cache 250ms: repeat call does not re-read diag', () => {
   assert.ok(cached.ageMs >= 0);
 });
 
+test('map mặc định không bị context nhận nhầm Thiên Quan (Abigail live 2026-12-20)', () => {
+  const keepScope = globalThis.KVPV_FAR_SCOPE;
+  const keepMap = globalThis._C._Mn._Cn.currentID;
+  const keepInto = globalThis._Ba._$a._yo.ins.intoSce;
+  try {
+    // Đang ở map mặc định 1234; far-scope chỉ còn physical/effectiveKind
+    // Thiên Quan (type-35 + isInMission latch) nhưng inside=false.
+    globalThis._C._Mn._Cn.currentID = 1234;
+    globalThis._Ba._$a._yo.ins.intoSce = [1234];
+    globalThis.KVPV_FAR_SCOPE = { status: () => ({ inside: false, kind: 'OUTSIDE',
+      effectiveKind: 'THIEN_QUAN', physical: 'THIEN_QUAN', current: 1234, floor: null }) };
+    brain.snapshot({ force: true });
+    let ctx = brain.context({ force: true });
+    assert.equal(ctx.map.id, 1234);
+    assert.notEqual(ctx.map.label, 'Thiên Quan',
+      'physical/effectiveKind khi inside=false không phải bằng chứng đang ở Thiên Quan');
+    assert.ok(!ctx.line.includes('Map: Thiên Quan'), ctx.line);
+    // Scope Thiên Quan cũ (current 2997) còn sót trong khi map thật đã là 1234.
+    globalThis.KVPV_FAR_SCOPE = { status: () => ({ inside: true, kind: 'THIEN_QUAN',
+      effectiveKind: 'THIEN_QUAN', current: 2997, floor: null }) };
+    brain.snapshot({ force: true });
+    ctx = brain.context({ force: true });
+    assert.notEqual(ctx.map.label, 'Thiên Quan',
+      'scope.current lệch map.id thật thì không dán nhãn Thiên Quan lên map mặc định');
+    assert.ok(!ctx.line.includes('Map: Thiên Quan'), ctx.line);
+    // Inside thật + current khớp map.id vẫn là Thiên Quan.
+    globalThis.KVPV_FAR_SCOPE = { status: () => ({ inside: true, kind: 'THIEN_QUAN',
+      effectiveKind: 'THIEN_QUAN', current: 1234, floor: null }) };
+    brain.snapshot({ force: true });
+    ctx = brain.context({ force: true });
+    assert.equal(ctx.map.label, 'Thiên Quan');
+  } finally {
+    globalThis.KVPV_FAR_SCOPE = keepScope;
+    globalThis._C._Mn._Cn.currentID = keepMap;
+    globalThis._Ba._$a._yo.ins.intoSce = keepInto;
+    brain.context({ force: true });
+  }
+});
+
 test('missing diag sources become unknown+reason, never guessed 305', () => {
   const keepSkill = globalThis.KVPV_SKILL_PACKAGE_PLAYER;
   const keepComp = globalThis.KVPV_COMPANION_COMBAT;

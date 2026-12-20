@@ -290,7 +290,7 @@ test('EDF default deadline: daily rank near 05:00 reset boosts, others untouched
   // 86-xianfu: P1 rank 30, base 130. No caller deadline needed anymore.
   assert.equal(bm.effectivePriority('86-xianfu-tasks.js', 'scene', null, farFromReset), 130);
   assert.equal(bm.effectivePriority('86-xianfu-tasks.js', 'scene', null, nearReset), 115);
-  // P3 red-dot keeps its rank even at reset (Abigail: red-dot P3).
+  // Red-dot P1 rank 35 keeps its rank even at reset (no auto-EDF).
   assert.equal(bm.effectivePriority('01-red-dot-module.js', 'ui', null, nearReset),
     bm.priorityOf('01-red-dot-module.js'));
   // Explicit deadline still wins over the default.

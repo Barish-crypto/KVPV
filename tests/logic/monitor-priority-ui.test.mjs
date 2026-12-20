@@ -1,5 +1,5 @@
-/* Monitor shows the 3 priority tiers (Abigail, 2026-12-15): grouped
- * P1/P2/P3 with on/total counts, current lease holders, human-readable
+/* Monitor shows priority (all P1 since Abigail 2026-12-20; P2/P3 labels
+ * only for old-build tabs): grouped with on/total counts, lease holders,
  * waiting reasons, build id, stable ON vs manual-off, seven no-touch lock.
  *   node --test tests/logic/monitor-priority-ui.test.mjs
  */
@@ -19,8 +19,8 @@ test('applyProfileState tags tier, manual-off and no-touch from payload', () => 
   const row = {
     actor: '12345',
     priority: {
-      tiers: {1: 52, 2: 33, 3: 38},
-      tierFiles: {1: ['62-event-priority.js', '01-red-dot-module.js'], 2: ['03-daily-core.js'], 3: ['28-appearance-auto.js']},
+      tiers: {1: 125, 2: 0, 3: 0},
+      tierFiles: {1: ['62-event-priority.js', '01-red-dot-module.js', '03-daily-core.js', '28-appearance-auto.js'], 2: [], 3: []},
       leases: {scene: {file: '62-event-priority.js', tier: 1, expiresInMs: 9000}},
     },
     modules: [
@@ -35,13 +35,13 @@ test('applyProfileState tags tier, manual-off and no-touch from payload', () => 
   assert.equal(ev.manualOff, true, 'profile off = manual off, tier never re-enables');
   assert.equal(ev.on, false);
   assert.equal(rd.tier, 1, 'red-dot is P1, multi-API file still gets its tier for display');
-  assert.equal(ap.tier, 3);
+  assert.equal(ap.tier, 1, 'former P3 appearance is P1');
   assert.equal(ap.noTouch, true, 'appearance row carries the seven-system lock');
   assert.match(row.noTouchLabel, /Thần Binh/);
   assert.match(row.noTouchLabel, /bồi dưỡng Ngự Thú/);
 });
 
-test('monitor UI groups P1/P2/P3, leases, human waiting reason, build', () => {
+test('monitor UI groups P1, leases, human waiting reason, build', () => {
   const src = read('monitor-local.cjs');
   assert.match(src, /tierFiles:s\(\(\)=>W\.KVPV_BOT_MANAGER\?\.tiers\?\.\(\)\)/);
   assert.match(src, /TIER_LABEL=\{1:'P1/);
@@ -50,7 +50,7 @@ test('monitor UI groups P1/P2/P3, leases, human waiting reason, build', () => {
   assert.match(src, /TẮT TAY/);
   assert.match(src, /7 hệ khóa, không đụng/);
   assert.ok(src.includes("tc[t].on+'/'+tc[t].total+' BẬT</span>'"));
-  assert.match(src, /Tab đang chạy bản cũ \(chưa có ưu tiên 3 cấp\) — F5/);
+  assert.match(src, /Tab đang chạy bản cũ \(chưa có ưu tiên P1\) — F5/);
   assert.doesNotMatch(src, /Chưa xếp cấp/, 'internal-API dump section removed');
   assert.match(src, /API nội bộ · '/, 'internal APIs folded to one line');
   assert.doesNotMatch(src, /không ai giữ lease/, 'empty lease line is noise');
@@ -76,7 +76,7 @@ test('extension popup payload + UI carry tiers, leases, build, lock', () => {
 test('internal APIs marked + folded, pinned controls keep tier, counts honest', () => {
   const row = {
     actor: '12345',
-    priority: {tiers: {1: 52, 2: 33, 3: 38},
+    priority: {tiers: {1: 125, 2: 0, 3: 0},
       tierFiles: {1: ['62-event-priority.js'], 2: [], 3: []}, leases: {}},
     modules: [
       {g: 'KVPV_EVENT_PRIORITY', on: true, r: ''},
@@ -89,7 +89,7 @@ test('internal APIs marked + folded, pinned controls keep tier, counts honest', 
   monitor.applyProfileState(row, []);
   const byG = Object.fromEntries(row.modules.map(m => [m.g, m]));
   assert.equal(byG.KVPV_SKILL_PACKAGE_PLAYER.tier, 1, 'pinned Skill Package not dumped as internal');
-  assert.equal(byG.KVPV_DAILY.tier, 2, 'ambiguous Daily alias still tiered');
+  assert.equal(byG.KVPV_DAILY.tier, 1, 'ambiguous Daily alias pinned P1');
   assert.equal(byG.KVPV_SPENDING_POLICY.internal, true);
   assert.equal(byG.KVPV_SKILL_PACING.internal, true);
   assert.equal(row.total, 3, 'badge counts shown modules, not helper APIs');
@@ -107,7 +107,7 @@ test('old-build tab (no priority) hides nothing', () => {
 });
 
 test('92 + Combat TH300 stale rows dropped, 08/50 always-on, Thiên Quan reasons human', () => {
-  const row = {actor: '12345', priority: {tiers: {1: 52, 2: 33, 3: 38},
+  const row = {actor: '12345', priority: {tiers: {1: 125, 2: 0, 3: 0},
       tierFiles: {1: ['08-range-evidence.js', '50-companion-combat.js'], 2: [], 3: []}, leases: {}},
     modules: [
       {g: 'KVPV_RECURSIVE_CAST', on: true, r: 'singularity_recursive'},

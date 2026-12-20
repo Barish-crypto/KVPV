@@ -26,7 +26,7 @@ test('daily owner auto-EDF near 05:00 reset, no caller deadline needed', () => {
     'mid-day: no boost');
 });
 
-test('auto-EDF does not lift red-dot P3 or far-ring, explicit deadline wins', () => {
+test('auto-EDF does not lift red-dot rank 35 or far-ring, explicit deadline wins', () => {
   assert.equal(bm.effectivePriority('01-red-dot-module.js', 'scene', null, nearReset),
     bm.priorityOf('01-red-dot-module.js'));
   assert.equal(bm.effectivePriority('11-auto-tianquan.js', 'scene', null, nearReset), 140);

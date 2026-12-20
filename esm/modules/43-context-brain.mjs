@@ -715,7 +715,14 @@ __esmLocal1=activity;
       !missing.some(m=>m.field===field))missing.push({field,reason});};
     // Map / scene: label chỉ từ kind đã resolve; tên map native không có
     // nguồn nhẹ đã xác minh nên unknown + lý do, không bịa tên.
-    const scope=snap.scope||{},kind=scope.effectiveKind||scope.physical||scope.kind||null;
+    const scope=snap.scope||{},rawKind=scope.effectiveKind||scope.physical||scope.kind||null;
+    // effectiveKind/physical chỉ là gợi ý "map far-ring có thể đang live"
+    // (00-far-scope: type-35 + isInMission latch) và vẫn còn khi inside=false
+    // hoặc scope cũ lệch map thật — dán nhãn từ đó làm context báo đang ở
+    // Thiên Quan trong khi nhân vật ở map mặc định (Abigail live 2026-12-20).
+    // Nhãn far-ring chỉ khi inside thật và scope.current khớp map.id.
+    const kind=scope.inside===true&&rawKind&&
+      (!scope.current||!snap.map?.id||scope.current===snap.map.id)?rawKind:null;
     // Naming without guessing: far-scope label, else proven cfg name, else
     // known Tiên Phủ task scene 2241 (client rqEtScene(2241,variant) from
     // XianFu task Đến), else explicit unknown_scene_<id>_type_<cfgType>.
@@ -735,7 +742,8 @@ __esmLocal1=activity;
       sceneType:snap.map?.common?'common':snap.map?.mission?'mission':kind||null,
       scene:snap.map?.scene??null,common:snap.map?.common===true,
       mission:snap.map?.mission===true,source:snap.map?.source??null,
-      scopeKind:kind,scopeInside:scope.inside??null,floor:scope.floor??null};
+      scopeKind:kind,scopeKindRaw:rawKind,scopeCurrent:scope.current??null,
+      scopeInside:scope.inside??null,floor:scope.floor??null};
     if(!map.sceneType)miss('map.sceneType','scene_type_unknown');
     const goals=snap.goals||{};
     const quest=goals.quest?{priority:goals.quest.priority,reason:goals.quest.reason||null,

@@ -102,8 +102,8 @@ export function createCombatDispatcher({now=Date.now,context=()=>'',settleMs=250
   function select(lane,at){
     for(const [sender,candidate]of lane.candidates)
       if(candidate.expiresAt<=at)lane.candidates.delete(sender);
-    // Numeric scope priority decides first (a P2 module holding its map must
-    // beat the P1 skill package there); module tier only breaks exact ties.
+    // Numeric scope priority decides first (a module holding its map must
+    // beat the skill package there); P1 rank only breaks exact ties.
     const tierRank=sender=>globalThis.KVPV_BOT_MANAGER?.priorityOf?.(sender+'.js')??30;
     const winner=[...lane.candidates.entries()].sort((a,b)=>
       b[1].priority-a[1].priority||tierRank(a[0])-tierRank(b[0])||

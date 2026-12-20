@@ -524,7 +524,7 @@ const NO_TOUCH_FILE = '28-appearance-auto.js';
 // main controls Abigail actually reads, so they get the tier of the module
 // that owns the behaviour instead of falling into the internal-API pile.
 const PINNED_TIER = Object.freeze({
-  KVPV_SKILL_PACKAGE_PLAYER: 1, KVPV_DAILY: 2, KVPV_TQ_FOCUS: 1,
+  KVPV_SKILL_PACKAGE_PLAYER: 1, KVPV_DAILY: 1, KVPV_TQ_FOCUS: 1,
   KVPV_CAST_STALL_BOT: 1, KVPV_SKILL_HOTKEY: 1, KVPV_SKILL_PACKAGE: 1,
 });
 const NO_TOUCH_LABEL = 'Thần Binh · Thời Trang · Linh Dực · Linh Tí · Phi Phong · bồi dưỡng Linh Thú · bồi dưỡng Ngự Thú';
@@ -1082,7 +1082,7 @@ function humanReason(r){
     .replace(/waiting_priority_clear/g,'Đang giữ quyền')
     .replace(/priority_clear/g,'Đang giữ quyền');
 }
-const TIER_LABEL={1:'P1 · An toàn / hẹn giờ / combat / chấm đỏ',2:'P2 · Daily / boss',3:'P3 · Nền / quà / nâng cấp'};
+const TIER_LABEL={1:'P1 · Tất cả module (xếp theo rank trong P1)',2:'P2 · Daily / boss',3:'P3 · Nền / quà / nâng cấp'}; // 2/3 only for old-build tabs
 function tierCounts(c){
   const out={1:{on:0,total:0},2:{on:0,total:0},3:{on:0,total:0}};
   for(const m of c.modules||[]){if(out[m.tier]){out[m.tier].total++;if(m.on)out[m.tier].on++;}}
@@ -1090,7 +1090,7 @@ function tierCounts(c){
 }
 function leaseLine(c){
   const leases=c.priority&&c.priority.leases?Object.entries(c.priority.leases):[];
-  if(!c.priority)return '<div class="lease-line">⚠ Tab đang chạy bản cũ (chưa có ưu tiên 3 cấp) — F5 tab game để nạp bản mới.</div>';
+  if(!c.priority)return '<div class="lease-line">⚠ Tab đang chạy bản cũ (chưa có ưu tiên P1) — F5 tab game để nạp bản mới.</div>';
   if(!leases.length)return '';
   const parts=leases.map(([res,l])=>'<b>'+esc(res)+'</b> → <span class="tier p'+esc(l.tier)+'">P'+esc(l.tier)+'</span>'+esc(l.file)+(Number.isFinite(l.expiresInMs)?' (còn '+Math.ceil(l.expiresInMs/1000)+'s)':''));
   return '<div class="lease-line">Đang giữ quyền: '+parts.join(' · ')+'</div>';
@@ -1227,7 +1227,7 @@ function render(){
       bossBadge,
       '<span class="badge">'+activeCount+'/'+total+' đang BẬT</span>',
       (function(){const tc=tierCounts(c);const tt=c.priority&&c.priority.tiers?c.priority.tiers:null;
-        return [1,2,3].map(t=>'<span class="badge" title="'+esc(TIER_LABEL[t])+(tt?' · tổng '+tt[t]+' module trong cấp':'')+'"><span class="tier p'+t+'">P'+t+'</span>'+tc[t].on+'/'+tc[t].total+' BẬT</span>').join('');})(),
+        return [1,2,3].filter(t=>t===1||tc[t].total>0).map(t=>'<span class="badge" title="'+esc(TIER_LABEL[t])+(tt?' · tổng '+tt[t]+' module trong cấp':'')+'"><span class="tier p'+t+'">P'+t+'</span>'+tc[t].on+'/'+tc[t].total+' BẬT</span>').join('');})(),
       evBadge,
       c.nightTqOnly?'<span class="badge night">Đêm chỉ TQ</span>':'',
       errBadge,
@@ -1247,7 +1247,7 @@ function render(){
       if(!rows.length&&!tcAll[t].total)return '';
       const head=esc(TIER_LABEL[t])+' <span class="cnt">· '+tcAll[t].on+'/'+tcAll[t].total+' BẬT'+(rows.length!==tcAll[t].total?' · hiện '+rows.length:'')+'</span>';
       const body='<table>'+(rows.length?renderRows(c.actor,rows):'<tr><td class="reason">Không có module nào trong cấp này khớp bộ lọc.</td></tr>')+'</table>';
-      // P1/P2 always visible (they own the scene); P3 folds away unless searching/opened.
+      // All P1 now; a P3 section only appears for an old-build tab and folds away.
       if(t===3)return '<details class="other"'+((q||openOthers.has(c.actor))?' open':'')+' ontoggle="onOtherToggle(\\''+esc(c.actor)+'\\',this.open)"><summary>'+head+'</summary>'+body+'</details>';
       return '<div class="sec-title">'+head+'</div>'+body;
     };
@@ -1258,7 +1258,7 @@ function render(){
     const unrankedHtml=!unranked.length?''
       :!c.priority?'<div class="sec-title">Module <span class="cnt">· '+unranked.filter(m=>m.on).length+'/'+unranked.length+' BẬT</span></div><table>'+renderRows(c.actor,unranked)+'</table>'
       :'<details class="other"'+(q?' open':'')+'><summary>API nội bộ · '+unranked.filter(m=>m.on).length+'/'+unranked.length+' BẬT (chỉ xem — không cần bật/tắt)</summary><table>'+renderRows(c.actor,unranked)+'</table></details>';
-    const mainHtml=[1,2,3].map(tierSection).join('')+unrankedHtml;
+    const mainHtml=[1,2,3].filter(t=>t===1||tcAll[t].total>0).map(tierSection).join('')+unrankedHtml;
     const otherHtml='';
     const standoffBtn=rk&&rk.canToggleStandoff?'<button class="qbtn" title="Đổi tầm giữ vòng xa (305 ↔ 240)" onclick="toggleMod(this,\\''+esc(c.actor)+'\\',\\'standoff310\\','+(!rk.standoff310)+')">'+(rk.standoff310?'305→240':'240→305')+'</button>':'';
     // Only draw the self-firing switch when the tab actually reports auto state,
