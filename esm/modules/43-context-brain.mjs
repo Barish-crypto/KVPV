@@ -1078,9 +1078,107 @@ __esmLocal1=activity;
   // ready. Outside the ring a consumed stack opens nothing new.
   const stackLatch={armedAt:0,scopeKey:'',insideDeadline:0};
   const FAR_KINDS=['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'];
+  // Manual overlay (Abigail, 2026-12-20): 3 element hiện trên màn hình —
+  // click Linh Lung / Phù Văn là vào train ngay (vượt quest-first, đúng
+  // map đó thôi, map far-ring khác không cướp vào); Thiên Quan không cần
+  // click, đủ 3 stack tự bấm Tự Vượt như cũ, trong map đứng xa 305.
+  // Click lại nút đang active = tắt phiên train tay.
+  const manualFar={kind:'',at:0,until:0};
+  function manualFarStatus(){
+    const now=Date.now();
+    if(manualFar.kind&&now>manualFar.until){manualFar.kind='';manualFar.at=0;manualFar.until=0;}
+    return {kind:manualFar.kind||null,at:manualFar.at||null,
+      until:manualFar.until||null,stack:tuVuotStack()};
+  }
+  function requestFarRing(kind){
+    kind=String(kind??'');
+    if(kind!=='LINH'+'_LUNG'&&kind!=='PHU'+'_VAN')return manualFarStatus();
+    const now=Date.now();
+    if(manualFar.kind===kind&&now<=manualFar.until){
+      manualFar.kind='';manualFar.at=0;manualFar.until=0;
+      try{if(kind==='LINH'+'_LUNG')W.KVPV_LINHLUNG_TH?.stop?.();
+        else W.KVPV_RUNE_BOSS?.stop?.();}catch(_){}
+      return manualFarStatus();
+    }
+    manualFar.kind=kind;manualFar.at=now;manualFar.until=now+600000;
+    try{if(kind==='LINH'+'_LUNG')W.KVPV_LINHLUNG_TH?.start?.({force:true});
+      else W.KVPV_RUNE_BOSS?.start?.();}catch(_){}
+    return manualFarStatus();
+  }
+  const overlay={root:null,timer:null,buttons:{}};
+  function overlayLabel(kind){
+    const st=manualFarStatus(),scope=readScope();
+    const inside=scope.inside===true&&(scope.kind||scope.effectiveKind)===kind;
+    if(kind==='THIEN'+'_QUAN'){
+      const s=st.stack;
+      return 'Thiên Quan '+(s?Math.min(s.wave,s.gate)+'/'+s.gate+' stack':'…')+
+        (inside?' · trong map 305':s?.ready?' · Tự Vượt!':' · tự vượt khi đủ 3');
+    }
+    const name=kind==='LINH'+'_LUNG'?'Linh Lung':'Phù Văn';
+    return name+(inside?' · đang train 305':st.kind===kind?' · đang vào… (bấm tắt)':' · bấm train');
+  }
+  function overlayTick(){
+    try{
+      const doc=W.document;
+      if(!doc?.createElement||!doc.body)return;
+      if(!overlay.root||!doc.body.contains(overlay.root)){
+        const old=doc.getElementById?.('kvpv-far-overlay');old?.remove?.();
+        const rootEl=doc.createElement('div');rootEl.id='kvpv-far-overlay';
+        rootEl.style.cssText='position:fixed;left:8px;top:42%;z-index:2147483647;'+
+          'display:flex;flex-direction:column;gap:6px;font:13px sans-serif';
+        for(const kind of ['LINH'+'_LUNG','PHU'+'_VAN','THIEN'+'_QUAN']){
+          const b=doc.createElement('button');b.type='button';
+          b.dataset.kvpvFarKind=kind;
+          b.style.cssText='padding:8px 10px;border:1px solid #d8a93c;border-radius:8px;'+
+            'background:rgba(20,16,8,.82);color:#ffe9b0;cursor:pointer;text-align:left';
+          b.addEventListener('click',ev=>{
+            try{ev?.stopPropagation?.();}catch(_){}
+            if(kind==='THIEN'+'_QUAN'){
+              // Thiên Quan: click chỉ bật lại bộ tự vượt; vào map vẫn chờ
+              // đủ 3 stack, trong map keeper giữ vòng 305.
+              try{W.KVPV_TQ_AUTO_CONTROL?.start?.();}catch(_){}
+            }else requestFarRing(kind);
+            overlayTick();
+          });
+          overlay.buttons[kind]=b;rootEl.appendChild(b);
+        }
+        doc.body.appendChild(rootEl);overlay.root=rootEl;
+      }
+      for(const kind of Object.keys(overlay.buttons)){
+        const b=overlay.buttons[kind],label=overlayLabel(kind);
+        if(b.textContent!==label)b.textContent=label;
+        const active=manualFarStatus().kind===kind;
+        b.style.background=active?'rgba(120,72,0,.92)':'rgba(20,16,8,.82)';
+      }
+    }catch(_){}
+  }
+  function startFarOverlay(){
+    if(overlay.timer!==null)return;
+    overlayTick();
+    const schedule=__getKVPV5()?.timers?.setInterval??W.setInterval;
+    if(typeof schedule==='function')overlay.timer=schedule(overlayTick,1000);
+  }
   function farRingGate(options){
     try{
       const work=remainingWork(options);
+      const manual=manualFarStatus();
+      if(manual.kind){
+        const now=Date.now(),scope=readScope();
+        const insideKind=scope.inside===true?(scope.kind||scope.effectiveKind):null;
+        if(insideKind===manual.kind)manualFar.until=now+300000;
+        const want=options?.kind?String(options.kind):null;
+        const base={...work,manualKind:manual.kind,stack:tuVuotStack()};
+        if(want===manual.kind&&(!insideKind||insideKind===manual.kind))
+          return {...base,decision:'clear',allow:true,
+            reason:'manual_overlay_'+manual.kind.toLowerCase(),
+            questFirstReason:work.reason};
+        if(insideKind&&want===insideKind)
+          return {...base,decision:'clear',allow:true,
+            reason:'manual_overlay_finish_current',questFirstReason:work.reason};
+        return {...base,decision:'blocked',allow:false,
+          reason:insideKind&&want===manual.kind?'manual_overlay_wait_exit'
+            :'manual_overlay_'+manual.kind.toLowerCase()+'_active'};
+      }
       if(work.allow===true)return work;
       const stack=tuVuotStack(),now=Date.now();
       if(stack?.ready===true){
@@ -1815,7 +1913,7 @@ __esmLocal2=plan;
     // M1 State Analysis Engine: read-only, advisory, kill switch riêng.
     snapshot,analyse,
     // Context awareness: ảnh chụp đọc được + heartbeat ring/log, kill-switch riêng.
-    context,remainingWork,farRingGate,
+    context,remainingWork,farRingGate,requestFarRing,manualFarStatus,
     // One bounded line for popup/monitor, reusing the context cache.
     summary:()=>{try{return context().line.slice(0,600);}catch(_){return 'context unavailable';}},
     heartbeat:Object.freeze({config:contextEngine,status:heartbeatStatus,
@@ -1859,7 +1957,7 @@ __esmLocal2=plan;
         cachedActor:snapCache.actor||null,cachedAgeMs:snapCache.at?Math.max(0,Date.now()-snapCache.at):null,
         analysisAgeMs:analyseCache.at?Math.max(0,Date.now()-analyseCache.at):null,
         constraintsKey:constraintCache.key||null};}})});
-  initializeAutoPve();
+  initializeAutoPve();startFarOverlay();
 
 })),""))();
 

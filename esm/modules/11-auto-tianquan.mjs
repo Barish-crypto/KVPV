@@ -36,7 +36,7 @@ export function initialize(){
   // combat, clear native auto before final/next, then exit/defer at settle.
   let questFirstDeferred=false,questFirstReason='',questFirstLogAt=0,questFirstExitAt=0,questFirstArmed=false;
   function questFirstGate(){
-    let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){g=null;}
+    let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.({kind:STAGE_KIND});}catch(_){g=null;}
     if(!g||g.allow!==true||g.decision!=='clear'){
       const out={allow:false,decision:String(g?.decision??'unknown'),
         reason:String(g?.reason||(g?'quest_first_unfinished_quest':'quest_first_gate_unavailable')),

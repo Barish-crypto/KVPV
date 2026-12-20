@@ -293,3 +293,64 @@ test('owner slices exist and stay leaf (no context-brain call inside remainingWo
     assert.match(read(f), /remainingWork/, f + ' exports remainingWork');
   }
 });
+
+test('overlay 3 nút: click Linh Lung/Phù Văn train ngay đúng map, Thiên Quan chờ 3 stack (2026-12-20)', () => {
+  owners.quest = () => slice('quest', [{ id: 'q1', label: 'Đạt cấp 970',
+    state: 'actionable', reason: 'quest_level_goal_unmet', nextAt: null, owner: 'quest' }]);
+  const model = globalThis._Ba._Co._Mo.ins;
+  globalThis._ft = { _h$: { ins: { getCfgByLv: () => [2997, 0, 3] } } };
+  model.curWare = 0;
+  let scope = { inside: false, kind: null, current: 1, floor: null };
+  globalThis.KVPV_FAR_SCOPE = { status: () => scope };
+  let llStarts = 0, pvStarts = 0;
+  globalThis.KVPV_LINHLUNG_TH = { start: () => llStarts++, stop: () => {} };
+  globalThis.KVPV_RUNE_BOSS = { start: () => pvStarts++, stop: () => {} };
+
+  // Click Linh Lung: vào train ngay dù quest dở, Phù Văn/Thiên Quan không cướp.
+  brain.requestFarRing('LINH_LUNG');
+  assert.equal(llStarts, 1);
+  let gate = brain.farRingGate({ force: true, kind: 'LINH_LUNG' });
+  assert.equal(gate.allow, true); assert.equal(gate.reason, 'manual_overlay_linh_lung');
+  assert.equal(brain.farRingGate({ force: true, kind: 'PHU_VAN' }).allow, false);
+  assert.equal(brain.farRingGate({ force: true, kind: 'THIEN_QUAN' }).allow, false);
+  assert.equal(brain.farRingGate({ force: true }).allow, false, 'no-kind/TQ auto không cướp');
+  // Đủ 3 stack trong lúc train tay Linh Lung: Thiên Quan vẫn không cướp.
+  model.curWare = 3;
+  assert.equal(brain.farRingGate({ force: true, kind: 'THIEN_QUAN' }).allow, false);
+  model.curWare = 0;
+  // Click lại = tắt phiên train tay, quest-first lại chặn.
+  brain.requestFarRing('LINH_LUNG');
+  assert.equal(brain.farRingGate({ force: true, kind: 'LINH_LUNG' }).allow, false);
+
+  // Click Phù Văn tương tự; đang trong Linh Lung thì chờ ra mới vào.
+  brain.requestFarRing('PHU_VAN');
+  assert.equal(pvStarts, 1);
+  gate = brain.farRingGate({ force: true, kind: 'PHU_VAN' });
+  assert.equal(gate.allow, true); assert.equal(gate.reason, 'manual_overlay_phu_van');
+  scope = { inside: true, kind: 'LINH_LUNG', current: 922, floor: 3 };
+  gate = brain.farRingGate({ force: true, kind: 'PHU_VAN' });
+  assert.equal(gate.allow, false); assert.equal(gate.reason, 'manual_overlay_wait_exit');
+  assert.equal(brain.farRingGate({ force: true, kind: 'LINH_LUNG' }).reason,
+    'manual_overlay_finish_current');
+  brain.requestFarRing('PHU_VAN');
+  scope = { inside: false, kind: null, current: 1, floor: null };
+
+  // Thiên Quan không phải nút train tay: request bị bỏ, đủ 3 stack mới mở.
+  brain.requestFarRing('THIEN_QUAN');
+  assert.equal(brain.manualFarStatus().kind, null);
+  assert.equal(brain.farRingGate({ force: true, kind: 'THIEN_QUAN' }).allow, false);
+  model.curWare = 3;
+  gate = brain.farRingGate({ force: true, kind: 'THIEN_QUAN' });
+  assert.equal(gate.allow, true); assert.equal(gate.reason, 'tu_vuot_stack_ready');
+  model.curWare = 0;
+  owners.quest = () => slice('quest', [done('main_quest')]);
+
+  const brain43 = read('esm/modules/43-context-brain.mjs');
+  assert.match(brain43, /kvpv-far-overlay/);
+  assert.match(brain43, /bấm train/);
+  assert.match(brain43, /tự vượt khi đủ 3/);
+  assert.match(read('esm/modules/17-linh-lung-th.mjs'), /farRingGate\?\.\(\{kind:'LINH'\+'_LUNG'\}\)/);
+  assert.match(read('esm/modules/25-rune-boss.mjs'), /farRingGate\?\.\(\{kind:'PHU'\+'_VAN'\}\)/);
+  assert.match(read('esm/modules/09-range-keeper310.mjs'), /farDistance:305/,
+    'Thiên Quan/Linh Lung/Phù Văn đứng xa 305');
+});

@@ -30649,7 +30649,7 @@ return v91?.resume?.();}});
 __esmLocal1737=log;
   let qfGateTowerLogAt=0,qfGateTowerDeferred=false,qfGateTowerReason='';
   function qfGateTower(){
-    let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){g=null;}
+    let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.({kind:'LINH'+'_LUNG'});}catch(_){g=null;}
     if(!g||g.allow!==true||g.decision!=='clear'){
       const out={allow:false,decision:String(g?.decision??'unknown'),
         reason:String(g?.reason||(g?'quest_first_unfinished_quest':'quest_first_gate_unavailable')),
