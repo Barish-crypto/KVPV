@@ -383,7 +383,7 @@ function makeHarness(options = {}) {
     hidden: false,
     focused: true,
     online: true,
-    layaScale: 1, clockSkewMs: 0, fps: 60, money: 0, fight: 0, level: 1, exp: 0,
+    layaScale: 1, clockSkewMs: 0, fps: 60, money: 0, fight: 0, level: 1, exp: 0, contri: 0, era: 0, zq: 0, honor: 0, xj: 0,
     target: scenario ? 'boss' : null,
     boss: { id: '9900001', occ: 99, hp: 1000, maxHp: 1000, x: scenario ? 307 : 10, y: 0 },
     skillRows: options.stallSkill ? [] : [[8005, 0, 0]],
@@ -1267,6 +1267,24 @@ function makeHarness(options = {}) {
       case 'fight': world.fight = Number(value) || 0; notifyTarget.event(5054, world.fight); break;
       case 'level': world.level = Number(value) || 1; notifyTarget.event(5046, world.level); break;
       case 'exp': world.exp = Number(value) || 0; notifyTarget.event(5047, world.exp); break;
+      case 'contri': world.contri = Number(value) || 0; notifyTarget.event(5048, world.contri); break;
+      case 'era': world.era = Number(value) || 0; notifyTarget.event(5060, world.era); break;
+      case 'zq': world.zq = Number(value) || 0; notifyTarget.event(5051, world.zq); break;
+      case 'honor': world.honor = Number(value) || 0; notifyTarget.event(5053, world.honor); break;
+      case 'xj': world.xj = Number(value) || 0; notifyTarget.event(5645, world.xj); break;
+      case 'max-hp': world.maxHp = Number(value) || world.maxHp; notifyTarget.event(5063, world.maxHp); break;
+      case 'hp-notify': world.hp = Number(value) || 0; world.dead = world.hp <= 0; notifyTarget.event(5061, world.hp); break;
+      case 'dead-notify': world.dead = value === true; if (world.dead) world.hp = 0; notifyTarget.event(5062, world.dead); break;
+      case 'bag-ack': notifyTarget.event(5078, value ?? []); break;
+      case 'compose-ack': notifyTarget.event(5225, value ?? []); break;
+      case 'xianfu-ack': notifyTarget.event(5410, value ?? []); break;
+      case 'xianfu-ack2': notifyTarget.event(5411, value ?? []); break;
+      case 'quiz-notify': notifyTarget.event(6513, value ?? []); break;
+      case 'arena-notify': notifyTarget.event(6212, value ?? []); break;
+      case 'mail-notify': notifyTarget.event(5088, value ?? []); break;
+      case 'smelt-ack': notifyTarget.event(5081, value ?? []); break;
+      case 'smelt-ack2': notifyTarget.event(5765, value ?? []); break;
+      case 'smelt-ack3': notifyTarget.event(6297, value ?? []); break;
       case 'panel-flood': {
         const count = Math.max(0, Number(value) || 0);
         for (let i = 0; i < count; i++) panelManager.open(9000 + i);

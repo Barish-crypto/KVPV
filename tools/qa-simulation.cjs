@@ -67,8 +67,8 @@ function parseArgs(argv) {
     else throw Error('unknown argument: ' + arg);
   }
   if (args.scenario === 'fuzz') args.scenario = 'chaos';
-  if (!['boot', 'day', 'chaos', 'perf', 'stuck', 'event', 'reset', 'soak'].includes(args.scenario))
-    throw Error('scenario must be boot|day|chaos|perf|stuck|event|reset|soak');
+  if (!['boot', 'day', 'chaos', 'perf', 'stuck', 'event', 'reset', 'soak', 'sweep'].includes(args.scenario))
+    throw Error('scenario must be boot|day|chaos|perf|stuck|event|reset|soak|sweep');
   return args;
 }
 
@@ -289,13 +289,13 @@ async function runReset(args) {
 }
 
 async function runSoak(args) {
-  // Soak 2h coarse: checkpoint mỗi 30m, value-change notify rải đều,
+  // Soak 4h coarse: checkpoint mỗi 30m, value-change notify rải đều,
   // bắt leak timer/console/heap theo invariant classify.
   const harness = makeHarness({ sceneRpc: true, seed: args.seed, startMs: VN(20, 10) });
   harness.boot();
   const checkpoints = [];
   let drive;
-  for (let half = 0; half < 4; half++) {
+  for (let half = 0; half < 8; half++) {
     harness.mutate('exp', (half + 1) * 100000);
     harness.mutate('money', (half + 1) * 50000);
     harness.mutate('fight', 100000 + half * 1000);
@@ -427,6 +427,29 @@ async function runChaos(args) {
   return { harness, drive: { fired, mode: 'coarse' }, checkpoints: [end], mutations, mode: `coarse(step=${stepMs}ms)` };
 }
 
+async function runSweep(args) {
+  // Seed sweep: chaos 5 seed, so known-failure ổn định giữa các seed.
+  const seeds = [12, 7, 99, 42, 2026];
+  const checkpoints = [];
+  const sweep = [];
+  let harness; let drive;
+  for (const seed of seeds) {
+    const result = await runChaos({ ...args, seed, minutes: args.minutes ?? 5 });
+    harness = result.harness; drive = result.drive;
+    const last = result.checkpoints.at(-1);
+    last.label = `sweep seed=${seed} ` + last.label;
+    checkpoints.push(last);
+    const classified = classify(harness, last.snapshot);
+    sweep.push({
+      seed,
+      failures: classified.failures.map(item => item.kind),
+      known: classified.knownFailures.map(item => item.kind + (item.file ? ':' + item.file : '')).sort(),
+      timers: last.timers.active
+    });
+  }
+  return { harness, drive, checkpoints, sweep, mode: 'chaos-sweep(5 seeds)' };
+}
+
 async function runPerf(args) {
   const minutes = args.minutes ?? 1;
   const harness = makeHarness({ sceneRpc: true, seed: args.seed, startMs: VN(20, 19, 35) });
@@ -447,9 +470,14 @@ async function runScenario(args) {
     : args.scenario === 'event' ? await runEvent(args)
     : args.scenario === 'reset' ? await runReset(args)
     : args.scenario === 'soak' ? await runSoak(args)
+    : args.scenario === 'sweep' ? await runSweep(args)
     : await runPerf(args);
   const last = result.checkpoints.at(-1);
   const { failures, knownFailures, report } = classify(result.harness, last.snapshot);
+  for (const row of result.sweep || [])
+    for (const kind of row.failures)
+      if (!failures.some(item => item.kind === kind))
+        failures.push({ kind, detail: `sweep seed=${row.seed}` });
   const disabledByPolicy = last.snapshot.modules
     .flatMap(module => module.apis
       .filter(api => api.enabled === false && api.reason)
@@ -466,6 +494,7 @@ async function runScenario(args) {
     knownFailures,
     checkpoints: result.checkpoints.map(publicCheckpoint),
     mutations: result.mutations,
+    sweep: result.sweep,
     drive: result.drive,
     metrics: report.metrics,
     timers: result.harness.timerSummary(15),
@@ -484,7 +513,7 @@ if (require.main === module) {
   (async () => {
     const args = parseArgs(process.argv.slice(2));
     if (args.help) {
-      console.log('Usage: node tools/qa-simulation.cjs --scenario boot|day|chaos|perf|stuck|event|reset|soak [--seed 12] [--hours 24] [--minutes N] [--step-ms N] [--frame-ms 16.7] [--json] [--strict]');
+      console.log('Usage: node tools/qa-simulation.cjs --scenario boot|day|chaos|perf|stuck|event|reset|soak|sweep [--seed 12] [--hours 24] [--minutes N] [--step-ms N] [--frame-ms 16.7] [--json] [--strict]');
       return;
     }
     const result = await runScenario(args);
@@ -496,6 +525,8 @@ if (require.main === module) {
       console.log(`callbacks=${result.metrics.callbacks} p95=${result.metrics.callbackDuration.p95Ms.toFixed(2)}ms max=${result.metrics.callbackDuration.maxMs.toFixed(2)}ms frames=${result.metrics.frames} overruns=${result.metrics.frameOverruns}`);
       for (const hot of (result.checkpoints.at(-1)?.timers.hottest || []).slice(0, 5))
         console.log(`hot timer ${hot.label} src=${hot.source || '?'} delay=${hot.delay}ms fires=${hot.fires} total=${hot.totalMs.toFixed(1)}ms max=${hot.maxMs.toFixed(1)}ms`);
+      for (const row of result.sweep || [])
+        console.log(`sweep seed=${row.seed} timers=${row.timers} failures=[${row.failures.join(',')}] known=[${row.known.join(',')}]`);
       for (const item of result.knownFailures) console.log(`KNOWN ${item.kind} ${item.file || ''} owner=${item.owner}: ${item.reason}`);
       for (const item of result.failures) console.log(`FAIL ${item.kind} ${item.file || ''}: ${item.detail || item.count || ''}`);
       console.log(result.ok ? 'QA OK' : 'QA FAIL');

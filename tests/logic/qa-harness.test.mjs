@@ -360,3 +360,150 @@ test('qa round11: exp mutation fires notify 5047', () => {
   assert.deepEqual(seen, [424242]);
   assert.equal(harness.snapshot().world.exp, 424242);
 });
+
+test('qa round12: sweep scenario parses, contri mutation fires notify 5048', () => {
+  assert.equal(parseArgs(['--scenario', 'sweep']).scenario, 'sweep');
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const seen = [];
+  harness.sandbox._Sa.notify.on(5048, null, value => seen.push(value));
+  harness.mutate('contri', 555);
+  assert.deepEqual(seen, [555]);
+});
+
+test('qa round12: era mutation fires notify 5060', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const seen = [];
+  harness.sandbox._Sa.notify.on(5060, null, value => seen.push(value));
+  harness.mutate('era', 3);
+  assert.deepEqual(seen, [3]);
+});
+
+test('qa round13: zq mutation fires notify 5051', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const seen = [];
+  harness.sandbox._Sa.notify.on(5051, null, value => seen.push(value));
+  harness.mutate('zq', 88);
+  assert.deepEqual(seen, [88]);
+});
+
+test('qa round13: honor mutation fires notify 5053', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const seen = [];
+  harness.sandbox._Sa.notify.on(5053, null, value => seen.push(value));
+  harness.mutate('honor', 66);
+  assert.deepEqual(seen, [66]);
+});
+
+test('qa round14: xj mutation fires notify 5645', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const seen = [];
+  harness.sandbox._Sa.notify.on(5645, null, value => seen.push(value));
+  harness.mutate('xj', 9);
+  assert.deepEqual(seen, [9]);
+});
+
+test('qa round14: max-hp mutation fires notify 5063', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const seen = [];
+  harness.sandbox._Sa.notify.on(5063, null, value => seen.push(value));
+  harness.mutate('max-hp', 5000);
+  assert.deepEqual(seen, [5000]);
+  assert.equal(harness.snapshot().world.maxHp, 5000);
+});
+
+test('qa round15: hp-notify mutation fires notify 5061', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const seen = [];
+  harness.sandbox._Sa.notify.on(5061, null, value => seen.push(value));
+  harness.mutate('hp-notify', 123);
+  assert.deepEqual(seen, [123]);
+});
+
+test('qa round15: dead-notify mutation fires notify 5062', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const seen = [];
+  harness.sandbox._Sa.notify.on(5062, null, value => seen.push(value));
+  harness.mutate('dead-notify', true);
+  assert.deepEqual(seen, [true]);
+  assert.equal(harness.snapshot().world.dead, true);
+});
+
+test('qa round16: bag-ack mutation fires notify 5078', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const seen = [];
+  harness.sandbox._Sa.notify.on(5078, null, value => seen.push(value));
+  harness.mutate('bag-ack', [1, 2]);
+  assert.deepEqual(seen, [[1, 2]]);
+});
+
+test('qa round16: compose-ack mutation fires notify 5225', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const seen = [];
+  harness.sandbox._Sa.notify.on(5225, null, value => seen.push(value));
+  harness.mutate('compose-ack', [3]);
+  assert.deepEqual(seen, [[3]]);
+});
+
+test('qa round17: xianfu-ack mutation fires notify 5410', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const seen = [];
+  harness.sandbox._Sa.notify.on(5410, null, value => seen.push(value));
+  harness.mutate('xianfu-ack', [5]);
+  assert.deepEqual(seen, [[5]]);
+});
+
+test('qa round17: xianfu-ack2 mutation fires notify 5411', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const seen = [];
+  harness.sandbox._Sa.notify.on(5411, null, value => seen.push(value));
+  harness.mutate('xianfu-ack2', [6]);
+  assert.deepEqual(seen, [[6]]);
+});
+
+test('qa round18: quiz-notify mutation fires notify 6513', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const seen = [];
+  harness.sandbox._Sa.notify.on(6513, null, value => seen.push(value));
+  harness.mutate('quiz-notify', [7]);
+  assert.deepEqual(seen, [[7]]);
+});
+
+test('qa round18: arena-notify mutation fires notify 6212', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const seen = [];
+  harness.sandbox._Sa.notify.on(6212, null, value => seen.push(value));
+  harness.mutate('arena-notify', [8]);
+  assert.deepEqual(seen, [[8]]);
+});
+
+test('qa round19: mail-notify mutation fires notify 5088', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const seen = [];
+  harness.sandbox._Sa.notify.on(5088, null, value => seen.push(value));
+  harness.mutate('mail-notify', [9]);
+  assert.deepEqual(seen, [[9]]);
+});
+
+test('qa round19: smelt-ack mutation fires notify 5081', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const seen = [];
+  harness.sandbox._Sa.notify.on(5081, null, value => seen.push(value));
+  harness.mutate('smelt-ack', [10]);
+  assert.deepEqual(seen, [[10]]);
+});
+
+test('qa round20: smelt-ack2 mutation fires notify 5765', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const seen = [];
+  harness.sandbox._Sa.notify.on(5765, null, value => seen.push(value));
+  harness.mutate('smelt-ack2', [11]);
+  assert.deepEqual(seen, [[11]]);
+});
+
+test('qa round20: smelt-ack3 mutation fires notify 6297', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const seen = [];
+  harness.sandbox._Sa.notify.on(6297, null, value => seen.push(value));
+  harness.mutate('smelt-ack3', [12]);
+  assert.deepEqual(seen, [[12]]);
+});

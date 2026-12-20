@@ -241,3 +241,117 @@ test('round10 wiring: background reports recovery, host persists history, doctor
   assert.match(read('live/doctor.cjs'), /recoveryStats/);
   assert.match(read('live/ops-state.cjs'), /recoveryHistory/);
 });
+
+test('round11 ops-state: find unpacked extension in Chrome Secure Preferences', () => {
+  const { findUnpackedExtension } = require('../../live/ops-state.cjs');
+  const prefs = { extensions: { settings: {
+    aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: { path: 'C:\\\\Project\\\\edge-addon', state: 1, from_webstore: false },
+    bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: { path: 'some-other-ext', state: 1, from_webstore: true },
+    cccccccccccccccccccccccccccccccc: { path: 'D:\\\\old\\\\edge-addon', state: 0, from_webstore: false }
+  } } };
+  const hit = findUnpackedExtension(prefs, 'C:\\\\Project\\\\edge-addon');
+  assert.equal(hit.found, true);
+  assert.equal(hit.enabled, true);
+  assert.equal(hit.id, 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+  assert.equal(findUnpackedExtension(prefs, 'E:\\\\nowhere\\\\edge-addon').found, false);
+  assert.equal(findUnpackedExtension(null, 'C:\\\\Project\\\\edge-addon').found, false);
+  const disabled = findUnpackedExtension(prefs, 'd:/old/edge-addon/');
+  assert.equal(disabled.found, true);
+  assert.equal(disabled.enabled, false);
+});
+
+test('round11 wiring: doctor scans Chrome profiles read-only', () => {
+  const doctor = read('live/doctor.cjs');
+  assert.match(doctor, /Secure Preferences/);
+  assert.match(doctor, /findUnpackedExtension/);
+  assert.match(doctor, /User Data/);
+});
+
+test('round12 ops-state: extension id derived from manifest key matches install.ps1 algorithm', () => {
+  const { extensionIdFromKey } = require('../../live/ops-state.cjs');
+  const manifest = JSON.parse(read('edge-addon/manifest.json'));
+  const id = extensionIdFromKey(manifest.key);
+  assert.match(id, /^[a-p]{32}$/);
+  // Same key -> same id (stable across machines/profiles).
+  assert.equal(extensionIdFromKey(manifest.key), id);
+  assert.equal(extensionIdFromKey(''), null);
+  assert.equal(extensionIdFromKey('!!!not-base64!!!'), null);
+});
+
+test('round12 wiring: doctor compares id; popup shows recovery p50 via syncState', () => {
+  assert.match(read('live/doctor.cjs'), /extensionIdFromKey/);
+  assert.match(read('edge-addon/native/host.cjs'), /recoveryStats/);
+  assert.match(read('edge-addon/background.js'), /recoveryP50Ms/);
+  assert.match(read('edge-addon/popup.js'), /p50/);
+});
+
+test('round13 auto-update default ON, kill switch file turns it off', () => {
+  const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+  const { readAutoOptIn } = require('../../live/update-approval.cjs');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kvpv-auto-'));
+  fs.mkdirSync(path.join(root, '.git'));
+  assert.equal(readAutoOptIn(root), true); // no file = default ON (Abigail 2026-12-20 evening)
+  fs.writeFileSync(path.join(root, '.git', 'kvpv-auto-update.txt'), '0\n');
+  assert.equal(readAutoOptIn(root), false);
+  fs.writeFileSync(path.join(root, '.git', 'kvpv-auto-update.txt'), 'off\n');
+  assert.equal(readAutoOptIn(root), false);
+  fs.writeFileSync(path.join(root, '.git', 'kvpv-auto-update.txt'), '1\n');
+  assert.equal(readAutoOptIn(root), true);
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
+test('round13 wiring: TAT bat writes kill switch; doctor checks allowed_origins', () => {
+  assert.match(read('TAT_TU_CAP_NHAT.bat'), /echo 0/);
+  assert.doesNotMatch(read('TAT_TU_CAP_NHAT.bat'), /del "%GITDIR%/);
+  assert.match(read('live/doctor.cjs'), /allowed_origins/);
+  assert.match(read('edge-addon/popup.js'), /mặc định bật/);
+});
+
+test('round14 ops-state: recovery trend warns when recent half worsens', () => {
+  const { recoveryTrend } = require('../../live/ops-state.cjs');
+  const mk = arr => arr.map(ms => ({ recoveryMs: ms }));
+  assert.equal(recoveryTrend(mk([20000, 21000, 19000, 20000])).level, 'stable');
+  const bad = recoveryTrend(mk([20000, 21000, 19000, 20000, 80000, 90000, 85000, 95000]));
+  assert.equal(bad.level, 'warn');
+  assert.ok(bad.recentP50Ms > bad.olderP50Ms * 1.5);
+  assert.equal(recoveryTrend(mk([20000, 90000])).level, 'insufficient');
+  // Fast-but-noisier recent half under 60s is not a warning.
+  assert.equal(recoveryTrend(mk([10000, 10000, 10000, 10000, 30000, 30000, 30000, 30000])).level, 'stable');
+});
+
+test('round14 ops-state: host manifest repair fixes allowed_origins only', () => {
+  const { repairHostManifest } = require('../../live/ops-state.cjs');
+  const id = 'oijpfibnbgjiegokmkncaeaoablehnbp';
+  const broken = { name: 'com.kvpv.localwatch', path: 'C:\\\\x\\\\host.exe', type: 'stdio', allowed_origins: ['chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/'] };
+  const fixed = repairHostManifest(broken, id);
+  assert.equal(fixed.changed, true);
+  assert.deepEqual(fixed.manifest.allowed_origins, ['chrome-extension://' + id + '/']);
+  assert.equal(fixed.manifest.path, broken.path);
+  assert.equal(repairHostManifest(fixed.manifest, id).changed, false);
+  assert.equal(repairHostManifest(null, id).changed, false);
+});
+
+test('round14 wiring: host repairs manifest on start; doctor/popup surface trend', () => {
+  assert.match(read('edge-addon/native/host.cjs'), /repairHostManifest/);
+  assert.match(read('live/doctor.cjs'), /recoveryTrend/);
+  assert.match(read('edge-addon/native/host.cjs'), /recoveryTrend:/);
+});
+
+test('round15 ops-state: host manifest repair also fixes exe path after repo move', () => {
+  const { repairHostManifest } = require('../../live/ops-state.cjs');
+  const id = 'oijpfibnbgjiegokmkncaeaoablehnbp';
+  const moved = { name: 'com.kvpv.localwatch', path: 'C:\\\\Old\\\\edge-addon\\\\native\\\\KvpvNativeHost.exe', type: 'stdio', allowed_origins: ['chrome-extension://' + id + '/'] };
+  const fixed = repairHostManifest(moved, id, 'C:\\\\Project\\\\edge-addon\\\\native\\\\KvpvNativeHost.exe');
+  assert.equal(fixed.changed, true);
+  assert.equal(fixed.manifest.path, 'C:\\\\Project\\\\edge-addon\\\\native\\\\KvpvNativeHost.exe');
+  assert.equal(repairHostManifest(fixed.manifest, id, 'c:/project/edge-addon/native/kvpvnativehost.exe').changed, false);
+  // No expected path given: path untouched (round14 behavior).
+  assert.equal(repairHostManifest(moved, id).changed, false);
+});
+
+test('round15 wiring: update cycle timing recorded in ops status + doctor', () => {
+  assert.match(read('edge-addon/native/host.cjs'), /updateCycleMs/);
+  assert.match(read('edge-addon/native/host.cjs'), /KvpvNativeHost\.exe/);
+  assert.match(read('live/ops-state.cjs'), /updateCycleMs/);
+  assert.match(read('live/doctor.cjs'), /updateCycleMs/);
+});

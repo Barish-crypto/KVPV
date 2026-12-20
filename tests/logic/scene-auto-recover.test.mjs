@@ -234,3 +234,117 @@ test('dead wait is bounded and escalates revive_overdue (lane5 r12)', () => {
     guard.plan(); // clears deadSince
   }
 });
+
+test('plan uses far statusLite, not full status copy (lane5 r18)', () => {
+  let full = 0, lite = 0;
+  g._C._Mn._Cn.currentID = 1001;
+  g._Ba._$a._yo.ins = { intoSce: [1001], isInMission: false, curSceSwitchState: 3 };
+  g._Ba._$a.SceneUtil.isCommonScene = true;
+  g.KVPV_FAR_SCOPE = {
+    status: () => { full++; return { kind: 'OUTSIDE', inside: false }; },
+    statusLite: () => { lite++;
+      return { kind: 'OUTSIDE', effectiveKind: 'OUTSIDE', inside: false }; },
+  };
+  try {
+    assert.equal(guard.plan().action, 'stay');
+    assert.equal(lite, 1);
+    assert.equal(full, 0, 'plan poll never pays full status copy');
+  } finally { delete g.KVPV_FAR_SCOPE; }
+});
+
+test('plan halted/dead polls cost zero scope probes (lane5 r19)', () => {
+  let lite = 0;
+  g.KVPV_FAR_SCOPE = { statusLite: () => { lite++;
+    return { kind: 'OUTSIDE', effectiveKind: 'OUTSIDE', inside: false }; } };
+  try {
+    g.__KVPV_UNIVERSAL_HALTED = true;
+    assert.equal(guard.plan().reason, 'halted');
+    delete g.__KVPV_UNIVERSAL_HALTED;
+    g._Ba._rJ._O$.ins.isDead = true;
+    assert.equal(guard.plan().reason, 'dead');
+    g._Ba._rJ._O$.ins.isDead = false;
+    guard.plan(); // clears deadSince, probes again
+    assert.equal(lite, 1, 'only the alive plan probed far scope');
+  } finally { delete g.KVPV_FAR_SCOPE; delete g.__KVPV_UNIVERSAL_HALTED; }
+});
+
+test('no-touch poll wrapNative fast path skips chain walk (lane5 r20)', () => {
+  let originalReads = 0;
+  const wrapped = controller.rqEtScene;
+  const orig = wrapped.__KVPV_ORIGINAL;
+  Object.defineProperty(wrapped, '__KVPV_ORIGINAL',
+    { configurable: true, get: () => { originalReads++; return orig; } });
+  try {
+    g.KVPV_NO_TOUCH_SCENE.install();
+    assert.equal(originalReads, 0, 'guard on top: no chain walk per poll');
+  } finally {
+    Object.defineProperty(wrapped, '__KVPV_ORIGINAL',
+      { configurable: true, value: orig, writable: true });
+  }
+});
+
+test('auction close skips isOpened probes without close() (lane5 r21)', () => {
+  let probes = 0;
+  const prev = g._ft._Y4n.ins;
+  g._ft._Y4n.ins = { isOpened: () => { probes++; return true; } };
+  try {
+    assert.equal(g.KVPV_NO_TOUCH_SCENE.closeAuction(), 0);
+    assert.equal(probes, 0, 'no close(), no panel probes');
+  } finally { g._ft._Y4n.ins = prev; }
+});
+
+test('install memo: repeat installs within 250ms probe once (lane5 r22)', () => {
+  let panelProbes = 0;
+  const prev = g._ft._Y4n.ins;
+  g._ft._Y4n.ins = { ...prev, isOpened: id => { panelProbes++; return false; } };
+  try {
+    g.KVPV_NO_TOUCH_SCENE.install();
+    const afterFirst = panelProbes;
+    g.KVPV_NO_TOUCH_SCENE.install();
+    g.KVPV_NO_TOUCH_SCENE.install();
+    assert.equal(panelProbes, afterFirst,
+      'memoized installs add zero panel215 probes');
+  } finally { g._ft._Y4n.ins = prev; }
+});
+
+test('unknown mission cfg type probed once per map (lane5 r23)', () => {
+  let cfgProbes = 0;
+  const prevCfg = g._ft._po.ins.getCfgById;
+  g._ft._po.ins.getCfgById = id => { cfgProbes++;
+    return [id, 'Unknown', 0, 0, 0, 0, 0, 64]; };
+  g._C._Mn._Cn.currentID = 2413;
+  g._Ba._$a._yo.ins = { intoSce: [2413], isInMission: true, curSceSwitchState: 3 };
+  g._Ba._$a.SceneUtil.isCommonScene = false;
+  try {
+    assert.equal(guard.plan().action, 'exit_unknown_mission');
+    const afterFirst = cfgProbes;
+    assert.equal(guard.plan().action, 'exit_unknown_mission');
+    assert.equal(cfgProbes, afterFirst,
+      'second plan poll adds zero cfg probes');
+  } finally {
+    g._ft._po.ins.getCfgById = prevCfg;
+    g._C._Mn._Cn.currentID = 1001;
+    g._Ba._$a._yo.ins = { intoSce: [1001], isInMission: false, curSceSwitchState: 3 };
+    g._Ba._$a.SceneUtil.isCommonScene = true;
+  }
+});
+
+test('tagless lease bypass is counted, not silently allowed (lane5 r24)', () => {
+  const scene = g.KVPV.core.scene;
+  assert.equal(scene.acquire('daily', 'audit-tag'), true);
+  assert.equal(scene.renew('daily'), true, 'tagless renew still works (callers exist)');
+  assert.equal(scene.release('daily'), true, 'tagless release still works');
+  const st = scene.status();
+  assert.ok(st.taglessRenew >= 1, 'tagless renew counted');
+  assert.ok(st.taglessRelease >= 1, 'tagless release counted');
+  // Wrong tag still refused.
+  assert.equal(scene.acquire('daily', 'audit-tag'), true);
+  assert.equal(scene.release('daily', 'wrong-tag'), false);
+  assert.equal(scene.release('daily', 'audit-tag'), true);
+});
+
+test('statusLite surfaces tagless counters cheaply (lane5 r25)', () => {
+  const lite = g.KVPV.core.scene.statusLite();
+  assert.ok(lite.taglessRenew >= 1 && lite.taglessRelease >= 1);
+  assert.equal(lite.owner, null);
+});

@@ -392,3 +392,82 @@ test('register duplicate id: same role updates, role change rejected', () => {
   assert.equal(bm.delegate('lane11-role-a', { kind: 'probe' }).result.who, 'a2');
   bm.revoke('lane11-reg-probe');
 });
+
+test('orderByTier deterministic under input permutation (58 misc-rank ties)', () => {
+  const shuffled = [...moduleNames].reverse();
+  const rotated = [...moduleNames.slice(37), ...moduleNames.slice(0, 37)];
+  assert.deepEqual(bm.orderByTier(shuffled), bm.orderByTier(moduleNames));
+  assert.deepEqual(bm.orderByTier(rotated), bm.orderByTier(moduleNames));
+  assert.deepEqual(bm.orderByTier(shuffled, true),
+    [...bm.orderByTier(moduleNames)].reverse());
+});
+
+test('every module has an explicit rank; misc ties split by layer', () => {
+  const src = read('esm/modules/00-bot-manager.mjs');
+  const ranked = new Set([...src.matchAll(/\['([\w.-]+\.js)',\s*\d+\]/g)].map(m => m[1]));
+  const missing = moduleNames.filter(name => !ranked.has(name));
+  assert.deepEqual(missing, [], 'modules without explicit rank');
+  // Existing bands unchanged.
+  assert.equal(bm.rankOf('62-event-priority.js'), 5);
+  assert.equal(bm.rankOf('03-daily-core.js'), 30);
+  assert.equal(bm.rankOf('01-red-dot-module.js'), 35);
+  assert.equal(bm.rankOf('18-supervisors.js'), 45);
+  // Misc sub-bands: L0 infra before L5 daily-quest goal/scan.
+  assert.ok(bm.rankOf('00-manual-entry-policy.js') < bm.rankOf('29-quest-goals.js'));
+  assert.ok(bm.rankOf('00-learning.js') >= 50 && bm.rankOf('00-learning.js') <= 57);
+});
+
+test('no unguarded hard read of a later-init global inside initialize()', () => {
+  // Round 13 scan: 126 init-time backward edges, 122 optional-chained,
+  // 3 in 08 guarded by a preceding ?. check on the same line, 1 in 62
+  // (send closure) made lazy-safe. New unguarded hard edges turn red.
+  const init = manifest.initializedModules;
+  const pos = new Map(init.map((f, i) => [f, i]));
+  const writers = new Map();
+  const sources = new Map(moduleFiles.map(f => [f, read(`esm/modules/${f}`)]));
+  for (const [f, s] of sources)
+    for (const m of s.matchAll(/(?:W|window|globalThis)\.(KVPV_[A-Z0-9_]+)\s*=(?!=)/g)) {
+      if (!writers.has(m[1])) writers.set(m[1], new Set());
+      writers.get(m[1]).add(f.replace('.mjs', '.js'));
+    }
+  const guarded = new Set(['08-range-evidence.js:KVPV_TRANSFORM10',
+    '62-event-priority.js:KVPV_KIEM_KHIEU']); // typeof ?.sync check precedes send closure (Kiem Khieu big event)
+  const bad = [];
+  for (const [f, s] of sources) {
+    const rj = f.replace('.mjs', '.js');
+    if (!pos.has(rj)) continue;
+    const start = s.search(/function initialize\([^)]*\)\s*\{/);
+    if (start < 0) continue;
+    let i = s.indexOf('{', start), depth = 0, end = i;
+    for (; end < s.length; end++) {
+      if (s[end] === '{') depth++;
+      else if (s[end] === '}' && --depth === 0) break;
+    }
+    const body = s.slice(i, end);
+    for (const m of body.matchAll(/(?:W|window|globalThis)\.(KVPV_[A-Z0-9_]+)\.(?!\?)/g)) {
+      for (const w of writers.get(m[1]) ?? [])
+        if (w !== rj && pos.has(w) && pos.get(w) > pos.get(rj)
+          && !guarded.has(`${rj}:${m[1]}`))
+          bad.push(`${rj} -> ${m[1]} (${w})`);
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
+test('bare setInterval bypass sites are allowlisted with reasons', () => {
+  // Round 14: 9 bare setInterval sites bypass timerAPI stagger/
+  // attribution/health. 19 monitor routed through timerAPI; remaining
+  // 8 are runtime-absent fallbacks (19 x5, only when __KVPV29 missing),
+  // 00-learning 60s unref brain tick, and 04-engine tower/monitor
+  // (lane-owned file, bare set+clear pair). New bare sites turn red.
+  const allowed = {
+    '00-learning.mjs': 1, '04-engine.mjs': 2, '19-account-features.mjs': 5,
+  };
+  const found = {};
+  for (const f of moduleFiles) {
+    const n = [...read(`esm/modules/${f}`)
+      .matchAll(/(?<![\w$.?])setInterval\s*\(/g)].length;
+    if (n) found[f] = n;
+  }
+  assert.deepEqual(found, allowed);
+});

@@ -32,10 +32,10 @@ test('native-diff: đổi tên _O$ -> báo đường gãy, segment mất, ứng 
   assert.deepEqual(r.lostAnchors, []);
 });
 
-test('native-diff: quét bot thật khớp manifest 334 đường / 3131 lượt', () => {
+test('native-diff: quét bot thật khớp manifest 334 đường / 3134 lượt', () => {
   const bot = scanBotPaths(modulesDir);
   assert.equal(bot.size, 334);
-  assert.equal([...bot.values()].reduce((a, b) => a + b, 0), 3131);
+  assert.equal([...bot.values()].reduce((a, b) => a + b, 0), 3134);
 });
 
 test('native-diff CLI: --fail-on-missing thoát 1 khi có đường gãy', () => {
@@ -89,4 +89,384 @@ test('native-diff contract: panel id mất khỏi bundle mới bị báo', () =>
   const r = analyze('_Ba._rJ._O$ open(616)', '_Ba._rJ._O$ open(616) open(1291)', bot, contracts);
   assert.deepEqual(r.contracts.missingPanelIds, ['1291']);
   assert.deepEqual(r.contracts.lostPanelIds, ['1291']);
+});
+
+test('vòng 12: verdict ok/warn/broken một dòng cho làn chính', () => {
+  const { analyze, verdict } = require('../../scripts/native-diff.cjs');
+  const bot = new Map([['_Ba._rJ._O$', 10]]);
+  const anchors = 'actorId isDead selectTar curSceneId intoSce isInMission openByActionId isOpened selectSkill skills cooldowns rqEtScene swpCpy window_WinMgr Laya currentID curLv curWare getItemCountById getItemsByBagType getRole getRoles getConfigVersion getCfgById openPanelByPanelId getStageById';
+  const ok = analyze(`_Ba._rJ._O$.ins ${anchors}`, null, bot, null);
+  assert.equal(ok.verdict.level, 'ok');
+  const broken = analyze(`_Ba._zz._Qq9.ins ${anchors}`, null,
+    new Map([['_Ba._zz._O$', 10]]), null);
+  assert.equal(broken.verdict.level, 'broken');
+  assert.match(broken.verdict.reasons.join(' '), /1 đường gãy không resolver\/10 lượt/);
+  const warn = analyze('_Ba._rJ._O$.ins actorId', null, bot, null);
+  assert.equal(warn.verdict.level, 'warn');
+  assert.equal(typeof verdict, 'function');
+});
+
+test('vòng 13: verdict hạ broken xuống warn khi đường gãy có resolver che', () => {
+  const { analyze, COVERED } = require('../../scripts/native-diff.cjs');
+  const anchors = 'actorId isDead selectTar curSceneId intoSce isInMission openByActionId isOpened selectSkill skills cooldowns rqEtScene swpCpy window_WinMgr Laya currentID curLv curWare getItemCountById getItemsByBagType getRole getRoles getConfigVersion getCfgById openPanelByPanelId getStageById';
+  const covered = analyze(`_Ba._rJ._Qq9.ins ${anchors}`, null, new Map([['_Ba._rJ._O$', 375]]), null);
+  assert.equal(covered.verdict.level, 'warn');
+  assert.match(covered.verdict.reasons.join(' '), /resolver che\/375 lượt \(user\)/);
+  const uncovered = analyze(`_Ba._zz._Qq9.ins ${anchors}`, null, new Map([['_Ba._zz._O$', 375]]), null);
+  assert.equal(uncovered.verdict.level, 'broken');
+  // Map COVERED không được lệch source adapter / scan bot.
+  const { readFileSync } = require('node:fs');
+  const adapter = readFileSync(new URL('../../esm/modules/00-native-adapter.mjs', import.meta.url), 'utf8');
+  const bot = scanBotPaths(modulesDir);
+  for (const [path, resolver] of Object.entries(COVERED)) {
+    assert.ok(bot.has(path), `COVERED path không còn trong bot: ${path}`);
+    assert.ok(adapter.includes(resolver), `resolver không còn trong adapter: ${resolver}`);
+  }
+});
+
+test('vòng 14: verdict kèm ứng viên đổi tên hạng nhất + manifest lệch thì warn', () => {
+  const { analyze, manifestCheck } = require('../../scripts/native-diff.cjs');
+  const anchors = 'actorId isDead selectTar curSceneId intoSce isInMission openByActionId isOpened selectSkill skills cooldowns rqEtScene swpCpy window_WinMgr Laya currentID curLv curWare getItemCountById getItemsByBagType getRole getRoles getConfigVersion getCfgById openPanelByPanelId getStageById';
+  const bot = new Map([['_Ba._zz._O$', 10]]);
+  const oldB = `_Ba._zz._O$.ins actorId ${anchors}`;
+  const newB = `_Ba._zz._Qq9.ins actorId ${anchors}`;
+  const r = analyze(newB, oldB, bot, null);
+  assert.equal(r.verdict.level, 'broken');
+  assert.match(r.verdict.reasons.join(' '), /_O\$→_Qq9\?/);
+  assert.deepEqual(manifestCheck({ distinctNativePaths: 1, totalRefs: 10 }, bot), []);
+  assert.equal(manifestCheck({ distinctNativePaths: 2, totalRefs: 99 }, bot).length, 2);
+});
+
+test('vòng 18: fuzz đổi tên nhiều segment, pred quyết định ứng viên', () => {
+  const { analyze } = require('../../scripts/native-diff.cjs');
+  const anchors = 'actorId isDead selectTar curSceneId intoSce isInMission openByActionId isOpened selectSkill skills cooldowns rqEtScene swpCpy window_WinMgr Laya currentID curLv curWare getItemCountById getItemsByBagType getRole getRoles getConfigVersion getCfgById openPanelByPanelId getStageById';
+  const bot = new Map([['_Ba._aa._O$', 10], ['_Ba._bb._yo', 10]]);
+  const oldB = `_Ba._aa._O$.ins _Ba._bb._yo.ins ${anchors} ${'_Ba._cc._Zz.ins '.repeat(200)}`;
+  const newB = `_Ba._aa._Q1.ins _Ba._bb._Q2.ins ${anchors} ${'_Ba._cc._Zz.ins '.repeat(200)} _Ba._dd._Q3.ins`;
+  const r = analyze(newB, oldB, bot, null);
+  const byLost = Object.fromEntries(r.renameCandidates.map(x => [x.lost, x.candidates[0]?.segment]));
+  assert.equal(byLost._O$, '_Q1');
+  assert.equal(byLost._yo, '_Q2');
+});
+
+test('vòng 29: context hoà 0 thì tần suất gần segment cũ quyết định ứng viên', () => {
+  
+  // _ft._po đổi tên, pred _ft generic nên context mọi ứng viên = 0;
+  // ứng viên đúng _Qq9 xuất hiện ~cùng tần suất _po cũ, decoy _Dd1 dày đặc.
+  const oldText = Array(10).fill('x._ft._po.ins.actorId;').join(' ');
+  const newText = Array(10).fill('x._ft._Qq9.ins.actorId;').join(' ')
+    + ' ' + Array(200).fill('x._ft._Dd1.ins.actorId;').join(' ');
+  const bot = new Map([['_ft._po', 49]]);
+  const r = analyze(newText, oldText, bot, null);
+  const cand = r.renameCandidates.find(x => x.lost === '_po');
+  assert.equal(cand.candidates[0].segment, '_Qq9');
+});
+
+test('vòng 40: không ứng viên qua lọc thì xếp theo độ gần tần suất', () => {
+  const { analyze } = require('../../scripts/native-diff.cjs');
+  // _ft._HZ đổi tên; ứng viên đúng không đứng cạnh anchor/pred nào
+  // (context=0, cooccur=0) — trước vòng 40 bị lọc sạch, verdict im.
+  const oldText = Array(8).fill('x._ft._HZ.ins;').join(' ');
+  const newText = Array(8).fill('x._ft._Qq9.ins;').join(' ')
+    + ' ' + Array(300).fill('x._ft._Dd1.ins;').join(' ');
+  const bot = new Map([['_ft._HZ', 2]]);
+  const r = analyze(newText, oldText, bot, null);
+  const cand = r.renameCandidates.find(x => x.lost === '_HZ');
+  assert.ok(cand.candidates.length > 0);
+  assert.equal(cand.candidates[0].segment, '_Qq9');
+});
+
+test('vòng 43: auxCheck anchor bundle phụ Laya', () => {
+  const { auxCheck } = require('../../scripts/native-diff.cjs');
+  assert.deepEqual(auxCheck('Laya timer stage Point Event CLICK').missing, []);
+  assert.deepEqual(auxCheck('Laya stage').missing, ['timer', 'Point', 'Event', 'CLICK']);
+});
+
+test('vòng 49: opcode drift + đổi tên segment đồng thời, verdict broken', () => {
+  const { analyze, contractPresence } = require('../../scripts/native-diff.cjs');
+  const contracts = { opcodes: new Map([['TocT', 1]]),
+    eventIds: new Map(), panelIds: new Map() };
+  // Opcode chỉ còn trong token dài hơn: substring cũ báo còn, literal báo mất.
+  assert.deepEqual(contractPresence('x="XTocTY"', contracts).missingOpcodes, ['TocT']);
+  assert.deepEqual(contractPresence('send("TocT")', contracts).missingOpcodes, []);
+  const anchors = 'actorId isDead selectTar curSceneId intoSce isInMission openByActionId isOpened selectSkill skills cooldowns rqEtScene swpCpy window_WinMgr Laya currentID curLv curWare getItemCountById getItemsByBagType getRole getRoles getConfigVersion getCfgById openPanelByPanelId getStageById';
+  const bot = new Map([['_ft._po', 49]]);
+  const oldB = `_ft._po.ins send("TocT") ${anchors}`;
+  const newB = `_ft._Qq9.ins send("XTocTY") ${anchors}`;
+  const r = analyze(newB, oldB, bot, contracts);
+  assert.equal(r.verdict.level, 'broken');
+  assert.deepEqual(r.contracts.lostOpcodes, ['TocT']);
+});
+
+test('vòng 50: event/panel id trong số dài hơn/hex không tính là còn', () => {
+  const { contractPresence } = require('../../scripts/native-diff.cjs');
+  const contracts = { opcodes: new Map(),
+    eventIds: new Map([['1039', 1]]), panelIds: new Map([['189', 1]]) };
+  const r = contractPresence('a=11039;b=0x1039;c=1189;d=1890', contracts);
+  assert.deepEqual(r.missingEventIds, ['1039']);
+  assert.deepEqual(r.missingPanelIds, ['189']);
+  const ok = contractPresence('on(1039);open(189)', contracts);
+  assert.deepEqual(ok.missingEventIds, []);
+  assert.deepEqual(ok.missingPanelIds, []);
+});
+
+test('vòng 54: anchor sống ở bundle cũ mất ở bundle mới thì verdict broken', () => {
+  const { analyze } = require('../../scripts/native-diff.cjs');
+  const anchors = 'actorId isDead selectTar curSceneId intoSce isInMission openByActionId isOpened selectSkill skills cooldowns rqEtScene swpCpy window_WinMgr Laya currentID curLv curWare getItemCountById getItemsByBagType getRole getRoles getConfigVersion getCfgById openPanelByPanelId getStageById';
+  const bot = new Map([['_ft._po', 49]]);
+  const oldB = `_ft._po.ins ${anchors}`;
+  const newB = `_ft._po.ins ${anchors.replace('actorId', 'roleUid')}`;
+  const r = analyze(newB, oldB, bot, null);
+  assert.deepEqual(r.lostAnchors, ['actorId']);
+  assert.equal(r.verdict.level, 'broken');
+});
+
+test('vòng 55: bare contract mất so với bundle cũ thì verdict broken', () => {
+  const { analyze } = require('../../scripts/native-diff.cjs');
+  const anchors = 'actorId isDead selectTar curSceneId intoSce isInMission openByActionId isOpened selectSkill skills cooldowns rqEtScene swpCpy window_WinMgr Laya currentID curLv curWare getItemCountById getItemsByBagType getRole getRoles getConfigVersion getCfgById openPanelByPanelId getStageById';
+  const bot = new Map([['_ft._po', 49]]);
+  const r = analyze(`_ft._po.ins ${anchors}`, `_ft._po.ins _rtt _wet _f7t ${anchors}`, bot, null);
+  assert.deepEqual(r.lostBare, ['_rtt', '_wet', '_f7t']);
+  assert.equal(r.verdict.level, 'broken');
+});
+
+test('vòng 56: mất đồng loạt >=3 event từng sống thì verdict broken', () => {
+  const { analyze } = require('../../scripts/native-diff.cjs');
+  const anchors = 'actorId isDead selectTar curSceneId intoSce isInMission openByActionId isOpened selectSkill skills cooldowns rqEtScene swpCpy window_WinMgr Laya currentID curLv curWare getItemCountById getItemsByBagType getRole getRoles getConfigVersion getCfgById openPanelByPanelId getStageById';
+  const bot = new Map([['_ft._po', 49]]);
+  const contracts = { opcodes: new Map(),
+    eventIds: new Map([['1039',1],['1012',1],['5410',1]]), panelIds: new Map() };
+  const one = analyze(`_ft._po.ins 1039 1012 ${anchors}`,
+    `_ft._po.ins 1039 1012 5410 ${anchors}`, bot, contracts);
+  assert.equal(one.verdict.level, 'warn');
+  const all = analyze(`_ft._po.ins ${anchors}`,
+    `_ft._po.ins 1039 1012 5410 ${anchors}`, bot, contracts);
+  assert.equal(all.verdict.level, 'broken');
+});
+
+test('vòng 61: manifest lệch báo kèm độ lớn lệch', () => {
+  const { manifestCheck } = require('../../scripts/native-diff.cjs');
+  const bot = new Map([['_ft._po', 49]]);
+  const issues = manifestCheck({ distinctNativePaths: 10, totalRefs: 100 }, bot);
+  assert.ok(issues[0].includes('lệch 9'));
+  assert.ok(issues[1].includes('lệch 51'));
+});
+
+test('vòng 63: verdict coveredBroken kèm tổng lượt gọi', () => {
+  const { analyze } = require('../../scripts/native-diff.cjs');
+  const anchors = 'actorId isDead selectTar curSceneId intoSce isInMission openByActionId isOpened selectSkill skills cooldowns rqEtScene swpCpy window_WinMgr Laya currentID curLv curWare getItemCountById getItemsByBagType getRole getRoles getConfigVersion getCfgById openPanelByPanelId getStageById';
+  const bot = new Map([['_ft._po', 49]]);
+  const r = analyze(`_ft._Qq9.ins ${anchors}`, `_ft._po.ins ${anchors}`, bot, null);
+  assert.ok(r.verdict.reasons.some(x => x.includes('có resolver che/49 lượt')));
+});
+
+test('vòng 64: verdict reasons không trùng lặp', () => {
+  const { verdict } = require('../../scripts/native-diff.cjs');
+  const r = verdict({ broken: [], anchorsNew: Object.fromEntries(
+    ['actorId','isDead','selectTar','curSceneId','intoSce','isInMission','openByActionId','isOpened','selectSkill','skills','cooldowns','rqEtScene','swpCpy','window_WinMgr','Laya','currentID','curLv','curWare','getItemCountById','getItemsByBagType','getRole','getRoles','getConfigVersion getCfgById openPanelByPanelId getStageById'].map(a=>[a,1])),
+    contracts: null, lostAnchors: [], lostBare: [] });
+  assert.equal(new Set(r.reasons).size, r.reasons.length);
+});
+
+test('vòng 66: scanBotContracts bắt opcode dạng backtick', () => {
+  const { scanBotContracts } = require('../../scripts/native-diff.cjs');
+  const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kvpv-op-'));
+  fs.writeFileSync(path.join(dir, 'a.mjs'), 'x.send(`TocT`); y.send("TBhT");');
+  const c = scanBotContracts(dir);
+  assert.ok(c.opcodes.has('TocT'));
+  assert.ok(c.opcodes.has('TBhT'));
+});
+
+test('vòng 67: scanBotContracts bắt event/panel id dạng hex', () => {
+  const { scanBotContracts } = require('../../scripts/native-diff.cjs');
+  const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kvpv-hex-'));
+  fs.writeFileSync(path.join(dir, 'a.mjs'), 'x.on(0x413); y.openByActionId(0xbd);');
+  const c = scanBotContracts(dir);
+  assert.ok(c.eventIds.has('1043'));
+  assert.ok(c.panelIds.has('189'));
+});
+
+test('vòng 68: scanBotPaths chuẩn hoá optional chaining về đường chấm', () => {
+  const { scanBotPaths } = require('../../scripts/native-diff.cjs');
+  const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kvpv-opt-'));
+  fs.writeFileSync(path.join(dir, 'a.mjs'), 'const a=_Ba?._rJ?._O$?.ins; const b=_Ba._rJ._O$.ins;');
+  const bot = scanBotPaths(dir);
+  assert.equal(bot.get('_Ba._rJ._O$'), 2); // .ins ngoài đường obfuscate
+});
+
+test('vòng 69: bare contracts gồm prop sau .ins/.inst', () => {
+  const { BARE_CONTRACTS } = require('../../scripts/native-diff.cjs');
+  for (const b of ['_huanhuaActId', '_mgcSelId', '_curLv'])
+    assert.ok(BARE_CONTRACTS.includes(b), b);
+});
+
+test('vòng 72: auxCheck báo đúng anchor Laya còn/mất', () => {
+  const { auxCheck, AUX_ANCHORS } = require('../../scripts/native-diff.cjs');
+  assert.deepEqual(AUX_ANCHORS, ['Laya', 'timer', 'stage', 'Point', 'Event', 'CLICK']);
+  assert.deepEqual(auxCheck('Laya timer stage Point Event CLICK').missing, []);
+  assert.deepEqual(auxCheck('Laya stage').missing, ['timer', 'Point', 'Event', 'CLICK']);
+});
+
+test('vòng 74: contractPresence nhận opcode backtick + id hex trong bundle', () => {
+  const { contractPresence } = require('../../scripts/native-diff.cjs');
+  const c = { opcodes: new Map([['TocT', 1]]), eventIds: new Map([['1043', 1]]),
+    panelIds: new Map([['189', 1]]) };
+  const r = contractPresence('send(`TocT`) on(0x413) open(0xbd)', c);
+  assert.deepEqual(r.missingOpcodes, []);
+  assert.deepEqual(r.missingEventIds, []);
+  assert.deepEqual(r.missingPanelIds, []);
+});
+
+test('vòng 75: indexBundle bắt prop dạng nháy đơn/backtick', () => {
+  const { indexBundle } = require('../../scripts/native-diff.cjs');
+  const idx = indexBundle("a._rJ b['_O$'] c[`_po`] d.\"_Y4n\"");
+  for (const n of ['_rJ', '_O$', '_po', '_Y4n']) assert.ok(idx.props.has(n), n);
+});
+
+test('vòng 76: bare không đếm substring trong token dài hơn', () => {
+  const { indexBundle } = require('../../scripts/native-diff.cjs');
+  assert.equal(indexBundle('x._rtt y._rttX z.X_rtt').bare._rtt, 1);
+});
+
+test('vòng 77: anchor không đếm khi dính $/ký tự định danh', () => {
+  const { indexBundle } = require('../../scripts/native-diff.cjs');
+  const idx = indexBundle('a.skills b.skills$ c.xskills d.skills2');
+  assert.equal(idx.anchors.skills, 1);
+});
+
+test('vòng 78: freq đếm cả prop quoted', () => {
+  const { indexBundle } = require('../../scripts/native-diff.cjs');
+  const idx = indexBundle("a._rJ b['_rJ'] c._rJ");
+  assert.equal(idx.freq.get('_rJ'), 3);
+});
+
+test('vòng 79: cooccur nhận segment quoted, không nhận dính $', () => {
+  const { analyze } = require('../../scripts/native-diff.cjs');
+  const anchors = 'actorId isDead selectTar curSceneId intoSce isInMission openByActionId isOpened selectSkill skills cooldowns rqEtScene swpCpy window_WinMgr Laya currentID curLv curWare getItemCountById getItemsByBagType getRole getRoles getConfigVersion getCfgById openPanelByPanelId getStageById';
+  const bot = new Map([['_Ba._rJ._O$', 10]]);
+  const r = analyze(`_Ba._rJ['_Qq9'] actorId _Qq9$ ${anchors}`, `_Ba._rJ._O$.ins actorId ${anchors}`, bot, null);
+  const cand = r.renameCandidates?.[0]?.candidates?.find(c => c.segment === '_Qq9');
+  assert.ok(cand && cand.cooccur >= 1);
+});
+
+test('vòng 81: context pred không đếm segment dính hậu tố', () => {
+  const { analyze } = require('../../scripts/native-diff.cjs');
+  const anchors = 'actorId isDead selectTar curSceneId intoSce isInMission openByActionId isOpened selectSkill skills cooldowns rqEtScene swpCpy window_WinMgr Laya currentID curLv curWare getItemCountById getItemsByBagType getRole getRoles getConfigVersion getCfgById openPanelByPanelId getStageById';
+  const bot = new Map([['_Ba._rJ._O$', 10]]);
+  const r = analyze(`_Ba._rJ._Qq9X.ins actorId ${anchors}`, `_Ba._rJ._O$.ins actorId ${anchors}`, bot, null);
+  const cand = r.renameCandidates?.[0]?.candidates?.find(c => c.segment === '_Qq9');
+  assert.ok(!cand || cand.context === 0);
+});
+
+test('vòng 82: affinity không lấy anchor dính định danh', () => {
+  const { analyze } = require('../../scripts/native-diff.cjs');
+  const anchors = 'actorId isDead selectTar curSceneId intoSce isInMission openByActionId isOpened selectSkill skills cooldowns rqEtScene swpCpy window_WinMgr Laya currentID curLv curWare getItemCountById getItemsByBagType getRole getRoles getConfigVersion getCfgById openPanelByPanelId getStageById';
+  const bot = new Map([['_Ba._rJ._O$', 10]]);
+  const pad = ' '.repeat(200);
+  const r = analyze(`_Ba._rJ._Qq9.ins ${anchors}`,
+    `_Ba._rJ._O$.ins xactorId${pad}${anchors}`, bot, null);
+  assert.ok(!r.renameCandidates?.[0]?.affinity?.includes('actorId'));
+});
+
+test('vòng 84: fuzz đột biến anchor+opcode+panel cùng lúc verdict broken đủ lý do', () => {
+  const { analyze } = require('../../scripts/native-diff.cjs');
+  const anchors = 'actorId isDead selectTar curSceneId intoSce isInMission openByActionId isOpened selectSkill skills cooldowns rqEtScene swpCpy window_WinMgr Laya currentID curLv curWare getItemCountById getItemsByBagType getRole getRoles getConfigVersion getCfgById openPanelByPanelId getStageById';
+  const bot = new Map([['_ft._po', 49]]);
+  const contracts = { opcodes: new Map([['TocT', 1]]),
+    eventIds: new Map(), panelIds: new Map([['189', 1], ['190', 1], ['191', 1]]) };
+  const oldB = `_ft._po.ins "TocT" 189 190 191 ${anchors}`;
+  const newB = `_ft._po.ins "XyzQ" 999 998 997 ${anchors.replace('actorId', 'roleUid')}`;
+  const r = analyze(newB, oldB, bot, contracts);
+  assert.equal(r.verdict.level, 'broken');
+  assert.deepEqual(r.lostAnchors, ['actorId']);
+  assert.deepEqual(r.contracts.missingOpcodes, ['TocT']);
+  assert.equal(r.contracts.missingPanelIds.length, 3);
+  assert.ok(r.verdict.reasons.length >= 3);
+  assert.equal(r.driftScore, 100 + 50 + 30);
+});
+
+test('vòng 86: namespace cha _$qt/_T3/_sst có resolver con che', () => {
+  const { COVERED } = require('../../scripts/native-diff.cjs');
+  assert.equal(COVERED['_Ba._$qt'], 'taskElementModel');
+  assert.equal(COVERED['_Ba._T3'], 'strongestTeamModel');
+  assert.equal(COVERED['_Ba._sst'], 'sceneEntry');
+});
+
+test('vòng 87: đường _sst sâu có sceneEntry che', () => {
+  const { COVERED } = require('../../scripts/native-diff.cjs');
+  assert.equal(COVERED['_Ba._n1._sst._Cht'], 'sceneEntry');
+  assert.equal(COVERED['_Ba._sst._Rqn'], 'sceneEntry');
+});
+
+test('vòng 88: lá cùng mid resolver anh em được che', () => {
+  const { COVERED } = require('../../scripts/native-diff.cjs');
+  for (const p of ['_Ba._tQ._kRn','_Ba._j6._yeh','_Ba._rnt._GDn','_Ba._ze._rui',
+    '_Ba._B_t._P_t','_Ba._F_t._eUs','_Ba._We._p9i','_Ba._eW._NTi'])
+    assert.ok(COVERED[p], p);
+});
+
+test('vòng 89: đuôi chưa phủ còn đúng 15 đường/20 lượt', () => {
+  const { scanBotPaths, COVERED } = require('../../scripts/native-diff.cjs');
+  const bot = scanBotPaths(modulesDir);
+  const tail = [...bot].filter(([p]) => !COVERED[p]);
+  assert.equal(tail.length, 15);
+  assert.equal(tail.reduce((a, [, n]) => a + n, 0), 20);
+});
+
+test('vòng 91: fuzz đổi tên đuôi 15 đường verdict broken/20 lượt', () => {
+  const { analyze, scanBotPaths, COVERED } = require('../../scripts/native-diff.cjs');
+  const bot = scanBotPaths(modulesDir);
+  const tail = [...bot].filter(([p]) => !COVERED[p]);
+  const anchors = 'actorId isDead selectTar curSceneId intoSce isInMission openByActionId isOpened selectSkill skills cooldowns rqEtScene swpCpy window_WinMgr Laya currentID curLv curWare getItemCountById getItemsByBagType getRole getRoles getConfigVersion getCfgById openPanelByPanelId getStageById';
+  const oldB = tail.map(([p]) => p + '.ins').join(' ') + ' ' + anchors;
+  const newB = tail.map(([p], i) => p.replace(/\._[A-Za-z0-9$]+$/, `._Zz${i}q`) + '.ins').join(' ') + ' ' + anchors;
+  const r = analyze(newB, oldB, bot, null);
+  assert.equal(r.verdict.level, 'broken');
+  assert.ok(r.verdict.reasons.some(x => x.includes('không resolver/20 lượt')));
+});
+
+test('vòng 93: drift tăng dần driftScore/verdict chuyển trạng thái đơn điệu', () => {
+  const { analyze } = require('../../scripts/native-diff.cjs');
+  const anchors = 'actorId isDead selectTar curSceneId intoSce isInMission openByActionId isOpened selectSkill skills cooldowns rqEtScene swpCpy window_WinMgr Laya currentID curLv curWare getItemCountById getItemsByBagType getRole getRoles getConfigVersion getCfgById openPanelByPanelId getStageById';
+  const bot = new Map([['_ft._po', 49]]);
+  const contracts = { opcodes: new Map([['TocT', 1]]),
+    eventIds: new Map([['1043', 1]]), panelIds: new Map([['189', 1]]) };
+  const oldB = `_ft._po.ins "TocT" 1043 189 _rtt ${anchors}`;
+  const steps = [
+    oldB,
+    oldB.replace('189', '999'),
+    oldB.replace('189', '999').replace('1043', '9999'),
+    oldB.replace('189', '999').replace('1043', '9999').replace('"TocT"', '"XyzQ"'),
+    oldB.replace('189', '999').replace('1043', '9999').replace('"TocT"', '"XyzQ"').replace('_rtt', '_zz9'),
+    oldB.replace('189', '999').replace('1043', '9999').replace('"TocT"', '"XyzQ"').replace('_rtt', '_zz9').replace('actorId', 'roleUid'),
+  ];
+  const scores = steps.map(s => analyze(s, oldB, bot, contracts).driftScore);
+  assert.deepEqual(scores, [0, 10, 20, 70, 170, 270]);
+  const levels = steps.map(s => analyze(s, oldB, bot, contracts).verdict.level);
+  assert.equal(levels[0], 'ok');
+  assert.equal(levels[levels.length - 1], 'broken');
+  const dl = steps.map(s => analyze(s, oldB, bot, contracts).driftLevel);
+  assert.deepEqual(dl, ['none', 'minor', 'minor', 'major', 'major', 'critical']);
+});
+
+test('vòng 95: bare contracts thêm _curExp', () => {
+  const { BARE_CONTRACTS } = require('../../scripts/native-diff.cjs');
+  assert.ok(BARE_CONTRACTS.includes('_curExp'));
+  assert.equal(BARE_CONTRACTS.length, 11);
+});
+
+test('vòng 96: bare contracts thêm prop game đọc trực tiếp', () => {
+  const { BARE_CONTRACTS } = require('../../scripts/native-diff.cjs');
+  for (const b of ['_mtItemID', '_curtimes', '_bollZD'])
+    assert.ok(BARE_CONTRACTS.includes(b), b);
+  assert.equal(BARE_CONTRACTS.length, 11);
+});
+
+test('vòng 97: bare contracts thêm _curprogress, không thêm _state generic', () => {
+  const { BARE_CONTRACTS } = require('../../scripts/native-diff.cjs');
+  assert.ok(BARE_CONTRACTS.includes('_curprogress'));
+  assert.ok(!BARE_CONTRACTS.includes('_state'));
 });
