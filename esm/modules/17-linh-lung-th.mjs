@@ -85,7 +85,7 @@ export function initialize(){
     if(questFirstWanted&&!manualStopped&&questFirstGate().allow){
       questFirstWanted=false;
       try{W.KVPV_LINHLUNG_TH.start();}catch(e){lastAutoBlocked='start_error';}
-    }},1000);}
+    }},250);}
   function stopTimer(){if(timer==null)return;try{clearSchedule?.(timer);}finally{timer=null;}}
   function armFocusHook(){
     if(focusHook!=null)return;
@@ -229,11 +229,11 @@ return {enabled,manualStopped,disabled:manualStopped,offKey:offStore(),focusPaus
     const blocked=autoArmGate();
     if(blocked)return;
     const key=kind+'/'+String(scope?.current??'')+'/'+String(scope?.floor??'');
-    if(key===lastAutoScope&&Date.now()-lastAutoAt<10000){lastAutoBlocked='same_scope';return;}
+    if(key===lastAutoScope&&Date.now()-lastAutoAt<2000){lastAutoBlocked='same_scope';return;}
     const towerActive=(W.KVPV_LINHLUNG922?.statusLite?.()??W.KVPV_LINHLUNG922?.status?.(false))?.active===true;
     const mode=String((W.KVPV_MODE?.statusLite?.()??W.KVPV_MODE?.status?.(false))?.mode??'OFF');
     if(towerActive&&mode!=='OFF'){lastAutoBlocked='tower_active';return;}
-    if(Date.now()-lastAutoAt<3000){lastAutoBlocked='auto_cooldown';return;}
+    if(Date.now()-lastAutoAt<500){lastAutoBlocked='auto_cooldown';return;}
     lastAutoScope=key;lastAutoAt=Date.now();lastAutoBlocked='';
     try{W.KVPV_LINHLUNG_TH.start();}catch(e){lastAutoBlocked='start_error';}
   }

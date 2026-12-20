@@ -1069,16 +1069,43 @@ __esmLocal1=activity;
         ready:wave>=gate,level:Number(m.curLv)||null};
     }catch(_){return null;}
   }
+  // Entry consumes the stack, so the gate used to slam shut the moment
+  // the actor landed inside Linh Lung / Phù Văn (30s limit per floor):
+  // profile/arm then waited on the "finishing" monster check plus the
+  // 1-10s retry timers, and the actor stood idle for seconds. Latch the
+  // stack trigger: once ready, the gate stays open while INSIDE a far
+  // ring, 35s per floor key, for up to 120s after the stack was last
+  // ready. Outside the ring a consumed stack opens nothing new.
+  const stackLatch={armedAt:0,scopeKey:'',insideDeadline:0};
+  const FAR_KINDS=['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'];
   function farRingGate(options){
     try{
       const work=remainingWork(options);
       if(work.allow===true)return work;
-      const stack=tuVuotStack();
+      const stack=tuVuotStack(),now=Date.now();
       if(stack?.ready===true){
+        stackLatch.armedAt=now;
         return {...work,decision:'clear',allow:true,
           reason:'tu_vuot_stack_ready',stack,
           questFirstReason:work.reason};
       }
+      if(stackLatch.armedAt&&now-stackLatch.armedAt<120000){
+        const scope=readScope(),kind=scope.kind||scope.effectiveKind;
+        if(scope.inside===true&&FAR_KINDS.includes(kind)){
+          const key=kind+'/'+String(scope.current??'')+'/'+String(scope.floor??'');
+          if(stackLatch.scopeKey!==key){
+            stackLatch.scopeKey=key;stackLatch.insideDeadline=now+35000;
+          }
+          if(now<=stackLatch.insideDeadline){
+            return {...work,decision:'clear',allow:true,
+              reason:'tu_vuot_stack_latch',stack,
+              stackLatch:{armedAt:stackLatch.armedAt,scopeKey:key,
+                insideDeadline:stackLatch.insideDeadline},
+              questFirstReason:work.reason};
+          }
+        }
+      }else if(stackLatch.armedAt){stackLatch.armedAt=0;stackLatch.scopeKey='';
+        stackLatch.insideDeadline=0;}
       return {...work,stack};
     }
     catch(e){return {version:1,actor:sessionActor(),at:Date.now(),ageMs:0,

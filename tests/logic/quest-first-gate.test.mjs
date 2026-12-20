@@ -217,6 +217,55 @@ test('stack trigger: đủ 3 stack mở far-ring dù quest chưa xong (2026-12-2
   owners.quest = () => slice('quest', [done('main_quest')]);
 });
 
+test('stack latch: vào map stack bị tiêu vẫn mở cổng trong tầng 30s, ngoài map thì không', () => {
+  owners.quest = () => slice('quest', [{ id: 'q1', label: 'Đạt cấp 970',
+    state: 'actionable', reason: 'quest_level_goal_unmet', nextAt: null, owner: 'quest' }]);
+  const model = globalThis._Ba._Co._Mo.ins;
+  globalThis._ft = { _h$: { ins: { getCfgByLv: () => [2997, 0, 3] } } };
+  let scope = { inside: false, kind: null, current: 1, floor: null };
+  globalThis.KVPV_FAR_SCOPE = { status: () => scope };
+
+  model.curWare = 3;
+  assert.equal(brain.farRingGate({ force: true }).reason, 'tu_vuot_stack_ready');
+
+  // Challenge consumes the stack on entry: gate must stay open inside.
+  model.curWare = 0;
+  scope = { inside: true, kind: 'PHU_VAN', current: 2201, floor: 7 };
+  let gate = brain.farRingGate({ force: true });
+  assert.equal(gate.allow, true, 'trong Phù Văn sau khi tiêu stack vẫn đánh ngay');
+  assert.equal(gate.reason, 'tu_vuot_stack_latch');
+  assert.ok(gate.stackLatch.insideDeadline > Date.now());
+
+  scope = { inside: true, kind: 'LINH_LUNG', current: 922, floor: 3 };
+  gate = brain.farRingGate({ force: true });
+  assert.equal(gate.allow, true, 'Linh Lung tương tự');
+  assert.equal(gate.reason, 'tu_vuot_stack_latch');
+
+  // Outside the ring a consumed stack opens no new entry.
+  scope = { inside: false, kind: null, current: 1, floor: null };
+  gate = brain.farRingGate({ force: true });
+  assert.equal(gate.allow, false, 'ngoài map stack đã tiêu thì quest-first lại chặn');
+
+  model.curWare = 0;
+  owners.quest = () => slice('quest', [done('main_quest')]);
+});
+
+test('source pins: vào map đánh ngay, không chờ settle/retry dài (30s/tầng)', () => {
+  const rune = read('esm/modules/25-rune-boss.mjs');
+  assert.match(rune, /emptySince<800/, 'settle tầng kế 800ms, không phải 5s');
+  assert.match(rune, /phu_van_spawn_grace/, 'quái chưa spawn không bị thoát map');
+  assert.match(rune, /setInterval\)\(tick,250\)/, 'tick Phù Văn 250ms');
+  const ll = read('esm/modules/17-linh-lung-th.mjs');
+  assert.match(ll, /\}\},250\);/, 'autoArm Linh Lung 250ms');
+  assert.match(ll, /lastAutoAt<500/, 'auto cooldown 500ms');
+  const pv = read('esm/modules/16-phu-van-th.mjs');
+  assert.match(pv, /applyProfile\(\);\},500\)/, 'retry profile Phù Văn 500ms');
+  const modes = read('esm/modules/09-modes.mjs');
+  assert.match(modes, /lastTowerRetryAt<750/, 'retry handoff tháp 750ms');
+  assert.match(modes, /lastFarTargetSearchAt<250/, 'chọn lại boss 250ms');
+  assert.match(read('esm/modules/43-context-brain.mjs'), /tu_vuot_stack_latch/);
+});
+
 test('source pins: stack trigger + Phù Văn auto-entry + vòng 305', () => {
   const brain43 = read('esm/modules/43-context-brain.mjs');
   assert.match(brain43, /tu_vuot_stack_ready/);

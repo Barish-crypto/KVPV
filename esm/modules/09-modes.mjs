@@ -423,7 +423,7 @@ __esmLocal5=guardEntryMove;
     const towerFighting=existing?.running===true&&
       (existing?.phase===undefined||existing.phase==='FIGHT');
     if(towerAttempt===key&&towerFighting)return;
-    if(towerAttempt===key&&Date.now()-lastTowerRetryAt<3000)return;
+    if(towerAttempt===key&&Date.now()-lastTowerRetryAt<750)return;
 
     const hr=(__getKVPV3()?.statusLite?.()??__getKVPV3()?.status?.(false));
 
@@ -478,7 +478,7 @@ __esmLocal7=syncTowerBoss;
     // transition) without changing id/occ. The old same-key return left the
     // actor parked at the far ring forever; re-arm after a bounded cooldown.
     if(lastTianQuanKey===key&&tqFighting)return;
-    if(lastTianQuanKey===key&&Date.now()-lastTqRetryAt<3000)return;
+    if(lastTianQuanKey===key&&Date.now()-lastTqRetryAt<750)return;
 
     if(!tqNoHeal()&&lastTianQuanKey===null&&hr?.running&&String(hr.bossId)===id){lastTianQuanKey=key;return;}
 
@@ -676,7 +676,7 @@ __esmLocal10=watchMap;
     // live monster from the prior wave correctly falls through to native re-selection.
     if(!force&&__callKVPV1(target))return false;
     const now=Date.now();
-    if(now-lastFarTargetSearchAt<1000)return false;
+    if(now-lastFarTargetSearchAt<250)return false;
     if(W._Ba?._rJ?._O$?.ins?.isDead===true||now<Number(W.__KVPV_USER_UI_UNTIL||0))return false;
     const user=W._Ba?._rJ?._O$?.ins;
     if(typeof user?.selectTar!=='function')return false;
@@ -718,7 +718,7 @@ __esmLocal10=watchMap;
     const now=Date.now();
     // A blocked handoff (e.g. the new wave's boss was not selectable yet)
     // must retry quickly; a successful recovery still keeps the 3s guard.
-    const wait=lastFarRecoveryBlocked?600:3000;
+    const wait=lastFarRecoveryBlocked?600:750;
     if(key===lastFarRecoveryKey&&now-lastFarRecoveryAt<wait)return false;
     lastFarRecoveryKey=key;lastFarRecoveryAt=now;
     try{

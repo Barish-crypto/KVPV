@@ -53,7 +53,7 @@ export function initialize(){
   function scheduleApplyRetry(){
     if(applyRetryTimer!==null)return;
     const schedule=W.setTimeout;if(typeof schedule!=='function')return;
-    applyRetryTimer=schedule(()=>{applyRetryTimer=null;applyProfile();},10000);
+    applyRetryTimer=schedule(()=>{applyRetryTimer=null;applyProfile();},500);
   }
   function applyProfile(){
     const qf=questFirstGate();
@@ -83,7 +83,9 @@ export function initialize(){
     }
     const scope=W.KVPV_FAR_SCOPE?.status?.();
     W.KVPV_PHUVAN_DIAGNOSIS=scope?.inside===true&&String(scope?.kind??'')==='PHU'+'_VAN'?'đang trong Phù Văn, đứng vòng 305':'chưa vào Phù Văn';
-    if(scope?.inside!==true||String(scope?.kind??'')!=='PHU'+'_VAN')return;
+    if(scope?.inside!==true||String(scope?.kind??'')!=='PHU'+'_VAN'){
+      // 30s floor: poll for entry instead of waiting for a focus hook.
+      scheduleApplyRetry();return;}
     sharedProfile('PHU'+'_VAN');
     // `KVPV_PHUVAN_TH` is not defined anywhere in the runtime: the old line
     // `getKVPV_PHUVAN_TH().enabled = true` threw on every Phu Van entry and
