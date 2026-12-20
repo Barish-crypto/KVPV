@@ -4,6 +4,7 @@
   "initializedModules": [
     "00-bot-manager.js",
     "00-native-adapter.js",
+    "00-learning.js",
     "00-boss-recovery.js",
     "00-boss-session.js",
     "00-preflight.js",
@@ -52894,6 +52895,179 @@
           "name": "status",
           "binding": "__esmLocal5",
           "exported": "local_status_5",
+          "kind": "arrow",
+          "line": 1,
+          "column": 1
+        }
+      ],
+      "unsupportedFunctions": []
+    },
+    {
+      "name": "00-learning.js",
+      "module": "./modules/00-learning.mjs",
+      "apis": [
+        "KVPV_LEARNING"
+      ],
+      "functions": [
+        "call_KVPV_LEARNING_observe",
+        "call_KVPV_LEARNING_rank",
+        "call_KVPV_LEARNING_pick",
+        "call_KVPV_LEARNING_noteReason",
+        "call_KVPV_LEARNING_diagnose",
+        "call_KVPV_LEARNING_observeEvent",
+        "call_KVPV_LEARNING_predictEvent",
+        "call_KVPV_LEARNING_planDay",
+        "call_KVPV_LEARNING_status",
+        "call_KVPV_LEARNING_snapshot",
+        "call_KVPV_LEARNING_restore",
+        "call_KVPV_LEARNING_reset",
+        "call_KVPV_LEARNING_perceive",
+        "call_KVPV_LEARNING_setGoal",
+        "call_KVPV_LEARNING_planGoal",
+        "call_KVPV_LEARNING_discover",
+        "call_KVPV_LEARNING_selfEvaluate"
+      ],
+      "localFunctions": [
+        {
+          "name": "anonymous",
+          "binding": "__esmLocal0",
+          "exported": "local_anonymous_1",
+          "kind": "arrow",
+          "line": 1,
+          "column": 1
+        },
+        {
+          "name": "observe",
+          "binding": "__esmLocal1",
+          "exported": "local_observe_1",
+          "kind": "arrow",
+          "line": 1,
+          "column": 1
+        },
+        {
+          "name": "rank",
+          "binding": "__esmLocal2",
+          "exported": "local_rank_2",
+          "kind": "arrow",
+          "line": 1,
+          "column": 1
+        },
+        {
+          "name": "pick",
+          "binding": "__esmLocal3",
+          "exported": "local_pick_3",
+          "kind": "arrow",
+          "line": 1,
+          "column": 1
+        },
+        {
+          "name": "noteReason",
+          "binding": "__esmLocal4",
+          "exported": "local_noteReason_4",
+          "kind": "arrow",
+          "line": 1,
+          "column": 1
+        },
+        {
+          "name": "diagnose",
+          "binding": "__esmLocal5",
+          "exported": "local_diagnose_5",
+          "kind": "arrow",
+          "line": 1,
+          "column": 1
+        },
+        {
+          "name": "observeEvent",
+          "binding": "__esmLocal6",
+          "exported": "local_observeEvent_6",
+          "kind": "arrow",
+          "line": 1,
+          "column": 1
+        },
+        {
+          "name": "predictEvent",
+          "binding": "__esmLocal7",
+          "exported": "local_predictEvent_7",
+          "kind": "arrow",
+          "line": 1,
+          "column": 1
+        },
+        {
+          "name": "planDay",
+          "binding": "__esmLocal8",
+          "exported": "local_planDay_8",
+          "kind": "arrow",
+          "line": 1,
+          "column": 1
+        },
+        {
+          "name": "status",
+          "binding": "__esmLocal9",
+          "exported": "local_status_9",
+          "kind": "arrow",
+          "line": 1,
+          "column": 1
+        },
+        {
+          "name": "snapshot",
+          "binding": "__esmLocal10",
+          "exported": "local_snapshot_10",
+          "kind": "arrow",
+          "line": 1,
+          "column": 1
+        },
+        {
+          "name": "restore",
+          "binding": "__esmLocal11",
+          "exported": "local_restore_11",
+          "kind": "arrow",
+          "line": 1,
+          "column": 1
+        },
+        {
+          "name": "reset",
+          "binding": "__esmLocal12",
+          "exported": "local_reset_12",
+          "kind": "arrow",
+          "line": 1,
+          "column": 1
+        },
+        {
+          "name": "perceive",
+          "binding": "__esmLocal13",
+          "exported": "local_perceive_13",
+          "kind": "arrow",
+          "line": 1,
+          "column": 1
+        },
+        {
+          "name": "setGoal",
+          "binding": "__esmLocal14",
+          "exported": "local_setGoal_14",
+          "kind": "arrow",
+          "line": 1,
+          "column": 1
+        },
+        {
+          "name": "planGoal",
+          "binding": "__esmLocal15",
+          "exported": "local_planGoal_15",
+          "kind": "arrow",
+          "line": 1,
+          "column": 1
+        },
+        {
+          "name": "discover",
+          "binding": "__esmLocal16",
+          "exported": "local_discover_16",
+          "kind": "arrow",
+          "line": 1,
+          "column": 1
+        },
+        {
+          "name": "selfEvaluate",
+          "binding": "__esmLocal17",
+          "exported": "local_selfEvaluate_17",
           "kind": "arrow",
           "line": 1,
           "column": 1
