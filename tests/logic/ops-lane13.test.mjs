@@ -158,3 +158,66 @@ test('round7 wiring: syncState carries ops to popup; git-sync clears stale maint
   assert.match(read('git-sync/auto-pull.cjs'), /maintenanceLockDecision/);
   assert.match(read('git-sync/auto-pull.cjs'), /remove_stale/);
 });
+
+test('round8 ops-state: recovery timeline measures stamp->reload->restore->actor', () => {
+  const { recoveryTimeline } = require('../../live/ops-state.cjs');
+  const t = recoveryTimeline({ stampAt: 1000, reloadAt: 6000, restoredAt: 9000, actorAt: 21000 });
+  assert.equal(t.complete, true);
+  assert.equal(t.totalMs, 20000);
+  assert.equal(t.stages.reloadWaitMs, 5000);
+  assert.equal(t.stages.restoreMs, 3000);
+  assert.equal(t.stages.actorMs, 12000);
+  assert.equal(t.slowest, 'actorMs');
+  const partial = recoveryTimeline({ stampAt: 1000, reloadAt: 6000 });
+  assert.equal(partial.complete, false);
+  assert.equal(partial.totalMs, null);
+  assert.equal(recoveryTimeline({ stampAt: 5000, reloadAt: 1000, restoredAt: 9000, actorAt: 21000 }).complete, false);
+});
+
+test('round8 wiring: background persists recovery stamps across extension reload', () => {
+  const bg = read('edge-addon/background.js');
+  assert.match(bg, /kvpvRecovery/);
+  assert.match(bg, /recoveryMs/);
+  assert.match(bg, /stampAt:pendingStampAt/);
+});
+
+test('round9 ops-state: recovery health warns only past 120s', () => {
+  const { recoveryHealth } = require('../../live/ops-state.cjs');
+  assert.equal(recoveryHealth(null).level, 'none');
+  assert.equal(recoveryHealth({ recoveryMs: 45000 }).level, 'ok');
+  assert.equal(recoveryHealth({ recoveryMs: 120000 }).level, 'ok');
+  assert.equal(recoveryHealth({ recoveryMs: 120001 }).level, 'warn');
+  assert.match(recoveryHealth({ recoveryMs: 180000 }).label, /180/);
+});
+
+test('round9 wiring: popup recovery line; install bat opens extensions + clipboard path', () => {
+  assert.match(read('edge-addon/popup.js'), /r\.recovery\?\.recoveryMs/);
+  assert.match(read('edge-addon/popup.js'), /120000/);
+  const bat = read('CAI_DONG_BO_CHROME.bat');
+  assert.match(bat, /chrome:\/\/extensions/);
+  assert.match(bat, /clip/);
+  assert.match(bat, /edge-addon/);
+});
+
+test('round10 ops-state: recovery history stats p50/max over last 10', () => {
+  const { recoveryStats, appendRecoveryHistory } = require('../../live/ops-state.cjs');
+  let h = [];
+  for (const ms of [10000, 20000, 30000, 40000, 50000, 60000, 70000, 80000, 90000, 100000, 110000, 120000]) {
+    h = appendRecoveryHistory(h, { recoveryMs: ms, at: ms });
+  }
+  assert.equal(h.length, 10);
+  assert.equal(h[0].recoveryMs, 30000);
+  const s = recoveryStats(h);
+  assert.equal(s.count, 10);
+  assert.equal(s.p50Ms, 70000);
+  assert.equal(s.maxMs, 120000);
+  assert.equal(recoveryStats([]).count, 0);
+  assert.equal(appendRecoveryHistory(h, { recoveryMs: -5 }).length, 10);
+});
+
+test('round10 wiring: background reports recovery, host persists history, doctor reads stats', () => {
+  assert.match(read('edge-addon/background.js'), /type:'recovery'/);
+  assert.match(read('edge-addon/native/host.cjs'), /recoveryHistory/);
+  assert.match(read('live/doctor.cjs'), /recoveryStats/);
+  assert.match(read('live/ops-state.cjs'), /recoveryHistory/);
+});

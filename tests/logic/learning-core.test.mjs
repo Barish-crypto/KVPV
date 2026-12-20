@@ -217,3 +217,36 @@ test('08 basic shadow wired: delta observe + shadowCompare, order unchanged', as
   assert.match(src, /nowMs-learningShadow\.at>=5000/);
   assert.match(src, /const ranked=finishBasicOrder\(ids\.slice\(\)\.sort/);
 });
+
+test('08 TH shadow wired at thUcbRank consumption point', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../../esm/modules/08-range-evidence.mjs', import.meta.url), 'utf8');
+  assert.match(src, /function thLearningShadow\(ranked\)/);
+  assert.match(src, /domain:'skill',context:'th'/);
+  assert.match(src, /shadowCompare\('skill','th'/);
+  assert.match(src, /thLearningShadow\(ucbRank\);/);
+});
+
+test('brainTick: periodic perception + reason ingest + autoGoal, source errors isolated', () => {
+  globalThis.KVPV_NATIVE = { user: () => ({ hp: [900, 1000], level: 130 }), scene: () => ({ curSceneId: 1 }) };
+  globalThis.KVPV_CONTEXT_BRAIN = { statusLite: () => ({ reason: 'quest_first_unknown_remaining_work', remainingWork: [{ reason: 'waiting_daily' }] }) };
+  globalThis.KVPV_DAILY = { statusLite: () => { throw Error('boom'); } };
+  const before = L.status().brainTicks;
+  const r = L.brainTick();
+  assert.equal(r.tick, before + 1);
+  assert.equal(r.reasonsFed, 2);
+  assert.ok(r.completeness > 0);
+  assert.ok(L.diagnose().length >= 0);
+  delete globalThis.KVPV_NATIVE; delete globalThis.KVPV_CONTEXT_BRAIN; delete globalThis.KVPV_DAILY;
+});
+
+test('brainTick learns event starts only on readyNative transition', () => {
+  let ready = false;
+  globalThis.KVPV_EVENTS25 = { status: () => ({ rows: [{ key: 'boss_test', readyNative: ready }] }) };
+  assert.equal(L.brainTick().eventsObserved, 0);
+  ready = true;
+  assert.equal(L.brainTick().eventsObserved, 1);
+  assert.equal(L.brainTick().eventsObserved, 0); // no double count while open
+  assert.ok(L.predictEvent('boss_test').samples >= 1);
+  delete globalThis.KVPV_EVENTS25;
+});

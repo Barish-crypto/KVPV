@@ -110,3 +110,50 @@ test('release time is honored by exact DP and shadow remainingWork', () => {
   assert.deepEqual(shadow.coverage, {jobs: 4, estimated: 1, ratio: 0.25});
   assert.ok(shadow.inversions >= 1);
 });
+
+test('timeline owner estimates give shadow planner full coverage', async () => {
+  const timelineMod = await import(pathToFileURL(path.join(ROOT, 'esm/modules/03-timeline.mjs')).href + '?lane21r7=1');
+  timelineMod.initialize();
+  const timeline = globalThis.KVPV.timeline;
+  timeline.setSchedule([
+    {key: 'dao_nguyen', name: 'Dao', slots: ['19:00-19:30'], action: 'auto', priority: 6},
+    {key: 'honghoang', name: 'Hong Hoang', slots: ['19:00-19:30'], action: 'auto', priority: 1},
+    {key: 'tien_ton', name: 'Tien Ton', slots: ['19:30-19:45'], action: 'auto', priority: 5},
+  ]);
+  const atMs = Date.UTC(2026, 11, 20, 12, 0); // 19:00 Asia/Ho_Chi_Minh
+  const shadow = timeline.shadowPlan({atMs, flags: {}});
+  assert.equal(shadow.coverage, 1);
+  assert.equal(shadow.jobs, 3);
+  assert.deepEqual(shadow.plannedOrder, ['honghoang', 'tien_ton', 'dao_nguyen']);
+  assert.equal(shadow.expectedValueOnTime, 36);
+  assert.equal(shadow.lateCount, 1);
+  assert.deepEqual(shadow.currentOrder, ['honghoang', 'dao_nguyen', 'tien_ton']);
+  assert.equal(shadow.currentExpectedValueOnTime, 20);
+  assert.equal(shadow.evDelta, 16);
+  assert.equal(shadow.inversions, 1);
+  assert.equal(shadow.firstDivergenceIndex, 1);
+  assert.equal(timeline.status(atMs, {}).shadowPlan.coverage, 1);
+});
+
+test('learned completion durations replace slot-length upper bound', () => {
+  const timeline = globalThis.KVPV.timeline;
+  timeline.setSchedule([
+    {key: 'thien_the', name: 'Thien The', slots: ['21:00-21:30'], action: 'auto', priority: 2},
+    {key: 'tranh_ba_dinh_cao', name: 'Dinh Cao', slots: ['21:00-21:30'], action: 'auto', priority: 3},
+    {key: 'tientuyen', name: 'Chien Tuyen', slots: ['21:30-22:00'], action: 'auto', priority: 2},
+  ]);
+  const atMs = Date.UTC(2026, 11, 20, 14, 0); // 21:00 VN
+  const before = timeline.shadowPlan({atMs, flags: {}});
+  assert.equal(before.expectedValueOnTime, 38);
+  assert.equal(before.lateCount, 1);
+  assert.equal(timeline.observeCompletion('thien_the', 10 * MIN, false), false);
+  for (let i = 0; i < 3; i++) {
+    assert.equal(timeline.observeCompletion('thien_the', 5 * MIN, true), true);
+    assert.equal(timeline.observeCompletion('tranh_ba_dinh_cao', 5 * MIN, true), true);
+  }
+  const after = timeline.shadowPlan({atMs, flags: {}});
+  assert.equal(after.learnedJobs, 2);
+  assert.equal(after.completionSamples, 6);
+  assert.equal(after.expectedValueOnTime, 56);
+  assert.equal(after.lateCount, 0);
+});

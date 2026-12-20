@@ -288,3 +288,75 @@ test('qa round7: clock-skew mutation shifts svrTime but not bot now', () => {
   harness.mutate('clock-skew', 0);
   assert.equal(harness.sandbox._Sa.svrTime(), 1000);
 });
+
+test('qa round8: reset scenario parses, fps mutation sets stage frameRate + notify 5858', () => {
+  assert.equal(parseArgs(['--scenario', 'reset']).scenario, 'reset');
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const seen = [];
+  harness.sandbox._Sa.notify.on(5858, null, fps => seen.push(fps));
+  harness.mutate('fps', 12);
+  assert.equal(harness.sandbox.Laya.stage.frameRate, 12);
+  assert.deepEqual(seen, [12]);
+});
+
+test('qa round8: native-notify-missing removes and restores _Sa.notify', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const original = harness.sandbox._Sa.notify;
+  harness.mutate('native-notify-missing', true);
+  assert.equal(harness.sandbox._Sa.notify, undefined);
+  harness.mutate('native-notify-missing', false);
+  assert.equal(harness.sandbox._Sa.notify, original);
+});
+
+test('qa round9: panel-flood and timer-leak mutations stress caps', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0, sceneRpc: true });
+  harness.mutate('panel-flood', 10);
+  assert.equal(harness.snapshot().world.panels.length, 10);
+  const before = harness.report().activeJobs;
+  harness.mutate('timer-leak', 25);
+  assert.equal(harness.report().activeJobs, before + 25);
+});
+
+test('qa round9: classify flags panel_cap invariant', () => {
+  const { classify } = require('../../tools/qa-simulation.cjs');
+  const harness = makeHarness({ seed: 12, startMs: 0, sceneRpc: true });
+  harness.boot();
+  harness.mutate('panel-flood', 10);
+  const { failures } = classify(harness, harness.snapshot());
+  assert.ok(failures.some(item => item.kind === 'panel_cap'));
+});
+
+test('qa round10: money mutation fires notify 5049', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const seen = [];
+  harness.sandbox._Sa.notify.on(5049, null, value => seen.push(value));
+  harness.mutate('money', 12345);
+  assert.deepEqual(seen, [12345]);
+  assert.equal(harness.snapshot().world.money, 12345);
+});
+
+test('qa round10: fight mutation fires notify 5054', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const seen = [];
+  harness.sandbox._Sa.notify.on(5054, null, value => seen.push(value));
+  harness.mutate('fight', 777);
+  assert.deepEqual(seen, [777]);
+});
+
+test('qa round11: soak scenario parses, level mutation fires notify 5046', () => {
+  assert.equal(parseArgs(['--scenario', 'soak']).scenario, 'soak');
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const seen = [];
+  harness.sandbox._Sa.notify.on(5046, null, value => seen.push(value));
+  harness.mutate('level', 99);
+  assert.deepEqual(seen, [99]);
+});
+
+test('qa round11: exp mutation fires notify 5047', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const seen = [];
+  harness.sandbox._Sa.notify.on(5047, null, value => seen.push(value));
+  harness.mutate('exp', 424242);
+  assert.deepEqual(seen, [424242]);
+  assert.equal(harness.snapshot().world.exp, 424242);
+});

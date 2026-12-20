@@ -39,5 +39,7 @@ test('notify selects known answer immediately in answer phase', async () => {
   handlers[6514]();
   assert.deepEqual(choices, [0], 'duplicate notify deduped');
   phase = 3; handlers[6514]();
-  assert.deepEqual(quiz.status().session, { correct: 1, wrong: 0 });
+  const sess = quiz.status().session;
+  assert.deepEqual([sess.correct, sess.wrong, sess.answerCount], [1, 0, 1]);
+  assert.ok(sess.avgAnswerMs >= 0);
 });

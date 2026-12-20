@@ -45,12 +45,12 @@ test('skipped popup closes after dwell instead of waiting for a human', () => {
   assert.match(src, /unknownCosts:'close_after_dwell'/);
   assert.match(src, /skippedCloseMs must be 0\.\.300000/);
   // Spam re-open bumps generation but must not reset the dwell.
-  assert.match(src, /prev\.reason===reason&&now-\(prev\.lastAt\|\|0\)<5000\?prev\.since:now/);
+  assert.match(src, /prev\?\.panel===panel&&now-\(prev\.lastAt\|\|0\)<5000\?prev\.since:now/);
 });
 
 // summary() one bounded line; skipped carries a bounded panel title.
 test('popup summary line and skipped title', () => {
-  assert.match(src, /function summary\(\)\{const wait=S\.skipped\.slice\(0,4\)/);
+  assert.match(src, /const wait=S\.skipped\.slice\(0,4\)/);
   assert.match(src, /status,statusLite,summary,sync:schedule/);
   assert.match(src, /S\.skipped\.push\(\{id,reason,title:skipTitle\}\)/);
 });
@@ -69,4 +69,14 @@ test('tick builds one openSet from openTable isOpen', () => {
   assert.match(src, /const openSet=new Set\(openIds\.filter/);
   assert.match(src, /entry&&'isOpen' in entry\?entry\.isOpen===true/);
   assert.doesNotMatch(src, /manager\?\.isOpened\?\.\(id\)!==true/);
+  // One orderedIds list per tick, no per-branch Set+spread; fixed ids are
+  // polled via isOpened even when omitted from openTable (675 notice).
+  assert.doesNotMatch(src, /new Set\(\[/);
+  assert.match(src, /for\(const id of FIXED_IDS\)if\(!openSet\.has\(id\)&&manager\?\.isOpened\?\.\(id\)===true\)openSet\.add\(id\);/);
+  // statusLite/summary cached by skipped identity+length.
+  assert.match(src, /liteCache\.skipped===S\.skipped&&liteCache\.length===S\.skipped\.length/);
+  assert.match(src, /summaryCache\.skipped===S\.skipped/);
+  // Dwell key is panel+continuous observation, not reason (alternating
+  // skip reasons must not reset the dwell clock).
+  assert.match(src, /const since=prev\?\.panel===panel&&now-\(prev\.lastAt\|\|0\)<5000\?prev\.since:now;/);
 });

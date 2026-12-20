@@ -16,6 +16,8 @@ globalThis._Ba = {
     getSyncChat: () => false, choiceAnswer() { throw Error('must not guess'); },
     getDoneRwdQNum: () => 12, getLeftHookTime: () => 60000, getLeftDoubleTime: () => 0,
     finalScore: 340, finalAccuracy: 0.85,
+    getScore: id => id === 'actor1' ? 320 : 0, getRank: () => 7, getAccuracy: () => 0.8,
+    getPlayerLst: () => [['actor1', 'Me', 320], ['x', 'Top', 500]],
   } } },
 };
 globalThis._C = { _Mn: { _Cn: { currentID: 6901 } } };
@@ -39,6 +41,8 @@ test('unknown tracked once, cleared after server teaches it', () => {
   assert.equal(quiz.answerCount(), 1);
   const st = quiz.status();
   assert.deepEqual([st.doneRewardQuestions, st.leftHookMs, st.finalScore], [12, 60000, 340]);
+  assert.deepEqual([st.myScore, st.myRank, st.myAccuracy], [320, 7, 0.8]);
+  assert.deepEqual([st.playerCount, st.topScore, st.gapToTop], [2, 500, 180]);
   assert.deepEqual([st.knownAnswers, st.verifiedAnswers, st.legacyUnverified], [1, 1, 0]);
   assert.equal(quiz.status().knownAnswers, 1, 'cached counts stable');
 });

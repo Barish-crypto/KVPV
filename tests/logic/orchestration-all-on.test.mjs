@@ -339,3 +339,56 @@ test('health enrollment: desktop enrolls on-modules, heartbeat from lastFire', (
   assert.equal(restarts, 1);
   bm.unregisterHealth('lane11-health-probe.js');
 });
+
+test('stage ownership: cross-key group exclusion, co-hold pairs 1 -> 0', () => {
+  let now = 20000000;
+  const own = sceneMod.createStageOwnership({ now: () => now, ttlMs: 15000 });
+  // The only two production keys, different owners: before round 7 both
+  // held at once (1/1 co-hold pairs); now exactly one wins.
+  assert.equal(own.acquire('daily-trial', 'combat', 30000), true);
+  assert.equal(own.acquire('stage-resume', 'stage', 15000), false);
+  assert.equal(own.status().deniedCrossKey, 1);
+  assert.equal(own.status().holders.length, 1);
+  // Same owner may hold both keys; unrelated keys stay independent.
+  assert.equal(own.acquire('stage-resume', 'combat', 15000), true);
+  assert.equal(own.acquire('other-key', 'stage', 15000), true);
+  // After release/expiry the peer can take the group.
+  own.release('daily-trial', 'combat');
+  own.release('stage-resume', 'combat');
+  assert.equal(own.acquire('stage-resume', 'stage', 15000), true);
+  now += 16000;
+  assert.equal(own.acquire('daily-trial', 'combat', 30000), true);
+});
+
+test('canRun reservation: two ok in one tick becomes one, higher priority preempts', () => {
+  bm.release('scene', bm.holder('scene')?.file);
+  // Free resource: first canRun reserves, equal/lower peer now sees no.
+  assert.equal(bm.canRun('01-red-dot-module.js', 'scene').ok, true);
+  const peer = bm.canRun('42-world-eye.js', 'scene');
+  assert.equal(peer.ok, false);
+  assert.match(peer.reason, /^reserved_by_01-red-dot-module\.js$/);
+  // Direct acquire by the peer cannot bypass the reservation...
+  assert.equal(bm.acquire('scene', '42-world-eye.js', 2500).ok, false);
+  // ...but P1 daily (higher priority) preempts it.
+  assert.equal(bm.canRun('03-daily-core.js', 'scene').ok, true);
+  // Reserver acquiring consumes its reservation.
+  assert.equal(bm.acquire('scene', '03-daily-core.js', 2500).ok, true);
+  bm.release('scene', '03-daily-core.js');
+});
+
+test('register duplicate id: same role updates, role change rejected', () => {
+  const first = bm.register({ id: 'lane11-reg-probe', role: 'lane11-role-a',
+    owns: ['probe'], handle: () => ({ ok: true, who: 'a' }) });
+  assert.equal(first.ok, true);
+  const reload = bm.register({ id: 'lane11-reg-probe', role: 'lane11-role-a',
+    owns: ['probe'], handle: () => ({ ok: true, who: 'a2' }) });
+  assert.equal(reload.ok, true);
+  assert.equal(reload.updated, true);
+  const conflict = bm.register({ id: 'lane11-reg-probe', role: 'lane11-role-b',
+    owns: ['probe'], handle: () => ({ ok: true, who: 'b' }) });
+  assert.equal(conflict.ok, false);
+  assert.equal(conflict.reason, 'id-role-conflict');
+  // Original specialist still serves its role.
+  assert.equal(bm.delegate('lane11-role-a', { kind: 'probe' }).result.who, 'a2');
+  bm.revoke('lane11-reg-probe');
+});

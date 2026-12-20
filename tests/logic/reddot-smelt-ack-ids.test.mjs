@@ -505,3 +505,120 @@ test('syncBuiltInHandlers: identity memo, sentinel self-heal', async () => {
   assert.equal(syncs(), first + 1, 'sentinel overwrite forces self-heal re-sync');
   api.stop();
 });
+
+test('syncPluginMappings: identical catalog entries not rewritten', async () => {
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: () => {}, off: () => {} } };
+  globalThis.KVPV_V8 = { report: () => ({ plugins: [
+    { id: 'plug_a', name: 'Plugin A', verified: true, redIds: [1998, 1999] },
+  ] }) };
+  globalThis._Ba = { ...baseBa(),
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => [], getAnmlFusions: () => [] } },
+      _oJ: { instance: { c2sOneKeyFusion: () => {} } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  globalThis.KVPV_RED_DOT.catalog();
+  const writes = api.status().timing.pluginCatalogWrites;
+  assert.ok(writes >= 2, 'plugin ids written once');
+  advance(5000);
+  globalThis.KVPV_RED_DOT.catalog();
+  advance(5000);
+  globalThis.KVPV_RED_DOT.catalog();
+  assert.equal(api.status().timing.pluginCatalogWrites, writes, 'no identical rewrites');
+  const entry = globalThis.KVPV_RED_DOT.catalog().find(e => e.id === 1999);
+  assert.equal(entry.automatic, true, 'plugin mapping preserved');
+  delete globalThis.KVPV_V8;
+  api.stop();
+});
+
+test('smelt ACK event schedules 50ms sweep, chain without 1s tick', async () => {
+  let equip = [row(101)]; const holy = [row(201)];
+  const sends = { holy: [] }; const callbacks = {};
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: (id, owner, fn) => { callbacks[id] = fn; }, off: () => {} } };
+  globalThis._Ba = { ...baseBa(),
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => equip, getAnmlFusions: () => [] } },
+      _oJ: { instance: { c2sOneKeyFusion: () => {} } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => holy } },
+      _xtt: { ins: { oneKeySmelt: ids => sends.holy.push([...ids]) } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  const started = await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  assert.equal(api.status().smelt.equip.pending, true);
+  equip = [];
+  advance(200);
+  callbacks[5081](); // equip ACK event
+  const sweep = [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1);
+  assert.ok(sweep, 'ACK event schedules 50ms sweep');
+  advance(50); sweep.fn();
+  assert.deepEqual(sends.holy, [[201]], 'holy chains on ACK sweep, not 1s pending tick');
+  const timing = api.status().timing;
+  assert.equal(timing.smeltAckSweeps, 1);
+  assert.equal(timing.smeltAckDetectAvgMs, 50);
+  api.stop();
+});
+
+test('compose ACK 5225 schedules 50ms sweep + detect metric', async () => {
+  const callbacks = {}; const sends = [];
+  let materialCount = 5;
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = {
+    notify: { on: (id, owner, fn) => { callbacks[id] = fn; }, off: () => {} },
+    getCfg: name => name === 'item_compose'
+      ? [[7001, 8001, 0, [1], [0], 0, [[9001, 2]]]] : [],
+  };
+  globalThis._v = { ins: { send: (code, args) => sends.push([code, args]) } };
+  const ba = baseBa();
+  ba._Xo = { _Ko: { instance: { _Uu: { 48: true }, getRpKeyState: id => id === 48 } } };
+  ba._Zgt = { _n6t: { ins: { ComposeReply: [0] } } };
+  globalThis._Ba = { ...ba,
+    _Ic: {
+      _aQ: { ins: {
+        isBagInited: true,
+        getCanFusionItems: () => [], getAnmlFusions: () => [],
+        getItemCountById: () => materialCount,
+        getItemsById: () => [[9001, materialCount, 4242]],
+      } },
+      _oJ: { instance: { c2sOneKeyFusion: () => {} } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  const started = await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  assert.deepEqual(sends, [['TdKp', [7001, [4242], 1, 0]]], 'compose sent');
+  assert.equal(api.status().compose.pending, true);
+  materialCount = 3; // server consumed materials
+  advance(200);
+  callbacks[5225]();
+  const sweep = [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1);
+  assert.ok(sweep, 'compose ACK schedules sweep');
+  advance(50); sweep.fn();
+  assert.equal(api.status().compose.pending, false, 'ACK confirmed on sweep, not 1s tick');
+  assert.equal(api.status().compose.confirmed, 1);
+  assert.equal(api.status().timing.composeAckDetectAvgMs, 50);
+  delete globalThis._v;
+  api.stop();
+});

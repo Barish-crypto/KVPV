@@ -383,7 +383,7 @@ function makeHarness(options = {}) {
     hidden: false,
     focused: true,
     online: true,
-    layaScale: 1, clockSkewMs: 0,
+    layaScale: 1, clockSkewMs: 0, fps: 60, money: 0, fight: 0, level: 1, exp: 0,
     target: scenario ? 'boss' : null,
     boss: { id: '9900001', occ: 99, hp: 1000, maxHp: 1000, x: scenario ? 307 : 10, y: 0 },
     skillRows: options.stallSkill ? [] : [[8005, 0, 0]],
@@ -784,6 +784,8 @@ function makeHarness(options = {}) {
   const stageTarget = makeEventTarget();
   Object.defineProperties(stageTarget, {
     _isVisibility: { get: () => !world.hidden },
+    isVisibility: { get: () => !world.hidden },
+    frameRate: { get: () => world.fps },
     _isFocused: { get: () => world.focused },
     width: { value: 1280 }, height: { value: 720 }
   });
@@ -1208,6 +1210,7 @@ function makeHarness(options = {}) {
         documentListeners.event('visibilitychange', { type: 'visibilitychange' });
         windowListeners.event('visibilitychange', { type: 'visibilitychange' });
         stageTarget.event('visibilitychange', { type: 'visibilitychange' });
+        notifyTarget.event(5016, !world.hidden);
         break;
       }
       case 'focus': {
@@ -1259,6 +1262,25 @@ function makeHarness(options = {}) {
       case 'socket-flush': socket.flush(); break;
       case 'storage-quota': storageFaults.quota = value === true; break;
       case 'clock-skew': world.clockSkewMs = Number(value) || 0; break;
+      case 'fps': world.fps = Number(value) || 0; notifyTarget.event(5858, world.fps); break;
+      case 'money': world.money = Number(value) || 0; notifyTarget.event(5049, world.money); break;
+      case 'fight': world.fight = Number(value) || 0; notifyTarget.event(5054, world.fight); break;
+      case 'level': world.level = Number(value) || 1; notifyTarget.event(5046, world.level); break;
+      case 'exp': world.exp = Number(value) || 0; notifyTarget.event(5047, world.exp); break;
+      case 'panel-flood': {
+        const count = Math.max(0, Number(value) || 0);
+        for (let i = 0; i < count; i++) panelManager.open(9000 + i);
+        break;
+      }
+      case 'timer-leak': {
+        const count = Math.max(0, Number(value) || 0);
+        for (let i = 0; i < count; i++) setIntervalStub(() => {}, 1000);
+        break;
+      }
+      case 'native-notify-missing':
+        if (value === true) { sandbox._Sa._notifyBackup = sandbox._Sa.notify; sandbox._Sa.notify = undefined; }
+        else if (sandbox._Sa._notifyBackup) { sandbox._Sa.notify = sandbox._Sa._notifyBackup; delete sandbox._Sa._notifyBackup; }
+        break;
       default: throw Error('unknown harness mutation: ' + event);
     }
     return { event, value, at: now, world: setWorld({}) };
@@ -1379,6 +1401,7 @@ function makeHarness(options = {}) {
       runtimeReady: sandbox.KVPV_V1?.version || null,
       moduleSet: Array.isArray(sandbox.__KVPV_RUNTIME_MODULE_SET) ? sandbox.__KVPV_RUNTIME_MODULE_SET.length : 0,
       now,
+      virtualMs: now - startMs,
       initErrors: { ...initErrors },
       uncaught: uncaught.slice(),
       uncaughtCount,

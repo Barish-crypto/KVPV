@@ -67,8 +67,8 @@ function parseArgs(argv) {
     else throw Error('unknown argument: ' + arg);
   }
   if (args.scenario === 'fuzz') args.scenario = 'chaos';
-  if (!['boot', 'day', 'chaos', 'perf', 'stuck', 'event'].includes(args.scenario))
-    throw Error('scenario must be boot|day|chaos|perf|stuck|event');
+  if (!['boot', 'day', 'chaos', 'perf', 'stuck', 'event', 'reset', 'soak'].includes(args.scenario))
+    throw Error('scenario must be boot|day|chaos|perf|stuck|event|reset|soak');
   return args;
 }
 
@@ -166,6 +166,19 @@ function classify(harness, snapshot) {
     failures.push({ kind: 'socket_queue_over_600', count: report.socketStats.maxQueue, detail: 'client recordError khi send queue >600' });
   if ((report.violations?.moveWhileDead || 0) > 0)
     failures.push({ kind: 'move_while_dead', count: report.violations.moveWhileDead });
+  // Invariant vòng 9: console spam, timer lateness, panel cap.
+  const consoleTotal = Object.values(report.consoleCounts || {}).reduce((a, b) => a + b, 0);
+  const virtualMinutes = Math.max(1, (report.virtualMs || 0) / 60_000);
+  if (consoleTotal / virtualMinutes > 5000)
+    failures.push({ kind: 'console_growth', count: consoleTotal, detail: `console ${Math.round(consoleTotal / virtualMinutes)}/phút ảo > 5000` });
+  if ((report.metrics?.lateness?.p99Ms || 0) > 180_000)
+    failures.push({ kind: 'timer_lateness', detail: `lateness p99=${Math.round(report.metrics.lateness.p99Ms)}ms > 180s` });
+  if ((snapshot?.world?.panels || []).length > 8)
+    failures.push({ kind: 'panel_cap', count: snapshot.world.panels.length, detail: 'panel mở đồng thời > 8: ' + snapshot.world.panels.join(',') });
+  if ((report.metrics?.heapDeltaBytes || 0) > 200 * 1024 * 1024)
+    failures.push({ kind: 'heap_growth', detail: `heapDelta=${Math.round(report.metrics.heapDeltaBytes / 1048576)}MB > 200MB` });
+  if ((report.metrics?.callbacks || 0) > 1000 && report.metrics.callbackErrors / report.metrics.callbacks > 0.01)
+    failures.push({ kind: 'callback_error_rate', count: report.metrics.callbackErrors, detail: 'callback error >1%' });
   if (report.world.fetches > 0)
     failures.push({ kind: 'network_attempt', count: report.world.fetches, detail: 'harness fetch bị gọi; scenario phải offline' });
 
@@ -249,6 +262,48 @@ async function runEvent(args) {
   const drive = await harness.advanceAsync(300_000, { mode: 'coarse', stepMs: 5000 });
   checkpoints.push(checkpoint(harness, 'event: 22:05 recovery'));
   return { harness, drive, checkpoints, mode: 'coarse(step=60s)' };
+}
+
+async function runReset(args) {
+  // Biên reset 05:00 VN chi tiết step 1s + clock skew: daily phải qua biên
+  // không kẹt, svrTime lệch không làm vỡ scheduler.
+  const harness = makeHarness({ sceneRpc: true, seed: args.seed, startMs: VN(20, 4, 58) });
+  harness.boot();
+  const checkpoints = [];
+  await harness.advanceAsync(60_000, { mode: 'coarse', stepMs: 1000 });
+  checkpoints.push(checkpoint(harness, 'reset: 04:59 trước biên'));
+  await harness.advanceAsync(120_000, { mode: 'coarse', stepMs: 1000 });
+  checkpoints.push(checkpoint(harness, 'reset: 05:01 sau biên'));
+  harness.mutate('clock-skew', -3600_000);
+  await harness.advanceAsync(120_000, { mode: 'coarse', stepMs: 1000 });
+  checkpoints.push(checkpoint(harness, 'reset: svrTime lệch -1h'));
+  harness.mutate('clock-skew', 0);
+  harness.mutate('fps', 12);
+  harness.mutate('native-notify-missing', true);
+  await harness.advanceAsync(60_000, { mode: 'coarse', stepMs: 1000 });
+  harness.mutate('native-notify-missing', false);
+  harness.mutate('fps', 60);
+  const drive = await harness.advanceAsync(120_000, { mode: 'coarse', stepMs: 1000 });
+  checkpoints.push(checkpoint(harness, 'reset: recovery'));
+  return { harness, drive, checkpoints, mode: 'coarse(step=1s)' };
+}
+
+async function runSoak(args) {
+  // Soak 2h coarse: checkpoint mỗi 30m, value-change notify rải đều,
+  // bắt leak timer/console/heap theo invariant classify.
+  const harness = makeHarness({ sceneRpc: true, seed: args.seed, startMs: VN(20, 10) });
+  harness.boot();
+  const checkpoints = [];
+  let drive;
+  for (let half = 0; half < 4; half++) {
+    harness.mutate('exp', (half + 1) * 100000);
+    harness.mutate('money', (half + 1) * 50000);
+    harness.mutate('fight', 100000 + half * 1000);
+    drive = await harness.advanceAsync(1800_000, { mode: 'coarse', stepMs: 30_000 });
+    checkpoints.push(checkpoint(harness, `soak: +${(half + 1) * 30}m`));
+  }
+  harness.mutate('level', 2);
+  return { harness, drive, checkpoints, mode: 'coarse(step=30s)' };
 }
 
 async function runDay(args) {
@@ -342,7 +397,9 @@ async function runChaos(args) {
     h => h.mutate('storage-quota', true),
     h => h.mutate('storage-quota', false),
     h => h.mutate('clock-skew', 3600_000),
-    h => h.mutate('clock-skew', 0)
+    h => h.mutate('clock-skew', 0),
+    h => h.mutate('money', 100000),
+    h => h.mutate('fight', 999999)
   ];
   let fired = 0;
   const rounds = Math.max(1, Math.round(minutes));
@@ -388,6 +445,8 @@ async function runScenario(args) {
     : args.scenario === 'chaos' ? await runChaos(args)
     : args.scenario === 'stuck' ? await runStuck(args)
     : args.scenario === 'event' ? await runEvent(args)
+    : args.scenario === 'reset' ? await runReset(args)
+    : args.scenario === 'soak' ? await runSoak(args)
     : await runPerf(args);
   const last = result.checkpoints.at(-1);
   const { failures, knownFailures, report } = classify(result.harness, last.snapshot);
@@ -425,7 +484,7 @@ if (require.main === module) {
   (async () => {
     const args = parseArgs(process.argv.slice(2));
     if (args.help) {
-      console.log('Usage: node tools/qa-simulation.cjs --scenario boot|day|chaos|perf|stuck|event [--seed 12] [--hours 24] [--minutes N] [--step-ms N] [--frame-ms 16.7] [--json] [--strict]');
+      console.log('Usage: node tools/qa-simulation.cjs --scenario boot|day|chaos|perf|stuck|event|reset|soak [--seed 12] [--hours 24] [--minutes N] [--step-ms N] [--frame-ms 16.7] [--json] [--strict]');
       return;
     }
     const result = await runScenario(args);
@@ -448,4 +507,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { runScenario, parseArgs, KNOWN_PENDING, NO_TOUCH_MAPS };
+module.exports = { runScenario, parseArgs, classify, KNOWN_PENDING, NO_TOUCH_MAPS };
